@@ -113,7 +113,15 @@ func TestDisquesReseau(t *testing.T) {
 		"node_disk_read_bytes_total|device=sda":      1203450 * 512,
 		"node_disk_written_bytes_total|device=sda":   2048000 * 512,
 		"node_disk_io_time_seconds_total|device=sda": 35.21,
+		// Revue du 29/11 : nombre et durée des lectures et écritures.
+		"node_disk_reads_completed_total|device=sda":    15210,
+		"node_disk_writes_completed_total|device=sda":   25010,
+		"node_disk_read_time_seconds_total|device=sda":  8.123,
+		"node_disk_write_time_seconds_total|device=sda": 40.12,
 	})
+	if len(d) != 7*2 { // sda et sda1, 7 séries chacun
+		t.Errorf("disques : %d points, attendu 14", len(d))
+	}
 	for k := range d {
 		if contient(k, "loop0") || contient(k, "dm-0") {
 			t.Errorf("disque exclu présent : %s", k)
@@ -260,7 +268,7 @@ func FuzzLecturesProc(f *testing.F) {
 func TestElementsIgnores(t *testing.T) {
 	def := config.Defaut()
 	d := collecter(t, NewDisques(procTest, def.ExclureDisques, "sda"))
-	if len(d) != 3 || d["node_disk_io_time_seconds_total|device=sda1"] == 0 {
+	if len(d) != 7 || d["node_disk_io_time_seconds_total|device=sda1"] == 0 { // 7 séries par disque
 		t.Errorf("sda retiré : seule la partition sda1 attendue, obtenu %v", d)
 	}
 	if r := collecter(t, NewReseau(procTest, def.ExclureInterfaces, "eth0")); len(r) != 0 {

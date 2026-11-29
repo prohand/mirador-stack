@@ -131,6 +131,9 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewVMStat(cfg.RacineProc),
 		collect.NewPression(cfg.RacineProc),
 		collect.NewDisques(cfg.RacineProc, cfg.ExclureDisques, cfg.IgnorerDisques...),
+		// Suivi de connexions et descripteurs de fichiers (revue du 29/11) ;
+		// dans un conteneur, file-nr (celui de l'hôte) est ignoré (SPEC § 125).
+		collect.NewNoyau(cfg.RacineProc, collect.Conteneur() != ""),
 		collect.NewReseau(cfg.RacineProc, cfg.ExclureInterfaces, cfg.IgnorerInterfaces...),
 		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
 		collect.NewUname(),
