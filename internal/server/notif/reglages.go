@@ -49,6 +49,9 @@ type Reglages struct {
 	// Modeles : modèles des messages (SPEC § 82), clé « type » ou
 	// « type:canal ». Vide : mise en forme de mirador.
 	Modeles map[string]Modele `json:"modeles,omitempty"`
+	// HeuresCalmes : avertissements et infos sans son la nuit (revue du
+	// 29/11). Absente des réglages déjà en base : défaut 22 h – 7 h.
+	HeuresCalmes *HeuresCalmes `json:"heures_calmes,omitempty"`
 }
 
 // ReglagesDefaut : repris d'alertmanager.yml (SPEC § 4.7) ; mode ombre tant
@@ -63,9 +66,10 @@ func ReglagesDefaut() Reglages {
 			alertes.Avertissement: {Attente: alertes.Duree(30 * time.Second), Intervalle: 5 * m, Rappel: 720 * m},
 			alertes.Info:          {Attente: alertes.Duree(30 * time.Second), Intervalle: 5 * m, Rappel: 720 * m},
 		},
-		ReglesPanne: []string{"AgentMuet", "ProxmoxMuet", "OpnsenseMuet", "UnifiMuet", "SynologyInjoignable"},
-		Fuseau:      "Europe/Paris",
-		Canaux:      CanauxDefaut(),
+		ReglesPanne:  []string{"AgentMuet", "ProxmoxMuet", "OpnsenseMuet", "UnifiMuet", "SynologyInjoignable"},
+		Fuseau:       "Europe/Paris",
+		Canaux:       CanauxDefaut(),
+		HeuresCalmes: func() *HeuresCalmes { h := HeuresCalmesDefaut(); return &h }(),
 	}
 }
 
@@ -127,6 +131,11 @@ func (r *Reglages) Valider() error {
 	// Chaque canal décrit est toujours vérifié. Le principal doit être
 	// configuré dès qu'on passe en mode actif (ou qu'un secours est choisi).
 	errs = append(errs, r.Canaux.Valider(r.Mode == Actif || r.Canaux.Secours != ""))
+	if r.HeuresCalmes != nil {
+		if err := r.HeuresCalmes.Valider(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if err := validerModeles(r.Modeles); err != nil {
 		errs = append(errs, err)
 	}

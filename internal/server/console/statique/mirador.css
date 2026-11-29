@@ -1158,6 +1158,10 @@ tr.sous-ligne td:first-child { padding-left: 26px; }
 .unite input { width: 6rem; }
 .avance { margin-top: 10px; } .avance > summary { color: var(--doux); font-size: 14px; }
 .regrouper { margin-top: 12px; }
+.heures-calmes { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.heures-calmes .plage { display: inline-flex; align-items: center; gap: 6px; }
+.heures-calmes input[type=time] { width: auto; }
+.heures-calmes .aide { flex-basis: 100%; }
 .barre-enregistrer { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end;
   background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 10px 16px; margin-top: 6px; box-shadow: 0 -6px 18px rgba(17, 24, 39, .08); }
 .barre-enregistrer [data-barre-etat] { margin-right: auto; }
