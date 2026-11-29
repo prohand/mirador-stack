@@ -34,18 +34,19 @@ const (
 
 // Syslog : état du syslog dans le collecteur.
 type Syslog struct {
-	cfg     config.Agent
-	journal *slog.Logger
-	CSR     string // demande de certificat, envoyée avec le battement
-	certs   syslog.Certificats
-	serveur *syslog.Serveur // nil : pas de certificat encore
-	canal   chan syslog.Ligne
-	flux    syslog.CompteurFlux
-	reessai time.Duration // attente avant de rouvrir une écoute en échec (0 : reessaiEcoute)
-	masque  *logs.Masqueur
-	lot     *logs.Lot
-	file    *envoi.File
-	exp     *envoi.Expediteur
+	cfg      config.Agent
+	journal  *slog.Logger
+	CSR      string // demande de certificat, envoyée avec le battement
+	certs    syslog.Certificats
+	serveur  *syslog.Serveur // nil : pas de certificat encore
+	canal    chan syslog.Ligne
+	flux     syslog.CompteurFlux
+	reessai  time.Duration // attente avant de rouvrir une écoute en échec (0 : reessaiEcoute)
+	masque   *logs.Masqueur
+	lot      *logs.Lot
+	file     *envoi.File
+	exp      *envoi.Expediteur
+	optEnvoi envoi.Options // gardées pour PartagerRefus
 }
 
 // NouveauSyslog prépare le syslog si la configuration le demande (nil
@@ -83,10 +84,32 @@ func NouveauSyslog(cfg config.Agent, token string, journal *slog.Logger) (*Syslo
 	}
 	s.lot = logs.NewLot("", "syslog", "", "", tailleLotSyslog)
 	s.file = envoi.NewFile(tailleFileSyslog)
-	s.exp = envoi.NewExpediteur(s.file, envoi.Options{URL: urlLogs(cfg.URLLogs), Token: token,
+	s.optEnvoi = envoi.Options{URL: urlLogs(cfg.URLLogs), Token: token,
 		Entetes: cfg.EntetesMachine(map[string]string{"Content-Type": "application/stream+json", "Content-Encoding": "gzip"}),
-		Journal: journal})
+		Journal: journal}
+	s.exp = envoi.NewExpediteur(s.file, s.optEnvoi)
 	return s, nil
+}
+
+// PartagerRefus (revue du 29/11, A6) : le syslog suit le même « token
+// refusé » que les métriques et le battement (envois espacés à 5 min, une
+// erreur par heure). À appeler avant Tourner.
+func (s *Syslog) PartagerRefus(r *envoi.Refus) {
+	if s == nil || s.file == nil || r == nil {
+		return
+	}
+	s.optEnvoi.Refus = r
+	s.exp = envoi.NewExpediteur(s.file, s.optEnvoi)
+}
+
+// AttendreFinEnvoi (revue du 29/11, A2) : attend la fin de la boucle
+// d'envoi (au plus delai) avant Sauver, pour qu'un lot en cours d'envoi
+// ne soit pas aussi écrit sur disque puis renvoyé au démarrage.
+func (s *Syslog) AttendreFinEnvoi(delai time.Duration) bool {
+	if s == nil || s.exp == nil {
+		return true
+	}
+	return s.exp.Attendre(delai)
 }
 
 // urlLogs : mêmes paramètres que les logs de l'agent (flux, heure, message).
@@ -295,4 +318,5 @@ func (s *Syslog) metriquesFile(b *metrics.Batch) {
 	b.Add("mirador_logs_sent_bytes_total", float64(s.exp.OctetsEnvoy.Load()))
 	// Tampon disque des logs : même série que l'agent (flux="logs").
 	b.Add("mirador_agent_tampon_disque_octets", float64(s.file.OctetsDisque()), metrics.L("flux", "logs"))
+	b.Add("mirador_agent_tampon_disque_max_octets", float64(s.file.QuotaDisque()), metrics.L("flux", "logs"))
 }

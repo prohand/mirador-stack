@@ -127,6 +127,17 @@ func (f *File) Sauver() {
 	f.lots, f.taille = nil, 0
 }
 
+// QuotaDisque : taille permise du tampon disque (0 sans tampon disque),
+// envoyée au serveur pour le calcul d'autonomie (revue du 29/11, A1).
+func (f *File) QuotaDisque() int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.disque == nil {
+		return 0
+	}
+	return f.disque.Max
+}
+
 // OctetsDisque : octets en attente sur disque (0 sans tampon disque).
 func (f *File) OctetsDisque() int64 {
 	f.mu.Lock()

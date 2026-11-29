@@ -160,6 +160,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		releveur := direct.Nouveau()
 		releveur.SourceProcessus = compagnon.NouveauLecteur().ProcessusDirect
 		lien := &distant.Lien{Direct: releveur, Sonder: decl.Declencher, Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal, CSRSyslog: csr,
+			Refus:        a.RefusToken(), // token refusé : battement espacé (revue du 29/11, A6)
 			Empreinte:    config.EmpreinteMachine(""),
 			Installateur: majagent.NewInstallateur(*dossierBin, *chemin),
 			Redemarrer: func(raison string) {
@@ -195,6 +196,12 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	sys.Vider(5 * time.Second)
 	a.Vider(5 * time.Second)
 	arreterEnvoi()
+	// Fin des boucles d'envoi attendue avant de sauver : un lot en cours
+	// d'envoi n'est pas aussi écrit sur disque (revue du 29/11, A2).
+	finMetriques := a.AttendreFinEnvoi(5 * time.Second)
+	if finSyslog := sys.AttendreFinEnvoi(2 * time.Second); !finMetriques || !finSyslog {
+		journal.Warn("envoi encore en cours après 5 s : un lot pourra être reçu deux fois")
+	}
 	sauver(a, sys)
 	if surPlace.Load() {
 		return relance.Code
@@ -212,6 +219,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 func activerTampons(a *agent.Agent, sys *collecteur.Syslog) {
 	a.ActiverTamponDisque()
 	sys.ActiverTamponDisque()
+	sys.PartagerRefus(a.RefusToken()) // même suivi du token refusé (A6)
 }
 
 // sauver : à l'arrêt, APRÈS l'arrêt des envois : métriques et syslog

@@ -280,8 +280,8 @@ func (a *Agent) verifierHorloge(maintenant, debut time.Time) {
 
 // ActiverTamponDisque (SPEC § 100) : les lots qui ne tiennent plus en
 // mémoire pendant une coupure vont sur disque (70 % pour les métriques,
-// 30 % pour les logs). Appelé par mirador-agent au démarrage seulement
-// (jamais par les tests ni par mirador-collector).
+// 30 % pour les logs). Appelé au démarrage par mirador-agent et, depuis la
+// revue du 29/11 (A3), par mirador-collector (jamais par les tests).
 func (a *Agent) ActiverTamponDisque() {
 	cfg := a.cfg
 	if cfg.TamponDisque <= 0 || cfg.DossierTampon == "" {
@@ -432,9 +432,11 @@ func (a *Agent) ajouterInternes() {
 	}
 	b.Add("mirador_agent_tampon_disque_octets", float64(a.file.OctetsDisque()), mm.L("flux", "metriques"))
 	b.Add("mirador_agent_tampon_disque_lots", float64(a.file.LotsDisque()), mm.L("flux", "metriques"))
+	b.Add("mirador_agent_tampon_disque_max_octets", float64(a.file.QuotaDisque()), mm.L("flux", "metriques"))
 	if a.logs != nil {
 		b.Add("mirador_agent_tampon_disque_octets", float64(a.logs.file.OctetsDisque()), mm.L("flux", "logs"))
 		b.Add("mirador_agent_tampon_disque_lots", float64(a.logs.file.LotsDisque()), mm.L("flux", "logs"))
+		b.Add("mirador_agent_tampon_disque_max_octets", float64(a.logs.file.QuotaDisque()), mm.L("flux", "logs"))
 	}
 
 	var ru syscall.Rusage

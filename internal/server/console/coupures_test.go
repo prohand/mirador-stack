@@ -164,15 +164,22 @@ func TestBandeauSiteInjoignable(t *testing.T) {
 
 // Revue du 29/11 (A1) : capacité comptée pour l'autonomie.
 func TestCapaciteTampon(t *testing.T) {
-	if c := capaciteTampon(0, false); c != 8<<20 {
+	if c := capaciteTampon(0, false, 0, false); c != 8<<20 {
 		t.Errorf("sans tampon disque : %v", c)
 	}
 	// 8 Mio + 70 % de 20 Mio : 2,75 fois la mémoire seule.
-	if c := capaciteTampon(0, true); c != 8<<20+14<<20 {
+	if c := capaciteTampon(0, true, 0, false); c != 8<<20+14<<20 {
 		t.Errorf("tampon disque par défaut : %v", c)
 	}
 	// Plus gardé sur disque que le défaut : quota agrandi, pris en compte.
-	if c := capaciteTampon(30<<20, true); c != 8<<20+30<<20 {
+	if c := capaciteTampon(30<<20, true, 0, false); c != 8<<20+30<<20 {
 		t.Errorf("quota agrandi : %v", c)
+	}
+	// Quota envoyé par l'agent (0.6.36) : il fait foi, même tampon vide.
+	if c := capaciteTampon(0, true, 50<<20, true); c != 8<<20+50<<20 {
+		t.Errorf("quota envoyé : %v", c)
+	}
+	if c := capaciteTampon(0, true, 0, true); c != 8<<20+14<<20 {
+		t.Errorf("quota nul (pas de tampon disque) : %v", c)
 	}
 }

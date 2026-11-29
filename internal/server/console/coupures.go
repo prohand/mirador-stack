@@ -52,12 +52,16 @@ const (
 
 // capaciteTampon : octets de métriques qu'un agent peut garder pendant une
 // coupure (revue du 29/11, A1 : la mémoire seule faisait annoncer « tampon
-// sans doute plein » ~2,7 fois trop tôt). disqueVu : plus grande
-// occupation du tampon disque des métriques lue en base, ok faux si
-// l'agent n'envoie pas cette série (version d'avant le tampon disque :
-// mémoire seule). L'agent n'envoie pas son quota : le défaut (20 Mio × 70 %)
-// est pris, ou l'occupation vue si elle est plus grande (quota agrandi).
-func capaciteTampon(disqueVu float64, ok bool) float64 {
+// sans doute plein » ~2,7 fois trop tôt). quota : taille permise du tampon
+// disque des métriques envoyée par l'agent (0.6.36 et plus, okQ). Sinon
+// disqueVu : plus grande occupation lue en base, ok faux si l'agent
+// n'envoie pas cette série (version d'avant le tampon disque : mémoire
+// seule) ; le défaut (20 Mio × 70 %) est pris, ou l'occupation vue si elle
+// est plus grande (quota agrandi).
+func capaciteTampon(disqueVu float64, ok bool, quota float64, okQ bool) float64 {
+	if okQ && quota > 0 {
+		return tamponMetriquesDefaut + quota
+	}
 	if !ok {
 		return tamponMetriquesDefaut
 	}
@@ -284,7 +288,9 @@ func (c *Console) bilanCoupure(ctx context.Context, x *coupureSite, maintenant t
 		if v, ok := une(`rate(mirador_agent_sent_bytes_total`+i+`[1h])`, x.Debut); ok && v > 0 {
 			disque, okD := une(`max_over_time(mirador_agent_tampon_disque_octets{instance="`+m+`",flux="metriques"}[`+
 				fenetre(apres.Sub(x.Debut)+time.Hour)+`])`, apres)
-			capacite := capaciteTampon(disque, okD)
+			quota, okQ := une(`max_over_time(mirador_agent_tampon_disque_max_octets{instance="`+m+`",flux="metriques"}[`+
+				fenetre(apres.Sub(x.Debut)+time.Hour)+`])`, apres)
+			capacite := capaciteTampon(disque, okD, quota, okQ)
 			auto := time.Duration(capacite / v * float64(time.Second))
 			l.Autonomie, l.Limite = dureeLisible(auto.Round(time.Minute)), x.Debut.Add(auto)
 			l.Tampon = virgule(tailleLisible(int64(capacite)))
