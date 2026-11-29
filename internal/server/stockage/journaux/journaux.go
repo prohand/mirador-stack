@@ -14,12 +14,18 @@
 //
 // Perte possible à l'arrêt brutal : le bloc en cours (≤ 30 s de logs). Un
 // arrêt normal l'écrit.
+//
+// Disque plein ou en erreur (revue du 29/11) : le bloc en cours est gardé
+// en mémoire (borné), Ecrire renvoie une erreur (503 pour l'agent, qui garde
+// son lot) jusqu'au prochain vidage réussi, et une écriture partielle est
+// effacée (ou le segment abandonné) pour ne jamais laisser d'octets orphelins.
 package journaux
 
 import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"hash/fnv"
 	"io"
@@ -28,6 +34,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -96,6 +103,17 @@ type Moteur struct {
 
 	// Compteurs (métriques internes, partie 7).
 	Lignes, Blocs, BlocsAbimes atomic.Uint64
+	// LignesPerdues : lignes déjà acceptées puis jetées parce que le disque
+	// refusait d'écrire et que le tampon gardé dépassait sa borne.
+	LignesPerdues atomic.Uint64
+	// Sante : dernière écriture réussie, échecs (revue du 29/11, S3).
+	Sante stockage.Sante
+
+	// Écriture sur disque en échec (revue du 29/11, S1), m.mu tenu.
+	echec     error     // dernier échec, tant qu'un vidage complet n'a pas réussi
+	essaiLe   time.Time // dernier essai de vidage
+	journalLe time.Time // dernière ligne de journal sur un échec (au plus 1 par minute)
+	longueurs []int     // Ecrire : lignes de chaque tampon avant le lot (réutilisé)
 
 	// vus : valeurs vues des champs proposés en liste dans la page Logs
 	// (champ → valeur → dernière fois, ms). En mémoire seulement : la
@@ -160,6 +178,10 @@ type fichier struct {
 	tmin   int64
 	tmax   int64
 	f      *os.File // ouvert en écriture tant que c'est l'heure courante
+	// abandonne : ne plus jamais écrire dans ce fichier (écriture partielle
+	// impossible à effacer, ou fin abîmée impossible à couper). Ses blocs
+	// complets restent lisibles ; la suite de l'heure va dans « …-2.seg ».
+	abandonne bool
 }
 
 // bloc : ce qui reste en mémoire d'un bloc.
@@ -211,6 +233,10 @@ func Ouvrir(opt Options) (*Moteur, error) {
 
 // relire charge l'index des segments présents. Un bloc abîmé en fin de
 // fichier (arrêt brutal pendant l'écriture) est coupé.
+//
+// Revue du 29/11 (S7) : un segment illisible ne bloque plus le démarrage du
+// serveur. Il est compté (BlocsAbimes), journalisé et renommé
+// « ….seg.abime » (à examiner à la main), et le serveur démarre.
 func (m *Moteur) relire() error {
 	entrees, err := os.ReadDir(m.opt.Dossier)
 	if err != nil {
@@ -221,22 +247,63 @@ func (m *Moteur) relire() error {
 		if e.IsDir() || !strings.HasSuffix(nom, ".seg") {
 			continue
 		}
-		h, err := time.Parse("2006010215", strings.TrimSuffix(nom, ".seg"))
-		if err != nil {
+		h, ok := heureSegment(nom)
+		if !ok {
 			continue
 		}
 		f := &fichier{heure: h.Unix(), chemin: filepath.Join(m.opt.Dossier, nom)}
 		if err := m.indexer(f); err != nil {
-			return err
+			m.BlocsAbimes.Add(1)
+			m.opt.Journal.Error("segment de logs illisible, mis de côté", "fichier", f.chemin, "erreur", err)
+			if err := os.Rename(f.chemin, f.chemin+".abime"); err != nil {
+				m.opt.Journal.Error("segment de logs illisible non renommé : ignoré", "fichier", f.chemin, "erreur", err)
+			}
+			continue
 		}
 		if len(f.blocs) > 0 {
 			m.fichiers = append(m.fichiers, f)
 		} else if err := os.Remove(f.chemin); err != nil {
-			return err
+			// Fichier vide qu'on ne peut pas supprimer : ignoré (il ne
+			// contient rien), le démarrage continue.
+			m.opt.Journal.Warn("segment de logs vide non supprimé", "fichier", f.chemin, "erreur", err)
 		}
 	}
-	sort.Slice(m.fichiers, func(i, j int) bool { return m.fichiers[i].heure < m.fichiers[j].heure })
+	sort.Slice(m.fichiers, func(i, j int) bool {
+		a, b := m.fichiers[i], m.fichiers[j]
+		if a.heure != b.heure {
+			return a.heure < b.heure
+		}
+		return numeroSegment(filepath.Base(a.chemin)) < numeroSegment(filepath.Base(b.chemin))
+	})
 	return nil
+}
+
+// heureSegment : heure d'un nom de segment « AAAAMMJJHH.seg » ou
+// « AAAAMMJJHH-n.seg » (segment de secours, voir fichier.abandonne).
+func heureSegment(nom string) (time.Time, bool) {
+	base, ok := strings.CutSuffix(nom, ".seg")
+	if !ok {
+		return time.Time{}, false
+	}
+	if i := strings.IndexByte(base, '-'); i >= 0 {
+		if n, err := strconv.Atoi(base[i+1:]); err != nil || n < 2 {
+			return time.Time{}, false
+		}
+		base = base[:i]
+	}
+	h, err := time.ParseInLocation("2006010215", base, time.UTC)
+	return h, err == nil
+}
+
+// numeroSegment : 1 pour « AAAAMMJJHH.seg », n pour « AAAAMMJJHH-n.seg ».
+func numeroSegment(nom string) int {
+	base := strings.TrimSuffix(nom, ".seg")
+	if i := strings.IndexByte(base, '-'); i >= 0 {
+		if n, err := strconv.Atoi(base[i+1:]); err == nil {
+			return n
+		}
+	}
+	return 1
 }
 
 func (m *Moteur) indexer(f *fichier) error {
@@ -262,8 +329,13 @@ func (m *Moteur) indexer(f *fichier) error {
 			// Fin abîmée : on coupe le fichier au dernier bloc complet.
 			m.BlocsAbimes.Add(1)
 			m.opt.Journal.Warn("fin de segment abîmée, coupée", "fichier", f.chemin, "position", pos)
-			if err := os.Truncate(f.chemin, pos); err != nil {
-				return err
+			if err := tronquer(f.chemin, pos); err != nil {
+				// Revue du 29/11 (S7) : ne bloque plus le démarrage. Les blocs
+				// complets restent lisibles ; on n'écrit plus jamais dans ce
+				// fichier (la fin abîmée resterait au milieu).
+				m.opt.Journal.Error("fin de segment abîmée impossible à couper : segment gardé en lecture seule",
+					"fichier", f.chemin, "erreur", err)
+				f.abandonne = true
 			}
 			break
 		}
@@ -273,6 +345,9 @@ func (m *Moteur) indexer(f *fichier) error {
 	f.taille = pos
 	return nil
 }
+
+// tronquer : os.Truncate, remplaçable dans les tests (erreur simulée).
+var tronquer = os.Truncate
 
 func (f *fichier) ajouterBloc(b bloc) {
 	if len(f.blocs) == 0 || b.tmin < f.tmin {
@@ -286,9 +361,26 @@ func (f *fichier) ajouterBloc(b bloc) {
 
 // Ecrire ajoute des lignes au bloc en cours ; il est écrit sur disque quand il
 // atteint TailleBloc (ou après Vidage, par la tâche de fond).
+//
+// Revue du 29/11 (S1) : tant que l'écriture sur disque échoue, Ecrire
+// renvoie une erreur (503 pour l'agent, qui garde son lot et le renverra).
+// Si l'écriture échoue pendant ce lot, ses lignes encore en mémoire sont
+// retirées : le lot sera renvoyé en entier, sans doublon (sauf la partie
+// déjà écrite sur disque d'un autre tampon, cas rare : grand parc).
 func (m *Moteur) Ecrire(_ context.Context, lignes []stockage.Ligne) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.echec != nil {
+		return fmt.Errorf("stockage des logs indisponible (écriture sur disque en échec) : %w", m.echec)
+	}
+	// Longueur de chaque tampon avant le lot (pour retirer le lot en cas d'échec).
+	if cap(m.longueurs) < len(m.enCours) {
+		m.longueurs = make([]int, len(m.enCours))
+	}
+	avant := m.longueurs[:len(m.enCours)]
+	for q := range m.enCours {
+		avant[q] = len(m.enCours[q].lignes)
+	}
 	for i := range lignes {
 		p := m.partition(&lignes[i])
 		t := &m.enCours[p]
@@ -297,14 +389,14 @@ func (m *Moteur) Ecrire(_ context.Context, lignes []stockage.Ligne) error {
 		}
 		t.lignes = append(t.lignes, lignes[i])
 		m.noterValeurs(&lignes[i])
-		t.taille += len(lignes[i].Msg) + 40
-		for k, v := range lignes[i].Champs {
-			t.taille += len(k) + len(v)
-		}
+		t.taille += tailleLigne(&lignes[i])
 		if t.taille >= m.opt.TailleBloc {
 			if err := m.viderPartition(p); err != nil {
+				m.retirerLot(avant)
+				m.bornerTampons()
 				return err
 			}
+			avant[p] = 0 // tampon écrit : ce qui suit vient de ce lot
 		}
 	}
 	m.Lignes.Add(uint64(len(lignes)))
@@ -313,6 +405,56 @@ func (m *Moteur) Ecrire(_ context.Context, lignes []stockage.Ligne) error {
 		m.arrivees = make(chan struct{})
 	}
 	return nil
+}
+
+// tailleLigne : place estimée d'une ligne dans le bloc (texte avant compression).
+func tailleLigne(l *stockage.Ligne) int {
+	n := len(l.Msg) + 40
+	for k, v := range l.Champs {
+		n += len(k) + len(v)
+	}
+	return n
+}
+
+// retirerLot remet chaque tampon à sa longueur d'avant le lot (m.mu tenu).
+func (m *Moteur) retirerLot(avant []int) {
+	for q := range m.enCours {
+		t := &m.enCours[q]
+		if len(t.lignes) <= avant[q] {
+			continue
+		}
+		clear(t.lignes[avant[q]:])
+		t.lignes = t.lignes[:avant[q]]
+		if len(t.lignes) == 0 {
+			*t = tampon{}
+			continue
+		}
+		t.taille = 0
+		for i := range t.lignes {
+			t.taille += tailleLigne(&t.lignes[i])
+		}
+	}
+}
+
+// bornerTampons : disque en panne, les lignes déjà acceptées restent en
+// mémoire, au plus 4 blocs par tampon ; au-delà, les plus anciennes sont
+// jetées et comptées (LignesPerdues). m.mu tenu.
+func (m *Moteur) bornerTampons() {
+	borne := 4 * m.opt.TailleBloc
+	for q := range m.enCours {
+		t := &m.enCours[q]
+		if t.taille <= borne {
+			continue
+		}
+		i := 0
+		for t.taille > borne && i < len(t.lignes) {
+			t.taille -= tailleLigne(&t.lignes[i])
+			i++
+		}
+		t.lignes = append([]stockage.Ligne(nil), t.lignes[i:]...) // rend la mémoire des lignes jetées
+		m.LignesPerdues.Add(uint64(i))                            // #nosec G115 -- i ≥ 0
+		m.opt.Journal.Error("logs en attente d'écriture jetés (disque en panne, tampon plein)", "lignes", i)
+	}
 }
 
 // Arrivees : canal fermé à la prochaine écriture de lignes (logs en direct,
@@ -333,13 +475,23 @@ func (m *Moteur) partition(l *stockage.Ligne) int {
 	return int(h.Sum32() % uint32(len(m.enCours))) // #nosec G115 -- len(m.enCours) petit et positif
 }
 
-// viderVerrou écrit tous les blocs en cours (m.mu tenu).
+// viderVerrou écrit tous les blocs en cours (m.mu tenu). Si tout est
+// écrit, l'état « en échec » est levé : Ecrire accepte de nouveau les lots.
 func (m *Moteur) viderVerrou() error {
 	var errs []error
 	for p := range m.enCours {
 		errs = append(errs, m.viderPartition(p))
 	}
-	return errors.Join(errs...)
+	err := errors.Join(errs...)
+	if err != nil {
+		m.bornerTampons()
+		return err
+	}
+	if m.echec != nil {
+		m.opt.Journal.Info("écriture des logs rétablie")
+		m.echec = nil
+	}
+	return nil
 }
 
 // lignesEnCours : copie des lignes pas encore écrites (m.mu tenu).
@@ -356,8 +508,9 @@ func (m *Moteur) viderPartition(p int) error {
 	if len(m.enCours[p].lignes) == 0 {
 		return nil
 	}
+	// Le tampon n'est vidé qu'après l'écriture réussie (revue du 29/11, S1) :
+	// avant, un disque plein perdait des lignes déjà acquittées.
 	lignes := m.enCours[p].lignes
-	m.enCours[p] = tampon{}
 	e := &entete{tmin: lignes[0].T, tmax: lignes[0].T, lignes: len(lignes), index: map[string][]string{}}
 	valeurs := map[string]map[string]struct{}{}
 	motsBloc := map[string]struct{}{}
@@ -411,38 +564,105 @@ func (m *Moteur) viderPartition(p int) error {
 
 	f, err := m.fichierCourant()
 	if err != nil {
-		return err
+		return m.echecEcriture(err)
 	}
 	// Une seule écriture : en-tête et données ensemble.
-	if _, err := f.f.Write(append(tete, donnees...)); err != nil {
-		return err
+	if _, err := ecrireBloc(f.f, append(tete, donnees...)); err != nil {
+		m.effacerEcriture(f)
+		return m.echecEcriture(err)
 	}
 	f.ajouterBloc(bloc{pos: f.taille, tmin: e.tmin, tmax: e.tmax})
 	f.taille += int64(len(tete) + len(donnees))
+	m.enCours[p] = tampon{}
 	m.Blocs.Add(1)
+	m.Sante.Reussite(m.opt.Maintenant())
 	return nil
 }
+
+// reessaiEcriture : après un échec, intervalle entre deux essais de vidage
+// par la tâche de fond (le bloc est compressé de nouveau à chaque essai).
+const reessaiEcriture = 5 * time.Second
+
+// echecEcriture note un échec d'écriture (m.mu tenu) : Ecrire refusera les
+// lots jusqu'au prochain vidage réussi. Une ligne de journal au plus par
+// minute (pas d'inondation pendant une panne de disque).
+func (m *Moteur) echecEcriture(err error) error {
+	t := m.opt.Maintenant()
+	m.Sante.Echec(t)
+	m.echec, m.essaiLe = err, t
+	if m.journalLe.IsZero() || t.Sub(m.journalLe) >= time.Minute {
+		m.journalLe = t
+		m.opt.Journal.Error("écriture d'un bloc de logs impossible : lots refusés (les agents les gardent) jusqu'au retour du disque",
+			"erreur", err, "echecs", m.Sante.Echecs.Load())
+	}
+	return err
+}
+
+// effacerEcriture : Write a échoué, peut-être après avoir écrit une partie
+// du bloc (revue du 29/11, S2). Ces octets orphelins décaleraient le bloc
+// suivant et, au redémarrage, tout ce qui suit serait coupé. On revient à
+// la taille connue ; si c'est impossible, ce segment est abandonné (fermé,
+// plus jamais rouvert en écriture) et la suite ira dans un nouveau fichier
+// (« AAAAMMJJHH-2.seg »). Au redémarrage, la fin orpheline du segment
+// abandonné est coupée par indexer.
+func (m *Moteur) effacerEcriture(f *fichier) {
+	err := couper(f.f, f.taille)
+	if err == nil {
+		return
+	}
+	m.opt.Journal.Error("écriture partielle impossible à effacer : segment abandonné", "fichier", f.chemin, "erreur", err)
+	_ = f.f.Close()
+	f.f, f.abandonne = nil, true
+}
+
+// ecrireBloc et couper : (*os.File).Write et Truncate, remplaçables dans
+// les tests (disque plein, écriture partielle simulés).
+var (
+	ecrireBloc = func(f *os.File, b []byte) (int, error) { return f.Write(b) }
+	couper     = func(f *os.File, taille int64) error { return f.Truncate(taille) }
+)
 
 // fichierCourant renvoie le segment de l'heure de réception, en le créant
 // (et en fermant le précédent) si besoin.
 func (m *Moteur) fichierCourant() (*fichier, error) {
 	h := m.opt.Maintenant().UTC().Truncate(time.Hour)
-	if n := len(m.fichiers); n > 0 && m.fichiers[n-1].heure == h.Unix() && m.fichiers[n-1].f != nil {
+	n := len(m.fichiers)
+	if n > 0 && m.fichiers[n-1].heure == h.Unix() && m.fichiers[n-1].f != nil {
 		return m.fichiers[n-1], nil
 	}
 	m.fermerCourant()
-	chemin := filepath.Join(m.opt.Dossier, h.Format("2006010215")+".seg")
-	fd, err := os.OpenFile(chemin, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600) // #nosec G304 -- nom fabriqué ici
+	if n > 0 && m.fichiers[n-1].heure == h.Unix() && !m.fichiers[n-1].abandonne {
+		// Reprise après redémarrage (ou après une erreur d'ouverture) dans
+		// la même heure : on continue CE fichier.
+		f := m.fichiers[n-1]
+		fd, err := os.OpenFile(f.chemin, os.O_WRONLY|os.O_APPEND, 0o600) // #nosec G304 -- chemin de l'index
+		if err != nil {
+			return nil, err
+		}
+		f.f = fd
+		return f, nil
+	}
+	chemin := m.cheminLibre(h)
+	fd, err := os.OpenFile(chemin, os.O_CREATE|os.O_EXCL|os.O_WRONLY|os.O_APPEND, 0o600) // #nosec G304 -- nom fabriqué ici
 	if err != nil {
 		return nil, err
-	}
-	if n := len(m.fichiers); n > 0 && m.fichiers[n-1].heure == h.Unix() {
-		m.fichiers[n-1].f = fd // reprise après redémarrage dans la même heure
-		return m.fichiers[n-1], nil
 	}
 	f := &fichier{heure: h.Unix(), chemin: chemin, f: fd}
 	m.fichiers = append(m.fichiers, f)
 	return f, nil
+}
+
+// cheminLibre : « AAAAMMJJHH.seg », ou « AAAAMMJJHH-2.seg », « -3 »… si ce
+// nom existe déjà (segment de l'heure abandonné après une écriture partielle).
+func (m *Moteur) cheminLibre(h time.Time) string {
+	racine := filepath.Join(m.opt.Dossier, h.Format("2006010215"))
+	chemin := racine + ".seg"
+	for i := 2; ; i++ {
+		if _, err := os.Lstat(chemin); errors.Is(err, os.ErrNotExist) {
+			return chemin
+		}
+		chemin = racine + "-" + strconv.Itoa(i) + ".seg"
+	}
 }
 
 // fermerCourant : fsync puis fermeture du segment ouvert.
@@ -467,7 +687,21 @@ func (m *Moteur) ReglerPartitions(n int) error {
 		return nil
 	}
 	err := m.viderVerrou()
+	var restes []stockage.Ligne
+	if err != nil {
+		restes = m.lignesEnCours() // disque en panne : rien n'est jeté
+	}
 	m.enCours = make([]tampon, n)
+	maintenant := m.opt.Maintenant()
+	for i := range restes {
+		t := &m.enCours[m.partition(&restes[i])]
+		if len(t.lignes) == 0 {
+			t.debut = maintenant
+		}
+		t.lignes = append(t.lignes, restes[i])
+		t.taille += tailleLigne(&restes[i])
+	}
+	m.bornerTampons()
 	return err
 }
 
@@ -548,10 +782,21 @@ func (m *Moteur) boucle() {
 		}
 		maintenant := m.opt.Maintenant()
 		m.mu.Lock()
-		var err error
-		for p, t := range m.enCours {
-			if len(t.lignes) > 0 && maintenant.Sub(t.debut) >= m.opt.Vidage {
-				err = errors.Join(err, m.viderPartition(p))
+		if m.echec != nil {
+			// Disque en échec : nouvel essai de tout écrire toutes les 5 s
+			// (journal fait par echecEcriture, au plus une ligne par minute).
+			if maintenant.Sub(m.essaiLe) >= reessaiEcriture {
+				_ = m.viderVerrou()
+			}
+		} else {
+			echec := false
+			for p, t := range m.enCours {
+				if len(t.lignes) > 0 && maintenant.Sub(t.debut) >= m.opt.Vidage {
+					echec = m.viderPartition(p) != nil || echec
+				}
+			}
+			if echec {
+				m.bornerTampons()
 			}
 		}
 		// Changement d'heure : le segment précédent est fermé (fsync).
@@ -560,9 +805,6 @@ func (m *Moteur) boucle() {
 			m.fermerCourant()
 		}
 		m.mu.Unlock()
-		if err != nil {
-			m.opt.Journal.Error("écriture d'un bloc de logs", "erreur", err)
-		}
 		if maintenant.Sub(derniereP) >= time.Minute {
 			derniereP = maintenant
 			if err := m.Purger(); err != nil {
@@ -611,8 +853,8 @@ func (m *Moteur) PlusAncien() time.Time {
 	defer m.mu.Unlock()
 	var t time.Time
 	for _, f := range m.fichiers {
-		h, err := time.ParseInLocation("2006010215", strings.TrimSuffix(filepath.Base(f.chemin), ".seg"), time.UTC)
-		if err == nil && (t.IsZero() || h.Before(t)) {
+		h, ok := heureSegment(filepath.Base(f.chemin))
+		if ok && (t.IsZero() || h.Before(t)) {
 			t = h
 		}
 	}
