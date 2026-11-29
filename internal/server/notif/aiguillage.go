@@ -379,6 +379,7 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 		}
 	}
 	m.Dependantes = g.dependantes(m.Actives, actives, t)
+	g.reglages.sansSonLaNuit(m, t) // heures calmes (revue du 29/11)
 	return m
 }
 

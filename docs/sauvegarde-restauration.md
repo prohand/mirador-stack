@@ -85,6 +85,19 @@ Une destination distante en échec fait échouer la sauvegarde (l'archive
 locale est gardée) : l'historique montre l'erreur, et l'alerte « sauvegarde
 en échec ou trop ancienne » (étape 4) préviendra.
 
+Depuis la 0.6.36 :
+- **Place libre vérifiée avant de commencer** : la sauvegarde est refusée
+  (« place insuffisante… ») s'il reste moins que la dernière archive × 1,2
+  plus 10 % du disque. L'alerte de sauvegarde en échec prévient.
+- **Rétention avant l'archive** : les plus vieilles archives sont retirées
+  avant d'écrire la nouvelle (jamais la dernière), donc jamais plus de
+  `conserver` archives sur le disque, même pendant la sauvegarde.
+- **SFTP** : la taille du fichier envoyé est comparée à l'archive locale
+  avant de le renommer ; sinon l'envoi est en échec et le fichier provisoire
+  est effacé.
+- **Copies « avant migration »** (`/var/lib/mirador/sauvegardes`) : seules
+  les 3 plus récentes sont gardées.
+
 ## Sauvegarder maintenant
 
 ```bash

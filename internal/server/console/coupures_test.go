@@ -87,6 +87,8 @@ func TestPageCoupures(t *testing.T) {
 		}
 		ajout("pve", "node_uname_info", 1)
 		ajout("pve", "mirador_agent_queue_dropped_total", 0)
+		// pve a un tampon disque (agent récent) ; nas non (ancien agent).
+		_, _ = app.Append(0, labels.FromStrings("__name__", "mirador_agent_tampon_disque_octets", "instance", "pve", "flux", "metriques"), ts.UnixMilli(), 0)
 		// nas : la première heure de la coupure est perdue (3 lots jetés).
 		if !dedans || ts.Sub(debut) >= time.Hour {
 			ajout("nas", "node_uname_info", 1)
@@ -118,7 +120,10 @@ func TestPageCoupures(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 	for _, attendu := range []string{"Coupures de site", "Bilan : site maison", "Coupures des 30 derniers jours (1)",
-		`<span class="pastille ok">Rattrapé</span>`, "Trou : 3 lot(s) jeté(s)", "3,0 Mo", "(37 % de 8 Mo)", "19 h", `class="actif" href="/coupures"`} {
+		`<span class="pastille ok">Rattrapé</span>`, "Trou : 3 lot(s) jeté(s)", "3,0 Mo", "(37 % de 8 Mo)", `class="actif" href="/coupures"`,
+		// Autonomie (revue du 29/11, A1) : nas, mémoire seule (8 Mo / 120 o/s) ;
+		// pve, mémoire + 70 % du tampon disque par défaut (22 Mo).
+		`19 h 25 <small class="pale">(8,0 Mo,`, `2 j <small class="pale">(22,0 Mo,`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page des coupures : %q absent", attendu)
 		}
@@ -154,5 +159,27 @@ func TestBandeauSiteInjoignable(t *testing.T) {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bandeau : %q absent de %s", attendu, corps)
 		}
+	}
+}
+
+// Revue du 29/11 (A1) : capacité comptée pour l'autonomie.
+func TestCapaciteTampon(t *testing.T) {
+	if c := capaciteTampon(0, false, 0, false); c != 8<<20 {
+		t.Errorf("sans tampon disque : %v", c)
+	}
+	// 8 Mio + 70 % de 20 Mio : 2,75 fois la mémoire seule.
+	if c := capaciteTampon(0, true, 0, false); c != 8<<20+14<<20 {
+		t.Errorf("tampon disque par défaut : %v", c)
+	}
+	// Plus gardé sur disque que le défaut : quota agrandi, pris en compte.
+	if c := capaciteTampon(30<<20, true, 0, false); c != 8<<20+30<<20 {
+		t.Errorf("quota agrandi : %v", c)
+	}
+	// Quota envoyé par l'agent (0.6.36) : il fait foi, même tampon vide.
+	if c := capaciteTampon(0, true, 50<<20, true); c != 8<<20+50<<20 {
+		t.Errorf("quota envoyé : %v", c)
+	}
+	if c := capaciteTampon(0, true, 0, true); c != 8<<20+14<<20 {
+		t.Errorf("quota nul (pas de tampon disque) : %v", c)
 	}
 }

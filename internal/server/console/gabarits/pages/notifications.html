@@ -129,6 +129,9 @@
 </tbody></table></div><small class="aide">Défauts : critique 10 s / 5 min / 2 h avec son ; avertissement et info 30 s / 5 min / 12 h. « Regrouper pendant » : écart minimum entre deux messages d'un même groupe. Escalade : alerte pas prise en charge après ce délai, aussi envoyée au canal de secours (une fois).</small>
 <label class="regrouper">Regrouper dans un même message les alertes qui ont les mêmes étiquettes <input name="grouper_par" value="{{range $i, $e := $r.GrouperPar}}{{if $i}}, {{end}}{{$e}}{{end}}" maxlength="300"> <small class="aide">Défaut : alertname, instance</small></label>
 <label class="case"><input type="checkbox" name="extraits_logs" value="1" {{if not $r.SansExtraitsLogs}}checked{{end}}> Joindre les 5 dernières lignes de logs du service, du conteneur ou du noyau en cause (alertes nouvelles seulement ; logs déjà masqués par l'agent)</label>
+{{$hc := $r.HeuresCalmes}}<div class="heures-calmes" id="heures-calmes"><label class="case"><input type="checkbox" name="calme_actif" value="1"{{if and $hc $hc.Actif}} checked{{end}}> Heures calmes : avertissements et infos sans son</label>
+<span class="plage">de <input type="time" name="calme_debut" value="{{if $hc}}{{$hc.Debut}}{{else}}22:00{{end}}" aria-label="Début des heures calmes" required> à <input type="time" name="calme_fin" value="{{if $hc}}{{$hc.Fin}}{{else}}07:00{{end}}" aria-label="Fin des heures calmes" required></span>
+<small class="aide">Heure du fuseau des messages. Les alertes critiques sonnent toujours ; rien n'est retardé, seul le son est coupé.</small></div>
 </section>
 {{if .Admin}}<div class="barre-enregistrer"><span class="doux" data-barre-etat>Aucun changement</span>
 <button name="action" value="defaut" class="lien-discret" formnovalidate data-confirmer="Rétablir les valeurs par défaut (les canaux décrits sont gardés) ?">Rétablir les valeurs par défaut</button>

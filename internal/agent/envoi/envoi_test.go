@@ -123,8 +123,10 @@ func TestEnvoiDansLOrdreAvecReprise(t *testing.T) {
 
 	srv.mu.Lock()
 	defer srv.mu.Unlock()
-	if len(srv.recus) != 2 || !bytes.Equal(srv.recus[0], []byte("lot1")) || !bytes.Equal(srv.recus[1], []byte("lot2")) {
-		t.Errorf("lots reçus dans le désordre ou manquants : %q", srv.recus)
+	// Reprise après un échec (revue du 29/11, A1) : le plus récent d'abord,
+	// puis l'arriéré.
+	if len(srv.recus) != 2 || !bytes.Equal(srv.recus[0], []byte("lot2")) || !bytes.Equal(srv.recus[1], []byte("lot1")) {
+		t.Errorf("lots reçus dans le mauvais ordre ou manquants : %q", srv.recus)
 	}
 	if e.Echecs.Load() != 2 {
 		t.Errorf("2 échecs attendus, %d", e.Echecs.Load())

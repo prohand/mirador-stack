@@ -38,7 +38,7 @@ const (
 
 // nouvelleChaineLogs prépare la chaîne, ou renvoie nil si les logs sont
 // désactivés (pas d'adresse, ou MIRADOR_JOURNAL=non).
-func nouvelleChaineLogs(cfg config.Agent, token string, j *slog.Logger) *chaineLogs {
+func nouvelleChaineLogs(cfg config.Agent, token string, j *slog.Logger, refus *envoi.Refus) *chaineLogs {
 	journalActif := cfg.Journal
 	dockerActif := cfg.LogsDocker && cfg.Docker != ""
 	if cfg.URLLogs == "" || (!journalActif && !dockerActif) {
@@ -79,6 +79,7 @@ func nouvelleChaineLogs(cfg config.Agent, token string, j *slog.Logger) *chaineL
 			"Content-Encoding": "gzip",
 		}),
 		Journal: j,
+		Refus:   refus,
 	})
 	return c
 }

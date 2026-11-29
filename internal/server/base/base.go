@@ -22,6 +22,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -153,7 +154,50 @@ func migrerJusqua(ctx context.Context, db *sql.DB, dossierSauvegardes string, ci
 			return copie, fmt.Errorf("migration %s : %w (copie de la base avant migration : %s)", m.nom, err, copie)
 		}
 	}
+	// Migration réussie : seules les 3 copies les plus récentes sont
+	// gardées (revue du 29/11, S5 : elles s'accumulaient à chaque mise à
+	// jour). Une erreur ici ne fait pas échouer le démarrage.
+	_ = PurgerCopiesMigration(dossierSauvegardes, CopiesMigrationGardees)
 	return copie, nil
+}
+
+// CopiesMigrationGardees : copies « avant-migration-*.db » gardées.
+const CopiesMigrationGardees = 3
+
+// reCopieMigration : nom des copies d'avant migration (seuls fichiers que
+// PurgerCopiesMigration peut supprimer).
+var reCopieMigration = regexp.MustCompile(`^avant-migration-v\d+-(\d{8}-\d{6})\.db$`)
+
+// PurgerCopiesMigration ne garde que les « garder » copies d'avant
+// migration les plus récentes (date dans le nom) du dossier. Aucun autre
+// fichier n'est touché.
+func PurgerCopiesMigration(dossier string, garder int) error {
+	entrees, err := os.ReadDir(dossier)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	type copieDatee struct{ nom, date string }
+	var copies []copieDatee
+	for _, e := range entrees {
+		if m := reCopieMigration.FindStringSubmatch(e.Name()); m != nil && e.Type().IsRegular() {
+			copies = append(copies, copieDatee{e.Name(), m[1]})
+		}
+	}
+	// Plus récente d'abord (date du nom ; à date égale, l'ordre du nom).
+	sort.Slice(copies, func(i, j int) bool {
+		if copies[i].date != copies[j].date {
+			return copies[i].date > copies[j].date
+		}
+		return copies[i].nom > copies[j].nom
+	})
+	var errs []error
+	for _, c := range copies[min(max(garder, 1), len(copies)):] {
+		errs = append(errs, os.Remove(filepath.Join(dossier, c.nom)))
+	}
+	return errors.Join(errs...)
 }
 
 // appliquer exécute une migration et note sa version, dans une transaction :

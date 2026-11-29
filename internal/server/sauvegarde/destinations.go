@@ -143,9 +143,14 @@ func (d *destinationSFTP) Envoyer(ctx context.Context, chemin string, conserver 
 	}
 	if _, err := io.Copy(dst, src); err != nil {
 		_ = dst.Close()
+		_ = cl.Remove(tmp)
 		return err
 	}
 	if err := dst.Close(); err != nil {
+		_ = cl.Remove(tmp)
+		return err
+	}
+	if err := controlerTaille(cl, src, tmp); err != nil {
 		return err
 	}
 	_ = cl.Remove(final)
@@ -175,6 +180,34 @@ func (d *destinationSFTP) Envoyer(ctx context.Context, chemin string, conserver 
 		errs = append(errs, cl.Remove(path.Join(d.r.Dossier, n)))
 	}
 	return errors.Join(errs...)
+}
+
+// distantStat : ce qu'il faut du client SFTP pour contrôler une copie.
+type distantStat interface {
+	Stat(p string) (os.FileInfo, error)
+	Remove(p string) error
+}
+
+// controlerTaille : avant de donner son nom final à la copie distante, sa
+// taille doit être celle de l'archive locale (revue du 29/11) ; sinon
+// (disque du NAS plein, copie tronquée sans erreur), le fichier provisoire
+// est supprimé et l'envoi échoue (alerte SauvegardeEnEchec).
+func controlerTaille(cl distantStat, local *os.File, tmp string) error {
+	infoLocale, err := local.Stat()
+	if err != nil {
+		_ = cl.Remove(tmp)
+		return err
+	}
+	infoDistante, err := cl.Stat(tmp)
+	if err != nil {
+		_ = cl.Remove(tmp)
+		return fmt.Errorf("copie distante introuvable après l'envoi : %w", err)
+	}
+	if infoDistante.Size() != infoLocale.Size() {
+		_ = cl.Remove(tmp)
+		return fmt.Errorf("copie distante incomplète (%d octets sur %d) : supprimée", infoDistante.Size(), infoLocale.Size())
+	}
+	return nil
 }
 
 // --- S3 ----------------------------------------------------------------------------

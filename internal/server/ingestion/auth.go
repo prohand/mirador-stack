@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"regexp"
@@ -29,6 +30,12 @@ type Machine struct {
 
 // ErrToken : token absent, inconnu, révoqué, ou machine non approuvée.
 var ErrToken = errors.New("token absent ou invalide")
+
+// ErrTokenRevoque : token connu en base, mais révoqué ou dont la machine
+// n'est pas (ou plus) approuvée. errors.Is(err, ErrToken) reste vrai.
+// L'ingestion ne le compte pas comme une tentative au hasard (revue du
+// 29/11, A6) : ce n'est pas de la force brute.
+var ErrTokenRevoque = fmt.Errorf("%w (token révoqué ou machine non approuvée)", ErrToken)
 
 // ErrIP : token valable, mais utilisé depuis une adresse non autorisée pour
 // cette machine (HTTP 403 : l'agent garde ses lots et réessaie, rien n'est
@@ -91,6 +98,7 @@ type entreeCache struct {
 	ips    []netip.Prefix // vide : toute adresse
 	liee   string         // empreinte de machine exigée ('' : aucune)
 	ok     bool           // false : token refusé (cache négatif)
+	connu  bool           // refusé mais présent en base (révoqué, machine non approuvée)
 	expire int64          // nanosecondes Unix
 }
 
@@ -162,6 +170,9 @@ func (a *Auth) verifier(ctx context.Context, token string, ip netip.Addr, emprei
 		}
 	}
 	if !c.ok {
+		if c.connu {
+			return Machine{}, ErrTokenRevoque
+		}
 		return Machine{}, ErrToken
 	}
 	if !ipAutorisee(c.ips, ip) {
@@ -225,14 +236,22 @@ func (a *Auth) chercher(ctx context.Context, e [32]byte, maintenant time.Time) (
 	a.mu.Lock()
 	gen := a.generation // avant la lecture : un Oublier pendant la lecture se verra
 	a.mu.Unlock()
-	err := a.db.QueryRowContext(ctx, `SELECT m.id, m.nom, m.type, m.site, m.env, m.groupe, m.ips_autorisees, m.empreinte_liee FROM tokens t
+	// Une seule lecture (empreinte unique, indexée) : le token est trouvé
+	// même révoqué, pour distinguer « connu mais refusé » d'un token tiré
+	// au hasard (revue du 29/11, A6).
+	var revoque int64
+	var statut string
+	err := a.db.QueryRowContext(ctx, `SELECT m.id, m.nom, m.type, m.site, m.env, m.groupe, m.ips_autorisees, m.empreinte_liee, t.revoque_le, m.statut FROM tokens t
 		JOIN machines m ON m.id = t.machine_id
-		WHERE t.empreinte = ? AND t.revoque_le = 0 AND m.statut = 'approuvee'`, e[:]).Scan(&c.m.ID, &c.m.Nom, &c.m.Type, &c.m.Site, &c.m.Env, &c.m.Groupe, &ips, &c.liee)
+		WHERE t.empreinte = ?`, e[:]).Scan(&c.m.ID, &c.m.Nom, &c.m.Type, &c.m.Site, &c.m.Env, &c.m.Groupe, &ips, &c.liee, &revoque, &statut)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		c.expire = maintenant.Add(dureeCacheRefus).UnixNano()
 	case err != nil:
 		return c, err
+	case revoque != 0 || statut != "approuvee":
+		// Refusé, mais connu : rien de la machine n'est gardé.
+		c = entreeCache{connu: true, expire: maintenant.Add(dureeCacheRefus).UnixNano()}
 	default:
 		c.ok = true
 		c.expire = maintenant.Add(dureeCache).UnixNano()
