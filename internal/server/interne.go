@@ -163,6 +163,13 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 			if d, ok := s.ing.Decalage(m.ID); ok {
 				ajout("mirador_machine_decalage_horloge_secondes", d.Seconds(), "instance", m.Nom)
 			}
+			// Mesures écartées par l'ingestion (revue du 29/11, A4) : datées
+			// dans le futur (horloge en avance) ou de plus de 24 h. Rien
+			// pour une machine qui n'en a jamais eu (pas de série vide).
+			if futurs, anciens := s.ing.PointsEcartes(m.ID); futurs+anciens > 0 {
+				ajout("mirador_machine_points_ecartes_total", float64(futurs), "instance", m.Nom, "raison", "futur")
+				ajout("mirador_machine_points_ecartes_total", float64(anciens), "instance", m.Nom, "raison", "ancien")
+			}
 			if m.MajEchec != "" {
 				ajout("mirador_machine_maj_echec", 1, "instance", m.Nom, "version", m.MajEchec)
 			}

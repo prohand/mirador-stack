@@ -90,13 +90,16 @@ func TestRevueSanteStockage(t *testing.T) {
 		}
 		if nom == "mirador_ecritures_echec_total" {
 			for _, x := range ss {
-				if b := x.Valeur("base"); (b == "logs") != (x.Points[0].V == 2) || (b != "logs" && b != "metriques") {
-					t.Errorf("%s{base=%q} = %v", nom, b, x.Points[0].V)
+				// Dernier point : la boucle de fond a pu écrire un premier
+				// point (0) juste au démarrage.
+				v := x.Points[len(x.Points)-1].V
+				if b := x.Valeur("base"); (b == "logs") != (v == 2) || (b != "logs" && b != "metriques") {
+					t.Errorf("%s{base=%q} = %v", nom, b, v)
 				}
 			}
 		}
-		if nom == "mirador_ingestion_refus_503_total" && ss[0].Points[0].V != 2 {
-			t.Errorf("refus 503 : %v", ss[0].Points[0].V)
+		if v := ss[0].Points[len(ss[0].Points)-1].V; nom == "mirador_ingestion_refus_503_total" && v != 2 {
+			t.Errorf("refus 503 : %v", v)
 		}
 	}
 }

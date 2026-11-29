@@ -42,7 +42,11 @@ var prefixesReserves = []string{
 // mirador_processus_*, mirador_pve_invite_*).
 var nomsReservesServeur = map[string]bool{
 	"mirador_base_octets":                      true,
+	"mirador_ecritures_echec_total":            true, // revue du 29/11 (S3)
 	"mirador_file_notifications":               true,
+	"mirador_ingestion_refus_503_total":        true, // revue du 29/11 (S3)
+	"mirador_logs_blocs_abimes_total":          true, // revue du 29/11 (S3)
+	"mirador_logs_lignes_perdues_total":        true, // revue du 29/11 (S1)
 	"mirador_logs_motifs":                      true,
 	"mirador_logs_recues_total":                true,
 	"mirador_metriques_octets":                 true,
