@@ -13,6 +13,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"sync"
 	"time"
 
 	"mirador-stack/internal/agent/config"
@@ -82,13 +83,58 @@ func Ajouter(b *metrics.Batch, s config.Sonde, r Resultat, err error) {
 
 // Tourner : toutes les sondes toutes les 5 min ; un lot par sonde
 // (instance = équipement), passé à envoyer.
+//
+// Revue du 29/11 (A5) : 8 sondes à la fois au plus (même méthode que
+// checks.passer de l'agent). Une par une, un VLAN éteint (10 s par sonde,
+// jusqu'à 100 sondes) faisait durer le cycle ~17 min au lieu de 5 : séries
+// périmées et alertes qui clignotaient. Pire cas maintenant : 100 / 8 × 10 s
+// ≈ 2 min. Coût : 8 connexions TLS et 8 petites goroutines au plus.
 func Tourner(ctx context.Context, sondes []config.Sonde, envoyer func(*metrics.Batch), journal *slog.Logger) {
 	t := time.NewTicker(Intervalle)
 	defer t.Stop()
-	echecs := map[string]string{}
+	p := &passage{envoyer: envoyer, journal: journal, echecs: map[string]string{}}
 	for {
-		for _, s := range sondes {
-			r, err := Sonder(ctx, s)
+		p.passer(ctx, sondes)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// paralleles : sondes en cours en même temps, au plus.
+const paralleles = 8
+
+// sonder : la sonde réelle (remplacée dans les tests).
+var sonder = Sonder
+
+// passage : état gardé d'un cycle à l'autre. Le verrou protège echecs et
+// les appels à envoyer (un lot à la fois, comme avant).
+type passage struct {
+	envoyer func(*metrics.Batch)
+	journal *slog.Logger
+	mu      sync.Mutex
+	echecs  map[string]string // adresse → dernière erreur ('' : réussie)
+}
+
+// passer : toutes les sondes, 8 à la fois au plus ; rend la main quand
+// toutes sont finies. Arrêt demandé (ctx) : plus aucune sonde lancée, et
+// celles en cours n'envoient rien.
+func (p *passage) passer(ctx context.Context, sondes []config.Sonde) {
+	place := make(chan struct{}, paralleles)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	for _, s := range sondes {
+		select {
+		case <-ctx.Done():
+			return
+		case place <- struct{}{}:
+		}
+		wg.Add(1)
+		go func(s config.Sonde) {
+			defer func() { <-place; wg.Done() }()
+			r, err := sonder(ctx, s)
 			// Arrêt pendant l'essai (redémarrage du collecteur) : rien
 			// envoyé, sinon un faux échec (relecture du 21/11).
 			if err != nil && ctx.Err() != nil {
@@ -97,20 +143,23 @@ func Tourner(ctx context.Context, sondes []config.Sonde, envoyer func(*metrics.B
 			b := metrics.NewBatch(8, []metrics.Label{metrics.L("instance", s.Machine), metrics.L("job", "certs")})
 			b.Reset(time.Now().UnixMilli())
 			Ajouter(b, s, r, err)
-			envoyer(b)
-			msg := ""
-			if err != nil {
-				msg = err.Error()
-			}
-			if msg != echecs[s.Adresse] && msg != "" && journal != nil {
-				journal.Warn("sonde de certificat en échec", "adresse", s.Adresse, "erreur", msg)
-			}
-			echecs[s.Adresse] = msg
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
+			p.noter(s, b, err)
+		}(s)
 	}
+}
+
+// noter : envoie le lot d'une sonde et écrit au journal un échec nouveau
+// (une erreur qui se répète n'est écrite qu'une fois).
+func (p *passage) noter(s config.Sonde, b *metrics.Batch, err error) {
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.envoyer(b)
+	if msg != p.echecs[s.Adresse] && msg != "" && p.journal != nil {
+		p.journal.Warn("sonde de certificat en échec", "adresse", s.Adresse, "erreur", msg)
+	}
+	p.echecs[s.Adresse] = msg
 }
