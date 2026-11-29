@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"syscall"
 	"time"
 
 	"mirador-stack/internal/server/base"
@@ -318,6 +319,40 @@ func Retention(dossier string, conserver int) (supprimees []string, err error) {
 		supprimees = append(supprimees, a.Nom)
 	}
 	return supprimees, errors.Join(errs...)
+}
+
+// placeDisque : octets libres (pour un utilisateur non root) et taille du
+// disque qui contient dossier. Remplaçable dans les tests.
+var placeDisque = func(dossier string) (libre, total uint64, err error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dossier, &st); err != nil {
+		return 0, 0, err
+	}
+	return st.Bavail * uint64(st.Bsize), st.Blocks * uint64(st.Bsize), nil // #nosec G115 -- taille de bloc positive
+}
+
+// VerifierPlace refuse de commencer une archive dans dossier si la place
+// libre est inférieure à la taille de la dernière archive × 1,2 + 10 % du
+// disque (revue du 29/11, S6). Sans ce contrôle, une sauvegarde pouvait
+// remplir le disque, et avec lui les métriques et les logs. La sauvegarde
+// est alors notée en échec (alerte SauvegardeEnEchec).
+func VerifierPlace(dossier string) error {
+	libre, total, err := placeDisque(dossier)
+	if err != nil {
+		return fmt.Errorf("place libre du disque illisible : %w", err)
+	}
+	var derniere int64
+	if l, err := Lister(dossier); err == nil && len(l) > 0 {
+		derniere = l[0].Taille
+	}
+	besoin := uint64(float64(derniere)*1.2) + total/10 // #nosec G115 -- taille ≥ 0
+	if libre < besoin {
+		return fmt.Errorf("place insuffisante sur le disque pour la sauvegarde : %s libres, il en faut %s "+
+			"(dernière archive %s × 1,2, plus 10 %% du disque gardés pour les métriques et les logs) : "+
+			"libérer de la place ou garder moins d'archives",
+			FormatTaille(int64(libre)), FormatTaille(int64(besoin)), FormatTaille(derniere)) // #nosec G115 -- tailles de disque
+	}
+	return nil
 }
 
 // TailleMaxRestauration : borne par défaut des données extraites.
