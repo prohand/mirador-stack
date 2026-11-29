@@ -173,7 +173,9 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 				surPlace.Store(raison == distant.RaisonConfiguration)
 				arreterCollecte() // arrêt propre ; systemd relance l'agent
 			},
-			Verifier: a.VerifierMaintenant}
+			Verifier: a.VerifierMaintenant,
+			// Token refusé : battement espacé lui aussi (revue du 29/11, A6).
+			Refus: a.RefusToken()}
 		go lien.Tourner(ctxCollecte)
 		// Connexions SSH réussies (demande du 27/11) : seulement envoyées,
 		// pas de relevé immédiat.
@@ -202,9 +204,21 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	journal.Info("arrêt demandé, envoi des derniers lots")
 	a.Vider(5 * time.Second)
 	arreterEnvoi()
+	// Fin des boucles d'envoi attendue avant Sauver : un lot en cours
+	// d'envoi n'est pas aussi écrit sur disque (revue du 29/11, A2).
+	if !a.AttendreFinEnvoi(5 * time.Second) {
+		journal.Warn("envoi encore en cours après 5 s : un lot pourra être reçu deux fois")
+	}
 	a.Sauver()
-	if lots, _, _ := a.File().Etat(); lots > 0 {
-		journal.Warn("arrêt avec des lots non envoyés", "lots", lots)
+	// Bilan (revue du 29/11, A7) : avec le tampon disque, la file en
+	// mémoire est toujours vide ici ; on dit ce qui attend sur disque.
+	bilan := a.Bilan()
+	if bilan.DisqueMetriques+bilan.DisqueLogs > 0 {
+		journal.Info("arrêt : lots gardés sur disque, envoyés au prochain démarrage",
+			"metriques", bilan.DisqueMetriques, "logs", bilan.DisqueLogs)
+	}
+	if bilan.Perdus > 0 {
+		journal.Warn("arrêt avec des lots non envoyés (perdus)", "lots", bilan.Perdus)
 	}
 	if surPlace.Load() {
 		return relance.Code

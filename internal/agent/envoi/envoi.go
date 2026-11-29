@@ -12,6 +12,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -38,6 +39,9 @@ type Options struct {
 	// (5 requêtes/s pour métriques, logs, configuration, direct…) et
 	// faisait refuser les autres envois. 0 : 500 ms.
 	PauseRattrapage time.Duration
+	// Refus : suivi du token refusé (401/403), partagé avec les autres
+	// envois et le battement (revue du 29/11, A6). nil : pas de suivi.
+	Refus *Refus
 }
 
 // pauseRattrapageDefaut : au plus 2 lots par seconde pendant une reprise.
@@ -62,6 +66,13 @@ type Expediteur struct {
 	Echecs      atomic.Uint64
 	Rejetes     atomic.Uint64 // lots refusés définitivement par le serveur (400)
 	OctetsEnvoy atomic.Uint64
+
+	// Fin de Tourner (revue du 29/11, A2) : à l'arrêt, l'agent l'attend
+	// avant d'écrire la file sur disque (sinon le lot en cours d'envoi
+	// pouvait partir ET être sauvé, donc renvoyé au démarrage suivant).
+	lance   atomic.Bool
+	fini    chan struct{}
+	finUnie sync.Once
 }
 
 // NewExpediteur prépare un expéditeur. Le client HTTP par défaut impose TLS 1.2
@@ -82,21 +93,55 @@ func NewExpediteur(file *File, opt Options) *Expediteur {
 	if opt.Client == nil {
 		opt.Client = &http.Client{Timeout: opt.Delai, Transport: TransportServeur()}
 	}
-	return &Expediteur{opt: opt, file: file}
+	return &Expediteur{opt: opt, file: file, fini: make(chan struct{})}
+}
+
+// Attendre : attend (au plus delai) la fin de Tourner après l'arrêt de son
+// contexte. Vrai si elle est finie (ou n'a jamais été lancée).
+func (e *Expediteur) Attendre(delai time.Duration) bool {
+	if !e.lance.Load() {
+		return true
+	}
+	t := time.NewTimer(delai)
+	defer t.Stop()
+	select {
+	case <-e.fini:
+		return true
+	case <-t.C:
+		return false
+	}
 }
 
 // erreurDefinitive : le serveur refuse ce lot pour toujours (inutile de réessayer).
 var erreurDefinitive = errors.New("lot refusé par le serveur")
 
 // Tourner envoie les lots jusqu'à l'arrêt du contexte.
+//
+// Ordre : du plus ancien au plus récent, sauf au début d'une reprise
+// (après un échec) : le lot le plus récent part d'abord, puis l'arriéré
+// (revue du 29/11, A1 : la machine est vue tout de suite, l'alerte
+// « agent muet » se ferme sans attendre la fin du rattrapage).
 func (e *Expediteur) Tourner(ctx context.Context) {
+	e.lance.Store(true)
+	defer e.finUnie.Do(func() { close(e.fini) })
 	attente := e.opt.AttenteMin
 	// reprise : un envoi a échoué et la file n'a pas encore été vidée
 	// depuis ; seulement là, les lots sont espacés (rattrapage).
 	reprise := false
+	// recentDabord : un envoi a échoué ; le prochain essai prend le lot
+	// le plus récent.
+	recentDabord := false
 	var renouv Renouveleur
 	for {
-		lot := e.file.Premier()
+		if ctx.Err() != nil {
+			return
+		}
+		var lot []byte
+		if recentDabord {
+			lot = e.file.Dernier()
+		} else {
+			lot = e.file.Premier()
+		}
 		if lot == nil {
 			select {
 			case <-ctx.Done():
@@ -109,12 +154,15 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 		if renouv.Noter(e.opt.Client, err) {
 			e.opt.Journal.Info("serveur sans réponse : connexion renouvelée", "url", e.opt.URL)
 		}
+		// Token refusé depuis longtemps : plus d'écriture sur disque (A6).
+		e.file.suspendreDisque(e.opt.Refus.Actif())
 		switch {
 		case err == nil:
 			e.Envoyes.Add(1)
 			e.OctetsEnvoy.Add(uint64(len(lot)))
 			e.file.Retirer(lot)
 			attente = e.opt.AttenteMin
+			recentDabord = false
 			lots, _, _ := e.file.Etat()
 			attend := lots > 0 || e.file.OctetsDisque() > 0
 			reprise = reprise && attend
@@ -136,17 +184,26 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 			e.file.Retirer(lot)
 			e.opt.Journal.Error("lot rejeté par le serveur, abandonné", "url", e.opt.URL, "erreur", err)
 			continue
+		case ctx.Err() != nil:
+			return // arrêt demandé pendant l'envoi : pas un échec
 		}
 		e.Echecs.Add(1)
-		reprise = true
-		e.opt.Journal.Warn("envoi en échec, nouvel essai plus tard",
-			"url", e.opt.URL, "attente", attente.String(), "erreur", err)
+		reprise, recentDabord = true, true
 		// Attente avec aléa (± 20 %) pour que 25 agents ne reviennent pas tous
 		// en même temps après une coupure du serveur.
 		alea := time.Duration(float64(attente) * (0.8 + 0.4*rand.Float64())) // #nosec G404 -- aléa de délai, pas de sécurité
 		var plusTard *erreurPlusTard
 		if errors.As(err, &plusTard) {
 			alea = max(alea, plusTard.apres) // attente demandée par le serveur
+		}
+		if e.opt.Refus.Actif() {
+			// Token révoqué : un essai toutes les 5 min ; l'erreur claire est
+			// écrite une fois par heure par Refus (pas un message par essai).
+			alea = max(alea, RythmeTokenRefuse)
+			e.opt.Journal.Debug("envoi refusé (token), nouvel essai plus tard", "url", e.opt.URL, "attente", alea.String())
+		} else {
+			e.opt.Journal.Warn("envoi en échec, nouvel essai plus tard",
+				"url", e.opt.URL, "attente", attente.String(), "erreur", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -177,6 +234,7 @@ func (e *Expediteur) envoyer(ctx context.Context, lot []byte) error {
 		return err
 	}
 	defer resp.Body.Close()
+	e.opt.Refus.Noter(resp.StatusCode)
 	// Lit au plus 1 Kio de la réponse (message d'erreur) puis jette le reste,
 	// pour pouvoir réutiliser la connexion.
 	extrait, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))

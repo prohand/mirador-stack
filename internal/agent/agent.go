@@ -52,6 +52,11 @@ type Agent struct {
 	// complet : le prochain réveil fait un relevé complet (« Vérifier
 	// maintenant », SPEC § 127), collecteurs lents compris.
 	complet atomic.Bool
+	// refus : token refusé par le serveur (revue du 29/11, A6), suivi en
+	// commun par les envois de métriques, de logs et le battement.
+	refus *envoi.Refus
+	// saut : saut de l'horloge du système entre deux relevés (A4).
+	saut sautHorloge
 }
 
 // Nouveau prépare l'agent (rien ne tourne encore).
@@ -91,10 +96,14 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 		erreurs:     make(map[string]uint64),
 	}
 	a.interne.init(cfg.RacineProc)
+	// Points de plus de 24 h écartés par le serveur : inutile de les
+	// envoyer après une longue coupure (revue du 29/11, A1).
+	a.file.LimiterAge(envoi.AgeMaxMetriques)
+	a.refus = &envoi.Refus{Journal: journal}
 	if cfg.EnvoiAllege {
 		a.allegeur = mm.NouvelAllegeur((2 * time.Minute).Milliseconds())
 	}
-	a.logs = nouvelleChaineLogs(cfg, token, journal)
+	a.logs = nouvelleChaineLogs(cfg, token, journal, a.refus)
 	a.exp = envoi.NewExpediteur(a.file, envoi.Options{
 		URL:   cfg.URLMetriques,
 		Token: token,
@@ -104,9 +113,14 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 			"X-Prometheus-Remote-Write-Version": "0.1.0",
 		}),
 		Journal: journal,
+		Refus:   a.refus,
 	})
 	return a
 }
+
+// RefusToken : suivi du token refusé, à partager avec le battement
+// (distant.Lien.Refus) pour qu'il s'espace lui aussi (revue du 29/11, A6).
+func (a *Agent) RefusToken() *envoi.Refus { return a.refus }
 
 // Collecteurs renvoie la liste des collecteurs selon la configuration.
 func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
@@ -117,6 +131,9 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewVMStat(cfg.RacineProc),
 		collect.NewPression(cfg.RacineProc),
 		collect.NewDisques(cfg.RacineProc, cfg.ExclureDisques, cfg.IgnorerDisques...),
+		// Suivi de connexions et descripteurs de fichiers (revue du 29/11) ;
+		// dans un conteneur, file-nr (celui de l'hôte) est ignoré (SPEC § 125).
+		collect.NewNoyau(cfg.RacineProc, collect.Conteneur() != ""),
 		collect.NewReseau(cfg.RacineProc, cfg.ExclureInterfaces, cfg.IgnorerInterfaces...),
 		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
 		collect.NewUname(),
@@ -215,8 +232,11 @@ func (a *Agent) Tourner(ctx context.Context) {
 	}
 	ticker := time.NewTicker(a.cfg.Intervalle)
 	defer ticker.Stop()
+	debut := time.Now()
 	for {
-		a.Cycle(time.Now(), a.cycle%n == 0)
+		maintenant := time.Now()
+		a.verifierHorloge(maintenant, debut)
+		a.Cycle(maintenant, a.cycle%n == 0)
 		a.cycle++
 		select {
 		case <-ctx.Done():
@@ -240,6 +260,24 @@ func (a *Agent) Tourner(ctx context.Context) {
 	}
 }
 
+// verifierHorloge : saut de l'heure du système depuis le relevé précédent
+// (revue du 29/11, A4), écrit au journal (une ligne par 10 min au plus).
+func (a *Agent) verifierHorloge(maintenant, debut time.Time) {
+	// Round(0) retire la lecture monotone : seule l'heure murale compte ;
+	// Sub(debut) utilise l'horloge monotone.
+	ecart, signaler := a.saut.noter(maintenant.Round(0), maintenant.Sub(debut))
+	if !signaler {
+		return
+	}
+	sens := "avancé"
+	if ecart < 0 {
+		sens = "reculé"
+	}
+	a.journal.Warn("saut d'horloge : l'heure du système a "+sens+" de "+ecart.Abs().Round(time.Second).String()+
+		" entre deux relevés (réglage manuel, NTP, retour de veille ?) ; points datés avec la nouvelle heure",
+		"ecart", ecart.Round(time.Second).String(), "heure", maintenant.Format(time.DateTime))
+}
+
 // ActiverTamponDisque (SPEC § 100) : les lots qui ne tiennent plus en
 // mémoire pendant une coupure vont sur disque (70 % pour les métriques,
 // 30 % pour les logs). Appelé par mirador-agent au démarrage seulement
@@ -250,12 +288,14 @@ func (a *Agent) ActiverTamponDisque() {
 		return
 	}
 	if d, err := envoi.OuvrirDebord(filepath.Join(cfg.DossierTampon, "metriques"), int64(cfg.TamponDisque)*7/10, cfg.TamponMetriques); err == nil {
+		d.Journal = a.journal // erreurs d'écriture (A7)
 		a.file.AvecDisque(d)
 	} else {
 		a.journal.Warn("tampon disque des métriques indisponible", "erreur", err)
 	}
 	if a.logs != nil {
 		if d, err := envoi.OuvrirDebord(filepath.Join(cfg.DossierTampon, "logs"), int64(cfg.TamponDisque)*3/10, cfg.TamponLogs); err == nil {
+			d.Journal = a.journal
 			a.logs.file.AvecDisque(d)
 		} else {
 			a.journal.Warn("tampon disque des logs indisponible", "erreur", err)
@@ -391,8 +431,10 @@ func (a *Agent) ajouterInternes() {
 		b.Add("mirador_agent_points_economises_total", float64(a.allegeur.Economises))
 	}
 	b.Add("mirador_agent_tampon_disque_octets", float64(a.file.OctetsDisque()), mm.L("flux", "metriques"))
+	b.Add("mirador_agent_tampon_disque_lots", float64(a.file.LotsDisque()), mm.L("flux", "metriques"))
 	if a.logs != nil {
 		b.Add("mirador_agent_tampon_disque_octets", float64(a.logs.file.OctetsDisque()), mm.L("flux", "logs"))
+		b.Add("mirador_agent_tampon_disque_lots", float64(a.logs.file.LotsDisque()), mm.L("flux", "logs"))
 	}
 
 	var ru syscall.Rusage
@@ -418,6 +460,8 @@ func (a *Agent) ajouterInternes() {
 	b.Add("mirador_agent_queue_batches", float64(lots))
 	b.Add("mirador_agent_queue_bytes", float64(octets))
 	b.Add("mirador_agent_queue_dropped_total", float64(jetes))
+	// Lots jetés sans envoi car trop vieux pour le serveur (revue du 29/11, A1).
+	b.Add("mirador_agent_queue_expired_total", float64(a.file.Perimes()))
 	b.Add("mirador_agent_send_total", float64(a.exp.Envoyes.Load()), mm.L("result", "ok"))
 	b.Add("mirador_agent_send_total", float64(a.exp.Echecs.Load()), mm.L("result", "error"))
 	b.Add("mirador_agent_send_total", float64(a.exp.Rejetes.Load()), mm.L("result", "rejected"))
@@ -458,6 +502,38 @@ func (a *Agent) Sauver() {
 	if a.logs != nil {
 		a.logs.file.Sauver()
 	}
+}
+
+// AttendreFinEnvoi : après l'arrêt du contexte des envois, attend (au plus
+// delai en tout) que les boucles d'envoi (métriques, logs) soient finies,
+// pour appeler Sauver sans lot en cours d'envoi (revue du 29/11, A2). Vrai
+// si elles le sont.
+func (a *Agent) AttendreFinEnvoi(delai time.Duration) bool {
+	fin := time.Now().Add(delai)
+	ok := a.exp.Attendre(delai)
+	if a.logs != nil {
+		ok = a.logs.exp.Attendre(max(0, time.Until(fin))) && ok
+	}
+	return ok
+}
+
+// BilanArret : ce qui reste après Sauver (revue du 29/11, A7).
+type BilanArret struct {
+	DisqueMetriques, DisqueLogs int // lots gardés sur disque (partiront au prochain démarrage)
+	Perdus                      int // lots restés en mémoire (sans tampon disque) : perdus
+}
+
+// Bilan : lots gardés sur disque et lots perdus, à l'arrêt (après Sauver).
+func (a *Agent) Bilan() BilanArret {
+	var b BilanArret
+	b.DisqueMetriques = a.file.LotsDisque()
+	b.Perdus, _, _ = a.file.Etat()
+	if a.logs != nil {
+		b.DisqueLogs = a.logs.file.LotsDisque()
+		l, _, _ := a.logs.file.Etat()
+		b.Perdus += l
+	}
+	return b
 }
 
 // TournerDisquesPVE : sur un nœud Proxmox, demande à l'assistant root un

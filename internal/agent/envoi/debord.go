@@ -5,11 +5,13 @@ package envoi
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Debord : tampon sur disque des lots qui ne tiennent plus en mémoire
@@ -24,18 +26,38 @@ import (
 type Debord struct {
 	Dossier string
 	Max     int64
+	// Journal : erreurs d'écriture (une ligne par heure au plus) ; nil :
+	// journal par défaut.
+	Journal *slog.Logger
 
 	fichiers []fichierLot // du plus ancien au plus récent
 	taille   int64
 	suivant  uint64
+	// Erreurs d'écriture (revue du 29/11, A7) : comptées, et signalées au
+	// journal au plus une fois par heure (disque plein, carte SD en
+	// lecture seule…).
+	erreurs       uint64
+	derniereAlarm time.Time
 }
 
+// fichierLot : un lot sur disque. quand : heure de sa mise en file (ms
+// depuis 1970), gardée comme date de modification du fichier (revue du
+// 29/11, A1 : les lots trop vieux pour le serveur sont jetés sans envoi).
 type fichierLot struct {
 	num    uint64
 	taille int64
+	quand  int64
 }
 
+// rythmeAlarmeDisque : au plus une ligne de journal par heure pour les
+// erreurs d'écriture du tampon disque.
+const rythmeAlarmeDisque = time.Hour
+
 const extLot = ".lot"
+
+// errLotTropGros : lot plus gros que tout le tampon disque (jeté, sans
+// message : ce n'est pas une panne du disque).
+var errLotTropGros = errors.New("lot plus gros que le tampon disque")
 
 // OuvrirDebord : dossier créé au besoin (0700) ; les lots d'avant un
 // redémarrage sont repris. Un fichier inattendu est ignoré (jamais lu).
@@ -71,7 +93,7 @@ func OuvrirDebord(dossier string, quota int64, maxLot int) (*Debord, error) {
 			_ = os.Remove(filepath.Join(dossier, e.Name())) // lot abîmé ou trop gros : jeté
 			continue
 		}
-		d.fichiers = append(d.fichiers, fichierLot{num: n, taille: info.Size()})
+		d.fichiers = append(d.fichiers, fichierLot{num: n, taille: info.Size(), quand: info.ModTime().UnixMilli()})
 		d.taille += info.Size()
 		d.suivant = max(d.suivant, n+1)
 	}
@@ -83,11 +105,13 @@ func (d *Debord) chemin(n uint64) string {
 	return filepath.Join(d.Dossier, fmt.Sprintf("%020d%s", n, extLot))
 }
 
-// ecrire : un lot de plus sur disque. Renvoie le nombre de lots jetés pour
-// tenir dans Max (les plus anciens du disque).
-func (d *Debord) ecrire(lot []byte) (jetes uint64, err error) {
+// ecrire : un lot de plus sur disque, mis en file à l'heure quand (ms).
+// Renvoie son numéro de fichier et le nombre de lots jetés pour tenir dans
+// Max (les plus anciens du disque, plus celui-ci en cas d'erreur). err nil :
+// le lot est bien sur disque.
+func (d *Debord) ecrire(lot []byte, quand int64) (num, jetes uint64, err error) {
 	if int64(len(lot)) > d.Max {
-		return 1, nil
+		return 0, 1, errLotTropGros
 	}
 	for d.taille+int64(len(lot)) > d.Max && len(d.fichiers) > 0 {
 		d.retirerPremier()
@@ -98,39 +122,90 @@ func (d *Debord) ecrire(lot []byte) (jetes uint64, err error) {
 	tmp := d.chemin(n) + ".tmp"
 	if err := os.WriteFile(tmp, lot, 0o600); err != nil {
 		_ = os.Remove(tmp)
-		return jetes + 1, err
+		d.signalerErreur(err)
+		return 0, jetes + 1, err
 	}
 	if err := os.Rename(tmp, d.chemin(n)); err != nil {
 		_ = os.Remove(tmp)
-		return jetes + 1, err
+		d.signalerErreur(err)
+		return 0, jetes + 1, err
 	}
-	d.fichiers = append(d.fichiers, fichierLot{num: n, taille: int64(len(lot))})
+	// Heure de mise en file gardée comme date du fichier (relue au
+	// redémarrage). Échec sans gravité : le lot paraît seulement plus jeune.
+	h := time.UnixMilli(quand)
+	_ = os.Chtimes(d.chemin(n), h, h)
+	d.fichiers = append(d.fichiers, fichierLot{num: n, taille: int64(len(lot)), quand: quand})
 	d.taille += int64(len(lot))
-	return jetes, nil
+	return n, jetes, nil
 }
 
-// premier : le plus ancien lot du disque (nil : aucun). Un fichier illisible
-// est jeté et le suivant est essayé.
-func (d *Debord) premier() []byte {
+// signalerErreur : erreur d'écriture comptée ; une ligne au journal au
+// plus une fois par heure (revue du 29/11, A7 : elle était ignorée).
+func (d *Debord) signalerErreur(err error) {
+	d.erreurs++
+	if !d.derniereAlarm.IsZero() && time.Since(d.derniereAlarm) < rythmeAlarmeDisque {
+		return
+	}
+	d.derniereAlarm = time.Now()
+	j := d.Journal
+	if j == nil {
+		j = slog.Default()
+	}
+	j.Warn("tampon disque : écriture impossible, lot jeté (message répété au plus une fois par heure)",
+		"dossier", d.Dossier, "erreurs", d.erreurs, "erreur", err)
+}
+
+// premier : le plus ancien lot du disque et son numéro (nil : aucun). Un
+// fichier illisible est jeté et le suivant est essayé.
+func (d *Debord) premier() ([]byte, uint64) {
 	for len(d.fichiers) > 0 {
-		b, err := os.ReadFile(d.chemin(d.fichiers[0].num))
+		n := d.fichiers[0].num
+		b, err := os.ReadFile(d.chemin(n))
 		if err == nil && len(b) > 0 {
-			return b
+			return b, n
 		}
 		d.retirerPremier()
 	}
-	return nil
+	return nil, 0
+}
+
+// dernier : le lot le plus récent du disque et son numéro (nil : aucun).
+func (d *Debord) dernier() ([]byte, uint64) {
+	for len(d.fichiers) > 0 {
+		n := d.fichiers[len(d.fichiers)-1].num
+		b, err := os.ReadFile(d.chemin(n))
+		if err == nil && len(b) > 0 {
+			return b, n
+		}
+		d.retirerNum(n)
+	}
+	return nil, 0
 }
 
 func (d *Debord) retirerPremier() {
 	if len(d.fichiers) == 0 {
 		return
 	}
-	f := d.fichiers[0]
-	_ = os.Remove(d.chemin(f.num))
-	d.taille -= f.taille
-	d.fichiers = d.fichiers[1:]
+	d.retirerNum(d.fichiers[0].num)
 }
+
+// retirerNum supprime le lot numéro n s'il est encore là (il a pu être jeté
+// entre-temps pour faire de la place). Renvoie vrai s'il a été trouvé.
+func (d *Debord) retirerNum(n uint64) bool {
+	for i, f := range d.fichiers {
+		if f.num != n {
+			continue
+		}
+		_ = os.Remove(d.chemin(n))
+		d.taille -= f.taille
+		d.fichiers = append(d.fichiers[:i], d.fichiers[i+1:]...)
+		return true
+	}
+	return false
+}
+
+// Lots : nombre de lots en attente sur disque.
+func (d *Debord) Lots() int { return len(d.fichiers) }
 
 // Octets : taille des lots en attente sur disque.
 func (d *Debord) Octets() int64 { return d.taille }

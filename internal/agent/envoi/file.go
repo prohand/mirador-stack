@@ -7,27 +7,73 @@
 //   - pleine, elle écrit ses lots les plus anciens dans le tampon disque
 //     (s'il est activé, borné lui aussi) ; sans lui, ou au-delà, elle les
 //     jette (et les compte) ;
-//   - rien n'est écrit sur disque tant que les envois réussissent.
+//   - rien n'est écrit sur disque tant que les envois réussissent ;
+//   - avec un âge maximal (métriques), un lot trop vieux pour le serveur est
+//     jeté sans être envoyé (revue du 29/11, A1).
 package envoi
 
 import (
 	"bytes"
 	"sync"
+	"time"
 )
+
+// AgeMaxMetriques : au-delà, un lot de métriques est jeté sans envoi. Le
+// serveur écarte les points de plus de 24 h (en répondant 204, comme si de
+// rien n'était) : après 3 jours de coupure, l'agent passait ~2 h à envoyer
+// des points jetés à l'arrivée (revue du 29/11, A1). 10 min de marge pour
+// l'envoi et un petit décalage d'horloge.
+const AgeMaxMetriques = 23*time.Hour + 50*time.Minute
+
+// lotMem : un lot en mémoire et l'heure de sa mise en file (ms depuis 1970).
+type lotMem struct {
+	b     []byte
+	quand int64
+}
+
+// enVol : le lot rendu par Premier ou Dernier, en cours d'envoi. S'il est
+// déplacé sur disque pendant l'envoi, son numéro de fichier est retenu pour
+// que Retirer le supprime (revue du 29/11, A2 : il était renvoyé).
+type enVol struct {
+	b      []byte // lot rendu (comparé par adresse)
+	disque bool   // le lot est sur disque (lu depuis, ou déplacé pendant l'envoi)
+	num    uint64 // son numéro de fichier
+}
 
 // File est une file FIFO de lots (octets déjà compressés), bornée en taille.
 type File struct {
 	mu     sync.Mutex
-	lots   [][]byte
+	lots   []lotMem
 	taille int // somme des longueurs des lots en attente
 	max    int
-	jetes  uint64 // lots jetés depuis le démarrage
+	jetes  uint64 // lots jetés depuis le démarrage (place, disque refusé)
 	signal chan struct{}
 	libres [][]byte // tampons rendus après envoi, réutilisés par Prendre
 	// Tampon disque (SPEC § 100) : nil = désactivé.
-	disque       *Debord
-	depuisDisque []byte // lot du disque rendu par Premier (à retirer après envoi)
-	numDisque    uint64 // son numéro de fichier (il a pu être jeté entre-temps)
+	disque *Debord
+	// disqueSuspendu : token refusé depuis longtemps (revue du 29/11, A6) :
+	// plus d'écriture sur disque (usure d'une carte SD pour des lots que le
+	// serveur refusera) ; les lots qui débordent sont jetés.
+	disqueSuspendu bool
+	vol            enVol
+	// Âge maximal d'un lot (0 : sans limite) et lots jetés pour leur âge.
+	ageMax  time.Duration
+	perimes uint64
+	// maintenant : horloge (remplacée dans les tests).
+	maintenant func() time.Time
+}
+
+// NewFile crée une file bornée à max octets.
+func NewFile(max int) *File {
+	return &File{max: max, signal: make(chan struct{}, 1), maintenant: time.Now}
+}
+
+// LimiterAge : les lots plus vieux que age (depuis leur mise en file) sont
+// jetés sans être envoyés, et comptés (Perimes). 0 : sans limite.
+func (f *File) LimiterAge(age time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ageMax = age
 }
 
 // AvecDisque : les lots qui débordent de la mémoire vont sur disque. Les
@@ -44,17 +90,39 @@ func (f *File) AvecDisque(d *Debord) {
 	}
 }
 
+// suspendreDisque : voir disqueSuspendu (appelé par l'expéditeur).
+func (f *File) suspendreDisque(oui bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.disqueSuspendu = oui
+}
+
+// versDisque écrit un lot sur disque, ou le jette (compté) sans tampon
+// disque, s'il est suspendu ou si l'écriture échoue. Si c'est le lot en
+// cours d'envoi, son numéro de fichier est retenu. Verrou pris.
+func (f *File) versDisque(l lotMem) {
+	if f.disque == nil || f.disqueSuspendu {
+		f.jetes++
+		return
+	}
+	num, n, err := f.disque.ecrire(l.b, l.quand)
+	f.jetes += n
+	if err == nil && memeLot(l.b, f.vol.b) && !f.vol.disque {
+		f.vol.disque, f.vol.num = true, num
+	}
+}
+
 // Sauver : à l'arrêt de l'agent, les lots encore en mémoire (serveur
 // injoignable) vont sur disque ; ils partiront au prochain démarrage.
+// À appeler une fois l'expéditeur arrêté.
 func (f *File) Sauver() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.disque == nil {
+	if f.disque == nil || f.disqueSuspendu {
 		return
 	}
 	for _, l := range f.lots {
-		n, _ := f.disque.ecrire(l)
-		f.jetes += n
+		f.versDisque(l)
 	}
 	f.lots, f.taille = nil, 0
 }
@@ -69,9 +137,21 @@ func (f *File) OctetsDisque() int64 {
 	return f.disque.Octets()
 }
 
-// NewFile crée une file bornée à max octets.
-func NewFile(max int) *File {
-	return &File{max: max, signal: make(chan struct{}, 1)}
+// LotsDisque : lots en attente sur disque (0 sans tampon disque).
+func (f *File) LotsDisque() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.disque == nil {
+		return 0
+	}
+	return f.disque.Lots()
+}
+
+// Perimes : lots jetés sans envoi parce que trop vieux (LimiterAge).
+func (f *File) Perimes() uint64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.perimes
 }
 
 // Ajouter met un lot en fin de file. Si la place manque, les plus anciens sont
@@ -90,20 +170,15 @@ func (f *File) Ajouter(lot []byte) bool {
 		lot = bytes.Clone(lot)
 	}
 	for f.taille+len(lot) > f.max && len(f.lots) > 0 {
-		f.taille -= len(f.lots[0])
-		if f.disque != nil {
-			// Débordement sur disque (SPEC § 100) ; jeté si le disque refuse.
-			n, _ := f.disque.ecrire(f.lots[0])
-			f.jetes += n
-		} else {
-			f.jetes++
-		}
-		// Pas de recyclage ici : l'expéditeur est peut-être en train d'envoyer
-		// ce lot. Le ramasse-miettes le libérera après.
-		f.lots[0] = nil
+		// Débordement sur disque (SPEC § 100) ; jeté sans disque ou s'il
+		// refuse. Pas de recyclage ici : l'expéditeur est peut-être en
+		// train d'envoyer ce lot. Le ramasse-miettes le libérera après.
+		f.taille -= len(f.lots[0].b)
+		f.versDisque(f.lots[0])
+		f.lots[0] = lotMem{}
 		f.lots = f.lots[1:]
 	}
-	f.lots = append(f.lots, lot)
+	f.lots = append(f.lots, lotMem{b: lot, quand: f.maintenant().UnixMilli()})
 	f.taille += len(lot)
 	select {
 	case f.signal <- struct{}{}:
@@ -112,51 +187,114 @@ func (f *File) Ajouter(lot []byte) bool {
 	return true
 }
 
+// purger jette (et compte) les lots trop vieux, en tête du disque puis de
+// la mémoire (les lots y sont rangés du plus ancien au plus récent).
+// Verrou pris.
+func (f *File) purger() {
+	if f.ageMax <= 0 {
+		return
+	}
+	limite := f.maintenant().Add(-f.ageMax).UnixMilli()
+	if f.disque != nil {
+		for len(f.disque.fichiers) > 0 && f.disque.fichiers[0].quand < limite {
+			f.disque.retirerPremier()
+			f.perimes++
+		}
+	}
+	for len(f.lots) > 0 && f.lots[0].quand < limite {
+		f.taille -= len(f.lots[0].b)
+		f.lots[0] = lotMem{}
+		f.lots = f.lots[1:]
+		f.perimes++
+	}
+}
+
 // Premier renvoie le plus ancien lot sans le retirer (nil si la file est
-// vide) : d'abord ceux du disque (plus anciens que ceux en mémoire).
+// vide) : d'abord ceux du disque (plus anciens que ceux en mémoire). Les
+// lots trop vieux sont jetés avant.
 func (f *File) Premier() []byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.purger()
+	f.vol = enVol{}
 	if f.disque != nil {
-		if b := f.disque.premier(); b != nil {
-			f.depuisDisque, f.numDisque = b, f.disque.fichiers[0].num
+		if b, n := f.disque.premier(); b != nil {
+			f.vol = enVol{b: b, disque: true, num: n}
 			return b
 		}
 	}
 	if len(f.lots) == 0 {
 		return nil
 	}
-	return f.lots[0]
+	f.vol = enVol{b: f.lots[0].b}
+	return f.lots[0].b
 }
 
-// Retirer enlève le plus ancien lot s'il s'agit toujours de lot (il a pu être
-// jeté entre-temps pour faire de la place).
+// Dernier renvoie le lot le plus récent sans le retirer (nil si la file
+// est vide) : celui de la mémoire, ou à défaut le dernier du disque. Sert
+// au début d'une reprise (revue du 29/11, A1) : la donnée fraîche part
+// d'abord, la machine est vue tout de suite, puis l'arriéré suit.
+func (f *File) Dernier() []byte {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.purger()
+	f.vol = enVol{}
+	if n := len(f.lots); n > 0 {
+		f.vol = enVol{b: f.lots[n-1].b}
+		return f.lots[n-1].b
+	}
+	if f.disque != nil {
+		if b, n := f.disque.dernier(); b != nil {
+			f.vol = enVol{b: b, disque: true, num: n}
+			return b
+		}
+	}
+	return nil
+}
+
+// memeLot : a et b sont le même tableau (comparaison par adresse).
+func memeLot(a, b []byte) bool {
+	return len(a) > 0 && len(b) > 0 && &a[0] == &b[0]
+}
+
+// Retirer enlève le lot rendu par Premier ou Dernier après son envoi, où
+// qu'il soit maintenant : en mémoire, sur disque (même s'il y a été déplacé
+// pendant l'envoi), ou nulle part s'il a été jeté entre-temps pour faire de
+// la place (relecture du 21/11 : on n'enlève jamais un autre lot).
 func (f *File) Retirer(lot []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(lot) > 0 && len(f.depuisDisque) > 0 && &f.depuisDisque[0] == &lot[0] {
-		// Seulement si ce lot est encore en tête du disque (relecture du
-		// 21/11 : jeté pendant l'envoi pour faire de la place, c'était le
-		// lot SUIVANT, jamais envoyé, qui était supprimé).
-		if len(f.disque.fichiers) > 0 && f.disque.fichiers[0].num == f.numDisque {
-			f.disque.retirerPremier()
+	if len(lot) == 0 {
+		return
+	}
+	if memeLot(lot, f.vol.b) {
+		v := f.vol
+		f.vol = enVol{}
+		if v.disque {
+			if f.disque != nil {
+				f.disque.retirerNum(v.num)
+			}
+			return
 		}
-		f.depuisDisque = nil
+	}
+	for i := range f.lots {
+		if !memeLot(f.lots[i].b, lot) {
+			continue
+		}
+		f.taille -= len(lot)
+		f.recycler(lot)
+		copy(f.lots[i:], f.lots[i+1:])
+		f.lots[len(f.lots)-1] = lotMem{}
+		f.lots = f.lots[:len(f.lots)-1]
 		return
 	}
-	if len(lot) == 0 || len(f.lots) == 0 || len(f.lots[0]) == 0 || &f.lots[0][0] != &lot[0] {
-		return
-	}
-	f.taille -= len(lot)
-	f.recycler(lot)
-	f.lots[0] = nil
-	f.lots = f.lots[1:]
 }
 
 // Signal se déclenche quand un lot est ajouté.
 func (f *File) Signal() <-chan struct{} { return f.signal }
 
-// Etat renvoie le nombre de lots, les octets en attente et les lots jetés.
+// Etat renvoie le nombre de lots, les octets en attente (en mémoire) et les
+// lots jetés.
 func (f *File) Etat() (lots, octets int, jetes uint64) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

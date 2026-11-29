@@ -25,6 +25,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/direct"
+	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/version"
@@ -64,6 +65,10 @@ type Lien struct {
 	// CSRSyslog : demande de certificat du syslog (mirador-collector), jointe
 	// à chaque battement ('' : rien).
 	CSRSyslog string
+	// Refus : token refusé (401/403), suivi en commun avec les envois
+	// (revue du 29/11, A6) : après 1 h, battement toutes les 5 min. nil :
+	// pas de suivi.
+	Refus *envoi.Refus
 
 	demarrage time.Time
 	mu        sync.Mutex
@@ -193,10 +198,20 @@ func (l *Lien) boucleBattement(ctx context.Context) {
 		if err := l.battre(ctx); err != nil {
 			l.Journal.Debug("battement en échec", "erreur", err)
 		}
-		if !attendre(ctx, alea(l.rythmeBattement)) {
+		if !attendre(ctx, l.prochainBattement()) {
 			return
 		}
 	}
+}
+
+// prochainBattement : attente avant le battement suivant ; 5 min au moins
+// quand le token est refusé depuis plus d'une heure (revue du 29/11, A6).
+func (l *Lien) prochainBattement() time.Duration {
+	d := alea(l.rythmeBattement)
+	if l.Refus.Actif() {
+		d = max(d, alea(envoi.RythmeTokenRefuse))
+	}
+	return d
 }
 
 func (l *Lien) battre(ctx context.Context) error {
@@ -223,6 +238,7 @@ func (l *Lien) battre(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	l.Refus.Noter(resp.StatusCode)
 	if resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
@@ -304,6 +320,10 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 		case errors.Is(err, ErrInchange):
 		case err != nil && ctx.Err() != nil:
 			// Arrêt demandé : la demande en cours est coupée, rien à dire.
+		case err != nil && l.Refus.Actif():
+			// Token refusé : déjà dit une fois par heure (envoi.Refus), pas
+			// un avertissement toutes les 5 min en plus.
+			l.Journal.Debug("configuration distante non récupérée (token refusé)", "erreur", err)
 		case err != nil:
 			l.Journal.Warn("configuration distante non récupérée", "erreur", err)
 		default:

@@ -55,8 +55,12 @@ func (f *filtre) exclu(nom string) bool {
 
 // --- Disques (/proc/diskstats) --------------------------------------------------
 
-// Disques produit node_disk_read_bytes_total, node_disk_written_bytes_total et
-// node_disk_io_time_seconds_total (étiquette device).
+// Disques produit node_disk_read_bytes_total, node_disk_written_bytes_total,
+// node_disk_io_time_seconds_total et (revue du 29/11) le nombre et la durée
+// des lectures et écritures : node_disk_{reads,writes}_completed_total,
+// node_disk_{read,write}_time_seconds_total (étiquette device). Avec ces
+// quatre-là, le serveur peut calculer la latence moyenne d'une opération
+// (disque ou carte SD qui fatigue), comme avec node_exporter.
 type Disques struct {
 	chemin string
 	lect   lecteur
@@ -108,16 +112,27 @@ func (d *Disques) Collecter(b *metrics.Batch) error {
 		if d.filtre.exclu(nom) {
 			continue
 		}
-		secteursLus, ok1 := entier(champs[5])
-		secteursEcrits, ok2 := entier(champs[9])
-		msIO, ok3 := entier(champs[12])
-		if !ok1 || !ok2 || !ok3 {
+		// Colonnes 4 à 13 du fichier (champs[3] à champs[12]) : lectures
+		// terminées, fusionnées, secteurs lus, ms à lire, puis la même chose
+		// pour les écritures, opérations en cours, ms d'activité.
+		lectures, ok1 := entier(champs[3])
+		msLecture, ok2 := entier(champs[6])
+		secteursLus, ok3 := entier(champs[5])
+		ecritures, ok4 := entier(champs[7])
+		secteursEcrits, ok5 := entier(champs[9])
+		msEcriture, ok6 := entier(champs[10])
+		msIO, ok7 := entier(champs[12])
+		if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || !ok6 || !ok7 {
 			continue
 		}
 		dev := metrics.L("device", nom)
 		b.Add("node_disk_read_bytes_total", float64(secteursLus*tailleSecteur), dev)
 		b.Add("node_disk_written_bytes_total", float64(secteursEcrits*tailleSecteur), dev)
 		b.Add("node_disk_io_time_seconds_total", float64(msIO)/1000, dev)
+		b.Add("node_disk_reads_completed_total", float64(lectures), dev)
+		b.Add("node_disk_writes_completed_total", float64(ecritures), dev)
+		b.Add("node_disk_read_time_seconds_total", float64(msLecture)/1000, dev)
+		b.Add("node_disk_write_time_seconds_total", float64(msEcriture)/1000, dev)
 	}
 	return nil
 }
