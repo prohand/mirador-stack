@@ -211,6 +211,34 @@ func (s *Syslog) Vider(delai time.Duration) {
 	}
 }
 
+// ActiverTamponDisque (SPEC § 100, revue du 29/11, A3) : les lots syslog
+// qui ne tiennent plus dans la file en mémoire (4 Mio) pendant une coupure
+// vont sur disque, comme les logs de l'agent : 30 % du quota (70 % pour
+// les métriques, voir agent.ActiverTamponDisque), dans
+// <DossierTampon>/logs. Appelé par mirador-collector au démarrage
+// seulement (jamais par les tests). Sans syslog ou sans écoute : rien.
+func (s *Syslog) ActiverTamponDisque() {
+	if s == nil || s.file == nil || s.cfg.TamponDisque <= 0 || s.cfg.DossierTampon == "" {
+		return
+	}
+	d, err := envoi.OuvrirDebord(filepath.Join(s.cfg.DossierTampon, "logs"), int64(s.cfg.TamponDisque)*3/10, tailleFileSyslog)
+	if err != nil {
+		s.journal.Warn("syslog : tampon disque indisponible", "erreur", err)
+		return
+	}
+	s.file.AvecDisque(d)
+}
+
+// Sauver : à appeler APRÈS l'arrêt des envois (comme agent.Sauver). Les
+// lots syslog encore en mémoire vont sur le tampon disque (s'il est
+// activé) et partiront au prochain démarrage.
+func (s *Syslog) Sauver() {
+	if s == nil || s.file == nil {
+		return
+	}
+	s.file.Sauver()
+}
+
 func (s *Syslog) vider() {
 	if donnees, n := s.lot.Vider(); n > 0 {
 		if !s.file.Ajouter(donnees) {
@@ -247,5 +275,24 @@ func (s *Syslog) Collecter(b *metrics.Batch) error {
 	for _, motif := range syslog.Motifs {
 		b.Add("mirador_collecteur_syslog_refus_total", float64(e.Refus[motif]), metrics.L("motif", motif))
 	}
+	s.metriquesFile(b)
 	return nil
+}
+
+// metriquesFile : file d'envoi du syslog, avec les MÊMES séries que les
+// logs de l'agent (internal/agent/logs.go) : la page « Coupures » lit
+// mirador_logs_queue_dropped_total pour toutes les machines (revue du
+// 29/11, A3). Le collecteur n'a pas de logs de journal (pas de chaîne de
+// logs dans l'agent embarqué) : aucune série en double.
+func (s *Syslog) metriquesFile(b *metrics.Batch) {
+	lots, octets, jetes := s.file.Etat()
+	b.Add("mirador_logs_queue_batches", float64(lots))
+	b.Add("mirador_logs_queue_bytes", float64(octets))
+	b.Add("mirador_logs_queue_dropped_total", float64(jetes))
+	b.Add("mirador_logs_send_total", float64(s.exp.Envoyes.Load()), metrics.L("result", "ok"))
+	b.Add("mirador_logs_send_total", float64(s.exp.Echecs.Load()), metrics.L("result", "error"))
+	b.Add("mirador_logs_send_total", float64(s.exp.Rejetes.Load()), metrics.L("result", "rejected"))
+	b.Add("mirador_logs_sent_bytes_total", float64(s.exp.OctetsEnvoy.Load()))
+	// Tampon disque des logs : même série que l'agent (flux="logs").
+	b.Add("mirador_agent_tampon_disque_octets", float64(s.file.OctetsDisque()), metrics.L("flux", "logs"))
 }

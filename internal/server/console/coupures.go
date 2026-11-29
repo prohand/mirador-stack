@@ -21,7 +21,8 @@ import (
 // les données ont-elles été rattrapées ?
 //
 // Pendant une coupure, chaque agent garde ses lots en mémoire (8 Mio de
-// métriques, 4 Mio de logs, réglages par défaut) et les renvoie au retour ;
+// métriques, 4 Mio de logs, réglages par défaut), puis sur disque (20 Mio :
+// 70 % métriques, 30 % logs, SPEC § 100) et les renvoie au retour ;
 // le serveur accepte jusqu'à 24 h de retard. Cette page le vérifie, machine
 // par machine, sans rien stocker de plus :
 //   - les coupures sont retrouvées dans l'historique des alertes : au moins
@@ -33,17 +34,35 @@ import (
 //
 // Coût : une lecture de l'historique des alertes (30 jours, index sur
 // active_le non nécessaire : quelques milliers de lignes au plus) et
-// 7 requêtes instantanées par machine de la coupure, seulement à
+// 8 requêtes instantanées par machine de la coupure, seulement à
 // l'ouverture de la page.
 
 // ecartCoupure : pannes à moins de cet écart = même coupure.
 const ecartCoupure = 10 * time.Minute
 
 // Tampons par défaut de l'agent (internal/agent/config) : octets compressés.
+// Tampon disque (SPEC § 100) : 20 Mio, dont 70 % pour les métriques
+// (agent.ActiverTamponDisque ; le collecteur fait de même depuis le 29/11).
 const (
 	tamponMetriquesDefaut = 8 << 20
 	tamponLogsDefaut      = 4 << 20
+	tamponDisqueDefaut    = 20 << 20
+	tamponDisqueMetriques = tamponDisqueDefaut * 7 / 10
 )
+
+// capaciteTampon : octets de métriques qu'un agent peut garder pendant une
+// coupure (revue du 29/11, A1 : la mémoire seule faisait annoncer « tampon
+// sans doute plein » ~2,7 fois trop tôt). disqueVu : plus grande
+// occupation du tampon disque des métriques lue en base, ok faux si
+// l'agent n'envoie pas cette série (version d'avant le tampon disque :
+// mémoire seule). L'agent n'envoie pas son quota : le défaut (20 Mio × 70 %)
+// est pris, ou l'occupation vue si elle est plus grande (quota agrandi).
+func capaciteTampon(disqueVu float64, ok bool) float64 {
+	if !ok {
+		return tamponMetriquesDefaut
+	}
+	return tamponMetriquesDefaut + math.Max(tamponDisqueMetriques, disqueVu)
+}
 
 // sansSite : nom affiché pour les machines sans site.
 const sansSite = "(sans site)"
@@ -77,6 +96,7 @@ type ligneBilan struct {
 	FilePct          int       // en % du tampon (-1 : inconnu)
 	Jetes, LogsJetes int64     // points / lots jetés (file pleine) ; -1 : inconnu
 	Autonomie        string    // durée estimée avant que le tampon ne déborde
+	Tampon           string    // capacité comptée pour l'autonomie (mémoire + disque)
 	Limite           time.Time // début + autonomie
 	Etat, Classe     string
 }
@@ -259,10 +279,15 @@ func (c *Console) bilanCoupure(ctx context.Context, x *coupureSite, maintenant t
 		if v, ok := une(`increase(mirador_logs_queue_dropped_total`+i+`[`+w+`])`, apres); ok {
 			l.LogsJetes = int64(math.Round(v))
 		}
-		// Autonomie : tampon par défaut / débit envoyé dans l'heure d'avant.
+		// Autonomie : tampon (mémoire + disque, voir capaciteTampon) / débit
+		// envoyé dans l'heure d'avant.
 		if v, ok := une(`rate(mirador_agent_sent_bytes_total`+i+`[1h])`, x.Debut); ok && v > 0 {
-			auto := time.Duration(float64(tamponMetriquesDefaut) / v * float64(time.Second))
+			disque, okD := une(`max_over_time(mirador_agent_tampon_disque_octets{instance="`+m+`",flux="metriques"}[`+
+				fenetre(apres.Sub(x.Debut)+time.Hour)+`])`, apres)
+			capacite := capaciteTampon(disque, okD)
+			auto := time.Duration(capacite / v * float64(time.Second))
 			l.Autonomie, l.Limite = dureeLisible(auto.Round(time.Minute)), x.Debut.Add(auto)
+			l.Tampon = virgule(tailleLisible(int64(capacite)))
 		}
 		l.Etat, l.Classe = etatBilan(l, maintenant)
 		out = append(out, l)

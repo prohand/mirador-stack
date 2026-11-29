@@ -96,7 +96,9 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		debug.SetMemoryLimit(35 << 20)
 	}
 
-	locale, err := config.LireFichierDepuis(*chemin, config.DefautCollecteur())
+	// Réglages par défaut du collecteur, avec son propre dossier de tampon
+	// disque (revue du 29/11, A3).
+	locale, err := config.LireFichierDepuis(*chemin, collecteur.ConfigDefaut())
 	if err != nil {
 		fmt.Fprintf(erreurs, "configuration %s invalide :\n%v\n", *chemin, err)
 		return 1
@@ -148,6 +150,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		mesures, csr = append(mesures, sys), sys.CSR
 	}
 	a := agent.NouveauAvec(cfg, token, journal, agent.Options{Collecteurs: mesures, Job: collecteur.Job})
+	activerTampons(a, sys)
 	// « Vérifier maintenant » (SPEC § 108) : essais demandés dans l'interface.
 	decl := &collecteur.Declencheurs{Journal: journal}
 	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée)
@@ -192,11 +195,30 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	sys.Vider(5 * time.Second)
 	a.Vider(5 * time.Second)
 	arreterEnvoi()
-	a.Sauver()
+	sauver(a, sys)
 	if surPlace.Load() {
 		return relance.Code
 	}
 	return 0
+}
+
+// activerTampons (SPEC § 100, revue du 29/11, A3) : pendant une coupure,
+// les lots qui ne tiennent plus en mémoire (8 Mio de métriques, 4 Mio de
+// syslog) vont sur disque, et ce qui reste en mémoire à l'arrêt y est
+// sauvé (sinon un redémarrage pendant la coupure, par exemple une
+// configuration ou une mise à jour reçue au retour du serveur, perdait
+// tout). Même code que mirador-agent : 70 % du quota (20 Mio par défaut)
+// pour les métriques, 30 % pour le syslog, dans cfg.DossierTampon.
+func activerTampons(a *agent.Agent, sys *collecteur.Syslog) {
+	a.ActiverTamponDisque()
+	sys.ActiverTamponDisque()
+}
+
+// sauver : à l'arrêt, APRÈS l'arrêt des envois : métriques et syslog
+// encore en mémoire vont sur le tampon disque.
+func sauver(a *agent.Agent, sys *collecteur.Syslog) {
+	a.Sauver()
+	sys.Sauver()
 }
 
 // controle : configuration lue et un cycle encodé, sans envoi (lancé par la

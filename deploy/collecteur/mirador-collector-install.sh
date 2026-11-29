@@ -169,6 +169,8 @@ CapabilityBoundingSet=
 AmbientCapabilities=
 ProtectSystem=strict
 ProtectHome=yes
+# Dossier de données (écriture) : token, configuration reçue, binaires et
+# tampon disque des coupures (tampon/, 20 Mio au plus, SPEC § 100).
 ReadWritePaths=/var/lib/mirador-collector
 StateDirectory=mirador-collector
 StateDirectoryMode=0750
