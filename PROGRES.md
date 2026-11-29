@@ -2168,6 +2168,62 @@ Tests : `go test ./...` et `go vet ./...` passent ; un test par correction.
   127.0.0.1 ne marche plus (refus voulu).
 - RAM et CPU du serveur sur le VPS (comparer au 26/11 : 252 Mio au plus).
 
+## Revue du 29/11 : données perdues en silence, robustesse, heures calmes (SPEC § 145)
+
+Branche `claude/happy-sagan-oa62g0`. Deux analyses en lecture seule
+(stockage du serveur ; agent et collecteur), constats relus dans le code,
+puis « fais tous » : 19 améliorations, chacune avec son test.
+
+**Ce qui change pour toi**
+- Disque du VPS plein ou en lecture seule : plus de logs perdus en silence
+  (503 aux agents, qui gardent leurs données) ; après 3 min, `/sante` en
+  503 et heartbeat coupé : HetrixTools prévient.
+- Agent revenu après plusieurs jours : l'état présent arrive tout de suite
+  (le plus récent d'abord), plus de lots de plus de 24 h envoyés pour rien ;
+  plus de lignes de logs en double.
+- Collecteur : tampon disque (20 Mio) comme l'agent, sondes 8 par 8.
+- Heures calmes : 22 h – 7 h, avertissements et infos sans son (Réglages ›
+  Notifications › « Quand prévenir »).
+- Nouvelles mesures : latence des disques, table conntrack, fichiers
+  ouverts ; 4 règles (`DisqueLent`, `ConntrackPresquePlein`,
+  `DescripteursPresqueEpuises`, `PointsEcartes`).
+- Agents révoqués derrière un même NAT : ne bloquent plus les agents valides.
+
+**Mesure du serveur** (`MESURE_COMPLETE=1 DUREE=3m`, même machine, les deux
+versions l'une après l'autre, réglages mémoire de production) :
+
+| Mesure | Avant (0.6.35) | Après |
+|---|---|---|
+| RSS max | 176 Mo | 179 Mo |
+| Tas Go max | 127 Mo | 130 Mo |
+| CPU (serveur + charge + navigateur) | 4,0 % d'un cœur | 4,0 % d'un cœur |
+
+Objectif (< 256 Mo) tenu ; écart dans le bruit.
+
+**Benchmarks** (médianes, machine partagée) :
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Logs du serveur, `BenchmarkEcrire` | 1 939 ns/ligne | 1 963 ns/ligne (bruit) |
+| Ingestion, `BenchmarkIngestionMetriques` | ~1,44 ms, 7 254 alloc. | ~1,49 ms, 7 254 alloc. (bruit) |
+| Cycle de l'agent, `BenchmarkCycle` | 1,13 à 1,44 ms, 159 points | 1,10 à 1,42 ms, 193 points |
+| Nouveau collecteur « noyau » de l'agent | – | ~20 µs, 9 alloc. par cycle |
+
+Disque : aucune écriture de plus en marche normale ; 2 `fsync` par fenêtre
+d'agrégation de 5 min (fichier `progression`).
+
+Tests : `go test ./...` et `go vet ./...` passent ; `-race` sur l'agent, le
+collecteur, le stockage, l'ingestion, les notifications, le web et la
+sauvegarde.
+
+**À vérifier par l'utilisateur après installation**
+- Réglages › Notifications : case « Heures calmes » cochée, 22:00 – 07:00.
+- `docker compose up -d` une fois (nouveau `stop_grace_period: 30s`).
+- Une machine avec l'agent 0.6.36 : séries `node_disk_read_time_seconds_total`,
+  `node_filefd_allocated` dans Explorer.
+- Collecteur 0.6.36 : dossier `/var/lib/mirador-collector/tampon` créé.
+- RAM et CPU du serveur sur le VPS (comparer au 26/11 : 252 Mio au plus).
+
 ## Prochaine étape
 
 Mise à jour le 27/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2198,6 +2254,8 @@ Mise à jour le 27/11 au soir. Les 7 étapes du plan sont validées (26/11).
   limite du conteneur 300 Mio).
 
 **À valider par l'utilisateur**
+- SPEC § 145 : revue du 29/11 (données perdues en silence, robustesse,
+  heures calmes, nouvelles mesures). Version proposée : 0.6.36.
 - SPEC § 144 : revue de sécurité du 28/11 (PR à relire, réglages GitHub :
   tags `v*` protégés, relecteur sur l'environnement « signature »).
 - SPEC § 136 à 142 : pare-feu par machine et flux sortants, carte et
