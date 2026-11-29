@@ -144,6 +144,9 @@ type Ingestion struct {
 	places, legeres, telech *Places // décodage, petites requêtes, binaires (SPEC § 141)
 
 	parIP, echecsIP, parMachine, lignes *Limiteur
+	// revoques : refus des tokens connus mais révoqués (ou machine non
+	// approuvée), par IP : budget à part de echecsIP (revue du 29/11, A6).
+	revoques *Limiteur
 
 	Compteurs Compteurs
 
@@ -169,6 +172,9 @@ type Ingestion struct {
 	// 29/11, A4). Une entrée par machine qui en a envoyé (bornée par le
 	// parc), retirée quand la machine disparaît (OublierMachines).
 	ecartes map[int64]*pointsEcartes
+	// refusJournal : dernière ligne « token refusé » par IP (une toutes les
+	// 5 min au plus, revue du 29/11, A6). Bornée (maxRefusJournal).
+	refusJournal map[string]*refusIP
 
 	equipements cacheEquipements // équipements rattachés à chaque collecteur
 }
@@ -187,6 +193,7 @@ func Nouvelle(opt Options) *Ingestion {
 		telech:     NouvellesPlaces(opt.MaxTelechargements),
 		parIP:      NouveauLimiteur(opt.RequetesIP, opt.RequetesIP*4, maxCles),
 		echecsIP:   NouveauLimiteur(opt.EchecsIP, 10, maxCles),
+		revoques:   NouveauLimiteur(opt.EchecsIP, 10, maxCles),
 		parMachine: NouveauLimiteur(opt.RequetesMachine, opt.RequetesMachine*10, maxCles),
 		lignes:     NouveauLimiteur(lm/60, lm, maxCles),
 		decalages:  make(map[int64]time.Duration),
@@ -197,6 +204,7 @@ func Nouvelle(opt Options) *Ingestion {
 		avertis:    make(map[int64]time.Time),
 		refus:      make(map[int64]Refus),
 		ecartes:    make(map[int64]*pointsEcartes),
+		// refusJournal : créée au premier refus.
 	}
 }
 
@@ -282,9 +290,10 @@ func (g *Ingestion) Boucle(ctx context.Context) {
 			}
 			maintenant := g.opt.Maintenant()
 			g.quotas.Nettoyer(maintenant)
-			for _, l := range []*Limiteur{g.parIP, g.echecsIP, g.parMachine, g.lignes} {
+			for _, l := range []*Limiteur{g.parIP, g.echecsIP, g.revoques, g.parMachine, g.lignes} {
 				l.Nettoyer(maintenant)
 			}
+			g.nettoyerRefusJournal(maintenant)
 		}
 	}
 }
@@ -511,10 +520,26 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 		g.noterRefus(m, "adresse non autorisée", adresse.String())
 		g.refuser(w, http.StatusForbidden, "adresse non autorisée", 0)
 		return m, nil, false
+	case errors.Is(err, ErrTokenRevoque):
+		// Revue du 29/11 (A6) : token connu mais révoqué (ou machine pas
+		// encore approuvée) : un agent oublié, pas une tentative au hasard.
+		// Il ne prend pas le budget d'échecs de l'IP (sinon quelques agents
+		// révoqués derrière un NAT bloquaient les agents valides du site),
+		// mais a son propre budget, par IP lui aussi. La force brute (tokens
+		// inconnus) reste limitée comme avant : il faudrait deviner un token
+		// existant pour profiter de ce budget.
+		liberer()
+		g.journaliserRefus(ip, "token révoqué ou machine non approuvée", maintenant)
+		if !g.revoques.Prendre(ip, 1, maintenant) {
+			g.refuser(w, http.StatusTooManyRequests, "trop d'échecs d'authentification", g.revoques.Attente(ip))
+			return m, nil, false
+		}
+		g.refuser(w, http.StatusUnauthorized, "token refusé", 0)
+		return m, nil, false
 	case !present || errors.Is(err, ErrToken):
 		g.echecsIP.Prendre(ip, 1, maintenant)
 		liberer()
-		g.opt.Journal.Warn("token refusé", "ip", ip)
+		g.journaliserRefus(ip, "token refusé", maintenant)
 		g.refuser(w, http.StatusUnauthorized, "token refusé", 0)
 		return m, nil, false
 	case err != nil:
@@ -964,4 +989,55 @@ func (g *Ingestion) PointsEcartes(machineID int64) (futurs, anciens uint64) {
 		return e.futurs, e.anciens
 	}
 	return 0, 0
+}
+
+// --- Journal des tokens refusés (revue du 29/11, A6) ----------------------------
+
+// refusIP : dernière ligne écrite pour une IP, et refus depuis.
+type refusIP struct {
+	t time.Time
+	n int // refus non écrits depuis cette ligne
+}
+
+// maxRefusJournal : IP suivies au plus (une avalanche d'adresses vide la
+// table au lieu de la faire grossir ; au pire, une ligne de plus par IP).
+const maxRefusJournal = 10_000
+
+// journaliserRefus : au plus une ligne toutes les 5 min par IP (avant :
+// une par requête, ~2 400 lignes par jour pour un seul agent révoqué),
+// avec le nombre de refus depuis la ligne précédente. motif : texte FIXE.
+func (g *Ingestion) journaliserRefus(ip, motif string, maintenant time.Time) {
+	g.mu.Lock()
+	if g.refusJournal == nil {
+		g.refusJournal = make(map[string]*refusIP)
+	}
+	r := g.refusJournal[ip]
+	if r != nil && maintenant.Sub(r.t) < 5*time.Minute {
+		r.n++
+		g.mu.Unlock()
+		return
+	}
+	n := 1
+	if r != nil {
+		n = r.n + 1
+	}
+	if r == nil && len(g.refusJournal) >= maxRefusJournal {
+		clear(g.refusJournal)
+	}
+	g.refusJournal[ip] = &refusIP{t: maintenant}
+	g.mu.Unlock()
+	g.opt.Journal.Warn(motif, "ip", ip, "refus_depuis_derniere_ligne", n)
+}
+
+// nettoyerRefusJournal : oublie les IP sans ligne depuis plus d'une heure
+// (gardées jusque-là pour compter les refus non écrits dans la ligne
+// suivante ; au-delà, le compte repart de 1).
+func (g *Ingestion) nettoyerRefusJournal(maintenant time.Time) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for ip, r := range g.refusJournal {
+		if maintenant.Sub(r.t) >= time.Hour {
+			delete(g.refusJournal, ip)
+		}
+	}
 }
