@@ -73,6 +73,12 @@ relevés (syslog, SNMP, sondes, UniFi) arrivent avec les parties 4 à 6.
    équipements, ou les créer depuis Machines › + Ajouter une machine ›
    Équipement sans agent › *Relevé par*. Le collecteur n'a le droit d'envoyer que pour eux.
 
+Serveur injoignable (0.6.36) : comme l'agent, le collecteur garde ce qui ne
+tient plus en mémoire sur disque (`/var/lib/mirador-collector/tampon`,
+20 Mio au plus, `MIRADOR_TAMPON_DISQUE` pour changer), y compris le syslog,
+et le renvoie après un redémarrage. Les sondes de certificats passent 8 par
+8 (un réseau éteint ne retarde plus les autres).
+
 Syslog TLS (partie 4) :
 
 1. **Réglages › Certificats** › *Compte DNS et Let's Encrypt* (une fois
@@ -625,6 +631,22 @@ Réglages (regroupement, attentes, rappels, lien vers l'interface, fuseau) :
 MS notif > notif.json                         # modifier puis :
 MSI notif-reglages - < notif.json
 ```
+
+**Heures calmes** (0.6.36) : de 22 h à 7 h par défaut, les avertissements
+et les infos partent **sans son** ; les critiques sonnent toujours. Rien
+n'est retardé. Réglages › Notifications › « Quand prévenir », ou dans le
+JSON : `"heures_calmes": {"actif": true, "debut": "22:00", "fin": "07:00"}`
+(heure du fuseau des messages). Revenir à une version plus ancienne du
+serveur : retirer d'abord cette clé (l'ancien serveur refuse un champ
+qu'il ne connaît pas).
+
+**Disque du serveur en panne** (0.6.36) : si les écritures des métriques ou
+des logs échouent sans interruption depuis 3 min (disque plein, système de
+fichiers en lecture seule…), `/sante` répond 503 avec la raison et le
+**heartbeat s'arrête** : le service externe (HetrixTools…) prévient alors.
+Les agents gardent leurs données (réponse 503) et les renvoient après la
+réparation. Séries : `mirador_ecritures_echec_total{base}`,
+`mirador_logs_lignes_perdues_total`, `mirador_logs_blocs_abimes_total`.
 
 ## Canaux de notification
 

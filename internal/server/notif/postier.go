@@ -43,6 +43,10 @@ type OptionsPostier struct {
 	Journal              *slog.Logger
 	Maintenant           func() time.Time
 	DerniereEvaluationOK func() time.Time // heartbeat : arrêté si trop ancienne
+	// PanneStockage : raison si le serveur n'arrive plus à écrire ses
+	// métriques ou ses logs depuis plus de 3 min ("" sinon) ; le heartbeat
+	// est alors suspendu (revue du 29/11, S3). nil : pas de contrôle.
+	PanneStockage func(time.Time) string
 	// Fabrique remplace la fabrication des canaux (tests : canaux simulés).
 	Fabrique func(c *Canaux, cle []byte) (map[string]Canal, error)
 }
@@ -737,6 +741,17 @@ func (p *Postier) battre(ctx context.Context, t time.Time) {
 		p.mu.Unlock()
 		p.opt.Journal.Warn("heartbeat suspendu : évaluation des règles en échec", "derniere_ok", ok)
 		return
+	}
+	// Revue du 29/11 (S3) : les règles s'évaluent encore (lecture), mais
+	// plus rien n'est écrit (disque plein…) : le service externe doit le voir.
+	if p.opt.PanneStockage != nil {
+		if raison := p.opt.PanneStockage(t); raison != "" {
+			p.mu.Lock()
+			p.hbErreur = "suspendu : " + raison
+			p.mu.Unlock()
+			p.opt.Journal.Warn("heartbeat suspendu : stockage en panne", "raison", raison)
+			return
+		}
 	}
 	url, err := secrets.Dechiffrer(p.opt.Cle, usageHeartbeat, h.URL)
 	if err == nil {

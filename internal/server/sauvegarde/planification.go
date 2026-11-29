@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -289,7 +290,24 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 // executer : archive locale, copies vers les destinations distantes, rétention.
 // Une copie distante en échec fait échouer la sauvegarde (l'alerte le dira),
 // mais l'archive locale est gardée.
+//
+// Revue du 29/11 (S6) : avant de commencer, la rétention locale est
+// appliquée à « conserver − 1 » (jamais moins d'une archive : la dernière
+// réussie reste), pour ne pas monter à conserver + 1 archives sur le
+// disque ; puis la place libre est contrôlée (VerifierPlace).
 func (p *Planificateur) executer(ctx context.Context, e Execution, r Reglages) (string, int64, string, error) {
+	archives := DossierArchives(p.Sources.Dossier)
+	if err := os.MkdirAll(archives, 0o700); err != nil {
+		return "", 0, "", err
+	}
+	if sup, err := Retention(archives, max(r.Conserver-1, 1)); err != nil {
+		p.Journal.Warn("rétention locale avant sauvegarde", "erreur", err)
+	} else if len(sup) > 0 {
+		p.Journal.Info("archives anciennes supprimées avant la sauvegarde", "archives", sup)
+	}
+	if err := VerifierPlace(archives); err != nil {
+		return "", 0, "", err
+	}
 	chemin, man, err := Sauvegarder(ctx, p.Sources, Options{Cle: p.Cle, Metriques: e.Metriques, Logs: e.Logs,
 		Version: p.Version, Maintenant: p.Maintenant})
 	if err != nil {

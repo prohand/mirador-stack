@@ -311,6 +311,42 @@ func ReglesMirador() []Regle {
 			Description: "Que faire : ouvrir Alertes › Règles (ou la commande « regles ») pour voir quelles règles " +
 				"sont en erreur et le message de PromQL. Souvent une expression modifiée à la main, ou des séries " +
 				"en double envoyées par une machine (token volé, agent modifié) : vérifier la machine citée."}),
+		// Revue du 29/11 : nouvelles mesures de l'agent (0.6.36) et points
+		// écartés par le serveur. Sans série (agent plus ancien), rien ne sonne.
+		m(Regle{Nom: "DisqueLent", Groupe: "hote", Intervalle: Duree(time.Minute),
+			Expr: `(rate(node_disk_read_time_seconds_total[5m]) + rate(node_disk_write_time_seconds_total[5m]))` +
+				` / (rate(node_disk_reads_completed_total[5m]) + rate(node_disk_writes_completed_total[5m]))` +
+				` > 0.2 and (rate(node_disk_reads_completed_total[5m]) + rate(node_disk_writes_completed_total[5m])) > 1`,
+			Pour:    Duree(15 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Disque {{ $labels.device }} lent sur {{ $labels.instance }} : {{ $value | humanizeDuration }} par opération",
+			Description: "Temps moyen d'une lecture ou écriture (/proc/diskstats) au-dessus de 200 ms pendant 15 min. " +
+				"Souvent un disque qui fatigue (voir SMART), un NAS ou un stockage réseau saturé, ou une sauvegarde " +
+				"lourde. Que faire : regarder la page de la machine (onglet Disques) et smartctl -a."}),
+		m(Regle{Nom: "ConntrackPresquePlein", Groupe: "hote", Intervalle: Duree(time.Minute),
+			Expr:    `node_nf_conntrack_entries / node_nf_conntrack_entries_limit > 0.8`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Table des connexions suivies de {{ $labels.instance }} remplie à {{ $value | humanizePercentage }}",
+			Description: "Table pleine : le noyau jette les nouvelles connexions (« nf_conntrack: table full » dans " +
+				"le journal). Fréquent sur un hôte Docker ou un VPS attaqué. Que faire : voir qui ouvre autant de " +
+				"connexions (conntrack -L | head), ou agrandir net.netfilter.nf_conntrack_max."}),
+		m(Regle{Nom: "DescripteursPresqueEpuises", Groupe: "hote", Intervalle: Duree(time.Minute),
+			Expr:    `node_filefd_allocated / node_filefd_maximum > 0.8`,
+			Pour:    Duree(10 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.instance }} utilise {{ $value | humanizePercentage }} des fichiers ouverts permis",
+			Description: "Au-delà, les programmes ne peuvent plus ouvrir de fichier ni de connexion (« Too many open " +
+				"files »). Souvent une fuite dans un programme. Que faire : trouver lequel (ls /proc/*/fd | wc -l par " +
+				"processus) et le redémarrer."}),
+		m(Regle{Nom: "PointsEcartes", Groupe: "mirador", Intervalle: Duree(5 * time.Minute),
+			Expr:    `sum by (instance, raison) (increase(mirador_machine_points_ecartes_total[15m])) > 0`,
+			Pour:    Duree(15 * time.Minute),
+			Gravite: Info,
+			Resume:  "Des mesures de {{ $labels.instance }} sont écartées par le serveur ({{ $labels.raison }})",
+			Description: "Raison « futur » : l'horloge de la machine est en avance. Raison « ancien » : mesures de " +
+				"plus de 24 h (longue coupure, ou horloge en retard). Que faire : vérifier NTP (timedatectl) sur la " +
+				"machine ; après une longue coupure, l'alerte se termine seule."}),
 	}
 }
 

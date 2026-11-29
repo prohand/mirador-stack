@@ -9390,3 +9390,128 @@ PROGRES.md, « Revue de sécurité du 28/11 ».
   l'utilisateur : tags `v*` protégés, relecteur obligatoire sur
   l'environnement « signature » ; `MIRADOR_MAJ_RACINE=non` en local.
 - Émetteur syslog identifié par son adresse IP seulement.
+
+## 145. Revue du 29/11 : données perdues en silence, robustesse, heures calmes **[Fait, à valider]**
+
+Demande de l'utilisateur : « trouve des améliorations », puis « fais tous »
+(A, B et C) et « sans son » pour les heures calmes. Deux analyses en lecture
+seule (stockage du serveur ; agent et collecteur) ; chaque constat a été
+relu dans le code avant d'être retenu. Mesures : PROGRES.md, « Revue du
+29/11 ».
+
+**A. Données perdues en silence**
+- **S1. Disque plein : logs perdus** (`journaux.go`). Le tampon d'une
+  partition était vidé avant l'écriture : un échec perdait jusqu'à ~256 Kio
+  de logs déjà acquittés (204). Maintenant vidé après une écriture réussie ;
+  après un échec, `Ecrire` renvoie une erreur (503 aux agents, qui gardent
+  leurs lots) jusqu'au prochain vidage réussi (essai toutes les 5 s) ;
+  tampon borné à 4 blocs par partition, le reste compté
+  (`mirador_logs_lignes_perdues_total`) ; une ligne de journal par minute.
+  Coût : nul en marche normale ; ≤ 1 Mio par partition pendant une panne.
+- **S2. Écriture partielle** : le segment est ramené à sa taille connue
+  (`Truncate`) ; sinon il est abandonné et la suite va dans
+  `AAAAMMJJHH-2.seg` (lecture, purge, sauvegarde, redémarrage le gèrent).
+  Avant : index décalé, puis bons blocs effacés au redémarrage.
+- **S3. Le serveur voit qu'il n'écrit plus** (`stockage/sante.go`) : heure
+  de la dernière réussite et du premier échec par moteur (atomiques).
+  Échecs sans interruption depuis 3 min → `/sante` en 503 avec la raison et
+  **heartbeat suspendu** (le service externe prévient). Pas d'échec = pas de
+  panne (un serveur qui ne reçoit rien n'est jamais en panne). Séries :
+  `mirador_ecritures_echec_total{base}`, `mirador_ingestion_refus_503_total`,
+  `mirador_logs_blocs_abimes_total`. Coût : 2 écritures atomiques par lot.
+- **A1. Reprise après une longue coupure** (agent) : heure de mise en file
+  gardée par lot (date du fichier sur disque) ; lots de métriques de plus
+  de 23 h 50 jetés et comptés (`mirador_agent_queue_expired_total`) au lieu
+  d'être envoyés pour rien (le serveur écarte les points de plus de 24 h) ;
+  après un échec, le lot le plus récent part d'abord (la machine ne reste
+  plus « muette » pendant le rattrapage). Page Coupures : autonomie calculée
+  avec le tampon disque (quota envoyé :
+  `mirador_agent_tampon_disque_max_octets{flux}`), plus la mémoire seule.
+  Coût : 8 o par lot, un `chtimes` par lot écrit sur disque.
+- **A2. Lot envoyé deux fois** (point laissé de côté le 27/11) : la file suit
+  le lot en cours d'envoi, même déplacé sur disque ; à l'arrêt, l'agent et
+  le collecteur attendent la fin des envois (5 s au plus) avant de sauver.
+  Effet évité : lignes de logs en double. Coût : nul.
+- **A3. Tampon disque du collecteur** : activé (`/var/lib/mirador-collector/
+  tampon`, 20 Mio, 70 % métriques, 30 % syslog) ; le défaut pointait vers le
+  dossier de l'agent, où le service ne peut pas écrire. File syslog : séries
+  `mirador_logs_queue_*` et `mirador_logs_send_total` (comme l'agent).
+  Coût : aucune écriture tant que le réseau marche.
+
+**B. Robustesse**
+- **S4. Arrêt propre** : contexte des requêtes HTTP annulé au début de
+  l'arrêt (flux en direct coupés aussitôt), 3 s au plus pour le web,
+  `stop_grace_period: 30s` dans le compose. Avant : SIGKILL de Docker avant
+  la fermeture du moteur de logs (dernier bloc perdu).
+- **S5. Copies « avant migration »** : les 3 plus récentes gardées.
+- **S6. Sauvegarde locale** : place vérifiée avant (dernière archive × 1,2 +
+  10 % du disque), rétention appliquée avant l'archive (jamais la dernière).
+- **S7. Segment illisible au démarrage** : renommé `.seg.abime` (ou gardé en
+  lecture seule si sa fin ne peut pas être coupée) ; le serveur démarre.
+- **A4. Mesures écartées** : comptées par machine
+  (`mirador_machine_points_ecartes_total{instance, raison="futur|ancien"}`),
+  une ligne de journal par machine toutes les 5 min, règle `PointsEcartes`
+  (info). Agent : saut d'horloge (écart heure murale / horloge monotone
+  > 2 min) écrit au journal, une ligne par 10 min. Coût : ~64 o par machine
+  concernée.
+- **A5. Sondes de certificats du collecteur** : 8 en parallèle (pire cas
+  ~2 min au lieu de ~17). Coût : 8 connexions TLS au plus pendant un passage.
+- **A6. Token révoqué** : serveur, une ligne par IP toutes les 5 min ; un
+  token **connu** mais révoqué (ou machine non approuvée) a son propre
+  budget d'échecs par IP et ne bloque plus les agents valides derrière le
+  même NAT ; les tokens inconnus consomment toujours le budget de l'IP
+  (protection contre la force brute inchangée). Agent et collecteur : après
+  1 h de refus, une erreur par heure (« ré-enrôler la machine »), envois et
+  battement espacés à 5 min, plus d'écriture du tampon disque (usure des
+  cartes SD).
+
+**C. Petits plus**
+- **S8.** Fichier `progression` des agrégats : `fsync` du fichier et du
+  dossier ; valeur gardée en mémoire ; fichier vide au démarrage → reprise
+  à la dernière fenêtre agrégée (plus 7 j recalculés). Coût : 2 `fsync` par
+  fenêtre de 5 min.
+- **A7.** Écriture du tampon disque en échec : comptée, une ligne par heure ;
+  à l'arrêt, lots gardés sur disque et lots perdus écrits au journal.
+- **SFTP** : taille du fichier distant comparée avant le renommage.
+- **Heures calmes** : réglage `heures_calmes` (22:00 – 07:00, activé par
+  défaut, choix du 29/11 : « sans son »). Avertissements et infos sans son
+  pendant la plage, critiques toujours avec son ; rien n'est retardé.
+  Réglages › Notifications › « Quand prévenir ». Coût : nul.
+- **Nouvelles mesures de l'agent** (noms de node_exporter, `/proc`, sans
+  root) : `node_disk_{reads,writes}_completed_total`,
+  `node_disk_{read,write}_time_seconds_total` (latence par opération),
+  `node_nf_conntrack_entries[_limit]` (rien si le module n'est pas chargé),
+  `node_filefd_{allocated,maximum}` (pas dans un conteneur : chiffres de
+  l'hôte, comme § 125). Règles `DisqueLent` (> 200 ms par opération,
+  15 min), `ConntrackPresquePlein` (> 80 %), `DescripteursPresqueEpuises`
+  (> 80 %), avertissements. Coût : ~20 µs par cycle, 4 séries par disque
+  et 4 par machine.
+
+**Écarté** : retirer les SDK AWS / Azure / Google / Kubernetes du binaire du
+serveur (~150 paquets compilés). C'est `tsdb` de Prometheus qui importe
+`prometheus/config` : rien à gagner sans réécrire la base (mesuré :
+−8 Ko).
+
+**Modèle de menaces**
+- Agent malveillant qui envoie des points datés hors fenêtre : il ne fait
+  que monter son propre compteur (une série par raison, une ligne de
+  journal par 5 min).
+- Budget séparé des tokens révoqués : il faut présenter un token qui existe
+  en base ; un attaquant qui essaie des tokens au hasard reste limité comme
+  avant. Table bornée (10 000 IP, nettoyée chaque minute).
+- `/sante` en panne : raison courte, sans chemin de fichier.
+- Heartbeat suspendu par une panne de stockage : voulu (c'est le seul moyen
+  d'être prévenu quand le serveur ne peut plus rien enregistrer).
+- Heures calmes : une alerte critique sonne toujours ; un attaquant qui
+  change le réglage doit déjà être admin (code 2FA, audité comme le reste).
+
+**Limites connues**
+- Un lot de logs réparti sur plusieurs partitions (grand parc) pendant une
+  panne de disque : la partie déjà écrite sera en double au renvoi.
+- Suivi du token refusé en mémoire : après un redémarrage de l'agent, il
+  faut de nouveau 1 h de refus avant d'arrêter le tampon disque.
+- Une machine **supprimée** (et non révoquée) redevient « token inconnu » :
+  derrière un NAT, son agent compte encore dans le budget de l'IP.
+  Révoquer plutôt que supprimer.
+- Retour à une version d'avant : retirer `heures_calmes` des réglages des
+  notifications (champ inconnu refusé par l'ancien serveur).

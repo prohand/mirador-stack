@@ -88,6 +88,12 @@ type Moteur struct {
 
 	// Compteurs (métriques internes, partie 7).
 	Points, Rejetes, Agreges atomic.Uint64
+	// Sante : dernière écriture réussie, échecs (revue du 29/11, S3).
+	Sante stockage.Sante
+
+	// progression : fin des fenêtres agrégées (ms), dernière valeur connue
+	// (revue du 29/11, S8).
+	progression atomic.Int64
 }
 
 // Ouvrir ouvre (ou crée) les deux bases et lance l'agrégation.
@@ -217,16 +223,27 @@ func (m *Moteur) Ecrire(ctx context.Context, series []stockage.Serie) error {
 				errors.Is(err, storage.ErrTooOldSample), errors.Is(err, storage.ErrDuplicateSampleForTimestamp):
 				rejetes++
 			default:
+				m.noterEchec(ctx)
 				return errors.Join(err, app.Rollback())
 			}
 		}
 	}
 	if err := app.Commit(); err != nil {
+		m.noterEchec(ctx)
 		return err
 	}
+	m.Sante.Reussite(m.opt.Maintenant())
 	m.Points.Add(ok)
 	m.Rejetes.Add(rejetes)
 	return nil
+}
+
+// noterEchec : écriture refusée par la base (disque plein, WAL en erreur).
+// Une requête annulée (agent parti) n'est pas une panne du stockage.
+func (m *Moteur) noterEchec(ctx context.Context) {
+	if ctx.Err() == nil {
+		m.Sante.Echec(m.opt.Maintenant())
+	}
 }
 
 // Interroger ouvre une lecture sur la bonne base pour [debut, fin] (ms) :
@@ -371,21 +388,85 @@ func (m *Moteur) fichierProgression() string {
 	return filepath.Join(m.opt.Dossier, "agrege", "progression")
 }
 
+// lireProgression : fin des fenêtres déjà agrégées (ms, 0 = aucune).
+//
+// Revue du 29/11 (S8) : le fichier était écrit sans fsync ; après un arrêt
+// brutal il pouvait être vide, relu comme 0, et l'agrégation repartait de
+// 7 jours en arrière. Maintenant :
+//   - la valeur connue est gardée en mémoire (plus de lecture du fichier à
+//     chaque requête, et un fichier abîmé en cours de route ne la fait pas
+//     oublier) ;
+//   - fichier absent, vide ou illisible au démarrage : on repart de la
+//     dernière fenêtre présente dans la base agrégée (au pire quelques
+//     fenêtres recalculées, sans doublon : points identiques ignorés).
 func (m *Moteur) lireProgression() int64 {
-	b, err := os.ReadFile(m.fichierProgression())
-	if err != nil {
-		return 0
+	if v := m.progression.Load(); v > 0 {
+		return v
 	}
-	v, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+	v, err := lireFichierProgression(m.fichierProgression())
+	if v <= 0 {
+		if v = m.progressionDeLaBase(); v > 0 && err != nil && !errors.Is(err, os.ErrNotExist) {
+			m.opt.Journal.Warn("progression des agrégats illisible : reprise d'après la base agrégée", "erreur", err)
+		}
+	}
+	if v > 0 {
+		m.progression.CompareAndSwap(0, v)
+	}
 	return v
 }
 
+func lireFichierProgression(chemin string) (int64, error) {
+	b, err := os.ReadFile(chemin) // #nosec G304 -- chemin fabriqué ici
+	if err != nil {
+		return 0, err
+	}
+	v, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("fichier de progression abîmé : %w", err)
+	}
+	return v, nil
+}
+
+// progressionDeLaBase : fin de la dernière fenêtre présente dans la base
+// agrégée (un point par fenêtre, horodaté fin − 1 ms). 0 si elle est vide.
+func (m *Moteur) progressionDeLaBase() int64 {
+	pas := Fenetre.Milliseconds()
+	dernier := int64(math.MinInt64)
+	if h := m.agrege.Head(); h.NumSeries() > 0 {
+		dernier = h.MaxTime()
+	}
+	for _, b := range m.agrege.Blocks() {
+		dernier = max(dernier, b.Meta().MaxTime-1) // MaxTime d'un bloc : exclu
+	}
+	if dernier <= 0 {
+		return 0
+	}
+	return (dernier/pas)*pas + pas
+}
+
+// ecrireProgression : fichier temporaire, fsync, renommage, fsync du
+// dossier (revue du 29/11, S8 : jamais de fichier vide après un arrêt
+// brutal). Une écriture par fenêtre de 5 min.
 func (m *Moteur) ecrireProgression(t int64) error {
-	tmp := m.fichierProgression() + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strconv.FormatInt(t, 10)+"\n"), 0o600); err != nil {
+	chemin := m.fichierProgression()
+	tmp := chemin + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) // #nosec G304 -- chemin fabriqué ici
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, m.fichierProgression())
+	_, err = f.WriteString(strconv.FormatInt(t, 10) + "\n")
+	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, chemin); err != nil {
+		return err
+	}
+	if d, err := os.Open(filepath.Dir(chemin)); err == nil { // renommage durable
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	m.progression.Store(t)
+	return nil
 }
 
 func (m *Moteur) boucleAgregation() {

@@ -345,6 +345,10 @@ func (c *Console) postNotifications(q *req) {
 			}
 			r.GrouperPar = f.liste("grouper_par")
 			r.SansExtraitsLogs = !f.coche("extraits_logs") // SPEC § 41
+			if f.present("calme_debut") {                  // heures calmes (revue du 29/11)
+				r.HeuresCalmes = &notif.HeuresCalmes{Actif: f.coche("calme_actif"),
+					Debut: f.texte("calme_debut"), Fin: f.texte("calme_fin")}
+			}
 			for _, g := range []string{alertes.Critique, alertes.Avertissement, alertes.Info} {
 				r.Routes[g] = notif.Route{Attente: f.duree("attente_"+g, &errs), Intervalle: f.duree("intervalle_"+g, &errs),
 					Rappel: f.duree("rappel_"+g, &errs), Son: f.coche("son_" + g), Escalade: f.duree("escalade_"+g, &errs)}

@@ -172,7 +172,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		return echec(fmt.Errorf("inhibitions par défaut : %w", err))
 	}
 	if s.postier, err = notif.NouveauPostier(ctx, notif.OptionsPostier{DB: s.db, Cle: cle,
-		Journal: journal.With("composant", "canaux"), DerniereEvaluationOK: s.alertes.DerniereEvaluationOK}); err != nil {
+		Journal: journal.With("composant", "canaux"), DerniereEvaluationOK: s.alertes.DerniereEvaluationOK,
+		PanneStockage: s.panneStockage}); err != nil {
 		return echec(fmt.Errorf("canaux de notification : %w", err))
 	}
 	if s.aiguille, err = notif.Nouveau(ctx, notif.Options{DB: s.db, EnCours: s.alertes.EnCours,
@@ -306,8 +307,13 @@ func noterPresence(dossier string, journal *slog.Logger) {
 // Arreter ferme proprement, dans l'ordre : les écoutes (plus de nouvelles
 // données), les tâches de fond, le stockage (bloc de logs en cours écrit),
 // puis la base.
+//
+// Revue du 29/11 (S4) : Docker laisse 30 s (stop_grace_period du compose)
+// avant SIGKILL. Les requêtes en cours sont annulées dès le début (les flux
+// en direct ne retiennent plus l'arrêt) et le web n'a que 3 s : il reste le
+// temps d'écrire le bloc de logs en cours (jx.Fermer).
 func (s *Serveur) Arreter() {
-	s.web.Arreter(10 * time.Second)
+	s.web.Arreter(delaiArretWeb)
 	s.fermerAdmin()
 	s.arreterFond()
 	if err := s.jx.Fermer(); err != nil {
@@ -325,6 +331,11 @@ func (s *Serveur) Arreter() {
 		}
 	}
 }
+
+// delaiArretWeb : temps laissé aux requêtes en cours à l'arrêt (déjà
+// annulées : elles n'ont qu'à répondre). Les agents renvoient ce qui n'a
+// pas été acquitté.
+const delaiArretWeb = 3 * time.Second
 
 // arreterFond arrête la boucle de l'ingestion (dernière écriture de vu_le).
 func (s *Serveur) arreterFond() {
@@ -377,7 +388,34 @@ func (s *Serveur) sante(w http.ResponseWriter, r *http.Request) {
 		repondreJSON(w, http.StatusServiceUnavailable, map[string]string{"etat": "base indisponible"})
 		return
 	}
+	// Revue du 29/11 (S3) : le stockage n'écrit plus (disque plein…).
+	if raison := s.panneStockage(time.Now()); raison != "" {
+		repondreJSON(w, http.StatusServiceUnavailable, map[string]string{"etat": raison})
+		return
+	}
 	repondreJSON(w, http.StatusOK, map[string]string{"etat": "ok"})
+}
+
+// delaiPanneStockage : écritures sur disque en échec sans interruption
+// depuis plus longtemps : /sante répond 503 et le heartbeat est suspendu
+// (revue du 29/11, S3). Un serveur qui ne reçoit rien n'écrit rien, donc
+// n'échoue pas : il n'est pas déclaré en panne.
+const delaiPanneStockage = 3 * time.Minute
+
+// panneStockage : raison de la panne d'écriture des métriques ou des logs
+// à l'instant t ("" si tout va bien). Texte court, sans chemin ni détail
+// interne (lu par /sante, sans session).
+func (s *Serveur) panneStockage(t time.Time) string {
+	var raisons []string
+	for _, b := range []struct {
+		nom   string
+		sante *stockage.Sante
+	}{{"métriques", &s.met.Sante}, {"logs", &s.jx.Sante}} {
+		if panne, depuis := b.sante.EnPanne(t, delaiPanneStockage); panne {
+			raisons = append(raisons, fmt.Sprintf("écriture des %s en échec depuis %d min", b.nom, int(t.Sub(depuis).Minutes())))
+		}
+	}
+	return strings.Join(raisons, " ; ")
 }
 
 // limiterCorps borne la taille des requêtes (protection mémoire).

@@ -163,6 +163,13 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 			if d, ok := s.ing.Decalage(m.ID); ok {
 				ajout("mirador_machine_decalage_horloge_secondes", d.Seconds(), "instance", m.Nom)
 			}
+			// Mesures écartées par l'ingestion (revue du 29/11, A4) : datées
+			// dans le futur (horloge en avance) ou de plus de 24 h. Rien
+			// pour une machine qui n'en a jamais eu (pas de série vide).
+			if futurs, anciens := s.ing.PointsEcartes(m.ID); futurs+anciens > 0 {
+				ajout("mirador_machine_points_ecartes_total", float64(futurs), "instance", m.Nom, "raison", "futur")
+				ajout("mirador_machine_points_ecartes_total", float64(anciens), "instance", m.Nom, "raison", "ancien")
+			}
 			if m.MajEchec != "" {
 				ajout("mirador_machine_maj_echec", 1, "instance", m.Nom, "version", m.MajEchec)
 			}
@@ -323,6 +330,14 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	}
 	ajout("mirador_points_recus_total", float64(s.met.Points.Load()))
 	ajout("mirador_points_rejetes_total", float64(s.met.Rejetes.Load()))
+	// Le serveur écrit-il encore ? (revue du 29/11, S3). Ces séries partent
+	// dans la base qui peut justement être en panne : /sante et le
+	// heartbeat préviennent sans elles ; ici, l'historique après coup.
+	ajout("mirador_ecritures_echec_total", float64(s.met.Sante.Echecs.Load()), "base", "metriques")
+	ajout("mirador_ecritures_echec_total", float64(s.jx.Sante.Echecs.Load()), "base", "logs")
+	ajout("mirador_ingestion_refus_503_total", float64(s.ing.Compteurs.Refus503.Load()))
+	ajout("mirador_logs_blocs_abimes_total", float64(s.jx.BlocsAbimes.Load()))
+	ajout("mirador_logs_lignes_perdues_total", float64(s.jx.LignesPerdues.Load()))
 	if s.alertes != nil {
 		cumul := s.alertes.DureeCumulee()
 		ajout("mirador_alertes_duree_cycle_secondes", (cumul - i.cumulAvant).Seconds())

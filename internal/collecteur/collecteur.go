@@ -23,6 +23,22 @@ import (
 // Job : étiquette « job » des mesures propres du collecteur.
 const Job = "mirador-collector"
 
+// DossierTampon : tampon disque du collecteur (SPEC § 100), dans son
+// dossier de données (le service systemd n'écrit que dans
+// /var/lib/mirador-collector : ProtectSystem=strict + ReadWritePaths).
+const DossierTampon = "/var/lib/mirador-collector/tampon"
+
+// ConfigDefaut : réglages par défaut du collecteur, avec son propre dossier
+// de tampon disque (revue du 29/11, A3 : config.DefautCollecteur garde
+// celui de l'agent, /var/lib/mirador-agent/tampon, où le service du
+// collecteur ne peut pas écrire). Quota : 20 Mio comme l'agent ;
+// MIRADOR_TAMPON_DISQUE et MIRADOR_DOSSIER_TAMPON le changent.
+func ConfigDefaut() config.Agent {
+	c := config.DefautCollecteur()
+	c.DossierTampon = DossierTampon
+	return c
+}
+
 // Collecteurs : ce que le collecteur mesure à chaque cycle.
 //
 // CPU, charge, mémoire, disques, réseau et systèmes de fichiers de sa
