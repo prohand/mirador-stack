@@ -345,7 +345,7 @@ func (c *Console) postNotifications(q *req) {
 			}
 			r.GrouperPar = f.liste("grouper_par")
 			r.SansExtraitsLogs = !f.coche("extraits_logs") // SPEC § 41
-			if f.present("calme_debut") { // heures calmes (revue du 29/11)
+			if f.present("calme_debut") {                  // heures calmes (revue du 29/11)
 				r.HeuresCalmes = &notif.HeuresCalmes{Actif: f.coche("calme_actif"),
 					Debut: f.texte("calme_debut"), Fin: f.texte("calme_fin")}
 			}
