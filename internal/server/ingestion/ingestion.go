@@ -165,6 +165,10 @@ type Ingestion struct {
 	// empreinte ou lot refusés), montré sur la page de la machine. En
 	// mémoire seulement (perdu au redémarrage), une entrée par machine.
 	refus map[int64]Refus
+	// ecartes : points écartés pour leur heure, par machine (revue du
+	// 29/11, A4). Une entrée par machine qui en a envoyé (bornée par le
+	// parc), retirée quand la machine disparaît (OublierMachines).
+	ecartes map[int64]*pointsEcartes
 
 	equipements cacheEquipements // équipements rattachés à chaque collecteur
 }
@@ -192,6 +196,7 @@ func Nouvelle(opt Options) *Ingestion {
 		enCours:    make(map[int64]int),
 		avertis:    make(map[int64]time.Time),
 		refus:      make(map[int64]Refus),
+		ecartes:    make(map[int64]*pointsEcartes),
 	}
 }
 
@@ -313,6 +318,11 @@ func (g *Ingestion) OublierMachines(ctx context.Context) {
 	for id := range g.refus {
 		if !ids[id] {
 			delete(g.refus, id)
+		}
+	}
+	for id := range g.ecartes {
+		if !ids[id] {
+			delete(g.ecartes, id)
 		}
 	}
 	for nom := range g.recuesNom {
@@ -716,8 +726,11 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 	}
 	series = sansSeriesVides(series)
 	series, refusees := g.quotas.Filtrer(m.ID, series, maintenant)
-	g.Compteurs.PointsAnciens.Add(uint64(anciens))   // #nosec G115 -- compteur ≥ 0
-	g.Compteurs.PointsFuturs.Add(uint64(futurs))     // #nosec G115 -- compteur ≥ 0
+	g.Compteurs.PointsAnciens.Add(uint64(anciens)) // #nosec G115 -- compteur ≥ 0
+	g.Compteurs.PointsFuturs.Add(uint64(futurs))   // #nosec G115 -- compteur ≥ 0
+	if futurs+anciens > 0 {
+		g.noterEcartes(m, futurs, anciens, maintenant)
+	}
 	g.Compteurs.SeriesRefusees.Add(uint64(refusees)) // #nosec G115 -- compteur ≥ 0
 	if refusees > 0 {
 		g.avertirQuota(m, "séries refusées (quota ou cardinalité)", refusees)
@@ -895,4 +908,60 @@ func (g *Ingestion) avertirQuota(m Machine, msg string, nombre int) {
 	g.avertis[m.ID] = maintenant
 	g.mu.Unlock()
 	g.opt.Journal.Warn(msg, "machine", m.Nom, "nombre", nombre, "series_actives", g.quotas.Actives(m.ID))
+}
+
+// --- Points écartés pour leur heure, par machine (revue du 29/11, A4) ------------
+
+// pointsEcartes : compteurs d'une machine depuis le démarrage du serveur.
+// L'agent reçoit 204 (le reste du lot est bon) : sans ces compteurs, une
+// horloge en avance ou un rattrapage de plus de 24 h ne se voyaient pas.
+type pointsEcartes struct {
+	futurs, anciens uint64
+	// Dernière ligne écrite au journal et compteurs à ce moment-là : la
+	// ligne suivante donne ce qui a été écarté depuis.
+	avis                    time.Time
+	futursAvis, anciensAvis uint64
+}
+
+// intervalleAvisEcartes : au plus une ligne au journal par machine.
+const intervalleAvisEcartes = 5 * time.Minute
+
+// noterEcartes compte les points écartés d'un lot et écrit au plus une
+// ligne toutes les 5 minutes par machine, avec le nombre et la raison.
+// Compteur à part de avertirQuota : son minuteur, commun aux autres
+// avertissements, aurait caché l'un ou l'autre.
+func (g *Ingestion) noterEcartes(m Machine, futurs, anciens int, maintenant time.Time) {
+	g.mu.Lock()
+	e := g.ecartes[m.ID]
+	if e == nil {
+		e = &pointsEcartes{}
+		g.ecartes[m.ID] = e
+	}
+	e.futurs += uint64(futurs)   // #nosec G115 -- compteur ≥ 0
+	e.anciens += uint64(anciens) // #nosec G115 -- compteur ≥ 0
+	if !e.avis.IsZero() && maintenant.Sub(e.avis) < intervalleAvisEcartes {
+		g.mu.Unlock()
+		return
+	}
+	df, da := e.futurs-e.futursAvis, e.anciens-e.anciensAvis
+	e.avis, e.futursAvis, e.anciensAvis = maintenant, e.futurs, e.anciens
+	g.mu.Unlock()
+	// Textes fixes ; raisons : « futur » (sans heure, ou plus loin dans le
+	// futur que la tolérance : horloge en avance) et « ancien » (plus vieux
+	// que la fenêtre de retard : rattrapage trop tardif).
+	g.opt.Journal.Warn("points écartés pour leur heure (réponse 204, rien n'est réessayé)", "machine", m.Nom,
+		"futur", df, "ancien", da, "tolerance_futur", g.opt.Horloge.Maximum.String(), "retard_max", g.opt.Horloge.Retard.String())
+}
+
+// PointsEcartes : points écartés pour leur heure depuis le démarrage du
+// serveur, pour une machine : futurs (sans heure, ou trop loin dans le
+// futur) et anciens (plus vieux que la fenêtre de retard). Zéro pour une
+// machine inconnue ou qui n'en a jamais envoyé.
+func (g *Ingestion) PointsEcartes(machineID int64) (futurs, anciens uint64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if e := g.ecartes[machineID]; e != nil {
+		return e.futurs, e.anciens
+	}
+	return 0, 0
 }
