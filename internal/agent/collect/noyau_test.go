@@ -61,3 +61,14 @@ func TestNoyauAllocations(t *testing.T) {
 		t.Errorf("%v allocations par cycle", allocs)
 	}
 }
+
+// BenchmarkNoyau : coût d'un passage du collecteur « noyau » (vrai /proc).
+func BenchmarkNoyau(b *testing.B) {
+	n := NewNoyau("/proc", false)
+	lot := metrics.NewBatch(16, nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		lot.Reset(0)
+		_ = n.Collecter(lot)
+	}
+}
