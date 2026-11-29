@@ -40,6 +40,10 @@ type Options struct {
 type Serveurs struct {
 	agents, iface *http.Server
 	opt           Options
+	// annuler : annule le contexte de base de toutes les requêtes, au
+	// début de l'arrêt (revue du 29/11, S4) : Shutdown n'annule rien, et
+	// les flux en direct (SSE) retenaient l'arrêt jusqu'au délai.
+	annuler context.CancelFunc
 }
 
 // Limites communes (protection contre les clients lents ou trop bavards).
@@ -54,8 +58,10 @@ const (
 // Nouveau prépare les deux serveurs (sans les démarrer).
 func Nouveau(opt Options) *Serveurs {
 	cfgTLS := &tls.Config{MinVersion: tls.VersionTLS13}
+	base, annuler := context.WithCancel(context.Background())
 	nouveau := func(adr string, h http.Handler) *http.Server {
 		return &http.Server{
+			BaseContext:       func(net.Listener) context.Context { return base },
 			Addr:              adr,
 			Handler:           h,
 			ReadHeaderTimeout: delaiEntetes,
@@ -75,9 +81,10 @@ func Nouveau(opt Options) *Serveurs {
 		iface = SeulementProxy(opt.Proxys, opt.Journal)(iface)
 	}
 	return &Serveurs{
-		opt:    opt,
-		agents: nouveau(opt.EcouteAgents, ip(opt.Agents)),
-		iface:  nouveau(opt.EcouteInterface, iface),
+		annuler: annuler,
+		opt:     opt,
+		agents:  nouveau(opt.EcouteAgents, ip(opt.Agents)),
+		iface:   nouveau(opt.EcouteInterface, iface),
 	}
 }
 
@@ -104,12 +111,22 @@ func (s *Serveurs) Demarrer() error {
 	return nil
 }
 
-// Arreter laisse finir les requêtes en cours (au plus delai).
+// Arreter ferme les écoutes, annule les requêtes en cours (flux en direct
+// compris : ils s'arrêtent tout de suite) et leur laisse au plus delai pour
+// répondre. Les deux serveurs s'arrêtent en même temps.
 func (s *Serveurs) Arreter(delai time.Duration) {
 	ctx, annuler := context.WithTimeout(context.Background(), delai)
 	defer annuler()
-	_ = s.agents.Shutdown(ctx)
-	_ = s.iface.Shutdown(ctx)
+	s.annuler()
+	var wg sync.WaitGroup
+	for _, srv := range []*http.Server{s.agents, s.iface} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_ = srv.Shutdown(ctx)
+		}()
+	}
+	wg.Wait()
 }
 
 // --- IP du client ------------------------------------------------------------------
