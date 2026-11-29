@@ -25,11 +25,12 @@ import (
 type Refus struct {
 	// Journal : nil = journal par défaut.
 	Journal *slog.Logger
+	// Horloge : nil = time.Now (remplacée dans les tests).
+	Horloge func() time.Time
 
 	mu      sync.Mutex
 	depuis  time.Time // premier refus d'affilée (zéro : token accepté)
 	dernier time.Time // dernière erreur écrite au journal
-	horloge func() time.Time
 }
 
 const (
@@ -43,8 +44,8 @@ const (
 )
 
 func (r *Refus) maintenant() time.Time {
-	if r.horloge != nil {
-		return r.horloge()
+	if r.Horloge != nil {
+		return r.Horloge()
 	}
 	return time.Now()
 }

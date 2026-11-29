@@ -243,7 +243,7 @@ func TestRevue2911AttendreFinEnvoi(t *testing.T) {
 func TestRevue2911TokenRefuse(t *testing.T) {
 	h := &horlogeTest{t: time.Now()}
 	j := &journalTampon{}
-	r := &Refus{Journal: j.logger(), horloge: h.maintenant}
+	r := &Refus{Journal: j.logger(), Horloge: h.maintenant}
 	r.Noter(http.StatusUnauthorized)
 	h.avancer(59 * time.Minute)
 	r.Noter(http.StatusForbidden)
