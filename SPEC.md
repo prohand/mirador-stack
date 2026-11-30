@@ -9679,3 +9679,39 @@ frappe ; une épingle retirée sur une machine hors du top reste suivie
 jusqu'au prochain rechargement ; type « autre » pour une machine sans type
 connu (à compléter dans sa fiche).
 
+**Suite (30/11 au soir) : précalcul par heure** (reste du § 146, pages 24 h
+et 7 j trop lentes sur un très grand parc)
+- Tâche de fond, chaque heure (2 min après l'heure pleine) : volume reçu /
+  envoyé de l'heure écoulée (`increase[1h]`, sans sous-requête) par
+  machine, invité Proxmox, appareil UniFi et conteneur, mêmes expressions
+  que la page. Au démarrage (après 1 min, le temps que les agents
+  renvoient leur retard) : les 168 heures manquantes, la plus récente
+  d'abord, une à la fois, pause de 2 × le calcul (un tiers de cœur au
+  plus) ; lecteur PromQL à part (les pages ne sont pas ralenties). Purge
+  au-delà de 8 jours.
+- Page 24 h / 7 j : somme des heures précalculées (la première au
+  prorata) + lecture courte de l'heure en cours ; heures encore manquantes
+  complétées par la requête d'avant (chiffre juste, « calcul en cours : N
+  heures » dans la légende). 15 min, 1 h et le direct inchangés.
+- **Stockage en mémoire seule** (pas de migration) : SQLite donnait 0,79 s
+  de lecture pour 7 j à 1 500 machines et ~24 Mo de plus dans la base et
+  les sauvegardes ; en mémoire, quelques ms et ~6 Mo à 1 500 machines
+  (12 o par élément et par heure ; quelques centaines de Ko pour le parc
+  actuel). Prix : après un redémarrage, ~36 s de calcul (~1 min 50 s avec
+  les pauses) pendant lesquelles la page reste aussi lente qu'avant.
+  Dictionnaire plafonné à 100 000 éléments (conteneurs aux noms
+  aléatoires).
+- Mesures (`MESURE_GRAND=1500`, 7 j de relevés, 1re ouverture) : 24 h
+  4,01 s → **0,39 s** ; 7 j 2,27 s → **0,24 s**. Une heure se calcule en
+  ~0,2 s à 1 500 machines. Mêmes classements que la requête directe
+  (écart < 0,0001 %) ; une remise à zéro de compteur est maintenant
+  comptée (la lecture directe perdait jusqu'à 15 min).
+- Menaces : aucune donnée nouvelle (même droit que la page), rien sur le
+  disque ni dans les sauvegardes, mémoire et CPU bornés, aucune entrée
+  d'utilisateur dans les requêtes.
+- Limite : un point arrivé plus de 2 min après la fin de son heure (agent
+  coupé du réseau qui renvoie plus tard) compte en 15 min et 1 h mais pas
+  en 24 h / 7 j, jusqu'au prochain redémarrage du serveur. Correction
+  possible : refaire chaque heure une seconde fois vers H + 1 h (~0,2 s de
+  plus par heure).
+
