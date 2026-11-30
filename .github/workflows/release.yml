@@ -10,7 +10,7 @@
 # Étapes : préparation (version vérifiée ; commit déjà dans main, revue du
 # 28/11) → vérification que la CI a RÉUSSI sur ce commit exact (elle n'est
 # pas relancée : retour du 20/11, minutes économisées ; si elle tourne
-# encore, on attend sa fin) → en parallèle :
+# encore, on attend sa fin) → tag posé (bouton) → en parallèle :
 #   - binaires : tag posé (bouton), agent, collecteur et mirador-maj-serveur
 #     SIGNÉS (amd64, arm64), serveur (sans Docker), mirador-release
 #     (Windows, Linux), SHA256SUMS ; Release GitHub avec notes générées
@@ -25,8 +25,10 @@
 # (documentation seule) : Actions › CI › Run workflow sur main, puis
 # relancer la release.
 #
-# Réglages GitHub conseillés (revue du 28/11) : ruleset sur les tags v*
-# (création, déplacement et suppression réservés aux administrateurs) et
+# Réglages GitHub conseillés (revue du 28/11, revu le 30/11) : ruleset sur
+# les tags v* (déplacement et suppression réservés aux administrateurs ; la
+# création reste permise, sinon le bouton ne peut pas poser le tag : GitHub
+# refuse « GitHub Actions » dans les exceptions) et
 # relecteur obligatoire sur l'environnement « signature ».
 #
 # Secrets (environnement « signature », limité aux tags v* et à main) :
@@ -176,9 +178,37 @@ jobs:
           echo "::error::CI toujours en cours après 15 min pour $sha"
           exit 1
 
+  # Tag posé AVANT toute publication (retour du 30/11 : la règle des tags
+  # avait refusé le tag, mais l'image était déjà publiée, sans release ni
+  # signature). Bouton : le tag n'est posé qu'ici, une fois la CI vérifiée
+  # (un échec avant ne laisse pas de tag derrière lui) ; jeton du workflow :
+  # le tag ne relance aucun workflow. Tag poussé à la main : rien à faire.
+  tag:
+    name: Tag de la version
+    needs: [preparation, verification]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # créer la référence du tag
+    env:
+      TAG: ${{ needs.preparation.outputs.tag }}
+    steps:
+      - name: Tag de la version (bouton)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+          echo "Tag $TAG posé sur $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tag déjà posé (tag poussé)
+        if: github.event_name != 'workflow_dispatch'
+        run: |
+          echo "Tag $TAG poussé à la main : rien à poser" | tee -a "$GITHUB_STEP_SUMMARY"
+
   binaires:
     name: Binaires signés et Release GitHub
-    needs: [preparation, verification]
+    needs: [preparation, verification, tag]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: signature
@@ -188,17 +218,6 @@ jobs:
       VERSION: ${{ needs.preparation.outputs.version }}
       TAG: ${{ needs.preparation.outputs.tag }}
     steps:
-      # Bouton : le tag n'est posé qu'ici, une fois la CI vérifiée (un échec
-      # avant ne laisse pas de tag derrière lui). Jeton du workflow : le tag
-      # ne relance aucun workflow.
-      - name: Tag de la version (bouton)
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
-          echo "Tag $TAG posé sur $GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -287,7 +306,7 @@ jobs:
 
   image:
     name: Image Docker publiée
-    needs: [preparation, verification]
+    needs: [preparation, verification, tag] # jamais d'image sans tag
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
