@@ -2269,6 +2269,32 @@ du VPS.
 
 **DisqueLent** (même jour) : disques entiers seulement (SPEC § 145, suite).
 
+## Bande passante (30/11, SPEC § 146)
+
+Maquettes validées le 30/11 (page, conteneurs Docker, NetFlow), « fais les
+3 dans la même PR » (PR #116, avec DisqueLent et GOMEMLIMIT 230 Mio).
+
+| Mesure | Résultat |
+|---|---|
+| Page, 1 500 machines simulées, 1re ouverture | 1 h 0,23–0,52 s ; 24 h 0,40–0,68 s ; 7 j 0,44–0,95 s (objectif 0,5 s dépassé en 24 h / 7 j) |
+| Page, ouverture suivante (cache 60 s) | 22–140 ms |
+| Cache de la page | ~1 Mo par période à 1 500 machines |
+| Agent, réseau Docker | +4 µs, +400 o par conteneur au décodage ; 2 points de plus par conteneur |
+| Collecteur, NetFlow | ~0,5 µs par flux, 0 alloc ; 500 flux/s ≈ 0,03 % d'un cœur ; ≤ 3,5 Mio |
+| Serveur, NetFlow | ~12 ms par résumé reçu (1/min) ; ≤ 18 Mo par exportateur en base |
+
+Tests : `go test ./...`, `go vet`, gosec (0 alerte), licences ; fuzz du
+décodeur NetFlow 60 s.
+
+**À faire par l'utilisateur après installation (0.6.37)**
+- Agents en 0.6.37 (réseau Docker) ; collecteur en 0.6.37 **puis relancer
+  son script d'installation** (port UDP 2055 autorisé par systemd).
+- OPNsense › Reporting › NetFlow : interfaces LAN/VLAN, v9, destination
+  `IP-du-collecteur:2055`. Interface mirador : page du collecteur ›
+  Collecte › NetFlow (écoute, exportateur = adresse d'OPNsense → « fw »).
+- Vérifier le sens UniFi : « Reçu » d'un appareil = colonne « Download »
+  de l'interface UniFi.
+
 ## Prochaine étape
 
 Mise à jour le 27/11 au soir. Les 7 étapes du plan sont validées (26/11).

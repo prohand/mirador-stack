@@ -9539,3 +9539,90 @@ serveur (~150 paquets compilés). C'est `tsdb` de Prometheus qui importe
   CPU : à confirmer par la mesure du VPS. À appliquer à la main sur le VPS
   (ligne `GOMEMLIMIT` du compose de l'utilisateur, puis
   `docker compose up -d`).
+
+## 146. Bande passante : qui consomme le plus (30/11, maquettes validées) **[Fait, à valider]**
+
+Demande de l'utilisateur : « voir qui consomme le plus la bande passante »,
+puis les trois propositions (« fais les 3, tout dans la même PR »).
+
+**1. Page « Bande passante »** (`/bande-passante`, menu après Tableaux)
+- Période 1 h / 24 h / 7 j, débit moyen ou volume, filtre Site ; cartes
+  « reçu / envoyé par tout le parc » (cartes physiques des machines
+  seulement : additionner VM, LAN et conteneurs compterait le même trafic
+  plusieurs fois) et « plus gros consommateur ».
+- Classements (5 premiers, « Voir tout ») : machines (interfaces
+  virtuelles écartées, même liste que « En ce moment » : `lo`, `veth`,
+  `docker`, `br-`, `vmbr` — le pont Proxmox doublerait le trafic du
+  nœud —, `bond`, VLAN, `wg`, `tun`…), VM et LXC Proxmox, appareils du
+  LAN (UniFi ; « reçu » par l'appareil = `transmit` vu du point d'accès,
+  **à vérifier** sur l'interface UniFi), conteneurs Docker.
+- Requêtes par le lecteur restreint, 7 au plus par ouverture, résultat
+  gardé 60 s par période. Coût : ~1 Mo de cache par période à 1 500
+  machines.
+- Temps à 1 500 machines simulées (2 h de relevés) : 1 h 0,23 à 0,52 s ;
+  24 h 0,40 à 0,68 s ; 7 j 0,44 à 0,95 s à la 1re ouverture, < 0,15 s
+  ensuite. **Objectif de 0,5 s pas tenu à la 1re ouverture en 24 h et
+  7 j sur un très grand parc** (le parc actuel, ~30 machines, est loin de
+  ce cas). Piste : précalcul par heure (~0,3 s par heure, ~6 Mo à 1 500
+  machines). Pour 24 h et 7 j, un point lu toutes les 15 min / 1 h : un
+  compteur remis à zéro peut perdre au plus 15 min / 1 h de trafic.
+
+**2. Réseau par conteneur Docker** (agent)
+- `node_docker_container_network_receive_bytes_total` et
+  `…transmit_bytes_total` (`name`, `project`), somme des interfaces, lus
+  dans les réponses `/stats` déjà demandées (aucune requête de plus).
+  Rien pour un conteneur en réseau `host`, `none` ou `container:<autre>`
+  (déjà compté chez l'autre). Coût : ~4 µs et ~400 o par conteneur au
+  décodage, 2 points par conteneur et par relevé.
+- Règle `ConteneurTresBavard` (> 50 Mbit/s pendant 30 min),
+  avertissement, **désactivée par défaut**.
+
+**3. Par adresse IP : NetFlow d'OPNsense** (collecteur → serveur)
+- Collecteur : écoute UDP **2055** (port fixe : la règle systemd reste
+  étroite, `SocketBindAllow=udp:2055`), adresse privée du LAN seulement,
+  seulement les exportateurs déclarés (IP → équipement relevé), débit
+  borné par adresse. Décodeur NetFlow v5 et v9 écrit ici (aucune
+  dépendance) : modèles v9 bornés (32 par exportateur, 64 champs),
+  paquet malformé ignoré et compté (fuzz : 1,7 million d'essais sans
+  panique). Flux LAN↔LAN et public↔public ignorés.
+- Chaque minute, un résumé (`protocole.TraficResume`, POST
+  `/api/agent/v1/trafic`) : 50 lignes au plus par genre (adresses du LAN,
+  adresses Internet avec l'adresse locale qui a le plus échangé, services).
+  20 000 entrées suivies par minute au plus ; file de 10 résumés.
+- Coût collecteur : ~0,5 µs par flux, 0 allocation au décodage ; 500
+  flux/s ≈ 0,03 % d'un cœur ; ~3,5 Mio au pire.
+- Serveur : token de collecteur, exportateur rattaché à CE collecteur
+  (403 sinon), corps ≤ 64 Kio, fenêtre ≤ 24 h et ≤ 2 min d'avance, renvoi
+  = remplacement. SQLite (migration 0042) : détail par minute gardé 26 h,
+  agrégats par heure (100 lignes par genre) 30 jours. Au pire ~18 Mo par
+  exportateur, dans `mirador.db` donc dans les sauvegardes. Lecture :
+  40 ms (1 h) à 113 ms (7 j).
+- Interface : page du collecteur › Collecte › carte « NetFlow » (écoute,
+  exportateurs) ; refusée tant que le collecteur n'annonce pas la
+  capacité « netflow ». Onglet « Par adresse » de la page Bande passante.
+- Réglage OPNsense (par l'utilisateur) : Reporting › NetFlow, interfaces
+  LAN et VLAN internes (pas le WAN), version 9, destination
+  `IP-du-collecteur:2055`. Puis relancer le script d'installation du
+  collecteur (nouvelle unité systemd).
+
+**Modèle de menaces**
+- NetFlow n'est ni chiffré ni authentifié : un poste du LAN peut écouter
+  ou forger l'adresse du pare-feu. Effet borné (débit, entrées, octets
+  plafonnés) à la page Bande passante. Parade conseillée : collecteur et
+  pare-feu sur un segment d'administration (tunnel WireGuard possible ;
+  marche à suivre non écrite, choix de l'utilisateur du 30/11).
+- Collecteur volé : n'écrit que pour ses équipements, résumés bornés, un
+  renvoi ne gonfle pas les chiffres.
+- Vie privée : compteurs par adresse seulement (jamais le contenu),
+  visibles par les comptes qui voient Flux bloqués, jamais dans les logs.
+- Adresses IPv6 globales du LAN vues comme publiques : leurs flux sont
+  ignorés (les adresses fd00::/8 fonctionnent).
+
+**Limites connues**
+- 1re ouverture en 24 h / 7 j au-delà de ~1 000 machines (voir plus haut).
+- Nom des appareils UniFi par adresse IP : le collecteur UniFi n'envoie
+  pas l'IP des clients.
+- Retour à un collecteur plus ancien avec NetFlow réglé : il refuse sa
+  nouvelle configuration et garde l'ancienne (le serveur ne retire pas
+  encore la clé `netflow`, comme il le fait pour `services`). À faire.
+
