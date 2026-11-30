@@ -6,6 +6,8 @@ import (
 	"context"
 	"database/sql"
 	"time"
+
+	"mirador-stack/internal/server/trafic"
 )
 
 // purgerTables : ménage par âge des petites tables qui n'en avaient pas
@@ -46,6 +48,11 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		// Ancien nom d'une machine renommée : oublié quand plus aucune
 		// donnée ne le porte (sinon chaque graphique le cherchait encore).
 		{`DELETE FROM noms_anciens WHERE jusqu_a < ?`, []any{t.Add(-donnees).Unix()}},
+		// Bande passante par adresse (demande du 30/11) : détail par minute
+		// 26 h, agrégats par heure 30 j (durées propres, indépendantes des
+		// réglages ; le détail est aussi taillé à chaque heure reçue).
+		{`DELETE FROM trafic_minute WHERE debut < ?`, []any{t.Add(-trafic.GardeMinutes).Unix()}},
+		{`DELETE FROM trafic_heure WHERE heure < ?`, []any{t.Add(-trafic.GardeHeures).Unix()}},
 	}
 	var total int64
 	for _, r := range requetes {

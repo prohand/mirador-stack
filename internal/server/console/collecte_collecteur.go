@@ -49,6 +49,8 @@ type vueCollecte struct {
 	// Machines qui peuvent recevoir un relevé UniFi : toutes s'il n'y en a
 	// pas encore, sinon celle déjà réglée (un contrôleur par collecteur).
 	UniFiLibre bool
+	// NetFlow : carte « NetFlow » (bande passante par adresse, SPEC § 146).
+	NetFlow vueNetFlow
 }
 
 // ligneCollecte : un équipement et l'état de chaque méthode.
@@ -158,7 +160,9 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 		}
 		return cellule{Classe: "gris", Texte: "en attente"}
 	}
+	var cfgCol *config.Collecteur
 	if cfg, err := flotte.ConfigEffective(ctx, c.db, col.ID); err == nil && cfg.Collecteur != nil {
+		cfgCol = cfg.Collecteur
 		for _, x := range cfg.Collecteur.Sondes {
 			v.Sondes = append(v.Sondes, sondeCert{Adresse: x.Adresse, Machine: x.Machine, Nom: x.Nom, Etat: etatSonde(x.Machine, x.Adresse)})
 		}
@@ -169,6 +173,8 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 			}
 		}
 	}
+
+	v.NetFlow = c.netflowDe(ctx, col, cfgCol, t)
 
 	// UniFi : état du contrôleur.
 	if n.UniFi != nil {

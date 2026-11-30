@@ -1,0 +1,41 @@
+{{define "contenu"}}{{$d := .D}}
+<div class="page-bp">
+<div class="bp-tete"><h1>Bande passante</h1>
+<div class="bp-choix">
+<nav aria-label="Période"><span class="segment">{{range $d.Periodes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav>
+<nav aria-label="Affichage"><span class="segment">{{range $d.Modes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav>
+{{if $d.Sites}}<form method="get" action="/bande-passante" class="bp-site">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}<select name="site" data-envoyer aria-label="Site"><option value="">Tous les sites</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></form>{{end}}
+</div></div>
+<p class="sous bp-phrase">Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu + envoyé, interfaces virtuelles écartées.</p>
+<p class="onglets bp-onglets">{{range $d.Vues}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</p>
+{{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
+{{if $d.SansNetflow}}<section class="carte bp-netflow"><h2>Aucun trafic par adresse reçu sur {{$d.NomPeriode}}</h2>
+<p>Cet onglet montre les adresses qui échangent le plus, d'après le résumé NetFlow d'OPNsense que le collecteur du LAN transmet chaque minute (les plus grosses adresses et services seulement, jamais le contenu des échanges).</p>
+<ol>
+<li><b>Dans mirador</b> : fiche du collecteur du LAN, partie NetFlow : activer la réception. OPNsense doit être rattaché à ce collecteur (Équipements de sa fiche), sous le même nom.</li>
+<li><b>Sur OPNsense</b> : Reporting › NetFlow : interfaces d'écoute = LAN (et les autres réseaux locaux), interface WAN = WAN, version v9, destination = adresse du collecteur avec le port indiqué dans sa fiche. Enregistrer.</li>
+<li>Les premières lignes arrivent ici 2 minutes plus tard environ.</li>
+</ol></section>
+{{else}}
+{{if $d.Cases}}<div class="kpis bp-kpis">{{range $d.Cases}}<div class="kpi{{if .Classe}} bp-{{.Classe}}{{end}}"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur bp-valeur">{{.Valeur}}</div><div class="kpi-bas">{{.Texte}}</div></div>{{end}}</div>
+<p class="bp-legende"><span class="bp-l"><span class="bp-cle recu" aria-hidden="true"></span>reçu</span> <span class="bp-l"><span class="bp-cle envoye" aria-hidden="true"></span>envoyé</span> <span>· barre proportionnelle au plus gros de la liste · {{if eq $d.Mode "debit"}}débit moyen{{else}}volume{{end}} sur {{$d.NomPeriode}}{{if eq $d.Vue "adresses"}} · résumé NetFlow{{end}}</span></p>{{end}}
+{{range $d.Classements}}{{$k := .}}<section class="carte bp-classement" id="bp-{{.Cle}}">
+<header class="bp-ct"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><h2>{{.Titre}}</h2>{{if .N}}<span class="sous">{{.N}} sur {{$d.NomPeriode}}</span>{{end}}</header>
+{{if .Lignes}}<div class="defile"><table class="tab-bp{{if .Genre}} bp-{{.Genre}}{{end}}" data-sans-cartes data-sans-filtre data-sans-menu-tri>
+<thead><tr><th class="nombre">#</th>{{if eq .Genre "lan"}}<th>Adresse</th><th>Nom trouvé</th>{{else if eq .Genre "internet"}}<th>Adresse</th><th>Pays · depuis</th>{{else if eq .Genre "service"}}<th>Service</th><th>Nom courant</th>{{else}}<th>Nom</th><th>{{.Colonne}}</th>{{end}}<th>Reçu / envoyé</th><th class="nombre">Reçu</th><th class="nombre">Envoyé</th><th class="nombre">Total</th>{{if not .Genre}}<th></th>{{end}}</tr></thead><tbody>
+{{range .Lignes}}<tr><td class="bp-rang">{{.Rang}}</td>
+<td class="bp-nom">{{if .Adresse}}<code>{{.Nom}}</code>{{else if .Lien}}<a href="{{.Lien}}">{{.Nom}}</a>{{else}}{{.Nom}}{{end}}</td>
+<td class="bp-detail">{{if eq $k.Genre "lan"}}{{if .Lien}}<a href="{{.Lien}}">{{.Detail}}</a>{{else}}<span class="doux">—</span>{{end}}{{else if eq $k.Genre "internet"}}{{if .Pays}}{{.Drapeau}} {{.Pays}}{{else}}<span class="doux">pays ?</span>{{end}}{{with .Local}} · depuis <code>{{.}}</code>{{end}}{{with .NomLoc}} ({{.}}){{end}}{{else if eq $k.Genre "service"}}{{if .Service}}{{.Service}}{{else}}<span class="doux">—</span>{{end}}{{else}}{{.Detail}}{{end}}</td>
+<td class="bp-barre-c"><span class="bp-barre largeur-{{.Largeur}}" title="reçu {{.Recu}} · envoyé {{.Envoye}}"><i class="recu largeur-{{.PartRecu}}"></i><i class="envoye"></i></span></td>
+<td class="nombre bp-recu">{{.Recu}}</td><td class="nombre bp-envoye">{{.Envoye}}</td><td class="nombre bp-total"><b>{{.Total}}</b></td>
+{{if not $k.Genre}}<td class="bp-courbe">{{with .Courbe}}<a href="{{.}}">Courbe ›</a>{{end}}</td>{{end}}</tr>
+{{end}}</tbody></table></div>
+{{if .Tout}}<p class="bp-tout"><a href="{{.LienMoins}}">Voir moins</a></p>{{else if gt .N (len .Lignes)}}<p class="bp-tout"><a href="{{.LienTout}}#bp-{{.Cle}}">Voir tout ({{.N}})</a></p>{{end}}
+{{else}}<p class="vide">{{.Vide}}</p>{{end}}
+{{with .Note}}<p class="sous bp-note">{{.}}</p>{{end}}
+</section>{{end}}
+{{if eq $d.Vue "adresses"}}<p class="sous">Vu depuis le LAN : reçu = arrivé dans le LAN, envoyé = sorti du LAN. Le collecteur ne transmet que les 50 plus grosses lignes de chaque genre par minute : les petites adresses manquent.{{if not $d.GeoIP}} Pays : base GéoIP désactivée (Réglages › Interface).{{end}}</p>
+{{else}}<p class="sous">Machines : cartes réseau physiques (ponts Proxmox vmbr, bond, VLAN, veth, tap et tunnels écartés : sinon le même trafic serait compté deux fois) ; un nœud Proxmox compte aussi le trafic de ses invités qui passe par sa carte. Appareils du LAN : vus par UniFi, « reçu » = téléchargé par l'appareil.</p>{{end}}
+{{end}}
+</div>
+{{end}}

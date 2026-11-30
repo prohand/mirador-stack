@@ -29,6 +29,9 @@ import (
 //	node_docker_container_cpu_seconds_total{name,project}
 //	node_docker_container_memory_bytes{name,project}
 //	node_docker_container_memory_limit_bytes{name,project}
+//	node_docker_container_network_receive_bytes_total{name,project}
+//	node_docker_container_network_transmit_bytes_total{name,project}
+//	  (absents en mode réseau « host » ou « none » : réseau de l'hôte)
 //
 // Accès (SPEC.md § 6.5) : uniquement par un proxy de socket Docker en lecture
 // seule (tecnativa/docker-socket-proxy, CONTAINERS=1, POST=0), jamais par
@@ -95,6 +98,9 @@ type conteneurDetail struct {
 		RestartPolicy struct {
 			Name string `json:"Name"`
 		} `json:"RestartPolicy"`
+		// Mode réseau : « bridge », « host », « none », « container:… » ou
+		// le nom d'un réseau. Lu dans la même réponse, sans requête de plus.
+		NetworkMode string `json:"NetworkMode"`
 	} `json:"HostConfig"`
 	State struct {
 		OOMKilled  bool   `json:"OOMKilled"`
@@ -124,6 +130,12 @@ type conteneurStats struct {
 		Limit uint64            `json:"limit"`
 		Stats map[string]uint64 `json:"stats"`
 	} `json:"memory_stats"`
+	// Trafic par interface du conteneur (« eth0 »…). Absent ou vide en mode
+	// réseau « host » ou « none ».
+	Networks map[string]struct {
+		RxBytes uint64 `json:"rx_bytes"`
+		TxBytes uint64 `json:"tx_bytes"`
+	} `json:"networks"`
 }
 
 func (d *Docker) Collecter(b *metrics.Batch) error {
@@ -249,6 +261,23 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 		}
 		if st.MemoryStats.Limit > 0 {
 			b.Add("node_docker_container_memory_limit_bytes", float64(st.MemoryStats.Limit), base[:]...)
+		}
+		// Trafic réseau (maquette du 30/11) : somme de toutes les interfaces
+		// du conteneur, sans étiquette d'interface. Mode « host » ou « none »
+		// (ou « networks » absent) : rien, le serveur affiche « réseau de
+		// l'hôte ». Mode « container:<autre> » : il partage le réseau d'un
+		// autre conteneur, déjà compté chez lui (sinon compté deux fois).
+		// Compteurs cumulés depuis le démarrage du conteneur : ils repartent
+		// de zéro au redémarrage, rate() le gère.
+		mode := det.HostConfig.NetworkMode
+		if len(st.Networks) > 0 && mode != "host" && mode != "none" && !strings.HasPrefix(mode, "container:") {
+			var recu, emis uint64
+			for _, n := range st.Networks {
+				recu += n.RxBytes
+				emis += n.TxBytes
+			}
+			b.Add("node_docker_container_network_receive_bytes_total", float64(recu), base[:]...)
+			b.Add("node_docker_container_network_transmit_bytes_total", float64(emis), base[:]...)
 		}
 	}
 	return premiereErreur

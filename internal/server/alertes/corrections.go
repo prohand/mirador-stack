@@ -56,7 +56,33 @@ var correctionsExpr = map[string]correction{
 		nouvelle: `max by (instance, id, type) (mirador_pve_invite_memoire_octets{type="lxc"}) / max by (instance, id, type) (mirador_pve_invite_memoire_max_octets{type="lxc"}) * on (instance, id) group_left (nom) ` + infoInviteUnique + ` > 0.95`,
 		note:     noteDoublons,
 	},
+	exprDisqueLent0636: {
+		nouvelle: exprDisqueLent,
+		note:     "expression corrigée par mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition",
+	},
 }
+
+// DisqueLent (retour du 29/11) : l'agent mesure le disque ET ses
+// partitions (sda, sda1, sda3…). Une partition lente faisait sonner la
+// règle deux fois (sda et sda3). Seuls les disques entiers sont gardés :
+// partitions sdXN, vdXN, xvdXN, hdXN et nvme…pN, mmcblk…pN écartées.
+// PromQL ancre l'expression régulière : « sda » ne correspond pas.
+const filtreDisquesEntiers = `device!~"(sd|vd|xvd|hd)[a-z]+[0-9]+|(nvme[0-9]+n[0-9]+|mmcblk[0-9]+)p[0-9]+"`
+
+// exprDisqueLent : latence moyenne par opération au-dessus de 200 ms,
+// seulement si le disque travaille (plus d'une opération par seconde).
+const exprDisqueLent = `(rate(node_disk_read_time_seconds_total{` + filtreDisquesEntiers + `}[5m])` +
+	` + rate(node_disk_write_time_seconds_total{` + filtreDisquesEntiers + `}[5m]))` +
+	` / (rate(node_disk_reads_completed_total{` + filtreDisquesEntiers + `}[5m])` +
+	` + rate(node_disk_writes_completed_total{` + filtreDisquesEntiers + `}[5m]))` +
+	` > 0.2 and (rate(node_disk_reads_completed_total{` + filtreDisquesEntiers + `}[5m])` +
+	` + rate(node_disk_writes_completed_total{` + filtreDisquesEntiers + `}[5m])) > 1`
+
+// exprDisqueLent0636 : expression posée par la 0.6.36 (partitions
+// comprises), corrigée au démarrage si l'utilisateur ne l'a pas modifiée.
+const exprDisqueLent0636 = `(rate(node_disk_read_time_seconds_total[5m]) + rate(node_disk_write_time_seconds_total[5m]))` +
+	` / (rate(node_disk_reads_completed_total[5m]) + rate(node_disk_writes_completed_total[5m]))` +
+	` > 0.2 and (rate(node_disk_reads_completed_total[5m]) + rate(node_disk_writes_completed_total[5m])) > 1`
 
 // noteDoublons : note des règles corrigées le 28/11 (revue de sécurité, H1).
 const noteDoublons = "expression corrigée par mirador (revue du 28/11) : une série en double envoyée par une machine ne met plus la règle en erreur"

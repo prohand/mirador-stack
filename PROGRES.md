@@ -2224,6 +2224,77 @@ sauvegarde.
 - Collecteur 0.6.36 : dossier `/var/lib/mirador-collector/tampon` créé.
 - RAM et CPU du serveur sur le VPS (comparer au 26/11 : 252 Mio au plus).
 
+**Installé le 29/11 au soir** : serveur, agents et collecteur en 0.6.36
+(tampon disque du collecteur créé, nouvelles mesures reçues de `web`).
+Réglages GitHub faits par l'utilisateur (relecteur sur « signature »,
+tags `v*` protégés) : à confirmer à la prochaine release.
+
+**Mesure du VPS du 27/11 15 h 13 au 29/11 19 h 12** (51 h, 3 065 relevés
+`docker stats`, serveur 0.6.31 à 0.6.35, 3 redémarrages pour les mises à
+jour) :
+
+| Mesure | Résultat | Objectif |
+|---|---|---|
+| RAM (`docker stats`, cache compris) | 213 Mio en moyenne, 271 Mio au plus (un seul relevé, le 28/11 vers 9 h 29) | < 256 Mio : dépassé 3 min sur 51 h |
+| Répartition | 200 à 239 Mio 69 % du temps, 240 à 259 Mio 7 % | — |
+| CPU | 5,00 % d'un cœur en moyenne | < 5 % : à la limite |
+
+Le pic de 9 h 29 vient d'un travail de quelques minutes (CPU 17 à 38 %),
+sans doute une requête de l'interface ; le CPU « max » de `docker stats`
+(94 %) est un instantané d'une seconde, pas une moyenne. Temps de calcul
+(Santé de mirador, 0.6.36, juste après le redémarrage) : 4,3 % au total,
+dont ramasse-miettes 1,2 % (0,8 % le 26/11), règles 0,8 %, logs 0,4 %,
+mesures 0,3 %, fond 0,2 %, interface 0,1 %. 
+
+**Mesure du VPS en 0.6.36, du 29/11 19 h 18 au 30/11 16 h 09** (21 h 35,
+1 295 relevés, nuit comprise ; arrêtée par l'utilisateur), avec la mémoire
+propre (`anon` du cgroup) :
+
+| Mesure | Résultat | Objectif |
+|---|---|---|
+| Mémoire propre | **177 Mio en moyenne, 212 Mio au plus** (30/11 8 h 33) | < 256 Mio ✅ (marge 44 Mio) |
+| RAM `docker stats` (cache compris) | 225 Mio en moyenne, 263 Mio au plus | — (cache moyen 80 Mio, repris par le noyau) |
+| CPU | **5,16 % d'un cœur en moyenne** | < 5 % ⚠️ légèrement dépassé |
+
+La RAM n'est pas un problème : les pics de 263 à 271 Mio sont du cache. Le
+CPU monte doucement (4,86 % le 26/11, 5,00 % jusqu'au 29/11, 5,16 %) ; la
+plus grosse hausse est le ramasse-miettes : la mémoire propre dépasse
+souvent `GOMEMLIMIT` (200 Mio), et Go nettoie alors sans arrêt. Décision du 30/11 :
+`GOMEMLIMIT` à 230 Mio (SPEC § 145, suite) ; à remesurer sur le VPS après
+le changement. Mesure locale (`MESURE_COMPLETE=1 DUREE=3m`, 50 agents
+simulés) : 200 Mio → CPU 4,2 %, RSS max 182 Mo ; 230 Mio → CPU 4,3 %,
+RSS max 182 Mo. Aucun écart : en simulation le tas ne dépasse pas 132 Mo,
+le plafond n'est jamais atteint. Le gain ne se voit qu'avec les données
+du VPS.
+
+**DisqueLent** (même jour) : disques entiers seulement (SPEC § 145, suite).
+
+## Bande passante (30/11, SPEC § 146)
+
+Maquettes validées le 30/11 (page, conteneurs Docker, NetFlow), « fais les
+3 dans la même PR » (PR #116, avec DisqueLent et GOMEMLIMIT 230 Mio).
+
+| Mesure | Résultat |
+|---|---|
+| Page, 1 500 machines simulées, 1re ouverture | 1 h 0,23–0,52 s ; 24 h 0,40–0,68 s ; 7 j 0,44–0,95 s (objectif 0,5 s dépassé en 24 h / 7 j) |
+| Page, ouverture suivante (cache 60 s) | 22–140 ms |
+| Cache de la page | ~1 Mo par période à 1 500 machines |
+| Agent, réseau Docker | +4 µs, +400 o par conteneur au décodage ; 2 points de plus par conteneur |
+| Collecteur, NetFlow | ~0,5 µs par flux, 0 alloc ; 500 flux/s ≈ 0,03 % d'un cœur ; ≤ 3,5 Mio |
+| Serveur, NetFlow | ~12 ms par résumé reçu (1/min) ; ≤ 18 Mo par exportateur en base |
+
+Tests : `go test ./...`, `go vet`, gosec (0 alerte), licences ; fuzz du
+décodeur NetFlow 60 s.
+
+**À faire par l'utilisateur après installation (0.6.37)**
+- Agents en 0.6.37 (réseau Docker) ; collecteur en 0.6.37 **puis relancer
+  son script d'installation** (port UDP 2055 autorisé par systemd).
+- OPNsense › Reporting › NetFlow : interfaces LAN/VLAN, v9, destination
+  `IP-du-collecteur:2055`. Interface mirador : page du collecteur ›
+  Collecte › NetFlow (écoute, exportateur = adresse d'OPNsense → « fw »).
+- Vérifier le sens UniFi : « Reçu » d'un appareil = colonne « Download »
+  de l'interface UniFi.
+
 ## Prochaine étape
 
 Mise à jour le 27/11 au soir. Les 7 étapes du plan sont validées (26/11).

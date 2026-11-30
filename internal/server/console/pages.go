@@ -83,6 +83,7 @@ func (c *Console) routesPages() {
 	c.routesAlertes()
 	c.routesLogs()
 	c.routesFlux()
+	c.routesBandePassante() // demande du 30/11
 	c.routesModeles()
 	c.routesModelesPerso()
 	c.routesTheme()
@@ -1205,6 +1206,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#syslog"
 		ok, err = c.postSyslog(q, m, action)
+	case "netflow", "netflow_retirer", "exportateur_ajouter", "exportateur_retirer":
+		// NetFlow du collecteur (SPEC § 146), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#netflow"
+		ok, err = c.postNetFlow(q, m, action)
 	case "snmp", "snmp_retirer", "sondes", "unifi", "unifi_retirer", "sonde_ajouter", "sonde_retirer":
 		m, trouve := c.machine(q)
 		if !trouve || m.Type != "collecteur" {
@@ -1823,6 +1833,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Vue d'ensemble", "Page", "/"}, {"Machines", "Page", "/machines"}, {"Conteneurs", "Page", "/conteneurs"},
 		{"Alertes", "Page", "/alertes"},
 		{"Silences et maintenances", "Page", "/sourdine"}, {"Envois", "Page", "/envois"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/flux-bloques"},
+		{"Bande passante", "Page", "/bande-passante"},
 		{"Tableaux", "Page", "/tableaux"}, {"Règles", "Page", "/regles"}, {"Mon compte", "Page", "/compte"},
 		{"Sondes", "Page", "/sondes"}, {"Tâches planifiées", "Page", "/taches"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/elements"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/evenements"}, {"Disponibilité", "Page", "/disponibilite"},

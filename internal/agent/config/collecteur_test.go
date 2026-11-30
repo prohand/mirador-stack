@@ -48,3 +48,50 @@ func TestSyslogValider(t *testing.T) {
 		t.Error("équipement en double accepté")
 	}
 }
+
+// NetFlow (SPEC § 146) : écoute privée sur le port 2055, exportateurs
+// privés (une adresse chacun), 8 au plus, désactivé par défaut.
+func TestNetFlowValider(t *testing.T) {
+	if DefautCollecteur().Collecteur.NetFlow != nil {
+		t.Fatal("NetFlow actif par défaut")
+	}
+	bon := NetFlow{Ecoute: "192.168.1.10:2055", Exportateurs: []Exportateur{{Adresse: "192.168.1.1", Machine: "fw"}, {Adresse: "fd00::1", Machine: "fw6"}}}
+	if err := bon.Valider(); err != nil {
+		t.Fatal(err)
+	}
+	// Équipement non rattaché : accepté ici (ignoré par le collecteur), pour
+	// qu'un détachement ne fasse pas refuser toute la configuration.
+	c := Collecteur{Equipements: []string{"nas"}, NetFlow: &bon}
+	if err := c.Valider(); err != nil {
+		t.Errorf("configuration refusée : %v", err)
+	}
+	trop := make([]Exportateur, MaxExportateurs+1)
+	for i := range trop {
+		trop[i] = Exportateur{Adresse: "10.0.0." + string(rune('1'+i)), Machine: "fw"}
+	}
+	for nom, f := range map[string]func(n *NetFlow){
+		"écoute publique":      func(n *NetFlow) { n.Ecoute = "203.0.113.5:2055" },
+		"toutes les adresses":  func(n *NetFlow) { n.Ecoute = "0.0.0.0:2055" },
+		"boucle locale":        func(n *NetFlow) { n.Ecoute = "127.0.0.1:2055" },
+		"sans port":            func(n *NetFlow) { n.Ecoute = "192.168.1.10" },
+		"autre port":           func(n *NetFlow) { n.Ecoute = "192.168.1.10:9995" },
+		"exportateur public":   func(n *NetFlow) { n.Exportateurs = []Exportateur{{Adresse: "8.8.8.8", Machine: "fw"}} },
+		"exportateur réseau":   func(n *NetFlow) { n.Exportateurs = []Exportateur{{Adresse: "192.168.1.0/24", Machine: "fw"}} },
+		"exportateur sans nom": func(n *NetFlow) { n.Exportateurs = []Exportateur{{Adresse: "192.168.1.1"}} },
+		"nom invalide":         func(n *NetFlow) { n.Exportateurs = []Exportateur{{Adresse: "192.168.1.1", Machine: "a b"}} },
+		"exportateur en double": func(n *NetFlow) {
+			n.Exportateurs = append(n.Exportateurs, Exportateur{Adresse: "192.168.1.1", Machine: "x"})
+		},
+		"trop d'exportateurs": func(n *NetFlow) { n.Exportateurs = trop },
+	} {
+		n := bon
+		n.Exportateurs = append([]Exportateur(nil), bon.Exportateurs...)
+		f(&n)
+		if err := n.Valider(); err == nil {
+			t.Errorf("%s : accepté", nom)
+		}
+		if err := (&Collecteur{NetFlow: &n}).Valider(); err == nil {
+			t.Errorf("%s : accepté dans la configuration du collecteur", nom)
+		}
+	}
+}

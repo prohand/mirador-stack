@@ -54,7 +54,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// conteneur ne le fixe pas déjà par GOMEMLIMIT. Relevé ensuite par le
 	// serveur si le parc grandit (SPEC § 141).
 	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(200 << 20)
+		debug.SetMemoryLimit(230 << 20) // 230 Mio depuis le 30/11 (SPEC § 145)
 	}
 
 	f, err := os.Open(*chemin) // #nosec G304 -- chemin donné par l'administrateur

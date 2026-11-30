@@ -42,6 +42,7 @@ import (
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
+	"mirador-stack/internal/server/trafic"
 	"mirador-stack/internal/server/web"
 )
 
@@ -68,6 +69,9 @@ type Options struct {
 	Motifs *motifs.Registre  // motifs des logs : « vu la 1re fois », « nouveau » (SPEC § 52)
 	Flux   *fluxbloques.Flux // flux bloqués par les pare-feu (SPEC § 135) ; nil : page vide
 	GeoIP  *geoip.Base       // pays des adresses (peut être nil)
+	// Trafic : bande passante par adresse (résumés NetFlow, demande du
+	// 30/11) ; nil : onglet « Par adresse » vide.
+	Trafic *trafic.Magasin
 	// Niveau : niveau du journal du serveur (mode debug temporaire) ; peut être nil.
 	Niveau *slog.LevelVar
 	// Maintenant : horloge (remplaçable dans les tests).
@@ -150,6 +154,7 @@ type Console struct {
 	prevDisques        cachePrevisions  // « plein dans X j » des disques (SPEC § 31)
 	resumesTab         cacheResumes     // cartes de la liste des tableaux (maquette du 26/11)
 	chaleur            cacheChaleur     // carte de chaleur du parc sur 24 h (SPEC § 31)
+	cacheBP            cacheBP          // page « Bande passante » (60 s par période)
 }
 
 type compteCache struct {

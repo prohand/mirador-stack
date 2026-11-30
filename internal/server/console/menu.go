@@ -43,6 +43,10 @@ var entreesMenu = []entreeMenu{
 	{Cle: "alertes", Href: "/alertes", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
 	{Cle: "tableaux", Href: "/tableaux", Icone: "tableaux", Libelle: "Tableaux"},
+	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
+	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
+	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
+	{Cle: "bande-passante", Href: "/bande-passante", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/sante-mirador", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
 	{Cle: "regles", Href: "/regles", Icone: "regles", Libelle: "Règles", Groupe: 1},

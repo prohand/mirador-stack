@@ -46,7 +46,9 @@ services:
     environment:
       TZ: Europe/Paris
       # Plafond souple du ramasse-miettes Go (SPEC § 16.1), sous mem_limit.
-      GOMEMLIMIT: 200MiB
+      # 230 Mio depuis le 30/11 (mesure du VPS : mémoire propre jusqu'à
+      # 212 Mio, le ramasse-miettes tournait sans arrêt sous 200 Mio).
+      GOMEMLIMIT: 230MiB
       # Ramasse-miettes plus fréquent : −10 Mo mesurés sous charge, CPU
       # inchangé (SPEC § 17.9, réponse du 10/11).
       GOGC: "50"

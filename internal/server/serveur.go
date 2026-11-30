@@ -39,6 +39,7 @@ import (
 	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/journaux"
 	"mirador-stack/internal/server/stockage/metriques"
+	"mirador-stack/internal/server/trafic"
 	"mirador-stack/internal/server/web"
 	essais "mirador-stack/internal/sondes"
 	"mirador-stack/internal/version"
@@ -76,6 +77,9 @@ type Serveur struct {
 	motifs    *motifs.Registre  // motifs des logs (SPEC § 52)
 	flux      *fluxbloques.Flux
 	dbFlux    [2]*sql.DB // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
+	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
+	// demande du 30/11), rangée dans la base principale.
+	trafic *trafic.Recepteur
 }
 
 // Chemins dans le dossier des données.
@@ -215,6 +219,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			}
 		},
 		Flux: s.flux.Lignes})
+	magTrafic := &trafic.Magasin{DB: s.db}
+	s.trafic = &trafic.Recepteur{Ingestion: s.ing, Magasin: magTrafic, Journal: journal.With("composant", "trafic")}
 	hubDirect := direct.Nouveau() // direct des pages des machines (SPEC § 97)
 	s.direct = hubDirect
 	s.flotte = flotte.Nouvelle(flotte.Options{DB: s.db, Ingestion: s.ing, DossierVersions: s.chemin("versions"), Journal: journal, Cle: cle,
@@ -226,7 +232,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	if s.console, err = console.Nouvelle(ctx, console.Options{Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
-		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux}); err != nil {
+		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic}); err != nil {
 		return echec(fmt.Errorf("interface web : %w", err))
 	}
 	// Certificats du syslog des collecteurs (SPEC § 23.14) : démarche ACME
@@ -350,6 +356,7 @@ func (s *Serveur) routesAgents() http.Handler {
 	m.HandleFunc("GET /sante", s.sante)
 	s.ing.Routes(m)
 	s.flotte.Routes(m)
+	s.trafic.Routes(m)
 	m.HandleFunc("/api/agent/v1/", func(w http.ResponseWriter, _ *http.Request) {
 		repondreJSON(w, http.StatusNotImplemented, map[string]string{"erreur": "pas encore disponible"})
 	})

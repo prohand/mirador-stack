@@ -39,7 +39,7 @@ func TestProfilAlertes(t *testing.T) {
 	sortie := envOu("PROFILS", t.TempDir())
 	rattrapage, _ := time.ParseDuration(envOu("RATTRAPAGE", "2h30m"))
 	phase, _ := time.ParseDuration(envOu("PHASE", "5m"))
-	debug.SetMemoryLimit(200 << 20)            // comme GOMEMLIMIT dans le conteneur
+	debug.SetMemoryLimit(230 << 20)            // comme GOMEMLIMIT dans le conteneur
 	if v := os.Getenv("HORS_ORDRE"); v != "" { // essai du réglage de la TSDB (SPEC § 17.9)
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
