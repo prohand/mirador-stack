@@ -2297,38 +2297,61 @@ décodeur NetFlow 60 s.
 
 ## Prochaine étape
 
-Mise à jour le 27/11 au soir. Les 7 étapes du plan sont validées (26/11).
+Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
 
-**Versions publiées le 27/11**
-- **0.6.30** : grand parc, Flux bloqués (classements, choix d'un
-  pare-feu), SPEC § 139 à 141.
-- **0.6.31** : Classements et Sources propres à chaque vue de Flux bloqués.
-- **0.6.32** : sept améliorations (SPEC § 142) : « Que faire » par règle,
-  résumé de la semaine, ports en écoute, SSH depuis une adresse nouvelle,
-  expiration des domaines (RDAP), prévision des inodes et volumes RAID,
-  liste de blocage (OPNsense + script VPS).
-- **0.6.33** : adresses SSH connues dans Réglages › Sécurité, par plage et
-  par machine ; deux boutons « C'est moi » sur l'alerte.
+**Versions publiées**
+- **0.6.34** (27/11) : revue performance, bugs, interface (SPEC § 143).
+- **0.6.35** (28/11) : revue de sécurité (SPEC § 144).
+- **0.6.36** (29/11) : données perdues en silence, robustesse, heures
+  calmes, nouvelles mesures de l'agent (SPEC § 145).
+- **0.6.37** (30/11) : page Bande passante, réseau par conteneur Docker,
+  NetFlow d'OPNsense ; DisqueLent sur les disques entiers ; GOMEMLIMIT
+  230 Mio (SPEC § 145 suite, § 146).
 
-**À installer par l'utilisateur**
-- Serveur en **0.6.33**.
-- Agents en **0.6.32** (connexions SSH ; par vagues : une machine d'essai
-  d'abord). Collecteur : rien d'obligatoire.
-- Le serveur doit joindre `data.iana.org` et les serveurs RDAP en HTTPS
-  (expiration des domaines).
+**Installé chez l'utilisateur** : serveur, agents et collecteur en
+**0.6.36** (29/11 au soir).
 
-**En cours**
-- Mesure du serveur : relancée par l'utilisateur le 27/11 (`docker stats`
-  chaque minute, `/root/mesure-0631.txt` sur le VPS). Couvre 0.6.31 puis
-  0.6.32 / 0.6.33 si installées pendant la mesure. À reporter ici et à
-  comparer à la mesure du 26/11 (252 Mio au plus, objectif 256 Mio,
-  limite du conteneur 300 Mio).
+**À installer par l'utilisateur (0.6.37)**
+- Serveur (Réglages › Mise à jour du serveur) ; dans son
+  `docker-compose.yml`, `GOMEMLIMIT: 230MiB` puis `docker compose up -d`.
+- Agents (machine d'essai d'abord) : réseau par conteneur Docker.
+- Collecteur, **puis relancer son script d'installation** (port UDP 2055
+  autorisé par systemd).
+- NetFlow, facultatif : OPNsense › Reporting › NetFlow (LAN et VLAN, v9,
+  `IP-du-collecteur:2055`) ; mirador : page du collecteur › Collecte ›
+  NetFlow.
+- Vérifier le sens UniFi sur la page Bande passante (« Reçu » = colonne
+  « Download » de l'interface UniFi).
+- Après quelques jours : remesurer le serveur sur le VPS (CPU attendu
+  sous 5 % avec GOMEMLIMIT 230 Mio ; mémoire propre au plus 212 Mio en
+  0.6.36).
+
+**Réglages GitHub (30/11)**
+- Règle `v*` sur les tags : **création permise** (« Restrict creations »
+  décoché le 30/11), modification et suppression toujours refusées (une
+  version publiée ne peut pas être déplacée ni effacée). Raison : la
+  release par le bouton crée le tag avec le jeton du workflow, refusé par
+  la règle (1er essai de la 0.6.37, HTTP 422). Ajouter « GitHub Actions »
+  aux exceptions n'est pas possible (refusé par GitHub, 422). Effet de ce
+  1er essai : image Docker 0.6.37 publiée sans signature ni release
+  (`mirador-maj-serveur` la refusait), remplacée par la publication
+  complète au 2e essai.
+- Relecteur obligatoire sur l'environnement « signature » : **sans doute
+  pas réglé** (la 0.6.37 n'a pas attendu d'approbation). À vérifier :
+  Settings › Environments › signature › Required reviewers.
+
+**Restes proposés (prochaine version)**
+- Release : faire attendre la publication de l'image la création du tag
+  (plus jamais d'image sans release).
+- Serveur : retirer la clé `netflow` aux collecteurs qui n'annoncent pas
+  la capacité (retour à un ancien collecteur).
+- Page Bande passante sur un très grand parc : précalcul par heure
+  (1re ouverture en 24 h / 7 j au-delà de 0,5 s vers 1 000 machines).
 
 **À valider par l'utilisateur**
-- SPEC § 145 : revue du 29/11 (données perdues en silence, robustesse,
-  heures calmes, nouvelles mesures). Version proposée : 0.6.36.
-- SPEC § 144 : revue de sécurité du 28/11 (PR à relire, réglages GitHub :
-  tags `v*` protégés, relecteur sur l'environnement « signature »).
+- SPEC § 146 : bande passante (page, Docker, NetFlow).
+- SPEC § 145 : revue du 29/11 et sa suite (DisqueLent, GOMEMLIMIT).
+- SPEC § 144 : revue de sécurité du 28/11.
 - SPEC § 136 à 142 : pare-feu par machine et flux sortants, carte et
   « Mon réseau », classements, choix d'un pare-feu, grand parc, et les
   améliorations du 27/11 (§ 142, dont adresses SSH connues).
