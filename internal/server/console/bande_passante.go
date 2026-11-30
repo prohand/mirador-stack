@@ -430,7 +430,7 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 			if x == nil {
 				fi := fiches[inst]
 				x = &conso{Nom: inst, Instance: inst, Detail: joindreBP(fi.Site, fi.Env), Lien: "/machines/" + url.PathEscape(inst),
-					Courbe: "/tableaux/serveurs-linux?instance=" + url.QueryEscape(inst) + "&periode=" + pq}
+					Courbe: "/machines/" + url.PathEscape(inst) + "?periode=" + pq + "#reseau"}
 				parMachine[inst] = x
 			}
 			if i == 0 {
@@ -467,7 +467,7 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 				nom = typ + " " + id
 			}
 			x = &conso{Nom: nom, Instance: inst, Detail: typ + " " + id + " · " + inst,
-				Courbe: "/tableaux/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq}
+				Courbe: "/tableaux/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
 			// Fiche : la machine mirador du même nom (agent dans la VM),
 			// sinon celle du nœud.
 			if _, ok := fiches[nom]; ok {
@@ -498,7 +498,7 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 		k := inst + "|" + nom
 		x := parAppareil[k]
 		if x == nil {
-			x = &conso{Nom: nom, Instance: inst, Detail: details[k], Courbe: "/tableaux/unifi?periode=" + pq}
+			x = &conso{Nom: nom, Instance: inst, Detail: details[k], Courbe: "/tableaux/unifi?periode=" + pq + "#trafic"}
 			if x.Detail == "" {
 				x.Detail = "déconnecté"
 			}
@@ -521,7 +521,7 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 		if x == nil {
 			x = &conso{Nom: nom, Instance: inst, Detail: joindreBP(inst, e.Etiquettes.Get("project")),
 				Lien:   "/conteneurs/" + url.PathEscape(inst) + "/" + url.PathEscape(nom),
-				Courbe: "/tableaux/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq}
+				Courbe: "/tableaux/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#reseau"}
 			parConteneur[k] = x
 		}
 		ajouterSens(x, e)
