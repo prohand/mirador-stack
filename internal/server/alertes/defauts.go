@@ -337,6 +337,24 @@ func ReglesMirador() []Regle {
 			Description: "Au-delà, les programmes ne peuvent plus ouvrir de fichier ni de connexion (« Too many open " +
 				"files »). Souvent une fuite dans un programme. Que faire : trouver lequel (ls /proc/*/fd | wc -l par " +
 				"processus) et le redémarrer."}),
+		// Bande passante (demande du 30/11) : un conteneur qui échange plus de
+		// 50 Mbit/s (reçu + envoyé) pendant 30 min. Séries envoyées par
+		// l'agent 0.6.37 et plus ; sans elles, la règle ne voit rien.
+		// Désactivée par défaut (comme NouveauPortEnEcoute) : un conteneur de
+		// sauvegarde ou de téléchargement le fait normalement.
+		func() Regle {
+			r := m(Regle{Nom: "ConteneurTresBavard", Groupe: "hote", Intervalle: Duree(time.Minute),
+				Expr: `(sum by (instance, name) (rate(node_docker_container_network_receive_bytes_total[5m]))` +
+					` + sum by (instance, name) (rate(node_docker_container_network_transmit_bytes_total[5m]))) * 8 > 50e6`,
+				Pour:    Duree(30 * time.Minute),
+				Gravite: Avertissement,
+				Resume:  "Le conteneur {{ $labels.name }} de {{ $labels.instance }} échange {{ $value | humanize }}bit/s depuis 30 min",
+				Description: "Reçu + envoyé par le conteneur, au-dessus de 50 Mbit/s pendant 30 min. Normal pour une " +
+					"sauvegarde ou un téléchargement ; sinon, voir la page Bande passante et les logs du conteneur.",
+				Note: "Demande du 30/11 : désactivée par défaut ; seuil réglable dans Règles"})
+			r.Active = false
+			return r
+		}(),
 		m(Regle{Nom: "PointsEcartes", Groupe: "mirador", Intervalle: Duree(5 * time.Minute),
 			Expr:    `sum by (instance, raison) (increase(mirador_machine_points_ecartes_total[15m])) > 0`,
 			Pour:    Duree(15 * time.Minute),

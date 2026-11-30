@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/trafic"
+)
+
+// debitSimule : compteur qui monte de bps bit/s (un point toutes les 30 s).
+func debitSimule(bps float64) func(int) float64 {
+	return func(k int) float64 { return float64(k) * bps / 8 * 30 }
+}
+
+// parcBP : machines (dont un pont vmbr0 à ne pas compter), VM Proxmox,
+// appareils UniFi et conteneurs Docker simulés.
+func parcBP(t *testing.T, b *banc) {
+	t.Helper()
+	net := func(nom, inst, dev string) []string {
+		return []string{"__name__", nom, "instance", inst, "device", dev}
+	}
+	series := []serieTest{
+		// web1 : 1 Mbit/s reçu, 0,5 envoyé sur eth0 ; vmbr0 (pont) et lo écartés.
+		{net("node_network_receive_bytes_total", "web1", "eth0"), debitSimule(1e6)},
+		{net("node_network_transmit_bytes_total", "web1", "eth0"), debitSimule(0.5e6)},
+		{net("node_network_receive_bytes_total", "web1", "vmbr0"), debitSimule(1e6)},
+		{net("node_network_receive_bytes_total", "web1", "lo"), debitSimule(80e6)},
+		// nas : 10 Mbit/s reçus : le plus gros.
+		{net("node_network_receive_bytes_total", "nas", "eno1"), debitSimule(10e6)},
+		{net("node_network_transmit_bytes_total", "nas", "eno1"), debitSimule(0.1e6)},
+		// VM Proxmox (vue de l'invité) et son nom.
+		{[]string{"__name__", "mirador_pve_invite_reseau_recus_octets_total", "instance", "pve1", "id", "101", "type", "qemu"}, debitSimule(4e6)},
+		{[]string{"__name__", "mirador_pve_invite_reseau_envoyes_octets_total", "instance", "pve1", "id", "101", "type", "qemu"}, debitSimule(1e6)},
+		{[]string{"__name__", "mirador_pve_invite_info", "instance", "pve1", "id", "101", "type", "qemu", "nom", "jellyfin", "noeud", "pve1"}, constante(1)},
+		{[]string{"__name__", "mirador_pve_invite_reseau_recus_octets_total", "instance", "pve1", "id", "202", "type", "lxc"}, debitSimule(0.2e6)},
+		// UniFi : transmit (vu du point d'accès) = reçu par le téléphone.
+		{[]string{"__name__", "unpoller_client_transmit_bytes_total", "instance", "ctrl-unifi", "name", "iphone-lea", "mac", "aa", "wired", "false", "ap_name", "ap-salon"}, debitSimule(2e6)},
+		{[]string{"__name__", "unpoller_client_receive_bytes_total", "instance", "ctrl-unifi", "name", "iphone-lea", "mac", "aa", "wired", "false", "ap_name", "ap-salon"}, debitSimule(0.1e6)},
+		{[]string{"__name__", "unpoller_client_uptime_seconds", "instance", "ctrl-unifi", "name", "iphone-lea", "mac", "aa", "wired", "false", "ap_name", "ap-salon"}, constante(100)},
+		// Docker : web1 envoie le réseau de ses conteneurs (agent 0.6.37) ;
+		// vieux a des conteneurs mais un agent plus ancien.
+		{[]string{"__name__", "node_docker_container_network_receive_bytes_total", "instance", "web1", "name", "nginx", "project", "site"}, debitSimule(0.8e6)},
+		{[]string{"__name__", "node_docker_container_network_transmit_bytes_total", "instance", "web1", "name", "nginx", "project", "site"}, debitSimule(0.4e6)},
+		{[]string{"__name__", "node_docker_container_running", "instance", "web1", "name", "nginx", "project", "site"}, constante(1)},
+		{[]string{"__name__", "node_docker_container_running", "instance", "vieux", "name", "redis", "project", ""}, constante(1)},
+		// Adresse connue d'une machine (nom dans « Par adresse »).
+		{[]string{"__name__", "mirador_adresse_info", "instance", "web1", "adresse", "192.168.1.20", "interface", "eth0", "principale", "1"}, constante(1)},
+	}
+	// 6 petites machines : « Voir tout (8) ».
+	for i := 1; i <= 6; i++ {
+		series = append(series, serieTest{net("node_network_receive_bytes_total", fmt.Sprintf("m%d", i), "eth0"), debitSimule(float64(i) * 1000)})
+	}
+	b.metriquesSimulees(t, series)
+	b.machinesApprouvees(t, "web1", "nas", "pve1", "ctrl-unifi", "vieux", "opnsense", "jellyfin")
+	if _, err := b.db.Exec(`UPDATE machines SET site = 'maison', env = 'prod' WHERE nom IN ('web1', 'pve1', 'ctrl-unifi', 'opnsense')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.db.Exec(`UPDATE machines SET site = 'bureau' WHERE nom = 'nas'`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Page Bande passante (maquettes du 30/11) : cartes du haut, quatre
+// classements (barre, liens, Voir tout), filtre du site, mode volume,
+// message « agent 0.6.37 », droits.
+func TestPageBandePassante(t *testing.T) {
+	b := nouveauBanc(t)
+	parcBP(t, b)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	code, corps, _ := b.get(cl, "/bande-passante?periode=1h")
+	if code != http.StatusOK {
+		t.Fatalf("page : %d", code)
+	}
+	for _, attendu := range []string{"<h1>Bande passante</h1>",
+		"Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu + envoyé, interfaces virtuelles écartées.",
+		// Choix : période, affichage, site, onglets.
+		`aria-current="page">1 h</a>`, `>Débit moyen</a>`, `>Volume</a>`, `<option value="bureau">bureau</option>`, ">Par adresse</a>",
+		// Cartes : tout le parc (11 + 0,6 Mbit/s) ; plus gros : nas.
+		"Reçu par tout le parc", "Envoyé par tout le parc", "Plus gros consommateur", "<div class=\"kpi-valeur bp-valeur\">nas</div>",
+		// Légende.
+		`class="bp-cle recu"`, "barre proportionnelle au plus gros de la liste",
+		// Machines : vmbr0 et lo écartés (web1 reçoit 1 Mbit/s, pas 2 ni 82).
+		`<a href="/machines/web1">web1</a>`, "maison · prod", "1,0 Mbit/s", "10,0 Mbit/s",
+		`href="/tableaux/serveurs-linux?instance=nas&amp;periode=1h">Courbe ›</a>`,
+		"Voir tout (8)",
+		// VM : nom de l'invité, sinon « LXC 202 ».
+		`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202", `href="/tableaux/proxmox?node=pve1&amp;periode=1h"`,
+		// UniFi : reçu = transmit (2 Mbit/s).
+		"iphone-lea", "Wi-Fi · ap-salon", "2,0 Mbit/s",
+		// Docker : lien vers la fiche, note pour la machine à l'agent ancien.
+		`<a href="/conteneurs/web1/nginx">nginx</a>`, "web1 · site", "800,0 kbit/s",
+		"1 machine Docker n&#39;envoie pas encore le trafic de ses conteneurs (nécessite l&#39;agent 0.6.37) : vieux.",
+		// Barre empilée.
+		`<span class="bp-barre largeur-100"`, `<i class="recu largeur-`,
+		// Menu.
+		`href="/bande-passante"`,
+	} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("page : %q absent", attendu)
+		}
+	}
+	for _, absent := range []string{"2,0 Mbit/s</td><td class=\"nombre bp-envoye\">0,5", "82,0 Mbit/s", "m1</a>"} {
+		if strings.Contains(corps, absent) {
+			t.Errorf("page : %q présent", absent)
+		}
+	}
+	// web1 : la ligne de la machine a bien 1 Mbit/s reçu (pas 2 avec vmbr0).
+	i := strings.Index(corps, `<a href="/machines/web1">web1</a>`)
+	if i < 0 || !strings.Contains(corps[i:i+800], `<td class="nombre bp-recu">1,0 Mbit/s</td>`) {
+		t.Error("web1 : reçu attendu 1,0 Mbit/s (pont vmbr0 écarté)")
+	}
+	// Voir tout : les 8 machines.
+	_, corps, _ = b.get(cl, "/bande-passante?periode=1h&voir=machines")
+	if !strings.Contains(corps, `<a href="/machines/m1">m1</a>`) || !strings.Contains(corps, "Voir moins") {
+		t.Error("?voir=machines : liste complète absente")
+	}
+	// Filtre du site : bureau → nas seulement.
+	_, corps, _ = b.get(cl, "/bande-passante?periode=1h&site=bureau")
+	if !strings.Contains(corps, "Reçu par le site bureau") || strings.Contains(corps, `<a href="/machines/web1">web1</a>`) ||
+		!strings.Contains(corps, `<option value="bureau" selected>`) {
+		t.Error("filtre du site bureau")
+	}
+	// Volume sur 24 h : en octets.
+	_, corps, _ = b.get(cl, "/bande-passante?periode=24h&mode=volume")
+	if !strings.Contains(corps, "volume sur 24 h") || !strings.Contains(corps, " Go</td>") {
+		t.Error("mode volume : octets attendus")
+	}
+	// Lien « Courbe » : période des tableaux (pas la sous-requête « 24h:15m »).
+	if !strings.Contains(corps, `periode=24h">Courbe ›</a>`) || strings.Contains(corps, "15m") {
+		t.Error("lien Courbe : période 24h attendue")
+	}
+	// Période inconnue : celle par défaut (24 h).
+	if _, corps, _ = b.get(cl, "/bande-passante?periode=99j"); !strings.Contains(corps, `aria-current="page">24 h</a>`) {
+		t.Error("période inconnue : 24 h attendues")
+	}
+	// Cache : la deuxième ouverture ne relit pas les métriques.
+	b.c.cacheBP.mu.Lock()
+	n := len(b.c.cacheBP.mesures)
+	b.c.cacheBP.mu.Unlock()
+	if n != 2 {
+		t.Errorf("cache : %d périodes gardées (2 attendues)", n)
+	}
+
+	// Sans session : vers la connexion.
+	if code, _, h := b.get(b.client(), "/bande-passante"); code != http.StatusSeeOther || !strings.HasPrefix(h.Get("Location"), "/connexion") {
+		t.Errorf("sans session : %d %s", code, h.Get("Location"))
+	}
+	// Compte en lecture seule : la page s'ouvre (même droit que Flux bloqués).
+	if err := auth.CreerUtilisateur(context.Background(), b.db, "lea", auth.RoleLecture, "mot de passe de lea", "test", "", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	lea := b.client()
+	b.post(lea, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, c2fa, _ := b.get(lea, "/connexion/2fa-creer")
+	sl := strings.ReplaceAll(trouver(t, reSecret, c2fa), " ", "")
+	b.post(lea, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
+	if code, corps, _ := b.get(lea, "/bande-passante"); code != http.StatusOK || !strings.Contains(corps, "<h1>Bande passante</h1>") {
+		t.Errorf("lecture seule : %d", code)
+	}
+	// Sans compte du tout (avant la 2FA) : pas de page.
+	sans := b.client()
+	b.post(sans, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"faux mot de passe"}})
+	if code, _, _ := b.get(sans, "/bande-passante?vue=adresses"); code == http.StatusOK {
+		t.Error("compte non connecté : page servie")
+	}
+}
+
+// Docker sans les séries réseau (agents d'avant 0.6.37) : message clair.
+func TestBandePassanteAgentAncien(t *testing.T) {
+	b := nouveauBanc(t)
+	b.metriquesSimulees(t, []serieTest{
+		{[]string{"__name__", "node_docker_container_running", "instance", "vieux", "name", "redis", "project", ""}, constante(1)},
+	})
+	b.machinesApprouvees(t, "vieux")
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(cl, "/bande-passante")
+	if !strings.Contains(corps, "Le trafic des conteneurs nécessite l&#39;agent 0.6.37 (ou plus récent) sur les machines Docker.") {
+		t.Error("message « agent 0.6.37 » absent")
+	}
+}
+
+// Onglet « Par adresse » : adresses du LAN (nom trouvé), destinations
+// Internet (depuis), services ; sans données : comment activer NetFlow.
+func TestBandePassanteAdresses(t *testing.T) {
+	b := nouveauBanc(t)
+	parcBP(t, b)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	// Sans magasin ni données : l'encadré NetFlow.
+	_, corps, _ := b.get(cl, "/bande-passante?vue=adresses")
+	for _, attendu := range []string{"Aucun trafic par adresse reçu", "Reporting › NetFlow", "fiche du collecteur du LAN, partie NetFlow", `aria-current="page">Par adresse</a>`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("sans NetFlow : %q absent", attendu)
+		}
+	}
+	mag := &trafic.Magasin{DB: b.db}
+	b.c.opt.Trafic = mag
+	var id int64
+	if err := b.db.QueryRow(`SELECT id FROM machines WHERE nom = 'opnsense'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	m := b.h.maintenant()
+	for i := 1; i <= 3; i++ {
+		r := &protocole.TraficResume{Debut: m.Add(-time.Duration(i) * time.Minute).Truncate(time.Minute).Unix(), Duree: 60, Exportateur: "opnsense",
+			Lignes: []protocole.TraficLigne{
+				{Genre: protocole.TraficLAN, Cle: "192.168.1.20", Recu: 30e6, Envoye: 3e6},
+				{Genre: protocole.TraficLAN, Cle: "192.168.1.77", Recu: 1e6, Envoye: 1e6},
+				{Genre: protocole.TraficInternet, Cle: "93.184.216.34", Local: "192.168.1.20", Recu: 25e6, Envoye: 2e6},
+				{Genre: protocole.TraficService, Cle: "tcp/443", Recu: 28e6, Envoye: 3e6},
+			}}
+		if err := mag.Enregistrer(context.Background(), id, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.c.cacheBP = cacheBP{} // oublie l'onglet vide gardé en cache
+	_, corps, _ = b.get(cl, "/bande-passante?vue=adresses&periode=1h&mode=volume")
+	for _, attendu := range []string{"Adresses du LAN", "Destinations Internet", "Services",
+		"<code>192.168.1.20</code>", `<a href="/machines/web1">web1</a>`, "<code>93.184.216.34</code>", "depuis <code>192.168.1.20</code> (web1)",
+		"<code>tcp/443</code>", "https", "Reçu d&#39;Internet", "Plus grosse adresse du LAN",
+		// 3 fenêtres de 30 Mo reçus : 90 Mo.
+		"90,0 Mo",
+	} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("par adresse : %q absent", attendu)
+		}
+	}
+	if strings.Contains(corps, "Aucun trafic par adresse reçu") {
+		t.Error("encadré NetFlow affiché alors qu'il y a des données")
+	}
+	// Site sans exportateur : encadré.
+	_, corps, _ = b.get(cl, "/bande-passante?vue=adresses&periode=1h&site=bureau")
+	if !strings.Contains(corps, "Aucun trafic par adresse reçu") {
+		t.Error("site bureau : encadré attendu")
+	}
+}

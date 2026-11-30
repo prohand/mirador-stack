@@ -2819,3 +2819,71 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .que-faire { margin: 4px 0 14px; font-size: 13.5px; }
 .que-faire summary { cursor: pointer; color: var(--pale); width: fit-content; }
 .que-faire .texte-procedure { white-space: pre-wrap; margin: 6px 0 4px; padding: 8px 12px; border-left: 3px solid var(--bord); }
+
+/* --- Bande passante (demande du 30/11, maquettes validées) -------------------------
+   Barre empilée : bleu = reçu, orange = envoyé ; largeur = part du plus gros
+   de la liste (classes largeur-N : pas de style en ligne). Téléphone (390 px) :
+   pastilles qui défilent, une carte par ligne avec la barre dessous. */
+.bp-tete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 4px; }
+.bp-tete h1 { margin: 0; }
+.bp-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.bp-site select { min-height: 32px; padding: 3px 8px; font-size: 13px; }
+.bp-phrase { margin: 4px 0 14px; font-size: 13px; }
+.bp-onglets { margin-bottom: 16px; }
+.bp-kpis { margin-bottom: 10px; }
+.bp-kpis .bp-valeur { font-size: 24px; overflow-wrap: anywhere; }
+.bp-kpis .bp-recu .kpi-tete::before, .bp-kpis .bp-envoye .kpi-tete::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
+.bp-kpis .bp-envoye .kpi-tete::before { background: var(--attention-trait); }
+.bp-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--pale); font-size: 12.5px; margin: 0 0 14px; }
+.bp-l { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.bp-cle { display: inline-block; width: 18px; height: 8px; border-radius: 3px; background: var(--accent); }
+.bp-cle.envoye { background: var(--attention-trait); }
+.bp-ct { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.bp-ct h2 { margin: 0; }
+.bp-ct .sous { margin-left: auto; }
+.bp-ct .puce { width: 30px; height: 30px; border-radius: 8px; }
+.tab-bp td { white-space: nowrap; }
+.tab-bp .bp-rang { width: 2.5em; color: var(--pale); font-variant-numeric: tabular-nums; }
+.tab-bp .bp-nom { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.tab-bp .bp-detail { color: var(--doux); font-size: 13px; white-space: normal; }
+.tab-bp .bp-barre-c { width: 22%; min-width: 120px; }
+.bp-barre { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--survol); min-width: 2px; }
+.bp-barre i { display: block; height: 100%; }
+.bp-barre i.recu { background: var(--accent); flex: none; }
+.bp-barre i.envoye { background: var(--attention-trait); flex: 1 1 auto; }
+.tab-bp .bp-total b { font-weight: 600; }
+.tab-bp .bp-courbe { text-align: right; font-size: 13px; }
+.tab-bp .bp-courbe a { text-decoration: none; }
+.bp-tout { margin: 10px 0 0; font-size: 13.5px; }
+.bp-note { margin: 10px 0 0; }
+.bp-netflow ol { margin: 8px 0 0; padding-left: 1.3em; }
+.bp-netflow li { margin: 0 0 6px; }
+@media (max-width: 640px) {
+  .bp-choix { margin-left: 0; width: 100%; }
+  .bp-choix nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .bp-choix nav::-webkit-scrollbar { display: none; }
+  .bp-choix .segment a { white-space: nowrap; }
+  .bp-site, .bp-site select { width: 100%; }
+  .carte.bp-classement > .defile { margin: 0; width: 100%; overflow-x: visible; }
+  .tab-bp, .tab-bp > tbody { display: block; width: 100%; }
+  .tab-bp > thead { display: none; }
+  /* Une carte par ligne : rang et nom, détail, barre, puis les chiffres. */
+  .tab-bp > tbody > tr { display: grid; grid-template-columns: 2em minmax(0, 1fr) minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--bord); border-radius: 12px; }
+  .tab-bp > tbody > tr > td { padding: 0; border: 0; white-space: normal; text-align: left; }
+  .tab-bp .bp-rang { grid-column: 1; grid-row: 1 / span 2; align-self: start; width: auto; }
+  .tab-bp .bp-nom { grid-column: 2 / span 2; grid-row: 1; font-size: 15px; }
+  .tab-bp .bp-total { grid-column: 4; grid-row: 1; text-align: right; }
+  .tab-bp .bp-detail { grid-column: 2 / span 2; grid-row: 2; }
+  .tab-bp .bp-courbe { grid-column: 4; grid-row: 2; }
+  .tab-bp .bp-barre-c { grid-column: 1 / span 4; grid-row: 3; width: auto; min-width: 0; padding: 6px 0 2px; }
+  .tab-bp .bp-recu { grid-column: 1 / span 2; grid-row: 4; font-size: 13px; white-space: nowrap; }
+  .tab-bp .bp-envoye { grid-column: 3 / span 2; grid-row: 4; font-size: 13px; white-space: nowrap; text-align: right; }
+  .tab-bp .bp-recu::before { content: "Reçu "; color: var(--pale); }
+  .tab-bp .bp-envoye::before { content: "Envoyé "; color: var(--pale); }
+  /* Adresses : pas de colonne « Courbe », le détail va jusqu'au bord. */
+  .tab-bp.bp-lan .bp-detail, .tab-bp.bp-internet .bp-detail, .tab-bp.bp-service .bp-detail { grid-column: 2 / span 3; }
+  /* Cartes du haut plus basses : la liste arrive plus vite. */
+  .bp-kpis { gap: 10px; }
+  .bp-kpis .kpi { padding: 12px 14px; }
+  .bp-kpis .bp-valeur { font-size: 20px; margin-top: 6px; }
+}
