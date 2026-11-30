@@ -235,7 +235,8 @@ func DimensionsPour(n int) Dimensions {
 	}
 	// Mémoire (PROGRES § 16.1) : ~3,3 Ko par série active + le reste du
 	// serveur, soit ~3,5 Mio par machine plus 80 Mio de base ; jamais moins
-	// que les 200 Mio de toujours. Séries : ~1 000 par agent, 20 % de marge.
-	return Dimensions{Machines: n, Series: max(40_000, n*1_200), Memoire: max(200<<20, 80<<20+int64(n)*(7<<20)/2),
+	// que 230 Mio (200 jusqu'au 30/11 : mesure du VPS, ramasse-miettes trop
+	// fréquent, SPEC § 145). Séries : ~1 000 par agent, 20 % de marge.
+	return Dimensions{Machines: n, Series: max(40_000, n*1_200), Memoire: max(230<<20, 80<<20+int64(n)*(7<<20)/2),
 		Places: max(4, n/50), Legeres: max(16, n/10), Telechargements: max(2, n/300), RequetesIP: max(50, float64(n)*0.4)}
 }

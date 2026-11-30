@@ -2259,8 +2259,9 @@ propre (`anon` du cgroup) :
 La RAM n'est pas un problème : les pics de 263 à 271 Mio sont du cache. Le
 CPU monte doucement (4,86 % le 26/11, 5,00 % jusqu'au 29/11, 5,16 %) ; la
 plus grosse hausse est le ramasse-miettes : la mémoire propre dépasse
-souvent `GOMEMLIMIT` (200 Mio), et Go nettoie alors sans arrêt. Piste :
-`GOMEMLIMIT` à 230 Mio (proposé le 30/11, en attente de décision).
+souvent `GOMEMLIMIT` (200 Mio), et Go nettoie alors sans arrêt. Décision du 30/11 :
+`GOMEMLIMIT` à 230 Mio (SPEC § 145, suite) ; à remesurer sur le VPS après
+le changement.
 
 **DisqueLent** (même jour) : disques entiers seulement (SPEC § 145, suite).
 

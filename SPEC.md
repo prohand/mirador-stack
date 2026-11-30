@@ -9526,3 +9526,16 @@ serveur (~150 paquets compilés). C'est `tsdb` de Prometheus qui importe
   (`correctionsExpr`), sauf si l'utilisateur l'a modifiée. L'agent n'est
   pas changé (les autres règles et les tableaux lisent aussi les
   partitions). Coût : nul.
+- **`GOMEMLIMIT` 200 → 230 Mio** (décision du 30/11). Mesure du VPS en
+  0.6.36 (21 h 35) : mémoire propre 177 Mio en moyenne, 212 Mio au plus,
+  CPU 5,16 % (objectif < 5 %) ; la mémoire propre dépassait souvent le
+  plafond souple de 200 Mio et le ramasse-miettes tournait sans arrêt
+  (1,2 % d'un cœur contre 0,8 % le 26/11). Changé : compose d'exemple,
+  défaut du binaire, minimum de `DimensionsPour` (jusqu'à 42 machines ;
+  au-delà, le calcul par machine donne déjà plus), tests de mesure.
+  Coût : jusqu'à ~30 Mio de mémoire propre en plus (≤ ~240 Mio prévus,
+  objectif 256 Mio) ; `mem_limit: 300m` reste suffisant (alerte de la page
+  Conservation seulement sous 1,25 × 230 = 288 Mio). Gain attendu sur le
+  CPU : à confirmer par la mesure du VPS. À appliquer à la main sur le VPS
+  (ligne `GOMEMLIMIT` du compose de l'utilisateur, puis
+  `docker compose up -d`).
