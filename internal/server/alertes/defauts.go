@@ -314,9 +314,7 @@ func ReglesMirador() []Regle {
 		// Revue du 29/11 : nouvelles mesures de l'agent (0.6.36) et points
 		// écartés par le serveur. Sans série (agent plus ancien), rien ne sonne.
 		m(Regle{Nom: "DisqueLent", Groupe: "hote", Intervalle: Duree(time.Minute),
-			Expr: `(rate(node_disk_read_time_seconds_total[5m]) + rate(node_disk_write_time_seconds_total[5m]))` +
-				` / (rate(node_disk_reads_completed_total[5m]) + rate(node_disk_writes_completed_total[5m]))` +
-				` > 0.2 and (rate(node_disk_reads_completed_total[5m]) + rate(node_disk_writes_completed_total[5m])) > 1`,
+			Expr:    exprDisqueLent,
 			Pour:    Duree(15 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "Disque {{ $labels.device }} lent sur {{ $labels.instance }} : {{ $value | humanizeDuration }} par opération",

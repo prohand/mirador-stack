@@ -2224,6 +2224,34 @@ sauvegarde.
 - Collecteur 0.6.36 : dossier `/var/lib/mirador-collector/tampon` créé.
 - RAM et CPU du serveur sur le VPS (comparer au 26/11 : 252 Mio au plus).
 
+**Installé le 29/11 au soir** : serveur, agents et collecteur en 0.6.36
+(tampon disque du collecteur créé, nouvelles mesures reçues de `web`).
+Réglages GitHub faits par l'utilisateur (relecteur sur « signature »,
+tags `v*` protégés) : à confirmer à la prochaine release.
+
+**Mesure du VPS du 27/11 15 h 13 au 29/11 19 h 12** (51 h, 3 065 relevés
+`docker stats`, serveur 0.6.31 à 0.6.35, 3 redémarrages pour les mises à
+jour) :
+
+| Mesure | Résultat | Objectif |
+|---|---|---|
+| RAM (`docker stats`, cache compris) | 213 Mio en moyenne, 271 Mio au plus (un seul relevé, le 28/11 vers 9 h 29) | < 256 Mio : dépassé 3 min sur 51 h |
+| Répartition | 200 à 239 Mio 69 % du temps, 240 à 259 Mio 7 % | — |
+| CPU | 5,00 % d'un cœur en moyenne | < 5 % : à la limite |
+
+Le pic de 9 h 29 vient d'un travail de quelques minutes (CPU 17 à 38 %),
+sans doute une requête de l'interface ; le CPU « max » de `docker stats`
+(94 %) est un instantané d'une seconde, pas une moyenne. Temps de calcul
+(Santé de mirador, 0.6.36, juste après le redémarrage) : 4,3 % au total,
+dont ramasse-miettes 1,2 % (0,8 % le 26/11), règles 0,8 %, logs 0,4 %,
+mesures 0,3 %, fond 0,2 %, interface 0,1 %. Mesure de 24 h avec la
+mémoire propre (`anon`) lancée le 29/11 à 19 h 18, **arrêtée par
+l'utilisateur le 30/11** avant la fin : à relancer plus tard si besoin.
+Piste si le CPU dépasse 5 % : `GOMEMLIMIT` 220 Mio (moins de
+ramasse-miettes, ~20 Mio de plus).
+
+**DisqueLent** (même jour) : disques entiers seulement (SPEC § 145, suite).
+
 ## Prochaine étape
 
 Mise à jour le 27/11 au soir. Les 7 étapes du plan sont validées (26/11).

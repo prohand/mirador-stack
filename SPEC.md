@@ -9515,3 +9515,14 @@ serveur (~150 paquets compilés). C'est `tsdb` de Prometheus qui importe
   Révoquer plutôt que supprimer.
 - Retour à une version d'avant : retirer `heures_calmes` des réglages des
   notifications (champ inconnu refusé par l'ancien serveur).
+
+**Suite (retour du 29/11 au soir, après installation de la 0.6.36)**
+- **DisqueLent : disques entiers seulement.** L'agent mesure le disque et
+  ses partitions (vu sur `web` : `sda`, `sda1` à `sda3`) : une partition
+  lente faisait sonner la règle deux fois. Filtre
+  `device!~"(sd|vd|xvd|hd)[a-z]+[0-9]+|(nvme[0-9]+n[0-9]+|mmcblk[0-9]+)p[0-9]+"`
+  sur les quatre séries ; `md0`, `dm-0`, `nvme0n1`, `mmcblk0` restent
+  surveillés. La règle déjà posée par la 0.6.36 est corrigée au démarrage
+  (`correctionsExpr`), sauf si l'utilisateur l'a modifiée. L'agent n'est
+  pas changé (les autres règles et les tableaux lisent aussi les
+  partitions). Coût : nul.
