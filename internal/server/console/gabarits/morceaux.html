@@ -448,7 +448,7 @@
 </ol></section>
 {{else}}
 {{if $d.Cases}}<div class="kpis bp-kpis">{{range $d.Cases}}<div class="kpi{{if .Classe}} bp-{{.Classe}}{{end}}"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur bp-valeur">{{.Valeur}}</div><div class="kpi-bas">{{.Texte}}</div></div>{{end}}</div>
-<p class="bp-legende"><span class="bp-l"><span class="bp-cle recu" aria-hidden="true"></span>reçu</span> <span class="bp-l"><span class="bp-cle envoye" aria-hidden="true"></span>envoyé</span> <span>· barre proportionnelle au plus gros de la liste · {{if eq $d.Mode "debit"}}débit moyen{{else}}volume{{end}} sur {{$d.NomPeriode}}{{if eq $d.Vue "adresses"}} · résumé NetFlow{{end}}</span></p>{{end}}
+<p class="bp-legende"><span class="bp-l"><span class="bp-cle recu" aria-hidden="true"></span>reçu</span> <span class="bp-l"><span class="bp-cle envoye" aria-hidden="true"></span>envoyé</span> <span>· barre proportionnelle au plus gros de la liste · {{if eq $d.Mode "debit"}}débit moyen{{else}}volume{{end}} sur {{$d.NomPeriode}}{{if eq $d.Vue "adresses"}} · résumé NetFlow{{end}}{{with $d.Calcul}} · <span class="doux" title="Heures pas encore précalculées (le serveur vient de démarrer) : lues directement, l'ouverture est plus lente. Les chiffres sont complets.">{{.}}</span>{{end}}</span></p>{{end}}
 {{range $d.Classements}}{{$k := .}}<section class="carte bp-classement" id="bp-{{.Cle}}">
 <header class="bp-ct"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><h2>{{.Titre}}</h2>{{if .N}}<span class="sous">{{.N}} sur {{$d.NomPeriode}}</span>{{end}}</header>
 {{if .Lignes}}<div class="defile"><table class="tab-bp{{if .Genre}} bp-{{.Genre}}{{end}}" data-sans-cartes data-sans-filtre data-sans-menu-tri>

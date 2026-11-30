@@ -26,11 +26,12 @@ import (
 //
 // Consommateurs : tout vient des métriques déjà reçues, lues par le
 // lecteur restreint de l'interface (mêmes limites que les tableaux) :
-// 7 requêtes au plus par ouverture de page (2 machines, 2 VM, 1 UniFi,
-// 2 Docker), sans filtre de site (le filtre est fait ici, sur la fiche de
-// chaque machine) : le résultat est gardé dureeCacheBP par période, quel
-// que soit le site choisi. Volume = increase sur la période ; débit moyen
-// = volume / durée.
+// 8 requêtes par ouverture de page (2 machines, 2 VM, 2 UniFi, 2 Docker),
+// sans filtre de site (le filtre est fait ici, sur la fiche de chaque
+// machine) : le résultat est gardé dureeCacheBP par période, quel que soit
+// le site choisi. Volume = increase sur la période ; débit moyen = volume /
+// durée. 24 h et 7 j : heures précalculées en tâche de fond, seule la fin
+// (heure en cours) est lue à l'ouverture (bande_passante_heures.go).
 //
 // Par adresse : base SQLite (paquet trafic), une lecture groupée par
 // ouverture de page, gardée dureeCacheBP par (période, site).
@@ -43,11 +44,12 @@ type periodeBP struct {
 	Cle, Nom string
 	Duree    time.Duration
 	// Fenetre : écriture PromQL (et période des tableaux, lien « Courbe »).
-	// Volume : fenêtre des compteurs. Au-delà d'une heure, sous-requête
-	// (un point par pas) : mesure du 30/11, 300 machines et 25 h de
-	// relevés, 24 h passe de ~575 ms à ~250-380 ms. Prix : à une remise à
-	// zéro d'un compteur (redémarrage de la machine ou du conteneur), le
-	// trafic d'un pas au plus (15 min, 1 h) n'est pas compté.
+	// Volume : fenêtre des compteurs en lecture directe. Au-delà d'une
+	// heure, sous-requête (un point par pas ; mesure du 30/11, 300 machines
+	// et 25 h de relevés : 24 h passe de ~575 ms à ~250-380 ms ; prix : à
+	// une remise à zéro d'un compteur, le trafic d'un pas au plus, 15 min
+	// ou 1 h, n'est pas compté). Ne sert plus en 24 h et 7 j qu'aux essais
+	// (comparaison avec le précalcul par heure).
 	Fenetre, Volume string
 	// Auto : la page se recharge seule (secondes, 0 : jamais).
 	Auto int
@@ -147,6 +149,9 @@ type mesuresBP struct {
 	// réseau des conteneurs (agent plus ancien que 0.6.37).
 	DockerSansReseau []string
 	Erreur           string
+	// Calcul : heures de la période pas encore précalculées (lues
+	// directement, plus lentement).
+	Calcul int
 }
 
 // taille : estimation de la mémoire gardée en cache (octets).
@@ -266,6 +271,8 @@ type donneesBP struct {
 	LienDirect string
 	// Direct : période « En direct » (machines seulement).
 	Direct *donneesDirectBP
+	// Calcul : « calcul en cours : N heures » (précalcul pas fini).
+	Calcul string
 }
 
 func (c *Console) pageBandePassante(q *req) {
@@ -386,6 +393,9 @@ func (c *Console) vueConsoBP(q *req, d *donneesBP, p periodeBP, f formatBP, fich
 	if m.Erreur != "" {
 		d.Erreur = m.Erreur
 	}
+	if m.Calcul > 0 {
+		d.Calcul = "calcul en cours : " + strconv.Itoa(m.Calcul) + " " + accordSimple(m.Calcul, "heure", "heures")
+	}
 	garder := func(l []conso) []conso {
 		if d.Site == "" {
 			return l
@@ -474,16 +484,41 @@ func premiers(l []string, n int) []string {
 }
 
 // mesuresBP : les quatre classements d'une période, gardés dureeCacheBP.
+// 24 h et 7 j : heures précalculées (bande_passante_heures.go).
 func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiches map[string]flotte.InfoMachine) *mesuresBP {
-	cle, promql := p.Cle, p.Volume
+	cle := p.Cle
 	c.cacheBP.mu.Lock()
 	if e, ok := c.cacheBP.mesures[cle]; ok && t.Before(e.expire) {
 		c.cacheBP.mu.Unlock()
 		return e.m
 	}
 	c.cacheBP.mu.Unlock()
+	m := c.lireMesuresBP(ctx, p, t, fiches, p.Duree >= 24*time.Hour)
+	// Erreur (serveur occupé, requête annulée) : pas gardée en cache.
+	if m.Erreur == "" && ctx.Err() == nil {
+		c.cacheBP.mu.Lock()
+		if c.cacheBP.mesures == nil || len(c.cacheBP.mesures) >= cacheBPMax {
+			c.cacheBP.mesures = map[string]entreeMesuresBP{}
+		}
+		c.cacheBP.mesures[cle] = entreeMesuresBP{m: m, expire: t.Add(p.cache())}
+		c.cacheBP.mu.Unlock()
+	}
+	return m
+}
+
+// lireMesuresBP : les quatre classements, sans cache. precalcul : heures
+// précalculées et lecture directe du reste ; sinon tout en lecture directe
+// sur la période (15 min et 1 h ; 24 h et 7 j avant le précalcul).
+func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, fiches map[string]flotte.InfoMachine, precalcul bool) *mesuresBP {
 	m := &mesuresBP{}
+	var v *volumesBP
 	var erreurs []string
+	if precalcul {
+		v, m.Calcul, erreurs = c.volumesPrecalculesBP(ctx, p, t)
+	} else {
+		v = nouveauxVolumesBP()
+		erreurs = lireVolumesBP(ctx, c.lecteur, p.Volume, p.Fenetre, t, v.ajouter)
+	}
 	lire := func(expr string) []alertes.Echantillon {
 		ech, err := c.lecteur.Instant(ctx, expr, t)
 		if err != nil {
@@ -495,69 +530,7 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 		return ech
 	}
 	pq := url.QueryEscape(p.Fenetre)
-	// Machines.
-	parMachine := map[string]*conso{}
-	for i, expr := range []string{exprBPMachinesRecu, exprBPMachinesEnvoye} {
-		for _, e := range lire(sprintfBP(expr, promql)) {
-			inst := e.Etiquettes.Get("instance")
-			if !valeurBP(e.Valeur) || inst == "" {
-				continue
-			}
-			x := parMachine[inst]
-			if x == nil {
-				fi := fiches[inst]
-				x = &conso{Nom: inst, Instance: inst, Detail: joindreBP(fi.Site, fi.Env), Lien: "/machines/" + url.PathEscape(inst),
-					Courbe: "/machines/" + url.PathEscape(inst) + "?periode=" + pq + "#reseau"}
-				parMachine[inst] = x
-			}
-			if i == 0 {
-				x.Recu = e.Valeur
-			} else {
-				x.Envoye = e.Valeur
-			}
-		}
-	}
-	m.Machines = trierBP(parMachine)
-	// VM et conteneurs Proxmox.
-	noms := map[string][2]string{} // nœud|id → nom, type
-	for _, e := range lire(sprintfBP(exprBPInvitesInfo, p.Fenetre)) {
-		noms[e.Etiquettes.Get("instance")+"|"+e.Etiquettes.Get("id")] = [2]string{e.Etiquettes.Get("nom"), e.Etiquettes.Get("type")}
-	}
-	parInvite := map[string]*conso{}
-	for _, e := range lire(sprintfBP(exprBPInvites, promql)) {
-		inst, id := e.Etiquettes.Get("instance"), e.Etiquettes.Get("id")
-		if !valeurBP(e.Valeur) || inst == "" || id == "" {
-			continue
-		}
-		k := inst + "|" + id
-		x := parInvite[k]
-		if x == nil {
-			nt := noms[k]
-			if nt[1] == "" {
-				nt[1] = e.Etiquettes.Get("type") // invité sans nom (assistant root absent)
-			}
-			nom, typ := nt[0], "VM"
-			if nt[1] == "lxc" {
-				typ = "LXC"
-			}
-			if nom == "" {
-				nom = typ + " " + id
-			}
-			x = &conso{Nom: nom, Instance: inst, Detail: typ + " " + id + " · " + inst,
-				Courbe: "/tableaux/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
-			// Fiche : la machine mirador du même nom (agent dans la VM),
-			// sinon celle du nœud.
-			if _, ok := fiches[nom]; ok {
-				x.Lien = "/machines/" + url.PathEscape(nom)
-			} else {
-				x.Lien = "/machines/" + url.PathEscape(inst)
-			}
-			parInvite[k] = x
-		}
-		ajouterSens(x, e)
-	}
-	m.Invites = trierBP(parInvite)
-	// Appareils du LAN (UniFi).
+	// Appareils du LAN (UniFi) : filaire ou Wi-Fi, point d'accès (en ce moment).
 	details := map[string]string{}
 	for _, e := range lire(exprBPUnifiInfo) {
 		liaison := "Wi-Fi"
@@ -566,44 +539,59 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 		}
 		details[e.Etiquettes.Get("instance")+"|"+e.Etiquettes.Get("name")] = joindreBP(liaison, e.Etiquettes.Get("ap_name"))
 	}
-	parAppareil := map[string]*conso{}
-	for _, e := range lire(sprintfBP(exprBPUnifi, promql)) {
-		inst, nom := e.Etiquettes.Get("instance"), e.Etiquettes.Get("name")
-		if !valeurBP(e.Valeur) || nom == "" {
-			continue
-		}
-		k := inst + "|" + nom
-		x := parAppareil[k]
-		if x == nil {
-			x = &conso{Nom: nom, Instance: inst, Detail: details[k], Courbe: "/tableaux/unifi?periode=" + pq + "#trafic"}
-			if x.Detail == "" {
-				x.Detail = "déconnecté"
-			}
-			parAppareil[k] = x
-		}
-		ajouterSens(x, e)
-	}
-	m.Unifi = trierBP(parAppareil)
-	// Conteneurs Docker.
-	parConteneur := map[string]*conso{}
+	// Un classement par genre (clé : instance|élément).
+	par := [4]map[string]*conso{{}, {}, {}, {}}
 	avecReseau := map[string]bool{}
-	for _, e := range lire(sprintfBP(exprBPDocker, promql)) {
-		inst, nom := e.Etiquettes.Get("instance"), e.Etiquettes.Get("name")
-		if !valeurBP(e.Valeur) || inst == "" || nom == "" {
-			continue
-		}
-		avecReseau[inst] = true
-		k := inst + "|" + nom
-		x := parConteneur[k]
-		if x == nil {
-			x = &conso{Nom: nom, Instance: inst, Detail: joindreBP(inst, e.Etiquettes.Get("project")),
+	for k, x := range v.vol {
+		inst := k.Instance
+		var y conso
+		switch k.Genre {
+		case genreMachineBP:
+			fi := fiches[inst]
+			y = conso{Nom: inst, Instance: inst, Detail: joindreBP(fi.Site, fi.Env), Lien: "/machines/" + url.PathEscape(inst),
+				Courbe: "/machines/" + url.PathEscape(inst) + "?periode=" + pq + "#reseau"}
+		case genreInviteBP:
+			id := k.Cle
+			nt := v.noms[k]
+			if nt[1] == "" {
+				nt[1] = v.detail[k] // invité sans nom (assistant root absent)
+			}
+			nom, typ := nt[0], "VM"
+			if nt[1] == "lxc" {
+				typ = "LXC"
+			}
+			if nom == "" {
+				nom = typ + " " + id
+			}
+			y = conso{Nom: nom, Instance: inst, Detail: typ + " " + id + " · " + inst,
+				Courbe: "/tableaux/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
+			// Fiche : la machine mirador du même nom (agent dans la VM),
+			// sinon celle du nœud.
+			if _, ok := fiches[nom]; ok {
+				y.Lien = "/machines/" + url.PathEscape(nom)
+			} else {
+				y.Lien = "/machines/" + url.PathEscape(inst)
+			}
+		case genreUnifiBP:
+			y = conso{Nom: k.Cle, Instance: inst, Detail: details[inst+"|"+k.Cle], Courbe: "/tableaux/unifi?periode=" + pq + "#trafic"}
+			if y.Detail == "" {
+				y.Detail = "déconnecté"
+			}
+		case genreDockerBP:
+			nom := k.Cle
+			avecReseau[inst] = true
+			y = conso{Nom: nom, Instance: inst, Detail: joindreBP(inst, v.detail[k]),
 				Lien:   "/conteneurs/" + url.PathEscape(inst) + "/" + url.PathEscape(nom),
 				Courbe: "/tableaux/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#reseau"}
-			parConteneur[k] = x
+		default:
+			continue
 		}
-		ajouterSens(x, e)
+		y.Recu, y.Envoye = x.Recu, x.Envoye
+		par[k.Genre][inst+"|"+k.Cle] = &y
 	}
-	m.Docker = trierBP(parConteneur)
+	m.Machines, m.Invites = trierBP(par[genreMachineBP]), trierBP(par[genreInviteBP])
+	m.Unifi, m.Docker = trierBP(par[genreUnifiBP]), trierBP(par[genreDockerBP])
+	// Machines qui ont des conteneurs, sans leur réseau (agent ancien).
 	for _, e := range lire(exprBPDockerMachines) {
 		if inst := e.Etiquettes.Get("instance"); inst != "" && !avecReseau[inst] {
 			m.DockerSansReseau = append(m.DockerSansReseau, inst)
@@ -612,15 +600,6 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 	sort.Strings(m.DockerSansReseau)
 	if len(erreurs) > 0 {
 		m.Erreur = "lecture des métriques incomplète : " + erreurs[0]
-	}
-	// Erreur (serveur occupé, requête annulée) : pas gardée en cache.
-	if len(erreurs) == 0 && ctx.Err() == nil {
-		c.cacheBP.mu.Lock()
-		if c.cacheBP.mesures == nil || len(c.cacheBP.mesures) >= cacheBPMax {
-			c.cacheBP.mesures = map[string]entreeMesuresBP{}
-		}
-		c.cacheBP.mesures[cle] = entreeMesuresBP{m: m, expire: t.Add(p.cache())}
-		c.cacheBP.mu.Unlock()
 	}
 	return m
 }
@@ -632,15 +611,6 @@ func sprintfBP(expr, promql string) string {
 
 // valeurBP : volume utilisable (ni NaN, ni infini, ni négatif).
 func valeurBP(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 }
-
-// ajouterSens : valeur rangée selon l'étiquette « sens » de la requête.
-func ajouterSens(x *conso, e alertes.Echantillon) {
-	if e.Etiquettes.Get("sens") == "recu" {
-		x.Recu = e.Valeur
-	} else {
-		x.Envoye = e.Valeur
-	}
-}
 
 // joindreBP : « a · b » sans morceau vide.
 func joindreBP(morceaux ...string) string {
