@@ -22,8 +22,8 @@ func debitSimule(bps float64) func(int) float64 {
 }
 
 // parcBP : machines (dont un pont vmbr0 à ne pas compter), VM Proxmox,
-// appareils UniFi et conteneurs Docker simulés.
-func parcBP(t *testing.T, b *banc) {
+// appareils UniFi et conteneurs Docker simulés ; extra : séries en plus.
+func parcBP(t *testing.T, b *banc, extra ...serieTest) {
 	t.Helper()
 	net := func(nom, inst, dev string) []string {
 		return []string{"__name__", nom, "instance", inst, "device", dev}
@@ -59,7 +59,7 @@ func parcBP(t *testing.T, b *banc) {
 	for i := 1; i <= 6; i++ {
 		series = append(series, serieTest{net("node_network_receive_bytes_total", fmt.Sprintf("m%d", i), "eth0"), debitSimule(float64(i) * 1000)})
 	}
-	b.metriquesSimulees(t, series)
+	b.metriquesSimulees(t, append(series, extra...))
 	b.machinesApprouvees(t, "web1", "nas", "pve1", "ctrl-unifi", "vieux", "opnsense", "jellyfin")
 	if _, err := b.db.Exec(`UPDATE machines SET site = 'maison', env = 'prod' WHERE nom IN ('web1', 'pve1', 'ctrl-unifi', 'opnsense')`); err != nil {
 		t.Fatal(err)
