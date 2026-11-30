@@ -132,6 +132,18 @@ func TestBlocsServicesEtPaquets(t *testing.T) {
 	if !strings.Contains(corps, `data-onglets-panneaux="machine"`) {
 		t.Error("barre d'onglets absente")
 	}
+	// Retour du 30/11 : aucun onglet ne s'appelle « reseau » (« #reseau »
+	// est la rangée de courbes Réseau, visée par la page Bande passante ;
+	// l'onglet « Sondes et liens » est « #liens »).
+	gab, err := fichiers.ReadFile("gabarits/pages/machine.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range []string{corps, string(gab)} {
+		if strings.Contains(src, `data-onglet="reseau"`) || strings.Contains(src, `data-panneau-onglet="reseau"`) {
+			t.Error("onglet « reseau » : l'ancre #reseau ouvrirait l'onglet au lieu de la rangée Réseau")
+		}
+	}
 }
 
 // blocDetails : texte d'un <details> repérable par motif, jusqu'à sa fin.
