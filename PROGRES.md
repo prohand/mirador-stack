@@ -2261,7 +2261,11 @@ CPU monte doucement (4,86 % le 26/11, 5,00 % jusqu'au 29/11, 5,16 %) ; la
 plus grosse hausse est le ramasse-miettes : la mémoire propre dépasse
 souvent `GOMEMLIMIT` (200 Mio), et Go nettoie alors sans arrêt. Décision du 30/11 :
 `GOMEMLIMIT` à 230 Mio (SPEC § 145, suite) ; à remesurer sur le VPS après
-le changement.
+le changement. Mesure locale (`MESURE_COMPLETE=1 DUREE=3m`, 50 agents
+simulés) : 200 Mio → CPU 4,2 %, RSS max 182 Mo ; 230 Mio → CPU 4,3 %,
+RSS max 182 Mo. Aucun écart : en simulation le tas ne dépasse pas 132 Mo,
+le plafond n'est jamais atteint. Le gain ne se voit qu'avec les données
+du VPS.
 
 **DisqueLent** (même jour) : disques entiers seulement (SPEC § 145, suite).
 
