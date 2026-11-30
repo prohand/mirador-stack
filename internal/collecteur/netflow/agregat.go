@@ -318,7 +318,7 @@ func (a *Agregat) resume(nom string, f *fenetre) (protocole.TraficResume, bool) 
 	lan, p1 := top(f.lan, n, adresseAvant)
 	inter, p2 := top(f.internet, n, adresseAvant)
 	serv, p3 := top(f.services, n, serviceAvant)
-	a.LignesPerdues.Add(uint64(p1 + p2 + p3))
+	a.LignesPerdues.Add(uint64(p1 + p2 + p3)) // #nosec G115 -- nombres de lignes écartées, jamais négatifs
 	r.Lignes = make([]protocole.TraficLigne, 0, len(lan)+len(inter)+len(serv))
 	for _, l := range lan {
 		r.Lignes = append(r.Lignes, protocole.TraficLigne{Genre: protocole.TraficLAN, Cle: l.cle.String(), Recu: l.c.recu, Envoye: l.c.envoye})

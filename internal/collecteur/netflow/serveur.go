@@ -219,7 +219,7 @@ func (s *Serveur) recevoir(ip netip.Addr, p []byte, flux []Flux) []Flux {
 	}
 	flux, b, err := e.dec.Lire(p, maintenant, flux)
 	e.modeles.Store(int64(e.dec.Modeles()))
-	s.sansModele.Add(uint64(b.SansModele))
+	s.sansModele.Add(uint64(b.SansModele)) // #nosec G115 -- compteur de blocs du paquet, jamais négatif
 	if b.Incomplets > 0 {
 		s.agregat.Ignores[indiceIgnore(IgnoreIncomplet)].Add(uint64(b.Incomplets))
 	}
