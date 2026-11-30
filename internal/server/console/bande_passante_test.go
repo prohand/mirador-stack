@@ -90,10 +90,10 @@ func TestPageBandePassante(t *testing.T) {
 		`class="bp-cle recu"`, "barre proportionnelle au plus gros de la liste",
 		// Machines : vmbr0 et lo écartés (web1 reçoit 1 Mbit/s, pas 2 ni 82).
 		`<a href="/machines/web1">web1</a>`, "maison · prod", "1,0 Mbit/s", "10,0 Mbit/s",
-		`href="/tableaux/serveurs-linux?instance=nas&amp;periode=1h">Courbe ›</a>`,
+		`href="/machines/nas?periode=1h#reseau">Courbe ›</a>`,
 		"Voir tout (8)",
 		// VM : nom de l'invité, sinon « LXC 202 ».
-		`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202", `href="/tableaux/proxmox?node=pve1&amp;periode=1h"`,
+		`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202", `href="/tableaux/proxmox?node=pve1&amp;periode=1h#machines-virtuelles-et-conteneurs"`,
 		// UniFi : reçu = transmit (2 Mbit/s).
 		"iphone-lea", "Wi-Fi · ap-salon", "2,0 Mbit/s",
 		// Docker : lien vers la fiche, note pour la machine à l'agent ancien.
@@ -135,7 +135,7 @@ func TestPageBandePassante(t *testing.T) {
 		t.Error("mode volume : octets attendus")
 	}
 	// Lien « Courbe » : période des tableaux (pas la sous-requête « 24h:15m »).
-	if !strings.Contains(corps, `periode=24h">Courbe ›</a>`) || strings.Contains(corps, "15m") {
+	if !strings.Contains(corps, `periode=24h#reseau">Courbe ›</a>`) || strings.Contains(corps, "15m") {
 		t.Error("lien Courbe : période 24h attendue")
 	}
 	// Période inconnue : celle par défaut (24 h).

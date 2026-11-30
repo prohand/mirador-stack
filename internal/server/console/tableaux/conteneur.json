@@ -36,6 +36,27 @@
       ]
     },
     {
+      "titre": "Réseau",
+      "panneaux": [
+        {
+          "type": "courbe",
+          "titre": "Reçu",
+          "description": "Octets reçus par seconde, toutes les interfaces du conteneur (agent 0.6.37). Vide pour un conteneur en réseau « host » : son trafic est celui de la machine.",
+          "unite": "Bps",
+          "largeur": 6,
+          "requetes": [{"id": "A", "expr": "rate(node_docker_container_network_receive_bytes_total{instance=~\"$instance\", name=~\"$name\"}[$__rate_interval])", "legende": "{{name}}"}]
+        },
+        {
+          "type": "courbe",
+          "titre": "Envoyé",
+          "description": "Octets envoyés par seconde, toutes les interfaces du conteneur (agent 0.6.37).",
+          "unite": "Bps",
+          "largeur": 6,
+          "requetes": [{"id": "A", "expr": "rate(node_docker_container_network_transmit_bytes_total{instance=~\"$instance\", name=~\"$name\"}[$__rate_interval])", "legende": "{{name}}"}]
+        }
+      ]
+    },
+    {
       "titre": "Disponibilité",
       "panneaux": [
         {

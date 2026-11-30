@@ -2312,8 +2312,8 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
 **0.6.36** (29/11 au soir).
 
 **À installer par l'utilisateur (0.6.37)**
-- Serveur (Réglages › Mise à jour du serveur) ; dans son
-  `docker-compose.yml`, `GOMEMLIMIT: 230MiB` puis `docker compose up -d`.
+- Serveur (Réglages › Mise à jour du serveur). `GOMEMLIMIT: 230MiB`
+  déjà mis dans le compose du VPS (30/11, fait par l'utilisateur).
 - Agents (machine d'essai d'abord) : réseau par conteneur Docker.
 - Collecteur, **puis relancer son script d'installation** (port UDP 2055
   autorisé par systemd).
@@ -2339,6 +2339,17 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
 - Relecteur obligatoire sur l'environnement « signature » : **sans doute
   pas réglé** (la 0.6.37 n'a pas attendu d'approbation). À vérifier :
   Settings › Environments › signature › Required reviewers.
+
+**Corrigé le 30/11 au soir (retour de l'utilisateur)** : le lien
+« Courbe › » de la page Bande passante ouvrait la page générale de la
+machine (tableau Linux complet). Il ouvre maintenant la rangée de courbes
+**Réseau** de la machine (`/machines/<nom>?periode=…#reseau`) ; VM : rangée
+« Machines virtuelles et conteneurs » du tableau Proxmox ; UniFi : rangée
+« Trafic » ; conteneur : nouvelle rangée « Réseau » (reçu / envoyé) du
+tableau Conteneur. L'onglet « Sondes et liens » de la page machine
+s'appelait aussi `#reseau` : renommé `#liens` (sinon l'ancre ouvrait cet
+onglet au lieu des courbes ; même défaut avec le lien « Réseau » du
+sommaire de la page).
 
 **Restes proposés (prochaine version)**
 - Release : faire attendre la publication de l'image la création du tag

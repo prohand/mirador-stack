@@ -22,7 +22,7 @@
 {{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if .D.Collecteur}}<a href="#collecte" data-onglet="collecte">Collecte</a>{{end}}
 {{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches}}<a href="#vue" data-onglet="vue">{{if .D.Collecteur}}Machine{{else}}Vue d'ensemble{{end}}</a>{{end}}
 <a href="#activite" data-onglet="activite">Activité{{with .D.Taches}}{{if .NbProbleme}} <span class="pastille erreur" title="tâches planifiées en échec ou en retard">{{.NbProbleme}}</span>{{end}}{{end}}{{with .D.Services}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}{{with .D.Paquets}}{{if .NbSecurite}} <span class="pastille attention" title="paquets de sécurité">{{.NbSecurite}}</span>{{end}}{{end}}</a>
-{{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#reseau" data-onglet="reseau">Sondes et liens{{with .D.Sondes}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}</a>{{end}}
+{{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#liens" data-onglet="liens">Sondes et liens{{with .D.Sondes}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}</a>{{end}}
 <a href="#reglages" data-onglet="reglages">Réglages{{if .D.Agent}}{{if .D.Surv.NbAValider}} <span class="pastille attention">{{.D.Surv.NbAValider}}</span>{{end}}{{if .D.Modeles.Proposes}} <span class="pastille attention">{{.D.Modeles.Proposes}}</span>{{end}}{{end}}</a>
 </nav>
 {{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches}}<div class="panneau-onglet" data-panneau-onglet="vue">
@@ -218,7 +218,7 @@
 <div class="graphe" data-courbe="/donnees/volume-logs?periode={{.D.Periode}}&amp;instance={{.D.M.Nom}}"></div>
 <p><small><a href="/logs?host={{.D.M.Nom}}&amp;periode={{.D.Periode}}">Voir les logs de {{.D.M.Nom}}</a></small></p></section>
 </div>
-{{if or .D.Sondes .D.Element .D.RelevePar}}<div class="panneau-onglet" data-panneau-onglet="reseau">
+{{if or .D.Sondes .D.Element .D.RelevePar}}<div class="panneau-onglet" data-panneau-onglet="liens">
 {{with .D.Sondes}}<details class="carte section-surveillance" id="sondes" data-memoire-ouvert="sondes"><summary><h2>Sondes</h2>{{if .NbPings}} <span class="pastille ok">{{.NbPings}} ping{{if gt .NbPings 1}}s{{end}}</span>{{end}}{{if .Sondes}} <span class="pastille">{{len .Sondes}} {{accord (len .Sondes) "sonde(s)"}}</span>{{end}}{{if .Propositions}} <span class="pastille info">{{len .Propositions}} {{accord (len .Propositions) "port(s) ouvert(s)"}}</span>{{end}}</summary>
 <p class="sous">La machine vue du réseau : ping et services essayés depuis un collecteur de son site (ou depuis le serveur pour une adresse publique). Les ports ouverts sont trouvés par l'agent, qui essaie chacun une fois pour savoir s'il parle HTTPS, HTTP ou SSH. {{template "plus" "aide.md#sondes"}}</p>
 {{if .Sondes}}<div class="defile"><table data-cartes><thead><tr><th>Sonde</th><th>Cible</th><th>Depuis</th><th>Dernier essai</th>{{if $.Admin}}<th></th>{{end}}</tr></thead><tbody>
