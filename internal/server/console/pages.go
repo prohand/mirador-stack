@@ -1205,6 +1205,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#syslog"
 		ok, err = c.postSyslog(q, m, action)
+	case "netflow", "netflow_retirer", "exportateur_ajouter", "exportateur_retirer":
+		// NetFlow du collecteur (SPEC § 146), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#netflow"
+		ok, err = c.postNetFlow(q, m, action)
 	case "snmp", "snmp_retirer", "sondes", "unifi", "unifi_retirer", "sonde_ajouter", "sonde_retirer":
 		m, trouve := c.machine(q)
 		if !trouve || m.Type != "collecteur" {

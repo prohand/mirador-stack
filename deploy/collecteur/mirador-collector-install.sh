@@ -194,15 +194,20 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RemoveIPC=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-# Ports d'écoute (revue du 28/11, B15) : le collecteur n'écoute qu'en TCP
-# (syslog TLS), sur le port réglé dans l'interface, de 1024 à 65535 (même
-# borne que la vérification de la configuration). Toute autre écoute (UDP,
-# port < 1024) est refusée par le noyau.
+# Ports d'écoute (revue du 28/11, B15) : le collecteur écoute en TCP
+# (syslog TLS) sur le port réglé dans l'interface, de 1024 à 65535 (même
+# borne que la vérification de la configuration), et en UDP sur le seul
+# port 2055 (NetFlow, SPEC § 146 ; seul port accepté par la configuration).
+# Toute autre écoute (autre port UDP, port TCP < 1024) est refusée par le
+# noyau.
 # Pas de « SocketBindDeny=any » : « any » refuserait aussi le bind explicite
 # sur le port 0 (port choisi par le noyau) que fait la bibliothèque SNMP
 # (0.0.0.0:0 en UDP, vérifié avec strace) : le SNMP serait cassé. Les ports
 # 1 à 65535 en UDP sont refusés, le port 0 reste permis. Le ping (socket
-# ICMP) n'est pas concerné. systemd 249 ou plus (sinon ligne ignorée).
+# ICMP) n'est pas concerné. SocketBindAllow l'emporte sur SocketBindDeny :
+# udp:2055 seulement (IPv4 et IPv6), rien d'autre. systemd 249 ou plus
+# (sinon lignes ignorées).
+SocketBindAllow=udp:2055
 SocketBindDeny=udp:1-65535
 SocketBindDeny=tcp:1-1023
 SystemCallArchitectures=native

@@ -62,7 +62,11 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// Direct (SPEC § 97) : sa page « Machine » montre ses relevés chaque
 	// seconde, comme un agent (retour du 22/11 : « En ce moment n'est pas en
 	// direct sur le collecteur »). Même boucle que l'agent (distant.Lien).
-	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteDirect
+	// NetFlow (SPEC § 146) : clé « netflow » comprise ; l'interface ne la
+	// règle qu'aux collecteurs qui l'annoncent (un plus ancien refuserait
+	// toute sa configuration).
+	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteDirect +
+		"," + config.CapaciteNetFlow
 
 	fs := flag.NewFlagSet("mirador-collector", flag.ContinueOnError)
 	fs.SetOutput(erreurs)
@@ -149,8 +153,17 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	if sys != nil {
 		mesures, csr = append(mesures, sys), sys.CSR
 	}
+	// NetFlow (SPEC § 146) : bande passante par adresse vue par le pare-feu.
+	nf, err := collecteur.NouveauNetFlow(cfg, token, journal)
+	if err != nil {
+		journal.Error("netflow désactivé", "erreur", err)
+	}
+	if nf != nil {
+		mesures = append(mesures, nf)
+	}
 	a := agent.NouveauAvec(cfg, token, journal, agent.Options{Collecteurs: mesures, Job: collecteur.Job})
 	activerTampons(a, sys)
+	nf.PartagerRefus(a.RefusToken()) // même suivi du token refusé (A6)
 	// « Vérifier maintenant » (SPEC § 108) : essais demandés dans l'interface.
 	decl := &collecteur.Declencheurs{Journal: journal}
 	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée)
@@ -180,6 +193,13 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		}
 		close(sysFini)
 	}()
+	// NetFlow : écoute et envoi des résumés (file en mémoire seulement : la
+	// minute en cours et les résumés pas encore partis sont perdus à l'arrêt).
+	nfFini := make(chan struct{})
+	go func() {
+		nf.Tourner(ctx)
+		close(nfFini)
+	}()
 	// SNMP v3 et sondes de certificats (partie 5) : lots par équipement.
 	relevesFinis := make(chan struct{})
 	go func() {
@@ -189,6 +209,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	a.Tourner(ctx)
 	<-sysFini // dernier lot syslog mis en file
 	<-relevesFinis
+	<-nfFini
 
 	journal.Info("arrêt demandé, envoi des derniers lots")
 	// Syslog aussi (relecture du 21/11 : le dernier lot, et tout le retard

@@ -38,6 +38,9 @@ type Collecteur struct {
 	// Services : sondes HTTP, TCP, ping, DNS faites depuis le LAN (SPEC
 	// § 48), posées par le serveur (page Sondes), jamais saisies ici.
 	Services []essais.Sonde `json:"services,omitempty"`
+	// NetFlow : bande passante par adresse vue par le pare-feu (SPEC
+	// § 146). nil : désactivé (défaut).
+	NetFlow *NetFlow `json:"netflow,omitempty"`
 }
 
 // UniFi : contrôleur UniFi Network (UniFi OS ou logiciel), lu par son API en
@@ -393,6 +396,11 @@ func (c *Collecteur) Valider() error {
 	if err := validerSondes(c.Sondes, connus); err != nil {
 		return err
 	}
+	if c.NetFlow != nil {
+		if err := c.NetFlow.Valider(); err != nil {
+			return err
+		}
+	}
 	if len(c.Services) > essais.MaxSondes {
 		return fmt.Errorf("sondes de services : %d au plus", essais.MaxSondes)
 	}
@@ -428,6 +436,89 @@ func DefautCollecteur() Agent {
 	a.FichierActualiser = ""
 	a.DossierBin = "/var/lib/mirador-collector/bin"
 	return a
+}
+
+// NetFlow : réception NetFlow (v5, v9) du collecteur, pour la bande
+// passante par adresse vue par le pare-feu (SPEC § 146). Le pare-feu
+// (OPNsense) envoie en UDP un résumé de chaque connexion ; le collecteur
+// additionne les octets par minute et envoie au serveur les plus grosses
+// lignes. Seuls les exportateurs listés sont acceptés.
+type NetFlow struct {
+	// Ecoute : adresse IP PRIVÉE du collecteur et port PortNetFlow (ex.
+	// 192.168.1.10:2055) ; jamais 0.0.0.0 ni une adresse publique.
+	Ecoute string `json:"ecoute"`
+	// Exportateurs : adresse IP du pare-feu → équipement mirador.
+	Exportateurs []Exportateur `json:"exportateurs,omitempty"`
+}
+
+// Exportateur : équipement autorisé à envoyer du NetFlow.
+type Exportateur struct {
+	Adresse string `json:"adresse"` // adresse IP (une seule, pas de réseau)
+	Machine string `json:"machine"` // équipement mirador (ex. « fw »)
+}
+
+// Bornes du NetFlow.
+const (
+	// PortNetFlow : le seul port d'écoute permis. Le service systemd du
+	// collecteur refuse toute écoute UDP sauf celle-ci (SocketBindAllow,
+	// deploy/collecteur) : un autre port serait refusé par le noyau.
+	PortNetFlow = 2055
+	// MaxExportateurs : pare-feux par collecteur.
+	MaxExportateurs = 8
+	// CapaciteNetFlow : annoncée par un collecteur qui comprend la clé
+	// « netflow » (un plus ancien refuserait toute sa configuration :
+	// l'interface ne la règle qu'après l'avoir vue).
+	CapaciteNetFlow = "netflow"
+)
+
+// Valider : écoute privée sur PortNetFlow, exportateurs privés et nommés.
+// Les noms ne sont pas comparés aux équipements rattachés : un équipement
+// détaché ne doit pas faire refuser toute la configuration (le collecteur
+// ignore alors cet exportateur, voir collecteur.NouveauNetFlow).
+func (n *NetFlow) Valider() error {
+	hote, port, err := net.SplitHostPort(n.Ecoute)
+	if err != nil {
+		return errors.New("netflow : écoute « adresse:port » attendue (ex. 192.168.1.10:2055)")
+	}
+	a, err := netip.ParseAddr(hote)
+	if err != nil || !AdressePrivee(a) {
+		return errors.New("netflow : l'adresse d'écoute doit être une adresse IP privée du LAN (jamais 0.0.0.0 ni une adresse publique)")
+	}
+	if port != strconv.Itoa(PortNetFlow) {
+		return fmt.Errorf("netflow : port %d seulement (le seul que le service du collecteur peut ouvrir en UDP)", PortNetFlow)
+	}
+	if len(n.Exportateurs) > MaxExportateurs {
+		return fmt.Errorf("netflow : %d exportateurs au plus", MaxExportateurs)
+	}
+	vus := map[netip.Addr]bool{}
+	for _, e := range n.Exportateurs {
+		ip, err := LireExportateur(e.Adresse)
+		if err != nil {
+			return fmt.Errorf("netflow : exportateur %q : %w", e.Adresse, err)
+		}
+		if !reNomEquipement.MatchString(e.Machine) {
+			return fmt.Errorf("netflow : exportateur %s : nom d'équipement invalide", e.Adresse)
+		}
+		if vus[ip] {
+			return fmt.Errorf("netflow : exportateur %s en double", e.Adresse)
+		}
+		vus[ip] = true
+	}
+	return nil
+}
+
+// LireExportateur : adresse IP privée d'un exportateur (une seule adresse :
+// un pare-feu a une adresse fixe sur le LAN).
+func LireExportateur(v string) (netip.Addr, error) {
+	a, err := netip.ParseAddr(v)
+	if err != nil {
+		return netip.Addr{}, errors.New("adresse IP attendue (sans réseau)")
+	}
+	a = a.Unmap()
+	if !AdressePrivee(a) {
+		return netip.Addr{}, errors.New("adresse du LAN attendue")
+	}
+	return a, nil
 }
 
 // derniereAdresse : plus haute adresse du réseau p (déjà masqué).
