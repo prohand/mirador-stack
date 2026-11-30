@@ -26,15 +26,33 @@ const (
 
 func (l *Lien) boucleDirect(ctx context.Context) {
 	defer l.enDirect.Store(false)
-	relever := l.releveDirect
-	if relever == nil {
+	complet, reseau := l.releveDirect, l.releveReseau
+	if complet == nil || reseau == nil {
 		r := l.Direct
 		if r == nil {
 			r = direct.Nouveau()
 		}
-		relever = r.Relever
+		if complet == nil {
+			complet = r.Relever
+		}
+		if reseau == nil {
+			reseau = r.ReleverReseau
+		}
 	}
-	relever(time.Now()) // compteurs de départ : le premier envoi a déjà des débits
+	// Mode « réseau seulement » (page Bande passante, demande du 30/11) :
+	// seul /proc/net/dev est lu. Le serveur peut changer de mode à chaque
+	// réponse (une page de la machine s'ouvre : relevé complet). Au passage
+	// au relevé complet, la seconde en cours n'envoie que le réseau et sert
+	// de point de départ au CPU, aux disques et aux processus : sans lui, la
+	// première valeur serait 0 (ou une moyenne sur une longue durée).
+	pret := false // compteurs du relevé complet à jour (relevé complet à la seconde précédente)
+	maintenant := time.Now()
+	if l.directReseau.Load() {
+		reseau(maintenant) // compteurs de départ : le premier envoi a déjà des débits
+	} else {
+		complet(maintenant)
+		pret = true
+	}
 	debut := time.Now()
 	t := time.NewTicker(rythmeDirect)
 	defer t.Stop()
@@ -47,7 +65,19 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		corps, err := json.Marshal(relever(time.Now()))
+		maintenant = time.Now()
+		var d protocole.Direct
+		switch {
+		case l.directReseau.Load():
+			d, pret = reseau(maintenant), false
+		case !pret:
+			d = reseau(maintenant)
+			complet(maintenant) // point de départ, pas envoyé
+			pret = true
+		default:
+			d = complet(maintenant)
+		}
+		corps, err := json.Marshal(d)
 		if err != nil || len(corps) > protocole.TailleMaxDirect {
 			return
 		}
@@ -75,6 +105,7 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		}
 		echecs = 0
 		reste, err := strconv.Atoi(resp.Header.Get(protocole.EnteteDirect))
+		l.directReseau.Store(resp.Header.Get(protocole.EnteteDirectMode) == protocole.DirectModeReseau)
 		if err != nil || reste <= 0 {
 			l.Journal.Debug("direct : fin")
 			return

@@ -308,6 +308,7 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 	if f.opt.Direct != nil {
 		if reste := f.opt.Direct.Reste(m.ID); reste > 0 {
 			w.Header().Set(protocole.EnteteDirect, strconv.Itoa(reste))
+			ecrireModeDirect(w, f.opt.Direct, m.ID)
 		}
 	}
 	if actu > 0 {

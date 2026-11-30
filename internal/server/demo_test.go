@@ -339,13 +339,33 @@ func TestDemoInterface(t *testing.T) {
 	// Direct (SPEC § 97) : pve1 sait faire le direct ; tant qu'une page la
 	// regarde, la démo envoie un relevé par seconde, comme le ferait l'agent.
 	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'surveillance,elements,proxmox,checks,reessai,direct,verifier' WHERE nom = 'pve1'`)
+	// Bande passante en direct (30/11) : les autres machines aussi (sauf
+	// nas-backup : « agent à mettre à jour »), relevé « réseau seulement »
+	// quand seule la page Bande passante regarde.
+	_, _ = s.db.Exec(`UPDATE machines SET capacites = capacites || ',direct' WHERE nom IN ('srv-test', 'vps-web', 'vm-docker') OR nom LIKE 'srv-%'`)
 	var idPve1 int64
 	_ = s.db.QueryRow(`SELECT id FROM machines WHERE nom = 'pve1'`).Scan(&idPve1)
+	autresDirect := map[int64]float64{}
+	if rows, err := s.db.Query(`SELECT id FROM machines WHERE capacites LIKE '%direct%' AND nom != 'pve1'`); err == nil {
+		for i := 1.0; rows.Next(); i++ {
+			var id int64
+			_ = rows.Scan(&id)
+			autresDirect[id] = i
+		}
+		rows.Close()
+	}
 	go func() {
 		t := time.NewTicker(time.Second)
 		defer t.Stop()
 		for k := 0; ; k++ {
 			<-t.C
+			for id, i := range autresDirect {
+				if s.direct.Reste(id) > 0 {
+					f := float64(k) + 7*i
+					s.direct.Recevoir(id, protocole.Direct{T: time.Now().UnixMilli(), Reseau: true,
+						NetRecu: (6 + 5*math.Sin(f/(3+i))) * 1e6 / i, NetEnvoye: (1.5 + math.Sin(f/5)) * 1e6 / i})
+				}
+			}
 			if s.direct.Reste(idPve1) == 0 {
 				continue
 			}
