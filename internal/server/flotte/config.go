@@ -210,6 +210,14 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 				return nil, "", err
 			}
 		}
+		// Collecteur d'avant le NetFlow (0.6.37, SPEC § 146) : il refuserait
+		// la clé collecteur.netflow, donc toute sa configuration (retour à
+		// une version précédente). On la lui retire ; le reste est appliqué.
+		if m.Type == "collecteur" && !ACapacite(capacitesDe(r), config.CapaciteNetFlow) {
+			if doc, etag, err = retirerCleCollecteur(doc, etag, "netflow"); err != nil {
+				return nil, "", err
+			}
+		}
 		// Collecteur : mots de passe SNMP déchiffrés pour lui seul, à
 		// l'envoi (ils restent chiffrés en base ; même ETag).
 		if m.Type == "collecteur" {

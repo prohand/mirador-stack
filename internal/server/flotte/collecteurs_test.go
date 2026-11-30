@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/certsyslog"
@@ -266,5 +267,51 @@ func TestNomsReservesEtReleves(t *testing.T) {
 	r, err := RelevesParCollecteur(ctx, b.db)
 	if err != nil || len(r) != 1 || r["synology"] != "collecteur-lan" {
 		t.Fatalf("relevés : %v, %v", r, err)
+	}
+}
+
+// Retour à un collecteur d'avant le NetFlow (0.6.37) : la clé netflow lui
+// est retirée (sinon il refuserait toute sa configuration) ; le reste est
+// envoyé. Un collecteur qui annonce « netflow » la reçoit. Sans clé
+// netflow, l'ETag ne change pas.
+func TestNetFlowAncienCollecteur(t *testing.T) {
+	b := nouveauBanc(t)
+	tokC, _ := TokenManuel(ctx, b.db, "collecteur-lan", "admin", t0)
+	_, _ = b.db.Exec(`UPDATE machines SET type = 'collecteur' WHERE nom = 'collecteur-lan'`)
+	b.f.opt.Ingestion.Auth().Oublier()
+	idC, _ := IDMachine(ctx, b.db, "collecteur-lan")
+	_ = CreerEquipement(ctx, b.db, "fw", idC, "admin", t0)
+	porte := func(doc string) string {
+		t.Helper()
+		if err := DefinirConfig(ctx, b.db, "machine:"+itoa(idC), []byte(doc), "admin", t0); err != nil {
+			t.Fatal(err)
+		}
+		_, etag, _ := ConfigMachine(ctx, b.db, idC)
+		return etag
+	}
+	lire := func(capacites string) (string, string) {
+		t.Helper()
+		w := b.requete(http.MethodGet, protocole.CheminConfig, tokC, nil, "", protocole.EnteteCapacites, capacites)
+		if w.Code != http.StatusOK {
+			t.Fatalf("configuration : %d %s", w.Code, w.Body)
+		}
+		return w.Body.String(), w.Header().Get("ETag")
+	}
+	ancien := protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes
+	// Sans NetFlow réglé : même document et même ETag pour un ancien collecteur.
+	etag := porte(`{"collecteur":{"syslog":{"ecoute":"192.168.1.30:6514","nom_certificat":"syslog.lan.exemple.org"}}}`)
+	if corps, e := lire(ancien); e != etag || !strings.Contains(corps, `"syslog"`) {
+		t.Errorf("sans netflow : ETag %q (attendu %q), %s", e, etag, corps)
+	}
+	// NetFlow réglé.
+	etag = porte(`{"collecteur":{"syslog":{"ecoute":"192.168.1.30:6514","nom_certificat":"syslog.lan.exemple.org"},` +
+		`"netflow":{"ecoute":"192.168.1.30:2055","exportateurs":[{"adresse":"192.168.1.1","machine":"fw"}]}}}`)
+	corps, e := lire(ancien)
+	if strings.Contains(corps, `"netflow"`) || !strings.Contains(corps, `"syslog"`) || e == etag || e == "" {
+		t.Errorf("ancien collecteur : clé netflow envoyée ou reste perdu (ETag %q) : %s", e, corps)
+	}
+	corps, e = lire(ancien + "," + config.CapaciteNetFlow)
+	if !strings.Contains(corps, `"netflow"`) || e != etag {
+		t.Errorf("collecteur récent : netflow absent ou ETag changé : %s", corps)
 	}
 }
