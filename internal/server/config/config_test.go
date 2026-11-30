@@ -107,11 +107,11 @@ func TestMajServeurDossiers(t *testing.T) {
 
 // Taille du parc (SPEC § 141) : homelab inchangé, grand parc proportionné.
 func TestDimensions(t *testing.T) {
-	if d := DimensionsPour(13); d.Series != 40_000 || d.Memoire != 200<<20 {
+	if d := DimensionsPour(13); d.Series != 40_000 || d.Memoire != 230<<20 {
 		t.Errorf("13 machines : plafonds de toujours, %+v", d)
 	}
 	d := DimensionsPour(40)
-	if d.Series != 48_000 || d.Memoire != 220<<20 || d.Places != 4 || d.Legeres != 16 || d.Telechargements != 2 || d.RequetesIP != 50 {
+	if d.Series != 48_000 || d.Memoire != 230<<20 || d.Places != 4 || d.Legeres != 16 || d.Telechargements != 2 || d.RequetesIP != 50 {
 		t.Errorf("40 machines : %+v", d)
 	}
 	if d := DimensionsPour(0); d.Machines != TailleParcDefaut {

@@ -35,6 +35,7 @@ var libellesRegles = map[string]string{
 	"DisqueLent":                           "Disque lent",
 	"ConntrackPresquePlein":                "Table des connexions presque pleine",
 	"DescripteursPresqueEpuises":           "Fichiers ouverts presque épuisés",
+	"ConteneurTresBavard":                  "Conteneur très bavard (réseau)",
 	"PointsEcartes":                        "Mesures écartées par le serveur",
 	"SauvegardeTropAncienne":               "Sauvegarde trop ancienne",
 	"ProxmoxInviteCpuSature":               "Proxmox : CPU d'un invité saturé",

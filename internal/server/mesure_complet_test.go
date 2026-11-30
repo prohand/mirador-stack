@@ -37,7 +37,7 @@ import (
 // reçoit la charge visée (50 agents × ~640 séries / 30 s + logs du parc)
 // PENDANT qu'un navigateur se sert de l'interface (vue d'ensemble rafraîchie,
 // tableaux et leurs courbes, aide aux requêtes PromQL). Réglages mémoire de
-// la production : GOMEMLIMIT 200 Mio, GOGC 50. Objectif : RSS < 256 Mio.
+// la production : GOMEMLIMIT 230 Mio, GOGC 50. Objectif : RSS < 256 Mio.
 //
 //	MESURE_COMPLETE=1 DUREE=5m go test ./internal/server -run TestMesureComplete -v -timeout 30m
 func TestMesureComplete(t *testing.T) {
@@ -48,7 +48,7 @@ func TestMesureComplete(t *testing.T) {
 	if duree == 0 {
 		duree = 5 * time.Minute
 	}
-	debug.SetMemoryLimit(200 << 20)
+	debug.SetMemoryLimit(230 << 20)
 	debug.SetGCPercent(50)
 
 	dir := t.TempDir()

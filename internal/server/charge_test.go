@@ -29,7 +29,7 @@ import (
 )
 
 // TestChargeServeur : test de charge de l'étape 3 (partie 7). Le vrai binaire
-// du serveur tourne dans son propre processus, avec GOMEMLIMIT=200MiB comme
+// du serveur tourne dans son propre processus, avec GOMEMLIMIT=230MiB comme
 // dans le conteneur ; 50 agents simulés lui parlent en HTTP comme de vrais
 // agents (métriques toutes les 30 s, logs, battements, configuration). La
 // RAM, le CPU et les écritures du serveur sont lus dans /proc/<pid>.
@@ -65,7 +65,7 @@ func TestChargeServeur(t *testing.T) {
 	ctx, annuler := context.WithCancel(context.Background())
 	defer annuler()
 	srv := exec.CommandContext(ctx, binaire, "-config", conf) // #nosec G204 -- test
-	srv.Env = []string{"GOMEMLIMIT=200MiB", "PATH=/usr/bin:/bin"}
+	srv.Env = []string{"GOMEMLIMIT=230MiB", "PATH=/usr/bin:/bin"}
 	if g := os.Getenv("GOGC_SERVEUR"); g != "" { // essai de réglage du ramasse-miettes
 		srv.Env = append(srv.Env, "GOGC="+g)
 	}

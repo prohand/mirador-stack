@@ -25,14 +25,15 @@ une trentaine de machines, ce sont les plafonds de toujours.
 
 | Machines | Séries au plus | Mémoire visée (GOMEMLIMIT) | Requêtes décodées / petites / binaires | Tampons de logs |
 |---|---|---|---|---|
-| jusqu'à 33 | 40 000 | 200 Mio | 4 / 16 / 2 | 1 |
+| jusqu'à 33 | 40 000 | 230 Mio | 4 / 16 / 2 | 1 |
 | 50 | 60 000 | 255 Mio | 4 / 16 / 2 | 1 |
 | 200 | 240 000 | 780 Mio | 4 / 20 / 2 | 5 |
 | 500 | 600 000 | 1,8 Gio | 10 / 50 / 2 | 11 |
 | 1 500 | 1 800 000 | 5,2 Gio | 30 / 150 / 5 | 32 |
 
 - Mémoire du conteneur : **1,5 fois** la mémoire visée (limite dure de
-  Docker, `mem_limit` du compose), soit 300 Mio pour un petit parc, ~380 Mio
+  Docker, `mem_limit` du compose), soit ~345 Mio conseillés pour un petit parc (300 Mio suffisent : alerte
+  seulement sous 1,25 fois la mémoire visée), ~380 Mio
   pour 50 machines, ~8 Go
   pour 1 500. Si `GOMEMLIMIT` est donné au conteneur, mirador le garde.
 - Disque (estimation, à vérifier par la mesure) : ~73 Mo par machine avec
