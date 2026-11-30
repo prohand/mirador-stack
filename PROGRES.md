@@ -2295,6 +2295,22 @@ décodeur NetFlow 60 s.
 - Vérifier le sens UniFi : « Reçu » d'un appareil = colonne « Download »
   de l'interface UniFi.
 
+## Bande passante en direct et période 15 min (30/11 au soir, SPEC § 147)
+
+| Mesure | Résultat |
+|---|---|
+| Relevé direct de l'agent, complet (81 processus) | ~700 µs, 106 Ko, 854 allocations |
+| Relevé direct de l'agent, réseau seulement | ~20 µs, 8 Ko, 21 allocations (~35 fois moins) |
+| Serveur, une seconde de direct pour 10 machines | ~43 µs, 3,8 Ko (~0,004 % d'un cœur, hors HTTP/TLS) |
+| Mémoire du direct, 10 machines × 5 min | ~614 Ko |
+| Message SSE, 10 machines | 345 o par seconde ; ~22 Ko à l'ouverture (60 s d'historique) |
+| Période 15 min | 7 requêtes toutes les 30 s, page visible seulement |
+
+Vérifié dans Chrome sans tête sur la démo : clair, sombre, 390 px, Pause,
+épingle dans l'adresse, rechargement 15 min. **À vérifier par
+l'utilisateur** : rendu sur ses machines ; type déduit (« autre » si la
+fiche n'a pas de type).
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
