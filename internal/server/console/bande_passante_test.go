@@ -135,7 +135,7 @@ func TestPageBandePassante(t *testing.T) {
 		t.Error("mode volume : octets attendus")
 	}
 	// Lien « Courbe » : période des tableaux (pas la sous-requête « 24h:15m »).
-	if !strings.Contains(corps, `periode=24h#reseau">Courbe ›</a>`) || strings.Contains(corps, "15m") {
+	if !strings.Contains(corps, `periode=24h#reseau">Courbe ›</a>`) || strings.Contains(corps, "24h:15m") { // « 15min » est une période désormais : seule la sous-requête est cherchée
 		t.Error("lien Courbe : période 24h attendue")
 	}
 	// Période inconnue : celle par défaut (24 h).
