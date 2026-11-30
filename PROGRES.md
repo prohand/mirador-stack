@@ -2311,6 +2311,19 @@ Vérifié dans Chrome sans tête sur la démo : clair, sombre, 390 px, Pause,
 l'utilisateur** : rendu sur ses machines ; type déduit (« autre » si la
 fiche n'a pas de type).
 
+## Bande passante : précalcul par heure (30/11 au soir, SPEC § 147 suite)
+
+| Page (`MESURE_GRAND=1500`, 7 j de relevés) | Avant | Après |
+|---|---|---|
+| 24 h, 1re ouverture | 4,01 s | **0,39 s** |
+| 7 j, 1re ouverture | 2,27 s | **0,24 s** |
+| 1 h (inchangée) | 0,21 s | 0,36 s (bruit) |
+| Ouvertures suivantes | < 0,08 s | < 0,06 s |
+
+Coût : ~0,2 s de CPU par heure à 1 500 machines ; ~6 Mo de mémoire à 1 500
+machines (quelques centaines de Ko pour le parc actuel) ; remplissage de
+7 jours au démarrage ~1 min 50 s, en fond.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
