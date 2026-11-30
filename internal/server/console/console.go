@@ -155,6 +155,8 @@ type Console struct {
 	resumesTab         cacheResumes     // cartes de la liste des tableaux (maquette du 26/11)
 	chaleur            cacheChaleur     // carte de chaleur du parc sur 24 h (SPEC § 31)
 	cacheBP            cacheBP          // page « Bande passante » (60 s par période)
+	heuresBP           heuresBP         // Bande passante : volumes précalculés par heure (7 j)
+	lecteurBP          *alertes.Lecteur // lecteur du précalcul (ses propres places)
 }
 
 type compteCache struct {
@@ -182,10 +184,14 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	if opt.Metriques != nil {
 		// La base brute ou agrégée est choisie selon la période demandée.
 		// Historique des machines renommées rattaché au nouveau nom (lecture).
-		c.lecteur = alertes.NouveauLecteur(avecNomsAnciens(storage.QueryableFunc(func(mint, maxt int64) (storage.Querier, error) {
+		donnees := avecNomsAnciens(storage.QueryableFunc(func(mint, maxt int64) (storage.Querier, error) {
 			q, _, err := opt.Metriques.Interroger(mint, maxt)
 			return q, err
-		}), c.anciensNoms), opt.Journal)
+		}), c.anciensNoms)
+		c.lecteur = alertes.NouveauLecteur(donnees, opt.Journal)
+		// Précalcul de la page Bande passante : mêmes données, ses propres
+		// places (le remplissage ne retarde pas les pages).
+		c.lecteurBP = alertes.NouveauLecteur(donnees, opt.Journal)
 	}
 	c.lireNomsAnciens(ctx)
 	s, err := LireSecurite(ctx, opt.DB)
