@@ -62,3 +62,44 @@ func TestPurgerTables(t *testing.T) {
 		t.Error("durée nulle : rien ne doit partir")
 	}
 }
+
+// Bande passante par adresse (demande du 30/11) : détail par minute gardé
+// 26 h, agrégats par heure 30 jours, quels que soient les réglages.
+func TestPurgerTrafic(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := base.Ouvrir(filepath.Join(dir, "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := base.Migrer(ctx, db, dir); err != nil {
+		t.Fatal(err)
+	}
+	m := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	if _, err := db.Exec(`INSERT INTO machines(id, nom, statut, cree_le) VALUES (1, 'opnsense', 'approuvee', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []time.Duration{time.Hour, 25 * time.Hour, 27 * time.Hour, 3 * 24 * time.Hour} {
+		ts := m.Add(-d).Truncate(time.Minute).Unix()
+		if _, err := db.Exec(`INSERT INTO trafic_minute(machine_id, debut, genre, cle, recu, envoye) VALUES (1, ?, 0, '192.168.1.2', 1, 1)`, ts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, d := range []time.Duration{time.Hour, 29 * 24 * time.Hour, 31 * 24 * time.Hour, 90 * 24 * time.Hour} {
+		ts := m.Add(-d).Truncate(time.Hour).Unix()
+		if _, err := db.Exec(`INSERT INTO trafic_heure(machine_id, heure, genre, cle, recu, envoye) VALUES (1, ?, 0, '192.168.1.2', 1, 1)`, ts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := purgerTables(ctx, db, m, 180*24*time.Hour, 30*24*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var minutes, heures int
+	_ = db.QueryRow(`SELECT count(*) FROM trafic_minute`).Scan(&minutes)
+	_ = db.QueryRow(`SELECT count(*) FROM trafic_heure`).Scan(&heures)
+	if n != 4 || minutes != 2 || heures != 2 {
+		t.Errorf("%d lignes retirées ; restent %d minutes (2 attendues), %d heures (2 attendues)", n, minutes, heures)
+	}
+}

@@ -81,6 +81,16 @@ func TestMesureGrandParc(t *testing.T) {
 		mk("node_network_receive_bytes_total", func(k int) float64 { return float64(k) * 1e6 }, "device", "eth0")
 		mk("node_network_transmit_bytes_total", func(k int) float64 { return float64(k) * 1e5 }, "device", "eth0")
 		mk("up", func(int) float64 { return 1 })
+		// Page Bande passante (30/11) : un conteneur par machine avec son
+		// réseau (agent 0.6.37) ; une VM sur une machine sur dix.
+		mk("node_docker_container_running", func(int) float64 { return 1 }, "name", "app", "project", "site")
+		mk("node_docker_container_network_receive_bytes_total", func(k int) float64 { return float64(k) * 3e5 }, "name", "app", "project", "site")
+		mk("node_docker_container_network_transmit_bytes_total", func(k int) float64 { return float64(k) * 2e5 }, "name", "app", "project", "site")
+		if m%10 == 0 {
+			mk("mirador_pve_invite_reseau_recus_octets_total", func(k int) float64 { return float64(k) * 4e5 }, "id", "101", "type", "qemu")
+			mk("mirador_pve_invite_reseau_envoyes_octets_total", func(k int) float64 { return float64(k) * 1e5 }, "id", "101", "type", "qemu")
+			mk("mirador_pve_invite_info", func(int) float64 { return 1 }, "id", "101", "type", "qemu", "nom", "vm-"+nom, "noeud", nom)
+		}
 		if err := s.met.Ecrire(ctx, lot); err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +118,7 @@ func TestMesureGrandParc(t *testing.T) {
 		cpu := time.Duration(ru1.Utime.Nano() + ru1.Stime.Nano() - ru0.Utime.Nano() - ru0.Stime.Nano())
 		t.Logf("FOND : %v de CPU en %v = %.2f %% d'un cœur", cpu.Round(time.Millisecond), a, 100*cpu.Seconds()/a.Seconds())
 	}
-	pages := strings.Fields(envOu("MESURE_PAGES", "/ /fragments/accueil /machines /machines?vue=liste /machines/vm-0007 /conteneurs /sondes /sante-mirador /taches /applications /elements /mises-a-jour /tableaux /tableaux/serveurs-linux /alertes /fragments/alertes /regles /logs?periode=24h /flux-bloques /mur /disponibilite /coupures /evenements /incidents /comparaison /reglages /reglages/conservation"))
+	pages := strings.Fields(envOu("MESURE_PAGES", "/ /fragments/accueil /machines /machines?vue=liste /machines/vm-0007 /conteneurs /sondes /sante-mirador /taches /applications /elements /mises-a-jour /tableaux /tableaux/serveurs-linux /alertes /fragments/alertes /regles /logs?periode=24h /flux-bloques /bande-passante /bande-passante?periode=7j /bande-passante?vue=adresses /mur /disponibilite /coupures /evenements /incidents /comparaison /reglages /reglages/conservation"))
 	tours, _ := strconv.Atoi(envOu("MESURE_TOURS", "5"))
 	durees := map[string][]time.Duration{}
 	premier := map[string]time.Duration{}

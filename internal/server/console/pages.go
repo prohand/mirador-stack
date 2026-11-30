@@ -83,6 +83,7 @@ func (c *Console) routesPages() {
 	c.routesAlertes()
 	c.routesLogs()
 	c.routesFlux()
+	c.routesBandePassante() // demande du 30/11
 	c.routesModeles()
 	c.routesModelesPerso()
 	c.routesTheme()
@@ -1832,6 +1833,7 @@ func (c *Console) donneesAller(q *req) {
 		{"Vue d'ensemble", "Page", "/"}, {"Machines", "Page", "/machines"}, {"Conteneurs", "Page", "/conteneurs"},
 		{"Alertes", "Page", "/alertes"},
 		{"Silences et maintenances", "Page", "/sourdine"}, {"Envois", "Page", "/envois"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/flux-bloques"},
+		{"Bande passante", "Page", "/bande-passante"},
 		{"Tableaux", "Page", "/tableaux"}, {"Règles", "Page", "/regles"}, {"Mon compte", "Page", "/compte"},
 		{"Sondes", "Page", "/sondes"}, {"Tâches planifiées", "Page", "/taches"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/elements"},
 		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/evenements"}, {"Disponibilité", "Page", "/disponibilite"},
