@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/direct"
 )
 
 // Configuration en temps réel (demande du 12/11, SPEC § 22). L'agent
@@ -166,5 +167,15 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 	}
 	d.T = f.opt.Maintenant().UnixMilli() // heure du serveur : les courbes ne dépendent pas de l'horloge de l'agent
 	w.Header().Set(protocole.EnteteDirect, strconv.Itoa(f.opt.Direct.Recevoir(m.ID, d)))
+	ecrireModeDirect(w, f.opt.Direct, m.ID)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ecrireModeDirect : « réseau seulement » quand seule la page Bande passante
+// regarde la machine (demande du 30/11) ; sinon rien (relevé complet, comme
+// avant). Un ancien agent ignore l'en-tête : son relevé complet est accepté.
+func ecrireModeDirect(w http.ResponseWriter, h *direct.Hub, machine int64) {
+	if h.Reseau(machine) {
+		w.Header().Set(protocole.EnteteDirectMode, protocole.DirectModeReseau)
+	}
 }

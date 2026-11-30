@@ -96,3 +96,69 @@ func TestHubRendRelevesApresDirect(t *testing.T) {
 		t.Errorf("après 30 min : machine %v, relevés gardés %v", e != nil, e != nil && e.points != nil)
 	}
 }
+
+// Page Bande passante en direct (demande du 30/11) : une place pour 20
+// machines au plus, « réseau seulement » tant qu'aucune page de machine ne
+// regarde (le relevé complet gagne), relevés partiels jamais envoyés à une
+// page de machine ni dans son historique.
+func TestHubReseau(t *testing.T) {
+	h := Nouveau()
+	if _, ok := h.AbonnerReseau(nil); ok {
+		t.Error("liste vide acceptée")
+	}
+	trop := make([]int64, MaxMachinesReseau+1)
+	for i := range trop {
+		trop[i] = int64(i + 1)
+	}
+	if _, ok := h.AbonnerReseau(trop); ok {
+		t.Error("21 machines acceptées")
+	}
+	a, ok := h.AbonnerReseau([]int64{1, 2, 2})
+	if !ok || h.NbAbonnes() != 1 || h.Reste(1) == 0 || h.Reste(2) == 0 || h.Reste(3) != 0 {
+		t.Fatalf("abonnement : %v, %d page(s)", ok, h.NbAbonnes())
+	}
+	if !h.Reseau(1) || !h.Reseau(2) || h.Reseau(3) {
+		t.Error("réseau seulement attendu pour 1 et 2")
+	}
+	// Relevé partiel : gardé, lu par Dernier et Historique.
+	h.Recevoir(1, protocole.Direct{T: 10, NetRecu: 100, NetEnvoye: 5, Reseau: true})
+	if d, ok := h.Dernier(1); !ok || d.NetRecu != 100 {
+		t.Errorf("dernier : %+v", d)
+	}
+	if hs := h.Historique(1, 0); len(hs) != 1 || hs[0] != [3]float64{10, 100, 5} {
+		t.Errorf("historique : %v", hs)
+	}
+	if hs := h.Historique(1, 10); len(hs) != 0 {
+		t.Errorf("historique après 10 : %v", hs)
+	}
+	// Une page de la machine 1 s'ouvre : relevé complet ; l'historique ne
+	// lui donne pas le relevé partiel.
+	p, avant, _ := h.Abonner(1)
+	if h.Reseau(1) || !h.Reseau(2) || len(avant) != 0 || h.NbAbonnes() != 2 {
+		t.Errorf("page de machine : réseau %v, %d relevés, %d pages", h.Reseau(1), len(avant), h.NbAbonnes())
+	}
+	h.Recevoir(1, protocole.Direct{T: 11, NetRecu: 1, Reseau: true})
+	h.Recevoir(1, protocole.Direct{T: 12, CPU: 9})
+	if d := <-p.C; d.CPU != 9 || len(p.C) != 0 {
+		t.Errorf("page de machine : %+v (relevé complet seulement)", d)
+	}
+	h.Desabonner(p)
+	if !h.Reseau(1) {
+		t.Error("page de machine fermée : réseau seulement attendu")
+	}
+	h.Desabonner(a)
+	h.Desabonner(a)
+	if h.NbAbonnes() != 0 || h.Reseau(1) {
+		t.Errorf("après départ : %d pages", h.NbAbonnes())
+	}
+	// La page Bande passante compte pour une page parmi les 50.
+	for i := 0; i < MaxAbonnes-1; i++ {
+		h.Abonner(int64(100 + i))
+	}
+	if _, ok := h.AbonnerReseau([]int64{1}); !ok {
+		t.Error("50e page refusée")
+	}
+	if _, ok := h.AbonnerReseau([]int64{1}); ok {
+		t.Error("51e page acceptée")
+	}
+}

@@ -105,3 +105,58 @@ func BenchmarkRelever(b *testing.B) {
 		r.Relever(t)
 	}
 }
+
+// Coût d'un relevé « réseau seulement » (page Bande passante en direct),
+// à comparer à BenchmarkRelever.
+func BenchmarkReleverReseau(b *testing.B) {
+	r := Nouveau()
+	t := time.Now()
+	r.ReleverReseau(t)
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		t = t.Add(time.Second)
+		r.ReleverReseau(t)
+	}
+}
+
+// Relevé « réseau seulement » (page Bande passante, demande du 30/11) :
+// seulement /proc/net/dev ; aucun processus lu, ni CPU, ni mémoire, ni
+// disques. Le relevé complet suivant repart de ses propres compteurs.
+func TestReleverReseau(t *testing.T) {
+	dir := t.TempDir()
+	proc, sys := filepath.Join(dir, "proc"), filepath.Join(dir, "sys")
+	ecrire := func(chemin, contenu string) {
+		_ = os.MkdirAll(filepath.Dir(chemin), 0o755)
+		if err := os.WriteFile(chemin, []byte(contenu), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.MkdirAll(filepath.Join(sys, "class/net/eno1/device"), 0o755)
+	net := func(rx, tx string) {
+		ecrire(filepath.Join(proc, "net/dev"), "Inter-|   Receive\n face |bytes\n  eno1: "+rx+" 0 0 0 0 0 0 0 "+tx+" 0 0 0 0 0 0 0\n vmbr0: 9 0 0 0 0 0 0 0 9 0 0 0 0 0 0 0\n")
+	}
+	ecrire(filepath.Join(proc, "stat"), "cpu  1000 0 0 9000 0 0 0 0 0 0\ncpu0 1 0 0 1\n")
+	ecrire(filepath.Join(proc, "meminfo"), "MemTotal:       32000000 kB\nMemAvailable:   12000000 kB\n")
+	ecrire(filepath.Join(proc, "2210/stat"), "2210 (kvm) S 1 1 1 0 -1 0 0 0 0 0 100 0 0 0 20 0 1 0 100 1000 2048\n")
+	r := &Releveur{Proc: proc, Sys: sys, Passwd: filepath.Join(dir, "passwd")}
+	t0 := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	net("1000", "500")
+	if d := r.ReleverReseau(t0); !d.Reseau || d.NetRecu != 0 || d.T != t0.UnixMilli() {
+		t.Fatalf("premier relevé : %+v", d)
+	}
+	net("2001000", "1000500")
+	d := r.ReleverReseau(t0.Add(time.Second))
+	if d.NetRecu != 2000000 || d.NetEnvoye != 1000000 || d.CPU != 0 || d.MemTotale != 0 || d.Coeurs != 0 || d.Processus != nil {
+		t.Errorf("réseau seulement : %+v", d)
+	}
+	if len(r.ticksProc) != 0 || r.utilisat != nil {
+		t.Error("les processus ont été lus")
+	}
+	// Relevé complet ensuite : le réseau suit (une seconde de plus), les
+	// processus démarrent (premier relevé complet : pas encore de CPU).
+	net("3001000", "1000500")
+	d = r.Relever(t0.Add(2 * time.Second))
+	if d.Reseau || d.NetRecu != 1000000 || d.MemTotale != 32000000*1024 || len(d.Processus) != 1 || d.CPU != 0 {
+		t.Errorf("complet après réseau : %+v", d)
+	}
+}

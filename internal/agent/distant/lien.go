@@ -92,6 +92,12 @@ type Lien struct {
 	sansEvenements atomic.Bool
 	// releveDirect : relevé en direct (remplacé dans les tests ; nil = /proc).
 	releveDirect func(time.Time) protocole.Direct
+	// releveReseau : relevé « réseau seulement » (remplacé dans les tests ;
+	// nil = /proc/net/dev).
+	releveReseau func(time.Time) protocole.Direct
+	// directReseau : le serveur ne demande que le réseau (page Bande
+	// passante) ; mis à jour par chaque réponse du serveur.
+	directReseau atomic.Bool
 	// Direct : releveur du direct (mirador-collector : processus lus chez son
 	// compagnon) ; nil : direct.Nouveau().
 	Direct *direct.Releveur
@@ -375,6 +381,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 			premiere = false
 			// Une page regarde la machine (SPEC § 97) : relevés en direct.
 			if r.Direct > 0 && !l.enDirect.Load() {
+				l.directReseau.Store(r.DirectReseau)
 				l.enDirect.Store(true)
 				go l.boucleDirect(ctx)
 			}
