@@ -2244,11 +2244,23 @@ sans doute une requête de l'interface ; le CPU « max » de `docker stats`
 (94 %) est un instantané d'une seconde, pas une moyenne. Temps de calcul
 (Santé de mirador, 0.6.36, juste après le redémarrage) : 4,3 % au total,
 dont ramasse-miettes 1,2 % (0,8 % le 26/11), règles 0,8 %, logs 0,4 %,
-mesures 0,3 %, fond 0,2 %, interface 0,1 %. Mesure de 24 h avec la
-mémoire propre (`anon`) lancée le 29/11 à 19 h 18, **arrêtée par
-l'utilisateur le 30/11** avant la fin : à relancer plus tard si besoin.
-Piste si le CPU dépasse 5 % : `GOMEMLIMIT` 220 Mio (moins de
-ramasse-miettes, ~20 Mio de plus).
+mesures 0,3 %, fond 0,2 %, interface 0,1 %. 
+
+**Mesure du VPS en 0.6.36, du 29/11 19 h 18 au 30/11 16 h 09** (21 h 35,
+1 295 relevés, nuit comprise ; arrêtée par l'utilisateur), avec la mémoire
+propre (`anon` du cgroup) :
+
+| Mesure | Résultat | Objectif |
+|---|---|---|
+| Mémoire propre | **177 Mio en moyenne, 212 Mio au plus** (30/11 8 h 33) | < 256 Mio ✅ (marge 44 Mio) |
+| RAM `docker stats` (cache compris) | 225 Mio en moyenne, 263 Mio au plus | — (cache moyen 80 Mio, repris par le noyau) |
+| CPU | **5,16 % d'un cœur en moyenne** | < 5 % ⚠️ légèrement dépassé |
+
+La RAM n'est pas un problème : les pics de 263 à 271 Mio sont du cache. Le
+CPU monte doucement (4,86 % le 26/11, 5,00 % jusqu'au 29/11, 5,16 %) ; la
+plus grosse hausse est le ramasse-miettes : la mémoire propre dépasse
+souvent `GOMEMLIMIT` (200 Mio), et Go nettoie alors sans arrêt. Piste :
+`GOMEMLIMIT` à 230 Mio (proposé le 30/11, en attente de décision).
 
 **DisqueLent** (même jour) : disques entiers seulement (SPEC § 145, suite).
 
