@@ -21,17 +21,29 @@ var reponsesDocker = map[string]string{
 	  {"Id":"aaaaaaaaaaaaaaaa","Names":["/web"],"State":"running","Labels":{"com.docker.compose.project":"site"},
 	   "Ports":[{"IP":"0.0.0.0","PrivatePort":8443,"PublicPort":443,"Type":"tcp"},{"IP":"::","PrivatePort":8443,"PublicPort":443,"Type":"tcp"},{"PrivatePort":9000,"Type":"tcp"}]},
 	  {"Id":"bbbbbbbbbbbbbbbb","Names":["/sauvegarde"],"State":"exited","Labels":{}},
-	  {"Id":"cccccccccccccccc","Names":["/base"],"State":"exited","Labels":{"com.docker.compose.project":"site"}}
+	  {"Id":"cccccccccccccccc","Names":["/base"],"State":"exited","Labels":{"com.docker.compose.project":"site"}},
+	  {"Id":"dddddddddddddddd","Names":["/hote"],"State":"running","Labels":{}},
+	  {"Id":"eeeeeeeeeeeeeeee","Names":["/isole"],"State":"running","Labels":{}}
 	]`,
-	"/containers/aaaaaaaaaaaaaaaa/json": `{"RestartCount":2,"HostConfig":{"RestartPolicy":{"Name":"unless-stopped"}},
+	"/containers/aaaaaaaaaaaaaaaa/json": `{"RestartCount":2,"HostConfig":{"RestartPolicy":{"Name":"unless-stopped"},"NetworkMode":"site_default"},
 	  "Config":{"Env":["MOT_DE_PASSE=secret-ne-pas-envoyer"]},
 	  "State":{"OOMKilled":false,"StartedAt":"2026-11-10T08:15:30.123456789Z","Health":{"Status":"unhealthy","FailingStreak":4,
 	    "Log":[{"ExitCode":0,"Output":"ok"},{"ExitCode":1,"Output":"\ncurl: (7) Failed to connect password=hunter2\nsecond"}]}}}`,
 	"/containers/bbbbbbbbbbbbbbbb/json": `{"RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":""}},"State":{"OOMKilled":false,
 	  "StartedAt":"2026-11-20T03:00:00Z","FinishedAt":"2026-11-20T03:12:00Z","ExitCode":2}}`,
 	"/containers/cccccccccccccccc/json": `{"RestartCount":5,"HostConfig":{"RestartPolicy":{"Name":"always"}},"State":{"OOMKilled":true,"Health":{"Status":"starting"}}}`,
+	// Réseau « bridge » à deux interfaces : le trafic est la somme des deux.
 	"/containers/aaaaaaaaaaaaaaaa/stats": `{"cpu_stats":{"cpu_usage":{"total_usage":12500000000}},
-	  "memory_stats":{"usage":104857600,"limit":536870912,"stats":{"inactive_file":20971520}}}`,
+	  "memory_stats":{"usage":104857600,"limit":536870912,"stats":{"inactive_file":20971520}},
+	  "networks":{"eth0":{"rx_bytes":1000,"rx_packets":10,"tx_bytes":2000,"tx_packets":20},
+	              "eth1":{"rx_bytes":300,"rx_packets":3,"tx_bytes":400,"tx_packets":4}}}`,
+	// Mode réseau « host » : Docker n'envoie pas « networks ».
+	"/containers/dddddddddddddddd/json":  `{"RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":"always"},"NetworkMode":"host"},"State":{"StartedAt":"2026-11-10T08:00:00Z"}}`,
+	"/containers/dddddddddddddddd/stats": `{"cpu_stats":{"cpu_usage":{"total_usage":1000000000}},"memory_stats":{"usage":1048576}}`,
+	// Mode « none » : par précaution, rien non plus si Docker envoyait
+	// quand même une interface (boucle locale).
+	"/containers/eeeeeeeeeeeeeeee/json":  `{"RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":"always"},"NetworkMode":"none"},"State":{"StartedAt":"2026-11-10T08:00:00Z"}}`,
+	"/containers/eeeeeeeeeeeeeeee/stats": `{"cpu_stats":{"cpu_usage":{"total_usage":1000000000}},"memory_stats":{"usage":1048576},"networks":{"lo":{"rx_bytes":5,"tx_bytes":5}}}`,
 }
 
 func serveurDocker(t *testing.T) *httptest.Server {
@@ -78,6 +90,13 @@ func TestDocker(t *testing.T) {
 		"node_docker_container_memory_bytes|name=web|project=site":                                                       (100 - 20) << 20,
 		"node_docker_container_memory_limit_bytes|name=web|project=site":                                                 512 << 20,
 		"node_docker_container_started_timestamp_seconds|name=web|project=site":                                          1794298530,
+		// Trafic réseau : somme de eth0 et eth1, mêmes étiquettes que les
+		// autres séries du conteneur.
+		"node_docker_container_network_receive_bytes_total|name=web|project=site":  1300,
+		"node_docker_container_network_transmit_bytes_total|name=web|project=site": 2400,
+		// Les conteneurs « host » et « none » sont bien relevés (CPU).
+		"node_docker_container_cpu_seconds_total|name=hote|project=":  1,
+		"node_docker_container_cpu_seconds_total|name=isole|project=": 1,
 		// Conteneur ponctuel arrêté (sauvegarde) : tâche planifiée (SPEC § 80).
 		"mirador_tache_code|source=docker|tache=sauvegarde":                  2,
 		"mirador_tache_fin_timestamp_seconds|source=docker|tache=sauvegarde": 1795144320,
@@ -85,6 +104,14 @@ func TestDocker(t *testing.T) {
 	for k := range p {
 		if strings.Contains(k, "tache=base") || strings.Contains(k, "tache=web") {
 			t.Errorf("conteneur permanent pris pour une tâche : %s", k)
+		}
+	}
+	// Réseau de l'hôte (« host ») ou aucun réseau (« none ») : aucune série
+	// de trafic (le serveur affiche « réseau de l'hôte »).
+	for k := range p {
+		if strings.HasPrefix(k, "node_docker_container_network_") &&
+			(strings.Contains(k, "name=hote|") || strings.Contains(k, "name=isole|")) {
+			t.Errorf("trafic émis pour un conteneur sans réseau propre : %s", k)
 		}
 	}
 	// Conteneur arrêté, ou date absente : pas de série « démarré depuis ».
