@@ -23,7 +23,8 @@ var reponsesDocker = map[string]string{
 	  {"Id":"bbbbbbbbbbbbbbbb","Names":["/sauvegarde"],"State":"exited","Labels":{}},
 	  {"Id":"cccccccccccccccc","Names":["/base"],"State":"exited","Labels":{"com.docker.compose.project":"site"}},
 	  {"Id":"dddddddddddddddd","Names":["/hote"],"State":"running","Labels":{}},
-	  {"Id":"eeeeeeeeeeeeeeee","Names":["/isole"],"State":"running","Labels":{}}
+	  {"Id":"eeeeeeeeeeeeeeee","Names":["/isole"],"State":"running","Labels":{}},
+	  {"Id":"ffffffffffffffff","Names":["/partage"],"State":"running","Labels":{}}
 	]`,
 	"/containers/aaaaaaaaaaaaaaaa/json": `{"RestartCount":2,"HostConfig":{"RestartPolicy":{"Name":"unless-stopped"},"NetworkMode":"site_default"},
 	  "Config":{"Env":["MOT_DE_PASSE=secret-ne-pas-envoyer"]},
@@ -44,6 +45,10 @@ var reponsesDocker = map[string]string{
 	// quand même une interface (boucle locale).
 	"/containers/eeeeeeeeeeeeeeee/json":  `{"RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":"always"},"NetworkMode":"none"},"State":{"StartedAt":"2026-11-10T08:00:00Z"}}`,
 	"/containers/eeeeeeeeeeeeeeee/stats": `{"cpu_stats":{"cpu_usage":{"total_usage":1000000000}},"memory_stats":{"usage":1048576},"networks":{"lo":{"rx_bytes":5,"tx_bytes":5}}}`,
+	// Mode « container:<autre> » : réseau d'un autre conteneur, déjà compté
+	// chez lui ; rien ici (sinon compté deux fois).
+	"/containers/ffffffffffffffff/json":  `{"RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":"always"},"NetworkMode":"container:aaaaaaaaaaaaaaaa"},"State":{"StartedAt":"2026-11-10T08:00:00Z"}}`,
+	"/containers/ffffffffffffffff/stats": `{"cpu_stats":{"cpu_usage":{"total_usage":1000000000}},"memory_stats":{"usage":1048576},"networks":{"eth0":{"rx_bytes":1000,"tx_bytes":2000}}}`,
 }
 
 func serveurDocker(t *testing.T) *httptest.Server {
@@ -110,7 +115,7 @@ func TestDocker(t *testing.T) {
 	// de trafic (le serveur affiche « réseau de l'hôte »).
 	for k := range p {
 		if strings.HasPrefix(k, "node_docker_container_network_") &&
-			(strings.Contains(k, "name=hote|") || strings.Contains(k, "name=isole|")) {
+			(strings.Contains(k, "name=hote|") || strings.Contains(k, "name=isole|") || strings.Contains(k, "name=partage|")) {
 			t.Errorf("trafic émis pour un conteneur sans réseau propre : %s", k)
 		}
 	}

@@ -265,10 +265,12 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 		// Trafic réseau (maquette du 30/11) : somme de toutes les interfaces
 		// du conteneur, sans étiquette d'interface. Mode « host » ou « none »
 		// (ou « networks » absent) : rien, le serveur affiche « réseau de
-		// l'hôte ». Compteurs cumulés depuis le démarrage du conteneur : ils
-		// repartent de zéro au redémarrage, rate() le gère.
+		// l'hôte ». Mode « container:<autre> » : il partage le réseau d'un
+		// autre conteneur, déjà compté chez lui (sinon compté deux fois).
+		// Compteurs cumulés depuis le démarrage du conteneur : ils repartent
+		// de zéro au redémarrage, rate() le gère.
 		mode := det.HostConfig.NetworkMode
-		if len(st.Networks) > 0 && mode != "host" && mode != "none" {
+		if len(st.Networks) > 0 && mode != "host" && mode != "none" && !strings.HasPrefix(mode, "container:") {
 			var recu, emis uint64
 			for _, n := range st.Networks {
 				recu += n.RxBytes
