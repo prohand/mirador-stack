@@ -207,6 +207,29 @@ func ModifierConfigSi(ctx context.Context, db *sql.DB, portee string, changer fu
 // sansServices : retire collecteur.services (collecteur qui n'annonce pas
 // la capacité « sondes », SPEC § 48) et recalcule l'ETag.
 func sansServices(doc []byte) ([]byte, string, error) {
+	return sansCleCollecteur(doc, "services")
+}
+
+// retirerCleCollecteur : comme sansCleCollecteur, mais un document sans
+// cette clé est rendu tel quel, avec son ETag (un ancien collecteur ne
+// recharge pas sa configuration pour rien).
+func retirerCleCollecteur(doc []byte, etag, cle string) ([]byte, string, error) {
+	var m struct {
+		Collecteur map[string]json.RawMessage `json:"collecteur"`
+	}
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return nil, "", err
+	}
+	if _, ok := m.Collecteur[cle]; !ok {
+		return doc, etag, nil
+	}
+	return sansCleCollecteur(doc, cle)
+}
+
+// sansCleCollecteur : retire collecteur.<cle> (réglage qu'un collecteur
+// plus ancien ne connaît pas : il refuserait toute sa configuration) et
+// recalcule l'ETag.
+func sansCleCollecteur(doc []byte, cle string) ([]byte, string, error) {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(doc, &m); err != nil {
 		return nil, "", err
@@ -216,8 +239,8 @@ func sansServices(doc []byte) ([]byte, string, error) {
 		if err := json.Unmarshal(brut, &c); err != nil {
 			return nil, "", err
 		}
-		if _, ok := c["services"]; ok {
-			delete(c, "services")
+		if _, ok := c[cle]; ok {
+			delete(c, cle)
 			nouveau, err := json.Marshal(c)
 			if err != nil {
 				return nil, "", err
