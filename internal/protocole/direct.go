@@ -27,6 +27,14 @@ const (
 	// EnteteDirectActif : l'agent envoie déjà ses relevés (« 1 ») : le
 	// serveur n'a pas besoin de le réveiller.
 	EnteteDirectActif = "X-Mirador-Direct-Actif"
+	// EnteteDirectMode : ce que le serveur demande pendant le direct (réponse
+	// à la configuration et à chaque relevé). DirectModeReseau : seulement
+	// le réseau (page Bande passante, demande du 30/11) ; absent ou autre
+	// valeur : relevé complet (comme avant). Compatibilité : un ancien
+	// serveur ne l'envoie jamais (relevé complet) ; un ancien agent l'ignore
+	// (relevé complet, dont le serveur ne garde que le réseau).
+	EnteteDirectMode = "X-Mirador-Direct-Mode"
+	DirectModeReseau = "reseau"
 	// CapaciteDirect : l'agent sait faire le direct.
 	CapaciteDirect = "direct"
 	// DirectMaxProcessus : processus envoyés au plus par relevé.
@@ -60,6 +68,9 @@ type Direct struct {
 	DisqueLu    float64           `json:"disque_lu"` // octets/s
 	DisqueEcrit float64           `json:"disque_ecrit"`
 	Processus   []ProcessusDirect `json:"processus,omitempty"`
+	// Reseau : relevé « réseau seulement » (NetRecu, NetEnvoye) : les autres
+	// valeurs ne sont pas mesurées (0), à ne pas montrer sur la page d'une machine.
+	Reseau bool `json:"reseau,omitempty"`
 }
 
 // Valider : bornes d'un relevé reçu (le serveur refuse au-delà) ; les noms

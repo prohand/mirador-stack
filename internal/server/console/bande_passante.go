@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"math"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"sort"
@@ -48,19 +49,40 @@ type periodeBP struct {
 	// zéro d'un compteur (redémarrage de la machine ou du conteneur), le
 	// trafic d'un pas au plus (15 min, 1 h) n'est pas compté.
 	Fenetre, Volume string
+	// Auto : la page se recharge seule (secondes, 0 : jamais).
+	Auto int
 }
 
-// Périodes proposées.
+// Périodes proposées (« En direct » est à part : periodeDirectBP).
+// 15 min (maquette du 30/11) : la page se recharge toute seule toutes les
+// 30 s tant qu'elle est visible ; le cache est alors de 25 s (sinon rien
+// ne bougerait d'un rechargement à l'autre).
 var periodesBP = []periodeBP{
-	{"1h", "1 h", time.Hour, "1h", "1h"},
-	{"24h", "24 h", 24 * time.Hour, "24h", "24h:15m"},
-	{"7j", "7 j", 7 * 24 * time.Hour, "7d", "7d:1h"},
+	{"15min", "15 min", 15 * time.Minute, "15m", "15m", autoBP},
+	{"1h", "1 h", time.Hour, "1h", "1h", 0},
+	{"24h", "24 h", 24 * time.Hour, "24h", "24h:15m", 0},
+	{"7j", "7 j", 7 * 24 * time.Hour, "7d", "7d:1h", 0},
+}
+
+// cache : durée de garde du résultat de la période.
+func (p periodeBP) cache() time.Duration {
+	if p.Auto > 0 {
+		return dureeCacheAutoBP
+	}
+	return dureeCacheBP
 }
 
 const (
 	periodeBPDefaut = "24h"
+	// periodeDirectBP : « ● En direct » (machines seulement, chaque seconde).
+	periodeDirectBP = "direct"
+	// autoBP : rechargement de la période 15 min (secondes).
+	autoBP = 30
 	// dureeCacheBP : résultat gardé pour les rafraîchissements.
 	dureeCacheBP = 60 * time.Second
+	// dureeCacheAutoBP : période rechargée seule (15 min) : sous les 30 s
+	// du rechargement, pour que chaque rechargement relise les métriques.
+	dureeCacheAutoBP = 25 * time.Second
 	// cacheBPMax : entrées au plus (3 périodes × sites, vue adresses).
 	cacheBPMax = 64
 	// lignesBP : lignes montrées avant « Voir tout ».
@@ -144,6 +166,7 @@ type cacheBP struct {
 	mu       sync.Mutex
 	mesures  map[string]entreeMesuresBP
 	adresses map[string]entreeAdressesBP
+	direct   entreeDirectBP // en direct : débits de la dernière minute et types (25 s)
 }
 
 type entreeMesuresBP struct {
@@ -159,12 +182,18 @@ type entreeAdressesBP struct {
 
 func (c *Console) routesBandePassante() {
 	c.mux.HandleFunc("GET /bande-passante", c.lecture(c.pageBandePassante))
+	// Période 15 min : le corps de la page, rechargé toutes les 30 s.
+	c.mux.HandleFunc("GET /fragments/bande-passante", c.lecture(c.fragmentBandePassante))
+	// « En direct » : un seul flux pour la page (machines suivies).
+	c.mux.HandleFunc("GET /bande-passante/direct", c.lecture(c.fluxDirectBP))
 }
 
 // lienBP : adresse de la page avec un paramètre changé (les autres gardés).
+// Les filtres du direct (type, nom, seules) ne suivent que vers le direct ;
+// les épingles suivent partout (on les retrouve en revenant au direct).
 func lienBP(v url.Values, cle, val string) string {
 	w := url.Values{}
-	for _, k := range []string{"vue", "periode", "mode", "site", "voir"} {
+	for _, k := range []string{"vue", "periode", "mode", "site", "voir", "type", "nom", "seules", "epingles"} {
 		if x := v.Get(k); x != "" {
 			w.Set(k, x)
 		}
@@ -178,6 +207,11 @@ func lienBP(v url.Values, cle, val string) string {
 		} else {
 			w.Set(cle, val)
 		}
+	}
+	if w.Get("periode") != periodeDirectBP {
+		w.Del("type")
+		w.Del("nom")
+		w.Del("seules")
 	}
 	if len(w) == 0 {
 		return "/bande-passante"
@@ -225,9 +259,28 @@ type donneesBP struct {
 	SansNetflow  bool
 	Exportateurs int
 	GeoIP        bool
+	// Auto : rechargement seul (secondes) de Fragment (période 15 min).
+	Auto     int
+	Fragment string
+	// LienDirect : la période « En direct » ("" : direct indisponible).
+	LienDirect string
+	// Direct : période « En direct » (machines seulement).
+	Direct *donneesDirectBP
 }
 
 func (c *Console) pageBandePassante(q *req) {
+	d := c.donneesBandePassante(q)
+	c.rendre(q, "bande-passante", "Bande passante", "bande-passante", d)
+}
+
+// fragmentBandePassante : le corps de la page (cartes et classements),
+// rechargé toutes les 30 s par la période 15 min.
+func (c *Console) fragmentBandePassante(q *req) {
+	d := c.donneesBandePassante(q)
+	c.pages.executer(q.w, http.StatusOK, "bande-passante-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
+}
+
+func (c *Console) donneesBandePassante(q *req) donneesBP {
 	v := q.r.URL.Query()
 	d := donneesBP{Vue: v.Get("vue"), Mode: v.Get("mode"), Site: strings.TrimSpace(v.Get("site"))}
 	if d.Vue != "adresses" {
@@ -240,6 +293,7 @@ func (c *Console) pageBandePassante(q *req) {
 	if choix == "" {
 		choix = periodeBPDefaut
 	}
+	direct := choix == periodeDirectBP && c.opt.Direct != nil
 	var p periodeBP
 	for _, x := range periodesBP {
 		if x.Cle == choix || (p.Cle == "" && x.Cle == periodeBPDefaut) {
@@ -247,15 +301,8 @@ func (c *Console) pageBandePassante(q *req) {
 		}
 	}
 	d.Periode, d.NomPeriode = p.Cle, p.Nom
-	for _, x := range periodesBP {
-		d.Periodes = append(d.Periodes, lienFlux{x.Nom, lienBP(v, "periode", x.Cle), x.Cle == p.Cle})
-	}
-	d.Vues = []lienFlux{{"Consommateurs", lienBP(v, "vue", ""), d.Vue == "conso"}, {"Par adresse", lienBP(v, "vue", "adresses"), d.Vue == "adresses"}}
-	d.Modes = []lienFlux{{"Débit moyen", lienBP(v, "mode", ""), d.Mode == "debit"}, {"Volume", lienBP(v, "mode", "volume"), d.Mode == "volume"}}
-	for _, k := range []string{"vue", "periode", "mode"} {
-		if x := v.Get(k); x != "" {
-			d.Champs = append(d.Champs, [2]string{k, x})
-		}
+	if direct {
+		d.Periode, d.NomPeriode = periodeDirectBP, "En direct"
 	}
 	ctx := q.r.Context()
 	ms, _ := c.machines(ctx)
@@ -267,6 +314,32 @@ func (c *Console) pageBandePassante(q *req) {
 			sites[m.Site] = true
 		}
 	}
+	// Épingles du direct : machines connues, 10 au plus (les liens de la
+	// page ne reprennent que celles-là).
+	if ep := lireFiltreDirectBP(v, sites, fiches).Epingles; len(ep) > 0 {
+		v.Set("epingles", strings.Join(ep, ","))
+	} else {
+		v.Del("epingles")
+	}
+	if c.opt.Direct != nil {
+		d.LienDirect = lienBP(v, "periode", periodeDirectBP)
+		d.Periodes = append(d.Periodes, lienFlux{"En direct", d.LienDirect, direct})
+	}
+	for _, x := range periodesBP {
+		d.Periodes = append(d.Periodes, lienFlux{x.Nom, lienBP(v, "periode", x.Cle), !direct && x.Cle == p.Cle})
+	}
+	if !direct && p.Auto > 0 {
+		d.Auto = p.Auto
+		// Même adresse que la page (période, site, vue, mode, Voir tout).
+		d.Fragment = "/fragments" + lienBP(v, "", "")
+	}
+	d.Vues = []lienFlux{{"Consommateurs", lienBP(v, "vue", ""), d.Vue == "conso"}, {"Par adresse", lienBP(v, "vue", "adresses"), d.Vue == "adresses"}}
+	d.Modes = []lienFlux{{"Débit moyen", lienBP(v, "mode", ""), d.Mode == "debit"}, {"Volume", lienBP(v, "mode", "volume"), d.Mode == "volume"}}
+	for _, k := range []string{"vue", "periode", "mode", "epingles"} {
+		if x := v.Get(k); x != "" {
+			d.Champs = append(d.Champs, [2]string{k, x})
+		}
+	}
 	for s := range sites {
 		d.Sites = append(d.Sites, s)
 	}
@@ -274,13 +347,17 @@ func (c *Console) pageBandePassante(q *req) {
 	if d.Site != "" && !sites[d.Site] {
 		d.Site = "" // site inconnu : tout le parc
 	}
+	if direct {
+		c.vueDirectBP(q, &d, ms, sites, v)
+		return d
+	}
 	f := formatBP{debit: d.Mode == "debit", duree: p.Duree.Seconds()}
 	if d.Vue == "adresses" {
-		c.vueAdressesBP(q, &d, p.Duree, f, v)
+		c.vueAdressesBP(q, &d, p, f, v)
 	} else {
 		c.vueConsoBP(q, &d, p, f, fiches, v)
 	}
-	c.rendre(q, "bande-passante", "Bande passante", "bande-passante", d)
+	return d
 }
 
 // formatBP : octets → texte selon le mode (débit moyen en bit/s ou volume).
@@ -542,7 +619,7 @@ func (c *Console) mesuresBP(ctx context.Context, p periodeBP, t time.Time, fiche
 		if c.cacheBP.mesures == nil || len(c.cacheBP.mesures) >= cacheBPMax {
 			c.cacheBP.mesures = map[string]entreeMesuresBP{}
 		}
-		c.cacheBP.mesures[cle] = entreeMesuresBP{m: m, expire: t.Add(dureeCacheBP)}
+		c.cacheBP.mesures[cle] = entreeMesuresBP{m: m, expire: t.Add(p.cache())}
 		c.cacheBP.mu.Unlock()
 	}
 	return m
@@ -597,7 +674,8 @@ func trierBP(m map[string]*conso) []conso {
 // --- Par adresse -------------------------------------------------------------------
 
 // vueAdressesBP : onglet « Par adresse » (résumés NetFlow).
-func (c *Console) vueAdressesBP(q *req, d *donneesBP, duree time.Duration, f formatBP, v url.Values) {
+func (c *Console) vueAdressesBP(q *req, d *donneesBP, p periodeBP, f formatBP, v url.Values) {
+	duree := p.Duree
 	ctx := q.r.Context()
 	if c.opt.Trafic == nil {
 		d.SansNetflow = true
@@ -609,7 +687,7 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, duree time.Duration, f for
 	c.cacheBP.mu.Unlock()
 	if !ok || !q.t.Before(e.expire) {
 		e.b, e.err = c.opt.Trafic.Lire(ctx, q.t, duree, d.Site, adressesBP)
-		e.expire = q.t.Add(dureeCacheBP)
+		e.expire = q.t.Add(p.cache())
 		if e.err == nil {
 			c.cacheBP.mu.Lock()
 			if c.cacheBP.adresses == nil || len(c.cacheBP.adresses) >= cacheBPMax {

@@ -90,3 +90,42 @@ func TestSignalParMachine(t *testing.T) {
 		t.Fatal("vérification de 9001 : pas réveillée")
 	}
 }
+
+// Mode « réseau seulement » (page Bande passante, demande du 30/11) : dit
+// à l'agent dans la réponse à la configuration et à chaque relevé ; une
+// page de la machine ouverte : plus rien (relevé complet) ; un ancien agent
+// qui envoie quand même le relevé complet est accepté.
+func TestDirectModeReseau(t *testing.T) {
+	b := nouveauBanc(t)
+	hub := direct.Nouveau()
+	b.f.opt.Direct = hub
+	token, _ := TokenManuel(ctx, b.db, "pc", "admin", t0)
+	id, _ := IDMachine(ctx, b.db, "pc")
+	complet := []byte(`{"t":1,"cpu":12.5,"coeurs":4,"charge":0.5,"mem_utilisee":1,"mem_totale":2,"net_recu":10,"net_envoye":1,"disque_lu":0,"disque_ecrit":0,"processus":[{"pid":1,"nom":"init","cpu":0,"mem":1}]}`)
+	reseau := []byte(`{"t":2,"cpu":0,"coeurs":0,"charge":0,"mem_utilisee":0,"mem_totale":0,"net_recu":20,"net_envoye":2,"disque_lu":0,"disque_ecrit":0,"reseau":true}`)
+	a, _ := hub.AbonnerReseau([]int64{id})
+	w := b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "")
+	if w.Header().Get(protocole.EnteteDirect) == "" || w.Header().Get(protocole.EnteteDirectMode) != protocole.DirectModeReseau {
+		t.Fatalf("configuration : direct %q, mode %q", w.Header().Get(protocole.EnteteDirect), w.Header().Get(protocole.EnteteDirectMode))
+	}
+	// Ancien agent : relevé complet, accepté (la page n'en lit que le réseau).
+	w = b.requete(http.MethodPost, protocole.CheminDirect, token, complet, "")
+	if w.Code != http.StatusNoContent || w.Header().Get(protocole.EnteteDirectMode) != protocole.DirectModeReseau {
+		t.Errorf("relevé complet : %d %q", w.Code, w.Header().Get(protocole.EnteteDirectMode))
+	}
+	w = b.requete(http.MethodPost, protocole.CheminDirect, token, reseau, "")
+	if d, _ := hub.Dernier(id); w.Code != http.StatusNoContent || !d.Reseau || d.NetRecu != 20 {
+		t.Errorf("relevé réseau : %d %+v", w.Code, d)
+	}
+	// Une page de la machine s'ouvre : relevé complet (plus d'en-tête).
+	p, _, _ := hub.Abonner(id)
+	w = b.requete(http.MethodPost, protocole.CheminDirect, token, reseau, "")
+	if w.Header().Get(protocole.EnteteDirectMode) != "" {
+		t.Errorf("page de machine ouverte : mode %q", w.Header().Get(protocole.EnteteDirectMode))
+	}
+	if w = b.requete(http.MethodGet, protocole.CheminConfig, token, nil, ""); w.Header().Get(protocole.EnteteDirectMode) != "" {
+		t.Error("configuration : le relevé complet doit gagner")
+	}
+	hub.Desabonner(p)
+	hub.Desabonner(a)
+}

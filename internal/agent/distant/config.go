@@ -200,6 +200,9 @@ type Recuperateur struct {
 	// déjà ; Direct : secondes de direct demandées par le serveur (0 : aucune).
 	DirectActif func() bool
 	Direct      int
+	// DirectReseau : le serveur ne demande que le réseau (page Bande
+	// passante) ; faux avec un serveur qui ne connaît pas ce mode.
+	DirectReseau bool
 	// Essais de sondes (SPEC § 108) : AvecSonde envoie Sonde (dernière
 	// demande faite) ; réponse : Sonder (la plus récente) et SonderNoms.
 	AvecSonde  bool
@@ -254,6 +257,7 @@ func (r *Recuperateur) Recuperer(ctx context.Context) (*ConfigDistante, error) {
 	r.Attente = resp.Header.Get(protocole.EnteteAttente) == "1"
 	r.Actualiser, _ = strconv.ParseInt(resp.Header.Get(protocole.EnteteActualiser), 10, 64)
 	r.Direct, _ = strconv.Atoi(resp.Header.Get(protocole.EnteteDirect))
+	r.DirectReseau = resp.Header.Get(protocole.EnteteDirectMode) == protocole.DirectModeReseau
 	r.Sonder, r.SonderNoms = protocole.LireSonder(resp.Header.Get(protocole.EnteteSonder))
 	r.Verifier, _ = strconv.ParseInt(resp.Header.Get(protocole.EnteteVerifier), 10, 64)
 	switch resp.StatusCode {

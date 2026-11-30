@@ -5,11 +5,13 @@ package distant
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -120,5 +122,88 @@ func TestBoucleDirectArretJournal(t *testing.T) {
 	l.boucleDirect(context.Background())
 	if s := journal.String(); !strings.Contains(s, "direct arrêté après 3 échecs") || !strings.Contains(s, "HTTP 502") {
 		t.Errorf("journal : %s", s)
+	}
+}
+
+// Mode « réseau seulement » (page Bande passante, demande du 30/11) : le
+// serveur le dit dans la configuration et dans chaque réponse ; l'agent
+// n'envoie alors que le réseau. Quand le serveur repasse au relevé complet
+// (une page de la machine s'ouvre), la seconde du passage n'envoie encore
+// que le réseau et sert de point de départ au relevé complet.
+func TestBoucleDirectReseau(t *testing.T) {
+	var envois atomic.Int32
+	var corps []bool // relevé « réseau seulement » ?
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case protocole.CheminConfig:
+			w.Header().Set(protocole.EnteteDirect, "30")
+			w.Header().Set(protocole.EnteteDirectMode, protocole.DirectModeReseau)
+			w.WriteHeader(http.StatusNotModified)
+		case protocole.CheminDirect:
+			var d protocole.Direct
+			_ = json.NewDecoder(r.Body).Decode(&d)
+			mu.Lock()
+			corps = append(corps, d.Reseau)
+			mu.Unlock()
+			n := envois.Add(1)
+			if n <= 2 {
+				w.Header().Set(protocole.EnteteDirectMode, protocole.DirectModeReseau)
+			}
+			reste := "5"
+			if n >= 5 {
+				reste = "0"
+			}
+			w.Header().Set(protocole.EnteteDirect, reste)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+	var nComplet, nReseau atomic.Int32
+	l := &Lien{Cfg: config.Agent{Serveur: srv.URL}, Token: "t", Client: srv.Client(), Journal: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		releveDirect: func(time.Time) protocole.Direct { nComplet.Add(1); return protocole.Direct{CPU: 1} },
+		releveReseau: func(time.Time) protocole.Direct { nReseau.Add(1); return protocole.Direct{NetRecu: 1, Reseau: true} }}
+	r := &Recuperateur{URL: srv.URL + protocole.CheminConfig, Token: "t", Client: srv.Client(), DirectActif: l.enDirect.Load}
+	if _, err := r.Recuperer(context.Background()); err != ErrInchange || r.Direct != 30 || !r.DirectReseau {
+		t.Fatalf("configuration : direct %d, réseau %v (%v)", r.Direct, r.DirectReseau, err)
+	}
+	l.directReseau.Store(r.DirectReseau)
+	l.enDirect.Store(true)
+	l.boucleDirect(context.Background())
+	mu.Lock()
+	defer mu.Unlock()
+	// 3 secondes en réseau seulement, la seconde du passage (réseau), puis le complet.
+	if fmt.Sprint(corps) != "[true true true true false]" {
+		t.Errorf("relevés envoyés (réseau seulement ?) : %v", corps)
+	}
+	// Réseau : départ + 4 secondes ; complet : point de départ + 1 seconde.
+	if nReseau.Load() != 5 || nComplet.Load() != 2 {
+		t.Errorf("relevés faits : %d réseau, %d complets", nReseau.Load(), nComplet.Load())
+	}
+}
+
+// Ancien serveur (sans l'en-tête du mode) : relevé complet, comme avant ;
+// le relevé « réseau seulement » n'est jamais fait.
+func TestBoucleDirectSansMode(t *testing.T) {
+	var envois atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reste := "5"
+		if envois.Add(1) >= 2 {
+			reste = "0"
+		}
+		w.Header().Set(protocole.EnteteDirect, reste)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	l := &Lien{Cfg: config.Agent{Serveur: srv.URL}, Token: "t", Client: srv.Client(), Journal: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		releveDirect: func(time.Time) protocole.Direct { return protocole.Direct{CPU: 1} },
+		releveReseau: func(time.Time) protocole.Direct {
+			t.Error("relevé réseau seulement sans le demander")
+			return protocole.Direct{}
+		}}
+	l.enDirect.Store(true)
+	l.boucleDirect(context.Background())
+	if envois.Load() != 2 {
+		t.Errorf("%d relevés", envois.Load())
 	}
 }
