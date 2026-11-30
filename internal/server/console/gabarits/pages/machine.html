@@ -158,6 +158,27 @@
 </details>
 {{if and .Admin $s.Regle}}<div class="collecte-pied">{{if $s.Cert.CSR}}<form method="post" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="certificat_renouveler"><button class="secondaire petit" data-code>Renouveler le certificat</button></form>{{end}}<form method="post" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="syslog_retirer"><button class="secondaire petit" data-code data-confirmer="Arrêter le syslog de ce collecteur ?">Arrêter le syslog</button></form></div>{{end}}
 </section>
+
+{{$nf := $v.NetFlow}}<section class="collecte-f" id="netflow"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-vitesse"></use></svg></span><h2>NetFlow (bande passante)</h2><span class="pastille{{if $nf.Classe}} {{$nf.Classe}}{{end}}">{{$nf.Etat}}</span></div>
+<p class="d">Octets échangés avec Internet par adresse, vus par le pare-feu (NetFlow v9 ou v5, en UDP sur le LAN, port {{$nf.Port}}). Seuls les exportateurs listés sont acceptés ; jamais le contenu des échanges. {{$nf.Detail}}{{if $nf.Refus24h}} · <span class="texte-attention">{{$nf.Refus24h}} paquets refusés en 24 h</span>{{end}}</p>
+{{if not $nf.Capable}}<p class="message attention">Ce collecteur ne connaît pas encore le NetFlow : le mettre à jour d'abord (bloc « Mise à jour »).</p>{{end}}
+<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="netflow">
+{{if $nf.Adresses}}<fieldset class="choix-ecoute"><legend>Écouter sur (UDP {{$nf.Port}})</legend>{{range $nf.Adresses}}<label class="case"><input type="radio" name="ecoute_ip" value="{{.IP}}" {{if .Cochee}}checked{{end}} required {{if not $.Admin}}disabled{{end}}> <span><b>{{.Interface}}</b> <small class="doux">{{.IP}}{{if .Principale}} · principale{{end}}</small></span></label>{{end}}</fieldset>
+{{else}}<div class="ligne"><label>Écoute (adresse privée du collecteur) <input name="ecoute" value="{{$nf.Ecoute}}" required size="22" placeholder="192.168.1.10" {{if not .Admin}}disabled{{end}}></label></div>{{end}}
+{{if and .Admin $nf.Capable}}<div class="ligne"><button data-code>{{if $nf.Regle}}Enregistrer{{else}}Ouvrir l'écoute{{end}}</button></div>{{end}}
+</form>
+{{if $nf.Regle}}<h3 class="collecte-sous">Exportateurs</h3>
+<div class="collecte-lignes">{{range $nf.Exportateurs}}<div class="l"><span class="e"><code>{{.Adresse}}</code> → <b>{{.Machine}}</b></span>
+{{if $.Admin}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="exportateur_retirer"><input type="hidden" name="exportateur_adresse" value="{{.Adresse}}"><button class="collecte-x" data-code data-confirmer="Retirer l'exportateur {{.Adresse}} ? Son NetFlow sera refusé." title="Retirer" aria-label="Retirer l'exportateur {{.Adresse}}">✕</button></form>{{end}}</div>{{else}}<p class="vide">Aucun exportateur : tout est refusé.</p>{{end}}
+{{if and .Admin .D.Equipements}}<form method="post" class="l ajout">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="exportateur_ajouter">
+<input name="exportateur_adresse" required placeholder="IP du pare-feu sur le LAN" aria-label="Adresse IP du pare-feu (exportateur NetFlow)" spellcheck="false" value="{{index .Saisie "exportateur_adresse"}}">
+<select name="machine" aria-label="Équipement">{{range .D.Equipements}}<option{{if egal $v.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select>
+<button class="secondaire petit" data-code>+ Ajouter</button></form>{{end}}
+</div>
+<p class="aide"><small class="aide">Sur OPNsense : Reporting › NetFlow, interfaces d'écoute = LAN (et VLAN), interfaces WAN vides, version v9, destination <code>{{$nf.Ecoute}}</code>. Adresse de l'exportateur : celle du pare-feu côté collecteur.</small></p>
+<div class="collecte-pied"><form method="post" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="netflow_retirer"><button class="secondaire petit" data-code data-confirmer="Arrêter le NetFlow de ce collecteur ?" {{if not .Admin}}disabled{{end}}>Arrêter le NetFlow</button></form></div>
+{{else}}<p class="aide"><small class="aide">Les exportateurs s'ajoutent une fois l'écoute ouverte.</small></p>{{end}}
+</section>
 </div>
 </div>{{end}}
 <div class="panneau-onglet" data-panneau-onglet="activite">
