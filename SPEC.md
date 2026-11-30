@@ -9626,3 +9626,56 @@ puis les trois propositions (« fais les 3, tout dans la même PR »).
   nouvelle configuration et garde l'ancienne (le serveur ne retire pas
   encore la clé `netflow`, comme il le fait pour `services`). À faire.
 
+## 147. Bande passante : « En direct » et période « 15 min » (30/11 au soir, maquettes validées) **[Fait, à valider]**
+
+Demande de l'utilisateur : « faire du temps réel sur la bande passante » ;
+maquettes du 30/11 validées après retouche (10 machines filtrables, courbe
+en miroir à la place de la courbe et de la barre, coupure à 15 min).
+
+**Période « 15 min »** : toutes les catégories sur les 15 dernières
+minutes ; corps de la page rechargé toutes les 30 s par le mécanisme
+`data-rafraichir` existant (`/fragments/bande-passante?…`), pas quand
+l'onglet est caché ; cache serveur 25 s pour cette période (60 s pour les
+autres). Encadré « retard de chaque source » (machines et VM ~30 s,
+conteneurs et UniFi ~1 min, NetFlow 1 à 2 min). Coût : 7 requêtes toutes
+les 30 s, seulement tant que la page est visible.
+
+**« ● En direct »** (machines seulement ; les autres catégories grisées,
+renvoyées à 15 min)
+- Filtres Site, Type (VM, LXC, physique, sinon « autre » : invité Proxmox,
+  nœud Proxmox, type de la fiche), nom ; épingles ☆ (10 au plus) ; filtres
+  et épingles dans l'adresse. Les 10 premières machines qui passent le
+  filtre (débit de la dernière minute) + les épinglées sont suivies (20 au
+  plus). Filtres vérifiés côté serveur, jamais mis dans une requête PromQL.
+- Courbe des 60 dernières secondes en miroir (reçu au-dessus, envoyé en
+  dessous), même échelle pour toutes les lignes (racine carrée) ; colonne
+  « Part ». Pause, coupure à 15 min, arrêt 30 s après la fermeture ou le
+  masquage (comme § 97). Rien n'est écrit dans la base.
+- Flux SSE unique `GET /bande-passante/direct?m=a,b,…` : liste revérifiée
+  (machine connue, agent présent, capacité `direct`) ; message
+  `{"t":…,"m":[["nom",reçu,envoyé],…]}` (~350 o par seconde pour 10
+  machines) ; à l'ouverture, les 60 dernières secondes déjà en mémoire
+  (~22 Ko). Le flux compte pour une seule place parmi les 50 pages en
+  direct. Session revérifiée toutes les 10 s.
+- **Agent : mode « réseau seulement »** (en-tête `X-Mirador-Direct-Mode:
+  reseau`) : seul `/proc/net/dev` est lu (~20 µs, 8 Ko, 21 allocations,
+  contre ~700 µs et 854 allocations pour le relevé complet avec les
+  processus). Une page de la machine ouverte en même temps : le relevé
+  complet gagne. Ancien serveur : pas d'en-tête, relevé complet ; ancien
+  agent : relevé complet, la page n'en montre que le réseau ; agent sans
+  direct : « agent à mettre à jour » et la moyenne de la minute.
+- Coût serveur : ~43 µs par seconde pour 10 machines (~0,004 % d'un cœur,
+  hors HTTP/TLS des 10 envois par seconde, comme § 97) ; ~614 Ko de
+  mémoire pour 10 machines × 5 min.
+
+**Modèle de menaces** : droits de la page Bande passante ; entrées bornées
+et vérifiées ; 20 machines au plus par flux, 50 flux en direct en tout ;
+agent compromis : faux débits pendant qu'on regarde, rien d'autre ; le mode
+réseau ne fait que réduire ce que l'agent lit ; affichage par
+`textContent`.
+
+**Limites** : filtres validés par le formulaire (rechargement), pas à la
+frappe ; une épingle retirée sur une machine hors du top reste suivie
+jusqu'au prochain rechargement ; type « autre » pour une machine sans type
+connu (à compléter dans sa fiche).
+

@@ -32,6 +32,7 @@ type Releveur struct {
 	SourceProcessus func(maintenant time.Time) (l []protocole.ProcessusDirect, ok bool)
 
 	avant      time.Time
+	avantNet   time.Time // relevé réseau précédent (complet ou « réseau seulement »)
 	cpuTotal   uint64
 	cpuRepos   uint64
 	netRecu    uint64
@@ -132,12 +133,7 @@ func (r *Releveur) Relever(maintenant time.Time) protocole.Direct {
 		d.MemTotale, d.MemUtilisee = total, max(0, total-dispo)
 	}
 	// Réseau : cartes physiques (sinon toutes, hors lo et interfaces virtuelles).
-	if recu, envoye, ok := r.lireReseau(); ok {
-		if !premier && recu >= r.netRecu && envoye >= r.netEnvoye {
-			d.NetRecu, d.NetEnvoye = float64(recu-r.netRecu)/ecart, float64(envoye-r.netEnvoye)/ecart
-		}
-		r.netRecu, r.netEnvoye = recu, envoye
-	}
+	d.NetRecu, d.NetEnvoye = r.debitReseau(maintenant)
 	// Disques : disques entiers physiques (ni partitions, ni LVM, ni loop).
 	if lu, ecr, ok := r.lireDisques(); ok {
 		if !premier && lu >= r.disqueLu && ecr >= r.disqueEcr {
@@ -152,6 +148,37 @@ func (r *Releveur) Relever(maintenant time.Time) protocole.Direct {
 	}
 	r.avant = maintenant
 	return d
+}
+
+// ReleverReseau : relevé « réseau seulement » (page Bande passante en
+// direct, demande du 30/11) : une seule lecture, /proc/net/dev (et /sys
+// chaque minute pour reconnaître les cartes physiques). Ni CPU, ni mémoire,
+// ni disques, ni processus : le parcours de /proc/<pid> (le plus coûteux)
+// n'a pas lieu.
+func (r *Releveur) ReleverReseau(maintenant time.Time) protocole.Direct {
+	r.init()
+	if maintenant.Sub(r.physLu) > time.Minute {
+		r.physiques, r.physLu = r.lirePhysiques(), maintenant
+	}
+	d := protocole.Direct{T: maintenant.UnixMilli(), Reseau: true}
+	d.NetRecu, d.NetEnvoye = r.debitReseau(maintenant)
+	return d
+}
+
+// debitReseau : octets/s reçus et envoyés depuis le relevé réseau précédent
+// (0 au premier, ou si un compteur a reculé).
+func (r *Releveur) debitReseau(maintenant time.Time) (recu, envoye float64) {
+	ecart := maintenant.Sub(r.avantNet).Seconds()
+	premier := r.avantNet.IsZero() || ecart <= 0
+	rx, tx, ok := r.lireReseau()
+	if !ok {
+		return 0, 0
+	}
+	if !premier && rx >= r.netRecu && tx >= r.netEnvoye {
+		recu, envoye = float64(rx-r.netRecu)/ecart, float64(tx-r.netEnvoye)/ecart
+	}
+	r.netRecu, r.netEnvoye, r.avantNet = rx, tx, maintenant
+	return recu, envoye
 }
 
 func (r *Releveur) sourceExterne(maintenant time.Time) ([]protocole.ProcessusDirect, bool) {
