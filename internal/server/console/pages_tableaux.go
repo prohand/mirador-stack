@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -213,7 +214,7 @@ func (c *Console) evaluerTableau(ctx context.Context, t *Tableau, vals map[strin
 	pas := pasPour(d)
 	qs := url.Values{}
 	for k, v := range vals {
-		if v != "" {
+		if v != "" && !strings.HasPrefix(k, prefixeTous) {
 			qs.Set(k, v)
 		}
 	}
@@ -439,20 +440,77 @@ func (c *Console) variables(ctx context.Context, t *Tableau, vals map[string]str
 	var out []vueVariable
 	for _, v := range t.Variables {
 		vv := vueVariable{Nom: v.Nom, Titre: v.Titre, Valeur: vals[v.Nom]}
-		if expr, err := requeteVariable(v.Requete, vals); err == nil {
-			if ech, err := c.instant(ctx, expr, maintenant); err == nil {
-				nomEtq := reLabelValues.FindStringSubmatch(v.Requete)[2]
-				for _, e := range ech {
-					if x := e.Etiquettes.Get(nomEtq); x != "" && reValeurVariable.MatchString(x) {
-						vv.Choix = append(vv.Choix, x)
-					}
-				}
-				sort.Strings(vv.Choix)
-			}
-		}
+		vv.Choix, _ = c.choixVariable(ctx, v, vals, maintenant)
 		out = append(out, vv)
 	}
 	return out
+}
+
+// choixVariable : valeurs proposées par un filtre (label_values), triées.
+// false si la requête échoue (liste inconnue).
+func (c *Console) choixVariable(ctx context.Context, v Variable, vals map[string]string, maintenant time.Time) ([]string, bool) {
+	expr, err := requeteVariable(v.Requete, vals)
+	if err != nil {
+		return nil, false
+	}
+	ech, err := c.instant(ctx, expr, maintenant)
+	if err != nil {
+		return nil, false
+	}
+	nomEtq := reLabelValues.FindStringSubmatch(v.Requete)[2]
+	var choix []string
+	for _, e := range ech {
+		if x := e.Etiquettes.Get(nomEtq); x != "" && reValeurVariable.MatchString(x) {
+			choix = append(choix, x)
+		}
+	}
+	sort.Strings(choix)
+	return choix, true
+}
+
+// Filtre de machines sur « tous » (retour du 04/12) : avant, il devenait
+// instance=~".*", donc toutes les machines du parc. Le tableau Proxmox VE
+// montrait ainsi le CPU, la mémoire… de toutes les machines, pas seulement
+// des nœuds. Maintenant, comme « All » dans Grafana : les machines de la
+// liste du filtre seulement. Limité aux filtres sur l'étiquette instance :
+// pour les autres (site, interface, Wi-Fi…), des séries sans l'étiquette
+// disparaîtraient. Valeurs rangées sous une clé interne de vals, jamais
+// reprise dans les adresses.
+const (
+	prefixeTous     = "\x00tous:"
+	tousMachinesMax = 2000 // au-delà : =~".*" (même résultat en pratique, requête plus courte)
+)
+
+func cleTous(nom string) string { return prefixeTous + nom }
+
+// completerTous : pour chaque filtre de machines laissé sur « tous », range
+// la liste de ses machines (expression régulière d'égalités). Liste
+// inconnue (requête en échec) : rien, l'ancien =~".*" s'applique.
+func (c *Console) completerTous(ctx context.Context, t *Tableau, vals map[string]string, maintenant time.Time) {
+	for _, v := range t.Variables {
+		if vals[v.Nom] != "" {
+			continue
+		}
+		m := reLabelValues.FindStringSubmatch(v.Requete)
+		if m == nil || m[2] != "instance" {
+			continue
+		}
+		choix, ok := c.choixVariable(ctx, v, vals, maintenant)
+		if !ok || len(choix) > tousMachinesMax {
+			continue
+		}
+		vals[cleTous(v.Nom)] = alternance(choix)
+	}
+}
+
+// alternance : « a|b|c » où chaque valeur est prise telle quelle (points et
+// « + » échappés), écrite pour une chaîne PromQL (barres obliques doublées).
+func alternance(valeurs []string) string {
+	parts := make([]string, len(valeurs))
+	for i, x := range valeurs {
+		parts[i] = strings.ReplaceAll(regexp.QuoteMeta(x), `\`, `\\`)
+	}
+	return strings.Join(parts, "|")
 }
 
 func (c *Console) pageTableau(q *req) {
@@ -467,8 +525,10 @@ func (c *Console) pageTableau(q *req) {
 		vals, periode, d = map[string]string{}, t.Periode, 6*time.Hour
 	}
 	ctx := q.r.Context()
+	vis := c.variables(ctx, t, vals, q.t) // avant completerTous : listes affichées sans la clé interne
+	c.completerTous(ctx, t, vals, q.t)
 	dt := donneesTableau{T: t, Installe: installe, Periode: periode, Periodes: periodesProposees, Tableaux: c.listeTableaux(),
-		Variables: c.variables(ctx, t, vals, q.t), Rangees: c.evaluerTableau(ctx, t, vals, periode, d, q.t, nil),
+		Variables: vis, Rangees: c.evaluerTableau(ctx, t, vals, periode, d, q.t, nil),
 		Liens: liensPeriodes(t.Nom, t, vals, periode)}
 	c.rendre(q, "tableau", t.Titre, "tableaux", dt)
 }
@@ -520,6 +580,7 @@ func (c *Console) donneesCourbe(q *req) {
 		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: err.Error()})
 		return
 	}
+	c.completerTous(q.r.Context(), t, vals, q.t)
 	donnees := c.courbe(q.r.Context(), p.Requetes, p.Unite, vals, d, q.t)
 	donnees.Seuil = c.seuilModele(q.r.Context(), p.SeuilModele, vals["instance"])
 	donnees.Empile = p.Empile

@@ -49,6 +49,16 @@ func TestPageSante(t *testing.T) {
 	_ = app.Commit()
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
 
+	// Retour du 04/12 : avec un envoi direct (fw), la case « Agents » du
+	// haut de page restait vide (seule la dernière carte était lue).
+	d := b.c.calculerSante(ctx, m)
+	if len(d.Cases) != 4 || d.Cases[2].Titre != "Agents" || d.Cases[2].Valeur != "1" || d.Cases[2].Sur != "1" || d.Cases[2].Texte == "" {
+		t.Errorf("case Agents : %+v", d.Cases)
+	}
+	if d.Cases[3].Valeur != "1" || d.Cases[3].Texte != "fw" || d.Cases[2].Ancre == d.Cases[3].Ancre {
+		t.Errorf("case Envois sans agent : %+v", d.Cases[3])
+	}
+
 	code, corps, _ := b.get(c, "/sante-mirador")
 	if code != 200 {
 		t.Fatalf("code %d", code)
@@ -148,5 +158,39 @@ func TestSanteTempsDeCalcul(t *testing.T) {
 	}
 	if c := l.Chiffres[3]; c.Legende != "interface" {
 		t.Errorf("ordre : %+v", l.Chiffres)
+	}
+}
+
+// Décision du 04/12 : l'objectif de 5 % est jugé sans la part « interface »
+// (regarder la page la fait monter) ; le total reste affiché tel quel.
+func TestSanteTempsDeCalculHorsInterface(t *testing.T) {
+	cas := []struct {
+		nom               string
+		total, interface_ float64 // par seconde (0,052 = 5,2 %)
+		etat              string
+	}{
+		{"au-dessus à cause de la navigation", 0.052, 0.007, "ok"},
+		{"au-dessus même sans l'interface", 0.060, 0.005, "attention"},
+		{"sous l'objectif", 0.040, 0.001, "ok"},
+	}
+	for _, x := range cas {
+		t.Run(x.nom, func(t *testing.T) {
+			b := nouveauBanc(t)
+			cpt := func(nom string, parSeconde float64, etq ...string) serieTest {
+				e := append([]string{"__name__", nom, "instance", "mirador-server", "job", "mirador"}, etq...)
+				return serieTest{e, func(k int) float64 { return float64(k) * 30 * parSeconde }}
+			}
+			b.metriquesSimulees(t, []serieTest{
+				cpt("mirador_serveur_cpu_secondes_total", x.total),
+				cpt("mirador_serveur_temps_secondes_total", x.interface_, "partie", "interface"),
+			})
+			l, ok := b.c.ligneCalcul(t.Context(), b.h.maintenant())
+			if !ok || l.Etat != x.etat {
+				t.Fatalf("état %q attendu : %+v", x.etat, l)
+			}
+			if x.etat == "attention" && !strings.Contains(l.Alerte, "hors interface (5,5 %)") {
+				t.Errorf("alerte : %q", l.Alerte)
+			}
+		})
 	}
 }

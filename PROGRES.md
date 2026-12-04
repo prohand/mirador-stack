@@ -2363,6 +2363,32 @@ Uptime Kuma). Le « 2 % interface » de la carte (15 min) est donc surtout
 le coût des pages ouvertes pour la regarder ; à confirmer avec l'exemple
 « Temps de calcul du serveur, par partie » de l'Explorer, sur 24 h.
 
+## Tableaux : « tous » d'un filtre de machines (04/12, SPEC § 150)
+
+Retour de l'utilisateur : le tableau Proxmox VE montrait toutes les
+machines. Corrigé : « tous » = les machines de la liste du filtre (comme
+Grafana), pour les filtres sur `instance` seulement. Aucun coût nouveau
+(liste déjà calculée, en cache). Tests : `TestTousFiltreMachines`,
+`go test ./internal/server/...` vert.
+
+## Santé de mirador : case « Agents » vide (04/12, SPEC § 151)
+
+Retour de l'utilisateur : la case « Agents » n'affichait rien. Le résumé
+ne lisait que la dernière carte (celle des envois directs, à cause de
+`fw`). Corrigé ; test `TestPageSante`.
+
+Temps de calcul vu le 04/12 en 0.6.41, en naviguant : 5,4 % (ramasse-
+miettes 1,2, règles 0,9, interface 0,7, logs 0,6, mesures 0,3, fond 0,2 ;
+~1,5 % non attribué). Courbe 24 h de l'Explorer : interface à 0 % hors
+visites. Sans navigation : ~4,7 %, sous l'objectif mais de peu.
+
+## Temps de calcul hors interface ; Dependabot (04/12, SPEC § 152)
+
+- Carte « Temps de calcul » : objectif jugé sans la part « interface »
+  (oui de l'utilisateur), total toujours affiché.
+- Dependabot : #123 fusionnée (aws-sdk-go-v2), #122 fermée (notre image,
+  désormais ignorée par Dependabot ; secours du compose à 0.6.41).
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2424,7 +2450,8 @@ sommaire de la page).
   clé `netflow` retirée aux anciens collecteurs, précalcul par heure de la
   page Bande passante. Installé chez l'utilisateur : **0.6.39** (04/12).
 - **0.6.40** (04/12) : SPEC § 148 (alerte d'une sonde supprimée).
-- À publier : SPEC § 149 (Explorer).
+- **0.6.41** (04/12) : SPEC § 149 (Explorer).
+- À publier : SPEC § 150 (« tous » des filtres de machines), § 151 (case « Agents »), § 152 (temps de calcul hors interface, Dependabot).
 
 **À valider par l'utilisateur**
 - SPEC § 146 : bande passante (page, Docker, NetFlow).
