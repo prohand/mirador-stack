@@ -2389,6 +2389,15 @@ visites. Sans navigation : ~4,7 %, sous l'objectif mais de peu.
 - Dependabot : #123 fusionnée (aws-sdk-go-v2), #122 fermée (notre image,
   désormais ignorée par Dependabot ; secours du compose à 0.6.41).
 
+## Santé de mirador : « Sondes du serveur · aucune sonde » (04/12)
+
+Retour de l'utilisateur : la ligne disait « aucune sonde » alors que la
+page Sondes en listait deux. Normal (elles sont faites par le collecteur,
+ligne « Sondes du LAN » de sa carte) mais trompeur. La ligne dit
+maintenant « aucune sonde depuis le VPS · N sondes faites par les
+collecteurs (voir leur carte) ». Aucun coût (compte en mémoire, liste déjà
+lue). Test `TestSanteSondesDuServeurSurCollecteur`.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2456,8 +2465,10 @@ sommaire de la page).
   (« c'est bon »).
 - Relecteur obligatoire sur l'environnement « Signature » : **réglé et
   vérifié** (0.6.42 : deux approbations demandées, binaires puis image).
-- Prochaine version : `modernc.org/sqlite` 1.64.0 et aws-sdk-go-v2
-  1.49.0 (Dependabot #127, #128, fusionnées ; tous les tests verts).
+- **0.6.43** (04/12) : `modernc.org/sqlite` 1.64.0 et aws-sdk-go-v2
+  1.49.0 (Dependabot #127, #128).
+- **0.6.44** (04/12) : ligne « Sondes du serveur » de la page Santé (dit
+  combien de sondes sont faites par les collecteurs).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
