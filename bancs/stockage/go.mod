@@ -9,7 +9,7 @@ require (
 	github.com/klauspost/compress v1.20.5
 	github.com/prometheus/common v0.74.0
 	github.com/prometheus/prometheus v0.316.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
