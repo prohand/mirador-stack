@@ -163,3 +163,17 @@ func (x *sondeur) rendre(ctx context.Context, s essais.Sonde, r essais.Resultat)
 		x.s.journal.Warn("sonde du serveur : écriture", "sonde", s.Nom, "erreur", err)
 	}
 }
+
+// nomsSondes : noms des sondes qui existent, pour le moteur d'alertes (les
+// alertes d'une sonde supprimée se ferment tout de suite).
+func (s *Serveur) nomsSondes(ctx context.Context) (map[string]bool, error) {
+	liste, err := flotte.LireSondes(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	noms := make(map[string]bool, len(liste))
+	for _, x := range liste {
+		noms[x.Nom] = true
+	}
+	return noms, nil
+}

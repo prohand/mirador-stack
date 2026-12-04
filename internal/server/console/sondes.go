@@ -437,7 +437,7 @@ func (c *Console) postSondes(q *req) {
 			return
 		}
 		liste = append(liste, s)
-		err = flotte.EnregistrerSondes(ctx, c.db, liste, q.qui(), q.t)
+		err = c.enregistrerSondes(ctx, q, liste)
 		c.retour(q, "/sondes", err, "sonde « "+s.Nom+" » ajoutée : premier essai dans la minute")
 	case "modifier":
 		// Modifier une sonde (retour du 19/11 : cible HTTPS à changer,
@@ -459,7 +459,7 @@ func (c *Console) postSondes(q *req) {
 			s.Machine = liste[i].Machine // ancien formulaire : machine gardée
 		}
 		liste[i] = s
-		if err = flotte.EnregistrerSondes(ctx, c.db, liste, q.qui(), q.t); err != nil {
+		if err = c.enregistrerSondes(ctx, q, liste); err != nil {
 			c.retour(q, retour+"#modifier", err, "")
 			return
 		}
@@ -481,7 +481,7 @@ func (c *Console) postSondes(q *req) {
 			c.retour(q, "/sondes", fmt.Errorf("sonde « %s » introuvable (déjà retirée ?)", nom), "")
 			return
 		}
-		err = flotte.EnregistrerSondes(ctx, c.db, garde, q.qui(), q.t)
+		err = c.enregistrerSondes(ctx, q, garde)
 		c.retour(q, "/sondes", err, "sonde « "+nom+" » retirée")
 	default:
 		c.retour(q, "/sondes", errors.New("action inconnue"), "")
@@ -560,4 +560,32 @@ func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, 
 		}
 	}
 	return cible, https, p
+}
+
+// enregistrerSondes : enregistre la liste, puis prévient le moteur
+// d'alertes : les alertes d'une sonde supprimée ou renommée se ferment tout
+// de suite (retour du 04/12 : elles restaient jusqu'à 5 min, vue d'ensemble
+// comprise).
+func (c *Console) enregistrerSondes(ctx context.Context, q *req, liste []essais.Sonde) error {
+	if err := flotte.EnregistrerSondes(ctx, c.db, liste, q.qui(), q.t); err != nil {
+		return err
+	}
+	if c.opt.Alertes != nil {
+		c.opt.Alertes.SondesChangees(ctx)
+	}
+	return nil
+}
+
+// sondesExistantes : noms des sondes de la page Sondes. nil si la lecture
+// échoue (rien n'est alors filtré).
+func (c *Console) sondesExistantes(ctx context.Context) map[string]bool {
+	liste, err := flotte.LireSondes(ctx, c.db)
+	if err != nil {
+		return nil
+	}
+	noms := make(map[string]bool, len(liste))
+	for _, s := range liste {
+		noms[s.Nom] = true
+	}
+	return noms
 }

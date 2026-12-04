@@ -105,6 +105,10 @@ type Options struct {
 	// (étiquette instance) ; false si la machine est inconnue. Sert à
 	// « si les données disparaissent » (SPEC § 46). nil : rien n'est gardé.
 	DerniereDonnee func(instance string) (time.Time, bool)
+	// Sondes : noms des sondes qui existent (page Sondes). Une série dont
+	// l'étiquette « sonde » n'y est plus est ignorée : l'alerte d'une sonde
+	// supprimée se ferme tout de suite (voir sondes.go). nil : pas de tri.
+	Sondes func(ctx context.Context) (map[string]bool, error)
 }
 
 // SilenceMin : sans aucune donnée depuis ce temps, une machine est muette
@@ -157,6 +161,9 @@ type Moteur struct {
 	// évaluées tout de suite (au plus une fois toutes les 5 s).
 	reveil     chan struct{}
 	reveilleLe time.Time
+	// sondes : sondes qui existent, relues toutes les 10 s et à chaque
+	// changement (SondesChangees). nil : inconnues, rien n'est trié.
+	sondes map[string]bool
 }
 
 // Nouveau crée le moteur, charge les règles et les alertes en cours.
@@ -187,6 +194,7 @@ func Nouveau(ctx context.Context, opt Options) (*Moteur, error) {
 	if err := m.Recharger(ctx); err != nil {
 		return nil, err
 	}
+	m.chargerSondes(ctx)
 	if err := m.restaurer(ctx); err != nil {
 		return nil, fmt.Errorf("alertes en cours : %w", err)
 	}
@@ -364,6 +372,9 @@ func (m *Moteur) Boucle(ctx context.Context) {
 			minuterie.Stop()
 			if err := m.Recharger(ctx); err != nil {
 				m.opt.Journal.Error("rechargement des règles", "erreur", err)
+			}
+			if m.chargerSondes(ctx) { // sondes changées (un autre chemin que la page Sondes)
+				m.fermerSondesRetirees(ctx)
 			}
 		case <-minuterie.C:
 			m.EvaluerDues(ctx, m.opt.Maintenant())
@@ -552,6 +563,9 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	enGrace := ts.Before(m.debut.Add(m.opt.Grace))
 	for _, x := range res {
 		etq := etiquettesAlerte(x.etq, &r.def)
+		if m.sondeRetiree(etq) {
+			continue // sonde supprimée : sa dernière valeur reste lisible 5 min, on l'ignore
+		}
 		h := etq.Hash()
 		if vues[h] {
 			continue // deux séries donnent les mêmes étiquettes : une seule alerte
@@ -582,13 +596,16 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		if vues[h] {
 			continue
 		}
-		if a.Etat == Active && ts.Sub(a.vueLe) < time.Duration(r.def.Garder) {
+		// Sonde supprimée : fin tout de suite, sans « garder » ni attente
+		// du retour des données (elles ne reviendront pas).
+		retiree := m.sondeRetiree(a.Etiquettes)
+		if a.Etat == Active && !retiree && ts.Sub(a.vueLe) < time.Duration(r.def.Garder) {
 			continue // « garder » : encore active un moment
 		}
 		// Si les données disparaissent (SPEC § 46) : la série a disparu parce
 		// que la machine n'envoie plus rien ; l'alerte reste ouverte tant que
 		// rien ne revient (sauf réglage « fermer »).
-		if a.Etat == Active && r.def.Absence != AbsenceFermer {
+		if a.Etat == Active && !retiree && r.def.Absence != AbsenceFermer {
 			if derniere, muette := m.muette(a.Etiquettes.Get("instance"), ts); muette {
 				if a.AbsenteDepuis.IsZero() {
 					a.AbsenteDepuis = derniere
