@@ -403,8 +403,14 @@ func (c *Console) casesSondes(ctx context.Context, t time.Time) casesSondes {
 	if err != nil {
 		return s
 	}
+	// Sondes supprimées : leurs séries restent lisibles 10 min ; on ne
+	// compte que les sondes qui existent (retour du 04/12).
+	existe := c.sondesExistantes(ctx)
 	var echecs []string
 	for _, e := range ech {
+		if existe != nil && !existe[e.Etiquettes.Get("sonde")] {
+			continue
+		}
 		s.Total++
 		if e.Valeur >= 1 {
 			s.OK++
@@ -422,6 +428,7 @@ func (c *Console) casesSondes(ctx context.Context, t time.Time) casesSondes {
 func (c *Console) caseCertificat(ctx context.Context, t time.Time) caseCertificat {
 	var out caseCertificat
 	min := math.Inf(1)
+	existe := c.sondesExistantes(ctx) // sonde supprimée : son certificat n'est plus suivi
 	for _, x := range []struct{ expr, etiq string }{
 		{`min by (sonde) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[1h]))`, "sonde"},
 		{`min by (instance, path) (last_over_time(ssl_cert_not_after_timestamp_seconds[1h]))`, "path"},
@@ -431,6 +438,9 @@ func (c *Console) caseCertificat(ctx context.Context, t time.Time) caseCertifica
 			continue
 		}
 		for _, e := range ech {
+			if x.etiq == "sonde" && existe != nil && !existe[e.Etiquettes.Get("sonde")] {
+				continue
+			}
 			if e.Valeur < min {
 				min, out.Nom, out.Connu = e.Valeur, e.Etiquettes.Get(x.etiq), true
 				out.Machine = ""
