@@ -9817,3 +9817,15 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   reçues, déjà filtrées (`reValeurVariable`) puis échappées ; la clé
   interne n'est jamais reprise dans les adresses.
 - Test : `TestTousFiltreMachines`.
+
+## 151. Santé de mirador : case « Agents » vide (04/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Bug : la case « Agents » du haut de la page restait vide (ni nombre, ni
+  texte) dès qu'un équipement envoie sans agent (ex. `fw`, Telegraf).
+- Cause : le résumé ne lisait que la **dernière** carte de la page ; avec
+  un envoi direct, c'est la carte « Envois directs », et la ligne
+  « Agents » est dans la carte d'avant.
+- Correction : le résumé lit toutes les cartes des agents (agents, puis
+  envois directs). Lien de la case « Agents » vers la carte des agents,
+  celui de « Envois sans agent » vers la carte des envois.
+- Coût : aucun. Test : `TestPageSante` (échoue sans la correction).

@@ -49,6 +49,16 @@ func TestPageSante(t *testing.T) {
 	_ = app.Commit()
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
 
+	// Retour du 04/12 : avec un envoi direct (fw), la case « Agents » du
+	// haut de page restait vide (seule la dernière carte était lue).
+	d := b.c.calculerSante(ctx, m)
+	if len(d.Cases) != 4 || d.Cases[2].Titre != "Agents" || d.Cases[2].Valeur != "1" || d.Cases[2].Sur != "1" || d.Cases[2].Texte == "" {
+		t.Errorf("case Agents : %+v", d.Cases)
+	}
+	if d.Cases[3].Valeur != "1" || d.Cases[3].Texte != "fw" || d.Cases[2].Ancre == d.Cases[3].Ancre {
+		t.Errorf("case Envois sans agent : %+v", d.Cases[3])
+	}
+
 	code, corps, _ := b.get(c, "/sante-mirador")
 	if code != 200 {
 		t.Fatalf("code %d", code)

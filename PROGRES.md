@@ -2371,6 +2371,17 @@ Grafana), pour les filtres sur `instance` seulement. Aucun coût nouveau
 (liste déjà calculée, en cache). Tests : `TestTousFiltreMachines`,
 `go test ./internal/server/...` vert.
 
+## Santé de mirador : case « Agents » vide (04/12, SPEC § 151)
+
+Retour de l'utilisateur : la case « Agents » n'affichait rien. Le résumé
+ne lisait que la dernière carte (celle des envois directs, à cause de
+`fw`). Corrigé ; test `TestPageSante`.
+
+Temps de calcul vu le 04/12 en 0.6.41, en naviguant : 5,4 % (ramasse-
+miettes 1,2, règles 0,9, interface 0,7, logs 0,6, mesures 0,3, fond 0,2 ;
+~1,5 % non attribué). Courbe 24 h de l'Explorer : interface à 0 % hors
+visites. Sans navigation : ~4,7 %, sous l'objectif mais de peu.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2433,7 +2444,7 @@ sommaire de la page).
   page Bande passante. Installé chez l'utilisateur : **0.6.39** (04/12).
 - **0.6.40** (04/12) : SPEC § 148 (alerte d'une sonde supprimée).
 - **0.6.41** (04/12) : SPEC § 149 (Explorer).
-- À publier : SPEC § 150 (« tous » des filtres de machines).
+- À publier : SPEC § 150 (« tous » des filtres de machines), § 151 (case « Agents »).
 
 **À valider par l'utilisateur**
 - SPEC § 146 : bande passante (page, Docker, NetFlow).
