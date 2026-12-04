@@ -27,6 +27,9 @@ type entreeMenu struct {
 	// Court : libellé de la barre du bas du téléphone, si le libellé est
 	// trop long pour y tenir sur une ligne (retour du 20/11).
 	Court string
+	// Option : entrée montrée seulement si l'option est activée dans les
+	// réglages (« explorer » : Réglages › Interface, SPEC § 149).
+	Option string
 }
 
 var groupesMenu = []string{"Supervision", "Configuration"}
@@ -47,6 +50,8 @@ var entreesMenu = []entreeMenu{
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
 	{Cle: "bande-passante", Href: "/bande-passante", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
+	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
+	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/sante-mirador", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
 	{Cle: "regles", Href: "/regles", Icone: "regles", Libelle: "Règles", Groupe: 1},
@@ -138,7 +143,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		p.MenuElements = append(p.MenuElements, elementMenu{Titre: titre, Classe: fmtOrdre(g*30, g*30)})
 		var dansGroupe []entreeMenu
 		for _, e := range entreesMenu {
-			if e.Groupe == g && (!e.Admin || p.Admin) {
+			if e.Groupe == g && (!e.Admin || p.Admin) && (e.Option != "explorer" || p.Explorer) {
 				dansGroupe = append(dansGroupe, e)
 			}
 		}
@@ -162,7 +167,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		bas = basDefaut
 	}
 	for _, c := range bas {
-		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) {
+		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) && (e.Option != "explorer" || p.Explorer) {
 			p.MenuBas = append(p.MenuBas, p.lienDe(e))
 		}
 	}

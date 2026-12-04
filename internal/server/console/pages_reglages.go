@@ -977,6 +977,9 @@ type ReglagesInterface struct {
 	// Ingestion : adresse publique d'ingestion (https://hôte[:port]) que les
 	// agents utilisent ; sert à afficher la commande d'installation complète.
 	Ingestion string `json:"ingestion,omitempty"`
+	// Explorer : page de requêtes PromQL libres pour les administrateurs
+	// (SPEC § 149) ; désactivée par défaut.
+	Explorer bool `json:"explorer,omitempty"`
 }
 
 func interfaceDefaut() ReglagesInterface {
@@ -1129,9 +1132,9 @@ func (c *Console) postInterface(q *req) {
 		}
 		r.DebugJusqua = q.t.Add(time.Duration(m) * time.Minute).Unix()
 	case "defaut":
-		ing := r.Ingestion // l'adresse du serveur n'est pas un réglage d'affichage
+		ing, exp := r.Ingestion, r.Explorer // ni l'adresse du serveur ni l'explorateur ne sont des réglages d'affichage
 		r = interfaceDefaut()
-		r.Ingestion = ing
+		r.Ingestion, r.Explorer = ing, exp
 	case "geoip":
 		// « Télécharger maintenant » : fait par le serveur dans la minute.
 		if c.opt.GeoIP != nil && r.GeoIP {
@@ -1177,6 +1180,8 @@ func (c *Console) postInterface(q *req) {
 		}
 	case "apparence":
 		r.Theme, r.Menu, r.MenuReplie = f.texte("theme"), f.texte("menu"), f.coche("menu_replie")
+	case "explorer":
+		r.Explorer = f.coche("explorer")
 	case "geoip_auto":
 		avantGeo := r.GeoIP
 		r.GeoIP = f.coche("geoip")

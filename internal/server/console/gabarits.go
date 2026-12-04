@@ -704,6 +704,7 @@ type Page struct {
 	MenuBas      []lienMenu
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
+	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
 	D            any
 }
 
@@ -737,6 +738,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if r := c.interfaceCourante.Load(); r != nil {
 		p.ThemeChoix = r.Theme
 		p.Disposition, p.Replie = r.Menu, r.MenuReplie
+		p.Explorer = r.Explorer
 	}
 	if auth.ThemesUtilisateur[q.u.Theme] {
 		p.ThemeChoix = q.u.Theme

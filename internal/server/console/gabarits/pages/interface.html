@@ -34,6 +34,11 @@
 {{if $d.GeoIP}}<button name="action" value="geoip" class="secondaire petit">Télécharger maintenant</button>{{end}}</form>{{end}}
 <p class="aide"><small class="aide">Source : download.db-ip.com (adresse figée dans le code) · IP Geolocation by <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a> (CC BY 4.0). Décocher efface la base du disque tout de suite.</small></p></section>
 
+<section class="carte" id="explorer"><div class="entete-carte"><h2>Explorer</h2>{{if $d.Explorer}}<span class="pastille ok">activé</span>{{else}}<span class="pastille">désactivé</span>{{end}}</div>
+<p class="sous">Page pour tracer une requête PromQL libre, sans créer de tableau. Administrateurs seulement ; mêmes limites que les tableaux. Activée, elle apparaît dans le menu (Supervision).</p>
+{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="explorer">
+<label class="case"><input type="checkbox" name="explorer" value="1" {{if $d.Explorer}}checked{{end}}> Activer la page Explorer</label><button class="secondaire petit">Enregistrer</button>{{if $d.Explorer}} <a class="bouton petit" href="/explorer">Ouvrir</a>{{end}}</form>{{end}}</section>
+
 <details class="carte" id="depannage"{{if gt $d.DebugJusqua 0}} open{{end}}><summary><strong>Dépannage</strong> <span class="doux">· journal du serveur : {{if gt $d.DebugJusqua 0}}debug jusqu'au {{dateS $d.DebugJusqua}}{{else}}normal (info){{end}}</span></summary>
 <p>Le mode debug écrit beaucoup plus dans le journal du serveur, puis revient tout seul à « info ».</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="debug">
