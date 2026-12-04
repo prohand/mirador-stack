@@ -9754,7 +9754,7 @@ quelques minutes (page Alertes et vue d'ensemble).
   état « résolue » en base ; échoue sans la correction),
   `TestSondesIllisiblesRienFerme`, `TestCasesSondesSansSondeSupprimee`.
 
-## 149. Explorer : une requête PromQL libre, activable (04/12, demande de l'utilisateur) **[Fait, à valider]**
+## 149. Explorer : une requête PromQL libre, activable (04/12, demande de l'utilisateur) **[Fait, validé le 04/12]**
 
 Besoin : regarder une série (ex. temps de calcul du serveur par partie)
 sans créer de tableau.

@@ -2459,11 +2459,10 @@ sommaire de la page).
 - Prochaine version : `modernc.org/sqlite` 1.64.0 et aws-sdk-go-v2
   1.49.0 (Dependabot #127, #128, fusionnées ; tous les tests verts).
 
-**Validé le 04/12** : SPEC § 144, 145, 147, 148, 150, 151, 152.
+**Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
 - SPEC § 146 : bande passante (page, Docker, NetFlow) — **en cours**.
-- SPEC § 149 : page Explorer.
 - SPEC § 136 à 142 : pare-feu par machine et flux sortants, carte et
   « Mon réseau », classements, choix d'un pare-feu, grand parc, et les
   améliorations du 27/11 (§ 142, dont adresses SSH connues).
