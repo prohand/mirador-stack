@@ -2348,6 +2348,21 @@ de l'interface : la carte couvre 15 min, l'utilisateur naviguait à ce
 moment-là. Pas de nouvelle mesure (choix de l'utilisateur) ; à relire sur
 la carte à un moment où personne n'utilise l'interface.
 
+## Explorer (04/12, SPEC § 149)
+
+Demande de l'utilisateur : page de requête PromQL libre, activable dans
+Réglages › Interface (désactivée par défaut, administrateurs seulement).
+Réutilise le lecteur et les aides de l'éditeur de panneau ; aucun coût
+tant que la page n'est pas ouverte, aucune écriture. Tests : `TestExplorer`,
+`go test ./internal/server/...` vert. Captures sur la démo : ordinateur
+(clair) et téléphone (sombre), aucune erreur dans la console.
+
+Journal nginx du VPS (04/12) : en dehors du navigateur de l'utilisateur,
+personne n'appelle l'interface de mirador (les `/api/push/…` sont pour
+Uptime Kuma). Le « 2 % interface » de la carte (15 min) est donc surtout
+le coût des pages ouvertes pour la regarder ; à confirmer avec l'exemple
+« Temps de calcul du serveur, par partie » de l'Explorer, sur 24 h.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2408,7 +2423,8 @@ sommaire de la page).
 - Faits depuis (PR #118, #119, #121) : tag posé avant toute publication,
   clé `netflow` retirée aux anciens collecteurs, précalcul par heure de la
   page Bande passante. Installé chez l'utilisateur : **0.6.39** (04/12).
-- À publier : SPEC § 148 (alerte d'une sonde supprimée).
+- **0.6.40** (04/12) : SPEC § 148 (alerte d'une sonde supprimée).
+- À publier : SPEC § 149 (Explorer).
 
 **À valider par l'utilisateur**
 - SPEC § 146 : bande passante (page, Docker, NetFlow).
