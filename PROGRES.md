@@ -2430,9 +2430,8 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
   1er essai : image Docker 0.6.37 publiée sans signature ni release
   (`mirador-maj-serveur` la refusait), remplacée par la publication
   complète au 2e essai.
-- Relecteur obligatoire sur l'environnement « signature » : **sans doute
-  pas réglé** (la 0.6.37 n'a pas attendu d'approbation). À vérifier :
-  Settings › Environments › signature › Required reviewers.
+- Relecteur obligatoire sur l'environnement « signature » : réglé
+  (vérifié à la 0.6.42).
 
 **Corrigé le 30/11 au soir (retour de l'utilisateur)** : le lien
 « Courbe › » de la page Bande passante ouvrait la page générale de la
@@ -2451,12 +2450,19 @@ sommaire de la page).
   page Bande passante. Installé chez l'utilisateur : **0.6.39** (04/12).
 - **0.6.40** (04/12) : SPEC § 148 (alerte d'une sonde supprimée).
 - **0.6.41** (04/12) : SPEC § 149 (Explorer).
-- À publier : SPEC § 150 (« tous » des filtres de machines), § 151 (case « Agents »), § 152 (temps de calcul hors interface, Dependabot).
+- **0.6.42** (04/12) : SPEC § 150 (« tous » des filtres de machines),
+  § 151 (case « Agents »), § 152 (temps de calcul hors interface,
+  Dependabot). **Installée et vérifiée par l'utilisateur le 04/12**
+  (« c'est bon »).
+- Relecteur obligatoire sur l'environnement « Signature » : **réglé et
+  vérifié** (0.6.42 : deux approbations demandées, binaires puis image).
+- Prochaine version : `modernc.org/sqlite` 1.64.0 et aws-sdk-go-v2
+  1.49.0 (Dependabot #127, #128, fusionnées ; tous les tests verts).
+
+**Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
-- SPEC § 146 : bande passante (page, Docker, NetFlow).
-- SPEC § 145 : revue du 29/11 et sa suite (DisqueLent, GOMEMLIMIT).
-- SPEC § 144 : revue de sécurité du 28/11.
+- SPEC § 146 : bande passante (page, Docker, NetFlow) — **en cours**.
 - SPEC § 136 à 142 : pare-feu par machine et flux sortants, carte et
   « Mon réseau », classements, choix d'un pare-feu, grand parc, et les
   améliorations du 27/11 (§ 142, dont adresses SSH connues).
