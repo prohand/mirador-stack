@@ -9715,3 +9715,41 @@ et 7 j trop lentes sur un très grand parc)
   possible : refaire chaque heure une seconde fois vers H + 1 h (~0,2 s de
   plus par heure).
 
+
+## 148. Sonde supprimée : son alerte se ferme tout de suite (04/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Bug : quand on supprimait une sonde en alerte, l'alerte restait affichée
+quelques minutes (page Alertes et vue d'ensemble).
+
+- Cause : le moteur lit la dernière valeur d'une série jusqu'à 5 min en
+  arrière (comme Prometheus). La sonde supprimée restait donc « en
+  échec » jusqu'à 5 min ; l'alerte du certificat (règle évaluée toutes
+  les 15 min) pouvait rester 15 min. La vue d'ensemble lisait aussi les
+  10 dernières minutes (case « Sondes ») et la dernière heure (case
+  « Certificat ») sans regarder si la sonde existait encore.
+- Correction :
+  - le moteur connaît la liste des sondes (réglage « sondes ») ; une série
+    dont l'étiquette `sonde` n'y est plus est ignorée ;
+  - après chaque enregistrement de la liste (page Sondes, sondes d'une
+    machine), la console appelle `SondesChangees` : les alertes des sondes
+    supprimées ou renommées se ferment **avant le retour à la page**
+    (notification de fin, comme pour une règle retirée ; « en attente » :
+    effacée sans bruit) ; « garder » et « si les données disparaissent »
+    ne les retiennent pas (les données ne reviendront pas) ;
+  - liste relue toutes les 10 s (avec les règles) : un changement venu
+    d'ailleurs est vu en 10 s au plus ;
+  - liste illisible : l'ancienne est gardée, rien n'est fermé à tort ;
+  - vue d'ensemble : cases « Sondes » et « Certificat » limitées aux
+    sondes qui existent.
+- Coût mesuré : relecture de la liste (50 sondes, le maximum) ~75 µs et
+  42 Ko alloués, toutes les 10 s : moins de 0,001 % d'un cœur. Vue
+  d'ensemble : deux lectures de plus par affichage (~150 µs). Aucune
+  écriture disque de plus, aucune migration.
+- Menaces : rien de nouveau (lecture d'un réglage déjà en base ; aucune
+  entrée d'utilisateur dans les requêtes). Une sonde ne peut pas faire
+  taire l'alerte d'une autre : seules les alertes portant le nom d'une
+  sonde **absente** de la liste sont fermées.
+- Tests : `TestSondeSupprimeeFermeeToutDeSuite` (fin tout de suite, pas de
+  retour à l'évaluation suivante alors que la valeur est encore lisible,
+  état « résolue » en base ; échoue sans la correction),
+  `TestSondesIllisiblesRienFerme`, `TestCasesSondesSansSondeSupprimee`.
