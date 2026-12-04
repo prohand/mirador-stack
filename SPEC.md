@@ -9270,7 +9270,7 @@ telle ligne seulement.
 - Enrôlement : un jeton expiré reste refusé pour une première demande et
   après la remise du token ; seule une demande déjà en attente reste suivie.
 
-## 144. Revue de sécurité du 28/11 **[Fait, à valider]**
+## 144. Revue de sécurité du 28/11 **[Fait, validé le 04/12]**
 
 Demande de l'utilisateur : « revue complète de sécurité », puis « fais tout
 dans la même PR ». Cinq analyses en lecture seule (connexion et droits ;
@@ -9391,7 +9391,7 @@ PROGRES.md, « Revue de sécurité du 28/11 ».
   l'environnement « signature » ; `MIRADOR_MAJ_RACINE=non` en local.
 - Émetteur syslog identifié par son adresse IP seulement.
 
-## 145. Revue du 29/11 : données perdues en silence, robustesse, heures calmes **[Fait, à valider]**
+## 145. Revue du 29/11 : données perdues en silence, robustesse, heures calmes **[Fait, validé le 04/12]**
 
 Demande de l'utilisateur : « trouve des améliorations », puis « fais tous »
 (A, B et C) et « sans son » pour les heures calmes. Deux analyses en lecture
@@ -9540,7 +9540,7 @@ serveur (~150 paquets compilés). C'est `tsdb` de Prometheus qui importe
   (ligne `GOMEMLIMIT` du compose de l'utilisateur, puis
   `docker compose up -d`).
 
-## 146. Bande passante : qui consomme le plus (30/11, maquettes validées) **[Fait, à valider]**
+## 146. Bande passante : qui consomme le plus (30/11, maquettes validées) **[Fait, validation en cours]**
 
 Demande de l'utilisateur : « voir qui consomme le plus la bande passante »,
 puis les trois propositions (« fais les 3, tout dans la même PR »).
@@ -9626,7 +9626,7 @@ puis les trois propositions (« fais les 3, tout dans la même PR »).
   nouvelle configuration et garde l'ancienne (le serveur ne retire pas
   encore la clé `netflow`, comme il le fait pour `services`). À faire.
 
-## 147. Bande passante : « En direct » et période « 15 min » (30/11 au soir, maquettes validées) **[Fait, à valider]**
+## 147. Bande passante : « En direct » et période « 15 min » (30/11 au soir, maquettes validées) **[Fait, validé le 04/12]**
 
 Demande de l'utilisateur : « faire du temps réel sur la bande passante » ;
 maquettes du 30/11 validées après retouche (10 machines filtrables, courbe
@@ -9716,7 +9716,7 @@ et 7 j trop lentes sur un très grand parc)
   plus par heure).
 
 
-## 148. Sonde supprimée : son alerte se ferme tout de suite (04/12, retour de l'utilisateur) **[Fait, à valider]**
+## 148. Sonde supprimée : son alerte se ferme tout de suite (04/12, retour de l'utilisateur) **[Fait, validé le 04/12]**
 
 Bug : quand on supprimait une sonde en alerte, l'alerte restait affichée
 quelques minutes (page Alertes et vue d'ensemble).
@@ -9791,7 +9791,7 @@ sans créer de tableau.
   404). Vérifié dans Chrome sans tête sur la démo (1 366 px clair, 390 px
   sombre) : aucune erreur dans la console.
 
-## 150. Tableaux : « tous » d'un filtre de machines = les machines de sa liste (04/12, retour de l'utilisateur) **[Fait, à valider]**
+## 150. Tableaux : « tous » d'un filtre de machines = les machines de sa liste (04/12, retour de l'utilisateur) **[Fait, validé le 04/12]**
 
 Bug : tableau Proxmox VE, filtre « Nœud » sur « tous » : les courbes CPU,
 mémoire, réseau, disques… montraient toutes les machines du parc.
@@ -9818,7 +9818,7 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   interne n'est jamais reprise dans les adresses.
 - Test : `TestTousFiltreMachines`.
 
-## 151. Santé de mirador : case « Agents » vide (04/12, retour de l'utilisateur) **[Fait, à valider]**
+## 151. Santé de mirador : case « Agents » vide (04/12, retour de l'utilisateur) **[Fait, validé le 04/12]**
 
 - Bug : la case « Agents » du haut de la page restait vide (ni nombre, ni
   texte) dès qu'un équipement envoie sans agent (ex. `fw`, Telegraf).
@@ -9830,7 +9830,7 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   celui de « Envois sans agent » vers la carte des envois.
 - Coût : aucun. Test : `TestPageSante` (échoue sans la correction).
 
-## 152. Temps de calcul jugé hors interface ; Dependabot (04/12, décisions de l'utilisateur) **[Fait, à valider]**
+## 152. Temps de calcul jugé hors interface ; Dependabot (04/12, décisions de l'utilisateur) **[Fait, validé le 04/12]**
 
 - **Objectif CPU sans la part « interface »** : la carte « Temps de
   calcul » (Santé de mirador) couvre 15 min ; la regarder fait monter la
