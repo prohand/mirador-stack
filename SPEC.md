@@ -9790,3 +9790,59 @@ sans créer de tableau.
   permise → erreur ; compte en lecture refusé ; désactivée à nouveau →
   404). Vérifié dans Chrome sans tête sur la démo (1 366 px clair, 390 px
   sombre) : aucune erreur dans la console.
+
+## 150. Tableaux : « tous » d'un filtre de machines = les machines de sa liste (04/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Bug : tableau Proxmox VE, filtre « Nœud » sur « tous » : les courbes CPU,
+mémoire, réseau, disques… montraient toutes les machines du parc.
+
+- Cause : « tous » devenait `instance=~".*"`. Les métriques `node_*` étant
+  envoyées par toutes les machines, le tableau les prenait toutes, pas
+  seulement les nœuds de la liste du filtre.
+- Correction : comme « All » dans Grafana, « tous » devient la liste des
+  valeurs du filtre (`instance=~"pve1|pve2"`, chaque nom pris tel quel :
+  points et « + » échappés). Liste vide : aucune machine. Liste illisible
+  (requête en échec) ou plus de 2 000 machines : ancien `=~".*"`.
+- Limité aux filtres sur l'étiquette `instance` (la machine). Les autres
+  filtres (site, environnement, interface, Wi-Fi…) restent sur `.*` : des
+  séries sans l'étiquette disparaîtraient sinon.
+- Effet sur les autres tableaux fournis : Conteneur (machines avec
+  Docker), Certificats TLS, Synology (machines SNMP) et Serveurs Linux
+  (sans les nœuds Proxmox et hyperviseurs, comme le dit déjà son filtre).
+  Les tableaux importés suivent la même règle.
+- Coût : la liste du filtre est déjà calculée pour l'afficher ; requête en
+  cache 20 s, partagée par les courbes de la page. Rien de plus en mémoire
+  ni sur le disque.
+- Menaces : aucune entrée nouvelle ; les valeurs viennent des étiquettes
+  reçues, déjà filtrées (`reValeurVariable`) puis échappées ; la clé
+  interne n'est jamais reprise dans les adresses.
+- Test : `TestTousFiltreMachines`.
+
+## 151. Santé de mirador : case « Agents » vide (04/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Bug : la case « Agents » du haut de la page restait vide (ni nombre, ni
+  texte) dès qu'un équipement envoie sans agent (ex. `fw`, Telegraf).
+- Cause : le résumé ne lisait que la **dernière** carte de la page ; avec
+  un envoi direct, c'est la carte « Envois directs », et la ligne
+  « Agents » est dans la carte d'avant.
+- Correction : le résumé lit toutes les cartes des agents (agents, puis
+  envois directs). Lien de la case « Agents » vers la carte des agents,
+  celui de « Envois sans agent » vers la carte des envois.
+- Coût : aucun. Test : `TestPageSante` (échoue sans la correction).
+
+## 152. Temps de calcul jugé hors interface ; Dependabot (04/12, décisions de l'utilisateur) **[Fait, à valider]**
+
+- **Objectif CPU sans la part « interface »** : la carte « Temps de
+  calcul » (Santé de mirador) couvre 15 min ; la regarder fait monter la
+  part « interface » (0,7 à 2 % en naviguant, 0 % sinon : courbe de 24 h
+  dans l'Explorer). L'état « à regarder » se juge maintenant sur le total
+  **moins** l'interface ; le total reste affiché tel quel. Texte : « au-
+  dessus de l'objectif de 5 % d'un cœur hors interface (x %) ». Coût :
+  aucun (la part est déjà lue). Test : `TestSanteTempsDeCalculHorsInterface`.
+- **Dependabot** : #123 (aws-sdk-go-v2 1.48.0 → 1.48.2, CI verte)
+  fusionnée. #122 fermée : elle changeait l'image par défaut de
+  `mirador-server` dans le `docker-compose.yml`, notre propre image, qui
+  change à chaque version et se met à jour depuis l'interface (`.env`,
+  `mirador-maj-serveur`). Dependabot l'ignore désormais
+  (`ignore: *mirador-server`) ; valeur de secours mise à 0.6.41 à la main.
+  Aucune alerte de sécurité Dependabot ouverte.

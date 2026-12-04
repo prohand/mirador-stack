@@ -165,6 +165,7 @@ func (c *Console) calculerSante(ctx context.Context, t time.Time) donneesSante {
 	for _, m := range collecteurs {
 		d.Cartes = append(d.Cartes, c.carteCollecteurSante(ctx, m, sondes, lues, t))
 	}
+	premiereAgents := len(d.Cartes) // carte des agents, puis celle des envois directs s'il y en a
 	d.Cartes = append(d.Cartes, c.cartesAgentsSante(ctx, machines, t)...)
 
 	// Totaux, bandeau et cases.
@@ -215,12 +216,17 @@ func (c *Console) calculerSante(ctx context.Context, t time.Time) donneesSante {
 	default:
 		caseCol.Texte = resumeNoms(noms) + " · " + accorderTexte(strconv.Itoa(pb)+" partie(s) à regarder")
 	}
-	// Agents et envois.
-	ag := d.Cartes[len(d.Cartes)-1]
-	caseAgents = caseSante{Titre: "Agents", Icone: "ecran", Ancre: "#carte-" + strconv.Itoa(len(d.Cartes)-1)}
-	caseEnvois = caseSante{Titre: "Envois sans agent", Icone: "envoi", Ancre: caseAgents.Ancre, Valeur: "0", Texte: "aucun équipement n'envoie lui-même"}
+	// Agents et envois. Retour du 04/12 : seule la dernière carte était lue ;
+	// avec un envoi direct (fw), c'est celle des envois, et la case
+	// « Agents » restait vide. Toutes les cartes des agents sont lues.
+	caseAgents = caseSante{Titre: "Agents", Icone: "ecran", Ancre: "#carte-" + strconv.Itoa(premiereAgents)}
+	caseEnvois = caseSante{Titre: "Envois sans agent", Icone: "envoi", Ancre: "#carte-" + strconv.Itoa(len(d.Cartes)-1), Valeur: "0", Texte: "aucun équipement n'envoie lui-même"}
 	var envois []string
-	for _, l := range ag.Lignes {
+	var lignes []ligneSante
+	for _, k := range d.Cartes[premiereAgents:] {
+		lignes = append(lignes, k.Lignes...)
+	}
+	for _, l := range lignes {
 		switch {
 		case l.Nom == "Agents": // nom de la ligne (ligneAgents) : « mirador-agent » ne trouvait rien
 			// « 5 / 11 en ligne » → 5 sur 11 ; le texte dit l'état des mises à jour.
@@ -884,22 +890,30 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	}
 	pct := func(v float64) string { return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + " %" }
 	l := ligneSante{Etat: "ok", Icone: "cpu", Nom: "Temps de calcul",
-		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 %)"}
+		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 %, hors interface)"}
 	l.Chiffres = append(l.Chiffres, chiffreSante{pct(total), "au total"})
-	if total >= objectifCPU {
-		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur"
-	}
 	type part struct {
 		nom string
 		v   float64
 	}
 	var parts []part
+	interfaceV := 0.0
 	if ech, err := c.instant(ctx, `100 * rate(mirador_serveur_temps_secondes_total{job="mirador"}[15m])`, t); err == nil {
 		for _, e := range ech {
 			if n := nomsParties[e.Etiquettes.Get("partie")]; n != "" {
 				parts = append(parts, part{n, e.Valeur})
 			}
+			if e.Etiquettes.Get("partie") == "interface" {
+				interfaceV = e.Valeur
+			}
 		}
+	}
+	// Objectif jugé sans la part « interface » (décision du 04/12) : la
+	// carte couvre 15 min, et regarder la page fait monter ce chiffre ;
+	// naviguer est un usage normal, pas un travail de fond. Le total reste
+	// affiché tel quel.
+	if hors := max(0, total-interfaceV); hors >= objectifCPU {
+		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur hors interface ("+pct(hors)+")"
 	}
 	if v, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_gc_secondes_total{job="mirador"}[15m])`, t); ok {
 		parts = append(parts, part{"ramasse-miettes", v})
