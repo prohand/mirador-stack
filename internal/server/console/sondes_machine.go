@@ -452,7 +452,7 @@ func (c *Console) postSondesMachine(q *req) {
 			c.retour(q, retour, fmt.Errorf("sonde « %s » introuvable sur cette machine", s), "")
 			return
 		}
-		err = flotte.EnregistrerSondes(ctx, c.db, garde, q.qui(), q.t)
+		err = c.enregistrerSondes(ctx, q, garde)
 		c.retour(q, retour, err, "sonde « "+s+" » retirée")
 		return
 	default:
@@ -473,7 +473,7 @@ func (c *Console) postSondesMachine(q *req) {
 	for _, s := range ajout {
 		noms = append(noms, "« "+s.Nom+" »")
 	}
-	err = flotte.EnregistrerSondes(ctx, c.db, append(liste, ajout...), q.qui(), q.t)
+	err = c.enregistrerSondes(ctx, q, append(liste, ajout...))
 	var msg []string
 	if len(noms) > 0 {
 		msg = append(msg, strings.Join(noms, ", ")+" "+accordSimple(len(ajout), "ajoutée", "ajoutées")+" (premier essai dans la minute)")

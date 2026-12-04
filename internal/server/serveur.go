@@ -169,7 +169,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	}
 	s.vus.recharger(ctx, s)
 	if s.alertes, err = alertes.Nouveau(ctx, alertes.Options{DB: s.db, Donnees: s.met.Requetes(), DerniereDonnee: s.derniereDonnee,
-		Journal: journal.With("composant", "alertes"), Remplacees: modeles.EstRemplacee}); err != nil {
+		Journal: journal.With("composant", "alertes"), Remplacees: modeles.EstRemplacee, Sondes: s.nomsSondes}); err != nil {
 		return echec(fmt.Errorf("moteur d'alertes : %w", err))
 	}
 	if _, err := notif.PoserDefauts(ctx, s.db, time.Now()); err != nil {

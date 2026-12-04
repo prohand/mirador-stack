@@ -2324,6 +2324,30 @@ Coût : ~0,2 s de CPU par heure à 1 500 machines ; ~6 Mo de mémoire à 1 500
 machines (quelques centaines de Ko pour le parc actuel) ; remplissage de
 7 jours au démarrage ~1 min 50 s, en fond.
 
+## Sonde supprimée : alerte fermée tout de suite (04/12, SPEC § 148)
+
+Retour de l'utilisateur (0.6.39) : l'alerte d'une sonde supprimée restait
+quelques minutes, vue d'ensemble comprise. Corrigé : fin immédiate à la
+suppression, plus de retour pendant les 5 min où la dernière valeur reste
+lisible ; cases « Sondes » et « Certificat » de la vue d'ensemble limitées
+aux sondes qui existent.
+
+| Mesure | Résultat |
+|---|---|
+| Relecture de la liste (50 sondes), toutes les 10 s | ~75 µs, 42 Ko : < 0,001 % d'un cœur |
+| Vue d'ensemble | 2 lectures de plus par affichage (~150 µs) |
+| Disque | rien de plus |
+
+Tests : `go test ./internal/server/...`, `-race` sur alertes et console,
+`go vet`, gofmt.
+
+**Temps de calcul vu le 04/12 (0.6.39, carte « Santé de mirador », 15 min)** :
+5,5 % au total, dont interface 2,0 % (0,1 % le 29/11), ramasse-miettes
+1,4 %, règles 1,0 %, logs 0,5 %, mesures 0,4 %, fond 0,2 %. La hausse vient
+de l'interface : la carte couvre 15 min, l'utilisateur naviguait à ce
+moment-là. Pas de nouvelle mesure (choix de l'utilisateur) ; à relire sur
+la carte à un moment où personne n'utilise l'interface.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2381,12 +2405,10 @@ onglet au lieu des courbes ; même défaut avec le lien « Réseau » du
 sommaire de la page).
 
 **Restes proposés (prochaine version)**
-- Release : faire attendre la publication de l'image la création du tag
-  (plus jamais d'image sans release).
-- Serveur : retirer la clé `netflow` aux collecteurs qui n'annoncent pas
-  la capacité (retour à un ancien collecteur).
-- Page Bande passante sur un très grand parc : précalcul par heure
-  (1re ouverture en 24 h / 7 j au-delà de 0,5 s vers 1 000 machines).
+- Faits depuis (PR #118, #119, #121) : tag posé avant toute publication,
+  clé `netflow` retirée aux anciens collecteurs, précalcul par heure de la
+  page Bande passante. Installé chez l'utilisateur : **0.6.39** (04/12).
+- À publier : SPEC § 148 (alerte d'une sonde supprimée).
 
 **À valider par l'utilisateur**
 - SPEC § 146 : bande passante (page, Docker, NetFlow).

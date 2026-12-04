@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Vue d'ensemble (maquette validée le 22/11, SPEC § 120) : bandeau du plus
@@ -150,5 +152,45 @@ func TestRaisonsMachines(t *testing.T) {
 		if rs[i] != attendu[i] {
 			t.Errorf("%d : %+v, attendu %+v", i, rs[i], attendu[i])
 		}
+	}
+}
+
+// Retour du 04/12 : une sonde supprimée ne compte plus dans les cases
+// « Sondes » et « Certificat » de la vue d'ensemble, même si ses dernières
+// valeurs sont encore lisibles (10 min pour les sondes, 1 h pour le certificat).
+func TestCasesSondesSansSondeSupprimee(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	m := b.h.maintenant()
+	proche := float64(m.Add(3 * 24 * time.Hour).Unix())
+	loin := float64(m.Add(60 * 24 * time.Hour).Unix())
+	b.metriquesSimulees(t, []serieTest{
+		{[]string{"__name__", "mirador_sonde_succes", "instance", "mirador-server", "sonde", "Gardee"}, constante(1)},
+		{[]string{"__name__", "mirador_sonde_succes", "instance", "mirador-server", "sonde", "Supprimee"}, constante(0)},
+		{[]string{"__name__", "mirador_sonde_certificat_fin_timestamp_seconds", "instance", "mirador-server", "sonde", "Gardee"}, constante(loin)},
+		{[]string{"__name__", "mirador_sonde_certificat_fin_timestamp_seconds", "instance", "mirador-server", "sonde", "Supprimee"}, constante(proche)},
+	})
+	if err := flotte.EnregistrerSondes(ctx, b.c.db, []essais.Sonde{
+		{Nom: "Gardee", Type: essais.HTTP, Cible: "https://a.exemple.fr/", Depuis: "serveur"},
+		{Nom: "Supprimee", Type: essais.HTTP, Cible: "https://b.exemple.fr/", Depuis: "serveur"},
+	}, "test", m); err != nil {
+		t.Fatal(err)
+	}
+	if s := b.c.casesSondes(ctx, m); s.Total != 2 || s.Echecs == "" {
+		t.Fatalf("avant suppression : %+v", s)
+	}
+	if c := b.c.caseCertificat(ctx, m); c.Nom != "Supprimee" {
+		t.Fatalf("avant suppression, certificat : %+v", c)
+	}
+	if err := flotte.EnregistrerSondes(ctx, b.c.db, []essais.Sonde{
+		{Nom: "Gardee", Type: essais.HTTP, Cible: "https://a.exemple.fr/", Depuis: "serveur"},
+	}, "test", m); err != nil {
+		t.Fatal(err)
+	}
+	if s := b.c.casesSondes(ctx, m); s.Total != 1 || s.OK != 1 || s.Echecs != "" {
+		t.Errorf("après suppression : %+v", s)
+	}
+	if c := b.c.caseCertificat(ctx, m); c.Nom != "Gardee" {
+		t.Errorf("après suppression, certificat : %+v", c)
 	}
 }
