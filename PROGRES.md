@@ -2465,8 +2465,10 @@ sommaire de la page).
   (« c'est bon »).
 - Relecteur obligatoire sur l'environnement « Signature » : **réglé et
   vérifié** (0.6.42 : deux approbations demandées, binaires puis image).
-- Prochaine version : `modernc.org/sqlite` 1.64.0 et aws-sdk-go-v2
-  1.49.0 (Dependabot #127, #128, fusionnées ; tous les tests verts).
+- **0.6.43** (04/12) : `modernc.org/sqlite` 1.64.0 et aws-sdk-go-v2
+  1.49.0 (Dependabot #127, #128).
+- **0.6.44** (04/12) : ligne « Sondes du serveur » de la page Santé (dit
+  combien de sondes sont faites par les collecteurs).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
