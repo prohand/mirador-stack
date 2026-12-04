@@ -165,9 +165,9 @@ func TestSanteTempsDeCalcul(t *testing.T) {
 // (regarder la page la fait monter) ; le total reste affiché tel quel.
 func TestSanteTempsDeCalculHorsInterface(t *testing.T) {
 	cas := []struct {
-		nom              string
+		nom               string
 		total, interface_ float64 // par seconde (0,052 = 5,2 %)
-		etat             string
+		etat              string
 	}{
 		{"au-dessus à cause de la navigation", 0.052, 0.007, "ok"},
 		{"au-dessus même sans l'interface", 0.060, 0.005, "attention"},
