@@ -9753,3 +9753,40 @@ quelques minutes (page Alertes et vue d'ensemble).
   retour à l'évaluation suivante alors que la valeur est encore lisible,
   état « résolue » en base ; échoue sans la correction),
   `TestSondesIllisiblesRienFerme`, `TestCasesSondesSansSondeSupprimee`.
+
+## 149. Explorer : une requête PromQL libre, activable (04/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Besoin : regarder une série (ex. temps de calcul du serveur par partie)
+sans créer de tableau.
+
+- Page **Explorer** (`/explorer`) : champ requête, légende, unité (devinée
+  d'après la requête si aucune n'est choisie), période 1 h à 30 j ; courbe
+  (même dessin que les tableaux : zoom, PNG, CSV, comparer avec la semaine
+  dernière), explication de la requête en français, tableau des valeurs
+  du moment (les 50 plus hautes), liste des métriques reçues (un clic les
+  trace), 3 exemples dont « Temps de calcul du serveur, par partie ».
+- **Désactivée par défaut**. Case « Activer la page Explorer » dans
+  Réglages › Interface (enregistrée avec audit, comme les autres réglages
+  de l'interface) ; « Valeurs par défaut » de l'apparence ne la change pas.
+  Décochée : page et données en 404, entrée du menu retirée.
+- **Administrateurs seulement** (comme l'éditeur de panneaux, qui permet
+  déjà d'écrire du PromQL) : un compte en lecture n'y a pas accès, même
+  activée, et ne voit pas l'entrée du menu.
+- Réutilise tout l'existant : lecteur PromQL restreint des tableaux
+  (fonctions permises, 1 M de points au plus, délai borné, file unique),
+  analyse et messages d'erreur de l'éditeur de panneau, cache des requêtes
+  (20 s) et des noms de métriques (5 min). Rien n'est écrit : aucun état,
+  aucune migration.
+- Coût : nul tant que personne n'ouvre la page ; à l'ouverture, une
+  requête instantanée et une requête sur la période (mêmes bornes qu'un
+  panneau de tableau).
+- Menaces : la page lit toutes les métriques, ce qu'un administrateur peut
+  déjà faire avec un tableau ; requête dans l'adresse (GET) : pas de
+  changement d'état, donc pas de CSRF ; champs bornés (4 096 / 200
+  caractères), période et unité prises dans des listes fixes ; affichage
+  échappé par html/template.
+- Tests : `TestExplorer` (désactivée → 404 et pas de menu ; activée →
+  courbe, valeurs triées, période ; requête fausse et fonction non
+  permise → erreur ; compte en lecture refusé ; désactivée à nouveau →
+  404). Vérifié dans Chrome sans tête sur la démo (1 366 px clair, 390 px
+  sombre) : aucune erreur dans la console.
