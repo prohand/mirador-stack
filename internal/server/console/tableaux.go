@@ -282,6 +282,14 @@ func substituer(expr string, vals map[string]string, pas, periode time.Duration)
 			if op == "!~" || op == "!=" {
 				return `!~"a^"` // expression qui ne correspond à rien : rien n'est exclu
 			}
+			// « tous » d'un filtre de machines : les machines de sa liste
+			// seulement (retour du 04/12, voir completerTous).
+			if alt, ok := vals[cleTous(nom)]; ok {
+				if alt == "" {
+					return `=~"a^"` // liste vide : aucune machine
+				}
+				return `=~"` + alt + `"`
+			}
 			return `=~".*"`
 		}
 		switch op {

@@ -2363,6 +2363,14 @@ Uptime Kuma). Le « 2 % interface » de la carte (15 min) est donc surtout
 le coût des pages ouvertes pour la regarder ; à confirmer avec l'exemple
 « Temps de calcul du serveur, par partie » de l'Explorer, sur 24 h.
 
+## Tableaux : « tous » d'un filtre de machines (04/12, SPEC § 150)
+
+Retour de l'utilisateur : le tableau Proxmox VE montrait toutes les
+machines. Corrigé : « tous » = les machines de la liste du filtre (comme
+Grafana), pour les filtres sur `instance` seulement. Aucun coût nouveau
+(liste déjà calculée, en cache). Tests : `TestTousFiltreMachines`,
+`go test ./internal/server/...` vert.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2424,7 +2432,8 @@ sommaire de la page).
   clé `netflow` retirée aux anciens collecteurs, précalcul par heure de la
   page Bande passante. Installé chez l'utilisateur : **0.6.39** (04/12).
 - **0.6.40** (04/12) : SPEC § 148 (alerte d'une sonde supprimée).
-- À publier : SPEC § 149 (Explorer).
+- **0.6.41** (04/12) : SPEC § 149 (Explorer).
+- À publier : SPEC § 150 (« tous » des filtres de machines).
 
 **À valider par l'utilisateur**
 - SPEC § 146 : bande passante (page, Docker, NetFlow).
