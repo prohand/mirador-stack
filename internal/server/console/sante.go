@@ -165,6 +165,7 @@ func (c *Console) calculerSante(ctx context.Context, t time.Time) donneesSante {
 	for _, m := range collecteurs {
 		d.Cartes = append(d.Cartes, c.carteCollecteurSante(ctx, m, sondes, lues, t))
 	}
+	premiereAgents := len(d.Cartes) // carte des agents, puis celle des envois directs s'il y en a
 	d.Cartes = append(d.Cartes, c.cartesAgentsSante(ctx, machines, t)...)
 
 	// Totaux, bandeau et cases.
@@ -215,12 +216,17 @@ func (c *Console) calculerSante(ctx context.Context, t time.Time) donneesSante {
 	default:
 		caseCol.Texte = resumeNoms(noms) + " · " + accorderTexte(strconv.Itoa(pb)+" partie(s) à regarder")
 	}
-	// Agents et envois.
-	ag := d.Cartes[len(d.Cartes)-1]
-	caseAgents = caseSante{Titre: "Agents", Icone: "ecran", Ancre: "#carte-" + strconv.Itoa(len(d.Cartes)-1)}
-	caseEnvois = caseSante{Titre: "Envois sans agent", Icone: "envoi", Ancre: caseAgents.Ancre, Valeur: "0", Texte: "aucun équipement n'envoie lui-même"}
+	// Agents et envois. Retour du 04/12 : seule la dernière carte était lue ;
+	// avec un envoi direct (fw), c'est celle des envois, et la case
+	// « Agents » restait vide. Toutes les cartes des agents sont lues.
+	caseAgents = caseSante{Titre: "Agents", Icone: "ecran", Ancre: "#carte-" + strconv.Itoa(premiereAgents)}
+	caseEnvois = caseSante{Titre: "Envois sans agent", Icone: "envoi", Ancre: "#carte-" + strconv.Itoa(len(d.Cartes)-1), Valeur: "0", Texte: "aucun équipement n'envoie lui-même"}
 	var envois []string
-	for _, l := range ag.Lignes {
+	var lignes []ligneSante
+	for _, k := range d.Cartes[premiereAgents:] {
+		lignes = append(lignes, k.Lignes...)
+	}
+	for _, l := range lignes {
 		switch {
 		case l.Nom == "Agents": // nom de la ligne (ligneAgents) : « mirador-agent » ne trouvait rien
 			// « 5 / 11 en ligne » → 5 sur 11 ; le texte dit l'état des mises à jour.
