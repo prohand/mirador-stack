@@ -160,3 +160,37 @@ func TestSanteTempsDeCalcul(t *testing.T) {
 		t.Errorf("ordre : %+v", l.Chiffres)
 	}
 }
+
+// Décision du 04/12 : l'objectif de 5 % est jugé sans la part « interface »
+// (regarder la page la fait monter) ; le total reste affiché tel quel.
+func TestSanteTempsDeCalculHorsInterface(t *testing.T) {
+	cas := []struct {
+		nom              string
+		total, interface_ float64 // par seconde (0,052 = 5,2 %)
+		etat             string
+	}{
+		{"au-dessus à cause de la navigation", 0.052, 0.007, "ok"},
+		{"au-dessus même sans l'interface", 0.060, 0.005, "attention"},
+		{"sous l'objectif", 0.040, 0.001, "ok"},
+	}
+	for _, x := range cas {
+		t.Run(x.nom, func(t *testing.T) {
+			b := nouveauBanc(t)
+			cpt := func(nom string, parSeconde float64, etq ...string) serieTest {
+				e := append([]string{"__name__", nom, "instance", "mirador-server", "job", "mirador"}, etq...)
+				return serieTest{e, func(k int) float64 { return float64(k) * 30 * parSeconde }}
+			}
+			b.metriquesSimulees(t, []serieTest{
+				cpt("mirador_serveur_cpu_secondes_total", x.total),
+				cpt("mirador_serveur_temps_secondes_total", x.interface_, "partie", "interface"),
+			})
+			l, ok := b.c.ligneCalcul(t.Context(), b.h.maintenant())
+			if !ok || l.Etat != x.etat {
+				t.Fatalf("état %q attendu : %+v", x.etat, l)
+			}
+			if x.etat == "attention" && !strings.Contains(l.Alerte, "hors interface (5,5 %)") {
+				t.Errorf("alerte : %q", l.Alerte)
+			}
+		})
+	}
+}

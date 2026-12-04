@@ -890,22 +890,30 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	}
 	pct := func(v float64) string { return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + " %" }
 	l := ligneSante{Etat: "ok", Icone: "cpu", Nom: "Temps de calcul",
-		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 %)"}
+		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 %, hors interface)"}
 	l.Chiffres = append(l.Chiffres, chiffreSante{pct(total), "au total"})
-	if total >= objectifCPU {
-		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur"
-	}
 	type part struct {
 		nom string
 		v   float64
 	}
 	var parts []part
+	interfaceV := 0.0
 	if ech, err := c.instant(ctx, `100 * rate(mirador_serveur_temps_secondes_total{job="mirador"}[15m])`, t); err == nil {
 		for _, e := range ech {
 			if n := nomsParties[e.Etiquettes.Get("partie")]; n != "" {
 				parts = append(parts, part{n, e.Valeur})
 			}
+			if e.Etiquettes.Get("partie") == "interface" {
+				interfaceV = e.Valeur
+			}
 		}
+	}
+	// Objectif jugé sans la part « interface » (décision du 04/12) : la
+	// carte couvre 15 min, et regarder la page fait monter ce chiffre ;
+	// naviguer est un usage normal, pas un travail de fond. Le total reste
+	// affiché tel quel.
+	if hors := max(0, total-interfaceV); hors >= objectifCPU {
+		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur hors interface ("+pct(hors)+")"
 	}
 	if v, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_gc_secondes_total{job="mirador"}[15m])`, t); ok {
 		parts = append(parts, part{"ramasse-miettes", v})

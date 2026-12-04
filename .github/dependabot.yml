@@ -42,7 +42,13 @@ updates:
     open-pull-requests-limit: 1
 
   # Image du docker-compose (daemon Olvid), épinglée de même (revue du 28/11).
+  # Notre propre image (mirador-server) est ignorée (04/12) : elle change à
+  # chaque version, se met à jour depuis l'interface (mirador-maj-serveur,
+  # fichier .env) ; la valeur du compose n'est qu'un secours, tenue à la main.
   - package-ecosystem: docker-compose
     directory: /deploy/serveur
     schedule: { interval: monthly }
     open-pull-requests-limit: 1
+    ignore:
+      - dependency-name: "*mirador-server"
+

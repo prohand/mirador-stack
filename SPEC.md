@@ -9829,3 +9829,20 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   envois directs). Lien de la case « Agents » vers la carte des agents,
   celui de « Envois sans agent » vers la carte des envois.
 - Coût : aucun. Test : `TestPageSante` (échoue sans la correction).
+
+## 152. Temps de calcul jugé hors interface ; Dependabot (04/12, décisions de l'utilisateur) **[Fait, à valider]**
+
+- **Objectif CPU sans la part « interface »** : la carte « Temps de
+  calcul » (Santé de mirador) couvre 15 min ; la regarder fait monter la
+  part « interface » (0,7 à 2 % en naviguant, 0 % sinon : courbe de 24 h
+  dans l'Explorer). L'état « à regarder » se juge maintenant sur le total
+  **moins** l'interface ; le total reste affiché tel quel. Texte : « au-
+  dessus de l'objectif de 5 % d'un cœur hors interface (x %) ». Coût :
+  aucun (la part est déjà lue). Test : `TestSanteTempsDeCalculHorsInterface`.
+- **Dependabot** : #123 (aws-sdk-go-v2 1.48.0 → 1.48.2, CI verte)
+  fusionnée. #122 fermée : elle changeait l'image par défaut de
+  `mirador-server` dans le `docker-compose.yml`, notre propre image, qui
+  change à chaque version et se met à jour depuis l'interface (`.env`,
+  `mirador-maj-serveur`). Dependabot l'ignore désormais
+  (`ignore: *mirador-server`) ; valeur de secours mise à 0.6.41 à la main.
+  Aucune alerte de sécurité Dependabot ouverte.
