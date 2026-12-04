@@ -13,6 +13,7 @@ import (
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Santé de mirador (SPEC § 121, maquette validée le 22/11) : une carte par
@@ -192,5 +193,37 @@ func TestSanteTempsDeCalculHorsInterface(t *testing.T) {
 				t.Errorf("alerte : %q", l.Alerte)
 			}
 		})
+	}
+}
+
+// Retour du 04/12 : « Sondes du serveur · aucune sonde » alors que la page
+// Sondes en listait deux (faites par le collecteur). La ligne le dit.
+func TestSanteSondesDuServeurSurCollecteur(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	m := b.h.maintenant()
+	_, _ = b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('lan', 'approuvee', 'collecteur', 1, ?)`, m.Unix())
+	ligne := func() ligneSante {
+		t.Helper()
+		for _, k := range b.c.calculerSante(ctx, m).Cartes {
+			for _, l := range k.Lignes {
+				if l.Nom == "Sondes du serveur" {
+					return l
+				}
+			}
+		}
+		t.Fatal("ligne « Sondes du serveur » absente")
+		return ligneSante{}
+	}
+	if l := ligne(); l.Sous != "aucune sonde" {
+		t.Errorf("sans sonde : %q", l.Sous)
+	}
+	_ = flotte.EnregistrerSondes(ctx, b.c.db, []essais.Sonde{
+		{Nom: "HA", Type: essais.HTTP, Cible: "https://ha.lan/", Depuis: "lan"},
+		{Nom: "NAS", Type: essais.HTTP, Cible: "https://nas.lan/", Depuis: "lan"},
+	}, "test", m)
+	l := ligne()
+	if l.Etat != "eteint" || l.Sous != "aucune sonde depuis le VPS · 2 sondes faites par les collecteurs (voir leur carte)" {
+		t.Errorf("sondes sur le collecteur : %+v", l)
 	}
 }
