@@ -336,7 +336,15 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	// Certificats des collecteurs.
 	srv(c.ligneCertificats(ctx, t))
 	// Sondes du serveur.
-	srv(ligneSondes(sondes, lues, essais.ServeurLocal, "Sondes du serveur", "depuis le VPS : sites publics, ping, DNS"))
+	l = ligneSondes(sondes, lues, essais.ServeurLocal, "Sondes du serveur", "depuis le VPS : sites publics, ping, DNS")
+	if l.Etat == "eteint" && len(sondes) > 0 {
+		// Aucune sonde faite depuis le VPS, mais il y en a sur les
+		// collecteurs : le dire, sinon « aucune sonde » laisse croire que
+		// la page Sondes est vide alors qu'elle en liste (retour du 04/12).
+		l.Sous = accorderTexte("aucune sonde depuis le VPS · " + strconv.Itoa(len(sondes)) +
+			" sonde(s) faite(s) par les collecteurs (voir leur carte)")
+	}
+	srv(l)
 	// Page de statut publique.
 	st := lireStatut(ctx, c.db)
 	l = ligneSante{Etat: "eteint", Icone: "mur", Nom: "Page de statut publique", Sous: "désactivée · aucune adresse publique", Lien: "/reglages/statut", LienTexte: "Réglages"}

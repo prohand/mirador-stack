@@ -2389,6 +2389,15 @@ visites. Sans navigation : ~4,7 %, sous l'objectif mais de peu.
 - Dependabot : #123 fusionnée (aws-sdk-go-v2), #122 fermée (notre image,
   désormais ignorée par Dependabot ; secours du compose à 0.6.41).
 
+## Santé de mirador : « Sondes du serveur · aucune sonde » (04/12)
+
+Retour de l'utilisateur : la ligne disait « aucune sonde » alors que la
+page Sondes en listait deux. Normal (elles sont faites par le collecteur,
+ligne « Sondes du LAN » de sa carte) mais trompeur. La ligne dit
+maintenant « aucune sonde depuis le VPS · N sondes faites par les
+collecteurs (voir leur carte) ». Aucun coût (compte en mémoire, liste déjà
+lue). Test `TestSanteSondesDuServeurSurCollecteur`.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
