@@ -461,6 +461,12 @@ petit service du VPS (root, hors Docker, sans port ouvert). Celui-ci :
   Watchtower…) voit alors la vraie version au lieu d'annoncer une mise à
   jour déjà faite.
 
+Ce que la mise à jour ne change **jamais** : le `docker-compose.yml`.
+Un service ajouté plus tard au compose de référence
+(`deploy/serveur/docker-compose.yml`, par exemple `mirador-olvid`) est à
+recopier à la main dans celui du VPS ; le contrôle :
+`docker compose --profile olvid config --services`.
+
 L'interface est coupée une à deux minutes. Le déroulé s'affiche sur la page
 (et la demande est notée dans l'audit). Code 2FA demandé, même en mode
 administration.
