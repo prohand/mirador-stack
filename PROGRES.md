@@ -2470,6 +2470,13 @@ sommaire de la page).
 - **0.6.44** (04/12) : ligne « Sondes du serveur » de la page Santé (dit
   combien de sondes sont faites par les collecteurs).
 
+- **0.6.45** (05/12, proposée) : SPEC § 153 (Olvid : bouton « Vérifier »
+  sans fausse erreur, cause dite en clair, contrôle du compose dans
+  l'assistant). Olvid **installé sur le VPS le 05/12** (service recopié
+  dans le compose, bot « mirador » créé, Olvid activé) ; reste à inviter
+  le bot et choisir la discussion. Mesure RAM du daemon à reporter
+  (`docker stats --no-stream mirador-olvid`, ~170 Mio attendus).
+
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
@@ -2489,7 +2496,8 @@ sommaire de la page).
 **Facultatif**
 - Liste de blocage (désactivée par défaut) : alias OPNsense, script sur
   les VPS.
-- Essai réel d'Olvid (`docs/olvid.md`).
+- Essai réel d'Olvid (`docs/olvid.md`) : daemon lancé et bot créé le 05/12 ;
+  reste l'invitation, la discussion et l'essai d'annulation.
 
 Historique : mode **actif** (Telegram) depuis le 13/11 ; ancienne stack
 supprimée le 24/11 ; archives effacées le 26/11. L'ancien texte de cette

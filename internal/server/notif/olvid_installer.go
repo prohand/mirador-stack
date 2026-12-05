@@ -13,7 +13,9 @@ import (
 	"unicode"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 
 	adminv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/admin/v1"
 	cmdv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/command/v1"
@@ -67,8 +69,15 @@ func PingOlvid(ctx context.Context, adresse string) error {
 	defer conn.Close()
 	c, annuler := context.WithTimeout(ctx, 5*time.Second)
 	defer annuler()
-	if _, err := svcv1.NewToolCommandServiceClient(conn).Ping(c, &cmdv1.PingRequest{}); err != nil {
-		return erreurGRPC("daemon injoignable", err)
+	_, err = svcv1.NewToolCommandServiceClient(conn).Ping(c, &cmdv1.PingRequest{})
+	// Le Ping est envoyé sans clé : le daemon répond « pas de clé »
+	// (Unauthenticated). C'est la preuve qu'il est joignable et qu'il parle
+	// gRPC (retour du 05/12 : ce refus était affiché comme un échec).
+	if s, ok := status.FromError(err); ok && (s.Code() == codes.Unauthenticated || s.Code() == codes.PermissionDenied) {
+		return nil
+	}
+	if err != nil {
+		return erreurGRPC("vérification", err)
 	}
 	return nil
 }
