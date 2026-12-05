@@ -9846,3 +9846,35 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   `mirador-maj-serveur`). Dependabot l'ignore désormais
   (`ignore: *mirador-server`) ; valeur de secours mise à 0.6.41 à la main.
   Aucune alerte de sécurité Dependabot ouverte.
+
+## 153. Olvid : « daemon injoignable » sur le VPS (05/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Constat : l'assistant affichait « daemon injoignable » (au bouton
+  « Vérifier » et à la création du bot), la clé admin étant bonne.
+- Cause : le `docker-compose.yml` du VPS était plus ancien que le service
+  `mirador-olvid` ; `docker compose --profile olvid up -d` ne lançait donc
+  rien. La mise à jour depuis l'interface ne change que le `.env`, jamais le
+  compose. Réglé chez l'utilisateur en recopiant le service et ses volumes :
+  bot créé, Olvid activé.
+- Défauts corrigés dans mirador :
+  - bouton « Vérifier que le daemon répond » : le Ping part sans clé, le
+    daemon répond « pas de clé » (Unauthenticated, vu dans son journal).
+    Ce refus compte désormais comme « le daemon répond » (avant : fausse
+    erreur) ;
+  - message : plus de texte en double (« daemon injoignable : daemon
+    injoignable ») ; la cause est dite en clair (nom introuvable, port
+    fermé, pas de route). Seul un motif connu est rendu, jamais le texte
+    brut de gRPC ;
+  - page « Installer Olvid », `docs/olvid.md` : contrôle
+    `docker compose --profile olvid config --services` avant le lancement,
+    quoi faire si `mirador-olvid` manque, attente d'environ une minute
+    (Java), lignes sans gravité du journal du daemon ;
+  - `docs/administration-serveur.md` : la mise à jour depuis l'interface ne
+    change jamais le `docker-compose.yml`.
+- Coût : aucun (quelques comparaisons de texte sur une erreur).
+- Menaces : rien de nouveau. Le bouton « Vérifier » demande toujours le
+  code 2FA (le serveur se connecte à l'adresse donnée, § 34) ; il dit
+  seulement si un service gRPC répond, sans clé envoyée. Le message
+  d'erreur ne reprend que l'une de trois causes fixes, pas le texte reçu.
+- Tests : `TestPingOlvid` (refus « pas de clé » = réponse ; port fermé dit
+  une seule fois), `TestCauseInjoignable`.

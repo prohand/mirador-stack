@@ -10,7 +10,19 @@ suffit de le brancher sur le réseau `obs`.
 
 ## 0. Le plus simple : l'assistant de l'interface
 
-1. Dans le dossier du `docker-compose.yml` de mirador, en root :
+1. Dans le dossier du `docker-compose.yml` de mirador, en root, vérifier
+   d'abord que le service Olvid est dans le compose :
+
+   ```bash
+   docker compose --profile olvid config --services
+   ```
+
+   `mirador-olvid` absent de la liste : le `docker-compose.yml` est plus
+   ancien que le service Olvid (la mise à jour depuis l'interface ne change
+   jamais ce fichier ; cas du VPS le 05/12, d'où « daemon injoignable »).
+   Y copier le service `mirador-olvid` et les volumes `olvid-donnees` et
+   `olvid-sauvegardes` depuis `deploy/serveur/docker-compose.yml`, avec le
+   même réseau que `mirador-server`. Puis lancer le daemon :
 
    ```bash
    grep -q OLVID_ADMIN_CLIENT_KEY_CLI .env 2>/dev/null || echo "OLVID_ADMIN_CLIENT_KEY_CLI=$(openssl rand -hex 32)" >> .env
@@ -18,6 +30,14 @@ suffit de le brancher sur le réseau `obs`.
    docker compose --profile olvid up -d
    grep OLVID_ADMIN_CLIENT_KEY_CLI .env
    ```
+
+   Le daemon (Java) met environ une minute à démarrer ; il est prêt quand
+   `docker logs mirador-olvid | grep 50051` affiche « listening on port
+   50051 ». Dans ce journal, sans gravité : « Configuration not found
+   (app_configuration.properties) », les erreurs `UINotificationCenter` et
+   `getResource` (partie écran d'Olvid, absente du daemon), et
+   « Ping: UNAUTHENTICATED: No client key » (le bouton « Vérifier » de
+   l'assistant, qui interroge sans clé : ce refus prouve que le daemon répond).
 
 2. Interface : **Réglages › Notifications**, carte Olvid, lien « assistant
    d'installation Olvid ». Adresse `mirador-olvid:50051`, coller la clé admin,
