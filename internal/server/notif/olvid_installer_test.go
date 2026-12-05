@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	adminv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/admin/v1"
+	cmdv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/command/v1"
 	dtv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/datatypes/v1"
 	svcv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/services/v1"
 )
@@ -109,5 +110,74 @@ func TestInstallerOlvid(t *testing.T) {
 	res, err = InstallerOlvid(ctx, db, cleTest, adr, cleAdminTest, "Mirador", "test", time.Now())
 	if err != nil || res.Creee || res.Identite != 1 || len(f.identites) != 1 || f.clesClient != 2 {
 		t.Fatalf("reprise : %+v %v (%d identités, %d clés)", res, err, len(f.identites), f.clesClient)
+	}
+}
+
+// fauxPing : le vrai daemon refuse un Ping sans clé (Unauthenticated,
+// journal du VPS du 05/12 : « Ping: UNAUTHENTICATED: No client key »).
+type fauxPing struct {
+	svcv1.UnimplementedToolCommandServiceServer
+}
+
+func (fauxPing) Ping(ctx context.Context, _ *cmdv1.PingRequest) (*cmdv1.PingResponse, error) {
+	md, _ := metadata.FromIncomingContext(ctx)
+	if len(md.Get("daemon-client-key")) == 0 {
+		return nil, status.Error(codes.Unauthenticated, "No client key")
+	}
+	return &cmdv1.PingResponse{}, nil
+}
+
+// TestPingOlvid : un refus « pas de clé » veut dire « le daemon répond » ;
+// un port fermé est dit en clair, sans texte en double.
+func TestPingOlvid(t *testing.T) {
+	ctx := context.Background()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := grpc.NewServer()
+	svcv1.RegisterToolCommandServiceServer(s, fauxPing{})
+	go func() { _ = s.Serve(l) }()
+	defer s.Stop()
+	if err := PingOlvid(ctx, l.Addr().String()); err != nil {
+		t.Fatalf("daemon qui répond « pas de clé » : %v", err)
+	}
+
+	// Port fermé : on ouvre puis referme un port pour en avoir un libre.
+	l2, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ferme := l2.Addr().String()
+	_ = l2.Close()
+	err = PingOlvid(ctx, ferme)
+	if err == nil || !strings.Contains(err.Error(), "port fermé") {
+		t.Fatalf("port fermé : %v", err)
+	}
+	if strings.Count(err.Error(), "injoignable") != 1 {
+		t.Fatalf("texte en double : %v", err)
+	}
+
+	if err := PingOlvid(ctx, "sans-port"); err == nil || !strings.Contains(err.Error(), "hôte:port") {
+		t.Fatalf("adresse sans port : %v", err)
+	}
+}
+
+// TestCauseInjoignable : messages réels de gRPC (Go) ramenés à une cause
+// simple ; un message inconnu n'ajoute rien (jamais le texte brut).
+func TestCauseInjoignable(t *testing.T) {
+	cas := map[string]string{
+		`connection error: desc = "transport: Error while dialing: dial tcp: lookup mirador-olvid on 127.0.0.11:53: no such host"`: "nom introuvable",
+		`connection error: desc = "transport: Error while dialing: dial tcp 172.30.0.21:50051: connect: connection refused"`:       "port fermé",
+		`connection error: desc = "transport: Error while dialing: dial tcp 10.0.0.9:50051: i/o timeout"`:                          "pas de route",
+		`connection error: desc = "transport: Error while dialing: dial tcp 10.0.0.9:50051: connect: no route to host"`:            "pas de route",
+	}
+	for msg, attendu := range cas {
+		if c := causeInjoignable(msg); !strings.Contains(c, attendu) {
+			t.Errorf("%q → %q, attendu %q", msg, c, attendu)
+		}
+	}
+	if c := causeInjoignable("autre chose secret=xyz"); c != "" {
+		t.Errorf("message inconnu : %q", c)
 	}
 }

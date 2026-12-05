@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 
 	"google.golang.org/grpc"
@@ -125,13 +126,32 @@ func erreurGRPC(quoi string, err error) error {
 		case codes.Unauthenticated, codes.PermissionDenied:
 			return fmt.Errorf("olvid %s : clé client refusée", quoi)
 		case codes.Unavailable:
-			return fmt.Errorf("olvid %s : daemon injoignable", quoi)
+			return fmt.Errorf("olvid %s : daemon injoignable%s", quoi, causeInjoignable(s.Message()))
 		case codes.DeadlineExceeded:
 			return fmt.Errorf("olvid %s : pas de réponse du daemon", quoi)
 		}
 		return fmt.Errorf("olvid %s : %s", quoi, s.Message())
 	}
 	return fmt.Errorf("olvid %s : %w", quoi, err)
+}
+
+// causeInjoignable : la raison réseau, en clair, quand le daemon ne répond
+// pas (retour du 05/12 : « daemon injoignable » seul ne disait pas s'il
+// fallait chercher un conteneur absent ou un daemon arrêté). Seul un motif
+// connu est rendu, jamais le texte brut de gRPC.
+func causeInjoignable(msg string) string {
+	m := strings.ToLower(msg)
+	switch {
+	case strings.Contains(m, "no such host"), strings.Contains(m, "server misbehaving"),
+		strings.Contains(m, "name resolution"):
+		return " (nom introuvable : conteneur absent, ou pas sur le même réseau Docker que mirador)"
+	case strings.Contains(m, "connection refused"):
+		return " (port fermé : daemon arrêté, ou encore en démarrage)"
+	case strings.Contains(m, "no route to host"), strings.Contains(m, "network is unreachable"),
+		strings.Contains(m, "i/o timeout"):
+		return " (pas de route vers l'adresse : réseau ou pare-feu)"
+	}
+	return ""
 }
 
 // Envoyer : abonnement à MessageUploaded, envoi, attente de la confirmation ;
