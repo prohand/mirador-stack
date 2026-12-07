@@ -9893,3 +9893,23 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
 - Menaces : rien de nouveau. Affichage seul ; le contrôle des adresses
   autorisées (`LireIPs`, `ipAutorisee`) ne change pas.
 - Tests : `TestFamilleIP`.
+
+## 155. Refus depuis une adresse privée : pas de bouton « Autoriser », vérifier MIRADOR_PROXY (07/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Constat : fiche machine, « Envoi refusé … adresse non autorisée (depuis
+  172.18.2.2) », avec le conseil d'ajouter cette adresse. 172.18.2.2 est une
+  adresse du réseau Docker du VPS, pas celle de la machine : l'envoi n'est
+  pas passé par un nginx déclaré dans `MIRADOR_PROXY` (nginx redémarré avec
+  une autre adresse, par exemple). L'autoriser n'aurait rien réglé et aurait
+  ouvert le token à tout conteneur de ce réseau.
+- Fait : si l'adresse refusée est privée (10/8, 172.16/12, 192.168/16,
+  fc00::/7), de boucle locale ou de lien local :
+  - pas de bouton « Autoriser cette adresse » ; le message dit que c'est
+    sans doute un conteneur du serveur et de vérifier `MIRADOR_PROXY` ;
+  - l'ajout forcé par le formulaire (`ips_ajouter`) est refusé ;
+  - l'ajout à la main dans « Adresses autorisées pour le token » reste
+    possible (serveur et machine sur le même réseau local).
+- Coût : aucun (une lecture d'adresse par affichage de la fiche).
+- Menaces : réduites. Un clic sur « Autoriser » ne peut plus ouvrir un
+  token à une adresse interne du serveur.
+- Tests : `TestRefusAdressePrivee`, `TestIPPrivee`.
