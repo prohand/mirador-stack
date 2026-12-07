@@ -9878,3 +9878,18 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   d'erreur ne reprend que l'une de trois causes fixes, pas le texte reçu.
 - Tests : `TestPingOlvid` (refus « pas de clé » = réponse ; port fermé dit
   une seule fois), `TestCauseInjoignable`.
+
+## 154. Fiche machine : « IPv4 » / « IPv6 » à côté de la dernière adresse vue (07/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Constat : « Dernière adresse vue : 2a09:6383:0:2:45:147:98:154 » se lit
+  comme une IPv4 (45.147.98.154) écrite avec des « : ». C'est en fait une
+  vraie IPv6 : l'hébergeur a choisi une fin qui ressemble à l'IPv4 (les
+  groupes sont en hexadécimal, « 45 » vaut 69).
+- Fait : la fiche machine (« Détails de la machine » et bloc « Adresses
+  autorisées pour le token ») affiche « (IPv4) » ou « (IPv6) » après la
+  dernière adresse vue. Une IPv4 écrite dans une IPv6 (« ::ffff:… »)
+  compte comme IPv4. Rien n'est affiché si le texte n'est pas une adresse.
+- Coût : aucun (une lecture d'adresse par affichage de la fiche).
+- Menaces : rien de nouveau. Affichage seul ; le contrôle des adresses
+  autorisées (`LireIPs`, `ipAutorisee`) ne change pas.
+- Tests : `TestFamilleIP`.
