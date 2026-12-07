@@ -335,7 +335,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 {{if $m.MajEchec}}<tr><th>Mise à jour en échec</th><td class="erreur">{{$m.MajEchec}}</td></tr>{{end}}
 <tr><th>Token</th><td>{{template "etat-token" .}}</td></tr>
 <tr><th>Adresses autorisées</th><td><code>{{if $m.IPsAutorisees}}{{$m.IPsAutorisees}}{{else}}Toutes{{end}}</code></td></tr>
-<tr><th>Dernière adresse vue</th><td><code>{{$m.DerniereIP}}</code></td></tr>
+<tr><th>Dernière adresse vue</th><td><code>{{$m.DerniereIP}}</code>{{with familleIP $m.DerniereIP}} ({{.}}){{end}}</td></tr>
 <tr><th>Token lié à la machine</th><td>{{if $m.EmpreinteLiee}}Oui{{else}}Non{{end}}</td></tr>
 <tr><th>Enrôlée le</th><td>{{dateS $m.CreeLe}}</td></tr>
 </table></details>
@@ -354,7 +354,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ips">
   <h3>Adresses autorisées pour le token</h3>
   <label>Adresses ou préfixes, séparés par des virgules (vide = toutes) <input name="ips" value="{{$m.IPsAutorisees}}" maxlength="2000"></label>
-  {{if $m.DerniereIP}}<small>Dernière adresse vue : <code>{{$m.DerniereIP}}</code></small>{{end}}
+  {{if $m.DerniereIP}}<small>Dernière adresse vue : <code>{{$m.DerniereIP}}</code>{{with familleIP $m.DerniereIP}} ({{.}}){{end}}</small>{{end}}
   {{template "code2fa"}}<button>Enregistrer</button></form>
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="empreinte">
   <h3>Lier le token à cette machine</h3>

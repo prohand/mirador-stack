@@ -16,6 +16,7 @@ import (
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/taches"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path"
 	"reflect"
@@ -138,6 +139,10 @@ func init() {
 func fonctions() template.FuncMap {
 	return template.FuncMap{
 		"statique": adresseStatique,
+		// familleIP : « IPv4 » ou « IPv6 » (SPEC § 154), affiché à côté d'une
+		// adresse pour éviter de prendre une IPv6 dont la fin ressemble à une
+		// IPv4 (ex. « …:198:51:100:7 ») pour une IPv4 mal écrite.
+		"familleIP": familleIP,
 		// dateS / dateMs : horodatage Unix (secondes / millisecondes) → texte.
 		"dateS": func(s int64) string {
 			if s <= 0 {
@@ -833,4 +838,18 @@ func nombreLisible(n int) string {
 		s = s[:i] + "\u202f" + s[i:]
 	}
 	return signe + s
+}
+
+// familleIP rend « IPv4 », « IPv6 » ou "" (texte qui n'est pas une adresse).
+// Une IPv4 écrite dans une IPv6 (« ::ffff:192.0.2.1 ») compte comme IPv4 :
+// c'est l'adresse réelle de la machine.
+func familleIP(s string) string {
+	a, err := netip.ParseAddr(strings.TrimSpace(s))
+	if err != nil {
+		return ""
+	}
+	if a.Unmap().Is4() {
+		return "IPv4"
+	}
+	return "IPv6"
 }
