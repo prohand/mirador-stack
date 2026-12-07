@@ -767,6 +767,12 @@ type vueToken struct {
 	// que l'adresse n'est pas autorisée ; bouton « Autoriser cette adresse ».
 	RefusPasse    bool // des envois ont réussi depuis
 	AjoutPossible bool
+	// AdressePrivee : l'adresse refusée est privée (ex. 172.18.2.2, réseau
+	// Docker du VPS). Ce n'est sans doute pas celle de la machine : l'envoi
+	// n'est pas passé par un nginx déclaré dans MIRADOR_PROXY. Pas de bouton
+	// « Autoriser cette adresse » ; la page dit de vérifier MIRADOR_PROXY
+	// (SPEC § 155).
+	AdressePrivee bool
 }
 
 // adresseRefuseeDe : l'adresse envoyée par le formulaire doit être celle
@@ -788,6 +794,9 @@ func (c *Console) adresseRefuseeDe(q *req, nom, adresse string) (string, error) 
 	if strings.TrimSpace(m.IPsAutorisees) == "" || adresseAutorisee(adresse, m.IPsAutorisees) {
 		return "", errors.New("cette adresse est déjà autorisée")
 	}
+	if ipPrivee(a) {
+		return "", errors.New("adresse privée : vérifier MIRADOR_PROXY ; si la machine envoie vraiment depuis le réseau local, l'ajouter à la main")
+	}
 	return a.Unmap().String(), nil
 }
 
@@ -795,6 +804,15 @@ func (c *Console) adresseRefuseeDe(q *req, nom, adresse string) (string, error) 
 const dureeRefusAdresse = 24 * time.Hour
 
 const motifAdresseRefusee = "adresse non autorisée"
+
+// ipPrivee : adresse privée (10/8, 172.16/12, 192.168/16, fc00::/7),
+// boucle locale ou lien local. Vue d'un serveur sur Internet, c'est presque
+// toujours un conteneur du VPS (nginx non déclaré dans MIRADOR_PROXY), pas
+// l'adresse de la machine (SPEC § 155).
+func ipPrivee(a netip.Addr) bool {
+	a = a.Unmap()
+	return a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast()
+}
 
 // adresseAutorisee : l'adresse est-elle dans la liste (vide = toutes) ?
 func adresseAutorisee(adresse, liste string) bool {
@@ -996,7 +1014,11 @@ func (c *Console) vueTokenDe(ctx context.Context, m flotte.InfoMachine) vueToken
 			case adresse && c.maintenant().Sub(time.Unix(r.T, 0)) < dureeRefusAdresse:
 				v.Refus, v.RefusPasse = &r, true
 			}
-			v.AjoutPossible = v.Refus != nil && adresse
+			if v.Refus != nil && adresse {
+				ip, err := netip.ParseAddr(r.Adresse)
+				v.AdressePrivee = err == nil && ipPrivee(ip)
+				v.AjoutPossible = !v.AdressePrivee
+			}
 		}
 	}
 	return v

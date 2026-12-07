@@ -5,6 +5,7 @@ package console
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"strings"
 	"testing"
@@ -98,6 +99,73 @@ func TestAdresseAutorisee(t *testing.T) {
 	} {
 		if g := adresseAutorisee(c.adresse, c.liste); g != c.ok {
 			t.Errorf("%q dans %q : %v", c.adresse, c.liste, g)
+		}
+	}
+}
+
+// SPEC § 155 : un refus depuis une adresse privée (ex. 172.18.2.2, réseau
+// Docker du VPS) ne propose pas « Autoriser cette adresse » ; la page dit de
+// vérifier MIRADOR_PROXY, et l'ajout forcé par le formulaire est refusé.
+func TestRefusAdressePrivee(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := t.Context()
+	b.machinesApprouvees(t, "vps1")
+	mem := &stockage.Memoire{}
+	ing := ingestion.Nouvelle(ingestion.Options{DB: b.db, Metriques: mem, Logs: stockage.LogsMemoire{Memoire: mem}, Maintenant: b.h.maintenant})
+	b.c.opt.Ingestion = ing
+	token, err := flotte.TokenManuel(ctx, b.db, "vps1", "admin", b.h.maintenant())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := flotte.DefinirIPs(ctx, b.db, "vps1", "2001:db8::618", "admin", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	h := web.IPClient(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, liberer, ok := ing.Accueillir(w, r); ok {
+			liberer()
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	r := httptest.NewRequest(http.MethodPost, "/api/agent/v1/heartbeat", nil)
+	r.RemoteAddr = "172.18.2.2:40000" // conteneur Docker, pas la machine
+	r.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("envoi : %d, 403 attendu", w.Code)
+	}
+
+	cl, secret := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(cl, "/machines/vps1")
+	if strings.Contains(corps, `value="ips_ajouter"`) {
+		t.Error("bouton « Autoriser cette adresse » proposé pour une adresse privée")
+	}
+	if !strings.Contains(corps, "MIRADOR_PROXY") || !strings.Contains(corps, "172.18.2.2") {
+		t.Error("le message ne dit pas de vérifier MIRADOR_PROXY")
+	}
+	csrf := b.csrf(cl, "/machines/vps1")
+	b.post(cl, "/machines/vps1", url.Values{"csrf": {csrf}, "action": {"ips_ajouter"}, "adresse": {"172.18.2.2"}, "code": {b.code(secret)}})
+	if m := machineNommee(t, b, "vps1"); m.IPsAutorisees != "2001:db8::618/128" {
+		t.Fatalf("adresse privée ajoutée : %q", m.IPsAutorisees)
+	}
+}
+
+func TestIPPrivee(t *testing.T) {
+	cas := map[string]bool{
+		"172.18.2.2":                  true,
+		"10.0.0.1":                    true,
+		"192.168.1.10":                true,
+		"127.0.0.1":                   true,
+		"fd00::1":                     true,
+		"fe80::1":                     true,
+		"::ffff:10.0.0.1":             true,
+		"203.0.113.7":                 false,
+		"198.51.100.7":               false,
+		"2001:db8:0:2:198:51:100:7": false,
+	}
+	for s, attendu := range cas {
+		if obtenu := ipPrivee(netip.MustParseAddr(s)); obtenu != attendu {
+			t.Errorf("ipPrivee(%s) = %v, attendu %v", s, obtenu, attendu)
 		}
 	}
 }

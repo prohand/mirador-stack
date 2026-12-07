@@ -2480,6 +2480,10 @@ sommaire de la page).
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
+- SPEC § 154 : « (IPv4) » / « (IPv6) » après la dernière adresse vue
+  (fiche machine).
+- SPEC § 155 : refus depuis une adresse privée (ex. 172.18.2.2) : pas de
+  bouton « Autoriser », la page dit de vérifier `MIRADOR_PROXY`.
 - SPEC § 146 : bande passante (page, Docker, NetFlow) — **en cours**.
 - SPEC § 136 à 142 : pare-feu par machine et flux sortants, carte et
   « Mon réseau », classements, choix d'un pare-feu, grand parc, et les
