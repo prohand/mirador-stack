@@ -245,6 +245,16 @@ Les noms des menus peuvent changer selon la version de Pangolin.
   d'émetteurs : agents, collecteur, Proxmox, OPNsense. Exemples :
   `203.0.113.10`, `198.51.100.0/24`, `2001:db8:42::/48`.
 - Les autres tombent sur la page de connexion de Pangolin.
+- **Adresse publique qui change** (box d'un fournisseur grand public) : la
+  règle casse à chaque changement. Désactiver alors le SSO **sur cette
+  ressource seulement** (jamais sur la console) : l'ingestion reste protégée
+  par le token de chaque machine, sa liste d'adresses (mettre le bloc du
+  fournisseur), les limites de débit et de taille de mirador.
+- Symptômes d'un agent bloqué par Pangolin (rien dans les logs de mirador) :
+  `HTTP 401`, « réponse trop grosse » (page de connexion reçue à la place
+  de la réponse), et `curl https://ingestion.exemple.fr/sante` qui répond
+  `401` au lieu de `200`. Avant la création de la ressource :
+  `tls: unrecognized name`.
 - Dans mirador, remplir aussi la **liste d'adresses autorisées** de chaque
   machine (Machines › la machine) : le token ne marche que depuis ces adresses.
 - Pas de limite de taille à régler : mirador borne lui-même les corps
