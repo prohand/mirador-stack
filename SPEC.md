@@ -10291,6 +10291,16 @@ Bug : une machine supprimée restait dans le tableau Linux (filtre
   toutes les 10 s au plus.
 - Menaces : rien de nouveau (aucune entrée d'utilisateur dans le filtre,
   noms échappés).
+- **Correctif 0.6.49 (08/12, retour de l'utilisateur : interface figée
+  après la mise à jour, port 9441 sans réponse, conteneur « healthy »)** :
+  la liste du parc était lue sous le verrou du moteur d'alertes. Or le
+  moteur garde ce verrou en attendant la base (écriture des alertes), et
+  l'interface lit cette liste au milieu de ses lectures de métriques,
+  parfois pendant que la base est occupée : chacun attendait l'autre, et
+  toutes les pages se bloquaient (`/sante` répondait encore : il ne lit pas
+  la base). La liste est maintenant publiée par le moteur à chaque
+  changement (copie, `atomic.Pointer`) et lue sans aucun verrou. Test :
+  `TestMachinesDuParcSansVerrou` (bloque sans le correctif).
 - Tests : `TestHistoriqueNomsMetriques` (compte et liste sans la machine
   supprimée, avec et sans machine renommée), `TestMachinesParties`,
   `TestInterfaceDeBoutEnBout` (machine qui vient d'arriver visible).
