@@ -122,7 +122,7 @@ func TestReleveUniFi(t *testing.T) {
 			"unpoller_client_satisfaction_ratio|name=Téléphone|mac=bb:01|site_name=default|wired=false|essid=Maison|ap_name=Borne salon|radio=na": 0.96,
 			"unpoller_client_uptime_seconds|name=pc-bureau|mac=bb:02|site_name=default|wired=true|essid=|ap_name=|radio=":                         99,
 			"unpoller_site_disconnected|site_name=default|subsystem=wlan":                                                                         1,
-			"mirador_unifi_client_info|name=pc-bureau|mac=bb:02|ip=192.168.1.42|site_name=default":                                               1,
+			"mirador_unifi_client_info|name=pc-bureau|mac=bb:02|ip=192.168.1.42|site_name=default":                                                1,
 		}
 		for k, v := range attendus {
 			if got, ok := p[k]; !ok || got != v {

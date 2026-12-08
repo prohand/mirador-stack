@@ -94,3 +94,14 @@ func TestLeazoneInterface(t *testing.T) {
 		t.Error("relevé Leazone non retiré")
 	}
 }
+
+// L'intervalle affiché dans le formulaire se relit tel quel (« 5m »),
+// pas « 5 min » (texte affiché sur la carte).
+func TestLeazoneIntervalleRelu(t *testing.T) {
+	for d, attendu := range map[time.Duration]string{5 * time.Minute: "5m", 30 * time.Minute: "30m", 90 * time.Second: "1m30s", 2 * time.Hour: "2h", 90 * time.Minute: "1h30m"} {
+		s := dureeSaisie(d)
+		if r, err := time.ParseDuration(s); err != nil || r != d || s != attendu {
+			t.Errorf("%v → %q (attendu %q) → %v, %v", d, s, attendu, r, err)
+		}
+	}
+}
