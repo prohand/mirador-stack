@@ -99,7 +99,7 @@ func TestAnnotationsEtDisques(t *testing.T) {
 	if !strings.Contains(corps, "annoter=1") {
 		t.Error("courbes de la page machine sans annotations")
 	}
-	if !strings.Contains(corps, `<span class="plein-dans" title="D'après la pente des 7 derniers jours">plein dans 17 j</span>`) {
+	if !strings.Contains(corps, `<span class="plein-dans" title="D&#39;après la pente des 7 derniers jours">plein dans 17 j</span>`) {
 		t.Errorf("prévision du disque absente : %s", extrait(corps, "plein-dans"))
 	}
 	if strings.Count(corps, `class="plein-dans`) != 1 {

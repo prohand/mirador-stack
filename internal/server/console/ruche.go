@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Vue « ruche » de la vue d'ensemble (SPEC § 51, idée reprise de New Relic
@@ -39,7 +41,7 @@ type vueRuche struct {
 var rangsRuche = map[string]int{"cr": 0, "av": 1, "mu": 2, "ma": 3, "ok": 4}
 
 // grouperRuche : groupes triés par titre, cases par état puis nom, en rangées.
-func grouperRuche(parGroupe map[string][]caseRuche) []groupeRuche {
+func grouperRuche(lg i18n.Langue, parGroupe map[string][]caseRuche) []groupeRuche {
 	titres := make([]string, 0, len(parGroupe))
 	for t := range parGroupe {
 		titres = append(titres, t)
@@ -58,7 +60,7 @@ func grouperRuche(parGroupe map[string][]caseRuche) []groupeRuche {
 		for _, c := range cs {
 			n[c.Classe]++
 		}
-		g := groupeRuche{Titre: t, Resume: resumeRuche(len(cs), n)}
+		g := groupeRuche{Titre: t, Resume: resumeRucheL(lg, len(cs), n)}
 		for k := 0; k < len(cs); k += parLigneRuche {
 			g.Lignes = append(g.Lignes, cs[k:min(k+parLigneRuche, len(cs))])
 		}
@@ -67,6 +69,30 @@ func grouperRuche(parGroupe map[string][]caseRuche) []groupeRuche {
 	return out
 }
 
+// resumeRucheL : « 12 éléments · 1 critique · tout va bien… » dans la
+// langue lg (le français reste identique à l'ancien texte).
+func resumeRucheL(lg i18n.Langue, total int, n map[string]int) string {
+	if lg != i18n.EN {
+		return resumeRuche(total, n)
+	}
+	nb := func(format string, v int) string { return accorderTexteL(lg, i18n.Tf(lg, format, v)) }
+	s := nb("%d élément(s)", total)
+	if n["cr"] > 0 {
+		s += " · " + nb("%d critique(s)", n["cr"])
+	}
+	if n["av"] > 0 {
+		s += " · " + nb("%d avertissement(s)", n["av"])
+	}
+	if n["mu"] > 0 {
+		s += " · " + nb("%d muet(s) ou inconnu(s)", n["mu"])
+	}
+	if n["cr"]+n["av"]+n["mu"] == 0 {
+		s += " · " + i18n.T(lg, "tout va bien")
+	}
+	return s
+}
+
+// resumeRuche : version française d'origine.
 func resumeRuche(total int, n map[string]int) string {
 	s := strconv.Itoa(total) + " " + accordNombre(total, "élément", "éléments")
 	if n["cr"] > 0 {
@@ -113,7 +139,9 @@ func (c *Console) machinesEnMaintenance(ctx context.Context, t time.Time) map[st
 	return out
 }
 
-func (c *Console) ruche(ctx context.Context, filtre string, parc []ligneParc, t time.Time) *vueRuche {
+// ruche : vue ruche ; lg est la langue de l'interface (titres, résumés,
+// survols ; les noms des éléments ne sont jamais traduits).
+func (c *Console) ruche(ctx context.Context, filtre string, parc []ligneParc, t time.Time, lg i18n.Langue) *vueRuche {
 	switch filtre {
 	case "conteneurs", "sondes", "tout":
 	default:
@@ -126,14 +154,18 @@ func (c *Console) ruche(ctx context.Context, filtre string, parc []ligneParc, t 
 		var f, groupe string
 		switch strings.SplitN(e.Sorte, " ", 2)[0] {
 		case sorteMachine, sorteCollecteur, sorteEquipement:
+			// Groupe = site (donnée saisie) ou « Sans site » (texte du serveur).
 			f, groupe = "machines", e.Groupe
+			if e.Groupe == "Sans site" {
+				groupe = i18n.T(lg, e.Groupe)
+			}
 			if filtre == "tout" {
-				groupe = "Machines · " + groupe
+				groupe = i18n.Tf(lg, "Machines · %s", groupe)
 			}
 		case sorteConteneur:
-			f, groupe = "conteneurs", "Conteneurs · "+e.Groupe
+			f, groupe = "conteneurs", i18n.Tf(lg, "Conteneurs · %s", e.Groupe)
 		case sorteSonde:
-			f, groupe = "sondes", e.Groupe
+			f, groupe = "sondes", i18n.Message(lg, e.Groupe) // « Sondes depuis … »
 		default:
 			continue // services : page Services
 		}
@@ -143,12 +175,12 @@ func (c *Console) ruche(ctx context.Context, filtre string, parc []ligneParc, t 
 		if parFiltre[f] == nil {
 			parFiltre[f] = map[string][]caseRuche{}
 		}
-		titre := e.Sorte + " " + e.Nom + " : " + e.Etat
-		parFiltre[f][groupe] = append(parFiltre[f][groupe], nouvelleCase(e.Nom, e.Sous, e.Classe, e.Lien, titre))
+		titre := i18n.Tf(lg, "%s %s : %s", i18n.Message(lg, e.Sorte), e.Nom, i18n.Message(lg, e.Etat))
+		parFiltre[f][groupe] = append(parFiltre[f][groupe], nouvelleCase(e.Nom, i18n.T(lg, e.Sous), e.Classe, e.Lien, titre))
 	}
 	for _, f := range []string{"machines", "conteneurs", "sondes"} {
 		if g := parFiltre[f]; g != nil {
-			v.Groupes = append(v.Groupes, grouperRuche(g)...)
+			v.Groupes = append(v.Groupes, grouperRuche(lg, g)...)
 		}
 	}
 	return v

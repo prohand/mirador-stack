@@ -302,7 +302,7 @@ func TestPrisesEnCharge(t *testing.T) {
 	w := httptest.NewRecorder()
 	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{Admin: true, CSRF: "j", D: donneesEnCours{Vue: "machine", Prises: prises, Retour: "/alerts"}})
 	corps := w.Body.String()
-	for _, attendu := range []string{"Prises en charge</strong> (1)", "par <strong>web:admin</strong> à 14:05", "jusqu'au 15/11 18:05", `value="reprendre"`, `data-nb-alertes="0"`} {
+	for _, attendu := range []string{"Prises en charge</strong> (1)", "par <strong>web:admin</strong> à 14:05", "jusqu&#39;au 15/11 18:05", `value="reprendre"`, `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bloc prises en charge : %q absent", attendu)
 		}
@@ -321,7 +321,7 @@ func TestMurPrisesEnCharge(t *testing.T) {
 		return w.Body.String()
 	}
 	corps := rendre(donneesAccueil{Prises: prises})
-	for _, attendu := range []string{"Rien à traiter", "Prises en charge (1)", "<b>nas</b> Disque faible", "par web:admin", "jusqu'au 15/11 18:05"} {
+	for _, attendu := range []string{"Rien à traiter", "Prises en charge (1)", "<b>nas</b> Disque faible", "par web:admin", "jusqu&#39;au 15/11 18:05"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("écran mural : %q absent", attendu)
 		}

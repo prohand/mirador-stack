@@ -176,7 +176,7 @@ func chiffrerAvec(clair []byte, appareil *ecdh.PublicKey, auth []byte, ephemere 
 	corps = append(corps, sel...)
 	corps = binary.BigEndian.AppendUint32(corps, tailleBloc)
 	if len(pubEphemere) != tailleCleAppareil {
-		return nil, errors.New("clé éphémère de taille inattendue")
+		return nil, errors.New("clé éphémère de taille inattendue") // i18n:non
 	}
 	corps = append(corps, tailleCleAppareil)
 	corps = append(corps, pubEphemere...)
@@ -188,7 +188,7 @@ func chiffrerAvec(clair []byte, appareil *ecdh.PublicKey, auth []byte, ephemere 
 // a jamais besoin (il n'a pas ces clés privées) : sert aux tests, ici et
 // dans les paquets qui envoient.
 func Dechiffrer(corps []byte, appareil *ecdh.PrivateKey, auth []byte) ([]byte, error) {
-	illisible := errors.New("corps chiffré illisible")
+	illisible := errors.New("corps chiffré illisible") // i18n:non
 	const entete = 16 + 4 + 1 + tailleCleAppareil
 	if len(corps) < entete+17 || binary.BigEndian.Uint32(corps[16:20]) != tailleBloc || corps[20] != tailleCleAppareil {
 		return nil, illisible
