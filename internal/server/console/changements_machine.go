@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/changements"
 )
 
@@ -79,20 +80,27 @@ func classeChangement(typ string) string {
 }
 
 func (c *Console) changementsMachine(ctx context.Context, instance string, t time.Time) *vueChangements {
+	return c.changementsMachineL(ctx, instance, t, i18n.FR)
+}
+
+// changementsMachineL : le bloc dans la langue l (SPEC § 159). Le détail
+// enregistré en base est en français (« Machine redémarrée ») : traduit à
+// l'affichage par les modèles du catalogue (« Port ouvert : tcp/%s »…).
+func (c *Console) changementsMachineL(ctx context.Context, instance string, t time.Time, l i18n.Langue) *vueChangements {
 	v := &vueChangements{}
 	debut := t.Add(-dureeChangements)
 	if cs, err := changements.Lister(ctx, c.db, instance, debut, 100); err == nil {
 		for _, x := range cs {
-			source := "agent"
+			source := i18n.T(l, "agent")
 			if x.Type == changements.Agent {
-				source = "serveur"
+				source = i18n.T(l, "serveur")
 			}
-			v.Lignes = append(v.Lignes, ligneChangement{Le: x.Le, Titre: changements.Titre(x.Type), Classe: classeChangement(x.Type),
-				Detail: x.Detail, Source: source})
+			v.Lignes = append(v.Lignes, ligneChangement{Le: x.Le, Titre: i18n.T(l, changements.Titre(x.Type)), Classe: classeChangement(x.Type),
+				Detail: i18n.Message(l, x.Detail), Source: source})
 		}
 	}
 	for _, e := range c.auditMachine(ctx, instance, debut, t, 50) {
-		v.Lignes = append(v.Lignes, ligneChangement{Le: time.Unix(e.T, 0), Titre: "Réglage", Detail: e.Nom, Source: "audit mirador"})
+		v.Lignes = append(v.Lignes, ligneChangement{Le: time.Unix(e.T, 0), Titre: i18n.T(l, "Réglage"), Detail: i18n.Message(l, e.Nom), Source: i18n.T(l, "audit mirador")})
 	}
 	sort.SliceStable(v.Lignes, func(i, j int) bool { return v.Lignes[i].Le.After(v.Lignes[j].Le) })
 	v.Total = len(v.Lignes)

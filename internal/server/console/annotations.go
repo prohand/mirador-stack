@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -56,6 +57,24 @@ type entreeAnnotations struct {
 }
 
 const maxEvenements = 20
+
+// annotationsMachineL : comme annotationsMachine, noms des événements
+// dans la langue l (SPEC § 159 ; « Redémarrage » → « Reboot »). Le cache
+// garde le français : la traduction est faite sur une copie. Les noms des
+// alertes sont des noms de règles (jamais traduits).
+func (c *Console) annotationsMachineL(ctx context.Context, instance string, debut, fin time.Time, l i18n.Langue) *annotationsCourbe {
+	a := c.annotationsMachine(ctx, instance, debut, fin)
+	if a == nil || l == i18n.FR {
+		return a
+	}
+	copie := *a
+	copie.Evenements = make([]evenementCourbe, len(a.Evenements))
+	for i, e := range a.Evenements {
+		e.Nom = i18n.Message(l, e.Nom)
+		copie.Evenements[i] = e
+	}
+	return &copie
+}
 
 // annotationsMachine : alertes et événements d'une machine sur [debut, fin].
 func (c *Console) annotationsMachine(ctx context.Context, instance string, debut, fin time.Time) *annotationsCourbe {
@@ -168,13 +187,18 @@ const joursPrevision = 30
 
 // pleinDans : « plein dans 18 j » (vide au-delà de 30 jours ou sans pente).
 func pleinDans(jours float64) string {
+	return pleinDansL(i18n.FR, jours)
+}
+
+// pleinDansL : pleinDans dans la langue l (« full in 18 d »).
+func pleinDansL(l i18n.Langue, jours float64) string {
 	switch {
 	case math.IsNaN(jours) || math.IsInf(jours, 0) || jours < 0 || jours >= joursPrevision:
 		return ""
 	case jours < 1:
-		return "plein dans moins d'un jour"
+		return i18n.T(l, "plein dans moins d'un jour")
 	}
-	return fmt.Sprintf("plein dans %.0f j", jours)
+	return i18n.Tf(l, "plein dans %.0f j", jours)
 }
 
 // previsionsDisques : instance|point de montage → jours, pour le filtre donné.
