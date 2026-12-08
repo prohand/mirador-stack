@@ -518,5 +518,6 @@
   "Groupe « %s »": "Group \"%s\"",
   "%d échec dans la vague « %s »": "%d failure in wave \"%s\"",
   "%d échecs dans la vague « %s »": "%d failures in wave \"%s\"",
-  "mis en pause par %s": "paused by %s"
+  "mis en pause par %s": "paused by %s",
+  "équipement": "device"
 }

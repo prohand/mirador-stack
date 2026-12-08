@@ -619,5 +619,7 @@
   "signature illisible": "unreadable signature",
   "clé enregistrée illisible": "unreadable stored key",
   "signature fausse": "invalid signature",
-  "compteur de signatures en recul (clé copiée ?)": "signature counter went backwards (copied key?)"
+  "compteur de signatures en recul (clé copiée ?)": "signature counter went backwards (copied key?)",
+  "actif": "active",
+  "ombre": "shadow"
 }

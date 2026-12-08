@@ -16,7 +16,7 @@
 </div>{{end}}
 <div class="grille">
 <section class="carte"><h2>{{t "État"}}</h2><table>
-<tr><th>{{t "Numéro"}}</th><td>{{$a.ID}}{{with .D.Incident}}{{t " · fait partie de"}} {{if ne langue "en"}}l'{{end}}<a href="/incidents/{{.ID}}">{{tf "incident %d : %s" .ID .Titre}}</a>{{end}}</td></tr>
+<tr><th>{{t "Numéro"}}</th><td>{{$a.ID}}{{with .D.Incident}}{{t " · fait partie de l'"}}<a href="/incidents/{{.ID}}">{{tf "incident %d : %s" .ID .Titre}}</a>{{end}}</td></tr>
 <tr><th>{{t "État"}}</th><td>{{t (etatAlerte $a.Etat)}}{{if .D.Absente}} <span class="pastille attention">{{tf "Données absentes depuis %s" .D.Absente}}</span>{{end}}{{if .D.Sourdine}} <span class="pastille info">{{tf "Sourdine : %s" (t .D.Sourdine)}}</span>{{end}}</td></tr>
 <tr><th>{{t "Condition vraie depuis"}}</th><td>{{date $a.Debut}}</td></tr>
 <tr><th>{{t "Passée en alerte"}}</th><td>{{date $a.ActiveLe}}</td></tr>

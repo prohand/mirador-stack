@@ -247,19 +247,7 @@ func (c *Console) pageElements(q *req) {
 		for i := range d.Lignes {
 			e := &d.Lignes[i]
 			e.Etat = q.T(e.Etat) // « Lente · 12 ms », « En marche · sain »…
-			liens := make([]lienElement, len(e.Liens))
-			for j, x := range e.Liens {
-				switch {
-				case x.Quoi == "faite depuis" && x.Lien == "":
-					x.Nom = q.T(x.Nom) // « le serveur »
-				case x.Quoi == "comprend":
-					if sorte, nom, ok := strings.Cut(x.Nom, " "); ok {
-						x.Nom = q.T(sorte) + " " + nom
-					}
-				}
-				liens[j] = x
-			}
-			e.Liens = liens
+			e.Liens = liensEnLangue(q.l, e.Liens)
 		}
 	}
 	lien := func(p int) string {
@@ -284,4 +272,26 @@ func (c *Console) pageElements(q *req) {
 		d.LienSuiv = lien(d.Page + 1)
 	}
 	c.rendre(q, "elements", "Éléments", "elements", d)
+}
+
+// liensEnLangue : liens d'un élément dans une langue (« le serveur »,
+// sorte des éléments d'une application) ; copie, la liste commune reste en
+// français. Les noms des éléments restent tels quels.
+func liensEnLangue(l i18n.Langue, ls []lienElement) []lienElement {
+	if l == i18n.FR {
+		return ls
+	}
+	out := make([]lienElement, len(ls))
+	for j, x := range ls {
+		switch {
+		case x.Quoi == "faite depuis" && x.Lien == "":
+			x.Nom = i18n.Message(l, x.Nom) // « le serveur »
+		case x.Quoi == "comprend":
+			if sorte, nom, ok := strings.Cut(x.Nom, " "); ok {
+				x.Nom = i18n.Message(l, sorte) + " " + nom
+			}
+		}
+		out[j] = x
+	}
+	return out
 }

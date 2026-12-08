@@ -267,3 +267,55 @@ func libelleJourCourt(l i18n.Langue, t time.Time) string {
 	}
 	return jours[t.Weekday()] + " " + t.Format("02/01")
 }
+
+// enLangue : valeurs du bloc « Les plus gourmands » dans une langue
+// (SPEC § 159 : « 3,7 % » → « 3.7 % », « 1,2 Gio » → « 1.2 GiB »). Copie :
+// le bloc d'origine n'est pas modifié.
+func (v *vueGourmands) enLangue(l i18n.Langue) *vueGourmands {
+	if v == nil || l != i18n.EN {
+		return v
+	}
+	out := &vueGourmands{}
+	for _, g := range v.CPU {
+		g.Texte = i18n.Valeur(l, g.Texte)
+		out.CPU = append(out.CPU, g)
+	}
+	for _, g := range v.Memoire {
+		g.Texte = i18n.Valeur(l, g.Texte)
+		out.Memoire = append(out.Memoire, g)
+	}
+	return out
+}
+
+// chaleurEnLangue : carte de chaleur dans une langue. Copie : les vues
+// gardées 5 minutes servent aux deux langues et restent en français.
+// Bulle d'une case : « web1 · 14 h–15 h · 3,7 % » ; seule la valeur (après
+// le dernier « · ») est traduite, jamais le nom de la machine.
+func chaleurEnLangue(l i18n.Langue, vues []vueChaleur) []vueChaleur {
+	if l != i18n.EN {
+		return vues
+	}
+	out := make([]vueChaleur, len(vues))
+	for i, v := range vues {
+		v.Lignes = append([]ligneChaleur(nil), v.Lignes...)
+		for j := range v.Lignes {
+			lc := &v.Lignes[j]
+			lc.Maximum = i18n.Valeur(l, lc.Maximum)
+			lc.Cellules = append([]celluleChaleur(nil), lc.Cellules...)
+			for k := range lc.Cellules {
+				cel := &lc.Cellules[k]
+				if p := strings.LastIndex(cel.Titre, " · "); p >= 0 {
+					val := cel.Titre[p+len(" · "):]
+					if val == "pas de données" {
+						val = i18n.T(l, val)
+					} else {
+						val = i18n.Valeur(l, val)
+					}
+					cel.Titre = cel.Titre[:p+len(" · ")] + val
+				}
+			}
+		}
+		out[i] = v
+	}
+	return out
+}

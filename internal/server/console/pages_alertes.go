@@ -188,14 +188,14 @@ func (c *Console) pageAlerte(q *req) {
 		if ms, err := c.machines(q.r.Context()); err == nil {
 			for _, m := range ms {
 				if m.Nom == d.Machine {
-					d.Verif = c.verifMachine(m, q.t)
+					d.Verif = c.verifMachineL(m, q.t, q.l)
 				}
 			}
 		}
 		if d.Verif != nil && !d.EnCours && d.Verif.Etat == "" {
 			d.Verif = nil // alerte terminée, sans vérification récente : rien à proposer
 		}
-		d.Resultat = resultatAlerte(d.Verif, d.EnCours, a.Resume)
+		d.Resultat = resultatAlerteL(q.l, d.Verif, d.EnCours, a.Resume)
 	}
 	a.Etiquettes.Range(func(l labels.Label) { d.Etiquettes = append(d.Etiquettes, etiquette{l.Name, l.Value}) })
 	if a.Regle == "VMSansSauvegarde" && a.Etiquettes.Get("instance") != "" && a.Etiquettes.Get("id") != "" {

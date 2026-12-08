@@ -33,6 +33,9 @@ type bandeAlerte struct {
 type evenementCourbe struct {
 	T   int64  `json:"t"`
 	Nom string `json:"nom"`
+	// ev : événement du journal d'origine (vide sinon), pour réécrire Nom
+	// dans une autre langue (SPEC § 159).
+	ev *evenement
 }
 
 // annotationsCourbe : jointes aux données d'une courbe d'une seule machine.
@@ -70,7 +73,13 @@ func (c *Console) annotationsMachineL(ctx context.Context, instance string, debu
 	copie := *a
 	copie.Evenements = make([]evenementCourbe, len(a.Evenements))
 	for i, e := range a.Evenements {
-		e.Nom = i18n.Message(l, e.Nom)
+		if e.ev != nil {
+			e.Nom = e.ev.TexteL(l)
+		} else if v, ok := strings.CutPrefix(e.Nom, "Agent "); ok {
+			e.Nom = i18n.T(l, "Agent") + " " + v // « Agent 0.6.2 » : la version reste telle quelle
+		} else {
+			e.Nom = i18n.Message(l, e.Nom)
+		}
 		copie.Evenements[i] = e
 	}
 	return &copie
@@ -144,7 +153,8 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 		if e.Type == evChangement && (strings.HasPrefix(e.Texte, "Redémarrage") || strings.HasPrefix(e.Texte, "Agent")) {
 			continue
 		}
-		out.Evenements = append(out.Evenements, evenementCourbe{T: e.Le.Unix(), Nom: e.Texte})
+		e := e
+		out.Evenements = append(out.Evenements, evenementCourbe{T: e.Le.Unix(), Nom: e.Texte, ev: &e})
 	}
 	sort.Slice(out.Evenements, func(a, b int) bool { return out.Evenements[a].T < out.Evenements[b].T })
 	if len(out.Evenements) > maxEvenements {

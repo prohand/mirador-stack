@@ -357,7 +357,7 @@ func titreChamp(nom string) string {
 }
 
 // presenter : lignes affichées (séparateur par jour, détail, surlignage).
-func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t time.Time) []ligneVue {
+func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t time.Time, lg i18n.Langue) []ligneVue {
 	loc := fuseau.Load()
 	mots := motsDe(f.Mots)
 	var out []ligneVue
@@ -374,7 +374,7 @@ func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t
 		tl := time.UnixMilli(l.T).In(loc)
 		x := ligneVue{T: l.T, Heure: tl.Format("15:04:05"), Host: l.Champs["host"], Job: l.Champs["job"], Niveau: l.Champs["level"],
 			Origine: o, Classe: classeNiveau(l.Champs["level"]), Segments: colorer(surligner(l.Msg, mots, f.Contient)), Repetitions: 1}
-		if j := libelleJour(tl, t); j != jourPrec {
+		if j := libelleJourL(lg, tl, t); j != jourPrec {
 			x.Jour, jourPrec = j, j
 		}
 		noms := make([]string, 0, len(l.Champs))
@@ -670,7 +670,7 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 	if len(affichees) > d.Limite {
 		affichees = affichees[:d.Limite]
 	}
-	d.Lignes = presenter(affichees, v, f, d.Replier, q.t)
+	d.Lignes = presenter(affichees, v, f, d.Replier, q.t, q.l)
 	traduireLignesLogs(q.l, d.Lignes)
 	replierSemblables(d.Lignes)
 	if len(affichees) > 0 && (len(ls) > len(affichees) || res.Tronque) {
@@ -742,7 +742,7 @@ func (c *Console) autour(q *req, v url.Values, a string) (*vueAutour, error) {
 		return "/logs?" + w.Encode()
 	}
 	vue.LienPlusAvant, vue.LienPlusApres = plus(nAvant+20, nApres), plus(nAvant, nApres+20)
-	vue.Lignes = presenter(ls[debut:fin], url.Values{"host": {h}, "periode": {"24h"}}, filtresLogs{}, false, q.t)
+	vue.Lignes = presenter(ls[debut:fin], url.Values{"host": {h}, "periode": {"24h"}}, filtresLogs{}, false, q.t, q.l)
 	traduireLignesLogs(q.l, vue.Lignes)
 	for k := range vue.Lignes {
 		vue.Lignes[k].Cible = vue.Lignes[k].T == t

@@ -613,5 +613,14 @@
   "sftp.cle_ssh : clé privée OpenSSH sans phrase de passe attendue": "sftp.cle_ssh: OpenSSH private key without passphrase expected",
   "il faut garder au moins une sauvegarde": "at least one backup must be kept",
   "clé des secrets : 32 octets attendus": "secrets key: 32 bytes expected",
-  "archive illisible : mauvaise clé, archive modifiée ou incomplète": "unreadable archive: wrong key, modified or incomplete archive"
+  "archive illisible : mauvaise clé, archive modifiée ou incomplète": "unreadable archive: wrong key, modified or incomplete archive",
+  "connexion au compte Let's Encrypt": "connecting to the Let's Encrypt account",
+  "commande du certificat": "ordering the certificate",
+  "enregistrement DNS du défi posé": "challenge DNS record created",
+  "attente de la publication DNS": "waiting for DNS publication",
+  "vérification par Let's Encrypt": "validation by Let's Encrypt",
+  "signature du certificat": "signing the certificate",
+  "assez de place": "enough space",
+  "pas assez de place": "not enough space",
+  "peu de place": "low space"
 }

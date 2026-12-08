@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/flotte"
 )
@@ -116,6 +117,12 @@ func (c *Console) pareFeuParmiEmetteurs(ctx context.Context, collecteur, emetteu
 
 // syslogAvecAvancement : réglages, certificat et avancement (page du collecteur).
 func (c *Console) syslogAvecAvancement(ctx context.Context, m flotte.InfoMachine, t time.Time) vueSyslog {
+	return c.syslogAvecAvancementL(ctx, m, t, i18n.FR)
+}
+
+// syslogAvecAvancementL : comme syslogAvecAvancement, étapes du certificat
+// écrites dans la langue l (SPEC § 159).
+func (c *Console) syslogAvecAvancementL(ctx context.Context, m flotte.InfoMachine, t time.Time, l i18n.Langue) vueSyslog {
 	v := c.syslogDe(ctx, m)
 	ip, port := "", "6514"
 	if h, p, err := net.SplitHostPort(v.Ecoute); err == nil {
@@ -126,7 +133,7 @@ func (c *Console) syslogAvecAvancement(ctx context.Context, m flotte.InfoMachine
 	v.AvecPareFeu = v.GarderFilterlog || c.pareFeuParmiEmetteurs(ctx, m.Nom, v.Emetteurs, t)
 	r := lireReglagesCertificats(ctx, c)
 	v.ReglagesFaits = r.Faits()
-	v.Avancement = c.avancementCertificat(ctx, m.Nom, v, r, t)
+	v.Avancement = c.avancementCertificatL(ctx, l, m.Nom, v, r, t)
 	return v
 }
 

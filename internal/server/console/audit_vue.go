@@ -142,6 +142,7 @@ func phraseAuditL(l i18n.Langue, action, objet string) string {
 		return p
 	}
 	t := majusculeDebut(strings.ReplaceAll(action, "_", " "))
+	t = i18n.T(l, t) // « Sondes » → « Probes » s'il est au catalogue
 	if objet != "" {
 		t += " — " + objet
 	}
@@ -263,7 +264,7 @@ func valeurAuditL(l i18n.Langue, s string) string {
 		return s
 	}
 	switch s {
-	case "(vide)", "1 élément":
+	case "(vide)", "1 élément", "nouvelle 2FA":
 		return i18n.T(l, s)
 	}
 	if t, ok := strings.CutSuffix(s, " éléments"); ok {

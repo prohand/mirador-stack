@@ -752,6 +752,7 @@
   "nouveau token (affiché une seule fois ; l'ancien est révoqué) : %s": "new token (shown only once; the old one is revoked): %s",
   "nouveaux codes de secours créés : les noter maintenant, ils ne seront plus affichés": "new recovery codes created: write them down now, they will not be shown again",
   "nouvelle": "new",
+  "nouvelle 2FA": "new 2FA",
   "nouvelle 2FA abandonnée, l'actuelle est gardée": "new 2FA discarded, the current one is kept",
   "nouvelle 2FA enregistrée ; les autres sessions sont fermées": "new 2FA saved; the other sessions are closed",
   "obligatoire": "required",

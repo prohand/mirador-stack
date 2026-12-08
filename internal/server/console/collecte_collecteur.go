@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -51,6 +52,10 @@ type vueCollecte struct {
 	UniFiLibre bool
 	// NetFlow : carte « NetFlow » (bande passante par adresse, SPEC § 146).
 	NetFlow vueNetFlow
+	// Pour refaire le détail du syslog dans une autre langue (enLangue).
+	syslogEcoute  string
+	syslogRegle   bool
+	syslogLignesH float64
 }
 
 // ligneCollecte : un équipement et l'état de chaque méthode.
@@ -288,6 +293,7 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 			total += x
 		}
 		v.SyslogDetail = fmt.Sprintf("%s · %d %s · %.0f lignes/h", s.Ecoute, len(v.Emetteurs), accorder(len(v.Emetteurs), "émetteur(s)"), total)
+		v.syslogEcoute, v.syslogRegle, v.syslogLignesH = s.Ecoute, true, total
 	} else {
 		v.SyslogDetail = "réception des journaux des équipements, en TLS"
 	}
@@ -301,6 +307,52 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 			v.CertClasse = "attention"
 		}
 	}
+	return v
+}
+
+// enLangue : textes de l'onglet « Collecte » dans une langue (SPEC § 159).
+// Les cases d'état et les cellules du tableau sont calculées en français ;
+// chaque morceau (séparé par « · ») est traduit à part, les adresses et
+// les noms restent tels quels.
+func (v vueCollecte) enLangue(l i18n.Langue) vueCollecte {
+	if l != i18n.EN {
+		return v
+	}
+	tr := func(s string) string { return i18n.Valeur(l, texteSante(l, s)) }
+	cel := func(c *cellule) {
+		if c != nil {
+			c.Texte, c.Detail = tr(c.Texte), tr(c.Detail)
+		}
+	}
+	if v.syslogRegle {
+		// Clés du catalogue au singulier et au pluriel (accord français).
+		n, f := len(v.Emetteurs), "%s · %d émetteurs · %.0f lignes/h"
+		if n < 2 {
+			f = "%s · %d émetteur · %.0f lignes/h"
+		}
+		v.SyslogDetail = i18n.Tf(l, f, v.syslogEcoute, n, v.syslogLignesH)
+	} else {
+		v.SyslogDetail = tr(v.SyslogDetail)
+	}
+	v.SyslogEtat, v.CertTexte, v.CertDetail = tr(v.SyslogEtat), tr(v.CertTexte), tr(v.CertDetail)
+	cel(&v.UniFi)
+	v.Sondes = append([]sondeCert(nil), v.Sondes...)
+	for i := range v.Sondes {
+		cel(&v.Sondes[i].Etat)
+	}
+	v.Lignes = append([]ligneCollecte(nil), v.Lignes...)
+	for i := range v.Lignes {
+		x := &v.Lignes[i]
+		cel(x.SNMP)
+		cel(x.UniFi)
+		cel(x.Direct)
+		cel(x.Syslog)
+		x.Certs = append([]cellule(nil), x.Certs...)
+		for j := range x.Certs {
+			cel(&x.Certs[j])
+		}
+	}
+	v.NetFlow.Etat, v.NetFlow.Detail = tr(v.NetFlow.Etat), tr(v.NetFlow.Detail)
 	return v
 }
 
