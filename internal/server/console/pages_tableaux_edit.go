@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/fluxbloques"
 )
 
@@ -67,14 +68,16 @@ func (c *Console) pageTableaux(q *req) {
 		for _, r := range t.Rangees {
 			n += len(r.Panneaux)
 		}
-		d.Lignes = append(d.Lignes, ligneTableau{T: t, Origine: c.origineTableau(t.Nom), Nb: n, R: c.resumeDe(q.r.Context(), t, q.t)})
+		// Textes d'un tableau fourni dans la langue de l'interface (SPEC § 159).
+		d.Lignes = append(d.Lignes, ligneTableau{T: c.traduireSi(q.l, t), Origine: c.origineTableau(t.Nom), Nb: n,
+			R: traduireResume(q.l, c.resumeDe(q.r.Context(), t, q.t), c.origineTableau(t.Nom) != OriginePerso)})
 	}
 	for _, t := range c.etatTab().catalogue {
 		n := 0
 		for _, r := range t.Rangees {
 			n += len(r.Panneaux)
 		}
-		l := ligneTableau{T: t, Origine: OrigineFourni, Nb: n, R: c.resumeDe(q.r.Context(), t, q.t)}
+		l := ligneTableau{T: traduireTableau(q.l, t), Origine: OrigineFourni, Nb: n, R: traduireResume(q.l, c.resumeDe(q.r.Context(), t, q.t), true)}
 		if l.R.AvecDonnees {
 			d.Catalogue = append(d.Catalogue, l)
 		} else {
@@ -148,8 +151,9 @@ func (c *Console) postTableaux(q *req) {
 	case "creer":
 		titre := f.texte("titre")
 		if err = verifierTitre(titre); err == nil {
+			// Textes de départ dans la langue de l'interface (SPEC § 159).
 			t := &Tableau{Version: 1, Nom: c.nomDepuisTitre(titre), Titre: titre, Periode: "6h",
-				Rangees: []Rangee{{Titre: "Général", Panneaux: []Panneau{panneauExemple()}}}}
+				Rangees: []Rangee{{Titre: q.T("Général"), Panneaux: []Panneau{panneauExempleL(q.l)}}}}
 			if err = c.EnregistrerTableau(ctx, t, "tableau_creer", q.qui(), q.ip.String(), q.t); err == nil {
 				ok, vers = "tableau créé : ajoutez ses panneaux", "/dashboards/"+t.Nom+"/edit"
 			}
@@ -160,9 +164,11 @@ func (c *Console) postTableaux(q *req) {
 			err = errors.New("tableau inconnu")
 			break
 		}
+		// Copie d'un tableau fourni : dans la langue de l'interface.
+		src = c.traduireSi(q.l, src)
 		var t *Tableau
 		if t, err = copierTableau(src); err == nil {
-			t.Titre = src.Titre + " (copie)"
+			t.Titre = q.Tf("%s (copie)", src.Titre)
 			if len([]rune(t.Titre)) > 80 {
 				t.Titre = string([]rune(t.Titre)[:80])
 			}
@@ -197,8 +203,11 @@ func (c *Console) postTableaux(q *req) {
 }
 
 // panneauExemple : premier panneau d'un tableau neuf (à modifier).
-func panneauExemple() Panneau {
-	return Panneau{Type: PanneauCourbe, Titre: "CPU utilisé", Unite: "percent",
+func panneauExemple() Panneau { return panneauExempleL(i18n.FR) }
+
+// panneauExempleL : le même, titre dans la langue demandée.
+func panneauExempleL(l i18n.Langue) Panneau {
+	return Panneau{Type: PanneauCourbe, Titre: i18n.T(l, "CPU utilisé"), Unite: "percent",
 		Requetes: []Requete{{ID: "A", Expr: `100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))`, Legende: "{{instance}}"}}}
 }
 
@@ -238,14 +247,14 @@ func (c *Console) importerTableau(q *req) {
 			}
 		}
 		if t.Titre == "" {
-			t.Titre = "Tableau importé"
+			t.Titre = q.T("Tableau importé")
 		}
 		// Toujours un nouveau nom : un import ne remplace jamais un tableau.
 		t.Nom = c.nomDepuisTitre(t.Titre)
 		if err := c.EnregistrerTableau(q.r.Context(), t, "tableau_importer", q.qui(), q.ip.String(), q.t); err != nil {
 			return err
 		}
-		c.flash(q, "tableau importé : « "+t.Titre+" »", "")
+		c.flash(q, fmt.Sprintf("tableau importé : « %s »", t.Titre), "")
 		http.Redirect(q.w, q.r, "/dashboards/"+t.Nom, http.StatusSeeOther)
 		return nil
 	}()
@@ -261,7 +270,8 @@ func (c *Console) pageSupprimerTableau(q *req) {
 		c.rendreCode(q, http.StatusNotFound, "introuvable", "Tableau introuvable", "tableaux", nil)
 		return
 	}
-	c.rendre(q, "tableau-supprimer", "Supprimer « "+t.Titre+" »", "tableaux", ligneTableau{T: t, Origine: c.origineTableau(t.Nom)})
+	tt := c.traduireSi(q.l, t) // titre d'un tableau fourni dans la langue de l'interface
+	c.rendre(q, "tableau-supprimer", fmt.Sprintf("Supprimer « %s »", tt.Titre), "tableaux", ligneTableau{T: tt, Origine: c.origineTableau(t.Nom)})
 }
 
 func (c *Console) exporterTableau(q *req) {
@@ -337,7 +347,7 @@ func (c *Console) pageModifierTableau(q *req) {
 		}
 		d.Rangees = append(d.Rangees, vr)
 	}
-	c.rendre(q, "tableau-modifier", "Modifier « "+t.Titre+" »", "tableaux", d)
+	c.rendre(q, "tableau-modifier", fmt.Sprintf("Modifier « %s »", t.Titre), "tableaux", d)
 }
 
 // copieAJour : copie du tableau en service, si l'empreinte reçue est la
@@ -456,7 +466,7 @@ func (c *Console) postModifierTableau(q *req) {
 		case "rangee-ajouter":
 			titre := f.texte("titre")
 			if titre == "" {
-				titre = "Nouvelle rangée"
+				titre = q.T("Nouvelle rangée")
 			}
 			if len(t.Rangees) >= 30 {
 				return "", errors.New("30 rangées au plus")
@@ -494,7 +504,7 @@ func (c *Console) postModifierTableau(q *req) {
 			b, _ := json.Marshal(p)
 			var copie Panneau
 			_ = json.Unmarshal(b, &copie)
-			copie.Titre += " (copie)"
+			copie.Titre = q.Tf("%s (copie)", copie.Titre)
 			ps := t.Rangees[ri].Panneaux
 			t.Rangees[ri].Panneaux = append(ps[:pi+1], append([]Panneau{copie}, ps[pi+1:]...)...)
 			return "panneau dupliqué", nil
@@ -649,7 +659,7 @@ func (c *Console) pagePanneau(q *req) {
 		d.remplir(t.Rangees[ri].Panneaux[pi])
 	} else if ri, err := lireRangee(t, q.r.URL.Query().Get("rangee")); err == nil {
 		d.Position, d.Nouveau = strconv.Itoa(ri)+".nouveau", true
-		d.remplir(Panneau{Type: PanneauCourbe, Titre: "Nouveau panneau", Requetes: []Requete{{ID: "A"}}})
+		d.remplir(Panneau{Type: PanneauCourbe, Titre: q.T("Nouveau panneau"), Requetes: []Requete{{ID: "A"}}})
 	} else {
 		c.retour(q, "/dashboards/"+t.Nom+"/edit", errors.New("panneau inconnu"), "")
 		return
@@ -760,7 +770,8 @@ func (c *Console) postPanneau(q *req) {
 	if f.texte("action") == "modele" {
 		// Requête toute faite : le formulaire peut être incomplet, on
 		// insère puis on montre l'aperçu (rien n'est enregistré).
-		p, err = appliquerModele(t, p, f.texte("modele"), f.coche("remplacer") || nouveau && len(base.Requetes) == 0 && p.Titre == "Nouveau panneau")
+		vierge := p.Titre == "Nouveau panneau" || p.Titre == q.T("Nouveau panneau")
+		p, err = appliquerModeleL(q.l, t, p, f.texte("modele"), f.coche("remplacer") || nouveau && len(base.Requetes) == 0 && vierge)
 		q.r.PostForm.Set("action", "apercu")
 	}
 	if err == nil {
@@ -793,7 +804,7 @@ func (c *Console) postPanneau(q *req) {
 		t.Rangees[ri].Panneaux[pi] = p
 	}
 	err = c.EnregistrerTableau(q.r.Context(), t, "tableau_modifier", q.qui(), q.ip.String(), q.t)
-	c.retour(q, "/dashboards/"+nom+"/edit", err, "panneau « "+p.Titre+" » enregistré")
+	c.retour(q, "/dashboards/"+nom+"/edit", err, fmt.Sprintf("panneau « %s » enregistré", p.Titre))
 }
 
 // lireSeuils : « couleur » (à partir de tout en bas) ou « valeur couleur ».
@@ -873,10 +884,17 @@ const idsRequetes = "ABCDEFGHIJKL"
 // ligne vide, sinon ajoutée) ; remplacer = titre, type, unité, couleurs
 // du modèle aussi.
 func appliquerModele(t *Tableau, p Panneau, id string, remplacer bool) (Panneau, error) {
+	return appliquerModeleL(i18n.FR, t, p, id, remplacer)
+}
+
+// appliquerModeleL : le même, textes de la requête toute faite (titre,
+// description, légende, textes des valeurs) dans la langue demandée.
+func appliquerModeleL(l i18n.Langue, t *Tableau, p Panneau, id string, remplacer bool) (Panneau, error) {
 	m, ok := modeleParID(id)
 	if !ok {
 		return p, errors.New("choisir une requête toute faite")
 	}
+	m.Titre, m.Description, m.Legende = i18n.T(l, m.Titre), i18n.T(l, m.Description), i18n.T(l, m.Legende)
 	expr := appliquerFiltres(m.Expr, filtresTableau(t))
 	place := -1
 	for i, r := range p.Requetes {
@@ -909,6 +927,9 @@ func appliquerModele(t *Tableau, p Panneau, id string, remplacer bool) (Panneau,
 		p.Icone, p.Teinte = m.Icone, m.Teinte
 		p.Seuils, _ = lireSeuils(m.Seuils)
 		p.Correspondances, _ = lireCorrespondances(m.Correspondances)
+		for i := range p.Correspondances {
+			p.Correspondances[i].Texte = i18n.T(l, p.Correspondances[i].Texte)
+		}
 		p.Colonnes, p.Masquer, p.Decimales = nil, nil, nil
 	}
 	return p, nil
@@ -927,12 +948,16 @@ func (c *Console) apercuPanneau(q *req, t *Tableau, p *Panneau) *vuePanneau {
 	}
 	vp := &vuePanneau{P: p}
 	if p.Type == PanneauCourbe {
-		b, _ := json.Marshal(c.courbe(q.r.Context(), p.Requetes, p.Unite, vals, d, q.t))
+		donnees := c.courbe(q.r.Context(), p.Requetes, p.Unite, vals, d, q.t)
+		donnees.Erreur = q.T(donnees.Erreur)
+		b, _ := json.Marshal(donnees)
 		vp.Courbe, vp.CourbeJSON = "apercu", string(b)
 		return vp
 	}
 	if err := c.remplirPanneau(q.r.Context(), vp, vals, pasPour(d), d, q.t); err != nil {
 		vp.Erreur = err.Error()
 	}
-	return vp
+	// Valeurs et messages dans la langue de l'interface (SPEC § 159).
+	rs := traduireVues(q.l, []vueRangee{{Panneaux: []vuePanneau{*vp}}})
+	return &rs[0].Panneaux[0]
 }

@@ -13,8 +13,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -456,4 +458,82 @@ func legende(modele string, etiq func(string) string, defaut string) string {
 	return reLegende.ReplaceAllStringFunc(modele, func(m string) string {
 		return etiq(reLegende.FindStringSubmatch(m)[1])
 	})
+}
+
+// --- Traduction des tableaux fournis (SPEC § 159) ------------------------------------
+//
+// Les tableaux livrés avec mirador sont écrits en français (tableaux/*.json).
+// En anglais, leurs textes (titres, descriptions, légendes, textes à la
+// place des valeurs…) sont traduits à l'affichage, phrase par phrase, par le
+// catalogue (correspondance exacte). Un tableau créé ici reste tel quel :
+// ce sont les mots de l'utilisateur.
+//
+// Coût : une copie par tableau, gardée en mémoire tant qu'il ne change pas
+// (les tableaux en service ne sont jamais modifiés sur place).
+
+var tableauxAnglais = struct {
+	sync.Mutex
+	copies map[*Tableau]*Tableau
+}{copies: map[*Tableau]*Tableau{}}
+
+// traduireTableau : le tableau dans la langue demandée (lui-même en
+// français ; une copie traduite en anglais).
+func traduireTableau(l i18n.Langue, t *Tableau) *Tableau {
+	if l != i18n.EN || t == nil {
+		return t
+	}
+	tableauxAnglais.Lock()
+	defer tableauxAnglais.Unlock()
+	if c, ok := tableauxAnglais.copies[t]; ok {
+		return c
+	}
+	c, err := copierTableau(t)
+	if err != nil {
+		return t
+	}
+	tr := func(s string) string { return i18n.T(l, s) }
+	c.Titre, c.Description = tr(c.Titre), tr(c.Description)
+	for i := range c.Variables {
+		c.Variables[i].Titre = tr(c.Variables[i].Titre)
+	}
+	for i := range c.Ignores {
+		c.Ignores[i] = tr(c.Ignores[i])
+	}
+	cors := func(cs []Correspondance) {
+		for i := range cs {
+			cs[i].Texte = tr(cs[i].Texte)
+		}
+	}
+	for ri := range c.Rangees {
+		r := &c.Rangees[ri]
+		r.Titre = tr(r.Titre)
+		for pi := range r.Panneaux {
+			p := &r.Panneaux[pi]
+			p.Titre, p.Description = tr(p.Titre), tr(p.Description)
+			for qi := range p.Requetes {
+				p.Requetes[qi].Legende = tr(p.Requetes[qi].Legende)
+			}
+			for ci := range p.Colonnes {
+				p.Colonnes[ci].Titre = tr(p.Colonnes[ci].Titre)
+				cors(p.Colonnes[ci].Correspondances)
+			}
+			cors(p.Correspondances)
+		}
+	}
+	// Les copies d'anciennes versions (tableau modifié depuis) ne servent
+	// plus : on repart de zéro de temps en temps.
+	if len(tableauxAnglais.copies) > 100 {
+		tableauxAnglais.copies = map[*Tableau]*Tableau{}
+	}
+	tableauxAnglais.copies[t] = c
+	return c
+}
+
+// traduireSi : traduit un tableau fourni (tel quel ou modifié), jamais un
+// tableau créé ici (ce sont les mots de l'utilisateur).
+func (c *Console) traduireSi(l i18n.Langue, t *Tableau) *Tableau {
+	if t == nil || c.origineTableau(t.Nom) == OriginePerso {
+		return t
+	}
+	return traduireTableau(l, t)
 }

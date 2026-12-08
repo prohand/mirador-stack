@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"strconv"
 	"sync"
@@ -40,10 +41,10 @@ func essaiPossible(s essais.Sonde, collecteurs map[string]flotte.InfoMachine) (b
 	}
 	m, ok := collecteurs[s.Depuis]
 	if !ok {
-		return false, "collecteur « " + s.Depuis + " » inconnu"
+		return false, fmt.Sprintf("collecteur « %s » inconnu", s.Depuis)
 	}
 	if !flotte.ACapacite(m.Capacites, protocole.CapaciteSonder) {
-		return false, s.Depuis + " à mettre à jour (0.6.4)"
+		return false, fmt.Sprintf("%s à mettre à jour (0.6.4)", s.Depuis)
 	}
 	return true, ""
 }
@@ -117,7 +118,7 @@ func (c *Console) postEssaiSonde(q *req) {
 	if err == nil {
 		retour = avecEssai(retour, q.t)
 	}
-	c.retour(q, retour, err, "essai de « "+nom+" » demandé : résultat dans quelques secondes")
+	c.retour(q, retour, err, fmt.Sprintf("essai de « %s » demandé : résultat dans quelques secondes", nom))
 }
 
 // avecEssai : ajoute ?essai=heure à l'adresse de retour (mise à jour
