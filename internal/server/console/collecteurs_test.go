@@ -135,18 +135,18 @@ func TestSyslogInterface(t *testing.T) {
 		t.Errorf("certificat non posé : %q", cfg.Collecteur.Syslog.Certificat)
 	}
 	if _, corps, _ = b.get(c, "/machines/collecteur-lan"); !strings.Contains(corps, `<li class="av-fait"><span class="av-puce" aria-hidden="true"></span><div><strong>Certificat</strong>`) ||
-		!strings.Contains(corps, "valable jusqu&#39;au 01/01/2100") {
+		!strings.Contains(corps, "valable jusqu'au 01/01/2100") {
 		t.Error("certificat obtenu non affiché")
 	}
 	// Démarche en cours : étape et fin de l'attente DNS ; puis échec.
 	_, _ = b.c.db.Exec(`UPDATE certificats_syslog SET etape = 'propagation', etape_info = 'visible sur 1/2 serveurs DNS', etape_le = ?, etape_jusqua = ? WHERE machine_id = ?`,
 		b.h.maintenant().Unix(), b.h.maintenant().Add(time.Minute).Unix(), idC)
-	if _, corps, _ = b.get(c, "/settings/certificates"); !strings.Contains(corps, "Let&#39;s Encrypt : attente de la publication DNS (4/6)") ||
-		!strings.Contains(corps, "visible sur 1/2 serveurs DNS · au plus jusqu&#39;à "+b.h.maintenant().Add(time.Minute).In(fuseau.Load()).Format("15:04")) {
+	if _, corps, _ = b.get(c, "/settings/certificates"); !strings.Contains(corps, "Let's Encrypt : attente de la publication DNS (4/6)") ||
+		!strings.Contains(corps, "visible sur 1/2 serveurs DNS · au plus jusqu'à "+b.h.maintenant().Add(time.Minute).In(fuseau.Load()).Format("15:04")) {
 		t.Errorf("étape en cours absente : %s", section(corps, "Certificats des collecteurs"))
 	}
 	_, _ = b.c.db.Exec(`UPDATE certificats_syslog SET etape = 'validation', erreur = 'ACME : défi refusé', essai_le = ? WHERE machine_id = ?`, b.h.maintenant().Unix(), idC)
-	if _, corps, _ = b.get(c, "/machines/collecteur-lan"); !strings.Contains(corps, `<li class="av-erreur"><span class="av-puce" aria-hidden="true"></span><div><strong>Let&#39;s Encrypt : vérification par Let&#39;s Encrypt</strong>`) ||
+	if _, corps, _ = b.get(c, "/machines/collecteur-lan"); !strings.Contains(corps, `<li class="av-erreur"><span class="av-puce" aria-hidden="true"></span><div><strong>Let's Encrypt : vérification par Let's Encrypt</strong>`) ||
 		!strings.Contains(corps, "nouvel essai seul vers") {
 		t.Error("échec et son étape absents")
 	}

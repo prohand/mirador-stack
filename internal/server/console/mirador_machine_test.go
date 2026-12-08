@@ -53,11 +53,11 @@ func TestBlocMirador(t *testing.T) {
 		}
 	}
 	pc2 := bloc("pc2")
-	if !strings.Contains(pc2, "pas d&#39;assistant root : rien n&#39;est lu en root sur cette machine") {
+	if !strings.Contains(pc2, "pas d'assistant root : rien n'est lu en root sur cette machine") {
 		t.Error("machine sans assistant root : explication absente")
 	}
 	// Agent dans un conteneur LXC : le matériel de l'hôte est ignoré (SPEC § 125).
-	if !strings.Contains(pc2, "LXC : capteurs, ventilateurs, ZFS et RAID de l&#39;hôte ignorés") {
+	if !strings.Contains(pc2, "LXC : capteurs, ventilateurs, ZFS et RAID de l'hôte ignorés") {
 		t.Error("pc2 (LXC) : ligne « Conteneur » absente")
 	}
 	if strings.Contains(web1, "capteurs, ventilateurs, ZFS et RAID") {
@@ -65,7 +65,7 @@ func TestBlocMirador(t *testing.T) {
 	}
 	obs := bloc("obs")
 	for _, attendu := range []string{"<b>mirador-collector</b>", "écoute seulement sur le LAN", "<b>Compagnon des processus</b>",
-		"mirador-processus (pas root)", "Pas d&#39;assistant root sur un collecteur"} {
+		"mirador-processus (pas root)", "Pas d'assistant root sur un collecteur"} {
 		if !strings.Contains(obs, attendu) {
 			t.Errorf("bloc du collecteur : %q absent", attendu)
 		}

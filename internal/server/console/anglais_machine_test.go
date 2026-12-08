@@ -21,7 +21,7 @@ func TestMachineEnAnglais(t *testing.T) {
 
 	// Français par défaut : la page d'origine ne change pas.
 	_, fr, _ := b.get(cl, "/machines/pve1")
-	for _, attendu := range []string{"Supprimer la machine", "Détails de la machine", "n&#39;envoie que le nombre de paquets (39)"} {
+	for _, attendu := range []string{"Supprimer la machine", "Détails de la machine", "n'envoie que le nombre de paquets (39)"} {
 		if !strings.Contains(fr, attendu) {
 			t.Errorf("français : %q absent", attendu)
 		}

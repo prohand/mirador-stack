@@ -169,10 +169,10 @@ func TestLibellesCourtsBarreDuBas(t *testing.T) {
 	}
 	bas := corps[i:]
 	bas = bas[:strings.Index(bas, "</nav>")]
-	if !strings.Contains(bas, `title="Vue d&#39;ensemble"`) || !strings.Contains(bas, "<span>Accueil</span>") || strings.Contains(bas, "<span>Vue d&#39;ensemble</span>") {
+	if !strings.Contains(bas, `title="Vue d&#39;ensemble"`) || !strings.Contains(bas, "<span>Accueil</span>") || strings.Contains(bas, "<span>Vue d'ensemble</span>") {
 		t.Errorf("barre du bas :\n%s", bas)
 	}
-	if !strings.Contains(corps, `<span class="txt">Vue d&#39;ensemble</span>`) {
+	if !strings.Contains(corps, `<span class="txt">Vue d'ensemble</span>`) {
 		t.Error("le menu complet doit garder « Vue d'ensemble »")
 	}
 }

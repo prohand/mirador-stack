@@ -198,7 +198,7 @@ func TestPasskeys(t *testing.T) {
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("connexion par passkey : %d %s", code, h.Get("Location"))
 	}
-	if code, page, _ := b.sous(c2, http.MethodGet, "/", nil); code != http.StatusOK || !strings.Contains(page, "Vue d&#39;ensemble") {
+	if code, page, _ := b.sous(c2, http.MethodGet, "/", nil); code != http.StatusOK || !strings.Contains(page, "Vue d'ensemble") {
 		t.Fatalf("session après passkey : %d", code)
 	}
 	if liste, _ = auth.ListerPasskeys(context.Background(), b.db, u.ID); liste[0].UtiliseLe == 0 {

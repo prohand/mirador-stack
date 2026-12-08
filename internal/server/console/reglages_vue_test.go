@@ -253,7 +253,7 @@ func TestReglagesUtilisateursSecurite(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ := b.get(c, "/settings")
-	for _, attendu := range []string{"pas de secours", "adresse d&#39;ingestion vide", `class="mini-jauge"`, "dernier export : jamais",
+	for _, attendu := range []string{"pas de secours", "adresse d'ingestion vide", `class="mini-jauge"`, "dernier export : jamais",
 		"2 comptes", "2 points à regarder", `href="#i-envoi"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("accueil des réglages : %q absent", attendu)
