@@ -67,7 +67,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
 
   if (!possible) {
     if (bouton) { bouton.disabled = true; }
-    dire("Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad : installer d'abord mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvrir cette page depuis l'application.");
+    dire(T("Ce navigateur ne propose pas les notifications ici. Sur iPhone ou iPad : installer d'abord mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvrir cette page depuis l'application."));
     return;
   }
 
@@ -80,7 +80,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
       ligne.classList.add("cet-appareil");
       var m = ligne.querySelector("[data-push-ici]");
       if (m) { m.hidden = false; }
-      if (bouton) { bouton.textContent = "Renouveler l'abonnement de cet appareil"; bouton.classList.add("secondaire"); }
+      if (bouton) { bouton.textContent = T("Renouveler l'abonnement de cet appareil"); bouton.classList.add("secondaire"); }
     });
   });
 
@@ -103,8 +103,8 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
         if (form.requestSubmit) { form.requestSubmit(envoyer); } else { form.submit(); }
       }).catch(function (e) {
         bouton.disabled = false;
-        dire(e && e.message === "refus" ? "Notifications refusées sur cet appareil : les autoriser pour ce site dans les réglages du navigateur ou du téléphone, puis recommencer."
-          : "L'abonnement de cet appareil a échoué" + (e && e.name ? " (" + e.name + ")" : "") + ".");
+        dire(e && e.message === "refus" ? T("Notifications refusées sur cet appareil : les autoriser pour ce site dans les réglages du navigateur ou du téléphone, puis recommencer.")
+          : T("L'abonnement de cet appareil a échoué%s.").replace("%s", e && e.name ? " (" + e.name + ")" : ""));
       });
     });
   }
