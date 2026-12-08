@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package leazone
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/metrics"
+)
+
+// Noms des séries (contrat du SPEC § 163).
+const (
+	serieEtendue = "mirador_dhcp_etendue_info"
+	serieBail    = "mirador_dhcp_bail_info"
+	job          = "leazone"
+)
+
+// vlan : numéro de VLAN (1 à 4094) en texte, sinon vide.
+func vlan(n json.Number) string {
+	v, err := strconv.Atoi(string(n))
+	if err != nil || v < 1 || v > 4094 {
+		return ""
+	}
+	return strconv.Itoa(v)
+}
+
+// adresse : adresse IP relue et réécrite (forme canonique), sinon vide.
+func adresse(s string) string {
+	a, err := netip.ParseAddr(strings.TrimSpace(s))
+	if err != nil || a.Zone() != "" {
+		return ""
+	}
+	return a.Unmap().String()
+}
+
+// mac : adresse MAC de 6 octets en minuscules (« aa:bb:cc:dd:ee:ff »),
+// sinon vide (ni nulle, ni diffusion).
+func mac(s string) string {
+	m, err := net.ParseMAC(strings.TrimSpace(s))
+	if err != nil || len(m) != 6 {
+		return ""
+	}
+	t := m.String() // déjà en minuscules
+	if t == "00:00:00:00:00:00" || t == "ff:ff:ff:ff:ff:ff" {
+		return ""
+	}
+	return t
+}
+
+// Ajouter : séries des étendues et des baux. Valeurs d'étiquettes toutes
+// relues (adresses et réseaux analysés, MAC normalisée, noms nettoyés et
+// coupés à 64) ; un bail sans adresse ou sans MAC valide est ignoré, une
+// adresse n'est envoyée qu'une fois.
+func Ajouter(b *metrics.Batch, etendues []Etendue, baux []Bail) {
+	L := metrics.L
+	reseaux := make(map[string]string, len(etendues)) // id → réseau
+	vus := map[string]bool{}
+	for _, e := range etendues {
+		p, err := netip.ParsePrefix(strings.TrimSpace(e.Reseau))
+		if err != nil {
+			continue
+		}
+		r := p.Masked().String()
+		reseaux[e.ID] = r
+		if vus[r] {
+			continue
+		}
+		vus[r] = true
+		b.Add(serieEtendue, 1, L("reseau", r), L("nom", metrics.Propre(e.Nom, 64)), L("vlan", vlan(e.VLAN)),
+			L("debut", adresse(e.Debut)), L("fin", adresse(e.Fin)))
+	}
+	clear(vus)
+	for _, x := range baux {
+		ip, m := adresse(x.IP), mac(x.MAC)
+		if ip == "" || m == "" || vus[ip] {
+			continue
+		}
+		vus[ip] = true
+		reserve := "false"
+		if x.Reserve {
+			reserve = "true"
+		}
+		b.Add(serieBail, 1, L("adresse", ip), L("mac", m), L("nom", metrics.Propre(x.NomHote, 64)),
+			L("etendue", reseaux[x.Etendue]), L("vlan", vlan(x.VLAN)), L("reserve", reserve))
+	}
+}
+
+// Releve : une lecture complète ajoutée au lot (rien n'est ajouté si une
+// des deux lectures échoue).
+func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
+	if strings.HasPrefix(c.cfg.Jeton, config.PrefixeSecretChiffre) {
+		return errSecret
+	}
+	ctxR, fin := context.WithTimeout(ctx, 50*time.Second)
+	defer fin()
+	etendues, baux, err := c.Lire(ctxR)
+	if err != nil {
+		return err
+	}
+	Ajouter(b, etendues, baux)
+	return nil
+}
+
+// Releve : un relevé avec un client neuf (essais, interface).
+func Releve(ctx context.Context, cfg config.Leazone, b *metrics.Batch) error {
+	c := Nouveau(cfg)
+	defer c.Fermer()
+	return c.Releve(ctx, b)
+}
+
+// Tourner : relevé à son rythme (un lot par relevé, instance = équipement
+// rattaché, job="leazone"), jusqu'à l'arrêt. « up » vaut 0 si la lecture
+// échoue ; l'erreur n'est écrite au journal qu'à son premier passage.
+func Tourner(ctx context.Context, cfg config.Leazone, envoyer func(*metrics.Batch), journal *slog.Logger) {
+	intervalle := time.Duration(cfg.Intervalle)
+	if intervalle == 0 {
+		intervalle = config.IntervalleLeazoneDefaut
+	}
+	t := time.NewTicker(intervalle)
+	defer t.Stop()
+	c := Nouveau(cfg)
+	defer c.Fermer()
+	dernier := ""
+	for {
+		b := metrics.NewBatch(256, []metrics.Label{metrics.L("instance", cfg.Machine), metrics.L("job", job)})
+		b.Reset(time.Now().UnixMilli())
+		err := c.Releve(ctx, b)
+		if err != nil && ctx.Err() != nil {
+			return // relevé coupé par l'arrêt : pas de faux « up=0 »
+		}
+		up := 1.0
+		if err != nil {
+			up = 0
+			if err.Error() != dernier && journal != nil {
+				journal.Warn("Leazone : relevé en échec", "serveur", cfg.Adresse, "erreur", err)
+			}
+			dernier = err.Error()
+		} else {
+			dernier = ""
+		}
+		b.Add("up", up)
+		envoyer(b)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}

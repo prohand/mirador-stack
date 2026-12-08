@@ -203,12 +203,15 @@ func configCollecteur(ctx context.Context, db *sql.DB, collecteur int64, saisie 
 			return nil, err
 		}
 	}
-	// Contrôleur UniFi d'un équipement détaché : retiré.
-	if brut, ok := m["unifi"]; ok {
-		var u map[string]any
-		if json.Unmarshal(brut, &u) == nil {
-			if n, _ := u["machine"].(string); !contient(noms, n) {
-				delete(m, "unifi")
+	// Contrôleur UniFi ou serveur Leazone (SPEC § 163) d'un équipement
+	// détaché : retiré.
+	for _, cle := range []string{"unifi", "leazone"} {
+		if brut, ok := m[cle]; ok {
+			var u map[string]any
+			if json.Unmarshal(brut, &u) == nil {
+				if n, _ := u["machine"].(string); !contient(noms, n) {
+					delete(m, cle)
+				}
 			}
 		}
 	}
@@ -381,6 +384,19 @@ func dechiffrerSecretsCollecteur(doc []byte, cle []byte) ([]byte, error) {
 			return nil, err
 		}
 		if c["unifi"], err = json.Marshal(u); err != nil {
+			return nil, err
+		}
+	}
+	// Jeton d'API Leazone (SPEC § 163), chiffré comme les secrets UniFi.
+	if brutL, ok := c["leazone"]; ok {
+		var l map[string]any
+		if err := json.Unmarshal(brutL, &l); err != nil {
+			return nil, err
+		}
+		if err := dechiffrer(l, []string{"jeton"}); err != nil {
+			return nil, err
+		}
+		if c["leazone"], err = json.Marshal(l); err != nil {
 			return nil, err
 		}
 	}
