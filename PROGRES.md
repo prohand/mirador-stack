@@ -2530,7 +2530,14 @@ sommaire de la page).
   bascule visible sur la carte). IPAM : priorité des noms réglable
   (alias UniFi d'abord par défaut, ou nom du bail DHCP d'abord) ; nom
   saisi à la main par adresse (crayon dans la colonne Nom), remplacé par
-  celui d'une source. Coût mesuré : MESURES.
+  celui d'une source. Et SPEC § 165 : sous-réseau (VLAN) créé à la main
+  dans l'IPAM, supprimable (migration 0048). Coût mesuré : relevé IPAM
+  150 → 153 ms toutes les 5 min (dans le bruit ; choix du nom 0,23 ms et
+  110 Ko passagers pour 3 600 vues) ; page IPAM 5,7 → 6,4 ms à
+  l'affichage ; collecteur : rien tant que le principal Leazone répond,
+  un essai de connexion perdu par relevé (10 s au plus) s'il est en
+  panne ; une étiquette de plus sur la série des clients UniFi. Rien de
+  gardé en mémoire. Objectifs tenus.
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
@@ -2543,6 +2550,8 @@ sommaire de la page).
   IPAM › Noms) ; essayer le crayon « ✎ » sur une adresse. Essai de
   bascule : couper Leazone sur dhcpdns01, attendre un relevé, la carte
   doit dire « lu sur un secours ».
+- SPEC § 165 : créer un VLAN pas trouvé (page IPAM, sous le tableau),
+  le cocher pour le scan ping si voulu, puis le supprimer depuis sa page.
 - SPEC § 163 : IPAM étape 2. Après la mise à jour : déclarer Leazone sur
   le collecteur (Collecte › « Leazone (DHCP) », jeton d'un compte
   « readonly »), cocher les sources et, si voulu, le scan ping et

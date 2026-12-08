@@ -10635,9 +10635,15 @@ Réponses de l'utilisateur :
   ne répond, aucune mémoire en plus), puis le relevé normal sur le
   secours.
 - Choix du nom : une carte passagère par tour (adresse + MAC → meilleure
-  vue), libérée à la fin du tour. Mesures : voir PROGRES.md (0.6.52).
+  vue), libérée à la fin du tour. Mesuré : 0,23 ms et 110 Ko passagers
+  pour 3 600 vues ; relevé complet de l'étape 2 : 150 ms avant, 153 ms
+  après (dans le bruit), toutes les 5 min.
+- Étiquette `alias` : une étiquette de plus sur une série existante
+  (1 000 clients au plus), aucune série en plus.
 - Nom saisi : une jointure de plus (même table que les notes, clé
-  primaire) à l'affichage et dans la recherche des inconnus.
+  primaire) à l'affichage et dans la recherche des inconnus. Mesuré :
+  page principale 5,7 ms → 6,4 ms et 3,9 → 4,5 Mo passagers (grand parc,
+  2 200 adresses), seulement quand la page est ouverte.
 
 ### Modèle de menaces
 
@@ -10648,3 +10654,47 @@ Réponses de l'utilisateur :
 | Nom saisi piégé (HTML, très long) | 64 caractères, une ligne, sans caractère de contrôle ; affiché échappé (gabarits) ; administrateurs seulement, audité |
 | Nom UniFi ou DHCP piégé pour passer devant | Même règle qu'avant (texte nettoyé, 64 caractères) ; la priorité ne change que le nom affiché, aucun droit |
 | Exécution à distance | Aucune : listes d'adresses vérifiées, aucune commande |
+
+## 165. IPAM : sous-réseau (VLAN) créé à la main, et sa suppression (08/12, demande de l'utilisateur) **[À valider]**
+
+Demande : « créer un VLAN pas détecté et pouvoir le supprimer ».
+
+- Page IPAM, sous le tableau des sous-réseaux (administrateurs) :
+  « + Ajouter un sous-réseau (VLAN) pas trouvé » : sous-réseau (CIDR,
+  adresse du réseau), nom, VLAN (1 à 4094), site (facultatifs).
+- Mêmes tailles qu'un sous-réseau trouvé : IPv4 /8 à /30, IPv6 /32 à
+  /64 ; refusé s'il existe déjà (trouvé ou créé) ou si la limite de
+  sous-réseaux est atteinte (`LimitesPour`, 4 par machine, 200 au moins).
+- Rangé dans `ipam_reseaux` avec `manuel = 1` (migration 0048) : jamais
+  effacé par le ménage de l'historique. Son nom est la **note du
+  sous-réseau** (clé `r:`) : il passe devant le nom trouvé (agent ou
+  étendue Leazone) ; le VLAN saisi est remplacé par celui d'une étendue
+  Leazone s'il y en a une.
+- Il se comporte comme les autres : adresses vues dedans comptées,
+  voisins / baux / ping gardés (sous-réseau connu), il peut être coché
+  pour le scan ping (utile pour un VLAN sans agent).
+- Pastille « créé à la main » dans la liste et sur sa page ; bouton
+  « Supprimer ce sous-réseau » sur sa page (confirmation). La suppression
+  efface la ligne et son nom (note) ; les adresses vues restent (elles ont
+  leur propre historique).
+- Un sous-réseau **trouvé** par une source ne se supprime pas : il
+  reviendrait au tour suivant. Un sous-réseau créé puis trouvé reste
+  supprimable ; supprimé, il revient alors comme sous-réseau trouvé.
+- Audit : `ipam_reseau_cree`, `ipam_reseau_supprime`.
+
+### Coût
+
+- Une ligne par sous-réseau créé ; rien de plus par tour (la colonne
+  `manuel` n'est lue qu'à l'affichage et au ménage). Migration : une
+  colonne ajoutée, instantanée.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Création en masse (remplir la base) | Administrateurs seulement (session + CSRF), limite `LimitesPour`, audité |
+| Texte piégé (nom, site) | Une ligne, bornés (200 / 64 caractères), sans caractère de contrôle ; affichés échappés |
+| Sous-réseau choisi pour lancer un scan ping hors du parc | Le scan garde ses propres règles : IPv4 /20 à /30, 4 096 adresses, refus des réseaux réservés, case à cocher par un administrateur, veto local `MIRADOR_SONDES=non` |
+| Suppression d'un sous-réseau trouvé | Refusée (seulement `manuel = 1`) |
+| Exécution à distance | Aucune |
+

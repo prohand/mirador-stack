@@ -50,10 +50,13 @@ type Reseau struct {
 	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
 	VLAN               int
 	DHCPDebut, DHCPFin string
-	Taille             int // adresses utilisables (-1 : IPv6)
-	Utilisees          int // vues depuis moins de LibreJours
-	Pct                int
-	Plein              bool
+	// Manuel : créé à la main (SPEC § 165) : jamais effacé par le ménage,
+	// supprimable par un administrateur.
+	Manuel    bool
+	Taille    int // adresses utilisables (-1 : IPv6)
+	Utilisees int // vues depuis moins de LibreJours
+	Pct       int
+	Plein     bool
 	// PremieresLibres : « 192.168.10.63 à .99 » (IPv4 seulement).
 	PremieresLibres     string
 	Inconnues, Conflits int
@@ -199,7 +202,7 @@ func (d *Donnees) Sites() []string {
 
 // lireReseaux : sous-réseaux en base, avec leur note.
 func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
-	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, COALESCE(n.note, '')
+	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, r.manuel, COALESCE(n.note, '')
 		FROM ipam_reseaux r LEFT JOIN ipam_notes n ON n.cle = 'r:' || r.prefixe`)
 	if err != nil {
 		return nil, err
@@ -210,7 +213,7 @@ func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
 		var r Reseau
 		var p string
 		var d int64
-		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Note); err != nil {
+		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Manuel, &r.Note); err != nil {
 			return nil, err
 		}
 		pr, err := netip.ParsePrefix(p)

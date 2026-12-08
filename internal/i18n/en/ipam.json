@@ -192,5 +192,21 @@
   "nom enregistré": "name saved",
   "nom inchangé": "name unchanged",
   "nom : 64 caractères au plus": "name: 64 characters at most",
-  "priorité des noms : « unifi » ou « dhcp »": "name priority: \"unifi\" or \"dhcp\""
+  "priorité des noms : « unifi » ou « dhcp »": "name priority: \"unifi\" or \"dhcp\"",
+  "+ Ajouter un sous-réseau (VLAN) pas trouvé": "+ Add a subnet (VLAN) not found",
+  "Créé à la main : gardé même sans adresse vue": "Created by hand: kept even with no address seen",
+  "Pour un réseau qu'aucune source ne trouve (pas d'agent, pas d'étendue DHCP). Gardé même sans adresse vue ; il peut être coché pour le scan ping. Supprimable depuis sa page.": "For a network no source finds (no agent, no DHCP scope). Kept even with no address seen; it can be ticked for the ping scan. Can be deleted from its page.",
+  "Sous-réseau": "Subnet",
+  "Supprimer ce sous-réseau": "Delete this subnet",
+  "créé à la main": "created by hand",
+  "ex. VLAN caméras": "e.g. cameras VLAN",
+  "sous-réseau créé": "subnet created",
+  "sous-réseau supprimé": "subnet deleted",
+  "ce sous-réseau existe déjà": "this subnet already exists",
+  "seul un sous-réseau créé à la main peut être supprimé": "only a subnet created by hand can be deleted",
+  "sous-réseau attendu (ex. 192.168.40.0/24)": "subnet expected (e.g. 192.168.40.0/24)",
+  "sous-réseau : IPv4 de /8 à /30, IPv6 de /32 à /64": "subnet: IPv4 from /8 to /30, IPv6 from /32 to /64",
+  "VLAN : nombre de 1 à 4094": "VLAN: number from 1 to 4094",
+  "site : 64 caractères au plus, sur une ligne": "site: 64 characters at most, on one line",
+  "Supprimer ce sous-réseau ? Son nom est effacé ; les adresses vues restent.": "Delete this subnet? Its name is erased; the addresses seen remain."
 }
