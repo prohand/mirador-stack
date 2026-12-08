@@ -4,6 +4,7 @@ package console
 
 import (
 	"fmt"
+	"html"
 	"html/template"
 	"strconv"
 	"strings"
@@ -25,16 +26,23 @@ import (
 func fonctions(l i18n.Langue) template.FuncMap {
 	f := fonctionsFR()
 	f["langue"] = func() string { return string(l) }
-	f["t"] = func(s string) string { return i18n.Message(l, s) }
-	f["tf"] = func(format string, args ...any) string {
-		return accorderTexteL(l, i18n.Tf(l, format, args...))
+	f["t"] = func(s string) template.HTML { return texteSur(i18n.Message(l, s)) }
+	f["tf"] = func(format string, args ...any) template.HTML {
+		for i, a := range args {
+			// Un texte déjà traduit ({{tf "…" (t .X)}}) : repris tel quel,
+			// sans l'échapper une seconde fois.
+			if h, ok := a.(template.HTML); ok {
+				args[i] = html.UnescapeString(string(h))
+			}
+		}
+		return texteSur(accorderTexteL(l, i18n.Tf(l, format, args...)))
 	}
-	f["accord"] = func(n any, texte string) string {
+	f["accord"] = func(n any, texte string) template.HTML {
 		if l != i18n.EN {
-			return accorder(n, texte)
+			return texteSur(accorder(n, texte))
 		}
 		v, _ := strconv.ParseFloat(fmt.Sprint(n), 64)
-		return i18n.Pluriel(l, v, i18n.T(l, texte))
+		return texteSur(i18n.Pluriel(l, v, i18n.T(l, texte)))
 	}
 	if l == i18n.FR {
 		return f
@@ -72,3 +80,15 @@ func fonctions(l i18n.Langue) template.FuncMap {
 	}
 	return f
 }
+
+// texteSur : texte traduit prêt pour la page. Seuls &, < et > sont
+// échappés : l'apostrophe et le « + » restent tels quels, comme le texte
+// écrit directement dans un gabarit (sinon « l'alerte » deviendrait
+// « l&#39;alerte » dans le code de la page). Dans un attribut, html/template
+// échappe en plus les guillemets (texte « HTML » normalisé) : rien ne peut
+// sortir de l'attribut.
+func texteSur(s string) template.HTML {
+	return template.HTML(echapperTexte.Replace(s))
+}
+
+var echapperTexte = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
