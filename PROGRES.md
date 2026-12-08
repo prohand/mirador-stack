@@ -2504,7 +2504,7 @@ sommaire de la page).
   le filtre des machines supprimées (SPEC § 160, correctif). Mettre à
   jour depuis 0.6.48 sans attendre.
 
-- **Prochaine version** (proposée, PR) : SPEC § 163, IPAM étape 2
+- **0.6.50** (08/12) : SPEC § 163, IPAM étape 2
   (voisins ARP par machine, Leazone pour les étendues et baux DHCP, scan
   ping, alerte « appareil inconnu » ; tout coupé ou sans effet tant que
   l'IPAM est désactivé). Et le correctif du 08/12 : adresses publiques à
@@ -2513,7 +2513,9 @@ sommaire de la page).
   pour 2 200 adresses + 1 000 voisins + 600 baux + 500 ping, 11,5 Mo
   passagers, rien de gardé ; agent 1 ms pour 1 000 voisins toutes les
   5 min ; collecteur 2,2 ms par relevé Leazone ; scan ping 4 min 20 s au
-  pire par heure (calcul). Objectifs tenus.
+  pire par heure (calcul). Objectifs tenus. `AF_NETLINK` ajouté aux
+  services agent et collecteur (voisins IPv6) : à relancer le script
+  d'installation pour en profiter sur les machines existantes.
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 

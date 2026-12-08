@@ -315,8 +315,8 @@ var interfacesIgnorees = []string{"docker", "br-", "veth", "virbr", "cni", "flan
 // premier (marquée « principale »).
 //
 // Lues dans /proc (SPEC § 62) et non par net.Interfaces() : ce dernier
-// passe par netlink, refusé par le service systemd durci de l'agent
-// (RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX).
+// passe par netlink, refusé par le service systemd durci des agents
+// installés avant la 0.6.50 (RestrictAddressFamilies sans AF_NETLINK).
 //   - IPv4 : /proc/net/fib_trie (« /32 host LOCAL ») pour les adresses,
 //     /proc/net/route pour l'interface et la route par défaut ;
 //   - IPv6 : /proc/net/if_inet6 (portée globale, hors adresses temporaires).
