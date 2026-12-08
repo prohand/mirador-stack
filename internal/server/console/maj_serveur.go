@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -230,7 +231,7 @@ func (c *Console) postMajServeur(q *req) {
 		case v.EnAttente || v.EnCours:
 			return errors.New("une mise à jour est déjà demandée ou en cours")
 		case v.ActuelleValide && majserveur.Comparer(ver, v.Actuelle) <= 0:
-			return errors.New("version " + ver + " pas plus récente que " + v.Actuelle)
+			return fmt.Errorf("version %s pas plus récente que %s", ver, v.Actuelle)
 		}
 		d := majserveur.Demande{Version: ver, Le: q.t.Unix(), Par: q.u.Nom}
 		if err := majserveur.EcrireJSON(c.opt.MajDemande, majserveur.NomDemande, d, 0o644); err != nil { // #nosec G306 -- lu par le service du VPS (root)
@@ -258,7 +259,7 @@ func (c *Console) postMajNuit(q *req) {
 				return errors.New("heure : 0 à 23")
 			}
 			val = strconv.Itoa(h)
-			ok = "mise à jour de nuit activée, vers " + val + " h"
+			ok = fmt.Sprintf("mise à jour de nuit activée, vers %s h", val)
 		}
 		avant := ""
 		if h := lireMajNuit(q.r.Context(), c.db); h >= 0 {
