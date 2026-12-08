@@ -79,7 +79,7 @@ func (c *Console) postLangue(q *req) {
 // « » l'efface.
 func poserCookieLangue(w http.ResponseWriter, r *http.Request, v string) {
 	ck := &http.Cookie{Name: cookieLangue, Value: v, Path: "/", MaxAge: 365 * 24 * 3600,
-		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"}
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode} // comme le cookie de session
 	if v == "" {
 		ck.MaxAge = -1
 	}

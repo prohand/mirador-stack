@@ -123,7 +123,7 @@ func fonctions(l i18n.Langue) template.FuncMap {
 // échappe en plus les guillemets (texte « HTML » normalisé) : rien ne peut
 // sortir de l'attribut.
 func texteSur(s string) template.HTML {
-	return template.HTML(echapperTexte.Replace(s))
+	return template.HTML(echapperTexte.Replace(s)) // #nosec G203 -- &, < et > échappés ; dans un attribut, html/template échappe le reste
 }
 
 var echapperTexte = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")

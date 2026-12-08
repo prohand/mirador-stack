@@ -572,7 +572,7 @@ func traduireVues(l i18n.Langue, rs []vueRangee) []vueRangee {
 	}
 	for ri := range rs {
 		for pi := range rs[ri].Panneaux {
-			p := &rs[ri].Panneaux[pi]
+			p := &rs[ri].Panneaux[pi] // #nosec G602 -- ri et pi viennent des range juste au-dessus
 			p.Erreur, p.Note = i18n.Message(l, p.Erreur), i18n.Message(l, p.Note)
 			for i := range p.Chiffres {
 				val(&p.Chiffres[i])

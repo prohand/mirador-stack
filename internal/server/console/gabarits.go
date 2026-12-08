@@ -369,7 +369,7 @@ func fonctionsFR() template.FuncMap {
 		"majuscule": func(v any) any {
 			switch s := v.(type) {
 			case template.HTML:
-				return template.HTML(majusculeDebut(string(s)))
+				return template.HTML(majusculeDebut(string(s))) // #nosec G203 -- texte déjà échappé par t, seule la 1re lettre change
 			case string:
 				if s == "" {
 					return s

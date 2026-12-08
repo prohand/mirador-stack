@@ -170,7 +170,7 @@ func (c *Console) postServices(q *req) {
 // texteSansEchapperApostrophe : texte échappé pour le HTML, sauf
 // l'apostrophe (html/template l'écrirait &#39;).
 func texteSansEchapperApostrophe(s string) template.HTML {
-	return template.HTML(strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;").Replace(s))
+	return template.HTML(strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;").Replace(s)) // #nosec G203 -- &, <, > et " échappés juste avant
 }
 
 // lecteurServices : lecteur des métriques pour servicesmetier.Calculer, ou
