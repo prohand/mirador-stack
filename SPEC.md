@@ -10542,7 +10542,14 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
   - Coût : rien de plus en collecte ; la vue « toutes » relit les données
     déjà chargées pour la page (pas de requête SQL en plus par ligne). Le
     bloc Sources ajoute une requête VictoriaMetrics (Leazone).
+  - **IP publiques faciles à trouver** (retour « on ne trouve pas
+    facilement les IP publiques ») : 5e carte « Adresses publiques »
+    (toutes, même dans un sous-réseau suivi), filtre « Type » (privées /
+    publiques) dans la liste de toutes les adresses, étiquette « IP
+    publique » dans la colonne Réseau (« hors sous-réseau » pour une
+    adresse privée sans sous-réseau). Privée = RFC 1918, ULA, CGNAT ; le
+    reste est public. L'ancienne page `p=publiques` reste valable.
   - Menaces : rien de nouveau ; mêmes droits (lecture pour tous les
     comptes, notes pour les administrateurs) ; filtres lus dans une liste
-    fermée (source) ou comme nombre (VLAN).
+    fermée (source, type) ou comme nombre (VLAN).
 

@@ -113,7 +113,7 @@ func TestIpamInterface(t *testing.T) {
 		t.Fatalf("activé : %d", code)
 	}
 	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/ipam"`, "192.168.10.0/24", "eth0 de pve1",
-		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=publiques"`} {
+		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=toutes&amp;type=publiques"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
@@ -143,6 +143,17 @@ func TestIpamInterface(t *testing.T) {
 	// Inconnus : 192.168.10.50 oui, la borne nommée non.
 	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&f=inconnues"); !strings.Contains(c, "192.168.10.50") || strings.Contains(c, "borne-salon") {
 		t.Error("toutes, inconnus : filtre faux")
+	}
+	// IP publiques (retour du 08/12) : carte en haut de la page, filtre
+	// « Type » et étiquette dans la colonne Réseau.
+	if _, c, _ := b.get(cl, "/ipam"); !strings.Contains(c, `href="/ipam/subnet?p=toutes&amp;type=publiques"`) {
+		t.Error("carte Adresses publiques absente")
+	}
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&type=publiques"); !strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "IP publique") || strings.Contains(c, "192.168.10.50") {
+		t.Error("toutes, publiques : filtre faux")
+	}
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&type=privees"); strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "192.168.10.50") {
+		t.Error("toutes, privées : filtre faux")
 	}
 	// VLAN inconnu : aucune adresse.
 	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&vlan=42"); strings.Contains(c, "192.168.10.50") {
