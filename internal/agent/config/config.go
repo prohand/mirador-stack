@@ -133,6 +133,11 @@ type Agent struct {
 	// (IPAM actif, source « voisins » cochée, machine non exclue) ; défaut
 	// non : rien n'est lu ni envoyé.
 	IpamVoisins bool `json:"ipam_voisins"`
+	// IpamDhcp : baux du serveur DHCP installé sur la machine (dnsmasq,
+	// ISC dhcpd, Kea ; fichiers aux chemins figés dans le code, SPEC § 167),
+	// envoyés comme mirador_dhcp_bail_info. Posé par le serveur (IPAM actif,
+	// source DHCP cochée) ; défaut non : rien n'est lu ni envoyé.
+	IpamDhcp bool `json:"ipam_dhcp"`
 
 	// Surveillance choisie dans l'interface (SPEC.md § 19) : ce que la machine
 	// envoie ou non. Les trois derniers sont nouveaux et éteints par défaut :

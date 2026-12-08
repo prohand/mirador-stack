@@ -141,8 +141,13 @@ const CapaciteIpam = "ipam"
 // NDP). Un binaire plus ancien refuserait la clé : le serveur la lui retire.
 const CapaciteIpamVoisins = "ipam_voisins"
 
+// CapaciteIpamDhcp : l'agent connaît le réglage « ipam_dhcp » (SPEC § 167) :
+// baux du serveur DHCP local. Un agent plus ancien refuserait la clé : le
+// serveur la lui retire.
+const CapaciteIpamDhcp = "ipam_dhcp"
+
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
-const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins
+const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp
 
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).

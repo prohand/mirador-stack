@@ -247,3 +247,28 @@ func TestIpamVoisinsSelonCapacite(t *testing.T) {
 		t.Error("collecteur récent : clé à garder")
 	}
 }
+
+// Baux DHCP locaux (SPEC § 167) : « ipam_dhcp » posé quand l'IPAM est actif
+// et la source DHCP cochée, seulement pour un agent qui annonce la capacité.
+func TestIpamDhcpSelonCapacite(t *testing.T) {
+	b := nouveauBanc(t)
+	token, _ := TokenManuel(ctx, b.db, "dhcp1", "admin", t0)
+	lire := func(capacites string) string {
+		return b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "", protocole.EnteteCapacites, capacites).Body.String()
+	}
+	if _, err := b.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le) VALUES ('ipam', '{"actif":true,"agents":true,"leazone":false,"libre_jours":30,"plein_pct":90,"historique_jours":90}', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if c := lire(protocole.Capacites); strings.Contains(c, "ipam_dhcp") {
+		t.Fatalf("source DHCP décochée : %s", c)
+	}
+	if _, err := b.db.Exec(`UPDATE reglages SET valeur = '{"actif":true,"agents":true,"leazone":true,"libre_jours":30,"plein_pct":90,"historique_jours":90}' WHERE cle = 'ipam'`); err != nil {
+		t.Fatal(err)
+	}
+	if c := lire(protocole.Capacites); !strings.Contains(c, `"ipam_dhcp":true`) {
+		t.Errorf("source DHCP cochée, agent récent : %s", c)
+	}
+	if c := lire(protocole.CapaciteSurveillance + "," + protocole.CapaciteIpam + "," + protocole.CapaciteIpamVoisins); strings.Contains(c, "ipam_dhcp") {
+		t.Errorf("agent sans la capacité : %s", c)
+	}
+}

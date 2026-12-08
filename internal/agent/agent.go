@@ -147,6 +147,11 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	if cfg.IpamVoisins {
 		liste = append(liste, collect.NewVoisins(cfg.RacineProc))
 	}
+	// Baux du serveur DHCP local (IPAM sans Leazone, SPEC § 167) : seulement
+	// si le serveur l'a demandé ; rien n'est envoyé sans fichier de baux.
+	if cfg.IpamDhcp {
+		liste = append(liste, collect.NewBauxDHCP("/"))
+	}
 	// Matériel (capteurs, ventilateurs, ZFS, RAID logiciel) : pas dans un
 	// conteneur, où /sys et /proc montrent celui de l'hôte (SPEC § 125).
 	if collect.Conteneur() == "" {
