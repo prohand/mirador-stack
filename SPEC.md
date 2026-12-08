@@ -10553,3 +10553,98 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
     comptes, notes pour les administrateurs) ; filtres lus dans une liste
     fermée (source, type) ou comme nombre (VLAN).
 
+
+## 164. IPAM : cluster Leazone (serveurs de secours), priorité des noms, nom saisi à la main (08/12, demande de l'utilisateur) **[À valider]**
+
+Questions du 08/12 : « un nom présent dans UniFi et dans le DHCP, comment
+cela se passe ? » et « comment est géré le cluster DHCP Leazone ? ».
+Constat : le nom gardé était le dernier écrit (Leazone, lu après UniFi),
+sans règle ; un seul serveur Leazone était lu (dhcp1), sans secours.
+Réponses de l'utilisateur :
+1. cluster : **liste de serveurs avec bascule** (choix B) ; pas
+   d'adresse virtuelle ; même jeton sur les nœuds ;
+2. nom : **alias saisi dans UniFi d'abord**, mais **réglable** ;
+3. **nom saisi à la main** pour une adresse, **remplacé** si UniFi, le
+   DHCP ou une autre source en donne un.
+
+### Cluster Leazone : serveurs de secours
+
+- Clé `leazone.secours` du réglage `collecteur` : liste de
+  `{adresse, empreinte}` (3 au plus), mêmes contrôles que le principal
+  (https, LAN seulement, empreinte SHA-256 facultative, pas de doublon).
+  Même équipement (`instance`), même jeton, même intervalle.
+- Chaque relevé : principal d'abord, puis les secours dans l'ordre ; le
+  premier qui répond est gardé. Retour au principal tout seul, dès qu'il
+  répond (pas d'état gardé entre deux relevés).
+- Séries : `mirador_leazone_serveur` = rang du serveur lu (0 = principal,
+  1 = premier secours) ; lu sur un secours, `mirador_releve_erreur{motif}`
+  donne la cause de l'échec du principal (même liste fermée de motifs).
+  Tous en échec : `up=0` et cause du principal, comme avant.
+- Carte « Leazone (DHCP) » : champ « Serveurs de secours » (une ligne par
+  serveur : adresse, puis empreinte si fait maison), proposé seulement si
+  le collecteur annonce la capacité `leazone_secours`. Pastille « lu sur
+  un secours » et message « Le principal ne répond pas … » avec la cause.
+- Jeton redemandé si l'adresse, l'empreinte **ou la liste des secours**
+  change (le jeton gardé ne part jamais vers une adresse nouvelle).
+- Collecteur plus ancien : le serveur lui retire `leazone.secours` (il
+  refuserait sinon toute sa configuration) ; il lit le principal seul.
+
+### Priorité des noms
+
+- Réglages › IPAM › « Noms » : `noms_priorite` = `unifi` (défaut) ou
+  `dhcp`. Anciens réglages sans le champ : `unifi`.
+- Le collecteur ajoute l'étiquette `alias` (`true` / `false`) à
+  `mirador_unifi_client_info` : `true` si le nom est l'alias saisi dans le
+  contrôleur, `false` si c'est le nom d'hôte vu par UniFi. Sans
+  l'étiquette (collecteur plus ancien) : compté comme alias.
+- Rang (le plus grand gagne), pour une même adresse **et** une même MAC :
+
+| Origine du nom | `unifi` (défaut) | `dhcp` |
+|---|---|---|
+| Alias UniFi (client) ou nom d'un appareil UniFi | 3 | 2 |
+| Nom du bail DHCP (Leazone) | 2 | 3 |
+| Nom d'hôte vu par UniFi (client sans alias) | 1 | 1 |
+
+- Calculé à chaque tour (5 min) : les noms déjà rangés changent au
+  premier tour après la mise à jour. Adresse dont la source a disparu :
+  elle garde son dernier nom.
+
+### Nom saisi à la main
+
+- Par adresse IP (comme les notes), rangé dans `ipam_notes` sous la clé
+  `n:<adresse>` : pas de table ni de migration. 64 caractères au plus,
+  une ligne, administrateurs seulement, audité (`ipam_nom`).
+- Nom affiché : celui d'une source s'il y en a un, sinon le nom saisi.
+  Remplacé, il reste rangé et s'affiche « (saisi : …) » à côté.
+- Limite : le dernier nom trouvé reste en base même si la source n'en
+  donne plus (comportement de l'IPAM depuis le § 158). Le nom saisi ne
+  revient donc pas tout seul pour une adresse déjà nommée par une source ;
+  il revient quand la ligne est effacée (historique).
+- Un nom saisi rend l'appareil connu (pas d'alerte « appareil inconnu »).
+- Interface : crayon « ✎ » dans la colonne Nom de la liste des adresses.
+- Les **notes** ne changent pas : colonne à part, elles ne remplacent pas
+  le nom. Un **sous-réseau** garde son nom saisi (la note du sous-réseau,
+  qui passe devant le nom trouvé).
+
+### Choix technique et coût
+
+- Choix B plutôt qu'une lecture des deux nœuds (choix C) : les baux sont
+  copiés entre les nœuds, lire les deux doublerait le coût pour rien.
+- Bascule : aucun coût tant que le principal répond. Principal en panne :
+  un essai de connexion perdu par relevé (10 s au plus d'attente si rien
+  ne répond, aucune mémoire en plus), puis le relevé normal sur le
+  secours.
+- Choix du nom : une carte passagère par tour (adresse + MAC → meilleure
+  vue), libérée à la fin du tour. Mesures : voir PROGRES.md (0.6.52).
+- Nom saisi : une jointure de plus (même table que les notes, clé
+  primaire) à l'affichage et dans la recherche des inconnus.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Jeton Leazone envoyé à un faux serveur de secours | Secours saisis par un administrateur (code 2FA) ; LAN seulement, https, empreinte possible par serveur ; jeton redemandé si la liste change ; pas de redirection ni de proxy |
+| Bascule forcée vers un secours piégé (principal rendu injoignable) | Le secours est un serveur choisi par l'administrateur, mêmes contrôles TLS ; la bascule est visible (pastille, cause) |
+| Nom saisi piégé (HTML, très long) | 64 caractères, une ligne, sans caractère de contrôle ; affiché échappé (gabarits) ; administrateurs seulement, audité |
+| Nom UniFi ou DHCP piégé pour passer devant | Même règle qu'avant (texte nettoyé, 64 caractères) ; la priorité ne change que le nom affiché, aucun droit |
+| Exécution à distance | Aucune : listes d'adresses vérifiées, aucune commande |

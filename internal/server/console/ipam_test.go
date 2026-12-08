@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/ipam"
 )
 
 // ipamOctets : adresse sur 16 octets, comme dans la base (ipam.octets).
@@ -105,6 +106,20 @@ func TestIpamInterface(t *testing.T) {
 		"libre_jours": {"0"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if b.nbAudit("reglages_ipam") != 1 {
 		t.Error("réglage faux accepté")
+	}
+	// Priorité des noms (SPEC § 164) : « dhcp » rangé, valeur inconnue
+	// refusée ; formulaire sans le champ : valeur gardée.
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}, "noms_priorite": {"dhcp"}})
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}, "noms_priorite": {"autre"}})
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
+	if r, _ := ipam.Lire(context.Background(), b.db); r.NomsPriorite != ipam.PrioriteDHCP {
+		t.Errorf("priorité des noms : %q", r.NomsPriorite)
+	}
+	if _, c, _ := b.get(cl, "/settings/ipam"); !strings.Contains(c, `<option value="dhcp" selected>`) {
+		t.Error("priorité des noms non relue dans le formulaire")
 	}
 
 	// 3. Page principale.
@@ -213,6 +228,18 @@ func TestIpamInterface(t *testing.T) {
 	if _, c, _ := b.get(cl, "/ipam?q=imprimante"); !strings.Contains(c, "192.168.10.50") {
 		t.Error("recherche dans les notes")
 	}
+	// Nom saisi à la main (SPEC § 164) : rangé, audité, relu ; trop long
+	// refusé.
+	b.post(cl, "/ipam/note", url.Values{"csrf": {csrf}, "genre": {"n"}, "valeur": {"192.168.10.50"}, "note": {"Imprimante HP"},
+		"retour": {"/ipam/subnet?p=192.168.10.0/24"}})
+	b.post(cl, "/ipam/note", url.Values{"csrf": {csrf}, "genre": {"n"}, "valeur": {"192.168.10.51"}, "note": {strings.Repeat("x", 65)},
+		"retour": {"/ipam/subnet?p=192.168.10.0/24"}})
+	if b.nbAudit("ipam_nom") != 1 || ipam.LireNote(context.Background(), b.db, "n:192.168.10.50") != "Imprimante HP" {
+		t.Errorf("nom saisi : %d audit(s)", b.nbAudit("ipam_nom"))
+	}
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24"); !strings.Contains(c, `value="Imprimante HP"`) || !strings.Contains(c, `name="genre" value="n"`) {
+		t.Error("nom saisi absent de la page")
+	}
 
 	// 6. Compte en lecture : voit tout, ne règle rien.
 	lea := b.connecterLecture(t)
@@ -243,7 +270,7 @@ func TestIpamInterface(t *testing.T) {
 	}
 	var n int
 	_ = b.db.QueryRow(`SELECT COUNT(*) FROM ipam_notes`).Scan(&n)
-	if n != 2 {
+	if n != 3 { // deux notes et un nom saisi
 		t.Errorf("notes après désactivation : %d", n)
 	}
 }

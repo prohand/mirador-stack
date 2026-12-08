@@ -99,6 +99,7 @@ type vue struct {
 	mac, nom, machine string
 	iface, site       string
 	source            int
+	genre             int // origine du nom (genreAlias…), pour choisirNoms
 }
 
 // Tour : lit les sources, range les adresses et les sous-réseaux, efface
@@ -164,6 +165,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		return err
 	}
 	vues = trierVues(vues, connus)
+	choisirNoms(vues, reg.NomsPriorite)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -317,7 +319,7 @@ func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, int, error) 
 	if err != nil {
 		return nil, 0, err
 	}
-	clients, err := s.lire(ctx, `max by (name, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[`+fenetre+`]))`, t)
+	clients, err := s.lire(ctx, `max by (name, alias, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[`+fenetre+`]))`, t)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -331,7 +333,15 @@ func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, int, error) 
 		if err != nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() {
 			continue
 		}
-		out = append(out, vue{ip: ip.Unmap(), mac: macValide(et("mac")), nom: borne(et("name"), 64), site: et("site_name"), source: SourceUniFi})
+		// Nom d'un appareil UniFi (borne, switch) : donné dans le contrôleur,
+		// comme un alias. Client : alias saisi, sauf « alias="false" » (nom
+		// d'hôte vu par UniFi ; collecteur 0.6.52 et plus). Sans
+		// l'étiquette (collecteur plus ancien) : compté comme alias.
+		genre := genreAlias
+		if i >= nbAppareils && et("alias") == "false" {
+			genre = genreHote
+		}
+		out = append(out, vue{ip: ip.Unmap(), mac: macValide(et("mac")), nom: borne(et("name"), 64), site: et("site_name"), source: SourceUniFi, genre: genre})
 		if i >= nbAppareils {
 			nbClients++
 		}

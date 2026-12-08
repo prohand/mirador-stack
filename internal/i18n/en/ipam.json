@@ -176,5 +176,21 @@
   "Toutes les adresses gardées, tous sous-réseaux confondus. Filtrer par état, par type (privées / publiques), par source ou par VLAN ; une note rend un appareil connu.": "All kept addresses, across all subnets. Filter by state, type (private / public), source or VLAN; a note makes a device known.",
   "VPS, hébergeurs, accès internet": "VPS, hosting, internet access",
   "hors sous-réseau": "outside any subnet",
-  "IP publique": "public IP"
+  "IP publique": "public IP",
+  "Enregistrer le nom": "Save the name",
+  "Le nom d'hôte vu par UniFi (client sans alias) passe toujours après le bail DHCP. Un nom saisi à la main sur une adresse ne sert que si aucune source n'en donne.": "The host name seen by UniFi (client without alias) always comes after the DHCP lease. A name entered by hand on an address is used only if no source gives one.",
+  "Nom gardé quand UniFi et le DHCP en donnent un": "Name kept when UniFi and DHCP both give one",
+  "Nom saisi, remplacé par celui d'une source": "Name entered by hand, replaced by a source's name",
+  "Noms": "Names",
+  "Saisir un nom": "Enter a name",
+  "Saisir un nom pour %s": "Enter a name for %s",
+  "Nom de %s": "Name of %s",
+  "alias saisi dans UniFi d'abord": "alias set in UniFi first",
+  "nom du bail DHCP d'abord": "DHCP lease name first",
+  "nom si aucune source n'en donne": "name if no source gives one",
+  "saisi : %s": "entered: %s",
+  "nom enregistré": "name saved",
+  "nom inchangé": "name unchanged",
+  "nom : 64 caractères au plus": "name: 64 characters at most",
+  "priorité des noms : « unifi » ou « dhcp »": "name priority: \"unifi\" or \"dhcp\""
 }

@@ -249,6 +249,13 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 					return nil, "", err
 				}
 			}
+			// Collecteur d'avant les secours Leazone (SPEC § 164) : il
+			// refuserait le champ « leazone.secours » ; il lit le principal seul.
+			if !ACapacite(capacitesDe(r), config.CapaciteLeazoneSecours) {
+				if doc, etag, err = sansSecoursLeazone(doc, etag); err != nil {
+					return nil, "", err
+				}
+			}
 		}
 		// Collecteur : mots de passe SNMP déchiffrés pour lui seul, à
 		// l'envoi (ils restent chiffrés en base ; même ETag).

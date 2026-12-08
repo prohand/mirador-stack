@@ -65,7 +65,7 @@ func (s *Suivi) lireLeazone(ctx context.Context, t time.Time) ([]vue, []reseauTr
 		if err != nil || !adresseUtile(ip) {
 			continue
 		}
-		vues = append(vues, vue{ip: ip.Unmap(), mac: macValide(et("mac")), nom: borne(et("nom"), 64), source: SourceDHCP})
+		vues = append(vues, vue{ip: ip.Unmap(), mac: macValide(et("mac")), nom: borne(et("nom"), 64), source: SourceDHCP, genre: genreBail})
 	}
 	ets, err := s.lire(ctx, `max by (reseau, nom, vlan, debut, fin) (last_over_time(mirador_dhcp_etendue_info[`+fenetreLeazone+`]))`, t)
 	if err != nil {
@@ -206,14 +206,16 @@ const inconnusMax = 10
 
 type inconnu struct{ adresse, mac string }
 
-// nouveauxInconnus : adresses inconnues (ni machine, ni nom, ni note) vues
+// nouveauxInconnus : adresses inconnues (ni machine, ni nom trouvé ou
+// saisi, ni note) vues
 // à ce tour, présentes depuis 10 min, pas encore signalées ; marquées
 // signalées dans la même transaction (une seule notification chacune).
 func nouveauxInconnus(ctx context.Context, tx *sql.Tx, t time.Time) ([]inconnu, error) {
 	ts := t.Unix()
 	rows, err := tx.QueryContext(ctx, `SELECT a.octets, a.adresse, a.mac FROM ipam_adresses a
 		LEFT JOIN ipam_notes n ON n.cle = 'a:' || a.adresse
-		WHERE a.machine = '' AND a.nom = '' AND n.note IS NULL AND a.alerte_le = 0
+		LEFT JOIN ipam_notes s ON s.cle = 'n:' || a.adresse
+		WHERE a.machine = '' AND a.nom = '' AND n.note IS NULL AND s.note IS NULL AND a.alerte_le = 0
 			AND a.premiere <= ? AND a.derniere = ?
 		ORDER BY a.octets`, t.Add(-presenceInconnu).Unix(), ts)
 	if err != nil {
@@ -280,5 +282,59 @@ func (s *Suivi) alerter(ctx context.Context, inconnus []inconnu) {
 	texte := titre + "\n" + strings.Join(lignes, "\n") + "\n" + i18n.T(l, "Ni machine du parc, ni nom connu, présent depuis 10 min. Une note sur l'adresse le rend connu.")
 	if !s.Signaler(ctx, "ipam-inconnu", texte) && s.Journal != nil {
 		s.Journal.Warn("adresses IP : alerte « appareil inconnu » non envoyée", "adresses", len(inconnus))
+	}
+}
+
+// --- Priorité des noms (SPEC § 164) -------------------------------------------------
+
+// Origine d'un nom trouvé.
+const (
+	genreAucun = iota
+	genreHote  // nom d'hôte vu par UniFi (le client n'a pas d'alias)
+	genreBail  // nom d'hôte du bail DHCP (Leazone)
+	genreAlias // alias saisi dans le contrôleur UniFi, ou nom d'un appareil UniFi
+)
+
+// rangNom : plus grand = gardé. Le nom d'hôte vu par UniFi passe toujours
+// après le bail DHCP (il vient en général du même client, par un détour).
+func rangNom(genre int, priorite string) int {
+	switch {
+	case genre == genreAlias && priorite == PrioriteDHCP:
+		return 2
+	case genre == genreBail && priorite == PrioriteDHCP:
+		return 3
+	case genre == genreAlias:
+		return 3
+	case genre == genreBail:
+		return 2
+	case genre == genreHote:
+		return 1
+	}
+	return 0
+}
+
+// choisirNoms : pour chaque adresse et MAC, toutes les vues du tour
+// prennent le meilleur nom trouvé (rangNom). Sans cela, le dernier nom
+// écrit gagnerait (ordre de lecture des sources). À égalité, le premier
+// lu est gardé. Une carte passagère, rien de gardé entre deux tours.
+func choisirNoms(vues []vue, priorite string) {
+	type cle struct {
+		ip  netip.Addr
+		mac string
+	}
+	meilleur := map[cle]int{} // indice de la vue au meilleur nom
+	for i, v := range vues {
+		if v.nom == "" || v.mac == "" {
+			continue
+		}
+		k := cle{v.ip, v.mac}
+		if j, ok := meilleur[k]; !ok || rangNom(v.genre, priorite) > rangNom(vues[j].genre, priorite) {
+			meilleur[k] = i
+		}
+	}
+	for i := range vues {
+		if j, ok := meilleur[cle{vues[i].ip, vues[i].mac}]; ok {
+			vues[i].nom = vues[j].nom
+		}
 	}
 }

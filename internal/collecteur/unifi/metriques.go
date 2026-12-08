@@ -90,14 +90,17 @@ func Ajouter(b *metrics.Batch, site string, d Donnees) {
 			break
 		}
 		nom := propre(c.Nom)
+		alias := "true" // « name » : alias saisi dans le contrôleur
 		if nom == "" {
-			nom = propre(c.NomHote)
+			nom, alias = propre(c.NomHote), "false"
 		}
 		// IPAM (SPEC § 163) : nom, MAC et IP du client, une série par
 		// client qui a une adresse. Nom vide s'il n'en a pas (la MAC ne
-		// sert pas de nom à l'adresse).
+		// sert pas de nom à l'adresse). « alias » (SPEC § 164) : true si
+		// le nom est l'alias saisi dans UniFi, false si c'est le nom d'hôte
+		// (l'IPAM peut alors préférer le nom du bail DHCP).
 		if ip := propre(c.IP); ip != "" {
-			b.Add("mirador_unifi_client_info", 1, L("name", nom), L("mac", propre(c.Mac)), L("ip", ip), s)
+			b.Add("mirador_unifi_client_info", 1, L("name", nom), L("alias", alias), L("mac", propre(c.Mac)), L("ip", ip), s)
 		}
 		if nom == "" {
 			nom = propre(c.Mac)

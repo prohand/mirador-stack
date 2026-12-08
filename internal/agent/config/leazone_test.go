@@ -35,6 +35,19 @@ func TestLeazoneValider(t *testing.T) {
 		"intervalle court":        func(l *Leazone) { l.Intervalle = Duree(30 * time.Second) },
 		"intervalle long":         func(l *Leazone) { l.Intervalle = Duree(31 * time.Minute) },
 		"chiffré trop long":       func(l *Leazone) { l.Jeton = PrefixeSecretChiffre + strings.Repeat("a", 600) },
+		// Serveurs de secours (cluster) : mêmes contrôles que le principal.
+		"secours http":        func(l *Leazone) { l.Secours = []LeazoneSecours{{Adresse: "http://192.168.1.54"}} },
+		"secours public":      func(l *Leazone) { l.Secours = []LeazoneSecours{{Adresse: "https://8.8.4.4"}} },
+		"secours empreinte":   func(l *Leazone) { l.Secours = []LeazoneSecours{{Adresse: "https://192.168.1.54", Empreinte: "xyz"}} },
+		"secours = principal": func(l *Leazone) { l.Secours = []LeazoneSecours{{Adresse: "https://192.168.1.53"}} },
+		"secours en double": func(l *Leazone) {
+			l.Secours = []LeazoneSecours{{Adresse: "https://192.168.1.54"}, {Adresse: "https://192.168.1.54"}}
+		},
+		"trop de secours": func(l *Leazone) {
+			for i := range MaxSecoursLeazone + 1 {
+				l.Secours = append(l.Secours, LeazoneSecours{Adresse: "https://192.168.1." + strconv.Itoa(60+i)})
+			}
+		},
 	} {
 		l := bon
 		changer(&l)
@@ -53,6 +66,9 @@ func TestLeazoneValider(t *testing.T) {
 		"nom d'hôte, port": func(l *Leazone) { l.Adresse = "https://dhcp.lan:8443" },
 		"intervalle":       func(l *Leazone) { l.Intervalle = Duree(30 * time.Minute) },
 		"jeton chiffré":    func(l *Leazone) { l.Jeton = PrefixeSecretChiffre + "AAAA" },
+		"secours": func(l *Leazone) {
+			l.Secours = []LeazoneSecours{{Adresse: "https://192.168.1.54", Empreinte: strings.Repeat("cd", 32)}, {Adresse: "https://dhcp3.lan"}}
+		},
 	} {
 		l := bon
 		changer(&l)
@@ -114,5 +130,22 @@ func TestPingIPAMAdresses(t *testing.T) {
 		if _, err := p.Adresses(); err == nil {
 			t.Errorf("%s : accepté", nom)
 		}
+	}
+}
+
+// Serveurs : principal puis secours, chacun avec son adresse et son
+// empreinte ; le reste (équipement, jeton, intervalle) est commun.
+func TestLeazoneServeurs(t *testing.T) {
+	l := Leazone{Machine: "dhcp1", Adresse: "https://192.168.1.53", Jeton: jetonTest, Empreinte: strings.Repeat("ab", 32),
+		Intervalle: Duree(time.Minute), Secours: []LeazoneSecours{{Adresse: "https://192.168.1.54"}}}
+	s := l.Serveurs()
+	if len(s) != 2 || s[0].Adresse != l.Adresse || s[0].Empreinte != l.Empreinte || s[0].Secours != nil {
+		t.Fatalf("principal : %+v", s)
+	}
+	if s[1].Adresse != "https://192.168.1.54" || s[1].Empreinte != "" || s[1].Jeton != jetonTest || s[1].Machine != "dhcp1" || s[1].Intervalle != l.Intervalle {
+		t.Fatalf("secours : %+v", s[1])
+	}
+	if len((Leazone{Adresse: "https://192.168.1.53"}).Serveurs()) != 1 {
+		t.Fatal("sans secours : un seul serveur attendu")
 	}
 }

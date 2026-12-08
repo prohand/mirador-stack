@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
@@ -78,7 +79,11 @@ type ligneReseauIpam struct {
 
 type ligneAdresseIpam struct {
 	IP, Ancre, Nom, Machine, MAC, Iface, VuePar, Derniere, Note string
-	Conflit, Inconnue, Libre                                    bool
+	// NomSaisi : nom saisi à la main (SPEC § 164) ; Remplace : une source
+	// donne un autre nom, affiché à la place.
+	NomSaisi                 string
+	Remplace                 bool
+	Conflit, Inconnue, Libre bool
 	// Reseau : sous-réseau de l'adresse (liste « Toutes les adresses »).
 	Reseau, ReseauLien string
 	Publique           bool // adresse publique (étiquette dans la colonne Réseau)
@@ -331,6 +336,7 @@ func vuePar(l i18n.Langue, s int) string {
 func ligneAdresse(lg i18n.Langue, a ipam.Adresse, t time.Time) ligneAdresseIpam {
 	l := ligneAdresseIpam{IP: a.IP.String(), Ancre: "a-" + strings.NewReplacer(".", "-", ":", "-").Replace(a.IP.String()),
 		Nom: a.Nom, Machine: a.Machine, MAC: a.MAC, Iface: a.Iface, VuePar: vuePar(lg, a.Sources), Note: a.Note,
+		NomSaisi: a.NomSaisi, Remplace: a.NomSaisi != "" && a.NomTrouve != "" && a.NomTrouve != a.NomSaisi,
 		Conflit: a.Conflit, Inconnue: a.Inconnue(), Libre: a.Libre}
 	if t.Sub(a.Derniere) < 10*time.Minute {
 		l.Derniere = i18n.Valeur(lg, "à l'instant")
@@ -670,22 +676,33 @@ func (c *Console) postIpamNote(q *req) {
 		c.retour(q, retour, err, "")
 		return
 	}
+	// Nom saisi à la main d'une adresse (SPEC § 164) : rangé comme une
+	// note (clé « n: »), 64 caractères au plus comme les noms des sources.
+	nom := strings.HasPrefix(cle, "n:")
+	if nom && utf8.RuneCountInString(note) > ipam.NomMax {
+		c.retour(q, retour, errors.New("nom : 64 caractères au plus"), "")
+		return
+	}
+	action, fait, inchange := "ipam_note", "note enregistrée", "note inchangée"
+	if nom {
+		action, fait, inchange = "ipam_nom", "nom enregistré", "nom inchangé"
+	}
 	avant := ipam.LireNote(ctx, c.db, cle) // avant la transaction (une seule connexion)
 	if avant == note {
-		c.retour(q, retour, nil, "note inchangée")
+		c.retour(q, retour, nil, inchange)
 		return
 	}
 	tx, err := c.db.BeginTx(ctx, nil)
 	if err == nil {
 		err = errors.Join(ipam.EcrireNote(ctx, tx, cle, note, q.qui(), q.t),
-			Auditer(ctx, tx, q.qui(), "ipam_note", cle, avant, note, q.ip.String(), q.t))
+			Auditer(ctx, tx, q.qui(), action, cle, avant, note, q.ip.String(), q.t))
 		if err == nil {
 			err = tx.Commit()
 		} else {
 			_ = tx.Rollback()
 		}
 	}
-	c.retour(q, retour, err, "note enregistrée")
+	c.retour(q, retour, err, fait)
 }
 
 // --- Réglages ---------------------------------------------------------------------------
@@ -836,6 +853,11 @@ func (c *Console) postIpamReglages(q *req) {
 			for _, p := range q.r.PostForm["ping_reseau"] {
 				r.PingReseaux = append(r.PingReseaux, strings.TrimSpace(p))
 			}
+		}
+		// Priorité des noms (SPEC § 164) : champ du formulaire récent
+		// seulement (absent : valeur gardée).
+		if f.present("noms_priorite") {
+			r.NomsPriorite = f.texte("noms_priorite")
 		}
 		if len(errs) > 0 {
 			c.retour(q, "/settings/ipam", errors.Join(errs...), "")
