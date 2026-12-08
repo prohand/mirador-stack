@@ -2479,10 +2479,16 @@ sommaire de la page).
 - **0.6.46** (07/12) : SPEC § 154, § 155.
 - **0.6.47** (08/12) : SPEC § 156 (alertes d'une machine supprimée ou
   renommée fermées tout de suite).
+- **Prochaine version** : SPEC § 157 (Explorer : échelle auto). Mesure
+  du VPS du 08/12 : CPU ~4 % d'un cœur en régime (objectif < 5 % tenu),
+  pointes de 15 min à 5-6 % ; ramasse-miettes ~1 % ; mémoire propre
+  ~205 Mio sous `GOMEMLIMIT=230MiB`. Aucun réglage changé.
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
+- SPEC § 157 : Explorer, une courbe en % a une échelle automatique
+  (plus de 0 à 100 % fixe).
 - SPEC § 154 : « (IPv4) » / « (IPv6) » après la dernière adresse vue
   (fiche machine).
 - SPEC § 156 : machine supprimée ou renommée : ses alertes (ex. AgentMuet

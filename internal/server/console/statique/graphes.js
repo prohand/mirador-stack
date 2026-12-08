@@ -419,7 +419,10 @@
         }
         var texte = couleurVar("--doux"), grille = couleurVar("--bord"), rouge = couleurVar("--erreur");
         // Échelle : 0 à 100 % fixe pour les pourcentages ; le seuil reste visible.
-        var plafond = d.unite === "percent" ? 100 : d.unite === "percentunit" ? 1 : null;
+        // data-echelle="auto" (Explorer, SPEC § 157) : le haut suit les
+        // valeurs, même en pourcentage (4 % sur 0-100 se lisait mal).
+        var plafond = el.getAttribute("data-echelle") === "auto" ? null :
+          d.unite === "percent" ? 100 : d.unite === "percentunit" ? 1 : null;
         var hauteur = el.closest(".plein-ecran") ? Math.max(window.innerHeight - 260, 260) : el.closest("[data-regrouper-vides]") ? 200 : 220;
         var opts = {
           width: Math.max(el.clientWidth, 200), height: hauteur, series: series,
