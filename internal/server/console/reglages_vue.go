@@ -62,21 +62,21 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		}
 		switch {
 		case r.Canaux.Principal == "":
-			ps = append(ps, pastilleEtat{"aucun canal", "erreur"})
+			ps = append(ps, pastilleEtat{q.T("aucun canal"), "erreur"})
 		case pannes[r.Canaux.Principal]:
-			ps = append(ps, pastilleEtat{majusculeDebut(r.Canaux.Principal) + " en panne", "erreur"})
+			ps = append(ps, pastilleEtat{majusculeDebut(r.Canaux.Principal) + " " + q.T("en panne"), "erreur"})
 		default:
-			ps = append(ps, pastilleEtat{majusculeDebut(r.Canaux.Principal) + " principal", "ok"})
+			ps = append(ps, pastilleEtat{majusculeDebut(r.Canaux.Principal) + " " + q.T("principal"), "ok"})
 		}
 		if r.Canaux.Secours == "" {
-			ps = append(ps, pastilleEtat{"pas de secours", "attention"})
+			ps = append(ps, pastilleEtat{q.T("pas de secours"), "attention"})
 		} else {
-			ps = append(ps, pastilleEtat{"secours " + r.Canaux.Secours, ""})
+			ps = append(ps, pastilleEtat{q.T("secours") + " " + r.Canaux.Secours, ""})
 		}
 		if r.Mode == "actif" {
-			ps = append(ps, pastilleEtat{"envoi actif", ""})
+			ps = append(ps, pastilleEtat{q.T("envoi actif"), ""})
 		} else {
-			ps = append(ps, pastilleEtat{"mode ombre : rien n'est envoyé", "attention"})
+			ps = append(ps, pastilleEtat{q.T("mode ombre : rien n'est envoyé"), "attention"})
 		}
 		d.Etats["notifications"] = sans(ps...)
 	}
@@ -97,9 +97,9 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		// toute la place prise contre les seuls plafonds posés).
 		if plafond := cons.MaxBrut + cons.MaxAgrege + cons.MaxLogs; cons.MaxBrut > 0 && cons.MaxAgrege > 0 && cons.MaxLogs > 0 {
 			e.Jauge = min(100, int(math.Round(100*float64(pris)/float64(plafond))))
-			e.Texte = fmt.Sprintf("%s sur %s · %d %%", tailleLisible(pris), tailleLisible(plafond), e.Jauge)
+			e.Texte = q.Tf("%s sur %s · %d %%", q.V(tailleLisible(pris)), q.V(tailleLisible(plafond)), e.Jauge)
 		} else {
-			e.Texte = tailleLisible(pris) + " (sans plafond)"
+			e.Texte = q.Tf("%s (sans plafond)", q.V(tailleLisible(pris)))
 		}
 		d.Etats["conservation"] = e
 	}
@@ -108,15 +108,15 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 	{
 		var ps []pastilleEtat
 		if r, err := sauvegarde.LireReglages(ctx, c.db); err == nil && !r.Actif {
-			ps = append(ps, pastilleEtat{"planification arrêtée", "attention"})
+			ps = append(ps, pastilleEtat{q.T("planification arrêtée"), "attention"})
 		}
 		switch e, ok, _ := sauvegarde.DerniereReussie(ctx, c.db); {
 		case !ok:
-			ps = append(ps, pastilleEtat{"aucune sauvegarde réussie", "attention"})
+			ps = append(ps, pastilleEtat{q.T("aucune sauvegarde réussie"), "attention"})
 		case q.t.Sub(time.Unix(e.Fin, 0)) > 48*time.Hour:
-			ps = append(ps, pastilleEtat{"dernière " + depuis(e.Fin*1000), "attention"})
+			ps = append(ps, pastilleEtat{q.T("dernière") + " " + q.V(depuis(e.Fin*1000)), "attention"})
 		default:
-			ps = append(ps, pastilleEtat{"dernière " + depuis(e.Fin*1000), "ok"})
+			ps = append(ps, pastilleEtat{q.T("dernière") + " " + q.V(depuis(e.Fin*1000)), "ok"})
 		}
 		d.Etats["sauvegardes"] = sans(ps...)
 	}
@@ -136,38 +136,40 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		}
 		switch {
 		case len(cols) == 0:
-			ps = append(ps, pastilleEtat{"pas de collecteur", ""})
+			ps = append(ps, pastilleEtat{q.T("pas de collecteur"), ""})
 		case fin == 0:
-			ps = append(ps, pastilleEtat{"aucun certificat obtenu", ""})
+			ps = append(ps, pastilleEtat{q.T("aucun certificat obtenu"), ""})
 		default:
 			jours := int(time.Unix(fin, 0).Sub(q.t).Hours() / 24)
 			classe := "ok"
 			if jours < 14 {
 				classe = "attention"
 			}
-			ps = append(ps, pastilleEtat{"valable " + strconv.Itoa(jours) + " j", classe})
+			ps = append(ps, pastilleEtat{q.Tf("valable %d j", jours), classe})
 		}
 		if erreur {
-			ps = append(ps, pastilleEtat{"erreur de renouvellement", "erreur"})
+			ps = append(ps, pastilleEtat{q.T("erreur de renouvellement"), "erreur"})
 		}
 		d.Etats["certificats"] = sans(ps...)
 	}
 
 	// Sites, types et groupes : tailles des listes.
 	l := c.lireListes(ctx)
-	d.Etats["sites"] = sans(pastilleEtat{fmt.Sprintf("%d %s", len(l.Sites), accorder(len(l.Sites), "site(s)")), ""},
-		pastilleEtat{fmt.Sprintf("%d %s", len(l.Types), accorder(len(l.Types), "type(s)")), ""},
-		pastilleEtat{fmt.Sprintf("%d %s", len(l.Groupes), accorder(len(l.Groupes), "groupe(s)")), ""})
+	// nombre : « 3 sites », accordé dans la langue de la page.
+	nombre := func(n int, format string) string { return accorderTexteL(q.l, q.Tf(format, n)) }
+	d.Etats["sites"] = sans(pastilleEtat{nombre(len(l.Sites), "%d site(s)"), ""},
+		pastilleEtat{nombre(len(l.Types), "%d type(s)"), ""},
+		pastilleEtat{nombre(len(l.Groupes), "%d groupe(s)"), ""})
 
 	// Interface : fuseau ; adresses à renseigner.
 	{
 		ri := lireInterface(ctx, c.db)
 		ps := []pastilleEtat{{ri.Fuseau, ""}}
 		if ri.Ingestion == "" {
-			ps = append(ps, pastilleEtat{"adresse d'ingestion vide", "attention"})
+			ps = append(ps, pastilleEtat{q.T("adresse d'ingestion vide"), "attention"})
 		}
 		if rn, err := notif.LireReglages(ctx, c.db); err == nil && rn.Lien == "" {
-			ps = append(ps, pastilleEtat{"pas de lien dans les messages", ""})
+			ps = append(ps, pastilleEtat{q.T("pas de lien dans les messages"), ""})
 		}
 		d.Etats["interface"] = sans(ps...)
 	}
@@ -177,15 +179,15 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		var le int64
 		_ = c.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(le), 0) FROM audit WHERE action = 'export_configuration'`).Scan(&le)
 		if le == 0 {
-			d.Etats["export"] = sans(pastilleEtat{"dernier export : jamais", ""})
+			d.Etats["export"] = sans(pastilleEtat{q.T("dernier export : jamais"), ""})
 		} else {
-			d.Etats["export"] = sans(pastilleEtat{"dernier export " + depuis(le*1000), ""})
+			d.Etats["export"] = sans(pastilleEtat{q.T("dernier export") + " " + q.V(depuis(le*1000)), ""})
 		}
 	}
 
 	// Pages liées : utilisateurs et points de sécurité à regarder.
 	if us, err := auth.ListerUtilisateurs(ctx, c.db); err == nil {
-		d.Liees["/users"] = pastilleEtat{fmt.Sprintf("%d %s", len(us), accorder(len(us), "compte(s)")), ""}
+		d.Liees["/users"] = pastilleEtat{nombre(len(us), "%d compte(s)"), ""}
 		if s, err := LireSecurite(ctx, c.db); err == nil {
 			n := 0
 			for _, p := range bilanSecurite(s, us) {
@@ -194,9 +196,9 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 				}
 			}
 			if n > 0 {
-				d.Liees["/security"] = pastilleEtat{fmt.Sprintf("%d %s", n, accorder(n, "point(s) à regarder")), "attention"}
+				d.Liees["/security"] = pastilleEtat{nombre(n, "%d point(s) à regarder"), "attention"}
 			} else {
-				d.Liees["/security"] = pastilleEtat{"rien à signaler", "ok"}
+				d.Liees["/security"] = pastilleEtat{q.T("rien à signaler"), "ok"}
 			}
 		}
 	}

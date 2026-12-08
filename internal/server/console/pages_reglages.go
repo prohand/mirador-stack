@@ -449,29 +449,30 @@ func (c *Console) donneesConservation(q *req) donneesConservation {
 	d.Cartes, d.Disque = c.cartesConservation(d.Etat, d.C, q.t)
 	d.OptAudit, d.OptHistorique = optionsDuree(joursAudit, d.C.Audit), optionsDuree(joursHistorique, d.C.Historique)
 	if a := d.Attente; a != nil {
-		d.AttenteTexte = texteChangements(d.C, a.Valeur)
+		d.AttenteTexte = texteChangements(q.l, d.C, a.Valeur)
 	}
 	d.Parc = c.vueTailleParc(ctx)
 	return d
 }
 
-// texteChangements : « logs 30 j → 14 j · plafond des logs 4 Go → 2 Go ».
-func texteChangements(a, n Conservation) string {
+// texteChangements : « logs 30 j → 14 j · plafond des logs 4 Go → 2 Go »,
+// dans la langue lg (durées et tailles écrites à l'anglaise en anglais).
+func texteChangements(lg i18n.Langue, a, n Conservation) string {
 	var l []string
 	dur := func(nom string, x, y alertes.Duree) {
 		if x != y {
-			l = append(l, nom+" "+dureeCourte(x)+" → "+dureeCourte(y))
+			l = append(l, i18n.T(lg, nom)+" "+i18n.Valeur(lg, dureeCourte(x))+" → "+i18n.Valeur(lg, dureeCourte(y)))
 		}
 	}
 	pla := func(nom string, x, y int64) {
 		if x != y {
 			txt := func(v int64) string {
 				if v == 0 {
-					return "sans plafond"
+					return i18n.T(lg, "sans plafond")
 				}
-				return goTexte(v) + " Go"
+				return i18n.Valeur(lg, goTexte(v)+" Go")
 			}
-			l = append(l, "plafond "+nom+" "+txt(x)+" → "+txt(y))
+			l = append(l, i18n.T(lg, nom)+" "+txt(x)+" → "+txt(y))
 		}
 	}
 	dur("métriques brutes", a.Brut, n.Brut)
@@ -479,9 +480,9 @@ func texteChangements(a, n Conservation) string {
 	dur("logs", a.Logs, n.Logs)
 	dur("journal d'audit", a.Audit, n.Audit)
 	dur("alertes et envois", a.Historique, n.Historique)
-	pla("des métriques brutes", a.MaxBrut, n.MaxBrut)
-	pla("des agrégats", a.MaxAgrege, n.MaxAgrege)
-	pla("des logs", a.MaxLogs, n.MaxLogs)
+	pla("plafond des métriques brutes", a.MaxBrut, n.MaxBrut)
+	pla("plafond des agrégats", a.MaxAgrege, n.MaxAgrege)
+	pla("plafond des logs", a.MaxLogs, n.MaxLogs)
 	return strings.Join(l, " · ")
 }
 
@@ -546,7 +547,7 @@ func (c *Console) postConservation(q *req) {
 		if avant.reduit(n) {
 			// Garde-fou du brief : confirmation + 2FA avant toute réduction.
 			if !f.coche("confirmer") {
-				err = errors.New("cette modification supprimera des données (" + texteChangements(avant, n) + ") : cocher la confirmation")
+				err = fmt.Errorf("cette modification supprimera des données (%s) : cocher la confirmation", texteChangements(q.l, avant, n))
 			} else {
 				err = c.verifierCode(q)
 			}
@@ -822,7 +823,7 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 	}
 	d := donneesAgents{Portee: portee, Modeles: logs.ModelesDisponibles()}
 	d.nomsMachines = c.nomsMachinesParID(ctx)
-	d.PorteeTitre = porteeLisible(portee, d.nomsMachines)
+	d.PorteeTitre = titrePortee(q.l, porteeLisible(portee, d.nomsMachines))
 	vals := c.lirePortee(ctx, portee)
 	for _, ch := range champsAgent {
 		if v, ok := vals[ch.Nom]; ok {
@@ -848,7 +849,7 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 		for rows.Next() {
 			var p string
 			if rows.Scan(&p) == nil {
-				d.Portees = append(d.Portees, porteeAgent{Valeur: p, Titre: porteeLisible(p, d.nomsMachines)})
+				d.Portees = append(d.Portees, porteeAgent{Valeur: p, Titre: titrePortee(q.l, porteeLisible(p, d.nomsMachines))})
 			}
 		}
 		c.lectureIncomplete(rows.Err(), "donneesAgents")
@@ -865,6 +866,20 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 		d.Groupes = append(d.Groupes, ga)
 	}
 	return d
+}
+
+// titrePortee : titre d'une portée (porteeLisible) dans la langue l :
+// « Par défaut », « Groupe lan », « Machine n° 3 » ; le nom reste tel quel.
+func titrePortee(l i18n.Langue, titre string) string {
+	if titre == "Par défaut" {
+		return i18n.T(l, titre)
+	}
+	for _, debut := range []string{"Groupe", "Machine n°"} {
+		if nom, ok := strings.CutPrefix(titre, debut+" "); ok {
+			return i18n.T(l, debut) + " " + nom
+		}
+	}
+	return titre
 }
 
 func (c *Console) pageAgents(q *req) {
@@ -1175,6 +1190,10 @@ func (c *Console) postInterface(q *req) {
 		}
 		r.Ingestion = ing
 		r.Fuseau = f.texte("fuseau")
+		// Langue des messages : son choix est dans ce formulaire (SPEC § 159).
+		if f.present("langue_messages") {
+			r.LangueMessages = f.texte("langue_messages")
+		}
 		if e := r.valider(); e != nil {
 			c.retour(q, "/settings/interface", e, "")
 			return
