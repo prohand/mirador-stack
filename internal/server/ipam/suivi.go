@@ -67,17 +67,19 @@ func (s *Suivi) Boucle(ctx context.Context) {
 
 // Etat : résultat du dernier tour, montré dans la page (bloc « Sources »).
 type Etat struct {
-	Le       int64  `json:"le"`
-	Agents   int    `json:"agents"`   // machines qui ont envoyé des adresses
-	AvecMAC  int    `json:"avec_mac"` // dont avec préfixe et MAC (agent à jour)
-	UniFi    int    `json:"unifi"`    // appareils UniFi
-	Voisins  int    `json:"voisins"`  // voisins ARP / NDP (étape 2)
-	Etendues int    `json:"etendues"` // étendues Leazone
-	Baux     int    `json:"baux"`     // baux Leazone
-	Ping     int    `json:"ping"`     // adresses qui répondent au ping
-	Erreur   string `json:"erreur,omitempty"`
-	Plafond  bool   `json:"plafond,omitempty"` // limite d'adresses atteinte
-	Adresses int    `json:"adresses"`
+	Le      int64 `json:"le"`
+	Agents  int   `json:"agents"`   // machines qui ont envoyé des adresses
+	AvecMAC int   `json:"avec_mac"` // dont avec préfixe et MAC (agent à jour)
+	UniFi   int   `json:"unifi"`    // appareils UniFi (bornes, switchs, passerelles)
+	// ClientsUniFi : clients UniFi avec une IP (téléphones, PC… ; 0.6.51).
+	ClientsUniFi int    `json:"clients_unifi"`
+	Voisins      int    `json:"voisins"`  // voisins ARP / NDP (étape 2)
+	Etendues     int    `json:"etendues"` // étendues Leazone
+	Baux         int    `json:"baux"`     // baux Leazone
+	Ping         int    `json:"ping"`     // adresses qui répondent au ping
+	Erreur       string `json:"erreur,omitempty"`
+	Plafond      bool   `json:"plafond,omitempty"` // limite d'adresses atteinte
+	Adresses     int    `json:"adresses"`
 }
 
 // LireEtat : état du dernier tour (vide s'il n'y en a pas encore eu).
@@ -118,8 +120,8 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		}
 	}
 	if reg.UniFi {
-		v, err := s.lireUniFi(ctx, t)
-		vues, etat.UniFi = append(vues, v...), len(v)
+		v, clients, err := s.lireUniFi(ctx, t)
+		vues, etat.UniFi, etat.ClientsUniFi = append(vues, v...), len(v)-clients, clients
 		if err != nil {
 			erreurs = append(erreurs, "UniFi : "+err.Error())
 		}
@@ -306,22 +308,35 @@ func (s *Suivi) lireAgents(ctx context.Context, t time.Time) (out []vue, nb, ave
 	return out, len(machines), len(completes), nil
 }
 
-// lireUniFi : appareils UniFi (bornes, switchs, passerelles) : IP, MAC, nom.
-func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, error) {
+// lireUniFi : appareils UniFi (bornes, switchs, passerelles) et clients
+// connectés (téléphones, PC… ; série envoyée par le collecteur depuis la
+// 0.6.51, SPEC § 163) : IP, MAC, nom.
+// Rend aussi le nombre de clients gardés (les derniers de la liste).
+func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, int, error) {
 	ech, err := s.lire(ctx, `max by (name, ip, mac, site_name) (last_over_time(unpoller_device_info[`+fenetre+`]))`, t)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
+	clients, err := s.lire(ctx, `max by (name, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[`+fenetre+`]))`, t)
+	if err != nil {
+		return nil, 0, err
+	}
+	nbAppareils := len(ech)
+	ech = append(ech, clients...)
 	var out []vue
-	for _, e := range ech {
+	nbClients := 0
+	for i, e := range ech {
 		et := e.Etiquettes.Get
 		ip, err := netip.ParseAddr(et("ip"))
 		if err != nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() {
 			continue
 		}
 		out = append(out, vue{ip: ip.Unmap(), mac: macValide(et("mac")), nom: borne(et("name"), 64), site: et("site_name"), source: SourceUniFi})
+		if i >= nbAppareils {
+			nbClients++
+		}
 	}
-	return out, nil
+	return out, nbClients, nil
 }
 
 // macValide : MAC en minuscules « aa:bb:cc:dd:ee:ff », ou "".

@@ -118,7 +118,9 @@ func Releve(ctx context.Context, cfg config.Leazone, b *metrics.Batch) error {
 
 // Tourner : relevé à son rythme (un lot par relevé, instance = équipement
 // rattaché, job="leazone"), jusqu'à l'arrêt. « up » vaut 0 si la lecture
-// échoue ; l'erreur n'est écrite au journal qu'à son premier passage.
+// échoue, avec mirador_releve_erreur{motif} (valeur : heure de l'échec, en
+// secondes, pour que le serveur garde le plus récent) ; l'erreur n'est
+// écrite au journal qu'à son premier passage.
 func Tourner(ctx context.Context, cfg config.Leazone, envoyer func(*metrics.Batch), journal *slog.Logger) {
 	intervalle := time.Duration(cfg.Intervalle)
 	if intervalle == 0 {
@@ -139,6 +141,7 @@ func Tourner(ctx context.Context, cfg config.Leazone, envoyer func(*metrics.Batc
 		up := 1.0
 		if err != nil {
 			up = 0
+			b.Add("mirador_releve_erreur", float64(time.Now().Unix()), metrics.L("motif", Motif(err)))
 			if err.Error() != dernier && journal != nil {
 				journal.Warn("Leazone : relevé en échec", "serveur", cfg.Adresse, "erreur", err)
 			}

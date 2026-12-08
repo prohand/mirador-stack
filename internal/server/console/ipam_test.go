@@ -113,10 +113,51 @@ func TestIpamInterface(t *testing.T) {
 		t.Fatalf("activé : %d", code)
 	}
 	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/ipam"`, "192.168.10.0/24", "eth0 de pve1",
-		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=publiques"`} {
+		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=toutes&amp;type=publiques"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
+	}
+	// Cartes cliquables (amélioration du 08/12) : inconnus et conflits mènent
+	// à la liste de toutes les adresses, filtrée.
+	for _, attendu := range []string{`href="/ipam/subnet?p=toutes"`, `href="/ipam/subnet?p=toutes&amp;f=inconnues"`,
+		`href="/ipam/subnet?p=toutes&amp;f=conflits"`, "Plage DHCP", "Sources"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("page : %q absent", attendu)
+		}
+	}
+	// Toutes les adresses : tous sous-réseaux confondus, avec la colonne Réseau.
+	code, corps, _ = b.get(cl, "/ipam/subnet?p=toutes")
+	if code != http.StatusOK {
+		t.Fatalf("toutes : %d", code)
+	}
+	for _, attendu := range []string{"192.168.10.20", "203.0.113.5", `href="/ipam/subnet?p=192.168.10.0%2F24#`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("toutes : %q absent", attendu)
+		}
+	}
+	// Filtre par source : UniFi garde la borne, écarte pve1.
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&src=unifi"); !strings.Contains(c, "borne-salon") || strings.Contains(c, ">192.168.10.1<") {
+		t.Error("toutes, source UniFi : filtre faux")
+	}
+	// Inconnus : 192.168.10.50 oui, la borne nommée non.
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&f=inconnues"); !strings.Contains(c, "192.168.10.50") || strings.Contains(c, "borne-salon") {
+		t.Error("toutes, inconnus : filtre faux")
+	}
+	// IP publiques (retour du 08/12) : carte en haut de la page, filtre
+	// « Type » et étiquette dans la colonne Réseau.
+	if _, c, _ := b.get(cl, "/ipam"); !strings.Contains(c, `href="/ipam/subnet?p=toutes&amp;type=publiques"`) {
+		t.Error("carte Adresses publiques absente")
+	}
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&type=publiques"); !strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "IP publique") || strings.Contains(c, "192.168.10.50") {
+		t.Error("toutes, publiques : filtre faux")
+	}
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&type=privees"); strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "192.168.10.50") {
+		t.Error("toutes, privées : filtre faux")
+	}
+	// VLAN inconnu : aucune adresse.
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=toutes&vlan=42"); strings.Contains(c, "192.168.10.50") {
+		t.Error("toutes, VLAN 42 : adresse non filtrée")
 	}
 	// Recherche par MAC.
 	if _, c, _ := b.get(cl, "/ipam?q=aa:bb:cc:00:00:20"); !strings.Contains(c, "borne-salon") {
@@ -204,5 +245,18 @@ func TestIpamInterface(t *testing.T) {
 	_ = b.db.QueryRow(`SELECT COUNT(*) FROM ipam_notes`).Scan(&n)
 	if n != 2 {
 		t.Errorf("notes après désactivation : %d", n)
+	}
+}
+
+// Sous-réseaux regroupés par site : sites nommés dans l'ordre, « sans site »
+// à la fin ; un seul site : un seul groupe sans titre.
+func TestGroupesReseaux(t *testing.T) {
+	ls := []ligneReseauIpam{{Prefixe: "10.0.0.0/24"}, {Prefixe: "10.1.0.0/24", Site: "paris"}, {Prefixe: "10.2.0.0/24", Site: "lyon"}, {Prefixe: "10.3.0.0/24", Site: "paris"}}
+	g := groupesReseaux(ls)
+	if len(g) != 3 || g[0].Site != "lyon" || g[1].Site != "paris" || g[2].Site != "" || len(g[1].Lignes) != 2 {
+		t.Errorf("groupes : %+v", g)
+	}
+	if g := groupesReseaux(ls[1:2]); len(g) != 1 || g[0].Site != "" {
+		t.Errorf("un seul site : %+v", g)
 	}
 }

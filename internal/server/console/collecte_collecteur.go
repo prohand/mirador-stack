@@ -499,10 +499,19 @@ func (c *Console) postEmetteur(q *req, m flotte.InfoMachine, action string) (str
 
 // celluleDirect : envoi direct d'un équipement avec son propre token
 // (Telegraf), vu par la réception des données. Faux : pas de token.
+// Machine qui a son propre agent mirador (VM du contrôleur UniFi, serveur
+// DHCP…, retour du 08/12) : « agent » plutôt que « reçu », ce sont les
+// envois de l'agent, pas d'un Telegraf.
 func (c *Console) celluleDirect(ctx context.Context, e flotte.Equipement, t time.Time) (cellule, bool) {
 	var n int
-	if err := c.db.QueryRowContext(ctx, `SELECT count(*) FROM tokens WHERE machine_id = ? AND revoque_le = 0`, e.ID).Scan(&n); err != nil || n == 0 {
+	var version string
+	if err := c.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tokens WHERE machine_id = ? AND revoque_le = 0),
+		COALESCE((SELECT version_agent FROM machines WHERE id = ?), '')`, e.ID, e.ID).Scan(&n, &version); err != nil || n == 0 {
 		return cellule{}, false
+	}
+	ok := "reçu"
+	if version != "" {
+		ok = "agent"
 	}
 	ce := cellule{Classe: "gris", Texte: "rien reçu", Detail: "token prêt"}
 	if c.opt.Ingestion == nil {
@@ -514,7 +523,7 @@ func (c *Console) celluleDirect(ctx context.Context, e flotte.Equipement, t time
 	}
 	if envoi > 0 {
 		age := t.Sub(time.Unix(envoi, 0))
-		ce = cellule{Classe: "ok", Texte: "reçu", Detail: "il y a " + dureeLisible(age)}
+		ce = cellule{Classe: "ok", Texte: ok, Detail: "il y a " + dureeLisible(age)}
 		if age > 10*time.Minute {
 			ce.Classe, ce.Texte = "attention", "plus rien"
 		}

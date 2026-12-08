@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -92,5 +93,32 @@ func TestLeazoneInterface(t *testing.T) {
 	b.post(c, "/machines/collecteur-lan", url.Values{"csrf": {csrf}, "action": {"leazone_retirer"}})
 	if cfg, _ = flotte.ConfigEffective(ctx, b.c.db, idC); cfg.Collecteur != nil && cfg.Collecteur.Leazone != nil {
 		t.Error("relevé Leazone non retiré")
+	}
+}
+
+// L'intervalle affiché dans le formulaire se relit tel quel (« 5m »),
+// pas « 5 min » (texte affiché sur la carte).
+func TestLeazoneIntervalleRelu(t *testing.T) {
+	for d, attendu := range map[time.Duration]string{5 * time.Minute: "5m", 30 * time.Minute: "30m", 90 * time.Second: "1m30s", 2 * time.Hour: "2h", 90 * time.Minute: "1h30m"} {
+		s := dureeSaisie(d)
+		if r, err := time.ParseDuration(s); err != nil || r != d || s != attendu {
+			t.Errorf("%v → %q (attendu %q) → %v, %v", d, s, attendu, r, err)
+		}
+	}
+}
+
+// Motif le plus récent (valeur = heure de l'échec), phrase traduite ;
+// motif inconnu ou absent : renvoi au journal.
+func TestTexteMotif(t *testing.T) {
+	if s := texteMotif(map[string]float64{"dns": 100, "injoignable": 200}); !strings.HasPrefix(s, "injoignable") {
+		t.Errorf("motif le plus récent : %q", s)
+	}
+	if s := texteMotif(nil); !strings.Contains(s, "journal") {
+		t.Errorf("sans motif : %q", s)
+	}
+	for m, s := range textesMotifs {
+		if i18n.T(i18n.EN, s) == s {
+			t.Errorf("%s : pas traduit en anglais", m)
+		}
 	}
 }

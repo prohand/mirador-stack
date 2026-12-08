@@ -32,8 +32,10 @@ type vueLeazone struct {
 	Capable bool
 	// Regle : réglage rangé, jeton vidé (jamais affiché).
 	Regle      *config.Leazone
-	Intervalle string  // « 5 min » : intervalle réglé (vide : défaut)
-	Etat       cellule // pastille de la carte
+	Intervalle string // « 5 min » : intervalle réglé, à lire (vide : défaut)
+	// IntervalleSaisie : le même, relu par le formulaire (« 5m »).
+	IntervalleSaisie string
+	Etat             cellule // pastille de la carte
 	// EmpreinteCourte : empreinte épinglée, abrégée.
 	EmpreinteCourte string
 }
@@ -49,6 +51,7 @@ func (c *Console) leazoneDe(ctx context.Context, col flotte.InfoMachine, cfg *co
 	v.Regle = &copie
 	if copie.Intervalle > 0 {
 		v.Intervalle = dureeCourte(time.Duration(copie.Intervalle))
+		v.IntervalleSaisie = dureeSaisie(time.Duration(copie.Intervalle))
 	}
 	if e := copie.Empreinte; len(e) > 12 {
 		v.EmpreinteCourte = e[:8] + "…" + e[len(e)-4:]
@@ -56,7 +59,44 @@ func (c *Console) leazoneDe(ctx context.Context, col flotte.InfoMachine, cfg *co
 	// 35 min : un relevé toutes les 30 min au plus.
 	up := c.parEtiquette(ctx, `last_over_time(up{job="leazone", instance=`+strconv.Quote(copie.Machine)+`}[35m])`, t, "instance")
 	v.Etat = etatUp(up, copie.Machine, "relevé", "en échec")
+	// Échec : raison envoyée par le collecteur (0.6.51), la plus récente.
+	if v.Etat.Classe == "erreur" {
+		motifs := c.parEtiquette(ctx, `max by (motif) (last_over_time(mirador_releve_erreur{job="leazone", instance=`+strconv.Quote(copie.Machine)+`}[35m]))`, t, "motif")
+		v.Etat.Detail = texteMotif(motifs)
+	}
 	return v
+}
+
+// textesMotifs : phrase de chaque motif d'échec (liste fermée, envoyée par
+// le collecteur ; voir leazone.Motif).
+var textesMotifs = map[string]string{ // #nosec G101 -- phrases affichées (motifs d'échec), pas des secrets
+	"injoignable":    "injoignable : pas de réponse (pare-feu, mauvaise adresse IP ou mauvais DNS)",
+	"refuse":         "connexion refusée : rien n'écoute sur ce port",
+	"dns":            "nom inconnu du DNS (vu depuis le collecteur)",
+	"hors_lan":       "le nom mène à une adresse hors du LAN : refusé",
+	"certificat_nom": "certificat fait pour un autre nom : mettre dans l'adresse le nom du certificat",
+	"certificat":     "certificat non reconnu : s'il est fait maison, indiquer son empreinte",
+	"empreinte":      "certificat différent de l'empreinte épinglée (renouvelé ?)",
+	"jeton":          "jeton refusé : révoqué, expiré, ou second facteur exigé pour son compte",
+	"droits":         "droits insuffisants : compte « readonly » au moins",
+	"http":           "réponse HTTP inattendue (voir le journal du collecteur)",
+	"reponse":        "réponse illisible ou trop grande",
+	"secret":         "jeton non déchiffré : l'enregistrer à nouveau",
+}
+
+// texteMotif : phrase du motif le plus récent (valeur = heure de l'échec) ;
+// collecteur ancien ou motif inconnu : renvoi au journal.
+func texteMotif(motifs map[string]float64) string {
+	dernier, quand := "", -1.0
+	for m, v := range motifs {
+		if v > quand {
+			dernier, quand = m, v
+		}
+	}
+	if s, ok := textesMotifs[dernier]; ok {
+		return s
+	}
+	return "voir le journal du collecteur (journalctl -u mirador-collector)"
 }
 
 // postLeazone : enregistrer ou retirer le relevé Leazone (code 2FA ou mode
@@ -152,4 +192,18 @@ func verifierLeazone(col map[string]any, l config.Leazone, equipements []string)
 		return err
 	}
 	return cc.Valider()
+}
+
+// dureeSaisie : durée relue par time.ParseDuration, sans « 0s » inutile
+// (« 5m » plutôt que « 5m0s » ; « 1m30s » reste tel quel).
+func dureeSaisie(d time.Duration) string {
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") || strings.HasSuffix(s, "h0m0s") {
+		s = strings.TrimSuffix(s, "0s")
+		s = strings.TrimSuffix(s, "h0m")
+		if !strings.HasSuffix(s, "m") && !strings.HasSuffix(s, "h") {
+			s += "h"
+		}
+	}
+	return s
 }
