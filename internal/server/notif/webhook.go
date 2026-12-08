@@ -20,6 +20,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/secrets"
 )
@@ -172,7 +173,7 @@ func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 	o.Max = 8000
 	c.Texte = Texte(m, o)
 	ajout := func(a alertes.Alerte, etat string) {
-		x := alerteJSON{Titre: alertes.Libelle(a.Regle), Regle: a.Regle, Machine: a.Machine(), Gravite: a.Gravite, Etat: etat, Resume: a.Resume,
+		x := alerteJSON{Titre: libelleL(o.Langue, a.Regle), Regle: a.Regle, Machine: a.Machine(), Gravite: a.Gravite, Etat: etat, Resume: a.Resume,
 			Acquittee: a.AcquitteePar, Etiquettes: map[string]string{}}
 		if d := debutActif(&a); !d.IsZero() {
 			x.Depuis = d.UTC().Format(time.RFC3339)
@@ -213,15 +214,16 @@ func titreCourt(m *Message, o Mise) string {
 	if t := TitreModele(m, o); t != "" {
 		return t
 	}
+	l, dp := o.Langue, deuxPoints(o.Langue)
 	titre := "mirador"
 	switch {
 	case m.Systeme != "":
-	case m.TitreSite() != "":
-		titre += " : " + m.TitreSite()
+	case m.titreSite(l) != "":
+		titre += dp + m.titreSite(l)
 	case len(m.Actives) > 0:
-		titre += " : " + strings.TrimSpace(alertes.Libelle(m.Actives[0].Regle)+" "+m.Actives[0].Machine())
+		titre += dp + strings.TrimSpace(libelleL(l, m.Actives[0].Regle)+" "+m.Actives[0].Machine())
 	case len(m.Resolues) > 0:
-		titre += " : résolu " + alertes.Libelle(m.Resolues[0].Regle)
+		titre += dp + i18n.Tf(l, "résolu %s", libelleL(l, m.Resolues[0].Regle))
 	}
 	return titre
 }
