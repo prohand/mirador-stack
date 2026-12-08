@@ -5,6 +5,7 @@ package i18n
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,6 +52,8 @@ func message(l Langue, s string, profondeur int) string {
 }
 
 type modele struct {
+	fr    string // clé française (ordre des essais)
+	fixe  int    // longueur du texte fixe : le modèle le plus précis d'abord
 	re    *regexp.Regexp
 	types []byte // verbe de chaque valeur : d, f ou s
 	en    string
@@ -66,8 +69,9 @@ var (
 	lesModeles modeles
 )
 
-// reVerbe : %d, %s, %q, %v, %.1f, %5.2f, %x… (pas %%).
-var reVerbe = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[dsqvfgxXcw]`)
+// reVerbe : %d, %s, %q, %v, %.1f, %5.2f, %x… (pas %%). Pas de drapeau
+// « espace » : « 90 % des » est du texte, pas un verbe.
+var reVerbe = regexp.MustCompile(`%(?:\[\d+\])?[-+#0]*\d*(?:\.\d+)?[dsqvfgxXcw]`)
 
 func modelesCompiles() modeles {
 	unModele.Do(func() {
@@ -86,6 +90,22 @@ func modelesCompiles() modeles {
 				lesModeles.autres = append(lesModeles.autres, m)
 			}
 		}
+		// Ordre fixe : le modèle qui a le plus de texte fixe passe avant
+		// (« Sonde %s injoignable depuis %s » avant « Sonde %s ») ; à
+		// égalité, l'ordre des clés. Sans cela, l'ordre d'une table Go
+		// changerait la traduction d'un démarrage à l'autre.
+		trier := func(ms []modele) {
+			sort.Slice(ms, func(i, j int) bool {
+				if ms[i].fixe != ms[j].fixe {
+					return ms[i].fixe > ms[j].fixe
+				}
+				return ms[i].fr < ms[j].fr
+			})
+		}
+		for _, ms := range lesModeles.par {
+			trier(ms)
+		}
+		trier(lesModeles.autres)
 	})
 	return lesModeles
 }
@@ -122,7 +142,8 @@ func compiler(fr, en string) (modele, bool) {
 	if err != nil {
 		return modele{}, false
 	}
-	return modele{re: re, types: types, en: en}, true
+	fixe := len(reVerbe.ReplaceAllString(fr, ""))
+	return modele{fr: fr, fixe: fixe, re: re, types: types, en: en}, true
 }
 
 // appliquer : valeurs du texte français remises dans la phrase anglaise.
