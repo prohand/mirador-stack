@@ -10491,9 +10491,17 @@ Suite du § 158 (étape 1 validée le 08/12). Réponses de l'utilisateur :
 Aucune mémoire gardée en plus entre deux relevés (ni sur l'agent, ni sur le
 collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
 
-### Questions ouvertes
+### `AF_NETLINK` dans le service systemd (accord du 08/12)
 
-- Voisins IPv6 (NDP) : le service systemd de l'agent et du collecteur
-  n'autorise pas `AF_NETLINK` (`RestrictAddressFamilies`). Sans lui, seul
-  `/proc/net/arp` (IPv4) est lu. À décider par l'utilisateur.
+- Ajouté à `RestrictAddressFamilies` de `mirador-agent` et de
+  `mirador-collector` (scripts d'installation) : lecture des voisins IPv6
+  (NDP). Sans lui, seul `/proc/net/arp` (IPv4) est lu, sans erreur.
+- Risque : faible. `CapabilityBoundingSet` reste vide : sans
+  `CAP_NET_ADMIN`, netlink ne sert qu'à lire (routes, interfaces,
+  voisins : ce que `ip neigh` montre à tout utilisateur). Reste une
+  surface d'attaque du noyau en plus, pour un agent déjà compromis.
+- Machines déjà installées : effet seulement après avoir relancé le
+  script d'installation (la mise à jour automatique ne réécrit pas le
+  service), ou avec `systemctl edit` :
+  `[Service]` / `RestrictAddressFamilies=AF_NETLINK` (s'ajoute à la liste).
 
