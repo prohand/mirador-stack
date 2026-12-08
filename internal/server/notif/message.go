@@ -84,6 +84,41 @@ func dureeCourte(d time.Duration) string {
 	return fmt.Sprintf("%ds", d/time.Second)
 }
 
+// Langue des messages (SPEC § 159) : le français reste la clé, l'anglais
+// vient du catalogue (internal/i18n/en/notifications.json).
+
+// deuxPoints : « : » à la française (espace avant), collé en anglais.
+func deuxPoints(l i18n.Langue) string {
+	if l == i18n.EN {
+		return ": "
+	}
+	return " : "
+}
+
+// dateCourte : « 20/11 08:12 » ; en anglais « Nov 20 08:12 ».
+func dateCourte(l i18n.Langue, t time.Time) string {
+	if l == i18n.EN {
+		return t.Format("Jan 2 15:04")
+	}
+	return t.Format("02/01 15:04")
+}
+
+// dureeL : dureeCourte dans la langue (« 4j 2h » → « 4d 2h »).
+func dureeL(l i18n.Langue, d time.Duration) string { return i18n.Valeur(l, dureeCourte(d)) }
+
+// libelleL : libellé lisible d'une règle, traduit s'il est au catalogue
+// (le nom technique, lui, ne change jamais).
+func libelleL(l i18n.Langue, regle string) string { return i18n.Message(l, alertes.Libelle(regle)) }
+
+// accordL : « (s) » accordés en anglais ; en français, le texte reste tel
+// quel (comme avant).
+func accordL(l i18n.Langue, n int, s string) string {
+	if l != i18n.EN {
+		return s
+	}
+	return i18n.Pluriel(l, float64(n), s)
+}
+
 func valeur(v float64) string {
 	return strconv.FormatFloat(v, 'g', 4, 64)
 }
@@ -192,17 +227,21 @@ func Texte(m *Message, o Mise) string {
 		}
 		return s
 	}
+	l := o.Langue
+	dp := deuxPoints(l)
 	var b strings.Builder
 	if !m.EnFileDepuis.IsZero() {
-		fmt.Fprintf(&b, "⏳ %s\n\n", e("En attente depuis le "+m.EnFileDepuis.In(o.Fuseau).Format("02/01 15:04")+
-			" (tous les canaux étaient en panne)"))
+		fmt.Fprintf(&b, "⏳ %s\n\n", e(i18n.Tf(l, "En attente depuis le %s (tous les canaux étaient en panne)",
+			dateCourte(l, m.EnFileDepuis.In(o.Fuseau)))))
 	}
 	if m.Systeme != "" {
-		b.WriteString(e(m.Systeme))
+		// Texte écrit par mirador : déjà dans la langue des messages, ou
+		// traduit ici s'il est au catalogue.
+		b.WriteString(e(i18n.Message(l, m.Systeme)))
 		return b.String()
 	}
 	if m.CanalEnPanne != "" {
-		fmt.Fprintf(&b, "⚠️ %s (canal %s en panne)\n\n", e("Envoyé par le canal de secours "+m.Secours), e(m.CanalEnPanne))
+		fmt.Fprintf(&b, "⚠️ %s\n\n", e(i18n.Tf(l, "Envoyé par le canal de secours %s (canal %s en panne)", m.Secours, m.CanalEnPanne)))
 	}
 	if txt, ok := texteModele(m, o); ok { // modèle de l'administrateur (SPEC § 82)
 		b.WriteString(txt)
@@ -210,9 +249,9 @@ func Texte(m *Message, o Mise) string {
 	}
 	switch {
 	case m.Escalade:
-		b.WriteString("⏫ " + gras("Escalade") + " : pas prise en charge à temps\n\n")
+		b.WriteString("⏫ " + gras(i18n.T(l, "Escalade")) + dp + e(i18n.T(l, "pas prise en charge à temps")) + "\n\n")
 	case m.Type == TypeRappel:
-		b.WriteString("🔁 " + gras("Rappel") + " : toujours en cours\n\n")
+		b.WriteString("🔁 " + gras(i18n.T(l, "Rappel")) + dp + e(i18n.T(l, "toujours en cours")) + "\n\n")
 	}
 	if m.Site != "" {
 		texteSite(&b, m, o, e, gras, code)
@@ -223,7 +262,7 @@ func Texte(m *Message, o Mise) string {
 		if depuis.IsZero() {
 			depuis = a.Debut
 		}
-		fmt.Fprintf(&b, "%s %s\n", pastille(a.Gravite), gras(alertes.Libelle(alertes.Libelle(a.Regle))))
+		fmt.Fprintf(&b, "%s %s\n", pastille(a.Gravite), gras(i18n.Message(l, alertes.Libelle(alertes.Libelle(a.Regle)))))
 		if a.Resume != "" {
 			b.WriteString(e(a.Resume) + "\n")
 		}
@@ -231,27 +270,27 @@ func Texte(m *Message, o Mise) string {
 			b.WriteString(ital(a.Description) + "\n")
 		}
 		if !a.AbsenteDepuis.IsZero() { // SPEC § 46
-			fmt.Fprintf(&b, "%s\n", e("📡 Données absentes depuis "+a.AbsenteDepuis.In(o.Fuseau).Format("02/01 15:04")+
-				" ("+dureeCourte(m.Le.Sub(a.AbsenteDepuis))+") : la machine n'envoie plus rien"))
+			fmt.Fprintf(&b, "%s\n", e(i18n.Tf(l, "📡 Données absentes depuis %s (%s) : la machine n'envoie plus rien",
+				dateCourte(l, a.AbsenteDepuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(a.AbsenteDepuis)))))
 		}
 		if a.AvecProcedure && a.ID > 0 && o.Lien != "" {
-			b.WriteString(e("📝 Procédure : voir l'alerte") + "\n")
+			b.WriteString(e(i18n.T(l, "📝 Procédure : voir l'alerte")) + "\n")
 		}
 		if ch := m.Changements[a.Etiquettes.Hash()]; ch != "" {
 			b.WriteString(e("🔧 "+ch) + "\n")
 		}
 		if lignes := m.Extraits[a.Etiquettes.Hash()]; len(lignes) > 0 {
-			b.WriteString(e("📄 Derniers logs :") + "\n")
+			b.WriteString(e(i18n.T(l, "📄 Derniers logs :")) + "\n")
 			b.WriteString(blocLogs(lignes, o))
 		}
 		machine := a.Machine()
 		if machine == "" {
 			machine = "-"
 		}
-		fmt.Fprintf(&b, "%s · depuis %s (%s) · valeur %s\n", code(machine), depuis.In(o.Fuseau).Format("02/01 15:04"),
-			dureeCourte(m.Le.Sub(depuis)), e(valeur(a.Valeur)))
+		fmt.Fprintf(&b, "%s · %s\n", code(machine), e(i18n.Tf(l, "depuis %s (%s) · valeur %s",
+			dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)), valeur(a.Valeur))))
 		if a.AcquitteePar != "" {
-			fmt.Fprintf(&b, "✔ %s\n", e("acquittée par "+a.AcquitteePar))
+			fmt.Fprintf(&b, "✔ %s\n", e(i18n.Tf(l, "acquittée par %s", a.AcquitteePar)))
 		}
 		if o.Lien != "" && a.ID > 0 {
 			fmt.Fprintf(&b, "%s/alerts/%d\n", e(o.Lien), a.ID)
@@ -259,7 +298,7 @@ func Texte(m *Message, o Mise) string {
 		b.WriteString("\n")
 	}
 	for _, a := range m.Resolues {
-		fmt.Fprintf(&b, "✅ %s : %s\n", gras("Résolu"), e(alertes.Libelle(a.Regle)))
+		fmt.Fprintf(&b, "✅ %s%s%s\n", gras(i18n.T(l, "Résolu")), dp, e(libelleL(l, a.Regle)))
 		if a.Resume != "" {
 			b.WriteString(e(a.Resume) + "\n")
 		}
@@ -269,12 +308,13 @@ func Texte(m *Message, o Mise) string {
 		}
 		duree := ""
 		if !a.ActiveLe.IsZero() {
-			duree = " (durée " + dureeCourte(a.Fin.Sub(a.ActiveLe)) + ")"
+			duree = " (" + i18n.Tf(l, "durée %s", dureeL(l, a.Fin.Sub(a.ActiveLe))) + ")"
 		}
-		fmt.Fprintf(&b, "%s · fin %s%s\n\n", code(machine), a.Fin.In(o.Fuseau).Format("02/01 15:04"), duree)
+		fmt.Fprintf(&b, "%s · %s%s\n\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree)
 	}
 	if m.Dependantes > 0 {
-		fmt.Fprintf(&b, "%s\n", e(fmt.Sprintf("(+ %d alerte(s) d'équipements dépendants en sourdine)", m.Dependantes)))
+		fmt.Fprintf(&b, "%s\n", e(accordL(l, m.Dependantes,
+			i18n.Tf(l, "(+ %d alerte(s) d'équipements dépendants en sourdine)", m.Dependantes))))
 	}
 	return finir(b.String(), o)
 }
@@ -283,7 +323,7 @@ func Texte(m *Message, o Mise) string {
 func finir(s string, o Mise) string {
 	s = strings.TrimRight(s, "\n")
 	if o.Max > 0 && len(s) > o.Max {
-		s = couperTexte(s, o.Max, o.HTML, o.BlocCode)
+		s = couperTexteL(o.Langue, s, o.Max, o.HTML, o.BlocCode)
 	}
 	return s
 }
@@ -292,7 +332,8 @@ func finir(s string, o Mise) string {
 // machine plutôt qu'un bloc par alerte : le message reste court, même pour
 // un site de 20 machines.
 func texteSite(b *strings.Builder, m *Message, o Mise, e, gras, code func(string) string) {
-	heure := func(t time.Time) string { return t.In(o.Fuseau).Format("02/01 15:04") }
+	l := o.Langue
+	heure := func(t time.Time) string { return dateCourte(l, t.In(o.Fuseau)) }
 	machines := func(as []alertes.Alerte) string {
 		noms := make([]string, 0, len(as))
 		vu := map[string]bool{}
@@ -323,10 +364,10 @@ func texteSite(b *strings.Builder, m *Message, o Mise, e, gras, code func(string
 				fin = a.Fin
 			}
 		}
-		fmt.Fprintf(b, "✅ %s\n", gras("Site "+m.Site+" de nouveau joignable"))
-		fmt.Fprintf(b, "%s\n", e(fmt.Sprintf("Coupure de %s (%s → %s), %d machine(s) revenue(s) : ",
-			dureeCourte(fin.Sub(debut)), heure(debut), heure(fin), len(m.Resolues)))+machines(m.Resolues))
-		b.WriteString(e("Les agents renvoient ce qu'ils ont gardé en mémoire (jusqu'à ~19 h) : le bilan est sur la page des coupures.") + "\n")
+		fmt.Fprintf(b, "✅ %s\n", gras(i18n.Tf(l, "Site %s de nouveau joignable", m.Site)))
+		fmt.Fprintf(b, "%s\n", e(accordL(l, len(m.Resolues), i18n.Tf(l, "Coupure de %s (%s → %s), %d machine(s) revenue(s) : ",
+			dureeL(l, fin.Sub(debut)), heure(debut), heure(fin), len(m.Resolues))))+machines(m.Resolues))
+		b.WriteString(e(i18n.T(l, "Les agents renvoient ce qu'ils ont gardé en mémoire (jusqu'à ~19 h) : le bilan est sur la page des coupures.")) + "\n")
 		lien()
 		return
 	}
@@ -336,14 +377,14 @@ func texteSite(b *strings.Builder, m *Message, o Mise, e, gras, code func(string
 			depuis = d
 		}
 	}
-	fmt.Fprintf(b, "%s %s\n", pastille(m.Gravite), gras("Site "+m.Site+" injoignable"))
-	fmt.Fprintf(b, "%s\n", e(fmt.Sprintf("Toutes ses machines se sont tues en même temps : coupure d'internet ou de courant sur le site ? "+
-		"Depuis %s (%s).", heure(depuis), dureeCourte(m.Le.Sub(depuis)))))
-	fmt.Fprintf(b, "%s %s\n", e("Muettes :"), machines(m.Actives))
+	fmt.Fprintf(b, "%s %s\n", pastille(m.Gravite), gras(i18n.Tf(l, "Site %s injoignable", m.Site)))
+	fmt.Fprintf(b, "%s\n", e(i18n.Tf(l, "Toutes ses machines se sont tues en même temps : coupure d'internet ou de courant sur le site ? Depuis %s (%s).",
+		heure(depuis), dureeL(l, m.Le.Sub(depuis)))))
+	fmt.Fprintf(b, "%s %s\n", e(i18n.T(l, "Muettes :")), machines(m.Actives))
 	if len(m.Resolues) > 0 {
-		fmt.Fprintf(b, "%s %s\n", e("Revenues :"), machines(m.Resolues))
+		fmt.Fprintf(b, "%s %s\n", e(i18n.T(l, "Revenues :")), machines(m.Resolues))
 	}
-	b.WriteString(e("Un seul message pour le site ; un autre au retour.") + "\n")
+	b.WriteString(e(i18n.T(l, "Un seul message pour le site ; un autre au retour.")) + "\n")
 	lien()
 }
 
@@ -356,7 +397,12 @@ func couper(s string, max int) string { return couperTexte(s, max, false, false)
 // Telegram refusait le message coupé dans un <pre>, et l'alerte était
 // perdue). En Markdown (blocCode), jamais au milieu d'un bloc ```.
 func couperTexte(s string, max int, enHTML, blocCode bool) string {
-	const suite = "\n… (message coupé, voir l'interface)"
+	return couperTexteL(i18n.FR, s, max, enHTML, blocCode)
+}
+
+// couperTexteL : couperTexte avec la mention dans la langue des messages.
+func couperTexteL(l i18n.Langue, s string, max int, enHTML, blocCode bool) string {
+	suite := "\n" + i18n.T(l, "… (message coupé, voir l'interface)")
 	limite := max - len(suite)
 	if limite < 0 {
 		limite = 0

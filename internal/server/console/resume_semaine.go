@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/notif"
@@ -126,25 +127,41 @@ func (c *Console) tourResume(ctx context.Context, t time.Time) {
 	c.informer(ctx, "resume-semaine", c.texteResume(ctx, t))
 }
 
-// texteResume : le message, sur les 7 jours qui finissent à fin.
+// accorderL : accorder dans une langue (en anglais : texte traduit, puis
+// pluriel dès que n n'est pas 1).
+func accorderL(l i18n.Langue, n int, texte string) string {
+	if l != i18n.EN {
+		return accorder(n, texte)
+	}
+	return i18n.Pluriel(l, float64(n), i18n.T(l, texte))
+}
+
+// texteResume : le message, sur les 7 jours qui finissent à fin, dans la
+// langue des messages (SPEC § 159).
 func (c *Console) texteResume(ctx context.Context, fin time.Time) string {
 	loc := fuseau.Load()
 	debut := fin.Add(-7 * 24 * time.Hour)
+	r, errR := notif.LireReglages(ctx, c.db)
+	l := i18n.Lire(r.Langue)
+	jour := "02/01"
+	if l == i18n.EN {
+		jour = "Jan 2"
+	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "📋 mirador · semaine du %s au %s\n", debut.In(loc).Format("02/01"), fin.Add(-time.Minute).In(loc).Format("02/01"))
-	for _, l := range []string{
-		c.ligneResumeAlertes(ctx, debut, fin),
-		c.ligneResumeDispo(ctx, debut, fin),
-		c.ligneResumeDisques(ctx, fin),
-		c.ligneResumeTaches(ctx, debut, fin),
-		c.ligneResumeMisesAJour(ctx, fin),
-		c.ligneResumeFlux(ctx, debut, fin),
+	b.WriteString(i18n.Tf(l, "📋 mirador · semaine du %s au %s", debut.In(loc).Format(jour), fin.Add(-time.Minute).In(loc).Format(jour)) + "\n")
+	for _, ligne := range []string{
+		c.ligneResumeAlertes(ctx, debut, fin, l),
+		c.ligneResumeDispo(ctx, debut, fin, l),
+		c.ligneResumeDisques(ctx, fin, l),
+		c.ligneResumeTaches(ctx, debut, fin, l),
+		c.ligneResumeMisesAJour(ctx, fin, l),
+		c.ligneResumeFlux(ctx, debut, fin, l),
 	} {
-		if l != "" {
-			b.WriteString(l + "\n")
+		if ligne != "" {
+			b.WriteString(ligne + "\n")
 		}
 	}
-	if r, err := notif.LireReglages(ctx, c.db); err == nil && r.Lien != "" {
+	if errR == nil && r.Lien != "" {
 		b.WriteString(strings.TrimRight(r.Lien, "/") + "/\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
@@ -195,10 +212,10 @@ func (c *Console) alertesSemaine(ctx context.Context, debut, fin time.Time) []al
 	return out
 }
 
-func (c *Console) ligneResumeAlertes(ctx context.Context, debut, fin time.Time) string {
+func (c *Console) ligneResumeAlertes(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {
 	as := c.alertesSemaine(ctx, debut, fin)
 	if len(as) == 0 {
-		return "🔔 Aucune alerte"
+		return i18n.T(l, "🔔 Aucune alerte")
 	}
 	crit := 0
 	longue := as[0]
@@ -210,23 +227,23 @@ func (c *Console) ligneResumeAlertes(ctx context.Context, debut, fin time.Time) 
 			longue = a
 		}
 	}
-	s := fmt.Sprintf("🔔 %d %s", len(as), accorder(len(as), "alerte(s)"))
+	s := fmt.Sprintf("🔔 %d %s", len(as), accorderL(l, len(as), "alerte(s)"))
 	if crit > 0 {
-		s += fmt.Sprintf(" (%d %s)", crit, accorder(crit, "critique(s)"))
+		s += fmt.Sprintf(" (%d %s)", crit, accorderL(l, crit, "critique(s)"))
 	}
 	if longue.duree >= time.Minute {
-		qui := libelleRegle(longue.regle)
+		qui := i18n.Message(l, libelleRegle(longue.regle))
 		if longue.machine != "" {
 			qui = longue.machine + " · " + qui
 		}
-		s += " · la plus longue : " + qui + " " + dureeArret(int64(longue.duree.Seconds()))
+		s += " · " + i18n.Tf(l, "la plus longue : %s %s", qui, i18n.Valeur(l, i18n.T(l, dureeArret(int64(longue.duree.Seconds())))))
 	}
 	return s
 }
 
 // ligneResumeDispo : éléments sous 100 % sur la semaine (les 3 pires), même
 // calcul que la page Disponibilité (pannes moins maintenances).
-func (c *Console) ligneResumeDispo(ctx context.Context, debut, fin time.Time) string {
+func (c *Console) ligneResumeDispo(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {
 	r, _ := notif.LireReglages(ctx, c.db)
 	pannes := c.pannes(ctx, r.ReglesPanne, debut, fin)
 	maint := c.maintenancesMachines(ctx, debut, fin)
@@ -268,21 +285,21 @@ func (c *Console) ligneResumeDispo(ctx context.Context, debut, fin time.Time) st
 		return ""
 	}
 	if len(els) == 0 {
-		return "✅ Disponibilité : 100 % partout"
+		return i18n.T(l, "✅ Disponibilité : 100 % partout")
 	}
 	sort.Slice(els, func(i, j int) bool { return els[i].pc < els[j].pc })
 	var parts []string
 	for _, e := range els[:min(3, len(els))] {
-		parts = append(parts, e.nom+" "+pct(e.pc)+" %")
+		parts = append(parts, e.nom+" "+i18n.Valeur(l, pct(e.pc))+" %")
 	}
 	if len(els) > 3 {
 		parts = append(parts, "+ "+strconv.Itoa(len(els)-3))
 	}
-	return "📉 Disponibilité sous 100 % : " + strings.Join(parts, ", ")
+	return i18n.T(l, "📉 Disponibilité sous 100 % :") + " " + strings.Join(parts, ", ")
 }
 
 // ligneResumeDisques : systèmes de fichiers pleins dans moins de 30 jours.
-func (c *Console) ligneResumeDisques(ctx context.Context, t time.Time) string {
+func (c *Console) ligneResumeDisques(ctx context.Context, t time.Time, l i18n.Langue) string {
 	p := fusionPrevisions(c.previsionsDisques(ctx, `instance=~".+"`, t), c.previsionsRAID(ctx, t))
 	type d struct {
 		cle   string
@@ -300,19 +317,19 @@ func (c *Console) ligneResumeDisques(ctx context.Context, t time.Time) string {
 	sort.Slice(ds, func(i, j int) bool { return ds[i].jours < ds[j].jours })
 	var parts []string
 	for _, x := range ds[:min(3, len(ds))] {
-		parts = append(parts, strings.Replace(x.cle, "|", " ", 1)+" ("+strconv.Itoa(int(x.jours))+" j)")
+		parts = append(parts, strings.Replace(x.cle, "|", " ", 1)+" ("+i18n.Valeur(l, strconv.Itoa(int(x.jours))+" j")+")")
 	}
 	if len(ds) > 3 {
 		parts = append(parts, "+ "+strconv.Itoa(len(ds)-3))
 	}
-	return "💾 Plein dans moins de 30 j : " + strings.Join(parts, ", ")
+	return i18n.T(l, "💾 Plein dans moins de 30 j :") + " " + strings.Join(parts, ", ")
 }
 
 // reglesTaches : règles des tâches planifiées et des sauvegardes.
 var reglesTaches = map[string]bool{"TacheEnEchec": true, "TacheEnEchecCritique": true, "TacheEnRetard": true,
 	"TacheEnRetardCritique": true, "TacheAnormale": true, "SauvegardeEnEchec": true, "SauvegardeTropAncienne": true}
 
-func (c *Console) ligneResumeTaches(ctx context.Context, debut, fin time.Time) string {
+func (c *Console) ligneResumeTaches(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {
 	vus := map[string]bool{}
 	var noms []string
 	for _, a := range c.alertesSemaine(ctx, debut, fin) {
@@ -321,7 +338,7 @@ func (c *Console) ligneResumeTaches(ctx context.Context, debut, fin time.Time) s
 		}
 		n := strings.Trim(a.machine+" · "+a.objet, " ·")
 		if n == "" {
-			n = libelleRegle(a.regle)
+			n = i18n.Message(l, libelleRegle(a.regle))
 		}
 		if !vus[n] {
 			vus[n] = true
@@ -332,14 +349,14 @@ func (c *Console) ligneResumeTaches(ctx context.Context, debut, fin time.Time) s
 		return ""
 	}
 	sort.Strings(noms)
-	s := fmt.Sprintf("🗄️ Tâches et sauvegardes en échec ou en retard : %d (%s", len(noms), strings.Join(noms[:min(3, len(noms))], ", "))
+	s := i18n.T(l, "🗄️ Tâches et sauvegardes en échec ou en retard :") + fmt.Sprintf(" %d (%s", len(noms), strings.Join(noms[:min(3, len(noms))], ", "))
 	if len(noms) > 3 {
 		s += ", …"
 	}
 	return s + ")"
 }
 
-func (c *Console) ligneResumeMisesAJour(ctx context.Context, t time.Time) string {
+func (c *Console) ligneResumeMisesAJour(ctx context.Context, t time.Time, l i18n.Langue) string {
 	compter := func(expr string) int {
 		n := 0
 		if es, err := c.instant(ctx, expr, t); err == nil {
@@ -354,10 +371,10 @@ func (c *Console) ligneResumeMisesAJour(ctx context.Context, t time.Time) string
 	sec, redem := compter(exprPaquetsSecurite), compter(exprRedemarrage)
 	var parts []string
 	if sec > 0 {
-		parts = append(parts, fmt.Sprintf("mises à jour de sécurité : %d %s", sec, accorder(sec, "machine(s)")))
+		parts = append(parts, i18n.Tf(l, "mises à jour de sécurité : %d %s", sec, accorderL(l, sec, "machine(s)")))
 	}
 	if redem > 0 {
-		parts = append(parts, fmt.Sprintf("redémarrage requis : %d", redem))
+		parts = append(parts, i18n.Tf(l, "redémarrage requis : %d", redem))
 	}
 	if len(parts) == 0 {
 		return ""
@@ -365,7 +382,7 @@ func (c *Console) ligneResumeMisesAJour(ctx context.Context, t time.Time) string
 	return "🔒 " + strings.ToUpper(parts[0][:1]) + parts[0][1:] + strings.Join(append([]string{""}, parts[1:]...), " · ")
 }
 
-func (c *Console) ligneResumeFlux(ctx context.Context, debut, fin time.Time) string {
+func (c *Console) ligneResumeFlux(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {
 	if c.opt.Flux == nil || c.opt.Flux.Entrants == nil {
 		return ""
 	}
@@ -373,7 +390,7 @@ func (c *Console) ligneResumeFlux(ctx context.Context, debut, fin time.Time) str
 	if err != nil || b.Total == 0 {
 		return ""
 	}
-	s := "🧱 Flux bloqués : " + nombreLisible(b.Total)
+	s := i18n.T(l, "🧱 Flux bloqués :") + " " + i18n.Valeur(l, nombreLisible(b.Total))
 	if b.AvantConnu && b.Avant > 0 {
 		// Arrondi comme la page Flux bloqués (même chiffre des deux côtés).
 		d := int(math.Round(float64(b.Total-b.Avant) * 100 / float64(b.Avant)))
@@ -386,7 +403,7 @@ func (c *Console) ligneResumeFlux(ctx context.Context, debut, fin time.Time) str
 	}
 	for _, ip := range b.IPs {
 		if ip.Nom != fluxbloques.Autres {
-			s += " · 1ʳᵉ adresse " + ip.Nom
+			s += " · " + i18n.T(l, "1ʳᵉ adresse") + " " + ip.Nom
 			break
 		}
 	}
