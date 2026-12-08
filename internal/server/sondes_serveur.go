@@ -164,6 +164,30 @@ func (x *sondeur) rendre(ctx context.Context, s essais.Sonde, r essais.Resultat)
 	}
 }
 
+// nomsMachines : pour le moteur d'alertes (alertes.Options.Machines). Noms
+// de toutes les machines du parc (tous statuts, équipements compris), plus
+// celui du serveur (ses propres séries). Un ancien nom n'y est pas : les
+// alertes d'une machine supprimée ou renommée se ferment (SPEC § 156).
+func (s *Serveur) nomsMachines(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT nom FROM machines`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	noms := map[string]bool{InstanceServeur: true}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		noms[n] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err // lecture coupée : liste partielle refusée (rien fermé à tort)
+	}
+	return noms, nil
+}
+
 // nomsSondes : noms des sondes qui existent, pour le moteur d'alertes (les
 // alertes d'une sonde supprimée se ferment tout de suite).
 func (s *Serveur) nomsSondes(ctx context.Context) (map[string]bool, error) {

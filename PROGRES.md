@@ -2476,12 +2476,18 @@ sommaire de la page).
   dans le compose, bot « mirador » créé, Olvid activé) ; reste à inviter
   le bot et choisir la discussion. Mesure RAM du daemon à reporter
   (`docker stats --no-stream mirador-olvid`, ~170 Mio attendus).
+- **0.6.46** (07/12) : SPEC § 154, § 155.
+- **0.6.47** (08/12) : SPEC § 156 (alertes d'une machine supprimée ou
+  renommée fermées tout de suite).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
 - SPEC § 154 : « (IPv4) » / « (IPv6) » après la dernière adresse vue
   (fiche machine).
+- SPEC § 156 : machine supprimée ou renommée : ses alertes (ex. AgentMuet
+  de l'ancien nom) se ferment tout de suite. Les alertes ouvertes depuis
+  le 07/12 au soir se fermeront à la mise à jour.
 - SPEC § 155 : refus depuis une adresse privée (ex. 172.18.2.2) : pas de
   bouton « Autoriser », la page dit de vérifier `MIRADOR_PROXY`.
 - SPEC § 146 : bande passante (page, Docker, NetFlow) — **en cours**.

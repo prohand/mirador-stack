@@ -9913,3 +9913,49 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
 - Menaces : réduites. Un clic sur « Autoriser » ne peut plus ouvrir un
   token à une adresse interne du serveur.
 - Tests : `TestRefusAdressePrivee`, `TestIPPrivee`.
+
+## 156. Machine supprimée ou renommée : ses alertes se ferment tout de suite (08/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Bug : des alertes restaient en cours depuis la veille au soir pour une
+machine supprimée et pour l'ancien nom d'une machine renommée.
+
+- Cause : la règle AgentMuet lit `lag(node_uname_info[1d])`, soit 24 h
+  d'historique. La série de la machine supprimée (ou de l'ancien nom)
+  reste dans cette fenêtre 24 h : la machine paraît « muette » et l'alerte
+  reste ouverte jusqu'à 24 h. Même défaut possible pour toute règle qui lit
+  une longue fenêtre (`[1d]`, `last_over_time`…).
+- Correction (même méthode que les sondes, § 148) :
+  - le moteur connaît les noms des machines du parc (tous statuts,
+    équipements compris) plus `mirador-server` ; une série dont
+    l'étiquette `instance` n'y est plus est ignorée ;
+  - après « Supprimer », « Renommer » (et « Approuver », qui peut
+    renommer), la console appelle `MachinesChangees` : les alertes se
+    ferment **avant le retour à la page** (notification de fin ; « en
+    attente » : effacée sans bruit) ; « garder » et « si les données
+    disparaissent » ne les retiennent pas ;
+  - liste relue toutes les 10 s (avec les règles et les sondes) : un
+    changement venu d'ailleurs (commande, autre chemin) est vu en 10 s au
+    plus ; une machine toute neuve est aussi vue en 10 s au plus ;
+  - au démarrage, la liste est lue avant de relire les alertes en cours :
+    les alertes déjà ouvertes (cas du 08/12) se ferment à la première
+    évaluation après la mise à jour ;
+  - liste illisible : l'ancienne est gardée, rien n'est fermé à tort ;
+  - alerte sans `instance` (ex. ApplicationEnPanne) : jamais touchée.
+- Sûr : l'ingestion impose `instance` = nom de la machine, ou d'un
+  équipement rattaché (lui aussi une machine du parc). Aucune autre valeur
+  n'arrive dans les séries, sauf `mirador-server` (séries du serveur).
+- Historique : inchangé (l'ancien nom reste rattaché à la machine
+  renommée, § 18.23).
+- Coût mesuré : lecture des noms (500 machines) ~120 µs et 70 Ko alloués,
+  toutes les 10 s : moins de 0,002 % d'un cœur. Aucune écriture disque de
+  plus, aucune migration.
+- Menaces : rien de nouveau (lecture d'une table déjà en base, aucune
+  entrée d'utilisateur dans la requête). Seules les alertes portant un nom
+  **absent** du parc sont fermées : une machine ne peut pas faire taire
+  l'alerte d'une autre.
+- Tests : `TestMachineSupprimeeOuRenommeeAlerteFermee` (fin tout de
+  suite, pas de retour plusieurs heures après alors que la série reste
+  lisible, état « résolue » en base),
+  `TestMachineSupprimeeAlerteFermeeApresRedemarrage` (montre l'ancien
+  défaut, puis la fermeture après mise à jour), `TestMachinesIllisiblesRienFerme`,
+  `TestMachinesSansInstanceGardee`, `TestNomsMachinesPourLesAlertes`.

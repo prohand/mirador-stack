@@ -52,16 +52,16 @@ func (m *Moteur) sondeRetiree(etq labels.Labels) bool {
 	return nom != "" && !m.sondes[nom]
 }
 
-// fermerSondesRetirees : fin immédiate des alertes des sondes qui n'existent
-// plus (actives : notification de fin, comme pour une règle retirée ; en
-// attente : effacées sans bruit).
-func (m *Moteur) fermerSondesRetirees(ctx context.Context) {
+// fermerRetirees : fin immédiate des alertes des sondes et des machines qui
+// n'existent plus (actives : notification de fin, comme pour une règle
+// retirée ; en attente : effacées sans bruit).
+func (m *Moteur) fermerRetirees(ctx context.Context) {
 	t := m.opt.Maintenant()
 	var evs []Evenement
 	m.mu.Lock()
 	for _, r := range m.regles {
 		for h, a := range r.alertes {
-			if !m.sondeRetiree(a.Etiquettes) {
+			if !m.retiree(a.Etiquettes) {
 				continue
 			}
 			if a.Etat == Active {
@@ -83,6 +83,6 @@ func (m *Moteur) fermerSondesRetirees(ctx context.Context) {
 // renommées se ferment tout de suite, avant le retour à la page.
 func (m *Moteur) SondesChangees(ctx context.Context) {
 	if m.chargerSondes(ctx) {
-		m.fermerSondesRetirees(ctx)
+		m.fermerRetirees(ctx)
 	}
 }
