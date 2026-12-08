@@ -260,6 +260,10 @@ func ReseauGarde(p netip.Prefix) bool {
 // privee : réseau privé (RFC 1918, ULA, CGNAT) : toujours gardé. Un réseau
 // public (VPS chez un hébergeur) n'est gardé que si deux machines du parc
 // au moins y sont : sinon ce n'est que le réseau de l'hébergeur.
+// Privee : adresse privée (RFC 1918, ULA fc00::/7, CGNAT 100.64/10) ; les
+// autres sont publiques (filtre « Type » de la liste de toutes les adresses).
+func Privee(a netip.Addr) bool { return privee(a) }
+
 func privee(a netip.Addr) bool {
 	a = a.Unmap()
 	return a.IsPrivate() || cgnat.Contains(a)

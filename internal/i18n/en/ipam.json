@@ -163,12 +163,18 @@
   "Scan ping : %d adresse(s) répondent": "Ping scan: %d address(es) answer",
   "Tous les VLAN": "All VLANs",
   "Toutes les adresses": "All addresses",
-  "Toutes les adresses gardées, tous sous-réseaux confondus. Filtrer par état, par source ou par VLAN ; une note rend un appareil connu.": "All kept addresses, across all subnets. Filter by state, source or VLAN; a note makes a device known.",
   "Toutes les sources": "All sources",
   "UniFi : %d équipement(s), %d client(s)": "UniFi: %d device(s), %d client(s)",
   "Voisins (ARP / NDP) : %d vu(s)": "Neighbours (ARP / NDP): %d seen",
   "aucun client : collecteur d'avant la 0.6.51 ?": "no client: collector older than 0.6.51?",
   "pas réglé": "not set up",
   "toutes les voir ›": "see them all ›",
-  "voir ›": "see ›"
+  "voir ›": "see ›",
+  "Privées": "Private",
+  "Publiques": "Public",
+  "Privées et publiques": "Private and public",
+  "Toutes les adresses gardées, tous sous-réseaux confondus. Filtrer par état, par type (privées / publiques), par source ou par VLAN ; une note rend un appareil connu.": "All kept addresses, across all subnets. Filter by state, type (private / public), source or VLAN; a note makes a device known.",
+  "VPS, hébergeurs, accès internet": "VPS, hosting, internet access",
+  "hors sous-réseau": "outside any subnet",
+  "IP publique": "public IP"
 }

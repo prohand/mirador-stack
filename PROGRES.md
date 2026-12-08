@@ -2523,7 +2523,7 @@ sommaire de la page).
   « agent » dans la colonne « Envoi direct » d'un équipement avec agent ;
   page IPAM améliorée (cartes cliquables, bloc Sources complet, VLAN /
   plage DHCP / inconnus par sous-réseau, groupes par site, liste de
-  toutes les adresses filtrable).
+  toutes les adresses filtrable, IP publiques : carte et filtre).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
