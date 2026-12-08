@@ -349,6 +349,12 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 		l.Sous = accorderTexte("aucune sonde depuis le VPS · " + strconv.Itoa(len(sondes)) +
 			" sonde(s) faite(s) par les collecteurs (voir leur carte)")
 	}
+	// Battement (HetrixTools…) : appel sortant du serveur, pas une sonde.
+	// Le dire, sinon « aucune sonde depuis le VPS » laisse croire qu'il ne
+	// part pas (retour du 08/12).
+	if hb := c.battement(ctx); l.Etat == "eteint" && hb != "" {
+		l.Sous += " · le heartbeat vers " + hb + " n'est pas une sonde (Réglages › Notifications)"
+	}
 	srv(l)
 	// Page de statut publique.
 	st := lireStatut(ctx, c.db)
@@ -451,6 +457,9 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 			l.Etat = "attention"
 		}
 		l.Alerte = strings.Join(pannes, " · ")
+	}
+	if hb := c.battement(ctx); hb != "" {
+		parts = append(parts, "heartbeat vers "+hb)
 	}
 	l.Sous = strings.Join(parts, " · ")
 	if c.opt.Aiguilleur != nil && c.opt.Aiguilleur.Mode() == notif.Ombre {
@@ -1060,4 +1069,19 @@ func releveSante(l i18n.Langue, s string) string {
 		p[i] = texteSante(l, m)
 	}
 	return strings.Join(p, " · ")
+}
+
+// battement : nom du service qui reçoit le battement du serveur (ex.
+// « HetrixTools »), vide s'il est arrêté.
+func (c *Console) battement(ctx context.Context) string {
+	r, err := notif.LireReglages(ctx, c.db)
+	if err != nil || r.Canaux.Heartbeat == nil || !r.Canaux.Heartbeat.Actif || r.Canaux.Heartbeat.URL == "" {
+		return ""
+	}
+	for _, s := range notif.ServicesHeartbeat {
+		if s.Code == r.Canaux.Heartbeat.Service {
+			return s.Nom
+		}
+	}
+	return "le service externe"
 }
