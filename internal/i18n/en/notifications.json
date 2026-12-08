@@ -13,7 +13,6 @@
   ", avec le même réseau que ": ", with the same network as ",
   ", choisir Olvid comme canal principal ou de secours.": ", choose Olvid as the primary or backup channel.",
   ", puis scanner ce QR code.": ", then scan this QR code.",
-
   "Notifications": "Notifications",
   "État": "Status",
   "Envoi actif : les messages partent": "Sending active: messages go out",
@@ -186,7 +185,7 @@
   "En_file": "Queued",
   "En attente": "Pending",
   "Effacer cette ligne": "Delete this line",
-  "Effacer": "Delete",
+  "Effacer": "Clear",
   "Effacer tous les tests terminés ?": "Clear all finished tests?",
   "Effacer tous les tests terminés": "Clear all finished tests",
   "Comparaison avec vmalert": "Comparison with vmalert",
@@ -196,7 +195,6 @@
   "Suffixe retiré des noms mirador": "Suffix removed from mirador names",
   "Correspondances (nom-mirador=nom-vmalert, une par ligne)": "Mappings (mirador-name=vmalert-name, one per line)",
   "Règles ignorées": "Ignored rules",
-
   "Le texte des alertes, à votre façon : par type de message, pour tous les canaux ou un seul. Sans modèle, mirador garde sa mise en forme.": "The text of alerts, your way: per message type, for all channels or just one. Without a template, mirador keeps its own formatting.",
   "Alerte": "Alert",
   "Résolution": "Resolution",
@@ -235,7 +233,6 @@
   "modèle enregistré": "template saved",
   "modèle enregistré ; essai demandé sur %s (résultat dans Notifications › Tests)": "template saved; test requested on %s (result in Notifications › Tests)",
   "action inconnue": "unknown action",
-
   "Le bot envoie les alertes en tête-à-tête ou dans un groupe. Pour être joint, une personne doit d'abord devenir son": "The bot sends alerts one-to-one or in a group. To be reached, a person must first become its",
   "contact": "contact",
   "1. Inviter le bot depuis votre téléphone": "1. Invite the bot from your phone",
@@ -254,7 +251,7 @@
   "Code affiché sur son téléphone": "Code shown on their phone",
   "Valider": "Confirm",
   "Abandonner l'invitation de %s ?": "Drop the invitation of %s?",
-  "Refuser": "Decline",
+  "Refuser": "Reject",
   "Supprimer": "Delete",
   "Aucune invitation en cours.": "No pending invitation.",
   "Acceptation automatique des invitations : désactivée (SPEC § 10).": "Automatic acceptance of invitations: disabled (SPEC § 10).",
@@ -264,7 +261,7 @@
   "Aucun contact.": "No contacts.",
   "3. Discussion qui reçoit les alertes": "3. Discussion that receives alerts",
   "n° %d": "#%d",
-  "Choisir": "Choose",
+  "Choisir": "Select",
   "Aucune discussion.": "No discussions.",
   "Ensuite : « Tester Olvid » dans Réglages › Notifications.": "Next: \"Test Olvid\" in Settings › Notifications.",
   "attend votre acceptation": "waiting for your acceptance",
@@ -281,7 +278,6 @@
   "invitation supprimée": "invitation deleted",
   "code envoyé": "code sent",
   "invitation envoyée : l'accepter sur le téléphone, puis échanger les codes": "invitation sent: accept it on the phone, then exchange the codes",
-
   "Installer Olvid": "Install Olvid",
   "Le bot Olvid tourne dans son propre conteneur (le daemon officiel). mirador ne pilote jamais Docker (ce serait lui donner les droits root sur le serveur) : vous lancez le conteneur, l'assistant fait le reste.": "The Olvid bot runs in its own container (the official daemon). mirador never drives Docker (that would give it root rights on the server): you start the container, the wizard does the rest.",
   "Olvid est déjà activé. Refaire l'assistant crée une nouvelle clé client (l'identité du bot est reprise si elle porte le même nom).": "Olvid is already enabled. Running the wizard again creates a new client key (the bot identity is reused if it has the same name).",
@@ -306,7 +302,6 @@
   "bot « %s » prêt (identité %s) et Olvid activé : invitez-le maintenant depuis votre téléphone (étape 1 ci-dessous)": "bot \"%s\" ready (identity %s) and Olvid enabled: now invite it from your phone (step 1 below)",
   "créée": "created",
   "reprise": "reused",
-
   "Historique des envois": "Delivery history",
   "Quand": "When",
   "Type": "Type",
@@ -316,7 +311,6 @@
   "Secours": "Backup",
   "Voir": "View",
   "Aucun envoi.": "No deliveries.",
-
   "État des services": "Service status",
   "Services": "Services",
   "aujourd'hui": "today",
@@ -344,7 +338,6 @@
   "page de statut enregistrée": "status page saved",
   "nouvelle adresse : l'ancienne ne marche plus": "new address: the old one no longer works",
   "titre : 80 caractères au plus, sans < >": "title: 80 characters at most, without < >",
-
   "📋 mirador · semaine du %s au %s": "📋 mirador · week of %s to %s",
   "🔔 Aucune alerte": "🔔 No alerts",
   "alerte(s)": "alert(s)",
@@ -361,7 +354,6 @@
   "1ʳᵉ adresse": "top address",
   "jour du résumé : lundi à dimanche": "summary day: Monday to Sunday",
   "heure du résumé : HH:MM": "summary time: HH:MM",
-
   "En attente depuis le %s (tous les canaux étaient en panne)": "Queued since %s (all channels were down)",
   "Envoyé par le canal de secours %s (canal %s en panne)": "Sent by the backup channel %s (channel %s down)",
   "pas prise en charge à temps": "not acknowledged in time",
@@ -405,7 +397,6 @@
   "tous les canaux sont en panne": "all channels are down",
   "suspendu : les règles ne sont plus évaluées (stockage en panne ?)": "suspended: rules are no longer evaluated (storage down?)",
   "suspendu : %s": "suspended: %s",
-
   "depuis {{.Depuis}} ({{.Duree}})": "since {{.Depuis}} ({{.Duree}})",
   "{{.Nb}} résolue(s)": "{{.Nb}} resolved",
   "fin {{.Fin}} (durée {{.Duree}})": "ended {{.Fin}} (duration {{.Duree}})",
@@ -418,7 +409,6 @@
   "La mise à jour de l'agent a échoué sur pve1": "The agent update failed on pve1",
   "pc-accueil ne remonte plus": "pc-accueil no longer reports",
   "nas-bureau ne remonte plus": "nas-bureau no longer reports",
-
   "maintenance %d (%s)": "maintenance %d (%s)",
   "silence %d": "silence %d",
   "dépendance : %s en panne": "dependency: %s down",
@@ -428,7 +418,6 @@
   "1er": "1st",
   "dernier jour": "last day",
   "chaque %s à %s pendant %s": "every %s at %s for %s",
-
   "%d appareils au plus par compte : en retirer un d'abord": "%d devices at most per account: remove one first",
   "%s : l'adresse a changé, le saisir de nouveau (il n'est pas envoyé à une autre adresse)": "%s: the address changed, enter it again (it is never sent to another address)",
   "jeton Telegram": "Telegram token",

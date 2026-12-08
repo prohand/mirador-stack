@@ -68,7 +68,7 @@
   "Mettre en pause": "Pause",
   "Effacer ce déploiement terminé ?": "Clear this finished deployment?",
   "Arrêter le déploiement ? Les versions déjà assignées restent.": "Stop the deployment? Versions already assigned stay.",
-  "Effacer": "Delete",
+  "Effacer": "Clear",
   "Arrêter": "Stop",
   "Pour un grand parc : la version passe d'abord sur une machine d'essai, puis sur un groupe, puis sur un site, puis sur tout le parc ; chaque vague attend que la précédente soit saine (30 min sans échec) et un échec met tout en pause.": "For a large fleet: the version goes first to a test machine, then to a group, then to a site, then to the whole fleet; each wave waits until the previous one is healthy (30 min without failure) and a failure pauses everything.",
   "1 · Machine d'essai": "1 · Test machine",
