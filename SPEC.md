@@ -10005,7 +10005,7 @@ l'objectif de 5 % d'un cœur sur 1 h, hors interface (x %) ».
 - Test : `TestSanteTempsDeCalculSurUneHeure` (pointe de 15 min : « ok »,
   chiffre 7,0 % affiché ; hausse depuis 2 h : « à regarder »).
 
-## 158. Adresses IP (IPAM) pour remplacer phpIPAM — étape 1 : serveur, interface, sources déjà reçues (08/12, demande de l'utilisateur) **[Fait, à valider]**
+## 158. Adresses IP (IPAM) pour remplacer phpIPAM — étape 1 : serveur, interface, sources déjà reçues (08/12, demande de l'utilisateur) **[Validé le 08/12]**
 
 Demande : remplacer phpIPAM. Réponses de l'utilisateur :
 - **désactivable** ; **pas d'import** : tout est rempli tout seul, rien à
@@ -10141,7 +10141,7 @@ adresses, processeur du banc (Xeon 2,1 GHz) :
   voit tout, ne peut pas écrire ; désactivation : 404, notes gardées).
 - Rendu vérifié dans un navigateur (démo, ordinateur et téléphone).
 
-## 159. Interface en anglais et en français ; liens des pages en anglais (08/12, demande de l'utilisateur) **[Fait, à valider]**
+## 159. Interface en anglais et en français ; liens des pages en anglais (08/12, demande de l'utilisateur) **[Validé le 08/12]**
 
 Demande : « Il faut que l'application soit disponible en anglais et en
 français / Modifier les liens des pages par l'anglais ».
@@ -10258,7 +10258,7 @@ Mesuré avec `MESURE_LANGUE=1 go test -run TestMesureLangue
 - **Journaux** : restent en français, la détection CrowdSec n'est pas
   touchée.
 
-## 160. Machine supprimée encore dans le tableau « Serveurs Linux » (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 160. Machine supprimée encore dans le tableau « Serveurs Linux » (08/12, retour de l'utilisateur) **[Validé le 08/12]**
 
 Bug : une machine supprimée restait dans le tableau Linux (filtre
 « Machine », comptes « Machines » et « Muettes », courbes).
@@ -10305,7 +10305,7 @@ Bug : une machine supprimée restait dans le tableau Linux (filtre
   supprimée, avec et sans machine renommée), `TestMachinesParties`,
   `TestInterfaceDeBoutEnBout` (machine qui vient d'arriver visible).
 
-## 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Fait, à valider]**
+## 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Validé le 08/12]**
 
 La comparaison des alertes Mirador avec celles de vmalert (onglet
 « Comparaison vmalert », § 18) servait pendant la bascule. Elle n'a plus
@@ -10330,7 +10330,7 @@ d'usage : elle est retirée.
 - Tests : export sans partie `vmalert:`, import d'un ancien export avec
   cette partie (`TestInterfaceDeBoutEnBout`).
 
-## 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Validé le 08/12]**
 
 Retours : le bilan disait « Interface ouverte à toutes les adresses »
 alors que Pangolin filtre déjà ; la page Santé disait « aucune sonde
