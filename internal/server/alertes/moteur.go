@@ -172,6 +172,9 @@ type Moteur struct {
 	// machines : noms du parc, relus toutes les 10 s et à chaque
 	// changement (MachinesChangees). nil : inconnus, rien n'est trié.
 	machines map[string]bool
+	// partis : noms sortis du parc depuis le démarrage (machine supprimée
+	// ou renommée), pour que l'interface les cache tout de suite (§ 160).
+	partis map[string]bool
 }
 
 // Nouveau crée le moteur, charge les règles et les alertes en cours.
