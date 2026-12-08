@@ -23,9 +23,15 @@ func TestReglagesEnAnglais(t *testing.T) {
 		t.Fatalf("apparence : %q", h.Get("Location"))
 	}
 
+	// Le message de retour n'est montré qu'une fois : lu tout de suite
+	// (l'ordre de la table ci-dessous change d'un essai à l'autre).
+	if _, c, _ := b.get(cl, "/settings/interface"); !strings.Contains(c, ">Interface settings saved<") {
+		t.Error("message de retour pas en anglais")
+	}
+
 	pages := map[string]struct{ attendus, interdits []string }{
 		"/settings/interface": {
-			attendus:  []string{"<h1>Interface</h1>", "Time zone", "Default appearance", "Interface settings saved", "Français", "English", "Europe/Paris"},
+			attendus:  []string{"<h1>Interface</h1>", "Time zone", "Default appearance", "Français", "English", "Europe/Paris"},
 			interdits: []string{"Fuseau horaire", "Apparence par défaut", ">Enregistrer<", "Valeurs par défaut"},
 		},
 		"/security": {
