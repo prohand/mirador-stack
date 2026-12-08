@@ -827,5 +827,8 @@
   "… et %d au total ; les filtres de la page affinent la liste.": "… and %d in total; the page filters narrow the list.",
   "le service externe": "the external service",
   "heartbeat vers %s": "heartbeat to %s",
-  "le heartbeat vers %s n'est pas une sonde (Réglages › Notifications)": "the heartbeat to %s is not a probe (Settings › Notifications)"
+  "le heartbeat vers %s n'est pas une sonde (Réglages › Notifications)": "the heartbeat to %s is not a probe (Settings › Notifications)",
+  "étendues": "scopes",
+  "baux": "leases",
+  "clients": "clients"
 }

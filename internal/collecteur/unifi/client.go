@@ -328,6 +328,7 @@ type ClientUniFi struct {
 	Nom          string `json:"name"`
 	NomHote      string `json:"hostname"`
 	Mac          string `json:"mac"`
+	IP           string `json:"ip"` // adresse actuelle (IPAM, SPEC § 163)
 	Filaire      bool   `json:"is_wired"`
 	ESSID        string `json:"essid"`
 	APMac        string `json:"ap_mac"`
