@@ -52,6 +52,8 @@ type vueCollecte struct {
 	UniFiLibre bool
 	// NetFlow : carte « NetFlow » (bande passante par adresse, SPEC § 146).
 	NetFlow vueNetFlow
+	// Leazone : carte « Leazone (DHCP) » (étendues et baux, SPEC § 163).
+	Leazone vueLeazone
 	// Pour refaire le détail du syslog dans une autre langue (enLangue).
 	syslogEcoute  string
 	syslogRegle   bool
@@ -180,6 +182,7 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 	}
 
 	v.NetFlow = c.netflowDe(ctx, col, cfgCol, t)
+	v.Leazone = c.leazoneDe(ctx, col, cfgCol, t)
 
 	// UniFi : état du contrôleur.
 	if n.UniFi != nil {
@@ -353,6 +356,7 @@ func (v vueCollecte) enLangue(l i18n.Langue) vueCollecte {
 		}
 	}
 	v.NetFlow.Etat, v.NetFlow.Detail = tr(v.NetFlow.Etat), tr(v.NetFlow.Detail)
+	cel(&v.Leazone.Etat)
 	return v
 }
 

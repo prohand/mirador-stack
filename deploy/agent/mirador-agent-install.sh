@@ -480,7 +480,10 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RemoveIPC=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK : lecture des voisins IPv6 (NDP) pour l'IPAM (SPEC § 163).
+# Sans droit CAP_NET_ADMIN (CapabilityBoundingSet vide), netlink ne sert
+# qu'à lire : aucune route, adresse ni règle ne peut être changée.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 SystemCallArchitectures=native
 # Liste blanche des appels système ; un appel refusé renvoie une erreur au lieu
 # de tuer le processus. (@resources n'est pas interdit : Go appelle setrlimit

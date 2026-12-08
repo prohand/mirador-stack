@@ -9,7 +9,21 @@
 <h3>{{t "Sources"}}</h3>
 <label class="case"><input type="checkbox" name="agents" value="1" {{if $d.Agents}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "Agents : adresses, préfixes et MAC des interfaces (sous-réseaux trouvés à partir d'elles)"}}</span></label>
 <label class="case"><input type="checkbox" name="unifi" value="1" {{if $d.UniFi}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "UniFi : bornes, switchs et passerelles (IP, MAC, nom), si un contrôleur est déclaré sur un collecteur"}}</span></label>
-<p class="aide"><small class="aide">{{t "À venir (étape suivante) : voisins vus par les agents et les collecteurs (table ARP, sans envoyer de trafic), clients et réseaux UniFi (VLAN, plage DHCP), MAC des VM Proxmox, scan ping en option."}}</small></p>
+<input type="hidden" name="etape2" value="1">
+<label class="case"><input type="checkbox" name="leazone" value="1" {{if $d.Leazone}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "Leazone (DHCP) : étendues (nom, VLAN, plage) et baux (IP, MAC, nom), si Leazone est déclaré sur un collecteur"}}</span></label>
+<label class="case"><input type="checkbox" name="voisins" value="1" {{if $d.Voisins}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "Voisins : tables ARP / NDP lues par les agents et les collecteurs, sans envoyer de trafic (appareils sans agent du même réseau)"}}</span></label>
+{{if $d.Machines}}<details class="ipam-choix"><summary>{{tf "Machines qui lisent leurs voisins : %d sur %d" $d.MachinesCochees (len $d.Machines)}}</summary>
+<div class="ipam-cases">{{range $d.Machines}}<label class="case"><input type="checkbox" name="voisins_machine" value="{{.Valeur}}" {{if .Coche}}checked{{end}} {{if not $.Admin}}disabled{{end}}> <span>{{.Nom}}</span></label>{{end}}</div>
+<p class="aide"><small class="aide">{{t "Décocher une machine : elle ne lit plus ses voisins (ex. un VPS, qui ne voit que la passerelle de l'hébergeur). Une machine ajoutée plus tard les lit."}}</small></p></details>{{end}}
+<h3>{{t "Scan ping"}}</h3>
+<label class="case"><input type="checkbox" name="ping" value="1" {{if $d.Ping}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span><strong>{{t "Scanner les sous-réseaux cochés depuis les collecteurs"}}</strong> — {{t "un ping par adresse (16 à la fois), trouve les appareils qui ne parlent pas d'eux-mêmes. Coupé par défaut."}}</span></label>
+<div class="cons-champs haut"><label>{{t "Toutes les"}} <input type="number" name="ping_heures" value="{{$d.PingHeures}}" min="1" max="24" required {{if not .Admin}}readonly{{end}}><small class="aide">{{t "heures (1 à 24)"}}</small></label></div>
+{{if $d.ReseauxPing}}<details class="ipam-choix"{{if $d.Ping}} open{{end}}><summary>{{tf "Sous-réseaux scannés : %d sur %d" $d.ReseauxPingCoches (len $d.ReseauxPing)}}</summary>
+<div class="ipam-cases">{{range $d.ReseauxPing}}<label class="case"><input type="checkbox" name="ping_reseau" value="{{.Valeur}}" {{if .Coche}}checked{{end}} {{if not $.Admin}}disabled{{end}}> <span><code>{{.Valeur}}</code> <small class="doux">{{.Nom}}</small></span></label>{{end}}</div></details>
+{{else}}<p class="aide"><small class="aide">{{t "Aucun sous-réseau IPv4 connu pour l'instant (de /20 à /30)."}}</small></p>{{end}}
+<p class="aide"><small class="aide">{{t "Fait par le collecteur du même site que le sous-réseau, 4 096 adresses au plus en tout, IPv4 seulement. Refusé si le collecteur a « MIRADOR_SONDES=non »."}}</small></p>
+<h3>{{t "Alerte"}}</h3>
+<label class="case"><input type="checkbox" name="alerte_inconnu" value="1" {{if $d.AlerteInconnu}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span><strong>{{t "Prévenir d'un appareil inconnu"}}</strong> — {{t "ni machine du parc, ni nom connu, présent depuis 10 minutes : un message par appareil, sur le canal habituel. Les appareils déjà inconnus à l'activation ne sont pas signalés. Une note sur l'adresse le rend connu."}}</span></label>
 <h3>{{t "Règles"}}</h3>
 <div class="cons-champs haut">
 <label>{{t "Adresse libre si pas vue depuis"}} <input type="number" name="libre_jours" value="{{$d.LibreJours}}" min="1" max="365" required {{if not .Admin}}readonly{{end}}><small class="aide">{{t "jours (1 à 365)"}}</small></label>

@@ -31,8 +31,8 @@ type Adresse struct {
 	Libre    bool // pas vue depuis LibreJours
 }
 
-// Inconnue : ni machine du parc, ni nom.
-func (a Adresse) Inconnue() bool { return a.Machine == "" && a.Nom == "" }
+// Inconnue : ni machine du parc, ni nom, ni note (une note la rend connue).
+func (a Adresse) Inconnue() bool { return a.Machine == "" && a.Nom == "" && a.Note == "" }
 
 // Reseau : un sous-réseau et son occupation.
 type Reseau struct {
@@ -42,10 +42,13 @@ type Reseau struct {
 	Note      string
 	Site      string
 	Derniere  time.Time
-	Taille    int // adresses utilisables (-1 : IPv6)
-	Utilisees int // vues depuis moins de LibreJours
-	Pct       int
-	Plein     bool
+	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
+	VLAN               int
+	DHCPDebut, DHCPFin string
+	Taille             int // adresses utilisables (-1 : IPv6)
+	Utilisees          int // vues depuis moins de LibreJours
+	Pct                int
+	Plein              bool
 	// PremieresLibres : « 192.168.10.63 à .99 » (IPv4 seulement).
 	PremieresLibres     string
 	Inconnues, Conflits int
@@ -62,6 +65,10 @@ type Resume struct {
 // l'autre = conflit (une adresse qui passe d'un appareil à l'autre une fois
 // n'en est pas un, mais deux MAC actives en même temps, si).
 const conflitDelai = time.Hour
+
+// ensemble : deux adresses vues à moins de ce délai l'une de l'autre sont
+// vues « en même temps » (un tour de relevé et sa fenêtre de 15 min).
+const ensemble = 20 * time.Minute
 
 // lireAdresses : adresses entre deux bornes (16 octets), triées.
 func lireAdresses(ctx context.Context, db *sql.DB, debut, fin []byte, reg Reglages, t time.Time) ([]Adresse, error) {
@@ -181,7 +188,7 @@ func (d *Donnees) Sites() []string {
 
 // lireReseaux : sous-réseaux en base, avec leur note.
 func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
-	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, COALESCE(n.note, '')
+	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, COALESCE(n.note, '')
 		FROM ipam_reseaux r LEFT JOIN ipam_notes n ON n.cle = 'r:' || r.prefixe`)
 	if err != nil {
 		return nil, err
@@ -192,7 +199,7 @@ func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
 		var r Reseau
 		var p string
 		var d int64
-		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.Note); err != nil {
+		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Note); err != nil {
 			return nil, err
 		}
 		pr, err := netip.ParsePrefix(p)
@@ -324,11 +331,22 @@ func LireDetail(ctx context.Context, db *sql.DB, reg Reglages, p netip.Prefix, t
 	return Detail{}, ErrInconnu
 }
 
-// HorsReseau : adresses qui ne sont dans aucun sous-réseau connu (VPS,
-// appareils UniFi d'un réseau sans agent, agents pas encore à jour).
-func (d *Donnees) HorsReseau() []Adresse {
+// HorsReseau : adresses PRIVÉES qui ne sont dans aucun sous-réseau connu
+// (appareils d'un réseau sans agent, agents pas encore à jour). Les
+// adresses publiques (VPS, hébergeurs) sont à part : Publiques (retour du
+// 08/12 : elles n'ont pas à être « hors réseau »).
+func (d *Donnees) HorsReseau() []Adresse { return d.horsReseau(false) }
+
+// Publiques : adresses publiques qui ne sont dans aucun sous-réseau connu
+// (adresse d'un VPS chez son hébergeur, IPv6 publique isolée).
+func (d *Donnees) Publiques() []Adresse { return d.horsReseau(true) }
+
+func (d *Donnees) horsReseau(publiques bool) []Adresse {
 	var out []Adresse
 	for _, a := range d.adresses {
+		if privee(a.IP) == publiques {
+			continue
+		}
 		dedans := false
 		for _, r := range d.reseaux {
 			if r.Prefixe.Contains(a.IP) {
@@ -410,7 +428,11 @@ func (d *Donnees) ARegarder() []Signal {
 		}
 	}
 	// Même MAC, plusieurs adresses du même genre (IPv4 / IPv6) vues dans
-	// les 7 jours : l'appareil a changé d'adresse.
+	// les 7 jours : l'appareil a changé d'adresse, mais seulement si
+	// l'ancienne n'était plus vue quand la nouvelle est apparue. Deux
+	// adresses vues en même temps (interfaces VLAN d'une même carte, qui
+	// partagent sa MAC : retour du 08/12, serveurs DHCP sur deux VLAN) ne
+	// sont pas un changement.
 	type mv struct {
 		mac string
 		v4  bool
@@ -429,6 +451,11 @@ func (d *Donnees) ARegarder() []Signal {
 		}
 		sort.Slice(l, func(i, j int) bool { return l[i].Derniere.Before(l[j].Derniere) })
 		avant, apres := l[len(l)-2], l[len(l)-1]
+		// Changement : l'ancienne n'est plus vue, et les deux n'ont été vues
+		// ensemble qu'un court moment (le temps de la fenêtre de relevé).
+		if t.Sub(avant.Derniere) <= ensemble || avant.Derniere.After(apres.Premiere.Add(ensemble)) {
+			continue // vues en même temps : deux adresses, pas un changement
+		}
 		nom := apres.Machine
 		if nom == "" {
 			nom = apres.Nom

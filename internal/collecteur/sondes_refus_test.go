@@ -81,3 +81,19 @@ func TestVetoSondes(t *testing.T) {
 		t.Fatal("témoin : aucune sonde faite sans le veto")
 	}
 }
+
+// Scan ping de l'IPAM (SPEC § 163) : refusé par le même veto
+// (MIRADOR_SONDES=non). Rien d'autre à faire : TournerReleves rend la main
+// tout de suite, sans attendre la fin de ctx (aucune tâche lancée).
+func TestVetoScanPing(t *testing.T) {
+	cfg := config.DefautCollecteur()
+	cfg.SondesActives = false
+	cfg.Collecteur = config.Collecteur{PingIPAM: &config.PingIPAM{Reseaux: []string{"192.168.77.0/24"}}}
+	ctx, fin := context.WithTimeout(context.Background(), 10*time.Second)
+	defer fin()
+	debut := time.Now()
+	TournerReleves(ctx, cfg, func(*metrics.Batch) { t.Error("lot envoyé malgré le veto") }, nil, &Declencheurs{})
+	if d := time.Since(debut); d > 2*time.Second {
+		t.Fatalf("scan ping lancé malgré le veto (%s)", d)
+	}
+}

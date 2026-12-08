@@ -113,7 +113,7 @@ func TestIpamInterface(t *testing.T) {
 		t.Fatalf("activé : %d", code)
 	}
 	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/ipam"`, "192.168.10.0/24", "eth0 de pve1",
-		"1 conflit", "dans aucun sous-réseau connu", `href="/ipam/subnet?p=autres"`} {
+		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=publiques"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
@@ -141,8 +141,13 @@ func TestIpamInterface(t *testing.T) {
 	if _, c, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24&f=libres"); !strings.Contains(c, "192.168.10.2") {
 		t.Error("filtre libres : 192.168.10.2 absente")
 	}
-	if _, c, _ := b.get(cl, "/ipam/subnet?p=autres"); !strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "vps1") {
-		t.Error("hors sous-réseau : 203.0.113.5 absente")
+	// Adresse publique d'un VPS : bloc « Adresses publiques » (retour du
+	// 08/12), pas « hors sous-réseau ».
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=publiques"); !strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "vps1") {
+		t.Error("adresses publiques : 203.0.113.5 absente")
+	}
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=autres"); strings.Contains(c, "203.0.113.5") {
+		t.Error("adresse publique listée hors sous-réseau")
 	}
 	if code, _, _ := b.get(cl, "/ipam/subnet?p=10.99.0.0/16"); code == http.StatusOK {
 		t.Error("sous-réseau inconnu servi")

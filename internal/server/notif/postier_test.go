@@ -488,3 +488,45 @@ func TestPrevenir(t *testing.T) {
 		}
 	}
 }
+
+// Avertissement de l'IPAM (appareil inconnu, SPEC § 163) : envoyé en mode
+// actif avec la gravité « warning », noté seulement en mode ombre ;
+// langue des messages lue dans les réglages.
+func TestSignaler(t *testing.T) {
+	ctx := context.Background()
+	for _, mode := range []string{Actif, Ombre} {
+		db := baseTest(t)
+		r := ReglagesDefaut()
+		r.Mode, r.Langue = mode, "en"
+		r.Canaux.Telegram = &Telegram{Actif: true, Jeton: jetonTest, Chat: "-1001234"}
+		if err := EcrireReglages(ctx, db, r, cleTest, "test", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		tg := &canalSimule{nom: NomTelegram}
+		p, err := NouveauPostier(ctx, OptionsPostier{DB: db, Cle: cleTest, DerniereEvaluationOK: time.Now,
+			Fabrique: func(*Canaux, []byte) (map[string]Canal, error) {
+				return map[string]Canal{NomTelegram: tg}, nil
+			}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Langue(ctx) != "en" {
+			t.Errorf("langue des messages : %q", p.Langue(ctx))
+		}
+		if !p.Signaler(ctx, "ipam-inconnu", "appareil inconnu 192.168.10.77") {
+			t.Errorf("mode %s : rien envoyé", mode)
+		}
+		recus := tg.vider()
+		var notes int
+		_ = db.QueryRow(`SELECT COUNT(*) FROM envois WHERE type = 'ipam' AND gravite = 'warning'`).Scan(&notes)
+		if mode == Actif && (len(recus) != 1 || !contient(recus, "192.168.10.77")) {
+			t.Errorf("mode actif : %d message(s) %v", len(recus), recus)
+		}
+		if mode == Ombre && len(recus) != 0 {
+			t.Errorf("mode ombre : message parti %v", recus)
+		}
+		if notes != 1 {
+			t.Errorf("mode %s : %d ligne(s) dans l'historique, 1 attendue", mode, notes)
+		}
+	}
+}

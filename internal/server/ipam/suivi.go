@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/charge"
 )
@@ -36,6 +37,11 @@ type Suivi struct {
 	DB      *sql.DB
 	Lecteur Lecteur
 	Journal *slog.Logger
+	// Signaler : envoie l'alerte « appareil inconnu » (canal habituel,
+	// gravité avertissement) ; nil : pas d'alerte. Langue : langue des
+	// messages (Réglages › Interface).
+	Signaler func(ctx context.Context, groupe, texte string) bool
+	Langue   func(ctx context.Context) i18n.Langue
 }
 
 // Boucle : un tour toutes les 5 minutes jusqu'à l'arrêt (le premier une
@@ -65,6 +71,10 @@ type Etat struct {
 	Agents   int    `json:"agents"`   // machines qui ont envoyé des adresses
 	AvecMAC  int    `json:"avec_mac"` // dont avec préfixe et MAC (agent à jour)
 	UniFi    int    `json:"unifi"`    // appareils UniFi
+	Voisins  int    `json:"voisins"`  // voisins ARP / NDP (étape 2)
+	Etendues int    `json:"etendues"` // étendues Leazone
+	Baux     int    `json:"baux"`     // baux Leazone
+	Ping     int    `json:"ping"`     // adresses qui répondent au ping
 	Erreur   string `json:"erreur,omitempty"`
 	Plafond  bool   `json:"plafond,omitempty"` // limite d'adresses atteinte
 	Adresses int    `json:"adresses"`
@@ -114,6 +124,28 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 			erreurs = append(erreurs, "UniFi : "+err.Error())
 		}
 	}
+	if reg.Voisins {
+		v, err := s.lireVoisins(ctx, t)
+		vues, etat.Voisins = append(vues, v...), len(v)
+		if err != nil {
+			erreurs = append(erreurs, "voisins : "+err.Error())
+		}
+	}
+	var etendues []reseauTrouve
+	if reg.Leazone {
+		v, e, err := s.lireLeazone(ctx, t)
+		vues, etendues, etat.Baux, etat.Etendues = append(vues, v...), e, len(v), len(e)
+		if err != nil {
+			erreurs = append(erreurs, "Leazone : "+err.Error())
+		}
+	}
+	if reg.Ping {
+		v, err := s.lirePing(ctx, t, reg.PingHeures)
+		vues, etat.Ping = append(vues, v...), len(v)
+		if err != nil {
+			erreurs = append(erreurs, "ping : "+err.Error())
+		}
+	}
 	etat.Erreur = strings.Join(erreurs, " ; ")
 	var n int
 	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM machines`).Scan(&n); err != nil {
@@ -124,7 +156,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM ipam_adresses), (SELECT COUNT(*) FROM ipam_reseaux)`).Scan(&deja, &dejaR); err != nil {
 		return err
 	}
-	reseaux := reseauxDe(vues)
+	reseaux := avecEtendues(reseauxDe(vues), etendues)
+	connus, err := prefixesConnus(ctx, s.DB, reseaux)
+	if err != nil {
+		return err
+	}
+	vues = trierVues(vues, connus)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -133,6 +170,19 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	ts := t.Unix()
 	for _, v := range vues {
 		o := octets(v.ip)
+		// Sans MAC (scan ping, agent ancien) : l'adresse déjà connue avec
+		// une MAC (la plus récente) est marquée vue, sans ligne de plus.
+		if v.mac == "" {
+			res, err := tx.ExecContext(ctx, `UPDATE ipam_adresses SET derniere = ?, sources = sources | ?
+				WHERE octets = ? AND mac = (SELECT mac FROM ipam_adresses WHERE octets = ? AND mac != '' ORDER BY derniere DESC LIMIT 1)`,
+				t.Unix(), v.source, o, o)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n > 0 {
+				continue
+			}
+		}
 		// Existe déjà (mise à jour) ou place libre (ajout) ?
 		var existe int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_adresses WHERE octets = ? AND mac = ?`, o, v.mac).Scan(&existe); err != nil {
@@ -172,9 +222,20 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 			etat.Plafond = true
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_reseaux(prefixe, debut, fin, nom, site, premiere, derniere) VALUES (?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT(prefixe) DO UPDATE SET nom = excluded.nom, site = excluded.site, derniere = excluded.derniere`,
-			r.p.String(), d, f, r.nom, r.site, ts, ts); err != nil {
+		// Étendue Leazone : nom, VLAN et plage DHCP la remplacent. Sous-réseau
+		// déjà nommé par une étendue mais pas lue ce tour-ci (Leazone
+		// injoignable) : nom, VLAN et plage gardés.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_reseaux(prefixe, debut, fin, nom, site, vlan, dhcp_debut, dhcp_fin, premiere, derniere)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(prefixe) DO UPDATE SET
+				nom = CASE WHEN ? OR ipam_reseaux.dhcp_debut = '' THEN excluded.nom ELSE ipam_reseaux.nom END,
+				vlan = CASE WHEN ? THEN excluded.vlan ELSE ipam_reseaux.vlan END,
+				dhcp_debut = CASE WHEN ? THEN excluded.dhcp_debut ELSE ipam_reseaux.dhcp_debut END,
+				dhcp_fin = CASE WHEN ? THEN excluded.dhcp_fin ELSE ipam_reseaux.dhcp_fin END,
+				site = CASE WHEN excluded.site != '' THEN excluded.site ELSE ipam_reseaux.site END,
+				derniere = excluded.derniere`,
+			r.p.String(), d, f, r.nom, r.site, r.vlan, r.dhcpDebut, r.dhcpFin, ts, ts,
+			r.etendue, r.etendue, r.etendue, r.etendue); err != nil {
 			return err
 		}
 		dejaR += 1 - existe
@@ -190,12 +251,25 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_adresses`).Scan(&etat.Adresses); err != nil {
 		return err
 	}
+	var inconnus []inconnu
+	if reg.AlerteInconnu && s.Signaler != nil {
+		if inconnus, err = nouveauxInconnus(ctx, tx, t); err != nil {
+			return err
+		}
+	}
 	b, _ := json.Marshal(etat)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleEtat, string(b), ts); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	// Après Commit : l'envoi peut prendre du temps (base libérée).
+	if len(inconnus) > 0 {
+		s.alerter(ctx, inconnus)
+	}
+	return nil
 }
 
 // lire : requête instantanée.
@@ -272,10 +346,14 @@ func borne(s string, n int) string {
 	return string(r)
 }
 
-// reseauTrouve : un sous-réseau tiré des adresses des agents.
+// reseauTrouve : un sous-réseau tiré des adresses des agents, ou une
+// étendue DHCP de Leazone (etendue vrai : nom, VLAN et plage).
 type reseauTrouve struct {
-	p         netip.Prefix
-	nom, site string
+	p                  netip.Prefix
+	nom, site          string
+	vlan               int
+	dhcpDebut, dhcpFin string
+	etendue            bool
 }
 
 // reseauxDe : sous-réseaux des adresses des agents (avec préfixe). Privé :

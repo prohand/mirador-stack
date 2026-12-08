@@ -9960,7 +9960,7 @@ machine supprimée et pour l'ancien nom d'une machine renommée.
   défaut, puis la fermeture après mise à jour), `TestMachinesIllisiblesRienFerme`,
   `TestMachinesSansInstanceGardee`, `TestNomsMachinesPourLesAlertes`.
 
-## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto ; objectif jugé sur 1 h (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto ; objectif jugé sur 1 h (08/12, retour de l'utilisateur) **[Validé le 08/12]**
 
 Constat : carte « Temps de calcul » à 6,3 % (6,0 % hors interface,
 objectif 5 %), dont 2,7 % pour le ramasse-miettes.
@@ -10005,7 +10005,7 @@ l'objectif de 5 % d'un cœur sur 1 h, hors interface (x %) ».
 - Test : `TestSanteTempsDeCalculSurUneHeure` (pointe de 15 min : « ok »,
   chiffre 7,0 % affiché ; hausse depuis 2 h : « à regarder »).
 
-## 158. Adresses IP (IPAM) pour remplacer phpIPAM — étape 1 : serveur, interface, sources déjà reçues (08/12, demande de l'utilisateur) **[Fait, à valider]**
+## 158. Adresses IP (IPAM) pour remplacer phpIPAM — étape 1 : serveur, interface, sources déjà reçues (08/12, demande de l'utilisateur) **[Validé le 08/12]**
 
 Demande : remplacer phpIPAM. Réponses de l'utilisateur :
 - **désactivable** ; **pas d'import** : tout est rempli tout seul, rien à
@@ -10141,7 +10141,7 @@ adresses, processeur du banc (Xeon 2,1 GHz) :
   voit tout, ne peut pas écrire ; désactivation : 404, notes gardées).
 - Rendu vérifié dans un navigateur (démo, ordinateur et téléphone).
 
-## 159. Interface en anglais et en français ; liens des pages en anglais (08/12, demande de l'utilisateur) **[Fait, à valider]**
+## 159. Interface en anglais et en français ; liens des pages en anglais (08/12, demande de l'utilisateur) **[Validé le 08/12]**
 
 Demande : « Il faut que l'application soit disponible en anglais et en
 français / Modifier les liens des pages par l'anglais ».
@@ -10258,7 +10258,7 @@ Mesuré avec `MESURE_LANGUE=1 go test -run TestMesureLangue
 - **Journaux** : restent en français, la détection CrowdSec n'est pas
   touchée.
 
-## 160. Machine supprimée encore dans le tableau « Serveurs Linux » (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 160. Machine supprimée encore dans le tableau « Serveurs Linux » (08/12, retour de l'utilisateur) **[Validé le 08/12]**
 
 Bug : une machine supprimée restait dans le tableau Linux (filtre
 « Machine », comptes « Machines » et « Muettes », courbes).
@@ -10305,7 +10305,7 @@ Bug : une machine supprimée restait dans le tableau Linux (filtre
   supprimée, avec et sans machine renommée), `TestMachinesParties`,
   `TestInterfaceDeBoutEnBout` (machine qui vient d'arriver visible).
 
-## 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Fait, à valider]**
+## 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Validé le 08/12]**
 
 La comparaison des alertes Mirador avec celles de vmalert (onglet
 « Comparaison vmalert », § 18) servait pendant la bascule. Elle n'a plus
@@ -10330,7 +10330,7 @@ d'usage : elle est retirée.
 - Tests : export sans partie `vmalert:`, import d'un ancien export avec
   cette partie (`TestInterfaceDeBoutEnBout`).
 
-## 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Validé le 08/12]**
 
 Retours : le bilan disait « Interface ouverte à toutes les adresses »
 alors que Pangolin filtre déjà ; la page Santé disait « aucune sonde
@@ -10364,3 +10364,144 @@ depuis le VPS » alors que HetrixTools reçoit le heartbeat de Mirador.
   - fuite de l'adresse du heartbeat : seul le nom du site est affiché,
     jamais le chemin (test).
 - Tests : `TestBilanFiltreProxy`, `TestSanteBattement`.
+
+## 163. IPAM étape 2 : voisins, Leazone (DHCP), scan ping, alerte « appareil inconnu » (08/12, demande de l'utilisateur) **[À valider]**
+
+Suite du § 158 (étape 1 validée le 08/12). Réponses de l'utilisateur :
+1. voisins ARP / NDP : oui, sur toutes les machines par défaut, **avec
+   le choix des machines** ;
+2. UniFi (clients, réseaux) : pas encore configuré : plus tard ;
+3. DHCP : cluster **Leazone** (`github.com/prohand/leazone`, projet de
+   l'utilisateur) sur dhcp1 et dhcp2 : source des étendues (nom,
+   VLAN, plage DHCP, exclusions) et des baux (IP, MAC, nom d'hôte) ;
+4. scan ping : oui (coupé par défaut) ;
+5. alerte « appareil inconnu » : oui (coupée par défaut).
+
+### Contrat entre agent, collecteur et serveur
+
+**Voisins (agents et collecteurs)**
+- Clé de configuration `ipam_voisins` (booléen), posée par le serveur
+  quand l'IPAM est actif, la source « voisins » cochée et la machine non
+  exclue (Réglages › IPAM, liste des machines) ; jamais saisie à la main.
+  Envoyée seulement aux agents qui annoncent la capacité `ipam_voisins`.
+- Lecture locale, sans envoyer de trafic : `/proc/net/arp` (IPv4) et la
+  table des voisins du noyau par netlink (`RTM_GETNEIGH`, IPv6 et IPv4).
+  Gardés : états joignable, périmé, en vérification, permanent ; MAC
+  valide (ni nulle ni diffusion) ; ni boucle locale, ni multidiffusion, ni
+  lien local IPv6. Au plus 4 096 voisins par machine.
+- Série `mirador_voisin_info{adresse, mac, interface}` = 1, au rythme des
+  adresses (5 min).
+
+**Leazone (collecteur)**
+- Équipement rattaché au collecteur (comme UniFi), clé `leazone` du
+  réglage `collecteur` : `machine`, `adresse` (https du LAN, contrôle
+  LAN), `jeton` (jeton d'API Leazone, rôle « readonly » conseillé ;
+  chiffré sur le serveur, déchiffré à l'envoi), `empreinte` (SHA-256 du
+  certificat fait maison, facultatif), `intervalle` (1 à 30 min, défaut
+  5 min).
+- Lecture seule : `GET /api/v1/dhcp/scopes` et `GET /api/v1/dhcp/leases`
+  (`Authorization: Bearer`), pas de proxy, pas de redirection, réponse
+  limitée en taille.
+- Séries sous `instance` = l'équipement :
+  `mirador_dhcp_etendue_info{reseau, nom, vlan, debut, fin}` = 1,
+  `mirador_dhcp_bail_info{adresse, mac, nom, etendue, vlan, reserve}` = 1
+  (baux « bound » ou réservés, lus dans `/dhcp/leases` : une réservation
+  sans bail actif n'y est pas ; `etendue` = réseau de l'étendue, ex.
+  `192.168.20.0/24`, pour la joindre ; `reserve` = `true` / `false` ;
+  nom coupé à 64 caractères),
+  `up{job="leazone"}`.
+
+**Scan ping (collecteur)**
+- Clé `ipam_ping` du réglage `collecteur`, posée par le serveur (jamais
+  saisie) : `reseaux` (IPv4 de /20 à /30, au plus 4 096 adresses en tout),
+  `intervalle` (1 h à 24 h, défaut 1 h). Sous-réseaux cochés dans
+  Réglages › IPAM ; envoyés aux collecteurs du même site (tous si le
+  sous-réseau n'a pas de site).
+- Ping sans droits (socket « ping », comme les sondes), 16 en même temps,
+  1 s d'attente, refusé si `MIRADOR_SONDES=non` chez le collecteur.
+- Série `mirador_ipam_ping_vu{adresse}` = 1 pour les adresses qui
+  répondent, sous `instance` = le collecteur. Effet de bord voulu : les
+  MAC des répondants entrent dans la table ARP du collecteur (voisins).
+
+**Serveur (IPAM)**
+- Nouvelles sources cochables : voisins, Leazone, ping.
+- Étendues Leazone : nom et VLAN du sous-réseau, plage DHCP affichés
+  sur sa page (les exclusions ne sont pas envoyées : pas affichées) ; un
+  sous-réseau d'étendue est gardé même sans agent dedans.
+- Adresse « inconnue » : ni machine du parc, ni nom (bail, UniFi, note).
+- Alerte « appareil inconnu » (coupée par défaut) : une notification par
+  adresse et MAC, après 10 min de présence, sur le canal habituel ; plus
+  rien pour cette adresse tant qu'elle reste connue de l'IPAM.
+
+### Ce qui a été fait (détails)
+
+- **Voisins** : interfaces de conteneurs et de VM locales écartées par le
+  serveur dès la requête (`docker*`, `br-*`, `veth*`, `cni*`, `virbr*`,
+  `lxcbr*`, `podman*`, `cali*`, `flannel*`) : leurs voisins sont des
+  conteneurs de la machine, pas des appareils du réseau. Lien local IPv4
+  (169.254/16) écarté aussi. Seules les adresses privées ou dans un
+  sous-réseau connu sont gardées (un VPS ne remplit pas l'IPAM avec la
+  passerelle de son hébergeur).
+- **Leazone** :
+  - carte « Leazone (DHCP) » dans l'onglet Collecte du collecteur, comme
+    UniFi ; code 2FA demandé ; jeton jamais réaffiché ni journalisé,
+    masqué dans l'audit ; forme vérifiée (`lz_…_…`) ;
+  - réponse de 8 Mio au plus, 500 étendues, 10 000 baux ; bail écarté si
+    adresse ou MAC invalide, MAC nulle ou de diffusion, ou deuxième bail
+    sur la même adresse ;
+  - capacités `leazone` et `ipam_ping` annoncées par le collecteur : la
+    carte refuse un collecteur qui ne les annonce pas, et le serveur retire
+    ces clés pour un collecteur plus ancien (il refuserait sinon toute sa
+    configuration, comme pour le NetFlow, § 146).
+- **Scan ping** : adresses de réseau et de diffusion sautées ; refusés :
+  boucle locale, lien local, multidiffusion, 0/8, 240/4. Série sous
+  `job="ipam_ping"`. Une socket par ping en cours, rien de gardé entre
+  deux scans.
+- **Signal « changé »** (correctif du 08/12, avant l'étape 2) : deux
+  adresses de VLAN de la même carte (même MAC) vues ensemble ne sont plus
+  un changement d'adresse ; adresses publiques montrées à part des
+  adresses privées hors sous-réseau.
+- **Alerte** : `Postier.Signaler` (gravité « avertissement », mode ombre
+  respecté) ; au plus 10 appareils nommés par message ; une adresse
+  marquée `alerte_le` n'est plus signalée ; les appareils déjà inconnus
+  au moment où l'alerte est cochée sont marqués sans message.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Jeton Leazone volé | Chiffré en base (même clé que les secrets SNMP / UniFi), en clair seulement dans la réponse au collecteur ; rôle « readonly » conseillé ; jamais dans une page, un journal ou l'audit |
+| Faux serveur Leazone (homme du milieu) | HTTPS, empreinte SHA-256 du certificat si fait maison ; pas de proxy ni de redirection ; réponse bornée en taille et en nombre |
+| Données Leazone piégées (noms, étiquettes) | Textes nettoyés et coupés à 64 caractères ; adresses et MAC vérifiées ; affichées échappées (gabarits) |
+| Scan ping vers l'extérieur ou trop large | Sous-réseaux choisis par un administrateur parmi ceux connus, /20 à /30, 4 096 adresses au plus ; veto local `MIRADOR_SONDES=non` ; ping sans droits (pas de root) |
+| Voisins : fuite d'informations | Lus localement, envoyés au seul serveur comme les autres mesures ; adresses publiques hors sous-réseau ignorées ; une machine peut être exclue |
+| Faux voisins / baux pour polluer l'IPAM | Il faut déjà être un agent approuvé (jeton) ; limite de 4 096 voisins par machine et limite d'adresses gardées de l'IPAM (§ 158) |
+| Tempête d'alertes | Une seule par adresse et MAC, 10 appareils au plus par message, coupée par défaut |
+| Exécution à distance | Aucune : clés de configuration booléennes ou listes de réseaux vérifiées ; l'agent n'ouvre aucun port |
+
+### Coût mesuré
+
+| Partie | Mesure | Rythme |
+|---|---|---|
+| Agent / collecteur : voisins | ≈ 1 ms et ≈ 600 Ko passagers pour 1 000 voisins | toutes les 5 min |
+| Collecteur : Leazone | 2,2 ms, 477 Ko passagers (500 baux + 30 étendues, JSON → séries) + 2 requêtes HTTPS | 5 min par défaut |
+| Collecteur : scan ping | 4 096 adresses au plus, 16 à la fois, 1 s d'attente : 4 min 20 s au pire (calcul, pas mesuré sur un vrai réseau) | 1 h par défaut |
+| Serveur : relevé IPAM | 2 200 adresses + 1 000 voisins + 600 baux + 500 ping : 280 ms et 11,5 Mo passagers (160 ms et 6,4 Mo sans l'étape 2) | toutes les 5 min (≈ 0,1 % d'un cœur) |
+
+Aucune mémoire gardée en plus entre deux relevés (ni sur l'agent, ni sur le
+collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
+
+### `AF_NETLINK` dans le service systemd (accord du 08/12)
+
+- Ajouté à `RestrictAddressFamilies` de `mirador-agent` et de
+  `mirador-collector` (scripts d'installation) : lecture des voisins IPv6
+  (NDP). Sans lui, seul `/proc/net/arp` (IPv4) est lu, sans erreur.
+- Risque : faible. `CapabilityBoundingSet` reste vide : sans
+  `CAP_NET_ADMIN`, netlink ne sert qu'à lire (routes, interfaces,
+  voisins : ce que `ip neigh` montre à tout utilisateur). Reste une
+  surface d'attaque du noyau en plus, pour un agent déjà compromis.
+- Machines déjà installées : effet seulement après avoir relancé le
+  script d'installation (la mise à jour automatique ne réécrit pas le
+  service), ou avec `systemctl edit` :
+  `[Service]` / `RestrictAddressFamilies=AF_NETLINK` (s'ajoute à la liste).
+
