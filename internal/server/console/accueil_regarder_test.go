@@ -27,7 +27,7 @@ func TestAccueilARegarder(t *testing.T) {
 	for _, attendu := range []string{
 		`<div class="bandeau-accueil erreur">`, "<h2>1 machine ne répond plus</h2>",
 		"<b>1 machine muette</b>", "<b>pve1 : mise à jour en échec</b>", "retour à 0.5.0",
-		"<b>1 machine en attente d&#39;approbation</b>", "<b>Aucun canal de notification</b>",
+		"<b>1 machine en attente d'approbation</b>", "<b>Aucun canal de notification</b>",
 		`<a class="pastille apercu-erreur" href="/machines/nas-backup">`, "<h3>maison",
 		`data-bloc="sondes"`, `data-bloc="certificats"`, "Aucun certificat suivi", `class="pied-accueil`,
 	} {

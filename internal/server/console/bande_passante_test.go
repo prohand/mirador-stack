@@ -81,7 +81,7 @@ func TestPageBandePassante(t *testing.T) {
 		t.Fatalf("page : %d", code)
 	}
 	for _, attendu := range []string{"<h1>Bande passante</h1>",
-		"Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu &#43; envoyé, interfaces virtuelles écartées.",
+		"Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu + envoyé, interfaces virtuelles écartées.",
 		// Choix : période, affichage, site, onglets.
 		`aria-current="page">1 h</a>`, `>Débit moyen</a>`, `>Volume</a>`, `<option value="bureau">bureau</option>`, ">Par adresse</a>",
 		// Cartes : tout le parc (11 + 0,6 Mbit/s) ; plus gros : nas.
@@ -98,7 +98,7 @@ func TestPageBandePassante(t *testing.T) {
 		"iphone-lea", "Wi-Fi · ap-salon", "2,0 Mbit/s",
 		// Docker : lien vers la fiche, note pour la machine à l'agent ancien.
 		`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", "800,0 kbit/s",
-		"1 machine Docker n&#39;envoie pas encore le trafic de ses conteneurs (nécessite l&#39;agent 0.6.37) : vieux.",
+		"1 machine Docker n'envoie pas encore le trafic de ses conteneurs (nécessite l'agent 0.6.37) : vieux.",
 		// Barre empilée.
 		`<span class="bp-barre largeur-100"`, `<i class="recu largeur-`,
 		// Menu.
@@ -183,7 +183,7 @@ func TestBandePassanteAgentAncien(t *testing.T) {
 	b.machinesApprouvees(t, "vieux")
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/bandwidth")
-	if !strings.Contains(corps, "Le trafic des conteneurs nécessite l&#39;agent 0.6.37 (ou plus récent) sur les machines Docker.") {
+	if !strings.Contains(corps, "Le trafic des conteneurs nécessite l'agent 0.6.37 (ou plus récent) sur les machines Docker.") {
 		t.Error("message « agent 0.6.37 » absent")
 	}
 }
@@ -224,7 +224,7 @@ func TestBandePassanteAdresses(t *testing.T) {
 	_, corps, _ = b.get(cl, "/bandwidth?vue=adresses&periode=1h&mode=volume")
 	for _, attendu := range []string{"Adresses du LAN", "Destinations Internet", "Services",
 		"<code>192.168.1.20</code>", `<a href="/machines/web1">web1</a>`, "<code>93.184.216.34</code>", "depuis <code>192.168.1.20</code> (web1)",
-		"<code>tcp/443</code>", "https", "Reçu d&#39;Internet", "Plus grosse adresse du LAN",
+		"<code>tcp/443</code>", "https", "Reçu d'Internet", "Plus grosse adresse du LAN",
 		// 3 fenêtres de 30 Mo reçus : 90 Mo.
 		"90,0 Mo",
 	} {

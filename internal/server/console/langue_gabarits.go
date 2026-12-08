@@ -26,7 +26,22 @@ import (
 func fonctions(l i18n.Langue) template.FuncMap {
 	f := fonctionsFR()
 	f["langue"] = func() string { return string(l) }
-	f["t"] = func(s string) template.HTML { return texteSur(i18n.Message(l, s)) }
+	// t accepte aussi un texte déjà passé par t ({{template "vide" (t "…")}}
+	// puis {{t .}} dans le morceau) : il n'est ni retraduit de travers ni
+	// échappé deux fois.
+	f["t"] = func(v any) template.HTML {
+		switch x := v.(type) {
+		case template.HTML:
+			return x
+		case string:
+			return texteSur(i18n.Message(l, x))
+		case fmt.Stringer:
+			return texteSur(i18n.Message(l, x.String()))
+		case nil:
+			return ""
+		}
+		return texteSur(i18n.Message(l, fmt.Sprint(v)))
+	}
 	f["tf"] = func(format string, args ...any) template.HTML {
 		for i, a := range args {
 			// Un texte déjà traduit ({{tf "…" (t .X)}}) : repris tel quel,

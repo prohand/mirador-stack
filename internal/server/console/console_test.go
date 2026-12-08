@@ -189,7 +189,7 @@ func (b *banc) premierAdmin(nom, mdp string) (*http.Client, string) {
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("création 2FA : %d %s", code, h.Get("Location"))
 	}
-	if code, corps, _ := b.get(c, "/"); code != http.StatusOK || !strings.Contains(corps, "Vue d&#39;ensemble") {
+	if code, corps, _ := b.get(c, "/"); code != http.StatusOK || !strings.Contains(corps, "Vue d'ensemble") {
 		t.Fatalf("accueil après connexion : %d", code)
 	}
 	return c, secret
