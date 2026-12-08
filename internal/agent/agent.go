@@ -142,6 +142,11 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		// Processus les plus gourmands, chaque minute : « cause probable » des alertes (SPEC § 98).
 		collect.NewProcessus(cfg.RacineProc),
 	}
+	// Voisins ARP / NDP (IPAM, SPEC § 163) : seulement si le serveur l'a
+	// demandé ; au rythme des adresses (5 min).
+	if cfg.IpamVoisins {
+		liste = append(liste, collect.NewVoisins(cfg.RacineProc))
+	}
 	// Matériel (capteurs, ventilateurs, ZFS, RAID logiciel) : pas dans un
 	// conteneur, où /sys et /proc montrent celui de l'hôte (SPEC § 125).
 	if collect.Conteneur() == "" {
