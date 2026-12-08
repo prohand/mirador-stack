@@ -20,6 +20,13 @@ import (
 // rangés par leurs deux premières lettres ; un message n'en essaie que
 // quelques-uns.
 func Message(l Langue, s string) string {
+	return message(l, s, 0)
+}
+
+// message : profondeur limitée (une valeur d'un modèle peut être elle-même
+// un message connu : « sauvegarde : %w » → l'erreur qui suit est traduite
+// aussi).
+func message(l Langue, s string, profondeur int) string {
 	if l != EN || s == "" {
 		return s
 	}
@@ -27,13 +34,16 @@ func Message(l Langue, s string) string {
 		return v
 	}
 	ms := modelesCompiles()
+	if profondeur > 2 {
+		return s
+	}
 	for _, m := range ms.par[debut(s)] {
-		if v, ok := m.appliquer(s); ok {
+		if v, ok := m.appliquer(s, profondeur); ok {
 			return v
 		}
 	}
 	for _, m := range ms.autres {
-		if v, ok := m.appliquer(s); ok {
+		if v, ok := m.appliquer(s, profondeur); ok {
 			return v
 		}
 	}
@@ -57,7 +67,7 @@ var (
 )
 
 // reVerbe : %d, %s, %q, %v, %.1f, %5.2f, %x… (pas %%).
-var reVerbe = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[dsqvfgxXc]`)
+var reVerbe = regexp.MustCompile(`%(?:\[\d+\])?[-+# 0]*\d*(?:\.\d+)?[dsqvfgxXcw]`)
 
 func modelesCompiles() modeles {
 	unModele.Do(func() {
@@ -118,7 +128,7 @@ func compiler(fr, en string) (modele, bool) {
 // appliquer : valeurs du texte français remises dans la phrase anglaise.
 // Les valeurs sont données comme du texte (déjà mises en forme), les %d et
 // %f de la phrase anglaise deviennent donc %s.
-func (m modele) appliquer(s string) (string, bool) {
+func (m modele) appliquer(s string, profondeur int) (string, bool) {
 	p := m.re.FindStringSubmatch(s)
 	if p == nil {
 		return "", false
@@ -130,6 +140,9 @@ func (m modele) appliquer(s string) (string, bool) {
 				args = append(args, u)
 				continue
 			}
+		}
+		if m.types[len(args)] == 's' {
+			v = message(EN, v, profondeur+1)
 		}
 		args = append(args, v)
 	}
