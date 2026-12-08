@@ -13,6 +13,8 @@ import (
 	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/remotewrite"
+	"mirador-stack/internal/collecteur/ipamping"
+	"mirador-stack/internal/collecteur/leazone"
 	"mirador-stack/internal/collecteur/snmp"
 	"mirador-stack/internal/collecteur/sondes"
 	"mirador-stack/internal/collecteur/unifi"
@@ -33,8 +35,9 @@ func Expedition(file *envoi.File, journal *slog.Logger) func(*metrics.Batch) {
 	}
 }
 
-// TournerReleves : SNMP (une tâche par équipement), contrôleur UniFi et
-// sondes de certificats, jusqu'à l'arrêt de ctx.
+// TournerReleves : SNMP (une tâche par équipement), contrôleur UniFi,
+// Leazone, sondes de certificats et de services, scan ping de l'IPAM,
+// jusqu'à l'arrêt de ctx.
 func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics.Batch), journal *slog.Logger, decl *Declencheurs) {
 	var wg sync.WaitGroup
 	for _, c := range cfg.Collecteur.SNMP {
@@ -46,12 +49,25 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 		wg.Add(1)
 		go func() { defer wg.Done(); unifi.Tourner(ctx, *u, envoyer, journal) }()
 	}
+	// Leazone (SPEC § 163) : étendues et baux DHCP, sous le nom de
+	// l'équipement rattaché, job="leazone".
+	if l := cfg.Collecteur.Leazone; l != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); leazone.Tourner(ctx, *l, envoyer, journal) }()
+	}
 	// Veto local (revue du 28/11, M4) : « MIRADOR_SONDES=non » dans le
 	// fichier local du collecteur (fichier de root, le serveur ne peut pas
 	// le changer) : aucune sonde demandée par le serveur n'est faite.
-	if !cfg.SondesActives && (len(cfg.Collecteur.Sondes) > 0 || len(cfg.Collecteur.Services) > 0) && journal != nil {
+	if !cfg.SondesActives && (len(cfg.Collecteur.Sondes) > 0 || len(cfg.Collecteur.Services) > 0 || cfg.Collecteur.PingIPAM != nil) && journal != nil {
 		journal.Warn("sondes demandées par le serveur ignorées (MIRADOR_SONDES=non)",
-			"certificats", len(cfg.Collecteur.Sondes), "services", len(cfg.Collecteur.Services))
+			"certificats", len(cfg.Collecteur.Sondes), "services", len(cfg.Collecteur.Services),
+			"scan_ping", cfg.Collecteur.PingIPAM != nil)
+	}
+	// Scan ping de l'IPAM (SPEC § 163) : refusé par le même veto ; séries
+	// sous le nom du collecteur (instance posée par le serveur).
+	if p := cfg.Collecteur.PingIPAM; cfg.SondesActives && p != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); ipamping.Tourner(ctx, *p, envoyer, journal) }()
 	}
 	if cfg.SondesActives && len(cfg.Collecteur.Sondes) > 0 {
 		wg.Add(1)
