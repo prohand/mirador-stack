@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -47,6 +48,12 @@ type vuePaquets struct {
 const maxPaquetsAgent = 200
 
 func (c *Console) paquetsMachine(ctx context.Context, m flotte.InfoMachine, t time.Time) *vuePaquets {
+	return c.paquetsMachineL(ctx, m, t, i18n.FR)
+}
+
+// paquetsMachineL : le bloc, durée « Calcule » écrite dans la langue l
+// (SPEC § 159 ; les phrases sont dans le gabarit).
+func (c *Console) paquetsMachineL(ctx context.Context, m flotte.InfoMachine, t time.Time, l i18n.Langue) *vuePaquets {
 	if c.lecteur == nil || !reValeurVariable.MatchString(m.Nom) {
 		return nil
 	}
@@ -99,7 +106,7 @@ func (c *Console) paquetsMachine(ctx context.Context, m flotte.InfoMachine, t ti
 	if le, ok := une(`last_over_time(apt_upgrades_calcule_le` + i + `[3h])`); ok && le > 0 {
 		v.AgentRecent = true
 		if d := t.Sub(time.Unix(int64(le), 0)); d >= time.Minute {
-			v.Calcule = dureeLisible(d.Round(time.Minute))
+			v.Calcule = i18n.Valeur(l, dureeLisible(d.Round(time.Minute)))
 		}
 	}
 	v.Tronquee = recus >= maxPaquetsAgent && v.Nombre > len(v.Lignes)

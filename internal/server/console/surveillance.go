@@ -15,6 +15,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/distant"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 )
@@ -304,31 +305,37 @@ func pluriel(n int, mot string) string {
 	return fmt.Sprintf("%d %s", n, mot)
 }
 
+// compte : « 3 disques » (format « %d disque(s) » du catalogue), accordé
+// dans la langue l.
+func compte(l i18n.Langue, format string, n int) string {
+	return accorderTexteL(l, i18n.Tf(l, format, n))
+}
+
 // detailSurv : pour un élément, s'il est présent sur la machine, ce qu'on en
-// dit, et si quelque chose ne va pas.
-func (r *releve) detailSurv(cle string) (present bool, detail string, alerte bool) {
+// dit (dans la langue l), et si quelque chose ne va pas.
+func (r *releve) detailSurv(cle string, l i18n.Langue) (present bool, detail string, alerte bool) {
 	switch cle {
 	case "metriques":
 		if len(r.disques)+len(r.interfaces)+len(r.montages) == 0 {
-			return r.agent, "Processeur, mémoire, disques, réseau", false
+			return r.agent, i18n.T(l, "Processeur, mémoire, disques, réseau"), false
 		}
-		return r.agent, fmt.Sprintf("Processeur, mémoire, %s, %s, %s", pluriel(len(r.disques), "disque"),
-			pluriel(len(r.interfaces), "interface"), pluriel(len(r.montages), "montage")), false
+		return r.agent, i18n.Tf(l, "Processeur, mémoire, %s, %s, %s", compte(l, "%d disque(s)", len(r.disques)),
+			compte(l, "%d interface(s)", len(r.interfaces)), compte(l, "%d montage(s)", len(r.montages))), false
 	case "temperatures":
 		if r.temps == 0 {
 			return false, "", false
 		}
-		return true, fmt.Sprintf("%s, %.0f °C au plus", pluriel(r.temps, "capteur"), r.tempMax), false
+		return true, i18n.Tf(l, "%s, %.0f °C au plus", compte(l, "%d capteur(s)", r.temps), r.tempMax), false
 	case "ventilateurs":
 		if r.fans > 0 {
-			d := pluriel(r.fans, "ventilateur")
+			d := compte(l, "%d ventilateur(s)", r.fans)
 			if r.fans0 > 0 {
-				d += fmt.Sprintf(", %d à l'arrêt", r.fans0)
+				d += i18n.Tf(l, ", %d à l'arrêt", r.fans0)
 			}
 			return true, d, r.fans0 > 0
 		}
 		if r.nbFansVus > 0 {
-			return true, accorderTexte(fmt.Sprintf("%d capteur(s) trouvé(s)", r.nbFansVus)), false
+			return true, compte(l, "%d capteur(s) trouvé(s)", r.nbFansVus), false
 		}
 	case "zfs":
 		if len(r.pools) > 0 {
@@ -348,10 +355,10 @@ func (r *releve) detailSurv(cle string) (present bool, detail string, alerte boo
 			var noms []string
 			for g, manquants := range r.grappes {
 				if manquants > 0 {
-					noms = append(noms, g+" ("+accorderTexte(fmt.Sprintf("%.0f disque(s) manquant(s)", manquants))+")")
+					noms = append(noms, g+" ("+accorderTexteL(l, i18n.Tf(l, "%.0f disque(s) manquant(s)", manquants))+")")
 					alerte = true
 				} else {
-					noms = append(noms, g+" (saine)")
+					noms = append(noms, g+" ("+i18n.T(l, "saine")+")")
 				}
 			}
 			sort.Strings(noms)
@@ -365,51 +372,51 @@ func (r *releve) detailSurv(cle string) (present bool, detail string, alerte boo
 			return false, "", false
 		}
 		if r.smartKO > 0 {
-			return true, fmt.Sprintf("%s, %d en échec", pluriel(r.smart, "disque"), r.smartKO), true
+			return true, i18n.Tf(l, "%s, %d en échec", compte(l, "%d disque(s)", r.smart), r.smartKO), true
 		}
-		return true, pluriel(r.smart, "disque") + ", tous sains", false
+		return true, i18n.Tf(l, "%s, tous sains", compte(l, "%d disque(s)", r.smart)), false
 	case "envoyer_pare_feu":
 		if r.pareFeu == nil {
 			return false, "", false
 		}
 		if *r.pareFeu == 1 {
-			return true, fmt.Sprintf("Entrées bloquées par défaut, %s", pluriel(int(r.regles), "règle")), false
+			return true, i18n.Tf(l, "Entrées bloquées par défaut, %s", compte(l, "%d règle(s)", int(r.regles))), false
 		}
-		return true, "Entrées non bloquées par défaut", true
+		return true, i18n.T(l, "Entrées non bloquées par défaut"), true
 	case "envoyer_certificats":
 		if r.certsTotal == nil {
 			return false, "", false
 		}
-		return true, accorderTexte(fmt.Sprintf("%d certificat(s) suivi(s)", int(*r.certsTotal))), false
+		return true, compte(l, "%d certificat(s) suivi(s)", int(*r.certsTotal)), false
 	case "docker_metriques":
 		if r.dockerUp == nil {
 			return false, "", false
 		}
 		if *r.dockerUp == 0 {
-			return true, "Docker ne répond pas", true
+			return true, i18n.T(l, "Docker ne répond pas"), true
 		}
-		return true, pluriel(r.conteneurs, "conteneur"), false
+		return true, compte(l, "%d conteneur(s)", r.conteneurs), false
 	case "systemd":
 		if r.svcTotal == nil {
 			return false, "", false
 		}
-		d := accorderTexte(fmt.Sprintf("%d service(s) suivi(s)", int(*r.svcTotal)))
+		d := compte(l, "%d service(s) suivi(s)", int(*r.svcTotal))
 		if r.svcDown != nil && *r.svcDown > 0 {
-			return true, d + accorderTexte(fmt.Sprintf(", %.0f arrêté(s)", *r.svcDown)), true
+			return true, d + accorderTexteL(l, i18n.Tf(l, ", %.0f arrêté(s)", *r.svcDown)), true
 		}
-		return true, d + ", tous actifs", false
+		return true, d + i18n.T(l, ", tous actifs"), false
 	case "mises_a_jour":
 		if r.majs == nil {
 			return false, "", false
 		}
-		return true, pluriel(int(*r.majs), "paquet") + " en attente", false
+		return true, i18n.Tf(l, "%s en attente", compte(l, "%d paquet(s)", int(*r.majs))), false
 	case "journal":
-		return r.journal != nil, "Logs du système envoyés", false
+		return r.journal != nil, i18n.T(l, "Logs du système envoyés"), false
 	case "logs_docker":
 		if r.logsDocker == nil {
 			return false, "", false
 		}
-		return true, accorderTexte(fmt.Sprintf("%d conteneur(s) suivi(s)", int(*r.logsDocker))), false
+		return true, compte(l, "%d conteneur(s) suivi(s)", int(*r.logsDocker)), false
 	}
 	return false, "", false
 }
@@ -417,11 +424,19 @@ func (r *releve) detailSurv(cle string) (present bool, detail string, alerte boo
 // classerSurveillance : état de chaque élément pour une machine, d'après sa
 // configuration effective et ses dernières métriques.
 func classerSurveillance(cfg *distant.ConfigDistante, ech []alertes.Echantillon, capable bool) vueSurveillance {
+	return classerSurveillanceL(cfg, ech, capable, i18n.FR)
+}
+
+// classerSurveillanceL : comme classerSurveillance, textes dans la langue
+// lg (SPEC § 159). Les clés (Cle, Genre) ne sont jamais traduites : elles
+// servent aux noms des champs du formulaire.
+func classerSurveillanceL(cfg *distant.ConfigDistante, ech []alertes.Echantillon, capable bool, lg i18n.Langue) vueSurveillance {
 	r := lireReleve(ech)
 	v := vueSurveillance{Capable: capable}
 	for _, g := range catalogueSurv {
-		present, detail, alerte := r.detailSurv(g.Cle)
-		l := ligneSurv{Cle: g.Cle, Titre: g.Titre, Detail: detail, Propose: g.Propose, Alerte: alerte,
+		present, detail, alerte := r.detailSurv(g.Cle, lg)
+		titre := i18n.T(lg, g.Titre)
+		l := ligneSurv{Cle: g.Cle, Titre: titre, Detail: detail, Propose: i18n.T(lg, g.Propose), Alerte: alerte,
 			Bloque: !capable && flotte.CleSurveillance(g.Cle)}
 		choix := valeurSurv(cfg, g.Cle)
 		switch {
@@ -430,13 +445,13 @@ func classerSurveillance(cfg *distant.ConfigDistante, ech []alertes.Echantillon,
 			v.Ignores = append(v.Ignores, l)
 		case g.Nouveau && choix == nil:
 			if !present {
-				v.Absents = append(v.Absents, g.Titre)
+				v.Absents = append(v.Absents, titre)
 				continue
 			}
 			l.Etat = survAValider
 			v.AValider = append(v.AValider, l)
 		case !present:
-			v.Absents = append(v.Absents, g.Titre)
+			v.Absents = append(v.Absents, titre)
 		default:
 			l.Etat = survSurveille
 			v.Surveilles = append(v.Surveilles, l)
@@ -481,7 +496,7 @@ func classerSurveillance(cfg *distant.ConfigDistante, ech []alertes.Echantillon,
 			sort.Slice(l, func(i, j int) bool { return l[i].Nom < l[j].Nom })
 		}
 	}
-	completerElements(&v, cfg, &r)
+	completerElements(&v, cfg, &r, lg)
 	v.NbAValider = len(v.AValider) + len(v.SvcAValider)
 	v.NbSurveilles = len(v.Surveilles)
 	v.NbIgnores = len(v.Ignores) + len(v.SvcIgnores) + v.NbRetires
@@ -490,7 +505,7 @@ func classerSurveillance(cfg *distant.ConfigDistante, ech []alertes.Echantillon,
 
 // completerElements : détail de « Système » et de « Certificats » (SPEC.md
 // § 21). Ce qui est retiré n'envoie plus rien : il vient de la configuration.
-func completerElements(v *vueSurveillance, cfg *distant.ConfigDistante, r *releve) {
+func completerElements(v *vueSurveillance, cfg *distant.ConfigDistante, r *releve, l i18n.Langue) {
 	v.SystemeSuivi = cfg.Metriques == nil || *cfg.Metriques
 	v.CertsSuivis = cfg.EnvoyerCertificats == nil || *cfg.EnvoyerCertificats
 	liste := func(p *[]string) []string {
@@ -522,7 +537,7 @@ func completerElements(v *vueSurveillance, cfg *distant.ConfigDistante, r *relev
 		montages = append(montages, m)
 	}
 	sort.Strings(montages)
-	ajouter("montage", montages, func(m string) string { return tailleLisible(int64(r.montages[m])) }, liste(cfg.IgnorerMontages))
+	ajouter("montage", montages, func(m string) string { return i18n.Valeur(l, tailleLisible(int64(r.montages[m]))) }, liste(cfg.IgnorerMontages))
 
 	retires := liste(cfg.CertificatsIgnorer)
 	connus := map[string]certSurv{}
@@ -550,35 +565,35 @@ func completerElements(v *vueSurveillance, cfg *distant.ConfigDistante, r *relev
 		v.RacineAncienne = r.versionRacine != "" && r.versionAgent != "" && r.versionRacine != r.versionAgent
 	}
 	for _, m := range liste(cfg.CertificatsAjout) {
-		v.MotifsAjout = append(v.MotifsAjout, resultatMotif(m, r, v.RacineAncienne))
+		v.MotifsAjout = append(v.MotifsAjout, resultatMotif(m, r, v.RacineAncienne, l))
 	}
 }
 
-// resultatMotif : phrase du compte rendu d'un chemin ajouté.
-func resultatMotif(m string, r *releve, racineAncienne bool) motifSurv {
+// resultatMotif : phrase du compte rendu d'un chemin ajouté (langue l).
+func resultatMotif(m string, r *releve, racineAncienne bool, l i18n.Langue) motifSurv {
 	s := motifSurv{Motif: m}
 	fichiers, connu := r.motifsFichiers[m]
 	lus := r.motifsLus[m]
 	switch {
 	case !connu && racineAncienne:
-		s.Resultat, s.Classe = "pas lu : assistant root trop ancien (relancer le script d'installation)", "attention"
+		s.Resultat, s.Classe = i18n.T(l, "pas lu : assistant root trop ancien (relancer le script d'installation)"), "attention"
 	case !connu:
-		s.Resultat = "pas encore lu (l'assistant root passe toutes les 15 min)"
+		s.Resultat = i18n.T(l, "pas encore lu (l'assistant root passe toutes les 15 min)")
 	case fichiers == 0:
-		s.Resultat, s.Classe = "aucun fichier trouvé à ce chemin", "attention"
+		s.Resultat, s.Classe = i18n.T(l, "aucun fichier trouvé à ce chemin"), "attention"
 	case lus == 0:
-		s.Resultat, s.Classe = accorderTexte(fmt.Sprintf("%d fichier(s) trouvé(s), aucun lu : ", int(fichiers))), "attention"
-		if r := raisonsEcartes(r.motifsEcartes[m]); r != "" {
+		s.Resultat, s.Classe = compte(l, "%d fichier(s) trouvé(s), aucun lu : ", int(fichiers)), "attention"
+		if r := raisonsEcartes(r.motifsEcartes[m], l); r != "" {
 			s.Resultat += r
 		} else { // agent d'avant le 12/11 : raison inconnue
-			s.Resultat += "clé privée, lien hors dossier autorisé ou autre format"
+			s.Resultat += i18n.T(l, "clé privée, lien hors dossier autorisé ou autre format")
 		}
 	default:
-		s.Resultat, s.Classe = accorderTexte(fmt.Sprintf("%d certificat(s) lu(s)", int(lus))), "ok"
+		s.Resultat, s.Classe = compte(l, "%d certificat(s) lu(s)", int(lus)), "ok"
 		if e := int(fichiers - lus); e > 0 {
-			s.Resultat += accorderTexte(fmt.Sprintf(", %d fichier(s) écarté(s)", e))
-			if r := raisonsEcartes(r.motifsEcartes[m]); r != "" {
-				s.Resultat += " : " + r
+			s.Resultat += compte(l, ", %d fichier(s) écarté(s)", e)
+			if r := raisonsEcartes(r.motifsEcartes[m], l); r != "" {
+				s.Resultat += i18n.T(l, " : ") + r
 			}
 		}
 	}
@@ -586,7 +601,7 @@ func resultatMotif(m string, r *releve, racineAncienne bool) motifSurv {
 }
 
 // raisonsEcartes : « lien vers un dossier non autorisé (1), clé privée (2) ».
-func raisonsEcartes(raisons map[string]float64) string {
+func raisonsEcartes(raisons map[string]float64, l i18n.Langue) string {
 	libelles := []struct{ cle, texte string }{
 		{"hors_dossier", "lien vers un dossier non autorisé"},
 		{"cle", "nom de clé privée"},
@@ -594,9 +609,9 @@ func raisonsEcartes(raisons map[string]float64) string {
 		{"double", "déjà lu par un autre chemin"},
 	}
 	var out []string
-	for _, l := range libelles {
-		if n := int(raisons[l.cle]); n > 0 {
-			out = append(out, fmt.Sprintf("%s (%d)", l.texte, n))
+	for _, x := range libelles {
+		if n := int(raisons[x.cle]); n > 0 {
+			out = append(out, fmt.Sprintf("%s (%d)", i18n.T(l, x.texte), n))
 		}
 	}
 	return strings.Join(out, ", ")
@@ -604,12 +619,17 @@ func raisonsEcartes(raisons map[string]float64) string {
 
 // surveillance : le bloc d'une machine (vide si les métriques manquent).
 func (c *Console) surveillance(ctx context.Context, m flotte.InfoMachine, t time.Time) (vueSurveillance, []alertes.Echantillon) {
+	return c.surveillanceL(ctx, m, t, i18n.FR)
+}
+
+// surveillanceL : le bloc, textes dans la langue l (SPEC § 159).
+func (c *Console) surveillanceL(ctx context.Context, m flotte.InfoMachine, t time.Time, l i18n.Langue) (vueSurveillance, []alertes.Echantillon) {
 	cfg, err := flotte.ConfigEffective(ctx, c.db, m.ID)
 	if err != nil {
 		cfg = &distant.ConfigDistante{}
 	}
 	ech, _ := c.instant(ctx, exprSurv(m.Nom), t)
-	v := classerSurveillance(cfg, ech, m.Surveillance())
+	v := classerSurveillanceL(cfg, ech, m.Surveillance(), l)
 	v.Groupe = m.Groupe
 	v.Elements = m.Elements()
 	for i := range v.Certs {
@@ -1056,27 +1076,32 @@ type identiteMachine struct {
 }
 
 func (c *Console) identite(ctx context.Context, m flotte.InfoMachine, ech []alertes.Echantillon, t time.Time) identiteMachine {
+	return c.identiteL(ctx, m, ech, t, i18n.FR)
+}
+
+// identiteL : le bandeau, valeurs écrites dans la langue l (SPEC § 159).
+func (c *Console) identiteL(ctx context.Context, m flotte.InfoMachine, ech []alertes.Echantillon, t time.Time, l i18n.Langue) identiteMachine {
 	var id identiteMachine
 	for _, e := range ech {
 		switch e.Etiquettes.Get("__name__") {
 		case "node_uname_info":
 			id.Noyau = strings.TrimSpace(e.Etiquettes.Get("sysname") + " " + e.Etiquettes.Get("release"))
 		case "node_memory_MemTotal_bytes":
-			id.Memoire = tailleLisible(int64(e.Valeur))
+			id.Memoire = i18n.Valeur(l, tailleLisible(int64(e.Valeur)))
 		case "node_boot_time_seconds":
 			if d := t.Sub(time.Unix(int64(e.Valeur), 0)); d > 0 {
-				id.Allumee = dureeLisible(d)
+				id.Allumee = i18n.Valeur(l, dureeLisible(d))
 			}
 		}
 	}
 	if n, err := c.instant(ctx, fmt.Sprintf(`count(node_cpu_seconds_total{instance=%q,mode="idle"})`, m.Nom), t); err == nil && len(n) == 1 {
-		id.Coeurs = pluriel(int(n[0].Valeur), "cœur")
+		id.Coeurs = compte(l, "%d cœur(s)", int(n[0].Valeur))
 	}
 	// Rythme d'envoi : réglage de l'agent ; sans agent (équipement), rien.
 	if m.Version != "" {
 		id.Intervalle = "30 s"
 		if cfg, err := flotte.ConfigEffective(ctx, c.db, m.ID); err == nil && cfg != nil && cfg.Intervalle != nil {
-			id.Intervalle = dureeLisible(time.Duration(*cfg.Intervalle))
+			id.Intervalle = i18n.Valeur(l, dureeLisible(time.Duration(*cfg.Intervalle)))
 		}
 		id.LienIntervalle = fmt.Sprintf("/settings/agents?portee=machine:%d", m.ID)
 	}
