@@ -211,6 +211,12 @@ func (c *Console) pageCoupures(q *req) {
 	}
 	if d.Choisie != nil {
 		d.Bilan = c.bilanCoupure(ctx, d.Choisie, q.t)
+		// Tailles et durées écrites à la française : dans la langue de la
+		// page (SPEC § 159) ; l'état est traduit par le gabarit.
+		for i := range d.Bilan {
+			b := &d.Bilan[i]
+			b.FileMax, b.Autonomie, b.Tampon = q.V(b.FileMax), q.V(b.Autonomie), q.V(b.Tampon)
+		}
 	}
 	if len(d.Coupures) > 100 {
 		d.Coupures = d.Coupures[:100]

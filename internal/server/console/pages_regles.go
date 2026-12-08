@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/modeles"
@@ -295,7 +296,7 @@ func (c *Console) pageModifierRegle(q *req) {
 	for _, r := range rs {
 		if r.Nom == q.r.PathValue("nom") {
 			if m, lien := modeleDeRegle(r); m != nil {
-				c.retour(q, lien, nil, "règle gérée par le modèle « "+m.Titre+" » : elle se règle dans le modèle")
+				c.retour(q, lien, nil, fmt.Sprintf("règle gérée par le modèle « %s » : elle se règle dans le modèle", m.Titre))
 				return
 			}
 			c.rendre(q, "regle", r.Nom, "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes)})
@@ -406,7 +407,7 @@ func (c *Console) postEnregistrerRegle(q *req) {
 		}
 	}
 	_, err = alertes.Enregistrer(q.r.Context(), c.db, []alertes.Regle{r}, q.qui(), q.t)
-	c.retour(q, "/rules", err, "règle "+r.Nom+" enregistrée (appliquée en 10 s au plus)")
+	c.retour(q, "/rules", err, fmt.Sprintf("règle %s enregistrée (appliquée en 10 s au plus)", r.Nom))
 }
 
 func (c *Console) postActionRegle(q *req) {
@@ -577,6 +578,13 @@ func (c *Console) postImporterRegles(q *req) {
 		} else {
 			c.flash(q, "essai : rien n'a été enregistré", "")
 		}
+		// Notes du rapport dans la langue de la page (SPEC § 159) : une note
+		// peut en réunir plusieurs (« … ; … »), traduites une à une.
+		if q.l == i18n.EN {
+			for i := range rap.Lignes {
+				rap.Lignes[i].Note = traduireNotes(q, rap.Lignes[i].Note)
+			}
+		}
 		c.rendre(q, "regles-import", "Rapport d'import", "regles", d)
 		return errRedirige
 	}()
@@ -584,6 +592,18 @@ func (c *Console) postImporterRegles(q *req) {
 		return
 	}
 	c.retour(q, "/rules", err, "")
+}
+
+// traduireNotes : « note ; note » du rapport d'import, chaque note traduite.
+func traduireNotes(q *req, notes string) string {
+	if notes == "" {
+		return ""
+	}
+	parts := strings.Split(notes, " ; ")
+	for i, n := range parts {
+		parts[i] = q.T(n)
+	}
+	return strings.Join(parts, "; ")
 }
 
 // --- Historique des modifications des règles ----------------------------------------
@@ -638,7 +658,7 @@ func (c *Console) regleDeModele(q *req, nom string) bool {
 			continue
 		}
 		if m, lien := modeleDeRegle(r); m != nil {
-			c.retour(q, lien, errors.New("règle gérée par le modèle « "+m.Titre+" » : la changer dans le modèle (copie personnelle pour un modèle livré)"), "")
+			c.retour(q, lien, fmt.Errorf("règle gérée par le modèle « %s » : la changer dans le modèle (copie personnelle pour un modèle livré)", m.Titre), "")
 			return true
 		}
 	}
