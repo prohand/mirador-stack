@@ -1293,6 +1293,12 @@ func (c *Console) postMachine(q *req) {
 			c.opt.Ingestion.OublierEquipements()
 		}
 	}
+	// Machine supprimée ou renommée (retour du 08/12, SPEC § 156) : ses
+	// alertes (ancien nom) se ferment tout de suite, avant le retour à la
+	// page. « approuver » peut aussi renommer.
+	if err == nil && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
+		c.opt.Alertes.MachinesChangees(ctx)
+	}
 	c.retour(q, vers, err, ok)
 }
 

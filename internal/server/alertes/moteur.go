@@ -109,6 +109,11 @@ type Options struct {
 	// l'étiquette « sonde » n'y est plus est ignorée : l'alerte d'une sonde
 	// supprimée se ferme tout de suite (voir sondes.go). nil : pas de tri.
 	Sondes func(ctx context.Context) (map[string]bool, error)
+	// Machines : noms des machines du parc (tous statuts), plus celui du
+	// serveur (« mirador-server »). Une série dont l'étiquette « instance »
+	// n'y est plus est ignorée : les alertes d'une machine supprimée ou
+	// renommée se ferment tout de suite (voir machines.go). nil : pas de tri.
+	Machines func(ctx context.Context) (map[string]bool, error)
 }
 
 // SilenceMin : sans aucune donnée depuis ce temps, une machine est muette
@@ -164,6 +169,9 @@ type Moteur struct {
 	// sondes : sondes qui existent, relues toutes les 10 s et à chaque
 	// changement (SondesChangees). nil : inconnues, rien n'est trié.
 	sondes map[string]bool
+	// machines : noms du parc, relus toutes les 10 s et à chaque
+	// changement (MachinesChangees). nil : inconnus, rien n'est trié.
+	machines map[string]bool
 }
 
 // Nouveau crée le moteur, charge les règles et les alertes en cours.
@@ -195,6 +203,7 @@ func Nouveau(ctx context.Context, opt Options) (*Moteur, error) {
 		return nil, err
 	}
 	m.chargerSondes(ctx)
+	m.chargerMachines(ctx)
 	if err := m.restaurer(ctx); err != nil {
 		return nil, fmt.Errorf("alertes en cours : %w", err)
 	}
@@ -373,8 +382,10 @@ func (m *Moteur) Boucle(ctx context.Context) {
 			if err := m.Recharger(ctx); err != nil {
 				m.opt.Journal.Error("rechargement des règles", "erreur", err)
 			}
-			if m.chargerSondes(ctx) { // sondes changées (un autre chemin que la page Sondes)
-				m.fermerSondesRetirees(ctx)
+			// Sondes ou machines changées par un autre chemin que l'interface.
+			sondes, machines := m.chargerSondes(ctx), m.chargerMachines(ctx)
+			if sondes || machines {
+				m.fermerRetirees(ctx)
 			}
 		case <-minuterie.C:
 			m.EvaluerDues(ctx, m.opt.Maintenant())
@@ -563,8 +574,10 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	enGrace := ts.Before(m.debut.Add(m.opt.Grace))
 	for _, x := range res {
 		etq := etiquettesAlerte(x.etq, &r.def)
-		if m.sondeRetiree(etq) {
-			continue // sonde supprimée : sa dernière valeur reste lisible 5 min, on l'ignore
+		if m.retiree(etq) {
+			// Sonde supprimée (dernière valeur lisible 5 min) ou machine
+			// supprimée / renommée (AgentMuet lit 24 h) : ignorée.
+			continue
 		}
 		h := etq.Hash()
 		if vues[h] {
@@ -596,9 +609,9 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		if vues[h] {
 			continue
 		}
-		// Sonde supprimée : fin tout de suite, sans « garder » ni attente
-		// du retour des données (elles ne reviendront pas).
-		retiree := m.sondeRetiree(a.Etiquettes)
+		// Sonde ou machine supprimée (ou renommée) : fin tout de suite, sans
+		// « garder » ni attente du retour des données (elles ne reviendront pas).
+		retiree := m.retiree(a.Etiquettes)
 		if a.Etat == Active && !retiree && ts.Sub(a.vueLe) < time.Duration(r.def.Garder) {
 			continue // « garder » : encore active un moment
 		}
