@@ -196,6 +196,48 @@ func TestSanteTempsDeCalculHorsInterface(t *testing.T) {
 	}
 }
 
+// SPEC § 157 : l'objectif est jugé sur 1 h. Une pointe de 15 min (vue sur
+// le VPS le 08/12 : 6,3 % pour ~4 % en régime) ne fait plus passer la
+// carte en « à regarder » ; une hausse qui dure une heure, si.
+func TestSanteTempsDeCalculSurUneHeure(t *testing.T) {
+	// 25 h de points toutes les 30 s : le dernier indice est 3 000.
+	const dernier = 25 * 120
+	cas := []struct {
+		nom          string
+		depuis       int     // indice où commence la hausse
+		regime, haut float64 // par seconde
+		etat         string
+	}{
+		{"pointe de 15 min", dernier - 30, 0.04, 0.07, "ok"},
+		{"hausse depuis 2 h", dernier - 240, 0.04, 0.06, "attention"},
+	}
+	for _, x := range cas {
+		t.Run(x.nom, func(t *testing.T) {
+			b := nouveauBanc(t)
+			cumul := func(k int) float64 { // compteur : régime, puis hausse
+				if k <= x.depuis {
+					return float64(k) * 30 * x.regime
+				}
+				return float64(x.depuis)*30*x.regime + float64(k-x.depuis)*30*x.haut
+			}
+			b.metriquesSimulees(t, []serieTest{
+				{[]string{"__name__", "mirador_serveur_cpu_secondes_total", "instance", "mirador-server", "job", "mirador"}, cumul},
+			})
+			l, ok := b.c.ligneCalcul(t.Context(), b.h.maintenant())
+			if !ok || l.Etat != x.etat {
+				t.Fatalf("état %q attendu : %+v", x.etat, l)
+			}
+			// Le chiffre affiché reste celui des 15 dernières minutes.
+			if c := l.Chiffres[0]; x.etat == "ok" && c.Valeur != "7,0 %" {
+				t.Errorf("total sur 15 min : %+v", c)
+			}
+			if x.etat == "attention" && !strings.Contains(l.Alerte, "sur 1 h, hors interface (6,0 %)") {
+				t.Errorf("alerte : %q", l.Alerte)
+			}
+		})
+	}
+}
+
 // Retour du 04/12 : « Sondes du serveur · aucune sonde » alors que la page
 // Sondes en listait deux (faites par le collecteur). La ligne le dit.
 func TestSanteSondesDuServeurSurCollecteur(t *testing.T) {
