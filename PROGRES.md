@@ -2499,6 +2499,11 @@ sommaire de la page).
   Santé). Coût : rien de mesurable (un filtre de lecture, une lecture de
   réglage à l'affichage de la page Santé).
 
+- **0.6.49** (08/12) : correctif. Interface figée en 0.6.48 (pages sans
+  réponse, `/sante` et agents OK) : blocage entre le moteur d'alertes et
+  le filtre des machines supprimées (SPEC § 160, correctif). Mettre à
+  jour depuis 0.6.48 sans attendre.
+
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**

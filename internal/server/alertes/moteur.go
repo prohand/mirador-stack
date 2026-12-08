@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"text/template"
 	"time"
 
@@ -175,7 +176,17 @@ type Moteur struct {
 	// partis : noms sortis du parc depuis le démarrage (machine supprimée
 	// ou renommée), pour que l'interface les cache tout de suite (§ 160).
 	partis map[string]bool
+	// parc : copie de machines et partis pour l'interface, lue SANS le
+	// verrou du moteur (correctif 0.6.49). Le moteur garde son verrou en
+	// attendant la base (ecrire) ; l'interface lit cette liste au milieu de
+	// ses lectures de métriques, parfois base occupée : prendre le verrou
+	// ici bloquait tout (interface figée en 0.6.48).
+	parc atomic.Pointer[copieParc]
 }
+
+// copieParc : noms du parc et noms sortis du parc, jamais modifiés après
+// publication.
+type copieParc struct{ machines, partis map[string]bool }
 
 // Nouveau crée le moteur, charge les règles et les alertes en cours.
 func Nouveau(ctx context.Context, opt Options) (*Moteur, error) {

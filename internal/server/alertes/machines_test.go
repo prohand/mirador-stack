@@ -237,3 +237,32 @@ func TestMachinesParties(t *testing.T) {
 		t.Fatalf("« vieux » recréé n'est plus parti : %v", p)
 	}
 }
+
+// Interface figée en 0.6.48 : le moteur garde son verrou en attendant la
+// base (ecrire), et l'interface lit la liste du parc au milieu de ses
+// lectures de métriques, parfois base occupée. La lecture ne doit jamais
+// attendre le verrou du moteur.
+func TestMachinesDuParcSansVerrou(t *testing.T) {
+	ctx := context.Background()
+	parc := &listeMachines{noms: map[string]bool{"pc": true}}
+	m, err := Nouveau(ctx, Options{DB: baseTest(t), Donnees: tsdbTest(t), Recepteur: &recepteurTest{}, Machines: parc.lire})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.MachinesChangees(ctx)
+	m.mu.Lock() // comme ecrire, bloqué sur la base
+	defer m.mu.Unlock()
+	fini := make(chan map[string]bool, 1)
+	go func() {
+		_ = m.MachinesParties()
+		fini <- m.MachinesDuParc()
+	}()
+	select {
+	case noms := <-fini:
+		if !noms["pc"] {
+			t.Fatalf("liste du parc : %v", noms)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("MachinesDuParc attend le verrou du moteur (blocage de l'interface)")
+	}
+}

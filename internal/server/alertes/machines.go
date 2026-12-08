@@ -60,6 +60,7 @@ func (m *Moteur) chargerMachines(ctx context.Context) bool {
 		delete(m.partis, nom)
 	}
 	m.machines = noms
+	m.parc.Store(&copieParc{machines: maps.Clone(noms), partis: maps.Clone(m.partis)})
 	return true
 }
 
@@ -82,22 +83,25 @@ func (m *Moteur) retiree(etq labels.Labels) bool {
 
 // MachinesDuParc : copie de la liste des noms du parc (plus le serveur),
 // pour l'interface (SPEC § 160). nil : liste pas encore lue.
+// Sans le verrou du moteur : appelée au milieu des lectures de métriques.
 func (m *Moteur) MachinesDuParc() map[string]bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.machines == nil {
+	p := m.parc.Load()
+	if p == nil {
 		return nil
 	}
-	return maps.Clone(m.machines)
+	return maps.Clone(p.machines)
 }
 
 // MachinesParties : noms sortis du parc depuis le démarrage du serveur
 // (copie). Sert à l'interface pour cacher tout de suite une machine
 // supprimée (SPEC § 160).
+// Sans le verrou du moteur (voir MachinesDuParc).
 func (m *Moteur) MachinesParties() map[string]bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return maps.Clone(m.partis)
+	p := m.parc.Load()
+	if p == nil {
+		return nil
+	}
+	return maps.Clone(p.partis)
 }
 
 // MachinesChangees : à appeler après la suppression ou le renommage d'une
