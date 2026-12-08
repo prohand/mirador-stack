@@ -105,3 +105,20 @@ func TestMessage(t *testing.T) {
 		t.Error("français changé")
 	}
 }
+
+// BenchmarkMessageInconnu : pire cas, une phrase qu'aucun modèle ne
+// reconnaît (tous les modèles qui commencent par une valeur sont essayés).
+func BenchmarkMessageInconnu(b *testing.B) {
+	_ = Message(EN, "x")
+	for b.Loop() {
+		_ = Message(EN, "une phrase que personne n'a jamais traduite, assez longue, 42 éléments")
+	}
+}
+
+// BenchmarkMessageModele : une phrase reconnue par un modèle du catalogue.
+func BenchmarkMessageModele(b *testing.B) {
+	_ = Message(EN, "x")
+	for b.Loop() {
+		_ = Message(EN, "12 règle(s) importée(s)")
+	}
+}

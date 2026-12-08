@@ -49,6 +49,12 @@ func TestMesureLangue(t *testing.T) {
 	tEN := time.Since(debut)
 	apresEN := tas()
 
+	debut = time.Now()
+	_ = i18n.Message(i18n.EN, "12 règle(s) importée(s)") // compile les modèles
+	tMod := time.Since(debut)
+	apresMod := tas()
+
+	t.Logf("modèles (clés avec %%d, %%s…) : %.2f Mio, %v", float64(apresMod-apresEN)/(1<<20), tMod)
 	t.Logf("catalogue : %d clés, %.2f Mio, %v", n, float64(apresCat-avant)/(1<<20), tCat)
 	t.Logf("gabarits FR : %.2f Mio, %v", float64(apresFR-apresCat)/(1<<20), tFR)
 	t.Logf("gabarits EN : %.2f Mio, %v", float64(apresEN-apresFR)/(1<<20), tEN)
