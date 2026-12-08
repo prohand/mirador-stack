@@ -23,12 +23,18 @@ const (
 	fenetreLeazone = "35m" // relevé toutes les 1 à 30 min
 )
 
+// interfacesVirtuelles : ponts et liens des conteneurs et des VM locales
+// (Docker, Podman, LXC, libvirt, Kubernetes). Leurs voisins sont des
+// conteneurs de la machine elle-même, pas des appareils du réseau : on les
+// ignore dès la requête (moins de séries lues).
+const interfacesVirtuelles = `docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|podman.*|cali.*|flannel.*`
+
 // lireVoisins : voisins vus par les agents et les collecteurs
 // (mirador_voisin_info). Pas de nom ni de machine : un voisin qui est une
 // machine du parc est complété par la source « agents » (même adresse et
 // même MAC).
 func (s *Suivi) lireVoisins(ctx context.Context, t time.Time) ([]vue, error) {
-	ech, err := s.lire(ctx, `max by (site, adresse, mac) (last_over_time(mirador_voisin_info[`+fenetreVoisins+`]))`, t)
+	ech, err := s.lire(ctx, `max by (site, adresse, mac) (last_over_time(mirador_voisin_info{interface!~"`+interfacesVirtuelles+`"}[`+fenetreVoisins+`]))`, t)
 	if err != nil {
 		return nil, err
 	}
