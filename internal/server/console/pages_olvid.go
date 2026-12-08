@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"mirador-stack/internal/server/auth"
 	"strconv"
@@ -145,7 +146,7 @@ func (c *Console) postInstallerOlvid(q *req) {
 		return
 	}
 	if f.texte("action") == "ping" {
-		c.retour(q, "/settings/olvid/install", notif.PingOlvid(ctx, adresse), "le daemon répond à "+adresse)
+		c.retour(q, "/settings/olvid/install", notif.PingOlvid(ctx, adresse), fmt.Sprintf("le daemon répond à %s", adresse))
 		return
 	}
 	// La clé admin ne passe que par ici : jamais gardée, jamais écrite
@@ -160,5 +161,6 @@ func (c *Console) postInstallerOlvid(q *req) {
 		quoi = "créée"
 	}
 	_ = Auditer(ctx, c.db, q.qui(), "olvid_installer", res.Nom, "", "identité "+quoi+", clé client créée", q.ip.String(), q.t)
-	c.retour(q, "/settings/olvid", nil, "bot « "+res.Nom+" » prêt (identité "+quoi+") et Olvid activé : invitez-le maintenant depuis votre téléphone (étape 1 ci-dessous)")
+	// « créée » / « reprise » : traduits avec le message (valeur connue du catalogue).
+	c.retour(q, "/settings/olvid", nil, fmt.Sprintf("bot « %s » prêt (identité %s) et Olvid activé : invitez-le maintenant depuis votre téléphone (étape 1 ci-dessous)", res.Nom, quoi))
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -272,7 +273,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 
 	for _, m := range messages {
 		g.ajouterExtraits(ctx, m, &r, t)
-		g.ajouterChangements(ctx, m)
+		g.ajouterChangements(ctx, m, i18n.Lire(r.Langue))
 		if r.Mode == Ombre {
 			noterOmbre(ctx, g.opt.DB, m, &r, g.opt.Journal)
 			continue

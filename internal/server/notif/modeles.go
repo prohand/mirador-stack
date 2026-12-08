@@ -14,6 +14,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -132,22 +133,25 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 		d.Icone = "✅"
 	}
 	une := func(a alertes.Alerte, resolue bool) AlerteModele {
-		x := AlerteModele{Icone: pastille(a.Gravite), Titre: alertes.Libelle(a.Regle), Regle: a.Regle, Machine: a.Machine(),
+		// Valeurs dans la langue des messages (SPEC § 159) : libellé, dates,
+		// durées. Le modèle lui-même (écrit par l'administrateur) n'est
+		// jamais traduit.
+		x := AlerteModele{Icone: pastille(a.Gravite), Titre: libelleL(o.Langue, a.Regle), Regle: a.Regle, Machine: a.Machine(),
 			Gravite: a.Gravite, Resume: a.Resume, Description: a.Description, Valeur: valeur(a.Valeur),
 			Acquittee: a.AcquitteePar, Resolue: resolue, Changement: m.Changements[a.Etiquettes.Hash()],
 			Logs: strings.Join(m.Extraits[a.Etiquettes.Hash()], "\n")}
 		if d := debutActif(&a); !d.IsZero() {
-			x.Depuis = d.In(loc).Format("02/01 15:04")
+			x.Depuis = dateCourte(o.Langue, d.In(loc))
 			fin := m.Le
 			if resolue && !a.Fin.IsZero() {
 				fin = a.Fin
 			}
-			x.Duree = dureeCourte(fin.Sub(d))
+			x.Duree = dureeL(o.Langue, fin.Sub(d))
 		}
 		if resolue {
 			x.Icone = "✅"
 			if !a.Fin.IsZero() {
-				x.Fin = a.Fin.In(loc).Format("02/01 15:04")
+				x.Fin = dateCourte(o.Langue, a.Fin.In(loc))
 			}
 		}
 		if o.Lien != "" && a.ID > 0 {
@@ -345,35 +349,48 @@ func TitreModele(m *Message, o Mise) string {
 
 // ModeleDepart : texte proposé quand on écrit un modèle (proche de la mise
 // en forme de mirador).
-func ModeleDepart(typ string) Modele {
+func ModeleDepart(typ string) Modele { return ModeleDepartL(i18n.FR, typ) }
+
+// ModeleDepartL : ModeleDepart dans la langue des messages (SPEC § 159).
+// Une fois enregistré, le modèle appartient à l'administrateur : il n'est
+// plus jamais traduit.
+func ModeleDepartL(l i18n.Langue, typ string) Modele {
+	dp := deuxPoints(l)
 	ligne := "{{.Icone}} {{.Titre}}{{if .Machine}} · {{.Machine}}{{end}}\n{{if .Resume}}{{.Resume}}\n{{end}}"
+	depuis := i18n.T(l, "depuis {{.Depuis}} ({{.Duree}})")
 	switch typ {
 	case ModeleResolution:
-		return Modele{Titre: "✅ mirador : {{.Nb}} résolue(s)",
-			Corps: "{{range .Resolues}}✅ {{.Titre}}{{if .Machine}} · {{.Machine}}{{end}}\nfin {{.Fin}} (durée {{.Duree}})\n\n{{end}}"}
+		return Modele{Titre: "✅ mirador" + dp + i18n.T(l, "{{.Nb}} résolue(s)"),
+			Corps: "{{range .Resolues}}✅ {{.Titre}}{{if .Machine}} · {{.Machine}}{{end}}\n" +
+				i18n.T(l, "fin {{.Fin}} (durée {{.Duree}})") + "\n\n{{end}}"}
 	case ModeleRappel:
-		return Modele{Titre: "🔁 mirador : toujours en cours",
-			Corps: "{{range .Actives}}" + ligne + "depuis {{.Depuis}} ({{.Duree}}){{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
+		return Modele{Titre: "🔁 mirador" + dp + i18n.T(l, "toujours en cours"),
+			Corps: "{{range .Actives}}" + ligne + depuis + "{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
 	case ModeleEscalade:
-		return Modele{Titre: "⏫ mirador : pas prise en charge à temps",
-			Corps: "{{range .Actives}}" + ligne + "depuis {{.Depuis}} ({{.Duree}}){{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
+		return Modele{Titre: "⏫ mirador" + dp + i18n.T(l, "pas prise en charge à temps"),
+			Corps: "{{range .Actives}}" + ligne + depuis + "{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
 	case ModeleSite:
-		return Modele{Titre: "{{.Icone}} Site {{.Site}}{{if .Actives}} injoignable{{else}} de nouveau joignable{{end}}",
-			Corps: "{{if .Actives}}Machines muettes : {{range $i, $a := .Actives}}{{if $i}}, {{end}}{{$a.Machine}}{{end}}" +
-				"{{else}}Toutes les machines sont revenues.{{end}}{{if .Lien}}\n{{.Lien}}/outages?site={{.Site}}{{end}}"}
+		return Modele{Titre: "{{.Icone}} " + i18n.T(l, "Site {{.Site}}{{if .Actives}} injoignable{{else}} de nouveau joignable{{end}}"),
+			Corps: "{{if .Actives}}" + i18n.T(l, "Machines muettes :") + " {{range $i, $a := .Actives}}{{if $i}}, {{end}}{{$a.Machine}}{{end}}" +
+				"{{else}}" + i18n.T(l, "Toutes les machines sont revenues.") + "{{end}}{{if .Lien}}\n{{.Lien}}/outages?site={{.Site}}{{end}}"}
 	}
-	return Modele{Titre: "{{.Icone}} mirador : {{.Nb}} alerte(s)",
-		Corps: "{{range .Alertes}}" + ligne + "{{if .Resolue}}fin {{.Fin}}{{else}}depuis {{.Depuis}} ({{.Duree}}){{end}}{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
+	return Modele{Titre: "{{.Icone}} mirador" + dp + i18n.T(l, "{{.Nb}} alerte(s)"),
+		Corps: "{{range .Alertes}}" + ligne + "{{if .Resolue}}" + i18n.T(l, "fin {{.Fin}}") + "{{else}}" + depuis +
+			"{{end}}{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}
 }
 
 // MessageExemple : message d'exemple d'un type (aperçu, essai, validation).
-func MessageExemple(typ string, t time.Time) *Message {
+func MessageExemple(typ string, t time.Time) *Message { return MessageExempleL(i18n.FR, typ, t) }
+
+// MessageExempleL : MessageExemple, résumés des alertes d'exemple dans la
+// langue des messages.
+func MessageExempleL(l i18n.Langue, typ string, t time.Time) *Message {
 	a := func(id int64, regle, gravite, machine, resume string, depuis time.Duration) alertes.Alerte {
 		return alertes.Alerte{ID: id, Regle: regle, Gravite: gravite, Etat: alertes.Active, Resume: resume, Valeur: 96,
 			Etiquettes: labelsExemple(regle, gravite, machine), Debut: t.Add(-depuis), ActiveLe: t.Add(-depuis)}
 	}
-	disque := a(42, "DisquePresquePlein", alertes.Critique, "nas", "/volume1 : 96 % utilisés", 14*time.Minute)
-	agent := a(41, "MiseAJourAgentEchouee", alertes.Avertissement, "pve1", "La mise à jour de l'agent a échoué sur pve1", 31*time.Minute)
+	disque := a(42, "DisquePresquePlein", alertes.Critique, "nas", i18n.T(l, "/volume1 : 96 % utilisés"), 14*time.Minute)
+	agent := a(41, "MiseAJourAgentEchouee", alertes.Avertissement, "pve1", i18n.T(l, "La mise à jour de l'agent a échoué sur pve1"), 31*time.Minute)
 	m := &Message{Le: t, Groupe: "exemple", Gravite: alertes.Critique, Type: TypeAlerte, Actives: []alertes.Alerte{disque, agent}, Nouvelles: 2}
 	switch typ {
 	case ModeleResolution:
@@ -385,8 +402,8 @@ func MessageExemple(typ string, t time.Time) *Message {
 		m.Escalade = true
 	case ModeleSite:
 		m.Site = "bureau"
-		m.Actives = []alertes.Alerte{a(43, "AgentMuet", alertes.Critique, "pc-accueil", "pc-accueil ne remonte plus", 6*time.Minute),
-			a(44, "AgentMuet", alertes.Critique, "nas-bureau", "nas-bureau ne remonte plus", 6*time.Minute)}
+		m.Actives = []alertes.Alerte{a(43, "AgentMuet", alertes.Critique, "pc-accueil", i18n.T(l, "pc-accueil ne remonte plus"), 6*time.Minute),
+			a(44, "AgentMuet", alertes.Critique, "nas-bureau", i18n.T(l, "nas-bureau ne remonte plus"), 6*time.Minute)}
 	}
 	return m
 }

@@ -5,11 +5,11 @@ package notif
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"sort"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -247,12 +247,15 @@ func (g *Aiguilleur) SitesInjoignables() []SiteInjoignable {
 }
 
 // TitreSite : titre court d'un message de site (push, ntfy, e-mail), "" sinon.
-func (m *Message) TitreSite() string {
+func (m *Message) TitreSite() string { return m.titreSite(i18n.FR) }
+
+// titreSite : TitreSite dans la langue des messages.
+func (m *Message) titreSite(l i18n.Langue) string {
 	switch {
 	case m.Site == "":
 		return ""
 	case len(m.Actives) == 0:
-		return "Site " + m.Site + " de nouveau joignable"
+		return i18n.Tf(l, "Site %s de nouveau joignable", m.Site)
 	}
-	return fmt.Sprintf("Site %s injoignable (%d machines)", m.Site, len(m.Actives))
+	return i18n.Tf(l, "Site %s injoignable (%d machines)", m.Site, len(m.Actives))
 }
