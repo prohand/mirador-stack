@@ -43,6 +43,11 @@ func message(l Langue, s string, profondeur int) string {
 			return v
 		}
 	}
+	for _, m := range ms.fin[fin(s)] {
+		if v, ok := m.appliquer(s, profondeur); ok {
+			return v
+		}
+	}
 	for _, m := range ms.autres {
 		if v, ok := m.appliquer(s, profondeur); ok {
 			return v
@@ -52,16 +57,20 @@ func message(l Langue, s string, profondeur int) string {
 }
 
 type modele struct {
-	fr    string // clé française (ordre des essais)
-	fixe  int    // longueur du texte fixe : le modèle le plus précis d'abord
-	re    *regexp.Regexp
-	types []byte // verbe de chaque valeur : d, f ou s
-	en    string
+	fr   string // clé française (ordre des essais)
+	fixe int    // longueur du texte fixe : le modèle le plus précis d'abord
+	// morceaux : texte fixe avant, entre et après les valeurs (un de plus
+	// que de valeurs). Pas d'expression régulière : 1 500 modèles compilés
+	// prenaient 5,5 Mio ; ces morceaux, quelques centaines de Ko.
+	morceaux []string
+	types    []byte // verbe de chaque valeur : d, f ou s
+	en       string
 }
 
 type modeles struct {
 	par    map[string][]modele
-	autres []modele // clés qui commencent par une valeur
+	fin    map[string][]modele // commencent par une valeur : rangés par la fin
+	autres []modele            // commencent et finissent par une valeur
 }
 
 var (
@@ -76,6 +85,7 @@ var reVerbe = regexp.MustCompile(`%(?:\[\d+\])?[-+#0]*\d*(?:\.\d+)?[dsqvfgxXcw]`
 func modelesCompiles() modeles {
 	unModele.Do(func() {
 		lesModeles.par = map[string][]modele{}
+		lesModeles.fin = map[string][]modele{}
 		for fr, en := range catalogue() {
 			if !strings.Contains(fr, "%") || strings.Count(fr, "%") == 2*strings.Count(fr, "%%") {
 				continue
@@ -86,6 +96,8 @@ func modelesCompiles() modeles {
 			}
 			if d := debut(fr); d != "" && !strings.HasPrefix(fr, "%") {
 				lesModeles.par[d] = append(lesModeles.par[d], m)
+			} else if f := fin(fr); f != "" && !reFinVerbe.MatchString(fr) {
+				lesModeles.fin[f] = append(lesModeles.fin[f], m)
 			} else {
 				lesModeles.autres = append(lesModeles.autres, m)
 			}
@@ -105,57 +117,141 @@ func modelesCompiles() modeles {
 		for _, ms := range lesModeles.par {
 			trier(ms)
 		}
+		for _, ms := range lesModeles.fin {
+			trier(ms)
+		}
 		trier(lesModeles.autres)
 	})
 	return lesModeles
 }
 
-// compiler : « %d règle(s) » → ^(-?\d+) règle\(s\)$.
+// compiler : « %d règle(s) de %s » → morceaux ["", " règle(s) de ", ""],
+// valeurs d et s.
 func compiler(fr, en string) (modele, bool) {
-	var b strings.Builder
-	b.WriteString("^")
+	var morceaux []string
 	var types []byte
 	reste := fr
 	for {
 		loc := reVerbe.FindStringIndex(reste)
 		if loc == nil {
-			b.WriteString(regexp.QuoteMeta(strings.ReplaceAll(reste, "%%", "%")))
+			morceaux = append(morceaux, strings.ReplaceAll(reste, "%%", "%"))
 			break
 		}
-		b.WriteString(regexp.QuoteMeta(strings.ReplaceAll(reste[:loc[0]], "%%", "%")))
-		verbe := reste[loc[1]-1]
-		switch verbe {
+		morceaux = append(morceaux, strings.ReplaceAll(reste[:loc[0]], "%%", "%"))
+		switch reste[loc[1]-1] {
 		case 'd', 'x', 'X':
-			b.WriteString(`(-?[0-9a-fA-F]+)`)
 			types = append(types, 'd')
 		case 'f', 'g':
-			b.WriteString(`(-?[0-9]+(?:[.,][0-9]+)?)`)
 			types = append(types, 'f')
 		default:
-			b.WriteString(`(.+?)`)
 			types = append(types, 's')
 		}
 		reste = reste[loc[1]:]
 	}
-	b.WriteString("$")
-	re, err := regexp.Compile(b.String())
-	if err != nil {
-		return modele{}, false
+	fixe := 0
+	for _, m := range morceaux {
+		fixe += len(m)
 	}
-	fixe := len(reVerbe.ReplaceAllString(fr, ""))
-	return modele{fr: fr, fixe: fixe, re: re, types: types, en: en}, true
+	// Phrase anglaise prête : les valeurs arrivent en texte, %d et %f
+	// deviennent %s (%q reste : remis entre guillemets ; %[2]d → %[2]s).
+	en = reVerbe.ReplaceAllStringFunc(en, func(v string) string {
+		if strings.HasSuffix(v, "q") {
+			return v
+		}
+		if strings.HasPrefix(v, "%[") {
+			return v[:strings.Index(v, "]")+1] + "s"
+		}
+		return "%s"
+	})
+	return modele{fr: fr, fixe: fixe, morceaux: morceaux, types: types, en: en}, true
+}
+
+// valeurs : le texte suit-il le modèle ? Rend les valeurs trouvées. Une
+// valeur %s prend le moins de texte possible (comme (.+?)), avec retour en
+// arrière si la suite ne colle pas ; %d : chiffres (ou hexadécimal), signe
+// permis ; %f : chiffres avec virgule ou point.
+func (m modele) valeurs(s string) ([]string, bool) {
+	// Tri rapide avant le détail : début, fin, puis chaque morceau fixe
+	// présent quelque part (la plupart des modèles s'arrêtent là).
+	if !strings.HasPrefix(s, m.morceaux[0]) || !strings.HasSuffix(s, m.morceaux[len(m.morceaux)-1]) {
+		return nil, false
+	}
+	for _, f := range m.morceaux[1 : len(m.morceaux)-1] {
+		if !strings.Contains(s, f) {
+			return nil, false
+		}
+	}
+	vals := make([]string, len(m.types))
+	if m.suite(s[len(m.morceaux[0]):], 0, vals) {
+		return vals, true
+	}
+	return nil, false
+}
+
+// suite : à partir de la valeur i, le reste du texte colle-t-il ?
+func (m modele) suite(s string, i int, vals []string) bool {
+	if i == len(m.types) {
+		return s == ""
+	}
+	apres := m.morceaux[i+1]
+	// Essais du plus court au plus long : chaque fin possible de la valeur
+	// est une position où commence le morceau suivant.
+	for fin := 1; fin <= len(s); fin++ {
+		v := s[:fin]
+		if !valeurPermise(m.types[i], v) {
+			if m.types[i] != 's' {
+				return false // un nombre ne redevient pas valable en s'allongeant
+			}
+			continue
+		}
+		if !strings.HasPrefix(s[fin:], apres) {
+			continue
+		}
+		if m.suite(s[fin+len(apres):], i+1, vals) {
+			vals[i] = v
+			return true
+		}
+	}
+	return false
+}
+
+// valeurPermise : v peut-il être (le début d') une valeur de ce type ?
+func valeurPermise(t byte, v string) bool {
+	switch t {
+	case 'd':
+		for k, r := range v {
+			if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F' || r == '-' && k == 0) {
+				return false
+			}
+		}
+		return v != "-"
+	case 'f':
+		point := false
+		for k, r := range v {
+			switch {
+			case r >= '0' && r <= '9':
+			case r == '-' && k == 0:
+			case (r == '.' || r == ',') && !point && k > 0:
+				point = true
+			default:
+				return false
+			}
+		}
+		return v != "-"
+	}
+	return true
 }
 
 // appliquer : valeurs du texte français remises dans la phrase anglaise.
 // Les valeurs sont données comme du texte (déjà mises en forme), les %d et
 // %f de la phrase anglaise deviennent donc %s.
 func (m modele) appliquer(s string, profondeur int) (string, bool) {
-	p := m.re.FindStringSubmatch(s)
-	if p == nil {
+	p, ok := m.valeurs(s)
+	if !ok {
 		return "", false
 	}
-	args := make([]any, 0, len(p)-1)
-	for _, v := range p[1:] {
+	args := make([]any, 0, len(p))
+	for _, v := range p {
 		if strings.HasPrefix(v, "\"") {
 			if u, err := strconv.Unquote(v); err == nil {
 				args = append(args, u)
@@ -167,16 +263,7 @@ func (m modele) appliquer(s string, profondeur int) (string, bool) {
 		}
 		args = append(args, v)
 	}
-	en := reVerbe.ReplaceAllStringFunc(m.en, func(v string) string {
-		if strings.HasSuffix(v, "q") {
-			return v // %q : remis entre guillemets
-		}
-		if strings.HasPrefix(v, "%[") {
-			return v[:strings.Index(v, "]")+1] + "s"
-		}
-		return "%s"
-	})
-	return Valeur(EN, fmt.Sprintf(en, args...)), true
+	return Valeur(EN, fmt.Sprintf(m.en, args...)), true
 }
 
 // debut : deux premières lettres (clé de rangement des modèles).
@@ -187,3 +274,17 @@ func debut(s string) string {
 	}
 	return string(r[:2])
 }
+
+// fin : deux dernières lettres (rangement des modèles qui commencent par une
+// valeur).
+func fin(s string) string {
+	r := []rune(s)
+	if len(r) < 2 {
+		return string(r)
+	}
+	return string(r[len(r)-2:])
+}
+
+// reFinVerbe : la clé finit par une valeur (ou par un « % » collé à ses
+// deux dernières lettres) : pas rangée par la fin.
+var reFinVerbe = regexp.MustCompile(`%(?:\[\d+\])?[-+#0]*\d*(?:\.\d+)?[dsqvfgxXcw]$|%.?.?$`)
