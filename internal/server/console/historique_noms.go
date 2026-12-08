@@ -50,7 +50,7 @@ func avecNomsAnciens(source storage.Queryable, anciens func() map[string]string,
 					r[i] = regexp.QuoteMeta(r[i])
 				}
 				if sans, err = labels.NewMatcher(labels.MatchNotRegexp, etiquetteNom, strings.Join(r, "|")); err != nil {
-					q.Close()
+					_ = q.Close() // l'erreur du filtre suffit
 					return nil, err
 				}
 			}
