@@ -217,7 +217,7 @@ func (c *Console) donneesAccueilVue(q *req) donneesAccueil {
 	d := c.donneesAccueil(q)
 	if q.r.URL.Query().Get("vue") == "ruche" {
 		d.Vue = "ruche"
-		d.Ruche = c.ruche(q.r.Context(), q.r.URL.Query().Get("ruche"), d.Parc, q.t)
+		d.Ruche = c.ruche(q.r.Context(), q.r.URL.Query().Get("ruche"), d.Parc, q.t, q.l)
 	}
 	return d
 }
@@ -308,7 +308,7 @@ func (c *Console) donneesAccueil(q *req) donneesAccueil {
 			}
 		}
 	}
-	d.R = c.regarderAccueil(ctx, &d, majEchec, q.t)
+	d.R = c.regarderAccueilL(ctx, q.l, &d, majEchec, q.t)
 	return d
 }
 
@@ -600,7 +600,7 @@ func (c *Console) postEquipement(q *req) {
 				c.opt.Ingestion.OublierEquipements()
 			}
 		}
-		c.retour(q, "/machines/"+url.PathEscape(nom), err, "équipement « "+nom+" » créé et rattaché au collecteur "+par)
+		c.retour(q, "/machines/"+url.PathEscape(nom), err, fmt.Sprintf("équipement « %s » créé et rattaché au collecteur %s", nom, par))
 		return
 	}
 	if err == nil {
@@ -617,9 +617,9 @@ func (c *Console) postEquipement(q *req) {
 	d := c.donneesAjout(q, "equipement")
 	d.Equipement, d.TokenEquipement = nom, token
 	if err != nil {
-		c.flash(q, "", "équipement créé, mais : "+err.Error())
+		c.flash(q, "", fmt.Sprintf("équipement créé, mais : %s", err.Error()))
 	} else {
-		c.flash(q, "équipement « "+nom+" » créé : copier son token maintenant, il n'est affiché qu'ici", "")
+		c.flash(q, fmt.Sprintf("équipement « %s » créé : copier son token maintenant, il n'est affiché qu'ici", nom), "")
 	}
 	c.rendre(q, "machines-ajouter", "Ajouter une machine", "machines", d)
 }
@@ -1096,7 +1096,7 @@ func (c *Console) postMachine(q *req) {
 			return
 		}
 		n, err := c.enregistrerModelesMachine(q, m)
-		c.retour(q, vers+"#modeles", err, "modèles enregistrés ("+strconv.Itoa(n)+" changement(s)) : configuration envoyée à l'agent, règles actives sous une minute")
+		c.retour(q, vers+"#modeles", err, fmt.Sprintf("modèles enregistrés (%d changement(s)) : configuration envoyée à l'agent, règles actives sous une minute", n))
 		return
 	}
 	switch action {
@@ -1110,7 +1110,7 @@ func (c *Console) postMachine(q *req) {
 		var id int64
 		if id, err = flotte.IDMachine(ctx, c.db, nom); err == nil {
 			if d := q.t.Sub(flotte.VerificationDe(id)); d < time.Minute {
-				err = errors.New("vérification déjà demandée il y a " + dureeLisible(d.Round(time.Second)) + " : une par minute au plus")
+				err = fmt.Errorf("vérification déjà demandée il y a %s : une par minute au plus", dureeLisible(d.Round(time.Second)))
 			} else {
 				flotte.DemanderVerification(id, q.t)
 				// Alertes réévaluées quand le relevé (puis l'assistant root) est arrivé.
@@ -1189,7 +1189,7 @@ func (c *Console) postMachine(q *req) {
 		if adresse, err = c.adresseRefuseeDe(q, nom, f("adresse")); err == nil {
 			m, _ := c.machine(q)
 			err = flotte.DefinirIPs(ctx, c.db, nom, m.IPsAutorisees+", "+adresse, q.qui(), q.t)
-			ok = adresse + " autorisée pour le token de " + nom
+			ok = fmt.Sprintf("%s autorisée pour le token de %s", adresse, nom)
 		}
 	case "revoquer":
 		err = flotte.Revoquer(ctx, c.db, nom, q.qui(), q.t)
@@ -1197,7 +1197,7 @@ func (c *Console) postMachine(q *req) {
 	case "token":
 		var tok string
 		if tok, err = flotte.TokenManuel(ctx, c.db, nom, q.qui(), q.t); err == nil {
-			ok = "nouveau token (affiché une seule fois ; l'ancien est révoqué) : " + tok
+			ok = fmt.Sprintf("nouveau token (affiché une seule fois ; l'ancien est révoqué) : %s", tok)
 		}
 	case "maj_forcer":
 		var id int64
@@ -1218,7 +1218,7 @@ func (c *Console) postMachine(q *req) {
 					err = errors.New("version actuelle inconnue (aucun battement)")
 					break
 				}
-				ok = "mises à jour bloquées sur cette machine (version " + v + " gardée)"
+				ok = fmt.Sprintf("mises à jour bloquées sur cette machine (version %s gardée)", v)
 			}
 			err = flotte.DefinirCible(ctx, c.db, id, v, q.qui(), q.t)
 		}
@@ -1266,12 +1266,12 @@ func (c *Console) postMachine(q *req) {
 		vers += "#equipements"
 		if action == "detacher" {
 			err = flotte.DetacherEquipement(ctx, c.db, idE, q.qui(), q.t)
-			ok = eq + " n'est plus relevé par un collecteur"
+			ok = fmt.Sprintf("%s n'est plus relevé par un collecteur", eq)
 			break
 		}
 		if idC, err = flotte.IDMachine(ctx, c.db, nom); err == nil {
 			err = flotte.RattacherEquipement(ctx, c.db, idC, idE, q.qui(), q.t)
-			ok = eq + " rattaché : le collecteur reçoit sa nouvelle liste tout de suite"
+			ok = fmt.Sprintf("%s rattaché : le collecteur reçoit sa nouvelle liste tout de suite", eq)
 		}
 	case "supprimer":
 		err = flotte.Supprimer(ctx, c.db, nom, q.qui(), q.t)
@@ -1409,7 +1409,7 @@ func (c *Console) lancerImport(depot, tag, qui string, toutes bool) bool {
 			depot, tag, qui+" (GitHub "+depot+")", c.maintenant())
 		res := ""
 		if len(archs) > 0 {
-			res = "importée et signature vérifiée : " + strings.Join(archs, ", ")
+			res = fmt.Sprintf("importée et signature vérifiée : %s", strings.Join(archs, ", "))
 		}
 		if err != nil {
 			if res != "" {
@@ -1458,7 +1458,7 @@ func (c *Console) pageMisesAJour(q *req) {
 	// importent) ; en cas d'échec, le champ à taper reste là.
 	if q.admin() && e6 == nil {
 		if vs, err := c.versionsGitHub(ctx, d.Depot, q.t); err != nil {
-			d.ListeGitHub = "Liste des versions de GitHub indisponible (" + err.Error() + ") : taper le numéro"
+			d.ListeGitHub = q.Tf("Liste des versions de GitHub indisponible (%s) : taper le numéro", err.Error())
 		} else {
 			for _, v := range vs {
 				p := versionProposee{Tag: v.Tag, Importee: vu[strings.TrimPrefix(v.Tag, "v")] || vu[v.Tag]}
@@ -1497,7 +1497,7 @@ func (c *Console) postMisesAJour(q *req) {
 			if id, err = flotte.IDMachine(ctx, c.db, q.r.PostFormValue("machine")); err == nil {
 				err = flotte.DefinirCible(ctx, c.db, id, q.r.PostFormValue("version"), q.qui(), q.t)
 			}
-			ok = "version assignée à " + q.r.PostFormValue("machine") + " : elle se met à jour dans la fenêtre horaire (ou tout de suite avec « Mettre à jour maintenant »)"
+			ok = fmt.Sprintf("version assignée à %s : elle se met à jour dans la fenêtre horaire (ou tout de suite avec « Mettre à jour maintenant »)", q.r.PostFormValue("machine"))
 		case "vagues":
 			// Déploiement par vagues (SPEC § 141) : essai, groupe, site, tout.
 			var vs []flotte.Vague
@@ -1527,13 +1527,13 @@ func (c *Console) postMisesAJour(q *req) {
 					n++
 				}
 			}
-			ok = fmt.Sprintf("mise à jour redemandée à %d %s", n, accorder(n, "machine(s)"))
+			ok = fmt.Sprintf("mise à jour redemandée à %d machine(s)", n)
 		case "forcer":
 			var id int64
 			if id, err = flotte.IDMachine(ctx, c.db, q.r.PostFormValue("machine")); err == nil {
 				err = flotte.ForcerMaj(ctx, c.db, id, q.qui(), q.t)
 			}
-			ok = "mise à jour demandée à " + q.r.PostFormValue("machine") + " : elle vérifie dans la minute"
+			ok = fmt.Sprintf("mise à jour demandée à %s : elle vérifie dans la minute", q.r.PostFormValue("machine"))
 		case "depot":
 			err = flotte.DefinirDepot(ctx, c.db, q.r.PostFormValue("depot"), q.qui(), q.t)
 			ok = "dépôt des versions enregistré"
@@ -1561,7 +1561,7 @@ func (c *Console) postMisesAJour(q *req) {
 		case "supprimer_version":
 			v := q.r.PostFormValue("version")
 			err = flotte.SupprimerVersion(ctx, c.db, filepath.Join(c.opt.Donnees, "versions"), v, q.qui(), q.t)
-			ok = "version " + v + " supprimée (réimportable depuis GitHub)"
+			ok = fmt.Sprintf("version %s supprimée (réimportable depuis GitHub)", v)
 		case "cles":
 			err = flotte.DefinirClesPubliques(ctx, c.db, q.r.PostFormValue("cles"), q.qui(), q.t)
 			ok = "clé publique enregistrée : elle sera posée sur les machines installées à partir de maintenant"
@@ -1904,7 +1904,7 @@ func (c *Console) donneesAller(q *req) {
 			if m.Statut == "approuvee" {
 				out = append(out, destination{m.Nom, "Machine", "/machines/" + url.PathEscape(m.Nom)})
 				if q.admin() {
-					out = append(out, destination{"Mettre " + m.Nom + " en maintenance…", "Action",
+					out = append(out, destination{q.Tf("Mettre %s en maintenance…", m.Nom), "Action",
 						"/mute?maintenance=" + url.QueryEscape("machine:"+m.Nom) + "#maintenance"})
 				}
 			}
@@ -1912,6 +1912,13 @@ func (c *Console) donneesAller(q *req) {
 	}
 	for _, t := range c.listeTableaux() {
 		out = append(out, destination{t.Titre, "Tableau", "/dashboards/" + url.PathEscape(t.Nom)})
+	}
+	// Titres des pages dans la langue de l'interface (SPEC § 159) ; le genre
+	// reste tel quel (le script s'en sert pour ranger les lignes).
+	for i := range out {
+		if out[i].Genre == "Page" {
+			out[i].Titre = q.T(out[i].Titre)
+		}
 	}
 	q.w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	q.w.Header().Set("Cache-Control", "no-store")

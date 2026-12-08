@@ -1,17 +1,17 @@
 {{define "contenu"}}
-<div class="titre-page"><div><h1>Réglages</h1><p>Chaque carte montre l'état du moment ; orange : à regarder.</p></div></div>
+<div class="titre-page"><div><h1>{{t "Réglages"}}</h1><p>{{t "Chaque carte montre l'état du moment ; orange : à regarder."}}</p></div></div>
 <div class="grille cartes-reglages">
 {{range sectionsReglages $.Olvid}}{{$e := index $.D.Etats .Cle}}<a class="carte lien-carte carte-reglage" href="{{.Href}}">
-<div class="titre-icone">{{if .Icone}}<span class="puce {{.Teinte}}"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span>{{end}}<h2>{{.Titre}}</h2></div>
-<small>{{.Aide}}</small>
+<div class="titre-icone">{{if .Icone}}<span class="puce {{.Teinte}}"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span>{{end}}<h2>{{t .Titre}}</h2></div>
+<small>{{t .Aide}}</small>
 {{if ge $e.Jauge 0}}<meter class="mini-jauge" min="0" max="100" low="75" high="90" optimum="0" value="{{$e.Jauge}}"></meter>{{end}}
-{{if $e.Texte}}<small class="etat-texte">{{$e.Texte}}</small>{{end}}
-{{if $e.Pastilles}}<span class="etat-ligne">{{range $e.Pastilles}}<span class="pastille {{.Classe}}">{{.Texte}}</span>{{end}}</span>{{end}}
+{{if $e.Texte}}<small class="etat-texte">{{t $e.Texte}}</small>{{end}}
+{{if $e.Pastilles}}<span class="etat-ligne">{{range $e.Pastilles}}<span class="pastille {{.Classe}}">{{t .Texte}}</span>{{end}}</span>{{end}}
 </a>
 {{end}}</div>
-<section class="carte"><h2>Ailleurs dans mirador</h2>
-<p class="sous">Ces réglages sont rangés avec ce qu'ils concernent.</p>
+<section class="carte"><h2>{{t "Ailleurs dans mirador"}}</h2>
+<p class="sous">{{t "Ces réglages sont rangés avec ce qu'ils concernent."}}</p>
 <div class="liens-ailleurs">
-{{range pagesLieesReglages}}{{$p := index $.D.Liees .Href}}<a href="{{.Href}}" title="{{.Aide}}"><span>{{.Titre}}</span><small>{{if $p.Texte}}<span class="pastille {{$p.Classe}}">{{$p.Texte}}</span>{{else}}{{.Ou}}{{end}} ›</small></a>
+{{range pagesLieesReglages}}{{$p := index $.D.Liees .Href}}<a href="{{.Href}}" title="{{t .Aide}}"><span>{{t .Titre}}</span><small>{{if $p.Texte}}<span class="pastille {{$p.Classe}}">{{t $p.Texte}}</span>{{else}}{{t .Ou}}{{end}} ›</small></a>
 {{end}}</div></section>
 {{end}}

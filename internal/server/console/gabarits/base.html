@@ -24,47 +24,47 @@
   <aside class="barre">
     <div class="barre-tete">
       <a class="logo" href="/" title="mirador"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3E63DD"></rect><path d="M7 20 L12.5 12.5 L17 18 L20.5 13.5 L25 20" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path></svg><span class="txt">mirador</span></a>
-      <button type="button" class="replier" data-replier aria-label="Replier ou déplier le menu" title="Replier ou déplier le menu"><svg class="icone"><use href="#i-chevron"></use></svg></button>
+      <button type="button" class="replier" data-replier aria-label="{{t "Replier ou déplier le menu"}}" title="{{t "Replier ou déplier le menu"}}"><svg class="icone"><use href="#i-chevron"></use></svg></button>
     </div>
-    <button type="button" class="aller" data-aller title="Aller à une machine, un tableau ou une page (Ctrl+K)"><svg class="icone"><use href="#i-loupe"></use></svg><span>Aller à…</span><kbd>Ctrl K</kbd></button>
-    <nav aria-label="Menu principal" data-menu-principal>
-      {{range .MenuElements}}{{if .Titre}}<div class="groupe {{.Classe}}">{{.Titre}}</div>{{else}}{{template "lien-menu-el" .}}{{end}}{{end}}
+    <button type="button" class="aller" data-aller title="{{t "Aller à une machine, un tableau ou une page (Ctrl+K)"}}"><svg class="icone"><use href="#i-loupe"></use></svg><span>{{t "Aller à…"}}</span><kbd>{{t "Ctrl K"}}</kbd></button>
+    <nav aria-label="{{t "Menu principal"}}" data-menu-principal>
+      {{range .MenuElements}}{{if .Titre}}<div class="groupe {{.Classe}}">{{t .Titre}}</div>{{else}}{{template "lien-menu-el" .}}{{end}}{{end}}
     </nav>
-    <button type="button" class="modifier-menu" data-modifier-menu title="Changer l'ordre du menu, masquer des entrées"><svg class="icone"><use href="#i-menu"></use></svg><span class="txt">Modifier le menu</span></button>
+    <button type="button" class="modifier-menu" data-modifier-menu title="{{t "Changer l'ordre du menu, masquer des entrées"}}"><svg class="icone"><use href="#i-menu"></use></svg><span class="txt">{{t "Modifier le menu"}}</span></button>
     <div class="barre-pied">
-      <a class="moi" href="/account" title="Mon compte"><span class="avatar">{{initiale .Utilisateur}}</span><span class="txt">{{.Utilisateur}}<small>{{if .Admin}}Administrateur{{else}}Lecture seule{{end}}</small></span></a>
+      <a class="moi" href="/account" title="{{t "Mon compte"}}"><span class="avatar">{{initiale .Utilisateur}}</span><span class="txt">{{.Utilisateur}}<small>{{if .Admin}}{{t "Administrateur"}}{{else}}{{t "Lecture seule"}}{{end}}</small></span></a>
       <form method="post" action="/logout" class="sortir">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <button type="submit" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icone"><use href="#i-sortir"></use></svg></button>
+        <button type="submit" aria-label="{{t "Se déconnecter"}}" title="{{t "Se déconnecter"}}"><svg class="icone"><use href="#i-sortir"></use></svg></button>
       </form>
     </div>
-    <form method="post" action="/account/help" class="bascule-aides" data-aides role="radiogroup" aria-label="Aides de l'interface">
+    <form method="post" action="/account/help" class="bascule-aides" data-aides role="radiogroup" aria-label="{{t "Aides de l'interface"}}">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Chemin}}">
-      <button type="submit" name="aides" value="avec" role="radio" aria-checked="{{if .SansAides}}false{{else}}true{{end}}" title="Aides affichées sous les champs"><svg class="icone"><use href="#i-aide"></use></svg><span class="txt">Avec aides</span></button>
-      <button type="submit" name="aides" value="sans" role="radio" aria-checked="{{if .SansAides}}true{{else}}false{{end}}" title="Aides masquées (les avertissements restent)"><svg class="icone"><use href="#i-aide-non"></use></svg><span class="txt">Sans aides</span></button>
+      <button type="submit" name="aides" value="avec" role="radio" aria-checked="{{if .SansAides}}false{{else}}true{{end}}" title="{{t "Aides affichées sous les champs"}}"><svg class="icone"><use href="#i-aide"></use></svg><span class="txt">{{t "Avec aides"}}</span></button>
+      <button type="submit" name="aides" value="sans" role="radio" aria-checked="{{if .SansAides}}true{{else}}false{{end}}" title="{{t "Aides masquées (les avertissements restent)"}}"><svg class="icone"><use href="#i-aide-non"></use></svg><span class="txt">{{t "Sans aides"}}</span></button>
     </form>
-    <form method="post" action="/account/theme" class="themes" data-themes role="radiogroup" aria-label="Thème de l'interface">
+    <form method="post" action="/account/theme" class="themes" data-themes role="radiogroup" aria-label="{{t "Thème de l'interface"}}">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Chemin}}">
-      <button type="submit" name="theme" value="clair" role="radio" aria-checked="{{if eq .ThemeChoix "clair"}}true{{else}}false{{end}}" title="Jour"><svg class="icone"><use href="#i-soleil"></use></svg><span class="txt">Jour</span></button>
-      <button type="submit" name="theme" value="sombre" role="radio" aria-checked="{{if eq .ThemeChoix "sombre"}}true{{else}}false{{end}}" title="Nuit"><svg class="icone"><use href="#i-lune"></use></svg><span class="txt">Nuit</span></button>
-      <button type="submit" name="theme" value="auto" role="radio" aria-checked="{{if eq .ThemeChoix "auto"}}true{{else}}false{{end}}" title="Auto : suit le réglage de l'ordinateur ou du téléphone"><svg class="icone"><use href="#i-ecran"></use></svg><span class="txt">Auto</span></button>
+      <button type="submit" name="theme" value="clair" role="radio" aria-checked="{{if eq .ThemeChoix "clair"}}true{{else}}false{{end}}" title="{{t "Jour"}}"><svg class="icone"><use href="#i-soleil"></use></svg><span class="txt">{{t "Jour"}}</span></button>
+      <button type="submit" name="theme" value="sombre" role="radio" aria-checked="{{if eq .ThemeChoix "sombre"}}true{{else}}false{{end}}" title="{{t "Nuit"}}"><svg class="icone"><use href="#i-lune"></use></svg><span class="txt">{{t "Nuit"}}</span></button>
+      <button type="submit" name="theme" value="auto" role="radio" aria-checked="{{if eq .ThemeChoix "auto"}}true{{else}}false{{end}}" title="{{t "Auto : suit le réglage de l'ordinateur ou du téléphone"}}"><svg class="icone"><use href="#i-ecran"></use></svg><span class="txt">{{t "Auto"}}</span></button>
     </form>
   </aside>
   {{/* Téléphone : barre du bas (4 pages + « Plus » qui ouvre tout le menu). Cachée sur grand écran. */}}
-  <nav class="nav-bas" aria-label="Menu rapide" data-menu-bas="{{range $i, $c := .MenuBasCles}}{{if $i}} {{end}}{{$c}}{{end}}">
-    {{range .MenuBas}}<a href="{{.Href}}" title="{{.Libelle}}"{{if .Actif}} class="actif" aria-current="page"{{end}}><svg class="icone"><use href="#i-{{.Icone}}"></use></svg><span>{{.Court}}</span>{{if .Compteur}}<b class="compteur{{if .ClasseCompteur}} {{.ClasseCompteur}}{{end}}">{{.Compteur}}</b>{{end}}</a>
-    {{end}}    <button type="button" data-menu-plus aria-expanded="false" aria-label="Ouvrir ou fermer tout le menu"><svg class="icone"><use href="#i-menu"></use></svg><span>Plus</span></button>
+  <nav class="nav-bas" aria-label="{{t "Menu rapide"}}" data-menu-bas="{{range $i, $c := .MenuBasCles}}{{if $i}} {{end}}{{$c}}{{end}}">
+    {{range .MenuBas}}<a href="{{.Href}}" title="{{t .Libelle}}"{{if .Actif}} class="actif" aria-current="page"{{end}}><svg class="icone"><use href="#i-{{.Icone}}"></use></svg><span>{{t .Court}}</span>{{if .Compteur}}<b class="compteur{{if .ClasseCompteur}} {{.ClasseCompteur}}{{end}}">{{.Compteur}}</b>{{end}}</a>
+    {{end}}    <button type="button" data-menu-plus aria-expanded="false" aria-label="{{t "Ouvrir ou fermer tout le menu"}}"><svg class="icone"><use href="#i-menu"></use></svg><span>{{t "Plus"}}</span></button>
   </nav>
   <div class="contenu">
-    {{if .ModeAdmin}}<div class="bandeau admin" data-bandeau-admin><svg class="icone"><use href="#i-cadenas"></use></svg> <span>Mode administration jusqu'à <strong>{{.ModeAdmin}}</strong><span class="masque-tel"> : plus besoin du code 2FA pour les actions (sauf la sécurité des comptes).</span></span> <form method="post" action="/admin-mode/exit" class="en-ligne">{{template "csrf" .CSRF}}<button class="lien">Quitter</button></form></div>{{end}}
+    {{if .ModeAdmin}}<div class="bandeau admin" data-bandeau-admin><svg class="icone"><use href="#i-cadenas"></use></svg> <span>{{t "Mode administration jusqu'à"}} <strong>{{.ModeAdmin}}</strong><span class="masque-tel">{{t " : plus besoin du code 2FA pour les actions (sauf la sécurité des comptes)."}}</span></span> <form method="post" action="/admin-mode/exit" class="en-ligne">{{template "csrf" .CSRF}}<button class="lien">{{t "Quitter"}}</button></form></div>{{end}}
     {{/* Mode fermé (retour du 21/11) : le rouvrir d'ici, sans passer par « Mon compte ». Caché tant que le mode est ouvert ; le navigateur l'affiche à l'expiration. */}}
-    {{if .ModeAdminPossible}}<div class="bandeau admin-ferme" data-bandeau-admin-ferme{{if .ModeAdmin}} hidden{{end}}><svg class="icone"><use href="#i-cadenas"></use></svg> <span>Mode administration fermé<span class="masque-tel"> : le code 2FA est demandé pour chaque action</span>.</span> <form method="post" action="/admin-mode/open" class="en-ligne">{{template "csrf" .CSRF}}<input type="hidden" name="retour" value="{{.Chemin}}"><button class="lien" data-code data-ouvrir-admin>Ouvrir</button></form><noscript><a href="/account#mode-admin">Ouvrir</a></noscript></div>{{end}}
+    {{if .ModeAdminPossible}}<div class="bandeau admin-ferme" data-bandeau-admin-ferme{{if .ModeAdmin}} hidden{{end}}><svg class="icone"><use href="#i-cadenas"></use></svg> <span>{{t "Mode administration fermé"}}<span class="masque-tel">{{t " : le code 2FA est demandé pour chaque action"}}</span>.</span> <form method="post" action="/admin-mode/open" class="en-ligne">{{template "csrf" .CSRF}}<input type="hidden" name="retour" value="{{.Chemin}}"><button class="lien" data-code data-ouvrir-admin>{{t "Ouvrir"}}</button></form><noscript><a href="/account#mode-admin">{{t "Ouvrir"}}</a></noscript></div>{{end}}
     {{range .AConfirmer}}<div class="bandeau aconfirmer">
-      <span>Changement « {{.Quoi}} » fait par {{.Par}} : <strong>à confirmer avant {{dateS .ExpireLe}}</strong>, sinon l'ancienne valeur revient.</span>
-      <form method="post" action="/confirm" class="enligne"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>Confirmer</button></form>
+      <span>{{tf "Changement « %s » fait par %s :" .Quoi .Par}} <strong>{{tf "à confirmer avant %s" (dateS .ExpireLe)}}</strong>{{t ", sinon l'ancienne valeur revient."}}</span>
+      <form method="post" action="/confirm" class="enligne"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>{{t "Confirmer"}}</button></form>
     </div>{{end}}
     <main>
-      {{if .ModeOmbre}}<div class="etat-ombre"><a href="/settings/notifications" title="Les alertes sont calculées mais aucune notification ne part. Cliquer pour changer.">Mode ombre : aucune notification</a></div>{{end}}
+      {{if .ModeOmbre}}<div class="etat-ombre"><a href="/settings/notifications" title="{{t "Les alertes sont calculées mais aucune notification ne part. Cliquer pour changer."}}">{{t "Mode ombre : aucune notification"}}</a></div>{{end}}
       {{if .Flash}}<p class="message ok" role="status" data-message-unique>{{.Flash}}</p>{{end}}
       {{if .Alerte}}<p class="message erreur" role="alert" data-message-unique>{{.Alerte}}</p>{{end}}
       {{template "contenu" .}}

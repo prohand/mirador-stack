@@ -5,6 +5,7 @@ package console
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -127,5 +128,5 @@ func (c *Console) postPushTester(q *req) {
 	}
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.EssaiPushLe = q.t })
 	n, err := notif.TesterPush(q.r.Context(), c.db, c.opt.Cle, q.u.ID, q.t)
-	c.retour(q, "/account#push", err, accorder(n, "notification d'essai envoyée à "+strconv.Itoa(n)+" appareil(s)"))
+	c.retour(q, "/account#push", err, fmt.Sprintf("notification d'essai envoyée à %d appareil(s)", n))
 }

@@ -251,13 +251,13 @@ func fonctionsFR() template.FuncMap {
 		// dict : paramètres nommés pour un morceau de gabarit (« clé », valeur…).
 		"dict": func(kv ...any) (map[string]any, error) {
 			if len(kv)%2 != 0 {
-				return nil, errors.New("dict : nombre d'arguments impair")
+				return nil, errors.New("dict : nombre d'arguments impair") // i18n:non
 			}
 			m := make(map[string]any, len(kv)/2)
 			for i := 0; i < len(kv); i += 2 {
 				k, ok := kv[i].(string)
 				if !ok {
-					return nil, errors.New("dict : clé non texte")
+					return nil, errors.New("dict : clé non texte") // i18n:non
 				}
 				m[k] = kv[i+1]
 			}
@@ -527,7 +527,7 @@ func chargerGabarits(l i18n.Langue) (*gabarits, error) {
 	}
 	ens, err := template.New("morceaux.html").Funcs(fonctions(l)).Parse(morceaux)
 	if err != nil {
-		return nil, fmt.Errorf("gabarit morceaux.html : %w", err)
+		return nil, fmt.Errorf("gabarit morceaux.html : %w", err) // i18n:non
 	}
 	definis := map[string]string{} // nom défini → fichier (doublon refusé)
 	for _, m := range reDefine.FindAllStringSubmatch(morceaux, -1) {
@@ -544,7 +544,7 @@ func chargerGabarits(l i18n.Langue) (*gabarits, error) {
 			return nil, err
 		}
 		if strings.Count(base, `{{template "contenu" .}}`) != 1 {
-			return nil, fmt.Errorf("gabarit %s : un seul {{template \"contenu\" .}} attendu", cadre.base)
+			return nil, fmt.Errorf("gabarit %s : un seul {{template \"contenu\" .}} attendu", cadre.base) // i18n:non
 		}
 		entrees, err := fs.ReadDir(fichiers, cadre.dossier)
 		if err != nil {
@@ -558,24 +558,24 @@ func chargerGabarits(l i18n.Langue) (*gabarits, error) {
 				return nil, err
 			}
 			if strings.Count(texte, `{{define "contenu"}}`) != 1 {
-				return nil, fmt.Errorf("gabarit %s : un seul {{define \"contenu\"}} attendu", e.Name())
+				return nil, fmt.Errorf("gabarit %s : un seul {{define \"contenu\"}} attendu", e.Name()) // i18n:non
 			}
 			texte = strings.Replace(texte, `{{define "contenu"}}`, `{{define "contenu:`+cle+`"}}`, 1)
 			// Un nom déjà défini ailleurs remplacerait l'autre sans bruit :
 			// refusé.
 			for _, m := range reDefine.FindAllStringSubmatch(texte, -1) {
 				if f, ok := definis[m[1]]; ok {
-					return nil, fmt.Errorf("gabarit %s : « %s » déjà défini dans %s", e.Name(), m[1], f)
+					return nil, fmt.Errorf("gabarit %s : « %s » déjà défini dans %s", e.Name(), m[1], f) // i18n:non
 				}
 				definis[m[1]] = e.Name()
 			}
 			if _, err := ens.New("fichier:" + cle).Parse(texte); err != nil {
-				return nil, fmt.Errorf("gabarit %s : %w", e.Name(), err)
+				return nil, fmt.Errorf("gabarit %s : %w", e.Name(), err) // i18n:non
 			}
 			page := strings.Replace(base, `{{template "contenu" .}}`, `{{template "contenu:`+cle+`" .}}`, 1)
 			t, err := ens.New("page:" + cle).Parse(page)
 			if err != nil {
-				return nil, fmt.Errorf("gabarit %s (%s) : %w", e.Name(), cadre.base, err)
+				return nil, fmt.Errorf("gabarit %s (%s) : %w", e.Name(), cadre.base, err) // i18n:non
 			}
 			g.pages[nom] = t
 		}
@@ -623,15 +623,16 @@ func (g *gabarits) rendreSeuleCode(w http.ResponseWriter, code int, nom, titre s
 // versConnexion). Elle recharge tout de suite la même adresse ; le lien
 // reste là si le navigateur ne suit pas le rechargement.
 var gabaritRelais = template.Must(template.New("relais").Parse(`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0;url={{.}}"><title>mirador</title></head>
-<body><p><a href="{{.}}">Ouvrir la page</a></p></body></html>
+<html lang="{{.Langue}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0;url={{.Vers}}"><title>mirador</title></head>
+<body><p><a href="{{.Vers}}">{{.Texte}}</a></p></body></html>
 `))
 
-// relais : vers est un chemin de ce site, déjà vérifié (suiteLocale).
+// relais : vers est un chemin de ce site, déjà vérifié (suiteLocale). Texte
+// dans la langue de ces gabarits (SPEC § 159).
 func (g *gabarits) relais(w http.ResponseWriter, vers string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = gabaritRelais.Execute(w, vers)
+	_ = gabaritRelais.Execute(w, struct{ Vers, Texte, Langue string }{vers, i18n.T(g.l, "Ouvrir la page"), string(g.l)})
 }
 
 // lienMenu : une entrée du menu latéral.
