@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/ipam"
 )
@@ -102,8 +103,9 @@ func (c *Console) pageIpam(q *req) {
 	}
 	d := donneesIpam{Reglages: reg, Etat: ipam.LireEtat(ctx, c.db)}
 	if d.Etat.Le > 0 {
-		d.EtatDepuis = depuis(d.Etat.Le * 1000)
+		d.EtatDepuis = q.V(depuis(d.Etat.Le * 1000))
 	}
+	d.Etat.Erreur = q.T(d.Etat.Erreur) // « agents : … ; UniFi : … »
 	u := q.r.URL.Query()
 	d.Site, d.Q = strings.TrimSpace(u.Get("site")), strings.TrimSpace(u.Get("q"))
 	if len(d.Q) > 100 {
@@ -118,11 +120,11 @@ func (c *Console) pageIpam(q *req) {
 	d.Sites = donnees.Sites()
 	d.Resume = donnees.Resume()
 	for _, r := range donnees.Reseaux(d.Site) {
-		d.Reseaux = append(d.Reseaux, ligneReseau(r))
+		d.Reseaux = append(d.Reseaux, ligneReseau(q.l, r))
 	}
 	d.Hors = len(donnees.HorsReseau())
 	for _, s := range donnees.ARegarder() {
-		x := signalIpam{Texte: s.Texte}
+		x := signalIpam{Texte: q.T(s.Texte)}
 		if s.Lien != "" {
 			x.Lien = "/ipam/subnet?p=" + url.QueryEscape(s.Lien)
 		}
@@ -139,19 +141,19 @@ func (c *Console) pageIpam(q *req) {
 	if d.Q != "" {
 		d.Cherche = true
 		for _, a := range donnees.Chercher(d.Q) {
-			d.Resultats = append(d.Resultats, ligneAdresse(a, q.t))
+			d.Resultats = append(d.Resultats, ligneAdresse(q.l, a, q.t))
 		}
 	}
 	c.rendre(q, "ipam", "IPAM", "ipam", d)
 }
 
-func ligneReseau(r ipam.Reseau) ligneReseauIpam {
+func ligneReseau(lg i18n.Langue, r ipam.Reseau) ligneReseauIpam {
 	l := ligneReseauIpam{Prefixe: r.Prefixe.String(), Lien: "/ipam/subnet?p=" + url.QueryEscape(r.Prefixe.String()),
-		Nom: r.Nom, Site: r.Site, IPv6: r.Taille < 0, Pct: r.Pct, Libres: r.PremieresLibres,
+		Nom: r.Nom, Site: r.Site, IPv6: r.Taille < 0, Pct: r.Pct, Libres: strings.Replace(r.PremieresLibres, " à ", i18n.T(lg, " à "), 1),
 		Inconnues: r.Inconnues, Conflits: r.Conflits}
 	switch {
 	case r.Taille < 0:
-		l.Utilisees = strconv.Itoa(r.Utilisees) + " " + accorder(r.Utilisees, "vue(s)")
+		l.Utilisees = accorderTexteL(lg, i18n.Tf(lg, "%d vue(s)", r.Utilisees))
 	default:
 		l.Utilisees = strconv.Itoa(r.Utilisees) + " / " + strconv.Itoa(r.Taille)
 	}
@@ -166,26 +168,26 @@ func ligneReseau(r ipam.Reseau) ligneReseauIpam {
 	return l
 }
 
-// vuePar : sources d'une adresse, en clair.
-func vuePar(s int) string {
+// vuePar : sources d'une adresse, en clair (langue l).
+func vuePar(l i18n.Langue, s int) string {
 	var p []string
 	if s&ipam.SourceAgent != 0 {
-		p = append(p, "agent")
+		p = append(p, i18n.T(l, "agent"))
 	}
 	if s&ipam.SourceUniFi != 0 {
-		p = append(p, "UniFi (appareil)")
+		p = append(p, i18n.T(l, "UniFi (appareil)"))
 	}
 	return strings.Join(p, ", ")
 }
 
-func ligneAdresse(a ipam.Adresse, t time.Time) ligneAdresseIpam {
+func ligneAdresse(lg i18n.Langue, a ipam.Adresse, t time.Time) ligneAdresseIpam {
 	l := ligneAdresseIpam{IP: a.IP.String(), Ancre: "a-" + strings.NewReplacer(".", "-", ":", "-").Replace(a.IP.String()),
-		Nom: a.Nom, Machine: a.Machine, MAC: a.MAC, Iface: a.Iface, VuePar: vuePar(a.Sources), Note: a.Note,
+		Nom: a.Nom, Machine: a.Machine, MAC: a.MAC, Iface: a.Iface, VuePar: vuePar(lg, a.Sources), Note: a.Note,
 		Conflit: a.Conflit, Inconnue: a.Inconnue(), Libre: a.Libre}
 	if t.Sub(a.Derniere) < 10*time.Minute {
-		l.Derniere = "à l'instant"
+		l.Derniere = i18n.Valeur(lg, "à l'instant")
 	} else {
-		l.Derniere = depuis(a.Derniere.UnixMilli())
+		l.Derniere = i18n.Valeur(lg, depuis(a.Derniere.UnixMilli()))
 	}
 	return l
 }
@@ -230,7 +232,7 @@ func (c *Console) pageIpamReseau(q *req) {
 	var as []ipam.Adresse
 	var prefixe netip.Prefix
 	if u.Get("p") == "autres" {
-		d.Autres, d.Prefixe, d.Nom = true, "autres", "Adresses hors sous-réseau"
+		d.Autres, d.Prefixe, d.Nom = true, "autres", q.T("Adresses hors sous-réseau")
 		donnees, err := ipam.Charger(ctx, c.db, reg, q.t)
 		if err != nil {
 			c.retour(q, "/ipam", err, "")
@@ -254,8 +256,8 @@ func (c *Console) pageIpamReseau(q *req) {
 		}
 		prefixe, as = p, det.Adresses
 		d.Prefixe, d.Nom, d.NomTrouve, d.Note, d.Site = p.String(), det.Nom, det.NomTrouve, det.Note, det.Site
-		d.IPv6, d.Reseau = !p.Addr().Is4(), ligneReseau(det.Reseau)
-		d.Cellules, d.SansPlan = plan(p, as)
+		d.IPv6, d.Reseau = !p.Addr().Is4(), ligneReseau(q.l, det.Reseau)
+		d.Cellules, d.SansPlan = plan(q.l, p, as)
 	}
 	base := url.Values{"p": {d.Prefixe}}
 	for _, f := range filtresIpam {
@@ -266,7 +268,7 @@ func (c *Console) pageIpamReseau(q *req) {
 		if f.Cle != "" {
 			v.Set("f", f.Cle)
 		}
-		d.Filtres = append(d.Filtres, lienPeriode{Texte: f.Texte, URL: "/ipam/subnet?" + v.Encode(), Actif: f.Cle == d.Filtre})
+		d.Filtres = append(d.Filtres, lienPeriode{Texte: q.T(f.Texte), URL: "/ipam/subnet?" + v.Encode(), Actif: f.Cle == d.Filtre})
 	}
 	if d.Filtre != "" {
 		base.Set("f", d.Filtre)
@@ -274,6 +276,9 @@ func (c *Console) pageIpamReseau(q *req) {
 	d.Retour = "/ipam/subnet?" + base.Encode()
 	if d.Filtre == "libres" && prefixe.IsValid() {
 		d.Libres = plagesLibres(prefixe, as, 50)
+		for i, x := range d.Libres {
+			d.Libres[i] = strings.Replace(x, " à ", q.T(" à "), 1)
+		}
 		c.rendre(q, "ipam-reseau", d.Nom, "ipam", d)
 		return
 	}
@@ -298,7 +303,7 @@ func (c *Console) pageIpamReseau(q *req) {
 	d.Page = min(max(d.Page, 1), d.Pages)
 	debut := (d.Page - 1) * ipam.ParPage
 	for _, a := range gardees[debut:min(d.Total, debut+ipam.ParPage)] {
-		d.Lignes = append(d.Lignes, ligneAdresse(a, q.t))
+		d.Lignes = append(d.Lignes, ligneAdresse(q.l, a, q.t))
 	}
 	if d.Page > 1 {
 		base.Set("page", strconv.Itoa(d.Page-1))
@@ -312,14 +317,16 @@ func (c *Console) pageIpamReseau(q *req) {
 }
 
 // plan : une case par adresse d'un sous-réseau IPv4 de /22 à /30 (1 024
-// cases au plus).
-func plan(p netip.Prefix, as []ipam.Adresse) ([]celluleIpam, string) {
+// cases au plus). Textes dans la langue l.
+func plan(l i18n.Langue, p netip.Prefix, as []ipam.Adresse) ([]celluleIpam, string) {
 	if !p.Addr().Is4() {
-		return nil, "Pas de plan pour un réseau IPv6 (trop d'adresses) : la liste montre celles qui ont été vues."
+		return nil, i18n.T(l, "Pas de plan pour un réseau IPv6 (trop d'adresses) : la liste montre celles qui ont été vues.")
 	}
 	if p.Bits() < 22 {
-		return nil, "Pas de plan au-dessus de 1 024 adresses : la liste montre celles qui ont été vues."
+		return nil, i18n.T(l, "Pas de plan au-dessus de 1 024 adresses : la liste montre celles qui ont été vues.")
 	}
+	sep := i18n.T(l, " : ")
+	libre, reseau, conflitT, inconnu := i18n.T(l, "libre"), i18n.T(l, "réseau / diffusion"), i18n.T(l, "conflit"), i18n.T(l, "inconnu")
 	etat := map[netip.Addr]ipam.Adresse{}
 	conflit := map[netip.Addr]bool{}
 	for _, a := range as {
@@ -335,18 +342,18 @@ func plan(p netip.Prefix, as []ipam.Adresse) ([]celluleIpam, string) {
 	out := make([]celluleIpam, 0, n)
 	a := p.Addr()
 	for i := 0; i < n; i, a = i+1, a.Next() {
-		cl := celluleIpam{Titre: a.String() + " : libre"}
+		cl := celluleIpam{Titre: a.String() + sep + libre}
 		switch e, vu := etat[a]; {
 		case p.Bits() <= 30 && (i == 0 || i == n-1):
-			cl.Classe, cl.Titre = "r", a.String()+" : réseau / diffusion"
+			cl.Classe, cl.Titre = "r", a.String()+sep+reseau
 		case conflit[a]:
-			cl.Classe, cl.Titre = "x", a.String()+" : conflit"
+			cl.Classe, cl.Titre = "x", a.String()+sep+conflitT
 		case vu && !e.Libre && e.Machine != "":
-			cl.Classe, cl.Titre = "m", a.String()+" : "+e.Machine
+			cl.Classe, cl.Titre = "m", a.String()+sep+e.Machine
 		case vu && !e.Libre && e.Nom != "":
-			cl.Classe, cl.Titre = "c", a.String()+" : "+e.Nom
+			cl.Classe, cl.Titre = "c", a.String()+sep+e.Nom
 		case vu && !e.Libre:
-			cl.Classe, cl.Titre = "v", a.String()+" : inconnu"
+			cl.Classe, cl.Titre = "v", a.String()+sep+inconnu
 		}
 		if _, vu := etat[a]; vu {
 			cl.Lien = "#a-" + strings.ReplaceAll(a.String(), ".", "-")
@@ -454,8 +461,9 @@ func (c *Console) pageIpamReglages(q *req) {
 	}
 	d := donneesIpamReglages{Reglages: reg, Etat: ipam.LireEtat(ctx, c.db)}
 	if d.Etat.Le > 0 {
-		d.EtatDepuis = depuis(d.Etat.Le * 1000)
+		d.EtatDepuis = q.V(depuis(d.Etat.Le * 1000))
 	}
+	d.Etat.Erreur = q.T(d.Etat.Erreur)
 	c.rendre(q, "ipam-reglages", "IPAM", "reglages", d)
 }
 

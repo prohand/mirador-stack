@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/servicesmetier"
@@ -161,9 +162,9 @@ func (c *Console) pageSondes(q *req) {
 			}
 		}
 		liste = garde
-		d.FiltreSur = filtreSur{"la sonde « " + nom + " »", "/probes"}
+		d.FiltreSur = filtreSur{q.Tf("la sonde « %s »", nom), "/probes"}
 		if nom == "" {
-			d.FiltreSur.Texte = "la machine « " + machine + " »"
+			d.FiltreSur.Texte = q.Tf("la machine « %s »", machine)
 		}
 	}
 	// Panneau d'ajout : machine choisie → son bloc (adresses, ports proposés).
@@ -195,11 +196,16 @@ func (c *Console) pageSondes(q *req) {
 	cols := c.collecteursParNom(ctx)
 	for _, s := range liste {
 		k := cleSonde(instanceDe(s), s.Nom)
-		l := ligneSonde{S: s, Depuis: s.Depuis, Attendu: attenduSonde(s), Dispo: "—"}
+		l := ligneSonde{S: s, Depuis: s.Depuis, Attendu: attenduSondeL(q.l, s), Dispo: "—"}
+		if s.Depuis == essais.ServeurLocal {
+			l.Depuis = q.T(s.Depuis) // « serveur » ; sinon nom du collecteur
+		}
 		l.Verifiable, l.PasVerifiable = essaiPossible(s, cols)
-		l.CibleCourte, l.HTTPS, l.Puces = pucesSonde(s, lues, k, q.t)
+		l.PasVerifiable = q.T(l.PasVerifiable)
+		l.CibleCourte, l.HTTPS, l.Puces = pucesSondeL(q.l, s, lues, k, q.t)
 		var bilan int
 		l.Etat, l.ClasseEtat, bilan = etatSondeLue(lues, s)
+		l.Etat = q.T(l.Etat) // « Lente · 12 ms », « Échec : … »
 		l.SansDonnee, l.Probleme = bilan == bilanSansEssai, bilan == bilanLente || bilan == bilanEchec
 		switch bilan {
 		case bilanOK:
@@ -226,8 +232,9 @@ func (c *Console) pageSondes(q *req) {
 			l.TriDuree = strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 1, 64)
 		}
 		l.Code, l.CodeClasse = codeSondeLu(lues, s)
+		l.Code = q.T(l.Code)
 		if v, ok := lues["dispo"][k]; ok && !math.IsNaN(v.Valeur) {
-			l.Dispo = virgule(strconv.FormatFloat(100*v.Valeur, 'f', dispoDecimales(v.Valeur), 64)) + " %"
+			l.Dispo = q.V(virgule(strconv.FormatFloat(100*v.Valeur, 'f', dispoDecimales(v.Valeur), 64)) + " %")
 			l.DispoPct = int(math.Round(100 * v.Valeur))
 			l.TriDispo = strconv.FormatFloat(100*v.Valeur, 'f', 3, 64)
 			switch {
@@ -375,45 +382,48 @@ func dispoDecimales(v float64) int {
 	return 1
 }
 
-// attenduSonde : ce qui est vérifié, en clair.
-func attenduSonde(s essais.Sonde) string {
+// attenduSonde : ce qui est vérifié, en clair (en français).
+func attenduSonde(s essais.Sonde) string { return attenduSondeL(i18n.FR, s) }
+
+// attenduSondeL : comme attenduSonde, dans la langue l.
+func attenduSondeL(l i18n.Langue, s essais.Sonde) string {
 	var p []string
 	switch s.Type {
 	case essais.HTTP:
 		if s.Code != 0 {
-			p = append(p, "code "+strconv.Itoa(s.Code))
+			p = append(p, i18n.Tf(l, "code %d", s.Code))
 		} else {
-			p = append(p, "code 200 à 399")
+			p = append(p, i18n.T(l, "code 200 à 399"))
 		}
 		if s.Contenu != "" {
-			p = append(p, "contient « "+s.Contenu+" »")
+			p = append(p, i18n.Tf(l, "contient « %s »", s.Contenu))
 		}
 		if s.ChampJSON != "" {
 			if s.ValeurJSON != "" {
 				p = append(p, "JSON "+s.ChampJSON+" = « "+s.ValeurJSON+" »")
 			} else {
-				p = append(p, "JSON "+s.ChampJSON+" présent")
+				p = append(p, i18n.Tf(l, "JSON %s présent", s.ChampJSON))
 			}
 		}
 		if s.NonVerifie {
-			p = append(p, "certificat non vérifié")
+			p = append(p, i18n.T(l, "certificat non vérifié"))
 		}
 		if s.Certificat > 0 {
-			p = append(p, "alerte "+strconv.Itoa(s.Certificat)+" j avant l'expiration du certificat")
+			p = append(p, i18n.Tf(l, "alerte %d j avant l'expiration du certificat", s.Certificat))
 		}
 	case essais.DNS:
-		q := "demande " + s.Question
+		q := i18n.Tf(l, "demande %s", s.Question)
 		if s.Contenu != "" {
 			q += " → " + s.Contenu
 		}
 		p = append(p, q)
 	}
 	iv, lente := s.Durees()
-	rythme := "chaque minute"
+	rythme := i18n.T(l, "chaque minute")
 	if iv != time.Minute {
-		rythme = "toutes les " + dureeLisible(iv)
+		rythme = i18n.Tf(l, "toutes les %s", i18n.Valeur(l, dureeLisible(iv)))
 	}
-	p = append(p, rythme, "lente au-delà de "+dureeLisible(lente))
+	p = append(p, rythme, i18n.Tf(l, "lente au-delà de %s", i18n.Valeur(l, dureeLisible(lente))))
 	return strings.Join(p, " · ")
 }
 
@@ -438,7 +448,7 @@ func (c *Console) postSondes(q *req) {
 		}
 		liste = append(liste, s)
 		err = c.enregistrerSondes(ctx, q, liste)
-		c.retour(q, "/probes", err, "sonde « "+s.Nom+" » ajoutée : premier essai dans la minute")
+		c.retour(q, "/probes", err, fmt.Sprintf("sonde « %s » ajoutée : premier essai dans la minute", s.Nom))
 	case "modifier":
 		// Modifier une sonde (retour du 19/11 : cible HTTPS à changer,
 		// sonde à renommer) : mêmes vérifications qu'à l'ajout ; la machine
@@ -463,10 +473,10 @@ func (c *Console) postSondes(q *req) {
 			c.retour(q, retour+"#modifier", err, "")
 			return
 		}
-		ok := "sonde « " + s.Nom + " » modifiée : prise en compte dans la minute"
+		ok := fmt.Sprintf("sonde « %s » modifiée : prise en compte dans la minute", s.Nom)
 		if s.Nom != ancien {
 			c.renommerSonde(ctx, q, ancien, s.Nom)
-			ok += " ; l'historique des mesures repart sous le nouveau nom"
+			ok = fmt.Sprintf("sonde « %s » modifiée : prise en compte dans la minute ; l'historique des mesures repart sous le nouveau nom", s.Nom)
 		}
 		c.retour(q, "/probes/"+url.PathEscape(s.Nom), nil, ok)
 	case "supprimer":
@@ -482,7 +492,7 @@ func (c *Console) postSondes(q *req) {
 			return
 		}
 		err = c.enregistrerSondes(ctx, q, garde)
-		c.retour(q, "/probes", err, "sonde « "+nom+" » retirée")
+		c.retour(q, "/probes", err, fmt.Sprintf("sonde « %s » retirée", nom))
 	default:
 		c.retour(q, "/probes", errors.New("action inconnue"), "")
 	}
@@ -504,8 +514,13 @@ func (c *Console) nomsMachines(ctx context.Context) []string {
 
 // pucesSonde : adresse courte et pastilles de la colonne « Cible » : ce qui
 // diffère des réglages par défaut, et les infos utiles lues pendant l'essai
-// (jours restants du certificat).
+// (jours restants du certificat). Textes en français.
 func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, k string, t time.Time) (cible string, https bool, p []puceTache) {
+	return pucesSondeL(i18n.FR, s, lues, k, t)
+}
+
+// pucesSondeL : comme pucesSonde, textes dans la langue l.
+func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alertes.Echantillon, k string, t time.Time) (cible string, https bool, p []puceTache) {
 	cible = s.Cible
 	if r, ok := strings.CutPrefix(cible, "https://"); ok {
 		cible, https = r, true
@@ -515,10 +530,10 @@ func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, 
 	switch s.Type {
 	case essais.HTTP:
 		if s.Code != 0 {
-			p = append(p, puceTache{"code " + strconv.Itoa(s.Code), ""})
+			p = append(p, puceTache{i18n.Tf(l, "code %d", s.Code), ""})
 		}
 		if s.Contenu != "" {
-			p = append(p, puceTache{"contient « " + s.Contenu + " »", ""})
+			p = append(p, puceTache{i18n.Tf(l, "contient « %s »", s.Contenu), ""})
 		}
 		if s.ChampJSON != "" {
 			if s.ValeurJSON != "" {
@@ -528,24 +543,24 @@ func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, 
 			}
 		}
 		if s.NonVerifie {
-			p = append(p, puceTache{"certificat non vérifié", "at"})
+			p = append(p, puceTache{i18n.T(l, "certificat non vérifié"), "at"})
 		}
 		if e, ok := lues["certif"][k]; ok && !math.IsNaN(e.Valeur) && e.Valeur > 0 {
 			jours := int(math.Floor((e.Valeur - float64(t.Unix())) / 86400))
 			seuil := max(14, s.Certificat)
 			switch {
 			case jours < 0:
-				p = append(p, puceTache{"certificat expiré", "er"})
+				p = append(p, puceTache{i18n.T(l, "certificat expiré"), "er"})
 			case jours < seuil:
-				p = append(p, puceTache{"certificat : " + strconv.Itoa(jours) + " j", "at"})
+				p = append(p, puceTache{i18n.Tf(l, "certificat : %d j", jours), "at"})
 			default:
-				p = append(p, puceTache{"certificat : " + strconv.Itoa(jours) + " j", ""})
+				p = append(p, puceTache{i18n.Tf(l, "certificat : %d j", jours), ""})
 			}
 		} else if s.Certificat > 0 {
-			p = append(p, puceTache{"alerte certificat " + strconv.Itoa(s.Certificat) + " j", ""})
+			p = append(p, puceTache{i18n.Tf(l, "alerte certificat %d j", s.Certificat), ""})
 		}
 	case essais.DNS:
-		q := "demande " + s.Question
+		q := i18n.Tf(l, "demande %s", s.Question)
 		if s.Contenu != "" {
 			q = s.Question + " → " + s.Contenu
 		}
@@ -553,10 +568,10 @@ func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, 
 	}
 	if iv, lente := s.Durees(); iv != essais.IntervalleDefaut || lente != essais.LenteDefaut {
 		if iv != essais.IntervalleDefaut {
-			p = append(p, puceTache{"toutes les " + dureeLisible(iv), ""})
+			p = append(p, puceTache{i18n.Tf(l, "toutes les %s", i18n.Valeur(l, dureeLisible(iv))), ""})
 		}
 		if lente != essais.LenteDefaut {
-			p = append(p, puceTache{"lente au-delà de " + dureeLisible(lente), ""})
+			p = append(p, puceTache{i18n.Tf(l, "lente au-delà de %s", i18n.Valeur(l, dureeLisible(lente))), ""})
 		}
 	}
 	return cible, https, p

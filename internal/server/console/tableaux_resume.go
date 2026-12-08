@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Liste des tableaux en cartes (maquette validée le 26/11) : pour chaque
@@ -25,6 +27,42 @@ type resumeTableau struct {
 	Couvre      string         // « Machine : 26 », vide
 	AvecDonnees bool           // au moins une valeur d'un filtre, ou un chiffre
 	expire      time.Time
+	// Pour la traduction (SPEC § 159) : nombre de chiffres à regarder,
+	// titre du filtre et nombre de valeurs (« Machine : 26 »).
+	pb          int
+	couvreTitre string
+	couvreNb    int
+}
+
+// traduireResume : textes d'une carte dans la langue demandée (le résumé
+// gardé en cache reste en français, partagé par tous). fourni : tableau
+// livré avec mirador (ses titres sont traduits) ; sinon titres et textes
+// sont ceux de l'utilisateur, seules les valeurs mises en forme changent.
+func traduireResume(l i18n.Langue, r resumeTableau, fourni bool) resumeTableau {
+	if l != i18n.EN {
+		return r
+	}
+	tr := func(s string) string {
+		if fourni {
+			return i18n.T(l, s)
+		}
+		return s
+	}
+	ch := make([]chiffreCarte, len(r.Chiffres))
+	for i, x := range r.Chiffres {
+		ch[i] = chiffreCarte{Titre: tr(x.Titre), Texte: i18n.Valeur(l, tr(x.Texte)), Couleur: x.Couleur}
+	}
+	r.Chiffres = ch
+	switch {
+	case r.pb > 0:
+		r.Etat = accorderTexteL(l, i18n.Tf(l, "%d point(s) à regarder", r.pb))
+	case r.Etat != "":
+		r.Etat = i18n.T(l, r.Etat)
+	}
+	if r.Couvre != "" {
+		r.Couvre = tr(r.couvreTitre) + ": " + strconv.Itoa(r.couvreNb)
+	}
+	return r
 }
 
 // chiffreCarte : un chiffre clé sur la carte d'un tableau.
@@ -83,6 +121,7 @@ func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant tim
 			if ech, err := c.instant(ctx, expr, maintenant); err == nil && len(ech) > 0 && len(ech) >= meilleur {
 				meilleur = len(ech)
 				r.Couvre = v.Titre + " : " + strconv.Itoa(len(ech))
+				r.couvreTitre, r.couvreNb = v.Titre, len(ech)
 				r.AvecDonnees = true
 			}
 		}
@@ -123,6 +162,7 @@ func (c *Console) calculerResume(ctx context.Context, t *Tableau, maintenant tim
 	switch {
 	case pb > 0:
 		r.Etat, r.ClasseEtat = accorderTexte(strconv.Itoa(pb)+" point(s) à regarder"), "attention"
+		r.pb = pb
 		if grave {
 			r.ClasseEtat = "erreur"
 		}

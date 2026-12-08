@@ -4,17 +4,17 @@
      graphiques deux par ligne, graphiques sans données regroupés. */}}
 <div class="page-tableau">
 <div class="titre-page tete-tableau"><div>{{if $d.T.Icone}}<div class="titre-icone grand"><span class="puce {{if $d.T.Teinte}}{{$d.T.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{$d.T.Icone}}"></use></svg></span><h1>{{$d.T.Titre}}</h1></div>{{else}}<h1>{{$d.T.Titre}}</h1>{{end}}{{if $d.T.Description}}<p>{{$d.T.Description}}</p>{{end}}</div>
-<div class="actions">{{if .Admin}}{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/edit">Modifier</a>{{else}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$d.T.Nom}}"><button name="action" value="installer" class="petit">Installer ce tableau</button></form>{{end}}{{end}}
-{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/export.json" title="Exporter ce tableau (JSON, réimportable)">Exporter</a>{{end}}</div></div>
-{{if not $d.Installe}}<p class="message ok">Aperçu d'un tableau proposé par mirador : il n'est pas encore dans vos tableaux.</p>{{end}}
+<div class="actions">{{if .Admin}}{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/edit">{{t "Modifier"}}</a>{{else}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$d.T.Nom}}"><button name="action" value="installer" class="petit">{{t "Installer ce tableau"}}</button></form>{{end}}{{end}}
+{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/export.json" title="{{t "Exporter ce tableau (JSON, réimportable)"}}">{{t "Exporter"}}</a>{{end}}</div></div>
+{{if not $d.Installe}}<p class="message ok">{{t "Aperçu d'un tableau proposé par mirador : il n'est pas encore dans vos tableaux."}}</p>{{end}}
 <form method="get" class="barre-filtres">
-  {{range $d.Variables}}<label class="choix">{{.Titre}} <select name="{{.Nom}}" data-envoi-auto><option value="">tous</option>{{$v := .Valeur}}{{range .Choix}}<option {{if egal . $v}}selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+  {{range $d.Variables}}<label class="choix">{{.Titre}} <select name="{{.Nom}}" data-envoi-auto><option value="">{{t "tous"}}</option>{{$v := .Valeur}}{{range .Choix}}<option {{if egal . $v}}selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
   <input type="hidden" name="periode" value="{{$d.Periode}}">
-  <nav aria-label="Période"><span class="segment periode">{{range $d.Liens}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav>
-  <noscript><button class="petit">Afficher</button></noscript>
+  <nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Liens}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav>
+  <noscript><button class="petit">{{t "Afficher"}}</button></noscript>
 </form>
-{{if gt (len $d.Rangees) 1}}<nav class="sommaire-tableau" aria-label="Rangées du tableau">{{range $d.Rangees}}<a href="#{{ancre .Titre}}"{{if .NbProblemes}} class="pb" title="{{.NbProblemes}} {{accord .NbProblemes "chiffre(s)"}} en attention ou en erreur"{{end}}>{{if .Titre}}{{.Titre}}{{else}}Général{{end}}{{with .NbProblemes}} · {{.}}{{end}}</a>{{end}}</nav>{{end}}
+{{if gt (len $d.Rangees) 1}}<nav class="sommaire-tableau" aria-label="{{t "Rangées du tableau"}}">{{range $d.Rangees}}<a href="#{{ancre .Titre}}"{{if .NbProblemes}} class="pb" title="{{tf `%d chiffre(s) en attention ou en erreur` .NbProblemes}}"{{end}}>{{if .Titre}}{{.Titre}}{{else}}{{t "Général"}}{{end}}{{with .NbProblemes}} · {{.}}{{end}}</a>{{end}}</nav>{{end}}
 <div class="corps-tableau" data-regrouper-vides data-valeur-moyenne>{{template "rangees" $d.Rangees}}</div>
-{{if $d.T.Ignores}}<details class="carte"><summary>Panneaux Grafana non repris ({{len $d.T.Ignores}})</summary><ul>{{range $d.T.Ignores}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+{{if $d.T.Ignores}}<details class="carte"><summary>{{t "Panneaux Grafana non repris"}} ({{len $d.T.Ignores}})</summary><ul>{{range $d.T.Ignores}}<li>{{t .}}</li>{{end}}</ul></details>{{end}}
 </div>
 {{end}}
