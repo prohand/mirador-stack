@@ -10257,3 +10257,32 @@ Mesuré avec `MESURE_LANGUE=1 go test -run TestMesureLangue
   nginx). Dit dans la PR et dans PROGRES.
 - **Journaux** : restent en français, la détection CrowdSec n'est pas
   touchée.
+
+## 160. Machine supprimée encore dans le tableau « Serveurs Linux » (08/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Bug : une machine supprimée restait dans le tableau Linux (filtre
+« Machine », comptes « Machines » et « Muettes », courbes).
+
+- Cause : le tableau lit 24 h de données (`label_values` sur le dernier
+  jour, `lag(node_uname_info[1d])`). Les séries de la machine supprimée
+  restent sur le disque jusqu'à la fin de leur conservation : elle restait
+  visible jusqu'à 24 h (et ses courbes sur toute la période affichée).
+  Même défaut que les alertes (§ 156), côté interface.
+- Correction : l'interface ne lit plus les séries dont l'étiquette
+  `instance` n'est ni une machine du parc (tous statuts, équipements
+  compris), ni l'ancien nom d'une machine renommée (historique, § 18.23),
+  ni `mirador-server`. Le filtre est ajouté à la lecture
+  (`instance!~"…"`) : les comptes, les listes et les courbes sont justes
+  (tableaux, Explorer, fiche, accueil).
+- Liste des noms du parc : celle du moteur d'alertes (relue toutes les
+  10 s, et tout de suite après Supprimer / Renommer / Approuver). Liste
+  des machines retirées refaite au plus toutes les 10 s, seulement quand
+  une page lit des métriques ; oubliée après Supprimer (effet immédiat).
+- Rien n'est effacé : les données partent à la fin de leur conservation,
+  comme avant. Liste illisible ou pas encore lue : rien n'est caché.
+- Coût : sans machine supprimée, rien. Sinon, un filtre de plus par
+  lecture et une lecture des noms stockés toutes les 10 s au plus.
+- Menaces : rien de nouveau (aucune entrée d'utilisateur dans le filtre,
+  noms échappés).
+- Test : `TestHistoriqueNomsMetriques` (compte et liste sans la machine
+  supprimée, avec et sans machine renommée).
