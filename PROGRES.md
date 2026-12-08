@@ -2519,7 +2519,8 @@ sommaire de la page).
 
 - **0.6.51** (proposée) : retours du 08/12 sur la 0.6.50 (SPEC § 163) :
   clients UniFi lus par l'IPAM (nom des appareils), chiffres UniFi et
-  ligne Leazone sur la page Santé.
+  ligne Leazone sur la page Santé ; cause d'un échec Leazone affichée ;
+  « agent » dans la colonne « Envoi direct » d'un équipement avec agent.
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 

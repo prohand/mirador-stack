@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -102,6 +103,22 @@ func TestLeazoneIntervalleRelu(t *testing.T) {
 		s := dureeSaisie(d)
 		if r, err := time.ParseDuration(s); err != nil || r != d || s != attendu {
 			t.Errorf("%v → %q (attendu %q) → %v, %v", d, s, attendu, r, err)
+		}
+	}
+}
+
+// Motif le plus récent (valeur = heure de l'échec), phrase traduite ;
+// motif inconnu ou absent : renvoi au journal.
+func TestTexteMotif(t *testing.T) {
+	if s := texteMotif(map[string]float64{"dns": 100, "injoignable": 200}); !strings.HasPrefix(s, "injoignable") {
+		t.Errorf("motif le plus récent : %q", s)
+	}
+	if s := texteMotif(nil); !strings.Contains(s, "journal") {
+		t.Errorf("sans motif : %q", s)
+	}
+	for m, s := range textesMotifs {
+		if i18n.T(i18n.EN, s) == s {
+			t.Errorf("%s : pas traduit en anglais", m)
 		}
 	}
 }
