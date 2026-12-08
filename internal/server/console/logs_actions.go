@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Page Logs (SPEC § 33) : mode direct, export, recherches enregistrées.
@@ -122,6 +124,19 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 	return out, nil
 }
 
+// traduireDirect : la ligne d'avertissement « Rafale » écrite par le serveur
+// dans la langue de la page (les lignes des machines ne changent pas).
+func traduireDirect(l i18n.Langue, out *reponseDirect) {
+	if l == i18n.FR {
+		return
+	}
+	for i := range out.Lignes {
+		if x := &out.Lignes[i]; x.Host == "mirador" && x.Origine == "mode direct" {
+			x.Origine, x.Msg = i18n.T(l, x.Origine), i18n.T(l, x.Msg)
+		}
+	}
+}
+
 // logsDirect : lignes arrivées depuis « depuis » (navigateur sans
 // EventSource : lu toutes les 5 s).
 func (c *Console) logsDirect(q *req) {
@@ -132,16 +147,17 @@ func (c *Console) logsDirect(q *req) {
 	f, err := lireFiltresLogs(v, q.t)
 	if err != nil || c.opt.Logs == nil {
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]string{"erreur": "recherche invalide"})
+		_ = json.NewEncoder(w).Encode(map[string]string{"erreur": q.T("recherche invalide")})
 		return
 	}
 	depuis, _ := strconv.ParseInt(v.Get("depuis"), 10, 64)
 	out, err := c.lignesDepuis(q.r.Context(), f, depuis, q.t, nil)
 	if err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
-		_ = json.NewEncoder(w).Encode(map[string]string{"erreur": err.Error()})
+		_ = json.NewEncoder(w).Encode(map[string]string{"erreur": q.T(err.Error())})
 		return
 	}
+	traduireDirect(q.l, &out)
 	_ = json.NewEncoder(w).Encode(out)
 }
 
@@ -160,12 +176,12 @@ func (c *Console) logsFlux(q *req) {
 	v := q.r.URL.Query()
 	f, err := lireFiltresLogs(v, q.t)
 	if err != nil || c.opt.Logs == nil {
-		http.Error(q.w, "recherche invalide", http.StatusBadRequest)
+		http.Error(q.w, q.T("recherche invalide"), http.StatusBadRequest)
 		return
 	}
 	if nbFluxLogs.Add(1) > maxFluxLogs {
 		nbFluxLogs.Add(-1)
-		http.Error(q.w, "trop de pages de logs en direct", http.StatusTooManyRequests)
+		http.Error(q.w, q.T("trop de pages de logs en direct"), http.StatusTooManyRequests)
 		return
 	}
 	defer nbFluxLogs.Add(-1)
@@ -220,6 +236,7 @@ func (c *Console) logsFlux(q *req) {
 		out, err := c.lignesDepuis(q.r.Context(), f, depuis, c.maintenant(), suivi)
 		if err == nil && len(out.Lignes) > 0 {
 			depuis = out.Fin
+			traduireDirect(q.l, &out)
 			b, _ := json.Marshal(out)
 			if !ecrire("id: " + strconv.FormatInt(out.Fin, 10) + "\nevent: lignes\ndata: " + string(b) + "\n\n") {
 				return
@@ -256,12 +273,12 @@ func (c *Console) logsExport(q *req) {
 	v := q.r.URL.Query()
 	f, err := lireFiltresLogs(v, q.t)
 	if err != nil || c.opt.Logs == nil {
-		http.Error(q.w, "recherche invalide", http.StatusBadRequest)
+		http.Error(q.w, q.T("recherche invalide"), http.StatusBadRequest)
 		return
 	}
 	res, err := c.chercherLogs(q.r.Context(), f.requete(exportMax))
 	if err != nil {
-		http.Error(q.w, err.Error(), http.StatusServiceUnavailable)
+		http.Error(q.w, q.T(err.Error()), http.StatusServiceUnavailable)
 		return
 	}
 	ls := res.Lignes
@@ -287,7 +304,7 @@ func (c *Console) logsExport(q *req) {
 	_, _ = w.Write([]byte("\ufeff")) // BOM : accents lus par le tableur
 	cw := csv.NewWriter(w)
 	cw.Comma = ';'
-	_ = cw.Write([]string{"Heure", "Machine", "Source", "Niveau", "Unité / conteneur", "Message"})
+	_ = cw.Write([]string{q.T("Heure"), q.T("Machine"), q.T("Source"), q.T("Niveau"), q.T("Unité / conteneur"), q.T("Message")})
 	for _, l := range ls {
 		o := l.Champs["unit"]
 		if o == "" {

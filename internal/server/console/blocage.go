@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"sort"
@@ -65,7 +66,7 @@ func (r ReglageBlocage) valider() error {
 	if len(r.Exclus) > 4096 {
 		errs = append(errs, errors.New("adresses jamais bloquées : 4 Kio au plus"))
 	} else if _, err := ingestion.LireIPs(r.Exclus); err != nil {
-		errs = append(errs, errors.New("adresses jamais bloquées : "+err.Error()))
+		errs = append(errs, fmt.Errorf("adresses jamais bloquées : %w", err))
 	}
 	return errors.Join(errs...)
 }
