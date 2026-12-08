@@ -391,7 +391,7 @@
   "⚠️ Canal %s (%s) en panne : %s\nLes alertes partent par : %s.": "⚠️ Channel %s (%s) down: %s\nAlerts now go out through: %s.",
   "✅ Canal %s (%s) revenu à la normale.": "✅ Channel %s (%s) back to normal.",
   "aucun autre canal (messages gardés en file d'attente)": "no other channel (messages kept in the queue)",
-  "principal": "primary",
+  "principal": "main",
   "secours": "backup",
   "autre": "other",
   "Vous n'êtes pas autorisé à acquitter.": "You are not allowed to acknowledge.",

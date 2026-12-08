@@ -356,11 +356,18 @@ func fonctionsFR() template.FuncMap {
 			}
 			return t
 		},
-		"majuscule": func(s string) string {
-			if s == "" {
-				return s
+		// majuscule : accepte aussi un texte traduit ({{majuscule (t "…")}}).
+		"majuscule": func(v any) any {
+			switch s := v.(type) {
+			case template.HTML:
+				return template.HTML(majusculeDebut(string(s)))
+			case string:
+				if s == "" {
+					return s
+				}
+				return majusculeDebut(s)
 			}
-			return majusculeDebut(s)
+			return v
 		},
 		"menu": func(href, icone, libelle, actif, cle string, compteur int) lienMenu {
 			return lienMenu{Href: href, Icone: icone, Libelle: libelle, Actif: actif == cle, Compteur: compteur}
