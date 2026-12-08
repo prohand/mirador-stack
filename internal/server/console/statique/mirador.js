@@ -443,8 +443,10 @@ document.addEventListener("change", function (e) {
   // genre : nom affiché du genre d'une ligne (le serveur et ce navigateur
   // gardent le mot français, qui sert aussi aux filtres « Page », « Action »).
   function genre(g) {
+    // « Tableau » ici = tableau de bord ; ailleurs, la vue en tableau des
+    // machines (« Table ») : une clé à part pour l'anglais.
     var noms = { "Récent": T("Récent"), "Page": T("Page"), "Action": T("Action"), "Machine": T("Machine"),
-      "Tableau": T("Tableau"), "Sonde": T("Sonde"), "Application": T("Application"), "Conteneur": T("Conteneur") };
+      "Tableau": (window.MIRADOR_EN && window.MIRADOR_EN["Tableau (type de destination)"]) || "Tableau", "Sonde": T("Sonde"), "Application": T("Application"), "Conteneur": T("Conteneur") };
     return noms[g] || g;
   }
   // Page récente : notée à chaque ouverture (8 au plus, sans doublon).

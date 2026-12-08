@@ -114,7 +114,7 @@
   "Sans réponse depuis %d s.": "No response for %d s.",
   "Session fermée : recharger la page": "Session closed: reload the page",
   "Sonde": "Probe",
-  "Tableau": "Dashboard",
+  "Tableau": "Table",
   "Terminé": "Done",
   "Toucher une courbe : valeurs à cet instant": "Touch a chart: values at that moment",
   "Toujours affiché": "Always shown",
@@ -161,5 +161,6 @@
   "valeurs figées": "values frozen",
   "écrit": "written",
   "écrit %s": "written %s",
-  "−7 j": "−7 d"
+  "−7 j": "−7 d",
+  "Tableau (type de destination)": "Dashboard"
 }
