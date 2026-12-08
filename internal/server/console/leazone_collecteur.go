@@ -69,7 +69,7 @@ func (c *Console) leazoneDe(ctx context.Context, col flotte.InfoMachine, cfg *co
 
 // textesMotifs : phrase de chaque motif d'échec (liste fermée, envoyée par
 // le collecteur ; voir leazone.Motif).
-var textesMotifs = map[string]string{
+var textesMotifs = map[string]string{ // #nosec G101 -- phrases affichées (motifs d'échec), pas des secrets
 	"injoignable":    "injoignable : pas de réponse (pare-feu, mauvaise adresse IP ou mauvais DNS)",
 	"refuse":         "connexion refusée : rien n'écoute sur ce port",
 	"dns":            "nom inconnu du DNS (vu depuis le collecteur)",
