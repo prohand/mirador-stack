@@ -428,7 +428,6 @@
   "%d compte n'a pas encore créé sa 2FA (%s) : à faire à la première connexion": "%d account without 2FA yet (%s): set up at first login",
   "%d comptes n'ont pas encore créé sa 2FA (%s) : à faire à la première connexion": "%d accounts without 2FA yet (%s): set up at first login",
   "Un seul administrateur : garder ses codes de secours à l'abri (« Mon compte »)": "Only one administrator: keep their recovery codes safe (\"My account\")",
-  "Interface ouverte à toutes les adresses : la limiter dans « Accès » ci-dessous si possible": "Interface open to all addresses: restrict it in \"Access\" below if possible",
   "Interface limitée aux adresses autorisées": "Interface restricted to allowed addresses",
   "Verrouillage après %d échecs, pendant %s": "Lockout after %d failures, for %s",
   "Sessions fermées après %s sans activité, %s au plus": "Sessions closed after %s without activity, %s at most",
@@ -621,5 +620,9 @@
   "signature fausse": "invalid signature",
   "compteur de signatures en recul (clé copiée ?)": "signature counter went backwards (copied key?)",
   "actif": "active",
-  "ombre": "shadow"
+  "ombre": "shadow",
+  "Adresses filtrées par le proxy (déclaré dans « Accès »)": "Addresses filtered by the proxy (declared in \"Access\")",
+  "Interface ouverte à toutes les adresses : la limiter dans « Accès » ci-dessous, ou cocher « Adresses déjà filtrées par le proxy »": "Interface open to all addresses: limit it in \"Access\" below, or tick \"Addresses already filtered by the proxy\"",
+  "Adresses déjà filtrées par le proxy (Pangolin, nginx…)": "Addresses already filtered by the proxy (Pangolin, nginx…)",
+  "Seulement pour le bilan : mirador ne vérifie pas ce filtrage. La liste ci-dessus reste possible en plus.": "Only for the overview: mirador does not check this filtering. The list above can still be used as well."
 }
