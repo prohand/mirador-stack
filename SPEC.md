@@ -10121,7 +10121,7 @@ adresses, processeur du banc (Xeon 2,1 GHz) :
   L'agent n'ouvre aucun port et n'envoie aucun trafic réseau pour l'IPAM.
 - **Notes** : administrateurs seulement, jeton CSRF, auditées, 200
   caractères, caractères de contrôle refusés, affichées échappées. L'adresse
-  de retour après une note doit commencer par `/adresses` (pas de
+  de retour après une note doit commencer par `/ipam` (pas de
   redirection vers un autre site).
 - **Désactivation** : les agents ne reçoivent plus la clé et cessent
   d'envoyer préfixe et MAC ; les données gardées restent jusqu'à leur
@@ -10140,3 +10140,84 @@ adresses, processeur du banc (Xeon 2,1 GHz) :
   notes auditées, retour vers un autre site refusé ; compte en lecture :
   voit tout, ne peut pas écrire ; désactivation : 404, notes gardées).
 - Rendu vérifié dans un navigateur (démo, ordinateur et téléphone).
+
+## 159. Interface en anglais et en français ; liens des pages en anglais (08/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demande : « Il faut que l'application soit disponible en anglais et en
+français / Modifier les liens des pages par l'anglais ».
+
+Choix de l'utilisateur :
+- langue de l'interface **par compte** (par défaut : celle du navigateur,
+  sinon le français) ;
+- langue des **messages** (Telegram, Olvid, e-mails, ntfy, webhook, résumé
+  de la semaine) et de la **page de statut publique** : un réglage à part,
+  français par défaut ;
+- anciens liens français : **aucune redirection** ;
+- tout livré d'un coup.
+
+### Liens
+
+Toutes les pages passent en anglais (`/reglages` → `/settings`,
+`/alertes` → `/alerts`, `/connexion` → `/login`, `/statut/<jeton>` →
+`/status/<jeton>`, `/statique/` → `/static/`…). Table complète : `git
+show 8ed34db`.
+
+Ne changent pas (rien à faire sur les agents ni les collecteurs) :
+- `/api/agent/v1/…` (agents et collecteurs, mises à jour comprises) ;
+- `/sante`, `/ping/…`, la prise d'administration (`mirador-server
+  …`) ;
+- `mirador-maj-serveur` (passe par des fichiers).
+
+À changer chez l'utilisateur (nginx) :
+- `location = /mises-a-jour/publier` → `/updates/publish`
+  (`client_max_body_size 32m`) ;
+- `/connexion` → `/login`, `/connexion/code` → `/login/code` (`limit_req`).
+
+Les anciens liens (Telegram, favoris, page de statut) donnent une page
+« introuvable ». Les liens `/coupures?` des modèles de messages gardés en
+base sont corrigés par la migration 0044.
+
+### Comment
+
+- Le texte français reste dans le code et sert de clé ; l'anglais est
+  dans `internal/i18n/en/*.json`, embarqué dans le binaire. Un texte sans
+  traduction reste en français. Mode d'emploi et lexique :
+  `docs/traduction.md`.
+- Gabarits : `{{t "…"}}`, `{{tf "%d …" .N}}`, `{{accord .N "mot(s)"}}`.
+  Code : `q.T`, `q.Tf`, `q.V`. Messages de retour et erreurs : traduits à
+  la sortie (`i18n.Message`, valeurs comprises).
+- Valeurs : dates, durées (« il y a 3 min » → « 3 min ago »), tailles
+  (Go → GB), nombres (virgule → point) écrites à l'anglaise.
+- Deux jeux de gabarits : français au démarrage, anglais construit à la
+  première page anglaise (rien en plus si personne n'utilise l'anglais).
+- Scripts : `T("…")`, catalogue `/static/i18n-en.js` chargé seulement en
+  anglais.
+- Langue du compte : colonne `utilisateurs.langue` (migration 0045) ;
+  « Mon compte › Langue » ; avant connexion, cookie `mirador_langue` ou
+  en-tête `Accept-Language`, lien « English / Français ».
+- Langue des messages : « Réglages › Interface › Langue des messages »,
+  recopiée dans les réglages des notifications.
+- Journaux du serveur : en français (CrowdSec lit « console : échec de
+  connexion »). Codes d'audit, noms des métriques, des règles techniques,
+  des champs : inchangés.
+- Tests : `TestGabaritsSansTexteNonTraduit` (aucun texte visible sans
+  `{{t}}`), `TestClesTraduites` (chaque clé a sa traduction, une même
+  phrase n'a qu'une traduction), rendus anglais par partie.
+
+### Coût (mesuré)
+
+COUT_A_REMPLIR
+
+### Menaces
+
+- **Injection par une traduction** : les traductions passent par
+  `html/template` (échappées), jamais de HTML dans le catalogue ; le
+  catalogue est embarqué dans le binaire (pas de fichier lu à chaud).
+- **Langue venue du client** (cookie, `Accept-Language`, formulaire) :
+  seules `fr` et `en` sont acceptées, tout le reste donne le français ;
+  le choix du compte passe par un POST avec jeton CSRF.
+- **Liens changés** : les adresses protégées par nginx (`limit_req`,
+  taille d'envoi) doivent suivre ; sinon la limite de débit de la
+  connexion ne s'applique plus. Dit dans la PR et dans PROGRES.
+- **Journaux** : restent en français, la détection CrowdSec n'est pas
+  touchée.
