@@ -10364,3 +10364,68 @@ depuis le VPS » alors que HetrixTools reçoit le heartbeat de Mirador.
   - fuite de l'adresse du heartbeat : seul le nom du site est affiché,
     jamais le chemin (test).
 - Tests : `TestBilanFiltreProxy`, `TestSanteBattement`.
+
+## 163. IPAM étape 2 : voisins, Leazone (DHCP), scan ping, alerte « appareil inconnu » (08/12, demande de l'utilisateur) **[En cours]**
+
+Suite du § 158 (étape 1 validée le 08/12). Réponses de l'utilisateur :
+1. voisins ARP / NDP : oui, sur toutes les machines par défaut, **avec
+   le choix des machines** ;
+2. UniFi (clients, réseaux) : pas encore configuré : plus tard ;
+3. DHCP : cluster **Leazone** (`github.com/prohand/leazone`, projet de
+   l'utilisateur) sur dhcp1 et dhcp2 : source des étendues (nom,
+   VLAN, plage DHCP, exclusions) et des baux (IP, MAC, nom d'hôte) ;
+4. scan ping : oui (coupé par défaut) ;
+5. alerte « appareil inconnu » : oui (coupée par défaut).
+
+### Contrat entre agent, collecteur et serveur
+
+**Voisins (agents et collecteurs)**
+- Clé de configuration `ipam_voisins` (booléen), posée par le serveur
+  quand l'IPAM est actif, la source « voisins » cochée et la machine non
+  exclue (Réglages › IPAM, liste des machines) ; jamais saisie à la main.
+  Envoyée seulement aux agents qui annoncent la capacité `ipam_voisins`.
+- Lecture locale, sans envoyer de trafic : `/proc/net/arp` (IPv4) et la
+  table des voisins du noyau par netlink (`RTM_GETNEIGH`, IPv6 et IPv4).
+  Gardés : états joignable, périmé, en vérification, permanent ; MAC
+  valide (ni nulle ni diffusion) ; ni boucle locale, ni multidiffusion, ni
+  lien local IPv6. Au plus 4 096 voisins par machine.
+- Série `mirador_voisin_info{adresse, mac, interface}` = 1, au rythme des
+  adresses (5 min).
+
+**Leazone (collecteur)**
+- Équipement rattaché au collecteur (comme UniFi), clé `leazone` du
+  réglage `collecteur` : `machine`, `adresse` (https du LAN, contrôle
+  LAN), `jeton` (jeton d'API Leazone, rôle « readonly » conseillé ;
+  chiffré sur le serveur, déchiffré à l'envoi), `empreinte` (SHA-256 du
+  certificat fait maison, facultatif), `intervalle` (1 à 30 min, défaut
+  5 min).
+- Lecture seule : `GET /api/v1/dhcp/scopes` et `GET /api/v1/dhcp/leases`
+  (`Authorization: Bearer`), pas de proxy, pas de redirection, réponse
+  limitée en taille.
+- Séries sous `instance` = l'équipement :
+  `mirador_dhcp_etendue_info{reseau, nom, vlan, debut, fin}` = 1,
+  `mirador_dhcp_bail_info{adresse, mac, nom, etendue, vlan, reserve}` = 1
+  (baux « bound » et réservations ; nom coupé à 64 caractères),
+  `up{job="leazone"}`.
+
+**Scan ping (collecteur)**
+- Clé `ipam_ping` du réglage `collecteur`, posée par le serveur (jamais
+  saisie) : `reseaux` (IPv4 seulement, au plus 4 096 adresses en tout),
+  `intervalle` (1 h à 24 h, défaut 1 h). Sous-réseaux cochés dans
+  Réglages › IPAM ; envoyés aux collecteurs du même site (tous si le
+  sous-réseau n'a pas de site).
+- Ping sans droits (socket « ping », comme les sondes), 16 en même temps,
+  1 s d'attente, refusé si `MIRADOR_SONDES=non` chez le collecteur.
+- Série `mirador_ipam_ping_vu{adresse}` = 1 pour les adresses qui
+  répondent, sous `instance` = le collecteur. Effet de bord voulu : les
+  MAC des répondants entrent dans la table ARP du collecteur (voisins).
+
+**Serveur (IPAM)**
+- Nouvelles sources cochables : voisins, Leazone, ping.
+- Étendues Leazone : nom et VLAN du sous-réseau, plage DHCP et
+  exclusions affichées sur sa page ; un sous-réseau d'étendue est gardé
+  même sans agent dedans.
+- Adresse « inconnue » : ni machine du parc, ni nom (bail, UniFi, note).
+- Alerte « appareil inconnu » (coupée par défaut) : une notification par
+  adresse et MAC, après 10 min de présence, sur le canal habituel ; plus
+  rien pour cette adresse tant qu'elle reste connue de l'IPAM.
