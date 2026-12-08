@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -247,9 +248,9 @@ func ordonnerChaleur(v *vueChaleur) {
 func (c *Console) pageMur(q *req) {
 	d := c.donneesAccueil(q)
 	q.w.Header().Set("Cache-Control", "no-store")
-	c.gab(q.l).executer(q.w, http.StatusOK, "ecran", Page{Titre: "Écran mural", Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
+	c.gab(q.l).executer(q.w, http.StatusOK, "ecran", Page{Titre: q.T("Écran mural"), Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: donneesMur{donneesAccueil: d, Heure: q.t.In(fuseau.Load()).Format("15:04"),
-			Jour: strings.TrimSpace(libelleJourCourt(q.t))}})
+			Jour: strings.TrimSpace(libelleJourCourt(q.l, q.t))}})
 }
 
 type donneesMur struct {
@@ -257,9 +258,12 @@ type donneesMur struct {
 	Heure, Jour string
 }
 
-// libelleJourCourt : « dimanche 15/11 ».
-func libelleJourCourt(t time.Time) string {
+// libelleJourCourt : « dimanche 15/11 » (anglais : « Sunday 15/11 »).
+func libelleJourCourt(l i18n.Langue, t time.Time) string {
 	t = t.In(fuseau.Load())
 	jours := []string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}
+	if l == i18n.EN {
+		return t.Weekday().String() + " " + t.Format("02/01")
+	}
 	return jours[t.Weekday()] + " " + t.Format("02/01")
 }
