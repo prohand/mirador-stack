@@ -20,7 +20,7 @@
   <td>{{if .ConnecteLe}}{{depuisS .ConnecteLe}}{{else}}<span class="doux">jamais</span>{{end}}</td>
   <td>
     <details class="actions-compte"><summary class="bouton secondaire petit">Modifier ▾</summary>
-    <form method="post" action="/utilisateurs" class="pile">
+    <form method="post" action="/users" class="pile">
       {{template "csrf" $.CSRF}}<input type="hidden" name="nom" value="{{.Nom}}">
       <div class="ligne"><label>Rôle <select name="role"><option value="lecture" {{if egal .Role "lecture"}}selected{{end}}>Lecture</option><option value="admin" {{if egal .Role "admin"}}selected{{end}}>Admin</option></select></label>
       <button name="action" value="role" class="secondaire petit">Changer le rôle</button></div>
@@ -41,7 +41,7 @@
 
 <section class="carte" id="nouveau">
 <h2>Nouveau compte</h2>
-<form method="post" action="/utilisateurs" class="ligne">
+<form method="post" action="/users" class="ligne">
   {{template "csrf" .CSRF}}<input type="hidden" name="action" value="creer">
   <label>Nom <input name="nom" required pattern="[a-z0-9][a-z0-9._\-]{1,31}" maxlength="32" size="14"></label>
   <label>Rôle <select name="role"><option value="lecture">Lecture</option><option value="admin">Admin</option></select></label>

@@ -31,9 +31,9 @@ import (
 
 func (c *Console) routesRequetes() {
 	m := c.mux
-	m.HandleFunc("POST /tableaux/{nom}/verifier", c.admin(c.postVerifierRequete))
-	m.HandleFunc("GET /tableaux/{nom}/etiquettes", c.admin(c.getEtiquettesMetrique))
-	m.HandleFunc("POST /tableaux/{nom}/construire", c.admin(c.postConstruireRequete))
+	m.HandleFunc("POST /dashboards/{nom}/check", c.admin(c.postVerifierRequete))
+	m.HandleFunc("GET /dashboards/{nom}/labels", c.admin(c.getEtiquettesMetrique))
+	m.HandleFunc("POST /dashboards/{nom}/build", c.admin(c.postConstruireRequete))
 }
 
 func repondreJSON(w http.ResponseWriter, code int, v any) {

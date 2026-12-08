@@ -144,8 +144,8 @@ func (c *Console) ficheElement(q *req, cle string) {
 		d.TitreCourbe = "Temps de réponse — 24 h (secondes, pointillé : seuil « lente »)"
 		courbe(`max(mirador_sonde_duree_secondes`+sel+`)`, 1)
 		n := url.QueryEscape(e.Nom)
-		d.Raccourcis = []raccourciFiche{{"Page Sondes", "/sondes?sonde=" + n}, {"Disponibilité", "/disponibilite?element=" + url.QueryEscape(cle)},
-			{"Alertes", "/alertes?sonde=" + n}, {"Incidents", "/incidents?sonde=" + n}, {"Événements", "/evenements?element=" + n}}
+		d.Raccourcis = []raccourciFiche{{"Page Sondes", "/probes?sonde=" + n}, {"Disponibilité", "/uptime?element=" + url.QueryEscape(cle)},
+			{"Alertes", "/alerts?sonde=" + n}, {"Incidents", "/incidents?sonde=" + n}, {"Événements", "/events?element=" + n}}
 		if d.Sonde != nil && d.Sonde.Machine != "" {
 			d.Raccourcis = append(d.Raccourcis, raccourciFiche{"Machine " + d.Sonde.Machine, "/machines/" + url.PathEscape(d.Sonde.Machine) + "#sondes"})
 		}
@@ -169,7 +169,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 		courbe(`max(mirador_service_etat{service="`+echapperPromQL(e.Nom)+`"})`, math.NaN())
 		n := url.QueryEscape(e.Nom)
 		d.Raccourcis = []raccourciFiche{{"Page Applications", "/applications?nom=" + n}, {"Incidents", "/incidents?application=" + n},
-			{"Alertes", "/alertes?application=" + n}, {"Événements", "/evenements?element=" + n}}
+			{"Alertes", "/alerts?application=" + n}, {"Événements", "/events?element=" + n}}
 	case strings.HasPrefix(cle, "c:"):
 		sel := `{instance="` + echapperPromQL(e.Groupe) + `", name="` + echapperPromQL(e.Nom) + `"}`
 		cpu, mem, redem := "—", "—", "0"
@@ -190,9 +190,9 @@ func (c *Console) ficheElement(q *req, cle string) {
 		}
 		qs := url.Values{"host": {e.Groupe}, "container": {e.Nom}}
 		d.Raccourcis = []raccourciFiche{{"Logs du conteneur", "/logs?" + qs.Encode()}, {"Machine " + e.Groupe, "/machines/" + url.PathEscape(e.Groupe)},
-			{"Page Conteneurs", "/conteneurs?machine=" + url.QueryEscape(e.Groupe)},
-			{"Alertes", "/alertes?" + url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode()},
-			{"Événements", "/evenements?" + url.Values{"machine": {e.Groupe}, "element": {e.Nom}}.Encode()}}
+			{"Page Conteneurs", "/containers?machine=" + url.QueryEscape(e.Groupe)},
+			{"Alertes", "/alerts?" + url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode()},
+			{"Événements", "/events?" + url.Values{"machine": {e.Groupe}, "element": {e.Nom}}.Encode()}}
 	}
 	// Application (SPEC § 122) : pourquoi, frise des 30 jours, éléments.
 	if nom, ok := strings.CutPrefix(cle, "v:"); ok {
@@ -218,12 +218,12 @@ func (c *Console) ficheElement(q *req, cle string) {
 	// Dernières alertes de l'élément (§ 72).
 	switch {
 	case strings.HasPrefix(cle, "s:"):
-		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Sonde: e.Nom}, "/alertes?sonde="+url.QueryEscape(e.Nom), q.t)
+		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Sonde: e.Nom}, "/alerts?sonde="+url.QueryEscape(e.Nom), q.t)
 	case strings.HasPrefix(cle, "v:"):
-		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Application: e.Nom}, "/alertes?application="+url.QueryEscape(e.Nom), q.t)
+		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Application: e.Nom}, "/alerts?application="+url.QueryEscape(e.Nom), q.t)
 	case strings.HasPrefix(cle, "c:"):
 		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: e.Groupe, Conteneur: e.Nom},
-			"/alertes?"+url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode(), q.t)
+			"/alerts?"+url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode(), q.t)
 	}
 	// Derniers événements (7 jours) qui le citent.
 	// Filtre « Cite » appliqué dans les requêtes (relecture du 21/11 : on

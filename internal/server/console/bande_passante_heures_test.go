@@ -222,18 +222,18 @@ func TestPrecalculBPHeuresManquantes(t *testing.T) {
 func TestPrecalculBPPage(t *testing.T) {
 	b, _ := bancPrecalculBP(t)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	code, corps, _ := b.get(cl, "/bande-passante?periode=24h")
+	code, corps, _ := b.get(cl, "/bandwidth?periode=24h")
 	if code != http.StatusOK || !strings.Contains(corps, "calcul en cours : 24 heures") {
 		t.Error("« calcul en cours : 24 heures » absent")
 	}
 	remplirBP(t, b, b.h.maintenant())
 	b.c.cacheBP = cacheBP{}
-	_, corps, _ = b.get(cl, "/bande-passante?periode=24h")
+	_, corps, _ = b.get(cl, "/bandwidth?periode=24h")
 	if strings.Contains(corps, "calcul en cours") {
 		t.Error("« calcul en cours » affiché alors que tout est calculé")
 	}
 	for _, attendu := range []string{`<a href="/machines/nas">nas</a>`, "10,0 Mbit/s", `<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202",
-		"iphone-lea", "Wi-Fi · ap-salon", `<a href="/conteneurs/web1/nginx">nginx</a>`, "web1 · site", `periode=24h#reseau">Courbe ›</a>`} {
+		"iphone-lea", "Wi-Fi · ap-salon", `<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", `periode=24h#reseau">Courbe ›</a>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page précalculée : %q absent", attendu)
 		}

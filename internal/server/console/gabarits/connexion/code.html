@@ -1,6 +1,6 @@
 {{define "contenu"}}
 <p class="connexion-sous-titre">Bonjour <strong>{{.D.Nom}}</strong>. Saisir le code à 6 chiffres de l'application 2FA.</p>
-<form method="post" action="/connexion/code" class="pile">
+<form method="post" action="/login/code" class="pile">
   {{template "csrf" .D.Jeton}}
   {{/* Gestionnaires de mots de passe (Vaultwarden / Bitwarden, navigateurs) :
        le compte (champ « username ») rattache la page à la bonne entrée, et
@@ -13,18 +13,18 @@
 </form>
 {{if .D.PKDefi}}
 <p class="separateur-ou"><span>ou</span></p>
-<form method="post" action="/connexion/passkey" class="pile" data-passkey-form>
+<form method="post" action="/login/passkey" class="pile" data-passkey-form>
   {{template "csrf" .D.Jeton}}
   <input type="hidden" name="identifiant"><input type="hidden" name="client"><input type="hidden" name="authentificateur"><input type="hidden" name="signature">
   <button type="button" class="secondaire" data-passkey="utiliser" data-defi="{{.D.PKDefi}}" data-domaine="{{.D.PKDomaine}}" data-ids="{{.D.PKIds}}">Utiliser une passkey</button>
   <p class="erreur-texte" data-passkey-erreur hidden></p>
 </form>{{end}}
 <details class="secours"><summary>Téléphone perdu ? Utiliser un code de secours</summary>
-<form method="post" action="/connexion/code" class="pile">
+<form method="post" action="/login/code" class="pile">
   {{template "csrf" .D.Jeton}}
   <label for="secours">Code de secours (il ne sert qu'une fois)</label>
   <input id="secours" name="secours" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" pattern="[A-Za-z0-9 \-]{12,16}" maxlength="16" required placeholder="ABCD-EFGH-JKLM">
   <button class="secondaire">Se connecter avec ce code</button>
 </form></details>
-<p class="connexion-retour"><a href="/connexion">← Recommencer</a></p>
+<p class="connexion-retour"><a href="/login">← Recommencer</a></p>
 {{end}}

@@ -18,21 +18,21 @@ import (
 )
 
 // Adresses IP (IPAM, demande du 08/12, maquette validée, SPEC § 158) :
-//   - /adresses : chiffres, sous-réseaux et occupation, « À regarder »,
+//   - /ipam : chiffres, sous-réseaux et occupation, « À regarder »,
 //     état des sources, recherche ;
-//   - /adresses/reseau?p=… : plan du sous-réseau, liste filtrable, notes ;
-//   - /reglages/ipam : activer, sources, délais (administrateurs).
+//   - /ipam/subnet?p=… : plan du sous-réseau, liste filtrable, notes ;
+//   - /settings/ipam : activer, sources, délais (administrateurs).
 //
 // Désactivé (défaut) : les deux pages répondent 404 et l'entrée du menu
 // disparaît ; seuls les réglages restent (pour l'activer). Comptes en
 // lecture : tout voir ; administrateurs : notes et réglages.
 
 func (c *Console) routesIpam() {
-	c.mux.HandleFunc("GET /adresses", c.lecture(c.pageIpam))
-	c.mux.HandleFunc("GET /adresses/reseau", c.lecture(c.pageIpamReseau))
-	c.mux.HandleFunc("POST /adresses/note", c.admin(c.postIpamNote))
-	c.mux.HandleFunc("GET /reglages/ipam", c.lecture(c.pageIpamReglages))
-	c.mux.HandleFunc("POST /reglages/ipam", c.admin(c.postIpamReglages))
+	c.mux.HandleFunc("GET /ipam", c.lecture(c.pageIpam))
+	c.mux.HandleFunc("GET /ipam/subnet", c.lecture(c.pageIpamReseau))
+	c.mux.HandleFunc("POST /ipam/note", c.admin(c.postIpamNote))
+	c.mux.HandleFunc("GET /settings/ipam", c.lecture(c.pageIpamReglages))
+	c.mux.HandleFunc("POST /settings/ipam", c.admin(c.postIpamReglages))
 }
 
 // ipamActif : réglage gardé en mémoire (lu une fois, puis à chaque
@@ -124,7 +124,7 @@ func (c *Console) pageIpam(q *req) {
 	for _, s := range donnees.ARegarder() {
 		x := signalIpam{Texte: s.Texte}
 		if s.Lien != "" {
-			x.Lien = "/adresses/reseau?p=" + url.QueryEscape(s.Lien)
+			x.Lien = "/ipam/subnet?p=" + url.QueryEscape(s.Lien)
 		}
 		switch s.Genre {
 		case "conflit":
@@ -146,7 +146,7 @@ func (c *Console) pageIpam(q *req) {
 }
 
 func ligneReseau(r ipam.Reseau) ligneReseauIpam {
-	l := ligneReseauIpam{Prefixe: r.Prefixe.String(), Lien: "/adresses/reseau?p=" + url.QueryEscape(r.Prefixe.String()),
+	l := ligneReseauIpam{Prefixe: r.Prefixe.String(), Lien: "/ipam/subnet?p=" + url.QueryEscape(r.Prefixe.String()),
 		Nom: r.Nom, Site: r.Site, IPv6: r.Taille < 0, Pct: r.Pct, Libres: r.PremieresLibres,
 		Inconnues: r.Inconnues, Conflits: r.Conflits}
 	switch {
@@ -233,7 +233,7 @@ func (c *Console) pageIpamReseau(q *req) {
 		d.Autres, d.Prefixe, d.Nom = true, "autres", "Adresses hors sous-réseau"
 		donnees, err := ipam.Charger(ctx, c.db, reg, q.t)
 		if err != nil {
-			c.retour(q, "/adresses", err, "")
+			c.retour(q, "/ipam", err, "")
 			return
 		}
 		as = donnees.HorsReseau()
@@ -249,7 +249,7 @@ func (c *Console) pageIpamReseau(q *req) {
 			return
 		}
 		if err != nil {
-			c.retour(q, "/adresses", err, "")
+			c.retour(q, "/ipam", err, "")
 			return
 		}
 		prefixe, as = p, det.Adresses
@@ -266,12 +266,12 @@ func (c *Console) pageIpamReseau(q *req) {
 		if f.Cle != "" {
 			v.Set("f", f.Cle)
 		}
-		d.Filtres = append(d.Filtres, lienPeriode{Texte: f.Texte, URL: "/adresses/reseau?" + v.Encode(), Actif: f.Cle == d.Filtre})
+		d.Filtres = append(d.Filtres, lienPeriode{Texte: f.Texte, URL: "/ipam/subnet?" + v.Encode(), Actif: f.Cle == d.Filtre})
 	}
 	if d.Filtre != "" {
 		base.Set("f", d.Filtre)
 	}
-	d.Retour = "/adresses/reseau?" + base.Encode()
+	d.Retour = "/ipam/subnet?" + base.Encode()
 	if d.Filtre == "libres" && prefixe.IsValid() {
 		d.Libres = plagesLibres(prefixe, as, 50)
 		c.rendre(q, "ipam-reseau", d.Nom, "ipam", d)
@@ -302,11 +302,11 @@ func (c *Console) pageIpamReseau(q *req) {
 	}
 	if d.Page > 1 {
 		base.Set("page", strconv.Itoa(d.Page-1))
-		d.Precedente = "/adresses/reseau?" + base.Encode()
+		d.Precedente = "/ipam/subnet?" + base.Encode()
 	}
 	if d.Page < d.Pages {
 		base.Set("page", strconv.Itoa(d.Page+1))
-		d.Suivante = "/adresses/reseau?" + base.Encode()
+		d.Suivante = "/ipam/subnet?" + base.Encode()
 	}
 	c.rendre(q, "ipam-reseau", d.Nom, "ipam", d)
 }
@@ -402,12 +402,12 @@ func plagesLibres(p netip.Prefix, as []ipam.Adresse, n int) []string {
 func (c *Console) postIpamNote(q *req) {
 	f := champs{q}
 	retour := f.texte("retour")
-	if !strings.HasPrefix(retour, "/adresses") || strings.HasPrefix(retour, "//") || strings.ContainsAny(retour, "\\\r\n") {
-		retour = "/adresses"
+	if !strings.HasPrefix(retour, "/ipam") || strings.HasPrefix(retour, "//") || strings.ContainsAny(retour, "\\\r\n") {
+		retour = "/ipam"
 	}
 	ctx := q.r.Context()
 	if !ipam.Actif(ctx, c.db) {
-		c.retour(q, "/reglages/ipam", errors.New("adresses IP désactivées"), "")
+		c.retour(q, "/settings/ipam", errors.New("adresses IP désactivées"), "")
 		return
 	}
 	cle, err := ipam.CleNote(f.texte("genre"), f.texte("valeur"))
@@ -469,14 +469,14 @@ func (c *Console) postIpamReglages(q *req) {
 		r = ipam.Reglages{Actif: f.coche("actif"), Agents: f.coche("agents"), UniFi: f.coche("unifi"),
 			LibreJours: f.entier("libre_jours", &errs), PleinPct: f.entier("plein_pct", &errs), HistoriqueJours: f.entier("historique_jours", &errs)}
 		if len(errs) > 0 {
-			c.retour(q, "/reglages/ipam", errors.Join(errs...), "")
+			c.retour(q, "/settings/ipam", errors.Join(errs...), "")
 			return
 		}
 	} else {
 		r.Actif = avant.Actif // « Valeurs par défaut » n'active ni ne coupe
 	}
 	if err := r.Valider(); err != nil {
-		c.retour(q, "/reglages/ipam", err, "")
+		c.retour(q, "/settings/ipam", err, "")
 		return
 	}
 	b, _ := json.Marshal(r)
@@ -506,5 +506,5 @@ func (c *Console) postIpamReglages(q *req) {
 	case !r.Actif && avant.Actif:
 		message = "adresses IP désactivées : les agents n'envoient plus le préfixe ni la MAC"
 	}
-	c.retour(q, "/reglages/ipam", err, message)
+	c.retour(q, "/settings/ipam", err, message)
 }

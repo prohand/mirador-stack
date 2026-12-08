@@ -276,11 +276,11 @@ func lienAudit(action, objet string) string {
 	}
 	switch {
 	case strings.HasPrefix(action, "regle"):
-		return "/regles/modifier/" + url.PathEscape(objet)
+		return "/rules/edit/" + url.PathEscape(objet)
 	case strings.HasPrefix(action, "modele_perso"), action == "modele_services":
-		return "/modeles#" + url.PathEscape(objet)
+		return "/templates#" + url.PathEscape(objet)
 	case strings.HasPrefix(action, "utilisateur"):
-		return "/utilisateurs"
+		return "/users"
 	case strings.HasPrefix(action, "equipement"), action == "approuvee", action == "en_attente", action == "token_remis":
 		return "/machines/" + url.PathEscape(objet)
 	}

@@ -33,15 +33,15 @@ func TestTelechargerSauvegarde(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, page, _ := b.get(cl, "/reglages/sauvegardes")
-	lien := `href="/reglages/sauvegardes/telecharger/` + nom + `"`
+	_, page, _ := b.get(cl, "/settings/backups")
+	lien := `href="/settings/backups/download/` + nom + `"`
 	if strings.Count(page, lien) != 2 || !strings.Contains(page, "Télécharger la dernière") {
 		t.Errorf("liens de téléchargement : %d (une ligne de l'historique + « la dernière »)", strings.Count(page, lien))
 	}
 	if strings.Contains(page, "telecharger/mirador-20261101") {
 		t.Error("lien vers une archive qui n'est plus sur le VPS")
 	}
-	code, corps, h := b.get(cl, "/reglages/sauvegardes/telecharger/"+nom)
+	code, corps, h := b.get(cl, "/settings/backups/download/"+nom)
 	if code != 200 || corps != "contenu chiffré" || !strings.Contains(h.Get("Content-Disposition"), "attachment") {
 		t.Fatalf("téléchargement : %d %q %q", code, corps, h.Get("Content-Disposition"))
 	}
@@ -51,7 +51,7 @@ func TestTelechargerSauvegarde(t *testing.T) {
 		t.Error("téléchargement absent de l'audit")
 	}
 	for _, mauvais := range []string{"secret.txt", "..%2Fsecret.txt", "mirador-20261101-120000.sauvegarde"} {
-		if code, _, _ := b.get(cl, "/reglages/sauvegardes/telecharger/"+mauvais); code != 404 {
+		if code, _, _ := b.get(cl, "/settings/backups/download/"+mauvais); code != 404 {
 			t.Errorf("%s : %d au lieu de 404", mauvais, code)
 		}
 	}

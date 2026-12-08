@@ -27,16 +27,16 @@ func TestVerifierSonde(t *testing.T) {
 	}, "admin", b.h.maintenant()); err != nil {
 		t.Fatal(err)
 	}
-	csrf := b.csrf(c, "/sondes")
+	csrf := b.csrf(c, "/probes")
 	essai := func(nom string) (string, string) {
-		_, _, ent := b.post(c, "/sondes/"+url.PathEscape(nom)+"/essai", url.Values{"csrf": {csrf}, "retour": {"/sondes#sonde-" + ancre(nom)}})
+		_, _, ent := b.post(c, "/probes/"+url.PathEscape(nom)+"/test", url.Values{"csrf": {csrf}, "retour": {"/probes#sonde-" + ancre(nom)}})
 		_, corps, _ := b.get(c, ent.Get("Location"))
 		return ent.Get("Location"), corps
 	}
 	// Collecteur trop ancien : bouton grisé avec la raison, demande refusée.
-	_, corps, _ := b.get(c, "/sondes")
+	_, corps, _ := b.get(c, "/probes")
 	if !strings.Contains(corps, `>↻ col-ancien à mettre à jour (0.6.4)</a>`) ||
-		!strings.Contains(corps, `action="/sondes/Site%20public/essai"`) {
+		!strings.Contains(corps, `action="/probes/Site%20public/test"`) {
 		t.Error("boutons « Vérifier maintenant » absents ou mal grisés")
 	}
 	if _, corps = essai("Box (fibre)"); !strings.Contains(corps, "à mettre à jour") {
@@ -52,7 +52,7 @@ func TestVerifierSonde(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("essai du serveur non demandé")
 	}
-	if !strings.HasPrefix(loc, "/sondes?essai=") || !strings.Contains(loc, "#sonde-") || !strings.Contains(corps, `data-recharger="5"`) || !strings.Contains(corps, "résultat dans quelques secondes") {
+	if !strings.HasPrefix(loc, "/probes?essai=") || !strings.Contains(loc, "#sonde-") || !strings.Contains(corps, `data-recharger="5"`) || !strings.Contains(corps, "résultat dans quelques secondes") {
 		t.Errorf("retour après la demande : %q", loc)
 	}
 	// Deuxième demande dans les 10 s : refusée.
@@ -67,7 +67,7 @@ func TestVerifierSonde(t *testing.T) {
 		t.Error("demande refusée pour un collecteur à jour")
 	}
 	// Fiche de la sonde : bouton présent.
-	if _, corps, _ = b.get(c, "/sondes/Box%20%28fibre%29"); !strings.Contains(corps, "Vérifier maintenant") {
+	if _, corps, _ = b.get(c, "/probes/Box%20%28fibre%29"); !strings.Contains(corps, "Vérifier maintenant") {
 		t.Error("bouton absent de la fiche")
 	}
 	// Plus tard : la page ne se recharge plus.

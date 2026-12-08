@@ -29,7 +29,7 @@ func TestPageDomaines(t *testing.T) {
 		}
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(c, "/reglages/certificats")
+	_, corps, _ := b.get(c, "/settings/certificates")
 	for _, attendu := range []string{"<h2>Noms de domaine</h2>", `<span class="pastille attention">dans 20 j</span>`,
 		"example.org, cloud, pass", `<span class="pastille ok">dans 200 j</span>`, `<span class="pastille">inconnue</span>`,
 		"date d&#39;expiration non publiée par le registre"} {

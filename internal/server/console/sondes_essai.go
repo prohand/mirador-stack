@@ -72,7 +72,7 @@ func (c *Console) postEssaiSonde(q *req) {
 	nom := q.r.PathValue("nom")
 	retour := retourLocal(champs{q}.texte("retour"))
 	if retour == "/" {
-		retour = "/sondes/" + url.PathEscape(nom)
+		retour = "/probes/" + url.PathEscape(nom)
 	}
 	err := func() error {
 		liste, err := flotte.LireSondes(ctx, c.db)

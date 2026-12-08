@@ -185,7 +185,7 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 
 	// Pages liées : utilisateurs et points de sécurité à regarder.
 	if us, err := auth.ListerUtilisateurs(ctx, c.db); err == nil {
-		d.Liees["/utilisateurs"] = pastilleEtat{fmt.Sprintf("%d %s", len(us), accorder(len(us), "compte(s)")), ""}
+		d.Liees["/users"] = pastilleEtat{fmt.Sprintf("%d %s", len(us), accorder(len(us), "compte(s)")), ""}
 		if s, err := LireSecurite(ctx, c.db); err == nil {
 			n := 0
 			for _, p := range bilanSecurite(s, us) {
@@ -194,9 +194,9 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 				}
 			}
 			if n > 0 {
-				d.Liees["/securite"] = pastilleEtat{fmt.Sprintf("%d %s", n, accorder(n, "point(s) à regarder")), "attention"}
+				d.Liees["/security"] = pastilleEtat{fmt.Sprintf("%d %s", n, accorder(n, "point(s) à regarder")), "attention"}
 			} else {
-				d.Liees["/securite"] = pastilleEtat{"rien à signaler", "ok"}
+				d.Liees["/security"] = pastilleEtat{"rien à signaler", "ok"}
 			}
 		}
 	}
@@ -230,10 +230,10 @@ func bilanSecurite(s Securite, us []auth.Utilisateur) []pointBilan {
 	}
 	if len(sans2FA) > 0 {
 		out = append(out, pointBilan{Texte: fmt.Sprintf("%d %s pas encore créé sa 2FA (%s) : à faire à la première connexion",
-			len(sans2FA), accorderVerbe(len(sans2FA), "compte(s) n'a(ont)"), strings.Join(sans2FA, ", ")), Lien: "/utilisateurs"})
+			len(sans2FA), accorderVerbe(len(sans2FA), "compte(s) n'a(ont)"), strings.Join(sans2FA, ", ")), Lien: "/users"})
 	}
 	if admins == 1 {
-		out = append(out, pointBilan{OK: true, Texte: "Un seul administrateur : garder ses codes de secours à l'abri (« Mon compte »)", Lien: "/compte"})
+		out = append(out, pointBilan{OK: true, Texte: "Un seul administrateur : garder ses codes de secours à l'abri (« Mon compte »)", Lien: "/account"})
 	}
 	if strings.TrimSpace(s.IPs) == "" {
 		out = append(out, pointBilan{Texte: "Interface ouverte à toutes les adresses : la limiter dans « Accès » ci-dessous si possible", Lien: "#acces"})

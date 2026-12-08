@@ -8,5 +8,5 @@
 {{range .Declenchements}}<tr><td>{{.Serie}}</td><td class="nombre">{{.Fois}}</td><td>{{duree .Total}}</td><td>{{date .Premier}}</td><td>{{date .Dernier}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td></tr>{{end}}
 </tbody></table></div>{{end}}{{end}}</section>{{end}}
 {{template "form-regle" .}}
-{{if and .Admin (not .D.Nouvelle)}}<section class="carte"><h2>Supprimer</h2><form method="post" action="/regles/action" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.R.Nom}}">{{template "code2fa"}}<button name="action" value="supprimer" class="danger" data-confirmer="Supprimer la règle {{.D.R.Nom}} ?">Supprimer</button></form></section>{{end}}
+{{if and .Admin (not .D.Nouvelle)}}<section class="carte"><h2>Supprimer</h2><form method="post" action="/rules/action" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.R.Nom}}">{{template "code2fa"}}<button name="action" value="supprimer" class="danger" data-confirmer="Supprimer la règle {{.D.R.Nom}} ?">Supprimer</button></form></section>{{end}}
 {{end}}

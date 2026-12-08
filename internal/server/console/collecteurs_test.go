@@ -20,7 +20,7 @@ func TestCollecteurInterface(t *testing.T) {
 	ctx := context.Background()
 	csrf := b.csrf(c, "/machines")
 	b.h.avancer(31 * time.Second)
-	_, corps, _ := b.post(c, "/machines/jeton", url.Values{"csrf": {csrf}, "type_machine": {"collecteur"}, "nom": {"collecteur-lan"},
+	_, corps, _ := b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "type_machine": {"collecteur"}, "nom": {"collecteur-lan"},
 		"duree": {"1h"}, "maj_auto": {"1"}, "code": {b.code(secret)}})
 	if !strings.Contains(corps, "/api/agent/v1/install/collecteur -o mirador-collector-install.sh") || !strings.Contains(corps, "--auto-update") ||
 		!strings.Contains(corps, "--serveur https://ADRESSE-INGESTION --nom collecteur-lan --auto-update") {
@@ -43,10 +43,10 @@ func TestCollecteurInterface(t *testing.T) {
 		t.Error("« relevé par » absent de la page de l'équipement")
 	}
 	// Équipement sans agent créé « relevé par » : pas de token, rattaché.
-	if _, corps, _ = b.get(c, "/machines/ajouter?quoi=equipement"); !strings.Contains(corps, `<select name="collecteur">`) {
+	if _, corps, _ = b.get(c, "/machines/add?quoi=equipement"); !strings.Contains(corps, `<select name="collecteur">`) {
 		t.Fatal("choix « Relevé par » absent")
 	}
-	_, corps, _ = b.post(c, "/machines/equipement", url.Values{"csrf": {csrf}, "nom": {"imprimante"}, "collecteur": {"collecteur-lan"}})
+	_, corps, _ = b.post(c, "/machines/device", url.Values{"csrf": {csrf}, "nom": {"imprimante"}, "collecteur": {"collecteur-lan"}})
 	if strings.Contains(corps, "Brancher «") {
 		t.Error("token créé pour un équipement relevé par un collecteur")
 	}
@@ -104,25 +104,25 @@ func TestSyslogInterface(t *testing.T) {
 	}
 	// Avancement (SPEC § 32) : compte DNS à régler, demande attendue.
 	if _, corps, _ := b.get(c, "/machines/collecteur-lan"); !strings.Contains(corps, `id="syslog"`) ||
-		!strings.Contains(corps, `href="/reglages/certificats">Réglages › Certificats</a>`) ||
+		!strings.Contains(corps, `href="/settings/certificates">Réglages › Certificats</a>`) ||
 		!strings.Contains(corps, `<li class="av-fait"><span class="av-puce" aria-hidden="true"></span><div><strong>Syslog du collecteur</strong>`) ||
 		!strings.Contains(corps, `<li class="av-encours"><span class="av-puce" aria-hidden="true"></span><div><strong>Demande du collecteur</strong>`) ||
 		!strings.Contains(corps, `data-recharger="15"`) || strings.Contains(corps, "dns_desec_jeton") {
 		t.Error("avancement du certificat absent, ou réglages DNS encore sur la page du collecteur")
 	}
 	// Réglages DNS (deSEC) dans Réglages › Certificats : jeton chiffré, jamais réaffiché.
-	b.post(c, "/reglages/certificats", url.Values{"csrf": {csrf}, "action": {"reglages"}, "fournisseur": {"desec"},
+	b.post(c, "/settings/certificates", url.Values{"csrf": {csrf}, "action": {"reglages"}, "fournisseur": {"desec"},
 		"domaine": {"exemple.org"}, "dns_desec_jeton": {"jeton-desec-tres-secret"}, "attente_max": {"300"}})
-	_, corps, _ := b.get(c, "/reglages/certificats")
+	_, corps, _ := b.get(c, "/settings/certificates")
 	if strings.Contains(corps, "jeton-desec-tres-secret") || !strings.Contains(corps, "déjà enregistré") || !strings.Contains(corps, "one <code>exemple.org</code>") ||
 		!strings.Contains(corps, `<option value="300" selected>5 min</option>`) || !strings.Contains(corps, "(300 s au plus)") {
 		t.Error("jeton deSEC réaffiché ou non enregistré")
 	}
 	// Autre fournisseur (OVHcloud) : clé d'application réaffichée, secrets non.
-	b.post(c, "/reglages/certificats", url.Values{"csrf": {csrf}, "action": {"reglages"}, "fournisseur": {"ovh"},
+	b.post(c, "/settings/certificates", url.Values{"csrf": {csrf}, "action": {"reglages"}, "fournisseur": {"ovh"},
 		"domaine": {"exemple.org"}, "dns_ovh_point": {"ovh-eu"}, "dns_ovh_cle_application": {"cle-app-visible"},
 		"dns_ovh_secret_application": {"secret-app-cache"}, "dns_ovh_cle_consommateur": {"cle-conso-cachee"}})
-	_, corps, _ = b.get(c, "/reglages/certificats")
+	_, corps, _ = b.get(c, "/settings/certificates")
 	if !strings.Contains(corps, `value="ovh" selected`) || !strings.Contains(corps, "cle-app-visible") ||
 		strings.Contains(corps, "secret-app-cache") || strings.Contains(corps, "cle-conso-cachee") {
 		t.Error("réglages OVHcloud mal enregistrés ou secrets réaffichés")
@@ -141,7 +141,7 @@ func TestSyslogInterface(t *testing.T) {
 	// Démarche en cours : étape et fin de l'attente DNS ; puis échec.
 	_, _ = b.c.db.Exec(`UPDATE certificats_syslog SET etape = 'propagation', etape_info = 'visible sur 1/2 serveurs DNS', etape_le = ?, etape_jusqua = ? WHERE machine_id = ?`,
 		b.h.maintenant().Unix(), b.h.maintenant().Add(time.Minute).Unix(), idC)
-	if _, corps, _ = b.get(c, "/reglages/certificats"); !strings.Contains(corps, "Let&#39;s Encrypt : attente de la publication DNS (4/6)") ||
+	if _, corps, _ = b.get(c, "/settings/certificates"); !strings.Contains(corps, "Let&#39;s Encrypt : attente de la publication DNS (4/6)") ||
 		!strings.Contains(corps, "visible sur 1/2 serveurs DNS · au plus jusqu&#39;à "+b.h.maintenant().Add(time.Minute).In(fuseau.Load()).Format("15:04")) {
 		t.Errorf("étape en cours absente : %s", section(corps, "Certificats des collecteurs"))
 	}

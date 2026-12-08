@@ -23,7 +23,7 @@ func TestRuche(t *testing.T) {
 	}
 	_, corps, _ = b.get(cl, "/?vue=ruche")
 	for _, attendu := range []string{`class="ruche"`, `href="/machines/web1"`, `href="/machines/nas"`, "<h2>maison", "2 éléments",
-		`data-rafraichir="/fragments/accueil?vue=ruche&amp;ruche=machines"`} {
+		`data-rafraichir="/fragments/home?vue=ruche&amp;ruche=machines"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("ruche des machines : %q absent", attendu)
 		}
@@ -37,7 +37,7 @@ func TestRuche(t *testing.T) {
 			t.Errorf("ruche des conteneurs : %q absent", attendu)
 		}
 	}
-	_, corps, _ = b.get(cl, "/fragments/accueil?vue=ruche&ruche=tout")
+	_, corps, _ = b.get(cl, "/fragments/home?vue=ruche&ruche=tout")
 	if !strings.Contains(corps, "Machines · maison") || !strings.Contains(corps, "Conteneurs · web1") {
 		t.Error("fragment « tout »")
 	}

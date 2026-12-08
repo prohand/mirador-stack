@@ -160,7 +160,7 @@ func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]
 				var n int
 				if rows.Scan(&cible, &n) == nil {
 					v := strings.TrimPrefix(cible, prefixe)
-					r[v] = append(r[v], aussi{pluriel(n, "maintenance"), "/sourdine"})
+					r[v] = append(r[v], aussi{pluriel(n, "maintenance"), "/mute"})
 				}
 			}
 			c.lectureIncomplete(rows.Err(), "usages")
@@ -182,7 +182,7 @@ func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]
 				var cle string
 				if rows.Scan(&cle) == nil {
 					v := strings.TrimPrefix(cle, "config_agent:groupe:")
-					r[v] = append(r[v], aussi{"réglages d'agent", "/reglages/agents?portee=groupe:" + url.QueryEscape(v)})
+					r[v] = append(r[v], aussi{"réglages d'agent", "/settings/agents?portee=groupe:" + url.QueryEscape(v)})
 				}
 			}
 			c.lectureIncomplete(rows.Err(), "usages")
@@ -194,7 +194,7 @@ func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]
 				var n int
 				if rows.Scan(&portee, &n) == nil {
 					v := strings.TrimPrefix(portee, "groupe:")
-					r[v] = append(r[v], aussi{pluriel(n, "modèle"), "/reglages/agents?portee=groupe:" + url.QueryEscape(v)})
+					r[v] = append(r[v], aussi{pluriel(n, "modèle"), "/settings/agents?portee=groupe:" + url.QueryEscape(v)})
 				}
 			}
 			c.lectureIncomplete(rows.Err(), "usages")
@@ -209,10 +209,10 @@ func (c *Console) postSites(q *req) {
 	f := champs{q}
 	liste, ok := trouverListe(f.texte("liste"))
 	if !ok {
-		c.retour(q, "/reglages/sites", errors.New("liste inconnue"), "")
+		c.retour(q, "/settings/sites", errors.New("liste inconnue"), "")
 		return
 	}
-	retour := "/reglages/sites?liste=" + liste.Cle
+	retour := "/settings/sites?liste=" + liste.Cle
 	l := c.lireListes(ctx)
 	cible := l.valeurs(liste.Cle)
 	nom := liste.Un

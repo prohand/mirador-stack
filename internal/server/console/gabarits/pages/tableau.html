@@ -4,8 +4,8 @@
      graphiques deux par ligne, graphiques sans données regroupés. */}}
 <div class="page-tableau">
 <div class="titre-page tete-tableau"><div>{{if $d.T.Icone}}<div class="titre-icone grand"><span class="puce {{if $d.T.Teinte}}{{$d.T.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{$d.T.Icone}}"></use></svg></span><h1>{{$d.T.Titre}}</h1></div>{{else}}<h1>{{$d.T.Titre}}</h1>{{end}}{{if $d.T.Description}}<p>{{$d.T.Description}}</p>{{end}}</div>
-<div class="actions">{{if .Admin}}{{if $d.Installe}}<a class="bouton secondaire petit" href="/tableaux/{{$d.T.Nom}}/modifier">Modifier</a>{{else}}<form method="post" action="/tableaux" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$d.T.Nom}}"><button name="action" value="installer" class="petit">Installer ce tableau</button></form>{{end}}{{end}}
-{{if $d.Installe}}<a class="bouton secondaire petit" href="/tableaux/{{$d.T.Nom}}/export.json" title="Exporter ce tableau (JSON, réimportable)">Exporter</a>{{end}}</div></div>
+<div class="actions">{{if .Admin}}{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/edit">Modifier</a>{{else}}<form method="post" action="/dashboards" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{$d.T.Nom}}"><button name="action" value="installer" class="petit">Installer ce tableau</button></form>{{end}}{{end}}
+{{if $d.Installe}}<a class="bouton secondaire petit" href="/dashboards/{{$d.T.Nom}}/export.json" title="Exporter ce tableau (JSON, réimportable)">Exporter</a>{{end}}</div></div>
 {{if not $d.Installe}}<p class="message ok">Aperçu d'un tableau proposé par mirador : il n'est pas encore dans vos tableaux.</p>{{end}}
 <form method="get" class="barre-filtres">
   {{range $d.Variables}}<label class="choix">{{.Titre}} <select name="{{.Nom}}" data-envoi-auto><option value="">tous</option>{{$v := .Valeur}}{{range .Choix}}<option {{if egal . $v}}selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}

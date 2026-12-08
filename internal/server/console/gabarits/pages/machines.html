@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$f := .D.Filtres}}
 <div class="titre-page"><div><h1>Machines</h1>
 <p>{{.D.Approuvees}} {{accord .D.Approuvees "machine(s)"}}{{if .D.Sites}} · {{.D.Sites}} {{accord .D.Sites "site(s)"}}{{end}}{{if .D.TotalAttente}} · <strong>{{.D.TotalAttente}} en attente</strong>{{end}}</p></div>
-{{if .Admin}}<div class="actions"><a class="bouton" href="/machines/ajouter">+ Ajouter une machine</a></div>{{end}}</div>
+{{if .Admin}}<div class="actions"><a class="bouton" href="/machines/add">+ Ajouter une machine</a></div>{{end}}</div>
 {{template "onglets-machines" "machines"}}
 {{with .D.Cases}}{{if .Approuvees}}<div class="cases-etat">
 <a class="case-etat" href="/machines"><small>En ligne</small><b>{{.EnLigne}} <i>/ {{.Approuvees}}</i></b><span class="barre-etat"><i class="ok largeur-{{.PctEnLigne}}"></i><i class="erreur largeur-{{.PctMuettes}}"></i></span><span class="s">{{if .Muettes}}{{.Muettes}} {{accord .Muettes "muette(s)"}}{{else}}toutes répondent{{end}}{{if .EnAttente}} · {{.EnAttente}} en attente{{end}}</span></a>
@@ -29,7 +29,7 @@
 {{else}}<td>{{.Site}}</td><td>{{.Env}}</td><td>{{.Groupe}}</td><td></td><td></td>{{end}}
 </tr>{{end}}</tbody></table></div>
 {{if .D.AttenteCachees}}<p><a href="/machines?attente=toutes#attente">Voir les {{.D.AttenteCachees}} autres</a></p>{{end}}
-{{if and .Admin (gt .D.TotalAttente 1)}}<form method="post" action="/machines/masse" class="approuver-tout">{{template "csrf" .CSRF}}<button name="action" value="approuver_tout" data-confirmer="Approuver les {{.D.TotalAttente}} machines en attente, avec leur site, type et groupe actuels ?">Approuver les {{.D.TotalAttente}} (site, type et groupe gardés)</button></form>{{end}}
+{{if and .Admin (gt .D.TotalAttente 1)}}<form method="post" action="/machines/bulk" class="approuver-tout">{{template "csrf" .CSRF}}<button name="action" value="approuver_tout" data-confirmer="Approuver les {{.D.TotalAttente}} machines en attente, avec leur site, type et groupe actuels ?">Approuver les {{.D.TotalAttente}} (site, type et groupe gardés)</button></form>{{end}}
 <p class="aide"><small class="aide">Une par une : approuver donne un token à la machine. Les pastilles orange sont des indices, rien n'est bloqué. {{template "plus" "aide.md#machines-en-attente"}}</small></p>
 </details>{{end}}
 
@@ -73,8 +73,8 @@
 <td>{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance" title="Éléments trouvés par l'agent, à valider">{{.AValider}} à valider</a>{{end}}</td>
 </tr>{{end}}</tbody></table></div>
 {{if .Caches}}<p class="aide"><small>Seules les {{len .Machines}} machines à regarder sont listées · <a href="{{.LienTout}}">voir les {{.Total}}</a></small></p>{{end}}{{end}}
-{{if eq $f.Vue "liste"}}</section>{{else}}</details>{{end}}</div>{{else}}{{if .D.Approuvees}}{{template "vide" "Aucune machine ne correspond à ce choix."}}<p><a href="/machines">Tout afficher</a></p>{{else}}<section class="carte">{{template "vide" "Aucune machine approuvée."}}{{if .Admin}}<p><a class="bouton" href="/machines/ajouter">+ Ajouter une machine</a></p>{{end}}</section>{{end}}{{end}}
-{{if and .Admin .D.Approuvees}}<form method="post" action="/machines/masse" id="masse" class="barre-masse vue-tableau" data-barre-masse>{{template "csrf" .CSRF}}
+{{if eq $f.Vue "liste"}}</section>{{else}}</details>{{end}}</div>{{else}}{{if .D.Approuvees}}{{template "vide" "Aucune machine ne correspond à ce choix."}}<p><a href="/machines">Tout afficher</a></p>{{else}}<section class="carte">{{template "vide" "Aucune machine approuvée."}}{{if .Admin}}<p><a class="bouton" href="/machines/add">+ Ajouter une machine</a></p>{{end}}</section>{{end}}{{end}}
+{{if and .Admin .D.Approuvees}}<form method="post" action="/machines/bulk" id="masse" class="barre-masse vue-tableau" data-barre-masse>{{template "csrf" .CSRF}}
 <b data-masse-nombre>Cocher des machines (présentation « Tableau »)</b>
 <button name="action" value="actualiser" class="petit secondaire">Actualiser</button>
 <span class="masse-groupe"><select name="site" aria-label="Site"><option value="=">Site : garder</option>{{range .D.Listes.Sites}}<option>{{.}}</option>{{end}}</select>

@@ -4,7 +4,7 @@
 <div class="bp-choix">
 <nav aria-label="Période"><span class="segment">{{range $d.Periodes}}{{if eq .Nom "En direct"}}<a href="{{.Lien}}" class="bp-p-direct{{if .Actif}} actif{{end}}"{{if .Actif}} aria-current="page"{{end}}><span class="point-direct" aria-hidden="true"></span>{{.Nom}}</a>{{else}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}{{end}}</span></nav>
 {{if not $d.Direct}}<nav aria-label="Affichage"><span class="segment">{{range $d.Modes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav>
-{{if $d.Sites}}<form method="get" action="/bande-passante" class="bp-site">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}<select name="site" data-envoyer aria-label="Site"><option value="">Tous les sites</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></form>{{end}}{{end}}
+{{if $d.Sites}}<form method="get" action="/bandwidth" class="bp-site">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}<select name="site" data-envoyer aria-label="Site"><option value="">Tous les sites</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></form>{{end}}{{end}}
 </div></div>
 {{with $d.Direct}}{{$x := .}}
 {{/* « ● En direct » (maquette du 30/11) : machines seulement, chaque seconde. */}}
@@ -14,7 +14,7 @@
 <div class="bpd" data-bpd="{{.Flux}}" data-max="{{.DureeMax}}">
 {{if .Flux}}<div class="bpd-bandeau direct" role="status"><span class="bpd-etat-l"><span class="point-direct" aria-hidden="true"></span><strong data-bpd-titre>En direct</strong><span data-bpd-etat> · {{.NbSuivies}} {{accord .NbSuivies "machine(s) suivie(s)"}} · chaque seconde · s'arrête dans {{.Reste}}</span></span>
 <span class="actions"><button type="button" class="secondaire" data-bpd-pause>Pause</button><button type="button" class="secondaire" data-bpd-reprendre hidden>Reprendre</button></span></div>{{end}}
-<form method="get" action="/bande-passante" class="carte bpd-filtres" data-bpd-filtres aria-label="Filtrer les machines suivies">{{range .Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}"{{if eq (index . 0) "epingles"}} data-bpd-champ-epingles{{end}}>{{end}}{{if not .Epingles}}<input type="hidden" name="epingles" value="" data-bpd-champ-epingles disabled>{{end}}
+<form method="get" action="/bandwidth" class="carte bpd-filtres" data-bpd-filtres aria-label="Filtrer les machines suivies">{{range .Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}"{{if eq (index . 0) "epingles"}} data-bpd-champ-epingles{{end}}>{{end}}{{if not .Epingles}}<input type="hidden" name="epingles" value="" data-bpd-champ-epingles disabled>{{end}}
 {{if $d.Sites}}<label class="bpd-champ"><span>Site</span><select name="site" data-envoyer><option value="">Tous</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $x.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 <label class="bpd-champ"><span>Type</span><select name="type" data-envoyer><option value="">Tous</option>{{range .Types}}<option value="{{index . 0}}"{{if eq (index . 0) $x.Type}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
 <label class="bpd-champ bpd-champ-nom"><span>Nom</span><input type="search" name="nom" value="{{.Nom}}" placeholder="web, pve…" maxlength="64"></label>

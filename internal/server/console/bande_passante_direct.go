@@ -27,7 +27,7 @@ import (
 //     filtres (site, type, nom, « seulement les épinglées »), classées par
 //     débit de la dernière minute (métriques déjà reçues), plus les
 //     épinglées (10 au plus) : 20 machines au plus.
-//   - Un seul flux pour la page (EventSource, GET /bande-passante/direct?m=…) :
+//   - Un seul flux pour la page (EventSource, GET /bandwidth/live?m=…) :
 //     le serveur demande le direct « réseau seulement » à ces machines (une
 //     seule place parmi les 50 pages en direct) et envoie chaque seconde un
 //     petit message JSON (nom, reçu, envoyé en octets/s). La page garde les
@@ -325,7 +325,7 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 		if f.Site != "" {
 			w.Set("site", f.Site)
 		}
-		return "/bande-passante?" + w.Encode() + ancre
+		return "/bandwidth?" + w.Encode() + ancre
 	}
 	x.Categories = []lienFlux{
 		{"VM et conteneurs Proxmox", quinze("", "#bp-vm"), false},
@@ -355,7 +355,7 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 	}
 	x.NbSuivies = len(suivies)
 	if len(suivies) > 0 {
-		x.Flux = "/bande-passante/direct?" + url.Values{"m": {strings.Join(suivies, ",")}}.Encode()
+		x.Flux = "/bandwidth/live?" + url.Values{"m": {strings.Join(suivies, ",")}}.Encode()
 	}
 }
 

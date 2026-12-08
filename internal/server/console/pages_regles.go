@@ -22,15 +22,15 @@ import (
 
 func (c *Console) routesRegles() {
 	m := c.mux
-	m.HandleFunc("GET /regles", c.lecture(c.pageRegles))
-	m.HandleFunc("GET /regles/nouvelle", c.lecture(c.pageNouvelleRegle))
-	m.HandleFunc("POST /regles/nouvelle", c.admin(c.postNouvelleRegle))
-	m.HandleFunc("GET /regles/modifier/{nom}", c.lecture(c.pageModifierRegle))
-	m.HandleFunc("POST /regles/enregistrer", c.admin(c.postEnregistrerRegle))
-	m.HandleFunc("POST /regles/action", c.admin(c.postActionRegle))
-	m.HandleFunc("GET /regles/export.yaml", c.lecture(c.exportRegles))
-	m.HandleFunc("POST /regles/importer", c.admin(c.postImporterRegles))
-	m.HandleFunc("GET /regles/historique", c.lecture(c.pageHistoriqueRegles))
+	m.HandleFunc("GET /rules", c.lecture(c.pageRegles))
+	m.HandleFunc("GET /rules/new", c.lecture(c.pageNouvelleRegle))
+	m.HandleFunc("POST /rules/new", c.admin(c.postNouvelleRegle))
+	m.HandleFunc("GET /rules/edit/{nom}", c.lecture(c.pageModifierRegle))
+	m.HandleFunc("POST /rules/save", c.admin(c.postEnregistrerRegle))
+	m.HandleFunc("POST /rules/action", c.admin(c.postActionRegle))
+	m.HandleFunc("GET /rules/export.yaml", c.lecture(c.exportRegles))
+	m.HandleFunc("POST /rules/import", c.admin(c.postImporterRegles))
+	m.HandleFunc("GET /rules/history", c.lecture(c.pageHistoriqueRegles))
 }
 
 // --- Liste ---------------------------------------------------------------------------
@@ -55,9 +55,9 @@ func modeleDeRegle(r alertes.Regle) (*modeles.Modele, string) {
 		return nil, ""
 	}
 	if m.Perso {
-		return m, "/modeles/perso/" + url.PathEscape(m.Nom)
+		return m, "/templates/custom/" + url.PathEscape(m.Nom)
 	}
-	return m, "/modeles#" + url.PathEscape(m.Nom)
+	return m, "/templates#" + url.PathEscape(m.Nom)
 }
 
 type donneesRegles struct {
@@ -283,13 +283,13 @@ func (c *Console) postNouvelleRegle(q *req) {
 	if errors.Is(err, errRedirige) {
 		return
 	}
-	c.retour(q, "/regles/nouvelle", err, "")
+	c.retour(q, "/rules/new", err, "")
 }
 
 func (c *Console) pageModifierRegle(q *req) {
 	rs, err := alertes.ListerRegles(q.r.Context(), c.db)
 	if err != nil {
-		c.retour(q, "/regles", err, "")
+		c.retour(q, "/rules", err, "")
 		return
 	}
 	for _, r := range rs {
@@ -406,7 +406,7 @@ func (c *Console) postEnregistrerRegle(q *req) {
 		}
 	}
 	_, err = alertes.Enregistrer(q.r.Context(), c.db, []alertes.Regle{r}, q.qui(), q.t)
-	c.retour(q, "/regles", err, "règle "+r.Nom+" enregistrée (appliquée en 10 s au plus)")
+	c.retour(q, "/rules", err, "règle "+r.Nom+" enregistrée (appliquée en 10 s au plus)")
 }
 
 func (c *Console) postActionRegle(q *req) {
@@ -438,7 +438,7 @@ func (c *Console) postActionRegle(q *req) {
 	default:
 		err = errors.New("action inconnue")
 	}
-	c.retour(q, "/regles", err, ok)
+	c.retour(q, "/rules", err, ok)
 }
 
 // --- « Tester la règle » : déclenchements sur les dernières 24 h --------------------
@@ -583,7 +583,7 @@ func (c *Console) postImporterRegles(q *req) {
 	if errors.Is(err, errRedirige) {
 		return
 	}
-	c.retour(q, "/regles", err, "")
+	c.retour(q, "/rules", err, "")
 }
 
 // --- Historique des modifications des règles ----------------------------------------

@@ -51,7 +51,7 @@ type caseCertificat struct {
 	Jours   int
 	Nom     string
 	Machine string // certificat lu par l'agent d'une machine ("" : sonde)
-	Lien    string // page où le voir (retour du 26/11 : « Voir » menait à /sondes)
+	Lien    string // page où le voir (retour du 26/11 : « Voir » menait à /probes)
 	Classe  string // ok, attention, erreur
 	Connu   bool
 }
@@ -123,22 +123,22 @@ func (c *Console) regarderAccueil(ctx context.Context, d *donneesAccueil, majEch
 	}
 	if !d.SauvegardeOK {
 		add(aRegarder{Classe: "erreur", Icone: "sauvegarde", Puce: "rouge", Titre: "Aucune sauvegarde réussie du serveur",
-			Texte: "la base du serveur n'est pas sauvegardée", Lien: "/reglages/sauvegardes", Action: "Régler"})
+			Texte: "la base du serveur n'est pas sauvegardée", Lien: "/settings/backups", Action: "Régler"})
 	}
 	for _, e := range d.Canaux {
 		if e.EnPanne {
 			add(aRegarder{Classe: "erreur", Icone: "courrier", Puce: "rouge", Titre: "Canal " + majusculeTexte(e.Nom) + " en panne",
-				Texte: e.Erreur, Lien: "/reglages/notifications", Action: "Voir"})
+				Texte: e.Erreur, Lien: "/settings/notifications", Action: "Voir"})
 		}
 	}
 	if r.Sondes.Total > r.Sondes.OK {
 		n := r.Sondes.Total - r.Sondes.OK
 		add(aRegarder{Classe: "erreur", Icone: "globe", Puce: "rouge", Titre: accorderTexte(strconv.Itoa(n) + " sonde(s) en échec"),
-			Texte: r.Sondes.Echecs, Lien: "/sondes", Action: "Voir"})
+			Texte: r.Sondes.Echecs, Lien: "/probes", Action: "Voir"})
 	}
 	if n := c.nbTachesEnProbleme(ctx, t); n > 0 {
 		add(aRegarder{Classe: "attention", Icone: "calendrier", Puce: "orange", Court: "tâches", Titre: accorderTexte(strconv.Itoa(n) + " tâche(s) planifiée(s) en échec ou en retard"),
-			Texte: "sauvegardes, timers, tâches suivies", Lien: "/taches?filtre=probleme", Action: "Détail"})
+			Texte: "sauvegardes, timers, tâches suivies", Lien: "/tasks?filtre=probleme", Action: "Détail"})
 	}
 	if len(disques) > 0 {
 		titre := "1 disque bientôt plein"
@@ -176,7 +176,7 @@ func (c *Console) regarderAccueil(ctx context.Context, d *donneesAccueil, majEch
 	}
 	if len(d.Canaux) == 0 {
 		add(aRegarder{Classe: "info", Icone: "courrier", Puce: "bleu", Court: "aucun canal", Titre: "Aucun canal de notification",
-			Texte: "les alertes ne partent nulle part", Lien: "/reglages/notifications", Action: "Configurer"})
+			Texte: "les alertes ne partent nulle part", Lien: "/settings/notifications", Action: "Configurer"})
 	}
 
 	// Bandeau : le plus grave, sinon « tout va bien ».
@@ -192,7 +192,7 @@ func (c *Console) regarderAccueil(ctx context.Context, d *donneesAccueil, majEch
 			Texte: resumeNoms(muettes) + modeOmbre(d.Mode), Lien: "/machines?filtre=problemes", Action: "Voir les machines"}
 	case d.Critiques > 0:
 		r.Bandeau = bandeauAccueil{Classe: "erreur", Titre: accorderTexte(strconv.Itoa(d.Critiques) + " alerte(s) critique(s) en cours"),
-			Texte: "voir la liste des alertes en cours plus bas" + modeOmbre(d.Mode), Lien: "/alertes", Action: "Voir les alertes"}
+			Texte: "voir la liste des alertes en cours plus bas" + modeOmbre(d.Mode), Lien: "/alerts", Action: "Voir les alertes"}
 	case len(r.Regarder) > 0 && r.Regarder[0].Classe == "erreur":
 		x := r.Regarder[0]
 		r.Bandeau = bandeauAccueil{Classe: "attention", Titre: x.Titre, Texte: x.Texte, Lien: x.Lien, Action: x.Action}
@@ -200,7 +200,7 @@ func (c *Console) regarderAccueil(ctx context.Context, d *donneesAccueil, majEch
 	// avertissements en cours ou des pastilles orange ou rouges.
 	case d.Avertissements > 0:
 		r.Bandeau = bandeauAccueil{Classe: "attention", Titre: accorderTexte(strconv.Itoa(d.Avertissements) + " avertissement(s) en cours"),
-			Texte: resumeAvertissements(d.Alertes) + modeOmbre(d.Mode), Lien: "/alertes", Action: "Voir les alertes"}
+			Texte: resumeAvertissements(d.Alertes) + modeOmbre(d.Mode), Lien: "/alerts", Action: "Voir les alertes"}
 	case len(aRegarderMachines(d, majEchec)) > 0:
 		// Retour du 26/11 : le bandeau dit pourquoi (« sup : disque plein
 		// dans 13 j ») et mène à l'endroit qui le montre.
@@ -455,9 +455,9 @@ func (c *Console) caseCertificat(ctx context.Context, t time.Time) caseCertifica
 	}
 	// Certificat d'un fichier lu par un agent : tableau « Certificats TLS »
 	// filtré sur sa machine ; certificat d'une sonde : page Sondes.
-	out.Lien = "/sondes"
+	out.Lien = "/probes"
 	if out.Machine != "" {
-		out.Lien = "/tableaux/certificats-tls?instance=" + url.QueryEscape(out.Machine)
+		out.Lien = "/dashboards/certificats-tls?instance=" + url.QueryEscape(out.Machine)
 	}
 	out.Jours = int(math.Floor(time.Unix(int64(min), 0).Sub(t).Hours() / 24))
 	switch {

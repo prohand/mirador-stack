@@ -5,12 +5,12 @@
    Menu latéral à gauche (repliable) ou en haut (réglage « Interface »).
    Aucun style en ligne (CSP stricte) ; polices embarquées (licence OFL). */
 
-@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/statique/polices/inter-400.woff2") format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/statique/polices/inter-500.woff2") format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/statique/polices/inter-600.woff2") format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("/statique/polices/inter-700.woff2") format("woff2"); }
-@font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("/statique/polices/space-grotesk-600.woff2") format("woff2"); }
-@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url("/statique/polices/space-grotesk-700.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/static/polices/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/static/polices/inter-500.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/static/polices/inter-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("/static/polices/inter-700.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 600; font-display: swap; src: url("/static/polices/space-grotesk-600.woff2") format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 700; font-display: swap; src: url("/static/polices/space-grotesk-700.woff2") format("woff2"); }
 
 :root {
   --fond: #F7F7F8; --carte: #FFFFFF; --survol: #F3F3F5; --entete-table: #FAFAFB;

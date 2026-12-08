@@ -31,17 +31,17 @@ func TestExplorer(t *testing.T) {
 	if strings.Contains(corps, `href="/explorer"`) {
 		t.Error("entrée de menu présente alors que l'explorateur est désactivé")
 	}
-	if code, _, _ := b.get(cl, "/explorer/donnees?expr=node_load5"); code != http.StatusNotFound {
+	if code, _, _ := b.get(cl, "/explorer/data?expr=node_load5"); code != http.StatusNotFound {
 		t.Errorf("données, désactivé : %d", code)
 	}
 
 	// 2. Activation (Réglages › Interface).
-	b.post(cl, "/reglages/interface", url.Values{"csrf": {b.csrf(cl, "/reglages/interface")}, "action": {"explorer"}, "explorer": {"1"}})
+	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"explorer"}, "explorer": {"1"}})
 	code, corps, _ = b.get(cl, "/explorer?expr=node_load5&legende=%7B%7Binstance%7D%7D&periode=24h")
 	if code != http.StatusOK {
 		t.Fatalf("activé : %d", code)
 	}
-	for _, attendu := range []string{"<h1>Explorer</h1>", `href="/explorer"`, `data-courbe="/explorer/donnees?`, `data-echelle="auto"`, "instance=web2", "2,25",
+	for _, attendu := range []string{"<h1>Explorer</h1>", `href="/explorer"`, `data-courbe="/explorer/data?`, `data-echelle="auto"`, "instance=web2", "2,25",
 		"2 séries", `class="actif" aria-current="true">24 h`, "Métriques reçues"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
@@ -50,7 +50,7 @@ func TestExplorer(t *testing.T) {
 	if strings.Index(corps, "instance=web2") > strings.Index(corps, "instance=web1") {
 		t.Error("la valeur la plus haute doit venir en premier")
 	}
-	code, js, _ := b.get(cl, "/explorer/donnees?expr=node_load5&legende=%7B%7Binstance%7D%7D&periode=1h")
+	code, js, _ := b.get(cl, "/explorer/data?expr=node_load5&legende=%7B%7Binstance%7D%7D&periode=1h")
 	if code != http.StatusOK || !strings.Contains(js, `"nom":"web1"`) || !strings.Contains(js, `"nom":"web2"`) {
 		t.Errorf("données : %d %.200s", code, js)
 	}
@@ -71,14 +71,14 @@ func TestExplorer(t *testing.T) {
 		t.Fatal(err)
 	}
 	lea := b.client()
-	b.post(lea, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
-	_, c2fa, _ := b.get(lea, "/connexion/2fa-creer")
+	b.post(lea, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, c2fa, _ := b.get(lea, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, c2fa), " ", "")
-	b.post(lea, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
+	b.post(lea, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
 	if code, c, _ := b.get(lea, "/explorer?expr=node_load5"); code == http.StatusOK && strings.Contains(c, "<h1>Explorer</h1>") {
 		t.Error("compte en lecture : explorateur ouvert")
 	}
-	if code, _, _ := b.get(lea, "/explorer/donnees?expr=node_load5"); code == http.StatusOK {
+	if code, _, _ := b.get(lea, "/explorer/data?expr=node_load5"); code == http.StatusOK {
 		t.Error("compte en lecture : données servies")
 	}
 	if _, c, _ := b.get(lea, "/"); strings.Contains(c, `href="/explorer"`) {
@@ -86,7 +86,7 @@ func TestExplorer(t *testing.T) {
 	}
 
 	// 5. Désactivation : de nouveau 404.
-	b.post(cl, "/reglages/interface", url.Values{"csrf": {b.csrf(cl, "/reglages/interface")}, "action": {"explorer"}})
+	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"explorer"}})
 	if code, _, _ := b.get(cl, "/explorer?expr=node_load5"); code != http.StatusNotFound {
 		t.Errorf("désactivé à nouveau : %d", code)
 	}

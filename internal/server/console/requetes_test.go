@@ -102,18 +102,18 @@ func TestConstruireRequete(t *testing.T) {
 func TestPagesRequetes(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/tableaux")
-	b.post(c, "/tableaux", url.Values{"csrf": {csrf}, "action": {"installer"}, "nom": {"serveurs-linux"}})
-	_, corps, _ := b.post(c, "/tableaux/serveurs-linux/verifier", url.Values{"csrf": {csrf}, "expr": {"sum(up"}})
+	csrf := b.csrf(c, "/dashboards")
+	b.post(c, "/dashboards", url.Values{"csrf": {csrf}, "action": {"installer"}, "nom": {"serveurs-linux"}})
+	_, corps, _ := b.post(c, "/dashboards/serveurs-linux/check", url.Values{"csrf": {csrf}, "expr": {"sum(up"}})
 	if !strings.Contains(corps, `"ok":false`) || !strings.Contains(corps, "erreur de syntaxe") {
 		t.Errorf("vérification : %s", corps)
 	}
-	if code, _, _ := b.post(c, "/tableaux/serveurs-linux/verifier", url.Values{"expr": {"up"}}); code != http.StatusForbidden {
+	if code, _, _ := b.post(c, "/dashboards/serveurs-linux/check", url.Values{"expr": {"up"}}); code != http.StatusForbidden {
 		t.Errorf("sans jeton CSRF : %d", code)
 	}
-	_, corps, _ = b.get(c, "/tableaux/serveurs-linux/modifier")
+	_, corps, _ = b.get(c, "/dashboards/serveurs-linux/edit")
 	emp := trouver(t, reEmpreinte, corps)
-	code, corps, _ := b.post(c, "/tableaux/serveurs-linux/panneau", url.Values{"csrf": {csrf}, "empreinte": {emp}, "position": {"0.nouveau"},
+	code, corps, _ := b.post(c, "/dashboards/serveurs-linux/panel", url.Values{"csrf": {csrf}, "empreinte": {emp}, "position": {"0.nouveau"},
 		"type": {"courbe"}, "titre": {"Nouveau panneau"}, "modele": {"temp-machines"}, "action": {"modele"}})
 	if code != http.StatusOK || !strings.Contains(corps, "max by (instance) (node_hwmon_temp_celsius{site=~&#34;$site&#34;") || !strings.Contains(corps, "Température par machine") {
 		t.Errorf("modèle non inséré : %d", code)
@@ -142,10 +142,10 @@ func TestCarteFlux(t *testing.T) {
 func TestVolumeLogs(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	if code, corps, _ := b.get(c, `/donnees/volume-logs?periode=24h&instance=a"}`); code != http.StatusBadRequest || !strings.Contains(corps, "machine invalide") {
+	if code, corps, _ := b.get(c, `/data/log-volume?periode=24h&instance=a"}`); code != http.StatusBadRequest || !strings.Contains(corps, "machine invalide") {
 		t.Errorf("instance piégée : %d %s", code, corps)
 	}
-	if code, _, _ := b.get(c, "/donnees/volume-logs?periode=6h&instance=pc"); code != http.StatusOK {
+	if code, _, _ := b.get(c, "/data/log-volume?periode=6h&instance=pc"); code != http.StatusOK {
 		t.Errorf("volume : %d", code)
 	}
 	// Courbe de volume : sur la page d'une machine (la page Logs montre
@@ -159,12 +159,12 @@ func TestEssaisSensibles(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	b.h.avancer(16 * time.Minute)
-	csrf := b.csrf(c, "/utilisateurs")
+	csrf := b.csrf(c, "/users")
 	for i := 0; i < essaisSensiblesMax; i++ {
-		b.post(c, "/utilisateurs", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"pirate"}, "role": {"admin"},
+		b.post(c, "/users", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"pirate"}, "role": {"admin"},
 			"mot_de_passe": {"une longue phrase pirate"}, "code": {"000000"}})
 	}
-	if code, _, _ := b.get(c, "/utilisateurs"); code != http.StatusSeeOther {
+	if code, _, _ := b.get(c, "/users"); code != http.StatusSeeOther {
 		t.Fatalf("session encore ouverte après %d codes faux : %d", essaisSensiblesMax, code)
 	}
 	if u, err := auth.LireUtilisateur(context.Background(), b.db, "pirate"); err == nil {

@@ -24,8 +24,8 @@ func (c *Console) postAlertesGroupe(q *req) {
 	ctx := q.r.Context()
 	vue, cle := vueAlertesValide(q.r.PostFormValue("vue")), q.r.PostFormValue("cle")
 	retour := retourLocal(q.r.PostFormValue("retour"))
-	if !strings.HasPrefix(retour, "/alertes") {
-		retour = "/alertes"
+	if !strings.HasPrefix(retour, "/alerts") {
+		retour = "/alerts"
 	}
 	rs, _ := separerAttente(c.alertesEnCours(""))
 	rs, _ = separerPrises(rs)

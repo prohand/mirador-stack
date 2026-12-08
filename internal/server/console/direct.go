@@ -13,7 +13,7 @@ import (
 )
 
 // « En direct » sur la page d'une machine (SPEC § 97, maquette validée le
-// 20/11) : la page ouvre un flux (EventSource, GET /machines/{nom}/direct)
+// 20/11) : la page ouvre un flux (EventSource, GET /machines/{nom}/live)
 // et reçoit un relevé par seconde. Tant que ce flux est ouvert, le serveur
 // demande à l'agent ses relevés ; à la fermeture de la page (ou quand elle
 // est cachée 30 s), plus rien n'est demandé et l'agent s'arrête dans les 30 s.

@@ -2,8 +2,8 @@
 <h1>Sites, types et groupes</h1>
 {{template "onglets-reglages" (onglet $ "sites")}}
 {{/* Maquette v2 validée le 21/11 (SPEC § 107) : un onglet par liste, renommer avec ce qui change, fusion, « Machines… ». */}}
-<p class="sous">Proposés en liste quand on ajoute une machine et dans sa fiche ; appliqués à toutes ses données (étiquettes <code>site</code>, <code>env</code>, <code>groupe</code>), utilisables comme filtres partout. Le <strong>groupe de configuration</strong> donne en plus les mêmes réglages d'agent à ses machines (<a href="/reglages/agents">Configuration des agents</a>).</p>
-<nav class="onglets" aria-label="Listes">{{range $d.Onglets}}<a href="/reglages/sites?liste={{.Cle}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Titre}} <small>{{.Nombre}}</small></a>{{end}}</nav>
+<p class="sous">Proposés en liste quand on ajoute une machine et dans sa fiche ; appliqués à toutes ses données (étiquettes <code>site</code>, <code>env</code>, <code>groupe</code>), utilisables comme filtres partout. Le <strong>groupe de configuration</strong> donne en plus les mêmes réglages d'agent à ses machines (<a href="/settings/agents">Configuration des agents</a>).</p>
+<nav class="onglets" aria-label="Listes">{{range $d.Onglets}}<a href="/settings/sites?liste={{.Cle}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Titre}} <small>{{.Nombre}}</small></a>{{end}}</nav>
 <section class="carte"><div class="entete-carte"><h2>{{$l.Titre}}</h2>
 {{if .Admin}}<details class="ajout-valeur"><summary class="bouton petit">+ Nouveau {{$l.Un}}</summary>
 <form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="action" value="ajouter">
@@ -12,13 +12,13 @@
 {{range $d.Lignes}}<tr{{if and $d.Renommer (egal $d.Renommer.Ancien .Valeur)}} class="ouvert"{{end}}><td><strong>{{.Valeur}}</strong></td>
 <td>{{if .Machines}}{{range .Noms}}<a class="pastille" href="{{lienMachine .}}">{{.}}</a> {{end}}{{if .Plus}}<a href="{{.Lien}}">+{{.Plus}}</a>{{end}}{{else}}<span class="doux">aucune</span>{{end}}</td>
 <td><small>{{if .Aussi}}{{range $i, $a := .Aussi}}{{if $i}} · {{end}}<a href="{{$a.Lien}}">{{$a.Texte}}</a>{{end}}{{else}}—{{end}}</small></td>
-{{if $.Admin}}<td class="sans-coupure"><a class="bouton secondaire petit" href="/reglages/sites?liste={{$l.Cle}}&amp;renommer={{.Valeur}}#renommer">✎ Renommer</a> <a class="bouton secondaire petit" href="/reglages/sites?liste={{$l.Cle}}&amp;machines={{.Valeur}}#machines">Machines…</a>
+{{if $.Admin}}<td class="sans-coupure"><a class="bouton secondaire petit" href="/settings/sites?liste={{$l.Cle}}&amp;renommer={{.Valeur}}#renommer">✎ Renommer</a> <a class="bouton secondaire petit" href="/settings/sites?liste={{$l.Cle}}&amp;machines={{.Valeur}}#machines">Machines…</a>
 {{if not .Machines}}<form method="post" class="en-ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="valeur" value="{{.Valeur}}"><button name="action" value="supprimer" class="secondaire petit" data-confirmer="Supprimer « {{.Valeur}} » de la liste ?">Supprimer</button></form>{{end}}</td>{{end}}</tr>
 {{if and $.Admin $d.Renommer (egal $d.Renommer.Ancien .Valeur)}}{{with $d.Renommer}}<tr class="panneau-ligne"><td colspan="4"><div class="panneau-edition" id="renommer"><strong>Renommer « {{.Ancien}} »</strong>
 <form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="valeur" value="{{.Ancien}}"><input type="hidden" name="action" value="renommer">
 <label>Nouveau nom <input name="nouveau" value="{{.Nouveau}}" required maxlength="63" size="18" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" autofocus></label>
 {{if .Fusion}}<label class="case"><input type="checkbox" name="fusionner" value="1" required> Fusionner « {{.Ancien}} » dans « {{.Nouveau}} »</label>{{end}}
-<button class="petit">{{if .Fusion}}Fusionner{{else}}Renommer{{end}}</button> <a class="bouton secondaire petit" href="/reglages/sites?liste={{$l.Cle}}">Annuler</a></form>
+<button class="petit">{{if .Fusion}}Fusionner{{else}}Renommer{{end}}</button> <a class="bouton secondaire petit" href="/settings/sites?liste={{$l.Cle}}">Annuler</a></form>
 {{$i := .Impact}}<ul class="impact">
 <li><strong>{{pluriel $i.Machines "machine"}}</strong> et leurs prochaines données passent sur le nouveau nom</li>
 {{if $i.Jetons}}<li>{{pluriel $i.Jetons "jeton"}} d'ajout pas encore utilisé(s) suivent</li>{{end}}
@@ -26,7 +26,7 @@
 {{if $i.Config}}<li>ses réglages d'agent suivent{{if .Fusion}} (en cas de fusion, ceux de « {{.Nouveau}} » sont gardés){{end}}</li>{{end}}
 {{if $i.Modeles}}<li>{{pluriel $i.Modeles "modèle"}} attribué(s) suit{{if .Fusion}} (doublons : ceux de « {{.Nouveau}} » gardés){{end}}</li>{{end}}
 <li>données déjà enregistrées : gardent « {{.Ancien}} » jusqu'à la fin de leur conservation</li>
-{{if or $i.Regles $i.Tableaux}}<li class="a-verifier">à vérifier : {{if $i.Tableaux}}{{len $i.Tableaux}} tableau{{if gt (len $i.Tableaux) 1}}x{{end}} ({{range $k, $t := $i.Tableaux}}{{if $k}}, {{end}}<a href="/tableaux/{{$t}}">{{$t}}</a>{{end}}){{end}}{{if and $i.Regles $i.Tableaux}}, {{end}}{{if $i.Regles}}{{pluriel (len $i.Regles) "règle"}} ({{range $k, $r := $i.Regles}}{{if $k}}, {{end}}<a href="/regles/modifier/{{$r}}">{{$r}}</a>{{end}}){{end}} écrivent <code>{{$i.Motif}}</code> : à changer à la main</li>{{end}}
+{{if or $i.Regles $i.Tableaux}}<li class="a-verifier">à vérifier : {{if $i.Tableaux}}{{len $i.Tableaux}} tableau{{if gt (len $i.Tableaux) 1}}x{{end}} ({{range $k, $t := $i.Tableaux}}{{if $k}}, {{end}}<a href="/dashboards/{{$t}}">{{$t}}</a>{{end}}){{end}}{{if and $i.Regles $i.Tableaux}}, {{end}}{{if $i.Regles}}{{pluriel (len $i.Regles) "règle"}} ({{range $k, $r := $i.Regles}}{{if $k}}, {{end}}<a href="/rules/edit/{{$r}}">{{$r}}</a>{{end}}){{end}} écrivent <code>{{$i.Motif}}</code> : à changer à la main</li>{{end}}
 </ul></div></td></tr>{{end}}{{end}}{{end}}
 </tbody></table></div>{{else}}<p class="vide">Aucune valeur.</p>{{end}}
 </section>
@@ -34,7 +34,7 @@
 <p class="sous">Coche les machines à mettre dans ce {{$l.Un}} (elles quittent leur {{$l.Un}} actuel) ; décocher retire la valeur.</p>
 {{if $d.Choix}}<form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="valeur" value="{{$d.Choisir}}"><input type="hidden" name="action" value="machines">
 <div class="choix-machines">{{range $d.Choix}}<label class="case"><input type="checkbox" name="machine" value="{{.Nom}}"{{if .Coche}} checked{{end}}> {{.Nom}} {{if .Actuelle}}<small class="doux">({{.Actuelle}})</small>{{end}}</label>{{end}}</div>
-<div class="ligne"><button>Enregistrer</button> <a class="bouton secondaire" href="/reglages/sites?liste={{$l.Cle}}">Annuler</a></div></form>{{else}}<p class="vide">Aucune machine.</p>{{end}}
+<div class="ligne"><button>Enregistrer</button> <a class="bouton secondaire" href="/settings/sites?liste={{$l.Cle}}">Annuler</a></div></form>{{else}}<p class="vide">Aucune machine.</p>{{end}}
 </section>{{end}}
 <p class="aide"><small class="aide">Renommer vers un nom existant = <strong>fusionner</strong> (confirmation demandée). Lettres, chiffres, . _ - sans espace. Une valeur utilisée ne peut pas être supprimée.</small></p>
 {{end}}

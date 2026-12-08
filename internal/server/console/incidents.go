@@ -367,7 +367,7 @@ func (c *Console) pageIncident(q *req) {
 	}
 	ids := map[string]bool{}
 	for _, a := range inc.Alertes {
-		ids["/alertes/"+strconv.FormatInt(a.ID, 10)] = true
+		ids["/alerts/"+strconv.FormatInt(a.ID, 10)] = true
 	}
 	notes := c.notesIncident(ctx, inc.ID)
 	for _, e := range c.journalEvenements(ctx, filtreEvenements{Debut: f0, Fin: f1, SansAuto: true, Max: 300}) {

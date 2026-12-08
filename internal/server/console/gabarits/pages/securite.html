@@ -4,7 +4,7 @@
 <ul class="bilan">{{range .D.Bilan}}<li class="{{if .OK}}ok{{else}}attention{{end}}"><span class="signe" aria-hidden="true">{{if .OK}}✓{{else}}!{{end}}</span><span>{{.Texte}}{{if .Lien}} — <a href="{{.Lien}}">{{if egal .Lien "#acces"}}voir{{else}}ouvrir{{end}}</a>{{end}}</span></li>{{end}}</ul>
 </section>
 
-<form method="post" action="/securite" data-barre-enregistrer>
+<form method="post" action="/security" data-barre-enregistrer>
 {{template "csrf" .CSRF}}
 <div class="grille reglages-securite">
 <section class="carte"><div class="titre-icone"><span class="puce bleu"><svg class="icone"><use href="#i-horloge"></use></svg></span><h2>Sessions</h2></div>
@@ -40,9 +40,9 @@
 <p class="sous">Une connexion SSH depuis ces adresses ne déclenche pas l'alerte « adresse nouvelle » (règle SshAdresseNouvelle). Une adresse ou une plage, pour toutes les machines ou une seule. Ces adresses ne sont jamais mises dans la liste de blocage.</p>
 {{if .D.SSHConnues}}<div class="defile"><table><thead><tr><th>Adresse ou plage</th><th>Machines</th><th>Note</th><th>Ajoutée</th><th></th></tr></thead><tbody>
 {{range .D.SSHConnues}}<tr><td><code>{{.Prefixe}}</code></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}toutes{{end}}</td><td>{{.Note}}</td><td><small class="doux">{{.Par}} · {{dateCourte .Le}}</small></td>
-<td><form method="post" action="/securite/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="Retirer {{.Prefixe}} ? Une connexion depuis elle alertera de nouveau.">Retirer</button></form></td></tr>{{end}}
+<td><form method="post" action="/security/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="Retirer {{.Prefixe}} ? Une connexion depuis elle alertera de nouveau.">Retirer</button></form></td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">Aucune : « C'est moi » sur une alerte, ou le formulaire ci-dessous.</p>{{end}}
-<form method="post" action="/securite/ssh" class="ligne">{{template "csrf" .CSRF}}
+<form method="post" action="/security/ssh" class="ligne">{{template "csrf" .CSRF}}
 <label>Adresse ou plage <input name="plage" required maxlength="50" placeholder="203.0.113.7 ou 203.0.113.0/24"></label>
 <label>Machines <select name="machine"><option value="">Toutes</option>{{range .D.Machines}}<option>{{.}}</option>{{end}}</select></label>
 <label>Note <input name="note" maxlength="100" placeholder="box de la maison"></label>
@@ -50,11 +50,11 @@
 <small class="aide">Votre adresse actuelle : <code>{{.D.MonIP}}</code>. Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6).</small></section>
 <section class="carte" id="sessions">
 <div class="entete-carte"><h2>Sessions ouvertes ({{len .D.Sessions}})</h2>
-{{if gt (len .D.Sessions) 1}}<form method="post" action="/securite/fermer-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="autres">{{template "code2fa-toujours"}}<button class="secondaire petit" data-confirmer="Fermer toutes les sessions sauf celle-ci ?">Fermer toutes les autres</button></form>{{end}}</div>
+{{if gt (len .D.Sessions) 1}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="autres">{{template "code2fa-toujours"}}<button class="secondaire petit" data-confirmer="Fermer toutes les sessions sauf celle-ci ?">Fermer toutes les autres</button></form>{{end}}</div>
 <div class="defile"><table data-cartes>
 <thead><tr><th>Compte</th><th>Adresse</th><th>Ouverte</th><th>Dernière requête</th><th aria-label="Action"></th></tr></thead>
 <tbody>{{range .D.Sessions}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">Cette session</span>{{end}}{{if .Confiance}} <span class="pastille info">Appareil de confiance</span>{{end}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .Creee}}">{{depuisS .Creee.Unix}}</td><td title="{{date .Vue}}">{{depuisS .Vue.Unix}}</td>
-<td>{{if ne .Ref $.D.MaSession}}<form method="post" action="/securite/fermer-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit">Fermer</button></form>{{end}}</td></tr>{{end}}</tbody>
+<td>{{if ne .Ref $.D.MaSession}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit">Fermer</button></form>{{end}}</td></tr>{{end}}</tbody>
 </table></div>
 <p class="aide"><small class="aide">Un redémarrage du serveur ferme toutes les sessions, sauf celles des appareils de confiance.</small></p>
 </section>
@@ -63,7 +63,7 @@
 {{if .D.Appareils}}<div class="defile"><table data-cartes>
 <thead><tr><th>Compte</th><th>Appareil</th><th>Adresse</th><th>Connecté</th><th>Dernier usage</th><th>Expire</th><th aria-label="Action"></th></tr></thead>
 <tbody>{{range .D.Appareils}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">Cet appareil</span>{{end}}</td><td>{{.Appareil}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .CreeLe}}">{{depuisS .CreeLe.Unix}}</td><td title="{{date .VuLe}}">{{depuisS .VuLe.Unix}}</td><td>{{date .Expire}}</td>
-<td><form method="post" action="/securite/fermer-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit" data-confirmer="Oublier cet appareil ? Il devra se reconnecter.">Oublier</button></form></td></tr>{{end}}</tbody>
+<td><form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit" data-confirmer="Oublier cet appareil ? Il devra se reconnecter.">Oublier</button></form></td></tr>{{end}}</tbody>
 </table></div>{{else}}<p class="vide">Aucun. À la connexion, cocher « Rester connecté sur cet appareil » (coché d'office dans l'application installée).</p>{{end}}
 <p class="aide"><small class="aide">Un appareil de confiance reste connecté {{dureeC .D.S.ConfianceMaxVue}} au plus, et se déconnecte après {{dureeC .D.S.ConfianceInactiviteVue}} sans usage. Changer le mot de passe les oublie tous ; les actions sensibles demandent toujours le code 2FA.</small></p>
 </section>

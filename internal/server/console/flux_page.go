@@ -28,9 +28,9 @@ import (
 // magasin des flux bloqués (jamais en relisant les logs).
 
 func (c *Console) routesFlux() {
-	c.mux.HandleFunc("GET /flux-bloques", c.lecture(c.pageFlux))
-	c.mux.HandleFunc("GET /flux-bloques/direct", c.lecture(c.fluxBloquesDirect))
-	c.mux.HandleFunc("POST /flux-bloques/blocage", c.admin(c.postBlocage)) // liste de blocage (27/11)
+	c.mux.HandleFunc("GET /blocked-flows", c.lecture(c.pageFlux))
+	c.mux.HandleFunc("GET /blocked-flows/live", c.lecture(c.fluxBloquesDirect))
+	c.mux.HandleFunc("POST /blocked-flows/block", c.admin(c.postBlocage)) // liste de blocage (27/11)
 }
 
 // Périodes proposées.
@@ -216,9 +216,9 @@ func lienFluxAvec(v url.Values, cle, val string, sansFiltre bool) string {
 		}
 	}
 	if len(w) == 0 {
-		return "/flux-bloques"
+		return "/blocked-flows"
 	}
-	return "/flux-bloques?" + w.Encode()
+	return "/blocked-flows?" + w.Encode()
 }
 
 func (c *Console) pageFlux(q *req) {

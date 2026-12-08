@@ -39,29 +39,29 @@ var groupesMenu = []string{"Supervision", "Configuration"}
 var entreesMenu = []entreeMenu{
 	{Cle: "accueil", Href: "/", Icone: "ensemble", Libelle: "Vue d'ensemble", Court: "Accueil"},
 	{Cle: "machines", Href: "/machines", Icone: "machines", Libelle: "Machines"},
-	{Cle: "conteneurs", Href: "/conteneurs", Icone: "conteneur", Libelle: "Conteneurs"},
-	{Cle: "taches", Href: "/taches", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches"},
+	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs"},
+	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches"},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications"},
-	{Cle: "elements", Href: "/elements", Icone: "base", Libelle: "Éléments"},
-	{Cle: "sondes", Href: "/sondes", Icone: "globe", Libelle: "Sondes"},
-	{Cle: "alertes", Href: "/alertes", Icone: "alertes", Libelle: "Alertes"},
+	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
+	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
+	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
-	{Cle: "tableaux", Href: "/tableaux", Icone: "tableaux", Libelle: "Tableaux"},
+	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},
 	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
-	{Cle: "bande-passante", Href: "/bande-passante", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
+	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
 	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
 	// passante, seulement si activé.
-	{Cle: "ipam", Href: "/adresses", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
+	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
-	{Cle: "sante", Href: "/sante-mirador", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
-	{Cle: "regles", Href: "/regles", Icone: "regles", Libelle: "Règles", Groupe: 1},
-	{Cle: "reglages", Href: "/reglages", Icone: "reglages", Libelle: "Réglages", Groupe: 1, Fixe: true},
-	{Cle: "utilisateurs", Href: "/utilisateurs", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 1, Admin: true},
-	{Cle: "securite", Href: "/securite", Icone: "securite", Libelle: "Sécurité", Groupe: 1, Admin: true, Fixe: true},
+	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
+	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 1},
+	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 1, Fixe: true},
+	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 1, Admin: true},
+	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 1, Admin: true, Fixe: true},
 	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Audit", Groupe: 1},
 }
 

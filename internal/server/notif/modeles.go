@@ -151,7 +151,7 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 			}
 		}
 		if o.Lien != "" && a.ID > 0 {
-			x.Lien = fmt.Sprintf("%s/alertes/%d", o.Lien, a.ID)
+			x.Lien = fmt.Sprintf("%s/alerts/%d", o.Lien, a.ID)
 		}
 		return x
 	}
@@ -360,7 +360,7 @@ func ModeleDepart(typ string) Modele {
 	case ModeleSite:
 		return Modele{Titre: "{{.Icone}} Site {{.Site}}{{if .Actives}} injoignable{{else}} de nouveau joignable{{end}}",
 			Corps: "{{if .Actives}}Machines muettes : {{range $i, $a := .Actives}}{{if $i}}, {{end}}{{$a.Machine}}{{end}}" +
-				"{{else}}Toutes les machines sont revenues.{{end}}{{if .Lien}}\n{{.Lien}}/coupures?site={{.Site}}{{end}}"}
+				"{{else}}Toutes les machines sont revenues.{{end}}{{if .Lien}}\n{{.Lien}}/outages?site={{.Site}}{{end}}"}
 	}
 	return Modele{Titre: "{{.Icone}} mirador : {{.Nb}} alerte(s)",
 		Corps: "{{range .Alertes}}" + ligne + "{{if .Resolue}}fin {{.Fin}}{{else}}depuis {{.Depuis}} ({{.Duree}}){{end}}{{if .Lien}} · {{.Lien}}{{end}}\n\n{{end}}"}

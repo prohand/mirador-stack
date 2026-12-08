@@ -25,10 +25,10 @@ import (
 //   - suppression d'un modèle personnel qui n'est plus attribué.
 
 func (c *Console) routesModelesPerso() {
-	c.mux.HandleFunc("GET /modeles/nouveau", c.lecture(c.pageNouveauModele))
-	c.mux.HandleFunc("GET /modeles/perso/{nom}", c.lecture(c.pageModelePerso))
-	c.mux.HandleFunc("POST /modeles/perso", c.admin(c.postModelePerso))
-	c.mux.HandleFunc("GET /modeles/export/{nom}", c.lecture(c.exporterModele))
+	c.mux.HandleFunc("GET /templates/new", c.lecture(c.pageNouveauModele))
+	c.mux.HandleFunc("GET /templates/custom/{nom}", c.lecture(c.pageModelePerso))
+	c.mux.HandleFunc("POST /templates/custom", c.admin(c.postModelePerso))
+	c.mux.HandleFunc("GET /templates/export/{nom}", c.lecture(c.exporterModele))
 }
 
 // lignesVides : lignes vides ajoutées à chaque tableau du formulaire.
@@ -126,12 +126,12 @@ func (c *Console) pageModelePerso(q *req) {
 func (c *Console) postModelePerso(q *req) {
 	ctx := q.r.Context()
 	if err := q.r.ParseForm(); err != nil {
-		c.retour(q, "/modeles", err, "")
+		c.retour(q, "/templates", err, "")
 		return
 	}
 	f := q.r.PostFormValue
 	if err := c.verifierCode(q); err != nil {
-		c.retour(q, "/modeles", err, "")
+		c.retour(q, "/templates", err, "")
 		return
 	}
 	switch f("action") {
@@ -142,7 +142,7 @@ func (c *Console) postModelePerso(q *req) {
 			err = modeles.SupprimerPerso(ctx, c.db, nom, q.qui(), q.t)
 		}
 		if err != nil {
-			c.retour(q, "/modeles/perso/"+url.PathEscape(nom), err, "")
+			c.retour(q, "/templates/custom/"+url.PathEscape(nom), err, "")
 			return
 		}
 		// Les métriques suivent les modèles (SPEC § 27).
@@ -150,7 +150,7 @@ func (c *Console) postModelePerso(q *req) {
 			c.journal.Warn("métriques des modèles non réglées", "erreur", err)
 		}
 		c.oublierAValider()
-		c.retour(q, "/modeles", nil, "modèle « "+nom+" » supprimé (et ses règles)")
+		c.retour(q, "/templates", nil, "modèle « "+nom+" » supprimé (et ses règles)")
 	case "importer":
 		m, err := modeles.DecoderModele([]byte(f("json")))
 		if err == nil {
@@ -162,11 +162,11 @@ func (c *Console) postModelePerso(q *req) {
 			err = modeles.EnregistrerPerso(ctx, c.db, m, q.qui(), q.t)
 		}
 		if err != nil {
-			c.retour(q, "/modeles#perso", err, "")
+			c.retour(q, "/templates#perso", err, "")
 			return
 		}
 		c.oublierAValider()
-		c.retour(q, "/modeles#"+url.PathEscape(m.Nom), nil, "modèle « "+m.Titre+" » importé")
+		c.retour(q, "/templates#"+url.PathEscape(m.Nom), nil, "modèle « "+m.Titre+" » importé")
 	case "enregistrer":
 		nouveau := f("nouveau") == "oui"
 		m, err := lireFormulaireModele(q.r.PostForm)
@@ -188,9 +188,9 @@ func (c *Console) postModelePerso(q *req) {
 			return
 		}
 		c.oublierAValider()
-		c.retour(q, "/modeles#"+url.PathEscape(m.Nom), nil, "modèle « "+m.Titre+" » enregistré : règles à jour, configuration envoyée aux agents qui le portent")
+		c.retour(q, "/templates#"+url.PathEscape(m.Nom), nil, "modèle « "+m.Titre+" » enregistré : règles à jour, configuration envoyée aux agents qui le portent")
 	default:
-		c.retour(q, "/modeles", errors.New("action inconnue"), "")
+		c.retour(q, "/templates", errors.New("action inconnue"), "")
 	}
 }
 

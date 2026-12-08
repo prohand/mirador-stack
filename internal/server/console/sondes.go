@@ -161,7 +161,7 @@ func (c *Console) pageSondes(q *req) {
 			}
 		}
 		liste = garde
-		d.FiltreSur = filtreSur{"la sonde « " + nom + " »", "/sondes"}
+		d.FiltreSur = filtreSur{"la sonde « " + nom + " »", "/probes"}
 		if nom == "" {
 			d.FiltreSur.Texte = "la machine « " + machine + " »"
 		}
@@ -421,33 +421,33 @@ func (c *Console) postSondes(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
 	if err := c.verifierCode(q); err != nil {
-		c.retour(q, "/sondes", err, "")
+		c.retour(q, "/probes", err, "")
 		return
 	}
 	liste, err := flotte.LireSondes(ctx, c.db)
 	if err != nil {
-		c.retour(q, "/sondes", err, "")
+		c.retour(q, "/probes", err, "")
 		return
 	}
 	switch f.texte("action") {
 	case "ajouter":
 		var s essais.Sonde
 		if s, err = sondeDuFormulaire(f); err != nil {
-			c.retour(q, "/sondes", err, "")
+			c.retour(q, "/probes", err, "")
 			return
 		}
 		liste = append(liste, s)
 		err = c.enregistrerSondes(ctx, q, liste)
-		c.retour(q, "/sondes", err, "sonde « "+s.Nom+" » ajoutée : premier essai dans la minute")
+		c.retour(q, "/probes", err, "sonde « "+s.Nom+" » ajoutée : premier essai dans la minute")
 	case "modifier":
 		// Modifier une sonde (retour du 19/11 : cible HTTPS à changer,
 		// sonde à renommer) : mêmes vérifications qu'à l'ajout ; la machine
 		// liée se change aussi (retour du 20/11).
 		ancien := f.texte("ancien")
-		retour := "/sondes/" + url.PathEscape(ancien)
+		retour := "/probes/" + url.PathEscape(ancien)
 		i := slices.IndexFunc(liste, func(x essais.Sonde) bool { return x.Nom == ancien })
 		if i < 0 {
-			c.retour(q, "/sondes", errors.New("sonde introuvable"), "")
+			c.retour(q, "/probes", errors.New("sonde introuvable"), "")
 			return
 		}
 		s, err := sondeDuFormulaire(f)
@@ -468,7 +468,7 @@ func (c *Console) postSondes(q *req) {
 			c.renommerSonde(ctx, q, ancien, s.Nom)
 			ok += " ; l'historique des mesures repart sous le nouveau nom"
 		}
-		c.retour(q, "/sondes/"+url.PathEscape(s.Nom), nil, ok)
+		c.retour(q, "/probes/"+url.PathEscape(s.Nom), nil, ok)
 	case "supprimer":
 		nom := f.texte("nom")
 		garde := liste[:0]
@@ -478,13 +478,13 @@ func (c *Console) postSondes(q *req) {
 			}
 		}
 		if len(garde) == len(liste) {
-			c.retour(q, "/sondes", fmt.Errorf("sonde « %s » introuvable (déjà retirée ?)", nom), "")
+			c.retour(q, "/probes", fmt.Errorf("sonde « %s » introuvable (déjà retirée ?)", nom), "")
 			return
 		}
 		err = c.enregistrerSondes(ctx, q, garde)
-		c.retour(q, "/sondes", err, "sonde « "+nom+" » retirée")
+		c.retour(q, "/probes", err, "sonde « "+nom+" » retirée")
 	default:
-		c.retour(q, "/sondes", errors.New("action inconnue"), "")
+		c.retour(q, "/probes", errors.New("action inconnue"), "")
 	}
 }
 

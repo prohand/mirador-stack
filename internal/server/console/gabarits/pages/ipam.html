@@ -1,11 +1,11 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Adresses IP (IPAM, maquette validée le 08/12, SPEC § 158) : rempli tout seul ; seule saisie : les notes. */}}
-<div class="titre-page"><div><h1>IPAM</h1><p>Rempli tout seul à partir des agents et des sources cochées dans <a href="/reglages/ipam">Réglages › IPAM</a>.</p></div></div>
-{{if $d.Desactive}}<section class="carte"><p class="message">L'IPAM est désactivé. Un administrateur peut les activer dans <a href="/reglages/ipam">Réglages › IPAM</a>.</p></section>
+<div class="titre-page"><div><h1>IPAM</h1><p>Rempli tout seul à partir des agents et des sources cochées dans <a href="/settings/ipam">Réglages › IPAM</a>.</p></div></div>
+{{if $d.Desactive}}<section class="carte"><p class="message">L'IPAM est désactivé. Un administrateur peut les activer dans <a href="/settings/ipam">Réglages › IPAM</a>.</p></section>
 {{else}}
-<form method="get" action="/adresses" class="ligne ipam-filtres">
+<form method="get" action="/ipam" class="ligne ipam-filtres">
 {{if $d.Sites}}<label>Site <select name="site" data-envoyer><option value="">Tous les sites</option>{{range $d.Sites}}<option{{if egal . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
-<label>Chercher <input type="search" name="q" value="{{$d.Q}}" maxlength="100" placeholder="IP, MAC, nom, note…"></label><button class="secondaire">Chercher</button>{{if or $d.Q $d.Site}} <a class="bouton secondaire" href="/adresses">Effacer</a>{{end}}</form>
+<label>Chercher <input type="search" name="q" value="{{$d.Q}}" maxlength="100" placeholder="IP, MAC, nom, note…"></label><button class="secondaire">Chercher</button>{{if or $d.Q $d.Site}} <a class="bouton secondaire" href="/ipam">Effacer</a>{{end}}</form>
 {{if $d.Cherche}}<section class="carte"><h2>Résultats <small>{{len $d.Resultats}}</small></h2>
 {{if $d.Resultats}}{{template "ipam-adresses" (dict "Lignes" $d.Resultats "Admin" false "CSRF" "" "Retour" "")}}{{else}}<p class="vide">Aucune adresse ne correspond à « {{$d.Q}} ».</p>{{end}}</section>{{end}}
 {{with $d.Resume}}<div class="kpis">
@@ -21,7 +21,7 @@
 <td class="doux sans-coupure">{{.Utilisees}}</td><td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">aucune</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>
 {{else}}<p class="vide">Aucun sous-réseau pour l'instant. Ils apparaissent quand les agents envoient le préfixe de leurs adresses (agent à jour, IPAM activé) : premier relevé dans les 5 minutes.</p>{{end}}
-{{if $d.Hors}}<p><a href="/adresses/reseau?p=autres">{{$d.Hors}} {{accord $d.Hors "adresse(s)"}} dans aucun sous-réseau connu</a> <small class="doux">(VPS, appareils d'un réseau sans agent, agents pas encore à jour)</small></p>{{end}}
+{{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{$d.Hors}} {{accord $d.Hors "adresse(s)"}} dans aucun sous-réseau connu</a> <small class="doux">(VPS, appareils d'un réseau sans agent, agents pas encore à jour)</small></p>{{end}}
 <p class="aide"><small class="aide">Nom : l'interface d'une machine du réseau ; une note sur le sous-réseau le remplace. Une adresse est « libre » si elle n'a pas été vue depuis {{$d.Reglages.LibreJours}} jours. Un réseau public n'est montré que s'il contient une machine du réseau local ou deux machines du parc (pas le réseau de l'hébergeur d'un VPS).</small></p></section>
 <div class="grille ipam-bas">
 <section class="carte"><h2>À regarder</h2>
@@ -42,6 +42,6 @@
 <td>{{if .MAC}}<small><code class="sans-coupure">{{.MAC}}</code></small>{{else}}<span class="doux">—</span>{{end}}</td>
 <td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{if .Iface}} <small class="doux">{{.Iface}}</small>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td><small class="doux">{{.VuePar}}</small></td><td class="doux sans-coupure">{{.Derniere}}</td>
-<td>{{if $admin}}<form method="post" action="/adresses/note" class="ipam-note">{{template "csrf" $csrf}}<input type="hidden" name="genre" value="a"><input type="hidden" name="valeur" value="{{.IP}}"><input type="hidden" name="retour" value="{{$retour}}#{{.Ancre}}">
+<td>{{if $admin}}<form method="post" action="/ipam/note" class="ipam-note">{{template "csrf" $csrf}}<input type="hidden" name="genre" value="a"><input type="hidden" name="valeur" value="{{.IP}}"><input type="hidden" name="retour" value="{{$retour}}#{{.Ancre}}">
 <input name="note" value="{{.Note}}" maxlength="200" placeholder="ajouter une note" aria-label="Note pour {{.IP}}"><button class="secondaire petit" title="Enregistrer la note">OK</button></form>{{else}}{{.Note}}{{end}}</td></tr>{{end}}
 </tbody></table></div>{{end}}

@@ -152,7 +152,7 @@ func liensPeriodes(nom string, t *Tableau, vals map[string]string, active string
 			}
 		}
 		q.Set("periode", p)
-		out = append(out, lienPeriode{Texte: periodeFr(p), URL: "/tableaux/" + url.PathEscape(nom) + "?" + q.Encode(), Actif: p == active})
+		out = append(out, lienPeriode{Texte: periodeFr(p), URL: "/dashboards/" + url.PathEscape(nom) + "?" + q.Encode(), Actif: p == active})
 	}
 	return out
 }
@@ -236,7 +236,7 @@ func (c *Console) evaluerTableau(ctx context.Context, t *Tableau, vals map[strin
 				}
 				q.Set("tableau", t.Nom)
 				q.Set("panneau", strconv.Itoa(ri)+"."+strconv.Itoa(pi))
-				vp.Courbe = "/donnees/courbe?" + q.Encode()
+				vp.Courbe = "/data/chart?" + q.Encode()
 			} else if err := c.remplirPanneau(ctx, &vp, vals, pas, d, maintenant); err != nil {
 				vp.Erreur = err.Error()
 			}

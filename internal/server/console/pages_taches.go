@@ -635,8 +635,8 @@ func (c *Console) postTaches(q *req) {
 		return
 	}
 	if err != nil && f.Get("action") == "creer" {
-		c.retour(q, "/taches?ajout=1#nouvelle", err, msg) // formulaire rouvert pour corriger
+		c.retour(q, "/tasks?ajout=1#nouvelle", err, msg) // formulaire rouvert pour corriger
 		return
 	}
-	c.retour(q, "/taches", err, msg)
+	c.retour(q, "/tasks", err, msg)
 }

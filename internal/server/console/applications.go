@@ -218,11 +218,11 @@ func elementsApp(e servicesmetier.EtatService, machines map[string]flotte.InfoMa
 		case servicesmetier.Conteneur:
 			el.Icone = "conteneur"
 			if hote, nom, ok := strings.Cut(x.Nom, "/"); ok {
-				el.Lien = "/conteneurs/" + url.PathEscape(hote) + "/" + url.PathEscape(nom)
+				el.Lien = "/containers/" + url.PathEscape(hote) + "/" + url.PathEscape(nom)
 				el.Detail = "sur " + hote
 			}
 		case servicesmetier.Sonde:
-			el.Icone, el.Lien = "globe", "/sondes/"+url.PathEscape(x.Nom)
+			el.Icone, el.Lien = "globe", "/probes/"+url.PathEscape(x.Nom)
 			if s, ok := sondes[x.Nom]; ok {
 				el.Detail = s.Cible
 			}

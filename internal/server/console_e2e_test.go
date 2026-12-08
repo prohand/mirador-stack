@@ -125,12 +125,12 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	}
 	n := &navigateur{t: t, base: "http://" + cfg.EcouteInterface, c: &http.Client{Timeout: 20 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	if code, _, _ := n.faire(http.MethodPost, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}}); code != http.StatusSeeOther {
+	if code, _, _ := n.faire(http.MethodPost, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}}); code != http.StatusSeeOther {
 		t.Fatalf("connexion : %d", code)
 	}
-	_, corps, _ := n.faire(http.MethodGet, "/connexion/code", nil)
+	_, corps, _ := n.faire(http.MethodGet, "/login/code", nil)
 	code2fa, _ := auth.CodeTOTP(secret, time.Now())
-	if code, _, h := n.faire(http.MethodPost, "/connexion/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code2fa}}); code != http.StatusSeeOther || h.Get("Location") != "/" {
+	if code, _, h := n.faire(http.MethodPost, "/login/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code2fa}}); code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("code 2FA : %d", code)
 	}
 
@@ -138,16 +138,16 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		"/":                    {"Vue d'ensemble", "vm-test", "en attente d'approbation"},
 		"/machines":            {"vm-test", "nouvelle", "192.0.2.4"},
 		"/machines/vm-test":    {"vm-test", "data-courbe=", "Occupation des systèmes de fichiers"},
-		"/mises-a-jour":        {"Versions sur le serveur"},
-		"/tableaux":            {"Serveurs Linux", "Proxmox"},
-		"/fragments/accueil":   {"machines"},
-		"/compte":              {"Mon compte"},
-		"/securite":            {"Sessions ouvertes"},
-		"/utilisateurs":        {"admin"},
+		"/updates":             {"Versions sur le serveur"},
+		"/dashboards":          {"Serveurs Linux", "Proxmox"},
+		"/fragments/home":      {"machines"},
+		"/account":             {"Mon compte"},
+		"/security":            {"Sessions ouvertes"},
+		"/users":               {"admin"},
 		"/machines/inexistant": {"introuvable"},
 	}
 	for _, t2 := range []string{"serveurs-linux", "proxmox", "opnsense", "synology", "unifi", "certificats-tls"} {
-		pages["/tableaux/"+t2] = []string{"<h1>"}
+		pages["/dashboards/"+t2] = []string{"<h1>"}
 	}
 	for chemin, attendus := range pages {
 		code, corps, _ := n.faire(http.MethodGet, chemin, nil)
@@ -168,7 +168,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	// bloc « Machines » est masqué par défaut et n'est alors pas construit
 	// (SPEC § 141) : on l'affiche d'abord, comme le bouton « Modifier la vue ».
 	_, corps, _ = n.faire(http.MethodGet, "/", nil)
-	r, _ := http.NewRequest(http.MethodPost, n.base+"/compte/accueil", strings.NewReader(`{"mode":"ordi","ordre":["bandeau"],"caches":[]}`))
+	r, _ := http.NewRequest(http.MethodPost, n.base+"/account/home", strings.NewReader(`{"mode":"ordi","ordre":["bandeau"],"caches":[]}`))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-CSRF", reCSRFe2e.FindStringSubmatch(corps)[1])
 	r.Header.Set("X-Requested-With", "mirador")
@@ -207,23 +207,23 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	// --- Alertes et règles ---
 	// Règle fabriquée depuis le modèle « CPU élevé » (seuil 1 % : la machine
 	// de test est à ~17 %), testée sur 24 h, puis enregistrée.
-	_, corps, _ = n.faire(http.MethodGet, "/regles/nouvelle", nil)
+	_, corps, _ = n.faire(http.MethodGet, "/rules/new", nil)
 	csrf = reCSRFe2e.FindStringSubmatch(corps)[1]
-	code, corps, _ = n.faire(http.MethodPost, "/regles/nouvelle", url.Values{"csrf": {csrf}, "modele": {"cpu"}, "nom": {"CpuTest"},
+	code, corps, _ = n.faire(http.MethodPost, "/rules/new", url.Values{"csrf": {csrf}, "modele": {"cpu"}, "nom": {"CpuTest"},
 		"cible": {"machine:vm-test"}, "seuil": {"1"}, "pour": {"5m"}, "gravite": {"warning"}})
 	if code != 200 || !strings.Contains(corps, "auraient déclenché") || !strings.Contains(corps, `instance=vm-test`) {
 		t.Fatalf("modèle CPU : %d\n%s", code, corps)
 	}
 	expr := regexp.MustCompile(`(?s)<textarea name="expr"[^>]*>(.*?)</textarea>`).FindStringSubmatch(corps)[1]
 	expr = strings.NewReplacer("&#34;", `"`, "&amp;", "&", "&gt;", ">", "&lt;", "<", "&#39;", "'").Replace(expr)
-	code, _, _ = n.faire(http.MethodPost, "/regles/enregistrer", url.Values{"csrf": {csrf}, "nouvelle": {"1"}, "nom": {"CpuTest"},
+	code, _, _ = n.faire(http.MethodPost, "/rules/save", url.Values{"csrf": {csrf}, "nouvelle": {"1"}, "nom": {"CpuTest"},
 		"groupe": {"perso"}, "expr": {expr}, "intervalle": {"1m"}, "pour": {"5m"}, "gravite": {"warning"}, "active": {"1"},
 		"resume": {"CPU {{ $value }}"}, "bouton": {"enregistrer"}})
 	if code != http.StatusSeeOther {
 		t.Fatalf("enregistrement de la règle : %d", code)
 	}
-	for chemin, attendu := range map[string]string{"/regles": "CpuTest", "/regles/modifier/CpuTest": "node_cpu_seconds_total",
-		"/regles/historique": "CpuTest", "/regles/export.yaml": "nom: CpuTest"} {
+	for chemin, attendu := range map[string]string{"/rules": "CpuTest", "/rules/edit/CpuTest": "node_cpu_seconds_total",
+		"/rules/history": "CpuTest", "/rules/export.yaml": "nom: CpuTest"} {
 		if code, corps, _ := n.faire(http.MethodGet, chemin, nil); code != 200 || !strings.Contains(corps, attendu) {
 			t.Errorf("%s : %d, %q absent", chemin, code, attendu)
 		}
@@ -234,13 +234,13 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		now.UnixMilli(), now.UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
-	code, corps, _ = n.faire(http.MethodGet, "/alertes/42", nil)
+	code, corps, _ = n.faire(http.MethodGet, "/alerts/42", nil)
 	if code != 200 || !strings.Contains(corps, `{alertname=&#34;CpuTest&#34;,instance=&#34;vm-test&#34;}`) || strings.Contains(corps, "<b>haut</b>") {
 		t.Errorf("détail de l'alerte (échappement, sélecteur) : %d", code)
 	}
 	csrf = reCSRFe2e.FindStringSubmatch(corps)[1]
-	n.faire(http.MethodPost, "/alertes/42", url.Values{"csrf": {csrf}, "action": {"acquitter"}, "commentaire": {"je regarde"}})
-	n.faire(http.MethodPost, "/alertes/42", url.Values{"csrf": {csrf}, "action": {"silence"}, "duree": {"4h"}})
+	n.faire(http.MethodPost, "/alerts/42", url.Values{"csrf": {csrf}, "action": {"acquitter"}, "commentaire": {"je regarde"}})
+	n.faire(http.MethodPost, "/alerts/42", url.Values{"csrf": {csrf}, "action": {"silence"}, "duree": {"4h"}})
 	var par string
 	_ = s.db.QueryRow(`SELECT acquittee_par FROM alertes WHERE id = 42`).Scan(&par)
 	var nbSil int
@@ -248,8 +248,8 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	if par != "web:admin" || nbSil != 1 {
 		t.Errorf("acquittement %q, silences %d", par, nbSil)
 	}
-	for chemin, attendu := range map[string]string{"/alertes": "CpuTest", "/sourdine": "CpuTest", "/envois": "Historique des envois",
-		"/comparaison": "Comparaison avec vmalert", "/comparaison.csv": "regle,machine"} {
+	for chemin, attendu := range map[string]string{"/alerts": "CpuTest", "/mute": "CpuTest", "/deliveries": "Historique des envois",
+		"/comparison": "Comparaison avec vmalert", "/comparison.csv": "regle,machine"} {
 		if code, corps, _ := n.faire(http.MethodGet, chemin, nil); code != 200 || !strings.Contains(corps, attendu) {
 			t.Errorf("%s : %d, %q absent", chemin, code, attendu)
 		}
@@ -301,13 +301,13 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	if _, corps, _ = n.faire(http.MethodGet, "/logs?mots=refus%C3%A9e&periode=1h", nil); !strings.Contains(corps, "connexion refus") {
 		t.Error("recherche par mot")
 	}
-	if _, corps, _ = n.faire(http.MethodGet, "/flux-bloques?periode=1h", nil); !strings.Contains(corps, "45.143.203.10") || !strings.Contains(corps, "tcp/22") ||
+	if _, corps, _ = n.faire(http.MethodGet, "/blocked-flows?periode=1h", nil); !strings.Contains(corps, "45.143.203.10") || !strings.Contains(corps, "tcp/22") ||
 		!strings.Contains(corps, "vm-test") {
 		t.Errorf("flux bloqués : %s", corps[strings.Index(corps, "<main>"):])
 	}
 	// Carte « Flux bloqués » dans la liste des tableaux (retour du 26/11 :
 	// plus aucun lien depuis la nouvelle liste).
-	if _, corps, _ = n.faire(http.MethodGet, "/tableaux", nil); !strings.Contains(corps, `href="/flux-bloques"`) || !strings.Contains(corps, "Bloqués sur 24 h") {
+	if _, corps, _ = n.faire(http.MethodGet, "/dashboards", nil); !strings.Contains(corps, `href="/blocked-flows"`) || !strings.Contains(corps, "Bloqués sur 24 h") {
 		t.Error("carte « Flux bloqués » absente de la liste des tableaux")
 	}
 	if code, _, _ = n.faire(http.MethodGet, "/logs?host=%22%3E%3Cscript%3E", nil); code != 200 {
@@ -354,7 +354,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		!strings.Contains(corps, "logs-ligne-log") || !strings.Contains(corps, " cible") {
 		t.Errorf("contexte : %d", code)
 	}
-	code, corps, _ = n.faire(http.MethodGet, "/logs/direct?host=vm-test&periode=1h&depuis=0", nil)
+	code, corps, _ = n.faire(http.MethodGet, "/logs/live?host=vm-test&periode=1h&depuis=0", nil)
 	if code != 200 || !strings.Contains(corps, `"msg":"connexion refusée \u003cscript\u003ealert(1)\u003c/script\u003e"`) {
 		t.Errorf("direct : %d %.300s", code, corps)
 	}
@@ -367,7 +367,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	}
 	_, corps, _ = n.faire(http.MethodGet, "/logs?host=vm-test&periode=1h", nil)
 	csrf = reCSRFe2e.FindStringSubmatch(corps)[1]
-	n.faire(http.MethodPost, "/logs/recherches", url.Values{"csrf": {csrf}, "action": {"ajouter"}, "nom": {"SSH refusé"},
+	n.faire(http.MethodPost, "/logs/searches", url.Values{"csrf": {csrf}, "action": {"ajouter"}, "nom": {"SSH refusé"},
 		"requete": {"host=vm-test&level=err%2B&periode=24h&inconnu=x"}})
 	var req string
 	_ = s.db.QueryRow(`SELECT requete FROM recherches_logs WHERE nom = 'SSH refusé'`).Scan(&req)
@@ -380,7 +380,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	}
 	var id int64
 	_ = s.db.QueryRow(`SELECT id FROM recherches_logs WHERE nom = 'SSH refusé'`).Scan(&id)
-	n.faire(http.MethodPost, "/logs/recherches", url.Values{"csrf": {csrf}, "action": {"supprimer"}, "id": {fmt.Sprint(id)}})
+	n.faire(http.MethodPost, "/logs/searches", url.Values{"csrf": {csrf}, "action": {"supprimer"}, "id": {fmt.Sprint(id)}})
 	var nb int
 	_ = s.db.QueryRow(`SELECT count(*) FROM recherches_logs`).Scan(&nb)
 	if nb != 0 {
@@ -388,8 +388,8 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	}
 
 	// --- Réglages ---
-	for _, chemin := range []string{"/reglages", "/reglages/notifications", "/reglages/conservation", "/reglages/sauvegardes",
-		"/reglages/agents", "/reglages/agents?portee=machine:1", "/reglages/interface", "/reglages/sites", "/reglages/export", "/audit"} {
+	for _, chemin := range []string{"/settings", "/settings/notifications", "/settings/retention", "/settings/backups",
+		"/settings/agents", "/settings/agents?portee=machine:1", "/settings/interface", "/settings/sites", "/settings/export", "/audit"} {
 		if code, corps, _ := n.faire(http.MethodGet, chemin, nil); code != 200 || strings.Contains(corps, "erreur d'affichage") {
 			t.Errorf("%s : %d", chemin, code)
 		}
@@ -406,7 +406,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 			time.Sleep(time.Second)
 		}
 	}
-	_, corps, _ = n.faire(http.MethodGet, "/reglages/notifications", nil)
+	_, corps, _ = n.faire(http.MethodGet, "/settings/notifications", nil)
 	csrf = reCSRFe2e.FindStringSubmatch(corps)[1]
 	// Telegram configuré depuis le formulaire ; le jeton est chiffré en base et jamais réaffiché.
 	formNotif := url.Values{"csrf": {csrf}, "mode": {"ombre"}, "fuseau": {"Europe/Paris"}, "grouper_par": {"alertname, instance"},
@@ -419,10 +419,10 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		formNotif.Set("rappel_"+g, "12h")
 	}
 	formNotif.Set("code", code2())
-	if code, _, _ := n.faire(http.MethodPost, "/reglages/notifications", formNotif); code != http.StatusSeeOther {
+	if code, _, _ := n.faire(http.MethodPost, "/settings/notifications", formNotif); code != http.StatusSeeOther {
 		t.Fatalf("réglages des notifications : %d", code)
 	}
-	_, corps, _ = n.faire(http.MethodGet, "/reglages/notifications", nil)
+	_, corps, _ = n.faire(http.MethodGet, "/settings/notifications", nil)
 	var brutNotif string
 	_ = s.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = 'notifications'`).Scan(&brutNotif)
 	if !strings.Contains(brutNotif, "chiffre:v1:") || strings.Contains(brutNotif, "AAAAAAAAAAAA") || strings.Contains(corps, "AAAAAAAAAAAA") {
@@ -436,17 +436,17 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		t.Error("réglages Telegram non affichés")
 	}
 	// Réduction de la conservation : confirmation + 2FA, puis différée et annulable.
-	_, corps, _ = n.faire(http.MethodGet, "/reglages/conservation", nil)
+	_, corps, _ = n.faire(http.MethodGet, "/settings/retention", nil)
 	csrf = reCSRFe2e.FindStringSubmatch(corps)[1]
 	formC := url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "brut": {"2d"}, "agrege": {"30d"}, "logs": {"30d"},
 		"max_brut": {"4096"}, "max_agrege": {"1024"}, "max_logs": {"3072"}}
-	n.faire(http.MethodPost, "/reglages/conservation", formC)
+	n.faire(http.MethodPost, "/settings/retention", formC)
 	if a, _ := console.LireAttente(ctx, s.db); a != nil {
 		t.Fatal("réduction acceptée sans confirmation")
 	}
 	formC.Set("confirmer", "1")
 	formC.Set("code", code2())
-	n.faire(http.MethodPost, "/reglages/conservation", formC)
+	n.faire(http.MethodPost, "/settings/retention", formC)
 	a, _ := console.LireAttente(ctx, s.db)
 	if a == nil || time.Duration(a.Valeur.Brut) != 48*time.Hour {
 		t.Fatalf("réduction non programmée : %+v", a)
@@ -454,31 +454,31 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	if cons, _ := console.LireConservation(ctx, s.db); time.Duration(cons.Brut) != 7*24*time.Hour {
 		t.Error("la réduction ne doit pas être appliquée tout de suite")
 	}
-	n.faire(http.MethodPost, "/reglages/conservation", url.Values{"csrf": {csrf}, "action": {"annuler"}})
+	n.faire(http.MethodPost, "/settings/retention", url.Values{"csrf": {csrf}, "action": {"annuler"}})
 	if a, _ := console.LireAttente(ctx, s.db); a != nil {
 		t.Error("réduction non annulée")
 	}
 	// Configuration typée d'un agent ; une valeur hors bornes est refusée.
 	// Sans code 2FA, mode administration fermé : refusé (revue du 11/11).
-	n.faire(http.MethodPost, "/mode-admin/quitter", url.Values{"csrf": {csrf}})
-	n.faire(http.MethodPost, "/reglages/agents", url.Values{"csrf": {csrf}, "portee": {"machine:1"}, "intervalle": {"60s"}, "systemd": {"non"}})
+	n.faire(http.MethodPost, "/admin-mode/exit", url.Values{"csrf": {csrf}})
+	n.faire(http.MethodPost, "/settings/agents", url.Values{"csrf": {csrf}, "portee": {"machine:1"}, "intervalle": {"60s"}, "systemd": {"non"}})
 	var sansCode string
 	_ = s.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = 'config_agent:machine:1'`).Scan(&sansCode)
 	if sansCode != "" {
 		t.Errorf("configuration des agents enregistrée sans code 2FA : %s", sansCode)
 	}
-	n.faire(http.MethodPost, "/reglages/agents", url.Values{"csrf": {csrf}, "portee": {"machine:1"}, "intervalle": {"60s"}, "systemd": {"non"}, "code": {code2()}})
+	n.faire(http.MethodPost, "/settings/agents", url.Values{"csrf": {csrf}, "portee": {"machine:1"}, "intervalle": {"60s"}, "systemd": {"non"}, "code": {code2()}})
 	var docAgent string
 	_ = s.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = 'config_agent:machine:1'`).Scan(&docAgent)
 	if !strings.Contains(docAgent, `"intervalle":"1m0s"`) && !strings.Contains(docAgent, `"intervalle":"60s"`) && !strings.Contains(docAgent, `"intervalle":"1m"`) {
 		t.Errorf("configuration de l'agent : %s", docAgent)
 	}
-	n.faire(http.MethodPost, "/reglages/agents", url.Values{"csrf": {csrf}, "portee": {"defaut"}, "intervalle": {"1ms"}, "code": {code2()}})
+	n.faire(http.MethodPost, "/settings/agents", url.Values{"csrf": {csrf}, "portee": {"defaut"}, "intervalle": {"1ms"}, "code": {code2()}})
 	if err := s.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = 'config_agent:defaut'`).Scan(&docAgent); err == nil {
 		t.Errorf("intervalle hors bornes accepté : %s", docAgent)
 	}
 	// Test du masquage avec le code de l'agent.
-	_, corps, _ = n.faire(http.MethodPost, "/reglages/agents/masquage", url.Values{"csrf": {csrf}, "ligne": {"password=secret123 ok"},
+	_, corps, _ = n.faire(http.MethodPost, "/settings/agents/masking", url.Values{"csrf": {csrf}, "ligne": {"password=secret123 ok"},
 		"modeles": {"mots_de_passe"}})
 	if strings.Contains(corps, "secret123") && !strings.Contains(corps, "password=secret123 ok</textarea>") {
 		t.Error("masquage : mot de passe visible dans le résultat")
@@ -487,7 +487,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		t.Error("masquage : résultat sans ***")
 	}
 	// Export puis import (règles) ; l'export sans secret ne contient aucun chiffré.
-	code, yml, _ := n.faire(http.MethodGet, "/reglages/export.yaml", nil)
+	code, yml, _ := n.faire(http.MethodGet, "/settings/export.yaml", nil)
 	if code != 200 || !strings.Contains(yml, "version: 1") || !strings.Contains(yml, "CpuTest") || strings.Contains(yml, "chiffre:v1:") {
 		t.Errorf("export : %d\n%.500s", code, yml)
 	}
@@ -500,10 +500,10 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		t.Error("audit incomplet ou avec un secret")
 	}
 	// Olvid pas activé : ni onglet ni page (renvoi vers Notifications).
-	if code, _, _ := n.faire(http.MethodGet, "/reglages/olvid", nil); code != http.StatusSeeOther {
+	if code, _, _ := n.faire(http.MethodGet, "/settings/olvid", nil); code != http.StatusSeeOther {
 		t.Errorf("page Olvid non activé : %d (303 attendu)", code)
 	}
-	if _, corps, _ := n.faire(http.MethodGet, "/reglages/conservation", nil); strings.Contains(corps, `href="/reglages/olvid"`) {
+	if _, corps, _ := n.faire(http.MethodGet, "/settings/retention", nil); strings.Contains(corps, `href="/settings/olvid"`) {
 		t.Error("onglet Olvid affiché alors qu'Olvid n'est pas activé")
 	}
 }

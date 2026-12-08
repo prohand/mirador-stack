@@ -168,14 +168,14 @@ func TestMesureComplete(t *testing.T) {
 	// qui ouvre une page toutes les 2 s environ et tape des requêtes.
 	n := &navigateur{t: t, base: "http://" + cfg.EcouteInterface, c: &http.Client{Timeout: 30 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	n.faire(http.MethodPost, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}})
-	_, corps, _ := n.faire(http.MethodGet, "/connexion/code", nil)
+	n.faire(http.MethodPost, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}})
+	_, corps, _ := n.faire(http.MethodGet, "/login/code", nil)
 	code, _ := auth.CodeTOTP(secret, time.Now())
-	n.faire(http.MethodPost, "/connexion/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code}})
-	_, corps, _ = n.faire(http.MethodGet, "/tableaux", nil)
+	n.faire(http.MethodPost, "/login/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code}})
+	_, corps, _ = n.faire(http.MethodGet, "/dashboards", nil)
 	csrf := reCSRFe2e.FindStringSubmatch(corps)[1]
-	n.faire(http.MethodPost, "/tableaux", url.Values{"csrf": {csrf}, "action": {"installer"}, "nom": {"serveurs-linux"}})
-	_, corps, _ = n.faire(http.MethodGet, "/tableaux/serveurs-linux?periode=6h", nil)
+	n.faire(http.MethodPost, "/dashboards", url.Values{"csrf": {csrf}, "action": {"installer"}, "nom": {"serveurs-linux"}})
+	_, corps, _ = n.faire(http.MethodGet, "/dashboards/serveurs-linux?periode=6h", nil)
 	courbes := regexp.MustCompile(`data-courbe="([^"]+)"`).FindAllStringSubmatch(corps, -1)
 
 	requetes := []string{
@@ -193,20 +193,20 @@ func TestMesureComplete(t *testing.T) {
 		var chemins []string
 		switch tour % 6 {
 		case 0:
-			chemins = []string{"/", "/fragments/accueil"}
+			chemins = []string{"/", "/fragments/home"}
 		case 1:
-			chemins = []string{"/tableaux/serveurs-linux?periode=6h"}
+			chemins = []string{"/dashboards/serveurs-linux?periode=6h"}
 			for _, c := range courbes {
 				chemins = append(chemins, strings.ReplaceAll(c[1], "&amp;", "&"))
 			}
 		case 2:
-			chemins = []string{"/tableaux/serveurs-linux/panneau?id=1.0", "/tableaux/serveurs-linux/etiquettes?metrique=node_cpu_seconds_total"}
+			chemins = []string{"/dashboards/serveurs-linux/panel?id=1.0", "/dashboards/serveurs-linux/labels?metrique=node_cpu_seconds_total"}
 		case 3:
 			chemins = []string{"/machines", "/machines/machine07", "/logs?periode=24h"}
 		case 4:
-			chemins = []string{"/tableaux/serveurs-linux?periode=7d"}
+			chemins = []string{"/dashboards/serveurs-linux?periode=7d"}
 		case 5:
-			chemins = []string{"/alertes", "/reglages/conservation"}
+			chemins = []string{"/alerts", "/settings/retention"}
 		}
 		for _, c := range chemins {
 			if code, _, _ := n.faire(http.MethodGet, c, nil); code != 200 {
@@ -215,7 +215,7 @@ func TestMesureComplete(t *testing.T) {
 			pages++
 		}
 		// Frappe d'une requête : vérification comme le ferait l'éditeur.
-		n.faire(http.MethodPost, "/tableaux/serveurs-linux/verifier", url.Values{"csrf": {csrf}, "expr": {requetes[tour%len(requetes)]}})
+		n.faire(http.MethodPost, "/dashboards/serveurs-linux/check", url.Values{"csrf": {csrf}, "expr": {requetes[tour%len(requetes)]}})
 		pages++
 		if r := rssMesure(); r > rssMax {
 			rssMax = r

@@ -11,7 +11,7 @@
 <p class="aide"><small class="aide">Vide = valeur du groupe ou du modèle (en grisé).</small></p>
 {{if $.Admin}}<div class="ligne">{{template "code2fa"}}<button>Enregistrer</button></div>{{end}}
 </form>
-{{if $d.Services}}<p><small>Services attendus : {{range $i, $x := $d.Services}}{{if $i}}, {{end}}<code>{{$x}}</code>{{end}} (liste du modèle : <a href="/modeles#{{$d.M.Nom}}">Machines › Modèles</a>)</small></p>{{end}}
+{{if $d.Services}}<p><small>Services attendus : {{range $i, $x := $d.Services}}{{if $i}}, {{end}}<code>{{$x}}</code>{{end}} (liste du modèle : <a href="/templates#{{$d.M.Nom}}">Machines › Modèles</a>)</small></p>{{end}}
 {{if $d.M.Regles}}<details><summary>Règles du modèle ({{len $d.M.Regles}})</summary><ul>{{range $d.M.Regles}}<li><strong>{{.Nom}}</strong> ({{.Gravite}}){{if .Remplace}} — remplace <code>{{.Remplace}}</code>{{end}}</li>{{end}}</ul></details>{{end}}
 </section>
 {{end}}

@@ -75,7 +75,7 @@ func TestWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	if j.Type != "alerte" || j.Nb != 1 || j.Titre != "mirador : Disque presque plein nas" || len(j.Alertes) != 1 ||
-		j.Alertes[0].Lien != "https://mirador.exemple.fr/alertes/7" || j.Alertes[0].Etiquettes["mountpoint"] != "/" || j.Alertes[0].Etat != "en_cours" {
+		j.Alertes[0].Lien != "https://mirador.exemple.fr/alerts/7" || j.Alertes[0].Etiquettes["mountpoint"] != "/" || j.Alertes[0].Etat != "en_cours" {
 		t.Errorf("JSON : %s", corps[0])
 	}
 	if recus[0].Header.Get("Authorization") != "Bearer s3cret" || recus[0].Method != http.MethodPost {

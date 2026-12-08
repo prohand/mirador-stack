@@ -37,7 +37,7 @@ func (c *Console) olvidActive(ctx context.Context) bool {
 func (c *Console) pageOlvid(q *req) {
 	ctx := q.r.Context()
 	if !c.olvidActive(ctx) {
-		c.retour(q, "/reglages/notifications", errors.New("Olvid n'est pas activé : utiliser l'assistant d'installation (carte Olvid), ou cocher « Actif » et enregistrer"), "")
+		c.retour(q, "/settings/notifications", errors.New("Olvid n'est pas activé : utiliser l'assistant d'installation (carte Olvid), ou cocher « Actif » et enregistrer"), "")
 		return
 	}
 	var d donneesOlvid
@@ -71,7 +71,7 @@ func (c *Console) pageOlvid(q *req) {
 
 func (c *Console) postOlvid(q *req) {
 	if !c.olvidActive(q.r.Context()) {
-		c.retour(q, "/reglages/notifications", errors.New("Olvid n'est pas activé"), "")
+		c.retour(q, "/settings/notifications", errors.New("Olvid n'est pas activé"), "")
 		return
 	}
 	ctx := q.r.Context()
@@ -109,7 +109,7 @@ func (c *Console) postOlvid(q *req) {
 		}
 		return quoi, err
 	}()
-	c.retour(q, "/reglages/olvid", err, ok)
+	c.retour(q, "/settings/olvid", err, ok)
 }
 
 // --- Assistant d'installation (SPEC § 18.13) ----------------------------------------------
@@ -141,18 +141,18 @@ func (c *Console) postInstallerOlvid(q *req) {
 	// Code 2FA ou mode administration aussi pour le simple essai : le
 	// serveur se connecte à l'adresse donnée (audit du 16/11, SPEC § 34).
 	if err := c.verifierCode(q); err != nil {
-		c.retour(q, "/reglages/olvid/installer", err, "")
+		c.retour(q, "/settings/olvid/install", err, "")
 		return
 	}
 	if f.texte("action") == "ping" {
-		c.retour(q, "/reglages/olvid/installer", notif.PingOlvid(ctx, adresse), "le daemon répond à "+adresse)
+		c.retour(q, "/settings/olvid/install", notif.PingOlvid(ctx, adresse), "le daemon répond à "+adresse)
 		return
 	}
 	// La clé admin ne passe que par ici : jamais gardée, jamais écrite
 	// dans un journal ni dans l'audit.
 	res, err := notif.InstallerOlvid(ctx, c.db, c.opt.Cle, adresse, q.r.PostFormValue("cle_admin"), f.texte("nom"), q.qui(), q.t)
 	if err != nil {
-		c.retour(q, "/reglages/olvid/installer", err, "")
+		c.retour(q, "/settings/olvid/install", err, "")
 		return
 	}
 	quoi := "reprise"
@@ -160,5 +160,5 @@ func (c *Console) postInstallerOlvid(q *req) {
 		quoi = "créée"
 	}
 	_ = Auditer(ctx, c.db, q.qui(), "olvid_installer", res.Nom, "", "identité "+quoi+", clé client créée", q.ip.String(), q.t)
-	c.retour(q, "/reglages/olvid", nil, "bot « "+res.Nom+" » prêt (identité "+quoi+") et Olvid activé : invitez-le maintenant depuis votre téléphone (étape 1 ci-dessous)")
+	c.retour(q, "/settings/olvid", nil, "bot « "+res.Nom+" » prêt (identité "+quoi+") et Olvid activé : invitez-le maintenant depuis votre téléphone (étape 1 ci-dessous)")
 }

@@ -240,7 +240,7 @@ func (c *Console) postMajServeur(q *req) {
 			q.t.Unix(), q.qui(), v.Actuelle, ver, q.ip.String())
 		return err
 	}()
-	c.retour(q, "/reglages/serveur", err, "mise à jour demandée : le service du VPS la prend en charge (suivi ci-dessous)")
+	c.retour(q, "/settings/server", err, "mise à jour demandée : le service du VPS la prend en charge (suivi ci-dessous)")
 }
 
 // postMajNuit : active (heure) ou désactive la mise à jour de nuit (code 2FA
@@ -266,5 +266,5 @@ func (c *Console) postMajNuit(q *req) {
 		}
 		return ecrireReglageAudit(q.r.Context(), c.db, cleMajNuit, val, q.qui(), "maj_serveur_nuit", avant, q.t)
 	}()
-	c.retour(q, "/reglages/serveur", err, ok)
+	c.retour(q, "/settings/server", err, ok)
 }

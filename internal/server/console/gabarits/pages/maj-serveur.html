@@ -18,9 +18,9 @@
 <label>Version <input name="version" value="{{$d.Derniere}}" required size="10" pattern="[0-9]+\.[0-9]+\.[0-9]+" inputmode="decimal"></label>
 {{template "code2fa-toujours"}}
 <button data-confirmer="Mettre le serveur à jour vers la version saisie ? L'interface sera coupée une à deux minutes.">Mettre à jour</button></form>
-<p class="aide"><small class="aide">{{if $d.LienNotes}}<a href="{{$d.LienNotes}}" rel="noopener noreferrer" target="_blank">Notes de la version {{$d.Derniere}}</a> · {{end}}Code 2FA demandé même en mode administration. Pensez aux agents ensuite : <a href="/mises-a-jour">Mises à jour des agents</a>.</small></p>
+<p class="aide"><small class="aide">{{if $d.LienNotes}}<a href="{{$d.LienNotes}}" rel="noopener noreferrer" target="_blank">Notes de la version {{$d.Derniere}}</a> · {{end}}Code 2FA demandé même en mode administration. Pensez aux agents ensuite : <a href="/updates">Mises à jour des agents</a>.</small></p>
 {{else}}<p>La version {{$d.Derniere}} est disponible : un administrateur peut lancer la mise à jour.</p>{{end}}
-{{else}}<p class="vide">Le serveur est à jour.{{if .Admin}} <a href="/reglages/serveur?relire=1">Relire la dernière version</a>{{end}}</p>{{end}}
+{{else}}<p class="vide">Le serveur est à jour.{{if .Admin}} <a href="/settings/server?relire=1">Relire la dernière version</a>{{end}}</p>{{end}}
 {{with $d.Etat}}<h3>{{if eq .Etat "en_cours"}}Déroulé{{else}}Dernière mise à jour{{end}} : {{if .Avant}}{{.Avant}} → {{end}}{{.Version}}</h3>
 {{if .Message}}<p class="message {{if eq .Etat "ok"}}ok{{else if eq .Etat "en_cours"}}attention{{else}}erreur{{end}}">{{.Message}}</p>{{end}}
 <ol class="etapes-maj">{{range .Etapes}}<li><time>{{dateS .Le}}</time> {{.Texte}}</li>{{end}}</ol>{{end}}

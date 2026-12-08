@@ -74,18 +74,18 @@ func lignesBPD(corps string) []string {
 
 // Période 15 min (maquette du 30/11) : en tête après « En direct », toutes
 // les catégories, bandeau de mise à jour, retards ; le corps se recharge par
-// /fragments/bande-passante toutes les 30 s ; cache de 25 s.
+// /fragments/bandwidth toutes les 30 s ; cache de 25 s.
 func TestBandePassanteQuinzeMinutes(t *testing.T) {
 	b := nouveauBanc(t)
 	b.c.opt.Direct = direct.Nouveau()
 	parcBP(t, b)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	code, corps, _ := b.get(cl, "/bande-passante?periode=15min&site=maison")
+	code, corps, _ := b.get(cl, "/bandwidth?periode=15min&site=maison")
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
 	for _, attendu := range []string{`aria-current="page">15 min</a>`,
-		`data-rafraichir="/fragments/bande-passante?periode=15min&amp;site=maison" data-intervalle="30"`,
+		`data-rafraichir="/fragments/bandwidth?periode=15min&amp;site=maison" data-intervalle="30"`,
 		"Mise à jour toute seule toutes les 30 s · dernière il y a <b data-bp-il-y-a>0 s</b>", `<i data-bp-progres></i>`,
 		"Retard de chaque source", "<b>Machines</b> : ~30 s", "<b>Conteneurs Docker</b> : ~1 min", "<b>Par adresse</b> : 1 à 2 min",
 		// Toutes les catégories, sur 15 min.
@@ -108,7 +108,7 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 	if e15 != 25*time.Second {
 		t.Errorf("cache 15 min : %v (25 s attendues)", e15)
 	}
-	b.get(cl, "/bande-passante?periode=1h")
+	b.get(cl, "/bandwidth?periode=1h")
 	b.c.cacheBP.mu.Lock()
 	e1 := b.c.cacheBP.mesures["1h"].expire.Sub(b.h.maintenant())
 	b.c.cacheBP.mu.Unlock()
@@ -116,18 +116,18 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 		t.Errorf("cache 1 h : %v", e1)
 	}
 	// 1 h : ni bandeau ni rechargement.
-	if _, c1, _ := b.get(cl, "/bande-passante?periode=1h"); strings.Contains(c1, "data-rafraichir") || strings.Contains(c1, "Mise à jour toute seule") {
+	if _, c1, _ := b.get(cl, "/bandwidth?periode=1h"); strings.Contains(c1, "data-rafraichir") || strings.Contains(c1, "Mise à jour toute seule") {
 		t.Error("1 h : rechargement proposé")
 	}
 	// Fragment : le corps seul (cartes et classements), même filtre.
-	code, frag, _ := b.get(cl, "/fragments/bande-passante?periode=15min&site=maison")
+	code, frag, _ := b.get(cl, "/fragments/bandwidth?periode=15min&site=maison")
 	if code != http.StatusOK || strings.Contains(frag, "<h1>") || strings.Contains(frag, "<html") ||
 		!strings.Contains(frag, "Reçu par le site maison") || !strings.Contains(frag, `<a href="/machines/web1">web1</a>`) {
 		t.Errorf("fragment : %d %.300s", code, frag)
 	}
 	// Fragment après 30 s : relu (cache de 25 s dépassé).
 	b.h.avancer(30 * time.Second)
-	b.get(cl, "/fragments/bande-passante?periode=15min")
+	b.get(cl, "/fragments/bandwidth?periode=15min")
 	b.c.cacheBP.mu.Lock()
 	e15 = b.c.cacheBP.mesures["15min"].expire.Sub(b.h.maintenant())
 	b.c.cacheBP.mu.Unlock()
@@ -135,7 +135,7 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 		t.Errorf("après 30 s : métriques pas relues (%v)", e15)
 	}
 	// Sans session : refusé (401 pour un appel de script).
-	r, _ := http.NewRequest(http.MethodGet, b.srv.URL+"/fragments/bande-passante?periode=15min", nil)
+	r, _ := http.NewRequest(http.MethodGet, b.srv.URL+"/fragments/bandwidth?periode=15min", nil)
 	r.Header.Set("X-Requested-With", "mirador")
 	resp, err := b.client().Do(r)
 	if err != nil {
@@ -155,15 +155,15 @@ func TestBandePassanteDirectPage(t *testing.T) {
 	b.c.opt.Direct = direct.Nouveau()
 	parcDirectBP(t, b)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	code, corps, _ := b.get(cl, "/bande-passante?periode=direct")
+	code, corps, _ := b.get(cl, "/bandwidth?periode=direct")
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
 	for _, attendu := range []string{
 		`class="bp-p-direct actif" aria-current="page"><span class="point-direct" aria-hidden="true"></span>En direct</a>`,
 		// Autres catégories grisées, vers la période 15 min.
-		`<a class="grise" href="/bande-passante?periode=15min#bp-vm" title="Pas mesuré en direct : voir la période 15 min">VM et conteneurs Proxmox <span class="doux">· 15 min</span></a>`,
-		`href="/bande-passante?periode=15min&amp;vue=adresses" title="Pas mesuré en direct : voir la période 15 min">Par adresse`,
+		`<a class="grise" href="/bandwidth?periode=15min#bp-vm" title="Pas mesuré en direct : voir la période 15 min">VM et conteneurs Proxmox <span class="doux">· 15 min</span></a>`,
+		`href="/bandwidth?periode=15min&amp;vue=adresses" title="Pas mesuré en direct : voir la période 15 min">Par adresse`,
 		// Bandeau, Pause, cartes, tableau.
 		"<strong data-bpd-titre>En direct</strong><span data-bpd-etat> · 9 machines suivies · chaque seconde · s'arrête dans 15 min 00 s</span>", "data-bpd-pause>Pause</button>",
 		"↓ Reçu", "↑ Envoyé", "En tête en ce moment", "60 dernières secondes", ">Part</th>",
@@ -187,8 +187,8 @@ func TestBandePassanteDirectPage(t *testing.T) {
 		t.Errorf("machines suivies : %s", l)
 	}
 	// Flux : les machines avec le direct seulement.
-	if !strings.Contains(corps, `data-bpd="/bande-passante/direct?m=a12%2ca11%2ca10%2ca09%2ca08%2ca07%2ca06%2ca05%2ca04"`) &&
-		!strings.Contains(corps, `data-bpd="/bande-passante/direct?m=a12%2Ca11%2Ca10%2Ca09%2Ca08%2Ca07%2Ca06%2Ca05%2Ca04"`) {
+	if !strings.Contains(corps, `data-bpd="/bandwidth/live?m=a12%2ca11%2ca10%2ca09%2ca08%2ca07%2ca06%2ca05%2ca04"`) &&
+		!strings.Contains(corps, `data-bpd="/bandwidth/live?m=a12%2Ca11%2Ca10%2Ca09%2Ca08%2Ca07%2Ca06%2Ca05%2Ca04"`) {
 		t.Errorf("adresse du flux : %s", trouverBPD(corps, `data-bpd="`))
 	}
 	// Pas de mode débit / volume ni de classements des autres catégories.
@@ -208,28 +208,28 @@ func TestBandePassanteDirectPage(t *testing.T) {
 		{"epingles=a01&seules=1", "a01"},
 		{"epingles=a01,a12&site=bureau", "a12,a11,a10,a09,a08,a07"},
 	} {
-		_, corps, _ := b.get(cl, "/bande-passante?periode=direct&"+c.q)
+		_, corps, _ := b.get(cl, "/bandwidth?periode=direct&"+c.q)
 		if l := strings.Join(lignesBPD(corps), ","); l != c.att {
 			t.Errorf("%s : %s (attendu %s)", c.q, l, c.att)
 		}
 	}
 	// Épingles : dans l'adresse des liens (période 1 h aussi, sans les
 	// filtres du direct), bouton pressé, compteur.
-	_, corps, _ = b.get(cl, "/bande-passante?periode=direct&epingles=a01,a02&type=autre&nom=a0")
+	_, corps, _ = b.get(cl, "/bandwidth?periode=direct&epingles=a01,a02&type=autre&nom=a0")
 	for _, attendu := range []string{`aria-pressed="true" aria-label="Épingler a01"`, "Seulement les épinglées (<span data-bpd-nb-epingles>2</span>)",
-		`<input type="hidden" name="epingles" value="a01,a02" data-bpd-champ-epingles>`, `href="/bande-passante?epingles=a01%2Ca02&amp;periode=1h"`} {
+		`<input type="hidden" name="epingles" value="a01,a02" data-bpd-champ-epingles>`, `href="/bandwidth?epingles=a01%2Ca02&amp;periode=1h"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("épingles : %q absent", attendu)
 		}
 	}
 	// Épingles bornées à 10, machines inconnues et doublons écartés.
-	_, corps, _ = b.get(cl, "/bande-passante?periode=direct&seules=1&epingles=inconnue,a01,a01,a02,a03,a04,a05,a06,a07,a08,a09,a10,a11,a12")
-	if l := lignesBPD(corps); len(l) != 10 || !strings.Contains(corps, `name="epingles" value="a01,a02,a03,a04,a05,a06,a07,a08,a09,a10"`) || !strings.Contains(corps, `href="/bande-passante?epingles=a01%2Ca02%2Ca03%2Ca04%2Ca05%2Ca06%2Ca07%2Ca08%2Ca09%2Ca10&amp;periode=1h"`) || !strings.Contains(corps, "(<span data-bpd-nb-epingles>10</span>)") {
+	_, corps, _ = b.get(cl, "/bandwidth?periode=direct&seules=1&epingles=inconnue,a01,a01,a02,a03,a04,a05,a06,a07,a08,a09,a10,a11,a12")
+	if l := lignesBPD(corps); len(l) != 10 || !strings.Contains(corps, `name="epingles" value="a01,a02,a03,a04,a05,a06,a07,a08,a09,a10"`) || !strings.Contains(corps, `href="/bandwidth?epingles=a01%2Ca02%2Ca03%2Ca04%2Ca05%2Ca06%2Ca07%2Ca08%2Ca09%2Ca10&amp;periode=1h"`) || !strings.Contains(corps, "(<span data-bpd-nb-epingles>10</span>)") {
 		t.Errorf("épingles bornées : %v", l)
 	}
 	// Sans hub du direct : pas de période « En direct » (24 h).
 	b.c.opt.Direct = nil
-	if _, corps, _ = b.get(cl, "/bande-passante?periode=direct"); strings.Contains(corps, "bp-p-direct") || !strings.Contains(corps, `aria-current="page">24 h</a>`) {
+	if _, corps, _ = b.get(cl, "/bandwidth?periode=direct"); strings.Contains(corps, "bp-p-direct") || !strings.Contains(corps, `aria-current="page">24 h</a>`) {
 		t.Error("sans direct : période proposée")
 	}
 }
@@ -255,22 +255,22 @@ func TestBandePassanteDirectFlux(t *testing.T) {
 	b.c.opt.Direct = hub
 	ids := parcDirectBP(t, b)
 	// Sans session : refusé.
-	if code, _, _ := b.get(b.client(), "/bande-passante/direct?m=a12"); code == http.StatusOK {
+	if code, _, _ := b.get(b.client(), "/bandwidth/live?m=a12"); code == http.StatusOK {
 		t.Fatal("flux sans connexion")
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	// Plus de 20 machines : refusé ; aucune avec le direct : 409.
 	vingtEtUne := strings.Repeat("a01,", 20) + "a02"
-	if code, _, _ := b.get(cl, "/bande-passante/direct?m="+vingtEtUne); code != http.StatusBadRequest {
+	if code, _, _ := b.get(cl, "/bandwidth/live?m="+vingtEtUne); code != http.StatusBadRequest {
 		t.Errorf("21 machines : %d", code)
 	}
 	for _, m := range []string{"vieille", "switch", "inconnue", ""} {
-		if code, _, _ := b.get(cl, "/bande-passante/direct?m="+m); code != http.StatusConflict {
+		if code, _, _ := b.get(cl, "/bandwidth/live?m="+m); code != http.StatusConflict {
 			t.Errorf("%q : %d (409 attendu)", m, code)
 		}
 	}
 	ouvrir := func() (*bufio.Reader, func()) {
-		resp, err := cl.Get(b.srv.URL + "/bande-passante/direct?m=a12,a11,vieille,inconnue,a12")
+		resp, err := cl.Get(b.srv.URL + "/bandwidth/live?m=a12,a11,vieille,inconnue,a12")
 		if err != nil || resp.StatusCode != http.StatusOK {
 			t.Fatalf("flux : %v %v", err, resp)
 		}
@@ -359,7 +359,7 @@ func TestBandePassanteDirectPlein(t *testing.T) {
 		}
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	if code, _, _ := b.get(cl, "/bande-passante/direct?m=a12"); code != http.StatusTooManyRequests {
+	if code, _, _ := b.get(cl, "/bandwidth/live?m=a12"); code != http.StatusTooManyRequests {
 		t.Errorf("hub plein : %d", code)
 	}
 }

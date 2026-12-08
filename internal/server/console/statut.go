@@ -26,7 +26,7 @@ import (
 )
 
 // Page de statut publique (SPEC § 84, idée reprise de Checkmate ; écartée
-// au § 12.2, acceptée le 20/11 avec ces protections) : /statut/<jeton>,
+// au § 12.2, acceptée le 20/11 avec ces protections) : /status/<jeton>,
 // sans connexion, servie avant la liste d'adresses autorisées. Seules les
 // applications choisies y paraissent, par leur nom : jamais de machine,
 // d'adresse IP, de message d'alerte ni de log. Sans script ni cookie.
@@ -89,7 +89,7 @@ type donneesStatut struct {
 	Debut      string
 }
 
-// servirStatut : /statut/<jeton> et /statut.css.
+// servirStatut : /status/<jeton> et /status.css.
 func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "méthode refusée", http.StatusMethodNotAllowed)
@@ -98,7 +98,7 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("X-Robots-Tag", "noindex, nofollow")
 	h.Set("Referrer-Policy", "no-referrer")
-	if r.URL.Path == "/statut.css" {
+	if r.URL.Path == "/status.css" {
 		h.Set("Content-Type", "text/css; charset=utf-8")
 		h.Set("Cache-Control", "public, max-age=3600")
 		_, _ = w.Write(styleStatut)
@@ -111,7 +111,7 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	reg := lireStatut(ctx, c.db)
-	jeton := strings.TrimPrefix(r.URL.Path, "/statut/")
+	jeton := strings.TrimPrefix(r.URL.Path, "/status/")
 	if !reg.Actif || reg.Jeton == "" || len(jeton) > 64 || subtle.ConstantTimeCompare([]byte(jeton), []byte(reg.Jeton)) != 1 {
 		http.NotFound(w, r)
 		return
@@ -290,7 +290,7 @@ func (c *Console) donneesStatutReglage(q *req) donneesStatutReglage {
 	r := lireStatut(ctx, c.db)
 	d := donneesStatutReglage{ReglagesStatut: r, Choisies: map[string]bool{}}
 	if r.Jeton != "" {
-		d.URL = "https://" + q.r.Host + "/statut/" + r.Jeton
+		d.URL = "https://" + q.r.Host + "/status/" + r.Jeton
 	}
 	if ss, err := servicesmetier.Lire(ctx, c.db); err == nil {
 		for _, s := range ss {
@@ -329,7 +329,7 @@ func (c *Console) postStatut(q *req) {
 			r.Jeton = nouveauJetonStatut()
 		}
 	default:
-		c.retour(q, "/reglages/statut", errors.New("action inconnue"), "")
+		c.retour(q, "/settings/status-page", errors.New("action inconnue"), "")
 		return
 	}
 	// Revue du 28/11 : publier la page (l'activer, la garder active en
@@ -337,7 +337,7 @@ func (c *Console) postStatut(q *req) {
 	// le mode administration. La désactiver n'en demande pas.
 	if f.texte("action") == "jeton" || r.Actif {
 		if err := c.verifierCode(q); err != nil {
-			c.retour(q, "/reglages/statut", err, "")
+			c.retour(q, "/settings/status-page", err, "")
 			return
 		}
 	}
@@ -345,7 +345,7 @@ func (c *Console) postStatut(q *req) {
 		r.Titre = "État des services"
 	}
 	if len([]rune(r.Titre)) > 80 || strings.ContainsAny(r.Titre, "\r\n<>") {
-		c.retour(q, "/reglages/statut", errors.New("titre : 80 caractères au plus, sans < >"), "")
+		c.retour(q, "/settings/status-page", errors.New("titre : 80 caractères au plus, sans < >"), "")
 		return
 	}
 	brut, _ := json.Marshal(r)
@@ -370,5 +370,5 @@ func (c *Console) postStatut(q *req) {
 	if f.texte("action") == "jeton" {
 		ok = "nouvelle adresse : l'ancienne ne marche plus"
 	}
-	c.retour(q, "/reglages/statut", err, ok)
+	c.retour(q, "/settings/status-page", err, ok)
 }

@@ -83,7 +83,7 @@ func TestBandeauAvertissements(t *testing.T) {
 			{Regle: "DisqueBientotPlein", Gravite: "warning", Machine: "nas", Etat: "active"}}}
 	r := b.c.regarderAccueil(context.Background(), d, nil, b.h.maintenant())
 	if r.Bandeau.Classe != "attention" || r.Bandeau.Titre != "2 avertissements en cours" ||
-		!strings.Contains(r.Bandeau.Texte, "(vps-web)") || !strings.Contains(r.Bandeau.Texte, "(nas)") || r.Bandeau.Lien != "/alertes" {
+		!strings.Contains(r.Bandeau.Texte, "(vps-web)") || !strings.Contains(r.Bandeau.Texte, "(nas)") || r.Bandeau.Lien != "/alerts" {
 		t.Errorf("avertissements : %+v", r.Bandeau)
 	}
 	// Machine rouge (alerte critique prise en charge) : « 1 machine à regarder ».
@@ -123,7 +123,7 @@ func TestCaseCertificatLien(t *testing.T) {
 		{[]string{"__name__", "ssl_cert_not_after_timestamp_seconds", "instance", "jellyfin", "path", "/etc/letsencrypt/live/x/cert.pem"}, constante(fin)},
 	})
 	c := b.c.caseCertificat(context.Background(), b.h.maintenant())
-	if !c.Connu || c.Machine != "jellyfin" || c.Lien != "/tableaux/certificats-tls?instance=jellyfin" || c.Classe != "attention" {
+	if !c.Connu || c.Machine != "jellyfin" || c.Lien != "/dashboards/certificats-tls?instance=jellyfin" || c.Classe != "attention" {
 		t.Errorf("certificat : %+v", c)
 	}
 }

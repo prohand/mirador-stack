@@ -58,10 +58,10 @@ func TestMessagesSecurite(t *testing.T) {
 	// Bon mot de passe puis code faux : un message, pas deux (1 par heure).
 	b.h.avancer(16 * time.Minute)
 	c := b.client()
-	b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}})
-	csrf := b.csrf(c, "/connexion/code")
+	b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}})
+	csrf := b.csrf(c, "/login/code")
 	for i := 0; i < 2; i++ {
-		if code, _, _ := b.post(c, "/connexion/code", url.Values{"csrf": {csrf}, "code": {"000000"}}); code != http.StatusUnauthorized {
+		if code, _, _ := b.post(c, "/login/code", url.Values{"csrf": {csrf}, "code": {"000000"}}); code != http.StatusUnauthorized {
 			t.Fatalf("code faux : %d", code)
 		}
 	}
@@ -107,8 +107,8 @@ func TestNomJournal(t *testing.T) {
 	b.premierAdmin("admin", mdpAdmin)
 	b.h.avancer(16 * time.Minute)
 	const secret = "Mon-Mot-De-Passe-Secret!"
-	b.post(b.client(), "/connexion", url.Values{"nom": {secret}, "mot_de_passe": {"faux faux faux"}})
-	b.post(b.client(), "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {"faux faux faux"}})
+	b.post(b.client(), "/login", url.Values{"nom": {secret}, "mot_de_passe": {"faux faux faux"}})
+	b.post(b.client(), "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {"faux faux faux"}})
 	j := b.journal.String()
 	if strings.Contains(j, secret) {
 		t.Error("texte saisi dans le champ Nom écrit dans le journal")

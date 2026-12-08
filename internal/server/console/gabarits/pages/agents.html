@@ -4,8 +4,8 @@
 <p>Trois niveaux : <strong>défaut</strong> → <strong>groupe</strong> → <strong>machine</strong>. Un champ vide hérite du niveau au-dessus. Valeurs typées et vérifiées avec le code de l'agent : jamais de commande ni de chemin d'exécutable.</p>
 <form method="get" class="ligne filtres"><label>Portée <input name="portee" value="{{.D.Portee}}" list="portees" maxlength="80"></label>
 <datalist id="portees"><option value="defaut">Par défaut</option>{{range .D.Groupes}}<option value="groupe:{{.Nom}}">{{end}}{{range .D.Machines}}<option value="machine:{{.ID}}">{{.Nom}}</option>{{end}}</datalist><button>Afficher</button>
-{{if .D.Groupes}}<small>Groupes de configuration : {{range .D.Groupes}}<a href="/reglages/agents?portee=groupe:{{.Nom}}">{{.Nom}}</a> ({{if .Machines}}{{range $i, $m := .Machines}}{{if $i}}, {{end}}{{$m}}{{end}}{{else}}aucune machine{{end}}) {{end}}— <a href="/reglages/sites">gérer la liste</a></small><br>{{end}}
-{{if .D.Portees}}<small>Portées réglées : {{range $i, $p := .D.Portees}}{{if $i}} · {{end}}<a href="/reglages/agents?portee={{$p.Valeur}}">{{$p.Titre}}</a>{{end}}</small>{{end}}</form>
+{{if .D.Groupes}}<small>Groupes de configuration : {{range .D.Groupes}}<a href="/settings/agents?portee=groupe:{{.Nom}}">{{.Nom}}</a> ({{if .Machines}}{{range $i, $m := .Machines}}{{if $i}}, {{end}}{{$m}}{{end}}{{else}}aucune machine{{end}}) {{end}}— <a href="/settings/sites">gérer la liste</a></small><br>{{end}}
+{{if .D.Portees}}<small>Portées réglées : {{range $i, $p := .D.Portees}}{{if $i}} · {{end}}<a href="/settings/agents?portee={{$p.Valeur}}">{{$p.Titre}}</a>{{end}}</small>{{end}}</form>
 <section class="carte"><h2>{{.D.PorteeTitre}}</h2>
 <form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="portee" value="{{.D.Portee}}">
 {{range .D.Champs}}<label>{{.Titre}}{{if .Aide}} <small class="aide">{{.Aide}}</small>{{end}}
@@ -15,7 +15,7 @@
 {{if .Admin}}{{template "code2fa"}}<div class="ligne"><button>Enregistrer</button><button name="action" value="retirer" class="secondaire" data-confirmer="Retirer tous les réglages de cette portée (retour à l'héritage) ?">Tout hériter (rétablir)</button></div>{{end}}
 </form></section>
 <section class="carte"><h2>Tester le masquage</h2>
-<form method="post" action="/reglages/agents/masquage" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="portee" value="{{.D.Portee}}">
+<form method="post" action="/settings/agents/masking" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="portee" value="{{.D.Portee}}">
 <label>Ligne de log <textarea name="ligne" rows="2" maxlength="4096">{{.D.Ligne}}</textarea></label>
 <fieldset><legend>Modèles</legend><div class="ligne">{{range .D.Modeles}}<label class="case"><input type="checkbox" name="modeles" value="{{.}}" checked> {{motTechnique .}}</label>{{end}}</div></fieldset>
 <label>Expressions personnalisées (une par ligne) <textarea name="perso" rows="2" maxlength="3000"></textarea></label>

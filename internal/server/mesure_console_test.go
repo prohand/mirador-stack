@@ -90,15 +90,15 @@ func TestMesureInterface(t *testing.T) {
 	n := &navigateur{t: t, base: "http://" + cfg.EcouteInterface, c: &http.Client{Timeout: 30 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	t0 := time.Now()
-	n.faire(http.MethodPost, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}})
+	n.faire(http.MethodPost, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}})
 	tConnexion := time.Since(t0)
-	_, corps, _ := n.faire(http.MethodGet, "/connexion/code", nil)
+	_, corps, _ := n.faire(http.MethodGet, "/login/code", nil)
 	code, _ := auth.CodeTOTP(secret, time.Now())
-	n.faire(http.MethodPost, "/connexion/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code}})
+	n.faire(http.MethodPost, "/login/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code}})
 
-	_, corps, _ = n.faire(http.MethodGet, "/tableaux/serveurs-linux?periode=6h", nil)
+	_, corps, _ = n.faire(http.MethodGet, "/dashboards/serveurs-linux?periode=6h", nil)
 	courbes := regexp.MustCompile(`data-courbe="([^"]+)"`).FindAllStringSubmatch(corps, -1)
-	pages := []string{"/", "/machines", "/machines/vm-07", "/tableaux/serveurs-linux", "/tableaux/serveurs-linux?periode=7d", "/alertes", "/regles", "/logs?periode=24h"}
+	pages := []string{"/", "/machines", "/machines/vm-07", "/dashboards/serveurs-linux", "/dashboards/serveurs-linux?periode=7d", "/alerts", "/rules", "/logs?periode=24h"}
 	for _, c := range courbes[:3] {
 		pages = append(pages, strings.ReplaceAll(c[1], "&amp;", "&"))
 	}

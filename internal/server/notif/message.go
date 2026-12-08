@@ -252,7 +252,7 @@ func Texte(m *Message, o Mise) string {
 			fmt.Fprintf(&b, "✔ %s\n", e("acquittée par "+a.AcquitteePar))
 		}
 		if o.Lien != "" && a.ID > 0 {
-			fmt.Fprintf(&b, "%s/alertes/%d\n", e(o.Lien), a.ID)
+			fmt.Fprintf(&b, "%s/alerts/%d\n", e(o.Lien), a.ID)
 		}
 		b.WriteString("\n")
 	}
@@ -308,7 +308,7 @@ func texteSite(b *strings.Builder, m *Message, o Mise, e, gras, code func(string
 	}
 	lien := func() {
 		if o.Lien != "" {
-			fmt.Fprintf(b, "%s\n", e(o.Lien+"/coupures?site="+url.QueryEscape(m.Site)))
+			fmt.Fprintf(b, "%s\n", e(o.Lien+"/outages?site="+url.QueryEscape(m.Site)))
 		}
 	}
 	if len(m.Actives) == 0 { // toutes les machines sont revenues

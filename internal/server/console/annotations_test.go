@@ -106,7 +106,7 @@ func TestAnnotationsEtDisques(t *testing.T) {
 		t.Error("prévision affichée pour un disque stable")
 	}
 
-	_, js, _ := b.get(c, "/donnees/courbe?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux&annoter=1")
+	_, js, _ := b.get(c, "/data/chart?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux&annoter=1")
 	for _, attendu := range []string{`"nom":"CpuEleve","gravite":"warning"`, `"nom":"Redémarrage"`, `"nom":"Agent 1.5.0"`,
 		`"derniere":` + itoa(m.Add(-90*time.Second).Unix()-30)} {
 		if !strings.Contains(js, attendu) {
@@ -123,7 +123,7 @@ func TestAnnotationsEtDisques(t *testing.T) {
 		t.Errorf("changement de l'audit absent : %.600s", js)
 	}
 	// Sans « annoter » (tableaux) : rien.
-	_, js, _ = b.get(c, "/donnees/courbe?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
+	_, js, _ = b.get(c, "/data/chart?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
 	if strings.Contains(js, "annotations") {
 		t.Error("annotations hors page machine")
 	}
@@ -171,7 +171,7 @@ func TestComparaisonEtEmpile(t *testing.T) {
 	_ = app.Commit()
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	base := "/donnees/courbe?instance=web1&periode=6h&tableau=serveurs-linux&panneau="
+	base := "/data/chart?instance=web1&periode=6h&tableau=serveurs-linux&panneau="
 	_, js, _ := b.get(c, base+"1.0&comparer=1")
 	if !strings.Contains(js, `"precedent":[`) {
 		t.Errorf("semaine dernière absente : %.300s", js)

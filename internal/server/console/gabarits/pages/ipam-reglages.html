@@ -15,7 +15,7 @@
 <label>Adresse libre si pas vue depuis <input type="number" name="libre_jours" value="{{$d.LibreJours}}" min="1" max="365" required {{if not .Admin}}readonly{{end}}><small class="aide">jours (1 à 365)</small></label>
 <label>Sous-réseau « presque plein » à <input type="number" name="plein_pct" value="{{$d.PleinPct}}" min="50" max="100" required {{if not .Admin}}readonly{{end}}><small class="aide">% (50 à 100)</small></label>
 <label>Garder l'historique <input type="number" name="historique_jours" value="{{$d.HistoriqueJours}}" min="7" max="730" required {{if not .Admin}}readonly{{end}}><small class="aide">jours (7 à 730) ; les notes restent</small></label></div>
-{{if .Admin}}<div class="ligne"><button>Enregistrer</button><button name="action" value="defaut" class="secondaire" formnovalidate>Valeurs par défaut</button>{{if $d.Actif}} <a class="bouton secondaire" href="/adresses">Ouvrir l'IPAM</a>{{end}}</div>{{end}}
+{{if .Admin}}<div class="ligne"><button>Enregistrer</button><button name="action" value="defaut" class="secondaire" formnovalidate>Valeurs par défaut</button>{{if $d.Actif}} <a class="bouton secondaire" href="/ipam">Ouvrir l'IPAM</a>{{end}}</div>{{end}}
 </form>
 {{if $d.EtatDepuis}}<p class="aide"><small class="aide">Dernier relevé {{$d.EtatDepuis}} : {{$d.Etat.Adresses}} {{accord $d.Etat.Adresses "adresse(s) gardée(s)"}}.{{if $d.Etat.Erreur}} Erreur : {{$d.Etat.Erreur}}.{{end}}</small></p>{{end}}
 <p class="aide"><small class="aide">Coût : un relevé toutes les 5 minutes, lu dans les mesures déjà reçues ; agents : deux étiquettes de plus sur une série existante. Limite d'adresses gardées : 100 par machine (5 000 au moins).</small></p></section>

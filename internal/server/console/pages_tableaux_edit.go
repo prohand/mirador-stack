@@ -26,13 +26,13 @@ import (
 
 func (c *Console) routesTableaux() {
 	m := c.mux
-	m.HandleFunc("POST /tableaux", c.admin(c.postTableaux))
-	m.HandleFunc("GET /tableaux/{nom}/export.json", c.lecture(c.exporterTableau))
-	m.HandleFunc("GET /tableaux/{nom}/supprimer", c.admin(c.pageSupprimerTableau))
-	m.HandleFunc("GET /tableaux/{nom}/modifier", c.admin(c.pageModifierTableau))
-	m.HandleFunc("POST /tableaux/{nom}/modifier", c.admin(c.postModifierTableau))
-	m.HandleFunc("GET /tableaux/{nom}/panneau", c.admin(c.pagePanneau))
-	m.HandleFunc("POST /tableaux/{nom}/panneau", c.admin(c.postPanneau))
+	m.HandleFunc("POST /dashboards", c.admin(c.postTableaux))
+	m.HandleFunc("GET /dashboards/{nom}/export.json", c.lecture(c.exporterTableau))
+	m.HandleFunc("GET /dashboards/{nom}/delete", c.admin(c.pageSupprimerTableau))
+	m.HandleFunc("GET /dashboards/{nom}/edit", c.admin(c.pageModifierTableau))
+	m.HandleFunc("POST /dashboards/{nom}/edit", c.admin(c.postModifierTableau))
+	m.HandleFunc("GET /dashboards/{nom}/panel", c.admin(c.pagePanneau))
+	m.HandleFunc("POST /dashboards/{nom}/panel", c.admin(c.postPanneau))
 }
 
 // --- Liste : créer, dupliquer, importer, supprimer, rétablir -----------------------
@@ -151,7 +151,7 @@ func (c *Console) postTableaux(q *req) {
 			t := &Tableau{Version: 1, Nom: c.nomDepuisTitre(titre), Titre: titre, Periode: "6h",
 				Rangees: []Rangee{{Titre: "Général", Panneaux: []Panneau{panneauExemple()}}}}
 			if err = c.EnregistrerTableau(ctx, t, "tableau_creer", q.qui(), q.ip.String(), q.t); err == nil {
-				ok, vers = "tableau créé : ajoutez ses panneaux", "/tableaux/"+t.Nom+"/modifier"
+				ok, vers = "tableau créé : ajoutez ses panneaux", "/dashboards/"+t.Nom+"/edit"
 			}
 		}
 	case "dupliquer":
@@ -168,7 +168,7 @@ func (c *Console) postTableaux(q *req) {
 			}
 			t.Nom = c.nomDepuisTitre(t.Titre)
 			if err = c.EnregistrerTableau(ctx, t, "tableau_dupliquer", q.qui(), q.ip.String(), q.t); err == nil {
-				ok, vers = "copie créée", "/tableaux/"+t.Nom+"/modifier"
+				ok, vers = "copie créée", "/dashboards/"+t.Nom+"/edit"
 			}
 		}
 	case "supprimer":
@@ -179,11 +179,11 @@ func (c *Console) postTableaux(q *req) {
 				ok += " (tableau fourni : il est de nouveau proposé plus bas)"
 			}
 		} else {
-			vers = "/tableaux/" + nom + "/supprimer"
+			vers = "/dashboards/" + nom + "/delete"
 		}
 	case "installer":
 		if err = c.InstallerTableau(ctx, nom, q.qui(), q.ip.String(), q.t); err == nil {
-			ok, vers = "tableau installé", "/tableaux/"+nom
+			ok, vers = "tableau installé", "/dashboards/"+nom
 		}
 	case "retablir":
 		err, ok = c.RetablirTableau(ctx, nom, q.qui(), q.ip.String(), q.t), "tableau rétabli tel que fourni avec mirador"
@@ -191,7 +191,7 @@ func (c *Console) postTableaux(q *req) {
 		err = errors.New("action inconnue")
 	}
 	if vers == "" {
-		vers = "/tableaux"
+		vers = "/dashboards"
 	}
 	c.retour(q, vers, err, ok)
 }
@@ -246,11 +246,11 @@ func (c *Console) importerTableau(q *req) {
 			return err
 		}
 		c.flash(q, "tableau importé : « "+t.Titre+" »", "")
-		http.Redirect(q.w, q.r, "/tableaux/"+t.Nom, http.StatusSeeOther)
+		http.Redirect(q.w, q.r, "/dashboards/"+t.Nom, http.StatusSeeOther)
 		return nil
 	}()
 	if err != nil {
-		c.retour(q, "/tableaux", err, "")
+		c.retour(q, "/dashboards", err, "")
 	}
 }
 
@@ -434,7 +434,7 @@ func lireVariables(s string) ([]Variable, error) {
 func (c *Console) postModifierTableau(q *req) {
 	f := champs{q}
 	nom := q.r.PathValue("nom")
-	ici := "/tableaux/" + nom + "/modifier"
+	ici := "/dashboards/" + nom + "/edit"
 	t, err := c.copieAJour(q)
 	if err != nil {
 		c.retour(q, ici, err, "")
@@ -651,7 +651,7 @@ func (c *Console) pagePanneau(q *req) {
 		d.Position, d.Nouveau = strconv.Itoa(ri)+".nouveau", true
 		d.remplir(Panneau{Type: PanneauCourbe, Titre: "Nouveau panneau", Requetes: []Requete{{ID: "A"}}})
 	} else {
-		c.retour(q, "/tableaux/"+t.Nom+"/modifier", errors.New("panneau inconnu"), "")
+		c.retour(q, "/dashboards/"+t.Nom+"/edit", errors.New("panneau inconnu"), "")
 		return
 	}
 	c.aideRequetes(q, &d)
@@ -739,7 +739,7 @@ func (c *Console) postPanneau(q *req) {
 	nom := q.r.PathValue("nom")
 	t, err := c.copieAJour(q)
 	if err != nil {
-		c.retour(q, "/tableaux/"+nom+"/modifier", err, "")
+		c.retour(q, "/dashboards/"+nom+"/edit", err, "")
 		return
 	}
 	pos := f.texte("position")
@@ -749,7 +749,7 @@ func (c *Console) postPanneau(q *req) {
 	if errPos != nil {
 		a, b, _ := strings.Cut(pos, ".")
 		if ri, err = lireRangee(t, a); err != nil || b != "nouveau" {
-			c.retour(q, "/tableaux/"+nom+"/modifier", errors.New("panneau inconnu"), "")
+			c.retour(q, "/dashboards/"+nom+"/edit", errors.New("panneau inconnu"), "")
 			return
 		}
 		nouveau = true
@@ -785,7 +785,7 @@ func (c *Console) postPanneau(q *req) {
 	}
 	if nouveau {
 		if n := len(t.Rangees[ri].Panneaux); n >= 40 {
-			c.retour(q, "/tableaux/"+nom+"/modifier", errors.New("40 panneaux par rangée au plus"), "")
+			c.retour(q, "/dashboards/"+nom+"/edit", errors.New("40 panneaux par rangée au plus"), "")
 			return
 		}
 		t.Rangees[ri].Panneaux = append(t.Rangees[ri].Panneaux, p)
@@ -793,7 +793,7 @@ func (c *Console) postPanneau(q *req) {
 		t.Rangees[ri].Panneaux[pi] = p
 	}
 	err = c.EnregistrerTableau(q.r.Context(), t, "tableau_modifier", q.qui(), q.ip.String(), q.t)
-	c.retour(q, "/tableaux/"+nom+"/modifier", err, "panneau « "+p.Titre+" » enregistré")
+	c.retour(q, "/dashboards/"+nom+"/edit", err, "panneau « "+p.Titre+" » enregistré")
 }
 
 // lireSeuils : « couleur » (à partir de tout en bas) ou « valeur couleur ».

@@ -95,7 +95,7 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 		if l == nil {
 			l = &ligneFrise{Machine: m}
 			if m != sansMachineFrise {
-				l.Lien = "/alertes?machine=" + url.QueryEscape(m)
+				l.Lien = "/alerts?machine=" + url.QueryEscape(m)
 			}
 			parMachine[m] = l
 		}
@@ -119,7 +119,7 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 			Titre: libelleRegle(a.Regle) + " — " + a.ActiveLe.In(loc).Format("02/01 15:04") + ", " + dureeLisible(a2.Sub(a.ActiveLe))})
 		r := parRegle[a.Regle]
 		if r == nil {
-			r = &regleBruyante{Regle: a.Regle, LienHistorique: "/alertes?regle=" + url.QueryEscape(a.Regle)}
+			r = &regleBruyante{Regle: a.Regle, LienHistorique: "/alerts?regle=" + url.QueryEscape(a.Regle)}
 			parRegle[a.Regle] = r
 			machinesRegle[a.Regle] = map[string]bool{}
 		}
@@ -152,7 +152,7 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 			if m, lien := modeleDeRegle(rg); m != nil {
 				r.LienRegler, r.Regler = lien, "seuils du modèle « "+m.Titre+" »"
 			} else {
-				r.LienRegler, r.Regler = "/regles/modifier/"+url.PathEscape(nom), "la règle"
+				r.LienRegler, r.Regler = "/rules/edit/"+url.PathEscape(nom), "la règle"
 			}
 		}
 		d.Bruyantes = append(d.Bruyantes, *r)

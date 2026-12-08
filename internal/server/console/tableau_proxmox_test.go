@@ -241,18 +241,18 @@ func TestModelesDetectesExistants(t *testing.T) {
 	if !strings.Contains(corps, `name="m" value="docker" checked`) || !strings.Contains(corps, "à enregistrer") {
 		t.Error("modèle détecté pas coché d'office sur la page de la machine")
 	}
-	_, corps, _ = b.get(c, "/modeles")
+	_, corps, _ = b.get(c, "/templates")
 	if !strings.Contains(corps, `id="detectes"`) || !strings.Contains(corps, "<strong>web1</strong> : Docker") {
 		t.Fatal("liste des modèles détectés absente")
 	}
 	// Mode administration ouvert à la connexion : pas de code à saisir.
-	csrf := b.csrf(c, "/modeles")
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"detectes"}})
+	csrf := b.csrf(c, "/templates")
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"detectes"}})
 	effs, _ := modeles.Effectifs(ctx, b.c.db, id, "")
 	if len(effs) != 1 || effs[0].Modele.Nom != "docker" || effs[0].Auto {
 		t.Fatalf("modèles appliqués : %+v", effs)
 	}
-	if _, corps, _ = b.get(c, "/modeles"); strings.Contains(corps, `id="detectes"`) {
+	if _, corps, _ = b.get(c, "/templates"); strings.Contains(corps, `id="detectes"`) {
 		t.Error("liste encore affichée après application")
 	}
 }
@@ -295,8 +295,8 @@ func TestModelesGerentMetriques(t *testing.T) {
 	}
 	// Par groupe : Linux coché puis décoché pour « lan » → systemd coupé.
 	_ = modeles.Definir(ctx, b.c.db, modeles.PorteeMachine(id), "docker", "", nil, nil, "admin", time.Now())
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"groupes"}, "a": {"lan|linux"}})
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"groupes"}})
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"groupes"}, "a": {"lan|linux"}})
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"groupes"}})
 	if m := lire(); m["systemd"] != false || m["mises_a_jour"] != false {
 		t.Errorf("après retrait du modèle du groupe : %v", m)
 	}
@@ -329,7 +329,7 @@ func TestModelesEquipementEtReglesCouvertes(t *testing.T) {
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	// Avant : détecté, pas porté → la règle importée sert encore.
-	if _, corps, _ := b.get(c, "/regles"); !strings.Contains(corps, `id="couvertes"`) || !strings.Contains(corps, "Sert encore") || !strings.Contains(corps, "<code>nas1</code>") {
+	if _, corps, _ := b.get(c, "/rules"); !strings.Contains(corps, `id="couvertes"`) || !strings.Contains(corps, "Sert encore") || !strings.Contains(corps, "<code>nas1</code>") {
 		t.Fatal("règle importée remplacée : état « sert encore » absent")
 	}
 	// Application automatique générale coupée : le modèle d'équipement est appliqué quand même.
@@ -339,12 +339,12 @@ func TestModelesEquipementEtReglesCouvertes(t *testing.T) {
 	if len(effs) != 1 || effs[0].Modele.Nom != "synology" || !effs[0].Auto {
 		t.Fatalf("modèle d'équipement non appliqué : %+v", effs)
 	}
-	_, corps, _ := b.get(c, "/regles")
+	_, corps, _ := b.get(c, "/rules")
 	if !strings.Contains(corps, "ne sert plus") || !strings.Contains(corps, "Retirer la règle qui ne sert plus") {
 		t.Fatal("règle couverte pas proposée au retrait")
 	}
-	csrf := b.csrf(c, "/regles")
-	b.post(c, "/regles/action", url.Values{"csrf": {csrf}, "action": {"retirer_couvertes"}})
+	csrf := b.csrf(c, "/rules")
+	b.post(c, "/rules/action", url.Values{"csrf": {csrf}, "action": {"retirer_couvertes"}})
 	rs, _ := alertes.ListerRegles(ctx, b.c.db)
 	for _, r := range rs {
 		if r.Nom == "SynologyInjoignable" {
@@ -362,16 +362,16 @@ func TestReglesDeModele(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(c, "/regles")
-	if !strings.Contains(corps, `href="/modeles#docker"`) || strings.Contains(corps, `href="/regles/modifier/DockerConteneurArrete"`) {
+	_, corps, _ := b.get(c, "/rules")
+	if !strings.Contains(corps, `href="/templates#docker"`) || strings.Contains(corps, `href="/rules/edit/DockerConteneurArrete"`) {
 		t.Fatal("règle de modèle pas marquée ou encore modifiable depuis la page Règles")
 	}
-	if code, _, ent := b.get(c, "/regles/modifier/DockerConteneurArrete"); code != http.StatusSeeOther || ent.Get("Location") != "/modeles#docker" {
+	if code, _, ent := b.get(c, "/rules/edit/DockerConteneurArrete"); code != http.StatusSeeOther || ent.Get("Location") != "/templates#docker" {
 		t.Errorf("modification : %d %q", code, ent.Get("Location"))
 	}
-	csrf := b.csrf(c, "/regles")
-	b.post(c, "/regles/action", url.Values{"csrf": {csrf}, "action": {"supprimer"}, "nom": {"DockerConteneurArrete"}})
-	b.post(c, "/regles/action", url.Values{"csrf": {csrf}, "action": {"desactiver"}, "nom": {"DockerConteneurArrete"}})
+	csrf := b.csrf(c, "/rules")
+	b.post(c, "/rules/action", url.Values{"csrf": {csrf}, "action": {"supprimer"}, "nom": {"DockerConteneurArrete"}})
+	b.post(c, "/rules/action", url.Values{"csrf": {csrf}, "action": {"desactiver"}, "nom": {"DockerConteneurArrete"}})
 	rs, _ := alertes.ListerRegles(ctx, b.c.db)
 	trouve := false
 	for _, r := range rs {
