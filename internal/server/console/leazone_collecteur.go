@@ -32,7 +32,7 @@ type vueLeazone struct {
 	Capable bool
 	// Regle : réglage rangé, jeton vidé (jamais affiché).
 	Regle      *config.Leazone
-	Intervalle string  // « 5m0s » : intervalle réglé (vide : défaut)
+	Intervalle string  // « 5 min » : intervalle réglé (vide : défaut)
 	Etat       cellule // pastille de la carte
 	// EmpreinteCourte : empreinte épinglée, abrégée.
 	EmpreinteCourte string
@@ -48,7 +48,7 @@ func (c *Console) leazoneDe(ctx context.Context, col flotte.InfoMachine, cfg *co
 	copie.Jeton = ""
 	v.Regle = &copie
 	if copie.Intervalle > 0 {
-		v.Intervalle = time.Duration(copie.Intervalle).String()
+		v.Intervalle = dureeCourte(time.Duration(copie.Intervalle))
 	}
 	if e := copie.Empreinte; len(e) > 12 {
 		v.EmpreinteCourte = e[:8] + "…" + e[len(e)-4:]

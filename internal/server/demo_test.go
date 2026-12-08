@@ -434,15 +434,16 @@ func TestDemoInterface(t *testing.T) {
 	// Équipements relevés par le collecteur (onglet « Collecte », SPEC § 119) :
 	// NAS en SNMP, pare-feu en syslog, contrôleur UniFi ; secrets factices.
 	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, site, env, cree_le, vu_le) VALUES ('nas', 'approuvee', 'maison', 'stockage', ?, ?),
-		('fw', 'approuvee', 'maison', 'reseau', ?, ?), ('unifi', 'approuvee', 'maison', 'reseau', ?, ?)`,
-		now.Unix()-3600, now.Unix()-12, now.Unix()-3600, now.Unix()-1, now.Unix()-3600, now.Unix()-28)
+		('fw', 'approuvee', 'maison', 'reseau', ?, ?), ('unifi', 'approuvee', 'maison', 'reseau', ?, ?), ('dhcp1', 'approuvee', 'maison', 'reseau', ?, ?)`,
+		now.Unix()-3600, now.Unix()-12, now.Unix()-3600, now.Unix()-1, now.Unix()-3600, now.Unix()-28, now.Unix()-3600, now.Unix()-40)
 	_, _ = s.db.Exec(`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le, rattache_par)
-		SELECT e.id, c.id, ?, 'demo' FROM machines e, machines c WHERE e.nom IN ('nas', 'fw', 'unifi') AND c.nom = 'collecteur-lan'`, now.Unix())
+		SELECT e.id, c.id, ?, 'demo' FROM machines e, machines c WHERE e.nom IN ('nas', 'fw', 'unifi', 'dhcp1') AND c.nom = 'collecteur-lan'`, now.Unix())
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) SELECT 'config_agent:machine:' || id,
 		'{"collecteur":{"syslog":{"ecoute":"192.168.1.10:6515","nom_certificat":"syslog.lan.exemple.org","emetteurs":[{"adresse":"192.168.1.254","machine":"fw"},{"adresse":"192.168.1.7","machine":"nas"}]},
 		"snmp":[{"machine":"nas","adresse":"192.168.1.7","prereglage":"synology","utilisateur":"srvhome","auth":"SHA","mot_de_passe":"chiffre:v1:demo","chiffrement":"AES","cle_chiffrement":"chiffre:v1:demo","intervalle":"30s"}],
 		"sondes":[{"machine":"nas","adresse":"nas.lan:5001"},{"machine":"fw","adresse":"fw.lan:10443"}],
-		"unifi":{"machine":"unifi","adresse":"https://unifi.lan:11443","utilisateur":"lecture","mot_de_passe":"chiffre:v1:demo","empreinte":"79f8a78b0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b1deb"}}}', ?, 'demo' FROM machines WHERE nom = 'collecteur-lan'`, now.Unix())
+		"unifi":{"machine":"unifi","adresse":"https://unifi.lan:11443","utilisateur":"lecture","mot_de_passe":"chiffre:v1:demo","empreinte":"79f8a78b0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b1deb"},
+		"leazone":{"machine":"dhcp1","adresse":"https://192.168.1.53","jeton":"chiffre:v1:demo","intervalle":"5m"}}}', ?, 'demo' FROM machines WHERE nom = 'collecteur-lan'`, now.Unix())
 	var collecte []stockage.Serie
 	serie := func(val func(k int) float64, etq ...string) {
 		sr := stockage.Serie{}
@@ -457,6 +458,7 @@ func TestDemoInterface(t *testing.T) {
 	un := func(int) float64 { return 1 }
 	serie(un, "__name__", "up", "instance", "nas", "job", "snmp")
 	serie(un, "__name__", "up", "instance", "unifi", "job", "unifi")
+	serie(un, "__name__", "up", "instance", "dhcp1", "job", "leazone")
 	for _, x := range []struct {
 		inst, path string
 		jours      int
@@ -569,8 +571,22 @@ func TestDemoInterface(t *testing.T) {
 		ip := fmt.Sprintf("192.168.1.%d", []int{2, 5, 1, 53, 30, 40, 21, 60}[i])
 		ajout(inst, "mirador_adresse_info", "interface", "eth0", "adresse", ip, "principale", "1", "prefixe", "24", "mac", fmt.Sprintf("bc:24:11:00:00:%02x", i+1))
 	}
+	// IPAM étape 2 (SPEC § 163) : voisins ARP, étendues et baux Leazone, ping.
+	for _, v := range [][2]string{{"192.168.1.77", "3c:22:fb:00:00:77"}, {"192.168.1.2", "bc:24:11:00:00:01"}, {"172.17.0.2", "02:42:ac:11:00:02"}} {
+		itf := "vmbr0"
+		if v[0] == "172.17.0.2" {
+			itf = "docker0" // conteneur local : écarté
+		}
+		ajout("vm-docker", "mirador_voisin_info", "adresse", v[0], "mac", v[1], "interface", itf)
+	}
+	ajout("collecteur-lan", "mirador_dhcp_etendue_info", "reseau", "192.168.1.0/24", "nom", "10 - Maison", "vlan", "10", "debut", "192.168.1.100", "fin", "192.168.1.199")
+	ajout("collecteur-lan", "mirador_dhcp_etendue_info", "reseau", "192.168.20.0/24", "nom", "20 - Invités", "vlan", "20", "debut", "192.168.20.100", "fin", "192.168.20.250")
+	ajout("collecteur-lan", "mirador_dhcp_bail_info", "adresse", "192.168.20.105", "mac", "aa:bb:cc:00:01:05", "nom", "tablette-lea", "etendue", "192.168.20.0/24", "vlan", "20", "reserve", "false")
+	ajout("collecteur-lan", "mirador_dhcp_bail_info", "adresse", "192.168.1.120", "mac", "aa:bb:cc:00:01:20", "nom", "tv-salon", "etendue", "192.168.1.0/24", "vlan", "10", "reserve", "true")
+	ajout("collecteur-lan", "mirador_ipam_ping_vu", "adresse", "192.168.1.88")
 	_ = s.met.Ecrire(ctx, ecoutes)
-	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"actif":true,"agents":true,"unifi":true,"libre_jours":30,"plein_pct":90,"historique_jours":365}', ?, 'demo')`,
+	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,sonder,direct,netflow,leazone,ipam_ping,ipam_voisins' WHERE nom = 'collecteur-lan'`)
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"actif":true,"agents":true,"unifi":true,"leazone":true,"voisins":true,"ping":true,"ping_reseaux":["192.168.1.0/24"],"ping_heures":1,"alerte_inconnu":true,"libre_jours":30,"plein_pct":90,"historique_jours":365}', ?, 'demo')`,
 		ipam.Cle, now.Unix())
 	if err := (&ipam.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), slog.New(slog.DiscardHandler))}).Tour(ctx, now); err != nil {
 		t.Log("adresses IP :", err)
