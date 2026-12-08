@@ -32,7 +32,8 @@
 <label class="case"><input type="radio" name="suite" value="notifications" checked> {{t "Choisir où recevoir les alertes (Telegram, e-mail, ntfy, Discord, Slack, Teams…)"}}</label>
 <label class="case"><input type="radio" name="suite" value="machine"> {{t "Ajouter une première machine"}}</label>
 <label class="case"><input type="radio" name="suite" value="accueil"> {{t "Aller à la vue d'ensemble"}}</label>
-</div></section>
+</div>
+<p class="aide"><small class="aide">{{t "Au départ, mirador est en mode ombre : les alertes sont calculées mais rien n'est envoyé. Une fois un canal réglé, choisir « Actif » dans Réglages › Notifications."}}</small></p></section>
 
 <div class="ligne">{{template "code2fa"}}<button name="action" value="enregistrer">{{t "Enregistrer"}}</button>{{if not $d.Fait}}<button name="action" value="passer" class="secondaire" formnovalidate>{{t "Passer (garder les valeurs par défaut)"}}</button>{{end}}</div>
 <p class="aide"><small class="aide">{{t "Le code 2FA n'est demandé que si une adresse change et que le mode administration est fermé."}}</small></p>

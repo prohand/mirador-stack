@@ -925,5 +925,8 @@
   "étiquette %q : nom=valeur attendu": "label %q: name=value expected",
   "étiquette %q invalide": "invalid label %q",
   "étiquette %q réservée (nom et gravité de la règle)": "label %q reserved (rule name and severity)",
-  "événement(s)": "event(s)"
+  "événement(s)": "event(s)",
+  "%s ne remonte plus de métriques": "%s no longer sends metrics",
+  "Aucune donnée depuis plus d'une minute : agent arrêté, machine éteinte ou lien coupé. Les alertes moins graves de la machine sont mises en sourdine pendant ce temps.": "No data for more than a minute: agent stopped, machine off or link down. The machine's less severe alerts are muted meanwhile.",
+  "SPEC § 167 : posée par défaut pour toutes les installations": "SPEC § 167: set by default on every installation"
 }
