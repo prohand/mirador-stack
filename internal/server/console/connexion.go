@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"net/http"
 	"strconv"
@@ -67,12 +68,18 @@ func (c *Console) pageConnexionAvec(w http.ResponseWriter, r *http.Request, code
 	d.PKDomaine = c.passkeySeule(r)
 	d.PKSeule = d.PKDomaine != ""
 	d.Confiance = !c.securite.Load().SansConfiance
-	c.pages.rendreSeuleCode(w, code, "connexion", "Connexion", d)
+	c.gab(langueRequete(r)).rendreSeuleCode(w, code, "connexion", "Connexion", d)
 }
 
 func (c *Console) pageConnexion(w http.ResponseWriter, r *http.Request) {
+	// Lien « English / Français » du bas de la page (SPEC § 159).
+	if l := r.URL.Query().Get("lang"); i18n.Valide(l) {
+		poserCookieLangue(w, r, l)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	if c.premierAFaire() {
-		http.Redirect(w, r, "/premier-admin", http.StatusSeeOther)
+		http.Redirect(w, r, "/first-admin", http.StatusSeeOther)
 		return
 	}
 	c.pageConnexionAvec(w, r, http.StatusOK, donneesConnexion{Suite: suiteLocale(r.URL.Query().Get("suite"))})
@@ -160,7 +167,7 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	defer finir()
 	u, err := auth.LireUtilisateur(r.Context(), c.db, nom)
 	if err != nil && !errors.Is(err, auth.ErrUtilisateurInconnu) {
-		http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 		return
 	}
 	empreinte := u.MotDePasse
@@ -207,7 +214,7 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 func (c *Console) sessionEtape(w http.ResponseWriter, r *http.Request, etape string) *auth.Session {
 	ck, _ := r.Cookie(auth.NomCookie)
 	if ck == nil {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil
 	}
 	s := c.sessions.Lire(ck.Value)
@@ -215,12 +222,12 @@ func (c *Console) sessionEtape(w http.ResponseWriter, r *http.Request, etape str
 		if s != nil {
 			c.sessions.Supprimer(s.Empreinte)
 		}
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil
 	}
 	// Formulaires des étapes : jeton CSRF de la session partielle.
 	if r.Method == http.MethodPost && subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(s.CSRF)) != 1 {
-		http.Error(w, "jeton de formulaire invalide : recommencer", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "jeton de formulaire invalide : recommencer"), http.StatusForbidden)
 		return nil
 	}
 	return s
@@ -256,7 +263,7 @@ func (c *Console) rendreEtapeCode(w http.ResponseWriter, r *http.Request, code i
 			}
 		}
 	}
-	c.pages.rendreSeuleCode(w, code, "code", "Code 2FA", d)
+	c.gab(langueRequete(r)).rendreSeuleCode(w, code, "code", "Code 2FA", d)
 }
 
 // debutEtapeCode : contrôles communs aux trois façons de passer l'étape 2FA
@@ -271,7 +278,7 @@ func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request) (s *aut
 	ip := web.AdresseClient(r).String()
 	if c.verrous.BloqueAdresse(ip, t) || c.verrous.BloqueCompte(s.Nom, ip, t) {
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil, u, nil, false
 	}
 	// Essai réservé avant la vérification (rafale de codes, même répartie
@@ -286,7 +293,7 @@ func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request) (s *aut
 	if err != nil || u.Desactive || u.TOTP == "" || u.Generation != s.Generation {
 		finir()
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil, u, nil, false
 	}
 	return s, u, finir, true
@@ -306,7 +313,7 @@ func (c *Console) echecEtapeCode(w http.ResponseWriter, r *http.Request, s *auth
 	c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.EssaisCode++; essais = x.EssaisCode })
 	if essais >= auth.EssaisCodeMax {
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	c.rendreEtapeCode(w, r, http.StatusUnauthorized, s, message)
@@ -325,7 +332,7 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 	if secours := r.PostFormValue("secours"); secours != "" {
 		bon, err := auth.UtiliserCodeSecours(r.Context(), c.db, u, secours, ip, t)
 		if err != nil {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 		if !bon {
@@ -342,13 +349,13 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 	secret, err := c.dechiffrerTOTP(u.TOTP)
 	if err != nil {
 		c.journal.Error("console : secret 2FA illisible (clé des secrets changée ?)", "utilisateur", u.Nom)
-		http.Error(w, "2FA illisible : voir le journal du serveur", http.StatusInternalServerError)
+		http.Error(w, i18n.T(langueRequete(r), "2FA illisible : voir le journal du serveur"), http.StatusInternalServerError)
 		return
 	}
 	pas, bon := auth.VerifierTOTP(secret, r.PostFormValue("code"), t, u.TOTPDernier)
 	if bon {
 		if bon, err = auth.NoterPasTOTP(r.Context(), c.db, u.ID, pas, t); err != nil {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 	}
@@ -395,7 +402,7 @@ func (c *Console) postPasskey(w http.ResponseWriter, r *http.Request) {
 	}()
 	if err != nil {
 		if !errors.Is(err, auth.ErrPasskey) {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 		c.journal.Warn("console : passkey refusée", "ip", ip, "utilisateur", u.Nom, "detail", err.Error())
@@ -461,7 +468,7 @@ func (d *defisConnexion) nouveau(adresse string, t time.Time) (string, error) {
 		delete(d.tout, vieux)
 	}
 	if len(d.tout) >= defisConnexionMax {
-		return "", errors.New("trop de demandes en cours")
+		return "", errors.New("trop de demandes en cours") // i18n:non
 	}
 	d.tout[defi] = defiConnexion{le: t, adresse: adresse}
 	return defi, nil
@@ -484,12 +491,12 @@ func (c *Console) postDefiPasskey(w http.ResponseWriter, r *http.Request) {
 	ip := web.AdresseClient(r).String()
 	domaine := c.passkeySeule(r)
 	if domaine == "" || c.verrous.BloqueAdresse(ip, t) {
-		http.Error(w, "connexion par passkey indisponible", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "connexion par passkey indisponible"), http.StatusForbidden)
 		return
 	}
 	defi, err := c.defis.nouveau(ip, t)
 	if err != nil {
-		http.Error(w, "trop de demandes : réessayer dans un instant", http.StatusTooManyRequests)
+		http.Error(w, i18n.T(langueRequete(r), "trop de demandes : réessayer dans un instant"), http.StatusTooManyRequests)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -531,7 +538,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 	p, err := auth.PasskeyParIdentifiant(r.Context(), c.db, r.PostFormValue("identifiant"))
 	if err != nil {
 		if !errors.Is(err, auth.ErrPasskey) {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 		refuser(http.StatusUnauthorized, "", "passkey inconnue")
@@ -561,7 +568,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := auth.NoterPasskeyUtilisee(r.Context(), c.db, p.ID, compteur, t); err != nil {
-		http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 		return
 	}
 	// Nouvelle session : une ancienne session du navigateur n'est jamais reprise.
@@ -574,7 +581,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		Confiance: c.confiancePermise(r)}, t)
 	s := c.sessions.Lire(id)
 	if s == nil {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	c.journal.Info("console : connexion par passkey seule", "ip", ip, "utilisateur", u.Nom, "passkey", p.Nom)
@@ -596,7 +603,7 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 	c.oublierComptes()
 	u, err := auth.LireUtilisateurID(r.Context(), c.db, s.UtilisateurID)
 	if err != nil {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	id := c.sessions.Renouveler(s.Empreinte, t, func(x *auth.Session) {
@@ -610,7 +617,7 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 		}
 	})
 	if id == "" {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	c.journal.Info("console : connexion", "ip", ip, "utilisateur", nom)
@@ -647,17 +654,17 @@ func (c *Console) pageCreer2FA(w http.ResponseWriter, r *http.Request) {
 	if secret == "" {
 		var err error
 		if secret, err = auth.NouveauSecretTOTP(); err != nil {
-			http.Error(w, "aléa indisponible", http.StatusInternalServerError)
+			http.Error(w, i18n.T(langueRequete(r), "aléa indisponible"), http.StatusInternalServerError)
 			return
 		}
 		c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.SecretPropose = secret })
 	}
-	c.rendreCreer2FA(w, http.StatusOK, s, secret, "")
+	c.rendreCreer2FA(w, r, http.StatusOK, s, secret, "")
 }
 
-func (c *Console) rendreCreer2FA(w http.ResponseWriter, code int, s *auth.Session, secret, erreur string) {
+func (c *Console) rendreCreer2FA(w http.ResponseWriter, r *http.Request, code int, s *auth.Session, secret, erreur string) {
 	qr, _ := auth.ImageQR(auth.URITOTP(s.Nom, secret))
-	c.pages.rendreSeuleCode(w, code, "creer2fa", "Créer la 2FA", donneesConnexion{Nom: s.Nom, Jeton: s.CSRF, QR: qr,
+	c.gab(langueRequete(r)).rendreSeuleCode(w, code, "creer2fa", "Créer la 2FA", donneesConnexion{Nom: s.Nom, Jeton: s.CSRF, QR: qr,
 		Secret: grouper(secret), Erreur: erreur})
 }
 
@@ -681,7 +688,7 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
 	if s.SecretPropose == "" {
-		http.Redirect(w, r, "/connexion/2fa-creer", http.StatusSeeOther)
+		http.Redirect(w, r, "/login/2fa-setup", http.StatusSeeOther)
 		return
 	}
 	// Le compte est relu : désactivé, mot de passe changé (génération) ou
@@ -690,7 +697,7 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 	if u, err := auth.LireUtilisateurID(r.Context(), c.db, s.UtilisateurID); err != nil || u.Desactive || u.Generation != s.Generation || u.TOTP != "" ||
 		c.verrous.BloqueAdresse(ip, t) {
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	pas, ok := auth.VerifierTOTP(s.SecretPropose, r.PostFormValue("code"), t, 0)
@@ -700,19 +707,19 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 		c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.EssaisCode++; essais = x.EssaisCode })
 		if essais >= auth.EssaisCodeMax {
 			c.sessions.Supprimer(s.Empreinte)
-			http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-		c.rendreCreer2FA(w, http.StatusUnauthorized, s, s.SecretPropose, "code faux : vérifier l'heure du téléphone")
+		c.rendreCreer2FA(w, r, http.StatusUnauthorized, s, s.SecretPropose, "code faux : vérifier l'heure du téléphone")
 		return
 	}
 	chiffre, err := secrets.Chiffrer(c.opt.Cle, usageTOTP, s.SecretPropose)
 	if err != nil {
-		http.Error(w, "chiffrement impossible", http.StatusInternalServerError)
+		http.Error(w, i18n.T(langueRequete(r), "chiffrement impossible"), http.StatusInternalServerError)
 		return
 	}
 	if err := auth.DefinirTOTP(r.Context(), c.db, s.Nom, chiffre, pas, "web:"+s.Nom, ip, t); err != nil {
-		http.Error(w, "enregistrement impossible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(langueRequete(r), "enregistrement impossible"), http.StatusServiceUnavailable)
 		return
 	}
 	c.fermerSessionsCompte(r.Context(), s.UtilisateurID, s.Empreinte)
@@ -723,7 +730,7 @@ func (c *Console) postDeconnexion(w http.ResponseWriter, r *http.Request) {
 	if ck, _ := r.Cookie(auth.NomCookie); ck != nil {
 		if s := c.sessions.Lire(ck.Value); s != nil {
 			if subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(s.CSRF)) != 1 {
-				http.Error(w, "jeton de formulaire invalide", http.StatusForbidden)
+				http.Error(w, i18n.T(langueRequete(r), "jeton de formulaire invalide"), http.StatusForbidden)
 				return
 			}
 			c.sessions.Supprimer(s.Empreinte)
@@ -737,17 +744,17 @@ func (c *Console) postDeconnexion(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	auth.EffacerCookie(w)
-	http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
 // --- Premier administrateur -------------------------------------------------------
 
 func (c *Console) pagePremier(w http.ResponseWriter, r *http.Request) {
 	if !c.premierAFaire() {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	c.pages.rendreSeule(w, "premier", "Premier administrateur", donneesConnexion{Premier: true})
+	c.gab(langueRequete(r)).rendreSeule(w, "premier", "Premier administrateur", donneesConnexion{Premier: true})
 }
 
 func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
@@ -757,33 +764,33 @@ func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
 	d := donneesConnexion{Nom: nom, Premier: true}
 	if c.verrous.BloqueAdresse(ip, t) {
 		d.Erreur = "trop d'essais depuis cette adresse : réessayer plus tard"
-		c.pages.rendreSeuleCode(w, http.StatusTooManyRequests, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusTooManyRequests, "premier", "Premier administrateur", d)
 		return
 	}
 	c.muPremier.Lock()
 	defer c.muPremier.Unlock()
 	if c.jetonPremier == "" {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(r.PostFormValue("jeton"))), []byte(c.jetonPremier)) != 1 {
 		c.echecConnexion(ip, "", false, "jeton du premier admin faux", t)
 		d.Erreur = "jeton faux (il est dans le journal du serveur)"
-		c.pages.rendreSeuleCode(w, http.StatusUnauthorized, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusUnauthorized, "premier", "Premier administrateur", d)
 		return
 	}
 	mdp := r.PostFormValue("mot_de_passe")
 	if mdp != r.PostFormValue("mot_de_passe2") {
 		d.Erreur = "les deux mots de passe sont différents"
-		c.pages.rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
 		return
 	}
 	if err := auth.CreerUtilisateur(r.Context(), c.db, nom, auth.RoleAdmin, mdp, "premier-admin", ip, t); err != nil {
 		d.Erreur = err.Error()
-		c.pages.rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
 		return
 	}
 	c.jetonPremier = "" // usage unique
 	c.journal.Info("console : premier administrateur créé", "ip", ip, "utilisateur", nom)
-	http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }

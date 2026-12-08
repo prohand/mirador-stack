@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -115,60 +116,69 @@ type blocMirador struct {
 
 // blocMiradorMachine : agent (ou collecteur) et son second morceau.
 func (c *Console) blocMiradorMachine(ctx context.Context, m flotte.InfoMachine, maj vueMaj, t time.Time) *blocMirador {
+	return c.blocMiradorMachineL(ctx, m, maj, t, i18n.FR)
+}
+
+// blocMiradorMachineL : le bloc, textes dans la langue l (SPEC § 159).
+// Icone, Teinte et Classe restent des codes.
+func (c *Console) blocMiradorMachineL(ctx context.Context, m flotte.InfoMachine, maj vueMaj, t time.Time, l i18n.Langue) *blocMirador {
 	if m.Version == "" {
 		return nil // envoi direct (Telegraf…) ou équipement : aucun morceau de mirador
 	}
-	dernier := "jamais"
+	T := func(s string) string { return i18n.T(l, s) }
+	// il : « il y a 3 min » écrit dans la langue.
+	il := func(d time.Duration) string { return i18n.Valeur(l, "il y a "+dureeLisible(d)) }
+	dernier := T("jamais")
 	if m.VuLe > 0 {
-		dernier = "il y a " + dureeLisible(t.Sub(time.Unix(m.VuLe, 0)))
+		dernier = il(t.Sub(time.Unix(m.VuLe, 0)))
 	}
-	ligneMaj := defMorceau{Titre: "Mise à jour", Texte: "à jour · version signée", Classe: "ok"}
+	ligneMaj := defMorceau{Titre: T("Mise à jour"), Texte: T("à jour · version signée"), Classe: "ok"}
 	switch {
 	case maj.Echec != "":
-		ligneMaj = defMorceau{Titre: "Mise à jour", Texte: premierTexte(maj.Cible, "dernière version") + " en échec", Classe: "erreur", Lien: "#maj", LienTexte: "voir"}
+		ligneMaj = defMorceau{Titre: T("Mise à jour"), Texte: i18n.Tf(l, "%s en échec", premierTexte(maj.Cible, T("dernière version"))), Classe: "erreur", Lien: "#maj", LienTexte: T("voir")}
 	case maj.EnAttente():
-		ligneMaj = defMorceau{Titre: "Mise à jour", Texte: maj.Cible + " en attente", Classe: "attention"}
+		ligneMaj = defMorceau{Titre: T("Mise à jour"), Texte: i18n.Tf(l, "%s en attente", maj.Cible), Classe: "attention"}
 	}
 
 	if m.Type == "collecteur" {
-		b := &blocMirador{Collecteur: true, Fleche: "lit la liste des processus",
-			Premier: morceauMirador{Nom: "mirador-collector", Version: versionCourte(m.Version), Pastille: "sans root", Classe: "ok", Icone: "reseau", Teinte: "vert",
+		b := &blocMirador{Collecteur: true, Fleche: T("lit la liste des processus"),
+			Premier: morceauMirador{Nom: "mirador-collector", Version: versionCourte(m.Version), Pastille: T("sans root"), Classe: "ok", Icone: "reseau", Teinte: "vert",
 				Lignes: []defMorceau{
-					{Titre: "Utilisateur", Texte: "mirador-collector (pas root)"},
-					{Titre: "Réseau", Texte: "envoie au serveur ; écoute seulement sur le LAN"},
-					{Titre: "Dernier envoi", Texte: dernier},
+					{Titre: T("Utilisateur"), Texte: T("mirador-collector (pas root)")},
+					{Titre: T("Réseau"), Texte: T("envoie au serveur ; écoute seulement sur le LAN")},
+					{Titre: T("Dernier envoi"), Texte: dernier},
 					ligneMaj,
 				}},
-			Second: morceauMirador{Nom: "Compagnon des processus", Pastille: "sans root · sans réseau", Classe: "ok", Icone: "cpu", Teinte: "vert",
+			Second: morceauMirador{Nom: T("Compagnon des processus"), Pastille: T("sans root · sans réseau"), Classe: "ok", Icone: "cpu", Teinte: "vert",
 				Lignes: []defMorceau{
-					{Titre: "Utilisateur", Texte: "mirador-processus (pas root)"},
-					{Titre: "Rôle", Texte: "lit la liste des processus pour « En ce moment »"},
+					{Titre: T("Utilisateur"), Texte: T("mirador-processus (pas root)")},
+					{Titre: T("Rôle"), Texte: T("lit la liste des processus pour « En ce moment »")},
 				}},
-			Pourquoi: "Pas d'assistant root sur un collecteur : rien n'est lu en root sur cette machine (seul le réglage du ping se fait en root, au démarrage). Pas de SMART, de pare-feu ni de certificats protégés ici."}
+			Pourquoi: T("Pas d'assistant root sur un collecteur : rien n'est lu en root sur cette machine (seul le réglage du ping se fait en root, au démarrage). Pas de SMART, de pare-feu ni de certificats protégés ici.")}
 		inst := `instance="` + echapperPromQL(m.Nom) + `"`
 		v, ok := c.une(ctx, `max(last_over_time(mirador_collecteur_compagnon{`+inst+`}[10m]))`, t)
 		switch {
 		case !ok:
-			b.Second.Absent = "arrive avec le collecteur 0.6.13 (puis relancer une fois le script d'installation)"
+			b.Second.Absent = T("arrive avec le collecteur 0.6.13 (puis relancer une fois le script d'installation)")
 		case v == 0:
-			b.Second.Absent = "pas installé : relancer une fois le script d'installation du collecteur"
+			b.Second.Absent = T("pas installé : relancer une fois le script d'installation du collecteur")
 		default:
-			b.Second.Lignes = append(b.Second.Lignes, defMorceau{Titre: "État", Texte: "en marche", Classe: "ok"})
+			b.Second.Lignes = append(b.Second.Lignes, defMorceau{Titre: T("État"), Texte: T("en marche"), Classe: "ok"})
 		}
 		return b
 	}
 
-	b := &blocMirador{Fleche: "lit le résultat dans un fichier",
-		Premier: morceauMirador{Nom: "mirador-agent", Version: versionCourte(m.Version), Pastille: "sans root", Classe: "ok", Icone: "machines", Teinte: "vert",
+	b := &blocMirador{Fleche: T("lit le résultat dans un fichier"),
+		Premier: morceauMirador{Nom: "mirador-agent", Version: versionCourte(m.Version), Pastille: T("sans root"), Classe: "ok", Icone: "machines", Teinte: "vert",
 			Lignes: []defMorceau{
-				{Titre: "Utilisateur", Texte: "mirador-agent (pas root)"},
-				{Titre: "Réseau", Texte: "vers le serveur seulement, aucun port ouvert"},
-				{Titre: "Dernier envoi", Texte: dernier},
+				{Titre: T("Utilisateur"), Texte: T("mirador-agent (pas root)")},
+				{Titre: T("Réseau"), Texte: T("vers le serveur seulement, aucun port ouvert")},
+				{Titre: T("Dernier envoi"), Texte: dernier},
 				ligneMaj,
 			}},
-		Second: morceauMirador{Nom: "Assistant root", Pastille: "root · sans réseau", Classe: "attention", Icone: "bouclier", Teinte: "orange", Root: true},
-		Pourquoi: "Pourquoi deux morceaux : l'agent parle au serveur et se met à jour seul, il ne doit donc pas être root. " +
-			"Ce qui exige root (pare-feu, SMART, certificats protégés) est lu par l'assistant, qui n'a pas de réseau et ne lance que des commandes figées.",
+		Second: morceauMirador{Nom: T("Assistant root"), Pastille: T("root · sans réseau"), Classe: "attention", Icone: "bouclier", Teinte: "orange", Root: true},
+		Pourquoi: T("Pourquoi deux morceaux : l'agent parle au serveur et se met à jour seul, il ne doit donc pas être root. " +
+			"Ce qui exige root (pare-feu, SMART, certificats protégés) est lu par l'assistant, qui n'a pas de réseau et ne lance que des commandes figées."),
 		Actualiser: true}
 	// Agent dans un conteneur (LXC, Docker…) : le matériel vu là est celui de
 	// l'hôte, l'agent ne le lit pas (SPEC § 125).
@@ -180,45 +190,45 @@ func (c *Console) blocMiradorMachine(ctx context.Context, m flotte.InfoMachine, 
 				g = "LXC"
 			}
 		}
-		b.Premier.Lignes = append(b.Premier.Lignes, defMorceau{Titre: "Conteneur",
-			Texte: g + " : capteurs, ventilateurs, ZFS et RAID de l'hôte ignorés (surveillés par l'agent de l'hôte)"})
+		b.Premier.Lignes = append(b.Premier.Lignes, defMorceau{Titre: T("Conteneur"),
+			Texte: i18n.Tf(l, "%s : capteurs, ventilateurs, ZFS et RAID de l'hôte ignorés (surveillés par l'agent de l'hôte)", g)})
 	}
 	r, ok := c.racines(ctx, t)[m.Nom]
 	if !ok {
-		b.Second.Absent = "pas d'assistant root : rien n'est lu en root sur cette machine (pas de SMART, de pare-feu ni de certificats protégés)"
+		b.Second.Absent = T("pas d'assistant root : rien n'est lu en root sur cette machine (pas de SMART, de pare-feu ni de certificats protégés)")
 		return b
 	}
 	b.Second.Version = versionCourte(r.Version)
-	b.Second.Lignes = append(b.Second.Lignes, defMorceau{Titre: "Quand", Texte: "toutes les 15 min, quelques secondes, puis s'arrête"})
-	rel := defMorceau{Titre: "Dernier relevé", Texte: "il y a " + dureeLisible(r.Age)}
+	b.Second.Lignes = append(b.Second.Lignes, defMorceau{Titre: T("Quand"), Texte: T("toutes les 15 min, quelques secondes, puis s'arrête")})
+	rel := defMorceau{Titre: T("Dernier relevé"), Texte: il(r.Age)}
 	switch {
 	case r.Ancien():
-		rel.Classe, rel.Texte = "erreur", "il y a "+dureeLisible(r.Age)+" : l'assistant ne tourne plus (timer mirador-agent-root)"
+		rel.Classe, rel.Texte = "erreur", il(r.Age)+T(" : l'assistant ne tourne plus (timer mirador-agent-root)")
 	case r.Age < periodeRacine:
-		rel.Texte += " · prochain dans " + dureeLisible((periodeRacine - r.Age).Round(time.Minute))
+		rel.Texte += i18n.Tf(l, " · prochain dans %s", i18n.Valeur(l, dureeLisible((periodeRacine-r.Age).Round(time.Minute))))
 	}
 	b.Second.Lignes = append(b.Second.Lignes, rel)
-	lit := defMorceau{Titre: "Lit"}
+	lit := defMorceau{Titre: T("Lit")}
 	if r.PareFeu {
-		lit.Puces = append(lit.Puces, puceMorceau{"pare-feu", "ok"})
+		lit.Puces = append(lit.Puces, puceMorceau{T("pare-feu"), "ok"})
 	}
 	if r.Disques > 0 {
-		lit.Puces = append(lit.Puces, puceMorceau{"SMART · " + strconv.Itoa(r.Disques) + " " + accorder(r.Disques, "disque(s)"), "ok"})
+		lit.Puces = append(lit.Puces, puceMorceau{"SMART · " + strconv.Itoa(r.Disques) + " " + i18n.Pluriel(l, float64(r.Disques), T("disque(s)")), "ok"})
 	}
 	if r.Certificats > 0 {
-		lit.Puces = append(lit.Puces, puceMorceau{"certificats · " + strconv.Itoa(r.Certificats), "ok"})
+		lit.Puces = append(lit.Puces, puceMorceau{T("certificats") + " · " + strconv.Itoa(r.Certificats), "ok"})
 	}
 	if len(lit.Puces) == 0 {
-		lit.Texte = "rien pour l'instant"
+		lit.Texte = T("rien pour l'instant")
 	}
 	b.Second.Lignes = append(b.Second.Lignes, lit)
-	e := defMorceau{Titre: "Erreurs", Texte: "aucune"}
+	e := defMorceau{Titre: T("Erreurs"), Texte: T("aucune")}
 	if r.Erreurs > 0 {
-		e.Texte, e.Classe = strconv.Itoa(r.Erreurs)+" (voir son journal : journalctl -u mirador-agent-root)", "attention"
+		e.Texte, e.Classe = strconv.Itoa(r.Erreurs)+T(" (voir son journal : journalctl -u mirador-agent-root)"), "attention"
 	}
 	b.Second.Lignes = append(b.Second.Lignes, e)
 	if r.ConnuAJour && !r.AJour {
-		b.Second.Lignes = append(b.Second.Lignes, defMorceau{Titre: "Version", Texte: "à mettre à jour (se fait avec la prochaine mise à jour de l'agent)", Classe: "attention"})
+		b.Second.Lignes = append(b.Second.Lignes, defMorceau{Titre: T("Version"), Texte: T("à mettre à jour (se fait avec la prochaine mise à jour de l'agent)"), Classe: "attention"})
 	}
 	return b
 }
@@ -244,6 +254,12 @@ type ligneParMachine struct {
 
 // lignesParMachine : une ligne par machine avec agent, par nom.
 func lignesParMachine(avecAgent []flotte.InfoMachine, rs map[string]etatRacine, cible string, t time.Time) []ligneParMachine {
+	return lignesParMachineL(avecAgent, rs, cible, t, i18n.FR)
+}
+
+// lignesParMachineL : les lignes dans la langue lg (SPEC § 159).
+func lignesParMachineL(avecAgent []flotte.InfoMachine, rs map[string]etatRacine, cible string, t time.Time, lg i18n.Langue) []ligneParMachine {
+	T := func(s string) string { return i18n.T(lg, s) }
 	var out []ligneParMachine
 	for _, m := range avecAgent {
 		l := ligneParMachine{Machine: m.Nom, Agent: versionCourte(m.Version), ClasseAgent: "ok"}
@@ -253,32 +269,35 @@ func lignesParMachine(avecAgent []flotte.InfoMachine, rs map[string]etatRacine, 
 		}
 		switch etatMaj(m, cm) {
 		case majEchec:
-			l.Agent, l.ClasseAgent = l.Agent+" · échec", "erreur"
+			l.Agent, l.ClasseAgent = l.Agent+" · "+T("échec"), "erreur"
 		case majAJour:
 		default:
 			l.ClasseAgent = "attention"
 		}
 		if t.Sub(time.Unix(m.VuLe, 0)) > delaiMuette {
-			l.Agent, l.ClasseAgent = "muette", ""
+			l.Agent, l.ClasseAgent = T("muette"), ""
 		}
 		r, ok := rs[m.Nom]
 		switch {
 		case !ok:
-			l.Releve = "non installé : rien à lire en root sur cette machine"
+			l.Releve = T("non installé : rien à lire en root sur cette machine")
 		default:
-			l.Racine, l.ClasseRacine = premierTexte(versionCourte(r.Version), "présent"), "ok"
+			l.Racine, l.ClasseRacine = premierTexte(versionCourte(r.Version), T("présent")), "ok"
 			if r.ConnuAJour && !r.AJour {
 				l.ClasseRacine = "attention"
 			}
-			l.Releve = "il y a " + dureeLisible(r.Age)
+			l.Releve = i18n.Valeur(lg, "il y a "+dureeLisible(r.Age))
 			if lit := r.Lit(); len(lit) > 0 {
+				for i := range lit {
+					lit[i] = T(lit[i])
+				}
 				l.Releve += " · " + joindreVirgules(lit)
 			}
 			switch {
 			case r.Ancien():
-				l.Releve, l.ClasseReleve = "pas de relevé depuis "+dureeLisible(r.Age), "erreur"
+				l.Releve, l.ClasseReleve = i18n.Tf(lg, "pas de relevé depuis %s", i18n.Valeur(lg, dureeLisible(r.Age))), "erreur"
 			case r.Erreurs > 0:
-				l.Releve += " · " + strconv.Itoa(r.Erreurs) + " " + accorder(r.Erreurs, "erreur(s)")
+				l.Releve += " · " + strconv.Itoa(r.Erreurs) + " " + i18n.Pluriel(lg, float64(r.Erreurs), T("erreur(s)"))
 				l.ClasseReleve = "attention"
 			}
 		}

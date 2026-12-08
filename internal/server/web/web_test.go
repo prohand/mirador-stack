@@ -111,7 +111,7 @@ func TestSeulementProxy(t *testing.T) {
 		{"[::ffff:172.30.0.9]:1", http.StatusForbidden},
 	}
 	for _, c := range cas {
-		r := httptest.NewRequest(http.MethodGet, "/connexion", nil)
+		r := httptest.NewRequest(http.MethodGet, "/login", nil)
 		r.RemoteAddr = c.remote
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)

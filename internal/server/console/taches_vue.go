@@ -4,9 +4,9 @@ package console
 
 import (
 	"sort"
-	"strconv"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/taches"
 )
 
@@ -24,6 +24,11 @@ type caseFriseTache struct {
 
 // friseTache : exécutions de la plus ancienne à la plus récente.
 func friseTache(hist []taches.Execution) []caseFriseTache {
+	return friseTacheL(i18n.FR, hist)
+}
+
+// friseTacheL : friseTache dans une langue (textes du survol).
+func friseTacheL(l i18n.Langue, hist []taches.Execution) []caseFriseTache {
 	n := min(caseFrise, len(hist))
 	out := make([]caseFriseTache, 0, n)
 	loc := fuseau.Load()
@@ -31,15 +36,15 @@ func friseTache(hist []taches.Execution) []caseFriseTache {
 		e := hist[i]
 		c := caseFriseTache{Classe: "ok", Titre: e.Fin.In(loc).Format("02/01 15:04") + " · OK"}
 		if e.Code != 0 {
-			c.Classe, c.Titre = "er", e.Fin.In(loc).Format("02/01 15:04")+" · échec (code "+strconv.Itoa(e.Code)+")"
+			c.Classe, c.Titre = "er", e.Fin.In(loc).Format("02/01 15:04")+" · "+i18n.Tf(l, "échec (code %d)", e.Code)
 		} else if h := taches.DureeHabituelle(hist[i:], e.Fin); h > 0 && e.Duree() > 3*h && e.Duree()-h >= 5*time.Minute {
 			c.Classe = "at"
 		}
 		if d := e.Duree(); d > 0 {
-			c.Titre += " · " + taches.DureeTexte(d)
+			c.Titre += " · " + i18n.Valeur(l, taches.DureeTexte(d))
 		}
 		if e.Octets > 0 {
-			c.Titre += " · " + taches.TailleTexte(e.Octets)
+			c.Titre += " · " + i18n.Valeur(l, taches.TailleTexte(e.Octets))
 		}
 		out = append(out, c)
 	}

@@ -1,7 +1,7 @@
 {{define "contenu"}}
-<h1>Modifications des règles</h1>
+<h1>{{t "Modifications des règles"}}</h1>
 {{template "onglets-regles" "historique"}}
-{{if .D}}<div class="defile"><table><thead><tr><th>Quand</th><th>Qui</th><th>Action</th><th>Règle</th><th>Avant → après</th></tr></thead><tbody>
-{{range .D}}<tr><td>{{dateS .Le}}</td><td>{{.Qui}}</td><td>{{motTechnique .Action}}</td><td title="Règle {{.Objet}}">{{nomAlerte .Objet}}</td><td><details><summary>Voir</summary><p><small>Avant</small></p><pre>{{.Avant}}</pre><p><small>Après</small></p><pre>{{.Apres}}</pre></details></td></tr>{{end}}
-</tbody></table></div>{{else}}{{template "vide" "Aucune modification."}}{{end}}
+{{if .D}}<div class="defile"><table><thead><tr><th>{{t "Quand"}}</th><th>{{t "Qui"}}</th><th>{{t "Action"}}</th><th>{{t "Règle"}}</th><th>{{t "Avant → après"}}</th></tr></thead><tbody>
+{{range .D}}{{$tr := tf "Règle %s" .Objet}}<tr><td>{{dateS .Le}}</td><td>{{.Qui}}</td><td>{{t (motTechnique .Action)}}</td><td title="{{$tr}}">{{t (nomAlerte .Objet)}}</td><td><details><summary>{{t "Voir"}}</summary><p><small>{{t "Avant"}}</small></p><pre>{{.Avant}}</pre><p><small>{{t "Après"}}</small></p><pre>{{.Apres}}</pre></details></td></tr>{{end}}
+</tbody></table></div>{{else}}{{template "vide" (t "Aucune modification.")}}{{end}}
 {{end}}

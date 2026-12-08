@@ -29,20 +29,20 @@ func TestFluxDirect(t *testing.T) {
 	var id int64
 	_ = b.c.db.QueryRow(`SELECT id FROM machines WHERE nom = 'web1'`).Scan(&id)
 	// Sans session : refusé.
-	if code, _, _ := b.get(b.client(), "/machines/web1/direct"); code == http.StatusOK {
+	if code, _, _ := b.get(b.client(), "/machines/web1/live"); code == http.StatusOK {
 		t.Fatal("flux sans connexion")
 	}
 	c, _ := b.premierAdmin("admin", "une longue phrase de passe")
-	if _, corps, _ := b.get(c, "/machines/web1"); !strings.Contains(corps, `data-direct="/machines/web1/direct"`) {
+	if _, corps, _ := b.get(c, "/machines/web1"); !strings.Contains(corps, `data-direct="/machines/web1/live"`) {
 		t.Error("bloc « En direct » absent")
 	}
 	if _, corps, _ := b.get(c, "/machines/vieux"); !strings.Contains(corps, "agent trop ancien pour le direct") {
 		t.Error("agent trop ancien : message absent")
 	}
-	if code, _, _ := b.get(c, "/machines/vieux/direct"); code != http.StatusConflict {
+	if code, _, _ := b.get(c, "/machines/vieux/live"); code != http.StatusConflict {
 		t.Errorf("flux d'un agent trop ancien : %d", code)
 	}
-	resp, err := c.Get(b.srv.URL + "/machines/web1/direct")
+	resp, err := c.Get(b.srv.URL + "/machines/web1/live")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestDirectCollecteur(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _ := b.premierAdmin("admin", "une longue phrase de passe")
-	if _, corps, _ := b.get(c, "/machines/col-neuf"); !strings.Contains(corps, `data-direct="/machines/col-neuf/direct"`) {
+	if _, corps, _ := b.get(c, "/machines/col-neuf"); !strings.Contains(corps, `data-direct="/machines/col-neuf/live"`) {
 		t.Error("collecteur récent : bloc « En direct » absent")
 	}
 	if _, corps, _ := b.get(c, "/machines/col-vieux"); strings.Contains(corps, "data-direct=") || strings.Contains(corps, "trop ancien pour le direct") {

@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"net/url"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/servicesmetier"
 	essais "mirador-stack/internal/sondes"
@@ -118,7 +118,7 @@ func (c *Console) historiqueApplications(ctx context.Context, debut, t time.Time
 }
 
 // friseApp : un jour par barre (fuseau de l'interface), le plus grave du jour.
-func friseApp(iv []intervalleEtat, t time.Time) []jourApp {
+func friseApp(l i18n.Langue, iv []intervalleEtat, t time.Time) []jourApp {
 	loc := fuseau.Load()
 	j0 := t.In(loc).AddDate(0, 0, -(joursFriseApp - 1))
 	j0 = time.Date(j0.Year(), j0.Month(), j0.Day(), 0, 0, 0, 0, loc)
@@ -144,11 +144,11 @@ func friseApp(iv []intervalleEtat, t time.Time) []jourApp {
 		titre := j.Format("02/01")
 		switch classe {
 		case "pan":
-			titre += " : en panne " + dureeArret(dureeDans(reunir(pannes), j.Unix(), jf.Unix()))
+			titre += i18n.Tf(l, " : en panne %s", i18n.Valeur(l, dureeArret(dureeDans(reunir(pannes), j.Unix(), jf.Unix()))))
 		case "deg":
-			titre += " : dégradée"
+			titre += i18n.T(l, " : dégradée")
 		default:
-			titre += " : OK"
+			titre += i18n.T(l, " : OK")
 		}
 		out = append(out, jourApp{classe, titre})
 	}
@@ -156,7 +156,7 @@ func friseApp(iv []intervalleEtat, t time.Time) []jourApp {
 }
 
 // depuisApp : depuis quand l'application est dans son état.
-func depuisApp(e servicesmetier.EtatService, iv []intervalleEtat, t time.Time) string {
+func depuisApp(l i18n.Langue, e servicesmetier.EtatService, iv []intervalleEtat, t time.Time) string {
 	if e.Etat != servicesmetier.OK {
 		var debut int64
 		for _, x := range iv {
@@ -165,29 +165,29 @@ func depuisApp(e servicesmetier.EtatService, iv []intervalleEtat, t time.Time) s
 			}
 		}
 		if debut == 0 {
-			return "depuis peu"
+			return i18n.T(l, "depuis peu")
 		}
-		return "depuis " + dureeLisible(t.Sub(time.Unix(debut, 0)))
+		return i18n.Tf(l, "depuis %s", i18n.Valeur(l, dureeLisible(t.Sub(time.Unix(debut, 0)))))
 	}
 	var fin int64
 	for _, x := range iv {
 		fin = max(fin, x.f)
 	}
 	if fin == 0 {
-		return "aucun problème en " + strconv.Itoa(joursFriseApp) + " j"
+		return i18n.Tf(l, "aucun problème en %d j", joursFriseApp)
 	}
-	return "OK depuis " + dureeLisible(t.Sub(time.Unix(fin, 0)))
+	return i18n.Tf(l, "OK depuis %s", i18n.Valeur(l, dureeLisible(t.Sub(time.Unix(fin, 0)))))
 }
 
 // causeApp : le premier élément en difficulté (clé d'abord).
-func causeApp(e servicesmetier.EtatService) string {
+func causeApp(l i18n.Langue, e servicesmetier.EtatService) string {
 	if e.Etat == servicesmetier.OK {
 		return ""
 	}
 	for _, cle := range []bool{true, false} {
 		for _, x := range e.Composants {
 			if x.Cle == cle && (x.Classe == "erreur" || x.Classe == "attention") {
-				return libelleSorte(x.Sorte) + x.Nom + " : " + x.Texte
+				return i18n.T(l, libelleSorte(x.Sorte)) + x.Nom + i18n.T(l, " : ") + i18n.Message(l, x.Texte)
 			}
 		}
 	}
@@ -205,10 +205,11 @@ func libelleSorte(s string) string {
 }
 
 // elementsApp : lien, icône et détail de chaque élément.
-func elementsApp(e servicesmetier.EtatService, machines map[string]flotte.InfoMachine, sondes map[string]essais.Sonde) []elementApp {
+func elementsApp(l i18n.Langue, e servicesmetier.EtatService, machines map[string]flotte.InfoMachine, sondes map[string]essais.Sonde) []elementApp {
 	out := make([]elementApp, 0, len(e.Composants))
 	for _, x := range e.Composants {
 		el := elementApp{EtatComposant: x}
+		el.Texte = i18n.Message(l, x.Texte) // « Lente · 41 ms », « 2 alerte(s)… »
 		switch x.Sorte {
 		case servicesmetier.Machine:
 			el.Icone, el.Lien = "ecran", "/machines/"+url.PathEscape(x.Nom)
@@ -218,11 +219,11 @@ func elementsApp(e servicesmetier.EtatService, machines map[string]flotte.InfoMa
 		case servicesmetier.Conteneur:
 			el.Icone = "conteneur"
 			if hote, nom, ok := strings.Cut(x.Nom, "/"); ok {
-				el.Lien = "/conteneurs/" + url.PathEscape(hote) + "/" + url.PathEscape(nom)
-				el.Detail = "sur " + hote
+				el.Lien = "/containers/" + url.PathEscape(hote) + "/" + url.PathEscape(nom)
+				el.Detail = i18n.Tf(l, "sur %s", hote)
 			}
 		case servicesmetier.Sonde:
-			el.Icone, el.Lien = "globe", "/sondes/"+url.PathEscape(x.Nom)
+			el.Icone, el.Lien = "globe", "/probes/"+url.PathEscape(x.Nom)
 			if s, ok := sondes[x.Nom]; ok {
 				el.Detail = s.Cible
 			}
@@ -232,8 +233,14 @@ func elementsApp(e servicesmetier.EtatService, machines map[string]flotte.InfoMa
 	return out
 }
 
-// infosApps : informations de la page et de la fiche, pour chaque état.
+// infosApps : informations de la page et de la fiche, pour chaque état
+// (textes en français ; infosAppsL pour une autre langue).
 func (c *Console) infosApps(ctx context.Context, etats []servicesmetier.EtatService, t time.Time) map[string]infoApp {
+	return c.infosAppsL(ctx, i18n.FR, etats, t)
+}
+
+// infosAppsL : comme infosApps, textes dans la langue l.
+func (c *Console) infosAppsL(ctx context.Context, l i18n.Langue, etats []servicesmetier.EtatService, t time.Time) map[string]infoApp {
 	hist := c.historiqueApplications(ctx, t.AddDate(0, 0, -joursFriseApp), t)
 	machines := map[string]flotte.InfoMachine{}
 	if ms, err := c.machines(ctx); err == nil {
@@ -253,8 +260,8 @@ func (c *Console) infosApps(ctx context.Context, etats []servicesmetier.EtatServ
 	}
 	out := map[string]infoApp{}
 	for _, e := range etats {
-		out[e.Nom] = infoApp{Depuis: depuisApp(e, hist[e.Nom], t), Cause: causeApp(e), Frise: friseApp(hist[e.Nom], t),
-			Elements: elementsApp(e, machines, sondes), Statut: statut[e.Nom]}
+		out[e.Nom] = infoApp{Depuis: depuisApp(l, e, hist[e.Nom], t), Cause: causeApp(l, e), Frise: friseApp(l, hist[e.Nom], t),
+			Elements: elementsApp(l, e, machines, sondes), Statut: statut[e.Nom]}
 	}
 	return out
 }
@@ -346,14 +353,14 @@ func (c *Console) editeurDe(ctx context.Context, q *req, svcs []servicesmetier.S
 	for _, s := range sondes {
 		d := s.Cible
 		if s.Machine != "" {
-			d += " · machine liée " + s.Machine
+			d += q.Tf(" · machine liée %s", s.Machine)
 		}
 		ajouter(candidat{Sorte: servicesmetier.Sonde, Nom: s.Nom, Detail: d, Hote: s.Machine})
 	}
 	for _, k := range cts {
-		d := "sur " + k.Machine
+		d := q.Tf("sur %s", k.Machine)
 		if k.Projet != "" {
-			d += " · projet " + k.Projet
+			d += q.Tf(" · projet %s", k.Projet)
 		}
 		ajouter(candidat{Sorte: servicesmetier.Conteneur, Nom: k.Machine + "/" + k.Nom, Detail: d, Projet: k.Projet, Hote: k.Machine})
 	}
@@ -365,7 +372,7 @@ func (c *Console) editeurDe(ctx context.Context, q *req, svcs []servicesmetier.S
 		}
 	}
 	choisir := func(sorte, nom string, cle bool) {
-		i := ajouter(candidat{Sorte: sorte, Nom: nom, Detail: "plus vu"})
+		i := ajouter(candidat{Sorte: sorte, Nom: nom, Detail: q.T("plus vu")})
 		ed.Candidats[i].Choisi = true
 		ed.Candidats[i].Cle = ed.Candidats[i].Cle || cle
 	}

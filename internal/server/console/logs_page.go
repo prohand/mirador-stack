@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/journaux"
 )
@@ -326,7 +327,7 @@ var raccourcisFixes = []raccourciLogs{
 	{Nom: "Erreurs système (24 h)", Lien: "/logs?level=err%2B&periode=24h"},
 	{Nom: "« error » dans Docker (24 h)", Lien: "/logs?job=docker&q=error&periode=24h"},
 	{Nom: "Manque de mémoire (7 j)", Lien: "/logs?q=%22out+of+memory%22&periode=7d"},
-	{Nom: "Flux bloqués", Lien: "/flux-bloques"},
+	{Nom: "Flux bloqués", Lien: "/blocked-flows"},
 }
 
 // lienLogsAvec : adresse de la page avec la recherche actuelle modifiée.
@@ -356,7 +357,7 @@ func titreChamp(nom string) string {
 }
 
 // presenter : lignes affichées (séparateur par jour, détail, surlignage).
-func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t time.Time) []ligneVue {
+func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t time.Time, lg i18n.Langue) []ligneVue {
 	loc := fuseau.Load()
 	mots := motsDe(f.Mots)
 	var out []ligneVue
@@ -373,7 +374,7 @@ func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t
 		tl := time.UnixMilli(l.T).In(loc)
 		x := ligneVue{T: l.T, Heure: tl.Format("15:04:05"), Host: l.Champs["host"], Job: l.Champs["job"], Niveau: l.Champs["level"],
 			Origine: o, Classe: classeNiveau(l.Champs["level"]), Segments: colorer(surligner(l.Msg, mots, f.Contient)), Repetitions: 1}
-		if j := libelleJour(tl, t); j != jourPrec {
+		if j := libelleJourL(lg, tl, t); j != jourPrec {
 			x.Jour, jourPrec = j, j
 		}
 		noms := make([]string, 0, len(l.Champs))
@@ -476,6 +477,55 @@ func pastilles(v url.Values, f filtresLogs) []pastilleFiltre {
 	return out
 }
 
+// traduirePastilles : titres des filtres actifs dans la langue de la page
+// (les valeurs tapées ou lues dans les logs ne changent pas).
+func traduirePastilles(l i18n.Langue, ps []pastilleFiltre) {
+	if l == i18n.FR {
+		return
+	}
+	for i := range ps {
+		p := &ps[i]
+		if nom, ok := strings.CutPrefix(p.Titre, "sans "); ok && p.Exclu {
+			p.Titre = i18n.T(l, "sans") + " " + i18n.T(l, nom)
+		} else {
+			p.Titre = i18n.T(l, p.Titre)
+		}
+		for _, t := range titresNiveauGrave {
+			if p.Valeur == t {
+				p.Valeur = i18n.T(l, t)
+			}
+		}
+	}
+}
+
+// jourL : séparateur de jour (« Aujourd'hui · lundi 08/12 ») dans une langue.
+func jourL(l i18n.Langue, s string) string {
+	if l == i18n.FR || s == "" {
+		return s
+	}
+	for _, p := range []string{"Aujourd'hui", "Hier"} {
+		if r, ok := strings.CutPrefix(s, p+" · "); ok {
+			return i18n.T(l, p) + " · " + jourL(l, r)
+		}
+	}
+	nom, reste, _ := strings.Cut(s, " ")
+	return i18n.T(l, nom) + " " + reste
+}
+
+// traduireLignesLogs : séparateurs de jour et noms des champs du détail.
+// Le contenu des lignes (message, valeurs) n'est jamais traduit.
+func traduireLignesLogs(l i18n.Langue, ls []ligneVue) {
+	if l == i18n.FR {
+		return
+	}
+	for i := range ls {
+		ls[i].Jour = jourL(l, ls[i].Jour)
+		for k := range ls[i].Champs {
+			ls[i].Champs[k].Titre = i18n.T(l, ls[i].Champs[k].Titre)
+		}
+	}
+}
+
 func (c *Console) pageLogs(q *req) {
 	ctx := q.r.Context()
 	v := q.r.URL.Query()
@@ -503,7 +553,7 @@ func (c *Console) pageLogs(q *req) {
 	choix := c.choixLogs(ctx, machines)
 	for _, ch := range champsLogs {
 		x := strings.TrimSpace(v.Get(ch.Nom))
-		cl := champLog{Nom: ch.Nom, Titre: ch.Titre, Valeur: x, Choix: avecValeur(choix[ch.Nom], x)}
+		cl := champLog{Nom: ch.Nom, Titre: q.T(ch.Titre), Valeur: x, Choix: avecValeur(choix[ch.Nom], x)}
 		if ch.Nom == "level" {
 			cl.Choix = choix["level"]
 		}
@@ -520,10 +570,14 @@ func (c *Console) pageLogs(q *req) {
 		}
 	}
 	d.Pastilles = pastilles(v, f)
+	traduirePastilles(q.l, d.Pastilles)
 	if len(d.Pastilles) > 0 {
 		d.LienEffacer = "/logs?periode=" + url.QueryEscape(f.Periode)
 	}
-	d.Raccourcis = append(d.Raccourcis, raccourcisFixes...)
+	for _, r := range raccourcisFixes {
+		r.Nom = q.T(r.Nom)
+		d.Raccourcis = append(d.Raccourcis, r)
+	}
 	if perso, e := c.recherchesLogs(ctx, q.u.ID); e == nil {
 		d.Raccourcis = append(d.Raccourcis, perso...)
 	}
@@ -540,13 +594,14 @@ func (c *Console) pageLogs(q *req) {
 		titre, valeur string
 	}{{"Tout", ""}, {"Avertissements et erreurs", "warning+"}, {"Erreurs", "err+"}} {
 		val := x.valeur
-		fn := filtreNiveau{Titre: x.titre, Actif: niv == val, N: -1,
+		fn := filtreNiveau{Titre: q.T(x.titre), Actif: niv == val, N: -1,
 			Lien: lienLogsAvec(v, func(w url.Values) { w.Set("level", val); w.Del("motif") })}
 		d.FiltresNiveau = append(d.FiltresNiveau, fn)
 	}
 	d.LienGroupes = lienLogsAvec(v, func(w url.Values) { w.Set("vue", "groupes"); w.Del("motif") })
 	for _, t := range []triGroupes{{Code: "frequents", Titre: "Plus fréquents"}, {Code: "nouveaux", Titre: "Nouveaux d'abord"}, {Code: "rares", Titre: "Rares d'abord"}, {Code: "erreurs", Titre: "Erreurs d'abord"}} {
 		tri := t.Code
+		t.Titre = q.T(t.Titre)
 		t.Lien = lienLogsAvec(v, func(w url.Values) { w.Set("vue", "groupes"); w.Set("tri", tri) })
 		t.Actif = d.Tri == t.Code || (d.Tri == "" && t.Code == "frequents")
 		d.Tris = append(d.Tris, t)
@@ -578,6 +633,7 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 	if d.Duree >= time.Second {
 		d.DureeTexte = strings.Replace(strconv.FormatFloat(d.Duree.Seconds(), 'f', 1, 64), ".", ",", 1) + " s"
 	}
+	d.DureeTexte = q.V(d.DureeTexte)
 	if err != nil {
 		return err
 	}
@@ -605,16 +661,17 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 			d.FiltresNiveau[2].N = d.NbTrouvees
 		}
 	}
-	d.Histo = calculerHistogramme(ls, r.Debut, r.Fin, fuseau.Load())
+	d.Histo = calculerHistogrammeL(q.l, ls, r.Debut, r.Fin, fuseau.Load())
 	if d.Vue == "groupes" {
-		d.Groupes = regrouper(ls, d.Tri, r.Debut, r.Fin, c.opt.Motifs, q.t)
+		d.Groupes = regrouperL(q.l, ls, d.Tri, r.Debut, r.Fin, c.opt.Motifs, q.t)
 		d.Apprentissage = c.opt.Motifs != nil && c.opt.Motifs.Apprentissage(q.t)
 	}
 	affichees := ls
 	if len(affichees) > d.Limite {
 		affichees = affichees[:d.Limite]
 	}
-	d.Lignes = presenter(affichees, v, f, d.Replier, q.t)
+	d.Lignes = presenter(affichees, v, f, d.Replier, q.t, q.l)
+	traduireLignesLogs(q.l, d.Lignes)
 	replierSemblables(d.Lignes)
 	if len(affichees) > 0 && (len(ls) > len(affichees) || res.Tronque) {
 		plusAncienne := affichees[len(affichees)-1].T
@@ -685,7 +742,8 @@ func (c *Console) autour(q *req, v url.Values, a string) (*vueAutour, error) {
 		return "/logs?" + w.Encode()
 	}
 	vue.LienPlusAvant, vue.LienPlusApres = plus(nAvant+20, nApres), plus(nAvant, nApres+20)
-	vue.Lignes = presenter(ls[debut:fin], url.Values{"host": {h}, "periode": {"24h"}}, filtresLogs{}, false, q.t)
+	vue.Lignes = presenter(ls[debut:fin], url.Values{"host": {h}, "periode": {"24h"}}, filtresLogs{}, false, q.t, q.l)
+	traduireLignesLogs(q.l, vue.Lignes)
 	for k := range vue.Lignes {
 		vue.Lignes[k].Cible = vue.Lignes[k].T == t
 	}

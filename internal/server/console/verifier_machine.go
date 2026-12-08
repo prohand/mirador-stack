@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/flotte"
 )
@@ -37,12 +38,18 @@ func (v *vueVerif) EnAttente() bool { return v != nil && v.Etat == "attente" }
 // verifMachine : nil pour une machine sans agent (envoi direct, équipement)
 // ou un collecteur.
 func (c *Console) verifMachine(m flotte.InfoMachine, t time.Time) *vueVerif {
+	return c.verifMachineL(m, t, i18n.FR)
+}
+
+// verifMachineL : Pourquoi dans la langue l (SPEC § 159) ; Il reste en
+// français (valeur, traduite par les résultats ci-dessous).
+func (c *Console) verifMachineL(m flotte.InfoMachine, t time.Time, l i18n.Langue) *vueVerif {
 	if m.Version == "" || m.Type == "collecteur" {
 		return nil
 	}
 	v := &vueVerif{Machine: m.Nom, Possible: flotte.ACapacite(m.Capacites, protocole.CapaciteVerifier)}
 	if !v.Possible {
-		v.Pourquoi = "agent à mettre à jour (0.6.19 ou plus)"
+		v.Pourquoi = i18n.T(l, "agent à mettre à jour (0.6.19 ou plus)")
 	}
 	d := flotte.VerificationDe(m.ID)
 	if d.IsZero() || t.Sub(d) > 10*time.Minute || t.Before(d) {
@@ -77,42 +84,55 @@ type resultatVerification struct {
 // resultatServices : résultat pour le bloc Services (services encore en
 // échec après le relevé).
 func resultatServices(v *vueVerif, echecs []string) *resultatVerification {
+	return resultatServicesL(i18n.FR, v, echecs)
+}
+
+// resultatServicesL : resultatServices dans la langue l (SPEC § 159).
+func resultatServicesL(l i18n.Langue, v *vueVerif, echecs []string) *resultatVerification {
 	if v == nil || v.Etat == "" {
 		return nil
 	}
+	il := i18n.Valeur(l, v.Il) // « il y a 12 s » → « 12 s ago »
 	switch v.Etat {
 	case "attente":
-		return &resultatVerification{Classe: "info", Titre: "Vérification demandée " + v.Il,
-			Texte: "l'agent relit ses services ; la page se met à jour seule", Recharger: true}
+		return &resultatVerification{Classe: "info", Titre: i18n.Tf(l, "Vérification demandée %s", il),
+			Texte: i18n.T(l, "l'agent relit ses services ; la page se met à jour seule"), Recharger: true}
 	case "sans-reponse":
-		return &resultatVerification{Classe: "attention", Titre: "Pas de réponse de l'agent (" + v.Il + ")",
-			Texte: "il se vérifiera à son rythme habituel (1 min)"}
+		return &resultatVerification{Classe: "attention", Titre: i18n.Tf(l, "Pas de réponse de l'agent (%s)", il),
+			Texte: i18n.T(l, "il se vérifiera à son rythme habituel (1 min)")}
 	}
 	if len(echecs) == 0 {
-		return &resultatVerification{Classe: "ok", Titre: "Vérifié " + v.Il + " : plus aucun service en échec",
-			Texte: "relevé reçu à " + v.Recu}
+		return &resultatVerification{Classe: "ok", Titre: i18n.Tf(l, "Vérifié %s : plus aucun service en échec", il),
+			Texte: i18n.Tf(l, "relevé reçu à %s", v.Recu)}
 	}
-	return &resultatVerification{Classe: "attention", Titre: "Vérifié " + v.Il + " : " + strings.Join(echecs, ", ") + " toujours en échec",
-		Texte: "relevé reçu à " + v.Recu + " · voir ses logs pour la cause"}
+	return &resultatVerification{Classe: "attention", Titre: i18n.Tf(l, "Vérifié %s : %s toujours en échec", il, strings.Join(echecs, ", ")),
+		Texte: i18n.Tf(l, "relevé reçu à %s · voir ses logs pour la cause", v.Recu)}
 }
 
 // resultatAlerte : résultat pour la page d'une alerte (fermée ou non).
 func resultatAlerte(v *vueVerif, enCours bool, quoi string) *resultatVerification {
+	return resultatAlerteL(i18n.FR, v, enCours, quoi)
+}
+
+// resultatAlerteL : resultatAlerte dans la langue l (SPEC § 159) ; quoi
+// (résumé de l'alerte) est traduit s'il est au catalogue.
+func resultatAlerteL(l i18n.Langue, v *vueVerif, enCours bool, quoi string) *resultatVerification {
 	if v == nil || v.Etat == "" {
 		return nil
 	}
+	il := i18n.Valeur(l, v.Il)
 	switch v.Etat {
 	case "attente":
-		return &resultatVerification{Classe: "info", Titre: "Vérification demandée " + v.Il,
-			Texte: "l'agent de " + v.Machine + " fait un relevé ; la page se met à jour seule", Recharger: true}
+		return &resultatVerification{Classe: "info", Titre: i18n.Tf(l, "Vérification demandée %s", il),
+			Texte: i18n.Tf(l, "l'agent de %s fait un relevé ; la page se met à jour seule", v.Machine), Recharger: true}
 	case "sans-reponse":
-		return &resultatVerification{Classe: "attention", Titre: "Pas de réponse de l'agent (" + v.Il + ")",
-			Texte: "il se vérifiera à son rythme habituel (1 min)"}
+		return &resultatVerification{Classe: "attention", Titre: i18n.Tf(l, "Pas de réponse de l'agent (%s)", il),
+			Texte: i18n.T(l, "il se vérifiera à son rythme habituel (1 min)")}
 	}
 	if !enCours {
-		return &resultatVerification{Classe: "ok", Titre: "Réparé : alerte fermée",
-			Texte: "relevé de " + v.Machine + " reçu à " + v.Recu}
+		return &resultatVerification{Classe: "ok", Titre: i18n.T(l, "Réparé : alerte fermée"),
+			Texte: i18n.Tf(l, "relevé de %s reçu à %s", v.Machine, v.Recu)}
 	}
-	return &resultatVerification{Classe: "attention", Titre: "Toujours en cours : " + quoi,
-		Texte: "relevé de " + v.Machine + " reçu à " + v.Recu + " · l'alerte se fermera seule une fois réparé"}
+	return &resultatVerification{Classe: "attention", Titre: i18n.Tf(l, "Toujours en cours : %s", i18n.Message(l, quoi)),
+		Texte: i18n.Tf(l, "relevé de %s reçu à %s · l'alerte se fermera seule une fois réparé", v.Machine, v.Recu)}
 }

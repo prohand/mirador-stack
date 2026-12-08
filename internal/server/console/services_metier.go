@@ -4,6 +4,9 @@ package console
 
 import (
 	"errors"
+	"fmt"
+	"html/template"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/server/alertes"
@@ -31,7 +34,10 @@ type donneesServices struct {
 	DispoMoyenne                   string
 	NomsPanne, NomsDegrade, NomsOK string
 	Propositions                   []proposition
-	Editeur                        editeurApp
+	// TextePropositions : « 1 application proposée d'après Docker Compose »,
+	// apostrophe gardée telle quelle (même rendu qu'avant la traduction).
+	TextePropositions template.HTML
+	Editeur           editeurApp
 }
 
 func (c *Console) pageServices(q *req) {
@@ -59,13 +65,13 @@ func (c *Console) pageServices(q *req) {
 		toutes, _ = servicesmetier.Lire(ctx, c.db)
 	}
 	etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, svcs, q.t)
-	infos := c.infosApps(ctx, etats, q.t)
+	infos := c.infosAppsL(ctx, q.l, etats, q.t)
 	debut := q.t.Add(-30 * 24 * time.Hour)
 	pannes := c.pannes(ctx, r.ReglesPanne, debut, q.t)
 	maint := c.maintenancesMachines(ctx, debut, q.t)
 	var d donneesServices
 	if nom := q.r.URL.Query().Get("nom"); nom != "" {
-		d.FiltreSur = filtreSur{"l'application « " + nom + " »", "/applications"}
+		d.FiltreSur = filtreSur{q.Tf("l'application « %s »", nom), "/applications"}
 	}
 	var somme float64
 	var panne, degrade, ok []string
@@ -84,7 +90,7 @@ func (c *Console) pageServices(q *req) {
 		}
 		total := q.t.Unix() - debut.Unix()
 		dispo := 100 * (1 - float64(dureeDans(reunir(iv), debut.Unix(), q.t.Unix()))/float64(total))
-		d.Cartes = append(d.Cartes, carteService{EtatService: e, infoApp: infos[e.Nom], Dispo: pct(dispo) + " %"})
+		d.Cartes = append(d.Cartes, carteService{EtatService: e, infoApp: infos[e.Nom], Dispo: q.V(pct(dispo) + " %")})
 		somme += dispo
 		switch e.Etat {
 		case servicesmetier.Panne:
@@ -99,12 +105,13 @@ func (c *Console) pageServices(q *req) {
 		}
 	}
 	if len(etats) > 0 {
-		d.DispoMoyenne = pct(somme/float64(len(etats))) + " %"
+		d.DispoMoyenne = q.V(pct(somme/float64(len(etats))) + " %")
 	}
 	d.NomsPanne, d.NomsDegrade, d.NomsOK = resumeNoms(panne), resumeNoms(degrade), resumeNoms(ok)
 	cts := c.conteneursConnus(ctx, q.t)
 	if q.r.URL.Query().Get("nom") == "" {
 		d.Propositions = propositionsCompose(cts, toutes)
+		d.TextePropositions = texteSansEchapperApostrophe(accorderTexteL(q.l, q.Tf("%d application(s) proposée(s) d'après Docker Compose", len(d.Propositions))))
 	}
 	d.Editeur = c.editeurDe(ctx, q, toutes, cts)
 	// Problèmes en premier.
@@ -148,16 +155,22 @@ func (c *Console) postServices(q *req) {
 		if err == nil && f.texte("statut_present") != "" {
 			err = c.statutApplication(ctx, q, ancien, nom, f.texte("statut") != "", false)
 		}
-		c.retour(q, "/applications", err, "application « "+nom+" » enregistrée")
+		c.retour(q, "/applications", err, fmt.Sprintf("application « %s » enregistrée", nom))
 	case "supprimer":
 		err = servicesmetier.Enregistrer(ctx, c.db, liste, q.qui(), q.ip.String(), q.t)
 		if err == nil {
 			err = c.statutApplication(ctx, q, ancien, ancien, false, true)
 		}
-		c.retour(q, "/applications", err, "application « "+ancien+" » supprimée")
+		c.retour(q, "/applications", err, fmt.Sprintf("application « %s » supprimée", ancien))
 	default:
 		c.retour(q, "/applications", errors.New("action inconnue"), "")
 	}
+}
+
+// texteSansEchapperApostrophe : texte échappé pour le HTML, sauf
+// l'apostrophe (html/template l'écrirait &#39;).
+func texteSansEchapperApostrophe(s string) template.HTML {
+	return template.HTML(strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&#34;").Replace(s)) // #nosec G203 -- &, <, > et " échappés juste avant
 }
 
 // lecteurServices : lecteur des métriques pour servicesmetier.Calculer, ou

@@ -7,6 +7,16 @@
 //  - data-choix-fournisseur : montre les champs du fournisseur DNS choisi ;
 //  - graphiques : voir graphes.js.
 "use strict";
+// T : texte traduit quand l'interface est en anglais (SPEC § 159) ; le
+// français sert de clé (i18n-en.js, chargé avant ce script).
+var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
+// mettre : les valeurs à la place des %s / %d d'un texte traduit, dans
+// l'ordre : mettre(texte traduit, 3, "web") pour « %d sur %s » → « 3 sur web ».
+// (Fonction et pas replace("%s", …) : un « $ » dans une valeur reste tel quel.)
+var mettre = function (t) {
+  var v = arguments, i = 1;
+  return t.replace(/%[sd]/g, function () { return String(v[i++]); });
+};
 
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-confirmer]");
@@ -64,7 +74,7 @@ document.addEventListener("click", function (e) {
     z.enCours = true;
     fetch(z.url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
       .then(function (r) {
-        if (r.status === 401) { window.location = "/connexion"; return null; }
+        if (r.status === 401) { window.location = "/login"; return null; }
         return r.ok ? r.text() : null;
       })
       .then(function (html) {
@@ -189,19 +199,19 @@ document.addEventListener("change", function (e) {
     poster(ta.getAttribute("data-verifier"), { expr: expr, unite: champUnite ? champUnite.value : "" }).then(function (r) {
       aide.textContent = "";
       if (!r.ok) {
-        aide.appendChild(el("p", "erreur-texte", "✕ " + (r.erreur || "requête refusée")));
+        aide.appendChild(el("p", "erreur-texte", "✕ " + (r.erreur || T("requête refusée"))));
         if (r.explication) { aide.appendChild(el("p", "explication", r.explication)); }
         return;
       }
-      aide.appendChild(el("p", "ok-texte", "✓ " + r.series + " série(s)" + (r.exemple ? " · exemple : " + r.exemple : "")));
+      aide.appendChild(el("p", "ok-texte", "✓ " + mettre(T("%d série(s)"), r.series) + (r.exemple ? " · " + mettre(T("exemple : %s"), r.exemple) : "")));
       if (r.explication) { aide.appendChild(el("p", "explication", r.explication)); }
       if (r.etiquettes && r.etiquettes.length) {
-        var p = el("p", "etiquettes", "Légende : ");
+        var p = el("p", "etiquettes", T("Légende :") + " ");
         var leg = ta.form.elements["legende" + i];
         r.etiquettes.forEach(function (e) {
           var b = el("button", "puce-etiquette", e.nom);
           b.type = "button";
-          b.title = "Ajouter {{" + e.nom + "}} à la légende (ex. " + e.valeurs.join(", ") + ")";
+          b.title = mettre(T("Ajouter %s à la légende (ex. %s)"), "{{" + e.nom + "}}", e.valeurs.join(", "));
           b.addEventListener("click", function () {
             if (leg) { leg.value = (leg.value ? leg.value + " " : "") + "{{" + e.nom + "}}"; }
           });
@@ -210,14 +220,14 @@ document.addEventListener("change", function (e) {
         aide.appendChild(p);
       }
       if (r.unite && champUnite && champUnite.value !== r.unite) {
-        var u = el("p", "unite-proposee", "Unité proposée : " + (r.unite_nom || r.unite) + " ");
-        var bu = el("button", "secondaire petit", "Appliquer");
+        var u = el("p", "unite-proposee", mettre(T("Unité proposée : %s"), r.unite_nom || r.unite) + " ");
+        var bu = el("button", "secondaire petit", T("Appliquer"));
         bu.type = "button";
         bu.addEventListener("click", function () { champUnite.value = r.unite; verifier(ta); });
         u.appendChild(bu);
         aide.appendChild(u);
       }
-    }).catch(function () { aide.textContent = "Vérification impossible (connexion ?)"; });
+    }).catch(function () { aide.textContent = T("Vérification impossible (connexion ?)"); });
   }
   document.querySelectorAll("textarea[data-verifier]").forEach(function (ta) {
     var i = ta.getAttribute("data-ligne");
@@ -231,22 +241,22 @@ document.addEventListener("change", function (e) {
   var a = document.querySelector("[data-assistant]");
   if (!a) { return; }
   function q(n) { return a.querySelector('[data-a="' + n + '"]'); }
-  var base = "/tableaux/" + encodeURIComponent(a.getAttribute("data-tableau"));
+  var base = "/dashboards/" + encodeURIComponent(a.getAttribute("data-tableau"));
   var etiquettes = [];
   q("metrique").addEventListener("change", function () {
     var opt = this.options[this.selectedIndex];
     q("calcul").value = opt && opt.getAttribute("data-compteur") ? "debit" : "valeur";
-    remplir(q("par"), [], "(rien : une seule valeur)");
-    remplir(q("filtre_etiquette"), [], "(aucun)");
+    remplir(q("par"), [], T("(rien : une seule valeur)"));
+    remplir(q("filtre_etiquette"), [], T("(aucun)"));
     remplir(q("filtre_valeur"), [], "—");
     if (!this.value) { return; }
-    fetch(base + "/etiquettes?metrique=" + encodeURIComponent(this.value), { credentials: "same-origin" })
+    fetch(base + "/labels?metrique=" + encodeURIComponent(this.value), { credentials: "same-origin" })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         etiquettes = d.etiquettes || [];
         var noms = etiquettes.map(function (e) { return e.nom; });
-        remplir(q("par"), noms, "(rien : une seule valeur)");
-        remplir(q("filtre_etiquette"), noms, "(aucun)");
+        remplir(q("par"), noms, T("(rien : une seule valeur)"));
+        remplir(q("filtre_etiquette"), noms, T("(aucun)"));
         if (noms.indexOf("instance") >= 0) { q("par").value = "instance"; }
       }).catch(function () {});
   });
@@ -259,7 +269,7 @@ document.addEventListener("change", function (e) {
     var d = { metrique: q("metrique").value, calcul: q("calcul").value, combiner: q("combiner").value, par: q("par").value,
       filtre_etiquette: q("filtre_etiquette").value, filtre_valeur: q("filtre_valeur").value };
     if (q("filtres_tableau").checked) { d.filtres_tableau = "1"; }
-    poster(base + "/construire", d).then(function (r) {
+    poster(base + "/build", d).then(function (r) {
       var err = q("erreur");
       if (r.erreur) { err.textContent = r.erreur; err.hidden = false; return; }
       err.hidden = true;
@@ -377,7 +387,7 @@ document.addEventListener("change", function (e) {
       var b = bloc.querySelector("[data-chaleur-plus]");
       if (b) {
         b.hidden = gardees <= 10;
-        b.textContent = chaleurOuverte[n] ? "Voir seulement les 10 plus chargées" : "Voir les " + (gardees - montrees) + " autres";
+        b.textContent = chaleurOuverte[n] ? T("Voir seulement les 10 plus chargées") : mettre(T("Voir les %d autres"), gardees - montrees);
         b.setAttribute("data-n", n);
       }
     });
@@ -419,7 +429,7 @@ document.addEventListener("change", function (e) {
 
 // Recherche rapide (Ctrl+K ou bouton « Aller à… », SPEC § 58) : machines,
 // conteneurs, sondes, services, tableaux, pages et actions. La liste est lue
-// une fois (/donnees/aller) ; le filtrage se fait ici. Champ vide : favoris
+// une fois (/data/goto) ; le filtrage se fait ici. Champ vide : favoris
 // (☆ pour en ajouter) et pages récentes, retenus par ce navigateur. Tout est
 // inséré comme TEXTE. Flèches et Entrée pour choisir.
 (function () {
@@ -430,6 +440,15 @@ document.addEventListener("change", function (e) {
   }
   function ecrire(cle, v) { try { window.localStorage.setItem(cle, JSON.stringify(v)); } catch (e) { /* stockage refusé */ } }
   function interne(l) { return typeof l === "string" && l.charAt(0) === "/" && l.charAt(1) !== "/"; }
+  // genre : nom affiché du genre d'une ligne (le serveur et ce navigateur
+  // gardent le mot français, qui sert aussi aux filtres « Page », « Action »).
+  function genre(g) {
+    // « Tableau » ici = tableau de bord ; ailleurs, la vue en tableau des
+    // machines (« Table ») : une clé à part pour l'anglais.
+    var noms = { "Récent": T("Récent"), "Page": T("Page"), "Action": T("Action"), "Machine": T("Machine"),
+      "Tableau": (window.MIRADOR_EN && window.MIRADOR_EN["Tableau (type de destination)"]) || "Tableau", "Sonde": T("Sonde"), "Application": T("Application"), "Conteneur": T("Conteneur") };
+    return noms[g] || g;
+  }
   // Page récente : notée à chaque ouverture (8 au plus, sans doublon).
   (function () {
     var titre = document.title.replace(/ — mirador$/, ""), lien = window.location.pathname + window.location.search;
@@ -443,8 +462,8 @@ document.addEventListener("change", function (e) {
     boite.className = "aller-boite";
     champ = document.createElement("input");
     champ.type = "search";
-    champ.placeholder = "Machine, conteneur, sonde, service, tableau, page…";
-    champ.setAttribute("aria-label", "Aller à");
+    champ.placeholder = T("Machine, conteneur, sonde, service, tableau, page…");
+    champ.setAttribute("aria-label", T("Aller à"));
     champ.maxLength = 63;
     liste = document.createElement("ul");
     boite.appendChild(champ);
@@ -483,13 +502,13 @@ document.addEventListener("change", function (e) {
     a.className = "aller-lien";
     a.setAttribute("href", d.lien);
     a.textContent = d.titre;
-    g.textContent = d.genre;
+    g.textContent = genre(d.genre);
     a.appendChild(g);
     etoile.type = "button";
     etoile.className = "aller-favori";
     var fav = estFavori(d.lien);
     etoile.textContent = fav ? "★" : "☆";
-    etoile.title = fav ? "Retirer des favoris" : "Ajouter aux favoris";
+    etoile.title = fav ? T("Retirer des favoris") : T("Ajouter aux favoris");
     etoile.setAttribute("aria-label", etoile.title);
     etoile.addEventListener("click", function (e) { e.preventDefault(); basculerFavori(d); });
     li.appendChild(a);
@@ -502,22 +521,22 @@ document.addEventListener("change", function (e) {
     if (!mots.length) {
       var fav = lire(cleFavoris).filter(function (x) { return x && interne(x.lien); });
       var rec = lire(cleRecents).filter(function (x) { return x && interne(x.lien) && !estFavori(x.lien); }).slice(0, 5);
-      if (fav.length) { section("Favoris"); fav.forEach(ligne); }
-      if (rec.length) { section("Récents"); rec.forEach(ligne); }
-      if (tout) { section("Pages"); tout.filter(function (d) { return d.genre === "Page"; }).slice(0, 6).forEach(ligne); }
+      if (fav.length) { section(T("Favoris")); fav.forEach(ligne); }
+      if (rec.length) { section(T("Récents")); rec.forEach(ligne); }
+      if (tout) { section(T("Pages")); tout.filter(function (d) { return d.genre === "Page"; }).slice(0, 6).forEach(ligne); }
     } else {
       var trouves = (tout || []).filter(function (d) {
-        var t = (d.titre + " " + d.genre).toLowerCase();
+        var t = (d.titre + " " + d.genre + " " + genre(d.genre)).toLowerCase();
         return mots.every(function (m) { return t.indexOf(m) >= 0; });
       });
       var actions = trouves.filter(function (d) { return d.genre === "Action"; });
       trouves.filter(function (d) { return d.genre !== "Action"; }).slice(0, 12).forEach(ligne);
-      if (actions.length) { section("Actions"); actions.slice(0, 4).forEach(ligne); }
+      if (actions.length) { section(T("Actions")); actions.slice(0, 4).forEach(ligne); }
     }
     if (!liste.querySelector("a.aller-lien")) {
       var vide = document.createElement("li");
       vide.className = "vide";
-      vide.textContent = tout ? "Rien ne correspond." : "Chargement…";
+      vide.textContent = tout ? T("Rien ne correspond.") : T("Chargement…");
       liste.appendChild(vide);
     }
     marquer();
@@ -531,7 +550,7 @@ document.addEventListener("change", function (e) {
     boite.showModal();
     afficher();
     if (tout) { return; }
-    fetch("/donnees/aller", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
+    fetch("/data/goto", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (d) {
         // Liens internes seulement (jamais une adresse complète).
@@ -670,7 +689,13 @@ document.addEventListener("change", function (e) {
 // marqués data-sans-tri, lignes fusionnées (colspan).
 (function () {
   var unites = { o: 1, ko: 1e3, mo: 1e6, go: 1e9, to: 1e12, kio: 1024, mio: 1048576, gio: 1073741824, tio: 1099511627776,
-    ms: 0.001, s: 1, min: 60, h: 3600, j: 86400 };
+    ms: 0.001, s: 1, min: 60, h: 3600, j: 86400,
+    // Interface en anglais (SPEC § 159) : « 20.5 GB », « 2 d ».
+    b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1048576, gib: 1073741824, tib: 1099511627776, d: 86400 };
+  // En anglais : virgule des milliers (« 38,214 »), point décimal.
+  var EN = document.documentElement.lang === "en";
+  var reNombre = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s*(%|[kKmMgGtT]?i?B|ms|s|min|h|d)?(?:\s|$|\/)/
+    : /^(-?\d[\d ]*(?:[.,]\d+)?)\s*(%|[kKmMgGtT]?i?o|ms|s|min|h|j)?(?:\s|$|\/)/;
   function valeur(td) {
     var brut = td.getAttribute("data-valeur");
     if (brut !== null) { var n = parseFloat(brut); return isNaN(n) ? brut.toLowerCase() : n; }
@@ -688,9 +713,9 @@ document.addEventListener("change", function (e) {
     }
     var hm = t.match(/^(\d+)\s*h\s*(\d{2})$/);
     if (hm) { return parseInt(hm[1], 10) * 3600 + parseInt(hm[2], 10) * 60; }
-    var m = t.match(/^(-?\d[\d ]*(?:[.,]\d+)?)\s*(%|[kKmMgGtT]?i?o|ms|s|min|h|j)?(?:\s|$|\/)/);
+    var m = t.match(reNombre);
     if (m) {
-      var x = parseFloat(m[1].replace(/ /g, "").replace(",", "."));
+      var x = parseFloat(EN ? m[1].replace(/,/g, "") : m[1].replace(/ /g, "").replace(",", "."));
       if (!isNaN(x)) { return x * (m[2] && unites[m[2].toLowerCase()] ? unites[m[2].toLowerCase()] : 1); }
     }
     return t.toLowerCase();
@@ -734,10 +759,10 @@ document.addEventListener("change", function (e) {
     if (cols.length === 0) { return; }
     var lab = document.createElement("label");
     lab.className = "tri-cartes";
-    lab.appendChild(document.createTextNode("Trier "));
+    lab.appendChild(document.createTextNode(T("Trier") + " "));
     var sel = document.createElement("select");
     var o = document.createElement("option");
-    o.value = ""; o.textContent = "ordre de la page";
+    o.value = ""; o.textContent = T("ordre de la page");
     sel.appendChild(o);
     cols.forEach(function (c) {
       [["asc", " ↑"], ["desc", " ↓"]].forEach(function (s) {
@@ -780,8 +805,8 @@ document.addEventListener("change", function (e) {
     if (table.tBodies[0].rows.length >= 6 && !table.hasAttribute("data-sans-filtre")) {
       var champ = document.createElement("input");
       champ.type = "search";
-      champ.placeholder = "Filtrer ce tableau…";
-      champ.setAttribute("aria-label", "Filtrer ce tableau");
+      champ.placeholder = T("Filtrer ce tableau…");
+      champ.setAttribute("aria-label", T("Filtrer ce tableau"));
       champ.maxLength = 63;
       champ.className = "filtre-tableau";
       var avant = table.closest(".defile") || table;
@@ -975,7 +1000,8 @@ document.addEventListener("change", function (e) {
   function absent() {
     if (!coupeDepuis) { coupeDepuis = Date.now(); }
     var sec = Math.round((Date.now() - coupeDepuis) / 1000);
-    noter("Le serveur ne répond pas pour l'instant (redémarrage en cours ?) : nouvel essai toutes les " + s + " s, la page se mettra à jour toute seule." + (sec > 0 ? " Sans réponse depuis " + sec + " s." : ""));
+    noter(mettre(T("Le serveur ne répond pas pour l'instant (redémarrage en cours ?) : nouvel essai toutes les %d s, la page se mettra à jour toute seule."), s) +
+      (sec > 0 ? " " + mettre(T("Sans réponse depuis %d s."), sec) : ""));
     suivant();
   }
   function essayer() {
@@ -1032,7 +1058,7 @@ document.addEventListener("change", function (e) {
   function copier(texte, bouton) {
     var fini = function () {
       var avant = bouton.textContent;
-      bouton.textContent = "Copié ✓";
+      bouton.textContent = T("Copié ✓");
       setTimeout(function () { bouton.textContent = avant; }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texte).then(fini, function () {}); }
@@ -1107,8 +1133,8 @@ document.addEventListener("change", function (e) {
   function majBandeau() {
     if (!bandeau) { return; }
     bandeau.hidden = !enAttente.length && !nouvelles;
-    bandeau.textContent = enAttente.length ? "↑ " + enAttente.length + " nouvelle(s) ligne(s) : afficher" :
-      nouvelles + " nouvelle(s) ligne(s) depuis l'activation du mode direct";
+    bandeau.textContent = enAttente.length ? "↑ " + mettre(T("%d nouvelle(s) ligne(s) : afficher"), enAttente.length) :
+      mettre(T("%d nouvelle(s) ligne(s) depuis l'activation du mode direct"), nouvelles);
     bandeau.classList.toggle("attente", enAttente.length > 0);
   }
   function inserer(lignes) {
@@ -1128,8 +1154,8 @@ document.addEventListener("change", function (e) {
       b.textContent = l.host || ""; o.textContent = l.origine || l.job || "";
       qui.appendChild(b); qui.appendChild(o);
       var niv = cellule(tr, "", "logs-niveau");
-      var libelle = l.classe === "err" ? "Erreur" : l.classe === "warn" ? "Avert." : "";
-      if (libelle) { var s = document.createElement("span"); s.className = "logs-niv " + l.classe; s.textContent = libelle; s.title = "Niveau : " + (l.niveau || ""); niv.appendChild(s); }
+      var libelle = l.classe === "err" ? T("Erreur") : l.classe === "warn" ? T("Avert.") : "";
+      if (libelle) { var s = document.createElement("span"); s.className = "logs-niv " + l.classe; s.textContent = libelle; s.title = mettre(T("Niveau : %s"), l.niveau || ""); niv.appendChild(s); }
       cellule(tr, l.msg, "logs-msg");
       corps.insertBefore(tr, avant);
       avant = tr;
@@ -1160,7 +1186,7 @@ document.addEventListener("change", function (e) {
     if (Date.now() > finDirect) { arreter(); return; }
     if (document.hidden) { return; }
     fetch(bouton.getAttribute("data-logs-direct") + "&depuis=" + dernier, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
-      .then(function (r) { if (r.status === 401) { window.location = "/connexion"; return null; } return r.json(); })
+      .then(function (r) { if (r.status === 401) { window.location = "/login"; return null; } return r.json(); })
       .then(function (d) { if (d && d.lignes) { recevoir(d.lignes); } })
       .catch(function () {});
   }
@@ -1170,7 +1196,7 @@ document.addEventListener("change", function (e) {
     if (flux) { flux.close(); flux = null; }
     bouton.classList.remove("actif");
     bouton.setAttribute("aria-pressed", "false");
-    bouton.querySelector("span").textContent = "Direct";
+    bouton.querySelector("span").textContent = T("Direct");
   }
   bouton.addEventListener("click", function () {
     if (minuterie || flux) { arreter(); return; }
@@ -1180,7 +1206,7 @@ document.addEventListener("change", function (e) {
     bouton.setAttribute("aria-pressed", "true");
     var url = bouton.getAttribute("data-logs-flux");
     if (window.EventSource && url) {
-      bouton.querySelector("span").textContent = "En direct";
+      bouton.querySelector("span").textContent = T("En direct");
       flux = new EventSource(url + "&depuis=" + dernier);
       flux.addEventListener("lignes", function (e) {
         try { recevoir(JSON.parse(e.data).lignes || []); } catch (x) { /* lot illisible : ignoré */ }
@@ -1190,14 +1216,14 @@ document.addEventListener("change", function (e) {
         if (flux && flux.readyState === 2) {
           // Fermé par le serveur (refus : trop de pages en direct, session…).
           arreter();
-          bouton.querySelector("span").textContent = "Direct indisponible";
-          bouton.title = "Le serveur a refusé le direct (trop de pages ouvertes ?). Réessayer plus tard.";
-          setTimeout(function () { if (!flux && !minuterie) { bouton.querySelector("span").textContent = "Direct"; } }, 8000);
+          bouton.querySelector("span").textContent = T("Direct indisponible");
+          bouton.title = T("Le serveur a refusé le direct (trop de pages ouvertes ?). Réessayer plus tard.");
+          setTimeout(function () { if (!flux && !minuterie) { bouton.querySelector("span").textContent = T("Direct"); } }, 8000);
         }
       };
       return;
     }
-    bouton.querySelector("span").textContent = "En direct · 5 s";
+    bouton.querySelector("span").textContent = T("En direct · 5 s");
     tirer();
     minuterie = setInterval(tirer, 5000);
   });
@@ -1241,9 +1267,9 @@ document.addEventListener("change", function (e) {
       var f = document.createElement("form");
       f.method = "dialog";
       var titre = document.createElement("h2");
-      titre.textContent = "Action protégée";
+      titre.textContent = T("Action protégée");
       var texte = document.createElement("p");
-      texte.textContent = "Saisir le code 2FA. Il ouvre aussi le mode administration : plus de code pendant quelques minutes.";
+      texte.textContent = T("Saisir le code 2FA. Il ouvre aussi le mode administration : plus de code pendant quelques minutes.");
       // Champ « nom d'utilisateur » sans nom : pour que le gestionnaire de
       // mots de passe propose le bon code (jamais envoyé au serveur).
       // Mêmes repères que la page de connexion (Bitwarden / Vaultwarden
@@ -1255,20 +1281,20 @@ document.addEventListener("change", function (e) {
       u.value = document.body.getAttribute("data-utilisateur") || "";
       var label = document.createElement("label");
       label.className = "code toujours";
-      label.textContent = "Code 2FA ";
+      label.textContent = T("Code 2FA") + " ";
       champ = document.createElement("input");
       champ.id = "totp-boite"; champ.name = "totp";
-      champ.setAttribute("aria-label", "Code 2FA à usage unique (TOTP)");
+      champ.setAttribute("aria-label", T("Code 2FA à usage unique (TOTP)"));
       champ.type = "text"; champ.inputMode = "numeric"; champ.autocomplete = "one-time-code";
       champ.pattern = "[0-9 ]{6,7}"; champ.maxLength = 7; champ.required = true; champ.placeholder = "123456";
       label.appendChild(champ);
       var boutons = document.createElement("div");
       boutons.className = "ligne";
       var non = document.createElement("button");
-      non.type = "button"; non.className = "secondaire"; non.textContent = "Annuler";
+      non.type = "button"; non.className = "secondaire"; non.textContent = T("Annuler");
       non.addEventListener("click", function () { suite = null; boite.close(); });
       var oui = document.createElement("button");
-      oui.textContent = "Valider";
+      oui.textContent = T("Valider");
       boutons.appendChild(non); boutons.appendChild(oui);
       f.appendChild(titre); f.appendChild(texte); f.appendChild(u); f.appendChild(label); f.appendChild(boutons);
       f.addEventListener("submit", function () {
@@ -1416,7 +1442,7 @@ document.addEventListener("change", function (e) {
     e.preventDefault();
     navigator.clipboard.writeText(cible.textContent.trim()).then(function () {
       var avant = b.textContent;
-      b.textContent = "Copié ✓";
+      b.textContent = T("Copié ✓");
       setTimeout(function () { b.textContent = avant; }, 1500);
     }, function () {});
   });
@@ -1435,7 +1461,7 @@ document.addEventListener("change", function (e) {
       n[c.name] = true;
       var k = Object.keys(n).length;
       barre.classList.add("modifie");
-      etat.textContent = k === 1 ? "1 changement non enregistré" : k + " changements non enregistrés";
+      etat.textContent = k === 1 ? T("1 changement non enregistré") : mettre(T("%d changements non enregistrés"), k);
     }
     f.addEventListener("input", noter);
     f.addEventListener("change", noter);
@@ -1503,7 +1529,7 @@ document.addEventListener("change", function (e) {
     panneau.className = "panneau-detail";
     panneau.setAttribute("role", "dialog");
     panneau.setAttribute("aria-modal", "true");
-    panneau.setAttribute("aria-label", "Détail");
+    panneau.setAttribute("aria-label", T("Détail"));
     panneau.hidden = true;
     panneau.tabIndex = -1;
     document.body.appendChild(voile);
@@ -1621,7 +1647,7 @@ document.addEventListener("change", function (e) {
 (function () {
   var cle = "mirador-periode", communes = ["1h", "6h", "24h", "7d", "30d"];
   var p = window.location.pathname;
-  if (!/^\/(machines\/[^/]+|tableaux\/[^/]+|logs)$/.test(p) || p === "/machines/ajouter" || !document.querySelector("a[href*='periode='], [name=periode]")) { return; }
+  if (!/^\/(machines\/[^/]+|dashboards\/[^/]+|logs)$/.test(p) || p === "/machines/add" || !document.querySelector("a[href*='periode='], [name=periode]")) { return; }
   var q = new URLSearchParams(window.location.search);
   var actuelle = q.get("periode");
   try {
@@ -1744,11 +1770,11 @@ document.addEventListener("change", function (ev) {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "lien lire-suite";
-    b.textContent = "Lire la suite";
+    b.textContent = T("Lire la suite");
     b.setAttribute("aria-expanded", "false");
     b.addEventListener("click", function () {
       var ouvert = el.classList.toggle("aide-repliee") === false;
-      b.textContent = ouvert ? "Réduire" : "Lire la suite";
+      b.textContent = ouvert ? T("Réduire") : T("Lire la suite");
       b.setAttribute("aria-expanded", ouvert ? "true" : "false");
     });
     el.insertAdjacentElement("afterend", b);
@@ -1778,7 +1804,7 @@ document.addEventListener("change", function (ev) {
     var ouvert = b.getAttribute("aria-expanded") !== "true";
     b.setAttribute("aria-expanded", ouvert ? "true" : "false");
     t.querySelectorAll('tr.logs-semblable[data-groupe="' + b.getAttribute("data-ouvrir-groupe") + '"]').forEach(function (tr) { tr.classList.toggle("montree", ouvert); });
-    b.querySelector("u").textContent = ouvert ? "replier" : "tout voir";
+    b.querySelector("u").textContent = ouvert ? T("replier") : T("tout voir");
   });
 })();
 
@@ -1804,7 +1830,7 @@ document.addEventListener("change", function (ev) {
   var enEdition = false, etaitReplie = false, glisse = null, bas = [];
   function oeil(a) {
     var o = a.querySelector("[data-oeil]");
-    if (o) { o.textContent = a.classList.contains("masque") ? "🙈" : "👁"; o.title = a.classList.contains("masque") ? "Afficher" : "Masquer"; }
+    if (o) { o.textContent = a.classList.contains("masque") ? "🙈" : "👁"; o.title = a.classList.contains("masque") ? T("Afficher") : T("Masquer"); }
   }
   function fleches() {
     liens().forEach(function (a) {
@@ -1828,22 +1854,23 @@ document.addEventListener("change", function (ev) {
       var outils = document.createElement("span");
       outils.className = "menu-outils";
       var fixe = a.classList.contains("fixe");
-      outils.innerHTML = (mode === "tel" ? '<button type="button" data-haut aria-label="Monter">↑</button><button type="button" data-bas aria-label="Descendre">↓</button>'
+      outils.innerHTML = (mode === "tel" ? '<button type="button" data-haut aria-label="' + T("Monter") + '">↑</button><button type="button" data-bas aria-label="' + T("Descendre") + '">↓</button>'
         : '<span class="poignee" aria-hidden="true">⋮⋮</span>') +
-        '<button type="button" data-oeil' + (fixe ? " disabled title=\"Toujours affiché\"" : "") + "></button>";
+        '<button type="button" data-oeil' + (fixe ? " disabled title=\"" + T("Toujours affiché") + "\"" : "") + "></button>";
       a.appendChild(outils);
       a.setAttribute("draggable", mode === "ordi" ? "true" : "false");
       oeil(a);
     });
     var tete = document.createElement("div");
     tete.className = "edition-tete";
-    tete.innerHTML = "<b>Menu · " + (mode === "tel" ? "téléphone" : "ordinateur") + '</b><button type="button" class="secondaire" data-annuler>Annuler</button><button type="button" class="secondaire" data-defaut>Par défaut</button><button type="button" data-termine>Terminé</button>';
+    tete.innerHTML = "<b>" + (mode === "tel" ? T("Menu · téléphone") : T("Menu · ordinateur")) + '</b><button type="button" class="secondaire" data-annuler>' + T("Annuler") +
+      '</button><button type="button" class="secondaire" data-defaut>' + T("Par défaut") + '</button><button type="button" data-termine>' + T("Terminé") + "</button>";
     nav.insertBefore(tete, nav.firstChild);
     if (mode === "tel") {
       bas = (document.querySelector("[data-menu-bas]") || {}).getAttribute ? document.querySelector("[data-menu-bas]").getAttribute("data-menu-bas").split(" ") : [];
       var zone = document.createElement("div");
       zone.className = "edition-bas";
-      zone.innerHTML = "<p>Barre du bas : jusqu'à 4 raccourcis, dans l'ordre des touches</p><div></div>";
+      zone.innerHTML = "<p>" + T("Barre du bas : jusqu'à 4 raccourcis, dans l'ordre des touches") + "</p><div></div>";
       liens().forEach(function (a) {
         var b = document.createElement("button");
         b.type = "button";
@@ -1866,12 +1893,12 @@ document.addEventListener("change", function (ev) {
     });
   }
   function envoyer(corps) {
-    fetch("/compte/menu", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
+    fetch("/account/menu", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
       .then(function (r) {
         if (r.ok) { window.location.reload(); return; }
-        return r.text().then(function (t) { window.alert("Menu non enregistré : " + t); });
+        return r.text().then(function (t) { window.alert(mettre(T("Menu non enregistré : %s"), t)); });
       })
-      .catch(function () { window.alert("Menu non enregistré : serveur injoignable"); });
+      .catch(function () { window.alert(T("Menu non enregistré : serveur injoignable")); });
   }
   bouton.addEventListener("click", function (e) { e.preventDefault(); if (!enEdition) { commencer(); } });
   nav.addEventListener("click", function (e) {
@@ -1892,7 +1919,7 @@ document.addEventListener("change", function (ev) {
     else if (t.hasAttribute("data-annuler")) { window.location.reload(); }
     else if (t.hasAttribute("data-defaut")) { envoyer({ mode: mode, defaut: true }); }
     else if (t.hasAttribute("data-termine")) {
-      if (mode === "tel" && bas.length === 0) { window.alert("Choisir au moins un raccourci pour la barre du bas."); return; }
+      if (mode === "tel" && bas.length === 0) { window.alert(T("Choisir au moins un raccourci pour la barre du bas.")); return; }
       envoyer({ mode: mode, ordre: liens().map(function (x) { return x.getAttribute("data-cle"); }),
         caches: liens().filter(function (x) { return x.classList.contains("masque"); }).map(function (x) { return x.getAttribute("data-cle"); }),
         bas: mode === "tel" ? bas : null });
@@ -1930,7 +1957,7 @@ document.addEventListener("change", function (ev) {
   function cartes(parent) { return Array.prototype.slice.call(parent.children).filter(function (x) { return x.hasAttribute("data-bloc"); }); }
   function oeil(b) {
     var o = b.querySelector(":scope > .outils-bloc [data-oeil]");
-    if (o) { o.textContent = b.classList.contains("masque") ? "🙈" : "👁"; o.title = b.classList.contains("masque") ? "Afficher" : "Masquer"; }
+    if (o) { o.textContent = b.classList.contains("masque") ? "🙈" : "👁"; o.title = b.classList.contains("masque") ? T("Afficher") : T("Masquer"); }
   }
   function fleches(parent) {
     var l = cartes(parent).filter(function (x) { return !x.classList.contains("vide-edition"); });
@@ -1964,8 +1991,8 @@ document.addEventListener("change", function (ev) {
         }
         var outils = document.createElement("span");
         outils.className = "outils-bloc";
-        outils.innerHTML = (mode === "tel" ? '<button type="button" data-haut aria-label="Monter">↑</button><button type="button" data-bas aria-label="Descendre">↓</button>'
-          : '<span class="poignee" aria-hidden="true" title="Glisser">⋮⋮</span>') + '<button type="button" data-oeil></button>';
+        outils.innerHTML = (mode === "tel" ? '<button type="button" data-haut aria-label="' + T("Monter") + '">↑</button><button type="button" data-bas aria-label="' + T("Descendre") + '">↓</button>'
+          : '<span class="poignee" aria-hidden="true" title="' + T("Glisser") + '">⋮⋮</span>') + '<button type="button" data-oeil></button>';
         b.appendChild(outils);
         b.setAttribute("draggable", mode === "ordi" ? "true" : "false");
         oeil(b);
@@ -1974,19 +2001,21 @@ document.addEventListener("change", function (ev) {
     });
     var tete = document.createElement("div");
     tete.className = "bandeau-edition-accueil";
-    tete.innerHTML = "<b>Vue d'ensemble · " + (mode === "tel" ? "téléphone — flèches pour déplacer" : "ordinateur — glisser les cartes (par ⋮⋮ pour les grands blocs)") + ", œil pour masquer</b>" +
-      '<button type="button" class="secondaire" data-annuler>Annuler</button><button type="button" class="secondaire" data-defaut>Par défaut</button><button type="button" data-termine>Terminé</button>';
+    tete.innerHTML = "<b>" + (mode === "tel" ? T("Vue d'ensemble · téléphone — flèches pour déplacer, œil pour masquer")
+      : T("Vue d'ensemble · ordinateur — glisser les cartes (par ⋮⋮ pour les grands blocs), œil pour masquer")) + "</b>" +
+      '<button type="button" class="secondaire" data-annuler>' + T("Annuler") + '</button><button type="button" class="secondaire" data-defaut>' + T("Par défaut") +
+      '</button><button type="button" data-termine>' + T("Terminé") + "</button>";
     z.parentElement.insertBefore(tete, z);
     var b = document.querySelector("[data-modifier-accueil]");
     if (b) { b.hidden = true; }
   }
   function envoyer(corps) {
-    fetch("/compte/accueil", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
+    fetch("/account/home", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
       .then(function (r) {
         if (r.ok) { window.location.reload(); return; }
-        return r.text().then(function (t) { window.alert("Vue non enregistrée : " + t); });
+        return r.text().then(function (t) { window.alert(mettre(T("Vue non enregistrée : %s"), t)); });
       })
-      .catch(function () { window.alert("Vue non enregistrée : serveur injoignable"); });
+      .catch(function () { window.alert(T("Vue non enregistrée : serveur injoignable")); });
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("button, a");
@@ -2013,7 +2042,7 @@ document.addEventListener("change", function (ev) {
     else if (t.hasAttribute("data-defaut")) { envoyer({ mode: mode, defaut: true }); }
     else if (t.hasAttribute("data-termine")) {
       var tous = cartes(z.querySelector(".kpis") || z).concat(cartes(z));
-      if (tous.every(function (x) { return x.classList.contains("masque") || x.classList.contains("vide-edition"); })) { window.alert("Garder au moins une carte."); return; }
+      if (tous.every(function (x) { return x.classList.contains("masque") || x.classList.contains("vide-edition"); })) { window.alert(T("Garder au moins une carte.")); return; }
       envoyer({ mode: mode, ordre: tous.map(function (x) { return x.getAttribute("data-bloc"); }),
         caches: tous.filter(function (x) { return x.classList.contains("masque"); }).map(function (x) { return x.getAttribute("data-bloc"); }) });
     }
@@ -2107,9 +2136,11 @@ document.addEventListener("change", function (ev) {
   var W = 300, H = 86, SVG = "http://www.w3.org/2000/svg";
   var points = [], src = null, ouvertLe = 0, arret = "", cacheLe = 0;
 
-  function nombre(v, d) { return v.toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
+  // Interface en anglais (SPEC § 159) : nombres et unités à l'anglaise.
+  var EN = document.documentElement.lang === "en";
+  function nombre(v, d) { return v.toLocaleString(EN ? "en-US" : "fr-FR", { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
   function octets(v) {
-    var u = ["o", "Ko", "Mo", "Go", "To"], i = 0;
+    var u = EN ? ["B", "kB", "MB", "GB", "TB"] : ["o", "Ko", "Mo", "Go", "To"], i = 0;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return nombre(v, v < 10 && i > 0 ? 1 : 0) + " " + u[i];
   }
@@ -2134,8 +2165,8 @@ document.addEventListener("change", function (ev) {
   var CASES = {
     cpu: { series: [function (d) { return d.cpu; }], max: 100, texte: pct, classes: ["s-cpu"] },
     mem: { series: [memPct], max: 100, texte: pct, classes: ["s-mem"] },
-    net: { series: [function (d) { return d.net_recu; }, function (d) { return d.net_envoye; }], texte: debit, classes: ["s-net", "s-net2"], noms: ["reçu", "envoyé"] },
-    disque: { series: [function (d) { return d.disque_lu; }, function (d) { return d.disque_ecrit; }], texte: debit, classes: ["s-disque", "s-disque2"], noms: ["lu", "écrit"] }
+    net: { series: [function (d) { return d.net_recu; }, function (d) { return d.net_envoye; }], texte: debit, classes: ["s-net", "s-net2"], noms: [T("reçu"), T("envoyé")] },
+    disque: { series: [function (d) { return d.disque_lu; }, function (d) { return d.disque_ecrit; }], texte: debit, classes: ["s-disque", "s-disque2"], noms: [T("lu"), T("écrit")] }
   };
 
   function poser(cle, val, det, classe) {
@@ -2175,7 +2206,7 @@ document.addEventListener("change", function (ev) {
     c.y = document.createElement("span"); c.y.className = "ecm-y"; boite.appendChild(c.y);
     c.bulle = document.createElement("span"); c.bulle.className = "ecm-bulle"; c.bulle.hidden = true; boite.appendChild(c.bulle);
     var axe = document.createElement("span"); axe.className = "ecm-axe";
-    ["−2 min", "−1 min", "maintenant"].forEach(function (t) { var s = document.createElement("span"); s.textContent = t; axe.appendChild(s); });
+    ["−2 min", "−1 min", T("maintenant")].forEach(function (t) { var s = document.createElement("span"); s.textContent = t; axe.appendChild(s); });
     boite.appendChild(axe);
     // Survol / doigt : valeur du relevé le plus proche.
     function montrer(e) {
@@ -2188,7 +2219,7 @@ document.addEventListener("change", function (ev) {
       c.curseur.setAttribute("x1", px); c.curseur.setAttribute("x2", px); c.curseur.style.display = "";
       var morceaux = conf.series.map(function (f, i) { return (conf.noms ? conf.noms[i] + " " : "") + conf.texte(f(meilleur)); });
       var il = Math.round((fin - meilleur.t) / 1000);
-      c.bulle.textContent = (il ? "il y a " + il + " s" : "maintenant") + " · " + morceaux.join(" · ");
+      c.bulle.textContent = (il ? mettre(T("il y a %d s"), il) : T("maintenant")) + " · " + morceaux.join(" · ");
       c.bulle.style.left = Math.min(85, Math.max(15, 100 * px / W)) + "%"; // CSSOM : permis par la CSP
       c.bulle.hidden = false;
     }
@@ -2239,7 +2270,7 @@ document.addEventListener("change", function (ev) {
     corps.textContent = "";
     if (!liste || !liste.length) {
       var tr0 = document.createElement("tr");
-      cellule(tr0, "aucun processus lisible", "doux").colSpan = 5;
+      cellule(tr0, T("aucun processus lisible"), "doux").colSpan = 5;
       corps.appendChild(tr0);
       return;
     }
@@ -2267,11 +2298,11 @@ document.addEventListener("change", function (ev) {
     var d = points[points.length - 1];
     if (!d) { return; }
     // La charge est sur la ligne du bas (« Charge par cœur ») : pas ici aussi.
-    poser("cpu", pct(d.cpu), d.coeurs ? d.coeurs + " cœurs" : "", classeSeuil("cpu", d.cpu));
+    poser("cpu", pct(d.cpu), d.coeurs ? mettre(T("%d cœurs"), d.coeurs) : "", classeSeuil("cpu", d.cpu));
     var pm = memPct(d);
     poser("mem", pct(pm), octets(d.mem_utilisee) + " / " + octets(d.mem_totale), classeSeuil("mem", pm));
     poser("net", "↓ " + debit(d.net_recu), "↑ " + debit(d.net_envoye));
-    poser("disque", "lu " + debit(d.disque_lu), "écrit " + debit(d.disque_ecrit));
+    poser("disque", mettre(T("lu %s"), debit(d.disque_lu)), mettre(T("écrit %s"), debit(d.disque_ecrit)));
     if (d.coeurs) { poser("charge", nombre(d.charge / d.coeurs, 2), null); }
     for (var cle in CASES) { tracer(cle); }
     processus(d.processus);
@@ -2280,7 +2311,7 @@ document.addEventListener("change", function (ev) {
     if (arret) { return; }
     // Le point rouge dit déjà « direct » : pas de redite à côté du titre
     // « En ce moment » (retour du 20/11).
-    etat.textContent = points.length ? "une valeur par seconde · depuis " + duree(Date.now() - ouvertLe) : "connexion à l'agent…";
+    etat.textContent = points.length ? mettre(T("une valeur par seconde · depuis %s"), duree(Date.now() - ouvertLe)) : T("connexion à l'agent…");
   }
   // garder : relevés des 2 dernières minutes (heure de l'agent).
   function garder() {
@@ -2308,12 +2339,12 @@ document.addEventListener("change", function (ev) {
     src.addEventListener("fin", function (e) {
       // « session » : session fermée ou compte désactivé (revue du 28/11).
       var r = ""; try { r = JSON.parse(e.data).raison; } catch (x) { r = ""; }
-      fermer(r === "session" ? "session fermée : recharger la page" : "15 min de direct : arrêté pour ne pas l'oublier");
+      fermer(r === "session" ? T("session fermée : recharger la page") : T("15 min de direct : arrêté pour ne pas l'oublier"));
     });
     src.onerror = function () {
       // Flux refusé (agent trop ancien, trop de pages) ou serveur coupé :
       // EventSource réessaie seul ; on arrête après un échec franc.
-      if (src && src.readyState === 2) { fermer("direct indisponible pour le moment"); }
+      if (src && src.readyState === 2) { fermer(T("direct indisponible pour le moment")); }
     };
   }
   function fermer(raison) {
@@ -2337,8 +2368,8 @@ document.addEventListener("change", function (ev) {
       if (Date.now() - cacheLe > 30000) { fermer(""); }
     }
   }
-  bPause.addEventListener("click", function () { fermer("en pause"); bReprendre.textContent = "▶ Reprendre"; });
-  bReprendre.addEventListener("click", function () { bReprendre.textContent = "▶ Continuer en direct"; ouvrir(); });
+  bPause.addEventListener("click", function () { fermer(T("en pause")); bReprendre.textContent = "▶ " + T("Reprendre"); });
+  bReprendre.addEventListener("click", function () { bReprendre.textContent = "▶ " + T("Continuer en direct"); ouvrir(); });
   document.addEventListener("visibilitychange", verifier);
   setInterval(verifier, 2000);
   setInterval(texteEtat, 1000);
@@ -2388,18 +2419,20 @@ document.addEventListener("change", function (ev) {
   });
   if (!f) { return; }
   var GO = 1073741824, disque = document.querySelector("[data-cons-disque]");
-  function virgule(s) { return s.replace(".", ","); }
+  // Interface en anglais (SPEC § 159) : point décimal, « GB », « 30 d ».
+  var EN = document.documentElement.lang === "en";
+  function virgule(s) { return EN ? s : s.replace(".", ","); }
   function taille(n) {
-    if (n >= GO) { return virgule((n / GO).toFixed(1)) + " Go"; }
-    if (n >= 1048576) { return virgule((n / 1048576).toFixed(1)) + " Mo"; }
-    if (n >= 1024) { return Math.round(n / 1024) + " Ko"; }
-    return n <= 0 ? "0" : Math.round(n) + " octets";
+    if (n >= GO) { return virgule((n / GO).toFixed(1)) + (EN ? " GB" : " Go"); }
+    if (n >= 1048576) { return virgule((n / 1048576).toFixed(1)) + (EN ? " MB" : " Mo"); }
+    if (n >= 1024) { return Math.round(n / 1024) + (EN ? " kB" : " Ko"); }
+    return n <= 0 ? "0" : Math.round(n) + (EN ? " bytes" : " octets");
   }
   function texteSec(sel, sec) {
     for (var i = 0; i < sel.options.length; i++) {
-      if (parseInt(sel.options[i].getAttribute("data-sec"), 10) === sec) { return sel.options[i].textContent.replace(" (réglage actuel)", ""); }
+      if (parseInt(sel.options[i].getAttribute("data-sec"), 10) === sec) { return sel.options[i].textContent.replace(/ \([^)]*\)$/, ""); } // sans « (réglage actuel) »
     }
-    return Math.round(sec / 86400) + " j";
+    return Math.round(sec / 86400) + (EN ? " d" : " j");
   }
   function secChoisie(sel) { return parseInt(sel.options[sel.selectedIndex].getAttribute("data-sec"), 10) || 0; }
   function nombre(attr, el) { return parseFloat(el.getAttribute(attr)) || 0; }
@@ -2411,8 +2444,8 @@ document.addEventListener("change", function (ev) {
         k.querySelectorAll("select[data-cons-duree]").forEach(function (sel) {
           var cle = sel.getAttribute("data-cons-duree"), avant = nombre("data-actuel-" + cle, k), sec = secChoisie(sel);
           if (sec < avant) {
-            baisses.push((cle === "audit" ? "Journal d'audit" : "Alertes résolues et envois") + " : " + texteSec(sel, avant) + " → " + texteSec(sel, sec) +
-              " (plus ancien que " + texteSec(sel, sec) + " supprimé)");
+            baisses.push(mettre(T("%s : %s → %s (plus ancien que %s supprimé)"), cle === "audit" ? T("Journal d'audit") : T("Alertes résolues et envois"),
+              texteSec(sel, avant), texteSec(sel, sec), texteSec(sel, sec)));
           }
         });
         return;
@@ -2423,21 +2456,21 @@ document.addEventListener("change", function (ev) {
       var jours = sec / 86400, brut = pj * jours, prevu = brut, texte;
       if (pj <= 0) {
         prevu = occupe;
-        texte = "Prévu : pas encore mesuré (moins d'une heure de données)";
+        texte = T("Prévu : pas encore mesuré (moins d'une heure de données)");
       } else if (pl > 0 && brut > pl) {
         prevu = pl;
-        texte = "Prévu : " + taille(pl) + " (" + texteSec(sel, sec) + " × " + taille(pj) + " = " + taille(brut) + ", limité par le plafond : ~" + Math.floor(pl / pj) + " j gardés)";
+        texte = mettre(T("Prévu : %s (%s × %s = %s, limité par le plafond : ~%d j gardés)"), taille(pl), texteSec(sel, sec), taille(pj), taille(brut), Math.floor(pl / pj));
       } else {
-        texte = "Prévu : " + taille(brut) + " (" + texteSec(sel, sec) + " × " + taille(pj) + ")";
+        texte = mettre(T("Prévu : %s (%s × %s)"), taille(brut), texteSec(sel, sec), taille(pj));
       }
       prev.textContent = texte;
       prev.classList.toggle("limite", pj > 0 && pl > 0 && brut > pl);
       total += Math.max(prevu, occupe);
       if (sec < avantSec) {
-        baisses.push(titre + " : " + texteSec(sel, avantSec) + " → " + texteSec(sel, sec) + " (plus ancien que " + texteSec(sel, sec) + " supprimé)");
+        baisses.push(mettre(T("%s : %s → %s (plus ancien que %s supprimé)"), titre, texteSec(sel, avantSec), texteSec(sel, sec), texteSec(sel, sec)));
       }
       if (pl > 0 && (avantPl === 0 || pl < avantPl)) {
-        baisses.push("Plafond " + titre.toLowerCase() + " : " + (avantPl ? taille(avantPl) : "aucun") + " → " + taille(pl) + " (le plus ancien au-delà supprimé)");
+        baisses.push(mettre(T("Plafond %s : %s → %s (le plus ancien au-delà supprimé)"), titre.toLowerCase(), avantPl ? taille(avantPl) : T("aucun"), taille(pl)));
       }
     });
     if (disque) {
@@ -2445,7 +2478,7 @@ document.addEventListener("change", function (ev) {
       if (t) { t.textContent = taille(total); }
       var reste = nombre("data-libre", disque) - (total - nombre("data-mirador", disque)), tot = nombre("data-total", disque);
       if (etat && tot > 0) {
-        var c = reste < 0 ? ["erreur", "Pas assez de place"] : reste < Math.max(2 * GO, tot / 20) ? ["attention", "Peu de place"] : ["ok", "Assez de place"];
+        var c = reste < 0 ? ["erreur", T("Pas assez de place")] : reste < Math.max(2 * GO, tot / 20) ? ["attention", T("Peu de place")] : ["ok", T("Assez de place")];
         etat.className = "pastille " + c[0];
         etat.textContent = c[1];
       }
@@ -2460,7 +2493,7 @@ document.addEventListener("change", function (ev) {
     var ul = document.createElement("ul");
     baisses.forEach(function (b) { var li = document.createElement("li"); li.textContent = b; ul.appendChild(li); });
     var p = document.createElement("span");
-    p.textContent = "Ces données seront supprimées 5 min après l'enregistrement (annulable d'ici là) :";
+    p.textContent = T("Ces données seront supprimées 5 min après l'enregistrement (annulable d'ici là) :");
     txt.appendChild(p);
     txt.appendChild(ul);
   }
@@ -2788,7 +2821,7 @@ document.addEventListener("change", function (ev) {
   }
   if (pauseBtn) pauseBtn.addEventListener('click', function () {
     enPause = !enPause;
-    pauseBtn.textContent = enPause ? '▶ reprendre' : '❚❚ pause';
+    pauseBtn.textContent = enPause ? "▶ " + T("reprendre") : "❚❚ " + T("pause");
   });
   var source = new EventSource(page.getAttribute('data-flux-direct'));
   source.addEventListener('open', function () { if (etat) etat.classList.remove('coupe'); });
@@ -2797,7 +2830,7 @@ document.addEventListener("change", function (ev) {
     source.close();
     // « session » : session fermée ou compte désactivé (revue du 28/11).
     var r = ''; try { r = JSON.parse(e.data).raison; } catch (err) { r = ''; }
-    var texte = r === 'session' ? 'Session fermée : recharger la page' : 'Direct arrêté (30 min) : recharger la page';
+    var texte = r === 'session' ? T("Session fermée : recharger la page") : T("Direct arrêté (30 min) : recharger la page");
     if (etat) { etat.classList.add('coupe'); etat.lastChild.textContent = texte; }
   });
   source.addEventListener('minute', function (e) {
@@ -2869,7 +2902,7 @@ document.addEventListener("change", function (ev) {
   var nombre = barre.querySelector('[data-masse-nombre]');
   function compter() {
     var n = document.querySelectorAll('input[data-masse]:checked').length;
-    nombre.textContent = n ? n + (n > 1 ? ' machines cochées' : ' machine cochée') : 'Cocher des machines (présentation « Tableau »)';
+    nombre.textContent = n ? mettre(n > 1 ? T("%d machines cochées") : T("%d machine cochée"), n) : T("Cocher des machines (présentation « Tableau »)");
     barre.classList.toggle('active', n > 0);
   }
   document.addEventListener('change', function (e) {
@@ -2949,7 +2982,7 @@ document.addEventListener("change", function (ev) {
       if (i >= 0) {
         l.splice(i, 1);
       } else if (l.length >= MAXEP) {
-        b.title = "10 machines épinglées au plus";
+        b.title = T("10 machines épinglées au plus");
         return;
       } else {
         l.push(nom);
@@ -2971,7 +3004,9 @@ document.addEventListener("change", function (ev) {
     lignes[tr.getAttribute("data-bpd-machine")] = { tr: tr, serie: [], manque: 0, actuel: null };
   });
 
-  function nombre(v, d) { return v.toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d }); }
+  // Interface en anglais (SPEC § 159) : nombres à l'anglaise.
+  var EN = document.documentElement.lang === "en";
+  function nombre(v, d) { return v.toLocaleString(EN ? "en-US" : "fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d }); }
   // debit : octets/s → Mbit/s (maquette) ; kbit/s en dessous de 0,1 Mbit/s,
   // Gbit/s au-dessus de 1 000 Mbit/s.
   function debit(o) {
@@ -3044,7 +3079,7 @@ document.addEventListener("change", function (ev) {
     suivies.forEach(function (n) {
       var L = lignes[n], a = L.actuel;
       tracer(L, max);
-      if (L.svg) { L.svg.setAttribute("aria-label", n + " : " + (a ? "reçu " + debit(a[0]) + ", envoyé " + debit(a[1]) : "pas de relevé")); }
+      if (L.svg) { L.svg.setAttribute("aria-label", mettre(T("%s : %s"), n, a ? mettre(T("reçu %s, envoyé %s"), debit(a[0]), debit(a[1])) : T("pas de relevé"))); }
       poser(L.tr, "data-bpd-recu", a ? debit(a[0]) : "—");
       poser(L.tr, "data-bpd-envoye", a ? debit(a[1]) : "—");
       poser(L.tr, "data-bpd-part", a && tot > 0 ? Math.round(100 * (a[0] + a[1]) / tot) + " %" : "—");
@@ -3060,7 +3095,7 @@ document.addEventListener("change", function (ev) {
         c.textContent = "";
         c.appendChild(a);
       }
-      kpi("tete-texte", Math.round(100 * (tete.actuel[0] + tete.actuel[1]) / tot) + " % du total suivi · " + debit(tete.actuel[0] + tete.actuel[1]));
+      kpi("tete-texte", mettre(T("%d % du total suivi · %s"), Math.round(100 * (tete.actuel[0] + tete.actuel[1]) / tot), debit(tete.actuel[0] + tete.actuel[1])));
     }
     trier();
   }
@@ -3083,9 +3118,9 @@ document.addEventListener("change", function (ev) {
   function texteEtat() {
     if (arret || !etat || !src) { return; }
     var n = suivies.length || Object.keys(lignes).length;
-    if (titre) { titre.textContent = "En direct"; }
-    etat.textContent = " · " + n + (n > 1 ? " machines suivies" : " machine suivie") + " · chaque seconde · s'arrête dans " +
-      duree(maxS - (Date.now() - ouvertLe) / 1000);
+    if (titre) { titre.textContent = T("En direct"); }
+    etat.textContent = " · " + mettre(n > 1 ? T("%d machines suivies") : T("%d machine suivie"), n) + " · " +
+      mettre(T("chaque seconde · s'arrête dans %s"), duree(maxS - (Date.now() - ouvertLe) / 1000));
   }
   // debut : machines du flux et relevés déjà en mémoire (60 s au plus),
   // rangés à leur seconde.
@@ -3146,13 +3181,13 @@ document.addEventListener("change", function (ev) {
     src.addEventListener("fin", function (e) {
       var r = "";
       try { r = JSON.parse(e.data).raison; } catch (x) { r = ""; }
-      fermer(r === "session" ? "session fermée : recharger la page" : "15 min de direct : arrêté pour ne pas l'oublier");
-      bReprendre.textContent = "▶ Continuer en direct";
+      fermer(r === "session" ? T("session fermée : recharger la page") : T("15 min de direct : arrêté pour ne pas l'oublier"));
+      bReprendre.textContent = "▶ " + T("Continuer en direct");
     });
     src.onerror = function () {
       // Flux refusé (trop de pages en direct, plus aucune machine) ou
       // serveur coupé : EventSource réessaie seul ; arrêt après un échec franc.
-      if (src && src.readyState === 2) { fermer("direct indisponible pour le moment"); bReprendre.textContent = "Réessayer"; }
+      if (src && src.readyState === 2) { fermer(T("direct indisponible pour le moment")); bReprendre.textContent = T("Réessayer"); }
     };
   }
   // fermer : titre (« En pause », « Arrêté ») et raison dans le bandeau.
@@ -3163,7 +3198,7 @@ document.addEventListener("change", function (ev) {
     bloc.classList.add("arrete");
     if (bandeau) { bandeau.classList.remove("recu"); bandeau.classList.add("arrete"); }
     if (arret && etat) {
-      if (titre) { titre.textContent = quoi || "Arrêté"; }
+      if (titre) { titre.textContent = quoi || T("Arrêté"); }
       etat.textContent = " · " + arret;
     }
     bPause.hidden = true;
@@ -3179,7 +3214,7 @@ document.addEventListener("change", function (ev) {
       if (Date.now() - cacheLe > 30000) { fermer(""); } // personne ne regarde : l'agent s'arrête
     }
   }
-  bPause.addEventListener("click", function () { fermer("valeurs figées", "En pause"); bReprendre.textContent = "Reprendre"; bReprendre.focus(); });
+  bPause.addEventListener("click", function () { fermer(T("valeurs figées"), T("En pause")); bReprendre.textContent = T("Reprendre"); bReprendre.focus(); });
   bReprendre.addEventListener("click", function () { ouvrir(); });
   document.addEventListener("visibilitychange", verifier);
   setInterval(verifier, 2000);

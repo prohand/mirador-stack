@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"sort"
@@ -65,7 +66,7 @@ func (r ReglageBlocage) valider() error {
 	if len(r.Exclus) > 4096 {
 		errs = append(errs, errors.New("adresses jamais bloquées : 4 Kio au plus"))
 	} else if _, err := ingestion.LireIPs(r.Exclus); err != nil {
-		errs = append(errs, errors.New("adresses jamais bloquées : "+err.Error()))
+		errs = append(errs, fmt.Errorf("adresses jamais bloquées : %w", err))
 	}
 	return errors.Join(errs...)
 }
@@ -209,7 +210,7 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 	}
 }
 
-// servirBlocage : /blocage/<jeton>.txt (liste) et /blocage/installer.sh
+// servirBlocage : /blocklist/<jeton>.txt (liste) et /blocklist/install.sh
 // (script, public, sans secret) ; avant la liste d'adresses autorisées de
 // l'interface (un VPS ou OPNsense n'y est pas forcément), sans session.
 func (c *Console) servirBlocage(w http.ResponseWriter, r *http.Request) {
@@ -225,9 +226,9 @@ func (c *Console) servirBlocage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "trop d'appels", http.StatusTooManyRequests)
 		return
 	}
-	nom := strings.TrimPrefix(r.URL.Path, "/blocage/")
-	if nom == "installer.sh" {
-		s := statiques["/statique/mirador-blocage.sh"]
+	nom := strings.TrimPrefix(r.URL.Path, "/blocklist/")
+	if nom == "install.sh" {
+		s := statiques["/static/mirador-blocage.sh"]
 		if s == nil {
 			http.NotFound(w, r)
 			return
@@ -284,7 +285,7 @@ type donneesJetonBlocage struct {
 func (c *Console) postBlocage(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
-	vers := "/flux-bloques?vue=reseau#blocage"
+	vers := "/blocked-flows?vue=reseau#blocage"
 	r := c.lireBlocage(ctx)
 	switch f.texte("action") {
 	case "reglages":
@@ -327,7 +328,7 @@ func (c *Console) postBlocage(q *req) {
 			return
 		}
 		base := "https://" + q.r.Host
-		c.rendre(q, "blocage-jeton", "Liste de blocage", "tableaux", donneesJetonBlocage{URL: base + "/blocage/" + jeton + ".txt", Script: base + "/blocage/installer.sh"})
+		c.rendre(q, "blocage-jeton", "Liste de blocage", "tableaux", donneesJetonBlocage{URL: base + "/blocklist/" + jeton + ".txt", Script: base + "/blocklist/install.sh"})
 	default:
 		c.retour(q, vers, errors.New("action inconnue"), "")
 	}

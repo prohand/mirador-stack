@@ -1,30 +1,30 @@
 {{define "contenu"}}
-<h1>Installer Olvid</h1>
+<h1>{{t "Installer Olvid"}}</h1>
 {{template "onglets-reglages" (onglet $ "olvid")}}
-<p>Le bot Olvid tourne dans son propre conteneur (le daemon officiel). mirador ne pilote jamais Docker (ce serait lui donner les droits root sur le serveur) : vous lancez le conteneur, l'assistant fait le reste.</p>
-{{if .D.Actif}}<p class="message ok">Olvid est déjà activé. Refaire l'assistant crée une nouvelle clé client (l'identité du bot est reprise si elle porte le même nom).</p>{{end}}
-<section class="carte"><h2>1. Lancer le daemon Olvid</h2>
-<p>Sur le serveur, dans le dossier du <code>docker-compose.yml</code> de mirador, en root. D'abord, vérifier que le service Olvid est dans le compose :</p>
+<p>{{t "Le bot Olvid tourne dans son propre conteneur (le daemon officiel). mirador ne pilote jamais Docker (ce serait lui donner les droits root sur le serveur) : vous lancez le conteneur, l'assistant fait le reste."}}</p>
+{{if .D.Actif}}<p class="message ok">{{t "Olvid est déjà activé. Refaire l'assistant crée une nouvelle clé client (l'identité du bot est reprise si elle porte le même nom)."}}</p>{{end}}
+<section class="carte"><h2>{{t "1. Lancer le daemon Olvid"}}</h2>
+<p>{{t "Sur le serveur, dans le dossier du"}} <code>docker-compose.yml</code> {{t "de mirador, en root. D'abord, vérifier que le service Olvid est dans le compose :"}}</p>
 <pre>docker compose --profile olvid config --services</pre>
-<p class="aide"><small class="aide"><code>mirador-olvid</code> absent de la liste : le <code>docker-compose.yml</code> est plus ancien que le service Olvid (la mise à jour depuis l'interface ne change jamais ce fichier). Y copier le service <code>mirador-olvid</code> et ses deux volumes <code>olvid-donnees</code> et <code>olvid-sauvegardes</code> depuis <a href="https://github.com/prohand/mirador-stack/blob/main/deploy/serveur/docker-compose.yml" rel="noopener noreferrer" target="_blank">deploy/serveur/docker-compose.yml</a>, avec le même réseau que <code>mirador-server</code>.</small></p>
-<p>Puis lancer le daemon :</p>
+<p class="aide"><small class="aide"><code>mirador-olvid</code>{{t " absent de la liste : le "}}<code>docker-compose.yml</code>{{t " est plus ancien que le service Olvid (la mise à jour depuis l'interface ne change jamais ce fichier). Y copier le service "}}<code>mirador-olvid</code>{{t " et ses deux volumes "}}<code>olvid-donnees</code> {{t "et"}} <code>olvid-sauvegardes</code>{{t " depuis "}}<a href="https://github.com/prohand/mirador-stack/blob/main/deploy/serveur/docker-compose.yml" rel="noopener noreferrer" target="_blank">{{"deploy/serveur/docker-compose.yml"}}</a>{{t ", avec le même réseau que "}}<code>mirador-server</code>.</small></p>
+<p>{{t "Puis lancer le daemon :"}}</p>
 <pre>grep -q OLVID_ADMIN_CLIENT_KEY_CLI .env 2&gt;/dev/null || echo "OLVID_ADMIN_CLIENT_KEY_CLI=$(openssl rand -hex 32)" &gt;&gt; .env
 chmod 600 .env
 docker compose --profile olvid up -d
 grep OLVID_ADMIN_CLIENT_KEY_CLI .env</pre>
-<p class="aide"><small class="aide">La dernière ligne affiche la clé admin, à coller à l'étape 2. Le daemon (Java) met environ une minute à démarrer : <code>docker logs mirador-olvid | grep 50051</code> affiche « listening on port 50051 » quand il est prêt.</small></p>
+<p class="aide"><small class="aide">{{t "La dernière ligne affiche la clé admin, à coller à l'étape 2. Le daemon (Java) met environ une minute à démarrer :"}} <code>docker logs mirador-olvid | grep 50051</code> {{t "affiche « listening on port 50051 » quand il est prêt."}}</small></p>
 </section>
-<section class="carte"><h2>2. Connecter mirador au daemon</h2>
+<section class="carte"><h2>{{t "2. Connecter mirador au daemon"}}</h2>
 <form method="post" class="pile">{{template "csrf" .CSRF}}
-<div class="ligne"><label>Adresse du daemon <input name="adresse" value="{{.D.Adresse}}" required maxlength="100" size="30"></label>
-<button name="action" value="ping" class="secondaire" formnovalidate>Vérifier que le daemon répond</button></div>
-<label>Clé admin du daemon <input type="password" name="cle_admin" autocomplete="off" maxlength="200" required></label>
-<label>Nom du bot (affiché dans Olvid) <input name="nom" value="{{.D.Nom}}" required maxlength="40"></label>
-<small class="aide">Clé admin utilisée une seule fois, jamais gardée ; seule la clé client (chiffrée) est enregistrée.</small>
+<div class="ligne"><label>{{t "Adresse du daemon"}} <input name="adresse" value="{{.D.Adresse}}" required maxlength="100" size="30"></label>
+<button name="action" value="ping" class="secondaire" formnovalidate>{{t "Vérifier que le daemon répond"}}</button></div>
+<label>{{t "Clé admin du daemon"}} <input type="password" name="cle_admin" autocomplete="off" maxlength="200" required></label>
+<label>{{t "Nom du bot (affiché dans Olvid)"}} <input name="nom" value="{{.D.Nom}}" required maxlength="40"></label>
+<small class="aide">{{t "Clé admin utilisée une seule fois, jamais gardée ; seule la clé client (chiffrée) est enregistrée."}}</small>
 {{template "code2fa"}}
-<div class="ligne"><button>Créer le bot et activer Olvid</button></div>
+<div class="ligne"><button>{{t "Créer le bot et activer Olvid"}}</button></div>
 </form></section>
-<section class="carte"><h2>3. Ensuite</h2>
-<p>La page <strong>Olvid</strong> s'ouvre : inviter le bot depuis votre téléphone (QR code), échanger les codes à 4 chiffres, puis choisir la discussion qui reçoit les alertes. Enfin, dans <a href="/reglages/notifications">Notifications</a>, choisir Olvid comme canal principal ou de secours.</p>
+<section class="carte"><h2>{{t "3. Ensuite"}}</h2>
+<p>{{t "La page"}} <strong>Olvid</strong> {{t "s'ouvre : inviter le bot depuis votre téléphone (QR code), échanger les codes à 4 chiffres, puis choisir la discussion qui reçoit les alertes. Enfin, dans"}} <a href="/settings/notifications">{{t "Notifications"}}</a>{{t ", choisir Olvid comme canal principal ou de secours."}}</p>
 </section>
 {{end}}

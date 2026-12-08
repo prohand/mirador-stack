@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/secrets"
 )
@@ -348,6 +349,7 @@ func (p *Postier) noter(ctx context.Context, nom string, err error, verification
 func (p *Postier) prevenir(ctx context.Context, nom, role, transition, erreur string, t time.Time) {
 	p.mu.Lock()
 	mode := p.reglages.Mode
+	l := i18n.Lire(p.reglages.Langue)
 	var autres []string
 	for n, e := range p.etats {
 		if n != nom && !e.enPanne {
@@ -356,10 +358,13 @@ func (p *Postier) prevenir(ctx context.Context, nom, role, transition, erreur st
 	}
 	p.mu.Unlock()
 	sort.Strings(autres)
-	texte := fmt.Sprintf("⚠️ Canal %s (%s) en panne : %s\nLes alertes partent par : %s.", nom, role, erreur, listeOuAucun(autres))
+	// Rôle (« principal », « secours ») et erreur traduits s'ils sont au
+	// catalogue ; le nom du canal reste tel quel.
+	texte := i18n.Tf(l, "⚠️ Canal %s (%s) en panne : %s\nLes alertes partent par : %s.", nom, i18n.T(l, role),
+		i18n.Message(l, erreur), listeOuAucunL(l, autres))
 	typ, cibles := "panne_canal", autres
 	if transition == "retour" {
-		texte = fmt.Sprintf("✅ Canal %s (%s) revenu à la normale.", nom, role)
+		texte = i18n.Tf(l, "✅ Canal %s (%s) revenu à la normale.", nom, i18n.T(l, role))
 		typ, cibles = "retour_canal", append([]string{nom}, autres...)
 	}
 	m := &Message{Le: t, Groupe: "canal=" + nom, Gravite: alertes.Critique, Type: typ, Systeme: texte, Son: transition == "panne"}
@@ -420,9 +425,11 @@ func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 	return p.envoyer(ctx, m, true)
 }
 
-func listeOuAucun(noms []string) string {
+// listeOuAucunL : canaux qui restent, ou « aucun », dans la langue des
+// messages.
+func listeOuAucunL(l i18n.Langue, noms []string) string {
 	if len(noms) == 0 {
-		return "aucun autre canal (messages gardés en file d'attente)"
+		return i18n.T(l, "aucun autre canal (messages gardés en file d'attente)")
 	}
 	out := ""
 	for i, n := range noms {
@@ -608,6 +615,7 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 		p.clicsLe = t
 	}
 	offset := p.offset
+	l := i18n.Lire(p.reglages.Langue) // réponses dans la langue des messages
 	p.mu.Unlock()
 	if !du {
 		return
@@ -638,7 +646,7 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 			continue // bouton d'un autre groupe : ignoré, sans réponse
 		}
 		if len(cfg.Acquitteurs) > 0 && !slices.Contains(cfg.Acquitteurs, cb.De.ID) {
-			tg.repondreClic(ctxL, cb.ID, "Vous n'êtes pas autorisé à acquitter.", 0, 0, false)
+			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Vous n'êtes pas autorisé à acquitter."), 0, 0, false)
 			p.opt.Journal.Warn("acquittement Telegram refusé : personne non autorisée", "telegram_id", cb.De.ID)
 			continue
 		}
@@ -647,7 +655,7 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 			continue
 		}
 		if !p.compterClic(t) {
-			tg.repondreClic(ctxL, cb.ID, "Trop d'acquittements : réessayez dans une minute.", 0, 0, false)
+			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Trop d'acquittements : réessayez dans une minute."), 0, 0, false)
 			continue
 		}
 		qui := fmt.Sprintf("telegram:%d", cb.De.ID)
@@ -656,11 +664,12 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 		}
 		maintenant := p.opt.Maintenant()
 		if err := Acquitter(ctx, p.opt.DB, id, qui, "depuis Telegram", maintenant.Add(DureeAcquittement), maintenant); err != nil {
-			tg.repondreClic(ctxL, cb.ID, "Alerte déjà finie ou inconnue.", 0, 0, false)
+			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Alerte déjà finie ou inconnue."), 0, 0, false)
 			continue
 		}
 		p.opt.Journal.Info("alerte acquittée depuis Telegram", "alerte", id, "qui", qui)
-		tg.repondreClic(ctxL, cb.ID, fmt.Sprintf("Alerte n° %d prise en charge pour %s : rappel ensuite si elle dure.", id, fmt.Sprintf("%.0f h", DureeAcquittement.Hours())), cb.Message.Chat.ID, cb.Message.ID, true)
+		tg.repondreClic(ctxL, cb.ID, i18n.Tf(l, "Alerte n° %d prise en charge pour %s : rappel ensuite si elle dure.", id,
+			fmt.Sprintf("%.0f h", DureeAcquittement.Hours())), cb.Message.Chat.ID, cb.Message.ID, true)
 	}
 }
 
@@ -700,15 +709,16 @@ func (p *Postier) faireTests(ctx context.Context) {
 		canal, typ, essaiModele := strings.Cut(d.canal, "#")
 		p.mu.Lock()
 		e := p.etats[canal]
+		l := i18n.Lire(p.reglages.Langue)
 		p.mu.Unlock()
 		if e == nil {
 			statut, msgErr = "echec", "canal non configuré ou désactivé"
 		} else {
 			t := p.opt.Maintenant()
 			m := &Message{Le: t, Groupe: "test", Gravite: alertes.Info, Type: "test",
-				Systeme: "🧪 Message de test de mirador-server (canal " + canal + ")."}
+				Systeme: i18n.Tf(l, "🧪 Message de test de mirador-server (canal %s).", canal)}
 			if essaiModele {
-				m = MessageExemple(typ, t)
+				m = MessageExempleL(l, typ, t)
 				m.Groupe = "test"
 			}
 			if !p.envoyerA(ctx, canal, m) {
@@ -869,5 +879,5 @@ func delaiEnvoi(c Canal) time.Duration {
 // mise : options de mise en forme d'un envoi sur un canal (modèles des
 // messages compris, SPEC § 82).
 func (r Reglages) mise(loc *time.Location, canal string) Mise {
-	return Mise{Fuseau: loc, Lien: r.Lien, Modeles: r.Modeles, Canal: canal}
+	return Mise{Fuseau: loc, Lien: r.Lien, Modeles: r.Modeles, Canal: canal, Langue: i18n.Lire(r.Langue)}
 }

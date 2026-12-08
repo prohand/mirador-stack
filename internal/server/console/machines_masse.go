@@ -68,7 +68,11 @@ func (c *Console) postMachinesMasse(q *req) {
 				n++
 			}
 		}
-		ok = fmt.Sprintf("%d %s : %s token à la prochaine demande", n, accorder(n, "machine(s) approuvée(s)"), map[bool]string{true: "elle reçoit son", false: "elles reçoivent leur"}[n == 1])
+		// Marques « (s) » accordées à l'affichage (flash), après traduction.
+		ok = fmt.Sprintf("%d machine(s) approuvée(s) : elles reçoivent leur token à la prochaine demande", n)
+		if n == 1 {
+			ok = fmt.Sprintf("%d machine(s) approuvée(s) : elle reçoit son token à la prochaine demande", n)
+		}
 	case "actualiser":
 		sel, e := choisies()
 		if e != nil {
@@ -79,7 +83,7 @@ func (c *Console) postMachinesMasse(q *req) {
 			flotte.DemanderActualisation(m.ID, q.t)
 			n++
 		}
-		ok = fmt.Sprintf("%d %s : configuration relue dans la seconde (agents en attente)", n, accorder(n, "machine(s) actualisée(s)"))
+		ok = fmt.Sprintf("%d machine(s) actualisée(s) : configuration relue dans la seconde (agents en attente)", n)
 	case "etiquettes":
 		sel, e := choisies()
 		if e != nil {
@@ -111,7 +115,7 @@ func (c *Console) postMachinesMasse(q *req) {
 			}
 			n++
 		}
-		ok = fmt.Sprintf("site, type ou groupe changé sur %d %s", n, accorder(n, "machine(s)"))
+		ok = fmt.Sprintf("site, type ou groupe changé sur %d machine(s)", n)
 	case "version":
 		sel, e := choisies()
 		if e == nil {
@@ -135,9 +139,9 @@ func (c *Console) postMachinesMasse(q *req) {
 			}
 			n++
 		}
-		ok = fmt.Sprintf("version %s assignée à %d %s (mise à jour dans la fenêtre horaire)", v, n, accorder(n, "machine(s)"))
+		ok = fmt.Sprintf("version %s assignée à %d machine(s) (mise à jour dans la fenêtre horaire)", v, n)
 		if v == "" {
-			ok = fmt.Sprintf("version propre retirée sur %d %s : elles suivent la version du parc", n, accorder(n, "machine(s)"))
+			ok = fmt.Sprintf("version propre retirée sur %d machine(s) : elles suivent la version du parc", n)
 		}
 	default:
 		errs = append(errs, errors.New("action inconnue"))

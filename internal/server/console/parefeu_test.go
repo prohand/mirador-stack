@@ -72,13 +72,13 @@ func TestReglagePareFeu(t *testing.T) {
 		t.Errorf("défaut gardé : %+v", tous)
 	}
 	// Page Flux bloqués : tableau des sources et choix du sens.
-	_, corps, _ = b.get(cl, "/flux-bloques?sens=sortant")
-	if !strings.Contains(corps, "Vers où vont les flux bloqués") || !strings.Contains(corps, `href="/flux-bloques?sens=sortant"`) ||
+	_, corps, _ = b.get(cl, "/blocked-flows?sens=sortant")
+	if !strings.Contains(corps, "Vers où vont les flux bloqués") || !strings.Contains(corps, `href="/blocked-flows?sens=sortant"`) ||
 		strings.Contains(corps, "Adresses locales qui essaient de sortir") {
 		t.Error("page des sortants incomplète")
 	}
 	// Adresses locales : onglet « Mon réseau » (retour du 27/11).
-	if _, corps, _ = b.get(cl, "/flux-bloques?sens=sortant&vue=reseau"); !strings.Contains(corps, "Adresses locales qui essaient de sortir") {
+	if _, corps, _ = b.get(cl, "/blocked-flows?sens=sortant&vue=reseau"); !strings.Contains(corps, "Adresses locales qui essaient de sortir") {
 		t.Error("sortants, Mon réseau : adresses locales absentes")
 	}
 }

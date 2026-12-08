@@ -20,6 +20,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/modeles"
 )
@@ -91,6 +92,9 @@ type vueValeur struct {
 	// petite barre à côté du texte (maquette du 26/11).
 	Barre bool
 	Pct   float64
+	// mesure : valeur mise en forme (pas une étiquette) ; écrite à
+	// l'anglaise quand l'interface est en anglais.
+	mesure bool
 }
 
 type vueBarre struct {
@@ -152,7 +156,7 @@ func liensPeriodes(nom string, t *Tableau, vals map[string]string, active string
 			}
 		}
 		q.Set("periode", p)
-		out = append(out, lienPeriode{Texte: periodeFr(p), URL: "/tableaux/" + url.PathEscape(nom) + "?" + q.Encode(), Actif: p == active})
+		out = append(out, lienPeriode{Texte: periodeFr(p), URL: "/dashboards/" + url.PathEscape(nom) + "?" + q.Encode(), Actif: p == active})
 	}
 	return out
 }
@@ -236,7 +240,7 @@ func (c *Console) evaluerTableau(ctx context.Context, t *Tableau, vals map[strin
 				}
 				q.Set("tableau", t.Nom)
 				q.Set("panneau", strconv.Itoa(ri)+"."+strconv.Itoa(pi))
-				vp.Courbe = "/donnees/courbe?" + q.Encode()
+				vp.Courbe = "/data/chart?" + q.Encode()
 			} else if err := c.remplirPanneau(ctx, &vp, vals, pas, d, maintenant); err != nil {
 				vp.Erreur = err.Error()
 			}
@@ -251,7 +255,7 @@ func valeurVue(v float64, unite string, dec *int, seuils []Seuil, cs []Correspon
 	if txt, coul, ok := correspondance(v, cs); ok {
 		return vueValeur{Texte: txt, Couleur: coul, Brut: v}
 	}
-	return vueValeur{Texte: formater(v, unite, dec), Couleur: couleur(v, seuils), Brut: v}
+	return vueValeur{Texte: formater(v, unite, dec), Couleur: couleur(v, seuils), Brut: v, mesure: true}
 }
 
 func nomSerie(e labels.Labels) string {
@@ -519,6 +523,8 @@ func (c *Console) pageTableau(q *req) {
 		c.rendreCode(q, http.StatusNotFound, "introuvable", "Tableau introuvable", "tableaux", nil)
 		return
 	}
+	// Tableau fourni : textes dans la langue de l'interface (SPEC § 159).
+	t = c.traduireSi(q.l, t)
 	vals, periode, d, err := lireFiltres(t, q.r.URL.Query())
 	if err != nil {
 		c.flash(q, "", err.Error())
@@ -528,9 +534,61 @@ func (c *Console) pageTableau(q *req) {
 	vis := c.variables(ctx, t, vals, q.t) // avant completerTous : listes affichées sans la clé interne
 	c.completerTous(ctx, t, vals, q.t)
 	dt := donneesTableau{T: t, Installe: installe, Periode: periode, Periodes: periodesProposees, Tableaux: c.listeTableaux(),
-		Variables: vis, Rangees: c.evaluerTableau(ctx, t, vals, periode, d, q.t, nil),
+		Variables: vis, Rangees: traduireVues(q.l, c.evaluerTableau(ctx, t, vals, periode, d, q.t, nil)),
 		Liens: liensPeriodes(t.Nom, t, vals, periode)}
+	for i := range dt.Liens {
+		dt.Liens[i].Texte = q.V(dt.Liens[i].Texte)
+	}
 	c.rendre(q, "tableau", t.Titre, "tableaux", dt)
+}
+
+// evaluerTableauL : comme evaluerTableau, textes d'un tableau fourni dans la
+// langue demandée (titres, légendes, valeurs, messages). seulement : titres
+// des rangées en français, comme dans le tableau livré.
+func (c *Console) evaluerTableauL(ctx context.Context, l i18n.Langue, t *Tableau, vals map[string]string, periode string,
+	d time.Duration, maintenant time.Time, seulement map[string]bool) []vueRangee {
+	tt := c.traduireSi(l, t)
+	if tt != t && seulement != nil {
+		s := make(map[string]bool, len(seulement))
+		for k, v := range seulement {
+			s[i18n.T(l, k)] = v
+		}
+		seulement = s
+	}
+	return traduireVues(l, c.evaluerTableau(ctx, tt, vals, periode, d, maintenant, seulement))
+}
+
+// traduireVues : valeurs mises en forme (« 12,5 Gio » → « 12.5 GiB ») et
+// messages des panneaux dans la langue demandée. Les titres viennent du
+// tableau (déjà traduit par traduireTableau).
+func traduireVues(l i18n.Langue, rs []vueRangee) []vueRangee {
+	if l != i18n.EN {
+		return rs
+	}
+	val := func(v *vueValeur) {
+		if v.mesure {
+			v.Texte = i18n.Valeur(l, v.Texte)
+		}
+	}
+	for ri := range rs {
+		for pi := range rs[ri].Panneaux {
+			p := &rs[ri].Panneaux[pi] // #nosec G602 -- ri et pi viennent des range juste au-dessus
+			p.Erreur, p.Note = i18n.Message(l, p.Erreur), i18n.Message(l, p.Note)
+			for i := range p.Chiffres {
+				val(&p.Chiffres[i])
+			}
+			for i := range p.Barres {
+				p.Barres[i].Texte = i18n.Valeur(l, p.Barres[i].Texte)
+				p.Barres[i].Prevision = i18n.Message(l, p.Barres[i].Prevision)
+			}
+			for i := range p.Lignes {
+				for j := range p.Lignes[i] {
+					val(&p.Lignes[i][j])
+				}
+			}
+		}
+	}
+	return rs
 }
 
 // --- Données d'une courbe (JSON pour graphes.js) -------------------------------------
@@ -561,6 +619,7 @@ func (c *Console) donneesCourbe(q *req) {
 	w := q.w
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	t, _ := c.tableauOuCatalogue(q.r.URL.Query().Get("tableau"))
+	t = c.traduireSi(q.l, t) // légendes des courbes (SPEC § 159)
 	var p *Panneau
 	if t != nil {
 		var ri, pi int
@@ -571,13 +630,13 @@ func (c *Console) donneesCourbe(q *req) {
 	}
 	if p == nil || p.Type != PanneauCourbe {
 		w.WriteHeader(http.StatusNotFound)
-		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: "panneau inconnu"})
+		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: q.T("panneau inconnu")})
 		return
 	}
 	vals, _, d, err := lireFiltres(t, q.r.URL.Query())
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: err.Error()})
+		_ = json.NewEncoder(w).Encode(jsonCourbe{Erreur: q.T(err.Error())})
 		return
 	}
 	c.completerTous(q.r.Context(), t, vals, q.t)
@@ -596,7 +655,7 @@ func (c *Console) donneesCourbe(q *req) {
 		if fin.After(q.t) {
 			fin = q.t
 		}
-		donnees.Annotations = c.annotationsMachine(q.r.Context(), vals["instance"], time.Unix(donnees.X[0], 0), fin)
+		donnees.Annotations = c.annotationsMachineL(q.r.Context(), vals["instance"], time.Unix(donnees.X[0], 0), fin, q.l)
 	}
 	ecrireCourbe(q, donnees)
 }
@@ -639,6 +698,7 @@ func (c *Console) seuilModele(ctx context.Context, s *SeuilModele, instance stri
 // gzip les divise par ~5 pour un téléphone ou une liaison lente).
 func ecrireCourbe(q *req, donnees jsonCourbe) {
 	w := q.w
+	donnees.Erreur = q.T(donnees.Erreur) // message dans la langue de l'interface (SPEC § 159)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	if strings.Contains(q.r.Header.Get("Accept-Encoding"), "gzip") {
 		w.Header().Set("Content-Encoding", "gzip")

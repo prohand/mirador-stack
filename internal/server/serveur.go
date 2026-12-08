@@ -32,6 +32,7 @@ import (
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
 	"mirador-stack/internal/server/ingestion"
+	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
@@ -258,6 +259,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			(&changements.Detecteur{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements")),
 				Journal: journal.With("composant", "changements")}).Boucle,
 			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,
+			// Adresses IP (IPAM, SPEC § 158) : rien tant qu'il est désactivé.
+			(&ipam.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "ipam")),
+				Journal: journal.With("composant", "ipam")}).Boucle,
 			// Expiration des noms de domaine (demande du 27/11).
 			(&domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
 				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }}).Boucle}
@@ -379,7 +383,7 @@ func (s *Serveur) routesInterface() http.Handler {
 			defer charge.Noter(charge.Interface, time.Now())
 		}
 		// Seule la publication d'une version de l'agent dépasse 1 Mio.
-		if r.URL.Path == "/mises-a-jour/publier" {
+		if r.URL.Path == "/updates/publish" {
 			publication.ServeHTTP(w, r)
 			return
 		}

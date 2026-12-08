@@ -19,14 +19,14 @@ func TestSessionsPartiellesLimitees(t *testing.T) {
 	var clients []*http.Client
 	for i := 0; i < 5; i++ {
 		c := b.client()
-		if code, _, _ := b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
+		if code, _, _ := b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
 			t.Fatalf("mot de passe %d : %d", i, code)
 		}
 		clients = append(clients, c)
 		b.h.avancer(time.Second)
 	}
 	for i, c := range clients {
-		code, _, _ := b.get(c, "/connexion/code")
+		code, _, _ := b.get(c, "/login/code")
 		if ouverte := code == http.StatusOK; ouverte != (i >= 2) {
 			t.Errorf("session partielle %d : ouverte = %v", i, ouverte)
 		}

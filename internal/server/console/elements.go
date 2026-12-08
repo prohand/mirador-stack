@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -127,7 +128,7 @@ func (c *Console) elementsDuParc(ctx context.Context, parc []ligneParc, t time.T
 	}
 	for _, l := range c.conteneursDuParc(ctx, t) {
 		e := element{Cle: "c:" + l.Machine + "/" + l.Nom, Nom: l.Nom, Sorte: sorteConteneur, Etat: l.Etat, Classe: "ok", Groupe: l.Machine,
-			Lien: "/conteneurs/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom), Sous: l.Etat}
+			Lien: "/containers/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom), Sous: l.Etat}
 		switch {
 		case l.Probleme && l.ClasseEtat == "erreur" || l.ClasseSante == "erreur" || l.OOM:
 			e.Classe = "cr"
@@ -146,7 +147,7 @@ func (c *Console) elementsDuParc(ctx context.Context, parc []ligneParc, t time.T
 		for _, s := range ss {
 			k := cleSonde(instanceDe(s), s.Nom)
 			e := element{Cle: "s:" + s.Nom, Nom: s.Nom, Sorte: sorteSonde + " " + s.Type, Classe: "mu", Etat: "Pas encore d'essai", Sous: "pas d'essai",
-				Lien: "/sondes/" + url.PathEscape(s.Nom)}
+				Lien: "/probes/" + url.PathEscape(s.Nom)}
 			if v, ok := lues["succes"][k]; ok {
 				ms := strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 0, 64) + " ms"
 				switch {
@@ -239,6 +240,16 @@ func (c *Console) pageElements(q *req) {
 	d.Page = min(max(d.Page, 1), d.Pages)
 	debut := (d.Page - 1) * elementsParPage
 	d.Lignes = d.Lignes[debut:min(debut+elementsParPage, d.Total)]
+	// Textes produits ici (états, « le serveur », sortes des éléments
+	// d'une application) dans la langue de l'interface ; copies, la liste
+	// commune (ruche, fiches) reste en français.
+	if q.l != i18n.FR {
+		for i := range d.Lignes {
+			e := &d.Lignes[i]
+			e.Etat = q.T(e.Etat) // « Lente · 12 ms », « En marche · sain »…
+			e.Liens = liensEnLangue(q.l, e.Liens)
+		}
+	}
 	lien := func(p int) string {
 		v := url.Values{}
 		for k, x := range map[string]string{"sorte": d.Sorte, "etiquette": d.Filtre, "q": d.Q} {
@@ -250,9 +261,9 @@ func (c *Console) pageElements(q *req) {
 			v.Set("page", strconv.Itoa(p))
 		}
 		if len(v) == 0 {
-			return "/elements"
+			return "/items"
 		}
-		return "/elements?" + v.Encode()
+		return "/items?" + v.Encode()
 	}
 	if d.Page > 1 {
 		d.LienPrec = lien(d.Page - 1)
@@ -261,4 +272,26 @@ func (c *Console) pageElements(q *req) {
 		d.LienSuiv = lien(d.Page + 1)
 	}
 	c.rendre(q, "elements", "Éléments", "elements", d)
+}
+
+// liensEnLangue : liens d'un élément dans une langue (« le serveur »,
+// sorte des éléments d'une application) ; copie, la liste commune reste en
+// français. Les noms des éléments restent tels quels.
+func liensEnLangue(l i18n.Langue, ls []lienElement) []lienElement {
+	if l == i18n.FR {
+		return ls
+	}
+	out := make([]lienElement, len(ls))
+	for j, x := range ls {
+		switch {
+		case x.Quoi == "faite depuis" && x.Lien == "":
+			x.Nom = i18n.Message(l, x.Nom) // « le serveur »
+		case x.Quoi == "comprend":
+			if sorte, nom, ok := strings.Cut(x.Nom, " "); ok {
+				x.Nom = i18n.Message(l, sorte) + " " + nom
+			}
+		}
+		out[j] = x
+	}
+	return out
 }

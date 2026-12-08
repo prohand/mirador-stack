@@ -14,11 +14,11 @@ import (
 func TestSitesRenommer(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/reglages/sites")
+	csrf := b.csrf(c, "/settings/sites")
 	ctx := context.Background()
 	poster := func(v url.Values) (string, string) {
 		v.Set("csrf", csrf)
-		_, corps, ent := b.post(c, "/reglages/sites", v)
+		_, corps, ent := b.post(c, "/settings/sites", v)
 		return corps, ent.Get("Location")
 	}
 	for _, x := range [][2]string{{"sites", "maison"}, {"sites", "bureau"}, {"groupes", "dns"}, {"groupes", "web"}} {
@@ -38,9 +38,9 @@ func TestSitesRenommer(t *testing.T) {
 	exec(`INSERT INTO tableaux(nom, contenu, modifie_le, modifie_par) VALUES ('maison-reseau', '{"requete":"x{site=\"maison\"}"}', 1, 'admin')`)
 
 	// Page : machines en pastilles, « Aussi utilisé par », panneau avec l'impact.
-	_, corps, _ := b.get(c, "/reglages/sites?liste=sites&renommer=maison")
+	_, corps, _ := b.get(c, "/settings/sites?liste=sites&renommer=maison")
 	for _, attendu := range []string{`href="/machines/pc1"`, "1 maintenance", "Renommer « maison »", "<strong>2 machines</strong>",
-		`href="/regles/modifier/MaisonLente"`, `href="/tableaux/maison-reseau"`, "à vérifier"} {
+		`href="/rules/edit/MaisonLente"`, `href="/dashboards/maison-reseau"`, "à vérifier"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
@@ -120,7 +120,7 @@ func TestSitesRenommer(t *testing.T) {
 	if v != "vm" {
 		t.Fatalf("pc1 : type %q", v)
 	}
-	if _, corps, _ = b.get(c, "/reglages/sites?liste=types&machines=vm"); !strings.Contains(corps, `value="pc1" checked`) {
+	if _, corps, _ = b.get(c, "/settings/sites?liste=types&machines=vm"); !strings.Contains(corps, `value="pc1" checked`) {
 		t.Error("pc1 non cochée dans « Machines… »")
 	}
 	poster(url.Values{"liste": {"types"}, "action": {"machines"}, "valeur": {"vm"}})

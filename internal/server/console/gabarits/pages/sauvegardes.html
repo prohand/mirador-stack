@@ -1,51 +1,51 @@
 {{define "contenu"}}{{$d := .D}}{{$r := $d.R}}
-<h1>Sauvegardes</h1>
+<h1>{{t "Sauvegardes"}}</h1>
 {{template "onglets-reglages" (onglet $ "sauvegardes")}}
 {{/* Retour du 21/11 (maquette validée) : résumé, destinations en cartes, heure dans le fuseau de l'interface. */}}
-<section class="carte"><div class="entete-carte"><h2>État</h2>{{with $d.Derniere}}{{if egal .Statut "ok"}}<span class="pastille ok">Dernière sauvegarde réussie</span>{{else if egal .Statut "echec"}}<span class="pastille erreur">Dernière sauvegarde en échec</span>{{else}}<span class="pastille info">{{motTechnique .Statut}}</span>{{end}}{{else}}<span class="pastille">Aucune sauvegarde</span>{{end}}</div>
+<section class="carte"><div class="entete-carte"><h2>{{t "État"}}</h2>{{with $d.Derniere}}{{if egal .Statut "ok"}}<span class="pastille ok">{{t "Dernière sauvegarde réussie"}}</span>{{else if egal .Statut "echec"}}<span class="pastille erreur">{{t "Dernière sauvegarde en échec"}}</span>{{else}}<span class="pastille info">{{t (motTechnique .Statut)}}</span>{{end}}{{else}}<span class="pastille">{{t "Aucune sauvegarde"}}</span>{{end}}</div>
 <div class="notif-tuiles">
-<div class="notif-tuile"><small>Dernière</small>{{with $d.Derniere}}<b>{{depuisS .DemandeeLe}}</b><small>{{dateS .DemandeeLe}}{{if .Taille}} · {{taille .Taille}}{{end}}{{with .Destinations}} · {{.}}{{end}}</small>{{if .Erreur}}<small class="erreur-texte">{{.Erreur}}</small>{{end}}{{else}}<b>—</b>{{end}}</div>
-<div class="notif-tuile"><small>Prochaine</small>{{if $d.Prochaine.IsZero}}<b>—</b><small>planification arrêtée</small>{{else}}<b>{{heure $d.Prochaine}}</b><small>chaque jour ({{$d.Fuseau}})</small>{{end}}</div>
-<div class="notif-tuile"><small>Contenu</small><b>Configuration et base</b><small>métriques : {{if $r.Metriques}}oui{{else}}non{{end}} · logs : {{if $r.Logs}}oui{{else}}non{{end}}</small></div>
-<div class="notif-tuile"><small>Hors du VPS</small>{{if $d.HorsVPS}}<b>{{if $d.SFTP}}SFTP{{end}}{{if and $d.SFTP $d.S3}} + {{end}}{{if $d.S3}}S3{{end}}</b><small>copie à chaque sauvegarde</small>{{else}}<b class="attention-texte">aucune copie</b><small>configurer SFTP ou S3 ci-dessous</small>{{end}}</div>
+<div class="notif-tuile"><small>{{t "Dernière"}}</small>{{with $d.Derniere}}<b>{{depuisS .DemandeeLe}}</b><small>{{dateS .DemandeeLe}}{{if .Taille}} · {{taille .Taille}}{{end}}{{with .Destinations}} · {{t .}}{{end}}</small>{{if .Erreur}}<small class="erreur-texte">{{t .Erreur}}</small>{{end}}{{else}}<b>—</b>{{end}}</div>
+<div class="notif-tuile"><small>{{t "Prochaine"}}</small>{{if $d.Prochaine.IsZero}}<b>—</b><small>{{t "planification arrêtée"}}</small>{{else}}<b>{{heure $d.Prochaine}}</b><small>{{tf "chaque jour (%s)" $d.Fuseau}}</small>{{end}}</div>
+<div class="notif-tuile"><small>{{t "Contenu"}}</small><b>{{t "Configuration et base"}}</b><small>{{t "métriques :"}} {{if $r.Metriques}}{{t "oui"}}{{else}}{{t "non"}}{{end}} · {{t "logs :"}} {{if $r.Logs}}{{t "oui"}}{{else}}{{t "non"}}{{end}}</small></div>
+<div class="notif-tuile"><small>{{t "Hors du VPS"}}</small>{{if $d.HorsVPS}}<b>{{if $d.SFTP}}SFTP{{end}}{{if and $d.SFTP $d.S3}} + {{end}}{{if $d.S3}}S3{{end}}</b><small>{{t "copie à chaque sauvegarde"}}</small>{{else}}<b class="attention-texte">{{t "aucune copie"}}</b><small>{{t "configurer SFTP ou S3 ci-dessous"}}</small>{{end}}</div>
 </div>
-{{if .Admin}}<form method="post" class="ligne sauv-maintenant">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="maintenant"><button class="petit">Sauvegarder maintenant</button>{{with $d.Archives}}{{with index . 0}} <a class="bouton secondaire petit" href="/reglages/sauvegardes/telecharger/{{.Nom}}" download title="Archive chiffrée : il faut la clé des secrets pour la restaurer">Télécharger la dernière ({{taille .Taille}})</a>{{end}}{{end}}
-<label class="case"><input type="checkbox" name="metriques" value="1"> + métriques</label><label class="case"><input type="checkbox" name="logs" value="1"> + logs</label><small class="doux">faite par le serveur dans la minute</small></form>{{end}}
+{{if .Admin}}<form method="post" class="ligne sauv-maintenant">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="maintenant"><button class="petit">{{t "Sauvegarder maintenant"}}</button>{{with $d.Archives}}{{with index . 0}} <a class="bouton secondaire petit" href="/settings/backups/download/{{.Nom}}" download title="{{t "Archive chiffrée : il faut la clé des secrets pour la restaurer"}}">{{tf "Télécharger la dernière (%s)" (taille .Taille)}}</a>{{end}}{{end}}
+<label class="case"><input type="checkbox" name="metriques" value="1"> {{t "+ métriques"}}</label><label class="case"><input type="checkbox" name="logs" value="1"> {{t "+ logs"}}</label><small class="doux">{{t "faite par le serveur dans la minute"}}</small></form>{{end}}
 </section>
 
 <form method="post" class="pile large form-large">{{template "csrf" .CSRF}}
-<section class="carte"><h2>Destinations</h2><div class="cons-grille">
-<div class="cons-carte"><div class="cons-tete"><h3>Dossier local</h3><span class="pastille ok">toujours</span></div>
-<small class="doux">{{len $d.Archives}} {{accord (len $d.Archives) "archive(s)"}}{{if $d.TailleArchives}} · {{taille $d.TailleArchives}}{{end}} · dans le dossier des données du serveur</small>
-<label>Archives gardées <input type="number" name="conserver" value="{{$r.Conserver}}" min="1" max="365"> <small class="aide">défaut {{$d.Defaut.Conserver}} ; les plus anciennes partent en premier</small></label></div>
-<div class="cons-carte"><div class="cons-tete"><h3>SFTP</h3>{{if $d.SFTP}}<span class="pastille ok">configuré</span>{{else}}<span class="pastille">non configuré</span>{{end}}</div>
-<small class="doux">{{if $d.SFTP}}{{$r.SFTP.Utilisateur}}@{{$r.SFTP.Hote}}:{{$r.SFTP.Dossier}}{{else}}un autre serveur, par SSH (clé, empreinte de l'hôte vérifiée){{end}}</small>
-<details class="reglage-dest"><summary class="bouton secondaire petit">{{if $d.SFTP}}Modifier{{else}}Configurer{{end}}</summary><div class="pile">
-<div class="ligne"><label>Hôte:port <input name="sftp_hote" value="{{$r.SFTP.Hote}}" maxlength="200"></label><label>Utilisateur <input name="sftp_utilisateur" value="{{$r.SFTP.Utilisateur}}" maxlength="100"></label></div>
-<label>Dossier distant <input name="sftp_dossier" value="{{$r.SFTP.Dossier}}" maxlength="300"></label>
-<label>Empreinte de l'hôte (SHA256:…, obligatoire) <input name="sftp_empreinte" value="{{$r.SFTP.EmpreinteHote}}" maxlength="60"></label>
-<label>Clé privée SSH {{if $r.SFTP.CleSSH}}<small>(enregistrée)</small>{{end}} <textarea name="sftp_cle" rows="3" placeholder="(inchangée)" maxlength="10000"></textarea></label>
-<small class="aide">Vider « Hôte:port » retire la destination.</small></div></details></div>
-<div class="cons-carte"><div class="cons-tete"><h3>S3</h3>{{if $d.S3}}<span class="pastille ok">configuré</span>{{else}}<span class="pastille">non configuré</span>{{end}}</div>
-<small class="doux">{{if $d.S3}}{{$r.S3.Seau}} · {{$r.S3.Adresse}}{{else}}Scaleway, OVH, Backblaze… conseil : clé en écriture seule{{end}}</small>
-<details class="reglage-dest"><summary class="bouton secondaire petit">{{if $d.S3}}Modifier{{else}}Configurer{{end}}</summary><div class="pile">
-<div class="ligne"><label>Adresse <input name="s3_adresse" value="{{$r.S3.Adresse}}" placeholder="https://s3.fr-par.scw.cloud" maxlength="200"></label><label>Région <input name="s3_region" value="{{$r.S3.Region}}" maxlength="40"></label></div>
-<div class="ligne"><label>Compartiment <input name="s3_seau" value="{{$r.S3.Seau}}" maxlength="100"></label><label>Préfixe <input name="s3_prefixe" value="{{$r.S3.Prefixe}}" maxlength="100"></label></div>
-<div class="ligne"><label>Clé d'accès <input name="s3_cle_acces" value="{{$r.S3.CleAcces}}" maxlength="200"></label><label>Secret {{template "secret" "s3_secret"}}</label></div>
-<label class="case"><input type="checkbox" name="s3_style_hote" value="1" {{if $r.S3.StyleHote}}checked{{end}}> Adresse de type https://compartiment.adresse/</label>
-<small class="aide">Conseil : clé S3 en écriture seule + règle de cycle de vie (un serveur compromis ne peut pas effacer les sauvegardes). Vider « Adresse » retire la destination.</small></div></details></div>
+<section class="carte"><h2>{{t "Destinations"}}</h2><div class="cons-grille">
+<div class="cons-carte"><div class="cons-tete"><h3>{{t "Dossier local"}}</h3><span class="pastille ok">{{t "toujours"}}</span></div>
+<small class="doux">{{len $d.Archives}} {{accord (len $d.Archives) "archive(s)"}}{{if $d.TailleArchives}} · {{taille $d.TailleArchives}}{{end}} · {{t "dans le dossier des données du serveur"}}</small>
+<label>{{t "Archives gardées"}} <input type="number" name="conserver" value="{{$r.Conserver}}" min="1" max="365"> <small class="aide">{{tf "défaut %d ; les plus anciennes partent en premier" $d.Defaut.Conserver}}</small></label></div>
+<div class="cons-carte"><div class="cons-tete"><h3>SFTP</h3>{{if $d.SFTP}}<span class="pastille ok">{{t "configuré"}}</span>{{else}}<span class="pastille">{{t "non configuré"}}</span>{{end}}</div>
+<small class="doux">{{if $d.SFTP}}{{$r.SFTP.Utilisateur}}@{{$r.SFTP.Hote}}:{{$r.SFTP.Dossier}}{{else}}{{t "un autre serveur, par SSH (clé, empreinte de l'hôte vérifiée)"}}{{end}}</small>
+<details class="reglage-dest"><summary class="bouton secondaire petit">{{if $d.SFTP}}{{t "Modifier"}}{{else}}{{t "Configurer"}}{{end}}</summary><div class="pile">
+<div class="ligne"><label>{{t "Hôte:port"}} <input name="sftp_hote" value="{{$r.SFTP.Hote}}" maxlength="200"></label><label>{{t "Utilisateur"}} <input name="sftp_utilisateur" value="{{$r.SFTP.Utilisateur}}" maxlength="100"></label></div>
+<label>{{t "Dossier distant"}} <input name="sftp_dossier" value="{{$r.SFTP.Dossier}}" maxlength="300"></label>
+<label>{{t "Empreinte de l'hôte (SHA256:…, obligatoire)"}} <input name="sftp_empreinte" value="{{$r.SFTP.EmpreinteHote}}" maxlength="60"></label>
+<label>{{t "Clé privée SSH"}} {{if $r.SFTP.CleSSH}}<small>{{t "(enregistrée)"}}</small>{{end}} <textarea name="sftp_cle" rows="3" placeholder="{{t "(inchangée)"}}" maxlength="10000"></textarea></label>
+<small class="aide">{{t "Vider « Hôte:port » retire la destination."}}</small></div></details></div>
+<div class="cons-carte"><div class="cons-tete"><h3>S3</h3>{{if $d.S3}}<span class="pastille ok">{{t "configuré"}}</span>{{else}}<span class="pastille">{{t "non configuré"}}</span>{{end}}</div>
+<small class="doux">{{if $d.S3}}{{$r.S3.Seau}} · {{$r.S3.Adresse}}{{else}}{{t "Scaleway, OVH, Backblaze… conseil : clé en écriture seule"}}{{end}}</small>
+<details class="reglage-dest"><summary class="bouton secondaire petit">{{if $d.S3}}{{t "Modifier"}}{{else}}{{t "Configurer"}}{{end}}</summary><div class="pile">
+<div class="ligne"><label>{{t "Adresse"}} <input name="s3_adresse" value="{{$r.S3.Adresse}}" placeholder="{{t "https://s3.fr-par.scw.cloud"}}" maxlength="200"></label><label>{{t "Région"}} <input name="s3_region" value="{{$r.S3.Region}}" maxlength="40"></label></div>
+<div class="ligne"><label>{{t "Compartiment"}} <input name="s3_seau" value="{{$r.S3.Seau}}" maxlength="100"></label><label>{{t "Préfixe"}} <input name="s3_prefixe" value="{{$r.S3.Prefixe}}" maxlength="100"></label></div>
+<div class="ligne"><label>{{t "Clé d'accès"}} <input name="s3_cle_acces" value="{{$r.S3.CleAcces}}" maxlength="200"></label><label>{{t "Secret"}} {{template "secret" "s3_secret"}}</label></div>
+<label class="case"><input type="checkbox" name="s3_style_hote" value="1" {{if $r.S3.StyleHote}}checked{{end}}> {{t "Adresse de type https://compartiment.adresse/"}}</label>
+<small class="aide">{{t "Conseil : clé S3 en écriture seule + règle de cycle de vie (un serveur compromis ne peut pas effacer les sauvegardes). Vider « Adresse » retire la destination."}}</small></div></details></div>
 </div></section>
-<section class="carte"><h2>Planification</h2><div class="ligne sauv-plan">
-<label class="case"><input type="checkbox" name="actif" value="1" {{if $r.Actif}}checked{{end}}> Chaque jour</label>
-<label>À <select name="heure_locale">{{range $d.Heures}}<option{{if egal . $d.HeureLocale}} selected{{end}}>{{.}}</option>{{end}}</select> <small class="aide">heure de {{$d.Fuseau}} (défaut {{heureLocaleDe $d.Defaut.Heure}})</small></label>
-<label class="case"><input type="checkbox" name="metriques" value="1" {{if $r.Metriques}}checked{{end}}> Inclure les métriques</label>
-<label class="case"><input type="checkbox" name="logs" value="1" {{if $r.Logs}}checked{{end}}> Inclure les logs</label></div>
-<small class="aide">Configuration et base : toujours. Métriques et logs : volumineux.</small></section>
-{{if .Admin}}<section class="carte">{{template "code2fa"}}<div class="ligne"><button>Enregistrer</button><button name="action" value="defaut" class="secondaire" data-confirmer="Rétablir les valeurs par défaut (destinations retirées) ?">Valeurs par défaut</button></div></section>{{end}}
+<section class="carte"><h2>{{t "Planification"}}</h2><div class="ligne sauv-plan">
+<label class="case"><input type="checkbox" name="actif" value="1" {{if $r.Actif}}checked{{end}}> {{t "Chaque jour"}}</label>
+<label>{{t "À"}} <select name="heure_locale">{{range $d.Heures}}<option{{if egal . $d.HeureLocale}} selected{{end}}>{{.}}</option>{{end}}</select> <small class="aide">{{tf "heure de %s (défaut %s)" $d.Fuseau (heureLocaleDe $d.Defaut.Heure)}}</small></label>
+<label class="case"><input type="checkbox" name="metriques" value="1" {{if $r.Metriques}}checked{{end}}> {{t "Inclure les métriques"}}</label>
+<label class="case"><input type="checkbox" name="logs" value="1" {{if $r.Logs}}checked{{end}}> {{t "Inclure les logs"}}</label></div>
+<small class="aide">{{t "Configuration et base : toujours. Métriques et logs : volumineux."}}</small></section>
+{{if .Admin}}<section class="carte">{{template "code2fa"}}<div class="ligne"><button>{{t "Enregistrer"}}</button><button name="action" value="defaut" class="secondaire" data-confirmer="{{t "Rétablir les valeurs par défaut (destinations retirées) ?"}}">{{t "Valeurs par défaut"}}</button></div></section>{{end}}
 </form>
 
-<section class="carte"><h2>Historique</h2>{{if $d.Historique}}<div class="defile"><table data-cartes><thead><tr><th>Quand</th><th>Origine</th><th>État</th><th class="nombre">Taille</th><th>Destinations</th><th>Erreur</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>
-{{range $d.Historique}}<tr><td class="sans-coupure">{{dateS .DemandeeLe}}</td><td>{{motTechnique .Origine}}</td><td><span class="pastille {{if egal .Statut "ok"}}ok{{else if egal .Statut "echec"}}erreur{{end}}">{{motTechnique .Statut}}</span></td><td class="nombre">{{if .Taille}}{{taille .Taille}}{{end}}</td><td>{{.Destinations}}</td><td>{{if .Erreur}}<span class="erreur-texte">{{.Erreur}}</span>{{end}}</td>{{if $.Admin}}<td>{{with index $d.ATelecharger .Fichier}}<a class="pastille" href="/reglages/sauvegardes/telecharger/{{.}}" download title="Archive chiffrée : il faut la clé des secrets pour la restaurer">Télécharger</a>{{end}}</td>{{end}}</tr>{{end}}
-</tbody></table></div>{{else}}{{template "vide" "Aucune sauvegarde."}}{{end}}
-<p class="aide"><small class="aide">Restaurer une sauvegarde : <em>docs/sauvegarde-restauration.md</em>.</small></p></section>
+<section class="carte"><h2>{{t "Historique"}}</h2>{{if $d.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Origine"}}</th><th>{{t "État"}}</th><th class="nombre">{{t "Taille"}}</th><th>{{t "Destinations"}}</th><th>{{t "Erreur"}}</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>
+{{range $d.Historique}}<tr><td class="sans-coupure">{{dateS .DemandeeLe}}</td><td>{{t (motTechnique .Origine)}}</td><td><span class="pastille {{if egal .Statut "ok"}}ok{{else if egal .Statut "echec"}}erreur{{end}}">{{t (motTechnique .Statut)}}</span></td><td class="nombre">{{if .Taille}}{{taille .Taille}}{{end}}</td><td>{{t .Destinations}}</td><td>{{if .Erreur}}<span class="erreur-texte">{{t .Erreur}}</span>{{end}}</td>{{if $.Admin}}<td>{{with index $d.ATelecharger .Fichier}}<a class="pastille" href="/settings/backups/download/{{.}}" download title="{{t "Archive chiffrée : il faut la clé des secrets pour la restaurer"}}">{{t "Télécharger"}}</a>{{end}}</td>{{end}}</tr>{{end}}
+</tbody></table></div>{{else}}{{template "vide" (t "Aucune sauvegarde.")}}{{end}}
+<p class="aide"><small class="aide">{{t "Restaurer une sauvegarde :"}} <em>{{t "docs/sauvegarde-restauration.md"}}</em>.</small></p></section>
 {{end}}

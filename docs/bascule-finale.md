@@ -19,7 +19,6 @@ commande.
 |---|---|---|
 | Étape 6 validée (collecteur du LAN en place, Alloy et unpoller arrêtés sur le LAN) | `docs/bascule-collecteur.md` | |
 | Chaque machine de l'ancienne stack a son agent mirador, approuvé, **avec son site** | Machines (et commande 1 ci-dessous) | |
-| Comparaison vmalert : 7 jours sans écart inexpliqué | Alertes › Comparaison vmalert, export CSV | |
 | Règles importées sans source dans mirador désactivées (`ProxmoxMuet` : mirador ne reçoit pas le metric server de Proxmox ; la panne du nœud est couverte par `AgentMuet`) | Règles | |
 | Mode **actif** (fait le 13/11) ; canal principal et secours testés | Réglages › Notifications › Tester | |
 | Heartbeat HetrixTools réglé dans mirador (il remplace le `Watchdog` d'Alertmanager) | Réglages › Notifications › Heartbeat « OK » | |
@@ -53,7 +52,7 @@ double depuis le 13/11).
 3. Le lendemain : Réglages › Notifications › Tester (Telegram reçu),
    HetrixTools toujours vert, plus de doublons.
 
-vmalert continue d'évaluer (la comparaison reste utile) mais n'envoie plus
+vmalert continue d'évaluer mais n'envoie plus
 rien : ses erreurs « Alertmanager injoignable » dans ses logs sont normales.
 
 **Retour arrière** :
@@ -92,9 +91,8 @@ Une machine à la fois, en commençant par `srv-test`. Sur chaque machine :
 Sur le nœud Proxmox : Datacenter › Metric Server › désactiver l'entrée qui
 envoie vers l'ancienne stack (la case « Disable », sans la supprimer).
 
-Après la dernière machine, la page Comparaison vmalert n'a plus de sens
-(vmalert ne reçoit plus rien) : vider l'adresse de vmalert dans
-Réglages › Notifications.
+(La comparaison avec vmalert a été supprimée le 08/12, SPEC § 161 : plus
+rien à vider dans les réglages.)
 
 **Retour arrière** : `sudo systemctl enable --now alloy` (et les
 minuteries ou lignes cron remises).
@@ -232,8 +230,7 @@ après 30 jours.
 5. nginx : supprimer les lignes commentées en phase C ; supprimer la table
    des tokens d'Alloy.
 6. mirador : supprimer les règles importées désactivées qui n'ont plus de
-   source (`ProxmoxMuet`, `SyslogMuet`…) ; Réglages › Notifications : retirer
-   l'adresse de vmalert si ce n'est pas déjà fait.
+   source (`ProxmoxMuet`, `SyslogMuet`…).
 
 ## Mesures à me coller
 
@@ -278,8 +275,7 @@ sur le réseau `obs` et l'agent mirador du VPS se sert de
    echo "Dossiers montés (gardés, à voir) : $BINDS"
    ```
 
-3. mirador : Réglages › Notifications : vider l'adresse de vmalert ;
-   Règles : désactiver les règles importées sans source (`ProxmoxMuet`,
+3. mirador : Règles : désactiver les règles importées sans source (`ProxmoxMuet`,
    `SyslogMuet`…).
 4. Fait le 24/11. Relevé du VPS ensuite :
    - `/opt/obs` ne contient plus que le compose (aucun service gardé :

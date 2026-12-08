@@ -28,8 +28,8 @@ var reURLPing = regexp.MustCompile(`<code id="url-ping">([^<]+)</code>`)
 func TestTachesPing(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/taches")
-	code, corps, _ := b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Sauvegarde NAS"},
+	csrf := b.csrf(c, "/tasks")
+	code, corps, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Sauvegarde NAS"},
 		"periode": {"86400"}, "marge": {"1"}, "gravite": {"critical"}})
 	if code != http.StatusOK {
 		t.Fatalf("création : %d", code)
@@ -54,7 +54,7 @@ func TestTachesPing(t *testing.T) {
 		t.Fatalf("le reste de la console doit rester fermé : %d", code)
 	}
 	b.c.securite.Store(func() *Securite { s := SecuriteDefaut(); return &s }())
-	_, corps, _ = b.get(c, "/taches")
+	_, corps, _ = b.get(c, "/tasks")
 	for _, attendu := range []string{"Sauvegarde NAS", "Échec · code 3", "disque plein", "2 min", "Signal (curl)"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
@@ -64,10 +64,10 @@ func TestTachesPing(t *testing.T) {
 		t.Error("le jeton ne doit plus être affiché")
 	}
 	// Recherche par nom ou machine (grand parc, SPEC § 141).
-	if _, c1, _ := b.get(c, "/taches?q=nas"); !strings.Contains(c1, "Échec · code 3") || !strings.Contains(c1, `value="nas"`) {
+	if _, c1, _ := b.get(c, "/tasks?q=nas"); !strings.Contains(c1, "Échec · code 3") || !strings.Contains(c1, `value="nas"`) {
 		t.Error("recherche : tâche attendue absente")
 	}
-	if _, c2, _ := b.get(c, "/taches?q=introuvable"); strings.Contains(c2, "Échec · code 3") {
+	if _, c2, _ := b.get(c, "/tasks?q=introuvable"); strings.Contains(c2, "Échec · code 3") {
 		t.Error("recherche : tâche non filtrée")
 	}
 	// Limite : 60 appels par minute et par adresse.
@@ -82,20 +82,20 @@ func TestTachesPing(t *testing.T) {
 	}
 	// Bouton « Ajouter » : formulaire en haut de page, champ Nom prêt
 	// (retour du 20/11 : formulaire en bas, le bouton semblait sans effet).
-	_, page0, _ := b.get(c, "/taches")
-	if !strings.Contains(page0, `href="/taches?ajout=1#nouvelle"`) || strings.Contains(page0, `id="nouvelle"`) {
+	_, page0, _ := b.get(c, "/tasks")
+	if !strings.Contains(page0, `href="/tasks?ajout=1#nouvelle"`) || strings.Contains(page0, `id="nouvelle"`) {
 		t.Error("bouton Ajouter : lien ou formulaire fermé attendu")
 	}
-	_, page0, _ = b.get(c, "/taches?ajout=1")
+	_, page0, _ = b.get(c, "/tasks?ajout=1")
 	if i, j := strings.Index(page0, `id="nouvelle"`), strings.Index(page0, "<h2>Suivies</h2>"); i < 0 || j < 0 || i > j || !strings.Contains(page0, "autofocus") {
 		t.Error("formulaire d'ajout : absent, ou pas en haut de page")
 	}
 	// Entrée de menu à part (retour du 20/11), plus d'onglet dans Sondes.
-	_, page, _ := b.get(c, "/taches")
-	if !strings.Contains(page, `data-cle="taches"`) || !strings.Contains(page, `href="/taches" title="Tâches planifiées" class="`) {
+	_, page, _ := b.get(c, "/tasks")
+	if !strings.Contains(page, `data-cle="taches"`) || !strings.Contains(page, `href="/tasks" title="Tâches planifiées" class="`) {
 		t.Error("entrée « Tâches planifiées » absente du menu")
 	}
-	if _, page, _ = b.get(c, "/sondes"); strings.Contains(page, `<a href="/taches">Tâches planifiées</a></p>`) {
+	if _, page, _ = b.get(c, "/probes"); strings.Contains(page, `<a href="/tasks">Tâches planifiées</a></p>`) {
 		t.Error("onglet Tâches encore dans Sondes")
 	}
 }
@@ -188,11 +188,11 @@ func TestErreurTache(t *testing.T) {
 		{[]string{"__name__", "mirador_tache_code", "instance", "web1", "job", "node", "source", "systemd", "tache", "certbot.timer"}, constante(1)},
 	})
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	if _, page, _ := b.get(c, "/taches"); !strings.Contains(page, `href="/taches/erreur?cle=web1%7csystemd%7ccertbot.timer" data-panneau`) &&
-		!strings.Contains(page, `href="/taches/erreur?cle=web1|systemd|certbot.timer" data-panneau`) {
+	if _, page, _ := b.get(c, "/tasks"); !strings.Contains(page, `href="/tasks/error?cle=web1%7csystemd%7ccertbot.timer" data-panneau`) &&
+		!strings.Contains(page, `href="/tasks/error?cle=web1|systemd|certbot.timer" data-panneau`) {
 		t.Errorf("bouton « Voir l'erreur » absent :\n%s", extrait(page, "certbot"))
 	}
-	_, corps, _ := b.get(c, "/taches/erreur?cle="+url.QueryEscape("web1|systemd|certbot.timer"))
+	_, corps, _ := b.get(c, "/tasks/error?cle="+url.QueryEscape("web1|systemd|certbot.timer"))
 	for _, attendu := range []string{"Dernières lignes du journal de certbot.service", `<span class="e">Failed to renew certificate`, "Processing /etc/letsencrypt",
 		"Échec · code 1", "Ouvrir dans Logs"} {
 		if !strings.Contains(corps, attendu) {
@@ -203,17 +203,17 @@ func TestErreurTache(t *testing.T) {
 		t.Error("logs d'un autre service mélangés")
 	}
 	// Signal curl en échec avec un message.
-	csrf := b.csrf(c, "/taches")
-	_, page, _ := b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Sauvegarde NAS"}, "periode": {"86400"}, "marge": {"1"}, "gravite": {"warning"}})
+	csrf := b.csrf(c, "/tasks")
+	_, page, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Sauvegarde NAS"}, "periode": {"86400"}, "marge": {"1"}, "gravite": {"warning"}})
 	adresse := trouver(t, reURLPing, page)
 	anonyme := b.client()
 	b.get(anonyme, adresse[strings.Index(adresse, "/ping/"):]+"/echec?message=disque%20plein")
 	ts, _ := taches.Lister(context.Background(), b.db)
-	_, corps, _ = b.get(c, "/taches/erreur?cle=ping:"+strconv.FormatInt(ts[0].ID, 10))
+	_, corps, _ = b.get(c, "/tasks/error?cle=ping:"+strconv.FormatInt(ts[0].ID, 10))
 	if !strings.Contains(corps, "<h3>Message</h3><p>disque plein</p>") {
 		t.Errorf("message du signal absent :\n%s", extrait(corps, "Message"))
 	}
-	if code, _, _ := b.get(c, "/taches/erreur?cle=inconnue"); code != http.StatusNotFound {
+	if code, _, _ := b.get(c, "/tasks/error?cle=inconnue"); code != http.StatusNotFound {
 		t.Errorf("tâche inconnue : %d", code)
 	}
 }

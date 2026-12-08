@@ -34,7 +34,7 @@ var reEmpreinte = regexp.MustCompile(`name="empreinte" value="([0-9a-f]+)"`)
 func TestEditeurTableaux(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/tableaux")
+	csrf := b.csrf(c, "/dashboards")
 	poster := func(chemin string, v url.Values) (int, string) {
 		t.Helper()
 		v.Set("csrf", csrf)
@@ -43,18 +43,18 @@ func TestEditeurTableaux(t *testing.T) {
 	}
 	empreinte := func(nom string) string {
 		t.Helper()
-		_, corps, _ := b.get(c, "/tableaux/"+nom+"/modifier")
+		_, corps, _ := b.get(c, "/dashboards/"+nom+"/edit")
 		return trouver(t, reEmpreinte, corps)
 	}
 
-	if code, loc := poster("/tableaux", url.Values{"action": {"creer"}, "titre": {"Serveurs Web à moi"}}); code != http.StatusSeeOther || loc != "/tableaux/serveurs-web-a-moi/modifier" {
+	if code, loc := poster("/dashboards", url.Values{"action": {"creer"}, "titre": {"Serveurs Web à moi"}}); code != http.StatusSeeOther || loc != "/dashboards/serveurs-web-a-moi/edit" {
 		t.Fatalf("création : %d %s", code, loc)
 	}
 	nom := "serveurs-web-a-moi"
 	if b.c.origineTableau(nom) != OriginePerso || len(b.c.tableau(nom).Rangees) != 1 {
 		t.Fatal("tableau créé absent")
 	}
-	ici := "/tableaux/" + nom + "/modifier"
+	ici := "/dashboards/" + nom + "/edit"
 	poster(ici, url.Values{"action": {"rangee-ajouter"}, "titre": {"Disques"}, "empreinte": {empreinte(nom)}})
 	if len(b.c.tableau(nom).Rangees) != 2 {
 		t.Fatal("rangée non ajoutée")
@@ -83,13 +83,13 @@ func TestEditeurTableaux(t *testing.T) {
 		"expr0": {"sum(up{instance=~\"$instance\"}"}, "seuils": {"erreur\n1 ok"}, "correspondances": {"0 = Aucune erreur\n1..5 = Peu"},
 		"action": {"enregistrer"}}
 	pan.Set("empreinte", empreinte(nom))
-	poster("/tableaux/"+nom+"/panneau", pan)
+	poster("/dashboards/"+nom+"/panel", pan)
 	if len(b.c.tableau(nom).Rangees[1].Panneaux) != 0 {
 		t.Fatal("expression fausse acceptée")
 	}
 	pan.Set("expr0", "sum(up)")
 	pan.Set("empreinte", empreinte(nom))
-	poster("/tableaux/"+nom+"/panneau", pan)
+	poster("/dashboards/"+nom+"/panel", pan)
 	ps := b.c.tableau(nom).Rangees[1].Panneaux
 	if len(ps) != 1 || ps[0].Largeur != 4 || len(ps[0].Seuils) != 2 || ps[0].Seuils[0].Valeur != nil || len(ps[0].Correspondances) != 2 ||
 		ps[0].Correspondances[0].Couleur != "erreur" || ps[0].Correspondances[1].De == nil || ps[0].Requetes[0].ID != "A" {
@@ -101,16 +101,16 @@ func TestEditeurTableaux(t *testing.T) {
 	pan.Set("titre", "Autre titre")
 	pan.Set("action", "apercu")
 	pan.Set("csrf", csrf)
-	if code, corps, _ := b.post(c, "/tableaux/"+nom+"/panneau", pan); code != http.StatusOK || !strings.Contains(corps, "Aperçu") ||
+	if code, corps, _ := b.post(c, "/dashboards/"+nom+"/panel", pan); code != http.StatusOK || !strings.Contains(corps, "Aperçu") ||
 		b.c.tableau(nom).Rangees[1].Panneaux[0].Titre != "Machines up" {
 		t.Fatalf("aperçu : %d", code)
 	}
 	// Page du tableau : largeur choisie → grille de 12 colonnes.
-	if _, corps, _ := b.get(c, "/tableaux/"+nom); !strings.Contains(corps, `panneaux douze`) || !strings.Contains(corps, `panneau-chiffre l4`) {
+	if _, corps, _ := b.get(c, "/dashboards/"+nom); !strings.Contains(corps, `panneaux douze`) || !strings.Contains(corps, `panneau-chiffre l4`) {
 		t.Error("largeur absente de la page")
 	}
 	// Export puis import : nouveau tableau, même contenu.
-	_, js, _ := b.get(c, "/tableaux/"+nom+"/export.json")
+	_, js, _ := b.get(c, "/dashboards/"+nom+"/export.json")
 	var exp Tableau
 	if err := json.Unmarshal([]byte(js), &exp); err != nil || exp.Nom != nom {
 		t.Fatalf("export : %v", err)
@@ -122,9 +122,9 @@ func TestEditeurTableaux(t *testing.T) {
 	fw, _ := mw.CreateFormFile("fichier", "export.json")
 	_, _ = fw.Write([]byte(js))
 	_ = mw.Close()
-	rq, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/tableaux", &corpsImport)
+	rq, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/dashboards", &corpsImport)
 	rq.Header.Set("Content-Type", mw.FormDataContentType())
-	if r, err := c.Do(rq); err != nil || r.StatusCode != http.StatusSeeOther || r.Header.Get("Location") != "/tableaux/serveurs-web-a-moi-2" {
+	if r, err := c.Do(rq); err != nil || r.StatusCode != http.StatusSeeOther || r.Header.Get("Location") != "/dashboards/serveurs-web-a-moi-2" {
 		t.Fatalf("import : %v %v", err, r.Header.Get("Location"))
 	}
 
@@ -135,49 +135,49 @@ func TestEditeurTableaux(t *testing.T) {
 	if b.c.tableau(f) != nil {
 		t.Fatal("tableau fourni installé d'office")
 	}
-	if _, corps, _ := b.get(c, "/tableaux"); !strings.Contains(corps, "Proposés par mirador") || !strings.Contains(corps, titre) {
+	if _, corps, _ := b.get(c, "/dashboards"); !strings.Contains(corps, "Proposés par mirador") || !strings.Contains(corps, titre) {
 		t.Fatal("catalogue absent")
 	}
-	if code, corps, _ := b.get(c, "/tableaux/"+f); code != http.StatusOK || !strings.Contains(corps, "Installer ce tableau") {
+	if code, corps, _ := b.get(c, "/dashboards/"+f); code != http.StatusOK || !strings.Contains(corps, "Installer ce tableau") {
 		t.Fatalf("aperçu du catalogue : %d", code)
 	}
 	if code, _, _ := b.get(c, "/machines"); code != http.StatusOK {
 		t.Error("page Machines cassée sans le tableau Linux installé")
 	}
-	poster("/tableaux", url.Values{"action": {"installer"}, "nom": {f}})
+	poster("/dashboards", url.Values{"action": {"installer"}, "nom": {f}})
 	if b.c.tableau(f) == nil || b.c.origineTableau(f) != OrigineFourni {
 		t.Fatal("installation ratée")
 	}
-	poster("/tableaux/"+f+"/modifier", url.Values{"action": {"proprietes"}, "titre": {"Mes Linux"}, "periode": {"24h"},
+	poster("/dashboards/"+f+"/edit", url.Values{"action": {"proprietes"}, "titre": {"Mes Linux"}, "periode": {"24h"},
 		"variables": {"instance | Machine | label_values(node_uname_info, instance)"}, "empreinte": {empreinte(f)}})
 	if b.c.tableau(f).Titre != "Mes Linux" || b.c.origineTableau(f) != OrigineModifie || tableauxDepart[f].Titre != titre {
 		t.Fatal("tableau fourni non modifié (ou original touché)")
 	}
-	poster("/tableaux", url.Values{"action": {"retablir"}, "nom": {f}})
+	poster("/dashboards", url.Values{"action": {"retablir"}, "nom": {f}})
 	if b.c.tableau(f).Titre != titre || b.c.origineTableau(f) != OrigineFourni {
 		t.Fatal("rétablissement raté")
 	}
-	if _, _ = poster("/tableaux", url.Values{"action": {"supprimer"}, "nom": {f}, "code": {"000000"}}); b.c.tableau(f) == nil {
+	if _, _ = poster("/dashboards", url.Values{"action": {"supprimer"}, "nom": {f}, "code": {"000000"}}); b.c.tableau(f) == nil {
 		t.Fatal("suppression sans bon code 2FA")
 	}
 	b.h.avancer(31 * time.Second)
-	poster("/tableaux", url.Values{"action": {"supprimer"}, "nom": {f}, "code": {b.code(secret)}})
+	poster("/dashboards", url.Values{"action": {"supprimer"}, "nom": {f}, "code": {b.code(secret)}})
 	if b.c.tableau(f) != nil {
 		t.Fatal("tableau fourni non supprimé")
 	}
-	if _, corps, _ := b.get(c, "/tableaux"); !strings.Contains(corps, `name="nom" value="serveurs-linux"><button name="action" value="installer"`) {
+	if _, corps, _ := b.get(c, "/dashboards"); !strings.Contains(corps, `name="nom" value="serveurs-linux"><button name="action" value="installer"`) {
 		t.Error("tableau supprimé pas de nouveau proposé")
 	}
-	if code, _, _ := b.get(c, "/tableaux/"+f+"/supprimer"); code != http.StatusNotFound {
+	if code, _, _ := b.get(c, "/dashboards/"+f+"/delete"); code != http.StatusNotFound {
 		t.Error("page de suppression d'un tableau non installé")
 	}
-	poster("/tableaux", url.Values{"action": {"installer"}, "nom": {f}})
+	poster("/dashboards", url.Values{"action": {"installer"}, "nom": {f}})
 	if b.c.tableau(f) == nil {
 		t.Fatal("tableau fourni non réinstallé")
 	}
 	// Tableau créé ici : supprimé pour de bon.
 	b.h.avancer(31 * time.Second)
-	poster("/tableaux", url.Values{"action": {"supprimer"}, "nom": {nom}, "code": {b.code(secret)}})
+	poster("/dashboards", url.Values{"action": {"supprimer"}, "nom": {nom}, "code": {b.code(secret)}})
 	if b.c.tableau(nom) != nil {
 		t.Fatal("tableau perso non supprimé")
 	}
@@ -200,15 +200,15 @@ func TestAppliquerOrdre(t *testing.T) {
 func TestEffacerTestsCanaux(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/reglages/notifications")
+	csrf := b.csrf(c, "/settings/notifications")
 	_, _ = b.db.Exec(`INSERT INTO tests_canaux(canal, demande_le, fait_le, statut, erreur) VALUES ('olvid', 1, 2, 'echec', 'x'), ('telegram', 3, 4, 'ok', ''), ('ntfy', 5, 0, '', '')`)
-	b.post(c, "/reglages/notifications", url.Values{"csrf": {csrf}, "action": {"test-effacer"}, "id": {"1"}})
+	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"test-effacer"}, "id": {"1"}})
 	var n int
 	_ = b.db.QueryRow(`SELECT COUNT(*) FROM tests_canaux`).Scan(&n)
 	if n != 2 {
 		t.Fatalf("après effacement d'une ligne : %d", n)
 	}
-	b.post(c, "/reglages/notifications", url.Values{"csrf": {csrf}, "action": {"tests-effacer"}})
+	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"tests-effacer"}})
 	_ = b.db.QueryRow(`SELECT COUNT(*) FROM tests_canaux`).Scan(&n)
 	if n != 1 {
 		t.Fatalf("après « tout effacer » : %d (le test en attente doit rester)", n)
@@ -219,29 +219,29 @@ func TestEffacerTestsCanaux(t *testing.T) {
 func TestSitesEtTypes(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/reglages/sites")
+	csrf := b.csrf(c, "/settings/sites")
 	ctx := context.Background()
 	if l := b.c.lireListes(ctx); len(l.Sites) != 0 || !slices.Contains(l.Types, "vm") {
 		t.Fatalf("listes par défaut : %+v", l)
 	}
-	b.post(c, "/reglages/sites", url.Values{"csrf": {csrf}, "liste": {"sites"}, "action": {"ajouter"}, "valeur": {"maison"}})
-	b.post(c, "/reglages/sites", url.Values{"csrf": {csrf}, "liste": {"sites"}, "action": {"ajouter"}, "valeur": {"pas bon"}})
+	b.post(c, "/settings/sites", url.Values{"csrf": {csrf}, "liste": {"sites"}, "action": {"ajouter"}, "valeur": {"maison"}})
+	b.post(c, "/settings/sites", url.Values{"csrf": {csrf}, "liste": {"sites"}, "action": {"ajouter"}, "valeur": {"pas bon"}})
 	if l := b.c.lireListes(ctx); !slices.Equal(l.Sites, []string{"maison"}) {
 		t.Fatalf("sites : %+v", l.Sites)
 	}
-	if _, corps, _ := b.get(c, "/machines/ajouter"); !strings.Contains(corps, `<option >maison</option>`) && !strings.Contains(corps, `<option>maison</option>`) {
+	if _, corps, _ := b.get(c, "/machines/add"); !strings.Contains(corps, `<option >maison</option>`) && !strings.Contains(corps, `<option>maison</option>`) {
 		t.Error("site absent de la liste déroulante")
 	}
 	// Jeton : site hors liste refusé, site de la liste accepté.
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/machines/jeton", url.Values{"csrf": {csrf}, "duree": {"1h"}, "site": {"ailleurs"}, "code": {b.code(secret)}})
+	b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "duree": {"1h"}, "site": {"ailleurs"}, "code": {b.code(secret)}})
 	var n int
 	_ = b.db.QueryRow(`SELECT COUNT(*) FROM jetons_enrolement`).Scan(&n)
 	if n != 0 {
 		t.Fatal("jeton créé avec un site inconnu")
 	}
 	b.h.avancer(31 * time.Second)
-	_, corps, _ := b.post(c, "/machines/jeton", url.Values{"csrf": {csrf}, "duree": {"1h"}, "site": {"maison"}, "env": {"vm"},
+	_, corps, _ := b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "duree": {"1h"}, "site": {"maison"}, "env": {"vm"},
 		"envoi": {"metriques"}, "maj_auto": {"1"}, "code": {b.code(secret)}})
 	if !strings.Contains(corps, "--sans-logs --auto-update</pre>") {
 		t.Error("commande sans --auto-update (case cochée)")
@@ -253,29 +253,29 @@ func TestSitesEtTypes(t *testing.T) {
 	}
 	// Valeur utilisée par une machine : suppression refusée.
 	_, _ = b.db.Exec(`INSERT INTO machines(nom, statut, cree_le, site) VALUES ('pc', 'approuvee', 1, 'maison')`)
-	b.post(c, "/reglages/sites", url.Values{"csrf": {csrf}, "liste": {"sites"}, "action": {"supprimer"}, "valeur": {"maison"}})
+	b.post(c, "/settings/sites", url.Values{"csrf": {csrf}, "liste": {"sites"}, "action": {"supprimer"}, "valeur": {"maison"}})
 	if l := b.c.lireListes(ctx); !slices.Contains(l.Sites, "maison") {
 		t.Fatal("site utilisé supprimé")
 	}
 	// Groupes : même liste ; nom choisi au jeton (11/11).
-	b.post(c, "/reglages/sites", url.Values{"csrf": {csrf}, "liste": {"groupes"}, "action": {"ajouter"}, "valeur": {"dns"}})
+	b.post(c, "/settings/sites", url.Values{"csrf": {csrf}, "liste": {"groupes"}, "action": {"ajouter"}, "valeur": {"dns"}})
 	if l := b.c.lireListes(ctx); !slices.Contains(l.Groupes, "dns") {
 		t.Fatalf("groupes : %+v", l.Groupes)
 	}
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/machines/jeton", url.Values{"csrf": {csrf}, "duree": {"1h"}, "groupe": {"inconnu"}, "nom": {"dns02"}, "code": {b.code(secret)}})
+	b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "duree": {"1h"}, "groupe": {"inconnu"}, "nom": {"dns02"}, "code": {b.code(secret)}})
 	_ = b.db.QueryRow(`SELECT COUNT(*) FROM jetons_enrolement`).Scan(&n)
 	if n != 1 {
 		t.Fatal("jeton créé avec un groupe inconnu")
 	}
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/machines/jeton", url.Values{"csrf": {csrf}, "duree": {"1h"}, "groupe": {"dns"}, "nom": {"DNS02"}, "code": {b.code(secret)}})
+	b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "duree": {"1h"}, "groupe": {"dns"}, "nom": {"DNS02"}, "code": {b.code(secret)}})
 	var groupe, nom string
 	_ = b.db.QueryRow(`SELECT groupe, nom FROM jetons_enrolement WHERE nom != ''`).Scan(&groupe, &nom)
 	if groupe != "dns" || nom != "dns02" {
 		t.Fatalf("jeton : groupe %q, nom %q", groupe, nom)
 	}
-	if _, corps, _ := b.get(c, "/reglages/agents"); !strings.Contains(corps, `portee=groupe:dns`) {
+	if _, corps, _ := b.get(c, "/settings/agents"); !strings.Contains(corps, `portee=groupe:dns`) {
 		t.Error("groupe absent de la configuration des agents")
 	}
 	// Approbation : nom corrigé et groupe choisi.
@@ -317,9 +317,9 @@ func TestIconesDessinees(t *testing.T) {
 func TestPlusDeRaccourcisPages(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/tableaux")
-	b.post(c, "/tableaux", url.Values{"csrf": {csrf}, "action": {"installer-page"}, "nom": {"logs"}})
-	if _, corps, _ := b.get(c, "/tableaux"); strings.Contains(corps, `class="carte lien-carte" href="/logs"`) || strings.Contains(corps, "installer-page") ||
+	csrf := b.csrf(c, "/dashboards")
+	b.post(c, "/dashboards", url.Values{"csrf": {csrf}, "action": {"installer-page"}, "nom": {"logs"}})
+	if _, corps, _ := b.get(c, "/dashboards"); strings.Contains(corps, `class="carte lien-carte" href="/logs"`) || strings.Contains(corps, "installer-page") ||
 		strings.Contains(corps, "page de mirador") {
 		t.Error("raccourci de page encore proposé sur la page Tableaux")
 	}
@@ -330,21 +330,21 @@ func TestPlusDeRaccourcisPages(t *testing.T) {
 func TestClePubliqueInterface(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/mises-a-jour")
-	if _, corps, _ := b.get(c, "/mises-a-jour"); !strings.Contains(corps, "Aucune clé") {
+	csrf := b.csrf(c, "/updates")
+	if _, corps, _ := b.get(c, "/updates"); !strings.Contains(corps, "Aucune clé") {
 		t.Fatal("absence de clé non signalée")
 	}
 	cle := strings.Repeat("B", 43) + "="
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle}, "code": {b.code(secret)}})
-	_, corps, _ := b.get(c, "/mises-a-jour")
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle}, "code": {b.code(secret)}})
+	_, corps, _ := b.get(c, "/updates")
 	if !strings.Contains(corps, cle) || !strings.Contains(corps, majagent.EmpreinteCle(cle)) {
 		t.Fatal("clé ou empreinte absente de la page")
 	}
 	// Sans code 2FA, mode administration fermé (plus de 10 min) : refusé.
 	b.h.avancer(DureeModeAdmin + time.Minute)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {""}})
-	if _, corps, _ := b.get(c, "/mises-a-jour"); !strings.Contains(corps, cle) {
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {""}})
+	if _, corps, _ := b.get(c, "/updates"); !strings.Contains(corps, cle) {
 		t.Error("clé effacée sans code 2FA")
 	}
 }
@@ -354,7 +354,7 @@ func TestClePubliqueInterface(t *testing.T) {
 func TestImportGitHubInterface(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/mises-a-jour")
+	csrf := b.csrf(c, "/updates")
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	bin := []byte("agent signé par la CI")
 	h := sha256.Sum256(bin)
@@ -377,22 +377,22 @@ func TestImportGitHubInterface(t *testing.T) {
 	}))
 	defer srv.Close()
 	// Sans GitHub joignable (adresse fermée du banc) : le champ à taper.
-	if _, corps, _ := b.get(c, "/mises-a-jour"); !strings.Contains(corps, `name="tag" required`) || !strings.Contains(corps, "Liste des versions de GitHub indisponible") {
+	if _, corps, _ := b.get(c, "/updates"); !strings.Contains(corps, `name="tag" required`) || !strings.Contains(corps, "Liste des versions de GitHub indisponible") {
 		t.Error("GitHub injoignable : champ à taper et message attendus")
 	}
 	b.c.sourceGitHub = flotte.SourceGitHub{Base: srv.URL, Client: srv.Client()}
 	b.c.versionsGH.expire = time.Time{} // oublier l'échec mémorisé
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {base64.StdEncoding.EncodeToString(pub)}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {base64.StdEncoding.EncodeToString(pub)}, "code": {b.code(secret)}})
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"importer"}, "tag": {"v1.3.0"}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"importer"}, "tag": {"v1.3.0"}, "code": {b.code(secret)}})
 	for i := 0; i < 200 && b.c.importMaj.lire().EnCours; i++ {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if e := b.c.importMaj.lire(); e.EnCours || e.Erreur || !strings.Contains(e.Resultat, "amd64") {
 		t.Fatalf("import : %+v", e)
 	}
-	_, corps, _ := b.get(c, "/mises-a-jour")
+	_, corps, _ := b.get(c, "/updates")
 	if !strings.Contains(corps, "<b>1.3.0</b>") || !strings.Contains(corps, `value="supprimer_version"`) || !strings.Contains(corps, "Déployer la version 1.4.0") {
 		t.Error("version importée (ou bouton Supprimer) absente de la liste")
 	}
@@ -403,22 +403,22 @@ func TestImportGitHubInterface(t *testing.T) {
 	}
 	// Réglage « Versions récentes gardées » (1 à 10).
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"versions_gardees"}, "nombre": {"4"}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"versions_gardees"}, "nombre": {"4"}, "code": {b.code(secret)}})
 	if n, _ := flotte.LireGarderVersions(context.Background(), b.c.db); n != 4 {
 		t.Errorf("versions gardées : %d", n)
 	}
 	// Bouton « Supprimer » (SPEC § 22.6) : refusé tant que c'est la cible.
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cible"}, "version": {"1.3.0"}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cible"}, "version": {"1.3.0"}, "code": {b.code(secret)}})
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"supprimer_version"}, "version": {"1.3.0"}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"supprimer_version"}, "version": {"1.3.0"}, "code": {b.code(secret)}})
 	if vs, _ := flotte.ListerVersions(context.Background(), b.c.db); len(vs) != 1 {
 		t.Fatal("version cible supprimée")
 	}
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cible"}, "version": {""}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cible"}, "version": {""}, "code": {b.code(secret)}})
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"supprimer_version"}, "version": {"1.3.0"}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"supprimer_version"}, "version": {"1.3.0"}, "code": {b.code(secret)}})
 	if vs, _ := flotte.ListerVersions(context.Background(), b.c.db); len(vs) != 0 {
 		t.Errorf("version non supprimée : %+v", vs)
 	}
@@ -429,17 +429,17 @@ func TestEquipementSansAgent(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	csrf := b.csrf(c, "/machines")
-	if _, corps, _ := b.get(c, "/machines/ajouter?quoi=equipement"); !strings.Contains(corps, `action="/machines/equipement"`) {
+	if _, corps, _ := b.get(c, "/machines/add?quoi=equipement"); !strings.Contains(corps, `action="/machines/device"`) {
 		t.Fatal("formulaire absent")
 	}
 	// Adresse invalide : rien n'est créé.
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/machines/equipement", url.Values{"csrf": {csrf}, "nom": {"opnsense"}, "ips": {"pas une ip"}, "code": {b.code(secret)}})
+	b.post(c, "/machines/device", url.Values{"csrf": {csrf}, "nom": {"opnsense"}, "ips": {"pas une ip"}, "code": {b.code(secret)}})
 	if _, err := flotte.IDMachine(context.Background(), b.c.db, "opnsense"); err == nil {
 		t.Fatal("machine créée malgré une adresse invalide")
 	}
 	b.h.avancer(31 * time.Second)
-	_, corps, _ := b.post(c, "/machines/equipement", url.Values{"csrf": {csrf}, "nom": {"OPNsense"}, "ips": {"203.0.113.7"}, "code": {b.code(secret)}})
+	_, corps, _ := b.post(c, "/machines/device", url.Values{"csrf": {csrf}, "nom": {"OPNsense"}, "ips": {"203.0.113.7"}, "code": {b.code(secret)}})
 	if !strings.Contains(corps, "/api/agent/v1/influx") || !strings.Contains(corps, "Brancher « opnsense »") {
 		t.Fatalf("token et réglages Telegraf non affichés")
 	}
@@ -458,7 +458,7 @@ func TestEquipementSansAgent(t *testing.T) {
 	}
 	// Même nom : refusé (on ne remplace jamais le token d'une machine en service).
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/machines/equipement", url.Values{"csrf": {csrf}, "nom": {"opnsense"}, "code": {b.code(secret)}})
+	b.post(c, "/machines/device", url.Values{"csrf": {csrf}, "nom": {"opnsense"}, "code": {b.code(secret)}})
 	var n int
 	_ = b.c.db.QueryRow(`SELECT count(*) FROM tokens t JOIN machines m ON m.id = t.machine_id WHERE m.nom = 'opnsense' AND t.revoque_le = 0`).Scan(&n)
 	if n != 1 {
@@ -489,16 +489,16 @@ func TestModelesInterface(t *testing.T) {
 		t.Fatalf("après coche : %+v", effs)
 	}
 	// Seuils de la machine (mode administration : sans nouveau code).
-	b.post(c, "/machines/web1/modeles/linux", url.Values{"csrf": {csrf}, "p.disque_libre_pct": {"25"}, "p.cpu_pct": {""}})
+	b.post(c, "/machines/web1/templates/linux", url.Values{"csrf": {csrf}, "p.disque_libre_pct": {"25"}, "p.cpu_pct": {""}})
 	effs, _ = modeles.Effectifs(ctx, b.c.db, id, "web")
 	if effs[0].Parametres["disque_libre_pct"] != 25 || effs[0].Surcharges["cpu_pct"] {
 		t.Fatalf("seuils : %+v", effs)
 	}
-	if _, corps, _ := b.get(c, "/machines/web1/modeles/linux"); !strings.Contains(corps, `value="25"`) {
+	if _, corps, _ := b.get(c, "/machines/web1/templates/linux"); !strings.Contains(corps, `value="25"`) {
 		t.Error("page des seuils : valeur absente")
 	}
 	// Hors bornes : refusé, rien de changé.
-	b.post(c, "/machines/web1/modeles/linux", url.Values{"csrf": {csrf}, "p.disque_libre_pct": {"500"}})
+	b.post(c, "/machines/web1/templates/linux", url.Values{"csrf": {csrf}, "p.disque_libre_pct": {"500"}})
 	if effs, _ = modeles.Effectifs(ctx, b.c.db, id, "web"); effs[0].Parametres["disque_libre_pct"] != 25 {
 		t.Error("seuil hors bornes accepté")
 	}
@@ -508,12 +508,12 @@ func TestModelesInterface(t *testing.T) {
 		t.Errorf("configuration : %s %v", doc, err)
 	}
 	// Groupe : Docker coché dans le tableau de la page « Modèles ».
-	b.post(c, "/reglages/sites", url.Values{"csrf": {csrf}, "liste": {"groupes"}, "action": {"ajouter"}, "valeur": {"web"}})
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"groupes"}, "a": {"web|docker"}})
+	b.post(c, "/settings/sites", url.Values{"csrf": {csrf}, "liste": {"groupes"}, "action": {"ajouter"}, "valeur": {"web"}})
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"groupes"}, "a": {"web|docker"}})
 	if effs, _ = modeles.Effectifs(ctx, b.c.db, id, "web"); len(effs) != 2 || effs[0].Modele.Nom != "docker" || !effs[0].DuGroupe {
 		t.Fatalf("après le tableau des groupes : %+v", effs)
 	}
-	if _, corps, _ := b.get(c, "/modeles"); !strings.Contains(corps, `value="web|docker" aria-label="Docker pour le groupe web" checked`) {
+	if _, corps, _ := b.get(c, "/templates"); !strings.Contains(corps, `value="web|docker" aria-label="Docker pour le groupe web" checked`) {
 		t.Error("page Modèles : case du groupe non cochée")
 	}
 	// Machine : Docker décoché → retiré pour elle seule (ignoré), le groupe le garde.
@@ -530,29 +530,29 @@ func TestModelesInterface(t *testing.T) {
 		t.Errorf("après recoche : %+v", effs)
 	}
 	// Services attendus du modèle Linux.
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"services"}, "modele": {"linux"}, "services": {"nginx.service, ssh.service"}})
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"services"}, "modele": {"linux"}, "services": {"nginx.service, ssh.service"}})
 	if doc, _, _ := flotte.ConfigMachine(ctx, b.c.db, id); !strings.Contains(string(doc), `"nginx.service","ssh.service"`) {
 		t.Errorf("services du modèle non envoyés : %s", doc)
 	}
-	if _, corps, _ := b.get(c, "/machines/web1/modeles/linux"); !strings.Contains(corps, "<code>nginx.service</code>") {
+	if _, corps, _ := b.get(c, "/machines/web1/templates/linux"); !strings.Contains(corps, "<code>nginx.service</code>") {
 		t.Error("services du modèle absents de la page des seuils")
 	}
 	// Services suggérés cochés : ajoutés à la liste (sans doublon).
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"services_ajouter"}, "modele": {"linux"}, "s": {"chrony.service", "ssh.service"}})
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"services_ajouter"}, "modele": {"linux"}, "s": {"chrony.service", "ssh.service"}})
 	if l, _ := modeles.Services(ctx, b.c.db, modeles.Trouver("linux")); strings.Join(l, ",") != "chrony.service,nginx.service,ssh.service" {
 		t.Errorf("services après ajout : %v", l)
 	}
 	// Application automatique : réglage enregistré.
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"auto"}, "auto": {"oui"}})
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"auto"}, "auto": {"oui"}})
 	if !modeles.LireAuto(ctx, b.c.db) {
 		t.Error("application automatique non enregistrée")
 	}
 	// Partie B : « Serveur web » pour le groupe, adresses du groupe ; la
 	// machine a sa propre liste ; checks envoyés à l'agent.
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"groupes"}, "a": {"web|docker", "web|serveur-web"}})
-	b.post(c, "/modeles", url.Values{"csrf": {csrf}, "action": {"parametres"}, "modele": {"serveur-web"}, "groupe": {"web"},
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"groupes"}, "a": {"web|docker", "web|serveur-web"}})
+	b.post(c, "/templates", url.Values{"csrf": {csrf}, "action": {"parametres"}, "modele": {"serveur-web"}, "groupe": {"web"},
 		"l.adresses": {"https://exemple.org/\nhttps://192.0.2.1:8006/ non-verifie"}, "p.temps_max_ms": {"3000"}})
-	if _, corps, _ := b.get(c, "/modeles"); !strings.Contains(corps, `name="l.adresses"`) || !strings.Contains(corps, "https://192.0.2.1:8006/ non-verifie</textarea>") {
+	if _, corps, _ := b.get(c, "/templates"); !strings.Contains(corps, `name="l.adresses"`) || !strings.Contains(corps, "https://192.0.2.1:8006/ non-verifie</textarea>") {
 		t.Error("page Modèles : liste du groupe absente")
 	}
 	doc, _, _ = flotte.ConfigMachine(ctx, b.c.db, id)
@@ -560,24 +560,24 @@ func TestModelesInterface(t *testing.T) {
 		!strings.Contains(string(doc), `"verifier_tls":false`) {
 		t.Errorf("checks du groupe non envoyés : %s", doc)
 	}
-	if _, corps, _ := b.get(c, "/machines/web1/modeles/serveur-web"); !strings.Contains(corps, "du groupe ou vide") || !strings.Contains(corps, "https://exemple.org/") {
+	if _, corps, _ := b.get(c, "/machines/web1/templates/serveur-web"); !strings.Contains(corps, "du groupe ou vide") || !strings.Contains(corps, "https://exemple.org/") {
 		t.Error("page de la machine : liste héritée absente")
 	}
 	// Liste inchangée : reste héritée ; liste modifiée : propre à la machine.
-	b.post(c, "/machines/web1/modeles/serveur-web", url.Values{"csrf": {csrf}, "l.adresses": {"https://exemple.org/\r\nhttps://192.0.2.1:8006/ non-verifie"}})
+	b.post(c, "/machines/web1/templates/serveur-web", url.Values{"csrf": {csrf}, "l.adresses": {"https://exemple.org/\r\nhttps://192.0.2.1:8006/ non-verifie"}})
 	effs, _ = modeles.Effectifs(ctx, b.c.db, id, "web")
 	if len(effs) != 3 || effs[2].Modele.Nom != "serveur-web" || effs[2].ListesMach["adresses"] || len(effs[2].Listes["adresses"]) != 2 {
 		t.Errorf("liste identique au groupe enregistrée pour la machine : %+v", effs)
 	}
-	b.post(c, "/machines/web1/modeles/serveur-web", url.Values{"csrf": {csrf}, "l.adresses": {"http://127.0.0.1/ contient=Bienvenue"}})
+	b.post(c, "/machines/web1/templates/serveur-web", url.Values{"csrf": {csrf}, "l.adresses": {"http://127.0.0.1/ contient=Bienvenue"}})
 	if doc, _, _ = flotte.ConfigMachine(ctx, b.c.db, id); !strings.Contains(string(doc), `"contient":"Bienvenue"`) || strings.Contains(string(doc), "exemple.org") {
 		t.Errorf("liste de la machine non envoyée : %s", doc)
 	}
-	if _, corps, _ := b.get(c, "/machines/web1/modeles/serveur-web"); !strings.Contains(corps, "propre à cette machine") {
+	if _, corps, _ := b.get(c, "/machines/web1/templates/serveur-web"); !strings.Contains(corps, "propre à cette machine") {
 		t.Error("liste propre non signalée")
 	}
 	// Ligne invalide : refusée, rien de changé.
-	b.post(c, "/machines/web1/modeles/serveur-web", url.Values{"csrf": {csrf}, "l.adresses": {"file:///etc/shadow"}})
+	b.post(c, "/machines/web1/templates/serveur-web", url.Values{"csrf": {csrf}, "l.adresses": {"file:///etc/shadow"}})
 	if doc2, _, _ := flotte.ConfigMachine(ctx, b.c.db, id); string(doc2) != string(doc) {
 		t.Error("ligne invalide acceptée")
 	}
@@ -594,37 +594,37 @@ func TestModelesInterface(t *testing.T) {
 func TestModeAdmin(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/mises-a-jour")
+	csrf := b.csrf(c, "/updates")
 	// Ouvert dès la connexion (le second facteur vient d'être donné), y
 	// compris après une déconnexion et une reconnexion.
 	if _, corps, _ := b.get(c, "/"); !strings.Contains(corps, "Mode administration jusqu") {
 		t.Fatal("mode administration fermé juste après la connexion")
 	}
-	b.post(c, "/mode-admin/quitter", url.Values{"csrf": {csrf}})
+	b.post(c, "/admin-mode/exit", url.Values{"csrf": {csrf}})
 	cle1, cle2 := strings.Repeat("B", 43)+"=", strings.Repeat("C", 43)+"="
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle1}, "code": {b.code(secret)}})
-	_, corps, _ := b.get(c, "/mises-a-jour")
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle1}, "code": {b.code(secret)}})
+	_, corps, _ := b.get(c, "/updates")
 	if !strings.Contains(corps, "Mode administration jusqu") || !strings.Contains(corps, "data-mode-admin=") {
 		t.Fatal("bandeau du mode administration absent")
 	}
 	// 5 min plus tard, sans code : accepté.
 	b.h.avancer(5 * time.Minute)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle2}})
-	if _, corps, _ = b.get(c, "/mises-a-jour"); !strings.Contains(corps, cle2) {
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle2}})
+	if _, corps, _ = b.get(c, "/updates"); !strings.Contains(corps, cle2) {
 		t.Fatal("mode administration : action sans code refusée")
 	}
 	// Sécurité des comptes : code toujours demandé (ex. nouveaux codes de secours).
-	b.post(c, "/compte/codes-secours", url.Values{"csrf": {csrf}})
-	if _, corps, _ = b.get(c, "/compte"); strings.Contains(corps, `class="codes-secours"`) {
+	b.post(c, "/account/recovery-codes", url.Values{"csrf": {csrf}})
+	if _, corps, _ = b.get(c, "/account"); strings.Contains(corps, `class="codes-secours"`) {
 		t.Error("codes de secours recréés sans code 2FA")
 	}
 	// Durée réglée à 0 (Réglages › Sécurité) : le mode est désactivé.
 	sec := SecuriteDefaut()
 	sec.ModeAdmin = 0
 	b.c.securite.Store(&sec)
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle1}})
-	if _, corps, _ = b.get(c, "/mises-a-jour"); strings.Contains(corps, cle1) {
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle1}})
+	if _, corps, _ = b.get(c, "/updates"); strings.Contains(corps, cle1) {
 		t.Error("mode administration désactivé : action sans code acceptée")
 	}
 	sec = SecuriteDefaut()
@@ -637,9 +637,9 @@ func TestModeAdmin(t *testing.T) {
 		}
 	}
 	// Quitter : le code est de nouveau demandé.
-	b.post(c, "/mode-admin/quitter", url.Values{"csrf": {csrf}})
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle1}})
-	if _, corps, _ = b.get(c, "/mises-a-jour"); strings.Contains(corps, cle1) || strings.Contains(corps, "Mode administration jusqu") {
+	b.post(c, "/admin-mode/exit", url.Values{"csrf": {csrf}})
+	b.post(c, "/updates", url.Values{"csrf": {csrf}, "action": {"cles"}, "cles": {cle1}})
+	if _, corps, _ = b.get(c, "/updates"); strings.Contains(corps, cle1) || strings.Contains(corps, "Mode administration jusqu") {
 		t.Error("après « Quitter », action sans code acceptée")
 	}
 }

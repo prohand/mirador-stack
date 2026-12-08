@@ -89,6 +89,10 @@ type ConfigDistante struct {
 
 	NiveauLog *string `json:"niveau_log,omitempty"`
 
+	// IPAM (SPEC § 158) : préfixe et MAC des adresses. Envoyé seulement aux
+	// agents qui annoncent la capacité « ipam ».
+	Ipam *bool `json:"ipam,omitempty"`
+
 	// Intervalle de récupération de cette configuration (5 à 60 min).
 	Recuperation *config.Duree `json:"recuperation,omitempty"`
 }
@@ -162,6 +166,7 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	a.CompleterMasquage()
 	affecter(&a.MasquagePerso, d.MasquagePerso)
 	affecter(&a.NiveauLog, d.NiveauLog)
+	affecter(&a.Ipam, d.Ipam)
 	if d.Recuperation != nil {
 		r := time.Duration(*d.Recuperation)
 		if r < 5*time.Minute || r > time.Hour {

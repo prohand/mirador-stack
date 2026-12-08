@@ -19,7 +19,6 @@ ta validation** (SPEC.md § 23.9). Rien n'est coupé par mirador lui-même.
 
 - Tableaux « Synology », « UniFi », « Certificats TLS » : les courbes du
   collecteur (étiquette `collecteur="…"`) arrivent à côté des anciennes.
-- Alertes › Comparaison vmalert : pas d'écart inattendu.
 - Logs : `job="syslog"` arrive pour chaque équipement.
 
 ## 3. Mesurer (à coller dans une nouvelle session)

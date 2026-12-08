@@ -27,6 +27,12 @@ import (
 //		mirador_adresse_info{interface, adresse}       = 1
 //		mirador_port_ecoute{port, adresse, protocole}  = 1
 //
+//	  - Adresses IP (IPAM, SPEC § 158) : si l'IPAM est activé dans
+//	    l'interface (IPAM vrai), deux étiquettes de plus : « prefixe »
+//	    (longueur du réseau : 24 pour 192.168.1.10/24) et « mac » (adresse
+//	    matérielle de l'interface, lue dans /sys/class/net/<if>/address).
+//	    Désactivé : rien de plus n'est lu ni envoyé.
+//
 //	  - Ports : lus dans /proc/net/tcp et tcp6 (lisibles par tous, aucun
 //	    programme lancé). Un port qui n'écoute que sur 127.0.0.1 / ::1 n'est
 //	    pas envoyé (personne d'autre ne peut l'essayer). adresse = « * »
@@ -43,6 +49,11 @@ import (
 //	  - Relu toutes les 5 min (fichiers de quelques Kio) ; envoyé à chaque
 //	    passage lent pour que les séries ne disparaissent pas.
 type Ecoutes struct {
+	// IPAM : envoyer aussi le préfixe et la MAC de chaque adresse (SPEC
+	// § 158) ; Sys : racine de /sys (MAC des interfaces).
+	IPAM bool
+	Sys  string
+
 	proc       string
 	maintenant func() time.Time
 	delai      time.Duration               // délai d'un essai
@@ -59,6 +70,8 @@ type Ecoutes struct {
 type adresseIP struct {
 	iface, ip  string
 	principale bool // interface de la route par défaut
+	bits       int  // longueur du préfixe (24 pour un /24), 0 = inconnue
+	mac        string
 }
 
 // AdresseIP : adresse d'une interface de la machine.
@@ -111,6 +124,17 @@ func (e *Ecoutes) Collecter(b *metrics.Batch) error {
 	if e.lu.IsZero() || t.Sub(e.lu) >= relectureEcoutes {
 		e.lu = t
 		e.adresses = adressesLocales(e.proc)
+		if e.IPAM {
+			macs := map[string]string{} // une lecture par interface
+			for i, a := range e.adresses {
+				m, ok := macs[a.iface]
+				if !ok {
+					m = lireMAC(e.Sys, a.iface)
+					macs[a.iface] = m
+				}
+				e.adresses[i].mac = m
+			}
+		}
 		e.ports, err = lirePortsEcoute(e.proc)
 		e.lancerDetection()
 	}
@@ -118,6 +142,11 @@ func (e *Ecoutes) Collecter(b *metrics.Batch) error {
 		p := "0"
 		if a.principale {
 			p = "1"
+		}
+		if e.IPAM {
+			b.Add("mirador_adresse_info", 1, metrics.L("interface", a.iface), metrics.L("adresse", a.ip), metrics.L("principale", p),
+				metrics.L("prefixe", strconv.Itoa(a.bits)), metrics.L("mac", a.mac))
+			continue
 		}
 		b.Add("mirador_adresse_info", 1, metrics.L("interface", a.iface), metrics.L("adresse", a.ip), metrics.L("principale", p))
 	}
@@ -306,14 +335,14 @@ func adressesLocales(proc string) []adresseIP {
 	if ips, err := adressesFibTrie(filepath.Join(proc, "net", "fib_trie")); err == nil {
 		for _, ip := range ips {
 			if !ip.IsLoopback() && !ip.IsLinkLocalUnicast() {
-				iface := routes.interfaceDe(ip)
+				iface, bits := routes.interfaceDe(ip)
 				if iface == "" {
 					// Adresse sans réseau à elle (VPS en /32, passerelle
 					// « on-link ») : celle de la route par défaut (relecture
 					// du 21/11 : l'adresse publique n'était jamais envoyée).
-					iface = defaut
+					iface, bits = defaut, 32
 				}
-				ajouter(adresseIP{iface: iface, ip: ip.String()})
+				ajouter(adresseIP{iface: iface, ip: ip.String(), bits: bits})
 			}
 		}
 	}
@@ -375,15 +404,19 @@ type routeIPv4 struct {
 
 type routesIPv4 []routeIPv4
 
-// interfaceDe : interface de la route la plus précise qui contient ip.
-func (rs routesIPv4) interfaceDe(ip netip.Addr) string {
+// interfaceDe : interface de la route la plus précise qui contient ip, et
+// la longueur de son préfixe (le réseau de l'interface).
+func (rs routesIPv4) interfaceDe(ip netip.Addr) (string, int) {
 	meilleure, bits := "", -1
 	for _, r := range rs {
 		if r.reseau.Bits() > 0 && r.reseau.Contains(ip) && r.reseau.Bits() > bits {
 			meilleure, bits = r.iface, r.reseau.Bits()
 		}
 	}
-	return meilleure
+	if meilleure == "" {
+		return "", 0
+	}
+	return meilleure, bits
 }
 
 // lireRoutes : routes IPv4 et interface de la route par défaut.
@@ -465,9 +498,31 @@ func adressesInet6(contenu string) []adresseIP {
 		if ip.IsLoopback() || ip.IsLinkLocalUnicast() {
 			continue
 		}
-		out = append(out, adresseIP{iface: ch[5], ip: ip.String()})
+		bits, err := strconv.ParseUint(ch[2], 16, 8)
+		if err != nil || bits > 128 {
+			bits = 0
+		}
+		out = append(out, adresseIP{iface: ch[5], ip: ip.String(), bits: int(bits)})
 	}
 	return out
+}
+
+// lireMAC : adresse matérielle d'une interface (/sys/class/net/<if>/address),
+// « aa:bb:cc:dd:ee:ff » en minuscules, ou "" (tunnel sans MAC, nom
+// d'interface douteux, fichier absent, adresse nulle).
+func lireMAC(sys, iface string) string {
+	if iface == "" || strings.ContainsAny(iface, "/\x00") || iface == "." || iface == ".." {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(sys, "class", "net", iface, "address")) // #nosec G304 -- sous /sys/class/net, nom vérifié
+	if err != nil {
+		return ""
+	}
+	m := strings.ToLower(strings.TrimSpace(string(b)))
+	if hw, err := net.ParseMAC(m); err != nil || len(hw) != 6 || m == "00:00:00:00:00:00" {
+		return ""
+	}
+	return m
 }
 
 func ignoree(nom string) bool {

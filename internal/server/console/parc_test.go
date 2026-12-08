@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"io"
+	"mirador-stack/internal/i18n"
 	"net/http"
 	"strings"
 	"testing"
@@ -268,7 +269,7 @@ func TestColonnesParcToutesMasquables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for c := range fonctions()["colonnesParc"].(func() map[string]string)() {
+	for c := range fonctions(i18n.FR)["colonnesParc"].(func() map[string]string)() {
 		if !strings.Contains(string(css), "table.sans-"+c+" .col-"+c) {
 			t.Errorf("colonne %q : pas de règle « table.sans-%s .col-%s »", c, c, c)
 		}

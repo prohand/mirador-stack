@@ -2,35 +2,35 @@
 {{/* Explorer (demande du 04/12, SPEC § 149) : une requête PromQL libre,
      courbe sur la période choisie et valeurs du moment. Admin seulement,
      activée dans Réglages › Interface. */}}
-<div class="titre-page"><div><h1>Explorer</h1><p>Tracer une requête PromQL sans créer de tableau.</p></div></div>
-{{if $d.Desactive}}<section class="carte"><p class="message">L'explorateur est désactivé. Un administrateur peut l'activer dans <a href="/reglages/interface#explorer">Réglages › Interface</a>.</p></section>
+<div class="titre-page"><div><h1>{{t "Explorer"}}</h1><p>{{t "Tracer une requête PromQL sans créer de tableau."}}</p></div></div>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "L'explorateur est désactivé. Un administrateur peut l'activer dans"}} <a href="/settings/interface#explorer">{{t "Réglages › Interface"}}</a>.</p></section>
 {{else}}
 <form method="get" action="/explorer" class="carte pile large form-large">
-<label>Requête (PromQL) <textarea name="expr" rows="3" maxlength="4096" required placeholder="ex. node_load5" spellcheck="false" autocapitalize="off">{{$d.R.Expr}}</textarea></label>
+<label>{{t "Requête (PromQL)"}} <textarea name="expr" rows="3" maxlength="4096" required placeholder="{{t "ex. node_load5"}}" spellcheck="false" autocapitalize="off">{{$d.R.Expr}}</textarea></label>
 <div class="cons-champs haut">
-<label>Légende <input name="legende" value="{{$d.R.Legende}}" maxlength="200" placeholder="ex. {{"{{"}}instance{{"}}"}}"><small class="aide">vide : toutes les étiquettes</small></label>
-<label>Unité <select name="unite">{{$u := $d.R.Unite}}{{range $d.Unites}}<option value="{{.Code}}"{{if egal .Code $u}} selected{{end}}>{{.Nom}}</option>{{end}}</select>{{if $d.UniteAuto}}<small class="aide">devinée d'après la requête</small>{{end}}</label>
+{{$exLegende := tf "ex. %s" "{{instance}}"}}<label>{{t "Légende"}} <input name="legende" value="{{$d.R.Legende}}" maxlength="200" placeholder="{{$exLegende}}"><small class="aide">{{t "vide : toutes les étiquettes"}}</small></label>
+<label>{{t "Unité"}} <select name="unite">{{$u := $d.R.Unite}}{{range $d.Unites}}<option value="{{.Code}}"{{if egal .Code $u}} selected{{end}}>{{.Nom}}</option>{{end}}</select>{{if $d.UniteAuto}}<small class="aide">{{t "devinée d'après la requête"}}</small>{{end}}</label>
 </div>
 <input type="hidden" name="periode" value="{{$d.R.Periode}}">
-<div class="ligne"><button>Afficher</button>{{if $d.R.Expr}}<a class="bouton secondaire" href="/explorer">Effacer</a>{{end}}</div>
-<p class="aide"><small class="aide">Variable possible : <code>$__rate_interval</code>. Mêmes limites que les tableaux (fonctions permises, points et durée bornés). Exemples :
+<div class="ligne"><button>{{t "Afficher"}}</button>{{if $d.R.Expr}}<a class="bouton secondaire" href="/explorer">{{t "Effacer"}}</a>{{end}}</div>
+<p class="aide"><small class="aide">{{t "Variable possible :"}} <code>$__rate_interval</code>. {{t "Mêmes limites que les tableaux (fonctions permises, points et durée bornés). Exemples :"}}
 {{range $i, $l := $d.Exemples}}{{if $i}} · {{end}}<a href="{{$l}}">{{index $d.Titres $i}}</a>{{end}}</small></p>
 </form>
 {{if $d.R.Expr}}
 {{if $d.Erreur}}<p class="message erreur">{{majuscule $d.Erreur}}</p>
 {{else}}
-<section class="carte"><div class="entete-carte"><h2>Courbe</h2>
-<nav aria-label="Période"><span class="segment periode">{{range $d.Periodes}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav></div>
+<section class="carte"><div class="entete-carte"><h2>{{t "Courbe"}}</h2>
+<nav aria-label="{{t "Période"}}"><span class="segment periode">{{range $d.Periodes}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav></div>
 {{with $d.Explication}}<p class="sous">{{majuscule .}}</p>{{end}}
-<div class="graphe" data-courbe="{{$d.Courbe}}"></div></section>
-<section class="carte"><h2>Valeurs maintenant <small>{{$d.NbSeries}} {{accord $d.NbSeries "série(s)"}}</small></h2>
-{{if $d.Valeurs}}<div class="defile"><table><thead><tr><th>Série</th><th class="nombre">Valeur</th></tr></thead><tbody>
+<div class="graphe" data-courbe="{{$d.Courbe}}" data-echelle="auto"></div></section>
+<section class="carte"><h2>{{t "Valeurs maintenant"}} <small>{{$d.NbSeries}} {{accord $d.NbSeries "série(s)"}}</small></h2>
+{{if $d.Valeurs}}<div class="defile"><table><thead><tr><th>{{t "Série"}}</th><th class="nombre">{{t "Valeur"}}</th></tr></thead><tbody>
 {{range $d.Valeurs}}<tr><td><code>{{.Serie}}</code></td><td class="nombre">{{.Valeur}}</td></tr>{{end}}
-</tbody></table></div>{{if gt $d.NbSeries (len $d.Valeurs)}}<p class="aide"><small class="aide">Les {{len $d.Valeurs}} plus hautes seulement : filtrer la requête pour voir les autres.</small></p>{{end}}
-{{else}}<p class="vide">Aucune série en ce moment (requête juste, mais pas de données récentes).</p>{{end}}</section>
+</tbody></table></div>{{if gt $d.NbSeries (len $d.Valeurs)}}<p class="aide"><small class="aide">{{tf "Les %d plus hautes seulement : filtrer la requête pour voir les autres." (len $d.Valeurs)}}</small></p>{{end}}
+{{else}}<p class="vide">{{t "Aucune série en ce moment (requête juste, mais pas de données récentes)."}}</p>{{end}}</section>
 {{end}}{{end}}
-{{if $d.Metriques}}<details class="carte"><summary><strong>Métriques reçues</strong> <span class="doux">· {{len $d.Metriques}}</span></summary>
-<p class="aide"><small class="aide">Un clic trace la métrique telle quelle.</small></p>
+{{if $d.Metriques}}<details class="carte"><summary><strong>{{t "Métriques reçues"}}</strong> <span class="doux">· {{len $d.Metriques}}</span></summary>
+<p class="aide"><small class="aide">{{t "Un clic trace la métrique telle quelle."}}</small></p>
 <p class="liste-metriques">{{range $d.Metriques}}<a href="/explorer?expr={{.}}&amp;periode={{$d.R.Periode}}"><code>{{.}}</code></a> {{end}}</p></details>{{end}}
 {{end}}
 {{end}}

@@ -92,13 +92,13 @@ func TestCourbeAlerteModele(t *testing.T) {
 func TestPageAlertesVue(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(c, "/alertes?vue=regle")
-	for _, attendu := range []string{`class="resume-alertes"`, `href="/alertes?vue=regle" class="actif"`, `data-rafraichir="/fragments/alertes?vue=regle"`, `data-nb-alertes="0"`} {
+	_, corps, _ := b.get(c, "/alerts?vue=regle")
+	for _, attendu := range []string{`class="resume-alertes"`, `href="/alerts?vue=regle" class="actif"`, `data-rafraichir="/fragments/alerts?vue=regle"`, `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Alertes : %s absent", attendu)
 		}
 	}
-	code, frag, _ := b.get(c, "/fragments/alertes?vue=nimporte")
+	code, frag, _ := b.get(c, "/fragments/alerts?vue=nimporte")
 	if code != http.StatusOK || !strings.Contains(frag, `data-nb-alertes="0"`) || strings.Contains(frag, "<html") {
 		t.Errorf("fragment : %d", code)
 	}
@@ -121,7 +121,7 @@ func TestAuditLisible(t *testing.T) {
 		}
 	}
 	_, corps, _ := b.get(c, "/audit")
-	for _, attendu := range []string{"Règle CpuEleve créée ou modifiée", `href="/regles/modifier/CpuEleve"`, "pour : <del>5m</del> → <ins>10m</ins>",
+	for _, attendu := range []string{"Règle CpuEleve créée ou modifiée", `href="/rules/edit/CpuEleve"`, "pour : <del>5m</del> → <ins>10m</ins>",
 		`cat-audit regles`, "Passkey ajoutée au compte admin", `<span class="pastille erreur">Sensible</span>`, "Aujourd&#39;hui · ", " masquée"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("audit : %q absent", attendu)
@@ -146,7 +146,7 @@ func TestAuditLisible(t *testing.T) {
 // Bloc « en cours » avec des alertes : groupes, courbe, actions (admin).
 func TestGabaritAlertesEnCours(t *testing.T) {
 	b := nouveauBanc(t)
-	d := donneesEnCours{Vue: "machine", Critiques: 1, Avertissements: 1, Total: 2, Retour: "/alertes?vue=machine",
+	d := donneesEnCours{Vue: "machine", Critiques: 1, Avertissements: 1, Total: 2, Retour: "/alerts?vue=machine",
 		Groupes: []groupeAlertes{{Titre: "vm-docker", Lien: "/machines/vm-docker", Gravites: []string{"critical", "warning"}, Alertes: []vueAlerte{
 			{resumeAlerte: resumeAlerte{ID: 7, Regle: "DockerConteneurArrete", Gravite: "critical", Machine: "vm-docker", Resume: "Conteneur postgres arrêté", Etat: "active", Depuis: 1},
 				Courbe: svgCourbe([]int64{0, 1000}, []float64{1, 0}, time.UnixMilli(0), time.UnixMilli(1000), 0.5, true, "critical", 120, 28)},
@@ -155,13 +155,13 @@ func TestGabaritAlertesEnCours(t *testing.T) {
 	w := httptest.NewRecorder()
 	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{CSRF: "jeton", Admin: true, D: d})
 	corps := w.Body.String()
-	for _, attendu := range []string{`<a href="/machines/vm-docker">vm-docker</a>`, "2 alertes", `action="/alertes/7"`, `value="acquitter"`, `name="duree" value="1h">1 h`,
-		`href="/alertes/7#graphique"`, "<polyline", `data-depuis="1"`, `<span class="pastille ok">Acquittée</span>`, `name="retour" value="/alertes?vue=machine"`} {
+	for _, attendu := range []string{`<a href="/machines/vm-docker">vm-docker</a>`, "2 alertes", `action="/alerts/7"`, `value="acquitter"`, `name="duree" value="1h">1 h`,
+		`href="/alerts/7#graphique"`, "<polyline", `data-depuis="1"`, `<span class="pastille ok">Acquittée</span>`, `name="retour" value="/alerts?vue=machine"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bloc en cours : %q absent", attendu)
 		}
 	}
-	if strings.Contains(corps, `action="/alertes/8" class="enligne"`) {
+	if strings.Contains(corps, `action="/alerts/8" class="enligne"`) {
 		t.Error("« Acquitter » proposé sur une alerte déjà acquittée")
 	}
 }
@@ -189,9 +189,9 @@ func TestFriseAlertes(t *testing.T) {
 		Expr: "up == 0", Gravite: alertes.Avertissement, Active: true, Origine: "vmalert:system.yml"}}, "admin", m); err != nil {
 		t.Fatal(err)
 	}
-	_, corps, _ := b.get(c, "/alertes?hp=24h")
-	for _, attendu := range []string{`class="frise-graduations g8"`, `href="/alertes?machine=web1#liste-historique">web1</a> <small>2</small>`,
-		`class="g-critical"`, `x="0.0"`, `href="/regles/modifier/CpuEleve">Régler la règle</a>`, "<td class=\"nombre\">3</td><td class=\"nombre\">2</td>"} {
+	_, corps, _ := b.get(c, "/alerts?hp=24h")
+	for _, attendu := range []string{`class="frise-graduations g8"`, `href="/alerts?machine=web1#liste-historique">web1</a> <small>2</small>`,
+		`class="g-critical"`, `x="0.0"`, `href="/rules/edit/CpuEleve">Régler la règle</a>`, "<td class=\"nombre\">3</td><td class=\"nombre\">2</td>"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("frise 24 h : %q absent", attendu)
 		}
@@ -202,7 +202,7 @@ func TestFriseAlertes(t *testing.T) {
 	if strings.Contains(frise(corps), "Ancienne") {
 		t.Error("alerte hors période sur la frise 24 h")
 	}
-	if _, corps, _ = b.get(c, "/alertes?hp=7j"); !strings.Contains(corps, `class="frise-graduations g7"`) || !strings.Contains(frise(corps), "Ancienne") {
+	if _, corps, _ = b.get(c, "/alerts?hp=7j"); !strings.Contains(corps, `class="frise-graduations g7"`) || !strings.Contains(frise(corps), "Ancienne") {
 		t.Error("frise 7 jours")
 	}
 }
@@ -279,7 +279,7 @@ func TestPageMachineRessources(t *testing.T) {
 	if g, s := strings.Index(corps, `id="graphiques"`), strings.Index(corps, `id="surveillance-modeles"`); g < 0 || s < 0 || g > s {
 		t.Error("graphiques pas avant la surveillance")
 	}
-	_, js, _ := b.get(c, "/donnees/courbe?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
+	_, js, _ := b.get(c, "/data/chart?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
 	if !strings.Contains(js, `"seuil":80`) {
 		t.Errorf("seuil du modèle absent de la courbe : %.300s", js)
 	}
@@ -300,7 +300,7 @@ func TestPrisesEnCharge(t *testing.T) {
 	}
 	b := nouveauBanc(t)
 	w := httptest.NewRecorder()
-	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{Admin: true, CSRF: "j", D: donneesEnCours{Vue: "machine", Prises: prises, Retour: "/alertes"}})
+	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{Admin: true, CSRF: "j", D: donneesEnCours{Vue: "machine", Prises: prises, Retour: "/alerts"}})
 	corps := w.Body.String()
 	for _, attendu := range []string{"Prises en charge</strong> (1)", "par <strong>web:admin</strong> à 14:05", "jusqu'au 15/11 18:05", `value="reprendre"`, `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {

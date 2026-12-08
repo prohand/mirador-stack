@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -247,9 +248,9 @@ func ordonnerChaleur(v *vueChaleur) {
 func (c *Console) pageMur(q *req) {
 	d := c.donneesAccueil(q)
 	q.w.Header().Set("Cache-Control", "no-store")
-	c.pages.executer(q.w, http.StatusOK, "ecran", Page{Titre: "Écran mural", Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
+	c.gab(q.l).executer(q.w, http.StatusOK, "ecran", Page{Titre: q.T("Écran mural"), Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: donneesMur{donneesAccueil: d, Heure: q.t.In(fuseau.Load()).Format("15:04"),
-			Jour: strings.TrimSpace(libelleJourCourt(q.t))}})
+			Jour: strings.TrimSpace(libelleJourCourt(q.l, q.t))}})
 }
 
 type donneesMur struct {
@@ -257,9 +258,64 @@ type donneesMur struct {
 	Heure, Jour string
 }
 
-// libelleJourCourt : « dimanche 15/11 ».
-func libelleJourCourt(t time.Time) string {
+// libelleJourCourt : « dimanche 15/11 » (anglais : « Sunday 15/11 »).
+func libelleJourCourt(l i18n.Langue, t time.Time) string {
 	t = t.In(fuseau.Load())
 	jours := []string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}
+	if l == i18n.EN {
+		return t.Weekday().String() + " " + t.Format("02/01")
+	}
 	return jours[t.Weekday()] + " " + t.Format("02/01")
+}
+
+// enLangue : valeurs du bloc « Les plus gourmands » dans une langue
+// (SPEC § 159 : « 3,7 % » → « 3.7 % », « 1,2 Gio » → « 1.2 GiB »). Copie :
+// le bloc d'origine n'est pas modifié.
+func (v *vueGourmands) enLangue(l i18n.Langue) *vueGourmands {
+	if v == nil || l != i18n.EN {
+		return v
+	}
+	out := &vueGourmands{}
+	for _, g := range v.CPU {
+		g.Texte = i18n.Valeur(l, g.Texte)
+		out.CPU = append(out.CPU, g)
+	}
+	for _, g := range v.Memoire {
+		g.Texte = i18n.Valeur(l, g.Texte)
+		out.Memoire = append(out.Memoire, g)
+	}
+	return out
+}
+
+// chaleurEnLangue : carte de chaleur dans une langue. Copie : les vues
+// gardées 5 minutes servent aux deux langues et restent en français.
+// Bulle d'une case : « web1 · 14 h–15 h · 3,7 % » ; seule la valeur (après
+// le dernier « · ») est traduite, jamais le nom de la machine.
+func chaleurEnLangue(l i18n.Langue, vues []vueChaleur) []vueChaleur {
+	if l != i18n.EN {
+		return vues
+	}
+	out := make([]vueChaleur, len(vues))
+	for i, v := range vues {
+		v.Lignes = append([]ligneChaleur(nil), v.Lignes...)
+		for j := range v.Lignes {
+			lc := &v.Lignes[j]
+			lc.Maximum = i18n.Valeur(l, lc.Maximum)
+			lc.Cellules = append([]celluleChaleur(nil), lc.Cellules...)
+			for k := range lc.Cellules {
+				cel := &lc.Cellules[k]
+				if p := strings.LastIndex(cel.Titre, " · "); p >= 0 {
+					val := cel.Titre[p+len(" · "):]
+					if val == "pas de données" {
+						val = i18n.T(l, val)
+					} else {
+						val = i18n.Valeur(l, val)
+					}
+					cel.Titre = cel.Titre[:p+len(" · ")] + val
+				}
+			}
+		}
+		out[i] = v
+	}
+	return out
 }

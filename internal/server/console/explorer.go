@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"mirador-stack/internal/i18n"
 	"net/http"
 	"net/url"
 	"slices"
@@ -40,7 +41,7 @@ var exemplesExplorer = []struct{ Titre, Expr, Legende, Unite string }{
 
 func (c *Console) routesExplorer() {
 	c.mux.HandleFunc("GET /explorer", c.admin(c.pageExplorer))
-	c.mux.HandleFunc("GET /explorer/donnees", c.admin(c.donneesExplorer))
+	c.mux.HandleFunc("GET /explorer/data", c.admin(c.donneesExplorer))
 }
 
 // explorerActif : case cochée dans Réglages › Interface.
@@ -115,35 +116,40 @@ func (c *Console) pageExplorer(q *req) {
 	}
 	ctx := q.r.Context()
 	r := lireRequeteExplorer(q.r.URL.Query())
-	d := donneesExplorer{R: r, Unites: unitesProposees}
+	d := donneesExplorer{R: r}
+	// Noms des unités : traduits sur une copie (la liste est partagée).
+	for _, u := range unitesProposees {
+		d.Unites = append(d.Unites, uniteProposee{Code: u.Code, Nom: q.T(u.Nom)})
+	}
 	for _, p := range periodesProposees {
-		d.Periodes = append(d.Periodes, lienPeriode{Texte: periodeFr(p), URL: "/explorer?" + r.valeurs(p).Encode(), Actif: p == r.Periode})
+		d.Periodes = append(d.Periodes, lienPeriode{Texte: q.V(periodeFr(p)), URL: "/explorer?" + r.valeurs(p).Encode(), Actif: p == r.Periode})
 	}
 	for _, e := range exemplesExplorer {
 		x := requeteExplorer{Expr: e.Expr, Legende: e.Legende, Unite: e.Unite}
 		d.Exemples = append(d.Exemples, "/explorer?"+x.valeurs(r.Periode).Encode())
-		d.Titres = append(d.Titres, e.Titre)
+		d.Titres = append(d.Titres, q.T(e.Titre))
 	}
 	for _, m := range c.metriquesRecues(ctx, q.t) {
 		d.Metriques = append(d.Metriques, m.Nom)
 	}
 	if r.Expr != "" {
-		c.remplirExplorer(ctx, &d, q.t)
+		c.remplirExplorer(ctx, &d, q.t, q.l)
 	}
 	c.rendre(q, "explorer", "Explorer", "explorer", d)
 }
 
-// remplirExplorer : vérification (erreur en français), explication, unité
-// devinée, valeurs du moment (les plus hautes d'abord) et courbe.
-func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t time.Time) {
+// remplirExplorer : vérification (erreur), explication, unité devinée,
+// valeurs du moment (les plus hautes d'abord) et courbe. Textes dans la
+// langue l (SPEC § 159).
+func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t time.Time, l i18n.Langue) {
 	r := &d.R
 	finale := substituer(r.Expr, map[string]string{}, pasPour(r.Duree), r.Duree)
 	arbre, err := alertes.AnalyserExpr(finale)
 	if err != nil {
-		d.Erreur = erreurLisible(err)
+		d.Erreur = erreurLisibleL(l, err)
 		return
 	}
-	d.Explication = expliquer(arbre)
+	d.Explication = expliquerL(l, arbre)
 	if r.Unite == "" {
 		if u := proposerUnite(arbre); u != "" {
 			r.Unite, d.UniteAuto = u, true
@@ -151,7 +157,7 @@ func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t tim
 	}
 	ech, err := c.instant(ctx, finale, t)
 	if err != nil {
-		d.Erreur = erreurLisible(err)
+		d.Erreur = erreurLisibleL(l, err)
 		return
 	}
 	sort.SliceStable(ech, func(i, j int) bool { return ech[i].Valeur > ech[j].Valeur })
@@ -160,22 +166,22 @@ func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t tim
 		if len(d.Valeurs) >= explorerValeursMax {
 			break
 		}
-		d.Valeurs = append(d.Valeurs, valeurExplorer{Serie: nomSerie(e.Etiquettes), Valeur: formater(e.Valeur, r.Unite, nil)})
+		d.Valeurs = append(d.Valeurs, valeurExplorer{Serie: nomSerie(e.Etiquettes), Valeur: i18n.Valeur(l, formater(e.Valeur, r.Unite, nil))})
 	}
-	d.Courbe = "/explorer/donnees?" + r.valeurs(r.Periode).Encode()
+	d.Courbe = "/explorer/data?" + r.valeurs(r.Periode).Encode()
 }
 
 // donneesExplorer : JSON de la courbe (format des tableaux, graphes.js).
 func (c *Console) donneesExplorer(q *req) {
 	if !c.explorerActif() {
 		q.w.WriteHeader(http.StatusNotFound)
-		ecrireCourbe(q, jsonCourbe{Erreur: "Explorer désactivé (Réglages › Interface)"})
+		ecrireCourbe(q, jsonCourbe{Erreur: q.T("Explorer désactivé (Réglages › Interface)")})
 		return
 	}
 	r := lireRequeteExplorer(q.r.URL.Query())
 	if r.Expr == "" {
 		q.w.WriteHeader(http.StatusBadRequest)
-		ecrireCourbe(q, jsonCourbe{Erreur: "requête vide"})
+		ecrireCourbe(q, jsonCourbe{Erreur: q.T("requête vide")})
 		return
 	}
 	ecrireCourbe(q, c.courbe(q.r.Context(), []Requete{{ID: "A", Expr: r.Expr, Legende: r.Legende}}, r.Unite, map[string]string{}, r.Duree, q.t))

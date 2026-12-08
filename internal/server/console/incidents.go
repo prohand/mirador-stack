@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/url"
 	"slices"
 	"sort"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/servicesmetier"
 	"mirador-stack/internal/server/stockage/journaux"
@@ -55,6 +55,26 @@ type incident struct {
 	Services   []string
 	Prise      string // « pris en charge par admin à 03:24 »
 	DureeTexte string
+	// Pour écrire le titre et la prise en charge dans une autre langue
+	// (SPEC § 159) : le titre est recalculé, la prise en charge reprise de
+	// ses valeurs.
+	titreL           func(l i18n.Langue) string
+	prisePar, priseA string
+}
+
+// traduire : titre, prise en charge et durée dans une langue (le calcul
+// est fait en français, une fois).
+func (i *incident) traduire(l i18n.Langue) {
+	if l != i18n.EN || i == nil {
+		return
+	}
+	if i.titreL != nil {
+		i.Titre = i.titreL(l)
+	}
+	if i.Prise != "" {
+		i.Prise = i18n.Tf(l, "pris en charge par %s à %s", i.prisePar, i.priseA)
+	}
+	i.DureeTexte = i18n.Valeur(l, i.DureeTexte)
 }
 
 func (i *incident) EnCours() bool { return i.Fin.IsZero() }
@@ -181,7 +201,8 @@ func (c *Console) incidentsDe(ctx context.Context, debut, fin time.Time) []*inci
 			ouverts[k] = cible
 		}
 		if par != "" && cible.Prise == "" {
-			cible.Prise = "pris en charge par " + strings.TrimPrefix(par, "web:") + " à " + time.UnixMilli(ackLe).In(fuseau.Load()).Format("15:04")
+			cible.prisePar, cible.priseA = strings.TrimPrefix(par, "web:"), time.UnixMilli(ackLe).In(fuseau.Load()).Format("15:04")
+			cible.Prise = "pris en charge par " + cible.prisePar + " à " + cible.priseA
 		}
 	}
 	c.lectureIncomplete(rows.Err(), "incidentsDe")
@@ -240,25 +261,46 @@ func (c *Console) completerIncident(inc *incident, services map[string][]string)
 		inc.Fin = time.Time{}
 	}
 	premiere := inc.Alertes[0]
-	switch {
-	case service != "":
-		inc.Titre = service + " en panne"
-	case muettes >= 2 && len(sites) == 1:
-		for s := range sites {
-			inc.Titre = "Site " + s + " injoignable (" + strconv.Itoa(muettes) + " machines)"
+	site := ""
+	for s := range sites {
+		site = s
+	}
+	services1 := ""
+	if len(inc.Services) > 0 {
+		services1 = inc.Services[0]
+	}
+	n := len(inc.Alertes)
+	// Titre dans une langue : en français ici, en anglais à l'affichage
+	// (traduire). Les noms (service, site, machine, sonde) restent tels quels.
+	inc.titreL = func(l i18n.Langue) string {
+		libelle := i18n.Message(l, libelleRegle(premiere.Regle))
+		sep := " : "
+		if l == i18n.EN {
+			sep = ": "
 		}
-	case len(inc.Services) == 1 && len(inc.Alertes) > 1:
-		inc.Titre = inc.Services[0] + " : " + libelleRegle(premiere.Regle)
-	case premiere.Machine != "":
-		inc.Titre = premiere.Machine + " : " + libelleRegle(premiere.Regle)
-	case premiere.Sonde != "":
-		inc.Titre = "Sonde " + premiere.Sonde + " : " + libelleRegle(premiere.Regle)
-	default:
-		inc.Titre = libelleRegle(premiere.Regle)
+		var titre string
+		switch {
+		case service != "":
+			titre = i18n.Tf(l, "%s en panne", service)
+		case muettes >= 2 && len(sites) == 1:
+			titre = i18n.Tf(l, "Site %s injoignable (%d machines)", site, muettes)
+		case len(inc.Services) == 1 && n > 1:
+			titre = services1 + sep + libelle
+		case premiere.Machine != "":
+			titre = premiere.Machine + sep + libelle
+		case premiere.Sonde != "":
+			// Clé avec le libellé : « Sonde %s » seul attraperait aussi
+			// « Sonde X en échec (…) » dans les modèles du catalogue.
+			titre = i18n.Tf(l, "Sonde %s : %s", premiere.Sonde, libelle)
+		default:
+			titre = libelle
+		}
+		if n > 1 {
+			titre += i18n.Tf(l, " · %d alertes", n)
+		}
+		return titre
 	}
-	if n := len(inc.Alertes); n > 1 {
-		inc.Titre += fmt.Sprintf(" · %d alertes", n)
-	}
+	inc.Titre = inc.titreL(i18n.FR)
 }
 
 // --- Pages ------------------------------------------------------------------------
@@ -288,17 +330,18 @@ func (c *Console) pageIncidents(q *req) {
 		d.Incidents = garde
 		switch {
 		case app != "":
-			d.FiltreSur = filtreSur{"l'application « " + app + " »", "/incidents"}
+			d.FiltreSur = filtreSur{q.Tf("l'application « %s »", app), "/incidents"}
 		case sonde != "":
-			d.FiltreSur = filtreSur{"la sonde « " + sonde + " »", "/incidents"}
+			d.FiltreSur = filtreSur{q.Tf("la sonde « %s »", sonde), "/incidents"}
 		default:
-			d.FiltreSur = filtreSur{"la machine « " + machine + " »", "/incidents"}
+			d.FiltreSur = filtreSur{q.Tf("la machine « %s »", machine), "/incidents"}
 		}
 	}
 	for _, i := range d.Incidents {
 		if i.EnCours() {
 			d.EnCours++
 		}
+		i.traduire(q.l)
 	}
 	c.rendre(q, "incidents", "Incidents", "alertes", d)
 }
@@ -349,6 +392,7 @@ func (c *Console) pageIncident(q *req) {
 		c.rendreCode(q, 404, "introuvable", "Incident introuvable", "alertes", nil)
 		return
 	}
+	inc.traduire(q.l)
 	d := donneesIncident{I: inc}
 	fin := inc.Fin
 	if fin.IsZero() {
@@ -367,7 +411,7 @@ func (c *Console) pageIncident(q *req) {
 	}
 	ids := map[string]bool{}
 	for _, a := range inc.Alertes {
-		ids["/alertes/"+strconv.FormatInt(a.ID, 10)] = true
+		ids["/alerts/"+strconv.FormatInt(a.ID, 10)] = true
 	}
 	notes := c.notesIncident(ctx, inc.ID)
 	for _, e := range c.journalEvenements(ctx, filtreEvenements{Debut: f0, Fin: f1, SansAuto: true, Max: 300}) {
@@ -376,6 +420,7 @@ func (c *Console) pageIncident(q *req) {
 			d.Journal = append(d.Journal, e)
 		}
 	}
+	d.Journal = traduireEvenements(q.l, d.Journal)
 	// Frise : 14 points au plus, du plus ancien au plus récent, alternés.
 	pts := append([]evenement(nil), d.Journal...)
 	sort.SliceStable(pts, func(i, j int) bool { return pts[i].Le.Before(pts[j].Le) })
@@ -386,7 +431,7 @@ func (c *Console) pageIncident(q *req) {
 		// X borné à 6..94 % : sans JavaScript, les textes restent entiers près
 		// des bords (avec, mirador.js les range sans chevauchement).
 		d.Points = append(d.Points, pointFrise{X: min(94, max(6, pos(e.Le))), Haut: k%2 == 0,
-			Heure: e.Le.In(loc).Format("15:04"), Titre: e.Titre(),
+			Heure: e.Le.In(loc).Format("15:04"), Titre: q.T(e.Titre()),
 			Txt: raccourcirTexte(e.Texte, 60), Classe: e.Classe(), Lien: e.Lien})
 	}
 	// Logs d'erreur des machines de l'incident pendant la fenêtre (20 au plus).

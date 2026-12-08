@@ -38,10 +38,11 @@ type Route struct {
 type Reglages struct {
 	Mode        string           `json:"mode"`
 	GrouperPar  []string         `json:"grouper_par"`
-	Routes      map[string]Route `json:"routes"`       // par gravité : critical, warning, info
-	ReglesPanne []string         `json:"regles_panne"` // règles qui veulent dire « machine en panne » (dépendances)
-	Lien        string           `json:"lien"`         // adresse de l'interface, pour le lien direct (https://…)
-	Fuseau      string           `json:"fuseau"`       // heures affichées dans les messages
+	Routes      map[string]Route `json:"routes"`           // par gravité : critical, warning, info
+	ReglesPanne []string         `json:"regles_panne"`     // règles qui veulent dire « machine en panne » (dépendances)
+	Lien        string           `json:"lien"`             // adresse de l'interface, pour le lien direct (https://…)
+	Fuseau      string           `json:"fuseau"`           // heures affichées dans les messages
+	Langue      string           `json:"langue,omitempty"` // langue des messages : « » (fr) ou « en » (SPEC § 159)
 	Canaux      Canaux           `json:"canaux"`
 	// SansExtraitsLogs : ne pas joindre les dernières lignes de logs aux
 	// messages (SPEC § 41). Faux par défaut : les extraits sont joints.

@@ -33,7 +33,7 @@ func TestLogsFlux(t *testing.T) {
 	})
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	depuis := strconv.FormatInt(m.Add(-10*time.Minute).UnixMilli(), 10)
-	resp, err := c.Get(b.srv.URL + "/logs/flux?host=web1&periode=1h&depuis=" + depuis)
+	resp, err := c.Get(b.srv.URL + "/logs/stream?host=web1&periode=1h&depuis=" + depuis)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestLogsFluxReprise(t *testing.T) {
 	})
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	depuis := strconv.FormatInt(m.Add(-10*time.Minute).UnixMilli(), 10)
-	req, _ := http.NewRequest("GET", b.srv.URL+"/logs/flux?host=web1&periode=1h&depuis="+depuis, nil)
+	req, _ := http.NewRequest("GET", b.srv.URL+"/logs/stream?host=web1&periode=1h&depuis="+depuis, nil)
 	req.Header.Set("Last-Event-ID", strconv.FormatInt(t1, 10))
 	resp, err := c.Do(req)
 	if err != nil {

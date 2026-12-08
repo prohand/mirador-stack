@@ -225,7 +225,7 @@ section de cette page.
   sur 90 jours (une barre par jour) et les incidents des 14 derniers jours.
 - **Ce qu'elle ne montre jamais** : noms de machines, adresses IP,
   messages d'alerte, logs.
-- **Accès** : l'adresse secrète `/statut/<jeton>` suffit (pas de compte),
+- **Accès** : l'adresse secrète `/status/<jeton>` suffit (pas de compte),
   même hors de la liste d'adresses autorisées. « Nouvelle adresse » rend
   l'ancienne inutilisable. Décocher « Activée » coupe la page.
 - **Disponibilité** : calculée depuis l'historique des alertes

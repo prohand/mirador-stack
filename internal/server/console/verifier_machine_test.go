@@ -64,7 +64,7 @@ func TestVerifierMaintenant(t *testing.T) {
 		t.Error("deuxième demande dans la minute acceptée")
 	}
 	// Retour vers une page d'une autre origine : ignoré.
-	if retourVerifierSur("//exemple.org/x") || retourVerifierSur("https://exemple.org") || !retourVerifierSur("/alertes/12") {
+	if retourVerifierSur("//exemple.org/x") || retourVerifierSur("https://exemple.org") || !retourVerifierSur("/alerts/12") {
 		t.Error("contrôle de la page de retour")
 	}
 }

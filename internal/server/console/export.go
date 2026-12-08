@@ -16,6 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -70,12 +71,15 @@ type maintenanceExport struct {
 
 // Configuration : tout ce qui se règle dans l'interface.
 type Configuration struct {
-	Version       int                       `json:"version"`
-	ExporteLe     time.Time                 `json:"exporte_le"`
-	Serveur       string                    `json:"serveur"`
-	Regles        []alertes.Regle           `json:"regles"`
-	Notifications notif.Reglages            `json:"notifications"`
-	Vmalert       alertes.ReglagesVmalert   `json:"vmalert"`
+	Version       int             `json:"version"`
+	ExporteLe     time.Time       `json:"exporte_le"`
+	Serveur       string          `json:"serveur"`
+	Regles        []alertes.Regle `json:"regles"`
+	Notifications notif.Reglages  `json:"notifications"`
+	// AncienVmalert : partie « vmalert » des exports d'avant le 08/12
+	// (comparaison avec vmalert supprimée, SPEC § 161) : acceptée à
+	// l'import, puis ignorée. Jamais écrite.
+	AncienVmalert json.RawMessage           `json:"vmalert,omitempty"`
 	Securite      Securite                  `json:"securite"`
 	Conservation  Conservation              `json:"conservation"`
 	Interface     ReglagesInterface         `json:"interface"`
@@ -92,7 +96,6 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 	var e [10]error
 	cf.Regles, e[0] = alertes.ListerRegles(ctx, c.db)
 	cf.Notifications, e[1] = notif.LireReglages(ctx, c.db)
-	cf.Vmalert, e[2] = alertes.LireReglagesVmalert(ctx, c.db)
 	cf.Securite, e[3] = LireSecurite(ctx, c.db)
 	cf.Conservation, e[4] = LireConservation(ctx, c.db)
 	cf.Interface = lireInterface(ctx, c.db)
@@ -176,22 +179,22 @@ func (c *Console) exportConfiguration(q *req) {
 	avec := false
 	if q.r.Method == http.MethodPost {
 		if err := c.verifierCode(q); err != nil {
-			c.retour(q, "/reglages/export", err, "")
+			c.retour(q, "/settings/export", err, "")
 			return
 		}
 		avec = true
 	} else if q.r.URL.Query().Get("secrets") != "" {
-		c.retour(q, "/reglages/export", errors.New("export avec les secrets : utiliser le bouton de cette page (code 2FA demandé)"), "")
+		c.retour(q, "/settings/export", errors.New("export avec les secrets : utiliser le bouton de cette page (code 2FA demandé)"), "")
 		return
 	}
 	cf, err := c.configuration(q.r.Context(), avec, q.t)
 	if err != nil {
-		http.Error(q.w, err.Error(), http.StatusInternalServerError)
+		http.Error(q.w, q.T(err.Error()), http.StatusInternalServerError)
 		return
 	}
 	b, err := versYAML(cf)
 	if err != nil {
-		http.Error(q.w, err.Error(), http.StatusInternalServerError)
+		http.Error(q.w, q.T(err.Error()), http.StatusInternalServerError)
 		return
 	}
 	_ = Auditer(q.r.Context(), c.db, q.qui(), "export_configuration", "", "", map[bool]string{true: "secrets chiffrés", false: "sans secret"}[avec], q.ip.String(), q.t)
@@ -264,33 +267,40 @@ func (c *Console) postImporterConfiguration(q *req) {
 			parties[p] = true
 		}
 		var rap []string
+		// note : une ligne du rapport, dans la langue de l'interface. nom
+		// est déjà traduit (tr / q.Tf) ; les noms saisis restent tels quels.
 		note := func(nom string, err error) {
 			if err != nil {
-				rap = append(rap, nom+" : ÉCHEC — "+err.Error())
+				rap = append(rap, q.Tf("%s : ÉCHEC — %s", nom, q.T(err.Error())))
 			} else {
-				rap = append(rap, nom+" : appliqué")
+				rap = append(rap, q.Tf("%s : appliqué", nom))
 			}
 		}
+		tr := q.T
 		qui := q.qui()
 		if parties["regles"] {
 			n, err := alertes.Enregistrer(ctx, c.db, cf.Regles, qui, q.t)
-			note(fmt.Sprintf("règles (%d changée(s))", n), err)
+			nom := fmt.Sprintf("règles (%d changée(s))", n)
+			if q.l == i18n.EN {
+				// En français, le texte d'origine est gardé tel quel.
+				nom = accorderTexteL(q.l, q.Tf("règles (%d changée(s))", n))
+			}
+			note(nom, err)
 		}
 		if parties["notifications"] {
 			cf.Notifications.Canaux.Tous = []string{} // un seul canal à la fois
-			note("notifications", notif.EcrireReglages(ctx, c.db, cf.Notifications, c.opt.Cle, qui, q.t))
-			note("comparaison vmalert", alertes.EcrireReglagesVmalert(ctx, c.db, cf.Vmalert, qui, q.t))
+			note(tr("notifications"), notif.EcrireReglages(ctx, c.db, cf.Notifications, c.opt.Cle, qui, q.t))
 		}
 		if parties["conservation"] {
 			_, err := EcrireConservation(ctx, c.db, cf.Conservation, qui, q.ip.String(), q.t)
-			note("conservation (une réduction attend 5 min)", err)
+			note(tr("conservation (une réduction attend 5 min)"), err)
 		}
 		if parties["securite"] {
 			if !cf.Securite.AdresseAutorisee(q.ip) {
-				note("sécurité", errors.New("la liste d'adresses importée exclut votre adresse"))
+				note(tr("sécurité"), errors.New("la liste d'adresses importée exclut votre adresse"))
 			} else {
 				_, err := EcrireSecurite(ctx, c.db, cf.Securite, qui, q.ip.String(), q.t)
-				note("sécurité (liste d'adresses à confirmer)", err)
+				note(tr("sécurité (liste d'adresses à confirmer)"), err)
 			}
 		}
 		if parties["sauvegarde"] {
@@ -301,7 +311,7 @@ func (c *Console) postImporterConfiguration(q *req) {
 					err = sauvegarde.EcrireReglages(ctx, c.db, r, qui, q.t)
 				}
 			}
-			note("sauvegardes", err)
+			note(tr("sauvegardes"), err)
 		}
 		if parties["agents"] {
 			ids := map[string]int64{}
@@ -313,7 +323,7 @@ func (c *Console) postImporterConfiguration(q *req) {
 				portee := p
 				if nom, ok := strings.CutPrefix(p, "machine:"); ok {
 					if ids[nom] == 0 {
-						note("configuration "+p, errors.New("machine inconnue ici"))
+						note(q.Tf("configuration %s", p), errors.New("machine inconnue ici"))
 						continue
 					}
 					portee = "machine:" + strconv.FormatInt(ids[nom], 10)
@@ -326,13 +336,13 @@ func (c *Console) postImporterConfiguration(q *req) {
 				}
 				garde, err := secrets.Garder(doc, actuel)
 				if err != nil {
-					note("configuration "+p, err)
+					note(q.Tf("configuration %s", p), err)
 					continue
 				}
 				b, _ := json.Marshal(garde)
-				note("configuration "+p, flotte.DefinirConfig(ctx, c.db, portee, b, qui, q.t))
+				note(q.Tf("configuration %s", p), flotte.DefinirConfig(ctx, c.db, portee, b, qui, q.t))
 			}
-			note("fenêtre des mises à jour", flotte.EcrireFenetre(ctx, c.db, cf.FenetreMaj, qui, q.t))
+			note(tr("fenêtre des mises à jour"), flotte.EcrireFenetre(ctx, c.db, cf.FenetreMaj, qui, q.t))
 		}
 		if parties["machines"] {
 			for _, m := range cf.Machines {
@@ -343,21 +353,21 @@ func (c *Console) postImporterConfiguration(q *req) {
 				if err == nil {
 					err = flotte.DefinirIPs(ctx, c.db, m.Nom, m.IPsAutorisees, qui, q.t)
 				}
-				note("machine "+m.Nom, err)
+				note(q.Tf("machine %s", m.Nom), err)
 			}
 		}
 		if parties["sourdine"] {
 			for _, i := range cf.Sourdine.Inhibitions {
 				_, err := notif.AjouterInhibition(ctx, c.db, i.Source, i.Cible, i.Egales, qui, i.Commentaire, q.t)
-				note("inhibition "+i.Source, err)
+				note(q.Tf("inhibition %s", i.Source), err)
 			}
 			for _, d := range cf.Sourdine.Dependances {
 				_, err := notif.AjouterDependance(ctx, c.db, d.Enfant, d.Parent, qui, d.Commentaire, q.t)
-				note("dépendance "+d.Enfant, err)
+				note(q.Tf("dépendance %s", d.Enfant), err)
 			}
 			for _, m := range cf.Sourdine.Maintenances {
 				_, err := notif.AjouterMaintenance(ctx, c.db, m.Cible, m.Debut, m.Fin, m.Recurrence, qui, m.Commentaire, q.t)
-				note("maintenance "+m.Cible, err)
+				note(q.Tf("maintenance %s", m.Cible), err)
 			}
 		}
 		if parties["interface"] {
@@ -370,7 +380,7 @@ func (c *Console) postImporterConfiguration(q *req) {
 			if err == nil {
 				err = c.enregistrerInterface(ctx, actuel, cf.Interface, qui, q.ip.String(), q.t)
 			}
-			note("interface", err)
+			note(tr("interface"), err)
 		}
 		if len(rap) == 0 {
 			return nil, errors.New("aucune partie choisie")
@@ -378,7 +388,7 @@ func (c *Console) postImporterConfiguration(q *req) {
 		return rap, nil
 	}()
 	if err != nil {
-		c.retour(q, "/reglages/export", err, "")
+		c.retour(q, "/settings/export", err, "")
 		return
 	}
 	c.rendre(q, "import", "Import de la configuration", "reglages", rapport)

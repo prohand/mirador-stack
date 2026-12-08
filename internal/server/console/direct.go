@@ -13,7 +13,7 @@ import (
 )
 
 // « En direct » sur la page d'une machine (SPEC § 97, maquette validée le
-// 20/11) : la page ouvre un flux (EventSource, GET /machines/{nom}/direct)
+// 20/11) : la page ouvre un flux (EventSource, GET /machines/{nom}/live)
 // et reçoit un relevé par seconde. Tant que ce flux est ouvert, le serveur
 // demande à l'agent ses relevés ; à la fermeture de la page (ou quand elle
 // est cachée 30 s), plus rien n'est demandé et l'agent s'arrête dans les 30 s.
@@ -28,17 +28,17 @@ const (
 func (c *Console) fluxDirect(q *req) {
 	m, ok := c.machine(q)
 	if !ok || c.opt.Direct == nil {
-		http.Error(q.w, "introuvable", http.StatusNotFound)
+		http.Error(q.w, q.T("introuvable"), http.StatusNotFound)
 		return
 	}
 	if !flotte.ACapacite(m.Capacites, protocole.CapaciteDirect) {
 		// Ancien agent : la page affiche « agent trop ancien ».
-		http.Error(q.w, "agent trop ancien", http.StatusConflict)
+		http.Error(q.w, q.T("agent trop ancien"), http.StatusConflict)
 		return
 	}
 	a, avant, ok := c.opt.Direct.Abonner(m.ID)
 	if !ok {
-		http.Error(q.w, "trop de pages en direct", http.StatusTooManyRequests)
+		http.Error(q.w, q.T("trop de pages en direct"), http.StatusTooManyRequests)
 		return
 	}
 	defer c.opt.Direct.Desabonner(a)

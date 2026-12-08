@@ -21,7 +21,7 @@ func TestSSHCestMoi(t *testing.T) {
 			t.Fatal(err)
 		}
 		id, _ := res.LastInsertId()
-		return "/alertes/" + strconv.FormatInt(id, 10)
+		return "/alerts/" + strconv.FormatInt(id, 10)
 	}
 	page := inserer("SshAdresseNouvelle", `{"alertname":"SshAdresseNouvelle","instance":"web1","adresse":"198.51.100.23","utilisateur":"admin · publickey"}`)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
@@ -61,16 +61,16 @@ func TestSSHConnuesSecurite(t *testing.T) {
 	b.machinesApprouvees(t, "web1")
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	ajouter := func(plage, machine string) {
-		b.post(c, "/securite/ssh", url.Values{"csrf": {b.csrf(c, "/securite")}, "action": {"ajouter"}, "plage": {plage}, "machine": {machine}, "note": {"box"},
+		b.post(c, "/security/ssh", url.Values{"csrf": {b.csrf(c, "/security")}, "action": {"ajouter"}, "plage": {plage}, "machine": {machine}, "note": {"box"},
 			"code": {b.code(secret)}})
 	}
 	// Code 2FA ressaisi même en mode administration (revue du 28/11).
-	b.post(c, "/securite/ssh", url.Values{"csrf": {b.csrf(c, "/securite")}, "action": {"ajouter"}, "plage": {"192.0.2.0/24"}})
+	b.post(c, "/security/ssh", url.Values{"csrf": {b.csrf(c, "/security")}, "action": {"ajouter"}, "plage": {"192.0.2.0/24"}})
 	ajouter("203.0.113.0/24", "")
 	ajouter("198.51.100.7", "web1")
 	ajouter("0.0.0.0/0", "")         // trop large : refusé
 	ajouter("192.0.2.1", "inconnue") // machine inconnue : refusé
-	_, corps, _ := b.get(c, "/securite")
+	_, corps, _ := b.get(c, "/security")
 	for _, attendu := range []string{"Adresses SSH connues (2)", "<code>203.0.113.0/24</code>", "<code>198.51.100.7/32</code>", `href="/machines/web1">web1</a>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Sécurité : %q absent", attendu)
@@ -78,7 +78,7 @@ func TestSSHConnuesSecurite(t *testing.T) {
 	}
 	var id string
 	_ = b.c.db.QueryRow(`SELECT id FROM ssh_connues WHERE machine = 'web1'`).Scan(&id)
-	b.post(c, "/securite/ssh", url.Values{"csrf": {b.csrf(c, "/securite")}, "action": {"retirer"}, "id": {id}})
+	b.post(c, "/security/ssh", url.Values{"csrf": {b.csrf(c, "/security")}, "action": {"retirer"}, "id": {id}})
 	var n int
 	_ = b.c.db.QueryRow(`SELECT count(*) FROM ssh_connues`).Scan(&n)
 	if n != 1 {

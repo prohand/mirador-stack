@@ -31,7 +31,7 @@ func TestConstruireMenu(t *testing.T) {
 	if !strings.Contains(classe["regles"], "o-31") { // second groupe : à partir de 31
 		t.Fatalf("second groupe : %q", classe["regles"])
 	}
-	if len(p.MenuBas) != 2 || p.MenuBas[0].Href != "/alertes" || p.MenuBas[1].Href != "/sondes" {
+	if len(p.MenuBas) != 2 || p.MenuBas[0].Href != "/alerts" || p.MenuBas[1].Href != "/probes" {
 		t.Fatalf("barre du bas : %+v", p.MenuBas)
 	}
 	// Compte lecture : pas d'entrées réservées aux admins.
@@ -71,7 +71,7 @@ func TestPostMenu(t *testing.T) {
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	csrf := b.csrf(c, "/")
 	envoyer := func(corps string) int {
-		r, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/compte/menu", strings.NewReader(corps))
+		r, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/account/menu", strings.NewReader(corps))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-CSRF", csrf)
 		resp, err := c.Do(r)
@@ -100,7 +100,7 @@ func TestPostMenu(t *testing.T) {
 		t.Fatalf("menu par défaut : %q", menu)
 	}
 	// Sans jeton CSRF : refusé.
-	r, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/compte/menu", strings.NewReader(`{"mode":"ordi"}`))
+	r, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/account/menu", strings.NewReader(`{"mode":"ordi"}`))
 	if resp, err := c.Do(r); err != nil || resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("sans CSRF : %v", resp.StatusCode)
 	}
@@ -123,13 +123,13 @@ func TestPostAccueil(t *testing.T) {
 		resp.Body.Close()
 		return resp.StatusCode
 	}
-	if code := envoyer("/compte/menu", `{"mode":"ordi","caches":["audit"]}`); code != http.StatusNoContent {
+	if code := envoyer("/account/menu", `{"mode":"ordi","caches":["audit"]}`); code != http.StatusNoContent {
 		t.Fatalf("menu : %d", code)
 	}
-	if code := envoyer("/compte/accueil", `{"mode":"ordi","ordre":["stockage","machines","parc","tuiles"],"caches":["chaleur","alertes"]}`); code != http.StatusNoContent {
+	if code := envoyer("/account/home", `{"mode":"ordi","ordre":["stockage","machines","parc","tuiles"],"caches":["chaleur","alertes"]}`); code != http.StatusNoContent {
 		t.Fatalf("enregistrement : %d", code)
 	}
-	for _, chemin := range []string{"/", "/fragments/accueil"} {
+	for _, chemin := range []string{"/", "/fragments/home"} {
 		_, corps, _ := b.get(c, chemin)
 		for _, attendu := range []string{`class="kpi o-0 t-4" data-bloc="stockage"`, `class="kpi o-1 t-0" data-bloc="machines"`,
 			`class="kpi o-2 t-1 cache-o" data-bloc="alertes"`, `class="carte o-0 t-9 cache-t" data-parc data-bloc="parc"`, `class="kpis o-1 t-1" data-bloc="tuiles"`,
@@ -144,12 +144,12 @@ func TestPostAccueil(t *testing.T) {
 	}
 	for _, mauvais := range []string{`{"mode":"ordi","ordre":["inconnu"]}`, `{"mode":"ordi","ordre":["parc","parc"]}`, `{"mode":"montre"}`,
 		`{"mode":"tel","caches":["machines","alertes","notifications","sondes","certificats","stockage","bandeau","tuiles","sites","alertes-cours","prises","masquees","attente","regarder","apercu","parc","chaleur","sauvegardes","bas"]}`} {
-		if code := envoyer("/compte/accueil", mauvais); code != http.StatusBadRequest {
+		if code := envoyer("/account/home", mauvais); code != http.StatusBadRequest {
 			t.Errorf("%s accepté : %d", mauvais, code)
 		}
 	}
-	envoyer("/compte/accueil", `{"mode":"ordi","defaut":true}`)
-	envoyer("/compte/menu", `{"mode":"ordi","defaut":true}`)
+	envoyer("/account/home", `{"mode":"ordi","defaut":true}`)
+	envoyer("/account/menu", `{"mode":"ordi","defaut":true}`)
 	var menu string
 	_ = b.db.QueryRow(`SELECT menu FROM utilisateurs WHERE nom = 'admin'`).Scan(&menu)
 	if menu != "" {
@@ -169,10 +169,10 @@ func TestLibellesCourtsBarreDuBas(t *testing.T) {
 	}
 	bas := corps[i:]
 	bas = bas[:strings.Index(bas, "</nav>")]
-	if !strings.Contains(bas, `title="Vue d&#39;ensemble"`) || !strings.Contains(bas, "<span>Accueil</span>") || strings.Contains(bas, "<span>Vue d&#39;ensemble</span>") {
+	if !strings.Contains(bas, `title="Vue d&#39;ensemble"`) || !strings.Contains(bas, "<span>Accueil</span>") || strings.Contains(bas, "<span>Vue d'ensemble</span>") {
 		t.Errorf("barre du bas :\n%s", bas)
 	}
-	if !strings.Contains(corps, `<span class="txt">Vue d&#39;ensemble</span>`) {
+	if !strings.Contains(corps, `<span class="txt">Vue d'ensemble</span>`) {
 		t.Error("le menu complet doit garder « Vue d'ensemble »")
 	}
 }

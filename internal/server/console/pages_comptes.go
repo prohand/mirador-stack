@@ -5,6 +5,7 @@ package console
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"html/template"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/flotte"
@@ -119,7 +120,7 @@ func (c *Console) postCodesSecours(q *req) {
 			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.CodesSecours = codes })
 		}
 	}
-	c.retour(q, "/compte#secours", err, "nouveaux codes de secours créés : les noter maintenant, ils ne seront plus affichés")
+	c.retour(q, "/account#secours", err, "nouveaux codes de secours créés : les noter maintenant, ils ne seront plus affichés")
 }
 
 // postPasskeyPreparer : code 2FA demandé, puis un défi est gardé dans la
@@ -141,7 +142,7 @@ func (c *Console) postPasskeyPreparer(q *req) {
 		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.DefiPasskey, s.DefiPasskeyLe, s.NomPasskey = defi, q.t, nom })
 		return nil
 	}()
-	c.retour(q, "/compte#passkeys", err, "code accepté : créer maintenant la passkey sur cet appareil (5 minutes)")
+	c.retour(q, "/account#passkeys", err, "code accepté : créer maintenant la passkey sur cet appareil (5 minutes)")
 }
 
 // postPasskeyEnregistrer : réponse du navigateur après la création.
@@ -162,7 +163,7 @@ func (c *Console) postPasskeyEnregistrer(q *req) {
 		}
 		return auth.AjouterPasskey(q.r.Context(), c.db, q.u, p, nom, q.ip.String(), q.t)
 	}()
-	c.retour(q, "/compte#passkeys", err, "passkey enregistrée : elle peut remplacer le code 2FA à la connexion")
+	c.retour(q, "/account#passkeys", err, "passkey enregistrée : elle peut remplacer le code 2FA à la connexion")
 }
 
 func (c *Console) postPasskeySupprimer(q *req) {
@@ -173,7 +174,7 @@ func (c *Console) postPasskeySupprimer(q *req) {
 			err = auth.SupprimerPasskey(q.r.Context(), c.db, q.u, id, q.ip.String(), q.t)
 		}
 	}
-	c.retour(q, "/compte#passkeys", err, "passkey supprimée")
+	c.retour(q, "/account#passkeys", err, "passkey supprimée")
 }
 
 // comparerMotDePasse : vérification d'un mot de passe (variable pour les
@@ -225,7 +226,7 @@ func (c *Console) postMotDePasse(q *req) {
 		}
 		return c.garderSession(q)
 	}()
-	c.retour(q, "/compte", err, "mot de passe changé ; les autres sessions sont fermées")
+	c.retour(q, "/account", err, "mot de passe changé ; les autres sessions sont fermées")
 }
 
 // garderSession : après un changement qui ferme les sessions du compte
@@ -257,7 +258,7 @@ func (c *Console) post2FANouvelle(q *req) {
 			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.SecretPropose = secret })
 		}
 	}
-	c.retour(q, "/compte", err, "scanner le nouveau QR code puis saisir un code de la nouvelle 2FA")
+	c.retour(q, "/account", err, "scanner le nouveau QR code puis saisir un code de la nouvelle 2FA")
 }
 
 func (c *Console) post2FAConfirmer(q *req) {
@@ -278,12 +279,12 @@ func (c *Console) post2FAConfirmer(q *req) {
 		}
 		return c.garderSession(q)
 	}()
-	c.retour(q, "/compte", err, "nouvelle 2FA enregistrée ; les autres sessions sont fermées")
+	c.retour(q, "/account", err, "nouvelle 2FA enregistrée ; les autres sessions sont fermées")
 }
 
 func (c *Console) post2FAAbandonner(q *req) {
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.SecretPropose = "" })
-	c.retour(q, "/compte", nil, "nouvelle 2FA abandonnée, l'actuelle est gardée")
+	c.retour(q, "/account", nil, "nouvelle 2FA abandonnée, l'actuelle est gardée")
 }
 
 // --- Utilisateurs (admin) ----------------------------------------------------------
@@ -373,7 +374,7 @@ func (c *Console) postUtilisateur(q *req) {
 		}
 		c.oublierComptes()
 	}
-	c.retour(q, "/utilisateurs", err, ok)
+	c.retour(q, "/users", err, ok)
 }
 
 // --- Sécurité (admin) --------------------------------------------------------------
@@ -447,19 +448,19 @@ func (c *Console) postSSHConnues(q *req) {
 				ou = "toutes les machines"
 			}
 			_ = Auditer(ctx, c.db, q.qui(), "ssh_adresse_connue", p.String()+" ("+ou+")", "", "", q.ip.String(), q.t)
-			ok = p.String() + " ajoutée (" + ou + ")"
+			ok = fmt.Sprintf("%s ajoutée (%s)", p.String(), ou)
 		}
 	case "retirer":
 		id, _ := strconv.ParseInt(q.r.PostFormValue("id"), 10, 64)
 		var quoi string
 		if quoi, err = flotte.RetirerSSHConnue(ctx, c.db, id); err == nil {
 			_ = Auditer(ctx, c.db, q.qui(), "ssh_adresse_retiree", quoi, "", "", q.ip.String(), q.t)
-			ok = quoi + " retirée : une connexion depuis elle alertera de nouveau"
+			ok = fmt.Sprintf("%s retirée : une connexion depuis elle alertera de nouveau", quoi)
 		}
 	default:
 		err = errors.New("action inconnue")
 	}
-	c.retour(q, "/securite#ssh", err, ok)
+	c.retour(q, "/security#ssh", err, ok)
 }
 
 func (c *Console) postSecurite(q *req) {
@@ -491,6 +492,7 @@ func (c *Console) postSecurite(q *req) {
 			}
 			s.IPs = strings.TrimSpace(q.r.PostFormValue("ips"))
 			s.SansPasskeySeule = q.r.PostFormValue("passkey_seule") == ""
+			s.FiltreProxy = q.r.PostFormValue("filtre_proxy") != ""
 			s.SansConfiance = q.r.PostFormValue("confiance") == ""
 			var e6, e7 error
 			s.ConfianceMax, e6 = lireDureeUnite(q.r, "confiance_max", "j")
@@ -503,7 +505,7 @@ func (c *Console) postSecurite(q *req) {
 			return err
 		}
 		if !s.AdresseAutorisee(q.ip) {
-			return errors.New("votre adresse actuelle (" + q.ip.String() + ") n'est pas dans la liste : refusé")
+			return fmt.Errorf("votre adresse actuelle (%s) n'est pas dans la liste : refusé", q.ip.String())
 		}
 		id, err := EcrireSecurite(q.r.Context(), c.db, s, q.qui(), q.ip.String(), q.t)
 		if err != nil {
@@ -512,7 +514,7 @@ func (c *Console) postSecurite(q *req) {
 		c.securite.Store(&s)
 		if id != 0 {
 			c.flash(q, "liste d'adresses changée : la confirmer dans les 2 minutes (bandeau en haut), sinon l'ancienne revient", "")
-			http.Redirect(q.w, q.r, "/securite", http.StatusSeeOther)
+			http.Redirect(q.w, q.r, "/security", http.StatusSeeOther)
 			return errRedirige
 		}
 		return nil
@@ -520,11 +522,11 @@ func (c *Console) postSecurite(q *req) {
 	if errors.Is(err, errRedirige) {
 		return
 	}
-	c.retour(q, "/securite", err, "réglages de sécurité enregistrés")
+	c.retour(q, "/security", err, "réglages de sécurité enregistrés")
 }
 
 // errRedirige : la réponse est déjà faite.
-var errRedirige = errors.New("redirigé")
+var errRedirige = errors.New("redirigé") // i18n:non
 
 // postConfirmer : confirmation d'un changement « à confirmer ». Le fait
 // même que cette requête arrive prouve que la nouvelle configuration laisse
@@ -553,7 +555,7 @@ func (c *Console) postFermerSession(q *req) {
 	// pouvoir mettre dehors tous les autres comptes d'un coup.
 	if e == "autres" {
 		if err := c.verifierCodeFrais(q); err != nil {
-			c.retour(q, "/securite#sessions", err, "")
+			c.retour(q, "/security#sessions", err, "")
 			return
 		}
 		n := 0
@@ -574,7 +576,7 @@ func (c *Console) postFermerSession(q *req) {
 		}
 		n = len(fermees)
 		_ = Auditer(q.r.Context(), c.db, q.qui(), "sessions_fermees", "", "", strconv.Itoa(n)+" session(s)", q.ip.String(), q.t)
-		c.retour(q, "/securite#sessions", nil, accorderTexte(strconv.Itoa(n)+" session(s) fermée(s)"))
+		c.retour(q, "/security#sessions", nil, fmt.Sprintf("%d session(s) fermée(s)", n))
 		return
 	}
 	trouvee := false
@@ -590,10 +592,10 @@ func (c *Console) postFermerSession(q *req) {
 		_ = Auditer(q.r.Context(), c.db, q.qui(), "appareil_oublie", "", "", e, q.ip.String(), q.t)
 	}
 	if trouvee {
-		c.retour(q, "/securite", nil, "session fermée")
+		c.retour(q, "/security", nil, "session fermée")
 		return
 	}
-	c.retour(q, "/securite", errors.New("session introuvable"), "")
+	c.retour(q, "/security", errors.New("session introuvable"), "")
 }
 
 // refererLocal : revenir sur la page d'où vient le formulaire (chemin

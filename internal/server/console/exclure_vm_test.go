@@ -29,10 +29,10 @@ func TestExclureVM(t *testing.T) {
 		t.Fatal(err)
 	}
 	idAlerte, _ := res.LastInsertId()
-	page := "/alertes/" + strconv.FormatInt(idAlerte, 10)
+	page := "/alerts/" + strconv.FormatInt(idAlerte, 10)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 
-	_, corps, _ := b.get(cl, "/taches")
+	_, corps, _ := b.get(cl, "/tasks")
 	if strings.Count(corps, `value="exclure_vm"`) != 2 {
 		t.Fatalf("boutons « Ne pas surveiller » sur Tâches : %d", strings.Count(corps, `value="exclure_vm"`))
 	}
@@ -42,7 +42,7 @@ func TestExclureVM(t *testing.T) {
 	}
 
 	csrf := b.csrf(cl, page)
-	_, _, h := b.post(cl, "/taches", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"200"}, "nom": {"pbs"},
+	_, _, h := b.post(cl, "/tasks", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"200"}, "nom": {"pbs"},
 		"motif": {"c'est le PBS"}, "retour": {page}})
 	if !strings.HasPrefix(h.Get("Location"), page) {
 		t.Fatalf("retour : %q", h.Get("Location"))
@@ -55,26 +55,26 @@ func TestExclureVM(t *testing.T) {
 	if !strings.Contains(corps, "plus surveillée") {
 		t.Error("message après l'exclusion absent")
 	}
-	_, corps, _ = b.get(cl, "/taches")
+	_, corps, _ = b.get(cl, "/tasks")
 	if strings.Count(corps, `value="exclure_vm"`) != 1 || !strings.Contains(corps, "1 VM exclue · voir") || !strings.Contains(corps, "« c&#39;est le PBS »") {
 		t.Error("Tâches : VM exclue encore proposée ou liste des exclues absente")
 	}
 
 	// Retour en arrière.
-	_, _, h = b.post(cl, "/taches", url.Values{"csrf": {csrf}, "action": {"reintegrer_vm"}, "machine": {"proxmox"}, "vm": {"200"}})
-	if h.Get("Location") != "/taches" && !strings.HasPrefix(h.Get("Location"), "/taches?") {
+	_, _, h = b.post(cl, "/tasks", url.Values{"csrf": {csrf}, "action": {"reintegrer_vm"}, "machine": {"proxmox"}, "vm": {"200"}})
+	if h.Get("Location") != "/tasks" && !strings.HasPrefix(h.Get("Location"), "/tasks?") {
 		t.Errorf("retour : %q", h.Get("Location"))
 	}
 	if l, _ := alertes.LireInvitesExclus(t.Context(), b.c.db); len(l) != 0 {
 		t.Errorf("toujours exclue : %+v", l)
 	}
 	// Page de retour d'une autre origine : ignorée.
-	_, _, h = b.post(cl, "/taches", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"201"}, "retour": {"//exemple.org/x"}})
+	_, _, h = b.post(cl, "/tasks", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"201"}, "retour": {"//exemple.org/x"}})
 	if strings.Contains(h.Get("Location"), "exemple.org") {
 		t.Errorf("retour vers une autre origine : %q", h.Get("Location"))
 	}
 	// Valeurs invalides refusées.
-	b.post(cl, "/taches", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"1;2"}})
+	b.post(cl, "/tasks", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"1;2"}})
 	if l, _ := alertes.LireInvitesExclus(t.Context(), b.c.db); len(l) != 1 {
 		t.Errorf("exclusions : %+v", l)
 	}

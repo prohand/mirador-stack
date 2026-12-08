@@ -34,34 +34,34 @@ func TestElementsFichesEtiquettes(t *testing.T) {
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	_ = secret
 	// Étiquettes (refus d'une clé invalide, puis enregistrement).
-	b.post(cl, "/etiquettes", url.Values{"csrf": {b.csrf(cl, "/elements")}, "element": {"m:web1"}, "etiquettes": {"Critique=oui"}, "retour": {"/machines/web1"}})
+	b.post(cl, "/labels", url.Values{"csrf": {b.csrf(cl, "/items")}, "element": {"m:web1"}, "etiquettes": {"Critique=oui"}, "retour": {"/machines/web1"}})
 	if len(b.c.lireEtiquettes(ctx)) != 0 {
 		t.Fatal("clé en majuscules acceptée")
 	}
-	b.post(cl, "/etiquettes", url.Values{"csrf": {b.csrf(cl, "/elements")}, "element": {"m:web1"}, "etiquettes": {"critique=oui, role=web"}, "retour": {"/machines/web1"}})
+	b.post(cl, "/labels", url.Values{"csrf": {b.csrf(cl, "/items")}, "element": {"m:web1"}, "etiquettes": {"critique=oui, role=web"}, "retour": {"/machines/web1"}})
 	if b.c.lireEtiquettes(ctx)["m:web1"]["role"] != "web" {
 		t.Fatalf("étiquettes : %+v", b.c.lireEtiquettes(ctx))
 	}
-	_, corps, _ := b.get(cl, "/elements")
-	for _, attendu := range []string{"<h1>Éléments</h1>", `href="/machines/web1"`, `href="/conteneurs/web1/ha"`, `href="/sondes/Nextcloud"`,
+	_, corps, _ := b.get(cl, "/items")
+	for _, attendu := range []string{"<h1>Éléments</h1>", `href="/machines/web1"`, `href="/containers/web1/ha"`, `href="/probes/Nextcloud"`,
 		`href="/applications/Cloud"`, "fait partie de", "<b>critique</b>"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("éléments : %q absent", attendu)
 		}
 	}
-	_, corps, _ = b.get(cl, "/elements?etiquette=critique=oui")
-	if strings.Contains(corps, `href="/sondes/Nextcloud"`) || !strings.Contains(corps, `href="/machines/web1"`) {
+	_, corps, _ = b.get(cl, "/items?etiquette=critique=oui")
+	if strings.Contains(corps, `href="/probes/Nextcloud"`) || !strings.Contains(corps, `href="/machines/web1"`) {
 		t.Error("filtre par étiquette")
 	}
 	// Recherche par nom (grand parc, SPEC § 141).
-	_, corps, _ = b.get(cl, "/elements?q=NEXT")
-	if !strings.Contains(corps, `href="/sondes/Nextcloud"`) || strings.Contains(corps, `href="/machines/web1"`) {
+	_, corps, _ = b.get(cl, "/items?q=NEXT")
+	if !strings.Contains(corps, `href="/probes/Nextcloud"`) || strings.Contains(corps, `href="/machines/web1"`) {
 		t.Error("recherche par nom")
 	}
 	for chemin, attendus := range map[string][]string{
-		"/sondes/Nextcloud":   {"Disponibilité 30 j", "Échec", "fait partie de", "Page Sondes"},
+		"/probes/Nextcloud":   {"Disponibilité 30 j", "Échec", "fait partie de", "Page Sondes"},
 		"/applications/Cloud": {"En panne", "comprend", "Page Applications"},
-		"/conteneurs/web1/ha": {"Redémarrages", "sur la machine", "Logs du conteneur", `id="graphiques"`},
+		"/containers/web1/ha": {"Redémarrages", "sur la machine", "Logs du conteneur", `id="graphiques"`},
 		"/machines/web1":      {`id="etiquettes"`, "<b>role</b>", "fait partie de"},
 	} {
 		_, corps, _ := b.get(cl, chemin)
@@ -71,7 +71,7 @@ func TestElementsFichesEtiquettes(t *testing.T) {
 			}
 		}
 	}
-	if code, _, _ := b.get(cl, "/sondes/inconnue"); code != 404 {
+	if code, _, _ := b.get(cl, "/probes/inconnue"); code != 404 {
 		t.Errorf("fiche inconnue : %d", code)
 	}
 	_ = time.Second
@@ -86,19 +86,19 @@ func TestElementsPages(t *testing.T) {
 	}
 	b.machinesApprouvees(t, noms...)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/elements?sorte=machine")
+	_, corps, _ := b.get(cl, "/items?sorte=machine")
 	if n := strings.Count(corps, `href="/machines/srv-`); n < elementsParPage || n > elementsParPage+2 {
 		t.Errorf("page 1 : %d liens", n)
 	}
-	if !strings.Contains(corps, "page 1 / 2") || !strings.Contains(corps, `href="/elements?page=2&amp;sorte=machine"`) {
+	if !strings.Contains(corps, "page 1 / 2") || !strings.Contains(corps, `href="/items?page=2&amp;sorte=machine"`) {
 		t.Error("lien vers la page 2 absent")
 	}
-	_, corps, _ = b.get(cl, "/elements?sorte=machine&page=2")
+	_, corps, _ = b.get(cl, "/items?sorte=machine&page=2")
 	if !strings.Contains(corps, "page 2 / 2") || !strings.Contains(corps, "← précédents") {
 		t.Error("page 2")
 	}
 	// Page hors limites : ramenée à la dernière.
-	_, corps, _ = b.get(cl, "/elements?sorte=machine&page=99")
+	_, corps, _ = b.get(cl, "/items?sorte=machine&page=99")
 	if !strings.Contains(corps, "page 2 / 2") {
 		t.Error("page hors limites")
 	}

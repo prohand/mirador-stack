@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/logs"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -30,39 +31,39 @@ import (
 
 func (c *Console) routesReglages() {
 	m := c.mux
-	m.HandleFunc("GET /reglages", c.lecture(c.pageReglages))
-	m.HandleFunc("GET /reglages/export", c.lecture(func(q *req) { c.rendre(q, "export", "Export / import", "reglages", nil) }))
-	m.HandleFunc("GET /reglages/notifications", c.lecture(c.pageNotifications))
-	m.HandleFunc("POST /reglages/notifications", c.admin(c.postNotifications))
-	m.HandleFunc("GET /reglages/notifications/modeles", c.lecture(c.pageModelesMsg))
-	m.HandleFunc("POST /reglages/notifications/modeles", c.admin(c.postModelesMsg))
-	m.HandleFunc("GET /reglages/conservation", c.lecture(c.pageConservation))
-	m.HandleFunc("POST /reglages/conservation", c.admin(c.postConservation))
-	m.HandleFunc("GET /reglages/serveur", c.lecture(c.pageMajServeur))
-	m.HandleFunc("POST /reglages/serveur", c.admin(c.postMajServeur))
-	m.HandleFunc("GET /reglages/sauvegardes", c.lecture(c.pageSauvegardes))
-	m.HandleFunc("GET /reglages/sauvegardes/telecharger/{nom}", c.admin(c.telechargerSauvegarde))
-	m.HandleFunc("POST /reglages/sauvegardes", c.admin(c.postSauvegardes))
-	m.HandleFunc("GET /reglages/certificats", c.lecture(c.pageCertificats))
-	m.HandleFunc("POST /reglages/certificats", c.admin(c.postCertificats))
-	m.HandleFunc("GET /reglages/sites", c.lecture(c.pageSites))
-	m.HandleFunc("POST /reglages/sites", c.admin(c.postSites))
-	m.HandleFunc("GET /reglages/agents", c.lecture(c.pageAgents))
-	m.HandleFunc("POST /reglages/agents", c.admin(c.postAgents))
-	m.HandleFunc("POST /reglages/agents/masquage", c.lecture(c.postTestMasquage))
-	m.HandleFunc("GET /reglages/interface", c.lecture(c.pageInterface))
-	m.HandleFunc("POST /reglages/interface", c.admin(c.postInterface))
-	m.HandleFunc("GET /reglages/statut", c.lecture(c.pageStatutReglage))
-	m.HandleFunc("POST /reglages/statut", c.admin(c.postStatut))
-	m.HandleFunc("GET /reglages/olvid", c.admin(c.pageOlvid)) // lien d'invitation, contacts : admins seulement
-	m.HandleFunc("POST /reglages/olvid", c.admin(c.postOlvid))
-	m.HandleFunc("GET /reglages/olvid/installer", c.admin(c.pageInstallerOlvid))
-	m.HandleFunc("POST /reglages/olvid/installer", c.admin(c.postInstallerOlvid))
+	m.HandleFunc("GET /settings", c.lecture(c.pageReglages))
+	m.HandleFunc("GET /settings/export", c.lecture(func(q *req) { c.rendre(q, "export", "Export / import", "reglages", nil) }))
+	m.HandleFunc("GET /settings/notifications", c.lecture(c.pageNotifications))
+	m.HandleFunc("POST /settings/notifications", c.admin(c.postNotifications))
+	m.HandleFunc("GET /settings/notifications/templates", c.lecture(c.pageModelesMsg))
+	m.HandleFunc("POST /settings/notifications/templates", c.admin(c.postModelesMsg))
+	m.HandleFunc("GET /settings/retention", c.lecture(c.pageConservation))
+	m.HandleFunc("POST /settings/retention", c.admin(c.postConservation))
+	m.HandleFunc("GET /settings/server", c.lecture(c.pageMajServeur))
+	m.HandleFunc("POST /settings/server", c.admin(c.postMajServeur))
+	m.HandleFunc("GET /settings/backups", c.lecture(c.pageSauvegardes))
+	m.HandleFunc("GET /settings/backups/download/{nom}", c.admin(c.telechargerSauvegarde))
+	m.HandleFunc("POST /settings/backups", c.admin(c.postSauvegardes))
+	m.HandleFunc("GET /settings/certificates", c.lecture(c.pageCertificats))
+	m.HandleFunc("POST /settings/certificates", c.admin(c.postCertificats))
+	m.HandleFunc("GET /settings/sites", c.lecture(c.pageSites))
+	m.HandleFunc("POST /settings/sites", c.admin(c.postSites))
+	m.HandleFunc("GET /settings/agents", c.lecture(c.pageAgents))
+	m.HandleFunc("POST /settings/agents", c.admin(c.postAgents))
+	m.HandleFunc("POST /settings/agents/masking", c.lecture(c.postTestMasquage))
+	m.HandleFunc("GET /settings/interface", c.lecture(c.pageInterface))
+	m.HandleFunc("POST /settings/interface", c.admin(c.postInterface))
+	m.HandleFunc("GET /settings/status-page", c.lecture(c.pageStatutReglage))
+	m.HandleFunc("POST /settings/status-page", c.admin(c.postStatut))
+	m.HandleFunc("GET /settings/olvid", c.admin(c.pageOlvid)) // lien d'invitation, contacts : admins seulement
+	m.HandleFunc("POST /settings/olvid", c.admin(c.postOlvid))
+	m.HandleFunc("GET /settings/olvid/install", c.admin(c.pageInstallerOlvid))
+	m.HandleFunc("POST /settings/olvid/install", c.admin(c.postInstallerOlvid))
 	m.HandleFunc("GET /audit", c.lecture(c.pageAudit))
 	m.HandleFunc("GET /audit.csv", c.lecture(c.csvAudit))
-	m.HandleFunc("GET /reglages/export.yaml", c.admin(c.exportConfiguration))
-	m.HandleFunc("POST /reglages/export.yaml", c.admin(c.exportConfiguration)) // avec les secrets chiffrés : code 2FA
-	m.HandleFunc("POST /reglages/importer", c.admin(c.postImporterConfiguration))
+	m.HandleFunc("GET /settings/export.yaml", c.admin(c.exportConfiguration))
+	m.HandleFunc("POST /settings/export.yaml", c.admin(c.exportConfiguration)) // avec les secrets chiffrés : code 2FA
+	m.HandleFunc("POST /settings/import", c.admin(c.postImporterConfiguration))
 }
 
 // champs : lecture des formulaires.
@@ -128,7 +129,6 @@ type donneesNotif struct {
 	HbErr          string
 	File           int
 	Tests          []testCanal
-	Vmalert        alertes.ReglagesVmalert
 	Canaux         []string
 	// AppareilsPush : appareils abonnés aux notifications de l'application
 	// (tous comptes actifs), SPEC § 35.
@@ -171,7 +171,6 @@ func (c *Console) pageNotifications(q *req) {
 			d.R.Canaux.Ntfy.URL = secrets.Masque
 		}
 	}
-	d.Vmalert, _ = alertes.LireReglagesVmalert(ctx, c.db)
 	rows, err := c.db.QueryContext(ctx, `SELECT id, canal, demande_le, fait_le, statut, erreur FROM tests_canaux ORDER BY id DESC LIMIT 10`)
 	if err == nil {
 		for rows.Next() {
@@ -234,7 +233,7 @@ func (c *Console) postNotifications(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
 	action := f.texte("action")
-	vers := "/reglages/notifications" // page de retour (autre pour « lien » et « regles_panne »)
+	vers := "/settings/notifications" // page de retour (autre pour « lien » et « regles_panne »)
 	err := func() (string, error) {
 		switch {
 		case strings.HasPrefix(action, "tester:"):
@@ -258,20 +257,6 @@ func (c *Console) postNotifications(q *req) {
 				return "", err
 			}
 			return "heartbeat envoyé : le service a répondu", nil
-		case action == "vmalert":
-			// Le serveur appelle cette adresse à chaque affichage de la page
-			// « Comparaison » : code 2FA ou mode administration.
-			if err := c.verifierCode(q); err != nil {
-				return "", err
-			}
-			v := alertes.ReglagesVmalert{Actif: f.coche("actif"), URL: f.texte("url"), Suffixe: f.texte("suffixe"),
-				Ignorer: f.liste("ignorer"), Correspondances: map[string]string{}}
-			for _, l := range strings.Split(f.q.r.PostFormValue("correspondances"), "\n") {
-				if a, b, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
-					v.Correspondances[strings.TrimSpace(a)] = strings.TrimSpace(b)
-				}
-			}
-			return "comparaison avec vmalert enregistrée", alertes.EcrireReglagesVmalert(ctx, c.db, v, q.qui(), q.t)
 		}
 		// Résumé de la semaine (27/11) : réglage sans secret, sans code.
 		switch action {
@@ -310,11 +295,11 @@ func (c *Console) postNotifications(q *req) {
 		case "lien":
 			// Adresse de l'interface, réglée dans Réglages › Interface (SPEC § 38).
 			r.Lien = f.texte("lien")
-			ok, vers = "adresse de l'interface enregistrée", "/reglages/interface#adresse-interface"
+			ok, vers = "adresse de l'interface enregistrée", "/settings/interface#adresse-interface"
 		case "regles_panne":
 			// Dépendances, réglées dans Alertes › Silences et maintenances (SPEC § 38).
 			r.ReglesPanne = f.liste("regles_panne")
-			ok, vers = "règles « machine en panne » enregistrées", "/sourdine#dependances"
+			ok, vers = "règles « machine en panne » enregistrées", "/mute#dependances"
 		case "defaut":
 			d := notif.ReglagesDefaut()
 			d.Canaux = r.Canaux // les canaux décrits et leurs secrets restent
@@ -448,29 +433,30 @@ func (c *Console) donneesConservation(q *req) donneesConservation {
 	d.Cartes, d.Disque = c.cartesConservation(d.Etat, d.C, q.t)
 	d.OptAudit, d.OptHistorique = optionsDuree(joursAudit, d.C.Audit), optionsDuree(joursHistorique, d.C.Historique)
 	if a := d.Attente; a != nil {
-		d.AttenteTexte = texteChangements(d.C, a.Valeur)
+		d.AttenteTexte = texteChangements(q.l, d.C, a.Valeur)
 	}
 	d.Parc = c.vueTailleParc(ctx)
 	return d
 }
 
-// texteChangements : « logs 30 j → 14 j · plafond des logs 4 Go → 2 Go ».
-func texteChangements(a, n Conservation) string {
+// texteChangements : « logs 30 j → 14 j · plafond des logs 4 Go → 2 Go »,
+// dans la langue lg (durées et tailles écrites à l'anglaise en anglais).
+func texteChangements(lg i18n.Langue, a, n Conservation) string {
 	var l []string
 	dur := func(nom string, x, y alertes.Duree) {
 		if x != y {
-			l = append(l, nom+" "+dureeCourte(x)+" → "+dureeCourte(y))
+			l = append(l, i18n.T(lg, nom)+" "+i18n.Valeur(lg, dureeCourte(x))+" → "+i18n.Valeur(lg, dureeCourte(y)))
 		}
 	}
 	pla := func(nom string, x, y int64) {
 		if x != y {
 			txt := func(v int64) string {
 				if v == 0 {
-					return "sans plafond"
+					return i18n.T(lg, "sans plafond")
 				}
-				return goTexte(v) + " Go"
+				return i18n.Valeur(lg, goTexte(v)+" Go")
 			}
-			l = append(l, "plafond "+nom+" "+txt(x)+" → "+txt(y))
+			l = append(l, i18n.T(lg, nom)+" "+txt(x)+" → "+txt(y))
 		}
 	}
 	dur("métriques brutes", a.Brut, n.Brut)
@@ -478,9 +464,9 @@ func texteChangements(a, n Conservation) string {
 	dur("logs", a.Logs, n.Logs)
 	dur("journal d'audit", a.Audit, n.Audit)
 	dur("alertes et envois", a.Historique, n.Historique)
-	pla("des métriques brutes", a.MaxBrut, n.MaxBrut)
-	pla("des agrégats", a.MaxAgrege, n.MaxAgrege)
-	pla("des logs", a.MaxLogs, n.MaxLogs)
+	pla("plafond des métriques brutes", a.MaxBrut, n.MaxBrut)
+	pla("plafond des agrégats", a.MaxAgrege, n.MaxAgrege)
+	pla("plafond des logs", a.MaxLogs, n.MaxLogs)
 	return strings.Join(l, " · ")
 }
 
@@ -493,7 +479,7 @@ func (c *Console) postConservation(q *req) {
 	ctx := q.r.Context()
 	switch f.texte("action") {
 	case "annuler":
-		c.retour(q, "/reglages/conservation", AnnulerReduction(ctx, c.db, q.qui(), q.ip.String(), q.t), "réduction annulée : rien n'a été supprimé")
+		c.retour(q, "/settings/retention", AnnulerReduction(ctx, c.db, q.qui(), q.ip.String(), q.t), "réduction annulée : rien n'a été supprimé")
 		return
 	case "taille_parc":
 		// Vide = automatique.
@@ -514,7 +500,7 @@ func (c *Console) postConservation(q *req) {
 		if n > 0 {
 			ok = "taille du parc : prévue pour " + strconv.Itoa(n) + " machines"
 		}
-		c.retour(q, "/reglages/conservation", err, ok+" (appliqué tout de suite)")
+		c.retour(q, "/settings/retention", err, ok+" (appliqué tout de suite)")
 		return
 	}
 	var errs []error
@@ -545,7 +531,7 @@ func (c *Console) postConservation(q *req) {
 		if avant.reduit(n) {
 			// Garde-fou du brief : confirmation + 2FA avant toute réduction.
 			if !f.coche("confirmer") {
-				err = errors.New("cette modification supprimera des données (" + texteChangements(avant, n) + ") : cocher la confirmation")
+				err = fmt.Errorf("cette modification supprimera des données (%s) : cocher la confirmation", texteChangements(q.l, avant, n))
 			} else {
 				err = c.verifierCode(q)
 			}
@@ -567,7 +553,7 @@ func (c *Console) postConservation(q *req) {
 			}
 		}
 	}
-	c.retour(q, "/reglages/conservation", err, ok)
+	c.retour(q, "/settings/retention", err, ok)
 }
 
 // --- Sauvegardes ---------------------------------------------------------------------------
@@ -747,7 +733,7 @@ func (c *Console) postSauvegardes(q *req) {
 		return "réglages des sauvegardes enregistrés", sauvegarde.EcrireReglages(ctx, c.db, r, q.qui(), q.t)
 	}
 	ok, e := err()
-	c.retour(q, "/reglages/sauvegardes", e, ok)
+	c.retour(q, "/settings/backups", e, ok)
 }
 
 // --- Configuration des agents -----------------------------------------------------------
@@ -821,7 +807,7 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 	}
 	d := donneesAgents{Portee: portee, Modeles: logs.ModelesDisponibles()}
 	d.nomsMachines = c.nomsMachinesParID(ctx)
-	d.PorteeTitre = porteeLisible(portee, d.nomsMachines)
+	d.PorteeTitre = porteeLisibleL(q.l, portee, d.nomsMachines)
 	vals := c.lirePortee(ctx, portee)
 	for _, ch := range champsAgent {
 		if v, ok := vals[ch.Nom]; ok {
@@ -847,7 +833,7 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 		for rows.Next() {
 			var p string
 			if rows.Scan(&p) == nil {
-				d.Portees = append(d.Portees, porteeAgent{Valeur: p, Titre: porteeLisible(p, d.nomsMachines)})
+				d.Portees = append(d.Portees, porteeAgent{Valeur: p, Titre: porteeLisibleL(q.l, p, d.nomsMachines)})
 			}
 		}
 		c.lectureIncomplete(rows.Err(), "donneesAgents")
@@ -873,7 +859,7 @@ func (c *Console) pageAgents(q *req) {
 func (c *Console) postAgents(q *req) {
 	f := champs{q}
 	portee := f.texte("portee")
-	vers := "/reglages/agents?portee=" + portee
+	vers := "/settings/agents?portee=" + portee
 	err := func() error {
 		if err := flotte.ValiderPortee(portee); err != nil {
 			return err
@@ -980,6 +966,10 @@ type ReglagesInterface struct {
 	// Explorer : page de requêtes PromQL libres pour les administrateurs
 	// (SPEC § 149) ; désactivée par défaut.
 	Explorer bool `json:"explorer,omitempty"`
+	// LangueMessages : langue des messages envoyés (Telegram, e-mails…), du
+	// résumé de la semaine et de la page de statut publique ; « » ou « fr » :
+	// français (SPEC § 159). Indépendante de la langue de chaque compte.
+	LangueMessages string `json:"langue_messages,omitempty"`
 }
 
 func interfaceDefaut() ReglagesInterface {
@@ -1010,6 +1000,9 @@ func (r ReglagesInterface) valider() error {
 	}
 	if r.Theme != "auto" && r.Theme != "clair" && r.Theme != "sombre" {
 		return errors.New("thème : auto, clair ou sombre")
+	}
+	if r.LangueMessages != "" && !i18n.Valide(r.LangueMessages) {
+		return errors.New("langue des messages : fr ou en")
 	}
 	if r.Menu != "gauche" && r.Menu != "haut" {
 		return errors.New("menu : gauche ou haut")
@@ -1127,7 +1120,7 @@ func (c *Console) postInterface(q *req) {
 		var errs []error
 		m := f.entier("minutes", &errs)
 		if len(errs) > 0 || m < 0 || m > 240 {
-			c.retour(q, "/reglages/interface", errors.New("mode debug : 0 à 240 minutes"), "")
+			c.retour(q, "/settings/interface", errors.New("mode debug : 0 à 240 minutes"), "")
 			return
 		}
 		r.DebugJusqua = q.t.Add(time.Duration(m) * time.Minute).Unix()
@@ -1140,7 +1133,7 @@ func (c *Console) postInterface(q *req) {
 		if c.opt.GeoIP != nil && r.GeoIP {
 			c.opt.GeoIP.Demander()
 		}
-		c.retour(q, "/reglages/interface", nil, "téléchargement de la base GéoIP demandé (dans la minute)")
+		c.retour(q, "/settings/interface", nil, "téléchargement de la base GéoIP demandé (dans la minute)")
 		return
 	case "general":
 		// Fuseau, adresse de l'interface (lien des messages) et adresse
@@ -1149,7 +1142,7 @@ func (c *Console) postInterface(q *req) {
 		// 2FA ou mode administration, demandé seulement si elle change.
 		ing, e := normaliserIngestion(f.texte("ingestion"))
 		if e != nil {
-			c.retour(q, "/reglages/interface", e, "")
+			c.retour(q, "/settings/interface", e, "")
 			return
 		}
 		// Code aussi si le lien des messages change (relecture du 21/11 :
@@ -1161,20 +1154,24 @@ func (c *Console) postInterface(q *req) {
 		}
 		if ing != r.Ingestion || lienChange {
 			if e := c.verifierCode(q); e != nil {
-				c.retour(q, "/reglages/interface", e, "")
+				c.retour(q, "/settings/interface", e, "")
 				return
 			}
 		}
 		r.Ingestion = ing
 		r.Fuseau = f.texte("fuseau")
+		// Langue des messages : son choix est dans ce formulaire (SPEC § 159).
+		if f.present("langue_messages") {
+			r.LangueMessages = f.texte("langue_messages")
+		}
 		if e := r.valider(); e != nil {
-			c.retour(q, "/reglages/interface", e, "")
+			c.retour(q, "/settings/interface", e, "")
 			return
 		}
 		if rn, e := notif.LireReglages(q.r.Context(), c.db); e == nil && rn.Lien != f.texte("lien") {
 			rn.Lien = f.texte("lien")
 			if e := notif.EcrireReglages(q.r.Context(), c.db, rn, c.opt.Cle, q.qui(), q.t); e != nil {
-				c.retour(q, "/reglages/interface", e, "")
+				c.retour(q, "/settings/interface", e, "")
 				return
 			}
 		}
@@ -1197,12 +1194,12 @@ func (c *Console) postInterface(q *req) {
 		// en root sur les machines : code 2FA ou mode administration
 		// (audit du 16/11, SPEC § 34).
 		if e := c.verifierCode(q); e != nil {
-			c.retour(q, "/reglages/interface", e, "")
+			c.retour(q, "/settings/interface", e, "")
 			return
 		}
 		var e error
 		if r.Ingestion, e = normaliserIngestion(f.texte("ingestion")); e != nil {
-			c.retour(q, "/reglages/interface", e, "")
+			c.retour(q, "/settings/interface", e, "")
 			return
 		}
 	default:
@@ -1215,6 +1212,9 @@ func (c *Console) postInterface(q *req) {
 			c.opt.GeoIP.Supprimer() // case décochée : base effacée tout de suite
 		}
 		r.Menu, r.MenuReplie = f.texte("menu"), f.coche("menu_replie")
+		if f.present("langue_messages") {
+			r.LangueMessages = f.texte("langue_messages")
+		}
 	}
 	err := r.valider()
 	if err == nil {
@@ -1223,19 +1223,20 @@ func (c *Console) postInterface(q *req) {
 		err = c.enregistrerInterface(q.r.Context(), lireInterface(q.r.Context(), c.db), r, q.qui(), q.ip.String(), q.t)
 	}
 	if err == nil {
-		err = c.alignerFuseauMessages(q.r.Context(), r.Fuseau, q.qui(), q.t)
+		err = c.alignerFuseauMessages(q.r.Context(), r.Fuseau, r.LangueMessages, q.qui(), q.t)
 	}
-	c.retour(q, "/reglages/interface", err, "réglages de l'interface enregistrés")
+	c.retour(q, "/settings/interface", err, "réglages de l'interface enregistrés")
 }
 
 // alignerFuseauMessages : un seul fuseau (SPEC § 38) ; celui de l'interface
-// sert aussi aux heures écrites dans les messages.
-func (c *Console) alignerFuseauMessages(ctx context.Context, fuseau, qui string, t time.Time) error {
+// sert aussi aux heures écrites dans les messages. La langue des messages
+// (SPEC § 159), réglée au même endroit, suit le même chemin.
+func (c *Console) alignerFuseauMessages(ctx context.Context, fuseau, langue, qui string, t time.Time) error {
 	rn, err := notif.LireReglages(ctx, c.db)
-	if err != nil || rn.Fuseau == fuseau {
+	if err != nil || (rn.Fuseau == fuseau && rn.Langue == langue) {
 		return err
 	}
-	rn.Fuseau = fuseau
+	rn.Fuseau, rn.Langue = fuseau, langue
 	return notif.EcrireReglages(ctx, c.db, rn, c.opt.Cle, qui, t)
 }
 

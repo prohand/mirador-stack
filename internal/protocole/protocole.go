@@ -131,8 +131,13 @@ const (
 	EnteteVerifier = "X-Mirador-Verifier"
 )
 
+// CapaciteIpam : l'agent connaît le réglage « ipam » (SPEC § 158) : préfixe
+// et MAC de ses adresses. Un agent plus ancien refuserait la clé : le
+// serveur la lui retire.
+const CapaciteIpam = "ipam"
+
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
-const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier
+const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam
 
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).

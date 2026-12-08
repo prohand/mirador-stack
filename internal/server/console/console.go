@@ -18,7 +18,9 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/direct"
 	"mirador-stack/internal/server/modeles"
@@ -92,7 +94,10 @@ type Console struct {
 	verrous  *auth.Verrous
 	securite atomic.Pointer[Securite]
 	mux      *http.ServeMux
-	pages    *gabarits
+	pages    *gabarits // français, prêts au démarrage
+	// pagesEN : gabarits anglais, préparés au premier besoin (SPEC § 159).
+	pagesEN        *gabarits
+	pagesENUneFois sync.Once
 
 	// prevenir : envoi d'un message de sécurité par les canaux de
 	// notification (nil sans canaux ; remplaçable dans les tests).
@@ -131,12 +136,14 @@ type Console struct {
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
+	ipamCourant           atomic.Int32                      // adresses IP : 0 pas encore lu, 1 désactivé, 2 activé (SPEC § 158)
 	tableaux              atomic.Pointer[etatTableaux]      // tableaux en service (fournis + base)
 	sante                 cacheSante                        // pastille « Santé de mirador » (dernier calcul)
 	cacheMet              cacheMetriques                    // métriques reçues (assistant de requête)
 	cacheValider          cacheAValider                     // éléments « à valider » par machine (menu, liste)
 	verrousLevesLe        atomic.Int64                      // dernière levée des verrous vue (commande de secours)
 	nomsAnciens           atomic.Pointer[map[string]string] // ancien nom → nom actuel (historique des machines renommées)
+	retirees              cacheRetirees                     // machines supprimées encore dans les métriques (SPEC § 160)
 
 	importMaj    etatImport          // import d'une version depuis GitHub (en arrière-plan)
 	sourceGitHub flotte.SourceGitHub // adresse de GitHub (remplaçable dans les tests)
@@ -187,7 +194,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		donnees := avecNomsAnciens(storage.QueryableFunc(func(mint, maxt int64) (storage.Querier, error) {
 			q, _, err := opt.Metriques.Interroger(mint, maxt)
 			return q, err
-		}), c.anciensNoms)
+		}), c.anciensNoms, c.machinesRetirees)
 		c.lecteur = alertes.NouveauLecteur(donnees, opt.Journal)
 		// Précalcul de la page Bande passante : mêmes données, ses propres
 		// places (le remplissage ne retarde pas les pages).
@@ -200,7 +207,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		c.journal.Error("console : réglages de sécurité illisibles, valeurs par défaut", "erreur", err)
 	}
 	c.securite.Store(&s)
-	if c.pages, err = chargerGabarits(); err != nil {
+	if c.pages, err = chargerGabarits(i18n.FR); err != nil {
 		return nil, err
 	}
 	c.appliquerConservation(ctx, c.maintenant())
@@ -240,7 +247,7 @@ func (c *Console) preparerPremierAdmin(ctx context.Context) error {
 		return nil
 	}
 	c.jetonPremier = "mirador_premier_" + auth.Aleatoire(24)
-	c.journal.Warn("console : aucun compte ; ouvrir /premier-admin avec ce jeton à usage unique (valable jusqu'au prochain redémarrage)",
+	c.journal.Warn("console : aucun compte ; ouvrir /first-admin avec ce jeton à usage unique (valable jusqu'au prochain redémarrage)",
 		"jeton", c.jetonPremier)
 	return nil
 }
@@ -341,28 +348,28 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Liste de blocage (demande du 27/11) : lue par OPNsense et les VPS,
 	// protégée par le jeton ; le script d'installation est public.
-	if strings.HasPrefix(r.URL.Path, "/blocage/") {
+	if strings.HasPrefix(r.URL.Path, "/blocklist/") {
 		c.servirBlocage(w, r)
 		return
 	}
 	// Page de statut publique (SPEC § 84) : même principe, en lecture seule.
-	if strings.HasPrefix(r.URL.Path, "/statut/") || r.URL.Path == "/statut.css" {
+	if strings.HasPrefix(r.URL.Path, "/status/") || r.URL.Path == "/status.css" {
 		c.servirStatut(w, r)
 		return
 	}
 	ip := web.AdresseClient(r)
 	if !c.securite.Load().AdresseAutorisee(ip) {
 		c.journal.Warn("console : adresse non autorisée", "ip", ip.String(), "chemin", r.URL.Path)
-		http.Error(w, "adresse non autorisée", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "adresse non autorisée"), http.StatusForbidden)
 		return
 	}
-	if strings.HasPrefix(r.URL.Path, "/statique/") {
+	if strings.HasPrefix(r.URL.Path, "/static/") {
 		servirStatique(w, r)
 		return
 	}
 	// Icônes demandées à la racine par les téléphones (raccourci de l'écran
 	// d'accueil, retour du 23/11 : « on ne voit pas l'icône ») : publiques,
-	// comme le reste de /statique/ (avant : redirigées vers la connexion).
+	// comme le reste de /static/ (avant : redirigées vers la connexion).
 	if vers, ok := iconesRacine[r.URL.Path]; ok {
 		r2 := r.Clone(r.Context())
 		r2.URL.Path = vers
@@ -376,7 +383,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !memeOrigine(r) {
 		c.journal.Warn("console : requête d'un autre site refusée", "ip", ip.String(), "chemin", r.URL.Path,
 			"origine", r.Header.Get("Origin"))
-		http.Error(w, "requête refusée (origine)", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "requête refusée (origine)"), http.StatusForbidden)
 		return
 	}
 	c.mux.ServeHTTP(w, r)
@@ -407,6 +414,7 @@ type req struct {
 	u  auth.Utilisateur
 	ip netip.Addr
 	t  time.Time
+	l  i18n.Langue // langue de l'interface (SPEC § 159)
 }
 
 // qui : nom noté dans l'audit.
@@ -457,12 +465,13 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 			return
 		}
 		q.u = u
+		q.l = langueCompte(u, r)
 		// Rôle AVANT le jeton CSRF : lire le jeton d'un formulaire lit tout
 		// le corps de la requête (jusqu'à 31 Mio pour la publication d'une
 		// version). Un compte lecture est refusé sans que rien ne soit lu
 		// (audit du 16/11, SPEC § 34).
 		if role == auth.RoleAdmin && u.Role != auth.RoleAdmin {
-			http.Error(w, "réservé au rôle admin", http.StatusForbidden)
+			http.Error(w, q.T("réservé au rôle admin"), http.StatusForbidden)
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -482,7 +491,7 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 					http.Redirect(w, r, pageDOrigine(r), http.StatusSeeOther) // #nosec G710 -- pageDOrigine : chemin du même site seulement, sinon « / »
 					return
 				}
-				http.Error(w, "jeton de formulaire invalide : recharger la page", http.StatusForbidden)
+				http.Error(w, q.T("jeton de formulaire invalide : recharger la page"), http.StatusForbidden)
 				return
 			}
 		}
@@ -527,17 +536,17 @@ func (c *Console) versConnexion(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && r.Header.Get("X-Requested-With") == "" {
 		suite := suiteLocale(r.URL.RequestURI())
 		if _, err := r.Cookie(auth.NomCookie); err != nil && suite != "" && lienExterne(r) {
-			c.pages.relais(w, suite)
+			c.gab(langueRequete(r)).relais(w, suite)
 			return
 		}
-		vers := "/connexion"
+		vers := "/login"
 		if suite != "" {
 			vers += "?suite=" + url.QueryEscape(suite)
 		}
 		http.Redirect(w, r, vers, http.StatusSeeOther)
 		return
 	}
-	http.Error(w, "session expirée : se reconnecter", http.StatusUnauthorized)
+	http.Error(w, i18n.T(langueRequete(r), "session expirée : se reconnecter"), http.StatusUnauthorized)
 }
 
 // lienExterne : page ouverte en cliquant un lien depuis un autre site ou
@@ -559,7 +568,7 @@ func suiteLocale(v string) string {
 	if s == "/" {
 		return ""
 	}
-	for _, p := range []string{"/connexion", "/deconnexion", "/premier-admin", "/statique/", "/fragments/", "/donnees/", "/sante"} {
+	for _, p := range []string{"/login", "/logout", "/first-admin", "/static/", "/fragments/", "/data/", "/sante"} {
 		if strings.HasPrefix(s, p) {
 			return ""
 		}
@@ -569,9 +578,9 @@ func suiteLocale(v string) string {
 
 func cheminEtape(e string) string {
 	if e == auth.EtapeCreer {
-		return "/connexion/2fa-creer"
+		return "/login/2fa-setup"
 	}
-	return "/connexion/code"
+	return "/login/code"
 }
 
 // compte : compte lu en base, gardé 10 s en mémoire.
@@ -604,9 +613,23 @@ func (c *Console) oublierComptes() {
 
 // flash : message affiché une fois sur la page suivante.
 func (c *Console) flash(q *req, ok, erreur string) {
-	// Messages écrits par le serveur : « 1 règle(s) » → « 1 règle ».
-	ok, erreur = accorderTexte(ok), accorderTexte(erreur)
+	// Messages écrits par le serveur : traduits (SPEC § 159), puis
+	// « 1 règle(s) » → « 1 règle ».
+	ok, erreur = texteRetour(q, ok), texteRetour(q, erreur)
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.Flash, s.Alerte = ok, erreur })
+}
+
+// texteRetour : message de retour traduit. Plusieurs erreurs réunies
+// (errors.Join : une par ligne) sont traduites une à une.
+func texteRetour(q *req, s string) string {
+	if q.l == i18n.FR || !strings.Contains(s, "\n") {
+		return accorderTexteL(q.l, q.T(s))
+	}
+	lignes := strings.Split(s, "\n")
+	for i, l := range lignes {
+		lignes[i] = accorderTexteL(q.l, q.T(l))
+	}
+	return strings.Join(lignes, "\n")
 }
 
 // retour : après une écriture, message puis redirection (303 : le
@@ -774,7 +797,7 @@ func (c *Console) postOuvrirModeAdmin(q *req) {
 	}
 	jusqua := q.t.Add(c.dureeModeAdmin())
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.AdminJusqua = jusqua })
-	c.retour(q, vers, nil, "mode administration ouvert jusqu'à "+jusqua.In(fuseau.Load()).Format("15:04"))
+	c.retour(q, vers, nil, fmt.Sprintf("mode administration ouvert jusqu'à %s", jusqua.In(fuseau.Load()).Format("15:04")))
 }
 
 // postQuitterModeAdmin : ferme le mode administration avant la fin des
@@ -787,9 +810,9 @@ func (c *Console) postQuitterModeAdmin(q *req) {
 // iconesRacine : adresses d'icônes que les navigateurs et les téléphones
 // demandent d'eux-mêmes, sans lire la page.
 var iconesRacine = map[string]string{
-	"/favicon.ico":                      "/statique/icones/favicon.ico",
-	"/apple-touch-icon.png":             "/statique/icones/icone-apple-180.png",
-	"/apple-touch-icon-precomposed.png": "/statique/icones/icone-apple-180.png",
+	"/favicon.ico":                      "/static/icones/favicon.ico",
+	"/apple-touch-icon.png":             "/static/icones/icone-apple-180.png",
+	"/apple-touch-icon-precomposed.png": "/static/icones/icone-apple-180.png",
 }
 
 // lectureIncomplete : une lecture de la base coupée en route (requête

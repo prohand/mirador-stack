@@ -117,7 +117,7 @@ func (c *Console) postEtiquettes(q *req) {
 	// retourLocal refuse aussi « /\autre.site » (lu « //autre.site » par les navigateurs).
 	retour := retourLocal(q.r.PostFormValue("retour"))
 	if retour == "/" {
-		retour = "/elements"
+		retour = "/items"
 	}
 	etq, err := lireLignesEtiquettes(q.r.PostFormValue("etiquettes"))
 	if err == nil {

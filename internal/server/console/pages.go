@@ -37,60 +37,61 @@ import (
 // routesPages : pages de supervision et de réglage.
 func (c *Console) routesPages() {
 	m := c.mux
-	m.HandleFunc("GET /fragments/accueil", c.lecture(c.fragmentAccueil))
-	m.HandleFunc("GET /mur", c.lecture(c.pageMur))
+	m.HandleFunc("GET /fragments/home", c.lecture(c.fragmentAccueil))
+	m.HandleFunc("GET /wall", c.lecture(c.pageMur))
 	m.HandleFunc("GET /machines", c.lecture(c.pageMachines))
-	m.HandleFunc("GET /conteneurs", c.lecture(c.pageConteneurs))
-	m.HandleFunc("GET /sondes", c.lecture(c.pageSondes))
-	m.HandleFunc("GET /sante-mirador", c.lecture(c.pageSante))       // Santé de mirador (SPEC § 121)
-	m.HandleFunc("GET /taches", c.lecture(c.pageTaches))             // tâches planifiées (SPEC § 80)
-	m.HandleFunc("GET /taches/erreur", c.lecture(c.pageErreurTache)) // « Voir l'erreur » (SPEC § 93)
-	m.HandleFunc("POST /taches", c.admin(c.postTaches))
+	m.HandleFunc("GET /containers", c.lecture(c.pageConteneurs))
+	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
+	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))    // Santé de mirador (SPEC § 121)
+	m.HandleFunc("GET /tasks", c.lecture(c.pageTaches))            // tâches planifiées (SPEC § 80)
+	m.HandleFunc("GET /tasks/error", c.lecture(c.pageErreurTache)) // « Voir l'erreur » (SPEC § 93)
+	m.HandleFunc("POST /tasks", c.admin(c.postTaches))
 	// « Services » renommés « Applications » le 19/11 (SPEC § 65) : les
 	// anciennes adresses mènent aux nouvelles.
 	m.HandleFunc("GET /applications", c.lecture(c.pageServices))
 	m.HandleFunc("GET /services", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/applications", http.StatusMovedPermanently)
 	})
-	m.HandleFunc("GET /elements", c.lecture(c.pageElements))
-	m.HandleFunc("GET /sondes/{nom}", c.lecture(c.ficheSonde))
+	m.HandleFunc("GET /items", c.lecture(c.pageElements))
+	m.HandleFunc("GET /probes/{nom}", c.lecture(c.ficheSonde))
 	m.HandleFunc("GET /applications/{nom}", c.lecture(c.ficheService))
 	m.HandleFunc("GET /services/{nom}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/applications/"+url.PathEscape(r.PathValue("nom")), http.StatusMovedPermanently)
 	})
-	m.HandleFunc("GET /conteneurs/{machine}/{nom}", c.lecture(c.ficheConteneur))
-	m.HandleFunc("POST /etiquettes", c.admin(c.postEtiquettes))
+	m.HandleFunc("GET /containers/{machine}/{nom}", c.lecture(c.ficheConteneur))
+	m.HandleFunc("POST /labels", c.admin(c.postEtiquettes))
 	m.HandleFunc("POST /applications", c.admin(c.postServices))
-	m.HandleFunc("POST /sondes", c.admin(c.postSondes))
-	m.HandleFunc("POST /sondes/{nom}/essai", c.admin(c.postEssaiSonde))
+	m.HandleFunc("POST /probes", c.admin(c.postSondes))
+	m.HandleFunc("POST /probes/{nom}/test", c.admin(c.postEssaiSonde))
 	m.HandleFunc("GET /machines/{nom}/detail/{quoi}", c.lecture(c.detailMachine))
-	m.HandleFunc("GET /machines/{nom}/direct", c.lecture(c.fluxDirect)) // relevés en direct (SPEC § 97)
-	m.HandleFunc("GET /machines/ajouter", c.admin(c.pageAjouter))
-	m.HandleFunc("POST /machines/jeton", c.admin(c.postJeton))
-	m.HandleFunc("POST /machines/masse", c.admin(c.postMachinesMasse)) // actions de masse (SPEC § 141)
-	m.HandleFunc("POST /machines/equipement", c.admin(c.postEquipement))
+	m.HandleFunc("GET /machines/{nom}/live", c.lecture(c.fluxDirect)) // relevés en direct (SPEC § 97)
+	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))
+	m.HandleFunc("POST /machines/token", c.admin(c.postJeton))
+	m.HandleFunc("POST /machines/bulk", c.admin(c.postMachinesMasse)) // actions de masse (SPEC § 141)
+	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
 	m.HandleFunc("GET /machines/{nom}", c.lecture(c.pageMachine))
 	m.HandleFunc("POST /machines/{nom}", c.admin(c.postMachine))
-	m.HandleFunc("POST /machines/{nom}/sondes", c.admin(c.postSondesMachine))
-	m.HandleFunc("GET /mises-a-jour", c.lecture(c.pageMisesAJour))
-	m.HandleFunc("POST /mises-a-jour", c.admin(c.postMisesAJour))
-	m.HandleFunc("POST /mises-a-jour/publier", c.admin(c.postPublier))
-	m.HandleFunc("GET /tableaux", c.lecture(c.pageTableaux))
-	m.HandleFunc("GET /tableaux/{nom}", c.lecture(c.pageTableau))
-	m.HandleFunc("GET /donnees/courbe", c.lecture(c.donneesCourbe))
-	m.HandleFunc("GET /donnees/volume-logs", c.lecture(c.donneesVolumeLogs))
-	m.HandleFunc("GET /donnees/aller", c.lecture(c.donneesAller))
+	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
+	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
+	m.HandleFunc("POST /updates", c.admin(c.postMisesAJour))
+	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
+	m.HandleFunc("GET /dashboards", c.lecture(c.pageTableaux))
+	m.HandleFunc("GET /dashboards/{nom}", c.lecture(c.pageTableau))
+	m.HandleFunc("GET /data/chart", c.lecture(c.donneesCourbe))
+	m.HandleFunc("GET /data/log-volume", c.lecture(c.donneesVolumeLogs))
+	m.HandleFunc("GET /data/goto", c.lecture(c.donneesAller))
 	c.routesAlertes()
 	c.routesLogs()
 	c.routesFlux()
 	c.routesBandePassante() // demande du 30/11
 	c.routesExplorer()      // demande du 04/12 (SPEC § 149)
+	c.routesIpam()          // demande du 08/12 (SPEC § 158)
 	c.routesModeles()
 	c.routesModelesPerso()
 	c.routesTheme()
 	c.routesPush()
-	m.HandleFunc("POST /mode-admin/quitter", c.lecture(c.postQuitterModeAdmin))
-	m.HandleFunc("POST /mode-admin/ouvrir", c.admin(c.postOuvrirModeAdmin))
+	m.HandleFunc("POST /admin-mode/exit", c.lecture(c.postQuitterModeAdmin))
+	m.HandleFunc("POST /admin-mode/open", c.admin(c.postOuvrirModeAdmin))
 	c.routesReglages()
 }
 
@@ -216,14 +217,14 @@ func (c *Console) donneesAccueilVue(q *req) donneesAccueil {
 	d := c.donneesAccueil(q)
 	if q.r.URL.Query().Get("vue") == "ruche" {
 		d.Vue = "ruche"
-		d.Ruche = c.ruche(q.r.Context(), q.r.URL.Query().Get("ruche"), d.Parc, q.t)
+		d.Ruche = c.ruche(q.r.Context(), q.r.URL.Query().Get("ruche"), d.Parc, q.t, q.l)
 	}
 	return d
 }
 
 // fragmentAccueil : même contenu, sans le cadre (rechargé toutes les 60 s).
 func (c *Console) fragmentAccueil(q *req) {
-	c.pages.executer(q.w, http.StatusOK, "accueil-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: c.donneesAccueilVue(q),
+	c.gab(q.l).executer(q.w, http.StatusOK, "accueil-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: c.donneesAccueilVue(q),
 		ClassesAccueil: classesAccueil(q.u)})
 }
 
@@ -300,14 +301,14 @@ func (c *Console) donneesAccueil(q *req) donneesAccueil {
 	}
 	majEchec := map[string]string{}
 	if ms, err := c.machines(ctx); err == nil {
-		d.Chaleur = c.chaleurParc(ctx, ms, q.t)
+		d.Chaleur = chaleurEnLangue(q.l, c.chaleurParc(ctx, ms, q.t))
 		for _, m := range ms {
 			if m.Statut == "approuvee" && m.MajEchec != "" {
 				majEchec[m.Nom] = m.MajEchec
 			}
 		}
 	}
-	d.R = c.regarderAccueil(ctx, &d, majEchec, q.t)
+	d.R = c.regarderAccueilL(ctx, q.l, &d, majEchec, q.t)
 	return d
 }
 
@@ -391,7 +392,7 @@ type vueMachine struct {
 }
 
 // donneesMachines : page Machines (liste) ; l'ajout est sur sa propre page
-// (donneesAjout, /machines/ajouter).
+// (donneesAjout, /machines/add).
 type donneesMachines struct {
 	EnAttente, Autres []vueMachine
 	TotalAttente      int  // machines en attente (toutes)
@@ -599,7 +600,7 @@ func (c *Console) postEquipement(q *req) {
 				c.opt.Ingestion.OublierEquipements()
 			}
 		}
-		c.retour(q, "/machines/"+url.PathEscape(nom), err, "équipement « "+nom+" » créé et rattaché au collecteur "+par)
+		c.retour(q, "/machines/"+url.PathEscape(nom), err, fmt.Sprintf("équipement « %s » créé et rattaché au collecteur %s", nom, par))
 		return
 	}
 	if err == nil {
@@ -610,15 +611,15 @@ func (c *Console) postEquipement(q *req) {
 			flotte.DefinirEtiquettes(ctx, c.db, nom, f("site"), f("env"), f("groupe"), q.qui(), q.t))
 	}
 	if err != nil && token == "" {
-		c.retour(q, "/machines/ajouter?quoi=equipement", err, "")
+		c.retour(q, "/machines/add?quoi=equipement", err, "")
 		return
 	}
 	d := c.donneesAjout(q, "equipement")
 	d.Equipement, d.TokenEquipement = nom, token
 	if err != nil {
-		c.flash(q, "", "équipement créé, mais : "+err.Error())
+		c.flash(q, "", fmt.Sprintf("équipement créé, mais : %s", err.Error()))
 	} else {
-		c.flash(q, "équipement « "+nom+" » créé : copier son token maintenant, il n'est affiché qu'ici", "")
+		c.flash(q, fmt.Sprintf("équipement « %s » créé : copier son token maintenant, il n'est affiché qu'ici", nom), "")
 	}
 	c.rendre(q, "machines-ajouter", "Ajouter une machine", "machines", d)
 }
@@ -640,7 +641,7 @@ func (c *Console) postJeton(q *req) {
 	}
 	quoi := quoiAjout(q.r.PostFormValue("type_machine"))
 	if err != nil {
-		c.retour(q, "/machines/ajouter?quoi="+quoi, err, "")
+		c.retour(q, "/machines/add?quoi="+quoi, err, "")
 		return
 	}
 	// Page affichée directement (pas de redirection) : le jeton n'est
@@ -861,7 +862,7 @@ func (c *Console) pageMachine(q *req) {
 	d.Alertes, d.Prises = separerPrises(d.Alertes)
 	d.Alertes, d.Masquees = separerMasquees(d.Alertes)
 	d.NomsAnciens, _ = flotte.AnciensNoms(ctx, c.db, m.ID)
-	d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: m.Nom}, "/alertes?machine="+url.QueryEscape(m.Nom), q.t)
+	d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: m.Nom}, "/alerts?machine="+url.QueryEscape(m.Nom), q.t).enLangue(q.l)
 	// Sans version : équipement sans agent (Telegraf, SNMP…) : ni direct ni
 	// « En ce moment » d'agent (retour du 23/11 : fw affichait « agent trop
 	// ancien pour le direct »).
@@ -874,17 +875,17 @@ func (c *Console) pageMachine(q *req) {
 	}
 	if d.Agent = m.Type == "agent" && m.Statut == "approuvee"; d.Agent {
 		// Sans agent ni mesures node_* : pas de bloc (blocEnCeMoment rend nil).
-		d.Maintenant = blocEnCeMoment(m.Nom, d.Direct, c.enCeMoment(ctx, m, q.t))
-		d.Gourmands = c.gourmands(ctx, m, q.t)
+		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
+		d.Gourmands = c.gourmands(ctx, m, q.t).enLangue(q.l)
 		var ech []alertes.Echantillon
-		d.Surv, ech = c.surveillance(ctx, m, q.t)
-		d.Identite = c.identite(ctx, m, ech, q.t)
-		d.Services = c.servicesMachine(ctx, m, d.Surv, q.t)
-		d.Paquets = c.paquetsMachine(ctx, m, q.t)
+		d.Surv, ech = c.surveillanceL(ctx, m, q.t, q.l)
+		d.Identite = c.identiteL(ctx, m, ech, q.t, q.l)
+		d.Services = c.servicesMachineL(ctx, m, d.Surv, q.t, q.l)
+		d.Paquets = c.paquetsMachineL(ctx, m, q.t, q.l)
 		d.Taches = c.tachesMachine(q, m.Nom)
-		d.Changements = c.changementsMachine(ctx, m.Nom, q.t)
+		d.Changements = c.changementsMachineL(ctx, m.Nom, q.t, q.l)
 		_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
-		d.Sondes = c.sondesMachine(ctx, m, releveur, q.t)
+		d.Sondes = c.sondesMachineL(ctx, m, releveur, q.t, q.l)
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Paquets != nil {
 			// Ouvert d'office quand l'alerte des mises à jour de sécurité est en cours.
@@ -894,22 +895,22 @@ func (c *Console) pageMachine(q *req) {
 				}
 			}
 		}
-		d.Modeles = c.vueModelesMachine(ctx, m, q.t)
+		d.Modeles = c.vueModelesMachineL(ctx, q.l, m, q.t)
 		d.Ingestion = lireInterface(ctx, c.db).Ingestion
 	}
 	if (m.Type == "agent" || m.Type == "collecteur") && m.Statut == "approuvee" {
 		d.Maj = c.majMachine(ctx, m, q.t)
 		// « mirador sur cette machine » (SPEC § 124) : les deux morceaux.
-		d.Mirador = c.blocMiradorMachine(ctx, m, d.Maj, q.t)
+		d.Mirador = c.blocMiradorMachineL(ctx, m, d.Maj, q.t, q.l)
 	}
 	if m.Type == "collecteur" {
 		d.Collecteur = true
 		d.Equipements, _ = flotte.EquipementsDe(ctx, c.db, m.ID)
 		d.Candidats = c.candidatsEquipement(ctx, m.ID)
 		d.Ingestion = lireInterface(ctx, c.db).Ingestion
-		d.Syslog = c.syslogAvecAvancement(ctx, m, q.t)
+		d.Syslog = c.syslogAvecAvancementL(ctx, m, q.t, q.l)
 		d.SNMP = c.snmpDe(ctx, m)
-		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t)
+		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t).enLangue(q.l)
 	} else {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
 	}
@@ -935,7 +936,7 @@ func (c *Console) pageMachine(q *req) {
 		if c.opt.Direct != nil && flotte.ACapacite(m.Capacites, protocole.CapaciteDirect) {
 			d.Direct = "ok"
 		}
-		d.Maintenant = blocEnCeMoment(m.Nom, d.Direct, c.enCeMoment(ctx, m, q.t))
+		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
 	}
 	if t, _ := c.tableauOuCatalogue(nomTableau); t != nil && (m.Type == "agent" || collecteurLinux) {
 		v := url.Values{"periode": {q.r.URL.Query().Get("periode")}}
@@ -951,7 +952,7 @@ func (c *Console) pageMachine(q *req) {
 					garder[r.Titre] = !collecteurLinux || r.Titre == "Ressources" || r.Titre == "Disques" || r.Titre == "Réseau"
 				}
 			}
-			d.Rangees = c.evaluerTableau(ctx, t, vals, periode, duree, q.t, garder)
+			d.Rangees = c.evaluerTableauL(ctx, q.l, t, vals, periode, duree, q.t, garder)
 			// Courbes de la machine : avec ses alertes et événements (SPEC § 31).
 			for ri := range d.Rangees {
 				for pi := range d.Rangees[ri].Panneaux {
@@ -1049,7 +1050,7 @@ func (c *Console) candidatsEquipement(ctx context.Context, collecteur int64) []s
 // retourVerifierSur : page où revenir après « Vérifier maintenant » (une
 // alerte ou une machine de cette console seulement).
 func retourVerifierSur(r string) bool {
-	if !strings.HasPrefix(r, "/alertes/") && !strings.HasPrefix(r, "/machines/") {
+	if !strings.HasPrefix(r, "/alerts/") && !strings.HasPrefix(r, "/machines/") {
 		return false
 	}
 	return !strings.ContainsAny(r, "\\\r\n") && !strings.Contains(r, "//") && len(r) < 300
@@ -1095,7 +1096,7 @@ func (c *Console) postMachine(q *req) {
 			return
 		}
 		n, err := c.enregistrerModelesMachine(q, m)
-		c.retour(q, vers+"#modeles", err, "modèles enregistrés ("+strconv.Itoa(n)+" changement(s)) : configuration envoyée à l'agent, règles actives sous une minute")
+		c.retour(q, vers+"#modeles", err, fmt.Sprintf("modèles enregistrés (%d changement(s)) : configuration envoyée à l'agent, règles actives sous une minute", n))
 		return
 	}
 	switch action {
@@ -1109,7 +1110,7 @@ func (c *Console) postMachine(q *req) {
 		var id int64
 		if id, err = flotte.IDMachine(ctx, c.db, nom); err == nil {
 			if d := q.t.Sub(flotte.VerificationDe(id)); d < time.Minute {
-				err = errors.New("vérification déjà demandée il y a " + dureeLisible(d.Round(time.Second)) + " : une par minute au plus")
+				err = fmt.Errorf("vérification déjà demandée il y a %s : une par minute au plus", dureeLisible(d.Round(time.Second)))
 			} else {
 				flotte.DemanderVerification(id, q.t)
 				// Alertes réévaluées quand le relevé (puis l'assistant root) est arrivé.
@@ -1188,7 +1189,7 @@ func (c *Console) postMachine(q *req) {
 		if adresse, err = c.adresseRefuseeDe(q, nom, f("adresse")); err == nil {
 			m, _ := c.machine(q)
 			err = flotte.DefinirIPs(ctx, c.db, nom, m.IPsAutorisees+", "+adresse, q.qui(), q.t)
-			ok = adresse + " autorisée pour le token de " + nom
+			ok = fmt.Sprintf("%s autorisée pour le token de %s", adresse, nom)
 		}
 	case "revoquer":
 		err = flotte.Revoquer(ctx, c.db, nom, q.qui(), q.t)
@@ -1196,7 +1197,7 @@ func (c *Console) postMachine(q *req) {
 	case "token":
 		var tok string
 		if tok, err = flotte.TokenManuel(ctx, c.db, nom, q.qui(), q.t); err == nil {
-			ok = "nouveau token (affiché une seule fois ; l'ancien est révoqué) : " + tok
+			ok = fmt.Sprintf("nouveau token (affiché une seule fois ; l'ancien est révoqué) : %s", tok)
 		}
 	case "maj_forcer":
 		var id int64
@@ -1217,7 +1218,7 @@ func (c *Console) postMachine(q *req) {
 					err = errors.New("version actuelle inconnue (aucun battement)")
 					break
 				}
-				ok = "mises à jour bloquées sur cette machine (version " + v + " gardée)"
+				ok = fmt.Sprintf("mises à jour bloquées sur cette machine (version %s gardée)", v)
 			}
 			err = flotte.DefinirCible(ctx, c.db, id, v, q.qui(), q.t)
 		}
@@ -1265,12 +1266,12 @@ func (c *Console) postMachine(q *req) {
 		vers += "#equipements"
 		if action == "detacher" {
 			err = flotte.DetacherEquipement(ctx, c.db, idE, q.qui(), q.t)
-			ok = eq + " n'est plus relevé par un collecteur"
+			ok = fmt.Sprintf("%s n'est plus relevé par un collecteur", eq)
 			break
 		}
 		if idC, err = flotte.IDMachine(ctx, c.db, nom); err == nil {
 			err = flotte.RattacherEquipement(ctx, c.db, idC, idE, q.qui(), q.t)
-			ok = eq + " rattaché : le collecteur reçoit sa nouvelle liste tout de suite"
+			ok = fmt.Sprintf("%s rattaché : le collecteur reçoit sa nouvelle liste tout de suite", eq)
 		}
 	case "supprimer":
 		err = flotte.Supprimer(ctx, c.db, nom, q.qui(), q.t)
@@ -1298,6 +1299,7 @@ func (c *Console) postMachine(q *req) {
 	// page. « approuver » peut aussi renommer.
 	if err == nil && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
 		c.opt.Alertes.MachinesChangees(ctx)
+		c.oublierRetirees() // et ses données ne sont plus lues (SPEC § 160)
 	}
 	c.retour(q, vers, err, ok)
 }
@@ -1408,7 +1410,7 @@ func (c *Console) lancerImport(depot, tag, qui string, toutes bool) bool {
 			depot, tag, qui+" (GitHub "+depot+")", c.maintenant())
 		res := ""
 		if len(archs) > 0 {
-			res = "importée et signature vérifiée : " + strings.Join(archs, ", ")
+			res = fmt.Sprintf("importée et signature vérifiée : %s", strings.Join(archs, ", "))
 		}
 		if err != nil {
 			if res != "" {
@@ -1457,7 +1459,7 @@ func (c *Console) pageMisesAJour(q *req) {
 	// importent) ; en cas d'échec, le champ à taper reste là.
 	if q.admin() && e6 == nil {
 		if vs, err := c.versionsGitHub(ctx, d.Depot, q.t); err != nil {
-			d.ListeGitHub = "Liste des versions de GitHub indisponible (" + err.Error() + ") : taper le numéro"
+			d.ListeGitHub = q.Tf("Liste des versions de GitHub indisponible (%s) : taper le numéro", q.T(err.Error()))
 		} else {
 			for _, v := range vs {
 				p := versionProposee{Tag: v.Tag, Importee: vu[strings.TrimPrefix(v.Tag, "v")] || vu[v.Tag]}
@@ -1496,7 +1498,7 @@ func (c *Console) postMisesAJour(q *req) {
 			if id, err = flotte.IDMachine(ctx, c.db, q.r.PostFormValue("machine")); err == nil {
 				err = flotte.DefinirCible(ctx, c.db, id, q.r.PostFormValue("version"), q.qui(), q.t)
 			}
-			ok = "version assignée à " + q.r.PostFormValue("machine") + " : elle se met à jour dans la fenêtre horaire (ou tout de suite avec « Mettre à jour maintenant »)"
+			ok = fmt.Sprintf("version assignée à %s : elle se met à jour dans la fenêtre horaire (ou tout de suite avec « Mettre à jour maintenant »)", q.r.PostFormValue("machine"))
 		case "vagues":
 			// Déploiement par vagues (SPEC § 141) : essai, groupe, site, tout.
 			var vs []flotte.Vague
@@ -1526,13 +1528,13 @@ func (c *Console) postMisesAJour(q *req) {
 					n++
 				}
 			}
-			ok = fmt.Sprintf("mise à jour redemandée à %d %s", n, accorder(n, "machine(s)"))
+			ok = fmt.Sprintf("mise à jour redemandée à %d machine(s)", n)
 		case "forcer":
 			var id int64
 			if id, err = flotte.IDMachine(ctx, c.db, q.r.PostFormValue("machine")); err == nil {
 				err = flotte.ForcerMaj(ctx, c.db, id, q.qui(), q.t)
 			}
-			ok = "mise à jour demandée à " + q.r.PostFormValue("machine") + " : elle vérifie dans la minute"
+			ok = fmt.Sprintf("mise à jour demandée à %s : elle vérifie dans la minute", q.r.PostFormValue("machine"))
 		case "depot":
 			err = flotte.DefinirDepot(ctx, c.db, q.r.PostFormValue("depot"), q.qui(), q.t)
 			ok = "dépôt des versions enregistré"
@@ -1560,7 +1562,7 @@ func (c *Console) postMisesAJour(q *req) {
 		case "supprimer_version":
 			v := q.r.PostFormValue("version")
 			err = flotte.SupprimerVersion(ctx, c.db, filepath.Join(c.opt.Donnees, "versions"), v, q.qui(), q.t)
-			ok = "version " + v + " supprimée (réimportable depuis GitHub)"
+			ok = fmt.Sprintf("version %s supprimée (réimportable depuis GitHub)", v)
 		case "cles":
 			err = flotte.DefinirClesPubliques(ctx, c.db, q.r.PostFormValue("cles"), q.qui(), q.t)
 			ok = "clé publique enregistrée : elle sera posée sur les machines installées à partir de maintenant"
@@ -1572,7 +1574,7 @@ func (c *Console) postMisesAJour(q *req) {
 			err = errors.New("action inconnue")
 		}
 	}
-	c.retour(q, "/mises-a-jour", err, ok)
+	c.retour(q, "/updates", err, ok)
 }
 
 // TailleMaxPublication : binaire de l'agent (~8 Mo). Sous 32 Mio, Go garde
@@ -1622,7 +1624,7 @@ func (c *Console) postPublier(q *req) {
 		}
 		return flotte.Publier(q.r.Context(), c.db, filepath.Join(c.opt.Donnees, "versions"), &m, bin, q.qui(), q.t)
 	}()
-	c.retour(q, "/mises-a-jour", err, "version publiée (signature vérifiée)")
+	c.retour(q, "/updates", err, "version publiée (signature vérifiée)")
 }
 
 // --- Tableau des machines de la vue d'ensemble ------------------------------------------
@@ -1757,7 +1759,7 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 	}
 	pct := func(m map[string]float64, nom string) string {
 		if v, ok := m[nom]; ok {
-			return formater(v, "percent", &zero)
+			return q.V(formater(v, "percent", &zero))
 		}
 		return "—"
 	}
@@ -1859,20 +1861,20 @@ type destination struct {
 // fois à l'ouverture de la recherche ; le filtrage se fait dans le navigateur).
 func (c *Console) donneesAller(q *req) {
 	out := []destination{
-		{"Vue d'ensemble", "Page", "/"}, {"Machines", "Page", "/machines"}, {"Conteneurs", "Page", "/conteneurs"},
-		{"Alertes", "Page", "/alertes"},
-		{"Silences et maintenances", "Page", "/sourdine"}, {"Envois", "Page", "/envois"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/flux-bloques"},
-		{"Bande passante", "Page", "/bande-passante"},
-		{"Tableaux", "Page", "/tableaux"}, {"Règles", "Page", "/regles"}, {"Mon compte", "Page", "/compte"},
-		{"Sondes", "Page", "/sondes"}, {"Tâches planifiées", "Page", "/taches"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/elements"},
-		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/evenements"}, {"Disponibilité", "Page", "/disponibilite"},
-		{"Coupures", "Page", "/coupures"}, {"Santé de mirador", "Page", "/sante-mirador"},
+		{"Vue d'ensemble", "Page", "/"}, {"Machines", "Page", "/machines"}, {"Conteneurs", "Page", "/containers"},
+		{"Alertes", "Page", "/alerts"},
+		{"Silences et maintenances", "Page", "/mute"}, {"Envois", "Page", "/deliveries"}, {"Logs", "Page", "/logs"}, {"Flux bloqués", "Page", "/blocked-flows"},
+		{"Bande passante", "Page", "/bandwidth"},
+		{"Tableaux", "Page", "/dashboards"}, {"Règles", "Page", "/rules"}, {"Mon compte", "Page", "/account"},
+		{"Sondes", "Page", "/probes"}, {"Tâches planifiées", "Page", "/tasks"}, {"Applications", "Page", "/applications"}, {"Éléments", "Page", "/items"},
+		{"Incidents", "Page", "/incidents"}, {"Événements", "Page", "/events"}, {"Disponibilité", "Page", "/uptime"},
+		{"Coupures", "Page", "/outages"}, {"Santé de mirador", "Page", "/mirador-health"},
 	}
 	ctx := q.r.Context()
 	// Sondes, services, conteneurs (SPEC § 58) : leurs fiches.
 	if ss, err := flotte.LireSondes(ctx, c.db); err == nil {
 		for _, s := range ss {
-			out = append(out, destination{s.Nom, "Sonde", "/sondes/" + url.PathEscape(s.Nom)})
+			out = append(out, destination{s.Nom, "Sonde", "/probes/" + url.PathEscape(s.Nom)})
 		}
 	}
 	if svcs, err := servicesmetier.Lire(ctx, c.db); err == nil {
@@ -1885,32 +1887,43 @@ func (c *Console) donneesAller(q *req) {
 			for _, e := range ech {
 				m, n := e.Etiquettes.Get("instance"), e.Etiquettes.Get("name")
 				if m != "" && n != "" {
-					out = append(out, destination{n + " (" + m + ")", "Conteneur", "/conteneurs/" + url.PathEscape(m) + "/" + url.PathEscape(n)})
+					out = append(out, destination{n + " (" + m + ")", "Conteneur", "/containers/" + url.PathEscape(m) + "/" + url.PathEscape(n)})
 				}
 			}
 		}
 	}
 	if q.admin() {
-		out = append(out, destination{"Mises à jour des agents", "Page", "/mises-a-jour"},
-			destination{"Configuration des agents", "Page", "/reglages/agents"},
-			destination{"Notifications", "Page", "/reglages/notifications"},
-			destination{"Conservation des données", "Page", "/reglages/conservation"},
-			destination{"Sauvegardes", "Page", "/reglages/sauvegardes"},
-			destination{"Utilisateurs", "Page", "/utilisateurs"}, destination{"Sécurité", "Page", "/securite"})
+		out = append(out, destination{"Mises à jour des agents", "Page", "/updates"},
+			destination{"Configuration des agents", "Page", "/settings/agents"},
+			destination{"Notifications", "Page", "/settings/notifications"},
+			destination{"Conservation des données", "Page", "/settings/retention"},
+			destination{"Sauvegardes", "Page", "/settings/backups"},
+			destination{"Utilisateurs", "Page", "/users"}, destination{"Sécurité", "Page", "/security"})
 	}
 	if ms, err := c.machines(ctx); err == nil {
 		for _, m := range ms {
 			if m.Statut == "approuvee" {
 				out = append(out, destination{m.Nom, "Machine", "/machines/" + url.PathEscape(m.Nom)})
 				if q.admin() {
-					out = append(out, destination{"Mettre " + m.Nom + " en maintenance…", "Action",
-						"/sourdine?maintenance=" + url.QueryEscape("machine:"+m.Nom) + "#maintenance"})
+					out = append(out, destination{q.Tf("Mettre %s en maintenance…", m.Nom), "Action",
+						"/mute?maintenance=" + url.QueryEscape("machine:"+m.Nom) + "#maintenance"})
 				}
 			}
 		}
 	}
 	for _, t := range c.listeTableaux() {
-		out = append(out, destination{t.Titre, "Tableau", "/tableaux/" + url.PathEscape(t.Nom)})
+		titre := t.Titre
+		if c.origineTableau(t.Nom) != OriginePerso {
+			titre = q.T(titre) // tableau livré : titre traduit ; jamais celui d'un tableau perso
+		}
+		out = append(out, destination{titre, "Tableau", "/dashboards/" + url.PathEscape(t.Nom)})
+	}
+	// Titres des pages dans la langue de l'interface (SPEC § 159) ; le genre
+	// reste tel quel (le script s'en sert pour ranger les lignes).
+	for i := range out {
+		if out[i].Genre == "Page" {
+			out[i].Titre = q.T(out[i].Titre)
+		}
 	}
 	q.w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	q.w.Header().Set("Cache-Control", "no-store")

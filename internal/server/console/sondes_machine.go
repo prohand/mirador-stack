@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	essais "mirador-stack/internal/sondes"
 )
@@ -91,15 +92,20 @@ var nomsPorts = map[int]string{
 var portsSansInteret = map[int]bool{111: true}
 
 func (c *Console) sondesMachine(ctx context.Context, m flotte.InfoMachine, releveur string, t time.Time) *vueSondesMachine {
+	return c.sondesMachineL(ctx, m, releveur, t, i18n.FR)
+}
+
+// sondesMachineL : le bloc, libellés dans la langue l (SPEC § 159).
+func (c *Console) sondesMachineL(ctx context.Context, m flotte.InfoMachine, releveur string, t time.Time, l i18n.Langue) *vueSondesMachine {
 	v := &vueSondesMachine{Machine: m.Nom, Site: m.Site, SansSite: m.Site == ""}
 	// Collecteurs : ceux du site d'abord.
 	cs, _ := flotte.CollecteursSites(ctx, c.db)
 	for _, x := range cs {
 		lib := x.Nom
 		if x.Site != "" {
-			lib = "site « " + x.Site + " » · collecteur " + x.Nom
+			lib = i18n.Tf(l, "site « %s » · collecteur %s", x.Site, x.Nom)
 		} else {
-			lib = "sans site · collecteur " + x.Nom
+			lib = i18n.Tf(l, "sans site · collecteur %s", x.Nom)
 		}
 		v.Depuis = append(v.Depuis, depuisSonde{Nom: x.Nom, Libelle: lib, MemeSite: m.Site != "" && x.Site == m.Site})
 	}
@@ -111,7 +117,7 @@ func (c *Console) sondesMachine(ctx context.Context, m flotte.InfoMachine, relev
 		v.DepuisDefaut = releveur // collecteur qui relève déjà la machine
 	}
 	v.SiteSansColl = m.Site != "" && v.DepuisDefaut == ""
-	v.Depuis = append(v.Depuis, depuisSonde{Nom: essais.ServeurLocal, Libelle: "serveur mirador (adresse publique seulement)"})
+	v.Depuis = append(v.Depuis, depuisSonde{Nom: essais.ServeurLocal, Libelle: i18n.T(l, "serveur mirador (adresse publique seulement)")})
 
 	// Adresses et ports trouvés par l'agent.
 	type port struct {
@@ -325,7 +331,7 @@ func (c *Console) postSondesMachine(q *req) {
 	nom := q.r.PathValue("nom")
 	retour := "/machines/" + url.PathEscape(nom) + "#sondes"
 	if q.r.PostFormValue("retour") == "sondes" { // envoyé depuis la page Sondes (§ 69)
-		retour = "/sondes?ajouter=" + url.QueryEscape(nom) + "#ajouter"
+		retour = "/probes?ajouter=" + url.QueryEscape(nom) + "#ajouter"
 	}
 	if err := c.verifierCode(q); err != nil {
 		c.retour(q, retour, err, "")
@@ -364,6 +370,8 @@ func (c *Console) postSondesMachine(q *req) {
 		}
 		return r
 	}
+	// cite : « nom » (anglais : "nom").
+	cite := func(nom string) string { return q.Tf("« %s »", nom) }
 	var retraits map[string]bool
 	switch f.texte("action") {
 	case "ping":
@@ -376,7 +384,7 @@ func (c *Console) postSondesMachine(q *req) {
 		garde := liste[:0:0]
 		for _, x := range liste {
 			if retraits[x.Nom] && x.Machine == m.Nom {
-				retirees = append(retirees, "« "+x.Nom+" »")
+				retirees = append(retirees, cite(x.Nom))
 				continue
 			}
 			garde = append(garde, x)
@@ -453,7 +461,7 @@ func (c *Console) postSondesMachine(q *req) {
 			return
 		}
 		err = c.enregistrerSondes(ctx, q, garde)
-		c.retour(q, retour, err, "sonde « "+s+" » retirée")
+		c.retour(q, retour, err, q.Tf("sonde « %s » retirée", s))
 		return
 	default:
 		c.retour(q, retour, errors.New("action inconnue"), "")
@@ -471,17 +479,18 @@ func (c *Console) postSondesMachine(q *req) {
 	}
 	var noms []string
 	for _, s := range ajout {
-		noms = append(noms, "« "+s.Nom+" »")
+		noms = append(noms, cite(s.Nom))
 	}
 	err = c.enregistrerSondes(ctx, q, append(liste, ajout...))
+	// Message écrit dans la langue de la page (SPEC § 159).
 	var msg []string
 	if len(noms) > 0 {
-		msg = append(msg, strings.Join(noms, ", ")+" "+accordSimple(len(ajout), "ajoutée", "ajoutées")+" (premier essai dans la minute)")
+		msg = append(msg, strings.Join(noms, ", ")+" "+accordSimple(len(ajout), q.T("ajoutée"), q.T("ajoutées"))+q.T(" (premier essai dans la minute)"))
 	}
 	if len(retirees) > 0 {
-		msg = append(msg, strings.Join(retirees, ", ")+" "+accordSimple(len(retirees), "retirée", "retirées"))
+		msg = append(msg, strings.Join(retirees, ", ")+" "+accordSimple(len(retirees), q.T("retirée"), q.T("retirées")))
 	}
-	c.retour(q, retour, err, strings.Join(msg, " ; "))
+	c.retour(q, retour, err, strings.Join(msg, q.T(" ; ")))
 }
 
 func accordSimple(n int, un, plusieurs string) string {

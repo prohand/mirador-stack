@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/trafic"
@@ -186,11 +187,11 @@ type entreeAdressesBP struct {
 }
 
 func (c *Console) routesBandePassante() {
-	c.mux.HandleFunc("GET /bande-passante", c.lecture(c.pageBandePassante))
+	c.mux.HandleFunc("GET /bandwidth", c.lecture(c.pageBandePassante))
 	// Période 15 min : le corps de la page, rechargé toutes les 30 s.
-	c.mux.HandleFunc("GET /fragments/bande-passante", c.lecture(c.fragmentBandePassante))
+	c.mux.HandleFunc("GET /fragments/bandwidth", c.lecture(c.fragmentBandePassante))
 	// « En direct » : un seul flux pour la page (machines suivies).
-	c.mux.HandleFunc("GET /bande-passante/direct", c.lecture(c.fluxDirectBP))
+	c.mux.HandleFunc("GET /bandwidth/live", c.lecture(c.fluxDirectBP))
 }
 
 // lienBP : adresse de la page avec un paramètre changé (les autres gardés).
@@ -219,9 +220,9 @@ func lienBP(v url.Values, cle, val string) string {
 		w.Del("seules")
 	}
 	if len(w) == 0 {
-		return "/bande-passante"
+		return "/bandwidth"
 	}
-	return "/bande-passante?" + w.Encode()
+	return "/bandwidth?" + w.Encode()
 }
 
 // ligneBP : une ligne d'un classement, prête à afficher.
@@ -284,7 +285,7 @@ func (c *Console) pageBandePassante(q *req) {
 // rechargé toutes les 30 s par la période 15 min.
 func (c *Console) fragmentBandePassante(q *req) {
 	d := c.donneesBandePassante(q)
-	c.pages.executer(q.w, http.StatusOK, "bande-passante-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
+	c.gab(q.l).executer(q.w, http.StatusOK, "bande-passante-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
 }
 
 func (c *Console) donneesBandePassante(q *req) donneesBP {
@@ -307,9 +308,9 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 			p = x // période inconnue : celle par défaut
 		}
 	}
-	d.Periode, d.NomPeriode = p.Cle, p.Nom
+	d.Periode, d.NomPeriode = p.Cle, q.V(p.Nom)
 	if direct {
-		d.Periode, d.NomPeriode = periodeDirectBP, "En direct"
+		d.Periode, d.NomPeriode = periodeDirectBP, q.T("En direct")
 	}
 	ctx := q.r.Context()
 	ms, _ := c.machines(ctx)
@@ -330,18 +331,18 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 	}
 	if c.opt.Direct != nil {
 		d.LienDirect = lienBP(v, "periode", periodeDirectBP)
-		d.Periodes = append(d.Periodes, lienFlux{"En direct", d.LienDirect, direct})
+		d.Periodes = append(d.Periodes, lienFlux{q.T("En direct"), d.LienDirect, direct})
 	}
 	for _, x := range periodesBP {
-		d.Periodes = append(d.Periodes, lienFlux{x.Nom, lienBP(v, "periode", x.Cle), !direct && x.Cle == p.Cle})
+		d.Periodes = append(d.Periodes, lienFlux{q.V(x.Nom), lienBP(v, "periode", x.Cle), !direct && x.Cle == p.Cle})
 	}
 	if !direct && p.Auto > 0 {
 		d.Auto = p.Auto
 		// Même adresse que la page (période, site, vue, mode, Voir tout).
 		d.Fragment = "/fragments" + lienBP(v, "", "")
 	}
-	d.Vues = []lienFlux{{"Consommateurs", lienBP(v, "vue", ""), d.Vue == "conso"}, {"Par adresse", lienBP(v, "vue", "adresses"), d.Vue == "adresses"}}
-	d.Modes = []lienFlux{{"Débit moyen", lienBP(v, "mode", ""), d.Mode == "debit"}, {"Volume", lienBP(v, "mode", "volume"), d.Mode == "volume"}}
+	d.Vues = []lienFlux{{q.T("Consommateurs"), lienBP(v, "vue", ""), d.Vue == "conso"}, {q.T("Par adresse"), lienBP(v, "vue", "adresses"), d.Vue == "adresses"}}
+	d.Modes = []lienFlux{{q.T("Débit moyen"), lienBP(v, "mode", ""), d.Mode == "debit"}, {q.T("Volume"), lienBP(v, "mode", "volume"), d.Mode == "volume"}}
 	for _, k := range []string{"vue", "periode", "mode", "epingles"} {
 		if x := v.Get(k); x != "" {
 			d.Champs = append(d.Champs, [2]string{k, x})
@@ -358,7 +359,7 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 		c.vueDirectBP(q, &d, ms, sites, v)
 		return d
 	}
-	f := formatBP{debit: d.Mode == "debit", duree: p.Duree.Seconds()}
+	f := formatBP{debit: d.Mode == "debit", duree: p.Duree.Seconds(), l: q.l}
 	if d.Vue == "adresses" {
 		c.vueAdressesBP(q, &d, p, f, v)
 	} else {
@@ -370,7 +371,8 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 // formatBP : octets → texte selon le mode (débit moyen en bit/s ou volume).
 type formatBP struct {
 	debit bool
-	duree float64 // secondes
+	duree float64     // secondes
+	l     i18n.Langue // langue de la page (« 1,2 Mo » → « 1.2 MB »)
 }
 
 func (f formatBP) texte(octets float64) string {
@@ -378,23 +380,38 @@ func (f formatBP) texte(octets float64) string {
 		if f.duree <= 0 {
 			return "—"
 		}
-		return formater(octets*8/f.duree, "bps", nil)
+		return i18n.Valeur(f.l, formater(octets*8/f.duree, "bps", nil))
 	}
-	return formater(octets, "decbytes", nil)
+	return i18n.Valeur(f.l, formater(octets, "decbytes", nil))
+}
+
+// detailBPL : détail d'un appareil (« filaire · borne », « déconnecté »)
+// dans une langue ; le nom de la borne ne change pas.
+func detailBPL(l i18n.Langue, s string) string {
+	if l == i18n.FR {
+		return s
+	}
+	if s == "déconnecté" {
+		return i18n.T(l, s)
+	}
+	if r, ok := strings.CutPrefix(s, "filaire"); ok {
+		return i18n.T(l, "filaire") + r
+	}
+	return s
 }
 
 // vueConsoBP : onglet « Consommateurs ».
 func (c *Console) vueConsoBP(q *req, d *donneesBP, p periodeBP, f formatBP, fiches map[string]flotte.InfoMachine, v url.Values) {
 	if c.lecteur == nil {
-		d.Erreur = "métriques indisponibles"
+		d.Erreur = q.T("métriques indisponibles")
 		return
 	}
 	m := c.mesuresBP(q.r.Context(), p, q.t, fiches)
 	if m.Erreur != "" {
-		d.Erreur = m.Erreur
+		d.Erreur = q.T(m.Erreur)
 	}
 	if m.Calcul > 0 {
-		d.Calcul = "calcul en cours : " + strconv.Itoa(m.Calcul) + " " + accordSimple(m.Calcul, "heure", "heures")
+		d.Calcul = accorderTexteL(q.l, q.Tf("calcul en cours : %d heure(s)", m.Calcul))
 	}
 	garder := func(l []conso) []conso {
 		if d.Site == "" {
@@ -415,23 +432,24 @@ func (c *Console) vueConsoBP(q *req, d *donneesBP, p periodeBP, f formatBP, fich
 		recu += x.Recu
 		envoye += x.Envoye
 	}
-	quoi := "tout le parc"
+	quoi := q.T("tout le parc")
 	if d.Site != "" {
-		quoi = "le site " + d.Site
+		quoi = q.Tf("le site %s", d.Site)
 	}
+	cartes := q.T("cartes réseau physiques des machines")
 	d.Cases = []caseBP{
-		{Titre: "Reçu par " + quoi, Valeur: f.texte(recu), Texte: "cartes réseau physiques des machines · " + d.NomPeriode, Classe: "recu"},
-		{Titre: "Envoyé par " + quoi, Valeur: f.texte(envoye), Texte: "cartes réseau physiques des machines · " + d.NomPeriode, Classe: "envoye"},
-		{Titre: "Plus gros consommateur", Valeur: "—", Texte: "aucune machine sur la période"},
+		{Titre: q.Tf("Reçu par %s", quoi), Valeur: f.texte(recu), Texte: cartes + " · " + d.NomPeriode, Classe: "recu"},
+		{Titre: q.Tf("Envoyé par %s", quoi), Valeur: f.texte(envoye), Texte: cartes + " · " + d.NomPeriode, Classe: "envoye"},
+		{Titre: q.T("Plus gros consommateur"), Valeur: "—", Texte: q.T("aucune machine sur la période")},
 	}
 	if len(machines) > 0 && recu+envoye > 0 {
 		x := machines[0] // déjà trié, le plus gros d'abord
 		d.Cases[2].Valeur = x.Nom
-		d.Cases[2].Texte = strconv.Itoa(int(math.Round(100*x.total()/(recu+envoye)))) + " % du total · " + f.texte(x.total())
+		d.Cases[2].Texte = q.Tf("%d %% du total · %s", int(math.Round(100*x.total()/(recu+envoye))), f.texte(x.total()))
 	}
 	voir := v.Get("voir")
 	classe := func(cl, titre, icone, colonne string, l []conso, vide string) classementBP {
-		k := classementBP{Cle: cl, Titre: titre, Icone: icone, Colonne: colonne, N: len(l), Tout: voir == cl, Vide: vide}
+		k := classementBP{Cle: cl, Titre: q.T(titre), Icone: icone, Colonne: q.T(colonne), N: len(l), Tout: voir == cl, Vide: q.T(vide)}
 		k.LienTout, k.LienMoins = lienBP(v, "voir", cl), lienBP(v, "voir", "")+"#bp-"+cl
 		montrees := l
 		if !k.Tout && len(montrees) > lignesBP {
@@ -442,7 +460,7 @@ func (c *Console) vueConsoBP(q *req, d *donneesBP, p periodeBP, f formatBP, fich
 			plusGros = l[0].total()
 		}
 		for i, x := range montrees {
-			k.Lignes = append(k.Lignes, ligneBP{Rang: i + 1, Nom: x.Nom, Detail: x.Detail, Lien: x.Lien, Courbe: x.Courbe,
+			k.Lignes = append(k.Lignes, ligneBP{Rang: i + 1, Nom: x.Nom, Detail: detailBPL(q.l, x.Detail), Lien: x.Lien, Courbe: x.Courbe,
 				Recu: f.texte(x.Recu), Envoye: f.texte(x.Envoye), Total: f.texte(x.total()),
 				Largeur: pctBP(x.total(), plusGros), PartRecu: pctBP(x.Recu, x.total())})
 		}
@@ -451,12 +469,17 @@ func (c *Console) vueConsoBP(q *req, d *donneesBP, p periodeBP, f formatBP, fich
 	docker := garder(m.Docker)
 	videDocker := "Aucun conteneur Docker relevé sur la période."
 	if len(m.DockerSansReseau) > 0 && len(docker) == 0 {
-		videDocker = "Le trafic des conteneurs nécessite l'agent " + versionAgentBP + " (ou plus récent) sur les machines Docker."
+		videDocker = q.Tf("Le trafic des conteneurs nécessite l'agent %s (ou plus récent) sur les machines Docker.", versionAgentBP)
 	}
 	kd := classe("docker", "Conteneurs Docker", "conteneur", "Machine · projet", docker, videDocker)
 	if n := len(m.DockerSansReseau); n > 0 && len(docker) > 0 {
 		kd.Note = strconv.Itoa(n) + " " + accordSimple(n, "machine Docker n'envoie pas encore le trafic de ses conteneurs", "machines Docker n'envoient pas encore le trafic de leurs conteneurs") +
 			" (nécessite l'agent " + versionAgentBP + ") : " + strings.Join(premiers(m.DockerSansReseau, 5), ", ") + "."
+		if q.l != i18n.FR {
+			// Une seule phrase anglaise pour 1 ou plusieurs machines (accordée).
+			kd.Note = accorderTexteL(q.l, q.Tf("%d machines Docker n'envoient pas encore le trafic de leurs conteneurs (nécessite l'agent %s) : %s.",
+				n, versionAgentBP, strings.Join(premiers(m.DockerSansReseau, 5), ", ")))
+		}
 	}
 	d.Classements = []classementBP{
 		classe("machines", "Machines", "machines", "Site · type", machines, "Aucune machine n'envoie le trafic de ses cartes réseau sur la période."),
@@ -564,7 +587,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 				nom = typ + " " + id
 			}
 			y = conso{Nom: nom, Instance: inst, Detail: typ + " " + id + " · " + inst,
-				Courbe: "/tableaux/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
+				Courbe: "/dashboards/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
 			// Fiche : la machine mirador du même nom (agent dans la VM),
 			// sinon celle du nœud.
 			if _, ok := fiches[nom]; ok {
@@ -573,7 +596,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 				y.Lien = "/machines/" + url.PathEscape(inst)
 			}
 		case genreUnifiBP:
-			y = conso{Nom: k.Cle, Instance: inst, Detail: details[inst+"|"+k.Cle], Courbe: "/tableaux/unifi?periode=" + pq + "#trafic"}
+			y = conso{Nom: k.Cle, Instance: inst, Detail: details[inst+"|"+k.Cle], Courbe: "/dashboards/unifi?periode=" + pq + "#trafic"}
 			if y.Detail == "" {
 				y.Detail = "déconnecté"
 			}
@@ -581,8 +604,8 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 			nom := k.Cle
 			avecReseau[inst] = true
 			y = conso{Nom: nom, Instance: inst, Detail: joindreBP(inst, v.detail[k]),
-				Lien:   "/conteneurs/" + url.PathEscape(inst) + "/" + url.PathEscape(nom),
-				Courbe: "/tableaux/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#reseau"}
+				Lien:   "/containers/" + url.PathEscape(inst) + "/" + url.PathEscape(nom),
+				Courbe: "/dashboards/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#reseau"}
 		default:
 			continue
 		}
@@ -668,7 +691,7 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, p periodeBP, f formatBP, v
 		}
 	}
 	if e.err != nil {
-		d.Erreur = "lecture du trafic par adresse : " + e.err.Error()
+		d.Erreur = q.Tf("lecture du trafic par adresse : %s", q.T(e.err.Error()))
 		return
 	}
 	b := e.b
@@ -690,10 +713,14 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, p periodeBP, f formatBP, v
 		recu += float64(l.Recu)
 		envoye += float64(l.Envoye)
 	}
+	dest := accordSimple(len(b.Internet), "1 destination", strconv.Itoa(len(b.Internet))+" plus grosses destinations")
+	if len(b.Internet) > 1 {
+		dest = q.Tf("%d plus grosses destinations", len(b.Internet))
+	}
 	d.Cases = []caseBP{
-		{Titre: "Reçu d'Internet", Valeur: f.texte(recu), Texte: accordSimple(len(b.Internet), "1 destination", strconv.Itoa(len(b.Internet))+" plus grosses destinations") + " · " + d.NomPeriode, Classe: "recu"},
-		{Titre: "Envoyé vers Internet", Valeur: f.texte(envoye), Texte: "résumé NetFlow de " + strconv.Itoa(b.Exportateurs) + " " + "pare-feu" + " · " + d.NomPeriode, Classe: "envoye"},
-		{Titre: "Plus grosse adresse du LAN", Valeur: "—", Texte: "aucune sur la période"},
+		{Titre: q.T("Reçu d'Internet"), Valeur: f.texte(recu), Texte: dest + " · " + d.NomPeriode, Classe: "recu"},
+		{Titre: q.T("Envoyé vers Internet"), Valeur: f.texte(envoye), Texte: accorderTexteL(q.l, q.Tf("résumé NetFlow de %d pare-feu", b.Exportateurs)) + " · " + d.NomPeriode, Classe: "envoye"},
+		{Titre: q.T("Plus grosse adresse du LAN"), Valeur: "—", Texte: q.T("aucune sur la période")},
 	}
 	if len(b.LAN) > 0 {
 		x := b.LAN[0]
@@ -705,10 +732,10 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, p periodeBP, f formatBP, v
 		for _, l := range b.LAN {
 			tot += float64(l.Total())
 		}
-		d.Cases[2].Texte = strconv.Itoa(pctBP(float64(x.Total()), tot)) + " % du LAN · " + f.texte(float64(x.Total()))
+		d.Cases[2].Texte = q.Tf("%d %% du LAN · %s", pctBP(float64(x.Total()), tot), f.texte(float64(x.Total())))
 	}
 	tableau := func(cl, titre, icone, genre string, ls []trafic.Ligne, vide string) classementBP {
-		k := classementBP{Cle: cl, Titre: titre, Icone: icone, Genre: genre, N: len(ls), Tout: voir == cl, Vide: vide}
+		k := classementBP{Cle: cl, Titre: q.T(titre), Icone: icone, Genre: genre, N: len(ls), Tout: voir == cl, Vide: q.T(vide)}
 		k.LienTout, k.LienMoins = lienBP(v, "voir", cl), lienBP(v, "voir", "")+"#bp-"+cl
 		montrees := ls
 		if !k.Tout && len(montrees) > lignesAdressesBP {
@@ -733,7 +760,7 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, p periodeBP, f formatBP, v
 					if a, err := netip.ParseAddr(l.Cle); err == nil {
 						x.Pays = c.opt.GeoIP.Pays(a)
 						x.Drapeau = drapeau(x.Pays)
-						x.Pays = nomPaysOuCode(x.Pays)
+						x.Pays = libFlux(q.l, nomPaysOuCode(x.Pays))
 					}
 				}
 				x.Local, x.NomLoc = l.Local, noms[l.Local]

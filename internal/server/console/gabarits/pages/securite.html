@@ -1,70 +1,72 @@
 {{define "contenu"}}{{$s := .D.S}}
-<h1>Sécurité de l'interface</h1>
-<section class="carte bilan-securite"><div class="titre-icone"><span class="puce vert"><svg class="icone"><use href="#i-bouclier"></use></svg></span><h2>Bilan</h2></div>
-<ul class="bilan">{{range .D.Bilan}}<li class="{{if .OK}}ok{{else}}attention{{end}}"><span class="signe" aria-hidden="true">{{if .OK}}✓{{else}}!{{end}}</span><span>{{.Texte}}{{if .Lien}} — <a href="{{.Lien}}">{{if egal .Lien "#acces"}}voir{{else}}ouvrir{{end}}</a>{{end}}</span></li>{{end}}</ul>
+<h1>{{t "Sécurité de l'interface"}}</h1>
+<section class="carte bilan-securite"><div class="titre-icone"><span class="puce vert"><svg class="icone"><use href="#i-bouclier"></use></svg></span><h2>{{t "Bilan"}}</h2></div>
+<ul class="bilan">{{range .D.Bilan}}<li class="{{if .OK}}ok{{else}}attention{{end}}"><span class="signe" aria-hidden="true">{{if .OK}}✓{{else}}!{{end}}</span><span>{{t .Texte}}{{if .Lien}} — <a href="{{.Lien}}">{{if egal .Lien "#acces"}}{{t "voir"}}{{else}}{{t "ouvrir"}}{{end}}</a>{{end}}</span></li>{{end}}</ul>
 </section>
 
-<form method="post" action="/securite" data-barre-enregistrer>
+<form method="post" action="/security" data-barre-enregistrer>
 {{template "csrf" .CSRF}}
 <div class="grille reglages-securite">
-<section class="carte"><div class="titre-icone"><span class="puce bleu"><svg class="icone"><use href="#i-horloge"></use></svg></span><h2>Sessions</h2></div>
+<section class="carte"><div class="titre-icone"><span class="puce bleu"><svg class="icone"><use href="#i-horloge"></use></svg></span><h2>{{t "Sessions"}}</h2></div>
 <div class="pile">
-<label>Fermée après une inactivité de <span class="unite"><input name="inactivite" value="{{enUnite $s.Inactivite "min"}}" required maxlength="10" inputmode="decimal"> min</span><small class="aide">5 min à 8 h (défaut {{dureeC .D.Defaut.Inactivite}})</small></label>
-<label>Durée maximale <span class="unite"><input name="duree_max" value="{{enUnite $s.DureeMax "h"}}" required maxlength="10" inputmode="decimal"> h</span><small class="aide">1 h à 7 jours (défaut {{dureeC .D.Defaut.DureeMax}})</small></label>
-<label class="case"><input type="checkbox" name="confiance" value="1" {{if not $s.SansConfiance}}checked{{end}}> Permettre « Rester connecté sur cet appareil »</label>
-<small class="aide">Pour le téléphone (application installée) : plus de connexion à chaque ouverture. Les actions sensibles demandent toujours le code 2FA.</small>
-<label>Appareil de confiance : au plus <span class="unite"><input name="confiance_max" value="{{enUnite $s.ConfianceMaxVue "j"}}" required maxlength="10" inputmode="decimal"> jours</span><small class="aide">1 à 90 jours (défaut 30)</small></label>
-<label>… et sans usage pendant <span class="unite"><input name="confiance_inactivite" value="{{enUnite $s.ConfianceInactiviteVue "j"}}" required maxlength="10" inputmode="decimal"> jours</span><small class="aide">1 h à 30 jours (défaut 7)</small></label>
-<label>Mode administration <span class="unite"><input name="mode_admin" value="{{enUnite $s.ModeAdmin "min"}}" maxlength="10" inputmode="decimal" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore data-form-type="other"> min</span><small class="aide">0 = désactivé (défaut {{dureeC .D.Defaut.ModeAdmin}}). {{template "plus" "aide.md#securite-mode-admin"}}</small></label>
+<label>{{t "Fermée après une inactivité de"}} <span class="unite"><input name="inactivite" value="{{enUnite $s.Inactivite "min"}}" required maxlength="10" inputmode="decimal"> min</span><small class="aide">{{t "5 min à 8 h"}} ({{t "défaut"}} {{dureeC .D.Defaut.Inactivite}})</small></label>
+<label>{{t "Durée maximale"}} <span class="unite"><input name="duree_max" value="{{enUnite $s.DureeMax "h"}}" required maxlength="10" inputmode="decimal"> h</span><small class="aide">{{t "1 h à 7 jours"}} ({{t "défaut"}} {{dureeC .D.Defaut.DureeMax}})</small></label>
+<label class="case"><input type="checkbox" name="confiance" value="1" {{if not $s.SansConfiance}}checked{{end}}> {{t "Permettre « Rester connecté sur cet appareil »"}}</label>
+<small class="aide">{{t "Pour le téléphone (application installée) : plus de connexion à chaque ouverture. Les actions sensibles demandent toujours le code 2FA."}}</small>
+<label>{{t "Appareil de confiance : au plus"}} <span class="unite"><input name="confiance_max" value="{{enUnite $s.ConfianceMaxVue "j"}}" required maxlength="10" inputmode="decimal"> {{t "jours"}}</span><small class="aide">{{t "1 à 90 jours (défaut 30)"}}</small></label>
+<label>{{t "… et sans usage pendant"}} <span class="unite"><input name="confiance_inactivite" value="{{enUnite $s.ConfianceInactiviteVue "j"}}" required maxlength="10" inputmode="decimal"> {{t "jours"}}</span><small class="aide">{{t "1 h à 30 jours (défaut 7)"}}</small></label>
+<label>{{t "Mode administration"}} <span class="unite"><input name="mode_admin" value="{{enUnite $s.ModeAdmin "min"}}" maxlength="10" inputmode="decimal" autocomplete="off" data-bwignore="true" data-lpignore="true" data-1p-ignore data-form-type="other"> min</span><small class="aide">{{t "0 = désactivé"}} ({{t "défaut"}} {{dureeC .D.Defaut.ModeAdmin}}). {{template "plus" "aide.md#securite-mode-admin"}}</small></label>
 </div></section>
-<section class="carte"><div class="titre-icone"><span class="puce rouge"><svg class="icone"><use href="#i-cadenas"></use></svg></span><h2>Verrouillage</h2></div>
+<section class="carte"><div class="titre-icone"><span class="puce rouge"><svg class="icone"><use href="#i-cadenas"></use></svg></span><h2>{{t "Verrouillage"}}</h2></div>
 <div class="pile">
-<label>Échecs avant verrouillage (par adresse) <span class="unite"><input type="number" name="echecs" min="3" max="50" value="{{$s.Echecs}}" required> échecs</span><small class="aide">3 à 50 (défaut {{.D.Defaut.Echecs}}). Le compte est verrouillé au triple.</small></label>
-<label>Durée du verrouillage <span class="unite"><input name="verrou" value="{{enUnite $s.Verrou "min"}}" required maxlength="10" inputmode="decimal"> min</span><small class="aide">1 min à 24 h (défaut {{dureeC .D.Defaut.Verrou}})</small></label>
+<label>{{t "Échecs avant verrouillage (par adresse)"}} <span class="unite"><input type="number" name="echecs" min="3" max="50" value="{{$s.Echecs}}" required> {{t "échecs"}}</span><small class="aide">{{tf "3 à 50 (défaut %d). Le compte est verrouillé au triple." .D.Defaut.Echecs}}</small></label>
+<label>{{t "Durée du verrouillage"}} <span class="unite"><input name="verrou" value="{{enUnite $s.Verrou "min"}}" required maxlength="10" inputmode="decimal"> min</span><small class="aide">{{t "1 min à 24 h"}} ({{t "défaut"}} {{dureeC .D.Defaut.Verrou}})</small></label>
 </div></section>
-<section class="carte" id="acces"><div class="titre-icone"><span class="puce violet"><svg class="icone"><use href="#i-globe"></use></svg></span><h2>Accès</h2></div>
+<section class="carte" id="acces"><div class="titre-icone"><span class="puce violet"><svg class="icone"><use href="#i-globe"></use></svg></span><h2>{{t "Accès"}}</h2></div>
 <div class="pile">
-<label>Adresses autorisées <textarea name="ips" rows="3" maxlength="4096" placeholder="vide = toutes ; ex. 203.0.113.0/24, 2001:db8::/48">{{$s.IPs}}</textarea>
-<small class="aide">Virgules ; préfixes acceptés.</small>
-<small>Votre adresse : <code>{{.D.MonIP}}</code>. <strong>À confirmer sous 2 min</strong>, sinon l'ancienne liste revient.</small></label>
-<label class="case"><input type="checkbox" name="passkey_seule" value="1" {{if not $s.SansPasskeySeule}}checked{{end}}> Connexion par passkey seule (sans mot de passe)</label>
-<small class="aide">L'appareil demande le code PIN, l'empreinte ou le visage.</small>
+<label>{{t "Adresses autorisées"}} <textarea name="ips" rows="3" maxlength="4096" placeholder="{{t "vide = toutes ; ex. 203.0.113.0/24, 2001:db8::/48"}}">{{$s.IPs}}</textarea>
+<small class="aide">{{t "Virgules ; préfixes acceptés."}}</small>
+<small>{{t "Votre adresse :"}} <code>{{.D.MonIP}}</code>. <strong>{{t "À confirmer sous 2 min"}}</strong>{{t ", sinon l'ancienne liste revient."}}</small></label>
+<label class="case"><input type="checkbox" name="filtre_proxy" value="1" {{if $s.FiltreProxy}}checked{{end}}> {{t "Adresses déjà filtrées par le proxy (Pangolin, nginx…)"}}</label>
+<small class="aide">{{t "Seulement pour le bilan : mirador ne vérifie pas ce filtrage. La liste ci-dessus reste possible en plus."}}</small>
+<label class="case"><input type="checkbox" name="passkey_seule" value="1" {{if not $s.SansPasskeySeule}}checked{{end}}> {{t "Connexion par passkey seule (sans mot de passe)"}}</label>
+<small class="aide">{{t "L'appareil demande le code PIN, l'empreinte ou le visage."}}</small>
 </div></section>
 </div>
-<div class="barre-enregistrer"><span class="doux" data-barre-etat>Aucun changement</span>
-<button name="defaut" value="1" class="lien-discret" formnovalidate data-confirmer="Rétablir toutes les valeurs par défaut ?">Rétablir les valeurs par défaut</button>
-{{template "code2fa-toujours"}}<button>Enregistrer</button></div>
+<div class="barre-enregistrer"><span class="doux" data-barre-etat>{{t "Aucun changement"}}</span>
+<button name="defaut" value="1" class="lien-discret" formnovalidate data-confirmer="{{t "Rétablir toutes les valeurs par défaut ?"}}">{{t "Rétablir les valeurs par défaut"}}</button>
+{{template "code2fa-toujours"}}<button>{{t "Enregistrer"}}</button></div>
 </form>
 
-<section class="carte" id="ssh"><div class="entete-carte"><h2>Adresses SSH connues ({{len .D.SSHConnues}})</h2></div>
-<p class="sous">Une connexion SSH depuis ces adresses ne déclenche pas l'alerte « adresse nouvelle » (règle SshAdresseNouvelle). Une adresse ou une plage, pour toutes les machines ou une seule. Ces adresses ne sont jamais mises dans la liste de blocage.</p>
-{{if .D.SSHConnues}}<div class="defile"><table><thead><tr><th>Adresse ou plage</th><th>Machines</th><th>Note</th><th>Ajoutée</th><th></th></tr></thead><tbody>
-{{range .D.SSHConnues}}<tr><td><code>{{.Prefixe}}</code></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}toutes{{end}}</td><td>{{.Note}}</td><td><small class="doux">{{.Par}} · {{dateCourte .Le}}</small></td>
-<td><form method="post" action="/securite/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="Retirer {{.Prefixe}} ? Une connexion depuis elle alertera de nouveau.">Retirer</button></form></td></tr>{{end}}
-</tbody></table></div>{{else}}<p class="vide">Aucune : « C'est moi » sur une alerte, ou le formulaire ci-dessous.</p>{{end}}
-<form method="post" action="/securite/ssh" class="ligne">{{template "csrf" .CSRF}}
-<label>Adresse ou plage <input name="plage" required maxlength="50" placeholder="203.0.113.7 ou 203.0.113.0/24"></label>
-<label>Machines <select name="machine"><option value="">Toutes</option>{{range .D.Machines}}<option>{{.}}</option>{{end}}</select></label>
-<label>Note <input name="note" maxlength="100" placeholder="box de la maison"></label>
-{{template "code2fa-toujours"}}<button name="action" value="ajouter">Ajouter</button></form>
-<small class="aide">Votre adresse actuelle : <code>{{.D.MonIP}}</code>. Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6).</small></section>
+<section class="carte" id="ssh"><div class="entete-carte"><h2>{{t "Adresses SSH connues"}} ({{len .D.SSHConnues}})</h2></div>
+<p class="sous">{{t "Une connexion SSH depuis ces adresses ne déclenche pas l'alerte « adresse nouvelle » (règle SshAdresseNouvelle). Une adresse ou une plage, pour toutes les machines ou une seule. Ces adresses ne sont jamais mises dans la liste de blocage."}}</p>
+{{if .D.SSHConnues}}<div class="defile"><table><thead><tr><th>{{t "Adresse ou plage"}}</th><th>{{t "Machines"}}</th><th>{{t "Note"}}</th><th>{{t "Ajoutée"}}</th><th></th></tr></thead><tbody>
+{{range .D.SSHConnues}}{{$confirmer := (tf "Retirer %s ? Une connexion depuis elle alertera de nouveau." .Prefixe)}}<tr><td><code>{{.Prefixe}}</code></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "toutes"}}{{end}}</td><td>{{.Note}}</td><td><small class="doux">{{.Par}} · {{dateCourte .Le}}</small></td>
+<td><form method="post" action="/security/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="{{$confirmer}}">{{t "Retirer"}}</button></form></td></tr>{{end}}
+</tbody></table></div>{{else}}<p class="vide">{{t "Aucune : « C'est moi » sur une alerte, ou le formulaire ci-dessous."}}</p>{{end}}
+<form method="post" action="/security/ssh" class="ligne">{{template "csrf" .CSRF}}
+<label>{{t "Adresse ou plage"}} <input name="plage" required maxlength="50" placeholder="{{t "203.0.113.7 ou 203.0.113.0/24"}}"></label>
+<label>{{t "Machines"}} <select name="machine"><option value="">{{t "Toutes"}}</option>{{range .D.Machines}}<option>{{.}}</option>{{end}}</select></label>
+<label>{{t "Note"}} <input name="note" maxlength="100" placeholder="{{t "box de la maison"}}"></label>
+{{template "code2fa-toujours"}}<button name="action" value="ajouter">{{t "Ajouter"}}</button></form>
+<small class="aide">{{t "Votre adresse actuelle :"}} <code>{{.D.MonIP}}</code>. {{t "Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6)."}}</small></section>
 <section class="carte" id="sessions">
-<div class="entete-carte"><h2>Sessions ouvertes ({{len .D.Sessions}})</h2>
-{{if gt (len .D.Sessions) 1}}<form method="post" action="/securite/fermer-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="autres">{{template "code2fa-toujours"}}<button class="secondaire petit" data-confirmer="Fermer toutes les sessions sauf celle-ci ?">Fermer toutes les autres</button></form>{{end}}</div>
+<div class="entete-carte"><h2>{{t "Sessions ouvertes"}} ({{len .D.Sessions}})</h2>
+{{if gt (len .D.Sessions) 1}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="autres">{{template "code2fa-toujours"}}<button class="secondaire petit" data-confirmer="{{t "Fermer toutes les sessions sauf celle-ci ?"}}">{{t "Fermer toutes les autres"}}</button></form>{{end}}</div>
 <div class="defile"><table data-cartes>
-<thead><tr><th>Compte</th><th>Adresse</th><th>Ouverte</th><th>Dernière requête</th><th aria-label="Action"></th></tr></thead>
-<tbody>{{range .D.Sessions}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">Cette session</span>{{end}}{{if .Confiance}} <span class="pastille info">Appareil de confiance</span>{{end}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .Creee}}">{{depuisS .Creee.Unix}}</td><td title="{{date .Vue}}">{{depuisS .Vue.Unix}}</td>
-<td>{{if ne .Ref $.D.MaSession}}<form method="post" action="/securite/fermer-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit">Fermer</button></form>{{end}}</td></tr>{{end}}</tbody>
+<thead><tr><th>{{t "Compte"}}</th><th>{{t "Adresse"}}</th><th>{{t "Ouverte"}}</th><th>{{t "Dernière requête"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
+<tbody>{{range .D.Sessions}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cette session"}}</span>{{end}}{{if .Confiance}} <span class="pastille info">{{t "Appareil de confiance"}}</span>{{end}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .Creee}}">{{depuisS .Creee.Unix}}</td><td title="{{date .Vue}}">{{depuisS .Vue.Unix}}</td>
+<td>{{if ne .Ref $.D.MaSession}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit">{{t "Fermer"}}</button></form>{{end}}</td></tr>{{end}}</tbody>
 </table></div>
-<p class="aide"><small class="aide">Un redémarrage du serveur ferme toutes les sessions, sauf celles des appareils de confiance.</small></p>
+<p class="aide"><small class="aide">{{t "Un redémarrage du serveur ferme toutes les sessions, sauf celles des appareils de confiance."}}</small></p>
 </section>
 <section class="carte" id="appareils">
-<div class="entete-carte"><h2>Appareils de confiance ({{len .D.Appareils}})</h2></div>
+<div class="entete-carte"><h2>{{t "Appareils de confiance"}} ({{len .D.Appareils}})</h2></div>
 {{if .D.Appareils}}<div class="defile"><table data-cartes>
-<thead><tr><th>Compte</th><th>Appareil</th><th>Adresse</th><th>Connecté</th><th>Dernier usage</th><th>Expire</th><th aria-label="Action"></th></tr></thead>
-<tbody>{{range .D.Appareils}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">Cet appareil</span>{{end}}</td><td>{{.Appareil}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .CreeLe}}">{{depuisS .CreeLe.Unix}}</td><td title="{{date .VuLe}}">{{depuisS .VuLe.Unix}}</td><td>{{date .Expire}}</td>
-<td><form method="post" action="/securite/fermer-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit" data-confirmer="Oublier cet appareil ? Il devra se reconnecter.">Oublier</button></form></td></tr>{{end}}</tbody>
-</table></div>{{else}}<p class="vide">Aucun. À la connexion, cocher « Rester connecté sur cet appareil » (coché d'office dans l'application installée).</p>{{end}}
-<p class="aide"><small class="aide">Un appareil de confiance reste connecté {{dureeC .D.S.ConfianceMaxVue}} au plus, et se déconnecte après {{dureeC .D.S.ConfianceInactiviteVue}} sans usage. Changer le mot de passe les oublie tous ; les actions sensibles demandent toujours le code 2FA.</small></p>
+<thead><tr><th>{{t "Compte"}}</th><th>{{t "Appareil"}}</th><th>{{t "Adresse"}}</th><th>{{t "Connecté"}}</th><th>{{t "Dernier usage"}}</th><th>{{t "Expire"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
+<tbody>{{range .D.Appareils}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cet appareil"}}</span>{{end}}</td><td>{{t .Appareil}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .CreeLe}}">{{depuisS .CreeLe.Unix}}</td><td title="{{date .VuLe}}">{{depuisS .VuLe.Unix}}</td><td>{{date .Expire}}</td>
+<td><form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit" data-confirmer="{{t "Oublier cet appareil ? Il devra se reconnecter."}}">{{t "Oublier"}}</button></form></td></tr>{{end}}</tbody>
+</table></div>{{else}}<p class="vide">{{t "Aucun. À la connexion, cocher « Rester connecté sur cet appareil » (coché d'office dans l'application installée)."}}</p>{{end}}
+<p class="aide"><small class="aide">{{tf "Un appareil de confiance reste connecté %s au plus, et se déconnecte après %s sans usage." (dureeC .D.S.ConfianceMaxVue) (dureeC .D.S.ConfianceInactiviteVue)}} {{t "Changer le mot de passe les oublie tous ; les actions sensibles demandent toujours le code 2FA."}}</small></p>
 </section>
 {{end}}

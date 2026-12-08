@@ -153,10 +153,10 @@ func TestMesureGrandParc(t *testing.T) {
 
 	n := &navigateur{t: t, base: "http://" + cfg.EcouteInterface, c: &http.Client{Timeout: 120 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	n.faire(http.MethodPost, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}})
-	_, corps, _ := n.faire(http.MethodGet, "/connexion/code", nil)
+	n.faire(http.MethodPost, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {"une longue phrase de passe"}})
+	_, corps, _ := n.faire(http.MethodGet, "/login/code", nil)
 	code, _ := auth.CodeTOTP(secret, time.Now())
-	n.faire(http.MethodPost, "/connexion/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code}})
+	n.faire(http.MethodPost, "/login/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code}})
 	// Laisse le moteur d'alertes faire un premier tour.
 	time.Sleep(3 * time.Second)
 	if os.Getenv("MESURE_BP") != "" {
@@ -185,7 +185,7 @@ func TestMesureGrandParc(t *testing.T) {
 		cpu := time.Duration(ru1.Utime.Nano() + ru1.Stime.Nano() - ru0.Utime.Nano() - ru0.Stime.Nano())
 		t.Logf("FOND : %v de CPU en %v = %.2f %% d'un cœur", cpu.Round(time.Millisecond), a, 100*cpu.Seconds()/a.Seconds())
 	}
-	pages := strings.Fields(envOu("MESURE_PAGES", "/ /fragments/accueil /machines /machines?vue=liste /machines/vm-0007 /conteneurs /sondes /sante-mirador /taches /applications /elements /mises-a-jour /tableaux /tableaux/serveurs-linux /alertes /fragments/alertes /regles /logs?periode=24h /flux-bloques /bande-passante /bande-passante?periode=7j /bande-passante?vue=adresses /mur /disponibilite /coupures /evenements /incidents /comparaison /reglages /reglages/conservation"))
+	pages := strings.Fields(envOu("MESURE_PAGES", "/ /fragments/home /machines /machines?vue=liste /machines/vm-0007 /containers /probes /mirador-health /tasks /applications /items /updates /dashboards /dashboards/serveurs-linux /alerts /fragments/alerts /rules /logs?periode=24h /blocked-flows /bandwidth /bandwidth?periode=7j /bandwidth?vue=adresses /wall /uptime /outages /events /incidents /settings /settings/retention"))
 	tours, _ := strconv.Atoi(envOu("MESURE_TOURS", "5"))
 	durees := map[string][]time.Duration{}
 	premier := map[string]time.Duration{}

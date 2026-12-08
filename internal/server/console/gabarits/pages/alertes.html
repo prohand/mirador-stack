@@ -1,39 +1,39 @@
 {{define "contenu"}}
-<h1>Alertes</h1>
+<h1>{{t "Alertes"}}</h1>
 {{template "onglets-alertes" "alertes"}}
-<div class="barre-alertes"><span class="segment">{{range $x := (liste "machine" "regle" "site" "liste")}}<a href="/alertes?vue={{$x}}"{{if eq $x $.D.Vue.Vue}} class="actif"{{end}}>{{if eq $x "machine"}}Par machine{{else if eq $x "regle"}}Par règle{{else if eq $x "site"}}Par site{{else}}Liste{{end}}</a>{{end}}</span>
-<span class="maj">Mis à jour toutes les 30 s</span></div>
-<div data-rafraichir="/fragments/alertes?vue={{.D.Vue.Vue}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
-{{$f := .D.Frise}}<section class="carte" id="frise"><div class="barre-alertes"><h2>Historique</h2>
-<span class="segment"><a href="/alertes?vue={{.D.Vue.Vue}}&amp;hp=24h#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alertes?vue={{.D.Vue.Vue}}&amp;hp=7j#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>7 jours</a></span></div>
+<div class="barre-alertes"><span class="segment">{{range $x := (liste "machine" "regle" "site" "liste")}}<a href="/alerts?vue={{$x}}"{{if eq $x $.D.Vue.Vue}} class="actif"{{end}}>{{if eq $x "machine"}}{{t "Par machine"}}{{else if eq $x "regle"}}{{t "Par règle"}}{{else if eq $x "site"}}{{t "Par site"}}{{else}}{{t "Liste"}}{{end}}</a>{{end}}</span>
+<span class="maj">{{t "Mis à jour toutes les 30 s"}}</span></div>
+<div data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
+{{$f := .D.Frise}}<section class="carte" id="frise"><div class="barre-alertes"><h2>{{t "Historique"}}</h2>
+<span class="segment"><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=24h#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=7j#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>{{t "7 jours"}}</a></span></div>
 {{if $f.Lignes}}<div class="frise-alertes">
 <div class="frise-ligne frise-tete"><span></span><div class="frise-graduations g{{len $f.Graduations}}">{{range $f.Graduations}}<span>{{.}}</span>{{end}}</div></div>
-{{range $f.Lignes}}<div class="frise-ligne"><span class="frise-nom">{{if .Lien}}<a href="{{.Lien}}#liste-historique">{{.Machine}}</a>{{else}}{{.Machine}}{{end}} <small>{{.Nb}}</small></span>
-<svg class="frise-barres" viewBox="0 0 1000 16" preserveAspectRatio="none" role="img" aria-label="Alertes de {{.Machine}}">{{range $f.Grille}}<line x1="{{printf "%.1f" .}}" y1="0" x2="{{printf "%.1f" .}}" y2="16" class="grille"/>{{end}}
-{{range .Barres}}<a href="/alertes/{{.ID}}"><rect x="{{printf "%.1f" .X}}" y="3" width="{{printf "%.1f" .L}}" height="10" rx="2" class="g-{{.Classe}}"><title>{{.Titre}}</title></rect></a>{{end}}</svg></div>{{end}}
-{{if $f.Coupee}}<p class="maj">Les {{len $f.Lignes}} machines qui ont eu le plus d'alertes.</p>{{end}}
+{{range $f.Lignes}}{{$al := tf "Alertes de %s" .Machine}}<div class="frise-ligne"><span class="frise-nom">{{if .Lien}}<a href="{{.Lien}}#liste-historique">{{.Machine}}</a>{{else}}{{.Machine}}{{end}} <small>{{.Nb}}</small></span>
+<svg class="frise-barres" viewBox="0 0 1000 16" preserveAspectRatio="none" role="img" aria-label="{{$al}}">{{range $f.Grille}}<line x1="{{printf "%.1f" .}}" y1="0" x2="{{printf "%.1f" .}}" y2="16" class="grille"/>{{end}}
+{{range .Barres}}<a href="/alerts/{{.ID}}"><rect x="{{printf "%.1f" .X}}" y="3" width="{{printf "%.1f" .L}}" height="10" rx="2" class="g-{{.Classe}}"><title>{{.Titre}}</title></rect></a>{{end}}</svg></div>{{end}}
+{{if $f.Coupee}}<p class="maj">{{tf "Les %d machines qui ont eu le plus d'alertes." (len $f.Lignes)}}</p>{{end}}
 </div>
-<h3>Les plus bruyantes</h3>
-<div class="defile"><table data-cartes><thead><tr><th>Règle</th><th class="nombre">Fois</th><th class="nombre">Machines</th><th class="nombre">Durée totale</th><th>Pour moins de bruit</th></tr></thead><tbody>
-{{range $f.Bruyantes}}<tr><td><a href="{{.LienHistorique}}#liste-historique" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a></td><td class="nombre">{{.Fois}}</td><td class="nombre">{{.Machines}}</td><td class="nombre">{{duree .Duree}}</td>
-<td>{{if .LienRegler}}<a href="{{.LienRegler}}">Régler {{.Regler}}</a>{{end}}</td></tr>{{end}}
+<h3>{{t "Les plus bruyantes"}}</h3>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Règle"}}</th><th class="nombre">{{t "Fois"}}</th><th class="nombre">{{t "Machines"}}</th><th class="nombre">{{t "Durée totale"}}</th><th>{{t "Pour moins de bruit"}}</th></tr></thead><tbody>
+{{range $f.Bruyantes}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="{{.LienHistorique}}#liste-historique" title="{{$tr}}">{{t (nomAlerte .Regle)}}</a></td><td class="nombre">{{.Fois}}</td><td class="nombre">{{.Machines}}</td><td class="nombre">{{duree .Duree}}</td>
+<td>{{if .LienRegler}}<a href="{{.LienRegler}}">{{tf "Régler %s" .Regler}}</a>{{end}}</td></tr>{{end}}
 </tbody></table></div>
-{{else}}<p class="vide">Aucune alerte sur la période.</p>{{end}}
+{{else}}<p class="vide">{{t "Aucune alerte sur la période."}}</p>{{end}}
 </section>
-<section class="carte" id="liste-historique"><h2>Toutes les alertes passées</h2>
+<section class="carte" id="liste-historique"><h2>{{t "Toutes les alertes passées"}}</h2>
 {{template "filtre-sur" .D.FiltreSur}}
 <form method="get" class="ligne filtres">{{with .D.Filtre}}{{if .Sonde}}<input type="hidden" name="sonde" value="{{.Sonde}}">{{end}}{{if .Application}}<input type="hidden" name="application" value="{{.Application}}">{{end}}{{if .Conteneur}}<input type="hidden" name="conteneur" value="{{.Conteneur}}">{{end}}{{end}}
-  <label>Règle <input name="regle" value="{{.D.Filtre.Regle}}" maxlength="64"></label>
-  <label>Machine <input name="machine" value="{{.D.Filtre.Machine}}" maxlength="128"></label>
-  <label>Gravité <select name="gravite"><option value="">Toutes</option>{{$g := .D.Filtre.Gravite}}{{range $x := (liste "critical" "warning" "info")}}<option {{if egal $x $g}}selected{{end}}>{{$x}}</option>{{end}}</select></label>
-  <button>Filtrer</button>
+  <label>{{t "Règle"}} <input name="regle" value="{{.D.Filtre.Regle}}" maxlength="64"></label>
+  <label>{{t "Machine"}} <input name="machine" value="{{.D.Filtre.Machine}}" maxlength="128"></label>
+  <label>{{t "Gravité"}} <select name="gravite"><option value="">{{t "Toutes"}}</option>{{$g := .D.Filtre.Gravite}}{{range $x := (liste "critical" "warning" "info")}}<option {{if egal $x $g}}selected{{end}}>{{$x}}</option>{{end}}</select></label>
+  <button>{{t "Filtrer"}}</button>
 </form>
-{{if .D.Historique}}<div class="defile"><table data-cartes><thead><tr><th>Alerte</th><th>Gravité</th><th>Machine</th><th>Début</th><th>Fin</th><th>Durée</th><th>Valeur max</th><th>Acquittée par</th></tr></thead><tbody>
-{{range .D.Historique}}<tr><td><a href="/alertes/{{.ID}}" title="Règle {{.Regle}}"><strong>{{nomAlerte .Regle}}</strong></a> <small class="doux">n° {{.ID}}</small></td><td>{{template "gravite" .Gravite}}</td><td>{{.Machine}}</td>
-<td>{{date .Debut}}</td><td>{{if egal .Etat "resolue"}}{{date .Fin}}{{else}}<span class="pastille {{if egal .Etat "en_attente"}}info{{else}}erreur{{end}}">{{etatAlerte .Etat}}</span>{{end}}</td>
+{{if .D.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Alerte"}}</th><th>{{t "Gravité"}}</th><th>{{t "Machine"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Valeur max"}}</th><th>{{t "Acquittée par"}}</th></tr></thead><tbody>
+{{range .D.Historique}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="/alerts/{{.ID}}" title="{{$tr}}"><strong>{{t (nomAlerte .Regle)}}</strong></a> <small class="doux">{{t "n°"}} {{.ID}}</small></td><td>{{template "gravite" .Gravite}}</td><td>{{.Machine}}</td>
+<td>{{date .Debut}}</td><td>{{if egal .Etat "resolue"}}{{date .Fin}}{{else}}<span class="pastille {{if egal .Etat "en_attente"}}info{{else}}erreur{{end}}">{{t (etatAlerte .Etat)}}</span>{{end}}</td>
 <td>{{if egal .Etat "resolue"}}{{duree (ecart .Debut .Fin)}}{{end}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td><td>{{.AcquitteePar}}</td></tr>{{end}}
 </tbody></table></div>
-{{if .D.Suivant}}<p><a href="/alertes?avant={{.D.Suivant}}&amp;{{.D.Requete}}">Plus anciennes →</a></p>{{end}}
-{{else}}{{template "vide" "Aucune alerte."}}{{end}}
+{{if .D.Suivant}}<p><a href="/alerts?avant={{.D.Suivant}}&amp;{{.D.Requete}}">{{t "Plus anciennes →"}}</a></p>{{end}}
+{{else}}{{template "vide" (t "Aucune alerte.")}}{{end}}
 </section>
 {{end}}

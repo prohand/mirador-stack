@@ -51,8 +51,8 @@ func TestPageDisponibilite(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
-	b.post(cl, "/disponibilite", url.Values{"csrf": {b.csrf(cl, "/disponibilite")}, "cle": {"m:web1"}, "objectif": {"99,9"}, "code": {b.code(secret)}})
-	_, corps, _ := b.get(cl, "/disponibilite")
+	b.post(cl, "/uptime", url.Values{"csrf": {b.csrf(cl, "/uptime")}, "cle": {"m:web1"}, "objectif": {"99,9"}, "code": {b.code(secret)}})
+	_, corps, _ := b.get(cl, "/uptime")
 	// 1 h d'arrêt sur 30 j : 99,86 % ; permis à 99,9 % : 43 min.
 	for _, attendu := range []string{"<h1>Disponibilité</h1>", "99,86 %", "1 h 00 / 43 min", "Dépassé de 16 min", `value="99,9"`, "100 %"} {
 		if !strings.Contains(corps, attendu) {
