@@ -687,7 +687,7 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
 	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
 	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)"},
-	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, adresses de l'interface et d'ingestion, debug"},
+	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, modules affichés, adresses, debug"},
 	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
 }
 
@@ -742,7 +742,9 @@ type Page struct {
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
-	D            any
+	// Caches : modules masqués (Réglages › Interface › Modules, SPEC § 167).
+	Caches map[string]bool
+	D      any
 }
 
 // rendre affiche une page avec le menu (message « flash » consommé).
@@ -769,6 +771,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.AConfirmer, _ = ListerAConfirmer(q.r.Context(), c.db)
 	p.Olvid = c.olvidActive(q.r.Context())
 	p.Ipam = c.ipamActif(q.r.Context())
+	p.Caches = c.modulesCaches()
 	// Thème : celui choisi par l'utilisateur (sélecteur du menu), sinon
 	// celui du serveur (Réglages › Interface) ; « auto » suit le système.
 	p.Chemin = q.r.URL.RequestURI()

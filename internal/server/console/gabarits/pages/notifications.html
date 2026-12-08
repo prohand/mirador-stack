@@ -80,7 +80,7 @@
 </div></details>
 {{if and $.Admin $actif (ne "webhook" "heartbeat")}}<button name="action" value="tester:webhook" class="secondaire petit" formnovalidate>{{t "Tester"}}</button>{{end}}
 </section>
-{{$e := index $.D.EtatPar "olvid"}}{{$actif := $c.Olvid.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-olvid">
+{{$e := index $.D.EtatPar "olvid"}}{{$actif := $c.Olvid.Actif}}{{/* Module Olvid masqué et canal inactif : caché à l'écran mais gardé dans le formulaire (les valeurs enregistrées ne sont pas effacées), SPEC § 167. */}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-olvid"{{if and (not $actif) (not ($.Module "olvid"))}} hidden{{end}}>
 <div class="canal-tete"><span class="puce vert"><svg class="icone"><use href="#i-cle"></use></svg></span><h3>Olvid</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "olvid" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{tf "Discussion n° %d" $c.Olvid.Discussion}}{{else}}{{t "Messagerie chiffrée ; daemon à installer (assistant)."}}{{end}}</p></div>
 <details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">

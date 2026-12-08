@@ -1,0 +1,40 @@
+{{define "contenu"}}{{$d := .D}}
+{{/* Assistant de premier démarrage (SPEC § 167) : une seule page, tout est facultatif et se change ensuite dans Réglages. */}}
+<h1>{{t "Premiers pas"}}</h1>
+<p class="sous">{{if $d.Fait}}{{t "Les choix faits au premier démarrage, à revoir en une page."}}{{else}}{{t "Quelques choix pour adapter mirador à votre installation. Tout se change ensuite dans Réglages."}}{{end}}</p>
+<form method="post" action="/setup" class="pile large form-large">{{template "csrf" .CSRF}}
+
+<section class="carte"><h2>{{t "1. Langue et heure"}}</h2>
+<div class="cons-champs haut">
+{{/* Noms des langues : chacun dans sa propre langue, jamais traduits. */}}<label>{{t "Langue de l'interface (votre compte)"}} <select name="langue"><option value="fr"{{if eq $d.Langue "fr"}} selected{{end}} lang="fr">{{"Français"}}</option><option value="en"{{if eq $d.Langue "en"}} selected{{end}} lang="en">{{"English"}}</option></select></label>
+<label>{{t "Langue des messages"}} <select name="langue_messages"><option value="fr"{{if ne $d.LangueMessages "en"}} selected{{end}} lang="fr">{{"Français"}}</option><option value="en"{{if eq $d.LangueMessages "en"}} selected{{end}} lang="en">{{"English"}}</option></select><small class="aide">{{t "notifications, résumé de la semaine, page de statut"}}</small></label>
+<label>{{t "Fuseau horaire"}} <select name="fuseau">{{range $d.Fuseaux}}<option{{if egal . $d.Fuseau}} selected{{end}}>{{.}}</option>{{end}}</select><small class="aide">{{t "par défaut : celui du serveur"}}</small></label>
+</div></section>
+
+<section class="carte"><h2>{{t "2. Adresses"}}</h2><p class="sous">{{t "Facultatif : à remplir quand mirador est joignable depuis l'extérieur."}}</p>
+<div class="cons-champs haut">
+<label>{{t "Adresse de l'interface"}} <input name="lien" value="{{$d.Lien}}" placeholder="{{t "https://console.exemple.fr"}}" maxlength="200"><small class="aide">{{t "lien « ouvrir l'alerte » dans les messages"}}</small></label>
+<label>{{t "Adresse d'ingestion (agents)"}} <input name="ingestion" value="{{$d.Ingestion}}" placeholder="{{t "https://mirador-ingest.exemple.fr"}}" maxlength="200"><small class="aide">{{t "adresse que les agents joignent ; reprise dans la commande d'installation"}}</small></label>
+</div></section>
+
+<section class="carte"><h2>{{t "3. Ce que vous utilisez"}}</h2><p class="sous">{{t "Décoché : retiré des menus et des formulaires d'ajout (rien n'est supprimé, à recocher à tout moment)."}}</p>
+<div class="pile">{{range $d.Modules}}<label class="case"><input type="checkbox" name="module_{{.Cle}}" value="1"{{if .Coche}} checked{{end}}> <span><strong>{{t .Titre}}</strong> <small class="doux">· {{t .Aide}}</small></span></label>{{end}}
+<label class="case"><input type="checkbox" name="ipam" value="1"{{if $d.Ipam}} checked{{end}}> <span><strong>{{t "Adresses IP (IPAM)"}}</strong> <small class="doux">· {{t "inventaire des adresses et des réseaux, d'après les agents"}}</small></span></label>
+</div></section>
+
+<section class="carte"><h2>{{t "4. Alertes"}}</h2>
+<label class="case"><input type="checkbox" name="modeles_auto" value="1"{{if $d.ModelesAuto}} checked{{end}}> <strong>{{t "Appliquer automatiquement les modèles de surveillance détectés"}}</strong></label>
+<p class="aide"><small class="aide">{{t "Linux (processeur, mémoire, disques, services), Docker, certificats, RAID, ZFS, Proxmox… : chaque machine reçoit les alertes de ce qui est trouvé chez elle. La règle « machine muette » est toujours active. Détail et seuils :"}} <a href="/templates">{{t "Règles › Modèles"}}</a>.</small></p>
+</section>
+
+<section class="carte"><h2>{{t "5. Ensuite"}}</h2>
+<div class="pile">
+<label class="case"><input type="radio" name="suite" value="notifications" checked> {{t "Choisir où recevoir les alertes (Telegram, e-mail, ntfy, Discord, Slack, Teams…)"}}</label>
+<label class="case"><input type="radio" name="suite" value="machine"> {{t "Ajouter une première machine"}}</label>
+<label class="case"><input type="radio" name="suite" value="accueil"> {{t "Aller à la vue d'ensemble"}}</label>
+</div></section>
+
+<div class="ligne">{{template "code2fa"}}<button name="action" value="enregistrer">{{t "Enregistrer"}}</button>{{if not $d.Fait}}<button name="action" value="passer" class="secondaire" formnovalidate>{{t "Passer (garder les valeurs par défaut)"}}</button>{{end}}</div>
+<p class="aide"><small class="aide">{{t "Le code 2FA n'est demandé que si une adresse change et que le mode administration est fermé."}}</small></p>
+</form>
+{{end}}

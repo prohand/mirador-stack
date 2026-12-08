@@ -40,7 +40,7 @@ var groupesMenu = []string{"Supervision", "Configuration"}
 var entreesMenu = []entreeMenu{
 	{Cle: "accueil", Href: "/", Icone: "ensemble", Libelle: "Vue d'ensemble", Court: "Accueil"},
 	{Cle: "machines", Href: "/machines", Icone: "machines", Libelle: "Machines"},
-	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs"},
+	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker"},
 	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches"},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications"},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
@@ -51,7 +51,7 @@ var entreesMenu = []entreeMenu{
 	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
-	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
+	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante"},
 	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
 	// passante, seulement si activé.
 	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
@@ -309,6 +309,8 @@ func (p *Page) optionActive(option string) bool {
 		return p.Explorer
 	case "ipam":
 		return p.Ipam
+	case "docker", "bande_passante": // modules masquables (SPEC § 167)
+		return !p.Caches[option]
 	}
 	return option == ""
 }

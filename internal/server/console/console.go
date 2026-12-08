@@ -136,6 +136,7 @@ type Console struct {
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
+	modulesCourant        atomic.Pointer[map[string]bool]   // modules masqués (SPEC § 167)
 	ipamCourant           atomic.Int32                      // adresses IP : 0 pas encore lu, 1 désactivé, 2 activé (SPEC § 158)
 	tableaux              atomic.Pointer[etatTableaux]      // tableaux en service (fournis + base)
 	sante                 cacheSante                        // pastille « Santé de mirador » (dernier calcul)
@@ -212,6 +213,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	}
 	c.appliquerConservation(ctx, c.maintenant())
 	c.appliquerInterface(ctx, c.maintenant())
+	c.appliquerModules(ctx)
 	c.chargerPareFeu(ctx) // réglage « Pare-feu » de chaque machine (SPEC § 136)
 	c.chargerTableaux(ctx)
 	// Une levée de verrous ancienne ne compte pas (rien à lever au démarrage).
@@ -306,6 +308,7 @@ func (c *Console) Tour(ctx context.Context) {
 	c.tourResume(ctx, t) // résumé de la semaine (27/11)
 	c.appliquerConservation(ctx, t)
 	c.appliquerInterface(ctx, t)
+	c.appliquerModules(ctx)
 	s := c.securite.Load()
 	// Sessions expirées, chacune avec ses durées (appareil de confiance :
 	// les siennes). Avant (revue du 28/11) : durées ordinaires pour toutes ;
