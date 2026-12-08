@@ -2582,6 +2582,11 @@ sommaire de la page).
 - Essai réel d'Olvid (`docs/olvid.md`) : daemon lancé et bot créé le 05/12 ;
   reste l'invitation, la discussion et l'essai d'annulation.
 
+**07/12 : mirador derrière Pangolin** (`docs/pangolin.md`, valeurs fictives) :
+réseau dédié, `MIRADOR_PROXY` = Newt, Olvid isolé sur un réseau privé
+(vérifié par nom et par adresse), canal Olvid revenu. En cours : les agents
+n'envoient plus depuis le passage à Pangolin (diagnostic demandé).
+
 Historique : mode **actif** (Telegram) depuis le 13/11 ; ancienne stack
 supprimée le 24/11 ; archives effacées le 26/11. L'ancien texte de cette
 section est dans l'historique Git.
