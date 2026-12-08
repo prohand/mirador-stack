@@ -67,6 +67,17 @@ func (m *Moteur) retiree(etq labels.Labels) bool {
 	return m.sondeRetiree(etq) || m.machineRetiree(etq)
 }
 
+// MachinesDuParc : copie de la liste des noms du parc (plus le serveur),
+// pour l'interface (SPEC § 160). nil : liste pas encore lue.
+func (m *Moteur) MachinesDuParc() map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.machines == nil {
+		return nil
+	}
+	return maps.Clone(m.machines)
+}
+
 // MachinesChangees : à appeler après la suppression ou le renommage d'une
 // machine. Ses alertes se ferment tout de suite, avant le retour à la page.
 func (m *Moteur) MachinesChangees(ctx context.Context) {

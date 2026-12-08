@@ -143,6 +143,7 @@ type Console struct {
 	cacheValider          cacheAValider                     // éléments « à valider » par machine (menu, liste)
 	verrousLevesLe        atomic.Int64                      // dernière levée des verrous vue (commande de secours)
 	nomsAnciens           atomic.Pointer[map[string]string] // ancien nom → nom actuel (historique des machines renommées)
+	retirees              cacheRetirees                     // machines supprimées encore dans les métriques (SPEC § 160)
 
 	importMaj    etatImport          // import d'une version depuis GitHub (en arrière-plan)
 	sourceGitHub flotte.SourceGitHub // adresse de GitHub (remplaçable dans les tests)
@@ -193,7 +194,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		donnees := avecNomsAnciens(storage.QueryableFunc(func(mint, maxt int64) (storage.Querier, error) {
 			q, _, err := opt.Metriques.Interroger(mint, maxt)
 			return q, err
-		}), c.anciensNoms)
+		}), c.anciensNoms, c.machinesRetirees)
 		c.lecteur = alertes.NouveauLecteur(donnees, opt.Journal)
 		// Précalcul de la page Bande passante : mêmes données, ses propres
 		// places (le remplissage ne retarde pas les pages).
