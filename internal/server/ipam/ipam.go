@@ -42,7 +42,7 @@ const (
 	toutesSource = SourceAgent | SourceUniFi
 )
 
-// Reglages : réglés dans Réglages › Adresses IP.
+// Reglages : réglés dans Réglages › IPAM.
 type Reglages struct {
 	Actif bool `json:"actif"`
 	// Sources lues.

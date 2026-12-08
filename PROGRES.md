@@ -2495,8 +2495,8 @@ sommaire de la page).
 
 **À valider par l'utilisateur**
 - SPEC § 158 étape 1 : **Adresses IP** (remplace phpIPAM). Après la mise
-  à jour : Réglages › Adresses IP › « Activer », attendre 5 min, ouvrir
-  « Adresses IP » (menu). Vérifier les sous-réseaux trouvés, leurs noms,
+  à jour : Réglages › IPAM › « Activer », attendre 5 min, ouvrir
+  « IPAM » (menu). Vérifier les sous-réseaux trouvés, leurs noms,
   les premières libres ; essayer une note. Étape 2 (voisins ARP, clients
   UniFi, Proxmox, scan ping en option) après validation.
 - SPEC § 157 : Explorer, une courbe en % a une échelle automatique

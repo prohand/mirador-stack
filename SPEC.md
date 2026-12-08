@@ -10029,7 +10029,7 @@ une :
 
 ### Ce qui est fait
 
-**Réglage** (Réglages › Adresses IP, administrateurs) : **désactivé par
+**Réglage** (Réglages › IPAM, administrateurs) : **désactivé par
 défaut**. Désactivé : page et entrée de menu retirées (404), aucun relevé,
 les agents n'envoient plus le préfixe ni la MAC. Sources cochables
 (agents, UniFi) ; adresse « libre » si pas vue depuis 30 j (1 à 365) ;
@@ -10061,8 +10061,8 @@ démarrage), lu dans les métriques déjà reçues (aucune connexion nouvelle) :
   voisins ARP) ;
 - ménage : adresses pas vues depuis l'historique effacées.
 
-**Pages** (menu « Adresses IP », tous les comptes) :
-- `/adresses` : chiffres (sous-réseaux, adresses vues, inconnus,
+**Pages** (menu « IPAM », tous les comptes ; nom choisi par l'utilisateur le 08/12, dans le menu et les réglages) :
+- `/adresses` (titre « IPAM ») : chiffres (sous-réseaux, adresses vues, inconnus,
   conflits), liste des sous-réseaux (occupation, premières libres, site),
   « À regarder » (conflits, presque pleins, appareil qui a changé
   d'adresse), état des sources, recherche (IP, MAC, nom, machine, note),
