@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/logs"
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
@@ -973,7 +974,8 @@ type ReglagesInterface struct {
 }
 
 func interfaceDefaut() ReglagesInterface {
-	return ReglagesInterface{Fuseau: "Europe/Paris", Theme: "auto", GeoIP: true, Menu: "gauche", PaysCarte: "FR"}
+	// Fuseau : celui du serveur ; pays de la carte : aucun (SPEC § 167).
+	return ReglagesInterface{Fuseau: heure.FuseauDefaut(), Theme: "auto", GeoIP: true, Menu: "gauche"}
 }
 
 // normaliserIngestion : « https://hôte[:port] » seul (pas de chemin, de

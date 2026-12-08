@@ -144,7 +144,10 @@ func Cles() []string {
 }
 
 // DuNavigateur : langue choisie d'après l'en-tête Accept-Language (la
-// première des deux langues citée ; français par défaut).
+// première des deux langues citée). Une autre langue seulement (de, es…) :
+// anglais, compris par le plus grand nombre (demande du 08/12 : application
+// pour tous les environnements, SPEC § 167). En-tête absent (scripts,
+// tests ; un navigateur l'envoie toujours) : français, comme avant.
 func DuNavigateur(accept string) Langue {
 	for _, morceau := range strings.Split(accept, ",") {
 		code := strings.ToLower(strings.TrimSpace(strings.SplitN(morceau, ";", 2)[0]))
@@ -155,7 +158,10 @@ func DuNavigateur(accept string) Langue {
 			return EN
 		}
 	}
-	return FR
+	if strings.TrimSpace(accept) == "" {
+		return FR
+	}
+	return EN
 }
 
 // Pluriel : « (s) », « (es) », « (x) » d'un texte selon n. Français : le

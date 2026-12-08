@@ -45,7 +45,9 @@ services:
     cpus: 1.0
     pids_limit: 200
     environment:
-      TZ: Europe/Paris
+      # Fuseau du serveur (dates des journaux, défaut de l'interface ;
+      # SPEC § 167). À mettre dans le .env : TZ=Europe/Paris, America/New_York…
+      TZ: ${TZ:-UTC}
       # Plafond souple du ramasse-miettes Go (SPEC § 16.1), sous mem_limit.
       # 230 Mio depuis le 30/11 (mesure du VPS : mémoire propre jusqu'à
       # 212 Mio, le ramasse-miettes tournait sans arrêt sous 200 Mio).

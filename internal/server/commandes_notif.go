@@ -23,7 +23,7 @@ import (
 
 // AideNotif : ajouté à AideCommandes.
 const AideNotif = `
-Sourdine et notifications (heures locales du fuseau des notifications, Europe/Paris par défaut) :
+Sourdine et notifications (heures locales du fuseau des notifications, fuseau du serveur par défaut) :
   silence [-pendant 2h] [-debut "AAAA-MM-JJ HH:MM"] [-commentaire "…"] 'SÉLECTEUR'
                                      ex. '{instance="pve1"}', '{alertname="CpuEleve",instance=~"vm-.*"}'
   silences | silence-annuler N
