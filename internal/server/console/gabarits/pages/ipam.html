@@ -16,12 +16,13 @@
 </div>{{end}}
 <section class="carte"><div class="entete-carte"><h2>{{t "Sous-réseaux"}}</h2></div>
 {{if $d.Reseaux}}<div class="defile"><table class="ipam-reseaux"><thead><tr><th>{{t "Réseau"}}</th><th>{{t "Nom"}}</th><th>{{t "Site"}}</th><th>{{t "Occupation"}}</th><th>{{t "Utilisées"}}</th><th>{{t "Premières libres"}}</th></tr></thead><tbody>
-{{range $d.Reseaux}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td><td>{{if .Site}}{{.Site}}{{else}}<span class="doux">—</span>{{end}}</td>
+{{range $d.Reseaux}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .VLAN}} <span class="pastille">{{tf "VLAN %d" .VLAN}}</span>{{end}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td><td>{{if .Site}}{{.Site}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td>{{if .IPv6}}<small class="doux">{{t "IPv6 : adresses vues seulement"}}</small>{{else}}<span class="ipam-occ"><span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span><small>{{.Pct}} %</small></span>{{end}}</td>
 <td class="doux sans-coupure">{{.Utilisees}}</td><td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>
 {{else}}<p class="vide">{{t "Aucun sous-réseau pour l'instant. Ils apparaissent quand les agents envoient le préfixe de leurs adresses (agent à jour, IPAM activé) : premier relevé dans les 5 minutes."}}</p>{{end}}
-{{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{tf "%d adresse(s) dans aucun sous-réseau connu" $d.Hors}}</a> <small class="doux">{{t "(VPS, appareils d'un réseau sans agent, agents pas encore à jour)"}}</small></p>{{end}}
+{{if $d.Publiques}}<p><a href="/ipam/subnet?p=publiques">{{tf "%d adresse(s) publique(s)" $d.Publiques}}</a> <small class="doux">{{t "(VPS et machines chez un hébergeur : pas un sous-réseau du parc)"}}</small></p>{{end}}
+{{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{tf "%d adresse(s) privée(s) dans aucun sous-réseau connu" $d.Hors}}</a> <small class="doux">{{t "(appareils d'un réseau sans agent, agents pas encore à jour)"}}</small></p>{{end}}
 <p class="aide"><small class="aide">{{tf "Nom : l'interface d'une machine du réseau ; une note sur le sous-réseau le remplace. Une adresse est « libre » si elle n'a pas été vue depuis %d jours. Un réseau public n'est montré que s'il contient une machine du réseau local ou deux machines du parc (pas le réseau de l'hébergeur d'un VPS)." $d.Reglages.LibreJours}}</small></p></section>
 <div class="grille ipam-bas">
 <section class="carte"><h2>{{t "À regarder"}}</h2>

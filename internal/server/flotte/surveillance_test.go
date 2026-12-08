@@ -232,3 +232,18 @@ func TestIpamSelonCapacite(t *testing.T) {
 		t.Errorf("agent sans la capacité : %s", c)
 	}
 }
+
+// Voisins ARP / NDP (SPEC § 163) : la clé n'est envoyée qu'aux binaires qui
+// annoncent la capacité « ipam_voisins » (un plus ancien refuserait toute sa
+// configuration).
+func TestIpamVoisinsSelonCapacite(t *testing.T) {
+	if !clesInconnues(protocole.CapaciteSurveillance + "," + protocole.CapaciteIpam)["ipam_voisins"] {
+		t.Error("agent sans la capacité : clé à retirer")
+	}
+	if clesInconnues(protocole.Capacites)["ipam_voisins"] {
+		t.Error("agent récent : clé à garder")
+	}
+	if clesInconnues(protocole.CapaciteCollecteur + "," + protocole.CapaciteIpamVoisins)["ipam_voisins"] {
+		t.Error("collecteur récent : clé à garder")
+	}
+}

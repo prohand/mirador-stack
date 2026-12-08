@@ -2504,38 +2504,28 @@ sommaire de la page).
   le filtre des machines supprimées (SPEC § 160, correctif). Mettre à
   jour depuis 0.6.48 sans attendre.
 
+- **0.6.50** (08/12) : SPEC § 163, IPAM étape 2
+  (voisins ARP par machine, Leazone pour les étendues et baux DHCP, scan
+  ping, alerte « appareil inconnu » ; tout coupé ou sans effet tant que
+  l'IPAM est désactivé). Et le correctif du 08/12 : adresses publiques à
+  part, deux adresses VLAN de la même carte ne sont plus « changé ».
+  Coût mesuré : relevé du serveur 280 ms toutes les 5 min (160 ms avant)
+  pour 2 200 adresses + 1 000 voisins + 600 baux + 500 ping, 11,5 Mo
+  passagers, rien de gardé ; agent 1 ms pour 1 000 voisins toutes les
+  5 min ; collecteur 2,2 ms par relevé Leazone ; scan ping 4 min 20 s au
+  pire par heure (calcul). Objectifs tenus. `AF_NETLINK` ajouté aux
+  services agent et collecteur (voisins IPv6) : à relancer le script
+  d'installation pour en profiter sur les machines existantes.
+
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
+**Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
+
 **À valider par l'utilisateur**
-- SPEC § 160 : une machine supprimée n'apparaît plus dans le tableau
-  « Serveurs Linux » (filtre Machine, comptes, courbes) ni dans
-  l'Explorer, sans attendre 24 h.
-- SPEC § 161 : **comparaison vmalert supprimée** (onglet, réglage,
-  commandes `vmalert-reglages` et `comparer-vmalert`). Rien à faire :
-  la table et le réglage partent à la mise à jour (migration 0046).
-- SPEC § 162 : Réglages › Sécurité › Accès, cocher « Adresses déjà
-  filtrées par le proxy » (Pangolin) : la ligne du bilan passe au vert.
-  Page Santé : « le heartbeat vers HetrixTools n'est pas une sonde » et,
-  ligne Notifications, « heartbeat vers HetrixTools ».
-- SPEC § 159 : **interface en anglais**. Le proxy est **Pangolin** (plus
-  nginx, dit le 08/12). Avant la mise à jour, dans les règles de la
-  ressource mirador, remplacer les chemins français s'il y en a :
-  `/statut/*` → `/status/*`, `/statut.css` → `/status.css`,
-  `/statique/*` → `/static/*`, `/connexion*` → `/login*`,
-  `/mises-a-jour/*` → `/updates/*`, `/blocage/*` → `/blocklist/*`.
-  Agents, collecteurs et `mirador-maj-serveur` : rien à faire
-  (`/api/agent/v1/`, `/sante`, `/ping/` inchangés). Les anciens liens
-  (Telegram, favoris, page de statut publique) ne marchent plus.
-  À essayer : Mon compte › Langue › English ; Réglages › Interface ›
-  Langue des messages (Telegram, résumé, page de statut).
-- SPEC § 158 étape 1 : **Adresses IP** (remplace phpIPAM). Après la mise
-  à jour : Réglages › IPAM › « Activer », attendre 5 min, ouvrir
-  « IPAM » (menu). Vérifier les sous-réseaux trouvés, leurs noms,
-  les premières libres ; essayer une note. Étape 2 (voisins ARP, clients
-  UniFi, Proxmox, scan ping en option) après validation.
-- SPEC § 157 : Explorer, une courbe en % a une échelle automatique
-  (plus de 0 à 100 % fixe) ; carte « Temps de calcul » jugée sur 1 h (une
-  pointe de 15 min ne la passe plus en « à regarder »).
+- SPEC § 163 : IPAM étape 2. Après la mise à jour : déclarer Leazone sur
+  le collecteur (Collecte › « Leazone (DHCP) », jeton d'un compte
+  « readonly »), cocher les sources et, si voulu, le scan ping et
+  l'alerte (Réglages › IPAM). Vérifier le ping réel sur un collecteur.
 - SPEC § 154 : « (IPv4) » / « (IPv6) » après la dernière adresse vue
   (fiche machine).
 - SPEC § 156 : machine supprimée ou renommée : ses alertes (ex. AgentMuet

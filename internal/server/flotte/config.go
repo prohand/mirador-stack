@@ -118,8 +118,8 @@ func DefinirConfig(ctx context.Context, db *sql.DB, portee string, doc []byte, q
 // surveillance, groupe, puis machine : la plus précise l'emporte, clé par
 // clé) et son ETag.
 func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, etag string, err error) {
-	var groupe, typeMachine string
-	if err := db.QueryRowContext(ctx, `SELECT groupe, type FROM machines WHERE id = ?`, machine).Scan(&groupe, &typeMachine); err != nil {
+	var groupe, typeMachine, nom, site string
+	if err := db.QueryRowContext(ctx, `SELECT groupe, type, nom, site FROM machines WHERE id = ?`, machine).Scan(&groupe, &typeMachine, &nom, &site); err != nil {
 		return nil, "", err
 	}
 	portees := []string{"defaut", "modeles"}
@@ -164,15 +164,27 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 	// Adresses IP (SPEC § 158) : préfixe et MAC des adresses demandés à
 	// toutes les machines quand l'IPAM est activé ; jamais saisi à la main
 	// (une valeur venue des réglages est remplacée).
+	// Étape 2 (SPEC § 163) : voisins ARP / NDP lus sur les machines non
+	// exclues (Réglages › IPAM) ; même règle : posé ici seulement.
 	delete(fusion, "ipam")
-	if ipam.Actif(ctx, db) {
+	delete(fusion, "ipam_voisins")
+	regIpam, errIpam := ipam.Lire(ctx, db)
+	if errIpam == nil && regIpam.Actif {
 		fusion["ipam"] = json.RawMessage("true")
+	}
+	if errIpam == nil && regIpam.VoisinsPour(nom) {
+		fusion["ipam_voisins"] = json.RawMessage("true")
 	}
 	// Collecteur (SPEC § 23.13) : la liste de ses équipements est posée par
 	// le serveur (rattachements de l'interface), jamais saisie à la main.
 	if typeMachine == "collecteur" {
 		if fusion["collecteur"], err = configCollecteur(ctx, db, machine, fusion["collecteur"]); err != nil {
 			return nil, "", err
+		}
+		if errIpam == nil {
+			if fusion["collecteur"], err = avecPingIPAM(ctx, db, fusion["collecteur"], site, regIpam); err != nil {
+				return nil, "", err
+			}
 		}
 	}
 	if doc, err = json.Marshal(fusion); err != nil {
@@ -224,6 +236,18 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 		if m.Type == "collecteur" && !ACapacite(capacitesDe(r), config.CapaciteNetFlow) {
 			if doc, etag, err = retirerCleCollecteur(doc, etag, "netflow"); err != nil {
 				return nil, "", err
+			}
+		}
+		// Même règle pour Leazone et le scan ping de l'IPAM (SPEC § 163).
+		if m.Type == "collecteur" {
+			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing} {
+				// Ici, la capacité porte le nom de la clé.
+				if ACapacite(capacitesDe(r), cle) {
+					continue
+				}
+				if doc, etag, err = retirerCleCollecteur(doc, etag, cle); err != nil {
+					return nil, "", err
+				}
 			}
 		}
 		// Collecteur : mots de passe SNMP déchiffrés pour lui seul, à

@@ -193,7 +193,10 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RemoveIPC=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK : lecture des voisins IPv6 (NDP) pour l'IPAM (SPEC § 163).
+# Sans droit CAP_NET_ADMIN (CapabilityBoundingSet vide), netlink ne sert
+# qu'à lire : aucune route, adresse ni règle ne peut être changée.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 # Ports d'écoute (revue du 28/11, B15) : le collecteur écoute en TCP
 # (syslog TLS) sur le port réglé dans l'interface, de 1024 à 65535 (même
 # borne que la vérification de la configuration), et en UDP sur le seul

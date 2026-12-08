@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package leazone
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/metrics"
+)
+
+const jeton = "lz_abcdefgh_jetondetest0123456789" // #nosec G101 -- faux jeton de test
+
+// Réponses au format de l'API de Leazone (schémas Scope et Lease).
+const (
+	etendues = `{"items":[
+{"id":"s1","name":"20 - Invités","vlanId":20,"network":"192.168.20.0/24","rangeStart":"192.168.20.100","rangeEnd":"192.168.20.199",
+ "exclusions":[{"start":"192.168.20.150","end":"192.168.20.155"}],"usage":{"size":94,"used":3}},
+{"id":"s2","name":"LAN","vlanId":null,"network":"192.168.1.7/24","rangeStart":"192.168.1.100","rangeEnd":"pas une IP"},
+{"id":"s3","name":"cassée","network":"n'importe quoi"}]}`
+	baux = `{"items":[
+{"scopeId":"s1","scopeName":"20 - Invités","vlanId":20,"ip":"192.168.20.101","mac":"AA:BB:CC:00:11:22","hostname":"telephone-de-paul","state":"bound","reserved":false},
+{"scopeId":"s1","vlanId":20,"ip":"192.168.20.102","mac":"aa-bb-cc-00-11-33","hostname":"","state":"offered","reserved":false},
+{"scopeId":"s2","vlanId":null,"ip":"192.168.1.10","mac":"aa:bb:cc:00:11:44","hostname":"imprimante\u0007 du bureau avec un nom vraiment beaucoup trop long pour une étiquette","state":"offered","reserved":true},
+{"scopeId":"s2","ip":"192.168.1.11","mac":"00:00:00:00:00:00","state":"bound"},
+{"scopeId":"s2","ip":"pas une IP","mac":"aa:bb:cc:00:11:55","state":"bound"},
+{"scopeId":"s2","ip":"192.168.1.12","mac":"aa:bb:cc:00:11:66","state":"expired","reserved":false},
+{"scopeId":"s2","ip":"192.168.1.10","mac":"aa:bb:cc:00:11:77","state":"bound"}]}`
+)
+
+// TestMain : le faux Leazone écoute sur la boucle locale, refusée en vrai :
+// contrôle LAN retiré, sauf dans TestHorsLAN.
+func TestMain(m *testing.M) {
+	controleLAN = nil
+	os.Exit(m.Run())
+}
+
+// faux : faux serveur Leazone (TLS, certificat fait maison). Il refuse un
+// autre jeton et toute méthode autre que GET.
+func faux(t testing.TB, scopes, leases string) *httptest.Server {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer "+jeton {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.URL.Path {
+		case "/api/v1/dhcp/scopes":
+			_, _ = w.Write([]byte(scopes))
+		case "/api/v1/dhcp/leases":
+			_, _ = w.Write([]byte(leases))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func empreinte(srv *httptest.Server) string {
+	h := sha256.Sum256(srv.Certificate().Raw)
+	return hex.EncodeToString(h[:])
+}
+
+func points(b *metrics.Batch) map[string]float64 {
+	out := map[string]float64{}
+	for _, s := range b.Samples[:b.Len()] {
+		k := s.Name
+		for _, l := range s.Labels[:s.N] {
+			k += "|" + l.Name + "=" + l.Value
+		}
+		out[k] = s.Value
+	}
+	return out
+}
+
+func TestReleveLeazone(t *testing.T) {
+	srv := faux(t, etendues, baux)
+	cfg := config.Leazone{Machine: "dhcpdns01", Adresse: srv.URL, Jeton: jeton, Empreinte: empreinte(srv)}
+	b := metrics.NewBatch(16, nil)
+	b.Reset(0)
+	if err := Releve(context.Background(), cfg, b); err != nil {
+		t.Fatal(err)
+	}
+	p := points(b)
+	attendus := []string{
+		"mirador_dhcp_etendue_info|reseau=192.168.20.0/24|nom=20 - Invités|vlan=20|debut=192.168.20.100|fin=192.168.20.199",
+		// Préfixe ramené au réseau, VLAN null, fin illisible : vide.
+		"mirador_dhcp_etendue_info|reseau=192.168.1.0/24|nom=LAN|vlan=|debut=192.168.1.100|fin=",
+		// MAC en minuscules.
+		"mirador_dhcp_bail_info|adresse=192.168.20.101|mac=aa:bb:cc:00:11:22|nom=telephone-de-paul|etendue=192.168.20.0/24|vlan=20|reserve=false",
+		// Réservation (offert mais réservé) : gardée ; nom nettoyé, coupé à 64.
+		"mirador_dhcp_bail_info|adresse=192.168.1.10|mac=aa:bb:cc:00:11:44|nom=imprimante du bureau avec un nom vraiment beaucoup trop long pou|etendue=192.168.1.0/24|vlan=|reserve=true",
+	}
+	for _, a := range attendus {
+		if p[a] != 1 {
+			t.Errorf("absent : %s", a)
+		}
+	}
+	// Écartés : offert non réservé, expiré, MAC nulle, IP illisible, réseau
+	// illisible, second bail de la même adresse.
+	if len(p) != len(attendus) {
+		t.Errorf("%d séries (attendu %d) : %v", len(p), len(attendus), p)
+	}
+}
+
+// Liste nue (sans « items ») acceptée aussi.
+func TestListeNue(t *testing.T) {
+	srv := faux(t, `[{"id":"s1","name":"x","network":"10.0.0.0/24"}]`, `[]`)
+	b := metrics.NewBatch(4, nil)
+	b.Reset(0)
+	if err := Releve(context.Background(), config.Leazone{Adresse: srv.URL, Jeton: jeton, Empreinte: empreinte(srv)}, b); err != nil {
+		t.Fatal(err)
+	}
+	if b.Len() != 1 {
+		t.Fatalf("%d séries", b.Len())
+	}
+}
+
+// Erreurs : jamais le jeton dedans ; certificat différent de l'empreinte,
+// jeton refusé, redirection non suivie, réponse trop grande, illisible.
+func TestErreursSansJeton(t *testing.T) {
+	ctx := context.Background()
+	srv := faux(t, etendues, baux)
+	redir := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, srv.URL+r.URL.Path, http.StatusFound)
+	}))
+	defer redir.Close()
+	enorme := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"items":[`))
+		ligne := []byte(`{"id":"s","name":"` + strings.Repeat("x", 1000) + `","network":"10.0.0.0/24"},`)
+		for range tailleMaxReponse/len(ligne) + 10 {
+			_, _ = w.Write(ligne)
+		}
+		_, _ = w.Write([]byte(`{}]}`))
+	}))
+	defer enorme.Close()
+	illisible := faux(t, `{"items":{"pas":"une liste"}}`, baux)
+	for nom, cas := range map[string]struct {
+		cfg     config.Leazone
+		attendu string
+	}{
+		"empreinte":  {config.Leazone{Adresse: srv.URL, Jeton: jeton, Empreinte: strings.Repeat("ab", 32)}, "empreinte épinglée"},
+		"sans CA":    {config.Leazone{Adresse: srv.URL, Jeton: jeton}, "certificate"},
+		"jeton":      {config.Leazone{Adresse: srv.URL, Jeton: "lz_autre_jetonrefuse0123456789", Empreinte: empreinte(srv)}, "jeton refusé"},
+		"redirigé":   {config.Leazone{Adresse: redir.URL, Jeton: jeton, Empreinte: empreinte(redir)}, "HTTP 302"},
+		"trop grand": {config.Leazone{Adresse: enorme.URL, Jeton: jeton, Empreinte: empreinte(enorme)}, "trop grande"},
+		"illisible":  {config.Leazone{Adresse: illisible.URL, Jeton: jeton, Empreinte: empreinte(illisible)}, "illisible"},
+		"chiffré":    {config.Leazone{Adresse: srv.URL, Jeton: config.PrefixeSecretChiffre + "jetondetest", Empreinte: empreinte(srv)}, "non déchiffré"},
+	} {
+		b := metrics.NewBatch(4, nil)
+		b.Reset(0)
+		err := Releve(ctx, cas.cfg, b)
+		if err == nil || !strings.Contains(err.Error(), cas.attendu) {
+			t.Errorf("%s : %v", nom, err)
+			continue
+		}
+		if strings.Contains(err.Error(), "jetondetest") || strings.Contains(err.Error(), "jetonrefuse") {
+			t.Errorf("%s : jeton dans l'erreur : %v", nom, err)
+		}
+		if b.Len() != 0 {
+			t.Errorf("%s : %d séries malgré l'erreur", nom, b.Len())
+		}
+	}
+}
+
+// L'adresse réellement jointe doit être du LAN, même donnée par un nom
+// (ici « localhost », la boucle locale).
+func TestHorsLAN(t *testing.T) {
+	controleLAN = config.ControleLAN
+	defer func() { controleLAN = nil }()
+	srv := faux(t, etendues, baux)
+	adresse := strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
+	b := metrics.NewBatch(4, nil)
+	err := Releve(context.Background(), config.Leazone{Adresse: adresse, Jeton: jeton, Empreinte: empreinte(srv)}, b)
+	if err == nil || !strings.Contains(err.Error(), "hors du LAN refusée") {
+		t.Fatalf("boucle locale acceptée : %v", err)
+	}
+}
+
+// Tourner : un lot par relevé, instance = équipement, job="leazone", up.
+func TestTourner(t *testing.T) {
+	srv := faux(t, etendues, baux)
+	ctx, fin := context.WithCancel(context.Background())
+	var lots []*metrics.Batch
+	Tourner(ctx, config.Leazone{Machine: "dhcpdns01", Adresse: srv.URL, Jeton: jeton, Empreinte: empreinte(srv)}, func(b *metrics.Batch) {
+		lots = append(lots, b)
+		fin()
+	}, nil)
+	if len(lots) != 1 {
+		t.Fatalf("%d lots", len(lots))
+	}
+	b := lots[0]
+	if fmt.Sprint(b.Common) != "[{instance dhcpdns01} {job leazone}]" || points(b)["up"] != 1 || b.Len() != 5 {
+		t.Errorf("lot : %v %v", b.Common, points(b))
+	}
+}
+
+// Coût : analyse de 500 baux et 30 étendues (réponses déjà reçues).
+func BenchmarkAnalyse(b *testing.B) {
+	var e, l []map[string]any
+	for i := range 30 {
+		e = append(e, map[string]any{"id": fmt.Sprint("s", i), "name": fmt.Sprint("Étendue ", i), "vlanId": i + 1,
+			"network": fmt.Sprintf("10.0.%d.0/24", i), "rangeStart": fmt.Sprintf("10.0.%d.100", i), "rangeEnd": fmt.Sprintf("10.0.%d.250", i),
+			"exclusions": []any{}, "usage": map[string]any{"size": 150, "used": 17}})
+	}
+	for i := range 500 {
+		l = append(l, map[string]any{"scopeId": fmt.Sprint("s", i%30), "scopeName": "x", "vlanId": i%30 + 1,
+			"ip": fmt.Sprintf("10.0.%d.%d", i%30, 100+i/30), "mac": fmt.Sprintf("AA:BB:CC:00:%02X:%02X", i/256, i%256),
+			"clientId": "01aabbcc", "hostname": fmt.Sprint("poste-", i), "state": "bound", "starts": "2026-12-08T10:00:00Z",
+			"ends": "2026-12-09T10:00:00Z", "circuitId": "", "remoteId": "", "giaddr": "", "reserved": i%10 == 0, "dnsName": nil})
+	}
+	be, _ := json.Marshal(map[string]any{"items": e})
+	bl, _ := json.Marshal(map[string]any{"items": l})
+	lot := metrics.NewBatch(600, nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		var et []Etendue
+		var ba []Bail
+		if err := lireListe(json.NewDecoder(strings.NewReader(string(be))), func(x Etendue) { et = append(et, x) }); err != nil {
+			b.Fatal(err)
+		}
+		if err := lireListe(json.NewDecoder(strings.NewReader(string(bl))), func(x Bail) { ba = append(ba, x) }); err != nil {
+			b.Fatal(err)
+		}
+		lot.Reset(0)
+		Ajouter(lot, et, ba)
+		if lot.Len() != 530 {
+			b.Fatalf("%d séries", lot.Len())
+		}
+	}
+}
