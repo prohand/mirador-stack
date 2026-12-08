@@ -38,7 +38,7 @@ func TestAnglaisNotifications(t *testing.T) {
 	// Modèles des messages : interface en anglais ; aperçu et point de
 	// départ dans la langue des messages (français par défaut, puis anglais).
 	_, page, _ = b.get(cl, "/settings/notifications/templates")
-	for _, attendu := range []string{"<h1>Message templates</h1>", "Template &#34;Alert&#34;", "Preview (sample alerts)", "depuis"} {
+	for _, attendu := range []string{"<h1>Message templates</h1>", "Template \"Alert\"", "Preview (sample alerts)", "depuis"} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("Modèles : %q absent", attendu)
 		}

@@ -88,7 +88,7 @@ func TestMajServeur(t *testing.T) {
 	}
 	_, corps, _ = b.get(c, "/settings/server")
 	for _, attendu := range []string{"Dernière mise à jour en échec", "0.5.0 → 99.1.0", "signature vérifiée", "retour à 0.5.0 fait",
-		"<code>/opt/mirador</code>", "<code>0123456789abcdef</code>", "1 point(s) à corriger", "volume de l&#39;état absent"} {
+		"<code>/opt/mirador</code>", "<code>0123456789abcdef</code>", "1 point(s) à corriger", "volume de l'état absent"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("état : %q absent", attendu)
 		}
