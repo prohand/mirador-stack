@@ -1,14 +1,14 @@
 {{define "contenu"}}
-<h1>Export / import</h1>
+<h1>{{t "Export / import"}}</h1>
 {{template "onglets-reglages" (onglet $ "export")}}
-<section class="carte"><h2>Exporter toute la configuration (YAML)</h2>
-<p><a class="bouton secondaire" href="/settings/export.yaml">Exporter sans les secrets</a></p>
-{{if .Admin}}<form method="post" action="/settings/export.yaml" class="ligne">{{template "csrf" .CSRF}}{{template "code2fa"}}<button class="secondaire">Exporter avec les secrets chiffrés</button></form>
-<small class="aide">Secrets lisibles seulement avec la même clé des secrets. Code 2FA demandé (ou mode administration).</small>{{end}}</section>
-{{if .Admin}}<section class="carte"><h2>Importer</h2>
+<section class="carte"><h2>{{t "Exporter toute la configuration (YAML)"}}</h2>
+<p><a class="bouton secondaire" href="/settings/export.yaml">{{t "Exporter sans les secrets"}}</a></p>
+{{if .Admin}}<form method="post" action="/settings/export.yaml" class="ligne">{{template "csrf" .CSRF}}{{template "code2fa"}}<button class="secondaire">{{t "Exporter avec les secrets chiffrés"}}</button></form>
+<small class="aide">{{t "Secrets lisibles seulement avec la même clé des secrets. Code 2FA demandé (ou mode administration)."}}</small>{{end}}</section>
+{{if .Admin}}<section class="carte"><h2>{{t "Importer"}}</h2>
 <form method="post" action="/settings/import" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
-<label>Fichier exporté <input type="file" name="fichier" accept=".yaml,.yml" required></label>
-<fieldset><legend>Parties à appliquer</legend><div class="ligne">{{range $x := (liste "regles" "notifications" "conservation" "securite" "sauvegarde" "agents" "machines" "sourdine" "interface")}}<label class="case"><input type="checkbox" name="parties" value="{{$x}}"> {{partieExport $x}}</label>{{end}}</div></fieldset>
-<small>« *** » = secret actuel gardé. Inhibitions, dépendances et maintenances sont ajoutées, pas remplacées.</small>
-<label class="code toujours">Code 2FA <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="Code 2FA à usage unique (TOTP)" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123456"></label><small class="aide">Code obligatoire si la partie « Sécurité » est cochée ; sinon le mode administration suffit.</small><button data-confirmer="Appliquer ces parties de la configuration ?">Importer</button></form></section>{{end}}
+<label>{{t "Fichier exporté"}} <input type="file" name="fichier" accept=".yaml,.yml" required></label>
+<fieldset><legend>{{t "Parties à appliquer"}}</legend><div class="ligne">{{range $x := (liste "regles" "notifications" "conservation" "securite" "sauvegarde" "agents" "machines" "sourdine" "interface")}}<label class="case"><input type="checkbox" name="parties" value="{{$x}}"> {{t (partieExport $x)}}</label>{{end}}</div></fieldset>
+<small>{{t "« *** » = secret actuel gardé. Inhibitions, dépendances et maintenances sont ajoutées, pas remplacées."}}</small>
+<label class="code toujours">{{t "Code 2FA"}} <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123456"></label><small class="aide">{{t "Code obligatoire si la partie « Sécurité » est cochée ; sinon le mode administration suffit."}}</small><button data-confirmer="{{t "Appliquer ces parties de la configuration ?"}}">{{t "Importer"}}</button></form></section>{{end}}
 {{end}}

@@ -167,7 +167,7 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	defer finir()
 	u, err := auth.LireUtilisateur(r.Context(), c.db, nom)
 	if err != nil && !errors.Is(err, auth.ErrUtilisateurInconnu) {
-		http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 		return
 	}
 	empreinte := u.MotDePasse
@@ -227,7 +227,7 @@ func (c *Console) sessionEtape(w http.ResponseWriter, r *http.Request, etape str
 	}
 	// Formulaires des étapes : jeton CSRF de la session partielle.
 	if r.Method == http.MethodPost && subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(s.CSRF)) != 1 {
-		http.Error(w, "jeton de formulaire invalide : recommencer", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "jeton de formulaire invalide : recommencer"), http.StatusForbidden)
 		return nil
 	}
 	return s
@@ -332,7 +332,7 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 	if secours := r.PostFormValue("secours"); secours != "" {
 		bon, err := auth.UtiliserCodeSecours(r.Context(), c.db, u, secours, ip, t)
 		if err != nil {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 		if !bon {
@@ -349,13 +349,13 @@ func (c *Console) postCode(w http.ResponseWriter, r *http.Request) {
 	secret, err := c.dechiffrerTOTP(u.TOTP)
 	if err != nil {
 		c.journal.Error("console : secret 2FA illisible (clé des secrets changée ?)", "utilisateur", u.Nom)
-		http.Error(w, "2FA illisible : voir le journal du serveur", http.StatusInternalServerError)
+		http.Error(w, i18n.T(langueRequete(r), "2FA illisible : voir le journal du serveur"), http.StatusInternalServerError)
 		return
 	}
 	pas, bon := auth.VerifierTOTP(secret, r.PostFormValue("code"), t, u.TOTPDernier)
 	if bon {
 		if bon, err = auth.NoterPasTOTP(r.Context(), c.db, u.ID, pas, t); err != nil {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 	}
@@ -402,7 +402,7 @@ func (c *Console) postPasskey(w http.ResponseWriter, r *http.Request) {
 	}()
 	if err != nil {
 		if !errors.Is(err, auth.ErrPasskey) {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 		c.journal.Warn("console : passkey refusée", "ip", ip, "utilisateur", u.Nom, "detail", err.Error())
@@ -468,7 +468,7 @@ func (d *defisConnexion) nouveau(adresse string, t time.Time) (string, error) {
 		delete(d.tout, vieux)
 	}
 	if len(d.tout) >= defisConnexionMax {
-		return "", errors.New("trop de demandes en cours")
+		return "", errors.New("trop de demandes en cours") // i18n:non
 	}
 	d.tout[defi] = defiConnexion{le: t, adresse: adresse}
 	return defi, nil
@@ -491,12 +491,12 @@ func (c *Console) postDefiPasskey(w http.ResponseWriter, r *http.Request) {
 	ip := web.AdresseClient(r).String()
 	domaine := c.passkeySeule(r)
 	if domaine == "" || c.verrous.BloqueAdresse(ip, t) {
-		http.Error(w, "connexion par passkey indisponible", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "connexion par passkey indisponible"), http.StatusForbidden)
 		return
 	}
 	defi, err := c.defis.nouveau(ip, t)
 	if err != nil {
-		http.Error(w, "trop de demandes : réessayer dans un instant", http.StatusTooManyRequests)
+		http.Error(w, i18n.T(langueRequete(r), "trop de demandes : réessayer dans un instant"), http.StatusTooManyRequests)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -538,7 +538,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 	p, err := auth.PasskeyParIdentifiant(r.Context(), c.db, r.PostFormValue("identifiant"))
 	if err != nil {
 		if !errors.Is(err, auth.ErrPasskey) {
-			http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+			http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 			return
 		}
 		refuser(http.StatusUnauthorized, "", "passkey inconnue")
@@ -568,7 +568,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := auth.NoterPasskeyUtilisee(r.Context(), c.db, p.ID, compteur, t); err != nil {
-		http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(langueRequete(r), "base indisponible"), http.StatusServiceUnavailable)
 		return
 	}
 	// Nouvelle session : une ancienne session du navigateur n'est jamais reprise.
@@ -654,7 +654,7 @@ func (c *Console) pageCreer2FA(w http.ResponseWriter, r *http.Request) {
 	if secret == "" {
 		var err error
 		if secret, err = auth.NouveauSecretTOTP(); err != nil {
-			http.Error(w, "aléa indisponible", http.StatusInternalServerError)
+			http.Error(w, i18n.T(langueRequete(r), "aléa indisponible"), http.StatusInternalServerError)
 			return
 		}
 		c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.SecretPropose = secret })
@@ -715,11 +715,11 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 	}
 	chiffre, err := secrets.Chiffrer(c.opt.Cle, usageTOTP, s.SecretPropose)
 	if err != nil {
-		http.Error(w, "chiffrement impossible", http.StatusInternalServerError)
+		http.Error(w, i18n.T(langueRequete(r), "chiffrement impossible"), http.StatusInternalServerError)
 		return
 	}
 	if err := auth.DefinirTOTP(r.Context(), c.db, s.Nom, chiffre, pas, "web:"+s.Nom, ip, t); err != nil {
-		http.Error(w, "enregistrement impossible", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T(langueRequete(r), "enregistrement impossible"), http.StatusServiceUnavailable)
 		return
 	}
 	c.fermerSessionsCompte(r.Context(), s.UtilisateurID, s.Empreinte)
@@ -730,7 +730,7 @@ func (c *Console) postDeconnexion(w http.ResponseWriter, r *http.Request) {
 	if ck, _ := r.Cookie(auth.NomCookie); ck != nil {
 		if s := c.sessions.Lire(ck.Value); s != nil {
 			if subtle.ConstantTimeCompare([]byte(r.PostFormValue("csrf")), []byte(s.CSRF)) != 1 {
-				http.Error(w, "jeton de formulaire invalide", http.StatusForbidden)
+				http.Error(w, i18n.T(langueRequete(r), "jeton de formulaire invalide"), http.StatusForbidden)
 				return
 			}
 			c.sessions.Supprimer(s.Empreinte)

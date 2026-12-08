@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Portées lisibles (SPEC § 75) : « machine:2 » est l'identifiant gardé en
@@ -37,18 +39,24 @@ func (c *Console) nomsMachinesParID(ctx context.Context) map[string]string {
 	return noms
 }
 
-// porteeLisible : titre d'une portée de configuration.
+// porteeLisible : titre d'une portée de configuration (en français).
 func porteeLisible(p string, noms map[string]string) string {
+	return porteeLisibleL(i18n.FR, p, noms)
+}
+
+// porteeLisibleL : comme porteeLisible, dans la langue l (les noms de
+// groupe et de machine restent tels quels).
+func porteeLisibleL(l i18n.Langue, p string, noms map[string]string) string {
 	switch {
 	case p == "defaut" || p == "":
-		return "Par défaut"
+		return i18n.T(l, "Par défaut")
 	case strings.HasPrefix(p, "groupe:"):
-		return "Groupe " + strings.TrimPrefix(p, "groupe:")
+		return i18n.Tf(l, "Groupe %s", strings.TrimPrefix(p, "groupe:"))
 	case strings.HasPrefix(p, "machine:"):
 		if n, ok := noms[p]; ok {
-			return "Machine " + n
+			return i18n.Tf(l, "Machine %s", n)
 		}
-		return "Machine n° " + strings.TrimPrefix(p, "machine:")
+		return i18n.Tf(l, "Machine n° %s", strings.TrimPrefix(p, "machine:"))
 	}
 	return p
 }

@@ -69,7 +69,7 @@ func TestAbonnementPushDepuisLeCompte(t *testing.T) {
 	if brut, err := base64.RawURLEncoding.DecodeString(cle); err != nil || len(brut) != 65 {
 		t.Fatalf("clé publique des notifications : %q", cle)
 	}
-	if !strings.Contains(corps, "Le canal « Application » n'est pas actif") || !strings.Contains(corps, `data-nb-alertes="0"`) {
+	if !strings.Contains(corps, "Le canal « Application » n&#39;est pas actif") || !strings.Contains(corps, `data-nb-alertes="0"`) {
 		t.Error("avertissement « canal non actif » ou attribut data-nb-alertes absent")
 	}
 	appareil, _ := ecdh.P256().GenerateKey(rand.Reader)

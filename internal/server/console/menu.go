@@ -5,6 +5,7 @@ package console
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -245,7 +246,7 @@ func verifierMenu(d demandeMenu) (prefMode, error) {
 			return m, errors.New("entrée de menu inconnue")
 		}
 		if e.Fixe {
-			return m, errors.New(e.Libelle + " ne peut pas être masqué")
+			return m, fmt.Errorf("%s ne peut pas être masqué", e.Libelle)
 		}
 		m.Caches = append(m.Caches, c)
 	}
@@ -269,7 +270,7 @@ func verifierMenu(d demandeMenu) (prefMode, error) {
 func (c *Console) postMenu(q *req) {
 	var d demandeMenu
 	if err := json.NewDecoder(io.LimitReader(q.r.Body, 8192)).Decode(&d); err != nil || (d.Mode != "ordi" && d.Mode != "tel") {
-		http.Error(q.w, "demande illisible", http.StatusBadRequest)
+		http.Error(q.w, q.T("demande illisible"), http.StatusBadRequest)
 		return
 	}
 	pref := lirePrefMenu(q.u.Menu)
@@ -277,7 +278,7 @@ func (c *Console) postMenu(q *req) {
 	if !d.Defaut {
 		var err error
 		if m, err = verifierMenu(d); err != nil {
-			http.Error(q.w, err.Error(), http.StatusBadRequest)
+			http.Error(q.w, q.T(err.Error()), http.StatusBadRequest)
 			return
 		}
 	}
@@ -292,7 +293,7 @@ func (c *Console) postMenu(q *req) {
 		texte = ""
 	}
 	if err := auth.DefinirMenu(q.r.Context(), c.db, q.u.ID, texte); err != nil {
-		http.Error(q.w, err.Error(), http.StatusBadRequest)
+		http.Error(q.w, q.T(err.Error()), http.StatusBadRequest)
 		return
 	}
 	c.oublierComptes()

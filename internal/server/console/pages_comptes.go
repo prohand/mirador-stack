@@ -5,6 +5,7 @@ package console
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"html/template"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/flotte"
@@ -447,14 +448,14 @@ func (c *Console) postSSHConnues(q *req) {
 				ou = "toutes les machines"
 			}
 			_ = Auditer(ctx, c.db, q.qui(), "ssh_adresse_connue", p.String()+" ("+ou+")", "", "", q.ip.String(), q.t)
-			ok = p.String() + " ajoutée (" + ou + ")"
+			ok = fmt.Sprintf("%s ajoutée (%s)", p.String(), ou)
 		}
 	case "retirer":
 		id, _ := strconv.ParseInt(q.r.PostFormValue("id"), 10, 64)
 		var quoi string
 		if quoi, err = flotte.RetirerSSHConnue(ctx, c.db, id); err == nil {
 			_ = Auditer(ctx, c.db, q.qui(), "ssh_adresse_retiree", quoi, "", "", q.ip.String(), q.t)
-			ok = quoi + " retirée : une connexion depuis elle alertera de nouveau"
+			ok = fmt.Sprintf("%s retirée : une connexion depuis elle alertera de nouveau", quoi)
 		}
 	default:
 		err = errors.New("action inconnue")
@@ -503,7 +504,7 @@ func (c *Console) postSecurite(q *req) {
 			return err
 		}
 		if !s.AdresseAutorisee(q.ip) {
-			return errors.New("votre adresse actuelle (" + q.ip.String() + ") n'est pas dans la liste : refusé")
+			return fmt.Errorf("votre adresse actuelle (%s) n'est pas dans la liste : refusé", q.ip.String())
 		}
 		id, err := EcrireSecurite(q.r.Context(), c.db, s, q.qui(), q.ip.String(), q.t)
 		if err != nil {
@@ -524,7 +525,7 @@ func (c *Console) postSecurite(q *req) {
 }
 
 // errRedirige : la réponse est déjà faite.
-var errRedirige = errors.New("redirigé")
+var errRedirige = errors.New("redirigé") // i18n:non
 
 // postConfirmer : confirmation d'un changement « à confirmer ». Le fait
 // même que cette requête arrive prouve que la nouvelle configuration laisse
@@ -574,7 +575,7 @@ func (c *Console) postFermerSession(q *req) {
 		}
 		n = len(fermees)
 		_ = Auditer(q.r.Context(), c.db, q.qui(), "sessions_fermees", "", "", strconv.Itoa(n)+" session(s)", q.ip.String(), q.t)
-		c.retour(q, "/security#sessions", nil, accorderTexte(strconv.Itoa(n)+" session(s) fermée(s)"))
+		c.retour(q, "/security#sessions", nil, fmt.Sprintf("%d session(s) fermée(s)", n))
 		return
 	}
 	trouvee := false
