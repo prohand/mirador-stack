@@ -9960,7 +9960,7 @@ machine supprimée et pour l'ancien nom d'une machine renommée.
   défaut, puis la fermeture après mise à jour), `TestMachinesIllisiblesRienFerme`,
   `TestMachinesSansInstanceGardee`, `TestNomsMachinesPourLesAlertes`.
 
-## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto ; objectif jugé sur 1 h (08/12, retour de l'utilisateur) **[Fait, à valider]**
 
 Constat : carte « Temps de calcul » à 6,3 % (6,0 % hors interface,
 objectif 5 %), dont 2,7 % pour le ramasse-miettes.
@@ -9990,3 +9990,17 @@ lu par `graphes.js`.
 - Menaces : rien de nouveau (affichage seul).
 - Test : `TestExplorer` (attribut présent) ; rendu vérifié dans un
   navigateur (courbe de 4 % : axe de 0 à ~5 %).
+
+Fait aussi (réponse de l'utilisateur : « le mieux ») : **objectif de la
+carte jugé sur 1 h**. Le chiffre affiché et les parties restent ceux des
+15 dernières minutes ; l'état « à regarder » se juge sur la moyenne d'une
+heure, toujours hors interface. Une pointe de 15 min à 7 % dans une heure
+à 4 % donne 4,75 % : la carte reste « ok » ; une hausse qui dure une heure
+la fait passer en « à regarder ». Moins d'une heure de données (juste
+après un démarrage) : les 15 min servent. Texte : « au-dessus de
+l'objectif de 5 % d'un cœur sur 1 h, hors interface (x %) ».
+- Coût : deux requêtes instantanées de plus à l'ouverture de la page
+  Santé (une série chacune).
+- Menaces : rien de nouveau (affichage seul).
+- Test : `TestSanteTempsDeCalculSurUneHeure` (pointe de 15 min : « ok »,
+  chiffre 7,0 % affiché ; hausse depuis 2 h : « à regarder »).

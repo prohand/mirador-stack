@@ -898,7 +898,7 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	}
 	pct := func(v float64) string { return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + " %" }
 	l := ligneSante{Etat: "ok", Icone: "cpu", Nom: "Temps de calcul",
-		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 %, hors interface)"}
+		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 % sur 1 h, hors interface)"}
 	l.Chiffres = append(l.Chiffres, chiffreSante{pct(total), "au total"})
 	type part struct {
 		nom string
@@ -920,8 +920,18 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	// carte couvre 15 min, et regarder la page fait monter ce chiffre ;
 	// naviguer est un usage normal, pas un travail de fond. Le total reste
 	// affiché tel quel.
-	if hors := max(0, total-interfaceV); hors >= objectifCPU {
-		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur hors interface ("+pct(hors)+")"
+	// Jugé sur 1 h (SPEC § 157) : en régime le serveur est à ~4 %, avec
+	// des pointes de 15 min à 5-6 % (rattrapage, gros calcul) qui faisaient
+	// passer la carte en « à regarder » pour rien. Sur 1 h, une pointe
+	// isolée ne suffit plus ; une hausse qui dure, si. Moins d'une heure de
+	// données (démarrage) : les 15 min servent.
+	hors := max(0, total-interfaceV)
+	if t1, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_secondes_total{job="mirador"}[1h])`, t); ok {
+		i1, _ := c.une(ctx, `100 * rate(mirador_serveur_temps_secondes_total{job="mirador", partie="interface"}[1h])`, t)
+		hors = max(0, t1-i1)
+	}
+	if hors >= objectifCPU {
+		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur sur 1 h, hors interface ("+pct(hors)+")"
 	}
 	if v, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_gc_secondes_total{job="mirador"}[15m])`, t); ok {
 		parts = append(parts, part{"ramasse-miettes", v})
