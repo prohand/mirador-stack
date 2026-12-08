@@ -186,7 +186,7 @@ func TestPrefixesPing(t *testing.T) {
 		t.Errorf("valides : %v %v", ps, err)
 	}
 	for _, faux := range [][]string{{"192.168.10.1/24"}, {"10.0.0.0/8"}, {"2001:db8::/64"}, {"pas un réseau"},
-		{"10.0.0.0/20", "10.1.0.0/20"}} { // 2 × 4 094 > 4 096
+		{"10.0.0.0/16"}, {"10.0.0.0/20", "10.1.0.0/20"}} { // /16 : trop grand ; 2 × 4 094 > 4 096
 		if _, err := PrefixesPing(faux); err == nil {
 			t.Errorf("accepté : %v", faux)
 		}
