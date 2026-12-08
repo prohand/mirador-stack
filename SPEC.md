@@ -9960,7 +9960,7 @@ machine supprimée et pour l'ancien nom d'une machine renommée.
   défaut, puis la fermeture après mise à jour), `TestMachinesIllisiblesRienFerme`,
   `TestMachinesSansInstanceGardee`, `TestNomsMachinesPourLesAlertes`.
 
-## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto ; objectif jugé sur 1 h (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto ; objectif jugé sur 1 h (08/12, retour de l'utilisateur) **[Validé le 08/12]**
 
 Constat : carte « Temps de calcul » à 6,3 % (6,0 % hors interface,
 objectif 5 %), dont 2,7 % pour le ramasse-miettes.

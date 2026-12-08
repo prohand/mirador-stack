@@ -2506,12 +2506,9 @@ sommaire de la page).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
-**Validé le 08/12** : SPEC § 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
+**Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
-- SPEC § 157 : Explorer, une courbe en % a une échelle automatique
-  (plus de 0 à 100 % fixe) ; carte « Temps de calcul » jugée sur 1 h (une
-  pointe de 15 min ne la passe plus en « à regarder »).
 - SPEC § 154 : « (IPv4) » / « (IPv6) » après la dernière adresse vue
   (fiche machine).
 - SPEC § 156 : machine supprimée ou renommée : ses alertes (ex. AgentMuet
