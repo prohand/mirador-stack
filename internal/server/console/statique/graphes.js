@@ -7,6 +7,13 @@
 // T : texte traduit quand l'interface est en anglais (SPEC § 159) ; le
 // français sert de clé (i18n-en.js, chargé avant ce script).
 var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
+// mettre : les valeurs à la place des %s / %d d'un texte traduit, dans
+// l'ordre (même fonction que dans mirador.js ; un « $ » d'un titre de
+// panneau reste tel quel, ce que replace("%s", …) ne garantit pas).
+var mettre = function (t) {
+  var v = arguments, i = 1;
+  return t.replace(/%[sd]/g, function () { return String(v[i++]); });
+};
 
 (function () {
   var cleComparer = "mirador-comparer";
@@ -16,30 +23,36 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
   var palette = ["#1f6feb", "#e16f24", "#1a7f37", "#cf222e", "#8250df", "#9a6700", "#0598bc", "#bf3989",
     "#57606a", "#2da44e", "#d4a72c", "#a475f9"];
 
-  function echelle(v, base, suffixes, dec) {
+  // Interface en anglais (SPEC § 159) : point décimal, unités anglaises
+  // (Kio → KiB, j → d), dates en anglais.
+  var EN = document.documentElement.lang === "en";
+  // dec : nombre écrit avec la virgule décimale (le point en anglais).
+  function dec(t) { return EN ? t : t.replace(".", ","); }
+  var JOUR = EN ? " d" : " j";
+  function echelle(v, base, suffixes, n) {
     var i = 0, s = v < 0 ? -1 : 1;
     v = Math.abs(v);
     while (v >= base && i < suffixes.length - 1) { v /= base; i++; }
-    return (s * v).toFixed(dec).replace(".", ",") + (suffixes[i] ? " " + suffixes[i] : "");
+    return dec((s * v).toFixed(n)) + (suffixes[i] ? " " + suffixes[i] : "");
   }
   // Mêmes unités que le serveur (tableaux.go, formater).
   function formater(v, u) {
     if (v === null || v === undefined || isNaN(v)) { return "—"; }
     switch (u) {
-      case "percent": return v.toFixed(1).replace(".", ",") + " %";
-      case "percentunit": return (v * 100).toFixed(1).replace(".", ",") + " %";
-      case "bytes": case "decbytes": return echelle(v, 1024, ["o", "Kio", "Mio", "Gio", "Tio"], 1);
-      case "Bps": case "binBps": return echelle(v, 1024, ["o/s", "Kio/s", "Mio/s", "Gio/s"], 1);
+      case "percent": return dec(v.toFixed(1)) + " %";
+      case "percentunit": return dec((v * 100).toFixed(1)) + " %";
+      case "bytes": case "decbytes": return echelle(v, 1024, EN ? ["B", "KiB", "MiB", "GiB", "TiB"] : ["o", "Kio", "Mio", "Gio", "Tio"], 1);
+      case "Bps": case "binBps": return echelle(v, 1024, EN ? ["B/s", "KiB/s", "MiB/s", "GiB/s"] : ["o/s", "Kio/s", "Mio/s", "Gio/s"], 1);
       case "bps": return echelle(v, 1000, ["bit/s", "kbit/s", "Mbit/s", "Gbit/s"], 1);
       case "pps": return echelle(v, 1000, ["p/s", "kp/s", "Mp/s"], 1);
       case "s": case "dtdurations":
         if (Math.abs(v) < 120) { return v.toFixed(0) + " s"; }
         if (Math.abs(v) < 7200) { return (v / 60).toFixed(0) + " min"; }
-        if (Math.abs(v) < 172800) { return (v / 3600).toFixed(1).replace(".", ",") + " h"; }
-        return (v / 86400).toFixed(0) + " j";
+        if (Math.abs(v) < 172800) { return dec((v / 3600).toFixed(1)) + " h"; }
+        return (v / 86400).toFixed(0) + JOUR;
       case "ms": return v.toFixed(0) + " ms";
       case "celsius": return v.toFixed(0) + " °C";
-      case "lignes/min": return echelle(v, 1000, ["", "k", "M"], v < 10 ? 1 : 0) + " lignes/min";
+      case "lignes/min": return echelle(v, 1000, ["", "k", "M"], v < 10 ? 1 : 0) + " " + T("lignes/min");
       default: return echelle(v, 1000, ["", "k", "M", "G", "T"], Math.abs(v) < 10 ? 2 : 1);
     }
   }
@@ -47,12 +60,15 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     return getComputedStyle(document.body).getPropertyValue(nom).trim() || "#888";
   }
 
-  // Dates en français (légende au survol, axe des temps).
-  var MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-  var JOURS = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
+  // Dates en français (légende au survol, axe des temps), ou en anglais.
+  var MOIS = EN ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    : ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  var JOURS = EN ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
   function deux(n) { return (n < 10 ? "0" : "") + n; }
   function dateFr(t) {
     var d = new Date(t * 1000);
+    // Anglais : « Dec 8 14:05 » ; français : « 8 déc. 14:05 ».
+    if (EN) { return MOIS[d.getMonth()] + " " + d.getDate() + " " + deux(d.getHours()) + ":" + deux(d.getMinutes()); }
     return d.getDate() + " " + MOIS[d.getMonth()] + " " + deux(d.getHours()) + ":" + deux(d.getMinutes());
   }
   function axeTemps(u, vals) {
@@ -80,17 +96,17 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
         bouton.addEventListener("click", function () {
           var zone = pan.closest("[data-regrouper-vides]");
           var montre = zone.classList.toggle("montrer-vides");
-          zone.querySelectorAll(".sans-donnees button").forEach(function (b) { b.textContent = montre ? "Masquer" : "Afficher"; });
+          zone.querySelectorAll(".sans-donnees button").forEach(function (b) { b.textContent = montre ? T("Masquer") : T("Afficher"); });
           window.dispatchEvent(new Event("resize"));
         });
-        bouton.textContent = pan.closest("[data-regrouper-vides]").classList.contains("montrer-vides") ? "Masquer" : "Afficher";
+        bouton.textContent = pan.closest("[data-regrouper-vides]").classList.contains("montrer-vides") ? T("Masquer") : T("Afficher");
         ligne.appendChild(bouton);
         pan.appendChild(ligne);
       }
-      ligne.firstChild.textContent = "Pas de données sur la période : " + vides.map(function (c) {
+      ligne.firstChild.textContent = mettre(T("Pas de données sur la période : %s."), vides.map(function (c) {
         var h = c.querySelector("h2, h3");
         return h ? h.textContent.trim() : "";
-      }).filter(Boolean).join(", ") + ".";
+      }).filter(Boolean).join(", "));
     });
   }
   function marquerVide(el, vide) {
@@ -104,7 +120,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     if (sec < 60) { return Math.max(0, Math.round(sec)) + " s"; }
     if (sec < 3600) { return Math.round(sec / 60) + " min"; }
     if (sec < 172800) { return Math.round(sec / 3600) + " h"; }
-    return Math.round(sec / 86400) + " j";
+    return Math.round(sec / 86400) + JOUR;
   }
   function majAge(el) {
     var carte = el.closest(".carte"), titre = carte && carte.querySelector("h2, h3");
@@ -116,8 +132,8 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     if (!vieux && !el.ageSur) { if (p) { p.remove(); } return; }
     if (!p) { p = document.createElement("span"); titre.appendChild(p); }
     p.className = "age-donnees" + (vieux ? " age-vieux" : "");
-    p.textContent = (vieux ? "dernière donnée il y a " : "il y a ") + texteAge(age);
-    p.title = "Heure de la dernière donnée reçue : " + dateFr(el.derniere);
+    p.textContent = mettre(vieux ? T("dernière donnée il y a %s") : T("il y a %s"), texteAge(age));
+    p.title = mettre(T("Heure de la dernière donnée reçue : %s"), dateFr(el.derniere));
   }
   function derniereX(d) {
     var t = 0;
@@ -226,16 +242,16 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     if (!el.barreOutils) {
       var barre = document.createElement("div");
       barre.className = "outils-courbe";
-      el.btnComparer = bouton("−7 j", "Comparer avec la même période il y a 7 jours", function () {
+      el.btnComparer = bouton(T("−7 j"), T("Comparer avec la même période il y a 7 jours"), function () {
         el.comparer = !el.comparer;
         el.btnComparer.classList.toggle("actif", el.comparer);
         el.btnComparer.setAttribute("aria-pressed", el.comparer ? "true" : "false");
         var z = el.zoom; el.zoom = false; dessiner(el); el.zoom = z;
       });
       barre.appendChild(el.btnComparer);
-      barre.appendChild(bouton("⤢", "Agrandir (Échap pour revenir)", function () { pleinEcran(el); }));
-      barre.appendChild(bouton("PNG", "Enregistrer l'image de la courbe", function () { exporterPNG(el); }));
-      barre.appendChild(bouton("CSV", "Enregistrer les valeurs (tableur)", function () { exporterCSV(el); }));
+      barre.appendChild(bouton("⤢", T("Agrandir (Échap pour revenir)"), function () { pleinEcran(el); }));
+      barre.appendChild(bouton("PNG", T("Enregistrer l'image de la courbe"), function () { exporterPNG(el); }));
+      barre.appendChild(bouton("CSV", T("Enregistrer les valeurs (tableur)"), function () { exporterCSV(el); }));
       carte.insertBefore(barre, carte.firstChild);
       el.barreOutils = barre;
     }
@@ -282,7 +298,9 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     c.toBlob(function (b) { if (b) { telecharger(b, nomFichier(el, "png")); } }, "image/png");
   }
   // CSV pour un tableur français : « ; » entre colonnes, virgule décimale.
+  // En anglais : « , » entre colonnes, point décimal.
   function exporterCSV(el) {
+    var sep = EN ? "," : ";";
     var d = el.donnees;
     if (!d) { return; }
     // Un nom de série vient des étiquettes envoyées par les machines : s'il
@@ -292,15 +310,15 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     var cellule = function (t) {
       t = String(t);
       if (/^[=+\-@\t\r]/.test(t)) { t = "'" + t; }
-      return /[";\n]/.test(t) ? "\"" + t.replace(/"/g, "\"\"") + "\"" : t;
+      return (EN ? /[",\n]/ : /[";\n]/).test(t) ?"\"" + t.replace(/"/g, "\"\"") + "\"" : t;
     };
-    var lignes = [["Heure"].concat(d.series.map(function (s) { return cellule(s.nom); })).concat(d.precedent ? ["Il y a 7 jours"] : []).join(";")];
+    var lignes = [[T("Heure")].concat(d.series.map(function (s) { return cellule(s.nom); })).concat(d.precedent ? [T("Il y a 7 jours")] : []).join(sep)];
     d.x.forEach(function (t, k) {
       var dt = new Date(t * 1000);
       var l = [dt.getFullYear() + "-" + deux(dt.getMonth() + 1) + "-" + deux(dt.getDate()) + " " + deux(dt.getHours()) + ":" + deux(dt.getMinutes()) + ":" + deux(dt.getSeconds())];
-      d.series.forEach(function (s) { l.push(s.v[k] === null ? "" : String(s.v[k]).replace(".", ",")); });
-      if (d.precedent) { l.push(d.precedent[k] === null ? "" : String(d.precedent[k]).replace(".", ",")); }
-      lignes.push(l.join(";"));
+      d.series.forEach(function (s) { l.push(s.v[k] === null ? "" : dec(String(s.v[k]))); });
+      if (d.precedent) { l.push(d.precedent[k] === null ? "" : dec(String(d.precedent[k]))); }
+      lignes.push(l.join(sep));
     });
     telecharger(new Blob(["\ufeff" + lignes.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" }), nomFichier(el, "csv"));
   }
@@ -322,9 +340,9 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
       var premiere = document.querySelector("[data-courbe]") || el;
       premiere.parentNode.insertBefore(indicePage, premiere.nextSibling);
     }
-    indicePage.textContent = (tactile ? "Toucher une courbe : valeurs à cet instant" : "Glisser : zoom · double-clic : retour") +
-      (indiceSeuil ? " · rouge : seuil du modèle" : "") +
-      (indiceAn ? " · bandes : alertes · traits gris : événements" + (tactile ? "" : " (survoler)") : "");
+    indicePage.textContent = (tactile ? T("Toucher une courbe : valeurs à cet instant") : T("Glisser : zoom · double-clic : retour")) +
+      (indiceSeuil ? T(" · rouge : seuil du modèle") : "") +
+      (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "");
   }
 
   // Courbes chargées à l'affichage (SPEC § 34.4) : une courbe n'est demandée
@@ -366,7 +384,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
         if (!d) { return; }
         if (!d.series || d.series.length === 0) {
           if (el.u) { el.u.destroy(); el.u = null; }
-          el.textContent = d.erreur || "Aucune donnée sur la période";
+          el.textContent = d.erreur || T("Aucune donnée sur la période");
           el.classList.add("vide");
           marquerVide(el, true);
           return;
@@ -375,7 +393,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
         marquerVide(el, false);
         var donnees = [d.x];
         var seule = d.series.length === 1;
-        var series = [{ label: "Heure", value: function (u, v) { return v === null || v === undefined ? "—" : dateFr(v); } }];
+        var series = [{ label: T("Heure"), value: function (u, v) { return v === null || v === undefined ? "—" : dateFr(v); } }];
         // Aires empilées (SPEC § 31) : chaque courbe posée sur la précédente ;
         // la légende montre la valeur propre de chaque courbe.
         var empile = !!d.empile && d.series.length > 1, cumul = null, bandes = [];
@@ -397,7 +415,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
         // Semaine dernière : même période 7 jours plus tôt, en pointillé gris.
         if (d.precedent && seule) {
           donnees.push(d.precedent);
-          series.push({ label: "Il y a 7 jours", stroke: couleurVar("--pale"), width: 1.25, dash: [5, 4], spanGaps: false,
+          series.push({ label: T("Il y a 7 jours"), stroke: couleurVar("--pale"), width: 1.25, dash: [5, 4], spanGaps: false,
             value: function (u, v) { return formater(v, d.unite); } });
         }
         el.donnees = d;
@@ -511,7 +529,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
           el.appendChild(p);
         }
       })
-      .catch(function () { el.textContent = "données indisponibles"; })
+      .catch(function () { el.textContent = T("données indisponibles"); })
       .finally(function () { el.enCours = false; });
   }
 
@@ -541,7 +559,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     td.appendChild(b); plus.appendChild(td); corps.appendChild(plus);
     function appliquer() {
       cachees.forEach(function (c) { c.tr.hidden = !el.legendeOuverte; });
-      b.textContent = el.legendeOuverte ? "réduire" : "+ " + cachees.length + " autres";
+      b.textContent = el.legendeOuverte ? T("réduire") : mettre(T("+ %d autres"), cachees.length);
     }
     b.addEventListener("click", function (ev) { ev.stopPropagation(); el.legendeOuverte = !el.legendeOuverte; appliquer(); });
     appliquer();
@@ -559,7 +577,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     if (!nb) { if (span) { span.remove(); } return; }
     if (!span) { span = document.createElement("span"); span.className = "valeur-moyenne"; titre.appendChild(span); }
     span.textContent = formater(somme / nb, d.unite);
-    var p = document.createElement("small"); p.textContent = "moyenne";
+    var p = document.createElement("small"); p.textContent = T("moyenne");
     span.appendChild(p);
   }
 
@@ -580,8 +598,8 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
       var boite = document.createElement("div"), champ = document.createElement("input");
       boite.className = "filtre-series";
       champ.type = "search";
-      champ.placeholder = "Filtrer les courbes…";
-      champ.setAttribute("aria-label", "Filtrer les courbes de ce graphique");
+      champ.placeholder = T("Filtrer les courbes…");
+      champ.setAttribute("aria-label", T("Filtrer les courbes de ce graphique"));
       champ.maxLength = 63;
       champ.addEventListener("input", function () { el.filtre = champ.value; appliquerFiltre(el); });
       boite.appendChild(champ);
@@ -606,8 +624,8 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     cb.type = "checkbox";
     cb.checked = comparerTout;
     lab.appendChild(cb);
-    lab.appendChild(document.createTextNode(" Comparer avec la semaine dernière"));
-    lab.title = "Toutes les courbes : la même période il y a 7 jours, en pointillé gris (une seule courbe à la fois)";
+    lab.appendChild(document.createTextNode(" " + T("Comparer avec la semaine dernière")));
+    lab.title = T("Toutes les courbes : la même période il y a 7 jours, en pointillé gris (une seule courbe à la fois)");
     cb.addEventListener("change", function () {
       comparerTout = cb.checked;
       try { window.localStorage.setItem(cleComparer, comparerTout ? "1" : "0"); } catch (e) { /* stockage refusé */ }
