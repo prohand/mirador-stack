@@ -656,7 +656,7 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/reglages/certificats", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement"},
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/reglages/statut", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
 	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/reglages/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
-	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "Adresses IP", Href: "/reglages/adresses-ip", Aide: "IPAM rempli tout seul : activer, sources, délais (désactivé par défaut)"},
+	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/reglages/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)"},
 	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/reglages/interface", Aide: "Fuseau, thème, menu, adresses de l'interface et d'ingestion, debug"},
 	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/reglages/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
 }
@@ -711,7 +711,7 @@ type Page struct {
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
-	Ipam         bool // adresses IP activées (Réglages › Adresses IP) : entrée du menu
+	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
 	D            any
 }
 

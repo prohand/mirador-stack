@@ -21,7 +21,7 @@ import (
 //   - /adresses : chiffres, sous-réseaux et occupation, « À regarder »,
 //     état des sources, recherche ;
 //   - /adresses/reseau?p=… : plan du sous-réseau, liste filtrable, notes ;
-//   - /reglages/adresses-ip : activer, sources, délais (administrateurs).
+//   - /reglages/ipam : activer, sources, délais (administrateurs).
 //
 // Désactivé (défaut) : les deux pages répondent 404 et l'entrée du menu
 // disparaît ; seuls les réglages restent (pour l'activer). Comptes en
@@ -31,8 +31,8 @@ func (c *Console) routesIpam() {
 	c.mux.HandleFunc("GET /adresses", c.lecture(c.pageIpam))
 	c.mux.HandleFunc("GET /adresses/reseau", c.lecture(c.pageIpamReseau))
 	c.mux.HandleFunc("POST /adresses/note", c.admin(c.postIpamNote))
-	c.mux.HandleFunc("GET /reglages/adresses-ip", c.lecture(c.pageIpamReglages))
-	c.mux.HandleFunc("POST /reglages/adresses-ip", c.admin(c.postIpamReglages))
+	c.mux.HandleFunc("GET /reglages/ipam", c.lecture(c.pageIpamReglages))
+	c.mux.HandleFunc("POST /reglages/ipam", c.admin(c.postIpamReglages))
 }
 
 // ipamActif : réglage gardé en mémoire (lu une fois, puis à chaque
@@ -97,7 +97,7 @@ func (c *Console) pageIpam(q *req) {
 	ctx := q.r.Context()
 	reg, err := ipam.Lire(ctx, c.db)
 	if err != nil || !reg.Actif {
-		c.rendreCode(q, http.StatusNotFound, "ipam", "Adresses IP", "ipam", donneesIpam{Desactive: true})
+		c.rendreCode(q, http.StatusNotFound, "ipam", "IPAM", "ipam", donneesIpam{Desactive: true})
 		return
 	}
 	d := donneesIpam{Reglages: reg, Etat: ipam.LireEtat(ctx, c.db)}
@@ -112,7 +112,7 @@ func (c *Console) pageIpam(q *req) {
 	donnees, err := ipam.Charger(ctx, c.db, reg, q.t)
 	if err != nil {
 		c.journal.Error("adresses IP : lecture", "erreur", err)
-		c.rendreCode(q, http.StatusServiceUnavailable, "ipam", "Adresses IP", "ipam", donneesIpam{})
+		c.rendreCode(q, http.StatusServiceUnavailable, "ipam", "IPAM", "ipam", donneesIpam{})
 		return
 	}
 	d.Sites = donnees.Sites()
@@ -142,7 +142,7 @@ func (c *Console) pageIpam(q *req) {
 			d.Resultats = append(d.Resultats, ligneAdresse(a, q.t))
 		}
 	}
-	c.rendre(q, "ipam", "Adresses IP", "ipam", d)
+	c.rendre(q, "ipam", "IPAM", "ipam", d)
 }
 
 func ligneReseau(r ipam.Reseau) ligneReseauIpam {
@@ -222,7 +222,7 @@ func (c *Console) pageIpamReseau(q *req) {
 	ctx := q.r.Context()
 	reg, err := ipam.Lire(ctx, c.db)
 	if err != nil || !reg.Actif {
-		c.rendreCode(q, http.StatusNotFound, "ipam", "Adresses IP", "ipam", donneesIpam{Desactive: true})
+		c.rendreCode(q, http.StatusNotFound, "ipam", "IPAM", "ipam", donneesIpam{Desactive: true})
 		return
 	}
 	u := q.r.URL.Query()
@@ -407,7 +407,7 @@ func (c *Console) postIpamNote(q *req) {
 	}
 	ctx := q.r.Context()
 	if !ipam.Actif(ctx, c.db) {
-		c.retour(q, "/reglages/adresses-ip", errors.New("adresses IP désactivées"), "")
+		c.retour(q, "/reglages/ipam", errors.New("adresses IP désactivées"), "")
 		return
 	}
 	cle, err := ipam.CleNote(f.texte("genre"), f.texte("valeur"))
@@ -456,7 +456,7 @@ func (c *Console) pageIpamReglages(q *req) {
 	if d.Etat.Le > 0 {
 		d.EtatDepuis = depuis(d.Etat.Le * 1000)
 	}
-	c.rendre(q, "ipam-reglages", "Adresses IP", "reglages", d)
+	c.rendre(q, "ipam-reglages", "IPAM", "reglages", d)
 }
 
 func (c *Console) postIpamReglages(q *req) {
@@ -469,14 +469,14 @@ func (c *Console) postIpamReglages(q *req) {
 		r = ipam.Reglages{Actif: f.coche("actif"), Agents: f.coche("agents"), UniFi: f.coche("unifi"),
 			LibreJours: f.entier("libre_jours", &errs), PleinPct: f.entier("plein_pct", &errs), HistoriqueJours: f.entier("historique_jours", &errs)}
 		if len(errs) > 0 {
-			c.retour(q, "/reglages/adresses-ip", errors.Join(errs...), "")
+			c.retour(q, "/reglages/ipam", errors.Join(errs...), "")
 			return
 		}
 	} else {
 		r.Actif = avant.Actif // « Valeurs par défaut » n'active ni ne coupe
 	}
 	if err := r.Valider(); err != nil {
-		c.retour(q, "/reglages/adresses-ip", err, "")
+		c.retour(q, "/reglages/ipam", err, "")
 		return
 	}
 	b, _ := json.Marshal(r)
@@ -506,5 +506,5 @@ func (c *Console) postIpamReglages(q *req) {
 	case !r.Actif && avant.Actif:
 		message = "adresses IP désactivées : les agents n'envoient plus le préfixe ni la MAC"
 	}
-	c.retour(q, "/reglages/adresses-ip", err, message)
+	c.retour(q, "/reglages/ipam", err, message)
 }

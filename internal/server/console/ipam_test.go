@@ -79,7 +79,7 @@ func TestIpamInterface(t *testing.T) {
 
 	// 1. Désactivé : 404, pas d'entrée de menu ; la page de réglages existe.
 	code, corps, _ := b.get(cl, "/adresses")
-	if code != http.StatusNotFound || !strings.Contains(corps, "désactivées") {
+	if code != http.StatusNotFound || !strings.Contains(corps, "IPAM est désactivé") {
 		t.Fatalf("désactivé : %d", code)
 	}
 	if strings.Contains(corps, `href="/adresses"`) {
@@ -88,20 +88,20 @@ func TestIpamInterface(t *testing.T) {
 	if code, _, _ := b.get(cl, "/adresses/reseau?p=192.168.10.0/24"); code != http.StatusNotFound {
 		t.Errorf("sous-réseau, désactivé : %d", code)
 	}
-	code, corps, _ = b.get(cl, "/reglages/adresses-ip")
+	code, corps, _ = b.get(cl, "/reglages/ipam")
 	if code != http.StatusOK || !strings.Contains(corps, "Activer les adresses IP") {
 		t.Fatalf("réglages : %d", code)
 	}
 
 	// 2. Activation : enregistrée, auditée.
-	csrf := b.csrf(cl, "/reglages/adresses-ip")
-	b.post(cl, "/reglages/adresses-ip", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	csrf := b.csrf(cl, "/reglages/ipam")
+	b.post(cl, "/reglages/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if b.nbAudit("reglages_ipam") != 1 {
 		t.Error("activation non auditée")
 	}
 	// Valeur fausse : refusée, rien de changé.
-	b.post(cl, "/reglages/adresses-ip", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"},
+	b.post(cl, "/reglages/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"},
 		"libre_jours": {"0"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if b.nbAudit("reglages_ipam") != 1 {
 		t.Error("réglage faux accepté")
@@ -112,7 +112,7 @@ func TestIpamInterface(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("activé : %d", code)
 	}
-	for _, attendu := range []string{"<h1>Adresses IP</h1>", `href="/adresses"`, "192.168.10.0/24", "eth0 de pve1",
+	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/adresses"`, "192.168.10.0/24", "eth0 de pve1",
 		"1 conflit", "dans aucun sous-réseau connu", `href="/adresses/reseau?p=autres"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
@@ -187,7 +187,7 @@ func TestIpamInterface(t *testing.T) {
 	}
 
 	// 7. Désactivation : de nouveau 404, notes gardées.
-	b.post(cl, "/reglages/adresses-ip", url.Values{"csrf": {b.csrf(cl, "/reglages/adresses-ip")},
+	b.post(cl, "/reglages/ipam", url.Values{"csrf": {b.csrf(cl, "/reglages/ipam")},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if code, _, _ := b.get(cl, "/adresses"); code != http.StatusNotFound {
 		t.Errorf("désactivé à nouveau : %d", code)

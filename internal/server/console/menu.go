@@ -29,7 +29,7 @@ type entreeMenu struct {
 	Court string
 	// Option : entrée montrée seulement si l'option est activée dans les
 	// réglages (« explorer » : Réglages › Interface, SPEC § 149 ; « ipam » :
-	// Réglages › Adresses IP, SPEC § 158).
+	// Réglages › IPAM, SPEC § 158).
 	Option string
 }
 
@@ -53,7 +53,7 @@ var entreesMenu = []entreeMenu{
 	{Cle: "bande-passante", Href: "/bande-passante", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
 	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
 	// passante, seulement si activé.
-	{Cle: "ipam", Href: "/adresses", Icone: "reseau", Libelle: "Adresses IP", Court: "IP", Option: "ipam"},
+	{Cle: "ipam", Href: "/adresses", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
