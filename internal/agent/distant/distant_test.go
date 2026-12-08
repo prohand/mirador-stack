@@ -255,3 +255,24 @@ func TestAppliquerIpam(t *testing.T) {
 		t.Errorf("capacité ipam non annoncée : %q", Capacites)
 	}
 }
+
+// Voisins ARP / NDP (SPEC § 163) : clé « ipam_voisins » posée par le serveur.
+func TestAppliquerIpamVoisins(t *testing.T) {
+	d, err := Decoder(strings.NewReader(`{"ipam_voisins":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := Appliquer(base(), d); err != nil || !a.IpamVoisins || a.Ipam {
+		t.Fatalf("ipam_voisins seul attendu : %v %v %v", a.IpamVoisins, a.Ipam, err)
+	}
+	d, _ = Decoder(strings.NewReader(`{"ipam":true}`))
+	if a, _ := Appliquer(base(), d); a.IpamVoisins {
+		t.Error("sans la clé, les voisins doivent rester désactivés")
+	}
+	if _, err := Decoder(strings.NewReader(`{"ipam_voisins":"oui"}`)); err == nil {
+		t.Error("valeur non booléenne acceptée")
+	}
+	if !slices.Contains(strings.Split(Capacites, ","), protocole.CapaciteIpamVoisins) {
+		t.Errorf("capacité ipam_voisins non annoncée : %q", Capacites)
+	}
+}
