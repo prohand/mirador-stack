@@ -2,10 +2,16 @@
 
 package console
 
-import "strings"
+import (
+	"strings"
+
+	"mirador-stack/internal/i18n"
+)
 
 // Descriptions en français des métriques connues (mirador-agent, collecteur,
 // tableaux fournis). Sert à l'assistant de requête et aux explications.
+// Anglais : chaque description est au catalogue (en/machine.json) ; les
+// noms des métriques ne sont jamais traduits.
 var descriptionsMetriques = map[string]string{
 	// Système
 	"node_cpu_seconds_total":                     "temps processeur par mode (idle = au repos)",
@@ -118,14 +124,19 @@ var descriptionsMetriques = map[string]string{
 // descriptionMetrique : description connue, ou devinée pour quelques
 // familles (vide si rien de sûr).
 func descriptionMetrique(nom string) string {
+	return descriptionMetriqueL(i18n.FR, nom)
+}
+
+// descriptionMetriqueL : descriptionMetrique dans la langue l (SPEC § 159).
+func descriptionMetriqueL(l i18n.Langue, nom string) string {
 	if d, ok := descriptionsMetriques[nom]; ok {
-		return d
+		return i18n.T(l, d)
 	}
 	switch {
 	case strings.HasPrefix(nom, "pve_"):
-		return "Proxmox : " + strings.ReplaceAll(strings.TrimPrefix(nom, "pve_"), "_", " ")
+		return i18n.Tf(l, "Proxmox : %s", strings.ReplaceAll(strings.TrimPrefix(nom, "pve_"), "_", " "))
 	case strings.HasPrefix(nom, "unpoller_"):
-		return "UniFi : " + strings.ReplaceAll(strings.TrimPrefix(nom, "unpoller_"), "_", " ")
+		return i18n.Tf(l, "UniFi : %s", strings.ReplaceAll(strings.TrimPrefix(nom, "unpoller_"), "_", " "))
 	}
 	return ""
 }
