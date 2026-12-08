@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/stockage/journaux"
 )
 
@@ -38,8 +39,9 @@ type ficheConteneur struct {
 	Periodes   []string
 }
 
-// lireFicheConteneur : nil si le conteneur n'est pas (ou plus) dans les métriques.
-func (c *Console) lireFicheConteneur(ctx context.Context, machine, nom, periode string, t time.Time) *ficheConteneur {
+// lireFicheConteneur : nil si le conteneur n'est pas (ou plus) dans les
+// métriques. Textes dans la langue lg (SPEC § 159).
+func (c *Console) lireFicheConteneur(ctx context.Context, lg i18n.Langue, machine, nom, periode string, t time.Time) *ficheConteneur {
 	var f *ficheConteneur
 	var autres []ligneConteneur
 	for _, l := range c.conteneursDuParc(ctx, t) {
@@ -56,7 +58,7 @@ func (c *Console) lireFicheConteneur(ctx context.Context, machine, nom, periode 
 		return nil
 	}
 	un := []ligneConteneur{f.L}
-	c.completerConteneurs(ctx, un, t)
+	c.completerConteneurs(ctx, lg, un, t)
 	f.L = un[0]
 	l := f.L
 	if l.Projet != "" {
@@ -71,20 +73,20 @@ func (c *Console) lireFicheConteneur(ctx context.Context, machine, nom, periode 
 		f.Pastilles = append(f.Pastilles, pastilleCt{Texte: l.Image})
 	}
 	if l.Projet != "" {
-		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "projet", Texte: l.Projet, Lien: "/containers?machine=" + url.QueryEscape(l.Machine)})
+		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "projet"), Texte: l.Projet, Lien: "/containers?machine=" + url.QueryEscape(l.Machine)})
 	}
-	f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "sur", Texte: l.Machine, Lien: "/machines/" + url.PathEscape(l.Machine)})
+	f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "sur"), Texte: l.Machine, Lien: "/machines/" + url.PathEscape(l.Machine)})
 	if l.Politique != "" {
-		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "redémarrage :", Texte: l.Politique})
+		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "redémarrage :"), Texte: l.Politique})
 	}
 	if l.Depuis != "" {
-		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "démarré", Texte: "il y a " + l.Depuis})
+		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "démarré"), Texte: l.DepuisTexte})
 	}
 	for _, p := range l.Ports {
-		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "port", Texte: p})
+		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "port"), Texte: p})
 	}
 	if l.Application != "" {
-		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "application", Texte: l.Application, Lien: "/applications/" + url.PathEscape(l.Application)})
+		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: i18n.T(lg, "application"), Texte: l.Application, Lien: "/applications/" + url.PathEscape(l.Application)})
 	}
 	if l.ImageChangee != "" {
 		f.Pastilles = append(f.Pastilles, pastilleCt{Texte: l.ImageChangee})
@@ -92,32 +94,32 @@ func (c *Console) lireFicheConteneur(ctx context.Context, machine, nom, periode 
 	// Bandeau « pourquoi ».
 	switch {
 	case l.ClasseSante == "erreur":
-		f.Pourquoi = "Test de santé en échec"
+		f.Pourquoi = i18n.T(lg, "Test de santé en échec")
 		if l.ProblemeDepuis != "" {
 			f.Pourquoi += " (" + l.ProblemeDepuis + ")"
 		}
 		if l.SortieSante != "" {
-			f.Detail = "Dernière sortie du test : « " + l.SortieSante + " »"
+			f.Detail = i18n.Tf(lg, "Dernière sortie du test : « %s »", l.SortieSante)
 		}
 	case l.ArreteATort():
-		f.Pourquoi = "Arrêté alors qu'il doit redémarrer"
+		f.Pourquoi = i18n.T(lg, "Arrêté alors qu'il doit redémarrer")
 		if l.ProblemeDepuis != "" {
 			f.Pourquoi += " (" + l.ProblemeDepuis + ")"
 		}
-		f.Detail = "politique « " + l.Politique + " »"
+		f.Detail = i18n.Tf(lg, "politique « %s »", l.Politique)
 		if l.CodeSortie != "" {
-			f.Detail = texteCodeSortie(l.CodeSortie) + " · " + f.Detail
+			f.Detail = texteCodeSortieL(lg, l.CodeSortie) + " · " + f.Detail
 		}
 	case l.OOM:
-		f.Pourquoi = "Tué faute de mémoire (OOM)"
+		f.Pourquoi = i18n.T(lg, "Tué faute de mémoire (OOM)")
 		if l.Limite != "" {
-			f.Detail = "limite du conteneur : " + l.Limite
+			f.Detail = i18n.Tf(lg, "limite du conteneur : %s", l.Limite)
 		}
 	}
 	if f.Pourquoi != "" {
 		f.Logs = c.dernieresErreursConteneur(ctx, machine, nom, t)
 	}
-	f.Cases = c.casesFicheConteneur(ctx, l, t)
+	f.Cases = c.casesFicheConteneur(ctx, lg, l, t)
 	// Graphiques : tableau « conteneur », comme ceux d'une machine.
 	if tb, _ := c.tableauOuCatalogue("conteneur"); tb != nil {
 		v := url.Values{"periode": {periode}, "instance": {machine}, "name": {nom}}
@@ -129,8 +131,9 @@ func (c *Console) lireFicheConteneur(ctx context.Context, machine, nom, periode 
 	return f
 }
 
-// casesFicheConteneur : Santé (ou État), Processeur, Mémoire, Redémarrages.
-func (c *Console) casesFicheConteneur(ctx context.Context, l ligneConteneur, t time.Time) []caseConteneurs {
+// casesFicheConteneur : Santé (ou État), Processeur, Mémoire, Redémarrages,
+// dans la langue lg (valeurs de l déjà écrites dans cette langue).
+func (c *Console) casesFicheConteneur(ctx context.Context, lg i18n.Langue, l ligneConteneur, t time.Time) []caseConteneurs {
 	sel := `{instance="` + echapperPromQL(l.Machine) + `", name="` + echapperPromQL(l.Nom) + `"}`
 	valeur := func(expr string) (float64, bool) {
 		ech, err := c.instant(ctx, expr, t)
@@ -142,36 +145,36 @@ func (c *Console) casesFicheConteneur(ctx context.Context, l ligneConteneur, t t
 	var out []caseConteneurs
 	switch {
 	case !l.EnMarche:
-		k := caseConteneurs{Titre: "État", Valeur: l.Etat, Texte: "arrêté"}
+		k := caseConteneurs{Titre: i18n.T(lg, "État"), Valeur: i18n.T(lg, l.Etat), Texte: i18n.T(lg, "arrêté")}
 		if l.CodeSortie != "" {
-			k.Texte = texteCodeSortie(l.CodeSortie)
+			k.Texte = texteCodeSortieL(lg, l.CodeSortie)
 		}
 		if l.ArreteATort() {
 			k.Classe = "erreur"
 		}
 		out = append(out, k)
 	case l.ClasseSante == "erreur":
-		k := caseConteneurs{Titre: "Santé", Valeur: "Non sain", Classe: "erreur", Texte: "test de santé en échec"}
+		k := caseConteneurs{Titre: i18n.T(lg, "Santé"), Valeur: i18n.T(lg, "Non sain"), Classe: "erreur", Texte: i18n.T(lg, "test de santé en échec")}
 		if l.ProblemeDepuis != "" {
 			k.Texte += " · " + l.ProblemeDepuis
 		}
 		out = append(out, k)
 	case l.Sante == "Sain":
-		out = append(out, caseConteneurs{Titre: "Santé", Valeur: "Sain", Texte: "test de santé réussi"})
+		out = append(out, caseConteneurs{Titre: i18n.T(lg, "Santé"), Valeur: i18n.T(lg, "Sain"), Texte: i18n.T(lg, "test de santé réussi")})
 	default:
-		out = append(out, caseConteneurs{Titre: "Santé", Valeur: "—", Texte: "pas de test : seul l'état est suivi"})
+		out = append(out, caseConteneurs{Titre: i18n.T(lg, "Santé"), Valeur: "—", Texte: i18n.T(lg, "pas de test : seul l'état est suivi")})
 	}
-	cpu := caseConteneurs{Titre: "Processeur", Valeur: l.CPU, Texte: "d'un cœur"}
+	cpu := caseConteneurs{Titre: i18n.T(lg, "Processeur"), Valeur: l.CPU, Texte: i18n.T(lg, "d'un cœur")}
 	if v, ok := valeur(`max(max_over_time((100 * rate(node_docker_container_cpu_seconds_total` + sel + `[5m]))[24h:5m]))`); ok {
-		cpu.Texte += " · max 24 h : " + virgule(formatPct(v))
+		cpu.Texte += " · " + i18n.Tf(lg, "max 24 h : %s", i18n.Valeur(lg, virgule(formatPct(v))))
 	}
-	mem := caseConteneurs{Titre: "Mémoire", Valeur: l.Memoire, Texte: "pas de limite"}
+	mem := caseConteneurs{Titre: i18n.T(lg, "Mémoire"), Valeur: l.Memoire, Texte: i18n.T(lg, "pas de limite")}
 	if !l.EnMarche {
-		cpu.Texte, mem.Texte = "arrêté", "arrêté"
+		cpu.Texte, mem.Texte = i18n.T(lg, "arrêté"), i18n.T(lg, "arrêté")
 	}
 	out = append(out, cpu)
 	if l.Limite != "" && l.PctMemoire >= 0 {
-		mem.Texte = strconv.Itoa(l.PctMemoire) + " % de la limite (" + l.Limite + ")"
+		mem.Texte = i18n.Tf(lg, "%d %% de la limite (%s)", l.PctMemoire, l.Limite)
 		switch {
 		case l.PctMemoire >= 90:
 			mem.Classe = "erreur"
@@ -180,12 +183,12 @@ func (c *Console) casesFicheConteneur(ctx context.Context, l ligneConteneur, t t
 		}
 	}
 	out = append(out, mem)
-	redem := caseConteneurs{Titre: "Redémarrages", Valeur: strconv.Itoa(l.Redemarrages), Texte: "24 h"}
+	redem := caseConteneurs{Titre: i18n.T(lg, "Redémarrages"), Valeur: strconv.Itoa(l.Redemarrages), Texte: "24 h"}
 	if v, ok := valeur(`max(round(increase(node_docker_container_restart_count` + sel + `[7d])))`); ok {
-		redem.Texte += " · " + strconv.FormatFloat(v, 'f', 0, 64) + " sur 7 j"
+		redem.Texte += " · " + i18n.Tf(lg, "%s sur 7 j", strconv.FormatFloat(v, 'f', 0, 64))
 	}
 	if l.OOM {
-		redem.Texte += " · tué faute de mémoire"
+		redem.Texte += " · " + i18n.T(lg, "tué faute de mémoire")
 		redem.Classe = "erreur"
 	}
 	return append(out, redem)
