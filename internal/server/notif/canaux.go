@@ -146,6 +146,22 @@ func (h *Heartbeat) NomService() string {
 	return "Autre"
 }
 
+// SiteHeartbeat : nom du site de l'adresse du heartbeat (ex.
+// « kuma.exemple.fr »), pour le service « autre ». L'adresse est chiffrée en
+// base : on la déchiffre ici et on ne renvoie que le nom du site, jamais le
+// chemin, qui porte le secret. Vide si illisible.
+func (h *Heartbeat) SiteHeartbeat(cle []byte) string {
+	adr, err := secrets.Dechiffrer(cle, usageHeartbeat, h.URL)
+	if err != nil {
+		return ""
+	}
+	u, err := url.Parse(adr)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
+}
+
 // CanauxDefaut : Telegram principal, pas de secours (SPEC § 10).
 func CanauxDefaut() Canaux {
 	return Canaux{Principal: NomTelegram, Tous: []string{}, Echecs: 3, Retours: 3,
