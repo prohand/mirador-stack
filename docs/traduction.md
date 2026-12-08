@@ -60,3 +60,51 @@ valeurs en base, messages des journaux du serveur (`slog`).
 
 Une ligne de Go dont le texte n'est jamais montré (erreur interne) peut
 porter le commentaire `// i18n:non`.
+
+## Lexique (pour garder les mêmes mots partout)
+
+| Français | Anglais |
+|---|---|
+| parc | fleet |
+| machine | machine |
+| agent / collecteur | agent / collector |
+| sonde | probe |
+| alerte / règle | alert / rule |
+| gravité : critique, avertissement, info | severity: critical, warning, info |
+| silence / sourdine | silence / mute |
+| maintenance | maintenance |
+| acquitter | acknowledge |
+| à regarder | needs attention |
+| tableau (de bord) / panneau | dashboard / panel |
+| modèle | template |
+| élément | item |
+| tâche planifiée | scheduled task |
+| réglages | settings |
+| Mon compte | My account |
+| Vue d'ensemble | Overview |
+| Santé de mirador | mirador health |
+| journal d'audit | audit log |
+| sauvegarde | backup |
+| conservation (des données) | (data) retention |
+| mise à jour | update |
+| flux bloqués | blocked flows |
+| bande passante | bandwidth |
+| coupure | outage |
+| disponibilité | uptime |
+| envoi (d'un message) | delivery |
+| en attente (d'approbation) | pending (approval) |
+| approuver | approve |
+| jeton | token |
+| mode administration | admin mode |
+| mode ombre | shadow mode |
+| écran mural | wall display |
+| site / groupe / étiquette | site / group / label |
+| sous-réseau | subnet |
+| codes de secours | recovery codes |
+| double authentification (2FA) | two-factor authentication (2FA) |
+| muette (machine) | silent |
+| en ligne / hors ligne | online / offline |
+| Enregistrer / Annuler / Supprimer / Modifier / Ajouter | Save / Cancel / Delete / Edit / Add |
+
+Style anglais : phrases courtes, majuscule au premier mot seulement
+(« Scheduled tasks »), pas d'espace avant « : », guillemets droits " ".
