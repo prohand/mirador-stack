@@ -8,12 +8,12 @@
 
 <h2 class="titre-section">1. Quoi ?</h2>
 <nav class="grille choix-ajout" aria-label="Ce que l'on ajoute">
-<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/ajouter"><span class="pastille info">Le plus courant</span><h3>Machine Linux</h3><p>Serveur, VPS, Proxmox, Raspberry… On y installe <strong>mirador-agent</strong>.</p></a>
-<a class="carte lien-carte{{if eq $q "collecteur"}} choisi{{end}}"{{if eq $q "collecteur"}} aria-current="page"{{end}} href="/machines/ajouter?quoi=collecteur"><h3>Collecteur du LAN</h3><p>Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent.</p></a>
-<a class="carte lien-carte{{if eq $q "equipement"}} choisi{{end}}"{{if eq $q "equipement"}} aria-current="page"{{end}} href="/machines/ajouter?quoi=equipement"><h3>Équipement sans agent</h3><p>OPNsense (Telegraf), Synology, UniFi, imprimante… Rien à installer dessus.</p></a>
+<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">Le plus courant</span><h3>Machine Linux</h3><p>Serveur, VPS, Proxmox, Raspberry… On y installe <strong>mirador-agent</strong>.</p></a>
+<a class="carte lien-carte{{if eq $q "collecteur"}} choisi{{end}}"{{if eq $q "collecteur"}} aria-current="page"{{end}} href="/machines/add?quoi=collecteur"><h3>Collecteur du LAN</h3><p>Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent.</p></a>
+<a class="carte lien-carte{{if eq $q "equipement"}} choisi{{end}}"{{if eq $q "equipement"}} aria-current="page"{{end}} href="/machines/add?quoi=equipement"><h3>Équipement sans agent</h3><p>OPNsense (Telegraf), Synology, UniFi, imprimante… Rien à installer dessus.</p></a>
 </nav>
 
-{{if not .D.Ingestion}}{{if ne $q "equipement"}}<p class="message erreur">Adresse d'ingestion pas encore renseignée : <a href="/reglages/interface#adresse">la renseigner dans Réglages › Interface</a>.</p>{{end}}{{end}}
+{{if not .D.Ingestion}}{{if ne $q "equipement"}}<p class="message erreur">Adresse d'ingestion pas encore renseignée : <a href="/settings/interface#adresse">la renseigner dans Réglages › Interface</a>.</p>{{end}}{{end}}
 {{$srv := "https://ADRESSE-INGESTION"}}{{if .D.Ingestion}}{{$srv = .D.Ingestion}}{{end}}
 
 {{if eq $q "equipement"}}
@@ -21,7 +21,7 @@
 {{if not .D.TokenEquipement}}<section class="carte">
 <h2>2. Réglages de l'équipement</h2>
 <p>Deux cas : il envoie lui-même ses métriques au format InfluxDB v2 (OPNsense avec le plugin Telegraf : un token est créé, affiché une seule fois), ou il est <strong>relevé par un collecteur du LAN</strong> (pas de token). L'équipement est créé et approuvé tout de suite.</p>
-<form method="post" action="/machines/equipement" class="ligne">{{template "csrf" .CSRF}}
+<form method="post" action="/machines/device" class="ligne">{{template "csrf" .CSRF}}
   <label>Nom <input name="nom" required maxlength="63" size="14" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="opnsense"></label>
   <label>Site {{template "choix-liste" (choix "site" "" .D.Listes.Sites)}}</label>
   <label>Type {{template "choix-liste" (choix "env" "" .D.Listes.Types)}}</label>
@@ -29,7 +29,7 @@
   {{if .D.Collecteurs}}<label title="Vide : l'appareil envoie lui-même (Telegraf). Sinon : relevé par ce collecteur, sans token.">Relevé par <select name="collecteur"><option value="">lui-même (Telegraf)</option>{{range .D.Collecteurs}}<option>{{.}}</option>{{end}}</select></label>{{end}}
   <label title="Adresse publique depuis laquelle l'appareil envoie (vide = toutes celles admises par nginx ; sans objet s'il est relevé par un collecteur)">Adresses autorisées <input name="ips" maxlength="500" size="22" placeholder="203.0.113.7"></label>
   {{template "code2fa"}}<button>Créer l'équipement</button></form>
-{{if not .D.Collecteurs}}<p class="aide"><small class="aide">Pas encore de collecteur du LAN : pour un Synology, un UniFi ou une imprimante, <a href="/machines/ajouter?quoi=collecteur">ajouter d'abord un collecteur</a>.</small></p>{{end}}
+{{if not .D.Collecteurs}}<p class="aide"><small class="aide">Pas encore de collecteur du LAN : pour un Synology, un UniFi ou une imprimante, <a href="/machines/add?quoi=collecteur">ajouter d'abord un collecteur</a>.</small></p>{{end}}
 </section>{{else}}<section class="carte">
 <h2>3. Brancher « {{.D.Equipement}} »</h2>
 <p><strong>Token</strong> (à copier maintenant, il ne sera plus affiché) :</p>
@@ -39,14 +39,14 @@
 <ul><li>URL : <code>{{$srv}}/api/agent/v1/influx</code> (Telegraf ajoute lui-même <code>/api/v2/write</code>)</li>
 <li>Token : celui ci-dessus</li><li>Organization et Bucket : au choix (ignorés)</li></ul>
 <p><small>Basculer coupe l'envoi vers l'ancienne cible InfluxDB v2.</small></p>
-<p><a class="bouton secondaire" href="{{lienMachine .D.Equipement}}">Voir la page de {{.D.Equipement}}</a> <a href="/machines/ajouter?quoi=equipement">Ajouter un autre équipement</a></p>
+<p><a class="bouton secondaire" href="{{lienMachine .D.Equipement}}">Voir la page de {{.D.Equipement}}</a> <a href="/machines/add?quoi=equipement">Ajouter un autre équipement</a></p>
 </section>{{end}}
 
 {{else}}
 {{/* --- Machine Linux (agent) ou collecteur du LAN : jeton puis commande --- */}}
 {{if not .D.Jeton}}<section class="carte">
 <h2>2. Réglages {{if eq $q "collecteur"}}du collecteur{{else}}de la machine Linux{{end}}</h2>
-<form method="post" action="/machines/jeton">{{template "csrf" .CSRF}}
+<form method="post" action="/machines/token">{{template "csrf" .CSRF}}
 <input type="hidden" name="type_machine" value="{{if eq $q "collecteur"}}collecteur{{end}}">
 <div class="ligne">
   <label title="Vide : le nom d'hôte de la machine">Nom <input name="nom" maxlength="63" size="14" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="nom d'hôte"></label>
@@ -62,7 +62,7 @@
 </div></details>
 <div class="ligne">{{template "code2fa"}}<button>Créer la commande d'installation</button></div>
 </form>
-<p class="aide"><small class="aide">Groupe = mêmes réglages d'agent, et étiquette <code>groupe</code> des données. Listes : <a href="/reglages/sites">Réglages › Sites, types et groupes</a>.</small></p>
+<p class="aide"><small class="aide">Groupe = mêmes réglages d'agent, et étiquette <code>groupe</code> des données. Listes : <a href="/settings/sites">Réglages › Sites, types et groupes</a>.</small></p>
 </section>{{else}}<section class="carte">
 <h2>3. Sur la machine, en root, coller :</h2>
 {{if eq $q "collecteur"}}<pre class="commande" id="commande-ajout">curl -fsSL {{$srv}}/api/agent/v1/install/collecteur -o mirador-collector-install.sh

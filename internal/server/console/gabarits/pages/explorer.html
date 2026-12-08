@@ -3,7 +3,7 @@
      courbe sur la période choisie et valeurs du moment. Admin seulement,
      activée dans Réglages › Interface. */}}
 <div class="titre-page"><div><h1>Explorer</h1><p>Tracer une requête PromQL sans créer de tableau.</p></div></div>
-{{if $d.Desactive}}<section class="carte"><p class="message">L'explorateur est désactivé. Un administrateur peut l'activer dans <a href="/reglages/interface#explorer">Réglages › Interface</a>.</p></section>
+{{if $d.Desactive}}<section class="carte"><p class="message">L'explorateur est désactivé. Un administrateur peut l'activer dans <a href="/settings/interface#explorer">Réglages › Interface</a>.</p></section>
 {{else}}
 <form method="get" action="/explorer" class="carte pile large form-large">
 <label>Requête (PromQL) <textarea name="expr" rows="3" maxlength="4096" required placeholder="ex. node_load5" spellcheck="false" autocapitalize="off">{{$d.R.Expr}}</textarea></label>

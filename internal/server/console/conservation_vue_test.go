@@ -18,7 +18,7 @@ import (
 func TestConservationPage(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(c, "/reglages/conservation")
+	_, corps, _ := b.get(c, "/settings/retention")
 	for _, attendu := range []string{`<option value="7d" data-sec="604800" selected>7 jours</option>`, `<option value="365d" data-sec="31536000" selected>1 an</option>`,
 		`name="max_brut_go" value="5"`, `name="max_logs_go" value="4"`, "Place sur le disque", `data-cons-carte="agrege"`, "Prévu : pas encore mesuré"} {
 		if !strings.Contains(corps, attendu) {
@@ -26,9 +26,9 @@ func TestConservationPage(t *testing.T) {
 		}
 	}
 	envoyer := func(v url.Values) string {
-		v.Set("csrf", b.csrf(c, "/reglages/conservation"))
+		v.Set("csrf", b.csrf(c, "/settings/retention"))
 		v.Set("action", "enregistrer")
-		_, _, h := b.post(c, "/reglages/conservation", v)
+		_, _, h := b.post(c, "/settings/retention", v)
 		return h.Get("Location")
 	}
 	base := url.Values{"brut": {"7d"}, "agrege": {"30d"}, "logs": {"30d"}, "audit": {"365d"}, "historique": {"180d"},
@@ -63,7 +63,7 @@ func TestConservationPage(t *testing.T) {
 	if a == nil || a.Valeur.Logs != alertes.Duree(14*24*time.Hour) {
 		t.Fatalf("baisse non programmée : %+v", a)
 	}
-	_, corps, _ = b.get(c, "/reglages/conservation")
+	_, corps, _ = b.get(c, "/settings/retention")
 	if !strings.Contains(corps, "logs 60 j → 14 j") {
 		t.Errorf("réduction programmée pas en clair :\n%s", corps)
 	}

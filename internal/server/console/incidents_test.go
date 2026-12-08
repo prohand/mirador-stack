@@ -79,11 +79,11 @@ func TestIncidents(t *testing.T) {
 	if !strings.Contains(corps, "Site maison injoignable") || !strings.Contains(corps, lien) {
 		t.Error("liste des incidents")
 	}
-	_, corps, _ = b.get(cl, "/alertes/"+strconv.FormatInt(premier, 10))
+	_, corps, _ = b.get(cl, "/alerts/"+strconv.FormatInt(premier, 10))
 	if !strings.Contains(corps, "fait partie de l'<a href=\""+lien) {
 		t.Error("lien depuis la page de l'alerte")
 	}
-	_, corps, _ = b.get(cl, "/evenements")
+	_, corps, _ = b.get(cl, "/events")
 	if !strings.Contains(corps, "retour au noyau précédent") {
 		t.Error("note absente du journal")
 	}

@@ -143,7 +143,7 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if resume != "" {
 				texte += " — " + resume
 			}
-			lien := "/alertes/" + strconv.FormatInt(id, 10)
+			lien := "/alerts/" + strconv.FormatInt(id, 10)
 			ajouter(evenement{Le: time.UnixMilli(active), Type: typ, Gravite: gravite, Texte: texte, Objet: machine, Lien: lien, Machine: machine})
 			if fin > 0 {
 				ajouter(evenement{Le: time.UnixMilli(fin), Type: evResolu, Texte: libelleRegle(regle) + " : terminée (" + dureeLisible(time.Duration(fin-active)*time.Millisecond) + ")",
@@ -197,7 +197,7 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if com != "" {
 				texte += " : " + com
 			}
-			ajouter(evenement{Le: time.Unix(d, 0), Type: evMaintenance, Texte: texte, Objet: cible, Lien: "/sourdine", Machine: machine})
+			ajouter(evenement{Le: time.Unix(d, 0), Type: evMaintenance, Texte: texte, Objet: cible, Lien: "/mute", Machine: machine})
 		}
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
 		_ = rows.Close()
@@ -264,7 +264,7 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if s.Statut != "ok" {
 				texte = "Sauvegarde en échec : " + s.Erreur
 			}
-			ajouter(evenement{Le: time.Unix(s.Fin, 0), Type: evSauvegarde, Texte: texte, Objet: "serveur", Lien: "/reglages/sauvegardes"})
+			ajouter(evenement{Le: time.Unix(s.Fin, 0), Type: evSauvegarde, Texte: texte, Objet: "serveur", Lien: "/settings/backups"})
 		}
 	}
 	// Notes d'incident (SPEC § 54).
@@ -328,7 +328,7 @@ func (c *Console) pageEvenements(q *req) {
 	}
 	if d.Element = strings.TrimSpace(v.Get("element")); d.Element != "" && len(d.Element) <= 200 {
 		f.Cite = d.Element
-		d.FiltreSur = filtreSur{"« " + d.Element + " »", "/evenements"}
+		d.FiltreSur = filtreSur{"« " + d.Element + " »", "/events"}
 	} else {
 		d.Element = ""
 	}

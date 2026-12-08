@@ -16,8 +16,8 @@ func TestAidesUtilisateur(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	csrf := b.csrf(c, "/")
-	_, corps, _ := b.get(c, "/securite")
-	if !strings.Contains(corps, `action="/compte/aides"`) || !strings.Contains(corps, `value="avec" role="radio" aria-checked="true"`) ||
+	_, corps, _ := b.get(c, "/security")
+	if !strings.Contains(corps, `action="/account/help"`) || !strings.Contains(corps, `value="avec" role="radio" aria-checked="true"`) ||
 		strings.Contains(corps, `class="sans-aides"`) {
 		t.Fatal("bouton absent ou mauvais état par défaut")
 	}
@@ -28,23 +28,23 @@ func TestAidesUtilisateur(t *testing.T) {
 		}
 	}
 	// Formulaire sans JavaScript, puis appel JavaScript.
-	code, _, ent := b.post(c, "/compte/aides", url.Values{"csrf": {csrf}, "aides": {"sans"}, "retour": {"/securite"}})
-	if code != http.StatusSeeOther || ent.Get("Location") != "/securite" {
+	code, _, ent := b.post(c, "/account/help", url.Values{"csrf": {csrf}, "aides": {"sans"}, "retour": {"/security"}})
+	if code != http.StatusSeeOther || ent.Get("Location") != "/security" {
 		t.Fatalf("retour : %d %q", code, ent.Get("Location"))
 	}
-	if _, corps, _ = b.get(c, "/securite"); !strings.Contains(corps, `class="sans-aides"`) || !strings.Contains(corps, `value="sans" role="radio" aria-checked="true"`) {
+	if _, corps, _ = b.get(c, "/security"); !strings.Contains(corps, `class="sans-aides"`) || !strings.Contains(corps, `value="sans" role="radio" aria-checked="true"`) {
 		t.Error("« Sans aides » non appliqué")
 	}
-	if code, _, _ = b.post(c, "/compte/aides", url.Values{"aides": {"avec"}}, "X-Requested-With", "mirador", "X-CSRF", csrf); code != http.StatusNoContent {
+	if code, _, _ = b.post(c, "/account/help", url.Values{"aides": {"avec"}}, "X-Requested-With", "mirador", "X-CSRF", csrf); code != http.StatusNoContent {
 		t.Fatalf("appel JavaScript : %d", code)
 	}
 	if _, corps, _ = b.get(c, "/"); strings.Contains(corps, `class="sans-aides"`) {
 		t.Error("« Avec aides » non appliqué")
 	}
-	if code, _, _ = b.post(c, "/compte/aides", url.Values{"csrf": {csrf}, "aides": {"peut-etre"}}); code != http.StatusBadRequest {
+	if code, _, _ = b.post(c, "/account/help", url.Values{"csrf": {csrf}, "aides": {"peut-etre"}}); code != http.StatusBadRequest {
 		t.Errorf("choix inconnu : %d", code)
 	}
-	if code, _, _ = b.post(c, "/compte/aides", url.Values{"aides": {"sans"}}); code != http.StatusForbidden {
+	if code, _, _ = b.post(c, "/account/help", url.Values{"aides": {"sans"}}); code != http.StatusForbidden {
 		t.Errorf("sans jeton CSRF : %d", code)
 	}
 }

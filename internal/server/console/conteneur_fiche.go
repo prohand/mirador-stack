@@ -71,7 +71,7 @@ func (c *Console) lireFicheConteneur(ctx context.Context, machine, nom, periode 
 		f.Pastilles = append(f.Pastilles, pastilleCt{Texte: l.Image})
 	}
 	if l.Projet != "" {
-		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "projet", Texte: l.Projet, Lien: "/conteneurs?machine=" + url.QueryEscape(l.Machine)})
+		f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "projet", Texte: l.Projet, Lien: "/containers?machine=" + url.QueryEscape(l.Machine)})
 	}
 	f.Pastilles = append(f.Pastilles, pastilleCt{Avant: "sur", Texte: l.Machine, Lien: "/machines/" + url.PathEscape(l.Machine)})
 	if l.Politique != "" {

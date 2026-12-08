@@ -54,7 +54,7 @@ func TestSondesMachine(t *testing.T) {
 	envoyer := func(v url.Values) string {
 		v.Set("csrf", b.csrf(cl, "/machines/nas"))
 		v.Set("code", b.code(secret))
-		_, c, _ := b.post(cl, "/machines/nas/sondes", v)
+		_, c, _ := b.post(cl, "/machines/nas/probes", v)
 		b.h.avancer(31 * time.Second)
 		return c
 	}
@@ -177,11 +177,11 @@ func TestAjoutSondeDepuisPageSondes(t *testing.T) {
 		{[]string{"__name__", "mirador_port_ecoute", "instance", "nas", "port", "443", "adresse", "*", "protocole", "https"}, constante(1)},
 	})
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/sondes")
-	if !strings.Contains(corps, `<a class="bouton" href="/sondes?ajout=1#ajouter">+ Ajouter une sonde</a>`) || strings.Contains(corps, `id="ajouter"`) {
+	_, corps, _ := b.get(cl, "/probes")
+	if !strings.Contains(corps, `<a class="bouton" href="/probes?ajout=1#ajouter">+ Ajouter une sonde</a>`) || strings.Contains(corps, `id="ajouter"`) {
 		t.Error("bouton « + Ajouter une sonde » (comme « Ajouter une machine »), panneau fermé")
 	}
-	_, corps, _ = b.get(cl, "/sondes?ajout=1")
+	_, corps, _ = b.get(cl, "/probes?ajout=1")
 	for _, attendu := range []string{`id="ajouter"`, "Fermer", `data-onglet="machine"`, `data-onglet="manuel"`, "<option>nas</option>", `name="cible"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Sondes : %q absent", attendu)
@@ -191,16 +191,16 @@ func TestAjoutSondeDepuisPageSondes(t *testing.T) {
 	if i := strings.Index(corps, `name="ajouter"`); i < 0 || strings.Contains(corps[i:i+strings.Index(corps[i:], "</select>")], "<option>coll</option>") {
 		t.Error("un collecteur n'est pas une machine à sonder ici")
 	}
-	_, corps, _ = b.get(cl, "/sondes?ajouter=nas")
+	_, corps, _ = b.get(cl, "/probes?ajouter=nas")
 	for _, attendu := range []string{`id="ajouter"`, `data-onglet-force="machine"`, `<option selected>nas</option>`,
-		`action="/machines/nas/sondes"`, `name="retour" value="sondes"`, "https://192.168.1.5/", `value="192.168.1.5" checked`} {
+		`action="/machines/nas/probes"`, `name="retour" value="sondes"`, "https://192.168.1.5/", `value="192.168.1.5" checked`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Sondes, nas choisie : %q absent", attendu)
 		}
 	}
-	_, _, h := b.post(cl, "/machines/nas/sondes", url.Values{"csrf": {b.csrf(cl, "/sondes")}, "code": {b.code(secret)}, "retour": {"sondes"},
+	_, _, h := b.post(cl, "/machines/nas/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "code": {b.code(secret)}, "retour": {"sondes"},
 		"action": {"ping"}, "depuis": {"coll"}, "adresse": {"192.168.1.5"}})
-	if loc := h.Get("Location"); !strings.HasPrefix(loc, "/sondes?ajouter=nas") {
+	if loc := h.Get("Location"); !strings.HasPrefix(loc, "/probes?ajouter=nas") {
 		t.Errorf("retour après ajout : %q", loc)
 	}
 	if l, _ := flotte.LireSondes(t.Context(), b.c.db); len(l) != 1 || l[0].Machine != "nas" {

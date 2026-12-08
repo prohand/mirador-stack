@@ -40,7 +40,7 @@ var exemplesExplorer = []struct{ Titre, Expr, Legende, Unite string }{
 
 func (c *Console) routesExplorer() {
 	c.mux.HandleFunc("GET /explorer", c.admin(c.pageExplorer))
-	c.mux.HandleFunc("GET /explorer/donnees", c.admin(c.donneesExplorer))
+	c.mux.HandleFunc("GET /explorer/data", c.admin(c.donneesExplorer))
 }
 
 // explorerActif : case cochée dans Réglages › Interface.
@@ -162,7 +162,7 @@ func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t tim
 		}
 		d.Valeurs = append(d.Valeurs, valeurExplorer{Serie: nomSerie(e.Etiquettes), Valeur: formater(e.Valeur, r.Unite, nil)})
 	}
-	d.Courbe = "/explorer/donnees?" + r.valeurs(r.Periode).Encode()
+	d.Courbe = "/explorer/data?" + r.valeurs(r.Periode).Encode()
 }
 
 // donneesExplorer : JSON de la courbe (format des tableaux, graphes.js).

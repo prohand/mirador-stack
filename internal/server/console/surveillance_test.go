@@ -240,8 +240,8 @@ func TestSurveillanceDansLInterface(t *testing.T) {
 	}
 
 	// La page « Configuration des agents » garde les choix de surveillance.
-	_, page, _ := b.get(c, "/reglages/agents?portee=machine:1")
-	b.post(c, "/reglages/agents", url.Values{"csrf": {trouver(t, reCSRF, page)}, "portee": {"machine:1"}, "intervalle": {"60s"}, "code": {b.code(secret)}})
+	_, page, _ := b.get(c, "/settings/agents?portee=machine:1")
+	b.post(c, "/settings/agents", url.Values{"csrf": {trouver(t, reCSRF, page)}, "portee": {"machine:1"}, "intervalle": {"60s"}, "code": {b.code(secret)}})
 	if cfg, _ := flotte.ConfigEffective(ctx, b.db, 1); cfg.ZFS == nil || cfg.Intervalle == nil || cfg.SystemdValidation == nil ||
 		cfg.CertificatsAjout == nil || cfg.IgnorerMontages == nil {
 		t.Errorf("choix perdus après « Configuration des agents » : %+v", cfg)
@@ -430,7 +430,7 @@ func TestAgentsGardeCollecteur(t *testing.T) {
 	portee := "machine:" + strconv.FormatInt(id, 10)
 	for _, action := range []string{"enregistrer", "retirer"} {
 		b.h.avancer(31 * time.Second)
-		b.post(c, "/reglages/agents", url.Values{"csrf": {b.csrf(c, "/reglages/agents")}, "portee": {portee}, "action": {action},
+		b.post(c, "/settings/agents", url.Values{"csrf": {b.csrf(c, "/settings/agents")}, "portee": {portee}, "action": {action},
 			"intervalle": {"60s"}, "code": {b.code(secret)}})
 		var v string
 		_ = b.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = ?`, cle).Scan(&v)

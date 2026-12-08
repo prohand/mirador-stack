@@ -127,7 +127,7 @@ func (c *Console) elementsDuParc(ctx context.Context, parc []ligneParc, t time.T
 	}
 	for _, l := range c.conteneursDuParc(ctx, t) {
 		e := element{Cle: "c:" + l.Machine + "/" + l.Nom, Nom: l.Nom, Sorte: sorteConteneur, Etat: l.Etat, Classe: "ok", Groupe: l.Machine,
-			Lien: "/conteneurs/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom), Sous: l.Etat}
+			Lien: "/containers/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom), Sous: l.Etat}
 		switch {
 		case l.Probleme && l.ClasseEtat == "erreur" || l.ClasseSante == "erreur" || l.OOM:
 			e.Classe = "cr"
@@ -146,7 +146,7 @@ func (c *Console) elementsDuParc(ctx context.Context, parc []ligneParc, t time.T
 		for _, s := range ss {
 			k := cleSonde(instanceDe(s), s.Nom)
 			e := element{Cle: "s:" + s.Nom, Nom: s.Nom, Sorte: sorteSonde + " " + s.Type, Classe: "mu", Etat: "Pas encore d'essai", Sous: "pas d'essai",
-				Lien: "/sondes/" + url.PathEscape(s.Nom)}
+				Lien: "/probes/" + url.PathEscape(s.Nom)}
 			if v, ok := lues["succes"][k]; ok {
 				ms := strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 0, 64) + " ms"
 				switch {
@@ -250,9 +250,9 @@ func (c *Console) pageElements(q *req) {
 			v.Set("page", strconv.Itoa(p))
 		}
 		if len(v) == 0 {
-			return "/elements"
+			return "/items"
 		}
-		return "/elements?" + v.Encode()
+		return "/items?" + v.Encode()
 	}
 	if d.Page > 1 {
 		d.LienPrec = lien(d.Page - 1)

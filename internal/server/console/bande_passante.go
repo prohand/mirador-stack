@@ -186,11 +186,11 @@ type entreeAdressesBP struct {
 }
 
 func (c *Console) routesBandePassante() {
-	c.mux.HandleFunc("GET /bande-passante", c.lecture(c.pageBandePassante))
+	c.mux.HandleFunc("GET /bandwidth", c.lecture(c.pageBandePassante))
 	// Période 15 min : le corps de la page, rechargé toutes les 30 s.
-	c.mux.HandleFunc("GET /fragments/bande-passante", c.lecture(c.fragmentBandePassante))
+	c.mux.HandleFunc("GET /fragments/bandwidth", c.lecture(c.fragmentBandePassante))
 	// « En direct » : un seul flux pour la page (machines suivies).
-	c.mux.HandleFunc("GET /bande-passante/direct", c.lecture(c.fluxDirectBP))
+	c.mux.HandleFunc("GET /bandwidth/live", c.lecture(c.fluxDirectBP))
 }
 
 // lienBP : adresse de la page avec un paramètre changé (les autres gardés).
@@ -219,9 +219,9 @@ func lienBP(v url.Values, cle, val string) string {
 		w.Del("seules")
 	}
 	if len(w) == 0 {
-		return "/bande-passante"
+		return "/bandwidth"
 	}
-	return "/bande-passante?" + w.Encode()
+	return "/bandwidth?" + w.Encode()
 }
 
 // ligneBP : une ligne d'un classement, prête à afficher.
@@ -564,7 +564,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 				nom = typ + " " + id
 			}
 			y = conso{Nom: nom, Instance: inst, Detail: typ + " " + id + " · " + inst,
-				Courbe: "/tableaux/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
+				Courbe: "/dashboards/proxmox?node=" + url.QueryEscape(inst) + "&periode=" + pq + "#machines-virtuelles-et-conteneurs"}
 			// Fiche : la machine mirador du même nom (agent dans la VM),
 			// sinon celle du nœud.
 			if _, ok := fiches[nom]; ok {
@@ -573,7 +573,7 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 				y.Lien = "/machines/" + url.PathEscape(inst)
 			}
 		case genreUnifiBP:
-			y = conso{Nom: k.Cle, Instance: inst, Detail: details[inst+"|"+k.Cle], Courbe: "/tableaux/unifi?periode=" + pq + "#trafic"}
+			y = conso{Nom: k.Cle, Instance: inst, Detail: details[inst+"|"+k.Cle], Courbe: "/dashboards/unifi?periode=" + pq + "#trafic"}
 			if y.Detail == "" {
 				y.Detail = "déconnecté"
 			}
@@ -581,8 +581,8 @@ func (c *Console) lireMesuresBP(ctx context.Context, p periodeBP, t time.Time, f
 			nom := k.Cle
 			avecReseau[inst] = true
 			y = conso{Nom: nom, Instance: inst, Detail: joindreBP(inst, v.detail[k]),
-				Lien:   "/conteneurs/" + url.PathEscape(inst) + "/" + url.PathEscape(nom),
-				Courbe: "/tableaux/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#reseau"}
+				Lien:   "/containers/" + url.PathEscape(inst) + "/" + url.PathEscape(nom),
+				Courbe: "/dashboards/conteneur?instance=" + url.QueryEscape(inst) + "&name=" + url.QueryEscape(nom) + "&periode=" + pq + "#reseau"}
 		default:
 			continue
 		}

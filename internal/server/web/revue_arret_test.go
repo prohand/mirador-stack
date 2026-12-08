@@ -33,7 +33,7 @@ func TestRevueArretCoupeLesFlux(t *testing.T) {
 	if err := s.Demarrer(); err != nil {
 		t.Fatal(err)
 	}
-	resp, err := http.Get("http://" + adr + "/direct")
+	resp, err := http.Get("http://" + adr + "/live")
 	if err != nil {
 		t.Fatal(err)
 	}

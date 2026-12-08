@@ -60,7 +60,7 @@ func TestPageSante(t *testing.T) {
 		t.Errorf("case Envois sans agent : %+v", d.Cases[3])
 	}
 
-	code, corps, _ := b.get(c, "/sante-mirador")
+	code, corps, _ := b.get(c, "/mirador-health")
 	if code != 200 {
 		t.Fatalf("code %d", code)
 	}
@@ -93,7 +93,7 @@ func TestPageSante(t *testing.T) {
 	if b.c.nbSante() == 0 {
 		t.Error("pastille du menu à zéro malgré des services à regarder")
 	}
-	if _, corps, _ := b.get(c, "/"); !strings.Contains(corps, `href="/sante-mirador"`) {
+	if _, corps, _ := b.get(c, "/"); !strings.Contains(corps, `href="/mirador-health"`) {
 		t.Error("entrée « Santé de mirador » absente du menu")
 	}
 }

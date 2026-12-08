@@ -80,7 +80,7 @@ type coupureSite struct {
 
 // Cle : identifiant dans l'adresse (site et début en secondes).
 func (c coupureSite) Lien() string {
-	return "/coupures?site=" + url.QueryEscape(c.Site) + "&debut=" + strconv.FormatInt(c.Debut.Unix(), 10)
+	return "/outages?site=" + url.QueryEscape(c.Site) + "&debut=" + strconv.FormatInt(c.Debut.Unix(), 10)
 }
 
 // Duree : durée (jusqu'à maintenant si en cours).

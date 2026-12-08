@@ -64,7 +64,7 @@ document.addEventListener("click", function (e) {
     z.enCours = true;
     fetch(z.url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
       .then(function (r) {
-        if (r.status === 401) { window.location = "/connexion"; return null; }
+        if (r.status === 401) { window.location = "/login"; return null; }
         return r.ok ? r.text() : null;
       })
       .then(function (html) {
@@ -231,7 +231,7 @@ document.addEventListener("change", function (e) {
   var a = document.querySelector("[data-assistant]");
   if (!a) { return; }
   function q(n) { return a.querySelector('[data-a="' + n + '"]'); }
-  var base = "/tableaux/" + encodeURIComponent(a.getAttribute("data-tableau"));
+  var base = "/dashboards/" + encodeURIComponent(a.getAttribute("data-tableau"));
   var etiquettes = [];
   q("metrique").addEventListener("change", function () {
     var opt = this.options[this.selectedIndex];
@@ -240,7 +240,7 @@ document.addEventListener("change", function (e) {
     remplir(q("filtre_etiquette"), [], "(aucun)");
     remplir(q("filtre_valeur"), [], "—");
     if (!this.value) { return; }
-    fetch(base + "/etiquettes?metrique=" + encodeURIComponent(this.value), { credentials: "same-origin" })
+    fetch(base + "/labels?metrique=" + encodeURIComponent(this.value), { credentials: "same-origin" })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         etiquettes = d.etiquettes || [];
@@ -259,7 +259,7 @@ document.addEventListener("change", function (e) {
     var d = { metrique: q("metrique").value, calcul: q("calcul").value, combiner: q("combiner").value, par: q("par").value,
       filtre_etiquette: q("filtre_etiquette").value, filtre_valeur: q("filtre_valeur").value };
     if (q("filtres_tableau").checked) { d.filtres_tableau = "1"; }
-    poster(base + "/construire", d).then(function (r) {
+    poster(base + "/build", d).then(function (r) {
       var err = q("erreur");
       if (r.erreur) { err.textContent = r.erreur; err.hidden = false; return; }
       err.hidden = true;
@@ -419,7 +419,7 @@ document.addEventListener("change", function (e) {
 
 // Recherche rapide (Ctrl+K ou bouton « Aller à… », SPEC § 58) : machines,
 // conteneurs, sondes, services, tableaux, pages et actions. La liste est lue
-// une fois (/donnees/aller) ; le filtrage se fait ici. Champ vide : favoris
+// une fois (/data/goto) ; le filtrage se fait ici. Champ vide : favoris
 // (☆ pour en ajouter) et pages récentes, retenus par ce navigateur. Tout est
 // inséré comme TEXTE. Flèches et Entrée pour choisir.
 (function () {
@@ -531,7 +531,7 @@ document.addEventListener("change", function (e) {
     boite.showModal();
     afficher();
     if (tout) { return; }
-    fetch("/donnees/aller", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
+    fetch("/data/goto", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (d) {
         // Liens internes seulement (jamais une adresse complète).
@@ -1160,7 +1160,7 @@ document.addEventListener("change", function (e) {
     if (Date.now() > finDirect) { arreter(); return; }
     if (document.hidden) { return; }
     fetch(bouton.getAttribute("data-logs-direct") + "&depuis=" + dernier, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
-      .then(function (r) { if (r.status === 401) { window.location = "/connexion"; return null; } return r.json(); })
+      .then(function (r) { if (r.status === 401) { window.location = "/login"; return null; } return r.json(); })
       .then(function (d) { if (d && d.lignes) { recevoir(d.lignes); } })
       .catch(function () {});
   }
@@ -1621,7 +1621,7 @@ document.addEventListener("change", function (e) {
 (function () {
   var cle = "mirador-periode", communes = ["1h", "6h", "24h", "7d", "30d"];
   var p = window.location.pathname;
-  if (!/^\/(machines\/[^/]+|tableaux\/[^/]+|logs)$/.test(p) || p === "/machines/ajouter" || !document.querySelector("a[href*='periode='], [name=periode]")) { return; }
+  if (!/^\/(machines\/[^/]+|tableaux\/[^/]+|logs)$/.test(p) || p === "/machines/add" || !document.querySelector("a[href*='periode='], [name=periode]")) { return; }
   var q = new URLSearchParams(window.location.search);
   var actuelle = q.get("periode");
   try {
@@ -1866,7 +1866,7 @@ document.addEventListener("change", function (ev) {
     });
   }
   function envoyer(corps) {
-    fetch("/compte/menu", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
+    fetch("/account/menu", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
       .then(function (r) {
         if (r.ok) { window.location.reload(); return; }
         return r.text().then(function (t) { window.alert("Menu non enregistré : " + t); });
@@ -1981,7 +1981,7 @@ document.addEventListener("change", function (ev) {
     if (b) { b.hidden = true; }
   }
   function envoyer(corps) {
-    fetch("/compte/accueil", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
+    fetch("/account/home", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
       .then(function (r) {
         if (r.ok) { window.location.reload(); return; }
         return r.text().then(function (t) { window.alert("Vue non enregistrée : " + t); });

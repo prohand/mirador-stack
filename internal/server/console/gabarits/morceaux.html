@@ -1,4 +1,4 @@
-{{define "tete-app"}}{{/* Application installée sur l'écran d'accueil (PWA, SPEC § 34.3) : manifeste et icônes. */}}<link rel="manifest" href="/statique/mirador.webmanifest">
+{{define "tete-app"}}{{/* Application installée sur l'écran d'accueil (PWA, SPEC § 34.3) : manifeste et icônes. */}}<link rel="manifest" href="/static/mirador.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="{{statique "icones/icone-apple-180.png"}}">
 <link rel="icon" type="image/png" sizes="192x192" href="{{statique "icones/icone-192.png"}}">
 <meta name="mobile-web-app-capable" content="yes">
@@ -46,7 +46,7 @@
 <label>Filtre <input type="search" data-filtre-alertes placeholder="alerte, machine, résumé…" maxlength="63" autocomplete="off"></label></div>
 <div class="defile"><table data-cartes>
 <thead><tr><th data-tri="gravite">Gravité</th><th data-tri="regle">Alerte</th><th data-tri="machine">Machine</th><th>Résumé</th><th data-tri="depuis">Depuis</th><th>État</th></tr></thead>
-<tbody>{{range $i, $a := .}}<tr data-rang="{{$i}}" data-gravite="{{if egal .Gravite "critical"}}3{{else if egal .Gravite "warning"}}2{{else}}1{{end}}" data-regle="{{nomAlerte .Regle}}" data-machine="{{.Machine}}" data-depuis="{{.Depuis}}" data-texte="{{nomAlerte .Regle}} {{.Regle}} {{.Machine}} {{.Resume}}"><td>{{template "gravite" .Gravite}}</td><td><a href="/alertes/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a></td>
+<tbody>{{range $i, $a := .}}<tr data-rang="{{$i}}" data-gravite="{{if egal .Gravite "critical"}}3{{else if egal .Gravite "warning"}}2{{else}}1{{end}}" data-regle="{{nomAlerte .Regle}}" data-machine="{{.Machine}}" data-depuis="{{.Depuis}}" data-texte="{{nomAlerte .Regle}} {{.Regle}} {{.Machine}} {{.Resume}}"><td>{{template "gravite" .Gravite}}</td><td><a href="/alerts/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a></td>
 <td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td>{{.Resume}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td>
 <td>{{if .Absente}}<span class="pastille attention" title="La machine n'envoie plus rien : l'alerte reste ouverte jusqu'au retour des données">Données absentes depuis {{.Absente}}</span>{{end}}{{if egal .Etat "en_attente"}}<span class="pastille">En attente</span>{{end}}{{if .Acquittee}}<span class="pastille ok">Acquittée</span>{{end}}{{if .Sourdine}}<span class="pastille info">Sourdine : {{.Sourdine}}</span>{{end}}</td></tr>{{end}}</tbody>
 </table></div><p class="vide" data-alertes-vide hidden>Aucune alerte ne correspond aux filtres.</p></div>{{else}}<p class="vide">Aucune alerte en cours.</p>{{end}}{{end}}
@@ -55,7 +55,7 @@
   <div><h1>Vue d'ensemble</h1>
   {{/* Sous-titre : ce que le bandeau ne dit pas (retour du 22/11 : « doublon »). */}}<p>{{with .D.R.NbSites}}{{.}} {{accord . "site(s)"}} · {{end}}mise à jour chaque minute</p></div>
   {{if .D.Nouveautes}}<span class="pastille attention" title="Éléments détectés par les agents, à valider sur la page de chaque machine">{{.D.Nouveautes}} à valider</span>{{end}}
-  <div class="actions">{{if .D.EnAttente}}<a class="bouton secondaire" href="/machines">{{.D.EnAttente}} en attente d'approbation</a>{{end}}{{if .Admin}}<a class="bouton" href="/machines/ajouter">+ Ajouter une machine</a>{{end}}{{if ne .D.Vue "ruche"}}<button type="button" class="secondaire" data-modifier-accueil title="Déplacer ou masquer les cartes de cette page">Modifier la vue</button>{{end}}</div>
+  <div class="actions">{{if .D.EnAttente}}<a class="bouton secondaire" href="/machines">{{.D.EnAttente}} en attente d'approbation</a>{{end}}{{if .Admin}}<a class="bouton" href="/machines/add">+ Ajouter une machine</a>{{end}}{{if ne .D.Vue "ruche"}}<button type="button" class="secondaire" data-modifier-accueil title="Déplacer ou masquer les cartes de cette page">Modifier la vue</button>{{end}}</div>
 </div>
 <p class="onglets onglets-accueil"><a {{if ne .D.Vue "ruche"}}class="actif" aria-current="page"{{end}} href="/?vue=resume" data-vue-accueil="resume">Résumé</a><a {{if eq .D.Vue "ruche"}}class="actif" aria-current="page"{{end}} href="/?vue=ruche" data-vue-accueil="ruche">Ruche</a></p>
 {{if eq .D.Vue "ruche"}}{{template "ruche" .D.Ruche}}{{else}}
@@ -65,15 +65,15 @@
   <a class="kpi {{index $.ClassesAccueil "machines"}}" data-bloc="machines" data-titre="Machines" href="/machines"><div class="kpi-tete"><span class="puce bleu"><svg class="icone"><use href="#i-machines"></use></svg></span>Machines</div>
     <div class="kpi-valeur">{{sub .D.Machines .D.Muettes}}<span> / {{.D.Machines}}</span></div>
     <div class="kpi-bas {{if .D.Muettes}}rouge{{else}}vert{{end}}">{{if .D.Muettes}}{{.D.Muettes}} {{accord .D.Muettes "muette(s)"}} depuis plus de 5 min{{else}}Toutes répondent{{end}}</div></a>
-  <a class="kpi {{index $.ClassesAccueil "alertes"}}" data-bloc="alertes" data-titre="Alertes" href="/alertes"><div class="kpi-tete"><span class="puce rouge"><svg class="icone"><use href="#i-alertes"></use></svg></span>Alertes</div>
+  <a class="kpi {{index $.ClassesAccueil "alertes"}}" data-bloc="alertes" data-titre="Alertes" href="/alerts"><div class="kpi-tete"><span class="puce rouge"><svg class="icone"><use href="#i-alertes"></use></svg></span>Alertes</div>
     <div class="kpi-valeur">{{.D.Actives}}</div>
     <div class="kpi-bas">{{.D.Critiques}} {{accord .D.Critiques "critique(s)"}} · {{.D.Avertissements}} {{accord .D.Avertissements "avertissement(s)"}}</div></a>
-  {{with .D.R.Sondes}}<a class="kpi {{index $.ClassesAccueil "sondes"}}{{if lt .OK .Total}} kpi-erreur{{end}}" data-bloc="sondes" data-titre="Sondes" href="/sondes"><div class="kpi-tete"><span class="puce vert"><svg class="icone"><use href="#i-globe"></use></svg></span>Sondes</div>
+  {{with .D.R.Sondes}}<a class="kpi {{index $.ClassesAccueil "sondes"}}{{if lt .OK .Total}} kpi-erreur{{end}}" data-bloc="sondes" data-titre="Sondes" href="/probes"><div class="kpi-tete"><span class="puce vert"><svg class="icone"><use href="#i-globe"></use></svg></span>Sondes</div>
     <div class="kpi-valeur">{{.OK}}<span> / {{.Total}}</span></div>
     <div class="kpi-bas {{if lt .OK .Total}}rouge{{end}}">{{if not .Total}}Aucune sonde{{else if lt .OK .Total}}En échec : {{.Echecs}}{{else}}Toutes réussissent{{end}}</div></a>{{end}}
-  {{with .D.R.Cert}}<a class="kpi {{index $.ClassesAccueil "certificats"}}{{if eq .Classe "erreur"}} kpi-erreur{{else if eq .Classe "attention"}} kpi-attention{{end}}" data-bloc="certificats" data-titre="Certificats" href="{{or .Lien "/sondes"}}"><div class="kpi-tete"><span class="puce vert"><svg class="icone"><use href="#i-cadenas"></use></svg></span>Certificats</div>
+  {{with .D.R.Cert}}<a class="kpi {{index $.ClassesAccueil "certificats"}}{{if eq .Classe "erreur"}} kpi-erreur{{else if eq .Classe "attention"}} kpi-attention{{end}}" data-bloc="certificats" data-titre="Certificats" href="{{or .Lien "/probes"}}"><div class="kpi-tete"><span class="puce vert"><svg class="icone"><use href="#i-cadenas"></use></svg></span>Certificats</div>
     {{if .Connu}}<div class="kpi-valeur">{{.Jours}}<span> j</span></div><div class="kpi-bas">Le plus proche : {{.Nom}}</div>{{else}}<div class="kpi-valeur moyen">—</div><div class="kpi-bas">Aucun certificat suivi</div>{{end}}</a>{{end}}
-  <a class="kpi {{index $.ClassesAccueil "stockage"}}" data-bloc="stockage" data-titre="Stockage" href="/reglages/conservation"><div class="kpi-tete"><span class="puce violet"><svg class="icone"><use href="#i-stockage"></use></svg></span>Stockage</div>
+  <a class="kpi {{index $.ClassesAccueil "stockage"}}" data-bloc="stockage" data-titre="Stockage" href="/settings/retention"><div class="kpi-tete"><span class="puce violet"><svg class="icone"><use href="#i-stockage"></use></svg></span>Stockage</div>
     <div class="kpi-valeur">{{enGo (somme .D.Metriques .D.Logs)}}<span> Go{{if .D.Plafond}} / {{enGoEntier .D.Plafond}}{{end}}</span></div>
     {{if .D.Plafond}}<div class="jauge violette"><i class="largeur-{{.D.PctStockage}}"></i></div>{{end}}</a>
 </div>
@@ -114,8 +114,8 @@
       <label>Filtre <input type="search" data-filtre-parc placeholder="nom, site, type…" maxlength="63" autocomplete="off"></label>
       <details class="colonnes"><summary class="bouton secondaire">Colonnes</summary><div class="menu-colonnes">
         {{range $c, $t := colonnesParc}}<label class="case"><input type="checkbox" data-colonne="{{$c}}" checked> {{$t}}</label>{{end}}</div></details>
-      {{if .D.LienLinux}}<a href="/tableaux/serveurs-linux">Tableau « Serveurs Linux » →</a>{{end}}
-      <a href="/mur" title="Vue pour un écran au mur : grands caractères, sans menu, rechargée toutes les 30 s">Écran mural ↗</a>
+      {{if .D.LienLinux}}<a href="/dashboards/serveurs-linux">Tableau « Serveurs Linux » →</a>{{end}}
+      <a href="/wall" title="Vue pour un écran au mur : grands caractères, sans menu, rechargée toutes les 30 s">Écran mural ↗</a>
     </div></div>
   {{if .D.Parc}}<div class="defile"><table class="parc" data-cartes data-colonnes-cachees="{{colonnesParcCachees .D.Parc}}">
   <thead><tr><th data-tri="nom">Machine</th><th class="col-site masque-tel" data-tri="site">Site</th><th class="col-type masque-tel" data-tri="type">Type</th><th data-tri="etat">État</th><th class="col-courbe masque-tel">CPU · 6 h</th><th class="col-cpu" data-tri="cpu">CPU</th><th class="col-memoire masque-tel" data-tri="memoire">Mémoire</th><th class="col-disque" data-tri="disque">Disque</th><th class="col-alertes" data-tri="alertes">Alertes</th><th class="col-valider masque-tel" data-tri="valider">À valider</th><th class="col-majs masque-tel" data-tri="majs">Mises à jour</th><th class="col-vu masque-tel" data-tri="vu">Vu il y a</th></tr></thead>
@@ -144,17 +144,17 @@
 <p class="vide" data-chaleur-vide hidden>Aucune machine ne correspond aux filtres.</p>
 <p class="legende-chaleur"><span class="ch-0"></span> &lt; 20 % <span class="ch-1"></span> 20 % <span class="ch-2"></span> 40 % <span class="ch-3"></span> 60 % <span class="ch-4"></span> 75 % <span class="ch-5"></span> ≥ 90 % <span class="ch-vide"></span> pas de données</p></section>{{end}}</div>
 <div class="pied-accueil {{index $.ClassesAccueil "bas"}}" data-bloc="bas" data-titre="Sauvegarde, canaux et mode">
-  <a href="/reglages/sauvegardes"><span class="puce {{if .D.SauvegardeOK}}vert{{else}}rouge{{end}}" aria-hidden="true"><svg class="icone"><use href="#i-sauvegarde"></use></svg></span>{{if .D.SauvegardeOK}}Sauvegarde du serveur : {{depuisS .D.DerniereSauvegarde.Fin}} ({{taille .D.DerniereSauvegarde.Taille}}){{else}}<span class="erreur-texte">Aucune sauvegarde réussie</span>{{end}}</a>
-  <a href="/reglages/notifications"><span class="puce {{if not .D.Canaux}}gris{{else if .D.Principal.EnPanne}}rouge{{else}}vert{{end}}" aria-hidden="true"><svg class="icone"><use href="#i-envoi"></use></svg></span>{{if .D.Canaux}}Canaux : {{range $i, $c := .D.Canaux}}{{if $i}}, {{end}}{{majuscule .Nom}} {{if .EnPanne}}en panne{{else}}OK{{end}}{{end}}{{else}}Canaux : aucun · configurer{{end}}</a>
-  {{if eq .D.Mode "ombre"}}<a href="/reglages/notifications"><span class="puce orange" aria-hidden="true"><svg class="icone"><use href="#i-eclair"></use></svg></span>Mode ombre : aucune notification envoyée</a>{{end}}
+  <a href="/settings/backups"><span class="puce {{if .D.SauvegardeOK}}vert{{else}}rouge{{end}}" aria-hidden="true"><svg class="icone"><use href="#i-sauvegarde"></use></svg></span>{{if .D.SauvegardeOK}}Sauvegarde du serveur : {{depuisS .D.DerniereSauvegarde.Fin}} ({{taille .D.DerniereSauvegarde.Taille}}){{else}}<span class="erreur-texte">Aucune sauvegarde réussie</span>{{end}}</a>
+  <a href="/settings/notifications"><span class="puce {{if not .D.Canaux}}gris{{else if .D.Principal.EnPanne}}rouge{{else}}vert{{end}}" aria-hidden="true"><svg class="icone"><use href="#i-envoi"></use></svg></span>{{if .D.Canaux}}Canaux : {{range $i, $c := .D.Canaux}}{{if $i}}, {{end}}{{majuscule .Nom}} {{if .EnPanne}}en panne{{else}}OK{{end}}{{end}}{{else}}Canaux : aucun · configurer{{end}}</a>
+  {{if eq .D.Mode "ombre"}}<a href="/settings/notifications"><span class="puce orange" aria-hidden="true"><svg class="icone"><use href="#i-eclair"></use></svg></span>Mode ombre : aucune notification envoyée</a>{{end}}
 </div>
 </div>
 {{end}}
 {{end}}
-{{define "onglets-alertes"}}<p class="onglets"><a {{if egal . "alertes"}}class="actif"{{end}} href="/alertes">Alertes</a><a {{if egal . "sourdine"}}class="actif"{{end}} href="/sourdine">Silences et maintenances</a><a {{if egal . "envois"}}class="actif"{{end}} href="/envois">Envois</a><a {{if egal . "coupures"}}class="actif"{{end}} href="/coupures">Coupures</a><a {{if egal . "incidents"}}class="actif"{{end}} href="/incidents">Incidents</a><a {{if egal . "evenements"}}class="actif"{{end}} href="/evenements">Événements</a><a {{if egal . "disponibilite"}}class="actif"{{end}} href="/disponibilite">Disponibilité</a><a {{if egal . "comparaison"}}class="actif"{{end}} href="/comparaison">Comparaison vmalert</a></p>{{end}}
-{{define "onglets-regles"}}<p class="onglets"><a {{if egal . "regles"}}class="actif"{{end}} href="/regles">Règles</a><a {{if egal . "nouvelle"}}class="actif"{{end}} href="/regles/nouvelle">Nouvelle règle</a><a {{if egal . "historique"}}class="actif"{{end}} href="/regles/historique">Modifications</a><a href="/regles/export.yaml">Exporter en YAML</a></p>{{end}}
+{{define "onglets-alertes"}}<p class="onglets"><a {{if egal . "alertes"}}class="actif"{{end}} href="/alerts">Alertes</a><a {{if egal . "sourdine"}}class="actif"{{end}} href="/mute">Silences et maintenances</a><a {{if egal . "envois"}}class="actif"{{end}} href="/deliveries">Envois</a><a {{if egal . "coupures"}}class="actif"{{end}} href="/outages">Coupures</a><a {{if egal . "incidents"}}class="actif"{{end}} href="/incidents">Incidents</a><a {{if egal . "evenements"}}class="actif"{{end}} href="/events">Événements</a><a {{if egal . "disponibilite"}}class="actif"{{end}} href="/uptime">Disponibilité</a><a {{if egal . "comparaison"}}class="actif"{{end}} href="/comparison">Comparaison vmalert</a></p>{{end}}
+{{define "onglets-regles"}}<p class="onglets"><a {{if egal . "regles"}}class="actif"{{end}} href="/rules">Règles</a><a {{if egal . "nouvelle"}}class="actif"{{end}} href="/rules/new">Nouvelle règle</a><a {{if egal . "historique"}}class="actif"{{end}} href="/rules/history">Modifications</a><a href="/rules/export.yaml">Exporter en YAML</a></p>{{end}}
 {{define "form-regle"}}<section class="carte"><h2>Définition</h2>
-<form method="post" action="/regles/enregistrer" class="pile large">{{template "csrf" .CSRF}}{{if .D.Nouvelle}}<input type="hidden" name="nouvelle" value="1">{{end}}
+<form method="post" action="/rules/save" class="pile large">{{template "csrf" .CSRF}}{{if .D.Nouvelle}}<input type="hidden" name="nouvelle" value="1">{{end}}
 <label>Nom <input name="nom" value="{{.D.R.Nom}}" required pattern="[A-Za-z][A-Za-z0-9_]{0,63}" maxlength="64" {{if not .D.Nouvelle}}readonly{{end}}></label>
 <label>Groupe <input name="groupe" value="{{.D.R.Groupe}}" required pattern="[A-Za-z][A-Za-z0-9_]{0,63}" maxlength="64"></label>
 <label>Expression (PromQL) <textarea name="expr" rows="4" required maxlength="4096">{{.D.R.Expr}}</textarea></label>
@@ -180,7 +180,7 @@
 {{define "avancement-certificat"}}<ol class="avancement"{{if .EnCours}} data-recharger="15"{{end}}>{{range .Etapes}}<li class="av-{{.Etat}}"><span class="av-puce" aria-hidden="true"></span><div><strong>{{.Titre}}</strong> <span class="masque-visuel">({{if egal .Etat "fait"}}fait{{else if egal .Etat "encours"}}en cours{{else if egal .Etat "erreur"}}en échec{{else}}à venir{{end}})</span>{{if .Detail}}<small>{{.Detail}}</small>{{end}}</div></li>{{end}}</ol>
 {{if .EnCours}}<p class="aide"><small class="aide">Page rechargée toute seule toutes les 15 s tant qu'une étape avance.</small></p>{{end}}{{end}}
 {{define "onglets-reglages"}}<p class="onglets">{{$m := .Actif}}{{range sectionsReglages .Olvid}}<a {{if egal .Cle $m}}class="actif" aria-current="page"{{end}} href="{{.Href}}">{{.Titre}}</a>{{end}}</p>{{end}}
-{{define "onglets-machines"}}<p class="onglets"><a {{if egal . "machines"}}class="actif" aria-current="page"{{end}} href="/machines">Machines</a><a {{if egal . "maj"}}class="actif" aria-current="page"{{end}} href="/mises-a-jour">Mises à jour des agents</a><a {{if egal . "modeles"}}class="actif" aria-current="page"{{end}} href="/modeles">Modèles</a><a {{if egal . "agents"}}class="actif" aria-current="page"{{end}} href="/reglages/agents">Configuration des agents</a></p>{{end}}
+{{define "onglets-machines"}}<p class="onglets"><a {{if egal . "machines"}}class="actif" aria-current="page"{{end}} href="/machines">Machines</a><a {{if egal . "maj"}}class="actif" aria-current="page"{{end}} href="/updates">Mises à jour des agents</a><a {{if egal . "modeles"}}class="actif" aria-current="page"{{end}} href="/templates">Modèles</a><a {{if egal . "agents"}}class="actif" aria-current="page"{{end}} href="/settings/agents">Configuration des agents</a></p>{{end}}
 {{define "titre-icone"}}{{if .Icone}}<div class="titre-icone"><span class="puce {{if .Teinte}}{{.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><h2>{{.Titre}}</h2></div>{{else}}<h2>{{.Titre}}</h2>{{end}}{{end}}
 {{define "choix-icone"}}<fieldset class="icones"><legend>Icône (facultative)</legend>{{$i := .Icone}}{{$te := .Teinte}}
 <label class="choix-icone" title="Aucune"><input type="radio" name="icone" value="" {{if not $i}}checked{{end}}><span>Aucune</span></label>
@@ -261,27 +261,27 @@
 <small>Une valeur par ligne{{if $l.Aide}} — {{$l.Aide}}{{end}}. Rien de secret : visible dans les mesures.</small></label>{{end}}
 {{define "plus"}}<a class="aide-plus" href="{{docs .}}" target="_blank" rel="noopener noreferrer">En savoir plus ›</a>{{end}}
 {{define "action-alerte"}}{{/* . = {Page, Alerte, Retour} via dict */}}<div class="actions-alerte">
-{{if and .Admin (not .A.Acquittee)}}<details class="menu-silence"><summary title="Je m'en occupe : plus de rappel pendant la durée choisie">Acquitter ▾</summary><form method="post" action="/alertes/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="acquitter"><input type="hidden" name="retour" value="{{.Retour}}">
+{{if and .Admin (not .A.Acquittee)}}<details class="menu-silence"><summary title="Je m'en occupe : plus de rappel pendant la durée choisie">Acquitter ▾</summary><form method="post" action="/alerts/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="acquitter"><input type="hidden" name="retour" value="{{.Retour}}">
 <button name="duree_ack" value="4h">4 h</button><button name="duree_ack" value="24h">24 h</button><button name="duree_ack" value="fin">jusqu'à la fin</button></form></details>{{end}}
-{{if .Admin}}<details class="menu-silence"><summary>Silence ▾</summary><form method="post" action="/alertes/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence"><input type="hidden" name="retour" value="{{.Retour}}">
+{{if .Admin}}<details class="menu-silence"><summary>Silence ▾</summary><form method="post" action="/alerts/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence"><input type="hidden" name="retour" value="{{.Retour}}">
 <button name="duree" value="1h">1 h</button><button name="duree" value="4h">4 h</button><button name="duree" value="24h">24 h</button></form></details>{{end}}
-<a class="bouton secondaire petit" href="/alertes/{{.A.ID}}#graphique">Graphique</a></div>{{end}}
+<a class="bouton secondaire petit" href="/alerts/{{.A.ID}}#graphique">Graphique</a></div>{{end}}
 {{define "alertes-en-cours"}}{{$v := .D}}<div data-nb-alertes="{{$v.Total}}">
 {{template "sites-injoignables" $v.Sites}}
 <div class="resume-alertes">
- <a class="tuile critique" href="/alertes?vue={{$v.Vue}}"><small>Critiques</small><b>{{$v.Critiques}}</b></a>
- <a class="tuile avert" href="/alertes?vue={{$v.Vue}}"><small>Avertissements</small><b>{{$v.Avertissements}}</b></a>
- <a class="tuile info" href="/alertes?vue={{$v.Vue}}"><small>Infos</small><b>{{$v.Infos}}</b></a>
+ <a class="tuile critique" href="/alerts?vue={{$v.Vue}}"><small>Critiques</small><b>{{$v.Critiques}}</b></a>
+ <a class="tuile avert" href="/alerts?vue={{$v.Vue}}"><small>Avertissements</small><b>{{$v.Avertissements}}</b></a>
+ <a class="tuile info" href="/alerts?vue={{$v.Vue}}"><small>Infos</small><b>{{$v.Infos}}</b></a>
  <span class="tuile"><small>Nouvelles depuis ta dernière visite</small><b data-nb-nouvelles>0</b></span>
 </div>
 {{if eq $v.Vue "liste"}}<section class="carte">{{template "liste-alertes" $v.Liste}}</section>
 {{else if $v.Groupes}}{{range $g := $v.Groupes}}<details class="carte groupe-alertes"{{if $g.Ouvert}} open{{end}}><summary>{{with $g.Gravites}}<span class="point-gravite {{index . 0}}" title="Alerte la plus grave du groupe"></span>{{end}}<strong><a href="{{$g.Lien}}">{{$g.Titre}}</a></strong><span class="nb">{{len $g.Alertes}} {{accord (len $g.Alertes) "alerte(s)"}}{{with $g.Resume}} · {{.}}{{end}}</span>
-{{if and $.Admin $v.Grand (gt (len $g.Alertes) 1)}}<span class="actions-groupe"><form method="post" action="/alertes/groupe" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="vue" value="{{$v.Vue}}"><input type="hidden" name="cle" value="{{$g.Cle}}"><input type="hidden" name="retour" value="{{$v.Retour}}">
+{{if and $.Admin $v.Grand (gt (len $g.Alertes) 1)}}<span class="actions-groupe"><form method="post" action="/alerts/group" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="vue" value="{{$v.Vue}}"><input type="hidden" name="cle" value="{{$g.Cle}}"><input type="hidden" name="retour" value="{{$v.Retour}}">
 <button name="action" value="acquitter" class="petit secondaire" title="Je m'en occupe : plus de rappel pendant 4 h">Acquitter les {{len $g.Alertes}}</button>
 <button name="action" value="silence" class="petit secondaire" title="Silence d'une heure sur chacune">Silence 1 h</button></form></span>{{end}}</summary>
 <div class="defile"><table class="table-alertes" data-cartes><thead><tr><th>Gravité</th><th>Alerte</th><th>6 dernières heures</th><th>Depuis</th><th></th></tr></thead><tbody>
 {{range $g.Alertes}}<tr class="ligne-alerte" data-depuis="{{.Depuis}}"><td>{{template "gravite" .Gravite}}</td>
-<td><a class="titre" href="/alertes/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a>{{if and (eq $v.Vue "regle") .Machine}} · <a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}<span class="resume">{{.Resume}}</span>
+<td><a class="titre" href="/alerts/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a>{{if and (eq $v.Vue "regle") .Machine}} · <a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}<span class="resume">{{.Resume}}</span>
 {{if .Absente}}<span class="pastille attention" title="La machine n'envoie plus rien : l'alerte reste ouverte jusqu'au retour des données">Données absentes depuis {{.Absente}}</span>{{end}}{{if eq .Etat "en_attente"}}<span class="pastille">En attente</span>{{end}}{{if .Acquittee}}<span class="pastille ok">Acquittée</span>{{end}}{{if .Sourdine}}<span class="pastille info">Sourdine : {{.Sourdine}}</span>{{end}}</td>
 <td>{{if .Courbe}}{{.Courbe}}{{else}}<span class="pale">—</span>{{end}}</td><td class="nombre">{{depuisMs .Depuis}}</td>
 <td>{{template "action-alerte" (dict "Admin" $.Admin "CSRF" $.CSRF "A" . "Retour" $v.Retour)}}</td></tr>{{end}}
@@ -293,21 +293,21 @@
 </div>{{end}}
 {{define "liste-attente"}}{{if .}}<details class="carte attente-alertes"><summary><strong>En attente</strong> ({{len .}})<span class="sep-point"> · </span><span class="sous">conditions vraies, pas encore des alertes : rien n'est compté ni envoyé</span></summary>
 <div class="defile"><table data-cartes><thead><tr><th>Gravité</th><th>Règle</th><th>Machine</th><th>Vraie depuis</th><th>Deviendra une alerte</th></tr></thead><tbody>
-{{range .}}<tr><td>{{template "gravite" .Gravite}}</td><td><a href="/alertes/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td><td>{{.Reste}} <small class="pale">si elle dure</small></td></tr>{{end}}
+{{range .}}<tr><td>{{template "gravite" .Gravite}}</td><td><a href="/alerts/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td><td>{{.Reste}} <small class="pale">si elle dure</small></td></tr>{{end}}
 </tbody></table></div></details>{{end}}{{end}}
 {{define "liste-masquees"}}{{if .}}<details class="carte attente-alertes"><summary><strong>Masquées par une panne</strong> ({{len .}}) · <span class="sous">suites d'une alerte déjà affichée (machine muette, équipement parent en panne) : rien n'est compté ni envoyé</span></summary>
 <div class="defile"><table data-cartes><thead><tr><th>Gravité</th><th>Alerte</th><th>Machine</th><th>Depuis</th><th>Masquée car</th></tr></thead><tbody>
-{{range .}}<tr><td>{{template "gravite" .Gravite}}</td><td><a href="/alertes/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a>{{if .Resume}}<span class="resume">{{.Resume}}</span>{{end}}</td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td><td>{{majuscule .Sourdine}}</td></tr>{{end}}
+{{range .}}<tr><td>{{template "gravite" .Gravite}}</td><td><a href="/alerts/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a>{{if .Resume}}<span class="resume">{{.Resume}}</span>{{end}}</td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td><td>{{majuscule .Sourdine}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}{{end}}
 {{define "liste-prises"}}{{if .L}}<details class="carte prises-alertes"><summary><strong>Prises en charge</strong> ({{len .L}}) · <span class="sous">acquittées : pas comptées, pas de rappel pendant la durée choisie</span></summary>
 <div class="defile"><table data-cartes><thead><tr><th>Gravité</th><th>Alerte</th><th>Machine</th><th>Depuis</th><th>Prise en charge</th><th></th></tr></thead><tbody>
-{{range .L}}<tr><td>{{template "gravite" .Gravite}}</td><td><a href="/alertes/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a>{{if .Resume}}<span class="resume">{{.Resume}}</span>{{end}}</td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td>
+{{range .L}}<tr><td>{{template "gravite" .Gravite}}</td><td><a href="/alerts/{{.ID}}" title="Règle {{.Regle}}">{{nomAlerte .Regle}}</a>{{if .Resume}}<span class="resume">{{.Resume}}</span>{{end}}</td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td>
 <td>par <strong>{{.AcquitteePar}}</strong> à {{.AcquitteeLe}}<br><small class="pale">{{if .AcquitteeJusqua}}jusqu'au {{.AcquitteeJusqua}}, puis rappel si elle dure{{else}}jusqu'à la fin de l'alerte{{end}}</small></td>
-<td>{{if $.Admin}}<form method="post" action="/alertes/{{.ID}}" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="reprendre"><input type="hidden" name="retour" value="{{$.Retour}}"><button class="secondaire petit" title="De nouveau à traiter (rappels repris)">Reprendre</button></form>{{end}}</td></tr>{{end}}
+<td>{{if $.Admin}}<form method="post" action="/alerts/{{.ID}}" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="reprendre"><input type="hidden" name="retour" value="{{$.Retour}}"><button class="secondaire petit" title="De nouveau à traiter (rappels repris)">Reprendre</button></form>{{end}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}{{end}}
 {{define "choix-liste-form"}}<select name="{{.Nom}}" form="{{.Form}}" aria-label="{{.Nom}}">{{$a := .Actuel}}<option value="">(aucun)</option>{{range .Valeurs}}<option {{if egal . $a}}selected{{end}}>{{.}}</option>{{end}}{{if and $a (not (dansListe $a .Valeurs))}}<option selected>{{$a}}</option>{{end}}</select>{{end}}
 {{define "etat-canal"}}{{if not .Actif}}<span class="pastille">Inactif</span>{{else if .E.EnPanne}}<span class="pastille erreur" title="{{.E.Erreur}}">En panne</span>{{else if eq .Nom .C.Principal}}<span class="pastille ok">Actif · principal</span>{{else if eq .Nom .C.Secours}}<span class="pastille ok">Actif · secours</span>{{else}}<span class="pastille ok">Actif</span>{{end}}{{end}}
-{{define "sites-injoignables"}}{{range .}}<p class="message erreur site-injoignable">📡 <strong>Site {{.Site}} injoignable</strong> depuis {{date .Depuis}} : ses {{len .Machines}} machines ({{joindre .Machines}}) se sont tues en même temps (coupure d'internet ou de courant ?). Un seul message envoyé pour le site, un autre au retour. <a href="/coupures?site={{.Site}}">Suivre la coupure</a></p>
+{{define "sites-injoignables"}}{{range .}}<p class="message erreur site-injoignable">📡 <strong>Site {{.Site}} injoignable</strong> depuis {{date .Depuis}} : ses {{len .Machines}} machines ({{joindre .Machines}}) se sont tues en même temps (coupure d'internet ou de courant ?). Un seul message envoyé pour le site, un autre au retour. <a href="/outages?site={{.Site}}">Suivre la coupure</a></p>
 {{end}}{{end}}
 {{define "detail-machine"}}{{$d := .D}}<div class="panneau-tete"><h2>{{$d.Titre}} · {{$d.Machine}}</h2><button type="button" class="secondaire petit" data-fermer-panneau>Fermer</button></div>
 <p class="onglets">{{range $d.Onglets}}<a href="/machines/{{$d.Machine}}/detail/{{.Quoi}}" data-panneau{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Titre}}</a>{{end}}</p>
@@ -329,9 +329,9 @@
 {{define "filtre-sur"}}{{if .Texte}}<p class="message filtre-sur">Filtré sur <strong>{{.Texte}}</strong> · <a href="{{.ToutVoir}}">tout voir</a></p>{{end}}{{end}}
 {{/* Ajout des sondes d'une machine : ping et sondes proposées (SPEC § 60, § 62) ;
      page machine et page Sondes (§ 69). dict : S (vueSondesMachine), CSRF, Retour. */}}
-{{define "form-sondes-machine"}}{{with .S}}{{if .AgentAncien}}<p class="message">L'agent de cette machine ne donne pas encore ses adresses (version 0.3.9 ou plus) : <a href="/mises-a-jour">le mettre à jour</a> ; sans adresse, pas de sondes proposées. Le ping reste possible en tapant l'adresse.</p>{{end}}
+{{define "form-sondes-machine"}}{{with .S}}{{if .AgentAncien}}<p class="message">L'agent de cette machine ne donne pas encore ses adresses (version 0.3.9 ou plus) : <a href="/updates">le mettre à jour</a> ; sans adresse, pas de sondes proposées. Le ping reste possible en tapant l'adresse.</p>{{end}}
 {{if .SiteSansColl}}<p class="message">Aucun collecteur sur le site « {{.Site}} » : choisir un collecteur d'un autre site qui peut joindre la machine.</p>{{else if .SansSite}}<p class="message">Machine sans site : choisir depuis quel site (quel collecteur) faire les sondes. On peut aussi lui donner un site dans « Modifier la machine ».</p>{{end}}
-<form method="post" action="/machines/{{$.S.Machine}}/sondes" class="sondes-machine">{{template "csrf" $.CSRF}}{{if $.Retour}}<input type="hidden" name="retour" value="{{$.Retour}}">{{end}}
+<form method="post" action="/machines/{{$.S.Machine}}/probes" class="sondes-machine">{{template "csrf" $.CSRF}}{{if $.Retour}}<input type="hidden" name="retour" value="{{$.Retour}}">{{end}}
 <div class="ligne"><label>Depuis <select name="depuis" required>{{if not .DepuisDefaut}}<option value="">— choisir le site —</option>{{end}}{{range .Depuis}}<option value="{{.Nom}}"{{if eq .Nom $.S.DepuisDefaut}} selected{{end}}>{{.Libelle}}</option>{{end}}</select></label></div>
 <fieldset class="adresses-ping"><legend>Ping</legend>
 {{if .Adresses}}<p class="sous">Adresses données par l'agent : cocher celles à pinguer (un ping par adresse) ; décocher un ping existant le retire.</p>
@@ -340,7 +340,7 @@
 </fieldset>
 {{if .Propositions}}<h3>Sondes proposées</h3>
 <div class="defile"><table data-cartes data-sans-filtre><thead><tr><th></th><th>Service</th><th>Cible</th><th>Nom de la sonde</th></tr></thead><tbody>
-{{range .Propositions}}<tr{{if .Inconnu}} class="doux"{{end}}><td>{{if .DejaIci}}<input type="hidden" name="present_p" value="{{.Deja}}"><input type="checkbox" name="garder_p" value="{{.Deja}}" checked aria-label="{{.Quoi}} (décocher pour retirer)">{{else if .Deja}}<span class="pastille ok" title="déjà sondé par « {{.Deja}} »">✓</span>{{else}}<input type="checkbox" name="p" value="{{.Valeur}}" aria-label="{{.Quoi}}"{{if .Coche}} checked{{end}}>{{end}}</td><td class="sans-coupure">{{.Quoi}}</td><td><code>{{.Cible}}</code></td><td>{{if .Deja}}<a href="/sondes/{{.Deja}}">{{.Deja}}</a>{{else}}{{.Nom}}{{end}}</td></tr>{{end}}
+{{range .Propositions}}<tr{{if .Inconnu}} class="doux"{{end}}><td>{{if .DejaIci}}<input type="hidden" name="present_p" value="{{.Deja}}"><input type="checkbox" name="garder_p" value="{{.Deja}}" checked aria-label="{{.Quoi}} (décocher pour retirer)">{{else if .Deja}}<span class="pastille ok" title="déjà sondé par « {{.Deja}} »">✓</span>{{else}}<input type="checkbox" name="p" value="{{.Valeur}}" aria-label="{{.Quoi}}"{{if .Coche}} checked{{end}}>{{end}}</td><td class="sans-coupure">{{.Quoi}}</td><td><code>{{.Cible}}</code></td><td>{{if .Deja}}<a href="/probes/{{.Deja}}">{{.Deja}}</a>{{else}}{{.Nom}}{{end}}</td></tr>{{end}}
 </tbody></table></div>
 <small class="aide">Cocher pour ajouter, décocher une sonde déjà créée pour la retirer. Cochés d'office : HTTPS, HTTP et SSH. HTTPS par l'adresse IP : certificat non vérifié (il ne peut pas correspondre à une adresse). Après l'ajout, « Modifier » permet de viser le nom du site et de renommer la sonde.</small>
 <div class="ligne"><button name="action" value="ajouter" data-code>Enregistrer les sondes</button></div>{{else if not .AgentAncien}}<p class="vide">Aucun port ouvert vers le réseau trouvé par l'agent (ou détection en cours : quelques minutes après le démarrage de l'agent).</p>{{end}}
@@ -348,7 +348,7 @@
 {{/* Dernières alertes d'un élément, avec le retour à la normale (SPEC § 72). */}}
 {{define "dernieres-alertes"}}<section class="carte" id="dernieres-alertes"><div class="entete-carte"><h2>Dernières alertes</h2>{{if .ToutVoir}}<a class="pastille" href="{{.ToutVoir}}">Tout l'historique</a>{{end}}</div>
 {{if .Lignes}}<div class="defile"><table data-cartes data-sans-filtre class="dernieres-alertes"><thead><tr><th>Gravité</th><th>Alerte</th><th>Début</th><th>Retour à la normale</th><th class="nombre">Durée</th></tr></thead><tbody>
-{{range .Lignes}}<tr{{if .EnCours}} class="en-cours g-{{.Gravite}}"{{end}}><td>{{template "gravite" .Gravite}}</td><td><a href="/alertes/{{.ID}}" title="Règle {{.Regle}}"><strong>{{nomAlerte .Regle}}</strong></a>{{if .Resume}}<br><small class="doux">{{.Resume}}</small>{{end}}{{if .PriseEnCharge}}<br><small class="doux">prise en charge par {{.PriseEnCharge}}</small>{{end}}</td><td class="sans-coupure">{{date .Debut}}</td><td class="sans-coupure">{{if .EnCours}}<span class="pastille {{if egal .Gravite "critical"}}erreur{{else if egal .Gravite "warning"}}attention{{else}}info{{end}}">En cours</span>{{else}}<span class="pastille ok">✓ {{date .Fin}}</span>{{end}}</td><td class="nombre sans-coupure">{{.Duree}}</td></tr>{{end}}
+{{range .Lignes}}<tr{{if .EnCours}} class="en-cours g-{{.Gravite}}"{{end}}><td>{{template "gravite" .Gravite}}</td><td><a href="/alerts/{{.ID}}" title="Règle {{.Regle}}"><strong>{{nomAlerte .Regle}}</strong></a>{{if .Resume}}<br><small class="doux">{{.Resume}}</small>{{end}}{{if .PriseEnCharge}}<br><small class="doux">prise en charge par {{.PriseEnCharge}}</small>{{end}}</td><td class="sans-coupure">{{date .Debut}}</td><td class="sans-coupure">{{if .EnCours}}<span class="pastille {{if egal .Gravite "critical"}}erreur{{else if egal .Gravite "warning"}}attention{{else}}info{{end}}">En cours</span>{{else}}<span class="pastille ok">✓ {{date .Fin}}</span>{{end}}</td><td class="nombre sans-coupure">{{.Duree}}</td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">Aucune alerte pour l'instant.</p>{{end}}</section>{{end}}
 {{define "frise-tache"}}{{if .}}<span class="frise-tache" title="Dernières exécutions (la plus récente à droite)">{{range .}}<i class="{{.Classe}}" title="{{.Titre}}"></i>{{end}}</span>{{end}}{{end}}
 {{define "puces-tache"}}{{if .}}<div class="puces-tache">{{range .}}<span class="puce-info{{if .Classe}} {{.Classe}}{{end}}">{{.Texte}}</span>{{end}}</div>{{end}}{{end}}
@@ -369,8 +369,8 @@
 {{/* « En ce moment » (SPEC § 29 et § 97 ; retour du 20/11 : « En direct »
      et « En ce moment » réunis). Valeurs enregistrées d'abord ; si l'agent
      sait faire le direct, mirador.js les remplace chaque seconde et dessine
-     les courbes (flux /machines/<nom>/direct). */}}
-{{define "en-ce-moment"}}<section class="carte direct ecm" id="maintenant"{{if eq .Direct "ok"}} data-direct="/machines/{{.Nom}}/direct"{{end}}>
+     les courbes (flux /machines/<nom>/live). */}}
+{{define "en-ce-moment"}}<section class="carte direct ecm" id="maintenant"{{if eq .Direct "ok"}} data-direct="/machines/{{.Nom}}/live"{{end}}>
 <div class="ecm-tete">{{if eq .Direct "ok"}}<span class="point-direct" title="En direct" aria-label="En direct"></span>{{end}}<h2>En ce moment</h2>
 <span class="doux" data-direct-etat>{{if eq .Direct "ok"}}connexion à l'agent…{{else if eq .Direct "ancien"}}moyenne des 5 dernières minutes · agent trop ancien pour le direct (à mettre à jour){{else}}moyenne des 5 dernières minutes{{end}}</span>
 {{if eq .Direct "ok"}}<div class="actions"><button type="button" class="secondaire petit" data-direct-pause hidden>⏸ Pause</button><button type="button" class="petit" data-direct-reprendre hidden>▶ Continuer en direct</button></div>{{end}}</div>
@@ -390,7 +390,7 @@
 {{/* Résultat de « Vérifier maintenant » : bandeau compact (se recharge seul pendant l'attente). */}}
 {{define "resultat-verif"}}<div class="bandeau-accueil {{.Classe}} resultat-verif"{{if .Recharger}} data-recharger="5"{{end}} role="status"><span class="puce {{if eq .Classe "ok"}}vert{{else if eq .Classe "info"}}bleu{{else}}orange{{end}}" aria-hidden="true"><svg class="icone"><use href="#i-{{if eq .Classe "ok"}}ok{{else if eq .Classe "info"}}horloge{{else}}attention{{end}}"></use></svg></span><div class="d"><h2>{{.Titre}}</h2><p>{{.Texte}}</p></div></div>{{end}}
 
-{{define "verifier-sonde"}}{{if .Ok}}<form method="post" action="/sondes/{{.Nom}}/essai" class="enligne verifier-sonde">{{template "csrf" .CSRF}}<input type="hidden" name="retour" value="{{.Retour}}"><button class="secondaire petit" title="Faire l'essai tout de suite, sans attendre le rythme">↻ Vérifier maintenant</button></form>{{else}}<a class="pastille attention verifier-impossible" href="/mises-a-jour#machines" title="{{.Pourquoi}}">↻ {{.Pourquoi}}</a>{{end}}{{end}}
+{{define "verifier-sonde"}}{{if .Ok}}<form method="post" action="/probes/{{.Nom}}/test" class="enligne verifier-sonde">{{template "csrf" .CSRF}}<input type="hidden" name="retour" value="{{.Retour}}"><button class="secondaire petit" title="Faire l'essai tout de suite, sans attendre le rythme">↻ Vérifier maintenant</button></form>{{else}}<a class="pastille attention verifier-impossible" href="/updates#machines" title="{{.Pourquoi}}">↻ {{.Pourquoi}}</a>{{end}}{{end}}
 
 {{/* État du token d'une machine (page machine, retour du 22/11). */}}
 {{define "etat-token"}}{{with .D.Token}}{{if .Actifs}}<span class="pastille ok">Token actif</span> créé le {{dateS .CreeLe}}{{if gt .Actifs 1}} ({{.Actifs}} actifs){{end}}. {{if .DernierEnvoi}}Dernier envoi reçu avec ce token : {{depuisS .DernierEnvoi}}.{{else}}Aucun envoi reçu avec ce token depuis le démarrage du serveur.{{end}}{{else}}<span class="pastille">Aucun token</span> {{if $.D.RelevePar}}Les données passent par le collecteur {{$.D.RelevePar}} ; un token ne sert que si l'équipement envoie lui-même (Telegraf d'OPNsense).{{else}}La machine ne peut pas envoyer.{{end}}{{end}}{{end}}{{end}}
@@ -406,7 +406,7 @@
 
 {{/* Bloc « Pare-feu » de la page machine (SPEC § 136, maquette validée le 27/11). */}}
 {{define "bloc-parefeu"}}{{$p := .P}}<section class="carte bloc-parefeu" id="parefeu">
-<div class="pf-tete"><h2>Pare-feu</h2><span class="pastille {{$p.Classe}}">{{$p.Etat}}</span>{{if $p.Recus24h}}<a class="pf-droite" href="/flux-bloques?pf={{$p.Nom}}&amp;periode=24h">Voir sur Flux bloqués →</a>{{end}}</div>
+<div class="pf-tete"><h2>Pare-feu</h2><span class="pastille {{$p.Classe}}">{{$p.Etat}}</span>{{if $p.Recus24h}}<a class="pf-droite" href="/blocked-flows?pf={{$p.Nom}}&amp;periode=24h">Voir sur Flux bloqués →</a>{{end}}</div>
 <div class="pf-etat">
 {{if $p.Equipement}}<div><small>Pare-feu</small><b>OPNsense</b><em>syslog vers {{$p.Collecteur}}</em></div>
 <div><small>Lignes filterlog</small><b>{{if $p.Filterlog1h}}reçues{{else}}aucune depuis 1 h{{end}}</b><em>{{if $p.Filterlog1h}}{{nombre $p.Filterlog1h}} sur 1 h{{else}}application filterlog et niveau « info » dans la destination syslog d'OPNsense{{end}}</em></div>

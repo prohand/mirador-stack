@@ -114,13 +114,13 @@ func TestPageCoupures(t *testing.T) {
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	avant := time.Now()
-	code, corps, _ := b.get(c, "/coupures?site=maison")
+	code, corps, _ := b.get(c, "/outages?site=maison")
 	t.Logf("page des coupures (2 machines, 5 h de relevés à 30 s) : %v, %d octets", time.Since(avant), len(corps))
 	if code != 200 {
 		t.Fatalf("code %d", code)
 	}
 	for _, attendu := range []string{"Coupures de site", "Bilan : site maison", "Coupures des 30 derniers jours (1)",
-		`<span class="pastille ok">Rattrapé</span>`, "Trou : 3 lot(s) jeté(s)", "3,0 Mo", "(37 % de 8 Mo)", `class="actif" href="/coupures"`,
+		`<span class="pastille ok">Rattrapé</span>`, "Trou : 3 lot(s) jeté(s)", "3,0 Mo", "(37 % de 8 Mo)", `class="actif" href="/outages"`,
 		// Autonomie (revue du 29/11, A1) : nas, mémoire seule (8 Mo / 120 o/s) ;
 		// pve, mémoire + 70 % du tampon disque par défaut (22 Mo).
 		`19 h 25 <small class="pale">(8,0 Mo,`, `2 j <small class="pale">(22,0 Mo,`} {
@@ -128,7 +128,7 @@ func TestPageCoupures(t *testing.T) {
 			t.Errorf("page des coupures : %q absent", attendu)
 		}
 	}
-	if _, corps, _ = b.get(c, "/coupures?site=inconnu"); !strings.Contains(corps, "Aucune coupure trouvée pour le site inconnu") {
+	if _, corps, _ = b.get(c, "/outages?site=inconnu"); !strings.Contains(corps, "Aucune coupure trouvée pour le site inconnu") {
 		t.Error("site sans coupure : message absent")
 	}
 }
@@ -155,7 +155,7 @@ func TestBandeauSiteInjoignable(t *testing.T) {
 	b.c.pages.executer(w, http.StatusOK, "alertes-fragment", Page{D: donneesEnCours{Vue: "machine",
 		Sites: []notif.SiteInjoignable{{Site: "maison", Machines: []string{"dhcp2", "pbs1"}, Depuis: depuis}}}})
 	corps := w.Body.String()
-	for _, attendu := range []string{"Site maison injoignable", "ses 2 machines (dhcp2, pbs1)", `href="/coupures?site=maison"`} {
+	for _, attendu := range []string{"Site maison injoignable", "ses 2 machines (dhcp2, pbs1)", `href="/outages?site=maison"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bandeau : %q absent de %s", attendu, corps)
 		}

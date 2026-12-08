@@ -45,7 +45,7 @@
 </section>
 <section class="carte" id="dependances"><h2>Dépendances</h2>
 <p class="aide"><small class="aide">Quand le parent est en panne, les alertes de l'enfant sont mises en sourdine.</small></p>
-<form method="post" action="/reglages/notifications" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="regles_panne">
+<form method="post" action="/settings/notifications" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="regles_panne">
 <label class="pleine" title="Une de ces alertes sur le parent veut dire « en panne »">Règles qui veulent dire « machine en panne » <textarea name="regles_panne" rows="2" maxlength="1000" spellcheck="false" {{if not .Admin}}readonly{{end}}>{{range $i, $e := .D.ReglesPanne}}{{if $i}}, {{end}}{{$e}}{{end}}</textarea></label>
 {{if .Admin}}{{template "code2fa"}}<button class="secondaire">Enregistrer</button>{{end}}</form>
 <table>{{range .D.Dependances}}<tr><td><code>{{.Enfant}}</code> dépend de <code>{{.Parent}}</code><br><small>{{.Commentaire}}</small></td>

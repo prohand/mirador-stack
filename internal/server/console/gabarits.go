@@ -72,17 +72,19 @@ func init() {
 		if t == "" {
 			t = "application/octet-stream"
 		}
-		statiques["/"+p] = &statique{brut: b, gz: gz.Bytes(), type_: t, ver: hex.EncodeToString(e[:6])}
+		// Fichiers servis sous /static/ (liens en anglais, 08/12) ; le dossier
+		// embarqué garde son nom « statique ».
+		statiques["/static/"+strings.TrimPrefix(p, "statique/")] = &statique{brut: b, gz: gz.Bytes(), type_: t, ver: hex.EncodeToString(e[:6])}
 		return nil
 	})
 }
 
 // adresseStatique : chemin avec l'empreinte du contenu.
 func adresseStatique(nom string) string {
-	if s := statiques["/statique/"+nom]; s != nil {
-		return "/statique/" + nom + "?v=" + s.ver
+	if s := statiques["/static/"+nom]; s != nil {
+		return "/static/" + nom + "?v=" + s.ver
 	}
-	return "/statique/" + nom
+	return "/static/" + nom
 }
 
 func servirStatique(w http.ResponseWriter, r *http.Request) {
@@ -167,7 +169,7 @@ func fonctions() template.FuncMap {
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
 		"lienMachine": func(nom string) string {
 			if nom == instanceServeur {
-				return "/sante-mirador"
+				return "/mirador-health"
 			}
 			return "/machines/" + url.PathEscape(nom)
 		},
@@ -646,29 +648,29 @@ type sectionReglages struct {
 	Ou                     string // pages liées : où la page se trouve dans le menu
 }
 
-// sectionsReglages : pages rangées sous /reglages (onglets).
+// sectionsReglages : pages rangées sous /settings (onglets).
 var sectionsReglages = []sectionReglages{
-	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/reglages/notifications", Aide: "Canaux, principal et secours, routage, heartbeat"},
-	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/reglages/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts"},
-	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/reglages/conservation", Aide: "Durées, plafonds, état réel, estimation"},
-	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegardes", Href: "/reglages/sauvegardes", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate"},
-	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/reglages/serveur", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)"},
-	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/reglages/certificats", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement"},
-	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/reglages/statut", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
-	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/reglages/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
-	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/reglages/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)"},
-	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/reglages/interface", Aide: "Fuseau, thème, menu, adresses de l'interface et d'ingestion, debug"},
-	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/reglages/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
+	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat"},
+	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts"},
+	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation"},
+	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegardes", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate"},
+	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)"},
+	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement"},
+	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
+	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
+	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)"},
+	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, adresses de l'interface et d'ingestion, debug"},
+	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
 }
 
 // pagesLieesReglages : réglages rangés ailleurs dans le menu (à leur place
 // logique), rappelés sur la page d'accueil des réglages.
 var pagesLieesReglages = []sectionReglages{
-	{Titre: "Configuration des agents", Href: "/reglages/agents", Ou: "Machines", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
-	{Titre: "Mises à jour des agents", Href: "/mises-a-jour", Ou: "Machines", Aide: "Versions signées, déploiement progressif"},
-	{Titre: "Silences et maintenances", Href: "/sourdine", Ou: "Alertes", Aide: "Silences, inhibitions, dépendances"},
-	{Titre: "Utilisateurs", Href: "/utilisateurs", Ou: "Configuration", Aide: "Comptes, rôles, 2FA"},
-	{Titre: "Sécurité", Href: "/securite", Ou: "Configuration", Aide: "Sessions, verrouillage, liste d'adresses"},
+	{Titre: "Configuration des agents", Href: "/settings/agents", Ou: "Machines", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
+	{Titre: "Mises à jour des agents", Href: "/updates", Ou: "Machines", Aide: "Versions signées, déploiement progressif"},
+	{Titre: "Silences et maintenances", Href: "/mute", Ou: "Alertes", Aide: "Silences, inhibitions, dépendances"},
+	{Titre: "Utilisateurs", Href: "/users", Ou: "Configuration", Aide: "Comptes, rôles, 2FA"},
+	{Titre: "Sécurité", Href: "/security", Ou: "Configuration", Aide: "Sessions, verrouillage, liste d'adresses"},
 	{Titre: "Journal d'audit", Href: "/audit", Ou: "Configuration", Aide: "Qui, quand, avant / après"},
 }
 

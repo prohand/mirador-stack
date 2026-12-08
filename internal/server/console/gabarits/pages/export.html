@@ -2,11 +2,11 @@
 <h1>Export / import</h1>
 {{template "onglets-reglages" (onglet $ "export")}}
 <section class="carte"><h2>Exporter toute la configuration (YAML)</h2>
-<p><a class="bouton secondaire" href="/reglages/export.yaml">Exporter sans les secrets</a></p>
-{{if .Admin}}<form method="post" action="/reglages/export.yaml" class="ligne">{{template "csrf" .CSRF}}{{template "code2fa"}}<button class="secondaire">Exporter avec les secrets chiffrés</button></form>
+<p><a class="bouton secondaire" href="/settings/export.yaml">Exporter sans les secrets</a></p>
+{{if .Admin}}<form method="post" action="/settings/export.yaml" class="ligne">{{template "csrf" .CSRF}}{{template "code2fa"}}<button class="secondaire">Exporter avec les secrets chiffrés</button></form>
 <small class="aide">Secrets lisibles seulement avec la même clé des secrets. Code 2FA demandé (ou mode administration).</small>{{end}}</section>
 {{if .Admin}}<section class="carte"><h2>Importer</h2>
-<form method="post" action="/reglages/importer" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
+<form method="post" action="/settings/import" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
 <label>Fichier exporté <input type="file" name="fichier" accept=".yaml,.yml" required></label>
 <fieldset><legend>Parties à appliquer</legend><div class="ligne">{{range $x := (liste "regles" "notifications" "conservation" "securite" "sauvegarde" "agents" "machines" "sourdine" "interface")}}<label class="case"><input type="checkbox" name="parties" value="{{$x}}"> {{partieExport $x}}</label>{{end}}</div></fieldset>
 <small>« *** » = secret actuel gardé. Inhibitions, dépendances et maintenances sont ajoutées, pas remplacées.</small>

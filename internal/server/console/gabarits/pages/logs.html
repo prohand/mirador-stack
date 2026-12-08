@@ -1,8 +1,8 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="logs-tete"><h1>Logs</h1>
-{{if not $d.Autour}}<button type="button" class="logs-direct" data-logs-direct="/logs/direct?{{$d.Requete}}" data-logs-flux="/logs/flux?{{$d.Requete}}" aria-pressed="false" title="Nouvelles lignes dès qu'elles arrivent"><i aria-hidden="true"></i><span>Direct</span></button>
+{{if not $d.Autour}}<button type="button" class="logs-direct" data-logs-direct="/logs/live?{{$d.Requete}}" data-logs-flux="/logs/stream?{{$d.Requete}}" aria-pressed="false" title="Nouvelles lignes dès qu'elles arrivent"><i aria-hidden="true"></i><span>Direct</span></button>
 <details class="logs-menu"><summary>★ Enregistrer la recherche</summary>
-<form method="post" action="/logs/recherches" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ajouter"><input type="hidden" name="requete" value="{{$d.Requete}}">
+<form method="post" action="/logs/searches" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ajouter"><input type="hidden" name="requete" value="{{$d.Requete}}">
 <label>Nom <input name="nom" required maxlength="60" placeholder="SSH refusé"></label><button>Enregistrer</button></form></details>
 <details class="logs-menu"><summary>Exporter ▾</summary>
 <p class="pile"><a href="/logs/export?format=csv&amp;{{$d.Requete}}">CSV (tableur)</a><a href="/logs/export?format=txt&amp;{{$d.Requete}}">Texte brut</a><small class="aide">10 000 lignes au plus.</small></p></details>{{end}}
@@ -28,7 +28,7 @@
 {{if $d.Pastilles}}<div class="logs-pastilles"><span>Filtres :</span>{{range $d.Pastilles}}<a class="logs-pastille{{if .Exclu}} exclu{{end}}" href="{{.Lien}}" title="Retirer ce filtre"><b>{{.Titre}}</b> {{.Valeur}} <span aria-hidden="true">✕</span></a>{{end}}<a href="{{$d.LienEffacer}}">Tout effacer</a></div>{{end}}
 <div class="logs-raccourcis"><span>Raccourcis :</span>{{range $d.Raccourcis}}<a class="{{if .Perso}}perso{{end}}" href="{{.Lien}}">{{.Nom}}</a>{{if .Perso}}<button form="suppr-{{.ID}}" class="logs-suppr" title="Supprimer « {{.Nom}} »" aria-label="Supprimer « {{.Nom}} »">✕</button>{{end}}{{end}}</div>
 </form>
-{{range $d.Raccourcis}}{{if .Perso}}<form id="suppr-{{.ID}}" method="post" action="/logs/recherches" hidden>{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="id" value="{{.ID}}"></form>{{end}}{{end}}
+{{range $d.Raccourcis}}{{if .Perso}}<form id="suppr-{{.ID}}" method="post" action="/logs/searches" hidden>{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="id" value="{{.ID}}"></form>{{end}}{{end}}
 </section>
 
 {{if $d.Cherche}}

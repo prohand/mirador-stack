@@ -27,10 +27,10 @@ import (
 //     groupe).
 
 func (c *Console) routesModeles() {
-	c.mux.HandleFunc("GET /modeles", c.lecture(c.pageModeles))
-	c.mux.HandleFunc("POST /modeles", c.admin(c.postModeles))
-	c.mux.HandleFunc("GET /machines/{nom}/modeles/{modele}", c.lecture(c.pageSeuilsMachine))
-	c.mux.HandleFunc("POST /machines/{nom}/modeles/{modele}", c.admin(c.postSeuilsMachine))
+	c.mux.HandleFunc("GET /templates", c.lecture(c.pageModeles))
+	c.mux.HandleFunc("POST /templates", c.admin(c.postModeles))
+	c.mux.HandleFunc("GET /machines/{nom}/templates/{modele}", c.lecture(c.pageSeuilsMachine))
+	c.mux.HandleFunc("POST /machines/{nom}/templates/{modele}", c.admin(c.postSeuilsMachine))
 }
 
 // vueParam : un paramètre et sa valeur effective.
@@ -318,7 +318,7 @@ func (c *Console) postSeuilsMachine(q *req) {
 	if !ok {
 		return
 	}
-	vers := "/machines/" + url.PathEscape(m.Nom) + "/modeles/" + url.PathEscape(mod.Nom)
+	vers := "/machines/" + url.PathEscape(m.Nom) + "/templates/" + url.PathEscape(mod.Nom)
 	err := c.verifierCode(q)
 	var params map[string]float64
 	var listes map[string][]string
@@ -474,7 +474,7 @@ func (c *Console) postModeles(q *req) {
 	f := q.r.PostFormValue
 	err := c.verifierCode(q)
 	ok := "fait"
-	vers := "/modeles"
+	vers := "/templates"
 	if err == nil {
 		switch f("action") {
 		case "groupes":

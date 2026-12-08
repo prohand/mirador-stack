@@ -156,7 +156,7 @@ func (c *Console) postModelesMsg(q *req) {
 	f := champs{q}
 	d, r := c.donneesModelesMsg(q, f.texte("type"), f.texte("canal"))
 	cle := notif.CleModele(d.Type, d.Canal)
-	vers := "/reglages/notifications/modeles?type=" + url.QueryEscape(d.Type) + "&canal=" + url.QueryEscape(d.Canal)
+	vers := "/settings/notifications/templates?type=" + url.QueryEscape(d.Type) + "&canal=" + url.QueryEscape(d.Canal)
 	saisi := notif.Modele{Titre: q.r.PostFormValue("titre"), Corps: q.r.PostFormValue("corps")}
 	switch f.texte("action") {
 	case "apercu": // sans enregistrer

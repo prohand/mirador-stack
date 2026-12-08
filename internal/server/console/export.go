@@ -176,12 +176,12 @@ func (c *Console) exportConfiguration(q *req) {
 	avec := false
 	if q.r.Method == http.MethodPost {
 		if err := c.verifierCode(q); err != nil {
-			c.retour(q, "/reglages/export", err, "")
+			c.retour(q, "/settings/export", err, "")
 			return
 		}
 		avec = true
 	} else if q.r.URL.Query().Get("secrets") != "" {
-		c.retour(q, "/reglages/export", errors.New("export avec les secrets : utiliser le bouton de cette page (code 2FA demandé)"), "")
+		c.retour(q, "/settings/export", errors.New("export avec les secrets : utiliser le bouton de cette page (code 2FA demandé)"), "")
 		return
 	}
 	cf, err := c.configuration(q.r.Context(), avec, q.t)
@@ -378,7 +378,7 @@ func (c *Console) postImporterConfiguration(q *req) {
 		return rap, nil
 	}()
 	if err != nil {
-		c.retour(q, "/reglages/export", err, "")
+		c.retour(q, "/settings/export", err, "")
 		return
 	}
 	c.rendre(q, "import", "Import de la configuration", "reglages", rapport)

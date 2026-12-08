@@ -63,7 +63,7 @@ type ligneConteneur struct {
 
 // Lien : fiche du conteneur.
 func (l ligneConteneur) Lien() string {
-	return "/conteneurs/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom)
+	return "/containers/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom)
 }
 
 // ArreteATort : arrêté alors que Docker devrait le relancer seul.
@@ -617,11 +617,11 @@ func casesConteneurs(ls []ligneConteneur, nbMachines, nbProjets int) []caseConte
 		return ""
 	}
 	return []caseConteneurs{
-		{Titre: "En marche", Valeur: strconv.Itoa(marche), Sur: strconv.Itoa(len(ls)), Texte: "sur " + sous, Lien: "/conteneurs"},
-		{Titre: "Non sains", Valeur: strconv.Itoa(len(nonSains)), Texte: ou(nonSains, "aucun"), Classe: classe(len(nonSains), "erreur"), Lien: "/conteneurs?etat=problemes"},
-		{Titre: "Arrêtés à tort", Valeur: strconv.Itoa(len(arretes)), Texte: ou(arretes, "aucun"), Classe: classe(len(arretes), "attention"), Lien: "/conteneurs?etat=arretes"},
-		{Titre: "Redémarrés 24 h", Valeur: strconv.Itoa(len(redem)), Texte: ou(redem, "aucun"), Lien: "/conteneurs"},
-		{Titre: "Mémoire pleine (OOM)", Valeur: strconv.Itoa(len(oom)), Texte: ou(oom, "aucun"), Classe: classe(len(oom), "erreur"), Lien: "/conteneurs?etat=problemes"},
+		{Titre: "En marche", Valeur: strconv.Itoa(marche), Sur: strconv.Itoa(len(ls)), Texte: "sur " + sous, Lien: "/containers"},
+		{Titre: "Non sains", Valeur: strconv.Itoa(len(nonSains)), Texte: ou(nonSains, "aucun"), Classe: classe(len(nonSains), "erreur"), Lien: "/containers?etat=problemes"},
+		{Titre: "Arrêtés à tort", Valeur: strconv.Itoa(len(arretes)), Texte: ou(arretes, "aucun"), Classe: classe(len(arretes), "attention"), Lien: "/containers?etat=arretes"},
+		{Titre: "Redémarrés 24 h", Valeur: strconv.Itoa(len(redem)), Texte: ou(redem, "aucun"), Lien: "/containers"},
+		{Titre: "Mémoire pleine (OOM)", Valeur: strconv.Itoa(len(oom)), Texte: ou(oom, "aucun"), Classe: classe(len(oom), "erreur"), Lien: "/containers?etat=problemes"},
 	}
 }
 

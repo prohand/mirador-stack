@@ -76,7 +76,7 @@ func TestPageBandePassante(t *testing.T) {
 	b := nouveauBanc(t)
 	parcBP(t, b)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	code, corps, _ := b.get(cl, "/bande-passante?periode=1h")
+	code, corps, _ := b.get(cl, "/bandwidth?periode=1h")
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
@@ -93,16 +93,16 @@ func TestPageBandePassante(t *testing.T) {
 		`href="/machines/nas?periode=1h#reseau">Courbe ›</a>`,
 		"Voir tout (8)",
 		// VM : nom de l'invité, sinon « LXC 202 ».
-		`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202", `href="/tableaux/proxmox?node=pve1&amp;periode=1h#machines-virtuelles-et-conteneurs"`,
+		`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202", `href="/dashboards/proxmox?node=pve1&amp;periode=1h#machines-virtuelles-et-conteneurs"`,
 		// UniFi : reçu = transmit (2 Mbit/s).
 		"iphone-lea", "Wi-Fi · ap-salon", "2,0 Mbit/s",
 		// Docker : lien vers la fiche, note pour la machine à l'agent ancien.
-		`<a href="/conteneurs/web1/nginx">nginx</a>`, "web1 · site", "800,0 kbit/s",
+		`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", "800,0 kbit/s",
 		"1 machine Docker n&#39;envoie pas encore le trafic de ses conteneurs (nécessite l&#39;agent 0.6.37) : vieux.",
 		// Barre empilée.
 		`<span class="bp-barre largeur-100"`, `<i class="recu largeur-`,
 		// Menu.
-		`href="/bande-passante"`,
+		`href="/bandwidth"`,
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
@@ -119,18 +119,18 @@ func TestPageBandePassante(t *testing.T) {
 		t.Error("web1 : reçu attendu 1,0 Mbit/s (pont vmbr0 écarté)")
 	}
 	// Voir tout : les 8 machines.
-	_, corps, _ = b.get(cl, "/bande-passante?periode=1h&voir=machines")
+	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&voir=machines")
 	if !strings.Contains(corps, `<a href="/machines/m1">m1</a>`) || !strings.Contains(corps, "Voir moins") {
 		t.Error("?voir=machines : liste complète absente")
 	}
 	// Filtre du site : bureau → nas seulement.
-	_, corps, _ = b.get(cl, "/bande-passante?periode=1h&site=bureau")
+	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&site=bureau")
 	if !strings.Contains(corps, "Reçu par le site bureau") || strings.Contains(corps, `<a href="/machines/web1">web1</a>`) ||
 		!strings.Contains(corps, `<option value="bureau" selected>`) {
 		t.Error("filtre du site bureau")
 	}
 	// Volume sur 24 h : en octets.
-	_, corps, _ = b.get(cl, "/bande-passante?periode=24h&mode=volume")
+	_, corps, _ = b.get(cl, "/bandwidth?periode=24h&mode=volume")
 	if !strings.Contains(corps, "volume sur 24 h") || !strings.Contains(corps, " Go</td>") {
 		t.Error("mode volume : octets attendus")
 	}
@@ -139,7 +139,7 @@ func TestPageBandePassante(t *testing.T) {
 		t.Error("lien Courbe : période 24h attendue")
 	}
 	// Période inconnue : celle par défaut (24 h).
-	if _, corps, _ = b.get(cl, "/bande-passante?periode=99j"); !strings.Contains(corps, `aria-current="page">24 h</a>`) {
+	if _, corps, _ = b.get(cl, "/bandwidth?periode=99j"); !strings.Contains(corps, `aria-current="page">24 h</a>`) {
 		t.Error("période inconnue : 24 h attendues")
 	}
 	// Cache : la deuxième ouverture ne relit pas les métriques.
@@ -151,7 +151,7 @@ func TestPageBandePassante(t *testing.T) {
 	}
 
 	// Sans session : vers la connexion.
-	if code, _, h := b.get(b.client(), "/bande-passante"); code != http.StatusSeeOther || !strings.HasPrefix(h.Get("Location"), "/connexion") {
+	if code, _, h := b.get(b.client(), "/bandwidth"); code != http.StatusSeeOther || !strings.HasPrefix(h.Get("Location"), "/login") {
 		t.Errorf("sans session : %d %s", code, h.Get("Location"))
 	}
 	// Compte en lecture seule : la page s'ouvre (même droit que Flux bloqués).
@@ -159,17 +159,17 @@ func TestPageBandePassante(t *testing.T) {
 		t.Fatal(err)
 	}
 	lea := b.client()
-	b.post(lea, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
-	_, c2fa, _ := b.get(lea, "/connexion/2fa-creer")
+	b.post(lea, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, c2fa, _ := b.get(lea, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, c2fa), " ", "")
-	b.post(lea, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
-	if code, corps, _ := b.get(lea, "/bande-passante"); code != http.StatusOK || !strings.Contains(corps, "<h1>Bande passante</h1>") {
+	b.post(lea, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
+	if code, corps, _ := b.get(lea, "/bandwidth"); code != http.StatusOK || !strings.Contains(corps, "<h1>Bande passante</h1>") {
 		t.Errorf("lecture seule : %d", code)
 	}
 	// Sans compte du tout (avant la 2FA) : pas de page.
 	sans := b.client()
-	b.post(sans, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"faux mot de passe"}})
-	if code, _, _ := b.get(sans, "/bande-passante?vue=adresses"); code == http.StatusOK {
+	b.post(sans, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"faux mot de passe"}})
+	if code, _, _ := b.get(sans, "/bandwidth?vue=adresses"); code == http.StatusOK {
 		t.Error("compte non connecté : page servie")
 	}
 }
@@ -182,7 +182,7 @@ func TestBandePassanteAgentAncien(t *testing.T) {
 	})
 	b.machinesApprouvees(t, "vieux")
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/bande-passante")
+	_, corps, _ := b.get(cl, "/bandwidth")
 	if !strings.Contains(corps, "Le trafic des conteneurs nécessite l&#39;agent 0.6.37 (ou plus récent) sur les machines Docker.") {
 		t.Error("message « agent 0.6.37 » absent")
 	}
@@ -195,7 +195,7 @@ func TestBandePassanteAdresses(t *testing.T) {
 	parcBP(t, b)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	// Sans magasin ni données : l'encadré NetFlow.
-	_, corps, _ := b.get(cl, "/bande-passante?vue=adresses")
+	_, corps, _ := b.get(cl, "/bandwidth?vue=adresses")
 	for _, attendu := range []string{"Aucun trafic par adresse reçu", "Reporting › NetFlow", "fiche du collecteur du LAN, partie NetFlow", `aria-current="page">Par adresse</a>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("sans NetFlow : %q absent", attendu)
@@ -221,7 +221,7 @@ func TestBandePassanteAdresses(t *testing.T) {
 		}
 	}
 	b.c.cacheBP = cacheBP{} // oublie l'onglet vide gardé en cache
-	_, corps, _ = b.get(cl, "/bande-passante?vue=adresses&periode=1h&mode=volume")
+	_, corps, _ = b.get(cl, "/bandwidth?vue=adresses&periode=1h&mode=volume")
 	for _, attendu := range []string{"Adresses du LAN", "Destinations Internet", "Services",
 		"<code>192.168.1.20</code>", `<a href="/machines/web1">web1</a>`, "<code>93.184.216.34</code>", "depuis <code>192.168.1.20</code> (web1)",
 		"<code>tcp/443</code>", "https", "Reçu d&#39;Internet", "Plus grosse adresse du LAN",
@@ -236,7 +236,7 @@ func TestBandePassanteAdresses(t *testing.T) {
 		t.Error("encadré NetFlow affiché alors qu'il y a des données")
 	}
 	// Site sans exportateur : encadré.
-	_, corps, _ = b.get(cl, "/bande-passante?vue=adresses&periode=1h&site=bureau")
+	_, corps, _ = b.get(cl, "/bandwidth?vue=adresses&periode=1h&site=bureau")
 	if !strings.Contains(corps, "Aucun trafic par adresse reçu") {
 		t.Error("site bureau : encadré attendu")
 	}

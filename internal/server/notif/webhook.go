@@ -183,7 +183,7 @@ func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 			x.Valeur = a.Valeur
 		}
 		if o.Lien != "" && a.ID > 0 {
-			x.Lien = fmt.Sprintf("%s/alertes/%d", o.Lien, a.ID)
+			x.Lien = fmt.Sprintf("%s/alerts/%d", o.Lien, a.ID)
 		}
 		a.Etiquettes.Range(func(l labels.Label) { x.Etiquettes[l.Name] = l.Value })
 		c.Alertes = append(c.Alertes, x)

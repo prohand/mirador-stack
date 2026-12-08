@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0C0D10" media="(prefers-color-scheme: dark)">{{end}}
 {{template "tete-app"}}
 <title>{{.Titre}} — mirador</title>
-<link rel="preload" href="/statique/polices/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/polices/inter-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{statique "mirador.css"}}">
 <link rel="stylesheet" href="{{statique "uplot/uPlot.min.css"}}">
 <link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
@@ -31,18 +31,18 @@
     </nav>
     <button type="button" class="modifier-menu" data-modifier-menu title="Changer l'ordre du menu, masquer des entrées"><svg class="icone"><use href="#i-menu"></use></svg><span class="txt">Modifier le menu</span></button>
     <div class="barre-pied">
-      <a class="moi" href="/compte" title="Mon compte"><span class="avatar">{{initiale .Utilisateur}}</span><span class="txt">{{.Utilisateur}}<small>{{if .Admin}}Administrateur{{else}}Lecture seule{{end}}</small></span></a>
-      <form method="post" action="/deconnexion" class="sortir">
+      <a class="moi" href="/account" title="Mon compte"><span class="avatar">{{initiale .Utilisateur}}</span><span class="txt">{{.Utilisateur}}<small>{{if .Admin}}Administrateur{{else}}Lecture seule{{end}}</small></span></a>
+      <form method="post" action="/logout" class="sortir">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <button type="submit" aria-label="Se déconnecter" title="Se déconnecter"><svg class="icone"><use href="#i-sortir"></use></svg></button>
       </form>
     </div>
-    <form method="post" action="/compte/aides" class="bascule-aides" data-aides role="radiogroup" aria-label="Aides de l'interface">
+    <form method="post" action="/account/help" class="bascule-aides" data-aides role="radiogroup" aria-label="Aides de l'interface">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Chemin}}">
       <button type="submit" name="aides" value="avec" role="radio" aria-checked="{{if .SansAides}}false{{else}}true{{end}}" title="Aides affichées sous les champs"><svg class="icone"><use href="#i-aide"></use></svg><span class="txt">Avec aides</span></button>
       <button type="submit" name="aides" value="sans" role="radio" aria-checked="{{if .SansAides}}true{{else}}false{{end}}" title="Aides masquées (les avertissements restent)"><svg class="icone"><use href="#i-aide-non"></use></svg><span class="txt">Sans aides</span></button>
     </form>
-    <form method="post" action="/compte/theme" class="themes" data-themes role="radiogroup" aria-label="Thème de l'interface">
+    <form method="post" action="/account/theme" class="themes" data-themes role="radiogroup" aria-label="Thème de l'interface">
       <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Chemin}}">
       <button type="submit" name="theme" value="clair" role="radio" aria-checked="{{if eq .ThemeChoix "clair"}}true{{else}}false{{end}}" title="Jour"><svg class="icone"><use href="#i-soleil"></use></svg><span class="txt">Jour</span></button>
       <button type="submit" name="theme" value="sombre" role="radio" aria-checked="{{if eq .ThemeChoix "sombre"}}true{{else}}false{{end}}" title="Nuit"><svg class="icone"><use href="#i-lune"></use></svg><span class="txt">Nuit</span></button>
@@ -55,15 +55,15 @@
     {{end}}    <button type="button" data-menu-plus aria-expanded="false" aria-label="Ouvrir ou fermer tout le menu"><svg class="icone"><use href="#i-menu"></use></svg><span>Plus</span></button>
   </nav>
   <div class="contenu">
-    {{if .ModeAdmin}}<div class="bandeau admin" data-bandeau-admin><svg class="icone"><use href="#i-cadenas"></use></svg> <span>Mode administration jusqu'à <strong>{{.ModeAdmin}}</strong><span class="masque-tel"> : plus besoin du code 2FA pour les actions (sauf la sécurité des comptes).</span></span> <form method="post" action="/mode-admin/quitter" class="en-ligne">{{template "csrf" .CSRF}}<button class="lien">Quitter</button></form></div>{{end}}
+    {{if .ModeAdmin}}<div class="bandeau admin" data-bandeau-admin><svg class="icone"><use href="#i-cadenas"></use></svg> <span>Mode administration jusqu'à <strong>{{.ModeAdmin}}</strong><span class="masque-tel"> : plus besoin du code 2FA pour les actions (sauf la sécurité des comptes).</span></span> <form method="post" action="/admin-mode/exit" class="en-ligne">{{template "csrf" .CSRF}}<button class="lien">Quitter</button></form></div>{{end}}
     {{/* Mode fermé (retour du 21/11) : le rouvrir d'ici, sans passer par « Mon compte ». Caché tant que le mode est ouvert ; le navigateur l'affiche à l'expiration. */}}
-    {{if .ModeAdminPossible}}<div class="bandeau admin-ferme" data-bandeau-admin-ferme{{if .ModeAdmin}} hidden{{end}}><svg class="icone"><use href="#i-cadenas"></use></svg> <span>Mode administration fermé<span class="masque-tel"> : le code 2FA est demandé pour chaque action</span>.</span> <form method="post" action="/mode-admin/ouvrir" class="en-ligne">{{template "csrf" .CSRF}}<input type="hidden" name="retour" value="{{.Chemin}}"><button class="lien" data-code data-ouvrir-admin>Ouvrir</button></form><noscript><a href="/compte#mode-admin">Ouvrir</a></noscript></div>{{end}}
+    {{if .ModeAdminPossible}}<div class="bandeau admin-ferme" data-bandeau-admin-ferme{{if .ModeAdmin}} hidden{{end}}><svg class="icone"><use href="#i-cadenas"></use></svg> <span>Mode administration fermé<span class="masque-tel"> : le code 2FA est demandé pour chaque action</span>.</span> <form method="post" action="/admin-mode/open" class="en-ligne">{{template "csrf" .CSRF}}<input type="hidden" name="retour" value="{{.Chemin}}"><button class="lien" data-code data-ouvrir-admin>Ouvrir</button></form><noscript><a href="/account#mode-admin">Ouvrir</a></noscript></div>{{end}}
     {{range .AConfirmer}}<div class="bandeau aconfirmer">
       <span>Changement « {{.Quoi}} » fait par {{.Par}} : <strong>à confirmer avant {{dateS .ExpireLe}}</strong>, sinon l'ancienne valeur revient.</span>
-      <form method="post" action="/confirmer" class="enligne"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>Confirmer</button></form>
+      <form method="post" action="/confirm" class="enligne"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>Confirmer</button></form>
     </div>{{end}}
     <main>
-      {{if .ModeOmbre}}<div class="etat-ombre"><a href="/reglages/notifications" title="Les alertes sont calculées mais aucune notification ne part. Cliquer pour changer.">Mode ombre : aucune notification</a></div>{{end}}
+      {{if .ModeOmbre}}<div class="etat-ombre"><a href="/settings/notifications" title="Les alertes sont calculées mais aucune notification ne part. Cliquer pour changer.">Mode ombre : aucune notification</a></div>{{end}}
       {{if .Flash}}<p class="message ok" role="status" data-message-unique>{{.Flash}}</p>{{end}}
       {{if .Alerte}}<p class="message erreur" role="alert" data-message-unique>{{.Alerte}}</p>{{end}}
       {{template "contenu" .}}

@@ -78,7 +78,7 @@ func cleGroupeAlerte(r resumeAlerte, vue string, sites map[string]string) (cle, 
 		}
 		return "s:" + s, "Site " + s, "/machines?site=" + url.QueryEscape(s)
 	case vue == "regle" || r.Machine == "":
-		return "r:" + r.Regle, libelleRegle(r.Regle), "/alertes?regle=" + url.QueryEscape(r.Regle)
+		return "r:" + r.Regle, libelleRegle(r.Regle), "/alerts?regle=" + url.QueryEscape(r.Regle)
 	}
 	return r.Machine, r.Machine, "/machines/" + url.PathEscape(r.Machine)
 }
@@ -97,7 +97,7 @@ func (c *Console) sitesMachines(ctx context.Context) map[string]string {
 // enCoursVue : alertes en cours groupées, avec leurs mini-courbes.
 func (c *Console) enCoursVue(ctx context.Context, vue string, t time.Time) donneesEnCours {
 	d := donneesEnCours{Vue: vueAlertesValide(vue)}
-	d.Retour = "/alertes?vue=" + url.QueryEscape(d.Vue)
+	d.Retour = "/alerts?vue=" + url.QueryEscape(d.Vue)
 	rs, attente := separerAttente(c.alertesEnCours(""))
 	rs, d.Prises = separerPrises(rs)
 	rs, d.Masquees = separerMasquees(rs)

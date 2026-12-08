@@ -60,7 +60,7 @@ func TestSiteInjoignableUnSeulMessage(t *testing.T) {
 	}
 	texte := Texte(m[0], Mise{Lien: "https://mirador.exemple"})
 	for _, attendu := range []string{"Site maison injoignable", "Muettes : dns, nas, pve", "coupure d'internet ou de courant",
-		"https://mirador.exemple/coupures?site=maison"} {
+		"https://mirador.exemple/outages?site=maison"} {
 		if !strings.Contains(texte, attendu) {
 			t.Errorf("message du site : %q absent de\n%s", attendu, texte)
 		}
@@ -179,7 +179,7 @@ func TestTitreSite(t *testing.T) {
 	if got := m.TitreSite(); got != "Site maison injoignable (2 machines)" {
 		t.Errorf("titre : %q", got)
 	}
-	if c := chargeDe(m, Mise{}, 1); c.Titre != m.TitreSite() || c.Lien != "/coupures?site=maison" {
+	if c := chargeDe(m, Mise{}, 1); c.Titre != m.TitreSite() || c.Lien != "/outages?site=maison" {
 		t.Errorf("push : %+v", c)
 	}
 	m = &Message{Site: "maison", Resolues: []alertes.Alerte{a}}

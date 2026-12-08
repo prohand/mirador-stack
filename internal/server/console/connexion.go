@@ -72,7 +72,7 @@ func (c *Console) pageConnexionAvec(w http.ResponseWriter, r *http.Request, code
 
 func (c *Console) pageConnexion(w http.ResponseWriter, r *http.Request) {
 	if c.premierAFaire() {
-		http.Redirect(w, r, "/premier-admin", http.StatusSeeOther)
+		http.Redirect(w, r, "/first-admin", http.StatusSeeOther)
 		return
 	}
 	c.pageConnexionAvec(w, r, http.StatusOK, donneesConnexion{Suite: suiteLocale(r.URL.Query().Get("suite"))})
@@ -207,7 +207,7 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 func (c *Console) sessionEtape(w http.ResponseWriter, r *http.Request, etape string) *auth.Session {
 	ck, _ := r.Cookie(auth.NomCookie)
 	if ck == nil {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil
 	}
 	s := c.sessions.Lire(ck.Value)
@@ -215,7 +215,7 @@ func (c *Console) sessionEtape(w http.ResponseWriter, r *http.Request, etape str
 		if s != nil {
 			c.sessions.Supprimer(s.Empreinte)
 		}
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil
 	}
 	// Formulaires des étapes : jeton CSRF de la session partielle.
@@ -271,7 +271,7 @@ func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request) (s *aut
 	ip := web.AdresseClient(r).String()
 	if c.verrous.BloqueAdresse(ip, t) || c.verrous.BloqueCompte(s.Nom, ip, t) {
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil, u, nil, false
 	}
 	// Essai réservé avant la vérification (rafale de codes, même répartie
@@ -286,7 +286,7 @@ func (c *Console) debutEtapeCode(w http.ResponseWriter, r *http.Request) (s *aut
 	if err != nil || u.Desactive || u.TOTP == "" || u.Generation != s.Generation {
 		finir()
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return nil, u, nil, false
 	}
 	return s, u, finir, true
@@ -306,7 +306,7 @@ func (c *Console) echecEtapeCode(w http.ResponseWriter, r *http.Request, s *auth
 	c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.EssaisCode++; essais = x.EssaisCode })
 	if essais >= auth.EssaisCodeMax {
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	c.rendreEtapeCode(w, r, http.StatusUnauthorized, s, message)
@@ -574,7 +574,7 @@ func (c *Console) postPasskeySeule(w http.ResponseWriter, r *http.Request) {
 		Confiance: c.confiancePermise(r)}, t)
 	s := c.sessions.Lire(id)
 	if s == nil {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	c.journal.Info("console : connexion par passkey seule", "ip", ip, "utilisateur", u.Nom, "passkey", p.Nom)
@@ -596,7 +596,7 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 	c.oublierComptes()
 	u, err := auth.LireUtilisateurID(r.Context(), c.db, s.UtilisateurID)
 	if err != nil {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	id := c.sessions.Renouveler(s.Empreinte, t, func(x *auth.Session) {
@@ -610,7 +610,7 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 		}
 	})
 	if id == "" {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	c.journal.Info("console : connexion", "ip", ip, "utilisateur", nom)
@@ -681,7 +681,7 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
 	if s.SecretPropose == "" {
-		http.Redirect(w, r, "/connexion/2fa-creer", http.StatusSeeOther)
+		http.Redirect(w, r, "/login/2fa-setup", http.StatusSeeOther)
 		return
 	}
 	// Le compte est relu : désactivé, mot de passe changé (génération) ou
@@ -690,7 +690,7 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 	if u, err := auth.LireUtilisateurID(r.Context(), c.db, s.UtilisateurID); err != nil || u.Desactive || u.Generation != s.Generation || u.TOTP != "" ||
 		c.verrous.BloqueAdresse(ip, t) {
 		c.sessions.Supprimer(s.Empreinte)
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	pas, ok := auth.VerifierTOTP(s.SecretPropose, r.PostFormValue("code"), t, 0)
@@ -700,7 +700,7 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 		c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.EssaisCode++; essais = x.EssaisCode })
 		if essais >= auth.EssaisCodeMax {
 			c.sessions.Supprimer(s.Empreinte)
-			http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
 		c.rendreCreer2FA(w, http.StatusUnauthorized, s, s.SecretPropose, "code faux : vérifier l'heure du téléphone")
@@ -737,14 +737,14 @@ func (c *Console) postDeconnexion(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	auth.EffacerCookie(w)
-	http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
 // --- Premier administrateur -------------------------------------------------------
 
 func (c *Console) pagePremier(w http.ResponseWriter, r *http.Request) {
 	if !c.premierAFaire() {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	c.pages.rendreSeule(w, "premier", "Premier administrateur", donneesConnexion{Premier: true})
@@ -763,7 +763,7 @@ func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
 	c.muPremier.Lock()
 	defer c.muPremier.Unlock()
 	if c.jetonPremier == "" {
-		http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(r.PostFormValue("jeton"))), []byte(c.jetonPremier)) != 1 {
@@ -785,5 +785,5 @@ func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
 	}
 	c.jetonPremier = "" // usage unique
 	c.journal.Info("console : premier administrateur créé", "ip", ip, "utilisateur", nom)
-	http.Redirect(w, r, "/connexion", http.StatusSeeOther)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }

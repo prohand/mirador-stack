@@ -42,7 +42,7 @@ func TestRafaleMotsDePasse(t *testing.T) {
 	b.h.avancer(16 * time.Minute)
 	c := b.client()
 	vus := b.rafale(40, func(int) int {
-		code, _, _ := b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {"faux faux faux"}})
+		code, _, _ := b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {"faux faux faux"}})
 		return code
 	})
 	t.Logf("mots de passe : %v", vus)
@@ -57,12 +57,12 @@ func TestRafaleCodes(t *testing.T) {
 	b.premierAdmin("admin", mdpAdmin)
 	b.h.avancer(16 * time.Minute)
 	c := b.client()
-	if code, _, _ := b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
 		t.Fatalf("mot de passe : %d", code)
 	}
-	csrf := b.csrf(c, "/connexion/code")
+	csrf := b.csrf(c, "/login/code")
 	vus := b.rafale(40, func(int) int {
-		code, _, _ := b.post(c, "/connexion/code", url.Values{"csrf": {csrf}, "code": {"000000"}})
+		code, _, _ := b.post(c, "/login/code", url.Values{"csrf": {csrf}, "code": {"000000"}})
 		return code
 	})
 	t.Logf("codes : %v", vus)
@@ -84,13 +84,13 @@ func TestRafaleCodesPlusieursSessions(t *testing.T) {
 	var sessions []session
 	for i := 0; i < 30; i++ {
 		c := b.client()
-		if code, _, _ := b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
+		if code, _, _ := b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
 			t.Fatalf("mot de passe %d : %d", i, code)
 		}
-		sessions = append(sessions, session{c, b.csrf(c, "/connexion/code")})
+		sessions = append(sessions, session{c, b.csrf(c, "/login/code")})
 	}
 	vus := b.rafale(len(sessions), func(i int) int {
-		code, _, _ := b.post(sessions[i].c, "/connexion/code", url.Values{"csrf": {sessions[i].csrf}, "code": {"000000"}})
+		code, _, _ := b.post(sessions[i].c, "/login/code", url.Values{"csrf": {sessions[i].csrf}, "code": {"000000"}})
 		return code
 	})
 	t.Logf("codes : %v", vus)
@@ -105,9 +105,9 @@ func TestRafaleCodesSensibles(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	b.h.avancer(16 * time.Minute)
-	csrf := b.csrf(c, "/utilisateurs")
+	csrf := b.csrf(c, "/users")
 	b.rafale(40, func(int) int {
-		b.post(c, "/utilisateurs", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"intrus"}, "role": {"admin"},
+		b.post(c, "/users", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"intrus"}, "role": {"admin"},
 			"mot_de_passe": {mdpAdmin}, "code": {"000000"}})
 		return 0
 	})

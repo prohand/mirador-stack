@@ -80,14 +80,14 @@ func TestResumeSemaine(t *testing.T) {
 
 	// Page Notifications : réglage et bouton d'essai.
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	if _, corps, _ := b.get(c, "/reglages/notifications"); !strings.Contains(corps, "Résumé de la semaine") || !strings.Contains(corps, `value="resume-essai"`) {
+	if _, corps, _ := b.get(c, "/settings/notifications"); !strings.Contains(corps, "Résumé de la semaine") || !strings.Contains(corps, `value="resume-essai"`) {
 		t.Error("carte « Résumé de la semaine » absente")
 	}
-	b.post(c, "/reglages/notifications", url.Values{"csrf": {b.csrf(c, "/reglages/notifications")}, "action": {"resume"}, "actif": {"1"}, "jour": {"3"}, "heure": {"09:30"}})
+	b.post(c, "/settings/notifications", url.Values{"csrf": {b.csrf(c, "/settings/notifications")}, "action": {"resume"}, "actif": {"1"}, "jour": {"3"}, "heure": {"09:30"}})
 	if r := b.c.lireResume(context.Background()); !r.Actif || r.Jour != 3 || r.Heure != "09:30" {
 		t.Errorf("réglage enregistré : %+v", r)
 	}
-	b.post(c, "/reglages/notifications", url.Values{"csrf": {b.csrf(c, "/reglages/notifications")}, "action": {"resume-essai"}})
+	b.post(c, "/settings/notifications", url.Values{"csrf": {b.csrf(c, "/settings/notifications")}, "action": {"resume-essai"}})
 	if len(envois) != 2 {
 		t.Errorf("« Envoyer maintenant » : %d envois", len(envois))
 	}

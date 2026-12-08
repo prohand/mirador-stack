@@ -1,7 +1,7 @@
 {{define "contenu"}}
 {{$t := .D.T}}{{$p := .D.P}}
 <div class="titre-page"><div><h1>{{if .D.Nouveau}}Nouveau panneau{{else}}Panneau « {{$p.Titre}} »{{end}}</h1><p>Tableau « {{$t.Titre}} »</p></div>
-<div class="actions"><a class="bouton secondaire" href="/tableaux/{{$t.Nom}}/modifier">Retour à la disposition</a></div></div>
+<div class="actions"><a class="bouton secondaire" href="/dashboards/{{$t.Nom}}/edit">Retour à la disposition</a></div></div>
 {{if .D.Erreur}}<p class="message erreur">{{majuscule .D.Erreur}}</p>{{end}}
 {{with .D.Apercu}}<section class="apercu"><h2>Aperçu (toutes les machines, période {{$t.Periode}}) — pas encore enregistré</h2>
 <div class="panneaux douze">{{template "panneau" .}}</div></section>{{end}}
@@ -44,7 +44,7 @@
 </div>
 <div class="defile"><table class="formulaire requetes"><thead><tr><th>Id</th><th>Expression</th><th>Légende</th></tr></thead><tbody>
 {{range $i, $r := .D.Requetes}}<tr><td><input type="hidden" name="id{{$i}}" value="{{$r.ID}}"><code>{{if $r.ID}}{{$r.ID}}{{else}}—{{end}}</code></td>
-<td><textarea name="expr{{$i}}" rows="3" maxlength="4096" aria-label="Expression {{$i}}" data-verifier="/tableaux/{{$t.Nom}}/verifier" data-ligne="{{$i}}">{{$r.Expr}}</textarea>
+<td><textarea name="expr{{$i}}" rows="3" maxlength="4096" aria-label="Expression {{$i}}" data-verifier="/dashboards/{{$t.Nom}}/check" data-ligne="{{$i}}">{{$r.Expr}}</textarea>
 <div class="aide-ligne" data-aide="{{$i}}" aria-live="polite"></div></td>
 <td><input name="legende{{$i}}" value="{{$r.Legende}}" maxlength="200" placeholder="{{"{{instance}}"}}" aria-label="Légende {{$i}}"></td></tr>{{end}}
 </tbody></table></div>
@@ -59,6 +59,6 @@
 <small class="aide">Champ : étiquette ou id de requête (A, B…). Vide = tout.</small></label>
 <label>Étiquettes à masquer (type Tableau, virgules) <input name="masquer" value="{{.D.Masquer}}" maxlength="500"></label>
 <div class="ligne"><button name="action" value="apercu" class="secondaire">Aperçu</button><button name="action" value="enregistrer">Enregistrer le panneau</button>
-<a class="bouton secondaire" href="/tableaux/{{$t.Nom}}/modifier">Annuler</a></div>
+<a class="bouton secondaire" href="/dashboards/{{$t.Nom}}/edit">Annuler</a></div>
 </form></section>
 {{end}}

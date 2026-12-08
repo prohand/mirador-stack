@@ -258,7 +258,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	srv := func(l ligneSante) { l.Zone = "serveur"; out = append(out, l) }
 
 	// mirador-server.
-	l := ligneSante{Etat: "ok", Icone: "base", Nom: "mirador-server", Version: versionCourte(c.opt.Version), Lien: "/reglages/serveur", LienTexte: "Mise à jour"}
+	l := ligneSante{Etat: "ok", Icone: "base", Nom: "mirador-server", Version: versionCourte(c.opt.Version), Lien: "/settings/server", LienTexte: "Mise à jour"}
 	l.Sous = "le serveur et l'interface"
 	if !c.opt.Debut.IsZero() {
 		l.Sous += " · en marche depuis " + dureeLisible(t.Sub(c.opt.Debut))
@@ -304,7 +304,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	// Stockage des métriques et logs.
 	cons, _ := LireConservation(ctx, c.db)
 	_, disque := c.cartesConservation(e, cons, t)
-	l = ligneSante{Etat: "ok", Icone: "graphique", Nom: "Stockage des métriques", Lien: "/reglages/conservation", LienTexte: "Conservation"}
+	l = ligneSante{Etat: "ok", Icone: "graphique", Nom: "Stockage des métriques", Lien: "/settings/retention", LienTexte: "Conservation"}
 	l.Sous = "base de séries · " + strings.ToLower(premierTexte(disque.Texte, "place sur le disque"))
 	switch disque.Classe {
 	case "erreur":
@@ -347,7 +347,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	srv(l)
 	// Page de statut publique.
 	st := lireStatut(ctx, c.db)
-	l = ligneSante{Etat: "eteint", Icone: "mur", Nom: "Page de statut publique", Sous: "désactivée · aucune adresse publique", Lien: "/reglages/statut", LienTexte: "Réglages"}
+	l = ligneSante{Etat: "eteint", Icone: "mur", Nom: "Page de statut publique", Sous: "désactivée · aucune adresse publique", Lien: "/settings/status-page", LienTexte: "Réglages"}
 	if st.Actif && st.Jeton != "" {
 		l.Etat, l.Sous = "ok", accorderTexte("publiée · "+strconv.Itoa(len(st.Applications))+" application(s) montrée(s)")
 	}
@@ -356,7 +356,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 }
 
 func (c *Console) ligneMajServeur(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "telechargement", Nom: "mirador-maj-serveur", Root: true, Lien: "/reglages/serveur", LienTexte: "Mise à jour",
+	l := ligneSante{Etat: "ok", Icone: "telechargement", Nom: "mirador-maj-serveur", Root: true, Lien: "/settings/server", LienTexte: "Mise à jour",
 		Sous: "VPS · lancé seulement à la demande (root : il pilote Docker) · n'ouvre aucun port · vérifie la signature"}
 	v := c.vueMajServeur(ctx, t, false)
 	switch {
@@ -386,7 +386,7 @@ func (c *Console) ligneMajServeur(ctx context.Context, t time.Time) ligneSante {
 }
 
 func (c *Console) ligneRegles(t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "regles", Nom: "Règles et alertes", Lien: "/regles", LienTexte: "Règles"}
+	l := ligneSante{Etat: "ok", Icone: "regles", Nom: "Règles et alertes", Lien: "/rules", LienTexte: "Règles"}
 	if c.opt.Alertes == nil {
 		l.Etat, l.Sous = "eteint", "moteur d'alertes arrêté"
 		return l
@@ -417,7 +417,7 @@ func (c *Console) ligneRegles(t time.Time) ligneSante {
 }
 
 func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "courrier", Nom: "Notifications", Lien: "/reglages/notifications", LienTexte: "Canaux"}
+	l := ligneSante{Etat: "ok", Icone: "courrier", Nom: "Notifications", Lien: "/settings/notifications", LienTexte: "Canaux"}
 	if c.opt.Postier == nil {
 		l.Etat, l.Sous = "eteint", "envoi des notifications arrêté"
 		return l
@@ -474,7 +474,7 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 }
 
 func (c *Console) ligneSauvegarde(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/reglages/sauvegardes", LienTexte: "Sauvegardes"}
+	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/settings/backups", LienTexte: "Sauvegardes"}
 	r, _ := sauvegarde.LireReglages(ctx, c.db)
 	der, trouvee, _ := sauvegarde.DerniereReussie(ctx, c.db)
 	switch {
@@ -503,7 +503,7 @@ func (c *Console) ligneSauvegarde(ctx context.Context, t time.Time) ligneSante {
 
 func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante {
 	l := ligneSante{Etat: "eteint", Icone: "cadenas", Nom: "Certificats (Let's Encrypt)", Sous: "aucun certificat demandé (syslog TLS des collecteurs)",
-		Lien: "/reglages/certificats", LienTexte: "Certificats"}
+		Lien: "/settings/certificates", LienTexte: "Certificats"}
 	cs, _ := certsyslog.ListerCollecteurs(ctx, c.db)
 	jours := math.MaxInt
 	var noms []string
@@ -537,7 +537,7 @@ func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante 
 
 // ligneSondes : sondes faites par depuis (serveur ou un collecteur).
 func ligneSondes(sondes []essais.Sonde, lues map[string]map[string]alertes.Echantillon, depuis, nom, sous string) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: nom, Sous: "aucune sonde", Lien: "/sondes", LienTexte: "Sondes"}
+	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: nom, Sous: "aucune sonde", Lien: "/probes", LienTexte: "Sondes"}
 	n, echecs := 0, 0
 	for _, s := range sondes {
 		if s.Depuis != depuis {
@@ -657,7 +657,7 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 			avecAgent = append(avecAgent, m)
 		}
 	}
-	l := ligneSante{Etat: "ok", Icone: "machines", Nom: "Agents", Lien: "/mises-a-jour", LienTexte: "Mises à jour", Zone: "lan"}
+	l := ligneSante{Etat: "ok", Icone: "machines", Nom: "Agents", Lien: "/updates", LienTexte: "Mises à jour", Zone: "lan"}
 	enLigne, aJour, retard, echec := 0, 0, 0, 0
 	var muettes, enEchec []string
 	for _, m := range avecAgent {

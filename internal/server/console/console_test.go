@@ -153,39 +153,39 @@ func (b *banc) code(secret string) string {
 func (b *banc) premierAdmin(nom, mdp string) (*http.Client, string) {
 	t := b.t
 	c := b.client()
-	code, _, h := b.get(c, "/connexion")
-	if code != http.StatusSeeOther || h.Get("Location") != "/premier-admin" {
-		t.Fatalf("sans compte, /connexion → %d %s", code, h.Get("Location"))
+	code, _, h := b.get(c, "/login")
+	if code != http.StatusSeeOther || h.Get("Location") != "/first-admin" {
+		t.Fatalf("sans compte, /login → %d %s", code, h.Get("Location"))
 	}
 	jeton := trouver(t, reJeton, b.journal.String())
-	if code, corps, _ := b.post(c, "/premier-admin", url.Values{"jeton": {"faux"}, "nom": {nom}, "mot_de_passe": {mdp}, "mot_de_passe2": {mdp}}); code != http.StatusUnauthorized {
+	if code, corps, _ := b.post(c, "/first-admin", url.Values{"jeton": {"faux"}, "nom": {nom}, "mot_de_passe": {mdp}, "mot_de_passe2": {mdp}}); code != http.StatusUnauthorized {
 		t.Fatalf("jeton faux accepté : %d %s", code, corps)
 	}
-	if code, corps, _ := b.post(c, "/premier-admin", url.Values{"jeton": {jeton}, "nom": {nom}, "mot_de_passe": {mdp}, "mot_de_passe2": {mdp}}); code != http.StatusSeeOther {
+	if code, corps, _ := b.post(c, "/first-admin", url.Values{"jeton": {jeton}, "nom": {nom}, "mot_de_passe": {mdp}, "mot_de_passe2": {mdp}}); code != http.StatusSeeOther {
 		t.Fatalf("création du premier admin : %d %s", code, corps)
 	}
 	// Jeton à usage unique.
-	if code, _, h := b.get(c, "/premier-admin"); code != http.StatusSeeOther || h.Get("Location") != "/connexion" {
-		t.Fatalf("/premier-admin encore ouvert : %d", code)
+	if code, _, h := b.get(c, "/first-admin"); code != http.StatusSeeOther || h.Get("Location") != "/login" {
+		t.Fatalf("/first-admin encore ouvert : %d", code)
 	}
-	code, _, h = b.post(c, "/connexion", url.Values{"nom": {nom}, "mot_de_passe": {mdp}})
-	if code != http.StatusSeeOther || h.Get("Location") != "/connexion/2fa-creer" {
+	code, _, h = b.post(c, "/login", url.Values{"nom": {nom}, "mot_de_passe": {mdp}})
+	if code != http.StatusSeeOther || h.Get("Location") != "/login/2fa-setup" {
 		t.Fatalf("connexion sans 2FA → %d %s", code, h.Get("Location"))
 	}
 	// Avant la 2FA, aucune page n'est accessible.
-	if code, _, h := b.get(c, "/"); code != http.StatusSeeOther || h.Get("Location") != "/connexion/2fa-creer" {
+	if code, _, h := b.get(c, "/"); code != http.StatusSeeOther || h.Get("Location") != "/login/2fa-setup" {
 		t.Fatalf("page avant la 2FA : %d %s", code, h.Get("Location"))
 	}
-	_, corps, _ := b.get(c, "/connexion/2fa-creer")
+	_, corps, _ := b.get(c, "/login/2fa-setup")
 	secret := strings.ReplaceAll(trouver(t, reSecret, corps), " ", "")
 	if !strings.Contains(corps, "data:image/png;base64,") {
 		t.Fatal("QR code absent")
 	}
 	csrf := trouver(t, reCSRF, corps)
-	if code, _, _ := b.post(c, "/connexion/2fa-creer", url.Values{"csrf": {csrf}, "code": {"000000"}}); code != http.StatusUnauthorized {
+	if code, _, _ := b.post(c, "/login/2fa-setup", url.Values{"csrf": {csrf}, "code": {"000000"}}); code != http.StatusUnauthorized {
 		t.Fatalf("code faux accepté : %d", code)
 	}
-	code, _, h = b.post(c, "/connexion/2fa-creer", url.Values{"csrf": {csrf}, "code": {b.code(secret)}})
+	code, _, h = b.post(c, "/login/2fa-setup", url.Values{"csrf": {csrf}, "code": {b.code(secret)}})
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("création 2FA : %d %s", code, h.Get("Location"))
 	}
@@ -199,15 +199,15 @@ func (b *banc) premierAdmin(nom, mdp string) (*http.Client, string) {
 func (b *banc) connecter(nom, mdp, secret string) *http.Client {
 	b.t.Helper()
 	c := b.client()
-	code, _, h := b.post(c, "/connexion", url.Values{"nom": {nom}, "mot_de_passe": {mdp}})
+	code, _, h := b.post(c, "/login", url.Values{"nom": {nom}, "mot_de_passe": {mdp}})
 	if code != http.StatusSeeOther {
 		b.t.Fatalf("connexion %s : %d", nom, code)
 	}
-	if h.Get("Location") == "/connexion/2fa-creer" {
+	if h.Get("Location") == "/login/2fa-setup" {
 		return c
 	}
-	_, corps, _ := b.get(c, "/connexion/code")
-	code, _, h = b.post(c, "/connexion/code", url.Values{"csrf": {trouver(b.t, reCSRF, corps)}, "code": {b.code(secret)}})
+	_, corps, _ := b.get(c, "/login/code")
+	code, _, h = b.post(c, "/login/code", url.Values{"csrf": {trouver(b.t, reCSRF, corps)}, "code": {b.code(secret)}})
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		b.t.Fatalf("code 2FA %s : %d %s", nom, code, h.Get("Location"))
 	}
@@ -226,7 +226,7 @@ func TestParcoursConnexion(t *testing.T) {
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 
 	// Cookie : __Host-, Secure, HttpOnly, SameSite=Strict.
-	resp, _ := b.client().Post(b.srv.URL+"/connexion", "application/x-www-form-urlencoded",
+	resp, _ := b.client().Post(b.srv.URL+"/login", "application/x-www-form-urlencoded",
 		strings.NewReader(url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}.Encode()))
 	resp.Body.Close()
 	ck := resp.Header.Get("Set-Cookie")
@@ -244,25 +244,25 @@ func TestParcoursConnexion(t *testing.T) {
 
 	// Reconnexion : un code déjà utilisé est refusé (anti-rejeu).
 	c2 := b.client()
-	b.post(c2, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}})
-	_, corps, _ := b.get(c2, "/connexion/code")
+	b.post(c2, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}})
+	_, corps, _ := b.get(c2, "/login/code")
 	jeton := trouver(t, reCSRF, corps)
 	ok := b.code(secret)
-	if code, _, _ := b.post(c2, "/connexion/code", url.Values{"csrf": {jeton}, "code": {ok}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c2, "/login/code", url.Values{"csrf": {jeton}, "code": {ok}}); code != http.StatusSeeOther {
 		t.Fatalf("bon code refusé : %d", code)
 	}
 	c3 := b.client()
-	b.post(c3, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}})
-	_, corps, _ = b.get(c3, "/connexion/code")
-	if code, _, _ := b.post(c3, "/connexion/code", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {ok}}); code != http.StatusUnauthorized {
+	b.post(c3, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}})
+	_, corps, _ = b.get(c3, "/login/code")
+	if code, _, _ := b.post(c3, "/login/code", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {ok}}); code != http.StatusUnauthorized {
 		t.Fatalf("code rejoué accepté : %d", code)
 	}
 
 	// Déconnexion.
-	if code, _, _ := b.post(c, "/deconnexion", url.Values{"csrf": {b.csrf(c, "/compte")}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/logout", url.Values{"csrf": {b.csrf(c, "/account")}}); code != http.StatusSeeOther {
 		t.Fatalf("déconnexion : %d", code)
 	}
-	if code, _, h := b.get(c, "/"); code != http.StatusSeeOther || h.Get("Location") != "/connexion" {
+	if code, _, h := b.get(c, "/"); code != http.StatusSeeOther || h.Get("Location") != "/login" {
 		t.Fatalf("après déconnexion : %d", code)
 	}
 	// Journal lisible par CrowdSec.
@@ -275,10 +275,10 @@ func TestAccesSansSession(t *testing.T) {
 	b := nouveauBanc(t)
 	b.premierAdmin("admin", mdpAdmin)
 	c := b.client()
-	for _, p := range []string{"/", "/compte", "/utilisateurs", "/securite", "/n-importe-quoi", "/machines"} {
+	for _, p := range []string{"/", "/account", "/users", "/security", "/n-importe-quoi", "/machines"} {
 		// La page demandée est gardée pour y revenir après la connexion
 		// (sauf l'accueil : c'est là qu'on arrive de toute façon).
-		attendu := "/connexion"
+		attendu := "/login"
 		if p != "/" {
 			attendu += "?suite=" + url.QueryEscape(p)
 		}
@@ -286,7 +286,7 @@ func TestAccesSansSession(t *testing.T) {
 			t.Errorf("GET %s sans session : %d %s", p, code, h.Get("Location"))
 		}
 	}
-	for _, p := range []string{"/utilisateurs", "/securite", "/compte/mot-de-passe"} {
+	for _, p := range []string{"/users", "/security", "/account/password"} {
 		if code, _, _ := b.post(c, p, url.Values{"action": {"creer"}}); code != http.StatusUnauthorized {
 			t.Errorf("POST %s sans session : %d", p, code)
 		}
@@ -320,39 +320,39 @@ func TestCSRF(t *testing.T) {
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	v := url.Values{"action": {"creer"}, "nom": {"bob"}, "role": {"lecture"}, "mot_de_passe": {"mot de passe de bob"}}
 	// Sans jeton : refus net.
-	if code, _, _ := b.post(c, "/utilisateurs", v); code != http.StatusForbidden {
+	if code, _, _ := b.post(c, "/users", v); code != http.StatusForbidden {
 		t.Errorf("sans jeton CSRF : %d", code)
 	}
 	// Jeton périmé (page restée ouverte) : rien n'est fait ; la page
 	// d'origine (même site seulement) est rechargée avec un message (retour
 	// du 21/11).
 	v.Set("csrf", "perime")
-	if code, _, h := b.post(c, "/utilisateurs", v, "Referer", b.srv.URL+"/utilisateurs?x=1"); code != http.StatusSeeOther || h.Get("Location") != "/utilisateurs?x=1" {
+	if code, _, h := b.post(c, "/users", v, "Referer", b.srv.URL+"/users?x=1"); code != http.StatusSeeOther || h.Get("Location") != "/users?x=1" {
 		t.Errorf("jeton périmé : %d %q", code, h.Get("Location"))
 	}
-	if _, corps, _ := b.get(c, "/utilisateurs?x=1"); !strings.Contains(corps, "a page avait expiré") || strings.Contains(corps, ">bob<") {
+	if _, corps, _ := b.get(c, "/users?x=1"); !strings.Contains(corps, "a page avait expiré") || strings.Contains(corps, ">bob<") {
 		t.Errorf("jeton refusé : message absent ou compte créé :\n%s", corps)
 	}
 	// Mauvais jeton, page d'un autre site en Referer : retour à l'accueil.
 	v.Set("csrf", "faux")
-	if code, _, h := b.post(c, "/utilisateurs", v, "Referer", "https://pirate.example/x"); code != http.StatusSeeOther || h.Get("Location") != "/" {
+	if code, _, h := b.post(c, "/users", v, "Referer", "https://pirate.example/x"); code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Errorf("faux jeton CSRF : %d %q", code, h.Get("Location"))
 	}
 	// Appel de script : toujours un refus net.
-	if code, _, _ := b.post(c, "/utilisateurs", v, "X-Requested-With", "mirador"); code != http.StatusForbidden {
+	if code, _, _ := b.post(c, "/users", v, "X-Requested-With", "mirador"); code != http.StatusForbidden {
 		t.Errorf("faux jeton CSRF (script) : %d", code)
 	}
 	// Bon jeton mais requête venue d'un autre site.
-	v.Set("csrf", b.csrf(c, "/utilisateurs"))
+	v.Set("csrf", b.csrf(c, "/users"))
 	v.Set("code", b.code(secret))
-	if code, _, _ := b.post(c, "/utilisateurs", v, "Sec-Fetch-Site", "cross-site"); code != http.StatusForbidden {
+	if code, _, _ := b.post(c, "/users", v, "Sec-Fetch-Site", "cross-site"); code != http.StatusForbidden {
 		t.Errorf("autre site : %d", code)
 	}
-	if code, _, _ := b.post(c, "/utilisateurs", v, "Origin", "https://pirate.example"); code != http.StatusForbidden {
+	if code, _, _ := b.post(c, "/users", v, "Origin", "https://pirate.example"); code != http.StatusForbidden {
 		t.Errorf("autre origine : %d", code)
 	}
 	// Tout bon : accepté.
-	if code, _, _ := b.post(c, "/utilisateurs", v); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/users", v); code != http.StatusSeeOther {
 		t.Errorf("création correcte refusée : %d", code)
 	}
 	if _, err := auth.LireUtilisateur(context.Background(), b.db, "bob"); err != nil {
@@ -364,32 +364,32 @@ func TestRolesEtCodeSensible(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	// Sans code 2FA : refusé (action sensible).
-	v := url.Values{"csrf": {b.csrf(c, "/utilisateurs")}, "action": {"creer"}, "nom": {"lea"}, "role": {"lecture"}, "mot_de_passe": {"mot de passe de lea"}}
-	b.post(c, "/utilisateurs", v)
+	v := url.Values{"csrf": {b.csrf(c, "/users")}, "action": {"creer"}, "nom": {"lea"}, "role": {"lecture"}, "mot_de_passe": {"mot de passe de lea"}}
+	b.post(c, "/users", v)
 	if _, err := auth.LireUtilisateur(context.Background(), b.db, "lea"); err == nil {
 		t.Fatal("compte créé sans code 2FA")
 	}
 	v.Set("code", b.code(secret))
-	b.post(c, "/utilisateurs", v)
+	b.post(c, "/users", v)
 	if _, err := auth.LireUtilisateur(context.Background(), b.db, "lea"); err != nil {
 		t.Fatal("compte non créé avec le code")
 	}
 	// lea se connecte (2FA à créer), puis n'a que la lecture.
 	cl := b.client()
-	b.post(cl, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
-	_, corps, _ := b.get(cl, "/connexion/2fa-creer")
+	b.post(cl, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, corps, _ := b.get(cl, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, corps), " ", "")
-	b.post(cl, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
-	if code, _, _ := b.get(cl, "/compte"); code != http.StatusOK {
-		t.Fatalf("lecture : /compte → %d", code)
+	b.post(cl, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
+	if code, _, _ := b.get(cl, "/account"); code != http.StatusOK {
+		t.Fatalf("lecture : /account → %d", code)
 	}
-	for _, p := range []string{"/utilisateurs", "/securite", "/machines/ajouter"} {
+	for _, p := range []string{"/users", "/security", "/machines/add"} {
 		if code, _, _ := b.get(cl, p); code != http.StatusForbidden {
 			t.Errorf("lecture : GET %s → %d", p, code)
 		}
 	}
-	if code, _, _ := b.post(cl, "/utilisateurs", url.Values{"csrf": {b.csrf(cl, "/compte")}, "action": {"supprimer"}, "nom": {"admin"}}); code != http.StatusForbidden {
-		t.Errorf("lecture : POST /utilisateurs → %d", code)
+	if code, _, _ := b.post(cl, "/users", url.Values{"csrf": {b.csrf(cl, "/account")}, "action": {"supprimer"}, "nom": {"admin"}}); code != http.StatusForbidden {
+		t.Errorf("lecture : POST /users → %d", code)
 	}
 	// Le dernier admin ne peut pas être rétrogradé ni supprimé.
 	err := auth.DefinirRole(context.Background(), b.db, "admin", auth.RoleLecture, "test", "", b.h.maintenant())
@@ -397,8 +397,8 @@ func TestRolesEtCodeSensible(t *testing.T) {
 		t.Error("dernier admin rétrogradé")
 	}
 	// Désactiver lea ferme sa session.
-	b.post(c, "/utilisateurs", url.Values{"csrf": {b.csrf(c, "/utilisateurs")}, "action": {"desactiver"}, "nom": {"lea"}, "code": {b.code(secret)}})
-	if code, _, _ := b.get(cl, "/compte"); code != http.StatusSeeOther {
+	b.post(c, "/users", url.Values{"csrf": {b.csrf(c, "/users")}, "action": {"desactiver"}, "nom": {"lea"}, "code": {b.code(secret)}})
+	if code, _, _ := b.get(cl, "/account"); code != http.StatusSeeOther {
 		t.Errorf("compte désactivé encore connecté : %d", code)
 	}
 }
@@ -412,20 +412,20 @@ func TestVerrouillage(t *testing.T) {
 	b.h.avancer(16 * time.Minute)
 	c := b.client()
 	for i := 0; i < 5; i++ {
-		if code, _, _ := b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {"faux faux faux"}}); code != http.StatusUnauthorized {
+		if code, _, _ := b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {"faux faux faux"}}); code != http.StatusUnauthorized {
 			t.Fatalf("essai %d : %d", i, code)
 		}
 	}
 	// Adresse verrouillée : même le bon mot de passe est refusé.
-	if code, _, _ := b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusTooManyRequests {
+	if code, _, _ := b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusTooManyRequests {
 		t.Fatalf("après 5 échecs : %d", code)
 	}
 	b.h.avancer(16 * time.Minute)
-	if code, _, _ := b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}}); code != http.StatusSeeOther {
 		t.Fatalf("après le verrouillage : %d", code)
 	}
 	// Compte inconnu : même message que mot de passe faux.
-	_, corps, _ := b.post(b.client(), "/connexion", url.Values{"nom": {"personne"}, "mot_de_passe": {"faux faux faux"}})
+	_, corps, _ := b.post(b.client(), "/login", url.Values{"nom": {"personne"}, "mot_de_passe": {"faux faux faux"}})
 	if !strings.Contains(corps, messageEchec) {
 		t.Error("message différent pour un compte inconnu")
 	}
@@ -451,16 +451,16 @@ func TestListeIPAConfirmer(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	form := func(ips string) url.Values {
-		return url.Values{"csrf": {b.csrf(c, "/securite")}, "inactivite": {"30m"}, "duree_max": {"12h"}, "echecs": {"5"},
+		return url.Values{"csrf": {b.csrf(c, "/security")}, "inactivite": {"30m"}, "duree_max": {"12h"}, "echecs": {"5"},
 			"verrou": {"15m"}, "ips": {ips}, "code": {b.code(secret)}}
 	}
 	// Une liste qui m'exclut est refusée tout de suite.
-	b.post(c, "/securite", form("203.0.113.0/24"))
+	b.post(c, "/security", form("203.0.113.0/24"))
 	if s, _ := LireSecurite(context.Background(), b.db); s.IPs != "" {
 		t.Fatalf("liste qui m'enferme acceptée : %q", s.IPs)
 	}
 	// Liste qui m'inclut : appliquée, à confirmer.
-	b.post(c, "/securite", form("127.0.0.1, 203.0.113.0/24"))
+	b.post(c, "/security", form("127.0.0.1, 203.0.113.0/24"))
 	if s, _ := LireSecurite(context.Background(), b.db); s.IPs == "" {
 		t.Fatal("liste non enregistrée")
 	}
@@ -475,13 +475,13 @@ func TestListeIPAConfirmer(t *testing.T) {
 		t.Fatalf("liste non annulée : %q", s.IPs)
 	}
 	// Avec confirmation : gardée.
-	b.post(c, "/securite", form("127.0.0.1"))
+	b.post(c, "/security", form("127.0.0.1"))
 	ac, _ = ListerAConfirmer(context.Background(), b.db)
 	_, corps, _ := b.get(c, "/")
 	if !strings.Contains(corps, "à confirmer avant") {
 		t.Error("bandeau de confirmation absent")
 	}
-	b.post(c, "/confirmer", url.Values{"csrf": {b.csrf(c, "/")}, "id": {itoa(ac[0].ID)}})
+	b.post(c, "/confirm", url.Values{"csrf": {b.csrf(c, "/")}, "id": {itoa(ac[0].ID)}})
 	b.h.avancer(3 * time.Minute)
 	b.c.Tour(context.Background())
 	if s, _ := LireSecurite(context.Background(), b.db); s.IPs != "127.0.0.1" {
@@ -491,7 +491,7 @@ func TestListeIPAConfirmer(t *testing.T) {
 	s, _ := LireSecurite(context.Background(), b.db)
 	s.IPs = "203.0.113.9"
 	b.c.securite.Store(&s)
-	if code, _, _ := b.get(b.client(), "/connexion"); code != http.StatusForbidden {
+	if code, _, _ := b.get(b.client(), "/login"); code != http.StatusForbidden {
 		t.Errorf("adresse hors liste : %d", code)
 	}
 }
@@ -520,7 +520,7 @@ func TestPasDeBlocageBase(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	c.Timeout = 10 * time.Second
-	code, _, _ := b.post(c, "/reglages/interface", url.Values{"csrf": {b.csrf(c, "/compte")}, "fuseau": {"Europe/Paris"},
+	code, _, _ := b.post(c, "/settings/interface", url.Values{"csrf": {b.csrf(c, "/account")}, "fuseau": {"Europe/Paris"},
 		"theme": {"sombre"}, "menu": {"haut"}, "menu_replie": {"1"}})
 	if code != http.StatusSeeOther {
 		t.Fatalf("réglages de l'interface : %d", code)
@@ -533,9 +533,9 @@ func TestPasDeBlocageBase(t *testing.T) {
 		t.Error("thème ou disposition du menu non appliqués à la page")
 	}
 	// Création d'un compte dont le nom existe déjà : refus, sans blocage.
-	b.post(c, "/utilisateurs", url.Values{"csrf": {b.csrf(c, "/utilisateurs")}, "action": {"creer"}, "nom": {"admin"},
+	b.post(c, "/users", url.Values{"csrf": {b.csrf(c, "/users")}, "action": {"creer"}, "nom": {"admin"},
 		"role": {"lecture"}, "mot_de_passe": {"un autre mot de passe"}, "code": {b.code(secret)}})
-	if code, _, _ := b.get(c, "/utilisateurs"); code != http.StatusOK {
+	if code, _, _ := b.get(c, "/users"); code != http.StatusOK {
 		t.Fatalf("interface bloquée après un nom en double : %d", code)
 	}
 }

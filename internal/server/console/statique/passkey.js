@@ -47,7 +47,7 @@
   var DUREE_DEFI_PRET = 240000;
   function preparerDefi() {
     if (!document.querySelector("[data-passkey=\"seule\"]")) { return; }
-    fetch("/connexion/passkey-defi", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
+    fetch("/login/passkey-challenge", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
       .then(function (r) { if (!r.ok) { throw new Error("defi"); } return r.json(); })
       .then(function (j) { defiPret = { j: j, le: Date.now() }; })
       .catch(function () { defiPret = null; });
@@ -107,7 +107,7 @@
         defiPret = null; // usage unique
         obtenue = demanderSeule(form, pret);
       } else {
-        obtenue = fetch("/connexion/passkey-defi", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
+        obtenue = fetch("/login/passkey-challenge", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
           .then(function (r) { if (!r.ok) { throw new Error("defi"); } return r.json(); })
           .then(function (j) { return demanderSeule(form, j); });
       }

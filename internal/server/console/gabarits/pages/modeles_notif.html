@@ -1,10 +1,10 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>Modèles des messages</h1>
-<p class="sous"><a href="/reglages/notifications">← Notifications</a> · Le texte des alertes, à votre façon : par type de message, pour tous les canaux ou un seul. Sans modèle, mirador garde sa mise en forme. {{template "plus" "aide.md#modeles"}}</p>
-<p class="onglets">{{range $d.Types}}<a {{if eq (index . 0) $d.Type}}class="actif" aria-current="page"{{end}} href="/reglages/notifications/modeles?type={{index . 0}}&amp;canal={{$d.Canal}}">{{index . 1}}</a>{{end}}</p>
+<p class="sous"><a href="/settings/notifications">← Notifications</a> · Le texte des alertes, à votre façon : par type de message, pour tous les canaux ou un seul. Sans modèle, mirador garde sa mise en forme. {{template "plus" "aide.md#modeles"}}</p>
+<p class="onglets">{{range $d.Types}}<a {{if eq (index . 0) $d.Type}}class="actif" aria-current="page"{{end}} href="/settings/notifications/templates?type={{index . 0}}&amp;canal={{$d.Canal}}">{{index . 1}}</a>{{end}}</p>
 <div class="grille grille-modeles">
 <section class="carte"><h2>Modèle « {{range $d.Types}}{{if eq (index . 0) $d.Type}}{{index . 1}}{{end}}{{end}} »{{if $d.Canal}} · {{majuscule $d.Canal}}{{end}}</h2>
-<form method="get" action="/reglages/notifications/modeles" class="ligne"><input type="hidden" name="type" value="{{$d.Type}}">
+<form method="get" action="/settings/notifications/templates" class="ligne"><input type="hidden" name="type" value="{{$d.Type}}">
 <label>Canal <select name="canal" data-envoi-auto><option value="">Tous les canaux</option>{{range $d.Canaux}}<option value="{{.}}"{{if eq . $d.Canal}} selected{{end}}>{{majuscule .}}</option>{{end}}</select></label>
 <noscript><button class="secondaire petit">Changer</button></noscript></form>
 <p>{{if $d.Perso}}<span class="pastille info">Modèle personnalisé</span>{{else}}<span class="pastille">Modèle par défaut de mirador</span> <small class="doux">ci-dessous : un point de départ, à modifier puis enregistrer</small>{{end}}</p>

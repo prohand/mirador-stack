@@ -32,11 +32,11 @@ func TestPageSondes(t *testing.T) {
 	})
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	ajouter := func(champs url.Values) string {
-		champs.Set("csrf", b.csrf(cl, "/sondes"))
+		champs.Set("csrf", b.csrf(cl, "/probes"))
 		champs.Set("action", "ajouter")
 		champs.Set("code", b.code(secret))
-		_, corps, _ := b.post(cl, "/sondes", champs)
-		_, corps, _ = b.get(cl, "/sondes")
+		_, corps, _ := b.post(cl, "/probes", champs)
+		_, corps, _ = b.get(cl, "/probes")
 		return corps
 	}
 	ajouter(url.Values{"nom": {"Nextcloud"}, "type": {"http"}, "cible": {"https://cloud.exemple.fr/status.php"}, "depuis": {"serveur"},
@@ -55,14 +55,14 @@ func TestPageSondes(t *testing.T) {
 		t.Error("la sonde en échec doit venir en premier")
 	}
 	// Recherche et filtre « en problème » (grand parc, SPEC § 141).
-	for chemin, garde := range map[string]string{"/sondes?q=PASS.exemple": "Vaultwarden", "/sondes?filtre=probleme": "Nextcloud"} {
+	for chemin, garde := range map[string]string{"/probes?q=PASS.exemple": "Vaultwarden", "/probes?filtre=probleme": "Nextcloud"} {
 		_, c, _ := b.get(cl, chemin)
 		autre := map[string]string{"Vaultwarden": "Nextcloud", "Nextcloud": "Vaultwarden"}[garde]
 		if !strings.Contains(c, garde+"</strong>") || strings.Contains(c, autre+"</strong>") || !strings.Contains(c, "1 sonde(s) masquée(s)") {
 			t.Errorf("%s : filtre mal appliqué", chemin)
 		}
 	}
-	if _, c, _ := b.get(cl, "/sondes?q=introuvable"); !strings.Contains(c, "Aucune sonde pour ce filtre.") {
+	if _, c, _ := b.get(cl, "/probes?q=introuvable"); !strings.Contains(c, "Aucune sonde pour ce filtre.") {
 		t.Error("recherche sans résultat")
 	}
 	// Refus : collecteur inconnu, cible invalide.
@@ -76,13 +76,13 @@ func TestPageSondes(t *testing.T) {
 	}
 	// Retrait.
 	b.h.avancer(31 * time.Second)
-	b.post(cl, "/sondes", url.Values{"csrf": {b.csrf(cl, "/sondes")}, "action": {"supprimer"}, "nom": {"Nextcloud"}, "code": {b.code(secret)}})
+	b.post(cl, "/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "action": {"supprimer"}, "nom": {"Nextcloud"}, "code": {b.code(secret)}})
 	if liste, _ := flotte.LireSondes(t.Context(), b.c.db); len(liste) != 1 || liste[0].Nom != "Vaultwarden" {
 		t.Fatalf("après retrait : %+v", liste)
 	}
 	// Menu : compteur des sondes en échec.
 	_, corps, _ = b.get(cl, "/")
-	if !strings.Contains(corps, `href="/sondes"`) {
+	if !strings.Contains(corps, `href="/probes"`) {
 		t.Error("entrée Sondes absente du menu")
 	}
 }
@@ -107,14 +107,14 @@ func TestModifierSonde(t *testing.T) {
 	// Étiquette posée directement (même format que l'interface, § 59).
 	_, _ = b.c.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES ('etiquettes_elements', '{"s:dhcp-2 HTTPS 443":{"role":"dns"}}', 1, 'test')
 		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur`)
-	_, corps, _ := b.get(cl, "/sondes/dhcp-2%20HTTPS%20443")
+	_, corps, _ := b.get(cl, "/probes/dhcp-2%20HTTPS%20443")
 	for _, attendu := range []string{`id="modifier"`, `name="ancien" value="dhcp-2 HTTPS 443"`, `value="https://192.168.35.250/"`, `name="non_verifie" value="1" checked`,
 		`class="machine-liee" href="/machines/dhcp-2#sondes"`, `<b>dhcp-2</b>`, `<small>Essai fait depuis</small><a href="/machines/lan"><b>lan</b></a>`, `<small>sonde la machine</small>dhcp-2`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("fiche de la sonde : %q absent", attendu)
 		}
 	}
-	b.post(cl, "/sondes", url.Values{"csrf": {b.csrf(cl, "/sondes")}, "action": {"modifier"}, "ancien": {"dhcp-2 HTTPS 443"},
+	b.post(cl, "/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "action": {"modifier"}, "ancien": {"dhcp-2 HTTPS 443"},
 		"nom": {"DNS02 interface"}, "type": {"http"}, "cible": {"https://dns02.lan/"}, "depuis": {"lan"}, "code": {b.code(secret)}})
 	l, _ := flotte.LireSondes(ctx, b.c.db)
 	if len(l) != 1 || l[0].Nom != "DNS02 interface" || l[0].Cible != "https://dns02.lan/" || l[0].NonVerifie || l[0].Machine != "dhcp-2" {
@@ -129,27 +129,27 @@ func TestModifierSonde(t *testing.T) {
 	}
 	// Machine liée changée par le formulaire, puis retirée (retour du 20/11).
 	b.h.avancer(31 * time.Second)
-	b.post(cl, "/sondes", url.Values{"csrf": {b.csrf(cl, "/sondes")}, "action": {"modifier"}, "ancien": {"DNS02 interface"},
+	b.post(cl, "/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "action": {"modifier"}, "ancien": {"DNS02 interface"},
 		"nom": {"DNS02 interface"}, "type": {"http"}, "cible": {"https://dns02.lan/"}, "depuis": {"lan"}, "machine": {"lan"}, "code": {b.code(secret)}})
 	if l, _ = flotte.LireSondes(ctx, b.c.db); l[0].Machine != "lan" {
 		t.Fatalf("machine liée non changée : %+v", l[0])
 	}
-	if _, page, _ := b.get(cl, "/sondes"); !strings.Contains(page, `<th>Machine</th>`) || !strings.Contains(page, `class="machine-liee petite" href="/machines/lan#sondes"`) {
+	if _, page, _ := b.get(cl, "/probes"); !strings.Contains(page, `<th>Machine</th>`) || !strings.Contains(page, `class="machine-liee petite" href="/machines/lan#sondes"`) {
 		t.Error("colonne Machine absente de la liste des sondes")
 	}
 	b.h.avancer(31 * time.Second)
-	b.post(cl, "/sondes", url.Values{"csrf": {b.csrf(cl, "/sondes")}, "action": {"modifier"}, "ancien": {"DNS02 interface"},
+	b.post(cl, "/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "action": {"modifier"}, "ancien": {"DNS02 interface"},
 		"nom": {"DNS02 interface"}, "type": {"http"}, "cible": {"https://dns02.lan/"}, "depuis": {"lan"}, "machine": {""}, "code": {b.code(secret)}})
 	if l, _ = flotte.LireSondes(ctx, b.c.db); l[0].Machine != "" {
 		t.Fatalf("machine liée non retirée : %+v", l[0])
 	}
-	if _, page, _ := b.get(cl, "/sondes/DNS02%20interface"); !strings.Contains(page, `machine-liee aucune`) {
+	if _, page, _ := b.get(cl, "/probes/DNS02%20interface"); !strings.Contains(page, `machine-liee aucune`) {
 		t.Error("fiche : « aucune machine » non montré")
 	}
 	// Nom déjà pris : refusé, rien ne change.
 	_ = flotte.EnregistrerSondes(ctx, b.c.db, append(l, essais.Sonde{Nom: "Autre", Type: essais.Ping, Cible: "192.168.35.1", Depuis: "lan"}), "test", b.h.maintenant())
 	b.h.avancer(31 * time.Second)
-	b.post(cl, "/sondes", url.Values{"csrf": {b.csrf(cl, "/sondes")}, "action": {"modifier"}, "ancien": {"Autre"},
+	b.post(cl, "/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "action": {"modifier"}, "ancien": {"Autre"},
 		"nom": {"DNS02 interface"}, "type": {"ping"}, "cible": {"192.168.35.1"}, "depuis": {"lan"}})
 	if l, _ := flotte.LireSondes(ctx, b.c.db); len(l) != 2 {
 		t.Errorf("nom en double accepté : %+v", l)

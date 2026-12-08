@@ -1078,7 +1078,7 @@ func (c *Console) identite(ctx context.Context, m flotte.InfoMachine, ech []aler
 		if cfg, err := flotte.ConfigEffective(ctx, c.db, m.ID); err == nil && cfg != nil && cfg.Intervalle != nil {
 			id.Intervalle = dureeLisible(time.Duration(*cfg.Intervalle))
 		}
-		id.LienIntervalle = fmt.Sprintf("/reglages/agents?portee=machine:%d", m.ID)
+		id.LienIntervalle = fmt.Sprintf("/settings/agents?portee=machine:%d", m.ID)
 	}
 	// Mises à jour de paquets : dernière valeur des 3 dernières heures (l'agent
 	// les compte toutes les quelques heures seulement).

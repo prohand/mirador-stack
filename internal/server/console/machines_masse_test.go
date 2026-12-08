@@ -37,7 +37,7 @@ func TestMachinesMasse(t *testing.T) {
 	}
 	jeton := b.csrf(c, "/machines")
 	// Approuver les 3 en attente d'un coup.
-	if code, _, _ := b.post(c, "/machines/masse", url.Values{"csrf": {jeton}, "action": {"approuver_tout"}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"approuver_tout"}}); code != http.StatusSeeOther {
 		t.Fatalf("approuver_tout : %d", code)
 	}
 	ms, _ := flotte.ListerMachines(t.Context(), b.db)
@@ -47,7 +47,7 @@ func TestMachinesMasse(t *testing.T) {
 		}
 	}
 	// m01 et m02 passent à Lyon ; le groupe est gardé.
-	if code, _, _ := b.post(c, "/machines/masse", url.Values{"csrf": {jeton}, "action": {"etiquettes"}, "m": {"m01", "m02"},
+	if code, _, _ := b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"etiquettes"}, "m": {"m01", "m02"},
 		"site": {"Lyon"}, "env": {garderValeur}, "groupe": {garderValeur}}); code != http.StatusSeeOther {
 		t.Fatalf("etiquettes : %d", code)
 	}
@@ -65,12 +65,12 @@ func TestMachinesMasse(t *testing.T) {
 		t.Errorf("%d machines à Lyon, 2 attendues", lyon)
 	}
 	// Site inconnu : refusé, rien ne change.
-	b.post(c, "/machines/masse", url.Values{"csrf": {jeton}, "action": {"etiquettes"}, "m": {"m03"}, "site": {"Mars"}, "env": {garderValeur}, "groupe": {garderValeur}})
+	b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"etiquettes"}, "m": {"m03"}, "site": {"Mars"}, "env": {garderValeur}, "groupe": {garderValeur}})
 	if m, _ := flotte.ListerMachines(t.Context(), b.db); m[3].Site == "Mars" {
 		t.Error("site inconnu accepté")
 	}
 	// Aucune case cochée : refusé.
-	b.post(c, "/machines/masse", url.Values{"csrf": {jeton}, "action": {"actualiser"}})
+	b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"actualiser"}})
 	// Page : 60 machines → compacte, blocs « tout va bien » repliés ;
 	// filtre Lyon : les 2 machines.
 	_, corps, _ := b.get(c, "/machines")
@@ -89,7 +89,7 @@ func TestMachinesMasse(t *testing.T) {
 func montrerBlocsAccueil(t *testing.T, b *banc, c *http.Client) {
 	t.Helper()
 	jeton := b.csrf(c, "/")
-	r, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/compte/accueil", strings.NewReader(`{"mode":"ordi","ordre":["bandeau"],"caches":[]}`))
+	r, _ := http.NewRequest(http.MethodPost, b.srv.URL+"/account/home", strings.NewReader(`{"mode":"ordi","ordre":["bandeau"],"caches":[]}`))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-CSRF", jeton)
 	r.Header.Set("X-Requested-With", "mirador")
@@ -139,23 +139,23 @@ func TestPageVagues(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	jeton := b.csrf(c, "/mises-a-jour")
-	_, corps, _ := b.get(c, "/mises-a-jour")
+	jeton := b.csrf(c, "/updates")
+	_, corps, _ := b.get(c, "/updates")
 	if !strings.Contains(corps, "Déployer par vagues") || !strings.Contains(corps, "Réessayer les 1 échec") {
 		t.Fatal("bloc vagues ou bouton « Réessayer » absent")
 	}
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {jeton}, "action": {"vagues"}, "version": {"0.7.0"}, "essai": {"essai"}, "site": {"Paris"}, "code": {b.code(secret)}})
-	_, corps, _ = b.get(c, "/mises-a-jour")
+	b.post(c, "/updates", url.Values{"csrf": {jeton}, "action": {"vagues"}, "version": {"0.7.0"}, "essai": {"essai"}, "site": {"Paris"}, "code": {b.code(secret)}})
+	_, corps, _ = b.get(c, "/updates")
 	for _, attendu := range []string{"Déploiement de 0.7.0 par vagues", "Machine d&#39;essai · essai", "Site Paris", "Tout le parc", "Mettre en pause"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("%q absent", attendu)
 		}
 	}
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {jeton}, "action": {"vagues_pause"}, "code": {b.code(secret)}})
-	if _, corps, _ = b.get(c, "/mises-a-jour"); !strings.Contains(corps, "en pause") {
+	b.post(c, "/updates", url.Values{"csrf": {jeton}, "action": {"vagues_pause"}, "code": {b.code(secret)}})
+	if _, corps, _ = b.get(c, "/updates"); !strings.Contains(corps, "en pause") {
 		t.Error("pause non montrée")
 	}
-	b.post(c, "/mises-a-jour", url.Values{"csrf": {jeton}, "action": {"reessayer_echecs"}, "code": {b.code(secret)}})
+	b.post(c, "/updates", url.Values{"csrf": {jeton}, "action": {"reessayer_echecs"}, "code": {b.code(secret)}})
 }
 
 // Alertes, grand parc : groupe par site, résumé d'un groupe par règle.

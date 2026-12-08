@@ -1,8 +1,8 @@
 {{define "contenu"}}{{$d := .D}}{{$m := $d.M}}{{$ro := not $.Admin}}
 <h1>{{if $d.Nouveau}}Nouveau modèle{{else}}Modèle personnel « {{$m.Titre}} »{{end}}</h1>
-<p><a href="/modeles">← Modèles de surveillance</a>{{if not $d.Nouveau}} · <a href="/modeles/export/{{$m.Nom}}">Exporter en JSON</a>{{end}}</p>
+<p><a href="/templates">← Modèles de surveillance</a>{{if not $d.Nouveau}} · <a href="/templates/export/{{$m.Nom}}">Exporter en JSON</a>{{end}}</p>
 {{if $d.Depuis}}<p><small>Copie de « {{$d.Depuis}} » (règles suffixées « Perso »). Pas les deux modèles sur les mêmes machines : alertes en double.</small></p>{{end}}
-<form method="post" action="/modeles/perso" class="pile modele-perso">{{template "csrf" .CSRF}}
+<form method="post" action="/templates/custom" class="pile modele-perso">{{template "csrf" .CSRF}}
 <input type="hidden" name="action" value="enregistrer"><input type="hidden" name="depuis" value="{{$d.Depuis}}">
 {{if $d.Nouveau}}<input type="hidden" name="nouveau" value="oui">{{else}}<input type="hidden" name="nom" value="{{$m.Nom}}">{{end}}
 
@@ -57,7 +57,7 @@
 {{if and (not $d.Nouveau) $.Admin}}<section class="carte">
 <h2>Supprimer</h2>
 {{if $d.Attribue}}<p>Attribué à : {{range $i, $x := $d.Attribue}}{{if $i}}, {{end}}<code>{{$x}}</code>{{end}}. Le retirer d'abord (page des machines, ou tableau des groupes).</p>
-{{else}}<form method="post" action="/modeles/perso" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="nom" value="{{$m.Nom}}">
+{{else}}<form method="post" action="/templates/custom" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="nom" value="{{$m.Nom}}">
 <p>Le modèle et ses règles sont retirés.</p>{{template "code2fa"}}<button class="danger">Supprimer le modèle</button></form>{{end}}
 </section>{{end}}
 {{end}}

@@ -355,7 +355,7 @@
       ? Promise.resolve(JSON.parse(el.getAttribute("data-json") || "{}"))
       : fetch(source, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
         .then(function (r) {
-          if (r.status === 401) { window.location = "/connexion"; return null; }
+          if (r.status === 401) { window.location = "/login"; return null; }
           return r.json();
         });
     donneesPretes

@@ -24,23 +24,23 @@ import (
 
 func (c *Console) routesAlertes() {
 	m := c.mux
-	m.HandleFunc("GET /alertes", c.lecture(c.pageAlertes))
-	m.HandleFunc("GET /fragments/alertes", c.lecture(c.fragmentAlertes))
-	m.HandleFunc("GET /alertes/{id}", c.lecture(c.pageAlerte))
-	m.HandleFunc("POST /alertes/groupe", c.admin(c.postAlertesGroupe)) // actions de groupe (SPEC § 141)
-	m.HandleFunc("POST /alertes/{id}", c.admin(c.postAlerte))
-	m.HandleFunc("GET /sourdine", c.lecture(c.pageSourdine))
-	m.HandleFunc("POST /sourdine", c.admin(c.postSourdine))
-	m.HandleFunc("GET /envois", c.lecture(c.pageEnvois))
-	m.HandleFunc("GET /comparaison", c.lecture(c.pageComparaison))
-	m.HandleFunc("GET /coupures", c.lecture(c.pageCoupures))
-	m.HandleFunc("GET /disponibilite", c.lecture(c.pageDisponibilite))
-	m.HandleFunc("GET /evenements", c.lecture(c.pageEvenements))
+	m.HandleFunc("GET /alerts", c.lecture(c.pageAlertes))
+	m.HandleFunc("GET /fragments/alerts", c.lecture(c.fragmentAlertes))
+	m.HandleFunc("GET /alerts/{id}", c.lecture(c.pageAlerte))
+	m.HandleFunc("POST /alerts/group", c.admin(c.postAlertesGroupe)) // actions de groupe (SPEC § 141)
+	m.HandleFunc("POST /alerts/{id}", c.admin(c.postAlerte))
+	m.HandleFunc("GET /mute", c.lecture(c.pageSourdine))
+	m.HandleFunc("POST /mute", c.admin(c.postSourdine))
+	m.HandleFunc("GET /deliveries", c.lecture(c.pageEnvois))
+	m.HandleFunc("GET /comparison", c.lecture(c.pageComparaison))
+	m.HandleFunc("GET /outages", c.lecture(c.pageCoupures))
+	m.HandleFunc("GET /uptime", c.lecture(c.pageDisponibilite))
+	m.HandleFunc("GET /events", c.lecture(c.pageEvenements))
 	m.HandleFunc("GET /incidents", c.lecture(c.pageIncidents))
 	m.HandleFunc("GET /incidents/{id}", c.lecture(c.pageIncident))
 	m.HandleFunc("POST /incidents/{id}", c.admin(c.postNoteIncident))
-	m.HandleFunc("POST /disponibilite", c.admin(c.postDisponibilite))
-	m.HandleFunc("GET /comparaison.csv", c.lecture(c.csvComparaison))
+	m.HandleFunc("POST /uptime", c.admin(c.postDisponibilite))
+	m.HandleFunc("GET /comparison.csv", c.lecture(c.csvComparaison))
 	c.routesRegles()
 }
 
@@ -91,11 +91,11 @@ func (c *Console) pageAlertes(q *req) {
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
 	switch {
 	case f.Sonde != "":
-		d.FiltreSur = filtreSur{"la sonde « " + f.Sonde + " »", "/alertes"}
+		d.FiltreSur = filtreSur{"la sonde « " + f.Sonde + " »", "/alerts"}
 	case f.Application != "":
-		d.FiltreSur = filtreSur{"l'application « " + f.Application + " »", "/alertes"}
+		d.FiltreSur = filtreSur{"l'application « " + f.Application + " »", "/alerts"}
 	case f.Conteneur != "":
-		d.FiltreSur = filtreSur{"le conteneur « " + f.Conteneur + " »", "/alertes"}
+		d.FiltreSur = filtreSur{"le conteneur « " + f.Conteneur + " »", "/alerts"}
 	}
 	c.rendre(q, "alertes", "Alertes", "alertes", d)
 }
@@ -223,7 +223,7 @@ func echapperPromQL(s string) string {
 
 func (c *Console) postAlerte(q *req) {
 	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
-	vers := "/alertes/" + strconv.FormatInt(id, 10)
+	vers := "/alerts/" + strconv.FormatInt(id, 10)
 	ctx := q.r.Context()
 	var err error
 	ok := "fait"
@@ -457,7 +457,7 @@ func (c *Console) postSourdine(q *req) {
 	switch f("action") {
 	case "maintenance", "inhibition", "dependance":
 		if err := c.verifierCode(q); err != nil {
-			c.retour(q, "/sourdine", err, "")
+			c.retour(q, "/mute", err, "")
 			return
 		}
 	}
@@ -499,7 +499,7 @@ func (c *Console) postSourdine(q *req) {
 	default:
 		err = errors.New("action inconnue")
 	}
-	c.retour(q, "/sourdine", err, ok)
+	c.retour(q, "/mute", err, ok)
 }
 
 // --- Historique des envois -------------------------------------------------------

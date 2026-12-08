@@ -56,10 +56,10 @@ func (b *banc) connecterLecture(t *testing.T) *http.Client {
 		t.Fatal(err)
 	}
 	lea := b.client()
-	b.post(lea, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
-	_, c2fa, _ := b.get(lea, "/connexion/2fa-creer")
+	b.post(lea, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, c2fa, _ := b.get(lea, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, c2fa), " ", "")
-	b.post(lea, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
+	b.post(lea, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
 	return lea
 }
 
@@ -78,53 +78,53 @@ func TestIpamInterface(t *testing.T) {
 	b.ipamDonnees(t)
 
 	// 1. Désactivé : 404, pas d'entrée de menu ; la page de réglages existe.
-	code, corps, _ := b.get(cl, "/adresses")
+	code, corps, _ := b.get(cl, "/ipam")
 	if code != http.StatusNotFound || !strings.Contains(corps, "IPAM est désactivé") {
 		t.Fatalf("désactivé : %d", code)
 	}
-	if strings.Contains(corps, `href="/adresses"`) {
+	if strings.Contains(corps, `href="/ipam"`) {
 		t.Error("entrée de menu présente alors que l'IPAM est désactivé")
 	}
-	if code, _, _ := b.get(cl, "/adresses/reseau?p=192.168.10.0/24"); code != http.StatusNotFound {
+	if code, _, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24"); code != http.StatusNotFound {
 		t.Errorf("sous-réseau, désactivé : %d", code)
 	}
-	code, corps, _ = b.get(cl, "/reglages/ipam")
+	code, corps, _ = b.get(cl, "/settings/ipam")
 	if code != http.StatusOK || !strings.Contains(corps, "Activer les adresses IP") {
 		t.Fatalf("réglages : %d", code)
 	}
 
 	// 2. Activation : enregistrée, auditée.
-	csrf := b.csrf(cl, "/reglages/ipam")
-	b.post(cl, "/reglages/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	csrf := b.csrf(cl, "/settings/ipam")
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if b.nbAudit("reglages_ipam") != 1 {
 		t.Error("activation non auditée")
 	}
 	// Valeur fausse : refusée, rien de changé.
-	b.post(cl, "/reglages/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"},
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"},
 		"libre_jours": {"0"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if b.nbAudit("reglages_ipam") != 1 {
 		t.Error("réglage faux accepté")
 	}
 
 	// 3. Page principale.
-	code, corps, _ = b.get(cl, "/adresses")
+	code, corps, _ = b.get(cl, "/ipam")
 	if code != http.StatusOK {
 		t.Fatalf("activé : %d", code)
 	}
-	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/adresses"`, "192.168.10.0/24", "eth0 de pve1",
-		"1 conflit", "dans aucun sous-réseau connu", `href="/adresses/reseau?p=autres"`} {
+	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/ipam"`, "192.168.10.0/24", "eth0 de pve1",
+		"1 conflit", "dans aucun sous-réseau connu", `href="/ipam/subnet?p=autres"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
 	}
 	// Recherche par MAC.
-	if _, c, _ := b.get(cl, "/adresses?q=aa:bb:cc:00:00:20"); !strings.Contains(c, "borne-salon") {
+	if _, c, _ := b.get(cl, "/ipam?q=aa:bb:cc:00:00:20"); !strings.Contains(c, "borne-salon") {
 		t.Error("recherche par MAC : borne-salon absente")
 	}
 
 	// 4. Sous-réseau : plan, liste, filtre.
-	code, corps, _ = b.get(cl, "/adresses/reseau?p=192.168.10.0/24")
+	code, corps, _ = b.get(cl, "/ipam/subnet?p=192.168.10.0/24")
 	if code != http.StatusOK {
 		t.Fatalf("sous-réseau : %d", code)
 	}
@@ -135,64 +135,64 @@ func TestIpamInterface(t *testing.T) {
 			t.Errorf("sous-réseau : %q absent", attendu)
 		}
 	}
-	if _, c, _ := b.get(cl, "/adresses/reseau?p=192.168.10.0/24&f=conflits"); !strings.Contains(c, "192.168.10.60") || strings.Contains(c, "<code class=\"sans-coupure\">192.168.10.1</code>") {
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24&f=conflits"); !strings.Contains(c, "192.168.10.60") || strings.Contains(c, "<code class=\"sans-coupure\">192.168.10.1</code>") {
 		t.Error("filtre conflits")
 	}
-	if _, c, _ := b.get(cl, "/adresses/reseau?p=192.168.10.0/24&f=libres"); !strings.Contains(c, "192.168.10.2") {
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24&f=libres"); !strings.Contains(c, "192.168.10.2") {
 		t.Error("filtre libres : 192.168.10.2 absente")
 	}
-	if _, c, _ := b.get(cl, "/adresses/reseau?p=autres"); !strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "vps1") {
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=autres"); !strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "vps1") {
 		t.Error("hors sous-réseau : 203.0.113.5 absente")
 	}
-	if code, _, _ := b.get(cl, "/adresses/reseau?p=10.99.0.0/16"); code == http.StatusOK {
+	if code, _, _ := b.get(cl, "/ipam/subnet?p=10.99.0.0/16"); code == http.StatusOK {
 		t.Error("sous-réseau inconnu servi")
 	}
 
-	// 5. Notes : enregistrées et auditées ; retour hors /adresses ignoré.
-	csrf = b.csrf(cl, "/adresses/reseau?p=192.168.10.0/24")
-	_, _, h := b.post(cl, "/adresses/note", url.Values{"csrf": {csrf}, "genre": {"a"}, "valeur": {"192.168.10.50"}, "note": {"imprimante du bureau"},
+	// 5. Notes : enregistrées et auditées ; retour hors /ipam ignoré.
+	csrf = b.csrf(cl, "/ipam/subnet?p=192.168.10.0/24")
+	_, _, h := b.post(cl, "/ipam/note", url.Values{"csrf": {csrf}, "genre": {"a"}, "valeur": {"192.168.10.50"}, "note": {"imprimante du bureau"},
 		"retour": {"https://exemple.org/"}})
 	if loc := h.Get("Location"); strings.Contains(loc, "exemple.org") {
 		t.Errorf("retour vers un autre site : %q", loc)
 	}
-	b.post(cl, "/adresses/note", url.Values{"csrf": {csrf}, "genre": {"r"}, "valeur": {"192.168.10.0/24"}, "note": {"LAN maison"},
-		"retour": {"/adresses/reseau?p=192.168.10.0/24"}})
+	b.post(cl, "/ipam/note", url.Values{"csrf": {csrf}, "genre": {"r"}, "valeur": {"192.168.10.0/24"}, "note": {"LAN maison"},
+		"retour": {"/ipam/subnet?p=192.168.10.0/24"}})
 	if b.nbAudit("ipam_note") != 2 {
 		t.Errorf("notes auditées : %d, attendu 2", b.nbAudit("ipam_note"))
 	}
-	_, corps, _ = b.get(cl, "/adresses/reseau?p=192.168.10.0/24")
+	_, corps, _ = b.get(cl, "/ipam/subnet?p=192.168.10.0/24")
 	if !strings.Contains(corps, `value="imprimante du bureau"`) || !strings.Contains(corps, "LAN maison") {
 		t.Error("notes absentes de la page")
 	}
-	if _, c, _ := b.get(cl, "/adresses?q=imprimante"); !strings.Contains(c, "192.168.10.50") {
+	if _, c, _ := b.get(cl, "/ipam?q=imprimante"); !strings.Contains(c, "192.168.10.50") {
 		t.Error("recherche dans les notes")
 	}
 
 	// 6. Compte en lecture : voit tout, ne règle rien.
 	lea := b.connecterLecture(t)
-	code, corps, _ = b.get(lea, "/adresses/reseau?p=192.168.10.0/24")
+	code, corps, _ = b.get(lea, "/ipam/subnet?p=192.168.10.0/24")
 	if code != http.StatusOK || !strings.Contains(corps, "imprimante du bureau") {
 		t.Fatalf("lecture : %d", code)
 	}
-	if strings.Contains(corps, `action="/adresses/note"`) {
+	if strings.Contains(corps, `action="/ipam/note"`) {
 		t.Error("lecture : formulaire de note visible")
 	}
-	if _, c, _ := b.get(lea, "/"); !strings.Contains(c, `href="/adresses"`) {
+	if _, c, _ := b.get(lea, "/"); !strings.Contains(c, `href="/ipam"`) {
 		t.Error("lecture : entrée de menu absente")
 	}
-	_, cl2, _ := b.get(lea, "/adresses")
-	b.post(lea, "/adresses/note", url.Values{"csrf": {trouver(t, reCSRF, cl2)}, "genre": {"a"}, "valeur": {"192.168.10.50"}, "note": {"pirate"}})
+	_, cl2, _ := b.get(lea, "/ipam")
+	b.post(lea, "/ipam/note", url.Values{"csrf": {trouver(t, reCSRF, cl2)}, "genre": {"a"}, "valeur": {"192.168.10.50"}, "note": {"pirate"}})
 	if b.nbAudit("ipam_note") != 2 {
 		t.Error("lecture : note acceptée")
 	}
 
 	// 7. Désactivation : de nouveau 404, notes gardées.
-	b.post(cl, "/reglages/ipam", url.Values{"csrf": {b.csrf(cl, "/reglages/ipam")},
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {b.csrf(cl, "/settings/ipam")},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
-	if code, _, _ := b.get(cl, "/adresses"); code != http.StatusNotFound {
+	if code, _, _ := b.get(cl, "/ipam"); code != http.StatusNotFound {
 		t.Errorf("désactivé à nouveau : %d", code)
 	}
-	if _, c, _ := b.get(cl, "/"); strings.Contains(c, `href="/adresses"`) {
+	if _, c, _ := b.get(cl, "/"); strings.Contains(c, `href="/ipam"`) {
 		t.Error("menu après désactivation")
 	}
 	var n int

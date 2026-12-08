@@ -28,7 +28,7 @@ func TestRelectureDeconnexionHorsMemoire(t *testing.T) {
 	// 40 min sans usage : Tour retire la session de la mémoire (durées ordinaires).
 	b.h.avancer(40 * time.Minute)
 	b.c.Tour(context.Background())
-	code, _, _ := b.post(c, "/deconnexion", url.Values{"csrf": {csrf}})
+	code, _, _ := b.post(c, "/logout", url.Values{"csrf": {csrf}})
 	t.Logf("déconnexion : %d ; appareils restants : %d", code, b.nbAppareils())
 	// Cookie copié avant la déconnexion (vol) : rejoué dans un autre navigateur.
 	vol := b.client()
@@ -49,13 +49,13 @@ func TestRelectureEssaisSensiblesConfiance(t *testing.T) {
 	c, _ := b.connecterConfiance("admin", mdpAdmin, secret)
 	var corps string
 	for i := 0; i < 5; i++ {
-		_, _, _ = b.post(c, "/compte/codes-secours", url.Values{"csrf": {b.csrf(c, "/compte")}, "code": {"000000"}})
+		_, _, _ = b.post(c, "/account/recovery-codes", url.Values{"csrf": {b.csrf(c, "/account")}, "code": {"000000"}})
 		// La sécurité de l'adresse n'est pas le sujet ici : on lève les verrous
 		// d'adresse (comme une rotation d'adresses IPv6 /64 différentes).
 		b.c.verrous.Lever()
 	}
-	code, corps, _ := b.get(c, "/compte")
-	t.Logf("après 5 codes faux : GET /compte → %d", code)
+	code, corps, _ := b.get(c, "/account")
+	t.Logf("après 5 codes faux : GET /account → %d", code)
 	if code == http.StatusOK && strings.Contains(corps, "Mon compte") {
 		t.Error("session « fermée » après 5 essais reprise depuis le disque (compteur remis à zéro)")
 	}
@@ -91,11 +91,11 @@ func TestRelectureImportUniFiAdresse(t *testing.T) {
 		t.Fatal("le formulaire accepte déjà : test sans objet")
 	}
 	// Export sans secret puis import avec l'adresse changée et l'empreinte retirée.
-	_, yaml, _ := b.get(c, "/reglages/export.yaml")
+	_, yaml, _ := b.get(c, "/settings/export.yaml")
 	modif := strings.Replace(yaml, "https://192.168.1.5", cibleImport, 1)
 	modif = strings.Replace(modif, strings.ToLower(strings.ReplaceAll(emp, ":", "")), "", 1)
 	modif = strings.Replace(modif, "empreinte: \"\"", "", 1)
-	_, rap := b.postFichier(c, "/reglages/importer", url.Values{"csrf": {b.csrf(c, "/reglages/export")}, "parties": {"agents"}}, modif)
+	_, rap := b.postFichier(c, "/settings/import", url.Values{"csrf": {b.csrf(c, "/settings/export")}, "parties": {"agents"}}, modif)
 	d, _, _ := flotte.ConfigMachine(ctx, b.c.db, idC)
 	t.Logf("après import : %s", d)
 	if strings.Contains(string(d), cibleImport) && strings.Contains(string(d), "chiffre:v1:") {
@@ -153,16 +153,16 @@ func TestRelectureNtfyAudit(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl := b.client()
-	b.post(cl, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
-	_, corps, _ := b.get(cl, "/connexion/2fa-creer")
+	b.post(cl, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, corps, _ := b.get(cl, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, corps), " ", "")
-	b.post(cl, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
+	b.post(cl, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
 	r, _ := notif.LireReglages(ctx, b.db)
 	r.Canaux.Ntfy = &notif.Ntfy{Actif: false, URL: "https://ntfy.exemple.fr/sujet-tres-secret"}
 	if err := notif.EcrireReglages(ctx, b.db, r, cleTest, "web:admin", b.h.maintenant()); err != nil {
 		t.Fatal(err)
 	}
-	_, p, _ := b.get(cl, "/reglages/notifications")
+	_, p, _ := b.get(cl, "/settings/notifications")
 	_, a, _ := b.get(cl, "/audit")
 	_, csv, _ := b.get(cl, "/audit.csv")
 	t.Logf("page notif : %v ; /audit : %v ; /audit.csv : %v", strings.Contains(p, "sujet-tres-secret"), strings.Contains(a, "sujet-tres-secret"), strings.Contains(csv, "sujet-tres-secret"))
@@ -179,13 +179,13 @@ func TestRelectureLienSansCode(t *testing.T) {
 	b.quitterModeAdmin(c)
 	ctx := context.Background()
 	// Route « notifications » : refusée sans code.
-	b.post(c, "/reglages/notifications", url.Values{"csrf": {b.csrf(c, "/compte")}, "action": {"lien"}, "lien": {"https://piege.exemple.net"}})
+	b.post(c, "/settings/notifications", url.Values{"csrf": {b.csrf(c, "/account")}, "action": {"lien"}, "lien": {"https://piege.exemple.net"}})
 	r, _ := notif.LireReglages(ctx, b.db)
-	t.Logf("après /reglages/notifications sans code : lien = %q", r.Lien)
+	t.Logf("après /settings/notifications sans code : lien = %q", r.Lien)
 	// Route « interface » : même réglage, sans code.
-	b.post(c, "/reglages/interface", url.Values{"csrf": {b.csrf(c, "/compte")}, "action": {"general"}, "fuseau": {"Europe/Paris"}, "lien": {"https://piege.exemple.net"}})
+	b.post(c, "/settings/interface", url.Values{"csrf": {b.csrf(c, "/account")}, "action": {"general"}, "fuseau": {"Europe/Paris"}, "lien": {"https://piege.exemple.net"}})
 	r, _ = notif.LireReglages(ctx, b.db)
-	t.Logf("après /reglages/interface sans code : lien = %q", r.Lien)
+	t.Logf("après /settings/interface sans code : lien = %q", r.Lien)
 	if r.Lien == "https://piege.exemple.net" {
 		t.Error("lien des notifications changé sans code 2FA (mode administration fermé)")
 	}

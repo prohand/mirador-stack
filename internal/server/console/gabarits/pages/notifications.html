@@ -34,7 +34,7 @@
 <details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}Régler ▾{{else}}Configurer ▾{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="app_actif" value="1" {{if $c.Application.Actif}}checked{{end}}> Actif</label>
 <label class="case"><input type="checkbox" name="app_copie" value="1" {{if $c.Application.Copie}}checked{{end}}> Recevoir aussi les alertes en notification sur les appareils, en plus {{if and $c.Principal (ne $c.Principal "application")}}de {{majuscule $c.Principal}}{{else}}du canal principal{{end}}</label>
-<p>{{.D.AppareilsPush}} {{accord .D.AppareilsPush "appareil(s) abonné(s)"}}. Chacun active les notifications sur son téléphone ou son navigateur dans <a href="/compte#push">Mon compte</a>.</p>
+<p>{{.D.AppareilsPush}} {{accord .D.AppareilsPush "appareil(s) abonné(s)"}}. Chacun active les notifications sur son téléphone ou son navigateur dans <a href="/account#push">Mon compte</a>.</p>
 <small class="aide">Les messages passent par le service de push de Google, Apple ou Mozilla, chiffrés pour l'appareil (ce service ne peut pas les lire). Ils tiennent aussi à jour la pastille de l'icône. Ces notifications en plus ne comptent pas pour la bascule : un téléphone éteint n'est pas une panne. {{template "plus" "aide.md#application"}}</small>
 </div></details>
 {{if and $.Admin $actif (ne "application" "heartbeat")}}<button name="action" value="tester:application" class="secondaire petit" formnovalidate>Tester</button>{{end}}
@@ -89,7 +89,7 @@
 <label>Clé client du bot {{if $c.Olvid.Cle}}<small>(enregistrée)</small>{{end}} {{template "secret" "olvid_cle"}}</label>
 <label>Numéro de discussion <input name="olvid_discussion" value="{{$c.Olvid.Discussion}}" inputmode="numeric" maxlength="20"></label>
 <label>Attente de la confirmation d'envoi <input name="olvid_confirmation" value="{{$c.Olvid.Confirmation}}" size="6" maxlength="10"></label>
-<small class="aide">Première installation : <a href="/reglages/olvid/installer">assistant Olvid</a>.</small>
+<small class="aide">Première installation : <a href="/settings/olvid/install">assistant Olvid</a>.</small>
 </div></details>
 {{if and $.Admin $actif (ne "olvid" "heartbeat")}}<button name="action" value="tester:olvid" class="secondaire petit" formnovalidate>Tester</button>{{end}}
 </section>
@@ -108,7 +108,7 @@
 </section>
 </section>
 <section class="carte lien-modeles"><div class="ligne"><div><strong>Modèles des messages</strong> : {{if .D.R.Modeles}}{{len .D.R.Modeles}} modèle(s) personnalisé(s){{else}}mise en forme de mirador{{end}}. Le texte des alertes, résolutions, rappels… à votre façon, avec aperçu par canal.</div>
-<a class="bouton secondaire petit" href="/reglages/notifications/modeles">Modifier les modèles</a></div></section>
+<a class="bouton secondaire petit" href="/settings/notifications/templates">Modifier les modèles</a></div></section>
 <section class="carte" id="bascule"><h2>Principal, secours, bascule</h2>
 <p>Les alertes partent sur <strong>un seul canal</strong> : le principal. S'il tombe en panne, elles partent sur le secours (avec un message « canal principal en panne »), puis reviennent sur le principal quand il remarche.</p>
 <div class="ligne"><label>Canal principal <select name="principal">{{range $.D.Canaux}}<option value="{{.}}" {{if egal . $c.Principal}}selected{{end}}>{{majuscule .}}</option>{{end}}</select></label>
@@ -145,7 +145,7 @@
 <label>Jour <select name="jour">{{range $i, $j := .D.Jours}}{{if $i}}<option value="{{$i}}"{{if eq $i $.D.Resume.Jour}} selected{{end}}>{{$j}}</option>{{end}}{{end}}</select></label>
 <label>Heure <input type="time" name="heure" value="{{.D.Resume.Heure}}" required></label>
 <button class="secondaire petit" name="action" value="resume">Enregistrer</button><button class="secondaire petit" name="action" value="resume-essai" formnovalidate>Envoyer maintenant</button></form>{{end}}</section>
-<p class="doux">Adresse de l'interface (lien dans les messages) et fuseau : <a href="/reglages/interface">Réglages › Interface</a>. Règles « machine en panne » : <a href="/sourdine#dependances">Alertes › Silences et maintenances</a>.</p>
+<p class="doux">Adresse de l'interface (lien dans les messages) et fuseau : <a href="/settings/interface">Réglages › Interface</a>. Règles « machine en panne » : <a href="/mute#dependances">Alertes › Silences et maintenances</a>.</p>
 {{if .D.Tests}}<details class="carte" id="tests"><summary><strong>Derniers tests</strong> ({{len .D.Tests}})</summary><div class="defile"><table><thead><tr><th>Canal</th><th>Demandé</th><th>Résultat</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>{{range .D.Tests}}<tr><td>{{majuscule .Canal}}</td><td>{{dateMs .Demande}}</td><td>{{if .Fait}}<span class="pastille {{if egal .Statut "ok"}}ok{{else}}erreur{{end}}">{{majuscule .Statut}}</span> {{.Erreur}}{{else}}En attente{{end}}</td>
 {{if $.Admin}}<td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="test-effacer" class="secondaire petit" title="Effacer cette ligne">Effacer</button></form></td>{{end}}</tr>{{end}}</tbody></table></div>
 {{if .Admin}}<form method="post">{{template "csrf" .CSRF}}<button name="action" value="tests-effacer" class="secondaire petit" data-confirmer="Effacer tous les tests terminés ?">Effacer tous les tests terminés</button></form>{{end}}</details>{{end}}

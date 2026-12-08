@@ -26,7 +26,7 @@
 <div class="notif-tuile"><small>En mémoire</small><b>{{if $d.GeoEnMemoire}}oui{{else}}non{{end}}</b><small>~6 Mo pendant l'usage (gardée tant que des flux bloqués arrivent), libérée après 10 min</small></div>
 </div>
 {{if $d.GeoErreur}}<p class="message erreur">Dernière erreur : {{$d.GeoErreur}} (nouvel essai dans 30 min)</p>{{end}}
-<form method="get" action="/reglages/interface#geoip" class="ligne geoip-test"><label>Tester une adresse <input name="ip" value="{{$d.GeoTestIP}}" placeholder="ex. 185.199.108.153" size="22" maxlength="45" inputmode="decimal"></label><button class="secondaire petit">Tester</button>
+<form method="get" action="/settings/interface#geoip" class="ligne geoip-test"><label>Tester une adresse <input name="ip" value="{{$d.GeoTestIP}}" placeholder="ex. 185.199.108.153" size="22" maxlength="45" inputmode="decimal"></label><button class="secondaire petit">Tester</button>
 {{if $d.GeoTestIP}}<span>→ {{if $d.GeoTestPays}}<strong>{{drapeau $d.GeoTestPays}} {{nomPays $d.GeoTestPays}} ({{$d.GeoTestPays}})</strong>{{else}}<span class="doux">{{$d.GeoTestErreur}}</span>{{end}}</span>{{end}}</form>
 {{if .Admin}}<form method="post" class="ligne geoip-auto">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="geoip_auto">
 <label class="case"><input type="checkbox" name="geoip" value="1" {{if $d.GeoIP}}checked{{end}}> Télécharger et mettre à jour chaque mois</label>
@@ -43,5 +43,5 @@
 <p>Le mode debug écrit beaucoup plus dans le journal du serveur, puis revient tout seul à « info ».</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="debug">
 <label>Pendant (minutes, 0 = arrêter) <input type="number" name="minutes" value="30" min="0" max="240"></label><button>Appliquer</button></form>{{end}}</details>
-<p class="aide"><small class="aide">La page de statut publique se règle dans son onglet : <a href="/reglages/statut">Page de statut</a>.</small></p>
+<p class="aide"><small class="aide">La page de statut publique se règle dans son onglet : <a href="/settings/status-page">Page de statut</a>.</small></p>
 {{end}}

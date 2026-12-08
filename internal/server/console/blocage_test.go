@@ -54,30 +54,30 @@ func TestListeBlocage(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
-	if _, corps, _ := b.get(cl, "/flux-bloques?vue=reseau"); !strings.Contains(corps, "<h2>Liste de blocage</h2>") || !strings.Contains(corps, "désactivée") {
+	if _, corps, _ := b.get(cl, "/blocked-flows?vue=reseau"); !strings.Contains(corps, "<h2>Liste de blocage</h2>") || !strings.Contains(corps, "désactivée") {
 		t.Fatal("carte « Liste de blocage » absente ou active par défaut")
 	}
 	reglages := func(code string) {
-		v := url.Values{"csrf": {b.csrf(cl, "/flux-bloques?vue=reseau")}, "action": {"reglages"}, "actif": {"1"},
+		v := url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"reglages"}, "actif": {"1"},
 			"min_pare_feux": {"2"}, "min_blocages": {"500"}, "jours": {"7"}, "exclus": {"198.51.100.9"}}
 		if code != "" {
 			v.Set("code", code)
 		}
-		b.post(cl, "/flux-bloques/blocage", v)
+		b.post(cl, "/blocked-flows/block", v)
 	}
 	reglages(b.code(secret)) // activer : code 2FA (ou mode administration ouvert)
 	if r := b.c.lireBlocage(ctx); !r.Actif || r.Exclus != "198.51.100.9" {
 		t.Fatalf("réglage : %+v", r)
 	}
-	_, corps, _ := b.post(cl, "/flux-bloques/blocage", url.Values{"csrf": {b.csrf(cl, "/flux-bloques?vue=reseau")}, "action": {"jeton"}})
-	adresse := regexp.MustCompile(`https://[^<\s]+/blocage/[A-Za-z0-9_-]+\.txt`).FindString(corps)
+	_, corps, _ := b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"jeton"}})
+	adresse := regexp.MustCompile(`https://[^<\s]+/blocklist/[A-Za-z0-9_-]+\.txt`).FindString(corps)
 	if adresse == "" {
 		t.Fatalf("adresse de lecture non montrée :\n%s", corps)
 	}
 	if r := b.c.lireBlocage(ctx); strings.Contains(adresse, r.Jeton) || len(r.Jeton) != 64 {
 		t.Error("jeton gardé en clair")
 	}
-	chemin := adresse[strings.Index(adresse, "/blocage/"):]
+	chemin := adresse[strings.Index(adresse, "/blocklist/"):]
 	// Sans session, et même avec une liste d'adresses autorisées.
 	sec := SecuriteDefaut()
 	sec.IPs = "192.0.2.0/24"
@@ -87,10 +87,10 @@ func TestListeBlocage(t *testing.T) {
 	if code != http.StatusOK || liste != "198.51.100.7\n203.0.113.5\n" {
 		t.Fatalf("liste : %d %q", code, liste)
 	}
-	if code, _, _ := b.get(anonyme, "/blocage/mauvais.txt"); code != http.StatusNotFound {
+	if code, _, _ := b.get(anonyme, "/blocklist/mauvais.txt"); code != http.StatusNotFound {
 		t.Errorf("mauvais jeton : %d", code)
 	}
-	resp, err := anonyme.Get(b.srv.URL + "/blocage/installer.sh")
+	resp, err := anonyme.Get(b.srv.URL + "/blocklist/install.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestListeBlocage(t *testing.T) {
 	}
 	// Désactivée : plus rien.
 	b.c.securite.Store(func() *Securite { s := SecuriteDefaut(); return &s }())
-	b.post(cl, "/flux-bloques/blocage", url.Values{"csrf": {b.csrf(cl, "/flux-bloques?vue=reseau")}, "action": {"reglages"},
+	b.post(cl, "/blocked-flows/block", url.Values{"csrf": {b.csrf(cl, "/blocked-flows?vue=reseau")}, "action": {"reglages"},
 		"min_pare_feux": {"2"}, "min_blocages": {"500"}, "jours": {"7"}})
 	if code, _, _ := b.get(anonyme, chemin); code != http.StatusNotFound {
 		t.Errorf("liste désactivée encore lisible : %d", code)

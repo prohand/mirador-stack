@@ -241,7 +241,7 @@ func (c *Console) preparerPremierAdmin(ctx context.Context) error {
 		return nil
 	}
 	c.jetonPremier = "mirador_premier_" + auth.Aleatoire(24)
-	c.journal.Warn("console : aucun compte ; ouvrir /premier-admin avec ce jeton à usage unique (valable jusqu'au prochain redémarrage)",
+	c.journal.Warn("console : aucun compte ; ouvrir /first-admin avec ce jeton à usage unique (valable jusqu'au prochain redémarrage)",
 		"jeton", c.jetonPremier)
 	return nil
 }
@@ -342,12 +342,12 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Liste de blocage (demande du 27/11) : lue par OPNsense et les VPS,
 	// protégée par le jeton ; le script d'installation est public.
-	if strings.HasPrefix(r.URL.Path, "/blocage/") {
+	if strings.HasPrefix(r.URL.Path, "/blocklist/") {
 		c.servirBlocage(w, r)
 		return
 	}
 	// Page de statut publique (SPEC § 84) : même principe, en lecture seule.
-	if strings.HasPrefix(r.URL.Path, "/statut/") || r.URL.Path == "/statut.css" {
+	if strings.HasPrefix(r.URL.Path, "/status/") || r.URL.Path == "/status.css" {
 		c.servirStatut(w, r)
 		return
 	}
@@ -357,13 +357,13 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "adresse non autorisée", http.StatusForbidden)
 		return
 	}
-	if strings.HasPrefix(r.URL.Path, "/statique/") {
+	if strings.HasPrefix(r.URL.Path, "/static/") {
 		servirStatique(w, r)
 		return
 	}
 	// Icônes demandées à la racine par les téléphones (raccourci de l'écran
 	// d'accueil, retour du 23/11 : « on ne voit pas l'icône ») : publiques,
-	// comme le reste de /statique/ (avant : redirigées vers la connexion).
+	// comme le reste de /static/ (avant : redirigées vers la connexion).
 	if vers, ok := iconesRacine[r.URL.Path]; ok {
 		r2 := r.Clone(r.Context())
 		r2.URL.Path = vers
@@ -531,7 +531,7 @@ func (c *Console) versConnexion(w http.ResponseWriter, r *http.Request) {
 			c.pages.relais(w, suite)
 			return
 		}
-		vers := "/connexion"
+		vers := "/login"
 		if suite != "" {
 			vers += "?suite=" + url.QueryEscape(suite)
 		}
@@ -560,7 +560,7 @@ func suiteLocale(v string) string {
 	if s == "/" {
 		return ""
 	}
-	for _, p := range []string{"/connexion", "/deconnexion", "/premier-admin", "/statique/", "/fragments/", "/donnees/", "/sante"} {
+	for _, p := range []string{"/login", "/logout", "/first-admin", "/static/", "/fragments/", "/data/", "/sante"} {
 		if strings.HasPrefix(s, p) {
 			return ""
 		}
@@ -570,9 +570,9 @@ func suiteLocale(v string) string {
 
 func cheminEtape(e string) string {
 	if e == auth.EtapeCreer {
-		return "/connexion/2fa-creer"
+		return "/login/2fa-setup"
 	}
-	return "/connexion/code"
+	return "/login/code"
 }
 
 // compte : compte lu en base, gardé 10 s en mémoire.
@@ -788,9 +788,9 @@ func (c *Console) postQuitterModeAdmin(q *req) {
 // iconesRacine : adresses d'icônes que les navigateurs et les téléphones
 // demandent d'eux-mêmes, sans lire la page.
 var iconesRacine = map[string]string{
-	"/favicon.ico":                      "/statique/icones/favicon.ico",
-	"/apple-touch-icon.png":             "/statique/icones/icone-apple-180.png",
-	"/apple-touch-icon-precomposed.png": "/statique/icones/icone-apple-180.png",
+	"/favicon.ico":                      "/static/icones/favicon.ico",
+	"/apple-touch-icon.png":             "/static/icones/icone-apple-180.png",
+	"/apple-touch-icon-precomposed.png": "/static/icones/icone-apple-180.png",
 }
 
 // lectureIncomplete : une lecture de la base coupée en route (requête

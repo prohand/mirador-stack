@@ -309,7 +309,7 @@ func (c *Console) pageCertificats(q *req) {
 func (c *Console) postCertificats(q *req) {
 	ctx := q.r.Context()
 	if err := c.verifierCode(q); err != nil {
-		c.retour(q, "/reglages/certificats", err, "")
+		c.retour(q, "/settings/certificates", err, "")
 		return
 	}
 	f := func(k string) string { return strings.TrimSpace(q.r.PostFormValue(k)) }
@@ -323,7 +323,7 @@ func (c *Console) postCertificats(q *req) {
 				s.Identifiants[ch.Nom] = q.r.PostFormValue("dns_" + info.Nom + "_" + ch.Nom)
 			}
 		}
-		c.retour(q, "/reglages/certificats", certsyslog.DefinirReglages(ctx, c.db, c.opt.Cle, s, q.qui(), q.t),
+		c.retour(q, "/settings/certificates", certsyslog.DefinirReglages(ctx, c.db, c.opt.Cle, s, q.qui(), q.t),
 			"réglages enregistrés (les secrets ne sont jamais réaffichés)")
 	case "renouveler":
 		var err error
@@ -334,8 +334,8 @@ func (c *Console) postCertificats(q *req) {
 		if err == nil {
 			err = certsyslog.Demander(ctx, c.db, m.ID, q.qui(), q.t)
 		}
-		c.retour(q, "/reglages/certificats", err, "renouvellement demandé : l'avancement s'affiche ci-dessous")
+		c.retour(q, "/settings/certificates", err, "renouvellement demandé : l'avancement s'affiche ci-dessous")
 	default:
-		c.retour(q, "/reglages/certificats", errors.New("action inconnue"), "")
+		c.retour(q, "/settings/certificates", errors.New("action inconnue"), "")
 	}
 }

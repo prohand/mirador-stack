@@ -49,10 +49,10 @@ var (
 func (b *banc) motDePasse(nom, mdp string) (*http.Client, string) {
 	b.t.Helper()
 	c := b.client()
-	if code, _, h := b.sous(c, http.MethodPost, "/connexion", url.Values{"nom": {nom}, "mot_de_passe": {mdp}}); code != http.StatusSeeOther || h.Get("Location") != "/connexion/code" {
+	if code, _, h := b.sous(c, http.MethodPost, "/login", url.Values{"nom": {nom}, "mot_de_passe": {mdp}}); code != http.StatusSeeOther || h.Get("Location") != "/login/code" {
 		b.t.Fatalf("mot de passe : %d %s", code, h.Get("Location"))
 	}
-	_, page, _ := b.sous(c, http.MethodGet, "/connexion/code", nil)
+	_, page, _ := b.sous(c, http.MethodGet, "/login/code", nil)
 	return c, page
 }
 
@@ -63,28 +63,28 @@ func TestCodesDeSecours(t *testing.T) {
 	messages := b.ecouter()
 
 	// Création : code 2FA demandé ; les codes sont affichés une seule fois.
-	_, page, _ := b.get(c, "/compte")
+	_, page, _ := b.get(c, "/account")
 	if !strings.Contains(page, "Aucun code de secours") {
 		t.Fatal("la page du compte doit dire qu'il n'y a pas de code")
 	}
 	csrf := trouver(t, reCSRF, page)
-	b.post(c, "/compte/codes-secours", url.Values{"csrf": {csrf}, "code": {b.code(secret)}})
-	_, page, _ = b.get(c, "/compte")
+	b.post(c, "/account/recovery-codes", url.Values{"csrf": {csrf}, "code": {b.code(secret)}})
+	_, page, _ = b.get(c, "/account")
 	codes := reCodeSecours.FindAllStringSubmatch(page, -1)
 	if len(codes) != auth.NombreCodesSecours || !strings.Contains(page, "Il reste <strong>10</strong>") {
 		t.Fatalf("%d codes affichés", len(codes))
 	}
-	if _, page, _ = b.get(c, "/compte"); reCodeSecours.MatchString(page) {
+	if _, page, _ = b.get(c, "/account"); reCodeSecours.MatchString(page) {
 		t.Error("codes affichés une deuxième fois")
 	}
 
 	// Connexion avec un code de secours : une fois, pas deux.
 	c2, etape := b.motDePasse("admin", mdp)
 	jeton := trouver(t, reCSRF, etape)
-	if code, _, _ := b.sous(c2, http.MethodPost, "/connexion/code", url.Values{"csrf": {jeton}, "secours": {"AAAA-BBBB-CCCC"}}); code != http.StatusUnauthorized {
+	if code, _, _ := b.sous(c2, http.MethodPost, "/login/code", url.Values{"csrf": {jeton}, "secours": {"AAAA-BBBB-CCCC"}}); code != http.StatusUnauthorized {
 		t.Fatalf("code de secours faux : %d", code)
 	}
-	code, _, h := b.sous(c2, http.MethodPost, "/connexion/code", url.Values{"csrf": {jeton}, "secours": {strings.ToLower(codes[0][1])}})
+	code, _, h := b.sous(c2, http.MethodPost, "/login/code", url.Values{"csrf": {jeton}, "secours": {strings.ToLower(codes[0][1])}})
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("connexion par code de secours : %d %s", code, h.Get("Location"))
 	}
@@ -96,14 +96,14 @@ func TestCodesDeSecours(t *testing.T) {
 		t.Errorf("message à l'administrateur : %q", m)
 	}
 	c3, etape := b.motDePasse("admin", mdp)
-	if code, _, _ := b.sous(c3, http.MethodPost, "/connexion/code", url.Values{"csrf": {trouver(t, reCSRF, etape)}, "secours": {codes[0][1]}}); code != http.StatusUnauthorized {
+	if code, _, _ := b.sous(c3, http.MethodPost, "/login/code", url.Values{"csrf": {trouver(t, reCSRF, etape)}, "secours": {codes[0][1]}}); code != http.StatusUnauthorized {
 		t.Fatalf("code de secours rejoué : %d", code)
 	}
 
 	// Téléphone perdu : le code de secours sert aussi à préparer une nouvelle 2FA.
-	_, page, _ = b.sous(c2, http.MethodGet, "/compte", nil)
-	b.sous(c2, http.MethodPost, "/compte/2fa", url.Values{"csrf": {trouver(t, reCSRF, page)}, "secours": {codes[1][1]}})
-	if _, page, _ = b.sous(c2, http.MethodGet, "/compte", nil); !strings.Contains(page, "Enregistrer la nouvelle 2FA") {
+	_, page, _ = b.sous(c2, http.MethodGet, "/account", nil)
+	b.sous(c2, http.MethodPost, "/account/2fa", url.Values{"csrf": {trouver(t, reCSRF, page)}, "secours": {codes[1][1]}})
+	if _, page, _ = b.sous(c2, http.MethodGet, "/account", nil); !strings.Contains(page, "Enregistrer la nouvelle 2FA") {
 		i := strings.Index(page, `role="alert"`)
 		t.Errorf("nouvelle 2FA non préparée avec un code de secours : %s", page[max(i, 0):max(i, 0)+200])
 	}
@@ -127,52 +127,52 @@ func TestPasskeys(t *testing.T) {
 	b.c.Tour(context.Background())
 	// Les cookies sont rangés par hôte : une session ouverte sous le nom de domaine.
 	cd, etape := b.motDePasse("admin", mdp)
-	if code, _, _ := b.sous(cd, http.MethodPost, "/connexion/code", url.Values{"csrf": {trouver(t, reCSRF, etape)}, "code": {b.code(secret)}}); code != http.StatusSeeOther {
+	if code, _, _ := b.sous(cd, http.MethodPost, "/login/code", url.Values{"csrf": {trouver(t, reCSRF, etape)}, "code": {b.code(secret)}}); code != http.StatusSeeOther {
 		t.Fatalf("connexion sous le nom de domaine : %d", code)
 	}
 	origine := "https://" + hoteTest
 	cle := fauxcle.Nouvelle(-7, hoteTest, origine)
 
 	// Sous une adresse IP : pas de passkey possible, et c'est dit.
-	if _, page, _ := b.get(c, "/compte"); !strings.Contains(page, "nom de domaine en HTTPS") {
+	if _, page, _ := b.get(c, "/account"); !strings.Contains(page, "nom de domaine en HTTPS") {
 		t.Error("message attendu sous une adresse IP")
 	}
 	// Préparer : code 2FA demandé.
-	_, page, _ := b.sous(cd, http.MethodGet, "/compte", nil)
+	_, page, _ := b.sous(cd, http.MethodGet, "/account", nil)
 	csrf := trouver(t, reCSRF, page)
 	// (Peu d'essais faux dans ce test : au 5e, l'adresse serait verrouillée.)
 	if reDefi.MatchString(page) {
 		t.Fatal("défi présent avant le code 2FA")
 	}
-	b.sous(cd, http.MethodPost, "/compte/passkey/preparer", url.Values{"csrf": {csrf}, "nom": {"Clé de test"}, "code": {b.code(secret)}})
-	_, page, _ = b.sous(cd, http.MethodGet, "/compte", nil)
+	b.sous(cd, http.MethodPost, "/account/passkey/prepare", url.Values{"csrf": {csrf}, "nom": {"Clé de test"}, "code": {b.code(secret)}})
+	_, page, _ = b.sous(cd, http.MethodGet, "/account", nil)
 	defi := trouver(t, reDefi, page)
 
 	// Enregistrer : une réponse pour un autre défi est refusée et brûle le défi.
 	client, att := cle.Creer("un-autre-defi")
-	b.sous(cd, http.MethodPost, "/compte/passkey/enregistrer", url.Values{"csrf": {csrf}, "client": {client}, "attestation": {att}})
+	b.sous(cd, http.MethodPost, "/account/passkey/save", url.Values{"csrf": {csrf}, "client": {client}, "attestation": {att}})
 	client, att = cle.Creer(defi)
-	b.sous(cd, http.MethodPost, "/compte/passkey/enregistrer", url.Values{"csrf": {csrf}, "client": {client}, "attestation": {att}})
+	b.sous(cd, http.MethodPost, "/account/passkey/save", url.Values{"csrf": {csrf}, "client": {client}, "attestation": {att}})
 	u, _ := auth.LireUtilisateur(context.Background(), b.db, "admin")
 	if liste, _ := auth.ListerPasskeys(context.Background(), b.db, u.ID); len(liste) != 0 {
 		t.Fatal("un défi déjà essayé a resservi")
 	}
-	b.sous(cd, http.MethodPost, "/compte/passkey/preparer", url.Values{"csrf": {csrf}, "nom": {"Clé de test"}, "code": {b.code(secret)}})
-	_, page, _ = b.sous(cd, http.MethodGet, "/compte", nil)
+	b.sous(cd, http.MethodPost, "/account/passkey/prepare", url.Values{"csrf": {csrf}, "nom": {"Clé de test"}, "code": {b.code(secret)}})
+	_, page, _ = b.sous(cd, http.MethodGet, "/account", nil)
 	client, att = cle.Creer(trouver(t, reDefi, page))
-	b.sous(cd, http.MethodPost, "/compte/passkey/enregistrer", url.Values{"csrf": {csrf}, "client": {client}, "attestation": {att}})
+	b.sous(cd, http.MethodPost, "/account/passkey/save", url.Values{"csrf": {csrf}, "client": {client}, "attestation": {att}})
 	liste, _ := auth.ListerPasskeys(context.Background(), b.db, u.ID)
 	if len(liste) != 1 || liste[0].Nom != "Clé de test" || liste[0].Domaine != hoteTest {
 		t.Fatalf("passkey non enregistrée : %+v", liste)
 	}
-	if _, page, _ = b.sous(cd, http.MethodGet, "/compte", nil); !strings.Contains(page, "Clé de test") {
+	if _, page, _ = b.sous(cd, http.MethodGet, "/account", nil); !strings.Contains(page, "Clé de test") {
 		t.Error("passkey absente de la page du compte")
 	}
 
 	// Connexion : mot de passe, puis passkey à la place du code.
 	envoyer := func(nav *http.Client, jeton string, k *fauxcle.Cle, defi string) (int, http.Header) {
 		cl, aut, sig := k.Signer(defi)
-		code, _, h := b.sous(nav, http.MethodPost, "/connexion/passkey", url.Values{"csrf": {jeton}, "identifiant": {liste[0].IdentifiantB64()},
+		code, _, h := b.sous(nav, http.MethodPost, "/login/passkey", url.Values{"csrf": {jeton}, "identifiant": {liste[0].IdentifiantB64()},
 			"client": {cl}, "authentificateur": {aut}, "signature": {sig}})
 		return code, h
 	}
@@ -186,14 +186,14 @@ func TestPasskeys(t *testing.T) {
 	if code, _ := envoyer(c2, jeton, fauxcle.Nouvelle(-7, hoteTest, origine), trouver(t, reDefi, etape)); code != http.StatusUnauthorized {
 		t.Fatalf("signature d'une autre clé : %d", code)
 	}
-	_, etape, _ = b.sous(c2, http.MethodGet, "/connexion/code", nil)
+	_, etape, _ = b.sous(c2, http.MethodGet, "/login/code", nil)
 	// Défi rejoué : la page précédente ne vaut plus rien.
 	ancien := trouver(t, reDefi, etape)
-	_, etape, _ = b.sous(c2, http.MethodGet, "/connexion/code", nil)
+	_, etape, _ = b.sous(c2, http.MethodGet, "/login/code", nil)
 	if code, _ := envoyer(c2, jeton, cle, ancien); code != http.StatusUnauthorized {
 		t.Fatalf("ancien défi accepté : %d", code)
 	}
-	_, etape, _ = b.sous(c2, http.MethodGet, "/connexion/code", nil)
+	_, etape, _ = b.sous(c2, http.MethodGet, "/login/code", nil)
 	code, h := envoyer(c2, jeton, cle, trouver(t, reDefi, etape))
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("connexion par passkey : %d %s", code, h.Get("Location"))
@@ -205,26 +205,26 @@ func TestPasskeys(t *testing.T) {
 		t.Error("dernier usage non noté")
 	}
 	// Sans mot de passe : pas d'accès à l'étape passkey.
-	if code, _, _ := b.sous(b.client(), http.MethodPost, "/connexion/passkey", url.Values{"identifiant": {"x"}}); code != http.StatusSeeOther {
+	if code, _, _ := b.sous(b.client(), http.MethodPost, "/login/passkey", url.Values{"identifiant": {"x"}}); code != http.StatusSeeOther {
 		t.Errorf("étape passkey sans session : %d", code)
 	}
 
 	// Passkey seule, sans mot de passe : la page de connexion la propose,
 	// le défi vient du serveur et ne sert qu'une fois.
-	if _, page, _ := b.sous(b.client(), http.MethodGet, "/connexion", nil); !strings.Contains(page, "Se connecter avec une passkey") {
+	if _, page, _ := b.sous(b.client(), http.MethodGet, "/login", nil); !strings.Contains(page, "Se connecter avec une passkey") {
 		t.Fatal("bouton « passkey seule » absent de la page de connexion")
 	}
-	if _, page, _ := b.get(b.client(), "/connexion"); strings.Contains(page, "Se connecter avec une passkey") {
+	if _, page, _ := b.get(b.client(), "/login"); strings.Contains(page, "Se connecter avec une passkey") {
 		t.Error("passkey seule proposée sous une adresse IP")
 	}
 	seule := func(nav *http.Client, k *fauxcle.Cle, defi string) (int, http.Header) {
 		cl, aut, sig := k.Signer(defi)
-		code, _, h := b.sous(nav, http.MethodPost, "/connexion/passkey-seule", url.Values{"defi": {defi}, "identifiant": {liste[0].IdentifiantB64()},
+		code, _, h := b.sous(nav, http.MethodPost, "/login/passkey-only", url.Values{"defi": {defi}, "identifiant": {liste[0].IdentifiantB64()},
 			"client": {cl}, "authentificateur": {aut}, "signature": {sig}})
 		return code, h
 	}
 	nouveauDefi := func(nav *http.Client) string {
-		code, corps, _ := b.sous(nav, http.MethodPost, "/connexion/passkey-defi", url.Values{})
+		code, corps, _ := b.sous(nav, http.MethodPost, "/login/passkey-challenge", url.Values{})
 		if code != http.StatusOK {
 			t.Fatalf("défi : %d %s", code, corps)
 		}
@@ -241,7 +241,7 @@ func TestPasskeys(t *testing.T) {
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("connexion par passkey seule : %d %s", code, h.Get("Location"))
 	}
-	if code, page, _ := b.sous(c4, http.MethodGet, "/compte", nil); code != http.StatusOK || !strings.Contains(page, "Mon compte") {
+	if code, page, _ := b.sous(c4, http.MethodGet, "/account", nil); code != http.StatusOK || !strings.Contains(page, "Mon compte") {
 		t.Fatalf("session après passkey seule : %d", code)
 	}
 	// Le même défi ne sert pas deux fois.
@@ -255,17 +255,17 @@ func TestPasskeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.c.Tour(context.Background()) // relit les réglages
-	if _, page, _ := b.sous(b.client(), http.MethodGet, "/connexion", nil); strings.Contains(page, "Se connecter avec une passkey") {
+	if _, page, _ := b.sous(b.client(), http.MethodGet, "/login", nil); strings.Contains(page, "Se connecter avec une passkey") {
 		t.Error("passkey seule encore proposée après l'interdiction")
 	}
-	if code, _, _ := b.sous(b.client(), http.MethodPost, "/connexion/passkey-defi", url.Values{}); code != http.StatusForbidden {
+	if code, _, _ := b.sous(b.client(), http.MethodPost, "/login/passkey-challenge", url.Values{}); code != http.StatusForbidden {
 		t.Errorf("défi encore servi : %d", code)
 	}
 
 	// Supprimer : code 2FA demandé.
-	_, page, _ = b.sous(cd, http.MethodGet, "/compte", nil)
+	_, page, _ = b.sous(cd, http.MethodGet, "/account", nil)
 	id := url.Values{"csrf": {csrf}, "id": {"1"}, "code": {b.code(secret)}}
-	b.sous(cd, http.MethodPost, "/compte/passkey/supprimer", id)
+	b.sous(cd, http.MethodPost, "/account/passkey/delete", id)
 	if liste, _ = auth.ListerPasskeys(context.Background(), b.db, u.ID); len(liste) != 0 {
 		t.Error("passkey non supprimée")
 	}

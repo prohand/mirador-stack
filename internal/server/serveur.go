@@ -383,7 +383,7 @@ func (s *Serveur) routesInterface() http.Handler {
 			defer charge.Noter(charge.Interface, time.Now())
 		}
 		// Seule la publication d'une version de l'agent dépasse 1 Mio.
-		if r.URL.Path == "/mises-a-jour/publier" {
+		if r.URL.Path == "/updates/publish" {
 			publication.ServeHTTP(w, r)
 			return
 		}

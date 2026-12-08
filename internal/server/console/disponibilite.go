@@ -257,7 +257,7 @@ func (c *Console) pageDisponibilite(q *req) {
 	}
 	if ss, err := flotte.LireSondes(ctx, c.db); err == nil {
 		for _, s := range ss {
-			els = append(els, element{"s:" + s.Nom, s.Nom, "sonde " + s.Type, "/sondes", time.Time{}})
+			els = append(els, element{"s:" + s.Nom, s.Nom, "sonde " + s.Type, "/probes", time.Time{}})
 		}
 	}
 	if d.Element = q.r.URL.Query().Get("element"); d.Element != "" {
@@ -265,7 +265,7 @@ func (c *Console) pageDisponibilite(q *req) {
 		for _, e := range els {
 			if e.cle == d.Element {
 				garde = append(garde, e)
-				d.FiltreSur = filtreSur{e.sorte + " « " + e.nom + " »", "/disponibilite?periode=" + d.Periode}
+				d.FiltreSur = filtreSur{e.sorte + " « " + e.nom + " »", "/uptime?periode=" + d.Periode}
 			}
 		}
 		els = garde
@@ -339,18 +339,18 @@ func (c *Console) pageDisponibilite(q *req) {
 func (c *Console) postDisponibilite(q *req) {
 	ctx := q.r.Context()
 	if err := c.verifierCode(q); err != nil {
-		c.retour(q, "/disponibilite", err, "")
+		c.retour(q, "/uptime", err, "")
 		return
 	}
 	objectifs := c.lireObjectifs(ctx)
 	cle, v := strings.TrimSpace(q.r.PostFormValue("cle")), strings.TrimSpace(strings.ReplaceAll(q.r.PostFormValue("objectif"), ",", "."))
 	f, err := strconv.ParseFloat(v, 64)
 	if cle == "" || len(cle) > 200 || (!strings.HasPrefix(cle, "m:") && !strings.HasPrefix(cle, "s:")) {
-		c.retour(q, "/disponibilite", errors.New("élément inconnu"), "")
+		c.retour(q, "/uptime", errors.New("élément inconnu"), "")
 		return
 	}
 	if err != nil || f < 50 || f > 100 {
-		c.retour(q, "/disponibilite", errors.New("objectif : un pourcentage entre 50 et 100 (ex. 99,5)"), "")
+		c.retour(q, "/uptime", errors.New("objectif : un pourcentage entre 50 et 100 (ex. 99,5)"), "")
 		return
 	}
 	objectifs[cle] = f
@@ -368,5 +368,5 @@ func (c *Console) postDisponibilite(q *req) {
 			err = tx.Commit()
 		}
 	}
-	c.retour(q, "/disponibilite", err, "objectif enregistré")
+	c.retour(q, "/uptime", err, "objectif enregistré")
 }

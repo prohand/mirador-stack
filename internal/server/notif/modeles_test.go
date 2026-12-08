@@ -20,7 +20,7 @@ func TestModeles(t *testing.T) {
 	}
 	o := Mise{Fuseau: time.UTC, Lien: "https://m.fr", Modeles: mods, Canal: NomTelegram, HTML: true}
 	txt := Texte(m, o)
-	if !strings.HasPrefix(txt, "<b>🔴 mirador : 2 alerte(s)</b>\n\n🔴 Disque presque plein · nas &lt;96&gt; https://m.fr/alertes/42") {
+	if !strings.HasPrefix(txt, "<b>🔴 mirador : 2 alerte(s)</b>\n\n🔴 Disque presque plein · nas &lt;96&gt; https://m.fr/alerts/42") {
 		t.Errorf("Telegram :\n%s", txt)
 	}
 	// Canal propre d'abord ; titre à part : pas répété.

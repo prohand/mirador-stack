@@ -11,7 +11,7 @@
 <input type="search" data-chercher-ct placeholder="Chercher : nom, image, projet, machine…" aria-label="Chercher un conteneur" autocomplete="off">
 <p class="onglets">{{template "bouton-filtre-ct" (dict "F" "" "Actif" $d.Filtre "Texte" "Tous" "N" $d.NbTous)}}{{template "bouton-filtre-ct" (dict "F" "pb" "Actif" $d.Filtre "Texte" "Problèmes" "N" $d.NbProblemes)}}{{template "bouton-filtre-ct" (dict "F" "arrete" "Actif" $d.Filtre "Texte" "Arrêtés" "N" $d.NbArretes)}}{{template "bouton-filtre-ct" (dict "F" "sanstest" "Actif" $d.Filtre "Texte" "Sans test de santé" "N" $d.NbSansTest)}}</p>
 <span class="segment" data-vue-ct-choix hidden><button type="button" data-vue="projet"{{if eq $d.Vue "projet"}} class="actif" aria-pressed="true"{{else}} aria-pressed="false"{{end}}>Par projet</button><button type="button" data-vue="liste"{{if eq $d.Vue "liste"}} class="actif" aria-pressed="true"{{else}} aria-pressed="false"{{end}}>Liste</button></span>
-{{if $d.Machine}}<span class="pastille">sur {{$d.Machine}} · <a href="/conteneurs">tout voir</a></span>{{end}}
+{{if $d.Machine}}<span class="pastille">sur {{$d.Machine}} · <a href="/containers">tout voir</a></span>{{end}}
 </div>
 {{if eq $d.Vue "projet"}}<div data-vue-ct="projet">{{range $d.Groupes}}{{$g := .}}<section class="carte groupe-ct" data-groupe-ct{{if .CacheFiltre $d.Filtre}} hidden{{end}}>
 <div class="tete-ct"><span class="puce gris" aria-hidden="true"><svg class="icone"><use href="#i-machines"></use></svg></span><h2><a href="{{lienMachine .Machine}}">{{.Machine}}</a> {{if .Projet}}<span class="doux">· projet</span> {{.Projet}}{{else}}<span class="doux">· hors projet Compose</span>{{end}}</h2>

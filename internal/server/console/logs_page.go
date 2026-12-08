@@ -326,7 +326,7 @@ var raccourcisFixes = []raccourciLogs{
 	{Nom: "Erreurs système (24 h)", Lien: "/logs?level=err%2B&periode=24h"},
 	{Nom: "« error » dans Docker (24 h)", Lien: "/logs?job=docker&q=error&periode=24h"},
 	{Nom: "Manque de mémoire (7 j)", Lien: "/logs?q=%22out+of+memory%22&periode=7d"},
-	{Nom: "Flux bloqués", Lien: "/flux-bloques"},
+	{Nom: "Flux bloqués", Lien: "/blocked-flows"},
 }
 
 // lienLogsAvec : adresse de la page avec la recherche actuelle modifiée.

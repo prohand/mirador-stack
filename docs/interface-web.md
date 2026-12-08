@@ -66,9 +66,9 @@ server {
   proxy_set_header   X-Forwarded-Proto $scheme;
   proxy_set_header   Connection "";
 
-  location = /connexion      { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
-  location = /connexion/code { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
-  location = /mises-a-jour/publier { client_max_body_size 32m; proxy_pass http://172.30.0.20:9441; }
+  location = /login      { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
+  location = /login/code { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
+  location = /updates/publish { client_max_body_size 32m; proxy_pass http://172.30.0.20:9441; }
   location / { proxy_pass http://172.30.0.20:9441; }
 }
 ```
