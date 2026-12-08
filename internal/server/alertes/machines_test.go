@@ -208,3 +208,32 @@ func TestMachinesSansInstanceGardee(t *testing.T) {
 		t.Fatalf("l'alerte sans instance doit rester : %v", m.EnCours())
 	}
 }
+
+// Noms sortis du parc (SPEC § 160) : notés pour l'interface ; une machine
+// nouvelle n'y est jamais, une machine recréée en sort.
+func TestMachinesParties(t *testing.T) {
+	ctx := context.Background()
+	parc := &listeMachines{noms: map[string]bool{"pc": true, "vieux": true}}
+	m, err := Nouveau(ctx, Options{DB: baseTest(t), Donnees: tsdbTest(t), Recepteur: &recepteurTest{}, Machines: parc.lire})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.MachinesChangees(ctx)
+	if p := m.MachinesParties(); len(p) != 0 {
+		t.Fatalf("rien de parti au départ : %v", p)
+	}
+	parc.mu.Lock()
+	parc.noms = map[string]bool{"pc": true, "nouveau": true}
+	parc.mu.Unlock()
+	m.MachinesChangees(ctx)
+	if p := m.MachinesParties(); len(p) != 1 || !p["vieux"] {
+		t.Fatalf("seul « vieux » est parti : %v", p)
+	}
+	parc.mu.Lock()
+	parc.noms = map[string]bool{"pc": true, "nouveau": true, "vieux": true}
+	parc.mu.Unlock()
+	m.MachinesChangees(ctx)
+	if p := m.MachinesParties(); len(p) != 0 {
+		t.Fatalf("« vieux » recréé n'est plus parti : %v", p)
+	}
+}

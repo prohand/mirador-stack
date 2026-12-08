@@ -21,6 +21,12 @@ import (
 // (son historique, § 18.23), ni le serveur lui-même. Les données restent
 // sur le disque jusqu'à la fin de leur conservation (rien n'est effacé).
 //
+// Une machine qui vient d'arriver n'est pas encore dans la liste du moteur
+// (relue toutes les 10 s) : elle ne doit pas être cachée. Un nom hors du
+// parc n'est donc caché que s'il en est sorti depuis le démarrage du
+// serveur (Supprimer, Renommer : effet immédiat), ou s'il n'a rien envoyé
+// depuis 5 min (machine supprimée avant un redémarrage).
+//
 // Coût : la liste est refaite au plus toutes les 10 s, et seulement quand
 // une page lit des métriques (lecture des noms stockés ; noms du parc tenus
 // par le moteur d'alertes).
@@ -29,6 +35,10 @@ import (
 // dureeRetirees : âge maximal de la liste (une machine supprimée disparaît
 // en 10 s au plus ; tout de suite après « Supprimer » dans l'interface).
 const dureeRetirees = 10 * time.Second
+
+// silenceRetiree : sans donnée depuis ce délai, un nom hors du parc est
+// une machine retirée (cas d'une suppression avant un redémarrage).
+const silenceRetiree = 5 * time.Minute
 
 type cacheRetirees struct {
 	mu     sync.Mutex
@@ -87,9 +97,35 @@ func (c *Console) lireRetirees(ctx context.Context, maintenant time.Time) []stri
 	for ancien := range c.anciensNoms() {
 		connus[ancien] = true // historique d'une machine renommée
 	}
-	var out []string
+	var candidats []string
 	for _, v := range stockes {
 		if v != "" && !connus[v] {
+			candidats = append(candidats, v)
+		}
+	}
+	if len(candidats) == 0 {
+		return nil
+	}
+	// Sortis du parc pendant que le serveur tourne : cachés tout de suite.
+	// Les autres : seulement s'ils n'envoient plus rien (une machine qui
+	// vient d'arriver envoie déjà, mais le moteur ne la connaît pas encore).
+	partis := c.opt.Alertes.MachinesParties()
+	recents := map[string]bool{}
+	q, _, err = c.opt.Metriques.Interroger(maintenant.Add(-silenceRetiree).UnixMilli(), maintenant.UnixMilli())
+	if err != nil {
+		return nil
+	}
+	vivants, _, err := q.LabelValues(ctx, etiquetteNom, nil)
+	_ = q.Close()
+	if err != nil {
+		return nil
+	}
+	for _, v := range vivants {
+		recents[v] = true
+	}
+	var out []string
+	for _, v := range candidats {
+		if partis[v] || !recents[v] {
 			out = append(out, v)
 		}
 	}

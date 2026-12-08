@@ -10278,14 +10278,22 @@ Bug : une machine supprimée restait dans le tableau Linux (filtre
   10 s, et tout de suite après Supprimer / Renommer / Approuver). Liste
   des machines retirées refaite au plus toutes les 10 s, seulement quand
   une page lit des métriques ; oubliée après Supprimer (effet immédiat).
+- Une machine qui vient d'arriver n'est pas encore dans la liste du
+  moteur (10 s au plus) : elle ne doit pas être cachée. Un nom hors du
+  parc n'est donc caché que s'il en est sorti depuis le démarrage du
+  serveur (Supprimer, Renommer : effet immédiat), ou s'il n'a rien envoyé
+  depuis 5 min (machine supprimée avant un redémarrage). Défaut vu par le
+  test de bout en bout avant la fusion, corrigé.
 - Rien n'est effacé : les données partent à la fin de leur conservation,
   comme avant. Liste illisible ou pas encore lue : rien n'est caché.
 - Coût : sans machine supprimée, rien. Sinon, un filtre de plus par
-  lecture et une lecture des noms stockés toutes les 10 s au plus.
+  lecture et deux lectures des noms stockés (tout, et 5 dernières min)
+  toutes les 10 s au plus.
 - Menaces : rien de nouveau (aucune entrée d'utilisateur dans le filtre,
   noms échappés).
-- Test : `TestHistoriqueNomsMetriques` (compte et liste sans la machine
-  supprimée, avec et sans machine renommée).
+- Tests : `TestHistoriqueNomsMetriques` (compte et liste sans la machine
+  supprimée, avec et sans machine renommée), `TestMachinesParties`,
+  `TestInterfaceDeBoutEnBout` (machine qui vient d'arriver visible).
 
 ## 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Fait, à valider]**
 
