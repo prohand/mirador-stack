@@ -32,7 +32,7 @@ func TestPageDomaines(t *testing.T) {
 	_, corps, _ := b.get(c, "/settings/certificates")
 	for _, attendu := range []string{"<h2>Noms de domaine</h2>", `<span class="pastille attention">dans 20 j</span>`,
 		"example.org, cloud, pass", `<span class="pastille ok">dans 200 j</span>`, `<span class="pastille">inconnue</span>`,
-		"date d&#39;expiration non publiée par le registre"} {
+		"date d'expiration non publiée par le registre"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Certificats : %q absent", attendu)
 		}

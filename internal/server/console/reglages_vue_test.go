@@ -267,7 +267,7 @@ func TestReglagesUtilisateursSecurite(t *testing.T) {
 		}
 	}
 	_, corps, _ = b.get(c, "/security")
-	for _, attendu := range []string{"1 compte n&#39;a pas encore créé sa 2FA (lea)", "Interface ouverte à toutes les adresses", `name="inactivite" value="30"`,
+	for _, attendu := range []string{"1 compte n'a pas encore créé sa 2FA (lea)", "Interface ouverte à toutes les adresses", `name="inactivite" value="30"`,
 		`name="duree_max" value="12"`, "Cette session"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("sécurité : %q absent", attendu)

@@ -71,7 +71,7 @@ func TestPageConteneurs(t *testing.T) {
 		"En marche", "<span> / 8</span>", "sur 2 machines · 2 projets", `class="kpi kpi-erreur"`, "cache (unless-stopped)", "Mémoire pleine (OOM)",
 		// Groupes : projet, problèmes, application, proposition.
 		`<span class="doux">· projet</span> site`, "1 non sain", "1 arrêté", `href="/applications/Site">application Site</a>`,
-		`href="/applications?machine=web1&amp;proposer=media#editeur">+ créer l&#39;application</a>`, "· hors projet Compose",
+		`href="/applications?machine=web1&amp;proposer=media#editeur">+ créer l'application</a>`, "· hors projet Compose",
 		"data-en-trop hidden", "+ 2 autres conteneurs sains · voir",
 		// Lignes : image, image changée, erreur, processeur, mémoire, démarré, logs.
 		"postgres:16.4 · <span class=\"neuf\">image changée il y a 2 j (postgres:16.3 → postgres:16.4)</span>",

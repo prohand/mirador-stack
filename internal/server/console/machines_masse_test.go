@@ -146,7 +146,7 @@ func TestPageVagues(t *testing.T) {
 	}
 	b.post(c, "/updates", url.Values{"csrf": {jeton}, "action": {"vagues"}, "version": {"0.7.0"}, "essai": {"essai"}, "site": {"Paris"}, "code": {b.code(secret)}})
 	_, corps, _ = b.get(c, "/updates")
-	for _, attendu := range []string{"Déploiement de 0.7.0 par vagues", "Machine d&#39;essai · essai", "Site Paris", "Tout le parc", "Mettre en pause"} {
+	for _, attendu := range []string{"Déploiement de 0.7.0 par vagues", "Machine d'essai · essai", "Site Paris", "Tout le parc", "Mettre en pause"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("%q absent", attendu)
 		}
