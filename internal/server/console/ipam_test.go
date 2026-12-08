@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/ipam"
 )
 
 // ipamOctets : adresse sur 16 octets, comme dans la base (ipam.octets).
@@ -105,6 +106,20 @@ func TestIpamInterface(t *testing.T) {
 		"libre_jours": {"0"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if b.nbAudit("reglages_ipam") != 1 {
 		t.Error("réglage faux accepté")
+	}
+	// Priorité des noms (SPEC § 164) : « dhcp » rangé, valeur inconnue
+	// refusée ; formulaire sans le champ : valeur gardée.
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}, "noms_priorite": {"dhcp"}})
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}, "noms_priorite": {"autre"}})
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
+	if r, _ := ipam.Lire(context.Background(), b.db); r.NomsPriorite != ipam.PrioriteDHCP {
+		t.Errorf("priorité des noms : %q", r.NomsPriorite)
+	}
+	if _, c, _ := b.get(cl, "/settings/ipam"); !strings.Contains(c, `<option value="dhcp" selected>`) {
+		t.Error("priorité des noms non relue dans le formulaire")
 	}
 
 	// 3. Page principale.
@@ -213,6 +228,18 @@ func TestIpamInterface(t *testing.T) {
 	if _, c, _ := b.get(cl, "/ipam?q=imprimante"); !strings.Contains(c, "192.168.10.50") {
 		t.Error("recherche dans les notes")
 	}
+	// Nom saisi à la main (SPEC § 164) : rangé, audité, relu ; trop long
+	// refusé.
+	b.post(cl, "/ipam/note", url.Values{"csrf": {csrf}, "genre": {"n"}, "valeur": {"192.168.10.50"}, "note": {"Imprimante HP"},
+		"retour": {"/ipam/subnet?p=192.168.10.0/24"}})
+	b.post(cl, "/ipam/note", url.Values{"csrf": {csrf}, "genre": {"n"}, "valeur": {"192.168.10.51"}, "note": {strings.Repeat("x", 65)},
+		"retour": {"/ipam/subnet?p=192.168.10.0/24"}})
+	if b.nbAudit("ipam_nom") != 1 || ipam.LireNote(context.Background(), b.db, "n:192.168.10.50") != "Imprimante HP" {
+		t.Errorf("nom saisi : %d audit(s)", b.nbAudit("ipam_nom"))
+	}
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24"); !strings.Contains(c, `value="Imprimante HP"`) || !strings.Contains(c, `name="genre" value="n"`) {
+		t.Error("nom saisi absent de la page")
+	}
 
 	// 6. Compte en lecture : voit tout, ne règle rien.
 	lea := b.connecterLecture(t)
@@ -243,7 +270,7 @@ func TestIpamInterface(t *testing.T) {
 	}
 	var n int
 	_ = b.db.QueryRow(`SELECT COUNT(*) FROM ipam_notes`).Scan(&n)
-	if n != 2 {
+	if n != 3 { // deux notes et un nom saisi
 		t.Errorf("notes après désactivation : %d", n)
 	}
 }
@@ -258,5 +285,70 @@ func TestGroupesReseaux(t *testing.T) {
 	}
 	if g := groupesReseaux(ls[1:2]); len(g) != 1 || g[0].Site != "" {
 		t.Errorf("un seul site : %+v", g)
+	}
+}
+
+// Sous-réseau créé à la main (SPEC § 165) : formulaire, création auditée,
+// page du sous-réseau, refus en double, suppression ; un sous-réseau
+// trouvé ne se supprime pas ; un compte en lecture ne crée rien.
+func TestIpamReseauManuel(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.ipamDonnees(t)
+	csrf := b.csrf(cl, "/settings/ipam")
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
+	_, corps, _ := b.get(cl, "/ipam")
+	if !strings.Contains(corps, `action="/ipam/reseau"`) {
+		t.Fatal("formulaire d'ajout absent")
+	}
+	csrf = trouver(t, reCSRF, corps)
+	creer := url.Values{"csrf": {csrf}, "action": {"creer"}, "prefixe": {"192.168.40.0/24"}, "nom": {"VLAN caméras"}, "vlan": {"40"}}
+	_, _, h := b.post(cl, "/ipam/reseau", creer)
+	if loc := h.Get("Location"); !strings.Contains(loc, "/ipam/subnet?p=192.168.40.0%2F24") {
+		t.Errorf("retour après création : %q", loc)
+	}
+	if b.nbAudit("ipam_reseau_cree") != 1 {
+		t.Error("création non auditée")
+	}
+	code, corps, _ := b.get(cl, "/ipam/subnet?p=192.168.40.0/24")
+	if code != 200 || !strings.Contains(corps, "VLAN caméras") || !strings.Contains(corps, "VLAN 40") || !strings.Contains(corps, `value="supprimer"`) {
+		t.Fatalf("page du sous-réseau créé : %d", code)
+	}
+	if _, c, _ := b.get(cl, "/ipam"); !strings.Contains(c, "192.168.40.0/24") || !strings.Contains(c, "créé à la main") {
+		t.Error("sous-réseau créé absent de la liste")
+	}
+	// En double, ou réseau mal écrit : refusés.
+	b.post(cl, "/ipam/reseau", creer)
+	creer.Set("prefixe", "192.168.41.1/24")
+	b.post(cl, "/ipam/reseau", creer)
+	if b.nbAudit("ipam_reseau_cree") != 1 {
+		t.Error("double ou réseau faux accepté")
+	}
+	// Sous-réseau trouvé : pas de bouton, suppression refusée.
+	if _, c, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24"); strings.Contains(c, `value="supprimer"`) {
+		t.Error("bouton Supprimer sur un sous-réseau trouvé")
+	}
+	b.post(cl, "/ipam/reseau", url.Values{"csrf": {csrf}, "action": {"supprimer"}, "prefixe": {"192.168.10.0/24"}})
+	if b.nbAudit("ipam_reseau_supprime") != 0 {
+		t.Error("sous-réseau trouvé supprimé")
+	}
+	// Compte en lecture : refusé.
+	lea := b.connecterLecture(t)
+	_, cl2, _ := b.get(lea, "/ipam")
+	if strings.Contains(cl2, `action="/ipam/reseau"`) {
+		t.Error("lecture : formulaire d'ajout visible")
+	}
+	b.post(lea, "/ipam/reseau", url.Values{"csrf": {trouver(t, reCSRF, cl2)}, "action": {"supprimer"}, "prefixe": {"192.168.40.0/24"}})
+	if b.nbAudit("ipam_reseau_supprime") != 0 {
+		t.Error("lecture : suppression acceptée")
+	}
+	// Suppression par l'administrateur.
+	b.post(cl, "/ipam/reseau", url.Values{"csrf": {csrf}, "action": {"supprimer"}, "prefixe": {"192.168.40.0/24"}})
+	if b.nbAudit("ipam_reseau_supprime") != 1 {
+		t.Error("suppression non faite ou non auditée")
+	}
+	if code, _, _ := b.get(cl, "/ipam/subnet?p=192.168.40.0/24"); code != 404 {
+		t.Errorf("sous-réseau supprimé encore servi : %d", code)
 	}
 }

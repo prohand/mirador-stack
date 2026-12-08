@@ -2525,11 +2525,39 @@ sommaire de la page).
   plage DHCP / inconnus par sous-réseau, groupes par site, liste de
   toutes les adresses filtrable, IP publiques : carte et filtre).
 
+- **0.6.52** (proposée) : SPEC § 164. Cluster Leazone : serveurs de
+  secours sur la carte du collecteur (principal d'abord à chaque relevé,
+  bascule visible sur la carte). IPAM : priorité des noms réglable
+  (alias UniFi d'abord par défaut, ou nom du bail DHCP d'abord) ; nom
+  saisi à la main par adresse (crayon dans la colonne Nom), remplacé par
+  celui d'une source. Et SPEC § 165 : sous-réseau (VLAN) créé à la main
+  dans l'IPAM, supprimable (migration 0048). Coût mesuré : relevé IPAM
+  150 → 153 ms toutes les 5 min (dans le bruit ; choix du nom 0,23 ms et
+  110 Ko passagers pour 3 600 vues) ; page IPAM 5,7 → 6,4 ms à
+  l'affichage ; collecteur : rien tant que le principal Leazone répond,
+  un essai de connexion perdu par relevé (10 s au plus) s'il est en
+  panne ; une étiquette de plus sur la série des clients UniFi. Rien de
+  gardé en mémoire. Objectifs tenus. Et SPEC § 166 : VLAN lus dans
+  Leazone (`/vlans`) : numéro et nom des VLAN même sans étendue DHCP.
+  Coût : un GET de plus par relevé, 0,19 ms pour 100 VLAN.
+
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
+- SPEC § 164 : après la mise à jour du serveur **et du collecteur** :
+  ajouter dhcpdns02 dans « Serveurs de secours » de la carte Leazone
+  (le jeton est redemandé) ; choisir la priorité des noms (Réglages ›
+  IPAM › Noms) ; essayer le crayon « ✎ » sur une adresse. Essai de
+  bascule : couper Leazone sur dhcpdns01, attendre un relevé, la carte
+  doit dire « lu sur un secours ».
+- SPEC § 166 : après la mise à jour du serveur et du collecteur, les
+  sous-réseaux 40, 45, 60, 65 et 70 doivent afficher leur numéro de VLAN
+  (et leur nom si une étiquette est donnée dans Leazone, page VLAN) en
+  10 min au plus.
+- SPEC § 165 : créer un VLAN pas trouvé (page IPAM, sous le tableau),
+  le cocher pour le scan ping si voulu, puis le supprimer depuis sa page.
 - SPEC § 163 : IPAM étape 2. Après la mise à jour : déclarer Leazone sur
   le collecteur (Collecte › « Leazone (DHCP) », jeton d'un compte
   « readonly »), cocher les sources et, si voulu, le scan ping et
@@ -2559,6 +2587,11 @@ sommaire de la page).
   les VPS.
 - Essai réel d'Olvid (`docs/olvid.md`) : daemon lancé et bot créé le 05/12 ;
   reste l'invitation, la discussion et l'essai d'annulation.
+
+**07/12 : mirador derrière Pangolin** (`docs/pangolin.md`, valeurs fictives) :
+réseau dédié, `MIRADOR_PROXY` = Newt, Olvid isolé sur un réseau privé
+(vérifié par nom et par adresse), canal Olvid revenu. En cours : les agents
+n'envoient plus depuis le passage à Pangolin (diagnostic demandé).
 
 Historique : mode **actif** (Telegram) depuis le 13/11 ; ancienne stack
 supprimée le 24/11 ; archives effacées le 26/11. L'ancien texte de cette

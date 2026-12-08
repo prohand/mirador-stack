@@ -20,6 +20,8 @@ import (
 const (
 	serieEtendue = "mirador_dhcp_etendue_info"
 	serieBail    = "mirador_dhcp_bail_info"
+	serieVLAN    = "mirador_dhcp_vlan_info"  // VLAN du serveur (SPEC § 166)
+	serieServeur = "mirador_leazone_serveur" // rang du serveur lu (SPEC § 164)
 	job          = "leazone"
 )
 
@@ -93,8 +95,44 @@ func Ajouter(b *metrics.Batch, etendues []Etendue, baux []Bail) {
 	}
 }
 
+// AjouterVLANs : une série par VLAN et par réseau de ses interfaces
+// (mirador_dhcp_vlan_info{reseau, nom, vlan} = 1). Réseau : adresse de
+// l'interface ramenée au réseau (192.168.40.251/24 → 192.168.40.0/24) ;
+// écartés : lien local, boucle locale, adresse seule (/32, /128). VLAN
+// hors 1 à 4094 ignoré ; nom nettoyé et coupé à 64 (vide s'il n'en a pas) ;
+// un réseau n'est envoyé qu'une fois.
+func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
+	L := metrics.L
+	vus := map[netip.Prefix]bool{}
+	for _, v := range vlans {
+		numero := vlan(json.Number(strconv.Itoa(v.Numero)))
+		if numero == "" {
+			continue
+		}
+		nom := metrics.Propre(v.Nom, 64)
+		for _, it := range v.Interfaces {
+			for i, a := range it.Adresses {
+				if i >= maxReseauxVLAN {
+					break
+				}
+				p, err := netip.ParsePrefix(strings.TrimSpace(a))
+				if err != nil || p.Addr().Zone() != "" {
+					continue
+				}
+				p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()).Masked()
+				ip := p.Addr()
+				if ip.IsLinkLocalUnicast() || ip.IsLoopback() || ip.IsMulticast() || p.Bits() == ip.BitLen() || vus[p] {
+					continue
+				}
+				vus[p] = true
+				b.Add(serieVLAN, 1, L("reseau", p.String()), L("nom", nom), L("vlan", numero))
+			}
+		}
+	}
+}
+
 // Releve : une lecture complète ajoutée au lot (rien n'est ajouté si une
-// des deux lectures échoue).
+// des lectures échoue ; /vlans absent d'un Leazone ancien : ignoré).
 func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 	if strings.HasPrefix(c.cfg.Jeton, config.PrefixeSecretChiffre) {
 		return errSecret
@@ -105,7 +143,12 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 	if err != nil {
 		return err
 	}
+	vlans, err := c.LireVLANs(ctxR)
+	if err != nil {
+		return err
+	}
 	Ajouter(b, etendues, baux)
+	AjouterVLANs(b, vlans)
 	return nil
 }
 
@@ -116,11 +159,37 @@ func Releve(ctx context.Context, cfg config.Leazone, b *metrics.Batch) error {
 	return c.Releve(ctx, b)
 }
 
+// releveCluster : relevé sur le premier serveur qui répond, dans l'ordre
+// (principal, puis secours). Rend le rang du serveur lu (0 = principal) et
+// l'erreur du principal (nil s'il a répondu). Tous en échec : erreur du
+// principal (sa cause est la plus utile à afficher). Rien n'est ajouté au
+// lot par un serveur en échec (Releve n'ajoute qu'une lecture complète).
+func releveCluster(ctx context.Context, clients []*Client, b *metrics.Batch) (int, error, error) {
+	var errPrincipal error
+	for i, c := range clients {
+		err := c.Releve(ctx, b)
+		if err == nil {
+			return i, errPrincipal, nil
+		}
+		if i == 0 {
+			errPrincipal = err
+		}
+		if ctx.Err() != nil {
+			break // arrêt : pas d'essai sur les secours
+		}
+	}
+	return -1, errPrincipal, errPrincipal
+}
+
 // Tourner : relevé à son rythme (un lot par relevé, instance = équipement
-// rattaché, job="leazone"), jusqu'à l'arrêt. « up » vaut 0 si la lecture
-// échoue, avec mirador_releve_erreur{motif} (valeur : heure de l'échec, en
-// secondes, pour que le serveur garde le plus récent) ; l'erreur n'est
-// écrite au journal qu'à son premier passage.
+// rattaché, job="leazone"), jusqu'à l'arrêt. « up » vaut 0 si aucun
+// serveur ne répond, avec mirador_releve_erreur{motif} (valeur : heure de
+// l'échec, en secondes, pour que le serveur garde le plus récent).
+// Cluster (SPEC § 164) : le principal est essayé en premier à chaque
+// relevé, puis les secours dans l'ordre. mirador_leazone_serveur dit quel
+// serveur a répondu (0 = principal, 1 = premier secours…) ; lu sur un
+// secours, mirador_releve_erreur{motif} donne la cause de l'échec du
+// principal. Une erreur n'est écrite au journal qu'à son premier passage.
 func Tourner(ctx context.Context, cfg config.Leazone, envoyer func(*metrics.Batch), journal *slog.Logger) {
 	intervalle := time.Duration(cfg.Intervalle)
 	if intervalle == 0 {
@@ -128,27 +197,45 @@ func Tourner(ctx context.Context, cfg config.Leazone, envoyer func(*metrics.Batc
 	}
 	t := time.NewTicker(intervalle)
 	defer t.Stop()
-	c := Nouveau(cfg)
-	defer c.Fermer()
+	serveurs := cfg.Serveurs()
+	clients := make([]*Client, len(serveurs))
+	for i, s := range serveurs {
+		clients[i] = Nouveau(s)
+		defer clients[i].Fermer()
+	}
 	dernier := ""
 	for {
 		b := metrics.NewBatch(256, []metrics.Label{metrics.L("instance", cfg.Machine), metrics.L("job", job)})
 		b.Reset(time.Now().UnixMilli())
-		err := c.Releve(ctx, b)
+		rang, errPrincipal, err := releveCluster(ctx, clients, b)
 		if err != nil && ctx.Err() != nil {
 			return // relevé coupé par l'arrêt : pas de faux « up=0 »
 		}
 		up := 1.0
-		if err != nil {
+		texte := ""
+		switch {
+		case err != nil:
 			up = 0
 			b.Add("mirador_releve_erreur", float64(time.Now().Unix()), metrics.L("motif", Motif(err)))
-			if err.Error() != dernier && journal != nil {
-				journal.Warn("Leazone : relevé en échec", "serveur", cfg.Adresse, "erreur", err)
-			}
-			dernier = err.Error()
-		} else {
-			dernier = ""
+			texte = err.Error()
+		case rang > 0:
+			// Lu sur un secours : la cause de l'échec du principal est
+			// envoyée comme un échec (même série), up reste à 1.
+			b.Add("mirador_releve_erreur", float64(time.Now().Unix()), metrics.L("motif", Motif(errPrincipal)))
+			texte = "secours " + serveurs[rang].Adresse + " : " + errPrincipal.Error()
 		}
+		if err == nil {
+			b.Add(serieServeur, float64(rang))
+		}
+		if texte != "" && texte != dernier && journal != nil {
+			if err != nil {
+				journal.Warn("Leazone : relevé en échec", "serveur", cfg.Adresse, "secours", len(cfg.Secours), "erreur", err)
+			} else {
+				journal.Warn("Leazone : principal en échec, lu sur un secours", "serveur", cfg.Adresse,
+					"secours", serveurs[rang].Adresse, "erreur", errPrincipal)
+			}
+		}
+		dernier = texte
 		b.Add("up", up)
 		envoyer(b)
 		select {
