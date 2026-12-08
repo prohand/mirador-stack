@@ -1299,6 +1299,7 @@ func (c *Console) postMachine(q *req) {
 	// page. « approuver » peut aussi renommer.
 	if err == nil && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
 		c.opt.Alertes.MachinesChangees(ctx)
+		c.oublierRetirees() // et ses données ne sont plus lues (SPEC § 160)
 	}
 	c.retour(q, vers, err, ok)
 }
