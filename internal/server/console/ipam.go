@@ -36,6 +36,7 @@ func (c *Console) routesIpam() {
 	c.mux.HandleFunc("GET /ipam", c.lecture(c.pageIpam))
 	c.mux.HandleFunc("GET /ipam/subnet", c.lecture(c.pageIpamReseau))
 	c.mux.HandleFunc("POST /ipam/note", c.admin(c.postIpamNote))
+	c.mux.HandleFunc("POST /ipam/reseau", c.admin(c.postIpamReseau))
 	c.mux.HandleFunc("GET /settings/ipam", c.lecture(c.pageIpamReglages))
 	c.mux.HandleFunc("POST /settings/ipam", c.admin(c.postIpamReglages))
 }
@@ -75,6 +76,8 @@ type ligneReseauIpam struct {
 	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
 	VLAN int
 	DHCP string // « 192.168.10.100 à 192.168.10.199 »
+	// Manuel : créé à la main (SPEC § 165), supprimable.
+	Manuel bool
 }
 
 type ligneAdresseIpam struct {
@@ -291,7 +294,7 @@ func (c *Console) sourcesIpam(q *req, reg ipam.Reglages, e ipam.Etat) []sourceIp
 func ligneReseau(lg i18n.Langue, r ipam.Reseau) ligneReseauIpam {
 	l := ligneReseauIpam{Prefixe: r.Prefixe.String(), Lien: "/ipam/subnet?p=" + url.QueryEscape(r.Prefixe.String()),
 		Nom: r.Nom, Site: r.Site, IPv6: r.Taille < 0, Pct: r.Pct, Libres: strings.Replace(r.PremieresLibres, " à ", i18n.T(lg, " à "), 1),
-		Inconnues: r.Inconnues, Conflits: r.Conflits, VLAN: r.VLAN}
+		Inconnues: r.Inconnues, Conflits: r.Conflits, VLAN: r.VLAN, Manuel: r.Manuel}
 	if r.DHCPDebut != "" {
 		l.DHCP = r.DHCPDebut + i18n.T(lg, " à ") + r.DHCPFin
 	}
@@ -703,6 +706,71 @@ func (c *Console) postIpamNote(q *req) {
 		}
 	}
 	c.retour(q, retour, err, fait)
+}
+
+// --- Sous-réseau créé à la main (SPEC § 165) ------------------------------------------
+
+// postIpamReseau : créer un sous-réseau (VLAN) qu'aucune source ne trouve,
+// ou supprimer un sous-réseau créé à la main. Administrateurs, audité.
+func (c *Console) postIpamReseau(q *req) {
+	f := champs{q}
+	ctx := q.r.Context()
+	if !ipam.Actif(ctx, c.db) {
+		c.retour(q, "/settings/ipam", errors.New("adresses IP désactivées"), "")
+		return
+	}
+	if f.texte("action") == "supprimer" {
+		p, err := netip.ParsePrefix(f.texte("prefixe"))
+		if err != nil {
+			c.retour(q, "/ipam", errors.New("sous-réseau attendu"), "")
+			return
+		}
+		tx, err := c.db.BeginTx(ctx, nil)
+		if err == nil {
+			err = errors.Join(ipam.SupprimerReseau(ctx, tx, p),
+				Auditer(ctx, tx, q.qui(), "ipam_reseau_supprime", p.String(), p.String(), "", q.ip.String(), q.t))
+			if err == nil {
+				err = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+		}
+		if err != nil {
+			c.retour(q, "/ipam/subnet?p="+url.QueryEscape(p.String()), err, "")
+			return
+		}
+		c.retour(q, "/ipam", nil, "sous-réseau supprimé")
+		return
+	}
+	n, err := ipam.LireNouveauReseau(f.texte("prefixe"), f.texte("nom"), f.texte("vlan"), f.texte("site"))
+	if err != nil {
+		c.retour(q, "/ipam#ajout-reseau", err, "")
+		return
+	}
+	var machines int
+	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM machines`).Scan(&machines); err != nil {
+		c.retour(q, "/ipam", err, "")
+		return
+	}
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err == nil {
+		apres := n.Prefixe.String() + " " + n.Nom
+		if n.VLAN > 0 {
+			apres += " (VLAN " + strconv.Itoa(n.VLAN) + ")"
+		}
+		err = errors.Join(ipam.CreerReseau(ctx, tx, n, ipam.LimitesPour(machines).Reseaux, q.qui(), q.t),
+			Auditer(ctx, tx, q.qui(), "ipam_reseau_cree", n.Prefixe.String(), "", strings.TrimSpace(apres), q.ip.String(), q.t))
+		if err == nil {
+			err = tx.Commit()
+		} else {
+			_ = tx.Rollback()
+		}
+	}
+	if err != nil {
+		c.retour(q, "/ipam#ajout-reseau", err, "")
+		return
+	}
+	c.retour(q, "/ipam/subnet?p="+url.QueryEscape(n.Prefixe.String()), nil, "sous-réseau créé")
 }
 
 // --- Réglages ---------------------------------------------------------------------------

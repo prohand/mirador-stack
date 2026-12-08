@@ -249,7 +249,8 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_adresses WHERE derniere < ?`, limite); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_reseaux WHERE derniere < ?`, limite); err != nil {
+	// Sous-réseau créé à la main (SPEC § 165) : gardé.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_reseaux WHERE derniere < ? AND manuel = 0`, limite); err != nil {
 		return err
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_adresses`).Scan(&etat.Adresses); err != nil {
