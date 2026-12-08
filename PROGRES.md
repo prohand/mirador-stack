@@ -2476,6 +2476,9 @@ sommaire de la page).
   dans le compose, bot « mirador » créé, Olvid activé) ; reste à inviter
   le bot et choisir la discussion. Mesure RAM du daemon à reporter
   (`docker stats --no-stream mirador-olvid`, ~170 Mio attendus).
+- **0.6.46** (07/12) : SPEC § 154, § 155.
+- **0.6.47** (08/12) : SPEC § 156 (alertes d'une machine supprimée ou
+  renommée fermées tout de suite).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
