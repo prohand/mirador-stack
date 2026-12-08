@@ -39,6 +39,8 @@ import (
 // pendant la mesure.
 //
 //	CHARGE=1 DUREE=2h AGENTS=50 SORTIE=/chemin/mesures.csv go test ./internal/server -run TestChargeServeur -v -timeout 3h
+//
+// Grands parcs : AGENTS=1500 GOMEMLIMIT_SERVEUR=850MiB (plafond à essayer).
 func TestChargeServeur(t *testing.T) {
 	if os.Getenv("CHARGE") == "" {
 		t.Skip("CHARGE=1 pour lancer le test de charge")
@@ -65,7 +67,9 @@ func TestChargeServeur(t *testing.T) {
 	ctx, annuler := context.WithCancel(context.Background())
 	defer annuler()
 	srv := exec.CommandContext(ctx, binaire, "-config", conf) // #nosec G204 -- test
-	srv.Env = []string{"GOMEMLIMIT=230MiB", "PATH=/usr/bin:/bin"}
+	// GOMEMLIMIT_SERVEUR : plafond du conteneur à essayer pour les grands
+	// parcs (SPEC § 167 : 200, 500, 1 500 machines).
+	srv.Env = []string{"GOMEMLIMIT=" + envOu("GOMEMLIMIT_SERVEUR", "230MiB"), "PATH=/usr/bin:/bin"}
 	if g := os.Getenv("GOGC_SERVEUR"); g != "" { // essai de réglage du ramasse-miettes
 		srv.Env = append(srv.Env, "GOGC="+g)
 	}

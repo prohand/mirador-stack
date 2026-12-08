@@ -10,6 +10,10 @@
 //	MIRADOR_ECOUTE_INTERFACE   adresse d'écoute de l'interface (ex. 0.0.0.0:9441)
 //	MIRADOR_TLS_CERTIFICAT     certificat TLS (facultatif : nginx fait le TLS)
 //	MIRADOR_TLS_CLE            clé TLS (avec le certificat)
+//	MIRADOR_TLS_AUTO           noms de domaine : certificat obtenu et renouvelé
+//	                           seul (ACME, Let's Encrypt par défaut ; SPEC § 167)
+//	MIRADOR_TLS_AUTO_EMAIL     adresse de contact du compte ACME (facultatif)
+//	MIRADOR_TLS_AUTO_ACME      annuaire ACME (facultatif : autorité interne)
 //	MIRADOR_DONNEES            dossier des données (base, métriques, logs, sauvegardes)
 //	MIRADOR_FICHIER_CLE        fichier de la clé de chiffrement des secrets (32 octets, base64)
 //	MIRADOR_PROXY              adresses de nginx, seules autorisées à donner
@@ -24,6 +28,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -34,6 +39,11 @@ type Serveur struct {
 	EcouteInterface string
 	TLSCertificat   string
 	TLSCle          string
+	// TLS automatique (SPEC § 167) : noms de domaine servis, contact et
+	// annuaire ACME (vide : Let's Encrypt). Exclut le certificat en fichier.
+	TLSAuto         []string
+	TLSAutoEmail    string
+	TLSAutoAnnuaire string
 	Donnees         string
 	FichierCle      string
 	Proxys          []netip.Prefix
@@ -88,6 +98,16 @@ func Lire(r io.Reader) (Serveur, error) {
 			s.TLSCertificat = val
 		case "MIRADOR_TLS_CLE":
 			s.TLSCle = val
+		case "MIRADOR_TLS_AUTO":
+			for _, d := range strings.Split(val, ",") {
+				if d = strings.ToLower(strings.TrimSpace(d)); d != "" {
+					s.TLSAuto = append(s.TLSAuto, d)
+				}
+			}
+		case "MIRADOR_TLS_AUTO_EMAIL":
+			s.TLSAutoEmail = val
+		case "MIRADOR_TLS_AUTO_ACME":
+			s.TLSAutoAnnuaire = val
 		case "MIRADOR_DONNEES":
 			s.Donnees = val
 		case "MIRADOR_FICHIER_CLE":
@@ -148,7 +168,7 @@ func (s *Serveur) Valider() error {
 	// Écoute ouverte au réseau : il faut nginx devant (MIRADOR_PROXY) ou le
 	// TLS fait ici. Sinon l'interface serait servie en clair, et toutes les
 	// connexions sembleraient venir de la même adresse (verrous communs).
-	if len(s.Proxys) == 0 && s.TLSCertificat == "" {
+	if len(s.Proxys) == 0 && !s.TLSActif() {
 		for nom, adr := range map[string]string{"MIRADOR_ECOUTE_AGENTS": s.EcouteAgents, "MIRADOR_ECOUTE_INTERFACE": s.EcouteInterface} {
 			if !ecouteLocale(adr) {
 				errs = append(errs, fmt.Errorf("%s=%s écoute hors de la machine : régler MIRADOR_PROXY (adresse de nginx) ou le TLS, ou écouter sur 127.0.0.1", nom, adr))
@@ -158,6 +178,7 @@ func (s *Serveur) Valider() error {
 	if (s.TLSCertificat == "") != (s.TLSCle == "") {
 		errs = append(errs, errors.New("MIRADOR_TLS_CERTIFICAT et MIRADOR_TLS_CLE vont ensemble"))
 	}
+	errs = append(errs, s.validerTLSAuto()...)
 	if !strings.HasPrefix(s.Donnees, "/") {
 		errs = append(errs, errors.New("MIRADOR_DONNEES doit être un chemin absolu"))
 	}
@@ -170,6 +191,72 @@ func (s *Serveur) Valider() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// TLSActif : le TLS est fait par mirador-server (fichiers ou automatique).
+func (s *Serveur) TLSActif() bool {
+	return s.TLSCertificat != "" || len(s.TLSAuto) > 0
+}
+
+// maxDomainesTLS : au-delà, il s'agit d'une erreur de saisie (et chaque nom
+// coûte une demande à l'autorité de certification).
+const maxDomainesTLS = 10
+
+// validerTLSAuto vérifie les réglages du TLS automatique.
+func (s *Serveur) validerTLSAuto() []error {
+	var errs []error
+	if len(s.TLSAuto) == 0 {
+		if s.TLSAutoEmail != "" || s.TLSAutoAnnuaire != "" {
+			errs = append(errs, errors.New("MIRADOR_TLS_AUTO_EMAIL et MIRADOR_TLS_AUTO_ACME demandent MIRADOR_TLS_AUTO"))
+		}
+		return errs
+	}
+	if s.TLSCertificat != "" {
+		errs = append(errs, errors.New("MIRADOR_TLS_AUTO ou MIRADOR_TLS_CERTIFICAT : l'un ou l'autre"))
+	}
+	if len(s.TLSAuto) > maxDomainesTLS {
+		errs = append(errs, fmt.Errorf("MIRADOR_TLS_AUTO : %d noms au plus", maxDomainesTLS))
+	}
+	for _, d := range s.TLSAuto {
+		if !NomDomaineValide(d) {
+			errs = append(errs, fmt.Errorf("MIRADOR_TLS_AUTO : %q n'est pas un nom de domaine (ni adresse IP, ni « * »)", d))
+		}
+	}
+	if e := s.TLSAutoEmail; e != "" {
+		local, dom, ok := strings.Cut(e, "@")
+		if !ok || local == "" || !NomDomaineValide(dom) || len(e) > 254 || strings.ContainsAny(e, " \t<>,;\"") {
+			errs = append(errs, fmt.Errorf("MIRADOR_TLS_AUTO_EMAIL invalide %q", e))
+		}
+	}
+	if a := s.TLSAutoAnnuaire; a != "" {
+		u, err := url.Parse(a)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			errs = append(errs, fmt.Errorf("MIRADOR_TLS_AUTO_ACME : adresse https://… attendue (%q)", a))
+		}
+	}
+	return errs
+}
+
+// NomDomaineValide : nom DNS complet (au moins un point), sans joker ni
+// adresse IP : seuls ces noms peuvent recevoir un certificat ACME.
+func NomDomaineValide(d string) bool {
+	if len(d) == 0 || len(d) > 253 || !strings.Contains(d, ".") {
+		return false
+	}
+	if _, err := netip.ParseAddr(d); err == nil {
+		return false
+	}
+	for _, morceau := range strings.Split(d, ".") {
+		if len(morceau) == 0 || len(morceau) > 63 || morceau[0] == '-' || morceau[len(morceau)-1] == '-' {
+			return false
+		}
+		for _, c := range morceau {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // ecouteLocale : l'adresse n'est joignable que depuis la machine elle-même

@@ -2,7 +2,7 @@
 
 But : mettre l'agent mirador sur chaque machine que voit encore l'ancienne
 stack, **à côté d'Alloy** (rien n'est arrêté). Alloy ne s'arrête qu'en
-phase B de `docs/bascule-finale.md`, sur validation.
+phase B de `docs/migration/bascule-finale.md`, sur validation.
 
 Principe (avec **Semaphore**, un seul modèle de tâche) :
 
@@ -143,7 +143,7 @@ Rien à nettoyer : chaque jeton est effacé de sa machine à la fin, et un
 jeton non utilisé expire seul après 1 h.
 
 📋 À me coller : la liste de la page Machines (noms, en ligne ou non).
-Ensuite : phase A de `docs/bascule-finale.md`.
+Ensuite : phase A de `docs/migration/bascule-finale.md`.
 
 ## 5. Supprimer Alloy et l'ancienne collecte (2e passage, après approbation)
 
@@ -154,7 +154,7 @@ Pas dans le même passage que l'installation :
 - une machine n'envoie rien tant qu'elle n'est pas approuvée : supprimer
   Alloy avant, c'est un trou dans la supervision ;
 - 24 machines muettes d'un coup = autant d'alertes « muet » de l'ancien
-  Alertmanager : faire d'abord la **phase A** de `docs/bascule-finale.md`.
+  Alertmanager : faire d'abord la **phase A** de `docs/migration/bascule-finale.md`.
 
 Ordre : installer → approuver → vérifier dans mirador (machines vertes,
 graphiques remplis) → phase A → relevé ci-dessous → suppression.
@@ -346,7 +346,7 @@ réactiver les unités.
 - ancien-collecteur (collecteur, pas d'agent : à la main) : Alloy et unpoller
   déjà arrêtés le 24/11 ; à supprimer de la même façon (relevé d'abord).
 - VPS : un `snmp_exporter` éventuel de l'ancienne stack part avec elle
-  (phase C puis E de `docs/bascule-finale.md`).
+  (phase C puis E de `docs/migration/bascule-finale.md`).
 
 ### 5.3 Relevé seul (lecture seule)
 

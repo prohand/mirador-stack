@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Quick start / démarrage rapide — mirador-server alone, built-in HTTPS
+# (Let's Encrypt). Seul, HTTPS intégré. Guide : docs/en/quickstart.md,
+# docs/demarrage-rapide.md.
+#
+# Needs / Il faut : a DNS name pointing to this host, ports 443 and 9440
+# reachable (443 for the web interface and the certificate check).
+#
+#   cp .env.exemple .env            # then edit / puis modifier
+#   mkdir -p secrets && openssl rand -base64 32 > secrets/mirador_cle
+#   sudo chown 65532:65532 secrets/mirador_cle server.conf
+#   sudo chmod 0400 secrets/mirador_cle server.conf
+#   docker compose up -d
+#
+# Keep a copy of secrets/mirador_cle elsewhere: without it, no backup
+# can be restored. / Gardez une copie de secrets/mirador_cle ailleurs.
+
+name: mirador
+
+services:
+  mirador-server:
+    # Fixed version in .env (MIRADOR_IMAGE). Self-built image: see
+    # docs/distribution.md. / Image construite soi-même : idem.
+    image: ${MIRADOR_IMAGE:?set MIRADOR_IMAGE in .env (see .env.exemple)}
+    container_name: mirador-server
+    restart: unless-stopped
+    stop_grace_period: 30s
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Sized for up to ~500 machines; see README (limits). / Jusqu'à ~500
+    # machines ; au-delà, voir le README (limites).
+    mem_limit: ${MIRADOR_MEMOIRE:-300m}
+    cpus: ${MIRADOR_CPUS:-1.0}
+    pids_limit: 200
+    environment:
+      TZ: ${TZ:-UTC}
+      GOMEMLIMIT: ${MIRADOR_GOMEMLIMIT:-230MiB}
+      GOGC: "50"
+    ports:
+      - "443:9441"    # web interface + Let's Encrypt (TLS-ALPN) / interface
+      - "9440:9440"   # agents (https://NAME:9440)
+    volumes:
+      - mirador-donnees:/var/lib/mirador
+      - ./server.conf:/etc/mirador/server.conf:ro
+    secrets: [mirador_cle]
+    logging:
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  mirador-donnees:
+
+secrets:
+  mirador_cle:
+    file: ./secrets/mirador_cle
