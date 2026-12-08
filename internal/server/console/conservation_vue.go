@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -27,6 +28,24 @@ type optionDuree struct {
 	Valeur, Texte string
 	Secondes      int64
 	Choisie       bool
+	// Conservation : nombre de jours proposé, ou valeur actuelle hors liste
+	// (pour écrire le texte dans une autre langue, voir TexteDans).
+	jours    int
+	actuelle bool
+}
+
+// TexteDans : texte de l'option dans la langue de la page (« fr », « en » ;
+// gabarit : {{.TexteDans langue}}).
+func (o optionDuree) TexteDans(langue string) string {
+	l := i18n.Lire(langue)
+	switch {
+	case o.jours > 0:
+		return texteJoursL(l, o.jours)
+	case o.actuelle:
+		d := alertes.Duree(time.Duration(o.Secondes) * time.Second)
+		return i18n.Tf(l, "%s (réglage actuel)", i18n.Valeur(l, dureeCourte(d)))
+	}
+	return i18n.Message(l, o.Texte)
 }
 
 // carteConservation : un type de données (métriques brutes, agrégées, logs).
@@ -63,19 +82,22 @@ var (
 )
 
 // texteJours : « 1 jour », « 30 jours », « 6 mois », « 1 an », « 2 ans ».
-func texteJours(j int) string {
+func texteJours(j int) string { return texteJoursL(i18n.FR, j) }
+
+// texteJoursL : comme texteJours, dans la langue l.
+func texteJoursL(l i18n.Langue, j int) string {
 	switch {
 	case j == 1:
-		return "1 jour"
+		return i18n.T(l, "1 jour")
 	case j == 180:
-		return "6 mois"
+		return i18n.T(l, "6 mois")
 	case j%365 == 0:
 		if j == 365 {
-			return "1 an"
+			return i18n.T(l, "1 an")
 		}
-		return strconv.Itoa(j/365) + " ans"
+		return i18n.Tf(l, "%d ans", j/365)
 	}
-	return strconv.Itoa(j) + " jours"
+	return i18n.Tf(l, "%d jours", j)
 }
 
 // optionsDuree : liste proposée ; la valeur actuelle y est ajoutée si elle
@@ -85,12 +107,13 @@ func optionsDuree(jours []int, actuelle alertes.Duree) []optionDuree {
 	vue := false
 	for _, j := range jours {
 		d := alertes.Duree(time.Duration(j) * 24 * time.Hour)
-		o := optionDuree{Valeur: strconv.Itoa(j) + "d", Texte: texteJours(j), Secondes: int64(j) * 86400, Choisie: d == actuelle}
+		o := optionDuree{Valeur: strconv.Itoa(j) + "d", Texte: texteJours(j), Secondes: int64(j) * 86400, Choisie: d == actuelle, jours: j}
 		vue = vue || o.Choisie
 		out = append(out, o)
 	}
 	if !vue && actuelle > 0 {
-		o := optionDuree{Valeur: actuelle.String(), Texte: dureeCourte(actuelle) + " (réglage actuel)", Secondes: int64(time.Duration(actuelle) / time.Second), Choisie: true}
+		o := optionDuree{Valeur: actuelle.String(), Texte: dureeCourte(actuelle) + " (réglage actuel)", Secondes: int64(time.Duration(actuelle) / time.Second), Choisie: true,
+			actuelle: true}
 		i := 0
 		for i < len(out) && out[i].Secondes < o.Secondes {
 			i++
@@ -108,17 +131,37 @@ func goTexte(n int64) string {
 // prevision : place prévue pour une durée et un plafond, et le texte qui
 // l'explique (même calcul que mirador.js).
 func prevision(parJour float64, d alertes.Duree, plafond int64) (int64, string) {
+	return previsionL(i18n.FR, parJour, d, plafond)
+}
+
+// previsionL : comme prevision, texte dans la langue l (valeurs écrites à
+// l'anglaise en anglais).
+func previsionL(l i18n.Langue, parJour float64, d alertes.Duree, plafond int64) (int64, string) {
 	jours := time.Duration(d).Hours() / 24
 	if parJour <= 0 {
-		return 0, "Prévu : pas encore mesuré (moins d'une heure de données)"
+		return 0, i18n.T(l, "Prévu : pas encore mesuré (moins d'une heure de données)")
 	}
 	brut := parJour * jours
-	t := fmt.Sprintf("%s × %s", dureeCourte(d), virgule(tailleLisible(int64(parJour))))
+	taille := func(n int64) string { return i18n.Valeur(l, virgule(tailleLisible(n))) }
+	t := fmt.Sprintf("%s × %s", i18n.Valeur(l, dureeCourte(d)), taille(int64(parJour)))
 	if plafond > 0 && brut > float64(plafond) {
-		return plafond, fmt.Sprintf("Prévu : %s (%s = %s, limité par le plafond : ~%d j gardés)",
-			virgule(tailleLisible(plafond)), t, virgule(tailleLisible(int64(brut))), int(float64(plafond)/parJour))
+		return plafond, i18n.Tf(l, "Prévu : %s (%s = %s, limité par le plafond : ~%d j gardés)",
+			taille(plafond), t, taille(int64(brut)), int(float64(plafond)/parJour))
 	}
-	return int64(brut), fmt.Sprintf("Prévu : %s (%s)", virgule(tailleLisible(int64(brut))), t)
+	return int64(brut), i18n.Tf(l, "Prévu : %s (%s)", taille(int64(brut)), t)
+}
+
+// PrevuDans : texte de la prévision dans la langue de la page (gabarit :
+// {{.PrevuDans langue}}) ; en français, le même que TextePrevu.
+func (k carteConservation) PrevuDans(langue string) string {
+	_, t := previsionL(i18n.Lire(langue), k.ParJour, k.Duree, k.Plafond)
+	return t
+}
+
+// GardeDans : âge de la donnée la plus ancienne dans la langue de la page
+// (« 7 j » → « 7 d »).
+func (k carteConservation) GardeDans(langue string) string {
+	return i18n.Valeur(i18n.Lire(langue), k.Garde)
 }
 
 func pctDe(n, total int64) int {

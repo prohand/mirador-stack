@@ -1,34 +1,34 @@
 {{define "contenu"}}{{$r := .D.R}}
-<h1>Certificats</h1>
+<h1>{{t "Certificats"}}</h1>
 {{template "onglets-reglages" (onglet $ "certificats")}}
-<section class="carte canaux-liste"><div class="entete-carte"><h2>Certificats des collecteurs</h2><small class="doux">syslog TLS · clé privée restée sur le collecteur · renouvelés seuls 30 j avant la fin</small></div>
+<section class="carte canaux-liste"><div class="entete-carte"><h2>{{t "Certificats des collecteurs"}}</h2><small class="doux">{{t "syslog TLS · clé privée restée sur le collecteur · renouvelés seuls 30 j avant la fin"}}</small></div>
 {{range .D.Lignes}}<div class="canal cert-ligne"><div class="canal-tete"><span class="puce vert"><svg class="icone"><use href="#i-cadenas"></use></svg></span><h3><a href="/machines/{{.Collecteur}}#certificat">{{.Collecteur}}</a></h3>
-{{if .Nom}}<span class="pastille {{.Classe}}">{{.Etat}}</span>{{else}}<span class="pastille">syslog pas réglé</span>{{end}}
-<p class="doux canal-desc">{{if .Nom}}<code>{{.Nom}}</code>{{if .Fin}} · fin le {{dateS .Fin}}{{end}}{{else}}<a href="/machines/{{.Collecteur}}#syslog">Régler le syslog de ce collecteur ›</a>{{end}}{{if .Erreur}} · <span class="erreur-texte">{{.Erreur}}</span>{{end}}</p></div>
-{{if and $.Admin .Renouveler}}<form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="renouveler"><input type="hidden" name="collecteur" value="{{.Collecteur}}">{{template "code2fa"}}<button class="secondaire petit">Renouveler</button></form>{{end}}
-{{if .Nom}}<details class="reglage-canal"><summary class="bouton secondaire petit">Détail ▾</summary><div>{{template "avancement-certificat" .Avancement}}</div></details>{{end}}
-</div>{{else}}<p class="vide">Aucun collecteur approuvé. <a href="/machines#ajouter">Ajouter un collecteur</a></p>{{end}}
+{{if .Nom}}<span class="pastille {{.Classe}}">{{.Etat}}</span>{{else}}<span class="pastille">{{t "syslog pas réglé"}}</span>{{end}}
+<p class="doux canal-desc">{{if .Nom}}<code>{{.Nom}}</code>{{if .Fin}} · {{t "fin le"}} {{dateS .Fin}}{{end}}{{else}}<a href="/machines/{{.Collecteur}}#syslog">{{t "Régler le syslog de ce collecteur ›"}}</a>{{end}}{{if .Erreur}} · <span class="erreur-texte">{{t .Erreur}}</span>{{end}}</p></div>
+{{if and $.Admin .Renouveler}}<form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="renouveler"><input type="hidden" name="collecteur" value="{{.Collecteur}}">{{template "code2fa"}}<button class="secondaire petit">{{t "Renouveler"}}</button></form>{{end}}
+{{if .Nom}}<details class="reglage-canal"><summary class="bouton secondaire petit">{{t "Détail ▾"}}</summary><div>{{template "avancement-certificat" .Avancement}}</div></details>{{end}}
+</div>{{else}}<p class="vide">{{t "Aucun collecteur approuvé."}} <a href="/machines#ajouter">{{t "Ajouter un collecteur"}}</a></p>{{end}}
 </section>
-<section class="carte" id="domaines"><div class="entete-carte"><h2>Noms de domaine</h2><small class="doux">date d'expiration lue chez le registre (RDAP) une fois par jour</small></div>
-{{if .D.Domaines}}<div class="defile"><table><thead><tr><th>Domaine</th><th>Expire</th><th>Sous-domaines suivis</th><th></th></tr></thead><tbody>
-{{range .D.Domaines}}<tr><td><b>{{.Nom}}</b></td><td>{{if .Classe}}<span class="pastille {{.Classe}}">{{.Expire}}</span>{{else}}<span class="pastille">{{.Expire}}</span>{{end}}</td><td class="doux">{{.Sous}}</td><td><small class="doux">{{if .Erreur}}{{.Erreur}} · {{end}}{{.Verifie}}</small></td></tr>{{end}}
-</tbody></table></div><p class="aide"><small>Un domaine principal = une ligne et une alerte (30 jours, puis 7 jours avant). Les noms viennent des sondes (sites, ports, DNS).</small></p>
-{{else}}<p class="vide">Aucun nom de domaine : ils viennent des sondes (adresse d'un site, hôte d'un port). Les adresses IP et les noms du LAN (.lan, .home) sont ignorés.</p>{{end}}</section>
+<section class="carte" id="domaines"><div class="entete-carte"><h2>{{t "Noms de domaine"}}</h2><small class="doux">{{t "date d'expiration lue chez le registre (RDAP) une fois par jour"}}</small></div>
+{{if .D.Domaines}}<div class="defile"><table><thead><tr><th>{{t "Domaine"}}</th><th>{{t "Expire"}}</th><th>{{t "Sous-domaines suivis"}}</th><th></th></tr></thead><tbody>
+{{range .D.Domaines}}<tr><td><b>{{.Nom}}</b></td><td>{{if .Classe}}<span class="pastille {{.Classe}}">{{.Expire}}</span>{{else}}<span class="pastille">{{.Expire}}</span>{{end}}</td><td class="doux">{{.Sous}}</td><td><small class="doux">{{if .Erreur}}{{t .Erreur}} · {{end}}{{.Verifie}}</small></td></tr>{{end}}
+</tbody></table></div><p class="aide"><small>{{t "Un domaine principal = une ligne et une alerte (30 jours, puis 7 jours avant). Les noms viennent des sondes (sites, ports, DNS)."}}</small></p>
+{{else}}<p class="vide">{{t "Aucun nom de domaine : ils viennent des sondes (adresse d'un site, hôte d'un port). Les adresses IP et les noms du LAN (.lan, .home) sont ignorés."}}</p>{{end}}</section>
 
-<section class="carte" id="compte-dns"><div class="entete-carte"><h2>Compte DNS et Let's Encrypt</h2>{{if $r.Faits}}<span class="pastille ok">Réglé</span>{{else}}<span class="pastille attention">À faire</span>{{end}}</div>
-<p class="sous">Communs à tous les collecteurs. Tous les noms de certificat doivent être dans cette zone (ex. <code>syslog.lan.{{if $r.Domaine}}{{$r.Domaine}}{{else}}exemple.org{{end}}</code>). Jeton limité au plus juste ; chiffré sur le serveur, jamais réaffiché.</p>
-{{if $r.Faits}}<p>Zone <code>{{$r.Domaine}}</code>{{if $r.Annuaire}}, annuaire <code>{{$r.Annuaire}}</code>{{else}}, Let's Encrypt (production){{end}}, publication DNS vérifiée{{if $r.AttenteMax}} ({{$r.AttenteMax}} s au plus){{end}}.</p>{{else}}<p><span class="pastille attention">À faire</span> sans ce réglage, aucun certificat ne peut être obtenu.</p>{{end}}
-{{if .Admin}}<details{{if not $r.Faits}} open{{end}}><summary>{{if $r.Faits}}Modifier{{else}}Régler{{end}} le compte DNS</summary>
+<section class="carte" id="compte-dns"><div class="entete-carte"><h2>{{t "Compte DNS et Let's Encrypt"}}</h2>{{if $r.Faits}}<span class="pastille ok">{{t "Réglé"}}</span>{{else}}<span class="pastille attention">{{t "À faire"}}</span>{{end}}</div>
+<p class="sous">{{t "Communs à tous les collecteurs. Tous les noms de certificat doivent être dans cette zone (ex."}} <code>syslog.lan.{{if $r.Domaine}}{{$r.Domaine}}{{else}}{{t "exemple.org"}}{{end}}</code>{{t "). Jeton limité au plus juste ; chiffré sur le serveur, jamais réaffiché."}}</p>
+{{if $r.Faits}}<p>{{t "Zone"}} <code>{{$r.Domaine}}</code>{{if $r.Annuaire}}{{t ", annuaire"}} <code>{{$r.Annuaire}}</code>{{else}}{{t ", Let's Encrypt (production)"}}{{end}}{{t ", publication DNS vérifiée"}}{{if $r.AttenteMax}} {{tf "(%d s au plus)" $r.AttenteMax}}{{end}}.</p>{{else}}<p><span class="pastille attention">{{t "À faire"}}</span> {{t "sans ce réglage, aucun certificat ne peut être obtenu."}}</p>{{end}}
+{{if .Admin}}<details{{if not $r.Faits}} open{{end}}><summary>{{if $r.Faits}}{{t "Modifier le compte DNS"}}{{else}}{{t "Régler le compte DNS"}}{{end}}</summary>
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="reglages">
-<label>Fournisseur DNS <select name="fournisseur" data-choix-fournisseur>{{range $r.Fournisseurs}}<option value="{{.Nom}}"{{if eq .Nom $r.Fournisseur}} selected{{end}}>{{.Titre}}</option>{{end}}</select></label>
-<label>Zone DNS <input name="domaine" value="{{$r.Domaine}}" required size="24" placeholder="exemple.org"></label>
+<label>{{t "Fournisseur DNS"}} <select name="fournisseur" data-choix-fournisseur>{{range $r.Fournisseurs}}<option value="{{.Nom}}"{{if eq .Nom $r.Fournisseur}} selected{{end}}>{{.Titre}}</option>{{end}}</select></label>
+<label>{{t "Zone DNS"}} <input name="domaine" value="{{$r.Domaine}}" required size="24" placeholder="{{t "exemple.org"}}"></label>
 {{range $i := $r.Fournisseurs}}<fieldset class="pile" data-fournisseur="{{$i.Nom}}"{{if ne $i.Nom $r.Fournisseur}} hidden disabled{{end}}><legend>{{$i.Titre}}</legend>
-{{range $i.Champs}}<label>{{.Titre}} {{if .Choix}}<select name="dns_{{$i.Nom}}_{{.Nom}}">{{$v := index $r.Parametres .Nom}}{{range .Choix}}<option{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}</select>{{else if .Secret}}<input name="dns_{{$i.Nom}}_{{.Nom}}" type="password" autocomplete="off" size="30" placeholder="{{if and $r.JetonEnregistre (eq $i.Nom $r.Fournisseur)}}déjà enregistré (vide = garder){{end}}">{{else}}<input name="dns_{{$i.Nom}}_{{.Nom}}" size="30" value="{{if eq $i.Nom $r.Fournisseur}}{{index $r.Parametres .Nom}}{{end}}">{{end}}</label>
-{{end}}<small class="aide">{{$i.Aide}}. Chiffré, jamais réaffiché.</small></fieldset>
-{{end}}<label>Attente maximale de la publication DNS <select name="attente_max">{{range $r.ChoixAttente}}<option value="{{.Secondes}}"{{if eq .Secondes $r.AttenteMax}} selected{{end}}>{{.Titre}}</option>{{end}}</select>
-<small class="aide">Le serveur interroge les serveurs DNS de la zone toutes les 10 s et demande la vérification dès que l'enregistrement est visible partout ; ce délai n'est qu'un maximum. Si ces serveurs sont injoignables depuis le serveur mirador : attente fixe (1 min, CSC : 3 min).</small></label>
-<label>Annuaire ACME <input name="annuaire" value="{{$r.Annuaire}}" size="50" placeholder="vide = Let's Encrypt"><small class="aide">Premier essai : <code>https://acme-staging-v02.api.letsencrypt.org/directory</code> (sans limite, certificat non reconnu).</small></label>
-<div class="ligne">{{template "code2fa"}}<button>Enregistrer</button></div>
+{{range $i.Champs}}<label>{{t .Titre}} {{if .Choix}}<select name="dns_{{$i.Nom}}_{{.Nom}}">{{$v := index $r.Parametres .Nom}}{{range .Choix}}<option{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}</select>{{else if .Secret}}<input name="dns_{{$i.Nom}}_{{.Nom}}" type="password" autocomplete="off" size="30" placeholder="{{if and $r.JetonEnregistre (eq $i.Nom $r.Fournisseur)}}{{t "déjà enregistré (vide = garder)"}}{{end}}">{{else}}<input name="dns_{{$i.Nom}}_{{.Nom}}" size="30" value="{{if eq $i.Nom $r.Fournisseur}}{{index $r.Parametres .Nom}}{{end}}">{{end}}</label>
+{{end}}<small class="aide">{{t $i.Aide}}. {{t "Chiffré, jamais réaffiché."}}</small></fieldset>
+{{end}}<label>{{t "Attente maximale de la publication DNS"}} <select name="attente_max">{{range $r.ChoixAttente}}<option value="{{.Secondes}}"{{if eq .Secondes $r.AttenteMax}} selected{{end}}>{{t .Titre}}</option>{{end}}</select>
+<small class="aide">{{t "Le serveur interroge les serveurs DNS de la zone toutes les 10 s et demande la vérification dès que l'enregistrement est visible partout ; ce délai n'est qu'un maximum. Si ces serveurs sont injoignables depuis le serveur mirador : attente fixe (1 min, CSC : 3 min)."}}</small></label>
+<label>{{t "Annuaire ACME"}} <input name="annuaire" value="{{$r.Annuaire}}" size="50" placeholder="{{t "vide = Let's Encrypt"}}"><small class="aide">{{t "Premier essai :"}} <code>https://acme-staging-v02.api.letsencrypt.org/directory</code> {{t "(sans limite, certificat non reconnu)."}}</small></label>
+<div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>
 </form></details>{{end}}
 </section>
 {{end}}
