@@ -10527,4 +10527,22 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
 - **Colonne « Envoi direct »** d'un équipement qui a son propre agent
   mirador (VM du contrôleur UniFi, serveur DHCP) : « agent » au lieu de
   « reçu » (ce sont les envois de l'agent, rien en double).
+- **Page IPAM améliorée** (demande « améliorer la page de l'IPAM ») :
+  - cartes cliquables : « Adresses vues », « Appareils inconnus » et
+    « Conflits » ouvrent la liste de toutes les adresses, déjà filtrée ;
+  - bloc « Sources » complet : agents, UniFi (équipements et clients),
+    Leazone (étendues, baux, cause d'échec), voisins, scan ping, avec les
+    chiffres ; « pas activé » / « pas réglé » sinon ;
+  - tableau des sous-réseaux : colonnes VLAN, Plage DHCP et Inconnus (lien
+    vers les inconnus du sous-réseau) ; regroupé par site quand il y en a
+    plusieurs (« sans site » à la fin) ;
+  - nouvelle vue `/ipam/subnet?p=toutes` : toutes les adresses gardées,
+    tous sous-réseaux confondus, colonne « Réseau », filtres état
+    (inconnues, conflits, pas vues), source et VLAN, avec pagination.
+  - Coût : rien de plus en collecte ; la vue « toutes » relit les données
+    déjà chargées pour la page (pas de requête SQL en plus par ligne). Le
+    bloc Sources ajoute une requête VictoriaMetrics (Leazone).
+  - Menaces : rien de nouveau ; mêmes droits (lecture pour tous les
+    comptes, notes pour les administrateurs) ; filtres lus dans une liste
+    fermée (source) ou comme nombre (VLAN).
 

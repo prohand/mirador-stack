@@ -337,6 +337,22 @@ func LireDetail(ctx context.Context, db *sql.DB, reg Reglages, p netip.Prefix, t
 // 08/12 : elles n'ont pas à être « hors réseau »).
 func (d *Donnees) HorsReseau() []Adresse { return d.horsReseau(false) }
 
+// Toutes : toutes les adresses gardées, triées (liste « Toutes les
+// adresses », retour du 08/12).
+func (d *Donnees) Toutes() []Adresse { return d.adresses }
+
+// ReseauDe : le plus petit sous-réseau connu qui contient ip.
+func (d *Donnees) ReseauDe(ip netip.Addr) (Reseau, bool) {
+	var trouve Reseau
+	ok := false
+	for _, r := range d.reseaux {
+		if r.Prefixe.Contains(ip) && (!ok || r.Prefixe.Bits() > trouve.Prefixe.Bits()) {
+			trouve, ok = r, true
+		}
+	}
+	return trouve, ok
+}
+
 // Publiques : adresses publiques qui ne sont dans aucun sous-réseau connu
 // (adresse d'un VPS chez son hébergeur, IPv6 publique isolée).
 func (d *Donnees) Publiques() []Adresse { return d.horsReseau(true) }
