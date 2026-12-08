@@ -4,6 +4,7 @@ package ipam
 
 import (
 	"context"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -235,5 +236,81 @@ func TestClientUniFiNomme(t *testing.T) {
 	}
 	if len(vu) != 1 || vu[0].Nom != "iphone-lea" || vu[0].Inconnue() || vu[0].Sources&SourceUniFi == 0 {
 		t.Errorf("téléphone nommé par UniFi : %+v", vu)
+	}
+}
+
+const eVLANs = `max by (reseau, nom, vlan) (last_over_time(mirador_dhcp_vlan_info[35m]))`
+
+// VLAN Leazone (SPEC § 166) : sous-réseau trouvé par un agent sans étendue
+// → numéro et nom du VLAN ; VLAN sans nom → numéro seul, nom trouvé gardé ;
+// étendue → elle passe devant ; VLAN sans agent → nouveau sous-réseau.
+func TestVLANsLeazone(t *testing.T) {
+	db := ouvrir(t)
+	ctx := context.Background()
+	reg := reglagesEtape2()
+	activer(t, db, reg)
+	l := etape2()
+	l[eVLANs] = []alertes.Echantillon{
+		ech("reseau", "192.168.10.0/24", "nom", "Maison (VLAN)", "vlan", "10"), // a une étendue : elle gagne
+		ech("reseau", "192.168.40.0/24", "nom", "Caméras", "vlan", "40"),       // pas d'agent : nouveau
+		ech("reseau", "192.168.45.0/24", "nom", "", "vlan", "45"),              // sans nom, sans agent
+		ech("reseau", "192.168.46.0/24", "nom", "x", "vlan", "9999"),           // VLAN hors bornes : écarté
+	}
+	s := &Suivi{DB: db, Lecteur: l}
+	t0 := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	if err := s.Tour(ctx, t0); err != nil {
+		t.Fatal(err)
+	}
+	if e := LireEtat(ctx, db); e.VLANs != 3 || e.Erreur != "" {
+		t.Errorf("état : %+v", e)
+	}
+	d, err := Charger(ctx, db, reg, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	vus := map[string]Reseau{}
+	for _, r := range d.Reseaux("") {
+		vus[r.Prefixe.String()] = r
+	}
+	if r := vus["192.168.10.0/24"]; r.Nom != "10 - Maison" || r.VLAN != 10 || r.DHCPDebut == "" {
+		t.Errorf("étendue d'abord : %+v", r)
+	}
+	if r := vus["192.168.40.0/24"]; r.Nom != "Caméras" || r.VLAN != 40 {
+		t.Errorf("VLAN nommé : %+v", r)
+	}
+	if r := vus["192.168.45.0/24"]; r.Nom != "VLAN 45" || r.VLAN != 45 {
+		t.Errorf("VLAN sans nom : %+v", r)
+	}
+	if _, ok := vus["192.168.46.0/24"]; ok {
+		t.Error("VLAN hors bornes gardé")
+	}
+}
+
+// Sous-réseau d'un agent (nom « eth0 de pve1 ») : le VLAN Leazone donne
+// son numéro ; son nom seulement s'il en a un.
+func TestAvecVLANs(t *testing.T) {
+	p := func(s string) netip.Prefix { return netip.MustParsePrefix(s) }
+	reseaux := []reseauTrouve{
+		{p: p("192.168.40.0/24"), nom: "vlan40 de dhcp-2", site: "maison"},
+		{p: p("192.168.45.0/24"), nom: "vlan45 de dhcp-2"},
+		{p: p("192.168.15.0/24"), nom: "IOT1", etendue: true},
+	}
+	out := avecVLANs(reseaux, []reseauTrouve{
+		{p: p("192.168.40.0/24"), nom: "Caméras", vlan: 40, vlanLeazone: true},
+		{p: p("192.168.45.0/24"), vlan: 45, vlanLeazone: true},
+		{p: p("192.168.15.0/24"), nom: "autre", vlan: 15, vlanLeazone: true},
+	})
+	vus := map[string]reseauTrouve{}
+	for _, r := range out {
+		vus[r.p.String()] = r
+	}
+	if r := vus["192.168.40.0/24"]; r.nom != "Caméras" || r.vlan != 40 || r.site != "maison" || !r.vlanLeazone {
+		t.Errorf("40 : %+v", r)
+	}
+	if r := vus["192.168.45.0/24"]; r.nom != "vlan45 de dhcp-2" || r.vlan != 45 {
+		t.Errorf("45 : %+v", r)
+	}
+	if r := vus["192.168.15.0/24"]; r.nom != "IOT1" || r.vlan != 15 {
+		t.Errorf("15 (étendue sans VLAN) : %+v", r)
 	}
 }

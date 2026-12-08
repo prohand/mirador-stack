@@ -20,6 +20,7 @@ import (
 const (
 	serieEtendue = "mirador_dhcp_etendue_info"
 	serieBail    = "mirador_dhcp_bail_info"
+	serieVLAN    = "mirador_dhcp_vlan_info"  // VLAN du serveur (SPEC § 166)
 	serieServeur = "mirador_leazone_serveur" // rang du serveur lu (SPEC § 164)
 	job          = "leazone"
 )
@@ -94,8 +95,44 @@ func Ajouter(b *metrics.Batch, etendues []Etendue, baux []Bail) {
 	}
 }
 
+// AjouterVLANs : une série par VLAN et par réseau de ses interfaces
+// (mirador_dhcp_vlan_info{reseau, nom, vlan} = 1). Réseau : adresse de
+// l'interface ramenée au réseau (192.168.40.251/24 → 192.168.40.0/24) ;
+// écartés : lien local, boucle locale, adresse seule (/32, /128). VLAN
+// hors 1 à 4094 ignoré ; nom nettoyé et coupé à 64 (vide s'il n'en a pas) ;
+// un réseau n'est envoyé qu'une fois.
+func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
+	L := metrics.L
+	vus := map[netip.Prefix]bool{}
+	for _, v := range vlans {
+		numero := vlan(json.Number(strconv.Itoa(v.Numero)))
+		if numero == "" {
+			continue
+		}
+		nom := metrics.Propre(v.Nom, 64)
+		for _, it := range v.Interfaces {
+			for i, a := range it.Adresses {
+				if i >= maxReseauxVLAN {
+					break
+				}
+				p, err := netip.ParsePrefix(strings.TrimSpace(a))
+				if err != nil || p.Addr().Zone() != "" {
+					continue
+				}
+				p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()).Masked()
+				ip := p.Addr()
+				if ip.IsLinkLocalUnicast() || ip.IsLoopback() || ip.IsMulticast() || p.Bits() == ip.BitLen() || vus[p] {
+					continue
+				}
+				vus[p] = true
+				b.Add(serieVLAN, 1, L("reseau", p.String()), L("nom", nom), L("vlan", numero))
+			}
+		}
+	}
+}
+
 // Releve : une lecture complète ajoutée au lot (rien n'est ajouté si une
-// des deux lectures échoue).
+// des lectures échoue ; /vlans absent d'un Leazone ancien : ignoré).
 func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 	if strings.HasPrefix(c.cfg.Jeton, config.PrefixeSecretChiffre) {
 		return errSecret
@@ -106,7 +143,12 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 	if err != nil {
 		return err
 	}
+	vlans, err := c.LireVLANs(ctxR)
+	if err != nil {
+		return err
+	}
 	Ajouter(b, etendues, baux)
+	AjouterVLANs(b, vlans)
 	return nil
 }
 

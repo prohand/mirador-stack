@@ -2537,7 +2537,9 @@ sommaire de la page).
   l'affichage ; collecteur : rien tant que le principal Leazone répond,
   un essai de connexion perdu par relevé (10 s au plus) s'il est en
   panne ; une étiquette de plus sur la série des clients UniFi. Rien de
-  gardé en mémoire. Objectifs tenus.
+  gardé en mémoire. Objectifs tenus. Et SPEC § 166 : VLAN lus dans
+  Leazone (`/vlans`) : numéro et nom des VLAN même sans étendue DHCP.
+  Coût : un GET de plus par relevé, 0,19 ms pour 100 VLAN.
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
@@ -2550,6 +2552,10 @@ sommaire de la page).
   IPAM › Noms) ; essayer le crayon « ✎ » sur une adresse. Essai de
   bascule : couper Leazone sur dhcp1, attendre un relevé, la carte
   doit dire « lu sur un secours ».
+- SPEC § 166 : après la mise à jour du serveur et du collecteur, les
+  sous-réseaux 40, 45, 60, 65 et 70 doivent afficher leur numéro de VLAN
+  (et leur nom si une étiquette est donnée dans Leazone, page VLAN) en
+  10 min au plus.
 - SPEC § 165 : créer un VLAN pas trouvé (page IPAM, sous le tableau),
   le cocher pour le scan ping si voulu, puis le supprimer depuis sa page.
 - SPEC § 163 : IPAM étape 2. Après la mise à jour : déclarer Leazone sur

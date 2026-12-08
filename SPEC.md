@@ -10698,3 +10698,56 @@ Demande : « créer un VLAN pas détecté et pouvoir le supprimer ».
 | Suppression d'un sous-réseau trouvé | Refusée (seulement `manuel = 1`) |
 | Exécution à distance | Aucune |
 
+
+## 166. IPAM : VLAN lus dans Leazone, même sans étendue DHCP (08/12, retour de l'utilisateur) **[À valider]**
+
+Constat du 08/12 : les sous-réseaux 192.168.40/45/60/65/70 s'appelaient
+« vlan40 de dhcp-2 », sans numéro de VLAN. Diagnostic (sortie de
+l'API collée par l'utilisateur) : Leazone ne renvoie que 5 étendues DHCP
+(15, 20, 25, 30, 50) ; les autres VLAN existent sur les interfaces du
+serveur mais n'ont pas d'étendue. Choix de l'utilisateur : lire aussi les
+VLAN de Leazone (option 3, plutôt qu'une saisie à la main).
+
+### Contrat
+
+- Source : `GET /api/v1/vlans` de Leazone (schéma `VlanOverview` de son
+  `api/openapi.yaml`, lu en lecture seule le 08/12 ; aucun code copié) :
+  numéro de VLAN, nom (étiquette, vide s'il n'en a pas) et interfaces du
+  serveur qui le portent, avec leurs adresses en CIDR. Droit « read » :
+  le jeton « readonly » actuel suffit.
+- Collecteur : `mirador_dhcp_vlan_info{reseau, nom, vlan}` = 1, une série
+  par VLAN et par réseau de ses interfaces (adresse ramenée au réseau :
+  192.168.40.251/24 → 192.168.40.0/24). Écartés : lien local, boucle
+  locale, adresse seule (/32, /128), VLAN hors 1 à 4094, réseau en double.
+  Nom nettoyé, 64 caractères. Bornes : 4 094 VLAN, 32 adresses par
+  interface. Un Leazone sans `/vlans` (404) : ignoré, étendues et baux
+  toujours lus.
+- Serveur (IPAM, source « Leazone ») :
+  - l'**étendue DHCP passe devant** (nom, VLAN, plage) ; elle prend
+    seulement le numéro du VLAN si elle n'en a pas ;
+  - sinon, le sous-réseau prend le **numéro du VLAN** et son **nom** s'il
+    en a un ; sans nom, le nom trouvé reste (« vlan40 de dhcp-2 ») ;
+  - un VLAN sans agent dedans devient un sous-réseau (« VLAN 45 » s'il
+    n'a pas de nom) ;
+  - la note du sous-réseau passe toujours devant (comme avant).
+- Bloc « Sources » de la page IPAM : « N réseau(x) de VLAN » sous la
+  ligne Leazone.
+- Il faut mettre à jour le **collecteur** (série nouvelle) et le serveur.
+  Pour un nom, donner une étiquette au VLAN dans Leazone (page VLAN).
+
+### Coût
+
+- Collecteur : un GET de plus par relevé (5 min) ; analyse mesurée :
+  0,19 ms et 68 Ko passagers pour 100 VLAN (étendues et baux : 1,4 ms).
+  Une série par réseau de VLAN (une dizaine ici).
+- Serveur : une requête VictoriaMetrics de plus par tour (5 min), une
+  boucle sur quelques dizaines de lignes ; rien de gardé.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Faux serveur Leazone | Mêmes protections que les étendues (HTTPS, empreinte, LAN seulement, pas de redirection) |
+| Réponse énorme ou piégée | Réponse limitée à 8 Mio, 4 094 VLAN, 32 adresses par interface ; réseaux relus et ramenés à leur forme canonique ; noms nettoyés, 64 caractères, affichés échappés |
+| Faux VLAN pour remplir l'IPAM | Mêmes tailles qu'un sous-réseau trouvé (`ReseauGarde`), limite de sous-réseaux de l'IPAM ; il faut le jeton et le contrôle du serveur Leazone |
+| Fuite du jeton | Inchangé : en-tête Authorization seulement, jamais dans une erreur, un motif ou un journal |

@@ -208,5 +208,6 @@
   "sous-réseau : IPv4 de /8 à /30, IPv6 de /32 à /64": "subnet: IPv4 from /8 to /30, IPv6 from /32 to /64",
   "VLAN : nombre de 1 à 4094": "VLAN: number from 1 to 4094",
   "site : 64 caractères au plus, sur une ligne": "site: 64 characters at most, on one line",
-  "Supprimer ce sous-réseau ? Son nom est effacé ; les adresses vues restent.": "Delete this subnet? Its name is erased; the addresses seen remain."
+  "Supprimer ce sous-réseau ? Son nom est effacé ; les adresses vues restent.": "Delete this subnet? Its name is erased; the addresses seen remain.",
+  "%d réseau(x) de VLAN": "%d VLAN network(s)"
 }
