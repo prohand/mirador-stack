@@ -10287,6 +10287,31 @@ Bug : une machine supprimée restait dans le tableau Linux (filtre
 - Test : `TestHistoriqueNomsMetriques` (compte et liste sans la machine
   supprimée, avec et sans machine renommée).
 
+## 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Fait, à valider]**
+
+La comparaison des alertes Mirador avec celles de vmalert (onglet
+« Comparaison vmalert », § 18) servait pendant la bascule. Elle n'a plus
+d'usage : elle est retirée.
+
+- Retiré : l'onglet et les pages `/comparison` et `/comparison.csv`, le
+  réglage de l'adresse vmalert (Réglages › Notifications), la boucle de
+  comparaison toutes les 5 min, les commandes `vmalert-reglages` et
+  `comparer-vmalert` (et l'option `-csv`), la route d'administration
+  `GET /vmalert`, la purge de la table des écarts, 26 textes traduits.
+- Gardé : l'import des fichiers de règles vmalert et la syntaxe des règles
+  (« comme vmalert ») ; le libellé `reglages_vmalert` du journal d'audit
+  (anciennes lignes) ; un export ancien avec une partie `vmalert:` s'importe
+  toujours (partie ignorée).
+- Migration `0046_sans_comparaison_vmalert.sql` : supprime la table
+  `ecarts_vmalert`, son index et le réglage `comparaison_vmalert`.
+- Gain : plus d'appel HTTP vers vmalert toutes les 5 min, plus d'écriture
+  dans la table des écarts ; une adresse sortante de moins.
+- Menaces : surface réduite (une adresse configurable et une route
+  d'administration de moins). Rien à faire côté utilisateur : aucune
+  variable ni entrée compose n'existait.
+- Tests : export sans partie `vmalert:`, import d'un ancien export avec
+  cette partie (`TestInterfaceDeBoutEnBout`).
+
 ## 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Fait, à valider]**
 
 Retours : le bilan disait « Interface ouverte à toutes les adresses »
