@@ -118,7 +118,11 @@ func (r Reglages) Valider() error {
 	return nil
 }
 
-// PrefixesPing : sous-réseaux du scan ping, vérifiés (IPv4, /16 à /30,
+// PingBitsMin : plus grand sous-réseau scanné, /20 (4 096 adresses, la
+// limite totale ; le collecteur refuse aussi au-delà).
+const PingBitsMin = 20
+
+// PrefixesPing : sous-réseaux du scan ping, vérifiés (IPv4, /20 à /30,
 // forme canonique, sans doublon, PingMaxAdresses adresses au plus en tout).
 func PrefixesPing(liste []string) ([]netip.Prefix, error) {
 	vu := map[netip.Prefix]bool{}
@@ -126,8 +130,8 @@ func PrefixesPing(liste []string) ([]netip.Prefix, error) {
 	total := 0
 	for _, s := range liste {
 		p, err := netip.ParsePrefix(strings.TrimSpace(s))
-		if err != nil || !p.Addr().Is4() || p != p.Masked() || p.Bits() < 16 || p.Bits() > 30 {
-			return nil, fmt.Errorf("scan ping : %q n'est pas un sous-réseau IPv4 de /16 à /30", s)
+		if err != nil || !p.Addr().Is4() || p != p.Masked() || p.Bits() < PingBitsMin || p.Bits() > 30 {
+			return nil, fmt.Errorf("scan ping : %q n'est pas un sous-réseau IPv4 de /20 à /30", s)
 		}
 		if vu[p] {
 			continue

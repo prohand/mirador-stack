@@ -133,7 +133,7 @@
   "Adresses publiques": "Public addresses",
   "Adresses publiques vues : VPS et machines chez un hébergeur. Leur réseau est celui de l'hébergeur, il n'est pas suivi.": "Public addresses seen: VPS and machines at a hosting provider. Their network belongs to the provider and is not tracked.",
   "Adresses privées vues qui ne sont dans aucun sous-réseau connu : appareils d'un réseau sans agent, agents pas encore à jour.": "Private addresses seen that are in no known subnet: devices on a network without an agent, agents not yet updated.",
-  "Aucun sous-réseau IPv4 connu pour l'instant (de /16 à /30).": "No IPv4 subnet known yet (/16 to /30).",
+  "Aucun sous-réseau IPv4 connu pour l'instant (de /20 à /30).": "No IPv4 subnet known yet (/20 to /30).",
   "Décocher une machine : elle ne lit plus ses voisins (ex. un VPS, qui ne voit que la passerelle de l'hébergeur). Une machine ajoutée plus tard les lit.": "Untick a machine to stop it reading its neighbours (e.g. a VPS, which only sees the host's gateway). A machine added later reads them.",
   "Fait par le collecteur du même site que le sous-réseau, 4 096 adresses au plus en tout, IPv4 seulement. Refusé si le collecteur a « MIRADOR_SONDES=non ».": "Done by the collector on the same site as the subnet, 4,096 addresses at most in total, IPv4 only. Refused if the collector has “MIRADOR_SONDES=non”.",
   "Leazone (DHCP) : étendues (nom, VLAN, plage) et baux (IP, MAC, nom), si Leazone est déclaré sur un collecteur": "Leazone (DHCP): scopes (name, VLAN, range) and leases (IP, MAC, name), if Leazone is declared on a collector",

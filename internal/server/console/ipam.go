@@ -510,7 +510,7 @@ func machinesAvecAgent(ctx context.Context, db *sql.DB) ([]string, error) {
 	return out, rows.Err()
 }
 
-// reseauxPingPossibles : sous-réseaux IPv4 connus de /16 à /30 (ceux que le
+// reseauxPingPossibles : sous-réseaux IPv4 connus de /20 à /30 (ceux que le
 // scan ping accepte), avec leur nom.
 func reseauxPingPossibles(ctx context.Context, db *sql.DB) ([]choixIpam, error) {
 	rows, err := db.QueryContext(ctx, `SELECT prefixe, nom FROM ipam_reseaux ORDER BY debut`)
@@ -524,7 +524,7 @@ func reseauxPingPossibles(ctx context.Context, db *sql.DB) ([]choixIpam, error) 
 		if err := rows.Scan(&c.Valeur, &c.Nom); err != nil {
 			return nil, err
 		}
-		if p, err := netip.ParsePrefix(c.Valeur); err == nil && p.Addr().Is4() && p.Bits() >= 16 && p.Bits() <= 30 {
+		if p, err := netip.ParsePrefix(c.Valeur); err == nil && p.Addr().Is4() && p.Bits() >= ipam.PingBitsMin && p.Bits() <= 30 {
 			out = append(out, c)
 		}
 	}
