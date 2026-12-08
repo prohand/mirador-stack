@@ -25,7 +25,7 @@ const (
 "port_table":[{"port_idx":1,"name":"Port 1","rx_bytes":5,"tx_bytes":6,"rx_errors":2,"speed":1000,"poe_power":"3.5"}]},
 {"name":"Borne garage","mac":"aa:03","type":"uap","state":0}]}`
 	clients = `{"data":[{"name":"Téléphone","mac":"bb:01","is_wired":false,"essid":"Maison","ap_mac":"aa:01","radio":"na","signal":-61,
-"satisfaction":96,"uptime":1200,"rx_bytes":10,"tx_bytes":20},{"hostname":"pc-bureau","mac":"bb:02","is_wired":true,"uptime":99}]}`
+"satisfaction":96,"uptime":1200,"rx_bytes":10,"tx_bytes":20},{"hostname":"pc-bureau","mac":"bb:02","ip":"192.168.1.42","is_wired":true,"uptime":99}]}`
 	sante = `{"data":[{"subsystem":"wlan","num_disconnected":1},{"subsystem":"lan","num_disconnected":0}]}`
 )
 
@@ -122,10 +122,17 @@ func TestReleveUniFi(t *testing.T) {
 			"unpoller_client_satisfaction_ratio|name=Téléphone|mac=bb:01|site_name=default|wired=false|essid=Maison|ap_name=Borne salon|radio=na": 0.96,
 			"unpoller_client_uptime_seconds|name=pc-bureau|mac=bb:02|site_name=default|wired=true|essid=|ap_name=|radio=":                         99,
 			"unpoller_site_disconnected|site_name=default|subsystem=wlan":                                                                         1,
+			"mirador_unifi_client_info|name=pc-bureau|mac=bb:02|ip=192.168.1.42|site_name=default":                                                1,
 		}
 		for k, v := range attendus {
 			if got, ok := p[k]; !ok || got != v {
 				t.Errorf("%s : %s = %v (présent %v)", cas.nom, k, got, ok)
+			}
+		}
+		// Client sans adresse (Téléphone) : pas de série pour l'IPAM.
+		for k := range p {
+			if strings.HasPrefix(k, "mirador_unifi_client_info|name=Téléphone") {
+				t.Errorf("%s : client sans IP envoyé à l'IPAM : %s", cas.nom, k)
 			}
 		}
 		// Borne déconnectée : seulement son info.

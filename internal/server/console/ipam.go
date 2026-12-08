@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -78,6 +79,21 @@ type ligneReseauIpam struct {
 type ligneAdresseIpam struct {
 	IP, Ancre, Nom, Machine, MAC, Iface, VuePar, Derniere, Note string
 	Conflit, Inconnue, Libre                                    bool
+	// Reseau : sous-réseau de l'adresse (liste « Toutes les adresses »).
+	Reseau, ReseauLien string
+	Publique           bool // adresse publique (étiquette dans la colonne Réseau)
+}
+
+// groupeReseauxIpam : sous-réseaux d'un site (un tableau par site quand le
+// parc en a plusieurs, retour du 08/12).
+type groupeReseauxIpam struct {
+	Site   string
+	Lignes []ligneReseauIpam
+}
+
+// sourceIpam : une ligne du bloc « Sources ».
+type sourceIpam struct {
+	Classe, Etiquette, Texte, Detail string
 }
 
 type signalIpam struct {
@@ -85,19 +101,25 @@ type signalIpam struct {
 }
 
 type donneesIpam struct {
-	Desactive  bool
-	Resume     ipam.Resume
-	Reseaux    []ligneReseauIpam
-	Hors       int // adresses privées dans aucun sous-réseau connu
-	Publiques  int // adresses publiques (VPS, hébergeurs)
-	Signaux    []signalIpam
-	Etat       ipam.Etat
-	EtatDepuis string
-	Reglages   ipam.Reglages
-	Sites      []string
-	Site, Q    string
-	Resultats  []ligneAdresseIpam
-	Cherche    bool
+	Desactive bool
+	Resume    ipam.Resume
+	Reseaux   []ligneReseauIpam
+	Groupes   []groupeReseauxIpam
+	Sources   []sourceIpam
+	Hors      int // adresses privées dans aucun sous-réseau connu
+	Publiques int // adresses publiques hors sous-réseau (VPS, hébergeurs)
+	// ToutesPubliques : toutes les adresses publiques, même dans un
+	// sous-réseau suivi (carte « Adresses publiques », retour du 08/12 :
+	// « on ne trouve pas facilement les IP publiques »).
+	ToutesPubliques int
+	Signaux         []signalIpam
+	Etat            ipam.Etat
+	EtatDepuis      string
+	Reglages        ipam.Reglages
+	Sites           []string
+	Site, Q         string
+	Resultats       []ligneAdresseIpam
+	Cherche         bool
 }
 
 func (c *Console) pageIpam(q *req) {
@@ -128,7 +150,14 @@ func (c *Console) pageIpam(q *req) {
 	for _, r := range donnees.Reseaux(d.Site) {
 		d.Reseaux = append(d.Reseaux, ligneReseau(q.l, r))
 	}
+	d.Groupes = groupesReseaux(d.Reseaux)
+	d.Sources = c.sourcesIpam(q, reg, d.Etat)
 	d.Hors, d.Publiques = len(donnees.HorsReseau()), len(donnees.Publiques())
+	for _, a := range donnees.Toutes() {
+		if !ipam.Privee(a.IP) {
+			d.ToutesPubliques++
+		}
+	}
 	for _, s := range donnees.ARegarder() {
 		x := signalIpam{Texte: q.T(s.Texte)}
 		if s.Lien != "" {
@@ -151,6 +180,107 @@ func (c *Console) pageIpam(q *req) {
 		}
 	}
 	c.rendre(q, "ipam", "IPAM", "ipam", d)
+}
+
+// groupesReseaux : un groupe par site (ordre : sites nommés par ordre
+// alphabétique, puis « sans site ») ; un seul groupe sans titre si tous
+// les sous-réseaux sont du même site.
+func groupesReseaux(ls []ligneReseauIpam) []groupeReseauxIpam {
+	par := map[string][]ligneReseauIpam{}
+	var sites []string
+	for _, l := range ls {
+		if _, vu := par[l.Site]; !vu {
+			sites = append(sites, l.Site)
+		}
+		par[l.Site] = append(par[l.Site], l)
+	}
+	if len(sites) <= 1 {
+		return []groupeReseauxIpam{{Lignes: ls}}
+	}
+	slices.SortFunc(sites, func(a, b string) int {
+		switch {
+		case a == b:
+			return 0
+		case a == "":
+			return 1
+		case b == "":
+			return -1
+		}
+		return strings.Compare(a, b)
+	})
+	out := make([]groupeReseauxIpam, 0, len(sites))
+	for _, s := range sites {
+		out = append(out, groupeReseauxIpam{Site: s, Lignes: par[s]})
+	}
+	return out
+}
+
+// sourcesIpam : état de chaque source (bloc « Sources »), dans la langue
+// de la page. Leazone : état lu chez les collecteurs (up, cause d'échec).
+func (c *Console) sourcesIpam(q *req, reg ipam.Reglages, e ipam.Etat) []sourceIpam {
+	off := func(nom string) sourceIpam {
+		return sourceIpam{Etiquette: q.T("pas activé"), Texte: q.T(nom)}
+	}
+	ok := func(texte, detail string) sourceIpam {
+		return sourceIpam{Classe: "ok", Etiquette: q.T("ok"), Texte: accorderTexteL(q.l, texte), Detail: detail}
+	}
+	var out []sourceIpam
+	if reg.Agents {
+		d := ""
+		if e.AvecMAC < e.Agents {
+			d = accorderTexteL(q.l, q.Tf("%d sans préfixe ni MAC : agent à mettre à jour", e.Agents-e.AvecMAC))
+		}
+		out = append(out, ok(q.Tf("Agents : %d machine(s)", e.Agents), d))
+	} else {
+		out = append(out, off("Agents"))
+	}
+	if reg.UniFi {
+		d := ""
+		if e.UniFi > 0 && e.ClientsUniFi == 0 {
+			d = q.T("aucun client : collecteur d'avant la 0.6.51 ?")
+		}
+		out = append(out, ok(q.Tf("UniFi : %d équipement(s), %d client(s)", e.UniFi, e.ClientsUniFi), d))
+	} else {
+		out = append(out, off("UniFi"))
+	}
+	if reg.Leazone {
+		s := ok(q.Tf("Leazone (DHCP) : %d étendue(s), baux : %d", e.Etendues, e.Baux), "")
+		up := c.parEtiquette(q.r.Context(), `max by (instance) (last_over_time(up{job="leazone"}[35m]))`, q.t, "instance")
+		var ko []string
+		for inst, v := range up {
+			if v < 1 {
+				ko = append(ko, inst)
+			}
+		}
+		switch {
+		case len(up) == 0:
+			s = sourceIpam{Etiquette: q.T("pas réglé"), Texte: q.T("Leazone (DHCP) : aucun serveur déclaré sur un collecteur")}
+		case len(ko) > 0:
+			slices.Sort(ko)
+			motifs := c.parEtiquette(q.r.Context(), `max by (motif) (last_over_time(mirador_releve_erreur{job="leazone", instance=`+strconv.Quote(ko[0])+`}[35m]))`, q.t, "motif")
+			s.Classe, s.Etiquette = "erreur", q.T("en échec")
+			s.Detail = ko[0] + q.T(" : ") + q.T(texteMotif(motifs))
+		}
+		out = append(out, s)
+	} else {
+		out = append(out, off("Leazone (DHCP)"))
+	}
+	if reg.Voisins {
+		d := ""
+		if n := len(reg.VoisinsExclus); n > 0 {
+			d = accorderTexteL(q.l, q.Tf("%d machine(s) exclue(s)", n))
+		}
+		out = append(out, ok(q.Tf("Voisins (ARP / NDP) : %d vu(s)", e.Voisins), d))
+	} else {
+		out = append(out, off("Voisins (ARP / NDP)"))
+	}
+	if reg.Ping {
+		out = append(out, ok(q.Tf("Scan ping : %d adresse(s) répondent", e.Ping),
+			accorderTexteL(q.l, q.Tf("%d sous-réseau(x), toutes les %d h", len(reg.PingReseaux), reg.PingHeures))))
+	} else {
+		out = append(out, off("Scan ping"))
+	}
+	return out
 }
 
 func ligneReseau(lg i18n.Langue, r ipam.Reseau) ligneReseauIpam {
@@ -233,6 +363,22 @@ type donneesIpamReseau struct {
 	Page, Pages                         int
 	Precedente, Suivante                string
 	Retour                              string // adresse de cette page (retour après une note)
+	// Toutes : liste de toutes les adresses (p=toutes), avec la colonne
+	// « Réseau » et deux filtres de plus : source et VLAN.
+	Toutes             bool
+	Source, VLAN, Type string // Type : « privees », « publiques » ou vide
+	ChoixSources       []choixIpam
+	ChoixTypes         []choixIpam
+	ChoixVLAN          []choixIpam
+}
+
+// sourcesFiltre : filtre « Vue par » de la liste de toutes les adresses.
+var sourcesFiltre = []struct {
+	Cle, Texte string
+	Bit        int
+}{
+	{"agent", "agent", ipam.SourceAgent}, {"unifi", "UniFi", ipam.SourceUniFi}, {"dhcp", "bail DHCP", ipam.SourceDHCP},
+	{"voisin", "voisin (ARP)", ipam.SourceVoisin}, {"ping", "ping", ipam.SourcePing},
 }
 
 var filtresIpam = []struct{ Cle, Texte string }{
@@ -250,7 +396,39 @@ func (c *Console) pageIpamReseau(q *req) {
 	d := donneesIpamReseau{Filtre: u.Get("f")}
 	var as []ipam.Adresse
 	var prefixe netip.Prefix
-	if p := u.Get("p"); p == "autres" || p == "publiques" {
+	var donneesToutes *ipam.Donnees
+	if u.Get("p") == "toutes" {
+		donnees, err := ipam.Charger(ctx, c.db, reg, q.t)
+		if err != nil {
+			c.retour(q, "/ipam", err, "")
+			return
+		}
+		donneesToutes = donnees
+		d.Toutes, d.Autres, d.Prefixe, d.Nom = true, true, "toutes", q.T("Toutes les adresses")
+		d.Source, d.VLAN, d.Type = u.Get("src"), u.Get("vlan"), u.Get("type")
+		for _, x := range []choixIpam{{Valeur: "privees", Nom: q.T("Privées")}, {Valeur: "publiques", Nom: q.T("Publiques")}} {
+			x.Coche = x.Valeur == d.Type
+			d.ChoixTypes = append(d.ChoixTypes, x)
+		}
+		vlans := map[int]bool{}
+		for _, r := range donnees.Reseaux("") {
+			if r.VLAN > 0 {
+				vlans[r.VLAN] = true
+			}
+		}
+		for _, v := range slices.Sorted(maps.Keys(vlans)) {
+			x := strconv.Itoa(v)
+			d.ChoixVLAN = append(d.ChoixVLAN, choixIpam{Valeur: x, Nom: q.Tf("VLAN %d", v), Coche: x == d.VLAN})
+		}
+		for _, s := range sourcesFiltre {
+			d.ChoixSources = append(d.ChoixSources, choixIpam{Valeur: s.Cle, Nom: q.T(s.Texte), Coche: s.Cle == d.Source})
+		}
+		for _, a := range donnees.Toutes() {
+			if garderToutes(a, d.Source, d.VLAN, d.Type, donnees) {
+				as = append(as, a)
+			}
+		}
+	} else if p := u.Get("p"); p == "autres" || p == "publiques" {
 		d.Autres, d.Publiques, d.Prefixe, d.Nom = true, p == "publiques", p, q.T("Adresses hors sous-réseau")
 		if d.Publiques {
 			d.Nom = q.T("Adresses publiques")
@@ -285,11 +463,25 @@ func (c *Console) pageIpamReseau(q *req) {
 		d.Cellules, d.SansPlan = plan(q.l, p, as)
 	}
 	base := url.Values{"p": {d.Prefixe}}
+	if d.Source != "" {
+		base.Set("src", d.Source)
+	}
+	if d.VLAN != "" {
+		base.Set("vlan", d.VLAN)
+	}
+	if d.Type != "" {
+		base.Set("type", d.Type)
+	}
 	for _, f := range filtresIpam {
 		if f.Cle == "libres" && (d.Autres || d.IPv6) {
 			continue
 		}
 		v := url.Values{"p": {d.Prefixe}}
+		for _, k := range []string{"src", "vlan", "type"} {
+			if x := base.Get(k); x != "" {
+				v.Set(k, x)
+			}
+		}
 		if f.Cle != "" {
 			v.Set("f", f.Cle)
 		}
@@ -328,7 +520,14 @@ func (c *Console) pageIpamReseau(q *req) {
 	d.Page = min(max(d.Page, 1), d.Pages)
 	debut := (d.Page - 1) * ipam.ParPage
 	for _, a := range gardees[debut:min(d.Total, debut+ipam.ParPage)] {
-		d.Lignes = append(d.Lignes, ligneAdresse(q.l, a, q.t))
+		l := ligneAdresse(q.l, a, q.t)
+		if donneesToutes != nil {
+			if r, ok := donneesToutes.ReseauDe(a.IP); ok {
+				l.Reseau, l.ReseauLien = r.Prefixe.String(), "/ipam/subnet?p="+url.QueryEscape(r.Prefixe.String())+"#"+l.Ancre
+			}
+			l.Publique = !ipam.Privee(a.IP)
+		}
+		d.Lignes = append(d.Lignes, l)
 	}
 	if d.Page > 1 {
 		base.Set("page", strconv.Itoa(d.Page-1))
@@ -339,6 +538,25 @@ func (c *Console) pageIpamReseau(q *req) {
 		d.Suivante = "/ipam/subnet?" + base.Encode()
 	}
 	c.rendre(q, "ipam-reseau", d.Nom, "ipam", d)
+}
+
+// garderToutes : filtres « source », « VLAN » et « type » (privées /
+// publiques) de la liste de toutes les adresses (valeurs inconnues : pas de
+// filtre).
+func garderToutes(a ipam.Adresse, source, vlan, typ string, d *ipam.Donnees) bool {
+	if (typ == "publiques" && ipam.Privee(a.IP)) || (typ == "privees" && !ipam.Privee(a.IP)) {
+		return false
+	}
+	for _, s := range sourcesFiltre {
+		if s.Cle == source && a.Sources&s.Bit == 0 {
+			return false
+		}
+	}
+	if v, err := strconv.Atoi(vlan); err == nil && v > 0 {
+		r, ok := d.ReseauDe(a.IP)
+		return ok && r.VLAN == v
+	}
+	return true
 }
 
 // plan : une case par adresse d'un sous-réseau IPv4 de /22 à /30 (1 024

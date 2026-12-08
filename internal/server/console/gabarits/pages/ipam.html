@@ -7,38 +7,43 @@
 {{if $d.Sites}}<label>{{t "Site"}} <select name="site" data-envoyer><option value="">{{t "Tous les sites"}}</option>{{range $d.Sites}}<option{{if egal . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 <label>{{t "Chercher"}} <input type="search" name="q" value="{{$d.Q}}" maxlength="100" placeholder="{{t "IP, MAC, nom, note…"}}"></label><button class="secondaire">{{t "Chercher"}}</button>{{if or $d.Q $d.Site}} <a class="bouton secondaire" href="/ipam">{{t "Effacer"}}</a>{{end}}</form>
 {{if $d.Cherche}}<section class="carte"><h2>{{t "Résultats"}} <small>{{len $d.Resultats}}</small></h2>
-{{if $d.Resultats}}{{template "ipam-adresses" (dict "Lignes" $d.Resultats "Admin" false "CSRF" "" "Retour" "")}}{{else}}<p class="vide">{{tf "Aucune adresse ne correspond à « %s »." $d.Q}}</p>{{end}}</section>{{end}}
-{{with $d.Resume}}<div class="kpis">
+{{if $d.Resultats}}{{template "ipam-adresses" (dict "Lignes" $d.Resultats "Admin" false "CSRF" "" "Retour" "" "AvecReseau" false)}}{{else}}<p class="vide">{{tf "Aucune adresse ne correspond à « %s »." $d.Q}}</p>{{end}}</section>{{end}}
+{{with $d.Resume}}<div class="kpis kpis-serres">
 <div class="kpi"><div class="kpi-tete">{{t "Sous-réseaux"}}</div><div class="kpi-valeur">{{.Reseaux}}</div><div class="kpi-bas">{{.ReseauxIPv4}} IPv4 · {{.ReseauxIPv6}} IPv6{{if .Pleins}} · {{if gt .Pleins 1}}{{tf "%d presque pleins" .Pleins}}{{else}}{{tf "%d presque plein" .Pleins}}{{end}}{{end}}</div></div>
-<div class="kpi"><div class="kpi-tete">{{tf "Adresses vues (%d j)" $d.Reglages.LibreJours}}</div><div class="kpi-valeur">{{.Vues}}</div><div class="kpi-bas">{{tf "%d vues aujourd'hui" .VuesAujourdhui}}</div></div>
-<div class="kpi"><div class="kpi-tete">{{t "Appareils inconnus"}}</div><div class="kpi-valeur">{{.Inconnues}}</div><div class="kpi-bas">{{t "ni machine du parc, ni nom"}}</div></div>
-<div class="kpi"><div class="kpi-tete">{{t "Conflits"}}</div><div class="kpi-valeur">{{.Conflits}}</div><div class="kpi-bas">{{t "même adresse, plusieurs MAC"}}</div></div>
+<a class="kpi" href="/ipam/subnet?p=toutes"><div class="kpi-tete">{{tf "Adresses vues (%d j)" $d.Reglages.LibreJours}}</div><div class="kpi-valeur">{{.Vues}}</div><div class="kpi-bas">{{tf "%d vues aujourd'hui" .VuesAujourdhui}} · {{t "toutes les voir ›"}}</div></a>
+<a class="kpi" href="/ipam/subnet?p=toutes&amp;f=inconnues"><div class="kpi-tete">{{t "Appareils inconnus"}}</div><div class="kpi-valeur{{if .Inconnues}} attention{{end}}">{{.Inconnues}}</div><div class="kpi-bas">{{t "ni machine du parc, ni nom"}} · {{t "voir ›"}}</div></a>
+<a class="kpi" href="/ipam/subnet?p=toutes&amp;type=publiques"><div class="kpi-tete">{{t "Adresses publiques"}}</div><div class="kpi-valeur">{{$d.ToutesPubliques}}</div><div class="kpi-bas">{{t "VPS, hébergeurs, accès internet"}} · {{t "voir ›"}}</div></a>
+<a class="kpi" href="/ipam/subnet?p=toutes&amp;f=conflits"><div class="kpi-tete">{{t "Conflits"}}</div><div class="kpi-valeur{{if .Conflits}} erreur{{end}}">{{.Conflits}}</div><div class="kpi-bas">{{t "même adresse, plusieurs MAC"}} · {{t "voir ›"}}</div></a>
 </div>{{end}}
-<section class="carte"><div class="entete-carte"><h2>{{t "Sous-réseaux"}}</h2></div>
-{{if $d.Reseaux}}<div class="defile"><table class="ipam-reseaux"><thead><tr><th>{{t "Réseau"}}</th><th>{{t "Nom"}}</th><th>{{t "Site"}}</th><th>{{t "Occupation"}}</th><th>{{t "Utilisées"}}</th><th>{{t "Premières libres"}}</th></tr></thead><tbody>
-{{range $d.Reseaux}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .VLAN}} <span class="pastille">{{tf "VLAN %d" .VLAN}}</span>{{end}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td><td>{{if .Site}}{{.Site}}{{else}}<span class="doux">—</span>{{end}}</td>
-<td>{{if .IPv6}}<small class="doux">{{t "IPv6 : adresses vues seulement"}}</small>{{else}}<span class="ipam-occ"><span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span><small>{{.Pct}} %</small></span>{{end}}</td>
-<td class="doux sans-coupure">{{.Utilisees}}</td><td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
-</tbody></table></div>
+<section class="carte"><div class="entete-carte"><h2>{{t "Sous-réseaux"}}</h2><a class="bouton secondaire petit" href="/ipam/subnet?p=toutes">{{t "Toutes les adresses"}}</a></div>
+{{if $d.Reseaux}}{{range $d.Groupes}}{{if .Site}}<h3 class="ipam-site">{{tf "Site %s" .Site}}</h3>{{else if gt (len $d.Groupes) 1}}<h3 class="ipam-site">{{t "Sans site"}}</h3>{{end}}
+<div class="defile"><table class="ipam-reseaux"><thead><tr><th>{{t "Réseau"}}</th><th>{{t "Nom"}}</th><th>VLAN</th><th>{{t "Occupation"}}</th><th>{{t "Utilisées"}}</th><th>{{t "Inconnus"}}</th><th>{{t "Plage DHCP"}}</th><th>{{t "Premières libres"}}</th></tr></thead><tbody>
+{{range .Lignes}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td>
+<td data-valeur="{{.VLAN}}">{{if .VLAN}}{{.VLAN}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td data-valeur="{{.Pct}}">{{if .IPv6}}<small class="doux">{{t "IPv6 : adresses vues seulement"}}</small>{{else}}<span class="ipam-occ"><span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span><small>{{.Pct}} %</small></span>{{end}}</td>
+<td class="doux sans-coupure">{{.Utilisees}}</td>
+<td data-valeur="{{.Inconnues}}">{{if .Inconnues}}<a href="{{.Lien}}&amp;f=inconnues"><span class="pastille attention">{{.Inconnues}}</span></a>{{else}}<span class="doux">0</span>{{end}}</td>
+<td><small class="sans-coupure">{{if .DHCP}}{{.DHCP}}{{else}}<span class="doux">—</span>{{end}}</small></td>
+<td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
+</tbody></table></div>{{end}}
 {{else}}<p class="vide">{{t "Aucun sous-réseau pour l'instant. Ils apparaissent quand les agents envoient le préfixe de leurs adresses (agent à jour, IPAM activé) : premier relevé dans les 5 minutes."}}</p>{{end}}
-{{if $d.Publiques}}<p><a href="/ipam/subnet?p=publiques">{{tf "%d adresse(s) publique(s)" $d.Publiques}}</a> <small class="doux">{{t "(VPS et machines chez un hébergeur : pas un sous-réseau du parc)"}}</small></p>{{end}}
+{{if $d.Publiques}}<p><a href="/ipam/subnet?p=toutes&amp;type=publiques">{{tf "%d adresse(s) publique(s)" $d.Publiques}}</a> <small class="doux">{{t "(VPS et machines chez un hébergeur : pas un sous-réseau du parc)"}}</small></p>{{end}}
 {{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{tf "%d adresse(s) privée(s) dans aucun sous-réseau connu" $d.Hors}}</a> <small class="doux">{{t "(appareils d'un réseau sans agent, agents pas encore à jour)"}}</small></p>{{end}}
 <p class="aide"><small class="aide">{{tf "Nom : l'interface d'une machine du réseau ; une note sur le sous-réseau le remplace. Une adresse est « libre » si elle n'a pas été vue depuis %d jours. Un réseau public n'est montré que s'il contient une machine du réseau local ou deux machines du parc (pas le réseau de l'hébergeur d'un VPS)." $d.Reglages.LibreJours}}</small></p></section>
 <div class="grille ipam-bas">
 <section class="carte"><h2>{{t "À regarder"}}</h2>
 {{if $d.Signaux}}<ul class="ipam-signaux">{{range $d.Signaux}}<li><span class="pastille {{.Classe}}">{{t .Etiquette}}</span> {{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{else}}{{.Texte}}{{end}}</li>{{end}}</ul>
 {{else}}<p class="vide">{{t "Rien à signaler : pas de conflit, pas de sous-réseau presque plein, pas d'appareil qui a changé d'adresse cette semaine."}}</p>{{end}}</section>
-<section class="carte"><h2>{{t "Sources"}} <small class="doux">{{if $d.EtatDepuis}}{{tf "dernier relevé %s" $d.EtatDepuis}}{{else}}{{t "pas encore de relevé"}}{{end}}</small></h2><ul class="ipam-signaux">
-<li>{{if $d.Reglages.Agents}}<span class="pastille ok">{{t "ok"}}</span> {{tf "Agents : %d machine(s)" $d.Etat.Agents}}{{if lt $d.Etat.AvecMAC $d.Etat.Agents}}{{tf ", dont %d avec préfixe et MAC" $d.Etat.AvecMAC}} <small class="doux">{{t "(les autres : agent à mettre à jour)"}}</small>{{end}}{{else}}<span class="pastille">{{t "pas activé"}}</span> {{t "Agents"}}{{end}}</li>
-<li>{{if $d.Reglages.UniFi}}<span class="pastille ok">{{t "ok"}}</span> {{tf "UniFi : %d appareil(s) (bornes, switchs, passerelles)" $d.Etat.UniFi}}{{else}}<span class="pastille">{{t "pas activé"}}</span> UniFi{{end}}</li>
+<section class="carte"><div class="entete-carte"><h2>{{t "Sources"}} <small class="doux">{{if $d.EtatDepuis}}{{tf "dernier relevé %s" $d.EtatDepuis}}{{else}}{{t "pas encore de relevé"}}{{end}}</small></h2>{{if .Admin}}<a class="bouton secondaire petit" href="/settings/ipam">{{t "Régler"}}</a>{{end}}</div><ul class="ipam-signaux">
+{{range $d.Sources}}<li><span class="pastille {{.Classe}}">{{.Etiquette}}</span> {{.Texte}}{{if .Detail}} <small class="doux">{{.Detail}}</small>{{end}}</li>{{end}}
 {{if $d.Etat.Erreur}}<li><span class="pastille erreur">{{t "erreur"}}</span> {{t $d.Etat.Erreur}}</li>{{end}}
 {{if $d.Etat.Plafond}}<li><span class="pastille attention">{{t "plafond"}}</span> {{tf "limite d'adresses atteinte (%d) : les nouvelles ne sont plus ajoutées. Elle grandit avec le nombre de machines." $d.Etat.Adresses}}</li>{{end}}
 </ul></section>
 </div>
 {{end}}
 {{end}}
-{{define "ipam-adresses"}}<div class="defile"><table class="ipam-adresses"><thead><tr><th>{{t "Adresse"}}</th><th>{{t "Nom"}}</th><th>MAC</th><th>{{t "Machine"}}</th><th>{{t "Vue par"}}</th><th>{{t "Dernière vue"}}</th><th>{{t "Note"}}</th></tr></thead><tbody>
-{{$admin := .Admin}}{{$csrf := .CSRF}}{{$retour := .Retour}}{{range .Lignes}}<tr id="{{.Ancre}}"{{if .Libre}} class="ipam-libre"{{end}}><td><code class="sans-coupure">{{.IP}}</code></td>
+{{define "ipam-adresses"}}{{$avecReseau := .AvecReseau}}<div class="defile"><table class="ipam-adresses"><thead><tr><th>{{t "Adresse"}}</th>{{if $avecReseau}}<th>{{t "Réseau"}}</th>{{end}}<th>{{t "Nom"}}</th><th>MAC</th><th>{{t "Machine"}}</th><th>{{t "Vue par"}}</th><th>{{t "Dernière vue"}}</th><th>{{t "Note"}}</th></tr></thead><tbody>
+{{$admin := .Admin}}{{$csrf := .CSRF}}{{$retour := .Retour}}{{range .Lignes}}<tr id="{{.Ancre}}"{{if .Libre}} class="ipam-libre"{{end}}><td><code class="sans-coupure">{{.IP}}</code></td>{{if $avecReseau}}<td>{{if .Reseau}}<a href="{{.ReseauLien}}"><small><code class="sans-coupure">{{.Reseau}}</code></small></a>{{if .Publique}} <span class="pastille">{{t "IP publique"}}</span>{{end}}{{else if .Publique}}<span class="pastille">{{t "IP publique"}}</span>{{else}}<small class="doux">{{t "hors sous-réseau"}}</small>{{end}}</td>{{end}}
 <td>{{if .Conflit}}<span class="pastille erreur">{{t "conflit"}}</span> {{end}}{{if .Inconnue}}<span class="pastille attention">{{t "inconnu"}}</span> {{end}}{{.Nom}}</td>
 <td>{{if .MAC}}<small><code class="sans-coupure">{{.MAC}}</code></small>{{else}}<span class="doux">—</span>{{end}}</td>
 <td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{if .Iface}} <small class="doux">{{.Iface}}</small>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>

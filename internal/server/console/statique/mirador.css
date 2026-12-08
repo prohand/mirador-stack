@@ -3019,6 +3019,12 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 
 /* --- Adresses IP (IPAM, SPEC § 158) ------------------------------------------------ */
 .ipam-filtres { flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: end; }
+.ipam-site { margin: 18px 0 6px; font-size: 14px; color: var(--doux); }
+.ipam-site:first-of-type { margin-top: 4px; }
+/* Page IPAM : 5 cartes sur une ligne dès 1 000 px de contenu. */
+.kpis.kpis-serres { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.kpi-valeur.attention { color: #B45309; }
+.kpi-valeur.erreur { color: var(--erreur, #E5484D); }
 .ipam-fil { margin: 0 0 4px; font-size: 13px; color: var(--pale); }
 .ipam-occ { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .ipam-occ .jauge { flex: 1; margin: 0; height: 6px; }

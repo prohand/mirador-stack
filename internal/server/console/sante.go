@@ -652,7 +652,33 @@ func (c *Console) carteCollecteurSante(ctx context.Context, m flotte.InfoMachine
 	if l.Probleme() {
 		l.Alerte = v.UniFi.Texte
 	}
+	// Chiffres (retour du 08/12 : ligne sans chiffres) : équipements UniFi
+	// et clients connectés, au dernier relevé (5 min).
+	if snmp.UniFi != nil && l.Etat != "eteint" {
+		ui := `instance=` + strconv.Quote(snmp.UniFi.Machine)
+		nb := func(serie string) string {
+			n, _ := c.une(ctx, `count(last_over_time(`+serie+`{job="unifi", `+ui+`}[10m]))`, t)
+			return strconv.FormatFloat(n, 'f', 0, 64)
+		}
+		l.Chiffres = append(l.Chiffres, chiffreSante{nb("unpoller_device_info"), "équipements"}, chiffreSante{nb("unpoller_client_uptime_seconds"), "clients"})
+	}
 	lan(l)
+
+	// Leazone (SPEC § 163) : étendues et baux DHCP lus.
+	if v.Leazone.Regle != nil {
+		l = ligneSante{Etat: etatDeClasse(v.Leazone.Etat.Classe), Icone: "reseau", Nom: "Leazone (DHCP)", Lien: page + "#leazone", LienTexte: "Voir",
+			Sous: strings.Trim(strings.TrimSpace(v.Leazone.Etat.Texte+" · "+v.Leazone.Etat.Detail), " ·")}
+		if l.Probleme() {
+			l.Alerte = v.Leazone.Etat.Texte
+		}
+		li := `instance=` + strconv.Quote(v.Leazone.Regle.Machine)
+		nb := func(serie string) string {
+			n, _ := c.une(ctx, `count(last_over_time(`+serie+`{`+li+`}[35m]))`, t)
+			return strconv.FormatFloat(n, 'f', 0, 64)
+		}
+		l.Chiffres = append(l.Chiffres, chiffreSante{nb("mirador_dhcp_etendue_info"), "étendues"}, chiffreSante{nb("mirador_dhcp_bail_info"), "baux"})
+		lan(l)
+	}
 
 	lan(ligneSondes(sondes, lues, m.Nom, "Sondes du LAN", "faites depuis le collecteur"))
 	return k

@@ -123,6 +123,7 @@
 {{if not $lz.Capable}}<p class="message attention">{{t "Ce collecteur ne connaît pas encore Leazone : le mettre à jour d'abord (bloc « Mise à jour »)."}}</p>{{end}}
 {{with $lz.Regle}}<div class="collecte-lignes"><div class="l"><span class="e"><b>{{.Machine}}</b> · <code>{{.Adresse}}</code>{{if $lz.Intervalle}} <small class="doux">{{tf "toutes les %s" $lz.Intervalle}}</small>{{end}}</span>
 {{if $.Admin}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="leazone_retirer"><button class="collecte-x" data-code data-confirmer="{{t "Arrêter le relevé Leazone ?"}}" title="{{t "Arrêter"}}" aria-label="{{t "Arrêter le relevé Leazone"}}">✕</button></form>{{end}}</div></div>
+{{if $lz.Etat.Detail}}<p class="aide"><small class="aide"><strong>{{t "Cause :"}}</strong> {{t $lz.Etat.Detail}}</small></p>{{end}}
 {{if $lz.EmpreinteCourte}}<p class="aide"><small class="aide">{{t "Certificat épinglé (SHA-256"}} <code>{{$lz.EmpreinteCourte}}</code>{{t ") : seul ce certificat est accepté."}}</small></p>{{end}}
 {{else}}<p class="vide">{{t "Aucun serveur Leazone relevé."}}</p>{{end}}
 {{if and .Admin .D.Equipements $lz.Capable}}<details class="collecte-form"{{if egal $v.Ajout "leazone"}} open{{end}}><summary>{{if $lz.Regle}}{{t "Modifier"}}{{else}}{{t "+ Relever un serveur Leazone"}}{{end}}</summary>
@@ -130,7 +131,7 @@
 <div class="ligne">
 <label>{{t "Équipement"}} <select name="machine">{{range .D.Equipements}}<option{{if or (and $lz.Regle (egal $lz.Regle.Machine .Nom)) (and (not $lz.Regle) (egal $v.Pour .Nom))}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
 <label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"https://192.168.1.53"}}" value="{{if $lz.Regle}}{{$lz.Regle.Adresse}}{{end}}"></label>
-<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="5m" value="{{$lz.Intervalle}}"></label>
+<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="5m" value="{{$lz.IntervalleSaisie}}"></label>
 </div><div class="ligne">
 <label>{{t "Jeton d'API Leazone"}} <input name="jeton" type="password" size="30" autocomplete="new-password" spellcheck="false" placeholder="{{if $lz.Regle}}{{t "vide = garder"}}{{else}}{{"lz_…"}}{{end}}"></label>
 <label>{{t "Empreinte SHA-256 du certificat (si fait maison)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $lz.Regle}}{{$lz.Regle.Empreinte}}{{end}}"></label>

@@ -10505,3 +10505,51 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
   service), ou avec `systemctl edit` :
   `[Service]` / `RestrictAddressFamilies=AF_NETLINK` (s'ajoute à la liste).
 
+### Retours du 08/12 après la 0.6.50 (proposé en 0.6.51)
+
+- **Appareils inconnus pas nommés par UniFi** : l'IPAM ne lisait que les
+  équipements UniFi (bornes, switchs, passerelles), et le collecteur
+  n'envoyait pas l'IP des clients. Le collecteur envoie maintenant
+  `mirador_unifi_client_info{name, mac, ip, site_name}` = 1 (un client
+  connecté qui a une adresse, 1 000 au plus ; nom vide s'il n'en a pas) ;
+  l'IPAM le lit avec la source « UniFi ». Coût : une série par client.
+  Il faut mettre à jour le collecteur.
+- **Page Santé** : la ligne « Contrôleur UniFi » montre le nombre
+  d'équipements et de clients ; nouvelle ligne « Leazone (DHCP) »
+  (étendues et baux lus).
+- **Raison d'un échec Leazone** : le collecteur envoie
+  `mirador_releve_erreur{motif}` (valeur : heure de l'échec) avec un motif
+  d'une liste fermée (injoignable, refuse, dns, hors_lan,
+  certificat_nom, certificat, empreinte, jeton, droits, http, reponse,
+  secret, autre) ; jamais le texte de l'erreur ni le jeton. La carte
+  affiche « Cause : … » en clair (cas du 08/12 : mauvais DNS → délai
+  dépassé → « injoignable »).
+- **Colonne « Envoi direct »** d'un équipement qui a son propre agent
+  mirador (VM du contrôleur UniFi, serveur DHCP) : « agent » au lieu de
+  « reçu » (ce sont les envois de l'agent, rien en double).
+- **Page IPAM améliorée** (demande « améliorer la page de l'IPAM ») :
+  - cartes cliquables : « Adresses vues », « Appareils inconnus » et
+    « Conflits » ouvrent la liste de toutes les adresses, déjà filtrée ;
+  - bloc « Sources » complet : agents, UniFi (équipements et clients),
+    Leazone (étendues, baux, cause d'échec), voisins, scan ping, avec les
+    chiffres ; « pas activé » / « pas réglé » sinon ;
+  - tableau des sous-réseaux : colonnes VLAN, Plage DHCP et Inconnus (lien
+    vers les inconnus du sous-réseau) ; regroupé par site quand il y en a
+    plusieurs (« sans site » à la fin) ;
+  - nouvelle vue `/ipam/subnet?p=toutes` : toutes les adresses gardées,
+    tous sous-réseaux confondus, colonne « Réseau », filtres état
+    (inconnues, conflits, pas vues), source et VLAN, avec pagination.
+  - Coût : rien de plus en collecte ; la vue « toutes » relit les données
+    déjà chargées pour la page (pas de requête SQL en plus par ligne). Le
+    bloc Sources ajoute une requête VictoriaMetrics (Leazone).
+  - **IP publiques faciles à trouver** (retour « on ne trouve pas
+    facilement les IP publiques ») : 5e carte « Adresses publiques »
+    (toutes, même dans un sous-réseau suivi), filtre « Type » (privées /
+    publiques) dans la liste de toutes les adresses, étiquette « IP
+    publique » dans la colonne Réseau (« hors sous-réseau » pour une
+    adresse privée sans sous-réseau). Privée = RFC 1918, ULA, CGNAT ; le
+    reste est public. L'ancienne page `p=publiques` reste valable.
+  - Menaces : rien de nouveau ; mêmes droits (lecture pour tous les
+    comptes, notes pour les administrateurs) ; filtres lus dans une liste
+    fermée (source, type) ou comme nombre (VLAN).
+

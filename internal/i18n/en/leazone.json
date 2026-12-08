@@ -25,5 +25,19 @@
   "ipam_ping : %q n'est pas un réseau IPv4 (ex. 192.168.1.0/24)": "ipam_ping: %q is not an IPv4 network (e.g. 192.168.1.0/24)",
   "ipam_ping : %s : %d adresses au plus en tout": "ipam_ping: %s: %d addresses at most in total",
   "ipam_ping : %d adresses au plus en tout": "ipam_ping: %d addresses at most in total",
-  "ipam_ping : %s : boucle locale, lien local ou multidiffusion refusés": "ipam_ping: %s: loopback, link-local or multicast refused"
+  "ipam_ping : %s : boucle locale, lien local ou multidiffusion refusés": "ipam_ping: %s: loopback, link-local or multicast refused",
+  "Cause :": "Cause:",
+  "injoignable : pas de réponse (pare-feu, mauvaise adresse IP ou mauvais DNS)": "unreachable: no answer (firewall, wrong IP address or wrong DNS)",
+  "connexion refusée : rien n'écoute sur ce port": "connection refused: nothing listens on this port",
+  "nom inconnu du DNS (vu depuis le collecteur)": "name unknown to DNS (seen from the collector)",
+  "le nom mène à une adresse hors du LAN : refusé": "the name leads to an address outside the LAN: refused",
+  "certificat fait pour un autre nom : mettre dans l'adresse le nom du certificat": "certificate made for another name: put the certificate's name in the address",
+  "certificat non reconnu : s'il est fait maison, indiquer son empreinte": "certificate not trusted: if self-made, give its fingerprint",
+  "certificat différent de l'empreinte épinglée (renouvelé ?)": "certificate differs from the pinned fingerprint (renewed?)",
+  "jeton refusé : révoqué, expiré, ou second facteur exigé pour son compte": "token refused: revoked, expired, or second factor required for its account",
+  "droits insuffisants : compte « readonly » au moins": "insufficient rights: “readonly” account at least",
+  "réponse HTTP inattendue (voir le journal du collecteur)": "unexpected HTTP response (see the collector's log)",
+  "réponse illisible ou trop grande": "unreadable or too large response",
+  "jeton non déchiffré : l'enregistrer à nouveau": "token not decrypted: save it again",
+  "voir le journal du collecteur (journalctl -u mirador-collector)": "see the collector's log (journalctl -u mirador-collector)"
 }

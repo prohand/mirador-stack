@@ -571,6 +571,9 @@ func TestDemoInterface(t *testing.T) {
 		ip := fmt.Sprintf("192.168.1.%d", []int{2, 5, 1, 53, 30, 40, 21, 60}[i])
 		ajout(inst, "mirador_adresse_info", "interface", "eth0", "adresse", ip, "principale", "1", "prefixe", "24", "mac", fmt.Sprintf("bc:24:11:00:00:%02x", i+1))
 	}
+	// IP publiques (retour du 08/12) : vps-web chez son hébergeur (IPv4 et IPv6).
+	ajout("vps-web", "mirador_adresse_info", "interface", "ens3", "adresse", "203.0.113.45", "principale", "1", "prefixe", "24", "mac", "fa:16:3e:00:00:45")
+	ajout("vps-web", "mirador_adresse_info", "interface", "ens3", "adresse", "2001:db8:45::1", "principale", "1", "prefixe", "64", "mac", "fa:16:3e:00:00:45")
 	// IPAM étape 2 (SPEC § 163) : voisins ARP, étendues et baux Leazone, ping.
 	for _, v := range [][2]string{{"192.168.1.77", "3c:22:fb:00:00:77"}, {"192.168.1.2", "bc:24:11:00:00:01"}, {"172.17.0.2", "02:42:ac:11:00:02"}} {
 		itf := "vmbr0"
