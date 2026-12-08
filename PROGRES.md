@@ -2517,6 +2517,10 @@ sommaire de la page).
   services agent et collecteur (voisins IPv6) : à relancer le script
   d'installation pour en profiter sur les machines existantes.
 
+- **0.6.51** (proposée) : retours du 08/12 sur la 0.6.50 (SPEC § 163) :
+  clients UniFi lus par l'IPAM (nom des appareils), chiffres UniFi et
+  ligne Leazone sur la page Santé.
+
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).

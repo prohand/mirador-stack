@@ -10505,3 +10505,16 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
   service), ou avec `systemctl edit` :
   `[Service]` / `RestrictAddressFamilies=AF_NETLINK` (s'ajoute à la liste).
 
+### Retours du 08/12 après la 0.6.50 (proposé en 0.6.51)
+
+- **Appareils inconnus pas nommés par UniFi** : l'IPAM ne lisait que les
+  équipements UniFi (bornes, switchs, passerelles), et le collecteur
+  n'envoyait pas l'IP des clients. Le collecteur envoie maintenant
+  `mirador_unifi_client_info{name, mac, ip, site_name}` = 1 (un client
+  connecté qui a une adresse, 1 000 au plus ; nom vide s'il n'en a pas) ;
+  l'IPAM le lit avec la source « UniFi ». Coût : une série par client.
+  Il faut mettre à jour le collecteur.
+- **Page Santé** : la ligne « Contrôleur UniFi » montre le nombre
+  d'équipements et de clients ; nouvelle ligne « Leazone (DHCP) »
+  (étendues et baux lus).
+
