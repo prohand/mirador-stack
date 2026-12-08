@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -53,6 +54,20 @@ func (c *Console) dernieresAlertes(ctx context.Context, f alertes.Filtre, toutVo
 			l.PriseEnCharge = a.AcquitteePar
 		}
 		v.Lignes = append(v.Lignes, l)
+	}
+	return v
+}
+
+// enLangue : durées du bloc dans une langue (SPEC § 159 : « 3 j » →
+// « 3 d »), à appeler par les pages qui montrent le bloc. Le libellé et le
+// résumé de chaque alerte se traduisent dans le gabarit
+// ({{t (nomAlerte .Regle)}}, {{t .Resume}}).
+func (v *blocDernieresAlertes) enLangue(l i18n.Langue) *blocDernieresAlertes {
+	if v == nil || l != i18n.EN {
+		return v
+	}
+	for i := range v.Lignes {
+		v.Lignes[i].Duree = i18n.Valeur(l, v.Lignes[i].Duree)
 	}
 	return v
 }

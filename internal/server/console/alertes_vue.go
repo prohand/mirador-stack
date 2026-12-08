@@ -16,6 +16,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/notif"
 )
@@ -94,8 +95,9 @@ func (c *Console) sitesMachines(ctx context.Context) map[string]string {
 	return out
 }
 
-// enCoursVue : alertes en cours groupées, avec leurs mini-courbes.
-func (c *Console) enCoursVue(ctx context.Context, vue string, t time.Time) donneesEnCours {
+// enCoursVue : alertes en cours groupées, avec leurs mini-courbes (titres
+// des groupes et résumés dans la langue l).
+func (c *Console) enCoursVue(ctx context.Context, l i18n.Langue, vue string, t time.Time) donneesEnCours {
 	d := donneesEnCours{Vue: vueAlertesValide(vue)}
 	d.Retour = "/alerts?vue=" + url.QueryEscape(d.Vue)
 	rs, attente := separerAttente(c.alertesEnCours(""))
@@ -143,6 +145,9 @@ func (c *Console) enCoursVue(ctx context.Context, vue string, t time.Time) donne
 		cle, titre, lien := cleGroupeAlerte(r, d.Vue, sites)
 		i, ok := index[cle]
 		if !ok {
+			if cle != r.Machine { // titre écrit par mirador (site, règle), pas un nom de machine
+				titre = titreGroupeL(l, titre, cle)
+			}
 			i = len(d.Groupes)
 			index[cle] = i
 			d.Groupes = append(d.Groupes, groupeAlertes{Titre: titre, Lien: lien, Cle: cle, Ouvert: !d.Grand})
@@ -154,13 +159,13 @@ func (c *Console) enCoursVue(ctx context.Context, vue string, t time.Time) donne
 		v := vueAlerte{resumeAlerte: r}
 		if !d.Grand && n < maxCourbes && c.lecteur != nil {
 			n++
-			v.Courbe = c.courbeAlerte(ctx, exprs[r.Regle], etiquettes[r.ID], r.Gravite, t, 6*time.Hour, 120, 28)
+			v.Courbe = c.courbeAlerteL(ctx, l, exprs[r.Regle], etiquettes[r.ID], r.Gravite, t, 6*time.Hour, 120, 28)
 		}
 		g.Alertes = append(g.Alertes, v)
 	}
 	if d.Grand {
 		for i := range d.Groupes {
-			d.Groupes[i].Resume = resumeGroupe(d.Groupes[i].Alertes, d.Vue, sites)
+			d.Groupes[i].Resume = resumeGroupeL(l, d.Groupes[i].Alertes, d.Vue, sites)
 		}
 		if len(d.Groupes) > 0 {
 			d.Groupes[0].Ouvert = true
@@ -169,9 +174,26 @@ func (c *Console) enCoursVue(ctx context.Context, vue string, t time.Time) donne
 	return d
 }
 
+// titreGroupeL : titre d'un groupe (« sans site », « Site Paris », libellé
+// d'une règle) dans une langue.
+func titreGroupeL(l i18n.Langue, titre, cle string) string {
+	if l != i18n.EN {
+		return titre
+	}
+	if s, ok := strings.CutPrefix(cle, "s:"); ok && s != "" {
+		return i18n.Tf(l, "Site %s", s)
+	}
+	return i18n.Message(l, titre)
+}
+
 // resumeGroupe : « 271 machines · Paris 88, Lyon 71, + 12 sites » (vue par
 // règle), « 48 machines » (vue par site).
 func resumeGroupe(as []vueAlerte, vue string, sites map[string]string) string {
+	return resumeGroupeL(i18n.FR, as, vue, sites)
+}
+
+// resumeGroupeL : resumeGroupe dans une langue.
+func resumeGroupeL(lg i18n.Langue, as []vueAlerte, vue string, sites map[string]string) string {
 	machines := map[string]bool{}
 	parSite := map[string]int{}
 	for _, a := range as {
@@ -185,13 +207,13 @@ func resumeGroupe(as []vueAlerte, vue string, sites map[string]string) string {
 	if len(machines) < 2 {
 		return ""
 	}
-	r := nbMachines(len(machines))
+	r := i18n.Valeur(lg, nbMachines(len(machines)))
 	if vue == "regle" && len(parSite) > 0 {
 		cs := trierComptes(parSite)
 		var l []string
 		for i, x := range cs {
 			if i == 2 {
-				l = append(l, "+ "+strconv.Itoa(len(cs)-2)+" "+accorder(len(cs)-2, "site(s)"))
+				l = append(l, accorderTexteL(lg, i18n.Tf(lg, "+ %d site(s)", len(cs)-2)))
 				break
 			}
 			l = append(l, x.Nom+" "+strconv.Itoa(x.N))
@@ -290,11 +312,16 @@ func compatible(serie, alerte labels.Labels) int {
 // courbeAlerte : valeur suivie sur la durée (90 points environ) et seuil,
 // en SVG de la taille donnée.
 func (c *Console) courbeAlerte(ctx context.Context, expr string, alerte labels.Labels, gravite string, t time.Time, duree time.Duration, largeur, hauteur float64) template.HTML {
+	return c.courbeAlerteL(ctx, i18n.FR, expr, alerte, gravite, t, duree, largeur, hauteur)
+}
+
+// courbeAlerteL : courbeAlerte dans une langue (texte pour les lecteurs d'écran).
+func (c *Console) courbeAlerteL(ctx context.Context, l i18n.Langue, expr string, alerte labels.Labels, gravite string, t time.Time, duree time.Duration, largeur, hauteur float64) template.HTML {
 	ts, vs, seuil, aSeuil, ok := c.serieAlerte(ctx, expr, alerte, t, duree, 90)
 	if !ok {
 		return ""
 	}
-	return svgCourbe(ts, vs, t.Add(-duree), t, seuil, aSeuil, gravite, largeur, hauteur)
+	return svgCourbeL(l, ts, vs, t.Add(-duree), t, seuil, aSeuil, gravite, largeur, hauteur)
 }
 
 // courbeAlerteJSON : mêmes données pour la grande courbe de la page d'une
@@ -395,12 +422,23 @@ func (c *Console) serieAlerte(ctx context.Context, expr string, alerte labels.La
 // svgCourbe : courbe de la valeur, seuil en pointillé. Que des nombres et
 // des couleurs fixes dans le SVG.
 func svgCourbe(ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64) template.HTML {
-	return svgCourbeEchelle(ts, vs, debut, fin, seuil, aSeuil, gravite, l, h, false)
+	return svgCourbeL(i18n.FR, ts, vs, debut, fin, seuil, aSeuil, gravite, l, h)
+}
+
+// svgCourbeL : svgCourbe dans une langue.
+func svgCourbeL(lg i18n.Langue, ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64) template.HTML {
+	return svgCourbeEchelleL(lg, ts, vs, debut, fin, seuil, aSeuil, gravite, l, h, false)
 }
 
 // svgCourbeEchelle : idem ; depuisZero : l'échelle part de 0 (temps de
 // réponse des sondes, SPEC § 48).
 func svgCourbeEchelle(ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64, depuisZero bool) template.HTML {
+	return svgCourbeEchelleL(i18n.FR, ts, vs, debut, fin, seuil, aSeuil, gravite, l, h, depuisZero)
+}
+
+// svgCourbeEchelleL : svgCourbeEchelle dans une langue (texte pour les
+// lecteurs d'écran).
+func svgCourbeEchelleL(lg i18n.Langue, ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64, depuisZero bool) template.HTML {
 	const marge = 2.0
 	mn, mx := math.Inf(1), math.Inf(-1)
 	if depuisZero {
@@ -434,7 +472,7 @@ func svgCourbeEchelle(ts []int64, vs []float64, debut, fin time.Time, seuil floa
 		couleur = "var(--info)"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg class="courbe-alerte" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f" preserveAspectRatio="none" role="img" aria-label="Valeur suivie et seuil">`, l, h, l, h)
+	fmt.Fprintf(&b, `<svg class="courbe-alerte" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f" preserveAspectRatio="none" role="img" aria-label="%s">`, l, h, l, h, i18n.T(lg, "Valeur suivie et seuil"))
 	if aSeuil && !math.IsNaN(seuil) && !math.IsInf(seuil, 0) {
 		fmt.Fprintf(&b, `<line x1="0" y1="%.1f" x2="%.0f" y2="%.1f" class="seuil"/>`, y(seuil), l, y(seuil))
 	}
@@ -444,6 +482,6 @@ func svgCourbeEchelle(ts []int64, vs []float64, debut, fin time.Time, seuil floa
 
 // fragmentAlertes : bloc « en cours », rechargé toutes les 30 s.
 func (c *Console) fragmentAlertes(q *req) {
-	d := c.enCoursVue(q.r.Context(), q.r.URL.Query().Get("vue"), q.t)
+	d := c.enCoursVue(q.r.Context(), q.l, q.r.URL.Query().Get("vue"), q.t)
 	c.gab(q.l).executer(q.w, 200, "alertes-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
 }

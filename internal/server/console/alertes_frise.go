@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -64,8 +65,8 @@ func periodeFrise(p string) string {
 	return "24h"
 }
 
-// frise : historique de la période qui finit maintenant.
-func (c *Console) frise(ctx context.Context, periode string, t time.Time) donneesFrise {
+// frise : historique de la période qui finit maintenant, dans la langue l.
+func (c *Console) frise(ctx context.Context, lg i18n.Langue, periode string, t time.Time) donneesFrise {
 	d := donneesFrise{Periode: periodeFrise(periode)}
 	duree, pas, format := 24*time.Hour, 3*time.Hour, "15:04"
 	if d.Periode == "7j" {
@@ -74,7 +75,7 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 	loc := fuseau.Load()
 	debut := t.Add(-duree)
 	for g := debut; g.Before(t); g = g.Add(pas) {
-		d.Graduations = append(d.Graduations, joursFr(g.In(loc).Format(format)))
+		d.Graduations = append(d.Graduations, joursL(lg, g.In(loc).Format(format)))
 		d.Grille = append(d.Grille, float64(g.Sub(debut))*1000/float64(duree))
 	}
 	as, err := alertes.HistoriquePeriode(ctx, c.db, debut, t, maxAlertesFrise)
@@ -96,6 +97,8 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 			l = &ligneFrise{Machine: m}
 			if m != sansMachineFrise {
 				l.Lien = "/alerts?machine=" + url.QueryEscape(m)
+			} else {
+				l.Machine = i18n.T(lg, sansMachineFrise)
 			}
 			parMachine[m] = l
 		}
@@ -116,7 +119,7 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 		}
 		l.Nb++
 		l.Barres = append(l.Barres, barreFrise{ID: a.ID, X: x, L: w, Classe: a.Gravite,
-			Titre: libelleRegle(a.Regle) + " — " + a.ActiveLe.In(loc).Format("02/01 15:04") + ", " + dureeLisible(a2.Sub(a.ActiveLe))})
+			Titre: i18n.Message(lg, libelleRegle(a.Regle)) + " — " + a.ActiveLe.In(loc).Format("02/01 15:04") + ", " + i18n.Valeur(lg, dureeLisible(a2.Sub(a.ActiveLe)))})
 		r := parRegle[a.Regle]
 		if r == nil {
 			r = &regleBruyante{Regle: a.Regle, LienHistorique: "/alerts?regle=" + url.QueryEscape(a.Regle)}
@@ -150,9 +153,9 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 		r.Machines = len(machinesRegle[nom])
 		if rg, ok := regles[nom]; ok {
 			if m, lien := modeleDeRegle(rg); m != nil {
-				r.LienRegler, r.Regler = lien, "seuils du modèle « "+m.Titre+" »"
+				r.LienRegler, r.Regler = lien, i18n.Tf(lg, "seuils du modèle « %s »", i18n.Message(lg, m.Titre))
 			} else {
-				r.LienRegler, r.Regler = "/rules/edit/"+url.PathEscape(nom), "la règle"
+				r.LienRegler, r.Regler = "/rules/edit/"+url.PathEscape(nom), i18n.T(lg, "la règle")
 			}
 		}
 		d.Bruyantes = append(d.Bruyantes, *r)
@@ -167,6 +170,14 @@ func (c *Console) frise(ctx context.Context, periode string, t time.Time) donnee
 		d.Bruyantes = d.Bruyantes[:maxBruyantes]
 	}
 	return d
+}
+
+// joursL : noms de jours dans une langue (Go les écrit en anglais).
+func joursL(l i18n.Langue, s string) string {
+	if l == i18n.EN {
+		return s
+	}
+	return joursFr(s)
 }
 
 // joursFr : noms de jours anglais de Go → français (« Mon 02 » → « lun 02 »).

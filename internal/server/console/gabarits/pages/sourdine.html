@@ -1,59 +1,59 @@
 {{define "contenu"}}
-<h1>Silences et maintenances</h1>
+<h1>{{t "Silences et maintenances"}}</h1>
 {{template "onglets-alertes" "sourdine"}}
-<section class="carte"><h2>Silences en cours ou à venir</h2>
-{{if .D.Silences}}<div class="defile"><table><thead><tr><th>Sélecteur</th><th>Début</th><th>Fin</th><th>Auteur</th><th>Commentaire</th><th></th></tr></thead><tbody>
+<section class="carte"><h2>{{t "Silences en cours ou à venir"}}</h2>
+{{if .D.Silences}}<div class="defile"><table><thead><tr><th>{{t "Sélecteur"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Auteur"}}</th><th>{{t "Commentaire"}}</th><th></th></tr></thead><tbody>
 {{range .D.Silences}}<tr><td><code>{{.Selecteur}}</code></td><td>{{date .Debut}}</td><td>{{date .Fin}}</td><td>{{.Auteur}}</td><td>{{.Commentaire}}</td>
-<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="silence_annuler"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">Annuler</button></form>{{end}}</td></tr>{{end}}
-</tbody></table></div>{{else}}{{template "vide" "Aucun silence."}}{{end}}
-{{if .Admin}}<details><summary>Nouveau silence</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence">
-<label>Sélecteur d'étiquettes <input name="selecteur" required maxlength="1024" placeholder='{instance="pve1"} ou {alertname="CpuEleve",instance=~"vm-.*"}'></label>
-<label>Début (vide = maintenant) <input type="datetime-local" name="debut"></label>
-<label>Durée <input name="duree" value="2h" required maxlength="10"></label>
-<label>Commentaire <input name="commentaire" maxlength="1000"></label><small class="aide">Au-delà de 24 h : code 2FA demandé (ou mode administration).</small><button data-code-long="duree">Poser</button></form></details>{{end}}
+<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="silence_annuler"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">{{t "Annuler"}}</button></form>{{end}}</td></tr>{{end}}
+</tbody></table></div>{{else}}{{template "vide" (t "Aucun silence.")}}{{end}}
+{{if .Admin}}<details><summary>{{t "Nouveau silence"}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence">
+<label>{{t "Sélecteur d'étiquettes"}} <input name="selecteur" required maxlength="1024" placeholder='{instance="pve1"} {{t "ou"}} {alertname="CpuEleve",instance=~"vm-.*"}'></label>
+<label>{{t "Début (vide = maintenant)"}} <input type="datetime-local" name="debut"></label>
+<label>{{t "Durée"}} <input name="duree" value="2h" required maxlength="10"></label>
+<label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000"></label><small class="aide">{{t "Au-delà de 24 h : code 2FA demandé (ou mode administration)."}}</small><button data-code-long="duree">{{t "Poser"}}</button></form></details>{{end}}
 </section>
 
-<section class="carte"><h2>Fenêtres de maintenance</h2>
-{{if .D.Maintenances}}<div class="defile"><table><thead><tr><th>Cible</th><th>Quand</th><th>Auteur</th><th>Commentaire</th><th></th></tr></thead><tbody>
-{{range .D.Maintenances}}<tr{{if .Finie}} class="doux"{{end}}><td><code>{{.Cible}}</code></td><td>{{.Quand}}{{if .EnCours}}<br><small><span class="pastille ok">en cours</span> {{.EnCours}}</small>{{else if .Prochaine}}<br><small class="doux">Prochaine : {{.Prochaine}}</small>{{else if .Finie}}<br><small class="doux">finie</small>{{end}}</td><td>{{.Auteur}}</td><td>{{.Commentaire}}</td>
-<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="maintenances"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">Supprimer</button></form>{{end}}</td></tr>{{end}}
-</tbody></table></div>{{else}}{{template "vide" "Aucune maintenance."}}{{end}}
-{{if .Admin}}<details id="maintenance"{{if .D.Prerempli}} open{{end}}><summary>Nouvelle maintenance</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="maintenance">
-<label>Cible <input name="cible" required maxlength="1024" list="machines" value="{{.D.Prerempli}}" placeholder="machine:pve1, site:bureau, groupe:proxmox ou {sélecteur}"></label>
-<datalist id="machines">{{range .D.Sites}}<option value="site:{{.}}">tout le site {{.}}</option>{{end}}{{range .D.Groupes}}<option value="groupe:{{.}}">{{end}}{{range .D.Machines}}<option value="machine:{{.}}">{{end}}</datalist>
-<small class="aide"><code>site:NOM</code> : toutes les machines du site, et les équipements relevés par son collecteur (coupure de courant, travaux).</small>
-<label>Répéter <select name="repeter" class="choix-repeter"><option value="non">une seule fois</option><option value="jour">chaque jour</option><option value="semaine">chaque semaine</option><option value="mois">chaque mois</option></select></label>
-<div class="ligne si-une-fois"><label>Début (vide = maintenant) <input type="datetime-local" name="debut"></label>
-<label>Durée <input name="duree" value="2h" maxlength="10" placeholder="2h, 30m, 1d"></label></div>
-<div class="ligne si-semaine">{{range .D.Jours}}<label class="case"><input type="checkbox" name="jours" value="{{.}}"> {{.}}</label>{{end}}</div>
-<label class="si-mois">Jour du mois <select name="jour_mois">{{range .D.JoursMois}}<option value="{{.}}">{{if eq . 31}}dernier jour{{else}}{{.}}{{end}}</option>{{end}}</select></label>
-<div class="ligne si-repete"><label>De <input type="time" name="de" value="03:00"></label><label>à <input type="time" name="a" value="04:00"></label></div>
-<p class="si-repete"><small class="aide">Les alertes de la cible sont mises en sourdine pendant la fenêtre ; une alerte encore là à la fin part normalement. « à » plus tôt que « de » : le lendemain.</small></p>
-<label>Commentaire <input name="commentaire" maxlength="1000"></label><button data-code>Enregistrer</button></form></details>{{end}}
+<section class="carte"><h2>{{t "Fenêtres de maintenance"}}</h2>
+{{if .D.Maintenances}}<div class="defile"><table><thead><tr><th>{{t "Cible"}}</th><th>{{t "Quand"}}</th><th>{{t "Auteur"}}</th><th>{{t "Commentaire"}}</th><th></th></tr></thead><tbody>
+{{range .D.Maintenances}}<tr{{if .Finie}} class="doux"{{end}}><td><code>{{.Cible}}</code></td><td>{{.Quand}}{{if .EnCours}}<br><small><span class="pastille ok">{{t "en cours"}}</span> {{.EnCours}}</small>{{else if .Prochaine}}<br><small class="doux">{{tf "Prochaine : %s" .Prochaine}}</small>{{else if .Finie}}<br><small class="doux">{{t "finie"}}</small>{{end}}</td><td>{{.Auteur}}</td><td>{{.Commentaire}}</td>
+<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="maintenances"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">{{t "Supprimer"}}</button></form>{{end}}</td></tr>{{end}}
+</tbody></table></div>{{else}}{{template "vide" (t "Aucune maintenance.")}}{{end}}
+{{if .Admin}}<details id="maintenance"{{if .D.Prerempli}} open{{end}}><summary>{{t "Nouvelle maintenance"}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="maintenance">
+<label>{{t "Cible"}} <input name="cible" required maxlength="1024" list="machines" value="{{.D.Prerempli}}" placeholder="{{t "machine:pve1, site:bureau, groupe:proxmox ou {sélecteur}"}}"></label>
+<datalist id="machines">{{range .D.Sites}}<option value="site:{{.}}">{{tf "tout le site %s" .}}</option>{{end}}{{range .D.Groupes}}<option value="groupe:{{.}}">{{end}}{{range .D.Machines}}<option value="machine:{{.}}">{{end}}</datalist>
+<small class="aide"><code>site:NOM</code>{{t " : toutes les machines du site, et les équipements relevés par son collecteur (coupure de courant, travaux)."}}</small>
+<label>{{t "Répéter"}} <select name="repeter" class="choix-repeter"><option value="non">{{t "une seule fois"}}</option><option value="jour">{{t "chaque jour"}}</option><option value="semaine">{{t "chaque semaine"}}</option><option value="mois">{{t "chaque mois"}}</option></select></label>
+<div class="ligne si-une-fois"><label>{{t "Début (vide = maintenant)"}} <input type="datetime-local" name="debut"></label>
+<label>{{t "Durée"}} <input name="duree" value="2h" maxlength="10" placeholder="2h, 30m, 1d"></label></div>
+<div class="ligne si-semaine">{{range .D.Jours}}<label class="case"><input type="checkbox" name="jours" value="{{.}}"> {{t .}}</label>{{end}}</div>
+<label class="si-mois">{{t "Jour du mois"}} <select name="jour_mois">{{range .D.JoursMois}}<option value="{{.}}">{{if eq . 31}}{{t "dernier jour"}}{{else}}{{.}}{{end}}</option>{{end}}</select></label>
+<div class="ligne si-repete"><label>{{t "De"}} <input type="time" name="de" value="03:00"></label><label>{{t "à"}} <input type="time" name="a" value="04:00"></label></div>
+<p class="si-repete"><small class="aide">{{t "Les alertes de la cible sont mises en sourdine pendant la fenêtre ; une alerte encore là à la fin part normalement. « à » plus tôt que « de » : le lendemain."}}</small></p>
+<label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000"></label><button data-code>{{t "Enregistrer"}}</button></form></details>{{end}}
 </section>
 
 <div class="grille">
-<section class="carte"><h2>Inhibitions</h2>
-<p class="aide"><small class="aide">Source active : les cibles avec les mêmes étiquettes sont réduites au silence.</small></p>
-<table>{{range .D.Inhibitions}}<tr><td><code>{{.Source}}</code> tue <code>{{.Cible}}</code> si égales : {{range .Egales}}{{.}} {{end}}<br><small>{{.Commentaire}}</small></td>
-<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="inhibitions"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">Supprimer</button></form>{{end}}</td></tr>{{end}}</table>
-{{if .Admin}}<details><summary>Nouvelle inhibition</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="inhibition">
-<label>Source <input name="source" required maxlength="1024" placeholder='{alertname="AgentMuet"}'></label>
-<label>Cible <input name="cible" required maxlength="1024" placeholder='{severity=~"warning|info"}'></label>
-<label>Étiquettes égales <input name="egales" value="instance" maxlength="200"></label>
-<label>Commentaire <input name="commentaire" maxlength="1000"></label><button data-code>Ajouter</button></form></details>{{end}}
+<section class="carte"><h2>{{t "Inhibitions"}}</h2>
+<p class="aide"><small class="aide">{{t "Source active : les cibles avec les mêmes étiquettes sont réduites au silence."}}</small></p>
+<table>{{range .D.Inhibitions}}<tr><td><code>{{.Source}}</code> {{t "tue"}} <code>{{.Cible}}</code> {{t "si égales :"}} {{range .Egales}}{{.}} {{end}}<br><small>{{.Commentaire}}</small></td>
+<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="inhibitions"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">{{t "Supprimer"}}</button></form>{{end}}</td></tr>{{end}}</table>
+{{if .Admin}}<details><summary>{{t "Nouvelle inhibition"}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="inhibition">
+<label>{{t "Source"}} <input name="source" required maxlength="1024" placeholder='{alertname="AgentMuet"}'></label>
+<label>{{t "Cible"}} <input name="cible" required maxlength="1024" placeholder='{severity=~"warning|info"}'></label>
+<label>{{t "Étiquettes égales"}} <input name="egales" value="instance" maxlength="200"></label>
+<label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000"></label><button data-code>{{t "Ajouter"}}</button></form></details>{{end}}
 </section>
-<section class="carte" id="dependances"><h2>Dépendances</h2>
-<p class="aide"><small class="aide">Quand le parent est en panne, les alertes de l'enfant sont mises en sourdine.</small></p>
+<section class="carte" id="dependances"><h2>{{t "Dépendances"}}</h2>
+<p class="aide"><small class="aide">{{t "Quand le parent est en panne, les alertes de l'enfant sont mises en sourdine."}}</small></p>
 <form method="post" action="/settings/notifications" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="regles_panne">
-<label class="pleine" title="Une de ces alertes sur le parent veut dire « en panne »">Règles qui veulent dire « machine en panne » <textarea name="regles_panne" rows="2" maxlength="1000" spellcheck="false" {{if not .Admin}}readonly{{end}}>{{range $i, $e := .D.ReglesPanne}}{{if $i}}, {{end}}{{$e}}{{end}}</textarea></label>
-{{if .Admin}}{{template "code2fa"}}<button class="secondaire">Enregistrer</button>{{end}}</form>
-<table>{{range .D.Dependances}}<tr><td><code>{{.Enfant}}</code> dépend de <code>{{.Parent}}</code><br><small>{{.Commentaire}}</small></td>
-<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="dependances"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">Supprimer</button></form>{{end}}</td></tr>{{end}}</table>
-{{if .Admin}}<details><summary>Nouvelle dépendance</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="dependance">
-<label>Enfant <input name="enfant" required maxlength="1024" list="machines" placeholder="machine:vm1, groupe:vms-pve1 ou sélecteur"></label>
-<label>Parent (machine) <input name="parent" required maxlength="128" placeholder="pve1"></label>
-<label>Commentaire <input name="commentaire" maxlength="1000"></label><button data-code>Ajouter</button></form></details>{{end}}
+<label class="pleine" title="{{t "Une de ces alertes sur le parent veut dire « en panne »"}}">{{t "Règles qui veulent dire « machine en panne »"}} <textarea name="regles_panne" rows="2" maxlength="1000" spellcheck="false" {{if not .Admin}}readonly{{end}}>{{range $i, $e := .D.ReglesPanne}}{{if $i}}, {{end}}{{$e}}{{end}}</textarea></label>
+{{if .Admin}}{{template "code2fa"}}<button class="secondaire">{{t "Enregistrer"}}</button>{{end}}</form>
+<table>{{range .D.Dependances}}<tr><td><code>{{.Enfant}}</code> {{t "dépend de"}} <code>{{.Parent}}</code><br><small>{{.Commentaire}}</small></td>
+<td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="dependances"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">{{t "Supprimer"}}</button></form>{{end}}</td></tr>{{end}}</table>
+{{if .Admin}}<details><summary>{{t "Nouvelle dépendance"}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="dependance">
+<label>{{t "Enfant"}} <input name="enfant" required maxlength="1024" list="machines" placeholder="{{t "machine:vm1, groupe:vms-pve1 ou sélecteur"}}"></label>
+<label>{{t "Parent (machine)"}} <input name="parent" required maxlength="128" placeholder="{{t "pve1"}}"></label>
+<label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000"></label><button data-code>{{t "Ajouter"}}</button></form></details>{{end}}
 </section>
 </div>
 {{end}}
