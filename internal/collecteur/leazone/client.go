@@ -62,7 +62,7 @@ func Nouveau(cfg config.Leazone) *Client {
 			}
 			h := sha256.Sum256(cs.PeerCertificates[0].Raw)
 			if hex.EncodeToString(h[:]) != attendue {
-				return errors.New("certificat de Leazone différent de l'empreinte épinglée")
+				return errEmpreinte
 			}
 			return nil
 		}
@@ -98,18 +98,18 @@ func lire[T any](ctx context.Context, c *Client, chemin string, garder func(T)) 
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
-		return errors.New("Leazone : jeton refusé (révoqué, expiré, ou second facteur exigé pour son compte)")
+		return errJeton
 	case resp.StatusCode == http.StatusForbidden:
-		return errors.New("Leazone : droits insuffisants (compte « readonly » au moins)")
+		return errDroits
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("Leazone : %s → HTTP %d", chemin, resp.StatusCode)
 	}
 	lim := &io.LimitedReader{R: resp.Body, N: tailleMaxReponse + 1}
 	if err := lireListe(json.NewDecoder(lim), garder); err != nil {
 		if lim.N <= 0 {
-			return errors.New("Leazone : réponse trop grande")
+			return fmt.Errorf("%w (trop grande)", errReponse)
 		}
-		return fmt.Errorf("Leazone : réponse illisible : %w", err)
+		return fmt.Errorf("%w : %w", errReponse, err)
 	}
 	return nil
 }

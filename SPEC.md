@@ -10517,4 +10517,14 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
 - **Page Santé** : la ligne « Contrôleur UniFi » montre le nombre
   d'équipements et de clients ; nouvelle ligne « Leazone (DHCP) »
   (étendues et baux lus).
+- **Raison d'un échec Leazone** : le collecteur envoie
+  `mirador_releve_erreur{motif}` (valeur : heure de l'échec) avec un motif
+  d'une liste fermée (injoignable, refuse, dns, hors_lan,
+  certificat_nom, certificat, empreinte, jeton, droits, http, reponse,
+  secret, autre) ; jamais le texte de l'erreur ni le jeton. La carte
+  affiche « Cause : … » en clair (cas du 08/12 : mauvais DNS → délai
+  dépassé → « injoignable »).
+- **Colonne « Envoi direct »** d'un équipement qui a son propre agent
+  mirador (VM du contrôleur UniFi, serveur DHCP) : « agent » au lieu de
+  « reçu » (ce sont les envois de l'agent, rien en double).
 
