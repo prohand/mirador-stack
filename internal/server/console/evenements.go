@@ -5,6 +5,8 @@ package console
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/flotte"
 	"net/url"
@@ -52,11 +54,110 @@ type evenement struct {
 	Texte, Objet, Lien string
 	Machine            string // pour le filtre (vide : général)
 	Auto               bool   // réglage fait par mirador lui-même
+	// tr : de quoi réécrire Texte dans une autre langue (SPEC § 159).
+	tr texteEv
 }
 
 // Titre et Classe : pour l'affichage.
 func (e evenement) Titre() string  { return titresEvenements[e.Type][0] }
 func (e evenement) Classe() string { return titresEvenements[e.Type][1] }
+
+// Traduction du journal (SPEC § 159) : le texte d'un événement mêle des
+// morceaux écrits par mirador (« terminée », « Maintenance de ») et des
+// données (noms, commentaires). On garde le modèle français et ses valeurs
+// pour le réécrire en anglais ; Texte reste en français (filtres, repères
+// des courbes).
+
+// texteEv : modèle français (%s) et ses valeurs. Tableaux de taille fixe :
+// evenement reste comparable (fusionnerEvenements s'en sert comme clé).
+type texteEv struct {
+	modele string
+	n      int
+	v      [4]string
+	sorte  [4]byte // 0 : donnée telle quelle ; 'm' : texte de mirador (traduit) ; 'v' : valeur mise en forme
+}
+
+// valEv : une valeur d'un modèle et sa sorte.
+type valEv struct {
+	s     string
+	sorte byte
+}
+
+// donnee, texteMirador, valeurFr : les trois sortes de valeurs.
+func donnee(s string) valEv       { return valEv{s, 0} }
+func texteMirador(s string) valEv { return valEv{s, 'm'} }
+func valeurFr(s string) valEv     { return valEv{s, 'v'} }
+
+// nouveauTexteEv : modèle et valeurs (4 au plus).
+func nouveauTexteEv(modele string, vals ...valEv) texteEv {
+	t := texteEv{modele: modele, n: len(vals)}
+	for i, x := range vals {
+		t.v[i], t.sorte[i] = x.s, x.sorte
+	}
+	return t
+}
+
+// texte : le texte dans la langue demandée (le français : tel quel).
+func (t texteEv) texte(l i18n.Langue) string {
+	args := make([]any, t.n)
+	for i := 0; i < t.n; i++ {
+		switch {
+		case l == i18n.EN && t.sorte[i] == 'm':
+			args[i] = i18n.Message(l, t.v[i])
+		case l == i18n.EN && t.sorte[i] == 'v':
+			args[i] = i18n.Valeur(l, t.v[i])
+		default:
+			args[i] = t.v[i]
+		}
+	}
+	modele := t.modele
+	if l == i18n.EN {
+		if modele == modeleDeuxPoints {
+			modele = "%s: %s" // ponctuation seule, pas une phrase à traduire
+		} else {
+			modele = i18n.T(l, modele)
+		}
+	}
+	return fmt.Sprintf(modele, args...)
+}
+
+// modeleDeuxPoints : « titre : détail ».
+const modeleDeuxPoints = "%s : %s"
+
+// avecTexte : l'événement avec son texte (français) et son modèle.
+func (e evenement) avecTexte(t texteEv) evenement {
+	e.Texte, e.tr = t.texte(i18n.FR), t
+	return e
+}
+
+// TexteL : texte de l'événement dans une langue.
+func (e evenement) TexteL(l i18n.Langue) string {
+	if l != i18n.EN {
+		return e.Texte
+	}
+	if e.tr.modele == "" {
+		return i18n.Message(l, e.Texte)
+	}
+	return e.tr.texte(l)
+}
+
+// traduireEvenements : textes et titres des événements dans une langue
+// (page Événements, frise d'un incident ; à appeler aussi par les autres
+// pages qui montrent le journal).
+func traduireEvenements(l i18n.Langue, evs []evenement) []evenement {
+	if l != i18n.EN {
+		return evs
+	}
+	out := make([]evenement, len(evs))
+	for i, e := range evs {
+		e.Texte = e.TexteL(l)
+		if e.Objet == "serveur" {
+			e.Objet = i18n.T(l, "serveur")
+		}
+		out[i] = e
+	}
+	return out
+}
 
 // filtreEvenements : machine (vide : toutes), types (vide : tous).
 type filtreEvenements struct {
@@ -139,15 +240,15 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if strings.HasPrefix(regle, "Sonde") {
 				typ = evSonde
 			}
-			texte := libelleRegle(regle)
+			texte := nouveauTexteEv("%s", texteMirador(libelleRegle(regle)))
 			if resume != "" {
-				texte += " — " + resume
+				texte = nouveauTexteEv("%s — %s", texteMirador(libelleRegle(regle)), texteMirador(resume))
 			}
 			lien := "/alerts/" + strconv.FormatInt(id, 10)
-			ajouter(evenement{Le: time.UnixMilli(active), Type: typ, Gravite: gravite, Texte: texte, Objet: machine, Lien: lien, Machine: machine})
+			ajouter(evenement{Le: time.UnixMilli(active), Type: typ, Gravite: gravite, Objet: machine, Lien: lien, Machine: machine}.avecTexte(texte))
 			if fin > 0 {
-				ajouter(evenement{Le: time.UnixMilli(fin), Type: evResolu, Texte: libelleRegle(regle) + " : terminée (" + dureeLisible(time.Duration(fin-active)*time.Millisecond) + ")",
-					Objet: machine, Lien: lien, Machine: machine})
+				ajouter(evenement{Le: time.UnixMilli(fin), Type: evResolu, Objet: machine, Lien: lien, Machine: machine}.avecTexte(
+					nouveauTexteEv("%s : terminée (%s)", texteMirador(libelleRegle(regle)), valeurFr(dureeLisible(time.Duration(fin-active)*time.Millisecond)))))
 			}
 		}
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
@@ -160,8 +261,8 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if p.Type == protocole.EvenementServiceRetour {
 				gravite = "" // retour à la normale (SPEC § 127) : pas une panne
 			}
-			ajouter(evenement{Le: p.Le, Type: evPanne, Gravite: gravite, Texte: textePanne(p), Objet: p.Machine,
-				Lien: "/machines/" + url.PathEscape(p.Machine), Machine: p.Machine})
+			ajouter(evenement{Le: p.Le, Type: evPanne, Gravite: gravite, Objet: p.Machine,
+				Lien: "/machines/" + url.PathEscape(p.Machine), Machine: p.Machine}.avecTexte(textePanneEv(p)))
 		}
 	}
 	// Changements repérés (SPEC § 47).
@@ -174,8 +275,9 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 				continue
 			}
 			x.Le = time.Unix(le, 0)
-			ajouter(evenement{Le: x.Le, Type: evChangement, Texte: changements.Titre(x.Type) + " : " + x.Resume(), Objet: x.Machine,
-				Lien: "/machines/" + url.PathEscape(x.Machine) + "#changements", Machine: x.Machine})
+			ajouter(evenement{Le: x.Le, Type: evChangement, Objet: x.Machine,
+				Lien: "/machines/" + url.PathEscape(x.Machine) + "#changements", Machine: x.Machine}.avecTexte(
+				nouveauTexteEv(modeleDeuxPoints, texteMirador(changements.Titre(x.Type)), texteMirador(x.Resume()))))
 		}
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
 		_ = rows.Close()
@@ -193,11 +295,12 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if machine == cible {
 				machine = ""
 			}
-			texte := "Maintenance de " + cible + " jusqu'à " + time.Unix(fi, 0).In(fuseau.Load()).Format("02/01 15:04") + " (" + auteur + ")"
+			jusqua := time.Unix(fi, 0).In(fuseau.Load()).Format("02/01 15:04")
+			texte := nouveauTexteEv("Maintenance de %s jusqu'à %s (%s)", donnee(cible), donnee(jusqua), donnee(auteur))
 			if com != "" {
-				texte += " : " + com
+				texte = nouveauTexteEv("Maintenance de %s jusqu'à %s (%s) : %s", donnee(cible), donnee(jusqua), donnee(auteur), donnee(com))
 			}
-			ajouter(evenement{Le: time.Unix(d, 0), Type: evMaintenance, Texte: texte, Objet: cible, Lien: "/mute", Machine: machine})
+			ajouter(evenement{Le: time.Unix(d, 0), Type: evMaintenance, Objet: cible, Lien: "/mute", Machine: machine}.avecTexte(texte))
 		}
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
 		_ = rows.Close()
@@ -244,12 +347,12 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 				continue
 			}
 			machine := noms[strings.SplitN(objet, " ", 2)[0]]
-			texte := remplacerPortees(phraseAudit(action, objet), noms)
+			texte := nouveauTexteEv("%s", texteMirador(remplacerPortees(phraseAudit(action, objet), noms)))
 			if qui != "" {
-				texte += " (" + strings.TrimPrefix(qui, "web:") + ")"
+				texte = nouveauTexteEv("%s (%s)", texteMirador(remplacerPortees(phraseAudit(action, objet), noms)), donnee(strings.TrimPrefix(qui, "web:")))
 			}
-			ajouter(evenement{Le: time.Unix(le, 0), Type: evReglage, Texte: texte, Objet: objet, Lien: "/audit", Machine: machine,
-				Auto: qui == "mirador" || qui == "auto"})
+			ajouter(evenement{Le: time.Unix(le, 0), Type: evReglage, Objet: objet, Lien: "/audit", Machine: machine,
+				Auto: qui == "mirador" || qui == "auto"}.avecTexte(texte))
 		}
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
 		_ = rows.Close()
@@ -260,11 +363,11 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			if s.Fin == 0 {
 				continue
 			}
-			texte := "Sauvegarde réussie (" + tailleLisible(s.Taille) + ")"
+			texte := nouveauTexteEv("Sauvegarde réussie (%s)", valeurFr(tailleLisible(s.Taille)))
 			if s.Statut != "ok" {
-				texte = "Sauvegarde en échec : " + s.Erreur
+				texte = nouveauTexteEv("Sauvegarde en échec : %s", texteMirador(s.Erreur))
 			}
-			ajouter(evenement{Le: time.Unix(s.Fin, 0), Type: evSauvegarde, Texte: texte, Objet: "serveur", Lien: "/settings/backups"})
+			ajouter(evenement{Le: time.Unix(s.Fin, 0), Type: evSauvegarde, Objet: "serveur", Lien: "/settings/backups"}.avecTexte(texte))
 		}
 	}
 	// Notes d'incident (SPEC § 54).
@@ -273,8 +376,9 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 			var inc, le int64
 			var qui, txt string
 			if rows.Scan(&inc, &le, &qui, &txt) == nil {
-				ajouter(evenement{Le: time.Unix(le, 0), Type: evNote, Texte: strings.TrimPrefix(qui, "web:") + " : « " + txt + " »",
-					Objet: "incident " + strconv.FormatInt(inc, 10), Lien: "/incidents/" + strconv.FormatInt(inc, 10)})
+				ajouter(evenement{Le: time.Unix(le, 0), Type: evNote,
+					Objet: "incident " + strconv.FormatInt(inc, 10), Lien: "/incidents/" + strconv.FormatInt(inc, 10)}.avecTexte(
+					nouveauTexteEv("%s : « %s »", donnee(strings.TrimPrefix(qui, "web:")), donnee(txt))))
 			}
 		}
 		c.lectureIncomplete(rows.Err(), "journalEvenements")
@@ -328,15 +432,15 @@ func (c *Console) pageEvenements(q *req) {
 	}
 	if d.Element = strings.TrimSpace(v.Get("element")); d.Element != "" && len(d.Element) <= 200 {
 		f.Cite = d.Element
-		d.FiltreSur = filtreSur{"« " + d.Element + " »", "/events"}
+		d.FiltreSur = filtreSur{q.Tf("« %s »", d.Element), "/events"}
 	} else {
 		d.Element = ""
 	}
-	evs := c.journalEvenements(ctx, f)
+	evs := traduireEvenements(q.l, c.journalEvenements(ctx, f))
 	d.Total = len(evs)
 	loc := fuseau.Load()
 	for _, e := range evs {
-		titre := jourLisible(e.Le.In(loc), q.t.In(loc))
+		titre := jourLisibleL(q.l, e.Le.In(loc), q.t.In(loc))
 		if n := len(d.Jours); n == 0 || d.Jours[n-1].Titre != titre {
 			d.Jours = append(d.Jours, jourEvenements{Titre: titre})
 		}
@@ -359,32 +463,46 @@ func (c *Console) pageEvenements(q *req) {
 }
 
 // jourLisible : « Aujourd'hui · mercredi 18/11 », « Hier · … », « lundi 16/11 ».
-func jourLisible(t, maintenant time.Time) string {
+func jourLisible(t, maintenant time.Time) string { return jourLisibleL(i18n.FR, t, maintenant) }
+
+// jourLisibleL : jourLisible dans une langue (anglais : « Today · Wednesday 18/11 »).
+func jourLisibleL(l i18n.Langue, t, maintenant time.Time) string {
 	jours := []string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}
+	if l == i18n.EN {
+		jours = []string{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
+	}
 	s := jours[t.Weekday()] + " " + t.Format("02/01")
 	a, b := t.Format("2006-01-02"), maintenant.Format("2006-01-02")
 	switch {
 	case a == b:
-		return "Aujourd'hui · " + s
+		return i18n.T(l, "Aujourd'hui") + " · " + s
 	case a == maintenant.AddDate(0, 0, -1).Format("2006-01-02"):
-		return "Hier · " + s
+		return i18n.T(l, "Hier") + " · " + s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // textePanne : « nginx.service est passé en échec », « processus tué faute de mémoire (1) ».
-func textePanne(p flotte.Panne) string {
+func textePanne(p flotte.Panne) string { return textePanneEv(p).texte(i18n.FR) }
+
+// textePanneL : textePanne dans une langue.
+func textePanneL(l i18n.Langue, p flotte.Panne) string { return textePanneEv(p).texte(l) }
+
+// textePanneEv : modèle du texte d'une panne et ses valeurs.
+func textePanneEv(p flotte.Panne) texteEv {
 	switch p.Type {
 	case protocole.EvenementService:
-		return p.Objet + " est passé en échec (vu par l'agent en direct)"
+		return nouveauTexteEv("%s est passé en échec (vu par l'agent en direct)", donnee(p.Objet))
 	case protocole.EvenementServiceRetour:
-		return p.Objet + " " + p.Texte + " (vu par l'agent en direct)"
+		// « nginx.service de nouveau actif (vu par l'agent en direct) » : le
+		// texte de l'agent et la fin sont traduits à part.
+		return nouveauTexteEv("%s %s%s", donnee(p.Objet), texteMirador(p.Texte), texteMirador(" (vu par l'agent en direct)"))
 	case protocole.EvenementOOM:
-		return "Processus tué faute de mémoire : " + p.Texte
+		return nouveauTexteEv("Processus tué faute de mémoire : %s", donnee(p.Texte))
 	case protocole.EvenementSSH:
-		return "Connexion SSH depuis une adresse nouvelle : " + p.Objet + " (" + p.Texte + ")"
+		return nouveauTexteEv("Connexion SSH depuis une adresse nouvelle : %s (%s)", donnee(p.Objet), donnee(p.Texte))
 	}
-	return p.Type + " " + p.Objet
+	return nouveauTexteEv("%s %s", donnee(p.Type), donnee(p.Objet))
 }
 
 // echapperLike protège %, _ et \ d'un texte pour « LIKE … ESCAPE '\' ».
