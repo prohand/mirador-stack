@@ -16,7 +16,7 @@
 </div>{{end}}
 <section class="carte"><div class="entete-carte"><h2>{{t "Sous-réseaux"}}</h2></div>
 {{if $d.Reseaux}}<div class="defile"><table class="ipam-reseaux"><thead><tr><th>{{t "Réseau"}}</th><th>{{t "Nom"}}</th><th>{{t "Site"}}</th><th>{{t "Occupation"}}</th><th>{{t "Utilisées"}}</th><th>{{t "Premières libres"}}</th></tr></thead><tbody>
-{{range $d.Reseaux}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td><td>{{if .Site}}{{.Site}}{{else}}<span class="doux">—</span>{{end}}</td>
+{{range $d.Reseaux}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .VLAN}} <span class="pastille">{{tf "VLAN %d" .VLAN}}</span>{{end}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td><td>{{if .Site}}{{.Site}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td>{{if .IPv6}}<small class="doux">{{t "IPv6 : adresses vues seulement"}}</small>{{else}}<span class="ipam-occ"><span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span><small>{{.Pct}} %</small></span>{{end}}</td>
 <td class="doux sans-coupure">{{.Utilisees}}</td><td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>
