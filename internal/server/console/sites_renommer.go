@@ -123,7 +123,7 @@ func (c *Console) renommerValeur(ctx context.Context, liste listeMachines, ancie
 	vals := l.valeurs(liste.Cle)
 	i := slices.Index(*vals, ancien)
 	if i < 0 {
-		return 0, fmt.Errorf("%s %q inconnu", liste.Un, ancien)
+		return 0, erreurListe(liste.Un, " %q inconnu", ancien)
 	}
 	fusion := slices.Contains(*vals, nouveau)
 	*vals = slices.Delete(*vals, i, i+1)
