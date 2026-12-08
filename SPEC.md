@@ -10286,3 +10286,38 @@ Bug : une machine supprimée restait dans le tableau Linux (filtre
   noms échappés).
 - Test : `TestHistoriqueNomsMetriques` (compte et liste sans la machine
   supprimée, avec et sans machine renommée).
+
+## 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Retours : le bilan disait « Interface ouverte à toutes les adresses »
+alors que Pangolin filtre déjà ; la page Santé disait « aucune sonde
+depuis le VPS » alors que HetrixTools reçoit le heartbeat de Mirador.
+
+- **Case « Adresses déjà filtrées par le proxy »** (Réglages › Sécurité,
+  bloc « Accès ») : simple déclaration de l'administrateur. Si elle est
+  cochée et qu'aucune liste d'adresses n'est remplie, le bilan affiche
+  « Adresses filtrées par le proxy (déclaré dans « Accès ») » en vert au
+  lieu de l'avertissement. Sinon, l'avertissement rappelle la case.
+  - Elle ne change rien au filtrage : Mirador ne peut pas vérifier ce que
+    fait le proxy. Elle ne sert qu'au bilan.
+  - Changement tracé dans le journal d'audit, comme les autres réglages
+    de sécurité.
+- **Heartbeat ≠ sonde** : le heartbeat (Réglages › Notifications ›
+  Heartbeat) est un appel sortant de Mirador vers un service externe pour
+  dire « je suis vivant ». Une sonde, elle, vérifie une machine ou un site
+  depuis le serveur. Ce sont deux choses différentes, la ligne « Sondes du
+  serveur » reste donc « aucune ». Elle précise maintenant « le heartbeat
+  vers HetrixTools n'est pas une sonde (Réglages › Notifications) », et la
+  ligne « Notifications » affiche « heartbeat vers HetrixTools ».
+  - Le nom suit le service choisi (HetrixTools, Healthchecks.io, Uptime
+    Kuma, Better Stack, UptimeRobot, Cronitor). Service « autre » : nom du
+    site de l'adresse (ex. `kuma.exemple.fr`), après déchiffrement ; jamais
+    le chemin, qui porte le secret.
+- Coût : une lecture des réglages de notification à l'affichage de la page
+  Santé (déjà en cache SQLite) ; rien en tâche de fond.
+- Menaces :
+  - case cochée à tort : le bilan est faux, mais rien n'est ouvert de
+    plus (déclaration seulement, réservée aux administrateurs, tracée) ;
+  - fuite de l'adresse du heartbeat : seul le nom du site est affiché,
+    jamais le chemin (test).
+- Tests : `TestBilanFiltreProxy`, `TestSanteBattement`.
