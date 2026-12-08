@@ -1645,7 +1645,7 @@ document.addEventListener("change", function (e) {
 (function () {
   var cle = "mirador-periode", communes = ["1h", "6h", "24h", "7d", "30d"];
   var p = window.location.pathname;
-  if (!/^\/(machines\/[^/]+|tableaux\/[^/]+|logs)$/.test(p) || p === "/machines/add" || !document.querySelector("a[href*='periode='], [name=periode]")) { return; }
+  if (!/^\/(machines\/[^/]+|dashboards\/[^/]+|logs)$/.test(p) || p === "/machines/add" || !document.querySelector("a[href*='periode='], [name=periode]")) { return; }
   var q = new URLSearchParams(window.location.search);
   var actuelle = q.get("periode");
   try {
