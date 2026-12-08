@@ -62,6 +62,10 @@ var clesIpam = map[string]bool{"ipam": true}
 // agents et collecteurs qui annoncent la capacité « ipam_voisins ».
 var clesIpamVoisins = map[string]bool{"ipam_voisins": true}
 
+// clesIpamDhcp : baux DHCP locaux (SPEC § 167), envoyé seulement aux agents
+// qui annoncent la capacité « ipam_dhcp ».
+var clesIpamDhcp = map[string]bool{"ipam_dhcp": true}
+
 // CleElements dit si une clé demande un agent qui connaît les éléments.
 func CleElements(cle string) bool { return clesElements[cle] }
 
@@ -125,6 +129,11 @@ func clesInconnues(capacites string) map[string]bool {
 	}
 	if !ACapacite(capacites, protocole.CapaciteIpamVoisins) {
 		for k := range clesIpamVoisins {
+			out[k] = true
+		}
+	}
+	if !ACapacite(capacites, protocole.CapaciteIpamDhcp) {
+		for k := range clesIpamDhcp {
 			out[k] = true
 		}
 	}
