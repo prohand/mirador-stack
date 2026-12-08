@@ -1,0 +1,345 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package ipam
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"net/netip"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/charge"
+)
+
+// Rythme : un tour toutes les 5 minutes (les agents relisent leurs adresses
+// toutes les 5 minutes).
+const Rythme = 5 * time.Minute
+
+// fenetre : une série vue dans ce délai compte comme présente.
+const fenetre = "15m"
+
+// Lecteur : requêtes instantanées sur les métriques.
+type Lecteur interface {
+	Instant(ctx context.Context, expr string, t time.Time) ([]alertes.Echantillon, error)
+}
+
+// Suivi : tour de fond qui range les adresses vues.
+type Suivi struct {
+	DB      *sql.DB
+	Lecteur Lecteur
+	Journal *slog.Logger
+}
+
+// Boucle : un tour toutes les 5 minutes jusqu'à l'arrêt (le premier une
+// minute après le démarrage, le temps que les agents envoient).
+func (s *Suivi) Boucle(ctx context.Context) {
+	if s.Journal == nil {
+		s.Journal = slog.New(slog.DiscardHandler)
+	}
+	minuterie := time.NewTimer(time.Minute)
+	defer minuterie.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-minuterie.C:
+			if err := s.Tour(ctx, time.Now()); err != nil {
+				s.Journal.Warn("adresses IP", "erreur", err)
+			}
+			minuterie.Reset(Rythme)
+		}
+	}
+}
+
+// Etat : résultat du dernier tour, montré dans la page (bloc « Sources »).
+type Etat struct {
+	Le       int64  `json:"le"`
+	Agents   int    `json:"agents"`   // machines qui ont envoyé des adresses
+	AvecMAC  int    `json:"avec_mac"` // dont avec préfixe et MAC (agent à jour)
+	UniFi    int    `json:"unifi"`    // appareils UniFi
+	Erreur   string `json:"erreur,omitempty"`
+	Plafond  bool   `json:"plafond,omitempty"` // limite d'adresses atteinte
+	Adresses int    `json:"adresses"`
+}
+
+// LireEtat : état du dernier tour (vide s'il n'y en a pas encore eu).
+func LireEtat(ctx context.Context, db *sql.DB) Etat {
+	var s string
+	var e Etat
+	if db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleEtat).Scan(&s) == nil {
+		_ = json.Unmarshal([]byte(s), &e)
+	}
+	return e
+}
+
+// vue : une adresse vue pendant ce tour.
+type vue struct {
+	ip                netip.Addr
+	bits              int // 0 = préfixe inconnu
+	mac, nom, machine string
+	iface, site       string
+	source            int
+}
+
+// Tour : lit les sources, range les adresses et les sous-réseaux, efface
+// l'ancien. Rien si l'IPAM est désactivé.
+func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
+	reg, err := Lire(ctx, s.DB)
+	if err != nil || !reg.Actif {
+		return err
+	}
+	defer charge.Noter(charge.Fond, time.Now())
+	etat := Etat{Le: t.Unix()}
+	var vues []vue
+	var erreurs []string
+	if reg.Agents {
+		v, nb, avecMAC, err := s.lireAgents(ctx, t)
+		vues, etat.Agents, etat.AvecMAC = append(vues, v...), nb, avecMAC
+		if err != nil {
+			erreurs = append(erreurs, "agents : "+err.Error())
+		}
+	}
+	if reg.UniFi {
+		v, err := s.lireUniFi(ctx, t)
+		vues, etat.UniFi = append(vues, v...), len(v)
+		if err != nil {
+			erreurs = append(erreurs, "UniFi : "+err.Error())
+		}
+	}
+	etat.Erreur = strings.Join(erreurs, " ; ")
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM machines`).Scan(&n); err != nil {
+		return err
+	}
+	lim := LimitesPour(n)
+	var deja, dejaR int
+	if err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM ipam_adresses), (SELECT COUNT(*) FROM ipam_reseaux)`).Scan(&deja, &dejaR); err != nil {
+		return err
+	}
+	reseaux := reseauxDe(vues)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	ts := t.Unix()
+	for _, v := range vues {
+		o := octets(v.ip)
+		// Existe déjà (mise à jour) ou place libre (ajout) ?
+		var existe int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_adresses WHERE octets = ? AND mac = ?`, o, v.mac).Scan(&existe); err != nil {
+			return err
+		}
+		if existe == 0 && deja >= lim.Adresses {
+			etat.Plafond = true
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_adresses(octets, mac, adresse, nom, machine, interface, site, sources, premiere, derniere)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(octets, mac) DO UPDATE SET adresse = excluded.adresse,
+				nom = CASE WHEN excluded.nom != '' THEN excluded.nom ELSE ipam_adresses.nom END,
+				machine = CASE WHEN excluded.machine != '' THEN excluded.machine ELSE ipam_adresses.machine END,
+				interface = CASE WHEN excluded.interface != '' THEN excluded.interface ELSE ipam_adresses.interface END,
+				site = CASE WHEN excluded.site != '' THEN excluded.site ELSE ipam_adresses.site END,
+				sources = ipam_adresses.sources | excluded.sources, derniere = excluded.derniere`,
+			o, v.mac, v.ip.String(), v.nom, v.machine, v.iface, v.site, v.source, ts, ts); err != nil {
+			return err
+		}
+		deja += 1 - existe
+		// MAC connue maintenant : la ligne « MAC inconnue » de la même
+		// adresse (agent d'avant la mise à jour) n'a plus lieu d'être.
+		if v.mac != "" {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_adresses WHERE octets = ? AND mac = ''`, o); err != nil {
+				return err
+			}
+		}
+	}
+	for _, r := range reseaux {
+		d, f := bornes(r.p)
+		var existe int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_reseaux WHERE prefixe = ?`, r.p.String()).Scan(&existe); err != nil {
+			return err
+		}
+		if existe == 0 && dejaR >= lim.Reseaux {
+			etat.Plafond = true
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ipam_reseaux(prefixe, debut, fin, nom, site, premiere, derniere) VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(prefixe) DO UPDATE SET nom = excluded.nom, site = excluded.site, derniere = excluded.derniere`,
+			r.p.String(), d, f, r.nom, r.site, ts, ts); err != nil {
+			return err
+		}
+		dejaR += 1 - existe
+	}
+	// Ménage : ce qui n'a pas été vu depuis l'historique choisi.
+	limite := t.Add(-time.Duration(reg.HistoriqueJours) * 24 * time.Hour).Unix()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_adresses WHERE derniere < ?`, limite); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_reseaux WHERE derniere < ?`, limite); err != nil {
+		return err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_adresses`).Scan(&etat.Adresses); err != nil {
+		return err
+	}
+	b, _ := json.Marshal(etat)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
+		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleEtat, string(b), ts); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// lire : requête instantanée.
+func (s *Suivi) lire(ctx context.Context, expr string, t time.Time) ([]alertes.Echantillon, error) {
+	if s.Lecteur == nil {
+		return nil, errors.New("pas de lecteur de métriques")
+	}
+	return s.Lecteur.Instant(ctx, expr, t)
+}
+
+// lireAgents : adresses des interfaces des machines (mirador_adresse_info).
+// nb : machines vues ; avecMAC : celles qui envoient préfixe et MAC.
+func (s *Suivi) lireAgents(ctx context.Context, t time.Time) (out []vue, nb, avecMAC int, err error) {
+	ech, err := s.lire(ctx, `max by (instance, site, interface, adresse, prefixe, mac) (last_over_time(mirador_adresse_info[`+fenetre+`]))`, t)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	machines, completes := map[string]bool{}, map[string]bool{}
+	for _, e := range ech {
+		et := e.Etiquettes.Get
+		ip, err := netip.ParseAddr(et("adresse"))
+		inst := et("instance")
+		if err != nil || inst == "" || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast() {
+			continue
+		}
+		v := vue{ip: ip.Unmap(), machine: inst, iface: et("interface"), site: et("site"), source: SourceAgent, mac: macValide(et("mac"))}
+		if b, err := strconv.Atoi(et("prefixe")); err == nil && b > 0 && b <= ip.BitLen() {
+			v.bits = b
+			completes[inst] = true
+		}
+		machines[inst] = true
+		out = append(out, v)
+	}
+	return out, len(machines), len(completes), nil
+}
+
+// lireUniFi : appareils UniFi (bornes, switchs, passerelles) : IP, MAC, nom.
+func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, error) {
+	ech, err := s.lire(ctx, `max by (name, ip, mac, site_name) (last_over_time(unpoller_device_info[`+fenetre+`]))`, t)
+	if err != nil {
+		return nil, err
+	}
+	var out []vue
+	for _, e := range ech {
+		et := e.Etiquettes.Get
+		ip, err := netip.ParseAddr(et("ip"))
+		if err != nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() {
+			continue
+		}
+		out = append(out, vue{ip: ip.Unmap(), mac: macValide(et("mac")), nom: borne(et("name"), 64), site: et("site_name"), source: SourceUniFi})
+	}
+	return out, nil
+}
+
+// macValide : MAC en minuscules « aa:bb:cc:dd:ee:ff », ou "".
+func macValide(m string) string {
+	hw, err := net.ParseMAC(strings.TrimSpace(m))
+	if err != nil || len(hw) != 6 {
+		return ""
+	}
+	s := hw.String()
+	if s == "00:00:00:00:00:00" {
+		return ""
+	}
+	return s
+}
+
+// borne : texte coupé à n caractères.
+func borne(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) > n {
+		r = r[:n]
+	}
+	return string(r)
+}
+
+// reseauTrouve : un sous-réseau tiré des adresses des agents.
+type reseauTrouve struct {
+	p         netip.Prefix
+	nom, site string
+}
+
+// reseauxDe : sous-réseaux des adresses des agents (avec préfixe). Privé :
+// gardé. Public : gardé si deux machines au moins y sont, ou si l'une d'elles
+// a aussi une adresse privée (machine du réseau local : son IPv6 publique
+// est celle du LAN). Un VPS seul n'a que des adresses publiques : le réseau
+// de son hébergeur n'est pas gardé. Nom : « <interface> de <machine> » (la
+// première par ordre alphabétique).
+func reseauxDe(vues []vue) []reseauTrouve {
+	locales := map[string]bool{} // machines qui ont une adresse privée
+	for _, v := range vues {
+		if v.source == SourceAgent && privee(v.ip) {
+			locales[v.machine] = true
+		}
+	}
+	type acc struct {
+		machines map[string]string // machine → interface
+		site     string
+	}
+	par := map[netip.Prefix]*acc{}
+	for _, v := range vues {
+		if v.source != SourceAgent || v.bits == 0 {
+			continue
+		}
+		p, err := v.ip.Prefix(v.bits)
+		if err != nil || !ReseauGarde(p) {
+			continue
+		}
+		a := par[p]
+		if a == nil {
+			a = &acc{machines: map[string]string{}}
+			par[p] = a
+		}
+		a.machines[v.machine] = v.iface
+		if a.site == "" {
+			a.site = v.site
+		}
+	}
+	var out []reseauTrouve
+	for p, a := range par {
+		if !privee(p.Addr()) && len(a.machines) < 2 && !unLocal(a.machines, locales) {
+			continue
+		}
+		noms := make([]string, 0, len(a.machines))
+		for m := range a.machines {
+			noms = append(noms, m)
+		}
+		sort.Strings(noms)
+		nom := noms[0]
+		if i := a.machines[nom]; i != "" {
+			nom = i + " de " + nom
+		}
+		out = append(out, reseauTrouve{p: p, nom: borne(nom, 80), site: a.site})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].p.String() < out[j].p.String() })
+	return out
+}
+
+// unLocal : l'une des machines a-t-elle une adresse privée ?
+func unLocal(machines map[string]string, locales map[string]bool) bool {
+	for m := range machines {
+		if locales[m] {
+			return true
+		}
+	}
+	return false
+}

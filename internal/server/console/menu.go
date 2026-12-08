@@ -28,7 +28,8 @@ type entreeMenu struct {
 	// trop long pour y tenir sur une ligne (retour du 20/11).
 	Court string
 	// Option : entrée montrée seulement si l'option est activée dans les
-	// réglages (« explorer » : Réglages › Interface, SPEC § 149).
+	// réglages (« explorer » : Réglages › Interface, SPEC § 149 ; « ipam » :
+	// Réglages › Adresses IP, SPEC § 158).
 	Option string
 }
 
@@ -50,6 +51,9 @@ var entreesMenu = []entreeMenu{
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
 	{Cle: "bande-passante", Href: "/bande-passante", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
+	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
+	// passante, seulement si activé.
+	{Cle: "ipam", Href: "/adresses", Icone: "reseau", Libelle: "Adresses IP", Court: "IP", Option: "ipam"},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
@@ -143,7 +147,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		p.MenuElements = append(p.MenuElements, elementMenu{Titre: titre, Classe: fmtOrdre(g*30, g*30)})
 		var dansGroupe []entreeMenu
 		for _, e := range entreesMenu {
-			if e.Groupe == g && (!e.Admin || p.Admin) && (e.Option != "explorer" || p.Explorer) {
+			if e.Groupe == g && (!e.Admin || p.Admin) && p.optionActive(e.Option) {
 				dansGroupe = append(dansGroupe, e)
 			}
 		}
@@ -167,7 +171,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		bas = basDefaut
 	}
 	for _, c := range bas {
-		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) && (e.Option != "explorer" || p.Explorer) {
+		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) && p.optionActive(e.Option) {
 			p.MenuBas = append(p.MenuBas, p.lienDe(e))
 		}
 	}
@@ -296,3 +300,14 @@ func (c *Console) postMenu(q *req) {
 }
 
 func (m prefMode) vide() bool { return len(m.Ordre) == 0 && len(m.Caches) == 0 && len(m.Bas) == 0 }
+
+// optionActive : entrée sans option, ou option activée dans les réglages.
+func (p *Page) optionActive(option string) bool {
+	switch option {
+	case "explorer":
+		return p.Explorer
+	case "ipam":
+		return p.Ipam
+	}
+	return option == ""
+}

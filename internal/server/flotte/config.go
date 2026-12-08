@@ -21,6 +21,7 @@ import (
 	"mirador-stack/internal/agent/distant"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/ingestion"
+	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/secrets"
 )
@@ -159,6 +160,13 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 		for k, v := range m {
 			fusion[k] = v
 		}
+	}
+	// Adresses IP (SPEC § 158) : préfixe et MAC des adresses demandés à
+	// toutes les machines quand l'IPAM est activé ; jamais saisi à la main
+	// (une valeur venue des réglages est remplacée).
+	delete(fusion, "ipam")
+	if ipam.Actif(ctx, db) {
+		fusion["ipam"] = json.RawMessage("true")
 	}
 	// Collecteur (SPEC § 23.13) : la liste de ses équipements est posée par
 	// le serveur (rattachements de l'interface), jamais saisie à la main.

@@ -2484,10 +2484,21 @@ sommaire de la page).
   du VPS du 08/12 : CPU ~4 % d'un cœur en régime (objectif < 5 % tenu),
   pointes de 15 min à 5-6 % ; ramasse-miettes ~1 % ; mémoire propre
   ~205 Mio sous `GOMEMLIMIT=230MiB`. Aucun réglage changé.
+  Et SPEC § 158 étape 1 (Adresses IP, pour remplacer phpIPAM ;
+  désactivé par défaut). Coût mesuré (banc de 500 machines, 2 200
+  adresses) : relevé de 112 ms toutes les 5 min (0,04 % d'un cœur),
+  rien de gardé en mémoire entre deux relevés, page principale 7,6 ms,
+  page d'un /24 0,3 ms ; agent : écart dans le bruit (0,94 / 0,96 ms
+  toutes les 5 min) ; aucune série de métriques en plus.
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
+- SPEC § 158 étape 1 : **Adresses IP** (remplace phpIPAM). Après la mise
+  à jour : Réglages › Adresses IP › « Activer », attendre 5 min, ouvrir
+  « Adresses IP » (menu). Vérifier les sous-réseaux trouvés, leurs noms,
+  les premières libres ; essayer une note. Étape 2 (voisins ARP, clients
+  UniFi, Proxmox, scan ping en option) après validation.
 - SPEC § 157 : Explorer, une courbe en % a une échelle automatique
   (plus de 0 à 100 % fixe) ; carte « Temps de calcul » jugée sur 1 h (une
   pointe de 15 min ne la passe plus en « à regarder »).

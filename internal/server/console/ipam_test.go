@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"strings"
+	"testing"
+
+	"mirador-stack/internal/server/auth"
+)
+
+// ipamOctets : adresse sur 16 octets, comme dans la base (ipam.octets).
+func ipamOctets(s string) []byte {
+	b := netip.MustParseAddr(s).Unmap().As16()
+	return b[:]
+}
+
+// ipamDonnees : un sous-réseau 192.168.10.0/24 avec une machine du parc, un
+// appareil UniFi, un inconnu, un conflit (deux MAC à 10 min d'écart), et une
+// adresse de VPS hors sous-réseau.
+func (b *banc) ipamDonnees(t *testing.T) {
+	t.Helper()
+	ts := b.h.maintenant().Unix()
+	p := netip.MustParsePrefix("192.168.10.0/24")
+	if _, err := b.db.Exec(`INSERT INTO ipam_reseaux(prefixe, debut, fin, nom, site, premiere, derniere) VALUES (?, ?, ?, 'eth0 de pve1', '', ?, ?)`,
+		p.String(), ipamOctets("192.168.10.0"), ipamOctets("192.168.10.255"), ts-86400, ts); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []struct {
+		ip, mac, nom, machine, iface string
+		sources                      int
+		age                          int64
+	}{
+		{"192.168.10.1", "aa:bb:cc:00:00:01", "", "pve1", "eth0", 1, 0},
+		{"192.168.10.20", "aa:bb:cc:00:00:20", "borne-salon", "", "", 2, 0},
+		{"192.168.10.50", "aa:bb:cc:00:00:50", "", "", "", 1, 0},
+		{"192.168.10.60", "aa:bb:cc:00:00:61", "", "", "", 1, 0},
+		{"192.168.10.60", "aa:bb:cc:00:00:62", "", "", "", 1, 600},
+		{"203.0.113.5", "aa:bb:cc:00:00:99", "", "vps1", "ens3", 1, 0},
+	} {
+		if _, err := b.db.Exec(`INSERT INTO ipam_adresses(octets, mac, adresse, nom, machine, interface, site, sources, premiere, derniere) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?)`,
+			ipamOctets(a.ip), a.mac, a.ip, a.nom, a.machine, a.iface, a.sources, ts-86400, ts-a.age); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// connecterLecture : compte en lecture seule « lea », connecté avec sa 2FA.
+func (b *banc) connecterLecture(t *testing.T) *http.Client {
+	t.Helper()
+	if err := auth.CreerUtilisateur(context.Background(), b.db, "lea", auth.RoleLecture, "mot de passe de lea", "test", "", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	lea := b.client()
+	b.post(lea, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, c2fa, _ := b.get(lea, "/connexion/2fa-creer")
+	sl := strings.ReplaceAll(trouver(t, reSecret, c2fa), " ", "")
+	b.post(lea, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, c2fa)}, "code": {b.code(sl)}})
+	return lea
+}
+
+func (b *banc) nbAudit(action string) int {
+	var n int
+	_ = b.db.QueryRow(`SELECT COUNT(*) FROM audit WHERE action = ?`, action).Scan(&n)
+	return n
+}
+
+// Adresses IP (demande du 08/12, SPEC § 158) : désactivé par défaut (404, pas
+// de menu) ; activé : pages lisibles par tous les comptes, notes et réglages
+// réservés aux administrateurs et audités.
+func TestIpamInterface(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.ipamDonnees(t)
+
+	// 1. Désactivé : 404, pas d'entrée de menu ; la page de réglages existe.
+	code, corps, _ := b.get(cl, "/adresses")
+	if code != http.StatusNotFound || !strings.Contains(corps, "désactivées") {
+		t.Fatalf("désactivé : %d", code)
+	}
+	if strings.Contains(corps, `href="/adresses"`) {
+		t.Error("entrée de menu présente alors que l'IPAM est désactivé")
+	}
+	if code, _, _ := b.get(cl, "/adresses/reseau?p=192.168.10.0/24"); code != http.StatusNotFound {
+		t.Errorf("sous-réseau, désactivé : %d", code)
+	}
+	code, corps, _ = b.get(cl, "/reglages/adresses-ip")
+	if code != http.StatusOK || !strings.Contains(corps, "Activer les adresses IP") {
+		t.Fatalf("réglages : %d", code)
+	}
+
+	// 2. Activation : enregistrée, auditée.
+	csrf := b.csrf(cl, "/reglages/adresses-ip")
+	b.post(cl, "/reglages/adresses-ip", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
+	if b.nbAudit("reglages_ipam") != 1 {
+		t.Error("activation non auditée")
+	}
+	// Valeur fausse : refusée, rien de changé.
+	b.post(cl, "/reglages/adresses-ip", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"},
+		"libre_jours": {"0"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
+	if b.nbAudit("reglages_ipam") != 1 {
+		t.Error("réglage faux accepté")
+	}
+
+	// 3. Page principale.
+	code, corps, _ = b.get(cl, "/adresses")
+	if code != http.StatusOK {
+		t.Fatalf("activé : %d", code)
+	}
+	for _, attendu := range []string{"<h1>Adresses IP</h1>", `href="/adresses"`, "192.168.10.0/24", "eth0 de pve1",
+		"1 conflit", "dans aucun sous-réseau connu", `href="/adresses/reseau?p=autres"`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("page : %q absent", attendu)
+		}
+	}
+	// Recherche par MAC.
+	if _, c, _ := b.get(cl, "/adresses?q=aa:bb:cc:00:00:20"); !strings.Contains(c, "borne-salon") {
+		t.Error("recherche par MAC : borne-salon absente")
+	}
+
+	// 4. Sous-réseau : plan, liste, filtre.
+	code, corps, _ = b.get(cl, "/adresses/reseau?p=192.168.10.0/24")
+	if code != http.StatusOK {
+		t.Fatalf("sous-réseau : %d", code)
+	}
+	for _, attendu := range []string{`class="ipam-grille"`, `class="m" title="192.168.10.1 : pve1"`, `class="c" title="192.168.10.20 : borne-salon"`,
+		`class="v" title="192.168.10.50 : inconnu"`, `class="x" title="192.168.10.60 : conflit"`, `class="r" title="192.168.10.0 : réseau / diffusion"`,
+		`id="a-192-168-10-1"`, `name="note"`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("sous-réseau : %q absent", attendu)
+		}
+	}
+	if _, c, _ := b.get(cl, "/adresses/reseau?p=192.168.10.0/24&f=conflits"); !strings.Contains(c, "192.168.10.60") || strings.Contains(c, "<code class=\"sans-coupure\">192.168.10.1</code>") {
+		t.Error("filtre conflits")
+	}
+	if _, c, _ := b.get(cl, "/adresses/reseau?p=192.168.10.0/24&f=libres"); !strings.Contains(c, "192.168.10.2") {
+		t.Error("filtre libres : 192.168.10.2 absente")
+	}
+	if _, c, _ := b.get(cl, "/adresses/reseau?p=autres"); !strings.Contains(c, "203.0.113.5") || !strings.Contains(c, "vps1") {
+		t.Error("hors sous-réseau : 203.0.113.5 absente")
+	}
+	if code, _, _ := b.get(cl, "/adresses/reseau?p=10.99.0.0/16"); code == http.StatusOK {
+		t.Error("sous-réseau inconnu servi")
+	}
+
+	// 5. Notes : enregistrées et auditées ; retour hors /adresses ignoré.
+	csrf = b.csrf(cl, "/adresses/reseau?p=192.168.10.0/24")
+	_, _, h := b.post(cl, "/adresses/note", url.Values{"csrf": {csrf}, "genre": {"a"}, "valeur": {"192.168.10.50"}, "note": {"imprimante du bureau"},
+		"retour": {"https://exemple.org/"}})
+	if loc := h.Get("Location"); strings.Contains(loc, "exemple.org") {
+		t.Errorf("retour vers un autre site : %q", loc)
+	}
+	b.post(cl, "/adresses/note", url.Values{"csrf": {csrf}, "genre": {"r"}, "valeur": {"192.168.10.0/24"}, "note": {"LAN maison"},
+		"retour": {"/adresses/reseau?p=192.168.10.0/24"}})
+	if b.nbAudit("ipam_note") != 2 {
+		t.Errorf("notes auditées : %d, attendu 2", b.nbAudit("ipam_note"))
+	}
+	_, corps, _ = b.get(cl, "/adresses/reseau?p=192.168.10.0/24")
+	if !strings.Contains(corps, `value="imprimante du bureau"`) || !strings.Contains(corps, "LAN maison") {
+		t.Error("notes absentes de la page")
+	}
+	if _, c, _ := b.get(cl, "/adresses?q=imprimante"); !strings.Contains(c, "192.168.10.50") {
+		t.Error("recherche dans les notes")
+	}
+
+	// 6. Compte en lecture : voit tout, ne règle rien.
+	lea := b.connecterLecture(t)
+	code, corps, _ = b.get(lea, "/adresses/reseau?p=192.168.10.0/24")
+	if code != http.StatusOK || !strings.Contains(corps, "imprimante du bureau") {
+		t.Fatalf("lecture : %d", code)
+	}
+	if strings.Contains(corps, `action="/adresses/note"`) {
+		t.Error("lecture : formulaire de note visible")
+	}
+	if _, c, _ := b.get(lea, "/"); !strings.Contains(c, `href="/adresses"`) {
+		t.Error("lecture : entrée de menu absente")
+	}
+	_, cl2, _ := b.get(lea, "/adresses")
+	b.post(lea, "/adresses/note", url.Values{"csrf": {trouver(t, reCSRF, cl2)}, "genre": {"a"}, "valeur": {"192.168.10.50"}, "note": {"pirate"}})
+	if b.nbAudit("ipam_note") != 2 {
+		t.Error("lecture : note acceptée")
+	}
+
+	// 7. Désactivation : de nouveau 404, notes gardées.
+	b.post(cl, "/reglages/adresses-ip", url.Values{"csrf": {b.csrf(cl, "/reglages/adresses-ip")},
+		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
+	if code, _, _ := b.get(cl, "/adresses"); code != http.StatusNotFound {
+		t.Errorf("désactivé à nouveau : %d", code)
+	}
+	if _, c, _ := b.get(cl, "/"); strings.Contains(c, `href="/adresses"`) {
+		t.Error("menu après désactivation")
+	}
+	var n int
+	_ = b.db.QueryRow(`SELECT COUNT(*) FROM ipam_notes`).Scan(&n)
+	if n != 2 {
+		t.Errorf("notes après désactivation : %d", n)
+	}
+}
