@@ -15,6 +15,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,6 +41,9 @@ const (
 	FormatGotify  = "gotify"  // /message, en-tête X-Gotify-Key
 	FormatMatrix  = "matrix"  // PUT …/send/m.room.message/<id>, jeton d'accès
 	FormatSlack   = "slack"   // Slack et Mattermost : {"text": …}
+	// SPEC § 167 : deux messageries courantes en entreprise et sur téléphone.
+	FormatTeams    = "teams"    // Microsoft Teams (Workflows) : carte adaptative
+	FormatPushover = "pushover" // api.pushover.net, secret « jeton_appli:clé_utilisateur »
 )
 
 // FormatsWebhook : formats proposés dans l'interface (code, nom).
@@ -48,7 +53,13 @@ var FormatsWebhook = [][2]string{
 	{FormatGotify, "Gotify"},
 	{FormatMatrix, "Matrix"},
 	{FormatSlack, "Slack / Mattermost"},
+	{FormatTeams, "Microsoft Teams"},
+	{FormatPushover, "Pushover"},
 }
+
+// rePushover : « jeton de l'application:clé de l'utilisateur ou du groupe »
+// (30 lettres et chiffres chacun chez Pushover ; un peu de marge).
+var rePushover = regexp.MustCompile(`^[A-Za-z0-9]{20,40}:[A-Za-z0-9]{20,40}$`)
 
 // Webhook : réglage du canal. L'adresse compte comme un secret (Discord,
 // Slack et Home Assistant y mettent leur jeton) : chiffrée, jamais montrée.
@@ -78,6 +89,9 @@ func (w *Webhook) valider() error {
 	if !connu {
 		return fmt.Errorf("webhook.format %q inconnu", w.Format)
 	}
+	if w.Format == FormatPushover && w.Secret != "" && !secrets.EstChiffre(w.Secret) && w.Secret != "***" && !rePushover.MatchString(w.Secret) {
+		return errors.New("webhook.secret (Pushover) : « jeton_application:clé_utilisateur » attendu")
+	}
 	if secrets.EstChiffre(w.URL) || w.URL == "***" {
 		return nil
 	}
@@ -95,6 +109,9 @@ func (w *Webhook) validerURL(adresse string) error {
 	if w.Format == FormatMatrix && !strings.HasSuffix(strings.TrimRight(u.Path, "/"), "/send/m.room.message") {
 		return errors.New("webhook.url (Matrix) : …/_matrix/client/v3/rooms/<salon>/send/m.room.message attendu")
 	}
+	if w.Format == FormatPushover && !strings.HasSuffix(u.Path, "/messages.json") {
+		return errors.New("webhook.url (Pushover) : https://api.pushover.net/1/messages.json attendu")
+	}
 	return nil
 }
 
@@ -110,8 +127,9 @@ func (w *webhook) Nom() string { return NomWebhook }
 // messagerie, détail structuré pour le JSON mirador).
 func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 	o.HTML = false
-	// Gotify et JSON mirador ont un champ titre : il n'est pas répété dans le texte.
-	o.TitreAPart = format == FormatGotify || format == FormatJSON
+	// Gotify, Teams, Pushover et JSON mirador ont un champ titre : il n'est
+	// pas répété dans le texte.
+	o.TitreAPart = format == FormatGotify || format == FormatJSON || format == FormatTeams || format == FormatPushover
 	// Mentions et faux liens venus des logs (revue du 28/11, M5) : extraits
 	// en bloc de code (Discord, Slack, Mattermost), mentions coupées.
 	switch format {
@@ -139,6 +157,34 @@ func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 		return json.Marshal(map[string]any{"msgtype": "m.text", "body": sansMentions(txt),
 			"format": "org.matrix.custom.html", "formatted_body": sansMentions(strings.ReplaceAll(Texte(m, o), "\n", "<br>")),
 			"m.mentions": map[string]any{}})
+	case FormatTeams:
+		// Carte adaptative (webhook « Workflows » de Teams, qui remplace les
+		// connecteurs Office 365). Texte en markdown simple : un faux lien
+		// venu des logs ([texte](adresse)) est cassé, sans changer l'affichage.
+		o.Max = 8000
+		couleur := map[string]string{alertes.Critique: "Attention", alertes.Avertissement: "Warning"}[m.Gravite]
+		if couleur == "" {
+			couleur = "Default"
+		}
+		texte := sansLiensMarkdown(strings.ReplaceAll(Texte(m, o), "\n", "\n\n"))
+		carte := map[string]any{"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.4",
+			"body": []map[string]any{
+				{"type": "TextBlock", "text": sansLiensMarkdown(titreCourt(m, o)), "weight": "Bolder", "size": "Medium", "wrap": true, "color": couleur},
+				{"type": "TextBlock", "text": texte, "wrap": true}}}
+		return json.Marshal(map[string]any{"type": "message", "attachments": []map[string]any{
+			{"contentType": "application/vnd.microsoft.card.adaptive", "content": carte}}})
+	case FormatPushover:
+		// Corps sans les clés : ajoutées par Envoyer (formulaire encodé).
+		o.Max = 1024 // limite de Pushover
+		prio := map[string]int{alertes.Critique: 1, alertes.Avertissement: 0}[m.Gravite]
+		if prio == 0 && m.Gravite != alertes.Avertissement {
+			prio = -1
+		}
+		titre := titreCourt(m, o)
+		if r := []rune(titre); len(r) > 250 {
+			titre = string(r[:249]) + "…"
+		}
+		return json.Marshal(map[string]any{"title": titre, "message": Texte(m, o), "priority": prio})
 	}
 	// JSON mirador.
 	type alerteJSON struct {
@@ -203,6 +249,10 @@ func corpsWebhook(format string, m *Message, o Mise) ([]byte, error) {
 // écrire <!channel>, <!everyone>, <@U123> ni un faux lien <https://…|texte>.
 var echapperSlack = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
+// sansLiensMarkdown : « ](» coupé par une espace sans largeur : un texte venu
+// des logs ne peut plus écrire un faux lien [texte](adresse) dans Teams.
+func sansLiensMarkdown(s string) string { return strings.ReplaceAll(s, "](", "]\u200b(") }
+
 // sansMentions : une espace sans largeur après chaque « @ » : « @channel »,
 // « @all », « @here » (Mattermost), « @room » (Matrix) ou « @nom » ne
 // mentionnent plus personne ; le texte affiché ne change pas.
@@ -247,13 +297,27 @@ func (w *webhook) Envoyer(ctx context.Context, m *Message, o Mise) error {
 		_, _ = rand.Read(b)
 		methode, adresse = http.MethodPut, strings.TrimRight(w.url, "/")+"/mirador"+hex.EncodeToString(b)
 	}
+	typeCorps := "application/json"
+	if w.format == FormatPushover {
+		// Pushover : formulaire encodé, clés dans le corps (jamais dans l'adresse).
+		var p struct {
+			Titre    string `json:"title"`
+			Message  string `json:"message"`
+			Priorite int    `json:"priority"`
+		}
+		_ = json.Unmarshal(corps, &p)
+		jeton, user, _ := strings.Cut(w.secret, ":")
+		v := url.Values{"token": {jeton}, "user": {user}, "title": {p.Titre}, "message": {p.Message},
+			"priority": {strconv.Itoa(p.Priorite)}}
+		corps, typeCorps = []byte(v.Encode()), "application/x-www-form-urlencoded"
+	}
 	req, err := http.NewRequestWithContext(ctx, methode, adresse, bytes.NewReader(corps))
 	if err != nil {
 		return errors.New("webhook : requête impossible")
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", typeCorps)
 	req.Header.Set("User-Agent", "mirador-server")
-	if w.secret != "" {
+	if w.secret != "" && w.format != FormatPushover {
 		if w.format == FormatGotify {
 			req.Header.Set("X-Gotify-Key", w.secret)
 		} else {
@@ -314,6 +378,9 @@ func fabriquerWebhook(c *Canaux, cle []byte) (Canal, error) {
 		if s, err = secrets.Dechiffrer(cle, usageWebhookSecret, w.Secret); err != nil {
 			return nil, fmt.Errorf("webhook.secret : %w", err)
 		}
+	}
+	if w.Format == FormatPushover && !rePushover.MatchString(s) {
+		return nil, errors.New("webhook.secret (Pushover) : « jeton_application:clé_utilisateur » attendu")
 	}
 	prive := c.ReseauPrive || w.ReseauPrive
 	return &webhook{url: adresse, format: w.Format, secret: s, client: clientHTTP(prive), prive: prive}, nil
