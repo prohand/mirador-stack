@@ -10200,13 +10200,44 @@ base sont corrigés par la migration 0044.
 - Journaux du serveur : en français (CrowdSec lit « console : échec de
   connexion »). Codes d'audit, noms des métriques, des règles techniques,
   des champs : inchangés.
+- Restent en français (voulu) : noms techniques des règles
+  (`DisquePresquePlein`, avec leur libellé traduit à côté), tout ce que
+  l'utilisateur écrit, textes envoyés par les agents (raison d'un échec de
+  mise à jour), titres des tableaux importés de Grafana, noms automatiques
+  des réseaux IPAM déjà en base (« eth0 de fw », modifiables).
 - Tests : `TestGabaritsSansTexteNonTraduit` (aucun texte visible sans
   `{{t}}`), `TestClesTraduites` (chaque clé a sa traduction, une même
-  phrase n'a qu'une traduction), rendus anglais par partie.
+  phrase n'a qu'une traduction), `TestPreTraduire`, rendus anglais par
+  partie (`anglais_*_test.go`, messages : `notif/anglais_test.go`),
+  diagnostic de tout le site en anglais (`I18N_RESTE=1`,
+  `TestResteDuFrancais` : ne trouve plus que des données). Français
+  inchangé : tous les tests existants passent. Rendu vérifié dans un
+  navigateur (démo en anglais, aucune erreur de script).
 
 ### Coût (mesuré)
 
-COUT_A_REMPLIR
+Mesuré avec `MESURE_LANGUE=1 go test -run TestMesureLangue
+./internal/server/console/` et `go test -bench Message ./internal/i18n/`
+(processeur du banc, Xeon 2,1 GHz) :
+
+| Quoi | Mémoire gardée | Temps (une fois) | Quand |
+|---|---|---|---|
+| Gabarits français | 7,6 Mio (7,4 avant) | 35-50 ms | au démarrage, comme avant |
+| Gabarits anglais | 7,6 Mio | 40-50 ms | à la 1re page anglaise |
+| Catalogue (6 266 phrases) | 0,75 Mio | 7 ms | à la 1re page anglaise |
+| Modèles de phrases (avec valeurs) | 0,3 Mio | 2 ms | au 1er message anglais |
+
+- **Tout en français (cas de l'utilisateur)** : +0,3 Mio, rien d'autre
+  (le catalogue n'est pas lu).
+- **Un compte en anglais** : +8,6 Mio en tout, une fois.
+- Les ~3 000 textes fixes des gabarits sont traduits à la lecture (pas à
+  chaque page) : 9,9 → 7,6 Mio par langue, page aussi rapide qu'avant.
+- Message de retour ou valeur traduite : 3 µs (modèle reconnu), 7 µs
+  (phrase inconnue, reste en français). Première version avec des
+  expressions régulières : 5,5 Mio et 235 µs, remplacée.
+- Binaire : +0,9 Mo (catalogue embarqué, 0,5 Mo de JSON).
+- Scripts : `/static/i18n-en.js` (~10 Ko) chargé seulement en anglais.
+- Disque, réseau, agents : rien.
 
 ### Menaces
 
