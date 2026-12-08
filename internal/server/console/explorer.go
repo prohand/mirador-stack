@@ -115,20 +115,26 @@ func (c *Console) pageExplorer(q *req) {
 	}
 	ctx := q.r.Context()
 	r := lireRequeteExplorer(q.r.URL.Query())
-	d := donneesExplorer{R: r, Unites: unitesProposees}
+	d := donneesExplorer{R: r}
+	// Noms des unités : traduits sur une copie (la liste est partagée).
+	for _, u := range unitesProposees {
+		d.Unites = append(d.Unites, uniteProposee{Code: u.Code, Nom: q.T(u.Nom)})
+	}
 	for _, p := range periodesProposees {
-		d.Periodes = append(d.Periodes, lienPeriode{Texte: periodeFr(p), URL: "/explorer?" + r.valeurs(p).Encode(), Actif: p == r.Periode})
+		d.Periodes = append(d.Periodes, lienPeriode{Texte: q.V(periodeFr(p)), URL: "/explorer?" + r.valeurs(p).Encode(), Actif: p == r.Periode})
 	}
 	for _, e := range exemplesExplorer {
 		x := requeteExplorer{Expr: e.Expr, Legende: e.Legende, Unite: e.Unite}
 		d.Exemples = append(d.Exemples, "/explorer?"+x.valeurs(r.Periode).Encode())
-		d.Titres = append(d.Titres, e.Titre)
+		d.Titres = append(d.Titres, q.T(e.Titre))
 	}
 	for _, m := range c.metriquesRecues(ctx, q.t) {
 		d.Metriques = append(d.Metriques, m.Nom)
 	}
 	if r.Expr != "" {
 		c.remplirExplorer(ctx, &d, q.t)
+		// Erreur et explication : écrites en français, traduites à l'affichage.
+		d.Erreur, d.Explication = q.T(d.Erreur), q.T(d.Explication)
 	}
 	c.rendre(q, "explorer", "Explorer", "explorer", d)
 }
@@ -169,13 +175,13 @@ func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t tim
 func (c *Console) donneesExplorer(q *req) {
 	if !c.explorerActif() {
 		q.w.WriteHeader(http.StatusNotFound)
-		ecrireCourbe(q, jsonCourbe{Erreur: "Explorer désactivé (Réglages › Interface)"})
+		ecrireCourbe(q, jsonCourbe{Erreur: q.T("Explorer désactivé (Réglages › Interface)")})
 		return
 	}
 	r := lireRequeteExplorer(q.r.URL.Query())
 	if r.Expr == "" {
 		q.w.WriteHeader(http.StatusBadRequest)
-		ecrireCourbe(q, jsonCourbe{Erreur: "requête vide"})
+		ecrireCourbe(q, jsonCourbe{Erreur: q.T("requête vide")})
 		return
 	}
 	ecrireCourbe(q, c.courbe(q.r.Context(), []Requete{{ID: "A", Expr: r.Expr, Legende: r.Legende}}, r.Unite, map[string]string{}, r.Duree, q.t))

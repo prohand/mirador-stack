@@ -165,7 +165,7 @@ func TestBandePassanteDirectPage(t *testing.T) {
 		`<a class="grise" href="/bandwidth?periode=15min#bp-vm" title="Pas mesuré en direct : voir la période 15 min">VM et conteneurs Proxmox <span class="doux">· 15 min</span></a>`,
 		`href="/bandwidth?periode=15min&amp;vue=adresses" title="Pas mesuré en direct : voir la période 15 min">Par adresse`,
 		// Bandeau, Pause, cartes, tableau.
-		"<strong data-bpd-titre>En direct</strong><span data-bpd-etat> · 9 machines suivies · chaque seconde · s'arrête dans 15 min 00 s</span>", "data-bpd-pause>Pause</button>",
+		"<strong data-bpd-titre>En direct</strong><span data-bpd-etat> · 9 machines suivies · chaque seconde · s&#39;arrête dans 15 min 00 s</span>", "data-bpd-pause>Pause</button>",
 		"↓ Reçu", "↑ Envoyé", "En tête en ce moment", "60 dernières secondes", ">Part</th>",
 		"Même échelle pour toutes les lignes : une courbe haute = une machine qui consomme beaucoup. Part = part du total des machines suivies.",
 		"reçu (au-dessus)", "envoyé (en dessous)",

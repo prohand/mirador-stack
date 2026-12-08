@@ -81,7 +81,7 @@ func TestPageBandePassante(t *testing.T) {
 		t.Fatalf("page : %d", code)
 	}
 	for _, attendu := range []string{"<h1>Bande passante</h1>",
-		"Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu + envoyé, interfaces virtuelles écartées.",
+		"Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu &#43; envoyé, interfaces virtuelles écartées.",
 		// Choix : période, affichage, site, onglets.
 		`aria-current="page">1 h</a>`, `>Débit moyen</a>`, `>Volume</a>`, `<option value="bureau">bureau</option>`, ">Par adresse</a>",
 		// Cartes : tout le parc (11 + 0,6 Mbit/s) ; plus gros : nas.

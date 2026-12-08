@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/stockage"
 )
@@ -149,6 +150,11 @@ func groupesBruts(ls []stockage.Ligne) []*motifs.Groupe {
 // « rares », « erreurs » ou « nouveaux ». debut, fin : période (ms) pour la
 // petite courbe ; reg : registre (nil : pas de « vu la 1re fois »).
 func regrouper(ls []stockage.Ligne, tri string, debut, fin int64, reg *motifs.Registre, t time.Time) []groupeLogs {
+	return regrouperL(i18n.FR, ls, tri, debut, fin, reg, t)
+}
+
+// regrouperL : regrouper, textes (« vu la 1re fois », courbe) dans une langue.
+func regrouperL(lg i18n.Langue, ls []stockage.Ligne, tri string, debut, fin int64, reg *motifs.Registre, t time.Time) []groupeLogs {
 	var out []groupeLogs
 	loc := fuseau.Load()
 	for _, gb := range groupesBruts(ls) {
@@ -172,13 +178,13 @@ func regrouper(ls []stockage.Ligne, tri string, debut, fin int64, reg *motifs.Re
 		}
 		g.Classe = classeNiveau(g.Niveau)
 		sort.Strings(g.Machines)
-		g.Evolution = svgEvolution(ts, debut, fin, g.Classe == "err")
+		g.Evolution = svgEvolution(lg, ts, debut, fin, g.Classe == "err")
 		if reg != nil {
 			if p, ok := reg.Vu(gb.Jetons); ok {
 				g.premier, g.Nouveau = p, reg.Nouveau(p, t)
 				vu := time.Unix(p, 0)
 				if t.Sub(vu) < 24*time.Hour {
-					g.PremierVu = depuis(vu.UnixMilli())
+					g.PremierVu = i18n.Valeur(lg, depuis(vu.UnixMilli()))
 				} else {
 					g.PremierVu = vu.In(loc).Format("02/01")
 				}
@@ -228,7 +234,7 @@ func regrouper(ls []stockage.Ligne, tri string, debut, fin int64, reg *motifs.Re
 }
 
 // svgEvolution : lignes du groupe sur la période, 30 barres.
-func svgEvolution(ts []int64, debut, fin int64, erreur bool) template.HTML {
+func svgEvolution(lg i18n.Langue, ts []int64, debut, fin int64, erreur bool) template.HTML {
 	const nb, l, h = 30, 120.0, 22.0
 	if fin <= debut || len(ts) == 0 {
 		return ""
@@ -246,7 +252,8 @@ func svgEvolution(ts []int64, debut, fin int64, erreur bool) template.HTML {
 		couleur = "var(--erreur)"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg class="evolution-motif" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f" role="img" aria-label="Évolution sur la période">`, l, h, l, h)
+	fmt.Fprintf(&b, `<svg class="evolution-motif" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s">`, l, h, l, h,
+		template.HTMLEscapeString(i18n.T(lg, "Évolution sur la période")))
 	for k, n := range c {
 		if n == 0 {
 			continue
@@ -303,6 +310,11 @@ const (
 )
 
 func calculerHistogramme(ls []stockage.Ligne, debut, fin int64, loc *time.Location) histogramme {
+	return calculerHistogrammeL(i18n.FR, ls, debut, fin, loc)
+}
+
+// calculerHistogrammeL : calculerHistogramme, textes du survol dans une langue.
+func calculerHistogrammeL(lg i18n.Langue, ls []stockage.Ligne, debut, fin int64, loc *time.Location) histogramme {
 	h := histogramme{Debut: debut, Fin: fin}
 	if fin <= debut {
 		return h
@@ -341,12 +353,12 @@ func calculerHistogramme(ls []stockage.Ligne, debut, fin int64, loc *time.Locati
 		b.YErreur = b.YAvert - b.HErreur
 		t0 := time.UnixMilli(debut + int64(float64(i)*pas)).In(loc)
 		t1 := time.UnixMilli(debut + int64(float64(i+1)*pas)).In(loc)
-		b.Titre = fmt.Sprintf("%s – %s : ", t0.Format("02/01 15:04"), t1.Format("15:04")) + accorderTexte(fmt.Sprintf("%d ligne(s)", b.N))
+		b.Titre = fmt.Sprintf("%s – %s", t0.Format("02/01 15:04"), t1.Format("15:04")) + deuxPointsOutils(lg) + accorderTexteL(lg, i18n.Tf(lg, "%d ligne(s)", b.N))
 		if b.Erreurs > 0 {
-			b.Titre += accorderTexte(fmt.Sprintf(", %d erreur(s)", b.Erreurs))
+			b.Titre += accorderTexteL(lg, i18n.Tf(lg, ", %d erreur(s)", b.Erreurs))
 		}
 		if b.Avertissements > 0 {
-			b.Titre += accorderTexte(fmt.Sprintf(", %d avertissement(s)", b.Avertissements))
+			b.Titre += accorderTexteL(lg, i18n.Tf(lg, ", %d avertissement(s)", b.Avertissements))
 		}
 	}
 	h.Barres = barres
