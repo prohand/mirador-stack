@@ -27,6 +27,8 @@
 <label>{{t "Adresses autorisées"}} <textarea name="ips" rows="3" maxlength="4096" placeholder="{{t "vide = toutes ; ex. 203.0.113.0/24, 2001:db8::/48"}}">{{$s.IPs}}</textarea>
 <small class="aide">{{t "Virgules ; préfixes acceptés."}}</small>
 <small>{{t "Votre adresse :"}} <code>{{.D.MonIP}}</code>. <strong>{{t "À confirmer sous 2 min"}}</strong>{{t ", sinon l'ancienne liste revient."}}</small></label>
+<label class="case"><input type="checkbox" name="filtre_proxy" value="1" {{if $s.FiltreProxy}}checked{{end}}> {{t "Adresses déjà filtrées par le proxy (Pangolin, nginx…)"}}</label>
+<small class="aide">{{t "Seulement pour le bilan : mirador ne vérifie pas ce filtrage. La liste ci-dessus reste possible en plus."}}</small>
 <label class="case"><input type="checkbox" name="passkey_seule" value="1" {{if not $s.SansPasskeySeule}}checked{{end}}> {{t "Connexion par passkey seule (sans mot de passe)"}}</label>
 <small class="aide">{{t "L'appareil demande le code PIN, l'empreinte ou le visage."}}</small>
 </div></section>

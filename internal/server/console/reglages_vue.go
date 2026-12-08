@@ -237,9 +237,12 @@ func bilanSecurite(s Securite, us []auth.Utilisateur) []pointBilan {
 	if admins == 1 {
 		out = append(out, pointBilan{OK: true, Texte: "Un seul administrateur : garder ses codes de secours à l'abri (« Mon compte »)", Lien: "/account"})
 	}
-	if strings.TrimSpace(s.IPs) == "" {
-		out = append(out, pointBilan{Texte: "Interface ouverte à toutes les adresses : la limiter dans « Accès » ci-dessous si possible", Lien: "#acces"})
-	} else {
+	switch {
+	case strings.TrimSpace(s.IPs) == "" && s.FiltreProxy:
+		out = append(out, pointBilan{OK: true, Texte: "Adresses filtrées par le proxy (déclaré dans « Accès »)", Lien: "#acces"})
+	case strings.TrimSpace(s.IPs) == "":
+		out = append(out, pointBilan{Texte: "Interface ouverte à toutes les adresses : la limiter dans « Accès » ci-dessous, ou cocher « Adresses déjà filtrées par le proxy »", Lien: "#acces"})
+	default:
 		out = append(out, pointBilan{OK: true, Texte: "Interface limitée aux adresses autorisées"})
 	}
 	out = append(out, pointBilan{OK: true, Texte: fmt.Sprintf("Verrouillage après %d échecs, pendant %s", s.Echecs, dureeCourte(time.Duration(s.Verrou)))})

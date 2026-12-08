@@ -492,6 +492,7 @@ func (c *Console) postSecurite(q *req) {
 			}
 			s.IPs = strings.TrimSpace(q.r.PostFormValue("ips"))
 			s.SansPasskeySeule = q.r.PostFormValue("passkey_seule") == ""
+			s.FiltreProxy = q.r.PostFormValue("filtre_proxy") != ""
 			s.SansConfiance = q.r.PostFormValue("confiance") == ""
 			var e6, e7 error
 			s.ConfianceMax, e6 = lireDureeUnite(q.r, "confiance_max", "j")
