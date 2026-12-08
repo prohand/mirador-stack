@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -239,6 +240,28 @@ func (c *Console) pageElements(q *req) {
 	d.Page = min(max(d.Page, 1), d.Pages)
 	debut := (d.Page - 1) * elementsParPage
 	d.Lignes = d.Lignes[debut:min(debut+elementsParPage, d.Total)]
+	// Textes produits ici (états, « le serveur », sortes des éléments
+	// d'une application) dans la langue de l'interface ; copies, la liste
+	// commune (ruche, fiches) reste en français.
+	if q.l != i18n.FR {
+		for i := range d.Lignes {
+			e := &d.Lignes[i]
+			e.Etat = q.T(e.Etat) // « Lente · 12 ms », « En marche · sain »…
+			liens := make([]lienElement, len(e.Liens))
+			for j, x := range e.Liens {
+				switch {
+				case x.Quoi == "faite depuis" && x.Lien == "":
+					x.Nom = q.T(x.Nom) // « le serveur »
+				case x.Quoi == "comprend":
+					if sorte, nom, ok := strings.Cut(x.Nom, " "); ok {
+						x.Nom = q.T(sorte) + " " + nom
+					}
+				}
+				liens[j] = x
+			}
+			e.Liens = liens
+		}
+	}
 	lien := func(p int) string {
 		v := url.Values{}
 		for k, x := range map[string]string{"sorte": d.Sorte, "etiquette": d.Filtre, "q": d.Q} {

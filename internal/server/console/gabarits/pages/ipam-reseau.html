@@ -2,26 +2,26 @@
 {{/* Un sous-réseau (maquette validée le 08/12, SPEC § 158). */}}
 <p class="ipam-fil"><a href="/ipam">IPAM</a> ›</p>
 <div class="titre-page"><div><h1>{{if $d.Autres}}{{$d.Nom}}{{else}}<code>{{$d.Prefixe}}</code> · {{$d.Nom}}{{end}}</h1>
-<p>{{if $d.Autres}}Adresses vues qui ne sont dans aucun sous-réseau connu : VPS, appareils d'un réseau sans agent, agents pas encore à jour.{{else}}{{if $d.Site}}Site {{$d.Site}} · {{end}}{{if $d.Note}}nom trouvé : {{$d.NomTrouve}}{{else}}nom trouvé automatiquement{{end}}{{end}}</p></div></div>
+<p>{{if $d.Autres}}{{t "Adresses vues qui ne sont dans aucun sous-réseau connu : VPS, appareils d'un réseau sans agent, agents pas encore à jour."}}{{else}}{{if $d.Site}}{{tf "Site %s" $d.Site}} · {{end}}{{if $d.Note}}{{tf "nom trouvé : %s" $d.NomTrouve}}{{else}}{{t "nom trouvé automatiquement"}}{{end}}{{end}}</p></div></div>
 {{if and .Admin (not $d.Autres)}}<form method="post" action="/ipam/note" class="ligne ipam-note-reseau">{{template "csrf" .CSRF}}<input type="hidden" name="genre" value="r"><input type="hidden" name="valeur" value="{{$d.Prefixe}}"><input type="hidden" name="retour" value="{{$d.Retour}}">
-<label>Nom du sous-réseau (note) <input name="note" value="{{$d.Note}}" maxlength="200" placeholder="{{$d.NomTrouve}}"></label><button class="secondaire petit">Enregistrer</button></form>{{end}}
+<label>{{t "Nom du sous-réseau (note)"}} <input name="note" value="{{$d.Note}}" maxlength="200" placeholder="{{$d.NomTrouve}}"></label><button class="secondaire petit">{{t "Enregistrer"}}</button></form>{{end}}
 {{if not $d.Autres}}{{with $d.Reseau}}<div class="kpis">
-<div class="kpi"><div class="kpi-tete">Utilisées</div><div class="kpi-valeur">{{.Utilisees}}</div>{{if not .IPv6}}<div class="kpi-bas">{{.Pct}} %</div>{{end}}</div>
-{{if not .IPv6}}<div class="kpi"><div class="kpi-tete">Premières libres</div><div class="kpi-valeur ipam-kpi-texte">{{if .Libres}}{{.Libres}}{{else}}aucune{{end}}</div></div>{{end}}
-<div class="kpi"><div class="kpi-tete">Inconnus</div><div class="kpi-valeur">{{.Inconnues}}</div></div>
-<div class="kpi"><div class="kpi-tete">Conflits</div><div class="kpi-valeur">{{.Conflits}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Utilisées"}}</div><div class="kpi-valeur">{{.Utilisees}}</div>{{if not .IPv6}}<div class="kpi-bas">{{.Pct}} %</div>{{end}}</div>
+{{if not .IPv6}}<div class="kpi"><div class="kpi-tete">{{t "Premières libres"}}</div><div class="kpi-valeur ipam-kpi-texte">{{if .Libres}}{{.Libres}}{{else}}{{t "aucune"}}{{end}}</div></div>{{end}}
+<div class="kpi"><div class="kpi-tete">{{t "Inconnus"}}</div><div class="kpi-valeur">{{.Inconnues}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Conflits"}}</div><div class="kpi-valeur">{{.Conflits}}</div></div>
 </div>{{end}}
-<section class="carte"><h2>Plan du réseau</h2>
+<section class="carte"><h2>{{t "Plan du réseau"}}</h2>
 {{if $d.Cellules}}<div class="ipam-grille{{if gt (len $d.Cellules) 256}} large{{end}}">{{range $d.Cellules}}{{if .Lien}}<a href="{{.Lien}}" class="{{.Classe}}" title="{{.Titre}}"></a>{{else}}<i class="{{.Classe}}" title="{{.Titre}}"></i>{{end}}{{end}}</div>
-<div class="ipam-legende"><span><b class="m"></b>machine du parc</span><span><b class="c"></b>appareil connu (nom)</span><span><b class="v"></b>inconnu</span><span><b class="x"></b>conflit</span><span><b></b>libre</span><span><b class="r"></b>réseau / diffusion</span></div>
-<p class="aide"><small class="aide">Survol : adresse et nom. Clic : la ligne dans la liste.</small></p>
+<div class="ipam-legende"><span><b class="m"></b>{{t "machine du parc"}}</span><span><b class="c"></b>{{t "appareil connu (nom)"}}</span><span><b class="v"></b>{{t "inconnu"}}</span><span><b class="x"></b>{{t "conflit"}}</span><span><b></b>{{t "libre"}}</span><span><b class="r"></b>{{t "réseau / diffusion"}}</span></div>
+<p class="aide"><small class="aide">{{t "Survol : adresse et nom. Clic : la ligne dans la liste."}}</small></p>
 {{else}}<p class="vide">{{$d.SansPlan}}</p>{{end}}</section>{{end}}
-<section class="carte"><div class="entete-carte"><h2>Adresses <small>{{$d.Total}}</small></h2>
-<nav aria-label="Filtre"><span class="segment">{{range $d.Filtres}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Texte}}</a>{{end}}</span></nav></div>
-{{if eq $d.Filtre "libres"}}{{if $d.Libres}}<ul class="ipam-libres">{{range $d.Libres}}<li><code>{{.}}</code></li>{{end}}</ul>{{else}}<p class="vide">Aucune adresse libre.</p>{{end}}
-<p class="aide"><small class="aide">Libre : jamais vue, ou pas vue depuis le délai choisi dans les réglages. Une adresse réservée mais éteinte peut paraître libre : vérifier avant de l'attribuer.</small></p>
+<section class="carte"><div class="entete-carte"><h2>{{t "Adresses"}} <small>{{$d.Total}}</small></h2>
+<nav aria-label="{{t "Filtre"}}"><span class="segment">{{range $d.Filtres}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Texte}}</a>{{end}}</span></nav></div>
+{{if eq $d.Filtre "libres"}}{{if $d.Libres}}<ul class="ipam-libres">{{range $d.Libres}}<li><code>{{.}}</code></li>{{end}}</ul>{{else}}<p class="vide">{{t "Aucune adresse libre."}}</p>{{end}}
+<p class="aide"><small class="aide">{{t "Libre : jamais vue, ou pas vue depuis le délai choisi dans les réglages. Une adresse réservée mais éteinte peut paraître libre : vérifier avant de l'attribuer."}}</small></p>
 {{else if $d.Lignes}}{{template "ipam-adresses" (dict "Lignes" $d.Lignes "Admin" .Admin "CSRF" .CSRF "Retour" $d.Retour)}}
-{{if or $d.Precedente $d.Suivante}}<p class="ligne">{{if $d.Precedente}}<a class="bouton secondaire petit" href="{{$d.Precedente}}">‹ Précédentes</a>{{end}} <span class="doux">page {{$d.Page}} sur {{$d.Pages}}</span> {{if $d.Suivante}}<a class="bouton secondaire petit" href="{{$d.Suivante}}">Suivantes ›</a>{{end}}</p>{{end}}
-{{else}}<p class="vide">Aucune adresse.</p>{{end}}
-<p class="aide"><small class="aide">La note est la seule chose saisie à la main (administrateurs) ; tout le reste vient des sources. Les lignes grisées n'ont pas été vues depuis le délai « libre ».</small></p></section>
+{{if or $d.Precedente $d.Suivante}}<p class="ligne">{{if $d.Precedente}}<a class="bouton secondaire petit" href="{{$d.Precedente}}">‹ {{t "Précédentes"}}</a>{{end}} <span class="doux">{{tf "page %d sur %d" $d.Page $d.Pages}}</span> {{if $d.Suivante}}<a class="bouton secondaire petit" href="{{$d.Suivante}}">{{t "Suivantes"}} ›</a>{{end}}</p>{{end}}
+{{else}}<p class="vide">{{t "Aucune adresse."}}</p>{{end}}
+<p class="aide"><small class="aide">{{t "La note est la seule chose saisie à la main (administrateurs) ; tout le reste vient des sources. Les lignes grisées n'ont pas été vues depuis le délai « libre »."}}</small></p></section>
 {{end}}
