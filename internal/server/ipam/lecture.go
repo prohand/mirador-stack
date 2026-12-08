@@ -31,8 +31,8 @@ type Adresse struct {
 	Libre    bool // pas vue depuis LibreJours
 }
 
-// Inconnue : ni machine du parc, ni nom.
-func (a Adresse) Inconnue() bool { return a.Machine == "" && a.Nom == "" }
+// Inconnue : ni machine du parc, ni nom, ni note (une note la rend connue).
+func (a Adresse) Inconnue() bool { return a.Machine == "" && a.Nom == "" && a.Note == "" }
 
 // Reseau : un sous-réseau et son occupation.
 type Reseau struct {
@@ -42,10 +42,13 @@ type Reseau struct {
 	Note      string
 	Site      string
 	Derniere  time.Time
-	Taille    int // adresses utilisables (-1 : IPv6)
-	Utilisees int // vues depuis moins de LibreJours
-	Pct       int
-	Plein     bool
+	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
+	VLAN               int
+	DHCPDebut, DHCPFin string
+	Taille             int // adresses utilisables (-1 : IPv6)
+	Utilisees          int // vues depuis moins de LibreJours
+	Pct                int
+	Plein              bool
 	// PremieresLibres : « 192.168.10.63 à .99 » (IPv4 seulement).
 	PremieresLibres     string
 	Inconnues, Conflits int
@@ -185,7 +188,7 @@ func (d *Donnees) Sites() []string {
 
 // lireReseaux : sous-réseaux en base, avec leur note.
 func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
-	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, COALESCE(n.note, '')
+	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, COALESCE(n.note, '')
 		FROM ipam_reseaux r LEFT JOIN ipam_notes n ON n.cle = 'r:' || r.prefixe`)
 	if err != nil {
 		return nil, err
@@ -196,7 +199,7 @@ func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
 		var r Reseau
 		var p string
 		var d int64
-		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.Note); err != nil {
+		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Note); err != nil {
 			return nil, err
 		}
 		pr, err := netip.ParsePrefix(p)
