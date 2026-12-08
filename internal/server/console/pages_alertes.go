@@ -17,6 +17,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -70,7 +71,7 @@ func (c *Console) pageAlertes(q *req) {
 	f := alertes.Filtre{Regle: v.Get("regle"), Machine: v.Get("machine"), Gravite: v.Get("gravite"), Limite: 100,
 		Sonde: v.Get("sonde"), Application: v.Get("application"), Conteneur: v.Get("conteneur")}
 	f.Avant, _ = strconv.ParseInt(v.Get("avant"), 10, 64)
-	d := donneesAlertes{Vue: c.enCoursVue(q.r.Context(), v.Get("vue"), q.t), Frise: c.frise(q.r.Context(), v.Get("hp"), q.t), Filtre: f}
+	d := donneesAlertes{Vue: c.enCoursVue(q.r.Context(), q.l, v.Get("vue"), q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
 	hs, err := alertes.HistoriqueFiltre(q.r.Context(), c.db, f)
 	if err != nil {
 		c.flash(q, "", err.Error())
@@ -91,11 +92,11 @@ func (c *Console) pageAlertes(q *req) {
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
 	switch {
 	case f.Sonde != "":
-		d.FiltreSur = filtreSur{"la sonde « " + f.Sonde + " »", "/alerts"}
+		d.FiltreSur = filtreSur{q.Tf("la sonde « %s »", f.Sonde), "/alerts"}
 	case f.Application != "":
-		d.FiltreSur = filtreSur{"l'application « " + f.Application + " »", "/alerts"}
+		d.FiltreSur = filtreSur{q.Tf("l'application « %s »", f.Application), "/alerts"}
 	case f.Conteneur != "":
-		d.FiltreSur = filtreSur{"le conteneur « " + f.Conteneur + " »", "/alerts"}
+		d.FiltreSur = filtreSur{q.Tf("le conteneur « %s »", f.Conteneur), "/alerts"}
 	}
 	c.rendre(q, "alertes", "Alertes", "alertes", d)
 }
@@ -120,8 +121,10 @@ type donneesAlerte struct {
 	Cause     []processusCause
 	CauseQuoi string
 	CauseLe   time.Time
-	// VuToutDeSuite : pannes vues par l'agent autour du début (SPEC § 98).
+	// VuToutDeSuite : pannes vues par l'agent autour du début (SPEC § 98) ;
+	// TextesVus : leur texte, dans la langue de la page.
 	VuToutDeSuite []flotte.Panne
+	TextesVus     []string
 	// « Vérifier maintenant » (SPEC § 127) : alerte d'une machine à agent,
 	// en cours ou fermée depuis moins de 10 min (résultat d'une vérification).
 	Verif    *vueVerif
@@ -143,12 +146,13 @@ func (c *Console) pageAlerte(q *req) {
 	d := donneesAlerte{A: a, Machine: a.Machine(), EnCours: a.Etat != "resolue", Selecteur: selecteurSilence(&a)}
 	d.SSHConnue = a.Regle == "SshAdresseNouvelle" && a.Etiquettes.Get("adresse") != ""
 	if inc := c.incidentPar(q.r.Context(), a.ID, q.t); inc != nil && len(inc.Alertes) > 1 {
+		inc.traduire(q.l)
 		d.Incident = inc
 	}
 	if d.EnCours && c.opt.Alertes != nil { // état tenu par le moteur, pas en base
 		for _, x := range c.opt.Alertes.EnCours() {
 			if x.ID == a.ID && !x.AbsenteDepuis.IsZero() {
-				d.Absente = dureeLisible(c.maintenant().Sub(x.AbsenteDepuis)) + " (dernières données le " + x.AbsenteDepuis.In(fuseau.Load()).Format("02/01 15:04") + ")"
+				d.Absente = q.Tf("%s (dernières données le %s)", q.V(dureeLisible(c.maintenant().Sub(x.AbsenteDepuis))), x.AbsenteDepuis.In(fuseau.Load()).Format("02/01 15:04"))
 			}
 		}
 	}
@@ -163,9 +167,9 @@ func (c *Console) pageAlerte(q *req) {
 						fin = a.Fin.Add(2 * time.Hour)
 					}
 					exprRegle = r.Expr
-					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, libelleRegle(a.Regle), a.Etiquettes, fin, 24*time.Hour)
+					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour)
 					if d.CourbeJSON == "" { // repli : simple trait
-						d.Courbe = c.courbeAlerte(q.r.Context(), r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
+						d.Courbe = c.courbeAlerteL(q.r.Context(), q.l, r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
 					}
 				}
 			}
@@ -176,6 +180,9 @@ func (c *Console) pageAlerte(q *req) {
 	}
 	if d.Machine != "" && !a.Debut.IsZero() {
 		d.VuToutDeSuite, _ = flotte.ListerPannes(q.r.Context(), c.db, d.Machine, a.Debut.Add(-10*time.Minute), a.Debut.Add(10*time.Minute), 5)
+		for _, p := range d.VuToutDeSuite {
+			d.TextesVus = append(d.TextesVus, textePanneL(q.l, p))
+		}
 	}
 	if d.Machine != "" {
 		if ms, err := c.machines(q.r.Context()); err == nil {
@@ -331,7 +338,7 @@ func (c *Console) pageSourdine(q *req) {
 	var mts []notif.Maintenance
 	mts, e[1] = notif.ListerMaintenances(ctx, c.db)
 	for _, m := range mts {
-		d.Maintenances = append(d.Maintenances, decrireMaintenance(m, q.t))
+		d.Maintenances = append(d.Maintenances, decrireMaintenanceL(q.l, m, q.t))
 	}
 	d.Inhibitions, e[2] = notif.ListerInhibitions(ctx, c.db)
 	d.Dependances, e[3] = notif.ListerDependances(ctx, c.db)
@@ -374,12 +381,13 @@ type ligneMaintenance struct {
 	Finie     bool
 }
 
-func decrireMaintenance(m notif.Maintenance, t time.Time) ligneMaintenance {
+// decrireMaintenanceL : dans la langue de la page (SPEC § 159).
+func decrireMaintenanceL(lg i18n.Langue, m notif.Maintenance, t time.Time) ligneMaintenance {
 	loc := fuseau.Load()
 	l := ligneMaintenance{Maintenance: m}
 	debut, fin := m.Debut, m.Fin
 	if m.Recurrence != nil {
-		l.Quand = m.Recurrence.Texte()
+		l.Quand = i18n.Message(lg, m.Recurrence.Texte())
 		debut, fin = m.Recurrence.Prochaine(t)
 	} else {
 		l.Quand = m.Debut.In(loc).Format("02/01 15:04") + " → " + m.Fin.In(loc).Format("02/01 15:04")
@@ -388,11 +396,11 @@ func decrireMaintenance(m notif.Maintenance, t time.Time) ligneMaintenance {
 	case debut.IsZero() || !fin.After(t):
 		l.Finie = true
 	case !t.Before(debut):
-		l.EnCours = "jusqu'à " + joursFr(fin.In(loc).Format("Mon 02/01 15:04"))
+		l.EnCours = i18n.Tf(lg, "jusqu'à %s", joursL(lg, fin.In(loc).Format("Mon 02/01 15:04")))
 	case m.Recurrence != nil:
-		l.Prochaine = joursFr(debut.In(loc).Format("Mon 02/01 15:04")) + " → " + fin.In(loc).Format("15:04")
+		l.Prochaine = joursL(lg, debut.In(loc).Format("Mon 02/01 15:04")) + " → " + fin.In(loc).Format("15:04")
 		if fin.Sub(debut) >= 24*time.Hour || fin.In(loc).Day() != debut.In(loc).Day() {
-			l.Prochaine = joursFr(debut.In(loc).Format("Mon 02/01 15:04")) + " → " + joursFr(fin.In(loc).Format("Mon 02/01 15:04"))
+			l.Prochaine = joursL(lg, debut.In(loc).Format("Mon 02/01 15:04")) + " → " + joursL(lg, fin.In(loc).Format("Mon 02/01 15:04"))
 		}
 	}
 	return l
