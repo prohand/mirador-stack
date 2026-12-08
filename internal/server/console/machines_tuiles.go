@@ -3,8 +3,9 @@
 package console
 
 import (
-	"strconv"
 	"strings"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Page Machines, nouvelle présentation (maquette validée le 22/11, SPEC
@@ -28,6 +29,18 @@ type casesMachines struct {
 	// grand chiffre de la case ; retour du 25/11 : le total des paquets de
 	// toutes les machines se lisait mal).
 	MachinesPaquets int
+	// Listes brutes, pour écrire les textes dans la langue de la page
+	// (SPEC § 159) : NomsMuettesL, DetailRegarderL, DetailPaquetsL.
+	muettes, paquets []string
+	regarder         []machineARegarder
+}
+
+// machineARegarder : une machine de la case « À regarder » et sa raison.
+type machineARegarder struct {
+	nom       string
+	majEchec  bool
+	pleinDans string // « plein dans 3 j » (texte du parc, en français)
+	alertes   int
 }
 
 // tuileMachine : une machine (ou un collecteur avec ses équipements).
@@ -114,41 +127,36 @@ func tuilesDe(ms []vueMachine, mesures map[string]*ligneParc) []tuileMachine {
 // calculerCases : cases du haut de la page.
 func calculerCases(ms []vueMachine, mesures map[string]*ligneParc, enAttente int) casesMachines {
 	c := casesMachines{Approuvees: len(ms), EnAttente: enAttente}
-	var muettes, regarder, paquets []string
 	for _, v := range ms {
 		m := mesures[v.Nom]
 		if v.Muette || v.VuLe == 0 {
 			c.Muettes++
-			muettes = append(muettes, v.Nom)
+			c.muettes = append(c.muettes, v.Nom)
 		} else {
 			c.EnLigne++
 		}
 		switch {
 		case v.MajEchec != "":
-			regarder = append(regarder, v.Nom+" : mise à jour en échec")
+			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, majEchec: true})
 		case m != nil && m.PleinDans != "":
-			regarder = append(regarder, v.Nom+" : disque "+m.PleinDans)
+			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, pleinDans: m.PleinDans})
 		case m != nil && m.Alertes > 0 && !v.Muette:
-			regarder = append(regarder, v.Nom+" : "+accorderTexte(strconv.Itoa(m.Alertes)+" alerte(s)"))
+			c.regarder = append(c.regarder, machineARegarder{nom: v.Nom, alertes: m.Alertes})
 		}
 		if m != nil && m.Paquets > 0 {
 			c.MachinesPaquets++
 			c.Paquets += m.Paquets
 			c.Securite += m.PaquetsSecurite
 			if m.PaquetsSecurite > 0 {
-				paquets = append(paquets, v.Nom)
+				c.paquets = append(c.paquets, v.Nom)
 			}
 		}
 	}
-	c.ARegarder = len(regarder)
-	c.NomsMuettes = resumeNoms(muettes)
-	c.DetailRegarder = resumeNoms(regarder)
-	switch {
-	case c.Securite > 0:
-		c.DetailPaquets = accorderTexte(strconv.Itoa(c.Paquets)+" paquet(s) en tout, dont "+strconv.Itoa(c.Securite)+" de sécurité") + " (" + resumeNoms(paquets) + ")"
-	case c.Paquets > 0:
-		c.DetailPaquets = accorderTexte(strconv.Itoa(c.Paquets) + " paquet(s) en tout, aucun de sécurité")
-	}
+	c.ARegarder = len(c.regarder)
+	// Textes en français (gardés pour les autres appelants et les tests).
+	c.NomsMuettes = c.NomsMuettesL(string(i18n.FR))
+	c.DetailRegarder = c.DetailRegarderL(string(i18n.FR))
+	c.DetailPaquets = c.DetailPaquetsL(string(i18n.FR))
 	if c.Approuvees > 0 {
 		c.PctEnLigne = c.EnLigne * 100 / c.Approuvees
 		c.PctMuettes = 100 - c.PctEnLigne
@@ -156,28 +164,72 @@ func calculerCases(ms []vueMachine, mesures map[string]*ligneParc, enAttente int
 	return c
 }
 
+// NomsMuettesL : machines muettes (case « Muettes »), dans la langue
+// donnée (« fr » ou « en », fonction langue des gabarits).
+func (c casesMachines) NomsMuettesL(langue string) string {
+	return resumeNomsL(i18n.Lire(langue), c.muettes)
+}
+
+// DetailRegarderL : « web : mise à jour en échec · nas : disque plein dans 3 j ».
+func (c casesMachines) DetailRegarderL(langue string) string {
+	l := i18n.Lire(langue)
+	textes := make([]string, 0, len(c.regarder))
+	for _, r := range c.regarder {
+		switch {
+		case r.majEchec:
+			textes = append(textes, i18n.Tf(l, "%s : mise à jour en échec", r.nom))
+		case r.pleinDans != "":
+			textes = append(textes, i18n.Tf(l, "%s : disque %s", r.nom, i18n.Message(l, r.pleinDans)))
+		default:
+			textes = append(textes, accorderTexteL(l, i18n.Tf(l, "%s : %d alerte(s)", r.nom, r.alertes)))
+		}
+	}
+	return resumeNomsL(l, textes)
+}
+
+// DetailPaquetsL : « 73 paquets en tout, dont 2 de sécurité (a) ».
+func (c casesMachines) DetailPaquetsL(langue string) string {
+	l := i18n.Lire(langue)
+	switch {
+	case c.Securite > 0:
+		return accorderTexteL(l, i18n.Tf(l, "%d paquet(s) en tout, dont %d de sécurité", c.Paquets, c.Securite)) + " (" + resumeNomsL(l, c.paquets) + ")"
+	case c.Paquets > 0:
+		return accorderTexteL(l, i18n.Tf(l, "%d paquet(s) en tout, aucun de sécurité", c.Paquets))
+	}
+	return ""
+}
+
 // resumeNoms : « a, b, c » ou « a, b, c et 4 autres ».
-func resumeNoms(l []string) string {
-	if len(l) <= 3 {
-		return strings.Join(l, " · ")
+func resumeNoms(l []string) string { return resumeNomsL(i18n.FR, l) }
+
+// resumeNomsL : resumeNoms dans une langue.
+func resumeNomsL(l i18n.Langue, noms []string) string {
+	if len(noms) <= 3 {
+		return strings.Join(noms, " · ")
 	}
-	if len(l) == 4 {
-		return strings.Join(l[:3], " · ") + " et 1 autre"
+	debut := strings.Join(noms[:3], " · ")
+	if len(noms) == 4 {
+		return i18n.Tf(l, "%s et 1 autre", debut)
 	}
-	return strings.Join(l[:3], " · ") + " et " + strconv.Itoa(len(l)-3) + " autres"
+	return i18n.Tf(l, "%s et %d autres", debut, len(noms)-3)
 }
 
 // Sous : ligne sous le nom de la tuile.
-func (t tuileMachine) Sous() string {
+func (t tuileMachine) Sous() string { return t.SousL(string(i18n.FR)) }
+
+// SousL : Sous dans une langue (« fr » ou « en », fonction langue des
+// gabarits : {{.SousL langue}}).
+func (t tuileMachine) SousL(langue string) string {
+	l := i18n.Lire(langue)
 	var p []string
 	switch {
 	case t.Collecteur():
-		p = append(p, "collecteur")
+		p = append(p, i18n.T(l, "collecteur"))
 	case t.ReleveePar != "":
 		if t.Env != "" {
 			p = append(p, t.Env)
 		}
-		p = append(p, "relevé par "+t.ReleveePar)
+		p = append(p, i18n.T(l, "relevé par")+" "+t.ReleveePar)
 	default:
 		for _, x := range []string{t.Env, t.Groupe} {
 			if x != "" {

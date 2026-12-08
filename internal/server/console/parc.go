@@ -11,7 +11,7 @@ package console
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -85,7 +85,7 @@ func limiteMemoireConteneur() int64 {
 // EcrireTailleParc : machines prévues (0 = automatique), audité.
 func EcrireTailleParc(ctx context.Context, db *sql.DB, n int, qui string, t time.Time) error {
 	if n < 0 || n > config.TailleParcMax {
-		return errors.New("taille du parc : entre 0 (automatique) et " + strconv.Itoa(config.TailleParcMax) + " machines")
+		return fmt.Errorf("taille du parc : entre 0 (automatique) et %d machines", config.TailleParcMax)
 	}
 	avant := strconv.Itoa(LireTailleParc(ctx, db).Prevue)
 	val := ""
