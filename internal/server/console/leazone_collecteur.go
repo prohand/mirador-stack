@@ -32,8 +32,10 @@ type vueLeazone struct {
 	Capable bool
 	// Regle : réglage rangé, jeton vidé (jamais affiché).
 	Regle      *config.Leazone
-	Intervalle string  // « 5 min » : intervalle réglé (vide : défaut)
-	Etat       cellule // pastille de la carte
+	Intervalle string // « 5 min » : intervalle réglé, à lire (vide : défaut)
+	// IntervalleSaisie : le même, relu par le formulaire (« 5m »).
+	IntervalleSaisie string
+	Etat             cellule // pastille de la carte
 	// EmpreinteCourte : empreinte épinglée, abrégée.
 	EmpreinteCourte string
 }
@@ -49,6 +51,7 @@ func (c *Console) leazoneDe(ctx context.Context, col flotte.InfoMachine, cfg *co
 	v.Regle = &copie
 	if copie.Intervalle > 0 {
 		v.Intervalle = dureeCourte(time.Duration(copie.Intervalle))
+		v.IntervalleSaisie = dureeSaisie(time.Duration(copie.Intervalle))
 	}
 	if e := copie.Empreinte; len(e) > 12 {
 		v.EmpreinteCourte = e[:8] + "…" + e[len(e)-4:]
@@ -152,4 +155,18 @@ func verifierLeazone(col map[string]any, l config.Leazone, equipements []string)
 		return err
 	}
 	return cc.Valider()
+}
+
+// dureeSaisie : durée relue par time.ParseDuration, sans « 0s » inutile
+// (« 5m » plutôt que « 5m0s » ; « 1m30s » reste tel quel).
+func dureeSaisie(d time.Duration) string {
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") || strings.HasSuffix(s, "h0m0s") {
+		s = strings.TrimSuffix(s, "0s")
+		s = strings.TrimSuffix(s, "h0m")
+		if !strings.HasSuffix(s, "m") && !strings.HasSuffix(s, "h") {
+			s += "h"
+		}
+	}
+	return s
 }
