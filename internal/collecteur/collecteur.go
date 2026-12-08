@@ -47,7 +47,7 @@ func ConfigDefaut() config.Agent {
 // node_*. Coût mesuré : voir SPEC § 120.1.
 func Collecteurs(cfg config.Agent) []collect.Collecteur {
 	lecteur := compagnon.NouveauLecteur()
-	return []collect.Collecteur{&etat{cfg: cfg, compagnon: lecteur}, &adresses{proc: cfg.RacineProc},
+	liste := []collect.Collecteur{&etat{cfg: cfg, compagnon: lecteur}, &adresses{proc: cfg.RacineProc},
 		collect.NewCPU(cfg.RacineProc),
 		collect.NewCharge(cfg.RacineProc),
 		collect.NewMemoire(cfg.RacineProc),
@@ -56,6 +56,12 @@ func Collecteurs(cfg config.Agent) []collect.Collecteur {
 		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
 		&processus{l: lecteur},
 	}
+	// Voisins ARP / NDP (IPAM, SPEC § 163), comme l'agent : seulement si le
+	// serveur l'a demandé (clé « ipam_voisins »).
+	if cfg.IpamVoisins {
+		liste = append(liste, collect.NewVoisins(cfg.RacineProc))
+	}
+	return liste
 }
 
 // processus : les 5 processus les plus gourmands de la machine, relevés
