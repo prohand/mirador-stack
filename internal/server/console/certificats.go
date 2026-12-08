@@ -5,12 +5,12 @@ package console
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/flotte"
@@ -99,8 +99,23 @@ func (c *Console) ecouteCollecteur(ctx context.Context, nom string, t time.Time)
 	return ouverte, finCert
 }
 
-// avancementCertificat : de la configuration à l'écoute ouverte.
+// avancementCertificat : de la configuration à l'écoute ouverte, en
+// français (page de la machine).
 func (c *Console) avancementCertificat(ctx context.Context, nomCollecteur string, s vueSyslog, r reglagesCertificats, t time.Time) avancement {
+	return c.avancementCertificatL(ctx, i18n.FR, nomCollecteur, s, r, t)
+}
+
+// minusculeDebut : « Commande du certificat » → « commande du certificat ».
+func minusculeDebut(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
+}
+
+// avancementCertificatL : comme avancementCertificat, dans la langue l
+// (SPEC § 159) ; le texte français sert de clé du catalogue.
+func (c *Console) avancementCertificatL(ctx context.Context, l i18n.Langue, nomCollecteur string, s vueSyslog, r reglagesCertificats, t time.Time) avancement {
 	var a avancement
 	ajout := func(titre, etat, detail string) {
 		a.Etapes = append(a.Etapes, etapeCert{Titre: titre, Etat: etat, Detail: detail})
@@ -108,25 +123,25 @@ func (c *Console) avancementCertificat(ctx context.Context, nomCollecteur string
 	e := s.Cert
 	// 1. Compte DNS (commun à tous les collecteurs).
 	if r.Faits() {
-		ajout("Compte DNS", "fait", "réglé : zone "+r.Domaine)
+		ajout(i18n.T(l, "Compte DNS"), "fait", i18n.Tf(l, "réglé : zone %s", r.Domaine))
 	} else {
-		ajout("Compte DNS", "afaire", "à régler une fois pour tous les collecteurs : Réglages › Certificats")
+		ajout(i18n.T(l, "Compte DNS"), "afaire", i18n.T(l, "à régler une fois pour tous les collecteurs : Réglages › Certificats"))
 	}
 	// 2. Syslog réglé sur ce collecteur.
 	if s.Regle {
-		ajout("Syslog du collecteur", "fait", "réglé : "+s.Nom+" · écoute "+s.Ecoute)
+		ajout(i18n.T(l, "Syslog du collecteur"), "fait", i18n.Tf(l, "réglé : %s · écoute %s", s.Nom, s.Ecoute))
 	} else {
-		ajout("Syslog du collecteur", "afaire", "bloc « Syslog TLS » ci-dessus")
+		ajout(i18n.T(l, "Syslog du collecteur"), "afaire", i18n.T(l, "bloc « Syslog TLS » ci-dessus"))
 	}
 	// 3. Demande (clé créée sur le collecteur, jamais envoyée).
 	switch {
 	case e.CSR:
-		ajout("Demande du collecteur", "fait", "reçue à "+heureCourte(e.CSRRecueLe, t)+" (clé privée restée sur le collecteur)")
+		ajout(i18n.T(l, "Demande du collecteur"), "fait", i18n.Tf(l, "reçue à %s (clé privée restée sur le collecteur)", heureCourte(e.CSRRecueLe, t)))
 	case s.Regle:
-		ajout("Demande du collecteur", "encours", "il l'envoie à son prochain contact, sous 5 min")
+		ajout(i18n.T(l, "Demande du collecteur"), "encours", i18n.T(l, "il l'envoie à son prochain contact, sous 5 min"))
 		a.EnCours = true
 	default:
-		ajout("Demande du collecteur", "afaire", "")
+		ajout(i18n.T(l, "Demande du collecteur"), "afaire", "")
 	}
 	// 4. Démarche Let's Encrypt.
 	obtenu := e.Certificat != "" && e.Nom == s.Nom && e.Etape == "" && e.Erreur == ""
@@ -134,20 +149,21 @@ func (c *Console) avancementCertificat(ctx context.Context, nomCollecteur string
 	case e.Erreur != "":
 		titre := "Let's Encrypt"
 		if e.Etape != "" {
-			titre += " : " + strings.ToLower(titreEtape(e.Etape)[:1]) + titreEtape(e.Etape)[1:]
+			titre = i18n.Tf(l, "Let's Encrypt : %s", minusculeDebut(i18n.T(l, titreEtape(e.Etape))))
 		}
-		detail := e.Erreur
+		detail := i18n.Message(l, e.Erreur)
 		if e.EssaiLe > 0 {
-			detail += " · nouvel essai seul vers " + heureCourte(e.EssaiLe+int64(certsyslog.AttenteApresEchec/time.Second), t) + " (ou « Renouveler maintenant »)"
+			detail = i18n.Tf(l, "%s · nouvel essai seul vers %s (ou « Renouveler maintenant »)", detail,
+				heureCourte(e.EssaiLe+int64(certsyslog.AttenteApresEchec/time.Second), t))
 		}
 		ajout(titre, "erreur", detail)
 	case e.Etape != "":
-		detail := "étape en cours depuis " + heureCourte(e.EtapeLe, t)
+		detail := i18n.Tf(l, "étape en cours depuis %s", heureCourte(e.EtapeLe, t))
 		if e.EtapeJusqua > 0 {
-			detail = "au plus jusqu'à " + heureCourte(e.EtapeJusqua, t)
+			detail = i18n.Tf(l, "au plus jusqu'à %s", heureCourte(e.EtapeJusqua, t))
 		}
 		if e.EtapeInfo != "" {
-			detail = e.EtapeInfo + " · " + detail
+			detail = i18n.Message(l, e.EtapeInfo) + " · " + detail
 		}
 		n := 0
 		for i, x := range certsyslog.EtapesACME {
@@ -155,51 +171,57 @@ func (c *Console) avancementCertificat(ctx context.Context, nomCollecteur string
 				n = i + 1
 			}
 		}
-		ajout("Let's Encrypt : "+strings.ToLower(titreEtape(e.Etape)[:1])+titreEtape(e.Etape)[1:]+" ("+strconv.Itoa(n)+"/"+strconv.Itoa(len(certsyslog.EtapesACME))+")", "encours", detail)
+		ajout(i18n.Tf(l, "Let's Encrypt : %s (%d/%d)", minusculeDebut(i18n.T(l, titreEtape(e.Etape))), n, len(certsyslog.EtapesACME)), "encours", detail)
 		a.EnCours = true
 	case obtenu:
-		ajout("Let's Encrypt", "fait", "défi DNS validé")
+		ajout("Let's Encrypt", "fait", i18n.T(l, "défi DNS validé"))
 	case e.CSR && r.Faits():
-		ajout("Let's Encrypt", "encours", "démarche lancée au prochain passage du serveur (moins d'une minute)")
+		ajout("Let's Encrypt", "encours", i18n.T(l, "démarche lancée au prochain passage du serveur (moins d'une minute)"))
 		a.EnCours = true
 	default:
-		ajout("Let's Encrypt", "afaire", "défi DNS fait par le serveur : 1 à 5 min (jusqu'à 20 chez CSC)")
+		ajout("Let's Encrypt", "afaire", i18n.T(l, "défi DNS fait par le serveur : 1 à 5 min (jusqu'à 20 chez CSC)"))
 	}
 	// 5. Certificat obtenu.
 	if e.Certificat != "" {
 		etat := "fait"
-		detail := "obtenu, valable jusqu'au " + time.Unix(e.Fin, 0).In(fuseau.Load()).Format("02/01/2006") + ", renouvelé seul 30 jours avant"
+		detail := i18n.Tf(l, "obtenu, valable jusqu'au %s, renouvelé seul 30 jours avant", time.Unix(e.Fin, 0).In(fuseau.Load()).Format("02/01/2006"))
 		if e.Nom != s.Nom && s.Nom != "" {
-			etat, detail = "encours", "l'ancien ("+e.Nom+") reste en place jusqu'au nouveau"
+			etat, detail = "encours", i18n.Tf(l, "l'ancien (%s) reste en place jusqu'au nouveau", e.Nom)
 		}
-		ajout("Certificat", etat, detail)
+		ajout(i18n.T(l, "Certificat"), etat, detail)
 	} else {
-		ajout("Certificat", "afaire", "")
+		ajout(i18n.T(l, "Certificat"), "afaire", "")
 	}
 	// 6. Chargé par le collecteur, écoute ouverte (ses propres mesures).
 	ouverte, finCollecteur := c.ecouteCollecteur(ctx, nomCollecteur, t)
 	pris := e.Certificat != "" && finCollecteur > 0 && math.Abs(float64(finCollecteur-e.Fin)) < 86400
 	switch {
 	case pris && ouverte:
-		ajout("Installation sur le collecteur", "fait", "écoute ouverte : les équipements peuvent envoyer vers "+s.Nom)
+		ajout(i18n.T(l, "Installation sur le collecteur"), "fait", i18n.Tf(l, "écoute ouverte : les équipements peuvent envoyer vers %s", s.Nom))
 	case e.Certificat != "" && s.Regle:
-		ajout("Installation sur le collecteur", "encours", "envoyé avec sa configuration : pris en compte sous 5 min")
+		ajout(i18n.T(l, "Installation sur le collecteur"), "encours", i18n.T(l, "envoyé avec sa configuration : pris en compte sous 5 min"))
 		a.EnCours = true
 	default:
-		ajout("Installation sur le collecteur", "afaire", "")
+		ajout(i18n.T(l, "Installation sur le collecteur"), "afaire", "")
 	}
 	// Résumé : la première étape qui n'est pas faite.
-	a.Resume, a.Classe = "Écoute ouverte", "ok"
+	a.Resume, a.Classe = i18n.T(l, "Écoute ouverte"), "ok"
 	for _, x := range a.Etapes {
 		if x.Etat != "fait" {
-			prefixe := map[string]string{"encours": "En cours · ", "erreur": "Échec · ", "afaire": "À faire · "}[x.Etat]
-			a.Resume = prefixe + x.Titre
+			switch x.Etat {
+			case "encours":
+				a.Resume = i18n.Tf(l, "En cours · %s", x.Titre)
+			case "erreur":
+				a.Resume = i18n.Tf(l, "Échec · %s", x.Titre)
+			default:
+				a.Resume = i18n.Tf(l, "À faire · %s", x.Titre)
+			}
 			a.Classe = map[string]string{"encours": "attention", "erreur": "erreur", "afaire": ""}[x.Etat]
 			break
 		}
 	}
 	if !s.Regle && e.Certificat == "" {
-		a.Resume, a.Classe = "Syslog pas réglé", ""
+		a.Resume, a.Classe = i18n.T(l, "Syslog pas réglé"), ""
 	}
 	return a
 }
@@ -241,25 +263,31 @@ type ligneDomaine struct {
 
 // lignesDomaines : 30 j : attention, 7 j : erreur ; date inconnue : grise.
 func lignesDomaines(ds []domaines.Domaine, t time.Time) []ligneDomaine {
+	return lignesDomainesL(i18n.FR, ds, t)
+}
+
+// lignesDomainesL : comme lignesDomaines, dans la langue l (SPEC § 159).
+func lignesDomainesL(lg i18n.Langue, ds []domaines.Domaine, t time.Time) []ligneDomaine {
 	var out []ligneDomaine
 	for _, d := range ds {
 		l := ligneDomaine{Nom: d.Nom, Sous: strings.ReplaceAll(strings.Join(d.Sous, ", "), "@", d.Nom), Erreur: d.Erreur}
 		if !d.VerifieLe.IsZero() {
-			l.Verifie = "lu le " + d.VerifieLe.In(fuseau.Load()).Format("02/01 15:04")
+			l.Verifie = i18n.Tf(lg, "lu le %s", d.VerifieLe.In(fuseau.Load()).Format("02/01 15:04"))
 		}
 		if d.Expire.IsZero() {
-			l.Expire = "inconnue"
+			l.Expire = i18n.T(lg, "inconnue")
 		} else {
 			j := int(math.Ceil(d.Expire.Sub(t).Hours() / 24)) // jours entamés
+			dans := i18n.Tf(lg, "dans %d j", j)
 			switch {
 			case !d.Expire.After(t): // expiré, même depuis moins d'un jour
-				l.Expire, l.Classe = "expiré", "erreur"
+				l.Expire, l.Classe = i18n.T(lg, "expiré"), "erreur"
 			case j < 7:
-				l.Expire, l.Classe = fmt.Sprintf("dans %d j", j), "erreur"
+				l.Expire, l.Classe = dans, "erreur"
 			case j < 30:
-				l.Expire, l.Classe = fmt.Sprintf("dans %d j", j), "attention"
+				l.Expire, l.Classe = dans, "attention"
 			default:
-				l.Expire, l.Classe = fmt.Sprintf("dans %d j", j), "ok"
+				l.Expire, l.Classe = dans, "ok"
 			}
 		}
 		out = append(out, l)
@@ -282,25 +310,25 @@ func (c *Console) pageCertificats(q *req) {
 		}
 		s := c.syslogDe(ctx, m)
 		l := ligneCertificat{Collecteur: col.Nom, Nom: s.Nom, Fin: col.Etat.Fin, Renouveler: col.Etat.CSR,
-			Avancement: c.avancementCertificat(ctx, col.Nom, s, d.R, q.t), Erreur: col.Etat.Erreur}
+			Avancement: c.avancementCertificatL(ctx, q.l, col.Nom, s, d.R, q.t), Erreur: col.Etat.Erreur}
 		l.Classe, l.Etat = l.Avancement.Classe, l.Avancement.Resume
 		if l.Fin > 0 && !l.Avancement.EnCours && l.Erreur == "" {
 			jours := int((l.Fin - q.t.Unix()) / 86400)
 			switch {
 			case l.Fin <= q.t.Unix(): // expiré, même depuis moins d'un jour
-				l.Classe, l.Etat = "erreur", "Expiré"
+				l.Classe, l.Etat = "erreur", q.T("Expiré")
 			case jours <= 7:
-				l.Classe, l.Etat = "erreur", fmt.Sprintf("Valide · expire dans %d j", jours)
+				l.Classe, l.Etat = "erreur", q.Tf("Valide · expire dans %d j", jours)
 			case jours <= 30:
-				l.Classe, l.Etat = "attention", fmt.Sprintf("Valide · expire dans %d j (renouvellement en cours)", jours)
+				l.Classe, l.Etat = "attention", q.Tf("Valide · expire dans %d j (renouvellement en cours)", jours)
 			default:
-				l.Classe, l.Etat = "ok", fmt.Sprintf("Valide · expire dans %d j", jours)
+				l.Classe, l.Etat = "ok", q.Tf("Valide · expire dans %d j", jours)
 			}
 		}
 		d.Lignes = append(d.Lignes, l)
 	}
 	if ds, err := domaines.Lister(ctx, c.db); err == nil {
-		d.Domaines = lignesDomaines(ds, q.t)
+		d.Domaines = lignesDomainesL(q.l, ds, q.t)
 	}
 	c.rendre(q, "certificats", "Certificats", "reglages", d)
 }
