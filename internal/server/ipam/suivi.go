@@ -75,6 +75,7 @@ type Etat struct {
 	ClientsUniFi int    `json:"clients_unifi"`
 	Voisins      int    `json:"voisins"`  // voisins ARP / NDP (étape 2)
 	Etendues     int    `json:"etendues"` // étendues Leazone
+	VLANs        int    `json:"vlans"`    // réseaux des VLAN Leazone (SPEC § 166)
 	Baux         int    `json:"baux"`     // baux Leazone
 	Ping         int    `json:"ping"`     // adresses qui répondent au ping
 	Erreur       string `json:"erreur,omitempty"`
@@ -134,13 +135,17 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 			erreurs = append(erreurs, "voisins : "+err.Error())
 		}
 	}
-	var etendues []reseauTrouve
+	var etendues, vlans []reseauTrouve
 	if reg.Leazone {
 		v, e, err := s.lireLeazone(ctx, t)
 		vues, etendues, etat.Baux, etat.Etendues = append(vues, v...), e, len(v), len(e)
 		if err != nil {
 			erreurs = append(erreurs, "Leazone : "+err.Error())
 		}
+		if vlans, err = s.lireVLANsLeazone(ctx, t); err != nil {
+			erreurs = append(erreurs, "Leazone (VLAN) : "+err.Error())
+		}
+		etat.VLANs = len(vlans)
 	}
 	if reg.Ping {
 		v, err := s.lirePing(ctx, t, reg.PingHeures)
@@ -159,7 +164,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	if err := s.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM ipam_adresses), (SELECT COUNT(*) FROM ipam_reseaux)`).Scan(&deja, &dejaR); err != nil {
 		return err
 	}
-	reseaux := avecEtendues(reseauxDe(vues), etendues)
+	reseaux := avecVLANs(avecEtendues(reseauxDe(vues), etendues), vlans)
 	connus, err := prefixesConnus(ctx, s.DB, reseaux)
 	if err != nil {
 		return err
@@ -233,13 +238,13 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(prefixe) DO UPDATE SET
 				nom = CASE WHEN ? OR ipam_reseaux.dhcp_debut = '' THEN excluded.nom ELSE ipam_reseaux.nom END,
-				vlan = CASE WHEN ? THEN excluded.vlan ELSE ipam_reseaux.vlan END,
+				vlan = CASE WHEN ? OR ? THEN excluded.vlan ELSE ipam_reseaux.vlan END,
 				dhcp_debut = CASE WHEN ? THEN excluded.dhcp_debut ELSE ipam_reseaux.dhcp_debut END,
 				dhcp_fin = CASE WHEN ? THEN excluded.dhcp_fin ELSE ipam_reseaux.dhcp_fin END,
 				site = CASE WHEN excluded.site != '' THEN excluded.site ELSE ipam_reseaux.site END,
 				derniere = excluded.derniere`,
 			r.p.String(), d, f, r.nom, r.site, r.vlan, r.dhcpDebut, r.dhcpFin, ts, ts,
-			r.etendue, r.etendue, r.etendue, r.etendue); err != nil {
+			r.etendue, r.etendue, r.vlanLeazone, r.etendue, r.etendue); err != nil {
 			return err
 		}
 		dejaR += 1 - existe
@@ -380,6 +385,9 @@ type reseauTrouve struct {
 	vlan               int
 	dhcpDebut, dhcpFin string
 	etendue            bool
+	// vlanLeazone : numéro de VLAN lu dans /vlans de Leazone (SPEC § 166) :
+	// il remplace celui en base, comme celui d'une étendue.
+	vlanLeazone bool
 }
 
 // reseauxDe : sous-réseaux des adresses des agents (avec préfixe). Privé :

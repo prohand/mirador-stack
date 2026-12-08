@@ -2,8 +2,10 @@
 
 // Package leazone : lecture du serveur DNS/DHCP Leazone par le collecteur
 // (SPEC § 163), pour l'IPAM : étendues DHCP (réseau, nom, VLAN, plage) et
-// baux (adresse, MAC, nom d'hôte). Lecture seule : deux GET de l'API
-// (/api/v1/dhcp/scopes et /api/v1/dhcp/leases) avec un jeton d'API.
+// baux (adresse, MAC, nom d'hôte), et VLAN du serveur (numéro, nom, réseaux
+// de ses interfaces, SPEC § 166). Lecture seule : trois GET de l'API
+// (/api/v1/dhcp/scopes, /api/v1/dhcp/leases et /api/v1/vlans) avec un
+// jeton d'API.
 //
 // Seul le format des réponses est repris de l'API de Leazone (fichier
 // api/openapi.yaml de Leazone) ; aucun code n'en est copié.
@@ -32,6 +34,10 @@ const (
 	tailleMaxReponse = 8 << 20
 	maxEtendues      = 500
 	maxBaux          = 10000
+	// maxVLANs : VLAN lus au plus (4 094 numéros possibles) ; maxReseauxVLAN :
+	// adresses gardées par interface.
+	maxVLANs       = 4094
+	maxReseauxVLAN = 32
 )
 
 // controleLAN : contrôle de l'adresse jointe (remplacé dans les tests, dont
@@ -101,6 +107,8 @@ func lire[T any](ctx context.Context, c *Client, chemin string, garder func(T)) 
 		return errJeton
 	case resp.StatusCode == http.StatusForbidden:
 		return errDroits
+	case resp.StatusCode == http.StatusNotFound:
+		return fmt.Errorf("%w : %s → HTTP 404", errAbsent, chemin)
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("Leazone : %s → HTTP %d", chemin, resp.StatusCode)
 	}
@@ -191,6 +199,33 @@ type Bail struct {
 	NomHote string      `json:"hostname"`
 	Etat    string      `json:"state"`
 	Reserve bool        `json:"reserved"`
+}
+
+// VLAN : un VLAN vu par Leazone (schéma « VlanOverview ») : numéro, nom
+// donné dans Leazone (vide s'il n'en a pas) et interfaces du serveur qui le
+// portent, avec leurs adresses (CIDR, ex. « 192.168.40.251/24 »).
+type VLAN struct {
+	Numero     int    `json:"vlanId"`
+	Nom        string `json:"name"`
+	Interfaces []struct {
+		Adresses []string `json:"addresses"`
+	} `json:"interfaces"`
+}
+
+// LireVLANs : VLAN du serveur (GET /vlans), bornés. Un Leazone sans ce
+// point (404) rend une liste vide, sans erreur : étendues et baux restent
+// lus.
+func (c *Client) LireVLANs(ctx context.Context) ([]VLAN, error) {
+	var vlans []VLAN
+	err := lire(ctx, c, "/vlans", func(v VLAN) {
+		if len(vlans) < maxVLANs {
+			vlans = append(vlans, v)
+		}
+	})
+	if errors.Is(err, errAbsent) {
+		return nil, nil
+	}
+	return vlans, err
 }
 
 // Lire : étendues puis baux (« bound » et réservations seulement), bornés.

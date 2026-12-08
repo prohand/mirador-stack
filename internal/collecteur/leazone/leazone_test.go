@@ -45,8 +45,13 @@ func TestMain(m *testing.M) {
 }
 
 // faux : faux serveur Leazone (TLS, certificat fait maison). Il refuse un
-// autre jeton et toute méthode autre que GET.
+// autre jeton et toute méthode autre que GET. Sans /vlans (Leazone ancien).
 func faux(t testing.TB, scopes, leases string) *httptest.Server {
+	return fauxVLANs(t, scopes, leases, "")
+}
+
+// fauxVLANs : comme faux, avec la réponse de /vlans (vide : 404).
+func fauxVLANs(t testing.TB, scopes, leases, vlans string) *httptest.Server {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.WriteHeader(http.StatusMethodNotAllowed)
@@ -61,6 +66,12 @@ func faux(t testing.TB, scopes, leases string) *httptest.Server {
 			_, _ = w.Write([]byte(scopes))
 		case "/api/v1/dhcp/leases":
 			_, _ = w.Write([]byte(leases))
+		case "/api/v1/vlans":
+			if vlans == "" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_, _ = w.Write([]byte(vlans))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -295,5 +306,74 @@ func TestPrincipalDAbord(t *testing.T) {
 	p := points(lots[0])
 	if appels != 0 || p["up"] != 1 || p["mirador_leazone_serveur"] != 0 || lots[0].Len() != 6 {
 		t.Errorf("principal d'abord : %d appel(s) au secours, %v", appels, p)
+	}
+}
+
+// VLAN du serveur (SPEC § 166) : une série par VLAN et par réseau de ses
+// interfaces ; lien local, adresse seule, VLAN hors bornes et réseau en
+// double écartés ; nom vide gardé vide.
+func TestVLANs(t *testing.T) {
+	const vlans = `{"items":[
+{"id":"a","vlanId":40,"name":"Caméras","interfaces":[{"name":"vlan40","parent":"ens18","addresses":["192.168.40.251/24","fe80::be24:11ff:fe5d:a6af/64"],"dhcpEnabled":false}],"scopes":[]},
+{"id":null,"vlanId":45,"name":"","interfaces":[{"name":"vlan45","addresses":["192.168.45.251/24","192.168.45.10/32"]}],"scopes":[]},
+{"id":null,"vlanId":30,"name":"MAIN","interfaces":[{"name":"vlan30","addresses":["192.168.30.251/24","fdfd:9ce7:d5fe:4961:be24:11ff:fe5d:a6af/64"]}]},
+{"id":null,"vlanId":46,"name":"double","interfaces":[{"name":"vlan46","addresses":["192.168.45.252/24"]}]},
+{"id":null,"vlanId":5000,"name":"hors bornes","interfaces":[{"name":"x","addresses":["10.9.9.1/24"]}]}],
+"untaggedScopes":[]}`
+	srv := fauxVLANs(t, etendues, baux, vlans)
+	cfg := config.Leazone{Machine: "dhcpdns01", Adresse: srv.URL, Jeton: jeton, Empreinte: empreinte(srv)}
+	b := metrics.NewBatch(16, nil)
+	b.Reset(0)
+	if err := Releve(context.Background(), cfg, b); err != nil {
+		t.Fatal(err)
+	}
+	p := points(b)
+	attendus := []string{
+		"mirador_dhcp_vlan_info|reseau=192.168.40.0/24|nom=Caméras|vlan=40",
+		"mirador_dhcp_vlan_info|reseau=192.168.45.0/24|nom=|vlan=45",
+		"mirador_dhcp_vlan_info|reseau=192.168.30.0/24|nom=MAIN|vlan=30",
+		"mirador_dhcp_vlan_info|reseau=fdfd:9ce7:d5fe:4961::/64|nom=MAIN|vlan=30",
+	}
+	n := 0
+	for k := range p {
+		if strings.HasPrefix(k, "mirador_dhcp_vlan_info") {
+			n++
+		}
+	}
+	for _, a := range attendus {
+		if p[a] != 1 {
+			t.Errorf("absent : %s", a)
+		}
+	}
+	if n != len(attendus) {
+		t.Errorf("%d séries VLAN (attendu %d) : %v", n, len(attendus), p)
+	}
+	// Étendues et baux toujours là.
+	if p["mirador_dhcp_etendue_info|reseau=192.168.20.0/24|nom=20 - Invités|vlan=20|debut=192.168.20.100|fin=192.168.20.199"] != 1 {
+		t.Error("étendues perdues avec /vlans")
+	}
+}
+
+// Coût (SPEC § 166) : 100 VLAN de 2 adresses chacun (réponse déjà reçue).
+func BenchmarkVLANs(b *testing.B) {
+	var items []map[string]any
+	for i := range 100 {
+		items = append(items, map[string]any{"id": nil, "vlanId": i + 1, "name": fmt.Sprint("VLAN ", i+1),
+			"interfaces": []any{map[string]any{"name": fmt.Sprint("vlan", i+1), "parent": "ens18", "dhcpEnabled": false,
+				"addresses": []string{fmt.Sprintf("10.%d.0.251/24", i), "fe80::1/64"}}}, "scopes": []any{}})
+	}
+	brut, _ := json.Marshal(map[string]any{"items": items, "untaggedScopes": []any{}})
+	lot := metrics.NewBatch(128, nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		var v []VLAN
+		if err := lireListe(json.NewDecoder(strings.NewReader(string(brut))), func(x VLAN) { v = append(v, x) }); err != nil {
+			b.Fatal(err)
+		}
+		lot.Reset(0)
+		AjouterVLANs(lot, v)
+		if lot.Len() != 100 {
+			b.Fatalf("%d séries", lot.Len())
+		}
 	}
 }

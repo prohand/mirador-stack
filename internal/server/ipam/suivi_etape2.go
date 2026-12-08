@@ -147,6 +147,68 @@ func avecEtendues(reseaux, etendues []reseauTrouve) []reseauTrouve {
 	return reseaux
 }
 
+// lireVLANsLeazone : réseaux des VLAN du serveur Leazone (numéro, nom),
+// même sans étendue DHCP (SPEC § 166). Mêmes tailles qu'un sous-réseau
+// trouvé (ReseauGarde).
+func (s *Suivi) lireVLANsLeazone(ctx context.Context, t time.Time) ([]reseauTrouve, error) {
+	ech, err := s.lire(ctx, `max by (reseau, nom, vlan) (last_over_time(mirador_dhcp_vlan_info[`+fenetreLeazone+`]))`, t)
+	if err != nil {
+		return nil, err
+	}
+	var out []reseauTrouve
+	for _, e := range ech {
+		et := e.Etiquettes.Get
+		p, err := netip.ParsePrefix(et("reseau"))
+		if err != nil || p != p.Masked() || !ReseauGarde(p) {
+			continue
+		}
+		v, err := strconv.Atoi(et("vlan"))
+		if err != nil || v < 1 || v > 4094 {
+			continue
+		}
+		out = append(out, reseauTrouve{p: p, nom: borne(et("nom"), 80), vlan: v, vlanLeazone: true})
+	}
+	return out, nil
+}
+
+// avecVLANs : sous-réseaux complétés par les VLAN de Leazone (SPEC § 166).
+// Une étendue passe devant (nom, plage) ; elle prend seulement le numéro
+// de VLAN si elle n'en a pas. Sinon : numéro de VLAN, et nom du VLAN s'il
+// en a un (sans nom : celui trouvé est gardé, ex. « vlan40 de dhcp-dns02 »).
+// Un VLAN sans agent dedans devient un sous-réseau (« VLAN 40 » s'il n'a
+// pas de nom).
+func avecVLANs(reseaux, vlans []reseauTrouve) []reseauTrouve {
+	if len(vlans) == 0 {
+		return reseaux
+	}
+	par := map[netip.Prefix]int{}
+	for i, r := range reseaux {
+		par[r.p] = i
+	}
+	for _, v := range vlans {
+		i, ok := par[v.p]
+		switch {
+		case !ok:
+			if v.nom == "" {
+				v.nom = "VLAN " + strconv.Itoa(v.vlan)
+			}
+			par[v.p] = len(reseaux)
+			reseaux = append(reseaux, v)
+		case reseaux[i].etendue:
+			if reseaux[i].vlan == 0 {
+				reseaux[i].vlan, reseaux[i].vlanLeazone = v.vlan, true
+			}
+		default:
+			reseaux[i].vlan, reseaux[i].vlanLeazone = v.vlan, true
+			if v.nom != "" {
+				reseaux[i].nom = v.nom
+			}
+		}
+	}
+	sort.Slice(reseaux, func(i, j int) bool { return reseaux[i].p.String() < reseaux[j].p.String() })
+	return reseaux
+}
+
 // prefixesConnus : sous-réseaux de ce tour et ceux déjà en base.
 func prefixesConnus(ctx context.Context, db *sql.DB, reseaux []reseauTrouve) ([]netip.Prefix, error) {
 	var out []netip.Prefix

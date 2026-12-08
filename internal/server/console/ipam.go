@@ -253,6 +253,11 @@ func (c *Console) sourcesIpam(q *req, reg ipam.Reglages, e ipam.Etat) []sourceIp
 	}
 	if reg.Leazone {
 		s := ok(q.Tf("Leazone (DHCP) : %d étendue(s), baux : %d", e.Etendues, e.Baux), "")
+		// VLAN lus dans Leazone (SPEC § 166) : réseaux nommés même sans
+		// étendue DHCP (collecteur 0.6.52 et plus).
+		if e.VLANs > 0 {
+			s.Detail = accorderTexteL(q.l, q.Tf("%d réseau(x) de VLAN", e.VLANs))
+		}
 		up := c.parEtiquette(q.r.Context(), `max by (instance) (last_over_time(up{job="leazone"}[35m]))`, q.t, "instance")
 		var ko []string
 		for inst, v := range up {
