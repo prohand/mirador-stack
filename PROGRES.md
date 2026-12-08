@@ -2525,11 +2525,24 @@ sommaire de la page).
   plage DHCP / inconnus par sous-réseau, groupes par site, liste de
   toutes les adresses filtrable, IP publiques : carte et filtre).
 
+- **0.6.52** (proposée) : SPEC § 164. Cluster Leazone : serveurs de
+  secours sur la carte du collecteur (principal d'abord à chaque relevé,
+  bascule visible sur la carte). IPAM : priorité des noms réglable
+  (alias UniFi d'abord par défaut, ou nom du bail DHCP d'abord) ; nom
+  saisi à la main par adresse (crayon dans la colonne Nom), remplacé par
+  celui d'une source. Coût mesuré : MESURES.
+
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
+- SPEC § 164 : après la mise à jour du serveur **et du collecteur** :
+  ajouter dhcpdns02 dans « Serveurs de secours » de la carte Leazone
+  (le jeton est redemandé) ; choisir la priorité des noms (Réglages ›
+  IPAM › Noms) ; essayer le crayon « ✎ » sur une adresse. Essai de
+  bascule : couper Leazone sur dhcpdns01, attendre un relevé, la carte
+  doit dire « lu sur un secours ».
 - SPEC § 163 : IPAM étape 2. Après la mise à jour : déclarer Leazone sur
   le collecteur (Collecte › « Leazone (DHCP) », jeton d'un compte
   « readonly »), cocher les sources et, si voulu, le scan ping et

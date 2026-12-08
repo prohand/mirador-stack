@@ -17,7 +17,7 @@ const (
 	eBaux         = `max by (adresse, mac, nom) (last_over_time(mirador_dhcp_bail_info[35m]))`
 	eEtendues     = `max by (reseau, nom, vlan, debut, fin) (last_over_time(mirador_dhcp_etendue_info[35m]))`
 	ePing         = `max by (adresse) (last_over_time(mirador_ipam_ping_vu[75m]))`
-	eClientsUniFi = `max by (name, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[15m]))`
+	eClientsUniFi = `max by (name, alias, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[15m]))`
 )
 
 // etape2 : le parc de l'étape 1, plus des voisins, Leazone et le ping.

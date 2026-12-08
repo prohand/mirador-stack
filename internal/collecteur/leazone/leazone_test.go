@@ -203,7 +203,7 @@ func TestTourner(t *testing.T) {
 		t.Fatalf("%d lots", len(lots))
 	}
 	b := lots[0]
-	if fmt.Sprint(b.Common) != "[{instance dhcpdns01} {job leazone}]" || points(b)["up"] != 1 || b.Len() != 5 {
+	if fmt.Sprint(b.Common) != "[{instance dhcpdns01} {job leazone}]" || points(b)["up"] != 1 || b.Len() != 6 {
 		t.Errorf("lot : %v %v", b.Common, points(b))
 	}
 }
@@ -240,5 +240,60 @@ func BenchmarkAnalyse(b *testing.B) {
 		if lot.Len() != 530 {
 			b.Fatalf("%d séries", lot.Len())
 		}
+	}
+}
+
+// Cluster (SPEC § 164) : principal arrêté → lu sur le secours
+// (mirador_leazone_serveur = 1, cause du principal envoyée) ; tous arrêtés
+// → up = 0 et cause du principal.
+func TestTournerSecours(t *testing.T) {
+	secours := faux(t, etendues, baux)
+	principal := faux(t, etendues, baux)
+	adressePrincipal, empPrincipal := principal.URL, empreinte(principal)
+	principal.Close() // en panne : connexion refusée
+	cfg := config.Leazone{Machine: "dhcpdns01", Adresse: adressePrincipal, Jeton: jeton, Empreinte: empPrincipal,
+		Secours: []config.LeazoneSecours{{Adresse: secours.URL, Empreinte: empreinte(secours)}}}
+	ctx, fin := context.WithCancel(context.Background())
+	var lots []*metrics.Batch
+	Tourner(ctx, cfg, func(b *metrics.Batch) { lots = append(lots, b); fin() }, nil)
+	if len(lots) != 1 {
+		t.Fatalf("%d lots", len(lots))
+	}
+	p := points(lots[0])
+	if p["up"] != 1 || p["mirador_leazone_serveur"] != 1 || p["mirador_releve_erreur|motif="+MotifRefuse] == 0 || lots[0].Len() != 7 {
+		t.Errorf("lu sur le secours attendu : %v", p)
+	}
+	// Tous en panne : up=0 et cause du principal.
+	secours.Close()
+	ctx, fin = context.WithCancel(context.Background())
+	lots = nil
+	Tourner(ctx, cfg, func(b *metrics.Batch) { lots = append(lots, b); fin() }, nil)
+	p = points(lots[0])
+	if p["up"] != 0 || p["mirador_dhcp_bail_info|adresse=192.168.20.101|mac=aa:bb:cc:00:11:22|nom=telephone-de-paul|etendue=192.168.20.0/24|vlan=20|reserve=false"] != 0 {
+		t.Errorf("tout en panne : %v", p)
+	}
+	trouve := false
+	for k := range p {
+		trouve = trouve || k == "mirador_releve_erreur|motif="+MotifRefuse
+	}
+	if !trouve {
+		t.Errorf("cause du principal absente : %v", p)
+	}
+}
+
+// Principal en état : le secours n'est jamais interrogé.
+func TestPrincipalDAbord(t *testing.T) {
+	principal := faux(t, etendues, baux)
+	appels := 0
+	secours := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { appels++ }))
+	defer secours.Close()
+	cfg := config.Leazone{Machine: "dhcpdns01", Adresse: principal.URL, Jeton: jeton, Empreinte: empreinte(principal),
+		Secours: []config.LeazoneSecours{{Adresse: secours.URL, Empreinte: empreinte(secours)}}}
+	ctx, fin := context.WithCancel(context.Background())
+	var lots []*metrics.Batch
+	Tourner(ctx, cfg, func(b *metrics.Batch) { lots = append(lots, b); fin() }, nil)
+	p := points(lots[0])
+	if appels != 0 || p["up"] != 1 || p["mirador_leazone_serveur"] != 0 || lots[0].Len() != 6 {
+		t.Errorf("principal d'abord : %d appel(s) au secours, %v", appels, p)
 	}
 }

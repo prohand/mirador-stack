@@ -25,7 +25,8 @@ const (
 "port_table":[{"port_idx":1,"name":"Port 1","rx_bytes":5,"tx_bytes":6,"rx_errors":2,"speed":1000,"poe_power":"3.5"}]},
 {"name":"Borne garage","mac":"aa:03","type":"uap","state":0}]}`
 	clients = `{"data":[{"name":"Téléphone","mac":"bb:01","is_wired":false,"essid":"Maison","ap_mac":"aa:01","radio":"na","signal":-61,
-"satisfaction":96,"uptime":1200,"rx_bytes":10,"tx_bytes":20},{"hostname":"pc-bureau","mac":"bb:02","ip":"192.168.1.42","is_wired":true,"uptime":99}]}`
+"satisfaction":96,"uptime":1200,"rx_bytes":10,"tx_bytes":20},{"hostname":"pc-bureau","mac":"bb:02","ip":"192.168.1.42","is_wired":true,"uptime":99},
+{"name":"Imprimante bureau","hostname":"HP1234","mac":"bb:03","ip":"192.168.1.43","is_wired":true,"uptime":50}]}`
 	sante = `{"data":[{"subsystem":"wlan","num_disconnected":1},{"subsystem":"lan","num_disconnected":0}]}`
 )
 
@@ -122,7 +123,9 @@ func TestReleveUniFi(t *testing.T) {
 			"unpoller_client_satisfaction_ratio|name=Téléphone|mac=bb:01|site_name=default|wired=false|essid=Maison|ap_name=Borne salon|radio=na": 0.96,
 			"unpoller_client_uptime_seconds|name=pc-bureau|mac=bb:02|site_name=default|wired=true|essid=|ap_name=|radio=":                         99,
 			"unpoller_site_disconnected|site_name=default|subsystem=wlan":                                                                         1,
-			"mirador_unifi_client_info|name=pc-bureau|mac=bb:02|ip=192.168.1.42|site_name=default":                                                1,
+			// « alias » (SPEC § 164) : nom d'hôte seul → false ; alias saisi → true.
+			"mirador_unifi_client_info|name=pc-bureau|alias=false|mac=bb:02|ip=192.168.1.42|site_name=default":        1,
+			"mirador_unifi_client_info|name=Imprimante bureau|alias=true|mac=bb:03|ip=192.168.1.43|site_name=default": 1,
 		}
 		for k, v := range attendus {
 			if got, ok := p[k]; !ok || got != v {

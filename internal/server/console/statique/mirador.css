@@ -3033,6 +3033,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .ipam-kpi-texte { font-size: 16px; }
 .ipam-note { display: flex; gap: 6px; min-width: 200px; }
 .ipam-note input { flex: 1; min-width: 0; }
+.ipam-nom { display: inline-block; margin-left: 4px; }
+.ipam-nom > summary { cursor: pointer; list-style: none; color: var(--doux, #888); }
+.ipam-nom > summary::-webkit-details-marker { display: none; }
+.ipam-nom[open] { display: block; margin-top: 4px; }
 .ipam-note-reseau { margin-bottom: 16px; flex-wrap: wrap; gap: 10px; align-items: end; }
 .ipam-adresses tr.ipam-libre td { opacity: .55; }
 .ipam-libres { columns: 3 220px; margin: 0; padding-left: 18px; }

@@ -90,6 +90,39 @@ func TestLeazoneInterface(t *testing.T) {
 	if strings.Contains(corps, "pas-un-jeton-leazone-secret") || strings.Contains(corps, "jetondetest") {
 		t.Error("jeton recopié sur la page")
 	}
+	// Serveurs de secours (SPEC § 164) : refusés tant que le collecteur ne
+	// les connaît pas ; ensuite rangés, et le jeton est redemandé si la
+	// liste change.
+	f.Set("adresse", "https://192.168.1.53")
+	f.Set("jeton", "")
+	f.Set("secours", "https://192.168.1.54/  "+strings.Repeat("CD:", 31)+"CD\nhttps://192.168.1.55")
+	b.post(c, "/machines/collecteur-lan", f)
+	if cfg, _ = flotte.ConfigEffective(ctx, b.c.db, idC); len(cfg.Collecteur.Leazone.Secours) != 0 {
+		t.Fatal("secours posés sur un collecteur qui ne les connaît pas")
+	}
+	_, _ = b.c.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,leazone,leazone_secours' WHERE id = ?`, idC)
+	b.post(c, "/machines/collecteur-lan", f)
+	if cfg, _ = flotte.ConfigEffective(ctx, b.c.db, idC); len(cfg.Collecteur.Leazone.Secours) != 0 {
+		t.Fatal("secours changés sans ressaisir le jeton")
+	}
+	f.Set("jeton", jeton)
+	b.post(c, "/machines/collecteur-lan", f)
+	cfg, _ = flotte.ConfigEffective(ctx, b.c.db, idC)
+	if sec := cfg.Collecteur.Leazone.Secours; len(sec) != 2 || sec[0].Adresse != "https://192.168.1.54" || sec[0].Empreinte != strings.Repeat("cd", 32) ||
+		sec[1].Adresse != "https://192.168.1.55" || sec[1].Empreinte != "" {
+		t.Fatalf("secours rangés : %+v", sec)
+	}
+	// Même liste, sans jeton : gardé.
+	f.Set("jeton", "")
+	f.Set("intervalle", "20m")
+	b.post(c, "/machines/collecteur-lan", f)
+	if cfg, _ = flotte.ConfigEffective(ctx, b.c.db, idC); time.Duration(cfg.Collecteur.Leazone.Intervalle) != 20*time.Minute || len(cfg.Collecteur.Leazone.Secours) != 2 {
+		t.Fatalf("modification sans jeton, mêmes secours : %+v", cfg.Collecteur.Leazone)
+	}
+	_, corps, _ = b.get(c, "/machines/collecteur-lan")
+	if !strings.Contains(corps, `name="secours"`) || !strings.Contains(corps, "https://192.168.1.55</textarea>") {
+		t.Error("champ des secours absent ou non relu")
+	}
 	b.post(c, "/machines/collecteur-lan", url.Values{"csrf": {csrf}, "action": {"leazone_retirer"}})
 	if cfg, _ = flotte.ConfigEffective(ctx, b.c.db, idC); cfg.Collecteur != nil && cfg.Collecteur.Leazone != nil {
 		t.Error("relevé Leazone non retiré")
@@ -120,5 +153,16 @@ func TestTexteMotif(t *testing.T) {
 		if i18n.T(i18n.EN, s) == s {
 			t.Errorf("%s : pas traduit en anglais", m)
 		}
+	}
+}
+
+// Saisie des secours : une ligne par serveur, empreinte facultative.
+func TestLireSecours(t *testing.T) {
+	sec, err := lireSecours("\n https://a.lan/ \n\nhttps://b.lan AA:BB\n")
+	if err != nil || len(sec) != 2 || sec[0].Adresse != "https://a.lan" || sec[1].Empreinte != "aabb" {
+		t.Fatalf("%+v %v", sec, err)
+	}
+	if _, err := lireSecours("https://a.lan aa bb"); err == nil {
+		t.Error("trois champs acceptés")
 	}
 }

@@ -244,6 +244,41 @@ func retirerCleCollecteur(doc []byte, etag, cle string) ([]byte, string, error) 
 	return sansCleCollecteur(doc, cle)
 }
 
+// sansSecoursLeazone : retire collecteur.leazone.secours (serveurs de
+// secours du cluster Leazone, SPEC § 164) pour un collecteur qui ne les
+// connaît pas ; le reste de « leazone » est gardé. ETag recalculé.
+func sansSecoursLeazone(doc []byte, etag string) ([]byte, string, error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return nil, "", err
+	}
+	var c map[string]json.RawMessage
+	if brut, ok := m["collecteur"]; !ok || json.Unmarshal(brut, &c) != nil {
+		return doc, etag, nil
+	}
+	var l map[string]json.RawMessage
+	if brut, ok := c["leazone"]; !ok || json.Unmarshal(brut, &l) != nil {
+		return doc, etag, nil
+	}
+	if _, ok := l["secours"]; !ok {
+		return doc, etag, nil
+	}
+	delete(l, "secours")
+	var err error
+	if c["leazone"], err = json.Marshal(l); err != nil {
+		return nil, "", err
+	}
+	if m["collecteur"], err = json.Marshal(c); err != nil {
+		return nil, "", err
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return nil, "", err
+	}
+	h := sha256.Sum256(out)
+	return out, `"` + hex.EncodeToString(h[:16]) + `"`, nil
+}
+
 // sansCleCollecteur : retire collecteur.<cle> (réglage qu'un collecteur
 // plus ancien ne connaît pas : il refuserait toute sa configuration) et
 // recalcule l'ETag.
