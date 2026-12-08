@@ -82,3 +82,46 @@ func BenchmarkDetail(b *testing.B) {
 		}
 	}
 }
+
+// Relevé de l'étape 2 (SPEC § 163) : le grand parc, plus 1 000 voisins
+// (dont 500 machines déjà connues), 30 étendues et 600 baux Leazone,
+// 500 adresses vues par le ping. Adresses déjà connues : le cas courant.
+func BenchmarkTourEtape2(b *testing.B) {
+	l := grandParc()
+	for i := range 1000 {
+		ip := fmt.Sprintf("10.0.%d.%d", i%10, 10+i/10)
+		mac := fmt.Sprintf("02:00:00:00:%02x:%02x", i/256, i%256)
+		if i >= 500 { // appareils sans agent
+			ip = fmt.Sprintf("10.1.%d.%d", i%10, 150+(i-500)/10)
+			mac = fmt.Sprintf("3c:22:fb:00:%02x:%02x", i/256, i%256)
+		}
+		l[eVoisins] = append(l[eVoisins], ech("site", "site", "adresse", ip, "mac", mac))
+	}
+	for j := range 3 {
+		for i := range 10 {
+			l[eEtendues] = append(l[eEtendues], ech("reseau", fmt.Sprintf("10.%d.%d.0/24", j, i), "nom", fmt.Sprintf("vlan%d%d", j, i), "vlan", fmt.Sprint(10*j+i+1), "debut", fmt.Sprintf("10.%d.%d.100", j, i), "fin", fmt.Sprintf("10.%d.%d.250", j, i)))
+		}
+	}
+	for i := range 600 {
+		l[eBaux] = append(l[eBaux], ech("adresse", fmt.Sprintf("10.2.%d.%d", i%10, 100+i/10), "mac", fmt.Sprintf("aa:bb:cc:00:%02x:%02x", i/256, i%256), "nom", fmt.Sprintf("client%03d", i)))
+	}
+	for i := range 500 {
+		l[ePing] = append(l[ePing], ech("adresse", fmt.Sprintf("10.0.%d.%d", i%10, 10+i/10)))
+	}
+	db := ouvrir(b)
+	reg := Defaut()
+	reg.Actif, reg.Ping = true, true
+	activer(b, db, reg)
+	s := &Suivi{DB: db, Lecteur: l}
+	t0 := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	if err := s.Tour(context.Background(), t0); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := range b.N {
+		if err := s.Tour(context.Background(), t0.Add(time.Duration(i+1)*Rythme)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
