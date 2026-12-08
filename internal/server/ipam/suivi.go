@@ -306,12 +306,19 @@ func (s *Suivi) lireAgents(ctx context.Context, t time.Time) (out []vue, nb, ave
 	return out, len(machines), len(completes), nil
 }
 
-// lireUniFi : appareils UniFi (bornes, switchs, passerelles) : IP, MAC, nom.
+// lireUniFi : appareils UniFi (bornes, switchs, passerelles) et clients
+// connectés (téléphones, PC… ; série envoyée par le collecteur depuis la
+// 0.6.51, SPEC § 163) : IP, MAC, nom.
 func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, error) {
 	ech, err := s.lire(ctx, `max by (name, ip, mac, site_name) (last_over_time(unpoller_device_info[`+fenetre+`]))`, t)
 	if err != nil {
 		return nil, err
 	}
+	clients, err := s.lire(ctx, `max by (name, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[`+fenetre+`]))`, t)
+	if err != nil {
+		return nil, err
+	}
+	ech = append(ech, clients...)
 	var out []vue
 	for _, e := range ech {
 		et := e.Etiquettes.Get

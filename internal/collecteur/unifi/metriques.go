@@ -93,6 +93,12 @@ func Ajouter(b *metrics.Batch, site string, d Donnees) {
 		if nom == "" {
 			nom = propre(c.NomHote)
 		}
+		// IPAM (SPEC § 163) : nom, MAC et IP du client, une série par
+		// client qui a une adresse. Nom vide s'il n'en a pas (la MAC ne
+		// sert pas de nom à l'adresse).
+		if ip := propre(c.IP); ip != "" {
+			b.Add("mirador_unifi_client_info", 1, L("name", nom), L("mac", propre(c.Mac)), L("ip", ip), s)
+		}
 		if nom == "" {
 			nom = propre(c.Mac)
 		}

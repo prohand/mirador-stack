@@ -13,10 +13,11 @@ import (
 )
 
 const (
-	eVoisins  = `max by (site, adresse, mac) (last_over_time(mirador_voisin_info{interface!~"docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|podman.*|cali.*|flannel.*"}[15m]))`
-	eBaux     = `max by (adresse, mac, nom) (last_over_time(mirador_dhcp_bail_info[35m]))`
-	eEtendues = `max by (reseau, nom, vlan, debut, fin) (last_over_time(mirador_dhcp_etendue_info[35m]))`
-	ePing     = `max by (adresse) (last_over_time(mirador_ipam_ping_vu[75m]))`
+	eVoisins      = `max by (site, adresse, mac) (last_over_time(mirador_voisin_info{interface!~"docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|podman.*|cali.*|flannel.*"}[15m]))`
+	eBaux         = `max by (adresse, mac, nom) (last_over_time(mirador_dhcp_bail_info[35m]))`
+	eEtendues     = `max by (reseau, nom, vlan, debut, fin) (last_over_time(mirador_dhcp_etendue_info[35m]))`
+	ePing         = `max by (adresse) (last_over_time(mirador_ipam_ping_vu[75m]))`
+	eClientsUniFi = `max by (name, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[15m]))`
 )
 
 // etape2 : le parc de l'étape 1, plus des voisins, Leazone et le ping.
@@ -200,5 +201,39 @@ func TestPrefixesPing(t *testing.T) {
 	r.Voisins = false
 	if r.VoisinsPour("nas") {
 		t.Error("VoisinsPour : source décochée")
+	}
+}
+
+// Client UniFi (SPEC § 163, 0.6.51) : le téléphone vu par ARP, inconnu,
+// prend le nom donné par UniFi au tour suivant (même adresse, même MAC).
+func TestClientUniFiNomme(t *testing.T) {
+	db := ouvrir(t)
+	ctx := context.Background()
+	reg := reglagesEtape2()
+	activer(t, db, reg)
+	l := etape2()
+	s := &Suivi{DB: db, Lecteur: l}
+	t0 := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	if err := s.Tour(ctx, t0); err != nil {
+		t.Fatal(err)
+	}
+	l[eClientsUniFi] = []alertes.Echantillon{
+		ech("name", "iphone-lea", "ip", "192.168.10.77", "mac", "3C:22:FB:00:00:07", "site_name", "maison"),
+	}
+	if err := s.Tour(ctx, t0.Add(Rythme)); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Charger(ctx, db, reg, t0.Add(Rythme))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vu []Adresse
+	for _, a := range d.adresses {
+		if a.IP.String() == "192.168.10.77" {
+			vu = append(vu, a)
+		}
+	}
+	if len(vu) != 1 || vu[0].Nom != "iphone-lea" || vu[0].Inconnue() || vu[0].Sources&SourceUniFi == 0 {
+		t.Errorf("téléphone nommé par UniFi : %+v", vu)
 	}
 }
