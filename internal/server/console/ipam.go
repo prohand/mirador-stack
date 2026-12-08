@@ -83,7 +83,8 @@ type donneesIpam struct {
 	Desactive  bool
 	Resume     ipam.Resume
 	Reseaux    []ligneReseauIpam
-	Hors       int // adresses dans aucun sous-réseau connu
+	Hors       int // adresses privées dans aucun sous-réseau connu
+	Publiques  int // adresses publiques (VPS, hébergeurs)
 	Signaux    []signalIpam
 	Etat       ipam.Etat
 	EtatDepuis string
@@ -122,7 +123,7 @@ func (c *Console) pageIpam(q *req) {
 	for _, r := range donnees.Reseaux(d.Site) {
 		d.Reseaux = append(d.Reseaux, ligneReseau(q.l, r))
 	}
-	d.Hors = len(donnees.HorsReseau())
+	d.Hors, d.Publiques = len(donnees.HorsReseau()), len(donnees.Publiques())
 	for _, s := range donnees.ARegarder() {
 		x := signalIpam{Texte: q.T(s.Texte)}
 		if s.Lien != "" {
@@ -201,7 +202,8 @@ type celluleIpam struct {
 
 type donneesIpamReseau struct {
 	Prefixe, Nom, NomTrouve, Note, Site string
-	Autres                              bool // « adresses hors sous-réseau »
+	Autres                              bool // « adresses hors sous-réseau » ou publiques
+	Publiques                           bool // adresses publiques (VPS)
 	IPv6                                bool
 	Reseau                              ligneReseauIpam
 	Cellules                            []celluleIpam
@@ -231,14 +233,20 @@ func (c *Console) pageIpamReseau(q *req) {
 	d := donneesIpamReseau{Filtre: u.Get("f")}
 	var as []ipam.Adresse
 	var prefixe netip.Prefix
-	if u.Get("p") == "autres" {
-		d.Autres, d.Prefixe, d.Nom = true, "autres", q.T("Adresses hors sous-réseau")
+	if p := u.Get("p"); p == "autres" || p == "publiques" {
+		d.Autres, d.Publiques, d.Prefixe, d.Nom = true, p == "publiques", p, q.T("Adresses hors sous-réseau")
+		if d.Publiques {
+			d.Nom = q.T("Adresses publiques")
+		}
 		donnees, err := ipam.Charger(ctx, c.db, reg, q.t)
 		if err != nil {
 			c.retour(q, "/ipam", err, "")
 			return
 		}
 		as = donnees.HorsReseau()
+		if d.Publiques {
+			as = donnees.Publiques()
+		}
 	} else {
 		p, err := netip.ParsePrefix(u.Get("p"))
 		if err != nil {
@@ -474,8 +482,11 @@ func (c *Console) postIpamReglages(q *req) {
 	r := ipam.Defaut()
 	if f.texte("action") != "defaut" {
 		var errs []error
-		r = ipam.Reglages{Actif: f.coche("actif"), Agents: f.coche("agents"), UniFi: f.coche("unifi"),
-			LibreJours: f.entier("libre_jours", &errs), PleinPct: f.entier("plein_pct", &errs), HistoriqueJours: f.entier("historique_jours", &errs)}
+		// Part des réglages en place : un champ absent du formulaire garde
+		// sa valeur.
+		r = avant
+		r.Actif, r.Agents, r.UniFi = f.coche("actif"), f.coche("agents"), f.coche("unifi")
+		r.LibreJours, r.PleinPct, r.HistoriqueJours = f.entier("libre_jours", &errs), f.entier("plein_pct", &errs), f.entier("historique_jours", &errs)
 		if len(errs) > 0 {
 			c.retour(q, "/settings/ipam", errors.Join(errs...), "")
 			return

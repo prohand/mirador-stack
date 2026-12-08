@@ -21,7 +21,8 @@
 <td class="doux sans-coupure">{{.Utilisees}}</td><td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>
 {{else}}<p class="vide">{{t "Aucun sous-réseau pour l'instant. Ils apparaissent quand les agents envoient le préfixe de leurs adresses (agent à jour, IPAM activé) : premier relevé dans les 5 minutes."}}</p>{{end}}
-{{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{tf "%d adresse(s) dans aucun sous-réseau connu" $d.Hors}}</a> <small class="doux">{{t "(VPS, appareils d'un réseau sans agent, agents pas encore à jour)"}}</small></p>{{end}}
+{{if $d.Publiques}}<p><a href="/ipam/subnet?p=publiques">{{tf "%d adresse(s) publique(s)" $d.Publiques}}</a> <small class="doux">{{t "(VPS et machines chez un hébergeur : pas un sous-réseau du parc)"}}</small></p>{{end}}
+{{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{tf "%d adresse(s) privée(s) dans aucun sous-réseau connu" $d.Hors}}</a> <small class="doux">{{t "(appareils d'un réseau sans agent, agents pas encore à jour)"}}</small></p>{{end}}
 <p class="aide"><small class="aide">{{tf "Nom : l'interface d'une machine du réseau ; une note sur le sous-réseau le remplace. Une adresse est « libre » si elle n'a pas été vue depuis %d jours. Un réseau public n'est montré que s'il contient une machine du réseau local ou deux machines du parc (pas le réseau de l'hébergeur d'un VPS)." $d.Reglages.LibreJours}}</small></p></section>
 <div class="grille ipam-bas">
 <section class="carte"><h2>{{t "À regarder"}}</h2>

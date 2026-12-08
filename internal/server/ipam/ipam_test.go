@@ -105,9 +105,14 @@ func TestTourSousReseauxEtAdresses(t *testing.T) {
 	if lan.PremieresLibres != "192.168.10.2 à .9" {
 		t.Errorf("premières libres : %q", lan.PremieresLibres)
 	}
-	hors := d.HorsReseau()
-	if len(hors) != 1 || hors[0].IP.String() != "203.0.113.50" || hors[0].Machine != "web" {
-		t.Errorf("hors sous-réseau : %+v", hors)
+	// Adresse publique d'un VPS : à part (retour du 08/12), pas « hors
+	// sous-réseau ».
+	if hors := d.HorsReseau(); len(hors) != 0 {
+		t.Errorf("hors sous-réseau (privées) : %+v", hors)
+	}
+	pub := d.Publiques()
+	if len(pub) != 1 || pub[0].IP.String() != "203.0.113.50" || pub[0].Machine != "web" {
+		t.Errorf("adresses publiques : %+v", pub)
 	}
 	r := d.Resume()
 	if r.Reseaux != 2 || r.ReseauxIPv4 != 1 || r.Vues != 6 || r.Conflits != 0 || r.Inconnues != 0 {
@@ -155,7 +160,12 @@ func TestConflitEtChangement(t *testing.T) {
 	if sansMAC != 0 {
 		t.Errorf("ligne sans MAC restée : %d", sansMAC)
 	}
-	d, _ := Charger(ctx, db, reg, t1)
+	// L'ancienne adresse n'est plus vue depuis plus de 20 min : changement.
+	t2 := t1.Add(30 * time.Minute)
+	if err := s.Tour(ctx, t2); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := Charger(ctx, db, reg, t2)
 	if r := d.Resume(); r.Conflits != 1 {
 		t.Errorf("conflits : %+v", r)
 	}
@@ -278,5 +288,34 @@ func TestPremieresLibres(t *testing.T) {
 	}
 	if taille(netip.MustParsePrefix("10.0.0.0/31")) != 2 || taille(p) != 14 {
 		t.Error("taille")
+	}
+}
+
+// Deux adresses de la même MAC vues en même temps (interfaces VLAN d'une
+// même carte, retour du 08/12 : serveurs DHCP sur deux VLAN) : pas un
+// changement d'adresse.
+func TestVLANPasUnChangement(t *testing.T) {
+	db := ouvrir(t)
+	ctx := context.Background()
+	reg := Defaut()
+	reg.Actif = true
+	activer(t, db, reg)
+	l := parc()
+	l[eAgents] = []alertes.Echantillon{
+		agent("dhcpdns01", "maison", "eth0.65", "192.168.65.251", "24", "bc:24:11:00:00:01"),
+		agent("dhcpdns01", "maison", "eth0.70", "192.168.70.251", "24", "bc:24:11:00:00:01"),
+	}
+	s := &Suivi{DB: db, Lecteur: l}
+	t0 := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	for i := range 12 {
+		if err := s.Tour(ctx, t0.Add(time.Duration(i)*5*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		d, _ := Charger(ctx, db, reg, t0.Add(time.Duration(i)*5*time.Minute))
+		for _, x := range d.ARegarder() {
+			if x.Genre == "change" {
+				t.Fatalf("tour %d : faux changement : %s", i, x.Texte)
+			}
+		}
 	}
 }

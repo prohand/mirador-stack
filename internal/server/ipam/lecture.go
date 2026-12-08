@@ -63,6 +63,10 @@ type Resume struct {
 // n'en est pas un, mais deux MAC actives en même temps, si).
 const conflitDelai = time.Hour
 
+// ensemble : deux adresses vues à moins de ce délai l'une de l'autre sont
+// vues « en même temps » (un tour de relevé et sa fenêtre de 15 min).
+const ensemble = 20 * time.Minute
+
 // lireAdresses : adresses entre deux bornes (16 octets), triées.
 func lireAdresses(ctx context.Context, db *sql.DB, debut, fin []byte, reg Reglages, t time.Time) ([]Adresse, error) {
 	rows, err := db.QueryContext(ctx, `SELECT a.octets, a.mac, a.nom, a.machine, a.interface, a.site, a.sources, a.premiere, a.derniere, COALESCE(n.note, '')
@@ -324,11 +328,22 @@ func LireDetail(ctx context.Context, db *sql.DB, reg Reglages, p netip.Prefix, t
 	return Detail{}, ErrInconnu
 }
 
-// HorsReseau : adresses qui ne sont dans aucun sous-réseau connu (VPS,
-// appareils UniFi d'un réseau sans agent, agents pas encore à jour).
-func (d *Donnees) HorsReseau() []Adresse {
+// HorsReseau : adresses PRIVÉES qui ne sont dans aucun sous-réseau connu
+// (appareils d'un réseau sans agent, agents pas encore à jour). Les
+// adresses publiques (VPS, hébergeurs) sont à part : Publiques (retour du
+// 08/12 : elles n'ont pas à être « hors réseau »).
+func (d *Donnees) HorsReseau() []Adresse { return d.horsReseau(false) }
+
+// Publiques : adresses publiques qui ne sont dans aucun sous-réseau connu
+// (adresse d'un VPS chez son hébergeur, IPv6 publique isolée).
+func (d *Donnees) Publiques() []Adresse { return d.horsReseau(true) }
+
+func (d *Donnees) horsReseau(publiques bool) []Adresse {
 	var out []Adresse
 	for _, a := range d.adresses {
+		if privee(a.IP) == publiques {
+			continue
+		}
 		dedans := false
 		for _, r := range d.reseaux {
 			if r.Prefixe.Contains(a.IP) {
@@ -410,7 +425,11 @@ func (d *Donnees) ARegarder() []Signal {
 		}
 	}
 	// Même MAC, plusieurs adresses du même genre (IPv4 / IPv6) vues dans
-	// les 7 jours : l'appareil a changé d'adresse.
+	// les 7 jours : l'appareil a changé d'adresse, mais seulement si
+	// l'ancienne n'était plus vue quand la nouvelle est apparue. Deux
+	// adresses vues en même temps (interfaces VLAN d'une même carte, qui
+	// partagent sa MAC : retour du 08/12, serveurs DHCP sur deux VLAN) ne
+	// sont pas un changement.
 	type mv struct {
 		mac string
 		v4  bool
@@ -429,6 +448,11 @@ func (d *Donnees) ARegarder() []Signal {
 		}
 		sort.Slice(l, func(i, j int) bool { return l[i].Derniere.Before(l[j].Derniere) })
 		avant, apres := l[len(l)-2], l[len(l)-1]
+		// Changement : l'ancienne n'est plus vue, et les deux n'ont été vues
+		// ensemble qu'un court moment (le temps de la fenêtre de relevé).
+		if t.Sub(avant.Derniere) <= ensemble || avant.Derniere.After(apres.Premiere.Add(ensemble)) {
+			continue // vues en même temps : deux adresses, pas un changement
+		}
 		nom := apres.Machine
 		if nom == "" {
 			nom = apres.Nom
