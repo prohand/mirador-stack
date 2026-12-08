@@ -97,6 +97,9 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	if err := s.alertes.Recharger(ctx); err != nil {
 		t.Fatal(err)
 	}
+	// Liste des machines (SPEC § 156) : relue aussi toutes les 10 s ; pc1
+	// vient d'être créée, on force ici.
+	s.alertes.MachinesChangees(ctx)
 	s.alertes.EvaluerTout(ctx, time.Now())
 	// 4 min sans nouvelle donnée : seule AgentMuet part (lag > 60 s).
 	evs := s.alertes.EvaluerTout(ctx, time.Now().Add(4*time.Minute))
