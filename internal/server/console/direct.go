@@ -28,17 +28,17 @@ const (
 func (c *Console) fluxDirect(q *req) {
 	m, ok := c.machine(q)
 	if !ok || c.opt.Direct == nil {
-		http.Error(q.w, "introuvable", http.StatusNotFound)
+		http.Error(q.w, q.T("introuvable"), http.StatusNotFound)
 		return
 	}
 	if !flotte.ACapacite(m.Capacites, protocole.CapaciteDirect) {
 		// Ancien agent : la page affiche « agent trop ancien ».
-		http.Error(q.w, "agent trop ancien", http.StatusConflict)
+		http.Error(q.w, q.T("agent trop ancien"), http.StatusConflict)
 		return
 	}
 	a, avant, ok := c.opt.Direct.Abonner(m.ID)
 	if !ok {
-		http.Error(q.w, "trop de pages en direct", http.StatusTooManyRequests)
+		http.Error(q.w, q.T("trop de pages en direct"), http.StatusTooManyRequests)
 		return
 	}
 	defer c.opt.Direct.Desabonner(a)

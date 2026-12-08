@@ -85,10 +85,10 @@ func (c *Console) pageErreurTache(q *req) {
 		return
 	}
 	r := t.Releve
-	d := donneesErreurTache{Titre: t.Affiche(), Nom: t.Nom, SourceTexte: textesSources[t.Source], Machine: t.Machine,
-		Etat: taches.Calculer(t, r, q.t), Fin: r.Fin, Message: r.Message, Erreurs: r.Erreurs}
+	d := donneesErreurTache{Titre: t.Affiche(), Nom: t.Nom, SourceTexte: q.T(textesSources[t.Source]), Machine: t.Machine,
+		Etat: etatTache(q.l, taches.Calculer(t, r, q.t)), Fin: r.Fin, Message: r.Message, Erreurs: r.Erreurs}
 	if !r.Debut.IsZero() && !r.Fin.IsZero() && !r.Fin.Before(r.Debut) {
-		d.Duree = dureeCourteTache(r.Fin.Sub(r.Debut))
+		d.Duree = q.V(dureeCourteTache(r.Fin.Sub(r.Debut)))
 		if r.Fin.Sub(r.Debut) < time.Minute {
 			d.Duree = strconv.Itoa(int(r.Fin.Sub(r.Debut)/time.Second)) + " s"
 		}
@@ -104,10 +104,10 @@ func (c *Console) pageErreurTache(q *req) {
 	case "systemd":
 		unite := strings.TrimSuffix(t.Nom, ".timer") + ".service"
 		champs["unit"] = unite
-		d.TitreJournal = "Dernières lignes du journal de " + unite
+		d.TitreJournal = q.Tf("Dernières lignes du journal de %s", unite)
 	case "docker":
 		champs["container"] = t.Nom
-		d.TitreJournal = "Dernières lignes de logs du conteneur " + t.Nom
+		d.TitreJournal = q.Tf("Dernières lignes de logs du conteneur %s", t.Nom)
 	}
 	if len(champs) > 0 && t.Machine != "" {
 		champs["host"] = t.Machine
@@ -127,10 +127,10 @@ func (c *Console) pageErreurTache(q *req) {
 		d.LienLogs = "/logs?" + v.Encode()
 		d.TitreJournal += " (" + debut.In(fuseau.Load()).Format("15:04") + " → " + fin.In(fuseau.Load()).Format("15:04") + ")"
 		if c.opt.Logs == nil {
-			d.SansLogs = "Logs indisponibles sur ce serveur."
+			d.SansLogs = q.T("Logs indisponibles sur ce serveur.")
 		} else if res, err := c.chercherLogs(q.r.Context(), journaux.Requete{Debut: debut.UnixMilli(), Fin: fin.UnixMilli(),
 			Champs: champs, Limite: lignesErreurTache}); err != nil {
-			d.SansLogs = "Recherche impossible : " + err.Error()
+			d.SansLogs = q.Tf("Recherche impossible : %s", q.T(err.Error()))
 		} else {
 			for i := len(res.Lignes) - 1; i >= 0; i-- { // plus anciennes d'abord
 				l := res.Lignes[i]
@@ -138,7 +138,7 @@ func (c *Console) pageErreurTache(q *req) {
 					Texte: l.Msg, Erreur: ligneEnErreur(l.Msg)})
 			}
 			if len(d.Journal) == 0 {
-				d.SansLogs = "Aucune ligne de logs reçue pour ce moment (logs du service non collectés, ou rien écrit)."
+				d.SansLogs = q.T("Aucune ligne de logs reçue pour ce moment (logs du service non collectés, ou rien écrit).")
 			}
 		}
 	}
@@ -146,5 +146,5 @@ func (c *Console) pageErreurTache(q *req) {
 		c.gab(q.l).executer(q.w, http.StatusOK, "erreur-tache-fragment", Page{D: d})
 		return
 	}
-	c.rendre(q, "erreur-tache-page", "Erreur · "+d.Titre, "taches", d)
+	c.rendre(q, "erreur-tache-page", q.Tf("Erreur · %s", d.Titre), "taches", d)
 }

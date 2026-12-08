@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/taches"
 	"mirador-stack/internal/server/web"
@@ -162,13 +163,18 @@ func prochaineTache(r taches.Releve, periode time.Duration) (time.Time, bool) {
 
 // prochaineTexte : « dans 9 h », « prévue il y a 2 h » ("" : inconnue).
 func prochaineTexte(p, maintenant time.Time) string {
+	return prochaineTexteL(i18n.FR, p, maintenant)
+}
+
+// prochaineTexteL : prochaineTexte dans une langue (« in 9 h »).
+func prochaineTexteL(l i18n.Langue, p, maintenant time.Time) string {
 	switch {
 	case p.IsZero():
 		return ""
 	case !p.Before(maintenant):
-		return "dans " + dureeCourteTache(p.Sub(maintenant))
+		return i18n.Valeur(l, "dans "+dureeCourteTache(p.Sub(maintenant)))
 	}
-	return "prévue il y a " + dureeCourteTache(maintenant.Sub(p))
+	return i18n.Tf(l, "prévue il y a %s", i18n.Valeur(l, dureeCourteTache(maintenant.Sub(p))))
 }
 
 // dureeCourteTache : « 2 j », « 9 h », « 25 min ».
@@ -187,6 +193,11 @@ type puceTache struct{ Texte, Classe string }
 
 // pucesTache : infos de la dernière sauvegarde Proxmox (SPEC § 89).
 func pucesTache(r taches.Releve) []puceTache {
+	return pucesTacheL(i18n.FR, r)
+}
+
+// pucesTacheL : pucesTache dans une langue.
+func pucesTacheL(l i18n.Langue, r taches.Releve) []puceTache {
 	var out []puceTache
 	if n := len(r.VMs); n > 0 {
 		out = append(out, puceTache{strconv.Itoa(n) + " VM/CT", ""})
@@ -199,14 +210,14 @@ func pucesTache(r taches.Releve) []puceTache {
 			octets += v.Octets
 		}
 		if len(echecs) > 0 {
-			t := strconv.Itoa(len(echecs)) + " en échec : " + strings.Join(echecs[:min(len(echecs), 4)], ", ")
+			t := i18n.Tf(l, "%d en échec : %s", len(echecs), strings.Join(echecs[:min(len(echecs), 4)], ", "))
 			if len(echecs) > 4 {
 				t += "…"
 			}
 			out = append(out, puceTache{t, "er"})
 		}
 		if octets > 0 {
-			out = append(out, puceTache{tailleLisible(int64(octets)), ""})
+			out = append(out, puceTache{i18n.Valeur(l, tailleLisible(int64(octets))), ""})
 		}
 	}
 	for _, x := range r.Resume { // tâches Proxmox Backup Server (SPEC § 95)
@@ -214,13 +225,14 @@ func pucesTache(r taches.Releve) []puceTache {
 		if strings.HasPrefix(x.Nom, "Erreurs") && x.Valeur != "0" {
 			cl = "er"
 		}
-		out = append(out, puceTache{x.Nom + " : " + x.Valeur, cl})
+		// Noms écrits par l'agent (« Place libérée »…) : traduits s'ils sont au catalogue.
+		out = append(out, puceTache{i18n.T(l, x.Nom) + deuxPointsOutils(l) + x.Valeur, cl})
 	}
 	if r.Stockage != "" {
-		out = append(out, puceTache{"vers " + r.Stockage, ""})
+		out = append(out, puceTache{i18n.T(l, "vers") + " " + r.Stockage, ""})
 	}
 	if r.Planning != "" {
-		out = append(out, puceTache{"planning Proxmox : " + r.Planning, ""})
+		out = append(out, puceTache{i18n.Tf(l, "planning Proxmox : %s", r.Planning), ""})
 	}
 	if r.Commentaire != "" {
 		out = append(out, puceTache{"« " + r.Commentaire + " »", ""})
@@ -261,14 +273,19 @@ var textesSources = map[string]string{"systemd": "Timer systemd", "docker": "Con
 // nom (tâches Proxmox : « type [identifiant] », lues dans le journal des
 // tâches du nœud, SPEC § 80).
 func descriptionTache(source, nom string) string {
+	return descriptionTacheL(i18n.FR, source, nom)
+}
+
+// descriptionTacheL : descriptionTache dans une langue.
+func descriptionTacheL(l i18n.Langue, source, nom string) string {
 	typ, id, _ := strings.Cut(nom, " ")
 	switch source {
 	case "pve":
 		if typ == "vzdump" {
 			if id == "" {
-				return "Sauvegarde planifiée des VM et conteneurs (travail de Datacenter › Sauvegarde, lancé sur ce nœud)"
+				return i18n.T(l, "Sauvegarde planifiée des VM et conteneurs (travail de Datacenter › Sauvegarde, lancé sur ce nœud)")
 			}
-			return "Sauvegarde de la VM ou du conteneur " + id
+			return i18n.Tf(l, "Sauvegarde de la VM ou du conteneur %s", id)
 		}
 	case "pbs":
 		quoi := map[string]string{
@@ -277,14 +294,15 @@ func descriptionTache(source, nom string) string {
 			"prune": "Élagage des anciennes sauvegardes", "prunejob": "Élagage planifié des anciennes sauvegardes",
 			"syncjob": "Synchronisation avec un autre Proxmox Backup Server",
 		}[typ]
+		quoi = i18n.T(l, quoi)
 		if quoi != "" && id != "" {
 			return quoi + " (" + id + ")"
 		}
 		return quoi
 	case "docker":
-		return "Conteneur lancé pour une tâche, puis arrêté (code de sortie suivi)"
+		return i18n.T(l, "Conteneur lancé pour une tâche, puis arrêté (code de sortie suivi)")
 	case "systemd":
-		return "Timer systemd : lance le service " + strings.TrimSuffix(nom, ".timer") + " à heure fixe"
+		return i18n.Tf(l, "Timer systemd : lance le service %s à heure fixe", strings.TrimSuffix(nom, ".timer"))
 	}
 	return ""
 }
@@ -315,6 +333,48 @@ func periodeTexte(d time.Duration) string {
 	return "toutes les " + dureeLisible(d)
 }
 
+// attendueTache : « chaque jour, marge 1 h » dans une langue.
+func attendueTache(l i18n.Langue, t taches.Tache) string {
+	marge := i18n.Valeur(l, dureeLisible(t.Marge))
+	if t.Periode == 0 && t.Source == "pve" {
+		s := i18n.Tf(l, "selon le planning Proxmox, marge %s", marge)
+		if t.Releve.Prochaine.IsZero() {
+			s += i18n.T(l, " (planning non lu : retard non surveillé)")
+		}
+		return s
+	}
+	per := periodeTexte(t.Periode)
+	if l != i18n.FR {
+		per = i18n.Message(l, per) // « toutes les 2 h » : modèle « toutes les %s »
+	}
+	return i18n.Tf(l, "%s, marge %s", per, marge)
+}
+
+// deuxPointsOutils : « : » en français ; en anglais, pas d'espace avant.
+func deuxPointsOutils(l i18n.Langue) string {
+	if l == i18n.EN {
+		return ": "
+	}
+	return " : "
+}
+
+// etatTache : état calculé par le paquet taches, textes traduits.
+func etatTache(l i18n.Langue, e taches.Etat) taches.Etat {
+	if l == i18n.FR {
+		return e
+	}
+	e.Texte = i18n.Message(l, e.Texte)
+	if len(e.Anomalies) > 0 {
+		a := make([]taches.Anomalie, len(e.Anomalies))
+		for i, x := range e.Anomalies {
+			x.Court, x.Texte = i18n.Message(l, x.Court), i18n.Message(l, x.Texte)
+			a[i] = x
+		}
+		e.Anomalies = a
+	}
+	return e
+}
+
 // donneesTaches : tâches suivies et détectées ; machine non vide : seulement
 // celles de cette machine (page de la machine).
 func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
@@ -342,23 +402,17 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 			continue
 		}
 		h := hist[t.Cle]
-		l := ligneTache{T: t, Etat: taches.AvecAnomalies(taches.Calculer(t, t.Releve, q.t), taches.Anomalies(t.Releve, h, q.t)),
-			Source: textesSources[t.Source], Fin: t.Releve.Fin, Message: t.Releve.Message,
-			Description: descriptionTache(t.Source, t.Nom), Puces: pucesTache(t.Releve), Frise: friseTache(h)}
+		l := ligneTache{T: t, Etat: etatTache(q.l, taches.AvecAnomalies(taches.Calculer(t, t.Releve, q.t), taches.Anomalies(t.Releve, h, q.t))),
+			Source: q.T(textesSources[t.Source]), Fin: t.Releve.Fin, Message: t.Releve.Message,
+			Description: descriptionTacheL(q.l, t.Source, t.Nom), Puces: pucesTacheL(q.l, t.Releve), Frise: friseTacheL(q.l, h)}
 		if d := taches.DureeHabituelle(h, time.Time{}); d > 0 {
-			l.Habituelle = taches.DureeTexte(d)
+			l.Habituelle = q.V(taches.DureeTexte(d))
 		}
 		l.Prochaine, l.ProchaineEstimee = prochaineTache(t.Releve, t.Periode)
-		l.ProchaineTexte = prochaineTexte(l.Prochaine, q.t)
-		l.Attendue = periodeTexte(t.Periode) + ", marge " + dureeLisible(t.Marge)
-		if t.Periode == 0 && t.Source == "pve" {
-			l.Attendue = "selon le planning Proxmox, marge " + dureeLisible(t.Marge)
-			if t.Releve.Prochaine.IsZero() {
-				l.Attendue += " (planning non lu : retard non surveillé)"
-			}
-		}
+		l.ProchaineTexte = prochaineTexteL(q.l, l.Prochaine, q.t)
+		l.Attendue = attendueTache(q.l, t)
 		if !t.Releve.Debut.IsZero() && !t.Releve.Fin.IsZero() && !t.Releve.Fin.Before(t.Releve.Debut) {
-			l.Duree = dureeLisible(t.Releve.Fin.Sub(t.Releve.Debut))
+			l.Duree = q.V(dureeLisible(t.Releve.Fin.Sub(t.Releve.Debut)))
 			if t.Releve.Fin.Sub(t.Releve.Debut) < time.Minute {
 				l.Duree = strconv.Itoa(int(t.Releve.Fin.Sub(t.Releve.Debut)/time.Second)) + " s"
 			}
@@ -377,9 +431,9 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 		if suivies[k] || x.Source == taches.SourcePing || machine != "" && x.Machine != machine {
 			continue
 		}
-		td := tacheDetectee{Detectee: *x, SourceTexte: textesSources[x.Source], Fin: x.Releve.Fin, Code: x.Releve.Code,
-			Systeme: x.Source == "systemd" && timerSysteme(x.Nom), Description: descriptionTache(x.Source, x.Nom), Puces: pucesTache(x.Releve),
-			Prochaine: x.Releve.Prochaine, ProchaineTexte: prochaineTexte(x.Releve.Prochaine, q.t), Frise: friseTache(hist[k])}
+		td := tacheDetectee{Detectee: *x, SourceTexte: q.T(textesSources[x.Source]), Fin: x.Releve.Fin, Code: x.Releve.Code,
+			Systeme: x.Source == "systemd" && timerSysteme(x.Nom), Description: descriptionTacheL(q.l, x.Source, x.Nom), Puces: pucesTacheL(q.l, x.Releve),
+			Prochaine: x.Releve.Prochaine, ProchaineTexte: prochaineTexteL(q.l, x.Releve.Prochaine, q.t), Frise: friseTacheL(q.l, hist[k])}
 		if td.Systeme {
 			d.DuSysteme = append(d.DuSysteme, td)
 		} else {
