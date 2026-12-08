@@ -18,6 +18,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
@@ -358,7 +359,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ip := web.AdresseClient(r)
 	if !c.securite.Load().AdresseAutorisee(ip) {
 		c.journal.Warn("console : adresse non autorisée", "ip", ip.String(), "chemin", r.URL.Path)
-		http.Error(w, "adresse non autorisée", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "adresse non autorisée"), http.StatusForbidden)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/static/") {
@@ -381,7 +382,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead && !memeOrigine(r) {
 		c.journal.Warn("console : requête d'un autre site refusée", "ip", ip.String(), "chemin", r.URL.Path,
 			"origine", r.Header.Get("Origin"))
-		http.Error(w, "requête refusée (origine)", http.StatusForbidden)
+		http.Error(w, i18n.T(langueRequete(r), "requête refusée (origine)"), http.StatusForbidden)
 		return
 	}
 	c.mux.ServeHTTP(w, r)
@@ -469,7 +470,7 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 		// version). Un compte lecture est refusé sans que rien ne soit lu
 		// (audit du 16/11, SPEC § 34).
 		if role == auth.RoleAdmin && u.Role != auth.RoleAdmin {
-			http.Error(w, "réservé au rôle admin", http.StatusForbidden)
+			http.Error(w, q.T("réservé au rôle admin"), http.StatusForbidden)
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -489,7 +490,7 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 					http.Redirect(w, r, pageDOrigine(r), http.StatusSeeOther) // #nosec G710 -- pageDOrigine : chemin du même site seulement, sinon « / »
 					return
 				}
-				http.Error(w, "jeton de formulaire invalide : recharger la page", http.StatusForbidden)
+				http.Error(w, q.T("jeton de formulaire invalide : recharger la page"), http.StatusForbidden)
 				return
 			}
 		}
@@ -534,7 +535,7 @@ func (c *Console) versConnexion(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet && r.Header.Get("X-Requested-With") == "" {
 		suite := suiteLocale(r.URL.RequestURI())
 		if _, err := r.Cookie(auth.NomCookie); err != nil && suite != "" && lienExterne(r) {
-			c.pages.relais(w, suite)
+			c.gab(langueRequete(r)).relais(w, suite)
 			return
 		}
 		vers := "/login"
@@ -544,7 +545,7 @@ func (c *Console) versConnexion(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, vers, http.StatusSeeOther)
 		return
 	}
-	http.Error(w, "session expirée : se reconnecter", http.StatusUnauthorized)
+	http.Error(w, i18n.T(langueRequete(r), "session expirée : se reconnecter"), http.StatusUnauthorized)
 }
 
 // lienExterne : page ouverte en cliquant un lien depuis un autre site ou
@@ -782,7 +783,7 @@ func (c *Console) postOuvrirModeAdmin(q *req) {
 	}
 	jusqua := q.t.Add(c.dureeModeAdmin())
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.AdminJusqua = jusqua })
-	c.retour(q, vers, nil, "mode administration ouvert jusqu'à "+jusqua.In(fuseau.Load()).Format("15:04"))
+	c.retour(q, vers, nil, fmt.Sprintf("mode administration ouvert jusqu'à %s", jusqua.In(fuseau.Load()).Format("15:04")))
 }
 
 // postQuitterModeAdmin : ferme le mode administration avant la fin des

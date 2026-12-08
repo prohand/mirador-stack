@@ -28,11 +28,11 @@ func (c *Console) routesTheme() {
 func (c *Console) postAides(q *req) {
 	v := q.r.PostFormValue("aides")
 	if v != "avec" && v != "sans" {
-		http.Error(q.w, "choix inconnu", http.StatusBadRequest)
+		http.Error(q.w, q.T("choix inconnu"), http.StatusBadRequest)
 		return
 	}
 	if err := auth.DefinirAides(q.r.Context(), c.db, q.u.ID, v == "sans"); err != nil {
-		http.Error(q.w, err.Error(), http.StatusInternalServerError)
+		http.Error(q.w, q.T(err.Error()), http.StatusInternalServerError)
 		return
 	}
 	c.oublierComptes()
@@ -46,7 +46,7 @@ func (c *Console) postAides(q *req) {
 func (c *Console) postTheme(q *req) {
 	theme := q.r.PostFormValue("theme")
 	if err := auth.DefinirTheme(q.r.Context(), c.db, q.u.ID, theme); err != nil {
-		http.Error(q.w, err.Error(), http.StatusBadRequest)
+		http.Error(q.w, q.T(err.Error()), http.StatusBadRequest)
 		return
 	}
 	c.oublierComptes()
