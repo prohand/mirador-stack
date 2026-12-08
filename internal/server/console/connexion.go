@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"net/http"
 	"strconv"
@@ -67,10 +68,16 @@ func (c *Console) pageConnexionAvec(w http.ResponseWriter, r *http.Request, code
 	d.PKDomaine = c.passkeySeule(r)
 	d.PKSeule = d.PKDomaine != ""
 	d.Confiance = !c.securite.Load().SansConfiance
-	c.pages.rendreSeuleCode(w, code, "connexion", "Connexion", d)
+	c.gab(langueRequete(r)).rendreSeuleCode(w, code, "connexion", "Connexion", d)
 }
 
 func (c *Console) pageConnexion(w http.ResponseWriter, r *http.Request) {
+	// Lien « English / Français » du bas de la page (SPEC § 159).
+	if l := r.URL.Query().Get("lang"); i18n.Valide(l) {
+		poserCookieLangue(w, r, l)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	if c.premierAFaire() {
 		http.Redirect(w, r, "/first-admin", http.StatusSeeOther)
 		return
@@ -256,7 +263,7 @@ func (c *Console) rendreEtapeCode(w http.ResponseWriter, r *http.Request, code i
 			}
 		}
 	}
-	c.pages.rendreSeuleCode(w, code, "code", "Code 2FA", d)
+	c.gab(langueRequete(r)).rendreSeuleCode(w, code, "code", "Code 2FA", d)
 }
 
 // debutEtapeCode : contrôles communs aux trois façons de passer l'étape 2FA
@@ -652,12 +659,12 @@ func (c *Console) pageCreer2FA(w http.ResponseWriter, r *http.Request) {
 		}
 		c.sessions.Modifier(s.Empreinte, func(x *auth.Session) { x.SecretPropose = secret })
 	}
-	c.rendreCreer2FA(w, http.StatusOK, s, secret, "")
+	c.rendreCreer2FA(w, r, http.StatusOK, s, secret, "")
 }
 
-func (c *Console) rendreCreer2FA(w http.ResponseWriter, code int, s *auth.Session, secret, erreur string) {
+func (c *Console) rendreCreer2FA(w http.ResponseWriter, r *http.Request, code int, s *auth.Session, secret, erreur string) {
 	qr, _ := auth.ImageQR(auth.URITOTP(s.Nom, secret))
-	c.pages.rendreSeuleCode(w, code, "creer2fa", "Créer la 2FA", donneesConnexion{Nom: s.Nom, Jeton: s.CSRF, QR: qr,
+	c.gab(langueRequete(r)).rendreSeuleCode(w, code, "creer2fa", "Créer la 2FA", donneesConnexion{Nom: s.Nom, Jeton: s.CSRF, QR: qr,
 		Secret: grouper(secret), Erreur: erreur})
 }
 
@@ -703,7 +710,7 @@ func (c *Console) postCreer2FA(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
-		c.rendreCreer2FA(w, http.StatusUnauthorized, s, s.SecretPropose, "code faux : vérifier l'heure du téléphone")
+		c.rendreCreer2FA(w, r, http.StatusUnauthorized, s, s.SecretPropose, "code faux : vérifier l'heure du téléphone")
 		return
 	}
 	chiffre, err := secrets.Chiffrer(c.opt.Cle, usageTOTP, s.SecretPropose)
@@ -747,7 +754,7 @@ func (c *Console) pagePremier(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	c.pages.rendreSeule(w, "premier", "Premier administrateur", donneesConnexion{Premier: true})
+	c.gab(langueRequete(r)).rendreSeule(w, "premier", "Premier administrateur", donneesConnexion{Premier: true})
 }
 
 func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
@@ -757,7 +764,7 @@ func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
 	d := donneesConnexion{Nom: nom, Premier: true}
 	if c.verrous.BloqueAdresse(ip, t) {
 		d.Erreur = "trop d'essais depuis cette adresse : réessayer plus tard"
-		c.pages.rendreSeuleCode(w, http.StatusTooManyRequests, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusTooManyRequests, "premier", "Premier administrateur", d)
 		return
 	}
 	c.muPremier.Lock()
@@ -769,18 +776,18 @@ func (c *Console) postPremier(w http.ResponseWriter, r *http.Request) {
 	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(r.PostFormValue("jeton"))), []byte(c.jetonPremier)) != 1 {
 		c.echecConnexion(ip, "", false, "jeton du premier admin faux", t)
 		d.Erreur = "jeton faux (il est dans le journal du serveur)"
-		c.pages.rendreSeuleCode(w, http.StatusUnauthorized, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusUnauthorized, "premier", "Premier administrateur", d)
 		return
 	}
 	mdp := r.PostFormValue("mot_de_passe")
 	if mdp != r.PostFormValue("mot_de_passe2") {
 		d.Erreur = "les deux mots de passe sont différents"
-		c.pages.rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
 		return
 	}
 	if err := auth.CreerUtilisateur(r.Context(), c.db, nom, auth.RoleAdmin, mdp, "premier-admin", ip, t); err != nil {
 		d.Erreur = err.Error()
-		c.pages.rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
+		c.gab(langueRequete(r)).rendreSeuleCode(w, http.StatusBadRequest, "premier", "Premier administrateur", d)
 		return
 	}
 	c.jetonPremier = "" // usage unique

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/logs"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -980,6 +981,10 @@ type ReglagesInterface struct {
 	// Explorer : page de requêtes PromQL libres pour les administrateurs
 	// (SPEC § 149) ; désactivée par défaut.
 	Explorer bool `json:"explorer,omitempty"`
+	// LangueMessages : langue des messages envoyés (Telegram, e-mails…), du
+	// résumé de la semaine et de la page de statut publique ; « » ou « fr » :
+	// français (SPEC § 159). Indépendante de la langue de chaque compte.
+	LangueMessages string `json:"langue_messages,omitempty"`
 }
 
 func interfaceDefaut() ReglagesInterface {
@@ -1010,6 +1015,9 @@ func (r ReglagesInterface) valider() error {
 	}
 	if r.Theme != "auto" && r.Theme != "clair" && r.Theme != "sombre" {
 		return errors.New("thème : auto, clair ou sombre")
+	}
+	if r.LangueMessages != "" && !i18n.Valide(r.LangueMessages) {
+		return errors.New("langue des messages : fr ou en")
 	}
 	if r.Menu != "gauche" && r.Menu != "haut" {
 		return errors.New("menu : gauche ou haut")
@@ -1215,6 +1223,9 @@ func (c *Console) postInterface(q *req) {
 			c.opt.GeoIP.Supprimer() // case décochée : base effacée tout de suite
 		}
 		r.Menu, r.MenuReplie = f.texte("menu"), f.coche("menu_replie")
+		if f.present("langue_messages") {
+			r.LangueMessages = f.texte("langue_messages")
+		}
 	}
 	err := r.valider()
 	if err == nil {
@@ -1223,19 +1234,20 @@ func (c *Console) postInterface(q *req) {
 		err = c.enregistrerInterface(q.r.Context(), lireInterface(q.r.Context(), c.db), r, q.qui(), q.ip.String(), q.t)
 	}
 	if err == nil {
-		err = c.alignerFuseauMessages(q.r.Context(), r.Fuseau, q.qui(), q.t)
+		err = c.alignerFuseauMessages(q.r.Context(), r.Fuseau, r.LangueMessages, q.qui(), q.t)
 	}
 	c.retour(q, "/settings/interface", err, "réglages de l'interface enregistrés")
 }
 
 // alignerFuseauMessages : un seul fuseau (SPEC § 38) ; celui de l'interface
-// sert aussi aux heures écrites dans les messages.
-func (c *Console) alignerFuseauMessages(ctx context.Context, fuseau, qui string, t time.Time) error {
+// sert aussi aux heures écrites dans les messages. La langue des messages
+// (SPEC § 159), réglée au même endroit, suit le même chemin.
+func (c *Console) alignerFuseauMessages(ctx context.Context, fuseau, langue, qui string, t time.Time) error {
 	rn, err := notif.LireReglages(ctx, c.db)
-	if err != nil || rn.Fuseau == fuseau {
+	if err != nil || (rn.Fuseau == fuseau && rn.Langue == langue) {
 		return err
 	}
-	rn.Fuseau = fuseau
+	rn.Fuseau, rn.Langue = fuseau, langue
 	return notif.EcrireReglages(ctx, c.db, rn, c.opt.Cle, qui, t)
 }
 

@@ -2,6 +2,17 @@
 <h1>Mon compte</h1>
 <p>Compte <strong>{{.D.U.Nom}}</strong>, rôle <strong>{{.D.U.Role}}</strong>. Dernière connexion : {{dateS .D.U.ConnecteLe}}.</p>
 
+<section class="carte" id="langue">
+<h2>{{t "Langue"}}</h2>
+<form method="post" action="/account/language" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="retour" value="/account#langue">
+<label>{{t "Langue de l'interface"}} <select name="langue">
+<option value=""{{if eq .D.U.Langue ""}} selected{{end}}>{{t "Celle du navigateur"}}</option>
+<option value="fr"{{if eq .D.U.Langue "fr"}} selected{{end}} lang="fr">Français</option>
+<option value="en"{{if eq .D.U.Langue "en"}} selected{{end}} lang="en">English</option>
+</select></label><button class="secondaire">{{t "Enregistrer"}}</button></form>
+<p class="aide"><small class="aide">{{t "Les messages envoyés (Telegram, e-mails…) ont leur propre langue, réglée par un administrateur dans Réglages › Interface."}}</small></p>
+</section>
+
 {{if and .Admin (not .ModeAdmin)}}<section class="carte" id="mode-admin">
 <h2>Mode administration</h2>
 <p>Fermé : le code 2FA est demandé pour chaque action protégée. Ouvert, il n'est plus demandé pendant quelques minutes (sauf pour la sécurité des comptes).</p>

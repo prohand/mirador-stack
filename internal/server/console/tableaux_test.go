@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"net/http/httptest"
 	"net/url"
@@ -106,7 +107,7 @@ func TestFormater(t *testing.T) {
 // qu'aucun test de bout en bout n'affiche : Olvid avec un daemon, flux avec
 // la GéoIP).
 func TestGabaritsAvecDonnees(t *testing.T) {
-	g, err := chargerGabarits()
+	g, err := chargerGabarits(i18n.FR)
 	if err != nil {
 		t.Fatal(err)
 	}

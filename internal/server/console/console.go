@@ -19,6 +19,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/direct"
 	"mirador-stack/internal/server/modeles"
@@ -92,7 +93,10 @@ type Console struct {
 	verrous  *auth.Verrous
 	securite atomic.Pointer[Securite]
 	mux      *http.ServeMux
-	pages    *gabarits
+	pages    *gabarits // français, prêts au démarrage
+	// pagesEN : gabarits anglais, préparés au premier besoin (SPEC § 159).
+	pagesEN        *gabarits
+	pagesENUneFois sync.Once
 
 	// prevenir : envoi d'un message de sécurité par les canaux de
 	// notification (nil sans canaux ; remplaçable dans les tests).
@@ -201,7 +205,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		c.journal.Error("console : réglages de sécurité illisibles, valeurs par défaut", "erreur", err)
 	}
 	c.securite.Store(&s)
-	if c.pages, err = chargerGabarits(); err != nil {
+	if c.pages, err = chargerGabarits(i18n.FR); err != nil {
 		return nil, err
 	}
 	c.appliquerConservation(ctx, c.maintenant())
@@ -408,6 +412,7 @@ type req struct {
 	u  auth.Utilisateur
 	ip netip.Addr
 	t  time.Time
+	l  i18n.Langue // langue de l'interface (SPEC § 159)
 }
 
 // qui : nom noté dans l'audit.
@@ -458,6 +463,7 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 			return
 		}
 		q.u = u
+		q.l = langueCompte(u, r)
 		// Rôle AVANT le jeton CSRF : lire le jeton d'un formulaire lit tout
 		// le corps de la requête (jusqu'à 31 Mio pour la publication d'une
 		// version). Un compte lecture est refusé sans que rien ne soit lu
@@ -605,8 +611,9 @@ func (c *Console) oublierComptes() {
 
 // flash : message affiché une fois sur la page suivante.
 func (c *Console) flash(q *req, ok, erreur string) {
-	// Messages écrits par le serveur : « 1 règle(s) » → « 1 règle ».
-	ok, erreur = accorderTexte(ok), accorderTexte(erreur)
+	// Messages écrits par le serveur : traduits (SPEC § 159), puis
+	// « 1 règle(s) » → « 1 règle ».
+	ok, erreur = accorderTexteL(q.l, q.T(ok)), accorderTexteL(q.l, q.T(erreur))
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.Flash, s.Alerte = ok, erreur })
 }
 

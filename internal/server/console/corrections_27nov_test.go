@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"mirador-stack/internal/i18n"
 	"net/url"
 	"strconv"
 	"strings"
@@ -165,7 +166,7 @@ func TestLiensExportGardentLesFiltres(t *testing.T) {
 
 // « mirador-server » (sondes du serveur) n'a pas de fiche machine.
 func TestLienMachineServeur(t *testing.T) {
-	f := fonctions()["lienMachine"].(func(string) string)
+	f := fonctions(i18n.FR)["lienMachine"].(func(string) string)
 	if got := f(instanceServeur); got != "/mirador-health" {
 		t.Errorf("lienMachine(mirador-server) = %q", got)
 	}

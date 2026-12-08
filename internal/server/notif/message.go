@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -92,6 +93,7 @@ type Mise struct {
 	HTML   bool           // HTML de Telegram (sinon texte brut)
 	Fuseau *time.Location // heures affichées
 	Lien   string         // adresse de l'interface ("" = pas de lien)
+	Langue i18n.Langue    // langue des messages (SPEC § 159)
 	Max    int            // longueur maximale (0 = sans limite) ; au-delà : coupé proprement
 	// Modèles des messages (SPEC § 82) et canal qui envoie ; TitreAPart :
 	// le canal montre le titre à part (ntfy, e-mail, téléphone, Gotify).

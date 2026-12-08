@@ -247,7 +247,7 @@ func ordonnerChaleur(v *vueChaleur) {
 func (c *Console) pageMur(q *req) {
 	d := c.donneesAccueil(q)
 	q.w.Header().Set("Cache-Control", "no-store")
-	c.pages.executer(q.w, http.StatusOK, "ecran", Page{Titre: "Écran mural", Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
+	c.gab(q.l).executer(q.w, http.StatusOK, "ecran", Page{Titre: "Écran mural", Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: donneesMur{donneesAccueil: d, Heure: q.t.In(fuseau.Load()).Format("15:04"),
 			Jour: strings.TrimSpace(libelleJourCourt(q.t))}})
 }

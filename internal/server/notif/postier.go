@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/secrets"
 )
@@ -869,5 +870,5 @@ func delaiEnvoi(c Canal) time.Duration {
 // mise : options de mise en forme d'un envoi sur un canal (modèles des
 // messages compris, SPEC § 82).
 func (r Reglages) mise(loc *time.Location, canal string) Mise {
-	return Mise{Fuseau: loc, Lien: r.Lien, Modeles: r.Modeles, Canal: canal}
+	return Mise{Fuseau: loc, Lien: r.Lien, Modeles: r.Modeles, Canal: canal, Langue: i18n.Lire(r.Langue)}
 }
