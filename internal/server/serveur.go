@@ -260,8 +260,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				Journal: journal.With("composant", "changements")}).Boucle,
 			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,
 			// Adresses IP (IPAM, SPEC § 158) : rien tant qu'il est désactivé.
+			// Étape 2 : alerte « appareil inconnu » par le canal habituel.
 			(&ipam.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "ipam")),
-				Journal: journal.With("composant", "ipam")}).Boucle,
+				Journal: journal.With("composant", "ipam"), Signaler: s.postier.Signaler, Langue: s.postier.Langue}).Boucle,
 			// Expiration des noms de domaine (demande du 27/11).
 			(&domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
 				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }}).Boucle}

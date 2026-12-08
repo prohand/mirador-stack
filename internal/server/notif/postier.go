@@ -425,6 +425,35 @@ func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 	return p.envoyer(ctx, m, true)
 }
 
+// Signaler : avertissement de mirador lui-même, sans règle d'alerte
+// (appareil inconnu sur le réseau, IPAM, SPEC § 163). Même chemin
+// qu'Informer, avec la gravité « avertissement » (canaux de
+// l'avertissement). Renvoie false si rien n'est parti.
+func (p *Postier) Signaler(ctx context.Context, groupe, texte string) bool {
+	if err := p.recharger(ctx); err != nil {
+		p.opt.Journal.Error("notifications : réglages", "erreur", err)
+	}
+	t := p.opt.Maintenant()
+	m := &Message{Le: t, Groupe: groupe, Gravite: alertes.Avertissement, Type: "ipam", Systeme: texte}
+	p.mu.Lock()
+	mode := p.reglages.Mode
+	p.mu.Unlock()
+	if mode == Ombre {
+		_ = NoterEnvoi(ctx, p.opt.DB, Envoi{Le: t, Canal: "ombre", Groupe: m.Groupe, Gravite: m.Gravite, Type: m.Type,
+			Statut: Ombre, Texte: texte})
+		return true
+	}
+	return p.envoyer(ctx, m, true)
+}
+
+// Langue : langue des messages (Réglages › Interface).
+func (p *Postier) Langue(ctx context.Context) i18n.Langue {
+	_ = p.recharger(ctx)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return i18n.Lire(p.reglages.Langue)
+}
+
 // listeOuAucunL : canaux qui restent, ou « aucun », dans la langue des
 // messages.
 func listeOuAucunL(l i18n.Langue, noms []string) string {
