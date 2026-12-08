@@ -238,6 +238,18 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 				return nil, "", err
 			}
 		}
+		// Même règle pour Leazone et le scan ping de l'IPAM (SPEC § 163).
+		if m.Type == "collecteur" {
+			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing} {
+				// Ici, la capacité porte le nom de la clé.
+				if ACapacite(capacitesDe(r), cle) {
+					continue
+				}
+				if doc, etag, err = retirerCleCollecteur(doc, etag, cle); err != nil {
+					return nil, "", err
+				}
+			}
+		}
 		// Collecteur : mots de passe SNMP déchiffrés pour lui seul, à
 		// l'envoi (ils restent chiffrés en base ; même ETag).
 		if m.Type == "collecteur" {

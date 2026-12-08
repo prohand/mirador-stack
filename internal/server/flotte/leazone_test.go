@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/protocole"
 )
 
@@ -30,13 +31,19 @@ func TestLeazoneCollecteur(t *testing.T) {
 	if strings.Contains(string(enBase), "jetondetest") {
 		t.Fatal("jeton en clair en base")
 	}
-	lire := func() string {
+	lireAvec := func(capacites string) string {
 		t.Helper()
-		w := b.requete(http.MethodGet, protocole.CheminConfig, tokC, nil, "", protocole.EnteteCapacites, protocole.CapaciteCollecteur)
+		w := b.requete(http.MethodGet, protocole.CheminConfig, tokC, nil, "", protocole.EnteteCapacites, capacites)
 		if w.Code != http.StatusOK {
 			t.Fatalf("configuration : %d %s", w.Code, w.Body)
 		}
 		return w.Body.String()
+	}
+	lire := func() string { return lireAvec(protocole.CapaciteCollecteur + "," + config.CapaciteLeazone) }
+	// Collecteur d'avant Leazone : la clé lui est retirée (sinon il
+	// refuserait toute sa configuration).
+	if corps := lireAvec(protocole.CapaciteCollecteur); strings.Contains(corps, `"leazone"`) {
+		t.Fatalf("leazone envoyé à un ancien collecteur : %s", corps)
 	}
 	if corps := lire(); !strings.Contains(corps, `"jeton":"lz_abcdefgh_jetondetest0123456789"`) {
 		t.Fatalf("jeton non déchiffré pour le collecteur : %s", corps)
