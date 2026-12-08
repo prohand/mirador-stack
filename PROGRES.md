@@ -2479,7 +2479,7 @@ sommaire de la page).
 - **0.6.46** (07/12) : SPEC § 154, § 155.
 - **0.6.47** (08/12) : SPEC § 156 (alertes d'une machine supprimée ou
   renommée fermées tout de suite).
-- **Prochaine version** : SPEC § 157 (Explorer : échelle auto ; temps
+- **0.6.48** (08/12) : SPEC § 157 (Explorer : échelle auto ; temps
   de calcul jugé sur 1 h). Mesure
   du VPS du 08/12 : CPU ~4 % d'un cœur en régime (objectif < 5 % tenu),
   pointes de 15 min à 5-6 % ; ramasse-miettes ~1 % ; mémoire propre
