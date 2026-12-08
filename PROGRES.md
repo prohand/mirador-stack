@@ -2497,14 +2497,15 @@ sommaire de la page).
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
-- SPEC § 159 : **interface en anglais**. **Avant la mise à jour, changer
-  nginx** (les liens sont en anglais, sans redirection) :
-  `location = /mises-a-jour/publier` → `/updates/publish`
-  (`client_max_body_size 32m`) ; `/connexion` → `/login` et
-  `/connexion/code` → `/login/code` (`limit_req`). Agents, collecteurs et
-  `mirador-maj-serveur` : rien à faire (`/api/agent/v1/`, `/sante`,
-  `/ping/` inchangés). Les anciens liens (Telegram, favoris, page de
-  statut publique `/statut/…` → `/status/…`) ne marchent plus.
+- SPEC § 159 : **interface en anglais**. Le proxy est **Pangolin** (plus
+  nginx, dit le 08/12). Avant la mise à jour, dans les règles de la
+  ressource mirador, remplacer les chemins français s'il y en a :
+  `/statut/*` → `/status/*`, `/statut.css` → `/status.css`,
+  `/statique/*` → `/static/*`, `/connexion*` → `/login*`,
+  `/mises-a-jour/*` → `/updates/*`, `/blocage/*` → `/blocklist/*`.
+  Agents, collecteurs et `mirador-maj-serveur` : rien à faire
+  (`/api/agent/v1/`, `/sante`, `/ping/` inchangés). Les anciens liens
+  (Telegram, favoris, page de statut publique) ne marchent plus.
   À essayer : Mon compte › Langue › English ; Réglages › Interface ›
   Langue des messages (Telegram, résumé, page de statut).
 - SPEC § 158 étape 1 : **Adresses IP** (remplace phpIPAM). Après la mise

@@ -10168,10 +10168,14 @@ Ne changent pas (rien à faire sur les agents ni les collecteurs) :
   …`) ;
 - `mirador-maj-serveur` (passe par des fichiers).
 
-À changer chez l'utilisateur (nginx) :
-- `location = /mises-a-jour/publier` → `/updates/publish`
-  (`client_max_body_size 32m`) ;
-- `/connexion` → `/login`, `/connexion/code` → `/login/code` (`limit_req`).
+À changer chez l'utilisateur, dans le proxy (Pangolin depuis peu,
+nginx avant) : toute règle qui nomme un chemin français. Pour Pangolin,
+les règles de la ressource mirador : `/statut/*` → `/status/*`,
+`/statut.css` → `/status.css`, `/statique/*` → `/static/*`,
+`/connexion*` → `/login*`, `/mises-a-jour/*` → `/updates/*`,
+`/blocage/*` → `/blocklist/*`. (Avec nginx : `location =
+/mises-a-jour/publier` → `/updates/publish`, `/connexion` → `/login`,
+`/connexion/code` → `/login/code`.)
 
 Les anciens liens (Telegram, favoris, page de statut) donnent une page
 « introuvable ». Les liens `/coupures?` des modèles de messages gardés en
@@ -10247,8 +10251,9 @@ Mesuré avec `MESURE_LANGUE=1 go test -run TestMesureLangue
 - **Langue venue du client** (cookie, `Accept-Language`, formulaire) :
   seules `fr` et `en` sont acceptées, tout le reste donne le français ;
   le choix du compte passe par un POST avec jeton CSRF.
-- **Liens changés** : les adresses protégées par nginx (`limit_req`,
-  taille d'envoi) doivent suivre ; sinon la limite de débit de la
-  connexion ne s'applique plus. Dit dans la PR et dans PROGRES.
+- **Liens changés** : une règle du proxy qui nomme un ancien chemin ne
+  s'applique plus (ex. page de statut publique laissée sans
+  authentification Pangolin, limite de débit de la connexion avec
+  nginx). Dit dans la PR et dans PROGRES.
 - **Journaux** : restent en français, la détection CrowdSec n'est pas
   touchée.
