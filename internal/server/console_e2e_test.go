@@ -248,8 +248,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	if par != "web:admin" || nbSil != 1 {
 		t.Errorf("acquittement %q, silences %d", par, nbSil)
 	}
-	for chemin, attendu := range map[string]string{"/alerts": "CpuTest", "/mute": "CpuTest", "/deliveries": "Historique des envois",
-		"/comparison": "Comparaison avec vmalert", "/comparison.csv": "regle,machine"} {
+	for chemin, attendu := range map[string]string{"/alerts": "CpuTest", "/mute": "CpuTest", "/deliveries": "Historique des envois"} {
 		if code, corps, _ := n.faire(http.MethodGet, chemin, nil); code != 200 || !strings.Contains(corps, attendu) {
 			t.Errorf("%s : %d, %q absent", chemin, code, attendu)
 		}
@@ -493,6 +492,14 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	}
 	if _, err := console.LireConfiguration(strings.NewReader(yml)); err != nil {
 		t.Errorf("l'export ne se relit pas : %v", err)
+	}
+	// Comparaison avec vmalert supprimée (SPEC § 161) : plus de partie
+	// « vmalert » dans l'export, mais un ancien export se relit encore.
+	if strings.Contains(yml, "\nvmalert:") {
+		t.Error("partie vmalert encore exportée")
+	}
+	if _, err := console.LireConfiguration(strings.NewReader(yml + "vmalert:\n  actif: false\n  url: \"\"\n")); err != nil {
+		t.Errorf("ancien export (partie vmalert) refusé : %v", err)
 	}
 	// Journal d'audit : les actions de l'interface y sont, sans secret.
 	_, corps, _ = n.faire(http.MethodGet, "/audit", nil)

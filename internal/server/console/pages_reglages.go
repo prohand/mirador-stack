@@ -129,7 +129,6 @@ type donneesNotif struct {
 	HbErr          string
 	File           int
 	Tests          []testCanal
-	Vmalert        alertes.ReglagesVmalert
 	Canaux         []string
 	// AppareilsPush : appareils abonnés aux notifications de l'application
 	// (tous comptes actifs), SPEC § 35.
@@ -172,7 +171,6 @@ func (c *Console) pageNotifications(q *req) {
 			d.R.Canaux.Ntfy.URL = secrets.Masque
 		}
 	}
-	d.Vmalert, _ = alertes.LireReglagesVmalert(ctx, c.db)
 	rows, err := c.db.QueryContext(ctx, `SELECT id, canal, demande_le, fait_le, statut, erreur FROM tests_canaux ORDER BY id DESC LIMIT 10`)
 	if err == nil {
 		for rows.Next() {
@@ -259,20 +257,6 @@ func (c *Console) postNotifications(q *req) {
 				return "", err
 			}
 			return "heartbeat envoyé : le service a répondu", nil
-		case action == "vmalert":
-			// Le serveur appelle cette adresse à chaque affichage de la page
-			// « Comparaison » : code 2FA ou mode administration.
-			if err := c.verifierCode(q); err != nil {
-				return "", err
-			}
-			v := alertes.ReglagesVmalert{Actif: f.coche("actif"), URL: f.texte("url"), Suffixe: f.texte("suffixe"),
-				Ignorer: f.liste("ignorer"), Correspondances: map[string]string{}}
-			for _, l := range strings.Split(f.q.r.PostFormValue("correspondances"), "\n") {
-				if a, b, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
-					v.Correspondances[strings.TrimSpace(a)] = strings.TrimSpace(b)
-				}
-			}
-			return "comparaison avec vmalert enregistrée", alertes.EcrireReglagesVmalert(ctx, c.db, v, q.qui(), q.t)
 		}
 		// Résumé de la semaine (27/11) : réglage sans secret, sans code.
 		switch action {

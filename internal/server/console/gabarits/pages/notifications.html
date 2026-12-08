@@ -149,13 +149,4 @@
 {{if .D.Tests}}<details class="carte" id="tests"><summary><strong>{{t "Derniers tests"}}</strong> ({{len .D.Tests}})</summary><div class="defile"><table><thead><tr><th>{{t "Canal"}}</th><th>{{t "Demandé"}}</th><th>{{t "Résultat"}}</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>{{range .D.Tests}}<tr><td>{{majuscule .Canal}}</td><td>{{dateMs .Demande}}</td><td>{{if .Fait}}<span class="pastille {{if egal .Statut "ok"}}ok{{else}}erreur{{end}}">{{t (majuscule .Statut)}}</span> {{t .Erreur}}{{else}}{{t "En attente"}}{{end}}</td>
 {{if $.Admin}}<td><form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="test-effacer" class="secondaire petit" title="{{t "Effacer cette ligne"}}">{{t "Effacer"}}</button></form></td>{{end}}</tr>{{end}}</tbody></table></div>
 {{if .Admin}}<form method="post">{{template "csrf" .CSRF}}<button name="action" value="tests-effacer" class="secondaire petit" data-confirmer="{{t "Effacer tous les tests terminés ?"}}">{{t "Effacer tous les tests terminés"}}</button></form>{{end}}</details>{{end}}
-<details class="carte" id="vmalert"><summary><strong>{{t "Comparaison avec vmalert"}}</strong> <span class="doux">{{t "· mode ombre ; inutile une fois la bascule faite"}}</span></summary>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="vmalert">
-<label class="case"><input type="checkbox" name="actif" value="1" {{if .D.Vmalert.Actif}}checked{{end}}> {{t "Comparer toutes les 5 min"}}</label>
-<label>{{t "Adresse de vmalert"}} <input name="url" value="{{.D.Vmalert.URL}}" placeholder="{{"http://172.30.0.12:8880"}}" maxlength="200"></label>
-<label>{{t "Suffixe retiré des noms mirador"}} <input name="suffixe" value="{{.D.Vmalert.Suffixe}}" maxlength="64"></label>
-<label>{{t "Correspondances (nom-mirador=nom-vmalert, une par ligne)"}} <textarea name="correspondances" rows="3" maxlength="10000">{{range $k, $v := .D.Vmalert.Correspondances}}{{$k}}={{$v}}
-{{end}}</textarea></label>
-<label>{{t "Règles ignorées"}} <input name="ignorer" value="{{range $i, $e := .D.Vmalert.Ignorer}}{{if $i}}, {{end}}{{$e}}{{end}}" maxlength="2000"></label>
-{{if .Admin}}<button data-code>{{t "Enregistrer"}}</button>{{end}}</form></details>
 {{end}}

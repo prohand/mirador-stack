@@ -4,9 +4,7 @@ package console
 
 import (
 	"context"
-	"encoding/csv"
 	"errors"
-	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -33,7 +31,6 @@ func (c *Console) routesAlertes() {
 	m.HandleFunc("GET /mute", c.lecture(c.pageSourdine))
 	m.HandleFunc("POST /mute", c.admin(c.postSourdine))
 	m.HandleFunc("GET /deliveries", c.lecture(c.pageEnvois))
-	m.HandleFunc("GET /comparison", c.lecture(c.pageComparaison))
 	m.HandleFunc("GET /outages", c.lecture(c.pageCoupures))
 	m.HandleFunc("GET /uptime", c.lecture(c.pageDisponibilite))
 	m.HandleFunc("GET /events", c.lecture(c.pageEvenements))
@@ -41,7 +38,6 @@ func (c *Console) routesAlertes() {
 	m.HandleFunc("GET /incidents/{id}", c.lecture(c.pageIncident))
 	m.HandleFunc("POST /incidents/{id}", c.admin(c.postNoteIncident))
 	m.HandleFunc("POST /uptime", c.admin(c.postDisponibilite))
-	m.HandleFunc("GET /comparison.csv", c.lecture(c.csvComparaison))
 	c.routesRegles()
 }
 
@@ -518,78 +514,6 @@ func (c *Console) pageEnvois(q *req) {
 		c.flash(q, "", err.Error())
 	}
 	c.rendre(q, "envois", "Historique des envois", "alertes", es)
-}
-
-// --- Comparaison avec vmalert (mode ombre) ---------------------------------------------
-
-type donneesComparaison struct {
-	Reglee   bool
-	Erreur   string
-	Ecarts   []alertes.Ecart
-	Communes int
-	Episodes []alertes.Episode
-}
-
-func (c *Console) pageComparaison(q *req) {
-	ctx := q.r.Context()
-	var d donneesComparaison
-	reg, err := alertes.LireReglagesVmalert(ctx, c.db)
-	d.Reglee = err == nil && reg.URL != ""
-	if d.Reglee && c.opt.Alertes != nil {
-		vm, err := alertes.LireVmalert(ctx, reg.URL)
-		if err != nil {
-			d.Erreur = err.Error()
-		} else if ms, err := c.machines(ctx); err == nil {
-			connues := map[string]bool{}
-			for _, m := range ms {
-				if m.Statut == "approuvee" {
-					connues[m.Nom] = true
-				}
-			}
-			for _, e := range alertes.Comparer(reg, vm, c.opt.Alertes.EnCours(), connues) {
-				if e.Type == "commune" {
-					d.Communes++
-				} else {
-					d.Ecarts = append(d.Ecarts, e)
-				}
-			}
-		}
-	}
-	d.Episodes, _ = alertes.ListerEpisodes(ctx, c.db, q.t.Add(-7*24*time.Hour))
-	if len(d.Episodes) > 500 {
-		d.Episodes = d.Episodes[:500]
-	}
-	c.rendre(q, "comparaison", "Comparaison avec vmalert", "alertes", d)
-}
-
-// csvComparaison : rapport exportable (30 jours), pour un tableur.
-func (c *Console) csvComparaison(q *req) {
-	eps, err := alertes.ListerEpisodes(q.r.Context(), c.db, q.t.Add(-30*24*time.Hour))
-	if err != nil {
-		http.Error(q.w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	q.w.Header().Set("Content-Disposition", `attachment; filename="comparaison-vmalert.csv"`)
-	w := csv.NewWriter(q.w)
-	_ = w.Write([]string{"regle", "machine", "type", "debut", "fin", "duree_minutes"})
-	for _, e := range eps {
-		fin, d := "", q.t.Sub(e.Debut)
-		if !e.Fin.IsZero() {
-			fin, d = e.Fin.UTC().Format(time.RFC3339), e.Fin.Sub(e.Debut)
-		}
-		// Cellules commençant par = + - @ : préfixées (injection de formule dans un tableur).
-		_ = w.Write([]string{celluleSure(e.Regle), celluleSure(e.Machine), e.Type, e.Debut.UTC().Format(time.RFC3339), fin,
-			fmt.Sprintf("%.0f", d.Minutes())})
-	}
-	w.Flush()
-}
-
-func celluleSure(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
 }
 
 // causeProbable (SPEC § 98) : pour une alerte de CPU, de charge ou de

@@ -185,7 +185,7 @@ func TestMesureGrandParc(t *testing.T) {
 		cpu := time.Duration(ru1.Utime.Nano() + ru1.Stime.Nano() - ru0.Utime.Nano() - ru0.Stime.Nano())
 		t.Logf("FOND : %v de CPU en %v = %.2f %% d'un cœur", cpu.Round(time.Millisecond), a, 100*cpu.Seconds()/a.Seconds())
 	}
-	pages := strings.Fields(envOu("MESURE_PAGES", "/ /fragments/home /machines /machines?vue=liste /machines/vm-0007 /containers /probes /mirador-health /tasks /applications /items /updates /dashboards /dashboards/serveurs-linux /alerts /fragments/alerts /rules /logs?periode=24h /blocked-flows /bandwidth /bandwidth?periode=7j /bandwidth?vue=adresses /wall /uptime /outages /events /incidents /comparison /settings /settings/retention"))
+	pages := strings.Fields(envOu("MESURE_PAGES", "/ /fragments/home /machines /machines?vue=liste /machines/vm-0007 /containers /probes /mirador-health /tasks /applications /items /updates /dashboards /dashboards/serveurs-linux /alerts /fragments/alerts /rules /logs?periode=24h /blocked-flows /bandwidth /bandwidth?periode=7j /bandwidth?vue=adresses /wall /uptime /outages /events /incidents /settings /settings/retention"))
 	tours, _ := strconv.Atoi(envOu("MESURE_TOURS", "5"))
 	durees := map[string][]time.Duration{}
 	premier := map[string]time.Duration{}

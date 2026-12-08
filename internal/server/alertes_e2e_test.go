@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -193,26 +192,5 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 		if code, sortie := commande(mauvais...); code == 0 {
 			t.Errorf("%v accepté : %s", mauvais, sortie)
 		}
-	}
-
-	// Comparaison avec un faux vmalert.
-	vm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"data":{"alerts":[{"name":"AgentMuet","state":"firing","labels":{"instance":"pc1"}},
-			{"name":"CpuEleve","state":"firing","labels":{"instance":"pc1"}}]}}`)
-	}))
-	defer vm.Close()
-	fvm := filepath.Join(dir, "vmalert.json")
-	_ = os.WriteFile(fvm, []byte(`{"actif": true, "url": "`+vm.URL+`", "suffixe": "-mirador"}`), 0o600)
-	if code, sortie := commande("vmalert-reglages", fvm); code != 0 {
-		t.Fatalf("vmalert-reglages : %s", sortie)
-	}
-	code, sortie = commande("comparer-vmalert")
-	if code != 0 || !strings.Contains(sortie, "1 commune(s), 1 manquante(s)") {
-		t.Fatalf("comparer-vmalert :\n%s", sortie)
-	}
-	(&interne{s: s}).comparerVmalert(ctx, time.Now())
-	code, sortie = commande("comparer-vmalert", "-csv")
-	if code != 0 || !strings.Contains(sortie, "CpuEleve,pc1,manquante") {
-		t.Fatalf("csv :\n%s", sortie)
 	}
 }

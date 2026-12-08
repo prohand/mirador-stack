@@ -143,8 +143,7 @@ Rien à nettoyer : chaque jeton est effacé de sa machine à la fin, et un
 jeton non utilisé expire seul après 1 h.
 
 📋 À me coller : la liste de la page Machines (noms, en ligne ou non).
-Ensuite : phase A de `docs/bascule-finale.md` (pas de nouvelle
-comparaison vmalert, choix du 24/11).
+Ensuite : phase A de `docs/bascule-finale.md`.
 
 ## 5. Supprimer Alloy et l'ancienne collecte (2e passage, après approbation)
 

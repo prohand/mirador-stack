@@ -71,12 +71,15 @@ type maintenanceExport struct {
 
 // Configuration : tout ce qui se règle dans l'interface.
 type Configuration struct {
-	Version       int                       `json:"version"`
-	ExporteLe     time.Time                 `json:"exporte_le"`
-	Serveur       string                    `json:"serveur"`
-	Regles        []alertes.Regle           `json:"regles"`
-	Notifications notif.Reglages            `json:"notifications"`
-	Vmalert       alertes.ReglagesVmalert   `json:"vmalert"`
+	Version       int             `json:"version"`
+	ExporteLe     time.Time       `json:"exporte_le"`
+	Serveur       string          `json:"serveur"`
+	Regles        []alertes.Regle `json:"regles"`
+	Notifications notif.Reglages  `json:"notifications"`
+	// AncienVmalert : partie « vmalert » des exports d'avant le 08/12
+	// (comparaison avec vmalert supprimée, SPEC § 161) : acceptée à
+	// l'import, puis ignorée. Jamais écrite.
+	AncienVmalert json.RawMessage           `json:"vmalert,omitempty"`
 	Securite      Securite                  `json:"securite"`
 	Conservation  Conservation              `json:"conservation"`
 	Interface     ReglagesInterface         `json:"interface"`
@@ -93,7 +96,6 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 	var e [10]error
 	cf.Regles, e[0] = alertes.ListerRegles(ctx, c.db)
 	cf.Notifications, e[1] = notif.LireReglages(ctx, c.db)
-	cf.Vmalert, e[2] = alertes.LireReglagesVmalert(ctx, c.db)
 	cf.Securite, e[3] = LireSecurite(ctx, c.db)
 	cf.Conservation, e[4] = LireConservation(ctx, c.db)
 	cf.Interface = lireInterface(ctx, c.db)
@@ -288,7 +290,6 @@ func (c *Console) postImporterConfiguration(q *req) {
 		if parties["notifications"] {
 			cf.Notifications.Canaux.Tous = []string{} // un seul canal à la fois
 			note(tr("notifications"), notif.EcrireReglages(ctx, c.db, cf.Notifications, c.opt.Cle, qui, q.t))
-			note(tr("comparaison vmalert"), alertes.EcrireReglagesVmalert(ctx, c.db, cf.Vmalert, qui, q.t))
 		}
 		if parties["conservation"] {
 			_, err := EcrireConservation(ctx, c.db, cf.Conservation, qui, q.ip.String(), q.t)

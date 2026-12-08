@@ -34,7 +34,7 @@ var categoriesAudit = []categorieAudit{
 	{"comptes", "Comptes", []string{"utilisateur", "compte", "passkey", "code_secours"}},
 	{"machines", "Machines", []string{"machine", "equipement", "approuvee", "en_attente", "enrolement", "jeton", "token", "config", "surveillance", "collecteur", "certificat_syslog", "certsyslog", "agent", "renomm", "supprim"}},
 	{"modeles", "Modèles", []string{"modele"}},
-	{"regles", "Règles", []string{"regle", "reglages_vmalert"}},
+	{"regles", "Règles", []string{"regle", "reglages_vmalert"}}, // reglages_vmalert : anciennes lignes (SPEC § 161)
 	{"alertes", "Alertes", []string{"silence", "maintenance", "inhibition", "dependance", "acquittement"}},
 	{"notif", "Notifications", []string{"reglages_notifications", "olvid", "canal", "notif"}},
 	{"maj", "Mises à jour", []string{"cles_publiques", "depot_versions", "version", "maj_"}},
@@ -71,7 +71,7 @@ func estSensible(action string) bool {
 var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« token_remis »…), aucun secret
 	"regle":                            "Règle %s créée ou modifiée",
 	"regle_supprimee":                  "Règle %s supprimée",
-	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés",
+	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés", // fonction supprimée (SPEC § 161), gardé pour l'historique
 	"silence":                          "Silence posé (%s)",
 	"silence_annule":                   "Silence %s annulé",
 	"maintenance":                      "Maintenance %s créée ou modifiée",
