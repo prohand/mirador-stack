@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"io/fs"
 	"mime"
@@ -332,8 +333,9 @@ func fonctionsFR() template.FuncMap {
 		// échouée » (libelle_regle.go, SPEC § 73).
 		"nomAlerte": libelleRegle,
 		// etatAlerte : « en_attente » → « En attente », « active » → « En cours ».
-		"etatAlerte":   etatAlerte,
-		"nomRegleDe":   nomRegleDe,
+		"etatAlerte": etatAlerte,
+		// nomRegleDe : accepte aussi un texte traduit ({{nomRegleDe (t .Titre)}}).
+		"nomRegleDe":   func(v any) string { return nomRegleDe(texteBrut(v)) },
 		"partieExport": partieExport,
 		"groupeRegle":  groupeRegle,
 		"dureeFr":      dureeFr,
@@ -875,4 +877,16 @@ func familleIP(s string) string {
 		return "IPv4"
 	}
 	return "IPv6"
+}
+
+// texteBrut : le texte d'une valeur de gabarit, qu'elle sorte de {{t}}
+// (déjà échappée : remise en clair) ou qu'elle soit une simple chaîne.
+func texteBrut(v any) string {
+	switch x := v.(type) {
+	case template.HTML:
+		return html.UnescapeString(string(x))
+	case string:
+		return x
+	}
+	return fmt.Sprint(v)
 }
