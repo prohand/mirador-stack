@@ -2493,10 +2493,25 @@ sommaire de la page).
   Et SPEC § 159 (interface en anglais et en français, liens en
   anglais). Coût : rien de plus en français (+0,3 Mio) ; +8,6 Mio une
   fois si un compte passe en anglais ; binaire +0,9 Mo.
+  Et SPEC § 160 (machine supprimée hors des tableaux), § 161
+  (comparaison vmalert supprimée : une boucle de 5 min et un appel HTTP
+  en moins), § 162 (case « filtré par le proxy », heartbeat sur la page
+  Santé). Coût : rien de mesurable (un filtre de lecture, une lecture de
+  réglage à l'affichage de la page Santé).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
+- SPEC § 160 : une machine supprimée n'apparaît plus dans le tableau
+  « Serveurs Linux » (filtre Machine, comptes, courbes) ni dans
+  l'Explorer, sans attendre 24 h.
+- SPEC § 161 : **comparaison vmalert supprimée** (onglet, réglage,
+  commandes `vmalert-reglages` et `comparer-vmalert`). Rien à faire :
+  la table et le réglage partent à la mise à jour (migration 0046).
+- SPEC § 162 : Réglages › Sécurité › Accès, cocher « Adresses déjà
+  filtrées par le proxy » (Pangolin) : la ligne du bilan passe au vert.
+  Page Santé : « le heartbeat vers HetrixTools n'est pas une sonde » et,
+  ligne Notifications, « heartbeat vers HetrixTools ».
 - SPEC § 159 : **interface en anglais**. Le proxy est **Pangolin** (plus
   nginx, dit le 08/12). Avant la mise à jour, dans les règles de la
   ressource mirador, remplacer les chemins français s'il y en a :
