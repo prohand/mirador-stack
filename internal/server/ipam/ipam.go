@@ -17,7 +17,7 @@
 //     (mirador_voisin_info), sur les machines choisies ;
 //   - DHCP : baux (IP, MAC, nom) lus par les agents (dnsmasq, Pi-hole, ISC,
 //     Kea) ou par Leazone, et étendues (nom, VLAN, plage) via Leazone
-//     lus par le collecteur (mirador_dhcp_etendue_info, mirador_dhcp_bail_info) ;
+//     (séries mirador_dhcp_etendue_info, mirador_dhcp_bail_info) ;
 //   - scan ping : adresses qui répondent au ping du collecteur
 //     (mirador_ipam_ping_vu), sur les sous-réseaux cochés.
 //

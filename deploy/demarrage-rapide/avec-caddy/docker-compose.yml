@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Quick start with Caddy in front (HTTPS, two names) / avec Caddy devant.
+# Guide : docs/en/reverse-proxy.md, docs/proxy-inverse.md.
+#
+#   mirador.example.org          -> web interface / interface
+#   agents.mirador.example.org   -> agents (only /api/agent/ and /sante)
+#
+# Same preparation as ../docker-compose.yml (.env, secrets, server.conf).
+# The subnet below must be free on your host; if you change it, change the
+# addresses and MIRADOR_PROXY in server.conf too.
+# Le sous-réseau doit être libre ; si vous le changez, changez aussi les
+# adresses et MIRADOR_PROXY dans server.conf.
+
+name: mirador
+
+services:
+  caddy:
+    image: caddy:2
+    container_name: mirador-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      MIRADOR_DOMAINE: ${MIRADOR_DOMAINE:?set MIRADOR_DOMAINE in .env}
+      MIRADOR_DOMAINE_AGENTS: ${MIRADOR_DOMAINE_AGENTS:?set MIRADOR_DOMAINE_AGENTS in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-donnees:/data
+      - caddy-config:/config
+    networks:
+      mirador:
+        ipv4_address: 172.31.250.2
+
+  mirador-server:
+    image: ${MIRADOR_IMAGE:?set MIRADOR_IMAGE in .env (see ../.env.exemple)}
+    container_name: mirador-server
+    restart: unless-stopped
+    stop_grace_period: 30s
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${MIRADOR_MEMOIRE:-300m}
+    cpus: ${MIRADOR_CPUS:-1.0}
+    pids_limit: 200
+    environment:
+      TZ: ${TZ:-UTC}
+      GOMEMLIMIT: ${MIRADOR_GOMEMLIMIT:-230MiB}
+      GOGC: "50"
+    # No published port: only Caddy reaches it. / Aucun port publié.
+    volumes:
+      - mirador-donnees:/var/lib/mirador
+      - ./server.conf:/etc/mirador/server.conf:ro
+    secrets: [mirador_cle]
+    logging:
+      options: { max-size: "10m", max-file: "3" }
+    networks:
+      mirador:
+        ipv4_address: 172.31.250.3
+
+volumes:
+  mirador-donnees:
+  caddy-donnees:
+  caddy-config:
+
+secrets:
+  mirador_cle:
+    file: ./secrets/mirador_cle
+
+networks:
+  mirador:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/29

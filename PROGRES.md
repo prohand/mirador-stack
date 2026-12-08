@@ -116,7 +116,7 @@ de charge de la partie 7) :
 | Disque ≤ 8 Go | ~1,1 Go métriques brutes (7 j, XOR2) + agrégats + ~1,1 Go logs (30 j) | ✅ |
 
 À confirmer : mesure de 24 h sur le VPS avec les vraies machines
-(`docs/installation-serveur.md` § 5).
+(`docs/migration/installation-en-parallele.md` § 5).
 
 Mesures de la partie 4 (SPEC § 16.6) :
 
@@ -379,7 +379,7 @@ machine de test, 2 cœurs, Alloy en parallèle)**
 dédié à la console, **interface web fonctionnelle**. Points relevés et
 corrigés dans la documentation : connexion à ghcr.io (token classic
 `read:packages`), droits de `server.conf` (utilisateur 65532), vhost nginx
-complet. Suite : `docs/installation-serveur.md` § 3 à 5 (ingestion,
+complet. Suite : `docs/migration/installation-en-parallele.md` § 3 à 5 (ingestion,
 srv-test, mesure de 24 h), puis règles, Telegram en mode ombre, Olvid.
 
 ## Essai sur srv-test (08/11)
@@ -1332,7 +1332,7 @@ L'historique de cette coupure reste faux ; les suivantes seront justes.
 |---|---|
 | Un seul message « Site X injoignable » quand toutes les machines d'un site se taisent, un seul au retour ; bandeau sur l'accueil et Alertes | **fait**, testé (simulation : 3 machines, retour échelonné) ; à valider |
 | Page Alertes › Coupures : coupures retrouvées dans l'historique, bilan par machine (relevés rattrapés, file d'attente, lots jetés, autonomie du tampon) | **fait**, testé (métriques simulées) ; à valider sur la coupure du 16/11 |
-| Guide de l'étape 7 (`docs/bascule-finale.md`) | **écrit** ; à valider |
+| Guide de l'étape 7 (`docs/migration/bascule-finale.md`) | **écrit** ; à valider |
 | SPEC § 18.27 : titre remis à jour (propositions traitées) | **fait** |
 
 Mesures (banc d'essai) :
@@ -1425,7 +1425,7 @@ objectifs du serveur ✅.
 | 4. Syslog TLS (adresse privée, émetteurs filtrés avant le TLS, RFC 5425/5424/3164, fuzzing) + certificat ACME (Let's Encrypt, défi DNS fait par le serveur chez deSEC, Cloudflare, OVHcloud, Gandi, Infomaniak ou CSC, renouvellement, « Renouveler maintenant ») | **fait** (14/11), testé (TLS réel, faux ACME et faux fournisseurs DNS, interface) ; à brancher sur le LAN |
 | 5. SNMP v3 (authPriv, OID figés, noms de snmp_exporter) et sondes de certificats ; mots de passe chiffrés en base | **fait** (14/11), testé (NAS simulé, TLS réel, interface) ; OID à vérifier sur le NAS |
 | 6. Client UniFi natif (compte local ou clé API, certificat vérifié ou épinglé, noms d'unpoller) | **fait** (14/11), testé (contrôleur simulé : UniFi OS, logiciel, clé API) ; à brancher |
-| 7. Mesures sur le LAN, comparaison avec Alloy, retrait d'Alloy et d'unpoller **sur validation** | à faire avec toi (`docs/bascule-collecteur.md`) |
+| 7. Mesures sur le LAN, comparaison avec Alloy, retrait d'Alloy et d'unpoller **sur validation** | à faire avec toi (`docs/migration/bascule-collecteur.md`) |
 
 Première mesure sur le nœud Proxmox (13/11, 37 min après le démarrage, à
 refaire sur 24 h) : agent **21 Mo** résidents (14 Mo de mémoire propre ; les

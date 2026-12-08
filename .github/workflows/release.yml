@@ -260,6 +260,10 @@ jobs:
             "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-collector -version "$VERSION" -arch "$a" "dist/mirador-collector-$VERSION-linux-$a"
             "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-maj-serveur -version "$VERSION" -arch "$a" "dist/mirador-maj-serveur-$VERSION-linux-$a"
           done
+          # Clé PUBLIQUE jointe à la Release (SPEC § 167) : une nouvelle
+          # installation la colle dans l'interface. La partie publique est en
+          # clair dans le fichier de clé ; la clé privée n'est jamais écrite.
+          python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["publique"])' "$d/cle.json" > dist/mirador-cle-publique.txt
       - name: Empreintes (SHA256SUMS)
         run: |
           set -eu
@@ -287,6 +291,7 @@ jobs:
           - \`mirador-server-${VERSION}-linux-amd64/arm64\` : serveur sans Docker.
           - \`mirador-server-image-${VERSION}.manifeste.json\` : empreinte signée de l'image Docker du serveur.
           - \`mirador-maj-serveur-${VERSION}-linux-amd64/arm64\` : mise à jour du serveur depuis l'interface (sur le VPS), signé (\`.manifeste.json\`). Script d'installation, épinglé sur le commit de cette version : \`curl -fsSLO https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/deploy/serveur/installer-maj-serveur.sh\`
+          - \`mirador-cle-publique.txt\` : clé publique de signature (à coller dans l'interface, *Mises à jour des agents*) ; comparer son empreinte avec celle du README.
           - \`mirador-release-${VERSION}-windows-amd64.exe\` / \`-linux-amd64\` : outil de signature.
           - \`SHA256SUMS\` : empreintes de tous les fichiers.
           NOTES

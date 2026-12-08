@@ -1714,7 +1714,7 @@ minute). Données brutes : `docs/mesures/charge-50-agents-2026-11-10.csv`.
 | Écritures | 0,7 Mo/min en régime + 41 Mo par compaction (toutes les 2 h) → **~1,6 Go/jour ≈ 19 Ko/s** | < 1 Mo/s |
 | Comparaison | stack actuelle : ~770 Mio de RAM (VictoriaMetrics 248, VictoriaLogs 187, Grafana 291) | — |
 
-À confirmer sur le VPS par la mesure de 24 h (`docs/installation-serveur.md`
+À confirmer sur le VPS par la mesure de 24 h (`docs/migration/installation-en-parallele.md`
 § 5), avec les vraies machines.
 
 **Image Docker** : construite et essayée par la CI à chaque envoi (démarrage
@@ -1729,7 +1729,7 @@ SQLite garde ses tables temporaires en mémoire : l'image n'a pas de `/tmp`.
 le serveur en marche par un **socket Unix** du dossier des données (0600,
 aucun port réseau, lecture seule).
 
-**Installation sur le VPS** : `docs/installation-serveur.md`, à faire par
+**Installation sur le VPS** : `docs/migration/installation-en-parallele.md`, à faire par
 l'utilisateur. Point relevé : le vhost d'ingestion actuel refuse **au niveau
 du serveur** toute requête sans token de la `map` ; le contrôle est déplacé
 dans les deux anciennes `location` (VictoriaMetrics, VictoriaLogs), et la
@@ -1979,7 +1979,7 @@ un échec (bascule). Vérification sans message : `Ping` chaque minute + état d
 dernier envoi. Option (désactivée par défaut) : message de contrôle quotidien
 vers une discussion technique, pour détecter une coupure même sans alerte.
 
-**Test à faire par l'utilisateur** : `docs/test-olvid.md` (installation sans
+**Test à faire par l'utilisateur** : `docs/migration/test-olvid.md` (installation sans
 port publié, identité, contact, groupe, mesure RAM/CPU/disque avec
 `-Xmx256m` puis `-Xmx128m`, coupure réseau simulée par `iptables` dans
 `DOCKER-USER`). Le module n'est écrit qu'après ce test (§ 10, décidé).
@@ -2064,7 +2064,7 @@ processus, profil du tas après 5 min **avec** les 75 règles, puis 5 min
 | Accusé de réception depuis Telegram | **oui** | fait (ci-dessous) |
 | Nom du collecteur LAN | **`miradorcollector`** | dépendance par défaut `{via="collecteur"}` → `miradorcollector` |
 | `GOGC=50` | **oui** | ajouté au `docker-compose.yml` du serveur |
-| Olvid | test fait en partie (ci-dessous) | coupure à refaire (`docs/test-olvid.md` § 5) |
+| Olvid | test fait en partie (ci-dessous) | coupure à refaire (`docs/migration/test-olvid.md` § 5) |
 | **Demande** : gérer l'invitation Olvid dans l'interface web | **[Décidé]** | étape 5 : page Olvid (lien d'invitation, QR code, invitations en attente, saisie des codes SAS, contacts, choix de la discussion ou du groupe) ; le module Olvid exposera ces actions (appels `Invitation*` et `Contact*` de l'API, clé client seulement) |
 
 **Accusé de réception depuis Telegram**
@@ -5387,7 +5387,7 @@ requête.
 
 ## 40. Étape 7 préparée : guide de bascule finale (demande du 16/11) **[Validé le 18/11]**
 
-`docs/bascule-finale.md` : arrêt de l'ancienne stack en 5 phases, chacune
+`docs/migration/bascule-finale.md` : arrêt de l'ancienne stack en 5 phases, chacune
 réversible par une commande, **rien d'effacé avant la phase E** :
 
 | Phase | Quoi | Retour arrière |
@@ -10751,3 +10751,113 @@ VLAN de Leazone (option 3, plutôt qu'une saisie à la main).
 | Réponse énorme ou piégée | Réponse limitée à 8 Mio, 4 094 VLAN, 32 adresses par interface ; réseaux relus et ramenés à leur forme canonique ; noms nettoyés, 64 caractères, affichés échappés |
 | Faux VLAN pour remplir l'IPAM | Mêmes tailles qu'un sous-réseau trouvé (`ReseauGarde`), limite de sous-réseaux de l'IPAM ; il faut le jeton et le contrôle du serveur Leazone |
 | Fuite du jeton | Inchangé : en-tête Authorization seulement, jamais dans une erreur, un motif ou un journal |
+
+## 167. Application « impersonnelle » : défauts neutres, assistant, règles de base, installation simple, grands parcs (08/12, demande de l'utilisateur) **[À valider]**
+
+But : que mirador serve au plus grand nombre, du homelab au parc
+d'entreprise (~1 500 machines, une seule organisation, pas de
+multi-clients), et plus seulement à l'installation d'origine.
+Lots demandés : 1, 2, 3, 5, 6. Lot 4 (agent Windows, priorité de
+l'utilisateur pour les plateformes) : **plus tard**, étape à part.
+
+### Lot 1 : valeurs par défaut neutres
+
+- Fuseau par défaut = celui du serveur (`TZ`, sinon `/etc/localtime`,
+  sinon UTC ; paquet `internal/heure`). Remplace « Europe/Paris » partout
+  (interface, notifications, sourdines, fenêtre de mise à jour).
+- Pays de la carte : vide (aucun pays mis en avant).
+- Langue : français si le navigateur demande `fr`, anglais pour toute
+  autre langue (avant : français par défaut).
+- Exemples des scripts et du compose rendus génériques (`TZ: ${TZ:-UTC}`).
+- **Installations existantes inchangées** : la migration 0049 fige les
+  anciens défauts (fuseau Europe/Paris, pays FR, assistant déjà fait) si
+  un compte existe déjà. Rien à faire chez l'utilisateur, sauf mettre
+  `TZ=Europe/Paris` dans le `.env` pour les dates des journaux du serveur.
+
+### Lot 2 : assistant de premier démarrage, modules masquables
+
+- `/setup` (admin) : après la première connexion, tant qu'il n'est pas
+  fait. Langue et fuseau, adresses (interface, agents), modules utilisés,
+  IPAM, modèles d'alertes automatiques, suite (machine ou notifications).
+  « Passer » le marque fait. Revoir : *Réglages › Interface*.
+- Modules masquables (réglage `modules`, liste de ceux masqués) : Docker,
+  bande passante, SNMP, UniFi, Leazone, Olvid. Masquer n'arrête rien et
+  ne supprime rien : menus et sections cachés ; une section qui a déjà
+  une configuration reste affichée.
+- Mode **ombre** gardé par défaut (sûreté : pas d'envoi sans canal
+  vérifié) ; l'assistant l'explique.
+
+### Lot 3 : règles de base, webhooks, IPAM sans Leazone
+
+- Règle « machine muette » posée pour toute installation (comme les autres
+  règles mirador : une fois, sans écraser une règle du même nom).
+- Webhooks prêts : **Microsoft Teams** (carte adaptative, Workflows) et
+  **Pushover** (formulaire, priorité selon la gravité). Discord, Slack,
+  Mattermost, Gotify, Matrix existaient.
+- IPAM sans Leazone : l'agent lit les **baux DHCP** de la machine
+  (dnsmasq, Pi-hole, ISC dhcpd, Kea), chemins fixes, et produit la même
+  série que Leazone (`mirador_dhcp_bail_info`). Capacité `ipam_dhcp` :
+  la clé est retirée pour les anciens agents. Activé avec l'IPAM et sa
+  source DHCP.
+
+### Lot 5 : installation simple, documentation, deux distributions
+
+- **HTTPS intégré** (facultatif) : `MIRADOR_TLS_AUTO=nom[,nom]` obtient et
+  renouvelle le certificat (ACME, défi TLS-ALPN-01 sur le port 443 ;
+  Let's Encrypt par défaut, `MIRADOR_TLS_AUTO_ACME` pour une autorité
+  interne d'entreprise, `MIRADOR_TLS_AUTO_EMAIL` en contact). Bibliothèque
+  `golang.org/x/crypto/acme/autocert` (BSD, déjà dépendance via
+  x/crypto : aucune dépendance nouvelle). Exclusif des fichiers
+  `MIRADOR_TLS_CERTIFICAT`/`_CLE`. Comptes et certificats dans
+  `MIRADOR_DONNEES/acme` (0700). Échec d'obtention : avertissement dans le
+  journal (une fois par minute).
+- Contrôle de santé (`-sante`) en HTTPS quand le TLS est fait par le
+  serveur (avant : le healthcheck Docker échouait avec des certificats en
+  fichiers).
+- `deploy/demarrage-rapide/` : compose seul (HTTPS intégré, ports 443 et
+  9440) et `avec-caddy/` (deux noms, aucun port publié par mirador).
+  Mémoire et CPU réglables dans `.env` pour les grands parcs.
+- Documentation : README anglais (par défaut) et français, démarrage
+  rapide, proxy inverse (Caddy, Traefik, nginx, Pangolin), deux
+  distributions. Guides propres à l'installation d'origine déplacés dans
+  `docs/migration/` (installation en parallèle, bascules, essai Olvid).
+- **Deux distributions** :
+  1. officielle : image `ghcr.io/prohand/mirador-server`, binaires signés
+     par la CI du projet ; la CI joint désormais la **clé publique**
+     (`mirador-cle-publique.txt`) à chaque Release ; son empreinte est à
+     publier dans le README par le mainteneur (canal indépendant) ;
+  2. la sienne : fork avec ses propres secrets de signature (la CI publie
+     sous son propre compte, `GITHUB_REPOSITORY_OWNER`), ou sans GitHub
+     (`docker build`, `make agent`, `mirador-release signer`, publication à
+     la main). Le dépôt des versions est déjà un réglage de l'interface.
+
+### Lot 6 : grands parcs
+
+Voir les mesures ci-dessous et `PROGRES.md`.
+
+### Coût (RAM / CPU / disque)
+
+| Ajout | Coût |
+|---|---|
+| Fuseau du serveur, langue | aucun (lu au démarrage) |
+| Assistant, modules | une ligne de réglage ; un `map` de 6 entrées par page |
+| Règle machine muette | une règle de plus (évaluée toutes les 30 s, une série par machine) |
+| Teams, Pushover | rien hors envoi |
+| Baux DHCP (agent, si activé) | relu toutes les 5 min : 4 096 baux ISC = 7,7 ms et ~7 Mo passagers ; dnsmasq 2,2 ms ; rien gardé hors les séries |
+| HTTPS intégré | certificats en mémoire (quelques Ko), renouvellement en tâche de fond ; poignée de main TLS 1.3 par connexion (les agents gardent leurs connexions) |
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Installation neuve exposée avant le premier compte | Inchangé : jeton à usage unique dans le journal, 2FA obligatoire, assistant réservé aux admins |
+| Assistant détourné pour changer l'adresse d'ingestion | Admin seulement, code 2FA demandé si l'adresse change, audit |
+| Masquer un module pour cacher une activité | Masquer ne coupe ni la collecte ni les alertes ; changement audité |
+| Fichier de baux piégé (agent) | Chemins fixes (aucun chemin reçu du serveur), 8 Mio lus au plus, 4 096 baux, adresses et MAC vérifiées, noms nettoyés (64 caractères) ; fuzzing |
+| Webhook Teams/Pushover vers une autre adresse | Adresse vérifiée (HTTPS, chemin attendu pour Pushover), secret au format attendu, chiffré au repos ; protection SSRF existante des webhooks |
+| Abus du TLS automatique (demandes de certificats pour n'importe quel nom) | Liste blanche des noms ; un nom inconnu est refusé sans demande à l'autorité ; 10 noms au plus |
+| Annuaire ACME malveillant | Réglé seulement dans le fichier de démarrage (root sur l'hôte), HTTPS obligatoire, sans identifiants dans l'adresse |
+| Vol des clés TLS | Dossier `acme` 0700 dans le volume des données (déjà sensible), utilisateur 65532 |
+| Interface exposée sans proxy (HTTPS intégré) | Adresse du client = adresse de connexion (pas d'en-tête cru) ; verrouillage, CSP, 2FA inchangés |
+| Contrôle de santé sans vérification du certificat | Boucle locale seulement, aucun secret envoyé, seul le code lu |
+| Fausse clé publique « officielle » | Empreinte à vérifier par un canal indépendant (README) ; une installation ne croit que les clés collées dans son interface |
