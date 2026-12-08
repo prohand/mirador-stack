@@ -54,6 +54,7 @@ func (c *Console) routesReglages() {
 	m.HandleFunc("POST /settings/agents/masking", c.lecture(c.postTestMasquage))
 	m.HandleFunc("GET /settings/interface", c.lecture(c.pageInterface))
 	m.HandleFunc("POST /settings/interface", c.admin(c.postInterface))
+	m.HandleFunc("POST /settings/interface/modules", c.admin(c.postModules))
 	m.HandleFunc("GET /settings/status-page", c.lecture(c.pageStatutReglage))
 	m.HandleFunc("POST /settings/status-page", c.admin(c.postStatut))
 	m.HandleFunc("GET /settings/olvid", c.admin(c.pageOlvid)) // lien d'invitation, contacts : admins seulement
@@ -1062,6 +1063,7 @@ type donneesInterface struct {
 	GeoTestIP, GeoTestPays string
 	GeoTestErreur          string
 	Fuseaux                []string
+	Modules                []caseModule // modules affichés (SPEC § 167)
 }
 
 // fuseauxProposes : fuseaux courants (liste du sélecteur ; le fuseau réglé
@@ -1111,6 +1113,7 @@ func (c *Console) pageInterface(q *req) {
 	if !slices.Contains(d.Fuseaux, d.Fuseau) {
 		d.Fuseaux = append([]string{d.Fuseau}, d.Fuseaux...)
 	}
+	d.Modules = casesModules(lireModules(q.r.Context(), c.db), false)
 	c.rendre(q, "interface", "Interface", "reglages", d)
 }
 

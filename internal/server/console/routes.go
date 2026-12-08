@@ -22,6 +22,9 @@ func (c *Console) routes() {
 	m.HandleFunc("POST /logout", c.postDeconnexion)
 	m.HandleFunc("GET /first-admin", c.pagePremier)
 	m.HandleFunc("POST /first-admin", c.postPremier)
+	// Assistant de premier démarrage (SPEC § 167).
+	m.HandleFunc("GET /setup", c.admin(c.pageAssistant))
+	m.HandleFunc("POST /setup", c.admin(c.postAssistant))
 
 	// Compte et sécurité.
 	m.HandleFunc("GET /account", c.lecture(c.pageCompte))

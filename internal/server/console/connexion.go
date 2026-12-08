@@ -637,7 +637,7 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 	// remplie autrement.
 	vers := suiteLocale(s.Suite)
 	if vers == "" {
-		vers = "/"
+		vers = c.apresConnexion(r.Context(), u) // « / », ou l'assistant (SPEC § 167)
 	}
 	http.Redirect(w, r, vers, http.StatusSeeOther) // #nosec G710 -- chemin local vérifié par suiteLocale (pas d'hôte, pas de « // »), testé dans TestSuiteApresConnexion
 }
