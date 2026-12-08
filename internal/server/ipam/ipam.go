@@ -12,6 +12,14 @@
 //   - appareils UniFi : IP, MAC et nom des bornes, switchs et passerelles
 //     (série unpoller_device_info, déjà reçue).
 //
+// Sources (étape 2, SPEC § 163) :
+//   - voisins : tables ARP / NDP lues par les agents et les collecteurs
+//     (mirador_voisin_info), sur les machines choisies ;
+//   - Leazone (DHCP) : étendues (nom, VLAN, plage) et baux (IP, MAC, nom)
+//     lus par le collecteur (mirador_dhcp_etendue_info, mirador_dhcp_bail_info) ;
+//   - scan ping : adresses qui répondent au ping du collecteur
+//     (mirador_ipam_ping_vu), sur les sous-réseaux cochés.
+//
 // Fonction désactivable (désactivée par défaut) : désactivée, rien n'est lu
 // ni écrit, les agents n'envoient rien de plus, la page n'existe pas.
 //
@@ -39,15 +47,39 @@ const cleEtat = "ipam_etat"
 const (
 	SourceAgent  = 1
 	SourceUniFi  = 2
-	toutesSource = SourceAgent | SourceUniFi
+	SourceVoisin = 4  // table ARP / NDP d'une machine
+	SourceDHCP   = 8  // bail Leazone
+	SourcePing   = 16 // répond au scan ping
+	toutesSource = SourceAgent | SourceUniFi | SourceVoisin | SourceDHCP | SourcePing
+)
+
+// Limites de l'étape 2.
+const (
+	// PingMaxAdresses : adresses IPv4 scannées au plus (tous sous-réseaux).
+	PingMaxAdresses = 4096
+	// ExclusMax : machines exclues de la lecture des voisins, au plus.
+	ExclusMax = 5000
 )
 
 // Reglages : réglés dans Réglages › IPAM.
 type Reglages struct {
 	Actif bool `json:"actif"`
 	// Sources lues.
-	Agents bool `json:"agents"`
-	UniFi  bool `json:"unifi"`
+	Agents  bool `json:"agents"`
+	UniFi   bool `json:"unifi"`
+	Voisins bool `json:"voisins"` // tables ARP / NDP (étape 2)
+	Leazone bool `json:"leazone"` // étendues et baux DHCP (étape 2)
+	// VoisinsExclus : machines qui ne lisent pas leurs voisins (toutes les
+	// autres les lisent).
+	VoisinsExclus []string `json:"voisins_exclus,omitempty"`
+	// Ping : scan ping depuis les collecteurs (coupé par défaut), sur les
+	// sous-réseaux IPv4 cochés, toutes les PingHeures heures.
+	Ping        bool     `json:"ping"`
+	PingReseaux []string `json:"ping_reseaux,omitempty"`
+	PingHeures  int      `json:"ping_heures"`
+	// AlerteInconnu : notification pour un appareil inconnu présent depuis
+	// 10 minutes (coupée par défaut).
+	AlerteInconnu bool `json:"alerte_inconnu"`
 	// LibreJours : une adresse pas vue depuis ce nombre de jours compte
 	// comme libre (elle reste listée, grisée).
 	LibreJours int `json:"libre_jours"`
@@ -60,7 +92,8 @@ type Reglages struct {
 
 // Defaut : désactivé ; sources cochées pour le jour où il est activé.
 func Defaut() Reglages {
-	return Reglages{Agents: true, UniFi: true, LibreJours: 30, PleinPct: 90, HistoriqueJours: 90}
+	return Reglages{Agents: true, UniFi: true, Voisins: true, Leazone: true, PingHeures: 1,
+		LibreJours: 30, PleinPct: 90, HistoriqueJours: 90}
 }
 
 // Valider : bornes des réglages.
@@ -74,8 +107,53 @@ func (r Reglages) Valider() error {
 		return errors.New("historique de 7 à 730 jours")
 	case r.HistoriqueJours < r.LibreJours:
 		return errors.New("l'historique doit être au moins aussi long que le délai « libre »")
+	case r.PingHeures < 1 || r.PingHeures > 24:
+		return errors.New("scan ping toutes les 1 à 24 heures")
+	case len(r.VoisinsExclus) > ExclusMax:
+		return errors.New("trop de machines exclues")
+	}
+	if _, err := PrefixesPing(r.PingReseaux); err != nil {
+		return err
 	}
 	return nil
+}
+
+// PrefixesPing : sous-réseaux du scan ping, vérifiés (IPv4, /16 à /30,
+// forme canonique, sans doublon, PingMaxAdresses adresses au plus en tout).
+func PrefixesPing(liste []string) ([]netip.Prefix, error) {
+	vu := map[netip.Prefix]bool{}
+	var out []netip.Prefix
+	total := 0
+	for _, s := range liste {
+		p, err := netip.ParsePrefix(strings.TrimSpace(s))
+		if err != nil || !p.Addr().Is4() || p != p.Masked() || p.Bits() < 16 || p.Bits() > 30 {
+			return nil, fmt.Errorf("scan ping : %q n'est pas un sous-réseau IPv4 de /16 à /30", s)
+		}
+		if vu[p] {
+			continue
+		}
+		vu[p] = true
+		total += taille(p)
+		if total > PingMaxAdresses {
+			return nil, fmt.Errorf("scan ping : %d adresses au plus en tout", PingMaxAdresses)
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// VoisinsPour : la machine lit-elle ses voisins ? (IPAM actif, source
+// cochée, machine non exclue).
+func (r Reglages) VoisinsPour(machine string) bool {
+	if !r.Actif || !r.Voisins {
+		return false
+	}
+	for _, m := range r.VoisinsExclus {
+		if m == machine {
+			return false
+		}
+	}
+	return true
 }
 
 // Lire : réglages en base (défaut s'ils sont absents ou abîmés).

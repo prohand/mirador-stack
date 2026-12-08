@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package ipam
+
+import (
+	"context"
+	"database/sql"
+	"net/netip"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/i18n"
+)
+
+// Étape 2 (SPEC § 163) : voisins ARP / NDP, Leazone (DHCP), scan ping,
+// alerte « appareil inconnu ».
+
+// Fenêtres de lecture : une série vue dans ce délai compte comme présente.
+const (
+	fenetreVoisins = "15m" // envoyés toutes les 5 min, comme les adresses
+	fenetreLeazone = "35m" // relevé toutes les 1 à 30 min
+)
+
+// lireVoisins : voisins vus par les agents et les collecteurs
+// (mirador_voisin_info). Pas de nom ni de machine : un voisin qui est une
+// machine du parc est complété par la source « agents » (même adresse et
+// même MAC).
+func (s *Suivi) lireVoisins(ctx context.Context, t time.Time) ([]vue, error) {
+	ech, err := s.lire(ctx, `max by (site, adresse, mac) (last_over_time(mirador_voisin_info[`+fenetreVoisins+`]))`, t)
+	if err != nil {
+		return nil, err
+	}
+	var out []vue
+	for _, e := range ech {
+		et := e.Etiquettes.Get
+		ip, err := netip.ParseAddr(et("adresse"))
+		mac := macValide(et("mac"))
+		if err != nil || mac == "" || !adresseUtile(ip) {
+			continue
+		}
+		out = append(out, vue{ip: ip.Unmap(), mac: mac, site: et("site"), source: SourceVoisin})
+	}
+	return out, nil
+}
+
+// lireLeazone : baux (adresse, MAC, nom d'hôte) et étendues (sous-réseau,
+// nom, VLAN, plage DHCP) lus par le collecteur.
+func (s *Suivi) lireLeazone(ctx context.Context, t time.Time) ([]vue, []reseauTrouve, error) {
+	baux, err := s.lire(ctx, `max by (adresse, mac, nom) (last_over_time(mirador_dhcp_bail_info[`+fenetreLeazone+`]))`, t)
+	if err != nil {
+		return nil, nil, err
+	}
+	var vues []vue
+	for _, e := range baux {
+		et := e.Etiquettes.Get
+		ip, err := netip.ParseAddr(et("adresse"))
+		if err != nil || !adresseUtile(ip) {
+			continue
+		}
+		vues = append(vues, vue{ip: ip.Unmap(), mac: macValide(et("mac")), nom: borne(et("nom"), 64), source: SourceDHCP})
+	}
+	ets, err := s.lire(ctx, `max by (reseau, nom, vlan, debut, fin) (last_over_time(mirador_dhcp_etendue_info[`+fenetreLeazone+`]))`, t)
+	if err != nil {
+		return vues, nil, err
+	}
+	var etendues []reseauTrouve
+	for _, e := range ets {
+		et := e.Etiquettes.Get
+		p, err := netip.ParsePrefix(et("reseau"))
+		if err != nil || p != p.Masked() || !ReseauGarde(p) {
+			continue
+		}
+		r := reseauTrouve{p: p, nom: borne(et("nom"), 80), etendue: true}
+		if v, err := strconv.Atoi(et("vlan")); err == nil && v >= 1 && v <= 4094 {
+			r.vlan = v
+		}
+		// Plage DHCP : deux adresses du sous-réseau, dans l'ordre.
+		d, errD := netip.ParseAddr(et("debut"))
+		f, errF := netip.ParseAddr(et("fin"))
+		if errD == nil && errF == nil && p.Contains(d.Unmap()) && p.Contains(f.Unmap()) && d.Compare(f) <= 0 {
+			r.dhcpDebut, r.dhcpFin = d.Unmap().String(), f.Unmap().String()
+		}
+		if r.nom == "" {
+			r.nom = p.String()
+		}
+		etendues = append(etendues, r)
+	}
+	return vues, etendues, nil
+}
+
+// lirePing : adresses qui ont répondu au dernier scan ping (fenêtre : un
+// intervalle de scan, plus 15 min).
+func (s *Suivi) lirePing(ctx context.Context, t time.Time, heures int) ([]vue, error) {
+	fen := strconv.Itoa(heures*60+15) + "m"
+	ech, err := s.lire(ctx, `max by (adresse) (last_over_time(mirador_ipam_ping_vu[`+fen+`]))`, t)
+	if err != nil {
+		return nil, err
+	}
+	var out []vue
+	for _, e := range ech {
+		ip, err := netip.ParseAddr(e.Etiquettes.Get("adresse"))
+		if err != nil || !ip.Unmap().Is4() || !adresseUtile(ip) {
+			continue
+		}
+		out = append(out, vue{ip: ip.Unmap(), source: SourcePing})
+	}
+	return out, nil
+}
+
+// adresseUtile : ni boucle locale, ni lien local, ni multidiffusion, ni
+// adresse non spécifiée.
+func adresseUtile(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsValid() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() && !ip.IsMulticast() && !ip.IsUnspecified()
+}
+
+// avecEtendues : sous-réseaux des agents complétés par les étendues
+// Leazone (même préfixe : nom, VLAN et plage de l'étendue ; site des
+// agents gardé). Une étendue sans agent dedans devient un sous-réseau.
+func avecEtendues(reseaux, etendues []reseauTrouve) []reseauTrouve {
+	if len(etendues) == 0 {
+		return reseaux
+	}
+	par := map[netip.Prefix]int{}
+	for i, r := range reseaux {
+		par[r.p] = i
+	}
+	for _, e := range etendues {
+		if i, ok := par[e.p]; ok {
+			site := reseaux[i].site
+			reseaux[i] = e
+			reseaux[i].site = site
+			continue
+		}
+		par[e.p] = len(reseaux)
+		reseaux = append(reseaux, e)
+	}
+	sort.Slice(reseaux, func(i, j int) bool { return reseaux[i].p.String() < reseaux[j].p.String() })
+	return reseaux
+}
+
+// prefixesConnus : sous-réseaux de ce tour et ceux déjà en base.
+func prefixesConnus(ctx context.Context, db *sql.DB, reseaux []reseauTrouve) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, r := range reseaux {
+		out = append(out, r.p)
+	}
+	rows, err := db.QueryContext(ctx, `SELECT prefixe FROM ipam_reseaux`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close() //nolint:errcheck // lecture seule
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return nil, err
+		}
+		if p, err := netip.ParsePrefix(s); err == nil {
+			out = append(out, p)
+		}
+	}
+	return out, rows.Err()
+}
+
+// trierVues : voisins, baux et ping gardés seulement s'ils sont privés ou
+// dans un sous-réseau connu (un VPS voit la passerelle publique de son
+// hébergeur : ce n'est pas une adresse du parc). Les vues avec MAC passent
+// d'abord : une vue sans MAC (ping) complète alors la ligne de la même
+// adresse au lieu d'en créer une.
+func trierVues(vues []vue, connus []netip.Prefix) []vue {
+	dedans := func(ip netip.Addr) bool {
+		for _, p := range connus {
+			if p.Contains(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	out := vues[:0]
+	for _, v := range vues {
+		if v.source&(SourceVoisin|SourceDHCP|SourcePing) != 0 && !privee(v.ip) && !dedans(v.ip) {
+			continue
+		}
+		out = append(out, v)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].mac != "" && out[j].mac == "" })
+	return out
+}
+
+// --- Alerte « appareil inconnu » ---------------------------------------------------
+
+// presenceInconnu : un appareil inconnu est signalé après ce délai de
+// présence (pas un appareil de passage).
+const presenceInconnu = 10 * time.Minute
+
+// inconnusMax : adresses citées au plus dans une notification.
+const inconnusMax = 10
+
+type inconnu struct{ adresse, mac string }
+
+// nouveauxInconnus : adresses inconnues (ni machine, ni nom, ni note) vues
+// à ce tour, présentes depuis 10 min, pas encore signalées ; marquées
+// signalées dans la même transaction (une seule notification chacune).
+func nouveauxInconnus(ctx context.Context, tx *sql.Tx, t time.Time) ([]inconnu, error) {
+	ts := t.Unix()
+	rows, err := tx.QueryContext(ctx, `SELECT a.octets, a.adresse, a.mac FROM ipam_adresses a
+		LEFT JOIN ipam_notes n ON n.cle = 'a:' || a.adresse
+		WHERE a.machine = '' AND a.nom = '' AND n.note IS NULL AND a.alerte_le = 0
+			AND a.premiere <= ? AND a.derniere = ?
+		ORDER BY a.octets`, t.Add(-presenceInconnu).Unix(), ts)
+	if err != nil {
+		return nil, err
+	}
+	type cle struct {
+		o   string
+		mac string
+	}
+	var out []inconnu
+	var cles []cle
+	for rows.Next() {
+		var o []byte
+		var x inconnu
+		if err := rows.Scan(&o, &x.adresse, &x.mac); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		out = append(out, x)
+		cles = append(cles, cle{string(o), x.mac})
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	for _, c := range cles {
+		if _, err := tx.ExecContext(ctx, `UPDATE ipam_adresses SET alerte_le = ? WHERE octets = ? AND mac = ?`, ts, []byte(c.o), c.mac); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// MarquerInconnusSignales : à l'activation de l'alerte, les appareils déjà
+// inconnus ne sont pas signalés (pas de rafale) : seuls les nouveaux le
+// seront.
+func MarquerInconnusSignales(ctx context.Context, x Execer, t time.Time) error {
+	_, err := x.ExecContext(ctx, `UPDATE ipam_adresses SET alerte_le = ? WHERE alerte_le = 0`, t.Unix())
+	return err
+}
+
+// alerter : une notification pour les nouveaux inconnus de ce tour (10
+// adresses citées au plus), dans la langue des messages.
+func (s *Suivi) alerter(ctx context.Context, inconnus []inconnu) {
+	l := i18n.Langue("")
+	if s.Langue != nil {
+		l = s.Langue(ctx)
+	}
+	var lignes []string
+	for i, x := range inconnus {
+		if i == inconnusMax {
+			lignes = append(lignes, i18n.Tf(l, "… et %d autre(s)", len(inconnus)-inconnusMax))
+			break
+		}
+		if x.mac != "" {
+			lignes = append(lignes, "• "+x.adresse+" ("+x.mac+")")
+		} else {
+			lignes = append(lignes, "• "+x.adresse)
+		}
+	}
+	titre := i18n.T(l, "🔎 Appareil inconnu sur le réseau (IPAM) :")
+	if len(inconnus) > 1 {
+		titre = i18n.Tf(l, "🔎 %d appareils inconnus sur le réseau (IPAM) :", len(inconnus))
+	}
+	texte := titre + "\n" + strings.Join(lignes, "\n") + "\n" + i18n.T(l, "Ni machine du parc, ni nom connu, présent depuis 10 min. Une note sur l'adresse le rend connu.")
+	if !s.Signaler(ctx, "ipam-inconnu", texte) && s.Journal != nil {
+		s.Journal.Warn("adresses IP : alerte « appareil inconnu » non envoyée", "adresses", len(inconnus))
+	}
+}
