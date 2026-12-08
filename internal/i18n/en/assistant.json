@@ -8,6 +8,7 @@
   "Ajouter une première machine": "Add a first machine",
   "Aller à la vue d'ensemble": "Go to the overview",
   "Appliquer automatiquement les modèles de surveillance détectés": "Automatically apply the detected monitoring templates",
+  "Au départ, mirador est en mode ombre : les alertes sont calculées mais rien n'est envoyé. Une fois un canal réglé, choisir « Actif » dans Réglages › Notifications.": "At first, mirador is in shadow mode: alerts are computed but nothing is sent. Once a channel is set up, choose “Active” in Settings › Notifications.",
   "Bande passante et NetFlow": "Bandwidth and NetFlow",
   "Choisir où recevoir les alertes (Telegram, e-mail, ntfy, Discord, Slack, Teams…)": "Choose where to receive alerts (Telegram, e-mail, ntfy, Discord, Slack, Teams…)",
   "Décoché : retiré des menus et des formulaires d'ajout (rien n'est supprimé, à recocher à tout moment).": "Unchecked: removed from menus and add forms (nothing is deleted, tick again at any time).",
