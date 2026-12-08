@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -64,17 +65,24 @@ func (c *Console) detailMachine(q *req) {
 		http.NotFound(q.w, q.r)
 		return
 	}
-	d := c.vueDetailMachine(q.r.Context(), m, quoi, q.t)
+	d := c.vueDetailMachine(q.r.Context(), m, quoi, q.t, q.l)
 	if q.r.Header.Get("X-Requested-With") == "mirador" {
 		q.w.Header().Set("Cache-Control", "no-store")
-		c.pages.executer(q.w, http.StatusOK, "detail-machine-fragment", Page{D: d})
+		c.gab(q.l).executer(q.w, http.StatusOK, "detail-machine-fragment", Page{D: d})
 		return
 	}
+	// Titre « Processeur de nas » : traduit par rendre (le catalogue a
+	// « Processeur de %s »…).
 	c.rendre(q, "detail-machine-page", d.Titre+" de "+m.Nom, "machines", d)
 }
 
-func (c *Console) vueDetailMachine(ctx context.Context, m flotte.InfoMachine, quoi string, t time.Time) vueDetail {
+// vueDetailMachine : le panneau dans la langue l (SPEC § 159). Les titres
+// des onglets restent en français (clés, traduites par le gabarit) ; le
+// reste est écrit dans la langue.
+func (c *Console) vueDetailMachine(ctx context.Context, m flotte.InfoMachine, quoi string, t time.Time, l i18n.Langue) vueDetail {
 	d := vueDetail{Machine: m.Nom, Quoi: quoi}
+	// v : valeur mise en forme (« 1,2 Go ») écrite dans la langue.
+	v := func(s string) string { return i18n.Valeur(l, s) }
 	for _, o := range detailsMachine {
 		o.Actif = o.Quoi == quoi
 		if o.Actif {
@@ -93,11 +101,11 @@ func (c *Console) vueDetailMachine(ctx context.Context, m flotte.InfoMachine, qu
 			if math.IsNaN(e.Valeur) || math.IsInf(e.Valeur, 0) {
 				continue
 			}
-			l := ligneDetail{Nom: e.Etiquettes.Get(etiquette), Texte: formater(e.Valeur, unite, &un), Pct: -1}
+			x := ligneDetail{Nom: e.Etiquettes.Get(etiquette), Texte: v(formater(e.Valeur, unite, &un)), Pct: -1}
 			if pct != nil {
-				l.Pct, l.Classe = pct(e.Valeur)
+				x.Pct, x.Classe = pct(e.Valeur)
 			}
-			out = append(out, l)
+			out = append(out, x)
 		}
 		return out
 	}
@@ -116,26 +124,26 @@ func (c *Console) vueDetailMachine(ctx context.Context, m flotte.InfoMachine, qu
 		coeurs := lignes(`100 * (1 - rate(node_cpu_seconds_total{`+i+`, mode="idle"}[5m]))`, "cpu", "percent", barre(90))
 		sort.Slice(coeurs, func(a, b int) bool { return numeroCoeur(coeurs[a].Nom) < numeroCoeur(coeurs[b].Nom) })
 		for k := range coeurs {
-			coeurs[k].Nom = "Cœur " + coeurs[k].Nom
+			coeurs[k].Nom = i18n.Tf(l, "Cœur %s", coeurs[k].Nom)
 		}
 		if moy, ok := une(`100 * (1 - avg(rate(node_cpu_seconds_total{` + i + `, mode="idle"}[5m])))`); ok {
-			d.Resume = strconv.Itoa(len(coeurs)) + " " + accorder(len(coeurs), "cœur(s)") + " · moyenne " + formater(moy, "percent", &un) + " sur 5 min"
+			d.Resume = accorderTexteL(l, i18n.Tf(l, "%d cœur(s) · moyenne %s sur 5 min", len(coeurs), v(formater(moy, "percent", &un))))
 		}
 		if l5, ok := une(`node_load5{` + i + `}`); ok && len(coeurs) > 0 {
-			d.Resume += " · charge " + formater(l5, "", &un) + " (" + formater(l5/float64(len(coeurs)), "", &un) + " par cœur)"
+			d.Resume += i18n.Tf(l, " · charge %s (%s par cœur)", v(formater(l5, "", &un)), v(formater(l5/float64(len(coeurs)), "", &un)))
 		}
-		d.Blocs = append(d.Blocs, blocDetail{Titre: "Par cœur (5 dernières minutes)", Lignes: coeurs})
+		d.Blocs = append(d.Blocs, blocDetail{Titre: i18n.T(l, "Par cœur (5 dernières minutes)"), Lignes: coeurs})
 		modes := lignes(`100 * sum by (mode) (rate(node_cpu_seconds_total{`+i+`, mode!="idle"}[5m]))`+
 			` / scalar(count(node_cpu_seconds_total{`+i+`, mode="idle"}))`, "mode", "percent", nil)
 		for k := range modes {
-			modes[k].Nom = nomModeCPU(modes[k].Nom)
+			modes[k].Nom = nomModeCPU(l, modes[k].Nom)
 		}
 		sort.Slice(modes, func(a, b int) bool { return modes[a].Nom < modes[b].Nom })
-		d.Blocs = append(d.Blocs, blocDetail{Titre: "Répartition du temps", Lignes: modes})
+		d.Blocs = append(d.Blocs, blocDetail{Titre: i18n.T(l, "Répartition du temps"), Lignes: modes})
 		if g := c.gourmands(ctx, m, t); g != nil && len(g.CPU) > 0 {
-			b := blocDetail{Titre: "Conteneurs les plus gourmands", Note: "part de toute la machine"}
+			b := blocDetail{Titre: i18n.T(l, "Conteneurs les plus gourmands"), Note: i18n.T(l, "part de toute la machine")}
 			for _, x := range g.CPU {
-				b.Lignes = append(b.Lignes, ligneDetail{Nom: x.Nom, Texte: x.Texte, Pct: x.Pct})
+				b.Lignes = append(b.Lignes, ligneDetail{Nom: x.Nom, Texte: v(x.Texte), Pct: x.Pct})
 			}
 			d.Blocs = append(d.Blocs, b)
 		}
@@ -146,31 +154,31 @@ func (c *Console) vueDetailMachine(ctx context.Context, m flotte.InfoMachine, qu
 		}
 		part := func(v float64) (int, string) { return pctBarre(100 * v / total), "ok" }
 		var b blocDetail
-		b.Titre = "Mémoire vive (" + formater(total, "bytes", &un) + ")"
+		b.Titre = i18n.Tf(l, "Mémoire vive (%s)", v(formater(total, "bytes", &un)))
 		ajouter := func(nom, expr string) {
-			if v, ok := une(expr); ok {
-				p, cl := part(v)
-				b.Lignes = append(b.Lignes, ligneDetail{Nom: nom, Texte: formater(v, "bytes", &un), Pct: p, Classe: cl})
+			if x, ok := une(expr); ok {
+				p, cl := part(x)
+				b.Lignes = append(b.Lignes, ligneDetail{Nom: nom, Texte: v(formater(x, "bytes", &un)), Pct: p, Classe: cl})
 			}
 		}
-		ajouter("Utilisée par les programmes", `node_memory_MemTotal_bytes{`+i+`} - node_memory_MemAvailable_bytes{`+i+`}`)
-		ajouter("Cache des fichiers (rendu au besoin)", `node_memory_Cached_bytes{`+i+`} + node_memory_Buffers_bytes{`+i+`}`)
-		ajouter("Disponible", `node_memory_MemAvailable_bytes{`+i+`}`)
+		ajouter(i18n.T(l, "Utilisée par les programmes"), `node_memory_MemTotal_bytes{`+i+`} - node_memory_MemAvailable_bytes{`+i+`}`)
+		ajouter(i18n.T(l, "Cache des fichiers (rendu au besoin)"), `node_memory_Cached_bytes{`+i+`} + node_memory_Buffers_bytes{`+i+`}`)
+		ajouter(i18n.T(l, "Disponible"), `node_memory_MemAvailable_bytes{`+i+`}`)
 		if dispo, ok := une(`node_memory_MemAvailable_bytes{` + i + `}`); ok {
-			d.Resume = formater(100*(1-dispo/total), "percent", &un) + " utilisée · " + formater(dispo, "bytes", &un) + " disponibles"
+			d.Resume = i18n.Tf(l, "%s utilisée · %s disponibles", v(formater(100*(1-dispo/total), "percent", &un)), v(formater(dispo, "bytes", &un)))
 		}
 		d.Blocs = append(d.Blocs, b)
 		if st, ok := une(`node_memory_SwapTotal_bytes{` + i + `}`); ok && st > 0 {
 			if sl, ok := une(`node_memory_SwapFree_bytes{` + i + `}`); ok {
 				p := 100 * (st - sl) / st
-				d.Blocs = append(d.Blocs, blocDetail{Titre: "Swap (" + formater(st, "bytes", &un) + ")",
-					Lignes: []ligneDetail{{Nom: "Utilisé", Texte: formater(st-sl, "bytes", &un), Pct: pctBarre(p), Classe: classeSeuil(p, 50)}}})
+				d.Blocs = append(d.Blocs, blocDetail{Titre: i18n.Tf(l, "Swap (%s)", v(formater(st, "bytes", &un))),
+					Lignes: []ligneDetail{{Nom: i18n.T(l, "Utilisé"), Texte: v(formater(st-sl, "bytes", &un)), Pct: pctBarre(p), Classe: classeSeuil(p, 50)}}})
 			}
 		}
 		if g := c.gourmands(ctx, m, t); g != nil && len(g.Memoire) > 0 {
-			b := blocDetail{Titre: "Conteneurs les plus gourmands"}
+			b := blocDetail{Titre: i18n.T(l, "Conteneurs les plus gourmands")}
 			for _, x := range g.Memoire {
-				b.Lignes = append(b.Lignes, ligneDetail{Nom: x.Nom, Texte: x.Texte, Pct: x.Pct})
+				b.Lignes = append(b.Lignes, ligneDetail{Nom: x.Nom, Texte: v(x.Texte), Pct: x.Pct})
 			}
 			d.Blocs = append(d.Blocs, b)
 		}
@@ -178,49 +186,50 @@ func (c *Console) vueDetailMachine(ctx context.Context, m flotte.InfoMachine, qu
 		pleins := lignes(`100 * (1 - node_filesystem_avail_bytes{`+i+`, `+fsIgnoresMaintenant+`} / node_filesystem_size_bytes{`+i+`, `+fsIgnoresMaintenant+`})`,
 			"mountpoint", "percent", barre(90))
 		sort.Slice(pleins, func(a, b int) bool { return pleins[a].Nom < pleins[b].Nom })
-		d.Blocs = append(d.Blocs, blocDetail{Titre: "Place utilisée par point de montage", Lignes: pleins})
+		d.Blocs = append(d.Blocs, blocDetail{Titre: i18n.T(l, "Place utilisée par point de montage"), Lignes: pleins})
 		lec := lignes(`rate(node_disk_read_bytes_total{`+i+`}[5m])`, "device", "Bps", nil)
 		ecr := lignes(`rate(node_disk_written_bytes_total{`+i+`}[5m])`, "device", "Bps", nil)
 		occ := lignes(`100 * rate(node_disk_io_time_seconds_total{`+i+`}[5m])`, "device", "percent", barre(90))
-		d.Blocs = append(d.Blocs, blocDetail{Titre: "Par disque (5 dernières minutes)", Note: "barre : temps où le disque est occupé",
-			Lignes: fusionner(occ, lec, ecr)})
+		d.Blocs = append(d.Blocs, blocDetail{Titre: i18n.T(l, "Par disque (5 dernières minutes)"), Note: i18n.T(l, "barre : temps où le disque est occupé"),
+			Lignes: fusionner(l, occ, lec, ecr)})
 		if len(pleins) > 0 {
-			d.Resume = strconv.Itoa(len(pleins)) + " " + accorder(len(pleins), "point(s) de montage") + " · " + strconv.Itoa(len(occ)) + " " + accorder(len(occ), "disque(s)")
+			d.Resume = strconv.Itoa(len(pleins)) + " " + i18n.Pluriel(l, float64(len(pleins)), i18n.T(l, "point(s) de montage")) + " · " +
+				strconv.Itoa(len(occ)) + " " + i18n.Pluriel(l, float64(len(occ)), i18n.T(l, "disque(s)"))
 		}
 	case "reseau":
 		rx := lignes(`8 * rate(node_network_receive_bytes_total{`+i+`, `+interfacesIgnorees+`}[5m])`, "device", "bps", nil)
 		tx := lignes(`8 * rate(node_network_transmit_bytes_total{`+i+`, `+interfacesIgnorees+`}[5m])`, "device", "bps", nil)
 		err := lignes(`rate(node_network_receive_errs_total{`+i+`, `+interfacesIgnorees+`}[5m]) + rate(node_network_transmit_errs_total{`+i+`, `+interfacesIgnorees+`}[5m])`+
 			` + rate(node_network_receive_drop_total{`+i+`, `+interfacesIgnorees+`}[5m])`, "device", "pps", nil)
-		b := blocDetail{Titre: "Par interface (5 dernières minutes)", Note: "reçu · envoyé"}
+		b := blocDetail{Titre: i18n.T(l, "Par interface (5 dernières minutes)"), Note: i18n.T(l, "reçu · envoyé")}
 		envoye := map[string]string{}
-		for _, l := range tx {
-			envoye[l.Nom] = l.Texte
+		for _, x := range tx {
+			envoye[x.Nom] = x.Texte
 		}
-		for _, l := range rx {
-			b.Lignes = append(b.Lignes, ligneDetail{Nom: l.Nom, Texte: l.Texte + " · " + envoye[l.Nom], Pct: -1})
+		for _, x := range rx {
+			b.Lignes = append(b.Lignes, ligneDetail{Nom: x.Nom, Texte: x.Texte + " · " + envoye[x.Nom], Pct: -1})
 		}
 		sort.Slice(b.Lignes, func(x, y int) bool { return b.Lignes[x].Nom < b.Lignes[y].Nom })
 		d.Blocs = append(d.Blocs, b)
 		var pertes []ligneDetail
-		for _, l := range err {
-			if !strings.HasPrefix(l.Texte, "0 ") {
-				pertes = append(pertes, l)
+		for _, x := range err {
+			if !strings.HasPrefix(x.Texte, "0 ") {
+				pertes = append(pertes, x)
 			}
 		}
 		if len(pertes) > 0 {
-			d.Blocs = append(d.Blocs, blocDetail{Titre: "Erreurs et paquets perdus", Lignes: pertes})
+			d.Blocs = append(d.Blocs, blocDetail{Titre: i18n.T(l, "Erreurs et paquets perdus"), Lignes: pertes})
 		}
-		d.Resume = strconv.Itoa(len(b.Lignes)) + " " + accorder(len(b.Lignes), "interface(s)")
+		d.Resume = strconv.Itoa(len(b.Lignes)) + " " + i18n.Pluriel(l, float64(len(b.Lignes)), i18n.T(l, "interface(s)"))
 	}
 	return d
 }
 
 // fusionner : une ligne par disque (barre d'occupation, lecture · écriture).
-func fusionner(occ, lec, ecr []ligneDetail) []ligneDetail {
-	l, e := map[string]string{}, map[string]string{}
+func fusionner(l i18n.Langue, occ, lec, ecr []ligneDetail) []ligneDetail {
+	lu, e := map[string]string{}, map[string]string{}
 	for _, x := range lec {
-		l[x.Nom] = x.Texte
+		lu[x.Nom] = x.Texte
 	}
 	for _, x := range ecr {
 		e[x.Nom] = x.Texte
@@ -228,34 +237,34 @@ func fusionner(occ, lec, ecr []ligneDetail) []ligneDetail {
 	out := make([]ligneDetail, 0, len(occ))
 	for _, o := range occ {
 		var parts []string
-		if v := l[o.Nom]; v != "" {
-			parts = append(parts, "lu "+v)
+		if v := lu[o.Nom]; v != "" {
+			parts = append(parts, i18n.Tf(l, "lu %s", v))
 		}
 		if v := e[o.Nom]; v != "" {
-			parts = append(parts, "écrit "+v)
+			parts = append(parts, i18n.Tf(l, "écrit %s", v))
 		}
-		o.Texte = strings.Join(append(parts, "occupé "+o.Texte), " · ")
+		o.Texte = strings.Join(append(parts, i18n.Tf(l, "occupé %s", o.Texte)), " · ")
 		out = append(out, o)
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Nom < out[b].Nom })
 	return out
 }
 
-// nomModeCPU : modes du noyau en français.
-func nomModeCPU(m string) string {
+// nomModeCPU : modes du noyau, dans la langue l.
+func nomModeCPU(l i18n.Langue, m string) string {
 	switch m {
 	case "user":
-		return "Programmes (user)"
+		return i18n.T(l, "Programmes (user)")
 	case "system":
-		return "Noyau (system)"
+		return i18n.T(l, "Noyau (system)")
 	case "iowait":
-		return "Attente des disques (iowait)"
+		return i18n.T(l, "Attente des disques (iowait)")
 	case "irq", "softirq":
-		return "Interruptions (" + m + ")"
+		return i18n.Tf(l, "Interruptions (%s)", m)
 	case "steal":
-		return "Pris par l'hyperviseur (steal)"
+		return i18n.T(l, "Pris par l'hyperviseur (steal)")
 	case "nice":
-		return "Programmes de basse priorité (nice)"
+		return i18n.T(l, "Programmes de basse priorité (nice)")
 	}
 	return m
 }

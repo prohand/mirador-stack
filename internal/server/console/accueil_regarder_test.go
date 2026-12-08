@@ -27,7 +27,7 @@ func TestAccueilARegarder(t *testing.T) {
 	for _, attendu := range []string{
 		`<div class="bandeau-accueil erreur">`, "<h2>1 machine ne répond plus</h2>",
 		"<b>1 machine muette</b>", "<b>pve1 : mise à jour en échec</b>", "retour à 0.5.0",
-		"<b>1 machine en attente d&#39;approbation</b>", "<b>Aucun canal de notification</b>",
+		"<b>1 machine en attente d'approbation</b>", "<b>Aucun canal de notification</b>",
 		`<a class="pastille apercu-erreur" href="/machines/nas-backup">`, "<h3>maison",
 		`data-bloc="sondes"`, `data-bloc="certificats"`, "Aucun certificat suivi", `class="pied-accueil`,
 	} {
@@ -83,7 +83,7 @@ func TestBandeauAvertissements(t *testing.T) {
 			{Regle: "DisqueBientotPlein", Gravite: "warning", Machine: "nas", Etat: "active"}}}
 	r := b.c.regarderAccueil(context.Background(), d, nil, b.h.maintenant())
 	if r.Bandeau.Classe != "attention" || r.Bandeau.Titre != "2 avertissements en cours" ||
-		!strings.Contains(r.Bandeau.Texte, "(vps-web)") || !strings.Contains(r.Bandeau.Texte, "(nas)") || r.Bandeau.Lien != "/alertes" {
+		!strings.Contains(r.Bandeau.Texte, "(vps-web)") || !strings.Contains(r.Bandeau.Texte, "(nas)") || r.Bandeau.Lien != "/alerts" {
 		t.Errorf("avertissements : %+v", r.Bandeau)
 	}
 	// Machine rouge (alerte critique prise en charge) : « 1 machine à regarder ».
@@ -123,7 +123,7 @@ func TestCaseCertificatLien(t *testing.T) {
 		{[]string{"__name__", "ssl_cert_not_after_timestamp_seconds", "instance", "jellyfin", "path", "/etc/letsencrypt/live/x/cert.pem"}, constante(fin)},
 	})
 	c := b.c.caseCertificat(context.Background(), b.h.maintenant())
-	if !c.Connu || c.Machine != "jellyfin" || c.Lien != "/tableaux/certificats-tls?instance=jellyfin" || c.Classe != "attention" {
+	if !c.Connu || c.Machine != "jellyfin" || c.Lien != "/dashboards/certificats-tls?instance=jellyfin" || c.Classe != "attention" {
 		t.Errorf("certificat : %+v", c)
 	}
 }

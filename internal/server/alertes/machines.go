@@ -46,6 +46,19 @@ func (m *Moteur) chargerMachines(ctx context.Context) bool {
 	if m.machines != nil && maps.Equal(m.machines, noms) {
 		return false
 	}
+	// Noms sortis du parc (supprimés, anciens noms) : notés ; un nom qui
+	// revient (machine recréée) n'est plus « parti ».
+	for nom := range m.machines {
+		if !noms[nom] {
+			if m.partis == nil {
+				m.partis = map[string]bool{}
+			}
+			m.partis[nom] = true
+		}
+	}
+	for nom := range noms {
+		delete(m.partis, nom)
+	}
 	m.machines = noms
 	return true
 }
@@ -65,6 +78,26 @@ func (m *Moteur) machineRetiree(etq labels.Labels) bool {
 // ne reviendront pas : l'alerte se ferme sans « garder » ni attente.
 func (m *Moteur) retiree(etq labels.Labels) bool {
 	return m.sondeRetiree(etq) || m.machineRetiree(etq)
+}
+
+// MachinesDuParc : copie de la liste des noms du parc (plus le serveur),
+// pour l'interface (SPEC § 160). nil : liste pas encore lue.
+func (m *Moteur) MachinesDuParc() map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.machines == nil {
+		return nil
+	}
+	return maps.Clone(m.machines)
+}
+
+// MachinesParties : noms sortis du parc depuis le démarrage du serveur
+// (copie). Sert à l'interface pour cacher tout de suite une machine
+// supprimée (SPEC § 160).
+func (m *Moteur) MachinesParties() map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.partis)
 }
 
 // MachinesChangees : à appeler après la suppression ou le renommage d'une

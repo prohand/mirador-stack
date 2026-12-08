@@ -2479,10 +2479,58 @@ sommaire de la page).
 - **0.6.46** (07/12) : SPEC § 154, § 155.
 - **0.6.47** (08/12) : SPEC § 156 (alertes d'une machine supprimée ou
   renommée fermées tout de suite).
+- **0.6.48** (08/12) : SPEC § 157 (Explorer : échelle auto ; temps
+  de calcul jugé sur 1 h). Mesure
+  du VPS du 08/12 : CPU ~4 % d'un cœur en régime (objectif < 5 % tenu),
+  pointes de 15 min à 5-6 % ; ramasse-miettes ~1 % ; mémoire propre
+  ~205 Mio sous `GOMEMLIMIT=230MiB`. Aucun réglage changé.
+  Et SPEC § 158 étape 1 (Adresses IP, pour remplacer phpIPAM ;
+  désactivé par défaut). Coût mesuré (banc de 500 machines, 2 200
+  adresses) : relevé de 112 ms toutes les 5 min (0,04 % d'un cœur),
+  rien de gardé en mémoire entre deux relevés, page principale 7,6 ms,
+  page d'un /24 0,3 ms ; agent : écart dans le bruit (0,94 / 0,96 ms
+  toutes les 5 min) ; aucune série de métriques en plus.
+  Et SPEC § 159 (interface en anglais et en français, liens en
+  anglais). Coût : rien de plus en français (+0,3 Mio) ; +8,6 Mio une
+  fois si un compte passe en anglais ; binaire +0,9 Mo.
+  Et SPEC § 160 (machine supprimée hors des tableaux), § 161
+  (comparaison vmalert supprimée : une boucle de 5 min et un appel HTTP
+  en moins), § 162 (case « filtré par le proxy », heartbeat sur la page
+  Santé). Coût : rien de mesurable (un filtre de lecture, une lecture de
+  réglage à l'affichage de la page Santé).
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
+- SPEC § 160 : une machine supprimée n'apparaît plus dans le tableau
+  « Serveurs Linux » (filtre Machine, comptes, courbes) ni dans
+  l'Explorer, sans attendre 24 h.
+- SPEC § 161 : **comparaison vmalert supprimée** (onglet, réglage,
+  commandes `vmalert-reglages` et `comparer-vmalert`). Rien à faire :
+  la table et le réglage partent à la mise à jour (migration 0046).
+- SPEC § 162 : Réglages › Sécurité › Accès, cocher « Adresses déjà
+  filtrées par le proxy » (Pangolin) : la ligne du bilan passe au vert.
+  Page Santé : « le heartbeat vers HetrixTools n'est pas une sonde » et,
+  ligne Notifications, « heartbeat vers HetrixTools ».
+- SPEC § 159 : **interface en anglais**. Le proxy est **Pangolin** (plus
+  nginx, dit le 08/12). Avant la mise à jour, dans les règles de la
+  ressource mirador, remplacer les chemins français s'il y en a :
+  `/statut/*` → `/status/*`, `/statut.css` → `/status.css`,
+  `/statique/*` → `/static/*`, `/connexion*` → `/login*`,
+  `/mises-a-jour/*` → `/updates/*`, `/blocage/*` → `/blocklist/*`.
+  Agents, collecteurs et `mirador-maj-serveur` : rien à faire
+  (`/api/agent/v1/`, `/sante`, `/ping/` inchangés). Les anciens liens
+  (Telegram, favoris, page de statut publique) ne marchent plus.
+  À essayer : Mon compte › Langue › English ; Réglages › Interface ›
+  Langue des messages (Telegram, résumé, page de statut).
+- SPEC § 158 étape 1 : **Adresses IP** (remplace phpIPAM). Après la mise
+  à jour : Réglages › IPAM › « Activer », attendre 5 min, ouvrir
+  « IPAM » (menu). Vérifier les sous-réseaux trouvés, leurs noms,
+  les premières libres ; essayer une note. Étape 2 (voisins ARP, clients
+  UniFi, Proxmox, scan ping en option) après validation.
+- SPEC § 157 : Explorer, une courbe en % a une échelle automatique
+  (plus de 0 à 100 % fixe) ; carte « Temps de calcul » jugée sur 1 h (une
+  pointe de 15 min ne la passe plus en « à regarder »).
 - SPEC § 154 : « (IPv4) » / « (IPv6) » après la dernière adresse vue
   (fiche machine).
 - SPEC § 156 : machine supprimée ou renommée : ses alertes (ex. AgentMuet

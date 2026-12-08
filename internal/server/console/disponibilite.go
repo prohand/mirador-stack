@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 )
@@ -55,6 +56,8 @@ type donneesDispo struct {
 	ReglesPanne string
 	FiltreSur   filtreSur
 	Element     string // clé (m:, s:) : un seul élément (fiches, § 68)
+	// ObjectifDefaut : objectif par défaut écrit dans la langue (« 99,5 »).
+	ObjectifDefaut string
 }
 
 // intervalle : [debut, fin) en secondes Unix.
@@ -124,6 +127,14 @@ func dureeArret(s int64) string {
 		return fmt.Sprintf("%d h %02d", int(d.Hours()), int(d.Minutes())%60)
 	}
 	return fmt.Sprintf("%d j %d h", int(d.Hours())/24, int(d.Hours())%24)
+}
+
+// dureeArretL : dureeArret dans une langue (« 2 j 3 h » → « 2 d 3 h »).
+func dureeArretL(l i18n.Langue, s int64) string {
+	if l == i18n.EN && s > 0 && s < 60 {
+		return i18n.T(l, "moins d'1 min")
+	}
+	return i18n.Valeur(l, dureeArret(s))
 }
 
 // pct : « 99,86 », « 99,5 », « 100 » (zéros inutiles retirés après la virgule).
@@ -209,7 +220,7 @@ func (c *Console) maintenancesMachines(ctx context.Context, debut, fin time.Time
 
 func (c *Console) pageDisponibilite(q *req) {
 	ctx := q.r.Context()
-	d := donneesDispo{Periode: q.r.URL.Query().Get("periode")}
+	d := donneesDispo{Periode: q.r.URL.Query().Get("periode"), ObjectifDefaut: q.V(pct(ObjectifDefaut))}
 	loc := fuseau.Load()
 	fin := q.t
 	var debut time.Time
@@ -257,7 +268,7 @@ func (c *Console) pageDisponibilite(q *req) {
 	}
 	if ss, err := flotte.LireSondes(ctx, c.db); err == nil {
 		for _, s := range ss {
-			els = append(els, element{"s:" + s.Nom, s.Nom, "sonde " + s.Type, "/sondes", time.Time{}})
+			els = append(els, element{"s:" + s.Nom, s.Nom, "sonde " + s.Type, "/probes", time.Time{}})
 		}
 	}
 	if d.Element = q.r.URL.Query().Get("element"); d.Element != "" {
@@ -265,7 +276,7 @@ func (c *Console) pageDisponibilite(q *req) {
 		for _, e := range els {
 			if e.cle == d.Element {
 				garde = append(garde, e)
-				d.FiltreSur = filtreSur{e.sorte + " « " + e.nom + " »", "/disponibilite?periode=" + d.Periode}
+				d.FiltreSur = filtreSur{q.T(e.sorte) + " " + q.Tf("« %s »", e.nom), "/uptime?periode=" + d.Periode}
 			}
 		}
 		els = garde
@@ -287,13 +298,13 @@ func (c *Console) pageDisponibilite(q *req) {
 		}
 		atteint := 100 * (1 - float64(arret)/float64(total))
 		permis := int64((1 - obj/100) * float64(total))
-		l := ligneDispo{Cle: e.cle, Nom: e.nom, Sorte: e.sorte, Lien: e.lien, Objectif: pct(obj), Atteint: pct(atteint),
-			Sous: atteint < obj, Arret: dureeArret(arret), Permis: dureeArret(permis), atteint: atteint}
+		l := ligneDispo{Cle: e.cle, Nom: e.nom, Sorte: e.sorte, Lien: e.lien, Objectif: q.V(pct(obj)), Atteint: q.V(pct(atteint)),
+			Sous: atteint < obj, Arret: dureeArretL(q.l, arret), Permis: dureeArretL(q.l, permis), atteint: atteint}
 		switch {
 		case permis <= 0 && arret > 0:
-			l.Marge, l.ClasseMarge, l.Depasse = 100, "k", "Dépassé de "+dureeArret(arret)
+			l.Marge, l.ClasseMarge, l.Depasse = 100, "k", q.Tf("Dépassé de %s", dureeArretL(q.l, arret))
 		case arret > permis:
-			l.Marge, l.ClasseMarge, l.Depasse = 100, "k", "Dépassé de "+dureeArret(arret-permis)
+			l.Marge, l.ClasseMarge, l.Depasse = 100, "k", q.Tf("Dépassé de %s", dureeArretL(q.l, arret-permis))
 		default:
 			if permis > 0 {
 				l.Marge = int(100 * float64(permis-arret) / float64(permis))
@@ -312,17 +323,17 @@ func (c *Console) pageDisponibilite(q *req) {
 			titre := j.Format("02/01")
 			switch {
 			case jf.Before(suiviDebut) || jf.Equal(suiviDebut):
-				l.Jours = append(l.Jours, jourDispo{"n", titre + " : pas encore suivi"})
+				l.Jours = append(l.Jours, jourDispo{"n", q.Tf("%s : pas encore suivi", titre)})
 				continue
 			}
 			a := dureeDans(iv, max(j.Unix(), suiviDebut.Unix()), jf.Unix())
 			switch {
 			case a == 0:
-				l.Jours = append(l.Jours, jourDispo{"", titre + " : aucun arrêt"})
+				l.Jours = append(l.Jours, jourDispo{"", q.Tf("%s : aucun arrêt", titre)})
 			case a < 3600:
-				l.Jours = append(l.Jours, jourDispo{"a", titre + " : arrêt " + dureeArret(a)})
+				l.Jours = append(l.Jours, jourDispo{"a", q.Tf("%s : arrêt %s", titre, dureeArretL(q.l, a))})
 			default:
-				l.Jours = append(l.Jours, jourDispo{"k", titre + " : arrêt " + dureeArret(a)})
+				l.Jours = append(l.Jours, jourDispo{"k", q.Tf("%s : arrêt %s", titre, dureeArretL(q.l, a))})
 			}
 		}
 		d.Lignes = append(d.Lignes, l)
@@ -339,18 +350,18 @@ func (c *Console) pageDisponibilite(q *req) {
 func (c *Console) postDisponibilite(q *req) {
 	ctx := q.r.Context()
 	if err := c.verifierCode(q); err != nil {
-		c.retour(q, "/disponibilite", err, "")
+		c.retour(q, "/uptime", err, "")
 		return
 	}
 	objectifs := c.lireObjectifs(ctx)
 	cle, v := strings.TrimSpace(q.r.PostFormValue("cle")), strings.TrimSpace(strings.ReplaceAll(q.r.PostFormValue("objectif"), ",", "."))
 	f, err := strconv.ParseFloat(v, 64)
 	if cle == "" || len(cle) > 200 || (!strings.HasPrefix(cle, "m:") && !strings.HasPrefix(cle, "s:")) {
-		c.retour(q, "/disponibilite", errors.New("élément inconnu"), "")
+		c.retour(q, "/uptime", errors.New("élément inconnu"), "")
 		return
 	}
 	if err != nil || f < 50 || f > 100 {
-		c.retour(q, "/disponibilite", errors.New("objectif : un pourcentage entre 50 et 100 (ex. 99,5)"), "")
+		c.retour(q, "/uptime", errors.New("objectif : un pourcentage entre 50 et 100 (ex. 99,5)"), "")
 		return
 	}
 	objectifs[cle] = f
@@ -368,5 +379,5 @@ func (c *Console) postDisponibilite(q *req) {
 			err = tx.Commit()
 		}
 	}
-	c.retour(q, "/disponibilite", err, "objectif enregistré")
+	c.retour(q, "/uptime", err, "objectif enregistré")
 }

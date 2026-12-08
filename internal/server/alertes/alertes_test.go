@@ -6,9 +6,6 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -449,57 +446,6 @@ func TestDefautsPosesUneFois(t *testing.T) {
 	}
 }
 
-func TestComparaisonVmalert(t *testing.T) {
-	ctx := context.Background()
-	db := baseTest(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/alerts" {
-			http.NotFound(w, r)
-			return
-		}
-		_, _ = io.WriteString(w, `{"status":"success","data":{"alerts":[
-			{"name":"CpuEleve","state":"firing","labels":{"instance":"srv-test"}},
-			{"name":"DisqueFaible","state":"firing","labels":{"instance":"srv-test","mountpoint":"/"}},
-			{"name":"MemoireFaible","state":"pending","labels":{"instance":"srv-test"}},
-			{"name":"Watchdog","state":"firing","labels":{}},
-			{"name":"CpuEleve","state":"firing","labels":{"instance":"autre-vm"}}]}}`)
-	}))
-	defer srv.Close()
-	vm, err := LireVmalert(ctx, srv.URL)
-	if err != nil || len(vm) != 5 {
-		t.Fatalf("lecture : %v %d", err, len(vm))
-	}
-	mk := func(regle string) Alerte {
-		return Alerte{Regle: regle, Etat: Active, Etiquettes: labels.FromStrings("instance", "srv-test-mirador")}
-	}
-	r := ReglagesVmalertDefaut()
-	ecarts := Comparer(r, vm, []Alerte{mk("CpuEleve"), mk("OomKiller")}, map[string]bool{"srv-test-mirador": true})
-	types := map[string]string{}
-	for _, e := range ecarts {
-		types[e.Regle] = e.Type
-	}
-	if len(ecarts) != 3 || types["CpuEleve"] != "commune" || types["DisqueFaible"] != "manquante" || types["OomKiller"] != "en_trop" {
-		t.Fatalf("écarts : %+v", ecarts)
-	}
-	t0 := time.Now()
-	if err := NoterEcarts(ctx, db, ecarts, t0); err != nil {
-		t.Fatal(err)
-	}
-	if err := NoterEcarts(ctx, db, ecarts, t0.Add(5*time.Minute)); err != nil { // même écart : pas de doublon
-		t.Fatal(err)
-	}
-	if err := NoterEcarts(ctx, db, nil, t0.Add(10*time.Minute)); err != nil { // fini
-		t.Fatal(err)
-	}
-	eps, err := ListerEpisodes(ctx, db, t0.Add(-time.Hour))
-	if err != nil || len(eps) != 2 || eps[0].Fin.Sub(eps[0].Debut) != 10*time.Minute {
-		t.Fatalf("épisodes : %+v %v", eps, err)
-	}
-	if err := (&ReglagesVmalert{Actif: true}).Valider(); err == nil {
-		t.Error("actif sans url accepté")
-	}
-}
-
 // Fichier de vmalert-logs (LogsQL, « type: vlogs ») : pas d'erreur, chaque
 // règle est classée « impossible » avec la raison.
 func TestImportVlogs(t *testing.T) {
@@ -545,23 +491,6 @@ func TestExprRemplacee(t *testing.T) {
 	r = Regle{Nom: "Autre", Expr: "y", Origine: "vmalert:system.yml"}
 	if e := m.exprEvaluee(&r); e != "y" {
 		t.Errorf("non remplacée : %s", e)
-	}
-}
-
-// Audit du 16/11 (SPEC § 34) : l'adresse de vmalert n'accepte ni paramètres
-// ni fragment (le chemin appelé par le serveur ne peut pas être détourné).
-func TestVmalertAdresseSansParametres(t *testing.T) {
-	for _, u := range []string{"http://127.0.0.1:9/x?y=", "http://vmalert:8880/#", "http://vmalert:8880?", "http://u:p@vmalert:8880"} {
-		r := ReglagesVmalert{URL: u}
-		if r.Valider() == nil {
-			t.Errorf("%q acceptée", u)
-		}
-	}
-	for _, u := range []string{"http://172.30.0.12:8880", "https://vmalert.exemple.fr/prefixe"} {
-		r := ReglagesVmalert{URL: u}
-		if err := r.Valider(); err != nil {
-			t.Errorf("%q refusée : %v", u, err)
-		}
 	}
 }
 

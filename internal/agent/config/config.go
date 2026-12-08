@@ -124,6 +124,10 @@ type Agent struct {
 	// Docker : adresse du proxy de socket en lecture seule, vide = désactivé.
 	// Forme : http://127.0.0.1:2375 ou unix:///chemin/absolu.
 	Docker string `json:"docker"`
+	// Ipam : adresses IP (SPEC § 158) : préfixe et MAC de chaque adresse
+	// des interfaces en plus. Posé par le serveur quand l'IPAM est activé
+	// dans l'interface (défaut non : rien de plus n'est envoyé).
+	Ipam bool `json:"ipam"`
 
 	// Surveillance choisie dans l'interface (SPEC.md § 19) : ce que la machine
 	// envoie ou non. Les trois derniers sont nouveaux et éteints par défaut :

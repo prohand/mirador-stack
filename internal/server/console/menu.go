@@ -5,6 +5,7 @@ package console
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -28,7 +29,8 @@ type entreeMenu struct {
 	// trop long pour y tenir sur une ligne (retour du 20/11).
 	Court string
 	// Option : entrée montrée seulement si l'option est activée dans les
-	// réglages (« explorer » : Réglages › Interface, SPEC § 149).
+	// réglages (« explorer » : Réglages › Interface, SPEC § 149 ; « ipam » :
+	// Réglages › IPAM, SPEC § 158).
 	Option string
 }
 
@@ -38,26 +40,29 @@ var groupesMenu = []string{"Supervision", "Configuration"}
 var entreesMenu = []entreeMenu{
 	{Cle: "accueil", Href: "/", Icone: "ensemble", Libelle: "Vue d'ensemble", Court: "Accueil"},
 	{Cle: "machines", Href: "/machines", Icone: "machines", Libelle: "Machines"},
-	{Cle: "conteneurs", Href: "/conteneurs", Icone: "conteneur", Libelle: "Conteneurs"},
-	{Cle: "taches", Href: "/taches", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches"},
+	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs"},
+	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches"},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications"},
-	{Cle: "elements", Href: "/elements", Icone: "base", Libelle: "Éléments"},
-	{Cle: "sondes", Href: "/sondes", Icone: "globe", Libelle: "Sondes"},
-	{Cle: "alertes", Href: "/alertes", Icone: "alertes", Libelle: "Alertes"},
+	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
+	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
+	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
-	{Cle: "tableaux", Href: "/tableaux", Icone: "tableaux", Libelle: "Tableaux"},
+	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},
 	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
-	{Cle: "bande-passante", Href: "/bande-passante", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
+	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits"},
+	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
+	// passante, seulement si activé.
+	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
-	{Cle: "sante", Href: "/sante-mirador", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
-	{Cle: "regles", Href: "/regles", Icone: "regles", Libelle: "Règles", Groupe: 1},
-	{Cle: "reglages", Href: "/reglages", Icone: "reglages", Libelle: "Réglages", Groupe: 1, Fixe: true},
-	{Cle: "utilisateurs", Href: "/utilisateurs", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 1, Admin: true},
-	{Cle: "securite", Href: "/securite", Icone: "securite", Libelle: "Sécurité", Groupe: 1, Admin: true, Fixe: true},
+	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
+	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 1},
+	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 1, Fixe: true},
+	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 1, Admin: true},
+	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 1, Admin: true, Fixe: true},
 	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Audit", Groupe: 1},
 }
 
@@ -143,7 +148,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		p.MenuElements = append(p.MenuElements, elementMenu{Titre: titre, Classe: fmtOrdre(g*30, g*30)})
 		var dansGroupe []entreeMenu
 		for _, e := range entreesMenu {
-			if e.Groupe == g && (!e.Admin || p.Admin) && (e.Option != "explorer" || p.Explorer) {
+			if e.Groupe == g && (!e.Admin || p.Admin) && p.optionActive(e.Option) {
 				dansGroupe = append(dansGroupe, e)
 			}
 		}
@@ -167,7 +172,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		bas = basDefaut
 	}
 	for _, c := range bas {
-		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) && (e.Option != "explorer" || p.Explorer) {
+		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) && p.optionActive(e.Option) {
 			p.MenuBas = append(p.MenuBas, p.lienDe(e))
 		}
 	}
@@ -241,7 +246,7 @@ func verifierMenu(d demandeMenu) (prefMode, error) {
 			return m, errors.New("entrée de menu inconnue")
 		}
 		if e.Fixe {
-			return m, errors.New(e.Libelle + " ne peut pas être masqué")
+			return m, fmt.Errorf("%s ne peut pas être masqué", e.Libelle)
 		}
 		m.Caches = append(m.Caches, c)
 	}
@@ -265,7 +270,7 @@ func verifierMenu(d demandeMenu) (prefMode, error) {
 func (c *Console) postMenu(q *req) {
 	var d demandeMenu
 	if err := json.NewDecoder(io.LimitReader(q.r.Body, 8192)).Decode(&d); err != nil || (d.Mode != "ordi" && d.Mode != "tel") {
-		http.Error(q.w, "demande illisible", http.StatusBadRequest)
+		http.Error(q.w, q.T("demande illisible"), http.StatusBadRequest)
 		return
 	}
 	pref := lirePrefMenu(q.u.Menu)
@@ -273,7 +278,7 @@ func (c *Console) postMenu(q *req) {
 	if !d.Defaut {
 		var err error
 		if m, err = verifierMenu(d); err != nil {
-			http.Error(q.w, err.Error(), http.StatusBadRequest)
+			http.Error(q.w, q.T(err.Error()), http.StatusBadRequest)
 			return
 		}
 	}
@@ -288,7 +293,7 @@ func (c *Console) postMenu(q *req) {
 		texte = ""
 	}
 	if err := auth.DefinirMenu(q.r.Context(), c.db, q.u.ID, texte); err != nil {
-		http.Error(q.w, err.Error(), http.StatusBadRequest)
+		http.Error(q.w, q.T(err.Error()), http.StatusBadRequest)
 		return
 	}
 	c.oublierComptes()
@@ -296,3 +301,14 @@ func (c *Console) postMenu(q *req) {
 }
 
 func (m prefMode) vide() bool { return len(m.Ordre) == 0 && len(m.Caches) == 0 && len(m.Bas) == 0 }
+
+// optionActive : entrée sans option, ou option activée dans les réglages.
+func (p *Page) optionActive(option string) bool {
+	switch option {
+	case "explorer":
+		return p.Explorer
+	case "ipam":
+		return p.Ipam
+	}
+	return option == ""
+}

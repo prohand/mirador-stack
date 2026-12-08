@@ -506,7 +506,7 @@ func (c *Console) precalculerHeureBPVerrou(ctx context.Context, t time.Time) (fa
 		return false, 0, ctx.Err()
 	}
 	if len(erreurs) > 0 {
-		return false, 0, fmt.Errorf("%s", erreurs[0])
+		return false, 0, fmt.Errorf("%s", erreurs[0]) // i18n:non
 	}
 	hb.enregistrer(h, vol)
 	duree = time.Since(debut)

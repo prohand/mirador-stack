@@ -60,7 +60,6 @@ func (s *Serveur) ouvrirAdmin() error {
 	m.HandleFunc("GET /alertes", s.adminAlertes)
 	m.HandleFunc("GET /regles", s.adminRegles)
 	m.HandleFunc("GET /notif", s.adminNotif)
-	m.HandleFunc("GET /vmalert", s.adminVmalert)
 	s.admin = &http.Server{Handler: m, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: time.Minute}
 	go func() { _ = s.admin.Serve(l) }()
 	return nil

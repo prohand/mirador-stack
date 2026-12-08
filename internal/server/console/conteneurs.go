@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/servicesmetier"
@@ -58,61 +59,74 @@ type ligneConteneur struct {
 	ImageChangee   string // « image changée il y a 2 j (v3.0 → v3.1) »
 	Application    string
 	ProblemeDepuis string // « il y a 3 h » (alerte en cours)
+	DepuisTexte    string // « il y a 3 j » (démarré), dans la langue de la page
 	rang           int
 }
 
 // Lien : fiche du conteneur.
 func (l ligneConteneur) Lien() string {
-	return "/conteneurs/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom)
+	return "/containers/" + url.PathEscape(l.Machine) + "/" + url.PathEscape(l.Nom)
 }
 
 // ArreteATort : arrêté alors que Docker devrait le relancer seul.
 func (l ligneConteneur) ArreteATort() bool { return !l.EnMarche && l.ClasseEtat == "erreur" }
 
 // Raison : pourquoi le conteneur est à regarder, en une phrase.
-func (l ligneConteneur) Raison() string {
+func (l ligneConteneur) Raison() string { return l.RaisonL(string(i18n.FR)) }
+
+// RaisonL : Raison dans une langue (« fr » ou « en », fonction langue des
+// gabarits : {{$l.RaisonL langue}}).
+func (l ligneConteneur) RaisonL(langue string) string {
+	lg := i18n.Lire(langue)
 	var morceaux []string
 	if l.ArreteATort() {
-		r := "arrêté alors qu'il doit redémarrer (politique « " + l.Politique + " »)"
+		r := i18n.Tf(lg, "arrêté alors qu'il doit redémarrer (politique « %s »)", l.Politique)
 		if l.CodeSortie != "" {
-			r += ", " + texteCodeSortie(l.CodeSortie)
+			r += ", " + texteCodeSortieL(lg, l.CodeSortie)
 		}
 		morceaux = append(morceaux, r)
 	}
 	if l.ClasseSante == "erreur" {
-		r := "non sain, test de santé en échec"
+		r := i18n.T(lg, "non sain, test de santé en échec")
 		if l.SortieSante != "" {
-			r += " : « " + l.SortieSante + " »"
+			r = i18n.Tf(lg, "non sain, test de santé en échec : « %s »", l.SortieSante)
 		}
 		morceaux = append(morceaux, r)
 	}
 	if l.OOM {
-		morceaux = append(morceaux, "tué faute de mémoire (OOM)")
+		morceaux = append(morceaux, i18n.T(lg, "tué faute de mémoire (OOM)"))
 	}
 	return strings.Join(morceaux, " ; ")
 }
 
 // texteCodeSortie : « code de sortie 137 (tué : mémoire ou arrêt forcé) ».
-func texteCodeSortie(code string) string {
+func texteCodeSortie(code string) string { return texteCodeSortieL(i18n.FR, code) }
+
+// texteCodeSortieL : texteCodeSortie dans une langue.
+func texteCodeSortieL(l i18n.Langue, code string) string {
 	switch code {
 	case "137":
-		return "code de sortie 137 (tué : mémoire ou arrêt forcé)"
+		return i18n.T(l, "code de sortie 137 (tué : mémoire ou arrêt forcé)")
 	case "143":
-		return "code de sortie 143 (arrêté proprement)"
+		return i18n.T(l, "code de sortie 143 (arrêté proprement)")
 	}
-	return "code de sortie " + code
+	return i18n.Tf(l, "code de sortie %s", code)
 }
 
 // LigneErreur : petite ligne rouge sous le nom (code de sortie, sortie du
 // test de santé, mémoire) ; "" s'il n'y a rien à dire.
-func (l ligneConteneur) LigneErreur() string {
+func (l ligneConteneur) LigneErreur() string { return l.LigneErreurL(string(i18n.FR)) }
+
+// LigneErreurL : LigneErreur dans une langue (« fr » ou « en »).
+func (l ligneConteneur) LigneErreurL(langue string) string {
+	lg := i18n.Lire(langue)
 	switch {
 	case l.CodeSortie != "" && l.CodeSortie != "0":
-		return texteCodeSortie(l.CodeSortie)
+		return texteCodeSortieL(lg, l.CodeSortie)
 	case l.ClasseSante == "erreur" && l.SortieSante != "":
 		return l.SortieSante
 	case l.OOM:
-		return "tué faute de mémoire (OOM)"
+		return i18n.T(lg, "tué faute de mémoire (OOM)")
 	}
 	return ""
 }
@@ -406,7 +420,7 @@ func (c *Console) etincellesConteneurs(ctx context.Context, t time.Time) map[str
 
 // imagesChangees : dernière image changée (7 jours) par conteneur, d'après
 // les changements notés par le serveur (« nom recréé : image A → B »).
-func (c *Console) imagesChangees(ctx context.Context, machines []string, t time.Time) map[string]string {
+func (c *Console) imagesChangees(ctx context.Context, l i18n.Langue, machines []string, t time.Time) map[string]string {
 	out := map[string]string{}
 	vues := map[string]bool{}
 	for _, m := range machines {
@@ -424,7 +438,7 @@ func (c *Console) imagesChangees(ctx context.Context, machines []string, t time.
 		if !ok || out[x.Machine+"\x00"+nom] != "" {
 			continue
 		}
-		out[x.Machine+"\x00"+nom] = "image changée il y a " + dureeLisible(t.Sub(x.Le)) + " (" + images + ")"
+		out[x.Machine+"\x00"+nom] = i18n.Tf(l, "image changée il y a %s (%s)", i18n.Valeur(l, dureeLisible(t.Sub(x.Le))), images)
 	}
 	return out
 }
@@ -466,7 +480,10 @@ func (c *Console) problemesDepuis() map[string]time.Time {
 
 // completerConteneurs : ce que seule la page (et la fiche) montre : petite
 // courbe, image changée, application, depuis quand le problème dure.
-func (c *Console) completerConteneurs(ctx context.Context, ls []ligneConteneur, t time.Time) {
+// Les valeurs mises en forme (processeur, mémoire, durées) sont écrites
+// dans la langue de la page (SPEC § 159) ; État et Santé restent en
+// français (comparés par le code, traduits par le gabarit).
+func (c *Console) completerConteneurs(ctx context.Context, lg i18n.Langue, ls []ligneConteneur, t time.Time) {
 	etinc := c.etincellesConteneurs(ctx, t)
 	vues := map[string]bool{}
 	var machines []string
@@ -476,7 +493,7 @@ func (c *Console) completerConteneurs(ctx context.Context, ls []ligneConteneur, 
 			machines = append(machines, l.Machine)
 		}
 	}
-	images := c.imagesChangees(ctx, machines, t)
+	images := c.imagesChangees(ctx, lg, machines, t)
 	apps := c.appsConteneurs(ctx)
 	depuisPb := c.problemesDepuis()
 	for i := range ls {
@@ -488,8 +505,12 @@ func (c *Console) completerConteneurs(ctx context.Context, ls []ligneConteneur, 
 		l.ImageChangee = images[cle]
 		l.Application = apps[l.Machine+"/"+l.Nom]
 		if d, ok := depuisPb[cle]; ok && l.Probleme {
-			l.ProblemeDepuis = "il y a " + dureeLisible(t.Sub(d))
+			l.ProblemeDepuis = i18n.Valeur(lg, "il y a "+dureeLisible(t.Sub(d)))
 		}
+		if l.Depuis != "" {
+			l.DepuisTexte = i18n.Valeur(lg, "il y a "+l.Depuis)
+		}
+		l.CPU, l.Memoire, l.Limite = i18n.Valeur(lg, l.CPU), i18n.Valeur(lg, l.Memoire), i18n.Valeur(lg, l.Limite)
 	}
 }
 
@@ -575,8 +596,8 @@ func listeNoms(noms []string) string {
 	return strings.Join(noms, ", ")
 }
 
-// casesConteneurs : les 5 cases du haut de page.
-func casesConteneurs(ls []ligneConteneur, nbMachines, nbProjets int) []caseConteneurs {
+// casesConteneurs : les 5 cases du haut de page, dans la langue lg.
+func casesConteneurs(lg i18n.Langue, ls []ligneConteneur, nbMachines, nbProjets int) []caseConteneurs {
 	var marche int
 	var nonSains, arretes, redem, oom []string
 	for _, l := range ls {
@@ -600,13 +621,13 @@ func casesConteneurs(ls []ligneConteneur, nbMachines, nbProjets int) []caseConte
 			oom = append(oom, l.Nom)
 		}
 	}
-	sous := strconv.Itoa(nbMachines) + " " + accorder(nbMachines, "machine(s)")
+	sur := accorderTexteL(lg, i18n.Tf(lg, "sur %d machine(s)", nbMachines))
 	if nbProjets > 0 {
-		sous += " · " + strconv.Itoa(nbProjets) + " " + accorder(nbProjets, "projet(s)")
+		sur += " · " + accorderTexteL(lg, i18n.Tf(lg, "%d projet(s)", nbProjets))
 	}
 	ou := func(noms []string, sinon string) string {
 		if len(noms) == 0 {
-			return sinon
+			return i18n.T(lg, sinon)
 		}
 		return listeNoms(noms)
 	}
@@ -617,11 +638,11 @@ func casesConteneurs(ls []ligneConteneur, nbMachines, nbProjets int) []caseConte
 		return ""
 	}
 	return []caseConteneurs{
-		{Titre: "En marche", Valeur: strconv.Itoa(marche), Sur: strconv.Itoa(len(ls)), Texte: "sur " + sous, Lien: "/conteneurs"},
-		{Titre: "Non sains", Valeur: strconv.Itoa(len(nonSains)), Texte: ou(nonSains, "aucun"), Classe: classe(len(nonSains), "erreur"), Lien: "/conteneurs?etat=problemes"},
-		{Titre: "Arrêtés à tort", Valeur: strconv.Itoa(len(arretes)), Texte: ou(arretes, "aucun"), Classe: classe(len(arretes), "attention"), Lien: "/conteneurs?etat=arretes"},
-		{Titre: "Redémarrés 24 h", Valeur: strconv.Itoa(len(redem)), Texte: ou(redem, "aucun"), Lien: "/conteneurs"},
-		{Titre: "Mémoire pleine (OOM)", Valeur: strconv.Itoa(len(oom)), Texte: ou(oom, "aucun"), Classe: classe(len(oom), "erreur"), Lien: "/conteneurs?etat=problemes"},
+		{Titre: i18n.T(lg, "En marche"), Valeur: strconv.Itoa(marche), Sur: strconv.Itoa(len(ls)), Texte: sur, Lien: "/containers"},
+		{Titre: i18n.T(lg, "Non sains"), Valeur: strconv.Itoa(len(nonSains)), Texte: ou(nonSains, "aucun"), Classe: classe(len(nonSains), "erreur"), Lien: "/containers?etat=problemes"},
+		{Titre: i18n.T(lg, "Arrêtés à tort"), Valeur: strconv.Itoa(len(arretes)), Texte: ou(arretes, "aucun"), Classe: classe(len(arretes), "attention"), Lien: "/containers?etat=arretes"},
+		{Titre: i18n.T(lg, "Redémarrés 24 h"), Valeur: strconv.Itoa(len(redem)), Texte: ou(redem, "aucun"), Lien: "/containers"},
+		{Titre: i18n.T(lg, "Mémoire pleine (OOM)"), Valeur: strconv.Itoa(len(oom)), Texte: ou(oom, "aucun"), Classe: classe(len(oom), "erreur"), Lien: "/containers?etat=problemes"},
 	}
 }
 
@@ -663,7 +684,7 @@ func (c *Console) pageConteneurs(q *req) {
 		d.Machines = append(d.Machines, m)
 	}
 	sort.Strings(d.Machines)
-	c.completerConteneurs(ctx, d.Lignes, q.t)
+	c.completerConteneurs(ctx, q.l, d.Lignes, q.t)
 	projets := map[string]bool{}
 	machinesVues := map[string]bool{}
 	for _, l := range d.Lignes {
@@ -684,7 +705,7 @@ func (c *Console) pageConteneurs(q *req) {
 	}
 	d.NbTous, d.NbMachines, d.NbProjets = len(d.Lignes), len(machinesVues), len(projets)
 	d.Groupes = regrouperConteneurs(d.Lignes, d.Admin)
-	d.Cases = casesConteneurs(d.Lignes, d.NbMachines, d.NbProjets)
+	d.Cases = casesConteneurs(q.l, d.Lignes, d.NbMachines, d.NbProjets)
 	d.SansDonnees = len(toutes) == 0
 	c.rendre(q, "conteneurs", "Conteneurs", "conteneurs", d)
 }

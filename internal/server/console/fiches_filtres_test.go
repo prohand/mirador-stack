@@ -38,18 +38,18 @@ func TestFichesLiensFiltres(t *testing.T) {
 			a.regle, a.etq, m.Add(-60*60*1e9).UnixMilli(), m.Add(-60*60*1e9).UnixMilli(), m.Add(-30*60*1e9).UnixMilli(), a.resume)
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/sondes/HA")
-	for _, lien := range []string{`href="/sondes?sonde=HA"`, `href="/disponibilite?element=s%3AHA"`, `href="/alertes?sonde=HA"`,
-		`href="/incidents?sonde=HA"`, `href="/evenements?element=HA"`, `href="/machines/nas#sondes"`} {
+	_, corps, _ := b.get(cl, "/probes/HA")
+	for _, lien := range []string{`href="/probes?sonde=HA"`, `href="/uptime?element=s%3AHA"`, `href="/alerts?sonde=HA"`,
+		`href="/incidents?sonde=HA"`, `href="/events?element=HA"`, `href="/machines/nas#sondes"`} {
 		if !strings.Contains(corps, lien) {
 			t.Errorf("fiche de la sonde : lien %s absent", lien)
 		}
 	}
-	if strings.Contains(corps, `<a href="/evenements">`) {
+	if strings.Contains(corps, `<a href="/events">`) {
 		t.Error("lien Événements non filtré")
 	}
 	_, corps, _ = b.get(cl, "/applications/Domotique")
-	for _, lien := range []string{`href="/applications?nom=Domotique"`, `href="/incidents?application=Domotique"`, `href="/alertes?application=Domotique"`} {
+	for _, lien := range []string{`href="/applications?nom=Domotique"`, `href="/incidents?application=Domotique"`, `href="/alerts?application=Domotique"`} {
 		if !strings.Contains(corps, lien) {
 			t.Errorf("fiche de l'application : lien %s absent", lien)
 		}
@@ -65,11 +65,11 @@ func TestFichesLiensFiltres(t *testing.T) {
 			t.Errorf("%s : %q attendu, %q en trop", chemin, present, absent)
 		}
 	}
-	verifier("/alertes?sonde=HA", "la sonde « HA »", "\x00")
+	verifier("/alerts?sonde=HA", "la sonde « HA »", "\x00")
 	if hs, err := alertes.HistoriqueFiltre(ctx, b.c.db, alertes.Filtre{Sonde: "HA"}); err != nil || len(hs) != 1 || hs[0].Resume != "Résumé-HA" {
 		t.Errorf("historique filtré sur la sonde : %+v %v", hs, err)
 	}
-	verifier("/sondes?sonde=HA", `<strong>HA</strong>`, `<strong>Autre</strong>`)
+	verifier("/probes?sonde=HA", `<strong>HA</strong>`, `<strong>Autre</strong>`)
 	verifier("/applications?nom=Domotique", `href="/applications/Domotique"`, `href="/applications/Cloud"`)
-	verifier("/disponibilite?element=s%3AHA", "HA", ">Autre<")
+	verifier("/uptime?element=s%3AHA", "HA", ">Autre<")
 }

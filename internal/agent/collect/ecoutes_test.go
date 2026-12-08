@@ -206,9 +206,9 @@ Local:
 	os.WriteFile(filepath.Join(dir, "net", "if_inet6"), []byte(inet6), 0o644)
 	var got []string
 	for _, a := range adressesLocales(dir) {
-		got = append(got, fmt.Sprintf("%s %s %v", a.iface, a.ip, a.principale))
+		got = append(got, fmt.Sprintf("%s %s/%d %v", a.iface, a.ip, a.bits, a.principale))
 	}
-	want := "vmbr0 192.168.1.10 true|vmbr0 2001:db8::211:2233:4455:6677 true|vmbr1 10.10.0.1 false"
+	want := "vmbr0 192.168.1.10/24 true|vmbr0 2001:db8::211:2233:4455:6677/64 true|vmbr1 10.10.0.1/16 false"
 	if strings.Join(got, "|") != want {
 		t.Errorf("adresses :\n %q\nattendu\n %q", strings.Join(got, "|"), want)
 	}
@@ -233,7 +233,85 @@ func TestAdresseVPS32(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "net", "route"), []byte(route), 0o644)
 	os.WriteFile(filepath.Join(dir, "net", "fib_trie"), []byte(fib), 0o644)
 	a := adressesLocales(dir)
-	if len(a) != 1 || a[0].ip != "203.0.113.50" || a[0].iface != "eth0" || !a[0].principale {
+	if len(a) != 1 || a[0].ip != "203.0.113.50" || a[0].iface != "eth0" || !a[0].principale || a[0].bits != 32 {
 		t.Errorf("adresse du VPS : %+v", a)
+	}
+}
+
+// IPAM (SPEC § 158) : préfixe et MAC envoyés seulement si l'IPAM est
+// activé ; sans, la série reste exactement la même qu'avant.
+func TestEcoutesIPAM(t *testing.T) {
+	proc, sys := t.TempDir(), t.TempDir()
+	os.MkdirAll(filepath.Join(proc, "net"), 0o755)
+	os.WriteFile(filepath.Join(proc, "net", "route"), []byte("Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"+
+		"eth0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"+
+		"eth0\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"+
+		"wg0\t0000080A\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"), 0o644)
+	os.WriteFile(filepath.Join(proc, "net", "fib_trie"), []byte("Main:\n  |-- 192.168.1.10\n     /32 host LOCAL\n  |-- 10.8.0.1\n     /32 host LOCAL\n"), 0o644)
+	os.MkdirAll(filepath.Join(sys, "class", "net", "eth0"), 0o755)
+	os.WriteFile(filepath.Join(sys, "class", "net", "eth0", "address"), []byte("BC:24:11:AA:00:01\n"), 0o644)
+	os.MkdirAll(filepath.Join(sys, "class", "net", "wg0"), 0o755)
+	os.WriteFile(filepath.Join(sys, "class", "net", "wg0", "address"), []byte("\n"), 0o644) // tunnel : pas de MAC
+
+	etiquettes := func(e *Ecoutes) map[string]map[string]string {
+		e.essayer = func(string) string { return "" }
+		b := &metrics.Batch{}
+		e.Collecter(b)
+		out := map[string]map[string]string{}
+		for _, s := range b.Samples {
+			if s.Name != "mirador_adresse_info" {
+				continue
+			}
+			lab := map[string]string{}
+			for _, l := range s.Labels {
+				lab[l.Name] = l.Value
+			}
+			out[lab["adresse"]] = lab
+		}
+		return out
+	}
+	sans := etiquettes(NewEcoutes(proc))
+	l := sans["192.168.1.10"]
+	_, avecPrefixe := l["prefixe"]
+	_, avecMAC := l["mac"]
+	if l == nil || l["interface"] != "eth0" || avecPrefixe || avecMAC {
+		t.Fatalf("sans IPAM, étiquettes inchangées attendues : %v", sans)
+	}
+	e := NewEcoutes(proc)
+	e.IPAM, e.Sys = true, sys
+	avec := etiquettes(e)
+	if l := avec["192.168.1.10"]; l["prefixe"] != "24" || l["mac"] != "bc:24:11:aa:00:01" || l["interface"] != "eth0" {
+		t.Errorf("eth0 : %v", l)
+	}
+	if l := avec["10.8.0.1"]; l["prefixe"] != "24" || l["mac"] != "" {
+		t.Errorf("wg0 (sans MAC) : %v", l)
+	}
+}
+
+func TestLireMAC(t *testing.T) {
+	sys := t.TempDir()
+	os.MkdirAll(filepath.Join(sys, "class", "net", "lo"), 0o755)
+	os.WriteFile(filepath.Join(sys, "class", "net", "lo", "address"), []byte("00:00:00:00:00:00\n"), 0o644)
+	for _, iface := range []string{"lo", "absente", "../etc", "", ".."} {
+		if m := lireMAC(sys, iface); m != "" {
+			t.Errorf("%q : %q, attendu vide", iface, m)
+		}
+	}
+}
+
+// Coût de l'IPAM côté agent (SPEC § 158), sur les vrais /proc et /sys de la
+// machine qui lance le test : préfixe et MAC en plus, ou non.
+func BenchmarkEcoutesIPAM(b *testing.B) {
+	for _, ipam := range []bool{false, true} {
+		b.Run(map[bool]string{false: "sans", true: "avec"}[ipam], func(b *testing.B) {
+			e := NewEcoutes("/proc")
+			e.IPAM, e.Sys = ipam, "/sys"
+			e.essayer = func(string) string { return "" }
+			b.ReportAllocs()
+			for range b.N {
+				e.lu = time.Time{} // relecture à chaque fois (sinon gardée en mémoire)
+				e.Collecter(&metrics.Batch{})
+			}
+		})
 	}
 }

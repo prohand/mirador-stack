@@ -5,7 +5,7 @@
 # (nftables). À installer soi-même, une fois par serveur ; mirador ne
 # touche à rien : c'est ce serveur qui vient lire la liste.
 #
-#   Installer :    sudo sh mirador-blocage.sh https://mirador…/blocage/JETON.txt
+#   Installer :    sudo sh mirador-blocage.sh https://mirador…/blocklist/JETON.txt
 #   Relire :       sudo systemctl start mirador-blocage.service
 #   Voir :         sudo nft list set inet mirador_blocage v4
 #   Désinstaller : sudo sh mirador-blocage.sh --retirer
@@ -78,8 +78,8 @@ appliquer() {
 
 installer() {
 	case "$1" in
-	https://*/blocage/*.txt) ;;
-	*) erreur "adresse attendue : https://…/blocage/JETON.txt" ;;
+	https://*/blocklist/*.txt) ;;
+	*) erreur "adresse attendue : https://…/blocklist/JETON.txt" ;;
 	esac
 	umask 077
 	printf '%s\n' "$1" >"$FICHIER_URL"
@@ -119,5 +119,5 @@ case "${1:-}" in
 --retirer) retirer ;;
 --appliquer) appliquer ;;
 https://*) installer "$1" ;;
-*) erreur "usage : $0 https://…/blocage/JETON.txt | --appliquer | --retirer" ;;
+*) erreur "usage : $0 https://…/blocklist/JETON.txt | --appliquer | --retirer" ;;
 esac

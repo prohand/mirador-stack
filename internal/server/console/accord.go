@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Accord du nombre (audit du 16/11, SPEC § 34) : « 1 machine », « 3 machines »
@@ -45,3 +47,21 @@ func accorderTexte(s string) string {
 		return p[1] + accorder(p[1], p[2])
 	})
 }
+
+// accorderTexteL : accorderTexte dans une langue (anglais : « (es) » aussi,
+// et pluriel dès que le nombre n'est pas 1).
+func accorderTexteL(l i18n.Langue, s string) string {
+	if l != i18n.EN {
+		return accorderTexte(s)
+	}
+	if !strings.Contains(s, "(") {
+		return s
+	}
+	return reNombreMotsEN.ReplaceAllStringFunc(s, func(m string) string {
+		p := reNombreMotsEN.FindStringSubmatch(m)
+		n, _ := strconv.ParseFloat(p[1], 64)
+		return p[1] + i18n.Pluriel(l, n, p[2])
+	})
+}
+
+var reNombreMotsEN = regexp.MustCompile(`(\d+)((?: [\p{L}'’-]+(?:\((?:s|es|x)\))?)+)`)

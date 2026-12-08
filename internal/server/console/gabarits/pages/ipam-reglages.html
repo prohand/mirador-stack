@@ -1,0 +1,22 @@
+{{define "contenu"}}{{$d := .D}}
+<h1>IPAM</h1>
+{{template "onglets-reglages" (onglet $ "ipam")}}
+{{/* IPAM (maquette validée le 08/12, SPEC § 158) : désactivé par défaut. */}}
+<section class="carte"><div class="entete-carte"><h2>{{t "IPAM (adresses IP)"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
+<p class="sous">{{t "Liste des sous-réseaux et des adresses, remplie toute seule à partir des agents et des sources cochées. Rien à saisir, sauf une note par adresse ou par sous-réseau."}}</p>
+<form method="post" class="pile large form-large">{{template "csrf" .CSRF}}
+<label class="case"><input type="checkbox" name="actif" value="1" {{if $d.Actif}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span><strong>{{t "Activer les adresses IP"}}</strong> — {{t "désactivé : page et menu retirés, les agents n'envoient plus le préfixe ni la MAC de leurs adresses, rien n'est relevé."}}</span></label>
+<h3>{{t "Sources"}}</h3>
+<label class="case"><input type="checkbox" name="agents" value="1" {{if $d.Agents}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "Agents : adresses, préfixes et MAC des interfaces (sous-réseaux trouvés à partir d'elles)"}}</span></label>
+<label class="case"><input type="checkbox" name="unifi" value="1" {{if $d.UniFi}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "UniFi : bornes, switchs et passerelles (IP, MAC, nom), si un contrôleur est déclaré sur un collecteur"}}</span></label>
+<p class="aide"><small class="aide">{{t "À venir (étape suivante) : voisins vus par les agents et les collecteurs (table ARP, sans envoyer de trafic), clients et réseaux UniFi (VLAN, plage DHCP), MAC des VM Proxmox, scan ping en option."}}</small></p>
+<h3>{{t "Règles"}}</h3>
+<div class="cons-champs haut">
+<label>{{t "Adresse libre si pas vue depuis"}} <input type="number" name="libre_jours" value="{{$d.LibreJours}}" min="1" max="365" required {{if not .Admin}}readonly{{end}}><small class="aide">{{t "jours (1 à 365)"}}</small></label>
+<label>{{t "Sous-réseau « presque plein » à"}} <input type="number" name="plein_pct" value="{{$d.PleinPct}}" min="50" max="100" required {{if not .Admin}}readonly{{end}}><small class="aide">% {{t "(50 à 100)"}}</small></label>
+<label>{{t "Garder l'historique"}} <input type="number" name="historique_jours" value="{{$d.HistoriqueJours}}" min="7" max="730" required {{if not .Admin}}readonly{{end}}><small class="aide">{{t "jours (7 à 730) ; les notes restent"}}</small></label></div>
+{{if .Admin}}<div class="ligne"><button>{{t "Enregistrer"}}</button><button name="action" value="defaut" class="secondaire" formnovalidate>{{t "Valeurs par défaut"}}</button>{{if $d.Actif}} <a class="bouton secondaire" href="/ipam">{{t "Ouvrir l'IPAM"}}</a>{{end}}</div>{{end}}
+</form>
+{{if $d.EtatDepuis}}<p class="aide"><small class="aide">{{tf "Dernier relevé %s : %d adresse(s) gardée(s)." $d.EtatDepuis $d.Etat.Adresses}}{{if $d.Etat.Erreur}} {{tf "Erreur : %s." (t $d.Etat.Erreur)}}{{end}}</small></p>{{end}}
+<p class="aide"><small class="aide">{{t "Coût : un relevé toutes les 5 minutes, lu dans les mesures déjà reçues ; agents : deux étiquettes de plus sur une série existante. Limite d'adresses gardées : 100 par machine (5 000 au moins)."}}</small></p></section>
+{{end}}

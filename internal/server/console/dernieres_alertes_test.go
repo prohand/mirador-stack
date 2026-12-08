@@ -41,7 +41,7 @@ func TestDernieresAlertes(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/machines/nas")
 	for _, attendu := range []string{`id="dernieres-alertes"`, "DisquePlein", "ChargeElevee", `class="pastille ok">✓`, `class="pastille erreur">En cours`,
-		"1 h", `href="/alertes?machine=nas"`} {
+		"1 h", `href="/alerts?machine=nas"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page machine : %q absent", attendu)
 		}
@@ -49,9 +49,9 @@ func TestDernieresAlertes(t *testing.T) {
 	if strings.Contains(corps, "MemoireHaute") {
 		t.Error("condition jamais passée en alerte montrée")
 	}
-	_, corps, _ = b.get(cl, "/sondes/HA")
+	_, corps, _ = b.get(cl, "/probes/HA")
 	if !strings.Contains(corps, `id="dernieres-alertes"`) || !strings.Contains(corps, "SondeEnEchec") || strings.Contains(corps, "DisquePlein") ||
-		!strings.Contains(corps, `href="/alertes?sonde=HA"`) {
+		!strings.Contains(corps, `href="/alerts?sonde=HA"`) {
 		t.Error("fiche de la sonde : dernières alertes de la sonde seulement")
 	}
 }

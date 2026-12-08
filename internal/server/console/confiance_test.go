@@ -16,11 +16,11 @@ import (
 func (b *banc) connecterConfiance(nom, mdp, secret string) (*http.Client, string) {
 	b.t.Helper()
 	c := b.client()
-	if code, _, _ := b.post(c, "/connexion", url.Values{"nom": {nom}, "mot_de_passe": {mdp}, "confiance": {"1"}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/login", url.Values{"nom": {nom}, "mot_de_passe": {mdp}, "confiance": {"1"}}); code != http.StatusSeeOther {
 		b.t.Fatalf("connexion : %d", code)
 	}
-	_, corps, _ := b.get(c, "/connexion/code")
-	code, _, h := b.post(c, "/connexion/code", url.Values{"csrf": {trouver(b.t, reCSRF, corps)}, "code": {b.code(secret)}})
+	_, corps, _ := b.get(c, "/login/code")
+	code, _, h := b.post(c, "/login/code", url.Values{"csrf": {trouver(b.t, reCSRF, corps)}, "code": {b.code(secret)}})
 	if code != http.StatusSeeOther {
 		b.t.Fatalf("code : %d", code)
 	}
@@ -69,7 +69,7 @@ func TestAppareilConfiance(t *testing.T) {
 		t.Fatalf("session ordinaire après redémarrage : %d", code)
 	}
 	// Formulaires utilisables (nouveau jeton CSRF) et page Sécurité qui le liste.
-	_, corps, _ := b.get(c, "/securite")
+	_, corps, _ := b.get(c, "/security")
 	if !strings.Contains(corps, "Appareils de confiance (1)") || !strings.Contains(corps, "Cet appareil") {
 		t.Fatal("appareil absent de la page Sécurité")
 	}
@@ -91,7 +91,7 @@ func TestAppareilConfiance(t *testing.T) {
 
 	// Déconnexion : l'appareil est oublié.
 	c, _ = b.connecterConfiance("admin", mdpAdmin, secret)
-	if code, _, _ := b.post(c, "/deconnexion", url.Values{"csrf": {b.csrf(c, "/")}}); code != http.StatusSeeOther || b.nbAppareils() != 0 {
+	if code, _, _ := b.post(c, "/logout", url.Values{"csrf": {b.csrf(c, "/")}}); code != http.StatusSeeOther || b.nbAppareils() != 0 {
 		t.Fatalf("déconnexion : %d, %d appareil(s)", code, b.nbAppareils())
 	}
 

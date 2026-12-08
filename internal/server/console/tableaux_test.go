@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"net/http/httptest"
 	"net/url"
@@ -106,7 +107,7 @@ func TestFormater(t *testing.T) {
 // qu'aucun test de bout en bout n'affiche : Olvid avec un daemon, flux avec
 // la GéoIP).
 func TestGabaritsAvecDonnees(t *testing.T) {
-	g, err := chargerGabarits()
+	g, err := chargerGabarits(i18n.FR)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestGabaritsAvecDonnees(t *testing.T) {
 		if nom == "flux-reseau" && strings.Contains(corps, `class="cc-alerte"`) {
 			t.Error("vue réseau : l'alerte est déjà à côté des chemins")
 		}
-		if nom == "flux-reseau" && (!strings.Contains(corps, `fill="url(#fd-n5-pf0)"`) || !strings.Contains(corps, `href="/flux-bloques?pf=fw&amp;vue=reseau"`) ||
+		if nom == "flux-reseau" && (!strings.Contains(corps, `fill="url(#fd-n5-pf0)"`) || !strings.Contains(corps, `href="/blocked-flows?pf=fw&amp;vue=reseau"`) ||
 			!strings.Contains(corps, "a été bloquée par 2 pare-feu") || !strings.Contains(corps, "Chemins les plus fréquents") ||
 			!strings.Contains(corps, `<tspan class="outil">OPNsense</tspan>`) || !strings.Contains(corps, "78 %")) {
 			t.Errorf("page flux (réseau) incomplète :\n%s", corps)
@@ -228,7 +229,7 @@ func donneesFluxExemple(vue string) donneesFlux {
 		PareFeuPort: map[fluxbloques.Paire]int{{A: "fw", B: "tcp/22"}: 30000, {A: "fw", B: "tcp/443"}: 8000, {A: "vps", B: "tcp/443"}: 214},
 		Barres:      []fluxbloques.Barre{{N: 10}, {N: 400}, {N: 12}, {N: 9}}, LargeurBarre: time.Hour}
 	v := url.Values{"vue": {vue}}
-	d := donneesFlux{Vue: vue, Periode: "24h", LienReseau: "/flux-bloques?vue=reseau", NomPeriode: "24 h", B: b, GeoIP: true, Carte: carteFlux(map[string]int{"FR": 3, "CN": 900}),
+	d := donneesFlux{Vue: vue, Periode: "24h", LienReseau: "/blocked-flows?vue=reseau", NomPeriode: "24 h", B: b, GeoIP: true, Carte: carteFlux(map[string]int{"FR": 3, "CN": 900}),
 		Maison: centresPays["FR"], Centres: centresJSON, Comparaison: "−8 % / hier", ComparaisonClasse: "moins",
 		Fil:       []ligneFil{{Heure: "19:42:07", Pays: "FR", IP: "45.143.203.10", PareFeu: "fw", Port: "tcp/22", Service: "ssh", N: 3}},
 		Sankey:    construireSankey(b, v, map[string]string{"fw": "OPNsense"}, nil),

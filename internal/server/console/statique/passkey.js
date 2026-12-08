@@ -6,6 +6,9 @@
 // voisin (data-passkey-form), envoyé normalement avec son jeton CSRF.
 // Toutes les vérifications sont faites par le serveur.
 "use strict";
+// T : texte traduit quand l'interface est en anglais (SPEC § 159) ; le
+// français sert de clé (i18n-en.js, chargé avant ce script).
+var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
 
 (function () {
   function versOctets(texte) {
@@ -29,10 +32,10 @@
   }
   function explication(e) {
     var m;
-    if (e && e.name === "NotAllowedError") { m = "Demande annulée, refusée par l'appareil, ou délai dépassé (réessayer)."; }
-    else if (e && e.name === "InvalidStateError") { m = "Cette passkey est déjà enregistrée sur cet appareil."; }
-    else if (e && e.name === "SecurityError") { m = "Refusé par le navigateur : la page doit être ouverte en HTTPS par son nom de domaine."; }
-    else { m = "La passkey n'a pas pu être utilisée."; }
+    if (e && e.name === "NotAllowedError") { m = T("Demande annulée, refusée par l'appareil, ou délai dépassé (réessayer)."); }
+    else if (e && e.name === "InvalidStateError") { m = T("Cette passkey est déjà enregistrée sur cet appareil."); }
+    else if (e && e.name === "SecurityError") { m = T("Refusé par le navigateur : la page doit être ouverte en HTTPS par son nom de domaine."); }
+    else { m = T("La passkey n'a pas pu être utilisée."); }
     // Nom technique de l'erreur : utile pour comprendre un refus sur un
     // téléphone (rien de secret).
     return e && e.name ? m + " (" + e.name + ")" : m;
@@ -47,7 +50,7 @@
   var DUREE_DEFI_PRET = 240000;
   function preparerDefi() {
     if (!document.querySelector("[data-passkey=\"seule\"]")) { return; }
-    fetch("/connexion/passkey-defi", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
+    fetch("/login/passkey-challenge", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
       .then(function (r) { if (!r.ok) { throw new Error("defi"); } return r.json(); })
       .then(function (j) { defiPret = { j: j, le: Date.now() }; })
       .catch(function () { defiPret = null; });
@@ -74,7 +77,7 @@
     var form = b.closest("[data-passkey-form]");
     if (!form) { return; }
     if (!window.PublicKeyCredential || !navigator.credentials) {
-      dire(form, "Ce navigateur ne connaît pas les passkeys (ou la page n'est pas en HTTPS).");
+      dire(form, T("Ce navigateur ne connaît pas les passkeys (ou la page n'est pas en HTTPS)."));
       return;
     }
     var d = function (n) { return b.getAttribute("data-" + n) || ""; };
@@ -107,7 +110,7 @@
         defiPret = null; // usage unique
         obtenue = demanderSeule(form, pret);
       } else {
-        obtenue = fetch("/connexion/passkey-defi", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
+        obtenue = fetch("/login/passkey-challenge", { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "mirador" } })
           .then(function (r) { if (!r.ok) { throw new Error("defi"); } return r.json(); })
           .then(function (j) { return demanderSeule(form, j); });
       }

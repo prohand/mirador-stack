@@ -30,7 +30,7 @@ func TestEvenements(t *testing.T) {
 	exec(`INSERT INTO maintenances(cible, debut, fin, auteur, commentaire, cree_le) VALUES ('machine:nas', ?, ?, 'admin', 'disques', ?)`,
 		m.Add(-30*time.Minute).Unix(), m.Add(time.Hour).Unix(), m.Unix())
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/evenements")
+	_, corps, _ := b.get(cl, "/events")
 	for _, attendu := range []string{"<h1>Événements</h1>", "Agent muet — web1 ne remonte plus", "Agent muet : terminée (1 h 00)",
 		"Paquets : 1 paquet mis à jour", "Maintenance de machine:nas", "Aujourd&#39;hui"} {
 		if !strings.Contains(corps, attendu) {
@@ -44,7 +44,7 @@ func TestEvenements(t *testing.T) {
 	if strings.Index(corps, "Maintenance de") > strings.Index(corps, "Agent muet : terminée") {
 		t.Error("ordre")
 	}
-	_, corps, _ = b.get(cl, "/evenements?machine=web1&type=alerte")
+	_, corps, _ = b.get(cl, "/events?machine=web1&type=alerte")
 	if strings.Contains(corps, "Maintenance de") || strings.Contains(corps, "Paquets") || !strings.Contains(corps, "Agent muet") {
 		t.Error("filtres machine et type")
 	}
@@ -101,7 +101,7 @@ func TestEvenementsCiteAvantLimite(t *testing.T) {
 		t.Fatalf("événements cités : %+v", ev)
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	if _, corps, _ := b.get(cl, "/evenements?element=box-internet"); !strings.Contains(corps, "box-internet") || strings.Contains(corps, "autre 1") {
+	if _, corps, _ := b.get(cl, "/events?element=box-internet"); !strings.Contains(corps, "box-internet") || strings.Contains(corps, "autre 1") {
 		t.Error("page Événements filtrée par élément")
 	}
 }

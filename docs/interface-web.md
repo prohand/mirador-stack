@@ -66,9 +66,9 @@ server {
   proxy_set_header   X-Forwarded-Proto $scheme;
   proxy_set_header   Connection "";
 
-  location = /connexion      { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
-  location = /connexion/code { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
-  location = /mises-a-jour/publier { client_max_body_size 32m; proxy_pass http://172.30.0.20:9441; }
+  location = /login      { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
+  location = /login/code { limit_req zone=mirador_connexion burst=5 nodelay; proxy_pass http://172.30.0.20:9441; }
+  location = /updates/publish { client_max_body_size 32m; proxy_pass http://172.30.0.20:9441; }
   location / { proxy_pass http://172.30.0.20:9441; }
 }
 ```
@@ -100,7 +100,7 @@ curl -s https://CONSOLE/sante     # {"etat":"ok"}
   de configuration.
   Depuis le 16/11, aussi pour : adresse d'ingestion, règles (modifier,
   désactiver, importer), maintenances, inhibitions, dépendances, silences
-  de plus de 24 h, adresse de vmalert, export avec les secrets chiffrés.
+  de plus de 24 h, export avec les secrets chiffrés.
   Depuis le 28/11, aussi pour : tâches planifiées (créer une tâche à
   signaler, « Nouvelle adresse », « Ne plus suivre », « Ne pas surveiller »
   une VM), page de statut publique (l'activer ou l'enregistrer active,
@@ -181,7 +181,7 @@ toutes les sessions (elles sont en mémoire).
 | Machines | jeton (nom facultatif, site, type, groupe), approbation (nom corrigeable), étiquettes, renommage (historique de l'ancien nom rattaché au nouveau dans les graphiques et les logs), adresses, token, version cible, suppression ; graphiques de la machine ; blocs repliables Paquets et Services (ouverts d'office s'il y a un problème) ; détail au clic sur les tuiles « En ce moment » (processeur par cœur, mémoire, disques, réseau) |
 | Mises à jour | versions publiées, version globale, fenêtre horaire, publication (manifeste signé + binaire) |
 | Conteneurs | tous les conteneurs Docker du parc, problèmes en premier (compteur dans le menu) ; filtres machine et état ; bouton « Logs » ; « Depuis » et la liste des paquets demandent un agent à jour (SPEC § 42) |
-| Alertes | en cours, historique, détail, accusé de réception, silence en un clic ; silences, maintenances, inhibitions, dépendances ; envois ; coupures de site (bilan du rattrapage des données, SPEC § 39) ; comparaison vmalert. Quand toutes les machines d'un site se taisent en même temps : un seul message « Site X injoignable » et un bandeau |
+| Alertes | en cours, historique, détail, accusé de réception, silence en un clic ; silences, maintenances, inhibitions, dépendances ; envois ; coupures de site (bilan du rattrapage des données, SPEC § 39). Quand toutes les machines d'un site se taisent en même temps : un seul message « Site X injoignable » et un bandeau |
 | Règles | liste et santé, modèles, formulaire, test sur 24 h, import / export YAML, modifications |
 | Logs | recherche bornée, répétitions repliées, palmarès ; flux bloqués |
 | Tableaux | Serveurs Linux, Proxmox, OPNsense, Synology, UniFi, Certificats (convertis des tableaux Grafana), et ceux créés ici ; tous modifiables (§ 9) |

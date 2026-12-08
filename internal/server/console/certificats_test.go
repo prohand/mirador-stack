@@ -60,15 +60,15 @@ func TestRenouvelerDepuisReglages(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	ctx := context.Background()
-	csrf := b.csrf(c, "/reglages/certificats")
+	csrf := b.csrf(c, "/settings/certificates")
 	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le) VALUES ('collecteur-lan', 'approuvee', 'collecteur', 1), ('web1', 'approuvee', 'agent', 1)`); err != nil {
 		t.Fatal(err)
 	}
 	idC, _ := flotte.IDMachine(ctx, b.c.db, "collecteur-lan")
 	_, _ = b.c.db.Exec(`INSERT INTO certificats_syslog(machine_id, nom, csr, csr_recue_le) VALUES (?, '', 'x', 1)`, idC)
-	_, corps, _ := b.get(c, "/reglages/certificats")
+	_, corps, _ := b.get(c, "/settings/certificates")
 	for _, attendu := range []string{`href="/machines/collecteur-lan#certificat">collecteur-lan</a>`, `<span class="pastille">syslog pas réglé</span>`, `href="/machines/collecteur-lan#syslog"`,
-		`value="renouveler"`, "Compte DNS et Let's Encrypt", `<span class="pastille attention">À faire</span>`, `href="/reglages/certificats">Certificats</a>`} {
+		`value="renouveler"`, "Compte DNS et Let's Encrypt", `<span class="pastille attention">À faire</span>`, `href="/settings/certificates">Certificats</a>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Certificats : %q absent", attendu)
 		}
@@ -77,8 +77,8 @@ func TestRenouvelerDepuisReglages(t *testing.T) {
 		t.Error("une machine à agent listée parmi les collecteurs")
 	}
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/reglages/certificats", url.Values{"csrf": {csrf}, "action": {"renouveler"}, "collecteur": {"web1"}, "code": {b.code(secret)}})
-	b.post(c, "/reglages/certificats", url.Values{"csrf": {csrf}, "action": {"renouveler"}, "collecteur": {"collecteur-lan"}})
+	b.post(c, "/settings/certificates", url.Values{"csrf": {csrf}, "action": {"renouveler"}, "collecteur": {"web1"}, "code": {b.code(secret)}})
+	b.post(c, "/settings/certificates", url.Values{"csrf": {csrf}, "action": {"renouveler"}, "collecteur": {"collecteur-lan"}})
 	if e, _ := certsyslog.LireEtat(ctx, b.c.db, idC); e.DemandeLe == 0 {
 		t.Error("renouvellement non demandé")
 	}

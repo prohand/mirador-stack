@@ -280,8 +280,7 @@ et ses seuils (SPEC.md § 24).
   sécurité des comptes.
 - Quand un modèle a une règle équivalente à une règle importée (ex.
   `LinuxDisqueFaible` et `DisqueFaible`), la règle importée se tait pour les
-  machines qui portent le modèle et continue pour les autres. La comparaison
-  avec vmalert montre alors un écart attendu (nom de règle différent).
+  machines qui portent le modèle et continue pour les autres.
 - Un réglage fait à la main (Configuration des agents, ou « À surveiller »
   sur la machine) l'emporte toujours sur un modèle.
 - Modèles personnels (Machines › Modèles, « Modèles personnels ») :
@@ -589,8 +588,7 @@ détails et limites : SPEC.md § 17.1.
 ## Sourdine et notifications
 
 Par défaut, mirador est en **mode ombre** : il calcule tout et note dans
-l'historique ce qu'il aurait envoyé, sans rien envoyer (vmalert et
-Alertmanager continuent de prévenir pendant la période en parallèle).
+l'historique ce qu'il aurait envoyé, sans rien envoyer.
 
 ```bash
 MS envois                       # ce qui est parti (ou serait parti en mode ombre)
@@ -706,18 +704,11 @@ Un ntfy ou un serveur SMTP du réseau local demande `"reseau_prive": true`.
 Le mode reste **ombre** tant que `MS mode actif` n'a pas été lancé (refusé
 si le canal principal n'est pas configuré).
 
-## Comparaison avec vmalert (période en parallèle)
+## Comparaison avec vmalert
 
-```bash
-echo '{"actif": true, "url": "http://IP-DE-VMALERT:8880", "suffixe": "-mirador"}' | MSI vmalert-reglages -
-MS comparer-vmalert          # écarts maintenant + épisodes des 7 derniers jours
-MS comparer-vmalert -csv > ecarts.csv
-```
-
-Seules les machines approuvées dans mirador sont comparées. Le nom
-`srv-test-mirador` est ramené à `srv-test` (suffixe retiré) ; une autre
-correspondance se règle par `"correspondances": {"nom-mirador": "nom-vmalert"}`.
-L'adresse de vmalert : `docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' obs-vmalert`.
+Supprimée le 08/12 (SPEC § 161) : l'ancienne supervision est arrêtée depuis
+le 24/11. Les commandes `vmalert-reglages` et `comparer-vmalert` n'existent
+plus ; la table des écarts et le réglage sont effacés à la mise à jour.
 
 ## Interface web (secours)
 

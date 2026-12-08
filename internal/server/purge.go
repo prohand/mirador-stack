@@ -23,7 +23,7 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		return 0, nil
 	}
 	avant := t.Add(-hist).Unix()
-	// Silences, maintenances et écarts vmalert sont écrits en millisecondes
+	// Silences et maintenances sont écrits en millisecondes
 	// (comparés en secondes, ils n'étaient jamais purgés).
 	avantMs := t.Add(-hist).UnixMilli()
 	requetes := []struct {
@@ -40,8 +40,6 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		{`DELETE FROM tokens WHERE revoque_le > 0 AND revoque_le < ?`, []any{avant}},
 		// Notes d'incident (l'incident, une alerte, part avec l'historique).
 		{`DELETE FROM notes_incidents WHERE le < ?`, []any{avant}},
-		// Écarts avec vmalert terminés (mode ombre).
-		{`DELETE FROM ecarts_vmalert WHERE fin > 0 AND fin < ?`, []any{avantMs}},
 		// Historique des sauvegardes (la dernière réussie reste toujours).
 		{`DELETE FROM sauvegardes WHERE statut IN ('ok', 'echec') AND fin > 0 AND fin < ?
 			AND id != (SELECT coalesce(max(id), 0) FROM sauvegardes WHERE statut = 'ok')`, []any{avant}},

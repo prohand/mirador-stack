@@ -142,7 +142,7 @@ func TestPageMachines(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ := b.get(c, "/machines")
-	for _, attendu := range []string{"2 machines demandent à entrer", "Nom à changer ?", "Adresse inconnue", `href="/machines/ajouter"`,
+	for _, attendu := range []string{"2 machines demandent à entrer", "Nom à changer ?", "Adresse inconnue", `href="/machines/add"`,
 		"Problèmes (1)", ">ovh<", ">maison<", "refusée", `form="ap-debian"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("absent de /machines : %q", attendu)
@@ -208,23 +208,23 @@ func TestPageMachines(t *testing.T) {
 func TestPageAjouter(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(c, "/machines/ajouter?quoi=n-importe-quoi")
+	_, corps, _ := b.get(c, "/machines/add?quoi=n-importe-quoi")
 	if !strings.Contains(corps, "Réglages de la machine Linux") || strings.Contains(corps, "MIRADOR_JETON") {
 		t.Fatal("page d'ajout par défaut")
 	}
-	if _, corps, _ = b.get(c, "/machines/ajouter?quoi=collecteur"); !strings.Contains(corps, `name="type_machine" value="collecteur"`) {
+	if _, corps, _ = b.get(c, "/machines/add?quoi=collecteur"); !strings.Contains(corps, `name="type_machine" value="collecteur"`) {
 		t.Fatal("choix collecteur")
 	}
-	csrf := b.csrf(c, "/machines/ajouter")
+	csrf := b.csrf(c, "/machines/add")
 	b.h.avancer(31 * time.Second)
-	_, corps, _ = b.post(c, "/machines/jeton", url.Values{"csrf": {csrf}, "nom": {"srv-web"}, "duree": {"1h"}, "code": {b.code(secret)}})
+	_, corps, _ = b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "nom": {"srv-web"}, "duree": {"1h"}, "code": {b.code(secret)}})
 	if !strings.Contains(corps, "Commande à coller") || !strings.Contains(corps, "mirador-agent-install.sh --serveur https://ADRESSE-INGESTION --nom srv-web") ||
 		!strings.Contains(corps, `data-copier="#commande-ajout"`) {
 		t.Fatal("commande absente après création du jeton")
 	}
 	// Nom réservé par l'interface : refusé.
 	b.h.avancer(31 * time.Second)
-	b.post(c, "/machines/equipement", url.Values{"csrf": {csrf}, "nom": {"ajouter"}, "code": {b.code(secret)}})
+	b.post(c, "/machines/device", url.Values{"csrf": {csrf}, "nom": {"ajouter"}, "code": {b.code(secret)}})
 	if _, err := flotte.IDMachine(context.Background(), b.c.db, "ajouter"); err == nil {
 		t.Error("équipement « ajouter » créé : sa page serait inaccessible")
 	}

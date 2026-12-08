@@ -38,28 +38,28 @@ func TestMajServeur(t *testing.T) {
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 
 	// Service pas installé : expliqué, pas de bouton.
-	_, corps, _ := b.get(c, "/reglages/serveur")
+	_, corps, _ := b.get(c, "/settings/server")
 	if !strings.Contains(corps, "pas encore installé") || !strings.Contains(corps, "<b>99.1.0</b>") || strings.Contains(corps, `name="version"`) {
 		t.Fatalf("service absent :\n%s", corps)
 	}
 	_ = os.MkdirAll(b.c.opt.MajDemande, 0o755)
 	_ = os.MkdirAll(b.c.opt.MajEtat, 0o755)
-	_, corps, _ = b.get(c, "/reglages/serveur")
+	_, corps, _ = b.get(c, "/settings/server")
 	if !strings.Contains(corps, `name="version" value="99.1.0"`) {
 		t.Fatalf("bouton absent :\n%s", corps)
 	}
 	demande := filepath.Join(b.c.opt.MajDemande, majserveur.NomDemande)
 	// Code faux : rien n'est déposé.
-	b.post(c, "/reglages/serveur", url.Values{"csrf": {b.csrf(c, "/reglages/serveur")}, "version": {"99.1.0"}, "code": {"000000"}})
+	b.post(c, "/settings/server", url.Values{"csrf": {b.csrf(c, "/settings/server")}, "version": {"99.1.0"}, "code": {"000000"}})
 	if _, err := os.Stat(demande); err == nil {
 		t.Fatal("demande déposée avec un code faux")
 	}
 	// Version mal formée : refusée.
-	b.post(c, "/reglages/serveur", url.Values{"csrf": {b.csrf(c, "/reglages/serveur")}, "version": {"99.1.0; rm -rf /"}, "code": {b.code(secret)}})
+	b.post(c, "/settings/server", url.Values{"csrf": {b.csrf(c, "/settings/server")}, "version": {"99.1.0; rm -rf /"}, "code": {b.code(secret)}})
 	if _, err := os.Stat(demande); err == nil {
 		t.Fatal("version mal formée acceptée")
 	}
-	b.post(c, "/reglages/serveur", url.Values{"csrf": {b.csrf(c, "/reglages/serveur")}, "version": {"99.1.0"}, "code": {b.code(secret)}})
+	b.post(c, "/settings/server", url.Values{"csrf": {b.csrf(c, "/settings/server")}, "version": {"99.1.0"}, "code": {b.code(secret)}})
 	var d majserveur.Demande
 	if err := majserveur.LireJSON(demande, &d); err != nil || d.Version != "99.1.0" || d.Par != "admin" {
 		t.Fatalf("demande : %+v, %v", d, err)
@@ -69,7 +69,7 @@ func TestMajServeur(t *testing.T) {
 	if n != 1 {
 		t.Error("demande absente de l'audit")
 	}
-	_, corps, _ = b.get(c, "/reglages/serveur")
+	_, corps, _ = b.get(c, "/settings/server")
 	if !strings.Contains(corps, "en attente du service du VPS") || !strings.Contains(corps, `data-recharger="5"`) || strings.Contains(corps, `name="version"`) {
 		t.Errorf("demande en attente mal affichée :\n%s", corps)
 	}
@@ -86,9 +86,9 @@ func TestMajServeur(t *testing.T) {
 		Delai: "3m0s", Problemes: []string{"volume de l'état absent"}, Le: b.h.maintenant().Unix()}, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, corps, _ = b.get(c, "/reglages/serveur")
+	_, corps, _ = b.get(c, "/settings/server")
 	for _, attendu := range []string{"Dernière mise à jour en échec", "0.5.0 → 99.1.0", "signature vérifiée", "retour à 0.5.0 fait",
-		"<code>/opt/mirador</code>", "<code>0123456789abcdef</code>", "1 point(s) à corriger", "volume de l&#39;état absent"} {
+		"<code>/opt/mirador</code>", "<code>0123456789abcdef</code>", "1 point(s) à corriger", "volume de l'état absent"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("état : %q absent", attendu)
 		}
@@ -123,7 +123,7 @@ func TestMajServeurNuit(t *testing.T) {
 	// Activée pour une autre heure : rien.
 	h := b.h.maintenant().In(fuseau.Load()).Hour()
 	autre := (h + 5) % 24
-	b.post(c, "/reglages/serveur", url.Values{"csrf": {b.csrf(c, "/reglages/serveur")}, "action": {"nuit"}, "actif": {"1"}, "heure": {strconv.Itoa(autre)}, "code": {b.code(secret)}})
+	b.post(c, "/settings/server", url.Values{"csrf": {b.csrf(c, "/settings/server")}, "action": {"nuit"}, "actif": {"1"}, "heure": {strconv.Itoa(autre)}, "code": {b.code(secret)}})
 	if lireMajNuit(ctx, b.db) != autre {
 		t.Fatal("réglage non enregistré")
 	}
@@ -133,7 +133,7 @@ func TestMajServeurNuit(t *testing.T) {
 		t.Fatal("demande hors de l'heure choisie")
 	}
 	// À la bonne heure : demandée, une seule fois.
-	b.post(c, "/reglages/serveur", url.Values{"csrf": {b.csrf(c, "/reglages/serveur")}, "action": {"nuit"}, "actif": {"1"}, "heure": {strconv.Itoa(h)}, "code": {b.code(secret)}})
+	b.post(c, "/settings/server", url.Values{"csrf": {b.csrf(c, "/settings/server")}, "action": {"nuit"}, "actif": {"1"}, "heure": {strconv.Itoa(h)}, "code": {b.code(secret)}})
 	b.c.dernierMajNuit = time.Time{}
 	b.c.majNuit(ctx, b.h.maintenant())
 	var d majserveur.Demande
@@ -152,7 +152,7 @@ func TestMajServeurNuit(t *testing.T) {
 		t.Errorf("réglage de nuit dans l'audit : %d lignes", n)
 	}
 	// Désactivation.
-	b.post(c, "/reglages/serveur", url.Values{"csrf": {b.csrf(c, "/reglages/serveur")}, "action": {"nuit"}, "code": {b.code(secret)}})
+	b.post(c, "/settings/server", url.Values{"csrf": {b.csrf(c, "/settings/server")}, "action": {"nuit"}, "code": {b.code(secret)}})
 	if lireMajNuit(ctx, b.db) != -1 {
 		t.Error("désactivation non enregistrée")
 	}

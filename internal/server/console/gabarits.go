@@ -10,9 +10,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"html"
 	"html/template"
 	"io/fs"
 	"mime"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/taches"
 	"net/http"
@@ -55,34 +57,43 @@ func init() {
 		if err != nil {
 			return err
 		}
-		var gz bytes.Buffer
-		zw, _ := gzip.NewWriterLevel(&gz, gzip.BestCompression)
-		_, _ = zw.Write(b)
-		_ = zw.Close()
-		e := sha256.Sum256(b)
-		t := mime.TypeByExtension(path.Ext(p))
-		switch path.Ext(p) {
-		case ".woff2":
-			t = "font/woff2"
-		case ".webmanifest": // manifeste de l'application installée (PWA)
-			t = "application/manifest+json"
-		case ".ico":
-			t = "image/x-icon"
-		}
-		if t == "" {
-			t = "application/octet-stream"
-		}
-		statiques["/"+p] = &statique{brut: b, gz: gz.Bytes(), type_: t, ver: hex.EncodeToString(e[:6])}
+		// Fichiers servis sous /static/ (liens en anglais, 08/12) ; le dossier
+		// embarqué garde son nom « statique ».
+		ajouterStatique(strings.TrimPrefix(p, "statique/"), b)
 		return nil
 	})
+	// Textes des scripts en anglais (SPEC § 159), tirés du catalogue.
+	ajouterStatique("i18n-en.js", i18n.ScriptJS())
+}
+
+// ajouterStatique : fichier servi sous /static/<nom>, compressé une fois.
+func ajouterStatique(nom string, b []byte) {
+	var gz bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&gz, gzip.BestCompression)
+	_, _ = zw.Write(b)
+	_ = zw.Close()
+	e := sha256.Sum256(b)
+	t := mime.TypeByExtension(path.Ext(nom))
+	switch path.Ext(nom) {
+	case ".woff2":
+		t = "font/woff2"
+	case ".webmanifest": // manifeste de l'application installée (PWA)
+		t = "application/manifest+json"
+	case ".ico":
+		t = "image/x-icon"
+	}
+	if t == "" {
+		t = "application/octet-stream"
+	}
+	statiques["/static/"+nom] = &statique{brut: b, gz: gz.Bytes(), type_: t, ver: hex.EncodeToString(e[:6])}
 }
 
 // adresseStatique : chemin avec l'empreinte du contenu.
 func adresseStatique(nom string) string {
-	if s := statiques["/statique/"+nom]; s != nil {
-		return "/statique/" + nom + "?v=" + s.ver
+	if s := statiques["/static/"+nom]; s != nil {
+		return "/static/" + nom + "?v=" + s.ver
 	}
-	return "/statique/" + nom
+	return "/static/" + nom
 }
 
 func servirStatique(w http.ResponseWriter, r *http.Request) {
@@ -123,6 +134,7 @@ func servirStatique(w http.ResponseWriter, r *http.Request) {
 
 type gabarits struct {
 	pages map[string]*template.Template
+	l     i18n.Langue // langue de ces gabarits (SPEC § 159)
 }
 
 // fuseau : fuseau d'affichage des dates (réglage « Interface »).
@@ -136,7 +148,7 @@ func init() {
 	}
 }
 
-func fonctions() template.FuncMap {
+func fonctionsFR() template.FuncMap {
 	return template.FuncMap{
 		"statique": adresseStatique,
 		// familleIP : « IPv4 » ou « IPv6 » (SPEC § 154), affiché à côté d'une
@@ -167,7 +179,7 @@ func fonctions() template.FuncMap {
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
 		"lienMachine": func(nom string) string {
 			if nom == instanceServeur {
-				return "/sante-mirador"
+				return "/mirador-health"
 			}
 			return "/machines/" + url.PathEscape(nom)
 		},
@@ -213,6 +225,13 @@ func fonctions() template.FuncMap {
 		"depuisS": func(s int64) string { return depuis(s * 1000) },
 		// sansIlYA : « il y a 5 min » → « 5 min » (colonne dont le titre le dit déjà).
 		"sansIlYA": func(s string) string { return strings.TrimPrefix(s, "il y a ") },
+		// valeur : valeur déjà mise en forme par le code (« 3 j », « 1,2 Go »),
+		// écrite à l'anglaise si la page est en anglais (SPEC § 159).
+		"valeur": func(s string) string { return s },
+		// message : texte venu du code qui peut mêler des données (résumé
+		// d'une alerte) : traduit s'il est au catalogue (modèles compris),
+		// échappé comme un texte ordinaire (français inchangé).
+		"message":  func(s string) string { return s },
 		"depuisMs": depuis,
 		// joindre : « a, b, c » (liste de noms).
 		"joindre":   func(l []string) string { return strings.Join(l, ", ") },
@@ -240,13 +259,13 @@ func fonctions() template.FuncMap {
 		// dict : paramètres nommés pour un morceau de gabarit (« clé », valeur…).
 		"dict": func(kv ...any) (map[string]any, error) {
 			if len(kv)%2 != 0 {
-				return nil, errors.New("dict : nombre d'arguments impair")
+				return nil, errors.New("dict : nombre d'arguments impair") // i18n:non
 			}
 			m := make(map[string]any, len(kv)/2)
 			for i := 0; i < len(kv); i += 2 {
 				k, ok := kv[i].(string)
 				if !ok {
-					return nil, errors.New("dict : clé non texte")
+					return nil, errors.New("dict : clé non texte") // i18n:non
 				}
 				m[k] = kv[i+1]
 			}
@@ -321,8 +340,9 @@ func fonctions() template.FuncMap {
 		// échouée » (libelle_regle.go, SPEC § 73).
 		"nomAlerte": libelleRegle,
 		// etatAlerte : « en_attente » → « En attente », « active » → « En cours ».
-		"etatAlerte":   etatAlerte,
-		"nomRegleDe":   nomRegleDe,
+		"etatAlerte": etatAlerte,
+		// nomRegleDe : accepte aussi un texte traduit ({{nomRegleDe (t .Titre)}}).
+		"nomRegleDe":   func(v any) string { return nomRegleDe(texteBrut(v)) },
 		"partieExport": partieExport,
 		"groupeRegle":  groupeRegle,
 		"dureeFr":      dureeFr,
@@ -345,11 +365,18 @@ func fonctions() template.FuncMap {
 			}
 			return t
 		},
-		"majuscule": func(s string) string {
-			if s == "" {
-				return s
+		// majuscule : accepte aussi un texte traduit ({{majuscule (t "…")}}).
+		"majuscule": func(v any) any {
+			switch s := v.(type) {
+			case template.HTML:
+				return template.HTML(majusculeDebut(string(s))) // #nosec G203 -- texte déjà échappé par t, seule la 1re lettre change
+			case string:
+				if s == "" {
+					return s
+				}
+				return majusculeDebut(s)
 			}
-			return majusculeDebut(s)
+			return v
 		},
 		"menu": func(href, icone, libelle, actif, cle string, compteur int) lienMenu {
 			return lienMenu{Href: href, Icone: icone, Libelle: libelle, Actif: actif == cle, Compteur: compteur}
@@ -504,8 +531,8 @@ func tailleLisible(n int64) string {
 // ensemble : les morceaux sont lus une fois ; le « contenu » de chaque page
 // est renommé « contenu:dossier/page », et chaque page reçoit une copie de
 // son cadre (8 Ko) qui appelle ce nom-là.
-func chargerGabarits() (*gabarits, error) {
-	g := &gabarits{pages: map[string]*template.Template{}}
+func chargerGabarits(l i18n.Langue) (*gabarits, error) {
+	g := &gabarits{pages: map[string]*template.Template{}, l: l}
 	lire := func(chemin string) (string, error) {
 		b, err := fs.ReadFile(fichiers, chemin)
 		return string(b), err
@@ -514,9 +541,9 @@ func chargerGabarits() (*gabarits, error) {
 	if err != nil {
 		return nil, err
 	}
-	ens, err := template.New("morceaux.html").Funcs(fonctions()).Parse(morceaux)
+	ens, err := template.New("morceaux.html").Funcs(fonctions(l)).Parse(preTraduire(l, morceaux))
 	if err != nil {
-		return nil, fmt.Errorf("gabarit morceaux.html : %w", err)
+		return nil, fmt.Errorf("gabarit morceaux.html : %w", err) // i18n:non
 	}
 	definis := map[string]string{} // nom défini → fichier (doublon refusé)
 	for _, m := range reDefine.FindAllStringSubmatch(morceaux, -1) {
@@ -533,7 +560,7 @@ func chargerGabarits() (*gabarits, error) {
 			return nil, err
 		}
 		if strings.Count(base, `{{template "contenu" .}}`) != 1 {
-			return nil, fmt.Errorf("gabarit %s : un seul {{template \"contenu\" .}} attendu", cadre.base)
+			return nil, fmt.Errorf("gabarit %s : un seul {{template \"contenu\" .}} attendu", cadre.base) // i18n:non
 		}
 		entrees, err := fs.ReadDir(fichiers, cadre.dossier)
 		if err != nil {
@@ -547,24 +574,24 @@ func chargerGabarits() (*gabarits, error) {
 				return nil, err
 			}
 			if strings.Count(texte, `{{define "contenu"}}`) != 1 {
-				return nil, fmt.Errorf("gabarit %s : un seul {{define \"contenu\"}} attendu", e.Name())
+				return nil, fmt.Errorf("gabarit %s : un seul {{define \"contenu\"}} attendu", e.Name()) // i18n:non
 			}
 			texte = strings.Replace(texte, `{{define "contenu"}}`, `{{define "contenu:`+cle+`"}}`, 1)
 			// Un nom déjà défini ailleurs remplacerait l'autre sans bruit :
 			// refusé.
 			for _, m := range reDefine.FindAllStringSubmatch(texte, -1) {
 				if f, ok := definis[m[1]]; ok {
-					return nil, fmt.Errorf("gabarit %s : « %s » déjà défini dans %s", e.Name(), m[1], f)
+					return nil, fmt.Errorf("gabarit %s : « %s » déjà défini dans %s", e.Name(), m[1], f) // i18n:non
 				}
 				definis[m[1]] = e.Name()
 			}
-			if _, err := ens.New("fichier:" + cle).Parse(texte); err != nil {
-				return nil, fmt.Errorf("gabarit %s : %w", e.Name(), err)
+			if _, err := ens.New("fichier:" + cle).Parse(preTraduire(l, texte)); err != nil {
+				return nil, fmt.Errorf("gabarit %s : %w", e.Name(), err) // i18n:non
 			}
-			page := strings.Replace(base, `{{template "contenu" .}}`, `{{template "contenu:`+cle+`" .}}`, 1)
+			page := strings.Replace(preTraduire(l, base), `{{template "contenu" .}}`, `{{template "contenu:`+cle+`" .}}`, 1)
 			t, err := ens.New("page:" + cle).Parse(page)
 			if err != nil {
-				return nil, fmt.Errorf("gabarit %s (%s) : %w", e.Name(), cadre.base, err)
+				return nil, fmt.Errorf("gabarit %s (%s) : %w", e.Name(), cadre.base, err) // i18n:non
 			}
 			g.pages[nom] = t
 		}
@@ -604,22 +631,24 @@ func (g *gabarits) rendreSeule(w http.ResponseWriter, nom, titre string, d donne
 }
 
 func (g *gabarits) rendreSeuleCode(w http.ResponseWriter, code int, nom, titre string, d donneesConnexion) {
-	g.executer(w, code, nom, pageSeule{Titre: titre, D: d})
+	d.Erreur = accorderTexteL(g.l, i18n.Message(g.l, d.Erreur))
+	g.executer(w, code, nom, pageSeule{Titre: i18n.T(g.l, titre), D: d})
 }
 
 // gabaritRelais : page relais d'un lien ouvert depuis un autre site (voir
 // versConnexion). Elle recharge tout de suite la même adresse ; le lien
 // reste là si le navigateur ne suit pas le rechargement.
 var gabaritRelais = template.Must(template.New("relais").Parse(`<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0;url={{.}}"><title>mirador</title></head>
-<body><p><a href="{{.}}">Ouvrir la page</a></p></body></html>
+<html lang="{{.Langue}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0;url={{.Vers}}"><title>mirador</title></head>
+<body><p><a href="{{.Vers}}">{{.Texte}}</a></p></body></html>
 `))
 
-// relais : vers est un chemin de ce site, déjà vérifié (suiteLocale).
+// relais : vers est un chemin de ce site, déjà vérifié (suiteLocale). Texte
+// dans la langue de ces gabarits (SPEC § 159).
 func (g *gabarits) relais(w http.ResponseWriter, vers string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = gabaritRelais.Execute(w, vers)
+	_ = gabaritRelais.Execute(w, struct{ Vers, Texte, Langue string }{vers, i18n.T(g.l, "Ouvrir la page"), string(g.l)})
 }
 
 // lienMenu : une entrée du menu latéral.
@@ -646,28 +675,29 @@ type sectionReglages struct {
 	Ou                     string // pages liées : où la page se trouve dans le menu
 }
 
-// sectionsReglages : pages rangées sous /reglages (onglets).
+// sectionsReglages : pages rangées sous /settings (onglets).
 var sectionsReglages = []sectionReglages{
-	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/reglages/notifications", Aide: "Canaux, principal et secours, routage, heartbeat"},
-	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/reglages/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts"},
-	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/reglages/conservation", Aide: "Durées, plafonds, état réel, estimation"},
-	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegardes", Href: "/reglages/sauvegardes", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate"},
-	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/reglages/serveur", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)"},
-	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/reglages/certificats", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement"},
-	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/reglages/statut", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
-	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/reglages/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
-	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/reglages/interface", Aide: "Fuseau, thème, menu, adresses de l'interface et d'ingestion, debug"},
-	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/reglages/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
+	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat"},
+	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts"},
+	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation"},
+	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegardes", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate"},
+	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)"},
+	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement"},
+	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
+	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
+	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)"},
+	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, adresses de l'interface et d'ingestion, debug"},
+	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
 }
 
 // pagesLieesReglages : réglages rangés ailleurs dans le menu (à leur place
 // logique), rappelés sur la page d'accueil des réglages.
 var pagesLieesReglages = []sectionReglages{
-	{Titre: "Configuration des agents", Href: "/reglages/agents", Ou: "Machines", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
-	{Titre: "Mises à jour des agents", Href: "/mises-a-jour", Ou: "Machines", Aide: "Versions signées, déploiement progressif"},
-	{Titre: "Silences et maintenances", Href: "/sourdine", Ou: "Alertes", Aide: "Silences, inhibitions, dépendances"},
-	{Titre: "Utilisateurs", Href: "/utilisateurs", Ou: "Configuration", Aide: "Comptes, rôles, 2FA"},
-	{Titre: "Sécurité", Href: "/securite", Ou: "Configuration", Aide: "Sessions, verrouillage, liste d'adresses"},
+	{Titre: "Configuration des agents", Href: "/settings/agents", Ou: "Machines", Aide: "Par défaut, par groupe, par machine ; test du masquage"},
+	{Titre: "Mises à jour des agents", Href: "/updates", Ou: "Machines", Aide: "Versions signées, déploiement progressif"},
+	{Titre: "Silences et maintenances", Href: "/mute", Ou: "Alertes", Aide: "Silences, inhibitions, dépendances"},
+	{Titre: "Utilisateurs", Href: "/users", Ou: "Configuration", Aide: "Comptes, rôles, 2FA"},
+	{Titre: "Sécurité", Href: "/security", Ou: "Configuration", Aide: "Sessions, verrouillage, liste d'adresses"},
 	{Titre: "Journal d'audit", Href: "/audit", Ou: "Configuration", Aide: "Qui, quand, avant / après"},
 }
 
@@ -710,6 +740,7 @@ type Page struct {
 	MenuBasCles  []string
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
+	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
 	D            any
 }
 
@@ -719,7 +750,7 @@ func (c *Console) rendre(q *req, nom, titre, menu string, d any) {
 }
 
 func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
-	p := Page{Titre: titre, Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
+	p := Page{Titre: q.T(titre), Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: d}
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
 		p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
@@ -736,6 +767,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.ModeAdminPossible = p.Admin && c.dureeModeAdmin() > 0
 	p.AConfirmer, _ = ListerAConfirmer(q.r.Context(), c.db)
 	p.Olvid = c.olvidActive(q.r.Context())
+	p.Ipam = c.ipamActif(q.r.Context())
 	// Thème : celui choisi par l'utilisateur (sélecteur du menu), sinon
 	// celui du serveur (Réglages › Interface) ; « auto » suit le système.
 	p.Chemin = q.r.URL.RequestURI()
@@ -771,7 +803,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.NbSante = c.nbSante()
 	construireMenu(&p, q.u)
 	p.ClassesAccueil = classesAccueil(q.u)
-	c.pages.executer(q.w, code, nom, p)
+	c.gab(q.l).executer(q.w, code, nom, p)
 }
 
 // drapeau : emoji du drapeau d'un code pays (2 lettres), vide sinon.
@@ -853,3 +885,54 @@ func familleIP(s string) string {
 	}
 	return "IPv6"
 }
+
+// texteBrut : le texte d'une valeur de gabarit, qu'elle sorte de {{t}}
+// (déjà échappée : remise en clair) ou qu'elle soit une simple chaîne.
+func texteBrut(v any) string {
+	switch x := v.(type) {
+	case template.HTML:
+		return html.UnescapeString(string(x))
+	case string:
+		return x
+	}
+	return fmt.Sprint(v)
+}
+
+// preTraduire : chaque {{t "texte fixe"}} est remplacé par sa traduction
+// avant la lecture du gabarit (SPEC § 159). Même sortie, octet pour octet,
+// que la fonction t ; mais ~3 000 appels de moins à garder en mémoire
+// (mesuré : 2,5 Mio par langue) et à exécuter à chaque page.
+//
+// Laissés à la fonction t (rendu identique, seulement plus coûteux) :
+// texte avec une barre oblique inverse (échappement Go), et, à l'intérieur
+// d'une balise (attribut), un texte avec ' " + < > & (html/template les
+// échappe là) ou un attribut d'adresse, de style ou de script.
+func preTraduire(l i18n.Langue, texte string) string {
+	var b strings.Builder
+	b.Grow(len(texte))
+	fait := 0 // octets de texte déjà recopiés
+	for _, loc := range reTFixe.FindAllStringSubmatchIndex(texte, -1) {
+		trad := i18n.Message(l, texte[loc[2]:loc[3]])
+		ok := !strings.Contains(trad, `"`) // jamais de guillemet : sûr partout
+		// Dans une balise (dernier « < » après le dernier « > ») : attribut.
+		avant := texte[:loc[0]]
+		if lt := strings.LastIndexByte(avant, '<'); ok && lt > strings.LastIndexByte(avant, '>') {
+			ok = !strings.ContainsAny(trad, "'+<>&") && !reAttrSensible.MatchString(avant[lt:])
+		}
+		if !ok {
+			continue // laissé à la fonction t
+		}
+		b.WriteString(texte[fait:loc[0]])
+		b.WriteString(echapperTexte.Replace(trad))
+		fait = loc[1]
+	}
+	b.WriteString(texte[fait:])
+	return b.String()
+}
+
+// reTFixe : {{t "texte"}} écrit tel quel (sans variable ni tiret).
+var reTFixe = regexp.MustCompile(`\{\{t "([^"\\]*)"\}\}`)
+
+// reAttrSensible : on est dans la valeur d'un attribut où html/template
+// échappe autrement (adresse, style, script).
+var reAttrSensible = regexp.MustCompile(`(?i)(?:href|src|action|formaction|style|on[a-z]+)\s*=\s*["']?[^"']*$`)

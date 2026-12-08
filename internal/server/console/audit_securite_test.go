@@ -24,7 +24,7 @@ import (
 // quitterModeAdmin : ferme le mode administration ouvert à la connexion.
 func (b *banc) quitterModeAdmin(c *http.Client) {
 	b.t.Helper()
-	if code, _, _ := b.post(c, "/mode-admin/quitter", url.Values{"csrf": {b.csrf(c, "/compte")}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/admin-mode/exit", url.Values{"csrf": {b.csrf(c, "/account")}}); code != http.StatusSeeOther {
 		b.t.Fatalf("quitter le mode administration : %d", code)
 	}
 }
@@ -60,20 +60,20 @@ func TestImportSecuriteCodeFrais(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	// Export sans secret, puis réglages de sécurité relâchés dans le fichier.
-	_, yaml, _ := b.get(c, "/reglages/export.yaml")
+	_, yaml, _ := b.get(c, "/settings/export.yaml")
 	if !strings.Contains(yaml, "duree_max: 12h") {
 		t.Fatalf("export inattendu :\n%s", yaml)
 	}
 	relache := strings.Replace(yaml, "duree_max: 12h", "duree_max: 7d", 1)
-	champs := url.Values{"csrf": {b.csrf(c, "/reglages/export")}, "parties": {"securite"}}
+	champs := url.Values{"csrf": {b.csrf(c, "/settings/export")}, "parties": {"securite"}}
 	// Mode administration ouvert (connexion récente), sans code : refusé.
-	b.postFichier(c, "/reglages/importer", champs, relache)
+	b.postFichier(c, "/settings/import", champs, relache)
 	if s, _ := LireSecurite(context.Background(), b.db); time.Duration(s.DureeMax) != 12*time.Hour {
 		t.Fatalf("sécurité changée par import sans nouveau code : durée max %v", time.Duration(s.DureeMax))
 	}
 	// Avec un code : appliqué.
 	champs.Set("code", b.code(secret))
-	b.postFichier(c, "/reglages/importer", champs, relache)
+	b.postFichier(c, "/settings/import", champs, relache)
 	if s, _ := LireSecurite(context.Background(), b.db); time.Duration(s.DureeMax) != 7*24*time.Hour {
 		t.Fatalf("import avec code non appliqué : durée max %v", time.Duration(s.DureeMax))
 	}
@@ -108,70 +108,66 @@ func TestActionsProtegees(t *testing.T) {
 		m, _ := notif.ListerMaintenances(ctx, b.db)
 		return len(m)
 	}
-	csrf := b.csrf(c, "/compte")
+	csrf := b.csrf(c, "/account")
 
 	// Mode administration fermé, aucun code : tout est refusé.
 	b.quitterModeAdmin(c)
-	csrf = b.csrf(c, "/compte")
-	b.post(c, "/reglages/interface", url.Values{"csrf": {csrf}, "action": {"adresse"}, "ingestion": {"https://attaquant.example"}})
+	csrf = b.csrf(c, "/account")
+	b.post(c, "/settings/interface", url.Values{"csrf": {csrf}, "action": {"adresse"}, "ingestion": {"https://attaquant.example"}})
 	if ingestion() != "" {
 		t.Errorf("adresse d'ingestion changée sans code : %q", ingestion())
 	}
-	b.post(c, "/reglages/interface", url.Values{"csrf": {csrf}, "action": {"general"}, "fuseau": {"Europe/Paris"}, "ingestion": {"https://attaquant.example"}})
+	b.post(c, "/settings/interface", url.Values{"csrf": {csrf}, "action": {"general"}, "fuseau": {"Europe/Paris"}, "ingestion": {"https://attaquant.example"}})
 	if ingestion() != "" {
 		t.Errorf("adresse d'ingestion changée sans code (bloc Général) : %q", ingestion())
 	}
-	b.post(c, "/regles/action", url.Values{"csrf": {csrf}, "action": {"desactiver"}, "nom": {"RegleTest"}})
+	b.post(c, "/rules/action", url.Values{"csrf": {csrf}, "action": {"desactiver"}, "nom": {"RegleTest"}})
 	if !regleActive() {
 		t.Error("règle désactivée sans code")
 	}
-	b.post(c, "/sourdine", url.Values{"csrf": {csrf}, "action": {"maintenance"}, "cible": {`{instance="pve1"}`}, "duree": {"2h"}})
+	b.post(c, "/mute", url.Values{"csrf": {csrf}, "action": {"maintenance"}, "cible": {`{instance="pve1"}`}, "duree": {"2h"}})
 	if maintenances() != 0 {
 		t.Error("maintenance posée sans code")
 	}
-	b.post(c, "/sourdine", url.Values{"csrf": {csrf}, "action": {"silence"}, "selecteur": {`{instance="pve1"}`}, "duree": {"48h"}})
+	b.post(c, "/mute", url.Values{"csrf": {csrf}, "action": {"silence"}, "selecteur": {`{instance="pve1"}`}, "duree": {"48h"}})
 	if silences() != 0 {
 		t.Error("silence de 48 h posé sans code")
 	}
-	b.post(c, "/reglages/notifications", url.Values{"csrf": {csrf}, "action": {"vmalert"}, "url": {"http://127.0.0.1:9"}})
-	if v, _ := alertes.LireReglagesVmalert(ctx, b.db); v.URL != "" {
-		t.Errorf("adresse vmalert changée sans code : %q", v.URL)
-	}
 	// Export avec les secrets : plus par un simple lien, ni sans code.
-	if code, corps, _ := b.get(c, "/reglages/export.yaml?secrets=chiffres"); code != http.StatusSeeOther || strings.Contains(corps, "version:") {
+	if code, corps, _ := b.get(c, "/settings/export.yaml?secrets=chiffres"); code != http.StatusSeeOther || strings.Contains(corps, "version:") {
 		t.Errorf("export avec secrets par un lien : %d", code)
 	}
-	if code, corps, _ := b.post(c, "/reglages/export.yaml", url.Values{"csrf": {csrf}}); code != http.StatusSeeOther || strings.Contains(corps, "version:") {
+	if code, corps, _ := b.post(c, "/settings/export.yaml", url.Values{"csrf": {csrf}}); code != http.StatusSeeOther || strings.Contains(corps, "version:") {
 		t.Errorf("export avec secrets sans code : %d", code)
 	}
 	// Le message dit quoi faire (rien n'est compté comme un essai manqué).
-	if _, corps, _ := b.get(c, "/reglages/export"); !strings.Contains(corps, "code 2FA demandé") {
+	if _, corps, _ := b.get(c, "/settings/export"); !strings.Contains(corps, "code 2FA demandé") {
 		t.Error("message « code 2FA demandé » absent")
 	}
 
 	// Un silence court reste possible sans code (geste courant).
-	b.post(c, "/sourdine", url.Values{"csrf": {csrf}, "action": {"silence"}, "selecteur": {`{instance="pve1"}`}, "duree": {"2h"}})
+	b.post(c, "/mute", url.Values{"csrf": {csrf}, "action": {"silence"}, "selecteur": {`{instance="pve1"}`}, "duree": {"2h"}})
 	if silences() != 1 {
 		t.Error("silence de 2 h refusé sans code")
 	}
 
 	// Avec un code : l'action passe et le mode administration s'ouvre.
-	b.post(c, "/regles/action", url.Values{"csrf": {csrf}, "action": {"desactiver"}, "nom": {"RegleTest"}, "code": {b.code(secret)}})
+	b.post(c, "/rules/action", url.Values{"csrf": {csrf}, "action": {"desactiver"}, "nom": {"RegleTest"}, "code": {b.code(secret)}})
 	if regleActive() {
 		t.Error("règle non désactivée avec le code")
 	}
 	// Mode ouvert : plus de code pour la suite.
-	b.post(c, "/reglages/interface", url.Values{"csrf": {csrf}, "action": {"adresse"}, "ingestion": {"https://ingest.exemple.fr"}})
+	b.post(c, "/settings/interface", url.Values{"csrf": {csrf}, "action": {"adresse"}, "ingestion": {"https://ingest.exemple.fr"}})
 	if ingestion() != "https://ingest.exemple.fr" {
 		t.Errorf("adresse d'ingestion en mode administration : %q", ingestion())
 	}
-	if code, corps, h := b.post(c, "/reglages/export.yaml", url.Values{"csrf": {csrf}}); code != http.StatusOK || !strings.Contains(corps, "version:") ||
+	if code, corps, h := b.post(c, "/settings/export.yaml", url.Values{"csrf": {csrf}}); code != http.StatusOK || !strings.Contains(corps, "version:") ||
 		!strings.Contains(h.Get("Content-Disposition"), "mirador-configuration") {
 		t.Errorf("export avec secrets en mode administration : %d", code)
 	}
 	// Réactiver une règle ne demande jamais de code (plus de surveillance).
 	b.quitterModeAdmin(c)
-	b.post(c, "/regles/action", url.Values{"csrf": {b.csrf(c, "/compte")}, "action": {"activer"}, "nom": {"RegleTest"}})
+	b.post(c, "/rules/action", url.Values{"csrf": {b.csrf(c, "/account")}, "action": {"activer"}, "nom": {"RegleTest"}})
 	if !regleActive() {
 		t.Error("règle non réactivée")
 	}
@@ -182,20 +178,20 @@ func TestOuvrirModeAdmin(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	b.quitterModeAdmin(c)
-	_, corps, _ := b.get(c, "/compte")
-	if !strings.Contains(corps, `action="/mode-admin/ouvrir"`) || strings.Contains(corps, "data-mode-admin") {
+	_, corps, _ := b.get(c, "/account")
+	if !strings.Contains(corps, `action="/admin-mode/open"`) || strings.Contains(corps, "data-mode-admin") {
 		t.Fatal("formulaire d'ouverture absent, ou mode encore ouvert")
 	}
 	csrf := trouver(t, reCSRF, corps)
-	b.post(c, "/mode-admin/ouvrir", url.Values{"csrf": {csrf}, "code": {"000000"}, "retour": {"/compte"}})
-	if _, corps, _ := b.get(c, "/compte"); strings.Contains(corps, "data-mode-admin") {
+	b.post(c, "/admin-mode/open", url.Values{"csrf": {csrf}, "code": {"000000"}, "retour": {"/account"}})
+	if _, corps, _ := b.get(c, "/account"); strings.Contains(corps, "data-mode-admin") {
 		t.Fatal("mode ouvert avec un code faux")
 	}
-	code, _, h := b.post(c, "/mode-admin/ouvrir", url.Values{"csrf": {csrf}, "code": {b.code(secret)}, "retour": {"https://ailleurs.example/"}})
+	code, _, h := b.post(c, "/admin-mode/open", url.Values{"csrf": {csrf}, "code": {b.code(secret)}, "retour": {"https://ailleurs.example/"}})
 	if code != http.StatusSeeOther || h.Get("Location") != "/" {
 		t.Fatalf("retour hors du site accepté : %d %s", code, h.Get("Location"))
 	}
-	if _, corps, _ := b.get(c, "/compte"); !strings.Contains(corps, "data-mode-admin") {
+	if _, corps, _ := b.get(c, "/account"); !strings.Contains(corps, "data-mode-admin") {
 		t.Fatal("mode non ouvert avec un code juste")
 	}
 }
@@ -210,12 +206,12 @@ func TestRoleAvantCorps(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl := b.client()
-	b.post(cl, "/connexion", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
-	_, corps, _ := b.get(cl, "/connexion/2fa-creer")
+	b.post(cl, "/login", url.Values{"nom": {"lea"}, "mot_de_passe": {"mot de passe de lea"}})
+	_, corps, _ := b.get(cl, "/login/2fa-setup")
 	sl := strings.ReplaceAll(trouver(t, reSecret, corps), " ", "")
-	b.post(cl, "/connexion/2fa-creer", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
+	b.post(cl, "/login/2fa-setup", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(sl)}})
 	// Sans jeton CSRF : la réponse est celle du rôle, pas celle du jeton.
-	code, corps, _ := b.post(cl, "/mises-a-jour/publier", url.Values{"x": {strings.Repeat("a", 4096)}})
+	code, corps, _ := b.post(cl, "/updates/publish", url.Values{"x": {strings.Repeat("a", 4096)}})
 	if code != http.StatusForbidden || !strings.Contains(corps, "rôle admin") {
 		t.Fatalf("compte lecture : %d %q (rôle attendu avant le jeton)", code, corps)
 	}
@@ -225,7 +221,7 @@ func TestRoleAvantCorps(t *testing.T) {
 	if err := notif.EcrireReglages(ctx, b.db, r, cleTest, "test", b.h.maintenant()); err != nil {
 		t.Fatal(err)
 	}
-	if _, corps, _ := b.get(cl, "/reglages/notifications"); strings.Contains(corps, "sujet-tres-secret") || !strings.Contains(corps, "https://ntfy.exemple.fr/***") {
+	if _, corps, _ := b.get(cl, "/settings/notifications"); strings.Contains(corps, "sujet-tres-secret") || !strings.Contains(corps, "https://ntfy.exemple.fr/***") {
 		t.Error("sujet ntfy visible par un compte lecture")
 	}
 }
@@ -302,32 +298,32 @@ func TestSuiteApresConnexion(t *testing.T) {
 	c0, secret := b.premierAdmin("admin", mdpAdmin)
 	_ = c0
 	c := b.client()
-	_, _, h := b.get(c, "/alertes/12?onglet=graphique")
+	_, _, h := b.get(c, "/alerts/12?onglet=graphique")
 	vers := h.Get("Location")
-	if vers != "/connexion?suite="+url.QueryEscape("/alertes/12?onglet=graphique") {
+	if vers != "/login?suite="+url.QueryEscape("/alerts/12?onglet=graphique") {
 		t.Fatalf("redirection : %s", vers)
 	}
 	_, corps, _ := b.get(c, vers)
-	if !strings.Contains(corps, `name="suite" value="/alertes/12?onglet=graphique"`) {
+	if !strings.Contains(corps, `name="suite" value="/alerts/12?onglet=graphique"`) {
 		t.Fatal("page demandée absente du formulaire de connexion")
 	}
-	b.post(c, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}, "suite": {"/alertes/12?onglet=graphique"}})
-	_, corps, _ = b.get(c, "/connexion/code")
-	code, _, h := b.post(c, "/connexion/code", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(secret)}})
-	if code != http.StatusSeeOther || h.Get("Location") != "/alertes/12?onglet=graphique" {
+	b.post(c, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}, "suite": {"/alerts/12?onglet=graphique"}})
+	_, corps, _ = b.get(c, "/login/code")
+	code, _, h := b.post(c, "/login/code", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(secret)}})
+	if code != http.StatusSeeOther || h.Get("Location") != "/alerts/12?onglet=graphique" {
 		t.Fatalf("après la connexion : %d %s", code, h.Get("Location"))
 	}
 	// Adresses refusées : autre site, pages de connexion, adresses des scripts.
-	for _, mauvaise := range []string{"https://ailleurs.example/x", "//ailleurs.example/x", `/\ailleurs.example`, "/connexion/code", "/deconnexion",
-		"/statique/mirador.js", "/donnees/courbe?x=1", "/fragments/alertes", "/", "", "/" + strings.Repeat("a", 600)} {
+	for _, mauvaise := range []string{"https://ailleurs.example/x", "//ailleurs.example/x", `/\ailleurs.example`, "/login/code", "/logout",
+		"/static/mirador.js", "/data/chart?x=1", "/fragments/alerts", "/", "", "/" + strings.Repeat("a", 600)} {
 		if s := suiteLocale(mauvaise); s != "" {
 			t.Errorf("suiteLocale(%q) = %q", mauvaise, s)
 		}
 	}
 	c2 := b.client()
-	b.post(c2, "/connexion", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}, "suite": {"https://ailleurs.example/x"}})
-	_, corps, _ = b.get(c2, "/connexion/code")
-	if _, _, h := b.post(c2, "/connexion/code", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(secret)}}); h.Get("Location") != "/" {
+	b.post(c2, "/login", url.Values{"nom": {"admin"}, "mot_de_passe": {mdpAdmin}, "suite": {"https://ailleurs.example/x"}})
+	_, corps, _ = b.get(c2, "/login/code")
+	if _, _, h := b.post(c2, "/login/code", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "code": {b.code(secret)}}); h.Get("Location") != "/" {
 		t.Fatalf("suite vers un autre site suivie : %s", h.Get("Location"))
 	}
 }
@@ -353,13 +349,13 @@ func TestRelaisLienExterne(t *testing.T) {
 		return resp.StatusCode, corps.String(), resp.Header
 	}
 	externe := []string{"Sec-Fetch-Site", "cross-site", "Sec-Fetch-Mode", "navigate", "Sec-Fetch-Dest", "document"}
-	code, corps, _ := demande(http.MethodGet, "/alertes/7?a=1&b=2", externe...)
-	if code != http.StatusOK || !strings.Contains(corps, `http-equiv="refresh" content="0;url=/alertes/7?a=1&amp;b=2"`) {
+	code, corps, _ := demande(http.MethodGet, "/alerts/7?a=1&b=2", externe...)
+	if code != http.StatusOK || !strings.Contains(corps, `http-equiv="refresh" content="0;url=/alerts/7?a=1&amp;b=2"`) {
 		t.Fatalf("relais : %d %s", code, corps)
 	}
 	// Rechargement « de l'intérieur » : plus de relais (pas de boucle).
-	if code, _, h := demande(http.MethodGet, "/alertes/7", "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Mode", "navigate", "Sec-Fetch-Dest", "document"); code != http.StatusSeeOther ||
-		!strings.HasPrefix(h.Get("Location"), "/connexion") {
+	if code, _, h := demande(http.MethodGet, "/alerts/7", "Sec-Fetch-Site", "same-origin", "Sec-Fetch-Mode", "navigate", "Sec-Fetch-Dest", "document"); code != http.StatusSeeOther ||
+		!strings.HasPrefix(h.Get("Location"), "/login") {
 		t.Fatalf("après le relais : %d %s", code, h.Get("Location"))
 	}
 	// Jamais de relais vers un autre site, ni pour une image ou un cadre.
@@ -368,11 +364,11 @@ func TestRelaisLienExterne(t *testing.T) {
 		strings.HasPrefix(h.Get("Location"), "//") {
 		t.Fatalf("relais vers un autre site :\n%s", corps)
 	}
-	if code, _, _ := demande(http.MethodGet, "/alertes/7", "Sec-Fetch-Site", "cross-site", "Sec-Fetch-Mode", "no-cors", "Sec-Fetch-Dest", "image"); code != http.StatusSeeOther {
+	if code, _, _ := demande(http.MethodGet, "/alerts/7", "Sec-Fetch-Site", "cross-site", "Sec-Fetch-Mode", "no-cors", "Sec-Fetch-Dest", "image"); code != http.StatusSeeOther {
 		t.Fatalf("image d'un autre site : %d", code)
 	}
 	// Une écriture venue d'un autre site reste refusée.
-	if code, _, _ := demande(http.MethodPost, "/alertes/7", externe...); code != http.StatusForbidden {
+	if code, _, _ := demande(http.MethodPost, "/alerts/7", externe...); code != http.StatusForbidden {
 		t.Fatalf("écriture d'un autre site : %d", code)
 	}
 }

@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Journal d'audit lisible (SPEC § 28, maquette validée le 15/11) : actions
@@ -32,7 +34,7 @@ var categoriesAudit = []categorieAudit{
 	{"comptes", "Comptes", []string{"utilisateur", "compte", "passkey", "code_secours"}},
 	{"machines", "Machines", []string{"machine", "equipement", "approuvee", "en_attente", "enrolement", "jeton", "token", "config", "surveillance", "collecteur", "certificat_syslog", "certsyslog", "agent", "renomm", "supprim"}},
 	{"modeles", "Modèles", []string{"modele"}},
-	{"regles", "Règles", []string{"regle", "reglages_vmalert"}},
+	{"regles", "Règles", []string{"regle", "reglages_vmalert"}}, // reglages_vmalert : anciennes lignes (SPEC § 161)
 	{"alertes", "Alertes", []string{"silence", "maintenance", "inhibition", "dependance", "acquittement"}},
 	{"notif", "Notifications", []string{"reglages_notifications", "olvid", "canal", "notif"}},
 	{"maj", "Mises à jour", []string{"cles_publiques", "depot_versions", "version", "maj_"}},
@@ -69,7 +71,7 @@ func estSensible(action string) bool {
 var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« token_remis »…), aucun secret
 	"regle":                            "Règle %s créée ou modifiée",
 	"regle_supprimee":                  "Règle %s supprimée",
-	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés",
+	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés", // fonction supprimée (SPEC § 161), gardé pour l'historique
 	"silence":                          "Silence posé (%s)",
 	"silence_annule":                   "Silence %s annulé",
 	"maintenance":                      "Maintenance %s créée ou modifiée",
@@ -124,17 +126,23 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 }
 
 // phraseAudit : phrase lisible ; code inconnu : code « humanisé ».
-func phraseAudit(action, objet string) string {
+func phraseAudit(action, objet string) string { return phraseAuditL(i18n.FR, action, objet) }
+
+// phraseAuditL : phrase lisible dans une langue (le code d'action, lui,
+// n'est jamais traduit).
+func phraseAuditL(l i18n.Langue, action, objet string) string {
 	if p, ok := phrasesAudit[action]; ok {
+		p = i18n.T(l, p)
 		if strings.Contains(p, "%s") {
 			if objet == "" {
-				return strings.TrimSpace(strings.NewReplacer(" %s", "", "(%s)", "", " : %s", "").Replace(p))
+				return strings.TrimSpace(strings.NewReplacer(" %s", "", "(%s)", "", " : %s", "", ": %s", "").Replace(p))
 			}
 			return fmt.Sprintf(p, objet)
 		}
 		return p
 	}
 	t := majusculeDebut(strings.ReplaceAll(action, "_", " "))
+	t = i18n.T(l, t) // « Sondes » → « Probes » s'il est au catalogue
 	if objet != "" {
 		t += " — " + objet
 	}
@@ -248,6 +256,30 @@ func aplatir(s string) (map[string]string, bool) {
 	return out, true
 }
 
+// valeurAuditL : valeurs écrites par aplatir et clesChangees (« (vide) »,
+// « 3 éléments », « 2 autres ») dans la langue ; toute autre valeur (saisie
+// par quelqu'un) reste telle quelle.
+func valeurAuditL(l i18n.Langue, s string) string {
+	if l == i18n.FR {
+		return s
+	}
+	switch s {
+	case "(vide)", "1 élément", "nouvelle 2FA":
+		return i18n.T(l, s)
+	}
+	if t, ok := strings.CutSuffix(s, " éléments"); ok {
+		if n, err := strconv.Atoi(t); err == nil {
+			return i18n.Tf(l, "%d éléments", n)
+		}
+	}
+	if t, ok := strings.CutSuffix(s, " autres"); ok {
+		if n, err := strconv.Atoi(t); err == nil {
+			return i18n.Tf(l, "%d autres", n)
+		}
+	}
+	return s
+}
+
 func court(s string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if r := []rune(s); len(r) > 80 {
@@ -276,11 +308,11 @@ func lienAudit(action, objet string) string {
 	}
 	switch {
 	case strings.HasPrefix(action, "regle"):
-		return "/regles/modifier/" + url.PathEscape(objet)
+		return "/rules/edit/" + url.PathEscape(objet)
 	case strings.HasPrefix(action, "modele_perso"), action == "modele_services":
-		return "/modeles#" + url.PathEscape(objet)
+		return "/templates#" + url.PathEscape(objet)
 	case strings.HasPrefix(action, "utilisateur"):
-		return "/utilisateurs"
+		return "/users"
 	case strings.HasPrefix(action, "equipement"), action == "approuvee", action == "en_attente", action == "token_remis":
 		return "/machines/" + url.PathEscape(objet)
 	}
@@ -392,12 +424,13 @@ func (c *Console) pageAudit(q *req) {
 	noms := c.nomsMachinesParID(q.r.Context())
 	for _, l := range ls {
 		t := time.Unix(l.Le, 0).In(fuseau.Load())
-		v := ligneAuditVue{ligneAudit: l, Heure: t.Format("15:04"), Cat: categorieDe(l.Action), Phrase: remplacerPortees(phraseAudit(l.Action, l.Objet), noms),
+		v := ligneAuditVue{ligneAudit: l, Heure: t.Format("15:04"), Cat: categorieDe(l.Action), Phrase: remplacerPortees(phraseAuditL(q.l, l.Action, l.Objet), noms),
 			Lien: lienAudit(l.Action, l.Objet), Sensible: estSensible(l.Action), Changes: clesChangees(l.Avant, l.Apres)}
 		for i := range v.Changes { // « machine:2 » → nom, aussi dans les valeurs
-			v.Changes[i].Avant, v.Changes[i].Apres = remplacerPortees(v.Changes[i].Avant, noms), remplacerPortees(v.Changes[i].Apres, noms)
+			ch := &v.Changes[i]
+			ch.Avant, ch.Apres = remplacerPortees(valeurAuditL(q.l, ch.Avant), noms), remplacerPortees(valeurAuditL(q.l, ch.Apres), noms)
 		}
-		if j := libelleJour(t, q.t); j != jour {
+		if j := libelleJourL(q.l, t, q.t); j != jour {
 			v.Jour, jour = j, j
 		}
 		d.Lignes = append(d.Lignes, v)
@@ -426,15 +459,18 @@ func (c *Console) pageAudit(q *req) {
 
 // libelleJour : « Aujourd'hui · samedi 15/11 », « Hier · … » ou
 // « jeudi 13/11/2026 ».
-func libelleJour(t, maintenant time.Time) string {
+func libelleJour(t, maintenant time.Time) string { return libelleJourL(i18n.FR, t, maintenant) }
+
+// libelleJourL : libelleJour dans une langue (« Today · Saturday 15/11 »).
+func libelleJourL(l i18n.Langue, t, maintenant time.Time) string {
 	m := maintenant.In(t.Location())
-	jour := [...]string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}[t.Weekday()]
+	jour := i18n.T(l, [...]string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}[t.Weekday()])
 	a, b := t.Format("2006-01-02"), m.Format("2006-01-02")
 	switch {
 	case a == b:
-		return "Aujourd'hui · " + jour + " " + t.Format("02/01")
+		return i18n.T(l, "Aujourd'hui") + " · " + jour + " " + t.Format("02/01")
 	case a == m.AddDate(0, 0, -1).Format("2006-01-02"):
-		return "Hier · " + jour + " " + t.Format("02/01")
+		return i18n.T(l, "Hier") + " · " + jour + " " + t.Format("02/01")
 	}
 	return jour + " " + t.Format("02/01/2006")
 }
@@ -453,8 +489,8 @@ func (c *Console) csvAudit(q *req) {
 	w := csv.NewWriter(q.w)
 	_ = w.Write([]string{"date", "qui", "adresse", "categorie", "action", "objet", "phrase", "avant", "apres"})
 	for _, l := range ls {
-		_ = w.Write([]string{time.Unix(l.Le, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05"), l.Qui, l.Adresse, categorieDe(l.Action).Titre,
-			l.Action, csvSur(l.Objet), csvSur(phraseAudit(l.Action, l.Objet)), csvSur(l.Avant), csvSur(l.Apres)})
+		_ = w.Write([]string{time.Unix(l.Le, 0).In(fuseau.Load()).Format("2006-01-02 15:04:05"), l.Qui, l.Adresse, q.T(categorieDe(l.Action).Titre),
+			l.Action, csvSur(l.Objet), csvSur(phraseAuditL(q.l, l.Action, l.Objet)), csvSur(l.Avant), csvSur(l.Apres)})
 	}
 	w.Flush()
 }

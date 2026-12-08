@@ -4,11 +4,13 @@ package console
 
 import (
 	"errors"
+	"fmt"
 	"html/template"
 	"net/url"
 	"regexp"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/notif"
 )
 
@@ -50,9 +52,10 @@ func htmlTelegramSur(s string) (template.HTML, bool) {
 	return template.HTML(s), true
 }
 
-// apercus : le message d'exemple du type, tel que chaque canal l'enverrait.
-func apercusMsg(typ string, md *notif.Modele, canal, lien string, loc *time.Location) []apercuModeleMsg {
-	m := notif.MessageExemple(typ, time.Now())
+// apercus : le message d'exemple du type, tel que chaque canal l'enverrait,
+// dans la langue des messages (SPEC § 159).
+func apercusMsg(typ string, md *notif.Modele, canal, lien string, loc *time.Location, l i18n.Langue) []apercuModeleMsg {
+	m := notif.MessageExempleL(l, typ, time.Now())
 	if lien == "" {
 		lien = "https://mirador.exemple.fr"
 	}
@@ -61,7 +64,7 @@ func apercusMsg(typ string, md *notif.Modele, canal, lien string, loc *time.Loca
 		{notif.NomTelegram, "Telegram"}, {notif.NomNtfy, "ntfy / téléphone"}, {notif.NomEmail, "E-mail"},
 		{notif.NomOlvid, "Olvid"}, {notif.NomWebhook, "Webhook (Discord, Slack…)"},
 	} {
-		o := notif.Mise{Fuseau: loc, Lien: lien, Canal: c.cle}
+		o := notif.Mise{Fuseau: loc, Lien: lien, Canal: c.cle, Langue: l}
 		if md != nil {
 			cleM := typ
 			if canal != "" {
@@ -121,7 +124,8 @@ func (c *Console) donneesModelesMsg(q *req, typ, canal string) (donneesModelesMs
 	md, ok := r.Modeles[notif.CleModele(d.Type, d.Canal)]
 	d.Perso = ok
 	if !ok {
-		md = notif.ModeleDepart(d.Type)
+		// Point de départ dans la langue des messages.
+		md = notif.ModeleDepartL(i18n.Lire(r.Langue), d.Type)
 	}
 	d.M = md
 	loc, _ := time.LoadLocation(r.Fuseau)
@@ -129,9 +133,9 @@ func (c *Console) donneesModelesMsg(q *req, typ, canal string) (donneesModelesMs
 		loc = time.UTC
 	}
 	if ok {
-		d.Apercus = apercusMsg(d.Type, &md, d.Canal, r.Lien, loc)
+		d.Apercus = apercusMsg(d.Type, &md, d.Canal, r.Lien, loc, i18n.Lire(r.Langue))
 	} else {
-		d.Apercus = apercusMsg(d.Type, nil, "", r.Lien, loc)
+		d.Apercus = apercusMsg(d.Type, nil, "", r.Lien, loc, i18n.Lire(r.Langue))
 	}
 	cn := r.Canaux
 	for _, x := range d.Canaux {
@@ -156,7 +160,7 @@ func (c *Console) postModelesMsg(q *req) {
 	f := champs{q}
 	d, r := c.donneesModelesMsg(q, f.texte("type"), f.texte("canal"))
 	cle := notif.CleModele(d.Type, d.Canal)
-	vers := "/reglages/notifications/modeles?type=" + url.QueryEscape(d.Type) + "&canal=" + url.QueryEscape(d.Canal)
+	vers := "/settings/notifications/templates?type=" + url.QueryEscape(d.Type) + "&canal=" + url.QueryEscape(d.Canal)
 	saisi := notif.Modele{Titre: q.r.PostFormValue("titre"), Corps: q.r.PostFormValue("corps")}
 	switch f.texte("action") {
 	case "apercu": // sans enregistrer
@@ -168,7 +172,7 @@ func (c *Console) postModelesMsg(q *req) {
 		if loc == nil {
 			loc = time.UTC
 		}
-		d.Apercus = apercusMsg(d.Type, &saisi, d.Canal, r.Lien, loc)
+		d.Apercus = apercusMsg(d.Type, &saisi, d.Canal, r.Lien, loc, i18n.Lire(r.Langue))
 		c.rendre(q, "modeles_notif", "Modèles des messages", "reglages", d)
 		return
 	case "defaut":
@@ -182,7 +186,7 @@ func (c *Console) postModelesMsg(q *req) {
 	case "enregistrer", "essai":
 		if err := saisi.Valider(); err != nil {
 			d.M, d.Perso, d.Erreur = saisi, true, err.Error()
-			c.flash(q, "", "Modèle non enregistré : "+err.Error())
+			c.flash(q, "", fmt.Sprintf("Modèle non enregistré : %s", err.Error()))
 			c.rendre(q, "modeles_notif", "Modèles des messages", "reglages", d)
 			return
 		}
@@ -203,7 +207,7 @@ func (c *Console) postModelesMsg(q *req) {
 			canal = r.Canaux.Principal
 		}
 		_, err := notif.DemanderEssaiModele(ctx, c.db, canal, d.Type, q.t)
-		c.retour(q, vers, err, "modèle enregistré ; essai demandé sur "+canal+" (résultat dans Notifications › Tests)")
+		c.retour(q, vers, err, fmt.Sprintf("modèle enregistré ; essai demandé sur %s (résultat dans Notifications › Tests)", canal))
 		return
 	}
 	c.retour(q, vers, errors.New("action inconnue"), "")

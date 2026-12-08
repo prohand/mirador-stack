@@ -206,3 +206,29 @@ func TestTokenLieALaMachine(t *testing.T) {
 		t.Errorf("après avoir délié : %d", c)
 	}
 }
+
+// IPAM (SPEC § 158) : « ipam » posé par le serveur quand l'IPAM est activé,
+// seulement pour un agent qui annonce « ipam » ; une valeur glissée dans les
+// réglages des agents ne compte pas.
+func TestIpamSelonCapacite(t *testing.T) {
+	b := nouveauBanc(t)
+	token, _ := TokenManuel(ctx, b.db, "pc", "admin", t0)
+	if _, err := b.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le) VALUES ('config_agent:defaut', '{"ipam":true}', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	recent := func() string {
+		return b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "", protocole.EnteteCapacites, protocole.Capacites).Body.String()
+	}
+	if c := recent(); strings.Contains(c, "ipam") {
+		t.Fatalf("IPAM désactivé : %s", c)
+	}
+	if _, err := b.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le) VALUES ('ipam', '{"actif":true,"agents":true,"unifi":true,"libre_jours":30,"plein_pct":90,"historique_jours":90}', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if c := recent(); !strings.Contains(c, `"ipam":true`) {
+		t.Errorf("IPAM activé, agent récent : %s", c)
+	}
+	if c := b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "", protocole.EnteteCapacites, protocole.CapaciteSurveillance).Body.String(); strings.Contains(c, "ipam") {
+		t.Errorf("agent sans la capacité : %s", c)
+	}
+}

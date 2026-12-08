@@ -64,7 +64,7 @@ func TestAbonnementPushDepuisLeCompte(t *testing.T) {
 	t.Cleanup(func() { notif.ClientPush = avant })
 
 	// La page donne la clé publique du serveur et prévient que le canal est coupé.
-	_, corps, _ := b.get(c, "/compte")
+	_, corps, _ := b.get(c, "/account")
 	cle := trouver(t, reClePush, corps)
 	if brut, err := base64.RawURLEncoding.DecodeString(cle); err != nil || len(brut) != 65 {
 		t.Fatalf("clé publique des notifications : %q", cle)
@@ -76,7 +76,7 @@ func TestAbonnementPushDepuisLeCompte(t *testing.T) {
 	auth := make([]byte, 16)
 	_, _ = rand.Read(auth)
 	abonnement := func(adresse string) url.Values {
-		return url.Values{"csrf": {b.csrf(c, "/compte")}, "adresse": {adresse},
+		return url.Values{"csrf": {b.csrf(c, "/account")}, "adresse": {adresse},
 			"p256dh": {base64.RawURLEncoding.EncodeToString(appareil.PublicKey().Bytes())}, "auth": {base64.RawURLEncoding.EncodeToString(auth)}}
 	}
 	nombre := func() int {
@@ -88,36 +88,36 @@ func TestAbonnementPushDepuisLeCompte(t *testing.T) {
 	// Mode administration fermé, sans code : refusé (une session volée ne
 	// suffit pas à faire partir les alertes vers un autre téléphone).
 	b.quitterModeAdmin(c)
-	b.post(c, "/compte/push/abonner", abonnement("https://fcm.googleapis.com/fcm/send/abc"), entetes...)
+	b.post(c, "/account/push/subscribe", abonnement("https://fcm.googleapis.com/fcm/send/abc"), entetes...)
 	if nombre() != 0 {
 		t.Fatal("appareil abonné sans code 2FA")
 	}
 	// Avec le code : abonné ; adresse d'un service inconnu : refusée.
 	v := abonnement("https://fcm.googleapis.com/fcm/send/abc")
 	v.Set("code", b.code(secret))
-	b.post(c, "/compte/push/abonner", v, entetes...)
+	b.post(c, "/account/push/subscribe", v, entetes...)
 	if nombre() != 1 {
 		t.Fatal("appareil non abonné avec le code")
 	}
-	b.post(c, "/compte/push/abonner", abonnement("https://127.0.0.1:9441/x"), entetes...)
-	b.post(c, "/compte/push/abonner", abonnement("https://attaquant.example/x"), entetes...)
+	b.post(c, "/account/push/subscribe", abonnement("https://127.0.0.1:9441/x"), entetes...)
+	b.post(c, "/account/push/subscribe", abonnement("https://attaquant.example/x"), entetes...)
 	if nombre() != 1 {
 		t.Fatal("adresse hors des services de push acceptée")
 	}
-	_, corps, _ = b.get(c, "/compte")
+	_, corps, _ = b.get(c, "/account")
 	if !strings.Contains(corps, "Chrome sur Android") || !strings.Contains(corps, "fcm.googleapis.com") || strings.Contains(corps, "/fcm/send/abc") {
 		t.Error("liste des appareils : nom ou service absent, ou adresse de l'abonnement affichée")
 	}
 	// Essai : une notification part ; pas deux coup sur coup.
-	csrf := b.csrf(c, "/compte")
-	b.post(c, "/compte/push/tester", url.Values{"csrf": {csrf}})
-	b.post(c, "/compte/push/tester", url.Values{"csrf": {csrf}})
+	csrf := b.csrf(c, "/account")
+	b.post(c, "/account/push/test", url.Values{"csrf": {csrf}})
+	b.post(c, "/account/push/test", url.Values{"csrf": {csrf}})
 	if n := faux.appels.Load(); n != 1 {
 		t.Fatalf("%d notification(s) d'essai parties, 1 attendue", n)
 	}
 	// Retrait.
 	l, _ := notif.ListerAppareilsPush(ctx, b.db, 1)
-	b.post(c, "/compte/push/retirer", url.Values{"csrf": {csrf}, "id": {itoa(l[0].ID)}})
+	b.post(c, "/account/push/unsubscribe", url.Values{"csrf": {csrf}, "id": {itoa(l[0].ID)}})
 	if nombre() != 0 {
 		t.Fatal("appareil non retiré")
 	}

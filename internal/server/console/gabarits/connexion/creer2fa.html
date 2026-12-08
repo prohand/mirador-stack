@@ -1,16 +1,16 @@
 {{define "contenu"}}
-<p class="connexion-sous-titre">La double authentification est <strong>obligatoire</strong>. Scanner ce QR code avec une application 2FA (Aegis, FreeOTP, Google Authenticator…), puis saisir le code affiché.</p>
-<p class="centre"><img src="{{.D.QR}}" alt="QR code de la 2FA" width="240" height="240"></p>
-<p>Ou saisir la clé à la main : <code class="secret">{{.D.Secret}}</code></p>
-<form method="post" action="/connexion/2fa-creer" class="pile">
+<p class="connexion-sous-titre">{{t "La double authentification est"}} <strong>{{t "obligatoire"}}</strong>{{t ". Scanner ce QR code avec une application 2FA (Aegis, FreeOTP, Google Authenticator…), puis saisir le code affiché."}}</p>
+<p class="centre"><img src="{{.D.QR}}" alt="{{t "QR code de la 2FA"}}" width="240" height="240"></p>
+<p>{{t "Ou saisir la clé à la main :"}} <code class="secret">{{.D.Secret}}</code></p>
+<form method="post" action="/login/2fa-setup" class="pile">
   {{template "csrf" .D.Jeton}}
   {{/* Gestionnaires de mots de passe : même repères que la page du code
        (compte « username », champ id « totp », autocomplete
        « one-time-code ») : la clé ajoutée à Bitwarden / Vaultwarden peut
        remplir le premier code. */}}
   <input type="text" name="username" value="{{.D.Nom}}" autocomplete="username" readonly hidden>
-  <label for="totp">Code 2FA (TOTP)</label>
-  <input id="totp" class="champ-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus placeholder="123456" aria-label="Code 2FA à usage unique (TOTP)">
-  <button>Enregistrer la 2FA</button>
+  <label for="totp">{{t "Code 2FA (TOTP)"}}</label>
+  <input id="totp" class="champ-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus placeholder="123456" aria-label="{{t "Code 2FA à usage unique (TOTP)"}}">
+  <button>{{t "Enregistrer la 2FA"}}</button>
 </form>
 {{end}}

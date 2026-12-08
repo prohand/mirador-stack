@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -139,7 +140,10 @@ func (g *Aiguilleur) ajouterExtraits(ctx context.Context, m *Message, r *Reglage
 
 // ajouterChangements (hors verrou) : dernier changement de la machine avant
 // chaque alerte nouvelle du message (SPEC § 47).
-func (g *Aiguilleur) ajouterChangements(ctx context.Context, m *Message) {
+//
+// l : langue des messages (SPEC § 159) ; le texte du changement est traduit
+// s'il est au catalogue.
+func (g *Aiguilleur) ajouterChangements(ctx context.Context, m *Message, l i18n.Langue) {
 	if g.opt.Changement == nil || m.Type != TypeAlerte || m.Site != "" || m.Nouvelles == 0 {
 		return
 	}
@@ -160,10 +164,10 @@ func (g *Aiguilleur) ajouterChangements(ctx context.Context, m *Message) {
 			m.Changements = map[uint64]string{}
 		}
 		ecart := debut.Sub(quand).Round(time.Minute)
-		avant := "juste avant"
+		avant := i18n.T(l, "juste avant")
 		if ecart >= time.Minute {
-			avant = strings.TrimSuffix(dureeCourte(ecart), " 0s") + " avant"
+			avant = i18n.Valeur(l, strings.TrimSuffix(dureeCourte(ecart), " 0s")) + " " + i18n.T(l, "avant")
 		}
-		m.Changements[a.Etiquettes.Hash()] = avant + " : " + texte
+		m.Changements[a.Etiquettes.Hash()] = avant + deuxPoints(l) + i18n.Message(l, texte)
 	}
 }

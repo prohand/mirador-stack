@@ -13,9 +13,33 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/modeles"
 )
+
+// modeleAffiche : un modèle livré avec ses textes (titre, description,
+// seuils, listes) dans la langue de l'interface (SPEC § 159) ; une copie,
+// le modèle partagé n'est jamais modifié. Un modèle personnel reste tel
+// quel (ce sont les mots de l'utilisateur).
+func modeleAffiche(l i18n.Langue, mod *modeles.Modele) *modeles.Modele {
+	if l != i18n.EN || mod == nil || mod.Perso {
+		return mod
+	}
+	c := *mod
+	c.Titre, c.Description = i18n.T(l, mod.Titre), i18n.T(l, mod.Description)
+	c.Parametres = make([]modeles.Parametre, len(mod.Parametres))
+	for i, p := range mod.Parametres {
+		p.Titre, p.Unite = i18n.T(l, p.Titre), i18n.T(l, p.Unite)
+		c.Parametres[i] = p
+	}
+	c.Listes = make([]modeles.ListeParam, len(mod.Listes))
+	for i, x := range mod.Listes {
+		x.Titre, x.Aide = i18n.T(l, x.Titre), i18n.T(l, x.Aide)
+		c.Listes[i] = x
+	}
+	return &c
+}
 
 // Modèles de surveillance dans l'interface (SPEC § 24, version simplifiée du
 // 14/11) :
@@ -27,10 +51,10 @@ import (
 //     groupe).
 
 func (c *Console) routesModeles() {
-	c.mux.HandleFunc("GET /modeles", c.lecture(c.pageModeles))
-	c.mux.HandleFunc("POST /modeles", c.admin(c.postModeles))
-	c.mux.HandleFunc("GET /machines/{nom}/modeles/{modele}", c.lecture(c.pageSeuilsMachine))
-	c.mux.HandleFunc("POST /machines/{nom}/modeles/{modele}", c.admin(c.postSeuilsMachine))
+	c.mux.HandleFunc("GET /templates", c.lecture(c.pageModeles))
+	c.mux.HandleFunc("POST /templates", c.admin(c.postModeles))
+	c.mux.HandleFunc("GET /machines/{nom}/templates/{modele}", c.lecture(c.pageSeuilsMachine))
+	c.mux.HandleFunc("POST /machines/{nom}/templates/{modele}", c.admin(c.postSeuilsMachine))
 }
 
 // vueParam : un paramètre et sa valeur effective.
@@ -164,6 +188,11 @@ func (c *Console) etatModeles(ctx context.Context, m flotte.InfoMachine, det map
 
 // vueModelesMachine : le bloc « Modèles » d'une machine.
 func (c *Console) vueModelesMachine(ctx context.Context, m flotte.InfoMachine, t time.Time) vueModeles {
+	return c.vueModelesMachineL(ctx, i18n.FR, m, t)
+}
+
+// vueModelesMachineL : le même, textes des modèles livrés dans la langue l.
+func (c *Console) vueModelesMachineL(ctx context.Context, l i18n.Langue, m flotte.InfoMachine, t time.Time) vueModeles {
 	v := vueModeles{Groupe: m.Groupe}
 	actifs, ign, proposes, err := c.etatModeles(ctx, m, c.detectes(ctx, t))
 	if err != nil {
@@ -182,7 +211,7 @@ func (c *Console) vueModelesMachine(ctx context.Context, m flotte.InfoMachine, t
 				vide = false
 			}
 		}
-		v.Cases = append(v.Cases, vueCase{M: mod, Coche: coche, DuGroupe: coche && e.DuGroupe, Detecte: propose[mod.Nom],
+		v.Cases = append(v.Cases, vueCase{M: modeleAffiche(l, mod), Coche: coche, DuGroupe: coche && e.DuGroupe, Detecte: propose[mod.Nom],
 			Ignore: ign[mod.Nom], Auto: coche && e.Auto, Seuils: coche && (len(mod.Parametres) > 0 || len(mod.Listes) > 0),
 			AVide: coche && vide})
 	}
@@ -299,6 +328,7 @@ func (c *Console) pageSeuilsMachine(q *req) {
 	if !ok {
 		return
 	}
+	mod = modeleAffiche(q.l, mod) // textes dans la langue de l'interface
 	d := donneesSeuils{Machine: m.Nom, M: mod, Services: e.Services, DuGroupe: e.DuGroupe, Groupe: m.Groupe,
 		Listes: vuesListes(mod, e.Listes, e.ListesMach)}
 	for _, p := range mod.Parametres {
@@ -318,7 +348,7 @@ func (c *Console) postSeuilsMachine(q *req) {
 	if !ok {
 		return
 	}
-	vers := "/machines/" + url.PathEscape(m.Nom) + "/modeles/" + url.PathEscape(mod.Nom)
+	vers := "/machines/" + url.PathEscape(m.Nom) + "/templates/" + url.PathEscape(mod.Nom)
 	err := c.verifierCode(q)
 	var params map[string]float64
 	var listes map[string][]string
@@ -333,7 +363,7 @@ func (c *Console) postSeuilsMachine(q *req) {
 		// qu'à ses seuils et listes (même effet que l'héritage).
 		err = modeles.Definir(q.r.Context(), c.db, modeles.PorteeMachine(m.ID), mod.Nom, modeles.EtatActif, params, listes, q.qui(), q.t)
 	}
-	c.retour(q, vers, err, "réglages de « "+mod.Titre+" » enregistrés pour "+m.Nom+" (pris en compte sous une minute)")
+	c.retour(q, vers, err, fmt.Sprintf("réglages de « %s » enregistrés pour %s (pris en compte sous une minute)", modeleAffiche(q.l, mod).Titre, m.Nom))
 }
 
 // lireParametres : valeurs saisies « p.<nom> » ; vide = hérité (pas de surcharge).
@@ -423,15 +453,15 @@ func (c *Console) pageModeles(q *req) {
 	}
 	servicesVus := c.servicesParMachine(ctx, q.t)
 	for _, mod := range modeles.Tous() {
-		vc := vueCatalogue{M: mod}
+		vc := vueCatalogue{M: modeleAffiche(q.l, mod)} // textes dans la langue de l'interface
 		vc.Services, _ = modeles.Services(ctx, c.db, mod)
 		vc.Suggeres = suggererServices(mod.Nom, vc.Services, ms, effsParMachine, servicesVus)
 		for _, g := range l.Groupes {
 			a, porte := parGroupe[g][mod.Nom]
 			vc.Cases = append(vc.Cases, vueCaseGroupe{Groupe: g, Coche: porte})
 			if porte {
-				vg := vueGroupeModele{Groupe: g, Listes: vuesListes(mod, a.Listes, nil)}
-				for _, p := range mod.Parametres {
+				vg := vueGroupeModele{Groupe: g, Listes: vuesListes(vc.M, a.Listes, nil)}
+				for _, p := range vc.M.Parametres {
 					v, sur := p.Defaut, false
 					if x, ok := a.Parametres[p.Nom]; ok {
 						v, sur = x, true
@@ -459,7 +489,7 @@ func (c *Console) pageModeles(q *req) {
 		if _, _, proposes, err := c.etatModeles(ctx, m, det); err == nil && len(proposes) > 0 {
 			v := vueDetectes{Machine: m.Nom}
 			for _, p := range proposes {
-				v.Modeles = append(v.Modeles, p.Titre)
+				v.Modeles = append(v.Modeles, modeleAffiche(q.l, p).Titre)
 			}
 			d.Detectes = append(d.Detectes, v)
 		}
@@ -474,17 +504,17 @@ func (c *Console) postModeles(q *req) {
 	f := q.r.PostFormValue
 	err := c.verifierCode(q)
 	ok := "fait"
-	vers := "/modeles"
+	vers := "/templates"
 	if err == nil {
 		switch f("action") {
 		case "groupes":
 			var n int
 			n, err = c.enregistrerGroupes(q)
-			ok = strconv.Itoa(n) + " changement(s) enregistré(s) : configuration envoyée aux agents, règles actives sous une minute"
+			ok = fmt.Sprintf("%d changement(s) enregistré(s) : configuration envoyée aux agents, règles actives sous une minute", n)
 		case "detectes":
 			var n int
 			n, err = c.appliquerDetectes(ctx, q.qui(), q.t)
-			ok = strconv.Itoa(n) + " modèle(s) détecté(s) appliqué(s) : retirables sur la page de chaque machine"
+			ok = fmt.Sprintf("%d modèle(s) détecté(s) appliqué(s) : retirables sur la page de chaque machine", n)
 		case "auto":
 			actif := f("auto") == "oui"
 			err = modeles.DefinirAuto(ctx, c.db, actif, q.qui(), q.t)
@@ -513,7 +543,7 @@ func (c *Console) postModeles(q *req) {
 				}
 				err = modeles.DefinirServices(ctx, c.db, mod.Nom, l, q.qui(), q.t)
 			}
-			ok = "services ajoutés à « " + mod.Titre + " »"
+			ok = fmt.Sprintf("services ajoutés à « %s »", modeleAffiche(q.l, mod).Titre)
 		case "services":
 			mod := modeles.Trouver(f("modele"))
 			if mod == nil {
@@ -524,7 +554,7 @@ func (c *Console) postModeles(q *req) {
 			err = modeles.DefinirServices(ctx, c.db, mod.Nom, strings.FieldsFunc(f("services"), func(r rune) bool {
 				return r == ',' || r == ' ' || r == '\n' || r == '\r' || r == '\t'
 			}), q.qui(), q.t)
-			ok = "services attendus de « " + mod.Titre + " » enregistrés (surveillés sur ses machines sous 5 min)"
+			ok = fmt.Sprintf("services attendus de « %s » enregistrés (surveillés sur ses machines sous 5 min)", modeleAffiche(q.l, mod).Titre)
 		case "parametres":
 			mod := modeles.Trouver(f("modele"))
 			groupe := strings.TrimSpace(f("groupe"))
@@ -541,7 +571,7 @@ func (c *Console) postModeles(q *req) {
 			if err == nil {
 				err = modeles.Definir(ctx, c.db, modeles.PorteeGroupe(groupe), mod.Nom, modeles.EtatActif, params, listes, q.qui(), q.t)
 			}
-			ok = "réglages de « " + mod.Titre + " » enregistrés pour le groupe " + groupe
+			ok = fmt.Sprintf("réglages de « %s » enregistrés pour le groupe %s", modeleAffiche(q.l, mod).Titre, groupe)
 		default:
 			err = errors.New("action inconnue")
 		}

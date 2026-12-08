@@ -148,10 +148,10 @@ func TestRegrouperEtRestreindreBilan(t *testing.T) {
 	// Liens : changer de regroupement oublie site, machine et « tous » ;
 	// choisir un site oublie la machine.
 	v := url.Values{"vue": {"reseau"}, "par": {"site"}, "site": {"Paris"}, "pf": {"par-1"}, "tous": {"1"}}
-	if l := lienFluxAvec(v, "par", "groupe", false); l != "/flux-bloques?par=groupe&vue=reseau" {
+	if l := lienFluxAvec(v, "par", "groupe", false); l != "/blocked-flows?par=groupe&vue=reseau" {
 		t.Errorf("par : %s", l)
 	}
-	if l := lienFluxAvec(v, "site", "Lyon", false); l != "/flux-bloques?par=site&site=Lyon&vue=reseau" {
+	if l := lienFluxAvec(v, "site", "Lyon", false); l != "/blocked-flows?par=site&site=Lyon&vue=reseau" {
 		t.Errorf("site : %s", l)
 	}
 }

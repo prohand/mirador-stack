@@ -27,7 +27,7 @@ func TestProcedureAlerte(t *testing.T) {
 			t.Fatal(err)
 		}
 		id, _ := res.LastInsertId()
-		return "/alertes/" + strconv.FormatInt(id, 10)
+		return "/alerts/" + strconv.FormatInt(id, 10)
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, inserer("DisqueTest"))

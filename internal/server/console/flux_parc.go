@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"sort"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/fluxbloques"
 )
 
@@ -67,11 +68,11 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 				d.ChampsCaches = append(d.ChampsCaches, [2]string{k, x})
 			}
 		}
-		d.Regroupements = []lienFlux{{"Site", lienFluxAvec(v, "par", "site", false), par == "site"},
-			{"Groupe", lienFluxAvec(v, "par", "groupe", false), par == "groupe"},
-			{"Machine", lienFluxAvec(v, "par", "machine", false), par == "machine" || par == ""}}
+		d.Regroupements = []lienFlux{{i18n.T(d.l, "Site"), lienFluxAvec(v, "par", "site", false), par == "site"},
+			{i18n.T(d.l, "Groupe"), lienFluxAvec(v, "par", "groupe", false), par == "groupe"},
+			{i18n.T(d.l, "Machine"), lienFluxAvec(v, "par", "machine", false), par == "machine" || par == ""}}
 	}
-	nomNiveau := map[string]string{"site": "sites", "groupe": "groupes"}[par]
+	nomNiveau := i18n.T(d.l, map[string]string{"site": "sites", "groupe": "groupes"}[par])
 	tous := lienFluxAvec(v, "par", v.Get("par"), false) // même regroupement, rien de choisi
 
 	switch {
@@ -81,7 +82,7 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 		rg := map[string]int{}
 		og := map[string]string{}
 		for i, x := range bg.PareFeux {
-			rg[x.Nom], og[x.Nom] = i, nbMachines(membres[x.Nom])
+			rg[x.Nom], og[x.Nom] = i, i18n.Valeur(d.l, nbMachines(membres[x.Nom]))
 		}
 		d.Sankey = construireSankey(bg, v, og, rg)
 		if d.Sankey != nil {
@@ -95,11 +96,11 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 		}
 		d.Classement = c.classementFlux(b, v, outils, rangs, d.Sortant, d.GeoIP)
 		d.Chemins = cheminsVue(b.Chemins, v)
-		d.Ariane = []lienFlux{{"Tous les pare-feu · " + nombreLisible(nb), "", true}}
-		d.TitreChoix = map[string]string{"site": "Sites", "groupe": "Groupes"}[par]
-		d.ChoixPF = []choixPF{{Nom: "Tous", N: nombreLisible(len(bg.PareFeux)) + " " + nomNiveau, Lien: tous, Actif: true}}
+		d.Ariane = []lienFlux{{i18n.T(d.l, "Tous les pare-feu") + " · " + i18n.Valeur(d.l, nombreLisible(nb)), "", true}}
+		d.TitreChoix = i18n.T(d.l, map[string]string{"site": "Sites", "groupe": "Groupes"}[par])
+		d.ChoixPF = []choixPF{{Nom: i18n.T(d.l, "Tous"), N: i18n.Valeur(d.l, nombreLisible(len(bg.PareFeux))) + " " + nomNiveau, Lien: tous, Actif: true}}
 		for _, x := range bg.PareFeux {
-			d.ChoixPF = append(d.ChoixPF, choixPF{Nom: x.Nom, N: og[x.Nom], Couleur: couleurPF(rg, x.Nom), Lien: lienFluxAvec(v, par, x.Nom, false)})
+			d.ChoixPF = append(d.ChoixPF, choixPF{Nom: libFlux(d.l, x.Nom), N: og[x.Nom], Couleur: couleurPF(rg, x.Nom), Lien: lienFluxAvec(v, par, x.Nom, false)})
 		}
 
 	case de != nil && (choisi != "" || f.PareFeu != ""):
@@ -127,19 +128,19 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 		d.Sankey = construireSankey(bs, v, outils, rs)
 		d.Classement = c.classementFlux(bs, v, outils, rs, d.Sortant, d.GeoIP)
 		d.Chemins = cheminsVue(bs.Chemins, v)
-		d.Ariane = []lienFlux{{"Tous les pare-feu", tous, false}}
+		d.Ariane = []lienFlux{{i18n.T(d.l, "Tous les pare-feu"), tous, false}}
 		if f.PareFeu == "" {
-			d.Ariane = append(d.Ariane, lienFlux{site + " · " + nbMachines(len(duSite)), "", true})
-			d.TitreChoix = "Les plus actives"
+			d.Ariane = append(d.Ariane, lienFlux{libFlux(d.l, site) + " · " + i18n.Valeur(d.l, nbMachines(len(duSite))), "", true})
+			d.TitreChoix = i18n.T(d.l, "Les plus actives")
 		} else {
-			d.Ariane = append(d.Ariane, lienFlux{site, lienFluxAvec(v, par, site, false), false}, lienFlux{f.PareFeu, "", true})
-			d.TitreChoix = site
+			d.Ariane = append(d.Ariane, lienFlux{libFlux(d.l, site), lienFluxAvec(v, par, site, false), false}, lienFlux{f.PareFeu, "", true})
+			d.TitreChoix = libFlux(d.l, site)
 		}
 		for i, x := range duSite {
 			if i >= maxPFSchema && x.Nom != f.PareFeu {
 				continue
 			}
-			d.ChoixPF = append(d.ChoixPF, choixPF{Nom: x.Nom, N: nombreLisible(x.N), Couleur: couleurPF(rs, x.Nom), Outil: outils[x.Nom],
+			d.ChoixPF = append(d.ChoixPF, choixPF{Nom: x.Nom, N: i18n.Valeur(d.l, nombreLisible(x.N)), Couleur: couleurPF(rs, x.Nom), Outil: outils[x.Nom],
 				Lien: lienFluxAvec(v, "pf", x.Nom, false), Actif: f.PareFeu == x.Nom})
 		}
 		if len(duSite) > maxPFSchema && f.PareFeu == "" {
@@ -153,13 +154,14 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 		d.Classement = c.classementFlux(b, v, outils, rangs, d.Sortant, d.GeoIP)
 		d.Chemins = cheminsVue(b.Chemins, v)
 		if nb > 1 || f.PareFeu != "" {
-			d.TitreChoix = "Pare-feu"
-			d.ChoixPF = append(d.ChoixPF, choixPF{Nom: "Tous", N: nombreLisible(nb) + " pare-feu", Lien: lienFluxAvec(v, "pf", "", false), Actif: f.PareFeu == ""})
+			d.TitreChoix = i18n.T(d.l, "Pare-feu")
+			d.ChoixPF = append(d.ChoixPF, choixPF{Nom: i18n.T(d.l, "Tous"), N: i18n.Valeur(d.l, nombreLisible(nb)) + " " + i18n.Pluriel(d.l, float64(nb), i18n.T(d.l, "pare-feu")),
+				Lien: lienFluxAvec(v, "pf", "", false), Actif: f.PareFeu == ""})
 			for i, x := range tousPF {
 				if x.Nom == fluxbloques.Autres || (grand && i >= maxPFSchema && x.Nom != f.PareFeu) {
 					continue // grand parc : les 8 plus actives, la recherche pour les autres
 				}
-				d.ChoixPF = append(d.ChoixPF, choixPF{Nom: x.Nom, N: nombreLisible(x.N), Couleur: couleurPF(rangs, x.Nom), Outil: outils[x.Nom],
+				d.ChoixPF = append(d.ChoixPF, choixPF{Nom: x.Nom, N: i18n.Valeur(d.l, nombreLisible(x.N)), Couleur: couleurPF(rangs, x.Nom), Outil: outils[x.Nom],
 					Lien: lienFluxAvec(v, "pf", x.Nom, false), Actif: f.PareFeu == x.Nom})
 			}
 		}
@@ -168,7 +170,7 @@ func (c *Console) vueParc(ctx context.Context, d *donneesFlux, b fluxbloques.Bil
 			d.LienTous = lienFluxAvec(v, "tous", map[bool]string{false: "1", true: ""}[d.ToutPF], false)
 		}
 		if grand && f.PareFeu != "" {
-			d.Ariane = []lienFlux{{"Tous les pare-feu", lienFluxAvec(v, "pf", "", false), false}, {f.PareFeu, "", true}}
+			d.Ariane = []lienFlux{{i18n.T(d.l, "Tous les pare-feu"), lienFluxAvec(v, "pf", "", false), false}, {f.PareFeu, "", true}}
 		}
 	}
 }

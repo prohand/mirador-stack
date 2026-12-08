@@ -67,7 +67,7 @@ func TestConfianceSurvitAuNettoyage(t *testing.T) {
 	for i := 1; i <= 5; i++ {
 		b.h.avancer(6 * time.Second) // plus d'un tour de boucle entre deux essais
 		b.c.Tour(context.Background())
-		code, corps, _ := b.post(c, "/mode-admin/ouvrir", url.Values{"csrf": {b.csrf(c, "/compte")}, "code": {"000000"}, "retour": {"/compte"}})
+		code, corps, _ := b.post(c, "/admin-mode/open", url.Values{"csrf": {b.csrf(c, "/account")}, "code": {"000000"}, "retour": {"/account"}})
 		if code != http.StatusSeeOther {
 			t.Fatalf("essai %d : %d %s", i, code, corps)
 		}
@@ -152,7 +152,7 @@ func TestFluxLogsCoupeSessionFermee(t *testing.T) {
 		_ = jx.Ecrire(context.Background(), []stockage.Ligne{{T: b.h.maintenant().UnixMilli(), Msg: msg, Champs: map[string]string{"host": "web1"}}})
 	}
 	ouvrir := func(c *http.Client) (*bufio.Reader, func()) {
-		resp, err := c.Get(b.srv.URL + "/logs/flux?host=web1&periode=1h&depuis=" + depuis)
+		resp, err := c.Get(b.srv.URL + "/logs/stream?host=web1&periode=1h&depuis=" + depuis)
 		if err != nil || resp.StatusCode != http.StatusOK {
 			t.Fatalf("flux : %v %v", err, resp)
 		}
@@ -208,7 +208,7 @@ func TestFluxDirectCoupeGeneration(t *testing.T) {
 	var id int64
 	_ = b.c.db.QueryRow(`SELECT id FROM machines WHERE nom = 'web1'`).Scan(&id)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	resp, err := c.Get(b.srv.URL + "/machines/web1/direct")
+	resp, err := c.Get(b.srv.URL + "/machines/web1/live")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,9 +245,9 @@ func TestActionsProtegeesTachesStatut(t *testing.T) {
 	b := nouveauBanc(t)
 	ctx := context.Background()
 	c, secret := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/taches")
+	csrf := b.csrf(c, "/tasks")
 	// Mode administration ouvert (à la connexion) : création sans code.
-	if code, _, _ := b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"NAS"}, "periode": {"86400"}, "marge": {"1"}, "gravite": {"warning"}}); code != http.StatusOK {
+	if code, _, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"NAS"}, "periode": {"86400"}, "marge": {"1"}, "gravite": {"warning"}}); code != http.StatusOK {
 		t.Fatalf("création en mode administration : %d", code)
 	}
 	var id, jeton string
@@ -260,10 +260,10 @@ func TestActionsProtegeesTachesStatut(t *testing.T) {
 		return n
 	}
 	// Sans code : rien n'est fait.
-	b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Autre"}, "periode": {"86400"}, "marge": {"1"}, "gravite": {"warning"}})
-	b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"jeton"}, "id": {id}, "nom": {"NAS"}})
-	b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"retirer"}, "id": {id}, "nom": {"NAS"}})
-	b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"200"}})
+	b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Autre"}, "periode": {"86400"}, "marge": {"1"}, "gravite": {"warning"}})
+	b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"jeton"}, "id": {id}, "nom": {"NAS"}})
+	b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"retirer"}, "id": {id}, "nom": {"NAS"}})
+	b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"exclure_vm"}, "machine": {"proxmox"}, "vm": {"200"}})
 	var j2 string
 	_ = b.db.QueryRow(`SELECT jeton FROM taches WHERE id = ?`, id).Scan(&j2)
 	if nbTaches() != 1 || j2 != jeton {
@@ -273,31 +273,31 @@ func TestActionsProtegeesTachesStatut(t *testing.T) {
 		t.Fatal("VM exclue sans code")
 	}
 	// Avec le code : faites.
-	if code, _, _ := b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"jeton"}, "id": {id}, "nom": {"NAS"}, "code": {b.code(secret)}}); code != http.StatusOK {
+	if code, _, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"jeton"}, "id": {id}, "nom": {"NAS"}, "code": {b.code(secret)}}); code != http.StatusOK {
 		t.Fatalf("nouvelle adresse avec le code : %d", code)
 	}
-	b.post(c, "/taches", url.Values{"csrf": {csrf}, "action": {"retirer"}, "id": {id}, "nom": {"NAS"}}) // mode ouvert par le code
+	b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"retirer"}, "id": {id}, "nom": {"NAS"}}) // mode ouvert par le code
 	if nbTaches() != 0 {
 		t.Fatal("tâche pas retirée après le code")
 	}
 
 	// Page de statut : activer sans code refusé ; désactiver sans code accepté.
 	b.quitterModeAdmin(c)
-	b.post(c, "/reglages/statut", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "actif": {"1"}})
+	b.post(c, "/settings/status-page", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "actif": {"1"}})
 	if r := lireStatut(ctx, b.db); r.Actif || r.Jeton != "" {
 		t.Fatalf("page de statut activée sans code : %+v", r)
 	}
-	b.post(c, "/reglages/statut", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "actif": {"1"}, "code": {b.code(secret)}})
+	b.post(c, "/settings/status-page", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "actif": {"1"}, "code": {b.code(secret)}})
 	r := lireStatut(ctx, b.db)
 	if !r.Actif || r.Jeton == "" {
 		t.Fatalf("page de statut non activée avec le code : %+v", r)
 	}
 	b.quitterModeAdmin(c)
-	b.post(c, "/reglages/statut", url.Values{"csrf": {csrf}, "action": {"jeton"}})
+	b.post(c, "/settings/status-page", url.Values{"csrf": {csrf}, "action": {"jeton"}})
 	if r2 := lireStatut(ctx, b.db); r2.Jeton != r.Jeton {
 		t.Fatal("adresse de la page de statut changée sans code")
 	}
-	b.post(c, "/reglages/statut", url.Values{"csrf": {csrf}, "action": {"enregistrer"}})
+	b.post(c, "/settings/status-page", url.Values{"csrf": {csrf}, "action": {"enregistrer"}})
 	if r2 := lireStatut(ctx, b.db); r2.Actif {
 		t.Fatal("désactivation refusée sans code")
 	}
@@ -339,18 +339,18 @@ func TestReinitialiser2FAImposeMotDePasse(t *testing.T) {
 	ctx := context.Background()
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	id := b.compteLea()
-	csrf := b.csrf(c, "/utilisateurs")
+	csrf := b.csrf(c, "/users")
 	// Sans mot de passe : refusé, rien n'est effacé.
-	b.post(c, "/utilisateurs", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"reinitialiser_2fa"}, "code": {b.code(secret)}})
+	b.post(c, "/users", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"reinitialiser_2fa"}, "code": {b.code(secret)}})
 	u, _ := auth.LireUtilisateur(ctx, b.db, "lea")
 	if u.TOTP == "" || b.secoursDe(id) != 2 {
 		t.Fatal("2FA effacée sans nouveau mot de passe")
 	}
-	if _, corps, _ := b.get(c, "/utilisateurs"); !strings.Contains(corps, "aisir aussi un nouveau mot de passe") {
+	if _, corps, _ := b.get(c, "/users"); !strings.Contains(corps, "aisir aussi un nouveau mot de passe") {
 		t.Error("message « nouveau mot de passe » absent")
 	}
 	// Avec : mot de passe changé, 2FA, passkeys et codes de secours effacés.
-	b.post(c, "/utilisateurs", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"reinitialiser_2fa"}, "mot_de_passe": {"provisoire pour lea 2026"}, "code": {b.code(secret)}})
+	b.post(c, "/users", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"reinitialiser_2fa"}, "mot_de_passe": {"provisoire pour lea 2026"}, "code": {b.code(secret)}})
 	u, _ = auth.LireUtilisateur(ctx, b.db, "lea")
 	if u.TOTP != "" || b.secoursDe(id) != 0 {
 		t.Fatalf("2FA ou secours non effacés : %q, %d", u.TOTP, b.secoursDe(id))
@@ -367,16 +367,16 @@ func TestMotDePasseAdminEffacePasskeys(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	id := b.compteLea()
-	_, corps, _ := b.get(c, "/utilisateurs")
+	_, corps, _ := b.get(c, "/users")
 	if !strings.Contains(corps, `name="effacer_secours" value="1" checked`) || !strings.Contains(corps, "1 passkey") {
 		t.Fatal("case « effacer aussi les passkeys » ou nombre de passkeys absent")
 	}
 	csrf := trouver(t, reCSRF, corps)
-	b.post(c, "/utilisateurs", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"mot_de_passe"}, "mot_de_passe": {"autre phrase pour lea 1"}, "code": {b.code(secret)}})
+	b.post(c, "/users", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"mot_de_passe"}, "mot_de_passe": {"autre phrase pour lea 1"}, "code": {b.code(secret)}})
 	if b.secoursDe(id) != 2 {
 		t.Fatal("case décochée : passkeys effacées quand même")
 	}
-	b.post(c, "/utilisateurs", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"mot_de_passe"}, "mot_de_passe": {"autre phrase pour lea 2"}, "effacer_secours": {"1"}, "code": {b.code(secret)}})
+	b.post(c, "/users", url.Values{"csrf": {csrf}, "nom": {"lea"}, "action": {"mot_de_passe"}, "mot_de_passe": {"autre phrase pour lea 2"}, "effacer_secours": {"1"}, "code": {b.code(secret)}})
 	if b.secoursDe(id) != 0 {
 		t.Fatal("case cochée : passkeys ou codes de secours gardés")
 	}
@@ -409,15 +409,15 @@ func TestMotDePasseOccupePasCompte(t *testing.T) {
 	ancien := comparerMotDePasse
 	comparerMotDePasse = func(string, string) (bool, bool) { return false, true }
 	t.Cleanup(func() { comparerMotDePasse = ancien })
-	csrf := b.csrf(c, "/compte")
+	csrf := b.csrf(c, "/account")
 	for i := 0; i < essaisSensiblesMax+1; i++ {
-		b.post(c, "/compte/mot-de-passe", url.Values{"csrf": {csrf}, "actuel": {"x"}, "nouveau": {"y"}, "nouveau2": {"y"}})
+		b.post(c, "/account/password", url.Values{"csrf": {csrf}, "actuel": {"x"}, "nouveau": {"y"}, "nouveau2": {"y"}})
 	}
 	s := b.sessionDe("admin")
 	if s == nil || s.EssaisSensibles != 0 {
 		t.Fatalf("serveur occupé compté comme un échec : %+v", s)
 	}
-	if _, corps, _ := b.get(c, "/compte"); !strings.Contains(corps, "erveur occupé") {
+	if _, corps, _ := b.get(c, "/account"); !strings.Contains(corps, "erveur occupé") {
 		t.Error("message « serveur occupé » absent")
 	}
 }

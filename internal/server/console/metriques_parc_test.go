@@ -83,7 +83,7 @@ func TestGourmandsChaleurMur(t *testing.T) {
 	_, corps, _ = b.get(c, "/")
 	ch := section(corps, `id="chaleur"`)
 	for _, attendu := range []string{"Le parc sur 24 h", "<h3>Processeur</h3>", "<h3>Mémoire</h3>", `<a href="/machines/nas" title="nas">nas</a>`, `data-nom="web1" data-texte="web1   "`, "data-chaleur-plus",
-		`class="ch-2" title="web1 · `, "· 50 %", `<td class="ch-max">75 %</td>`, `class="ch-0" title="nas · `, `href="/mur"`} {
+		`class="ch-2" title="web1 · `, "· 50 %", `<td class="ch-max">75 %</td>`, `class="ch-0" title="nas · `, `href="/wall"`} {
 		if !strings.Contains(ch+corps, attendu) {
 			t.Errorf("carte de chaleur : %q absent de %s", attendu, ch)
 		}
@@ -96,7 +96,7 @@ func TestGourmandsChaleurMur(t *testing.T) {
 		t.Errorf("carte de chaleur : %d cases pour web1 (48 attendues : 24 h × 2 mesures)", n)
 	}
 
-	_, corps, _ = b.get(c, "/mur")
+	_, corps, _ = b.get(c, "/wall")
 	for _, attendu := range []string{`<meta http-equiv="refresh" content="30">`, `data-theme="sombre"`, `class="ecran-mural"`, " / 2</small></b><span>en ligne</span>",
 		"Tout va bien", `<b>web1</b>`, "Quitter l'écran mural"} {
 		if !strings.Contains(corps, attendu) {

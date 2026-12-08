@@ -42,8 +42,6 @@ const InstanceServeur = "mirador-server"
 type interne struct {
 	s          *Serveur
 	cumulAvant time.Duration
-	compareLe  time.Time
-	erreurVm   string
 	purgeeLe   time.Time
 	mesureeLe  time.Time
 	lecteur    *alertes.Lecteur // états des services (SPEC § 50)
@@ -379,11 +377,6 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		s.journal.Error("métriques internes", "erreur", err)
 	}
 
-	if t.Sub(i.compareLe) >= 5*time.Minute {
-		i.compareLe = t
-		i.comparerVmalert(ctx, t)
-	}
-
 	if t.Sub(i.purgeeLe) >= 24*time.Hour {
 		i.purgeeLe = t
 		cons, err := console.LireConservation(ctx, s.db)
@@ -439,48 +432,4 @@ func memoireProcessus() (total, anon int64) {
 		}
 	}
 	return total, anon
-}
-
-// comparerVmalert : mode ombre, écarts avec vmalert (SPEC § 17.8).
-func (i *interne) comparerVmalert(ctx context.Context, t time.Time) {
-	s := i.s
-	r, err := alertes.LireReglagesVmalert(ctx, s.db)
-	if err != nil || !r.Actif {
-		return
-	}
-	ecarts, err := s.ecartsVmalert(ctx, r)
-	if err == nil {
-		err = alertes.NoterEcarts(ctx, s.db, ecarts, t)
-	}
-	msg := ""
-	if err != nil {
-		msg = err.Error()
-	}
-	if msg != i.erreurVm { // journal sans répétition
-		if msg != "" {
-			s.journal.Warn("comparaison avec vmalert", "erreur", msg)
-		} else {
-			s.journal.Info("comparaison avec vmalert rétablie")
-		}
-		i.erreurVm = msg
-	}
-}
-
-// ecartsVmalert : comparaison immédiate (machines approuvées seulement).
-func (s *Serveur) ecartsVmalert(ctx context.Context, r alertes.ReglagesVmalert) ([]alertes.Ecart, error) {
-	vm, err := alertes.LireVmalert(ctx, r.URL)
-	if err != nil {
-		return nil, err
-	}
-	ms, err := flotte.ListerMachines(ctx, s.db)
-	if err != nil {
-		return nil, err
-	}
-	machines := map[string]bool{}
-	for _, m := range ms {
-		if m.Statut == "approuvee" {
-			machines[m.Nom] = true
-		}
-	}
-	return alertes.Comparer(r, vm, s.alertes.EnCours(), machines), nil
 }

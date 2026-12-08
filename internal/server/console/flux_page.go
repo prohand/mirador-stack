@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/fluxbloques"
 )
@@ -28,9 +29,9 @@ import (
 // magasin des flux bloqués (jamais en relisant les logs).
 
 func (c *Console) routesFlux() {
-	c.mux.HandleFunc("GET /flux-bloques", c.lecture(c.pageFlux))
-	c.mux.HandleFunc("GET /flux-bloques/direct", c.lecture(c.fluxBloquesDirect))
-	c.mux.HandleFunc("POST /flux-bloques/blocage", c.admin(c.postBlocage)) // liste de blocage (27/11)
+	c.mux.HandleFunc("GET /blocked-flows", c.lecture(c.pageFlux))
+	c.mux.HandleFunc("GET /blocked-flows/live", c.lecture(c.fluxBloquesDirect))
+	c.mux.HandleFunc("POST /blocked-flows/block", c.admin(c.postBlocage)) // liste de blocage (27/11)
 }
 
 // Périodes proposées.
@@ -179,6 +180,7 @@ type donneesFlux struct {
 	AlertePF             int
 	Bord, Grille         string // contour du monde et quadrillage (projection Equal Earth)
 	TableLues, TableSans int
+	l                    i18n.Langue // langue de la page (textes calculés ici)
 }
 
 // lienFluxAvec : adresse de la page avec un paramètre changé (les autres gardés).
@@ -216,47 +218,47 @@ func lienFluxAvec(v url.Values, cle, val string, sansFiltre bool) string {
 		}
 	}
 	if len(w) == 0 {
-		return "/flux-bloques"
+		return "/blocked-flows"
 	}
-	return "/flux-bloques?" + w.Encode()
+	return "/blocked-flows?" + w.Encode()
 }
 
 func (c *Console) pageFlux(q *req) {
 	v := q.r.URL.Query()
-	d := donneesFlux{Periode: v.Get("periode"), Vue: v.Get("vue"), Sens: protocole.Entrant}
+	d := donneesFlux{Periode: v.Get("periode"), Vue: v.Get("vue"), Sens: protocole.Entrant, l: q.l}
 	if d.Vue != "reseau" {
 		d.Vue = "monde"
 	}
 	if v.Get("sens") == protocole.Sortant {
 		d.Sens, d.Sortant = protocole.Sortant, true
 	}
-	d.Sensz = []lienFlux{{"Entrants", lienFluxAvec(v, "sens", "", true), !d.Sortant},
-		{"Sortants", lienFluxAvec(v, "sens", protocole.Sortant, true), d.Sortant}}
+	d.Sensz = []lienFlux{{q.T("Entrants"), lienFluxAvec(v, "sens", "", true), !d.Sortant},
+		{q.T("Sortants"), lienFluxAvec(v, "sens", protocole.Sortant, true), d.Sortant}}
 	p := periodesFlux[0]
 	for _, x := range periodesFlux {
 		if x.Cle == d.Periode {
 			p = x
 		}
 	}
-	d.Periode, d.Direct, d.NomPeriode = p.Cle, p.Cle == "direct", p.Nom
+	d.Periode, d.Direct, d.NomPeriode = p.Cle, p.Cle == "direct", q.V(p.Nom)
 	if d.Direct {
 		d.NomPeriode = "1 h"
 	}
 	d.LienDirect = lienFluxAvec(v, "periode", "direct", false)
 	for _, x := range periodesFlux {
-		d.Periodes = append(d.Periodes, lienFlux{x.Nom, lienFluxAvec(v, "periode", x.Cle, false), x.Cle == p.Cle})
+		d.Periodes = append(d.Periodes, lienFlux{q.V(q.T(x.Nom)), lienFluxAvec(v, "periode", x.Cle, false), x.Cle == p.Cle})
 	}
 	d.LienReseau = lienFluxAvec(v, "vue", "reseau", false)
-	d.Vues = []lienFlux{{"🌍 Monde", lienFluxAvec(v, "vue", "monde", false), d.Vue == "monde"},
-		{"🔀 Mon réseau", lienFluxAvec(v, "vue", "reseau", false), d.Vue == "reseau"}}
+	d.Vues = []lienFlux{{"🌍 " + q.T("Monde"), lienFluxAvec(v, "vue", "monde", false), d.Vue == "monde"},
+		{"🔀 " + q.T("Mon réseau"), lienFluxAvec(v, "vue", "reseau", false), d.Vue == "reseau"}}
 	var f fluxbloques.Filtre
 	switch {
 	case reFiltrePays.MatchString(v.Get("pays")):
 		f.Pays = v.Get("pays")
-		d.FiltreTexte = drapeau(f.Pays) + " " + nomPaysOuCode(f.Pays)
+		d.FiltreTexte = drapeau(f.Pays) + " " + libFlux(q.l, nomPaysOuCode(f.Pays))
 	case reFiltrePF.MatchString(v.Get("pf")):
 		f.PareFeu = v.Get("pf")
-		d.FiltreTexte = "pare-feu " + f.PareFeu
+		d.FiltreTexte = q.Tf("pare-feu %s", f.PareFeu)
 	case reFiltrePort.MatchString(v.Get("port")):
 		f.Port = v.Get("port")
 		d.FiltreTexte = "port " + f.Port
@@ -277,7 +279,7 @@ func (c *Console) pageFlux(q *req) {
 	mag := c.opt.Flux.Sens(d.Sens)
 	b, err := mag.Bilan(q.r.Context(), debut, fin, f, p.Barres)
 	if err != nil {
-		c.flash(q, "", "lecture des flux bloqués : "+err.Error())
+		c.flash(q, "", fmt.Errorf("lecture des flux bloqués : %w", err).Error())
 	}
 	d.B = b
 	// Liste de tous les pare-feu de la période (même filtrée sur une
@@ -303,9 +305,9 @@ func (c *Console) pageFlux(q *req) {
 	}
 	if b.AvantConnu && b.Avant > 0 {
 		pct := int(math.Round(float64(b.Total-b.Avant) * 100 / float64(b.Avant)))
-		d.Comparaison = fmt.Sprintf("%+d %% / période d'avant", pct)
+		d.Comparaison = q.Tf("%+d %% / période d'avant", pct)
 		if p.Duree == 24*time.Hour {
-			d.Comparaison = fmt.Sprintf("%+d %% / hier", pct)
+			d.Comparaison = q.Tf("%+d %% / hier", pct)
 		}
 		d.Comparaison = strings.Replace(d.Comparaison, "-", "−", 1)
 		d.ComparaisonClasse = "moins"
@@ -324,7 +326,7 @@ func (c *Console) pageFlux(q *req) {
 	}
 	d.Carte = carteFlux(parPays)
 	d.Bord, d.Grille = bordCarte, grilleCarte
-	d.Bulles = bullesFlux(b.Pays)
+	d.Bulles = bullesFluxL(q.l, b.Pays)
 	d.Centres = centresJSON
 	if centre, ok := centresPays[lireInterface(q.r.Context(), c.db).PaysCarte]; ok {
 		d.Maison = centre
@@ -333,15 +335,15 @@ func (c *Console) pageFlux(q *req) {
 	}
 	switch {
 	case !d.GeoIP:
-		d.CarteVide = "GéoIP désactivée (Réglages › Interface) : pays inconnus"
+		d.CarteVide = q.T("GéoIP désactivée (Réglages › Interface) : pays inconnus")
 	case b.Total == 0:
-		d.CarteVide = "aucun flux bloqué sur la période"
+		d.CarteVide = q.T("aucun flux bloqué sur la période")
 	case b.NbPays == 0:
 		if fichier, _, _ := c.opt.GeoIP.Etat(); fichier.IsZero() {
-			d.CarteVide = "base GéoIP pas encore téléchargée (Réglages › Interface)"
+			d.CarteVide = q.T("base GéoIP pas encore téléchargée (Réglages › Interface)")
 		}
 	}
-	d.Barres, d.Axe, d.PicTexte = barresFlux(b)
+	d.Barres, d.Axe, d.PicTexte = barresFluxL(q.l, b)
 	// Fil des derniers blocages (le direct ajoute les suivants).
 	ev, _ := mag.Depuis(0, 6)
 	for i := len(ev) - 1; i >= 0; i-- {
@@ -349,7 +351,7 @@ func (c *Console) pageFlux(q *req) {
 	}
 	// Classements.
 	d.Pays = rangsFlux(b.Pays, 6, func(r *rangFlux) {
-		r.Code, r.Nom = r.Nom, nomPaysOuCode(r.Nom)
+		r.Code, r.Nom = r.Nom, libFlux(q.l, nomPaysOuCode(r.Nom))
 		if r.Code != "" && r.Code != fluxbloques.Autres {
 			r.Lien = lienFluxAvec(v, "pays", r.Code, false)
 		}
@@ -364,7 +366,7 @@ func (c *Console) pageFlux(q *req) {
 	}
 	for _, x := range b.IPs {
 		if x.PareFeux >= 2 && d.Note == "" {
-			d.Note = fmt.Sprintf("%s a été bloquée par %d pare-feu sur la période : la même adresse essaie plusieurs de vos machines.", x.Nom, x.PareFeux)
+			d.Note = accorderTexteL(q.l, q.Tf("%s a été bloquée par %d pare-feu sur la période : la même adresse essaie plusieurs de vos machines.", x.Nom, x.PareFeux))
 			d.AlerteIP, d.AlertePF = x.Nom, x.PareFeux
 			if c.opt.GeoIP != nil && d.GeoIP {
 				d.AlertePays = paysDeTexte(c, x.Nom)
@@ -383,9 +385,11 @@ func (c *Console) pageFlux(q *req) {
 	}
 	c.vueParc(q.r.Context(), &d, b, v, f, tousPF, rangs, outils)
 	d.Classement = colonnesDeVue(d.Classement, d.Vue)
+	traduireFlux(q.l, &d)
 	d.Locales = rangsFlux(b.Sources, 6, func(*rangFlux) {})
 	d.Sources = nil
 	for _, x := range c.sourcesFlux(q.r.Context(), q.t) {
+		x.Texte = q.T(x.Texte)
 		if x.Classe != "ok" { // l'encadré ne reste que pour signaler un réglage à faire
 			d.Sources = append(d.Sources, x)
 		}
@@ -440,6 +444,100 @@ func (c *Console) sourcesFlux(ctx context.Context, t time.Time) []sourceFlux {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Collecteur < out[j].Collecteur })
 	return out
+}
+
+// libFlux : libellés écrits par le serveur à la place d'un nom (pays
+// inconnu, autres, machine sans site…) dans la langue de la page ; un nom
+// de pays (français, pris dans la carte) passe en anglais. Un vrai nom
+// (machine, site) reste tel quel.
+func libFlux(l i18n.Langue, s string) string {
+	switch s {
+	case "Pays inconnu", "Autres", "autres", "Sans site", "Sans groupe":
+		return i18n.T(l, s)
+	}
+	if l == i18n.EN {
+		if en, ok := paysEnAnglais(s); ok {
+			return en
+		}
+	}
+	return s
+}
+
+// traduireFlux : textes calculés par d'autres fonctions (schéma, classements,
+// chemins), mis dans la langue de la page une fois la vue construite (les
+// liens, faits avec les noms d'origine, ne changent pas).
+func traduireFlux(l i18n.Langue, d *donneesFlux) {
+	if l == i18n.FR {
+		return
+	}
+	if s := d.Sankey; s != nil {
+		s.NomPF = i18n.T(l, s.NomPF)
+		// Noms de départ (français) et traduits de chaque nœud, pour refaire
+		// la bulle des rubans (« 🇺🇸 États-Unis → fw : 319 »).
+		fr, en := map[string]string{}, map[string]string{}
+		for _, col := range [][]noeudSankey{s.Pays, s.PareFeux, s.Ports} {
+			for i := range col {
+				fr[col[i].Cle] = col[i].Nom
+			}
+		}
+		for _, col := range [][]noeudSankey{s.Pays, s.PareFeux, s.Ports} {
+			for i := range col {
+				if col[i].Cle == fluxbloques.Autres {
+					col[i].Nom = i18n.Message(l, col[i].Nom) // « Autres pays (3) », « 2 autres »
+				} else {
+					col[i].Nom = libFlux(l, col[i].Nom)
+				}
+				if col[i].Outil == "machines" || col[i].Outil == "machine" {
+					col[i].Outil = i18n.T(l, col[i].Outil)
+				} else {
+					col[i].Outil = i18n.Valeur(l, col[i].Outil) // « 1 234 machines »
+				}
+				col[i].Pct = i18n.Valeur(l, col[i].Pct)
+			}
+		}
+		for _, col := range [][]noeudSankey{s.Pays, s.PareFeux, s.Ports} {
+			for i := range col {
+				en[col[i].Cle] = col[i].Nom
+			}
+		}
+		for i := range s.Rubans {
+			r := &s.Rubans[i]
+			if n, ok := strings.CutPrefix(r.Titre, fr[r.A]+" → "+fr[r.B]+" : "); ok {
+				r.Titre = en[r.A] + " → " + en[r.B] + ": " + i18n.Valeur(l, n)
+			} else {
+				r.Titre = i18n.Message(l, r.Titre)
+			}
+		}
+	}
+	for i := range d.Classement {
+		col := &d.Classement[i]
+		col.Titre, col.Aide, col.NomAutres = i18n.T(l, col.Titre), i18n.T(l, col.Aide), i18n.T(l, col.NomAutres)
+		if n, ok := strings.CutPrefix(col.Nb, "+ de "); ok {
+			col.Nb = i18n.T(l, "+ de") + " " + n
+		}
+		col.Nb = i18n.Valeur(l, col.Nb)
+		for _, rs := range [][]rangFlux{col.Lignes, col.Plus} {
+			for k := range rs {
+				rs[k].Nom, rs[k].Titre = libFlux(l, rs[k].Nom), libFlux(l, rs[k].Titre)
+				rs[k].Part = i18n.Valeur(l, rs[k].Part)
+			}
+		}
+	}
+	for i := range d.Chemins {
+		d.Chemins[i].Pays = libFlux(l, d.Chemins[i].Pays)
+		d.Chemins[i].PareFeu = libFlux(l, d.Chemins[i].PareFeu)
+	}
+	for i := range d.TopPays {
+		d.TopPays[i].Nom = libFlux(l, d.TopPays[i].Nom)
+	}
+	// Carte : nom de chaque pays (bulle au survol) ; copie, la liste des
+	// contours reste commune.
+	d.Carte = append([]paysVue(nil), d.Carte...)
+	for i := range d.Carte {
+		if en, ok := nomsPaysEN[d.Carte[i].Code]; ok {
+			d.Carte[i].Nom = en
+		}
+	}
 }
 
 func nomPaysOuCode(code string) string {
@@ -533,6 +631,11 @@ func sparkFlux(vals []int) string {
 
 // barresFlux : frise (600 × 70), axe (début, milieu, fin) et texte du pic.
 func barresFlux(b fluxbloques.Bilan) ([]barreFlux, [3]string, string) {
+	return barresFluxL(i18n.FR, b)
+}
+
+// barresFluxL : barresFlux, textes du survol et du pic dans une langue.
+func barresFluxL(lg i18n.Langue, b fluxbloques.Bilan) ([]barreFlux, [3]string, string) {
 	var axe [3]string
 	if len(b.Barres) == 0 {
 		return nil, axe, ""
@@ -553,20 +656,24 @@ func barresFlux(b fluxbloques.Bilan) ([]barreFlux, [3]string, string) {
 		if x.N > 0 {
 			h = max(h, 2)
 		}
+		n := i18n.Tf(lg, "%d bloqué(s)", x.N)
+		if lg != i18n.FR {
+			n = accorderTexteL(lg, n)
+		}
 		out = append(out, barreFlux{X: float64(i)*l + l*0.1, L: l * 0.8, Y: 66 - h, H: h, Pic: i == b.Pic,
-			Titre: x.Debut.In(loc).Format(format) + " : " + strconv.Itoa(x.N) + " bloqué(s)"})
+			Titre: x.Debut.In(loc).Format(format) + deuxPointsOutils(lg) + n})
 	}
 	axe = [3]string{b.Barres[0].Debut.In(loc).Format(format), b.Barres[len(b.Barres)/2].Debut.In(loc).Format(format),
 		b.Barres[len(b.Barres)-1].Debut.In(loc).Format(format)}
 	pic := ""
 	if b.Pic >= 0 {
 		x := b.Barres[b.Pic]
-		pic = "pic à " + x.Debut.In(loc).Format(format) + " : " + strconv.Itoa(x.N)
+		pic = i18n.Tf(lg, "pic à %s : %d", x.Debut.In(loc).Format(format), x.N)
 		if b.PicIP != "" {
-			pic += ", surtout " + b.PicIP
+			pic += i18n.Tf(lg, ", surtout %s", b.PicIP)
 		}
 		if b.PicPort != "" {
-			pic += " sur " + b.PicPort
+			pic += i18n.Tf(lg, " sur %s", b.PicPort)
 		}
 	}
 	return out, axe, pic
@@ -599,12 +706,12 @@ type evenementDirect struct {
 // au plus une fois par seconde ; « minute » : blocages de la dernière minute.
 func (c *Console) fluxBloquesDirect(q *req) {
 	if c.opt.Flux == nil {
-		http.Error(q.w, "indisponible", http.StatusNotFound)
+		http.Error(q.w, q.T("indisponible"), http.StatusNotFound)
 		return
 	}
 	if nbFluxDirect.Add(1) > maxFluxDirect {
 		nbFluxDirect.Add(-1)
-		http.Error(q.w, "trop de pages en direct", http.StatusTooManyRequests)
+		http.Error(q.w, q.T("trop de pages en direct"), http.StatusTooManyRequests)
 		return
 	}
 	defer nbFluxDirect.Add(-1)
@@ -920,6 +1027,11 @@ type bulleFlux struct {
 
 // bullesFlux : les 5 pays les plus actifs (rayon selon la racine du nombre).
 func bullesFlux(pays []fluxbloques.Compte) []bulleFlux {
+	return bullesFluxL(i18n.FR, pays)
+}
+
+// bullesFluxL : bullesFlux, texte du survol dans une langue.
+func bullesFluxL(l i18n.Langue, pays []fluxbloques.Compte) []bulleFlux {
 	var out []bulleFlux
 	plusGros := 0
 	for _, p := range pays {
@@ -934,7 +1046,7 @@ func bullesFlux(pays []fluxbloques.Compte) []bulleFlux {
 			continue
 		}
 		out = append(out, bulleFlux{X: c[0], Y: c[1], R: 7 + 17*math.Sqrt(float64(p.N)/float64(max(plusGros, 1))),
-			Texte: nombreBulle(p.N), Titre: nomPaysOuCode(p.Nom) + " : " + nombreLisible(p.N)})
+			Texte: i18n.Valeur(l, nombreBulle(p.N)), Titre: libFlux(l, nomPaysOuCode(p.Nom)) + deuxPointsOutils(l) + i18n.Valeur(l, nombreLisible(p.N))})
 	}
 	return out
 }

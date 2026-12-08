@@ -16,8 +16,8 @@ import (
 func TestMaintenanceMensuelle(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/sourdine")
-	b.post(c, "/sourdine", url.Values{"csrf": {csrf}, "action": {"maintenance"}, "cible": {"machine:pve1"},
+	csrf := b.csrf(c, "/mute")
+	b.post(c, "/mute", url.Values{"csrf": {csrf}, "action": {"maintenance"}, "cible": {"machine:pve1"},
 		"repeter": {"mois"}, "jour_mois": {"31"}, "de": {"23:00"}, "a": {"01:00"}, "commentaire": {"sauvegarde"}})
 	ms, err := notif.ListerMaintenances(context.Background(), b.db)
 	if err != nil || len(ms) != 1 || ms[0].Recurrence == nil {
@@ -26,12 +26,12 @@ func TestMaintenanceMensuelle(t *testing.T) {
 	if r := ms[0].Recurrence; r.Rythme != "mois" || r.JourMois != 31 || r.Heure != "23:00" || r.Duree.String() != "2h" {
 		t.Fatalf("récurrence : %+v", r)
 	}
-	_, corps, _ := b.get(c, "/sourdine")
+	_, corps, _ := b.get(c, "/mute")
 	if !strings.Contains(corps, "le dernier jour de chaque mois à 23:00 pendant 2h") || !strings.Contains(corps, "Prochaine :") {
 		t.Errorf("page :\n%s", extrait(corps, "Fenêtres de maintenance"))
 	}
 	// Heures illisibles : refusé.
-	b.post(c, "/sourdine", url.Values{"csrf": {csrf}, "action": {"maintenance"}, "cible": {"machine:pve1"},
+	b.post(c, "/mute", url.Values{"csrf": {csrf}, "action": {"maintenance"}, "cible": {"machine:pve1"},
 		"repeter": {"jour"}, "de": {"25:00"}, "a": {"01:00"}})
 	if ms, _ := notif.ListerMaintenances(context.Background(), b.db); len(ms) != 1 {
 		t.Errorf("heure invalide acceptée : %d", len(ms))

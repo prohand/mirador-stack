@@ -97,7 +97,7 @@ func classesAccueil(u auth.Utilisateur) map[string]string {
 func (c *Console) postAccueil(q *req) {
 	var d demandeMenu
 	if err := json.NewDecoder(io.LimitReader(q.r.Body, 4096)).Decode(&d); err != nil || (d.Mode != "ordi" && d.Mode != "tel") {
-		http.Error(q.w, "demande illisible", http.StatusBadRequest)
+		http.Error(q.w, q.T("demande illisible"), http.StatusBadRequest)
 		return
 	}
 	var m prefMode
@@ -106,20 +106,20 @@ func (c *Console) postAccueil(q *req) {
 		for _, l := range [][]string{d.Ordre, d.Caches} {
 			for _, k := range l {
 				if !cleAccueil(k) {
-					http.Error(q.w, errors.New("carte inconnue").Error(), http.StatusBadRequest)
+					http.Error(q.w, q.T(errors.New("carte inconnue").Error()), http.StatusBadRequest)
 					return
 				}
 			}
 		}
 		for _, k := range d.Ordre {
 			if vus[k] {
-				http.Error(q.w, "carte en double", http.StatusBadRequest)
+				http.Error(q.w, q.T("carte en double"), http.StatusBadRequest)
 				return
 			}
 			vus[k] = true
 		}
 		if len(d.Caches) > len(tuilesAccueil)+len(blocsAccueil)-1 {
-			http.Error(q.w, "tout ne peut pas être masqué", http.StatusBadRequest)
+			http.Error(q.w, q.T("tout ne peut pas être masqué"), http.StatusBadRequest)
 			return
 		}
 		m = prefMode{Ordre: d.Ordre, Caches: d.Caches}
@@ -136,7 +136,7 @@ func (c *Console) postAccueil(q *req) {
 		texte = string(b)
 	}
 	if err := auth.DefinirMenu(q.r.Context(), c.db, q.u.ID, texte); err != nil {
-		http.Error(q.w, err.Error(), http.StatusBadRequest)
+		http.Error(q.w, q.T(err.Error()), http.StatusBadRequest)
 		return
 	}
 	c.oublierComptes()

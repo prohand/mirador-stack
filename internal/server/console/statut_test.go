@@ -44,15 +44,15 @@ func TestPageStatut(t *testing.T) {
 		}
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	csrf := b.csrf(c, "/reglages/interface")
-	b.post(c, "/reglages/statut", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "actif": {"1"}, "titre": {"Services de la maison"},
+	csrf := b.csrf(c, "/settings/interface")
+	b.post(c, "/settings/status-page", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "actif": {"1"}, "titre": {"Services de la maison"},
 		"applications": {"Nextcloud", "Inconnue"}})
 	r := lireStatut(ctx, b.c.db)
 	if !r.Actif || len(r.Jeton) < 20 || len(r.Applications) != 1 {
 		t.Fatalf("réglage : %+v", r)
 	}
-	_, corps, _ := b.get(c, "/reglages/statut")
-	if !strings.Contains(corps, "/statut/"+r.Jeton) {
+	_, corps, _ := b.get(c, "/settings/status-page")
+	if !strings.Contains(corps, "/status/"+r.Jeton) {
 		t.Error("adresse absente de Réglages › Page de statut")
 	}
 	// Liste d'adresses restreinte : la page passe quand même (jeton).
@@ -60,11 +60,11 @@ func TestPageStatut(t *testing.T) {
 	sec.IPs = "203.0.113.0/24"
 	b.c.securite.Store(&sec)
 	anonyme := b.client()
-	code, page, ent := b.get(anonyme, "/statut/"+r.Jeton)
+	code, page, ent := b.get(anonyme, "/status/"+r.Jeton)
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
-	for _, attendu := range []string{"<title>Services de la maison</title>", "Nextcloud", "Résolu", "Nextcloud en panne", `href="/statut.css"`} {
+	for _, attendu := range []string{"<title>Services de la maison</title>", "Nextcloud", "Résolu", "Nextcloud en panne", `href="/status.css"`} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
@@ -80,11 +80,11 @@ func TestPageStatut(t *testing.T) {
 	if strings.Count(page, `<i class="`) != 90 {
 		t.Errorf("90 jours attendus : %d", strings.Count(page, `<i class="`))
 	}
-	if code, css, _ := b.get(anonyme, "/statut.css"); code != http.StatusOK || !strings.Contains(css, ".jours") {
+	if code, css, _ := b.get(anonyme, "/status.css"); code != http.StatusOK || !strings.Contains(css, ".jours") {
 		t.Errorf("feuille de style : %d", code)
 	}
 	// Mauvais jeton, et rien d'autre n'est joignable.
-	if code, _, _ := b.get(anonyme, "/statut/"+strings.Repeat("A", 24)); code != http.StatusNotFound {
+	if code, _, _ := b.get(anonyme, "/status/"+strings.Repeat("A", 24)); code != http.StatusNotFound {
 		t.Errorf("mauvais jeton : %d", code)
 	}
 	if code, _, _ := b.get(anonyme, "/applications"); code != http.StatusForbidden {
@@ -92,13 +92,13 @@ func TestPageStatut(t *testing.T) {
 	}
 	// Nouvelle adresse : l'ancienne ne marche plus.
 	b.c.securite.Store(ptr(SecuriteDefaut()))
-	b.post(c, "/reglages/statut", url.Values{"csrf": {csrf}, "action": {"jeton"}})
-	if code, _, _ := b.get(anonyme, "/statut/"+r.Jeton); code != http.StatusNotFound {
+	b.post(c, "/settings/status-page", url.Values{"csrf": {csrf}, "action": {"jeton"}})
+	if code, _, _ := b.get(anonyme, "/status/"+r.Jeton); code != http.StatusNotFound {
 		t.Errorf("ancienne adresse : %d", code)
 	}
 	// Désactivée : 404.
-	b.post(c, "/reglages/statut", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "applications": {"Nextcloud"}})
-	if code, _, _ := b.get(anonyme, "/statut/"+lireStatut(ctx, b.c.db).Jeton); code != http.StatusNotFound {
+	b.post(c, "/settings/status-page", url.Values{"csrf": {csrf}, "action": {"enregistrer"}, "applications": {"Nextcloud"}})
+	if code, _, _ := b.get(anonyme, "/status/"+lireStatut(ctx, b.c.db).Jeton); code != http.StatusNotFound {
 		t.Errorf("désactivée : %d", code)
 	}
 }

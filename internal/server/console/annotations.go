@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -32,6 +33,9 @@ type bandeAlerte struct {
 type evenementCourbe struct {
 	T   int64  `json:"t"`
 	Nom string `json:"nom"`
+	// ev : événement du journal d'origine (vide sinon), pour réécrire Nom
+	// dans une autre langue (SPEC § 159).
+	ev *evenement
 }
 
 // annotationsCourbe : jointes aux données d'une courbe d'une seule machine.
@@ -56,6 +60,30 @@ type entreeAnnotations struct {
 }
 
 const maxEvenements = 20
+
+// annotationsMachineL : comme annotationsMachine, noms des événements
+// dans la langue l (SPEC § 159 ; « Redémarrage » → « Reboot »). Le cache
+// garde le français : la traduction est faite sur une copie. Les noms des
+// alertes sont des noms de règles (jamais traduits).
+func (c *Console) annotationsMachineL(ctx context.Context, instance string, debut, fin time.Time, l i18n.Langue) *annotationsCourbe {
+	a := c.annotationsMachine(ctx, instance, debut, fin)
+	if a == nil || l == i18n.FR {
+		return a
+	}
+	copie := *a
+	copie.Evenements = make([]evenementCourbe, len(a.Evenements))
+	for i, e := range a.Evenements {
+		if e.ev != nil {
+			e.Nom = e.ev.TexteL(l)
+		} else if v, ok := strings.CutPrefix(e.Nom, "Agent "); ok {
+			e.Nom = i18n.T(l, "Agent") + " " + v // « Agent 0.6.2 » : la version reste telle quelle
+		} else {
+			e.Nom = i18n.Message(l, e.Nom)
+		}
+		copie.Evenements[i] = e
+	}
+	return &copie
+}
 
 // annotationsMachine : alertes et événements d'une machine sur [debut, fin].
 func (c *Console) annotationsMachine(ctx context.Context, instance string, debut, fin time.Time) *annotationsCourbe {
@@ -125,7 +153,8 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 		if e.Type == evChangement && (strings.HasPrefix(e.Texte, "Redémarrage") || strings.HasPrefix(e.Texte, "Agent")) {
 			continue
 		}
-		out.Evenements = append(out.Evenements, evenementCourbe{T: e.Le.Unix(), Nom: e.Texte})
+		e := e
+		out.Evenements = append(out.Evenements, evenementCourbe{T: e.Le.Unix(), Nom: e.Texte, ev: &e})
 	}
 	sort.Slice(out.Evenements, func(a, b int) bool { return out.Evenements[a].T < out.Evenements[b].T })
 	if len(out.Evenements) > maxEvenements {
@@ -168,13 +197,18 @@ const joursPrevision = 30
 
 // pleinDans : « plein dans 18 j » (vide au-delà de 30 jours ou sans pente).
 func pleinDans(jours float64) string {
+	return pleinDansL(i18n.FR, jours)
+}
+
+// pleinDansL : pleinDans dans la langue l (« full in 18 d »).
+func pleinDansL(l i18n.Langue, jours float64) string {
 	switch {
 	case math.IsNaN(jours) || math.IsInf(jours, 0) || jours < 0 || jours >= joursPrevision:
 		return ""
 	case jours < 1:
-		return "plein dans moins d'un jour"
+		return i18n.T(l, "plein dans moins d'un jour")
 	}
-	return fmt.Sprintf("plein dans %.0f j", jours)
+	return i18n.Tf(l, "plein dans %.0f j", jours)
 }
 
 // previsionsDisques : instance|point de montage → jours, pour le filtre donné.

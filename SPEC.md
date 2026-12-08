@@ -1041,7 +1041,7 @@ VictoriaMetrics 248, VictoriaLogs 187), § 2.1.
 | Shoutrrr (URL de canal en clair, un processus par envoi), pas de bascule entre canaux | modules Go internes avec surveillance d'état et bascule (§ 10) |
 | Interface React + Vite (build Node) | rendu serveur Go + peu de JS : rien à compiler côté front, maintenable seul |
 | Graphiques en SVG fait main | gardé en tête comme alternative ; uPlot (canvas) préféré pour les longues séries (moins de nœuds DOM, plus fluide sur téléphone) |
-| Partie « Manager » (IPAM, inventaire, Kanban, tâches), Nextcloud, EDF Tempo, prises Meross, lien noVNC, serveur MCP | hors périmètre supervision, surface d'attaque en plus |
+| Partie « Manager » (inventaire, Kanban, tâches), Nextcloud, EDF Tempo, prises Meross, lien noVNC, serveur MCP | hors périmètre supervision, surface d'attaque en plus. **IPAM** : retenu le 08/12 à la demande de l'utilisateur, sous une autre forme (rempli tout seul, désactivable, § 158) |
 | Pages de statut publiques, murs d'écran | exposition publique (page de statut finalement acceptée le 20/11 avec protections : § 84) ; murs d'écran éventuellement plus tard (clé dans le `#` de l'URL : bonne idée à garder) |
 | Suivi de tunnels VPN | pas de VPN dans cette infrastructure |
 | Sondes ping / HTTP / DNS depuis le serveur | un outil externe s'en charge déjà |
@@ -9959,3 +9959,398 @@ machine supprimée et pour l'ancien nom d'une machine renommée.
   `TestMachineSupprimeeAlerteFermeeApresRedemarrage` (montre l'ancien
   défaut, puis la fermeture après mise à jour), `TestMachinesIllisiblesRienFerme`,
   `TestMachinesSansInstanceGardee`, `TestNomsMachinesPourLesAlertes`.
+
+## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto ; objectif jugé sur 1 h (08/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Constat : carte « Temps de calcul » à 6,3 % (6,0 % hors interface,
+objectif 5 %), dont 2,7 % pour le ramasse-miettes.
+
+Analyse (courbes du VPS, 08/12) :
+- total sur 7 jours : ~4 % d'un cœur en régime, pointes de 15 min vers
+  5 à 6 % (02/12, 04/12, 07/12, 08/12). La carte a été vue pendant une
+  pointe ;
+- ramasse-miettes sur 7 jours : ~1 % en régime ;
+- mémoire propre sur 24 h : ~205 Mio, chutes vers 110 Mio (mémoire
+  réellement gardée). Le plafond `GOMEMLIMIT=230MiB` n'est pas atteint :
+  le niveau de 205 Mio vient de `GOGC=50` (déchets permis : 50 % du tas
+  vivant), comme prévu. `docker stats` (257 Mio) compte aussi le cache des
+  fichiers de la base, repris par le noyau au besoin ;
+- essai `GOGC` (test de charge, 30 agents, 12 min, 1 h de rattrapage) :
+  `GOGC=50` → CPU 1,03 %, mémoire propre moyenne 91 Mo ; `GOGC=100` →
+  0,94 %, 120 Mo. Gain trop faible pour 30 Mo de plus : **rien changé**
+  (ni `GOGC`, ni `GOMEMLIMIT`).
+
+Fait : **échelle automatique dans l'Explorer**. Une courbe en pourcentage
+y était dessinée de 0 à 100 % : 4 % se lisait comme une ligne plate. Le
+haut suit maintenant les valeurs (le bas reste à 0). Les tableaux et la
+fiche machine gardent 0 à 100 % (comparaison d'un coup d'œil entre
+machines). Attribut `data-echelle="auto"` sur la courbe de l'Explorer,
+lu par `graphes.js`.
+- Coût : nul (une lecture d'attribut au dessin).
+- Menaces : rien de nouveau (affichage seul).
+- Test : `TestExplorer` (attribut présent) ; rendu vérifié dans un
+  navigateur (courbe de 4 % : axe de 0 à ~5 %).
+
+Fait aussi (réponse de l'utilisateur : « le mieux ») : **objectif de la
+carte jugé sur 1 h**. Le chiffre affiché et les parties restent ceux des
+15 dernières minutes ; l'état « à regarder » se juge sur la moyenne d'une
+heure, toujours hors interface. Une pointe de 15 min à 7 % dans une heure
+à 4 % donne 4,75 % : la carte reste « ok » ; une hausse qui dure une heure
+la fait passer en « à regarder ». Moins d'une heure de données (juste
+après un démarrage) : les 15 min servent. Texte : « au-dessus de
+l'objectif de 5 % d'un cœur sur 1 h, hors interface (x %) ».
+- Coût : deux requêtes instantanées de plus à l'ouverture de la page
+  Santé (une série chacune).
+- Menaces : rien de nouveau (affichage seul).
+- Test : `TestSanteTempsDeCalculSurUneHeure` (pointe de 15 min : « ok »,
+  chiffre 7,0 % affiché ; hausse depuis 2 h : « à regarder »).
+
+## 158. Adresses IP (IPAM) pour remplacer phpIPAM — étape 1 : serveur, interface, sources déjà reçues (08/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demande : remplacer phpIPAM. Réponses de l'utilisateur :
+- **désactivable** ; **pas d'import** : tout est rempli tout seul, rien à
+  saisir dans l'interface ;
+- pas de SNMP d'OPNsense ;
+- pas de NAT, VRF, équipements ni DNS pour l'instant ;
+- doit **grandir avec le parc** (nombre de sous-réseaux et d'adresses) et
+  servir **à d'autres** que son réseau ;
+- **notes à la main** permises (seule saisie) ;
+- comptes en lecture : **voient tout** ; administrateurs : règlent.
+
+Maquette validée le 08/12 (« Ok »). Travail en deux étapes validées une à
+une :
+1. **(cette étape)** serveur, pages, sources déjà reçues : adresses des
+   agents (avec préfixe et MAC), appareils UniFi (bornes, switchs,
+   passerelles) ;
+2. (ensuite) voisins vus par les agents et les collecteurs (table ARP /
+   NDP, lue sans envoyer de trafic), clients et réseaux UniFi (VLAN, plage
+   DHCP), MAC des VM Proxmox, scan ping en option (coupé par défaut),
+   alerte « appareil inconnu » en option.
+
+### Ce qui est fait
+
+**Réglage** (Réglages › IPAM, administrateurs) : **désactivé par
+défaut**. Désactivé : page et entrée de menu retirées (404), aucun relevé,
+les agents n'envoient plus le préfixe ni la MAC. Sources cochables
+(agents, UniFi) ; adresse « libre » si pas vue depuis 30 j (1 à 365) ;
+« presque plein » à 90 % (50 à 100) ; historique gardé 90 j (7 à 730 ; les
+notes restent). Enregistrement audité (`reglages_ipam`).
+
+**Agent** : quand le serveur l'active (clé `ipam` de la config distante),
+la série existante `mirador_adresse_info` reçoit deux étiquettes en plus :
+`prefixe` (longueur du masque, lue dans `/proc/net/route` et
+`/proc/net/if_inet6`) et `mac` (`/sys/class/net/<interface>/address`,
+nom d'interface vérifié avant la lecture, MAC nulle ignorée). Un agent
+ancien ne connaît pas la clé : le serveur la retire de sa config
+(capacité `ipam`), il continue d'envoyer ses adresses sans préfixe.
+
+**Relevé de fond** (toutes les 5 min, le premier 1 min après le
+démarrage), lu dans les métriques déjà reçues (aucune connexion nouvelle) :
+- adresses : celles des agents (vues dans les 15 dernières minutes) et des
+  appareils UniFi (`unpoller_device_info`) ;
+- **sous-réseaux trouvés tout seuls** à partir des préfixes des agents
+  (IPv4 de /8 à /30, IPv6 de /32 à /64). Un réseau **privé** est toujours
+  gardé ; un réseau **public** seulement s'il contient deux machines du
+  parc ou une machine qui a aussi une adresse privée (IPv6 du LAN) : le
+  réseau de l'hébergeur d'un VPS n'apparaît pas ;
+- nom d'un sous-réseau : « eth0 de fw » (interface d'une machine) ; une
+  note le remplace ;
+- **conflit** : deux MAC vues pour la même adresse à moins d'une heure
+  d'écart (un appareil qui reprend l'adresse d'un autre n'en est pas un) ;
+- **inconnu** : ni machine du parc, ni nom trouvé (pour l'étape 2 : les
+  voisins ARP) ;
+- ménage : adresses pas vues depuis l'historique effacées.
+
+**Pages** (menu « IPAM », tous les comptes ; nom choisi par l'utilisateur le 08/12, dans le menu et les réglages) :
+- `/adresses` (titre « IPAM ») : chiffres (sous-réseaux, adresses vues, inconnus,
+  conflits), liste des sous-réseaux (occupation, premières libres, site),
+  « À regarder » (conflits, presque pleins, appareil qui a changé
+  d'adresse), état des sources, recherche (IP, MAC, nom, machine, note),
+  filtre par site, lien vers les adresses hors sous-réseau ;
+- `/adresses/reseau?p=…` : plan du réseau (une case par adresse, jusqu'à
+  /22 ; couleurs : machine du parc, appareil connu, inconnu, conflit,
+  libre, réseau / diffusion ; clic → la ligne), liste paginée (200 par
+  page), filtres (toutes, inconnues, conflits, pas vues depuis 7 j,
+  libres) ; IPv6 : liste seulement ;
+- **notes** (administrateurs) : une par adresse et une par sous-réseau,
+  200 caractères, auditées (`ipam_note`).
+
+### Grandir avec le parc
+
+- Limites calculées sur le nombre de machines : 100 adresses par machine
+  (5 000 au moins), 4 sous-réseaux par machine (200 au moins). Au-delà, les
+  nouvelles ne sont plus ajoutées et la page le dit (« plafond »).
+- Adresses rangées sur 16 octets (IPv4 et IPv6 dans la même colonne) :
+  une page de sous-réseau lit une plage par l'index de la clé, sans tout
+  parcourir.
+- Pas de plan au-dessus de 1 024 adresses (/22) : la liste paginée suffit.
+
+### Coût (mesuré)
+
+Banc d'essai `internal/server/ipam/ipam_bench_test.go` : 500 machines × 4
+adresses (30 sous-réseaux IPv4, 10 IPv6) + 200 appareils UniFi = 2 200
+adresses, processeur du banc (Xeon 2,1 GHz) :
+
+| Quoi | Temps | Mémoire passagère |
+|---|---|---|
+| Relevé (toutes les 5 min) | 112 ms | 6,4 Mo |
+| Page « Adresses IP » | 7,6 ms | 3,9 Mo |
+| Page d'un /24 | 0,29 ms | 0,1 Mo |
+
+- Serveur : 112 ms toutes les 5 min = **0,04 % d'un cœur** pour 500
+  machines ; pour un parc de 15 machines, négligeable. Aucune mémoire
+  gardée entre deux relevés (lecture, écriture en base, fin).
+- Base : ~150 octets par adresse ; 2 200 adresses ≈ 0,3 Mo.
+- Métriques : aucune série en plus (deux étiquettes sur une série
+  existante ; une adresse = une série, comme avant).
+- Agent : relecture toutes les 5 min comme avant ; MAC lue une fois par
+  interface : **0,94 ms avec, 0,96 ms sans** (`BenchmarkEcoutesIPAM`,
+  écart dans le bruit), +5 Ko passagers.
+- Désactivé : coût nul (le relevé lit le réglage et s'arrête).
+
+### Menaces
+
+- **Données sensibles** : la liste des adresses et des MAC décrit le
+  réseau. Elle est derrière la connexion (2FA) ; les comptes en lecture la
+  voient (choix de l'utilisateur) ; désactivable.
+- **Agent ou appareil malveillant** qui envoie beaucoup d'adresses :
+  limites liées au nombre de machines, plafond signalé ; préfixe, adresse
+  et MAC vérifiés (forme et longueur), nom UniFi coupé à 64 caractères.
+- **Lecture de fichier par l'agent** : nom d'interface vérifié (pas de
+  `/`, pas de `..`) avant de lire `/sys/class/net/<nom>/address`.
+  L'agent n'ouvre aucun port et n'envoie aucun trafic réseau pour l'IPAM.
+- **Notes** : administrateurs seulement, jeton CSRF, auditées, 200
+  caractères, caractères de contrôle refusés, affichées échappées. L'adresse
+  de retour après une note doit commencer par `/ipam` (pas de
+  redirection vers un autre site).
+- **Désactivation** : les agents ne reçoivent plus la clé et cessent
+  d'envoyer préfixe et MAC ; les données gardées restent jusqu'à leur
+  ménage (historique) ; les notes restent.
+
+### Tests
+
+- Agent : `TestEcoutesIPAM`, `TestLireMAC`, `TestAdressesLocales`,
+  `TestAdresseVPS32`, `TestAppliquerIpam`.
+- Serveur : `TestTourSousReseauxEtAdresses`, `TestConflitEtChangement`,
+  `TestDesactivePlafondMenage`, `TestReglages`, `TestNotes`,
+  `TestPremieresLibres`, `TestIpamSelonCapacite` (clé retirée pour un agent
+  ancien).
+- Interface : `TestIpamInterface` (désactivé : 404 sans menu ; activation
+  auditée ; valeur fausse refusée ; pages, plan, filtres, recherche ;
+  notes auditées, retour vers un autre site refusé ; compte en lecture :
+  voit tout, ne peut pas écrire ; désactivation : 404, notes gardées).
+- Rendu vérifié dans un navigateur (démo, ordinateur et téléphone).
+
+## 159. Interface en anglais et en français ; liens des pages en anglais (08/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demande : « Il faut que l'application soit disponible en anglais et en
+français / Modifier les liens des pages par l'anglais ».
+
+Choix de l'utilisateur :
+- langue de l'interface **par compte** (par défaut : celle du navigateur,
+  sinon le français) ;
+- langue des **messages** (Telegram, Olvid, e-mails, ntfy, webhook, résumé
+  de la semaine) et de la **page de statut publique** : un réglage à part,
+  français par défaut ;
+- anciens liens français : **aucune redirection** ;
+- tout livré d'un coup.
+
+### Liens
+
+Toutes les pages passent en anglais (`/reglages` → `/settings`,
+`/alertes` → `/alerts`, `/connexion` → `/login`, `/statut/<jeton>` →
+`/status/<jeton>`, `/statique/` → `/static/`…). Table complète : `git
+show 8ed34db`.
+
+Ne changent pas (rien à faire sur les agents ni les collecteurs) :
+- `/api/agent/v1/…` (agents et collecteurs, mises à jour comprises) ;
+- `/sante`, `/ping/…`, la prise d'administration (`mirador-server
+  …`) ;
+- `mirador-maj-serveur` (passe par des fichiers).
+
+À changer chez l'utilisateur, dans le proxy (Pangolin depuis peu,
+nginx avant) : toute règle qui nomme un chemin français. Pour Pangolin,
+les règles de la ressource mirador : `/statut/*` → `/status/*`,
+`/statut.css` → `/status.css`, `/statique/*` → `/static/*`,
+`/connexion*` → `/login*`, `/mises-a-jour/*` → `/updates/*`,
+`/blocage/*` → `/blocklist/*`. (Avec nginx : `location =
+/mises-a-jour/publier` → `/updates/publish`, `/connexion` → `/login`,
+`/connexion/code` → `/login/code`.)
+
+Les anciens liens (Telegram, favoris, page de statut) donnent une page
+« introuvable ». Les liens `/coupures?` des modèles de messages gardés en
+base sont corrigés par la migration 0044.
+
+### Comment
+
+- Le texte français reste dans le code et sert de clé ; l'anglais est
+  dans `internal/i18n/en/*.json`, embarqué dans le binaire. Un texte sans
+  traduction reste en français. Mode d'emploi et lexique :
+  `docs/traduction.md`.
+- Gabarits : `{{t "…"}}`, `{{tf "%d …" .N}}`, `{{accord .N "mot(s)"}}`.
+  Code : `q.T`, `q.Tf`, `q.V`. Messages de retour et erreurs : traduits à
+  la sortie (`i18n.Message`, valeurs comprises).
+- Valeurs : dates, durées (« il y a 3 min » → « 3 min ago »), tailles
+  (Go → GB), nombres (virgule → point) écrites à l'anglaise.
+- Deux jeux de gabarits : français au démarrage, anglais construit à la
+  première page anglaise (rien en plus si personne n'utilise l'anglais).
+- Scripts : `T("…")`, catalogue `/static/i18n-en.js` chargé seulement en
+  anglais.
+- Langue du compte : colonne `utilisateurs.langue` (migration 0045) ;
+  « Mon compte › Langue » ; avant connexion, cookie `mirador_langue` ou
+  en-tête `Accept-Language`, lien « English / Français ».
+- Langue des messages : « Réglages › Interface › Langue des messages »,
+  recopiée dans les réglages des notifications.
+- Journaux du serveur : en français (CrowdSec lit « console : échec de
+  connexion »). Codes d'audit, noms des métriques, des règles techniques,
+  des champs : inchangés.
+- Restent en français (voulu) : noms techniques des règles
+  (`DisquePresquePlein`, avec leur libellé traduit à côté), tout ce que
+  l'utilisateur écrit, textes envoyés par les agents (raison d'un échec de
+  mise à jour), titres des tableaux importés de Grafana, noms automatiques
+  des réseaux IPAM déjà en base (« eth0 de fw », modifiables).
+- Tests : `TestGabaritsSansTexteNonTraduit` (aucun texte visible sans
+  `{{t}}`), `TestClesTraduites` (chaque clé a sa traduction, une même
+  phrase n'a qu'une traduction), `TestPreTraduire`, rendus anglais par
+  partie (`anglais_*_test.go`, messages : `notif/anglais_test.go`),
+  diagnostic de tout le site en anglais (`I18N_RESTE=1`,
+  `TestResteDuFrancais` : ne trouve plus que des données). Français
+  inchangé : tous les tests existants passent. Rendu vérifié dans un
+  navigateur (démo en anglais, aucune erreur de script).
+
+### Coût (mesuré)
+
+Mesuré avec `MESURE_LANGUE=1 go test -run TestMesureLangue
+./internal/server/console/` et `go test -bench Message ./internal/i18n/`
+(processeur du banc, Xeon 2,1 GHz) :
+
+| Quoi | Mémoire gardée | Temps (une fois) | Quand |
+|---|---|---|---|
+| Gabarits français | 7,6 Mio (7,4 avant) | 35-50 ms | au démarrage, comme avant |
+| Gabarits anglais | 7,6 Mio | 40-50 ms | à la 1re page anglaise |
+| Catalogue (6 266 phrases) | 0,75 Mio | 7 ms | à la 1re page anglaise |
+| Modèles de phrases (avec valeurs) | 0,3 Mio | 2 ms | au 1er message anglais |
+
+- **Tout en français (cas de l'utilisateur)** : +0,3 Mio, rien d'autre
+  (le catalogue n'est pas lu).
+- **Un compte en anglais** : +8,6 Mio en tout, une fois.
+- Les ~3 000 textes fixes des gabarits sont traduits à la lecture (pas à
+  chaque page) : 9,9 → 7,6 Mio par langue, page aussi rapide qu'avant.
+- Message de retour ou valeur traduite : 3 µs (modèle reconnu), 7 µs
+  (phrase inconnue, reste en français). Première version avec des
+  expressions régulières : 5,5 Mio et 235 µs, remplacée.
+- Binaire : +0,9 Mo (catalogue embarqué, 0,5 Mo de JSON).
+- Scripts : `/static/i18n-en.js` (~10 Ko) chargé seulement en anglais.
+- Disque, réseau, agents : rien.
+
+### Menaces
+
+- **Injection par une traduction** : les traductions passent par
+  `html/template` (échappées), jamais de HTML dans le catalogue ; le
+  catalogue est embarqué dans le binaire (pas de fichier lu à chaud).
+- **Langue venue du client** (cookie, `Accept-Language`, formulaire) :
+  seules `fr` et `en` sont acceptées, tout le reste donne le français ;
+  le choix du compte passe par un POST avec jeton CSRF.
+- **Liens changés** : une règle du proxy qui nomme un ancien chemin ne
+  s'applique plus (ex. page de statut publique laissée sans
+  authentification Pangolin, limite de débit de la connexion avec
+  nginx). Dit dans la PR et dans PROGRES.
+- **Journaux** : restent en français, la détection CrowdSec n'est pas
+  touchée.
+
+## 160. Machine supprimée encore dans le tableau « Serveurs Linux » (08/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Bug : une machine supprimée restait dans le tableau Linux (filtre
+« Machine », comptes « Machines » et « Muettes », courbes).
+
+- Cause : le tableau lit 24 h de données (`label_values` sur le dernier
+  jour, `lag(node_uname_info[1d])`). Les séries de la machine supprimée
+  restent sur le disque jusqu'à la fin de leur conservation : elle restait
+  visible jusqu'à 24 h (et ses courbes sur toute la période affichée).
+  Même défaut que les alertes (§ 156), côté interface.
+- Correction : l'interface ne lit plus les séries dont l'étiquette
+  `instance` n'est ni une machine du parc (tous statuts, équipements
+  compris), ni l'ancien nom d'une machine renommée (historique, § 18.23),
+  ni `mirador-server`. Le filtre est ajouté à la lecture
+  (`instance!~"…"`) : les comptes, les listes et les courbes sont justes
+  (tableaux, Explorer, fiche, accueil).
+- Liste des noms du parc : celle du moteur d'alertes (relue toutes les
+  10 s, et tout de suite après Supprimer / Renommer / Approuver). Liste
+  des machines retirées refaite au plus toutes les 10 s, seulement quand
+  une page lit des métriques ; oubliée après Supprimer (effet immédiat).
+- Une machine qui vient d'arriver n'est pas encore dans la liste du
+  moteur (10 s au plus) : elle ne doit pas être cachée. Un nom hors du
+  parc n'est donc caché que s'il en est sorti depuis le démarrage du
+  serveur (Supprimer, Renommer : effet immédiat), ou s'il n'a rien envoyé
+  depuis 5 min (machine supprimée avant un redémarrage). Défaut vu par le
+  test de bout en bout avant la fusion, corrigé.
+- Rien n'est effacé : les données partent à la fin de leur conservation,
+  comme avant. Liste illisible ou pas encore lue : rien n'est caché.
+- Coût : sans machine supprimée, rien. Sinon, un filtre de plus par
+  lecture et deux lectures des noms stockés (tout, et 5 dernières min)
+  toutes les 10 s au plus.
+- Menaces : rien de nouveau (aucune entrée d'utilisateur dans le filtre,
+  noms échappés).
+- Tests : `TestHistoriqueNomsMetriques` (compte et liste sans la machine
+  supprimée, avec et sans machine renommée), `TestMachinesParties`,
+  `TestInterfaceDeBoutEnBout` (machine qui vient d'arriver visible).
+
+## 161. Comparaison avec vmalert supprimée (08/12, demande de l'utilisateur) **[Fait, à valider]**
+
+La comparaison des alertes Mirador avec celles de vmalert (onglet
+« Comparaison vmalert », § 18) servait pendant la bascule. Elle n'a plus
+d'usage : elle est retirée.
+
+- Retiré : l'onglet et les pages `/comparison` et `/comparison.csv`, le
+  réglage de l'adresse vmalert (Réglages › Notifications), la boucle de
+  comparaison toutes les 5 min, les commandes `vmalert-reglages` et
+  `comparer-vmalert` (et l'option `-csv`), la route d'administration
+  `GET /vmalert`, la purge de la table des écarts, 26 textes traduits.
+- Gardé : l'import des fichiers de règles vmalert et la syntaxe des règles
+  (« comme vmalert ») ; le libellé `reglages_vmalert` du journal d'audit
+  (anciennes lignes) ; un export ancien avec une partie `vmalert:` s'importe
+  toujours (partie ignorée).
+- Migration `0046_sans_comparaison_vmalert.sql` : supprime la table
+  `ecarts_vmalert`, son index et le réglage `comparaison_vmalert`.
+- Gain : plus d'appel HTTP vers vmalert toutes les 5 min, plus d'écriture
+  dans la table des écarts ; une adresse sortante de moins.
+- Menaces : surface réduite (une adresse configurable et une route
+  d'administration de moins). Rien à faire côté utilisateur : aucune
+  variable ni entrée compose n'existait.
+- Tests : export sans partie `vmalert:`, import d'un ancien export avec
+  cette partie (`TestInterfaceDeBoutEnBout`).
+
+## 162. Bilan de sécurité derrière un proxy qui filtre (Pangolin) ; heartbeat sur la page Santé (08/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Retours : le bilan disait « Interface ouverte à toutes les adresses »
+alors que Pangolin filtre déjà ; la page Santé disait « aucune sonde
+depuis le VPS » alors que HetrixTools reçoit le heartbeat de Mirador.
+
+- **Case « Adresses déjà filtrées par le proxy »** (Réglages › Sécurité,
+  bloc « Accès ») : simple déclaration de l'administrateur. Si elle est
+  cochée et qu'aucune liste d'adresses n'est remplie, le bilan affiche
+  « Adresses filtrées par le proxy (déclaré dans « Accès ») » en vert au
+  lieu de l'avertissement. Sinon, l'avertissement rappelle la case.
+  - Elle ne change rien au filtrage : Mirador ne peut pas vérifier ce que
+    fait le proxy. Elle ne sert qu'au bilan.
+  - Changement tracé dans le journal d'audit, comme les autres réglages
+    de sécurité.
+- **Heartbeat ≠ sonde** : le heartbeat (Réglages › Notifications ›
+  Heartbeat) est un appel sortant de Mirador vers un service externe pour
+  dire « je suis vivant ». Une sonde, elle, vérifie une machine ou un site
+  depuis le serveur. Ce sont deux choses différentes, la ligne « Sondes du
+  serveur » reste donc « aucune ». Elle précise maintenant « le heartbeat
+  vers HetrixTools n'est pas une sonde (Réglages › Notifications) », et la
+  ligne « Notifications » affiche « heartbeat vers HetrixTools ».
+  - Le nom suit le service choisi (HetrixTools, Healthchecks.io, Uptime
+    Kuma, Better Stack, UptimeRobot, Cronitor). Service « autre » : nom du
+    site de l'adresse (ex. `kuma.exemple.fr`), après déchiffrement ; jamais
+    le chemin, qui porte le secret.
+- Coût : une lecture des réglages de notification à l'affichage de la page
+  Santé (déjà en cache SQLite) ; rien en tâche de fond.
+- Menaces :
+  - case cochée à tort : le bilan est faux, mais rien n'est ouvert de
+    plus (déclaration seulement, réservée aux administrateurs, tracée) ;
+  - fuite de l'adresse du heartbeat : seul le nom du site est affiché,
+    jamais le chemin (test).
+- Tests : `TestBilanFiltreProxy`, `TestSanteBattement`.

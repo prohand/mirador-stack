@@ -17,6 +17,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -31,9 +32,9 @@ import (
 
 func (c *Console) routesRequetes() {
 	m := c.mux
-	m.HandleFunc("POST /tableaux/{nom}/verifier", c.admin(c.postVerifierRequete))
-	m.HandleFunc("GET /tableaux/{nom}/etiquettes", c.admin(c.getEtiquettesMetrique))
-	m.HandleFunc("POST /tableaux/{nom}/construire", c.admin(c.postConstruireRequete))
+	m.HandleFunc("POST /dashboards/{nom}/check", c.admin(c.postVerifierRequete))
+	m.HandleFunc("GET /dashboards/{nom}/labels", c.admin(c.getEtiquettesMetrique))
+	m.HandleFunc("POST /dashboards/{nom}/build", c.admin(c.postConstruireRequete))
 }
 
 func repondreJSON(w http.ResponseWriter, code int, v any) {
@@ -67,19 +68,20 @@ type resultatVerif struct {
 func (c *Console) postVerifierRequete(q *req) {
 	t, _ := c.tableauOuCatalogue(q.r.PathValue("nom"))
 	if t == nil {
-		repondreJSON(q.w, http.StatusNotFound, resultatVerif{Erreur: "tableau inconnu"})
+		repondreJSON(q.w, http.StatusNotFound, resultatVerif{Erreur: q.T("tableau inconnu")})
 		return
 	}
-	repondreJSON(q.w, http.StatusOK, c.verifierRequete(q.r.Context(), t, q.r.PostFormValue("expr"), q.r.PostFormValue("unite"), q.t))
+	repondreJSON(q.w, http.StatusOK, c.verifierRequete(q.r.Context(), q.l, t, q.r.PostFormValue("expr"), q.r.PostFormValue("unite"), q.t))
 }
 
 // verifierRequete : unite (celle du panneau) n'est pas utilisée pour
-// l'exemple : il s'affiche dans l'unité qui va avec la requête.
-func (c *Console) verifierRequete(ctx context.Context, t *Tableau, expr, _ string, maintenant time.Time) resultatVerif {
+// l'exemple : il s'affiche dans l'unité qui va avec la requête. Textes
+// dans la langue l (SPEC § 159).
+func (c *Console) verifierRequete(ctx context.Context, l i18n.Langue, t *Tableau, expr, _ string, maintenant time.Time) resultatVerif {
 	var r resultatVerif
 	expr = strings.TrimSpace(expr)
 	if expr == "" {
-		r.Erreur = "requête vide"
+		r.Erreur = i18n.T(l, "requête vide")
 		return r
 	}
 	vals := map[string]string{}
@@ -93,19 +95,19 @@ func (c *Console) verifierRequete(ctx context.Context, t *Tableau, expr, _ strin
 	finale := substituer(expr, vals, pasPour(d), d)
 	arbre, err := alertes.AnalyserExpr(finale)
 	if err != nil {
-		r.Erreur = erreurLisible(err)
+		r.Erreur = erreurLisibleL(l, err)
 		return r
 	}
-	r.Explication = expliquer(arbre)
+	r.Explication = expliquerL(l, arbre)
 	r.Unite = proposerUnite(arbre)
 	for _, u := range unitesProposees {
 		if u.Code == r.Unite {
-			r.UniteNom = u.Nom
+			r.UniteNom = i18n.T(l, u.Nom)
 		}
 	}
 	ech, err := c.instant(ctx, finale, maintenant)
 	if err != nil {
-		r.Erreur = erreurLisible(err)
+		r.Erreur = erreurLisibleL(l, err)
 		return r
 	}
 	r.OK, r.Series = true, len(ech)
@@ -113,7 +115,7 @@ func (c *Console) verifierRequete(ctx context.Context, t *Tableau, expr, _ strin
 		sort.Slice(ech, func(i, j int) bool { return nomSerie(ech[i].Etiquettes) < nomSerie(ech[j].Etiquettes) })
 		// Exemple dans l'unité qui va avec la requête (celle du panneau
 		// peut être fausse : une charge affichée en °C…).
-		r.Exemple = formater(ech[0].Valeur, r.Unite, nil) + " (" + nomSerie(ech[0].Etiquettes) + ")"
+		r.Exemple = i18n.Valeur(l, formater(ech[0].Valeur, r.Unite, nil)) + " (" + nomSerie(ech[0].Etiquettes) + ")"
 		vus := map[string]map[string]bool{}
 		for _, e := range ech {
 			e.Etiquettes.Range(func(l labelsLabel) {
@@ -143,8 +145,16 @@ func (c *Console) verifierRequete(ctx context.Context, t *Tableau, expr, _ strin
 
 var rePositionErreur = regexp.MustCompile(`(^|: )\d+:(\d+): `)
 
-// erreurLisible : messages du moteur PromQL, en plus simple.
-func erreurLisible(err error) string {
+// erreurLisible : messages du moteur PromQL, en plus simple (en français).
+func erreurLisible(err error) string { return erreurLisibleL(i18n.FR, err) }
+
+// erreurLisibleL : le même dans une langue. En anglais, les messages du
+// moteur (déjà en anglais) restent tels quels, la position en plus.
+func erreurLisibleL(l i18n.Langue, err error) string {
+	if l == i18n.EN {
+		s := rePositionErreur.ReplaceAllString(i18n.Message(l, err.Error()), "${1}near character $2: ")
+		return strings.ReplaceAll(s, "parse error: ", "syntax error: ")
+	}
 	s := rePositionErreur.ReplaceAllString(err.Error(), "${1}vers le caractère $2 : ")
 	remplacements := []struct{ de, vers string }{
 		{"expression : ", ""},
@@ -192,11 +202,17 @@ var nomsOperateurs = map[string]string{
 	"==": "gardé s'il vaut", "!=": "gardé s'il ne vaut pas", "and": "et seulement là où il y a aussi", "or": "sinon", "unless": "sauf là où il y a",
 }
 
-// expliquer : une phrase courte (300 caractères au plus).
-func expliquer(e parser.Expr) string {
-	s := strings.TrimSpace(expliquerNoeud(e))
+// expliquer : une phrase courte (300 caractères au plus), en français.
+func expliquer(e parser.Expr) string { return expliquerL(i18n.FR, e) }
+
+// expliquerL : la même phrase dans une langue (SPEC § 159) : les mots
+// viennent du catalogue (« la somme » → « the sum »).
+func expliquerL(l i18n.Langue, e parser.Expr) string {
+	s := strings.TrimSpace(expliquerNoeud(l, e))
 	// Contractions : « de le » → « du », « de les » → « des ».
-	s = strings.NewReplacer(" de le ", " du ", " de les ", " des ").Replace(s)
+	if l != i18n.EN {
+		s = strings.NewReplacer(" de le ", " du ", " de les ", " des ").Replace(s)
+	}
 	if s != "" {
 		s = strings.ToUpper(s[:1]) + s[1:]
 	}
@@ -206,81 +222,87 @@ func expliquer(e parser.Expr) string {
 	return s + "."
 }
 
-func expliquerNoeud(e parser.Expr) string {
+func expliquerNoeud(l i18n.Langue, e parser.Expr) string {
+	// mot : mot ou morceau de phrase dans la langue l (catalogue).
+	mot := func(s string) string { return i18n.T(l, s) }
 	switch x := e.(type) {
 	case *parser.ParenExpr:
-		return expliquerNoeud(x.Expr)
+		return expliquerNoeud(l, x.Expr)
 	case *parser.NumberLiteral:
 		return strconv.FormatFloat(x.Val, 'g', -1, 64)
 	case *parser.StringLiteral:
+		if l == i18n.EN {
+			return `"` + x.Val + `"`
+		}
 		return "« " + x.Val + " »"
 	case *parser.UnaryExpr:
-		return "moins " + expliquerNoeud(x.Expr)
+		return mot("moins ") + expliquerNoeud(l, x.Expr)
 	case *parser.VectorSelector:
-		return decrireSelecteur(x)
+		return decrireSelecteur(l, x)
 	case *parser.MatrixSelector:
-		return expliquerNoeud(x.VectorSelector)
+		return expliquerNoeud(l, x.VectorSelector)
 	case *parser.SubqueryExpr:
-		return expliquerNoeud(x.Expr) + " calculé sur " + dureeLisible(x.Range)
+		return expliquerNoeud(l, x.Expr) + mot(" calculé sur ") + i18n.Valeur(l, dureeLisible(x.Range))
 	case *parser.AggregateExpr:
-		nom := nomsAgregations[x.Op.String()]
+		nom := mot(nomsAgregations[x.Op.String()])
 		if nom == "" {
 			nom = x.Op.String()
 		}
 		if x.Param != nil && (x.Op == parser.TOPK || x.Op == parser.BOTTOMK) {
-			nom = "les " + expliquerNoeud(x.Param) + strings.TrimPrefix(nom, "les")
+			art := mot("les")
+			nom = art + " " + expliquerNoeud(l, x.Param) + strings.TrimPrefix(nom, art)
 		}
 		par := ""
 		if len(x.Grouping) > 0 {
 			if x.Without {
-				par = " (sans tenir compte de " + strings.Join(x.Grouping, ", ") + ")"
+				par = i18n.Tf(l, " (sans tenir compte de %s)", strings.Join(x.Grouping, ", "))
 			} else {
-				par = " par " + strings.Join(x.Grouping, ", ")
+				par = mot(" par ") + strings.Join(x.Grouping, ", ")
 			}
 		}
-		return nom + par + " de " + expliquerNoeud(x.Expr)
+		return nom + par + mot(" de ") + expliquerNoeud(l, x.Expr)
 	case *parser.Call:
 		f := x.Func.Name
 		switch f {
 		case "time":
-			return "l'heure actuelle"
+			return mot("l'heure actuelle")
 		case "vector":
 			if len(x.Args) == 1 {
-				return expliquerNoeud(x.Args[0])
+				return expliquerNoeud(l, x.Args[0])
 			}
 		}
-		nom := nomsFonctions[f]
+		nom := mot(nomsFonctions[f])
 		if nom == "" {
-			nom = "la fonction " + f
+			nom = i18n.Tf(l, "la fonction %s", f)
 		}
 		var args []string
 		fenetre := ""
 		for _, a := range x.Args {
 			if m, ok := a.(*parser.MatrixSelector); ok {
-				fenetre = " sur " + dureeLisible(m.Range)
+				fenetre = mot(" sur ") + i18n.Valeur(l, dureeLisible(m.Range))
 			}
 			if _, ok := a.(*parser.StringLiteral); ok {
 				continue
 			}
-			args = append(args, expliquerNoeud(a))
+			args = append(args, expliquerNoeud(l, a))
 		}
 		if len(args) == 0 {
 			return nom
 		}
-		return nom + fenetre + " de " + strings.Join(args, ", ")
+		return nom + fenetre + mot(" de ") + strings.Join(args, ", ")
 	case *parser.BinaryExpr:
-		g, d := expliquerNoeud(x.LHS), expliquerNoeud(x.RHS)
+		g, d := expliquerNoeud(l, x.LHS), expliquerNoeud(l, x.RHS)
 		// « 100 * X » ou « X * 100 » : un pourcentage.
 		if n, ok := x.LHS.(*parser.NumberLiteral); ok && n.Val == 100 && x.Op == parser.MUL {
-			return d + ", en pourcentage"
+			return d + mot(", en pourcentage")
 		}
 		if n, ok := x.RHS.(*parser.NumberLiteral); ok && n.Val == 100 && x.Op == parser.MUL {
-			return g + ", en pourcentage"
+			return g + mot(", en pourcentage")
 		}
 		if n, ok := x.RHS.(*parser.NumberLiteral); ok && n.Val == 86400 && x.Op == parser.DIV {
-			return g + ", en jours"
+			return g + mot(", en jours")
 		}
-		op := nomsOperateurs[x.Op.String()]
+		op := mot(nomsOperateurs[x.Op.String()])
 		if op == "" {
 			op = x.Op.String()
 		}
@@ -291,7 +313,7 @@ func expliquerNoeud(e parser.Expr) string {
 
 // decrireSelecteur : la métrique (avec sa description connue) et ses
 // filtres fixes ; les filtres du tableau ($variables) sont résumés.
-func decrireSelecteur(v *parser.VectorSelector) string {
+func decrireSelecteur(l i18n.Langue, v *parser.VectorSelector) string {
 	nom := v.Name
 	var filtres []string
 	variables := false
@@ -306,18 +328,18 @@ func decrireSelecteur(v *parser.VectorSelector) string {
 			variables = true // filtre du tableau, vide
 			continue
 		}
-		op := map[string]string{"=": "=", "!=": "≠", "=~": "parmi", "!~": "hors de"}[m.Type.String()]
+		op := i18n.T(l, map[string]string{"=": "=", "!=": "≠", "=~": "parmi", "!~": "hors de"}[m.Type.String()])
 		filtres = append(filtres, m.Name+" "+op+" "+m.Value)
 	}
 	s := nom
-	if d := descriptionMetrique(nom); d != "" {
+	if d := descriptionMetriqueL(l, nom); d != "" {
 		s = d + " (" + nom + ")"
 	}
 	if len(filtres) > 0 {
-		s += " où " + strings.Join(filtres, ", ")
+		s += i18n.T(l, " où ") + strings.Join(filtres, ", ")
 	}
 	if variables {
-		s += ", selon les filtres du tableau"
+		s += i18n.T(l, ", selon les filtres du tableau")
 	}
 	return s
 }
@@ -490,7 +512,7 @@ func (c *Console) etiquettesMetrique(ctx context.Context, nom string, t time.Tim
 func (c *Console) getEtiquettesMetrique(q *req) {
 	l, err := c.etiquettesMetrique(q.r.Context(), q.r.URL.Query().Get("metrique"), q.t)
 	if err != nil {
-		repondreJSON(q.w, http.StatusBadRequest, map[string]string{"erreur": err.Error()})
+		repondreJSON(q.w, http.StatusBadRequest, map[string]string{"erreur": q.T(err.Error())})
 		return
 	}
 	repondreJSON(q.w, http.StatusOK, map[string]any{"etiquettes": l})
@@ -581,14 +603,14 @@ func construireRequete(t *Tableau, metrique, calcul, combiner, par, filtreEtiq, 
 func (c *Console) postConstruireRequete(q *req) {
 	t, _ := c.tableauOuCatalogue(q.r.PathValue("nom"))
 	if t == nil {
-		repondreJSON(q.w, http.StatusNotFound, requeteConstruite{Erreur: "tableau inconnu"})
+		repondreJSON(q.w, http.StatusNotFound, requeteConstruite{Erreur: q.T("tableau inconnu")})
 		return
 	}
 	f := champs{q}
 	r, err := construireRequete(t, f.texte("metrique"), f.texte("calcul"), f.texte("combiner"), f.texte("par"),
 		f.texte("filtre_etiquette"), f.texte("filtre_valeur"), f.coche("filtres_tableau"))
 	if err != nil {
-		repondreJSON(q.w, http.StatusBadRequest, requeteConstruite{Erreur: err.Error()})
+		repondreJSON(q.w, http.StatusBadRequest, requeteConstruite{Erreur: q.T(err.Error())})
 		return
 	}
 	repondreJSON(q.w, http.StatusOK, r)

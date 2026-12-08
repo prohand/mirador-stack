@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/flotte"
@@ -62,6 +63,9 @@ type carteSante struct {
 	// Agents (SPEC § 124) : les deux morceaux expliqués, puis machine par machine.
 	Duo        bool
 	ParMachine []ligneParMachine
+	// parMachineL : les mêmes lignes écrites dans une autre langue
+	// (SPEC § 159), refaites par traduireSante.
+	parMachineL func(l i18n.Langue) []ligneParMachine
 }
 
 // caseSante : une des quatre cases du haut.
@@ -142,6 +146,7 @@ func (c *Console) noterSante(d donneesSante) {
 func (c *Console) pageSante(q *req) {
 	d := c.calculerSante(q.r.Context(), q.t)
 	c.noterSante(d)
+	traduireSante(q.l, &d)
 	c.rendre(q, "sante", "Santé de mirador", "sante", d)
 }
 
@@ -258,7 +263,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	srv := func(l ligneSante) { l.Zone = "serveur"; out = append(out, l) }
 
 	// mirador-server.
-	l := ligneSante{Etat: "ok", Icone: "base", Nom: "mirador-server", Version: versionCourte(c.opt.Version), Lien: "/reglages/serveur", LienTexte: "Mise à jour"}
+	l := ligneSante{Etat: "ok", Icone: "base", Nom: "mirador-server", Version: versionCourte(c.opt.Version), Lien: "/settings/server", LienTexte: "Mise à jour"}
 	l.Sous = "le serveur et l'interface"
 	if !c.opt.Debut.IsZero() {
 		l.Sous += " · en marche depuis " + dureeLisible(t.Sub(c.opt.Debut))
@@ -304,7 +309,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	// Stockage des métriques et logs.
 	cons, _ := LireConservation(ctx, c.db)
 	_, disque := c.cartesConservation(e, cons, t)
-	l = ligneSante{Etat: "ok", Icone: "graphique", Nom: "Stockage des métriques", Lien: "/reglages/conservation", LienTexte: "Conservation"}
+	l = ligneSante{Etat: "ok", Icone: "graphique", Nom: "Stockage des métriques", Lien: "/settings/retention", LienTexte: "Conservation"}
 	l.Sous = "base de séries · " + strings.ToLower(premierTexte(disque.Texte, "place sur le disque"))
 	switch disque.Classe {
 	case "erreur":
@@ -344,10 +349,16 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 		l.Sous = accorderTexte("aucune sonde depuis le VPS · " + strconv.Itoa(len(sondes)) +
 			" sonde(s) faite(s) par les collecteurs (voir leur carte)")
 	}
+	// Battement (HetrixTools…) : appel sortant du serveur, pas une sonde.
+	// Le dire, sinon « aucune sonde depuis le VPS » laisse croire qu'il ne
+	// part pas (retour du 08/12).
+	if hb := c.battement(ctx); l.Etat == "eteint" && hb != "" {
+		l.Sous += " · le heartbeat vers " + hb + " n'est pas une sonde (Réglages › Notifications)"
+	}
 	srv(l)
 	// Page de statut publique.
 	st := lireStatut(ctx, c.db)
-	l = ligneSante{Etat: "eteint", Icone: "mur", Nom: "Page de statut publique", Sous: "désactivée · aucune adresse publique", Lien: "/reglages/statut", LienTexte: "Réglages"}
+	l = ligneSante{Etat: "eteint", Icone: "mur", Nom: "Page de statut publique", Sous: "désactivée · aucune adresse publique", Lien: "/settings/status-page", LienTexte: "Réglages"}
 	if st.Actif && st.Jeton != "" {
 		l.Etat, l.Sous = "ok", accorderTexte("publiée · "+strconv.Itoa(len(st.Applications))+" application(s) montrée(s)")
 	}
@@ -356,7 +367,7 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 }
 
 func (c *Console) ligneMajServeur(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "telechargement", Nom: "mirador-maj-serveur", Root: true, Lien: "/reglages/serveur", LienTexte: "Mise à jour",
+	l := ligneSante{Etat: "ok", Icone: "telechargement", Nom: "mirador-maj-serveur", Root: true, Lien: "/settings/server", LienTexte: "Mise à jour",
 		Sous: "VPS · lancé seulement à la demande (root : il pilote Docker) · n'ouvre aucun port · vérifie la signature"}
 	v := c.vueMajServeur(ctx, t, false)
 	switch {
@@ -386,7 +397,7 @@ func (c *Console) ligneMajServeur(ctx context.Context, t time.Time) ligneSante {
 }
 
 func (c *Console) ligneRegles(t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "regles", Nom: "Règles et alertes", Lien: "/regles", LienTexte: "Règles"}
+	l := ligneSante{Etat: "ok", Icone: "regles", Nom: "Règles et alertes", Lien: "/rules", LienTexte: "Règles"}
 	if c.opt.Alertes == nil {
 		l.Etat, l.Sous = "eteint", "moteur d'alertes arrêté"
 		return l
@@ -417,7 +428,7 @@ func (c *Console) ligneRegles(t time.Time) ligneSante {
 }
 
 func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "courrier", Nom: "Notifications", Lien: "/reglages/notifications", LienTexte: "Canaux"}
+	l := ligneSante{Etat: "ok", Icone: "courrier", Nom: "Notifications", Lien: "/settings/notifications", LienTexte: "Canaux"}
 	if c.opt.Postier == nil {
 		l.Etat, l.Sous = "eteint", "envoi des notifications arrêté"
 		return l
@@ -447,6 +458,9 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 		}
 		l.Alerte = strings.Join(pannes, " · ")
 	}
+	if hb := c.battement(ctx); hb != "" {
+		parts = append(parts, "heartbeat vers "+hb)
+	}
 	l.Sous = strings.Join(parts, " · ")
 	if c.opt.Aiguilleur != nil && c.opt.Aiguilleur.Mode() == notif.Ombre {
 		l.Sous = strings.TrimPrefix(l.Sous+" · mode ombre : aucune notification envoyée", " · ")
@@ -474,7 +488,7 @@ func (c *Console) ligneNotifications(ctx context.Context, t time.Time) ligneSant
 }
 
 func (c *Console) ligneSauvegarde(ctx context.Context, t time.Time) ligneSante {
-	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/reglages/sauvegardes", LienTexte: "Sauvegardes"}
+	l := ligneSante{Etat: "ok", Icone: "sauvegarde", Nom: "Sauvegarde du serveur", Lien: "/settings/backups", LienTexte: "Sauvegardes"}
 	r, _ := sauvegarde.LireReglages(ctx, c.db)
 	der, trouvee, _ := sauvegarde.DerniereReussie(ctx, c.db)
 	switch {
@@ -503,7 +517,7 @@ func (c *Console) ligneSauvegarde(ctx context.Context, t time.Time) ligneSante {
 
 func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante {
 	l := ligneSante{Etat: "eteint", Icone: "cadenas", Nom: "Certificats (Let's Encrypt)", Sous: "aucun certificat demandé (syslog TLS des collecteurs)",
-		Lien: "/reglages/certificats", LienTexte: "Certificats"}
+		Lien: "/settings/certificates", LienTexte: "Certificats"}
 	cs, _ := certsyslog.ListerCollecteurs(ctx, c.db)
 	jours := math.MaxInt
 	var noms []string
@@ -537,7 +551,7 @@ func (c *Console) ligneCertificats(ctx context.Context, t time.Time) ligneSante 
 
 // ligneSondes : sondes faites par depuis (serveur ou un collecteur).
 func ligneSondes(sondes []essais.Sonde, lues map[string]map[string]alertes.Echantillon, depuis, nom, sous string) ligneSante {
-	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: nom, Sous: "aucune sonde", Lien: "/sondes", LienTexte: "Sondes"}
+	l := ligneSante{Etat: "eteint", Icone: "globe", Nom: nom, Sous: "aucune sonde", Lien: "/probes", LienTexte: "Sondes"}
 	n, echecs := 0, 0
 	for _, s := range sondes {
 		if s.Depuis != depuis {
@@ -657,7 +671,7 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 			avecAgent = append(avecAgent, m)
 		}
 	}
-	l := ligneSante{Etat: "ok", Icone: "machines", Nom: "Agents", Lien: "/mises-a-jour", LienTexte: "Mises à jour", Zone: "lan"}
+	l := ligneSante{Etat: "ok", Icone: "machines", Nom: "Agents", Lien: "/updates", LienTexte: "Mises à jour", Zone: "lan"}
 	enLigne, aJour, retard, echec := 0, 0, 0, 0
 	var muettes, enEchec []string
 	for _, m := range avecAgent {
@@ -736,6 +750,7 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 	}
 	k.Duo = true
 	k.ParMachine = lignesParMachine(avecAgent, rs, cible, t)
+	k.parMachineL = func(l i18n.Langue) []ligneParMachine { return lignesParMachineL(avecAgent, rs, cible, t, l) }
 	cartes := []carteSante{k}
 
 	e := carteSante{Titre: "Envois directs des équipements", Icone: "bouclier", Sous: "sans agent : Telegraf ou autre, avec un token propre"}
@@ -883,6 +898,11 @@ func resumeCarte(k carteSante) string {
 // objectifCPU : objectif du serveur (PROGRES, étape 3) : moins de 5 % d'un cœur.
 const objectifCPU = 5.0
 
+// alerteCPU : début de l'alerte « au-dessus de l'objectif » (suivi du
+// pourcentage et d'une parenthèse fermante). Traduit à part : le « % d' »
+// du texte ne peut pas servir de modèle au catalogue.
+const alerteCPU = "au-dessus de l'objectif de 5 % d'un cœur sur 1 h, hors interface ("
+
 // nomsParties : libellés des parties comptées (charge).
 var nomsParties = map[string]string{"mesures": "réception des mesures", "logs": "réception des logs",
 	"alertes": "règles d'alerte", "interface": "interface", "fond": "tâches de fond"}
@@ -898,7 +918,7 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	}
 	pct := func(v float64) string { return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) + " %" }
 	l := ligneSante{Etat: "ok", Icone: "cpu", Nom: "Temps de calcul",
-		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 %, hors interface)"}
+		Sous: "part d'un cœur sur 15 min, et ce qui la prend (objectif : moins de 5 % sur 1 h, hors interface)"}
 	l.Chiffres = append(l.Chiffres, chiffreSante{pct(total), "au total"})
 	type part struct {
 		nom string
@@ -920,8 +940,18 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	// carte couvre 15 min, et regarder la page fait monter ce chiffre ;
 	// naviguer est un usage normal, pas un travail de fond. Le total reste
 	// affiché tel quel.
-	if hors := max(0, total-interfaceV); hors >= objectifCPU {
-		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur hors interface ("+pct(hors)+")"
+	// Jugé sur 1 h (SPEC § 157) : en régime le serveur est à ~4 %, avec
+	// des pointes de 15 min à 5-6 % (rattrapage, gros calcul) qui faisaient
+	// passer la carte en « à regarder » pour rien. Sur 1 h, une pointe
+	// isolée ne suffit plus ; une hausse qui dure, si. Moins d'une heure de
+	// données (démarrage) : les 15 min servent.
+	hors := max(0, total-interfaceV)
+	if t1, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_secondes_total{job="mirador"}[1h])`, t); ok {
+		i1, _ := c.une(ctx, `100 * rate(mirador_serveur_temps_secondes_total{job="mirador", partie="interface"}[1h])`, t)
+		hors = max(0, t1-i1)
+	}
+	if hors >= objectifCPU {
+		l.Etat, l.Alerte = "attention", alerteCPU+pct(hors)+")"
 	}
 	if v, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_gc_secondes_total{job="mirador"}[15m])`, t); ok {
 		parts = append(parts, part{"ramasse-miettes", v})
@@ -931,4 +961,132 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 		l.Chiffres = append(l.Chiffres, chiffreSante{pct(p.v), p.nom})
 	}
 	return l, true
+}
+
+// --- Traduction de la page -------------------------------------------------------
+
+// texteSante : un texte calculé de la page dans la langue demandée. Le
+// texte entier d'abord (traduction exacte ou modèle du catalogue) ; sinon
+// chaque morceau séparé par « · » à part (noms, versions et textes inconnus
+// restent tels quels). Accord anglais ensuite (« (s) » selon le nombre).
+// Le français est rendu tel quel.
+func texteSante(l i18n.Langue, s string) string {
+	if l != i18n.EN || s == "" {
+		return s
+	}
+	if v := i18n.T(l, s); v != s {
+		return accorderTexteL(l, v) // traduction exacte
+	}
+	// Plusieurs morceaux, tous connus (traduits, ou un seul mot : nom,
+	// adresse, version) : chacun à part. Sinon un modèle pris sur le texte
+	// entier avalerait la suite dans sa dernière valeur (« dernière réussie
+	// il y a 3 min · chaque jour » → « … 3 min · chaque jour ago »).
+	if p := strings.Split(s, " · "); len(p) > 1 {
+		connus := true
+		for _, m := range p {
+			connus = connus && (!strings.Contains(m, " ") || i18n.Message(l, m) != m ||
+				strings.HasPrefix(m, "il y a ") || strings.HasPrefix(m, "dans "))
+		}
+		if connus {
+			for i := range p {
+				p[i] = texteSante(l, p[i])
+			}
+			return strings.Join(p, " · ")
+		}
+	}
+	if v := i18n.Message(l, s); v != s {
+		return accorderTexteL(l, v)
+	}
+	if strings.HasPrefix(s, alerteCPU) {
+		return i18n.T(l, alerteCPU) + i18n.Valeur(l, strings.TrimPrefix(s, alerteCPU))
+	}
+	p := strings.Split(s, " · ")
+	if len(p) == 1 {
+		// Date relative (« il y a 4 min », « dans 3 h ») : mise en forme seule.
+		if strings.HasPrefix(s, "il y a ") || strings.HasPrefix(s, "dans ") {
+			return i18n.Valeur(l, s)
+		}
+		return s
+	}
+	for i := range p {
+		p[i] = texteSante(l, p[i])
+	}
+	return strings.Join(p, " · ")
+}
+
+// traduireSante : textes de la page en anglais (calculés en français,
+// comme la pastille du menu qui ne garde que des nombres). Le bandeau
+// « à regarder » est refait à partir des lignes traduites.
+func traduireSante(l i18n.Langue, d *donneesSante) {
+	if l != i18n.EN {
+		return
+	}
+	d.Problemes = d.Problemes[:0]
+	for i := range d.Cartes {
+		k := &d.Cartes[i]
+		k.Titre, k.Sous = texteSante(l, k.Titre), texteSante(l, k.Sous)
+		for j := range k.Lignes {
+			x := &k.Lignes[j]
+			if x.Probleme() {
+				d.Problemes = append(d.Problemes, texteSante(l, nomSimple(x.Nom))+": "+texteSante(l, premierTexte(x.Alerte, x.Sous)))
+			}
+			x.Nom, x.Sous, x.Alerte = texteSante(l, x.Nom), texteSante(l, x.Sous), texteSante(l, x.Alerte)
+			x.RootTexte, x.LienTexte = texteSante(l, x.RootTexte), i18n.T(l, x.LienTexte)
+			for n := range x.Chiffres {
+				ch := &x.Chiffres[n]
+				ch.Valeur, ch.Legende = i18n.Valeur(l, i18n.T(l, ch.Valeur)), i18n.T(l, ch.Legende)
+			}
+		}
+		if k.parMachineL != nil {
+			k.ParMachine = k.parMachineL(l)
+			continue
+		}
+		for j := range k.ParMachine {
+			m := &k.ParMachine[j]
+			m.Agent, m.Racine = texteSante(l, m.Agent), texteSante(l, m.Racine)
+			m.Releve = releveSante(l, m.Releve)
+		}
+	}
+	for i := range d.Cases {
+		x := &d.Cases[i]
+		x.Titre, x.Texte = i18n.T(l, x.Titre), texteSante(l, x.Texte)
+	}
+}
+
+// releveSante : « il y a 4 min · pare-feu, SMART » (colonne « Relevé root »).
+func releveSante(l i18n.Langue, s string) string {
+	p := strings.Split(s, " · ")
+	for i, m := range p {
+		if strings.Contains(m, ", ") || m == "pare-feu" || m == "certificats" {
+			lu := strings.Split(m, ", ")
+			for j := range lu {
+				// « pare-feu » : clé au singulier/pluriel (« (s) ») ; ici un seul.
+				lu[j] = i18n.Pluriel(l, 1, i18n.T(l, lu[j]))
+			}
+			p[i] = strings.Join(lu, ", ")
+			continue
+		}
+		p[i] = texteSante(l, m)
+	}
+	return strings.Join(p, " · ")
+}
+
+// battement : nom du service qui reçoit le heartbeat du serveur, d'après
+// le service choisi (« HetrixTools », « Healthchecks.io »…) ; service
+// « autre » : le nom du site de l'adresse (ex. « kuma.exemple.fr », jamais
+// le chemin, qui porte le secret). Vide s'il est arrêté.
+func (c *Console) battement(ctx context.Context) string {
+	r, err := notif.LireReglages(ctx, c.db)
+	if err != nil || r.Canaux.Heartbeat == nil || !r.Canaux.Heartbeat.Actif || r.Canaux.Heartbeat.URL == "" {
+		return ""
+	}
+	for _, s := range notif.ServicesHeartbeat {
+		if s.Code == r.Canaux.Heartbeat.Service {
+			return s.Nom
+		}
+	}
+	if site := r.Canaux.Heartbeat.SiteHeartbeat(c.opt.Cle); site != "" {
+		return site
+	}
+	return "le service externe"
 }

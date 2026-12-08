@@ -4,9 +4,7 @@ package console
 
 import (
 	"context"
-	"encoding/csv"
 	"errors"
-	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -17,6 +15,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -24,23 +23,21 @@ import (
 
 func (c *Console) routesAlertes() {
 	m := c.mux
-	m.HandleFunc("GET /alertes", c.lecture(c.pageAlertes))
-	m.HandleFunc("GET /fragments/alertes", c.lecture(c.fragmentAlertes))
-	m.HandleFunc("GET /alertes/{id}", c.lecture(c.pageAlerte))
-	m.HandleFunc("POST /alertes/groupe", c.admin(c.postAlertesGroupe)) // actions de groupe (SPEC § 141)
-	m.HandleFunc("POST /alertes/{id}", c.admin(c.postAlerte))
-	m.HandleFunc("GET /sourdine", c.lecture(c.pageSourdine))
-	m.HandleFunc("POST /sourdine", c.admin(c.postSourdine))
-	m.HandleFunc("GET /envois", c.lecture(c.pageEnvois))
-	m.HandleFunc("GET /comparaison", c.lecture(c.pageComparaison))
-	m.HandleFunc("GET /coupures", c.lecture(c.pageCoupures))
-	m.HandleFunc("GET /disponibilite", c.lecture(c.pageDisponibilite))
-	m.HandleFunc("GET /evenements", c.lecture(c.pageEvenements))
+	m.HandleFunc("GET /alerts", c.lecture(c.pageAlertes))
+	m.HandleFunc("GET /fragments/alerts", c.lecture(c.fragmentAlertes))
+	m.HandleFunc("GET /alerts/{id}", c.lecture(c.pageAlerte))
+	m.HandleFunc("POST /alerts/group", c.admin(c.postAlertesGroupe)) // actions de groupe (SPEC § 141)
+	m.HandleFunc("POST /alerts/{id}", c.admin(c.postAlerte))
+	m.HandleFunc("GET /mute", c.lecture(c.pageSourdine))
+	m.HandleFunc("POST /mute", c.admin(c.postSourdine))
+	m.HandleFunc("GET /deliveries", c.lecture(c.pageEnvois))
+	m.HandleFunc("GET /outages", c.lecture(c.pageCoupures))
+	m.HandleFunc("GET /uptime", c.lecture(c.pageDisponibilite))
+	m.HandleFunc("GET /events", c.lecture(c.pageEvenements))
 	m.HandleFunc("GET /incidents", c.lecture(c.pageIncidents))
 	m.HandleFunc("GET /incidents/{id}", c.lecture(c.pageIncident))
 	m.HandleFunc("POST /incidents/{id}", c.admin(c.postNoteIncident))
-	m.HandleFunc("POST /disponibilite", c.admin(c.postDisponibilite))
-	m.HandleFunc("GET /comparaison.csv", c.lecture(c.csvComparaison))
+	m.HandleFunc("POST /uptime", c.admin(c.postDisponibilite))
 	c.routesRegles()
 }
 
@@ -70,7 +67,7 @@ func (c *Console) pageAlertes(q *req) {
 	f := alertes.Filtre{Regle: v.Get("regle"), Machine: v.Get("machine"), Gravite: v.Get("gravite"), Limite: 100,
 		Sonde: v.Get("sonde"), Application: v.Get("application"), Conteneur: v.Get("conteneur")}
 	f.Avant, _ = strconv.ParseInt(v.Get("avant"), 10, 64)
-	d := donneesAlertes{Vue: c.enCoursVue(q.r.Context(), v.Get("vue"), q.t), Frise: c.frise(q.r.Context(), v.Get("hp"), q.t), Filtre: f}
+	d := donneesAlertes{Vue: c.enCoursVue(q.r.Context(), q.l, v.Get("vue"), q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
 	hs, err := alertes.HistoriqueFiltre(q.r.Context(), c.db, f)
 	if err != nil {
 		c.flash(q, "", err.Error())
@@ -91,11 +88,11 @@ func (c *Console) pageAlertes(q *req) {
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
 	switch {
 	case f.Sonde != "":
-		d.FiltreSur = filtreSur{"la sonde « " + f.Sonde + " »", "/alertes"}
+		d.FiltreSur = filtreSur{q.Tf("la sonde « %s »", f.Sonde), "/alerts"}
 	case f.Application != "":
-		d.FiltreSur = filtreSur{"l'application « " + f.Application + " »", "/alertes"}
+		d.FiltreSur = filtreSur{q.Tf("l'application « %s »", f.Application), "/alerts"}
 	case f.Conteneur != "":
-		d.FiltreSur = filtreSur{"le conteneur « " + f.Conteneur + " »", "/alertes"}
+		d.FiltreSur = filtreSur{q.Tf("le conteneur « %s »", f.Conteneur), "/alerts"}
 	}
 	c.rendre(q, "alertes", "Alertes", "alertes", d)
 }
@@ -120,8 +117,10 @@ type donneesAlerte struct {
 	Cause     []processusCause
 	CauseQuoi string
 	CauseLe   time.Time
-	// VuToutDeSuite : pannes vues par l'agent autour du début (SPEC § 98).
+	// VuToutDeSuite : pannes vues par l'agent autour du début (SPEC § 98) ;
+	// TextesVus : leur texte, dans la langue de la page.
 	VuToutDeSuite []flotte.Panne
+	TextesVus     []string
 	// « Vérifier maintenant » (SPEC § 127) : alerte d'une machine à agent,
 	// en cours ou fermée depuis moins de 10 min (résultat d'une vérification).
 	Verif    *vueVerif
@@ -143,12 +142,13 @@ func (c *Console) pageAlerte(q *req) {
 	d := donneesAlerte{A: a, Machine: a.Machine(), EnCours: a.Etat != "resolue", Selecteur: selecteurSilence(&a)}
 	d.SSHConnue = a.Regle == "SshAdresseNouvelle" && a.Etiquettes.Get("adresse") != ""
 	if inc := c.incidentPar(q.r.Context(), a.ID, q.t); inc != nil && len(inc.Alertes) > 1 {
+		inc.traduire(q.l)
 		d.Incident = inc
 	}
 	if d.EnCours && c.opt.Alertes != nil { // état tenu par le moteur, pas en base
 		for _, x := range c.opt.Alertes.EnCours() {
 			if x.ID == a.ID && !x.AbsenteDepuis.IsZero() {
-				d.Absente = dureeLisible(c.maintenant().Sub(x.AbsenteDepuis)) + " (dernières données le " + x.AbsenteDepuis.In(fuseau.Load()).Format("02/01 15:04") + ")"
+				d.Absente = q.Tf("%s (dernières données le %s)", q.V(dureeLisible(c.maintenant().Sub(x.AbsenteDepuis))), x.AbsenteDepuis.In(fuseau.Load()).Format("02/01 15:04"))
 			}
 		}
 	}
@@ -163,9 +163,9 @@ func (c *Console) pageAlerte(q *req) {
 						fin = a.Fin.Add(2 * time.Hour)
 					}
 					exprRegle = r.Expr
-					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, libelleRegle(a.Regle), a.Etiquettes, fin, 24*time.Hour)
+					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour)
 					if d.CourbeJSON == "" { // repli : simple trait
-						d.Courbe = c.courbeAlerte(q.r.Context(), r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
+						d.Courbe = c.courbeAlerteL(q.r.Context(), q.l, r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
 					}
 				}
 			}
@@ -176,19 +176,22 @@ func (c *Console) pageAlerte(q *req) {
 	}
 	if d.Machine != "" && !a.Debut.IsZero() {
 		d.VuToutDeSuite, _ = flotte.ListerPannes(q.r.Context(), c.db, d.Machine, a.Debut.Add(-10*time.Minute), a.Debut.Add(10*time.Minute), 5)
+		for _, p := range d.VuToutDeSuite {
+			d.TextesVus = append(d.TextesVus, textePanneL(q.l, p))
+		}
 	}
 	if d.Machine != "" {
 		if ms, err := c.machines(q.r.Context()); err == nil {
 			for _, m := range ms {
 				if m.Nom == d.Machine {
-					d.Verif = c.verifMachine(m, q.t)
+					d.Verif = c.verifMachineL(m, q.t, q.l)
 				}
 			}
 		}
 		if d.Verif != nil && !d.EnCours && d.Verif.Etat == "" {
 			d.Verif = nil // alerte terminée, sans vérification récente : rien à proposer
 		}
-		d.Resultat = resultatAlerte(d.Verif, d.EnCours, a.Resume)
+		d.Resultat = resultatAlerteL(q.l, d.Verif, d.EnCours, a.Resume)
 	}
 	a.Etiquettes.Range(func(l labels.Label) { d.Etiquettes = append(d.Etiquettes, etiquette{l.Name, l.Value}) })
 	if a.Regle == "VMSansSauvegarde" && a.Etiquettes.Get("instance") != "" && a.Etiquettes.Get("id") != "" {
@@ -223,7 +226,7 @@ func echapperPromQL(s string) string {
 
 func (c *Console) postAlerte(q *req) {
 	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
-	vers := "/alertes/" + strconv.FormatInt(id, 10)
+	vers := "/alerts/" + strconv.FormatInt(id, 10)
 	ctx := q.r.Context()
 	var err error
 	ok := "fait"
@@ -331,7 +334,7 @@ func (c *Console) pageSourdine(q *req) {
 	var mts []notif.Maintenance
 	mts, e[1] = notif.ListerMaintenances(ctx, c.db)
 	for _, m := range mts {
-		d.Maintenances = append(d.Maintenances, decrireMaintenance(m, q.t))
+		d.Maintenances = append(d.Maintenances, decrireMaintenanceL(q.l, m, q.t))
 	}
 	d.Inhibitions, e[2] = notif.ListerInhibitions(ctx, c.db)
 	d.Dependances, e[3] = notif.ListerDependances(ctx, c.db)
@@ -374,12 +377,13 @@ type ligneMaintenance struct {
 	Finie     bool
 }
 
-func decrireMaintenance(m notif.Maintenance, t time.Time) ligneMaintenance {
+// decrireMaintenanceL : dans la langue de la page (SPEC § 159).
+func decrireMaintenanceL(lg i18n.Langue, m notif.Maintenance, t time.Time) ligneMaintenance {
 	loc := fuseau.Load()
 	l := ligneMaintenance{Maintenance: m}
 	debut, fin := m.Debut, m.Fin
 	if m.Recurrence != nil {
-		l.Quand = m.Recurrence.Texte()
+		l.Quand = i18n.Message(lg, m.Recurrence.Texte())
 		debut, fin = m.Recurrence.Prochaine(t)
 	} else {
 		l.Quand = m.Debut.In(loc).Format("02/01 15:04") + " → " + m.Fin.In(loc).Format("02/01 15:04")
@@ -388,11 +392,11 @@ func decrireMaintenance(m notif.Maintenance, t time.Time) ligneMaintenance {
 	case debut.IsZero() || !fin.After(t):
 		l.Finie = true
 	case !t.Before(debut):
-		l.EnCours = "jusqu'à " + joursFr(fin.In(loc).Format("Mon 02/01 15:04"))
+		l.EnCours = i18n.Tf(lg, "jusqu'à %s", joursL(lg, fin.In(loc).Format("Mon 02/01 15:04")))
 	case m.Recurrence != nil:
-		l.Prochaine = joursFr(debut.In(loc).Format("Mon 02/01 15:04")) + " → " + fin.In(loc).Format("15:04")
+		l.Prochaine = joursL(lg, debut.In(loc).Format("Mon 02/01 15:04")) + " → " + fin.In(loc).Format("15:04")
 		if fin.Sub(debut) >= 24*time.Hour || fin.In(loc).Day() != debut.In(loc).Day() {
-			l.Prochaine = joursFr(debut.In(loc).Format("Mon 02/01 15:04")) + " → " + joursFr(fin.In(loc).Format("Mon 02/01 15:04"))
+			l.Prochaine = joursL(lg, debut.In(loc).Format("Mon 02/01 15:04")) + " → " + joursL(lg, fin.In(loc).Format("Mon 02/01 15:04"))
 		}
 	}
 	return l
@@ -457,7 +461,7 @@ func (c *Console) postSourdine(q *req) {
 	switch f("action") {
 	case "maintenance", "inhibition", "dependance":
 		if err := c.verifierCode(q); err != nil {
-			c.retour(q, "/sourdine", err, "")
+			c.retour(q, "/mute", err, "")
 			return
 		}
 	}
@@ -499,7 +503,7 @@ func (c *Console) postSourdine(q *req) {
 	default:
 		err = errors.New("action inconnue")
 	}
-	c.retour(q, "/sourdine", err, ok)
+	c.retour(q, "/mute", err, ok)
 }
 
 // --- Historique des envois -------------------------------------------------------
@@ -510,78 +514,6 @@ func (c *Console) pageEnvois(q *req) {
 		c.flash(q, "", err.Error())
 	}
 	c.rendre(q, "envois", "Historique des envois", "alertes", es)
-}
-
-// --- Comparaison avec vmalert (mode ombre) ---------------------------------------------
-
-type donneesComparaison struct {
-	Reglee   bool
-	Erreur   string
-	Ecarts   []alertes.Ecart
-	Communes int
-	Episodes []alertes.Episode
-}
-
-func (c *Console) pageComparaison(q *req) {
-	ctx := q.r.Context()
-	var d donneesComparaison
-	reg, err := alertes.LireReglagesVmalert(ctx, c.db)
-	d.Reglee = err == nil && reg.URL != ""
-	if d.Reglee && c.opt.Alertes != nil {
-		vm, err := alertes.LireVmalert(ctx, reg.URL)
-		if err != nil {
-			d.Erreur = err.Error()
-		} else if ms, err := c.machines(ctx); err == nil {
-			connues := map[string]bool{}
-			for _, m := range ms {
-				if m.Statut == "approuvee" {
-					connues[m.Nom] = true
-				}
-			}
-			for _, e := range alertes.Comparer(reg, vm, c.opt.Alertes.EnCours(), connues) {
-				if e.Type == "commune" {
-					d.Communes++
-				} else {
-					d.Ecarts = append(d.Ecarts, e)
-				}
-			}
-		}
-	}
-	d.Episodes, _ = alertes.ListerEpisodes(ctx, c.db, q.t.Add(-7*24*time.Hour))
-	if len(d.Episodes) > 500 {
-		d.Episodes = d.Episodes[:500]
-	}
-	c.rendre(q, "comparaison", "Comparaison avec vmalert", "alertes", d)
-}
-
-// csvComparaison : rapport exportable (30 jours), pour un tableur.
-func (c *Console) csvComparaison(q *req) {
-	eps, err := alertes.ListerEpisodes(q.r.Context(), c.db, q.t.Add(-30*24*time.Hour))
-	if err != nil {
-		http.Error(q.w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-	q.w.Header().Set("Content-Disposition", `attachment; filename="comparaison-vmalert.csv"`)
-	w := csv.NewWriter(q.w)
-	_ = w.Write([]string{"regle", "machine", "type", "debut", "fin", "duree_minutes"})
-	for _, e := range eps {
-		fin, d := "", q.t.Sub(e.Debut)
-		if !e.Fin.IsZero() {
-			fin, d = e.Fin.UTC().Format(time.RFC3339), e.Fin.Sub(e.Debut)
-		}
-		// Cellules commençant par = + - @ : préfixées (injection de formule dans un tableur).
-		_ = w.Write([]string{celluleSure(e.Regle), celluleSure(e.Machine), e.Type, e.Debut.UTC().Format(time.RFC3339), fin,
-			fmt.Sprintf("%.0f", d.Minutes())})
-	}
-	w.Flush()
-}
-
-func celluleSure(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
-		return "'" + s
-	}
-	return s
 }
 
 // causeProbable (SPEC § 98) : pour une alerte de CPU, de charge ou de

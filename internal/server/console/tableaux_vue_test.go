@@ -34,7 +34,7 @@ func TestResumeTableau(t *testing.T) {
 		t.Errorf("premier chiffre : %+v", c)
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/tableaux")
+	_, corps, _ := b.get(cl, "/dashboards")
 	if !strings.Contains(corps, "Machine : 2 avec des données") || !strings.Contains(corps, "Sans données chez vous") {
 		t.Error("proposés : données reçues absentes ou tableaux sans données non séparés")
 	}
@@ -46,10 +46,10 @@ func TestPageTableauPresentation(t *testing.T) {
 	b := nouveauBanc(t)
 	parcLinux(b, t)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/tableaux/serveurs-linux?instance=web1&periode=6h")
+	_, corps, _ := b.get(cl, "/dashboards/serveurs-linux?instance=web1&periode=6h")
 	for _, attendu := range []string{
 		`class="barre-filtres"`, `data-envoi-auto`,
-		`href="/tableaux/serveurs-linux?instance=web1&amp;periode=24h"`, `class="actif" aria-current="true">6 h</a>`,
+		`href="/dashboards/serveurs-linux?instance=web1&amp;periode=24h"`, `class="actif" aria-current="true">6 h</a>`,
 		`class="sommaire-tableau"`, `href="#r-ressources"`, `data-valeur-moyenne`,
 	} {
 		if !strings.Contains(corps, attendu) {

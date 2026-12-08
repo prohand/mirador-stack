@@ -17,21 +17,26 @@ import (
 	"math"
 	"net/http"
 	"sort"
-	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/servicesmetier"
 	"mirador-stack/internal/server/web"
 )
 
 // Page de statut publique (SPEC § 84, idée reprise de Checkmate ; écartée
-// au § 12.2, acceptée le 20/11 avec ces protections) : /statut/<jeton>,
+// au § 12.2, acceptée le 20/11 avec ces protections) : /status/<jeton>,
 // sans connexion, servie avant la liste d'adresses autorisées. Seules les
 // applications choisies y paraissent, par leur nom : jamais de machine,
 // d'adresse IP, de message d'alerte ni de log. Sans script ni cookie.
 
 const cleStatut = "page_statut"
+
+// titreStatutDefaut : titre par défaut (traduit à l'affichage s'il n'a pas
+// été changé ; un titre écrit par l'administrateur reste tel quel).
+const titreStatutDefaut = "État des services"
 
 // ReglagesStatut : réglage de la page (Réglages › Interface).
 type ReglagesStatut struct {
@@ -44,7 +49,7 @@ type ReglagesStatut struct {
 const joursStatut = 90
 
 func lireStatut(ctx context.Context, db *sql.DB) ReglagesStatut {
-	r := ReglagesStatut{Titre: "État des services"}
+	r := ReglagesStatut{Titre: titreStatutDefaut}
 	_, _ = lireJSONReglage(ctx, db, cleStatut, &r)
 	return r
 }
@@ -63,7 +68,23 @@ var gabaritStatut string
 //go:embed gabarits/statut/statut.css
 var styleStatut []byte
 
-var pageStatut = template.Must(template.New("statut").Parse(gabaritStatut))
+// Gabarit de la page, un par langue (SPEC § 159) : {{t}} et {{tf}} dans la
+// langue des messages. Préparé au premier affichage.
+var (
+	pagesStatut   = map[i18n.Langue]*template.Template{}
+	pagesStatutMu sync.Mutex
+)
+
+func pageStatut(l i18n.Langue) *template.Template {
+	pagesStatutMu.Lock()
+	defer pagesStatutMu.Unlock()
+	if p, ok := pagesStatut[l]; ok {
+		return p
+	}
+	p := template.Must(template.New("statut").Funcs(fonctions(l)).Parse(gabaritStatut))
+	pagesStatut[l] = p
+	return p
+}
 
 type jourStatut struct{ Classe, Titre string }
 
@@ -89,7 +110,7 @@ type donneesStatut struct {
 	Debut      string
 }
 
-// servirStatut : /statut/<jeton> et /statut.css.
+// servirStatut : /status/<jeton> et /status.css.
 func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "méthode refusée", http.StatusMethodNotAllowed)
@@ -98,7 +119,7 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("X-Robots-Tag", "noindex, nofollow")
 	h.Set("Referrer-Policy", "no-referrer")
-	if r.URL.Path == "/statut.css" {
+	if r.URL.Path == "/status.css" {
 		h.Set("Content-Type", "text/css; charset=utf-8")
 		h.Set("Cache-Control", "public, max-age=3600")
 		_, _ = w.Write(styleStatut)
@@ -111,14 +132,17 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	reg := lireStatut(ctx, c.db)
-	jeton := strings.TrimPrefix(r.URL.Path, "/statut/")
+	jeton := strings.TrimPrefix(r.URL.Path, "/status/")
 	if !reg.Actif || reg.Jeton == "" || len(jeton) > 64 || subtle.ConstantTimeCompare([]byte(jeton), []byte(reg.Jeton)) != 1 {
 		http.NotFound(w, r)
 		return
 	}
-	d := c.donneesStatut(ctx, reg, t)
+	// Langue des messages (Réglages › Interface), pas celle d'un compte :
+	// la page est publique.
+	l := i18n.Lire(lireInterface(ctx, c.db).LangueMessages)
+	d := c.donneesStatut(ctx, reg, t, l)
 	var buf bytes.Buffer
-	if err := pageStatut.Execute(&buf, d); err != nil {
+	if err := pageStatut(l).Execute(&buf, d); err != nil {
 		http.Error(w, "page indisponible", http.StatusInternalServerError)
 		return
 	}
@@ -133,9 +157,18 @@ type intervalleEtat struct {
 	panne bool
 }
 
-func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.Time) donneesStatut {
+func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.Time, l i18n.Langue) donneesStatut {
 	loc := fuseau.Load()
-	d := donneesStatut{Titre: reg.Titre, Le: t.In(loc).Format("02/01 15:04")}
+	// Dates et durées dans la langue de la page.
+	jourMois, dateHeure := "02/01", "02/01 15:04"
+	if l == i18n.EN {
+		jourMois, dateHeure = "Jan 2", "Jan 2 15:04"
+	}
+	arretL := func(s int64) string { return i18n.Valeur(l, i18n.T(l, dureeArret(s))) }
+	d := donneesStatut{Titre: reg.Titre, Le: t.In(loc).Format(dateHeure)}
+	if reg.Titre == titreStatutDefaut {
+		d.Titre = i18n.T(l, titreStatutDefaut)
+	}
 	// Applications choisies qui existent encore.
 	existe := map[string]bool{}
 	if ss, err := servicesmetier.Lire(ctx, c.db); err == nil {
@@ -164,7 +197,7 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 	// en base bien plus longtemps que les métriques brutes).
 	j0 := t.In(loc).AddDate(0, 0, -(joursStatut - 1))
 	j0 = time.Date(j0.Year(), j0.Month(), j0.Day(), 0, 0, 0, 0, loc)
-	d.Debut = "il y a " + strconv.Itoa(joursStatut) + " jours"
+	d.Debut = i18n.Tf(l, "il y a %d jours", joursStatut)
 	parApp := c.historiqueApplications(ctx, j0, t)
 	nbPanne, nbDegrade := 0, 0
 	var touchees []string
@@ -172,15 +205,15 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 		a := appStatut{Nom: n}
 		switch etats[n] {
 		case servicesmetier.Panne:
-			a.Texte, a.Classe = "En panne", "k"
+			a.Texte, a.Classe = i18n.T(l, "En panne"), "k"
 			nbPanne++
 			touchees = append(touchees, n)
 		case servicesmetier.Degrade:
-			a.Texte, a.Classe = "Perturbé", "a"
+			a.Texte, a.Classe = i18n.T(l, "Perturbé"), "a"
 			nbDegrade++
 			touchees = append(touchees, n)
 		default:
-			a.Texte, a.Classe = "Fonctionne", ""
+			a.Texte, a.Classe = i18n.T(l, "Fonctionne"), ""
 		}
 		var pannes []intervalle
 		for _, iv := range parApp[n] {
@@ -191,14 +224,15 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 		pannes = reunir(pannes)
 		total := t.Unix() - j0.Unix()
 		arret := dureeDans(pannes, j0.Unix(), t.Unix())
-		a.Dispo = pct(100*(1-float64(arret)/float64(total))) + " %"
+		a.Dispo = i18n.Valeur(l, pct(100*(1-float64(arret)/float64(total)))) + " %"
 		for k := 0; k < joursStatut; k++ {
 			j := j0.AddDate(0, 0, k)
 			jf := j.AddDate(0, 0, 1)
 			if jf.After(t) {
 				jf = t
 			}
-			titre := j.Format("02/01")
+			jour := j.Format(jourMois)
+			var titre string
 			classe := ""
 			for _, iv := range parApp[n] {
 				if iv.d < jf.Unix() && iv.f > j.Unix() {
@@ -211,11 +245,11 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 			}
 			switch classe {
 			case "k":
-				titre += " : en panne " + dureeArret(dureeDans(pannes, j.Unix(), jf.Unix()))
+				titre = i18n.Tf(l, "%s : en panne %s", jour, arretL(dureeDans(pannes, j.Unix(), jf.Unix())))
 			case "a":
-				titre += " : perturbé"
+				titre = i18n.Tf(l, "%s : perturbé", jour)
 			default:
-				titre += " : fonctionne"
+				titre = i18n.Tf(l, "%s : fonctionne", jour)
 			}
 			a.Jours = append(a.Jours, jourStatut{classe, titre})
 		}
@@ -223,19 +257,19 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 	}
 	switch {
 	case len(noms) == 0:
-		d.Bandeau, d.ClasseBand = "Aucun service à afficher pour le moment.", "n"
+		d.Bandeau, d.ClasseBand = i18n.T(l, "Aucun service à afficher pour le moment."), "n"
 	case nbPanne+nbDegrade == 0:
-		d.Bandeau, d.ClasseBand = "Tous les services fonctionnent", ""
+		d.Bandeau, d.ClasseBand = i18n.T(l, "Tous les services fonctionnent"), ""
 	case len(touchees) == 1 && nbPanne == 1:
-		d.Bandeau, d.ClasseBand = "Un service en panne : "+touchees[0], "k"
+		d.Bandeau, d.ClasseBand = i18n.Tf(l, "Un service en panne : %s", touchees[0]), "k"
 	case len(touchees) == 1:
-		d.Bandeau, d.ClasseBand = "Un service perturbé : "+touchees[0], "a"
+		d.Bandeau, d.ClasseBand = i18n.Tf(l, "Un service perturbé : %s", touchees[0]), "a"
 	default:
 		cl := "a"
 		if nbPanne > 0 {
 			cl = "k"
 		}
-		d.Bandeau, d.ClasseBand = fmt.Sprintf("%d services touchés : %s", len(touchees), strings.Join(touchees, ", ")), cl
+		d.Bandeau, d.ClasseBand = i18n.Tf(l, "%d services touchés : %s", len(touchees), strings.Join(touchees, ", ")), cl
 	}
 	// Incidents : en cours, puis terminés des 14 derniers jours (10 au plus).
 	type inc struct {
@@ -250,13 +284,17 @@ func (c *Console) donneesStatut(ctx context.Context, reg ReglagesStatut, t time.
 			if !enCours && iv.f < depuis {
 				continue
 			}
-			x := inc{incidentStatut{EnCours: enCours, Titre: n + map[bool]string{true: " en panne", false: " perturbé"}[iv.panne]}, iv.d}
+			titreInc := i18n.Tf(l, "%s perturbé", n)
+			if iv.panne {
+				titreInc = i18n.Tf(l, "%s en panne", n)
+			}
+			x := inc{incidentStatut{EnCours: enCours, Titre: titreInc}, iv.d}
 			deb := time.Unix(iv.d, 0).In(loc)
 			if enCours {
-				x.Quand = "depuis " + deb.Format("02/01 15:04")
+				x.Quand = i18n.Tf(l, "depuis %s", deb.Format(dateHeure))
 			} else {
 				fin := time.Unix(iv.f, 0).In(loc)
-				x.Quand = deb.Format("02/01 15:04") + " → " + fin.Format("15:04") + " (" + dureeArret(iv.f-iv.d) + ")"
+				x.Quand = deb.Format(dateHeure) + " → " + fin.Format("15:04") + " (" + arretL(iv.f-iv.d) + ")"
 			}
 			incs = append(incs, x)
 		}
@@ -290,7 +328,7 @@ func (c *Console) donneesStatutReglage(q *req) donneesStatutReglage {
 	r := lireStatut(ctx, c.db)
 	d := donneesStatutReglage{ReglagesStatut: r, Choisies: map[string]bool{}}
 	if r.Jeton != "" {
-		d.URL = "https://" + q.r.Host + "/statut/" + r.Jeton
+		d.URL = "https://" + q.r.Host + "/status/" + r.Jeton
 	}
 	if ss, err := servicesmetier.Lire(ctx, c.db); err == nil {
 		for _, s := range ss {
@@ -329,7 +367,7 @@ func (c *Console) postStatut(q *req) {
 			r.Jeton = nouveauJetonStatut()
 		}
 	default:
-		c.retour(q, "/reglages/statut", errors.New("action inconnue"), "")
+		c.retour(q, "/settings/status-page", errors.New("action inconnue"), "")
 		return
 	}
 	// Revue du 28/11 : publier la page (l'activer, la garder active en
@@ -337,15 +375,15 @@ func (c *Console) postStatut(q *req) {
 	// le mode administration. La désactiver n'en demande pas.
 	if f.texte("action") == "jeton" || r.Actif {
 		if err := c.verifierCode(q); err != nil {
-			c.retour(q, "/reglages/statut", err, "")
+			c.retour(q, "/settings/status-page", err, "")
 			return
 		}
 	}
 	if r.Titre == "" {
-		r.Titre = "État des services"
+		r.Titre = titreStatutDefaut
 	}
 	if len([]rune(r.Titre)) > 80 || strings.ContainsAny(r.Titre, "\r\n<>") {
-		c.retour(q, "/reglages/statut", errors.New("titre : 80 caractères au plus, sans < >"), "")
+		c.retour(q, "/settings/status-page", errors.New("titre : 80 caractères au plus, sans < >"), "")
 		return
 	}
 	brut, _ := json.Marshal(r)
@@ -370,5 +408,5 @@ func (c *Console) postStatut(q *req) {
 	if f.texte("action") == "jeton" {
 		ok = "nouvelle adresse : l'ancienne ne marche plus"
 	}
-	c.retour(q, "/reglages/statut", err, ok)
+	c.retour(q, "/settings/status-page", err, ok)
 }

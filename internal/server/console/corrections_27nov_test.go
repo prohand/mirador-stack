@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"mirador-stack/internal/i18n"
 	"net/url"
 	"strconv"
 	"strings"
@@ -21,7 +22,7 @@ import (
 
 // « /\autre.site » est lu « //autre.site » par les navigateurs : refusé.
 func TestRetourAntislashRefuse(t *testing.T) {
-	for _, v := range []string{`/\evil.example`, `/alertes/../\evil.example`} {
+	for _, v := range []string{`/\evil.example`, `/alerts/../\evil.example`} {
 		if r := retourLocal(v); r != "/" {
 			t.Errorf("retourLocal(%q) = %q, attendu /", v, r)
 		}
@@ -97,9 +98,9 @@ func TestSSHConnueDepuisAlerteDemandeCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	id, _ := res.LastInsertId()
-	page := "/alertes/" + strconv.FormatInt(id, 10)
+	page := "/alerts/" + strconv.FormatInt(id, 10)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	b.post(c, "/mode-admin/quitter", url.Values{"csrf": {b.csrf(c, "/compte")}})
+	b.post(c, "/admin-mode/exit", url.Values{"csrf": {b.csrf(c, "/account")}})
 	b.post(c, page, url.Values{"csrf": {b.csrf(c, page)}, "action": {"ssh_connue"}, "portee": {"toutes"}})
 	var n int
 	_ = b.c.db.QueryRow(`SELECT count(*) FROM ssh_connues`).Scan(&n)
@@ -165,8 +166,8 @@ func TestLiensExportGardentLesFiltres(t *testing.T) {
 
 // « mirador-server » (sondes du serveur) n'a pas de fiche machine.
 func TestLienMachineServeur(t *testing.T) {
-	f := fonctions()["lienMachine"].(func(string) string)
-	if got := f(instanceServeur); got != "/sante-mirador" {
+	f := fonctions(i18n.FR)["lienMachine"].(func(string) string)
+	if got := f(instanceServeur); got != "/mirador-health" {
 		t.Errorf("lienMachine(mirador-server) = %q", got)
 	}
 	if got := f("web 1"); got != "/machines/web%201" {

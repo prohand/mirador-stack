@@ -62,7 +62,7 @@ func TestPageConteneurs(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/conteneurs")
+	_, corps, _ := b.get(cl, "/containers")
 	for _, attendu := range []string{"<h1>Conteneurs</h1>",
 		// Bandeau : raison de chaque problème.
 		"2 conteneurs à regarder", "non sain, test de santé en échec : « connexion refusée (postgres:5432) »",
@@ -91,7 +91,7 @@ func TestPageConteneurs(t *testing.T) {
 	if strings.Contains(corps, `data-vue-ct="liste"`) {
 		t.Error("vue Liste construite en plus de la vue Par projet")
 	}
-	if _, liste, _ := b.get(cl, "/conteneurs?vue=liste"); !strings.Contains(liste, `data-vue-ct="liste"`) || strings.Contains(liste, `data-vue-ct="projet"`) {
+	if _, liste, _ := b.get(cl, "/containers?vue=liste"); !strings.Contains(liste, `data-vue-ct="liste"`) || strings.Contains(liste, `data-vue-ct="projet"`) {
 		t.Error("?vue=liste : mauvaise vue")
 	}
 	vueProjet := corps[strings.Index(corps, `data-vue-ct="projet"`):]
@@ -107,11 +107,11 @@ func TestPageConteneurs(t *testing.T) {
 		t.Error("compteur du menu absent ou faux")
 	}
 	// Lien depuis une page machine : ?machine=.
-	if _, corps, _ = b.get(cl, "/conteneurs?machine=nas"); !strings.Contains(corps, "sur nas") || strings.Contains(corps, "<strong>postgres</strong>") {
+	if _, corps, _ = b.get(cl, "/containers?machine=nas"); !strings.Contains(corps, "sur nas") || strings.Contains(corps, "<strong>postgres</strong>") {
 		t.Error("filtre par machine")
 	}
 	// ?etat=problemes : filtre « Problèmes » choisi, lignes saines cachées d'office.
-	_, corps, _ = b.get(cl, "/conteneurs?etat=problemes")
+	_, corps, _ = b.get(cl, "/containers?etat=problemes")
 	if !strings.Contains(corps, `data-filtre-depart="pb"`) || !strings.Contains(corps, `data-filtre="pb" class="actif"`) {
 		t.Error("filtre « problèmes » pas choisi")
 	}
@@ -175,22 +175,22 @@ func TestFicheConteneur(t *testing.T) {
 		{T: m.Add(-5 * time.Minute).UnixMilli(), Msg: "ERROR autre conteneur", Champs: map[string]string{"host": "web1", "container": "postgres"}},
 	})
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	code, corps, _ := b.get(cl, "/conteneurs/web1/appli?periode=6h")
+	code, corps, _ := b.get(cl, "/containers/web1/appli?periode=6h")
 	if code != 200 {
 		t.Fatalf("code %d", code)
 	}
 	for _, attendu := range []string{"<h1>appli</h1>", "En marche · Non sain",
 		// Pastilles.
-		"ghcr.io/exemple/appli:2.4.1", `projet <a href="/conteneurs?machine=web1">site</a>`, "redémarrage : unless-stopped", "démarré il y a 3 j", "port 8080 → 80",
+		"ghcr.io/exemple/appli:2.4.1", `projet <a href="/containers?machine=web1">site</a>`, "redémarrage : unless-stopped", "démarré il y a 3 j", "port 8080 → 80",
 		// Pourquoi : sortie du test, dernières erreurs (sans les lignes normales ni l'autre conteneur).
 		"Test de santé en échec", "Dernière sortie du test : « curl: (7) connexion refusée »",
 		"database connection refused (postgres:5432)", "<b>WARNING</b><span>retrying in 30 s</span>", "Tous les logs",
 		// Cases.
 		"d&#39;un cœur · max 24 h", "88 % de la limite (1,0 Go)", `class="kpi kpi-attention"`, "sur 7 j",
 		// Graphiques comme ceux d'une machine, période choisie.
-		`id="graphiques"`, "tableau=conteneur", `href="/conteneurs/web1/appli?periode=24h#graphiques"`, `periode=6h#graphiques" class="actif"`, "Processeur", "Mémoire",
+		`id="graphiques"`, "tableau=conteneur", `href="/containers/web1/appli?periode=24h#graphiques"`, `periode=6h#graphiques" class="actif"`, "Processeur", "Mémoire",
 		// Même projet.
-		"Même projet : site", `href="/conteneurs/web1/postgres"`, "postgres:16.4",
+		"Même projet : site", `href="/containers/web1/postgres"`, "postgres:16.4",
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("fiche du conteneur : %q absent", attendu)

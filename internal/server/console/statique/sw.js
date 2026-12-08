@@ -10,7 +10,7 @@
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
 
-// chemin : seulement une page de ce site (« /alertes/12 »), sinon l'accueil.
+// chemin : seulement une page de ce site (« /alerts/12 »), sinon l'accueil.
 function chemin(lien) {
   return typeof lien === "string" && lien.charAt(0) === "/" && lien.charAt(1) !== "/" && lien.indexOf("\\") < 0 ? lien : "/";
 }
@@ -20,7 +20,7 @@ self.addEventListener("push", function (e) {
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = {}; }
   var taches = [self.registration.showNotification(typeof d.titre === "string" && d.titre ? d.titre : "mirador", {
     body: typeof d.corps === "string" ? d.corps : "",
-    icon: "/statique/icones/icone-192.png",
+    icon: "/static/icones/icone-192.png",
     // Même groupe : la nouvelle notification remplace l'ancienne (et sonne de nouveau).
     tag: typeof d.groupe === "string" && d.groupe ? d.groupe : undefined,
     renotify: !!(typeof d.groupe === "string" && d.groupe),

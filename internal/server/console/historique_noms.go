@@ -34,23 +34,41 @@ const etiquetteNom = "instance"
 
 // avecNomsAnciens : enveloppe une source de métriques. anciens donne, à
 // chaque lecture, la table « ancien nom → nom actuel » (vide = rien à faire).
-func avecNomsAnciens(source storage.Queryable, anciens func() map[string]string) storage.Queryable {
+// retirees donne les noms des machines supprimées dont des données restent
+// (SPEC § 160) : leurs séries ne sont plus lues par l'interface.
+func avecNomsAnciens(source storage.Queryable, anciens func() map[string]string, retirees func() []string) storage.Queryable {
 	return storage.QueryableFunc(func(mint, maxt int64) (storage.Querier, error) {
 		q, err := source.Querier(mint, maxt)
 		if err != nil {
 			return nil, err
 		}
 		a := anciens()
-		if len(a) == 0 {
+		var sans *labels.Matcher
+		if retirees != nil {
+			if r := retirees(); len(r) > 0 {
+				for i := range r {
+					r[i] = regexp.QuoteMeta(r[i])
+				}
+				if sans, err = labels.NewMatcher(labels.MatchNotRegexp, etiquetteNom, strings.Join(r, "|")); err != nil {
+					_ = q.Close() // l'erreur du filtre suffit
+					return nil, err
+				}
+			}
+		}
+		if len(a) == 0 && sans == nil {
 			return q, nil
 		}
-		return &querierNoms{Querier: q, anciens: a}, nil
+		return &querierNoms{Querier: q, anciens: a, sans: sans}, nil
 	})
 }
 
 type querierNoms struct {
 	storage.Querier
 	anciens map[string]string
+	// sans : instance!~"machines supprimées" (nil : aucune). Ajouté à
+	// chaque lecture : les comptes (« Machines », « Muettes ») et les
+	// listes (filtre « Machine ») ne les voient plus.
+	sans *labels.Matcher
 }
 
 // affiche : nom montré pour une valeur de l'étiquette.
@@ -64,6 +82,10 @@ func (q *querierNoms) affiche(v string) string {
 // Select : filtres traduits vers les noms réellement stockés, puis séries
 // renommées et fusionnées.
 func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storage.SelectHints, matchers ...*labels.Matcher) storage.SeriesSet {
+	if len(q.anciens) == 0 {
+		// Aucune machine renommée : seulement le filtre des supprimées.
+		return q.Querier.Select(ctx, sortSeries, hints, append(append([]*labels.Matcher(nil), matchers...), q.sans)...)
+	}
 	ms := make([]*labels.Matcher, 0, len(matchers))
 	for _, m := range matchers {
 		if m.Name != etiquetteNom {
@@ -78,6 +100,9 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 			return storage.EmptySeriesSet()
 		}
 		ms = append(ms, nm)
+	}
+	if q.sans != nil {
+		ms = append(ms, q.sans)
 	}
 	ss := q.Querier.Select(ctx, false, hints, ms...)
 	return q.renommer(ss)
@@ -144,6 +169,9 @@ func (q *querierNoms) renommer(ss storage.SeriesSet) storage.SeriesSet {
 
 // LabelValues : noms anciens remplacés par le nom actuel (sans doublon).
 func (q *querierNoms) LabelValues(ctx context.Context, name string, hints *storage.LabelHints, matchers ...*labels.Matcher) ([]string, annotations.Annotations, error) {
+	if q.sans != nil {
+		matchers = append(append([]*labels.Matcher(nil), matchers...), q.sans)
+	}
 	vs, an, err := q.Querier.LabelValues(ctx, name, hints, matchers...)
 	if err != nil || name != etiquetteNom {
 		return vs, an, err
@@ -151,6 +179,9 @@ func (q *querierNoms) LabelValues(ctx context.Context, name string, hints *stora
 	vu := map[string]bool{}
 	out := make([]string, 0, len(vs))
 	for _, v := range vs {
+		if q.sans != nil && !q.sans.Matches(v) {
+			continue // machine supprimée
+		}
 		v = q.affiche(v)
 		if !vu[v] {
 			vu[v] = true

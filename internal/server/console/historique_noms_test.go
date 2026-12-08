@@ -59,7 +59,8 @@ func TestHistoriqueNomsMetriques(t *testing.T) {
 		t.Fatal("aucun bloc sur disque")
 	}
 	anciens := map[string]string{}
-	lect := alertes.NouveauLecteur(avecNomsAnciens(db, func() map[string]string { return anciens }), nil)
+	var retirees []string
+	lect := alertes.NouveauLecteur(avecNomsAnciens(db, func() map[string]string { return anciens }, func() []string { return retirees }), nil)
 	plage := func(expr string) []alertes.Courbe {
 		t.Helper()
 		c, _, err := lect.Plage(context.Background(), expr, debut, fin, time.Minute)
@@ -106,5 +107,22 @@ func TestHistoriqueNomsMetriques(t *testing.T) {
 	// Ancien nom demandé : plus rien sous ce nom.
 	if c = plage(`node_load1{instance="dns02"}`); len(c) != 0 {
 		t.Errorf("ancien nom : %v", c)
+	}
+	// Machine supprimée (SPEC § 160) : « autre » n'est plus lue, ni dans
+	// les comptes, ni dans la liste des valeurs ; srv-test reste entière.
+	retirees = []string{"autre"}
+	if c = plage(`count(node_load1)`); len(c) != 1 || c[0].V[0] != 1 {
+		t.Errorf("compte sans la supprimée : %v", c)
+	}
+	if c = plage(`group by (instance) (last_over_time(node_load1[1d]))`); len(c) != 1 || c[0].Etiquettes.Get("instance") != "srv-test" {
+		t.Errorf("liste sans la supprimée : %v", c)
+	}
+	// Sans renommage non plus.
+	anciens = map[string]string{}
+	if c = plage(`node_load1{instance="autre"}`); len(c) != 0 {
+		t.Errorf("supprimée lue sans renommage : %v", c)
+	}
+	if c = plage(`count(node_load1)`); len(c) != 1 || c[0].V[60] != 1 {
+		t.Errorf("compte sans renommage : %v", c)
 	}
 }

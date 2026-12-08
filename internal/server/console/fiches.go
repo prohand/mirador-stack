@@ -69,12 +69,14 @@ func (c *Console) ficheElement(q *req, cle string) {
 		return
 	}
 	d := donneesFiche{E: *e, Etiquettes: texteEtiquettesElement(e.Etiquettes), Retour: q.r.URL.Path}
+	d.E.Liens = liensEnLangue(q.l, d.E.Liens)
 	if nom, ok := strings.CutPrefix(cle, "s:"); ok {
 		if ss, err := flotte.LireSondes(ctx, c.db); err == nil {
 			for i := range ss {
 				if ss[i].Nom == nom {
 					d.Sonde = &ss[i]
 					d.Verifiable, d.PasVerifiable = essaiPossible(ss[i], c.collecteursParNom(ctx))
+					d.PasVerifiable = q.T(d.PasVerifiable)
 					d.EnEssai = enEssai(q)
 				}
 			}
@@ -90,7 +92,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 	pannes := c.pannes(ctx, r.ReglesPanne, q.t.Add(-30*24*time.Hour), q.t)
 	dispo := func(iv []intervalle) string {
 		total := 30 * 24 * 3600
-		return pct(100*(1-float64(dureeDans(reunir(iv), q.t.Add(-30*24*time.Hour).Unix(), q.t.Unix()))/float64(total))) + " %"
+		return q.V(pct(100*(1-float64(dureeDans(reunir(iv), q.t.Add(-30*24*time.Hour).Unix(), q.t.Unix()))/float64(total))) + " %")
 	}
 	instant := func(expr string) (float64, bool) {
 		if c.lecteur == nil {
@@ -107,7 +109,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 			return
 		}
 		if cs, _, err := c.lecteur.Plage(ctx, expr, debut, q.t, 5*time.Minute); err == nil && len(cs) > 0 {
-			d.Courbe = svgCourbeEchelle(cs[0].T, cs[0].V, debut, q.t, seuil, !math.IsNaN(seuil), "", 900, 140, true)
+			d.Courbe = svgCourbeEchelleL(q.l, cs[0].T, cs[0].V, debut, q.t, seuil, !math.IsNaN(seuil), "", 900, 140, true)
 		}
 	}
 	// Alertes en cours qui le concernent.
@@ -139,15 +141,15 @@ func (c *Console) ficheElement(q *req, cle string) {
 		if ok {
 			mediane = strconv.FormatFloat(med*1000, 'f', 0, 64) + " ms"
 		}
-		d.Tuiles = []tuileFiche{{"Disponibilité 30 j", dispo(pannes[cle]), ""}, {"Temps médian 24 h", mediane, ""},
-			{"État", e.Etat, e.Pastille()}, {"Alertes en cours", nbAlertes, ""}}
-		d.TitreCourbe = "Temps de réponse — 24 h (secondes, pointillé : seuil « lente »)"
+		d.Tuiles = []tuileFiche{{q.T("Disponibilité 30 j"), dispo(pannes[cle]), ""}, {q.T("Temps médian 24 h"), mediane, ""},
+			{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Alertes en cours"), nbAlertes, ""}}
+		d.TitreCourbe = q.T("Temps de réponse — 24 h (secondes, pointillé : seuil « lente »)")
 		courbe(`max(mirador_sonde_duree_secondes`+sel+`)`, 1)
 		n := url.QueryEscape(e.Nom)
-		d.Raccourcis = []raccourciFiche{{"Page Sondes", "/sondes?sonde=" + n}, {"Disponibilité", "/disponibilite?element=" + url.QueryEscape(cle)},
-			{"Alertes", "/alertes?sonde=" + n}, {"Incidents", "/incidents?sonde=" + n}, {"Événements", "/evenements?element=" + n}}
+		d.Raccourcis = []raccourciFiche{{q.T("Page Sondes"), "/probes?sonde=" + n}, {q.T("Disponibilité"), "/uptime?element=" + url.QueryEscape(cle)},
+			{q.T("Alertes"), "/alerts?sonde=" + n}, {q.T("Incidents"), "/incidents?sonde=" + n}, {q.T("Événements"), "/events?element=" + n}}
 		if d.Sonde != nil && d.Sonde.Machine != "" {
-			d.Raccourcis = append(d.Raccourcis, raccourciFiche{"Machine " + d.Sonde.Machine, "/machines/" + url.PathEscape(d.Sonde.Machine) + "#sondes"})
+			d.Raccourcis = append(d.Raccourcis, raccourciFiche{q.T("Machine") + " " + d.Sonde.Machine, "/machines/" + url.PathEscape(d.Sonde.Machine) + "#sondes"})
 		}
 	case strings.HasPrefix(cle, "v:"):
 		var iv []intervalle
@@ -163,36 +165,36 @@ func (c *Console) ficheElement(q *req, cle string) {
 				iv = append(iv, pannes["s:"+nom]...)
 			}
 		}
-		d.Tuiles = []tuileFiche{{"État", e.Etat, e.Pastille()}, {"Disponibilité 30 j", dispo(iv), ""},
-			{"Éléments", strconv.Itoa(len(e.Liens)), ""}, {"Alertes en cours", nbAlertes, ""}}
-		d.TitreCourbe = "État de l'application — 24 h (0 : OK, 1 : dégradée, 2 : en panne)"
+		d.Tuiles = []tuileFiche{{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Disponibilité 30 j"), dispo(iv), ""},
+			{q.T("Éléments"), strconv.Itoa(len(e.Liens)), ""}, {q.T("Alertes en cours"), nbAlertes, ""}}
+		d.TitreCourbe = q.T("État de l'application — 24 h (0 : OK, 1 : dégradée, 2 : en panne)")
 		courbe(`max(mirador_service_etat{service="`+echapperPromQL(e.Nom)+`"})`, math.NaN())
 		n := url.QueryEscape(e.Nom)
-		d.Raccourcis = []raccourciFiche{{"Page Applications", "/applications?nom=" + n}, {"Incidents", "/incidents?application=" + n},
-			{"Alertes", "/alertes?application=" + n}, {"Événements", "/evenements?element=" + n}}
+		d.Raccourcis = []raccourciFiche{{q.T("Page Applications"), "/applications?nom=" + n}, {q.T("Incidents"), "/incidents?application=" + n},
+			{q.T("Alertes"), "/alerts?application=" + n}, {q.T("Événements"), "/events?element=" + n}}
 	case strings.HasPrefix(cle, "c:"):
 		sel := `{instance="` + echapperPromQL(e.Groupe) + `", name="` + echapperPromQL(e.Nom) + `"}`
 		cpu, mem, redem := "—", "—", "0"
 		if v, ok := instant(`max(100 * rate(node_docker_container_cpu_seconds_total` + sel + `[5m]))`); ok {
-			cpu = virgule(formatPct(v)) + " d'un cœur"
+			cpu = q.Tf("%s d'un cœur", q.V(virgule(formatPct(v))))
 		}
 		if v, ok := instant(`max(node_docker_container_memory_bytes` + sel + `)`); ok {
-			mem = virgule(tailleLisible(int64(v)))
+			mem = q.V(virgule(tailleLisible(int64(v))))
 		}
 		if v, ok := instant(`max(round(increase(node_docker_container_restart_count` + sel + `[24h])))`); ok {
 			redem = strconv.FormatFloat(v, 'f', 0, 64)
 		}
-		d.Conteneur = c.lireFicheConteneur(ctx, e.Groupe, e.Nom, q.r.URL.Query().Get("periode"), q.t)
+		d.Conteneur = c.lireFicheConteneur(ctx, q.l, e.Groupe, e.Nom, q.r.URL.Query().Get("periode"), q.t)
 		if d.Conteneur == nil {
-			d.Tuiles = []tuileFiche{{"État", e.Etat, e.Pastille()}, {"Processeur", cpu, ""}, {"Mémoire", mem, ""}, {"Redémarrages 24 h", redem, ""}}
-			d.TitreCourbe = "Processeur — 24 h (% d'un cœur)"
+			d.Tuiles = []tuileFiche{{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Processeur"), cpu, ""}, {q.T("Mémoire"), mem, ""}, {q.T("Redémarrages 24 h"), redem, ""}}
+			d.TitreCourbe = q.T("Processeur — 24 h (% d'un cœur)")
 			courbe(`max(100 * rate(node_docker_container_cpu_seconds_total`+sel+`[5m]))`, math.NaN())
 		}
 		qs := url.Values{"host": {e.Groupe}, "container": {e.Nom}}
-		d.Raccourcis = []raccourciFiche{{"Logs du conteneur", "/logs?" + qs.Encode()}, {"Machine " + e.Groupe, "/machines/" + url.PathEscape(e.Groupe)},
-			{"Page Conteneurs", "/conteneurs?machine=" + url.QueryEscape(e.Groupe)},
-			{"Alertes", "/alertes?" + url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode()},
-			{"Événements", "/evenements?" + url.Values{"machine": {e.Groupe}, "element": {e.Nom}}.Encode()}}
+		d.Raccourcis = []raccourciFiche{{q.T("Logs du conteneur"), "/logs?" + qs.Encode()}, {q.T("Machine") + " " + e.Groupe, "/machines/" + url.PathEscape(e.Groupe)},
+			{q.T("Page Conteneurs"), "/containers?machine=" + url.QueryEscape(e.Groupe)},
+			{q.T("Alertes"), "/alerts?" + url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode()},
+			{q.T("Événements"), "/events?" + url.Values{"machine": {e.Groupe}, "element": {e.Nom}}.Encode()}}
 	}
 	// Application (SPEC § 122) : pourquoi, frise des 30 jours, éléments.
 	if nom, ok := strings.CutPrefix(cle, "v:"); ok {
@@ -207,9 +209,9 @@ func (c *Console) ficheElement(q *req, cle string) {
 				}
 				etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, []servicesmetier.Service{s}, q.t)
 				if len(etats) == 1 {
-					d.App = &ficheApp{EtatService: etats[0], infoApp: c.infosApps(ctx, etats, q.t)[s.Nom]}
+					d.App = &ficheApp{EtatService: etats[0], infoApp: c.infosAppsL(ctx, q.l, etats, q.t)[s.Nom]}
 					if q.admin() {
-						d.Raccourcis = append(d.Raccourcis, raccourciFiche{"Modifier", "/applications?modifier=" + url.QueryEscape(s.Nom) + "#editeur"})
+						d.Raccourcis = append(d.Raccourcis, raccourciFiche{q.T("Modifier"), "/applications?modifier=" + url.QueryEscape(s.Nom) + "#editeur"})
 					}
 				}
 			}
@@ -218,12 +220,12 @@ func (c *Console) ficheElement(q *req, cle string) {
 	// Dernières alertes de l'élément (§ 72).
 	switch {
 	case strings.HasPrefix(cle, "s:"):
-		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Sonde: e.Nom}, "/alertes?sonde="+url.QueryEscape(e.Nom), q.t)
+		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Sonde: e.Nom}, "/alerts?sonde="+url.QueryEscape(e.Nom), q.t).enLangue(q.l)
 	case strings.HasPrefix(cle, "v:"):
-		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Application: e.Nom}, "/alertes?application="+url.QueryEscape(e.Nom), q.t)
+		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Application: e.Nom}, "/alerts?application="+url.QueryEscape(e.Nom), q.t).enLangue(q.l)
 	case strings.HasPrefix(cle, "c:"):
 		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: e.Groupe, Conteneur: e.Nom},
-			"/alertes?"+url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode(), q.t)
+			"/alerts?"+url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode(), q.t).enLangue(q.l)
 	}
 	// Derniers événements (7 jours) qui le citent.
 	// Filtre « Cite » appliqué dans les requêtes (relecture du 21/11 : on
@@ -238,6 +240,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 		chgt.Machine, chgt.Types = e.Groupe, map[string]bool{evChangement: true}
 		d.Evenements = fusionnerEvenements(d.Evenements, c.journalEvenements(ctx, chgt), 15)
 	}
+	d.Evenements = traduireEvenements(q.l, d.Evenements)
 	// Lien du menu en surbrillance : la liste de cette sorte d'élément.
 	menu := "elements"
 	switch {

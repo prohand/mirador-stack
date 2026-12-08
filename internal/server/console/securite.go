@@ -26,6 +26,11 @@ type Securite struct {
 	// SansPasskeySeule : interdit la connexion par passkey seule (sans mot
 	// de passe). La passkey reste utilisable à la place du code 2FA.
 	SansPasskeySeule bool `json:"sans_passkey_seule,omitempty"`
+	// FiltreProxy : l'administrateur déclare que le proxy devant mirador
+	// (Pangolin, nginx…) filtre déjà les adresses (retour du 08/12, SPEC
+	// § 162). Ne change rien au filtrage : seulement le bilan de sécurité,
+	// qui ne demande plus de remplir « Adresses autorisées ».
+	FiltreProxy bool `json:"filtre_proxy,omitempty"`
 	// ModeAdmin : durée du mode administration après un code 2FA juste
 	// (demande du 14/11) ; 0 = désactivé (code à chaque action sensible).
 	// Sans omitempty : 0 doit rester 0 (absent = défaut 10 min).

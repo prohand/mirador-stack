@@ -44,10 +44,10 @@ func TestCauseProbableEtPannes(t *testing.T) {
 	}
 	ida, _ := r.LastInsertId()
 	c, _ := b.premierAdmin("admin", "une longue phrase de passe")
-	if _, corps, _ := b.get(c, "/alertes/"+strconv.FormatInt(ida, 10)); !strings.Contains(corps, "Vu tout de suite") || !strings.Contains(corps, "nginx.service est passé en échec") {
+	if _, corps, _ := b.get(c, "/alerts/"+strconv.FormatInt(ida, 10)); !strings.Contains(corps, "Vu tout de suite") || !strings.Contains(corps, "nginx.service est passé en échec") {
 		t.Error("« Vu tout de suite » absent de la page de l'alerte")
 	}
-	if _, corps, _ := b.get(c, "/evenements?periode=24h"); !strings.Contains(corps, "nginx.service est passé en échec") {
+	if _, corps, _ := b.get(c, "/events?periode=24h"); !strings.Contains(corps, "nginx.service est passé en échec") {
 		t.Error("panne absente du journal des événements")
 	}
 }

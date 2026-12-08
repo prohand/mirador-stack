@@ -1,12 +1,12 @@
 {{define "contenu"}}
-<h1>{{if .D.Nouvelle}}Nouvelle règle{{else}}Règle {{.D.R.Nom}}{{end}}</h1>
+<h1>{{if .D.Nouvelle}}{{t "Nouvelle règle"}}{{else}}{{tf "Règle %s" .D.R.Nom}}{{end}}</h1>
 {{template "onglets-regles" ""}}
-{{with .D.Test}}<section class="carte"><h2>Test sur les dernières 24 h</h2>
-{{if .Erreur}}<p class="message erreur">{{majuscule .Erreur}}</p>{{else}}
-<p>{{.Series}} {{accord .Series "série(s)"}} ont rempli la condition au moins une fois (un point toutes les {{duree .Pas}}). {{if .Declenchements}}<strong>{{len .Declenchements}}</strong> auraient déclenché une alerte :{{else}}<strong>Aucune alerte</strong> n'aurait été envoyée.{{end}}</p>
-{{if .Declenchements}}<div class="defile"><table><thead><tr><th>Série</th><th>Fois</th><th>Durée totale</th><th>Première</th><th>Dernière</th><th>Valeur max</th></tr></thead><tbody>
+{{with .D.Test}}<section class="carte"><h2>{{t "Test sur les dernières 24 h"}}</h2>
+{{if .Erreur}}<p class="message erreur">{{majuscule (t .Erreur)}}</p>{{else}}
+<p>{{.Series}} {{accord .Series "série(s)"}} {{t "ont rempli la condition au moins une fois"}} ({{tf "un point toutes les %s" (duree .Pas)}}). {{if .Declenchements}}<strong>{{len .Declenchements}}</strong> {{t "auraient déclenché une alerte :"}}{{else}}<strong>{{t "Aucune alerte"}}</strong> {{t "n'aurait été envoyée."}}{{end}}</p>
+{{if .Declenchements}}<div class="defile"><table><thead><tr><th>{{t "Série"}}</th><th>{{t "Fois"}}</th><th>{{t "Durée totale"}}</th><th>{{t "Première"}}</th><th>{{t "Dernière"}}</th><th>{{t "Valeur max"}}</th></tr></thead><tbody>
 {{range .Declenchements}}<tr><td>{{.Serie}}</td><td class="nombre">{{.Fois}}</td><td>{{duree .Total}}</td><td>{{date .Premier}}</td><td>{{date .Dernier}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td></tr>{{end}}
 </tbody></table></div>{{end}}{{end}}</section>{{end}}
 {{template "form-regle" .}}
-{{if and .Admin (not .D.Nouvelle)}}<section class="carte"><h2>Supprimer</h2><form method="post" action="/regles/action" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.R.Nom}}">{{template "code2fa"}}<button name="action" value="supprimer" class="danger" data-confirmer="Supprimer la règle {{.D.R.Nom}} ?">Supprimer</button></form></section>{{end}}
+{{if and .Admin (not .D.Nouvelle)}}{{$conf := tf "Supprimer la règle %s ?" .D.R.Nom}}<section class="carte"><h2>{{t "Supprimer"}}</h2><form method="post" action="/rules/action" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.R.Nom}}">{{template "code2fa"}}<button name="action" value="supprimer" class="danger" data-confirmer="{{$conf}}">{{t "Supprimer"}}</button></form></section>{{end}}
 {{end}}

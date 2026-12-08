@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/secrets"
 	"mirador-stack/internal/server/webpush"
@@ -288,24 +289,24 @@ func alertesEnCours(ctx context.Context, db *sql.DB) int {
 
 // chargeDe : message de mirador → notification de l'appareil.
 func chargeDe(m *Message, o Mise, pastille int) ChargePush {
-	c := ChargePush{Titre: "mirador", Lien: "/alertes", Pastille: pastille, Groupe: m.Groupe, Son: m.Son}
+	c := ChargePush{Titre: "mirador", Lien: "/alerts", Pastille: pastille, Groupe: m.Groupe, Son: m.Son}
 	switch {
 	case m.Systeme != "":
 		c.Lien = "/"
 	case m.Site != "":
-		c.Titre, c.Lien = m.TitreSite(), "/coupures?site="+url.QueryEscape(m.Site)
+		c.Titre, c.Lien = m.titreSite(o.Langue), "/outages?site="+url.QueryEscape(m.Site)
 	case len(m.Actives) > 0:
-		c.Titre = alertes.Libelle(m.Actives[0].Regle)
+		c.Titre = libelleL(o.Langue, m.Actives[0].Regle)
 		if h := m.Actives[0].Machine(); h != "" {
 			c.Titre += " · " + h
 		}
 		if n := m.Nb(); n > 1 {
 			c.Titre += fmt.Sprintf(" (+%d)", n-1)
 		} else if m.Actives[0].ID > 0 {
-			c.Lien = fmt.Sprintf("/alertes/%d", m.Actives[0].ID)
+			c.Lien = fmt.Sprintf("/alerts/%d", m.Actives[0].ID)
 		}
 	case len(m.Resolues) > 0:
-		c.Titre = "Résolu : " + alertes.Libelle(m.Resolues[0].Regle)
+		c.Titre = i18n.T(o.Langue, "Résolu") + deuxPoints(o.Langue) + libelleL(o.Langue, m.Resolues[0].Regle)
 		if h := m.Resolues[0].Machine(); h != "" {
 			c.Titre += " · " + h
 		}
@@ -447,11 +448,14 @@ func TesterPush(ctx context.Context, db *sql.DB, cle []byte, utilisateur int64, 
 	if len(appareils) == 0 {
 		return 0, errors.New("aucun appareil abonné pour ce compte")
 	}
+	// Langue des messages (SPEC § 159) ; réglages illisibles : français.
+	r, _ := LireReglages(ctx, db)
+	l := i18n.Lire(r.Langue)
 	p := nouveauPush(db, cle, func() time.Time { return t })
 	ctx, annuler := context.WithTimeout(ctx, 20*time.Second)
 	defer annuler()
-	n, dernier := p.envoyerA(ctx, appareils, ChargePush{Titre: "mirador", Corps: "🧪 Notification d'essai : cet appareil reçoit bien les alertes.",
-		Lien: "/compte#push", Pastille: alertesEnCours(ctx, db), Groupe: "test"}, true)
+	n, dernier := p.envoyerA(ctx, appareils, ChargePush{Titre: "mirador", Corps: i18n.T(l, "🧪 Notification d'essai : cet appareil reçoit bien les alertes."),
+		Lien: "/account#push", Pastille: alertesEnCours(ctx, db), Groupe: "test"}, true)
 	if n == 0 {
 		return 0, fmt.Errorf("aucun appareil joint (%v)", dernier)
 	}

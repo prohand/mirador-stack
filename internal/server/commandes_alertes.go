@@ -6,13 +6,9 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"encoding/csv"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -35,15 +31,11 @@ Alertes :
   regle-activer NOM | regle-desactiver NOM | regle-supprimer NOM
   alertes [-limite 50]               historique des alertes (en cours et résolues)
   etat-regles                        évaluation de chaque règle (serveur en marche)
-  alertes-en-cours                   alertes actives et en attente (serveur en marche)
-  vmalert-reglages FICHIER|-         comparaison avec vmalert (JSON : actif, url, suffixe,
-                                     correspondances, ignorer)
-  comparer-vmalert [-csv]            écarts avec vmalert maintenant + épisodes des 7 derniers
-                                     jours (-csv : 30 jours, pour un tableur)`
+  alertes-en-cours                   alertes actives et en attente (serveur en marche)`
 
 // commandeAlertes : renvoie traite = false si la commande n'est pas une
 // commande des alertes.
-func commandeAlertes(ctx context.Context, db *sql.DB, donnees, nom string, pos []string, essai, desactivees, csv bool,
+func commandeAlertes(ctx context.Context, db *sql.DB, donnees, nom string, pos []string, essai, desactivees bool,
 	limite int, sortie io.Writer, maintenant time.Time) (traite, silencieuse bool, err error) {
 	un := func() error {
 		if len(pos) != 1 {
@@ -81,17 +73,6 @@ func commandeAlertes(ctx context.Context, db *sql.DB, donnees, nom string, pos [
 		return true, true, demanderAdmin(donnees, "/regles", nil, sortie)
 	case "alertes-en-cours":
 		return true, true, demanderAdmin(donnees, "/alertes", nil, sortie)
-	case "vmalert-reglages":
-		if err := un(); err != nil {
-			return true, false, err
-		}
-		return true, false, reglerVmalert(ctx, db, pos[0], maintenant)
-	case "comparer-vmalert":
-		q := url.Values{}
-		if csv {
-			q.Set("csv", "1")
-		}
-		return true, true, demanderAdmin(donnees, "/vmalert", q, sortie)
 	}
 	return false, false, nil
 }
@@ -272,89 +253,5 @@ func (s *Serveur) adminNotif(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_, _ = w.Write(b.Bytes()) // #nosec G705 -- texte brut lu par la commande, par un socket Unix
-}
-
-func reglerVmalert(ctx context.Context, db *sql.DB, fichier string, t time.Time) error {
-	var src io.Reader = entree
-	if fichier != "-" {
-		f, err := os.Open(fichier) // #nosec G304 -- fichier donné par l'administrateur
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		src = f
-	}
-	r := alertes.ReglagesVmalertDefaut()
-	dec := json.NewDecoder(io.LimitReader(src, 256<<10))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&r); err != nil {
-		return fmt.Errorf("réglages illisibles : %w", err)
-	}
-	return alertes.EcrireReglagesVmalert(ctx, db, r, qui, t)
-}
-
-func (s *Serveur) adminVmalert(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	reg, err := alertes.LireReglagesVmalert(ctx, s.db)
-	if err == nil && reg.URL == "" {
-		err = errors.New("comparaison non réglée (vmalert-reglages)")
-	}
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	t := time.Now()
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if r.URL.Query().Get("csv") == "1" {
-		eps, err := alertes.ListerEpisodes(ctx, s.db, t.Add(-30*24*time.Hour))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
-		c := csv.NewWriter(w)
-		_ = c.Write([]string{"regle", "machine", "type", "debut", "fin", "duree_minutes"})
-		for _, e := range eps {
-			fin, d := "", t.Sub(e.Debut)
-			if !e.Fin.IsZero() {
-				fin, d = e.Fin.UTC().Format(time.RFC3339), e.Fin.Sub(e.Debut)
-			}
-			_ = c.Write([]string{e.Regle, e.Machine, e.Type, e.Debut.UTC().Format(time.RFC3339), fin, fmt.Sprintf("%.0f", d.Minutes())})
-		}
-		c.Flush()
-		return
-	}
-	var b bytes.Buffer
-	ecarts, err := s.ecartsVmalert(ctx, reg)
-	if err != nil {
-		fmt.Fprintf(&b, "Comparaison impossible maintenant : %v\n", err)
-	} else {
-		n := map[string]int{}
-		tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(tw, "TYPE\tMACHINE\tRÈGLE\tVMALERT\tMIRADOR")
-		for _, e := range ecarts {
-			n[e.Type]++
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n", e.Type, e.Machine, e.Regle, e.Vmalert, e.Mirador)
-		}
-		_ = tw.Flush()
-		fmt.Fprintf(&b, "Maintenant : %d commune(s), %d manquante(s) chez mirador, %d en trop\n\n", n["commune"], n["manquante"], n["en_trop"])
-	}
-	eps, err := alertes.ListerEpisodes(ctx, s.db, t.Add(-7*24*time.Hour))
-	if err == nil {
-		fmt.Fprintf(&b, "Écarts des 7 derniers jours (%d) :\n", len(eps))
-		tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-		for _, e := range eps {
-			fin, d := "en cours", t.Sub(e.Debut)
-			if !e.Fin.IsZero() {
-				fin, d = e.Fin.Local().Format("02/01 15:04"), e.Fin.Sub(e.Debut)
-			}
-			fmt.Fprintf(tw, "  %s\t%s\t%s\t%s → %s\t%s\n", e.Type, e.Machine, e.Regle, e.Debut.Local().Format("02/01 15:04"), fin,
-				d.Round(time.Minute))
-		}
-		_ = tw.Flush()
-		fmt.Fprintln(&b, "Un écart de moins de 10 min vient souvent d'un simple décalage d'évaluation entre les deux.")
-	}
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write(b.Bytes()) // #nosec G705 -- texte brut lu par la commande, par un socket Unix
 }

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -116,7 +117,7 @@ func (c *Console) pageSites(q *req) {
 	for _, x := range listesMachines {
 		d.Onglets = append(d.Onglets, ongletListe{x, len(*l.valeurs(x.Cle)), x.Cle == liste.Cle})
 	}
-	usages := c.usages(ctx, liste)
+	usages := c.usages(ctx, q.l, liste)
 	for _, v := range *l.valeurs(liste.Cle) {
 		lg := ligneListe{Valeur: v, Lien: "/machines?q=" + url.QueryEscape(prefixeRecherche[liste.Cle]+v), Aussi: usages[v]}
 		for _, m := range ms {
@@ -149,8 +150,10 @@ func (c *Console) pageSites(q *req) {
 	c.rendre(q, "sites", "Sites, types et groupes", "reglages", d)
 }
 
-// usages : « Aussi utilisé par » pour chaque valeur de la liste.
-func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]aussi {
+// usages : « Aussi utilisé par » pour chaque valeur de la liste, écrit
+// dans la langue l.
+func (c *Console) usages(ctx context.Context, l i18n.Langue, liste listeMachines) map[string][]aussi {
+	nombre := func(n int, format string) string { return accorderTexteL(l, i18n.Tf(l, format, n)) }
 	r := map[string][]aussi{}
 	prefixe := liste.Un + ":" // maintenances : site:NOM, groupe:NOM
 	if liste.Cle != "types" {
@@ -160,7 +163,7 @@ func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]
 				var n int
 				if rows.Scan(&cible, &n) == nil {
 					v := strings.TrimPrefix(cible, prefixe)
-					r[v] = append(r[v], aussi{pluriel(n, "maintenance"), "/sourdine"})
+					r[v] = append(r[v], aussi{nombre(n, "%d maintenance(s)"), "/mute"})
 				}
 			}
 			c.lectureIncomplete(rows.Err(), "usages")
@@ -172,7 +175,7 @@ func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]
 		if ms, err := c.machines(ctx); err == nil {
 			for _, m := range ms {
 				if m.Type == "collecteur" && m.Site != "" {
-					r[m.Site] = append(r[m.Site], aussi{m.Nom + " (collecteur du site)", "/machines/" + url.PathEscape(m.Nom)})
+					r[m.Site] = append(r[m.Site], aussi{i18n.Tf(l, "%s (collecteur du site)", m.Nom), "/machines/" + url.PathEscape(m.Nom)})
 				}
 			}
 		}
@@ -182,7 +185,7 @@ func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]
 				var cle string
 				if rows.Scan(&cle) == nil {
 					v := strings.TrimPrefix(cle, "config_agent:groupe:")
-					r[v] = append(r[v], aussi{"réglages d'agent", "/reglages/agents?portee=groupe:" + url.QueryEscape(v)})
+					r[v] = append(r[v], aussi{i18n.T(l, "réglages d'agent"), "/settings/agents?portee=groupe:" + url.QueryEscape(v)})
 				}
 			}
 			c.lectureIncomplete(rows.Err(), "usages")
@@ -194,7 +197,7 @@ func (c *Console) usages(ctx context.Context, liste listeMachines) map[string][]
 				var n int
 				if rows.Scan(&portee, &n) == nil {
 					v := strings.TrimPrefix(portee, "groupe:")
-					r[v] = append(r[v], aussi{pluriel(n, "modèle"), "/reglages/agents?portee=groupe:" + url.QueryEscape(v)})
+					r[v] = append(r[v], aussi{nombre(n, "%d modèle(s)"), "/settings/agents?portee=groupe:" + url.QueryEscape(v)})
 				}
 			}
 			c.lectureIncomplete(rows.Err(), "usages")
@@ -209,10 +212,10 @@ func (c *Console) postSites(q *req) {
 	f := champs{q}
 	liste, ok := trouverListe(f.texte("liste"))
 	if !ok {
-		c.retour(q, "/reglages/sites", errors.New("liste inconnue"), "")
+		c.retour(q, "/settings/sites", errors.New("liste inconnue"), "")
 		return
 	}
-	retour := "/reglages/sites?liste=" + liste.Cle
+	retour := "/settings/sites?liste=" + liste.Cle
 	l := c.lireListes(ctx)
 	cible := l.valeurs(liste.Cle)
 	nom := liste.Un
@@ -222,10 +225,10 @@ func (c *Console) postSites(q *req) {
 		switch f.texte("action") {
 		case "ajouter":
 			if !reValeurListe.MatchString(v) {
-				return fmt.Errorf("%s %q : lettres, chiffres, . _ - (63 au plus, sans espace)", nom, v)
+				return erreurListe(nom, " %q : lettres, chiffres, . _ - (63 au plus, sans espace)", v)
 			}
 			if slices.Contains(*cible, v) {
-				return fmt.Errorf("%s %q existe déjà", nom, v)
+				return erreurListe(nom, " %q existe déjà", v)
 			}
 			if len(*cible) >= 100 {
 				return errors.New("100 valeurs au plus")
@@ -234,12 +237,12 @@ func (c *Console) postSites(q *req) {
 		case "supprimer":
 			i := slices.Index(*cible, v)
 			if i < 0 {
-				return fmt.Errorf("%s %q inconnu", nom, v)
+				return erreurListe(nom, " %q inconnu", v)
 			}
 			if ms, err := c.machines(ctx); err == nil {
 				for _, m := range ms {
 					if valeurDe(m, liste.Cle) == v {
-						return fmt.Errorf("%s %q utilisé par %s : changer d'abord ses machines", nom, v, m.Nom)
+						return erreurListe(nom, " %q utilisé par %s : changer d'abord ses machines", v, m.Nom)
 					}
 				}
 			}
@@ -257,14 +260,14 @@ func (c *Console) postSites(q *req) {
 				retour += "&renommer=" + url.QueryEscape(v)
 				return err
 			}
-			message = fmt.Sprintf("« %s » renommé en « %s » (%s)", v, nouveau, pluriel(n, "machine"))
+			message = fmt.Sprintf("« %s » renommé en « %s » (%d machine(s))", v, nouveau, n) // accordé à l'affichage
 			return nil
 		case "machines":
 			if !slices.Contains(*cible, v) {
-				return fmt.Errorf("%s %q inconnu", nom, v)
+				return erreurListe(nom, " %q inconnu", v)
 			}
 			n, err := c.rangerMachines(ctx, liste, v, q.r.PostForm["machine"], q)
-			message = fmt.Sprintf("%s changée(s) pour « %s »", pluriel(n, "machine"), v)
+			message = fmt.Sprintf("%d machine(s) changée(s) pour « %s »", n, v) // accordé à l'affichage
 			return err
 		default:
 			return errors.New("action inconnue")
@@ -272,6 +275,15 @@ func (c *Console) postSites(q *req) {
 		return c.ecrireListes(ctx, l, q)
 	}()
 	c.retour(q, retour, err, message)
+}
+
+// erreurListe : erreur sur une valeur d'une liste, le mot de la liste en
+// tête (« site "maison" existe déjà »). Traduction : une phrase par liste
+// au catalogue (« site %q existe déjà », « type %q existe déjà »…), plus
+// sûr qu'un modèle « %s %q existe déjà » qui prendrait n'importe quelle
+// phrase finissant pareil.
+func erreurListe(un, suite string, v ...any) error {
+	return fmt.Errorf(un+suite, v...)
 }
 
 // rangerMachines : machines cochées mises sur la valeur ; celles qui
