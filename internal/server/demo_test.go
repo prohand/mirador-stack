@@ -27,6 +27,7 @@ import (
 	"mirador-stack/internal/server/config"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
+	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/secrets"
@@ -554,14 +555,27 @@ func TestDemoInterface(t *testing.T) {
 	}
 	for _, inst := range []string{"vm-docker", "portable"} {
 		ip := map[string]string{"vm-docker": "192.168.1.20", "portable": "192.168.50.7"}[inst]
-		ajout(inst, "mirador_adresse_info", "interface", "vmbr0", "adresse", ip, "principale", "1")
-		ajout(inst, "mirador_adresse_info", "interface", "vmbr1", "adresse", "10.10.0.20", "principale", "0")
-		ajout(inst, "mirador_adresse_info", "interface", "vmbr0", "adresse", "fd00::20", "principale", "1")
+		// Préfixe et MAC : envoyés quand les adresses IP sont activées (SPEC § 158).
+		mac := map[string]string{"vm-docker": "bc:24:11:5a:00:20", "portable": "3c:22:fb:10:00:07"}[inst]
+		ajout(inst, "mirador_adresse_info", "interface", "vmbr0", "adresse", ip, "principale", "1", "prefixe", "24", "mac", mac)
+		ajout(inst, "mirador_adresse_info", "interface", "vmbr1", "adresse", "10.10.0.20", "principale", "0", "prefixe", "16", "mac", "bc:24:11:5a:01:20")
+		ajout(inst, "mirador_adresse_info", "interface", "vmbr0", "adresse", "fd00::20", "principale", "1", "prefixe", "64", "mac", mac)
 		for _, p := range [][2]string{{"22", "ssh"}, {"80", "http"}, {"443", "https"}, {"8123", "http"}, {"9443", "https"}, {"5432", "tcp"}, {"111", "tcp"}} {
 			ajout(inst, "mirador_port_ecoute", "port", p[0], "adresse", "*", "protocole", p[1])
 		}
 	}
+	// Adresses IP (SPEC § 158) : d'autres machines du LAN, activé, un relevé.
+	for i, inst := range []string{"pve1", "nas-backup", "fw", "pihole", "imprimante", "ha", "proxy", "nvr"} {
+		ip := fmt.Sprintf("192.168.1.%d", []int{2, 5, 1, 53, 30, 40, 21, 60}[i])
+		ajout(inst, "mirador_adresse_info", "interface", "eth0", "adresse", ip, "principale", "1", "prefixe", "24", "mac", fmt.Sprintf("bc:24:11:00:00:%02x", i+1))
+	}
 	_ = s.met.Ecrire(ctx, ecoutes)
+	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"actif":true,"agents":true,"unifi":true,"libre_jours":30,"plein_pct":90,"historique_jours":365}', ?, 'demo')`,
+		ipam.Cle, now.Unix())
+	if err := (&ipam.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), slog.New(slog.DiscardHandler))}).Tour(ctx, now); err != nil {
+		t.Log("adresses IP :", err)
+	}
+	_, _ = s.db.Exec(`INSERT INTO ipam_notes(cle, note, par, le) VALUES ('a:192.168.1.30', 'imprimante du bureau (réservée DHCP)', 'admin', ?)`, now.Unix())
 	// Services (SPEC § 50).
 	_ = servicesmetier.Enregistrer(ctx, s.db, []servicesmetier.Service{
 		{Nom: "Domotique", Composants: []servicesmetier.Composant{{Sorte: "sonde", Nom: "Home Assistant", Cle: true},

@@ -54,6 +54,10 @@ var clesChecks = map[string]bool{"checks": true}
 // seulement à un binaire qui annonce la capacité « collecteur ».
 var clesCollecteur = map[string]bool{"collecteur": true}
 
+// clesIpam : adresses IP (SPEC § 158), posé par le serveur quand l'IPAM est
+// activé, envoyé seulement aux agents qui annoncent la capacité « ipam ».
+var clesIpam = map[string]bool{"ipam": true}
+
 // CleElements dit si une clé demande un agent qui connaît les éléments.
 func CleElements(cle string) bool { return clesElements[cle] }
 
@@ -107,6 +111,11 @@ func clesInconnues(capacites string) map[string]bool {
 	}
 	if !ACapacite(capacites, protocole.CapaciteCollecteur) {
 		for k := range clesCollecteur {
+			out[k] = true
+		}
+	}
+	if !ACapacite(capacites, protocole.CapaciteIpam) {
+		for k := range clesIpam {
 			out[k] = true
 		}
 	}

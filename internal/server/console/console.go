@@ -131,6 +131,7 @@ type Console struct {
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
+	ipamCourant           atomic.Int32                      // adresses IP : 0 pas encore lu, 1 désactivé, 2 activé (SPEC § 158)
 	tableaux              atomic.Pointer[etatTableaux]      // tableaux en service (fournis + base)
 	sante                 cacheSante                        // pastille « Santé de mirador » (dernier calcul)
 	cacheMet              cacheMetriques                    // métriques reçues (assistant de requête)

@@ -3016,3 +3016,31 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .tab-bpd .bpd-recu::before { content: "↓ "; }
   .tab-bpd .bpd-envoye::before { content: "↑ "; }
 }
+
+/* --- Adresses IP (IPAM, SPEC § 158) ------------------------------------------------ */
+.ipam-filtres { flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: end; }
+.ipam-fil { margin: 0 0 4px; font-size: 13px; color: var(--pale); }
+.ipam-occ { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+.ipam-occ .jauge { flex: 1; margin: 0; height: 6px; }
+.ipam-occ .jauge i { height: 6px; }
+.ipam-signaux { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ipam-kpi-texte { font-size: 16px; }
+.ipam-note { display: flex; gap: 6px; min-width: 200px; }
+.ipam-note input { flex: 1; min-width: 0; }
+.ipam-note-reseau { margin-bottom: 16px; flex-wrap: wrap; gap: 10px; align-items: end; }
+.ipam-adresses tr.ipam-libre td { opacity: .55; }
+.ipam-libres { columns: 3 220px; margin: 0; padding-left: 18px; }
+/* Plan : une case par adresse (32 par ligne, 64 pour un /23 et plus grand). */
+.ipam-grille { display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; max-width: 760px; }
+.ipam-grille.large { grid-template-columns: repeat(64, 1fr); gap: 2px; max-width: none; }
+.ipam-grille > * { display: block; aspect-ratio: 1; border-radius: 3px; background: var(--bord-doux); border: 1px solid var(--bord); }
+.ipam-grille > a:hover, .ipam-grille > a:focus-visible { outline: 2px solid var(--texte); outline-offset: 1px; }
+.ipam-grille .m, .ipam-legende .m { background: #3E63DD; border-color: #3E63DD; }
+.ipam-grille .c, .ipam-legende .c { background: #8DA4EF; border-color: #8DA4EF; }
+.ipam-grille .v, .ipam-legende .v { background: #F5A524; border-color: #F5A524; }
+.ipam-grille .x, .ipam-legende .x { background: #E5484D; border-color: #E5484D; }
+.ipam-grille .r, .ipam-legende .r { background: #b9bec8; border-color: #b9bec8; }
+.ipam-legende { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 13px; color: var(--doux); }
+.ipam-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.ipam-legende b { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--bord-doux); border: 1px solid var(--bord); }
+@media (max-width: 700px) { .ipam-grille, .ipam-grille.large { grid-template-columns: repeat(16, 1fr); } }

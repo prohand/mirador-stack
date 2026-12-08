@@ -85,6 +85,7 @@ func (c *Console) routesPages() {
 	c.routesFlux()
 	c.routesBandePassante() // demande du 30/11
 	c.routesExplorer()      // demande du 04/12 (SPEC § 149)
+	c.routesIpam()          // demande du 08/12 (SPEC § 158)
 	c.routesModeles()
 	c.routesModelesPerso()
 	c.routesTheme()

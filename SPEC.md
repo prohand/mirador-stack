@@ -1041,7 +1041,7 @@ VictoriaMetrics 248, VictoriaLogs 187), § 2.1.
 | Shoutrrr (URL de canal en clair, un processus par envoi), pas de bascule entre canaux | modules Go internes avec surveillance d'état et bascule (§ 10) |
 | Interface React + Vite (build Node) | rendu serveur Go + peu de JS : rien à compiler côté front, maintenable seul |
 | Graphiques en SVG fait main | gardé en tête comme alternative ; uPlot (canvas) préféré pour les longues séries (moins de nœuds DOM, plus fluide sur téléphone) |
-| Partie « Manager » (IPAM, inventaire, Kanban, tâches), Nextcloud, EDF Tempo, prises Meross, lien noVNC, serveur MCP | hors périmètre supervision, surface d'attaque en plus |
+| Partie « Manager » (inventaire, Kanban, tâches), Nextcloud, EDF Tempo, prises Meross, lien noVNC, serveur MCP | hors périmètre supervision, surface d'attaque en plus. **IPAM** : retenu le 08/12 à la demande de l'utilisateur, sous une autre forme (rempli tout seul, désactivable, § 158) |
 | Pages de statut publiques, murs d'écran | exposition publique (page de statut finalement acceptée le 20/11 avec protections : § 84) ; murs d'écran éventuellement plus tard (clé dans le `#` de l'URL : bonne idée à garder) |
 | Suivi de tunnels VPN | pas de VPN dans cette infrastructure |
 | Sondes ping / HTTP / DNS depuis le serveur | un outil externe s'en charge déjà |
@@ -10004,3 +10004,139 @@ l'objectif de 5 % d'un cœur sur 1 h, hors interface (x %) ».
 - Menaces : rien de nouveau (affichage seul).
 - Test : `TestSanteTempsDeCalculSurUneHeure` (pointe de 15 min : « ok »,
   chiffre 7,0 % affiché ; hausse depuis 2 h : « à regarder »).
+
+## 158. Adresses IP (IPAM) pour remplacer phpIPAM — étape 1 : serveur, interface, sources déjà reçues (08/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demande : remplacer phpIPAM. Réponses de l'utilisateur :
+- **désactivable** ; **pas d'import** : tout est rempli tout seul, rien à
+  saisir dans l'interface ;
+- pas de SNMP d'OPNsense ;
+- pas de NAT, VRF, équipements ni DNS pour l'instant ;
+- doit **grandir avec le parc** (nombre de sous-réseaux et d'adresses) et
+  servir **à d'autres** que son réseau ;
+- **notes à la main** permises (seule saisie) ;
+- comptes en lecture : **voient tout** ; administrateurs : règlent.
+
+Maquette validée le 08/12 (« Ok »). Travail en deux étapes validées une à
+une :
+1. **(cette étape)** serveur, pages, sources déjà reçues : adresses des
+   agents (avec préfixe et MAC), appareils UniFi (bornes, switchs,
+   passerelles) ;
+2. (ensuite) voisins vus par les agents et les collecteurs (table ARP /
+   NDP, lue sans envoyer de trafic), clients et réseaux UniFi (VLAN, plage
+   DHCP), MAC des VM Proxmox, scan ping en option (coupé par défaut),
+   alerte « appareil inconnu » en option.
+
+### Ce qui est fait
+
+**Réglage** (Réglages › Adresses IP, administrateurs) : **désactivé par
+défaut**. Désactivé : page et entrée de menu retirées (404), aucun relevé,
+les agents n'envoient plus le préfixe ni la MAC. Sources cochables
+(agents, UniFi) ; adresse « libre » si pas vue depuis 30 j (1 à 365) ;
+« presque plein » à 90 % (50 à 100) ; historique gardé 90 j (7 à 730 ; les
+notes restent). Enregistrement audité (`reglages_ipam`).
+
+**Agent** : quand le serveur l'active (clé `ipam` de la config distante),
+la série existante `mirador_adresse_info` reçoit deux étiquettes en plus :
+`prefixe` (longueur du masque, lue dans `/proc/net/route` et
+`/proc/net/if_inet6`) et `mac` (`/sys/class/net/<interface>/address`,
+nom d'interface vérifié avant la lecture, MAC nulle ignorée). Un agent
+ancien ne connaît pas la clé : le serveur la retire de sa config
+(capacité `ipam`), il continue d'envoyer ses adresses sans préfixe.
+
+**Relevé de fond** (toutes les 5 min, le premier 1 min après le
+démarrage), lu dans les métriques déjà reçues (aucune connexion nouvelle) :
+- adresses : celles des agents (vues dans les 15 dernières minutes) et des
+  appareils UniFi (`unpoller_device_info`) ;
+- **sous-réseaux trouvés tout seuls** à partir des préfixes des agents
+  (IPv4 de /8 à /30, IPv6 de /32 à /64). Un réseau **privé** est toujours
+  gardé ; un réseau **public** seulement s'il contient deux machines du
+  parc ou une machine qui a aussi une adresse privée (IPv6 du LAN) : le
+  réseau de l'hébergeur d'un VPS n'apparaît pas ;
+- nom d'un sous-réseau : « eth0 de fw » (interface d'une machine) ; une
+  note le remplace ;
+- **conflit** : deux MAC vues pour la même adresse à moins d'une heure
+  d'écart (un appareil qui reprend l'adresse d'un autre n'en est pas un) ;
+- **inconnu** : ni machine du parc, ni nom trouvé (pour l'étape 2 : les
+  voisins ARP) ;
+- ménage : adresses pas vues depuis l'historique effacées.
+
+**Pages** (menu « Adresses IP », tous les comptes) :
+- `/adresses` : chiffres (sous-réseaux, adresses vues, inconnus,
+  conflits), liste des sous-réseaux (occupation, premières libres, site),
+  « À regarder » (conflits, presque pleins, appareil qui a changé
+  d'adresse), état des sources, recherche (IP, MAC, nom, machine, note),
+  filtre par site, lien vers les adresses hors sous-réseau ;
+- `/adresses/reseau?p=…` : plan du réseau (une case par adresse, jusqu'à
+  /22 ; couleurs : machine du parc, appareil connu, inconnu, conflit,
+  libre, réseau / diffusion ; clic → la ligne), liste paginée (200 par
+  page), filtres (toutes, inconnues, conflits, pas vues depuis 7 j,
+  libres) ; IPv6 : liste seulement ;
+- **notes** (administrateurs) : une par adresse et une par sous-réseau,
+  200 caractères, auditées (`ipam_note`).
+
+### Grandir avec le parc
+
+- Limites calculées sur le nombre de machines : 100 adresses par machine
+  (5 000 au moins), 4 sous-réseaux par machine (200 au moins). Au-delà, les
+  nouvelles ne sont plus ajoutées et la page le dit (« plafond »).
+- Adresses rangées sur 16 octets (IPv4 et IPv6 dans la même colonne) :
+  une page de sous-réseau lit une plage par l'index de la clé, sans tout
+  parcourir.
+- Pas de plan au-dessus de 1 024 adresses (/22) : la liste paginée suffit.
+
+### Coût (mesuré)
+
+Banc d'essai `internal/server/ipam/ipam_bench_test.go` : 500 machines × 4
+adresses (30 sous-réseaux IPv4, 10 IPv6) + 200 appareils UniFi = 2 200
+adresses, processeur du banc (Xeon 2,1 GHz) :
+
+| Quoi | Temps | Mémoire passagère |
+|---|---|---|
+| Relevé (toutes les 5 min) | 112 ms | 6,4 Mo |
+| Page « Adresses IP » | 7,6 ms | 3,9 Mo |
+| Page d'un /24 | 0,29 ms | 0,1 Mo |
+
+- Serveur : 112 ms toutes les 5 min = **0,04 % d'un cœur** pour 500
+  machines ; pour un parc de 15 machines, négligeable. Aucune mémoire
+  gardée entre deux relevés (lecture, écriture en base, fin).
+- Base : ~150 octets par adresse ; 2 200 adresses ≈ 0,3 Mo.
+- Métriques : aucune série en plus (deux étiquettes sur une série
+  existante ; une adresse = une série, comme avant).
+- Agent : relecture toutes les 5 min comme avant ; MAC lue une fois par
+  interface : **0,94 ms avec, 0,96 ms sans** (`BenchmarkEcoutesIPAM`,
+  écart dans le bruit), +5 Ko passagers.
+- Désactivé : coût nul (le relevé lit le réglage et s'arrête).
+
+### Menaces
+
+- **Données sensibles** : la liste des adresses et des MAC décrit le
+  réseau. Elle est derrière la connexion (2FA) ; les comptes en lecture la
+  voient (choix de l'utilisateur) ; désactivable.
+- **Agent ou appareil malveillant** qui envoie beaucoup d'adresses :
+  limites liées au nombre de machines, plafond signalé ; préfixe, adresse
+  et MAC vérifiés (forme et longueur), nom UniFi coupé à 64 caractères.
+- **Lecture de fichier par l'agent** : nom d'interface vérifié (pas de
+  `/`, pas de `..`) avant de lire `/sys/class/net/<nom>/address`.
+  L'agent n'ouvre aucun port et n'envoie aucun trafic réseau pour l'IPAM.
+- **Notes** : administrateurs seulement, jeton CSRF, auditées, 200
+  caractères, caractères de contrôle refusés, affichées échappées. L'adresse
+  de retour après une note doit commencer par `/adresses` (pas de
+  redirection vers un autre site).
+- **Désactivation** : les agents ne reçoivent plus la clé et cessent
+  d'envoyer préfixe et MAC ; les données gardées restent jusqu'à leur
+  ménage (historique) ; les notes restent.
+
+### Tests
+
+- Agent : `TestEcoutesIPAM`, `TestLireMAC`, `TestAdressesLocales`,
+  `TestAdresseVPS32`, `TestAppliquerIpam`.
+- Serveur : `TestTourSousReseauxEtAdresses`, `TestConflitEtChangement`,
+  `TestDesactivePlafondMenage`, `TestReglages`, `TestNotes`,
+  `TestPremieresLibres`, `TestIpamSelonCapacite` (clé retirée pour un agent
+  ancien).
+- Interface : `TestIpamInterface` (désactivé : 404 sans menu ; activation
+  auditée ; valeur fausse refusée ; pages, plan, filtres, recherche ;
+  notes auditées, retour vers un autre site refusé ; compte en lecture :
+  voit tout, ne peut pas écrire ; désactivation : 404, notes gardées).
+- Rendu vérifié dans un navigateur (démo, ordinateur et téléphone).

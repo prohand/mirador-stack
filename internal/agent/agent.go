@@ -138,7 +138,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
 		collect.NewUname(),
 		// Adresses et ports ouverts : sondes proposées dans l'interface (SPEC § 60).
-		collect.NewEcoutes(cfg.RacineProc),
+		ecoutes(cfg),
 		// Processus les plus gourmands, chaque minute : « cause probable » des alertes (SPEC § 98).
 		collect.NewProcessus(cfg.RacineProc),
 	}
@@ -199,6 +199,14 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		}
 	}
 	return liste
+}
+
+// ecoutes : adresses et ports ouverts ; avec l'IPAM (SPEC § 158), préfixe
+// et MAC des adresses en plus.
+func ecoutes(cfg config.Agent) *collect.Ecoutes {
+	e := collect.NewEcoutes(cfg.RacineProc)
+	e.IPAM, e.Sys = cfg.Ipam, cfg.RacineSys
+	return e
 }
 
 // Envoyer vide la file vers le serveur jusqu'à l'arrêt de ctx. Il tourne à

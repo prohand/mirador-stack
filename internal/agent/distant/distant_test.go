@@ -235,3 +235,23 @@ func TestDistantMetriques(t *testing.T) {
 		t.Fatalf("metriques distantes : %v %v", a.Metriques, err)
 	}
 }
+
+// IPAM (SPEC § 158) : « ipam » posé par le serveur ; absent, il revient à
+// non (la base est la configuration locale, où il vaut non) ; la capacité
+// est annoncée.
+func TestAppliquerIpam(t *testing.T) {
+	d, err := Decoder(strings.NewReader(`{"ipam":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := Appliquer(base(), d); err != nil || !a.Ipam {
+		t.Fatalf("ipam vrai attendu : %v %v", a.Ipam, err)
+	}
+	d, _ = Decoder(strings.NewReader(`{}`))
+	if a, _ := Appliquer(base(), d); a.Ipam {
+		t.Error("sans la clé, l'IPAM doit rester désactivé")
+	}
+	if !slices.Contains(strings.Split(Capacites, ","), protocole.CapaciteIpam) {
+		t.Errorf("capacité ipam non annoncée : %q", Capacites)
+	}
+}
