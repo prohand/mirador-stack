@@ -62,12 +62,32 @@ func fonctions(l i18n.Langue) template.FuncMap {
 	if l == i18n.FR {
 		return f
 	}
+	// nomAlerte : libellé d'une règle fournie dans la langue (« Disque
+	// plein » → « Disk full ») ; celui d'une règle écrite par l'utilisateur
+	// reste tel quel (pas au catalogue).
+	f["nomAlerte"] = func(nom string) string { return i18n.T(l, libelleRegle(nom)) }
+	f["message"] = func(s string) string { return i18n.Message(l, s) }
+	// motTechnique : modèles de masquage, sortes de sauvegarde, canaux…
+	f["motTechnique"] = func(m string) string { return i18n.T(l, motTechnique(m)) }
+	f["quiLisible"] = func(q string) string {
+		if q == "demo" {
+			return "demo"
+		}
+		return quiLisible(q)
+	}
+	// nomPays : « DE » → « Germany (DE) ».
+	f["nomPays"] = func(code string) string {
+		if n, ok := nomsPaysEN[code]; ok {
+			return n + " (" + code + ")"
+		}
+		return code
+	}
 	v := func(s string) string { return i18n.Valeur(l, s) }
 	// Fonctions qui rendent une valeur mise en forme : même calcul, écrit à
 	// l'anglaise.
 	for _, nom := range []string{"dateS", "dateMs", "date", "heure", "heureLog", "depuisS", "depuisMs", "duree",
 		"dureeVM", "taille", "tailleOctets", "pct", "nombre", "enGo", "moisAnnee", "periodeFr", "dureeFr", "secondes",
-		"minutes", "heures", "mio", "entier"} {
+		"minutes", "heures", "mio", "entier", "valeur"} {
 		ancienne, ok := f[nom]
 		if !ok {
 			continue

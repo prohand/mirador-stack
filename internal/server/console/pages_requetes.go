@@ -332,8 +332,8 @@ func decrireSelecteur(l i18n.Langue, v *parser.VectorSelector) string {
 		filtres = append(filtres, m.Name+" "+op+" "+m.Value)
 	}
 	s := nom
-	if d := descriptionMetrique(nom); d != "" {
-		s = i18n.T(l, d) + " (" + nom + ")"
+	if d := descriptionMetriqueL(l, nom); d != "" {
+		s = d + " (" + nom + ")"
 	}
 	if len(filtres) > 0 {
 		s += i18n.T(l, " où ") + strings.Join(filtres, ", ")

@@ -447,12 +447,18 @@ func (c *Console) sourcesFlux(ctx context.Context, t time.Time) []sourceFlux {
 }
 
 // libFlux : libellés écrits par le serveur à la place d'un nom (pays
-// inconnu, autres, machine sans site…) dans la langue de la page. Un vrai
-// nom (machine, site, pays) reste tel quel.
+// inconnu, autres, machine sans site…) dans la langue de la page ; un nom
+// de pays (français, pris dans la carte) passe en anglais. Un vrai nom
+// (machine, site) reste tel quel.
 func libFlux(l i18n.Langue, s string) string {
 	switch s {
 	case "Pays inconnu", "Autres", "autres", "Sans site", "Sans groupe":
 		return i18n.T(l, s)
+	}
+	if l == i18n.EN {
+		if en, ok := paysEnAnglais(s); ok {
+			return en
+		}
 	}
 	return s
 }
@@ -466,6 +472,14 @@ func traduireFlux(l i18n.Langue, d *donneesFlux) {
 	}
 	if s := d.Sankey; s != nil {
 		s.NomPF = i18n.T(l, s.NomPF)
+		// Noms de départ (français) et traduits de chaque nœud, pour refaire
+		// la bulle des rubans (« 🇺🇸 États-Unis → fw : 319 »).
+		fr, en := map[string]string{}, map[string]string{}
+		for _, col := range [][]noeudSankey{s.Pays, s.PareFeux, s.Ports} {
+			for i := range col {
+				fr[col[i].Cle] = col[i].Nom
+			}
+		}
 		for _, col := range [][]noeudSankey{s.Pays, s.PareFeux, s.Ports} {
 			for i := range col {
 				if col[i].Cle == fluxbloques.Autres {
@@ -481,8 +495,18 @@ func traduireFlux(l i18n.Langue, d *donneesFlux) {
 				col[i].Pct = i18n.Valeur(l, col[i].Pct)
 			}
 		}
+		for _, col := range [][]noeudSankey{s.Pays, s.PareFeux, s.Ports} {
+			for i := range col {
+				en[col[i].Cle] = col[i].Nom
+			}
+		}
 		for i := range s.Rubans {
-			s.Rubans[i].Titre = i18n.Message(l, s.Rubans[i].Titre)
+			r := &s.Rubans[i]
+			if n, ok := strings.CutPrefix(r.Titre, fr[r.A]+" → "+fr[r.B]+" : "); ok {
+				r.Titre = en[r.A] + " → " + en[r.B] + ": " + i18n.Valeur(l, n)
+			} else {
+				r.Titre = i18n.Message(l, r.Titre)
+			}
 		}
 	}
 	for i := range d.Classement {
@@ -505,6 +529,14 @@ func traduireFlux(l i18n.Langue, d *donneesFlux) {
 	}
 	for i := range d.TopPays {
 		d.TopPays[i].Nom = libFlux(l, d.TopPays[i].Nom)
+	}
+	// Carte : nom de chaque pays (bulle au survol) ; copie, la liste des
+	// contours reste commune.
+	d.Carte = append([]paysVue(nil), d.Carte...)
+	for i := range d.Carte {
+		if en, ok := nomsPaysEN[d.Carte[i].Code]; ok {
+			d.Carte[i].Nom = en
+		}
 	}
 }
 
@@ -1014,7 +1046,7 @@ func bullesFluxL(l i18n.Langue, pays []fluxbloques.Compte) []bulleFlux {
 			continue
 		}
 		out = append(out, bulleFlux{X: c[0], Y: c[1], R: 7 + 17*math.Sqrt(float64(p.N)/float64(max(plusGros, 1))),
-			Texte: i18n.Valeur(l, nombreBulle(p.N)), Titre: nomPaysOuCode(p.Nom) + deuxPointsOutils(l) + i18n.Valeur(l, nombreLisible(p.N))})
+			Texte: i18n.Valeur(l, nombreBulle(p.N)), Titre: libFlux(l, nomPaysOuCode(p.Nom)) + deuxPointsOutils(l) + i18n.Valeur(l, nombreLisible(p.N))})
 	}
 	return out
 }

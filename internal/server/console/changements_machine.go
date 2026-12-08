@@ -99,8 +99,8 @@ func (c *Console) changementsMachineL(ctx context.Context, instance string, t ti
 				Detail: i18n.Message(l, x.Detail), Source: source})
 		}
 	}
-	for _, e := range c.auditMachine(ctx, instance, debut, t, 50) {
-		v.Lignes = append(v.Lignes, ligneChangement{Le: time.Unix(e.T, 0), Titre: i18n.T(l, "Réglage"), Detail: i18n.Message(l, e.Nom), Source: i18n.T(l, "audit mirador")})
+	for _, e := range c.auditMachine(ctx, instance, debut, t, 50, l) {
+		v.Lignes = append(v.Lignes, ligneChangement{Le: time.Unix(e.T, 0), Titre: i18n.T(l, "Réglage"), Detail: e.Nom, Source: i18n.T(l, "audit mirador")})
 	}
 	sort.SliceStable(v.Lignes, func(i, j int) bool { return v.Lignes[i].Le.After(v.Lignes[j].Le) })
 	v.Total = len(v.Lignes)
@@ -118,8 +118,9 @@ func (c *Console) changementsMachineL(ctx context.Context, instance string, t ti
 }
 
 // auditMachine : changements faits dans l'interface pour cette machine
-// (hors actions automatiques), du plus ancien au plus récent.
-func (c *Console) auditMachine(ctx context.Context, instance string, debut, fin time.Time, max int) []evenementCourbe {
+// (hors actions automatiques), du plus ancien au plus récent ; phrases
+// dans la langue l.
+func (c *Console) auditMachine(ctx context.Context, instance string, debut, fin time.Time, max int, l i18n.Langue) []evenementCourbe {
 	var id int64
 	if err := c.db.QueryRowContext(ctx, `SELECT id FROM machines WHERE nom = ?`, instance).Scan(&id); err != nil {
 		return nil
@@ -136,7 +137,7 @@ func (c *Console) auditMachine(ctx context.Context, instance string, debut, fin 
 		var le int64
 		var action, objet string
 		if rows.Scan(&le, &action, &objet) == nil {
-			out = append(out, evenementCourbe{T: le, Nom: phraseAudit(action, objet)})
+			out = append(out, evenementCourbe{T: le, Nom: phraseAuditL(l, action, objet)})
 		}
 	}
 	c.lectureIncomplete(rows.Err(), "auditMachine")

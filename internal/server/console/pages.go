@@ -301,7 +301,7 @@ func (c *Console) donneesAccueil(q *req) donneesAccueil {
 	}
 	majEchec := map[string]string{}
 	if ms, err := c.machines(ctx); err == nil {
-		d.Chaleur = c.chaleurParc(ctx, ms, q.t)
+		d.Chaleur = chaleurEnLangue(q.l, c.chaleurParc(ctx, ms, q.t))
 		for _, m := range ms {
 			if m.Statut == "approuvee" && m.MajEchec != "" {
 				majEchec[m.Nom] = m.MajEchec
@@ -862,7 +862,7 @@ func (c *Console) pageMachine(q *req) {
 	d.Alertes, d.Prises = separerPrises(d.Alertes)
 	d.Alertes, d.Masquees = separerMasquees(d.Alertes)
 	d.NomsAnciens, _ = flotte.AnciensNoms(ctx, c.db, m.ID)
-	d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: m.Nom}, "/alerts?machine="+url.QueryEscape(m.Nom), q.t)
+	d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: m.Nom}, "/alerts?machine="+url.QueryEscape(m.Nom), q.t).enLangue(q.l)
 	// Sans version : équipement sans agent (Telegraf, SNMP…) : ni direct ni
 	// « En ce moment » d'agent (retour du 23/11 : fw affichait « agent trop
 	// ancien pour le direct »).
@@ -875,17 +875,17 @@ func (c *Console) pageMachine(q *req) {
 	}
 	if d.Agent = m.Type == "agent" && m.Statut == "approuvee"; d.Agent {
 		// Sans agent ni mesures node_* : pas de bloc (blocEnCeMoment rend nil).
-		d.Maintenant = blocEnCeMoment(m.Nom, d.Direct, c.enCeMoment(ctx, m, q.t))
-		d.Gourmands = c.gourmands(ctx, m, q.t)
+		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
+		d.Gourmands = c.gourmands(ctx, m, q.t).enLangue(q.l)
 		var ech []alertes.Echantillon
-		d.Surv, ech = c.surveillance(ctx, m, q.t)
-		d.Identite = c.identite(ctx, m, ech, q.t)
-		d.Services = c.servicesMachine(ctx, m, d.Surv, q.t)
-		d.Paquets = c.paquetsMachine(ctx, m, q.t)
+		d.Surv, ech = c.surveillanceL(ctx, m, q.t, q.l)
+		d.Identite = c.identiteL(ctx, m, ech, q.t, q.l)
+		d.Services = c.servicesMachineL(ctx, m, d.Surv, q.t, q.l)
+		d.Paquets = c.paquetsMachineL(ctx, m, q.t, q.l)
 		d.Taches = c.tachesMachine(q, m.Nom)
-		d.Changements = c.changementsMachine(ctx, m.Nom, q.t)
+		d.Changements = c.changementsMachineL(ctx, m.Nom, q.t, q.l)
 		_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
-		d.Sondes = c.sondesMachine(ctx, m, releveur, q.t)
+		d.Sondes = c.sondesMachineL(ctx, m, releveur, q.t, q.l)
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Paquets != nil {
 			// Ouvert d'office quand l'alerte des mises à jour de sécurité est en cours.
@@ -895,22 +895,22 @@ func (c *Console) pageMachine(q *req) {
 				}
 			}
 		}
-		d.Modeles = c.vueModelesMachine(ctx, m, q.t)
+		d.Modeles = c.vueModelesMachineL(ctx, q.l, m, q.t)
 		d.Ingestion = lireInterface(ctx, c.db).Ingestion
 	}
 	if (m.Type == "agent" || m.Type == "collecteur") && m.Statut == "approuvee" {
 		d.Maj = c.majMachine(ctx, m, q.t)
 		// « mirador sur cette machine » (SPEC § 124) : les deux morceaux.
-		d.Mirador = c.blocMiradorMachine(ctx, m, d.Maj, q.t)
+		d.Mirador = c.blocMiradorMachineL(ctx, m, d.Maj, q.t, q.l)
 	}
 	if m.Type == "collecteur" {
 		d.Collecteur = true
 		d.Equipements, _ = flotte.EquipementsDe(ctx, c.db, m.ID)
 		d.Candidats = c.candidatsEquipement(ctx, m.ID)
 		d.Ingestion = lireInterface(ctx, c.db).Ingestion
-		d.Syslog = c.syslogAvecAvancement(ctx, m, q.t)
+		d.Syslog = c.syslogAvecAvancementL(ctx, m, q.t, q.l)
 		d.SNMP = c.snmpDe(ctx, m)
-		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t)
+		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t).enLangue(q.l)
 	} else {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
 	}
@@ -936,7 +936,7 @@ func (c *Console) pageMachine(q *req) {
 		if c.opt.Direct != nil && flotte.ACapacite(m.Capacites, protocole.CapaciteDirect) {
 			d.Direct = "ok"
 		}
-		d.Maintenant = blocEnCeMoment(m.Nom, d.Direct, c.enCeMoment(ctx, m, q.t))
+		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
 	}
 	if t, _ := c.tableauOuCatalogue(nomTableau); t != nil && (m.Type == "agent" || collecteurLinux) {
 		v := url.Values{"periode": {q.r.URL.Query().Get("periode")}}
@@ -952,7 +952,7 @@ func (c *Console) pageMachine(q *req) {
 					garder[r.Titre] = !collecteurLinux || r.Titre == "Ressources" || r.Titre == "Disques" || r.Titre == "Réseau"
 				}
 			}
-			d.Rangees = c.evaluerTableau(ctx, t, vals, periode, duree, q.t, garder)
+			d.Rangees = c.evaluerTableauL(ctx, q.l, t, vals, periode, duree, q.t, garder)
 			// Courbes de la machine : avec ses alertes et événements (SPEC § 31).
 			for ri := range d.Rangees {
 				for pi := range d.Rangees[ri].Panneaux {
@@ -1458,7 +1458,7 @@ func (c *Console) pageMisesAJour(q *req) {
 	// importent) ; en cas d'échec, le champ à taper reste là.
 	if q.admin() && e6 == nil {
 		if vs, err := c.versionsGitHub(ctx, d.Depot, q.t); err != nil {
-			d.ListeGitHub = q.Tf("Liste des versions de GitHub indisponible (%s) : taper le numéro", err.Error())
+			d.ListeGitHub = q.Tf("Liste des versions de GitHub indisponible (%s) : taper le numéro", q.T(err.Error()))
 		} else {
 			for _, v := range vs {
 				p := versionProposee{Tag: v.Tag, Importee: vu[strings.TrimPrefix(v.Tag, "v")] || vu[v.Tag]}
@@ -1758,7 +1758,7 @@ func (c *Console) parcAvec(q *req, actives []resumeAlerte, complet bool) []ligne
 	}
 	pct := func(m map[string]float64, nom string) string {
 		if v, ok := m[nom]; ok {
-			return formater(v, "percent", &zero)
+			return q.V(formater(v, "percent", &zero))
 		}
 		return "—"
 	}
@@ -1911,7 +1911,11 @@ func (c *Console) donneesAller(q *req) {
 		}
 	}
 	for _, t := range c.listeTableaux() {
-		out = append(out, destination{t.Titre, "Tableau", "/dashboards/" + url.PathEscape(t.Nom)})
+		titre := t.Titre
+		if c.origineTableau(t.Nom) != OriginePerso {
+			titre = q.T(titre) // tableau livré : titre traduit ; jamais celui d'un tableau perso
+		}
+		out = append(out, destination{titre, "Tableau", "/dashboards/" + url.PathEscape(t.Nom)})
 	}
 	// Titres des pages dans la langue de l'interface (SPEC § 159) ; le genre
 	// reste tel quel (le script s'en sert pour ranger les lignes).

@@ -125,7 +125,7 @@ func (c *Console) lireFicheConteneur(ctx context.Context, lg i18n.Langue, machin
 		v := url.Values{"periode": {periode}, "instance": {machine}, "name": {nom}}
 		if vals, p, duree, err := lireFiltres(tb, v); err == nil {
 			f.Periode, f.Periodes = p, periodesProposees
-			f.Rangees = c.evaluerTableau(ctx, tb, vals, p, duree, t, nil)
+			f.Rangees = c.evaluerTableauL(ctx, lg, tb, vals, p, duree, t, nil)
 		}
 	}
 	return f

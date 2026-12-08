@@ -35,7 +35,7 @@
 <div class="grille">
 <section class="carte"><h2>{{t "Inhibitions"}}</h2>
 <p class="aide"><small class="aide">{{t "Source active : les cibles avec les mêmes étiquettes sont réduites au silence."}}</small></p>
-<table>{{range .D.Inhibitions}}<tr><td><code>{{.Source}}</code> {{t "tue"}} <code>{{.Cible}}</code> {{t "si égales :"}} {{range .Egales}}{{.}} {{end}}<br><small>{{.Commentaire}}</small></td>
+<table>{{range .D.Inhibitions}}<tr><td><code>{{.Source}}</code> {{t "tue"}} <code>{{.Cible}}</code> {{t "si égales :"}} {{range .Egales}}{{.}} {{end}}<br><small>{{message .Commentaire}}</small></td>
 <td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="inhibitions"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">{{t "Supprimer"}}</button></form>{{end}}</td></tr>{{end}}</table>
 {{if .Admin}}<details><summary>{{t "Nouvelle inhibition"}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="inhibition">
 <label>{{t "Source"}} <input name="source" required maxlength="1024" placeholder='{alertname="AgentMuet"}'></label>
@@ -48,7 +48,7 @@
 <form method="post" action="/settings/notifications" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="regles_panne">
 <label class="pleine" title="{{t "Une de ces alertes sur le parent veut dire « en panne »"}}">{{t "Règles qui veulent dire « machine en panne »"}} <textarea name="regles_panne" rows="2" maxlength="1000" spellcheck="false" {{if not .Admin}}readonly{{end}}>{{range $i, $e := .D.ReglesPanne}}{{if $i}}, {{end}}{{$e}}{{end}}</textarea></label>
 {{if .Admin}}{{template "code2fa"}}<button class="secondaire">{{t "Enregistrer"}}</button>{{end}}</form>
-<table>{{range .D.Dependances}}<tr><td><code>{{.Enfant}}</code> {{t "dépend de"}} <code>{{.Parent}}</code><br><small>{{.Commentaire}}</small></td>
+<table>{{range .D.Dependances}}<tr><td><code>{{.Enfant}}</code> {{t "dépend de"}} <code>{{.Parent}}</code><br><small>{{message .Commentaire}}</small></td>
 <td>{{if $.Admin}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="supprimer"><input type="hidden" name="table" value="dependances"><input type="hidden" name="id" value="{{.ID}}"><button class="secondaire">{{t "Supprimer"}}</button></form>{{end}}</td></tr>{{end}}</table>
 {{if .Admin}}<details><summary>{{t "Nouvelle dépendance"}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="dependance">
 <label>{{t "Enfant"}} <input name="enfant" required maxlength="1024" list="machines" placeholder="{{t "machine:vm1, groupe:vms-pve1 ou sélecteur"}}"></label>

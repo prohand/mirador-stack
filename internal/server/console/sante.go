@@ -63,6 +63,9 @@ type carteSante struct {
 	// Agents (SPEC § 124) : les deux morceaux expliqués, puis machine par machine.
 	Duo        bool
 	ParMachine []ligneParMachine
+	// parMachineL : les mêmes lignes écrites dans une autre langue
+	// (SPEC § 159), refaites par traduireSante.
+	parMachineL func(l i18n.Langue) []ligneParMachine
 }
 
 // caseSante : une des quatre cases du haut.
@@ -738,6 +741,7 @@ func (c *Console) cartesAgentsSante(ctx context.Context, machines []flotte.InfoM
 	}
 	k.Duo = true
 	k.ParMachine = lignesParMachine(avecAgent, rs, cible, t)
+	k.parMachineL = func(l i18n.Langue) []ligneParMachine { return lignesParMachineL(avecAgent, rs, cible, t, l) }
 	cartes := []carteSante{k}
 
 	e := carteSante{Titre: "Envois directs des équipements", Icone: "bouclier", Sous: "sans agent : Telegraf ou autre, avec un token propre"}
@@ -961,6 +965,26 @@ func texteSante(l i18n.Langue, s string) string {
 	if l != i18n.EN || s == "" {
 		return s
 	}
+	if v := i18n.T(l, s); v != s {
+		return accorderTexteL(l, v) // traduction exacte
+	}
+	// Plusieurs morceaux, tous connus (traduits, ou un seul mot : nom,
+	// adresse, version) : chacun à part. Sinon un modèle pris sur le texte
+	// entier avalerait la suite dans sa dernière valeur (« dernière réussie
+	// il y a 3 min · chaque jour » → « … 3 min · chaque jour ago »).
+	if p := strings.Split(s, " · "); len(p) > 1 {
+		connus := true
+		for _, m := range p {
+			connus = connus && (!strings.Contains(m, " ") || i18n.Message(l, m) != m ||
+				strings.HasPrefix(m, "il y a ") || strings.HasPrefix(m, "dans "))
+		}
+		if connus {
+			for i := range p {
+				p[i] = texteSante(l, p[i])
+			}
+			return strings.Join(p, " · ")
+		}
+	}
 	if v := i18n.Message(l, s); v != s {
 		return accorderTexteL(l, v)
 	}
@@ -1003,6 +1027,10 @@ func traduireSante(l i18n.Langue, d *donneesSante) {
 				ch := &x.Chiffres[n]
 				ch.Valeur, ch.Legende = i18n.Valeur(l, i18n.T(l, ch.Valeur)), i18n.T(l, ch.Legende)
 			}
+		}
+		if k.parMachineL != nil {
+			k.ParMachine = k.parMachineL(l)
+			continue
 		}
 		for j := range k.ParMachine {
 			m := &k.ParMachine[j]

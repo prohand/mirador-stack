@@ -787,7 +787,7 @@ func (c *Console) postPanneau(q *req) {
 		c.aideRequetes(q, &d)
 		d.remplir(p)
 		if err != nil {
-			d.Erreur = err.Error()
+			d.Erreur = texteRetour(q, err.Error()) // plusieurs erreurs : chacune traduite
 		} else {
 			d.Apercu = c.apercuPanneau(q, t, &p)
 		}

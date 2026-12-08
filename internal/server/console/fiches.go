@@ -69,12 +69,14 @@ func (c *Console) ficheElement(q *req, cle string) {
 		return
 	}
 	d := donneesFiche{E: *e, Etiquettes: texteEtiquettesElement(e.Etiquettes), Retour: q.r.URL.Path}
+	d.E.Liens = liensEnLangue(q.l, d.E.Liens)
 	if nom, ok := strings.CutPrefix(cle, "s:"); ok {
 		if ss, err := flotte.LireSondes(ctx, c.db); err == nil {
 			for i := range ss {
 				if ss[i].Nom == nom {
 					d.Sonde = &ss[i]
 					d.Verifiable, d.PasVerifiable = essaiPossible(ss[i], c.collecteursParNom(ctx))
+					d.PasVerifiable = q.T(d.PasVerifiable)
 					d.EnEssai = enEssai(q)
 				}
 			}
@@ -107,7 +109,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 			return
 		}
 		if cs, _, err := c.lecteur.Plage(ctx, expr, debut, q.t, 5*time.Minute); err == nil && len(cs) > 0 {
-			d.Courbe = svgCourbeEchelle(cs[0].T, cs[0].V, debut, q.t, seuil, !math.IsNaN(seuil), "", 900, 140, true)
+			d.Courbe = svgCourbeEchelleL(q.l, cs[0].T, cs[0].V, debut, q.t, seuil, !math.IsNaN(seuil), "", 900, 140, true)
 		}
 	}
 	// Alertes en cours qui le concernent.
@@ -207,7 +209,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 				}
 				etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, []servicesmetier.Service{s}, q.t)
 				if len(etats) == 1 {
-					d.App = &ficheApp{EtatService: etats[0], infoApp: c.infosApps(ctx, etats, q.t)[s.Nom]}
+					d.App = &ficheApp{EtatService: etats[0], infoApp: c.infosAppsL(ctx, q.l, etats, q.t)[s.Nom]}
 					if q.admin() {
 						d.Raccourcis = append(d.Raccourcis, raccourciFiche{q.T("Modifier"), "/applications?modifier=" + url.QueryEscape(s.Nom) + "#editeur"})
 					}
@@ -218,12 +220,12 @@ func (c *Console) ficheElement(q *req, cle string) {
 	// Dernières alertes de l'élément (§ 72).
 	switch {
 	case strings.HasPrefix(cle, "s:"):
-		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Sonde: e.Nom}, "/alerts?sonde="+url.QueryEscape(e.Nom), q.t)
+		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Sonde: e.Nom}, "/alerts?sonde="+url.QueryEscape(e.Nom), q.t).enLangue(q.l)
 	case strings.HasPrefix(cle, "v:"):
-		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Application: e.Nom}, "/alerts?application="+url.QueryEscape(e.Nom), q.t)
+		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Application: e.Nom}, "/alerts?application="+url.QueryEscape(e.Nom), q.t).enLangue(q.l)
 	case strings.HasPrefix(cle, "c:"):
 		d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: e.Groupe, Conteneur: e.Nom},
-			"/alerts?"+url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode(), q.t)
+			"/alerts?"+url.Values{"machine": {e.Groupe}, "conteneur": {e.Nom}}.Encode(), q.t).enLangue(q.l)
 	}
 	// Derniers événements (7 jours) qui le citent.
 	// Filtre « Cite » appliqué dans les requêtes (relecture du 21/11 : on
@@ -238,6 +240,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 		chgt.Machine, chgt.Types = e.Groupe, map[string]bool{evChangement: true}
 		d.Evenements = fusionnerEvenements(d.Evenements, c.journalEvenements(ctx, chgt), 15)
 	}
+	d.Evenements = traduireEvenements(q.l, d.Evenements)
 	// Lien du menu en surbrillance : la liste de cette sorte d'élément.
 	menu := "elements"
 	switch {

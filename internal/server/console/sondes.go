@@ -257,7 +257,7 @@ func (c *Console) pageSondes(q *req) {
 			// Échelle : de 0 au seuil « lente » au moins (pointillé) ; un
 			// petit écart de quelques ms ne fait pas une montagne.
 			_, lente := s.Durees()
-			l.Courbe = svgCourbeEchelle(cb.T, cb.V, q.t.Add(-time.Hour), q.t, lente.Seconds(), true, g, 120, 28, true)
+			l.Courbe = svgCourbeEchelleL(q.l, cb.T, cb.V, q.t.Add(-time.Hour), q.t, lente.Seconds(), true, g, 120, 28, true)
 		}
 		d.Lignes = append(d.Lignes, l)
 	}

@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"mirador-stack/internal/i18n"
 	"net/http"
 	"net/url"
 	"slices"
@@ -132,24 +133,23 @@ func (c *Console) pageExplorer(q *req) {
 		d.Metriques = append(d.Metriques, m.Nom)
 	}
 	if r.Expr != "" {
-		c.remplirExplorer(ctx, &d, q.t)
-		// Erreur et explication : écrites en français, traduites à l'affichage.
-		d.Erreur, d.Explication = q.T(d.Erreur), q.T(d.Explication)
+		c.remplirExplorer(ctx, &d, q.t, q.l)
 	}
 	c.rendre(q, "explorer", "Explorer", "explorer", d)
 }
 
-// remplirExplorer : vérification (erreur en français), explication, unité
-// devinée, valeurs du moment (les plus hautes d'abord) et courbe.
-func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t time.Time) {
+// remplirExplorer : vérification (erreur), explication, unité devinée,
+// valeurs du moment (les plus hautes d'abord) et courbe. Textes dans la
+// langue l (SPEC § 159).
+func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t time.Time, l i18n.Langue) {
 	r := &d.R
 	finale := substituer(r.Expr, map[string]string{}, pasPour(r.Duree), r.Duree)
 	arbre, err := alertes.AnalyserExpr(finale)
 	if err != nil {
-		d.Erreur = erreurLisible(err)
+		d.Erreur = erreurLisibleL(l, err)
 		return
 	}
-	d.Explication = expliquer(arbre)
+	d.Explication = expliquerL(l, arbre)
 	if r.Unite == "" {
 		if u := proposerUnite(arbre); u != "" {
 			r.Unite, d.UniteAuto = u, true
@@ -157,7 +157,7 @@ func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t tim
 	}
 	ech, err := c.instant(ctx, finale, t)
 	if err != nil {
-		d.Erreur = erreurLisible(err)
+		d.Erreur = erreurLisibleL(l, err)
 		return
 	}
 	sort.SliceStable(ech, func(i, j int) bool { return ech[i].Valeur > ech[j].Valeur })
@@ -166,7 +166,7 @@ func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t tim
 		if len(d.Valeurs) >= explorerValeursMax {
 			break
 		}
-		d.Valeurs = append(d.Valeurs, valeurExplorer{Serie: nomSerie(e.Etiquettes), Valeur: formater(e.Valeur, r.Unite, nil)})
+		d.Valeurs = append(d.Valeurs, valeurExplorer{Serie: nomSerie(e.Etiquettes), Valeur: i18n.Valeur(l, formater(e.Valeur, r.Unite, nil))})
 	}
 	d.Courbe = "/explorer/data?" + r.valeurs(r.Periode).Encode()
 }

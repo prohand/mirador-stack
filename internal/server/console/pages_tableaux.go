@@ -655,7 +655,7 @@ func (c *Console) donneesCourbe(q *req) {
 		if fin.After(q.t) {
 			fin = q.t
 		}
-		donnees.Annotations = c.annotationsMachine(q.r.Context(), vals["instance"], time.Unix(donnees.X[0], 0), fin)
+		donnees.Annotations = c.annotationsMachineL(q.r.Context(), vals["instance"], time.Unix(donnees.X[0], 0), fin, q.l)
 	}
 	ecrireCourbe(q, donnees)
 }

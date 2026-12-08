@@ -127,5 +127,6 @@
   "sous-réseau attendu (ex. 192.168.10.0/24)": "subnet expected (e.g. 192.168.10.0/24)",
   "sous-réseau inconnu": "unknown subnet",
   "« presque plein » entre 50 et 100 %": "\"almost full\" between 50 and 100 %",
-  "À regarder": "Needs attention"
+  "À regarder": "Needs attention",
+  "Note pour %s": "Note for %s"
 }

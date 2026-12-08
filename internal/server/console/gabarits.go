@@ -225,6 +225,13 @@ func fonctionsFR() template.FuncMap {
 		"depuisS": func(s int64) string { return depuis(s * 1000) },
 		// sansIlYA : « il y a 5 min » → « 5 min » (colonne dont le titre le dit déjà).
 		"sansIlYA": func(s string) string { return strings.TrimPrefix(s, "il y a ") },
+		// valeur : valeur déjà mise en forme par le code (« 3 j », « 1,2 Go »),
+		// écrite à l'anglaise si la page est en anglais (SPEC § 159).
+		"valeur": func(s string) string { return s },
+		// message : texte venu du code qui peut mêler des données (résumé
+		// d'une alerte) : traduit s'il est au catalogue (modèles compris),
+		// échappé comme un texte ordinaire (français inchangé).
+		"message":  func(s string) string { return s },
 		"depuisMs": depuis,
 		// joindre : « a, b, c » (liste de noms).
 		"joindre":   func(l []string) string { return strings.Join(l, ", ") },

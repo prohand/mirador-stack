@@ -823,7 +823,7 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 	}
 	d := donneesAgents{Portee: portee, Modeles: logs.ModelesDisponibles()}
 	d.nomsMachines = c.nomsMachinesParID(ctx)
-	d.PorteeTitre = titrePortee(q.l, porteeLisible(portee, d.nomsMachines))
+	d.PorteeTitre = porteeLisibleL(q.l, portee, d.nomsMachines)
 	vals := c.lirePortee(ctx, portee)
 	for _, ch := range champsAgent {
 		if v, ok := vals[ch.Nom]; ok {
@@ -849,7 +849,7 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 		for rows.Next() {
 			var p string
 			if rows.Scan(&p) == nil {
-				d.Portees = append(d.Portees, porteeAgent{Valeur: p, Titre: titrePortee(q.l, porteeLisible(p, d.nomsMachines))})
+				d.Portees = append(d.Portees, porteeAgent{Valeur: p, Titre: porteeLisibleL(q.l, p, d.nomsMachines)})
 			}
 		}
 		c.lectureIncomplete(rows.Err(), "donneesAgents")
@@ -866,20 +866,6 @@ func (c *Console) donneesAgents(q *req, portee string) donneesAgents {
 		d.Groupes = append(d.Groupes, ga)
 	}
 	return d
-}
-
-// titrePortee : titre d'une portée (porteeLisible) dans la langue l :
-// « Par défaut », « Groupe lan », « Machine n° 3 » ; le nom reste tel quel.
-func titrePortee(l i18n.Langue, titre string) string {
-	if titre == "Par défaut" {
-		return i18n.T(l, titre)
-	}
-	for _, debut := range []string{"Groupe", "Machine n°"} {
-		if nom, ok := strings.CutPrefix(titre, debut+" "); ok {
-			return i18n.T(l, debut) + " " + nom
-		}
-	}
-	return titre
 }
 
 func (c *Console) pageAgents(q *req) {

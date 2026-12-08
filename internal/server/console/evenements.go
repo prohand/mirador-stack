@@ -74,25 +74,38 @@ type texteEv struct {
 	modele string
 	n      int
 	v      [4]string
-	sorte  [4]byte // 0 : donnée telle quelle ; 'm' : texte de mirador (traduit) ; 'v' : valeur mise en forme
+	sorte  [4]byte // 0 : donnée telle quelle ; 'm' : texte de mirador (traduit) ; 'v' : valeur mise en forme ; 'a' : phrase d'audit
+	// audit : code d'action et objet d'une phrase d'audit (sorte 'a'),
+	// réécrite par phraseAuditL dans l'autre langue.
+	audit [2]string
 }
 
 // valEv : une valeur d'un modèle et sa sorte.
 type valEv struct {
 	s     string
 	sorte byte
+	audit [2]string
 }
 
 // donnee, texteMirador, valeurFr : les trois sortes de valeurs.
-func donnee(s string) valEv       { return valEv{s, 0} }
-func texteMirador(s string) valEv { return valEv{s, 'm'} }
-func valeurFr(s string) valEv     { return valEv{s, 'v'} }
+func donnee(s string) valEv       { return valEv{s: s} }
+func texteMirador(s string) valEv { return valEv{s: s, sorte: 'm'} }
+func valeurFr(s string) valEv     { return valEv{s: s, sorte: 'v'} }
+
+// phraseAuditEv : phrase d'audit (texte français déjà écrit, code
+// d'action et objet pour la réécrire dans une autre langue).
+func phraseAuditEv(fr, action, objet string) valEv {
+	return valEv{s: fr, sorte: 'a', audit: [2]string{action, objet}}
+}
 
 // nouveauTexteEv : modèle et valeurs (4 au plus).
 func nouveauTexteEv(modele string, vals ...valEv) texteEv {
 	t := texteEv{modele: modele, n: len(vals)}
 	for i, x := range vals {
 		t.v[i], t.sorte[i] = x.s, x.sorte
+		if x.sorte == 'a' {
+			t.audit = x.audit
+		}
 	}
 	return t
 }
@@ -106,6 +119,8 @@ func (t texteEv) texte(l i18n.Langue) string {
 			args[i] = i18n.Message(l, t.v[i])
 		case l == i18n.EN && t.sorte[i] == 'v':
 			args[i] = i18n.Valeur(l, t.v[i])
+		case l == i18n.EN && t.sorte[i] == 'a':
+			args[i] = phraseAuditL(l, t.audit[0], t.audit[1])
 		default:
 			args[i] = t.v[i]
 		}
@@ -347,9 +362,10 @@ func (c *Console) journalEvenements(ctx context.Context, f filtreEvenements) []e
 				continue
 			}
 			machine := noms[strings.SplitN(objet, " ", 2)[0]]
-			texte := nouveauTexteEv("%s", texteMirador(remplacerPortees(phraseAudit(action, objet), noms)))
+			phrase := phraseAuditEv(remplacerPortees(phraseAudit(action, objet), noms), action, remplacerPortees(objet, noms))
+			texte := nouveauTexteEv("%s", phrase)
 			if qui != "" {
-				texte = nouveauTexteEv("%s (%s)", texteMirador(remplacerPortees(phraseAudit(action, objet), noms)), donnee(strings.TrimPrefix(qui, "web:")))
+				texte = nouveauTexteEv("%s (%s)", phrase, donnee(strings.TrimPrefix(qui, "web:")))
 			}
 			ajouter(evenement{Le: time.Unix(le, 0), Type: evReglage, Objet: objet, Lien: "/audit", Machine: machine,
 				Auto: qui == "mirador" || qui == "auto"}.avecTexte(texte))
