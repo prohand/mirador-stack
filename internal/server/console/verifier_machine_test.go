@@ -107,7 +107,7 @@ func TestPaquetsSansListe(t *testing.T) {
 		t.Error("motif de l'échec absent")
 	}
 	_, vieux, _ := b.get(cl, "/machines/vieux")
-	if p := blocDetails(vieux, `id="paquets"`); !strings.Contains(p, "n'envoie que le nombre de paquets (39)") {
+	if p := blocDetails(vieux, `id="paquets"`); !strings.Contains(p, "n&#39;envoie que le nombre de paquets (39)") {
 		t.Error("agent ancien : message absent")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/modeles"
 )
@@ -45,6 +46,12 @@ type blocMaintenant struct {
 
 // blocEnCeMoment range les jauges dans le bloc (nil : rien à montrer).
 func blocEnCeMoment(nom, direct string, js []jaugeMachine) *blocMaintenant {
+	return blocEnCeMomentL(nom, direct, js, i18n.FR)
+}
+
+// blocEnCeMomentL : comme blocEnCeMoment, cases vides titrées dans la
+// langue l (SPEC § 159).
+func blocEnCeMomentL(nom, direct string, js []jaugeMachine, l i18n.Langue) *blocMaintenant {
 	if len(js) == 0 && direct == "" {
 		return nil // rien à montrer (un agent trop ancien garde son message)
 	}
@@ -56,10 +63,10 @@ func blocEnCeMoment(nom, direct string, js []jaugeMachine) *blocMaintenant {
 	// Les quatre cases sont toujours là quand le direct est possible (il les
 	// remplit) ; sinon, seulement celles qui ont une valeur.
 	vides := map[string]jaugeMachine{
-		"cpu":    {Titre: "Processeur", Lien: "cpu", Valeur: "—", Pct: -1, Classe: "ok"},
-		"mem":    {Titre: "Mémoire", Lien: "memoire", Valeur: "—", Pct: -1, Classe: "ok"},
-		"net":    {Titre: "Réseau", Lien: "reseau", Valeur: "—", Pct: -1, Classe: "ok"},
-		"disque": {Titre: "Disques (lecture / écriture)", Lien: "disques", Valeur: "—", Pct: -1, Classe: "ok"},
+		"cpu":    {Titre: i18n.T(l, "Processeur"), Lien: "cpu", Valeur: "—", Pct: -1, Classe: "ok"},
+		"mem":    {Titre: i18n.T(l, "Mémoire"), Lien: "memoire", Valeur: "—", Pct: -1, Classe: "ok"},
+		"net":    {Titre: i18n.T(l, "Réseau"), Lien: "reseau", Valeur: "—", Pct: -1, Classe: "ok"},
+		"disque": {Titre: i18n.T(l, "Disques (lecture / écriture)"), Lien: "disques", Valeur: "—", Pct: -1, Classe: "ok"},
 	}
 	for _, k := range []string{"cpu", "mem", "net", "disque"} {
 		j, ok := par[k]
@@ -95,6 +102,14 @@ func debitLisible(v float64) string {
 		return fmt.Sprintf("%.0f o/s", v)
 	}
 	return virgule(tailleLisible(int64(v))) + "/s"
+}
+
+// debitLisibleL : debitLisible dans la langue l (« 35 MB/s »).
+func debitLisibleL(l i18n.Langue, v float64) string {
+	if v < 1024 {
+		return i18n.Tf(l, "%.0f o/s", v)
+	}
+	return i18n.Valeur(l, debitLisible(v))
 }
 
 // fsIgnoresMaintenant : systèmes de fichiers sans intérêt (comme les tableaux).
@@ -143,9 +158,16 @@ func pctBarre(v float64) int {
 
 // enCeMoment : jauges de la machine (vide si l'agent n'envoie rien).
 func (c *Console) enCeMoment(ctx context.Context, m flotte.InfoMachine, t time.Time) []jaugeMachine {
+	return c.enCeMomentL(ctx, m, t, i18n.FR)
+}
+
+// enCeMomentL : jauges écrites dans la langue l (SPEC § 159).
+func (c *Console) enCeMomentL(ctx context.Context, m flotte.InfoMachine, t time.Time, l i18n.Langue) []jaugeMachine {
 	if c.lecteur == nil || !reValeurVariable.MatchString(m.Nom) {
 		return nil
 	}
+	// taille : « 1,2 Go » écrit dans la langue.
+	taille := func(v float64) string { return i18n.Valeur(l, virgule(tailleLisible(int64(v)))) }
 	i := `instance="` + m.Nom + `"`
 	une := func(expr string) (float64, bool) {
 		ech, err := c.instant(ctx, expr, t)
@@ -157,18 +179,18 @@ func (c *Console) enCeMoment(ctx context.Context, m flotte.InfoMachine, t time.T
 	s := c.seuilsLinux(ctx, m)
 	var out []jaugeMachine
 	if v, ok := une(`100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{` + i + `, mode="idle"}[5m])))`); ok {
-		j := jaugeMachine{Cle: "cpu", Titre: "Processeur", Lien: "cpu", Valeur: fmt.Sprintf("%.0f %%", v), Pct: pctBarre(v), Classe: classeSeuil(v, s["cpu_pct"]),
-			Seuil: s["cpu_pct"], SeuilTexte: fmt.Sprintf("seuil %.0f %%", s["cpu_pct"])}
+		j := jaugeMachine{Cle: "cpu", Titre: i18n.T(l, "Processeur"), Lien: "cpu", Valeur: fmt.Sprintf("%.0f %%", v), Pct: pctBarre(v), Classe: classeSeuil(v, s["cpu_pct"]),
+			Seuil: s["cpu_pct"], SeuilTexte: i18n.Tf(l, "seuil %.0f %%", s["cpu_pct"])}
 		if n, ok := une(`count by (instance) (node_cpu_seconds_total{` + i + `, mode="idle"})`); ok {
-			j.Detail = fmt.Sprintf("%.0f cœurs", n)
+			j.Detail = i18n.Tf(l, "%.0f cœurs", n)
 		}
 		out = append(out, j)
 	}
 	if v, ok := une(`100 * (1 - node_memory_MemAvailable_bytes{` + i + `} / node_memory_MemTotal_bytes{` + i + `})`); ok {
-		j := jaugeMachine{Cle: "mem", Titre: "Mémoire", Lien: "memoire", Valeur: fmt.Sprintf("%.0f %%", v), Pct: pctBarre(v), Classe: classeSeuil(v, 100-s["memoire_libre_pct"]),
-			Seuil: 100 - s["memoire_libre_pct"], SeuilTexte: fmt.Sprintf("seuil %.0f %% (%.0f %% libre)", 100-s["memoire_libre_pct"], s["memoire_libre_pct"])}
+		j := jaugeMachine{Cle: "mem", Titre: i18n.T(l, "Mémoire"), Lien: "memoire", Valeur: fmt.Sprintf("%.0f %%", v), Pct: pctBarre(v), Classe: classeSeuil(v, 100-s["memoire_libre_pct"]),
+			Seuil: 100 - s["memoire_libre_pct"], SeuilTexte: i18n.Tf(l, "seuil %.0f %% (%.0f %% libre)", 100-s["memoire_libre_pct"], s["memoire_libre_pct"])}
 		if tot, ok := une(`node_memory_MemTotal_bytes{` + i + `}`); ok && tot > 0 {
-			j.Detail = virgule(tailleLisible(int64(tot*v/100))) + " / " + virgule(tailleLisible(int64(tot)))
+			j.Detail = taille(tot*v/100) + " / " + taille(tot)
 		}
 		out = append(out, j)
 	}
@@ -177,11 +199,12 @@ func (c *Console) enCeMoment(ctx context.Context, m flotte.InfoMachine, t time.T
 	// que le direct : cartes physiques, disques entiers.
 	if rx, ok := une(`sum by (instance) (rate(node_network_receive_bytes_total{` + i + `, ` + interfacesPhysiques + `}[5m]))`); ok {
 		tx, _ := une(`sum by (instance) (rate(node_network_transmit_bytes_total{` + i + `, ` + interfacesPhysiques + `}[5m]))`)
-		out = append(out, jaugeMachine{Cle: "net", Titre: "Réseau", Lien: "reseau", Valeur: "↓ " + debitLisible(rx), Detail: "↑ " + debitLisible(tx), Pct: -1, Classe: "ok"})
+		out = append(out, jaugeMachine{Cle: "net", Titre: i18n.T(l, "Réseau"), Lien: "reseau", Valeur: "↓ " + debitLisibleL(l, rx), Detail: "↑ " + debitLisibleL(l, tx), Pct: -1, Classe: "ok"})
 	}
 	if lu, ok := une(`sum by (instance) (rate(node_disk_read_bytes_total{` + i + `, ` + disquesEntiers + `}[5m]))`); ok {
 		ec, _ := une(`sum by (instance) (rate(node_disk_written_bytes_total{` + i + `, ` + disquesEntiers + `}[5m]))`)
-		out = append(out, jaugeMachine{Cle: "disque", Titre: "Disques (lecture / écriture)", Lien: "disques", Valeur: "lu " + debitLisible(lu), Detail: "écrit " + debitLisible(ec), Pct: -1, Classe: "ok"})
+		out = append(out, jaugeMachine{Cle: "disque", Titre: i18n.T(l, "Disques (lecture / écriture)"), Lien: "disques", Valeur: i18n.Tf(l, "lu %s", debitLisibleL(l, lu)),
+			Detail: i18n.Tf(l, "écrit %s", debitLisibleL(l, ec)), Pct: -1, Classe: "ok"})
 	}
 	// Disque le plus plein : point de montage et place libre.
 	if ech, err := c.instant(ctx, `100 * (1 - node_filesystem_avail_bytes{`+i+`, `+fsIgnoresMaintenant+`} / node_filesystem_size_bytes{`+i+`, `+fsIgnoresMaintenant+`})`, t); err == nil && len(ech) > 0 {
@@ -194,34 +217,34 @@ func (c *Console) enCeMoment(ctx context.Context, m flotte.InfoMachine, t time.T
 		if max >= 0 {
 			detail := mp
 			if libre, ok := une(`node_filesystem_avail_bytes{` + i + `, mountpoint="` + echapperPromQL(mp) + `", ` + fsIgnoresMaintenant + `}`); ok {
-				detail += " · " + virgule(tailleLisible(int64(libre))) + " libres"
+				detail += " · " + i18n.Tf(l, "%s libres", taille(libre))
 			}
-			out = append(out, jaugeMachine{Cle: "plein", Titre: "Disque le plus plein", Lien: "disques", Valeur: fmt.Sprintf("%.0f %%", max), Pct: pctBarre(max),
+			out = append(out, jaugeMachine{Cle: "plein", Titre: i18n.T(l, "Disque le plus plein"), Lien: "disques", Valeur: fmt.Sprintf("%.0f %%", max), Pct: pctBarre(max),
 				Classe: classeSeuil(max, 100-s["disque_libre_pct"]), Detail: detail})
 		}
 	}
 	if total, ok := une(`node_memory_SwapTotal_bytes{` + i + `}`); ok {
 		if total <= 0 {
-			out = append(out, jaugeMachine{Cle: "swap", Titre: "Swap", Valeur: "—", Pct: -1, Classe: "ok", Detail: "pas de swap"})
+			out = append(out, jaugeMachine{Cle: "swap", Titre: i18n.T(l, "Swap"), Valeur: "—", Pct: -1, Classe: "ok", Detail: i18n.T(l, "pas de swap")})
 		} else if libre, ok := une(`node_memory_SwapFree_bytes{` + i + `}`); ok {
 			v := 100 * (1 - libre/total)
-			detail := "pas utilisé"
+			detail := i18n.T(l, "pas utilisé")
 			if v >= 1 {
-				detail = virgule(tailleLisible(int64(total-libre))) + " sur " + virgule(tailleLisible(int64(total)))
+				detail = taille(total-libre) + i18n.T(l, " sur ") + taille(total)
 			}
-			out = append(out, jaugeMachine{Cle: "swap", Titre: "Swap", Lien: "memoire", Valeur: fmt.Sprintf("%.0f %%", v), Pct: pctBarre(v), Classe: classeSeuil(v, 50), Detail: detail})
+			out = append(out, jaugeMachine{Cle: "swap", Titre: i18n.T(l, "Swap"), Lien: "memoire", Valeur: fmt.Sprintf("%.0f %%", v), Pct: pctBarre(v), Classe: classeSeuil(v, 50), Detail: detail})
 		}
 	}
 	if v, ok := une(`max by (instance) (node_load5{` + i + `}) / count by (instance) (node_cpu_seconds_total{` + i + `, mode="idle"})`); ok {
-		out = append(out, jaugeMachine{Cle: "charge", Titre: "Charge par cœur", Lien: "cpu", Valeur: virgule(fmt.Sprintf("%.2f", v)), Pct: pctBarre(100 * v / math.Max(s["charge_par_coeur"], 0.01)),
-			Classe: classeSeuil(v, s["charge_par_coeur"]), Detail: virgule(fmt.Sprintf("seuil %.1f", s["charge_par_coeur"]))})
+		out = append(out, jaugeMachine{Cle: "charge", Titre: i18n.T(l, "Charge par cœur"), Lien: "cpu", Valeur: i18n.Valeur(l, virgule(fmt.Sprintf("%.2f", v))), Pct: pctBarre(100 * v / math.Max(s["charge_par_coeur"], 0.01)),
+			Classe: classeSeuil(v, s["charge_par_coeur"]), Detail: i18n.Valeur(l, virgule(i18n.Tf(l, "seuil %.1f", s["charge_par_coeur"])))})
 	}
 	if v, ok := une(`node_time_seconds{` + i + `} - node_boot_time_seconds{` + i + `}`); ok {
 		detail := ""
 		if m.Version != "" {
-			detail = "agent " + m.Version
+			detail = i18n.Tf(l, "agent %s", m.Version)
 		}
-		out = append(out, jaugeMachine{Cle: "demarree", Titre: "Démarrée depuis", Valeur: dureeLisible(time.Duration(v) * time.Second), Pct: -1, Classe: "ok", Detail: detail})
+		out = append(out, jaugeMachine{Cle: "demarree", Titre: i18n.T(l, "Démarrée depuis"), Valeur: i18n.Valeur(l, dureeLisible(time.Duration(v)*time.Second)), Pct: -1, Classe: "ok", Detail: detail})
 	}
 	return out
 }

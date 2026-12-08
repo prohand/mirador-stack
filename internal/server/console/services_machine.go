@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -66,6 +67,12 @@ type vueServices struct {
 }
 
 func (c *Console) servicesMachine(ctx context.Context, m flotte.InfoMachine, surv vueSurveillance, t time.Time) *vueServices {
+	return c.servicesMachineL(ctx, m, surv, t, i18n.FR)
+}
+
+// servicesMachineL : le bloc, états et résultat dans la langue lg (SPEC
+// § 159). Classe et Groupes restent des codes (couleurs, filtres).
+func (c *Console) servicesMachineL(ctx context.Context, m flotte.InfoMachine, surv vueSurveillance, t time.Time, lg i18n.Langue) *vueServices {
 	if c.lecteur == nil || !reValeurVariable.MatchString(m.Nom) {
 		return nil
 	}
@@ -106,18 +113,18 @@ func (c *Console) servicesMachine(ctx context.Context, m flotte.InfoMachine, sur
 		var groupes []string
 		switch {
 		case echec == 1:
-			l.Etat, l.Classe = "En échec", "erreur"
+			l.Etat, l.Classe = i18n.T(lg, "En échec"), "erreur"
 			v.NbEchec++
 			groupes = append(groupes, "echec")
 		case auBoot && tourne == 1:
-			l.Etat, l.Classe = "Actif", "ok"
+			l.Etat, l.Classe = i18n.T(lg, "Actif"), "ok"
 			v.NbActifs++
 		case auBoot:
-			l.Etat, l.Classe = "Arrêté", "attention"
+			l.Etat, l.Classe = i18n.T(lg, "Arrêté"), "attention"
 			v.NbArretes++
 			groupes = append(groupes, "echec") // à regarder aussi
 		default:
-			l.Etat = "À la demande"
+			l.Etat = i18n.T(lg, "À la demande")
 			v.NbDemande++
 		}
 		if l.AuDemarrage {
@@ -134,7 +141,7 @@ func (c *Console) servicesMachine(ctx context.Context, m flotte.InfoMachine, sur
 		v.Lignes = append(v.Lignes, l)
 	}
 	v.NbARegarder = v.NbEchec + v.NbArretes
-	v.Verif = c.verifMachine(m, t)
+	v.Verif = c.verifMachineL(m, t, lg)
 	var enEchec []string
 	for _, l := range v.Lignes {
 		if l.Classe == "erreur" {
@@ -142,7 +149,7 @@ func (c *Console) servicesMachine(ctx context.Context, m flotte.InfoMachine, sur
 		}
 	}
 	sort.Strings(enEchec)
-	v.Resultat = resultatServices(v.Verif, enEchec)
+	v.Resultat = resultatServicesL(lg, v.Verif, enEchec)
 	// Problèmes en premier, puis services du boot, puis par nom.
 	rang := func(l ligneService) int {
 		switch l.Classe {
