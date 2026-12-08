@@ -133,10 +133,6 @@ func TestActionsProtegees(t *testing.T) {
 	if silences() != 0 {
 		t.Error("silence de 48 h posé sans code")
 	}
-	b.post(c, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"vmalert"}, "url": {"http://127.0.0.1:9"}})
-	if v, _ := alertes.LireReglagesVmalert(ctx, b.db); v.URL != "" {
-		t.Errorf("adresse vmalert changée sans code : %q", v.URL)
-	}
 	// Export avec les secrets : plus par un simple lien, ni sans code.
 	if code, corps, _ := b.get(c, "/settings/export.yaml?secrets=chiffres"); code != http.StatusSeeOther || strings.Contains(corps, "version:") {
 		t.Errorf("export avec secrets par un lien : %d", code)

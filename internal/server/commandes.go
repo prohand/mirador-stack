@@ -112,7 +112,6 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 	limite := fs.Int("limite", 50, "lignes de logs, alertes")
 	essai := fs.Bool("essai", false, "rapport seul, rien n'est enregistré")
 	desactivees := fs.Bool("desactivees", false, "règles importées désactivées")
-	enCSV := fs.Bool("csv", false, "sortie CSV")
 	var on optionsNotif
 	fs.DurationVar(&on.pendant, "pendant", 2*time.Hour, "durée d'un silence ou d'une maintenance")
 	fs.StringVar(&on.debut, "debut", "", "début (AAAA-MM-JJ HH:MM, heure locale)")
@@ -219,7 +218,7 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 			err = reglerSauvegardes(ctx, db, cfg, pos[0], maintenant)
 		}
 	default:
-		traite, silencieuse, e := commandeAlertes(ctx, db, cfg.Donnees, args[0], pos, *essai, *desactivees, *enCSV, *limite, sortie, maintenant)
+		traite, silencieuse, e := commandeAlertes(ctx, db, cfg.Donnees, args[0], pos, *essai, *desactivees, *limite, sortie, maintenant)
 		if !traite {
 			traite, e = commandeConsole(ctx, db, args[0], pos, sortie, maintenant)
 		}

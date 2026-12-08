@@ -114,7 +114,7 @@ func TestResteDuFrancais(t *testing.T) {
 		"/settings", "/settings/agents", "/settings/backups", "/settings/certificates", "/settings/export", "/settings/interface",
 		"/settings/ipam", "/settings/notifications", "/settings/notifications/templates", "/settings/olvid", "/settings/retention",
 		"/settings/server", "/settings/sites", "/settings/status-page", "/security", "/users", "/audit", "/account", "/updates",
-		"/outages", "/uptime", "/events", "/incidents", "/mute", "/wall", "/deliveries", "/comparison",
+		"/outages", "/uptime", "/events", "/incidents", "/mute", "/wall", "/deliveries",
 		"/alerts/1", "/alerts/2", "/incidents/1", "/rules/edit/DisquePlein", "/dashboards/serveurs-linux/edit",
 		"/dashboards/serveurs-linux/panel?r=0&p=0", "/settings/notifications/templates?type=alerte", "/tasks/error", "/login"}
 	// Données inventées ici, à ne pas compter (fragments qui les contiennent).

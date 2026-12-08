@@ -202,32 +202,22 @@ Fait le 11/11 pour srv-test. Tout se fait dans l'interface.
 Si l'agent de l'étape 2 envoyait encore vers VictoriaMetrics, sa ligne dans
 la `map` nginx ne sert plus : vous pouvez la retirer.
 
-## 4 bis. Règles, mode ombre et comparaison avec vmalert
+## 4 bis. Règles et mode ombre
 
 Rien n'est envoyé tant que le **mode ombre** est actif (défaut) : chaque
 message qui serait parti est seulement noté dans **Alertes › Envois**
-(statut « ombre »). vmalert et Alertmanager continuent de prévenir.
+(statut « ombre »).
 
-1. **Importer les règles de vmalert** : copier sur votre poste les fichiers
-   `/opt/obs/rules/system.yml` et `/opt/obs/rules/equipements.yml` du VPS,
-   puis **Règles › Importer** (un fichier à la fois). Le rapport classe
-   chaque règle : *exacte*, *approchée* (à relire) ou *impossible* (non
-   importée). `/opt/obs/rules-logs/syslog.yml` (LogsQL) : à importer aussi,
-   le rapport dit ce qui passe.
-2. **Comparaison** : **Réglages › Notifications › Comparaison avec vmalert** :
-   - cocher « Comparer toutes les 5 min » ;
-   - adresse : `http://obs-vmalert:8880` (même réseau Docker `obs` ;
-     ou l'IP fixe `http://172.30.0.12:8880`) ;
-   - correspondances : une ligne `nom-mirador=nom-vmalert` par machine dont
-     le nom diffère (ex. `srv-test=srvtest`) ;
-   - enregistrer.
-3. **Alertes › Comparaison** : présentes des deux côtés, « manquante chez
-   mirador », « en trop chez mirador ». Laisser tourner au moins 24 h, puis
-   coller l'export (même page, ou
-   `docker exec mirador-server /mirador-server -config /etc/mirador/server.conf comparer-vmalert`).
+**Importer des règles de vmalert** (facultatif) : **Règles › Importer**
+(un fichier `system.yml`, `equipements.yml`… à la fois). Le rapport classe
+chaque règle : *exacte*, *approchée* (à relire) ou *impossible* (non
+importée). Un fichier LogsQL (vmalert-logs) s'importe aussi : le rapport
+dit ce qui passe.
 
-📋 Collez le rapport d'import (nombres exacte / approchée / impossible) et,
-le lendemain, la comparaison.
+La comparaison avec vmalert (période en parallèle) a été supprimée le 08/12
+(SPEC § 161), l'ancienne supervision étant arrêtée.
+
+📋 Collez le rapport d'import (nombres exacte / approchée / impossible).
 
 ## 5. Mesure sur 24 h
 

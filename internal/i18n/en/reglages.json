@@ -313,7 +313,6 @@
   "tests terminés effacés": "finished tests cleared",
   "heartbeat : service de notification absent": "heartbeat: notification service missing",
   "heartbeat envoyé : le service a répondu": "heartbeat sent: the service replied",
-  "comparaison avec vmalert enregistrée": "vmalert comparison saved",
   "résumé de la semaine désactivé": "weekly summary disabled",
   "résumé de la semaine : chaque %s à %s": "weekly summary: every %s at %s",
   "service de notification absent": "notification service missing",
