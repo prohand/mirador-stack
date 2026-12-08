@@ -61,6 +61,28 @@ valeurs en base, messages des journaux du serveur (`slog`).
 Une ligne de Go dont le texte n'est jamais montré (erreur interne) peut
 porter le commentaire `// i18n:non`.
 
+Diagnostic de tout le site en anglais (données de démonstration, liste des
+morceaux qui ressemblent à du français) :
+`I18N_RESTE=1 go test -run TestResteDuFrancais -v ./internal/server/console/`.
+
+## Bon à savoir
+
+- Un mot français peut n'avoir qu'**une** traduction (« Tableau » =
+  « Table » ; le tableau de bord du menu de recherche a sa clé à part
+  dans `mirador.js`). Pour deux sens, écrire deux phrases françaises
+  différentes.
+- `{{t}}`, `{{tf}}`, `{{accord}}` rendent un texte prêt pour la page (seuls
+  `&`, `<`, `>` échappés) : l'apostrophe reste telle quelle, comme avant.
+  Une fonction de gabarit qui attend une chaîne et reçoit `(t "…")` doit
+  passer par `texteBrut`.
+- `{{t "texte fixe"}}` est remplacé par sa traduction à la lecture des
+  gabarits (`preTraduire`) : même rendu, moins de mémoire.
+- `{{message .X}}` / `{{valeur .X}}` : comme `t` / la mise en forme, mais
+  rendent une simple chaîne (rien ne change en français).
+- Une phrase avec des valeurs se traduit par modèle (`"%s : %d"`) : le
+  modèle qui a le plus de texte fixe gagne. Éviter les modèles trop
+  vagues (`"%s %s"`).
+
 ## Lexique (pour garder les mêmes mots partout)
 
 | Français | Anglais |

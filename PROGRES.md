@@ -2490,10 +2490,23 @@ sommaire de la page).
   rien de gardé en mémoire entre deux relevés, page principale 7,6 ms,
   page d'un /24 0,3 ms ; agent : écart dans le bruit (0,94 / 0,96 ms
   toutes les 5 min) ; aucune série de métriques en plus.
+  Et SPEC § 159 (interface en anglais et en français, liens en
+  anglais). Coût : rien de plus en français (+0,3 Mio) ; +8,6 Mio une
+  fois si un compte passe en anglais ; binaire +0,9 Mo.
 
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **À valider par l'utilisateur**
+- SPEC § 159 : **interface en anglais**. **Avant la mise à jour, changer
+  nginx** (les liens sont en anglais, sans redirection) :
+  `location = /mises-a-jour/publier` → `/updates/publish`
+  (`client_max_body_size 32m`) ; `/connexion` → `/login` et
+  `/connexion/code` → `/login/code` (`limit_req`). Agents, collecteurs et
+  `mirador-maj-serveur` : rien à faire (`/api/agent/v1/`, `/sante`,
+  `/ping/` inchangés). Les anciens liens (Telegram, favoris, page de
+  statut publique `/statut/…` → `/status/…`) ne marchent plus.
+  À essayer : Mon compte › Langue › English ; Réglages › Interface ›
+  Langue des messages (Telegram, résumé, page de statut).
 - SPEC § 158 étape 1 : **Adresses IP** (remplace phpIPAM). Après la mise
   à jour : Réglages › IPAM › « Activer », attendre 5 min, ouvrir
   « IPAM » (menu). Vérifier les sous-réseaux trouvés, leurs noms,
