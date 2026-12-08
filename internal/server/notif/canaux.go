@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/secrets"
 )
@@ -572,7 +573,7 @@ const MaxBoutons = 8
 
 // boutons : un bouton par alerte active déjà enregistrée (numéro connu),
 // sauf dans un message de fin.
-func boutons(m *Message) []map[string]string {
+func boutons(m *Message, l i18n.Langue) []map[string]string {
 	if m.Type == TypeResolution || m.Systeme != "" {
 		return nil
 	}
@@ -581,9 +582,9 @@ func boutons(m *Message) []map[string]string {
 		if a.ID <= 0 || a.AcquitteePar != "" || len(ligne) == MaxBoutons {
 			continue
 		}
-		texte := "✔ Acquitter"
+		texte := "✔ " + i18n.T(l, "Acquitter")
 		if len(m.Actives) > 1 {
-			texte = "✔ " + alertes.Libelle(a.Regle) + " " + a.Machine()
+			texte = "✔ " + libelleL(l, a.Regle) + " " + a.Machine()
 			if len(texte) > 40 {
 				texte = texte[:40]
 			}
@@ -597,7 +598,7 @@ func (t *telegram) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	o.HTML, o.Max = true, 4000 // limite Telegram : 4 096 caractères
 	corps := map[string]any{"chat_id": t.chat, "text": Texte(m, o), "parse_mode": "HTML",
 		"disable_notification": !m.Son, "link_preview_options": map[string]bool{"is_disabled": true}}
-	if b := boutons(m); t.acquitter && len(b) > 0 {
+	if b := boutons(m, o.Langue); t.acquitter && len(b) > 0 {
 		// Un bouton par ligne : lisible sur téléphone.
 		clavier := make([][]map[string]string, len(b))
 		for i := range b {
@@ -685,13 +686,14 @@ func (n *ntfy) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	if err != nil {
 		return err
 	}
+	l, dp := o.Langue, deuxPoints(o.Langue)
 	titre := "mirador"
-	if t := m.TitreSite(); t != "" {
-		titre += " : " + t
+	if t := m.titreSite(l); t != "" {
+		titre += dp + t
 	} else if len(m.Actives) > 0 {
-		titre += " : " + alertes.Libelle(m.Actives[0].Regle) + " " + m.Actives[0].Machine()
+		titre += dp + libelleL(l, m.Actives[0].Regle) + " " + m.Actives[0].Machine()
 	} else if len(m.Resolues) > 0 {
-		titre += " : résolu " + alertes.Libelle(m.Resolues[0].Regle)
+		titre += dp + i18n.Tf(l, "résolu %s", libelleL(l, m.Resolues[0].Regle))
 	}
 	if t := TitreModele(m, o); t != "" { // modèle de l'administrateur (SPEC § 82)
 		titre = t
@@ -799,12 +801,12 @@ func (e *email) Envoyer(ctx context.Context, m *Message, o Mise) error {
 		a = append(a, ad.String())
 	}
 	sujet := "[mirador] "
-	if t := m.TitreSite(); t != "" {
+	if t := m.titreSite(o.Langue); t != "" {
 		sujet += t
 	} else if len(m.Actives) > 0 {
-		sujet += m.Actives[0].Gravite + " " + alertes.Libelle(m.Actives[0].Regle) + " " + m.Actives[0].Machine()
+		sujet += m.Actives[0].Gravite + " " + libelleL(o.Langue, m.Actives[0].Regle) + " " + m.Actives[0].Machine()
 	} else if len(m.Resolues) > 0 {
-		sujet += "résolu " + alertes.Libelle(m.Resolues[0].Regle) + " " + m.Resolues[0].Machine()
+		sujet += i18n.Tf(o.Langue, "résolu %s", libelleL(o.Langue, m.Resolues[0].Regle)) + " " + m.Resolues[0].Machine()
 	}
 	id := make([]byte, 12)
 	_, _ = rand.Read(id)
