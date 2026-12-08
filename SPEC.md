@@ -10365,7 +10365,7 @@ depuis le VPS » alors que HetrixTools reçoit le heartbeat de Mirador.
     jamais le chemin (test).
 - Tests : `TestBilanFiltreProxy`, `TestSanteBattement`.
 
-## 163. IPAM étape 2 : voisins, Leazone (DHCP), scan ping, alerte « appareil inconnu » (08/12, demande de l'utilisateur) **[En cours]**
+## 163. IPAM étape 2 : voisins, Leazone (DHCP), scan ping, alerte « appareil inconnu » (08/12, demande de l'utilisateur) **[À valider]**
 
 Suite du § 158 (étape 1 validée le 08/12). Réponses de l'utilisateur :
 1. voisins ARP / NDP : oui, sur toutes les machines par défaut, **avec
@@ -10405,12 +10405,15 @@ Suite du § 158 (étape 1 validée le 08/12). Réponses de l'utilisateur :
 - Séries sous `instance` = l'équipement :
   `mirador_dhcp_etendue_info{reseau, nom, vlan, debut, fin}` = 1,
   `mirador_dhcp_bail_info{adresse, mac, nom, etendue, vlan, reserve}` = 1
-  (baux « bound » et réservations ; nom coupé à 64 caractères),
+  (baux « bound » ou réservés, lus dans `/dhcp/leases` : une réservation
+  sans bail actif n'y est pas ; `etendue` = réseau de l'étendue, ex.
+  `192.168.20.0/24`, pour la joindre ; `reserve` = `true` / `false` ;
+  nom coupé à 64 caractères),
   `up{job="leazone"}`.
 
 **Scan ping (collecteur)**
 - Clé `ipam_ping` du réglage `collecteur`, posée par le serveur (jamais
-  saisie) : `reseaux` (IPv4 seulement, au plus 4 096 adresses en tout),
+  saisie) : `reseaux` (IPv4 de /20 à /30, au plus 4 096 adresses en tout),
   `intervalle` (1 h à 24 h, défaut 1 h). Sous-réseaux cochés dans
   Réglages › IPAM ; envoyés aux collecteurs du même site (tous si le
   sous-réseau n'a pas de site).
@@ -10422,10 +10425,75 @@ Suite du § 158 (étape 1 validée le 08/12). Réponses de l'utilisateur :
 
 **Serveur (IPAM)**
 - Nouvelles sources cochables : voisins, Leazone, ping.
-- Étendues Leazone : nom et VLAN du sous-réseau, plage DHCP et
-  exclusions affichées sur sa page ; un sous-réseau d'étendue est gardé
-  même sans agent dedans.
+- Étendues Leazone : nom et VLAN du sous-réseau, plage DHCP affichés
+  sur sa page (les exclusions ne sont pas envoyées : pas affichées) ; un
+  sous-réseau d'étendue est gardé même sans agent dedans.
 - Adresse « inconnue » : ni machine du parc, ni nom (bail, UniFi, note).
 - Alerte « appareil inconnu » (coupée par défaut) : une notification par
   adresse et MAC, après 10 min de présence, sur le canal habituel ; plus
   rien pour cette adresse tant qu'elle reste connue de l'IPAM.
+
+### Ce qui a été fait (détails)
+
+- **Voisins** : interfaces de conteneurs et de VM locales écartées par le
+  serveur dès la requête (`docker*`, `br-*`, `veth*`, `cni*`, `virbr*`,
+  `lxcbr*`, `podman*`, `cali*`, `flannel*`) : leurs voisins sont des
+  conteneurs de la machine, pas des appareils du réseau. Lien local IPv4
+  (169.254/16) écarté aussi. Seules les adresses privées ou dans un
+  sous-réseau connu sont gardées (un VPS ne remplit pas l'IPAM avec la
+  passerelle de son hébergeur).
+- **Leazone** :
+  - carte « Leazone (DHCP) » dans l'onglet Collecte du collecteur, comme
+    UniFi ; code 2FA demandé ; jeton jamais réaffiché ni journalisé,
+    masqué dans l'audit ; forme vérifiée (`lz_…_…`) ;
+  - réponse de 8 Mio au plus, 500 étendues, 10 000 baux ; bail écarté si
+    adresse ou MAC invalide, MAC nulle ou de diffusion, ou deuxième bail
+    sur la même adresse ;
+  - capacités `leazone` et `ipam_ping` annoncées par le collecteur : la
+    carte refuse un collecteur qui ne les annonce pas, et le serveur retire
+    ces clés pour un collecteur plus ancien (il refuserait sinon toute sa
+    configuration, comme pour le NetFlow, § 146).
+- **Scan ping** : adresses de réseau et de diffusion sautées ; refusés :
+  boucle locale, lien local, multidiffusion, 0/8, 240/4. Série sous
+  `job="ipam_ping"`. Une socket par ping en cours, rien de gardé entre
+  deux scans.
+- **Signal « changé »** (correctif du 08/12, avant l'étape 2) : deux
+  adresses de VLAN de la même carte (même MAC) vues ensemble ne sont plus
+  un changement d'adresse ; adresses publiques montrées à part des
+  adresses privées hors sous-réseau.
+- **Alerte** : `Postier.Signaler` (gravité « avertissement », mode ombre
+  respecté) ; au plus 10 appareils nommés par message ; une adresse
+  marquée `alerte_le` n'est plus signalée ; les appareils déjà inconnus
+  au moment où l'alerte est cochée sont marqués sans message.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Jeton Leazone volé | Chiffré en base (même clé que les secrets SNMP / UniFi), en clair seulement dans la réponse au collecteur ; rôle « readonly » conseillé ; jamais dans une page, un journal ou l'audit |
+| Faux serveur Leazone (homme du milieu) | HTTPS, empreinte SHA-256 du certificat si fait maison ; pas de proxy ni de redirection ; réponse bornée en taille et en nombre |
+| Données Leazone piégées (noms, étiquettes) | Textes nettoyés et coupés à 64 caractères ; adresses et MAC vérifiées ; affichées échappées (gabarits) |
+| Scan ping vers l'extérieur ou trop large | Sous-réseaux choisis par un administrateur parmi ceux connus, /20 à /30, 4 096 adresses au plus ; veto local `MIRADOR_SONDES=non` ; ping sans droits (pas de root) |
+| Voisins : fuite d'informations | Lus localement, envoyés au seul serveur comme les autres mesures ; adresses publiques hors sous-réseau ignorées ; une machine peut être exclue |
+| Faux voisins / baux pour polluer l'IPAM | Il faut déjà être un agent approuvé (jeton) ; limite de 4 096 voisins par machine et limite d'adresses gardées de l'IPAM (§ 158) |
+| Tempête d'alertes | Une seule par adresse et MAC, 10 appareils au plus par message, coupée par défaut |
+| Exécution à distance | Aucune : clés de configuration booléennes ou listes de réseaux vérifiées ; l'agent n'ouvre aucun port |
+
+### Coût mesuré
+
+| Partie | Mesure | Rythme |
+|---|---|---|
+| Agent / collecteur : voisins | ≈ 1 ms et ≈ 600 Ko passagers pour 1 000 voisins | toutes les 5 min |
+| Collecteur : Leazone | 2,2 ms, 477 Ko passagers (500 baux + 30 étendues, JSON → séries) + 2 requêtes HTTPS | 5 min par défaut |
+| Collecteur : scan ping | 4 096 adresses au plus, 16 à la fois, 1 s d'attente : 4 min 20 s au pire (calcul, pas mesuré sur un vrai réseau) | 1 h par défaut |
+| Serveur : relevé IPAM | 2 200 adresses + 1 000 voisins + 600 baux + 500 ping : 280 ms et 11,5 Mo passagers (160 ms et 6,4 Mo sans l'étape 2) | toutes les 5 min (≈ 0,1 % d'un cœur) |
+
+Aucune mémoire gardée en plus entre deux relevés (ni sur l'agent, ni sur le
+collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
+
+### Questions ouvertes
+
+- Voisins IPv6 (NDP) : le service systemd de l'agent et du collecteur
+  n'autorise pas `AF_NETLINK` (`RestrictAddressFamilies`). Sans lui, seul
+  `/proc/net/arp` (IPv4) est lu. À décider par l'utilisateur.
+

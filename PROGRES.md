@@ -2504,11 +2504,26 @@ sommaire de la page).
   le filtre des machines supprimées (SPEC § 160, correctif). Mettre à
   jour depuis 0.6.48 sans attendre.
 
+- **Prochaine version** (proposée, PR) : SPEC § 163, IPAM étape 2
+  (voisins ARP par machine, Leazone pour les étendues et baux DHCP, scan
+  ping, alerte « appareil inconnu » ; tout coupé ou sans effet tant que
+  l'IPAM est désactivé). Et le correctif du 08/12 : adresses publiques à
+  part, deux adresses VLAN de la même carte ne sont plus « changé ».
+  Coût mesuré : relevé du serveur 280 ms toutes les 5 min (160 ms avant)
+  pour 2 200 adresses + 1 000 voisins + 600 baux + 500 ping, 11,5 Mo
+  passagers, rien de gardé ; agent 1 ms pour 1 000 voisins toutes les
+  5 min ; collecteur 2,2 ms par relevé Leazone ; scan ping 4 min 20 s au
+  pire par heure (calcul). Objectifs tenus.
+
 **Validé le 04/12** : SPEC § 144, 145, 147, 148, 149, 150, 151, 152.
 
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
+- SPEC § 163 : IPAM étape 2. Après la mise à jour : déclarer Leazone sur
+  le collecteur (Collecte › « Leazone (DHCP) », jeton d'un compte
+  « readonly »), cocher les sources et, si voulu, le scan ping et
+  l'alerte (Réglages › IPAM). Vérifier le ping réel sur un collecteur.
 - SPEC § 154 : « (IPv4) » / « (IPv6) » après la dernière adresse vue
   (fiche machine).
 - SPEC § 156 : machine supprimée ou renommée : ses alertes (ex. AgentMuet
