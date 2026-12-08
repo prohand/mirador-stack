@@ -1071,8 +1071,10 @@ func releveSante(l i18n.Langue, s string) string {
 	return strings.Join(p, " · ")
 }
 
-// battement : nom du service qui reçoit le battement du serveur (ex.
-// « HetrixTools »), vide s'il est arrêté.
+// battement : nom du service qui reçoit le heartbeat du serveur, d'après
+// le service choisi (« HetrixTools », « Healthchecks.io »…) ; service
+// « autre » : le nom du site de l'adresse (ex. « kuma.exemple.fr », jamais
+// le chemin, qui porte le secret). Vide s'il est arrêté.
 func (c *Console) battement(ctx context.Context) string {
 	r, err := notif.LireReglages(ctx, c.db)
 	if err != nil || r.Canaux.Heartbeat == nil || !r.Canaux.Heartbeat.Actif || r.Canaux.Heartbeat.URL == "" {
@@ -1082,6 +1084,9 @@ func (c *Console) battement(ctx context.Context) string {
 		if s.Code == r.Canaux.Heartbeat.Service {
 			return s.Nom
 		}
+	}
+	if site := r.Canaux.Heartbeat.SiteHeartbeat(c.opt.Cle); site != "" {
+		return site
 	}
 	return "le service externe"
 }

@@ -33,8 +33,31 @@ func TestSanteBattement(t *testing.T) {
 	if hb := b.c.battement(ctx); hb != "HetrixTools" {
 		t.Fatalf("battement : %q", hb)
 	}
+	// Le nom suit le service choisi.
+	r.Canaux.Heartbeat.Service = "healthchecks"
+	if err := notif.EcrireReglages(ctx, b.c.db, r, b.c.opt.Cle, "test", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	if hb := b.c.battement(ctx); hb != "Healthchecks.io" {
+		t.Errorf("Healthchecks : %q", hb)
+	}
+	// Service « autre » : le nom du site, jamais le chemin (secret).
+	r.Canaux.Heartbeat.Service, r.Canaux.Heartbeat.URL = "", "https://kuma.example.org/api/push/jeton-secret"
+	if err := notif.EcrireReglages(ctx, b.c.db, r, b.c.opt.Cle, "test", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	if hb := b.c.battement(ctx); hb != "kuma.example.org" {
+		t.Errorf("autre : %q", hb)
+	}
+	r.Canaux.Heartbeat.Service, r.Canaux.Heartbeat.URL = "hetrixtools", "https://sm.example.net/hb/essai"
+	if err := notif.EcrireReglages(ctx, b.c.db, r, b.c.opt.Cle, "test", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
 	_, corps, _ := b.get(c, "/mirador-health")
 	// Texte de la page : apostrophe échappée par html/template.
+	if strings.Contains(corps, "jeton-secret") {
+		t.Error("chemin secret affiché")
+	}
 	if !strings.Contains(corps, "le heartbeat vers HetrixTools n&#39;est pas une sonde") {
 		i := strings.Index(corps, "Sondes du serveur")
 		t.Errorf("ligne des sondes du serveur : heartbeat non expliqué : %.400s", corps[max(i, 0):])
