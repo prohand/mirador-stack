@@ -14,6 +14,7 @@ import (
 	"html/template"
 	"io/fs"
 	"mime"
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/taches"
@@ -141,7 +142,7 @@ type gabarits struct {
 var fuseau atomic.Pointer[time.Location]
 
 func init() {
-	if l, err := time.LoadLocation("Europe/Paris"); err == nil {
+	if l, err := time.LoadLocation(heure.FuseauDefaut()); err == nil {
 		fuseau.Store(l)
 	} else {
 		fuseau.Store(time.UTC)

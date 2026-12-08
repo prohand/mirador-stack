@@ -22,7 +22,7 @@
 #
 # Usage :
 #   mirador-agent-install.sh --binaire ./mirador-agent-linux-amd64 \
-#       --serveur https://ingest.example.org --site bureau --env vm --nom srv-test-mirador
+#       --serveur https://ingest.example.org --site siege --env vm --nom web-01
 #   mirador-agent-install.sh --serveur https://mirador.example.org --jeton mirador_enrol_…
 #       (binaire téléchargé depuis le serveur ; le script aussi :
 #        curl -fsSL https://…/api/agent/v1/install -o mirador-agent-install.sh)
