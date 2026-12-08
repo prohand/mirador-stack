@@ -334,7 +334,7 @@
   "%s en panne": "%s down",
   "%s perturbé": "%s degraded",
   "depuis %s": "since %s",
-  "moins d'1 min": "less than 1 min",
+  "moins d'1 min": "under 1 min",
   "page de statut enregistrée": "status page saved",
   "nouvelle adresse : l'ancienne ne marche plus": "new address: the old one no longer works",
   "titre : 80 caractères au plus, sans < >": "title: 80 characters at most, without < >",

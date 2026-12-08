@@ -92,14 +92,6 @@ func (c *Console) regarderAccueil(ctx context.Context, d *donneesAccueil, majEch
 	return c.regarderAccueilL(ctx, i18n.FR, d, majEchec, t)
 }
 
-// resumeNomsL : resumeNoms dans une langue (« a · b · c et 2 autres »).
-func resumeNomsL(l i18n.Langue, noms []string) string {
-	if l != i18n.EN || len(noms) <= 3 {
-		return resumeNoms(noms)
-	}
-	return accorderTexteL(l, i18n.Tf(l, "%s et %d autre(s)", strings.Join(noms[:3], " · "), len(noms)-3))
-}
-
 // regarderAccueilL : regarderAccueil, textes dans la langue l (SPEC § 159).
 func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donneesAccueil, majEchec map[string]string, t time.Time) donneesRegarder {
 	// tr : texte fixe ; trf : texte avec des valeurs, « (s) » accordés.
