@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{langue}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,6 +9,7 @@
 <title>{{.Titre}} — mirador</title>
 <link rel="stylesheet" href="{{statique "mirador.css"}}">
 <link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
+{{if eq langue "en"}}<script src="{{statique "i18n-en.js"}}" defer></script>{{end}}
 <script src="{{statique "passkey.js"}}" defer></script>
 </head>
 <body class="seule">
@@ -20,11 +21,13 @@
   <div class="carte-seule">
     <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#3E63DD"></rect><path d="M7 20 L12.5 12.5 L17 18 L20.5 13.5 L25 20" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path></svg><span>mirador</span></div>
     {{/* Page de connexion : pas de titre visible (demande du 17/11), un titre
-         caché reste pour les lecteurs d'écran. */}}{{if eq .Titre "Connexion"}}<h1 class="masque-visuel">Connexion</h1>{{else}}<h1 class="connexion-titre">{{.Titre}}</h1>{{end}}
+         caché reste pour les lecteurs d'écran. */}}{{if eq .Titre (t "Connexion")}}<h1 class="masque-visuel">{{.Titre}}</h1>{{else}}<h1 class="connexion-titre">{{.Titre}}</h1>{{end}}
     {{if .D.Erreur}}<p class="message erreur" role="alert">{{majuscule .D.Erreur}}</p>{{end}}
     {{template "contenu" .}}
   </div>
 </main>
-<p class="connexion-pied">Connexion chiffrée · 2FA obligatoire · mirador-stack, logiciel libre</p>
+<p class="connexion-pied">{{t "Connexion chiffrée · 2FA obligatoire · mirador-stack, logiciel libre"}}</p>
+{{/* Choix de la langue avant connexion (SPEC § 159) : gardé dans un cookie. */}}
+<p class="connexion-pied connexion-langue">{{if eq langue "en"}}<a href="/login?lang=fr" lang="fr">Français</a>{{else}}<a href="/login?lang=en" lang="en">English</a>{{end}}</p>
 </body>
 </html>

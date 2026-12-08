@@ -7,6 +7,9 @@
 //  - data-choix-fournisseur : montre les champs du fournisseur DNS choisi ;
 //  - graphiques : voir graphes.js.
 "use strict";
+// T : texte traduit quand l'interface est en anglais (SPEC § 159) ; le
+// français sert de clé (i18n-en.js, chargé avant ce script).
+var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
 
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-confirmer]");

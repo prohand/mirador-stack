@@ -13,6 +13,7 @@ import (
 	"html/template"
 	"io/fs"
 	"mime"
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/taches"
 	"net/http"
@@ -55,28 +56,35 @@ func init() {
 		if err != nil {
 			return err
 		}
-		var gz bytes.Buffer
-		zw, _ := gzip.NewWriterLevel(&gz, gzip.BestCompression)
-		_, _ = zw.Write(b)
-		_ = zw.Close()
-		e := sha256.Sum256(b)
-		t := mime.TypeByExtension(path.Ext(p))
-		switch path.Ext(p) {
-		case ".woff2":
-			t = "font/woff2"
-		case ".webmanifest": // manifeste de l'application installée (PWA)
-			t = "application/manifest+json"
-		case ".ico":
-			t = "image/x-icon"
-		}
-		if t == "" {
-			t = "application/octet-stream"
-		}
 		// Fichiers servis sous /static/ (liens en anglais, 08/12) ; le dossier
 		// embarqué garde son nom « statique ».
-		statiques["/static/"+strings.TrimPrefix(p, "statique/")] = &statique{brut: b, gz: gz.Bytes(), type_: t, ver: hex.EncodeToString(e[:6])}
+		ajouterStatique(strings.TrimPrefix(p, "statique/"), b)
 		return nil
 	})
+	// Textes des scripts en anglais (SPEC § 159), tirés du catalogue.
+	ajouterStatique("i18n-en.js", i18n.ScriptJS())
+}
+
+// ajouterStatique : fichier servi sous /static/<nom>, compressé une fois.
+func ajouterStatique(nom string, b []byte) {
+	var gz bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&gz, gzip.BestCompression)
+	_, _ = zw.Write(b)
+	_ = zw.Close()
+	e := sha256.Sum256(b)
+	t := mime.TypeByExtension(path.Ext(nom))
+	switch path.Ext(nom) {
+	case ".woff2":
+		t = "font/woff2"
+	case ".webmanifest": // manifeste de l'application installée (PWA)
+		t = "application/manifest+json"
+	case ".ico":
+		t = "image/x-icon"
+	}
+	if t == "" {
+		t = "application/octet-stream"
+	}
+	statiques["/static/"+nom] = &statique{brut: b, gz: gz.Bytes(), type_: t, ver: hex.EncodeToString(e[:6])}
 }
 
 // adresseStatique : chemin avec l'empreinte du contenu.
@@ -125,6 +133,7 @@ func servirStatique(w http.ResponseWriter, r *http.Request) {
 
 type gabarits struct {
 	pages map[string]*template.Template
+	l     i18n.Langue // langue de ces gabarits (SPEC § 159)
 }
 
 // fuseau : fuseau d'affichage des dates (réglage « Interface »).
@@ -138,7 +147,7 @@ func init() {
 	}
 }
 
-func fonctions() template.FuncMap {
+func fonctionsFR() template.FuncMap {
 	return template.FuncMap{
 		"statique": adresseStatique,
 		// familleIP : « IPv4 » ou « IPv6 » (SPEC § 154), affiché à côté d'une
@@ -506,8 +515,8 @@ func tailleLisible(n int64) string {
 // ensemble : les morceaux sont lus une fois ; le « contenu » de chaque page
 // est renommé « contenu:dossier/page », et chaque page reçoit une copie de
 // son cadre (8 Ko) qui appelle ce nom-là.
-func chargerGabarits() (*gabarits, error) {
-	g := &gabarits{pages: map[string]*template.Template{}}
+func chargerGabarits(l i18n.Langue) (*gabarits, error) {
+	g := &gabarits{pages: map[string]*template.Template{}, l: l}
 	lire := func(chemin string) (string, error) {
 		b, err := fs.ReadFile(fichiers, chemin)
 		return string(b), err
@@ -516,7 +525,7 @@ func chargerGabarits() (*gabarits, error) {
 	if err != nil {
 		return nil, err
 	}
-	ens, err := template.New("morceaux.html").Funcs(fonctions()).Parse(morceaux)
+	ens, err := template.New("morceaux.html").Funcs(fonctions(l)).Parse(morceaux)
 	if err != nil {
 		return nil, fmt.Errorf("gabarit morceaux.html : %w", err)
 	}
@@ -606,7 +615,8 @@ func (g *gabarits) rendreSeule(w http.ResponseWriter, nom, titre string, d donne
 }
 
 func (g *gabarits) rendreSeuleCode(w http.ResponseWriter, code int, nom, titre string, d donneesConnexion) {
-	g.executer(w, code, nom, pageSeule{Titre: titre, D: d})
+	d.Erreur = accorderTexteL(g.l, i18n.Message(g.l, d.Erreur))
+	g.executer(w, code, nom, pageSeule{Titre: i18n.T(g.l, titre), D: d})
 }
 
 // gabaritRelais : page relais d'un lien ouvert depuis un autre site (voir
@@ -723,7 +733,7 @@ func (c *Console) rendre(q *req, nom, titre, menu string, d any) {
 }
 
 func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
-	p := Page{Titre: titre, Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
+	p := Page{Titre: q.T(titre), Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: d}
 	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
 		p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
@@ -776,7 +786,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.NbSante = c.nbSante()
 	construireMenu(&p, q.u)
 	p.ClassesAccueil = classesAccueil(q.u)
-	c.pages.executer(q.w, code, nom, p)
+	c.gab(q.l).executer(q.w, code, nom, p)
 }
 
 // drapeau : emoji du drapeau d'un code pays (2 lettres), vide sinon.

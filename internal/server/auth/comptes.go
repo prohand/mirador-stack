@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"regexp"
 	"time"
+
+	"mirador-stack/internal/i18n"
 )
 
 // Rôles (brief : lecture seule et admin).
@@ -31,6 +33,7 @@ type Utilisateur struct {
 	Theme       string // clair, sombre, auto ; '' = réglage du serveur
 	SansAides   bool   // aides de l'interface masquées (choix de l'utilisateur)
 	Menu        string // menu réorganisé (JSON, SPEC § 79) ; '' = par défaut
+	Langue      string // « fr », « en » ; '' = langue du navigateur (SPEC § 159)
 }
 
 // Erreurs.
@@ -68,12 +71,12 @@ func auditer(ctx context.Context, x execer, qui, action, objet, avant, apres, ad
 	return err
 }
 
-const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu`
+const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue`
 
 func scannerUtilisateur(sc interface{ Scan(...any) error }) (Utilisateur, error) {
 	var u Utilisateur
 	var d, sa int
-	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu)
+	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue)
 	u.Desactive, u.SansAides = d != 0, sa != 0
 	return u, err
 }
@@ -291,6 +294,17 @@ func DefinirTheme(ctx context.Context, db *sql.DB, id int64, theme string) error
 		return errors.New("thème inconnu")
 	}
 	_, err := db.ExecContext(ctx, `UPDATE utilisateurs SET theme = ? WHERE id = ?`, theme, id)
+	return err
+}
+
+// DefinirLangue : langue de l'interface choisie par un utilisateur (« fr »,
+// « en », ou « » pour suivre le navigateur ; simple préférence : pas
+// d'audit).
+func DefinirLangue(ctx context.Context, db *sql.DB, id int64, langue string) error {
+	if langue != "" && !i18n.Valide(langue) {
+		return errors.New("langue inconnue")
+	}
+	_, err := db.ExecContext(ctx, `UPDATE utilisateurs SET langue = ? WHERE id = ?`, langue, id)
 	return err
 }
 

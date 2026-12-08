@@ -284,7 +284,7 @@ func (c *Console) pageBandePassante(q *req) {
 // rechargé toutes les 30 s par la période 15 min.
 func (c *Console) fragmentBandePassante(q *req) {
 	d := c.donneesBandePassante(q)
-	c.pages.executer(q.w, http.StatusOK, "bande-passante-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
+	c.gab(q.l).executer(q.w, http.StatusOK, "bande-passante-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
 }
 
 func (c *Console) donneesBandePassante(q *req) donneesBP {

@@ -7,6 +7,9 @@
 //    ligne de « cet appareil » marquée ; « Retirer » le désabonne aussi ici.
 // Toutes les vérifications sont faites par le serveur.
 "use strict";
+// T : texte traduit quand l'interface est en anglais (SPEC § 159) ; le
+// français sert de clé (i18n-en.js, chargé avant ce script).
+var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
 
 (function () {
   // --- Pastille ------------------------------------------------------------

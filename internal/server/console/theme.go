@@ -21,6 +21,7 @@ func (c *Console) routesTheme() {
 	c.mux.HandleFunc("POST /account/menu", c.lecture(c.postMenu))    // menu réorganisé (SPEC § 79)
 	c.mux.HandleFunc("POST /account/home", c.lecture(c.postAccueil)) // vue d'ensemble réorganisée (SPEC § 83)
 	c.mux.HandleFunc("POST /account/help", c.lecture(c.postAides))
+	c.mux.HandleFunc("POST /account/language", c.lecture(c.postLangue)) // langue (SPEC § 159)
 }
 
 // postAides : bouton « Avec aides / Sans aides » du menu (SPEC § 26).

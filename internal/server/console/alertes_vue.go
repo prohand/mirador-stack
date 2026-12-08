@@ -445,5 +445,5 @@ func svgCourbeEchelle(ts []int64, vs []float64, debut, fin time.Time, seuil floa
 // fragmentAlertes : bloc « en cours », rechargé toutes les 30 s.
 func (c *Console) fragmentAlertes(q *req) {
 	d := c.enCoursVue(q.r.Context(), q.r.URL.Query().Get("vue"), q.t)
-	c.pages.executer(q.w, 200, "alertes-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
+	c.gab(q.l).executer(q.w, 200, "alertes-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
 }

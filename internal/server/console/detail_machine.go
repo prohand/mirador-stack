@@ -67,7 +67,7 @@ func (c *Console) detailMachine(q *req) {
 	d := c.vueDetailMachine(q.r.Context(), m, quoi, q.t)
 	if q.r.Header.Get("X-Requested-With") == "mirador" {
 		q.w.Header().Set("Cache-Control", "no-store")
-		c.pages.executer(q.w, http.StatusOK, "detail-machine-fragment", Page{D: d})
+		c.gab(q.l).executer(q.w, http.StatusOK, "detail-machine-fragment", Page{D: d})
 		return
 	}
 	c.rendre(q, "detail-machine-page", d.Titre+" de "+m.Nom, "machines", d)
