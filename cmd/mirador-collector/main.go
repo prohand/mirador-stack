@@ -64,10 +64,12 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// direct sur le collecteur »). Même boucle que l'agent (distant.Lien).
 	// NetFlow (SPEC § 146) : clé « netflow » comprise ; l'interface ne la
 	// règle qu'aux collecteurs qui l'annoncent (un plus ancien refuserait
-	// toute sa configuration).
+	// toute sa configuration). Leazone et scan ping de l'IPAM (SPEC § 163) :
+	// même règle pour les clés « leazone » et « ipam_ping ».
 	// Voisins ARP / NDP (SPEC § 163) : clé « ipam_voisins » comprise.
 	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteDirect +
-		"," + config.CapaciteNetFlow + "," + protocole.CapaciteIpamVoisins
+		"," + config.CapaciteNetFlow + "," + config.CapaciteLeazone + "," + config.CapaciteIpamPing +
+		"," + protocole.CapaciteIpamVoisins
 
 	fs := flag.NewFlagSet("mirador-collector", flag.ContinueOnError)
 	fs.SetOutput(erreurs)

@@ -1082,7 +1082,9 @@ func (c *Console) postMachine(q *req) {
 		"syslog": true, "syslog_retirer": true, "certificat_renouveler": true,
 		// SNMP et sondes d'un collecteur (SPEC § 23.15).
 		"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
-		"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true}
+		"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,
+		// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
+		"leazone": true, "leazone_retirer": true}
 	if sensible[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
@@ -1239,6 +1241,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#netflow"
 		ok, err = c.postNetFlow(q, m, action)
+	case "leazone", "leazone_retirer":
+		// Leazone (DHCP) du collecteur (SPEC § 163), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#leazone"
+		ok, err = c.postLeazone(q, m, action)
 	case "snmp", "snmp_retirer", "sondes", "unifi", "unifi_retirer", "sonde_ajouter", "sonde_retirer":
 		m, trouve := c.machine(q)
 		if !trouve || m.Type != "collecteur" {
