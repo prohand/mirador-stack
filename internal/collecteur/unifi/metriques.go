@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
@@ -23,19 +22,7 @@ const (
 )
 
 // propre : texte d'étiquette (UTF-8, sans caractère de contrôle, 64 au plus).
-func propre(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || r == utf8.RuneError {
-			return -1
-		}
-		return r
-	}, strings.TrimSpace(s))
-	for len(s) > 64 {
-		_, n := utf8.DecodeLastRuneInString(s)
-		s = s[:len(s)-n]
-	}
-	return s
-}
+func propre(s string) string { return metrics.Propre(s, 64) }
 
 // Ajouter : métriques d'un site, noms et étiquettes d'unpoller.
 func Ajouter(b *metrics.Batch, site string, d Donnees) {

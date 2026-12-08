@@ -15,9 +15,8 @@ import (
 	"golang.org/x/net/ipv6"
 )
 
-// essaiPing : un écho ICMP, par le socket « ping » sans droits de Linux
-// (SOCK_DGRAM, autorisé par net.ipv4.ping_group_range, ouvert à tous par
-// défaut sur Debian 12 et Ubuntu). Rien d'autre n'est envoyé.
+// essaiPing : un écho ICMP vers une cible (nom ou adresse), après le
+// contrôle de l'adresse résolue (Options.Refuser).
 func essaiPing(ctx context.Context, cible string, o Options) error {
 	ips, err := net.DefaultResolver.LookupIPAddr(ctx, cible)
 	if err != nil {
@@ -30,6 +29,20 @@ func essaiPing(ctx context.Context, cible string, o Options) error {
 	if o.Refuser != nil && o.Refuser(ip) {
 		return fmt.Errorf("adresse %s %s", ip, refus)
 	}
+	return PingAdresse(ctx, ip)
+}
+
+// ErrPingSansDroits : le socket « ping » sans droits est refusé par le
+// noyau (réglage net.ipv4.ping_group_range) : aucun ping n'est possible.
+var ErrPingSansDroits = errors.New("ping impossible sans droits (réglage net.ipv4.ping_group_range)")
+
+// PingAdresse : un écho ICMP vers une adresse, par le socket « ping » sans
+// droits de Linux (SOCK_DGRAM, autorisé par net.ipv4.ping_group_range,
+// ouvert à tous par défaut sur Debian 12 et Ubuntu). Rien d'autre n'est
+// envoyé. Attente : jusqu'à l'échéance de ctx (Delai s'il n'en a pas).
+// Seule une réponse de l'adresse pinguée compte. Aucun contrôle d'adresse
+// ici : il est fait avant (essaiPing, scan ping de l'IPAM).
+func PingAdresse(ctx context.Context, ip net.IP) error {
 	reseau, ecoute, proto := "udp4", "0.0.0.0", 1
 	var typ icmp.Type = ipv4.ICMPTypeEcho
 	if ip.To4() == nil {
@@ -37,7 +50,7 @@ func essaiPing(ctx context.Context, cible string, o Options) error {
 	}
 	c, err := icmp.ListenPacket(reseau, ecoute)
 	if err != nil {
-		return fmt.Errorf("ping impossible sans droits (réglage net.ipv4.ping_group_range) : %w", err)
+		return fmt.Errorf("%w : %w", ErrPingSansDroits, err)
 	}
 	defer c.Close()
 	fin, ok := ctx.Deadline()
@@ -55,9 +68,15 @@ func essaiPing(ctx context.Context, cible string, o Options) error {
 	}
 	tampon := make([]byte, 1500)
 	for {
-		n, _, err := c.ReadFrom(tampon)
+		n, de, err := c.ReadFrom(tampon)
 		if err != nil {
 			return err
+		}
+		// Réponse d'une autre adresse (le noyau ne remet à ce socket que
+		// les échos de son identifiant, mais une machine peut répondre à
+		// la place d'une autre) : ignorée.
+		if u, ok := de.(*net.UDPAddr); ok && !u.IP.Equal(ip) {
+			continue
 		}
 		rep, err := icmp.ParseMessage(proto, tampon[:n])
 		if err != nil {

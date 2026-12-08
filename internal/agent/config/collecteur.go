@@ -41,6 +41,12 @@ type Collecteur struct {
 	// NetFlow : bande passante par adresse vue par le pare-feu (SPEC
 	// § 146). nil : désactivé (défaut).
 	NetFlow *NetFlow `json:"netflow,omitempty"`
+	// Leazone : serveur DHCP Leazone lu en lecture seule (étendues et baux,
+	// SPEC § 163). nil : désactivé (défaut).
+	Leazone *Leazone `json:"leazone,omitempty"`
+	// PingIPAM : scan ping des sous-réseaux cochés dans Réglages › IPAM
+	// (SPEC § 163), posé par le serveur, jamais saisi ici. nil : coupé.
+	PingIPAM *PingIPAM `json:"ipam_ping,omitempty"`
 }
 
 // UniFi : contrôleur UniFi Network (UniFi OS ou logiciel), lu par son API en
@@ -398,6 +404,14 @@ func (c *Collecteur) Valider() error {
 	}
 	if c.NetFlow != nil {
 		if err := c.NetFlow.Valider(); err != nil {
+			return err
+		}
+	}
+	if err := validerLeazone(c.Leazone, connus); err != nil {
+		return err
+	}
+	if c.PingIPAM != nil {
+		if _, err := c.PingIPAM.Adresses(); err != nil {
 			return err
 		}
 	}
