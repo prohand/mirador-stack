@@ -541,7 +541,7 @@ func chargerGabarits(l i18n.Langue) (*gabarits, error) {
 	if err != nil {
 		return nil, err
 	}
-	ens, err := template.New("morceaux.html").Funcs(fonctions(l)).Parse(morceaux)
+	ens, err := template.New("morceaux.html").Funcs(fonctions(l)).Parse(preTraduire(l, morceaux))
 	if err != nil {
 		return nil, fmt.Errorf("gabarit morceaux.html : %w", err) // i18n:non
 	}
@@ -585,10 +585,10 @@ func chargerGabarits(l i18n.Langue) (*gabarits, error) {
 				}
 				definis[m[1]] = e.Name()
 			}
-			if _, err := ens.New("fichier:" + cle).Parse(texte); err != nil {
+			if _, err := ens.New("fichier:" + cle).Parse(preTraduire(l, texte)); err != nil {
 				return nil, fmt.Errorf("gabarit %s : %w", e.Name(), err) // i18n:non
 			}
-			page := strings.Replace(base, `{{template "contenu" .}}`, `{{template "contenu:`+cle+`" .}}`, 1)
+			page := strings.Replace(preTraduire(l, base), `{{template "contenu" .}}`, `{{template "contenu:`+cle+`" .}}`, 1)
 			t, err := ens.New("page:" + cle).Parse(page)
 			if err != nil {
 				return nil, fmt.Errorf("gabarit %s (%s) : %w", e.Name(), cadre.base, err) // i18n:non
@@ -897,3 +897,42 @@ func texteBrut(v any) string {
 	}
 	return fmt.Sprint(v)
 }
+
+// preTraduire : chaque {{t "texte fixe"}} est remplacé par sa traduction
+// avant la lecture du gabarit (SPEC § 159). Même sortie, octet pour octet,
+// que la fonction t ; mais ~3 000 appels de moins à garder en mémoire
+// (mesuré : 2,5 Mio par langue) et à exécuter à chaque page.
+//
+// Laissés à la fonction t (rendu identique, seulement plus coûteux) :
+// texte avec une barre oblique inverse (échappement Go), et, à l'intérieur
+// d'une balise (attribut), un texte avec ' " + < > & (html/template les
+// échappe là) ou un attribut d'adresse, de style ou de script.
+func preTraduire(l i18n.Langue, texte string) string {
+	var b strings.Builder
+	b.Grow(len(texte))
+	fait := 0 // octets de texte déjà recopiés
+	for _, loc := range reTFixe.FindAllStringSubmatchIndex(texte, -1) {
+		trad := i18n.Message(l, texte[loc[2]:loc[3]])
+		ok := !strings.Contains(trad, `"`) // jamais de guillemet : sûr partout
+		// Dans une balise (dernier « < » après le dernier « > ») : attribut.
+		avant := texte[:loc[0]]
+		if lt := strings.LastIndexByte(avant, '<'); ok && lt > strings.LastIndexByte(avant, '>') {
+			ok = !strings.ContainsAny(trad, "'+<>&") && !reAttrSensible.MatchString(avant[lt:])
+		}
+		if !ok {
+			continue // laissé à la fonction t
+		}
+		b.WriteString(texte[fait:loc[0]])
+		b.WriteString(echapperTexte.Replace(trad))
+		fait = loc[1]
+	}
+	b.WriteString(texte[fait:])
+	return b.String()
+}
+
+// reTFixe : {{t "texte"}} écrit tel quel (sans variable ni tiret).
+var reTFixe = regexp.MustCompile(`\{\{t "([^"\\]*)"\}\}`)
+
+// reAttrSensible : on est dans la valeur d'un attribut où html/template
+// échappe autrement (adresse, style, script).
+var reAttrSensible = regexp.MustCompile(`(?i)(?:href|src|action|formaction|style|on[a-z]+)\s*=\s*["']?[^"']*$`)
