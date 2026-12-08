@@ -136,8 +136,13 @@ const (
 // serveur la lui retire.
 const CapaciteIpam = "ipam"
 
+// CapaciteIpamVoisins : l'agent (ou le collecteur) connaît le réglage
+// « ipam_voisins » (SPEC § 163) : voisins lus dans la table du noyau (ARP,
+// NDP). Un binaire plus ancien refuserait la clé : le serveur la lui retire.
+const CapaciteIpamVoisins = "ipam_voisins"
+
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
-const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam
+const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins
 
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).

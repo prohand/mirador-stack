@@ -58,6 +58,10 @@ var clesCollecteur = map[string]bool{"collecteur": true}
 // activé, envoyé seulement aux agents qui annoncent la capacité « ipam ».
 var clesIpam = map[string]bool{"ipam": true}
 
+// clesIpamVoisins : voisins ARP / NDP (SPEC § 163), envoyé seulement aux
+// agents et collecteurs qui annoncent la capacité « ipam_voisins ».
+var clesIpamVoisins = map[string]bool{"ipam_voisins": true}
+
 // CleElements dit si une clé demande un agent qui connaît les éléments.
 func CleElements(cle string) bool { return clesElements[cle] }
 
@@ -116,6 +120,11 @@ func clesInconnues(capacites string) map[string]bool {
 	}
 	if !ACapacite(capacites, protocole.CapaciteIpam) {
 		for k := range clesIpam {
+			out[k] = true
+		}
+	}
+	if !ACapacite(capacites, protocole.CapaciteIpamVoisins) {
+		for k := range clesIpamVoisins {
 			out[k] = true
 		}
 	}
