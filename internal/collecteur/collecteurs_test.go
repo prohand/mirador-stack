@@ -22,3 +22,22 @@ func TestCollecteursMachine(t *testing.T) {
 		}
 	}
 }
+
+// Voisins ARP / NDP (SPEC § 163) : lus par le collecteur comme par l'agent,
+// seulement quand le serveur a posé « ipam_voisins ».
+func TestCollecteursVoisins(t *testing.T) {
+	avec := func(cfg config.Agent) bool {
+		for _, c := range Collecteurs(cfg) {
+			if c.Nom() == "voisins" {
+				return true
+			}
+		}
+		return false
+	}
+	if avec(config.Agent{RacineProc: "/proc"}) {
+		t.Error("clé absente : aucun relevé des voisins attendu")
+	}
+	if !avec(config.Agent{RacineProc: "/proc", IpamVoisins: true}) {
+		t.Error("ipam_voisins vrai : relevé des voisins attendu")
+	}
+}

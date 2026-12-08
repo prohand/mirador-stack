@@ -128,6 +128,11 @@ type Agent struct {
 	// des interfaces en plus. Posé par le serveur quand l'IPAM est activé
 	// dans l'interface (défaut non : rien de plus n'est envoyé).
 	Ipam bool `json:"ipam"`
+	// IpamVoisins : voisins vus dans la table du noyau (ARP / NDP, SPEC
+	// § 163), envoyés comme mirador_voisin_info. Posé par le serveur
+	// (IPAM actif, source « voisins » cochée, machine non exclue) ; défaut
+	// non : rien n'est lu ni envoyé.
+	IpamVoisins bool `json:"ipam_voisins"`
 
 	// Surveillance choisie dans l'interface (SPEC.md § 19) : ce que la machine
 	// envoie ou non. Les trois derniers sont nouveaux et éteints par défaut :

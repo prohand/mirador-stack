@@ -65,8 +65,9 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// NetFlow (SPEC § 146) : clé « netflow » comprise ; l'interface ne la
 	// règle qu'aux collecteurs qui l'annoncent (un plus ancien refuserait
 	// toute sa configuration).
+	// Voisins ARP / NDP (SPEC § 163) : clé « ipam_voisins » comprise.
 	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteDirect +
-		"," + config.CapaciteNetFlow
+		"," + config.CapaciteNetFlow + "," + protocole.CapaciteIpamVoisins
 
 	fs := flag.NewFlagSet("mirador-collector", flag.ContinueOnError)
 	fs.SetOutput(erreurs)
