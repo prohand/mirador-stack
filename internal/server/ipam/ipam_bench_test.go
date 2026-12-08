@@ -125,3 +125,29 @@ func BenchmarkTourEtape2(b *testing.B) {
 		}
 	}
 }
+
+// Choix du nom (SPEC § 164) : 3 600 vues (2 200 adresses, 1 000 voisins,
+// 600 baux nommés, dont 300 aussi nommés par UniFi). Mesure le surcoût du
+// tour (une carte passagère).
+func BenchmarkChoisirNoms(b *testing.B) {
+	modele := make([]vue, 0, 3600)
+	for i := range 2200 {
+		modele = append(modele, vue{ip: netip.MustParseAddr(fmt.Sprintf("10.0.%d.%d", i/250, i%250+1)), mac: fmt.Sprintf("02:00:00:00:%02x:%02x", i/256, i%256), source: SourceAgent})
+	}
+	for i := range 1000 {
+		modele = append(modele, vue{ip: netip.MustParseAddr(fmt.Sprintf("10.1.%d.%d", i/250, i%250+1)), mac: fmt.Sprintf("3c:22:fb:00:%02x:%02x", i/256, i%256), source: SourceVoisin})
+	}
+	for i := range 600 {
+		ip, mac := netip.MustParseAddr(fmt.Sprintf("10.2.%d.%d", i/250, i%250+1)), fmt.Sprintf("aa:bb:cc:00:%02x:%02x", i/256, i%256)
+		modele = append(modele, vue{ip: ip, mac: mac, nom: fmt.Sprint("client", i), source: SourceDHCP, genre: genreBail})
+		if i < 300 {
+			modele = append(modele, vue{ip: ip, mac: mac, nom: fmt.Sprint("Alias ", i), source: SourceUniFi, genre: genreAlias})
+		}
+	}
+	vues := make([]vue, len(modele))
+	b.ReportAllocs()
+	for b.Loop() {
+		copy(vues, modele)
+		choisirNoms(vues, PrioriteUniFi)
+	}
+}

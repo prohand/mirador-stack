@@ -27,8 +27,13 @@ type Adresse struct {
 	Premiere time.Time
 	Derniere time.Time
 	Note     string
-	Conflit  bool // la même adresse vue avec une autre MAC récemment
-	Libre    bool // pas vue depuis LibreJours
+	// Nom saisi à la main (SPEC § 164) : nom par défaut, affiché seulement
+	// si aucune source (UniFi, DHCP) n'en donne un. NomTrouve : celui des
+	// sources. Nom : celui affiché (trouvé, sinon saisi).
+	NomSaisi  string
+	NomTrouve string
+	Conflit   bool // la même adresse vue avec une autre MAC récemment
+	Libre     bool // pas vue depuis LibreJours
 }
 
 // Inconnue : ni machine du parc, ni nom, ni note (une note la rend connue).
@@ -45,10 +50,13 @@ type Reseau struct {
 	// Étendue Leazone (étape 2) : VLAN (0 : inconnu) et plage DHCP.
 	VLAN               int
 	DHCPDebut, DHCPFin string
-	Taille             int // adresses utilisables (-1 : IPv6)
-	Utilisees          int // vues depuis moins de LibreJours
-	Pct                int
-	Plein              bool
+	// Manuel : créé à la main (SPEC § 165) : jamais effacé par le ménage,
+	// supprimable par un administrateur.
+	Manuel    bool
+	Taille    int // adresses utilisables (-1 : IPv6)
+	Utilisees int // vues depuis moins de LibreJours
+	Pct       int
+	Plein     bool
 	// PremieresLibres : « 192.168.10.63 à .99 » (IPv4 seulement).
 	PremieresLibres     string
 	Inconnues, Conflits int
@@ -72,8 +80,9 @@ const ensemble = 20 * time.Minute
 
 // lireAdresses : adresses entre deux bornes (16 octets), triées.
 func lireAdresses(ctx context.Context, db *sql.DB, debut, fin []byte, reg Reglages, t time.Time) ([]Adresse, error) {
-	rows, err := db.QueryContext(ctx, `SELECT a.octets, a.mac, a.nom, a.machine, a.interface, a.site, a.sources, a.premiere, a.derniere, COALESCE(n.note, '')
+	rows, err := db.QueryContext(ctx, `SELECT a.octets, a.mac, a.nom, a.machine, a.interface, a.site, a.sources, a.premiere, a.derniere, COALESCE(n.note, ''), COALESCE(s.note, '')
 		FROM ipam_adresses a LEFT JOIN ipam_notes n ON n.cle = 'a:' || a.adresse
+		LEFT JOIN ipam_notes s ON s.cle = 'n:' || a.adresse
 		WHERE a.octets BETWEEN ? AND ? ORDER BY a.octets, a.derniere DESC`, debut, fin)
 	if err != nil {
 		return nil, err
@@ -84,8 +93,13 @@ func lireAdresses(ctx context.Context, db *sql.DB, debut, fin []byte, reg Reglag
 		var o []byte
 		var a Adresse
 		var p, d int64
-		if err := rows.Scan(&o, &a.MAC, &a.Nom, &a.Machine, &a.Iface, &a.Site, &a.Sources, &p, &d, &a.Note); err != nil {
+		if err := rows.Scan(&o, &a.MAC, &a.Nom, &a.Machine, &a.Iface, &a.Site, &a.Sources, &p, &d, &a.Note, &a.NomSaisi); err != nil {
 			return nil, err
+		}
+		// Nom trouvé par une source d'abord ; le nom saisi sert par défaut.
+		a.NomTrouve = a.Nom
+		if a.Nom == "" {
+			a.Nom = a.NomSaisi
 		}
 		a.IP, a.Premiere, a.Derniere = depuisOctets(o), time.Unix(p, 0), time.Unix(d, 0)
 		a.Libre = t.Sub(a.Derniere) > time.Duration(reg.LibreJours)*24*time.Hour
@@ -188,7 +202,7 @@ func (d *Donnees) Sites() []string {
 
 // lireReseaux : sous-réseaux en base, avec leur note.
 func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
-	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, COALESCE(n.note, '')
+	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, r.manuel, COALESCE(n.note, '')
 		FROM ipam_reseaux r LEFT JOIN ipam_notes n ON n.cle = 'r:' || r.prefixe`)
 	if err != nil {
 		return nil, err
@@ -199,7 +213,7 @@ func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
 		var r Reseau
 		var p string
 		var d int64
-		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Note); err != nil {
+		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Manuel, &r.Note); err != nil {
 			return nil, err
 		}
 		pr, err := netip.ParsePrefix(p)
@@ -514,6 +528,9 @@ func (d *Donnees) Chercher(q string) []Adresse {
 // NoteMax : longueur d'une note (caractères).
 const NoteMax = 200
 
+// NomMax : longueur d'un nom saisi à la main (comme les noms des sources).
+const NomMax = 64
+
 // CleNote : « a:<adresse> » ou « r:<préfixe> », forme canonique ; erreur si
 // le texte n'est ni une adresse ni un préfixe.
 func CleNote(genre, valeur string) (string, error) {
@@ -530,6 +547,12 @@ func CleNote(genre, valeur string) (string, error) {
 			return "", errors.New("sous-réseau attendu (ex. 192.168.10.0/24)")
 		}
 		return "r:" + p.String(), nil
+	case "n": // nom saisi à la main pour une adresse (SPEC § 164)
+		a, err := netip.ParseAddr(strings.TrimSpace(valeur))
+		if err != nil || a.Zone() != "" {
+			return "", errors.New("adresse IP attendue")
+		}
+		return "n:" + a.Unmap().String(), nil
 	}
 	return "", errors.New("note : genre inconnu")
 }

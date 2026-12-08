@@ -36,6 +36,7 @@ var (
 	errDroits    = errors.New("Leazone : droits insuffisants (compte « readonly » au moins)")
 	errEmpreinte = errors.New("certificat de Leazone différent de l'empreinte épinglée")
 	errReponse   = errors.New("Leazone : réponse illisible")
+	errAbsent    = errors.New("Leazone : point de l'API absent (version ancienne)")
 )
 
 // Motif : motif court d'une erreur de relevé.

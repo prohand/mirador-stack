@@ -88,12 +88,24 @@ type Reglages struct {
 	// HistoriqueJours : une adresse pas vue depuis ce nombre de jours est
 	// effacée (ses notes restent).
 	HistoriqueJours int `json:"historique_jours"`
+	// NomsPriorite : nom gardé quand UniFi et le DHCP en donnent un pour la
+	// même adresse et la même MAC (SPEC § 164) : PrioriteUniFi (alias saisi
+	// dans le contrôleur d'abord, défaut) ou PrioriteDHCP (nom du bail
+	// d'abord). Le nom d'hôte vu par UniFi (sans alias) passe toujours
+	// après le bail DHCP.
+	NomsPriorite string `json:"noms_priorite"`
 }
+
+// Choix de NomsPriorite.
+const (
+	PrioriteUniFi = "unifi"
+	PrioriteDHCP  = "dhcp"
+)
 
 // Defaut : désactivé ; sources cochées pour le jour où il est activé.
 func Defaut() Reglages {
 	return Reglages{Agents: true, UniFi: true, Voisins: true, Leazone: true, PingHeures: 1,
-		LibreJours: 30, PleinPct: 90, HistoriqueJours: 90}
+		LibreJours: 30, PleinPct: 90, HistoriqueJours: 90, NomsPriorite: PrioriteUniFi}
 }
 
 // Valider : bornes des réglages.
@@ -111,6 +123,8 @@ func (r Reglages) Valider() error {
 		return errors.New("scan ping toutes les 1 à 24 heures")
 	case len(r.VoisinsExclus) > ExclusMax:
 		return errors.New("trop de machines exclues")
+	case r.NomsPriorite != PrioriteUniFi && r.NomsPriorite != PrioriteDHCP:
+		return errors.New("priorité des noms : « unifi » ou « dhcp »")
 	}
 	if _, err := PrefixesPing(r.PingReseaux); err != nil {
 		return err

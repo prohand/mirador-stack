@@ -48,6 +48,21 @@ func TestLeazoneCollecteur(t *testing.T) {
 	if corps := lire(); !strings.Contains(corps, `"jeton":"lz_abcdefgh_jetondetest0123456789"`) {
 		t.Fatalf("jeton non déchiffré pour le collecteur : %s", corps)
 	}
+	// Serveurs de secours (SPEC § 164) : envoyés au collecteur qui les
+	// connaît ; retirés pour un collecteur plus ancien (il lit le principal).
+	doc = `{"collecteur":{"leazone":{"machine":"dhcp1","adresse":"https://192.168.1.53","jeton":"` + jeton +
+		`","secours":[{"adresse":"https://192.168.1.54"}]}}}`
+	if err := DefinirConfig(ctx, b.db, "machine:"+itoa(idC), []byte(doc), "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if corps := lire(); strings.Contains(corps, `"secours"`) || !strings.Contains(corps, `"adresse":"https://192.168.1.53"`) ||
+		!strings.Contains(corps, `"jeton":"lz_abcdefgh_jetondetest0123456789"`) {
+		t.Fatalf("secours envoyé à un collecteur qui ne les connaît pas : %s", corps)
+	}
+	if corps := lireAvec(protocole.CapaciteCollecteur + "," + config.CapaciteLeazone + "," + config.CapaciteLeazoneSecours); !strings.Contains(corps, `"secours":[{"adresse":"https://192.168.1.54"}]`) ||
+		!strings.Contains(corps, `"jeton":"lz_abcdefgh_jetondetest0123456789"`) {
+		t.Fatalf("secours absent : %s", corps)
+	}
 	// Équipement détaché : la clé leazone n'est plus envoyée.
 	idE, _ := IDMachine(ctx, b.db, "dhcp1")
 	if err := DetacherEquipement(ctx, b.db, idE, "admin", t0); err != nil {

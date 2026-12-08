@@ -15,6 +15,9 @@
 {{if $d.Machines}}<details class="ipam-choix"><summary>{{tf "Machines qui lisent leurs voisins : %d sur %d" $d.MachinesCochees (len $d.Machines)}}</summary>
 <div class="ipam-cases">{{range $d.Machines}}<label class="case"><input type="checkbox" name="voisins_machine" value="{{.Valeur}}" {{if .Coche}}checked{{end}} {{if not $.Admin}}disabled{{end}}> <span>{{.Nom}}</span></label>{{end}}</div>
 <p class="aide"><small class="aide">{{t "Décocher une machine : elle ne lit plus ses voisins (ex. un VPS, qui ne voit que la passerelle de l'hébergeur). Une machine ajoutée plus tard les lit."}}</small></p></details>{{end}}
+<h3>{{t "Noms"}}</h3>
+<div class="cons-champs haut"><label>{{t "Nom gardé quand UniFi et le DHCP en donnent un"}} <select name="noms_priorite" {{if not .Admin}}disabled{{end}}><option value="unifi"{{if eq $d.NomsPriorite "unifi"}} selected{{end}}>{{t "alias saisi dans UniFi d'abord"}}</option><option value="dhcp"{{if eq $d.NomsPriorite "dhcp"}} selected{{end}}>{{t "nom du bail DHCP d'abord"}}</option></select></label></div>
+<p class="aide"><small class="aide">{{t "Le nom d'hôte vu par UniFi (client sans alias) passe toujours après le bail DHCP. Un nom saisi à la main sur une adresse ne sert que si aucune source n'en donne."}}</small></p>
 <h3>{{t "Scan ping"}}</h3>
 <label class="case"><input type="checkbox" name="ping" value="1" {{if $d.Ping}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span><strong>{{t "Scanner les sous-réseaux cochés depuis les collecteurs"}}</strong> — {{t "un ping par adresse (16 à la fois), trouve les appareils qui ne parlent pas d'eux-mêmes. Coupé par défaut."}}</span></label>
 <div class="cons-champs haut"><label>{{t "Toutes les"}} <input type="number" name="ping_heures" value="{{$d.PingHeures}}" min="1" max="24" required {{if not .Admin}}readonly{{end}}><small class="aide">{{t "heures (1 à 24)"}}</small></label></div>

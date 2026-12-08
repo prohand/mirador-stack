@@ -10553,3 +10553,201 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
     comptes, notes pour les administrateurs) ; filtres lus dans une liste
     fermée (source, type) ou comme nombre (VLAN).
 
+
+## 164. IPAM : cluster Leazone (serveurs de secours), priorité des noms, nom saisi à la main (08/12, demande de l'utilisateur) **[À valider]**
+
+Questions du 08/12 : « un nom présent dans UniFi et dans le DHCP, comment
+cela se passe ? » et « comment est géré le cluster DHCP Leazone ? ».
+Constat : le nom gardé était le dernier écrit (Leazone, lu après UniFi),
+sans règle ; un seul serveur Leazone était lu (dhcp1), sans secours.
+Réponses de l'utilisateur :
+1. cluster : **liste de serveurs avec bascule** (choix B) ; pas
+   d'adresse virtuelle ; même jeton sur les nœuds ;
+2. nom : **alias saisi dans UniFi d'abord**, mais **réglable** ;
+3. **nom saisi à la main** pour une adresse, **remplacé** si UniFi, le
+   DHCP ou une autre source en donne un.
+
+### Cluster Leazone : serveurs de secours
+
+- Clé `leazone.secours` du réglage `collecteur` : liste de
+  `{adresse, empreinte}` (3 au plus), mêmes contrôles que le principal
+  (https, LAN seulement, empreinte SHA-256 facultative, pas de doublon).
+  Même équipement (`instance`), même jeton, même intervalle.
+- Chaque relevé : principal d'abord, puis les secours dans l'ordre ; le
+  premier qui répond est gardé. Retour au principal tout seul, dès qu'il
+  répond (pas d'état gardé entre deux relevés).
+- Séries : `mirador_leazone_serveur` = rang du serveur lu (0 = principal,
+  1 = premier secours) ; lu sur un secours, `mirador_releve_erreur{motif}`
+  donne la cause de l'échec du principal (même liste fermée de motifs).
+  Tous en échec : `up=0` et cause du principal, comme avant.
+- Carte « Leazone (DHCP) » : champ « Serveurs de secours » (une ligne par
+  serveur : adresse, puis empreinte si fait maison), proposé seulement si
+  le collecteur annonce la capacité `leazone_secours`. Pastille « lu sur
+  un secours » et message « Le principal ne répond pas … » avec la cause.
+- Jeton redemandé si l'adresse, l'empreinte **ou la liste des secours**
+  change (le jeton gardé ne part jamais vers une adresse nouvelle).
+- Collecteur plus ancien : le serveur lui retire `leazone.secours` (il
+  refuserait sinon toute sa configuration) ; il lit le principal seul.
+
+### Priorité des noms
+
+- Réglages › IPAM › « Noms » : `noms_priorite` = `unifi` (défaut) ou
+  `dhcp`. Anciens réglages sans le champ : `unifi`.
+- Le collecteur ajoute l'étiquette `alias` (`true` / `false`) à
+  `mirador_unifi_client_info` : `true` si le nom est l'alias saisi dans le
+  contrôleur, `false` si c'est le nom d'hôte vu par UniFi. Sans
+  l'étiquette (collecteur plus ancien) : compté comme alias.
+- Rang (le plus grand gagne), pour une même adresse **et** une même MAC :
+
+| Origine du nom | `unifi` (défaut) | `dhcp` |
+|---|---|---|
+| Alias UniFi (client) ou nom d'un appareil UniFi | 3 | 2 |
+| Nom du bail DHCP (Leazone) | 2 | 3 |
+| Nom d'hôte vu par UniFi (client sans alias) | 1 | 1 |
+
+- Calculé à chaque tour (5 min) : les noms déjà rangés changent au
+  premier tour après la mise à jour. Adresse dont la source a disparu :
+  elle garde son dernier nom.
+
+### Nom saisi à la main
+
+- Par adresse IP (comme les notes), rangé dans `ipam_notes` sous la clé
+  `n:<adresse>` : pas de table ni de migration. 64 caractères au plus,
+  une ligne, administrateurs seulement, audité (`ipam_nom`).
+- Nom affiché : celui d'une source s'il y en a un, sinon le nom saisi.
+  Remplacé, il reste rangé et s'affiche « (saisi : …) » à côté.
+- Limite : le dernier nom trouvé reste en base même si la source n'en
+  donne plus (comportement de l'IPAM depuis le § 158). Le nom saisi ne
+  revient donc pas tout seul pour une adresse déjà nommée par une source ;
+  il revient quand la ligne est effacée (historique).
+- Un nom saisi rend l'appareil connu (pas d'alerte « appareil inconnu »).
+- Interface : crayon « ✎ » dans la colonne Nom de la liste des adresses.
+- Les **notes** ne changent pas : colonne à part, elles ne remplacent pas
+  le nom. Un **sous-réseau** garde son nom saisi (la note du sous-réseau,
+  qui passe devant le nom trouvé).
+
+### Choix technique et coût
+
+- Choix B plutôt qu'une lecture des deux nœuds (choix C) : les baux sont
+  copiés entre les nœuds, lire les deux doublerait le coût pour rien.
+- Bascule : aucun coût tant que le principal répond. Principal en panne :
+  un essai de connexion perdu par relevé (10 s au plus d'attente si rien
+  ne répond, aucune mémoire en plus), puis le relevé normal sur le
+  secours.
+- Choix du nom : une carte passagère par tour (adresse + MAC → meilleure
+  vue), libérée à la fin du tour. Mesuré : 0,23 ms et 110 Ko passagers
+  pour 3 600 vues ; relevé complet de l'étape 2 : 150 ms avant, 153 ms
+  après (dans le bruit), toutes les 5 min.
+- Étiquette `alias` : une étiquette de plus sur une série existante
+  (1 000 clients au plus), aucune série en plus.
+- Nom saisi : une jointure de plus (même table que les notes, clé
+  primaire) à l'affichage et dans la recherche des inconnus. Mesuré :
+  page principale 5,7 ms → 6,4 ms et 3,9 → 4,5 Mo passagers (grand parc,
+  2 200 adresses), seulement quand la page est ouverte.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Jeton Leazone envoyé à un faux serveur de secours | Secours saisis par un administrateur (code 2FA) ; LAN seulement, https, empreinte possible par serveur ; jeton redemandé si la liste change ; pas de redirection ni de proxy |
+| Bascule forcée vers un secours piégé (principal rendu injoignable) | Le secours est un serveur choisi par l'administrateur, mêmes contrôles TLS ; la bascule est visible (pastille, cause) |
+| Nom saisi piégé (HTML, très long) | 64 caractères, une ligne, sans caractère de contrôle ; affiché échappé (gabarits) ; administrateurs seulement, audité |
+| Nom UniFi ou DHCP piégé pour passer devant | Même règle qu'avant (texte nettoyé, 64 caractères) ; la priorité ne change que le nom affiché, aucun droit |
+| Exécution à distance | Aucune : listes d'adresses vérifiées, aucune commande |
+
+## 165. IPAM : sous-réseau (VLAN) créé à la main, et sa suppression (08/12, demande de l'utilisateur) **[À valider]**
+
+Demande : « créer un VLAN pas détecté et pouvoir le supprimer ».
+
+- Page IPAM, sous le tableau des sous-réseaux (administrateurs) :
+  « + Ajouter un sous-réseau (VLAN) pas trouvé » : sous-réseau (CIDR,
+  adresse du réseau), nom, VLAN (1 à 4094), site (facultatifs).
+- Mêmes tailles qu'un sous-réseau trouvé : IPv4 /8 à /30, IPv6 /32 à
+  /64 ; refusé s'il existe déjà (trouvé ou créé) ou si la limite de
+  sous-réseaux est atteinte (`LimitesPour`, 4 par machine, 200 au moins).
+- Rangé dans `ipam_reseaux` avec `manuel = 1` (migration 0048) : jamais
+  effacé par le ménage de l'historique. Son nom est la **note du
+  sous-réseau** (clé `r:`) : il passe devant le nom trouvé (agent ou
+  étendue Leazone) ; le VLAN saisi est remplacé par celui d'une étendue
+  Leazone s'il y en a une.
+- Il se comporte comme les autres : adresses vues dedans comptées,
+  voisins / baux / ping gardés (sous-réseau connu), il peut être coché
+  pour le scan ping (utile pour un VLAN sans agent).
+- Pastille « créé à la main » dans la liste et sur sa page ; bouton
+  « Supprimer ce sous-réseau » sur sa page (confirmation). La suppression
+  efface la ligne et son nom (note) ; les adresses vues restent (elles ont
+  leur propre historique).
+- Un sous-réseau **trouvé** par une source ne se supprime pas : il
+  reviendrait au tour suivant. Un sous-réseau créé puis trouvé reste
+  supprimable ; supprimé, il revient alors comme sous-réseau trouvé.
+- Audit : `ipam_reseau_cree`, `ipam_reseau_supprime`.
+
+### Coût
+
+- Une ligne par sous-réseau créé ; rien de plus par tour (la colonne
+  `manuel` n'est lue qu'à l'affichage et au ménage). Migration : une
+  colonne ajoutée, instantanée.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Création en masse (remplir la base) | Administrateurs seulement (session + CSRF), limite `LimitesPour`, audité |
+| Texte piégé (nom, site) | Une ligne, bornés (200 / 64 caractères), sans caractère de contrôle ; affichés échappés |
+| Sous-réseau choisi pour lancer un scan ping hors du parc | Le scan garde ses propres règles : IPv4 /20 à /30, 4 096 adresses, refus des réseaux réservés, case à cocher par un administrateur, veto local `MIRADOR_SONDES=non` |
+| Suppression d'un sous-réseau trouvé | Refusée (seulement `manuel = 1`) |
+| Exécution à distance | Aucune |
+
+
+## 166. IPAM : VLAN lus dans Leazone, même sans étendue DHCP (08/12, retour de l'utilisateur) **[À valider]**
+
+Constat du 08/12 : les sous-réseaux 192.168.40/45/60/65/70 s'appelaient
+« vlan40 de dhcp-2 », sans numéro de VLAN. Diagnostic (sortie de
+l'API collée par l'utilisateur) : Leazone ne renvoie que 5 étendues DHCP
+(15, 20, 25, 30, 50) ; les autres VLAN existent sur les interfaces du
+serveur mais n'ont pas d'étendue. Choix de l'utilisateur : lire aussi les
+VLAN de Leazone (option 3, plutôt qu'une saisie à la main).
+
+### Contrat
+
+- Source : `GET /api/v1/vlans` de Leazone (schéma `VlanOverview` de son
+  `api/openapi.yaml`, lu en lecture seule le 08/12 ; aucun code copié) :
+  numéro de VLAN, nom (étiquette, vide s'il n'en a pas) et interfaces du
+  serveur qui le portent, avec leurs adresses en CIDR. Droit « read » :
+  le jeton « readonly » actuel suffit.
+- Collecteur : `mirador_dhcp_vlan_info{reseau, nom, vlan}` = 1, une série
+  par VLAN et par réseau de ses interfaces (adresse ramenée au réseau :
+  192.168.40.251/24 → 192.168.40.0/24). Écartés : lien local, boucle
+  locale, adresse seule (/32, /128), VLAN hors 1 à 4094, réseau en double.
+  Nom nettoyé, 64 caractères. Bornes : 4 094 VLAN, 32 adresses par
+  interface. Un Leazone sans `/vlans` (404) : ignoré, étendues et baux
+  toujours lus.
+- Serveur (IPAM, source « Leazone ») :
+  - l'**étendue DHCP passe devant** (nom, VLAN, plage) ; elle prend
+    seulement le numéro du VLAN si elle n'en a pas ;
+  - sinon, le sous-réseau prend le **numéro du VLAN** et son **nom** s'il
+    en a un ; sans nom, le nom trouvé reste (« vlan40 de dhcp-2 ») ;
+  - un VLAN sans agent dedans devient un sous-réseau (« VLAN 45 » s'il
+    n'a pas de nom) ;
+  - la note du sous-réseau passe toujours devant (comme avant).
+- Bloc « Sources » de la page IPAM : « N réseau(x) de VLAN » sous la
+  ligne Leazone.
+- Il faut mettre à jour le **collecteur** (série nouvelle) et le serveur.
+  Pour un nom, donner une étiquette au VLAN dans Leazone (page VLAN).
+
+### Coût
+
+- Collecteur : un GET de plus par relevé (5 min) ; analyse mesurée :
+  0,19 ms et 68 Ko passagers pour 100 VLAN (étendues et baux : 1,4 ms).
+  Une série par réseau de VLAN (une dizaine ici).
+- Serveur : une requête VictoriaMetrics de plus par tour (5 min), une
+  boucle sur quelques dizaines de lignes ; rien de gardé.
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Faux serveur Leazone | Mêmes protections que les étendues (HTTPS, empreinte, LAN seulement, pas de redirection) |
+| Réponse énorme ou piégée | Réponse limitée à 8 Mio, 4 094 VLAN, 32 adresses par interface ; réseaux relus et ramenés à leur forme canonique ; noms nettoyés, 64 caractères, affichés échappés |
+| Faux VLAN pour remplir l'IPAM | Mêmes tailles qu'un sous-réseau trouvé (`ReseauGarde`), limite de sous-réseaux de l'IPAM ; il faut le jeton et le contrôle du serveur Leazone |
+| Fuite du jeton | Inchangé : en-tête Authorization seulement, jamais dans une erreur, un motif ou un journal |

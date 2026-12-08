@@ -26,6 +26,32 @@ type Leazone struct {
 	// certificat fait maison ; vide = certificat vérifié normalement.
 	Empreinte  string `json:"empreinte,omitempty"`
 	Intervalle Duree  `json:"intervalle,omitempty"` // 1 à 30 min (défaut 5 min)
+	// Secours : autres serveurs du même cluster Leazone (même jeton, baux
+	// copiés entre eux), lus dans l'ordre si le précédent ne répond pas.
+	// Le principal est réessayé en premier à chaque relevé.
+	Secours []LeazoneSecours `json:"secours,omitempty"`
+}
+
+// LeazoneSecours : un serveur de secours du cluster Leazone. Chaque nœud a
+// son adresse et, s'il est fait maison, son propre certificat.
+type LeazoneSecours struct {
+	Adresse   string `json:"adresse"`             // https://IP-ou-nom-du-LAN[:port]
+	Empreinte string `json:"empreinte,omitempty"` // SHA-256 du certificat (facultatif)
+}
+
+// Serveurs : principal puis secours, chacun avec son adresse et son
+// empreinte (même équipement, même jeton, même intervalle).
+func (l Leazone) Serveurs() []Leazone {
+	out := make([]Leazone, 0, 1+len(l.Secours))
+	p := l
+	p.Secours = nil
+	out = append(out, p)
+	for _, s := range l.Secours {
+		c := p
+		c.Adresse, c.Empreinte = s.Adresse, s.Empreinte
+		out = append(out, c)
+	}
+	return out
 }
 
 // Bornes de Leazone et du scan ping.
@@ -40,6 +66,12 @@ const (
 	// refuserait toute sa configuration, comme pour le NetFlow).
 	CapaciteLeazone  = "leazone"
 	CapaciteIpamPing = "ipam_ping"
+	// CapaciteLeazoneSecours : le collecteur connaît « leazone.secours »
+	// (serveurs de secours du cluster) ; un plus ancien refuserait toute sa
+	// configuration avec ce champ : le serveur le lui retire.
+	CapaciteLeazoneSecours = "leazone_secours"
+	// MaxSecoursLeazone : serveurs de secours au plus.
+	MaxSecoursLeazone = 3
 )
 
 // reJetonLeazone : forme d'un jeton Leazone (« lz_<préfixe>_<secret> »).
@@ -54,12 +86,21 @@ func validerLeazone(l *Leazone, connus map[string]bool) error {
 	if !reNomEquipement.MatchString(l.Machine) || (len(connus) > 0 && !connus[l.Machine]) {
 		return fmt.Errorf("leazone : %q n'est pas un équipement rattaché à ce collecteur (le rattacher d'abord : bloc « Équipements relevés » de la page du collecteur)", l.Machine)
 	}
-	reste, ok := strings.CutPrefix(l.Adresse, "https://")
-	if !ok || strings.ContainsAny(reste, "/?#@") {
-		return errors.New("leazone : adresse https://hôte[:port] attendue (sans chemin)")
+	if err := validerAdresseLeazone(l.Adresse, l.Empreinte); err != nil {
+		return err
 	}
-	if _, err := hoteDuLAN(reste, true); err != nil {
-		return fmt.Errorf("leazone : %w", err)
+	if len(l.Secours) > MaxSecoursLeazone {
+		return fmt.Errorf("leazone : %d serveurs de secours au plus", MaxSecoursLeazone)
+	}
+	vues := map[string]bool{strings.ToLower(l.Adresse): true}
+	for _, s := range l.Secours {
+		if err := validerAdresseLeazone(s.Adresse, s.Empreinte); err != nil {
+			return fmt.Errorf("%w (serveur de secours)", err)
+		}
+		if vues[strings.ToLower(s.Adresse)] {
+			return fmt.Errorf("leazone : serveur %s donné deux fois", s.Adresse)
+		}
+		vues[strings.ToLower(s.Adresse)] = true
 	}
 	switch {
 	case strings.HasPrefix(l.Jeton, PrefixeSecretChiffre):
@@ -69,11 +110,24 @@ func validerLeazone(l *Leazone, connus map[string]bool) error {
 	case !reJetonLeazone.MatchString(l.Jeton):
 		return errors.New("leazone : jeton d'API Leazone attendu (« lz_… »)")
 	}
-	switch {
-	case l.Empreinte != "" && !reEmpreinte.MatchString(l.Empreinte):
-		return errors.New("leazone : empreinte SHA-256 en hexadécimal (64 caractères) attendue")
-	case l.Intervalle != 0 && (time.Duration(l.Intervalle) < time.Minute || time.Duration(l.Intervalle) > 30*time.Minute):
+	if l.Intervalle != 0 && (time.Duration(l.Intervalle) < time.Minute || time.Duration(l.Intervalle) > 30*time.Minute) {
 		return errors.New("leazone : intervalle de 1 à 30 min")
+	}
+	return nil
+}
+
+// validerAdresseLeazone : adresse https du LAN (sans chemin) et empreinte
+// facultative d'un serveur Leazone (principal ou secours).
+func validerAdresseLeazone(adresse, empreinte string) error {
+	reste, ok := strings.CutPrefix(adresse, "https://")
+	if !ok || strings.ContainsAny(reste, "/?#@") {
+		return errors.New("leazone : adresse https://hôte[:port] attendue (sans chemin)")
+	}
+	if _, err := hoteDuLAN(reste, true); err != nil {
+		return fmt.Errorf("leazone : %w", err)
+	}
+	if empreinte != "" && !reEmpreinte.MatchString(empreinte) {
+		return errors.New("leazone : empreinte SHA-256 en hexadécimal (64 caractères) attendue")
 	}
 	return nil
 }

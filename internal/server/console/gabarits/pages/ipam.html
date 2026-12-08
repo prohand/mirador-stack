@@ -18,7 +18,7 @@
 <section class="carte"><div class="entete-carte"><h2>{{t "Sous-réseaux"}}</h2><a class="bouton secondaire petit" href="/ipam/subnet?p=toutes">{{t "Toutes les adresses"}}</a></div>
 {{if $d.Reseaux}}{{range $d.Groupes}}{{if .Site}}<h3 class="ipam-site">{{tf "Site %s" .Site}}</h3>{{else if gt (len $d.Groupes) 1}}<h3 class="ipam-site">{{t "Sans site"}}</h3>{{end}}
 <div class="defile"><table class="ipam-reseaux"><thead><tr><th>{{t "Réseau"}}</th><th>{{t "Nom"}}</th><th>VLAN</th><th>{{t "Occupation"}}</th><th>{{t "Utilisées"}}</th><th>{{t "Inconnus"}}</th><th>{{t "Plage DHCP"}}</th><th>{{t "Premières libres"}}</th></tr></thead><tbody>
-{{range .Lignes}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td>
+{{range .Lignes}}<tr><td><a href="{{.Lien}}"><code class="sans-coupure">{{.Prefixe}}</code></a></td><td>{{.Nom}}{{if .Manuel}} <span class="pastille" title="{{t "Créé à la main : gardé même sans adresse vue"}}">{{t "créé à la main"}}</span>{{end}}{{if .Conflits}} <span class="pastille erreur">{{if gt .Conflits 1}}{{tf "%d conflits" .Conflits}}{{else}}{{tf "%d conflit" .Conflits}}{{end}}</span>{{end}}</td>
 <td data-valeur="{{.VLAN}}">{{if .VLAN}}{{.VLAN}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td data-valeur="{{.Pct}}">{{if .IPv6}}<small class="doux">{{t "IPv6 : adresses vues seulement"}}</small>{{else}}<span class="ipam-occ"><span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span><small>{{.Pct}} %</small></span>{{end}}</td>
 <td class="doux sans-coupure">{{.Utilisees}}</td>
@@ -29,6 +29,17 @@
 {{else}}<p class="vide">{{t "Aucun sous-réseau pour l'instant. Ils apparaissent quand les agents envoient le préfixe de leurs adresses (agent à jour, IPAM activé) : premier relevé dans les 5 minutes."}}</p>{{end}}
 {{if $d.Publiques}}<p><a href="/ipam/subnet?p=toutes&amp;type=publiques">{{tf "%d adresse(s) publique(s)" $d.Publiques}}</a> <small class="doux">{{t "(VPS et machines chez un hébergeur : pas un sous-réseau du parc)"}}</small></p>{{end}}
 {{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{tf "%d adresse(s) privée(s) dans aucun sous-réseau connu" $d.Hors}}</a> <small class="doux">{{t "(appareils d'un réseau sans agent, agents pas encore à jour)"}}</small></p>{{end}}
+{{if .Admin}}<details class="collecte-form" id="ajout-reseau"><summary>{{t "+ Ajouter un sous-réseau (VLAN) pas trouvé"}}</summary>
+<form method="post" action="/ipam/reseau" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="creer">
+<div class="ligne">
+<label>{{t "Sous-réseau"}} <input name="prefixe" required size="20" spellcheck="false" placeholder="{{"192.168.40.0/24"}}"></label>
+<label>{{t "Nom"}} <input name="nom" size="24" maxlength="200" placeholder="{{t "ex. VLAN caméras"}}"></label>
+<label>VLAN <input name="vlan" type="number" min="1" max="4094" size="5"></label>
+<label>{{t "Site"}} <input name="site" size="14" maxlength="64" list="ipam-sites"></label>{{if $d.Sites}}<datalist id="ipam-sites">{{range $d.Sites}}<option value="{{.}}">{{end}}</datalist>{{end}}
+</div>
+<div class="ligne"><button>{{t "Ajouter"}}</button></div>
+<small class="aide">{{t "Pour un réseau qu'aucune source ne trouve (pas d'agent, pas d'étendue DHCP). Gardé même sans adresse vue ; il peut être coché pour le scan ping. Supprimable depuis sa page."}}</small>
+</form></details>{{end}}
 <p class="aide"><small class="aide">{{tf "Nom : l'interface d'une machine du réseau ; une note sur le sous-réseau le remplace. Une adresse est « libre » si elle n'a pas été vue depuis %d jours. Un réseau public n'est montré que s'il contient une machine du réseau local ou deux machines du parc (pas le réseau de l'hébergeur d'un VPS)." $d.Reglages.LibreJours}}</small></p></section>
 <div class="grille ipam-bas">
 <section class="carte"><h2>{{t "À regarder"}}</h2>
@@ -44,7 +55,9 @@
 {{end}}
 {{define "ipam-adresses"}}{{$avecReseau := .AvecReseau}}<div class="defile"><table class="ipam-adresses"><thead><tr><th>{{t "Adresse"}}</th>{{if $avecReseau}}<th>{{t "Réseau"}}</th>{{end}}<th>{{t "Nom"}}</th><th>MAC</th><th>{{t "Machine"}}</th><th>{{t "Vue par"}}</th><th>{{t "Dernière vue"}}</th><th>{{t "Note"}}</th></tr></thead><tbody>
 {{$admin := .Admin}}{{$csrf := .CSRF}}{{$retour := .Retour}}{{range .Lignes}}<tr id="{{.Ancre}}"{{if .Libre}} class="ipam-libre"{{end}}><td><code class="sans-coupure">{{.IP}}</code></td>{{if $avecReseau}}<td>{{if .Reseau}}<a href="{{.ReseauLien}}"><small><code class="sans-coupure">{{.Reseau}}</code></small></a>{{if .Publique}} <span class="pastille">{{t "IP publique"}}</span>{{end}}{{else if .Publique}}<span class="pastille">{{t "IP publique"}}</span>{{else}}<small class="doux">{{t "hors sous-réseau"}}</small>{{end}}</td>{{end}}
-<td>{{if .Conflit}}<span class="pastille erreur">{{t "conflit"}}</span> {{end}}{{if .Inconnue}}<span class="pastille attention">{{t "inconnu"}}</span> {{end}}{{.Nom}}</td>
+<td>{{if .Conflit}}<span class="pastille erreur">{{t "conflit"}}</span> {{end}}{{if .Inconnue}}<span class="pastille attention">{{t "inconnu"}}</span> {{end}}{{.Nom}}{{if .Remplace}} <small class="doux" title="{{t "Nom saisi, remplacé par celui d'une source"}}">({{tf "saisi : %s" .NomSaisi}})</small>{{end}}
+{{if $admin}}<details class="ipam-nom"><summary title="{{t "Saisir un nom"}}" aria-label="{{tf `Saisir un nom pour %s` .IP}}">✎</summary><form method="post" action="/ipam/note" class="ipam-note">{{template "csrf" $csrf}}<input type="hidden" name="genre" value="n"><input type="hidden" name="valeur" value="{{.IP}}"><input type="hidden" name="retour" value="{{$retour}}#{{.Ancre}}">
+<input name="note" value="{{.NomSaisi}}" maxlength="64" placeholder="{{t "nom si aucune source n'en donne"}}" aria-label="{{tf `Nom de %s` .IP}}"><button class="secondaire petit" title="{{t "Enregistrer le nom"}}">OK</button></form></details>{{end}}</td>
 <td>{{if .MAC}}<small><code class="sans-coupure">{{.MAC}}</code></small>{{else}}<span class="doux">—</span>{{end}}</td>
 <td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{if .Iface}} <small class="doux">{{.Iface}}</small>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td><small class="doux">{{t .VuePar}}</small></td><td class="doux sans-coupure">{{.Derniere}}</td>
