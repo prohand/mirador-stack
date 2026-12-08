@@ -9959,3 +9959,34 @@ machine supprimée et pour l'ancien nom d'une machine renommée.
   `TestMachineSupprimeeAlerteFermeeApresRedemarrage` (montre l'ancien
   défaut, puis la fermeture après mise à jour), `TestMachinesIllisiblesRienFerme`,
   `TestMachinesSansInstanceGardee`, `TestNomsMachinesPourLesAlertes`.
+
+## 157. Temps de calcul à 6,3 % : analyse ; Explorer en échelle auto (08/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Constat : carte « Temps de calcul » à 6,3 % (6,0 % hors interface,
+objectif 5 %), dont 2,7 % pour le ramasse-miettes.
+
+Analyse (courbes du VPS, 08/12) :
+- total sur 7 jours : ~4 % d'un cœur en régime, pointes de 15 min vers
+  5 à 6 % (02/12, 04/12, 07/12, 08/12). La carte a été vue pendant une
+  pointe ;
+- ramasse-miettes sur 7 jours : ~1 % en régime ;
+- mémoire propre sur 24 h : ~205 Mio, chutes vers 110 Mio (mémoire
+  réellement gardée). Le plafond `GOMEMLIMIT=230MiB` n'est pas atteint :
+  le niveau de 205 Mio vient de `GOGC=50` (déchets permis : 50 % du tas
+  vivant), comme prévu. `docker stats` (257 Mio) compte aussi le cache des
+  fichiers de la base, repris par le noyau au besoin ;
+- essai `GOGC` (test de charge, 30 agents, 12 min, 1 h de rattrapage) :
+  `GOGC=50` → CPU 1,03 %, mémoire propre moyenne 91 Mo ; `GOGC=100` →
+  0,94 %, 120 Mo. Gain trop faible pour 30 Mo de plus : **rien changé**
+  (ni `GOGC`, ni `GOMEMLIMIT`).
+
+Fait : **échelle automatique dans l'Explorer**. Une courbe en pourcentage
+y était dessinée de 0 à 100 % : 4 % se lisait comme une ligne plate. Le
+haut suit maintenant les valeurs (le bas reste à 0). Les tableaux et la
+fiche machine gardent 0 à 100 % (comparaison d'un coup d'œil entre
+machines). Attribut `data-echelle="auto"` sur la courbe de l'Explorer,
+lu par `graphes.js`.
+- Coût : nul (une lecture d'attribut au dessin).
+- Menaces : rien de nouveau (affichage seul).
+- Test : `TestExplorer` (attribut présent) ; rendu vérifié dans un
+  navigateur (courbe de 4 % : axe de 0 à ~5 %).

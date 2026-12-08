@@ -22,7 +22,7 @@
 <section class="carte"><div class="entete-carte"><h2>Courbe</h2>
 <nav aria-label="Période"><span class="segment periode">{{range $d.Periodes}}<a href="{{.URL}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Texte}}</a>{{end}}</span></nav></div>
 {{with $d.Explication}}<p class="sous">{{majuscule .}}</p>{{end}}
-<div class="graphe" data-courbe="{{$d.Courbe}}"></div></section>
+<div class="graphe" data-courbe="{{$d.Courbe}}" data-echelle="auto"></div></section>
 <section class="carte"><h2>Valeurs maintenant <small>{{$d.NbSeries}} {{accord $d.NbSeries "série(s)"}}</small></h2>
 {{if $d.Valeurs}}<div class="defile"><table><thead><tr><th>Série</th><th class="nombre">Valeur</th></tr></thead><tbody>
 {{range $d.Valeurs}}<tr><td><code>{{.Serie}}</code></td><td class="nombre">{{.Valeur}}</td></tr>{{end}}

@@ -41,7 +41,7 @@ func TestExplorer(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("activé : %d", code)
 	}
-	for _, attendu := range []string{"<h1>Explorer</h1>", `href="/explorer"`, `data-courbe="/explorer/donnees?`, "instance=web2", "2,25",
+	for _, attendu := range []string{"<h1>Explorer</h1>", `href="/explorer"`, `data-courbe="/explorer/donnees?`, `data-echelle="auto"`, "instance=web2", "2,25",
 		"2 séries", `class="actif" aria-current="true">24 h`, "Métriques reçues"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
