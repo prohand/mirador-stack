@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/direct"
@@ -220,6 +221,20 @@ func (e entreeDirectBP) typeDe(m flotte.InfoMachine) typeBP {
 	return tb
 }
 
+// roleBPL : rôle écrit par le serveur (« nœud Proxmox », « VM 101 sur
+// pve1 ») dans une langue ; un groupe (nom donné par l'utilisateur) reste tel quel.
+func roleBPL(l i18n.Langue, r string) string {
+	switch {
+	case l == i18n.FR:
+		return r
+	case r == "nœud Proxmox":
+		return i18n.T(l, r)
+	case strings.HasPrefix(r, "VM ") || strings.HasPrefix(r, "CT "):
+		return i18n.Message(l, r)
+	}
+	return r
+}
+
 // libelleTypeBP : « VM », « LXC », « physique », « autre ».
 func libelleTypeBP(t string) string {
 	for _, x := range typesDirectBP {
@@ -308,8 +323,12 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 	}
 	f := lireFiltreDirectBP(v, sites, fiches)
 	d.Site = f.Site
+	types := make([][2]string, 0, len(typesDirectBP))
+	for _, t := range typesDirectBP {
+		types = append(types, [2]string{t[0], q.T(t[1])})
+	}
 	x := &donneesDirectBP{Site: f.Site, Type: f.Type, Nom: f.Nom, Seules: f.Seules, Epingles: strings.Join(f.Epingles, ","),
-		NbEpingles: len(f.Epingles), Types: typesDirectBP, DureeMax: int(dureeMaxDirect / time.Second),
+		NbEpingles: len(f.Epingles), Types: types, DureeMax: int(dureeMaxDirect / time.Second),
 		Reste: texteSecondesBP(int(dureeMaxDirect / time.Second))}
 	d.Direct = x
 	x.Champs = [][2]string{{"periode", periodeDirectBP}}
@@ -328,20 +347,20 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 		return "/bandwidth?" + w.Encode() + ancre
 	}
 	x.Categories = []lienFlux{
-		{"VM et conteneurs Proxmox", quinze("", "#bp-vm"), false},
-		{"Appareils du LAN", quinze("", "#bp-lan"), false},
-		{"Conteneurs Docker", quinze("", "#bp-docker"), false},
-		{"Par adresse", quinze("adresses", ""), false},
+		{q.T("VM et conteneurs Proxmox"), quinze("", "#bp-vm"), false},
+		{q.T("Appareils du LAN"), quinze("", "#bp-lan"), false},
+		{q.T("Conteneurs Docker"), quinze("", "#bp-docker"), false},
+		{q.T("Par adresse"), quinze("adresses", ""), false},
 	}
 	e := c.infosDirectBP(q.r.Context(), q.t)
 	if e.erreur != "" {
-		d.Erreur = e.erreur
+		d.Erreur = q.T(e.erreur)
 	}
-	moy := formatBP{debit: true, duree: 1}
+	moy := formatBP{debit: true, duree: 1, l: q.l}
 	var suivies []string
 	for i, m := range selectionDirectBP(ms, e, f) {
 		l := ligneDirectBP{Rang: i + 1, Nom: m.Nom, Lien: "/machines/" + url.PathEscape(m.Nom),
-			Detail: joindreBP(m.Site, libelleTypeBP(m.Type), m.Role), Direct: m.Direct, Epinglee: m.Epinglee, Top: m.Top}
+			Detail: joindreBP(m.Site, q.T(libelleTypeBP(m.Type)), roleBPL(q.l, m.Role)), Direct: m.Direct, Epinglee: m.Epinglee, Top: m.Top}
 		if m.Direct {
 			suivies = append(suivies, m.Nom)
 		} else {

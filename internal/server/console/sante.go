@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/flotte"
@@ -142,6 +143,7 @@ func (c *Console) noterSante(d donneesSante) {
 func (c *Console) pageSante(q *req) {
 	d := c.calculerSante(q.r.Context(), q.t)
 	c.noterSante(d)
+	traduireSante(q.l, &d)
 	c.rendre(q, "sante", "Santé de mirador", "sante", d)
 }
 
@@ -883,6 +885,11 @@ func resumeCarte(k carteSante) string {
 // objectifCPU : objectif du serveur (PROGRES, étape 3) : moins de 5 % d'un cœur.
 const objectifCPU = 5.0
 
+// alerteCPU : début de l'alerte « au-dessus de l'objectif » (suivi du
+// pourcentage et d'une parenthèse fermante). Traduit à part : le « % d' »
+// du texte ne peut pas servir de modèle au catalogue.
+const alerteCPU = "au-dessus de l'objectif de 5 % d'un cœur sur 1 h, hors interface ("
+
 // nomsParties : libellés des parties comptées (charge).
 var nomsParties = map[string]string{"mesures": "réception des mesures", "logs": "réception des logs",
 	"alertes": "règles d'alerte", "interface": "interface", "fond": "tâches de fond"}
@@ -931,7 +938,7 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 		hors = max(0, t1-i1)
 	}
 	if hors >= objectifCPU {
-		l.Etat, l.Alerte = "attention", "au-dessus de l'objectif de 5 % d'un cœur sur 1 h, hors interface ("+pct(hors)+")"
+		l.Etat, l.Alerte = "attention", alerteCPU+pct(hors)+")"
 	}
 	if v, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_gc_secondes_total{job="mirador"}[15m])`, t); ok {
 		parts = append(parts, part{"ramasse-miettes", v})
@@ -941,4 +948,88 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 		l.Chiffres = append(l.Chiffres, chiffreSante{pct(p.v), p.nom})
 	}
 	return l, true
+}
+
+// --- Traduction de la page -------------------------------------------------------
+
+// texteSante : un texte calculé de la page dans la langue demandée. Le
+// texte entier d'abord (traduction exacte ou modèle du catalogue) ; sinon
+// chaque morceau séparé par « · » à part (noms, versions et textes inconnus
+// restent tels quels). Accord anglais ensuite (« (s) » selon le nombre).
+// Le français est rendu tel quel.
+func texteSante(l i18n.Langue, s string) string {
+	if l != i18n.EN || s == "" {
+		return s
+	}
+	if v := i18n.Message(l, s); v != s {
+		return accorderTexteL(l, v)
+	}
+	if strings.HasPrefix(s, alerteCPU) {
+		return i18n.T(l, alerteCPU) + i18n.Valeur(l, strings.TrimPrefix(s, alerteCPU))
+	}
+	p := strings.Split(s, " · ")
+	if len(p) == 1 {
+		// Date relative (« il y a 4 min », « dans 3 h ») : mise en forme seule.
+		if strings.HasPrefix(s, "il y a ") || strings.HasPrefix(s, "dans ") {
+			return i18n.Valeur(l, s)
+		}
+		return s
+	}
+	for i := range p {
+		p[i] = texteSante(l, p[i])
+	}
+	return strings.Join(p, " · ")
+}
+
+// traduireSante : textes de la page en anglais (calculés en français,
+// comme la pastille du menu qui ne garde que des nombres). Le bandeau
+// « à regarder » est refait à partir des lignes traduites.
+func traduireSante(l i18n.Langue, d *donneesSante) {
+	if l != i18n.EN {
+		return
+	}
+	d.Problemes = d.Problemes[:0]
+	for i := range d.Cartes {
+		k := &d.Cartes[i]
+		k.Titre, k.Sous = texteSante(l, k.Titre), texteSante(l, k.Sous)
+		for j := range k.Lignes {
+			x := &k.Lignes[j]
+			if x.Probleme() {
+				d.Problemes = append(d.Problemes, texteSante(l, nomSimple(x.Nom))+": "+texteSante(l, premierTexte(x.Alerte, x.Sous)))
+			}
+			x.Nom, x.Sous, x.Alerte = texteSante(l, x.Nom), texteSante(l, x.Sous), texteSante(l, x.Alerte)
+			x.RootTexte, x.LienTexte = texteSante(l, x.RootTexte), i18n.T(l, x.LienTexte)
+			for n := range x.Chiffres {
+				ch := &x.Chiffres[n]
+				ch.Valeur, ch.Legende = i18n.Valeur(l, i18n.T(l, ch.Valeur)), i18n.T(l, ch.Legende)
+			}
+		}
+		for j := range k.ParMachine {
+			m := &k.ParMachine[j]
+			m.Agent, m.Racine = texteSante(l, m.Agent), texteSante(l, m.Racine)
+			m.Releve = releveSante(l, m.Releve)
+		}
+	}
+	for i := range d.Cases {
+		x := &d.Cases[i]
+		x.Titre, x.Texte = i18n.T(l, x.Titre), texteSante(l, x.Texte)
+	}
+}
+
+// releveSante : « il y a 4 min · pare-feu, SMART » (colonne « Relevé root »).
+func releveSante(l i18n.Langue, s string) string {
+	p := strings.Split(s, " · ")
+	for i, m := range p {
+		if strings.Contains(m, ", ") || m == "pare-feu" || m == "certificats" {
+			lu := strings.Split(m, ", ")
+			for j := range lu {
+				// « pare-feu » : clé au singulier/pluriel (« (s) ») ; ici un seul.
+				lu[j] = i18n.Pluriel(l, 1, i18n.T(l, lu[j]))
+			}
+			p[i] = strings.Join(lu, ", ")
+			continue
+		}
+		p[i] = texteSante(l, m)
+	}
+	return strings.Join(p, " · ")
 }
