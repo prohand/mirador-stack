@@ -733,7 +733,7 @@ echo "================================================================"
 if [ -s "$VARLIB/jeton" ]; then
   echo "$(m " Il attend son approbation : Machines › en attente, dans l'interface." " It is waiting for approval: Machines › To approve, in the web interface.")"
 fi
-echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $MAJ_AUTO")"
+echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $([ "$MAJ_AUTO" = oui ] && echo yes || echo no)")"
 echo "$(m " Suivi : journalctl -u mirador-collector -f" " Follow the logs: journalctl -u mirador-collector -f")"
 echo "$(m " Processus (compagnon sans réseau) : systemctl status mirador-collector-processus" " Processes (companion without network): systemctl status mirador-collector-processus")"
 echo
