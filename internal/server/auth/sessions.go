@@ -49,6 +49,9 @@ type Session struct {
 	Nom           string
 	Generation    int64
 	Etape         string
+	// ParOIDC : ouverte par la connexion unique, sans la 2FA de mirador
+	// (compte lecture lié, SPEC § 177).
+	ParOIDC       bool
 	CSRF          string
 	SecretPropose string // 2FA en cours de création (jamais en base avant confirmation)
 	EssaisCode    int

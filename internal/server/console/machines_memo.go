@@ -33,15 +33,20 @@ func avecMemoMachines(ctx context.Context) context.Context {
 // seulement (ne pas trier ni modifier ses éléments ; un append crée une
 // copie grâce à la capacité limitée).
 func (c *Console) machines(ctx context.Context) ([]flotte.InfoMachine, error) {
+	// Compte limité (SPEC § 176) : seulement les machines de son périmètre.
 	m, _ := ctx.Value(cleMemoMachines{}).(*memoMachines)
 	if m == nil {
-		return flotte.ListerMachines(ctx, c.db)
+		ms, err := flotte.ListerMachines(ctx, c.db)
+		return filtrerMachines(ctx, ms), err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.lu {
+		// Liste COMPLÈTE gardée : le même mémo sert aussi aux calculs
+		// communs sans périmètre (sansPerimetre) ; filtrée à chaque lecture.
 		m.ms, m.err = flotte.ListerMachines(ctx, c.db)
 		m.lu = m.err == nil // une erreur n'est pas gardée
 	}
-	return m.ms[:len(m.ms):len(m.ms)], m.err
+	ms := filtrerMachines(ctx, m.ms)
+	return ms[:len(ms):len(ms)], m.err
 }

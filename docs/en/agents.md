@@ -6,7 +6,7 @@ server. Français : [../agents.md](../agents.md).
 
 ## How it works
 
-1. In mirador: *Machines › Add › Linux or Windows machine*. Optionally pick
+1. In mirador: *Machines › Add › Linux, Windows or FreeBSD machine*. Optionally pick
    the name, site, type and group, then **Create the install command**: an
    **enrolment token** is created.
 2. Paste the command shown on the machine (as root on Linux, as
@@ -37,6 +37,7 @@ Useful options (full list: header of the script):
 | `--sans-logs`, `--sans-metriques` | send only metrics, or only logs |
 | `--auto-update` | signed updates installed automatically |
 | `--ca FILE` | internal certificate authority (PEM), when the server certificate comes from a company PKI; copied to `/etc/mirador-agent/ca.pem` |
+| `--proxy URL` | outgoing HTTP(S) proxy (`http://host:port`, `https://`, `socks5://`, or `direct`): see [Outgoing proxy](#proxy) |
 | `--langue fr\|en` | language of the messages (default: the system's) |
 | `--direct` | old mode without mirador-server (VictoriaMetrics / VictoriaLogs behind a proxy) |
 | `--desinstaller` | remove the agent (then delete the machine in the interface) |
@@ -62,6 +63,12 @@ With `dnf` 5 or `zypper`, the memory limit of the service goes from 150 to
 With SELinux "enforcing" (RHEL, Rocky, Alma, Fedora), the script labels the
 binary folders (`bin_t`); otherwise systemd refuses to start the agent. The
 label is removed on uninstall.
+
+## FreeBSD
+
+FreeBSD 14 and 15, amd64 and arm64: paste the FreeBSD command shown by the
+interface into a root shell (sh or csh). rc.d service, unprivileged
+account, no automatic update. Details: [freebsd.md](freebsd.md).
 
 ## Windows
 
@@ -101,8 +108,9 @@ msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.o
 ```
 
 Properties: `SERVEUR` (server), `JETON` (token), `NOM` (name), `SITE`,
-`ENV`, `CA` (PEM file), `SANSLOGS=1` (no logs), `SANSMETRIQUES=1` (no
-metrics). The token is never written to the msiexec log.
+`ENV`, `CA` (PEM file), `PROXY` (outgoing proxy), `SANSLOGS=1` (no logs),
+`SANSMETRIQUES=1` (no metrics). Neither the token nor the proxy is written to
+the msiexec log.
 
 **GPO** (software installation, which passes no properties): put a
 `mirador-deploiement.conf` file next to the MSI, on the same share (the
@@ -115,7 +123,7 @@ MIRADOR_JETON=mirador_enrol_…
 
 Possible keys: `MIRADOR_SERVEUR`, `MIRADOR_JETON`, `MIRADOR_NOM`,
 `MIRADOR_SITE`, `MIRADOR_ENV`, `MIRADOR_CA` (name of a PEM file next to the
-MSI), `MIRADOR_JOURNAL=non`, `MIRADOR_METRIQUES=non`.
+MSI), `MIRADOR_PROXY`, `MIRADOR_JOURNAL=non`, `MIRADOR_METRIQUES=non`.
 
 **Update**: deploy the MSI of the new version, without properties: the
 configuration is kept. **Removal**: uninstall the "mirador-agent" product
@@ -165,6 +173,41 @@ If the server certificate is signed by a company authority (not a public
 one like Let's Encrypt), give its certificate (PEM) to the agent: `--ca`
 (Linux), `-Ca` (PowerShell), `CA=` (MSI). It is **added** to the system's
 authorities; only authority certificates are accepted.
+
+<a id="proxy"></a>
+## Outgoing proxy
+
+For a machine that only reaches the Internet through a company proxy.
+
+**At installation**: *Machines › Add › Options › HTTP(S) proxy*. The proxy is
+added to the commands shown (download included): `--proxy` (Linux,
+collector), `-Proxy` (PowerShell), `PROXY=` (MSI), `MIRADOR_PROXY=` (GPO
+file). It is kept in `agent.conf` (`MIRADOR_PROXY`).
+
+**Later, in the interface**: *Settings › Agent configuration › HTTP(S) proxy
+to this server*, for all machines, a group or one machine. If the server
+cannot be reached through this proxy for 5 minutes, the agent goes back to
+its local setting on its own (a typo never cuts a machine off) and writes it
+to its log.
+
+Values:
+
+| Value | Effect |
+|---|---|
+| `http://host:port` | HTTP proxy (`CONNECT` tunnel: HTTPS stays end to end) |
+| `https://host:port`, `socks5://host:port` | proxy over HTTPS, or SOCKS5 |
+| `direct` | never a proxy, even if `HTTPS_PROXY` is set |
+| empty | the service's `HTTPS_PROXY` / `NO_PROXY` variables (default) |
+
+A proxy **with a password** (`http://account:password@host:port`) is only
+set in `agent.conf` (Linux: `--proxy`, mode 0640; Windows: `-Proxy` or
+`PROXY=`): never in the interface (it would be stored in clear in the
+database and sent to every machine). NTLM / Kerberos proxies are not
+supported: ask for an exception without authentication for the server
+address.
+
+On Windows, the service sees neither the user's proxy nor the WinHTTP one
+(`netsh winhttp`): this setting is what counts.
 
 <a id="changer-adresse"></a>
 ## Changing the server address

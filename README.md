@@ -40,6 +40,7 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ web
 - Optional modules (hide what you don't use): Docker, bandwidth,
   SNMP, UniFi, IP address management (DHCP leases from dnsmasq, Pi-hole,
   ISC dhcpd, Kea), LAN collector.
+- Prometheus exporters (node_exporter, NUT…) read by the LAN collector.
 - Import of existing Prometheus / vmalert rules.
 - Interface in English and French.
 
@@ -110,6 +111,7 @@ one PowerShell command or an MSI package (GPO, Intune), see
 | Official or self-built | [docs/en/distribution.md](docs/en/distribution.md) |
 | Agent installation (Linux, Windows, MSI, mass deployment) | [docs/en/agents.md](docs/en/agents.md) |
 | Windows agent | [docs/en/windows.md](docs/en/windows.md) |
+| FreeBSD agent | [docs/en/freebsd.md](docs/en/freebsd.md) |
 | Web interface | [docs/en/web-interface.md](docs/en/web-interface.md) |
 | Administration | [docs/en/server-administration.md](docs/en/server-administration.md) |
 | Backup and restore | [docs/en/backup-restore.md](docs/en/backup-restore.md) |

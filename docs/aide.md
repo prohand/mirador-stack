@@ -127,6 +127,38 @@ section de cette page.
   Les « : » sont retirés tout seuls.
 - Mots de passe et clé API : chiffrés sur le serveur, jamais réaffichés.
 
+<a id="exporteurs"></a>
+## Collecteur : exporteurs Prometheus
+
+Page du collecteur › onglet Collecte › **Exporteurs Prometheus** › « + Lire
+un exporteur ».
+
+- **Équipement** : la machine sous laquelle les séries sont rangées (le
+  rattacher au collecteur d'abord).
+- **Nom (job)** : ex. `node`, `nut`, `app`. Réservés : `snmp`, `unifi`,
+  `leazone`, `sondes`, `certificats`, `netflow`, `syslog`,
+  `mirador-agent`, `mirador-collector`.
+- **Adresse** : du LAN seulement, `http://` ou `https://`, avec le chemin
+  (souvent `/metrics`). Pas de redirection, pas de proxy.
+- **Intervalle** : 15 s à 10 min (1 min par défaut).
+- **Garder** : expression régulière sur le nom des séries, pour n'en
+  garder qu'une partie (ex. `node_(cpu|memory|filesystem)_.*`).
+- **Jeton** : envoyé en `Authorization: Bearer`, en https seulement.
+  Chiffré sur le serveur, jamais réaffiché.
+- **Empreinte** : certificat fait maison (même commande que pour UniFi).
+
+Limites : 20 exporteurs par collecteur, 2 000 séries par exporteur (le
+reste est « coupé »), 8 étiquettes par série, page de 8 Mio au plus.
+Les séries `up` et `mirador_…` de l'exporteur sont ignorées ; ses
+étiquettes `instance`, `job`, `site`… deviennent `exported_…`.
+
+Séries ajoutées : `up` (1 lu, 0 échec), `mirador_exporteur_series`,
+`mirador_exporteur_series_coupees`, `mirador_exporteur_duree_secondes`,
+`mirador_releve_erreur{motif}` en cas d'échec.
+
+Un collecteur avec `MIRADOR_SONDES=non` dans son fichier local ne lit
+aucun exporteur (même règle que les sondes).
+
 <a id="modele-listes"></a>
 ## Modèles personnels : listes à tester
 

@@ -31,6 +31,10 @@
 #   --auto-update        mises à jour signées automatiques
 #   --ca FICHIER         autorité de certification interne (PEM) du serveur, en plus
 #                        de celles du système ; copiée dans /etc/mirador-collector/ca.pem
+#   --proxy URL          proxy HTTP(S) sortant (http://hôte:port, https://, socks5://,
+#                        identifiant facultatif), ou « direct » : pour les
+#                        téléchargements et pour le collecteur (MIRADOR_PROXY), gardé
+#                        d'un passage à l'autre
 #   --cle-publique CLE   clé PUBLIQUE de signature (base64) ; sinon demandée au
 #                        serveur à la première installation, puis jamais changée
 #   --sans-verification-signature
@@ -63,7 +67,7 @@ UNITES=/etc/systemd/system
 UTILISATEUR_PROC=mirador-processus
 BIN_PROC=/usr/local/libexec/mirador-collector-processus
 
-BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=non; MODE=installer; CA=""
+BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=non; MODE=installer; CA=""; PROXY_SORTANT=""
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non
 
 # Langue des messages (français ou anglais) : français si la langue du
@@ -102,6 +106,7 @@ while [ $# -gt 0 ]; do
     --binaire)         BINAIRE="${2:-}"; shift 2 ;;
     --auto-update)     MAJ_AUTO=oui; shift ;;
     --ca)              CA="${2:-}"; shift 2 ;;
+    --proxy)           PROXY_SORTANT="${2:-}"; shift 2 ;;
     --cle-publique)    CLE_PUBLIQUE="${2:-}"; shift 2 ;;
     --afficher-config) MODE=afficher; shift ;;
     --desinstaller)    MODE=desinstaller; shift ;;
@@ -149,6 +154,18 @@ fi
 if [ -n "$CA" ]; then
   [ -r "$CA" ] && grep -q -- "-----BEGIN CERTIFICATE-----" "$CA" || die "--ca : « $CA » n'est pas un fichier PEM lisible" "--ca: '$CA' is not a readable PEM file"
 fi
+# Proxy sortant (--proxy, SPEC § 174) : gardé d'un passage à l'autre ; même
+# forme que celle acceptée par le collecteur ; jamais affiché.
+if [ -z "$PROXY_SORTANT" ] && [ -r "$ETC/collector.conf" ]; then
+  PROXY_SORTANT=$(sed -n 's/^MIRADOR_PROXY=//p' "$ETC/collector.conf" | head -1)
+fi
+if [ -n "$PROXY_SORTANT" ]; then
+  case "$PROXY_SORTANT" in
+    direct|aucun|none) ;;
+    *) printf '%s' "$PROXY_SORTANT" | grep -Eq '^(https?|socks5)://([^/@[:space:]"]+@)?([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]):[0-9]{1,5}/?$' \
+         || die "--proxy : http://hôte:port (ou https://, socks5://), ou « direct »" "--proxy: http://host:port (or https://, socks5://), or 'direct'" ;;
+  esac
+fi
 echo "$NOM" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "--nom : lettres, chiffres, . _ - (63 caractères)" "--nom: letters, digits, . _ - only (63 characters)"
 if [ -n "$JETON" ]; then
   echo "$JETON" | grep -Eq '^mirador_enrol_[A-Za-z0-9_-]{20,200}$' || die "jeton d'enrôlement illisible" "unreadable enrolment token"
@@ -164,6 +181,7 @@ config_collecteur() {
 MIRADOR_NOM=$NOM
 MIRADOR_SERVEUR=$SERVEUR
 $([ -n "$CA" ] && echo "MIRADOR_CA=$ETC/ca.pem" || true)
+$([ -n "$PROXY_SORTANT" ] && echo "MIRADOR_PROXY=$PROXY_SORTANT" || true)
 MIRADOR_FICHIER_TOKEN=$VARLIB/token
 MIRADOR_FICHIER_JETON=$VARLIB/jeton
 MIRADOR_FICHIER_CLES=$ETC/cles-publiques.txt
@@ -373,7 +391,8 @@ EOF
 }
 
 if [ "$MODE" = afficher ]; then
-  echo "----- $ETC/collector.conf"; config_collecteur
+  # Mot de passe éventuel du proxy masqué à l'affichage.
+  echo "----- $ETC/collector.conf"; config_collecteur | sed -E 's#^(MIRADOR_PROXY=[a-z0-9]+://)[^@/]*@#\1***@#'
   echo "----- mirador-collector.service"; unite_collecteur
   echo "----- mirador-collector-retour.service"; unite_retour
   echo "----- mirador-collector-processus.service"; unite_processus
@@ -394,12 +413,20 @@ nettoyer() { # dossiers temporaires, effacés à la sortie du script
   if [ -n "$ESSAI" ]; then rm -rf -- "$ESSAI"; fi
 }
 trap nettoyer EXIT
+# Proxy sortant des téléchargements (--proxy) : dans les fichiers de
+# configuration de curl / wget, pas sur la ligne de commande (« ps »).
+case "$PROXY_SORTANT" in
+  "") : > "$TELE/proxy.curl"; : > "$TELE/proxy.wget" ;;
+  direct|aucun|none) printf 'noproxy = "*"\n' > "$TELE/proxy.curl"; printf 'use_proxy = off\n' > "$TELE/proxy.wget" ;;
+  *) printf 'proxy = "%s"\n' "$PROXY_SORTANT" > "$TELE/proxy.curl"; printf 'use_proxy = on\nhttps_proxy = %s\n' "$PROXY_SORTANT" > "$TELE/proxy.wget"
+     case "$PROXY_SORTANT" in socks5://*) command -v curl >/dev/null 2>&1 || die "--proxy socks5:// : curl est nécessaire" "--proxy socks5://: curl is required" ;; esac ;;
+esac
 telecharger() { # URL FICHIER ENTETES
   if command -v curl >/dev/null 2>&1; then
     printf 'header = "Authorization: Bearer %s"\n' "$AUTH" > "$TELE/curl.conf"
-    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
+    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/proxy.curl" -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
   elif command -v wget >/dev/null 2>&1; then
-    printf 'header = Authorization: Bearer %s\n' "$AUTH" > "$TELE/wgetrc"
+    { printf 'header = Authorization: Bearer %s\n' "$AUTH"; cat "$TELE/proxy.wget"; } > "$TELE/wgetrc"
     WGETRC="$TELE/wgetrc" wget -q --https-only ${CA:+--ca-certificate="$CA"} -S -O "$2" "$1" 2>"$3"
   else
     die "curl ou wget est nécessaire (ou utiliser --binaire)" "curl or wget is required (or use --binaire)"
@@ -679,9 +706,9 @@ if [ -n "$CLE_PUBLIQUE" ]; then
   CLES=$(echo "$CLE_PUBLIQUE" | tr ', ' '\n\n' | sed '/^$/d'); ORIGINE="option --cle-publique"
 elif [ ! -s "$FICHIER_CLES" ]; then
   if command -v curl >/dev/null 2>&1; then
-    CLES=$(curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
+    CLES=$(curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/proxy.curl" "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
   else
-    CLES=$(wget -q --https-only ${CA:+--ca-certificate="$CA"} -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
+    CLES=$(WGETRC="$TELE/proxy.wget" wget -q --https-only ${CA:+--ca-certificate="$CA"} -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
   fi
   ORIGINE="serveur $SERVEUR"
 fi

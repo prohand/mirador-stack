@@ -51,8 +51,11 @@ func (c *Console) instant(ctx context.Context, expr string, t time.Time) ([]aler
 	if c.lecteur == nil {
 		return nil, errors.New("métriques indisponibles")
 	}
+	// Compte limité (SPEC § 176) : son résultat (filtré) n'est jamais servi à
+	// un autre compte, ni l'inverse.
+	cle := perimetreDe(ctx).cle() + expr
 	c.cache.mu.Lock()
-	e, ok := c.cache.tout[expr]
+	e, ok := c.cache.tout[cle]
 	c.cache.mu.Unlock()
 	if ok && t.Before(e.expire) {
 		return e.ech, e.err
@@ -68,7 +71,7 @@ func (c *Console) instant(ctx context.Context, expr string, t time.Time) ([]aler
 	if len(c.cache.tout) >= cacheRequetesMax {
 		c.cache.tout = map[string]entreeRequete{}
 	}
-	c.cache.tout[expr] = entreeRequete{ech: ech, err: err, expire: t.Add(dureeCacheRequete)}
+	c.cache.tout[cle] = entreeRequete{ech: ech, err: err, expire: t.Add(dureeCacheRequete)}
 	c.cache.mu.Unlock()
 	return ech, err
 }
@@ -640,8 +643,13 @@ func (c *Console) donneesCourbe(q *req) {
 		return
 	}
 	c.completerTous(q.r.Context(), t, vals, q.t)
+	// Compte limité (SPEC § 176) : ni seuil ni annotations d'une machine
+	// hors de son périmètre (les mesures, elles, sont filtrées à la lecture).
+	horsPerimetre := vals["instance"] != "" && !perimetreDe(q.r.Context()).voit(vals["instance"])
 	donnees := c.courbe(q.r.Context(), p.Requetes, p.Unite, vals, d, q.t)
-	donnees.Seuil = c.seuilModele(q.r.Context(), p.SeuilModele, vals["instance"])
+	if !horsPerimetre {
+		donnees.Seuil = c.seuilModele(q.r.Context(), p.SeuilModele, vals["instance"])
+	}
 	donnees.Empile = p.Empile
 	// Semaine dernière : même période décalée de 7 jours (une seule courbe).
 	if q.r.URL.Query().Get("comparer") == "1" && len(donnees.Series) == 1 && !p.Empile && d <= 7*24*time.Hour {
@@ -650,7 +658,7 @@ func (c *Console) donneesCourbe(q *req) {
 			donnees.Precedent = avant.Series[0].V
 		}
 	}
-	if n := len(donnees.X); n > 1 && q.r.URL.Query().Get("annoter") == "1" {
+	if n := len(donnees.X); n > 1 && q.r.URL.Query().Get("annoter") == "1" && !horsPerimetre {
 		fin := time.Unix(donnees.X[n-1], 0).Add(pasPour(d))
 		if fin.After(q.t) {
 			fin = q.t

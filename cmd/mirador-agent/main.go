@@ -146,6 +146,9 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 	if !*collecteRoot {
 		cfg = distant.ConfigAuDemarrage(locale, journal)
 	}
+	// Proxy sortant (MIRADOR_PROXY ou interface, SPEC § 174), avant tout
+	// échange avec le serveur.
+	distant.ReglerProxy(cfg.Proxy)
 
 	if *collecteRoot {
 		// Pas de token ni de réseau : l'assistant écrit seulement un fichier.
@@ -337,10 +340,11 @@ func gardeServices(cfg config.Agent) func(string) bool {
 	return func(u string) bool { return suivis[u] }
 }
 
-// installateur : mises à jour automatiques de l'agent ; pas sous Windows pour
-// l'instant (SPEC § 168 : remplacement d'un service en marche à faire en v2).
+// installateur : mises à jour automatiques de l'agent, sous Linux seulement
+// pour l'instant (Windows, SPEC § 168 : remplacement d'un service en marche
+// à faire en v2 ; FreeBSD, SPEC § 175 : pas de version signée publiée).
 func installateur(dossierBin, chemin string) *majagent.Installateur {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS != "linux" {
 		return nil
 	}
 	return majagent.NewInstallateur(dossierBin, chemin)

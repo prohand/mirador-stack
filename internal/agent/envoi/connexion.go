@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"sync/atomic"
 	"time"
@@ -20,6 +21,33 @@ import (
 // autorites : autorités de confiance des échanges avec mirador-server ; nil :
 // celles du système (défaut). Réglée une fois au démarrage (MIRADOR_CA).
 var autorites atomic.Pointer[x509.CertPool]
+
+// proxyImpose : proxy réglé par MIRADOR_PROXY (SPEC § 174) ; nil : celui
+// des variables d'environnement (défaut). Réglé une fois au démarrage.
+var proxyImpose atomic.Pointer[reglageProxy]
+
+// reglageProxy : u nil = connexion directe, sans proxy.
+type reglageProxy struct{ u *url.URL }
+
+// ReglerProxy impose le proxy des échanges avec mirador-server : u nil et
+// direct vrai = jamais de proxy ; u nil et direct faux = variables
+// d'environnement (HTTPS_PROXY, NO_PROXY). Le tunnel (CONNECT) ne voit
+// que l'adresse du serveur : le TLS reste de bout en bout.
+func ReglerProxy(u *url.URL, direct bool) {
+	if u == nil && !direct {
+		proxyImpose.Store(nil)
+		return
+	}
+	proxyImpose.Store(&reglageProxy{u: u})
+}
+
+// proxyServeur : fonction Proxy du transport.
+func proxyServeur(r *http.Request) (*url.URL, error) {
+	if p := proxyImpose.Load(); p != nil {
+		return p.u, nil
+	}
+	return http.ProxyFromEnvironment(r)
+}
 
 // tailleMaxCA : un fichier d'autorités plus gros est refusé (protection mémoire).
 const tailleMaxCA = 1 << 20
@@ -94,7 +122,7 @@ const (
 )
 
 // TransportServeur : transport HTTPS des échanges avec mirador-server
-// (TLS 1.2 minimum, autorités du système, proxy de l'environnement,
+// (TLS 1.2 minimum, autorités du système, proxy imposé ou de l'environnement,
 // vérification des connexions HTTP/2).
 func TransportServeur() *http.Transport {
 	return &http.Transport{
@@ -103,7 +131,7 @@ func TransportServeur() *http.Transport {
 		IdleConnTimeout:     90 * time.Second,
 		TLSHandshakeTimeout: 10 * time.Second,
 		ForceAttemptHTTP2:   true,
-		Proxy:               http.ProxyFromEnvironment,
+		Proxy:               proxyServeur,
 		HTTP2: &http.HTTP2Config{
 			SendPingTimeout:  pingApres,
 			PingTimeout:      pingSansReponse,

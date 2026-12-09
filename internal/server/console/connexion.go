@@ -45,6 +45,8 @@ type donneesConnexion struct {
 	// PKSeule : la page de connexion propose la passkey seule (sans mot de
 	// passe) ; PKDomaine est alors rempli, le défi est demandé au clic.
 	PKSeule bool
+	// OIDC : texte du bouton de connexion unique (vide : pas de bouton, SPEC § 177).
+	OIDC string
 	// Confiance : la case « Rester connecté sur cet appareil » est proposée
 	// (réglage de la page Sécurité, SPEC § 78).
 	Confiance bool
@@ -68,6 +70,9 @@ func (c *Console) pageConnexionAvec(w http.ResponseWriter, r *http.Request, code
 	d.PKDomaine = c.passkeySeule(r)
 	d.PKSeule = d.PKDomaine != ""
 	d.Confiance = !c.securite.Load().SansConfiance
+	if reg := c.lireOIDC(r.Context()); reg.pret() {
+		d.OIDC = reg.bouton()
+	}
 	c.gab(langueRequete(r)).rendreSeuleCode(w, code, "connexion", "Connexion", d)
 }
 

@@ -687,6 +687,7 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
 	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
 	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)"},
+	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes"},
 	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, modules affichés, adresses, debug"},
 	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
 }
@@ -744,6 +745,9 @@ type Page struct {
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
 	// Caches : modules masqués (Réglages › Interface › Modules, SPEC § 167).
 	Caches map[string]bool
+	// Limite : compte limité à un site ou à un groupe (SPEC § 176) : menu
+	// réduit (Machines, Alertes, Logs), compteurs de son périmètre seulement.
+	Limite bool
 	D      any
 }
 
@@ -791,12 +795,23 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if p.Disposition == "" {
 		p.Disposition = "gauche"
 	}
+	perim := perimetreDe(q.r.Context())
+	p.Limite = perim != nil
 	if c.opt.Alertes != nil {
 		for _, a := range c.opt.Alertes.EnCours() {
-			if a.Etat == "active" {
+			if a.Etat == "active" && perim.voit(a.Machine()) {
 				p.NbAlertes++
 			}
 		}
+	}
+	if p.Limite {
+		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
+		// fonctionnement du serveur : rien hors de son périmètre.
+		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer = nil, false, false, false, false
+		construireMenu(&p, q.u)
+		p.ClassesAccueil = classesAccueil(q.u)
+		c.gab(q.l).executer(q.w, code, nom, p)
+		return
 	}
 	if c.lecteur != nil {
 		p.NbAValider = len(c.aValider(q.r.Context(), q.t))

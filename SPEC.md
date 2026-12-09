@@ -11161,3 +11161,319 @@ System32), script Linux (signature vérifiée avant lancement).
 
 **Coût** : nul à l'exécution (contrôles faits à l'installation ou à
 l'enregistrement d'un réglage ; une requête de plus sur la page Ajouter).
+
+## 174. Proxy HTTP(S) sortant, réglable dans l'interface (09/12, demande de l'utilisateur) **[À valider]**
+
+Besoin : des machines qui ne sortent vers Internet que par un proxy
+d'entreprise ; et (demande du même jour) « le maximum de choses
+configurable dans l'interface web ».
+
+- **Agent et collecteur** : clé `MIRADOR_PROXY` du fichier local :
+  `http://`, `https://` ou `socks5://hôte:port` (identifiant facultatif),
+  `direct` (jamais de proxy), vide (variables `HTTPS_PROXY` / `NO_PROXY`,
+  comme avant). Elle sert à **tous** les échanges avec mirador-server
+  (enrôlement, envoi, configuration, mises à jour) : un seul transport
+  (`envoi.TransportServeur`). Tunnel `CONNECT` : le TLS reste de bout en
+  bout, le certificat du serveur est vérifié comme sans proxy (autorité
+  interne comprise, § 169).
+- **Interface** :
+  - *Machines › Ajouter › Options › Proxy HTTP(S)* : ajouté aux quatre
+    commandes (`--proxy`, `-Proxy`, `PROXY=`, `MIRADOR_PROXY=` de la GPO),
+    téléchargement compris (`curl -x`, `Invoke-WebRequest -Proxy`). Forme
+    stricte (`http(s)://hôte:port`, sans identifiant), vérifiée **avant** de
+    créer le jeton ;
+  - *Réglages › Configuration des agents › Proxy HTTP(S) vers ce serveur* :
+    défaut, groupe ou machine (clé `proxy` de la configuration distante,
+    capacité `proxy`).
+- **Garde-fou du réglage distant** : un proxy choisi dans l'interface qui ne
+  mène pas au serveur (aucun battement réussi en 5 min) est abandonné pour
+  le réglage local, jusqu'au prochain démarrage de l'agent ; message dans le
+  journal de l'agent. Une faute de frappe ne coupe donc jamais une machine
+  (comme le retour arrière d'une mise à jour, § 22).
+- **Pas de mot de passe dans l'interface** : la configuration distante est
+  gardée en clair en base, dans l'audit et chez chaque agent. Un proxy avec
+  identifiant se règle dans `agent.conf` seulement (0640 sous Linux, dossier
+  fermé sous Windows), jamais affiché (`--afficher-config` le masque ;
+  propriété MSI cachée du journal ; dans les fichiers de configuration de
+  curl / wget, pas dans `ps`).
+- **Capacités** : le serveur accepte désormais un en-tête de capacités de
+  400 caractères (100 avant) ; les binaires restent sous 100 (94 pour
+  l'agent) pour les serveurs plus anciens — vérifié par un test.
+- **Non pris en charge** : proxys NTLM / Kerberos (bibliothèque standard de
+  Go) ; proxy WinHTTP / de l'utilisateur sous Windows (le service ne les
+  voit pas : c'est `MIRADOR_PROXY` qui compte) ; `socks5://` pour le
+  téléchargement PowerShell (Invoke-WebRequest).
+- **Coût** : binaire de l'agent +8 Kio ; à l'exécution, une fonction appelée
+  à chaque nouvelle connexion (lecture d'un pointeur) ; une goroutine en
+  attente seulement si le proxy vient de l'interface, 5 min au plus. RAM,
+  CPU, disque : rien de mesurable.
+- **Menaces** :
+  - serveur (ou compte admin) malveillant qui règle un proxy à lui : il ne
+    voit qu'un tunnel TLS vers le vrai serveur (certificat vérifié), pas les
+    données ; au pire, il coupe la machine 5 min, puis retour au réglage
+    local ;
+  - même cas, proxy pointé vers une machine du LAN : l'agent ouvre une
+    connexion TCP et envoie `CONNECT` (petite sonde de port, comme les
+    sondes réseau que le serveur peut déjà demander au collecteur) ;
+  - injection dans `agent.conf` ou dans les commandes root : forme stricte
+    partout (pas de saut de ligne, d'espace, de `;`, de chemin) ; essais de
+    `proxy\nMIRADOR_MAJ_AUTO=oui` refusés (MSI, agent) ;
+  - mot de passe du proxy : jamais dans la base, les journaux, l'audit ou
+    la ligne de commande (voir plus haut) ;
+  - ancien agent : la clé ne lui est pas envoyée (sinon il refuserait toute
+    sa configuration).
+
+## 175. Agent FreeBSD (09/12, demande de l'utilisateur, « c sans macOS ») **[À valider]**
+
+Besoin : surveiller des machines FreeBSD (serveurs, pare-feu, NAS) avec le
+même agent. macOS écarté par l'utilisateur.
+
+- **Collecte** sans programme externe ni root, par `sysctl` et
+  `getfsstat` (paquet `golang.org/x/sys/unix`, déjà utilisé) : CPU
+  (`kern.cp_times`), charge, démarrage, mémoire (`hw.physmem`, pages
+  libres, inactives et *laundry*), swap (`vm.swap_info`), systèmes de
+  fichiers, interfaces (`net.link.generic.ifdata`), `uname`. Mêmes noms de
+  métriques que sous Linux (tableaux de bord et règles communs). Les
+  structures C lues à la main (`xswdev`, `ifmibdata` / `if_data`,
+  `loadavg`, `clockinfo`) ont leurs décalages testés sous Linux
+  (`TestStructuresFreeBSD`) et **vérifiés en vrai** dans la CI (VM FreeBSD
+  14.5 et 15.1 : valeurs comparées à `sysctl`, `df`, `swapinfo`,
+  `netstat -ibn`).
+- **Logs** : `/var/log/messages` (lisible par tous par défaut), lu toutes
+  les 2 s, rotation et troncature suivies (inode + position), position
+  gardée dans `journal.cursor` ; format syslog BSD, niveau deviné du texte.
+  Même chaîne ensuite que journald (masquage, débit, bruit).
+- **Ce qui est coupé** (`adapterSysteme`) : systemd, apt, températures,
+  Docker, assistant root, pare-feu, SMART, certificats. Capacités annoncées
+  = celles de Windows (`CapacitesFreeBSD`) : le serveur ne lui envoie ni
+  Proxmox, ni IPAM, ni relevé en direct.
+- **Pas de mise à jour automatique** : le serveur ne publie et ne signe que
+  des binaires Linux (un agent FreeBSD recevrait un binaire Linux) ;
+  l'installateur de mises à jour n'est créé que sous Linux. Mise à jour =
+  relancer le script (le token de la machine suffit).
+- **Installation** : `mirador-agent-install-freebsd.sh`, sh POSIX (FreeBSD
+  n'a pas bash), servi par le serveur (`/api/agent/v1/install/freebsd`) ;
+  binaire embarqué dans l'image (`…/install/binary?systeme=freebsd`, amd64
+  et arm64, jeton exigé, non signé : `X-Mirador-Signe: non`). Compte
+  `mirador-agent` (`pw`), binaire root dans `/usr/local/sbin`, configuration
+  `/usr/local/etc/mirador-agent` (0640), état `/var/db/mirador-agent`
+  (0700), service rc.d lancé par `daemon(8)` (relance après 10 s,
+  messages dans syslog). Commande affichée dans *Machines › Ajouter* avec
+  les options choisies (nom, envoi, proxy) ; `env MIRADOR_JETON=…` pour
+  marcher aussi sous csh (shell de root jusqu'à FreeBSD 13).
+- **Interface** : modèle de surveillance **FreeBSD** (CPU, charge, mémoire,
+  disque, inodes UFS, disque bientôt plein, erreurs réseau, redémarrage,
+  trafic ; seuils réglables par machine ou groupe), réglages d'agent
+  habituels (*Configuration des agents* : exclusions, intervalle, logs,
+  proxy…).
+- **Choix écartés** : `fetch` (base) au lieu de curl — ne sait pas envoyer
+  d'en-tête, le jeton irait dans l'adresse (journaux) ; lecture des logs
+  par `syslogd` en réseau — ouvrirait un port ; binaire armv7 — rare,
+  +8 Mo dans l'image ; action tierce pour la VM de la CI — image officielle
+  et QEMU suffisent (empreinte de l'image figée dans `ci.yml`).
+- **Coût** :
+  - binaire : 8,7 Mo (amd64), 8,0 Mo (arm64) ; image du serveur : +16,7 Mo ;
+    l'agent Linux ne change pas (fichiers FreeBSD étiquetés `freebsd`) ;
+  - une ligne de syslog : 0,5 µs, 144 octets, 2 allocations ; fichier ouvert
+    toutes les 2 s, seule la partie ajoutée est lue ;
+  - RAM / CPU de l'agent : mesurés dans la VM de la CI (tâche `freebsd`,
+    2 min 30), reportés dans PROGRES.md.
+- **Menaces** :
+  - binaire non signé : comparé à l'empreinte envoyée par le serveur dans
+    la même connexion HTTPS, et à `--sha256` (SHA256SUMS de la version)
+    s'il est donné ; même niveau que Windows (§ 168), documenté ;
+  - jeton et mot de passe du proxy : dans le fichier de configuration de
+    curl (dossier root 0700), jamais en argument (`ps`) ; mot de passe
+    masqué par `--afficher-config` ;
+  - lien symbolique posé par l'agent dans son dossier pour faire écrire
+    root ailleurs : `install -S` (fichier temporaire puis renommage, aucun
+    lien suivi) ; vérification de la configuration par `chroot -u -g`,
+    sous le compte de l'agent ;
+  - agent compromis : compte sans droits, binaire et service root, il ne
+    peut ni se remplacer ni changer son service ; `/var/run/mirador-agent`
+    (fichier pid de `daemon`) appartient à root ;
+  - logs : `/var/log/messages` peut contenir des données sensibles ; mêmes
+    règles de masquage que sous Linux ; envoi des logs coupé par
+    `--sans-logs` ou dans l'interface ;
+  - aucun port ouvert, aucune commande reçue du serveur (inchangé).
+
+## 176. Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur, « e ») **[À valider]**
+
+- **Besoin** : donner à une personne (prestataire, équipe d'un site) la vue
+  de ses machines seulement, sans le reste du parc.
+- **Réglage dans l'interface** : Utilisateurs › Modifier › **Accès** :
+  sites OU groupes (20 au plus), rien = tout le parc. Code 2FA demandé,
+  entrée « utilisateur_perimetre » dans le journal d'audit.
+- **Pour qui** : comptes « lecture » seulement. Un admin peut tout changer,
+  une limite n'aurait pas de sens ; passer un compte en admin efface sa
+  limite (même requête SQL que le rôle).
+- **Stockage** : colonne `utilisateurs.perimetre` (« site:a,b » ou
+  « groupe:x »), migration 0052. Valeur illisible (base modifiée à la
+  main) = aucune machine, jamais tout le parc.
+- **Comment c'est appliqué** (sûr par défaut) :
+  - le périmètre est calculé à chaque requête (machines dont le site ou le
+    groupe ACTUEL est dans la liste) et posé dans le contexte de la requête ;
+  - une route n'est ouverte à un compte limité que si elle est déclarée
+    `c.limite(...)` : Machines (liste, fiche, détails, direct), Alertes
+    (liste, frise, fiche), Logs (page, direct, flux, export), courbes
+    (`/data/chart`), Mon compte. Toutes les autres : 403 (« / » renvoie
+    vers /machines). Une nouvelle page est donc fermée tant qu'on ne l'a pas
+    vérifiée ;
+  - filtres posés aux points de passage uniques, pas page par page :
+    - liste des machines (`c.machines`) ;
+    - **métriques** : filtre `instance=~"noms du périmètre et leurs anciens
+      noms"` ajouté à toute lecture de la source (Select, LabelValues,
+      LabelNames) : aucune requête PromQL ne peut le contourner ;
+    - **logs** : `chercherLogs` (seul appel au moteur) force `host` dans le
+      périmètre ; une machine demandée hors périmètre = résultat vide ;
+    - **alertes** : historique filtré en SQL (`IN`), alertes en cours,
+      frise et sites injoignables filtrés, fiche d'une autre machine = 404 ;
+  - caches partagés entre comptes : clé préfixée par le périmètre, ou
+    calcul commun puis filtre par machine, ou pas de cache pour un compte
+    limité (conteneurs) ;
+  - menu réduit (Machines, Alertes, Logs), compteurs de son périmètre
+    seulement, pas de bandeaux du serveur (mode ombre, actions à confirmer).
+  - **notifications push** : un compte limité est exclu de l'envoi à tous
+    (il recevrait les alertes de tout le parc) ; bloc masqué dans « Mon
+    compte ». Les autres canaux (ntfy, e-mail, Olvid) sont réglés par
+    l'admin, pas par compte.
+- **Coût** : mesuré sur 1 500 machines, ~50 µs et ~23 Kio par page d'un
+  compte limité (liste filtrée et filtre des métriques). Rien pour les
+  autres comptes (pas de périmètre dans le contexte). Une colonne texte en
+  base. Pas de nouveau processus ni de mémoire gardée.
+- **Modèle de menaces** :
+  - accès à une page non prévue en tapant l'adresse : refusé (liste
+    blanche de routes) ;
+  - requête PromQL ou recherche de logs écrite à la main (`/data/chart`,
+    export) : filtrées à la source, pas dans la page ;
+  - fuite par un cache rempli par un autre compte : clés séparées (testé :
+    compte limité, puis admin, puis limité, puis périmètre vide) ;
+  - noms d'autres sites : listes Sites/Groupes des filtres réduites à
+    celles de ses machines ;
+  - machine déplacée : périmètre recalculé à chaque requête ;
+  - limites connues : les noms de règles d'alerte et les textes fixes de
+    l'interface restent visibles (pas des données du parc) ; une machine
+    sans site ni groupe n'est visible que des comptes sans limite.
+- Tests : `perimetre_test.go` (routes, machines, alertes, logs, métriques,
+  cache, formulaire), contrôle : les tests échouent si le filtre est retiré.
+
+## 177. Connexion unique OpenID Connect (09/12, demande de l'utilisateur, « d ») **[À valider]**
+
+- **Réglage dans l'interface** : Réglages › Connexion unique (admin, code
+  2FA toujours demandé, audit « reglage_oidc », secret du client chiffré
+  avec la clé des secrets, masqué à l'export et dans l'audit).
+- **Choix technique** : client écrit avec la bibliothèque standard
+  (`internal/server/oidc`, ~450 lignes), comme les passkeys. Écarté :
+  `coreos/go-oidc` + `x/oauth2` + `go-jose` (trois dépendances pour
+  quatre fonctions). Coût mesuré : binaire du serveur +130 Kio ; mémoire :
+  une configuration et quelques clés gardées une heure, 500 connexions en
+  cours au plus (~100 Kio au pire) ; rien quand c'est désactivé.
+- **Parcours** : code d'autorisation + PKCE S256 + state + nonce ; cookie
+  `mirador_oidc` (HttpOnly, Secure, SameSite=Lax, chemin /login/oidc, 10
+  min) lié à la connexion en cours (code reçu dans un autre navigateur =
+  refusé) ; une seule utilisation. Seul le jeton d'identité sert.
+- **Jeton vérifié** : signature RS/PS 256-512, ES 256-512, EdDSA (jamais
+  « none » ni HS256), clé RSA ≥ 2048 bits, point EC sur la courbe ; iss,
+  aud, azp, exp, iat (2 min de tolérance), nonce. Clés du fournisseur
+  relues au plus toutes les 30 s pour un kid inconnu (changement de clé).
+  Fournisseur en https:// seulement ; émetteur annoncé = émetteur réglé.
+- **Comptes** :
+  - lien compte ↔ identité (« émetteur|sujet », colonne `oidc_sujet`,
+    index unique, migration 0053) posé à la première connexion ;
+  - nom tiré d'une revendication (preferred_username par défaut) ; e-mail
+    accepté seulement du domaine réglé (et vérifié si la revendication est
+    `email`) ;
+  - compte existant **jamais lié par son nom s'il est admin** (sinon une
+    identité « admin » créée chez le fournisseur prendrait le compte) ;
+    liaison par « Mon compte » (lien GET avec le jeton CSRF : un formulaire
+    serait bloqué par `form-action 'self'` à la redirection) ;
+  - création en option, rôle lecture ou admin (groupe des admins, à la
+    création seulement) ; groupe requis vérifié à chaque connexion.
+- **2FA** : admins toujours (les actions sensibles demandent le code) ;
+  lecture en option. Session ouverte sans 2FA marquée `ParOIDC` : acceptée
+  seulement pour un compte lecture encore lié (lien retiré, compte passé
+  admin = session fermée).
+- **Modèle de menaces** :
+  - jeton forgé ou rejoué : signature, nonce, state, cookie lié, PKCE ;
+  - prise d'un compte par le nom : pas pour les admins, option pour les
+    comptes lecture, lien unique ensuite ;
+  - fournisseur compromis : il ouvre les comptes qu'il connaît, pas la 2FA
+    des admins ; la connexion par mot de passe reste en secours ;
+  - liaison forcée par une page tierce : jeton CSRF exigé ;
+  - refus non comptés dans le verrouillage par adresse (rien n'est deviné,
+    et un réglage faux bloquerait le bureau) ; journalisés.
+- Tests : `oidc_test.go` (paquet : algorithmes, 15 refus, rotation de clé,
+  découverte, client_secret_post), `console/oidc_test.go` (parcours
+  complet avec un faux fournisseur local : création, reconnexion, refus,
+  admin, groupes, liaison, compte désactivé).
+
+## 178. Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur, « f ») **[À valider]**
+
+- **But** : lire la page `/metrics` d'un exporteur du LAN (node_exporter,
+  NUT, imprimante, application…) sans installer d'agent, et ranger les
+  séries sous le nom d'un équipement rattaché au collecteur.
+- **Réglage dans l'interface** : page du collecteur › Collecte ›
+  « Exporteurs Prometheus » (admin, code 2FA, audit « config_agent »).
+  Par exporteur : équipement, nom (job), adresse, intervalle (15 s à
+  10 min, 1 min par défaut), filtre « Garder » (expression régulière sur
+  le nom), jeton facultatif (https seulement, chiffré avec la clé des
+  secrets, jamais réaffiché, gardé à la modification si l'adresse et
+  l'empreinte ne changent pas), empreinte du certificat. 20 exporteurs
+  par collecteur.
+- **Configuration** : clé `prom` de la configuration du collecteur ;
+  capacité `prom` (retirée par le serveur pour un collecteur plus ancien,
+  qui refuserait sinon toute sa configuration) ; exporteur d'un
+  équipement détaché retiré ; jeton déchiffré à l'envoi au seul
+  collecteur.
+- **Choix technique** : lecteur du format texte écrit ici
+  (`internal/collecteur/prom`, ~200 lignes) : `prometheus/common/expfmt`
+  tirerait protobuf et une dizaine de paquets pour la même chose. Le
+  format OpenMetrics se lit de la même façon (exemplaires, `# EOF`
+  ignorés). Horodatages de la page ignorés (heure de la lecture).
+- **Limites** (mémoire et quotas du serveur : 5 000 séries par machine) :
+  2 000 séries par exporteur (le reste compté dans
+  `mirador_exporteur_series_coupees`), 8 étiquettes par série (sinon
+  coupée, jamais tronquée), noms de 200 caractères au plus, valeurs
+  nettoyées (UTF-8, sans contrôle, 256 octets), page de 8 Mio, ligne de
+  1 Mio, délai min(intervalle, 20 s).
+- **Séries envoyées** : celles de la page, `instance` = équipement, `job`
+  = nom ; plus `up`, `mirador_exporteur_series`,
+  `mirador_exporteur_series_coupees`, `mirador_exporteur_duree_secondes`
+  et, en échec, `mirador_releve_erreur{motif}` (liste fermée, comme
+  Leazone ; jamais le texte de l'erreur). En échec, rien de la page
+  n'est gardé (pas de lot partiel).
+- **Coût mesuré** (pire cas : 20 exporteurs de 2 000 séries) :
+  - lecture d'une page de 2 000 séries : 1,7 ms, 250 Kio alloués ;
+  - 20 lectures : 64 ms de CPU par tour (0,1 % d'un cœur à 1 min) ;
+  - mémoire gardée entre deux tours : ~2 Mio (le lot est lâché dès son
+    envoi) ; départs étalés de 2 s pour ne pas lire les 20 en même temps
+    (pic ~2,5 Mio au lieu de ~13 Mio) ;
+  - remote write : 530 Kio par tour pour 40 000 séries ;
+  - binaire du collecteur : +40 Kio ; rien sans exporteur réglé ;
+  - console : 3 requêtes instantanées par affichage de la page du
+    collecteur (4 si un exporteur est en échec), seulement s'il y en a.
+- **Modèle de menaces** :
+  - le serveur fait lire une adresse au collecteur (comme une sonde
+    HTTP) : adresse privée du LAN seulement, contrôlée à la saisie puis
+    à chaque connexion après résolution du nom (`ControleLAN`, comme
+    SNMP, UniFi et Leazone : boucle locale, lien local et métadonnées des
+    clouds refusés), pas de redirection, pas de proxy, GET seulement ; veto
+    local `MIRADOR_SONDES=non` (fichier de root) : aucun exporteur lu ;
+  - exporteur hostile : page bornée (taille, lignes, séries, étiquettes),
+    ne peut pas écrire sous un autre équipement (`instance`, `job`,
+    `site`, `env`, `groupe`, `collecteur` renommés `exported_…`), ni
+    imiter nos séries (`up`, `mirador_…` ignorées), ni sortir de son
+    filtre (« Garder » compilé seul puis ancré) ;
+  - jeton : jamais en http (refusé), chiffré en base, absent de l'audit,
+    des pages et des messages d'erreur ; certificat vérifié ou épinglé
+    (SHA-256) ;
+  - quotas du serveur inchangés (5 000 séries par machine, 2 000 par
+    nom) : un exporteur trop bavard ne déborde pas sur les autres.
+- Tests : `prom_test.go` (lecteur : échappements, valeurs spéciales,
+  exemplaires, étiquettes internes et renommées, plafonds, 8 refus,
+  jeton, empreinte, CA inconnue, port fermé, hors LAN, redirection, tour
+  complet en succès et en échec), `config/exporteurs_test.go` (22
+  refus, jeton jamais recopié), `flotte/exporteurs_test.go` (clé retirée,
+  jeton déchiffré, équipement détaché), `console/exporteurs_test.go`
+  (ajout, chiffrement, audit, modification sans jeton, « sans jeton »,
+  adresse publique, nom réservé, retrait).

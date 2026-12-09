@@ -148,6 +148,7 @@ type Console struct {
 
 	lecteur    *alertes.Lecteur // requêtes PromQL des pages (nil sans métriques)
 	recherches chan struct{}    // recherches de logs en cours (2 au plus)
+	oidc       etatOIDC         // connexion unique (SPEC § 177)
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
@@ -443,12 +444,26 @@ func (q *req) admin() bool { return q.u.Role == auth.RoleAdmin }
 type gestionnaire func(*req)
 
 // lecture : page accessible à tout compte connecté.
-func (c *Console) lecture(f gestionnaire) http.HandlerFunc { return c.proteger(auth.RoleLecture, f) }
+func (c *Console) lecture(f gestionnaire) http.HandlerFunc {
+	return c.protegerP(auth.RoleLecture, false, f)
+}
+
+// limite : page de lecture ouverte aussi aux comptes limités à un site ou à
+// un groupe (SPEC § 176). Elle ne doit lire les machines, métriques, logs et
+// alertes que par les points de passage filtrés (voir perimetre.go).
+func (c *Console) limite(f gestionnaire) http.HandlerFunc {
+	return c.protegerP(auth.RoleLecture, true, f)
+}
 
 // admin : action réservée au rôle admin.
 func (c *Console) admin(f gestionnaire) http.HandlerFunc { return c.proteger(auth.RoleAdmin, f) }
 
 func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
+	return c.protegerP(role, false, f)
+}
+
+// protegerP : ouvertLimite = page permise à un compte limité (SPEC § 176).
+func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		t := c.maintenant()
 		q := &req{w: w, r: r, ip: web.AdresseClient(r), t: t}
@@ -477,7 +492,10 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 			return
 		}
 		u, err := c.compte(r.Context(), q.s.UtilisateurID, t)
-		if err != nil || u.Desactive || u.Generation != q.s.Generation || u.TOTP == "" {
+		// Sans 2FA créée : seulement une session de connexion unique d'un
+		// compte lecture encore lié (lien retiré = session fermée).
+		sansDeuxFA := u.TOTP == "" && !(q.s.ParOIDC && u.SujetOIDC != "" && u.Role == auth.RoleLecture)
+		if err != nil || u.Desactive || u.Generation != q.s.Generation || sansDeuxFA {
 			c.sessions.Supprimer(q.s.Empreinte)
 			c.versConnexion(w, r)
 			return
@@ -491,6 +509,25 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 		if role == auth.RoleAdmin && u.Role != auth.RoleAdmin {
 			http.Error(w, q.T("réservé au rôle admin"), http.StatusForbidden)
 			return
+		}
+		// Compte limité à un site ou à un groupe (SPEC § 176) : seulement les
+		// pages prévues pour lui, et son périmètre suit la requête.
+		if p := auth.PerimetreDe(u); p.Limite() {
+			if !ouvertLimite {
+				if r.Method == http.MethodGet && r.URL.Path == "/" {
+					http.Redirect(w, r, "/machines", http.StatusSeeOther)
+					return
+				}
+				http.Error(w, q.T("page non disponible pour un compte limité à un site ou à un groupe"), http.StatusForbidden)
+				return
+			}
+			ms, err := flotte.ListerMachines(r.Context(), c.db)
+			if err != nil {
+				http.Error(w, q.T("erreur interne"), http.StatusInternalServerError)
+				return
+			}
+			r = r.WithContext(avecPerimetre(r.Context(), nouveauPerimetre(p, ms)))
+			q.r = r
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			jeton := r.Header.Get("X-CSRF")

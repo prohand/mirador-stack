@@ -23,7 +23,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false \
 # Binaires de l'agent (Linux et Windows) et du collecteur embarqués (même
 # version) : une machine les télécharge en HTTPS à l'installation, avec son
 # jeton d'enrôlement (SPEC § 18.19, § 23.13, § 168). Linux : aussi ARMv7
-# (arm, SPEC § 169) ; Windows : amd64 et arm64.
+# (arm, SPEC § 169) ; Windows et FreeBSD (SPEC § 175) : amd64 et arm64.
 RUN for arch in amd64 arm64 arm; do \
       CGO_ENABLED=0 GOOS=linux GOARCH=$arch GOARM=7 go build -trimpath -buildvcs=false \
         -ldflags "-s -w -buildid= -X mirador-stack/internal/version.Version=${VERSION} -X mirador-stack/internal/version.Commit=${COMMIT}" \
@@ -34,6 +34,9 @@ RUN for arch in amd64 arm64 arm; do \
       [ "$arch" = arm ] || CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -buildvcs=false \
         -ldflags "-s -w -buildid= -X mirador-stack/internal/version.Version=${VERSION} -X mirador-stack/internal/version.Commit=${COMMIT}" \
         -o /out/usr/share/mirador/agent/mirador-agent-windows-$arch.exe ./cmd/mirador-agent || exit 1; \
+      [ "$arch" = arm ] || CGO_ENABLED=0 GOOS=freebsd GOARCH=$arch go build -trimpath -buildvcs=false \
+        -ldflags "-s -w -buildid= -X mirador-stack/internal/version.Version=${VERSION} -X mirador-stack/internal/version.Commit=${COMMIT}" \
+        -o /out/usr/share/mirador/agent/mirador-agent-freebsd-$arch ./cmd/mirador-agent || exit 1; \
     done
 # Paquet MSI de l'agent Windows amd64 (GPO, Intune), même binaire.
 RUN bash deploy/agent/construire-msi.sh /out/usr/share/mirador/agent/mirador-agent-windows-amd64.exe "${VERSION}" \

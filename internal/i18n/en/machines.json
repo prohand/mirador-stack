@@ -116,7 +116,10 @@
   "1. Quoi ?": "1. What?",
   "Ce que l'on ajoute": "What to add",
   "Le plus courant": "Most common",
-  "Machine Linux ou Windows": "Linux or Windows machine",
+  "Machine Linux, Windows ou FreeBSD": "Linux, Windows or FreeBSD machine",
+  "Ou sur une machine FreeBSD, en root (sh ou csh) :": "Or on a FreeBSD machine, as root (sh or csh):",
+  "Copier la commande FreeBSD": "Copy the FreeBSD command",
+  "FreeBSD 14 ou plus récent (amd64, arm64), curl nécessaire (pkg install curl). Pas de mise à jour automatique sous FreeBSD pour l'instant : relancer la commande.": "FreeBSD 14 or later (amd64, arm64), curl required (pkg install curl). No automatic update on FreeBSD for now: run the command again.",
   "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe": "Server, VPS, Proxmox, Raspberry, Windows Server… Install on it:",
   "Collecteur du LAN": "LAN collector",
   "Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent.": "A Debian/Ubuntu machine on the LAN (an LXC is enough) that collects from devices without an agent.",
@@ -156,7 +159,7 @@
   "nom d'hôte": "host name",
   "Options :": "Options:",
   "envoi,": "sending,",
-  "mises à jour, durée du jeton": "updates, token lifetime",
+  "mises à jour, proxy, durée du jeton": "updates, proxy, token lifetime",
   "Envoyer": "Send",
   "Métriques et logs": "Metrics and logs",
   "Métriques seulement": "Metrics only",
@@ -554,5 +557,10 @@
   "déploiement : %d / %d machines": "deployment: %d / %d machines",
   "encore utilisables ; révoquer un jeton fuité (partage GPO, message…)": "still usable; revoke a leaked token (GPO share, message…)",
   "usage unique": "single use",
-  "jeton inconnu, déjà utilisé ou expiré": "unknown, already used or expired token"
+  "jeton inconnu, déjà utilisé ou expiré": "unknown, already used or expired token",
+  "La machine ne sort que par un proxy : ajouté à la commande (téléchargement compris) et gardé dans sa configuration. Modifiable ensuite dans Réglages › Configuration des agents.": "The machine only goes out through a proxy: added to the command (download included) and kept in its configuration. Can be changed later in Settings › Agent configuration.",
+  "Proxy HTTP(S)": "HTTP(S) proxy",
+  "proxy : %w": "proxy: %w",
+  "proxy : http://hôte:port ou https://hôte:port attendu (sans identifiant : l'ajouter ensuite dans agent.conf)": "proxy: http://host:port or https://host:port expected (no credentials: add them later in agent.conf)",
+  "http://proxy.lan:3128": "http://proxy.lan:3128"
 }

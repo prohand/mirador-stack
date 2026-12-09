@@ -244,9 +244,10 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 				return nil, "", err
 			}
 		}
-		// Même règle pour Leazone et le scan ping de l'IPAM (SPEC § 163).
+		// Même règle pour Leazone et le scan ping de l'IPAM (SPEC § 163)
+		// et pour les exporteurs Prometheus (SPEC § 178).
 		if m.Type == "collecteur" {
-			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing} {
+			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs} {
 				// Ici, la capacité porte le nom de la clé.
 				if ACapacite(capacitesDe(r), cle) {
 					continue

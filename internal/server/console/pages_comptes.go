@@ -38,6 +38,8 @@ type donneesCompte struct {
 	PushCle        string
 	PushAppareils  []notif.AppareilPush
 	PushCanalActif bool
+	// Connexion unique (SPEC § 177) : bouton du fournisseur réglé (vide sinon).
+	OIDC string
 	// Passkey en cours de création (défi préparé après le code 2FA).
 	PKDefi, PKNom, PKUtilisateur, PKExclure, PKAlgorithmes string
 }
@@ -45,6 +47,9 @@ type donneesCompte struct {
 func (c *Console) pageCompte(q *req) {
 	ctx := q.r.Context()
 	d := donneesCompte{U: q.u}
+	if reg := c.lireOIDC(ctx); reg.pret() {
+		d.OIDC = reg.bouton()
+	}
 	if q.s.SecretPropose != "" {
 		d.QR, _ = auth.ImageQR(auth.URITOTP(q.u.Nom, q.s.SecretPropose))
 		d.Secret = grouper(q.s.SecretPropose)
@@ -325,6 +330,20 @@ func (c *Console) postUtilisateur(q *req) {
 			} else {
 				err = auth.DefinirRole(ctx, c.db, nom, role, q.qui(), ip, q.t)
 			}
+		case "perimetre":
+			// Compte limité à des sites ou à des groupes (SPEC § 176) :
+			// valeurs « site:NOM » ou « groupe:NOM », d'une seule sorte.
+			var s string
+			s, err = perimetreDuFormulaire(q.r.PostForm["perimetre"])
+			if err == nil {
+				err = auth.DefinirPerimetre(ctx, c.db, nom, s, q.qui(), ip, q.t)
+			}
+			ok = "accès du compte changé"
+		case "delier_oidc":
+			// Connexion unique (SPEC § 177) : la prochaine connexion par le
+			// fournisseur liera de nouveau le compte (selon les réglages).
+			err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+			ok = "lien avec la connexion unique retiré"
 		case "desactiver", "activer":
 			if nom == q.u.Nom {
 				err = errors.New("on ne peut pas désactiver son propre compte")
@@ -369,12 +388,34 @@ func (c *Console) postUtilisateur(q *req) {
 		}
 	}
 	if err == nil {
-		if cible.ID != 0 && action != "role" {
+		if cible.ID != 0 && action != "role" && action != "perimetre" {
 			c.fermerSessionsCompte(q.r.Context(), cible.ID, q.s.Empreinte)
 		}
 		c.oublierComptes()
 	}
 	c.retour(q, "/users", err, ok)
+}
+
+// perimetreDuFormulaire : choix « site:a », « site:b »… → « site:a,b » ;
+// rien de choisi = tout le parc.
+func perimetreDuFormulaire(choix []string) (string, error) {
+	sorte := ""
+	var valeurs []string
+	for _, x := range choix {
+		s, v, ok := strings.Cut(x, ":")
+		if !ok || v == "" {
+			return "", errors.New("périmètre : choix invalide")
+		}
+		if sorte != "" && s != sorte {
+			return "", errors.New("périmètre : choisir des sites ou des groupes, pas les deux")
+		}
+		sorte = s
+		valeurs = append(valeurs, v)
+	}
+	if sorte == "" {
+		return "", nil
+	}
+	return sorte + ":" + strings.Join(valeurs, ","), nil
 }
 
 // --- Sécurité (admin) --------------------------------------------------------------

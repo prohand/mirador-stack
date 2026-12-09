@@ -80,6 +80,9 @@ type Lien struct {
 
 	// Rythmes (modifiables dans les tests).
 	rythmeBattement, rythmeConfig, rythmeMaj, delaiEssai, premierDelai time.Duration
+	// delaiProxy : sans battement réussi dans ce délai, le proxy choisi dans
+	// l'interface est abandonné pour le réglage local (SPEC § 174).
+	delaiProxy time.Duration
 	// attenteConfig : demande de configuration gardée ouverte par le serveur
 	// (SPEC § 22 ; 0 = comme avant, une demande toutes les 5 min).
 	attenteConfig time.Duration
@@ -128,10 +131,16 @@ func (l *Lien) Tourner(ctx context.Context) {
 			time.Minute, 5*time.Minute, 15*time.Minute, 10*time.Minute, time.Minute
 		l.attenteConfig = AttenteConfig
 	}
+	if l.delaiProxy == 0 {
+		l.delaiProxy = DelaiProxy
+	}
 	var wg sync.WaitGroup
 	lancer := func(f func(context.Context)) {
 		wg.Add(1)
 		go func() { defer wg.Done(); f(ctx) }()
+	}
+	if l.Cfg.Proxy != l.Locale.Proxy {
+		lancer(l.surveillerProxy)
 	}
 	lancer(l.boucleBattement)
 	lancer(l.boucleConfig)
@@ -142,6 +151,52 @@ func (l *Lien) Tourner(ctx context.Context) {
 		}
 	}
 	wg.Wait()
+}
+
+// DelaiProxy : temps laissé au proxy choisi dans l'interface pour joindre
+// le serveur (SPEC § 174), sous les 10 min de l'essai d'une mise à jour.
+const DelaiProxy = 5 * time.Minute
+
+// ReglerProxy applique le proxy d'une configuration (MIRADOR_PROXY ou
+// réglage de l'interface) aux échanges avec le serveur. Valeur déjà
+// vérifiée (config.Valider) : une erreur laisse le réglage tel quel.
+func ReglerProxy(valeur string) {
+	if u, direct, err := config.LireProxy(valeur); err == nil {
+		envoi.ReglerProxy(u, direct)
+	}
+}
+
+// surveillerProxy : le proxy vient de l'interface (configuration distante).
+// S'il ne mène pas au serveur (aucun battement réussi en DelaiProxy), retour
+// au réglage du fichier local : une erreur de saisie dans l'interface ne
+// coupe jamais une machine. Le réglage distant reste ignoré jusqu'au
+// prochain démarrage de l'agent (nouvelle configuration comprise).
+func (l *Lien) surveillerProxy(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+	case <-l.confirme:
+	case <-time.After(l.delaiProxy):
+		ReglerProxy(l.Locale.Proxy)
+		if l.Client != nil {
+			l.Client.CloseIdleConnections()
+		}
+		l.Journal.Warn("serveur injoignable par le proxy réglé dans l'interface : retour au réglage local",
+			"proxy", ProxyLisible(l.Cfg.Proxy), "local", ProxyLisible(l.Locale.Proxy))
+	}
+}
+
+// ProxyLisible : réglage de proxy pour le journal, mot de passe masqué.
+func ProxyLisible(valeur string) string {
+	u, direct, err := config.LireProxy(valeur)
+	switch {
+	case err != nil:
+		return "invalide"
+	case direct:
+		return "direct"
+	case u == nil:
+		return "environnement"
+	}
+	return u.Redacted()
 }
 
 // etale : délai aléatoire entre 0 et premierDelai.

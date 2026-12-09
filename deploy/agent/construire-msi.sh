@@ -43,7 +43,7 @@ requete "INSERT INTO Upgrade (UpgradeCode, VersionMin, VersionMax, Language, Att
 # commande de l'action (qui contient le jeton) n'aille jamais au journal.
 # Propriétés « sûres » : transmises à la partie qui tourne en SYSTEM.
 requete "UPDATE CustomAction SET Type = 11282 WHERE Action = 'Configurer'"
-requete "UPDATE Property SET Value = 'WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED;WIX_SAME_VERSION_UPGRADE_DETECTED;SERVEUR;JETON;NOM;SITE;ENV;CA;SANSLOGS;SANSMETRIQUES' WHERE Property = 'SecureCustomProperties'"
+requete "UPDATE Property SET Value = 'WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED;WIX_SAME_VERSION_UPGRADE_DETECTED;SERVEUR;JETON;NOM;SITE;ENV;CA;PROXY;SANSLOGS;SANSMETRIQUES' WHERE Property = 'SecureCustomProperties'"
 # Place des actions : wixl range parfois « Before=InstallFinalize » juste
 # après InstallValidate, hors de la transaction (erreur 2762, vue en CI).
 # Numéros fixés ici : Retirer avant RemoveFiles (3500), Configurer après

@@ -58,6 +58,8 @@ func (c *Console) routesReglages() {
 	m.HandleFunc("POST /settings/interface/modules", c.admin(c.postModules))
 	m.HandleFunc("GET /settings/status-page", c.lecture(c.pageStatutReglage))
 	m.HandleFunc("POST /settings/status-page", c.admin(c.postStatut))
+	m.HandleFunc("GET /settings/sso", c.admin(c.pageOIDC)) // connexion unique (SPEC § 177)
+	m.HandleFunc("POST /settings/sso", c.admin(c.postOIDC))
 	m.HandleFunc("GET /settings/olvid", c.admin(c.pageOlvid)) // lien d'invitation, contacts : admins seulement
 	m.HandleFunc("POST /settings/olvid", c.admin(c.postOlvid))
 	m.HandleFunc("GET /settings/olvid/install", c.admin(c.pageInstallerOlvid))
@@ -774,6 +776,7 @@ var champsAgent = []champAgent{
 	{Nom: "masquage", Titre: "Modèles de masquage", Genre: "liste", Aide: "parmi : " + strings.Join(logs.ModelesDisponibles(), ", ")},
 	{Nom: "masquage_perso", Titre: "Masquages personnalisés (expressions, 10 au plus)", Genre: "liste", Aide: "une par ligne"},
 	{Nom: "niveau_log", Titre: "Niveau du journal de l'agent", Genre: "texte", Aide: "debug, info, warn, error"},
+	{Nom: "proxy", Titre: "Proxy HTTP(S) vers ce serveur", Genre: "texte", Aide: "http://hôte:port, https://, socks5:// ou « direct » ; vide = réglage local (MIRADOR_PROXY ou HTTPS_PROXY). Sans identifiant (agent.conf pour un proxy avec mot de passe). Serveur injoignable par ce proxy pendant 5 min : l'agent revient à son réglage local."},
 }
 
 type donneesAgents struct {
