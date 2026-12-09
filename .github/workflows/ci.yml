@@ -246,7 +246,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'désinstallation en échec' }
           if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
       # Paquet MSI (SPEC § 170) : construit avec wixl et msibuild (msitools
-      # de MSYS2, présent sur l'image Windows de GitHub), comme sous Linux.
+      # de MSYS2, présent sur l'image Windows de GitHub) ; requêtes SQL par
+      # Windows Installer (COM), msibuild n'écrivant rien sous MSYS2.
       - name: Paquet MSI (installation silencieuse, mise à jour, GPO, retrait)
         run: |
           $ErrorActionPreference = 'Stop'

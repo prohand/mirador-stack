@@ -18,21 +18,38 @@ sortie=$(realpath -m "$sortie")
 mkdir -p "$(dirname "$sortie")"
 cd "$(dirname "$exe")"
 wixl -a x64 -D VERSION="$version" -D EXE="$(basename "$exe")" -o "$sortie" "$ici/mirador-agent.wxs"
+
+# requete SQL : modifie le MSI. Sous Linux : msibuild. Sous Windows (MSYS2,
+# en CI) msibuild ne réécrit pas le fichier (vu le 09/12 : aucune erreur,
+# aucun changement) : même requête par Windows Installer lui-même (COM).
+requete() {
+  if [[ $(uname -o 2>/dev/null) == Msys ]]; then
+    MSI_FICHIER=$(cygpath -w "$sortie") MSI_SQL=$1 powershell.exe -NoProfile -NonInteractive -Command \
+      '$ErrorActionPreference = "Stop"
+       function A($o, $m, $a) { $o.GetType().InvokeMember($m, "InvokeMethod", $null, $o, $a) }
+       $i = New-Object -ComObject WindowsInstaller.Installer
+       $d = A $i OpenDatabase @($env:MSI_FICHIER, 1)
+       $v = A $d OpenView @($env:MSI_SQL)
+       A $v Execute $null | Out-Null; A $v Close $null | Out-Null; A $d Commit $null | Out-Null'
+  else
+    msibuild "$sortie" -q "$1"
+  fi
+}
 # Réinstallation d'une même version (développement : 0.0.0) : elle remplace
 # l'ancienne au lieu de s'installer à côté (AllowSameVersionUpgrades, que
 # wixl 0.101 ne connaît pas).
-msibuild "$sortie" -q "INSERT INTO Upgrade (UpgradeCode, VersionMin, VersionMax, Language, Attributes, Remove, ActionProperty) VALUES ('{6F1D2C1E-3A51-4B7E-9D0A-5C2F7E8B9A10}', '$version', '$version', '', 769, '', 'WIX_SAME_VERSION_UPGRADE_DETECTED')"
+requete "INSERT INTO Upgrade (UpgradeCode, VersionMin, VersionMax, Language, Attributes, Remove, ActionProperty) VALUES ('{6F1D2C1E-3A51-4B7E-9D0A-5C2F7E8B9A10}', '$version', '$version', '', 769, '', 'WIX_SAME_VERSION_UPGRADE_DETECTED')"
 # wixl ne connaît pas HideTarget : posé ici (0x2000), pour que la ligne de
 # commande de l'action (qui contient le jeton) n'aille jamais au journal.
 # Propriétés « sûres » : transmises à la partie qui tourne en SYSTEM.
-msibuild "$sortie" -q "UPDATE CustomAction SET Type = 11282 WHERE Action = 'Configurer'"
-msibuild "$sortie" -q "UPDATE Property SET Value = 'WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED;WIX_SAME_VERSION_UPGRADE_DETECTED;SERVEUR;JETON;NOM;SITE;ENV;CA;SANSLOGS;SANSMETRIQUES' WHERE Property = 'SecureCustomProperties'"
+requete "UPDATE CustomAction SET Type = 11282 WHERE Action = 'Configurer'"
+requete "UPDATE Property SET Value = 'WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED;WIX_SAME_VERSION_UPGRADE_DETECTED;SERVEUR;JETON;NOM;SITE;ENV;CA;SANSLOGS;SANSMETRIQUES' WHERE Property = 'SecureCustomProperties'"
 # Place des actions : wixl range parfois « Before=InstallFinalize » juste
 # après InstallValidate, hors de la transaction (erreur 2762, vue en CI).
 # Numéros fixés ici : Retirer avant RemoveFiles (3500), Configurer après
 # PublishProduct (6400) et avant InstallFinalize (6600).
-msibuild "$sortie" -q "UPDATE InstallExecuteSequence SET Sequence = 3450 WHERE Action = 'Retirer'"
-msibuild "$sortie" -q "UPDATE InstallExecuteSequence SET Sequence = 6500 WHERE Action = 'Configurer'"
+requete "UPDATE InstallExecuteSequence SET Sequence = 3450 WHERE Action = 'Retirer'"
+requete "UPDATE InstallExecuteSequence SET Sequence = 6500 WHERE Action = 'Configurer'"
 # Contrôle : les deux actions entre InstallInitialize et InstallFinalize.
 if command -v msiinfo >/dev/null; then
   # tr : fins de ligne Windows (msiinfo sous MSYS2).
