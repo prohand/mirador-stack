@@ -11053,3 +11053,32 @@ différent par machine.
 - Serveur : une requête indexée de plus par demande d'enrôlement ; aucune
   mémoire en plus.
 - Agent : inchangé (l'action `-msi` ne tourne qu'à l'installation).
+
+## 171. « Accepter TLS 1.2 » réglable dans l'interface (09/12, demande de l'utilisateur) **[À valider]**
+
+- **Où** : Sécurité › Accès › « Accepter TLS 1.2 (anciens Windows) ».
+  Rangée avec les autres réglages de sécurité (`console.securite`, champ
+  `tls12`), donc dans l'export / import de la configuration et l'audit
+  (avant / après).
+- **Appliqué sans redémarrage** : les deux écoutes HTTPS gardent une seule
+  configuration TLS (TLS 1.2 minimum, suites de § 168 seulement) et
+  décident à chaque connexion (`GetConfigForClient`) : si TLS 1.2 n'est pas
+  permis, un client qui ne propose pas TLS 1.3 est refusé (même effet que
+  « TLS 1.3 minimum »). Un client qui propose TLS 1.3 l'obtient toujours.
+  Les certificats (fichiers ou ACME) ne changent pas.
+- **Priorité** : `MIRADOR_TLS_12=oui` (server.conf) OU la case. Si
+  server.conf l'impose, la case est cochée et grisée (la valeur enregistrée
+  est gardée). Derrière un proxy inverse (TLS non fait par mirador), la
+  case est grisée : c'est le proxy qui choisit.
+- **Coût** : une lecture d'un pointeur atomique et un parcours d'une liste
+  de 2 à 4 versions par poignée de main : nul en mémoire et en CPU.
+- **Menaces** :
+  - un administrateur peut ouvrir TLS 1.2 : action sensible, code 2FA
+    demandé (comme tous les réglages de sécurité), tracée dans l'audit ;
+    risque limité aux suites ECDHE + AEAD (aucun TLS 1.0/1.1, aucun CBC) ;
+  - déclassement forcé par un attaquant réseau : impossible pour un client
+    TLS 1.3 (sentinelle anti-déclassement de TLS 1.3, la négociation reste
+    celle de Go) ; testé par vraies poignées de main
+    (`TestReglageTLS12AChaud`, bascule dans les deux sens) ;
+  - case changée en base par quelqu'un qui a déjà la base : il a déjà tout ;
+    relue chaque minute comme les autres réglages de sécurité.

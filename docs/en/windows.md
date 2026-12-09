@@ -42,14 +42,17 @@ Options: `-Nom` (machine name, default: computer name in lower case),
 (install a file already downloaded), `-Sha256 HASH` (refuse a binary with
 another hash).
 
+<a id="tls12"></a>
 ### Old Windows and TLS 1.3
 
 When mirador-server handles HTTPS itself, it accepts **TLS 1.3 only** by
 default. PowerShell on Windows Server 2016/2019 and Windows 10 cannot use
 TLS 1.3, so the download fails. Solutions:
 
-- **simplest**: add `MIRADOR_TLS_12=oui` to `server.conf` and restart the
-  server: TLS 1.2 is then also accepted, with strong suites only (ECDHE
+- **simplest**: tick **Security › Access › Accept TLS 1.2** in the interface
+  (applied at once, no restart), or add `MIRADOR_TLS_12=oui` to
+  `server.conf` and restart the server (the box is then ticked and greyed
+  out): TLS 1.2 is then also accepted, with strong suites only (ECDHE
   key exchange, AES-GCM or ChaCha20); TLS 1.3 stays preferred for every
   client that has it. Applies to both listeners (agents and interface);
 - or put mirador behind a reverse proxy that also accepts TLS 1.2 (see

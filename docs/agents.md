@@ -156,6 +156,36 @@ certificat (PEM) à l'agent : `--ca` (Linux), `-Ca` (PowerShell), `CA=`
 (MSI). Elle **s'ajoute** aux autorités du système ; seuls des certificats
 d'autorité sont acceptés.
 
+<a id="changer-adresse"></a>
+## Changer l'adresse du serveur
+
+L'adresse du serveur est dans le fichier local de chaque machine
+(`MIRADOR_SERVEUR`) : le serveur ne peut pas la changer à distance (voulu).
+Le token reste en place : aucun réenrôlement.
+
+1. Rendre la nouvelle adresse joignable **en plus** de l'ancienne (DNS,
+   proxy) ; dans mirador, Réglages › Interface : adresse de l'interface et
+   adresse d'ingestion.
+2. Basculer les machines :
+   - Linux : `sed -i 's|^MIRADOR_SERVEUR=.*|MIRADOR_SERVEUR=https://nouvelle.adresse|' /etc/mirador-agent/agent.conf`
+     puis `systemctl restart mirador-agent` (collecteur :
+     `/etc/mirador-collector/collector.conf`, `mirador-collector`) ;
+   - Windows : ligne `MIRADOR_SERVEUR=` de
+     `C:\ProgramData\mirador-agent\agent.conf` (UTF-8 sans BOM), puis
+     `Restart-Service mirador-agent` ;
+   - en masse : playbook `deploy/ansible/mirador-changer-serveur.yml`
+     (Linux et Windows, agents et collecteurs ; Ansible ou Semaphore). Il
+     vérifie depuis chaque machine que la nouvelle adresse répond avant d'y
+     toucher, ne change que la ligne `MIRADOR_SERVEUR`, garde une copie
+     sous Linux et redémarre le service. Variables : `mirador_serveur`
+     (obligatoire), `mirador_ancien_serveur` (conseillé), `mirador_hotes`,
+     `mirador_lot`. Essayer d'abord en mode vérification (`--check`).
+3. Vérifier dans Machines que toutes sont vues depuis moins d'une minute,
+   puis retirer l'ancienne adresse.
+
+Interface sous un autre nom : les passkeys (liées au nom), les appareils de
+confiance et les notifications Web Push sont à refaire.
+
 ## Problèmes courants
 
 | Symptôme | Cause probable |
@@ -164,4 +194,4 @@ d'autorité sont acceptés.
 | « nom déjà utilisé par une autre machine » | choisir un autre nom (`--nom`, `NOM=`) |
 | La machine n'apparaît pas dans *À approuver* | le serveur est-il joignable en HTTPS depuis la machine ? `journalctl -u mirador-agent` (Linux), `C:\ProgramData\mirador-agent\donnees\agent.log` (Windows) |
 | `x509: certificate signed by unknown authority` | autorité interne : option `--ca` |
-| PowerShell : téléchargement impossible (Windows Server 2016/2019, Windows 10) | serveur en TLS 1.3 seul : `MIRADOR_TLS_12=oui` dans `server.conf`, ou le MSI |
+| PowerShell : téléchargement impossible (Windows Server 2016/2019, Windows 10) | serveur en TLS 1.3 seul : cocher Sécurité › Accès › Accepter TLS 1.2 (ou `MIRADOR_TLS_12=oui` dans `server.conf`), ou le MSI |

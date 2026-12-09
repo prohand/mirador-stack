@@ -1,0 +1,226 @@
+---
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# mirador : changer l'adresse du serveur (MIRADOR_SERVEUR) sur les agents
+# (Linux et Windows) et les collecteurs, sans réenrôlement : le token de
+# chaque machine reste en place. Voir docs/agents.md, « Changer l'adresse
+# du serveur ».
+#
+# Variables (Semaphore : « Variables supplémentaires » du modèle de tâche) :
+#   mirador_serveur        (obligatoire) nouvelle adresse d'ingestion,
+#                          https://hôte ou https://hôte:port, sans chemin ;
+#   mirador_ancien_serveur (conseillé) adresse actuelle : une machine réglée
+#                          sur une autre adresse n'est pas touchée ;
+#   mirador_hotes          machines visées (défaut : all) ;
+#   mirador_lot            machines traitées à la fois (défaut : 20 %) ;
+#   mirador_redemarrer     false : écrire sans redémarrer (défaut : true).
+#
+# Sûreté :
+#   - avant de changer une machine, on vérifie DEPUIS ELLE que la nouvelle
+#     adresse répond comme mirador (401 sans token) ; sinon elle échoue et
+#     garde l'ancienne adresse ;
+#   - seule la ligne MIRADOR_SERVEUR change (copie de sauvegarde à côté sous
+#     Linux) ; droits et propriétaire du fichier gardés ;
+#   - mode vérification (--check, « Dry run » dans Semaphore) : rien n'est
+#     écrit ni redémarré, les changements prévus sont affichés.
+
+- name: "Mirador : machines visées, triées par système"
+  hosts: "{{ mirador_hotes | default('all') }}"
+  gather_facts: true
+  tasks:
+    - name: Vérifier la nouvelle adresse
+      ansible.builtin.assert:
+        that:
+          - mirador_serveur is defined
+          - mirador_serveur is match('^https://[^/?#]+/?$')
+          - mirador_ancien_serveur is not defined or mirador_ancien_serveur is match('^https://[^/?#]+/?$')
+        fail_msg: "mirador_serveur : https://hôte ou https://hôte:port attendu, sans chemin"
+        quiet: true
+
+    - name: Ranger la machine selon son système
+      ansible.builtin.group_by:
+        key: "{{ 'mirador_windows' if ansible_facts['os_family'] == 'Windows' else 'mirador_linux' }}"
+      changed_when: false
+
+- name: "Mirador : agents et collecteurs Linux"
+  hosts: mirador_linux
+  gather_facts: false
+  become: true
+  serial: "{{ mirador_lot | default('20%') }}"
+  vars:
+    nouveau: "{{ mirador_serveur | regex_replace('/+$', '') }}"
+    ancien: "{{ (mirador_ancien_serveur | default('')) | regex_replace('/+$', '') }}"
+    composants:
+      - { nom: agent, conf: /etc/mirador-agent/agent.conf, service: mirador-agent, ca: /etc/mirador-agent/ca.pem }
+      - { nom: collecteur, conf: /etc/mirador-collector/collector.conf, service: mirador-collector, ca: /etc/mirador-collector/ca.pem }
+  tasks:
+    - name: Chercher les fichiers de configuration
+      ansible.builtin.stat:
+        path: "{{ item.conf }}"
+      loop: "{{ composants }}"
+      loop_control: { label: "{{ item.nom }}" }
+      register: confs
+
+    - name: Lire la configuration en place
+      ansible.builtin.slurp:
+        src: "{{ item.item.conf }}"
+      loop: "{{ confs.results | selectattr('stat.exists') | list }}"
+      loop_control: { label: "{{ item.item.nom }}" }
+      register: lus
+
+    - name: Relever l'adresse actuelle de chaque composant
+      ansible.builtin.set_fact:
+        a_changer: "{{ a_changer | default([]) + [item.item.item | combine({'actuelle': actuelle})] }}"
+      vars:
+        trouve: "{{ item.content | b64decode | regex_search('(?m)^MIRADOR_SERVEUR=(.*)$', '\\1') | default([''], true) | first }}"
+        actuelle: "{{ trouve | trim | regex_replace('/+$', '') }}"
+      loop: "{{ lus.results }}"
+      loop_control: { label: "{{ item.item.item.nom }} : {{ actuelle }}" }
+      when:
+        - actuelle != nouveau
+        - actuelle != ''
+        - ancien == '' or actuelle == ancien
+
+    - name: Rien à changer sur cette machine
+      ansible.builtin.meta: end_host
+      when: a_changer is not defined
+
+    - name: Chercher une autorité interne (MIRADOR_CA)
+      ansible.builtin.stat:
+        path: "{{ item.ca }}"
+      loop: "{{ a_changer }}"
+      loop_control: { label: "{{ item.nom }}" }
+      register: cas
+
+    # 401 sans token : la nouvelle adresse mène bien à mirador, depuis
+    # cette machine (DNS, proxy, certificat, avec l'autorité interne du
+    # composant s'il en a une). Sinon : machine en échec, ancienne adresse
+    # gardée.
+    - name: Joindre la nouvelle adresse depuis la machine
+      ansible.builtin.uri:
+        url: "{{ nouveau }}/api/agent/v1/metrics"
+        method: POST
+        status_code: 401
+        ca_path: "{{ item.stat.path if item.stat.exists else omit }}"
+        timeout: 15
+      loop: "{{ cas.results }}"
+      loop_control: { label: "{{ item.item.nom }}" }
+      check_mode: false
+
+    - name: Écrire la nouvelle adresse
+      ansible.builtin.lineinfile:
+        path: "{{ item.conf }}"
+        regexp: '^MIRADOR_SERVEUR='
+        line: "MIRADOR_SERVEUR={{ nouveau }}"
+        backup: true
+      loop: "{{ a_changer }}"
+      loop_control: { label: "{{ item.nom }} : {{ item.actuelle }} → {{ nouveau }}" }
+      register: ecrits
+
+    - name: Redémarrer le service
+      ansible.builtin.systemd_service:
+        name: "{{ item.item.service }}"
+        state: restarted
+      loop: "{{ ecrits.results | selectattr('changed') | list }}"
+      loop_control: { label: "{{ item.item.service }}" }
+      when: mirador_redemarrer | default(true) | bool
+
+    # État lu par systemd pour chaque service redémarré (le nom
+    # « services » est évité : Ansible en fait déjà une variable).
+    - name: Vérifier que le service tourne
+      ansible.builtin.systemd_service:
+        name: "{{ item.item.service }}"
+      loop: "{{ ecrits.results | selectattr('changed') | list }}"
+      loop_control: { label: "{{ item.item.service }}" }
+      register: etat_service
+      retries: 6
+      delay: 5
+      until: etat_service.status.ActiveState == 'active'
+      when:
+        - mirador_redemarrer | default(true) | bool
+        - not ansible_check_mode
+
+- name: "Mirador : agents Windows"
+  hosts: mirador_windows
+  gather_facts: false
+  serial: "{{ mirador_lot | default('20%') }}"
+  vars:
+    nouveau: "{{ mirador_serveur | regex_replace('/+$', '') }}"
+    ancien: "{{ (mirador_ancien_serveur | default('')) | regex_replace('/+$', '') }}"
+    conf: 'C:\ProgramData\mirador-agent\agent.conf'
+    ca: 'C:\ProgramData\mirador-agent\ca.pem'
+  tasks:
+    - name: Lire l'adresse actuelle
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Conf)
+          $Ansible.Changed = $false
+          if (-not (Test-Path -LiteralPath $Conf)) { return '' }
+          $m = [regex]::Match([IO.File]::ReadAllText($Conf), '(?m)^MIRADOR_SERVEUR=(.*?)\r?$')
+          if ($m.Success) { $m.Groups[1].Value.Trim().TrimEnd('/') } else { '' }
+        parameters:
+          Conf: "{{ conf }}"
+      check_mode: false
+      register: lu
+
+    - name: Rien à changer sur cette machine
+      ansible.builtin.meta: end_host
+      when: >-
+        (lu.output | first | default('')) in ['', nouveau]
+        or (ancien != '' and (lu.output | first) != ancien)
+
+    - name: Chercher une autorité interne (MIRADOR_CA)
+      ansible.windows.win_stat:
+        path: "{{ ca }}"
+      register: ca_win
+
+    # Avec une autorité interne, son certificat n'est pas dans le magasin
+    # Windows (l'agent lit ca.pem) : on vérifie alors seulement que mirador
+    # répond, sans valider le certificat (l'agent, lui, le valide).
+    - name: Joindre la nouvelle adresse depuis la machine
+      ansible.windows.win_uri:
+        url: "{{ nouveau }}/api/agent/v1/metrics"
+        method: POST
+        status_code: 401
+        validate_certs: "{{ not ca_win.stat.exists }}"
+      check_mode: false
+
+    # Même écriture que mirador-agent-install.ps1 : UTF-8 sans BOM, fins
+    # de ligne « \n » ; fichier existant réécrit, donc ses droits restent.
+    - name: Changement prévu (mode vérification)
+      ansible.builtin.debug:
+        msg: "agent : {{ lu.output | first }} → {{ nouveau }}"
+      when: ansible_check_mode
+
+    - name: Écrire la nouvelle adresse
+      ansible.windows.win_powershell:
+        script: |
+          param([string]$Conf, [string]$Serveur)
+          $texte = [IO.File]::ReadAllText($Conf)
+          $neuf = [regex]::Replace($texte, '(?m)^MIRADOR_SERVEUR=.*?(\r?)$', "MIRADOR_SERVEUR=$Serveur`$1")
+          if ($neuf -eq $texte) { $Ansible.Changed = $false; return }
+          [IO.File]::WriteAllText($Conf, $neuf, (New-Object Text.UTF8Encoding $false))
+        parameters:
+          Conf: "{{ conf }}"
+          Serveur: "{{ nouveau }}"
+      when: not ansible_check_mode
+      register: ecrit
+
+    - name: Redémarrer le service
+      ansible.windows.win_service:
+        name: mirador-agent
+        state: restarted
+      when:
+        - ecrit is changed
+        - mirador_redemarrer | default(true) | bool
+
+    - name: Vérifier que le service tourne
+      ansible.windows.win_service_info:
+        name: mirador-agent
+      register: etat_service_win
+      retries: 6
+      delay: 5
+      until: etat_service_win.services[0].state == 'started'
+      when:
+        - ecrit is changed
+        - mirador_redemarrer | default(true) | bool
