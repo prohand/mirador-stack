@@ -476,8 +476,10 @@ func (c *Console) postOIDC(q *req) {
 		}
 	}
 	if err == nil {
-		b, _ := json.Marshal(n)
-		va, _ := json.Marshal(avant)
+		// Secret du client déjà chiffré (secrets.Chiffrer) ; ancienne valeur
+		// masquée dans l'audit (MasquerJSON).
+		b, _ := json.Marshal(n)      // #nosec G117 -- secret chiffré
+		va, _ := json.Marshal(avant) // #nosec G117 -- secret chiffré, masqué ci-dessous
 		err = ecrireReglageAudit(ctx, c.db, cleReglageOIDC, string(b), q.qui(), "reglage_oidc", secrets.MasquerJSON(string(va)), q.t)
 	}
 	if err == nil {
