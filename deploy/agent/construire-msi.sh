@@ -35,9 +35,16 @@ msibuild "$sortie" -q "UPDATE InstallExecuteSequence SET Sequence = 3450 WHERE A
 msibuild "$sortie" -q "UPDATE InstallExecuteSequence SET Sequence = 6500 WHERE Action = 'Configurer'"
 # Contrôle : les deux actions entre InstallInitialize et InstallFinalize.
 if command -v msiinfo >/dev/null; then
-  msiinfo export "$sortie" InstallExecuteSequence | awk -F'\t' '
-    $1 == "InstallInitialize" { debut = $3 } $1 == "InstallFinalize" { fin = $3 }
-    $1 == "RemoveFiles" { rf = $3 } $1 == "Configurer" { c = $3 } $1 == "Retirer" { r = $3 }
-    END { if (!(debut < r && r < rf && c > debut && c < fin)) { print "séquence MSI incorrecte" > "/dev/stderr"; exit 1 } }'
+  # tr : fins de ligne Windows (msiinfo sous MSYS2).
+  sequence=$(msiinfo export "$sortie" InstallExecuteSequence | tr -d '\r')
+  if ! awk -F'\t' '
+    { n = $NF + 0 }
+    $1 == "InstallInitialize" { debut = n } $1 == "InstallFinalize" { fin = n }
+    $1 == "RemoveFiles" { rf = n } $1 == "Configurer" { c = n } $1 == "Retirer" { r = n }
+    END { exit !(debut > 0 && debut < r && r < rf && c > debut && c < fin) }' <<<"$sequence"; then
+    echo "séquence MSI incorrecte :" >&2
+    echo "$sequence" >&2
+    exit 1
+  fi
 fi
 echo "MSI $version : $sortie"

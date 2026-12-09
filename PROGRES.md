@@ -2516,6 +2516,15 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 4. GPO (si utile) : MSI + `mirador-deploiement.conf` sur un partage,
    GPO d'installation de logiciel sur une OU de test.
 
+### Site de présentation (09/12, demande de l'utilisateur)
+
+Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :
+page statique en anglais (`index.html`) et en français (`fr/`), sans script ni
+ressource externe, thème clair et sombre. Captures prises sur une démo locale
+(serveur + 4 agents Debian, Rocky, Leap en conteneurs, installés avec un jeton
+de déploiement et une autorité interne `--ca`), jeton masqué. Rien n'est
+publié tant que la branche n'est pas fusionnée dans `main` et Pages activé.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).

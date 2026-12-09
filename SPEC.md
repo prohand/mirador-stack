@@ -11041,6 +11041,9 @@ différent par machine.
   puis 1 par seconde ; l'agent réessaie (30 s à 5 min), aucune perte.
 - Pas de mise à jour automatique sous Windows (§ 168) : déployer la
   nouvelle version du MSI.
+- wixl place parfois une action « Before=InstallFinalize » hors de la
+  transaction (erreur 2762 vue en CI) : `construire-msi.sh` fixe les numéros
+  de séquence (Retirer 3450, Configurer 6500) et refuse un MSI mal ordonné.
 
 ### Mesures (09/12)
 
