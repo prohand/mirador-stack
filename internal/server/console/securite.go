@@ -38,6 +38,10 @@ type Securite struct {
 	// Appareils de confiance (SPEC § 78) : « Rester connecté sur cet
 	// appareil ». SansConfiance l'interdit (absent = permis) ; durées
 	// absentes = défauts (30 j au plus, 7 j sans usage).
+	// TLS12 : « Accepter TLS 1.2 » (SPEC § 171) : anciens Windows, comme
+	// MIRADOR_TLS_12=oui, mais réglé ici et appliqué sans redémarrage. Sans
+	// effet derrière un proxy inverse (c'est lui qui fait le TLS).
+	TLS12               bool          `json:"tls12,omitempty"`
 	SansConfiance       bool          `json:"sans_confiance,omitempty"`
 	ConfianceMax        alertes.Duree `json:"confiance_max,omitempty"`
 	ConfianceInactivite alertes.Duree `json:"confiance_inactivite,omitempty"`

@@ -233,7 +233,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	if s.console, err = console.Nouvelle(ctx, console.Options{Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
-		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic}); err != nil {
+		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic,
+		TLSInterne: cfg.TLSActif(), TLS12Fichier: cfg.TLS12}); err != nil {
 		return echec(fmt.Errorf("interface web : %w", err))
 	}
 	// Certificats du syslog des collecteurs (SPEC § 23.14) : démarche ACME
@@ -287,6 +288,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		TLSAutoAnnuaire: cfg.TLSAutoAnnuaire,
 		TLSAutoCache:    filepath.Join(cfg.Donnees, "acme"),
 		TLS12:           cfg.TLS12,
+		TLS12Reglage:    s.console.TLS12Reglage,
 		Proxys:          cfg.Proxys,
 		Journal:         journal,
 		Agents:          s.routesAgents(),

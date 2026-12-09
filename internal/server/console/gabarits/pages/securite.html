@@ -31,6 +31,8 @@
 <small class="aide">{{t "Seulement pour le bilan : mirador ne vérifie pas ce filtrage. La liste ci-dessus reste possible en plus."}}</small>
 <label class="case"><input type="checkbox" name="passkey_seule" value="1" {{if not $s.SansPasskeySeule}}checked{{end}}> {{t "Connexion par passkey seule (sans mot de passe)"}}</label>
 <small class="aide">{{t "L'appareil demande le code PIN, l'empreinte ou le visage."}}</small>
+<label class="case"><input type="checkbox" name="tls12" value="1" {{if or $s.TLS12 .D.TLS12Fichier}}checked{{end}}{{if or .D.TLS12Fichier (not .D.TLSInterne)}} disabled{{end}}> {{t "Accepter TLS 1.2 (anciens Windows)"}}</label>
+<small class="aide">{{if not .D.TLSInterne}}{{t "Sans effet ici : le HTTPS est fait par le proxy inverse, c'est lui qui choisit les versions TLS."}}{{else if .D.TLS12Fichier}}{{t "Imposé par MIRADOR_TLS_12=oui dans server.conf."}}{{else}}{{t "Pour installer l'agent par PowerShell sur Windows Server 2016/2019 et Windows 10 (le MSI n'en a pas besoin). Suites sûres seulement ; TLS 1.3 reste préféré. Appliqué tout de suite, sans redémarrage."}}{{end}} {{template "plus" "windows.md#tls12"}}</small>
 </div></section>
 </div>
 <div class="barre-enregistrer"><span class="doux" data-barre-etat>{{t "Aucun changement"}}</span>

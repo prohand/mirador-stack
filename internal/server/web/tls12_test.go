@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -92,5 +93,35 @@ func TestOptionTLS12(t *testing.T) {
 	}
 	if v := poigneeDeMain(t, avec, tls.VersionTLS11, nil); v != 0 {
 		t.Error("TLS 1.1 accepté")
+	}
+}
+
+// Réglage « Accepter TLS 1.2 » de l'interface (SPEC § 171) : lu à chaque
+// connexion, sans redémarrage ; TLS 1.3 n'est jamais gêné.
+func TestReglageTLS12AChaud(t *testing.T) {
+	ok := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	var permis atomic.Bool
+	s := Nouveau(Options{EcouteAgents: "127.0.0.1:0", EcouteInterface: "127.0.0.1:1", TLSCertificat: "c.pem", TLSCle: "c.key",
+		TLS12Reglage: permis.Load, Journal: journalMuet(), Agents: ok, Interface: ok})
+	for _, srv := range []*http.Server{s.agents, s.iface} {
+		cfg := srv.TLSConfig.Clone()
+		cfg.Certificates = []tls.Certificate{certificatEssai(t)}
+		if v := poigneeDeMain(t, cfg, tls.VersionTLS12, nil); v != 0 {
+			t.Errorf("TLS 1.2 accepté sans le réglage (%x)", v)
+		}
+		permis.Store(true)
+		if v := poigneeDeMain(t, cfg, tls.VersionTLS12, nil); v != tls.VersionTLS12 {
+			t.Errorf("TLS 1.2 refusé avec le réglage (%x)", v)
+		}
+		if v := poigneeDeMain(t, cfg, tls.VersionTLS13, nil); v != tls.VersionTLS13 {
+			t.Errorf("TLS 1.3 pas préféré avec le réglage : %x", v)
+		}
+		permis.Store(false)
+		if v := poigneeDeMain(t, cfg, tls.VersionTLS12, nil); v != 0 {
+			t.Errorf("TLS 1.2 encore accepté après retrait du réglage (%x)", v)
+		}
+		if v := poigneeDeMain(t, cfg, tls.VersionTLS13, nil); v != tls.VersionTLS13 {
+			t.Errorf("TLS 1.3 : %x", v)
+		}
 	}
 }

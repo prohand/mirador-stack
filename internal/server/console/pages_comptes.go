@@ -391,6 +391,9 @@ type donneesSecurite struct {
 	// Adresses SSH connues (retour du 27/11) et machines (choix de la portée).
 	SSHConnues []flotte.SSHConnue
 	Machines   []string
+	// Case « Accepter TLS 1.2 » (SPEC § 171) : HTTPS fait par mirador, et
+	// option imposée par server.conf.
+	TLSInterne, TLS12Fichier bool
 }
 
 type appareilVue struct {
@@ -405,7 +408,8 @@ func (c *Console) pageSecurite(q *req) {
 	}
 	ss := c.sessions.Lister()
 	sort.Slice(ss, func(i, j int) bool { return ss[i].Vue.After(ss[j].Vue) })
-	d := donneesSecurite{S: s, Defaut: SecuriteDefaut(), Sessions: ss, MonIP: q.ip.String(), MaSession: q.s.Ref()}
+	d := donneesSecurite{S: s, Defaut: SecuriteDefaut(), Sessions: ss, MonIP: q.ip.String(), MaSession: q.s.Ref(),
+		TLSInterne: c.opt.TLSInterne, TLS12Fichier: c.opt.TLS12Fichier}
 	if as, err := auth.ListerConfiance(q.r.Context(), c.db); err == nil {
 		in, max := s.DureesConfiance()
 		for _, a := range as {
@@ -493,6 +497,13 @@ func (c *Console) postSecurite(q *req) {
 			s.IPs = strings.TrimSpace(q.r.PostFormValue("ips"))
 			s.SansPasskeySeule = q.r.PostFormValue("passkey_seule") == ""
 			s.FiltreProxy = q.r.PostFormValue("filtre_proxy") != ""
+			// Case grisée (imposé par server.conf, ou TLS fait par un
+			// proxy) : la valeur enregistrée ne change pas.
+			if c.opt.TLSInterne && !c.opt.TLS12Fichier {
+				s.TLS12 = q.r.PostFormValue("tls12") != ""
+			} else if avant := c.securite.Load(); avant != nil {
+				s.TLS12 = avant.TLS12
+			}
 			s.SansConfiance = q.r.PostFormValue("confiance") == ""
 			var e6, e7 error
 			s.ConfianceMax, e6 = lireDureeUnite(q.r, "confiance_max", "j")
