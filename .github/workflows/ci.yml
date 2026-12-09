@@ -207,7 +207,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'compilation en échec' }
           $d = Join-Path $env:RUNNER_TEMP 'essai'
           New-Item -ItemType Directory -Path $d | Out-Null
-          'ci-token-0123456789abcdef0123456789' | Set-Content -NoNewline (Join-Path $d 'token')
+          $tok = Join-Path $d 'token'
+          'ci-token-0123456789abcdef0123456789' | Set-Content -NoNewline $tok
+          # Droits stricts, sinon l'agent refuse le jeton (lisible par
+          # « Utilisateurs » par héritage dans RUNNER_TEMP).
+          icacls $tok /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' "${env:USERNAME}:F" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'icacls en échec' }
           @(
             'MIRADOR_NOM=ci-windows', 'MIRADOR_SITE=ci', 'MIRADOR_ENV=ci',
             'MIRADOR_URL_METRIQUES=https://127.0.0.1:9/api/v1/write',
@@ -252,10 +257,13 @@ jobs:
           for ($i = 0; $i -lt 15; $i++) { Start-Sleep -Seconds 10; $p.Refresh(); $ram += $p.WorkingSet64 }
           $p.Refresh(); $cpu = ($p.TotalProcessorTime.TotalSeconds - $cpu0) / 150 * 100
           $resume = "Agent Windows : RAM {0:N1} Mo (moyenne), {1:N1} Mo (pic) ; CPU {2:N2} % d'un cœur sur 150 s" -f (($ram | Measure-Object -Average).Average / 1MB), ($p.PeakWorkingSet64 / 1MB), $cpu
-          Stop-Process -Id $p.Id
+          $arrete = $p.HasExited
+          if (-not $arrete) { Stop-Process -Id $p.Id -Force }
+          'Fin du journal de l''agent :'
+          if (Test-Path $err) { Get-Content $err -Tail 15 }
+          if ($arrete) { throw "l'agent s'est arrêté pendant la mesure (code $($p.ExitCode))" }
           $resume
           $resume | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
-          Get-Content $err -Tail 15
 
   # Fuzzing : à chaque envoi sur une branche (pas pour un tag : le commit
   # étiqueté est déjà passé par ici). 16 cibles × 15 s, coupées en DEUX
