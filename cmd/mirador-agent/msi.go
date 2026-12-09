@@ -47,6 +47,7 @@ var (
 // parametresMSI : propriétés du MSI (vides si absentes).
 type parametresMSI struct {
 	Serveur, Jeton, Nom, Site, Env, CA string
+	Proxy                              string // proxy sortant (SPEC § 174)
 	SansLogs, SansMetriques            string // « 1 » (ou toute valeur) : oui
 	Source                             string // chemin du MSI (OriginalDatabase)
 }
@@ -70,6 +71,7 @@ func lancerMSI(args []string, sortie, erreurs io.Writer) int {
 	fs.StringVar(&p.Site, "site", "", "site proposé")
 	fs.StringVar(&p.Env, "env", "", "type proposé")
 	fs.StringVar(&p.CA, "ca", "", "fichier PEM d'une autorité interne")
+	fs.StringVar(&p.Proxy, "proxy", "", "proxy sortant (http://hôte:port, ou « direct »)")
 	fs.StringVar(&p.SansLogs, "sans-logs", "", "non vide : pas d'envoi des journaux")
 	fs.StringVar(&p.SansMetriques, "sans-metriques", "", "non vide : pas d'envoi des métriques")
 	fs.StringVar(&p.Source, "source", "", "chemin du MSI (pour lire "+FichierDeploiement+")")
@@ -136,6 +138,7 @@ func preparerMSI(p parametresMSI, dossierConfig, dossierEtat, hote string) (plan
 			completer(&p.Site, d["MIRADOR_SITE"])
 			completer(&p.Env, d["MIRADOR_ENV"])
 			completer(&p.CA, d["MIRADOR_CA"])
+			completer(&p.Proxy, d["MIRADOR_PROXY"])
 			if d["MIRADOR_JOURNAL"] == "non" {
 				completer(&p.SansLogs, "1")
 			}
@@ -179,6 +182,12 @@ func preparerMSI(p parametresMSI, dossierConfig, dossierEtat, hote string) (plan
 			return plan, fmt.Errorf("étiquette invalide : %q", e)
 		}
 	}
+	// Proxy sortant : gardé d'une installation à l'autre ; même forme que
+	// celle acceptée par l'agent (jamais écrit dans le journal du MSI).
+	completer(&p.Proxy, enPlace["MIRADOR_PROXY"])
+	if _, _, err := config.LireProxy(p.Proxy); err != nil {
+		return plan, errors.New("PROXY : http://hôte:port (ou https://, socks5://), ou « direct »")
+	}
 	caEnPlace := filepath.Join(dossierConfig, "ca.pem")
 	switch {
 	case p.CA != "":
@@ -213,6 +222,9 @@ func preparerMSI(p parametresMSI, dossierConfig, dossierEtat, hote string) (plan
 	if caEnPlace != "" {
 		fmt.Fprintf(&b, "MIRADOR_CA=%s\n", caEnPlace)
 	}
+	if p.Proxy != "" {
+		fmt.Fprintf(&b, "MIRADOR_PROXY=%s\n", p.Proxy)
+	}
 	fmt.Fprintf(&b, "MIRADOR_METRIQUES=%s\n", ouiNon(p.SansMetriques == ""))
 	fmt.Fprintf(&b, "MIRADOR_JOURNAL=%s\n", ouiNon(p.SansLogs == ""))
 	plan.conf = b.String()
@@ -235,7 +247,7 @@ func (plan planMSI) ecrire(dossierConfig, dossierEtat string) error {
 	}
 	// Droits réels sous Windows : ceux du dossier (SDDL posée par -service
 	// installer) ; 0640 comme sous Linux (le service lit, ne change pas).
-	if err := os.WriteFile(filepath.Join(dossierConfig, "agent.conf"), []byte(plan.conf), 0o640); err != nil { // #nosec G306 -- lu par le compte du service ; sans secret
+	if err := os.WriteFile(filepath.Join(dossierConfig, "agent.conf"), []byte(plan.conf), 0o640); err != nil { // #nosec G306 -- lu par le compte du service ; mot de passe du proxy possible (dossier fermé, SDDL)
 		return err
 	}
 	if plan.jeton != "" {

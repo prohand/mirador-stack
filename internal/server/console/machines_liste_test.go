@@ -248,6 +248,28 @@ func TestPageAjouter(t *testing.T) {
 		!strings.Contains(corps, "MIRADOR_JOURNAL=non</pre>") || !strings.Contains(corps, "<details open>") {
 		t.Fatal("jeton de déploiement : page incomplète")
 	}
+	// Proxy sortant (SPEC § 174) : dans les quatre commandes, téléchargement
+	// compris ; une forme douteuse est refusée AVANT de créer le jeton.
+	b.h.avancer(31 * time.Second)
+	_, corps, _ = b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "duree": {"1h"}, "proxy": {"http://proxy.lan:3128"}, "code": {b.code(secret)}})
+	for _, attendu := range []string{"curl -fsSL -x http://proxy.lan:3128 https://ADRESSE-INGESTION/api/agent/v1/install -o",
+		"--proxy http://proxy.lan:3128</pre>", "-UseBasicParsing -Proxy http://proxy.lan:3128 https://", "-Proxy http://proxy.lan:3128</pre>",
+		" PROXY=http://proxy.lan:3128</pre>", "MIRADOR_PROXY=http://proxy.lan:3128</pre>"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("proxy : %q absent", attendu)
+		}
+	}
+	avant, _ := flotte.ListerJetonsActifs(context.Background(), b.c.db, b.h.t)
+	for _, mauvais := range []string{"http://proxy.lan:3128;reboot", "http://u:p@proxy.lan:3128", "socks5://proxy.lan:1080", "proxy.lan"} {
+		b.h.avancer(31 * time.Second)
+		_, corps, _ = b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "duree": {"1h"}, "proxy": {mauvais}, "code": {b.code(secret)}})
+		if strings.Contains(corps, "MIRADOR_JETON=mirador_enrol_") {
+			t.Errorf("proxy %q accepté", mauvais)
+		}
+	}
+	if apres, _ := flotte.ListerJetonsActifs(context.Background(), b.c.db, b.h.t); len(apres) != len(avant) {
+		t.Errorf("jetons créés malgré un proxy refusé : %d → %d", len(avant), len(apres))
+	}
 	// Message de retour traduit (vu sur la démo : « Jeton to déploiement »).
 	if m := i18n.Message(i18n.EN, "jeton de déploiement créé : 300 machines au plus, il n'est affiché qu'ici"); m != "deployment token created: 300 machines at most, it is only shown here" {
 		t.Errorf("message anglais : %q", m)

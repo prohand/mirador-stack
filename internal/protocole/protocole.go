@@ -148,14 +148,22 @@ const CapaciteIpamVoisins = "ipam_voisins"
 // serveur la lui retire.
 const CapaciteIpamDhcp = "ipam_dhcp"
 
+// CapaciteProxy : l'agent connaît le réglage « proxy » (SPEC § 174) : proxy
+// sortant choisi dans l'interface, avec retour au réglage local si le
+// serveur reste injoignable par lui. Un binaire plus ancien refuserait la
+// clé : le serveur la lui retire.
+const CapaciteProxy = "proxy"
+
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
-const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp
+// Rester sous 100 caractères : un serveur d'avant la 0.7.2 ignore un en-tête
+// plus long (il le croirait d'un très ancien agent).
+const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp + "," + CapaciteProxy
 
 // CapacitesWindows : celles de l'agent Windows (SPEC § 168). Ni Proxmox,
 // ni IPAM, ni relevé en direct, ni retrait d'éléments, ni réessai de mise
 // à jour (pas de mise à jour automatique) : le serveur ne lui envoie pas
 // ces réglages.
-const CapacitesWindows = CapaciteSurveillance + "," + CapaciteChecks + "," + CapaciteVerifier
+const CapacitesWindows = CapaciteSurveillance + "," + CapaciteChecks + "," + CapaciteVerifier + "," + CapaciteProxy
 
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).
