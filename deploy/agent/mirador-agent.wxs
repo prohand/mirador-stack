@@ -28,6 +28,10 @@
     <!-- Le jeton n'est jamais écrit dans le journal de msiexec. -->
     <Property Id="MsiHiddenProperties" Value="JETON"/>
     <Property Id="ARPNOMODIFY" Value="1"/>
+    <!-- Pas de bouton « Réparer » (revue du 09/12) ; la réparation reste
+         possible par msiexec, mais ne touche plus à la configuration
+         (condition de Configurer ci-dessous). -->
+    <Property Id="ARPNOREPAIR" Value="1"/>
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/prohand/mirador-stack"/>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
@@ -53,7 +57,12 @@
                   ExeCommand="-service desinstaller"/>
     <InstallExecuteSequence>
       <Custom Action="Retirer" Before="RemoveFiles">REMOVE~="ALL"</Custom>
-      <Custom Action="Configurer" Before="InstallFinalize">NOT REMOVE~="ALL"</Custom>
+      <!-- Première installation ou mise à jour (nouveau ProductCode) seulement,
+           jamais en réparation : un utilisateur sans droits d'administrateur
+           peut lancer la réparation d'un produit installé pour la machine, et
+           SERVEUR=… aurait redirigé l'agent (et son token) vers un autre
+           serveur (revue du 09/12, point élevé). -->
+      <Custom Action="Configurer" Before="InstallFinalize">NOT Installed AND NOT REMOVE~="ALL"</Custom>
     </InstallExecuteSequence>
   </Product>
 </Wix>

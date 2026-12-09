@@ -46,6 +46,7 @@ une trentaine de machines, ce sont les plafonds de toujours.
 |---|---|
 | Voir les machines (statut, version, dernière réception, adresses) | `MS machines` |
 | Jeton d'enrôlement (usage unique, 24 h par défaut) | `MS jeton` ou `MS jeton -duree 2h` |
+| Jetons encore utilisables, révoquer un jeton fuité | `MS jetons` puis `MS revoquer-jeton NUMÉRO` |
 | Approuver une machine en attente | `MS approuver NOM` (token limité à l'adresse de la demande) ou `MS approuver -sans-ip NOM` |
 | Refuser une machine | `MS refuser NOM` |
 | Couper l'accès d'une machine | `MS revoquer NOM` (effet en 60 s au plus) |

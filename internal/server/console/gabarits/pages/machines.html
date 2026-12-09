@@ -19,7 +19,7 @@
 <div class="defile"><table class="table-attente" data-cartes><thead><tr><th>{{t "Nom"}}</th><th>{{t "Demande"}}</th><th>{{t "Site"}}</th><th>{{t "Type"}}</th><th>{{t "Groupe"}}</th><th title="{{t "Le token de la machine ne marchera que depuis cette adresse"}}">{{t "Limiter à l'adresse"}}</th><th></th></tr></thead><tbody>
 {{range .D.EnAttente}}{{$id := printf "ap-%s" .Nom}}<tr>
 <td>{{if $.Admin}}<input form="{{$id}}" name="nouveau_nom" value="{{.Nom}}" required maxlength="63" size="13" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" aria-label="{{t "Nom de la machine"}}">{{else}}<strong>{{.Nom}}</strong>{{end}}
-<small>{{if .NomDuJeton}}{{t "nom choisi au jeton"}}{{else}}{{t "proposé par la machine"}}{{end}}</small>
+<small>{{if .NomDuJeton}}{{t "nom choisi au jeton"}}{{else}}{{t "proposé par la machine"}}{{end}}{{if .ParDeploiement}} · {{t "jeton de déploiement"}}{{end}}</small>
 {{if .NomBanal}}{{$banal := (tf "Nom d'hôte trop courant : une alerte « %s ne répond plus » ne dira pas de quelle machine il s'agit. Le changer avant d'approuver." .Nom)}}<span class="pastille attention" title="{{$banal}}">{{t "Nom à changer ?"}}</span>{{end}}</td>
 <td><code>{{.IPEnrolement}}</code><small>{{depuisS .CreeLe}}</small>
 {{if .AdresseInconnue}}<span class="pastille attention" title="{{t "Aucune machine approuvée n'a été vue sur ce réseau. Normal pour un nouvel hébergeur ; si vous n'attendiez pas de machine, refusez (jeton peut-être fuité)."}}">{{t "Adresse inconnue"}}</span>{{end}}</td>
@@ -32,7 +32,7 @@
 {{else}}<td>{{.Site}}</td><td>{{.Env}}</td><td>{{.Groupe}}</td><td></td><td></td>{{end}}
 </tr>{{end}}</tbody></table></div>
 {{if .D.AttenteCachees}}<p><a href="/machines?attente=toutes#attente">{{tf "Voir les %d autres" .D.AttenteCachees}}</a></p>{{end}}
-{{if and .Admin (gt .D.TotalAttente 1)}}<form method="post" action="/machines/bulk" class="approuver-tout">{{template "csrf" .CSRF}}{{$tout := (tf "Approuver les %d machines en attente, avec leur site, type et groupe actuels ?" .D.TotalAttente)}}<button name="action" value="approuver_tout" data-confirmer="{{$tout}}">{{tf "Approuver les %d (site, type et groupe gardés)" .D.TotalAttente}}</button></form>{{end}}
+{{if and .Admin (gt .D.TotalAttente 1)}}<form method="post" action="/machines/bulk" class="approuver-tout">{{template "csrf" .CSRF}}<input type="hidden" name="jusqua" value="{{.D.AttenteMaxID}}">{{$tout := (tf "Approuver les %d machines en attente, avec leur site, type et groupe actuels ?" .D.TotalAttente)}}<button name="action" value="approuver_tout" data-confirmer="{{$tout}}">{{tf "Approuver les %d (site, type et groupe gardés)" .D.TotalAttente}}</button></form>{{end}}
 <p class="aide"><small class="aide">{{t "Une par une : approuver donne un token à la machine. Les pastilles orange sont des indices, rien n'est bloqué."}} {{template "plus" "aide.md#machines-en-attente"}}</small></p>
 </details>{{end}}
 

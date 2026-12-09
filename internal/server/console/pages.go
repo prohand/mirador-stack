@@ -68,6 +68,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines/{nom}/live", c.lecture(c.fluxDirect)) // relevés en direct (SPEC § 97)
 	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))
 	m.HandleFunc("POST /machines/token", c.admin(c.postJeton))
+	m.HandleFunc("POST /machines/token/revoke", c.admin(c.postRevoquerJeton))
 	m.HandleFunc("GET /machines/msi", c.admin(c.telechargerMSI))
 	m.HandleFunc("POST /machines/bulk", c.admin(c.postMachinesMasse)) // actions de masse (SPEC § 141)
 	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
@@ -402,18 +403,22 @@ type vueMachine struct {
 // (donneesAjout, /machines/add).
 type donneesMachines struct {
 	EnAttente, Autres []vueMachine
-	TotalAttente      int  // machines en attente (toutes)
-	AttenteCachees    int  // en attente au-delà des premières (lien « Voir les N autres »)
-	ToutesAttente     bool // ?attente=toutes
-	Listes            ListesMachines
-	ChoixSites        []string // filtres : Réglages + valeurs des machines
-	ChoixGroupes      []string
-	Approuvees        int // nombre total, sans filtre
-	Sites             int // nombre de sites différents
-	Filtres           filtresPage
-	Compteurs         compteursFiltres
-	Groupes           []groupeMachines
-	Cases             casesMachines // cases du haut (SPEC § 120)
+	TotalAttente      int // machines en attente (toutes)
+	// AttenteMaxID : plus grand identifiant des machines en attente affichées
+	// ; « Approuver tout » n'approuve que jusque-là (revue du 09/12, M3 : une
+	// demande arrivée après l'affichage n'est pas approuvée sans être vue).
+	AttenteMaxID   int64
+	AttenteCachees int  // en attente au-delà des premières (lien « Voir les N autres »)
+	ToutesAttente  bool // ?attente=toutes
+	Listes         ListesMachines
+	ChoixSites     []string // filtres : Réglages + valeurs des machines
+	ChoixGroupes   []string
+	Approuvees     int // nombre total, sans filtre
+	Sites          int // nombre de sites différents
+	Filtres        filtresPage
+	Compteurs      compteursFiltres
+	Groupes        []groupeMachines
+	Cases          casesMachines // cases du haut (SPEC § 120)
 	// Grand parc (SPEC § 141) : page compacte, versions pour l'action de masse.
 	Compact  bool
 	Versions []string // versions d'agent publiées (une fois chacune)
@@ -442,6 +447,8 @@ type donneesAjout struct {
 	// token n'est affiché qu'ici, une seule fois.
 	Equipement, TokenEquipement string
 	EnAttente                   int // machines en attente d'approbation
+	// Jetons d'enrôlement encore utilisables, révocables (revue du 09/12, M2).
+	Jetons []flotte.JetonActif
 }
 
 // quoiAjout : ce qu'on ajoute, ramené aux valeurs admises.
@@ -497,6 +504,9 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		m.AdresseInconnue = adresseInconnue(m.IPEnrolement, connus)
 	}
 	d.TotalAttente = len(d.EnAttente)
+	for _, m := range d.EnAttente {
+		d.AttenteMaxID = max(d.AttenteMaxID, m.ID)
+	}
 	if !d.ToutesAttente && len(d.EnAttente) > attenteVisibles {
 		d.AttenteCachees = len(d.EnAttente) - attenteVisibles
 		d.EnAttente = d.EnAttente[:attenteVisibles]
@@ -567,6 +577,7 @@ func (c *Console) donneesAjout(q *req, quoi string) donneesAjout {
 	d.Ingestion = lireInterface(ctx, c.db).Ingestion
 	d.Listes = c.lireListes(ctx)
 	d.Collecteurs, _ = flotte.Collecteurs(ctx, c.db)
+	d.Jetons, _ = flotte.ListerJetonsActifs(ctx, c.db, q.t)
 	if ms, err := c.machines(ctx); err == nil {
 		for _, m := range ms {
 			if m.Statut == "en_attente" {
@@ -640,6 +651,22 @@ func (c *Console) postEquipement(q *req) {
 		c.flash(q, fmt.Sprintf("équipement « %s » créé : copier son token maintenant, il n'est affiché qu'ici", nom), "")
 	}
 	c.rendre(q, "machines-ajouter", "Ajouter une machine", "machines", d)
+}
+
+// postRevoquerJeton : le jeton d'enrôlement expire tout de suite (revue du
+// 09/12, M2 : jeton de déploiement fuité depuis un partage GPO). Code 2FA
+// demandé, comme pour la création ; tracé dans l'audit.
+func (c *Console) postRevoquerJeton(q *req) {
+	err := c.verifierCode(q)
+	if err == nil {
+		id, e := strconv.ParseInt(q.r.PostFormValue("id"), 10, 64)
+		if e != nil || id <= 0 {
+			err = flotte.ErrJetonInconnu
+		} else {
+			err = flotte.RevoquerJeton(q.r.Context(), c.db, id, q.qui(), q.t)
+		}
+	}
+	c.retour(q, "/machines/add#jetons", err, "Jeton révoqué : plus aucune machine ne peut s'en servir (celles déjà en attente restent à approuver ou refuser)")
 }
 
 // postJeton : jeton d'enrôlement à usage unique, affiché une seule fois.

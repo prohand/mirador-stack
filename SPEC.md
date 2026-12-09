@@ -11121,3 +11121,43 @@ muet, sans que l'interface dise pourquoi).
     vérification du token) ;
   - fuite d'information : la colonne montre un nom que l'administrateur a
     lui-même configuré ; visible des comptes qui voient déjà les machines.
+
+## 173. Revue de sécurité du 09/12 (demande de l'utilisateur) **[À valider]**
+
+Relecture de tout ce qui a changé depuis 0.6.37 (0.7.0, 0.7.1, § 172) :
+serveur d'un côté, agents et installeurs de l'autre. Constats vérifiés un à
+un avant correction.
+
+| Gravité | Constat | Correction |
+|---|---|---|
+| Élevée | MSI : une **réparation** (`msiexec /i {ProductCode} REINSTALL=ALL SERVEUR=…`), permise à un utilisateur sans droits d'administrateur, réécrivait `agent.conf` : l'agent (et son token) partait vers un autre serveur | action `Configurer` seulement à l'installation et aux mises à jour (`NOT Installed`), `ARPNOREPAIR=1` ; essai de réparation dans la CI Windows |
+| Moyenne | Adresse d'ingestion : `url.Parse` accepte `$( ) ; ' "` dans un nom d'hôte ; l'adresse est recopiée dans les commandes d'installation collées **en root** (bash, PowerShell, msiexec) : un compte admin (ou un import de configuration) pouvait y glisser une commande | nom d'hôte limité à lettres, chiffres, `.`, `-`, port numérique (même règle que § 172) ; une ancienne valeur refusée est oubliée sans perdre les autres réglages |
+| Moyenne | Jeton d'enrôlement (surtout de déploiement : 30 jours, jusqu'à 10 000 machines) **impossible à révoquer** | *Ajouter une machine › Jetons en cours › Révoquer* (code 2FA, audit), `mirador-server jetons` / `revoquer-jeton` |
+| Moyenne | « Approuver les N » approuvait aussi les demandes arrivées **après** l'affichage ; rien ne montrait qu'une demande venait d'un jeton de déploiement | le formulaire porte le plus grand numéro affiché, seules celles-là sont approuvées ; mention « jeton de déploiement » sur chaque demande |
+| Moyenne | Windows : `C:\ProgramData\mirador-agent` créé d'avance par un utilisateur : il en restait propriétaire (droit de changer les droits, donc de remplacer `agent.conf` ou lire le token) | à l'installation, un dossier ou un fichier dont le propriétaire n'est ni SYSTEM, ni Administrateurs, ni TrustedInstaller, ni le compte du service, ou un point de jonction, fait mettre le dossier de côté (`.suspect-…`) ; le journal du MSI ne crée plus ce dossier ; essai dans la CI Windows |
+| Faible | Assistant de démarrage rejoué : coupait l'application automatique des alertes sans code 2FA (Règles › Modèles le demande) | code 2FA ou mode administration exigé, vérifié avant toute écriture |
+| Faible | Scan ping de l'IPAM : un serveur compromis pouvait faire pinguer des adresses publiques depuis le LAN | réseaux privés et 100.64.0.0/10 seulement (collecteur), réseau public jamais envoyé (serveur) |
+| Faible | Playbook : adresse vérifiée par `[^/?#]+` (espaces, `$`, `@` admis) | même règle stricte que les scripts |
+
+**Pas corrigé (noté)** :
+- Windows, mise à jour par le script PowerShell : le binaire téléchargé
+  n'est vérifié que par l'empreinte envoyée par le même serveur (écart
+  connu avec Linux, § 168). Piste : faire vérifier le manifeste signé par
+  l'agent déjà installé.
+- Playbook, partie Windows avec autorité interne : le certificat de la
+  nouvelle adresse n'est pas validé par le contrôle préalable (l'agent, lui,
+  le valide : au pire perte de supervision, jamais de fuite du token).
+- Jeton visible dans la ligne de commande `msiexec` (audit 4688, EDR) ou
+  la journalisation PowerShell : documenté, révocable désormais.
+- Journal Application de Windows : tout utilisateur local peut y écrire
+  (comme `logger` sous Linux).
+
+**Vérifié sain** : course sur les jetons de déploiement (40 demandes
+simultanées pour 3 places : 3 machines), points d'installation (aucune
+donnée de la requête dans les scripts), TLS 1.2 à chaud, CSRF, gabarits,
+configuration distante de l'agent (champs typés, ni chemin ni commande),
+Leazone, écoutes du collecteur, service Windows (compte virtuel, DLL de
+System32), script Linux (signature vérifiée avant lancement).
+
+**Coût** : nul à l'exécution (contrôles faits à l'installation ou à
+l'enregistrement d'un réglage ; une requête de plus sur la page Ajouter).

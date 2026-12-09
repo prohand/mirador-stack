@@ -96,4 +96,12 @@ MIRADOR_JETON={{.D.Jeton}}{{range .D.LignesGPO}}
 {{if .D.EnAttente}}<p><a class="bouton" href="/machines#attente">{{tf "Voir %d machine(s) en attente" .D.EnAttente}}</a></p>{{end}}
 </section>{{end}}
 {{end}}
+{{with .D.Jetons}}<details class="carte" id="jetons"><summary><strong>{{tf "Jetons en cours (%d)" (len .)}}</strong> <small class="doux">{{t "encore utilisables ; révoquer un jeton fuité (partage GPO, message…)"}}</small></summary>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Créé"}}</th><th>{{t "Par"}}</th><th>{{t "Sorte"}}</th><th>{{t "Site, type, groupe"}}</th><th>{{t "Expire"}}</th><th></th></tr></thead><tbody>
+{{range .}}<tr><td>{{depuisS .CreeLe}}</td><td>{{.CreePar}}</td>
+<td>{{if .Max}}{{tf "déploiement : %d / %d machines" .Prises .Max}}{{else if eq .Type "collecteur"}}{{t "collecteur"}}{{else}}{{t "usage unique"}}{{end}}{{if .Nom}} · <code>{{.Nom}}</code>{{end}}</td>
+<td>{{if or .Site .Env .Groupe}}{{.Site}} {{.Env}} {{.Groupe}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td>{{dateS .ExpireLe}}</td>
+<td><form method="post" action="/machines/token/revoke" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}">{{template "code2fa"}}<button class="petit secondaire" data-confirmer="{{t "Révoquer ce jeton ? Plus aucune machine ne pourra s'en servir."}}">{{t "Révoquer"}}</button></form></td></tr>{{end}}
+</tbody></table></div></details>{{end}}
 {{end}}

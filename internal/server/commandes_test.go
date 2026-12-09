@@ -54,6 +54,21 @@ func TestCommandes(t *testing.T) {
 	if code, so, _ := lancer("jeton", "-machines", "50", "-duree", "720h"); code != 0 || !strings.Contains(so, "50 machines au plus") {
 		t.Fatalf("jeton de déploiement : %s", so)
 	}
+	// Jetons en cours, puis révocation du jeton de déploiement (revue du 09/12, M2).
+	if code, so, _ := lancer("jetons"); code != 0 || !strings.Contains(so, "déploiement 0/50") || strings.Count(so, "\n") != 3 {
+		t.Fatalf("jetons : %s", so)
+	}
+	_, so0, _ := lancer("jetons")
+	num := strings.Fields(strings.Split(so0, "\n")[1])[0]
+	if code, so, se := lancer("revoquer-jeton", num); code != 0 || !strings.Contains(so, "fait") {
+		t.Fatalf("revoquer-jeton %s : %s %s", num, so, se)
+	}
+	if _, so, _ := lancer("jetons"); strings.Count(so, "\n") != 2 {
+		t.Fatalf("jetons après révocation : %s", so)
+	}
+	if code, _, _ := lancer("revoquer-jeton", num); code == 0 {
+		t.Fatal("seconde révocation acceptée")
+	}
 	code, so, _ := lancer("token", "srv-test-mirador")
 	if code != 0 || !strings.Contains(so, "mirador_") {
 		t.Fatalf("token : %s", so)

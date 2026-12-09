@@ -7,8 +7,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"strconv"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/server/ipam"
 )
 
@@ -32,6 +34,11 @@ func avecPingIPAM(ctx context.Context, db *sql.DB, brut json.RawMessage, site st
 		}
 		var garde []string
 		for _, p := range ps {
+			// Réseau public coché : jamais envoyé (le collecteur refuserait
+			// toute sa configuration ; revue du 09/12).
+			if !config.PingLAN(p.Addr()) || !config.PingLAN(dernierePing(p)) {
+				continue
+			}
 			var s string
 			err := db.QueryRowContext(ctx, `SELECT site FROM ipam_reseaux WHERE prefixe = ?`, p.String()).Scan(&s)
 			if err != nil && err != sql.ErrNoRows {
@@ -50,4 +57,12 @@ func avecPingIPAM(ctx context.Context, db *sql.DB, brut json.RawMessage, site st
 		}
 	}
 	return json.Marshal(m)
+}
+
+// dernierePing : dernière adresse d'un sous-réseau IPv4.
+func dernierePing(p netip.Prefix) netip.Addr {
+	a := p.Masked().Addr().As4()
+	n := uint32(a[0])<<24 | uint32(a[1])<<16 | uint32(a[2])<<8 | uint32(a[3])
+	n |= 1<<(32-p.Bits()) - 1
+	return netip.AddrFrom4([4]byte{byte(n >> 24), byte(n >> 16), byte(n >> 8), byte(n)})
 }

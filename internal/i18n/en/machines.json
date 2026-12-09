@@ -544,5 +544,15 @@
   "Ancienne adresse encore dans leur agent.conf ? À changer sur chaque machine, ou à ignorer si ce nom est voulu (adresse interne au réseau local).": "Old address still in their agent.conf? Change it on each machine, or ignore this if the name is intended (internal LAN address).",
   "Différente de l'adresse d'ingestion réglée": "Differs from the configured ingestion address",
   "autre adresse": "other address",
-  "et %d autres": "and %d more"
+  "et %d autres": "and %d more",
+  "jeton de déploiement": "deployment token",
+  "liste des machines en attente périmée : recharger la page": "list of pending machines out of date: reload the page",
+  "Jeton révoqué : plus aucune machine ne peut s'en servir (celles déjà en attente restent à approuver ou refuser)": "Token revoked: no machine can use it any more (machines already pending still need approval or refusal)",
+  "Jetons en cours (%d)": "Active tokens (%d)",
+  "Par": "By",
+  "Révoquer ce jeton ? Plus aucune machine ne pourra s'en servir.": "Revoke this token? No machine will be able to use it any more.",
+  "déploiement : %d / %d machines": "deployment: %d / %d machines",
+  "encore utilisables ; révoquer un jeton fuité (partage GPO, message…)": "still usable; revoke a leaked token (GPO share, message…)",
+  "usage unique": "single use",
+  "jeton inconnu, déjà utilisé ou expiré": "unknown, already used or expired token"
 }
