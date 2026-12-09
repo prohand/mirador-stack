@@ -35,6 +35,8 @@ const AideCommandes = `Commandes (les options se placent AVANT le nom de la mach
   machines                           liste des machines
   jeton [-duree 24h] [-site S] [-env T] [-groupe G]  jeton d'enrôlement à usage unique (affiché une seule fois) ; site, type et groupe de la future machine
   jeton -machines N [-duree 720h] [...]               jeton de déploiement : N machines au plus (MSI par GPO/Intune), 30 jours au plus
+  jetons                             jetons d'enrôlement encore utilisables (numéro, sorte, expiration)
+  revoquer-jeton NUMERO              le jeton expire tout de suite (jeton fuité)
   approuver [-sans-ip] NOM           approuve une machine en attente (adresse de la demande
                                      gardée comme seule adresse autorisée, sauf -sans-ip)
   refuser NOM                        refuse une machine (ses tokens sont révoqués)
@@ -150,6 +152,17 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 				maintenant.Add(*duree).Format("02/01/2006 15:04"), j)
 			fmt.Fprintln(sortie, "Il ne sera plus affiché. À passer au script d'installation de l'agent.")
 		}
+	case "jetons":
+		err = listerJetons(ctx, db, sortie, maintenant)
+	case "revoquer-jeton":
+		if err = besoin(1); err == nil {
+			id, e := strconv.ParseInt(pos[0], 10, 64)
+			if e != nil {
+				err = flotte.ErrJetonInconnu
+			} else {
+				err = flotte.RevoquerJeton(ctx, db, id, qui, maintenant)
+			}
+		}
 	case "approuver":
 		if err = besoin(1); err == nil {
 			err = flotte.Approuver(ctx, db, pos[0], !*sansIP, qui, maintenant)
@@ -250,7 +263,7 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 		fmt.Fprintf(erreurs, "%s : %v\n", args[0], err)
 		return 1
 	}
-	if !map[string]bool{"machines": true, "voir-config": true, "jeton": true, "token": true, "sauvegarder": true, "sauvegardes": true,
+	if !map[string]bool{"machines": true, "voir-config": true, "jeton": true, "jetons": true, "token": true, "sauvegarder": true, "sauvegardes": true,
 		"voir-metriques": true, "voir-logs": true}[args[0]] {
 		fmt.Fprintln(sortie, "fait")
 	}
@@ -263,14 +276,33 @@ func listerMachines(ctx context.Context, db *sql.DB, sortie io.Writer, maintenan
 		return err
 	}
 	tw := tabwriter.NewWriter(sortie, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "NOM\tSTATUT\tTYPE\tVERSION\tCIBLE\tVU IL Y A\tDERNIÈRE IP\tIP AUTORISÉES\tTOKENS\tMISE À JOUR")
+	fmt.Fprintln(tw, "NOM\tSTATUT\tTYPE\tVERSION\tCIBLE\tVU IL Y A\tDERNIÈRE IP\tADRESSE APPELÉE\tIP AUTORISÉES\tTOKENS\tMISE À JOUR")
 	for _, m := range ms {
 		maj := m.MajEssai
 		if m.MajEchec != "" {
 			maj = "échec : " + m.MajEchec
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\n", m.Nom, m.Statut, m.Type, vide(m.Version), vide(m.VersionCible),
-			age(m.VuLe, maintenant), vide(m.DerniereIP), vide(m.IPsAutorisees), m.TokensActifs, vide(maj))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\n", m.Nom, m.Statut, m.Type, vide(m.Version), vide(m.VersionCible),
+			age(m.VuLe, maintenant), vide(m.DerniereIP), vide(m.AdresseVue), vide(m.IPsAutorisees), m.TokensActifs, vide(maj))
+	}
+	return tw.Flush()
+}
+
+// listerJetons : jetons d'enrôlement encore utilisables (revue du 09/12, M2).
+func listerJetons(ctx context.Context, db *sql.DB, sortie io.Writer, maintenant time.Time) error {
+	js, err := flotte.ListerJetonsActifs(ctx, db, maintenant)
+	if err != nil {
+		return err
+	}
+	tw := tabwriter.NewWriter(sortie, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "NUMÉRO\tCRÉÉ PAR\tCRÉÉ IL Y A\tSORTE\tNOM\tSITE\tGROUPE\tEXPIRE LE")
+	for _, j := range js {
+		sorte := "usage unique"
+		if j.Max > 0 {
+			sorte = fmt.Sprintf("déploiement %d/%d", j.Prises, j.Max)
+		}
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", j.ID, j.CreePar, age(j.CreeLe, maintenant), sorte, vide(j.Nom),
+			vide(j.Site), vide(j.Groupe), time.Unix(j.ExpireLe, 0).Format("02/01/2006 15:04"))
 	}
 	return tw.Flush()
 }

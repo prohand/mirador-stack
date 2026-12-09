@@ -124,6 +124,19 @@ configuration is kept. **Removal**: uninstall the "mirador-agent" product
 The MSI is not signed (Authenticode): compare its hash with the release's
 `SHA256SUMS`.
 
+A **repair** of the MSI never changes the configuration (even with
+`SERVEUR=…`): to change the address, see
+[Changing the server address](#changer-adresse). A
+`C:\ProgramData\mirador-agent` folder created beforehand by a user (not by an
+administrator) is moved aside (`mirador-agent.suspect-…`) and the agent
+starts from a fresh folder.
+
+**Leaked token** (GPO share readable by every computer of the domain,
+`msiexec` command line kept by Windows auditing or the EDR…):
+*Machines › Add a machine › Active tokens › Revoke* (or
+`mirador-server jetons` then `revoquer-jeton NUMBER`). Machines already
+pending still need approval or refusal.
+
 ### Linux: Ansible, Salt, scripts
 
 The same deployment token works for all machines:
@@ -178,8 +191,12 @@ re-enrolment.
      restarts the service. Variables: `mirador_serveur` (required),
      `mirador_ancien_serveur` (recommended), `mirador_hotes`, `mirador_lot`.
      Try check mode (`--check`) first.
-3. Check in Machines that all are seen within the last minute, then remove
-   the old address.
+3. Check in Machines that all are seen within the last minute and that the
+   **Address used** column shows the new address, then remove the old one.
+   A machine still calling an address other than the configured ingestion
+   address gets an « other address » badge and is listed in a banner at the
+   top of the page (ignore it if the name is intended, for example an
+   internal LAN address).
 
 Interface under a new name: passkeys (bound to the name), trusted devices
 and Web Push notifications have to be set up again.

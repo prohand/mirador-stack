@@ -68,6 +68,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines/{nom}/live", c.lecture(c.fluxDirect)) // relevés en direct (SPEC § 97)
 	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))
 	m.HandleFunc("POST /machines/token", c.admin(c.postJeton))
+	m.HandleFunc("POST /machines/token/revoke", c.admin(c.postRevoquerJeton))
 	m.HandleFunc("GET /machines/msi", c.admin(c.telechargerMSI))
 	m.HandleFunc("POST /machines/bulk", c.admin(c.postMachinesMasse)) // actions de masse (SPEC § 141)
 	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
@@ -391,27 +392,40 @@ type vueMachine struct {
 	// sécurité…) : compté par le filtre « Problèmes » (retour du 26/11 :
 	// « À regarder 1 » mais « Problèmes (0) »).
 	PointAttention bool
+	// AutreAdresse (SPEC § 172) : la machine appelle une autre adresse que
+	// l'adresse d'ingestion réglée (Réglages › Interface) : ancienne adresse
+	// oubliée dans son agent.conf ? Simple indice, pas compté en problème
+	// (un nom interne au réseau local peut être voulu).
+	AutreAdresse bool
 }
 
 // donneesMachines : page Machines (liste) ; l'ajout est sur sa propre page
 // (donneesAjout, /machines/add).
 type donneesMachines struct {
 	EnAttente, Autres []vueMachine
-	TotalAttente      int  // machines en attente (toutes)
-	AttenteCachees    int  // en attente au-delà des premières (lien « Voir les N autres »)
-	ToutesAttente     bool // ?attente=toutes
-	Listes            ListesMachines
-	ChoixSites        []string // filtres : Réglages + valeurs des machines
-	ChoixGroupes      []string
-	Approuvees        int // nombre total, sans filtre
-	Sites             int // nombre de sites différents
-	Filtres           filtresPage
-	Compteurs         compteursFiltres
-	Groupes           []groupeMachines
-	Cases             casesMachines // cases du haut (SPEC § 120)
+	TotalAttente      int // machines en attente (toutes)
+	// AttenteMaxID : plus grand identifiant des machines en attente affichées
+	// ; « Approuver tout » n'approuve que jusque-là (revue du 09/12, M3 : une
+	// demande arrivée après l'affichage n'est pas approuvée sans être vue).
+	AttenteMaxID   int64
+	AttenteCachees int  // en attente au-delà des premières (lien « Voir les N autres »)
+	ToutesAttente  bool // ?attente=toutes
+	Listes         ListesMachines
+	ChoixSites     []string // filtres : Réglages + valeurs des machines
+	ChoixGroupes   []string
+	Approuvees     int // nombre total, sans filtre
+	Sites          int // nombre de sites différents
+	Filtres        filtresPage
+	Compteurs      compteursFiltres
+	Groupes        []groupeMachines
+	Cases          casesMachines // cases du haut (SPEC § 120)
 	// Grand parc (SPEC § 141) : page compacte, versions pour l'action de masse.
 	Compact  bool
 	Versions []string // versions d'agent publiées (une fois chacune)
+	// Bandeau « autre adresse » (SPEC § 172) : adresse d'ingestion réglée
+	// (sans « https:// ») et machines qui en appellent une autre.
+	HoteIngestion  string
+	AutresAdresses []vueMachine
 }
 
 // donneesAjout : page « Ajouter une machine » (SPEC § 36), en étapes.
@@ -433,6 +447,8 @@ type donneesAjout struct {
 	// token n'est affiché qu'ici, une seule fois.
 	Equipement, TokenEquipement string
 	EnAttente                   int // machines en attente d'approbation
+	// Jetons d'enrôlement encore utilisables, révocables (revue du 09/12, M2).
+	Jetons []flotte.JetonActif
 }
 
 // quoiAjout : ce qu'on ajoute, ramené aux valeurs admises.
@@ -488,6 +504,9 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		m.AdresseInconnue = adresseInconnue(m.IPEnrolement, connus)
 	}
 	d.TotalAttente = len(d.EnAttente)
+	for _, m := range d.EnAttente {
+		d.AttenteMaxID = max(d.AttenteMaxID, m.ID)
+	}
 	if !d.ToutesAttente && len(d.EnAttente) > attenteVisibles {
 		d.AttenteCachees = len(d.EnAttente) - attenteVisibles
 		d.EnAttente = d.EnAttente[:attenteVisibles]
@@ -501,6 +520,8 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 			mesures[l.Nom] = &l
 		}
 	}
+	d.HoteIngestion = hoteReglage(lireInterface(ctx, c.db).Ingestion)
+	d.AutresAdresses = marquerAutresAdresses(approuvees, d.HoteIngestion)
 	for i := range approuvees {
 		m := mesures[approuvees[i].Nom]
 		if m != nil {
@@ -556,6 +577,7 @@ func (c *Console) donneesAjout(q *req, quoi string) donneesAjout {
 	d.Ingestion = lireInterface(ctx, c.db).Ingestion
 	d.Listes = c.lireListes(ctx)
 	d.Collecteurs, _ = flotte.Collecteurs(ctx, c.db)
+	d.Jetons, _ = flotte.ListerJetonsActifs(ctx, c.db, q.t)
 	if ms, err := c.machines(ctx); err == nil {
 		for _, m := range ms {
 			if m.Statut == "en_attente" {
@@ -629,6 +651,22 @@ func (c *Console) postEquipement(q *req) {
 		c.flash(q, fmt.Sprintf("équipement « %s » créé : copier son token maintenant, il n'est affiché qu'ici", nom), "")
 	}
 	c.rendre(q, "machines-ajouter", "Ajouter une machine", "machines", d)
+}
+
+// postRevoquerJeton : le jeton d'enrôlement expire tout de suite (revue du
+// 09/12, M2 : jeton de déploiement fuité depuis un partage GPO). Code 2FA
+// demandé, comme pour la création ; tracé dans l'audit.
+func (c *Console) postRevoquerJeton(q *req) {
+	err := c.verifierCode(q)
+	if err == nil {
+		id, e := strconv.ParseInt(q.r.PostFormValue("id"), 10, 64)
+		if e != nil || id <= 0 {
+			err = flotte.ErrJetonInconnu
+		} else {
+			err = flotte.RevoquerJeton(q.r.Context(), c.db, id, q.qui(), q.t)
+		}
+	}
+	c.retour(q, "/machines/add#jetons", err, "Jeton révoqué : plus aucune machine ne peut s'en servir (celles déjà en attente restent à approuver ou refuser)")
 }
 
 // postJeton : jeton d'enrôlement à usage unique, affiché une seule fois.
@@ -762,32 +800,33 @@ func (c *Console) definirEtiquettes(q *req, nom string, f func(string) string) e
 }
 
 type donneesMachine struct {
-	Listes      ListesMachines
-	NomsAnciens []string // historique rattaché à la machine
-	M           vueMachine
-	Alertes     []resumeAlerte
-	Attente     []resumeAlerte        // conditions pas encore des alertes
-	Prises      []resumeAlerte        // prises en charge (SPEC § 30)
-	Masquees    []resumeAlerte        // conséquences d'une alerte plus grave (bloc replié)
-	Maintenant  *blocMaintenant       // « En ce moment », en direct si possible (SPEC § 29, § 97)
-	Gourmands   *vueGourmands         // conteneurs les plus gourmands (SPEC § 31)
-	Services    *vueServices          // bloc « Services » (SPEC § 42.2)
-	Maj         vueMaj                // bloc « Mise à jour » (SPEC § 44)
-	Mirador     *blocMirador          // agent et assistant root (SPEC § 124)
-	PareFeu     *vuePareFeu           // bloc « Pare-feu » (SPEC § 136)
-	Paquets     *vuePaquets           // bloc « Paquets à mettre à jour » (SPEC § 42.3)
-	Taches      *donneesTaches        // bloc « Tâches planifiées » (SPEC § 80)
-	Changements *vueChangements       // bloc « Changements » (SPEC § 47)
-	Sondes      *vueSondesMachine     // bloc « Sondes » (SPEC § 60)
-	Dernieres   *blocDernieresAlertes // « Dernières alertes » (SPEC § 72)
-	Element     *blocElementMachine   // liens et étiquettes (SPEC § 56, § 59)
-	Rangees     []vueRangee
-	Periode     string
-	Periodes    []string
-	Versions    []string
-	Surv        vueSurveillance // bloc « À surveiller sur cette machine »
-	Identite    identiteMachine // bandeau sous le nom
-	Agent       bool            // machine avec agent (pas un collecteur)
+	HoteIngestion string // adresse d'ingestion réglée, sans « https:// » (SPEC § 172)
+	Listes        ListesMachines
+	NomsAnciens   []string // historique rattaché à la machine
+	M             vueMachine
+	Alertes       []resumeAlerte
+	Attente       []resumeAlerte        // conditions pas encore des alertes
+	Prises        []resumeAlerte        // prises en charge (SPEC § 30)
+	Masquees      []resumeAlerte        // conséquences d'une alerte plus grave (bloc replié)
+	Maintenant    *blocMaintenant       // « En ce moment », en direct si possible (SPEC § 29, § 97)
+	Gourmands     *vueGourmands         // conteneurs les plus gourmands (SPEC § 31)
+	Services      *vueServices          // bloc « Services » (SPEC § 42.2)
+	Maj           vueMaj                // bloc « Mise à jour » (SPEC § 44)
+	Mirador       *blocMirador          // agent et assistant root (SPEC § 124)
+	PareFeu       *vuePareFeu           // bloc « Pare-feu » (SPEC § 136)
+	Paquets       *vuePaquets           // bloc « Paquets à mettre à jour » (SPEC § 42.3)
+	Taches        *donneesTaches        // bloc « Tâches planifiées » (SPEC § 80)
+	Changements   *vueChangements       // bloc « Changements » (SPEC § 47)
+	Sondes        *vueSondesMachine     // bloc « Sondes » (SPEC § 60)
+	Dernieres     *blocDernieresAlertes // « Dernières alertes » (SPEC § 72)
+	Element       *blocElementMachine   // liens et étiquettes (SPEC § 56, § 59)
+	Rangees       []vueRangee
+	Periode       string
+	Periodes      []string
+	Versions      []string
+	Surv          vueSurveillance // bloc « À surveiller sur cette machine »
+	Identite      identiteMachine // bandeau sous le nom
+	Agent         bool            // machine avec agent (pas un collecteur)
 	// Direct (SPEC § 97) : "ok" (bloc « En direct »), "ancien" (agent trop
 	// ancien : le bloc le dit), "" (pas de direct : collecteur, serveur sans direct).
 	Direct    string
@@ -908,6 +947,8 @@ func (c *Console) pageMachine(q *req) {
 	ctx := q.r.Context()
 	d := donneesMachine{Listes: c.lireListes(q.r.Context()), M: vueMachine{InfoMachine: m, Muette: q.t.Sub(time.Unix(m.VuLe, 0)) > delaiMuette},
 		Periodes: periodesProposees}
+	d.HoteIngestion = hoteReglage(lireInterface(ctx, c.db).Ingestion)
+	d.M.AutreAdresse = autreAdresse(m.AdresseVue, d.HoteIngestion)
 	d.Alertes, d.Attente = separerAttente(c.alertesEnCours(m.Nom))
 	d.Alertes, d.Prises = separerPrises(d.Alertes)
 	d.Alertes, d.Masquees = separerMasquees(d.Alertes)

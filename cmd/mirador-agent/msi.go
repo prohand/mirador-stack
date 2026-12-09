@@ -99,8 +99,12 @@ func lancerMSI(args []string, sortie, erreurs io.Writer) int {
 // journalMSI : ajoute une ligne datée à installation-msi.log (64 Kio au
 // plus : recommencé au-delà). Erreurs ignorées (journal d'appoint).
 func journalMSI(dossier, ligne string) {
-	if os.MkdirAll(dossier, 0o750) != nil {
-		return
+	// Jamais de création du dossier ici (revue du 09/12) : créé avant
+	// poserDroits, il aurait gardé les droits de C:\ProgramData (tout
+	// utilisateur peut y écrire). Dossier absent : journal dans le dossier
+	// temporaire du système.
+	if _, err := os.Stat(dossier); err != nil {
+		dossier = os.TempDir()
 	}
 	chemin := filepath.Join(dossier, "installation-msi.log")
 	if info, err := os.Stat(chemin); err == nil && info.Size() > 64<<10 {

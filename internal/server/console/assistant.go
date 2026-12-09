@@ -271,9 +271,13 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 	if errN != nil {
 		return errN
 	}
-	// Adresses reprises dans les commandes (root) et les messages : code
-	// 2FA ou mode administration (ouvert juste après la connexion).
-	if ing != r.Ingestion || lien != rn.Lien {
+	// Adresses reprises dans les commandes (root) et les messages, et
+	// application automatique des alertes (Règles › Modèles demande aussi le
+	// code ; revue du 09/12, F1 : l'assistant peut être rejoué) : code 2FA ou
+	// mode administration (ouvert juste après la connexion). Vérifié avant
+	// toute écriture.
+	auto := f.coche("modeles_auto")
+	if ing != r.Ingestion || lien != rn.Lien || auto != modeles.LireAuto(ctx, c.db) {
 		if err := c.verifierCode(q); err != nil {
 			return err
 		}
@@ -304,7 +308,7 @@ func (c *Console) enregistrerAssistant(q *req, f champs) error {
 	}
 	// 5. Alertes de base : modèles détectés appliqués automatiquement
 	// (Linux, Docker, certificats…), comme Règles › Modèles.
-	if auto := f.coche("modeles_auto"); auto != modeles.LireAuto(ctx, c.db) {
+	if auto != modeles.LireAuto(ctx, c.db) {
 		if err := modeles.DefinirAuto(ctx, c.db, auto, q.qui(), q.t); err != nil {
 			return err
 		}

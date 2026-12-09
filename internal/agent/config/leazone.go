@@ -160,6 +160,12 @@ func (p *PingIPAM) Adresses() ([]netip.Addr, error) {
 		if pingInterdit(pr.Addr()) || pingInterdit(derniereAdresse(pr)) {
 			return nil, fmt.Errorf("ipam_ping : %s : boucle locale, lien local ou multidiffusion refusés", r)
 		}
+		// Revue du 09/12 : réseaux du LAN seulement (RFC 1918, et 100.64.0.0/10
+		// des VPN type Tailscale) ; un serveur compromis ne fait pas pinguer
+		// des adresses publiques depuis le LAN.
+		if !PingLAN(pr.Addr()) || !PingLAN(derniereAdresse(pr)) {
+			return nil, fmt.Errorf("ipam_ping : %s : réseau privé attendu (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10)", r)
+		}
 		total += 1 << (32 - pr.Bits())
 		if total > MaxAdressesPing {
 			return nil, fmt.Errorf("ipam_ping : %d adresses au plus en tout", MaxAdressesPing)
@@ -201,3 +207,9 @@ func pingInterdit(a netip.Addr) bool {
 	}
 	return false
 }
+
+// cgnat : 100.64.0.0/10 (RFC 6598), adresses des VPN maillés (Tailscale…).
+var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+
+// PingLAN : adresse privée ou CGNAT, jamais publique (scan ping de l'IPAM).
+func PingLAN(a netip.Addr) bool { return AdressePrivee(a) || cgnat.Contains(a) }

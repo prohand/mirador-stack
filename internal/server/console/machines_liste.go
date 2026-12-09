@@ -392,3 +392,36 @@ func compacter(gs []groupeMachines, f filtresPage) {
 		g.Machines = garde
 	}
 }
+
+// --- Adresse du serveur appelée par les machines (SPEC § 172) --------------
+
+// hoteReglage : nom d'hôte de l'adresse d'ingestion réglée, sous la même
+// forme que celle notée par l'ingestion (minuscules, sans « :443 ») ; vide
+// si l'adresse n'est pas renseignée.
+func hoteReglage(ingestion string) string {
+	u, err := url.Parse(ingestion)
+	if err != nil || ingestion == "" {
+		return ""
+	}
+	return strings.TrimSuffix(strings.ToLower(u.Host), ":443")
+}
+
+// autreAdresse : la machine a appelé une adresse connue, différente de
+// l'adresse d'ingestion réglée.
+func autreAdresse(vue, reglee string) bool {
+	return vue != "" && reglee != "" && vue != reglee
+}
+
+// marquerAutresAdresses : marque les machines qui appellent une autre
+// adresse et les renvoie (pour le bandeau de la page Machines). Les
+// équipements relevés par un collecteur n'appellent rien eux-mêmes : leur
+// adresse est vide, ils ne sont jamais marqués.
+func marquerAutresAdresses(ms []vueMachine, reglee string) []vueMachine {
+	var out []vueMachine
+	for i := range ms {
+		if ms[i].AutreAdresse = autreAdresse(ms[i].AdresseVue, reglee); ms[i].AutreAdresse {
+			out = append(out, ms[i])
+		}
+	}
+	return out
+}

@@ -108,6 +108,9 @@ func TestPingIPAMAdresses(t *testing.T) {
 		t.Errorf("adresses : %v … %v", a[:2], a[253:])
 	}
 	// Limite : 4 096 adresses en tout (un /20 passe, un /19 non, 17 /24 non).
+	if _, err := (&PingIPAM{Reseaux: []string{"100.100.0.0/24"}}).Adresses(); err != nil {
+		t.Errorf("réseau CGNAT (Tailscale) refusé : %v", err)
+	}
 	if _, err := (&PingIPAM{Reseaux: []string{"10.1.0.0/20"}}).Adresses(); err != nil {
 		t.Errorf("/20 refusé : %v", err)
 	}
@@ -124,6 +127,8 @@ func TestPingIPAMAdresses(t *testing.T) {
 		"lien local":         {Reseaux: []string{"169.254.169.0/24"}},
 		"multidiffusion":     {Reseaux: []string{"224.0.0.0/24"}},
 		"diffusion générale": {Reseaux: []string{"255.255.255.255/32"}},
+		"publique":           {Reseaux: []string{"203.0.113.0/24"}},
+		"à cheval":           {Reseaux: []string{"172.31.255.0/24", "172.32.0.0/24"}},
 		"intervalle court":   {Reseaux: []string{"10.0.0.0/24"}, Intervalle: Duree(30 * time.Minute)},
 		"intervalle long":    {Reseaux: []string{"10.0.0.0/24"}, Intervalle: Duree(25 * time.Hour)},
 	} {
