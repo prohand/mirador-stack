@@ -88,6 +88,8 @@
 #   --detection          affiche la détection et s'arrête
 #   --afficher-config    affiche la configuration et les unités, et s'arrête
 #   --desinstaller       arrête et supprime mirador-agent
+#   --langue fr|en       langue des messages (défaut : français si la langue du
+#                        système est le français, anglais sinon)
 #
 # Rejouable : un second passage reprend le token et le nom déjà en place.
 # Le token n'est jamais affiché (mode direct : seulement dans la ligne finale
@@ -132,8 +134,33 @@ DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
 LOGS=oui; METRIQUES=oui; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO=non
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non; FILTRE_RELAIS=oui
 
-die()  { echo "ERREUR : $*" >&2; exit 1; }
-info() { echo "==> $*"; }
+# Langue des messages (français ou anglais) : français si la langue du
+# système est le français (première valeur non vide de LC_ALL, LC_MESSAGES,
+# LANG), anglais sinon. --langue fr|en l'impose ; elle est lue ici, avant les
+# autres options, pour que leurs messages d'erreur soient déjà dans la bonne
+# langue. (Lancé par sudo ou curl, LANG est souvent vide : anglais.)
+LANGUE=en
+for _l in "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
+  if [ -n "$_l" ]; then
+    case "$_l" in fr*) LANGUE=fr ;; esac
+    break
+  fi
+done
+_prec=""
+for _l in "$@"; do
+  if [ "$_prec" = --langue ]; then
+    case "$_l" in fr|en) LANGUE=$_l ;; esac
+  fi
+  _prec=$_l
+done
+unset _l _prec
+
+# m FR EN : le texte dans la langue choisie (ex. echo "$(m "Bonjour" "Hello")").
+m() { if [ "$LANGUE" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+# die / info : un texte en français, suivi de sa traduction anglaise
+# (die "texte" "text") ; avec un seul texte, celui-ci est affiché tel quel.
+die()  { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "$(m "ERREUR :" "ERROR:") $t" >&2; exit 1; }
+info() { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "==> $t"; }
 
 # architecture : nom Go de l'architecture (amd64, arm64, arm = armv7).
 architecture() {
@@ -173,8 +200,9 @@ while [ $# -gt 0 ]; do
     --sans-verification-signature) VERIF_SIGNATURE=non; shift ;;
     --accepter-version-ancienne)   VERSION_ANCIENNE=oui; shift ;;
     --sans-filtre-relais)          FILTRE_RELAIS=non; shift ;;
+    --langue)          case "${2:-}" in fr|en) LANGUE=$2 ;; *) die "--langue : fr ou en" "--langue: fr or en" ;; esac; shift 2 ;;
     -h|--help)         sed -n '2,/^$/p' "$0"; exit 0 ;;
-    *)                 die "option inconnue : $1 (voir --help)" ;;
+    *)                 die "option inconnue : $1 (voir --help)" "unknown option: $1 (see --help)" ;;
   esac
 done
 # Jeton par variable d'environnement (MIRADOR_JETON=… bash …) : il n'apparaît
@@ -193,7 +221,7 @@ if [ "$MIRADOR" = auto ]; then
   if [ -z "$JETON" ] && [ -r "$ETC/agent.conf" ] && grep -q '^MIRADOR_URL_METRIQUES=' "$ETC/agent.conf" \
      && ! grep -q '^MIRADOR_SERVEUR=' "$ETC/agent.conf"; then
     MIRADOR=non
-    info "Installation existante en mode direct : mode gardé (--mirador pour passer à mirador-server)"
+    info "Installation existante en mode direct : mode gardé (--mirador pour passer à mirador-server)" "Existing installation in direct mode: mode kept (--mirador to switch to mirador-server)"
   fi
 fi
 
@@ -202,26 +230,26 @@ fi
 plage_relais() {
   local p=$1 a b c d l taille
   [[ "$p" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})/(2[4-9])$ ]] \
-    || die "--docker-reseau : plage invalide « $p » (ex. 172.31.254.0/29, de /24 à /29)"
+    || die "--docker-reseau : plage invalide « $p » (ex. 172.31.254.0/29, de /24 à /29)" "--docker-reseau: invalid range '$p' (e.g. 172.31.254.0/29, from /24 to /29)"
   a=${BASH_REMATCH[1]}; b=${BASH_REMATCH[2]}; c=${BASH_REMATCH[3]}; d=${BASH_REMATCH[4]}; l=${BASH_REMATCH[5]}
   { [ "$a" -le 255 ] && [ "$b" -le 255 ] && [ "$c" -le 255 ] && [ "$d" -le 255 ]; } \
-    || die "--docker-reseau : plage invalide « $p »"
+    || die "--docker-reseau : plage invalide « $p »" "--docker-reseau: invalid range '$p'"
   if ! { [ "$a" -eq 10 ] || { [ "$a" -eq 172 ] && [ "$b" -ge 16 ] && [ "$b" -le 31 ]; } \
          || { [ "$a" -eq 192 ] && [ "$b" -eq 168 ]; }; }; then
-    die "--docker-reseau : « $p » n'est pas une plage privée (10.x, 172.16 à 172.31, 192.168.x)"
+    die "--docker-reseau : « $p » n'est pas une plage privée (10.x, 172.16 à 172.31, 192.168.x)" "--docker-reseau: '$p' is not a private range (10.x, 172.16 to 172.31, 192.168.x)"
   fi
   taille=$(( 1 << (32 - l) ))
-  [ $(( d % taille )) -eq 0 ] || die "--docker-reseau : « $p » ne commence pas au début d'un bloc /$l"
+  [ $(( d % taille )) -eq 0 ] || die "--docker-reseau : « $p » ne commence pas au début d'un bloc /$l" "--docker-reseau: '$p' does not start at the beginning of a /$l block"
   PROXY_PASSERELLE="$a.$b.$c.$(( d + 1 ))"
   PROXY_IP="$a.$b.$c.$(( d + 2 ))"
 }
 plage_relais "$PROXY_PLAGE"
 
-[ "$(id -u)" -eq 0 ] || die "à lancer en root (sudo)"
+[ "$(id -u)" -eq 0 ] || die "à lancer en root (sudo)" "must be run as root (sudo)"
 
 # ---------------------------------------------------------------- désinstallation
 if [ "$MODE" = desinstaller ]; then
-  info "Arrêt et suppression de mirador-agent"
+  info "Arrêt et suppression de mirador-agent" "Stopping and removing mirador-agent"
   # mirador-agent-relais : son arrêt retire ses règles iptables.
   systemctl disable --now mirador-agent.service mirador-agent-root.timer mirador-agent-root.path \
     mirador-agent-relais.service >/dev/null 2>&1 || true
@@ -252,8 +280,8 @@ if [ "$MODE" = desinstaller ]; then
     semanage fcontext -d "$BIN_DIR(/.*)?" 2>/dev/null || true
     semanage fcontext -d "$ROOT_DIR(/.*)?" 2>/dev/null || true
   fi
-  echo "mirador-agent supprimé. Pensez à supprimer la machine dans l'interface de mirador"
-  echo "(ou, en mode direct, à retirer son token du proxy)."
+  echo "$(m "mirador-agent supprimé. Pensez à supprimer la machine dans l'interface de mirador" "mirador-agent removed. Remember to delete the machine in the mirador web interface")"
+  echo "$(m "(ou, en mode direct, à retirer son token du proxy)." "(or, in direct mode, to remove its token from the proxy).")"
   exit 0
 fi
 
@@ -261,14 +289,14 @@ fi
 # Toute distribution Linux avec systemd (SPEC § 169) : l'agent est un
 # binaire statique ; le script n'utilise que systemd, useradd, runuser,
 # install, sha256sum et curl ou wget.
-[ "$(uname -s)" = Linux ] || die "Linux uniquement (Windows : mirador-agent-install.ps1)"
-[ -d /run/systemd/system ] || die "systemd est nécessaire (non détecté : /run/systemd/system absent)"
+[ "$(uname -s)" = Linux ] || die "Linux uniquement (Windows : mirador-agent-install.ps1)" "Linux only (Windows: mirador-agent-install.ps1)"
+[ -d /run/systemd/system ] || die "systemd est nécessaire (non détecté : /run/systemd/system absent)" "systemd is required (not detected: /run/systemd/system is missing)"
 for outil in useradd runuser install sha256sum; do
-  command -v "$outil" >/dev/null 2>&1 || die "commande « $outil » introuvable"
+  command -v "$outil" >/dev/null 2>&1 || die "commande « $outil » introuvable" "command '$outil' not found"
 done
 OS_NOM=$( (. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-${ID:-?}}") || echo "?")
 for v in "$DOCKER_MODE" "$PAREFEU_MODE" "$SMART_MODE"; do
-  case "$v" in auto|oui|non) ;; *) die "mode invalide : $v (auto, oui ou non)" ;; esac
+  case "$v" in auto|oui|non) ;; *) die "mode invalide : $v (auto, oui ou non)" "invalid mode: $v (auto, oui or non)" ;; esac
 done
 
 # Site et env : repris de l'installation précédente s'ils ne sont pas donnés
@@ -282,7 +310,7 @@ fi
 # Autorité interne (--ca, SPEC § 169) : un fichier PEM lisible. Elle sert
 # aussi aux téléchargements de ce script (curl --cacert, wget --ca-certificate).
 if [ -n "$CA" ]; then
-  [ -r "$CA" ] && grep -q -- "-----BEGIN CERTIFICATE-----" "$CA" || die "--ca : « $CA » n'est pas un fichier PEM lisible"
+  [ -r "$CA" ] && grep -q -- "-----BEGIN CERTIFICATE-----" "$CA" || die "--ca : « $CA » n'est pas un fichier PEM lisible" "--ca: '$CA' is not a readable PEM file"
 fi
 
 # Nom : --nom, sinon nom mémorisé, sinon hostname court (même règle qu'obs-agent-install.sh).
@@ -294,10 +322,10 @@ if [ -z "$NOM" ]; then
   case "$(echo "$NOM" | tr '[:upper:]' '[:lower:]')" in
     ""|ubuntu|debian|localhost|localhost.localdomain|ubuntu-server|debian12|debian13|template|\
     fedora|rocky|rockylinux|almalinux|centos|rhel|opensuse|suse|archlinux|alpine|raspberrypi|linux)
-      die "hostname générique « $NOM » : indiquez le nom avec --nom" ;;
+      die "hostname générique « $NOM » : indiquez le nom avec --nom" "generic hostname '$NOM': give the name with --nom" ;;
   esac
 fi
-echo "$NOM" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "nom invalide « $NOM »"
+echo "$NOM" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "nom invalide « $NOM »" "invalid name '$NOM'"
 
 # Essai en parallèle d'Alloy, mode étape 2 seulement : les deux agents
 # écrivent dans la MÊME base VictoriaMetrics, mirador doit donc envoyer sous
@@ -310,7 +338,7 @@ if [ -r /etc/default/alloy ]; then
   NOM_ALLOY=$(sed -n 's/^OBS_NAME=//p' /etc/default/alloy | head -1)
 fi
 if [ "$MIRADOR" != oui ] && [ -n "$NOM_ALLOY" ] && [ "$NOM" = "$NOM_ALLOY" ]; then
-  die "« $NOM » est déjà le nom d'Alloy sur cette machine : choisissez un autre --nom"
+  die "« $NOM » est déjà le nom d'Alloy sur cette machine : choisissez un autre --nom" "'$NOM' is already the Alloy name on this machine: choose another --nom"
 fi
 # Vers mirador-server : site et env PROPOSÉS au serveur (ceux du jeton ont la
 # priorité, l'admin les corrige à l'approbation). À défaut de --site / --env
@@ -356,15 +384,15 @@ IPT=$(command -v iptables 2>/dev/null || true)
 afficher_detection() {
   echo
   echo "  Machine         : $NOM ($OS_NOM, $(uname -m))"
-  [ -n "$NOM_ALLOY" ] && echo "  Nom chez Alloy  : $NOM_ALLOY"
-  echo "  Étiquettes      : site=${SITE:-?}  env=${ENV_:-?}"
-  echo "  Docker          : $A_DOCKER présent -> métriques et logs Docker : $USE_DOCKER"
+  [ -n "$NOM_ALLOY" ] && echo "$(m "  Nom chez Alloy  : " "  Alloy name      : ")$NOM_ALLOY"
+  echo "$(m "  Étiquettes      : site=${SITE:-?}  env=${ENV_:-?}" "  Labels          : site=${SITE:-?}  env=${ENV_:-?}")"
+  echo "$(m "  Docker          : $A_DOCKER présent -> métriques et logs Docker : $USE_DOCKER" "  Docker          : present: $A_DOCKER -> Docker metrics and logs: $USE_DOCKER")"
   if [ "$USE_DOCKER" = oui ] && [ -z "$DOCKER_PROXY" ]; then
-    echo "  Relais Docker   : 127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375 (réseau $PROXY_RESEAU $PROXY_PLAGE, pont $PROXY_PONT)"
+    echo "$(m "  Relais Docker   : 127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375 (réseau $PROXY_RESEAU $PROXY_PLAGE, pont $PROXY_PONT)" "  Docker relay    : 127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375 (network $PROXY_RESEAU $PROXY_PLAGE, bridge $PROXY_PONT)")"
   fi
-  echo "  Pare-feu        : INPUT restrictif : $INPUT_RESTRICTIF -> contrôle : $USE_PAREFEU"
-  echo "  Machine physique: $PHYSIQUE -> SMART : $USE_SMART"
-  echo "  Métriques       : $METRIQUES"
+  echo "$(m "  Pare-feu        : INPUT restrictif : $INPUT_RESTRICTIF -> contrôle : $USE_PAREFEU" "  Firewall        : restrictive INPUT: $INPUT_RESTRICTIF -> check: $USE_PAREFEU")"
+  echo "$(m "  Machine physique: $PHYSIQUE -> SMART : $USE_SMART" "  Physical machine: $PHYSIQUE -> SMART: $USE_SMART")"
+  echo "$(m "  Métriques       : $METRIQUES" "  Metrics         : $METRIQUES")"
   echo "  Logs            : $LOGS"
   echo
 }
@@ -374,28 +402,28 @@ if [ "$MODE" = detection ]; then
   exit 0
 fi
 
-[ -n "$SERVEUR" ] || die "--serveur est obligatoire"
+[ -n "$SERVEUR" ] || die "--serveur est obligatoire" "--serveur is required"
 # Avec mirador-server (--jeton / --mirador), site et env se choisissent dans
 # l'interface (à la création du jeton ou dans la fiche de la machine).
 if [ "$MIRADOR" != oui ]; then
-  [ -n "$SITE" ] || die "--site est obligatoire en mode direct"
-  [ -n "$ENV_" ] || die "--env est obligatoire en mode direct"
+  [ -n "$SITE" ] || die "--site est obligatoire en mode direct" "--site is required in direct mode"
+  [ -n "$ENV_" ] || die "--env est obligatoire en mode direct" "--env is required in direct mode"
 fi
 for v in "$SITE" "$ENV_"; do
-  [ -z "$v" ] || echo "$v" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "site / env « $v » : lettres, chiffres, . _ -"
+  [ -z "$v" ] || echo "$v" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "site / env « $v » : lettres, chiffres, . _ -" "site / env '$v': letters, digits, . _ - only"
 done
-case "$SERVEUR" in https://*) ;; *) die "--serveur doit commencer par https://" ;; esac
+case "$SERVEUR" in https://*) ;; *) die "--serveur doit commencer par https://" "--serveur must start with https://" ;; esac
 SERVEUR=${SERVEUR%/}
-[ "$MAJ_AUTO" = non ] || [ "$MIRADOR" = oui ] || die "--auto-update n'existe pas en mode direct"
-[ "$METRIQUES" = oui ] || [ "$MIRADOR" = oui ] || die "--sans-metriques n'existe pas en mode direct"
-[ "$METRIQUES" = oui ] || [ "$LOGS" = oui ] || die "--sans-metriques et --sans-logs : il ne resterait rien à envoyer"
+[ "$MAJ_AUTO" = non ] || [ "$MIRADOR" = oui ] || die "--auto-update n'existe pas en mode direct" "--auto-update is not available in direct mode"
+[ "$METRIQUES" = oui ] || [ "$MIRADOR" = oui ] || die "--sans-metriques n'existe pas en mode direct" "--sans-metriques is not available in direct mode"
+[ "$METRIQUES" = oui ] || [ "$LOGS" = oui ] || die "--sans-metriques et --sans-logs : il ne resterait rien à envoyer" "--sans-metriques and --sans-logs: nothing would be left to send"
 if [ "$MIRADOR" = oui ]; then
-  [ -z "$JETON" ] || [ -z "$TOKEN" ] || die "--jeton et --token : l'un ou l'autre"
+  [ -z "$JETON" ] || [ -z "$TOKEN" ] || die "--jeton et --token : l'un ou l'autre" "--jeton and --token: use one or the other"
   if [ -z "$JETON" ] && [ -z "$TOKEN" ] && [ ! -s "$VARLIB/token" ]; then
-    die "--jeton requis (jeton d'enrôlement : Machines › Ajouter, dans l'interface) ; ou --direct pour l'envoi direct sans mirador-server"
+    die "--jeton requis (jeton d'enrôlement : Machines › Ajouter, dans l'interface) ; ou --direct pour l'envoi direct sans mirador-server" "--jeton required (enrolment token: Machines › Add, in the web interface); or --direct to send data directly without mirador-server"
   fi
-  [ -z "$JETON" ] || echo "$JETON" | grep -Eq '^[A-Za-z0-9_-]{20,256}$' || die "jeton mal formé"
-  [ -z "$TOKEN" ] || echo "$TOKEN" | grep -Eq '^[A-Za-z0-9_-]{20,256}$' || die "token mal formé"
+  [ -z "$JETON" ] || echo "$JETON" | grep -Eq '^[A-Za-z0-9_-]{20,256}$' || die "jeton mal formé" "malformed enrolment token"
+  [ -z "$TOKEN" ] || echo "$TOKEN" | grep -Eq '^[A-Za-z0-9_-]{20,256}$' || die "token mal formé" "malformed token"
 fi
 
 if [ -n "$DOCKER_PROXY" ]; then
@@ -827,7 +855,7 @@ telecharger() { # URL FICHIER ENTETES
     printf 'header = Authorization: Bearer %s\n' "$AUTH" > "$TELE/wgetrc"
     WGETRC="$TELE/wgetrc" wget -q --https-only ${CA:+--ca-certificate="$CA"} -S -O "$2" "$1" 2>"$3"
   else
-    die "curl ou wget est nécessaire pour télécharger l'agent (ou utiliser --binaire)"
+    die "curl ou wget est nécessaire pour télécharger l'agent (ou utiliser --binaire)" "curl or wget is required to download the agent (or use --binaire)"
   fi
 }
 
@@ -882,13 +910,13 @@ verifier_manifeste() {
   brut=$(valeur_entete "$entetes" x-mirador-manifeste)
   if [ -z "$brut" ]; then
     if [ "$(valeur_entete "$entetes" x-mirador-signe)" = non ]; then
-      die "le serveur n'a qu'un binaire « embarqué » NON SIGNÉ, alors qu'une clé de signature est connue sur cette machine. Publier une version signée (Machines › Mises à jour des agents) puis relancer ; ou, en connaissance de cause, --sans-verification-signature (déconseillé)"
+      die "le serveur n'a qu'un binaire « embarqué » NON SIGNÉ, alors qu'une clé de signature est connue sur cette machine. Publier une version signée (Machines › Mises à jour des agents) puis relancer ; ou, en connaissance de cause, --sans-verification-signature (déconseillé)" "the server only has an 'embedded' UNSIGNED binary, but a signing key is known on this machine. Publish a signed version (Machines › Agent updates) then run again; or, knowing the risk, --sans-verification-signature (not recommended)"
     fi
-    die "le serveur n'a pas envoyé de manifeste signé (mirador-server trop ancien ?). Le mettre à jour puis relancer ; ou --sans-verification-signature (déconseillé)"
+    die "le serveur n'a pas envoyé de manifeste signé (mirador-server trop ancien ?). Le mettre à jour puis relancer ; ou --sans-verification-signature (déconseillé)" "the server did not send a signed manifest (mirador-server too old?). Update it then run again; or --sans-verification-signature (not recommended)"
   fi
   # (Longueur testée à part : un « {20,4000} » rend grep très lent.)
-  [ "${#brut}" -le 4000 ] && printf '%s' "$brut" | grep -Eq '^[A-Za-z0-9+/]+={0,2}$' || die "manifeste signé illisible"
-  json=$(printf '%s' "$brut" | base64 -d 2>/dev/null | head -c 4096 | tr -d '\n') || die "manifeste signé illisible"
+  [ "${#brut}" -le 4000 ] && printf '%s' "$brut" | grep -Eq '^[A-Za-z0-9+/]+={0,2}$' || die "manifeste signé illisible" "unreadable signed manifest"
+  json=$(printf '%s' "$brut" | base64 -d 2>/dev/null | head -c 4096 | tr -d '\n') || die "manifeste signé illisible" "unreadable signed manifest"
   # Un JSON piégé ne peut rien obtenir : ce sont ces MÊMES valeurs qui sont
   # vérifiées par la signature, puis comparées au binaire.
   p=$(champ_json "$json" produit); v=$(champ_json "$json" version)
@@ -896,13 +924,13 @@ verifier_manifeste() {
   t=$(champ_json "$json" taille); r=$(champ_json "$json" retour_autorise)
   j=$(champ_json "$json" retour_jusqua); sig=$(champ_json "$json" signature)
   [ -n "$p" ] || p=mirador-agent # produit absent : manifeste de l'agent
-  echo "$v" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$' || die "manifeste : version invalide « $v »"
-  echo "$s" | grep -Eq '^[0-9a-f]{64}$' || die "manifeste : empreinte invalide"
-  echo "$t" | grep -Eq '^[0-9]{1,9}$' || die "manifeste : taille invalide"
-  echo "$sig" | grep -Eq '^[A-Za-z0-9+/]{86}==$' || die "manifeste : signature mal formée"
-  case "$r" in true) r=oui ;; false) r=non ;; *) die "manifeste : champ retour_autorise invalide" ;; esac
+  echo "$v" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$' || die "manifeste : version invalide « $v »" "manifest: invalid version '$v'"
+  echo "$s" | grep -Eq '^[0-9a-f]{64}$' || die "manifeste : empreinte invalide" "manifest: invalid fingerprint"
+  echo "$t" | grep -Eq '^[0-9]{1,9}$' || die "manifeste : taille invalide" "manifest: invalid size"
+  echo "$sig" | grep -Eq '^[A-Za-z0-9+/]{86}==$' || die "manifeste : signature mal formée" "manifest: malformed signature"
+  case "$r" in true) r=oui ;; false) r=non ;; *) die "manifeste : champ retour_autorise invalide" "manifest: invalid retour_autorise field" ;; esac
   [ -n "$j" ] || j=0
-  echo "$j" | grep -Eq '^[0-9]{1,12}$' || die "manifeste : date de retour invalide"
+  echo "$j" | grep -Eq '^[0-9]{1,12}$' || die "manifeste : date de retour invalide" "manifest: invalid rollback date"
   # Octets signés, puis vérification avec chaque clé connue.
   dir=$(mktemp -d)
   printf '%s\n' "$p" "$v" "$a" "$s" "$t" "$r" > "$dir/message"
@@ -919,12 +947,12 @@ verifier_manifeste() {
     fi
   done
   rm -rf -- "$dir"
-  [ "$ok" = oui ] || die "SIGNATURE INVALIDE : le binaire envoyé par le serveur n'est signé par aucune clé connue de cette machine. Rien n'a été installé. (Serveur piraté, ou clé changée : voir --cle-publique.)"
+  [ "$ok" = oui ] || die "SIGNATURE INVALIDE : le binaire envoyé par le serveur n'est signé par aucune clé connue de cette machine. Rien n'a été installé. (Serveur piraté, ou clé changée : voir --cle-publique.)" "INVALID SIGNATURE: the binary sent by the server is not signed by any key known to this machine. Nothing was installed. (Server compromised, or key changed: see --cle-publique.)"
   # Le manifeste (authentique) décrit-il bien le fichier reçu ?
-  [ "$p" = "$produit" ] || die "manifeste signé d'un autre produit ($p, attendu $produit)"
-  [ "$a" = "$arch" ] || die "manifeste signé d'une autre architecture ($a, attendu $arch)"
-  [ "$(sha256sum "$binaire" | awk '{print $1}')" = "$s" ] || die "le binaire reçu ne correspond pas au manifeste signé (empreinte)"
-  [ "$(stat -c %s "$binaire")" = "$t" ] || die "le binaire reçu ne correspond pas au manifeste signé (taille)"
+  [ "$p" = "$produit" ] || die "manifeste signé d'un autre produit ($p, attendu $produit)" "signed manifest of another product ($p, expected $produit)"
+  [ "$a" = "$arch" ] || die "manifeste signé d'une autre architecture ($a, attendu $arch)" "signed manifest of another architecture ($a, expected $arch)"
+  [ "$(sha256sum "$binaire" | awk '{print $1}')" = "$s" ] || die "le binaire reçu ne correspond pas au manifeste signé (empreinte)" "the received binary does not match the signed manifest (fingerprint)"
+  [ "$(stat -c %s "$binaire")" = "$t" ] || die "le binaire reçu ne correspond pas au manifeste signé (taille)" "the received binary does not match the signed manifest (size)"
   VERSION_SIGNEE=$v; RETOUR_SIGNE=$r; RETOUR_JUSQUA=$j
 }
 
@@ -947,7 +975,7 @@ cle_valide() { # CLE : base64 de 32 octets
 CLES_CONNUES=""
 if [ -n "$CLE_PUBLIQUE" ]; then
   CLES_CONNUES=$(echo "$CLE_PUBLIQUE" | tr ', ' '\n\n' | sed '/^$/d')
-  for k in $CLES_CONNUES; do cle_valide "$k" || die "clé publique invalide : $k"; done
+  for k in $CLES_CONNUES; do cle_valide "$k" || die "clé publique invalide : $k" "invalid public key: $k"; done
 elif [ -s "$FICHIER_CLES" ]; then
   CLES_CONNUES=$(grep -v '^#' "$FICHIER_CLES" | sed '/^$/d' || true)
 fi
@@ -960,29 +988,29 @@ if [ -z "$AUTH" ] && [ "$MIRADOR" = oui ] && [ -s "$VARLIB/token" ]; then
   AUTH=$(tr -d '[:space:]' < "$VARLIB/token")
 fi
 if [ -z "$BINAIRE" ] && [ -n "$AUTH" ]; then
-  ARCH=$(architecture) || die "architecture $(uname -m) non prise en charge (amd64, arm64 ou armv7)"
+  ARCH=$(architecture) || die "architecture $(uname -m) non prise en charge (amd64, arm64 ou armv7)" "architecture $(uname -m) not supported (amd64, arm64 or armv7)"
   nouveau_tele
-  info "Téléchargement de mirador-agent ($ARCH) depuis $SERVEUR"
+  info "Téléchargement de mirador-agent ($ARCH) depuis $SERVEUR" "Downloading mirador-agent ($ARCH) from $SERVEUR"
   telecharger "$SERVEUR/api/agent/v1/install/binary?arch=$ARCH" "$TELE/mirador-agent" "$TELE/entetes" \
-    || die "téléchargement impossible : jeton expiré ou déjà utilisé (ou token révoqué), ou adresse de cette machine pas autorisée dans nginx"
+    || die "téléchargement impossible : jeton expiré ou déjà utilisé (ou token révoqué), ou adresse de cette machine pas autorisée dans nginx" "download failed: enrolment token expired or already used (or token revoked), or the address of this machine is not allowed in nginx"
   ATTENDU=$(valeur_entete "$TELE/entetes" x-mirador-sha256)
   OBTENU=$(sha256sum "$TELE/mirador-agent" | awk '{print $1}')
-  [ -n "$ATTENDU" ] && [ "$ATTENDU" = "$OBTENU" ] || die "empreinte du binaire téléchargé fausse (attendu ${ATTENDU:-?}, obtenu $OBTENU)"
+  [ -n "$ATTENDU" ] && [ "$ATTENDU" = "$OBTENU" ] || die "empreinte du binaire téléchargé fausse (attendu ${ATTENDU:-?}, obtenu $OBTENU)" "wrong fingerprint for the downloaded binary (expected ${ATTENDU:-?}, got $OBTENU)"
   # Signature : vérifiée AVANT tout lancement du binaire.
   if [ -n "$CLES_CONNUES" ] && [ "$VERIF_SIGNATURE" = oui ]; then
-    openssl_recent || die "openssl 3.0 ou plus est nécessaire pour vérifier la signature du binaire (ici : $(openssl version 2>/dev/null || echo 'openssl absent')). Installer openssl 3 (Debian 12, Ubuntu 22.04 ou plus récents), ou, en connaissance de cause, --sans-verification-signature (déconseillé)"
+    openssl_recent || die "openssl 3.0 ou plus est nécessaire pour vérifier la signature du binaire (ici : $(openssl version 2>/dev/null || echo 'openssl absent')). Installer openssl 3 (Debian 12, Ubuntu 22.04 ou plus récents), ou, en connaissance de cause, --sans-verification-signature (déconseillé)" "openssl 3.0 or later is required to check the binary signature (here: $(openssl version 2>/dev/null || echo 'openssl missing')). Install openssl 3 (Debian 12, Ubuntu 22.04 or later), or, knowing the risk, --sans-verification-signature (not recommended)"
     verifier_manifeste "$TELE/entetes" "$TELE/mirador-agent" mirador-agent "$ARCH" "$CLES_CONNUES"
     SIGNATURE_VERIFIEE=oui
-    info "Signature du binaire vérifiée (version $VERSION_SIGNEE)"
+    info "Signature du binaire vérifiée (version $VERSION_SIGNEE)" "Binary signature verified (version $VERSION_SIGNEE)"
   elif [ -n "$CLES_CONNUES" ]; then
-    echo "ATTENTION : signature du binaire NON vérifiée (--sans-verification-signature)."
+    echo "$(m "ATTENTION : signature du binaire NON vérifiée (--sans-verification-signature)." "WARNING: binary signature NOT verified (--sans-verification-signature).")"
   fi
   BINAIRE="$TELE/mirador-agent"
 fi
-[ -n "$BINAIRE" ] || die "--binaire est obligatoire (sauf avec --jeton ou une machine déjà enrôlée : téléchargé depuis le serveur)"
-[ -f "$BINAIRE" ] || die "binaire introuvable : $BINAIRE"
+[ -n "$BINAIRE" ] || die "--binaire est obligatoire (sauf avec --jeton ou une machine déjà enrôlée : téléchargé depuis le serveur)" "--binaire is required (except with --jeton or an already enrolled machine: downloaded from the server)"
+[ -f "$BINAIRE" ] || die "binaire introuvable : $BINAIRE" "binary not found: $BINAIRE"
 if [ "$SIGNATURE_VERIFIEE" = non ] && [ -n "$CLES_CONNUES" ] && [ "$VERIF_SIGNATURE" = oui ]; then
-  echo "    (binaire local donné par --binaire : signature non vérifiée, c'est votre fichier)"
+  echo "$(m "    (binaire local donné par --binaire : signature non vérifiée, c'est votre fichier)" "    (local binary given with --binaire: signature not verified, it is your own file)")"
 fi
 
 # SELinux (Rocky, Alma, RHEL, Fedora ; SPEC § 169) : systemd refuse de lancer
@@ -1001,8 +1029,8 @@ selinux_binaires() {
     restorecon -R "$BIN_DIR" "$ROOT_DIR"
   else
     chcon -R -t bin_t "$BIN_DIR" "$ROOT_DIR" \
-      || die "SELinux : étiquette bin_t impossible (installer policycoreutils-python-utils)"
-    echo "   SELinux : étiquette posée avec chcon (semanage absent : relancer ce script après un restorecon complet)"
+      || die "SELinux : étiquette bin_t impossible (installer policycoreutils-python-utils)" "SELinux: cannot set the bin_t label (install policycoreutils-python-utils)"
+    echo "$(m "   SELinux : étiquette posée avec chcon (semanage absent : relancer ce script après un restorecon complet)" "   SELinux: label set with chcon (semanage missing: run this script again after a full restorecon)")"
   fi
 }
 
@@ -1015,7 +1043,7 @@ if [ -x /usr/bin/dnf5 ] || [ -x /usr/bin/zypper ]; then
 fi
 
 # ---------------------------------------------------------------- utilisateur et dossiers
-info "Utilisateur système $UTILISATEUR"
+info "Utilisateur système $UTILISATEUR" "System user $UTILISATEUR"
 if ! id "$UTILISATEUR" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir "$VARLIB" --shell /usr/sbin/nologin "$UTILISATEUR"
 fi
@@ -1036,19 +1064,19 @@ ESSAI=$(mktemp -d)
 chmod 0755 "$ESSAI"
 install -o root -g root -m 0755 "$BINAIRE" "$ESSAI/mirador-agent"
 VERSION=$(runuser -u "$UTILISATEUR" -- timeout 30 "$ESSAI/mirador-agent" -version 2>/dev/null | awk '{print $2}') || true
-[ -n "$VERSION" ] || die "le binaire ne se lance pas : fichier abîmé, ou mauvaise architecture (cette machine : $(uname -m))"
-echo "$VERSION" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || die "version illisible : $VERSION"
+[ -n "$VERSION" ] || die "le binaire ne se lance pas : fichier abîmé, ou mauvaise architecture (cette machine : $(uname -m))" "the binary does not start: damaged file, or wrong architecture (this machine: $(uname -m))"
+echo "$VERSION" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || die "version illisible : $VERSION" "unreadable version: $VERSION"
 if [ "$SIGNATURE_VERIFIEE" = oui ]; then
-  [ "$VERSION" = "$VERSION_SIGNEE" ] || die "le binaire annonce la version $VERSION, son manifeste signé la version $VERSION_SIGNEE : refusé"
+  [ "$VERSION" = "$VERSION_SIGNEE" ] || die "le binaire annonce la version $VERSION, son manifeste signé la version $VERSION_SIGNEE : refusé" "the binary reports version $VERSION, its signed manifest version $VERSION_SIGNEE: refused"
   # Pas de retour vers une version plus ancienne que celle en place (une
   # vieille version signée peut avoir une faille connue), sauf retour
   # arrière signé encore valable, ou --accepter-version-ancienne.
   EN_PLACE=$(readlink "$BIN_DIR/current" 2>/dev/null | sed -n 's/^mirador-agent-//p' || true)
   if [ "$VERSION_ANCIENNE" = non ] && version_plus_ancienne "$VERSION" "$EN_PLACE"; then
     if [ "$RETOUR_SIGNE" = oui ] && [ "$RETOUR_JUSQUA" -gt "$(date +%s)" ]; then
-      info "Retour à la version $VERSION (retour arrière signé)"
+      info "Retour à la version $VERSION (retour arrière signé)" "Going back to version $VERSION (signed rollback)"
     else
-      die "le serveur envoie la version $VERSION, plus ancienne que celle en place ($EN_PLACE) : refusé. Si c'est voulu : --accepter-version-ancienne"
+      die "le serveur envoie la version $VERSION, plus ancienne que celle en place ($EN_PLACE) : refusé. Si c'est voulu : --accepter-version-ancienne" "the server sends version $VERSION, older than the installed one ($EN_PLACE): refused. If this is intended: --accepter-version-ancienne"
     fi
   fi
 fi
@@ -1063,10 +1091,10 @@ ecrire_agent() { # FICHIER MODE < contenu
   runuser -u "$UTILISATEUR" -- sh -c 'umask 077; rm -f -- "$1.tmp" && cat > "$1.tmp" && chmod "$2" "$1.tmp" && mv -f -- "$1.tmp" "$1"' sh "$1" "$2"
 }
 
-info "Binaire $VERSION"
-ecrire_agent "$BIN_DIR/mirador-agent-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible"
+info "Binaire $VERSION" "Binary $VERSION"
+ecrire_agent "$BIN_DIR/mirador-agent-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible" "cannot copy the binary"
 runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
-  sh "mirador-agent-$VERSION" "$BIN_DIR" || die "lien current impossible"
+  sh "mirador-agent-$VERSION" "$BIN_DIR" || die "lien current impossible" "cannot create the current link"
 # Copie root de l'assistant : jamais modifiable par l'agent.
 install -o root -g root -m 0755 "$BINAIRE" "$ROOT_DIR/mirador-agent"
 selinux_binaires
@@ -1076,23 +1104,23 @@ if [ "$MIRADOR" = oui ]; then
   # Fichiers de l'agent (il écrit lui-même son token après l'enrôlement),
   # écrits sous son identité (voir ecrire_agent).
   if [ -n "$TOKEN" ]; then
-    printf '%s\n' "$TOKEN" | ecrire_agent "$VARLIB/token" 0600 || die "écriture du token impossible"
+    printf '%s\n' "$TOKEN" | ecrire_agent "$VARLIB/token" 0600 || die "écriture du token impossible" "cannot write the token"
     runuser -u "$UTILISATEUR" -- rm -f -- "$VARLIB/jeton"
   elif [ -n "$JETON" ]; then
     if [ -s "$VARLIB/token" ]; then
-      info "Token déjà présent : jeton ignoré (machine déjà enrôlée)"
+      info "Token déjà présent : jeton ignoré (machine déjà enrôlée)" "Token already present: enrolment token ignored (machine already enrolled)"
     else
-      printf '%s\n' "$JETON" | ecrire_agent "$VARLIB/jeton" 0600 || die "écriture du jeton impossible"
+      printf '%s\n' "$JETON" | ecrire_agent "$VARLIB/jeton" 0600 || die "écriture du jeton impossible" "cannot write the enrolment token"
     fi
   fi
 else
 if [ -z "$TOKEN" ] && [ -r "$ETC/token" ]; then
   TOKEN=$(tr -d '[:space:]' < "$ETC/token")
-  [ -n "$TOKEN" ] && info "Token existant repris"
+  [ -n "$TOKEN" ] && info "Token existant repris" "Existing token kept"
 fi
 if [ -z "$TOKEN" ]; then
   TOKEN=$(openssl rand -hex 24 2>/dev/null || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
-  info "Nouveau token généré"
+  info "Nouveau token généré" "New token generated"
 fi
 umask 027
 printf '%s\n' "$TOKEN" > "$ETC/token.tmp"
@@ -1122,30 +1150,30 @@ if [ "$MIRADOR" = oui ]; then
     ORIGINE="option --cle-publique"
   elif [ -s "$FICHIER_CLES" ]; then
     ORIGINE=""
-    info "Clé de signature déjà posée : inchangée (--cle-publique pour la changer)"
+    info "Clé de signature déjà posée : inchangée (--cle-publique pour la changer)" "Signing key already in place: unchanged (--cle-publique to change it)"
   else
     CLES=$(recuperer_cles | tr -d '\r' | sed '/^$/d' || true)
     ORIGINE="serveur $SERVEUR"
   fi
   if [ -n "$ORIGINE" ]; then
     if [ -z "$CLES" ]; then
-      echo "ATTENTION : aucune clé publique de signature (à régler dans l'interface :"
-      echo "  Mises à jour des agents › Clé publique, puis relancer ce script)."
-      echo "  Sans clé, l'agent refuse toute mise à jour (le reste fonctionne)."
+      echo "$(m "ATTENTION : aucune clé publique de signature (à régler dans l'interface :" "WARNING: no public signing key (set it in the web interface:")"
+      echo "$(m "  Mises à jour des agents › Clé publique, puis relancer ce script)." "  Agent updates › Public signing key, then run this script again).")"
+      echo "$(m "  Sans clé, l'agent refuse toute mise à jour (le reste fonctionne)." "  Without a key, the agent refuses all updates (everything else works).")"
     else
-      [ "$(echo "$CLES" | wc -l)" -le 2 ] || die "deux clés publiques au plus"
-      for k in $CLES; do cle_valide "$k" || die "clé publique invalide : $k"; done
+      [ "$(echo "$CLES" | wc -l)" -le 2 ] || die "deux clés publiques au plus" "two public keys at most"
+      for k in $CLES; do cle_valide "$k" || die "clé publique invalide : $k" "invalid public key: $k"; done
       { echo "# Clés PUBLIQUES de signature des versions de mirador-agent ($ORIGINE)"
         echo "# Fichier root : l'agent le lit, ne peut pas le modifier."
         echo "$CLES"; } > "$FICHIER_CLES.tmp"
       chown root:root "$FICHIER_CLES.tmp"; chmod 0644 "$FICHIER_CLES.tmp"
       mv -f "$FICHIER_CLES.tmp" "$FICHIER_CLES"
-      info "Clé de signature posée ($ORIGINE)"
+      info "Clé de signature posée ($ORIGINE)" "Signing key installed ($ORIGINE)"
     fi
   fi
   if [ -s "$FICHIER_CLES" ]; then
     for k in $(grep -v '^#' "$FICHIER_CLES"); do
-      echo "    empreinte $(empreinte_cle "$k") : à comparer avec l'interface (Mises à jour des agents)"
+      echo "$(m "    empreinte $(empreinte_cle "$k") : à comparer avec l'interface (Mises à jour des agents)" "    fingerprint $(empreinte_cle "$k"): compare it with the web interface (Agent updates)")"
     done
   fi
 fi
@@ -1156,9 +1184,9 @@ chown root:"$UTILISATEUR" "$ETC/agent.conf.tmp"; chmod 0640 "$ETC/agent.conf.tmp
 mv -f "$ETC/agent.conf.tmp" "$ETC/agent.conf"
 umask 022
 
-info "Vérification de la configuration (en tant que $UTILISATEUR)"
+info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
 runuser -u "$UTILISATEUR" -- "$BIN_DIR/current" -verifier -config "$ETC/agent.conf" \
-  || die "configuration refusée (voir le message ci-dessus)"
+  || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
 
 # ---------------------------------------------------------------- proxy Docker
 # relais_joignable : le relais répond-il à /_ping, par le chemin de l'agent
@@ -1188,14 +1216,14 @@ if [ "$USE_DOCKER" = oui ] && [ -z "$DOCKER_PROXY" ]; then
   if docker network inspect "$PROXY_RESEAU" >/dev/null 2>&1; then
     plage_actuelle=$(docker network inspect "$PROXY_RESEAU" -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}')
     [ "$plage_actuelle" = "$PROXY_PLAGE" ] \
-      || die "le réseau Docker $PROXY_RESEAU existe déjà avec la plage $plage_actuelle (attendue $PROXY_PLAGE) : relancer avec --docker-reseau $plage_actuelle"
+      || die "le réseau Docker $PROXY_RESEAU existe déjà avec la plage $plage_actuelle (attendue $PROXY_PLAGE) : relancer avec --docker-reseau $plage_actuelle" "the Docker network $PROXY_RESEAU already exists with range $plage_actuelle (expected $PROXY_PLAGE): run again with --docker-reseau $plage_actuelle"
   else
-    info "Réseau Docker $PROXY_RESEAU ($PROXY_PLAGE, pont $PROXY_PONT)"
+    info "Réseau Docker $PROXY_RESEAU ($PROXY_PLAGE, pont $PROXY_PONT)" "Docker network $PROXY_RESEAU ($PROXY_PLAGE, bridge $PROXY_PONT)"
     docker network create --driver bridge --subnet "$PROXY_PLAGE" --gateway "$PROXY_PASSERELLE" \
       -o com.docker.network.bridge.name="$PROXY_PONT" \
       -o com.docker.network.bridge.enable_icc=false \
       --label mirador=relais-docker "$PROXY_RESEAU" >/dev/null \
-      || die "création du réseau $PROXY_RESEAU impossible (plage déjà prise ? --docker-reseau AUTRE_PLAGE)"
+      || die "création du réseau $PROXY_RESEAU impossible (plage déjà prise ? --docker-reseau AUTRE_PLAGE)" "cannot create the network $PROXY_RESEAU (range already in use? --docker-reseau OTHER_RANGE)"
   fi
   # Configuration HAProxy (liste blanche) : fichier root 0644, monté en
   # lecture seule dans le conteneur ; son empreinte (avec l'image) est posée
@@ -1213,13 +1241,13 @@ if [ "$USE_DOCKER" = oui ] && [ -z "$DOCKER_PROXY" ]; then
     etiquette=$(docker inspect "$PROXY_NOM" -f '{{index .Config.Labels "mirador.relais"}}' 2>/dev/null || true)
   fi
   if [ "$place" = "$PROXY_RESEAU=$PROXY_IP " ] && [ "$etiquette" = "$EMPREINTE_RELAIS" ]; then
-    info "Relais Docker $PROXY_NOM déjà en place ($PROXY_IP)"
+    info "Relais Docker $PROXY_NOM déjà en place ($PROXY_IP)" "Docker relay $PROXY_NOM already in place ($PROXY_IP)"
     # Limite de mémoire remise à jour (ancienne installation : 32 Mio).
     docker update --memory "$PROXY_MEMOIRE" --memory-swap "$PROXY_MEMOIRE" "$PROXY_NOM" >/dev/null \
-      || echo "   (limite de mémoire du relais non changée : docker update a échoué)"
+      || echo "$(m "   (limite de mémoire du relais non changée : docker update a échoué)" "   (relay memory limit not changed: docker update failed)")"
   else
     if docker inspect "$PROXY_NOM" >/dev/null 2>&1; then docker rm -f "$PROXY_NOM" >/dev/null; fi
-    info "Relais Docker en lecture seule, liste blanche ($PROXY_IMAGE, 127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375)"
+    info "Relais Docker en lecture seule, liste blanche ($PROXY_IMAGE, 127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375)" "Read-only Docker relay, allow list ($PROXY_IMAGE, 127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375)"
     # L'image lance HAProxy avec NOTRE configuration (-f) au lieu de la
     # sienne : son entrée (docker-entrypoint.sh) ajoute seulement « -W -db ».
     docker run -d --name "$PROXY_NOM" --restart unless-stopped \
@@ -1231,7 +1259,7 @@ if [ "$USE_DOCKER" = oui ] && [ -z "$DOCKER_PROXY" ]; then
       -v /var/run/docker.sock:/var/run/docker.sock:ro \
       -v "$PROXY_CONFIG:/usr/local/etc/haproxy/mirador.cfg:ro" \
       "$PROXY_IMAGE" haproxy -f /usr/local/etc/haproxy/mirador.cfg >/dev/null \
-      || die "démarrage du relais Docker impossible (docker logs $PROXY_NOM)"
+      || die "démarrage du relais Docker impossible (docker logs $PROXY_NOM)" "cannot start the Docker relay (docker logs $PROXY_NOM)"
   fi
   # Relais réservé aux comptes root et mirador-agent (règles iptables).
   if [ "$FILTRE_RELAIS" = oui ] && [ -n "$IPT" ]; then
@@ -1240,24 +1268,24 @@ if [ "$USE_DOCKER" = oui ] && [ -z "$DOCKER_PROXY" ]; then
     chmod 0644 "$UNITES/mirador-agent-relais.service"
     systemctl daemon-reload
     if systemctl enable --now mirador-agent-relais.service >/dev/null 2>&1; then
-      info "Relais Docker réservé aux comptes root et $UTILISATEUR (iptables, chaîne MIRADOR-RELAIS)"
+      info "Relais Docker réservé aux comptes root et $UTILISATEUR (iptables, chaîne MIRADOR-RELAIS)" "Docker relay restricted to the root and $UTILISATEUR accounts (iptables, chain MIRADOR-RELAIS)"
     else
-      echo "   ATTENTION : règles iptables du relais refusées (journalctl -u mirador-agent-relais) :"
-      echo "   tout compte local de cette machine peut lire l'API Docker par le relais."
+      echo "$(m "   ATTENTION : règles iptables du relais refusées (journalctl -u mirador-agent-relais) :" "   WARNING: iptables rules of the relay refused (journalctl -u mirador-agent-relais):")"
+      echo "$(m "   tout compte local de cette machine peut lire l'API Docker par le relais." "   any local account on this machine can read the Docker API through the relay.")"
     fi
   else
     retirer_filtre_relais
     if [ "$FILTRE_RELAIS" = oui ]; then
-      echo "   ATTENTION : iptables absent : tout compte local de cette machine peut lire l'API"
-      echo "   Docker par le relais (127.0.0.1:$PROXY_PORT)."
+      echo "$(m "   ATTENTION : iptables absent : tout compte local de cette machine peut lire l'API" "   WARNING: iptables missing: any local account on this machine can read the")"
+      echo "$(m "   Docker par le relais (127.0.0.1:$PROXY_PORT)." "   Docker API through the relay (127.0.0.1:$PROXY_PORT).")"
     fi
   fi
   if ! relais_joignable; then
-    echo "   ATTENTION : le relais Docker ne répond pas (127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375)."
-    echo "   Cause habituelle : un pare-feu qui bloque la SORTIE (OUTPUT en DROP)."
-    echo "   Règle à ajouter (puis à rendre permanente) :"
+    echo "$(m "   ATTENTION : le relais Docker ne répond pas (127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375)." "   WARNING: the Docker relay does not answer (127.0.0.1:$PROXY_PORT -> $PROXY_IP:2375).")"
+    echo "$(m "   Cause habituelle : un pare-feu qui bloque la SORTIE (OUTPUT en DROP)." "   Usual cause: a firewall that blocks OUTGOING traffic (OUTPUT policy DROP).")"
+    echo "$(m "   Règle à ajouter (puis à rendre permanente) :" "   Rule to add (then make it permanent):")"
     echo "     iptables -I OUTPUT 1 -o $PROXY_PONT -s $PROXY_PASSERELLE -d $PROXY_IP -p tcp --dport 2375 -j ACCEPT"
-    echo "   (sans elle : pas de métriques ni de logs Docker, alerte « Docker : démon injoignable »)"
+    echo "$(m "   (sans elle : pas de métriques ni de logs Docker, alerte « Docker : démon injoignable »)" "   (without it: no Docker metrics or logs, and a 'Docker daemon unreachable' alert)")"
   fi
 else
   # Pas de relais créé par ce script (sans Docker, ou --docker-proxy) :
@@ -1266,7 +1294,7 @@ else
 fi
 
 # ---------------------------------------------------------------- unités systemd
-info "Unités systemd"
+info "Unités systemd" "systemd units"
 # Dossier du résultat de l'assistant root : créé à chaque démarrage par
 # systemd-tmpfiles (avant les services), groupe mirador-agent transmis aux
 # fichiers créés dedans (bit setgid).
@@ -1281,30 +1309,30 @@ unite_retour > "$UNITES/mirador-agent-retour.service"
 chmod 0644 "$UNITES"/mirador-agent*.service "$UNITES/mirador-agent-root.timer" "$UNITES/mirador-agent-root.path"
 systemctl daemon-reload
 systemctl enable --now mirador-agent-root.timer >/dev/null
-systemctl enable --now mirador-agent-root.path >/dev/null || echo "   (relance à la demande indisponible : l'assistant passe toutes les 15 min)"
-systemctl start mirador-agent-root.service || echo "   (assistant root en échec : journalctl -u mirador-agent-root)"
+systemctl enable --now mirador-agent-root.path >/dev/null || echo "$(m "   (relance à la demande indisponible : l'assistant passe toutes les 15 min)" "   (on-demand refresh unavailable: the root helper runs every 15 min)")"
+systemctl start mirador-agent-root.service || echo "$(m "   (assistant root en échec : journalctl -u mirador-agent-root)" "   (root helper failed: journalctl -u mirador-agent-root)")"
 systemctl enable mirador-agent.service >/dev/null
 systemctl reset-failed mirador-agent.service 2>/dev/null || true
 systemctl restart mirador-agent.service
 
-info "Attente du démarrage"
+info "Attente du démarrage" "Waiting for startup"
 sleep 5
 systemctl is-active --quiet mirador-agent.service \
-  || die "mirador-agent ne tourne pas : journalctl -u mirador-agent -n 40 --no-pager"
+  || die "mirador-agent ne tourne pas : journalctl -u mirador-agent -n 40 --no-pager" "mirador-agent is not running: journalctl -u mirador-agent -n 40 --no-pager"
 
 # ---------------------------------------------------------------- consignes mirador
 if [ "$MIRADOR" = oui ]; then
   echo
   echo "================================================================"
-  echo " mirador-agent $VERSION installé sur $NOM (mode mirador-server)"
+  echo "$(m " mirador-agent $VERSION installé sur $NOM (mode mirador-server)" " mirador-agent $VERSION installed on $NOM (mirador-server mode)")"
   echo "================================================================"
   echo
   if [ -s "$VARLIB/jeton" ]; then
-    echo " L'agent attend son approbation : dans l'interface de mirador, page Machines,"
-    echo " approuver « $NOM »."
+    echo "$(m " L'agent attend son approbation : dans l'interface de mirador, page Machines," " The agent is waiting for approval: in the mirador web interface, Machines page,")"
+    echo "$(m " approuver « $NOM »." " approve '$NOM'.")"
   fi
-  echo " Mises à jour automatiques : $MAJ_AUTO"
-  echo " Suivi : journalctl -u mirador-agent -f"
+  echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $MAJ_AUTO")"
+  echo "$(m " Suivi : journalctl -u mirador-agent -f" " Follow the logs: journalctl -u mirador-agent -f")"
   echo
   exit 0
 fi
@@ -1312,17 +1340,17 @@ fi
 # ---------------------------------------------------------------- consignes (mode direct)
 echo
 echo "================================================================"
-echo " mirador-agent $VERSION installé sur $NOM (mode direct)"
+echo "$(m " mirador-agent $VERSION installé sur $NOM (mode direct)" " mirador-agent $VERSION installed on $NOM (direct mode)")"
 echo "================================================================"
 echo
-echo " Autoriser ce token dans le proxy devant VictoriaMetrics / VictoriaLogs."
-echo " Exemple pour une « map » nginx (token -> nom de la machine) :"
+echo "$(m " Autoriser ce token dans le proxy devant VictoriaMetrics / VictoriaLogs." " Allow this token in the proxy in front of VictoriaMetrics / VictoriaLogs.")"
+echo "$(m " Exemple pour une « map » nginx (token -> nom de la machine) :" " Example for an nginx 'map' (token -> machine name):")"
 echo
 printf '    "Bearer %s"    "%s";\n' "$TOKEN" "$NOM"
 echo
-echo " Tant que le token n'est pas autorisé, l'agent reçoit des 403 : il garde les"
-echo " métriques en mémoire (8 Mio, environ 19 h) et réessaie, rien n'est perdu."
+echo "$(m " Tant que le token n'est pas autorisé, l'agent reçoit des 403 : il garde les" " Until the token is allowed, the agent gets 403 errors: it keeps the")"
+echo "$(m " métriques en mémoire (8 Mio, environ 19 h) et réessaie, rien n'est perdu." " metrics in memory (8 MiB, about 19 h) and retries, nothing is lost.")"
 echo
-echo " Vérification, deux minutes après :"
+echo "$(m " Vérification, deux minutes après :" " Check, two minutes later:")"
 echo "    journalctl -u mirador-agent --since '3 min ago' --no-pager"
 echo

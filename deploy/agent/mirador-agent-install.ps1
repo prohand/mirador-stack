@@ -41,6 +41,8 @@
 #                       Windows (GPO), sinon utiliser -Binaire.
 #   -Desinstaller       arrêter et retirer le service et le binaire
 #   -Purger             avec -Desinstaller : effacer aussi configuration et état
+#   -Langue fr|en       langue des messages (défaut : français si Windows est en
+#                       français, anglais sinon)
 #
 # Vérification du binaire : Windows PowerShell 5.1 ne sait pas vérifier une
 # signature Ed25519. Le binaire téléchargé est comparé à l'empreinte envoyée
@@ -60,7 +62,8 @@ param(
     [switch]$SansMetriques,
     [string]$Ca,
     [switch]$Desinstaller,
-    [switch]$Purger
+    [switch]$Purger,
+    [string]$Langue
 )
 
 $ErrorActionPreference = 'Stop'
@@ -75,9 +78,23 @@ $DossierEtat = Join-Path $DossierConfig 'donnees'
 $Config = Join-Path $DossierConfig 'agent.conf'
 $FormatNom = '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$'
 
+function M([string]$fr, [string]$en) {
+    # Texte dans la langue choisie (voir $Langue plus bas).
+    if ($Langue -eq 'fr') { return $fr } else { return $en }
+}
+
 function Arreter([string]$message) {
-    Write-Host "ERREUR : $message" -ForegroundColor Red
+    Write-Host "$(M 'ERREUR :' 'ERROR:') $message" -ForegroundColor Red
     exit 1
+}
+
+# Langue des messages : français si Windows est en français, anglais sinon ;
+# -Langue fr|en l'impose.
+$LangueDemandee = $Langue
+if ((Get-UICulture).TwoLetterISOLanguageName -eq 'fr') { $Langue = 'fr' } else { $Langue = 'en' }
+if ($LangueDemandee) {
+    if ($LangueDemandee -notin @('fr', 'en')) { Arreter (M '-Langue : fr ou en' '-Langue: fr or en') }
+    $Langue = $LangueDemandee.ToLowerInvariant()
 }
 
 function Ecrire-SansBOM([string]$chemin, [string]$texte) {
@@ -97,51 +114,51 @@ function Valeur-Config([string]$cle) {
 # --- Droits ---------------------------------------------------------------------------------
 $identite = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identite.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Arreter 'lancer PowerShell en administrateur'
+    Arreter (M 'lancer PowerShell en administrateur' 'run PowerShell as administrator')
 }
 
 # --- Désinstallation ------------------------------------------------------------------------
 if ($Desinstaller) {
     if (Test-Path -LiteralPath $Exe) {
         & $Exe -service desinstaller
-        if ($LASTEXITCODE -ne 0) { Arreter 'le service ne peut pas être retiré' }
+        if ($LASTEXITCODE -ne 0) { Arreter (M 'le service ne peut pas être retiré' 'the service cannot be removed') }
     }
     if (Test-Path -LiteralPath $DossierProgramme) { Remove-Item -LiteralPath $DossierProgramme -Recurse -Force }
     if ($Purger -and (Test-Path -LiteralPath $DossierConfig)) {
         Remove-Item -LiteralPath $DossierConfig -Recurse -Force
-        Write-Host 'Configuration et état effacés (la machine doit être retirée dans l''interface).'
+        Write-Host (M 'Configuration et état effacés (la machine doit être retirée dans l''interface).' 'Configuration and state deleted (also remove the machine in the web interface).')
     }
-    Write-Host 'mirador-agent désinstallé.'
+    Write-Host (M 'mirador-agent désinstallé.' 'mirador-agent uninstalled.')
     exit 0
 }
 
 # --- Contrôles ------------------------------------------------------------------------------
-if (-not $Serveur) { Arreter '-Serveur est obligatoire (https://...)' }
+if (-not $Serveur) { Arreter (M '-Serveur est obligatoire (https://...)' '-Serveur is required (https://...)') }
 $Serveur = $Serveur.TrimEnd('/')
 if ($Serveur -notmatch '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$') {
-    Arreter '-Serveur doit être une adresse https:// (sans espace ni paramètre)'
+    Arreter (M '-Serveur doit être une adresse https:// (sans espace ni paramètre)' '-Serveur must be an https:// address (no spaces or parameters)')
 }
-if ($Jeton -and $Jeton -notmatch '^[A-Za-z0-9_-]{20,256}$') { Arreter 'jeton mal formé' }
-if ($Sha256 -and $Sha256 -notmatch '^[0-9A-Fa-f]{64}$') { Arreter '-Sha256 : 64 caractères hexadécimaux' }
+if ($Jeton -and $Jeton -notmatch '^[A-Za-z0-9_-]{20,256}$') { Arreter (M 'jeton mal formé' 'malformed enrolment token') }
+if ($Sha256 -and $Sha256 -notmatch '^[0-9A-Fa-f]{64}$') { Arreter (M '-Sha256 : 64 caractères hexadécimaux' '-Sha256: 64 hexadecimal characters') }
 if (-not $Nom) { $Nom = Valeur-Config 'MIRADOR_NOM' }
 if (-not $Nom) { $Nom = $env:COMPUTERNAME.ToLowerInvariant() }
-if ($Nom -notmatch $FormatNom) { Arreter "nom de machine invalide : $Nom (-Nom pour le choisir)" }
+if ($Nom -notmatch $FormatNom) { Arreter (M "nom de machine invalide : $Nom (-Nom pour le choisir)" "invalid machine name: $Nom (use -Nom to choose one)") }
 if (-not $Site) { $Site = Valeur-Config 'MIRADOR_SITE' }
 if (-not $Environnement) { $Environnement = Valeur-Config 'MIRADOR_ENV' }
 $CaEnPlace = Join-Path $DossierConfig 'ca.pem'
 if (-not $Ca -and (Valeur-Config 'MIRADOR_CA')) { $Ca = $CaEnPlace } # gardée d'une installation à l'autre
 if ($Ca) {
     if (-not (Test-Path -LiteralPath $Ca -PathType Leaf) -or -not (Select-String -LiteralPath $Ca -SimpleMatch '-----BEGIN CERTIFICATE-----' -Quiet)) {
-        Arreter "-Ca : $Ca n'est pas un fichier PEM lisible"
+        Arreter (M "-Ca : $Ca n'est pas un fichier PEM lisible" "-Ca: $Ca is not a readable PEM file")
     }
     $Ca = (Resolve-Path -LiteralPath $Ca).Path
 }
 foreach ($e in @($Site, $Environnement)) {
-    if ($e -and $e -notmatch $FormatNom) { Arreter "étiquette invalide : $e" }
+    if ($e -and $e -notmatch $FormatNom) { Arreter (M "étiquette invalide : $e" "invalid label: $e") }
 }
 $tokenPresent = Test-Path -LiteralPath (Join-Path $DossierEtat 'token')
 if (-not $Jeton -and -not $tokenPresent) {
-    Arreter 'jeton d''enrôlement requis (-Jeton ou $env:MIRADOR_JETON) : interface, Machines > Ajouter'
+    Arreter (M 'jeton d''enrôlement requis (-Jeton ou $env:MIRADOR_JETON) : interface, Machines > Ajouter' 'enrolment token required (-Jeton or $env:MIRADOR_JETON): web interface, Machines > Add')
 }
 
 # Architecture : celle du système, même depuis un PowerShell 32 bits.
@@ -150,7 +167,7 @@ if ($env:PROCESSOR_ARCHITEW6432) { $arch = $env:PROCESSOR_ARCHITEW6432 }
 switch ($arch) {
     'AMD64' { $arch = 'amd64' }
     'ARM64' { $arch = 'arm64' }
-    default { Arreter "architecture $arch non prise en charge (amd64 ou arm64)" }
+    default { Arreter (M "architecture $arch non prise en charge (amd64 ou arm64)" "architecture $arch not supported (amd64 or arm64)") }
 }
 
 # TLS 1.2 et 1.3 (s'il existe : Windows Server 2022, Windows 11).
@@ -167,7 +184,7 @@ try {
     $nouveau = Join-Path $temp 'mirador-agent.exe'
     $attendu = ''
     if ($Binaire) {
-        if (-not (Test-Path -LiteralPath $Binaire -PathType Leaf)) { Arreter "binaire introuvable : $Binaire" }
+        if (-not (Test-Path -LiteralPath $Binaire -PathType Leaf)) { Arreter (M "binaire introuvable : $Binaire" "binary not found: $Binaire") }
         Copy-Item -LiteralPath $Binaire -Destination $nouveau
     } else {
         # Jeton d'enrôlement, ou token de la machine déjà enrôlée.
@@ -177,31 +194,31 @@ try {
         try {
             $r = Invoke-WebRequest -Uri $url -Headers @{ Authorization = "Bearer $cle" } -UseBasicParsing -OutFile $nouveau -PassThru
         } catch {
-            Write-Host "Téléchargement impossible : $($_.Exception.Message)"
-            Write-Host 'Causes possibles : jeton expiré ou déjà utilisé, adresse non autorisée,'
-            Write-Host 'ou serveur en TLS 1.3 seul (non pris en charge par ce Windows) :'
-            Write-Host 'activer MIRADOR_TLS_12=oui dans server.conf (TLS 1.2 accepté aussi),'
-            Write-Host 'ou télécharger le binaire de la version et relancer avec -Binaire et -Sha256.'
+            Write-Host (M "Téléchargement impossible : $($_.Exception.Message)" "Download failed: $($_.Exception.Message)")
+            Write-Host (M 'Causes possibles : jeton expiré ou déjà utilisé, adresse non autorisée,' 'Possible causes: enrolment token expired or already used, address not allowed,')
+            Write-Host (M 'ou serveur en TLS 1.3 seul (non pris en charge par ce Windows) :' 'or server in TLS 1.3 only (not supported by this Windows):')
+            Write-Host (M 'activer MIRADOR_TLS_12=oui dans server.conf (TLS 1.2 accepté aussi),' 'set MIRADOR_TLS_12=oui in server.conf (TLS 1.2 accepted too),')
+            Write-Host (M 'ou télécharger le binaire de la version et relancer avec -Binaire et -Sha256.' 'or download the binary of the version and run again with -Binaire and -Sha256.')
             exit 1
         }
         $attendu = [string]$r.Headers['X-Mirador-SHA256']
-        if (-not $attendu) { Arreter 'le serveur n''a pas envoyé l''empreinte du binaire' }
-        Write-Host "Version téléchargée : $([string]$r.Headers['X-Mirador-Version'])"
+        if (-not $attendu) { Arreter (M 'le serveur n''a pas envoyé l''empreinte du binaire' 'the server did not send the binary fingerprint') }
+        Write-Host (M "Version téléchargée : $([string]$r.Headers['X-Mirador-Version'])" "Downloaded version: $([string]$r.Headers['X-Mirador-Version'])")
     }
     $empreinte = (Get-FileHash -Algorithm SHA256 -LiteralPath $nouveau).Hash.ToLowerInvariant()
     if ($attendu -and $empreinte -ne $attendu.ToLowerInvariant()) {
-        Arreter "empreinte différente de celle annoncée par le serveur ($empreinte)"
+        Arreter (M "empreinte différente de celle annoncée par le serveur ($empreinte)" "fingerprint differs from the one announced by the server ($empreinte)")
     }
     if ($Sha256) {
-        if ($empreinte -ne $Sha256.ToLowerInvariant()) { Arreter "empreinte différente de -Sha256 ($empreinte)" }
-        Write-Host 'Empreinte conforme à -Sha256.'
+        if ($empreinte -ne $Sha256.ToLowerInvariant()) { Arreter (M "empreinte différente de -Sha256 ($empreinte)" "fingerprint differs from -Sha256 ($empreinte)") }
+        Write-Host (M 'Empreinte conforme à -Sha256.' 'Fingerprint matches -Sha256.')
     } else {
-        Write-Host "Empreinte SHA-256 : $empreinte"
-        Write-Host '(à comparer avec SHA256SUMS de la version, ou relancer avec -Sha256)'
+        Write-Host (M "Empreinte SHA-256 : $empreinte" "SHA-256 fingerprint: $empreinte")
+        Write-Host (M '(à comparer avec SHA256SUMS de la version, ou relancer avec -Sha256)' '(compare it with SHA256SUMS of the version, or run again with -Sha256)')
     }
     # Contrôle : le binaire se lance et dit sa version.
     $sortie = & $nouveau -version
-    if ($LASTEXITCODE -ne 0 -or "$sortie" -notmatch '^mirador-agent ') { Arreter 'le binaire ne démarre pas' }
+    if ($LASTEXITCODE -ne 0 -or "$sortie" -notmatch '^mirador-agent ') { Arreter (M 'le binaire ne démarre pas' 'the binary does not start') }
 
     # --- Mise en place ------------------------------------------------------------------
     $service = Get-Service -Name $NomService -ErrorAction SilentlyContinue
@@ -214,7 +231,7 @@ try {
 
     # Service, dossiers et droits (l'agent lui-même, en local).
     & $Exe -service installer -config $Config
-    if ($LASTEXITCODE -ne 0) { Arreter 'installation du service impossible' }
+    if ($LASTEXITCODE -ne 0) { Arreter (M 'installation du service impossible' 'cannot install the service') }
 
     $lignes = @(
         '# agent.conf - généré par mirador-agent-install.ps1 (mode mirador-server)',
@@ -239,16 +256,16 @@ try {
     }
 
     & $Exe -verifier -config $Config
-    if ($LASTEXITCODE -ne 0) { Arreter 'configuration refusée par l''agent (voir ci-dessus)' }
+    if ($LASTEXITCODE -ne 0) { Arreter (M 'configuration refusée par l''agent (voir ci-dessus)' 'configuration refused by the agent (see above)') }
 
     Start-Service -Name $NomService
     (Get-Service -Name $NomService).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
     Write-Host ''
-    Write-Host "mirador-agent installé et démarré (machine $Nom)."
+    Write-Host (M "mirador-agent installé et démarré (machine $Nom)." "mirador-agent installed and started (machine $Nom).")
     if ($Jeton -and -not $tokenPresent) {
-        Write-Host 'Approuver la machine dans l''interface (Machines) : l''agent attend l''approbation.'
+        Write-Host (M 'Approuver la machine dans l''interface (Machines) : l''agent attend l''approbation.' 'Approve the machine in the web interface (Machines): the agent is waiting for approval.')
     }
-    Write-Host "Journal de l'agent : $(Join-Path $DossierEtat 'agent.log')"
+    Write-Host (M "Journal de l'agent : $(Join-Path $DossierEtat 'agent.log')" "Agent log: $(Join-Path $DossierEtat 'agent.log')")
 } finally {
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }

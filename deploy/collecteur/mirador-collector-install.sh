@@ -42,6 +42,8 @@
 #                        accepter un binaire signé PLUS ANCIEN que celui en place
 #   --afficher-config    affiche la configuration et les unités, et s'arrête
 #   --desinstaller       arrête et supprime mirador-collector
+#   --langue fr|en       langue des messages (défaut : français si la langue du
+#                        système est le français, anglais sinon)
 #
 # Rejouable : un second passage garde le token et le nom en place.
 
@@ -64,8 +66,33 @@ BIN_PROC=/usr/local/libexec/mirador-collector-processus
 BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=non; MODE=installer; CA=""
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non
 
-die()  { echo "ERREUR : $*" >&2; exit 1; }
-info() { echo "==> $*"; }
+# Langue des messages (français ou anglais) : français si la langue du
+# système est le français (première valeur non vide de LC_ALL, LC_MESSAGES,
+# LANG), anglais sinon. --langue fr|en l'impose ; elle est lue ici, avant les
+# autres options, pour que leurs messages d'erreur soient déjà dans la bonne
+# langue. (Lancé par sudo ou curl, LANG est souvent vide : anglais.)
+LANGUE=en
+for _l in "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
+  if [ -n "$_l" ]; then
+    case "$_l" in fr*) LANGUE=fr ;; esac
+    break
+  fi
+done
+_prec=""
+for _l in "$@"; do
+  if [ "$_prec" = --langue ]; then
+    case "$_l" in fr|en) LANGUE=$_l ;; esac
+  fi
+  _prec=$_l
+done
+unset _l _prec
+
+# m FR EN : le texte dans la langue choisie (ex. echo "$(m "Bonjour" "Hello")").
+m() { if [ "$LANGUE" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+# die / info : un texte en français, suivi de sa traduction anglaise
+# (die "texte" "text") ; avec un seul texte, celui-ci est affiché tel quel.
+die()  { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "$(m "ERREUR :" "ERROR:") $t" >&2; exit 1; }
+info() { local t=${1:-}; [ $# -lt 2 ] || t=$(m "$1" "$2"); echo "==> $t"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -80,8 +107,9 @@ while [ $# -gt 0 ]; do
     --desinstaller)    MODE=desinstaller; shift ;;
     --sans-verification-signature) VERIF_SIGNATURE=non; shift ;;
     --accepter-version-ancienne)   VERSION_ANCIENNE=oui; shift ;;
+    --langue)          case "${2:-}" in fr|en) LANGUE=$2 ;; *) die "--langue : fr ou en" "--langue: fr or en" ;; esac; shift 2 ;;
     -h|--help)         sed -n '2,/^$/p' "$0"; exit 0 ;;
-    *)                 die "option inconnue : $1 (voir --help)" ;;
+    *)                 die "option inconnue : $1 (voir --help)" "unknown option: $1 (see --help)" ;;
   esac
 done
 if [ -z "$JETON" ] && [ -n "${MIRADOR_JETON:-}" ]; then
@@ -89,11 +117,11 @@ if [ -z "$JETON" ] && [ -n "${MIRADOR_JETON:-}" ]; then
 fi
 unset MIRADOR_JETON
 
-[ "$(id -u)" -eq 0 ] || die "à lancer en root (sudo)"
+[ "$(id -u)" -eq 0 ] || die "à lancer en root (sudo)" "must be run as root (sudo)"
 
 # ---------------------------------------------------------------- désinstallation
 if [ "$MODE" = desinstaller ]; then
-  info "Arrêt et suppression de mirador-collector"
+  info "Arrêt et suppression de mirador-collector" "Stopping and removing mirador-collector"
   systemctl disable --now mirador-collector.service mirador-collector-processus.service >/dev/null 2>&1 || true
   rm -f "$UNITES/mirador-collector.service" "$UNITES/mirador-collector-retour.service" "$UNITES/mirador-collector-processus.service"
   rm -f "$BIN_PROC"
@@ -103,13 +131,13 @@ if [ "$MODE" = desinstaller ]; then
   if id "$UTILISATEUR" >/dev/null 2>&1; then userdel "$UTILISATEUR" 2>/dev/null || true; fi
   if id "$UTILISATEUR_PROC" >/dev/null 2>&1; then userdel "$UTILISATEUR_PROC" 2>/dev/null || true; fi
   if command -v semanage >/dev/null 2>&1; then semanage fcontext -d "$BIN_DIR(/.*)?" 2>/dev/null || true; fi
-  info "Fait. Retirer aussi le collecteur dans l'interface (Machines)."
+  info "Fait. Retirer aussi le collecteur dans l'interface (Machines)." "Done. Also remove the collector in the web interface (Machines)."
   exit 0
 fi
 
 # ---------------------------------------------------------------- contrôles
-[ -n "$SERVEUR" ] || die "--serveur est obligatoire"
-echo "$SERVEUR" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' || die "--serveur : https://nom[:port] attendu, sans chemin"
+[ -n "$SERVEUR" ] || die "--serveur est obligatoire" "--serveur is required"
+echo "$SERVEUR" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' || die "--serveur : https://nom[:port] attendu, sans chemin" "--serveur: https://name[:port] expected, without a path"
 if [ -z "$NOM" ] && [ -r "$ETC/collector.conf" ]; then
   NOM=$(sed -n 's/^MIRADOR_NOM=//p' "$ETC/collector.conf" | head -1)
 fi
@@ -119,11 +147,11 @@ if [ -z "$CA" ] && [ -r "$ETC/collector.conf" ]; then
   CA=$(sed -n 's/^MIRADOR_CA=//p' "$ETC/collector.conf" | head -1)
 fi
 if [ -n "$CA" ]; then
-  [ -r "$CA" ] && grep -q -- "-----BEGIN CERTIFICATE-----" "$CA" || die "--ca : « $CA » n'est pas un fichier PEM lisible"
+  [ -r "$CA" ] && grep -q -- "-----BEGIN CERTIFICATE-----" "$CA" || die "--ca : « $CA » n'est pas un fichier PEM lisible" "--ca: '$CA' is not a readable PEM file"
 fi
-echo "$NOM" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "--nom : lettres, chiffres, . _ - (63 caractères)"
+echo "$NOM" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "--nom : lettres, chiffres, . _ - (63 caractères)" "--nom: letters, digits, . _ - only (63 characters)"
 if [ -n "$JETON" ]; then
-  echo "$JETON" | grep -Eq '^mirador_enrol_[A-Za-z0-9_-]{20,200}$' || die "jeton d'enrôlement illisible"
+  echo "$JETON" | grep -Eq '^mirador_enrol_[A-Za-z0-9_-]{20,200}$' || die "jeton d'enrôlement illisible" "unreadable enrolment token"
 fi
 
 config_collecteur() {
@@ -374,7 +402,7 @@ telecharger() { # URL FICHIER ENTETES
     printf 'header = Authorization: Bearer %s\n' "$AUTH" > "$TELE/wgetrc"
     WGETRC="$TELE/wgetrc" wget -q --https-only ${CA:+--ca-certificate="$CA"} -S -O "$2" "$1" 2>"$3"
   else
-    die "curl ou wget est nécessaire (ou utiliser --binaire)"
+    die "curl ou wget est nécessaire (ou utiliser --binaire)" "curl or wget is required (or use --binaire)"
   fi
 }
 
@@ -429,13 +457,13 @@ verifier_manifeste() {
   brut=$(valeur_entete "$entetes" x-mirador-manifeste)
   if [ -z "$brut" ]; then
     if [ "$(valeur_entete "$entetes" x-mirador-signe)" = non ]; then
-      die "le serveur n'a qu'un binaire « embarqué » NON SIGNÉ, alors qu'une clé de signature est connue sur cette machine. Publier une version signée (Machines › Mises à jour des agents) puis relancer ; ou, en connaissance de cause, --sans-verification-signature (déconseillé)"
+      die "le serveur n'a qu'un binaire « embarqué » NON SIGNÉ, alors qu'une clé de signature est connue sur cette machine. Publier une version signée (Machines › Mises à jour des agents) puis relancer ; ou, en connaissance de cause, --sans-verification-signature (déconseillé)" "the server only has an 'embedded' UNSIGNED binary, but a signing key is known on this machine. Publish a signed version (Machines › Agent updates) then run again; or, knowing the risk, --sans-verification-signature (not recommended)"
     fi
-    die "le serveur n'a pas envoyé de manifeste signé (mirador-server trop ancien ?). Le mettre à jour puis relancer ; ou --sans-verification-signature (déconseillé)"
+    die "le serveur n'a pas envoyé de manifeste signé (mirador-server trop ancien ?). Le mettre à jour puis relancer ; ou --sans-verification-signature (déconseillé)" "the server did not send a signed manifest (mirador-server too old?). Update it then run again; or --sans-verification-signature (not recommended)"
   fi
   # (Longueur testée à part : un « {20,4000} » rend grep très lent.)
-  [ "${#brut}" -le 4000 ] && printf '%s' "$brut" | grep -Eq '^[A-Za-z0-9+/]+={0,2}$' || die "manifeste signé illisible"
-  json=$(printf '%s' "$brut" | base64 -d 2>/dev/null | head -c 4096 | tr -d '\n') || die "manifeste signé illisible"
+  [ "${#brut}" -le 4000 ] && printf '%s' "$brut" | grep -Eq '^[A-Za-z0-9+/]+={0,2}$' || die "manifeste signé illisible" "unreadable signed manifest"
+  json=$(printf '%s' "$brut" | base64 -d 2>/dev/null | head -c 4096 | tr -d '\n') || die "manifeste signé illisible" "unreadable signed manifest"
   # Un JSON piégé ne peut rien obtenir : ce sont ces MÊMES valeurs qui sont
   # vérifiées par la signature, puis comparées au binaire.
   p=$(champ_json "$json" produit); v=$(champ_json "$json" version)
@@ -443,13 +471,13 @@ verifier_manifeste() {
   t=$(champ_json "$json" taille); r=$(champ_json "$json" retour_autorise)
   j=$(champ_json "$json" retour_jusqua); sig=$(champ_json "$json" signature)
   [ -n "$p" ] || p=mirador-agent # produit absent : manifeste de l'agent
-  echo "$v" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$' || die "manifeste : version invalide « $v »"
-  echo "$s" | grep -Eq '^[0-9a-f]{64}$' || die "manifeste : empreinte invalide"
-  echo "$t" | grep -Eq '^[0-9]{1,9}$' || die "manifeste : taille invalide"
-  echo "$sig" | grep -Eq '^[A-Za-z0-9+/]{86}==$' || die "manifeste : signature mal formée"
-  case "$r" in true) r=oui ;; false) r=non ;; *) die "manifeste : champ retour_autorise invalide" ;; esac
+  echo "$v" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$' || die "manifeste : version invalide « $v »" "manifest: invalid version '$v'"
+  echo "$s" | grep -Eq '^[0-9a-f]{64}$' || die "manifeste : empreinte invalide" "manifest: invalid fingerprint"
+  echo "$t" | grep -Eq '^[0-9]{1,9}$' || die "manifeste : taille invalide" "manifest: invalid size"
+  echo "$sig" | grep -Eq '^[A-Za-z0-9+/]{86}==$' || die "manifeste : signature mal formée" "manifest: malformed signature"
+  case "$r" in true) r=oui ;; false) r=non ;; *) die "manifeste : champ retour_autorise invalide" "manifest: invalid retour_autorise field" ;; esac
   [ -n "$j" ] || j=0
-  echo "$j" | grep -Eq '^[0-9]{1,12}$' || die "manifeste : date de retour invalide"
+  echo "$j" | grep -Eq '^[0-9]{1,12}$' || die "manifeste : date de retour invalide" "manifest: invalid rollback date"
   # Octets signés, puis vérification avec chaque clé connue.
   dir=$(mktemp -d)
   printf '%s\n' "$p" "$v" "$a" "$s" "$t" "$r" > "$dir/message"
@@ -466,12 +494,12 @@ verifier_manifeste() {
     fi
   done
   rm -rf -- "$dir"
-  [ "$ok" = oui ] || die "SIGNATURE INVALIDE : le binaire envoyé par le serveur n'est signé par aucune clé connue de cette machine. Rien n'a été installé. (Serveur piraté, ou clé changée : voir --cle-publique.)"
+  [ "$ok" = oui ] || die "SIGNATURE INVALIDE : le binaire envoyé par le serveur n'est signé par aucune clé connue de cette machine. Rien n'a été installé. (Serveur piraté, ou clé changée : voir --cle-publique.)" "INVALID SIGNATURE: the binary sent by the server is not signed by any key known to this machine. Nothing was installed. (Server compromised, or key changed: see --cle-publique.)"
   # Le manifeste (authentique) décrit-il bien le fichier reçu ?
-  [ "$p" = "$produit" ] || die "manifeste signé d'un autre produit ($p, attendu $produit)"
-  [ "$a" = "$arch" ] || die "manifeste signé d'une autre architecture ($a, attendu $arch)"
-  [ "$(sha256sum "$binaire" | awk '{print $1}')" = "$s" ] || die "le binaire reçu ne correspond pas au manifeste signé (empreinte)"
-  [ "$(stat -c %s "$binaire")" = "$t" ] || die "le binaire reçu ne correspond pas au manifeste signé (taille)"
+  [ "$p" = "$produit" ] || die "manifeste signé d'un autre produit ($p, attendu $produit)" "signed manifest of another product ($p, expected $produit)"
+  [ "$a" = "$arch" ] || die "manifeste signé d'une autre architecture ($a, attendu $arch)" "signed manifest of another architecture ($a, expected $arch)"
+  [ "$(sha256sum "$binaire" | awk '{print $1}')" = "$s" ] || die "le binaire reçu ne correspond pas au manifeste signé (empreinte)" "the received binary does not match the signed manifest (fingerprint)"
+  [ "$(stat -c %s "$binaire")" = "$t" ] || die "le binaire reçu ne correspond pas au manifeste signé (taille)" "the received binary does not match the signed manifest (size)"
   VERSION_SIGNEE=$v; RETOUR_SIGNE=$r; RETOUR_JUSQUA=$j
 }
 
@@ -492,7 +520,7 @@ cle_valide() { echo "$1" | grep -Eq '^[A-Za-z0-9+/]{43}=$' && [ "$(printf '%s' "
 CLES_CONNUES=""
 if [ -n "$CLE_PUBLIQUE" ]; then
   CLES_CONNUES=$(echo "$CLE_PUBLIQUE" | tr ', ' '\n\n' | sed '/^$/d')
-  for k in $CLES_CONNUES; do cle_valide "$k" || die "clé publique invalide : $k"; done
+  for k in $CLES_CONNUES; do cle_valide "$k" || die "clé publique invalide : $k" "invalid public key: $k"; done
 elif [ -s "$FICHIER_CLES" ]; then
   CLES_CONNUES=$(grep -v '^#' "$FICHIER_CLES" | sed '/^$/d' || true)
 fi
@@ -503,41 +531,41 @@ if [ -z "$AUTH" ] && [ -s "$VARLIB/token" ]; then
   AUTH=$(tr -d '[:space:]' < "$VARLIB/token")
 fi
 if [ -z "$BINAIRE" ]; then
-  [ -n "$AUTH" ] || die "jeton d'enrôlement absent (MIRADOR_JETON=… ou --jeton), ou --binaire"
+  [ -n "$AUTH" ] || die "jeton d'enrôlement absent (MIRADOR_JETON=… ou --jeton), ou --binaire" "enrolment token missing (MIRADOR_JETON=… or --jeton), or --binaire"
   case "$(uname -m)" in
     x86_64|amd64)  ARCH=amd64 ;;
     aarch64|arm64) ARCH=arm64 ;;
     armv7l|armv7*|armv8l) ARCH=arm ;; # ARMv7 32 bits (Raspberry Pi en 32 bits, SPEC § 169)
-    *) die "architecture $(uname -m) non prise en charge (amd64, arm64 ou armv7)" ;;
+    *) die "architecture $(uname -m) non prise en charge (amd64, arm64 ou armv7)" "architecture $(uname -m) not supported (amd64, arm64 or armv7)" ;;
   esac
-  info "Téléchargement de mirador-collector ($ARCH) depuis $SERVEUR"
+  info "Téléchargement de mirador-collector ($ARCH) depuis $SERVEUR" "Downloading mirador-collector ($ARCH) from $SERVEUR"
   telecharger "$SERVEUR/api/agent/v1/install/binary?arch=$ARCH&produit=mirador-collector" "$TELE/mirador-collector" "$TELE/entetes" \
-    || die "téléchargement impossible : jeton expiré ou déjà utilisé, ou adresse de cette machine pas autorisée dans nginx"
+    || die "téléchargement impossible : jeton expiré ou déjà utilisé, ou adresse de cette machine pas autorisée dans nginx" "download failed: enrolment token expired or already used, or the address of this machine is not allowed in nginx"
   ATTENDU=$(valeur_entete "$TELE/entetes" x-mirador-sha256)
   OBTENU=$(sha256sum "$TELE/mirador-collector" | awk '{print $1}')
-  [ -n "$ATTENDU" ] && [ "$ATTENDU" = "$OBTENU" ] || die "empreinte du binaire téléchargé fausse (attendu ${ATTENDU:-?}, obtenu $OBTENU)"
+  [ -n "$ATTENDU" ] && [ "$ATTENDU" = "$OBTENU" ] || die "empreinte du binaire téléchargé fausse (attendu ${ATTENDU:-?}, obtenu $OBTENU)" "wrong fingerprint for the downloaded binary (expected ${ATTENDU:-?}, got $OBTENU)"
   # Signature : vérifiée AVANT tout lancement du binaire.
   if [ -n "$CLES_CONNUES" ] && [ "$VERIF_SIGNATURE" = oui ]; then
-    openssl_recent || die "openssl 3.0 ou plus est nécessaire pour vérifier la signature du binaire (ici : $(openssl version 2>/dev/null || echo 'openssl absent')). Installer openssl 3 (Debian 12, Ubuntu 22.04 ou plus récents), ou, en connaissance de cause, --sans-verification-signature (déconseillé)"
+    openssl_recent || die "openssl 3.0 ou plus est nécessaire pour vérifier la signature du binaire (ici : $(openssl version 2>/dev/null || echo 'openssl absent')). Installer openssl 3 (Debian 12, Ubuntu 22.04 ou plus récents), ou, en connaissance de cause, --sans-verification-signature (déconseillé)" "openssl 3.0 or later is required to check the binary signature (here: $(openssl version 2>/dev/null || echo 'openssl missing')). Install openssl 3 (Debian 12, Ubuntu 22.04 or later), or, knowing the risk, --sans-verification-signature (not recommended)"
     verifier_manifeste "$TELE/entetes" "$TELE/mirador-collector" mirador-collector "$ARCH" "$CLES_CONNUES"
     SIGNATURE_VERIFIEE=oui
-    info "Signature du binaire vérifiée (version $VERSION_SIGNEE)"
+    info "Signature du binaire vérifiée (version $VERSION_SIGNEE)" "Binary signature verified (version $VERSION_SIGNEE)"
   elif [ -n "$CLES_CONNUES" ]; then
-    echo "ATTENTION : signature du binaire NON vérifiée (--sans-verification-signature)."
+    echo "$(m "ATTENTION : signature du binaire NON vérifiée (--sans-verification-signature)." "WARNING: binary signature NOT verified (--sans-verification-signature).")"
   fi
   BINAIRE="$TELE/mirador-collector"
 else
-  [ -f "$BINAIRE" ] || die "binaire introuvable : $BINAIRE"
+  [ -f "$BINAIRE" ] || die "binaire introuvable : $BINAIRE" "binary not found: $BINAIRE"
   cp -- "$BINAIRE" "$TELE/mirador-collector"
   BINAIRE="$TELE/mirador-collector"
   if [ -n "$CLES_CONNUES" ] && [ "$VERIF_SIGNATURE" = oui ]; then
-    echo "    (binaire local donné par --binaire : signature non vérifiée, c'est votre fichier)"
+    echo "$(m "    (binaire local donné par --binaire : signature non vérifiée, c'est votre fichier)" "    (local binary given with --binaire: signature not verified, it is your own file)")"
   fi
 fi
 chmod 0755 "$BINAIRE"
 
 # ---------------------------------------------------------------- utilisateur et dossiers
-info "Utilisateur système $UTILISATEUR"
+info "Utilisateur système $UTILISATEUR" "System user $UTILISATEUR"
 if ! id "$UTILISATEUR" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir "$VARLIB" --shell /usr/sbin/nologin "$UTILISATEUR"
 fi
@@ -558,18 +586,18 @@ ESSAI=$(mktemp -d)
 chmod 0755 "$ESSAI"
 install -o root -g root -m 0755 "$BINAIRE" "$ESSAI/mirador-collector"
 VERSION=$(runuser -u "$UTILISATEUR" -- timeout 30 "$ESSAI/mirador-collector" -version 2>/dev/null | awk '$1=="mirador-collector"{print $2}') || true
-[ -n "$VERSION" ] || die "ce n'est pas mirador-collector, ou il ne se lance pas (cette machine : $(uname -m))"
-echo "$VERSION" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || die "version illisible : $VERSION"
+[ -n "$VERSION" ] || die "ce n'est pas mirador-collector, ou il ne se lance pas (cette machine : $(uname -m))" "this is not mirador-collector, or it does not start (this machine: $(uname -m))"
+echo "$VERSION" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || die "version illisible : $VERSION" "unreadable version: $VERSION"
 if [ "$SIGNATURE_VERIFIEE" = oui ]; then
-  [ "$VERSION" = "$VERSION_SIGNEE" ] || die "le binaire annonce la version $VERSION, son manifeste signé la version $VERSION_SIGNEE : refusé"
+  [ "$VERSION" = "$VERSION_SIGNEE" ] || die "le binaire annonce la version $VERSION, son manifeste signé la version $VERSION_SIGNEE : refusé" "the binary reports version $VERSION, its signed manifest version $VERSION_SIGNEE: refused"
   # Pas de retour vers une version plus ancienne que celle en place, sauf
   # retour arrière signé encore valable, ou --accepter-version-ancienne.
   EN_PLACE=$(readlink "$BIN_DIR/current" 2>/dev/null | sed -n 's/^mirador-collector-//p' || true)
   if [ "$VERSION_ANCIENNE" = non ] && version_plus_ancienne "$VERSION" "$EN_PLACE"; then
     if [ "$RETOUR_SIGNE" = oui ] && [ "$RETOUR_JUSQUA" -gt "$(date +%s)" ]; then
-      info "Retour à la version $VERSION (retour arrière signé)"
+      info "Retour à la version $VERSION (retour arrière signé)" "Going back to version $VERSION (signed rollback)"
     else
-      die "le serveur envoie la version $VERSION, plus ancienne que celle en place ($EN_PLACE) : refusé. Si c'est voulu : --accepter-version-ancienne"
+      die "le serveur envoie la version $VERSION, plus ancienne que celle en place ($EN_PLACE) : refusé. Si c'est voulu : --accepter-version-ancienne" "the server sends version $VERSION, older than the installed one ($EN_PLACE): refused. If this is intended: --accepter-version-ancienne"
     fi
   fi
 fi
@@ -585,7 +613,7 @@ GID_COLL=$(id -g "$UTILISATEUR")
 PLAGE=$(sysctl -n net.ipv4.ping_group_range 2>/dev/null | tr -s ' \t' ' ' || true)
 BAS=${PLAGE%% *}; HAUT=${PLAGE##* }
 if [ -n "$PLAGE" ] && [ "$BAS" -le "$GID_COLL" ] && [ "$GID_COLL" -le "$HAUT" ]; then
-  info "Ping sans droits déjà permis au groupe $UTILISATEUR ($PLAGE)"
+  info "Ping sans droits déjà permis au groupe $UTILISATEUR ($PLAGE)" "Unprivileged ping already allowed for group $UTILISATEUR ($PLAGE)"
 elif [ -n "$PLAGE" ]; then
   if [ "$BAS" -gt "$HAUT" ]; then
     BAS=$GID_COLL; HAUT=$GID_COLL # plage vide : le seul groupe du collecteur
@@ -597,9 +625,9 @@ elif [ -n "$PLAGE" ]; then
     echo "net.ipv4.ping_group_range = $BAS $HAUT"; } > "$FICHIER_PING"
   chmod 0644 "$FICHIER_PING"
   if sysctl -q -p "$FICHIER_PING"; then
-    info "Ping sans droits permis au groupe $UTILISATEUR (net.ipv4.ping_group_range = $BAS $HAUT)"
+    info "Ping sans droits permis au groupe $UTILISATEUR (net.ipv4.ping_group_range = $BAS $HAUT)" "Unprivileged ping allowed for group $UTILISATEUR (net.ipv4.ping_group_range = $BAS $HAUT)"
   else
-    echo "ATTENTION : réglage net.ipv4.ping_group_range refusé : les sondes ping de ce collecteur échoueront."
+    echo "$(m "ATTENTION : réglage net.ipv4.ping_group_range refusé : les sondes ping de ce collecteur échoueront." "WARNING: net.ipv4.ping_group_range setting refused: the ping probes of this collector will fail.")"
   fi
 fi
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$VARLIB"
@@ -611,15 +639,15 @@ ecrire_collecteur() { # FICHIER MODE < contenu
   runuser -u "$UTILISATEUR" -- sh -c 'umask 077; rm -f -- "$1.tmp" && cat > "$1.tmp" && chmod "$2" "$1.tmp" && mv -f -- "$1.tmp" "$1"' sh "$1" "$2"
 }
 
-info "Binaire $VERSION"
-ecrire_collecteur "$BIN_DIR/mirador-collector-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible"
+info "Binaire $VERSION" "Binary $VERSION"
+ecrire_collecteur "$BIN_DIR/mirador-collector-$VERSION" 0755 < "$BINAIRE" || die "copie du binaire impossible" "cannot copy the binary"
 runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf "$2/current.nouveau" "$2/current"' \
-  sh "mirador-collector-$VERSION" "$BIN_DIR" || die "lien current impossible"
+  sh "mirador-collector-$VERSION" "$BIN_DIR" || die "lien current impossible" "cannot create the current link"
 
 # Compagnon : copie à root, jamais dans les dossiers du collecteur.
 install -d -o root -g root -m 0755 "$(dirname "$BIN_PROC")"
 install -o root -g root -m 0755 "$BINAIRE" "$BIN_PROC.nouveau" && mv -f "$BIN_PROC.nouveau" "$BIN_PROC" \
-  || die "copie du compagnon des processus impossible"
+  || die "copie du compagnon des processus impossible" "cannot copy the process companion"
 
 # SELinux (Rocky, Alma, RHEL, Fedora ; SPEC § 169) : systemd refuse de lancer
 # un binaire étiqueté var_lib_t. Le dossier des binaires est étiqueté bin_t
@@ -630,15 +658,15 @@ if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
     semanage fcontext -a -t bin_t "$BIN_DIR(/.*)?" 2>/dev/null || semanage fcontext -m -t bin_t "$BIN_DIR(/.*)?"
     restorecon -R "$BIN_DIR" "$BIN_PROC"
   else
-    chcon -R -t bin_t "$BIN_DIR" || die "SELinux : étiquette bin_t impossible (installer policycoreutils-python-utils)"
+    chcon -R -t bin_t "$BIN_DIR" || die "SELinux : étiquette bin_t impossible (installer policycoreutils-python-utils)" "SELinux: cannot set the bin_t label (install policycoreutils-python-utils)"
   fi
 fi
 
 if [ -n "$JETON" ]; then
   if [ -s "$VARLIB/token" ]; then
-    info "Token déjà présent : jeton ignoré (collecteur déjà enrôlé)"
+    info "Token déjà présent : jeton ignoré (collecteur déjà enrôlé)" "Token already present: enrolment token ignored (collector already enrolled)"
   else
-    printf '%s\n' "$JETON" | ecrire_collecteur "$VARLIB/jeton" 0600 || die "écriture du jeton impossible"
+    printf '%s\n' "$JETON" | ecrire_collecteur "$VARLIB/jeton" 0600 || die "écriture du jeton impossible" "cannot write the enrolment token"
   fi
 fi
 
@@ -659,14 +687,14 @@ elif [ ! -s "$FICHIER_CLES" ]; then
 fi
 if [ -n "$ORIGINE" ]; then
   if [ -z "$CLES" ]; then
-    echo "ATTENTION : aucune clé publique de signature : le collecteur refusera toute mise à jour."
+    echo "$(m "ATTENTION : aucune clé publique de signature : le collecteur refusera toute mise à jour." "WARNING: no public signing key: the collector will refuse all updates.")"
   else
-    [ "$(echo "$CLES" | wc -l)" -le 2 ] || die "deux clés publiques au plus"
-    for k in $CLES; do cle_valide "$k" || die "clé publique invalide : $k"; done
+    [ "$(echo "$CLES" | wc -l)" -le 2 ] || die "deux clés publiques au plus" "two public keys at most"
+    for k in $CLES; do cle_valide "$k" || die "clé publique invalide : $k" "invalid public key: $k"; done
     { echo "# Clés PUBLIQUES de signature des versions de mirador ($ORIGINE)"; echo "$CLES"; } > "$FICHIER_CLES.tmp"
     chown root:root "$FICHIER_CLES.tmp"; chmod 0644 "$FICHIER_CLES.tmp"
     mv -f "$FICHIER_CLES.tmp" "$FICHIER_CLES"
-    info "Clé de signature posée ($ORIGINE)"
+    info "Clé de signature posée ($ORIGINE)" "Signing key installed ($ORIGINE)"
   fi
 fi
 
@@ -676,12 +704,12 @@ config_collecteur > "$ETC/collector.conf.tmp"
 chown root:"$UTILISATEUR" "$ETC/collector.conf.tmp"; chmod 0640 "$ETC/collector.conf.tmp"
 mv -f "$ETC/collector.conf.tmp" "$ETC/collector.conf"
 umask 022
-info "Vérification de la configuration (en tant que $UTILISATEUR)"
+info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
 runuser -u "$UTILISATEUR" -- "$BIN_DIR/current" -verifier -config "$ETC/collector.conf" \
-  || die "configuration refusée (voir le message ci-dessus)"
+  || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
 
 # ---------------------------------------------------------------- unités systemd
-info "Unités systemd"
+info "Unités systemd" "systemd units"
 unite_collecteur > "$UNITES/mirador-collector.service"
 unite_retour     > "$UNITES/mirador-collector-retour.service"
 unite_processus  > "$UNITES/mirador-collector-processus.service"
@@ -692,20 +720,20 @@ systemctl reset-failed mirador-collector.service mirador-collector-processus.ser
 systemctl restart mirador-collector.service mirador-collector-processus.service
 sleep 5
 systemctl is-active --quiet mirador-collector.service \
-  || die "mirador-collector ne tourne pas : journalctl -u mirador-collector -n 40 --no-pager"
+  || die "mirador-collector ne tourne pas : journalctl -u mirador-collector -n 40 --no-pager" "mirador-collector is not running: journalctl -u mirador-collector -n 40 --no-pager"
 # Le compagnon n'est pas indispensable : sans lui, la page « Machine » ne
 # montre que le collecteur dans la liste des processus.
 systemctl is-active --quiet mirador-collector-processus.service \
-  || echo "ATTENTION : compagnon des processus arrêté : journalctl -u mirador-collector-processus -n 40 --no-pager"
+  || echo "$(m "ATTENTION : compagnon des processus arrêté : journalctl -u mirador-collector-processus -n 40 --no-pager" "WARNING: process companion stopped: journalctl -u mirador-collector-processus -n 40 --no-pager")"
 
 echo
 echo "================================================================"
-echo " mirador-collector $VERSION installé ($NOM)"
+echo "$(m " mirador-collector $VERSION installé ($NOM)" " mirador-collector $VERSION installed ($NOM)")"
 echo "================================================================"
 if [ -s "$VARLIB/jeton" ]; then
-  echo " Il attend son approbation : Machines › en attente, dans l'interface."
+  echo "$(m " Il attend son approbation : Machines › en attente, dans l'interface." " It is waiting for approval: Machines › To approve, in the web interface.")"
 fi
-echo " Mises à jour automatiques : $MAJ_AUTO"
-echo " Suivi : journalctl -u mirador-collector -f"
-echo " Processus (compagnon sans réseau) : systemctl status mirador-collector-processus"
+echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $MAJ_AUTO")"
+echo "$(m " Suivi : journalctl -u mirador-collector -f" " Follow the logs: journalctl -u mirador-collector -f")"
+echo "$(m " Processus (compagnon sans réseau) : systemctl status mirador-collector-processus" " Processes (companion without network): systemctl status mirador-collector-processus")"
 echo
