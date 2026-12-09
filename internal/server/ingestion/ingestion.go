@@ -540,6 +540,8 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 		g.echecsIP.Prendre(ip, 1, maintenant)
 		liberer()
 		g.journaliserRefus(ip, "token refusé", maintenant)
+		// Texte fixe : le playbook deploy/ansible/mirador-changer-serveur.yml
+		// le cherche pour reconnaître mirador (un proxy peut aussi dire 401).
 		g.refuser(w, http.StatusUnauthorized, "token refusé", 0)
 		return m, nil, false
 	case err != nil:
