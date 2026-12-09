@@ -2737,6 +2737,9 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
 - **0.7.3** (09/12, PR #145) : prévision « disque plein » seulement après
   3 jours d'historique (SPEC § 179 ; fausse alerte music:/opt/music) ;
   image FreeBSD gardée en cache dans la CI.
+- **0.7.4** (09/12, PR #146 à #148) : CI plus rapide (~11 min → ~4 min,
+  SPEC § 180) ; rien ne change à l'usage. Première release vérifiée sur
+  la CI de la branche fusionnée (même arbre), sans attendre celle de main.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
