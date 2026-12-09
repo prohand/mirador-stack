@@ -15,3 +15,14 @@ MIRADOR_PROXY=172.30.0.1
 # (valeurs par défaut ci-dessous ; « non » pour désactiver).
 #MIRADOR_MAJ_DEMANDE=/var/lib/mirador-maj
 #MIRADOR_MAJ_ETAT=/var/lib/mirador-maj-etat
+# HTTPS fait par mirador lui-même (sans nginx ; docs/demarrage-rapide.md) :
+# certificat automatique (Let's Encrypt, ou autorité ACME interne) …
+#MIRADOR_TLS_AUTO=mirador.example.org
+#MIRADOR_TLS_AUTO_EMAIL=admin@example.org
+#MIRADOR_TLS_AUTO_ACME=https://acme.example.lan/directory
+# TLS 1.3 seul par défaut ; « oui » accepte aussi TLS 1.2 (anciens Windows,
+# docs/windows.md) :
+#MIRADOR_TLS_12=oui
+# … ou fichiers de certificat :
+#MIRADOR_TLS_CERTIFICAT=/etc/mirador/tls/fullchain.pem
+#MIRADOR_TLS_CLE=/etc/mirador/tls/privkey.pem

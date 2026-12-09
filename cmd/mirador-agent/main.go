@@ -29,6 +29,8 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"sort"
 	"strconv"
@@ -40,6 +42,7 @@ import (
 	"mirador-stack/internal/agent"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/distant"
+	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/racine"
@@ -51,6 +54,11 @@ import (
 )
 
 func main() {
+	// Sous Windows, lancé par le gestionnaire de services : boucle du service
+	// (service_windows.go) ; ailleurs, rien.
+	if code, ok := lancerService(os.Args[1:]); ok {
+		os.Exit(code)
+	}
 	code := lancer(os.Args[1:], os.Stdout, os.Stderr)
 	if code == relance.Code {
 		// Configuration modifiée : relance sur place (voir le paquet relance).
@@ -62,18 +70,38 @@ func main() {
 }
 
 func lancer(args []string, sortie, erreurs io.Writer) int {
+	return lancerAvec(context.Background(), args, sortie, erreurs)
+}
+
+// lancerAvec : l'arrêt de ctx arrête l'agent comme SIGTERM (service Windows).
+func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) int {
+	if len(args) > 0 && args[0] == "-msi" {
+		// Lancé par le paquet MSI Windows (msi.go), jamais par le serveur.
+		return lancerMSI(args[1:], sortie, erreurs)
+	}
 	fs := flag.NewFlagSet("mirador-agent", flag.ContinueOnError)
 	fs.SetOutput(erreurs)
-	chemin := fs.String("config", "/etc/mirador-agent/agent.conf", "fichier de configuration")
+	chemin := fs.String("config", filepath.Join(config.DossierConfig, "agent.conf"), "fichier de configuration")
 	verifier := fs.Bool("verifier", false, "vérifier la configuration et le token, puis s'arrêter")
 	uneFois := fs.Bool("une-fois", false, "faire une collecte et l'afficher, sans rien envoyer")
 	selfTest := fs.Bool("self-test", false, "collecte et encodage de contrôle, sans envoi")
 	collecteRoot := fs.Bool("collecte-root", false, "assistant root : mesures réservées à root, écrites dans /run/mirador-agent")
 	retourArriere := fs.Bool("retour-arriere", false, "remettre la version précédente de l'agent (mise à jour en échec)")
-	dossierBin := fs.String("dossier-bin", "/var/lib/mirador-agent/bin", "dossier des binaires de l'agent (mise à jour)")
+	dossierBin := fs.String("dossier-bin", filepath.Join(config.DossierEtat, "bin"), "dossier des binaires de l'agent (mise à jour)")
 	afficherVersion := fs.Bool("version", false, "afficher la version")
+	actionService := fs.String("service", "", "Windows : « installer » ou « desinstaller » le service (administrateur)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *actionService != "" {
+		// Action locale lancée par l'administrateur (installateur PowerShell),
+		// jamais par le serveur.
+		if err := gererService(*actionService, *chemin); err != nil {
+			fmt.Fprintf(erreurs, "service : %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(sortie, "service : %s fait\n", *actionService)
+		return 0
 	}
 	if *afficherVersion {
 		fmt.Fprintln(sortie, "mirador-agent", version.Complete())
@@ -101,6 +129,14 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		fmt.Fprintf(erreurs, "configuration %s invalide :\n%v\n", *chemin, err)
 		return 1
 	}
+	// Autorité de certification interne (MIRADOR_CA, SPEC § 169), avant tout
+	// échange avec le serveur.
+	if locale.FichierCA != "" {
+		if _, err := envoi.ChargerAutorites(locale.FichierCA); err != nil {
+			fmt.Fprintf(erreurs, "MIRADOR_CA %s : %v\n", locale.FichierCA, err)
+			return 1
+		}
+	}
 	journal := slog.New(slog.NewTextHandler(erreurs, &slog.HandlerOptions{Level: niveau(locale.NiveauLog)}))
 	// Avec mirador-server : dernière configuration distante reçue (sur disque).
 	// Pas pour l'assistant root : ce fichier est modifiable par l'agent (revue
@@ -124,7 +160,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		return collecteDeControle(cfg, journal, sortie, *uneFois)
 	}
 
-	ctxCollecte, arreterCollecte := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctxCollecte, arreterCollecte := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer arreterCollecte()
 	client := distant.NouveauClient()
 
@@ -167,7 +203,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	if cfg.Serveur != "" {
 		lien := &distant.Lien{Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal,
 			Empreinte:    config.EmpreinteMachine(""),
-			Installateur: majagent.NewInstallateur(*dossierBin, *chemin),
+			Installateur: installateur(*dossierBin, *chemin),
 			Redemarrer: func(raison string) {
 				journal.Info("redémarrage demandé", "raison", raison)
 				surPlace.Store(raison == distant.RaisonConfiguration)
@@ -186,7 +222,9 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 			lien.Signaler(ctxCollecte, e)
 		}
 	}
-	go veilleur.Tourner(ctxCollecte)
+	if runtime.GOOS != "windows" { // /proc et systemd : rien à surveiller sous Windows
+		go veilleur.Tourner(ctxCollecte)
+	}
 	ctxEnvoi, arreterEnvoi := context.WithCancel(context.Background())
 	defer arreterEnvoi()
 
@@ -297,4 +335,13 @@ func gardeServices(cfg config.Agent) func(string) bool {
 		suivis[n] = true
 	}
 	return func(u string) bool { return suivis[u] }
+}
+
+// installateur : mises à jour automatiques de l'agent ; pas sous Windows pour
+// l'instant (SPEC § 168 : remplacement d'un service en marche à faire en v2).
+func installateur(dossierBin, chemin string) *majagent.Installateur {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	return majagent.NewInstallateur(dossierBin, chemin)
 }

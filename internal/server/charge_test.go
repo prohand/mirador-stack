@@ -39,6 +39,8 @@ import (
 // pendant la mesure.
 //
 //	CHARGE=1 DUREE=2h AGENTS=50 SORTIE=/chemin/mesures.csv go test ./internal/server -run TestChargeServeur -v -timeout 3h
+//
+// Grands parcs : AGENTS=1500 GOMEMLIMIT_SERVEUR=850MiB (plafond à essayer).
 func TestChargeServeur(t *testing.T) {
 	if os.Getenv("CHARGE") == "" {
 		t.Skip("CHARGE=1 pour lancer le test de charge")
@@ -64,30 +66,38 @@ func TestChargeServeur(t *testing.T) {
 
 	ctx, annuler := context.WithCancel(context.Background())
 	defer annuler()
-	srv := exec.CommandContext(ctx, binaire, "-config", conf) // #nosec G204 -- test
-	srv.Env = []string{"GOMEMLIMIT=230MiB", "PATH=/usr/bin:/bin"}
-	if g := os.Getenv("GOGC_SERVEUR"); g != "" { // essai de réglage du ramasse-miettes
-		srv.Env = append(srv.Env, "GOGC="+g)
-	}
 	journalSrv, _ := os.Create(filepath.Join(dir, "serveur.log"))
-	srv.Stdout, srv.Stderr = journalSrv, journalSrv
-	srv.Cancel = func() error { return srv.Process.Signal(syscall.SIGTERM) }
-	srv.WaitDelay = 30 * time.Second
-	if err := srv.Start(); err != nil {
-		t.Fatal(err)
-	}
-	pid := srv.Process.Pid
 	client := &http.Client{Timeout: 30 * time.Second}
-	for i := 0; ; i++ {
-		if r, err := client.Get("http://" + agentsAdr + "/sante"); err == nil {
-			r.Body.Close()
-			break
+	// demarrer lance le serveur et attend qu'il réponde.
+	demarrer := func(ctx context.Context) *exec.Cmd {
+		srv := exec.CommandContext(ctx, binaire, "-config", conf) // #nosec G204 -- test
+		// GOMEMLIMIT_SERVEUR : plafond du conteneur à essayer pour les grands
+		// parcs (SPEC § 167 : 200, 500, 1 500 machines).
+		srv.Env = []string{"GOMEMLIMIT=" + envOu("GOMEMLIMIT_SERVEUR", "230MiB"), "PATH=/usr/bin:/bin"}
+		if g := os.Getenv("GOGC_SERVEUR"); g != "" { // essai de réglage du ramasse-miettes
+			srv.Env = append(srv.Env, "GOGC="+g)
 		}
-		if i > 100 {
-			t.Fatal("le serveur ne démarre pas")
+		srv.Stdout, srv.Stderr = journalSrv, journalSrv
+		srv.Cancel = func() error { return srv.Process.Signal(syscall.SIGTERM) }
+		srv.WaitDelay = 30 * time.Second
+		if err := srv.Start(); err != nil {
+			t.Fatal(err)
 		}
-		time.Sleep(100 * time.Millisecond)
+		for i := 0; ; i++ {
+			if r, err := client.Get("http://" + agentsAdr + "/sante"); err == nil {
+				r.Body.Close()
+				break
+			}
+			if i > 100 {
+				t.Fatal("le serveur ne démarre pas")
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return srv
 	}
+	ctxPremier, arreterPremier := context.WithCancel(ctx)
+	defer arreterPremier()
+	srv := demarrer(ctxPremier)
 	// Tokens par la commande du serveur (comme en production).
 	tokens := make([]string, agents)
 	for i := range tokens {
@@ -101,6 +111,15 @@ func TestChargeServeur(t *testing.T) {
 			}
 		}
 	}
+	// Grand parc : redémarrage, pour que les plafonds (débit par adresse,
+	// séries, requêtes simultanées ; SPEC § 141) soient tout de suite ceux de
+	// N machines. En production, ils s'ajustent seuls en 5 min au plus.
+	if agents > 50 {
+		arreterPremier()
+		_ = srv.Wait()
+		srv = demarrer(ctx)
+	}
+	pid := srv.Process.Pid
 
 	// Étape 4 : les règles actuelles (68) en plus des règles mirador, comme
 	// en production après l'import (ALERTES=0 pour mesurer sans).

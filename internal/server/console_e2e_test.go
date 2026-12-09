@@ -130,12 +130,14 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	}
 	_, corps, _ := n.faire(http.MethodGet, "/login/code", nil)
 	code2fa, _ := auth.CodeTOTP(secret, time.Now())
-	if code, _, h := n.faire(http.MethodPost, "/login/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code2fa}}); code != http.StatusSeeOther || h.Get("Location") != "/" {
-		t.Fatalf("code 2FA : %d", code)
+	if code, _, h := n.faire(http.MethodPost, "/login/code", url.Values{"csrf": {reCSRFe2e.FindStringSubmatch(corps)[1]}, "code": {code2fa}}); code != http.StatusSeeOther || h.Get("Location") != "/setup" {
+		// Base neuve : l'assistant de premier démarrage d'abord (SPEC § 167).
+		t.Fatalf("code 2FA : %d %s", code, h.Get("Location"))
 	}
 
 	pages := map[string][]string{
 		"/":                    {"Vue d'ensemble", "vm-test", "en attente d'approbation"},
+		"/setup":               {"Premiers pas", "Ce que vous utilisez"},
 		"/machines":            {"vm-test", "nouvelle", "192.0.2.4"},
 		"/machines/vm-test":    {"vm-test", "data-courbe=", "Occupation des systèmes de fichiers"},
 		"/updates":             {"Versions sur le serveur"},

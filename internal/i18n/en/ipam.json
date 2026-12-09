@@ -136,7 +136,6 @@
   "Aucun sous-réseau IPv4 connu pour l'instant (de /20 à /30).": "No IPv4 subnet known yet (/20 to /30).",
   "Décocher une machine : elle ne lit plus ses voisins (ex. un VPS, qui ne voit que la passerelle de l'hébergeur). Une machine ajoutée plus tard les lit.": "Untick a machine to stop it reading its neighbours (e.g. a VPS, which only sees the host's gateway). A machine added later reads them.",
   "Fait par le collecteur du même site que le sous-réseau, 4 096 adresses au plus en tout, IPv4 seulement. Refusé si le collecteur a « MIRADOR_SONDES=non ».": "Done by the collector on the same site as the subnet, 4,096 addresses at most in total, IPv4 only. Refused if the collector has “MIRADOR_SONDES=non”.",
-  "Leazone (DHCP) : étendues (nom, VLAN, plage) et baux (IP, MAC, nom), si Leazone est déclaré sur un collecteur": "Leazone (DHCP): scopes (name, VLAN, range) and leases (IP, MAC, name), if Leazone is declared on a collector",
   "Machines qui lisent leurs voisins : %d sur %d": "Machines reading their neighbours: %d of %d",
   "Ni machine du parc, ni nom connu, présent depuis 10 min. Une note sur l'adresse le rend connu.": "Not a fleet machine, no known name, present for 10 min. A note on the address makes it known.",
   "Prévenir d'un appareil inconnu": "Notify about an unknown device",
@@ -209,5 +208,6 @@
   "VLAN : nombre de 1 à 4094": "VLAN: number from 1 to 4094",
   "site : 64 caractères au plus, sur une ligne": "site: 64 characters at most, on one line",
   "Supprimer ce sous-réseau ? Son nom est effacé ; les adresses vues restent.": "Delete this subnet? Its name is erased; the addresses seen remain.",
-  "%d réseau(x) de VLAN": "%d VLAN network(s)"
+  "%d réseau(x) de VLAN": "%d VLAN network(s)",
+  "Serveurs DHCP : baux (IP, MAC, nom) lus par les agents sur la machine du serveur DHCP (dnsmasq, Pi-hole, ISC dhcpd, Kea), et étendues (nom, VLAN, plage) si Leazone est déclaré sur un collecteur": "DHCP servers: leases (IP, MAC, name) read by the agents on the DHCP server's machine (dnsmasq, Pi-hole, ISC dhcpd, Kea), and scopes (name, VLAN, range) if Leazone is declared on a collector"
 }

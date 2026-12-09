@@ -14,7 +14,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/agent/envoi"
@@ -36,9 +38,13 @@ type Enrolement struct {
 	SitePropose  string // site et type proposés (le serveur garde ceux du jeton s'il y en a)
 	EnvPropose   string
 	FichierToken string
-	Client       *http.Client
-	AttenteMin   time.Duration // entre deux demandes (défaut 30 s)
-	AttenteMax   time.Duration // plafond du délai demandé par le serveur (défaut 5 min)
+	// FichierIdentifiant : identifiant aléatoire de cette demande, gardé sur
+	// disque (SPEC § 170) : un agent relancé pendant l'attente (redémarrage
+	// de la machine) reste reconnu par le serveur. Vide : en mémoire seulement.
+	FichierIdentifiant string
+	Client             *http.Client
+	AttenteMin         time.Duration // entre deux demandes (défaut 30 s)
+	AttenteMax         time.Duration // plafond du délai demandé par le serveur (défaut 5 min)
 }
 
 // NouveauClient : client HTTPS des échanges avec le serveur (TLS 1.2 minimum,
@@ -62,13 +68,13 @@ func (e *Enrolement) Executer(ctx context.Context) error {
 	if e.AttenteMax == 0 {
 		e.AttenteMax = 5 * time.Minute
 	}
-	id := make([]byte, 16)
-	if _, err := rand.Read(id); err != nil {
+	id, err := identifiantDemande(e.FichierIdentifiant)
+	if err != nil {
 		return err
 	}
 	demande := protocole.DemandeEnrolement{
 		Jeton: e.Jeton, NomPropose: e.NomPropose, SitePropose: e.SitePropose, EnvPropose: e.EnvPropose, Version: version.Version,
-		Architecture: runtime.GOARCH, Identifiant: hex.EncodeToString(id),
+		Architecture: runtime.GOARCH, Identifiant: id,
 	}
 	for {
 		rep, err := e.demander(ctx, demande)
@@ -123,6 +129,30 @@ func (e *Enrolement) demander(ctx context.Context, d protocole.DemandeEnrolement
 	}
 	return &rep, nil
 }
+
+// identifiantDemande : 128 bits aléatoires en hexadécimal, repris du fichier
+// s'il en contient déjà un (même demande après une relance), sinon tirés et
+// écrits (0600). Fichier impossible à écrire : l'identifiant reste en mémoire.
+func identifiantDemande(chemin string) (string, error) {
+	if chemin != "" {
+		if brut, err := os.ReadFile(chemin); err == nil { // #nosec G304 -- chemin fixe, dans le dossier d'état de l'agent
+			if id := strings.TrimSpace(string(brut)); formatIdentifiant.MatchString(id) {
+				return id, nil
+			}
+		}
+	}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	id := hex.EncodeToString(b)
+	if chemin != "" {
+		_ = os.WriteFile(chemin, []byte(id+"\n"), 0o600)
+	}
+	return id, nil
+}
+
+var formatIdentifiant = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // ecrireToken enregistre le token définitif (0600, écriture atomique).
 func ecrireToken(chemin, token string) error {

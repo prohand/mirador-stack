@@ -33,10 +33,12 @@ const (
 	CheminInflux = "/api/agent/v1/influx"
 	// Installation (jeton d'enrôlement dans « Authorization: Bearer ») :
 	CheminInstallation        = "/api/agent/v1/install"        // GET : script d'installation
-	CheminInstallationBinaire = "/api/agent/v1/install/binary" // GET : binaire (?arch=amd64|arm64[&produit=mirador-collector])
+	CheminInstallationBinaire = "/api/agent/v1/install/binary" // GET : binaire (?arch=amd64|arm64|arm[&produit=mirador-collector])
 	// CheminInstallationCollecteur : script d'installation de mirador-collector.
 	CheminInstallationCollecteur = "/api/agent/v1/install/collecteur"
-	CheminCles                   = "/api/agent/v1/cles" // GET : clés publiques de signature (texte)
+	// CheminInstallationWindows : script PowerShell de l'agent Windows (SPEC § 168).
+	CheminInstallationWindows = "/api/agent/v1/install/windows"
+	CheminCles                = "/api/agent/v1/cles" // GET : clés publiques de signature (texte)
 	// CheminDirect : relevé « en direct » de la page d'une machine (SPEC § 97).
 	CheminDirect = "/api/agent/v1/direct" // POST : JSON (Direct)
 	// CheminEvenement : panne vue par l'agent tout de suite (SPEC § 98).
@@ -141,8 +143,19 @@ const CapaciteIpam = "ipam"
 // NDP). Un binaire plus ancien refuserait la clé : le serveur la lui retire.
 const CapaciteIpamVoisins = "ipam_voisins"
 
+// CapaciteIpamDhcp : l'agent connaît le réglage « ipam_dhcp » (SPEC § 167) :
+// baux du serveur DHCP local. Un agent plus ancien refuserait la clé : le
+// serveur la lui retire.
+const CapaciteIpamDhcp = "ipam_dhcp"
+
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
-const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins
+const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp
+
+// CapacitesWindows : celles de l'agent Windows (SPEC § 168). Ni Proxmox,
+// ni IPAM, ni relevé en direct, ni retrait d'éléments, ni réessai de mise
+// à jour (pas de mise à jour automatique) : le serveur ne lui envoie pas
+// ces réglages.
+const CapacitesWindows = CapaciteSurveillance + "," + CapaciteChecks + "," + CapaciteVerifier
 
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).
@@ -150,7 +163,7 @@ type DemandeEnrolement struct {
 	Jeton        string `json:"jeton"`        // usage unique, durée limitée
 	NomPropose   string `json:"nom_propose"`  // nom de la machine (modifiable dans l'interface)
 	Version      string `json:"version"`      // version de l'agent
-	Architecture string `json:"architecture"` // amd64, arm64
+	Architecture string `json:"architecture"` // amd64, arm64, arm (ARMv7)
 	Identifiant  string `json:"identifiant"`  // identifiant aléatoire de cette installation
 	// Site et type proposés (installation : --site / --env, ou ceux d'Alloy).
 	// Ceux du jeton ont la priorité ; l'admin les corrige à l'approbation.
@@ -179,7 +192,7 @@ type ReponseEnrolement struct {
 // une mise à jour réussie ou un retour arrière.
 type Battement struct {
 	Version      string    `json:"version"`
-	Architecture string    `json:"architecture"` // amd64, arm64 (choix du binaire de mise à jour)
+	Architecture string    `json:"architecture"` // amd64, arm64, arm (choix du binaire de mise à jour)
 	Demarrage    time.Time `json:"demarrage"`
 	MajEssai     string    `json:"maj_essai,omitempty"` // version en cours d'essai
 	MajEchec     string    `json:"maj_echec,omitempty"` // dernier échec de mise à jour
@@ -200,6 +213,11 @@ const (
 	ParametreVersion      = "version"
 	ParametreArchitecture = "arch"
 	ParametreProduit      = "produit" // installation : mirador-agent (défaut) ou mirador-collector
+	// ParametreSysteme : installation, « windows » pour l'agent Windows
+	// (absent : Linux).
+	ParametreSysteme = "systeme"
+	// ParametreFormat : Windows, « msi » pour le paquet MSI (SPEC § 170).
+	ParametreFormat = "format"
 )
 
 // ReponseMaj : version assignée à cette machine par l'interface.
@@ -233,7 +251,7 @@ type Manifeste struct {
 	// agents déjà installés savent lire), « mirador-collector » sinon.
 	Produit        string `json:"produit,omitempty"`
 	Version        string `json:"version"`         // 1.2.3
-	Architecture   string `json:"architecture"`    // amd64, arm64
+	Architecture   string `json:"architecture"`    // amd64, arm64, arm
 	SHA256         string `json:"sha256"`          // empreinte du binaire, hexadécimal
 	Taille         int64  `json:"taille"`          // octets
 	RetourAutorise bool   `json:"retour_autorise"` // instruction signée : accepter une version plus ancienne

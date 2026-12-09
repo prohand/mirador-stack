@@ -73,7 +73,7 @@ func nouveauBanc(t *testing.T) *banc {
 		t.Fatal(err)
 	}
 	b := &banc{t: t, db: db, h: &horloge{t: time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)}, journal: &journalPartage{}}
-	b.c, err = Nouvelle(context.Background(), Options{DB: db, Cle: cleTest, Version: "test",
+	b.c, err = Nouvelle(context.Background(), Options{DB: db, Cle: cleTest, Version: "test", DossierAgent: t.TempDir(),
 		Journal: slog.New(slog.NewJSONHandler(b.journal, nil)), Maintenant: b.h.maintenant})
 	if err != nil {
 		t.Fatal(err)
@@ -186,8 +186,17 @@ func (b *banc) premierAdmin(nom, mdp string) (*http.Client, string) {
 		t.Fatalf("code faux accepté : %d", code)
 	}
 	code, _, h = b.post(c, "/login/2fa-setup", url.Values{"csrf": {csrf}, "code": {b.code(secret)}})
-	if code != http.StatusSeeOther || h.Get("Location") != "/" {
+	// Première connexion d'un administrateur : l'assistant de premier
+	// démarrage (SPEC § 167), puis « Passer » (valeurs par défaut).
+	if code != http.StatusSeeOther || h.Get("Location") != "/setup" {
 		t.Fatalf("création 2FA : %d %s", code, h.Get("Location"))
+	}
+	code, corps, _ = b.get(c, "/setup")
+	if code != http.StatusOK || !strings.Contains(corps, "Premiers pas") {
+		t.Fatalf("assistant : %d", code)
+	}
+	if code, _, h := b.post(c, "/setup", url.Values{"csrf": {trouver(t, reCSRF, corps)}, "action": {"passer"}}); code != http.StatusSeeOther || h.Get("Location") != "/" {
+		t.Fatalf("assistant passé : %d %s", code, h.Get("Location"))
 	}
 	if code, corps, _ := b.get(c, "/"); code != http.StatusOK || !strings.Contains(corps, "Vue d'ensemble") {
 		t.Fatalf("accueil après connexion : %d", code)

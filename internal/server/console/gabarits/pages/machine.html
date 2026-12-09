@@ -69,7 +69,7 @@
 </section>
 
 <div class="collecte-grille">
-<section class="collecte-f" id="snmp"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-reseau"></use></svg></span><h2>{{t "SNMP v3"}}</h2>{{if $n.Cibles}}<span class="pastille ok">{{len $n.Cibles}} {{accord (len $n.Cibles) "relevé(s)"}}</span>{{end}}</div>
+{{if or ($.Module "snmp") $n.Cibles}}<section class="collecte-f" id="snmp"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-reseau"></use></svg></span><h2>{{t "SNMP v3"}}</h2>{{if $n.Cibles}}<span class="pastille ok">{{len $n.Cibles}} {{accord (len $n.Cibles) "relevé(s)"}}</span>{{end}}</div>
 <p class="d">{{t "Lecture seule, authentification et chiffrement obligatoires. Préréglage « synology » : mêmes noms que snmp_exporter. Mots de passe chiffrés sur le serveur, jamais réaffichés."}}</p>
 {{if $n.Cibles}}<div class="collecte-lignes">{{range $n.Cibles}}<div class="l"><span class="e"><b>{{.Machine}}</b> · <code>{{.Adresse}}</code> · {{.Prereglage}} · {{.Utilisateur}} <small class="doux">{{.Auth}} / {{.Chiffrement}} · {{if .Intervalle}}{{dureeC .Intervalle}}{{else}}1 min{{end}}</small></span>
 {{if $.Admin}}<a class="pastille" href="/machines/{{$moi}}?snmp={{.Machine}}#snmp">{{t "Modifier"}}</a><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="snmp_retirer"><input type="hidden" name="machine" value="{{.Machine}}">{{$tf10 := (tf "Arrêter le relevé SNMP de « %s » ?" .Machine)}}{{$tf11 := (tf "Retirer le relevé SNMP de %s" .Machine)}}<button class="collecte-x" data-code data-confirmer="{{$tf10}}" title="{{t "Retirer"}}" aria-label="{{$tf11}}">✕</button></form>{{end}}</div>{{end}}</div>
@@ -91,9 +91,9 @@
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button>{{if $v.Modif}}<a class="pastille" href="/machines/{{$moi}}#snmp">{{t "Annuler"}}</a>{{end}}</div>
 <small class="aide">{{t "Même équipement : relevé remplacé (mots de passe vides = gardés, si l'adresse ne change pas). Synology : Terminal et SNMP › SNMP v3."}}</small>
 </form></details>{{else if not .D.Equipements}}<p class="aide"><small class="aide">{{t "Rattacher d'abord un équipement (tableau ci-dessus)."}}</small></p>{{end}}
-</section>
+</section>{{end}}
 
-<section class="collecte-f" id="unifi"><div class="tete"><span class="puce violet" aria-hidden="true"><svg class="icone"><use href="#i-wifi"></use></svg></span><h2>{{t "Contrôleur UniFi"}}</h2>{{if $n.UniFi}}<span class="pastille{{if not (egal $v.UniFi.Classe "gris")}} {{$v.UniFi.Classe}}{{end}}">{{majuscule (t $v.UniFi.Texte)}}</span>{{end}}</div>
+{{if or ($.Module "unifi") $n.UniFi}}<section class="collecte-f" id="unifi"><div class="tete"><span class="puce violet" aria-hidden="true"><svg class="icone"><use href="#i-wifi"></use></svg></span><h2>{{t "Contrôleur UniFi"}}</h2>{{if $n.UniFi}}<span class="pastille{{if not (egal $v.UniFi.Classe "gris")}} {{$v.UniFi.Classe}}{{end}}">{{majuscule (t $v.UniFi.Texte)}}</span>{{end}}</div>
 <p class="d">{{t "Compte en lecture seule (rôle « View Only ») ou clé API ; la session est gardée entre deux relevés. Remplace unpoller."}}</p>
 {{with $n.UniFi}}<div class="collecte-lignes"><div class="l"><span class="e"><b>{{.Machine}}</b> · <code>{{.Adresse}}</code> · {{if $n.UniFiCle}}{{t "clé API"}}{{else}}{{t "compte"}} <code>{{.Utilisateur}}</code>{{end}}{{if .Sites}} <small class="doux">{{t "sites"}} {{joindre .Sites}}</small>{{end}}</span>
 {{if $.Admin}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="unifi_retirer"><button class="collecte-x" data-code data-confirmer="{{t "Arrêter le relevé UniFi ?"}}" title="{{t "Arrêter"}}" aria-label="{{t "Arrêter le relevé UniFi"}}">✕</button></form>{{end}}</div></div>
@@ -116,9 +116,9 @@
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Empreinte du certificat :"}} {{template "plus" "aide.md#unifi"}}</small>
 </form></details>{{end}}
-</section>
+</section>{{end}}
 
-{{/* Leazone (DHCP), SPEC § 163 : comme la carte UniFi ; le jeton n'est jamais réaffiché. */}}{{$lz := $v.Leazone}}<section class="collecte-f" id="leazone"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-reseau"></use></svg></span><h2>{{t "Leazone (DHCP)"}}</h2>{{if $lz.Regle}}<span class="pastille{{if not (egal $lz.Etat.Classe "gris")}} {{$lz.Etat.Classe}}{{end}}">{{majuscule (t $lz.Etat.Texte)}}</span>{{end}}</div>
+{{/* Leazone (DHCP), SPEC § 163 : comme la carte UniFi ; le jeton n'est jamais réaffiché. Masquable (SPEC § 167). */}}{{$lz := $v.Leazone}}{{if or ($.Module "leazone") $lz.Regle}}{{/* Leazone (DHCP), SPEC § 163 : comme la carte UniFi ; le jeton n'est jamais réaffiché. */}}<section class="collecte-f" id="leazone"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-reseau"></use></svg></span><h2>{{t "Leazone (DHCP)"}}</h2>{{if $lz.Regle}}<span class="pastille{{if not (egal $lz.Etat.Classe "gris")}} {{$lz.Etat.Classe}}{{end}}">{{majuscule (t $lz.Etat.Texte)}}</span>{{end}}</div>
 <p class="d">{{t "Étendues (réseau, nom, VLAN, plage) et baux DHCP (adresse, MAC, nom) lus sur le serveur Leazone pour l'IPAM. Lecture seule, avec le jeton d'API d'un compte « readonly »."}}</p>
 {{if not $lz.Capable}}<p class="message attention">{{t "Ce collecteur ne connaît pas encore Leazone : le mettre à jour d'abord (bloc « Mise à jour »)."}}</p>{{end}}
 {{with $lz.Regle}}<div class="collecte-lignes"><div class="l"><span class="e"><b>{{.Machine}}</b> · <code>{{.Adresse}}</code>{{if $lz.Intervalle}} <small class="doux">{{tf "toutes les %s" $lz.Intervalle}}</small>{{end}}</span>
@@ -143,7 +143,7 @@
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Jeton : dans Leazone, créer un compte au rôle « readonly », puis un jeton d'API de portée « read ». Il n'est jamais réaffiché ; laissé vide, l'ancien est gardé (si les adresses et les empreintes ne changent pas)."}}</small>
 </form></details>{{end}}
-</section>
+</section>{{end}}
 
 <section class="collecte-f" id="sondes-cert"><div class="tete"><span class="puce vert" aria-hidden="true"><svg class="icone"><use href="#i-cadenas"></use></svg></span><h2>{{t "Sondes de certificats"}}</h2>{{if $v.Sondes}}<span class="pastille ok">{{len $v.Sondes}} {{accord (len $v.Sondes) "sonde(s)"}}</span>{{end}}</div>
 <p class="d">{{t "Échéance des certificats HTTPS du LAN, lue toutes les 5 min ; tableau « Certificats TLS »."}}</p>
@@ -188,7 +188,7 @@
 {{if and .Admin $s.Regle}}<div class="collecte-pied">{{if $s.Cert.CSR}}<form method="post" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="certificat_renouveler"><button class="secondaire petit" data-code>{{t "Renouveler le certificat"}}</button></form>{{end}}<form method="post" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="syslog_retirer"><button class="secondaire petit" data-code data-confirmer="{{t "Arrêter le syslog de ce collecteur ?"}}">{{t "Arrêter le syslog"}}</button></form></div>{{end}}
 </section>
 
-{{$nf := $v.NetFlow}}<section class="collecte-f" id="netflow"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-vitesse"></use></svg></span><h2>{{t "NetFlow (bande passante)"}}</h2><span class="pastille{{if $nf.Classe}} {{$nf.Classe}}{{end}}">{{t $nf.Etat}}</span></div>
+{{$nf := $v.NetFlow}}{{if or ($.Module "bande_passante") $nf.Regle}}<section class="collecte-f" id="netflow"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-vitesse"></use></svg></span><h2>{{t "NetFlow (bande passante)"}}</h2><span class="pastille{{if $nf.Classe}} {{$nf.Classe}}{{end}}">{{t $nf.Etat}}</span></div>
 <p class="d">{{tf "Octets échangés avec Internet par adresse, vus par le pare-feu (NetFlow v9 ou v5, en UDP sur le LAN, port %d). Seuls les exportateurs listés sont acceptés ; jamais le contenu des échanges." $nf.Port}} {{t $nf.Detail}}{{if $nf.Refus24h}} · <span class="texte-attention">{{tf "%d paquets refusés en 24 h" $nf.Refus24h}}</span>{{end}}</p>
 {{if not $nf.Capable}}<p class="message attention">{{t "Ce collecteur ne connaît pas encore le NetFlow : le mettre à jour d'abord (bloc « Mise à jour »)."}}</p>{{end}}
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="netflow">
@@ -207,7 +207,7 @@
 <p class="aide"><small class="aide">{{t "Sur OPNsense : Reporting › NetFlow, interfaces d'écoute = LAN (et VLAN), interfaces WAN vides, version v9, destination"}} <code>{{$nf.Ecoute}}</code>{{t ". Adresse de l'exportateur : celle du pare-feu côté collecteur."}}</small></p>
 <div class="collecte-pied"><form method="post" class="enligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="netflow_retirer"><button class="secondaire petit" data-code data-confirmer="{{t "Arrêter le NetFlow de ce collecteur ?"}}" {{if not .Admin}}disabled{{end}}>{{t "Arrêter le NetFlow"}}</button></form></div>
 {{else}}<p class="aide"><small class="aide">{{t "Les exportateurs s'ajoutent une fois l'écoute ouverte."}}</small></p>{{end}}
-</section>
+</section>{{end}}
 </div>
 </div>{{end}}
 <div class="panneau-onglet" data-panneau-onglet="activite">

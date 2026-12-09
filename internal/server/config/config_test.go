@@ -122,3 +122,55 @@ func TestDimensions(t *testing.T) {
 		t.Errorf("1 500 machines : %+v (mémoire %d Mio)", d, d.Memoire>>20)
 	}
 }
+
+// TLS automatique (SPEC § 167) : noms de domaine seulement, exclusif du
+// certificat en fichier, et suffisant pour écouter hors de la machine.
+func TestTLSAuto(t *testing.T) {
+	s, err := Lire(strings.NewReader("MIRADOR_TLS_AUTO=Mirador.Example.org, agents.example.org\nMIRADOR_TLS_AUTO_EMAIL=admin@example.org\nMIRADOR_TLS_AUTO_ACME=https://acme.interne.example/directory\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.TLSAuto) != 2 || s.TLSAuto[0] != "mirador.example.org" || !s.TLSActif() {
+		t.Errorf("mal lu : %+v", s)
+	}
+	for nom, contenu := range map[string]string{
+		"adresse IP":           "MIRADOR_TLS_AUTO=192.0.2.1\n",
+		"joker":                "MIRADOR_TLS_AUTO=*.example.org\n",
+		"nom court":            "MIRADOR_TLS_AUTO=mirador\n",
+		"caractère interdit":   "MIRADOR_TLS_AUTO=mira_dor.example.org\n",
+		"tiret en bord":        "MIRADOR_TLS_AUTO=-a.example.org\n",
+		"avec fichiers":        "MIRADOR_TLS_AUTO=a.example.org\nMIRADOR_TLS_CERTIFICAT=/c.pem\nMIRADOR_TLS_CLE=/k.pem\n",
+		"e-mail invalide":      "MIRADOR_TLS_AUTO=a.example.org\nMIRADOR_TLS_AUTO_EMAIL=admin\n",
+		"annuaire en clair":    "MIRADOR_TLS_AUTO=a.example.org\nMIRADOR_TLS_AUTO_ACME=http://acme.example/dir\n",
+		"e-mail sans domaine":  "MIRADOR_TLS_AUTO_EMAIL=admin@example.org\nMIRADOR_PROXY=172.30.0.1\n",
+		"trop de noms":         "MIRADOR_TLS_AUTO=a1.ex.org,a2.ex.org,a3.ex.org,a4.ex.org,a5.ex.org,a6.ex.org,a7.ex.org,a8.ex.org,a9.ex.org,a10.ex.org,a11.ex.org\n",
+		"annuaire avec compte": "MIRADOR_TLS_AUTO=a.example.org\nMIRADOR_TLS_AUTO_ACME=https://u:p@acme.example/dir\n",
+	} {
+		if _, err := Lire(strings.NewReader(contenu)); err == nil {
+			t.Errorf("%s : aurait dû être refusé", nom)
+		}
+	}
+}
+
+// MIRADOR_TLS_12 (SPEC § 168) : « oui » / « non », et seulement avec le
+// TLS fait par mirador.
+func TestOptionTLS12(t *testing.T) {
+	s, err := Lire(strings.NewReader("MIRADOR_TLS_AUTO=mirador.example.org\nMIRADOR_TLS_12=oui\n"))
+	if err != nil || !s.TLS12 {
+		t.Fatalf("%v %+v", err, s)
+	}
+	if s, err := Lire(strings.NewReader("MIRADOR_TLS_AUTO=mirador.example.org\nMIRADOR_TLS_12=non\n")); err != nil || s.TLS12 {
+		t.Fatalf("non : %v %v", err, s.TLS12)
+	}
+	if s, _ := Lire(strings.NewReader("MIRADOR_TLS_AUTO=mirador.example.org\n")); s.TLS12 {
+		t.Fatal("TLS 1.2 actif par défaut")
+	}
+	for nom, contenu := range map[string]string{
+		"valeur inconnue": "MIRADOR_TLS_AUTO=mirador.example.org\nMIRADOR_TLS_12=1\n",
+		"derrière proxy":  "MIRADOR_PROXY=172.30.0.1\nMIRADOR_TLS_12=oui\n",
+	} {
+		if _, err := Lire(strings.NewReader(contenu)); err == nil {
+			t.Errorf("%s : aurait dû être refusé", nom)
+		}
+	}
+}

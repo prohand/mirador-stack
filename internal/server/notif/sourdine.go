@@ -21,6 +21,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
 
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -126,7 +127,7 @@ type Recurrence struct {
 	JourMois int           `json:"jour_mois,omitempty"`
 	Heure    string        `json:"heure"` // HH:MM, heure locale du fuseau
 	Duree    alertes.Duree `json:"duree"`
-	Fuseau   string        `json:"fuseau"` // défaut Europe/Paris
+	Fuseau   string        `json:"fuseau"` // défaut : fuseau du serveur (SPEC § 167)
 }
 
 var joursSemaine = []string{"dim", "lun", "mar", "mer", "jeu", "ven", "sam"} // ordre de time.Weekday
@@ -164,7 +165,7 @@ func (r *Recurrence) Valider() error {
 		return errors.New("durée de maintenance entre 1 min et 7 j")
 	}
 	if r.Fuseau == "" {
-		r.Fuseau = "Europe/Paris"
+		r.Fuseau = heure.FuseauDefaut()
 	}
 	if _, err := time.LoadLocation(r.Fuseau); err != nil {
 		return fmt.Errorf("fuseau %q inconnu", r.Fuseau)

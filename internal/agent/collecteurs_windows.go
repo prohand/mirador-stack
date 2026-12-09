@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package agent
+
+import (
+	"log/slog"
+
+	"mirador-stack/internal/agent/checks"
+	"mirador-stack/internal/agent/collect"
+	"mirador-stack/internal/agent/config"
+)
+
+// Collecteurs renvoie la liste des collecteurs Windows (SPEC § 168) :
+// mêmes noms de métriques que sous Linux (node_*) pour que les tableaux de
+// bord et les règles servent aux deux, plus l'état des services.
+func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
+	liste := []collect.Collecteur{
+		collect.NewCPUWindows(),
+		collect.NewMemoireWindows(),
+		collect.NewVolumesWindows(),
+		collect.NewReseauWindows(),
+		collect.NewUname(),
+		collect.NewServicesWindows(),
+	}
+	// Checks des modèles (HTTP, TCP, certificat, fichier…) : ceux qui lisent
+	// /proc (processus) répondent « en erreur » sous Windows.
+	if cfg.ChecksActifs && len(cfg.Checks) > 0 {
+		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal}
+		if cfg.Serveur != "" {
+			o.FichierContient = checks.FichierContient(cfg.FichierConfigDistante)
+		}
+		liste = append(liste, checks.NouveauAvec(cfg.Checks, cfg.RacineProc, o))
+	}
+	return liste
+}

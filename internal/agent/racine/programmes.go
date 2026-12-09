@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"syscall"
 	"time"
 )
 
@@ -136,8 +135,7 @@ func verifierProgramme(chemin string) error {
 	if err != nil {
 		return errAbsent
 	}
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || st.Uid != 0 {
+	if !aRoot(info) {
 		return fmt.Errorf("%s n'appartient pas à root : refusé", chemin)
 	}
 	if info.Mode().Perm()&0o022 != 0 {

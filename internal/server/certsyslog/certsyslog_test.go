@@ -195,6 +195,10 @@ func TestDemarcheACME(t *testing.T) {
 	defer desec.Close()
 	faux := nouveauFauxACME(t, func() string { mu.Lock(); defer mu.Unlock(); return txt })
 
+	// Aucun fournisseur par défaut (SPEC § 169) : à choisir.
+	if err := DefinirReglages(ctx, db, cleServeur, Saisie{Domaine: "exemple.org", Identifiants: map[string]string{"jeton": "x"}}, "admin", time.Now()); err == nil || !strings.Contains(err.Error(), "choisir") {
+		t.Fatalf("sans fournisseur : %v", err)
+	}
 	if err := DefinirReglages(ctx, db, cleServeur, Saisie{Fournisseur: "desec", Domaine: "pas une zone", Identifiants: map[string]string{"jeton": "x"}}, "admin", time.Now()); err == nil {
 		t.Error("zone invalide acceptée")
 	}
@@ -385,5 +389,19 @@ func TestAttendrePublication(t *testing.T) {
 	}
 	if r, _ := LireReglages(context.Background(), db); r.AttenteMax != 300 {
 		t.Errorf("attente non enregistrée : %d", r.AttenteMax)
+	}
+}
+
+// TestFournisseurEffectif : vide tant qu'il n'est pas choisi ; deSEC
+// seulement pour les anciens réglages (jeton deSEC seul).
+func TestFournisseurEffectif(t *testing.T) {
+	if f := (Reglages{}).FournisseurEffectif(); f != "" {
+		t.Errorf("rien de réglé : %q", f)
+	}
+	if f := (Reglages{JetonChiffre: "x"}).FournisseurEffectif(); f != "desec" {
+		t.Errorf("ancien jeton deSEC : %q", f)
+	}
+	if f := (Reglages{Fournisseur: "ovh"}).FournisseurEffectif(); f != "ovh" {
+		t.Errorf("choisi : %q", f)
 	}
 }

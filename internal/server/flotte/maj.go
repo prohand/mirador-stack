@@ -21,6 +21,7 @@ import (
 	"unicode/utf8"
 
 	"mirador-stack/internal/agent/majagent"
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/motif"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/certsyslog"
@@ -418,7 +419,9 @@ type Fenetre struct {
 const cleFenetre = "maj_fenetre"
 
 // FenetreDefaut : désactivée (toute heure).
-func FenetreDefaut() Fenetre { return Fenetre{Debut: "02:00", Fin: "05:00", Fuseau: "Europe/Paris"} }
+func FenetreDefaut() Fenetre {
+	return Fenetre{Debut: "02:00", Fin: "05:00", Fuseau: heure.FuseauDefaut()}
+}
 
 func minutes(hhmm string) (int, error) {
 	t, err := time.Parse("15:04", hhmm)

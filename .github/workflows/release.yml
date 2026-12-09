@@ -228,14 +228,20 @@ jobs:
       - name: Compilation (Agent, Collecteur, Serveur, Mirador-release, Mirador-maj-serveur)
         run: |
           set -eu
-          make agent collecteur serveur release majserveur VERSION="$VERSION"
+          sudo apt-get install -y --no-install-recommends wixl msitools >/dev/null
+          make agent msi collecteur serveur release majserveur VERSION="$VERSION"
           cd dist
           for a in amd64 arm64; do
             mv "mirador-maj-serveur-linux-$a" "mirador-maj-serveur-$VERSION-linux-$a"
             mv "mirador-agent-linux-$a" "mirador-agent-$VERSION-linux-$a"
+            mv "mirador-agent-windows-$a.exe" "mirador-agent-$VERSION-windows-$a.exe"
             mv "mirador-collector-linux-$a" "mirador-collector-$VERSION-linux-$a"
             mv "mirador-server-linux-$a" "mirador-server-$VERSION-linux-$a"
           done
+          mv mirador-agent-windows-amd64.msi "mirador-agent-$VERSION-windows-amd64.msi"
+          # ARMv7 32 bits : agent et collecteur seulement (SPEC § 169).
+          mv mirador-agent-linux-arm "mirador-agent-$VERSION-linux-arm"
+          mv mirador-collector-linux-arm "mirador-collector-$VERSION-linux-arm"
           mv mirador-release-windows-amd64.exe "mirador-release-$VERSION-windows-amd64.exe"
           mv mirador-release-linux-amd64 "mirador-release-$VERSION-linux-amd64"
       # mirador-maj-serveur aussi (revue du 28/11, M3) : son manifeste est
@@ -260,6 +266,12 @@ jobs:
             "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-collector -version "$VERSION" -arch "$a" "dist/mirador-collector-$VERSION-linux-$a"
             "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-maj-serveur -version "$VERSION" -arch "$a" "dist/mirador-maj-serveur-$VERSION-linux-$a"
           done
+          "$d/mirador-release" signer -cle "$d/cle.json" -version "$VERSION" -arch arm "dist/mirador-agent-$VERSION-linux-arm"
+          "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-collector -version "$VERSION" -arch arm "dist/mirador-collector-$VERSION-linux-arm"
+          # Clé PUBLIQUE jointe à la Release (SPEC § 167) : une nouvelle
+          # installation la colle dans l'interface. La partie publique est en
+          # clair dans le fichier de clé ; la clé privée n'est jamais écrite.
+          python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["publique"])' "$d/cle.json" > dist/mirador-cle-publique.txt
       - name: Empreintes (SHA256SUMS)
         run: |
           set -eu
@@ -283,10 +295,13 @@ jobs:
 
           ## Fichiers
 
-          - \`mirador-agent-${VERSION}-linux-amd64/arm64\` et \`mirador-collector-…\` : signés (\`.manifeste.json\`).
+          - \`mirador-agent-${VERSION}-linux-amd64/arm64/arm\` (arm = ARMv7 32 bits) et \`mirador-collector-…\` : signés (\`.manifeste.json\`).
+          - \`mirador-agent-${VERSION}-windows-amd64.exe/arm64.exe\` : agent Windows (non signé : comparer avec SHA256SUMS, option -Sha256 de mirador-agent-install.ps1).
+          - \`mirador-agent-${VERSION}-windows-amd64.msi\` : paquet MSI de l'agent Windows (GPO, Intune, msiexec ; non signé).
           - \`mirador-server-${VERSION}-linux-amd64/arm64\` : serveur sans Docker.
           - \`mirador-server-image-${VERSION}.manifeste.json\` : empreinte signée de l'image Docker du serveur.
           - \`mirador-maj-serveur-${VERSION}-linux-amd64/arm64\` : mise à jour du serveur depuis l'interface (sur le VPS), signé (\`.manifeste.json\`). Script d'installation, épinglé sur le commit de cette version : \`curl -fsSLO https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/deploy/serveur/installer-maj-serveur.sh\`
+          - \`mirador-cle-publique.txt\` : clé publique de signature (à coller dans l'interface, *Mises à jour des agents*) ; comparer son empreinte avec celle du README.
           - \`mirador-release-${VERSION}-windows-amd64.exe\` / \`-linux-amd64\` : outil de signature.
           - \`SHA256SUMS\` : empreintes de tous les fichiers.
           NOTES

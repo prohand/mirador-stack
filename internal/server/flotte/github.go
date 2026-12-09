@@ -125,7 +125,7 @@ func ImporterGitHub(ctx context.Context, db *sql.DB, dossier string, src SourceG
 	// Agent puis collecteur (SPEC § 23.13) : le collecteur est facultatif
 	// (versions d'avant l'étape 6, ou pas encore publié pour ce tag).
 	for _, produit := range []string{protocole.ProduitAgent, protocole.ProduitCollecteur} {
-		for _, arch := range []string{"amd64", "arm64"} {
+		for _, arch := range []string{"amd64", "arm64", "arm"} { // arm : absent des versions d'avant (ignoré)
 			if len(src.Architectures) > 0 && !src.Architectures[arch] {
 				continue // architecture absente du parc
 			}

@@ -232,6 +232,7 @@ section de cette page.
   « Application en panne » (une période « perturbée » compte comme
   disponible, mais colore le jour en orange).
 
+<a id="changements"></a>
 ## Changements
 
 - **Ce que c'est** : bloc de la page d'une machine (SPEC § 47) : ce qui a
@@ -248,6 +249,7 @@ section de cette page.
 - **Sur les courbes** : traits pointillés (survol pour le nom).
 - Ouvert d'office s'il y a eu un changement depuis 24 h.
 
+<a id="sondes"></a>
 ## Sondes
 
 - **Ce que c'est** : un essai régulier d'un service, comme le ferait un

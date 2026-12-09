@@ -55,10 +55,7 @@ func lireReglagesCertificats(ctx context.Context, c *Console) reglagesCertificat
 		v.Domaine, v.Annuaire, v.JetonEnregistre, v.AttenteMax = r.Domaine, r.Annuaire, r.IdentifiantsEnregistres(), r.AttenteMax
 		v.Fournisseur, v.Parametres = r.FournisseurEffectif(), r.Parametres
 	}
-	if v.Fournisseur == "" {
-		v.Fournisseur = "desec"
-	}
-	return v
+	return v // Fournisseur vide : à choisir (aucun par défaut, SPEC § 169)
 }
 
 // heureCourte : « 23:41 » aujourd'hui, sinon « 15/11 23:41 ».

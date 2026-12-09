@@ -64,7 +64,7 @@
 </section>
 {{$e := index $.D.EtatPar "webhook"}}{{$actif := $c.Webhook.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-webhook">
 <div class="canal-tete"><span class="puce violet"><svg class="icone"><use href="#i-envoi"></use></svg></span><h3>{{t "Webhook"}}</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "webhook" "C" $c)}}
-<p class="doux canal-desc">{{if $actif}}{{range $.D.FormatsWebhook}}{{if eq (index . 0) $c.Webhook.Format}}{{t (index . 1)}}{{end}}{{end}}{{if $c.Webhook.ReseauPrive}} · {{t "réseau local"}}{{end}}{{else}}{{t "Home Assistant, Discord, Gotify, Matrix, Slack, Mattermost…"}}{{end}}</p></div>
+<p class="doux canal-desc">{{if $actif}}{{range $.D.FormatsWebhook}}{{if eq (index . 0) $c.Webhook.Format}}{{t (index . 1)}}{{end}}{{end}}{{if $c.Webhook.ReseauPrive}} · {{t "réseau local"}}{{end}}{{else}}{{t "Home Assistant, Discord, Gotify, Matrix, Slack, Mattermost, Teams, Pushover…"}}{{end}}</p></div>
 <details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="wh_actif" value="1" {{if $c.Webhook.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <label>{{t "Adresse (secrète)"}} {{if $c.Webhook.URL}}<small>{{t "(enregistrée)"}}</small>{{end}} <input type="password" name="wh_url" autocomplete="new-password" placeholder="{{if $c.Webhook.URL}}{{t "(inchangée)"}}{{else}}{{"https://ha.lan:8123/api/webhook/mirador-…"}}{{end}}" maxlength="1000"></label>
@@ -75,12 +75,14 @@
 <ul><li><strong>{{t "JSON mirador"}}</strong>{{t " : "}}<code>{"type":"alerte","gravite":"critical","nb":1,"titre":"…","texte":"…","alertes":[{"titre":"DisquePresquePlein","machine":"nas","gravite":"critical","etat":"en_cours","lien":"…","etiquettes":{…}}]}</code>{{t " ; en-tête secret : "}}<code>Authorization: Bearer …</code>.</li>
 <li><strong>Discord</strong>, <strong>Slack / Mattermost</strong>{{t " : adresse du webhook entrant (le jeton est dans l'adresse)."}}</li>
 <li><strong>Gotify</strong>{{t " : adresse du serveur ; en-tête secret = jeton de l'application."}}</li>
-<li><strong>{{t "Matrix"}}</strong>{{t " : "}}<code>https://serveur/_matrix/client/v3/rooms/&lt;salon&gt;/send/m.room.message</code>{{t " ; en-tête secret = jeton d'accès du compte robot."}}</li></ul></details>
+<li><strong>{{t "Matrix"}}</strong>{{t " : "}}<code>https://serveur/_matrix/client/v3/rooms/&lt;salon&gt;/send/m.room.message</code>{{t " ; en-tête secret = jeton d'accès du compte robot."}}</li>
+<li><strong>{{t "Microsoft Teams"}}</strong>{{t " : adresse du flux « Publier dans un canal lorsqu'une demande webhook est reçue » (application Workflows du canal)."}}</li>
+<li><strong>Pushover</strong>{{t " : "}}<code>https://api.pushover.net/1/messages.json</code>{{t " ; en-tête secret = "}}<code>{{t "jeton_application:clé_utilisateur"}}</code>.</li></ul></details>
 <small class="aide">{{t "Peut servir de canal principal, de secours, ou seulement pour Home Assistant. Nouvelle adresse : ressaisir l'en-tête secret (il ne part jamais vers une autre adresse)."}}</small>
 </div></details>
 {{if and $.Admin $actif (ne "webhook" "heartbeat")}}<button name="action" value="tester:webhook" class="secondaire petit" formnovalidate>{{t "Tester"}}</button>{{end}}
 </section>
-{{$e := index $.D.EtatPar "olvid"}}{{$actif := $c.Olvid.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-olvid">
+{{$e := index $.D.EtatPar "olvid"}}{{$actif := $c.Olvid.Actif}}{{/* Module Olvid masqué et canal inactif : caché à l'écran mais gardé dans le formulaire (les valeurs enregistrées ne sont pas effacées), SPEC § 167. */}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-olvid"{{if and (not $actif) (not ($.Module "olvid"))}} hidden{{end}}>
 <div class="canal-tete"><span class="puce vert"><svg class="icone"><use href="#i-cle"></use></svg></span><h3>Olvid</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "olvid" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{tf "Discussion n° %d" $c.Olvid.Discussion}}{{else}}{{t "Messagerie chiffrée ; daemon à installer (assistant)."}}{{end}}</p></div>
 <details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">

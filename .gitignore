@@ -21,3 +21,12 @@ cle-mirador*.json
 # Fichiers de l'infrastructure de l'utilisateur (règles, tableaux Grafana,
 # notes) : gardés en local, jamais publiés.
 /reference/
+
+# Binaires compilés à la racine (go build ./cmd/…)
+/mirador-agent
+/mirador-collector
+/mirador-server
+/mirador-release
+/mirador-maj-serveur
+/*.exe
+/*.msi

@@ -80,7 +80,9 @@ func (f *Flotte) jetonInstallation(ctx context.Context, r *http.Request, mainten
 	}
 	e := ingestion.Empreinte(jeton)
 	var n int
-	err := f.opt.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM jetons_enrolement WHERE empreinte = ? AND expire_le > ? AND token_remis_le = 0`,
+	// Jeton de déploiement (SPEC § 170) : valable tant qu'il reste des places.
+	err := f.opt.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM jetons_enrolement j WHERE empreinte = ? AND expire_le > ? AND token_remis_le = 0
+		AND (utilisations_max = 0 OR (SELECT COUNT(*) FROM jetons_enrolement c WHERE c.parent_id = j.id) < utilisations_max)`,
 		e[:], maintenant.Unix()).Scan(&n)
 	return err == nil && n == 1
 }
@@ -113,6 +115,11 @@ func (f *Flotte) scriptInstallation(w http.ResponseWriter, r *http.Request) {
 	f.servirScript(w, r, installagent.Script, "mirador-agent-install.sh")
 }
 
+// scriptInstallationWindows : script PowerShell de l'agent Windows (SPEC § 168).
+func (f *Flotte) scriptInstallationWindows(w http.ResponseWriter, r *http.Request) {
+	f.servirScript(w, r, installagent.ScriptWindows, "mirador-agent-install.ps1")
+}
+
 // scriptInstallationCollecteur : même chose pour mirador-collector (SPEC § 23.13).
 func (f *Flotte) scriptInstallationCollecteur(w http.ResponseWriter, r *http.Request) {
 	f.servirScript(w, r, installcollecteur.Script, "mirador-collector-install.sh")
@@ -125,7 +132,11 @@ func (f *Flotte) servirScript(w http.ResponseWriter, r *http.Request, script []b
 		return
 	}
 	h := sha256.Sum256(script)
-	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+	if strings.HasSuffix(nom, ".ps1") {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	} else {
+		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+nom+`"`)
 	w.Header().Set(EnteteSHA256, hex.EncodeToString(h[:]))
 	w.Header().Set("Cache-Control", "no-store")
@@ -167,13 +178,16 @@ func empreinteDe(chemin string, info os.FileInfo) (string, error) {
 	return s, nil
 }
 
-// archConnue : « amd64 » ou « arm64 » (constantes), sinon vide.
+// archConnue : « amd64 », « arm64 » ou « arm » (ARMv7 32 bits, Linux
+// seulement ; SPEC § 169), recopiée depuis une constante, sinon vide.
 func archConnue(a string) string {
 	switch a {
 	case "amd64":
 		return "amd64"
 	case "arm64":
 		return "arm64"
+	case "arm":
+		return "arm"
 	}
 	return ""
 }
@@ -219,6 +233,39 @@ func (f *Flotte) binaireInstallation(ctx context.Context, produit, arch string) 
 	return chemin, "embarquée", sha, nil, nil
 }
 
+// binaireWindows : agent Windows embarqué dans l'image du serveur (SPEC
+// § 168). Pas de version publiée ni de manifeste signé pour Windows (pas de
+// mise à jour automatique) : « X-Mirador-Signe: non ».
+// msi : le paquet MSI (SPEC § 170) au lieu de l'exécutable.
+func (f *Flotte) binaireWindows(arch string, msi bool) (chemin, version, sha string, err error) {
+	dossier := f.opt.DossierAgent
+	if dossier == "" {
+		dossier = DossierAgentEmbarque
+	}
+	chemin = filepath.Join(dossier, protocole.ProduitAgent+"-windows-"+arch+".exe")
+	if msi {
+		chemin = CheminMSI(dossier)
+	}
+	info, err := os.Stat(chemin) // #nosec G703 -- dossier fixe + architecture constante (archConnue)
+	if err != nil {
+		return "", "", "", errors.New("aucun binaire Windows dans cette image du serveur")
+	}
+	sha, err = empreinteDe(chemin, info)
+	if err != nil {
+		return "", "", "", err
+	}
+	return chemin, "embarquée", sha, nil
+}
+
+// CheminMSI : paquet MSI de l'agent Windows amd64 dans le dossier des
+// binaires embarqués (vide : celui de l'image).
+func CheminMSI(dossier string) string {
+	if dossier == "" {
+		dossier = DossierAgentEmbarque
+	}
+	return filepath.Join(dossier, protocole.ProduitAgent+"-windows-amd64.msi")
+}
+
 // manifesteParEmpreinte : manifeste publié (le plus récent) dont l'empreinte
 // est celle du binaire, sinon nil.
 func (f *Flotte) manifesteParEmpreinte(ctx context.Context, produit, arch, sha string) *protocole.Manifeste {
@@ -254,10 +301,33 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 	arch := archConnue(r.URL.Query().Get(protocole.ParametreArchitecture))
 	produit := produitConnu(r.URL.Query().Get(protocole.ParametreProduit))
 	if arch == "" || produit == "" {
-		erreur(w, http.StatusBadRequest, "architecture (amd64 ou arm64) ou produit inconnu")
+		erreur(w, http.StatusBadRequest, "architecture (amd64, arm64 ou arm) ou produit inconnu")
 		return
 	}
-	chemin, version, sha, manifeste, err := f.binaireInstallation(r.Context(), produit, arch)
+	var (
+		chemin, version, sha string
+		manifeste            *protocole.Manifeste
+		err                  error
+	)
+	switch r.URL.Query().Get(protocole.ParametreSysteme) {
+	case "", "linux":
+		chemin, version, sha, manifeste, err = f.binaireInstallation(r.Context(), produit, arch)
+	case "windows":
+		if produit != protocole.ProduitAgent || arch == "arm" {
+			erreur(w, http.StatusBadRequest, "Windows : mirador-agent seulement, amd64 ou arm64")
+			return
+		}
+		// Paquet MSI (SPEC § 170) : amd64 seulement (wixl ne fait pas arm64).
+		msi := r.URL.Query().Get(protocole.ParametreFormat) == "msi"
+		if msi && arch != "amd64" {
+			erreur(w, http.StatusBadRequest, "MSI : amd64 seulement (arm64 : mirador-agent-install.ps1)")
+			return
+		}
+		chemin, version, sha, err = f.binaireWindows(arch, msi)
+	default:
+		erreur(w, http.StatusBadRequest, "système inconnu (linux ou windows)")
+		return
+	}
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			f.opt.Journal.Warn("installation : binaire indisponible", "arch", arch, "erreur", err)

@@ -35,6 +35,11 @@
 {{if $d.GeoIP}}<button name="action" value="geoip" class="secondaire petit">{{t "Télécharger maintenant"}}</button>{{end}}</form>{{end}}
 <p class="aide"><small class="aide">{{t "Source : download.db-ip.com (adresse figée dans le code) · IP Geolocation by"}} <a href="https://db-ip.com" rel="noopener noreferrer">{{t "DB-IP"}}</a> {{t "(CC BY 4.0). Décocher efface la base du disque tout de suite."}}</small></p></section>
 
+<section class="carte" id="modules"><h2>{{t "Modules affichés"}}</h2><p class="sous">{{t "Décoché : retiré des menus et des formulaires d'ajout. Rien n'est supprimé ; un module déjà en service reste affiché."}}</p>
+<form method="post" action="/settings/interface/modules" class="pile">{{template "csrf" .CSRF}}
+{{range $d.Modules}}<label class="case"><input type="checkbox" name="module_{{.Cle}}" value="1"{{if .Coche}} checked{{end}}{{if not $.Admin}} disabled{{end}}> <span><strong>{{t .Titre}}</strong> <small class="doux">· {{t .Aide}}</small></span></label>{{end}}
+{{if .Admin}}<div class="ligne"><button class="secondaire petit">{{t "Enregistrer"}}</button> <a href="/setup">{{t "Revoir l'assistant de premier démarrage"}}</a></div>{{end}}</form></section>
+
 <section class="carte" id="explorer"><div class="entete-carte"><h2>{{t "Explorer"}}</h2>{{if $d.Explorer}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p class="sous">{{t "Page pour tracer une requête PromQL libre, sans créer de tableau. Administrateurs seulement ; mêmes limites que les tableaux. Activée, elle apparaît dans le menu (Supervision)."}}</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="explorer">

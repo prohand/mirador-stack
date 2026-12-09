@@ -17,13 +17,13 @@ commande.
 
 | Point | Où le vérifier | Fait ? |
 |---|---|---|
-| Étape 6 validée (collecteur du LAN en place, Alloy et unpoller arrêtés sur le LAN) | `docs/bascule-collecteur.md` | |
+| Étape 6 validée (collecteur du LAN en place, Alloy et unpoller arrêtés sur le LAN) | `docs/migration/bascule-collecteur.md` | |
 | Chaque machine de l'ancienne stack a son agent mirador, approuvé, **avec son site** | Machines (et commande 1 ci-dessous) | |
 | Règles importées sans source dans mirador désactivées (`ProxmoxMuet` : mirador ne reçoit pas le metric server de Proxmox ; la panne du nœud est couverte par `AgentMuet`) | Règles | |
 | Mode **actif** (fait le 13/11) ; canal principal et secours testés | Réglages › Notifications › Tester | |
 | Heartbeat HetrixTools réglé dans mirador (il remplace le `Watchdog` d'Alertmanager) | Réglages › Notifications › Heartbeat « OK » | |
 | Sauvegarde mirador réussie ce jour, clé des secrets copiée hors du VPS | Réglages › Sauvegardes | |
-| Mesure du serveur sur 24 h faite | `docs/installation-serveur.md` § 5 | |
+| Mesure du serveur sur 24 h faite | `docs/migration/installation-en-parallele.md` § 5 | |
 
 **Commande 1** — machines vues par l'ancienne stack (sur le VPS, lecture
 seule, image `curl` officielle lancée une fois sur le réseau `obs`) :

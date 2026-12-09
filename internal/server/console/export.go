@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -79,16 +80,19 @@ type Configuration struct {
 	// AncienVmalert : partie « vmalert » des exports d'avant le 08/12
 	// (comparaison avec vmalert supprimée, SPEC § 161) : acceptée à
 	// l'import, puis ignorée. Jamais écrite.
-	AncienVmalert json.RawMessage           `json:"vmalert,omitempty"`
-	Securite      Securite                  `json:"securite"`
-	Conservation  Conservation              `json:"conservation"`
-	Interface     ReglagesInterface         `json:"interface"`
-	Sauvegarde    sauvegarde.Reglages       `json:"sauvegarde"`
-	FenetreMaj    flotte.Fenetre            `json:"fenetre_maj"`
-	CibleAgents   string                    `json:"cible_agents,omitempty"`
-	ConfigAgents  map[string]map[string]any `json:"config_agents"` // portée → document (machine:NOM)
-	Machines      []machineExport           `json:"machines"`
-	Sourdine      sourdineExport            `json:"sourdine"`
+	AncienVmalert json.RawMessage   `json:"vmalert,omitempty"`
+	Securite      Securite          `json:"securite"`
+	Conservation  Conservation      `json:"conservation"`
+	Interface     ReglagesInterface `json:"interface"`
+	// Modules : modules masqués (SPEC § 167), importés avec « interface ».
+	// Absent des exports plus anciens : rien n'est changé.
+	Modules      *ReglagesModules          `json:"modules,omitempty"`
+	Sauvegarde   sauvegarde.Reglages       `json:"sauvegarde"`
+	FenetreMaj   flotte.Fenetre            `json:"fenetre_maj"`
+	CibleAgents  string                    `json:"cible_agents,omitempty"`
+	ConfigAgents map[string]map[string]any `json:"config_agents"` // portée → document (machine:NOM)
+	Machines     []machineExport           `json:"machines"`
+	Sourdine     sourdineExport            `json:"sourdine"`
 }
 
 func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Time) (Configuration, error) {
@@ -99,6 +103,8 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 	cf.Securite, e[3] = LireSecurite(ctx, c.db)
 	cf.Conservation, e[4] = LireConservation(ctx, c.db)
 	cf.Interface = lireInterface(ctx, c.db)
+	mod := lireModules(ctx, c.db)
+	cf.Modules = &mod
 	cf.Sauvegarde, e[5] = sauvegarde.LireReglages(ctx, c.db)
 	cf.FenetreMaj, e[6] = flotte.LireFenetre(ctx, c.db)
 	cf.CibleAgents, e[7] = flotte.CibleGlobale(ctx, c.db)
@@ -379,6 +385,11 @@ func (c *Console) postImporterConfiguration(q *req) {
 			err := cf.Interface.valider()
 			if err == nil {
 				err = c.enregistrerInterface(ctx, actuel, cf.Interface, qui, q.ip.String(), q.t)
+			}
+			if err == nil && cf.Modules != nil {
+				m := *cf.Modules
+				m.Caches = slices.DeleteFunc(slices.Clone(m.Caches), func(x string) bool { return !cleModuleConnue(x) })
+				err = c.ecrireModules(ctx, m, qui, q.ip.String(), q.t)
 			}
 			note(tr("interface"), err)
 		}
