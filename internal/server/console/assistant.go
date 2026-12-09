@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/flotte"
@@ -205,7 +206,7 @@ func (c *Console) pageAssistant(q *req) {
 	if ri, err := ipam.Lire(ctx, c.db); err == nil {
 		d.Ipam = ri.Actif
 	}
-	d.Fuseaux = slices.Clone(fuseauxProposes)
+	d.Fuseaux = slices.Clone(heure.Fuseaux)
 	if !slices.Contains(d.Fuseaux, d.Fuseau) {
 		d.Fuseaux = append([]string{d.Fuseau}, d.Fuseaux...)
 	}

@@ -543,6 +543,8 @@
   "ACME : commande : %w": "ACME: order: %w",
   "ACME : certificat : %w": "ACME: certificate: %w",
   "clé du compte ACME illisible": "ACME account key unreadable",
+  "choisir le fournisseur DNS": "choose the DNS provider",
+  "— choisir —": "— choose —",
   "fournisseur DNS inconnu": "unknown DNS provider",
   "zone DNS invalide (ex. exemple.org)": "invalid DNS zone (e.g. example.org)",
   "annuaire ACME : adresse https:// attendue": "ACME directory: https:// address expected",

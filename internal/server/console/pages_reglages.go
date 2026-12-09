@@ -1066,15 +1066,6 @@ type donneesInterface struct {
 	Modules                []caseModule // modules affichés (SPEC § 167)
 }
 
-// fuseauxProposes : fuseaux courants (liste du sélecteur ; le fuseau réglé
-// est ajouté s'il n'y est pas).
-var fuseauxProposes = []string{"UTC", "Europe/Paris", "Europe/Brussels", "Europe/Zurich", "Europe/Luxembourg", "Europe/Monaco",
-	"Europe/London", "Europe/Lisbon", "Europe/Madrid", "Europe/Berlin", "Europe/Rome", "Europe/Amsterdam", "Europe/Athens",
-	"Europe/Helsinki", "Europe/Moscow", "Africa/Casablanca", "Africa/Algiers", "Africa/Tunis", "Africa/Dakar", "Africa/Abidjan",
-	"Indian/Reunion", "Indian/Mayotte", "America/Martinique", "America/Guadeloupe", "America/Cayenne", "America/Montreal",
-	"America/Toronto", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Pacific/Tahiti",
-	"Pacific/Noumea", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"}
-
 // pageStatutReglage : Réglages › Page de statut (onglet à part, demande du 21/11).
 func (c *Console) pageStatutReglage(q *req) {
 	c.rendre(q, "statut-reglages", "Page de statut", "reglages", c.donneesStatutReglage(q))
@@ -1109,7 +1100,7 @@ func (c *Console) pageInterface(q *req) {
 			}
 		}
 	}
-	d.Fuseaux = slices.Clone(fuseauxProposes)
+	d.Fuseaux = slices.Clone(heure.Fuseaux)
 	if !slices.Contains(d.Fuseaux, d.Fuseau) {
 		d.Fuseaux = append([]string{d.Fuseau}, d.Fuseaux...)
 	}
