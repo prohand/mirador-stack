@@ -2610,7 +2610,10 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
   argon2 allégé et gabarits partagés pendant les tests (console : 53 s →
   26 s en local, 253 s avec -race), cache Go par tâche, apt sans man-db
   ni needrestart, mesures courtes sur les branches, release sans attendre
-  la 2ᵉ CI après une fusion. Durées réelles à relever sur la CI.
+  la 2ᵉ CI après une fusion. Mesuré sur la branche (run 48424916822) :
+  **7 min 08 au lieu de ~11 min** ; Windows 7 min (dont MSI 4 min 40),
+  FreeBSD 14.5 5 min 45, tests console 5 min, reste 4 min 55, contrôles
+  4 min 25 (cache pas encore rempli), apt 9 à 13 s au lieu de 3 min 20.
 - prévision « disque plein » : pas de prévision avant 3 jours
   d'historique (SPEC § 179) ; retour du 09/12, music:/opt/music « plein
   dans 2 j » avec 59 Go libres, juste après une grosse copie.
