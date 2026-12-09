@@ -275,7 +275,12 @@ jobs:
             $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
             "$quoi : service $($s.State), compte $($s.StartName)"
             if ($s.State -ne 'Running' -or $s.StartName -ne 'NT SERVICE\mirador-agent') { throw "$quoi : service pas en marche" }
-            if (Select-String -Path $journal -SimpleMatch $jeton -Quiet) { throw "$quoi : le jeton est dans le journal de msiexec" }
+            $fuites = Select-String -Path $journal -SimpleMatch $jeton
+            if ($fuites) {
+              # Jeton d'essai (factice) : on montre les lignes, jeton masqué, pour trouver la fuite.
+              $fuites | Select-Object -First 8 | ForEach-Object { "$($_.LineNumber): $($_.Line.Replace($jeton, '<JETON>'))" }
+              throw "$quoi : le jeton est dans le journal de msiexec"
+            }
           }
           $conf = Join-Path $env:ProgramData 'mirador-agent\agent.conf'
           # 1. Installation avec propriétés (Intune, msiexec).
