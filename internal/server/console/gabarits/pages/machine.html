@@ -365,6 +365,7 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 <tr><th>{{t "Token"}}</th><td>{{template "etat-token" .}}</td></tr>
 <tr><th>{{t "Adresses autorisées"}}</th><td><code>{{if $m.IPsAutorisees}}{{$m.IPsAutorisees}}{{else}}{{t "Toutes"}}{{end}}</code></td></tr>
 <tr><th>{{t "Dernière adresse vue"}}</th><td><code>{{$m.DerniereIP}}</code>{{with familleIP $m.DerniereIP}} ({{.}}){{end}}</td></tr>
+{{if $m.AdresseVue}}<tr><th>{{t "Adresse utilisée"}}</th><td><code>{{$m.AdresseVue}}</code>{{if $m.AutreAdresse}} <span class="pastille attention">{{t "autre adresse"}}</span> <small>{{tf "l'adresse d'ingestion réglée est %s : ancienne adresse encore dans l'agent.conf ?" .D.HoteIngestion}} {{template "plus" "agents.md#changer-adresse"}}</small>{{end}}</td></tr>{{end}}
 <tr><th>{{t "Token lié à la machine"}}</th><td>{{if $m.EmpreinteLiee}}{{t "Oui"}}{{else}}{{t "Non"}}{{end}}</td></tr>
 <tr><th>{{t "Enrôlée le"}}</th><td>{{dateS $m.CreeLe}}</td></tr>
 </table></details>

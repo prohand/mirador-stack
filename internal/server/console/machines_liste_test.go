@@ -310,3 +310,43 @@ func TestProblemeAvecPointOrange(t *testing.T) {
 		t.Error("disque bientôt plein absent du filtre « Problèmes »")
 	}
 }
+
+// Adresse utilisée (SPEC § 172) : colonne, pastille « autre adresse » et
+// bandeau quand une machine appelle une autre adresse que celle réglée.
+func TestAdresseUtilisee(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	maintenant := b.h.maintenant().Unix()
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le, adresse_vue) VALUES
+		('srv-neuf', 'approuvee', 'agent', 1, ?, 'ingest.exemple.fr'),
+		('srv-vieux', 'approuvee', 'agent', 1, ?, 'ancien.exemple.fr'),
+		('srv-inconnu', 'approuvee', 'agent', 1, ?, '')`, maintenant, maintenant, maintenant); err != nil {
+		t.Fatal(err)
+	}
+	// Adresse d'ingestion pas encore réglée : la colonne, sans bandeau.
+	_, corps, _ := b.get(c, "/machines")
+	if !strings.Contains(corps, "<code>ancien.exemple.fr</code>") || strings.Contains(corps, `id="autre-adresse"`) {
+		t.Fatal("sans adresse réglée : colonne seule attendue")
+	}
+	if err := ecrireReglage(context.Background(), b.c.db, "interface",
+		`{"fuseau":"Europe/Paris","theme":"auto","menu":"gauche","ingestion":"https://Ingest.exemple.fr:443"}`, "test", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	_, corps, _ = b.get(c, "/machines")
+	if !strings.Contains(corps, "Une machine appelle une autre adresse que ingest.exemple.fr") ||
+		!strings.Contains(corps, `<b>srv-vieux</b></a> → <code>ancien.exemple.fr</code>`) || strings.Count(corps, ">autre adresse<") != 1 {
+		t.Errorf("bandeau ou pastille « autre adresse » absents ou en trop")
+	}
+	// Pas compté comme problème (un nom interne peut être voulu).
+	if strings.Contains(corps, "Problèmes (1)") {
+		t.Error("autre adresse comptée en problème")
+	}
+	_, corps, _ = b.get(c, "/machines/srv-vieux")
+	if !strings.Contains(corps, "l'adresse d'ingestion réglée est ingest.exemple.fr") {
+		t.Error("page de la machine : indice absent")
+	}
+	_, corps, _ = b.get(c, "/machines/srv-neuf")
+	if strings.Contains(corps, ">autre adresse<") {
+		t.Error("page de la machine : indice à tort")
+	}
+}

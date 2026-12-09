@@ -10,6 +10,9 @@
 <a class="case-etat{{if .Securite}} attention{{end}}" href="/machines?filtre=paquets"><small>{{t "Machines à mettre à jour"}}</small><b>{{.MachinesPaquets}}</b><span class="s">{{if .Paquets}}{{.DetailPaquetsL langue}}{{else}}{{t "tout est à jour"}}{{end}}</span></a>
 </div>{{end}}{{end}}
 
+{{with .D.AutresAdresses}}<div class="bandeau-accueil attention" id="autre-adresse"><span class="puce orange" aria-hidden="true"><svg class="icone"><use href="#i-attention"></use></svg></span><div class="d"><h2>{{if eq (len .) 1}}{{tf "Une machine appelle une autre adresse que %s" $.D.HoteIngestion}}{{else}}{{tf "%d machines appellent une autre adresse que %s" (len .) $.D.HoteIngestion}}{{end}}</h2>
+<p>{{range $i, $m := .}}{{if lt $i 10}}{{if $i}} · {{end}}<a href="{{lienMachine $m.Nom}}"><b>{{$m.Nom}}</b></a> → <code>{{$m.AdresseVue}}</code>{{end}}{{end}}{{if gt (len .) 10}} · {{tf "et %d autres" (sub (len .) 10)}}{{end}}</p>
+<p><small>{{t "Ancienne adresse encore dans leur agent.conf ? À changer sur chaque machine, ou à ignorer si ce nom est voulu (adresse interne au réseau local)."}} {{template "plus" "agents.md#changer-adresse"}}</small></p></div>{{if $.Admin}}<a class="bouton secondaire" href="/settings/interface#adresse">{{t "Adresse réglée"}}</a>{{end}}</div>{{end}}
 {{if .D.EnAttente}}<details class="bandeau-attente" id="attente"{{if .D.ToutesAttente}} open{{end}}>
 <summary><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-machines"></use></svg></span><span class="t">{{with index .D.EnAttente 0}}<b>{{if eq $.D.TotalAttente 1}}{{tf "%s demande à entrer" .Nom}}{{else}}{{tf "%d machines demandent à entrer" $.D.TotalAttente}}{{end}}</b>
 <small>{{if eq $.D.TotalAttente 1}}{{.IPEnrolement}} · {{depuisS .CreeLe}}{{if .AdresseInconnue}} · {{t "adresse inconnue (indice, rien de bloqué)"}}{{end}}{{if .NomBanal}} · {{t "nom à changer ?"}}{{end}}{{else}}{{tf "la plus ancienne : %s, %s" .Nom (depuisS .CreeLe)}}{{end}}</small>{{end}}</span><span class="bouton">{{t "Examiner"}}{{if $.Admin}} {{t "et approuver"}}{{end}}</span></summary>
@@ -61,7 +64,7 @@
 <span class="doux">· {{.Total}} {{accord .Total "machine(s)"}}</span>
 {{if .Problemes}}<span class="pastille erreur">{{.Problemes}} {{accord .Problemes "problème(s)"}}</span>{{else}}<span class="pastille ok">{{t "Tout va bien"}}</span>{{end}}</summary>{{end}}
 {{if .Replie}}<p class="aide bloc-replie-texte"><a href="{{.LienTout}}">{{tf "Voir les %d machines" .Total}}</a></p>{{else}}
-<div class="defile"><table data-cartes><thead><tr>{{if $.Admin}}<th class="col-choix"><input type="checkbox" data-masse-tout aria-label="{{t "Tout cocher dans ce bloc"}}"></th>{{end}}<th>{{t "Nom"}}</th>{{if ne $f.Vue "site"}}<th>{{t "Site"}}</th>{{end}}<th>{{t "Type"}}</th>{{if ne $f.Vue "groupe"}}<th>{{t "Groupe"}}</th>{{end}}<th>{{t "Version"}}</th><th>{{t "Dernière donnée"}}</th><th></th></tr></thead><tbody>
+<div class="defile"><table data-cartes><thead><tr>{{if $.Admin}}<th class="col-choix"><input type="checkbox" data-masse-tout aria-label="{{t "Tout cocher dans ce bloc"}}"></th>{{end}}<th>{{t "Nom"}}</th>{{if ne $f.Vue "site"}}<th>{{t "Site"}}</th>{{end}}<th>{{t "Type"}}</th>{{if ne $f.Vue "groupe"}}<th>{{t "Groupe"}}</th>{{end}}<th>{{t "Version"}}</th><th title="{{t "Adresse du serveur appelée par la machine (MIRADOR_SERVEUR de son agent.conf)"}}">{{t "Adresse utilisée"}}</th><th>{{t "Dernière donnée"}}</th><th></th></tr></thead><tbody>
 {{range .Machines}}<tr{{if .Sous}} class="sous-ligne"{{end}}>
 {{if $.Admin}}<td class="col-choix"><input type="checkbox" name="m" value="{{.Nom}}" form="masse" data-masse aria-label="{{t "Choisir"}} {{.Nom}}"></td>{{end}}
 <td>{{if .Sous}}<span class="doux" aria-hidden="true">↳ </span>{{end}}<a href="{{lienMachine .Nom}}">{{.Nom}}</a>{{if .Collecteur}} <span class="pastille info">{{t "Collecteur"}}</span>{{end}}{{if .ReleveePar}} <small class="doux">{{t "relevé par"}} {{.ReleveePar}}</small>{{end}}</td>
@@ -69,6 +72,7 @@
 <td>{{if .Env}}{{.Env}}{{else}}<span class="doux">—</span>{{end}}</td>
 {{if ne $f.Vue "groupe"}}<td>{{if .Groupe}}{{.Groupe}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td>{{if .Version}}{{.Version}}{{else}}<span class="doux">—</span>{{end}}{{if .MajEchec}} <a class="pastille erreur" href="/machines/{{.Nom}}#maj" title="{{t .MajEchec}} — {{t "cliquer pour réessayer"}}">{{t "Mise à jour en échec"}}</a>{{end}}</td>
+<td>{{if .AdresseVue}}<code>{{.AdresseVue}}</code>{{if .AutreAdresse}} <a class="pastille attention" href="#autre-adresse" title="{{t "Différente de l'adresse d'ingestion réglée"}}">{{t "autre adresse"}}</a>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td>{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{else}}{{depuisS .VuLe}}{{end}}</td>
 <td>{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance" title="{{t "Éléments trouvés par l'agent, à valider"}}">{{tf "%d à valider" .AValider}}</a>{{end}}</td>
 </tr>{{end}}</tbody></table></div>
