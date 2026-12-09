@@ -191,6 +191,9 @@ func DefinirReglages(ctx context.Context, db *sql.DB, cle []byte, s Saisie, qui 
 	if err != nil {
 		return err
 	}
+	if s.Fournisseur == "" {
+		return errors.New("choisir le fournisseur DNS")
+	}
 	info := InfoDe(s.Fournisseur)
 	if info == nil {
 		return errors.New("fournisseur DNS inconnu")
