@@ -106,15 +106,15 @@ service with one PowerShell command, see [docs/en/windows.md](docs/en/windows.md
 | Quick start | [docs/en/quickstart.md](docs/en/quickstart.md) |
 | Reverse proxy | [docs/en/reverse-proxy.md](docs/en/reverse-proxy.md) |
 | Official or self-built | [docs/en/distribution.md](docs/en/distribution.md) |
-| Agent installation (FR) | [docs/installation-agent.md](docs/installation-agent.md) |
+| Agent installation (Linux, Windows, MSI, mass deployment) | [docs/en/agents.md](docs/en/agents.md) |
 | Windows agent | [docs/en/windows.md](docs/en/windows.md) |
-| Web interface (FR) | [docs/interface-web.md](docs/interface-web.md) |
-| Administration (FR) | [docs/administration-serveur.md](docs/administration-serveur.md) |
-| Backup and restore (FR) | [docs/sauvegarde-restauration.md](docs/sauvegarde-restauration.md) |
+| Web interface | [docs/en/web-interface.md](docs/en/web-interface.md) |
+| Administration | [docs/en/server-administration.md](docs/en/server-administration.md) |
+| Backup and restore | [docs/en/backup-restore.md](docs/en/backup-restore.md) |
 | Migrating from another stack (FR) | [docs/migration/](docs/migration/README.md) |
-| Translating | [docs/traduction.md](docs/traduction.md) |
+| Help pages of the interface | [docs/en/help.md](docs/en/help.md) |
+| Translating | [docs/en/translation.md](docs/en/translation.md) |
 
-Detailed guides are in French for now; the interface itself is in English.
 
 ## Security
 

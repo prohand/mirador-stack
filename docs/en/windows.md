@@ -61,6 +61,13 @@ TLS 1.3, so the download fails. Solutions:
 The agent itself (written in Go) always speaks TLS 1.3: only the download
 by PowerShell is affected.
 
+## Many computers: MSI package
+
+For a GPO, Intune or `msiexec /qn`: MSI package and **deployment token**
+(one token for N machines), see
+[agents.md](agents.md#windows-msi-package). The MSI does the same work as
+the script (service, rights, configuration); amd64 only.
+
 ## What is collected
 
 Same metric names as on Linux, so dashboards and rules work for both:

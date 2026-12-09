@@ -64,6 +64,13 @@ pas faire de TLS 1.3 : le téléchargement échoue. Solutions :
 L'agent lui-même (écrit en Go) parle toujours TLS 1.3 : seul le
 téléchargement par PowerShell est concerné.
 
+## Beaucoup de postes : paquet MSI
+
+Pour une GPO, Intune ou `msiexec /qn` : paquet MSI et **jeton de
+déploiement** (un jeton pour N machines), voir
+[agents.md](agents.md#windows--paquet-msi). Le MSI fait le même travail
+que le script (service, droits, configuration) ; amd64 seulement.
+
 ## Ce qui est relevé
 
 Mêmes noms de métriques que sous Linux : tableaux de bord et règles servent

@@ -114,9 +114,8 @@ comme service en une commande PowerShell, voir [docs/windows.md](docs/windows.md
 | Démarrage rapide | [docs/demarrage-rapide.md](docs/demarrage-rapide.md) |
 | Proxy inverse | [docs/proxy-inverse.md](docs/proxy-inverse.md) |
 | Version officielle ou la vôtre | [docs/distribution.md](docs/distribution.md) |
-| Installer un agent | [docs/installation-agent.md](docs/installation-agent.md) |
+| Installer les agents (Linux, Windows, MSI, en masse) | [docs/agents.md](docs/agents.md) |
 | Agent Windows | [docs/windows.md](docs/windows.md) |
-| Déployer beaucoup d'agents | [docs/deploiement-agents.md](docs/deploiement-agents.md) |
 | Interface web | [docs/interface-web.md](docs/interface-web.md) |
 | Administration | [docs/administration-serveur.md](docs/administration-serveur.md) |
 | Sauvegarde et restauration | [docs/sauvegarde-restauration.md](docs/sauvegarde-restauration.md) |
