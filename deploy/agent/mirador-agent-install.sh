@@ -47,6 +47,9 @@
 #   --jeton VALEUR       jeton d'enrôlement (*Machines › Ajouter*, ou
 #                        « mirador-server jeton »)
 #   --direct             mode direct (sans mirador-server, voir plus haut)
+#   --ca FICHIER         autorité de certification interne (PEM) du serveur, en plus
+#                        de celles du système (PKI d'entreprise) ; copiée dans
+#                        /etc/mirador-agent/ca.pem (MIRADOR_CA), gardée d'un passage à l'autre
 #   --mirador            mode mirador-server (défaut ; utile pour quitter le mode
 #                        direct d'une installation existante)
 #   --docker MODE        auto | oui | non   (défaut auto : oui si Docker est présent)
@@ -124,7 +127,7 @@ PROXY_RESEAU=mirador-docker
 PROXY_PONT=br-mirador
 PROXY_PLAGE=172.31.254.0/29
 
-BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""
+BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""; CA=""
 DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
 LOGS=oui; METRIQUES=oui; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO=non
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non; FILTRE_RELAIS=oui
@@ -154,6 +157,7 @@ while [ $# -gt 0 ]; do
     --token)           TOKEN="${2:-}"; shift 2 ;;
     --mirador)         MIRADOR=oui; shift ;;
     --direct)          MIRADOR=non; shift ;;
+    --ca)              CA="${2:-}"; shift 2 ;;
     --jeton)           JETON="${2:-}"; shift 2 ;;
     --docker)          DOCKER_MODE="${2:-}"; shift 2 ;;
     --docker-proxy)    DOCKER_PROXY="${2:-}"; shift 2 ;;
@@ -233,7 +237,7 @@ if [ "$MODE" = desinstaller ]; then
   fi
   rm -f "$TMPFILES"
   rm -rf /run/mirador-agent
-  rm -f "$ETC/agent.conf" "$ETC/token" "$ETC/cles-publiques.txt" "$PROXY_CONFIG"
+  rm -f "$ETC/agent.conf" "$ETC/token" "$ETC/cles-publiques.txt" "$ETC/ca.pem" "$PROXY_CONFIG"
   rmdir "$ETC" 2>/dev/null || true
   rm -f "$ROOT_DIR/mirador-agent"
   rmdir "$ROOT_DIR" 2>/dev/null || true
@@ -273,6 +277,12 @@ if [ -r "$ETC/agent.conf" ]; then
   [ -n "$MAJ_RACINE" ] || MAJ_RACINE=$(sed -n 's/^MIRADOR_MAJ_RACINE=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
   [ -n "$SITE" ] || SITE=$(sed -n 's/^MIRADOR_SITE=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
   [ -n "$ENV_" ] || ENV_=$(sed -n 's/^MIRADOR_ENV=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
+  [ -n "$CA" ] || CA=$(sed -n 's/^MIRADOR_CA=//p' "$ETC/agent.conf" | head -1)
+fi
+# Autorité interne (--ca, SPEC § 169) : un fichier PEM lisible. Elle sert
+# aussi aux téléchargements de ce script (curl --cacert, wget --ca-certificate).
+if [ -n "$CA" ]; then
+  [ -r "$CA" ] && grep -q -- "-----BEGIN CERTIFICATE-----" "$CA" || die "--ca : « $CA » n'est pas un fichier PEM lisible"
 fi
 
 # Nom : --nom, sinon nom mémorisé, sinon hostname court (même règle qu'obs-agent-install.sh).
@@ -413,6 +423,7 @@ MIRADOR_ENV=$ENV_
 MIRADOR_URL_METRIQUES=$SERVEUR/api/v1/write
 MIRADOR_URL_LOGS=$([ "$LOGS" = oui ] && echo "$SERVEUR/insert/jsonline" || true)
 MIRADOR_FICHIER_TOKEN=$ETC/token
+$([ -n "$CA" ] && echo "MIRADOR_CA=$ETC/ca.pem" || true)
 
 # Collecteurs
 MIRADOR_DOCKER=$URL_DOCKER
@@ -438,6 +449,7 @@ MIRADOR_NOM=$NOM
 $([ -n "$SITE" ] && echo "MIRADOR_SITE=$SITE" || echo "# Site et env : choisis dans l'interface de mirador (fiche de la machine).")
 $([ -n "$ENV_" ] && echo "MIRADOR_ENV=$ENV_" || true)
 MIRADOR_SERVEUR=$SERVEUR
+$([ -n "$CA" ] && echo "MIRADOR_CA=$ETC/ca.pem" || true)
 MIRADOR_FICHIER_TOKEN=$VARLIB/token
 MIRADOR_FICHIER_JETON=$VARLIB/jeton
 MIRADOR_MAJ_AUTO=$MAJ_AUTO
@@ -810,10 +822,10 @@ nouveau_tele() { # dossier temporaire root 0700
 telecharger() { # URL FICHIER ENTETES
   if command -v curl >/dev/null 2>&1; then
     printf 'header = "Authorization: Bearer %s"\n' "$AUTH" > "$TELE/curl.conf"
-    curl -fsS --proto =https --tlsv1.2 --retry 3 -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
+    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
   elif command -v wget >/dev/null 2>&1; then
     printf 'header = Authorization: Bearer %s\n' "$AUTH" > "$TELE/wgetrc"
-    WGETRC="$TELE/wgetrc" wget -q --https-only -S -O "$2" "$1" 2>"$3"
+    WGETRC="$TELE/wgetrc" wget -q --https-only ${CA:+--ca-certificate="$CA"} -S -O "$2" "$1" 2>"$3"
   else
     die "curl ou wget est nécessaire pour télécharger l'agent (ou utiliser --binaire)"
   fi
@@ -1008,6 +1020,10 @@ if ! id "$UTILISATEUR" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir "$VARLIB" --shell /usr/sbin/nologin "$UTILISATEUR"
 fi
 install -d -o root -g "$UTILISATEUR" -m 0750 "$ETC"
+if [ -n "$CA" ] && [ "$CA" != "$ETC/ca.pem" ]; then
+  install -o root -g root -m 0644 "$CA" "$ETC/ca.pem" # public : l'agent le lit
+  CA=$ETC/ca.pem
+fi
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$VARLIB"
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$BIN_DIR"
 install -d -o root -g root -m 0755 "$ROOT_DIR"
@@ -1094,9 +1110,9 @@ fi
 empreinte_cle() { printf '%s' "$1" | base64 -d | sha256sum | cut -c1-16; }
 recuperer_cles() { # adresse publique, sans jeton ; 1 Kio au plus
   if command -v curl >/dev/null 2>&1; then
-    curl -fsS --proto =https --tlsv1.2 --retry 3 "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
+    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --https-only -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
+    wget -q --https-only ${CA:+--ca-certificate="$CA"} -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
   fi
 }
 if [ "$MIRADOR" = oui ]; then

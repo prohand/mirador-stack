@@ -41,6 +41,7 @@ import (
 
 	"mirador-stack/internal/agent"
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/distant"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/agent/metrics"
@@ -123,6 +124,14 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 	if err != nil {
 		fmt.Fprintf(erreurs, "configuration %s invalide :\n%v\n", *chemin, err)
 		return 1
+	}
+	// Autorité de certification interne (MIRADOR_CA, SPEC § 169), avant tout
+	// échange avec le serveur.
+	if locale.FichierCA != "" {
+		if _, err := envoi.ChargerAutorites(locale.FichierCA); err != nil {
+			fmt.Fprintf(erreurs, "MIRADOR_CA %s : %v\n", locale.FichierCA, err)
+			return 1
+		}
 	}
 	journal := slog.New(slog.NewTextHandler(erreurs, &slog.HandlerOptions{Level: niveau(locale.NiveauLog)}))
 	// Avec mirador-server : dernière configuration distante reçue (sur disque).
