@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"testing"
 	"time"
 	"unicode/utf8"
 
@@ -20,14 +21,27 @@ import (
 // pendant ~30 ms : au plus 2 calculs en même temps (SPEC § 18.2), soit
 // 38 Mio au pire, même sous une avalanche de tentatives.
 const (
-	argonTemps   = 2
-	argonMemoire = 19 * 1024 // Kio
-	argonFils    = 1
-	argonTaille  = 32
+	argonFils   = 1
+	argonTaille = 32
 
 	MotDePasseMin = 12
 	MotDePasseMax = 128
 )
+
+// argonTemps, argonMemoire : 2 passes, 19 Mio (OWASP). Pendant les tests
+// seulement (testing.Testing, faux dans les binaires livrés) : 1 passe,
+// 8 Mio, le plancher accepté par ComparerOccupe. Les tests créent des
+// centaines de comptes ; avec -race, le calcul complet prenait ~25 % du
+// temps de la CI (SPEC § 180). L'empreinte garde ses paramètres : rien ne
+// change à la vérification.
+var argonTemps, argonMemoire = parametresArgon()
+
+func parametresArgon() (temps, memoireKio uint32) {
+	if testing.Testing() {
+		return 1, 8 * 1024
+	}
+	return 2, 19 * 1024
+}
 
 // calculs limite les calculs Argon2id simultanés.
 var calculs = make(chan struct{}, 2)
