@@ -38,6 +38,8 @@ type donneesCompte struct {
 	PushCle        string
 	PushAppareils  []notif.AppareilPush
 	PushCanalActif bool
+	// Connexion unique (SPEC § 177) : bouton du fournisseur réglé (vide sinon).
+	OIDC string
 	// Passkey en cours de création (défi préparé après le code 2FA).
 	PKDefi, PKNom, PKUtilisateur, PKExclure, PKAlgorithmes string
 }
@@ -45,6 +47,9 @@ type donneesCompte struct {
 func (c *Console) pageCompte(q *req) {
 	ctx := q.r.Context()
 	d := donneesCompte{U: q.u}
+	if reg := c.lireOIDC(ctx); reg.pret() {
+		d.OIDC = reg.bouton()
+	}
 	if q.s.SecretPropose != "" {
 		d.QR, _ = auth.ImageQR(auth.URITOTP(q.u.Nom, q.s.SecretPropose))
 		d.Secret = grouper(q.s.SecretPropose)
@@ -334,6 +339,11 @@ func (c *Console) postUtilisateur(q *req) {
 				err = auth.DefinirPerimetre(ctx, c.db, nom, s, q.qui(), ip, q.t)
 			}
 			ok = "accès du compte changé"
+		case "delier_oidc":
+			// Connexion unique (SPEC § 177) : la prochaine connexion par le
+			// fournisseur liera de nouveau le compte (selon les réglages).
+			err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+			ok = "lien avec la connexion unique retiré"
 		case "desactiver", "activer":
 			if nom == q.u.Nom {
 				err = errors.New("on ne peut pas désactiver son propre compte")

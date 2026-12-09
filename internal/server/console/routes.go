@@ -11,6 +11,8 @@ func (c *Console) routes() {
 	m := c.mux
 	// Connexion (publiques).
 	m.HandleFunc("GET /login", c.pageConnexion)
+	m.HandleFunc("GET /login/oidc", c.debutOIDC)           // connexion unique (SPEC § 177)
+	m.HandleFunc("GET /login/oidc/callback", c.retourOIDC) // retour du fournisseur
 	m.HandleFunc("POST /login", c.postConnexion)
 	m.HandleFunc("GET /login/code", c.pageCode)
 	m.HandleFunc("POST /login/code", c.postCode)
@@ -28,6 +30,7 @@ func (c *Console) routes() {
 
 	// Compte et sécurité.
 	m.HandleFunc("GET /account", c.limite(c.pageCompte))
+	m.HandleFunc("GET /account/oidc", c.limite(c.lierOIDC)) // lier son compte à la connexion unique
 	m.HandleFunc("POST /account/password", c.limite(c.postMotDePasse))
 	m.HandleFunc("POST /account/2fa", c.limite(c.post2FANouvelle))
 	m.HandleFunc("POST /account/2fa-confirm", c.limite(c.post2FAConfirmer))

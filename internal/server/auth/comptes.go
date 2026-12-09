@@ -35,6 +35,7 @@ type Utilisateur struct {
 	Menu        string // menu réorganisé (JSON, SPEC § 79) ; '' = par défaut
 	Langue      string // « fr », « en » ; '' = langue du navigateur (SPEC § 159)
 	Perimetre   string // compte lecture limité : « site:a,b », « groupe:x » ; '' = tout (SPEC § 176)
+	SujetOIDC   string // identité de connexion unique liée (« émetteur|sujet », SPEC § 177) ; '' = aucune
 }
 
 // Erreurs.
@@ -72,12 +73,12 @@ func auditer(ctx context.Context, x execer, qui, action, objet, avant, apres, ad
 	return err
 }
 
-const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue, perimetre`
+const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue, perimetre, oidc_sujet`
 
 func scannerUtilisateur(sc interface{ Scan(...any) error }) (Utilisateur, error) {
 	var u Utilisateur
 	var d, sa int
-	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue, &u.Perimetre)
+	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue, &u.Perimetre, &u.SujetOIDC)
 	u.Desactive, u.SansAides = d != 0, sa != 0
 	return u, err
 }

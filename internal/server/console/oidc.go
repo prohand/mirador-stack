@@ -1,0 +1,511 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/oidc"
+	"mirador-stack/internal/server/secrets"
+	"mirador-stack/internal/server/web"
+)
+
+// Connexion unique OpenID Connect (SPEC § 177) : réglée dans Réglages ›
+// Connexion unique. Le fournisseur (Keycloak, Authentik, Entra ID, Google…)
+// remplace le mot de passe ; la 2FA de mirador reste demandée aux admins.
+
+const (
+	cleReglageOIDC  = "oidc"
+	usageSecretOIDC = "oidc.secret"
+	cheminRetour    = "/login/oidc/callback"
+	nomCookieOIDC   = "mirador_oidc"
+	dureeAttente    = 10 * time.Minute
+	maxAttentes     = 500
+	dureeDecouverte = time.Hour
+)
+
+// ReglagesOIDC : réglages enregistrés (le secret, chiffré).
+type ReglagesOIDC struct {
+	Actif    bool   `json:"actif"`
+	Emetteur string `json:"emetteur"`  // https://idp.exemple.fr/realms/x
+	ClientID string `json:"client_id"` // identifiant du client chez le fournisseur
+	Secret   string `json:"secret"`    // chiffré (secrets)
+	Bouton   string `json:"bouton"`    // texte du bouton de la page de connexion
+	// Interface : adresse de l'interface (https://mirador.exemple.fr) ;
+	// l'adresse de retour est Interface + /login/oidc/callback.
+	Interface string `json:"interface"`
+	// Revendication du nom de compte (preferred_username par défaut) ;
+	// Domaine : si elle contient une adresse e-mail, seul ce domaine est
+	// accepté (partie avant « @ » = nom du compte).
+	Revendication string `json:"revendication"`
+	Domaine       string `json:"domaine"`
+	// Groupes : revendication des groupes (groups) ; GroupeRequis : seuls
+	// ses membres se connectent ; GroupeAdmin : comptes créés en admin.
+	Groupes      string `json:"groupes"`
+	GroupeRequis string `json:"groupe_requis"`
+	GroupeAdmin  string `json:"groupe_admin"`
+	// Creer : compte créé à la première connexion (sinon il doit exister) ;
+	// LierExistants : compte « lecture » existant lié par son nom à la
+	// première connexion (jamais un admin : il lie le sien depuis « Mon compte »).
+	Creer         bool `json:"creer"`
+	LierExistants bool `json:"lier_existants"`
+	// DeuxFacteursTous : la 2FA de mirador aussi pour les comptes lecture
+	// (toujours pour les admins).
+	DeuxFacteursTous bool `json:"deux_facteurs_tous"`
+}
+
+func (r ReglagesOIDC) revendication() string {
+	if r.Revendication == "" {
+		return "preferred_username"
+	}
+	return r.Revendication
+}
+
+func (r ReglagesOIDC) groupes() string {
+	if r.Groupes == "" {
+		return "groups"
+	}
+	return r.Groupes
+}
+
+func (r ReglagesOIDC) bouton() string {
+	if r.Bouton == "" {
+		return "Connexion unique"
+	}
+	return r.Bouton
+}
+
+// pret : réglages complets pour proposer le bouton.
+func (r ReglagesOIDC) pret() bool {
+	return r.Actif && r.Emetteur != "" && r.ClientID != "" && r.Secret != "" && r.Interface != ""
+}
+
+func (c *Console) lireOIDC(ctx context.Context) ReglagesOIDC {
+	var r ReglagesOIDC
+	if _, err := lireJSONReglage(ctx, c.db, cleReglageOIDC, &r); err != nil {
+		return ReglagesOIDC{}
+	}
+	return r
+}
+
+// etatOIDC : fournisseur découvert (gardé une heure, ou jusqu'au prochain
+// changement de réglage) et connexions en cours.
+type etatOIDC struct {
+	mu       sync.Mutex
+	f        *oidc.Fournisseur
+	emetteur string
+	lu       time.Time
+	attentes map[string]attenteOIDC // valeur du cookie → connexion en cours
+}
+
+// attenteOIDC : une connexion partie chez le fournisseur.
+type attenteOIDC struct {
+	state, nonce, verif string
+	suite               string
+	lier                int64 // compte à lier (« Mon compte »), 0 pour une connexion
+	le                  time.Time
+}
+
+var clientOIDC = &http.Client{Timeout: 10 * time.Second}
+
+// fournisseurOIDC : découverte, gardée une heure.
+func (c *Console) fournisseurOIDC(ctx context.Context, r ReglagesOIDC, t time.Time) (*oidc.Fournisseur, error) {
+	e := &c.oidc
+	e.mu.Lock()
+	if e.f != nil && e.emetteur == r.Emetteur && t.Sub(e.lu) < dureeDecouverte {
+		f := e.f
+		e.mu.Unlock()
+		return f, nil
+	}
+	e.mu.Unlock()
+	f, err := oidc.Decouvrir(ctx, clientOIDC, r.Emetteur)
+	if err != nil {
+		return nil, err
+	}
+	e.mu.Lock()
+	e.f, e.emetteur, e.lu = f, r.Emetteur, t
+	e.mu.Unlock()
+	return f, nil
+}
+
+func (c *Console) clientOIDC(r ReglagesOIDC) (oidc.Client, error) {
+	s, err := secrets.Dechiffrer(c.opt.Cle, usageSecretOIDC, r.Secret)
+	if err != nil {
+		return oidc.Client{}, err
+	}
+	p := []string{"profile", "email"}
+	return oidc.Client{ID: r.ClientID, Secret: s, Retour: strings.TrimRight(r.Interface, "/") + cheminRetour, Portees: p}, nil
+}
+
+// noterAttente : nouvelle connexion en cours ; renvoie la valeur du cookie.
+func (c *Console) noterAttente(a attenteOIDC) (string, bool) {
+	e := &c.oidc
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.attentes == nil {
+		e.attentes = map[string]attenteOIDC{}
+	}
+	for k, x := range e.attentes {
+		if a.le.Sub(x.le) > dureeAttente {
+			delete(e.attentes, k)
+		}
+	}
+	if len(e.attentes) >= maxAttentes {
+		return "", false
+	}
+	cle := oidc.Aleatoire()
+	e.attentes[cle] = a
+	return cle, true
+}
+
+// prendreAttente : la connexion en cours de ce navigateur (une seule fois).
+func (c *Console) prendreAttente(cle string, t time.Time) (attenteOIDC, bool) {
+	e := &c.oidc
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	a, ok := e.attentes[cle]
+	delete(e.attentes, cle)
+	if !ok || t.Sub(a.le) > dureeAttente {
+		return attenteOIDC{}, false
+	}
+	return a, true
+}
+
+// partirOIDC : envoie le navigateur chez le fournisseur.
+func (c *Console) partirOIDC(w http.ResponseWriter, r *http.Request, a attenteOIDC) error {
+	ctx := r.Context()
+	reg := c.lireOIDC(ctx)
+	if !reg.pret() {
+		return errors.New("connexion unique non réglée")
+	}
+	f, err := c.fournisseurOIDC(ctx, reg, a.le)
+	if err != nil {
+		return err
+	}
+	cl, err := c.clientOIDC(reg)
+	if err != nil {
+		return err
+	}
+	a.state, a.nonce, a.verif = oidc.Aleatoire(), oidc.Aleatoire(), oidc.Aleatoire()
+	cle, ok := c.noterAttente(a)
+	if !ok {
+		return errors.New("trop de connexions en cours : réessayer dans quelques minutes")
+	}
+	// Cookie lié au navigateur : un code reçu ailleurs ne sert à rien.
+	// SameSite=Lax : envoyé au retour du fournisseur (navigation GET).
+	http.SetCookie(w, &http.Cookie{Name: nomCookieOIDC, Value: cle, Path: "/login/oidc", MaxAge: int(dureeAttente.Seconds()),
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
+	http.Redirect(w, r, f.AdresseAutorisation(cl, a.state, a.nonce, a.verif), http.StatusSeeOther)
+	return nil
+}
+
+// GET /login/oidc : bouton de la page de connexion.
+func (c *Console) debutOIDC(w http.ResponseWriter, r *http.Request) {
+	t := c.maintenant()
+	if c.verrous.BloqueAdresse(web.AdresseClient(r).String(), t) {
+		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop d'essais depuis cette adresse : réessayer plus tard"})
+		return
+	}
+	if err := c.partirOIDC(w, r, attenteOIDC{suite: suiteLocale(r.URL.Query().Get("suite")), le: t}); err != nil {
+		c.journal.Warn("console : connexion unique impossible", "erreur", err)
+		c.pageConnexionAvec(w, r, http.StatusServiceUnavailable, donneesConnexion{Erreur: "connexion unique indisponible : détail dans le journal du serveur"})
+	}
+}
+
+// GET /account/oidc?jeton=CSRF : « Lier mon compte » (compte connecté).
+// Un lien plutôt qu'un formulaire : « form-action 'self' » bloquerait la
+// redirection vers le fournisseur ; le jeton CSRF de la session est vérifié
+// (sinon une page tierce lancerait la liaison à l'insu de la personne).
+func (c *Console) lierOIDC(q *req) {
+	if subtle.ConstantTimeCompare([]byte(q.r.URL.Query().Get("jeton")), []byte(q.s.CSRF)) != 1 || q.s.CSRF == "" {
+		c.retour(q, "/account", errors.New("lien expiré : recommencer depuis « Mon compte »"), "")
+		return
+	}
+	if err := c.partirOIDC(q.w, q.r, attenteOIDC{lier: q.u.ID, le: q.t}); err != nil {
+		c.retour(q, "/account", err, "")
+	}
+}
+
+// GET /login/oidc/callback : retour du fournisseur.
+func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
+	t := c.maintenant()
+	ip := web.AdresseClient(r).String()
+	// Refus journalisés, sans compter dans le verrouillage par adresse : rien
+	// n'est deviné ici (pas de secret), et un réglage faux chez le
+	// fournisseur bloquerait aussi les connexions par mot de passe du bureau.
+	echec := func(nom, raison, message string) {
+		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", nomJournal(nom), "raison", "connexion unique : "+raison)
+		c.pageConnexionAvec(w, r, http.StatusUnauthorized, donneesConnexion{Erreur: message})
+	}
+	if c.verrous.BloqueAdresse(ip, t) {
+		c.pageConnexionAvec(w, r, http.StatusTooManyRequests, donneesConnexion{Erreur: "trop d'essais depuis cette adresse : réessayer plus tard"})
+		return
+	}
+	ck, _ := r.Cookie(nomCookieOIDC)
+	http.SetCookie(w, &http.Cookie{Name: nomCookieOIDC, Path: "/login/oidc", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
+	if ck == nil {
+		echec("", "pas de connexion en cours", "connexion unique expirée ou commencée dans un autre navigateur : recommencer")
+		return
+	}
+	a, ok := c.prendreAttente(ck.Value, t)
+	v := r.URL.Query()
+	if !ok || subtle.ConstantTimeCompare([]byte(v.Get("state")), []byte(a.state)) != 1 {
+		echec("", "state inconnu", "connexion unique expirée ou commencée dans un autre navigateur : recommencer")
+		return
+	}
+	if e := v.Get("error"); e != "" {
+		if len(e) > 64 {
+			e = e[:64]
+		}
+		echec("", "refus du fournisseur ("+e+")", "le fournisseur a refusé la connexion")
+		return
+	}
+	ctx := r.Context()
+	reg := c.lireOIDC(ctx)
+	if !reg.pret() {
+		echec("", "désactivée", "connexion unique non réglée")
+		return
+	}
+	f, err := c.fournisseurOIDC(ctx, reg, t)
+	if err != nil {
+		echec("", err.Error(), "fournisseur d'identité injoignable")
+		return
+	}
+	cl, err := c.clientOIDC(reg)
+	if err != nil {
+		echec("", err.Error(), "connexion unique mal réglée (secret)")
+		return
+	}
+	jeton, err := f.Echanger(ctx, cl, v.Get("code"), a.verif)
+	if err != nil {
+		echec("", err.Error(), "le fournisseur a refusé le code de connexion")
+		return
+	}
+	rev, err := f.Verifier(ctx, cl.ID, jeton, a.nonce, t)
+	if err != nil {
+		echec("", err.Error(), "jeton du fournisseur refusé")
+		return
+	}
+	if reg.GroupeRequis != "" && !slices.Contains(rev.Liste(reg.groupes()), reg.GroupeRequis) {
+		echec("", "hors du groupe requis", "votre compte du fournisseur n'a pas accès à mirador (groupe requis)")
+		return
+	}
+	sujet := rev.Sujet()
+	// « Lier mon compte » : la session d'origine doit être encore là.
+	if a.lier != 0 {
+		c.finirLiaison(w, r, a.lier, sujet, ip, t)
+		return
+	}
+	u, err := auth.UtilisateurOIDC(ctx, c.db, sujet)
+	if errors.Is(err, auth.ErrUtilisateurInconnu) {
+		u, err = c.compteNouvelleIdentite(ctx, reg, rev, sujet, ip, t)
+		if err != nil {
+			echec("", err.Error(), err.Error())
+			return
+		}
+	} else if err != nil {
+		http.Error(w, "base indisponible", http.StatusServiceUnavailable)
+		return
+	}
+	if u.Desactive {
+		echec(u.Nom, "compte désactivé", messageEchec)
+		return
+	}
+	// Session : la 2FA de mirador pour les admins (actions sensibles) et,
+	// si demandé, pour tous ; sinon connecté tout de suite.
+	if ck, _ := r.Cookie(auth.NomCookie); ck != nil {
+		if s := c.sessions.Lire(ck.Value); s != nil {
+			c.sessions.Supprimer(s.Empreinte)
+		}
+	}
+	etape := auth.EtapeComplet
+	if u.Role == auth.RoleAdmin || reg.DeuxFacteursTous {
+		etape = auth.EtapeCode
+		if u.TOTP == "" {
+			etape = auth.EtapeCreer
+		}
+	}
+	s := &auth.Session{UtilisateurID: u.ID, Nom: u.Nom, Generation: u.Generation, Etape: etape, Adresse: ip, Suite: a.suite}
+	if etape != auth.EtapeComplet {
+		s.Etape = etape
+		id := c.sessions.Creer(s, t)
+		auth.PoserCookie(w, id)
+		http.Redirect(w, r, cheminEtape(etape), http.StatusSeeOther)
+		return
+	}
+	s.Etape = auth.EtapeCode // passée à « complete » par reussir
+	s.ParOIDC = true
+	id := c.sessions.Creer(s, t)
+	c.reussir(w, r, c.sessions.Lire(id), u.Nom, ip, t)
+}
+
+// compteNouvelleIdentite : identité jamais vue. Compte lecture existant du
+// même nom (si permis) lié, sinon compte créé (si permis).
+func (c *Console) compteNouvelleIdentite(ctx context.Context, reg ReglagesOIDC, rev oidc.Revendications, sujet, ip string, t time.Time) (auth.Utilisateur, error) {
+	brut := rev.Texte(reg.revendication())
+	if i := strings.IndexByte(brut, '@'); i >= 0 {
+		// Adresse e-mail : seulement le domaine choisi, et vérifiée.
+		if reg.Domaine == "" || !strings.EqualFold(brut[i+1:], reg.Domaine) {
+			return auth.Utilisateur{}, errors.New("adresse e-mail d'un autre domaine : connexion refusée")
+		}
+		if v, ok := rev["email_verified"].(bool); reg.revendication() == "email" && (!ok || !v) {
+			return auth.Utilisateur{}, errors.New("adresse e-mail non vérifiée par le fournisseur")
+		}
+	}
+	nom := auth.NomDepuisOIDC(brut)
+	if nom == "" {
+		return auth.Utilisateur{}, errors.New("nom de compte absent ou invalide dans la réponse du fournisseur")
+	}
+	u, err := auth.LireUtilisateur(ctx, c.db, nom)
+	switch {
+	case err == nil:
+		if !reg.LierExistants || u.Role != auth.RoleLecture {
+			return auth.Utilisateur{}, errors.New("ce compte existe déjà dans mirador : le lier depuis « Mon compte » après une connexion par mot de passe")
+		}
+		if err := auth.LierOIDC(ctx, c.db, nom, sujet, ip, t); err != nil {
+			return auth.Utilisateur{}, err
+		}
+	case errors.Is(err, auth.ErrUtilisateurInconnu):
+		if !reg.Creer {
+			return auth.Utilisateur{}, errors.New("aucun compte de ce nom dans mirador : demander à un administrateur")
+		}
+		role := auth.RoleLecture
+		if reg.GroupeAdmin != "" && slices.Contains(rev.Liste(reg.groupes()), reg.GroupeAdmin) {
+			role = auth.RoleAdmin
+		}
+		if err := auth.CreerUtilisateurOIDC(ctx, c.db, nom, role, sujet, ip, t); err != nil {
+			return auth.Utilisateur{}, err
+		}
+		c.journal.Info("console : compte créé par la connexion unique", "utilisateur", nom, "role", role)
+	default:
+		return auth.Utilisateur{}, err
+	}
+	c.oublierComptes()
+	return auth.LireUtilisateur(ctx, c.db, nom)
+}
+
+// finirLiaison : « Lier mon compte » revenu du fournisseur. La session du
+// compte doit être celle de ce navigateur, toujours complète.
+func (c *Console) finirLiaison(w http.ResponseWriter, r *http.Request, compte int64, sujet, ip string, t time.Time) {
+	ck, _ := r.Cookie(auth.NomCookie)
+	var s *auth.Session
+	if ck != nil {
+		s = c.sessions.Lire(ck.Value)
+	}
+	if s == nil || s.UtilisateurID != compte || s.Etape != auth.EtapeComplet {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	u, err := auth.LireUtilisateurID(r.Context(), c.db, compte)
+	msg := "compte lié : vous pouvez vous connecter par la connexion unique"
+	if err == nil {
+		if autre, e := auth.UtilisateurOIDC(r.Context(), c.db, sujet); e == nil && autre.ID != compte {
+			err = errors.New("cette identité est déjà liée à un autre compte")
+		} else {
+			err = auth.LierOIDC(r.Context(), c.db, u.Nom, sujet, ip, t)
+		}
+	}
+	c.oublierComptes()
+	c.sessions.Modifier(s.Empreinte, func(x *auth.Session) {
+		if err != nil {
+			x.Alerte = err.Error()
+		} else {
+			x.Flash = msg
+		}
+	})
+	http.Redirect(w, r, "/account#oidc", http.StatusSeeOther)
+}
+
+// --- Réglages › Connexion unique ------------------------------------------------------
+
+type donneesOIDC struct {
+	R          ReglagesOIDC
+	SecretPose bool
+	Retour     string // adresse de retour à donner au fournisseur
+	Comptes    int    // comptes liés
+}
+
+func (c *Console) pageOIDC(q *req) {
+	r := c.lireOIDC(q.r.Context())
+	d := donneesOIDC{R: r, SecretPose: r.Secret != ""}
+	if r.Interface == "" {
+		r.Interface = "https://" + q.r.Host
+		d.R.Interface = r.Interface
+	}
+	d.Retour = strings.TrimRight(r.Interface, "/") + cheminRetour
+	_ = c.db.QueryRowContext(q.r.Context(), `SELECT count(*) FROM utilisateurs WHERE oidc_sujet != ''`).Scan(&d.Comptes)
+	d.R.Secret = ""
+	c.rendre(q, "oidc", "Connexion unique", "reglages", d)
+}
+
+func (c *Console) postOIDC(q *req) {
+	ctx := q.r.Context()
+	f := q.r.PostFormValue
+	avant := c.lireOIDC(ctx)
+	n := ReglagesOIDC{Actif: f("actif") == "1", Emetteur: strings.TrimRight(strings.TrimSpace(f("emetteur")), "/"),
+		ClientID: strings.TrimSpace(f("client_id")), Bouton: strings.TrimSpace(f("bouton")),
+		Interface: strings.TrimRight(strings.TrimSpace(f("interface")), "/"), Revendication: strings.TrimSpace(f("revendication")),
+		Domaine: strings.ToLower(strings.TrimSpace(f("domaine"))), Groupes: strings.TrimSpace(f("groupes")),
+		GroupeRequis: strings.TrimSpace(f("groupe_requis")), GroupeAdmin: strings.TrimSpace(f("groupe_admin")),
+		Creer: f("creer") == "1", LierExistants: f("lier_existants") == "1", DeuxFacteursTous: f("deux_facteurs_tous") == "1",
+		Secret: avant.Secret}
+	err := c.verifierCodeFrais(q)
+	if err == nil {
+		err = n.valider()
+	}
+	if err == nil && f("secret") != "" {
+		n.Secret, err = secrets.Chiffrer(c.opt.Cle, usageSecretOIDC, f("secret"))
+	}
+	if err == nil && n.Actif && n.Secret == "" {
+		err = errors.New("secret du client à saisir")
+	}
+	// Activée : le fournisseur doit répondre (adresse fausse vue tout de suite).
+	if err == nil && n.Actif {
+		if _, e := oidc.Decouvrir(ctx, clientOIDC, n.Emetteur); e != nil {
+			err = e
+		}
+	}
+	if err == nil {
+		b, _ := json.Marshal(n)
+		va, _ := json.Marshal(avant)
+		err = ecrireReglageAudit(ctx, c.db, cleReglageOIDC, string(b), q.qui(), "reglage_oidc", secrets.MasquerJSON(string(va)), q.t)
+	}
+	if err == nil {
+		c.oidc.mu.Lock()
+		c.oidc.f = nil // redécouverte au prochain usage
+		c.oidc.mu.Unlock()
+	}
+	c.retour(q, "/settings/sso", err, "connexion unique enregistrée")
+}
+
+func (r ReglagesOIDC) valider() error {
+	if len(r.Bouton) > 60 || len(r.Revendication) > 64 || len(r.Groupes) > 64 || len(r.GroupeRequis) > 128 ||
+		len(r.GroupeAdmin) > 128 || len(r.Domaine) > 253 || len(r.ClientID) > 256 {
+		return errors.New("valeur trop longue")
+	}
+	if !r.Actif && r.Emetteur == "" {
+		return nil
+	}
+	if u, err := url.Parse(r.Emetteur); err != nil || u.Scheme != "https" || u.Host == "" {
+		return errors.New("adresse du fournisseur : https://… attendue")
+	}
+	if u, err := url.Parse(r.Interface); err != nil || u.Scheme != "https" || u.Host == "" || (u.Path != "" && u.Path != "/") {
+		return errors.New("adresse de l'interface : https://nom (sans chemin) attendue")
+	}
+	if r.Actif && r.ClientID == "" {
+		return errors.New("identifiant du client à saisir")
+	}
+	return nil
+}
+
+// POST /users action « delier_oidc » : voir pages_comptes.go.

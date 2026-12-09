@@ -2602,6 +2602,25 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
 **À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
 de *Machines › Ajouter*, puis `service mirador_agent status`.
 
+### Connexion unique OpenID Connect (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 177 : réglée dans *Réglages › Connexion unique* (Keycloak,
+Authentik, Entra ID, Google…). Client OIDC écrit avec la bibliothèque
+standard (code + PKCE, jeton d'identité vérifié). Comptes liés à une
+identité ; création et rôle admin par groupe en option ; « Lier mon
+compte » dans *Mon compte* ; 2FA de mirador gardée pour les admins.
+
+| Partie | Essais |
+|---|---|
+| Client OIDC | `TestParcoursOIDC` (RS256, PS256, ES256, EdDSA ; 15 refus : none, HS256, audience, azp, émetteur, dates, nonce, clés), changement de clé, `TestDecouverteEtSecretPost` |
+| Console | `TestConnexionUnique` : faux fournisseur local, bouton, création, reconnexion, admin refusé par le nom, domaine, state, autre navigateur, groupe admin → 2FA, liaison avec jeton CSRF, identité déjà liée, groupe requis, compte désactivé |
+| Réglages | adresse sans HTTPS refusée, code 2FA, traductions |
+
+**Mesures** : binaire du serveur +130 Kio ; mémoire et CPU : rien quand
+désactivée, une connexion = 2 requêtes au fournisseur (+1 par heure pour
+la découverte et les clés). **À essayer chez l'utilisateur** s'il a un
+fournisseur d'identité.
+
 ### Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur) **[À valider]**
 
 SPEC § 176 : réglé dans *Utilisateurs › Modifier › Accès* (sites ou

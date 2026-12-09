@@ -399,3 +399,35 @@ Sécurité). Il n'y a pas de mode hors ligne.
 Sur iPhone : seulement depuis l'application installée sur l'écran
 d'accueil. Toucher une notification ouvre l'alerte. Détail, pare-feu et
 dépannage : `docs/aide.md` (« Notifications : application »).
+
+## 14. Connexion unique (OpenID Connect)
+
+Keycloak, Authentik, Entra ID, Google, Okta… remplacent le mot de passe.
+Tout se règle dans **Réglages › Connexion unique** (code 2FA demandé).
+
+1. Chez le fournisseur : créer un client « confidentiel » (code
+   d'autorisation), avec l'**adresse de retour** affichée par la page
+   (`https://VOTRE-CONSOLE/login/oidc/callback`).
+2. Dans mirador : adresse du fournisseur (émetteur, ex.
+   `https://idp.exemple.fr/realms/maison`), identifiant et secret du
+   client, adresse de l'interface, cocher « Activer ».
+3. Un bouton apparaît sur la page de connexion.
+
+Comptes :
+- **Nom du compte** = revendication `preferred_username` (réglable). Une
+  adresse e-mail n'est acceptée que du domaine indiqué ; le nom est la
+  partie avant « @ ».
+- Chaque compte est **lié à une identité** du fournisseur à la première
+  connexion ; une autre identité ne peut plus l'ouvrir. Retirer le lien :
+  Utilisateurs › Modifier › « Retirer le lien SSO ».
+- **Compte existant** : chacun le lie depuis **Mon compte › Lier mon
+  compte** (après une connexion par mot de passe). Option : lier tout seul
+  un compte « lecture » du même nom. Jamais un compte admin tout seul.
+- **Nouveau compte** (option « Créer le compte ») : rôle « lecture », ou
+  « admin » si la personne est dans le **groupe des administrateurs**.
+- **Groupe requis** (option) : seuls ses membres entrent.
+- **2FA** : toujours celle de mirador pour les admins (actions sensibles) ;
+  pour les comptes « lecture », seulement si l'option est cochée (sinon,
+  activer la double authentification chez le fournisseur).
+- La connexion par mot de passe reste possible (secours si le fournisseur
+  est en panne).

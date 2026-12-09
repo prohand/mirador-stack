@@ -148,6 +148,7 @@ type Console struct {
 
 	lecteur    *alertes.Lecteur // requêtes PromQL des pages (nil sans métriques)
 	recherches chan struct{}    // recherches de logs en cours (2 au plus)
+	oidc       etatOIDC         // connexion unique (SPEC § 177)
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
@@ -491,7 +492,10 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 			return
 		}
 		u, err := c.compte(r.Context(), q.s.UtilisateurID, t)
-		if err != nil || u.Desactive || u.Generation != q.s.Generation || u.TOTP == "" {
+		// Sans 2FA créée : seulement une session de connexion unique d'un
+		// compte lecture encore lié (lien retiré = session fermée).
+		sansDeuxFA := u.TOTP == "" && !(q.s.ParOIDC && u.SujetOIDC != "" && u.Role == auth.RoleLecture)
+		if err != nil || u.Desactive || u.Generation != q.s.Generation || sansDeuxFA {
 			c.sessions.Supprimer(q.s.Empreinte)
 			c.versConnexion(w, r)
 			return

@@ -58,6 +58,8 @@ func (c *Console) routesReglages() {
 	m.HandleFunc("POST /settings/interface/modules", c.admin(c.postModules))
 	m.HandleFunc("GET /settings/status-page", c.lecture(c.pageStatutReglage))
 	m.HandleFunc("POST /settings/status-page", c.admin(c.postStatut))
+	m.HandleFunc("GET /settings/sso", c.admin(c.pageOIDC)) // connexion unique (SPEC § 177)
+	m.HandleFunc("POST /settings/sso", c.admin(c.postOIDC))
 	m.HandleFunc("GET /settings/olvid", c.admin(c.pageOlvid)) // lien d'invitation, contacts : admins seulement
 	m.HandleFunc("POST /settings/olvid", c.admin(c.postOlvid))
 	m.HandleFunc("GET /settings/olvid/install", c.admin(c.pageInstallerOlvid))

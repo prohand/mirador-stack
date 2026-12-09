@@ -11356,3 +11356,53 @@ même agent. macOS écarté par l'utilisateur.
     sans site ni groupe n'est visible que des comptes sans limite.
 - Tests : `perimetre_test.go` (routes, machines, alertes, logs, métriques,
   cache, formulaire), contrôle : les tests échouent si le filtre est retiré.
+
+## 177. Connexion unique OpenID Connect (09/12, demande de l'utilisateur, « d ») **[À valider]**
+
+- **Réglage dans l'interface** : Réglages › Connexion unique (admin, code
+  2FA toujours demandé, audit « reglage_oidc », secret du client chiffré
+  avec la clé des secrets, masqué à l'export et dans l'audit).
+- **Choix technique** : client écrit avec la bibliothèque standard
+  (`internal/server/oidc`, ~450 lignes), comme les passkeys. Écarté :
+  `coreos/go-oidc` + `x/oauth2` + `go-jose` (trois dépendances pour
+  quatre fonctions). Coût mesuré : binaire du serveur +130 Kio ; mémoire :
+  une configuration et quelques clés gardées une heure, 500 connexions en
+  cours au plus (~100 Kio au pire) ; rien quand c'est désactivé.
+- **Parcours** : code d'autorisation + PKCE S256 + state + nonce ; cookie
+  `mirador_oidc` (HttpOnly, Secure, SameSite=Lax, chemin /login/oidc, 10
+  min) lié à la connexion en cours (code reçu dans un autre navigateur =
+  refusé) ; une seule utilisation. Seul le jeton d'identité sert.
+- **Jeton vérifié** : signature RS/PS 256-512, ES 256-512, EdDSA (jamais
+  « none » ni HS256), clé RSA ≥ 2048 bits, point EC sur la courbe ; iss,
+  aud, azp, exp, iat (2 min de tolérance), nonce. Clés du fournisseur
+  relues au plus toutes les 30 s pour un kid inconnu (changement de clé).
+  Fournisseur en https:// seulement ; émetteur annoncé = émetteur réglé.
+- **Comptes** :
+  - lien compte ↔ identité (« émetteur|sujet », colonne `oidc_sujet`,
+    index unique, migration 0053) posé à la première connexion ;
+  - nom tiré d'une revendication (preferred_username par défaut) ; e-mail
+    accepté seulement du domaine réglé (et vérifié si la revendication est
+    `email`) ;
+  - compte existant **jamais lié par son nom s'il est admin** (sinon une
+    identité « admin » créée chez le fournisseur prendrait le compte) ;
+    liaison par « Mon compte » (lien GET avec le jeton CSRF : un formulaire
+    serait bloqué par `form-action 'self'` à la redirection) ;
+  - création en option, rôle lecture ou admin (groupe des admins, à la
+    création seulement) ; groupe requis vérifié à chaque connexion.
+- **2FA** : admins toujours (les actions sensibles demandent le code) ;
+  lecture en option. Session ouverte sans 2FA marquée `ParOIDC` : acceptée
+  seulement pour un compte lecture encore lié (lien retiré, compte passé
+  admin = session fermée).
+- **Modèle de menaces** :
+  - jeton forgé ou rejoué : signature, nonce, state, cookie lié, PKCE ;
+  - prise d'un compte par le nom : pas pour les admins, option pour les
+    comptes lecture, lien unique ensuite ;
+  - fournisseur compromis : il ouvre les comptes qu'il connaît, pas la 2FA
+    des admins ; la connexion par mot de passe reste en secours ;
+  - liaison forcée par une page tierce : jeton CSRF exigé ;
+  - refus non comptés dans le verrouillage par adresse (rien n'est deviné,
+    et un réglage faux bloquerait le bureau) ; journalisés.
+- Tests : `oidc_test.go` (paquet : algorithmes, 15 refus, rotation de clé,
+  découverte, client_secret_post), `console/oidc_test.go` (parcours
+  complet avec un faux fournisseur local : création, reconnexion, refus,
+  admin, groupes, liaison, compte désactivé).
