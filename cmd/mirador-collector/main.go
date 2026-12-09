@@ -33,9 +33,9 @@ import (
 
 	"mirador-stack/internal/agent"
 	"mirador-stack/internal/agent/config"
-	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/direct"
 	"mirador-stack/internal/agent/distant"
+	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/agent/remotewrite"
 	"mirador-stack/internal/collecteur"
