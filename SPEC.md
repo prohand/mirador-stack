@@ -10758,7 +10758,7 @@ But : que mirador serve au plus grand nombre, du homelab au parc
 d'entreprise (~1 500 machines, une seule organisation, pas de
 multi-clients), et plus seulement à l'installation d'origine.
 Lots demandés : 1, 2, 3, 5, 6. Lot 4 (agent Windows, priorité de
-l'utilisateur pour les plateformes) : **plus tard**, étape à part.
+l'utilisateur pour les plateformes) : étape à part, faite le 09/12 (§ 168).
 
 ### Lot 1 : valeurs par défaut neutres
 
@@ -10869,3 +10869,57 @@ l'utilisateur pour les plateformes) : **plus tard**, étape à part.
 | Interface exposée sans proxy (HTTPS intégré) | Adresse du client = adresse de connexion (pas d'en-tête cru) ; verrouillage, CSP, 2FA inchangés |
 | Contrôle de santé sans vérification du certificat | Boucle locale seulement, aucun secret envoyé, seul le code lu |
 | Fausse clé publique « officielle » | Empreinte à vérifier par un canal indépendant (README) ; une installation ne croit que les clés collées dans son interface |
+
+## 168. Agent Windows (09/12, demande de l'utilisateur : lot 4 de § 167) **[À valider]**
+
+But : superviser aussi les machines Windows (serveurs et postes), avec le
+même serveur, les mêmes tableaux et les mêmes règles. Même agent (un seul
+code Go), compilé pour Windows ; les parties propres à Linux sont isolées
+par des étiquettes de compilation (`//go:build linux`, fichiers `_windows.go`).
+
+### Choix
+
+| Sujet | Choix | Pourquoi (coût, sécurité) |
+|---|---|---|
+| Langage, dépendances | Go, `golang.org/x/sys/windows` (déjà présent, BSD) ; aucune nouvelle dépendance | Binaire statique (~8 Mo), pas de cgo, pas de WMI (WMI : COM, plus lent, ~10 Mo de RAM en plus) |
+| Mesures | API Win32 en lecture : `NtQuerySystemInformation` (CPU), `GlobalMemoryStatusEx`, `GetDiskFreeSpaceEx` + `IOCTL_DISK_PERFORMANCE`, `GetIfTable2Ex`, `RtlGetVersion` + registre, `EnumServicesStatusEx` | Aucun compteur de performance (PDH) : pas de DLL lourde, pas de droits d'administrateur |
+| Noms de métriques | Ceux de Linux (`node_*`), plus `windows_service_running` et `windows_memory_commit_*` | Tableaux, règles de base et alertes servent aux deux ; une seule série par service (pas une par état comme windows_exporter : ÷ 7 séries) |
+| Services | 1 série par service (≤ 2 000), configuration relue toutes les heures ; services « par utilisateur » (`_1a2b3`) regroupés | Coût constant ; noms bornés (pas d'explosion de séries) |
+| Journaux | *System* et *Application* via `wevtapi.dll` (EvtQuery toutes les 5 s, numéro d'événement mémorisé) ; niveaux 0-4 ; *Security* non lu | Pas de programme externe ; reprise après arrêt (12 h au plus, comme journald) ; même traitement (masquage, débit, bruit) que journald |
+| Service | `golang.org/x/sys/windows/svc` ; compte virtuel `NT SERVICE\mirador-agent` ; démarrage automatique différé ; relance 10 s / 30 s / 60 s | Pas de mot de passe, pas de droit d'administrateur ; configuration changée : relance dans le même processus (pas d'`exec` sous Windows) |
+| Fichiers | `C:\Program Files\mirador-agent` (binaire) ; `C:\ProgramData\mirador-agent` (configuration, service en lecture) et `\donnees` (token, état, tampon, `agent.log` 4 Mio × 2 ; service en modification) ; droits posés par l'agent (`-service installer`, SDDL, héritage coupé) | Le service ne peut changer ni son binaire ni sa configuration |
+| Installation | `mirador-agent-install.ps1` (PowerShell 5.1, servi par le serveur, `/api/agent/v1/install/windows`) ; binaire `…/install/binary?arch=…&systeme=windows`, avec le jeton ; empreinte SHA-256 comparée, option `-Sha256` | Même parcours que Linux (une commande, jeton à usage unique dans un en-tête) |
+| Binaires | Embarqués dans l'image du serveur (+16,5 Mo : amd64 + arm64) et joints aux Releases | Installation sans accès à GitHub |
+| Mises à jour automatiques | **Pas en v1** (relancer le script) | Remplacer l'exécutable d'un service en marche + retour arrière : à faire à part |
+| Capacités annoncées | `surveillance`, `checks`, `verifier` | Le serveur n'envoie pas les réglages sans objet (Proxmox, IPAM, direct, éléments) |
+| Empreinte de la machine | `MachineGuid` (registre) au lieu de `/etc/machine-id` | Lien token ↔ machine conservé |
+| Modèle de surveillance | `windows.json` (détection `node_uname_info{sysname="Windows"}`) ; `linux.json` limité à `sysname="Linux"` | Les règles Linux (systemd, swap, inodes…) ne s'appliquent plus aux machines Windows |
+
+Pas sous Windows en v1 : charge, swap, températures, SMART, pare-feu,
+certificats, Docker, processus, ports ouverts, Proxmox, IPAM, relevé en
+direct, assistant root, veille (OOM, systemd), mises à jour automatiques.
+
+### Modèle de menaces
+
+| Menace | Parade |
+|---|---|
+| Binaire piégé servi par un serveur compromis | **Écart avec Linux** : pas de signature Ed25519 vérifiable par PowerShell 5.1, pas d'Authenticode. Empreinte SHA-256 du serveur (même connexion HTTPS) ; `-Binaire` + `-Sha256` avec `SHA256SUMS` de la Release pour un contrôle indépendant du serveur. Documenté (docs/windows.md) |
+| Jeton intercepté ou visible | En-tête `Authorization`, jamais dans l'adresse ; `$env:MIRADOR_JETON` possible (hors historique) ; usage unique, expire |
+| Élévation par le service | Compte virtuel sans droits d'administrateur ; binaire et `agent.conf` non modifiables par lui |
+| Lecture du token par un utilisateur local | `donnees\` : SYSTEM, Administrateurs et le service seulement (DACL protégée) ; l'agent refuse un token lisible par Tout le monde / Utilisateurs / Utilisateurs authentifiés (lecture de la DACL : les droits Unix rendus par Go sont fictifs sous Windows) |
+| Exécution d'ordres à distance | Inchangé : aucune commande, configuration distante typée ; `-service` est une action locale de l'administrateur |
+| Journaux d'événements : données sensibles | Masquage identique à journald (mots de passe, tokens, clés, cartes) ; journal *Security* non lu |
+| Explosion de séries ou de mémoire | Services ≤ 2 000, textes bornés (128 car.), message ≤ 16 Kio, 5 000 événements par journal et par tour, 256 sources gardées ouvertes |
+| Faux serveur pendant l'installation | HTTPS obligatoire (`https://` exigé), validation du certificat par Windows ; aucune option pour la désactiver |
+
+### Limites connues
+
+- TLS 1.3 seul quand mirador gère lui-même le HTTPS : PowerShell sous
+  Windows Server 2016/2019 et Windows 10 ne peut pas télécharger (l'agent
+  lui-même, en Go, n'est pas concerné). Solutions : proxy inverse avec
+  TLS 1.2, ou `-Binaire` + `-Sha256` (message clair du script).
+- Un seul groupe de processeurs (≤ 64 processeurs logiques).
+- Pas d'essai sur un vrai Windows dans l'environnement de développement :
+  tests des calculs sous Linux, et tâche CI `windows` (runner Windows
+  réel) : collecteurs, journaux d'événements, installation du service par
+  le script, désinstallation, mesure RAM / CPU.

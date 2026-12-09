@@ -29,8 +29,8 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ web
 ## Features
 
 - Enrolment by one-time token, approved in the interface.
-- Metrics (Prometheus TSDB, PromQL) and logs (journald, Docker; syslog
-  through the LAN collector).
+- Metrics (Prometheus TSDB, PromQL) and logs (journald, Docker, Windows
+  event logs; syslog through the LAN collector).
 - Editable dashboards, query help, log search, blocked-traffic map.
 - Alert rules in PromQL: silences, maintenance windows, dependencies,
   grouping, **shadow mode** (everything computed, nothing sent).
@@ -96,7 +96,8 @@ fleets: put the data volume on an SSD, and size the retention (*Settings ›
 Data retention*) to your disk. Details: `PROGRES.md` (SPEC § 167).
 
 Agents: Linux (Debian, Ubuntu and derivatives; amd64, arm64), < 30 MiB of
-memory. Windows agent: planned.
+memory; Windows (Server 2016+, 10, 11; amd64, arm64), installed as a
+service with one PowerShell command, see [docs/en/windows.md](docs/en/windows.md).
 
 ## Documentation
 
@@ -106,6 +107,7 @@ memory. Windows agent: planned.
 | Reverse proxy | [docs/en/reverse-proxy.md](docs/en/reverse-proxy.md) |
 | Official or self-built | [docs/en/distribution.md](docs/en/distribution.md) |
 | Agent installation (FR) | [docs/installation-agent.md](docs/installation-agent.md) |
+| Windows agent | [docs/en/windows.md](docs/en/windows.md) |
 | Web interface (FR) | [docs/interface-web.md](docs/interface-web.md) |
 | Administration (FR) | [docs/administration-serveur.md](docs/administration-serveur.md) |
 | Backup and restore (FR) | [docs/sauvegarde-restauration.md](docs/sauvegarde-restauration.md) |

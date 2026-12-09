@@ -209,7 +209,7 @@ func TestPageAjouter(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, "/machines/add?quoi=n-importe-quoi")
-	if !strings.Contains(corps, "Réglages de la machine Linux") || strings.Contains(corps, "MIRADOR_JETON") {
+	if !strings.Contains(corps, "2. Réglages de la machine<") || strings.Contains(corps, "MIRADOR_JETON") {
 		t.Fatal("page d'ajout par défaut")
 	}
 	if _, corps, _ = b.get(c, "/machines/add?quoi=collecteur"); !strings.Contains(corps, `name="type_machine" value="collecteur"`) {
@@ -221,6 +221,11 @@ func TestPageAjouter(t *testing.T) {
 	if !strings.Contains(corps, "Commande à coller") || !strings.Contains(corps, "mirador-agent-install.sh --serveur https://ADRESSE-INGESTION --nom srv-web") ||
 		!strings.Contains(corps, `data-copier="#commande-ajout"`) {
 		t.Fatal("commande absente après création du jeton")
+	}
+	// Même jeton pour Windows (PowerShell), mêmes choix.
+	if !strings.Contains(corps, `mirador-agent-install.ps1 -Serveur https://ADRESSE-INGESTION -Nom srv-web`) ||
+		!strings.Contains(corps, "/api/agent/v1/install/windows") || !strings.Contains(corps, `data-copier="#commande-windows"`) {
+		t.Fatal("commande Windows absente")
 	}
 	// Nom réservé par l'interface : refusé.
 	b.h.avancer(31 * time.Second)

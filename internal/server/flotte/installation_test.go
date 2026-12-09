@@ -200,3 +200,48 @@ func TestInstallationParTelechargement(t *testing.T) {
 		t.Fatalf("token inconnu accepté : %d", w.Code)
 	}
 }
+
+// Agent Windows (SPEC § 168) : script PowerShell public, binaire embarqué
+// « mirador-agent-windows-ARCH.exe » avec le jeton, jamais signé (pas de
+// version publiée pour Windows), même quand une version Linux est publiée.
+func TestInstallationWindows(t *testing.T) {
+	b := nouveauBanc(t)
+	embarque := filepath.Join(b.dir, "agent")
+	b.f.opt.DossierAgent = embarque
+	_ = os.MkdirAll(embarque, 0o750)
+	contenu := []byte("MZ agent windows amd64")
+	_ = os.WriteFile(filepath.Join(embarque, "mirador-agent-windows-amd64.exe"), contenu, 0o600)
+	_ = os.WriteFile(filepath.Join(embarque, "mirador-agent-linux-amd64"), []byte("linux"), 0o600)
+	jeton, err := CreerJeton(ctx, b.db, time.Hour, "admin", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := b.requete(http.MethodGet, protocole.CheminInstallationWindows, "", nil, "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "mirador-agent-install.ps1") || w.Body.Len() != len(installagent.ScriptWindows) ||
+		!strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
+		t.Fatalf("script Windows : %d %q", w.Code, w.Header())
+	}
+	url := protocole.CheminInstallationBinaire + "?arch=amd64&systeme=windows"
+	if w := b.requete(http.MethodGet, url, "", nil, "198.51.100.40"); w.Code != http.StatusUnauthorized {
+		t.Fatalf("sans jeton : %d", w.Code)
+	}
+	w = b.requete(http.MethodGet, url, jeton, nil, "")
+	he := sha256.Sum256(contenu)
+	if w.Code != http.StatusOK || w.Body.String() != string(contenu) || w.Header().Get(EnteteSHA256) != hex.EncodeToString(he[:]) ||
+		w.Header().Get(EnteteSigne) != "non" {
+		t.Fatalf("binaire Windows : %d %q", w.Code, w.Header())
+	}
+	for _, q := range []string{"?arch=amd64&systeme=macos", "?arch=amd64&systeme=windows&produit=mirador-collector", "?arch=386&systeme=windows"} {
+		if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+q, jeton, nil, ""); w.Code != http.StatusBadRequest {
+			t.Errorf("%s : %d", q, w.Code)
+		}
+	}
+	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm64&systeme=windows", jeton, nil, ""); w.Code != http.StatusNotFound {
+		t.Errorf("arm64 absent : %d", w.Code)
+	}
+	// Version Linux publiée : le binaire Windows reste celui de l'image.
+	_, _ = b.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '"1.2.0"', 1, 'test')`, cleCible)
+	if w := b.requete(http.MethodGet, url, jeton, nil, ""); w.Code != http.StatusOK || w.Body.String() != string(contenu) {
+		t.Fatalf("version Linux servie à Windows : %d", w.Code)
+	}
+}

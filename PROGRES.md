@@ -2448,6 +2448,32 @@ défauts figés par la migration 0049 (fuseau, pays, assistant marqué
 fait). Seul conseil : `TZ=Europe/Paris` dans le `.env` du VPS, pour l'heure
 des journaux du serveur (le compose passe à `TZ: ${TZ:-UTC}`).
 
+## Agent Windows (09/12, SPEC § 168) **[À valider]**
+
+Demande : « Fais l'agent Windows » (lot 4 de § 167).
+
+| Partie | Fait | Essais |
+|---|---|---|
+| Collecte | CPU, mémoire (et mémoire engagée), volumes, activité disque, réseau, version, services ; noms `node_*` comme sous Linux | calculs testés sous Linux ; collecte réelle : CI Windows |
+| Journaux | *System* et *Application* (wevtapi), même chaîne que journald (masquage, débit) | formats testés sous Linux ; lecture réelle d'un événement écrit : CI Windows |
+| Service | compte virtuel `NT SERVICE\mirador-agent`, relance, droits des dossiers (SDDL), `agent.log` tournant | CI Windows : installation par le script, service en marche sous son compte, retrait |
+| Installation | `mirador-agent-install.ps1` (une commande, affichée dans *Machines › Ajouter*), `-Binaire`, `-Sha256`, `-Desinstaller` | contrôles statiques (Go) ; vraie installation : CI Windows |
+| Serveur | binaires Windows dans l'image et les Releases, routes `install/windows` et `systeme=windows`, modèle « Windows », modèle « Linux » limité à Linux | tests Go |
+| Linux | inchangé (fichiers propres à Linux étiquetés `linux`) | suite complète |
+
+**Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
+- binaire : 8,7 Mo (amd64), 7,9 Mo (arm64) ; image du serveur : +16,5 Mo ;
+- RAM / CPU sous Windows : mesurés par la tâche CI `windows` (2 min 30
+  de collecte, au premier plan) : voir ci-dessous (résultat de la CI).
+
+**À valider par l'utilisateur** (sur une machine Windows de test) :
+1. *Machines › Ajouter* : copier la commande Windows, la coller dans
+   PowerShell en administrateur ; approuver la machine.
+2. Me coller la sortie de :
+   `Get-Service mirador-agent; Get-Content C:\ProgramData\mirador-agent\donnees\agent.log -Tail 20`
+3. Vérifier dans l'interface : page de la machine (CPU, mémoire, disques),
+   logs (`ident:System`), modèle « Windows » proposé.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).

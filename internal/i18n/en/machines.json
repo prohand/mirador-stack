@@ -116,8 +116,8 @@
   "1. Quoi ?": "1. What?",
   "Ce que l'on ajoute": "What to add",
   "Le plus courant": "Most common",
-  "Machine Linux": "Linux machine",
-  "Serveur, VPS, Proxmox, Raspberry… On y installe": "Server, VPS, Proxmox, Raspberry… Install on it:",
+  "Machine Linux ou Windows": "Linux or Windows machine",
+  "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe": "Server, VPS, Proxmox, Raspberry, Windows Server… Install on it:",
   "Collecteur du LAN": "LAN collector",
   "Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent.": "A Debian/Ubuntu machine on the LAN (an LXC is enough) that collects from devices without an agent.",
   "Équipement sans agent": "Agentless device",
@@ -151,7 +151,7 @@
   "Voir la page de %s": "Open the page of %s",
   "Ajouter un autre équipement": "Add another device",
   "2. Réglages du collecteur": "2. Collector settings",
-  "2. Réglages de la machine Linux": "2. Linux machine settings",
+  "2. Réglages de la machine": "2. Machine settings",
   "Vide : le nom d'hôte de la machine": "Empty: the machine's host name",
   "nom d'hôte": "host name",
   "Options :": "Options:",
@@ -519,5 +519,9 @@
   "%d échec dans la vague « %s »": "%d failure in wave \"%s\"",
   "%d échecs dans la vague « %s »": "%d failures in wave \"%s\"",
   "mis en pause par %s": "paused by %s",
-  "équipement": "device"
+  "équipement": "device",
+  "3. Sur la machine Linux, en root, coller :": "3. On the Linux machine, as root, paste:",
+  "Ou sur une machine Windows, dans PowerShell en administrateur :": "Or on a Windows machine, in PowerShell as administrator:",
+  "Copier la commande Windows": "Copy Windows command",
+  "Windows Server 2016 ou plus récent, Windows 10 ou 11 (64 bits). Pas de mise à jour automatique sous Windows pour l'instant.": "Windows Server 2016 or later, Windows 10 or 11 (64-bit). No automatic updates on Windows yet."
 }

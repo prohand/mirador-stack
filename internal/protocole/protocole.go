@@ -36,7 +36,9 @@ const (
 	CheminInstallationBinaire = "/api/agent/v1/install/binary" // GET : binaire (?arch=amd64|arm64[&produit=mirador-collector])
 	// CheminInstallationCollecteur : script d'installation de mirador-collector.
 	CheminInstallationCollecteur = "/api/agent/v1/install/collecteur"
-	CheminCles                   = "/api/agent/v1/cles" // GET : clés publiques de signature (texte)
+	// CheminInstallationWindows : script PowerShell de l'agent Windows (SPEC § 168).
+	CheminInstallationWindows = "/api/agent/v1/install/windows"
+	CheminCles                = "/api/agent/v1/cles" // GET : clés publiques de signature (texte)
 	// CheminDirect : relevé « en direct » de la page d'une machine (SPEC § 97).
 	CheminDirect = "/api/agent/v1/direct" // POST : JSON (Direct)
 	// CheminEvenement : panne vue par l'agent tout de suite (SPEC § 98).
@@ -149,6 +151,12 @@ const CapaciteIpamDhcp = "ipam_dhcp"
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
 const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp
 
+// CapacitesWindows : celles de l'agent Windows (SPEC § 168). Ni Proxmox,
+// ni IPAM, ni relevé en direct, ni retrait d'éléments, ni réessai de mise
+// à jour (pas de mise à jour automatique) : le serveur ne lui envoie pas
+// ces réglages.
+const CapacitesWindows = CapaciteSurveillance + "," + CapaciteChecks + "," + CapaciteVerifier
+
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).
 type DemandeEnrolement struct {
@@ -205,6 +213,9 @@ const (
 	ParametreVersion      = "version"
 	ParametreArchitecture = "arch"
 	ParametreProduit      = "produit" // installation : mirador-agent (défaut) ou mirador-collector
+	// ParametreSysteme : installation, « windows » pour l'agent Windows
+	// (absent : Linux).
+	ParametreSysteme = "systeme"
 )
 
 // ReponseMaj : version assignée à cette machine par l'interface.

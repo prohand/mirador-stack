@@ -96,6 +96,7 @@ func (f *Flotte) Routes(m *http.ServeMux) {
 	m.HandleFunc("GET "+protocole.CheminBinaire, f.binaire)
 	m.HandleFunc("GET "+protocole.CheminInstallation, f.scriptInstallation)
 	m.HandleFunc("GET "+protocole.CheminInstallationCollecteur, f.scriptInstallationCollecteur)
+	m.HandleFunc("GET "+protocole.CheminInstallationWindows, f.scriptInstallationWindows)
 	m.HandleFunc("GET "+protocole.CheminInstallationBinaire, f.binaireAInstaller)
 	m.HandleFunc("GET "+protocole.CheminCles, f.cles)
 	m.HandleFunc("POST "+protocole.CheminDirect, f.recevoirDirect)

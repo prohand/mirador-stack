@@ -30,8 +30,8 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ int
 ## Fonctions
 
 - Enrôlement par jeton à usage unique, approuvé dans l'interface.
-- Métriques (TSDB Prometheus, PromQL) et logs (journald, Docker ; syslog
-  par le collecteur du réseau local).
+- Métriques (TSDB Prometheus, PromQL) et logs (journald, Docker, journaux
+  d'événements Windows ; syslog par le collecteur du réseau local).
 - Tableaux de bord modifiables, aide aux requêtes, recherche dans les logs,
   carte des flux bloqués.
 - Règles d'alerte en PromQL : silences, maintenances, dépendances,
@@ -104,7 +104,8 @@ conservation réglée selon le disque (*Réglages › Conservation des
 données*). Détail : `PROGRES.md` (SPEC § 167).
 
 Agents : Linux (Debian, Ubuntu et dérivées ; amd64, arm64), < 30 Mio de
-mémoire. Agent Windows : prévu.
+mémoire ; Windows (Server 2016 et plus, 10, 11 ; amd64, arm64), installé
+comme service en une commande PowerShell, voir [docs/windows.md](docs/windows.md).
 
 ## Documentation
 
@@ -114,6 +115,7 @@ mémoire. Agent Windows : prévu.
 | Proxy inverse | [docs/proxy-inverse.md](docs/proxy-inverse.md) |
 | Version officielle ou la vôtre | [docs/distribution.md](docs/distribution.md) |
 | Installer un agent | [docs/installation-agent.md](docs/installation-agent.md) |
+| Agent Windows | [docs/windows.md](docs/windows.md) |
 | Déployer beaucoup d'agents | [docs/deploiement-agents.md](docs/deploiement-agents.md) |
 | Interface web | [docs/interface-web.md](docs/interface-web.md) |
 | Administration | [docs/administration-serveur.md](docs/administration-serveur.md) |

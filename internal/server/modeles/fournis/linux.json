@@ -4,7 +4,7 @@
  "titre": "Linux",
  "icone": "machines",
  "description": "Socle de toute machine Linux : services systemd, mises à jour en attente, et seuils CPU, charge, mémoire, disque et inodes réglables par machine.",
- "detection": "count by (instance) (node_uname_info)",
+ "detection": "count by (instance) (node_uname_info{sysname=\"Linux\"})",
  "config": {
   "systemd": true,
   "mises_a_jour": true,

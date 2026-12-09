@@ -1,0 +1,235 @@
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# mirador-agent-install.ps1 - installation de mirador-agent sous Windows
+#
+# Installe l'agent comme service Windows (SPEC § 168) :
+#   - binaire dans %ProgramFiles%\mirador-agent (modifiable par les
+#     administrateurs seulement) ;
+#   - configuration dans %ProgramData%\mirador-agent, état (token, tampon,
+#     journal agent.log) dans %ProgramData%\mirador-agent\donnees ;
+#   - service « mirador-agent » sous le compte virtuel NT SERVICE\mirador-agent
+#     (aucun mot de passe, aucun droit d'administrateur), démarrage
+#     automatique différé, relancé en cas d'échec.
+#
+# L'agent n'ouvre aucun port et n'exécute aucun ordre reçu.
+#
+# Usage (PowerShell en administrateur) :
+#   .\mirador-agent-install.ps1 -Serveur https://mirador.example.org -Jeton mirador_enrol_...
+#   $env:MIRADOR_JETON = 'mirador_enrol_...'; .\mirador-agent-install.ps1 -Serveur https://...
+#       (jeton par variable : absent de l'historique des commandes)
+#   .\mirador-agent-install.ps1 -Serveur https://... -Jeton ... -Binaire .\mirador-agent-windows-amd64.exe
+#       (binaire déjà téléchargé, par exemple depuis la page des versions)
+#   .\mirador-agent-install.ps1 -Desinstaller [-Purger]
+#
+# Options :
+#   -Serveur URL        adresse de mirador-server (https://...)        OBLIGATOIRE
+#   -Jeton VALEUR       jeton d'enrôlement à usage unique (interface : Machines >
+#                       Ajouter) ; sinon $env:MIRADOR_JETON. Inutile si la
+#                       machine est déjà enrôlée (token présent).
+#   -Nom NOM            nom de la machine (défaut : nom de l'ordinateur, en minuscules)
+#   -Site NOM, -Environnement NOM
+#                       étiquettes proposées (sinon choisies dans l'interface)
+#   -Binaire FICHIER    exécutable à installer au lieu de le télécharger
+#   -Sha256 EMPREINTE   empreinte SHA-256 attendue du binaire (fichier
+#                       SHA256SUMS de la version) : refus si elle diffère
+#   -SansLogs           ne pas envoyer les journaux d'événements
+#   -SansMetriques      ne pas envoyer les métriques de la machine
+#   -Desinstaller       arrêter et retirer le service et le binaire
+#   -Purger             avec -Desinstaller : effacer aussi configuration et état
+#
+# Vérification du binaire : Windows PowerShell 5.1 ne sait pas vérifier une
+# signature Ed25519. Le binaire téléchargé est comparé à l'empreinte envoyée
+# par le serveur (même connexion HTTPS) et, si -Sha256 est donné, à celle
+# publiée avec la version. Voir docs/en/windows.md.
+
+[CmdletBinding()]
+param(
+    [string]$Serveur,
+    [string]$Jeton = $env:MIRADOR_JETON,
+    [string]$Nom,
+    [string]$Site,
+    [string]$Environnement,
+    [string]$Binaire,
+    [string]$Sha256,
+    [switch]$SansLogs,
+    [switch]$SansMetriques,
+    [switch]$Desinstaller,
+    [switch]$Purger
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue' # téléchargement bien plus rapide sous PowerShell 5.1
+Set-StrictMode -Version 3
+
+$NomService = 'mirador-agent'
+$DossierProgramme = Join-Path $env:ProgramFiles 'mirador-agent'
+$Exe = Join-Path $DossierProgramme 'mirador-agent.exe'
+$DossierConfig = Join-Path $env:ProgramData 'mirador-agent'
+$DossierEtat = Join-Path $DossierConfig 'donnees'
+$Config = Join-Path $DossierConfig 'agent.conf'
+$FormatNom = '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$'
+
+function Arreter([string]$message) {
+    Write-Host "ERREUR : $message" -ForegroundColor Red
+    exit 1
+}
+
+function Ecrire-SansBOM([string]$chemin, [string]$texte) {
+    # UTF-8 sans BOM, fins de ligne « \n » (lu par l'agent comme sous Linux).
+    [IO.File]::WriteAllText($chemin, $texte.Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+}
+
+function Valeur-Config([string]$cle) {
+    # Valeur d'une clé de la configuration en place (réinstallation).
+    if (-not (Test-Path -LiteralPath $Config)) { return '' }
+    foreach ($ligne in Get-Content -LiteralPath $Config) {
+        if ($ligne -match "^$cle=(.*)$") { return $Matches[1].Trim() }
+    }
+    return ''
+}
+
+# --- Droits ---------------------------------------------------------------------------------
+$identite = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $identite.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Arreter 'lancer PowerShell en administrateur'
+}
+
+# --- Désinstallation ------------------------------------------------------------------------
+if ($Desinstaller) {
+    if (Test-Path -LiteralPath $Exe) {
+        & $Exe -service desinstaller
+        if ($LASTEXITCODE -ne 0) { Arreter 'le service ne peut pas être retiré' }
+    }
+    if (Test-Path -LiteralPath $DossierProgramme) { Remove-Item -LiteralPath $DossierProgramme -Recurse -Force }
+    if ($Purger -and (Test-Path -LiteralPath $DossierConfig)) {
+        Remove-Item -LiteralPath $DossierConfig -Recurse -Force
+        Write-Host 'Configuration et état effacés (la machine doit être retirée dans l''interface).'
+    }
+    Write-Host 'mirador-agent désinstallé.'
+    exit 0
+}
+
+# --- Contrôles ------------------------------------------------------------------------------
+if (-not $Serveur) { Arreter '-Serveur est obligatoire (https://...)' }
+$Serveur = $Serveur.TrimEnd('/')
+if ($Serveur -notmatch '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$') {
+    Arreter '-Serveur doit être une adresse https:// (sans espace ni paramètre)'
+}
+if ($Jeton -and $Jeton -notmatch '^[A-Za-z0-9_-]{20,256}$') { Arreter 'jeton mal formé' }
+if ($Sha256 -and $Sha256 -notmatch '^[0-9A-Fa-f]{64}$') { Arreter '-Sha256 : 64 caractères hexadécimaux' }
+if (-not $Nom) { $Nom = Valeur-Config 'MIRADOR_NOM' }
+if (-not $Nom) { $Nom = $env:COMPUTERNAME.ToLowerInvariant() }
+if ($Nom -notmatch $FormatNom) { Arreter "nom de machine invalide : $Nom (-Nom pour le choisir)" }
+if (-not $Site) { $Site = Valeur-Config 'MIRADOR_SITE' }
+if (-not $Environnement) { $Environnement = Valeur-Config 'MIRADOR_ENV' }
+foreach ($e in @($Site, $Environnement)) {
+    if ($e -and $e -notmatch $FormatNom) { Arreter "étiquette invalide : $e" }
+}
+$tokenPresent = Test-Path -LiteralPath (Join-Path $DossierEtat 'token')
+if (-not $Jeton -and -not $tokenPresent) {
+    Arreter 'jeton d''enrôlement requis (-Jeton ou $env:MIRADOR_JETON) : interface, Machines > Ajouter'
+}
+
+# Architecture : celle du système, même depuis un PowerShell 32 bits.
+$arch = $env:PROCESSOR_ARCHITECTURE
+if ($env:PROCESSOR_ARCHITEW6432) { $arch = $env:PROCESSOR_ARCHITEW6432 }
+switch ($arch) {
+    'AMD64' { $arch = 'amd64' }
+    'ARM64' { $arch = 'arm64' }
+    default { Arreter "architecture $arch non prise en charge (amd64 ou arm64)" }
+}
+
+# TLS 1.2 et 1.3 (s'il existe : Windows Server 2022, Windows 11).
+$protocoles = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+if ([enum]::GetNames([Net.SecurityProtocolType]) -contains 'Tls13') {
+    $protocoles = $protocoles -bor [Net.SecurityProtocolType]::Tls13
+}
+[Net.ServicePointManager]::SecurityProtocol = $protocoles
+
+# --- Binaire --------------------------------------------------------------------------------
+$temp = Join-Path $env:TEMP ('mirador-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $temp | Out-Null
+try {
+    $nouveau = Join-Path $temp 'mirador-agent.exe'
+    $attendu = ''
+    if ($Binaire) {
+        if (-not (Test-Path -LiteralPath $Binaire -PathType Leaf)) { Arreter "binaire introuvable : $Binaire" }
+        Copy-Item -LiteralPath $Binaire -Destination $nouveau
+    } else {
+        # Jeton d'enrôlement, ou token de la machine déjà enrôlée.
+        $cle = $Jeton
+        if (-not $cle) { $cle = (Get-Content -LiteralPath (Join-Path $DossierEtat 'token') -Raw).Trim() }
+        $url = "$Serveur/api/agent/v1/install/binary?arch=$arch&systeme=windows"
+        try {
+            $r = Invoke-WebRequest -Uri $url -Headers @{ Authorization = "Bearer $cle" } -UseBasicParsing -OutFile $nouveau -PassThru
+        } catch {
+            Write-Host "Téléchargement impossible : $($_.Exception.Message)"
+            Write-Host 'Causes possibles : jeton expiré ou déjà utilisé, adresse non autorisée,'
+            Write-Host 'ou serveur en TLS 1.3 seul (non pris en charge par ce Windows) :'
+            Write-Host 'télécharger alors le binaire de la version et relancer avec -Binaire et -Sha256.'
+            exit 1
+        }
+        $attendu = [string]$r.Headers['X-Mirador-SHA256']
+        if (-not $attendu) { Arreter 'le serveur n''a pas envoyé l''empreinte du binaire' }
+        Write-Host "Version téléchargée : $([string]$r.Headers['X-Mirador-Version'])"
+    }
+    $empreinte = (Get-FileHash -Algorithm SHA256 -LiteralPath $nouveau).Hash.ToLowerInvariant()
+    if ($attendu -and $empreinte -ne $attendu.ToLowerInvariant()) {
+        Arreter "empreinte différente de celle annoncée par le serveur ($empreinte)"
+    }
+    if ($Sha256) {
+        if ($empreinte -ne $Sha256.ToLowerInvariant()) { Arreter "empreinte différente de -Sha256 ($empreinte)" }
+        Write-Host 'Empreinte conforme à -Sha256.'
+    } else {
+        Write-Host "Empreinte SHA-256 : $empreinte"
+        Write-Host '(à comparer avec SHA256SUMS de la version, ou relancer avec -Sha256)'
+    }
+    # Contrôle : le binaire se lance et dit sa version.
+    $sortie = & $nouveau -version
+    if ($LASTEXITCODE -ne 0 -or "$sortie" -notmatch '^mirador-agent ') { Arreter 'le binaire ne démarre pas' }
+
+    # --- Mise en place ------------------------------------------------------------------
+    $service = Get-Service -Name $NomService -ErrorAction SilentlyContinue
+    if ($service -and $service.Status -ne 'Stopped') {
+        Stop-Service -Name $NomService -Force
+        (Get-Service -Name $NomService).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
+    }
+    New-Item -ItemType Directory -Path $DossierProgramme -Force | Out-Null
+    Copy-Item -LiteralPath $nouveau -Destination $Exe -Force
+
+    # Service, dossiers et droits (l'agent lui-même, en local).
+    & $Exe -service installer -config $Config
+    if ($LASTEXITCODE -ne 0) { Arreter 'installation du service impossible' }
+
+    $lignes = @(
+        '# agent.conf - généré par mirador-agent-install.ps1 (mode mirador-server)',
+        '# Format CLE=valeur. Une clé inconnue empêche le démarrage (sécurité).',
+        '# Le token est dans donnees\token, jamais ici. Les autres réglages viennent',
+        '# de l''interface de mirador (configuration distante).',
+        '',
+        "MIRADOR_NOM=$Nom"
+    )
+    if ($Site) { $lignes += "MIRADOR_SITE=$Site" }
+    if ($Environnement) { $lignes += "MIRADOR_ENV=$Environnement" }
+    $lignes += "MIRADOR_SERVEUR=$Serveur"
+    $lignes += 'MIRADOR_METRIQUES=' + $(if ($SansMetriques) { 'non' } else { 'oui' })
+    $lignes += 'MIRADOR_JOURNAL=' + $(if ($SansLogs) { 'non' } else { 'oui' })
+    Ecrire-SansBOM $Config (($lignes -join "`n") + "`n")
+    if ($Jeton -and -not $tokenPresent) {
+        Ecrire-SansBOM (Join-Path $DossierEtat 'jeton') ($Jeton + "`n")
+    }
+
+    & $Exe -verifier -config $Config
+    if ($LASTEXITCODE -ne 0) { Arreter 'configuration refusée par l''agent (voir ci-dessus)' }
+
+    Start-Service -Name $NomService
+    (Get-Service -Name $NomService).WaitForStatus('Running', [TimeSpan]::FromSeconds(30))
+    Write-Host ''
+    Write-Host "mirador-agent installé et démarré (machine $Nom)."
+    if ($Jeton -and -not $tokenPresent) {
+        Write-Host 'Approuver la machine dans l''interface (Machines) : l''agent attend l''approbation.'
+    }
+    Write-Host "Journal de l'agent : $(Join-Path $DossierEtat 'agent.log')"
+} finally {
+    Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
+}

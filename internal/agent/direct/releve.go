@@ -336,10 +336,10 @@ func (r *Releveur) annoter(liste []proc, maintenant time.Time) []protocole.Proce
 	for _, p := range liste {
 		x := protocole.ProcessusDirect{PID: p.pid, Nom: p.nom, CPU: arrondi(p.cpu), Memoire: p.rss}
 		if st, err := os.Stat(filepath.Join(r.Proc, strconv.Itoa(p.pid))); err == nil {
-			if s, ok := st.Sys().(*syscall.Stat_t); ok {
-				x.Utilisateur = r.utilisat[s.Uid]
+			if uid, ok := proprietaire(st); ok {
+				x.Utilisateur = r.utilisat[uid]
 				if x.Utilisateur == "" {
-					x.Utilisateur = strconv.FormatUint(uint64(s.Uid), 10)
+					x.Utilisateur = strconv.FormatUint(uint64(uid), 10)
 				}
 			}
 		}

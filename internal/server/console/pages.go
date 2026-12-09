@@ -422,6 +422,7 @@ type donneesAjout struct {
 	// Jeton tout juste créé (affiché une seule fois) et options du script
 	// (« --nom », « --sans-logs », « --auto-update »…).
 	Jeton, OptionEnvoi string
+	OptionsWindows     string // mêmes choix, pour mirador-agent-install.ps1
 	// Équipement sans agent (OPNsense / Telegraf) tout juste créé : son
 	// token n'est affiché qu'ici, une seule fois.
 	Equipement, TokenEquipement string
@@ -651,12 +652,13 @@ func (c *Console) postJeton(q *req) {
 	d.Jeton = j
 	collecteur := d.Quoi == "collecteur"
 	// Ce que la machine enverra (modifiable ensuite : Configuration des agents).
-	var options []string
+	var options, windows []string
 	// Nom choisi : repris dans la commande, pour que le journal de la machine
 	// porte le même nom que l'interface (sinon : son nom d'hôte). Déjà
 	// vérifié (lettres, chiffres, « . », « _ », « - ») : sûr dans la commande.
 	if nom := strings.ToLower(strings.TrimSpace(q.r.PostFormValue("nom"))); nom != "" && flotte.FormatNom.MatchString(nom) {
 		options = append(options, "--nom", nom)
+		windows = append(windows, "-Nom", nom)
 	}
 	switch q.r.PostFormValue("envoi") {
 	case "metriques":
@@ -664,11 +666,13 @@ func (c *Console) postJeton(q *req) {
 			break // le collecteur ne lit pas les logs de sa machine
 		}
 		options = append(options, "--sans-logs")
+		windows = append(windows, "-SansLogs")
 	case "logs":
 		if collecteur {
 			break
 		}
 		options = append(options, "--sans-metriques")
+		windows = append(windows, "-SansMetriques")
 	}
 	// Mises à jour automatiques signées : décidées sur la machine (option du
 	// script, fichier local root), jamais par le serveur seul.
@@ -676,6 +680,7 @@ func (c *Console) postJeton(q *req) {
 		options = append(options, "--auto-update")
 	}
 	d.OptionEnvoi = strings.Join(options, " ")
+	d.OptionsWindows = strings.Join(windows, " ")
 	c.flash(q, "jeton d'enrôlement créé : à utiliser une seule fois, il n'est affiché qu'ici", "")
 	c.rendre(q, "machines-ajouter", "Ajouter une machine", "machines", d)
 }

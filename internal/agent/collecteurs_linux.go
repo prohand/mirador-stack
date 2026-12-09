@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//go:build linux
+
+package agent
+
+import (
+	"log/slog"
+
+	"mirador-stack/internal/agent/checks"
+	"mirador-stack/internal/agent/collect"
+	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/logs"
+)
+
+// Collecteurs renvoie la liste des collecteurs selon la configuration.
+func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
+	liste := []collect.Collecteur{
+		collect.NewCPU(cfg.RacineProc),
+		collect.NewCharge(cfg.RacineProc),
+		collect.NewMemoire(cfg.RacineProc),
+		collect.NewVMStat(cfg.RacineProc),
+		collect.NewPression(cfg.RacineProc),
+		collect.NewDisques(cfg.RacineProc, cfg.ExclureDisques, cfg.IgnorerDisques...),
+		// Suivi de connexions et descripteurs de fichiers (revue du 29/11) ;
+		// dans un conteneur, file-nr (celui de l'hôte) est ignoré (SPEC § 125).
+		collect.NewNoyau(cfg.RacineProc, collect.Conteneur() != ""),
+		collect.NewReseau(cfg.RacineProc, cfg.ExclureInterfaces, cfg.IgnorerInterfaces...),
+		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
+		collect.NewUname(),
+		// Adresses et ports ouverts : sondes proposées dans l'interface (SPEC § 60).
+		ecoutes(cfg),
+		// Processus les plus gourmands, chaque minute : « cause probable » des alertes (SPEC § 98).
+		collect.NewProcessus(cfg.RacineProc),
+	}
+	// Voisins ARP / NDP (IPAM, SPEC § 163) : seulement si le serveur l'a
+	// demandé ; au rythme des adresses (5 min).
+	if cfg.IpamVoisins {
+		liste = append(liste, collect.NewVoisins(cfg.RacineProc))
+	}
+	// Baux du serveur DHCP local (IPAM sans Leazone, SPEC § 167) : seulement
+	// si le serveur l'a demandé ; rien n'est envoyé sans fichier de baux.
+	if cfg.IpamDhcp {
+		liste = append(liste, collect.NewBauxDHCP("/"))
+	}
+	// Matériel (capteurs, ventilateurs, ZFS, RAID logiciel) : pas dans un
+	// conteneur, où /sys et /proc montrent celui de l'hôte (SPEC § 125).
+	if collect.Conteneur() == "" {
+		// Ventilateurs, ZFS, RAID logiciel : envoyés s'ils sont activés,
+		// sinon seulement signalés à l'interface (SPEC.md § 19).
+		liste = append(liste, collect.NewMateriel(cfg.RacineSys, cfg.RacineProc, cfg.Ventilateurs, cfg.ZFS, cfg.Mdraid))
+		if cfg.Temperatures {
+			liste = append(liste, collect.NewTemperatures(cfg.RacineSys))
+		}
+	} else if journal != nil {
+		journal.Info("agent dans un conteneur : capteurs, ventilateurs, ZFS et RAID de l'hôte ignorés", "conteneur", collect.Conteneur())
+	}
+	// Résultats de l'assistant root (pare-feu, SMART, certificats) : rien
+	// n'est envoyé tant que l'assistant n'a pas écrit son fichier.
+	r := collect.NewRacine(cfg.FichierRoot)
+	r.SansPareFeu, r.SansSmart, r.SansCertificats = !cfg.EnvoyerPareFeu, !cfg.EnvoyerSmart, !cfg.EnvoyerCertificats
+	// Nœud Proxmox : consommation des invités lue dans les cgroups (SPEC.md § 23.7).
+	if collect.ProxmoxPresent(cfg.RacineSys) {
+		px := collect.NewProxmox(cfg.RacineSys)
+		px.DisquesRacine = r.DisquesVM
+		liste = append(liste, px)
+		r.Proxmox = true
+	}
+	r.IgnorerCertificats(cfg.CertificatsIgnorer)
+	liste = append(liste, r)
+	if cfg.Systemd {
+		s := collect.NewSystemd(cfg.SystemdIgnorer)
+		if cfg.SystemdValidation {
+			s.Valider(cfg.SystemdSurveiller)
+		}
+		liste = append(liste, s)
+	}
+	if cfg.MisesAJour {
+		liste = append(liste, collect.NewMisesAJour())
+	}
+	// Checks des modèles de surveillance (SPEC.md § 24.10), sauf refus local.
+	// « contient » : refus local (MIRADOR_CHECKS_CONTIENT=non) et un
+	// changement par heure au plus (revue du 28/11, M4).
+	if cfg.ChecksActifs && len(cfg.Checks) > 0 {
+		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal}
+		if cfg.Serveur != "" {
+			o.FichierContient = checks.FichierContient(cfg.FichierConfigDistante)
+		}
+		liste = append(liste, checks.NouveauAvec(cfg.Checks, cfg.RacineProc, o))
+	}
+	if cfg.Docker != "" && cfg.DockerMetriques {
+		if d, err := collect.NewDocker(cfg.Docker); err == nil {
+			// Sortie du test de santé masquée comme les logs (SPEC § 123).
+			if m, err := logs.NewMasqueur(cfg.Masquage, cfg.MasquagePerso); err == nil {
+				d.Masquer = m.Masquer
+			}
+			liste = append(liste, d)
+		} else {
+			journal.Error("collecteur Docker désactivé", "erreur", err)
+		}
+	}
+	return liste
+}
+
+// ecoutes : adresses et ports ouverts ; avec l'IPAM (SPEC § 158), préfixe
+// et MAC des adresses en plus.
+func ecoutes(cfg config.Agent) *collect.Ecoutes {
+	e := collect.NewEcoutes(cfg.RacineProc)
+	e.IPAM, e.Sys = cfg.Ipam, cfg.RacineSys
+	return e
+}

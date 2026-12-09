@@ -232,7 +232,7 @@ const (
 
 // Defaut renvoie une configuration remplie avec les valeurs par défaut.
 func Defaut() Agent {
-	return Agent{
+	a := Agent{
 		Intervalle:            30 * time.Second,
 		IntervalleLent:        60 * time.Second,
 		ProxmoxDisques:        5 * time.Minute,
@@ -258,7 +258,7 @@ func Defaut() Agent {
 		EnvoyerCertificats:    true,
 		Certificats:           certificatsDefaut(),
 		CertificatsDistants:   true,
-		FichierRoot:           "/run/mirador-agent/root.json",
+		FichierRoot:           filepath.Join(DossierExecution, "root.json"),
 		Metriques:             true,
 		Journal:               true,
 		TamponLogs:            4 << 20,
@@ -266,19 +266,21 @@ func Defaut() Agent {
 		LogsRafale:            500,
 		LogsBruit:             BruitDefaut,
 		Masquage:              []string{"mots_de_passe", "tokens", "cles_api", "autorisation", "cartes"},
-		FichierCurseur:        "/var/lib/mirador-agent/journal.cursor",
+		FichierCurseur:        filepath.Join(DossierEtat, "journal.cursor"),
 		LogsDocker:            true,
-		FichierToken:          "/etc/mirador-agent/token", // #nosec G101 -- chemin du fichier, pas un secret
-		FichierCles:           "/etc/mirador-agent/cles-publiques.txt",
-		FichierJeton:          "/var/lib/mirador-agent/jeton",
-		FichierConfigDistante: "/var/lib/mirador-agent/config-distante.json",
-		FichierActualiser:     "/var/lib/mirador-agent/actualiser-racine",
-		DossierTampon:         "/var/lib/mirador-agent/tampon",
+		FichierToken:          filepath.Join(DossierConfig, "token"), // #nosec G101 -- chemin du fichier, pas un secret
+		FichierCles:           filepath.Join(DossierConfig, "cles-publiques.txt"),
+		FichierJeton:          filepath.Join(DossierEtat, "jeton"),
+		FichierConfigDistante: filepath.Join(DossierEtat, "config-distante.json"),
+		FichierActualiser:     filepath.Join(DossierEtat, "actualiser-racine"),
+		DossierTampon:         filepath.Join(DossierEtat, "tampon"),
 		TamponDisque:          20 << 20,
 		EnvoiAllege:           true,
 		MajRacine:             true,
-		DossierBin:            "/var/lib/mirador-agent/bin",
+		DossierBin:            filepath.Join(DossierEtat, "bin"),
 	}
+	adapterSysteme(&a)
+	return a
 }
 
 // Noms de machine trop génériques : ils mélangeraient les métriques de
@@ -331,10 +333,10 @@ func (a *Agent) Valider() error {
 			ajoute("MIRADOR_URL_LOGS : %v", err)
 		}
 	}
-	if !strings.HasPrefix(a.FichierToken, "/") {
+	if !filepath.IsAbs(a.FichierToken) {
 		ajoute("MIRADOR_FICHIER_TOKEN doit être un chemin absolu")
 	}
-	if !strings.HasPrefix(a.FichierCles, "/") {
+	if !filepath.IsAbs(a.FichierCles) {
 		ajoute("MIRADOR_FICHIER_CLES doit être un chemin absolu")
 	}
 	if a.Intervalle < intervalleMin || a.Intervalle > intervalleMax {
@@ -450,10 +452,10 @@ func (a *Agent) Valider() error {
 	if _, err := logs.NewMasqueur(a.Masquage, a.MasquagePerso); err != nil {
 		ajoute("masquage : %v", err)
 	}
-	if !strings.HasPrefix(a.FichierCurseur, "/") {
+	if !filepath.IsAbs(a.FichierCurseur) {
 		ajoute("MIRADOR_FICHIER_CURSEUR doit être un chemin absolu")
 	}
-	if !strings.HasPrefix(a.FichierRoot, "/") {
+	if !filepath.IsAbs(a.FichierRoot) {
 		ajoute("MIRADOR_FICHIER_ROOT doit être un chemin absolu")
 	}
 	switch a.NiveauLog {
@@ -895,8 +897,8 @@ func LireToken(chemin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if info.Mode().Perm()&0o004 != 0 {
-		return "", fmt.Errorf("%s est lisible par tous : chmod 0640 ou 0600", chemin)
+	if lisibleParTous(chemin, info) {
+		return "", fmt.Errorf("%s est lisible par tous : %s", chemin, conseilDroits)
 	}
 	brut, err := os.ReadFile(chemin) // #nosec G304 -- chemin issu de la configuration validée
 	if err != nil {
