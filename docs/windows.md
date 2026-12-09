@@ -46,12 +46,17 @@ EMPREINTE` (refuser un binaire d'une autre empreinte).
 
 ### Anciens Windows et TLS 1.3
 
-Quand mirador-server gère lui-même le HTTPS, il n'accepte **que TLS 1.3**.
-PowerShell sous Windows Server 2016/2019 et Windows 10 ne sait pas faire de
-TLS 1.3 : le téléchargement échoue. Deux solutions :
+Quand mirador-server gère lui-même le HTTPS, il n'accepte **que TLS 1.3**
+par défaut. PowerShell sous Windows Server 2016/2019 et Windows 10 ne sait
+pas faire de TLS 1.3 : le téléchargement échoue. Solutions :
 
-- placer mirador derrière un proxy inverse qui accepte aussi TLS 1.2 (voir
-  [proxy-inverse.md](proxy-inverse.md)) ;
+- **le plus simple** : ajouter `MIRADOR_TLS_12=oui` dans `server.conf` et
+  redémarrer le serveur : TLS 1.2 est alors accepté aussi, avec des suites
+  sûres seulement (échange de clé ECDHE, AES-GCM ou ChaCha20) ; TLS 1.3
+  reste préféré pour tout client qui le connaît. Vaut pour les deux écoutes
+  (agents et interface) ;
+- ou placer mirador derrière un proxy inverse qui accepte aussi TLS 1.2
+  (voir [proxy-inverse.md](proxy-inverse.md)) ;
 - ou télécharger `mirador-agent-X.Y.Z-windows-amd64.exe` et `SHA256SUMS`
   depuis la page des versions (Releases) du projet, et lancer le script
   avec `-Binaire .\mirador-agent-X.Y.Z-windows-amd64.exe -Sha256 <empreinte de SHA256SUMS>`.

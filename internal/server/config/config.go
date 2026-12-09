@@ -14,6 +14,8 @@
 //	                           seul (ACME, Let's Encrypt par défaut ; SPEC § 167)
 //	MIRADOR_TLS_AUTO_EMAIL     adresse de contact du compte ACME (facultatif)
 //	MIRADOR_TLS_AUTO_ACME      annuaire ACME (facultatif : autorité interne)
+//	MIRADOR_TLS_12             « oui » : accepte aussi TLS 1.2 (anciens Windows ;
+//	                           défaut : TLS 1.3 seul ; SPEC § 168)
 //	MIRADOR_DONNEES            dossier des données (base, métriques, logs, sauvegardes)
 //	MIRADOR_FICHIER_CLE        fichier de la clé de chiffrement des secrets (32 octets, base64)
 //	MIRADOR_PROXY              adresses de nginx, seules autorisées à donner
@@ -44,9 +46,12 @@ type Serveur struct {
 	TLSAuto         []string
 	TLSAutoEmail    string
 	TLSAutoAnnuaire string
-	Donnees         string
-	FichierCle      string
-	Proxys          []netip.Prefix
+	// TLS12 : TLS 1.2 accepté en plus de 1.3 (suites ECDHE + AEAD seulement),
+	// pour PowerShell sous Windows Server 2016/2019 et Windows 10 (SPEC § 168).
+	TLS12      bool
+	Donnees    string
+	FichierCle string
+	Proxys     []netip.Prefix
 	// Mise à jour du serveur depuis l'interface (SPEC § 102) : dossiers
 	// d'échange avec mirador-maj-serveur (VPS). Vide : désactivée. Dossier
 	// absent : l'interface explique comment installer le service.
@@ -108,6 +113,14 @@ func Lire(r io.Reader) (Serveur, error) {
 			s.TLSAutoEmail = val
 		case "MIRADOR_TLS_AUTO_ACME":
 			s.TLSAutoAnnuaire = val
+		case "MIRADOR_TLS_12":
+			switch val {
+			case "oui":
+				s.TLS12 = true
+			case "non", "":
+			default:
+				return Serveur{}, fmt.Errorf("ligne %d : MIRADOR_TLS_12 : « oui » ou « non », pas %q", n, val)
+			}
 		case "MIRADOR_DONNEES":
 			s.Donnees = val
 		case "MIRADOR_FICHIER_CLE":
@@ -179,6 +192,9 @@ func (s *Serveur) Valider() error {
 		errs = append(errs, errors.New("MIRADOR_TLS_CERTIFICAT et MIRADOR_TLS_CLE vont ensemble"))
 	}
 	errs = append(errs, s.validerTLSAuto()...)
+	if s.TLS12 && !s.TLSActif() {
+		errs = append(errs, errors.New("MIRADOR_TLS_12 demande le TLS fait par mirador (MIRADOR_TLS_AUTO ou MIRADOR_TLS_CERTIFICAT) ; derrière un proxy, c'est le proxy qui choisit les versions"))
+	}
 	if !strings.HasPrefix(s.Donnees, "/") {
 		errs = append(errs, errors.New("MIRADOR_DONNEES doit être un chemin absolu"))
 	}

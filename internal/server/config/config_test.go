@@ -151,3 +151,26 @@ func TestTLSAuto(t *testing.T) {
 		}
 	}
 }
+
+// MIRADOR_TLS_12 (SPEC § 168) : « oui » / « non », et seulement avec le
+// TLS fait par mirador.
+func TestOptionTLS12(t *testing.T) {
+	s, err := Lire(strings.NewReader("MIRADOR_TLS_AUTO=mirador.example.org\nMIRADOR_TLS_12=oui\n"))
+	if err != nil || !s.TLS12 {
+		t.Fatalf("%v %+v", err, s)
+	}
+	if s, err := Lire(strings.NewReader("MIRADOR_TLS_AUTO=mirador.example.org\nMIRADOR_TLS_12=non\n")); err != nil || s.TLS12 {
+		t.Fatalf("non : %v %v", err, s.TLS12)
+	}
+	if s, _ := Lire(strings.NewReader("MIRADOR_TLS_AUTO=mirador.example.org\n")); s.TLS12 {
+		t.Fatal("TLS 1.2 actif par défaut")
+	}
+	for nom, contenu := range map[string]string{
+		"valeur inconnue": "MIRADOR_TLS_AUTO=mirador.example.org\nMIRADOR_TLS_12=1\n",
+		"derrière proxy":  "MIRADOR_PROXY=172.30.0.1\nMIRADOR_TLS_12=oui\n",
+	} {
+		if _, err := Lire(strings.NewReader(contenu)); err == nil {
+			t.Errorf("%s : aurait dû être refusé", nom)
+		}
+	}
+}

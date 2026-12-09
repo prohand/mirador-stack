@@ -44,11 +44,15 @@ another hash).
 
 ### Old Windows and TLS 1.3
 
-When mirador-server handles HTTPS itself, it accepts **TLS 1.3 only**.
-PowerShell on Windows Server 2016/2019 and Windows 10 cannot use TLS 1.3,
-so the download fails. Two solutions:
+When mirador-server handles HTTPS itself, it accepts **TLS 1.3 only** by
+default. PowerShell on Windows Server 2016/2019 and Windows 10 cannot use
+TLS 1.3, so the download fails. Solutions:
 
-- put mirador behind a reverse proxy that also accepts TLS 1.2 (see
+- **simplest**: add `MIRADOR_TLS_12=oui` to `server.conf` and restart the
+  server: TLS 1.2 is then also accepted, with strong suites only (ECDHE
+  key exchange, AES-GCM or ChaCha20); TLS 1.3 stays preferred for every
+  client that has it. Applies to both listeners (agents and interface);
+- or put mirador behind a reverse proxy that also accepts TLS 1.2 (see
   [reverse-proxy.md](reverse-proxy.md)); or
 - download `mirador-agent-X.Y.Z-windows-amd64.exe` and `SHA256SUMS` from the
   project's Releases page, and run the script with

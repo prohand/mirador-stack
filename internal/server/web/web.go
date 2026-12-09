@@ -40,8 +40,10 @@ type Options struct {
 	TLSAutoEmail    string
 	TLSAutoAnnuaire string
 	TLSAutoCache    string
-	Proxys          []netip.Prefix // adresses de nginx (X-Forwarded-For accepté)
-	Journal         *slog.Logger
+	// TLS12 : TLS 1.2 accepté en plus de 1.3 (anciens Windows, SPEC § 168).
+	TLS12   bool
+	Proxys  []netip.Prefix // adresses de nginx (X-Forwarded-For accepté)
+	Journal *slog.Logger
 	// Agents et Interface : gestionnaires des routes (fournis par le serveur).
 	Agents    http.Handler
 	Interface http.Handler
@@ -72,6 +74,9 @@ func Nouveau(opt Options) *Serveurs {
 	if len(opt.TLSAuto) > 0 {
 		cfgTLS = configTLSAuto(opt)
 	}
+	if opt.TLS12 {
+		accepterTLS12(cfgTLS)
+	}
 	base, annuler := context.WithCancel(context.Background())
 	nouveau := func(adr string, h http.Handler) *http.Server {
 		return &http.Server{
@@ -100,6 +105,26 @@ func Nouveau(opt Options) *Serveurs {
 		agents:  nouveau(opt.EcouteAgents, ip(opt.Agents)),
 		iface:   nouveau(opt.EcouteInterface, iface),
 	}
+}
+
+// suitesTLS12 : seules suites TLS 1.2 acceptées : échange de clé ECDHE
+// (confidentialité persistante) et chiffrement authentifié (GCM,
+// ChaCha20). Celles de Windows Server 2016/2019 et Windows 10 sont
+// dedans (ECDHE-RSA et ECDHE-ECDSA avec AES-GCM). TLS 1.3 reste préféré.
+var suitesTLS12 = []uint16{
+	tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+	tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+	tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+	tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+	tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+	tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+}
+
+// accepterTLS12 ouvre TLS 1.2 (option MIRADOR_TLS_12), avec les suites
+// ci-dessus seulement.
+func accepterTLS12(c *tls.Config) {
+	c.MinVersion = tls.VersionTLS12
+	c.CipherSuites = suitesTLS12
 }
 
 // tlsActif : le TLS est fait ici (fichiers ou automatique).

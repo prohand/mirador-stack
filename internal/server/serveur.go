@@ -286,6 +286,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		TLSAutoEmail:    cfg.TLSAutoEmail,
 		TLSAutoAnnuaire: cfg.TLSAutoAnnuaire,
 		TLSAutoCache:    filepath.Join(cfg.Donnees, "acme"),
+		TLS12:           cfg.TLS12,
 		Proxys:          cfg.Proxys,
 		Journal:         journal,
 		Agents:          s.routesAgents(),
