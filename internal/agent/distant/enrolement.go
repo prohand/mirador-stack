@@ -135,7 +135,7 @@ func (e *Enrolement) demander(ctx context.Context, d protocole.DemandeEnrolement
 // écrits (0600). Fichier impossible à écrire : l'identifiant reste en mémoire.
 func identifiantDemande(chemin string) (string, error) {
 	if chemin != "" {
-		if brut, err := os.ReadFile(chemin); err == nil {
+		if brut, err := os.ReadFile(chemin); err == nil { // #nosec G304 -- chemin fixe, dans le dossier d'état de l'agent
 			if id := strings.TrimSpace(string(brut)); formatIdentifiant.MatchString(id) {
 				return id, nil
 			}
