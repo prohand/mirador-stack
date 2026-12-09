@@ -15,6 +15,7 @@
   <td><span class="pastille{{if egal .Role "admin"}} info{{end}}">{{if egal .Role "lecture"}}{{t "lecture"}}{{else}}{{.Role}}{{end}}</span>
     {{if .Acces.Limite}}<span class="pastille attention" title="{{t "Ne voit que les machines, alertes et logs de ce périmètre"}}">{{if egal .Acces.Sorte "site"}}{{t "site"}}{{else}}{{t "groupe"}}{{end}} : {{range $i, $v := .Acces.Valeurs}}{{if $i}}, {{end}}{{$v}}{{end}}</span>{{end}}</td>
   <td>{{if .TOTP}}<span class="pastille ok">{{t "2FA"}}</span>{{else}}<span class="pastille attention">{{t "2FA à créer"}}</span>{{end}}
+    {{if .SujetOIDC}}<span class="pastille ok" title="{{t "Lié à la connexion unique"}}">{{t "SSO"}}</span>{{end}}
     {{if .Passkeys}}<span class="pastille ok">{{.Passkeys}} {{accord .Passkeys "passkey(s)"}}</span>{{end}}
     {{if and .TOTP (not .Secours)}}<span class="pastille" title="{{t "Codes de secours : « Mon compte » de la personne"}}">{{t "Pas de codes de secours"}}</span>{{end}}</td>
   <td>{{if .Desactive}}<span class="pastille">{{t "Désactivé"}}</span>{{else}}<span class="pastille ok">{{t "Actif"}}</span>{{end}}</td>
@@ -38,6 +39,7 @@
       <div class="ligne">
         <button name="action" value="reinitialiser_2fa" class="secondaire petit" data-confirmer="{{$effacer}}">{{t "Effacer la 2FA"}}</button>
         {{if .Desactive}}<button name="action" value="activer" class="secondaire petit">{{t "Réactiver"}}</button>{{else}}<button name="action" value="desactiver" class="secondaire petit" data-confirmer="{{$desactiver}}">{{t "Désactiver"}}</button>{{end}}
+        {{if .SujetOIDC}}<button name="action" value="delier_oidc" class="secondaire petit">{{t "Retirer le lien SSO"}}</button>{{end}}
         <button name="action" value="supprimer" class="danger petit" data-confirmer="{{$supprimer}}">{{t "Supprimer"}}</button>
       </div>
       <small class="aide">{{t "« Effacer la 2FA » demande aussi un nouveau mot de passe (provisoire)."}}</small>

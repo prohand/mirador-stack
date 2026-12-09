@@ -403,13 +403,17 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           ls -l /dev/kvm || echo "KVM absent : émulation (lente)"
       - name: Image FreeBSD ${{ matrix.version }} (empreinte vérifiée)
+        # 09/12 : téléchargement resté bloqué 30 min (serveur lent) : délais
+        # bornés, nouvel essai si le débit tombe sous 100 Ko/s pendant 1 min.
+        timeout-minutes: 15
         env:
           V: ${{ matrix.version }}
           SHA: ${{ matrix.sha256 }}
         run: |
           set -eu
           f="FreeBSD-$V-RELEASE-amd64-BASIC-CLOUDINIT-ufs.qcow2.xz"
-          curl -fsSL --proto =https --retry 3 -o "$f" "https://download.freebsd.org/releases/VM-IMAGES/$V-RELEASE/amd64/Latest/$f"
+          curl -fsSL --proto =https --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 \
+               --speed-limit 100000 --speed-time 60 -o "$f" "https://download.freebsd.org/releases/VM-IMAGES/$V-RELEASE/amd64/Latest/$f"
           echo "$SHA  $f" | sha256sum -c -
           xz -d "$f"
           mv "${f%.xz}" freebsd.qcow2

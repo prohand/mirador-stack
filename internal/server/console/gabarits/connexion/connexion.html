@@ -7,6 +7,10 @@
   {{if .D.Confiance}}<label class="case case-confiance"><input type="checkbox" name="confiance" value="1" data-confiance> {{t "Rester connecté sur cet appareil"}}</label>{{end}}
   <button class="bouton-connexion">{{t "Continuer"}} <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
 </form>
+{{if .D.OIDC}}
+<p class="separateur-ou"><span>{{t "ou"}}</span></p>
+<a class="bouton secondaire bouton-oidc" href="/login/oidc{{if .D.Suite}}?suite={{.D.Suite}}{{end}}">{{.D.OIDC}}</a>
+{{end}}
 {{if .D.PKSeule}}
 <p class="separateur-ou"><span>{{t "ou"}}</span></p>
 <form method="post" action="/login/passkey-only" class="pile" data-passkey-form>
