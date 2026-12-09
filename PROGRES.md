@@ -2603,6 +2603,9 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
   swap et réseau égaux aux commandes du système ; deux erreurs du script
   d'essai corrigées (heure de démarrage lue sur `usec` au lieu de `sec`,
   agent de mesure pas encore arrêté au contrôle final).
+- image FreeBSD de la CI gardée en cache (clé : version + empreinte,
+  enregistrée dès le téléchargement) : le miroir de FreeBSD, parfois très
+  lent, avait fait échouer deux fois la tâche 15.1 sur main le 09/12.
 
 **À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
 de *Machines › Ajouter*, puis `service mirador_agent status`.
