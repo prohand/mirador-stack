@@ -185,9 +185,9 @@ jobs:
           key: go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
       # Pas d'artefact : les binaires d'une version sont dans sa Release.
 
-  # Tests en deux lots parallèles (SPEC § 180) : le paquet console seul
+  # Tests en trois lots parallèles (SPEC § 180) : le paquet console seul
   # prenait 7 min 15 sur 10 avec -race (343 tests, chacun avec son serveur
-  # complet) ; le reste ~2 min 40.
+  # complet), coupé en deux par nom de test ; le reste à part.
   tests-lots:
     name: Tests (${{ matrix.lot }})
     needs: changements
@@ -197,7 +197,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lot: [console, reste]
+        lot: [console-1, console-2, reste]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -227,8 +227,13 @@ jobs:
           LOT: ${{ matrix.lot }}
         run: |
           set -eu
-          if [ "$LOT" = console ]; then
-            go test -race ./internal/server/console/
+          # console coupé en deux par nom de test (~170 tests chacun) ; le
+          # 2e lot prend tout ce que le 1er ne prend pas (Fuzz, Example
+          # compris : rien n'est oublié).
+          if [ "$LOT" = console-1 ]; then
+            go test -race -run '^Test[A-La-l]' ./internal/server/console/
+          elif [ "$LOT" = console-2 ]; then
+            go test -race -run '^(Test[^A-La-l]|Test$|Fuzz|Example)' ./internal/server/console/
           else
             go test -race $(go list ./... | grep -vx 'mirador-stack/internal/server/console')
           fi
@@ -242,7 +247,7 @@ jobs:
           key: go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}${{ matrix.lot }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
 
   # Nom exigé par la protection de main (« required status check ») :
-  # réussi si les deux lots ont réussi, ou s'ils ont été sautés
+  # réussi si tous les lots ont réussi, ou s'ils ont été sautés
   # (documentation seule).
   tests:
     name: Tests (accès concurrents compris)
@@ -251,7 +256,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Résultat des deux lots
+      - name: Résultat des lots
         env:
           CHANGEMENTS: ${{ needs.changements.result }}
           LOTS: ${{ needs.tests-lots.result }}
@@ -362,8 +367,15 @@ jobs:
               throw "msiexec : code $($p.ExitCode)"
             }
           }
+          # Service en marche : vérifié chaque seconde (10 s au plus), puis
+          # encore 3 s plus tard (il ne doit pas s'arrêter juste après le
+          # démarrage). Avant : 10 s d'attente fixe à chaque fois (SPEC § 180).
           function Verifier([string]$quoi) {
-            Start-Sleep -Seconds 10
+            for ($i = 0; $i -lt 10; $i++) {
+              if ((Get-Service mirador-agent -ErrorAction SilentlyContinue).Status -eq 'Running') { break }
+              Start-Sleep -Seconds 1
+            }
+            Start-Sleep -Seconds 3
             $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
             "$quoi : service $($s.State), compte $($s.StartName)"
             if ($s.State -ne 'Running' -or $s.StartName -ne 'NT SERVICE\mirador-agent') { throw "$quoi : service pas en marche" }
@@ -373,6 +385,14 @@ jobs:
               $fuites | Select-Object -First 8 | ForEach-Object { "$($_.LineNumber): $($_.Line.Replace($jeton, '<JETON>'))" }
               throw "$quoi : le jeton est dans le journal de msiexec"
             }
+          }
+          # Produits « mirador-agent » installés, lus dans le registre (clés
+          # Uninstall ; nom de la clé = code produit du MSI). Avant :
+          # Win32_Product, qui vérifie TOUS les MSI de la machine (~1 min 30
+          # par appel sur la CI, SPEC § 180).
+          function Produits {
+            @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+              Where-Object { $_.DisplayName -eq 'mirador-agent' })
           }
           $conf = Join-Path $env:ProgramData 'mirador-agent\agent.conf'
           # 1. Installation avec propriétés (Intune, msiexec).
@@ -384,11 +404,12 @@ jobs:
           Msi @('/i', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
           Verifier 'mise à jour'
           if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_NOM=ci-msi' -Quiet)) { throw 'configuration perdue à la mise à jour' }
-          $n = @(Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").Count
+          $n = @(Produits).Count
           if ($n -ne 1) { throw "$n produits mirador-agent installés (1 attendu)" }
           # 2 bis. Réparation avec SERVEUR=… : configuration inchangée (un
           # utilisateur standard peut lancer une réparation ; revue du 09/12).
-          $code = (Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").IdentifyingNumber
+          $code = @(Produits)[0].PSChildName
+          if ($code -notmatch '^\{[0-9A-Fa-f-]{36}\}$') { throw "code produit inattendu : $code" }
           Msi @('/i', $code, 'REINSTALL=ALL', 'REINSTALLMODE=omus', 'SERVEUR=https://127.0.0.2:9')
           if (Select-String -Path $conf -SimpleMatch '127.0.0.2' -Quiet) { throw 'réparation : MIRADOR_SERVEUR changé' }
           if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SERVEUR=https://127.0.0.1:9' -Quiet)) { throw 'réparation : adresse perdue' }
@@ -542,15 +563,28 @@ jobs:
           mkdir entree seed
           CGO_ENABLED=0 GOOS=freebsd GOARCH=amd64 go build -trimpath -o entree/mirador-agent ./cmd/mirador-agent
           ls -l entree/mirador-agent
-          cp deploy/agent/mirador-agent-install-freebsd.sh entree/
-          tar -cf entree.tar -C entree .
-          truncate -s 64M sortie.img
-          cp .github/freebsd/essai.sh seed/user-data
+          cp deploy/agent/mirador-agent-install-freebsd.sh .github/freebsd/essai.sh entree/
           # Mesure de 2 min 30 sur main ; 20 s sur une branche (SPEC § 180).
           if [ "$EVENEMENT" = push ] && [ "$BRANCHE" != refs/heads/main ]; then
-            sed -i 's/^DUREE_MESURE=150$/DUREE_MESURE=20/' seed/user-data
-            grep -q '^DUREE_MESURE=20$' seed/user-data
+            sed -i 's/^DUREE_MESURE=150$/DUREE_MESURE=20/' entree/essai.sh
+            grep -q '^DUREE_MESURE=20$' entree/essai.sh
           fi
+          tar -cf entree.tar -C entree .
+          truncate -s 64M sortie.img
+          # cloud-config lu par nuageinit tôt au démarrage (SPEC § 180) :
+          # freebsd-update du premier démarrage désactivé (FreeBSD 14 :
+          # ~3 min, inutile à l'essai), puis l'essai, pris sur le disque
+          # d'entrée, lancé en fin de démarrage.
+          cat > seed/user-data <<'FIN'
+          #cloud-config
+          write_files:
+            - path: /etc/rc.conf.d/firstboot_freebsd_update
+              content: |
+                firstboot_freebsd_update_enable="NO"
+          runcmd:
+            - mkdir -p /root/entree && tar -xf /dev/vtbd1 -C /root/entree && sh /root/entree/essai.sh
+          FIN
+          head -1 seed/user-data | grep -qx '#cloud-config'
           printf 'instance-id: mirador-ci\nlocal-hostname: ci-freebsd\n' > seed/meta-data
           genisoimage -quiet -output seed.iso -volid cidata -joliet -rock seed/user-data seed/meta-data
       - name: VM (essai complet, ~6 min)

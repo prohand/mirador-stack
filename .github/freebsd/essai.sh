@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Essai de l'agent FreeBSD dans une VM de la CI (SPEC § 175), lancé en root
-# par nuageinit (user-data) au premier démarrage de l'image officielle.
-# Entrée : disque vtbd1 (archive tar : binaire, script d'installation).
+# par nuageinit (runcmd du cloud-config) au premier démarrage de l'image
+# officielle.
+# Entrée : disque vtbd1 (archive tar : binaire, script d'installation, ce
+# script).
 # Sortie : disque vtbd2 (archive tar du dossier « resultat ») ; la VM
 # s'éteint ensuite. Fichier resultat/statut : « OK » ou la liste des échecs.
 

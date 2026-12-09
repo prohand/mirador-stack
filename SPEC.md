@@ -11553,3 +11553,17 @@ paquet `console`), FreeBSD 14.5 11 min, Windows 8 min, contrôles 7 min.
     avec le même arbre.
 - **Coût** : ~1 min de forfait en plus par push pour la tâche de
   vérification des lots ; cache ~1 à 2 Go de plus.
+- **Suite (09/12, 2ᵉ passe)** :
+  - Windows : produits installés lus dans le registre (clés `Uninstall`)
+    au lieu de `Win32_Product`, qui vérifie tous les MSI de la machine
+    (~3 min sur la CI pour deux appels) ; service vérifié chaque seconde
+    (10 s au plus, puis 3 s de plus) au lieu de 10 s fixes ;
+  - tests de `console` en deux lots par nom de test (A–L, puis tout le
+    reste, Fuzz et Example compris : liste vérifiée identique à celle du
+    paquet) ;
+  - base de test migrée une fois, puis copiée pour chaque banc (était
+    ~9 % du temps du paquet ; 26 s → 22 s en local) ;
+  - FreeBSD : user-data en cloud-config ; freebsd-update du premier
+    démarrage désactivé (`/etc/rc.conf.d/firstboot_freebsd_update`, lu
+    par son script rc ; ~3 min en 14.5), essai lancé par `runcmd` depuis
+    le disque d'entrée.

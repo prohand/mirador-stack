@@ -2614,6 +2614,9 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
   **7 min 08 au lieu de ~11 min** ; Windows 7 min (dont MSI 4 min 40),
   FreeBSD 14.5 5 min 45, tests console 5 min, reste 4 min 55, contrôles
   4 min 25 (cache pas encore rempli), apt 9 à 13 s au lieu de 3 min 20.
+  2ᵉ passe : Win32_Product remplacé (registre), attentes de 10 s
+  raccourcies, console en deux lots, base de test copiée, freebsd-update
+  du premier démarrage désactivé en 14.5. Durées à relever.
 - prévision « disque plein » : pas de prévision avant 3 jours
   d'historique (SPEC § 179) ; retour du 09/12, music:/opt/music « plein
   dans 2 j » avec 59 Go libres, juste après une grosse copie.
