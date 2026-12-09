@@ -10833,7 +10833,15 @@ l'utilisateur pour les plateformes) : **plus tard**, étape à part.
 
 ### Lot 6 : grands parcs
 
-Voir les mesures ci-dessous et `PROGRES.md`.
+- Mesures 200, 500 et 1 500 agents simulés (600 séries / 30 s + logs),
+  0 erreur : RAM ~1,4 Mo par agent (2,2 Go à 1 500), CPU 32 % d'un cœur à
+  1 500, ~39 Go écrits par jour à 1 500. Tableau : `PROGRES.md`.
+- Le serveur ajustait déjà ses plafonds au parc (SPEC § 141). Ajout :
+  tailles conseillées du conteneur par palier (README, `.env.exemple` ;
+  mémoire, GOMEMLIMIT et CPU réglables dans `.env` du démarrage rapide).
+- Test de charge : plafond mémoire réglable (`GOMEMLIMIT_SERVEUR`) et
+  redémarrage du serveur après création des jetons (plafonds de N
+  machines tout de suite, comme en production après 5 min).
 
 ### Coût (RAM / CPU / disque)
 
