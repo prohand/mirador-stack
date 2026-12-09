@@ -224,7 +224,7 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 		c.journal.Error("console : réglages de sécurité illisibles, valeurs par défaut", "erreur", err)
 	}
 	c.securite.Store(&s)
-	if c.pages, err = chargerGabarits(i18n.FR); err != nil {
+	if c.pages, err = gabaritsDe(i18n.FR); err != nil {
 		return nil, err
 	}
 	c.appliquerConservation(ctx, c.maintenant())

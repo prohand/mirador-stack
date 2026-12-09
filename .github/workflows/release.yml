@@ -10,7 +10,8 @@
 # Étapes : préparation (version vérifiée ; commit déjà dans main, revue du
 # 28/11) → vérification que la CI a RÉUSSI sur ce commit exact (elle n'est
 # pas relancée : retour du 20/11, minutes économisées ; si elle tourne
-# encore, on attend sa fin) → tag posé (bouton) → en parallèle :
+# encore, on attend sa fin), ou sur le commit de la branche fusionnée s'il
+# a exactement les mêmes fichiers (SPEC § 180) → tag posé (bouton) → en parallèle :
 #   - binaires : tag posé (bouton), agent, collecteur et mirador-maj-serveur
 #     SIGNÉS (amd64, arm64), serveur (sans Docker), mirador-release
 #     (Windows, Linux), SHA256SUMS ; Release GitHub avec notes générées
@@ -147,6 +148,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       actions: read # lire les passages de la CI
+      contents: read # comparer les fichiers d'un commit de fusion et de ses parents
     steps:
       - name: Attente et vérification du résultat de la CI
         env:
@@ -154,25 +156,52 @@ jobs:
         run: |
           set -euo pipefail
           sha="$GITHUB_SHA"
-          # Passage le plus récent de la CI pour ce commit (tout événement :
-          # push de la branche, de main, ou lancement à la main).
+          # Passage le plus récent de la CI pour un commit (tout événement :
+          # push de la branche, de main, ou lancement à la main) :
+          # « état<TAB>conclusion<TAB>lien », vide s'il n'y en a pas.
+          ci() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$1&per_page=5" \
+              --jq '.workflow_runs | sort_by(.created_at) | reverse | .[0] | select(. != null) | [.status, (.conclusion // ""), .html_url] | @tsv'
+          }
+          arbre() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" --jq .commit.tree.sha; }
+          # Commit de fusion d'une pull request (SPEC § 180) : si un parent a
+          # EXACTEMENT les mêmes fichiers (même arbre git : branche à jour de
+          # main au moment de la fusion) et que sa CI a réussi, inutile
+          # d'attendre la 2e CI, celle de main (~6 min de plus). Elle tourne
+          # quand même ; arm64 et l'image sont de toute façon construits
+          # ci-dessous.
+          contenu=$(arbre "$sha")
+          jumeaux=""
+          for p in $(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[].sha'); do
+            if [ "$(arbre "$p")" = "$contenu" ]; then jumeaux="$jumeaux $p"; fi
+          done
           for i in $(seq 1 60); do
-            ligne=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=5" \
-              --jq '.workflow_runs | sort_by(.created_at) | reverse | .[0] | select(. != null) | [.status, (.conclusion // ""), .html_url] | @tsv')
-            if [ -z "$ligne" ]; then
+            ligne=$(ci "$sha")
+            if [ -n "$ligne" ]; then
+              IFS=$'\t' read -r etat conclusion lien <<< "$ligne"
+              if [ "$etat" = completed ]; then
+                if [ "$conclusion" = success ]; then
+                  echo "CI réussie pour $sha : $lien" | tee -a "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                fi
+                echo "::error::La CI de ce commit n'a pas réussi ($conclusion) : $lien. Corriger, puis publier une nouvelle version."
+                exit 1
+              fi
+            fi
+            for p in $jumeaux; do
+              l=$(ci "$p")
+              [ -n "$l" ] || continue
+              IFS=$'\t' read -r e c li <<< "$l"
+              if [ "$e" = completed ] && [ "$c" = success ]; then
+                echo "CI réussie pour $p, mêmes fichiers que $sha (fusion) : $li" | tee -a "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            done
+            if [ -z "$ligne" ] && [ -z "$jumeaux" ]; then
               echo "::error::Aucune CI pour $sha (commit de documentation seule ?). Lancer Actions › CI › Run workflow sur main, puis relancer la release."
               exit 1
             fi
-            IFS=$'\t' read -r etat conclusion lien <<< "$ligne"
-            if [ "$etat" = completed ]; then
-              if [ "$conclusion" = success ]; then
-                echo "CI réussie pour $sha : $lien" | tee -a "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-              echo "::error::La CI de ce commit n'a pas réussi ($conclusion) : $lien. Corriger, puis publier une nouvelle version."
-              exit 1
-            fi
-            echo "CI encore en cours ($etat), nouvel essai dans 15 s… ($lien)"
+            echo "CI encore en cours (${etat:-pas encore lancée}), nouvel essai dans 15 s… (${lien:-})"
             sleep 15
           done
           echo "::error::CI toujours en cours après 15 min pour $sha"

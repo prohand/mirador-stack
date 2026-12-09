@@ -13,6 +13,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -62,9 +63,66 @@ type banc struct {
 
 var cleTest = bytes.Repeat([]byte{7}, 32)
 
+// baseModele : base neuve déjà migrée, préparée une fois pour tout le
+// paquet puis copiée pour chaque banc (SPEC § 180 : refaire les migrations
+// à chaque test coûtait ~9 % du temps du paquet).
+var baseModele struct {
+	once    sync.Once
+	dossier string
+	octets  []byte
+	err     error
+}
+
+func octetsBaseModele() ([]byte, error) {
+	baseModele.once.Do(func() {
+		d, err := os.MkdirTemp("", "mirador-modele-")
+		if err != nil {
+			baseModele.err = err
+			return
+		}
+		baseModele.dossier = d
+		chemin := filepath.Join(d, "mirador.db")
+		db, err := base.Ouvrir(chemin)
+		if err != nil {
+			baseModele.err = err
+			return
+		}
+		_, err = base.Migrer(context.Background(), db, d)
+		if err == nil {
+			// Tout dans le fichier principal : rien à copier à côté (-wal).
+			_, err = db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+		}
+		if errFermer := db.Close(); err == nil {
+			err = errFermer
+		}
+		if err == nil {
+			baseModele.octets, err = os.ReadFile(chemin)
+		}
+		baseModele.err = err
+	})
+	return baseModele.octets, baseModele.err
+}
+
+// TestMain : retire la base modèle à la fin.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if baseModele.dossier != "" {
+		_ = os.RemoveAll(baseModele.dossier)
+	}
+	os.Exit(code)
+}
+
 func nouveauBanc(t *testing.T) *banc {
 	t.Helper()
-	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "mirador.db"))
+	modele, err := octetsBaseModele()
+	if err != nil {
+		t.Fatal(err)
+	}
+	chemin := filepath.Join(t.TempDir(), "mirador.db")
+	if err := os.WriteFile(chemin, modele, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := base.Ouvrir(chemin)
 	if err != nil {
 		t.Fatal(err)
 	}

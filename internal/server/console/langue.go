@@ -50,7 +50,7 @@ func (c *Console) gab(l i18n.Langue) *gabarits {
 		return c.pages
 	}
 	c.pagesENUneFois.Do(func() {
-		g, err := chargerGabarits(i18n.EN)
+		g, err := gabaritsDe(i18n.EN)
 		if err != nil {
 			// Impossible en pratique (mêmes fichiers que le français, déjà
 			// vérifiés au démarrage) : on reste en français.

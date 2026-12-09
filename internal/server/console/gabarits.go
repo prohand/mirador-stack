@@ -27,6 +27,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode"
@@ -522,6 +523,35 @@ func tailleLisible(n int64) string {
 	default:
 		return fmt.Sprintf("%d octets", n)
 	}
+}
+
+// gabaritsLus : gabarits déjà préparés, par langue, partagés par toutes
+// les consoles du processus. Une seule console en production (rien ne
+// change) ; des centaines dans les tests, où les relire à chaque fois
+// coûtait ~16 % du temps (SPEC § 180). Ils ne bougent plus une fois lus
+// (fonctions liées à la langue seulement) et s'exécutent sans risque en
+// parallèle.
+var gabaritsLus struct {
+	mu sync.Mutex
+	l  map[i18n.Langue]*gabarits
+}
+
+// gabaritsDe : gabarits de la langue, lus au premier besoin.
+func gabaritsDe(l i18n.Langue) (*gabarits, error) {
+	gabaritsLus.mu.Lock()
+	defer gabaritsLus.mu.Unlock()
+	if g, ok := gabaritsLus.l[l]; ok {
+		return g, nil
+	}
+	g, err := chargerGabarits(l)
+	if err != nil {
+		return nil, err
+	}
+	if gabaritsLus.l == nil {
+		gabaritsLus.l = map[i18n.Langue]*gabarits{}
+	}
+	gabaritsLus.l[l] = g
+	return g, nil
 }
 
 // chargerGabarits : chaque page = un cadre (base.html, seule.html…) + son
