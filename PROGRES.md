@@ -2723,7 +2723,7 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
   image FreeBSD gardée en cache dans la CI.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
-**0.6.36** (29/11 au soir).
+**0.7.3** (09/12 au soir, confirmé par l'utilisateur).
 
 **À installer par l'utilisateur (0.6.37)**
 - Serveur (Réglages › Mise à jour du serveur). `GOMEMLIMIT: 230MiB`
