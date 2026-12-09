@@ -185,9 +185,10 @@ jobs:
           key: go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
       # Pas d'artefact : les binaires d'une version sont dans sa Release.
 
-  # Tests en trois lots parallèles (SPEC § 180) : le paquet console seul
+  # Tests en quatre lots parallèles (SPEC § 180) : le paquet console seul
   # prenait 7 min 15 sur 10 avec -race (343 tests, chacun avec son serveur
-  # complet), coupé en deux par nom de test ; le reste à part.
+  # complet), coupé en deux par nom de test ; les trois paquets suivants
+  # (serveur, flotte, notif) ; tout le reste.
   tests-lots:
     name: Tests (${{ matrix.lot }})
     needs: changements
@@ -197,7 +198,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lot: [console-1, console-2, reste]
+        lot: [console-1, console-2, serveur, reste]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -234,8 +235,12 @@ jobs:
             go test -race -run '^Test[A-La-l]' ./internal/server/console/
           elif [ "$LOT" = console-2 ]; then
             go test -race -run '^(Test[^A-La-l]|Test$|Fuzz|Example)' ./internal/server/console/
+          elif [ "$LOT" = serveur ]; then
+            # Les trois paquets les plus longs après console (09/12, -race :
+            # 124 s, 89 s et 42 s).
+            go test -race ./internal/server/ ./internal/server/flotte/ ./internal/server/notif/
           else
-            go test -race $(go list ./... | grep -vx 'mirador-stack/internal/server/console')
+            go test -race $(go list ./... | grep -vxE 'mirador-stack/internal/server(/console|/flotte|/notif)?')
           fi
       - name: Cache Go (enregistrement, main seulement)
         if: github.ref == 'refs/heads/main'
