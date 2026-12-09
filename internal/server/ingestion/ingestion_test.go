@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,6 +98,10 @@ func (b *banc) envoyer(chemin, token, encodage string, corps []byte, entetes ...
 	for i := 0; i+1 < len(entetes); i += 2 {
 		if entetes[i] == "ip" {
 			r.RemoteAddr = net.JoinHostPort(entetes[i+1], "4000")
+			continue
+		}
+		if entetes[i] == "hote" { // adresse du serveur appelée (en-tête Host)
+			r.Host = entetes[i+1]
 			continue
 		}
 		r.Header.Set(entetes[i], entetes[i+1])
@@ -549,6 +554,55 @@ func TestDerniereIP(t *testing.T) {
 	_ = b.db.QueryRow(`SELECT derniere_ip FROM machines WHERE id = 1`).Scan(&ip)
 	if ip != "203.0.113.50" {
 		t.Fatalf("derniere_ip = %q", ip)
+	}
+}
+
+// Adresse du serveur appelée par la machine (SPEC § 172) : notée en
+// minuscules sans « :443 » ; une forme inattendue ne remplace pas la valeur
+// connue.
+func TestAdresseVue(t *testing.T) {
+	b := nouveauBanc(t, nil)
+	lire := func() string {
+		t.Helper()
+		if err := b.g.Auth().EcrireVus(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		var h string
+		_ = b.db.QueryRow(`SELECT adresse_vue FROM machines WHERE id = 1`).Scan(&h)
+		return h
+	}
+	envoyer := func(hote string) {
+		t.Helper()
+		if c := b.metriques(tokenPC, requeteSimple(reception.UnixMilli()), "hote", hote); c != http.StatusNoContent {
+			t.Fatal(c)
+		}
+	}
+	envoyer("Mirador-Ingest.Exemple.FR:443")
+	if h := lire(); h != "mirador-ingest.exemple.fr" {
+		t.Fatalf("adresse_vue = %q", h)
+	}
+	envoyer("ingest.exemple.fr\x00<b>")
+	if h := lire(); h != "mirador-ingest.exemple.fr" {
+		t.Fatalf("forme inattendue gardée : %q", h)
+	}
+	envoyer("mirador.lan:8443")
+	if h := lire(); h != "mirador.lan:8443" {
+		t.Fatalf("adresse avec port : %q", h)
+	}
+}
+
+func TestHoteAppele(t *testing.T) {
+	cas := map[string]string{
+		"exemple.fr": "exemple.fr", "EXEMPLE.fr:443": "exemple.fr", "exemple.fr:8443": "exemple.fr:8443",
+		"[2001:DB8::1]:443": "[2001:db8::1]", "192.0.2.5": "192.0.2.5",
+		"": "", "a b": "", "exemple.fr/x": "", "exemple.fr:999999": "", strings.Repeat("a", 260): "",
+	}
+	for h, attendu := range cas {
+		r := httptest.NewRequest(http.MethodPost, "/", nil)
+		r.Host = h
+		if g := HoteAppele(r); g != attendu {
+			t.Errorf("%q → %q, attendu %q", h, g, attendu)
+		}
 	}
 }
 

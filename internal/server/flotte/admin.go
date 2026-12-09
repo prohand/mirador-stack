@@ -48,6 +48,9 @@ type InfoMachine struct {
 	// Empreinte de la machine (SPEC § 19.8) : dernière reçue, et celle à
 	// laquelle le token est lié ('' : pas lié).
 	EmpreinteVue, EmpreinteLiee string
+	// AdresseVue : adresse du serveur appelée par la machine à la dernière
+	// réception (nom d'hôte, port s'il n'est pas 443 ; SPEC § 172).
+	AdresseVue string
 }
 
 // Surveillance : l'agent connaît les réglages de surveillance (SPEC § 19).
@@ -200,7 +203,7 @@ func ListerMachines(ctx context.Context, db *sql.DB) ([]InfoMachine, error) {
 		m.version_cible, m.ip_enrolement, m.ips_autorisees, m.derniere_ip, m.maj_essai, m.maj_echec, m.vu_le, m.battement_le, m.cree_le,
 		(SELECT count(*) FROM tokens t WHERE t.machine_id = m.id AND t.revoque_le = 0),
 		EXISTS(SELECT 1 FROM jetons_enrolement j WHERE j.machine_id = m.id AND j.nom != ''),
-		m.capacites, m.demarrage_le, m.empreinte_vue, m.empreinte_liee
+		m.capacites, m.demarrage_le, m.empreinte_vue, m.empreinte_liee, m.adresse_vue
 		FROM machines m ORDER BY m.nom`)
 	if err != nil {
 		return nil, err
@@ -212,7 +215,7 @@ func ListerMachines(ctx context.Context, db *sql.DB) ([]InfoMachine, error) {
 		if err := rows.Scan(&i.ID, &i.Nom, &i.Type, &i.Statut, &i.Site, &i.Env, &i.Groupe, &i.Version, &i.Architecture,
 			&i.VersionCible, &i.IPEnrolement, &i.IPsAutorisees, &i.DerniereIP, &i.MajEssai, &i.MajEchec, &i.VuLe, &i.BattementLe,
 			&i.CreeLe, &i.TokensActifs, &i.NomDuJeton, &i.Capacites, &i.DemarrageLe,
-			&i.EmpreinteVue, &i.EmpreinteLiee); err != nil {
+			&i.EmpreinteVue, &i.EmpreinteLiee, &i.AdresseVue); err != nil {
 			return nil, err
 		}
 		out = append(out, i)

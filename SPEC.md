@@ -11082,3 +11082,42 @@ différent par machine.
     (`TestReglageTLS12AChaud`, bascule dans les deux sens) ;
   - case changée en base par quelqu'un qui a déjà la base : il a déjà tout ;
     relue chaque minute comme les autres réglages de sécurité.
+
+## 172. « Adresse utilisée » par chaque machine et bandeau « autre adresse » (09/12, demande de l'utilisateur) **[À valider]**
+
+Besoin : après un changement d'adresse du serveur, savoir quelles machines
+appellent encore l'ancienne (cas du 09/12 : un collecteur oublié restait
+muet, sans que l'interface dise pourquoi).
+
+- **Ce qui est noté** : à chaque requête acceptée d'un agent ou d'un
+  collecteur, l'en-tête `Host` de la requête (adresse du serveur appelée,
+  transmise telle quelle par le proxy), en minuscules, sans « :443 ».
+  Gardé en mémoire avec l'heure et l'IP déjà notées, écrit en base une fois
+  par minute dans la même requête `UPDATE` (colonne `machines.adresse_vue`,
+  migration 0051). Une forme inattendue (caractère hors nom d'hôte, IPv6
+  entre crochets et port) n'est pas gardée : la valeur précédente reste.
+- **Affichage** : colonne « Adresse utilisée » (page Machines, présentation
+  Tableau), ligne dans la fiche de la machine, colonne `ADRESSE APPELÉE` de
+  `mirador-server machines`.
+- **Comparaison** : si l'adresse d'ingestion est réglée (Réglages ›
+  Interface), une machine qui appelle un autre nom porte la pastille
+  « autre adresse » et un bandeau orange en haut de Machines la liste (10
+  noms au plus, puis « et N autres »), avec un lien vers la procédure
+  (docs/agents.md#changer-adresse). **Pas compté comme problème** ni comme
+  alerte : un nom interne au réseau local (agents du LAN qui appellent
+  `mirador.lan`) peut être voulu ; une notification à chaque passage serait
+  du bruit. Une machine restée sur une adresse qui ne mène plus à mirador
+  devient muette : l'alerte AgentMuet existante prévient, et la colonne
+  montre alors la dernière adresse utilisée.
+- **Coût** : mesuré 0,5 µs et 0 allocation par requête (lecture de l'en-tête
+  et expression régulière) ; une colonne de plus dans l'écriture groupée
+  d'une minute ; ~30 octets par machine en base. Nul en pratique.
+- **Menaces** :
+  - un agent (token valable) envoie un `Host` choisi : il ne change que sa
+    propre ligne ; la forme est restreinte (lettres, chiffres, `.-:[]`,
+    253 caractères au plus) : ni balise ni caractère de contrôle, et le
+    gabarit échappe de toute façon ;
+  - requête sans token valable : rien n'est noté (la notation suit la
+    vérification du token) ;
+  - fuite d'information : la colonne montre un nom que l'administrateur a
+    lui-même configuré ; visible des comptes qui voient déjà les machines.

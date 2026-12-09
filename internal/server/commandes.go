@@ -263,14 +263,14 @@ func listerMachines(ctx context.Context, db *sql.DB, sortie io.Writer, maintenan
 		return err
 	}
 	tw := tabwriter.NewWriter(sortie, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "NOM\tSTATUT\tTYPE\tVERSION\tCIBLE\tVU IL Y A\tDERNIÈRE IP\tIP AUTORISÉES\tTOKENS\tMISE À JOUR")
+	fmt.Fprintln(tw, "NOM\tSTATUT\tTYPE\tVERSION\tCIBLE\tVU IL Y A\tDERNIÈRE IP\tADRESSE APPELÉE\tIP AUTORISÉES\tTOKENS\tMISE À JOUR")
 	for _, m := range ms {
 		maj := m.MajEssai
 		if m.MajEchec != "" {
 			maj = "échec : " + m.MajEchec
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\n", m.Nom, m.Statut, m.Type, vide(m.Version), vide(m.VersionCible),
-			age(m.VuLe, maintenant), vide(m.DerniereIP), vide(m.IPsAutorisees), m.TokensActifs, vide(maj))
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\n", m.Nom, m.Statut, m.Type, vide(m.Version), vide(m.VersionCible),
+			age(m.VuLe, maintenant), vide(m.DerniereIP), vide(m.AdresseVue), vide(m.IPsAutorisees), m.TokensActifs, vide(maj))
 	}
 	return tw.Flush()
 }

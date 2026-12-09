@@ -2536,6 +2536,17 @@ injoignable et certificat inconnu refusés (fichier intact), adresse mal
 écrite refusée ; ansible-lint profil production : OK. Partie Windows :
 lint seulement, **à essayer sur une machine** (mode vérification d'abord).
 
+### « Adresse utilisée » et bandeau « autre adresse » (09/12, demande de l'utilisateur)
+
+Machines : colonne « Adresse utilisée » (nom appelé par chaque machine),
+pastille « autre adresse » et bandeau quand ce nom diffère de l'adresse
+d'ingestion réglée (SPEC § 172). Tests : `TestAdresseVue`,
+`TestHoteAppele` (ingestion), `TestAdresseUtilisee` (page et fiche).
+Consommation mesurée : 0,5 µs et 0 allocation par requête, une colonne de
+plus dans l'écriture d'une minute ; mémoire et disque inchangés en
+pratique. La colonne se remplit à la première requête de chaque machine
+après la mise à jour du serveur.
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :
@@ -2566,6 +2577,8 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
   main (script PowerShell et fichiers du MSI absents de `.dockerignore`) ;
   corrigé, test qui le vérifie, image construite sur une branche dès que
   `deploy/` ou `.dockerignore` changent.
+- **0.7.1** (09/12, PR #141 et #142) : « Accepter TLS 1.2 » réglable dans
+  l'interface (SPEC § 171), playbook de changement d'adresse du serveur.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.6.36** (29/11 au soir).

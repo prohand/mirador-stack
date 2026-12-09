@@ -51,6 +51,22 @@ var formatEmpreinte = regexp.MustCompile(`^[0-9a-f]{32}$`)
 // EmpreinteValide : forme attendue de l'en-tête X-Mirador-Empreinte.
 func EmpreinteValide(e string) bool { return formatEmpreinte.MatchString(e) }
 
+// formatHote : nom d'hôte (lettres, chiffres, points, tirets), ou adresse
+// IPv6 entre crochets, suivi d'un port éventuel.
+var formatHote = regexp.MustCompile(`^([a-z0-9.-]{1,253}|\[[0-9a-f:.]{2,45}\])(:[0-9]{1,5})?$`)
+
+// HoteAppele : adresse du serveur appelée par la machine (en-tête Host de
+// la requête, que le proxy transmet tel quel), en minuscules, sans « :443 ».
+// Vide si la forme est inattendue : rien d'autre n'est gardé (pas de
+// caractère de contrôle ni de texte libre en base). SPEC § 172.
+func HoteAppele(r *http.Request) string {
+	h := strings.TrimSuffix(strings.ToLower(r.Host), ":443")
+	if !formatHote.MatchString(h) {
+		return ""
+	}
+	return h
+}
+
 // Durées du cache des tokens. Un token révoqué cesse de marcher au plus tard
 // après dureeCache (ou tout de suite avec Oublier).
 const (
@@ -91,6 +107,7 @@ type vu struct {
 	t         int64 // secondes Unix
 	ip        netip.Addr
 	empreinte string // dernière empreinte de machine reçue ('' : non envoyée)
+	hote      string // adresse du serveur appelée (SPEC § 172 ; '' : inconnue)
 }
 
 type entreeCache struct {
@@ -134,17 +151,18 @@ func extraireToken(r *http.Request) (string, bool) {
 // l'adresse n'est pas dans la liste de la machine ; une autre erreur si la
 // base ne répond pas (le client réessaiera).
 func (a *Auth) Verifier(ctx context.Context, token string, ip netip.Addr, maintenant time.Time) (Machine, error) {
-	return a.verifier(ctx, token, ip, "", false, false, maintenant)
+	return a.verifier(ctx, token, ip, "", "", false, false, maintenant)
 }
 
 // VerifierMachine : comme Verifier, avec l'empreinte de machine envoyée par
 // l'agent. Si le token est lié à une machine, une empreinte différente ou
-// absente est refusée (ErrEmpreinte).
-func (a *Auth) VerifierMachine(ctx context.Context, token string, ip netip.Addr, empreinte string, maintenant time.Time) (Machine, error) {
+// absente est refusée (ErrEmpreinte). hote : adresse du serveur appelée par
+// la machine (HoteAppele), notée pour la page Machines (SPEC § 172).
+func (a *Auth) VerifierMachine(ctx context.Context, token string, ip netip.Addr, empreinte, hote string, maintenant time.Time) (Machine, error) {
 	if !EmpreinteValide(empreinte) {
 		empreinte = ""
 	}
-	return a.verifier(ctx, token, ip, empreinte, true, false, maintenant)
+	return a.verifier(ctx, token, ip, empreinte, hote, true, false, maintenant)
 }
 
 // VerifierSansCache : comme VerifierMachine, mais le token est relu en base
@@ -155,10 +173,10 @@ func (a *Auth) VerifierSansCache(ctx context.Context, token string, ip netip.Add
 	if !EmpreinteValide(empreinte) {
 		empreinte = ""
 	}
-	return a.verifier(ctx, token, ip, empreinte, true, true, maintenant)
+	return a.verifier(ctx, token, ip, empreinte, "", true, true, maintenant)
 }
 
-func (a *Auth) verifier(ctx context.Context, token string, ip netip.Addr, empreinte string, lier, sansCache bool, maintenant time.Time) (Machine, error) {
+func (a *Auth) verifier(ctx context.Context, token string, ip netip.Addr, empreinte, hote string, lier, sansCache bool, maintenant time.Time) (Machine, error) {
 	e := Empreinte(token)
 	a.mu.Lock()
 	c, trouve := a.cache[e]
@@ -182,7 +200,7 @@ func (a *Auth) verifier(ctx context.Context, token string, ip netip.Addr, emprei
 		return c.m, ErrEmpreinte
 	}
 	a.mu.Lock()
-	a.vus[c.m.ID] = vu{t: maintenant.Unix(), ip: ip, empreinte: empreinte}
+	a.vus[c.m.ID] = vu{t: maintenant.Unix(), ip: ip, empreinte: empreinte, hote: hote}
 	a.mu.Unlock()
 	return c.m, nil
 }
@@ -311,9 +329,12 @@ func (a *Auth) EcrireVus(ctx context.Context) error {
 		if v.ip.IsValid() {
 			ip = v.ip.String()
 		}
+		// Empreinte et adresse appelée : '' = non connues à cette requête
+		// (on garde la valeur précédente).
 		if _, err := tx.ExecContext(ctx, `UPDATE machines SET vu_le = ?, derniere_ip = ?,
-			empreinte_vue = CASE WHEN ? = '' THEN empreinte_vue ELSE ? END WHERE id = ? AND vu_le <= ?`,
-			v.t, ip, v.empreinte, v.empreinte, id, v.t); err != nil {
+			empreinte_vue = CASE WHEN ? = '' THEN empreinte_vue ELSE ? END,
+			adresse_vue = CASE WHEN ? = '' THEN adresse_vue ELSE ? END WHERE id = ? AND vu_le <= ?`,
+			v.t, ip, v.empreinte, v.empreinte, v.hote, v.hote, id, v.t); err != nil {
 			return err
 		}
 	}

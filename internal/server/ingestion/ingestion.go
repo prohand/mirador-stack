@@ -499,7 +499,7 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 	token, present := extraireToken(r)
 	var err error
 	if present {
-		m, err = g.auth.VerifierMachine(r.Context(), token, adresse, r.Header.Get(protocole.EnteteEmpreinte), maintenant)
+		m, err = g.auth.VerifierMachine(r.Context(), token, adresse, r.Header.Get(protocole.EnteteEmpreinte), HoteAppele(r), maintenant)
 	}
 	switch {
 	case errors.Is(err, ErrEmpreinte):
