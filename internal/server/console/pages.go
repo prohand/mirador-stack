@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
@@ -441,6 +443,9 @@ type donneesAjout struct {
 	OptionsWindows     string   // mêmes choix, pour mirador-agent-install.ps1
 	OptionsMSI         string   // mêmes choix, propriétés du paquet MSI (SPEC § 170)
 	LignesGPO          []string // mêmes choix, dans mirador-deploiement.conf
+	// Proxy : proxy sortant de la machine (SPEC § 174), aussi pour
+	// télécharger le script (curl -x, Invoke-WebRequest -Proxy).
+	Proxy string
 	// Deploiement : nombre de machines du jeton de déploiement (0 : usage unique).
 	Deploiement int
 	// Équipement sans agent (OPNsense / Telegraf) tout juste créé : son
@@ -669,9 +674,34 @@ func (c *Console) postRevoquerJeton(q *req) {
 	c.retour(q, "/machines/add#jetons", err, "Jeton révoqué : plus aucune machine ne peut s'en servir (celles déjà en attente restent à approuver ou refuser)")
 }
 
+// formatProxyInstall : proxy des commandes d'installation (SPEC § 174).
+// http ou https seulement (Invoke-WebRequest ne connaît pas socks5), sans
+// identifiant (il resterait dans l'historique du shell) : collé tel quel
+// dans une commande root, d'où cette forme stricte.
+var formatProxyInstall = regexp.MustCompile(`^https?://([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):[0-9]{1,5}$`)
+
+// proxyInstallation vérifie le proxy saisi (vide : pas de proxy).
+func proxyInstallation(v string) (string, error) {
+	v = strings.TrimSuffix(strings.TrimSpace(v), "/")
+	if v == "" {
+		return "", nil
+	}
+	if !formatProxyInstall.MatchString(v) {
+		return "", errors.New("proxy : http://hôte:port ou https://hôte:port attendu (sans identifiant : l'ajouter ensuite dans agent.conf)")
+	}
+	if _, _, err := config.LireProxy(v); err != nil {
+		return "", fmt.Errorf("proxy : %w", err)
+	}
+	return v, nil
+}
+
 // postJeton : jeton d'enrôlement à usage unique, affiché une seule fois.
 func (c *Console) postJeton(q *req) {
-	err := c.verifierCode(q)
+	// Proxy vérifié avant tout : un jeton n'est pas créé pour rien.
+	proxy, err := proxyInstallation(q.r.PostFormValue("proxy"))
+	if err == nil {
+		err = c.verifierCode(q)
+	}
 	var j string
 	deploiement := 0
 	if err == nil {
@@ -735,6 +765,13 @@ func (c *Console) postJeton(q *req) {
 	// script, fichier local root), jamais par le serveur seul.
 	if q.r.PostFormValue("maj_auto") != "" {
 		options = append(options, "--auto-update")
+	}
+	if proxy != "" {
+		d.Proxy = proxy
+		options = append(options, "--proxy", proxy)
+		windows = append(windows, "-Proxy", proxy)
+		msi = append(msi, "PROXY="+proxy)
+		d.LignesGPO = append(d.LignesGPO, "MIRADOR_PROXY="+proxy)
 	}
 	d.OptionEnvoi = strings.Join(options, " ")
 	d.OptionsWindows = strings.Join(windows, " ")

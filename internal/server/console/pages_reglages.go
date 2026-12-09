@@ -774,6 +774,7 @@ var champsAgent = []champAgent{
 	{Nom: "masquage", Titre: "Modèles de masquage", Genre: "liste", Aide: "parmi : " + strings.Join(logs.ModelesDisponibles(), ", ")},
 	{Nom: "masquage_perso", Titre: "Masquages personnalisés (expressions, 10 au plus)", Genre: "liste", Aide: "une par ligne"},
 	{Nom: "niveau_log", Titre: "Niveau du journal de l'agent", Genre: "texte", Aide: "debug, info, warn, error"},
+	{Nom: "proxy", Titre: "Proxy HTTP(S) vers ce serveur", Genre: "texte", Aide: "http://hôte:port, https://, socks5:// ou « direct » ; vide = réglage local (MIRADOR_PROXY ou HTTPS_PROXY). Sans identifiant (agent.conf pour un proxy avec mot de passe). Serveur injoignable par ce proxy pendant 5 min : l'agent revient à son réglage local."},
 }
 
 type donneesAgents struct {

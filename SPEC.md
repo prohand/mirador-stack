@@ -11161,3 +11161,64 @@ System32), script Linux (signature vérifiée avant lancement).
 
 **Coût** : nul à l'exécution (contrôles faits à l'installation ou à
 l'enregistrement d'un réglage ; une requête de plus sur la page Ajouter).
+
+## 174. Proxy HTTP(S) sortant, réglable dans l'interface (09/12, demande de l'utilisateur) **[À valider]**
+
+Besoin : des machines qui ne sortent vers Internet que par un proxy
+d'entreprise ; et (demande du même jour) « le maximum de choses
+configurable dans l'interface web ».
+
+- **Agent et collecteur** : clé `MIRADOR_PROXY` du fichier local :
+  `http://`, `https://` ou `socks5://hôte:port` (identifiant facultatif),
+  `direct` (jamais de proxy), vide (variables `HTTPS_PROXY` / `NO_PROXY`,
+  comme avant). Elle sert à **tous** les échanges avec mirador-server
+  (enrôlement, envoi, configuration, mises à jour) : un seul transport
+  (`envoi.TransportServeur`). Tunnel `CONNECT` : le TLS reste de bout en
+  bout, le certificat du serveur est vérifié comme sans proxy (autorité
+  interne comprise, § 169).
+- **Interface** :
+  - *Machines › Ajouter › Options › Proxy HTTP(S)* : ajouté aux quatre
+    commandes (`--proxy`, `-Proxy`, `PROXY=`, `MIRADOR_PROXY=` de la GPO),
+    téléchargement compris (`curl -x`, `Invoke-WebRequest -Proxy`). Forme
+    stricte (`http(s)://hôte:port`, sans identifiant), vérifiée **avant** de
+    créer le jeton ;
+  - *Réglages › Configuration des agents › Proxy HTTP(S) vers ce serveur* :
+    défaut, groupe ou machine (clé `proxy` de la configuration distante,
+    capacité `proxy`).
+- **Garde-fou du réglage distant** : un proxy choisi dans l'interface qui ne
+  mène pas au serveur (aucun battement réussi en 5 min) est abandonné pour
+  le réglage local, jusqu'au prochain démarrage de l'agent ; message dans le
+  journal de l'agent. Une faute de frappe ne coupe donc jamais une machine
+  (comme le retour arrière d'une mise à jour, § 22).
+- **Pas de mot de passe dans l'interface** : la configuration distante est
+  gardée en clair en base, dans l'audit et chez chaque agent. Un proxy avec
+  identifiant se règle dans `agent.conf` seulement (0640 sous Linux, dossier
+  fermé sous Windows), jamais affiché (`--afficher-config` le masque ;
+  propriété MSI cachée du journal ; dans les fichiers de configuration de
+  curl / wget, pas dans `ps`).
+- **Capacités** : le serveur accepte désormais un en-tête de capacités de
+  400 caractères (100 avant) ; les binaires restent sous 100 (94 pour
+  l'agent) pour les serveurs plus anciens — vérifié par un test.
+- **Non pris en charge** : proxys NTLM / Kerberos (bibliothèque standard de
+  Go) ; proxy WinHTTP / de l'utilisateur sous Windows (le service ne les
+  voit pas : c'est `MIRADOR_PROXY` qui compte) ; `socks5://` pour le
+  téléchargement PowerShell (Invoke-WebRequest).
+- **Coût** : binaire de l'agent +8 Kio ; à l'exécution, une fonction appelée
+  à chaque nouvelle connexion (lecture d'un pointeur) ; une goroutine en
+  attente seulement si le proxy vient de l'interface, 5 min au plus. RAM,
+  CPU, disque : rien de mesurable.
+- **Menaces** :
+  - serveur (ou compte admin) malveillant qui règle un proxy à lui : il ne
+    voit qu'un tunnel TLS vers le vrai serveur (certificat vérifié), pas les
+    données ; au pire, il coupe la machine 5 min, puis retour au réglage
+    local ;
+  - même cas, proxy pointé vers une machine du LAN : l'agent ouvre une
+    connexion TCP et envoie `CONNECT` (petite sonde de port, comme les
+    sondes réseau que le serveur peut déjà demander au collecteur) ;
+  - injection dans `agent.conf` ou dans les commandes root : forme stricte
+    partout (pas de saut de ligne, d'espace, de `;`, de chemin) ; essais de
+    `proxy\nMIRADOR_MAJ_AUTO=oui` refusés (MSI, agent) ;
+  - mot de passe du proxy : jamais dans la base, les journaux, l'audit ou
+    la ligne de commande (voir plus haut) ;
+  - ancien agent : la clé ne lui est pas envoyée (sinon il refuserait toute
+    sa configuration).

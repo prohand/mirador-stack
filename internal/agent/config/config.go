@@ -62,6 +62,11 @@ type Agent struct {
 	// du système, pour un serveur au certificat d'une PKI d'entreprise
 	// (MIRADOR_CA, SPEC § 169). Vide : autorités du système seulement.
 	FichierCA string `json:"-"`
+	// Proxy : proxy HTTP(S) sortant vers mirador-server (MIRADOR_PROXY,
+	// SPEC § 174). Vide : variables d'environnement (HTTPS_PROXY…) ;
+	// « direct » : jamais de proxy. Seulement dans le fichier local : la
+	// configuration distante ne peut pas détourner l'envoi.
+	Proxy string `json:"-"`
 	// MajAuto : mises à jour signées automatiques. Seulement dans le fichier
 	// local (jamais réglable à distance) ; exige Serveur.
 	MajAuto bool `json:"-"`
@@ -346,6 +351,9 @@ func (a *Agent) Valider() error {
 	if a.FichierCA != "" && !filepath.IsAbs(a.FichierCA) {
 		ajoute("MIRADOR_CA doit être un chemin absolu")
 	}
+	if _, _, err := LireProxy(a.Proxy); err != nil {
+		ajoute("MIRADOR_PROXY : %v", err)
+	}
 	if a.Intervalle < intervalleMin || a.Intervalle > intervalleMax {
 		ajoute("MIRADOR_INTERVALLE %s hors bornes (%s à %s)", a.Intervalle, intervalleMin, intervalleMax)
 	}
@@ -495,6 +503,37 @@ func validerURL(brute string) error {
 	default:
 		return fmt.Errorf("schéma %q refusé (https attendu)", u.Scheme)
 	}
+}
+
+// LireProxy lit MIRADOR_PROXY (SPEC § 174) :
+//   - "" : proxy des variables d'environnement (u nil, direct faux) ;
+//   - « direct » (ou « aucun », « none ») : jamais de proxy ;
+//   - http://, https:// ou socks5://hôte:port, avec identifiant facultatif
+//     (utilisateur:mot-de-passe@). Ni chemin, ni paramètre.
+func LireProxy(v string) (u *url.URL, direct bool, err error) {
+	switch strings.ToLower(v) {
+	case "":
+		return nil, false, nil
+	case "direct", "aucun", "none":
+		return nil, true, nil
+	}
+	u, err = url.Parse(v)
+	if err != nil || u.Hostname() == "" || u.Port() == "" {
+		return nil, false, errors.New("adresse attendue : http://hôte:port (ou https://, socks5://), ou « direct »")
+	}
+	switch u.Scheme {
+	case "http", "https", "socks5":
+	default:
+		return nil, false, fmt.Errorf("schéma %q refusé (http, https ou socks5)", u.Scheme)
+	}
+	if p, e := strconv.Atoi(u.Port()); e != nil || p < 1 || p > 65535 {
+		return nil, false, fmt.Errorf("port %q invalide", u.Port())
+	}
+	if (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return nil, false, errors.New("ni chemin ni paramètre : http://hôte:port seulement")
+	}
+	u.Path = ""
+	return u, false, nil
 }
 
 // BruitDefaut : lignes de journal jetées par défaut (mêmes motifs qu'Alloy,
@@ -753,6 +792,8 @@ func (a *Agent) affecter(cle, valeur string) error {
 		a.FichierJeton = valeur
 	case "MIRADOR_CA":
 		a.FichierCA = valeur
+	case "MIRADOR_PROXY":
+		a.Proxy = valeur
 	case "MIRADOR_MAJ_AUTO":
 		a.MajAuto, err = ouiNon(valeur)
 	case "MIRADOR_MAJ_RACINE":

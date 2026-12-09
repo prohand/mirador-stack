@@ -39,6 +39,12 @@
 #                       MIRADOR_CA). Le téléchargement de ce script passe par
 #                       Windows : l'autorité doit aussi être dans le magasin de
 #                       Windows (GPO), sinon utiliser -Binaire.
+#   -Proxy URL          proxy HTTP(S) sortant (http://hôte:port, https://, socks5://,
+#                       identifiant facultatif : http://utilisateur:mdp@hôte:port),
+#                       ou « direct » : pour le téléchargement et pour l'agent
+#                       (MIRADOR_PROXY), gardé d'une installation à l'autre. Le
+#                       service ne voit pas le proxy de l'utilisateur ni celui
+#                       de WinHTTP : c'est ce réglage qui compte.
 #   -Desinstaller       arrêter et retirer le service et le binaire
 #   -Purger             avec -Desinstaller : effacer aussi configuration et état
 #   -Langue fr|en       langue des messages (défaut : français si Windows est en
@@ -61,6 +67,7 @@ param(
     [switch]$SansLogs,
     [switch]$SansMetriques,
     [string]$Ca,
+    [string]$Proxy,
     [switch]$Desinstaller,
     [switch]$Purger,
     [string]$Langue
@@ -153,6 +160,13 @@ if ($Ca) {
     }
     $Ca = (Resolve-Path -LiteralPath $Ca).Path
 }
+# Proxy sortant (SPEC § 174) : même forme que celle acceptée par l'agent ;
+# jamais affiché (il peut contenir un mot de passe).
+if (-not $Proxy) { $Proxy = Valeur-Config 'MIRADOR_PROXY' }
+if ($Proxy -and $Proxy -notin @('direct', 'aucun', 'none') -and
+    $Proxy -notmatch '^(https?|socks5)://([^/@\s"]+@)?([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]):[0-9]{1,5}/?$') {
+    Arreter (M '-Proxy : http://hôte:port (ou https://, socks5://), ou « direct »' '-Proxy: http://host:port (or https://, socks5://), or "direct"')
+}
 foreach ($e in @($Site, $Environnement)) {
     if ($e -and $e -notmatch $FormatNom) { Arreter (M "étiquette invalide : $e" "invalid label: $e") }
 }
@@ -191,8 +205,24 @@ try {
         $cle = $Jeton
         if (-not $cle) { $cle = (Get-Content -LiteralPath (Join-Path $DossierEtat 'token') -Raw).Trim() }
         $url = "$Serveur/api/agent/v1/install/binary?arch=$arch&systeme=windows"
+        # Proxy du téléchargement : celui de -Proxy (identifiant passé à
+        # part : Invoke-WebRequest ne le lit pas dans l'adresse).
+        $optionsProxy = @{}
+        if ($Proxy -in @('direct', 'aucun', 'none')) {
+            [System.Net.WebRequest]::DefaultWebProxy = New-Object System.Net.WebProxy
+        } elseif ($Proxy -like 'socks5://*') {
+            Arreter (M '-Proxy socks5:// : non pris en charge pour le téléchargement (utiliser -Binaire)' '-Proxy socks5://: not supported for the download (use -Binaire)')
+        } elseif ($Proxy) {
+            $u = [Uri]$Proxy
+            $optionsProxy.Proxy = $u.GetLeftPart([UriPartial]::Authority)
+            if ($u.UserInfo) {
+                $ui = $u.UserInfo.Split(':', 2)
+                $mdp = if ($ui.Count -gt 1) { [Uri]::UnescapeDataString($ui[1]) } else { '' }
+                $optionsProxy.ProxyCredential = New-Object System.Management.Automation.PSCredential ([Uri]::UnescapeDataString($ui[0]), (ConvertTo-SecureString $mdp -AsPlainText -Force))
+            }
+        }
         try {
-            $r = Invoke-WebRequest -Uri $url -Headers @{ Authorization = "Bearer $cle" } -UseBasicParsing -OutFile $nouveau -PassThru
+            $r = Invoke-WebRequest -Uri $url -Headers @{ Authorization = "Bearer $cle" } -UseBasicParsing -OutFile $nouveau -PassThru @optionsProxy
         } catch {
             Write-Host (M "Téléchargement impossible : $($_.Exception.Message)" "Download failed: $($_.Exception.Message)")
             Write-Host (M 'Causes possibles : jeton expiré ou déjà utilisé, adresse non autorisée,' 'Possible causes: enrolment token expired or already used, address not allowed,')
@@ -248,6 +278,7 @@ try {
         if ($Ca -ne $CaEnPlace) { Copy-Item -LiteralPath $Ca -Destination $CaEnPlace -Force }
         $lignes += "MIRADOR_CA=$CaEnPlace"
     }
+    if ($Proxy) { $lignes += "MIRADOR_PROXY=$Proxy" }
     $lignes += 'MIRADOR_METRIQUES=' + $(if ($SansMetriques) { 'non' } else { 'oui' })
     $lignes += 'MIRADOR_JOURNAL=' + $(if ($SansLogs) { 'non' } else { 'oui' })
     Ecrire-SansBOM $Config (($lignes -join "`n") + "`n")

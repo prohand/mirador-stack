@@ -99,6 +99,12 @@ type ConfigDistante struct {
 	// annoncent la capacité « ipam_dhcp ».
 	IpamDhcp *bool `json:"ipam_dhcp,omitempty"`
 
+	// Proxy sortant choisi dans l'interface (SPEC § 174) : http://hôte:port
+	// ou « direct », sans identifiant. Envoyé seulement aux agents qui
+	// annoncent la capacité « proxy ». Serveur injoignable par lui pendant
+	// 5 min : retour au réglage local (Lien.surveillerProxy).
+	Proxy *string `json:"proxy,omitempty"`
+
 	// Intervalle de récupération de cette configuration (5 à 60 min).
 	Recuperation *config.Duree `json:"recuperation,omitempty"`
 }
@@ -175,6 +181,18 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	affecter(&a.Ipam, d.Ipam)
 	affecter(&a.IpamVoisins, d.IpamVoisins)
 	affecter(&a.IpamDhcp, d.IpamDhcp)
+	if d.Proxy != nil && *d.Proxy != "" {
+		u, _, err := config.LireProxy(*d.Proxy)
+		if err != nil {
+			return base, fmt.Errorf("proxy : %w", err)
+		}
+		if u != nil && u.User != nil {
+			// Un mot de passe ne voyage pas dans la configuration distante
+			// (gardée en clair en base et chez chaque agent) : agent.conf.
+			return base, errors.New("proxy : pas d'identifiant ici (MIRADOR_PROXY dans agent.conf)")
+		}
+		a.Proxy = *d.Proxy
+	}
 	if d.Recuperation != nil {
 		r := time.Duration(*d.Recuperation)
 		if r < 5*time.Minute || r > time.Hour {

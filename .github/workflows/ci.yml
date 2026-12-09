@@ -241,8 +241,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           # Serveur injoignable : l'agent attend l'enrôlement, le service tourne.
-          ./deploy/agent/mirador-agent-install.ps1 -Serveur https://127.0.0.1:9 -Jeton mirador_enrol_ci_0123456789abcdef -Binaire ./mirador-agent.exe -Nom ci-windows
+          # Proxy sortant (SPEC § 174) : écrit dans agent.conf, accepté par l'agent.
+          ./deploy/agent/mirador-agent-install.ps1 -Serveur https://127.0.0.1:9 -Jeton mirador_enrol_ci_0123456789abcdef -Binaire ./mirador-agent.exe -Nom ci-windows -Proxy http://127.0.0.3:3128
           if ($LASTEXITCODE -ne 0) { throw 'installation en échec' }
+          $conf = Join-Path $env:ProgramData 'mirador-agent\agent.conf'
+          if (-not (Select-String -LiteralPath $conf -SimpleMatch 'MIRADOR_PROXY=http://127.0.0.3:3128' -Quiet)) { throw 'proxy absent de agent.conf' }
           Start-Sleep -Seconds 15
           $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
           "Service : $($s.State), compte $($s.StartName), $($s.PathName)"

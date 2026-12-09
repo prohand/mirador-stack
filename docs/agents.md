@@ -38,6 +38,7 @@ Options utiles (liste complète : en-tête du script) :
 | `--sans-logs`, `--sans-metriques` | n'envoyer que les métriques, ou que les journaux |
 | `--auto-update` | mises à jour signées installées seules |
 | `--ca FICHIER` | autorité de certification interne (PEM), si le certificat du serveur vient d'une PKI d'entreprise ; copiée dans `/etc/mirador-agent/ca.pem` |
+| `--proxy URL` | proxy HTTP(S) sortant (`http://hôte:port`, `https://`, `socks5://`, ou `direct`) : voir [Proxy sortant](#proxy) |
 | `--langue fr\|en` | langue des messages (défaut : celle du système) |
 | `--direct` | ancien mode sans mirador-server (VictoriaMetrics / VictoriaLogs derrière un proxy) ; voir [migration](migration/README.md) |
 | `--desinstaller` | retirer l'agent (la machine reste à supprimer dans l'interface) |
@@ -103,8 +104,8 @@ msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.o
 ```
 
 Propriétés : `SERVEUR`, `JETON`, `NOM`, `SITE`, `ENV`, `CA` (fichier PEM),
-`SANSLOGS=1`, `SANSMETRIQUES=1`. Le jeton n'est jamais écrit dans le journal
-de msiexec.
+`PROXY` (proxy sortant), `SANSLOGS=1`, `SANSMETRIQUES=1`. Ni le jeton ni le
+proxy ne sont écrits dans le journal de msiexec.
 
 **GPO** (installation de logiciel, qui ne passe pas de propriétés) : poser à
 côté du MSI, sur le même partage, un fichier `mirador-deploiement.conf`
@@ -117,7 +118,7 @@ MIRADOR_JETON=mirador_enrol_…
 
 Clés possibles : `MIRADOR_SERVEUR`, `MIRADOR_JETON`, `MIRADOR_NOM`,
 `MIRADOR_SITE`, `MIRADOR_ENV`, `MIRADOR_CA` (nom d'un fichier PEM posé à
-côté), `MIRADOR_JOURNAL=non`, `MIRADOR_METRIQUES=non`.
+côté), `MIRADOR_PROXY`, `MIRADOR_JOURNAL=non`, `MIRADOR_METRIQUES=non`.
 
 **Mise à jour** : déployer le MSI de la nouvelle version, sans propriété :
 la configuration est gardée. **Retrait** : désinstaller le produit
@@ -168,6 +169,41 @@ Si le certificat du serveur est signé par une autorité de l'entreprise
 certificat (PEM) à l'agent : `--ca` (Linux), `-Ca` (PowerShell), `CA=`
 (MSI). Elle **s'ajoute** aux autorités du système ; seuls des certificats
 d'autorité sont acceptés.
+
+<a id="proxy"></a>
+## Proxy sortant
+
+Pour une machine qui ne sort vers Internet que par un proxy d'entreprise.
+
+**À l'installation** : *Machines › Ajouter › Options › Proxy HTTP(S)*. Le
+proxy est ajouté aux commandes affichées (téléchargement compris) : `--proxy`
+(Linux, collecteur), `-Proxy` (PowerShell), `PROXY=` (MSI), `MIRADOR_PROXY=`
+(fichier de la GPO). Il est gardé dans `agent.conf` (`MIRADOR_PROXY`).
+
+**Ensuite, dans l'interface** : *Réglages › Configuration des agents › Proxy
+HTTP(S) vers ce serveur*, pour toutes les machines, un groupe ou une
+machine. Si le serveur reste injoignable par ce proxy pendant 5 minutes,
+l'agent revient seul à son réglage local (une faute de frappe ne coupe
+jamais une machine) et l'écrit dans son journal.
+
+Valeurs :
+
+| Valeur | Effet |
+|---|---|
+| `http://hôte:port` | proxy HTTP (tunnel `CONNECT` : le HTTPS reste de bout en bout) |
+| `https://hôte:port`, `socks5://hôte:port` | proxy en HTTPS, ou SOCKS5 |
+| `direct` | jamais de proxy, même si `HTTPS_PROXY` est défini |
+| vide | variables `HTTPS_PROXY` / `NO_PROXY` du service (défaut) |
+
+Un proxy **avec mot de passe** (`http://compte:mot-de-passe@hôte:port`) se
+règle seulement dans `agent.conf` (Linux : `--proxy`, droits 0640 ;
+Windows : `-Proxy` ou `PROXY=`) : jamais dans l'interface (il serait gardé
+en clair en base et envoyé à chaque machine). Les proxys NTLM / Kerberos ne
+sont pas pris en charge : demander une exception sans authentification pour
+l'adresse du serveur.
+
+Sous Windows, le service ne voit ni le proxy de l'utilisateur ni celui de
+WinHTTP (`netsh winhttp`) : c'est ce réglage qui compte.
 
 <a id="changer-adresse"></a>
 ## Changer l'adresse du serveur

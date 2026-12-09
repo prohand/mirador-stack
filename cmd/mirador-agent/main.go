@@ -146,6 +146,9 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 	if !*collecteRoot {
 		cfg = distant.ConfigAuDemarrage(locale, journal)
 	}
+	// Proxy sortant (MIRADOR_PROXY ou interface, SPEC § 174), avant tout
+	// échange avec le serveur.
+	distant.ReglerProxy(cfg.Proxy)
 
 	if *collecteRoot {
 		// Pas de token ni de réseau : l'assistant écrit seulement un fichier.

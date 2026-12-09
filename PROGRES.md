@@ -2559,6 +2559,22 @@ Windows (réparation avec `SERVEUR=`, dossier piégé). **À essayer sur un vrai
 poste Windows** : réparation lancée par un compte standard. Consommation :
 inchangée (contrôles à l'installation ou à l'enregistrement).
 
+### Proxy HTTP(S) sortant (09/12, demande de l'utilisateur)
+
+SPEC § 174 : `MIRADOR_PROXY` (agent, collecteur), options `--proxy`,
+`-Proxy`, `PROXY=` (MSI), réglable dans *Machines › Ajouter* (commandes) et
+dans *Configuration des agents* (défaut, groupe, machine), avec retour seul
+au réglage local après 5 min sans contact. Tests : `TestLireProxy`,
+`TestProxyImpose` (vrai tunnel CONNECT avec identifiant, « direct », proxy
+injoignable), `TestAppliquerProxy`, `TestProxyRetourLocal` (échoue si le
+retour au réglage local est retiré), `TestProxySelonCapacite`,
+`TestPageAjouter`, `TestPreparerMSI` ; CI Windows : `-Proxy` écrit dans
+`agent.conf`. Consommation mesurée : binaire de l'agent +8 Kio (9 187 488 →
+9 195 680 octets) ; RAM, CPU, disque : rien de mesurable (une goroutine en
+attente 5 min au plus quand le proxy vient de l'interface). **À essayer
+chez l'utilisateur** s'il a un proxy : une machine installée avec
+`--proxy`.
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :

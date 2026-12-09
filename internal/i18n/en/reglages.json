@@ -627,5 +627,7 @@
   "Accepter TLS 1.2 (anciens Windows)": "Accept TLS 1.2 (older Windows)",
   "Sans effet ici : le HTTPS est fait par le proxy inverse, c'est lui qui choisit les versions TLS.": "No effect here: HTTPS is handled by the reverse proxy, which chooses the TLS versions.",
   "Imposé par MIRADOR_TLS_12=oui dans server.conf.": "Forced by MIRADOR_TLS_12=oui in server.conf.",
-  "Pour installer l'agent par PowerShell sur Windows Server 2016/2019 et Windows 10 (le MSI n'en a pas besoin). Suites sûres seulement ; TLS 1.3 reste préféré. Appliqué tout de suite, sans redémarrage.": "To install the agent with PowerShell on Windows Server 2016/2019 and Windows 10 (the MSI does not need it). Strong suites only; TLS 1.3 stays preferred. Applied at once, no restart."
+  "Pour installer l'agent par PowerShell sur Windows Server 2016/2019 et Windows 10 (le MSI n'en a pas besoin). Suites sûres seulement ; TLS 1.3 reste préféré. Appliqué tout de suite, sans redémarrage.": "To install the agent with PowerShell on Windows Server 2016/2019 and Windows 10 (the MSI does not need it). Strong suites only; TLS 1.3 stays preferred. Applied at once, no restart.",
+  "Proxy HTTP(S) vers ce serveur": "HTTP(S) proxy to this server",
+  "http://hôte:port, https://, socks5:// ou « direct » ; vide = réglage local (MIRADOR_PROXY ou HTTPS_PROXY). Sans identifiant (agent.conf pour un proxy avec mot de passe). Serveur injoignable par ce proxy pendant 5 min : l'agent revient à son réglage local.": "http://host:port, https://, socks5:// or “direct”; empty = local setting (MIRADOR_PROXY or HTTPS_PROXY). No credentials (use agent.conf for a proxy with a password). If the server cannot be reached through this proxy for 5 min, the agent goes back to its local setting."
 }
