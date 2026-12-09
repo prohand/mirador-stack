@@ -11504,3 +11504,66 @@ tendance.
 - **Tests** : `TestPrevisionDisqueTropRecent` (même pente : suivi depuis
   20 h → pas de prévision ; depuis 80 h → prévision), tests existants
   adaptés (`TestPrevisionDeuxBases` : 4 jours en base brute).
+
+## 180. CI plus rapide (09/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Mesure du 09/12 (CI de `main`, run 48416131531) : ~11 min par push, la
+durée de la tâche la plus longue. Tests 10 min (dont 7 min 15 pour le seul
+paquet `console`), FreeBSD 14.5 11 min, Windows 8 min, contrôles 7 min.
+
+- **Tests en deux lots parallèles** : `console` d'un côté, le reste de
+  l'autre. La tâche « Tests (accès concurrents compris) », exigée par la
+  protection de `main`, ne fait plus que vérifier les deux lots (réussis,
+  ou sautés pour de la documentation).
+- **Tests de `console` moins coûteux** (profil : 343 tests, chacun avec
+  son serveur complet) :
+  - argon2 : 1 passe et 8 Mio au lieu de 2 passes et 19 Mio, **pendant
+    les tests seulement** (`testing.Testing()`, toujours faux dans les
+    binaires livrés ; le paquet `testing` y était déjà lié, aucun octet de
+    plus). L'empreinte garde ses paramètres : la vérification ne change
+    pas. Était ~25 % du temps ;
+  - gabarits HTML lus une fois par langue et par processus, partagés par
+    les consoles (en production : une seule console, rien ne change).
+    Était ~16 % du temps ;
+  - en local, sans `-race` : 53 s → 26 s.
+- **Cache de compilation Go par tâche** (contrôles, chaque lot de tests),
+  lu partout, enregistré sur `main` seulement (10 Go de cache par dépôt,
+  à partager avec les images FreeBSD et Docker). Avant : une seule entrée
+  de 116 Mo pour toutes les tâches, jamais renouvelée (clé = `go.sum`).
+- **QEMU installé sans reconstruire l'index des pages man ni lancer
+  needrestart** (3 min 20 le 09/12) ; durées d'apt affichées.
+- **Mesures RAM / CPU des agents Windows et FreeBSD : 2 min 30 sur
+  `main`, 20 s sur une branche** (l'agent doit seulement tenir). La
+  mesure complète reste faite à chaque fusion qui touche l'agent.
+- **Release** : sur un commit de fusion, si un parent a exactement les
+  mêmes fichiers (même arbre git) et que sa CI a réussi, la release
+  n'attend plus la 2ᵉ CI, celle de `main`. Elle tourne quand même ; arm64
+  et l'image Docker, construits seulement sur `main` par la CI, le sont de
+  toute façon par la release. Risque accepté : le fuzzing court (sur
+  `main` seulement) peut finir après la publication.
+- **Modèle de menaces** :
+  - argon2 allégé : impossible à déclencher hors des tests
+    (`testing.Testing()` ne dépend que de la façon dont le binaire est
+    construit), et une empreinte allégée reste vérifiée normalement ;
+  - cache : écrit seulement par `main` (une branche ne peut pas
+    empoisonner le cache de `main` ; GitHub isole déjà les caches des
+    branches) ;
+  - release : la comparaison porte sur l'arbre git (empreinte de tous les
+    fichiers), lu par l'API de GitHub ; pas de contenu différent possible
+    avec le même arbre.
+- **Coût** : ~1 min de forfait en plus par push pour la tâche de
+  vérification des lots ; cache ~1 à 2 Go de plus.
+- **Suite (09/12, 2ᵉ passe)** :
+  - Windows : produits installés lus dans le registre (clés `Uninstall`)
+    au lieu de `Win32_Product`, qui vérifie tous les MSI de la machine
+    (~3 min sur la CI pour deux appels) ; service vérifié chaque seconde
+    (10 s au plus, puis 3 s de plus) au lieu de 10 s fixes ;
+  - tests de `console` en deux lots par nom de test (A–L, puis tout le
+    reste, Fuzz et Example compris : liste vérifiée identique à celle du
+    paquet) ;
+  - base de test migrée une fois, puis copiée pour chaque banc (était
+    ~9 % du temps du paquet ; 26 s → 22 s en local) ;
+  - FreeBSD : user-data en cloud-config ; freebsd-update du premier
+    démarrage désactivé (`/etc/rc.conf.d/firstboot_freebsd_update`, lu
+    par son script rc ; ~3 min en 14.5), essai lancé par `runcmd` depuis
+    le disque d'entrée.

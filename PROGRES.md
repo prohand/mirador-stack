@@ -2606,6 +2606,20 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
 - image FreeBSD de la CI gardée en cache (clé : version + empreinte,
   enregistrée dès le téléchargement) : le miroir de FreeBSD, parfois très
   lent, avait fait échouer deux fois la tâche 15.1 sur main le 09/12.
+- CI plus rapide (SPEC § 180) : tests en deux lots (console à part),
+  argon2 allégé et gabarits partagés pendant les tests (console : 53 s →
+  26 s en local, 253 s avec -race), cache Go par tâche, apt sans man-db
+  ni needrestart, mesures courtes sur les branches, release sans attendre
+  la 2ᵉ CI après une fusion. Mesuré sur la branche (run 48424916822) :
+  **7 min 08 au lieu de ~11 min** ; Windows 7 min (dont MSI 4 min 40),
+  FreeBSD 14.5 5 min 45, tests console 5 min, reste 4 min 55, contrôles
+  4 min 25 (cache pas encore rempli), apt 9 à 13 s au lieu de 3 min 20.
+  2ᵉ passe : Win32_Product remplacé (registre), attentes de 10 s
+  raccourcies, console en deux lots, base de test copiée, freebsd-update
+  du premier démarrage désactivé en 14.5. Mesuré (run 48428309309) :
+  **5 min 02** ; tests « reste » 4 min 46, Windows 4 min 19 (au lieu de
+  7 min), contrôles 3 min 48, FreeBSD 15.1 2 min 47, console 2 min 44 et
+  2 min 17, FreeBSD 14.5 2 min 01 (au lieu de 5 min 45).
 - prévision « disque plein » : pas de prévision avant 3 jours
   d'historique (SPEC § 179) ; retour du 09/12, music:/opt/music « plein
   dans 2 j » avec 59 Go libres, juste après une grosse copie.

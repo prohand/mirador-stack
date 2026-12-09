@@ -148,7 +148,21 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
+      # Cache de compilation Go propre à cette tâche (SPEC § 180) : avant, une
+      # seule entrée de 116 Mo partagée par toutes les tâches et jamais
+      # renouvelée (clé = go.sum) ; les compilations -race repartaient de zéro.
+      # Lu partout, enregistré sur main seulement (place limitée à 10 Go).
+      - name: Cache Go (lecture)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}-
       - name: Formatage, Go vet, Licences
         run: make verif
       - name: Gosec
@@ -161,14 +175,29 @@ jobs:
         env:
           ARCHS: ${{ (github.event_name == 'push' && github.ref != 'refs/heads/main') && 'amd64' || 'amd64 arm64' }}
         run: make agent collecteur serveur release majserveur ARCHS="$ARCHS"
+      - name: Cache Go (enregistrement, main seulement)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
       # Pas d'artefact : les binaires d'une version sont dans sa Release.
 
-  tests:
-    name: Tests (accès concurrents compris)
+  # Tests en trois lots parallèles (SPEC § 180) : le paquet console seul
+  # prenait 7 min 15 sur 10 avec -race (343 tests, chacun avec son serveur
+  # complet), coupé en deux par nom de test ; le reste à part.
+  tests-lots:
+    name: Tests (${{ matrix.lot }})
     needs: changements
     if: needs.changements.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: [console-1, console-2, reste]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,15 +205,69 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
+      # Cache de compilation Go propre à cette tâche (SPEC § 180) : avant, une
+      # seule entrée de 116 Mo partagée par toutes les tâches et jamais
+      # renouvelée (clé = go.sum) ; les compilations -race repartaient de zéro.
+      # Lu partout, enregistré sur main seulement (place limitée à 10 Go).
+      - name: Cache Go (lecture)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}${{ matrix.lot }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}${{ matrix.lot }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}${{ matrix.lot }}-
       # Comprend la sauvegarde / restauration de bout en bout
       # (TestSauvegardeRestauration, internal/server).
       - name: Tests
-        run: go test -race ./...
+        env:
+          LOT: ${{ matrix.lot }}
+        run: |
+          set -eu
+          # console coupé en deux par nom de test (~170 tests chacun) ; le
+          # 2e lot prend tout ce que le 1er ne prend pas (Fuzz, Example
+          # compris : rien n'est oublié).
+          if [ "$LOT" = console-1 ]; then
+            go test -race -run '^Test[A-La-l]' ./internal/server/console/
+          elif [ "$LOT" = console-2 ]; then
+            go test -race -run '^(Test[^A-La-l]|Test$|Fuzz|Example)' ./internal/server/console/
+          else
+            go test -race $(go list ./... | grep -vx 'mirador-stack/internal/server/console')
+          fi
+      - name: Cache Go (enregistrement, main seulement)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ env.GOTOOLCHAIN }}-${{ github.job }}${{ matrix.lot }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+
+  # Nom exigé par la protection de main (« required status check ») :
+  # réussi si tous les lots ont réussi, ou s'ils ont été sautés
+  # (documentation seule).
+  tests:
+    name: Tests (accès concurrents compris)
+    needs: [changements, tests-lots]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Résultat des lots
+        env:
+          CHANGEMENTS: ${{ needs.changements.result }}
+          LOTS: ${{ needs.tests-lots.result }}
+        run: |
+          echo "changements : $CHANGEMENTS ; lots : $LOTS"
+          [ "$CHANGEMENTS" = success ] && { [ "$LOTS" = success ] || [ "$LOTS" = skipped ]; }
 
   # Agent Windows (SPEC § 168) sur un vrai Windows : tests propres à
   # Windows (collecteurs, journaux d'événements), installation du service
-  # par mirador-agent-install.ps1, puis mesure RAM / CPU pendant 2 min 30.
+  # par mirador-agent-install.ps1, puis mesure RAM / CPU pendant 2 min 30
+  # (20 s sur une branche).
   # Minutes Windows comptées double : seulement quand le code de l'agent
   # change (ou main, dimanche, lancement à la main) ; durée ~5 min.
   windows:
@@ -284,8 +367,15 @@ jobs:
               throw "msiexec : code $($p.ExitCode)"
             }
           }
+          # Service en marche : vérifié chaque seconde (10 s au plus), puis
+          # encore 3 s plus tard (il ne doit pas s'arrêter juste après le
+          # démarrage). Avant : 10 s d'attente fixe à chaque fois (SPEC § 180).
           function Verifier([string]$quoi) {
-            Start-Sleep -Seconds 10
+            for ($i = 0; $i -lt 10; $i++) {
+              if ((Get-Service mirador-agent -ErrorAction SilentlyContinue).Status -eq 'Running') { break }
+              Start-Sleep -Seconds 1
+            }
+            Start-Sleep -Seconds 3
             $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
             "$quoi : service $($s.State), compte $($s.StartName)"
             if ($s.State -ne 'Running' -or $s.StartName -ne 'NT SERVICE\mirador-agent') { throw "$quoi : service pas en marche" }
@@ -295,6 +385,14 @@ jobs:
               $fuites | Select-Object -First 8 | ForEach-Object { "$($_.LineNumber): $($_.Line.Replace($jeton, '<JETON>'))" }
               throw "$quoi : le jeton est dans le journal de msiexec"
             }
+          }
+          # Produits « mirador-agent » installés, lus dans le registre (clés
+          # Uninstall ; nom de la clé = code produit du MSI). Avant :
+          # Win32_Product, qui vérifie TOUS les MSI de la machine (~1 min 30
+          # par appel sur la CI, SPEC § 180).
+          function Produits {
+            @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+              Where-Object { $_.DisplayName -eq 'mirador-agent' })
           }
           $conf = Join-Path $env:ProgramData 'mirador-agent\agent.conf'
           # 1. Installation avec propriétés (Intune, msiexec).
@@ -306,11 +404,12 @@ jobs:
           Msi @('/i', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
           Verifier 'mise à jour'
           if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_NOM=ci-msi' -Quiet)) { throw 'configuration perdue à la mise à jour' }
-          $n = @(Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").Count
+          $n = @(Produits).Count
           if ($n -ne 1) { throw "$n produits mirador-agent installés (1 attendu)" }
           # 2 bis. Réparation avec SERVEUR=… : configuration inchangée (un
           # utilisateur standard peut lancer une réparation ; revue du 09/12).
-          $code = (Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").IdentifyingNumber
+          $code = @(Produits)[0].PSChildName
+          if ($code -notmatch '^\{[0-9A-Fa-f-]{36}\}$') { throw "code produit inattendu : $code" }
           Msi @('/i', $code, 'REINSTALL=ALL', 'REINSTALLMODE=omus', 'SERVEUR=https://127.0.0.2:9')
           if (Select-String -Path $conf -SimpleMatch '127.0.0.2' -Quiet) { throw 'réparation : MIRADOR_SERVEUR changé' }
           if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SERVEUR=https://127.0.0.1:9' -Quiet)) { throw 'réparation : adresse perdue' }
@@ -345,7 +444,11 @@ jobs:
           Msi @('/x', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
           Remove-Item -Recurse -Force $piege, $cote[0].FullName
           'Paquet MSI : installation, mise à jour, GPO et retrait réussis' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
-      - name: Mesure RAM / CPU (2 min 30 de collecte, au premier plan)
+      # 2 min 30 sur main (et le dimanche, à la main) ; 20 s sur une branche :
+      # l'agent doit seulement tenir (SPEC § 180, 2 min de gagnées).
+      - name: Mesure RAM / CPU (2 min 30 sur main, 20 s sur une branche)
+        env:
+          ECHANTILLONS: ${{ (github.event_name == 'push' && github.ref != 'refs/heads/main') && '2' || '15' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $conf = Join-Path $env:RUNNER_TEMP 'essai\agent.conf'
@@ -354,9 +457,10 @@ jobs:
           Start-Sleep -Seconds 30
           $p.Refresh(); $cpu0 = $p.TotalProcessorTime.TotalSeconds
           $ram = @()
-          for ($i = 0; $i -lt 15; $i++) { Start-Sleep -Seconds 10; $p.Refresh(); $ram += $p.WorkingSet64 }
-          $p.Refresh(); $cpu = ($p.TotalProcessorTime.TotalSeconds - $cpu0) / 150 * 100
-          $resume = "Agent Windows : RAM {0:N1} Mo (moyenne), {1:N1} Mo (pic) ; CPU {2:N2} % d'un cœur sur 150 s" -f (($ram | Measure-Object -Average).Average / 1MB), ($p.PeakWorkingSet64 / 1MB), $cpu
+          $n = [int]$env:ECHANTILLONS
+          for ($i = 0; $i -lt $n; $i++) { Start-Sleep -Seconds 10; $p.Refresh(); $ram += $p.WorkingSet64 }
+          $p.Refresh(); $cpu = ($p.TotalProcessorTime.TotalSeconds - $cpu0) / ($n * 10) * 100
+          $resume = "Agent Windows : RAM {0:N1} Mo (moyenne), {1:N1} Mo (pic) ; CPU {2:N2} % d'un cœur sur {3} s" -f (($ram | Measure-Object -Average).Average / 1MB), ($p.PeakWorkingSet64 / 1MB), $cpu, ($n * 10)
           $arrete = $p.HasExited
           if (-not $arrete) { Stop-Process -Id $p.Id -Force }
           'Fin du journal de l''agent :'
@@ -396,8 +500,17 @@ jobs:
       - name: QEMU et KVM
         run: |
           set -eu
+          # Installation rapide (SPEC § 180 ; 3 min 20 le 09/12) : pas de
+          # reconstruction de l'index des pages man, pas de needrestart.
+          echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
+          sudo rm -f /var/lib/man-db/auto-update
+          debut=$(date +%s)
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils genisoimage >/dev/null
+          echo "apt-get update : $(( $(date +%s) - debut )) s"
+          debut=$(date +%s)
+          sudo env NEEDRESTART_SUSPEND=1 DEBIAN_FRONTEND=noninteractive \
+            apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils genisoimage >/dev/null
+          echo "apt-get install : $(( $(date +%s) - debut )) s"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
@@ -442,15 +555,36 @@ jobs:
           path: freebsd-image
           key: freebsd-${{ matrix.version }}-${{ matrix.sha256 }}
       - name: Binaire, script et disques de la VM
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          BRANCHE: ${{ github.ref }}
         run: |
           set -eu
           mkdir entree seed
           CGO_ENABLED=0 GOOS=freebsd GOARCH=amd64 go build -trimpath -o entree/mirador-agent ./cmd/mirador-agent
           ls -l entree/mirador-agent
-          cp deploy/agent/mirador-agent-install-freebsd.sh entree/
+          cp deploy/agent/mirador-agent-install-freebsd.sh .github/freebsd/essai.sh entree/
+          # Mesure de 2 min 30 sur main ; 20 s sur une branche (SPEC § 180).
+          if [ "$EVENEMENT" = push ] && [ "$BRANCHE" != refs/heads/main ]; then
+            sed -i 's/^DUREE_MESURE=150$/DUREE_MESURE=20/' entree/essai.sh
+            grep -q '^DUREE_MESURE=20$' entree/essai.sh
+          fi
           tar -cf entree.tar -C entree .
           truncate -s 64M sortie.img
-          cp .github/freebsd/essai.sh seed/user-data
+          # cloud-config lu par nuageinit tôt au démarrage (SPEC § 180) :
+          # freebsd-update du premier démarrage désactivé (FreeBSD 14 :
+          # ~3 min, inutile à l'essai), puis l'essai, pris sur le disque
+          # d'entrée, lancé en fin de démarrage.
+          cat > seed/user-data <<'FIN'
+          #cloud-config
+          write_files:
+            - path: /etc/rc.conf.d/firstboot_freebsd_update
+              content: |
+                firstboot_freebsd_update_enable="NO"
+          runcmd:
+            - mkdir -p /root/entree && tar -xf /dev/vtbd1 -C /root/entree && sh /root/entree/essai.sh
+          FIN
+          head -1 seed/user-data | grep -qx '#cloud-config'
           printf 'instance-id: mirador-ci\nlocal-hostname: ci-freebsd\n' > seed/meta-data
           genisoimage -quiet -output seed.iso -volid cidata -joliet -rock seed/user-data seed/meta-data
       - name: VM (essai complet, ~6 min)
@@ -475,7 +609,7 @@ jobs:
           set -eu
           tar -xf sortie.img
           cat resultat/journal.txt
-          echo "Mesure (RSS en Kio, temps CPU, % CPU) après 2 min 30 : $(cat resultat/mesure.txt 2>/dev/null || echo absente)"
+          echo "Mesure (RSS en Kio, temps CPU, % CPU) après 2 min 30 (20 s sur une branche) : $(cat resultat/mesure.txt 2>/dev/null || echo absente)"
           echo "Statut : $(cat resultat/statut)"
           test "$(cat resultat/statut)" = OK
 
