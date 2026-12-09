@@ -2595,14 +2595,20 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
 **Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
 - binaire : 8,7 Mo (amd64), 8,0 Mo (arm64) ; image du serveur : +16,7 Mo ;
 - une ligne de syslog : 0,5 µs, 144 octets alloués ;
-- RAM sous FreeBSD 14.5 (VM de la CI, 2 min 30 de collecte toutes les
-  15 s, serveur injoignable, lots gardés en mémoire) : **15,4 Mio**
-  (RSS). Temps CPU : relevé à refaire (commande `ps` du script corrigée,
-  syntaxe de FreeBSD) ;
+- sous FreeBSD (VM de la CI, 2 min 30 de collecte toutes les 15 s,
+  serveur injoignable, lots gardés en mémoire) : **15,6 Mio** de RAM
+  (RSS) et **0,05 s** de CPU (0,03 %) en 14.5 ; 15,5 Mio et 0,04 s en
+  15.1. Objectifs tenus (< 30 Mio, < 1 %) ;
 - 1er passage de la CI dans une VM (fe8b144) : mémoire, CPU, disques,
   swap et réseau égaux aux commandes du système ; deux erreurs du script
   d'essai corrigées (heure de démarrage lue sur `usec` au lieu de `sec`,
   agent de mesure pas encore arrêté au contrôle final).
+- image FreeBSD de la CI gardée en cache (clé : version + empreinte,
+  enregistrée dès le téléchargement) : le miroir de FreeBSD, parfois très
+  lent, avait fait échouer deux fois la tâche 15.1 sur main le 09/12.
+- prévision « disque plein » : pas de prévision avant 3 jours
+  d'historique (SPEC § 179) ; retour du 09/12, music:/opt/music « plein
+  dans 2 j » avec 59 Go libres, juste après une grosse copie.
 
 **À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
 de *Machines › Ajouter*, puis `service mirador_agent status`.
@@ -2707,6 +2713,11 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
   `deploy/` ou `.dockerignore` changent.
 - **0.7.1** (09/12, PR #141 et #142) : « Accepter TLS 1.2 » réglable dans
   l'interface (SPEC § 171), playbook de changement d'adresse du serveur.
+- **0.7.2** (09/12, PR #143 et #144) : adresse utilisée par chaque
+  machine, revue de sécurité du 09/12 (SPEC § 172, 173), proxy sortant
+  (§ 174), agent FreeBSD (§ 175), comptes limités à un site ou un groupe
+  (§ 176), connexion unique OIDC (§ 177), exporteurs Prometheus lus par
+  le collecteur (§ 178).
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.6.36** (29/11 au soir).

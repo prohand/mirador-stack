@@ -180,6 +180,15 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 const (
 	exprLibreDisque = `node_filesystem_avail_bytes{%s}`
 	exprPenteDisque = `-deriv(node_filesystem_avail_bytes{%s}[167h]) > 0` // octets perdus par seconde
+	// exprHistoriqueDisque : disque déjà suivi il y a 3 jours (une mesure
+	// entre 3 et 4 jours en arrière suffit : machine éteinte quelques heures,
+	// prévision gardée). Retour du 09/12 : « music : plein dans 2 j » avec
+	// 59 Go libres sur /opt/music, juste après une grosse copie sur un disque
+	// suivi depuis moins d'un jour : la pente « 7 jours » et celle du dernier
+	// jour lisaient les mêmes points et la copie passait pour une tendance.
+	// Requête à part (et pas « and ») : un « and » lit deux fois les séries
+	// et dépasse la limite de 2 000 d'un paquet de 1 500 disques.
+	exprHistoriqueDisque = `last_over_time(node_filesystem_avail_bytes{%s}[24h] offset 72h)`
 	// Pente du dernier jour (retour du 26/11) : sup « plein dans 15 j » le
 	// lendemain de 2,4 Go libérés (journal réduit), à cause d'une hausse
 	// ponctuelle dans la semaine. Le disque doit perdre de la place sur 7 j
@@ -317,7 +326,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 		return e.Etiquettes.Get("instance") + "|" + e.Etiquettes.Get(src.etiquette) + src.suffixe
 	}
 	expr := func(modele string) string {
-		return strings.Replace(fmt.Sprintf(modele, filtre), "node_filesystem_avail_bytes", src.metrique, 1)
+		return strings.ReplaceAll(fmt.Sprintf(modele, filtre), "node_filesystem_avail_bytes", src.metrique)
 	}
 	pentes, err := c.instant(ctx, expr(exprPenteDisque), t)
 	if err != nil {
@@ -331,6 +340,14 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	for _, e := range jour {
 		penteJour[cle(e)] = e.Valeur
 	}
+	anciens, err := c.instant(ctx, expr(exprHistoriqueDisque), t)
+	if err != nil {
+		return
+	}
+	suiviDepuis3j := map[string]bool{}
+	for _, e := range anciens {
+		suiviDepuis3j[cle(e)] = true
+	}
 	libres, err := c.instant(ctx, expr(exprLibreDisque), t)
 	if err != nil {
 		return
@@ -341,7 +358,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 	}
 	for _, e := range pentes {
 		pj, perdJour := penteJour[cle(e)]
-		if l, ok := libre[cle(e)]; ok && e.Valeur > 0 && perdJour && pj > 0 {
+		if l, ok := libre[cle(e)]; ok && e.Valeur > 0 && perdJour && pj > 0 && suiviDepuis3j[cle(e)] {
 			out[cle(e)] = l / min(e.Valeur, pj) / 86400
 		}
 	}
