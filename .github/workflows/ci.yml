@@ -85,6 +85,7 @@ jobs:
     outputs:
       code: ${{ steps.d.outputs.code }}
       windows: ${{ steps.d.outputs.windows }}
+      image: ${{ steps.d.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,6 +99,7 @@ jobs:
         run: |
           code=true
           windows=true
+          image=false
           base="$AVANT"
           # Branche autre que main : comparer à main (point de départ commun),
           # jamais au push précédent. Sinon un push de documentation juste
@@ -119,11 +121,19 @@ jobs:
             if [ -n "$fichiers" ] && ! printf '%s\n' "$fichiers" | grep -Eq '^(internal/agent/|cmd/mirador-agent/|internal/protocole/|internal/relance/|internal/version/|internal/adresses/|internal/motif/|internal/sondes/|cles/|deploy/agent/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)'; then
               windows=false
             fi
+            # Image Docker aussi sur une branche si ce qui la construit change
+            # (Dockerfile, .dockerignore, scripts embarqués, MSI) : un fichier
+            # embarqué absent de .dockerignore n'a été vu que sur main (0.7.0).
+            if printf '%s\n' "$fichiers" | grep -Eq '^(deploy/|\.dockerignore$)'; then
+              image=true
+            fi
           fi
           [ "$code" = true ] || windows=false
+          [ "$code" = true ] || image=false
+          echo "image=$image" >>"$GITHUB_OUTPUT"
           echo "code=$code" >>"$GITHUB_OUTPUT"
           echo "windows=$windows" >>"$GITHUB_OUTPUT"
-          echo "code modifié : $code ; agent Windows touché : $windows"
+          echo "code modifié : $code ; agent Windows touché : $windows ; image sur la branche : $image"
 
   controles:
     name: Formatage, Licences, Gosec, Govulncheck, Compilation
@@ -409,8 +419,9 @@ jobs:
   image:
     name: Image Docker (construction et essai)
     needs: changements
-    # main, dimanche, lancement à la main : pas sur les autres branches.
-    if: needs.changements.outputs.code == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/main')
+    # main, dimanche, lancement à la main ; sur une autre branche seulement si
+    # deploy/ ou .dockerignore changent (sortie « image » ci-dessus).
+    if: needs.changements.outputs.code == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/main' || needs.changements.outputs.image == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
