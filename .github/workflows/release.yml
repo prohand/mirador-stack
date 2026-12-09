@@ -237,6 +237,9 @@ jobs:
             mv "mirador-collector-linux-$a" "mirador-collector-$VERSION-linux-$a"
             mv "mirador-server-linux-$a" "mirador-server-$VERSION-linux-$a"
           done
+          # ARMv7 32 bits : agent et collecteur seulement (SPEC § 169).
+          mv mirador-agent-linux-arm "mirador-agent-$VERSION-linux-arm"
+          mv mirador-collector-linux-arm "mirador-collector-$VERSION-linux-arm"
           mv mirador-release-windows-amd64.exe "mirador-release-$VERSION-windows-amd64.exe"
           mv mirador-release-linux-amd64 "mirador-release-$VERSION-linux-amd64"
       # mirador-maj-serveur aussi (revue du 28/11, M3) : son manifeste est
@@ -261,6 +264,8 @@ jobs:
             "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-collector -version "$VERSION" -arch "$a" "dist/mirador-collector-$VERSION-linux-$a"
             "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-maj-serveur -version "$VERSION" -arch "$a" "dist/mirador-maj-serveur-$VERSION-linux-$a"
           done
+          "$d/mirador-release" signer -cle "$d/cle.json" -version "$VERSION" -arch arm "dist/mirador-agent-$VERSION-linux-arm"
+          "$d/mirador-release" signer -cle "$d/cle.json" -produit mirador-collector -version "$VERSION" -arch arm "dist/mirador-collector-$VERSION-linux-arm"
           # Clé PUBLIQUE jointe à la Release (SPEC § 167) : une nouvelle
           # installation la colle dans l'interface. La partie publique est en
           # clair dans le fichier de clé ; la clé privée n'est jamais écrite.
@@ -288,7 +293,7 @@ jobs:
 
           ## Fichiers
 
-          - \`mirador-agent-${VERSION}-linux-amd64/arm64\` et \`mirador-collector-…\` : signés (\`.manifeste.json\`).
+          - \`mirador-agent-${VERSION}-linux-amd64/arm64/arm\` (arm = ARMv7 32 bits) et \`mirador-collector-…\` : signés (\`.manifeste.json\`).
           - \`mirador-agent-${VERSION}-windows-amd64.exe/arm64.exe\` : agent Windows (non signé : comparer avec SHA256SUMS, option -Sha256 de mirador-agent-install.ps1).
           - \`mirador-server-${VERSION}-linux-amd64/arm64\` : serveur sans Docker.
           - \`mirador-server-image-${VERSION}.manifeste.json\` : empreinte signée de l'image Docker du serveur.

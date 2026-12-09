@@ -15,7 +15,7 @@
 {{if or (eq $v.Etape 0) (eq $v.Etape 4)}}<p class="message ok">{{if $d.Cible}}{{t "Le parc est en"}} <strong>{{$d.Cible}}</strong>{{else}}{{t "Aucune version assignée"}}{{end}}{{if $v.Derniere}}{{tf ", dernière publiée : %s" $v.Derniere}}{{end}}. {{t "Rien à déployer."}}</p>{{end}}
 <div class="maj-etapes">
  <div class="maj-etape {{if eq $v.Etape 1}}actif{{else if gt $v.Etape 1}}fait{{end}}"><span class="num">{{if gt $v.Etape 1}}✓{{else}}1{{end}}</span><h3>{{t "Importer depuis GitHub"}}</h3>
-  <p>{{t "Version signée par la CI (amd64, arm64). Le serveur vérifie la signature avant de la garder."}}</p>
+  <p>{{t "Version signée par la CI (amd64, arm64, armv7). Le serveur vérifie la signature avant de la garder."}}</p>
   {{if .Admin}}<form method="post" action="/updates#github" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="importer">
   {{if $d.Proposees}}<select name="tag" class="petit" aria-label="{{t "Version"}}">{{$choisie := false}}{{range $d.Proposees}}<option value="{{.Tag}}"{{if and (not .Importee) (not $choisie)}} selected{{$choisie = true}}{{end}}>{{.Tag}}{{if .Date}} — {{.Date}}{{end}}{{if .Importee}} {{t "(déjà importée)"}}{{end}}</option>{{end}}</select>
   <input name="tag_autre" maxlength="20" size="7" placeholder="{{t "autre"}}" title="{{t "Une version plus ancienne que les 5 dernières"}}" pattern="v?[0-9]+\.[0-9]+\.[0-9]+" class="petit">

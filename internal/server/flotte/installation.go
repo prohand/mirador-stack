@@ -176,13 +176,16 @@ func empreinteDe(chemin string, info os.FileInfo) (string, error) {
 	return s, nil
 }
 
-// archConnue : « amd64 » ou « arm64 » (constantes), sinon vide.
+// archConnue : « amd64 », « arm64 » ou « arm » (ARMv7 32 bits, Linux
+// seulement ; SPEC § 169), recopiée depuis une constante, sinon vide.
 func archConnue(a string) string {
 	switch a {
 	case "amd64":
 		return "amd64"
 	case "arm64":
 		return "arm64"
+	case "arm":
+		return "arm"
 	}
 	return ""
 }
@@ -283,7 +286,7 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 	arch := archConnue(r.URL.Query().Get(protocole.ParametreArchitecture))
 	produit := produitConnu(r.URL.Query().Get(protocole.ParametreProduit))
 	if arch == "" || produit == "" {
-		erreur(w, http.StatusBadRequest, "architecture (amd64 ou arm64) ou produit inconnu")
+		erreur(w, http.StatusBadRequest, "architecture (amd64, arm64 ou arm) ou produit inconnu")
 		return
 	}
 	var (
@@ -295,8 +298,8 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 	case "", "linux":
 		chemin, version, sha, manifeste, err = f.binaireInstallation(r.Context(), produit, arch)
 	case "windows":
-		if produit != protocole.ProduitAgent {
-			erreur(w, http.StatusBadRequest, "seul mirador-agent existe pour Windows")
+		if produit != protocole.ProduitAgent || arch == "arm" {
+			erreur(w, http.StatusBadRequest, "Windows : mirador-agent seulement, amd64 ou arm64")
 			return
 		}
 		chemin, version, sha, err = f.binaireWindows(arch)

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,7 +56,12 @@ type MisesAJour struct {
 	periode            time.Duration
 	delai              time.Duration
 	lancer             func(ctx context.Context) ([]byte, error)
-	maintenant         func() time.Time
+	// analyser : lecture de la sortie de lancer (apt, dnf ou zypper).
+	analyser func([]byte) (paquets []paquetAJour, total, securite, nouveaux int)
+	// redemarrage : sans fichier « reboot-required » (dnf), redémarrage
+	// nécessaire d'après les noyaux installés ; connu=false : on ne sait pas.
+	redemarrage func() (requis, connu bool)
+	maintenant  func() time.Time
 
 	mu       sync.Mutex
 	enCours  bool
@@ -85,7 +91,8 @@ const maxPaquetsListes = 200
 // cheminAptGet : seul programme lancé par ce collecteur.
 const cheminAptGet = "/usr/bin/apt-get"
 
-// NewMisesAJour crée le collecteur ; il ne fait rien si apt-get est absent.
+// NewMisesAJour crée le collecteur pour le gestionnaire de paquets présent
+// (apt, dnf ou zypper, SPEC § 169) ; aucun : seul le redémarrage est suivi.
 func NewMisesAJour() *MisesAJour {
 	m := &MisesAJour{
 		commande:           cheminAptGet,
@@ -97,6 +104,8 @@ func NewMisesAJour() *MisesAJour {
 		dpkg:               journalDpkg{chemin: cheminDpkgLog},
 	}
 	m.lancer = m.lancerAptGet
+	m.analyser = lireMisesAJour
+	m.choisirGestionnaire(func(c string) bool { _, err := os.Stat(c); return err == nil })
 	return m
 }
 
@@ -104,11 +113,17 @@ func (m *MisesAJour) Nom() string { return "mises_a_jour" }
 func (m *MisesAJour) Lent() bool  { return true }
 
 func (m *MisesAJour) Collecter(b *metrics.Batch) error {
-	_, err := os.Stat(m.fichierRedemarrage)
-	b.Add("node_reboot_required", bool01(err == nil))
+	if m.redemarrage != nil {
+		if requis, connu := m.redemarrage(); connu {
+			b.Add("node_reboot_required", bool01(requis))
+		}
+	} else {
+		_, err := os.Stat(m.fichierRedemarrage)
+		b.Add("node_reboot_required", bool01(err == nil))
+	}
 
 	if _, err := os.Stat(m.commande); err != nil {
-		return nil // pas une Debian/Ubuntu : rien à mesurer
+		return nil // aucun gestionnaire de paquets connu : rien à mesurer
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -135,7 +150,7 @@ func (m *MisesAJour) Collecter(b *metrics.Batch) error {
 		go m.mesurer()
 	}
 	if m.erreur != nil {
-		b.Add("mirador_agent_mises_a_jour_echec", 1, metrics.L("raison", raisonEchec(m.erreur)))
+		b.Add("mirador_agent_mises_a_jour_echec", 1, metrics.L("raison", raisonEchec(filepath.Base(m.commande), m.erreur)))
 	}
 	if m.ok {
 		b.Add("apt_upgrades_calcule_le", float64(m.calcule.Unix()))
@@ -158,7 +173,7 @@ func (m *MisesAJour) mesurer() {
 	var paquets []paquetAJour
 	total, securite, nouveaux := 0, 0, 0
 	if err == nil {
-		paquets, total, securite, nouveaux = lireMisesAJour(sortie)
+		paquets, total, securite, nouveaux = m.analyser(sortie)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -189,16 +204,16 @@ func (m *MisesAJour) dateListes() time.Time {
 
 // raisonEchec : motif court et sûr pour une étiquette (100 caractères,
 // lettres, chiffres et ponctuation simple).
-func raisonEchec(err error) string {
+func raisonEchec(outil string, err error) string {
 	var e *exec.ExitError
 	texte := err.Error()
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		texte = "apt-get : pas de réponse en 2 min"
+		texte = outil + " : pas de réponse en 2 min"
 	case errors.As(err, &e) && e.ExitCode() == -1:
-		texte = "apt-get arrêté (" + e.String() + ")"
+		texte = outil + " arrêté (" + e.String() + ")"
 	case errors.As(err, &e):
-		texte = "apt-get : code de sortie " + strconv.Itoa(e.ExitCode())
+		texte = outil + " : code de sortie " + strconv.Itoa(e.ExitCode())
 	}
 	var b strings.Builder
 	for _, c := range texte {

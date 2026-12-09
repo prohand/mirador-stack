@@ -33,7 +33,7 @@ const (
 	CheminInflux = "/api/agent/v1/influx"
 	// Installation (jeton d'enrôlement dans « Authorization: Bearer ») :
 	CheminInstallation        = "/api/agent/v1/install"        // GET : script d'installation
-	CheminInstallationBinaire = "/api/agent/v1/install/binary" // GET : binaire (?arch=amd64|arm64[&produit=mirador-collector])
+	CheminInstallationBinaire = "/api/agent/v1/install/binary" // GET : binaire (?arch=amd64|arm64|arm[&produit=mirador-collector])
 	// CheminInstallationCollecteur : script d'installation de mirador-collector.
 	CheminInstallationCollecteur = "/api/agent/v1/install/collecteur"
 	// CheminInstallationWindows : script PowerShell de l'agent Windows (SPEC § 168).
@@ -163,7 +163,7 @@ type DemandeEnrolement struct {
 	Jeton        string `json:"jeton"`        // usage unique, durée limitée
 	NomPropose   string `json:"nom_propose"`  // nom de la machine (modifiable dans l'interface)
 	Version      string `json:"version"`      // version de l'agent
-	Architecture string `json:"architecture"` // amd64, arm64
+	Architecture string `json:"architecture"` // amd64, arm64, arm (ARMv7)
 	Identifiant  string `json:"identifiant"`  // identifiant aléatoire de cette installation
 	// Site et type proposés (installation : --site / --env, ou ceux d'Alloy).
 	// Ceux du jeton ont la priorité ; l'admin les corrige à l'approbation.
@@ -192,7 +192,7 @@ type ReponseEnrolement struct {
 // une mise à jour réussie ou un retour arrière.
 type Battement struct {
 	Version      string    `json:"version"`
-	Architecture string    `json:"architecture"` // amd64, arm64 (choix du binaire de mise à jour)
+	Architecture string    `json:"architecture"` // amd64, arm64, arm (choix du binaire de mise à jour)
 	Demarrage    time.Time `json:"demarrage"`
 	MajEssai     string    `json:"maj_essai,omitempty"` // version en cours d'essai
 	MajEchec     string    `json:"maj_echec,omitempty"` // dernier échec de mise à jour
@@ -249,7 +249,7 @@ type Manifeste struct {
 	// agents déjà installés savent lire), « mirador-collector » sinon.
 	Produit        string `json:"produit,omitempty"`
 	Version        string `json:"version"`         // 1.2.3
-	Architecture   string `json:"architecture"`    // amd64, arm64
+	Architecture   string `json:"architecture"`    // amd64, arm64, arm
 	SHA256         string `json:"sha256"`          // empreinte du binaire, hexadécimal
 	Taille         int64  `json:"taille"`          // octets
 	RetourAutorise bool   `json:"retour_autorise"` // instruction signée : accepter une version plus ancienne

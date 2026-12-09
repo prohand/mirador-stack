@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"mirador-stack/internal/protocole"
@@ -170,5 +171,32 @@ func TestSignatureAccepteeParLAgent(t *testing.T) {
 	}
 	if _, err := Signer(priv, binaire, "autre", "1.2.3", runtime.GOARCH, false); err == nil {
 		t.Error("produit inconnu signé")
+	}
+}
+
+// enteteELF32ARM : en-tête minimal d'un exécutable ELF 32 bits ARM (52 octets).
+func enteteELF32ARM() []byte {
+	b := make([]byte, 52)
+	copy(b, "\x7fELF")
+	b[4], b[5], b[6] = 1, 1, 1                // 32 bits, petit-boutiste, version 1
+	binary.LittleEndian.PutUint16(b[16:], 2)  // ET_EXEC
+	binary.LittleEndian.PutUint16(b[18:], 40) // EM_ARM
+	binary.LittleEndian.PutUint32(b[20:], 1)  // version
+	binary.LittleEndian.PutUint16(b[40:], 52) // taille de l'en-tête
+	return b
+}
+
+// TestSignerArm : ARMv7 32 bits (SPEC § 169) signé seulement comme « arm ».
+func TestSignerArm(t *testing.T) {
+	_, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := Signer(priv, enteteELF32ARM(), protocole.ProduitAgent, "1.2.3", "arm", false)
+	if err != nil || m.Architecture != "arm" {
+		t.Fatalf("arm : %v %+v", err, m)
+	}
+	if _, err := Signer(priv, enteteELF32ARM(), protocole.ProduitAgent, "1.2.3", "arm64", false); err == nil {
+		t.Error("binaire ARMv7 signé comme arm64")
 	}
 }

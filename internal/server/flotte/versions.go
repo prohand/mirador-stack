@@ -86,7 +86,7 @@ func DefinirGarderVersions(ctx context.Context, db *sql.DB, n int, qui string, m
 
 // reFichierVersion : binaires rangés par Publier (nomBinaire) et fichiers
 // temporaires laissés par une écriture interrompue.
-var reFichierVersion = regexp.MustCompile(`^mirador-(agent|collector)-([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})-linux-(amd64|arm64)(\.tmp)?$`)
+var reFichierVersion = regexp.MustCompile(`^mirador-(agent|collector)-([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})-linux-(amd64|arm64|arm)(\.tmp)?$`)
 
 // publiee : un binaire publié.
 type publiee struct{ Produit, Version, Arch string }

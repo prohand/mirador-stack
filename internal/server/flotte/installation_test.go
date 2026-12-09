@@ -149,6 +149,11 @@ func TestInstallationParTelechargement(t *testing.T) {
 	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm64", jeton, nil, ""); w.Code != http.StatusNotFound {
 		t.Fatalf("arm64 absent : %d", w.Code)
 	}
+	// ARMv7 32 bits (SPEC § 169) : architecture acceptée pour Linux.
+	_ = os.WriteFile(filepath.Join(embarque, "mirador-agent-linux-arm"), []byte("agent arm"), 0o600)
+	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm", jeton, nil, ""); w.Code != http.StatusOK || w.Body.String() != "agent arm" {
+		t.Fatalf("arm : %d %q", w.Code, w.Body.String())
+	}
 	w = b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=amd64", jeton, nil, "")
 	he := sha256.Sum256(contenu)
 	if w.Code != http.StatusOK || w.Body.String() != string(contenu) || w.Header().Get(EnteteSHA256) != hex.EncodeToString(he[:]) ||
@@ -235,6 +240,9 @@ func TestInstallationWindows(t *testing.T) {
 		if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+q, jeton, nil, ""); w.Code != http.StatusBadRequest {
 			t.Errorf("%s : %d", q, w.Code)
 		}
+	}
+	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm&systeme=windows", jeton, nil, ""); w.Code != http.StatusBadRequest {
+		t.Errorf("Windows arm : %d, refus attendu", w.Code)
 	}
 	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm64&systeme=windows", jeton, nil, ""); w.Code != http.StatusNotFound {
 		t.Errorf("arm64 absent : %d", w.Code)
