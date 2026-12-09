@@ -1,0 +1,122 @@
+{
+ "version": 1,
+ "nom": "windows",
+ "titre": "Windows",
+ "icone": "machines",
+ "description": "Socle de toute machine Windows : services à démarrage automatique arrêtés, mémoire engagée, et seuils CPU, mémoire, disque et trafic réglables par machine.",
+ "detection": "count by (instance) (node_uname_info{sysname=\"Windows\"})",
+ "parametres": [
+  {
+   "nom": "cpu_pct",
+   "titre": "CPU : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "memoire_libre_pct",
+   "titre": "Mémoire disponible : alerte en dessous de",
+   "unite": "%",
+   "defaut": 10,
+   "min": 1,
+   "max": 90
+  },
+  {
+   "nom": "engagee_pct",
+   "titre": "Mémoire engagée (commit) : alerte au-dessus de",
+   "unite": "%",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
+  },
+  {
+   "nom": "disque_libre_pct",
+   "titre": "Espace disque libre : alerte en dessous de",
+   "unite": "%",
+   "defaut": 15,
+   "min": 1,
+   "max": 90
+  },
+  {
+   "nom": "trafic_mbits",
+   "titre": "Trafic entrant d'une interface : alerte au-dessus de",
+   "unite": "Mbit/s",
+   "defaut": 800,
+   "min": 1,
+   "max": 100000
+  }
+ ],
+ "regles": [
+  {
+   "nom": "WindowsCpuEleve",
+   "remplace": "CpuEleve",
+   "pour": "1m",
+   "gravite": "warning",
+   "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[1m])) * 100) > $cpu_pct",
+   "resume": "CPU à {{ $value | humanize }} % sur {{ $labels.instance }}"
+  },
+  {
+   "nom": "WindowsMemoireFaible",
+   "remplace": "MemoireFaible",
+   "pour": "10m",
+   "gravite": "warning",
+   "expr": "node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < $memoire_libre_pct",
+   "resume": "Plus que {{ $value | humanize }} % de mémoire disponible sur {{ $labels.instance }}"
+  },
+  {
+   "nom": "WindowsMemoireEngagee",
+   "pour": "15m",
+   "gravite": "warning",
+   "expr": "windows_memory_commit_bytes / windows_memory_commit_limit_bytes * 100 > $engagee_pct",
+   "resume": "Mémoire engagée à {{ $value | humanize }} % de la limite sur {{ $labels.instance }}"
+  },
+  {
+   "nom": "WindowsDisqueFaible",
+   "remplace": "DisqueFaible",
+   "pour": "5m",
+   "gravite": "warning",
+   "expr": "node_filesystem_avail_bytes / node_filesystem_size_bytes * 100 < $disque_libre_pct",
+   "resume": "{{ $labels.mountpoint }} : plus que {{ $value | humanize }} % libre sur {{ $labels.instance }}"
+  },
+  {
+   "nom": "WindowsDisqueBientotPlein",
+   "remplace": "DisqueSaturationPrevue",
+   "pour": "1h",
+   "gravite": "warning",
+   "expr": "predict_linear(node_filesystem_avail_bytes[12h], 4*24*3600) < 0 and node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.30",
+   "resume": "{{ $labels.mountpoint }} sera plein sous 4 jours sur {{ $labels.instance }}"
+  },
+  {
+   "nom": "WindowsServiceAutoArrete",
+   "remplace": "ServiceAutomatiqueArrete",
+   "pour": "15m",
+   "gravite": "warning",
+   "expr": "windows_service_running{start_mode=\"auto\", name!~\"(?i)(gupdate|edgeupdate|GoogleUpdater.*|MozillaMaintenance|sppsvc|RemoteRegistry|MapsBroker|clr_optimization_.*|TrustedInstaller|tiledatamodelsvc|WbioSrvc|CDPSvc|ShellHWDetection|BITS|wuauserv|UsoSvc|DoSvc)\"} == 0",
+   "resume": "Service {{ $labels.name }} (démarrage automatique) arrêté sur {{ $labels.instance }}"
+  },
+  {
+   "nom": "WindowsErreursReseau",
+   "remplace": "ErreursReseau",
+   "pour": "15m",
+   "gravite": "warning",
+   "expr": "rate(node_network_receive_errs_total[10m]) + rate(node_network_transmit_errs_total[10m]) > 1",
+   "resume": "Erreurs réseau sur {{ $labels.device }} ({{ $labels.instance }})"
+  },
+  {
+   "nom": "WindowsRedemarre",
+   "remplace": "RedemarrageInattendu",
+   "gravite": "info",
+   "expr": "node_time_seconds - node_boot_time_seconds < 300",
+   "resume": "{{ $labels.instance }} vient de redémarrer"
+  },
+  {
+   "nom": "WindowsTraficAnormal",
+   "remplace": "TraficAnormal",
+   "pour": "10m",
+   "gravite": "warning",
+   "expr": "rate(node_network_receive_bytes_total[5m]) * 8 / 1000000 > $trafic_mbits",
+   "resume": "Trafic entrant élevé sur {{ $labels.device }} ({{ $labels.instance }}) : {{ $value | humanize }} Mbit/s"
+  }
+ ]
+}

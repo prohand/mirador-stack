@@ -113,6 +113,11 @@ func (f *Flotte) scriptInstallation(w http.ResponseWriter, r *http.Request) {
 	f.servirScript(w, r, installagent.Script, "mirador-agent-install.sh")
 }
 
+// scriptInstallationWindows : script PowerShell de l'agent Windows (SPEC § 168).
+func (f *Flotte) scriptInstallationWindows(w http.ResponseWriter, r *http.Request) {
+	f.servirScript(w, r, installagent.ScriptWindows, "mirador-agent-install.ps1")
+}
+
 // scriptInstallationCollecteur : même chose pour mirador-collector (SPEC § 23.13).
 func (f *Flotte) scriptInstallationCollecteur(w http.ResponseWriter, r *http.Request) {
 	f.servirScript(w, r, installcollecteur.Script, "mirador-collector-install.sh")
@@ -125,7 +130,11 @@ func (f *Flotte) servirScript(w http.ResponseWriter, r *http.Request, script []b
 		return
 	}
 	h := sha256.Sum256(script)
-	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+	if strings.HasSuffix(nom, ".ps1") {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	} else {
+		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+nom+`"`)
 	w.Header().Set(EnteteSHA256, hex.EncodeToString(h[:]))
 	w.Header().Set("Cache-Control", "no-store")
@@ -219,6 +228,26 @@ func (f *Flotte) binaireInstallation(ctx context.Context, produit, arch string) 
 	return chemin, "embarquée", sha, nil, nil
 }
 
+// binaireWindows : agent Windows embarqué dans l'image du serveur (SPEC
+// § 168). Pas de version publiée ni de manifeste signé pour Windows (pas de
+// mise à jour automatique) : « X-Mirador-Signe: non ».
+func (f *Flotte) binaireWindows(arch string) (chemin, version, sha string, err error) {
+	dossier := f.opt.DossierAgent
+	if dossier == "" {
+		dossier = DossierAgentEmbarque
+	}
+	chemin = filepath.Join(dossier, protocole.ProduitAgent+"-windows-"+arch+".exe")
+	info, err := os.Stat(chemin) // #nosec G703 -- dossier fixe + architecture constante (archConnue)
+	if err != nil {
+		return "", "", "", errors.New("aucun binaire Windows dans cette image du serveur")
+	}
+	sha, err = empreinteDe(chemin, info)
+	if err != nil {
+		return "", "", "", err
+	}
+	return chemin, "embarquée", sha, nil
+}
+
 // manifesteParEmpreinte : manifeste publié (le plus récent) dont l'empreinte
 // est celle du binaire, sinon nil.
 func (f *Flotte) manifesteParEmpreinte(ctx context.Context, produit, arch, sha string) *protocole.Manifeste {
@@ -257,7 +286,24 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusBadRequest, "architecture (amd64 ou arm64) ou produit inconnu")
 		return
 	}
-	chemin, version, sha, manifeste, err := f.binaireInstallation(r.Context(), produit, arch)
+	var (
+		chemin, version, sha string
+		manifeste            *protocole.Manifeste
+		err                  error
+	)
+	switch r.URL.Query().Get(protocole.ParametreSysteme) {
+	case "", "linux":
+		chemin, version, sha, manifeste, err = f.binaireInstallation(r.Context(), produit, arch)
+	case "windows":
+		if produit != protocole.ProduitAgent {
+			erreur(w, http.StatusBadRequest, "seul mirador-agent existe pour Windows")
+			return
+		}
+		chemin, version, sha, err = f.binaireWindows(arch)
+	default:
+		erreur(w, http.StatusBadRequest, "système inconnu (linux ou windows)")
+		return
+	}
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			f.opt.Journal.Warn("installation : binaire indisponible", "arch", arch, "erreur", err)

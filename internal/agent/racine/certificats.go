@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
 	"mirador-stack/internal/agent/config"
@@ -276,10 +275,7 @@ func lireCertificat(chemin string, distant bool) (Certificat, uint64, bool) {
 	if err != nil {
 		return Certificat{}, 0, false
 	}
-	var ino uint64
-	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		ino = st.Ino
-	}
+	ino := inode(info)
 	if !info.Mode().IsRegular() || info.Size() > tailleMaxCertFich {
 		return Certificat{}, ino, false
 	}
@@ -326,7 +322,7 @@ const tailleMaxConfigDistante = 256 << 10
 // avec les règles strictes (ValiderMotifDistant). Un motif refusé est sauté
 // et compté ; les autres restent valables.
 func MotifsDistants(chemin string) (motifs []string, refuses int, err error) {
-	f, err := os.OpenFile(chemin, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0) // #nosec G304 -- chemin de la configuration locale
+	f, err := os.OpenFile(chemin, drapeauxSansLien, 0) // #nosec G304 -- chemin de la configuration locale
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, 0, nil // pas encore de configuration distante

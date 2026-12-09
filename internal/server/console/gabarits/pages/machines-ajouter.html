@@ -8,7 +8,7 @@
 
 <h2 class="titre-section">{{t "1. Quoi ?"}}</h2>
 <nav class="grille choix-ajout" aria-label="{{t "Ce que l'on ajoute"}}">
-<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{t "Machine Linux"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry… On y installe"}} <strong>mirador-agent</strong>.</p></a>
+<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{t "Machine Linux ou Windows"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe"}} <strong>mirador-agent</strong>.</p></a>
 <a class="carte lien-carte{{if eq $q "collecteur"}} choisi{{end}}"{{if eq $q "collecteur"}} aria-current="page"{{end}} href="/machines/add?quoi=collecteur"><h3>{{t "Collecteur du LAN"}}</h3><p>{{t "Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent."}}</p></a>
 <a class="carte lien-carte{{if eq $q "equipement"}} choisi{{end}}"{{if eq $q "equipement"}} aria-current="page"{{end}} href="/machines/add?quoi=equipement"><h3>{{t "Équipement sans agent"}}</h3><p>{{t "OPNsense (Telegraf), Synology, UniFi, imprimante… Rien à installer dessus."}}</p></a>
 </nav>
@@ -45,7 +45,7 @@
 {{else}}
 {{/* --- Machine Linux (agent) ou collecteur du LAN : jeton puis commande --- */}}
 {{if not .D.Jeton}}<section class="carte">
-<h2>{{if eq $q "collecteur"}}{{t "2. Réglages du collecteur"}}{{else}}{{t "2. Réglages de la machine Linux"}}{{end}}</h2>
+<h2>{{if eq $q "collecteur"}}{{t "2. Réglages du collecteur"}}{{else}}{{t "2. Réglages de la machine"}}{{end}}</h2>
 <form method="post" action="/machines/token">{{template "csrf" .CSRF}}
 <input type="hidden" name="type_machine" value="{{if eq $q "collecteur"}}collecteur{{end}}">
 <div class="ligne">
@@ -64,13 +64,18 @@
 </form>
 <p class="aide"><small class="aide">{{t "Groupe = mêmes réglages d'agent, et étiquette"}} <code>groupe</code> {{t "des données. Listes :"}} <a href="/settings/sites">{{t "Réglages › Sites, types et groupes"}}</a>.</small></p>
 </section>{{else}}<section class="carte">
-<h2>{{t "3. Sur la machine, en root, coller :"}}</h2>
+<h2>{{if eq $q "collecteur"}}{{t "3. Sur la machine, en root, coller :"}}{{else}}{{t "3. Sur la machine Linux, en root, coller :"}}{{end}}</h2>
 {{if eq $q "collecteur"}}<pre class="commande" id="commande-ajout">curl -fsSL {{$srv}}/api/agent/v1/install/collecteur -o mirador-collector-install.sh
  MIRADOR_JETON={{.D.Jeton}} bash mirador-collector-install.sh --serveur {{$srv}}{{if .D.OptionEnvoi}} {{.D.OptionEnvoi}}{{end}}</pre>
 {{else}}<pre class="commande" id="commande-ajout">curl -fsSL {{$srv}}/api/agent/v1/install -o mirador-agent-install.sh
  MIRADOR_JETON={{.D.Jeton}} bash mirador-agent-install.sh --serveur {{$srv}}{{if .D.OptionEnvoi}} {{.D.OptionEnvoi}}{{end}}</pre>{{end}}
 <p class="ligne"><button type="button" class="secondaire" data-copier="#commande-ajout">{{t "Copier la commande"}}</button>
 <small class="doux">{{t "Jeton à usage unique, qui expire. Il n'est affiché qu'ici : ne pas recharger la page avant d'avoir copié."}} {{template "plus" "aide.md#installation-agent"}}</small></p>
+{{if ne $q "collecteur"}}<h3>{{t "Ou sur une machine Windows, dans PowerShell en administrateur :"}}</h3>
+<pre class="commande" id="commande-windows">$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing {{$srv}}/api/agent/v1/install/windows -OutFile mirador-agent-install.ps1
+$env:MIRADOR_JETON='{{.D.Jeton}}'; powershell -ExecutionPolicy Bypass -File .\mirador-agent-install.ps1 -Serveur {{$srv}}{{if .D.OptionsWindows}} {{.D.OptionsWindows}}{{end}}</pre>
+<p class="ligne"><button type="button" class="secondaire" data-copier="#commande-windows">{{t "Copier la commande Windows"}}</button>
+<small class="doux">{{t "Windows Server 2016 ou plus récent, Windows 10 ou 11 (64 bits). Pas de mise à jour automatique sous Windows pour l'instant."}}</small></p>{{end}}
 </section>
 <section class="carte">
 <h2>{{t "4. Approuver"}}</h2>

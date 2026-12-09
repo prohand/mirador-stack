@@ -3,7 +3,7 @@
 #   make test      tests unitaires (avec détection des accès concurrents)
 #   make bench     benchmarks (mémoire et allocations)
 #   make verif     go vet + gofmt + en-têtes et licences des dépendances
-#   make agent     agent : binaires statiques linux/amd64 et linux/arm64 dans dist/
+#   make agent     agent : binaires statiques linux et windows (amd64, arm64) dans dist/
 #   make collecteur  mirador-collector : binaires statiques linux/amd64 et linux/arm64 dans dist/
 #   make serveur   serveur : binaires statiques linux/amd64 et linux/arm64 dans dist/
 #   make release   mirador-release : windows/amd64 (poste de l'utilisateur) et linux/amd64
@@ -33,6 +33,8 @@ bench:
 
 verif:
 	go vet ./...
+	# Agent Windows (SPEC § 168) : ses paquets, tests compris, vérifiés pour Windows.
+	GOOS=windows go vet $$(GOOS=windows go list -deps ./cmd/mirador-agent | grep '^mirador-stack/')
 	@test -z "$$(gofmt -l .)" || (echo "gofmt à passer sur :"; gofmt -l .; exit 1)
 	@./scripts/verifier-licences.sh
 
@@ -41,6 +43,8 @@ agent:
 	for arch in $(ARCHS); do \
 		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build $(GOFLAGS_BUILD) \
 			-ldflags "$(LDFLAGS)" -o dist/mirador-agent-linux-$$arch ./cmd/mirador-agent || exit 1; \
+		CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build $(GOFLAGS_BUILD) \
+			-ldflags "$(LDFLAGS)" -o dist/mirador-agent-windows-$$arch.exe ./cmd/mirador-agent || exit 1; \
 	done
 	cd dist && sha256sum mirador-* > SHA256SUMS
 

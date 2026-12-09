@@ -11,3 +11,10 @@ import _ "embed" // script embarqué
 //
 //go:embed mirador-agent-install.sh
 var Script []byte
+
+// ScriptWindows : mirador-agent-install.ps1 (Windows, SPEC § 168), avec sa
+// marque d'ordre des octets UTF-8 : sans elle, Windows PowerShell 5.1 lit
+// le fichier comme ANSI et abîme les accents.
+//
+//go:embed mirador-agent-install.ps1
+var ScriptWindows []byte
