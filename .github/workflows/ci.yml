@@ -402,21 +402,45 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm || true
           ls -l /dev/kvm || echo "KVM absent : émulation (lente)"
+      # Image gardée en cache (09/12 : miroir de FreeBSD parfois très lent,
+      # tâche coupée au téléchargement). Clé = version + empreinte : une
+      # autre image n'est jamais reprise. Empreinte vérifiée à chaque passage,
+      # cache ou pas. ~1 Go par version, sur les 10 Go de cache du dépôt.
+      - name: Image FreeBSD ${{ matrix.version }} (cache)
+        id: cache-freebsd
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: freebsd-image
+          key: freebsd-${{ matrix.version }}-${{ matrix.sha256 }}
       - name: Image FreeBSD ${{ matrix.version }} (empreinte vérifiée)
-        # 09/12 : téléchargement resté bloqué 30 min (serveur lent) : délais
-        # bornés, nouvel essai si le débit tombe sous 100 Ko/s pendant 1 min.
+        # Sans cache : délais bornés, nouvel essai si le débit tombe sous
+        # 100 Ko/s pendant 1 min.
         timeout-minutes: 15
         env:
           V: ${{ matrix.version }}
           SHA: ${{ matrix.sha256 }}
+          EN_CACHE: ${{ steps.cache-freebsd.outputs.cache-hit }}
         run: |
           set -eu
           f="FreeBSD-$V-RELEASE-amd64-BASIC-CLOUDINIT-ufs.qcow2.xz"
-          curl -fsSL --proto =https --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 \
-               --speed-limit 100000 --speed-time 60 -o "$f" "https://download.freebsd.org/releases/VM-IMAGES/$V-RELEASE/amd64/Latest/$f"
-          echo "$SHA  $f" | sha256sum -c -
-          xz -d "$f"
-          mv "${f%.xz}" freebsd.qcow2
+          mkdir -p freebsd-image
+          if [ "$EN_CACHE" = true ] && [ -f "freebsd-image/$f" ]; then
+            echo "Image reprise du cache"
+          else
+            curl -fsSL --proto =https --retry 4 --retry-all-errors --connect-timeout 20 --max-time 300 \
+                 --speed-limit 100000 --speed-time 60 -o "freebsd-image/$f" "https://download.freebsd.org/releases/VM-IMAGES/$V-RELEASE/amd64/Latest/$f"
+          fi
+          echo "$SHA  freebsd-image/$f" | sha256sum -c -
+          # Fichier compressé gardé tel quel (c'est lui qui va en cache).
+          xz -dc "freebsd-image/$f" > freebsd.qcow2
+      # Enregistré tout de suite (pas en fin de tâche) : gardé même si
+      # l'essai dans la VM échoue ensuite.
+      - name: Image FreeBSD ${{ matrix.version }} (mise en cache)
+        if: steps.cache-freebsd.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: freebsd-image
+          key: freebsd-${{ matrix.version }}-${{ matrix.sha256 }}
       - name: Binaire, script et disques de la VM
         run: |
           set -eu
