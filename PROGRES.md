@@ -2606,6 +2606,9 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
 - image FreeBSD de la CI gardée en cache (clé : version + empreinte,
   enregistrée dès le téléchargement) : le miroir de FreeBSD, parfois très
   lent, avait fait échouer deux fois la tâche 15.1 sur main le 09/12.
+- prévision « disque plein » : pas de prévision avant 3 jours
+  d'historique (SPEC § 179) ; retour du 09/12, music:/opt/music « plein
+  dans 2 j » avec 59 Go libres, juste après une grosse copie.
 
 **À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
 de *Machines › Ajouter*, puis `service mirador_agent status`.
