@@ -115,8 +115,8 @@ Agents only accept HTTPS with a certificate they trust (system store).
 machine. The agent downloads from the server, checks its fingerprint, then
 asks to be approved: *Machines › To approve* (button **Approve**).
 
-For many machines (Ansible, cloud-init, golden image): see
-[deploiement-agents.md](../deploiement-agents.md) (French).
+For many machines (deployment token, MSI through GPO or Intune, Ansible):
+see [agents.md](agents.md#mass-installation).
 
 ## 8. Updates and backups
 

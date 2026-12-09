@@ -1,0 +1,296 @@
+# Detailed interface help
+
+The help texts in the interface fit on one line (SPEC § 26). The details
+are here: each "Learn more ›" link in the interface points to a section of
+this page.
+
+<a id="securite-mode-admin"></a>
+## Security: admin mode
+
+- After a correct 2FA code, the code is no longer asked for during the set
+  time (1 min to 1 h, default 10 min).
+- `0` turns the mode off: the code is asked for on every sensitive action.
+- Account security (passwords, 2FA, passkeys, users) **always** asks for
+  the code, even in admin mode.
+- These also **always** ask for the code: "Close all others" (sessions)
+  and adding a known SSH address by hand.
+- It also opens at login (the second factor has just been given).
+- A banner at the top of the page shows the end time; "Leave" ends it
+  right away.
+
+<a id="securite-adresses"></a>
+## Security: allowed addresses
+
+- Empty = all addresses. Otherwise: addresses or prefixes separated by
+  commas (e.g. `192.168.1.0/24, 2001:db8::/32`).
+- A change must be **confirmed within 2 minutes** (banner at the top of
+  the page), otherwise the old list comes back: you cannot lock yourself
+  out by mistake.
+
+<a id="conservation-plafonds"></a>
+## Data retention
+
+- Durations: `7d`, `30d`, `720h`, `1y`…
+- Limit reached: the oldest data goes first (whole blocks or files, by a
+  background task).
+- Audit log and alert history: in the database, purged once a day, with
+  no size limit (a few MiB per year).
+- Only one duration per data type: a duration per group, per machine or
+  per log type is not possible with the current storage engines (one
+  retention per database, SPEC § 18.6).
+
+<a id="installation-agent"></a>
+## Install an agent
+
+- Address used by the script: the **ingestion** address (agents' vhost,
+  set in Settings › Interface), not the interface address.
+- The script downloads the agent binary (amd64 or arm64, detected) with
+  the token and checks its fingerprint.
+- The token works only once and expires. Passed through the
+  `MIRADOR_JETON` variable, it does not show in the process list; the
+  space at the start of the line keeps it out of the bash history.
+- The machine must be allowed in the ingestion vhost (nginx).
+- Without curl: `wget -O mirador-agent-install.sh …`. Offline:
+  `--binaire FICHIER`.
+- Automatic updates: option `--auto-update` (kept on the machine);
+  without it, run the script again to change version.
+- Metrics and logs are then set per machine, per group or for all:
+  Machines › Agent configuration ("Machine metrics", "Journal logs",
+  "Docker logs").
+
+<a id="machines-en-attente"></a>
+## Machines waiting for approval
+
+- One row per machine, oldest request first. Name, site, type and group
+  can be fixed on the row before **Approve**.
+- Approving gives the machine a token: always **one at a time**.
+- More than 5 requests: "Show the other N" link.
+- Two orange badges, only **hints** (nothing is blocked):
+  - **name to change?**: the name comes from the machine and it is too
+    common (`debian`, `ubuntu`, `localhost`, `raspberrypi`, `pve`,
+    `vps-…`, `ip-…`…). An alert "debian is not responding" would not say
+    which machine it is, and a second `debian` would be refused.
+  - **unknown address**: no approved machine has been seen on this
+    network (same /24 in IPv4, same /64 in IPv6). Normal for a new
+    hosting provider; if you were not expecting a machine, refuse it (the
+    token may have leaked). Nothing is flagged for the very first machine.
+
+<a id="cle-publique"></a>
+## Updates: public signing key
+
+- **Public** key shown by `mirador-release cle` on your workstation; the
+  private key never leaves it.
+- The install script fetches it from the server and writes it on the
+  machine in a root-owned file (`/etc/mirador-agent/cles-publiques.txt`)
+  that the agent cannot change.
+- Changing it in the interface does **not** affect machines already
+  installed: for them, run the script again with `--cle-publique`.
+- Two keys at most: the current one and the next one (to change keys).
+
+<a id="collecte-machine"></a>
+## Machine: what is collected
+
+- CPU and memory are always sent with "System".
+- Never listed: virtual disks (loop, ram, dm-…), internal interfaces
+  (docker, veth, lo…) and system mounts. Setting: Machines › Agent
+  configuration.
+- The choices go into the agent's typed configuration, applied at its
+  next request (5 min at most); no command is sent.
+- "Remove" stops sending, and so the related alerts; the history stays.
+  Each change is written to the audit log.
+
+<a id="certificats-agent"></a>
+## Machine: monitored certificates
+
+- Always looked for (local files on the machine):
+  `/etc/letsencrypt/live/*/cert.pem`, `/etc/ssl/local/*.crt`,
+  `/etc/ssl/local/*.pem`, `/etc/pve/local/pveproxy-ssl.pem`,
+  `/etc/proxmox-backup/proxy.pem`.
+- Added paths: under `/etc`, `/opt`, `/srv`, `/var/lib` or
+  `/usr/local`; name ending in `.pem`, `.crt`, `.cer` or `.cert`; never a
+  private key; 3 `*` wildcards at most; 20 paths.
+- Read at the next run of the root helper (15 min at most).
+- A machine can refuse these paths with
+  `MIRADOR_CERTIFICATS_DISTANTS=non` in its local file.
+
+<a id="unifi"></a>
+## Collector: UniFi controller
+
+- **Read-only** local account: UniFi › Admins › add, role "View Only",
+  local access only. Or an API key (UniFi OS).
+- Certificate fingerprint (self-made certificate), from the collector:
+
+  ```bash
+  openssl s_client -connect IP:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+  ```
+
+  The ":" are removed automatically.
+- Passwords and API key: encrypted on the server, never shown again.
+
+<a id="modele-listes"></a>
+## Custom templates: lists to test
+
+- Each list is then filled per group or per machine, one value per line.
+- Each line becomes an agent test, labelled `modele="<nom>"`.
+- Several fields on one line: separate them with "|".
+
+<a id="modele-regles"></a>
+## Custom templates: rules
+
+- PromQL expression (same reader as the "Rules" page).
+- Test metrics: `mirador_check_ok`, `mirador_check_duree_secondes`,
+  `mirador_check_http_code`… with the label `modele="…"`.
+- "Replaces": name of an imported rule that goes silent on the
+  template's machines (avoids duplicate alerts).
+
+<a id="heartbeat"></a>
+## Notifications: heartbeat
+
+- A simple GET to the set address, at each interval.
+- Independent of the channels: it stops if the server can no longer
+  evaluate its rules, and the external service then warns you.
+- Service on your local network (Uptime Kuma…): tick "Allow … on a
+  private address" higher up on the page.
+
+<a id="panneau-requetes"></a>
+## Dashboards: panel queries
+
+- An empty line is ignored; saving adds two free lines (12 queries at
+  most).
+- Variables: `$__rate_interval`, and the dashboard filters
+  (`instance=~"$instance"`).
+- Legend: `{{instance}}`, `{{device}}`…
+
+<a id="application"></a>
+## Notifications: app (push)
+
+- **What it is**: alerts arrive as notifications on the phone or the
+  browser, and the app icon shows the number of current alerts (badge).
+- **Two settings** (Settings › Notifications › Application):
+  - *Active*: the channel exists; it can be chosen as main or backup
+    channel;
+  - *Also receive alerts as notifications on the devices, in addition to
+    Telegram* (the name of the main channel is shown): when another
+    channel carries the message, the devices receive it too. These extra
+    notifications do not count for the failover.
+- **Each person subscribes their devices** in "My account" ›
+  Notifications on this device (2FA code or admin mode). Ten devices at
+  most per account.
+- **iPhone, iPad**: first add mirador to the home screen (Share › Add to
+  Home Screen), then turn it on from the app (iOS 16.4 or newer).
+- **Which way the message goes**: through the browser's push service
+  (Google, Apple, Mozilla, Microsoft). It is encrypted for the device:
+  this service cannot read it. It knows the interface address and the
+  time of sending.
+- **The server must be able to reach out over HTTPS** to
+  `fcm.googleapis.com`, `*.push.apple.com`, `*.push.services.mozilla.com`
+  and `*.notify.windows.com` (server firewall).
+- **Badge**: updated at each notification, and each time the app is
+  opened. Without notifications (shadow mode, "Also receive alerts…" box
+  unticked), it only changes when the app is opened.
+- **A device no longer receives anything**: "Send a test notification";
+  otherwise remove it and subscribe it again. A subscription refused by
+  the service (app uninstalled) is deleted automatically.
+- **Server restored without its database, or secrets key changed**: the
+  notification key changes, all devices must subscribe again.
+
+<a id="modeles"></a>
+## Notifications: message templates
+
+- **Where**: Settings › Notifications › "Edit templates".
+- **One template per type**: alert, resolution, reminder, escalation,
+  site unreachable; for all channels or for one only (the channel's
+  template comes before the "all" one).
+- **Syntax**: Go templates. `{{.Nb}}` shows a value;
+  `{{range .Alertes}}…{{end}}` repeats for each alert;
+  `{{if .Machine}}…{{end}}` shows only if the value exists.
+- **Title**: separate for ntfy, e-mail (subject), phone, Gotify and the
+  webhook JSON; on the first line (bold on Telegram) elsewhere.
+- **Plain text**: no HTML tags; emojis are typed as they are.
+- **Preview**: shows the sample message without saving anything.
+  "Save and send a test" sends the sample alerts on the chosen channel.
+- **On error**: an unreadable template is refused when saving; if it
+  still fails when sending, the message goes out with mirador's
+  formatting (no alert lost).
+<a id="statut"></a>
+## Public status page
+
+- **Where**: Settings › Interface › Public status page.
+- **What it shows**: the chosen title, the current state of each ticked
+  application (Operational, Degraded, Down), its uptime over 90 days
+  (one bar per day) and the incidents of the last 14 days.
+- **What it never shows**: machine names, IP addresses, alert messages,
+  logs.
+- **Access**: the secret address `/status/<jeton>` is enough (no
+  account), even outside the allowed address list. "New address" makes
+  the old one unusable. Unticking "Enabled" turns the page off.
+- **Uptime**: computed from the history of "Application down" alerts
+  (a "degraded" period counts as up, but colors the day orange).
+
+<a id="changements"></a>
+## Changes
+
+- **What it is**: a block on a machine's page (SPEC § 47): what has
+  changed over 7 days:
+  - packages installed or updated (read from `/var/log/dpkg.log` by the
+    agent);
+  - reboots and kernel;
+  - agent version;
+  - containers recreated or restarted by hand;
+  - settings made in mirador for the machine.
+- **Display**: the 5 most recent; the others folded ("N older").
+  Identical changes on the same day are grouped (×N). A long detail
+  (list of packages) unfolds with a click.
+- **On the graphs**: dotted lines (hover for the name).
+- Open by default if there has been a change in the last 24 h.
+
+<a id="sondes"></a>
+## Probes
+
+- **What it is**: a regular test of a service, as a user would do it
+  (SPEC § 48):
+  - *HTTP(S)*: does the page answer with the right code (200 to 399 by
+    default), and does it contain the expected text;
+  - *TCP*: is the port open (SSH, database…);
+  - *Ping*: does the machine answer;
+  - *DNS*: does the DNS server answer for a name (and with the right
+    address).
+- **Run from**:
+  - a *collector*: LAN services (Home Assistant, NAS, internet box…);
+  - the *mirador server*: view from outside (Nextcloud, public site…).
+    Local and private addresses refused.
+- **Alerts provided**: *SondeEnEchec* (two failed tests in a row),
+  *SondeLente* (slower than the threshold for 5 min). The reason for a
+  failure is on the Probes page.
+- **Ping from a collector**: the collector, without privileges, pings
+  thanks to the `net.ipv4.ping_group_range` setting, which must contain
+  its group. The install script sets it (file
+  `/etc/sysctl.d/60-mirador-collector-ping.conf`, applied again at each
+  collector start: an LXC container does not apply it on its own).
+  Error "ping impossible sans droits" (ping not possible without
+  privileges) on a collector already installed: run the install script
+  again, or as root on the collector:
+  `G=$(id -g mirador-collector)`, then
+  `echo "net.ipv4.ping_group_range = $G $G" > /etc/sysctl.d/60-mirador-collector-ping.conf`,
+  then `sysctl -p /etc/sysctl.d/60-mirador-collector-ping.conf` (if
+  `sysctl net.ipv4.ping_group_range` shows `1 0`, the range is empty).
+- **Edit, rename**: "Edit" link (Probes page, Probes block of the
+  machine) or the probe's page. The new name follows in the applications
+  and labels; the metrics history starts again under the new name.
+- **Old collector**: it does not know probes; they are removed from its
+  configuration until it is updated.
+- **From a machine's page** (*Probes* block, SPEC § 60):
+  - *Turn on ping*: run from the collector of the machine's site, chosen
+    by default; if the machine has no site, choose the site (the
+    collector) in the list; tick one or more addresses given by the agent
+    (the default route one first), or type others (separated by commas):
+    one ping per address;
+  - *Suggested probes*: the agent lists the open ports and tries each one
+    once, locally, to see whether it speaks HTTPS, HTTP or SSH; tick and
+    *Save the probes*; unticking a probe already created for the machine
+    removes it (same for a ping);
+  - HTTPS by IP address: certificate not verified (it cannot match an
+    address); to verify the certificate: "Edit" (probe's page), target
+    the site's name and untick "Do not verify";
+  - an old agent (before 0.3.9) does not give its addresses: ping is
+    still possible by typing the address.

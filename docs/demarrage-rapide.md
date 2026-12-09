@@ -118,8 +118,8 @@ root sur la machine. L'agent se télécharge depuis le serveur, vérifie son
 empreinte, puis demande à être approuvé : *Machines › À approuver*
 (bouton **Approuver**).
 
-Beaucoup de machines (Ansible, cloud-init, image de base) :
-[deploiement-agents.md](deploiement-agents.md).
+Beaucoup de machines (jeton de déploiement, MSI par GPO ou Intune, Ansible) :
+[agents.md](agents.md#installation-en-masse).
 
 ## 8. Mises à jour et sauvegardes
 
