@@ -3,8 +3,8 @@
 #   make test      tests unitaires (avec détection des accès concurrents)
 #   make bench     benchmarks (mémoire et allocations)
 #   make verif     go vet + gofmt + en-têtes et licences des dépendances
-#   make agent     agent : binaires statiques linux et windows (amd64, arm64) dans dist/
-#   make collecteur  mirador-collector : binaires statiques linux/amd64 et linux/arm64 dans dist/
+#   make agent     agent : binaires statiques linux (amd64, arm64, arm = ARMv7) et windows (amd64, arm64) dans dist/
+#   make collecteur  mirador-collector : binaires statiques linux (amd64, arm64, arm) dans dist/
 #   make serveur   serveur : binaires statiques linux/amd64 et linux/arm64 dans dist/
 #   make release   mirador-release : windows/amd64 (poste de l'utilisateur) et linux/amd64
 #   make majserveur  mirador-maj-serveur (VPS, SPEC § 102) : linux/amd64 et linux/arm64 dans dist/
@@ -13,6 +13,8 @@
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 # Architectures Linux compilées (la CI des branches ne compile que amd64).
 ARCHS   ?= amd64 arm64
+# Agent et collecteur : aussi ARMv7 32 bits (Raspberry Pi en 32 bits, SPEC § 169).
+ARCHS_AGENT ?= $(ARCHS) arm
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null)
 # Binaires statiques et reproductibles : pas de cgo, chemins retirés, pas d'ID de build.
 GOFLAGS_BUILD = -trimpath -buildvcs=false
@@ -40,18 +42,18 @@ verif:
 
 agent:
 	@mkdir -p dist
-	for arch in $(ARCHS); do \
-		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build $(GOFLAGS_BUILD) \
+	for arch in $(ARCHS_AGENT); do \
+		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch GOARM=7 go build $(GOFLAGS_BUILD) \
 			-ldflags "$(LDFLAGS)" -o dist/mirador-agent-linux-$$arch ./cmd/mirador-agent || exit 1; \
-		CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build $(GOFLAGS_BUILD) \
+		[ $$arch = arm ] || CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build $(GOFLAGS_BUILD) \
 			-ldflags "$(LDFLAGS)" -o dist/mirador-agent-windows-$$arch.exe ./cmd/mirador-agent || exit 1; \
 	done
 	cd dist && sha256sum mirador-* > SHA256SUMS
 
 collecteur:
 	@mkdir -p dist
-	for arch in $(ARCHS); do \
-		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build $(GOFLAGS_BUILD) \
+	for arch in $(ARCHS_AGENT); do \
+		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch GOARM=7 go build $(GOFLAGS_BUILD) \
 			-ldflags "$(LDFLAGS)" -o dist/mirador-collector-linux-$$arch ./cmd/mirador-collector || exit 1; \
 	done
 	cd dist && sha256sum mirador-* > SHA256SUMS

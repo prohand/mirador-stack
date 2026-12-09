@@ -165,7 +165,7 @@ func effacer(b []byte) {
 var formatVersion = regexp.MustCompile(`^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$`)
 
 // machinesELF : architecture annoncée → type de machine du binaire Linux.
-var machinesELF = map[string]elf.Machine{"amd64": elf.EM_X86_64, "arm64": elf.EM_AARCH64}
+var machinesELF = map[string]elf.Machine{"amd64": elf.EM_X86_64, "arm64": elf.EM_AARCH64, "arm": elf.EM_ARM}
 
 // TailleMax : même limite que l'agent.
 const TailleMax = 64 << 20
@@ -192,7 +192,7 @@ func Signer(priv ed25519.PrivateKey, binaire []byte, produit, version, arch stri
 	}
 	machine, ok := machinesELF[arch]
 	if !ok {
-		return nil, fmt.Errorf("architecture %q inconnue (amd64 ou arm64)", arch)
+		return nil, fmt.Errorf("architecture %q inconnue (amd64, arm64 ou arm)", arch)
 	}
 	if len(binaire) == 0 || len(binaire) > TailleMax {
 		return nil, errors.New("binaire vide ou trop gros")

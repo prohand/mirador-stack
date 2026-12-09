@@ -28,7 +28,7 @@
   ", dernière publiée : %s": ", latest published: %s",
   "Rien à déployer.": "Nothing to deploy.",
   "Importer depuis GitHub": "Import from GitHub",
-  "Version signée par la CI (amd64, arm64). Le serveur vérifie la signature avant de la garder.": "Version signed by the CI (amd64, arm64). The server checks the signature before keeping it.",
+  "Version signée par la CI (amd64, arm64, armv7). Le serveur vérifie la signature avant de la garder.": "Version signed by the CI (amd64, arm64, armv7). The server checks the signature before keeping it.",
   "Version": "Version",
   "(déjà importée)": "(already imported)",
   "autre": "other",

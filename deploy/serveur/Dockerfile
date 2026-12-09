@@ -19,15 +19,16 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -buildvcs=false \
       -o /mirador-server ./cmd/mirador-server
 # Binaires de l'agent (Linux et Windows) et du collecteur embarqués (même
 # version) : une machine les télécharge en HTTPS à l'installation, avec son
-# jeton d'enrôlement (SPEC § 18.19, § 23.13, § 168).
-RUN for arch in amd64 arm64; do \
-      CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
+# jeton d'enrôlement (SPEC § 18.19, § 23.13, § 168). Linux : aussi ARMv7
+# (arm, SPEC § 169) ; Windows : amd64 et arm64.
+RUN for arch in amd64 arm64 arm; do \
+      CGO_ENABLED=0 GOOS=linux GOARCH=$arch GOARM=7 go build -trimpath -buildvcs=false \
         -ldflags "-s -w -buildid= -X mirador-stack/internal/version.Version=${VERSION} -X mirador-stack/internal/version.Commit=${COMMIT}" \
         -o /out/usr/share/mirador/agent/mirador-agent-linux-$arch ./cmd/mirador-agent || exit 1; \
-      CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -buildvcs=false \
+      CGO_ENABLED=0 GOOS=linux GOARCH=$arch GOARM=7 go build -trimpath -buildvcs=false \
         -ldflags "-s -w -buildid= -X mirador-stack/internal/version.Version=${VERSION} -X mirador-stack/internal/version.Commit=${COMMIT}" \
         -o /out/usr/share/mirador/agent/mirador-collector-linux-$arch ./cmd/mirador-collector || exit 1; \
-      CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -buildvcs=false \
+      [ "$arch" = arm ] || CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -buildvcs=false \
         -ldflags "-s -w -buildid= -X mirador-stack/internal/version.Version=${VERSION} -X mirador-stack/internal/version.Commit=${COMMIT}" \
         -o /out/usr/share/mirador/agent/mirador-agent-windows-$arch.exe ./cmd/mirador-agent || exit 1; \
     done

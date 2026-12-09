@@ -5,7 +5,8 @@
 #
 # Le collecteur du LAN (SPEC.md § 23.13) relève les équipements sans agent
 # (Synology, UniFi, imprimante…) et envoie au serveur mirador en HTTPS. À
-# installer sur une machine Debian/Ubuntu du LAN (un LXC suffit) :
+# installer sur une machine Linux du LAN avec systemd (Debian, Ubuntu, Rocky,
+# openSUSE, Raspberry Pi OS… ; un LXC suffit) :
 #   - utilisateur système « mirador-collector » (sans droits root) ;
 #   - binaire dans /var/lib/mirador-collector/bin (lien « current ») ;
 #   - configuration dans /etc/mirador-collector ;
@@ -98,6 +99,7 @@ if [ "$MODE" = desinstaller ]; then
   rm -rf -- "$ETC" "$VARLIB"
   if id "$UTILISATEUR" >/dev/null 2>&1; then userdel "$UTILISATEUR" 2>/dev/null || true; fi
   if id "$UTILISATEUR_PROC" >/dev/null 2>&1; then userdel "$UTILISATEUR_PROC" 2>/dev/null || true; fi
+  if command -v semanage >/dev/null 2>&1; then semanage fcontext -d "$BIN_DIR(/.*)?" 2>/dev/null || true; fi
   info "Fait. Retirer aussi le collecteur dans l'interface (Machines)."
   exit 0
 fi
@@ -494,7 +496,8 @@ if [ -z "$BINAIRE" ]; then
   case "$(uname -m)" in
     x86_64|amd64)  ARCH=amd64 ;;
     aarch64|arm64) ARCH=arm64 ;;
-    *) die "architecture $(uname -m) non prise en charge (amd64 ou arm64)" ;;
+    armv7l|armv7*|armv8l) ARCH=arm ;; # ARMv7 32 bits (Raspberry Pi en 32 bits, SPEC § 169)
+    *) die "architecture $(uname -m) non prise en charge (amd64, arm64 ou armv7)" ;;
   esac
   info "Téléchargement de mirador-collector ($ARCH) depuis $SERVEUR"
   telecharger "$SERVEUR/api/agent/v1/install/binary?arch=$ARCH&produit=mirador-collector" "$TELE/mirador-collector" "$TELE/entetes" \
@@ -602,6 +605,19 @@ runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf 
 install -d -o root -g root -m 0755 "$(dirname "$BIN_PROC")"
 install -o root -g root -m 0755 "$BINAIRE" "$BIN_PROC.nouveau" && mv -f "$BIN_PROC.nouveau" "$BIN_PROC" \
   || die "copie du compagnon des processus impossible"
+
+# SELinux (Rocky, Alma, RHEL, Fedora ; SPEC § 169) : systemd refuse de lancer
+# un binaire étiqueté var_lib_t. Le dossier des binaires est étiqueté bin_t
+# (une mise à jour prend l'étiquette du dossier). Règle durable avec semanage,
+# sinon chcon.
+if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
+  if command -v semanage >/dev/null 2>&1; then
+    semanage fcontext -a -t bin_t "$BIN_DIR(/.*)?" 2>/dev/null || semanage fcontext -m -t bin_t "$BIN_DIR(/.*)?"
+    restorecon -R "$BIN_DIR" "$BIN_PROC"
+  else
+    chcon -R -t bin_t "$BIN_DIR" || die "SELinux : étiquette bin_t impossible (installer policycoreutils-python-utils)"
+  fi
+fi
 
 if [ -n "$JETON" ]; then
   if [ -s "$VARLIB/token" ]; then

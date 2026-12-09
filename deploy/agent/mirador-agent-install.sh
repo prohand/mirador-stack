@@ -3,7 +3,8 @@
 #
 # mirador-agent-install.sh — installation de mirador-agent
 #
-# Installe l'agent sur une machine Debian/Ubuntu, en parallèle d'Alloy :
+# Installe l'agent sur une machine Linux avec systemd (Debian, Ubuntu,
+# Rocky, Alma, RHEL, Fedora, openSUSE, Arch… ; amd64, arm64, armv7) :
 #   - utilisateur système « mirador-agent » (sans droits root) ;
 #   - binaire dans /var/lib/mirador-agent/bin (lien « current ») ;
 #   - copie root de l'assistant dans /usr/local/lib/mirador-agent ;
@@ -15,34 +16,39 @@
 #     pare-feu, la même sur toutes les machines).
 #
 # Deux modes :
-#   - étape 2 (défaut) : envoi vers VictoriaMetrics / VictoriaLogs derrière nginx,
-#     token à ajouter dans la « map » nginx ;
-#   - mirador-server (--mirador, ou --jeton) : enrôlement, configuration distante,
-#     mises à jour signées (avec --auto-update) ; nginx ne filtre que par IP.
+#   - mirador-server (défaut) : enrôlement (jeton), configuration distante,
+#     mises à jour signées (avec --auto-update) ;
+#   - direct (--direct) : envoi direct vers VictoriaMetrics / VictoriaLogs (sans
+#     mirador-server), derrière un proxy qui contrôle le token (ex. une « map »
+#     nginx) ; site et env obligatoires. Une installation déjà en mode direct
+#     y reste quand le script est relancé.
 #
 # Usage :
-#   mirador-agent-install.sh --binaire ./mirador-agent-linux-amd64 \
-#       --serveur https://ingest.example.org --site siege --env vm --nom web-01
+#   MIRADOR_JETON=mirador_enrol_… mirador-agent-install.sh --serveur https://mirador.example.org
 #   mirador-agent-install.sh --serveur https://mirador.example.org --jeton mirador_enrol_…
 #       (binaire téléchargé depuis le serveur ; le script aussi :
 #        curl -fsSL https://…/api/agent/v1/install -o mirador-agent-install.sh)
-#   MIRADOR_JETON=mirador_enrol_… mirador-agent-install.sh --serveur https://…
 #       (jeton par variable : invisible dans « ps » ; --jeton reste accepté)
+#   mirador-agent-install.sh --direct --binaire ./mirador-agent-linux-amd64 \
+#       --serveur https://ingest.example.org --site siege --env vm --nom web-01
 #
 # Options :
 #   --binaire FICHIER    binaire mirador-agent à installer (sinon, avec --jeton,
 #                        téléchargé depuis mirador-server, empreinte vérifiée)
-#   --serveur URL        adresse d'ingestion (https://…)            OBLIGATOIRE
-#   --site NOM           étiquette « site »   (obligatoire sans --jeton / --mirador :
-#                        sinon choisie dans l'interface, qui l'impose)
+#   --serveur URL        adresse de mirador-server (--direct : d'ingestion) OBLIGATOIRE
+#   --site NOM           étiquette « site »   (obligatoire avec --direct ; sinon
+#                        proposée, l'interface choisit)
 #   --env NOM            étiquette « env »    (idem)
 #   --nom NOM            nom de la machine (défaut : nom mémorisé, sinon
 #                        hostname court ; refusé s'il est générique)
-#   --token VALEUR       token imposé (étape 2 : défaut = reprend l'existant, sinon en
-#                        génère un ; --mirador : token donné par « mirador-server token NOM »)
-#   --mirador            mode mirador-server (--serveur = adresse de mirador-server)
-#   --jeton VALEUR       jeton d'enrôlement à usage unique (« mirador-server jeton ») ;
-#                        implique --mirador
+#   --token VALEUR       token imposé (mode mirador-server : donné par
+#                        « mirador-server token NOM » ; --direct : défaut = reprend
+#                        l'existant, sinon en génère un)
+#   --jeton VALEUR       jeton d'enrôlement (*Machines › Ajouter*, ou
+#                        « mirador-server jeton »)
+#   --direct             mode direct (sans mirador-server, voir plus haut)
+#   --mirador            mode mirador-server (défaut ; utile pour quitter le mode
+#                        direct d'une installation existante)
 #   --docker MODE        auto | oui | non   (défaut auto : oui si Docker est présent)
 #   --docker-proxy URL   utiliser un proxy de socket existant (http://127.0.0.1:PORT)
 #                        au lieu d'en créer un
@@ -53,9 +59,9 @@
 #   --sans-logs          ne pas envoyer les logs (métriques seulement)
 #   --sans-metriques     ne pas envoyer les métriques de la machine (logs seulement ;
 #                        l'agent envoie encore ses propres métriques) ; mode mirador
-#                        seulement. Réglable ensuite dans l'interface (Configuration
+#                        mirador-server seulement. Réglable ensuite dans l'interface (Configuration
 #                        des agents : « Métriques de la machine », « Logs du journal »)
-#   --auto-update        mises à jour signées automatiques (mode --mirador seulement)
+#   --auto-update        mises à jour signées automatiques (mode mirador-server seulement)
 #   --sans-maj-racine    l'assistant root ne se met PAS à jour lui-même (il ne
 #                        change alors qu'en relançant ce script) ; par défaut, avec
 #                        --auto-update, il se met à jour depuis la version signée
@@ -78,10 +84,11 @@
 #                        et root (règles iptables, unité mirador-agent-relais)
 #   --detection          affiche la détection et s'arrête
 #   --afficher-config    affiche la configuration et les unités, et s'arrête
-#   --desinstaller       arrête et supprime mirador-agent (garde Alloy intact)
+#   --desinstaller       arrête et supprime mirador-agent
 #
 # Rejouable : un second passage reprend le token et le nom déjà en place.
-# Le token n'est jamais affiché ailleurs que dans la ligne nginx finale.
+# Le token n'est jamais affiché (mode direct : seulement dans la ligne finale
+# à copier dans le proxy).
 
 set -euo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -119,11 +126,21 @@ PROXY_PLAGE=172.31.254.0/29
 
 BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""
 DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
-LOGS=oui; METRIQUES=oui; MODE=installer; MIRADOR=non; JETON=""; MAJ_AUTO=non
+LOGS=oui; METRIQUES=oui; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO=non
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non; FILTRE_RELAIS=oui
 
 die()  { echo "ERREUR : $*" >&2; exit 1; }
 info() { echo "==> $*"; }
+
+# architecture : nom Go de l'architecture (amd64, arm64, arm = armv7).
+architecture() {
+  case "$(uname -m)" in
+    x86_64|amd64)  echo amd64 ;;
+    aarch64|arm64) echo arm64 ;;
+    armv7l|armv7*|armv8l) echo arm ;; # 32 bits, ARMv7 (Raspberry Pi 2 et plus en 32 bits)
+    *) return 1 ;;
+  esac
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -136,7 +153,8 @@ while [ $# -gt 0 ]; do
     --sans-maj-racine) MAJ_RACINE=non; shift ;;
     --token)           TOKEN="${2:-}"; shift 2 ;;
     --mirador)         MIRADOR=oui; shift ;;
-    --jeton)           JETON="${2:-}"; MIRADOR=oui; shift 2 ;;
+    --direct)          MIRADOR=non; shift ;;
+    --jeton)           JETON="${2:-}"; shift 2 ;;
     --docker)          DOCKER_MODE="${2:-}"; shift 2 ;;
     --docker-proxy)    DOCKER_PROXY="${2:-}"; shift 2 ;;
     --docker-reseau)   PROXY_PLAGE="${2:-}"; shift 2 ;;
@@ -159,9 +177,21 @@ done
 # alors ni dans la liste des processus (ps), ni dans les arguments du script
 # (revue de sécurité du 11/11).
 if [ -z "$JETON" ] && [ -n "${MIRADOR_JETON:-}" ]; then
-  JETON=$MIRADOR_JETON; MIRADOR=oui
+  JETON=$MIRADOR_JETON
 fi
 unset MIRADOR_JETON
+
+# Mode : mirador-server par défaut (SPEC § 169). Une installation existante
+# en mode direct (agent.conf sans MIRADOR_SERVEUR) y reste quand le script
+# est relancé sans --jeton ni --mirador : rien ne change sans le demander.
+if [ "$MIRADOR" = auto ]; then
+  MIRADOR=oui
+  if [ -z "$JETON" ] && [ -r "$ETC/agent.conf" ] && grep -q '^MIRADOR_URL_METRIQUES=' "$ETC/agent.conf" \
+     && ! grep -q '^MIRADOR_SERVEUR=' "$ETC/agent.conf"; then
+    MIRADOR=non
+    info "Installation existante en mode direct : mode gardé (--mirador pour passer à mirador-server)"
+  fi
+fi
 
 # Plage du relais Docker : privée (RFC 1918), de /24 à /29, alignée ;
 # passerelle = 1re adresse (l'hôte), relais = 2e.
@@ -210,20 +240,29 @@ if [ "$MODE" = desinstaller ]; then
   rm -f "$BIN_DIR"/mirador-agent-* "$BIN_DIR/current" "$BIN_DIR/precedent" "$BIN_DIR"/*.json
   rmdir "$BIN_DIR" 2>/dev/null || true
   rm -f "$VARLIB/journal.cursor" "$VARLIB/token" "$VARLIB/jeton" "$VARLIB/config-distante.json"
+  # Tampon disque des envois en attente et état de dnf (dossiers de l'agent).
+  rm -rf -- "$VARLIB/tampon" "$VARLIB/paquets"
   rmdir "$VARLIB" 2>/dev/null || true
   userdel "$UTILISATEUR" 2>/dev/null || true
-  echo "mirador-agent supprimé. Pensez à retirer sa ligne de la « map » nginx (étape 2),"
-  echo "ou à révoquer la machine sur mirador-server (« revoquer NOM »)."
+  if command -v semanage >/dev/null 2>&1; then # règles SELinux posées à l'installation
+    semanage fcontext -d "$BIN_DIR(/.*)?" 2>/dev/null || true
+    semanage fcontext -d "$ROOT_DIR(/.*)?" 2>/dev/null || true
+  fi
+  echo "mirador-agent supprimé. Pensez à supprimer la machine dans l'interface de mirador"
+  echo "(ou, en mode direct, à retirer son token du proxy)."
   exit 0
 fi
 
 # ---------------------------------------------------------------- vérifications
-OS_ID=$(. /etc/os-release && echo "${ID:-}")
-OS_LIKE=$(. /etc/os-release && echo "${ID_LIKE:-}")
-case " $OS_ID $OS_LIKE " in
-  *" debian "*|*" ubuntu "*) ;;
-  *) die "Debian ou Ubuntu uniquement" ;;
-esac
+# Toute distribution Linux avec systemd (SPEC § 169) : l'agent est un
+# binaire statique ; le script n'utilise que systemd, useradd, runuser,
+# install, sha256sum et curl ou wget.
+[ "$(uname -s)" = Linux ] || die "Linux uniquement (Windows : mirador-agent-install.ps1)"
+[ -d /run/systemd/system ] || die "systemd est nécessaire (non détecté : /run/systemd/system absent)"
+for outil in useradd runuser install sha256sum; do
+  command -v "$outil" >/dev/null 2>&1 || die "commande « $outil » introuvable"
+done
+OS_NOM=$( (. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-${ID:-?}}") || echo "?")
 for v in "$DOCKER_MODE" "$PAREFEU_MODE" "$SMART_MODE"; do
   case "$v" in auto|oui|non) ;; *) die "mode invalide : $v (auto, oui ou non)" ;; esac
 done
@@ -243,7 +282,8 @@ fi
 if [ -z "$NOM" ]; then
   NOM=$(hostname -s 2>/dev/null || cat /etc/hostname)
   case "$(echo "$NOM" | tr '[:upper:]' '[:lower:]')" in
-    ""|ubuntu|debian|localhost|localhost.localdomain|ubuntu-server|debian12|debian13|template)
+    ""|ubuntu|debian|localhost|localhost.localdomain|ubuntu-server|debian12|debian13|template|\
+    fedora|rocky|rockylinux|almalinux|centos|rhel|opensuse|suse|archlinux|alpine|raspberrypi|linux)
       die "hostname générique « $NOM » : indiquez le nom avec --nom" ;;
   esac
 fi
@@ -305,7 +345,7 @@ IPT=$(command -v iptables 2>/dev/null || true)
 
 afficher_detection() {
   echo
-  echo "  Machine         : $NOM"
+  echo "  Machine         : $NOM ($OS_NOM, $(uname -m))"
   [ -n "$NOM_ALLOY" ] && echo "  Nom chez Alloy  : $NOM_ALLOY"
   echo "  Étiquettes      : site=${SITE:-?}  env=${ENV_:-?}"
   echo "  Docker          : $A_DOCKER présent -> métriques et logs Docker : $USE_DOCKER"
@@ -328,21 +368,21 @@ fi
 # Avec mirador-server (--jeton / --mirador), site et env se choisissent dans
 # l'interface (à la création du jeton ou dans la fiche de la machine).
 if [ "$MIRADOR" != oui ]; then
-  [ -n "$SITE" ] || die "--site est obligatoire (sauf avec --jeton / --mirador)"
-  [ -n "$ENV_" ] || die "--env est obligatoire (sauf avec --jeton / --mirador)"
+  [ -n "$SITE" ] || die "--site est obligatoire en mode direct"
+  [ -n "$ENV_" ] || die "--env est obligatoire en mode direct"
 fi
 for v in "$SITE" "$ENV_"; do
   [ -z "$v" ] || echo "$v" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "site / env « $v » : lettres, chiffres, . _ -"
 done
 case "$SERVEUR" in https://*) ;; *) die "--serveur doit commencer par https://" ;; esac
 SERVEUR=${SERVEUR%/}
-[ "$MAJ_AUTO" = non ] || [ "$MIRADOR" = oui ] || die "--auto-update exige le mode --mirador"
-[ "$METRIQUES" = oui ] || [ "$MIRADOR" = oui ] || die "--sans-metriques exige le mode --mirador (ou --jeton)"
+[ "$MAJ_AUTO" = non ] || [ "$MIRADOR" = oui ] || die "--auto-update n'existe pas en mode direct"
+[ "$METRIQUES" = oui ] || [ "$MIRADOR" = oui ] || die "--sans-metriques n'existe pas en mode direct"
 [ "$METRIQUES" = oui ] || [ "$LOGS" = oui ] || die "--sans-metriques et --sans-logs : il ne resterait rien à envoyer"
 if [ "$MIRADOR" = oui ]; then
   [ -z "$JETON" ] || [ -z "$TOKEN" ] || die "--jeton et --token : l'un ou l'autre"
   if [ -z "$JETON" ] && [ -z "$TOKEN" ] && [ ! -s "$VARLIB/token" ]; then
-    die "mode mirador : --jeton (enrôlement) ou --token (« mirador-server token NOM ») requis"
+    die "--jeton requis (jeton d'enrôlement : Machines › Ajouter, dans l'interface) ; ou --direct pour l'envoi direct sans mirador-server"
   fi
   [ -z "$JETON" ] || echo "$JETON" | grep -Eq '^[A-Za-z0-9_-]{20,256}$' || die "jeton mal formé"
   [ -z "$TOKEN" ] || echo "$TOKEN" | grep -Eq '^[A-Za-z0-9_-]{20,256}$' || die "token mal formé"
@@ -467,6 +507,8 @@ ProtectHome=read-only
 ReadWritePaths=/var/lib/mirador-agent
 StateDirectory=mirador-agent
 StateDirectoryMode=0750
+# /tmp et /var/tmp privés : dnf 4 y écrit son journal (SPEC § 169).
+PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelModules=yes
 ProtectKernelTunables=yes
@@ -906,11 +948,7 @@ if [ -z "$AUTH" ] && [ "$MIRADOR" = oui ] && [ -s "$VARLIB/token" ]; then
   AUTH=$(tr -d '[:space:]' < "$VARLIB/token")
 fi
 if [ -z "$BINAIRE" ] && [ -n "$AUTH" ]; then
-  case "$(uname -m)" in
-    x86_64|amd64)  ARCH=amd64 ;;
-    aarch64|arm64) ARCH=arm64 ;;
-    *) die "architecture $(uname -m) non prise en charge (amd64 ou arm64)" ;;
-  esac
+  ARCH=$(architecture) || die "architecture $(uname -m) non prise en charge (amd64, arm64 ou armv7)"
   nouveau_tele
   info "Téléchargement de mirador-agent ($ARCH) depuis $SERVEUR"
   telecharger "$SERVEUR/api/agent/v1/install/binary?arch=$ARCH" "$TELE/mirador-agent" "$TELE/entetes" \
@@ -933,6 +971,35 @@ fi
 [ -f "$BINAIRE" ] || die "binaire introuvable : $BINAIRE"
 if [ "$SIGNATURE_VERIFIEE" = non ] && [ -n "$CLES_CONNUES" ] && [ "$VERIF_SIGNATURE" = oui ]; then
   echo "    (binaire local donné par --binaire : signature non vérifiée, c'est votre fichier)"
+fi
+
+# SELinux (Rocky, Alma, RHEL, Fedora ; SPEC § 169) : systemd refuse de lancer
+# un binaire étiqueté var_lib_t (« 203/EXEC Permission denied »). Les dossiers
+# des binaires sont étiquetés bin_t ; une nouvelle version écrite par l'agent
+# (mise à jour) prend l'étiquette de son dossier. Règle durable avec semanage
+# (policycoreutils-python-utils) ; sinon chcon (perdue après un « restorecon »
+# de tout le système : relancer ce script).
+selinux_actif() { command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; }
+selinux_binaires() {
+  selinux_actif || return 0
+  if command -v semanage >/dev/null 2>&1; then
+    for d in "$BIN_DIR" "$ROOT_DIR"; do
+      semanage fcontext -a -t bin_t "$d(/.*)?" 2>/dev/null || semanage fcontext -m -t bin_t "$d(/.*)?"
+    done
+    restorecon -R "$BIN_DIR" "$ROOT_DIR"
+  else
+    chcon -R -t bin_t "$BIN_DIR" "$ROOT_DIR" \
+      || die "SELinux : étiquette bin_t impossible (installer policycoreutils-python-utils)"
+    echo "   SELinux : étiquette posée avec chcon (semanage absent : relancer ce script après un restorecon complet)"
+  fi
+}
+
+# Mémoire maximale du service : dnf5 (Fedora) et zypper (openSUSE) prennent
+# ~150 Mo pendant le calcul des mises à jour (moins d'une seconde toutes les
+# 6 h), compté avec l'agent : 300 Mo au lieu de 150 (SPEC § 169).
+MEMOIRE_MAX=150M
+if [ -x /usr/bin/dnf5 ] || [ -x /usr/bin/zypper ]; then
+  MEMOIRE_MAX=300M
 fi
 
 # ---------------------------------------------------------------- utilisateur et dossiers
@@ -986,6 +1053,7 @@ runuser -u "$UTILISATEUR" -- sh -c 'ln -sfn "$1" "$2/current.nouveau" && mv -Tf 
   sh "mirador-agent-$VERSION" "$BIN_DIR" || die "lien current impossible"
 # Copie root de l'assistant : jamais modifiable par l'agent.
 install -o root -g root -m 0755 "$BINAIRE" "$ROOT_DIR/mirador-agent"
+selinux_binaires
 
 # ---------------------------------------------------------------- token
 if [ "$MIRADOR" = oui ]; then
@@ -1189,7 +1257,7 @@ info "Unités systemd"
 printf 'd /run/mirador-agent 2750 root %s -\n' "$UTILISATEUR" > "$TMPFILES"
 chmod 0644 "$TMPFILES"
 systemd-tmpfiles --create "$TMPFILES"
-unite_agent  > "$UNITES/mirador-agent.service"
+unite_agent | sed "s/^MemoryMax=150M\$/MemoryMax=$MEMOIRE_MAX/" > "$UNITES/mirador-agent.service"
 unite_root   > "$UNITES/mirador-agent-root.service"
 timer_root   > "$UNITES/mirador-agent-root.timer"
 chemin_root  > "$UNITES/mirador-agent-root.path"
@@ -1216,12 +1284,8 @@ if [ "$MIRADOR" = oui ]; then
   echo "================================================================"
   echo
   if [ -s "$VARLIB/jeton" ]; then
-    echo " L'agent attend son approbation. Sur le serveur :"
-    echo
-    echo "    docker exec mirador-server /mirador-server -config /etc/mirador/server.conf machines"
-    echo "    docker exec mirador-server /mirador-server -config /etc/mirador/server.conf approuver $NOM"
-    echo
-    echo " (« approuver » limite le token à l'adresse de la demande ; -sans-ip sinon.)"
+    echo " L'agent attend son approbation : dans l'interface de mirador, page Machines,"
+    echo " approuver « $NOM »."
   fi
   echo " Mises à jour automatiques : $MAJ_AUTO"
   echo " Suivi : journalctl -u mirador-agent -f"
@@ -1229,21 +1293,20 @@ if [ "$MIRADOR" = oui ]; then
   exit 0
 fi
 
-# ---------------------------------------------------------------- consignes nginx
+# ---------------------------------------------------------------- consignes (mode direct)
 echo
 echo "================================================================"
-echo " mirador-agent $VERSION installé sur $NOM"
+echo " mirador-agent $VERSION installé sur $NOM (mode direct)"
 echo "================================================================"
 echo
-echo " 1. Sur le VPS, dans le bloc « map » de /etc/nginx/conf.d/00-obs-map.conf :"
+echo " Autoriser ce token dans le proxy devant VictoriaMetrics / VictoriaLogs."
+echo " Exemple pour une « map » nginx (token -> nom de la machine) :"
 echo
 printf '    "Bearer %s"    "%s";\n' "$TOKEN" "$NOM"
 echo
-echo " 2. Puis : nginx -t && systemctl reload nginx"
-echo
-echo " Tant que la ligne n'est pas ajoutée, l'agent reçoit des 403 : il garde les"
+echo " Tant que le token n'est pas autorisé, l'agent reçoit des 403 : il garde les"
 echo " métriques en mémoire (8 Mio, environ 19 h) et réessaie, rien n'est perdu."
 echo
-echo " Vérification, deux minutes après le rechargement de nginx :"
+echo " Vérification, deux minutes après :"
 echo "    journalctl -u mirador-agent --since '3 min ago' --no-pager"
 echo

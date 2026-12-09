@@ -26,8 +26,8 @@ var (
 	formatVersion     = regexp.MustCompile(`^[0-9A-Za-z.+_-]{1,40}$`)
 )
 
-// Architectures acceptées.
-var architectures = map[string]bool{"amd64": true, "arm64": true}
+// Architectures acceptées (arm : ARMv7 32 bits, SPEC § 169).
+var architectures = map[string]bool{"amd64": true, "arm64": true, "arm": true}
 
 // Messages renvoyés à l'agent (courts, sans détail utile à un attaquant).
 const (
