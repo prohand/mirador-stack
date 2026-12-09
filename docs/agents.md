@@ -6,7 +6,7 @@ ordre** reçu du serveur. English: [en/agents.md](en/agents.md).
 
 ## Le principe
 
-1. Dans mirador : *Machines › Ajouter › Machine Linux ou Windows*. On choisit
+1. Dans mirador : *Machines › Ajouter › Machine Linux, Windows ou FreeBSD*. On choisit
    (facultatif) le nom, le site, le type et le groupe, puis **Créer la
    commande d'installation** : un **jeton d'enrôlement** est créé.
 2. On colle la commande affichée sur la machine (root sous Linux,
@@ -64,6 +64,12 @@ Avec `dnf` 5 ou `zypper`, la limite mémoire du service passe de 150 à
 Sous SELinux « enforcing » (RHEL, Rocky, Alma, Fedora), le script étiquette
 les dossiers des binaires (`bin_t`), sinon systemd refuse de lancer l'agent.
 L'étiquette est retirée à la désinstallation.
+
+## FreeBSD
+
+FreeBSD 14 et 15, amd64 et arm64 : copier la commande FreeBSD affichée par
+l'interface dans un shell root (sh ou csh). Service rc.d, compte sans
+droits, pas de mise à jour automatique. Détails : [freebsd.md](freebsd.md).
 
 ## Windows
 

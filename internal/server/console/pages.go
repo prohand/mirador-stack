@@ -442,6 +442,7 @@ type donneesAjout struct {
 	Jeton, OptionEnvoi string
 	OptionsWindows     string   // mêmes choix, pour mirador-agent-install.ps1
 	OptionsMSI         string   // mêmes choix, propriétés du paquet MSI (SPEC § 170)
+	OptionsFreeBSD     string   // mêmes choix, pour mirador-agent-install-freebsd.sh (SPEC § 175)
 	LignesGPO          []string // mêmes choix, dans mirador-deploiement.conf
 	// Proxy : proxy sortant de la machine (SPEC § 174), aussi pour
 	// télécharger le script (curl -x, Invoke-WebRequest -Proxy).
@@ -733,12 +734,13 @@ func (c *Console) postJeton(q *req) {
 	d.Jeton, d.Deploiement = j, deploiement
 	collecteur := d.Quoi == "collecteur"
 	// Ce que la machine enverra (modifiable ensuite : Configuration des agents).
-	var options, windows, msi []string
+	var options, windows, msi, freebsd []string
 	// Nom choisi : repris dans la commande, pour que le journal de la machine
 	// porte le même nom que l'interface (sinon : son nom d'hôte). Déjà
 	// vérifié (lettres, chiffres, « . », « _ », « - ») : sûr dans la commande.
 	if nom := strings.ToLower(strings.TrimSpace(q.r.PostFormValue("nom"))); nom != "" && flotte.FormatNom.MatchString(nom) {
 		options = append(options, "--nom", nom)
+		freebsd = append(freebsd, "--nom", nom)
 		windows = append(windows, "-Nom", nom)
 		msi = append(msi, "NOM="+nom)
 		d.LignesGPO = append(d.LignesGPO, "MIRADOR_NOM="+nom)
@@ -749,6 +751,7 @@ func (c *Console) postJeton(q *req) {
 			break // le collecteur ne lit pas les logs de sa machine
 		}
 		options = append(options, "--sans-logs")
+		freebsd = append(freebsd, "--sans-logs")
 		windows = append(windows, "-SansLogs")
 		msi = append(msi, "SANSLOGS=1")
 		d.LignesGPO = append(d.LignesGPO, "MIRADOR_JOURNAL=non")
@@ -757,6 +760,7 @@ func (c *Console) postJeton(q *req) {
 			break
 		}
 		options = append(options, "--sans-metriques")
+		freebsd = append(freebsd, "--sans-metriques")
 		windows = append(windows, "-SansMetriques")
 		msi = append(msi, "SANSMETRIQUES=1")
 		d.LignesGPO = append(d.LignesGPO, "MIRADOR_METRIQUES=non")
@@ -769,6 +773,7 @@ func (c *Console) postJeton(q *req) {
 	if proxy != "" {
 		d.Proxy = proxy
 		options = append(options, "--proxy", proxy)
+		freebsd = append(freebsd, "--proxy", proxy)
 		windows = append(windows, "-Proxy", proxy)
 		msi = append(msi, "PROXY="+proxy)
 		d.LignesGPO = append(d.LignesGPO, "MIRADOR_PROXY="+proxy)
@@ -776,6 +781,7 @@ func (c *Console) postJeton(q *req) {
 	d.OptionEnvoi = strings.Join(options, " ")
 	d.OptionsWindows = strings.Join(windows, " ")
 	d.OptionsMSI = strings.Join(msi, " ")
+	d.OptionsFreeBSD = strings.Join(freebsd, " ")
 	if deploiement > 0 {
 		c.flash(q, fmt.Sprintf("jeton de déploiement créé : %d machines au plus, il n'est affiché qu'ici", deploiement), "")
 	} else {

@@ -12,7 +12,7 @@ serveur, et envoie seulement en HTTPS.
 
 ## Installation (une commande)
 
-Dans mirador : *Machines › Ajouter › Machine Linux ou Windows*, créer la
+Dans mirador : *Machines › Ajouter › Machine Linux, Windows ou FreeBSD*, créer la
 commande d'installation, puis sur la machine Windows, dans **PowerShell en
 administrateur**, coller la commande Windows affichée. Elle ressemble à :
 

@@ -340,10 +340,11 @@ func gardeServices(cfg config.Agent) func(string) bool {
 	return func(u string) bool { return suivis[u] }
 }
 
-// installateur : mises à jour automatiques de l'agent ; pas sous Windows pour
-// l'instant (SPEC § 168 : remplacement d'un service en marche à faire en v2).
+// installateur : mises à jour automatiques de l'agent, sous Linux seulement
+// pour l'instant (Windows, SPEC § 168 : remplacement d'un service en marche
+// à faire en v2 ; FreeBSD, SPEC § 175 : pas de version signée publiée).
 func installateur(dossierBin, chemin string) *majagent.Installateur {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS != "linux" {
 		return nil
 	}
 	return majagent.NewInstallateur(dossierBin, chemin)

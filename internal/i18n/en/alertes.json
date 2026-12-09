@@ -932,5 +932,7 @@
   "Socle de toute machine Windows : services à démarrage automatique arrêtés, mémoire engagée, et seuils CPU, mémoire, disque et trafic réglables par machine.": "Base for any Windows machine: stopped automatic-start services, committed memory, and CPU, memory, disk and traffic thresholds adjustable per machine.",
   "Mémoire engagée (commit) : alerte au-dessus de": "Committed memory: alert above",
   "Mémoire engagée à %s de la limite sur %s": "Committed memory at %s of the limit on %s",
+  "Socle de toute machine FreeBSD : seuils CPU, charge, mémoire, disque, inodes (UFS) et trafic réglables par machine, erreurs réseau et redémarrages.": "Base for any FreeBSD machine: CPU, load, memory, disk, inodes (UFS) and traffic thresholds adjustable per machine, network errors and reboots.",
+  "FreeBSD": "FreeBSD",
   "Windows": "Windows"
 }

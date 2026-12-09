@@ -16,6 +16,8 @@
 !deploy/agent/mirador-agent-install.ps1
 !deploy/agent/construire-msi.sh
 !deploy/agent/mirador-agent.wxs
+# Agent FreeBSD : script sh embarqué (SPEC § 175).
+!deploy/agent/mirador-agent-install-freebsd.sh
 # Script d'installation du collecteur (embarqué aussi, § 23.13).
 !deploy/collecteur/script.go
 !deploy/collecteur/mirador-collector-install.sh

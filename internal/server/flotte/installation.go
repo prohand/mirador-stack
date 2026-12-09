@@ -120,6 +120,11 @@ func (f *Flotte) scriptInstallationWindows(w http.ResponseWriter, r *http.Reques
 	f.servirScript(w, r, installagent.ScriptWindows, "mirador-agent-install.ps1")
 }
 
+// scriptInstallationFreeBSD : script sh de l'agent FreeBSD (SPEC § 175).
+func (f *Flotte) scriptInstallationFreeBSD(w http.ResponseWriter, r *http.Request) {
+	f.servirScript(w, r, installagent.ScriptFreeBSD, "mirador-agent-install-freebsd.sh")
+}
+
 // scriptInstallationCollecteur : même chose pour mirador-collector (SPEC § 23.13).
 func (f *Flotte) scriptInstallationCollecteur(w http.ResponseWriter, r *http.Request) {
 	f.servirScript(w, r, installcollecteur.Script, "mirador-collector-install.sh")
@@ -257,6 +262,25 @@ func (f *Flotte) binaireWindows(arch string, msi bool) (chemin, version, sha str
 	return chemin, "embarquée", sha, nil
 }
 
+// binaireFreeBSD : agent FreeBSD embarqué dans l'image du serveur (SPEC
+// § 175), sans version publiée ni manifeste signé : « X-Mirador-Signe: non ».
+func (f *Flotte) binaireFreeBSD(arch string) (chemin, version, sha string, err error) {
+	dossier := f.opt.DossierAgent
+	if dossier == "" {
+		dossier = DossierAgentEmbarque
+	}
+	chemin = filepath.Join(dossier, protocole.ProduitAgent+"-freebsd-"+arch)
+	info, err := os.Stat(chemin) // #nosec G703 -- dossier fixe + architecture constante (archConnue)
+	if err != nil {
+		return "", "", "", errors.New("aucun binaire FreeBSD dans cette image du serveur")
+	}
+	sha, err = empreinteDe(chemin, info)
+	if err != nil {
+		return "", "", "", err
+	}
+	return chemin, "embarquée", sha, nil
+}
+
 // CheminMSI : paquet MSI de l'agent Windows amd64 dans le dossier des
 // binaires embarqués (vide : celui de l'image).
 func CheminMSI(dossier string) string {
@@ -312,6 +336,14 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Query().Get(protocole.ParametreSysteme) {
 	case "", "linux":
 		chemin, version, sha, manifeste, err = f.binaireInstallation(r.Context(), produit, arch)
+	case "freebsd":
+		// Agent FreeBSD (SPEC § 175) : amd64 et arm64, binaire embarqué
+		// non signé, comme sous Windows.
+		if produit != protocole.ProduitAgent || arch == "arm" {
+			erreur(w, http.StatusBadRequest, "FreeBSD : mirador-agent seulement, amd64 ou arm64")
+			return
+		}
+		chemin, version, sha, err = f.binaireFreeBSD(arch)
 	case "windows":
 		if produit != protocole.ProduitAgent || arch == "arm" {
 			erreur(w, http.StatusBadRequest, "Windows : mirador-agent seulement, amd64 ou arm64")
@@ -325,7 +357,7 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 		}
 		chemin, version, sha, err = f.binaireWindows(arch, msi)
 	default:
-		erreur(w, http.StatusBadRequest, "système inconnu (linux ou windows)")
+		erreur(w, http.StatusBadRequest, "système inconnu (linux, windows ou freebsd)")
 		return
 	}
 	if err != nil {

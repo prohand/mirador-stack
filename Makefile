@@ -38,6 +38,8 @@ verif:
 	go vet ./...
 	# Agent Windows (SPEC § 168) : ses paquets, tests compris, vérifiés pour Windows.
 	GOOS=windows go vet $$(GOOS=windows go list -deps ./cmd/mirador-agent | grep '^mirador-stack/')
+	# Agent FreeBSD (SPEC § 175) : idem.
+	GOOS=freebsd go vet $$(GOOS=freebsd go list -deps ./cmd/mirador-agent | grep '^mirador-stack/')
 	@test -z "$$(gofmt -l .)" || (echo "gofmt à passer sur :"; gofmt -l .; exit 1)
 	@./scripts/verifier-licences.sh
 
@@ -48,6 +50,8 @@ agent:
 			-ldflags "$(LDFLAGS)" -o dist/mirador-agent-linux-$$arch ./cmd/mirador-agent || exit 1; \
 		[ $$arch = arm ] || CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build $(GOFLAGS_BUILD) \
 			-ldflags "$(LDFLAGS)" -o dist/mirador-agent-windows-$$arch.exe ./cmd/mirador-agent || exit 1; \
+		[ $$arch = arm ] || CGO_ENABLED=0 GOOS=freebsd GOARCH=$$arch go build $(GOFLAGS_BUILD) \
+			-ldflags "$(LDFLAGS)" -o dist/mirador-agent-freebsd-$$arch ./cmd/mirador-agent || exit 1; \
 	done
 	cd dist && sha256sum mirador-* > SHA256SUMS
 

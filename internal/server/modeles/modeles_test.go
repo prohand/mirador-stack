@@ -27,8 +27,8 @@ func TestModelesFournis(t *testing.T) {
 	if Trouver("linux") == nil || Trouver("inconnu") != nil {
 		t.Error("Trouver")
 	}
-	// DisqueFaible : remplacée par les modèles Linux et Windows (SPEC § 168).
-	if rs := Remplacees(); len(rs["DisqueFaible"]) != 2 || rs["DisqueFaible"][0] != "linux" || rs["DisqueFaible"][1] != "windows" {
+	// DisqueFaible : remplacée par les modèles FreeBSD, Linux et Windows (SPEC § 168, § 175).
+	if rs := Remplacees(); len(rs["DisqueFaible"]) != 3 || rs["DisqueFaible"][0] != "freebsd" || rs["DisqueFaible"][1] != "linux" || rs["DisqueFaible"][2] != "windows" {
 		t.Errorf("remplacées : %v", rs)
 	}
 }
