@@ -17,8 +17,8 @@
 #
 # Sûreté :
 #   - avant de changer une machine, on vérifie DEPUIS ELLE que la nouvelle
-#     adresse répond comme mirador (401 sans token) ; sinon elle échoue et
-#     garde l'ancienne adresse ;
+#     adresse répond comme mirador (401 « token refusé » sans token) ;
+#     sinon elle échoue et garde l'ancienne adresse ;
 #   - seule la ligne MIRADOR_SERVEUR change (copie de sauvegarde à côté sous
 #     Linux) ; droits et propriétaire du fichier gardés ;
 #   - mode vérification (--check, « Dry run » dans Semaphore) : rien n'est
@@ -92,8 +92,9 @@
       loop_control: { label: "{{ item.nom }}" }
       register: cas
 
-    # 401 sans token : la nouvelle adresse mène bien à mirador, depuis
-    # cette machine (DNS, proxy, certificat, avec l'autorité interne du
+    # Réponse attendue sans token : 401 ET le texte « token refusé » de
+    # mirador (un proxy peut aussi répondre 401). Testé depuis la machine
+    # elle-même : DNS, proxy, certificat (avec l'autorité interne du
     # composant s'il en a une). Sinon : machine en échec, ancienne adresse
     # gardée.
     - name: Joindre la nouvelle adresse depuis la machine
@@ -101,11 +102,27 @@
         url: "{{ nouveau }}/api/agent/v1/metrics"
         method: POST
         status_code: 401
+        return_content: true
         ca_path: "{{ item.stat.path if item.stat.exists else omit }}"
         timeout: 15
       loop: "{{ cas.results }}"
       loop_control: { label: "{{ item.item.nom }}" }
+      failed_when: false
       check_mode: false
+      register: reponses
+
+    - name: Vérifier que c'est bien mirador qui répond
+      ansible.builtin.assert:
+        that:
+          - item.status == 401
+          - "'token refusé' in (item.content | default(''))"
+        fail_msg: >-
+          {{ nouveau }} ne répond pas comme mirador depuis cette machine
+          (HTTP {{ item.status }} : {{ item.msg | default('') }}).
+          Vérifier le DNS et la route du proxy pour ce nom ; adresse inchangée.
+        quiet: true
+      loop: "{{ reponses.results }}"
+      loop_control: { label: "{{ item.item.item.nom }}" }
 
     - name: Écrire la nouvelle adresse
       ansible.builtin.lineinfile:
@@ -182,11 +199,23 @@
         url: "{{ nouveau }}/api/agent/v1/metrics"
         method: POST
         status_code: 401
+        return_content: true
         validate_certs: "{{ not ca_win.stat.exists }}"
+      failed_when: false
       check_mode: false
+      register: reponse_win
 
-    # Même écriture que mirador-agent-install.ps1 : UTF-8 sans BOM, fins
-    # de ligne « \n » ; fichier existant réécrit, donc ses droits restent.
+    - name: Vérifier que c'est bien mirador qui répond
+      ansible.builtin.assert:
+        that:
+          - reponse_win.status_code | default(0) == 401
+          - "'token refusé' in (reponse_win.content | default(''))"
+        fail_msg: >-
+          {{ nouveau }} ne répond pas comme mirador depuis cette machine
+          (HTTP {{ reponse_win.status_code | default('?') }} : {{ reponse_win.msg | default('') }}).
+          Vérifier le DNS et la route du proxy pour ce nom ; adresse inchangée.
+        quiet: true
+
     - name: Changement prévu (mode vérification)
       ansible.builtin.debug:
         msg: "agent : {{ lu.output | first }} → {{ nouveau }}"
