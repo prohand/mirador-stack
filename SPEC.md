@@ -11044,6 +11044,8 @@ différent par machine.
 - wixl place parfois une action « Before=InstallFinalize » hors de la
   transaction (erreur 2762 vue en CI) : `construire-msi.sh` fixe les numéros
   de séquence (Retirer 3450, Configurer 6500) et refuse un MSI mal ordonné.
+- Sous MSYS2 (CI Windows), msibuild ne réécrit pas le MSI, sans erreur : le
+  script y passe les mêmes requêtes SQL à Windows Installer (COM).
 
 ### Mesures (09/12)
 
