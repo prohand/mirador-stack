@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -245,6 +246,10 @@ func TestPageAjouter(t *testing.T) {
 	if !strings.Contains(corps, "50 machines au plus") || !strings.Contains(corps, "JETON=mirador_enrol_") ||
 		!strings.Contains(corps, "MIRADOR_JOURNAL=non</pre>") || !strings.Contains(corps, "<details open>") {
 		t.Fatal("jeton de déploiement : page incomplète")
+	}
+	// Message de retour traduit (vu sur la démo : « Jeton to déploiement »).
+	if m := i18n.Message(i18n.EN, "jeton de déploiement créé : 300 machines au plus, il n'est affiché qu'ici"); m != "deployment token created: 300 machines at most, it is only shown here" {
+		t.Errorf("message anglais : %q", m)
 	}
 	// MSI : administrateurs ; absent de cette image de test.
 	if code, _, _ := b.get(c, "/machines/msi"); code != http.StatusNotFound {

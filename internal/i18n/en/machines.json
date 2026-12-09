@@ -534,5 +534,6 @@
   "Le partage est lisible par les ordinateurs du domaine : le jeton aussi. Chaque machine reste à approuver ; un jeton de déploiement s'arrête au nombre de machines choisi.": "The share is readable by the domain computers, and so is the token. Each machine still has to be approved; a deployment token stops at the chosen number of machines.",
   "Plus d'une : jeton de déploiement, pour installer en masse (MSI par GPO ou Intune, Ansible…). Nom vide : chaque machine garde le sien. Chacune reste à approuver.": "More than one: deployment token, for mass installation (MSI through GPO or Intune, Ansible…). Empty name: each machine keeps its own. Each one still has to be approved.",
   "Télécharger le MSI (amd64)": "Download the MSI (amd64)",
-  "Windows en masse : paquet MSI (GPO, Intune, msiexec)": "Windows at scale: MSI package (GPO, Intune, msiexec)"
+  "Windows en masse : paquet MSI (GPO, Intune, msiexec)": "Windows at scale: MSI package (GPO, Intune, msiexec)",
+  "jeton de déploiement créé : %d machines au plus, il n'est affiché qu'ici": "deployment token created: %d machines at most, it is only shown here"
 }
