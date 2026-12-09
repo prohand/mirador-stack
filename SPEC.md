@@ -11082,3 +11082,82 @@ différent par machine.
     (`TestReglageTLS12AChaud`, bascule dans les deux sens) ;
   - case changée en base par quelqu'un qui a déjà la base : il a déjà tout ;
     relue chaque minute comme les autres réglages de sécurité.
+
+## 172. « Adresse utilisée » par chaque machine et bandeau « autre adresse » (09/12, demande de l'utilisateur) **[À valider]**
+
+Besoin : après un changement d'adresse du serveur, savoir quelles machines
+appellent encore l'ancienne (cas du 09/12 : un collecteur oublié restait
+muet, sans que l'interface dise pourquoi).
+
+- **Ce qui est noté** : à chaque requête acceptée d'un agent ou d'un
+  collecteur, l'en-tête `Host` de la requête (adresse du serveur appelée,
+  transmise telle quelle par le proxy), en minuscules, sans « :443 ».
+  Gardé en mémoire avec l'heure et l'IP déjà notées, écrit en base une fois
+  par minute dans la même requête `UPDATE` (colonne `machines.adresse_vue`,
+  migration 0051). Une forme inattendue (caractère hors nom d'hôte, IPv6
+  entre crochets et port) n'est pas gardée : la valeur précédente reste.
+- **Affichage** : colonne « Adresse utilisée » (page Machines, présentation
+  Tableau), ligne dans la fiche de la machine, colonne `ADRESSE APPELÉE` de
+  `mirador-server machines`.
+- **Comparaison** : si l'adresse d'ingestion est réglée (Réglages ›
+  Interface), une machine qui appelle un autre nom porte la pastille
+  « autre adresse » et un bandeau orange en haut de Machines la liste (10
+  noms au plus, puis « et N autres »), avec un lien vers la procédure
+  (docs/agents.md#changer-adresse). **Pas compté comme problème** ni comme
+  alerte : un nom interne au réseau local (agents du LAN qui appellent
+  `mirador.lan`) peut être voulu ; une notification à chaque passage serait
+  du bruit. Une machine restée sur une adresse qui ne mène plus à mirador
+  devient muette : l'alerte AgentMuet existante prévient, et la colonne
+  montre alors la dernière adresse utilisée.
+- **Coût** : mesuré 0,5 µs et 0 allocation par requête (lecture de l'en-tête
+  et expression régulière) ; une colonne de plus dans l'écriture groupée
+  d'une minute ; ~30 octets par machine en base. Nul en pratique.
+- **Menaces** :
+  - un agent (token valable) envoie un `Host` choisi : il ne change que sa
+    propre ligne ; la forme est restreinte (lettres, chiffres, `.-:[]`,
+    253 caractères au plus) : ni balise ni caractère de contrôle, et le
+    gabarit échappe de toute façon ;
+  - requête sans token valable : rien n'est noté (la notation suit la
+    vérification du token) ;
+  - fuite d'information : la colonne montre un nom que l'administrateur a
+    lui-même configuré ; visible des comptes qui voient déjà les machines.
+
+## 173. Revue de sécurité du 09/12 (demande de l'utilisateur) **[À valider]**
+
+Relecture de tout ce qui a changé depuis 0.6.37 (0.7.0, 0.7.1, § 172) :
+serveur d'un côté, agents et installeurs de l'autre. Constats vérifiés un à
+un avant correction.
+
+| Gravité | Constat | Correction |
+|---|---|---|
+| Élevée | MSI : une **réparation** (`msiexec /i {ProductCode} REINSTALL=ALL SERVEUR=…`), permise à un utilisateur sans droits d'administrateur, réécrivait `agent.conf` : l'agent (et son token) partait vers un autre serveur | action `Configurer` seulement à l'installation et aux mises à jour (`NOT Installed`), `ARPNOREPAIR=1` ; essai de réparation dans la CI Windows |
+| Moyenne | Adresse d'ingestion : `url.Parse` accepte `$( ) ; ' "` dans un nom d'hôte ; l'adresse est recopiée dans les commandes d'installation collées **en root** (bash, PowerShell, msiexec) : un compte admin (ou un import de configuration) pouvait y glisser une commande | nom d'hôte limité à lettres, chiffres, `.`, `-`, port numérique (même règle que § 172) ; une ancienne valeur refusée est oubliée sans perdre les autres réglages |
+| Moyenne | Jeton d'enrôlement (surtout de déploiement : 30 jours, jusqu'à 10 000 machines) **impossible à révoquer** | *Ajouter une machine › Jetons en cours › Révoquer* (code 2FA, audit), `mirador-server jetons` / `revoquer-jeton` |
+| Moyenne | « Approuver les N » approuvait aussi les demandes arrivées **après** l'affichage ; rien ne montrait qu'une demande venait d'un jeton de déploiement | le formulaire porte le plus grand numéro affiché, seules celles-là sont approuvées ; mention « jeton de déploiement » sur chaque demande |
+| Moyenne | Windows : `C:\ProgramData\mirador-agent` créé d'avance par un utilisateur : il en restait propriétaire (droit de changer les droits, donc de remplacer `agent.conf` ou lire le token) | à l'installation, un dossier ou un fichier dont le propriétaire n'est ni SYSTEM, ni Administrateurs, ni TrustedInstaller, ni le compte du service, ou un point de jonction, fait mettre le dossier de côté (`.suspect-…`) ; le journal du MSI ne crée plus ce dossier ; essai dans la CI Windows |
+| Faible | Assistant de démarrage rejoué : coupait l'application automatique des alertes sans code 2FA (Règles › Modèles le demande) | code 2FA ou mode administration exigé, vérifié avant toute écriture |
+| Faible | Scan ping de l'IPAM : un serveur compromis pouvait faire pinguer des adresses publiques depuis le LAN | réseaux privés et 100.64.0.0/10 seulement (collecteur), réseau public jamais envoyé (serveur) |
+| Faible | Playbook : adresse vérifiée par `[^/?#]+` (espaces, `$`, `@` admis) | même règle stricte que les scripts |
+
+**Pas corrigé (noté)** :
+- Windows, mise à jour par le script PowerShell : le binaire téléchargé
+  n'est vérifié que par l'empreinte envoyée par le même serveur (écart
+  connu avec Linux, § 168). Piste : faire vérifier le manifeste signé par
+  l'agent déjà installé.
+- Playbook, partie Windows avec autorité interne : le certificat de la
+  nouvelle adresse n'est pas validé par le contrôle préalable (l'agent, lui,
+  le valide : au pire perte de supervision, jamais de fuite du token).
+- Jeton visible dans la ligne de commande `msiexec` (audit 4688, EDR) ou
+  la journalisation PowerShell : documenté, révocable désormais.
+- Journal Application de Windows : tout utilisateur local peut y écrire
+  (comme `logger` sous Linux).
+
+**Vérifié sain** : course sur les jetons de déploiement (40 demandes
+simultanées pour 3 places : 3 machines), points d'installation (aucune
+donnée de la requête dans les scripts), TLS 1.2 à chaud, CSRF, gabarits,
+configuration distante de l'agent (champs typés, ni chemin ni commande),
+Leazone, écoutes du collecteur, service Windows (compte virtuel, DLL de
+System32), script Linux (signature vérifiée avant lancement).
+
+**Coût** : nul à l'exécution (contrôles faits à l'installation ou à
+l'enregistrement d'un réglage ; une requête de plus sur la page Ajouter).

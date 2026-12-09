@@ -32,8 +32,10 @@
       ansible.builtin.assert:
         that:
           - mirador_serveur is defined
-          - mirador_serveur is match('^https://[^/?#]+/?$')
-          - mirador_ancien_serveur is not defined or mirador_ancien_serveur is match('^https://[^/?#]+/?$')
+          # Lettres, chiffres, points, tirets et port seulement : l'adresse
+          # est recopiée dans agent.conf et dans un remplacement PowerShell.
+          - mirador_serveur is match('^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$')
+          - mirador_ancien_serveur is not defined or mirador_ancien_serveur is match('^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$')
         fail_msg: "mirador_serveur : https://hôte ou https://hôte:port attendu, sans chemin"
         quiet: true
 

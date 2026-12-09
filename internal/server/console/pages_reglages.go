@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mirador-stack/internal/server/ingestion"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -990,8 +991,13 @@ func normaliserIngestion(s string) (string, error) {
 		s = "https://" + s
 	}
 	u, err := url.Parse(s)
+	// Revue du 09/12 (M1) : l'adresse est recopiée telle quelle dans les
+	// commandes d'installation (bash, PowerShell, msiexec) que l'on colle
+	// en root : seuls lettres, chiffres, points, tirets et port numérique
+	// (url.Parse accepte « $( ) ; ' » dans un nom d'hôte).
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
-		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || len(s) > 200 {
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || len(s) > 200 ||
+		!ingestion.HoteValide(strings.ToLower(u.Host)) {
 		return "", errors.New("adresse d'ingestion : https://hôte ou https://hôte:port attendu (sans chemin)")
 	}
 	return "https://" + u.Host, nil
@@ -1021,7 +1027,16 @@ func (r ReglagesInterface) valider() error {
 
 func lireInterface(ctx context.Context, db *sql.DB) ReglagesInterface {
 	r := interfaceDefaut()
-	if _, err := lireJSONReglage(ctx, db, "interface", &r); err != nil || r.valider() != nil {
+	if _, err := lireJSONReglage(ctx, db, "interface", &r); err != nil {
+		return interfaceDefaut()
+	}
+	// Adresse d'ingestion enregistrée avant le contrôle strict (revue du
+	// 09/12, M1) et refusée maintenant : on l'oublie (à ressaisir) sans
+	// perdre le reste des réglages (fuseau, thème…).
+	if _, err := normaliserIngestion(r.Ingestion); err != nil {
+		r.Ingestion = ""
+	}
+	if r.valider() != nil {
 		return interfaceDefaut()
 	}
 	return r

@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -262,6 +263,9 @@ func poserDroits() error {
 		return fmt.Errorf("compte %s introuvable : %w", compteService, err)
 	}
 	s := sid.String()
+	if err := assainir(config.DossierConfig, sid); err != nil {
+		return err
+	}
 	dossiers := []struct{ chemin, sddl string }{
 		{config.DossierConfig, "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FR;;;" + s + ")"},
 		{config.DossierEtat, "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;" + s + ")"},
@@ -274,6 +278,91 @@ func poserDroits() error {
 			return fmt.Errorf("droits de %s : %w", d.chemin, err)
 		}
 	}
+	return nil
+}
+
+// --- Dossier créé d'avance par un utilisateur (revue du 09/12) ---------------
+// C:\ProgramData laisse tout utilisateur y créer un dossier, dont il devient
+// propriétaire : il garderait le droit de changer les droits (et donc de
+// remplacer agent.conf ou de lire le token) même après poserDroits. Un
+// dossier (ou un fichier dedans) dont le propriétaire n'est ni SYSTEM, ni
+// Administrateurs, ni TrustedInstaller, ni le compte du service, ou un point
+// de jonction / lien, fait mettre tout le dossier de côté
+// (« mirador-agent.suspect-… ») : l'agent repart d'un dossier neuf (un
+// nouveau jeton d'enrôlement est alors nécessaire).
+
+// sidTrustedInstaller : NT SERVICE\TrustedInstaller.
+const sidTrustedInstaller = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
+
+// proprietaireSur : le propriétaire de chemin est-il un compte de confiance ?
+func proprietaireSur(chemin string, service *windows.SID) (bool, error) {
+	sd, err := windows.GetNamedSecurityInfo(chemin, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		return false, err
+	}
+	o, _, err := sd.Owner()
+	if err != nil {
+		return false, err
+	}
+	if o.IsWellKnown(windows.WinLocalSystemSid) || o.IsWellKnown(windows.WinBuiltinAdministratorsSid) || o.Equals(service) {
+		return true, nil
+	}
+	ti, err := windows.StringToSid(sidTrustedInstaller)
+	return err == nil && o.Equals(ti), nil
+}
+
+// pointDAnalyse : jonction, lien symbolique ou autre point d'analyse.
+func pointDAnalyse(chemin string) bool {
+	p, err := windows.UTF16PtrFromString(chemin)
+	if err != nil {
+		return true
+	}
+	a, err := windows.GetFileAttributes(p)
+	return err != nil || a&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+// douteux : première entrée suspecte de l'arborescence (vide : aucune).
+// Les jonctions ne sont jamais suivies (vérifiées avant d'y entrer).
+func douteux(dossier string, service *windows.SID) (string, error) {
+	trouve := ""
+	err := filepath.WalkDir(dossier, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		ok, err := proprietaireSur(p, service)
+		if err != nil {
+			return err
+		}
+		if !ok || pointDAnalyse(p) {
+			trouve = p
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return trouve, err
+}
+
+// assainir : met le dossier de côté s'il contient quoi que ce soit de
+// douteux. Rien à faire s'il n'existe pas encore.
+func assainir(dossier string, service *windows.SID) error {
+	if _, err := os.Lstat(dossier); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	suspect, err := douteux(dossier, service)
+	if err != nil {
+		return fmt.Errorf("vérification de %s : %w", dossier, err)
+	}
+	if suspect == "" {
+		return nil
+	}
+	// Renommer suffit : Administrateurs et SYSTEM ont « supprimer les
+	// sous-dossiers » sur C:\ProgramData, quels que soient les droits du
+	// dossier lui-même. Rien n'est effacé (à examiner).
+	cote := dossier + ".suspect-" + time.Now().Format("20060102-150405")
+	if err := os.Rename(dossier, cote); err != nil {
+		return fmt.Errorf("%s n'appartient pas à un administrateur (%s) et ne peut pas être mis de côté : %w", dossier, suspect, err)
+	}
+	fmt.Fprintf(os.Stderr, "attention : %s n'appartenait pas à un administrateur (%s) : mis de côté dans %s\n", dossier, suspect, cote)
 	return nil
 }
 

@@ -126,6 +126,19 @@ la configuration est gardée. **Retrait** : désinstaller le produit
 Le MSI n'est pas signé (Authenticode) : comparer son empreinte avec
 `SHA256SUMS` de la version.
 
+Une **réparation** du MSI ne change jamais la configuration (même avec
+`SERVEUR=…`) : pour changer d'adresse, voir
+[Changer l'adresse du serveur](#changer-adresse). Un dossier
+`C:\ProgramData\mirador-agent` créé d'avance par un utilisateur (pas par un
+administrateur) est mis de côté (`mirador-agent.suspect-…`) et l'agent part
+d'un dossier neuf.
+
+**Jeton fuité** (partage GPO lisible par tous les ordinateurs du domaine,
+ligne de commande `msiexec` gardée par l'audit Windows ou l'EDR…) :
+*Machines › Ajouter une machine › Jetons en cours › Révoquer* (ou
+`mirador-server jetons` puis `revoquer-jeton NUMÉRO`). Les machines déjà en
+attente restent à approuver ou refuser.
+
 ### Linux : Ansible, Salt, scripts
 
 Le même jeton de déploiement sert pour toutes les machines :
@@ -181,8 +194,12 @@ Le token reste en place : aucun réenrôlement.
      sous Linux et redémarre le service. Variables : `mirador_serveur`
      (obligatoire), `mirador_ancien_serveur` (conseillé), `mirador_hotes`,
      `mirador_lot`. Essayer d'abord en mode vérification (`--check`).
-3. Vérifier dans Machines que toutes sont vues depuis moins d'une minute,
-   puis retirer l'ancienne adresse.
+3. Vérifier dans Machines que toutes sont vues depuis moins d'une minute
+   et que la colonne **Adresse utilisée** montre la nouvelle adresse, puis
+   retirer l'ancienne. Une machine qui appelle encore une autre adresse que
+   l'adresse d'ingestion réglée porte la pastille « autre adresse » et est
+   listée dans un bandeau en haut de la page (à ignorer si ce nom est voulu,
+   par exemple une adresse interne au réseau local).
 
 Interface sous un autre nom : les passkeys (liées au nom), les appareils de
 confiance et les notifications Web Push sont à refaire.

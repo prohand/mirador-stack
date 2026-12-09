@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"mirador-stack/internal/server/flotte"
@@ -59,8 +60,15 @@ func (c *Console) postMachinesMasse(q *req) {
 	ok := ""
 	switch f("action") {
 	case "approuver_tout":
+		// Seulement les demandes vues à l'écran (identifiant ≤ jusqua) : une
+		// demande arrivée entre-temps attend un autre clic (revue du 09/12, M3).
+		jusqua, e := strconv.ParseInt(f("jusqua"), 10, 64)
+		if e != nil || jusqua <= 0 {
+			c.retour(q, "/machines", errors.New("liste des machines en attente périmée : recharger la page"), "")
+			return
+		}
 		for _, m := range ms {
-			if m.Statut == "en_attente" {
+			if m.Statut == "en_attente" && m.ID <= jusqua {
 				if e := flotte.Approuver(ctx, c.db, m.Nom, true, q.qui(), q.t); e != nil {
 					errs = append(errs, fmt.Errorf("%s : %w", m.Nom, e))
 					continue

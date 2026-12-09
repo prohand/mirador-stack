@@ -81,6 +81,16 @@ func TestAssistantEtModules(t *testing.T) {
 	if _, accueil, _ := b.get(c, "/"); !strings.Contains(accueil, `href="/containers"`) {
 		t.Error("Docker recoché mais Conteneurs absent du menu")
 	}
+	// Revue du 09/12 (F1) : assistant rejoué, mode administration fermé et
+	// sans code : couper les modèles automatiques est refusé (comme dans
+	// Règles › Modèles).
+	b.post(c, "/admin-mode/exit", url.Values{"csrf": {b.csrf(c, "/account")}})
+	v = url.Values{"csrf": {b.csrf(c, "/setup")}, "action": {"enregistrer"}, "langue": {"en"}, "langue_messages": {"en"},
+		"fuseau": {"America/New_York"}, "ipam": {"1"}}
+	b.post(c, "/setup", v)
+	if !modeles.LireAuto(ctx, b.db) {
+		t.Error("modèles automatiques coupés par l'assistant sans code 2FA")
+	}
 	// Une clé inconnue en base est ignorée (version plus récente, base abîmée).
 	if err := ecrireReglage(ctx, b.db, cleModules, `{"caches":["inconnu","docker"]}`, "test", b.h.maintenant()); err != nil {
 		t.Fatal(err)

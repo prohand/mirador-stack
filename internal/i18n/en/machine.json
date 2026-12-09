@@ -729,5 +729,6 @@
   "émetteur inconnu, TLS, débit… (hors filterlog)": "unknown sender, TLS, rate… (excluding filterlog)",
   "état d'un service systemd": "systemd service state",
   "★ Détecté · à enregistrer": "★ Detected · to save",
-  "⚠ Voir l'erreur": "⚠ View the error"
+  "⚠ Voir l'erreur": "⚠ View the error",
+  "l'adresse d'ingestion réglée est %s : ancienne adresse encore dans l'agent.conf ?": "the configured ingestion address is %s: old address still in agent.conf?"
 }
