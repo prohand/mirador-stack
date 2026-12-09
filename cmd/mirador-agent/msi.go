@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"mirador-stack/internal/agent/config"
 )
@@ -80,12 +81,37 @@ func lancerMSI(args []string, sortie, erreurs io.Writer) int {
 	if err == nil {
 		err = installerDepuisMSI(plan)
 	}
+	// Windows Installer ne montre pas la sortie de l'action : le résultat
+	// est aussi écrit dans installation-msi.log (dossier de la configuration).
+	resultat := "mirador-agent installé et démarré"
 	if err != nil {
-		fmt.Fprintf(erreurs, "installation (MSI) : %v\n", err)
+		resultat = "installation (MSI) : " + err.Error()
+	}
+	journalMSI(config.DossierConfig, resultat)
+	if err != nil {
+		fmt.Fprintln(erreurs, resultat)
 		return 1
 	}
-	fmt.Fprintln(sortie, "mirador-agent installé et démarré")
+	fmt.Fprintln(sortie, resultat)
 	return 0
+}
+
+// journalMSI : ajoute une ligne datée à installation-msi.log (64 Kio au
+// plus : recommencé au-delà). Erreurs ignorées (journal d'appoint).
+func journalMSI(dossier, ligne string) {
+	if os.MkdirAll(dossier, 0o750) != nil {
+		return
+	}
+	chemin := filepath.Join(dossier, "installation-msi.log")
+	if info, err := os.Stat(chemin); err == nil && info.Size() > 64<<10 {
+		_ = os.Remove(chemin)
+	}
+	f, err := os.OpenFile(chemin, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640) // #nosec G302 G304 -- chemin fixe ; lisible par le compte du service
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s %s\n", time.Now().Format(time.RFC3339), ligne)
 }
 
 // preparerMSI : réglages complétés, vérifiés, et contenu des fichiers.
@@ -203,7 +229,9 @@ func (plan planMSI) ecrire(dossierConfig, dossierEtat string) error {
 			return err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dossierConfig, "agent.conf"), []byte(plan.conf), 0o640); err != nil {
+	// Droits réels sous Windows : ceux du dossier (SDDL posée par -service
+	// installer) ; 0640 comme sous Linux (le service lit, ne change pas).
+	if err := os.WriteFile(filepath.Join(dossierConfig, "agent.conf"), []byte(plan.conf), 0o640); err != nil { // #nosec G306 -- lu par le compte du service ; sans secret
 		return err
 	}
 	if plan.jeton != "" {

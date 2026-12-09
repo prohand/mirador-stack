@@ -263,7 +263,12 @@ jobs:
           $journal = Join-Path $env:RUNNER_TEMP 'msi.log'
           function Msi([string[]]$arguments) {
             $p = Start-Process msiexec.exe -ArgumentList ($arguments + @('/qn', '/l*v', "`"$journal`"")) -Wait -PassThru
-            if ($p.ExitCode -ne 0) { Get-Content $journal -Tail 80; throw "msiexec : code $($p.ExitCode)" }
+            if ($p.ExitCode -ne 0) {
+              Select-String -Path $journal -Pattern 'Return value 3|returned actual error|Error \d{4}' -Context 12, 2 | Select-Object -First 3 | ForEach-Object { $_.Context.PreContext; $_.Line; $_.Context.PostContext }
+              $j = Join-Path $env:ProgramData 'mirador-agent\installation-msi.log'
+              if (Test-Path $j) { 'installation-msi.log :'; Get-Content $j -Tail 10 }
+              throw "msiexec : code $($p.ExitCode)"
+            }
           }
           function Verifier([string]$quoi) {
             Start-Sleep -Seconds 10
