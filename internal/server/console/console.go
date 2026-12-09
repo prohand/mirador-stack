@@ -85,6 +85,18 @@ type Options struct {
 	// DossierAgent : binaires embarqués (MSI de l'agent Windows, SPEC
 	// § 170) ; vide : celui de l'image.
 	DossierAgent string
+	// TLSInterne : le HTTPS est fait par mirador (MIRADOR_TLS_AUTO ou
+	// MIRADOR_TLS_CERTIFICAT) ; TLS12Fichier : MIRADOR_TLS_12=oui dans
+	// server.conf. Servent à la case « Accepter TLS 1.2 » (SPEC § 171).
+	TLSInterne, TLS12Fichier bool
+}
+
+// TLS12Reglage : la case « Accepter TLS 1.2 » de la page Sécurité, lue
+// par les écoutes HTTPS à chaque connexion (réglage en mémoire, relu à
+// chaque enregistrement et chaque minute).
+func (c *Console) TLS12Reglage() bool {
+	s := c.securite.Load()
+	return s != nil && s.TLS12
 }
 
 // Console : l'interface en marche.

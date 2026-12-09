@@ -40,10 +40,14 @@ type Options struct {
 	TLSAutoEmail    string
 	TLSAutoAnnuaire string
 	TLSAutoCache    string
-	// TLS12 : TLS 1.2 accepté en plus de 1.3 (anciens Windows, SPEC § 168).
-	TLS12   bool
-	Proxys  []netip.Prefix // adresses de nginx (X-Forwarded-For accepté)
-	Journal *slog.Logger
+	// TLS12 : TLS 1.2 accepté en plus de 1.3 (anciens Windows, SPEC § 168),
+	// imposé par server.conf. TLS12Reglage : même chose, réglée dans
+	// l'interface (Sécurité) et lue à chaque connexion, sans redémarrage
+	// (SPEC § 171) ; nil = pas de réglage. L'un OU l'autre suffit.
+	TLS12        bool
+	TLS12Reglage func() bool
+	Proxys       []netip.Prefix // adresses de nginx (X-Forwarded-For accepté)
+	Journal      *slog.Logger
 	// Agents et Interface : gestionnaires des routes (fournis par le serveur).
 	Agents    http.Handler
 	Interface http.Handler
@@ -74,9 +78,7 @@ func Nouveau(opt Options) *Serveurs {
 	if len(opt.TLSAuto) > 0 {
 		cfgTLS = configTLSAuto(opt)
 	}
-	if opt.TLS12 {
-		accepterTLS12(cfgTLS)
-	}
+	choisirTLS12(cfgTLS, func() bool { return opt.TLS12 || (opt.TLS12Reglage != nil && opt.TLS12Reglage()) })
 	base, annuler := context.WithCancel(context.Background())
 	nouveau := func(adr string, h http.Handler) *http.Server {
 		return &http.Server{
@@ -120,11 +122,25 @@ var suitesTLS12 = []uint16{
 	tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
 }
 
-// accepterTLS12 ouvre TLS 1.2 (option MIRADOR_TLS_12), avec les suites
-// ci-dessus seulement.
-func accepterTLS12(c *tls.Config) {
+// errTLS12Ferme : client sans TLS 1.3 alors que TLS 1.2 n'est pas permis.
+var errTLS12Ferme = errors.New("TLS 1.2 refusé : seul TLS 1.3 est accepté (option « Accepter TLS 1.2 » dans Sécurité, ou MIRADOR_TLS_12=oui)") // i18n:non
+
+// choisirTLS12 : TLS 1.2 possible (suites ci-dessus seulement), mais
+// décidé à chaque connexion par permis() (server.conf ou interface, SPEC
+// § 171). Quand il n'est pas permis, un client qui ne propose pas TLS 1.3
+// est refusé : même effet que MinVersion 1.3. Un client qui propose TLS 1.3
+// l'obtient toujours (Go choisit la version la plus haute), et la
+// protection contre le déclassement de TLS 1.3 reste active. Les
+// certificats ne changent pas (aucune autre configuration renvoyée).
+func choisirTLS12(c *tls.Config, permis func() bool) {
 	c.MinVersion = tls.VersionTLS12
 	c.CipherSuites = suitesTLS12
+	c.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if permis() || slices.Contains(hello.SupportedVersions, tls.VersionTLS13) {
+			return nil, nil
+		}
+		return nil, errTLS12Ferme
+	}
 }
 
 // tlsActif : le TLS est fait ici (fichiers ou automatique).
@@ -146,7 +162,6 @@ func configTLSAuto(opt Options) *tls.Config {
 		m.Client = &acme.Client{DirectoryURL: opt.TLSAutoAnnuaire}
 	}
 	cfg := m.TLSConfig()
-	cfg.MinVersion = tls.VersionTLS13
 	// Échec d'obtention (DNS, port 443 fermé, limite de l'autorité…) : sans
 	// ce message, il ne serait visible qu'en debug (erreur de poignée de
 	// main TLS). Au plus une fois par minute ; noms non déclarés ignorés

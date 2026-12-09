@@ -103,8 +103,9 @@ Agents only accept HTTPS with a certificate they trust (system store).
   `MIRADOR_TLS_CERTIFICAT` and `MIRADOR_TLS_CLE`, and mount the files
   read-only in `docker-compose.yml` (readable by user 65532).
 - **Old Windows machines** (Server 2016/2019, Windows 10): the server
-  accepts TLS 1.3 only; add `MIRADOR_TLS_12=oui` to also accept TLS 1.2
-  (strong suites only), see [windows.md](windows.md).
+  accepts TLS 1.3 only; tick Security › Access › Accept TLS 1.2 in the
+  interface (or `MIRADOR_TLS_12=oui` in `server.conf`) to also accept
+  TLS 1.2 (strong suites only), see [windows.md](windows.md).
 - Internal CA: install its certificate on each machine before the agent
   (`/usr/local/share/ca-certificates/` then `update-ca-certificates` on
   Debian / Ubuntu).

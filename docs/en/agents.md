@@ -161,4 +161,4 @@ authorities; only authority certificates are accepted.
 | "nom déjà utilisé par une autre machine" (name already used) | pick another name (`--nom`, `NOM=`) |
 | The machine does not show up in *To approve* | can the machine reach the server over HTTPS? `journalctl -u mirador-agent` (Linux), `C:\ProgramData\mirador-agent\donnees\agent.log` (Windows) |
 | `x509: certificate signed by unknown authority` | internal authority: `--ca` option |
-| PowerShell: download fails (Windows Server 2016/2019, Windows 10) | server in TLS 1.3 only: `MIRADOR_TLS_12=oui` in `server.conf`, or use the MSI |
+| PowerShell: download fails (Windows Server 2016/2019, Windows 10) | server in TLS 1.3 only: tick Security › Access › Accept TLS 1.2 (or `MIRADOR_TLS_12=oui` in `server.conf`), or use the MSI |

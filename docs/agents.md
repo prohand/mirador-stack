@@ -164,4 +164,4 @@ d'autorité sont acceptés.
 | « nom déjà utilisé par une autre machine » | choisir un autre nom (`--nom`, `NOM=`) |
 | La machine n'apparaît pas dans *À approuver* | le serveur est-il joignable en HTTPS depuis la machine ? `journalctl -u mirador-agent` (Linux), `C:\ProgramData\mirador-agent\donnees\agent.log` (Windows) |
 | `x509: certificate signed by unknown authority` | autorité interne : option `--ca` |
-| PowerShell : téléchargement impossible (Windows Server 2016/2019, Windows 10) | serveur en TLS 1.3 seul : `MIRADOR_TLS_12=oui` dans `server.conf`, ou le MSI |
+| PowerShell : téléchargement impossible (Windows Server 2016/2019, Windows 10) | serveur en TLS 1.3 seul : cocher Sécurité › Accès › Accepter TLS 1.2 (ou `MIRADOR_TLS_12=oui` dans `server.conf`), ou le MSI |
