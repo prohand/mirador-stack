@@ -11477,3 +11477,30 @@ même agent. macOS écarté par l'utilisateur.
   jeton déchiffré, équipement détaché), `console/exporteurs_test.go`
   (ajout, chiffrement, audit, modification sans jeton, « sans jeton »,
   adresse publique, nom réservé, retrait).
+
+## 179. Prévision « disque plein » : 3 jours d'historique au minimum (09/12, retour de l'utilisateur) **[Fait, à valider]**
+
+Retour du 09/12 : bandeau « music : disque plein dans 2 j » alors que
+`/opt/music` a 59 Go libres. Cause : grosse copie récente sur un disque
+suivi depuis moins d'un jour. La pente « 7 jours » et celle du dernier
+jour (§ 132) lisaient alors les mêmes points : la copie passait pour une
+tendance.
+
+- **Règle** : pas de prévision tant que le disque n'a pas au moins
+  **3 jours d'historique** (une mesure entre 3 et 4 jours en arrière ;
+  une machine éteinte quelques heures garde sa prévision). Ensuite, règle
+  inchangée (§ 31 et § 132 : pente la plus lente des deux, < 30 jours).
+  Vaut aussi pour les inodes et les volumes RAID (même calcul).
+- **Choix** : requête à part `last_over_time(…[24h] offset 72h)`, croisée
+  en Go, plutôt qu'un `and` dans la requête de pente : le `and` lit les
+  séries deux fois et dépassait la limite de 2 000 séries d'un paquet de
+  1 500 disques (§ 141).
+- **Coût** : une requête instantanée de plus par source et par paquet
+  (base brute, une journée de points par disque), dans le calcul déjà
+  gardé 10 minutes. Parc de 2 100 disques (test) : 0,26 s → 0,36 s par
+  calcul, soit au plus ~0,02 % d'un cœur.
+- **Modèle de menaces** : rien de neuf (lecture interne, même filtre de
+  périmètre que les autres requêtes de la prévision).
+- **Tests** : `TestPrevisionDisqueTropRecent` (même pente : suivi depuis
+  20 h → pas de prévision ; depuis 80 h → prévision), tests existants
+  adaptés (`TestPrevisionDeuxBases` : 4 jours en base brute).
