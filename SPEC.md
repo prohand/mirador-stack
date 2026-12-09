@@ -10914,10 +10914,26 @@ direct, assistant root, veille (OOM, systemd), mises à jour automatiques.
 
 ### Limites connues
 
-- TLS 1.3 seul quand mirador gère lui-même le HTTPS : PowerShell sous
-  Windows Server 2016/2019 et Windows 10 ne peut pas télécharger (l'agent
-  lui-même, en Go, n'est pas concerné). Solutions : proxy inverse avec
-  TLS 1.2, ou `-Binaire` + `-Sha256` (message clair du script).
+- TLS 1.3 seul par défaut quand mirador gère lui-même le HTTPS : PowerShell
+  sous Windows Server 2016/2019 et Windows 10 ne peut pas télécharger
+  (l'agent lui-même, en Go, n'est pas concerné). Solutions : option
+  `MIRADOR_TLS_12=oui` (ci-dessous), proxy inverse avec TLS 1.2, ou
+  `-Binaire` + `-Sha256` (message clair du script).
+
+### Option `MIRADOR_TLS_12` (09/12, demande de l'utilisateur)
+
+- `server.conf` : `MIRADOR_TLS_12=oui` (défaut : non) ; refusée si le TLS
+  n'est pas fait par mirador (derrière un proxy, le proxy choisit).
+- Effet : version minimale TLS 1.2 sur les deux écoutes ; suites TLS 1.2
+  limitées à ECDHE (ECDSA ou RSA) + AES-GCM ou ChaCha20-Poly1305 ;
+  TLS 1.3 négocié dès que le client le connaît (Go le préfère toujours).
+  Celles de Windows Server 2016/2019 et Windows 10 y sont.
+- Coût : nul (aucune mémoire ni calcul en plus ; poignée de main TLS 1.2
+  à peine plus longue).
+- Menaces : pas de suite sans confidentialité persistante, pas de CBC, pas
+  de TLS 1.0/1.1 (testé : `TestOptionTLS12`, vraies poignées de main) ;
+  risque restant : TLS 1.2 bien configuré, accepté par les référentiels
+  actuels (ANSSI, NIST SP 800-52r2).
 - Un seul groupe de processeurs (≤ 64 processeurs logiques).
 - Pas d'essai sur un vrai Windows dans l'environnement de développement :
   tests des calculs sous Linux, et tâche CI `windows` (runner Windows

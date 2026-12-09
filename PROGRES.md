@@ -2460,6 +2460,7 @@ Demande : « Fais l'agent Windows » (lot 4 de § 167).
 | Installation | `mirador-agent-install.ps1` (une commande, affichée dans *Machines › Ajouter*), `-Binaire`, `-Sha256`, `-Desinstaller` | contrôles statiques (Go) ; vraie installation : CI Windows |
 | Serveur | binaires Windows dans l'image et les Releases, routes `install/windows` et `systeme=windows`, modèle « Windows », modèle « Linux » limité à Linux | tests Go |
 | Linux | inchangé (fichiers propres à Linux étiquetés `linux`) | suite complète |
+| Option `MIRADOR_TLS_12=oui` | serveur : TLS 1.2 accepté en plus de 1.3 (ECDHE + AES-GCM / ChaCha20 seulement), pour installer sur Windows Server 2016/2019 et Windows 10 ; désactivée par défaut | vraies poignées de main : 1.2 refusé par défaut, accepté avec l'option, 1.3 préféré, suite faible et TLS 1.1 refusés |
 
 **Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
 - binaire : 8,7 Mo (amd64), 7,9 Mo (arm64) ; image du serveur : +16,5 Mo ;
@@ -2467,6 +2468,9 @@ Demande : « Fais l'agent Windows » (lot 4 de § 167).
   de collecte, au premier plan) : voir ci-dessous (résultat de la CI).
 
 **À valider par l'utilisateur** (sur une machine Windows de test) :
+0. Windows Server 2016/2019 ou Windows 10 : ajouter `MIRADOR_TLS_12=oui`
+   dans le `server.conf` du VPS, puis redémarrer le serveur (seulement si
+   mirador fait lui-même le HTTPS ; derrière nginx, rien à faire ici).
 1. *Machines › Ajouter* : copier la commande Windows, la coller dans
    PowerShell en administrateur ; approuver la machine.
 2. Me coller la sortie de :

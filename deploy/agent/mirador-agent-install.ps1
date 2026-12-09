@@ -166,7 +166,8 @@ try {
             Write-Host "Téléchargement impossible : $($_.Exception.Message)"
             Write-Host 'Causes possibles : jeton expiré ou déjà utilisé, adresse non autorisée,'
             Write-Host 'ou serveur en TLS 1.3 seul (non pris en charge par ce Windows) :'
-            Write-Host 'télécharger alors le binaire de la version et relancer avec -Binaire et -Sha256.'
+            Write-Host 'activer MIRADOR_TLS_12=oui dans server.conf (TLS 1.2 accepté aussi),'
+            Write-Host 'ou télécharger le binaire de la version et relancer avec -Binaire et -Sha256.'
             exit 1
         }
         $attendu = [string]$r.Headers['X-Mirador-SHA256']

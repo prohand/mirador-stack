@@ -104,6 +104,9 @@ Les agents n'acceptent que du HTTPS avec un certificat de confiance
 - **Fichiers de certificat** : retirer `MIRADOR_TLS_AUTO`, régler
   `MIRADOR_TLS_CERTIFICAT` et `MIRADOR_TLS_CLE`, et monter les fichiers en
   lecture seule dans `docker-compose.yml` (lisibles par l'utilisateur 65532).
+- **Anciens Windows** (Server 2016/2019, Windows 10) : le serveur n'accepte
+  que TLS 1.3 ; ajouter `MIRADOR_TLS_12=oui` pour accepter aussi TLS 1.2
+  (suites sûres seulement), voir [windows.md](windows.md).
 - Autorité interne : installer son certificat sur chaque machine avant
   l'agent (`/usr/local/share/ca-certificates/` puis
   `update-ca-certificates` sur Debian / Ubuntu).
