@@ -64,7 +64,7 @@ egal() { # NOM ATTENDU OBTENU
 egal "mémoire totale" "$(sysctl -n hw.physmem)" "$(valeur 'node_memory_MemTotal_bytes')"
 n=$(grep -c '^node_cpu_seconds_total{' "$R/collecte.txt")
 egal "séries CPU (5 par cœur)" "$(( $(sysctl -n hw.ncpu) * 5 ))" "$n"
-egal "démarrage" "$(sysctl -n kern.boottime | sed -E 's/.*sec = ([0-9]+).*/\1/')" "$(grep '^node_boot_time_seconds' "$R/collecte.txt" | awk '{printf "%d", $NF}')"
+egal "démarrage" "$(sysctl -n kern.boottime | sed -E 's/^[{] sec = ([0-9]+),.*/\1/')" "$(grep '^node_boot_time_seconds' "$R/collecte.txt" | awk '{printf "%d", $NF}')"
 grep -q '^node_uname_info{.*sysname="FreeBSD"' "$R/collecte.txt" || echec "node_uname_info sans sysname=FreeBSD"
 grep -q '^node_load1' "$R/collecte.txt" || echec "node_load1 absent"
 # Système de fichiers racine : taille exacte (df -k : blocs de 1 Kio).
@@ -106,8 +106,15 @@ chmod 0600 /root/token-mesure /root/direct.conf
 /usr/local/sbin/mirador-agent -config /root/direct.conf > "$R/mesure-agent.log" 2>&1 &
 PID=$!
 sleep 150
-ps -o rss=,time=,%cpu= -p "$PID" | tee "$R/mesure.txt" || echec "agent de mesure arrêté"
+ps -o rss= -o time= -o %cpu= -p "$PID" | tee "$R/mesure.txt" || echec "agent de mesure arrêté"
 kill "$PID" 2>/dev/null
+# Arrêt propre : derniers lots tentés vers l'adresse fermée ; 30 s au plus.
+n=0
+while kill -0 "$PID" 2>/dev/null && [ $n -lt 30 ]; do sleep 1; n=$((n + 1)); done
+if kill -0 "$PID" 2>/dev/null; then
+  echec "agent de mesure non arrêté 30 s après SIGTERM"
+  kill -9 "$PID" 2>/dev/null
+fi
 tail -5 "$R/mesure-agent.log"
 
 # ---------------------------------------------------------------- désinstallation
