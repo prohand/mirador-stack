@@ -2519,8 +2519,11 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :
-page statique en anglais (`index.html`) et en français (`fr/`), sans script ni
-ressource externe, thème clair et sombre. Captures prises sur une démo locale
+site statique en anglais (`index.html`, `docs/`) et en français (`fr/`,
+`fr/docs/`), sans script ni ressource externe. Accueil sombre généré par
+`outils/construire-accueil.py`, documentation générée depuis `docs/` par
+`outils/construire-docs.py` (claire ou sombre selon l'appareil). Aucun
+débordement à 390 px (24 pages vérifiées). Captures prises sur une démo locale
 (serveur + 4 agents Debian, Rocky, Leap en conteneurs, installés avec un jeton
 de déploiement et une autorité interne `--ca`), jeton masqué. Rien n'est
 publié tant que la branche n'est pas fusionnée dans `main` et Pages activé.
