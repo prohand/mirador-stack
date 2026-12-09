@@ -58,6 +58,10 @@ type Agent struct {
 	// FichierJeton : jeton d'enrôlement à usage unique, lu seulement si le
 	// fichier du token n'existe pas encore.
 	FichierJeton string `json:"-"`
+	// FichierCA : autorité de certification interne (PEM) en plus de celles
+	// du système, pour un serveur au certificat d'une PKI d'entreprise
+	// (MIRADOR_CA, SPEC § 169). Vide : autorités du système seulement.
+	FichierCA string `json:"-"`
 	// MajAuto : mises à jour signées automatiques. Seulement dans le fichier
 	// local (jamais réglable à distance) ; exige Serveur.
 	MajAuto bool `json:"-"`
@@ -338,6 +342,9 @@ func (a *Agent) Valider() error {
 	}
 	if !filepath.IsAbs(a.FichierCles) {
 		ajoute("MIRADOR_FICHIER_CLES doit être un chemin absolu")
+	}
+	if a.FichierCA != "" && !filepath.IsAbs(a.FichierCA) {
+		ajoute("MIRADOR_CA doit être un chemin absolu")
 	}
 	if a.Intervalle < intervalleMin || a.Intervalle > intervalleMax {
 		ajoute("MIRADOR_INTERVALLE %s hors bornes (%s à %s)", a.Intervalle, intervalleMin, intervalleMax)
@@ -744,6 +751,8 @@ func (a *Agent) affecter(cle, valeur string) error {
 		a.Serveur = strings.TrimRight(valeur, "/")
 	case "MIRADOR_FICHIER_JETON":
 		a.FichierJeton = valeur
+	case "MIRADOR_CA":
+		a.FichierCA = valeur
 	case "MIRADOR_MAJ_AUTO":
 		a.MajAuto, err = ouiNon(valeur)
 	case "MIRADOR_MAJ_RACINE":

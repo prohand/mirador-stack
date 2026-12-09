@@ -246,3 +246,16 @@ func TestBruitDefautCopie(t *testing.T) {
 		t.Error("logs/bruit_test.go : copie de BruitDefaut à mettre à jour")
 	}
 }
+
+// TestOptionCA : MIRADOR_CA, chemin absolu (SPEC § 169).
+func TestOptionCA(t *testing.T) {
+	base := "MIRADOR_NOM=web-01\nMIRADOR_SERVEUR=https://mirador.example.org\n"
+	ca := filepath.Join(DossierConfig, "ca.pem") // absolu sous Linux comme sous Windows
+	a, err := Lire(strings.NewReader(base + "MIRADOR_CA=" + ca + "\n"))
+	if err != nil || a.FichierCA != ca {
+		t.Fatalf("%v %q", err, a.FichierCA)
+	}
+	if _, err := Lire(strings.NewReader(base + "MIRADOR_CA=ca.pem\n")); err == nil {
+		t.Error("chemin relatif accepté")
+	}
+}

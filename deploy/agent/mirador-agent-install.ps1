@@ -34,6 +34,11 @@
 #                       SHA256SUMS de la version) : refus si elle diffère
 #   -SansLogs           ne pas envoyer les journaux d'événements
 #   -SansMetriques      ne pas envoyer les métriques de la machine
+#   -Ca FICHIER         autorité de certification interne (PEM) du serveur, pour
+#                       l'agent (copiée dans %ProgramData%\mirador-agent\ca.pem,
+#                       MIRADOR_CA). Le téléchargement de ce script passe par
+#                       Windows : l'autorité doit aussi être dans le magasin de
+#                       Windows (GPO), sinon utiliser -Binaire.
 #   -Desinstaller       arrêter et retirer le service et le binaire
 #   -Purger             avec -Desinstaller : effacer aussi configuration et état
 #
@@ -53,6 +58,7 @@ param(
     [string]$Sha256,
     [switch]$SansLogs,
     [switch]$SansMetriques,
+    [string]$Ca,
     [switch]$Desinstaller,
     [switch]$Purger
 )
@@ -122,6 +128,14 @@ if (-not $Nom) { $Nom = $env:COMPUTERNAME.ToLowerInvariant() }
 if ($Nom -notmatch $FormatNom) { Arreter "nom de machine invalide : $Nom (-Nom pour le choisir)" }
 if (-not $Site) { $Site = Valeur-Config 'MIRADOR_SITE' }
 if (-not $Environnement) { $Environnement = Valeur-Config 'MIRADOR_ENV' }
+$CaEnPlace = Join-Path $DossierConfig 'ca.pem'
+if (-not $Ca -and (Valeur-Config 'MIRADOR_CA')) { $Ca = $CaEnPlace } # gardée d'une installation à l'autre
+if ($Ca) {
+    if (-not (Test-Path -LiteralPath $Ca -PathType Leaf) -or -not (Select-String -LiteralPath $Ca -SimpleMatch '-----BEGIN CERTIFICATE-----' -Quiet)) {
+        Arreter "-Ca : $Ca n'est pas un fichier PEM lisible"
+    }
+    $Ca = (Resolve-Path -LiteralPath $Ca).Path
+}
 foreach ($e in @($Site, $Environnement)) {
     if ($e -and $e -notmatch $FormatNom) { Arreter "étiquette invalide : $e" }
 }
@@ -213,6 +227,10 @@ try {
     if ($Site) { $lignes += "MIRADOR_SITE=$Site" }
     if ($Environnement) { $lignes += "MIRADOR_ENV=$Environnement" }
     $lignes += "MIRADOR_SERVEUR=$Serveur"
+    if ($Ca) {
+        if ($Ca -ne $CaEnPlace) { Copy-Item -LiteralPath $Ca -Destination $CaEnPlace -Force }
+        $lignes += "MIRADOR_CA=$CaEnPlace"
+    }
     $lignes += 'MIRADOR_METRIQUES=' + $(if ($SansMetriques) { 'non' } else { 'oui' })
     $lignes += 'MIRADOR_JOURNAL=' + $(if ($SansLogs) { 'non' } else { 'oui' })
     Ecrire-SansBOM $Config (($lignes -join "`n") + "`n")

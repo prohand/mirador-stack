@@ -29,6 +29,8 @@
 #   --binaire FICHIER    binaire à installer (sinon téléchargé depuis le serveur,
 #                        empreinte vérifiée)
 #   --auto-update        mises à jour signées automatiques
+#   --ca FICHIER         autorité de certification interne (PEM) du serveur, en plus
+#                        de celles du système ; copiée dans /etc/mirador-collector/ca.pem
 #   --cle-publique CLE   clé PUBLIQUE de signature (base64) ; sinon demandée au
 #                        serveur à la première installation, puis jamais changée
 #   --sans-verification-signature
@@ -59,7 +61,7 @@ UNITES=/etc/systemd/system
 UTILISATEUR_PROC=mirador-processus
 BIN_PROC=/usr/local/libexec/mirador-collector-processus
 
-BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=non; MODE=installer
+BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=non; MODE=installer; CA=""
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non
 
 die()  { echo "ERREUR : $*" >&2; exit 1; }
@@ -72,6 +74,7 @@ while [ $# -gt 0 ]; do
     --jeton)           JETON="${2:-}"; shift 2 ;;
     --binaire)         BINAIRE="${2:-}"; shift 2 ;;
     --auto-update)     MAJ_AUTO=oui; shift ;;
+    --ca)              CA="${2:-}"; shift 2 ;;
     --cle-publique)    CLE_PUBLIQUE="${2:-}"; shift 2 ;;
     --afficher-config) MODE=afficher; shift ;;
     --desinstaller)    MODE=desinstaller; shift ;;
@@ -111,6 +114,13 @@ if [ -z "$NOM" ] && [ -r "$ETC/collector.conf" ]; then
   NOM=$(sed -n 's/^MIRADOR_NOM=//p' "$ETC/collector.conf" | head -1)
 fi
 [ -n "$NOM" ] || NOM=$(hostname -s 2>/dev/null || true)
+# Autorité interne (--ca, SPEC § 169) : gardée d'un passage à l'autre.
+if [ -z "$CA" ] && [ -r "$ETC/collector.conf" ]; then
+  CA=$(sed -n 's/^MIRADOR_CA=//p' "$ETC/collector.conf" | head -1)
+fi
+if [ -n "$CA" ]; then
+  [ -r "$CA" ] && grep -q -- "-----BEGIN CERTIFICATE-----" "$CA" || die "--ca : « $CA » n'est pas un fichier PEM lisible"
+fi
 echo "$NOM" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "--nom : lettres, chiffres, . _ - (63 caractères)"
 if [ -n "$JETON" ]; then
   echo "$JETON" | grep -Eq '^mirador_enrol_[A-Za-z0-9_-]{20,200}$' || die "jeton d'enrôlement illisible"
@@ -125,6 +135,7 @@ config_collecteur() {
 
 MIRADOR_NOM=$NOM
 MIRADOR_SERVEUR=$SERVEUR
+$([ -n "$CA" ] && echo "MIRADOR_CA=$ETC/ca.pem" || true)
 MIRADOR_FICHIER_TOKEN=$VARLIB/token
 MIRADOR_FICHIER_JETON=$VARLIB/jeton
 MIRADOR_FICHIER_CLES=$ETC/cles-publiques.txt
@@ -358,10 +369,10 @@ trap nettoyer EXIT
 telecharger() { # URL FICHIER ENTETES
   if command -v curl >/dev/null 2>&1; then
     printf 'header = "Authorization: Bearer %s"\n' "$AUTH" > "$TELE/curl.conf"
-    curl -fsS --proto =https --tlsv1.2 --retry 3 -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
+    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
   elif command -v wget >/dev/null 2>&1; then
     printf 'header = Authorization: Bearer %s\n' "$AUTH" > "$TELE/wgetrc"
-    WGETRC="$TELE/wgetrc" wget -q --https-only -S -O "$2" "$1" 2>"$3"
+    WGETRC="$TELE/wgetrc" wget -q --https-only ${CA:+--ca-certificate="$CA"} -S -O "$2" "$1" 2>"$3"
   else
     die "curl ou wget est nécessaire (ou utiliser --binaire)"
   fi
@@ -531,6 +542,10 @@ if ! id "$UTILISATEUR" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir "$VARLIB" --shell /usr/sbin/nologin "$UTILISATEUR"
 fi
 install -d -o root -g "$UTILISATEUR" -m 0750 "$ETC"
+if [ -n "$CA" ] && [ "$CA" != "$ETC/ca.pem" ]; then
+  install -o root -g root -m 0644 "$CA" "$ETC/ca.pem" # public : le collecteur le lit
+  CA=$ETC/ca.pem
+fi
 if ! id "$UTILISATEUR_PROC" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$UTILISATEUR_PROC"
 fi
@@ -636,9 +651,9 @@ if [ -n "$CLE_PUBLIQUE" ]; then
   CLES=$(echo "$CLE_PUBLIQUE" | tr ', ' '\n\n' | sed '/^$/d'); ORIGINE="option --cle-publique"
 elif [ ! -s "$FICHIER_CLES" ]; then
   if command -v curl >/dev/null 2>&1; then
-    CLES=$(curl -fsS --proto =https --tlsv1.2 --retry 3 "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
+    CLES=$(curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
   else
-    CLES=$(wget -q --https-only -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
+    CLES=$(wget -q --https-only ${CA:+--ca-certificate="$CA"} -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024 | tr -d '\r' | sed '/^$/d' || true)
   fi
   ORIGINE="serveur $SERVEUR"
 fi

@@ -5,11 +5,72 @@ package envoi
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"os"
+	"sync/atomic"
 	"time"
 )
+
+// autorites : autorités de confiance des échanges avec mirador-server ; nil :
+// celles du système (défaut). Réglée une fois au démarrage (MIRADOR_CA).
+var autorites atomic.Pointer[x509.CertPool]
+
+// tailleMaxCA : un fichier d'autorités plus gros est refusé (protection mémoire).
+const tailleMaxCA = 1 << 20
+
+// ChargerAutorites ajoute aux autorités du système celles du fichier PEM
+// (MIRADOR_CA, SPEC § 169 : PKI d'entreprise). Le fichier doit contenir au
+// moins un certificat d'autorité (CA) ; il ne remplace pas celles du système
+// (un certificat public reste accepté).
+func ChargerAutorites(chemin string) (int, error) {
+	f, err := os.Open(chemin) // #nosec G304 -- chemin donné par l'admin (agent.conf)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	brut, err := io.ReadAll(io.LimitReader(f, tailleMaxCA+1))
+	if err != nil {
+		return 0, err
+	}
+	if len(brut) > tailleMaxCA {
+		return 0, errors.New("fichier trop gros (1 Mio au plus)")
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool() // système sans magasin lisible : le fichier seul
+	}
+	n := 0
+	for reste := brut; ; {
+		var bloc *pem.Block
+		bloc, reste = pem.Decode(reste)
+		if bloc == nil {
+			break
+		}
+		if bloc.Type != "CERTIFICATE" {
+			continue
+		}
+		c, err := x509.ParseCertificate(bloc.Bytes)
+		if err != nil {
+			return 0, fmt.Errorf("certificat illisible : %w", err)
+		}
+		if !c.IsCA {
+			return 0, fmt.Errorf("« %s » n'est pas une autorité de certification (CA)", c.Subject.CommonName)
+		}
+		pool.AddCert(c)
+		n++
+	}
+	if n == 0 {
+		return 0, errors.New("aucun certificat PEM dans le fichier")
+	}
+	autorites.Store(pool)
+	return n, nil
+}
 
 // Connexion bloquée (retour du 25/11, ansible) : après une coupure du
 // serveur, l'agent gardait une connexion HTTP/2 vers le VPS qui ne
@@ -37,7 +98,7 @@ const (
 // vérification des connexions HTTP/2).
 func TransportServeur() *http.Transport {
 	return &http.Transport{
-		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12},
+		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: autorites.Load()},
 		MaxIdleConns:        2,
 		IdleConnTimeout:     90 * time.Second,
 		TLSHandshakeTimeout: 10 * time.Second,
