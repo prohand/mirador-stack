@@ -1,0 +1,43 @@
+{{define "contenu"}}{{$r := .D.R}}
+<h1>{{t "Connexion unique"}}</h1>
+{{template "onglets-reglages" (onglet $ "sso")}}
+<section class="carte">
+<div class="entete-carte"><h2>{{t "Fournisseur d'identité (OpenID Connect)"}}</h2>
+<small class="doux">{{if $r.Actif}}<span class="pastille ok">{{t "Activée"}}</span>{{else}}<span class="pastille">{{t "Désactivée"}}</span>{{end}} · {{.D.Comptes}} {{accord .D.Comptes "compte(s) lié(s)"}}</small></div>
+<p class="aide"><small class="aide">{{t "Keycloak, Authentik, Entra ID, Google, Okta… Le fournisseur remplace le mot de passe. La 2FA de mirador reste demandée aux administrateurs (actions sensibles)."}}</small></p>
+<p>{{t "Adresse de retour à déclarer chez le fournisseur :"}} <code>{{.D.Retour}}</code></p>
+<form method="post" action="/settings/sso" class="pile">
+  {{template "csrf" .CSRF}}
+  <label class="case"><input type="checkbox" name="actif" value="1"{{if $r.Actif}} checked{{end}}> {{t "Activer la connexion unique (bouton sur la page de connexion)"}}</label>
+  <label>{{t "Adresse du fournisseur (émetteur)"}} <input name="emetteur" value="{{$r.Emetteur}}" maxlength="300" placeholder="{{t "https://idp.exemple.fr/realms/maison"}}" spellcheck="false"></label>
+  <small class="aide">{{t "mirador lit /.well-known/openid-configuration à cette adresse."}}</small>
+  <div class="ligne">
+    <label>{{t "Identifiant du client"}} <input name="client_id" value="{{$r.ClientID}}" maxlength="256" spellcheck="false"></label>
+    <label>{{t "Secret du client"}} <input type="password" name="secret" maxlength="512" autocomplete="off" placeholder="{{if .D.SecretPose}}{{t "enregistré : laisser vide pour le garder"}}{{end}}"></label>
+  </div>
+  <div class="ligne">
+    <label>{{t "Adresse de l'interface"}} <input name="interface" value="{{$r.Interface}}" maxlength="300" placeholder="{{t "https://mirador.exemple.fr"}}" spellcheck="false"></label>
+    <label>{{t "Texte du bouton"}} <input name="bouton" value="{{$r.Bouton}}" maxlength="60" placeholder="{{t "Connexion unique"}}"></label>
+  </div>
+  <h3>{{t "Comptes"}}</h3>
+  <div class="ligne">
+    <label>{{t "Revendication du nom"}} <input name="revendication" value="{{$r.Revendication}}" maxlength="64" placeholder="{{t "preferred_username"}}" spellcheck="false"></label>
+    <label>{{t "Domaine e-mail accepté"}} <input name="domaine" value="{{$r.Domaine}}" maxlength="253" placeholder="{{t "exemple.fr"}}" spellcheck="false"></label>
+  </div>
+  <small class="aide">{{t "Nom du compte mirador = cette revendication. Si c'est une adresse e-mail, seul le domaine indiqué est accepté et le nom est la partie avant « @ »."}}</small>
+  <label class="case"><input type="checkbox" name="creer" value="1"{{if $r.Creer}} checked{{end}}> {{t "Créer le compte à la première connexion (sinon il doit déjà exister)"}}</label>
+  <label class="case"><input type="checkbox" name="lier_existants" value="1"{{if $r.LierExistants}} checked{{end}}> {{t "Lier un compte « lecture » existant du même nom à la première connexion"}}</label>
+  <small class="aide">{{t "Jamais un compte admin : il se lie depuis « Mon compte » après une connexion par mot de passe. Sans cette case, chacun lie son compte depuis « Mon compte »."}}</small>
+  <label class="case"><input type="checkbox" name="deux_facteurs_tous" value="1"{{if $r.DeuxFacteursTous}} checked{{end}}> {{t "Demander aussi la 2FA de mirador aux comptes « lecture »"}}</label>
+  <h3>{{t "Groupes (facultatif)"}}</h3>
+  <div class="ligne">
+    <label>{{t "Revendication des groupes"}} <input name="groupes" value="{{$r.Groupes}}" maxlength="64" placeholder="{{t "groups"}}" spellcheck="false"></label>
+    <label>{{t "Groupe requis"}} <input name="groupe_requis" value="{{$r.GroupeRequis}}" maxlength="128" spellcheck="false"></label>
+    <label>{{t "Groupe des administrateurs"}} <input name="groupe_admin" value="{{$r.GroupeAdmin}}" maxlength="128" spellcheck="false"></label>
+  </div>
+  <small class="aide">{{t "Groupe requis : seuls ses membres se connectent. Groupe des administrateurs : un compte créé à la connexion devient admin (rôle choisi à la création seulement)."}}</small>
+  {{template "code2fa-toujours"}}
+  <button>{{t "Enregistrer"}}</button>
+</form>
+</section>
+{{end}}

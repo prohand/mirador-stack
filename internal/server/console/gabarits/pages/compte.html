@@ -85,7 +85,14 @@
 <p class="aide"><small class="aide">{{t "Un moyen de plus : le code 2FA reste demandé pour les actions sensibles."}}</small></p>
 {{end}}
 </section>
-<section class="carte" id="push" data-push-zone>
+{{if .D.OIDC}}<section class="carte" id="oidc">
+<h2>{{t "Connexion unique"}}</h2>
+{{if .D.U.SujetOIDC}}<p><span class="pastille ok">{{t "Compte lié"}}</span> {{t "Vous pouvez vous connecter avec le bouton de la page de connexion :"}} <strong>{{.D.OIDC}}</strong>.</p>
+<p class="aide"><small class="aide">{{t "Pour changer d'identité, un administrateur retire le lien (Utilisateurs)."}}</small></p>
+{{else}}<p>{{t "Lier ce compte à votre identité chez le fournisseur, pour vous connecter ensuite sans mot de passe."}}</p>
+<p><a class="bouton secondaire" href="/account/oidc?jeton={{.CSRF}}">{{t "Lier mon compte"}} · {{.D.OIDC}}</a></p>{{end}}
+</section>{{end}}
+{{if not .Limite}}<section class="carte" id="push" data-push-zone>
 <h2>{{t "Notifications sur cet appareil"}}</h2>
 <p>{{t "Recevoir les alertes sur ce téléphone ou ce navigateur, avec le nombre d'alertes en pastille sur l'icône de l'application."}}</p>
 <p class="aide"><small class="aide">{{t "Sur iPhone ou iPad : installer d'abord mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvrir cette page depuis l'application."}} {{template "plus" "aide.md#application"}}</small></p>
@@ -102,5 +109,5 @@
   <button hidden data-code data-push-envoyer>{{t "Enregistrer"}}</button>
 </form>{{end}}
 <p class="erreur-texte" data-push-erreur hidden></p>
-</section>
+</section>{{end}}
 {{end}}

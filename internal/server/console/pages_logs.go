@@ -18,10 +18,10 @@ import (
 // 10 000 lignes, 10 s) et ici : 2 recherches en même temps au plus.
 
 func (c *Console) routesLogs() {
-	c.mux.HandleFunc("GET /logs", c.lecture(c.pageLogs))
-	c.mux.HandleFunc("GET /logs/live", c.lecture(c.logsDirect))
-	c.mux.HandleFunc("GET /logs/stream", c.lecture(c.logsFlux)) // logs en direct poussés (SPEC § 99)
-	c.mux.HandleFunc("GET /logs/export", c.lecture(c.logsExport))
+	c.mux.HandleFunc("GET /logs", c.limite(c.pageLogs))
+	c.mux.HandleFunc("GET /logs/live", c.limite(c.logsDirect))
+	c.mux.HandleFunc("GET /logs/stream", c.limite(c.logsFlux)) // logs en direct poussés (SPEC § 99)
+	c.mux.HandleFunc("GET /logs/export", c.limite(c.logsExport))
 	c.mux.HandleFunc("POST /logs/searches", c.lecture(c.postRechercheLogs))
 }
 
@@ -49,7 +49,14 @@ var niveauxSyslog = []string{"emerg", "alert", "crit", "err", "warning", "notice
 func (c *Console) choixLogs(ctx context.Context, machines []string) map[string][]string {
 	l := c.lireListes(ctx)
 	out := map[string][]string{"host": machines, "site": l.Sites, "env": l.Types, "groupe": l.Groupes}
-	if c.opt.Logs != nil {
+	// Compte limité (SPEC § 176) : ni les autres sites ou groupes, ni les
+	// valeurs vues sur tout le parc (unités, conteneurs…).
+	limite := perimetreDe(ctx) != nil
+	if limite {
+		out = map[string][]string{"host": machines}
+		out[perimetreDe(ctx).p.Sorte] = perimetreDe(ctx).p.Valeurs
+	}
+	if c.opt.Logs != nil && !limite {
 		for _, ch := range journaux.ChampsListes {
 			out[ch] = c.opt.Logs.ValeursVues(ch)
 		}
@@ -92,6 +99,14 @@ func (c *Console) chercherLogs(ctx context.Context, r journaux.Requete) (journau
 		return journaux.Resultat{}, ctx.Err()
 	}
 	defer func() { <-c.recherches }()
+	// Compte limité (SPEC § 176) : seulement les lignes des machines de son
+	// périmètre (et de leurs anciens noms), quelle que soit la recherche.
+	if p := perimetreDe(ctx); p != nil {
+		var ok bool
+		if r, ok = c.requetePerimetre(r, p); !ok {
+			return journaux.Resultat{}, nil
+		}
+	}
 	// Machines renommées : l'historique de l'ancien nom est rattaché au
 	// nouveau (filtre élargi, nom affiché remplacé ; SPEC § 18.23).
 	anciens := c.anciensNoms()
@@ -125,3 +140,33 @@ func (c *Console) chercherLogs(ctx context.Context, r journaux.Requete) (journau
 // virtuelles, sans diffusion ni multidiffusion, sans 0.0.0.0 ni fe80:.
 // Carte par pays : base GéoIP (Réglages › Interface), toujours affichée
 // quand le réglage est coché, avec la raison si elle est vide.
+
+// requetePerimetre : la recherche réduite aux machines du périmètre ; faux
+// si elle ne peut rien trouver (machine demandée hors périmètre, périmètre
+// vide). Les tables de la requête sont copiées (celles de l'appelant ne
+// changent pas).
+func (c *Console) requetePerimetre(r journaux.Requete, p *perimetreReq) (journaux.Requete, bool) {
+	if h := r.Champs["host"]; h != "" {
+		return r, p.voit(h)
+	}
+	if len(p.noms) == 0 {
+		return r, false
+	}
+	r.Champs = maps.Clone(r.Champs)
+	if r.Champs == nil {
+		r.Champs = map[string]string{}
+	}
+	r.Variantes = maps.Clone(r.Variantes)
+	if r.Variantes == nil {
+		r.Variantes = map[string][]string{}
+	}
+	r.Champs["host"] = p.noms[0]
+	autres := append([]string(nil), p.noms[1:]...)
+	for vieux, actuel := range c.anciensNoms() {
+		if p.voit(actuel) {
+			autres = append(autres, vieux)
+		}
+	}
+	r.Variantes["host"] = autres
+	return r, true
+}

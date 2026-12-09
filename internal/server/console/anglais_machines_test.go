@@ -45,7 +45,7 @@ func TestAnglaisMachines(t *testing.T) {
 		[]string{`<html lang="en"`, "<h1>Machines</h1>", "+ Add a machine", "Online", "Needs attention", "By site", "Tiles", "Search"},
 		[]string{"Ajouter une machine", "En ligne", "À regarder", "Par site", "Tuiles", ">Chercher<"})
 	verifier("/machines/add",
-		[]string{"<h1>Add a machine</h1>", "Linux or Windows machine", "LAN collector", "Agentless device", "Create the install command"},
+		[]string{"<h1>Add a machine</h1>", "Linux, Windows or FreeBSD machine", "LAN collector", "Agentless device", "Create the install command"},
 		[]string{"<h1>Ajouter une machine</h1>", "Machine Linux", "Collecteur du LAN", "Créer la commande"})
 	verifier("/containers",
 		[]string{"<h1>Containers</h1>", "1 container to check", "unhealthy, health check failing", "Running", "Unhealthy", "<th>Health</th>"},

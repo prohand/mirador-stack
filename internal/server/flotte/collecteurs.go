@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/secrets"
 )
@@ -215,12 +216,13 @@ func configCollecteur(ctx context.Context, db *sql.DB, collecteur int64, saisie 
 			}
 		}
 	}
-	// Cibles SNMP et sondes d'équipements détachés : retirées.
+	// Cibles SNMP, sondes et exporteurs (SPEC § 178) d'équipements
+	// détachés : retirés.
 	rattache := map[string]bool{}
 	for _, n := range noms {
 		rattache[n] = true
 	}
-	for _, cle := range []string{"snmp", "sondes"} {
+	for _, cle := range []string{"snmp", "sondes", config.CapaciteExporteurs} {
 		if brut, ok := m[cle]; ok {
 			var liste []map[string]any
 			if json.Unmarshal(brut, &liste) == nil {
@@ -397,6 +399,21 @@ func dechiffrerSecretsCollecteur(doc []byte, cle []byte) ([]byte, error) {
 			return nil, err
 		}
 		if c["leazone"], err = json.Marshal(l); err != nil {
+			return nil, err
+		}
+	}
+	// Jetons des exporteurs Prometheus (SPEC § 178), chiffrés de même.
+	if brutP, ok := c[config.CapaciteExporteurs]; ok {
+		var es []map[string]any
+		if err := json.Unmarshal(brutP, &es); err != nil {
+			return nil, err
+		}
+		for _, e := range es {
+			if err := dechiffrer(e, []string{"jeton"}); err != nil {
+				return nil, err
+			}
+		}
+		if c[config.CapaciteExporteurs], err = json.Marshal(es); err != nil {
 			return nil, err
 		}
 	}

@@ -12,6 +12,8 @@
     SITE, ENV      site et type proposés
     CA             fichier PEM d'une autorité interne (chemin, ou nom d'un
                    fichier à côté du MSI)
+    PROXY          proxy HTTP(S) sortant (http://hôte:port, ou « direct ») ;
+                   cachée dans le journal (mot de passe possible)
     SANSLOGS=1, SANSMETRIQUES=1
   Sans propriété (GPO) : réglages lus dans mirador-deploiement.conf, à côté du MSI.
   Mise à jour : nouvelle version du MSI, sans propriété (configuration gardée).
@@ -25,8 +27,9 @@
     <MajorUpgrade
                   DowngradeErrorMessage="A newer mirador-agent is already installed / Une version plus récente est déjà installée."/>
 
-    <!-- Le jeton n'est jamais écrit dans le journal de msiexec. -->
-    <Property Id="MsiHiddenProperties" Value="JETON"/>
+    <!-- Ni le jeton ni le proxy (mot de passe possible) ne sont écrits dans
+         le journal de msiexec. -->
+    <Property Id="MsiHiddenProperties" Value="JETON;PROXY"/>
     <Property Id="ARPNOMODIFY" Value="1"/>
     <!-- Pas de bouton « Réparer » (revue du 09/12) ; la réparation reste
          possible par msiexec, mais ne touche plus à la configuration
@@ -50,7 +53,7 @@
     <!-- Installation : l'agent lui-même (en SYSTEM) écrit sa configuration,
          crée le service et le démarre. Échec : installation annulée. -->
     <CustomAction Id="Configurer" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="check"
-                  ExeCommand="-msi -serveur &quot;[SERVEUR]&quot; -jeton &quot;[JETON]&quot; -nom &quot;[NOM]&quot; -site &quot;[SITE]&quot; -env &quot;[ENV]&quot; -ca &quot;[CA]&quot; -sans-logs &quot;[SANSLOGS]&quot; -sans-metriques &quot;[SANSMETRIQUES]&quot; -source &quot;[OriginalDatabase]&quot;"/>
+                  ExeCommand="-msi -serveur &quot;[SERVEUR]&quot; -jeton &quot;[JETON]&quot; -nom &quot;[NOM]&quot; -site &quot;[SITE]&quot; -env &quot;[ENV]&quot; -ca &quot;[CA]&quot; -proxy &quot;[PROXY]&quot; -sans-logs &quot;[SANSLOGS]&quot; -sans-metriques &quot;[SANSMETRIQUES]&quot; -source &quot;[OriginalDatabase]&quot;"/>
     <!-- Désinstallation : arrêt et retrait du service (la configuration et
          l'état restent dans %ProgramData%\mirador-agent). -->
     <CustomAction Id="Retirer" FileKey="AgentExe" Execute="deferred" Impersonate="no" Return="ignore"

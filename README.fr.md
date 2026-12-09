@@ -44,6 +44,7 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ int
 - Modules facultatifs (masquez ce qui ne vous sert pas) : Docker, bande
   passante, SNMP, UniFi, gestion des adresses IP (baux DHCP de dnsmasq,
   Pi-hole, ISC dhcpd, Kea), collecteur du réseau local.
+- Exporteurs Prometheus (node_exporter, NUT…) lus par le collecteur du réseau local.
 - Import des règles Prometheus / vmalert existantes.
 - Interface en français et en anglais.
 
@@ -118,6 +119,7 @@ service en une commande PowerShell ou par paquet MSI (GPO, Intune), voir
 | Version officielle ou la vôtre | [docs/distribution.md](docs/distribution.md) |
 | Installer les agents (Linux, Windows, MSI, en masse) | [docs/agents.md](docs/agents.md) |
 | Agent Windows | [docs/windows.md](docs/windows.md) |
+| Agent FreeBSD | [docs/freebsd.md](docs/freebsd.md) |
 | Interface web | [docs/interface-web.md](docs/interface-web.md) |
 | Administration | [docs/administration-serveur.md](docs/administration-serveur.md) |
 | Sauvegarde et restauration | [docs/sauvegarde-restauration.md](docs/sauvegarde-restauration.md) |

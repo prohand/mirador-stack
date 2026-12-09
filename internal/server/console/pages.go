@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
@@ -40,7 +42,7 @@ func (c *Console) routesPages() {
 	m := c.mux
 	m.HandleFunc("GET /fragments/home", c.lecture(c.fragmentAccueil))
 	m.HandleFunc("GET /wall", c.lecture(c.pageMur))
-	m.HandleFunc("GET /machines", c.lecture(c.pageMachines))
+	m.HandleFunc("GET /machines", c.limite(c.pageMachines))
 	m.HandleFunc("GET /containers", c.lecture(c.pageConteneurs))
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
 	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))    // Santé de mirador (SPEC § 121)
@@ -64,15 +66,15 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /applications", c.admin(c.postServices))
 	m.HandleFunc("POST /probes", c.admin(c.postSondes))
 	m.HandleFunc("POST /probes/{nom}/test", c.admin(c.postEssaiSonde))
-	m.HandleFunc("GET /machines/{nom}/detail/{quoi}", c.lecture(c.detailMachine))
-	m.HandleFunc("GET /machines/{nom}/live", c.lecture(c.fluxDirect)) // relevés en direct (SPEC § 97)
+	m.HandleFunc("GET /machines/{nom}/detail/{quoi}", c.limite(c.detailMachine))
+	m.HandleFunc("GET /machines/{nom}/live", c.limite(c.fluxDirect)) // relevés en direct (SPEC § 97)
 	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))
 	m.HandleFunc("POST /machines/token", c.admin(c.postJeton))
 	m.HandleFunc("POST /machines/token/revoke", c.admin(c.postRevoquerJeton))
 	m.HandleFunc("GET /machines/msi", c.admin(c.telechargerMSI))
 	m.HandleFunc("POST /machines/bulk", c.admin(c.postMachinesMasse)) // actions de masse (SPEC § 141)
 	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
-	m.HandleFunc("GET /machines/{nom}", c.lecture(c.pageMachine))
+	m.HandleFunc("GET /machines/{nom}", c.limite(c.pageMachine))
 	m.HandleFunc("POST /machines/{nom}", c.admin(c.postMachine))
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
@@ -80,7 +82,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
 	m.HandleFunc("GET /dashboards", c.lecture(c.pageTableaux))
 	m.HandleFunc("GET /dashboards/{nom}", c.lecture(c.pageTableau))
-	m.HandleFunc("GET /data/chart", c.lecture(c.donneesCourbe))
+	m.HandleFunc("GET /data/chart", c.limite(c.donneesCourbe))
 	m.HandleFunc("GET /data/log-volume", c.lecture(c.donneesVolumeLogs))
 	m.HandleFunc("GET /data/goto", c.lecture(c.donneesAller))
 	c.routesAlertes()
@@ -440,7 +442,11 @@ type donneesAjout struct {
 	Jeton, OptionEnvoi string
 	OptionsWindows     string   // mêmes choix, pour mirador-agent-install.ps1
 	OptionsMSI         string   // mêmes choix, propriétés du paquet MSI (SPEC § 170)
+	OptionsFreeBSD     string   // mêmes choix, pour mirador-agent-install-freebsd.sh (SPEC § 175)
 	LignesGPO          []string // mêmes choix, dans mirador-deploiement.conf
+	// Proxy : proxy sortant de la machine (SPEC § 174), aussi pour
+	// télécharger le script (curl -x, Invoke-WebRequest -Proxy).
+	Proxy string
 	// Deploiement : nombre de machines du jeton de déploiement (0 : usage unique).
 	Deploiement int
 	// Équipement sans agent (OPNsense / Telegraf) tout juste créé : son
@@ -669,9 +675,34 @@ func (c *Console) postRevoquerJeton(q *req) {
 	c.retour(q, "/machines/add#jetons", err, "Jeton révoqué : plus aucune machine ne peut s'en servir (celles déjà en attente restent à approuver ou refuser)")
 }
 
+// formatProxyInstall : proxy des commandes d'installation (SPEC § 174).
+// http ou https seulement (Invoke-WebRequest ne connaît pas socks5), sans
+// identifiant (il resterait dans l'historique du shell) : collé tel quel
+// dans une commande root, d'où cette forme stricte.
+var formatProxyInstall = regexp.MustCompile(`^https?://([A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\]):[0-9]{1,5}$`)
+
+// proxyInstallation vérifie le proxy saisi (vide : pas de proxy).
+func proxyInstallation(v string) (string, error) {
+	v = strings.TrimSuffix(strings.TrimSpace(v), "/")
+	if v == "" {
+		return "", nil
+	}
+	if !formatProxyInstall.MatchString(v) {
+		return "", errors.New("proxy : http://hôte:port ou https://hôte:port attendu (sans identifiant : l'ajouter ensuite dans agent.conf)")
+	}
+	if _, _, err := config.LireProxy(v); err != nil {
+		return "", fmt.Errorf("proxy : %w", err)
+	}
+	return v, nil
+}
+
 // postJeton : jeton d'enrôlement à usage unique, affiché une seule fois.
 func (c *Console) postJeton(q *req) {
-	err := c.verifierCode(q)
+	// Proxy vérifié avant tout : un jeton n'est pas créé pour rien.
+	proxy, err := proxyInstallation(q.r.PostFormValue("proxy"))
+	if err == nil {
+		err = c.verifierCode(q)
+	}
 	var j string
 	deploiement := 0
 	if err == nil {
@@ -703,12 +734,13 @@ func (c *Console) postJeton(q *req) {
 	d.Jeton, d.Deploiement = j, deploiement
 	collecteur := d.Quoi == "collecteur"
 	// Ce que la machine enverra (modifiable ensuite : Configuration des agents).
-	var options, windows, msi []string
+	var options, windows, msi, freebsd []string
 	// Nom choisi : repris dans la commande, pour que le journal de la machine
 	// porte le même nom que l'interface (sinon : son nom d'hôte). Déjà
 	// vérifié (lettres, chiffres, « . », « _ », « - ») : sûr dans la commande.
 	if nom := strings.ToLower(strings.TrimSpace(q.r.PostFormValue("nom"))); nom != "" && flotte.FormatNom.MatchString(nom) {
 		options = append(options, "--nom", nom)
+		freebsd = append(freebsd, "--nom", nom)
 		windows = append(windows, "-Nom", nom)
 		msi = append(msi, "NOM="+nom)
 		d.LignesGPO = append(d.LignesGPO, "MIRADOR_NOM="+nom)
@@ -719,6 +751,7 @@ func (c *Console) postJeton(q *req) {
 			break // le collecteur ne lit pas les logs de sa machine
 		}
 		options = append(options, "--sans-logs")
+		freebsd = append(freebsd, "--sans-logs")
 		windows = append(windows, "-SansLogs")
 		msi = append(msi, "SANSLOGS=1")
 		d.LignesGPO = append(d.LignesGPO, "MIRADOR_JOURNAL=non")
@@ -727,6 +760,7 @@ func (c *Console) postJeton(q *req) {
 			break
 		}
 		options = append(options, "--sans-metriques")
+		freebsd = append(freebsd, "--sans-metriques")
 		windows = append(windows, "-SansMetriques")
 		msi = append(msi, "SANSMETRIQUES=1")
 		d.LignesGPO = append(d.LignesGPO, "MIRADOR_METRIQUES=non")
@@ -736,9 +770,18 @@ func (c *Console) postJeton(q *req) {
 	if q.r.PostFormValue("maj_auto") != "" {
 		options = append(options, "--auto-update")
 	}
+	if proxy != "" {
+		d.Proxy = proxy
+		options = append(options, "--proxy", proxy)
+		freebsd = append(freebsd, "--proxy", proxy)
+		windows = append(windows, "-Proxy", proxy)
+		msi = append(msi, "PROXY="+proxy)
+		d.LignesGPO = append(d.LignesGPO, "MIRADOR_PROXY="+proxy)
+	}
 	d.OptionEnvoi = strings.Join(options, " ")
 	d.OptionsWindows = strings.Join(windows, " ")
 	d.OptionsMSI = strings.Join(msi, " ")
+	d.OptionsFreeBSD = strings.Join(freebsd, " ")
 	if deploiement > 0 {
 		c.flash(q, fmt.Sprintf("jeton de déploiement créé : %d machines au plus, il n'est affiché qu'ici", deploiement), "")
 	} else {
@@ -1175,7 +1218,9 @@ func (c *Console) postMachine(q *req) {
 		"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
 		"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,
 		// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
-		"leazone": true, "leazone_retirer": true}
+		"leazone": true, "leazone_retirer": true,
+		// Exporteurs Prometheus d'un collecteur (SPEC § 178).
+		"prom": true, "prom_retirer": true}
 	if sensible[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
@@ -1341,6 +1386,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#leazone"
 		ok, err = c.postLeazone(q, m, action)
+	case "prom", "prom_retirer":
+		// Exporteurs Prometheus du collecteur (SPEC § 178), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#exporteurs"
+		ok, err = c.postExporteur(q, m, action)
 	case "snmp", "snmp_retirer", "sondes", "unifi", "unifi_retirer", "sonde_ajouter", "sonde_retirer":
 		m, trouve := c.machine(q)
 		if !trouve || m.Type != "collecteur" {
@@ -1922,6 +1976,12 @@ var zero = 0
 // etincelles : petite courbe CPU des 6 dernières heures pour chaque machine
 // (une seule requête pour tout le parc, gardée 60 s).
 func (c *Console) etincelles(ctx context.Context, t time.Time) map[string]string {
+	// Calcul commun à tous les comptes, réduit ensuite au périmètre de la
+	// requête (compte limité, SPEC § 176).
+	return filtrerParMachine(ctx, c.etincellesParc(sansPerimetre(ctx), t))
+}
+
+func (c *Console) etincellesParc(ctx context.Context, t time.Time) map[string]string {
 	c.muEtincelles.Lock()
 	defer c.muEtincelles.Unlock()
 	if t.Before(c.etincellesExpire) {

@@ -37,6 +37,11 @@ var reValeurListe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 func (c *Console) lireListes(ctx context.Context) ListesMachines {
 	var l ListesMachines
 	enregistre, err := lireJSONReglage(ctx, c.db, cleListesMachines, &l)
+	if perimetreDe(ctx) != nil {
+		// Compte limité (SPEC § 176) : seulement les sites, groupes et types
+		// de ses machines (pas les noms des autres sites).
+		l, enregistre = ListesMachines{}, false
+	}
 	if err != nil {
 		enregistre = false
 		l = ListesMachines{}

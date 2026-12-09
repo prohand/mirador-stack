@@ -66,6 +66,10 @@ var clesIpamVoisins = map[string]bool{"ipam_voisins": true}
 // qui annoncent la capacité « ipam_dhcp ».
 var clesIpamDhcp = map[string]bool{"ipam_dhcp": true}
 
+// clesProxy : proxy sortant (SPEC § 174), envoyé seulement aux agents qui
+// annoncent la capacité « proxy ».
+var clesProxy = map[string]bool{"proxy": true}
+
 // CleElements dit si une clé demande un agent qui connaît les éléments.
 func CleElements(cle string) bool { return clesElements[cle] }
 
@@ -73,7 +77,9 @@ func CleElements(cle string) bool { return clesElements[cle] }
 // surveiller »), et non dans « Configuration des agents ».
 func ClePageMachine(cle string) bool { return clesSurveillance[cle] || clesElements[cle] }
 
-var formatCapacites = regexp.MustCompile(`^[a-z0-9,_-]{0,100}$`)
+// Jusqu'à 400 caractères (0.7.2) : place pour les capacités à venir ; les
+// binaires restent sous 100 pour les serveurs plus anciens.
+var formatCapacites = regexp.MustCompile(`^[a-z0-9,_-]{0,400}$`)
 
 // capacitesDe lit l'en-tête X-Mirador-Capacites (vide pour un ancien agent).
 func capacitesDe(r *http.Request) string {
@@ -134,6 +140,11 @@ func clesInconnues(capacites string) map[string]bool {
 	}
 	if !ACapacite(capacites, protocole.CapaciteIpamDhcp) {
 		for k := range clesIpamDhcp {
+			out[k] = true
+		}
+	}
+	if !ACapacite(capacites, protocole.CapaciteProxy) {
+		for k := range clesProxy {
 			out[k] = true
 		}
 	}

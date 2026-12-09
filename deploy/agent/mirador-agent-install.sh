@@ -50,6 +50,12 @@
 #   --ca FICHIER         autorité de certification interne (PEM) du serveur, en plus
 #                        de celles du système (PKI d'entreprise) ; copiée dans
 #                        /etc/mirador-agent/ca.pem (MIRADOR_CA), gardée d'un passage à l'autre
+#   --proxy URL          proxy HTTP(S) sortant (http://hôte:port, https://, socks5://,
+#                        identifiant facultatif : http://utilisateur:mdp@hôte:port),
+#                        ou « direct » (jamais de proxy) : pour les téléchargements de
+#                        ce script et pour l'agent (MIRADOR_PROXY), gardé d'un passage
+#                        à l'autre. Modifiable ensuite dans l'interface (Configuration
+#                        des agents)
 #   --mirador            mode mirador-server (défaut ; utile pour quitter le mode
 #                        direct d'une installation existante)
 #   --docker MODE        auto | oui | non   (défaut auto : oui si Docker est présent)
@@ -130,6 +136,7 @@ PROXY_PONT=br-mirador
 PROXY_PLAGE=172.31.254.0/29
 
 BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""; CA=""
+PROXY_SORTANT="" # --proxy (SPEC § 174) ; PROXY_* : relais de socket Docker
 DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
 LOGS=oui; METRIQUES=oui; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO=non
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non; FILTRE_RELAIS=oui
@@ -185,6 +192,7 @@ while [ $# -gt 0 ]; do
     --mirador)         MIRADOR=oui; shift ;;
     --direct)          MIRADOR=non; shift ;;
     --ca)              CA="${2:-}"; shift 2 ;;
+    --proxy)           PROXY_SORTANT="${2:-}"; shift 2 ;;
     --jeton)           JETON="${2:-}"; shift 2 ;;
     --docker)          DOCKER_MODE="${2:-}"; shift 2 ;;
     --docker-proxy)    DOCKER_PROXY="${2:-}"; shift 2 ;;
@@ -306,6 +314,16 @@ if [ -r "$ETC/agent.conf" ]; then
   [ -n "$SITE" ] || SITE=$(sed -n 's/^MIRADOR_SITE=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
   [ -n "$ENV_" ] || ENV_=$(sed -n 's/^MIRADOR_ENV=//p' "$ETC/agent.conf" | head -1 | tr -d '"')
   [ -n "$CA" ] || CA=$(sed -n 's/^MIRADOR_CA=//p' "$ETC/agent.conf" | head -1)
+  [ -n "$PROXY_SORTANT" ] || PROXY_SORTANT=$(sed -n 's/^MIRADOR_PROXY=//p' "$ETC/agent.conf" | head -1)
+fi
+# Proxy sortant (--proxy, SPEC § 174) : même forme que celle acceptée par
+# l'agent ; jamais affiché (il peut contenir un mot de passe).
+if [ -n "$PROXY_SORTANT" ]; then
+  case "$PROXY_SORTANT" in
+    direct|aucun|none) ;;
+    *) printf '%s' "$PROXY_SORTANT" | grep -Eq '^(https?|socks5)://([^/@[:space:]"]+@)?([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]):[0-9]{1,5}/?$' \
+         || die "--proxy : http://hôte:port (ou https://, socks5://), ou « direct »" "--proxy: http://host:port (or https://, socks5://), or 'direct'" ;;
+  esac
 fi
 # Autorité interne (--ca, SPEC § 169) : un fichier PEM lisible. Elle sert
 # aussi aux téléchargements de ce script (curl --cacert, wget --ca-certificate).
@@ -452,6 +470,7 @@ MIRADOR_URL_METRIQUES=$SERVEUR/api/v1/write
 MIRADOR_URL_LOGS=$([ "$LOGS" = oui ] && echo "$SERVEUR/insert/jsonline" || true)
 MIRADOR_FICHIER_TOKEN=$ETC/token
 $([ -n "$CA" ] && echo "MIRADOR_CA=$ETC/ca.pem" || true)
+$([ -n "$PROXY_SORTANT" ] && echo "MIRADOR_PROXY=$PROXY_SORTANT" || true)
 
 # Collecteurs
 MIRADOR_DOCKER=$URL_DOCKER
@@ -478,6 +497,7 @@ $([ -n "$SITE" ] && echo "MIRADOR_SITE=$SITE" || echo "# Site et env : choisis d
 $([ -n "$ENV_" ] && echo "MIRADOR_ENV=$ENV_" || true)
 MIRADOR_SERVEUR=$SERVEUR
 $([ -n "$CA" ] && echo "MIRADOR_CA=$ETC/ca.pem" || true)
+$([ -n "$PROXY_SORTANT" ] && echo "MIRADOR_PROXY=$PROXY_SORTANT" || true)
 MIRADOR_FICHIER_TOKEN=$VARLIB/token
 MIRADOR_FICHIER_JETON=$VARLIB/jeton
 MIRADOR_MAJ_AUTO=$MAJ_AUTO
@@ -812,7 +832,8 @@ EOF
 
 if [ "$MODE" = afficher ]; then
   afficher_detection
-  echo "----- $ETC/agent.conf"; config_agent
+  # Mot de passe éventuel du proxy masqué à l'affichage.
+  echo "----- $ETC/agent.conf"; config_agent | sed -E 's#^(MIRADOR_PROXY=[a-z0-9]+://)[^@/]*@#\1***@#'
   echo "----- mirador-agent.service"; unite_agent
   echo "----- mirador-agent-root.service"; unite_root
   echo "----- mirador-agent-root.timer"; timer_root
@@ -847,12 +868,32 @@ nouveau_tele() { # dossier temporaire root 0700
     umask 022
   fi
 }
+# Proxy sortant des téléchargements (--proxy) : dans les fichiers de
+# configuration de curl / wget, pas sur la ligne de commande (mot de passe
+# éventuel invisible dans « ps »). Sans --proxy : variables https_proxy…
+proxy_curl() { # écrit $TELE/proxy.curl
+  nouveau_tele
+  case "$PROXY_SORTANT" in
+    "") : > "$TELE/proxy.curl" ;;
+    direct|aucun|none) printf 'noproxy = "*"\n' > "$TELE/proxy.curl" ;;
+    *) printf 'proxy = "%s"\n' "$PROXY_SORTANT" > "$TELE/proxy.curl" ;;
+  esac
+}
+proxy_wget() { # lignes de wgetrc
+  case "$PROXY_SORTANT" in
+    "") ;;
+    direct|aucun|none) printf 'use_proxy = off\n' ;;
+    socks5://*) die "--proxy socks5:// : curl est nécessaire" "--proxy socks5://: curl is required" ;;
+    *) printf 'use_proxy = on\nhttps_proxy = %s\n' "$PROXY_SORTANT" ;;
+  esac
+}
 telecharger() { # URL FICHIER ENTETES
   if command -v curl >/dev/null 2>&1; then
     printf 'header = "Authorization: Bearer %s"\n' "$AUTH" > "$TELE/curl.conf"
-    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
+    proxy_curl
+    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/proxy.curl" -K "$TELE/curl.conf" -D "$3" -o "$2" "$1"
   elif command -v wget >/dev/null 2>&1; then
-    printf 'header = Authorization: Bearer %s\n' "$AUTH" > "$TELE/wgetrc"
+    { printf 'header = Authorization: Bearer %s\n' "$AUTH"; proxy_wget; } > "$TELE/wgetrc"
     WGETRC="$TELE/wgetrc" wget -q --https-only ${CA:+--ca-certificate="$CA"} -S -O "$2" "$1" 2>"$3"
   else
     die "curl ou wget est nécessaire pour télécharger l'agent (ou utiliser --binaire)" "curl or wget is required to download the agent (or use --binaire)"
@@ -1138,9 +1179,11 @@ fi
 empreinte_cle() { printf '%s' "$1" | base64 -d | sha256sum | cut -c1-16; }
 recuperer_cles() { # adresse publique, sans jeton ; 1 Kio au plus
   if command -v curl >/dev/null 2>&1; then
-    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
+    proxy_curl
+    curl -fsS --proto =https --tlsv1.2 --retry 3 ${CA:+--cacert "$CA"} -K "$TELE/proxy.curl" "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
   elif command -v wget >/dev/null 2>&1; then
-    wget -q --https-only ${CA:+--ca-certificate="$CA"} -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
+    nouveau_tele; proxy_wget > "$TELE/wgetrc.cles"
+    WGETRC="$TELE/wgetrc.cles" wget -q --https-only ${CA:+--ca-certificate="$CA"} -O - "$SERVEUR/api/agent/v1/cles" 2>/dev/null | head -c 1024
   fi
 }
 if [ "$MIRADOR" = oui ]; then
@@ -1152,6 +1195,7 @@ if [ "$MIRADOR" = oui ]; then
     ORIGINE=""
     info "Clé de signature déjà posée : inchangée (--cle-publique pour la changer)" "Signing key already in place: unchanged (--cle-publique to change it)"
   else
+    nouveau_tele # créé ici, pas dans le sous-shell (effacé à la sortie)
     CLES=$(recuperer_cles | tr -d '\r' | sed '/^$/d' || true)
     ORIGINE="serveur $SERVEUR"
   fi

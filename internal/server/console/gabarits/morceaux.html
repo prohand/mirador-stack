@@ -468,3 +468,22 @@
 {{else}}<p class="sous">{{t "Machines : cartes réseau physiques (ponts Proxmox vmbr, bond, VLAN, veth, tap et tunnels écartés : sinon le même trafic serait compté deux fois) ; un nœud Proxmox compte aussi le trafic de ses invités qui passe par sa carte. Appareils du LAN : vus par UniFi, « reçu » = téléchargé par l'appareil."}}</p>{{end}}
 {{end}}
 {{end}}
+
+{{/* Formulaire d'un exporteur Prometheus (SPEC § 178) : ajout (E nil) ou
+modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteur). */}}
+{{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
+<div class="ligne">
+{{if $e}}<input type="hidden" name="machine" value="{{$e.Machine}}"><input type="hidden" name="nom" value="{{$e.Nom}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+<label>{{t "Nom (job)"}} <input name="nom" required size="12" maxlength="32" pattern="[a-z][a-z0-9_\-]{0,31}" placeholder="{{"node"}}" spellcheck="false"></label>{{end}}
+<label>{{t "Adresse"}} <input name="adresse" required size="34" placeholder="{{"http://192.168.1.20:9100/metrics"}}" spellcheck="false" value="{{if $e}}{{$e.Adresse}}{{end}}"></label>
+<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="1m" value="{{if $e}}{{$e.IntervalleSaisie}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Garder (expression régulière sur le nom, facultatif)"}} <input name="garder" size="34" maxlength="200" spellcheck="false" placeholder="{{"node_(cpu|memory|filesystem)_.*"}}" value="{{if $e}}{{$e.Garder}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Jeton (https seulement, facultatif)"}} <input name="jeton" type="password" size="24" autocomplete="new-password" spellcheck="false" placeholder="{{if and $e $e.AJeton}}{{t "vide = garder"}}{{end}}"></label>
+{{if and $e $e.AJeton}}<label class="case"><input type="checkbox" name="sans_jeton" value="1"> {{t "sans jeton"}}</label>{{end}}
+<label>{{t "Empreinte SHA-256 du certificat (si fait maison)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $e}}{{$e.Empreinte}}{{end}}"></label>
+</div>
+<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
+<small class="aide">{{t "Adresse du LAN seulement (http ou https), sans redirection ni proxy. Le jeton est envoyé en « Authorization: Bearer », jamais réaffiché. Séries « up » et « mirador_… » de l'exporteur ignorées ; ses étiquettes « instance », « job », « site »… deviennent « exported_… »."}} {{template "plus" "aide.md#exporteurs"}}</small>
+</form>{{end}}

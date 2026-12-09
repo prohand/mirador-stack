@@ -137,6 +137,7 @@ var docsAnglais = map[string]string{
 	"agents.md":                  "en/agents.md",
 	"demarrage-rapide.md":        "en/quickstart.md",
 	"distribution.md":            "en/distribution.md",
+	"freebsd.md":                 "en/freebsd.md",
 	"interface-web.md":           "en/web-interface.md",
 	"proxy-inverse.md":           "en/reverse-proxy.md",
 	"sauvegarde-restauration.md": "en/backup-restore.md",

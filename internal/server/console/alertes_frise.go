@@ -82,6 +82,15 @@ func (c *Console) frise(ctx context.Context, lg i18n.Langue, periode string, t t
 	if err != nil {
 		return d
 	}
+	if p := perimetreDe(ctx); p != nil { // compte limité (SPEC § 176)
+		garde := as[:0]
+		for _, a := range as {
+			if p.voit(a.Machine()) {
+				garde = append(garde, a)
+			}
+		}
+		as = garde
+	}
 	d.Total = len(as)
 	echelle := 1000 / float64(duree)
 	parMachine := map[string]*ligneFrise{}

@@ -63,14 +63,14 @@ func TestPreparerMSI(t *testing.T) {
 
 	// GPO : réglages et autorité à côté du MSI (BOM du Bloc-notes, CA relative).
 	_ = os.WriteFile(filepath.Join(partage, "ca.pem"), []byte(pemEssai), 0o644)
-	_ = os.WriteFile(filepath.Join(partage, FichierDeploiement), []byte("\uFEFF# déploiement\r\nMIRADOR_SERVEUR=https://mirador.exemple:8443\r\nMIRADOR_JETON="+jeton+"\r\nMIRADOR_ENV=poste\r\nMIRADOR_CA=ca.pem\r\nMIRADOR_METRIQUES=non\r\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(partage, FichierDeploiement), []byte("\uFEFF# déploiement\r\nMIRADOR_SERVEUR=https://mirador.exemple:8443\r\nMIRADOR_JETON="+jeton+"\r\nMIRADOR_ENV=poste\r\nMIRADOR_CA=ca.pem\r\nMIRADOR_PROXY=http://proxy.lan:3128\r\nMIRADOR_METRIQUES=non\r\n"), 0o644)
 	_ = os.WriteFile(filepath.Join(etat, "token"), []byte("mirador_x\n"), 0o600) // déjà enrôlée
 	plan, err = preparerMSI(parametresMSI{Source: filepath.Join(partage, "mirador-agent.msi")}, conf, etat, "PC-02")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range []string{"MIRADOR_NOM=pc-01\n", "MIRADOR_ENV=poste\n", "MIRADOR_SITE=siege\n", "MIRADOR_SERVEUR=https://mirador.exemple:8443\n",
-		"MIRADOR_CA=" + filepath.Join(conf, "ca.pem") + "\n", "MIRADOR_METRIQUES=non\n", "MIRADOR_JOURNAL=oui\n"} {
+		"MIRADOR_CA=" + filepath.Join(conf, "ca.pem") + "\n", "MIRADOR_METRIQUES=non\n", "MIRADOR_JOURNAL=oui\n", "MIRADOR_PROXY=http://proxy.lan:3128\n"} {
 		if !strings.Contains(plan.conf, l) {
 			t.Errorf("GPO : agent.conf sans %q :\n%s", l, plan.conf)
 		}
@@ -88,6 +88,16 @@ func TestPreparerMSI(t *testing.T) {
 	plan, err = preparerMSI(parametresMSI{Serveur: "https://mirador.exemple", Jeton: jeton}, conf, etat, "PC-02")
 	if err != nil || !strings.Contains(plan.conf, "MIRADOR_CA=") || plan.ca != nil {
 		t.Fatalf("CA gardée : %v\n%s", err, plan.conf)
+	}
+	// Proxy (SPEC § 174) : gardé lui aussi ; une forme invalide (saut de
+	// ligne : une clé de plus dans agent.conf) est refusée.
+	if !strings.Contains(plan.conf, "MIRADOR_PROXY=http://proxy.lan:3128\n") {
+		t.Fatalf("proxy non gardé :\n%s", plan.conf)
+	}
+	for _, mauvais := range []string{"http://proxy.lan:3128\nMIRADOR_MAJ_AUTO=oui", "ftp://proxy:21", "proxy.lan:3128"} {
+		if _, err := preparerMSI(parametresMSI{Serveur: "https://mirador.exemple", Jeton: jeton, Proxy: mauvais}, conf, etat, "PC-02"); err == nil {
+			t.Errorf("proxy %q accepté", mauvais)
+		}
 	}
 }
 

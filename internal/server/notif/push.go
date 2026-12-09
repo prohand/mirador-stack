@@ -218,6 +218,10 @@ func listerPush(ctx context.Context, db *sql.DB, utilisateur int64) ([]AppareilP
 	if utilisateur > 0 {
 		q += ` AND a.utilisateur_id = ?`
 		args = append(args, utilisateur)
+	} else {
+		// Envoi à tous : pas aux comptes limités à un site ou à un groupe
+		// (SPEC § 176), qui recevraient les alertes de tout le parc.
+		q += ` AND u.perimetre = ''`
 	}
 	rows, err := db.QueryContext(ctx, q+` ORDER BY a.id`, args...)
 	if err != nil {
@@ -248,7 +252,7 @@ func ListerAppareilsPush(ctx context.Context, db *sql.DB, utilisateur int64) ([]
 // NombreAppareilsPush : appareils abonnés, tous comptes actifs confondus.
 func NombreAppareilsPush(ctx context.Context, db *sql.DB) int {
 	var n int
-	_ = db.QueryRowContext(ctx, `SELECT count(*) FROM abonnements_push a JOIN utilisateurs u ON u.id = a.utilisateur_id WHERE u.desactive = 0`).Scan(&n)
+	_ = db.QueryRowContext(ctx, `SELECT count(*) FROM abonnements_push a JOIN utilisateurs u ON u.id = a.utilisateur_id WHERE u.desactive = 0 AND u.perimetre = ''`).Scan(&n)
 	return n
 }
 

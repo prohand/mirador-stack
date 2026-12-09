@@ -272,3 +272,38 @@ func TestIpamDhcpSelonCapacite(t *testing.T) {
 		t.Errorf("agent sans la capacité : %s", c)
 	}
 }
+
+// Proxy sortant (SPEC § 174) : réglé dans l'interface, envoyé seulement aux
+// binaires qui annoncent « proxy » (un plus ancien refuserait toute sa
+// configuration) ; un mot de passe est refusé à l'enregistrement.
+func TestProxySelonCapacite(t *testing.T) {
+	b := nouveauBanc(t)
+	token, _ := TokenManuel(ctx, b.db, "px", "admin", t0)
+	if err := DefinirConfig(ctx, b.db, "defaut", []byte(`{"proxy":"http://proxy.lan:3128"}`), "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	lire := func(capacites string) string {
+		return b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "", protocole.EnteteCapacites, capacites).Body.String()
+	}
+	if c := lire(protocole.Capacites); !strings.Contains(c, `"proxy":"http://proxy.lan:3128"`) {
+		t.Errorf("agent récent : %s", c)
+	}
+	if c := lire(protocole.CapacitesWindows); !strings.Contains(c, `"proxy"`) {
+		t.Errorf("agent Windows : %s", c)
+	}
+	if c := lire(protocole.CapaciteSurveillance + "," + protocole.CapaciteIpam); strings.Contains(c, "proxy") {
+		t.Errorf("agent sans la capacité : %s", c)
+	}
+	if err := DefinirConfig(ctx, b.db, "defaut", []byte(`{"proxy":"http://u:p@proxy.lan:3128"}`), "admin", t0); err == nil {
+		t.Error("proxy avec mot de passe accepté dans la configuration distante")
+	}
+	// Capacités jusqu'à 400 caractères (place pour la suite) ; celles des
+	// binaires restent sous 100 pour les serveurs plus anciens.
+	if len(protocole.Capacites) > 100 || len(protocole.CapacitesWindows) > 100 {
+		t.Errorf("capacités trop longues pour un serveur d'avant la 0.7.2 : %d", len(protocole.Capacites))
+	}
+	long := protocole.Capacites + "," + strings.Repeat("x", 200)
+	if c := lire(long); !strings.Contains(c, "proxy") {
+		t.Errorf("en-tête de capacités long ignoré : %s", c)
+	}
+}

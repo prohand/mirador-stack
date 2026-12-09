@@ -697,6 +697,11 @@ type cacheAValider struct {
 // aucune page n'attend plus derrière le verrou. Durée de vie : 1 min
 // jusqu'à 250 machines, puis 1 min de plus par 250 machines.
 func (c *Console) aValider(ctx context.Context, t time.Time) map[string]int {
+	// Calcul commun, réduit au périmètre de la requête (SPEC § 176).
+	return filtrerParMachine(ctx, c.aValiderParc(sansPerimetre(ctx), t))
+}
+
+func (c *Console) aValiderParc(ctx context.Context, t time.Time) map[string]int {
 	c.cacheValider.mu.Lock()
 	if v := c.cacheValider.parMachine; v != nil {
 		if !t.Before(c.cacheValider.expire) && !c.cacheValider.enCours {

@@ -18,3 +18,9 @@ var Script []byte
 //
 //go:embed mirador-agent-install.ps1
 var ScriptWindows []byte
+
+// ScriptFreeBSD : mirador-agent-install-freebsd.sh (FreeBSD, SPEC § 175),
+// en sh POSIX (pas de bash dans le système de base).
+//
+//go:embed mirador-agent-install-freebsd.sh
+var ScriptFreeBSD []byte

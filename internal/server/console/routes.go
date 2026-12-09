@@ -11,6 +11,8 @@ func (c *Console) routes() {
 	m := c.mux
 	// Connexion (publiques).
 	m.HandleFunc("GET /login", c.pageConnexion)
+	m.HandleFunc("GET /login/oidc", c.debutOIDC)           // connexion unique (SPEC § 177)
+	m.HandleFunc("GET /login/oidc/callback", c.retourOIDC) // retour du fournisseur
 	m.HandleFunc("POST /login", c.postConnexion)
 	m.HandleFunc("GET /login/code", c.pageCode)
 	m.HandleFunc("POST /login/code", c.postCode)
@@ -27,16 +29,17 @@ func (c *Console) routes() {
 	m.HandleFunc("POST /setup", c.admin(c.postAssistant))
 
 	// Compte et sécurité.
-	m.HandleFunc("GET /account", c.lecture(c.pageCompte))
-	m.HandleFunc("POST /account/password", c.lecture(c.postMotDePasse))
-	m.HandleFunc("POST /account/2fa", c.lecture(c.post2FANouvelle))
-	m.HandleFunc("POST /account/2fa-confirm", c.lecture(c.post2FAConfirmer))
-	m.HandleFunc("POST /account/2fa-cancel", c.lecture(c.post2FAAbandonner))
-	m.HandleFunc("POST /account/recovery-codes", c.lecture(c.postCodesSecours))
-	m.HandleFunc("POST /account/passkey/prepare", c.lecture(c.postPasskeyPreparer))
-	m.HandleFunc("POST /account/passkey/save", c.lecture(c.postPasskeyEnregistrer))
-	m.HandleFunc("POST /account/passkey/delete", c.lecture(c.postPasskeySupprimer))
-	m.HandleFunc("POST /confirm", c.lecture(c.postConfirmer))
+	m.HandleFunc("GET /account", c.limite(c.pageCompte))
+	m.HandleFunc("GET /account/oidc", c.limite(c.lierOIDC)) // lier son compte à la connexion unique
+	m.HandleFunc("POST /account/password", c.limite(c.postMotDePasse))
+	m.HandleFunc("POST /account/2fa", c.limite(c.post2FANouvelle))
+	m.HandleFunc("POST /account/2fa-confirm", c.limite(c.post2FAConfirmer))
+	m.HandleFunc("POST /account/2fa-cancel", c.limite(c.post2FAAbandonner))
+	m.HandleFunc("POST /account/recovery-codes", c.limite(c.postCodesSecours))
+	m.HandleFunc("POST /account/passkey/prepare", c.limite(c.postPasskeyPreparer))
+	m.HandleFunc("POST /account/passkey/save", c.limite(c.postPasskeyEnregistrer))
+	m.HandleFunc("POST /account/passkey/delete", c.limite(c.postPasskeySupprimer))
+	m.HandleFunc("POST /confirm", c.limite(c.postConfirmer))
 	m.HandleFunc("GET /users", c.admin(c.pageUtilisateurs))
 	m.HandleFunc("POST /users", c.admin(c.postUtilisateur))
 	m.HandleFunc("GET /security", c.admin(c.pageSecurite))

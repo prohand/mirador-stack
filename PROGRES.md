@@ -2559,6 +2559,122 @@ Windows (réparation avec `SERVEUR=`, dossier piégé). **À essayer sur un vrai
 poste Windows** : réparation lancée par un compte standard. Consommation :
 inchangée (contrôles à l'installation ou à l'enregistrement).
 
+### Proxy HTTP(S) sortant (09/12, demande de l'utilisateur)
+
+SPEC § 174 : `MIRADOR_PROXY` (agent, collecteur), options `--proxy`,
+`-Proxy`, `PROXY=` (MSI), réglable dans *Machines › Ajouter* (commandes) et
+dans *Configuration des agents* (défaut, groupe, machine), avec retour seul
+au réglage local après 5 min sans contact. Tests : `TestLireProxy`,
+`TestProxyImpose` (vrai tunnel CONNECT avec identifiant, « direct », proxy
+injoignable), `TestAppliquerProxy`, `TestProxyRetourLocal` (échoue si le
+retour au réglage local est retiré), `TestProxySelonCapacite`,
+`TestPageAjouter`, `TestPreparerMSI` ; CI Windows : `-Proxy` écrit dans
+`agent.conf`. Consommation mesurée : binaire de l'agent +8 Kio (9 187 488 →
+9 195 680 octets) ; RAM, CPU, disque : rien de mesurable (une goroutine en
+attente 5 min au plus quand le proxy vient de l'interface). **À essayer
+chez l'utilisateur** s'il a un proxy : une machine installée avec
+`--proxy`.
+
+### Agent FreeBSD (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 175 : collecte par `sysctl` / `getfsstat` (CPU, charge, mémoire,
+swap, systèmes de fichiers, réseau, version), logs de `/var/log/messages`,
+script `mirador-agent-install-freebsd.sh` (sh POSIX, service rc.d par
+`daemon`), binaires amd64 / arm64 dans l'image et les Releases, commande
+dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
+à jour automatique (binaires Linux seuls signés).
+
+| Partie | Essais |
+|---|---|
+| Structures C lues à la main | `TestStructuresFreeBSD` (décalages) ; en vrai : CI `freebsd` (VM 14.5 et 15.1), valeurs comparées à `sysctl`, `df`, `swapinfo`, `netstat -ibn` |
+| Logs (syslog BSD, rotation, troncature, reprise) | `TestAnalyserSyslog`, `TestSuiviFichier` |
+| Script d'installation | `TestScriptFreeBSD` (sh POSIX, pas de bashisme, jeton hors ligne de commande) ; essai local sous `dash` avec commandes FreeBSD simulées (installation, second passage, affichage masqué, désinstallation) ; en vrai : CI `freebsd` |
+| Serveur | `TestInstallationFreeBSD` (script public, binaire avec jeton, non signé, ni arm ni collecteur), `TestPageAjouter` (commande et options), modèle (`TestModelesFournis`, e2e : 206 règles) |
+| Linux, Windows | inchangés (suite complète ; `GOOS=freebsd` et `windows` vérifiés par `make verif`) |
+
+**Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
+- binaire : 8,7 Mo (amd64), 8,0 Mo (arm64) ; image du serveur : +16,7 Mo ;
+- une ligne de syslog : 0,5 µs, 144 octets alloués ;
+- RAM sous FreeBSD 14.5 (VM de la CI, 2 min 30 de collecte toutes les
+  15 s, serveur injoignable, lots gardés en mémoire) : **15,4 Mio**
+  (RSS). Temps CPU : relevé à refaire (commande `ps` du script corrigée,
+  syntaxe de FreeBSD) ;
+- 1er passage de la CI dans une VM (fe8b144) : mémoire, CPU, disques,
+  swap et réseau égaux aux commandes du système ; deux erreurs du script
+  d'essai corrigées (heure de démarrage lue sur `usec` au lieu de `sec`,
+  agent de mesure pas encore arrêté au contrôle final).
+
+**À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
+de *Machines › Ajouter*, puis `service mirador_agent status`.
+
+### Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 178 : page du collecteur › Collecte › « Exporteurs Prometheus ».
+Par exporteur : équipement, nom (job), adresse du LAN, intervalle, filtre
+« Garder », jeton (https, chiffré), empreinte. Séries rangées sous
+l'équipement ; `up` et la cause d'un échec affichées sur la carte.
+
+| Partie | Essais |
+|---|---|
+| Lecteur (format texte, OpenMetrics) | `TestAnalyser`, `TestAnalyserGarderEtLimites`, `TestAnalyserRefuse` (8 lignes abîmées, page trop grande) |
+| Lecture HTTP | `TestLire` (jeton, jeton encore chiffré, empreinte, CA inconnue, 404, port fermé), `TestHorsLAN`, `TestRedirection`, `TestTourner` (succès, échec sans lot partiel) |
+| Configuration | `TestExporteursValider` (22 refus, jeton jamais recopié), `TestExporteursJSON` |
+| Serveur | `TestExporteursCollecteur` (clé retirée à un ancien collecteur, jeton déchiffré pour lui seul, équipement détaché) |
+| Console | `TestExporteursInterface` (ancien collecteur refusé, chiffrement, audit sans jeton, modification sans jeton, « sans jeton », adresse publique, nom réservé, retrait), `TestTexteMotifExporteur` |
+
+**Mesures** (pire cas : 20 exporteurs × 2 000 séries, `TestMesure` avec
+`MIRADOR_MESURE=1`, `BenchmarkAnalyser`) :
+- page de 2 000 séries : 1,7 ms, 250 Kio alloués ;
+- 20 lectures : 64 ms de CPU par minute (0,1 % d'un cœur) ;
+- mémoire gardée entre deux tours ~2 Mio ; départs étalés de 2 s (pic
+  ~2,5 Mio, ~13 Mio si les 20 lisaient ensemble) ;
+- binaire du collecteur +40 Kio (9 691 296 → 9 732 256 octets) ; rien
+  sans exporteur réglé.
+
+Objectifs tenus. **À essayer chez l'utilisateur** : mettre à jour le
+serveur et le collecteur, puis lire un node_exporter ou l'exporteur NUT
+d'un équipement rattaché.
+
+### Connexion unique OpenID Connect (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 177 : réglée dans *Réglages › Connexion unique* (Keycloak,
+Authentik, Entra ID, Google…). Client OIDC écrit avec la bibliothèque
+standard (code + PKCE, jeton d'identité vérifié). Comptes liés à une
+identité ; création et rôle admin par groupe en option ; « Lier mon
+compte » dans *Mon compte* ; 2FA de mirador gardée pour les admins.
+
+| Partie | Essais |
+|---|---|
+| Client OIDC | `TestParcoursOIDC` (RS256, PS256, ES256, EdDSA ; 15 refus : none, HS256, audience, azp, émetteur, dates, nonce, clés), changement de clé, `TestDecouverteEtSecretPost` |
+| Console | `TestConnexionUnique` : faux fournisseur local, bouton, création, reconnexion, admin refusé par le nom, domaine, state, autre navigateur, groupe admin → 2FA, liaison avec jeton CSRF, identité déjà liée, groupe requis, compte désactivé |
+| Réglages | adresse sans HTTPS refusée, code 2FA, traductions |
+
+**Mesures** : binaire du serveur +130 Kio ; mémoire et CPU : rien quand
+désactivée, une connexion = 2 requêtes au fournisseur (+1 par heure pour
+la découverte et les clés). **À essayer chez l'utilisateur** s'il a un
+fournisseur d'identité.
+
+### Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 176 : réglé dans *Utilisateurs › Modifier › Accès* (sites ou
+groupes, comptes « lecture »). Le compte ne voit que Machines, Alertes et
+Logs de son périmètre ; autres pages refusées (liste blanche de routes).
+Filtres aux points de passage uniques : liste des machines, source des
+métriques (toute requête PromQL), recherche de logs, alertes en SQL.
+
+| Partie | Essais |
+|---|---|
+| Routes, menu, accueil | `TestComptePerimetre` : 10 pages refusées (403), « / » → /machines, menu réduit |
+| Machines, alertes, logs | même test : liste, fiche hors périmètre (404), historique, filtre forcé, export des logs, machine déplacée |
+| Métriques et cache commun | `TestPerimetreMetriques` : 3 requêtes PromQL × 4 comptes dans un ordre qui piège le cache, valeurs d'étiquette |
+| Formulaire et lecture | `TestPerimetreDuFormulaire` (sites ou groupes, 20 au plus, valeur abîmée = aucune machine) |
+| Contrôle | les tests échouent si le filtre est retiré |
+
+**Mesures** : ~50 µs et ~23 Kio par page d'un compte limité (1 500
+machines, `BenchmarkPerimetre`) ; rien pour les autres comptes ; une
+colonne en base. **À essayer chez l'utilisateur** : créer un compte
+lecture limité à un site, s'y connecter.
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :

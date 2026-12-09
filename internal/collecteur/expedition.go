@@ -15,6 +15,7 @@ import (
 	"mirador-stack/internal/agent/remotewrite"
 	"mirador-stack/internal/collecteur/ipamping"
 	"mirador-stack/internal/collecteur/leazone"
+	"mirador-stack/internal/collecteur/prom"
 	"mirador-stack/internal/collecteur/snmp"
 	"mirador-stack/internal/collecteur/sondes"
 	"mirador-stack/internal/collecteur/unifi"
@@ -36,7 +37,8 @@ func Expedition(file *envoi.File, journal *slog.Logger) func(*metrics.Batch) {
 }
 
 // TournerReleves : SNMP (une tâche par équipement), contrôleur UniFi,
-// Leazone, sondes de certificats et de services, scan ping de l'IPAM,
+// Leazone, exporteurs Prometheus, sondes de certificats et de services,
+// scan ping de l'IPAM,
 // jusqu'à l'arrêt de ctx.
 func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics.Batch), journal *slog.Logger, decl *Declencheurs) {
 	var wg sync.WaitGroup
@@ -58,10 +60,31 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	// Veto local (revue du 28/11, M4) : « MIRADOR_SONDES=non » dans le
 	// fichier local du collecteur (fichier de root, le serveur ne peut pas
 	// le changer) : aucune sonde demandée par le serveur n'est faite.
-	if !cfg.SondesActives && (len(cfg.Collecteur.Sondes) > 0 || len(cfg.Collecteur.Services) > 0 || cfg.Collecteur.PingIPAM != nil) && journal != nil {
+	if !cfg.SondesActives && (len(cfg.Collecteur.Sondes) > 0 || len(cfg.Collecteur.Services) > 0 || cfg.Collecteur.PingIPAM != nil ||
+		len(cfg.Collecteur.Exporteurs) > 0) && journal != nil {
 		journal.Warn("sondes demandées par le serveur ignorées (MIRADOR_SONDES=non)",
 			"certificats", len(cfg.Collecteur.Sondes), "services", len(cfg.Collecteur.Services),
-			"scan_ping", cfg.Collecteur.PingIPAM != nil)
+			"scan_ping", cfg.Collecteur.PingIPAM != nil, "exporteurs", len(cfg.Collecteur.Exporteurs))
+	}
+	// Exporteurs Prometheus (SPEC § 178) : une tâche par exporteur, séries
+	// sous le nom de l'équipement rattaché, job = nom de l'exporteur. Même
+	// veto que les sondes : l'adresse lue est choisie par le serveur.
+	// Départs étalés de 2 s (40 s pour 20) : les lectures ne tombent pas
+	// toutes au même moment (pic de mémoire divisé d'autant).
+	for i, e := range cfg.Collecteur.Exporteurs {
+		if !cfg.SondesActives {
+			break
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Duration(i) * 2 * time.Second):
+			}
+			prom.Tourner(ctx, e, envoyer, journal)
+		}()
 	}
 	// Scan ping de l'IPAM (SPEC § 163) : refusé par le même veto ; séries
 	// sous le nom du collecteur (instance posée par le serveur).

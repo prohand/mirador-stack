@@ -12,7 +12,7 @@ sends over HTTPS.
 
 ## Install (one command)
 
-In mirador: *Machines › Add › Linux or Windows machine*, create the install
+In mirador: *Machines › Add › Linux, Windows or FreeBSD machine*, create the install
 command, then on the Windows machine, in **PowerShell as administrator**,
 paste the Windows command shown. It looks like:
 

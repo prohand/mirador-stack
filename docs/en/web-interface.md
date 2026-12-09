@@ -96,6 +96,17 @@ curl -s https://CONSOLE/sante     # {"etat":"ok"}
 ## 3. Roles and sensitive actions
 
 - **admin**: everything; **read-only**: viewing only.
+- **Limited access** (read-only accounts only): Users › “Modify” ›
+  **Access**, select one or more **sites**, or one or more **groups**
+  (not both). Nothing selected = the whole fleet.
+  - The account only sees **Machines**, **Alerts** and **Logs**, filtered
+    to the machines of those sites (or groups), and “My account”.
+  - Charts, alerts, logs and lists show nothing else, even when the page
+    address is changed by hand.
+  - Other pages (overview, dashboards, settings…) are refused; the home
+    page opens Machines.
+  - A machine moved to another site leaves the access right away.
+  - Making the account “admin” removes the limit.
 - The **2FA code is asked for again** for: accounts, security, enrolment
   tokens and tokens, deleting machines or rules, agent updates, reducing
   retention, notification and backup settings, configuration import.
@@ -385,3 +396,34 @@ Security). There is no offline mode.
 On iPhone: only from the app installed on the home screen. Touching a
 notification opens the alert. Details, firewall and troubleshooting:
 `docs/en/help.md` ("Notifications: app").
+
+## 14. Single sign-on (OpenID Connect)
+
+Keycloak, Authentik, Entra ID, Google, Okta… replace the password.
+Everything is set in **Settings › Single sign-on** (2FA code asked).
+
+1. At the provider: create a "confidential" client (authorization code),
+   with the **redirect URI** shown on the page
+   (`https://YOUR-CONSOLE/login/oidc/callback`).
+2. In mirador: provider address (issuer, e.g.
+   `https://idp.example.com/realms/home`), client ID and secret, interface
+   address, tick "Enable".
+3. A button appears on the login page.
+
+Accounts:
+- **Account name** = `preferred_username` claim (configurable). An e-mail
+  address is only accepted from the given domain; the name is the part
+  before "@".
+- Each account is **linked to one provider identity** at its first login;
+  another identity can no longer open it. Remove the link: Users › Modify ›
+  "Remove SSO link".
+- **Existing account**: everyone links it from **My account › Link my
+  account** (after a password login). Option: link a read-only account with
+  the same name automatically. Never an admin account automatically.
+- **New account** ("Create the account" option): read-only role, or admin
+  if the person is in the **administrators group**.
+- **Required group** (option): only its members get in.
+- **2FA**: mirador's is always asked of admins (sensitive actions); for
+  read-only accounts only if the option is ticked (otherwise, enable
+  two-factor authentication at the provider).
+- Password login stays available (fallback if the provider is down).

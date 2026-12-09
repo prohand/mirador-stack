@@ -8,7 +8,7 @@
 
 <h2 class="titre-section">{{t "1. Quoi ?"}}</h2>
 <nav class="grille choix-ajout" aria-label="{{t "Ce que l'on ajoute"}}">
-<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{t "Machine Linux ou Windows"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe"}} <strong>mirador-agent</strong>.</p></a>
+<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{t "Machine Linux, Windows ou FreeBSD"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe"}} <strong>mirador-agent</strong>.</p></a>
 <a class="carte lien-carte{{if eq $q "collecteur"}} choisi{{end}}"{{if eq $q "collecteur"}} aria-current="page"{{end}} href="/machines/add?quoi=collecteur"><h3>{{t "Collecteur du LAN"}}</h3><p>{{t "Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent."}}</p></a>
 <a class="carte lien-carte{{if eq $q "equipement"}} choisi{{end}}"{{if eq $q "equipement"}} aria-current="page"{{end}} href="/machines/add?quoi=equipement"><h3>{{t "Équipement sans agent"}}</h3><p>{{t "OPNsense (Telegraf), Synology, UniFi, imprimante… Rien à installer dessus."}}</p></a>
 </nav>
@@ -54,11 +54,12 @@
   <label>{{t "Type"}} {{template "choix-liste" (choix "env" "" .D.Listes.Types)}}</label>
   <label>{{t "Groupe"}} {{template "choix-liste" (choix "groupe" "" .D.Listes.Groupes)}}</label>
 </div>
-<details class="options-ajout"><summary>{{t "Options :"}} {{if ne $q "collecteur"}}{{t "envoi,"}} {{end}}{{t "mises à jour, durée du jeton"}}</summary>
+<details class="options-ajout"><summary>{{t "Options :"}} {{if ne $q "collecteur"}}{{t "envoi,"}} {{end}}{{t "mises à jour, proxy, durée du jeton"}}</summary>
 <div class="ligne">
   {{if ne $q "collecteur"}}<label>{{t "Envoyer"}} <select name="envoi"><option value="">{{t "Métriques et logs"}}</option><option value="metriques">{{t "Métriques seulement"}}</option><option value="logs">{{t "Logs seulement"}}</option></select></label>{{end}}
   <label class="case" title="{{t "Ajoute --auto-update à la commande : versions signées installées seules (l'assistant root suit aussi)"}}"><input type="checkbox" name="maj_auto" value="1" checked> {{t "Mises à jour automatiques"}}</label>
   <label>{{t "Jeton valable"}} <select name="duree"><option value="1h">1 h</option><option value="24h" selected>24 h</option><option value="168h">{{t "7 jours"}}</option>{{if ne $q "collecteur"}}<option value="720h">{{t "30 jours (déploiement)"}}</option>{{end}}</select></label>
+  <label title="{{t "La machine ne sort que par un proxy : ajouté à la commande (téléchargement compris) et gardé dans sa configuration. Modifiable ensuite dans Réglages › Configuration des agents."}}">{{t "Proxy HTTP(S)"}} <input name="proxy" maxlength="300" size="22" placeholder="{{t "http://proxy.lan:3128"}}" pattern="https?://[A-Za-z0-9.\-\[\]:]+:[0-9]{1,5}/?"></label>
   {{if ne $q "collecteur"}}<label title="{{t "Plus d'une : jeton de déploiement, pour installer en masse (MSI par GPO ou Intune, Ansible…). Nom vide : chaque machine garde le sien. Chacune reste à approuver."}}">{{t "Machines"}} <input type="number" name="machines" min="1" max="10000" value="1" style="width:6em"></label>{{end}}
 </div></details>
 <div class="ligne">{{template "code2fa"}}<button>{{t "Créer la commande d'installation"}}</button></div>
@@ -66,14 +67,14 @@
 <p class="aide"><small class="aide">{{t "Groupe = mêmes réglages d'agent, et étiquette"}} <code>groupe</code> {{t "des données. Listes :"}} <a href="/settings/sites">{{t "Réglages › Sites, types et groupes"}}</a>.</small></p>
 </section>{{else}}<section class="carte">
 <h2>{{if eq $q "collecteur"}}{{t "3. Sur la machine, en root, coller :"}}{{else}}{{t "3. Sur la machine Linux, en root, coller :"}}{{end}}</h2>
-{{if eq $q "collecteur"}}<pre class="commande" id="commande-ajout">curl -fsSL {{$srv}}/api/agent/v1/install/collecteur -o mirador-collector-install.sh
+{{if eq $q "collecteur"}}<pre class="commande" id="commande-ajout">curl -fsSL{{with .D.Proxy}} -x {{.}}{{end}} {{$srv}}/api/agent/v1/install/collecteur -o mirador-collector-install.sh
  MIRADOR_JETON={{.D.Jeton}} bash mirador-collector-install.sh --serveur {{$srv}}{{if .D.OptionEnvoi}} {{.D.OptionEnvoi}}{{end}}</pre>
-{{else}}<pre class="commande" id="commande-ajout">curl -fsSL {{$srv}}/api/agent/v1/install -o mirador-agent-install.sh
+{{else}}<pre class="commande" id="commande-ajout">curl -fsSL{{with .D.Proxy}} -x {{.}}{{end}} {{$srv}}/api/agent/v1/install -o mirador-agent-install.sh
  MIRADOR_JETON={{.D.Jeton}} bash mirador-agent-install.sh --serveur {{$srv}}{{if .D.OptionEnvoi}} {{.D.OptionEnvoi}}{{end}}</pre>{{end}}
 <p class="ligne"><button type="button" class="secondaire" data-copier="#commande-ajout">{{t "Copier la commande"}}</button>
 <small class="doux">{{if .D.Deploiement}}{{tf "Jeton de déploiement : %d machines au plus, il expire. Il n'est affiché qu'ici : ne pas recharger la page avant d'avoir copié." .D.Deploiement}}{{else}}{{t "Jeton à usage unique, qui expire. Il n'est affiché qu'ici : ne pas recharger la page avant d'avoir copié."}}{{end}} {{template "plus" "aide.md#installation-agent"}}</small></p>
 {{if ne $q "collecteur"}}<h3>{{t "Ou sur une machine Windows, dans PowerShell en administrateur :"}}</h3>
-<pre class="commande" id="commande-windows">$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing {{$srv}}/api/agent/v1/install/windows -OutFile mirador-agent-install.ps1
+<pre class="commande" id="commande-windows">$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing{{with .D.Proxy}} -Proxy {{.}}{{end}} {{$srv}}/api/agent/v1/install/windows -OutFile mirador-agent-install.ps1
 $env:MIRADOR_JETON='{{.D.Jeton}}'; powershell -ExecutionPolicy Bypass -File .\mirador-agent-install.ps1 -Serveur {{$srv}}{{if .D.OptionsWindows}} {{.D.OptionsWindows}}{{end}}</pre>
 <p class="ligne"><button type="button" class="secondaire" data-copier="#commande-windows">{{t "Copier la commande Windows"}}</button>
 <small class="doux">{{t "Windows Server 2016 ou plus récent, Windows 10 ou 11 (64 bits). Pas de mise à jour automatique sous Windows pour l'instant."}}</small></p>
@@ -88,7 +89,12 @@ MIRADOR_JETON={{.D.Jeton}}{{range .D.LignesGPO}}
 {{.}}{{end}}</pre>
 <p class="ligne"><button type="button" class="secondaire" data-copier="#fichier-gpo">{{t "Copier le fichier"}}</button>
 <small class="doux">{{t "Le partage est lisible par les ordinateurs du domaine : le jeton aussi. Chaque machine reste à approuver ; un jeton de déploiement s'arrête au nombre de machines choisi."}}</small></p>
-</details>{{end}}
+</details>
+<h3>{{t "Ou sur une machine FreeBSD, en root (sh ou csh) :"}}</h3>
+<pre class="commande" id="commande-freebsd">curl -fsSL{{with .D.Proxy}} -x {{.}}{{end}} {{$srv}}/api/agent/v1/install/freebsd -o mirador-agent-install-freebsd.sh
+env MIRADOR_JETON={{.D.Jeton}} sh mirador-agent-install-freebsd.sh --serveur {{$srv}}{{if .D.OptionsFreeBSD}} {{.D.OptionsFreeBSD}}{{end}}</pre>
+<p class="ligne"><button type="button" class="secondaire" data-copier="#commande-freebsd">{{t "Copier la commande FreeBSD"}}</button>
+<small class="doux">{{t "FreeBSD 14 ou plus récent (amd64, arm64), curl nécessaire (pkg install curl). Pas de mise à jour automatique sous FreeBSD pour l'instant : relancer la commande."}}</small></p>{{end}}
 </section>
 <section class="carte">
 <h2>{{t "4. Approuver"}}</h2>

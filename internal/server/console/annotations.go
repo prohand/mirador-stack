@@ -213,8 +213,10 @@ func pleinDansL(l i18n.Langue, jours float64) string {
 
 // previsionsDisques : instance|point de montage → jours, pour le filtre donné.
 func (c *Console) previsionsDisques(ctx context.Context, filtre string, t time.Time) map[string]float64 {
+	// Cache par périmètre (compte limité, SPEC § 176) : calcul filtré.
+	cle := perimetreDe(ctx).cle() + filtre
 	c.prevDisques.mu.Lock()
-	if e, ok := c.prevDisques.tout[filtre]; ok && t.Before(e.expire) {
+	if e, ok := c.prevDisques.tout[cle]; ok && t.Before(e.expire) {
 		c.prevDisques.mu.Unlock()
 		return e.v
 	}
@@ -227,7 +229,7 @@ func (c *Console) previsionsDisques(ctx context.Context, filtre string, t time.T
 	if c.prevDisques.tout == nil || len(c.prevDisques.tout) > 100 {
 		c.prevDisques.tout = map[string]entreePrevision{}
 	}
-	c.prevDisques.tout[filtre] = entreePrevision{v: out, expire: t.Add(10 * time.Minute)}
+	c.prevDisques.tout[cle] = entreePrevision{v: out, expire: t.Add(10 * time.Minute)}
 	c.prevDisques.mu.Unlock()
 	return out
 }
@@ -348,7 +350,7 @@ func (c *Console) previsionsSource(ctx context.Context, src sourcePrevision, fil
 // previsionsRAID : volumes RAID des NAS relevés en SNMP (Synology), gardé
 // 10 minutes comme les disques.
 func (c *Console) previsionsRAID(ctx context.Context, t time.Time) map[string]float64 {
-	const cle = "raid"
+	cle := perimetreDe(ctx).cle() + "raid" // par périmètre (SPEC § 176)
 	c.prevDisques.mu.Lock()
 	if e, ok := c.prevDisques.tout[cle]; ok && t.Before(e.expire) {
 		c.prevDisques.mu.Unlock()
