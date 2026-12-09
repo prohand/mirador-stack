@@ -168,12 +168,18 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 	// exclues (Réglages › IPAM) ; même règle : posé ici seulement.
 	delete(fusion, "ipam")
 	delete(fusion, "ipam_voisins")
+	delete(fusion, "ipam_dhcp")
 	regIpam, errIpam := ipam.Lire(ctx, db)
 	if errIpam == nil && regIpam.Actif {
 		fusion["ipam"] = json.RawMessage("true")
 	}
 	if errIpam == nil && regIpam.VoisinsPour(nom) {
 		fusion["ipam_voisins"] = json.RawMessage("true")
+	}
+	// Baux DHCP locaux (SPEC § 167) : source « DHCP » cochée ; l'agent ne lit
+	// que des fichiers aux chemins figés, et n'envoie rien s'il n'en trouve pas.
+	if errIpam == nil && regIpam.Actif && regIpam.Leazone {
+		fusion["ipam_dhcp"] = json.RawMessage("true")
 	}
 	// Collecteur (SPEC § 23.13) : la liste de ses équipements est posée par
 	// le serveur (rattachements de l'interface), jamais saisie à la main.

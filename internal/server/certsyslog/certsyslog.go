@@ -183,7 +183,8 @@ const AnnuaireLetsEncrypt = "https://acme-v02.api.letsencrypt.org/directory"
 
 // Reglages : démarche ACME.
 type Reglages struct {
-	// Fournisseur : fournisseur DNS du défi (vide = deSEC).
+	// Fournisseur : fournisseur DNS du défi. Vide : pas encore choisi, sauf
+	// anciens réglages (JetonChiffre seul) : deSEC.
 	Fournisseur string `json:"fournisseur,omitempty"`
 	// Domaine : zone DNS gérée chez le fournisseur (ex. exemple.org) ; le
 	// nom du certificat doit en faire partie.
@@ -213,9 +214,12 @@ func (r Reglages) AnnuaireEffectif() string {
 	return r.Annuaire
 }
 
-// FournisseurEffectif : fournisseur DNS (deSEC si vide).
+// FournisseurEffectif : fournisseur DNS ; vide s'il n'est pas encore choisi.
+// Plus de fournisseur par défaut (SPEC § 169 : deSEC était celui de
+// l'installation d'origine), sauf pour les anciens réglages qui n'ont que
+// le jeton deSEC (avant le choix du fournisseur).
 func (r Reglages) FournisseurEffectif() string {
-	if r.Fournisseur == "" {
+	if r.Fournisseur == "" && r.JetonChiffre != "" {
 		return "desec"
 	}
 	return r.Fournisseur

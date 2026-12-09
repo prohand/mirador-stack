@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"flag"
 	"fmt"
 	"io"
@@ -70,7 +71,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	}
 	cfg.Fichier = *chemin
 	if *sante {
-		return verifierSante(cfg.EcouteInterface, erreurs)
+		return verifierSante(cfg, erreurs)
 	}
 	if fs.NArg() > 0 {
 		return server.Commande(context.Background(), cfg, fs.Args(), sortie, erreurs)
@@ -101,13 +102,31 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 
 // verifierSante appelle /sante sur l'écoute de l'interface, en local. Sert au
 // healthcheck Docker (l'image ne contient ni curl ni shell).
-func verifierSante(ecoute string, erreurs io.Writer) int {
-	_, port, err := net.SplitHostPort(ecoute)
+func verifierSante(cfg config.Serveur, erreurs io.Writer) int {
+	_, port, err := net.SplitHostPort(cfg.EcouteInterface)
 	if err != nil {
 		return 1
 	}
 	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Get("http://127.0.0.1:" + port + "/sante")
+	adresse := "http://127.0.0.1:" + port + "/sante"
+	if cfg.TLSActif() {
+		// TLS fait par le serveur : on lui parle en HTTPS. Le certificat
+		// n'est pas vérifié : connexion à la machine elle-même, seul le code
+		// de réponse est lu (aucun secret envoyé). Le nom demandé (SNI) est
+		// le premier domaine du TLS automatique, sans quoi aucun certificat
+		// ne serait présenté.
+		nom := ""
+		if len(cfg.TLSAuto) > 0 {
+			nom = cfg.TLSAuto[0]
+		}
+		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{
+			ServerName:         nom,
+			InsecureSkipVerify: true, // #nosec G402 -- boucle locale, code de réponse seul
+			MinVersion:         tls.VersionTLS13,
+		}}
+		adresse = "https://127.0.0.1:" + port + "/sante"
+	}
+	resp, err := client.Get(adresse)
 	if err != nil {
 		fmt.Fprintln(erreurs, err)
 		return 1

@@ -4,11 +4,14 @@ package console
 
 import (
 	"context"
+	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -209,7 +212,7 @@ func TestPageAjouter(t *testing.T) {
 	b := nouveauBanc(t)
 	c, secret := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, "/machines/add?quoi=n-importe-quoi")
-	if !strings.Contains(corps, "Réglages de la machine Linux") || strings.Contains(corps, "MIRADOR_JETON") {
+	if !strings.Contains(corps, "2. Réglages de la machine<") || strings.Contains(corps, "MIRADOR_JETON") {
 		t.Fatal("page d'ajout par défaut")
 	}
 	if _, corps, _ = b.get(c, "/machines/add?quoi=collecteur"); !strings.Contains(corps, `name="type_machine" value="collecteur"`) {
@@ -221,6 +224,40 @@ func TestPageAjouter(t *testing.T) {
 	if !strings.Contains(corps, "Commande à coller") || !strings.Contains(corps, "mirador-agent-install.sh --serveur https://ADRESSE-INGESTION --nom srv-web") ||
 		!strings.Contains(corps, `data-copier="#commande-ajout"`) {
 		t.Fatal("commande absente après création du jeton")
+	}
+	// Même jeton pour Windows (PowerShell), mêmes choix.
+	if !strings.Contains(corps, `mirador-agent-install.ps1 -Serveur https://ADRESSE-INGESTION -Nom srv-web`) ||
+		!strings.Contains(corps, "/api/agent/v1/install/windows") || !strings.Contains(corps, `data-copier="#commande-windows"`) {
+		t.Fatal("commande Windows absente")
+	}
+	// Paquet MSI (SPEC § 170), mêmes choix.
+	if !strings.Contains(corps, "/qn SERVEUR=https://ADRESSE-INGESTION JETON=mirador_enrol_") || !strings.Contains(corps, " NOM=srv-web</pre>") ||
+		!strings.Contains(corps, "MIRADOR_NOM=srv-web</pre>") {
+		t.Fatal("commande MSI absente")
+	}
+	// Jeton de déploiement : pas de nom imposé, puis 50 machines.
+	b.h.avancer(31 * time.Second)
+	_, corps, _ = b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "nom": {"srv-x"}, "machines": {"50"}, "duree": {"720h"}, "code": {b.code(secret)}})
+	if strings.Contains(corps, "MIRADOR_JETON=") {
+		t.Fatal("jeton de déploiement avec un nom imposé")
+	}
+	b.h.avancer(31 * time.Second)
+	_, corps, _ = b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "machines": {"50"}, "duree": {"720h"}, "envoi": {"metriques"}, "code": {b.code(secret)}})
+	if !strings.Contains(corps, "50 machines au plus") || !strings.Contains(corps, "JETON=mirador_enrol_") ||
+		!strings.Contains(corps, "MIRADOR_JOURNAL=non</pre>") || !strings.Contains(corps, "<details open>") {
+		t.Fatal("jeton de déploiement : page incomplète")
+	}
+	// Message de retour traduit (vu sur la démo : « Jeton to déploiement »).
+	if m := i18n.Message(i18n.EN, "jeton de déploiement créé : 300 machines au plus, il n'est affiché qu'ici"); m != "deployment token created: 300 machines at most, it is only shown here" {
+		t.Errorf("message anglais : %q", m)
+	}
+	// MSI : administrateurs ; absent de cette image de test.
+	if code, _, _ := b.get(c, "/machines/msi"); code != http.StatusNotFound {
+		t.Fatalf("MSI absent : %d", code)
+	}
+	_ = os.WriteFile(flotte.CheminMSI(b.c.opt.DossierAgent), []byte("msi"), 0o600)
+	if code, corps, h := b.get(c, "/machines/msi"); code != http.StatusOK || corps != "msi" || !strings.Contains(h.Get("Content-Disposition"), ".msi") {
+		t.Fatalf("MSI : %d %q %q", code, corps, h)
 	}
 	// Nom réservé par l'interface : refusé.
 	b.h.avancer(31 * time.Second)

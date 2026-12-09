@@ -116,7 +116,7 @@ de charge de la partie 7) :
 | Disque ≤ 8 Go | ~1,1 Go métriques brutes (7 j, XOR2) + agrégats + ~1,1 Go logs (30 j) | ✅ |
 
 À confirmer : mesure de 24 h sur le VPS avec les vraies machines
-(`docs/installation-serveur.md` § 5).
+(`docs/migration/installation-en-parallele.md` § 5).
 
 Mesures de la partie 4 (SPEC § 16.6) :
 
@@ -379,7 +379,7 @@ machine de test, 2 cœurs, Alloy en parallèle)**
 dédié à la console, **interface web fonctionnelle**. Points relevés et
 corrigés dans la documentation : connexion à ghcr.io (token classic
 `read:packages`), droits de `server.conf` (utilisateur 65532), vhost nginx
-complet. Suite : `docs/installation-serveur.md` § 3 à 5 (ingestion,
+complet. Suite : `docs/migration/installation-en-parallele.md` § 3 à 5 (ingestion,
 srv-test, mesure de 24 h), puis règles, Telegram en mode ombre, Olvid.
 
 ## Essai sur srv-test (08/11)
@@ -1332,7 +1332,7 @@ L'historique de cette coupure reste faux ; les suivantes seront justes.
 |---|---|
 | Un seul message « Site X injoignable » quand toutes les machines d'un site se taisent, un seul au retour ; bandeau sur l'accueil et Alertes | **fait**, testé (simulation : 3 machines, retour échelonné) ; à valider |
 | Page Alertes › Coupures : coupures retrouvées dans l'historique, bilan par machine (relevés rattrapés, file d'attente, lots jetés, autonomie du tampon) | **fait**, testé (métriques simulées) ; à valider sur la coupure du 16/11 |
-| Guide de l'étape 7 (`docs/bascule-finale.md`) | **écrit** ; à valider |
+| Guide de l'étape 7 (`docs/migration/bascule-finale.md`) | **écrit** ; à valider |
 | SPEC § 18.27 : titre remis à jour (propositions traitées) | **fait** |
 
 Mesures (banc d'essai) :
@@ -1425,7 +1425,7 @@ objectifs du serveur ✅.
 | 4. Syslog TLS (adresse privée, émetteurs filtrés avant le TLS, RFC 5425/5424/3164, fuzzing) + certificat ACME (Let's Encrypt, défi DNS fait par le serveur chez deSEC, Cloudflare, OVHcloud, Gandi, Infomaniak ou CSC, renouvellement, « Renouveler maintenant ») | **fait** (14/11), testé (TLS réel, faux ACME et faux fournisseurs DNS, interface) ; à brancher sur le LAN |
 | 5. SNMP v3 (authPriv, OID figés, noms de snmp_exporter) et sondes de certificats ; mots de passe chiffrés en base | **fait** (14/11), testé (NAS simulé, TLS réel, interface) ; OID à vérifier sur le NAS |
 | 6. Client UniFi natif (compte local ou clé API, certificat vérifié ou épinglé, noms d'unpoller) | **fait** (14/11), testé (contrôleur simulé : UniFi OS, logiciel, clé API) ; à brancher |
-| 7. Mesures sur le LAN, comparaison avec Alloy, retrait d'Alloy et d'unpoller **sur validation** | à faire avec toi (`docs/bascule-collecteur.md`) |
+| 7. Mesures sur le LAN, comparaison avec Alloy, retrait d'Alloy et d'unpoller **sur validation** | à faire avec toi (`docs/migration/bascule-collecteur.md`) |
 
 Première mesure sur le nœud Proxmox (13/11, 37 min après le démarrage, à
 refaire sur 24 h) : agent **21 Mo** résidents (14 Mo de mémoire propre ; les
@@ -2398,6 +2398,136 @@ maintenant « aucune sonde depuis le VPS · N sondes faites par les
 collecteurs (voir leur carte) ». Aucun coût (compte en mémoire, liste déjà
 lue). Test `TestSanteSondesDuServeurSurCollecteur`.
 
+## Application « impersonnelle » (08/12, SPEC § 167) **[À valider]**
+
+Demande : lots 1, 2, 3, 5 et 6 (lot 4, agent Windows : plus tard).
+
+| Lot | Fait | État |
+|---|---|---|
+| 1. Défauts neutres | fuseau du serveur (TZ), pas de pays, anglais hors fr/en ; migration 0049 qui garde les anciens défauts des installations existantes | tests OK |
+| 2. Assistant, modules | `/setup` après la première connexion ; 6 modules masquables (Réglages › Interface › Modules affichés) | tests OK, captures |
+| 3. Règles, webhooks, IPAM | règle « machine muette » pour tous ; Teams et Pushover ; baux DHCP lus par l'agent (dnsmasq, Pi-hole, ISC, Kea) | tests + fuzz OK |
+| 5. Installation, docs | HTTPS intégré (`MIRADOR_TLS_AUTO`) ; `deploy/demarrage-rapide/` (seul, avec Caddy) ; README EN + FR ; démarrage rapide, proxy inverse, deux distributions ; guides de bascule dans `docs/migration/` ; clé publique jointe aux Releases | tests OK ; compose validés (`docker compose config`) ; pas de Docker ici pour un essai réel |
+| 6. Grands parcs | mesures 200 / 500 / 1 500 agents ci-dessous ; tailles conseillées dans le README et `.env.exemple` | 0 erreur aux trois tailles |
+
+**Mesures du lot 6** (agents simulés : 600 séries / 30 s + ~10 lignes de
+logs / 30 s chacun, 68 règles importées + règles mirador ; serveur seul,
+même machine que le générateur, 4 cœurs ; plafond `GOMEMLIMIT` = celui que
+le serveur calcule pour cette taille, SPEC § 141 ; 30 min d'historique
+envoyées d'un coup, puis 20 min de mesure) :
+
+| Agents | Séries actives | Requêtes (20 min) | Erreurs | RAM propre moy. / max | RSS max | CPU moyen | Écrit | Disque après 50 min |
+|---|---|---|---|---|---|---|---|---|
+| 50 (mesure du 11/11, 2 h) | 30 000 | — | 0 | 122 Mo moy. | 157 Mo (compaction comprise) | 0,55 % | ~1,6 Go/jour | — |
+| 200 | 120 000 | 20 798 | 0 | 307 / 344 Mo | 397 Mo | 3,9 % | 81 Ko/s (~6,8 Go/jour) | 167 Mo |
+| 500 | 300 000 | 51 998 | 0 | 699 / 776 Mo | 838 Mo | 11,3 % | 152 Ko/s (~12,8 Go/jour) | 383 Mo |
+| 1 500 | 900 000 | 155 998 | 0 | 1 966 / 2 180 Mo | 2 214 Mo | 32,3 % | 459 Ko/s (~38,7 Go/jour) | 1 063 Mo |
+
+Historique de 30 min (60 lots par agent) absorbé en ~2 min aux trois
+tailles. RAM : ~1,4 Mo par agent (600 séries), linéaire ; le modèle du
+serveur (3,5 Mio par machine, SPEC § 141) garde de la marge.
+
+**Contre les objectifs** :
+- Objectif d'origine (< 256 Mio, < 5 % CPU) : tenu jusqu'à ~50 machines
+  avec 600 séries chacune (mesuré), ~100 au plus. **Dépassé au-delà, comme
+  prévu** : la RAM suit le nombre de séries.
+- Solutions retenues : tailles conseillées par palier (README, `.env.exemple` :
+  768m / 1536m / 4g, et 2 CPU à 1 500) ; les autres plafonds (séries,
+  requêtes simultanées, débit par adresse) s'ajustent seuls au nombre de
+  machines approuvées (SPEC § 141).
+- Écritures disque : ~39 Go/jour à 1 500 (journal d'écriture de la base de
+  métriques + logs) : SSD conseillé pour un grand parc. Pistes si besoin :
+  moins de séries par agent (exclusions, modèles), intervalle de 60 s
+  (÷ 2 sur RAM, CPU et écritures).
+- Non mesuré ici : pic de la compaction (toutes les 2 h ; à 50 agents,
+  RSS max 157 Mo pour 122 Mo en moyenne), interface sous charge à 1 500 machines (pages mesurées à part :
+  `MESURE_GRAND`, SPEC § 141), vraies machines (séries différentes).
+
+**Rien ne change chez l'utilisateur** (installation existante) : anciens
+défauts figés par la migration 0049 (fuseau, pays, assistant marqué
+fait). Seul conseil : `TZ=Europe/Paris` dans le `.env` du VPS, pour l'heure
+des journaux du serveur (le compose passe à `TZ: ${TZ:-UTC}`).
+
+## Agent Windows (09/12, SPEC § 168) **[À valider]**
+
+Demande : « Fais l'agent Windows » (lot 4 de § 167).
+
+| Partie | Fait | Essais |
+|---|---|---|
+| Collecte | CPU, mémoire (et mémoire engagée), volumes, activité disque, réseau, version, services ; noms `node_*` comme sous Linux | calculs testés sous Linux ; collecte réelle : CI Windows |
+| Journaux | *System* et *Application* (wevtapi), même chaîne que journald (masquage, débit) | formats testés sous Linux ; lecture réelle d'un événement écrit : CI Windows |
+| Service | compte virtuel `NT SERVICE\mirador-agent`, relance, droits des dossiers (SDDL), `agent.log` tournant | CI Windows : installation par le script, service en marche sous son compte, retrait |
+| Installation | `mirador-agent-install.ps1` (une commande, affichée dans *Machines › Ajouter*), `-Binaire`, `-Sha256`, `-Desinstaller` | contrôles statiques (Go) ; vraie installation : CI Windows |
+| Serveur | binaires Windows dans l'image et les Releases, routes `install/windows` et `systeme=windows`, modèle « Windows », modèle « Linux » limité à Linux | tests Go |
+| Linux | inchangé (fichiers propres à Linux étiquetés `linux`) | suite complète |
+| Option `MIRADOR_TLS_12=oui` | serveur : TLS 1.2 accepté en plus de 1.3 (ECDHE + AES-GCM / ChaCha20 seulement), pour installer sur Windows Server 2016/2019 et Windows 10 ; désactivée par défaut | vraies poignées de main : 1.2 refusé par défaut, accepté avec l'option, 1.3 préféré, suite faible et TLS 1.1 refusés |
+
+**Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
+- binaire : 8,7 Mo (amd64), 7,9 Mo (arm64) ; image du serveur : +16,5 Mo ;
+- RAM / CPU sous Windows (tâche CI `windows`, Windows Server 2025,
+  2 min 30 de collecte, serveur injoignable) : RAM 17,2 Mo en moyenne,
+  18,1 Mo au pic ; CPU 0,04 % d'un cœur ✅ ;
+- un tour de collecte : 2,2 ms, 26 Ko alloués (≈ 690 séries).
+
+**À valider par l'utilisateur** (sur une machine Windows de test) :
+0. Windows Server 2016/2019 ou Windows 10 : ajouter `MIRADOR_TLS_12=oui`
+   dans le `server.conf` du VPS, puis redémarrer le serveur (seulement si
+   mirador fait lui-même le HTTPS ; derrière nginx, rien à faire ici).
+1. *Machines › Ajouter* : copier la commande Windows, la coller dans
+   PowerShell en administrateur ; approuver la machine.
+2. Me coller la sortie de :
+   `Get-Service mirador-agent; Get-Content C:\ProgramData\mirador-agent\donnees\agent.log -Tail 20`
+3. Vérifier dans l'interface : page de la machine (CPU, mémoire, disques),
+   logs (`ident:System`), modèle « Windows » proposé.
+
+## Application « impersonnelle », suite (09/12, SPEC § 169 et § 170) **[À valider]**
+
+Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
+
+| Point | Fait | Essais |
+|---|---|---|
+| 1. Toutes distributions systemd | script générique ; mises à jour par dnf 4/5 et zypper (sans root, cache local) ; SELinux ; 300M si dnf 5 / zypper | conteneurs systemd : Rocky 9, openSUSE Leap 16, Debian 12 (installation, mesure dans le bac à sable du service, retrait) ; Fedora : collecte |
+| 2. mirador-server par défaut | `--direct` pour l'ancien mode ; installation directe existante gardée | tests Go des scripts, conteneurs |
+| 3. ARMv7 32 bits | agent et collecteur `arm` (script, serveur, signature, Releases, image) | tests sous qemu armv7 |
+| 4. Scripts bilingues | français / anglais selon le système, `--langue`, `-Langue` | conteneur : les deux langues, installation et retrait ; PowerShell : CI Windows |
+| 5. Docs anglaises | `docs/en/` complétée | — |
+| 6. Fuseaux IANA | 418 fuseaux, UTC en tête | tests Go |
+| 7. Syslog sans deSEC par défaut | fournisseur DNS à choisir ; ancienne config deSEC gardée | tests Go |
+| 8. Autorité interne | `--ca` / `-Ca` / `MIRADOR_CA` (agent et collecteur) | vrai serveur TLS signé par une CA de test ; conteneur Debian |
+| 9. MSI Windows | jeton de déploiement (N machines), MSI (Intune, msiexec, GPO avec `mirador-deploiement.conf`), identifiant de demande gardé sur disque | tests Go ; CI Windows : installation silencieuse, mise à jour, GPO, retrait, jeton absent du journal |
+
+**Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
+- agent : inchangé hors mises à jour ; `MIRADOR_CA` : +208 Kio ;
+- mises à jour en attente, toutes les 6 h : dnf 4 82 Mo / 0,3 s, dnf 5
+  149 Mo / 0,7 s, zypper 160 Mo / 1,9 s (processus à part, quelques
+  secondes) → plafond de l'unité 300M sur ces distributions ;
+- image du serveur : +~14 Mo (ARMv7) et +7,1 Mo (MSI) ;
+- serveur : une requête indexée de plus par demande d'enrôlement.
+
+**À valider par l'utilisateur**
+1. RHEL / Rocky / Alma avec SELinux « enforcing » : installer l'agent, puis
+   me coller `systemctl status mirador-agent --no-pager; ls -Z /var/lib/mirador-agent/bin`.
+2. Raspberry Pi en système 32 bits : installer l'agent (commande habituelle).
+3. Windows : *Machines › Ajouter*, « Machines » = 5, « 30 jours » ;
+   télécharger le MSI, puis sur un poste de test, en administrateur :
+   `msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=… JETON=…`
+   (commande affichée) ; approuver le poste ; me coller
+   `Get-Service mirador-agent; Get-Content C:\ProgramData\mirador-agent\donnees\agent.log -Tail 20`.
+4. GPO (si utile) : MSI + `mirador-deploiement.conf` sur un partage,
+   GPO d'installation de logiciel sur une OU de test.
+
+### Site de présentation (09/12, demande de l'utilisateur)
+
+Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :
+site statique en anglais (`index.html`, `docs/`) et en français (`fr/`,
+`fr/docs/`), sans script ni ressource externe. Accueil sombre généré par
+`outils/construire-accueil.py`, documentation générée depuis `docs/` par
+`outils/construire-docs.py` (claire ou sombre selon l'appareil). Aucun
+débordement à 390 px (24 pages vérifiées). Captures prises sur une démo locale
+(serveur + 4 agents Debian, Rocky, Leap en conteneurs, installés avec un jeton
+de déploiement et une autorité interne `--ca`), jeton masqué. Rien n'est
+publié tant que la branche n'est pas fusionnée dans `main` et Pages activé.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2546,6 +2676,12 @@ sommaire de la page).
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
+- SPEC § 167 (application impersonnelle, lots 1, 2, 3, 5, 6) : relire
+  README (anglais par défaut) et `docs/demarrage-rapide.md` ; essayer
+  l'assistant sur une installation neuve (`deploy/demarrage-rapide/`) ;
+  publier l'empreinte de la clé officielle dans `docs/distribution.md` ;
+  rendre public le paquet `ghcr.io/prohand/mirador-server` si le dépôt
+  devient public. Ensuite : lot 4 (agent Windows).
 - SPEC § 164 : après la mise à jour du serveur **et du collecteur** :
   ajouter dhcp2 dans « Serveurs de secours » de la carte Leazone
   (le jeton est redemandé) ; choisir la priorité des noms (Réglages ›

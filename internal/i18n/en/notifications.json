@@ -79,7 +79,6 @@
   "Jeton (facultatif)": "Token (optional)",
   "Webhook": "Webhook",
   "réseau local": "local network",
-  "Home Assistant, Discord, Gotify, Matrix, Slack, Mattermost…": "Home Assistant, Discord, Gotify, Matrix, Slack, Mattermost…",
   "Adresse (secrète)": "URL (secret)",
   "Format": "Format",
   "En-tête secret (facultatif)": "Secret header (optional)",
@@ -561,5 +560,13 @@
   "webhook.url (Matrix) : …/_matrix/client/v3/rooms/<salon>/send/m.room.message attendu": "webhook.url (Matrix): …/_matrix/client/v3/rooms/<room>/send/m.room.message expected",
   "webhook.url : %w": "webhook.url: %w",
   "webhook.url : adresse https://… attendue (sans identifiant dans l'adresse)": "webhook.url: https://… address expected (no credentials in the address)",
-  "webhook.url : http:// seulement avec « réseau local permis » (sinon https://)": "webhook.url: http:// only with \"local network allowed\" (otherwise https://)"
+  "webhook.url : http:// seulement avec « réseau local permis » (sinon https://)": "webhook.url: http:// only with \"local network allowed\" (otherwise https://)",
+  "Home Assistant, Discord, Gotify, Matrix, Slack, Mattermost, Teams, Pushover…": "Home Assistant, Discord, Gotify, Matrix, Slack, Mattermost, Teams, Pushover…",
+  " : adresse du flux « Publier dans un canal lorsqu'une demande webhook est reçue » (application Workflows du canal).": ": address of the “Post to a channel when a webhook request is received” flow (Workflows app of the channel).",
+  " ; en-tête secret = ": "; secret header = ",
+  "jeton_application:clé_utilisateur": "application_token:user_key",
+  "Microsoft Teams": "Microsoft Teams",
+  "Pushover": "Pushover",
+  "webhook.secret (Pushover) : « jeton_application:clé_utilisateur » attendu": "webhook.secret (Pushover): “application_token:user_key” expected",
+  "webhook.url (Pushover) : https://api.pushover.net/1/messages.json attendu": "webhook.url (Pushover): https://api.pushover.net/1/messages.json expected"
 }

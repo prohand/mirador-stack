@@ -26,6 +26,7 @@ import (
 func fonctions(l i18n.Langue) template.FuncMap {
 	f := fonctionsFR()
 	f["langue"] = func() string { return string(l) }
+	f["docs"] = func(chemin string) string { return AdresseDocs + cheminDocs(l, chemin) }
 	// t accepte aussi un texte déjà passé par t ({{template "vide" (t "…")}}
 	// puis {{t .}} dans le morceau) : il n'est ni retraduit de travers ni
 	// échappé deux fois.
@@ -127,3 +128,35 @@ func texteSur(s string) template.HTML {
 }
 
 var echapperTexte = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
+// docsAnglais : page anglaise de chaque page française de docs/ (mêmes
+// ancres « <a id> » des deux côtés).
+var docsAnglais = map[string]string{
+	"aide.md":                    "en/help.md",
+	"administration-serveur.md":  "en/server-administration.md",
+	"agents.md":                  "en/agents.md",
+	"demarrage-rapide.md":        "en/quickstart.md",
+	"distribution.md":            "en/distribution.md",
+	"interface-web.md":           "en/web-interface.md",
+	"proxy-inverse.md":           "en/reverse-proxy.md",
+	"sauvegarde-restauration.md": "en/backup-restore.md",
+	"traduction.md":              "en/translation.md",
+	"windows.md":                 "en/windows.md",
+}
+
+// cheminDocs : lien « En savoir plus » dans la langue de l'interface (page
+// française si elle n'a pas de traduction).
+func cheminDocs(l i18n.Langue, chemin string) string {
+	if l != i18n.EN {
+		return chemin
+	}
+	page, ancre, _ := strings.Cut(chemin, "#")
+	en, ok := docsAnglais[page]
+	if !ok {
+		return chemin
+	}
+	if ancre != "" {
+		return en + "#" + ancre
+	}
+	return en
+}

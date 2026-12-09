@@ -14,6 +14,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/base"
 )
@@ -321,7 +322,7 @@ func TestSourdine(t *testing.T) {
 }
 
 func TestRecurrence(t *testing.T) {
-	r := Recurrence{Jours: []string{"dim"}, Heure: "23:30", Duree: alertes.Duree(2 * time.Hour)}
+	r := Recurrence{Jours: []string{"dim"}, Heure: "23:30", Duree: alertes.Duree(2 * time.Hour), Fuseau: "Europe/Paris"}
 	if err := r.Valider(); err != nil {
 		t.Fatal(err)
 	}
@@ -338,6 +339,11 @@ func TestRecurrence(t *testing.T) {
 		if got := r.enCours(t0); got != attendu {
 			t.Errorf("%s : %v, attendu %v", txt, got, attendu)
 		}
+	}
+	// Fuseau vide : celui du serveur (SPEC § 167), plus « Europe/Paris ».
+	vide := Recurrence{Jours: []string{"dim"}, Heure: "23:30", Duree: alertes.Duree(time.Hour)}
+	if err := vide.Valider(); err != nil || vide.Fuseau != heure.FuseauDefaut() {
+		t.Errorf("fuseau vide : %q (%v), attendu %q", vide.Fuseau, err, heure.FuseauDefaut())
 	}
 	for _, mauvaise := range []Recurrence{
 		{Jours: []string{"lundi"}, Heure: "03:00", Duree: alertes.Duree(time.Hour)},
@@ -358,8 +364,8 @@ func TestRecurrenceRythmes(t *testing.T) {
 		t0, _ := time.ParseInLocation("2006-01-02 15:04", txt, paris)
 		return t0
 	}
-	jour := Recurrence{Rythme: "jour", Jours: []string{"lun"}, Heure: "02:00", Duree: alertes.Duree(time.Hour)}
-	mois := Recurrence{Rythme: "mois", JourMois: 31, Heure: "03:00", Duree: alertes.Duree(2 * time.Hour)}
+	jour := Recurrence{Rythme: "jour", Jours: []string{"lun"}, Heure: "02:00", Duree: alertes.Duree(time.Hour), Fuseau: "Europe/Paris"}
+	mois := Recurrence{Rythme: "mois", JourMois: 31, Heure: "03:00", Duree: alertes.Duree(2 * time.Hour), Fuseau: "Europe/Paris"}
 	for _, r := range []*Recurrence{&jour, &mois} {
 		if err := r.Valider(); err != nil {
 			t.Fatal(err)
@@ -378,7 +384,7 @@ func TestRecurrenceRythmes(t *testing.T) {
 	if d, f := mois.Prochaine(a("2026-11-20 10:00")); !d.Equal(a("2026-11-30 03:00")) || !f.Equal(a("2026-11-30 05:00")) {
 		t.Errorf("prochaine mensuelle : %v → %v", d, f)
 	}
-	sem := Recurrence{Jours: []string{"dim"}, Heure: "03:00", Duree: alertes.Duree(time.Hour)}
+	sem := Recurrence{Jours: []string{"dim"}, Heure: "03:00", Duree: alertes.Duree(time.Hour), Fuseau: "Europe/Paris"}
 	_ = sem.Valider()
 	// 22/11/2026 est un dimanche ; une fenêtre en cours est rendue telle quelle.
 	for depuis, attendu := range map[string]string{"2026-11-20 10:00": "2026-11-22 03:00", "2026-11-22 03:30": "2026-11-22 03:00",

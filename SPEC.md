@@ -1714,7 +1714,7 @@ minute). Données brutes : `docs/mesures/charge-50-agents-2026-11-10.csv`.
 | Écritures | 0,7 Mo/min en régime + 41 Mo par compaction (toutes les 2 h) → **~1,6 Go/jour ≈ 19 Ko/s** | < 1 Mo/s |
 | Comparaison | stack actuelle : ~770 Mio de RAM (VictoriaMetrics 248, VictoriaLogs 187, Grafana 291) | — |
 
-À confirmer sur le VPS par la mesure de 24 h (`docs/installation-serveur.md`
+À confirmer sur le VPS par la mesure de 24 h (`docs/migration/installation-en-parallele.md`
 § 5), avec les vraies machines.
 
 **Image Docker** : construite et essayée par la CI à chaque envoi (démarrage
@@ -1729,7 +1729,7 @@ SQLite garde ses tables temporaires en mémoire : l'image n'a pas de `/tmp`.
 le serveur en marche par un **socket Unix** du dossier des données (0600,
 aucun port réseau, lecture seule).
 
-**Installation sur le VPS** : `docs/installation-serveur.md`, à faire par
+**Installation sur le VPS** : `docs/migration/installation-en-parallele.md`, à faire par
 l'utilisateur. Point relevé : le vhost d'ingestion actuel refuse **au niveau
 du serveur** toute requête sans token de la `map` ; le contrôle est déplacé
 dans les deux anciennes `location` (VictoriaMetrics, VictoriaLogs), et la
@@ -1979,7 +1979,7 @@ un échec (bascule). Vérification sans message : `Ping` chaque minute + état d
 dernier envoi. Option (désactivée par défaut) : message de contrôle quotidien
 vers une discussion technique, pour détecter une coupure même sans alerte.
 
-**Test à faire par l'utilisateur** : `docs/test-olvid.md` (installation sans
+**Test à faire par l'utilisateur** : `docs/migration/test-olvid.md` (installation sans
 port publié, identité, contact, groupe, mesure RAM/CPU/disque avec
 `-Xmx256m` puis `-Xmx128m`, coupure réseau simulée par `iptables` dans
 `DOCKER-USER`). Le module n'est écrit qu'après ce test (§ 10, décidé).
@@ -2064,7 +2064,7 @@ processus, profil du tas après 5 min **avec** les 75 règles, puis 5 min
 | Accusé de réception depuis Telegram | **oui** | fait (ci-dessous) |
 | Nom du collecteur LAN | **`miradorcollector`** | dépendance par défaut `{via="collecteur"}` → `miradorcollector` |
 | `GOGC=50` | **oui** | ajouté au `docker-compose.yml` du serveur |
-| Olvid | test fait en partie (ci-dessous) | coupure à refaire (`docs/test-olvid.md` § 5) |
+| Olvid | test fait en partie (ci-dessous) | coupure à refaire (`docs/migration/test-olvid.md` § 5) |
 | **Demande** : gérer l'invitation Olvid dans l'interface web | **[Décidé]** | étape 5 : page Olvid (lien d'invitation, QR code, invitations en attente, saisie des codes SAS, contacts, choix de la discussion ou du groupe) ; le module Olvid exposera ces actions (appels `Invitation*` et `Contact*` de l'API, clé client seulement) |
 
 **Accusé de réception depuis Telegram**
@@ -5387,7 +5387,7 @@ requête.
 
 ## 40. Étape 7 préparée : guide de bascule finale (demande du 16/11) **[Validé le 18/11]**
 
-`docs/bascule-finale.md` : arrêt de l'ancienne stack en 5 phases, chacune
+`docs/migration/bascule-finale.md` : arrêt de l'ancienne stack en 5 phases, chacune
 réversible par une commande, **rien d'effacé avant la phase E** :
 
 | Phase | Quoi | Retour arrière |
@@ -10751,3 +10751,305 @@ VLAN de Leazone (option 3, plutôt qu'une saisie à la main).
 | Réponse énorme ou piégée | Réponse limitée à 8 Mio, 4 094 VLAN, 32 adresses par interface ; réseaux relus et ramenés à leur forme canonique ; noms nettoyés, 64 caractères, affichés échappés |
 | Faux VLAN pour remplir l'IPAM | Mêmes tailles qu'un sous-réseau trouvé (`ReseauGarde`), limite de sous-réseaux de l'IPAM ; il faut le jeton et le contrôle du serveur Leazone |
 | Fuite du jeton | Inchangé : en-tête Authorization seulement, jamais dans une erreur, un motif ou un journal |
+
+## 167. Application « impersonnelle » : défauts neutres, assistant, règles de base, installation simple, grands parcs (08/12, demande de l'utilisateur) **[À valider]**
+
+But : que mirador serve au plus grand nombre, du homelab au parc
+d'entreprise (~1 500 machines, une seule organisation, pas de
+multi-clients), et plus seulement à l'installation d'origine.
+Lots demandés : 1, 2, 3, 5, 6. Lot 4 (agent Windows, priorité de
+l'utilisateur pour les plateformes) : étape à part, faite le 09/12 (§ 168).
+
+### Lot 1 : valeurs par défaut neutres
+
+- Fuseau par défaut = celui du serveur (`TZ`, sinon `/etc/localtime`,
+  sinon UTC ; paquet `internal/heure`). Remplace « Europe/Paris » partout
+  (interface, notifications, sourdines, fenêtre de mise à jour).
+- Pays de la carte : vide (aucun pays mis en avant).
+- Langue : français si le navigateur demande `fr`, anglais pour toute
+  autre langue (avant : français par défaut).
+- Exemples des scripts et du compose rendus génériques (`TZ: ${TZ:-UTC}`).
+- **Installations existantes inchangées** : la migration 0049 fige les
+  anciens défauts (fuseau Europe/Paris, pays FR, assistant déjà fait) si
+  un compte existe déjà. Rien à faire chez l'utilisateur, sauf mettre
+  `TZ=Europe/Paris` dans le `.env` pour les dates des journaux du serveur.
+
+### Lot 2 : assistant de premier démarrage, modules masquables
+
+- `/setup` (admin) : après la première connexion, tant qu'il n'est pas
+  fait. Langue et fuseau, adresses (interface, agents), modules utilisés,
+  IPAM, modèles d'alertes automatiques, suite (machine ou notifications).
+  « Passer » le marque fait. Revoir : *Réglages › Interface*.
+- Modules masquables (réglage `modules`, liste de ceux masqués) : Docker,
+  bande passante, SNMP, UniFi, Leazone, Olvid. Masquer n'arrête rien et
+  ne supprime rien : menus et sections cachés ; une section qui a déjà
+  une configuration reste affichée.
+- Mode **ombre** gardé par défaut (sûreté : pas d'envoi sans canal
+  vérifié) ; l'assistant l'explique.
+
+### Lot 3 : règles de base, webhooks, IPAM sans Leazone
+
+- Règle « machine muette » posée pour toute installation (comme les autres
+  règles mirador : une fois, sans écraser une règle du même nom).
+- Webhooks prêts : **Microsoft Teams** (carte adaptative, Workflows) et
+  **Pushover** (formulaire, priorité selon la gravité). Discord, Slack,
+  Mattermost, Gotify, Matrix existaient.
+- IPAM sans Leazone : l'agent lit les **baux DHCP** de la machine
+  (dnsmasq, Pi-hole, ISC dhcpd, Kea), chemins fixes, et produit la même
+  série que Leazone (`mirador_dhcp_bail_info`). Capacité `ipam_dhcp` :
+  la clé est retirée pour les anciens agents. Activé avec l'IPAM et sa
+  source DHCP.
+
+### Lot 5 : installation simple, documentation, deux distributions
+
+- **HTTPS intégré** (facultatif) : `MIRADOR_TLS_AUTO=nom[,nom]` obtient et
+  renouvelle le certificat (ACME, défi TLS-ALPN-01 sur le port 443 ;
+  Let's Encrypt par défaut, `MIRADOR_TLS_AUTO_ACME` pour une autorité
+  interne d'entreprise, `MIRADOR_TLS_AUTO_EMAIL` en contact). Bibliothèque
+  `golang.org/x/crypto/acme/autocert` (BSD, déjà dépendance via
+  x/crypto : aucune dépendance nouvelle). Exclusif des fichiers
+  `MIRADOR_TLS_CERTIFICAT`/`_CLE`. Comptes et certificats dans
+  `MIRADOR_DONNEES/acme` (0700). Échec d'obtention : avertissement dans le
+  journal (une fois par minute).
+- Contrôle de santé (`-sante`) en HTTPS quand le TLS est fait par le
+  serveur (avant : le healthcheck Docker échouait avec des certificats en
+  fichiers).
+- `deploy/demarrage-rapide/` : compose seul (HTTPS intégré, ports 443 et
+  9440) et `avec-caddy/` (deux noms, aucun port publié par mirador).
+  Mémoire et CPU réglables dans `.env` pour les grands parcs.
+- Documentation : README anglais (par défaut) et français, démarrage
+  rapide, proxy inverse (Caddy, Traefik, nginx, Pangolin), deux
+  distributions. Guides propres à l'installation d'origine déplacés dans
+  `docs/migration/` (installation en parallèle, bascules, essai Olvid).
+- **Deux distributions** :
+  1. officielle : image `ghcr.io/prohand/mirador-server`, binaires signés
+     par la CI du projet ; la CI joint désormais la **clé publique**
+     (`mirador-cle-publique.txt`) à chaque Release ; son empreinte est à
+     publier dans le README par le mainteneur (canal indépendant) ;
+  2. la sienne : fork avec ses propres secrets de signature (la CI publie
+     sous son propre compte, `GITHUB_REPOSITORY_OWNER`), ou sans GitHub
+     (`docker build`, `make agent`, `mirador-release signer`, publication à
+     la main). Le dépôt des versions est déjà un réglage de l'interface.
+
+### Lot 6 : grands parcs
+
+- Mesures 200, 500 et 1 500 agents simulés (600 séries / 30 s + logs),
+  0 erreur : RAM ~1,4 Mo par agent (2,2 Go à 1 500), CPU 32 % d'un cœur à
+  1 500, ~39 Go écrits par jour à 1 500. Tableau : `PROGRES.md`.
+- Le serveur ajustait déjà ses plafonds au parc (SPEC § 141). Ajout :
+  tailles conseillées du conteneur par palier (README, `.env.exemple` ;
+  mémoire, GOMEMLIMIT et CPU réglables dans `.env` du démarrage rapide).
+- Test de charge : plafond mémoire réglable (`GOMEMLIMIT_SERVEUR`) et
+  redémarrage du serveur après création des jetons (plafonds de N
+  machines tout de suite, comme en production après 5 min).
+
+### Coût (RAM / CPU / disque)
+
+| Ajout | Coût |
+|---|---|
+| Fuseau du serveur, langue | aucun (lu au démarrage) |
+| Assistant, modules | une ligne de réglage ; un `map` de 6 entrées par page |
+| Règle machine muette | une règle de plus (évaluée toutes les 30 s, une série par machine) |
+| Teams, Pushover | rien hors envoi |
+| Baux DHCP (agent, si activé) | relu toutes les 5 min : 4 096 baux ISC = 7,7 ms et ~7 Mo passagers ; dnsmasq 2,2 ms ; rien gardé hors les séries |
+| HTTPS intégré | certificats en mémoire (quelques Ko), renouvellement en tâche de fond ; poignée de main TLS 1.3 par connexion (les agents gardent leurs connexions) |
+
+### Modèle de menaces
+
+| Menace | Réponse |
+|---|---|
+| Installation neuve exposée avant le premier compte | Inchangé : jeton à usage unique dans le journal, 2FA obligatoire, assistant réservé aux admins |
+| Assistant détourné pour changer l'adresse d'ingestion | Admin seulement, code 2FA demandé si l'adresse change, audit |
+| Masquer un module pour cacher une activité | Masquer ne coupe ni la collecte ni les alertes ; changement audité |
+| Fichier de baux piégé (agent) | Chemins fixes (aucun chemin reçu du serveur), 8 Mio lus au plus, 4 096 baux, adresses et MAC vérifiées, noms nettoyés (64 caractères) ; fuzzing |
+| Webhook Teams/Pushover vers une autre adresse | Adresse vérifiée (HTTPS, chemin attendu pour Pushover), secret au format attendu, chiffré au repos ; protection SSRF existante des webhooks |
+| Abus du TLS automatique (demandes de certificats pour n'importe quel nom) | Liste blanche des noms ; un nom inconnu est refusé sans demande à l'autorité ; 10 noms au plus |
+| Annuaire ACME malveillant | Réglé seulement dans le fichier de démarrage (root sur l'hôte), HTTPS obligatoire, sans identifiants dans l'adresse |
+| Vol des clés TLS | Dossier `acme` 0700 dans le volume des données (déjà sensible), utilisateur 65532 |
+| Interface exposée sans proxy (HTTPS intégré) | Adresse du client = adresse de connexion (pas d'en-tête cru) ; verrouillage, CSP, 2FA inchangés |
+| Contrôle de santé sans vérification du certificat | Boucle locale seulement, aucun secret envoyé, seul le code lu |
+| Fausse clé publique « officielle » | Empreinte à vérifier par un canal indépendant (README) ; une installation ne croit que les clés collées dans son interface |
+
+## 168. Agent Windows (09/12, demande de l'utilisateur : lot 4 de § 167) **[À valider]**
+
+But : superviser aussi les machines Windows (serveurs et postes), avec le
+même serveur, les mêmes tableaux et les mêmes règles. Même agent (un seul
+code Go), compilé pour Windows ; les parties propres à Linux sont isolées
+par des étiquettes de compilation (`//go:build linux`, fichiers `_windows.go`).
+
+### Choix
+
+| Sujet | Choix | Pourquoi (coût, sécurité) |
+|---|---|---|
+| Langage, dépendances | Go, `golang.org/x/sys/windows` (déjà présent, BSD) ; aucune nouvelle dépendance | Binaire statique (~8 Mo), pas de cgo, pas de WMI (WMI : COM, plus lent, ~10 Mo de RAM en plus) |
+| Mesures | API Win32 en lecture : `NtQuerySystemInformation` (CPU), `GlobalMemoryStatusEx`, `GetDiskFreeSpaceEx` + `IOCTL_DISK_PERFORMANCE`, `GetIfTable2Ex`, `RtlGetVersion` + registre, `EnumServicesStatusEx` | Aucun compteur de performance (PDH) : pas de DLL lourde, pas de droits d'administrateur |
+| Noms de métriques | Ceux de Linux (`node_*`), plus `windows_service_running` et `windows_memory_commit_*` | Tableaux, règles de base et alertes servent aux deux ; une seule série par service (pas une par état comme windows_exporter : ÷ 7 séries) |
+| Services | 1 série par service (≤ 2 000), configuration relue toutes les heures ; services « par utilisateur » (`_1a2b3`) regroupés | Coût constant ; noms bornés (pas d'explosion de séries) |
+| Journaux | *System* et *Application* via `wevtapi.dll` (EvtQuery toutes les 5 s, numéro d'événement mémorisé) ; niveaux 0-4 ; *Security* non lu | Pas de programme externe ; reprise après arrêt (12 h au plus, comme journald) ; même traitement (masquage, débit, bruit) que journald |
+| Service | `golang.org/x/sys/windows/svc` ; compte virtuel `NT SERVICE\mirador-agent` ; démarrage automatique différé ; relance 10 s / 30 s / 60 s | Pas de mot de passe, pas de droit d'administrateur ; configuration changée : relance dans le même processus (pas d'`exec` sous Windows) |
+| Fichiers | `C:\Program Files\mirador-agent` (binaire) ; `C:\ProgramData\mirador-agent` (configuration, service en lecture) et `\donnees` (token, état, tampon, `agent.log` 4 Mio × 2 ; service en modification) ; droits posés par l'agent (`-service installer`, SDDL, héritage coupé) | Le service ne peut changer ni son binaire ni sa configuration |
+| Installation | `mirador-agent-install.ps1` (PowerShell 5.1, servi par le serveur, `/api/agent/v1/install/windows`) ; binaire `…/install/binary?arch=…&systeme=windows`, avec le jeton ; empreinte SHA-256 comparée, option `-Sha256` | Même parcours que Linux (une commande, jeton à usage unique dans un en-tête) |
+| Binaires | Embarqués dans l'image du serveur (+16,5 Mo : amd64 + arm64) et joints aux Releases | Installation sans accès à GitHub |
+| Mises à jour automatiques | **Pas en v1** (relancer le script) | Remplacer l'exécutable d'un service en marche + retour arrière : à faire à part |
+| Capacités annoncées | `surveillance`, `checks`, `verifier` | Le serveur n'envoie pas les réglages sans objet (Proxmox, IPAM, direct, éléments) |
+| Empreinte de la machine | `MachineGuid` (registre) au lieu de `/etc/machine-id` | Lien token ↔ machine conservé |
+| Modèle de surveillance | `windows.json` (détection `node_uname_info{sysname="Windows"}`) ; `linux.json` limité à `sysname="Linux"` | Les règles Linux (systemd, swap, inodes…) ne s'appliquent plus aux machines Windows |
+
+Pas sous Windows en v1 : charge, swap, températures, SMART, pare-feu,
+certificats, Docker, processus, ports ouverts, Proxmox, IPAM, relevé en
+direct, assistant root, veille (OOM, systemd), mises à jour automatiques.
+
+### Modèle de menaces
+
+| Menace | Parade |
+|---|---|
+| Binaire piégé servi par un serveur compromis | **Écart avec Linux** : pas de signature Ed25519 vérifiable par PowerShell 5.1, pas d'Authenticode. Empreinte SHA-256 du serveur (même connexion HTTPS) ; `-Binaire` + `-Sha256` avec `SHA256SUMS` de la Release pour un contrôle indépendant du serveur. Documenté (docs/windows.md) |
+| Jeton intercepté ou visible | En-tête `Authorization`, jamais dans l'adresse ; `$env:MIRADOR_JETON` possible (hors historique) ; usage unique, expire |
+| Élévation par le service | Compte virtuel sans droits d'administrateur ; binaire et `agent.conf` non modifiables par lui |
+| Lecture du token par un utilisateur local | `donnees\` : SYSTEM, Administrateurs et le service seulement (DACL protégée) ; l'agent refuse un token lisible par Tout le monde / Utilisateurs / Utilisateurs authentifiés (lecture de la DACL : les droits Unix rendus par Go sont fictifs sous Windows) |
+| Exécution d'ordres à distance | Inchangé : aucune commande, configuration distante typée ; `-service` est une action locale de l'administrateur |
+| Journaux d'événements : données sensibles | Masquage identique à journald (mots de passe, tokens, clés, cartes) ; journal *Security* non lu |
+| Explosion de séries ou de mémoire | Services ≤ 2 000, textes bornés (128 car.), message ≤ 16 Kio, 5 000 événements par journal et par tour, 256 sources gardées ouvertes |
+| Faux serveur pendant l'installation | HTTPS obligatoire (`https://` exigé), validation du certificat par Windows ; aucune option pour la désactiver |
+
+### Limites connues
+
+- TLS 1.3 seul par défaut quand mirador gère lui-même le HTTPS : PowerShell
+  sous Windows Server 2016/2019 et Windows 10 ne peut pas télécharger
+  (l'agent lui-même, en Go, n'est pas concerné). Solutions : option
+  `MIRADOR_TLS_12=oui` (ci-dessous), proxy inverse avec TLS 1.2, ou
+  `-Binaire` + `-Sha256` (message clair du script).
+- Un seul groupe de processeurs (≤ 64 processeurs logiques).
+- Pas d'essai sur un vrai Windows dans l'environnement de développement :
+  tests des calculs sous Linux, et tâche CI `windows` (runner Windows
+  réel) : collecteurs, journaux d'événements, installation du service par
+  le script, désinstallation, mesure RAM / CPU.
+
+### Mesure (CI Windows Server 2025, 09/12)
+
+- Agent au premier plan, 2 min 30 de collecte, serveur injoignable (envois
+  en échec, mise en tampon) : RAM 17,2 Mo en moyenne, 18,1 Mo au pic ;
+  CPU 0,04 % d'un cœur. Objectifs (< 30 Mio, < 1 %) tenus.
+- Un tour de collecte : 2,2 ms, 26 Ko alloués (≈ 690 séries).
+
+### Option `MIRADOR_TLS_12` (09/12, demande de l'utilisateur)
+
+- `server.conf` : `MIRADOR_TLS_12=oui` (défaut : non) ; refusée si le TLS
+  n'est pas fait par mirador (derrière un proxy, le proxy choisit).
+- Effet : version minimale TLS 1.2 sur les deux écoutes ; suites TLS 1.2
+  limitées à ECDHE (ECDSA ou RSA) + AES-GCM ou ChaCha20-Poly1305 ;
+  TLS 1.3 négocié dès que le client le connaît (Go le préfère toujours).
+  Celles de Windows Server 2016/2019 et Windows 10 y sont.
+- Coût : nul (aucune mémoire ni calcul en plus ; poignée de main TLS 1.2
+  à peine plus longue).
+- Menaces : pas de suite sans confidentialité persistante, pas de CBC, pas
+  de TLS 1.0/1.1 (testé : `TestOptionTLS12`, vraies poignées de main) ;
+  risque restant : TLS 1.2 bien configuré, accepté par les référentiels
+  actuels (ANSSI, NIST SP 800-52r2).
+
+## 169. Application « impersonnelle », suite : toutes distributions, armv7, deux langues, autorité interne (09/12, demande de l'utilisateur) **[À valider]**
+
+Demande : « Fait tout sauf 10 » (liste d'améliorations proposée le 09/12 ;
+le point 10, connexion unique OIDC, est écarté). Le MSI Windows (point 9)
+est au § 170.
+
+### Choix
+
+| Sujet | Choix | Pourquoi (coût, sécurité) |
+|---|---|---|
+| Distributions | Toute distribution Linux **avec systemd** (Debian, Ubuntu, RHEL, Rocky, Alma, Fedora, openSUSE…) ; le script vérifie systemd, `useradd`, `runuser`, `install`, `sha256sum`, pas le nom de la distribution | L'agent est un binaire statique : seul le service (systemd) dépend du système |
+| Mises à jour en attente | `apt` (inchangé), `dnf` 4 et 5, `zypper`, choisis selon ce qui est installé ; lancés **sans root**, sur le cache local (`-C`, `--no-refresh`) ; mêmes séries `apt_*` | Aucun accès réseau ni verrou de paquets par l'agent ; dnf a besoin d'un `HOME` (dossier d'état `paquets/`) et d'un `/var/tmp` privé (`PrivateTmp=yes`) |
+| Redémarrage requis (dnf/zypper) | Noyau le plus récent de `/lib/modules` ≠ noyau en marche | Lecture de dossiers, sans programme externe |
+| Plafond mémoire | `MemoryMax=300M` si dnf 5 ou zypper est présent (sinon 150M inchangé) | dnf 5 : 149 Mo au pic, zypper : 160 Mo, toutes les 6 h, compté dans l'unité de l'agent |
+| SELinux | Dossiers des binaires étiquetés `bin_t` (`semanage fcontext`, sinon `chcon`) ; retiré à la désinstallation | Sans cela, systemd refuse de lancer un binaire de `/var/lib` sous SELinux « enforcing » |
+| Mode par défaut | `mirador-server` (jeton) ; l'ancien mode direct (nginx/Alloy, VictoriaMetrics) derrière `--direct` ; une installation directe existante le reste | L'utilisateur nouveau n'a que mirador-server |
+| ARMv7 32 bits | `GOARCH=arm GOARM=7`, nom d'architecture `arm` partout (script, serveur, signature, Releases) ; agent et collecteur, Linux seulement | Raspberry Pi 2/3/4 en système 32 bits ; image du serveur +~14 Mo |
+| Langue des scripts | Français si `LC_ALL` / `LC_MESSAGES` / `LANG` (Linux) ou la langue de Windows commence par `fr`, anglais sinon ; `--langue fr|en`, `-Langue` | Aucun coût ; fichiers écrits et valeurs d'option inchangés |
+| Documentation anglaise | `docs/en/` complétée (aide, administration, sauvegarde, interface, traduction) | — |
+| Fuseaux horaires | Liste IANA complète (418, de `zone.tab`), UTC en tête | Liste figée dans le code (pas de lecture de `/usr/share/zoneinfo`, absent de l'image) |
+| Certificat syslog | Plus de fournisseur DNS par défaut (deSEC était celui de l'utilisateur) : à choisir ; une ancienne configuration avec un jeton deSEC le garde | Neutre pour tout le monde, sans rien casser |
+| Autorité interne (`MIRADOR_CA`) | Fichier PEM (`--ca`, `-Ca`) copié dans `/etc/mirador-agent/ca.pem` ; ses autorités **s'ajoutent** à celles du système ; seuls des certificats d'autorité (CA) sont acceptés ; 1 Mio au plus | Serveur derrière une PKI d'entreprise sans toucher au magasin du système ; +208 Kio de RAM (copie du magasin) |
+
+### Modèle de menaces
+
+| Menace | Parade |
+|---|---|
+| dnf / zypper lancés par l'agent modifient le système | Sans root (utilisateur `mirador-agent`), en lecture du cache (`-C`, `--no-refresh`) ; bac à sable systemd inchangé (`ProtectSystem=strict`, aucune capacité) |
+| Sortie de dnf / zypper piégée | Lecture bornée, noms et versions filtrés comme pour apt ; zypper en XML (`encoding/xml`, pas d'entité externe en Go) |
+| Autorité interne malveillante ajoutée | Choisie par l'administrateur de la machine (fichier root, 0644) ; certificats non-CA refusés ; le magasin du système reste en place (pas de remplacement) |
+| Étiquette SELinux trop large | `bin_t` sur les seuls dossiers des binaires de l'agent ; retirée à la désinstallation |
+| Script lancé dans une langue inattendue | Seuls les messages changent ; contrôles, codes de sortie et fichiers identiques (tests Go des scripts inchangés) |
+
+### Limites connues
+
+- Systèmes sans systemd (Alpine/OpenRC, conteneurs) : refusés par le script.
+- dnf 4 sur une machine sans cache local (jamais de `dnf makecache`) :
+  aucune mise à jour connue, l'agent le signale (`apt_check_ok=0`).
+- Essais réels faits ici (conteneurs avec systemd) : Rocky 9 (dnf 4),
+  Fedora (dnf 5, collecte seulement), openSUSE Leap 16 (zypper), Debian 12 ;
+  ARMv7 : tests de l'agent et du collecteur sous qemu. À valider chez
+  l'utilisateur : RHEL/Rocky avec SELinux « enforcing », Raspberry Pi 32 bits.
+
+### Mesures (09/12)
+
+| Outil | Mémoire au pic | Durée | Fréquence |
+|---|---|---|---|
+| dnf 4 (Rocky 9) | 82 Mo | 0,3 s | toutes les 6 h |
+| dnf 5 (Fedora) | 149 Mo | 0,7 s | toutes les 6 h |
+| zypper (Leap 16) | 160 Mo | 1,9 s | toutes les 6 h |
+
+Le reste du temps, l'agent est inchangé (pas de processus en plus).
+
+## 170. Paquet MSI Windows et jeton de déploiement (09/12, demande de l'utilisateur : point 9 de § 169) **[À valider]**
+
+But : installer l'agent Windows sur beaucoup de postes à la fois, par GPO,
+Intune ou tout outil qui lance `msiexec`, sans script PowerShell ni jeton
+différent par machine.
+
+### Choix
+
+| Sujet | Choix | Pourquoi (coût, sécurité) |
+|---|---|---|
+| Jeton de déploiement | Un jeton pour **N machines** (2 à 10 000), valable 30 jours au plus, agents seulement, sans nom imposé (chaque machine garde son nom d'hôte) ; *Machines › Ajouter*, option « Machines », ou `mirador-server jeton -machines N` | Une seule valeur à mettre dans la GPO ; chaque machine reste **en attente d'approbation** (approbation groupée possible) |
+| En base | Colonnes `utilisations_max` et `parent_id` (migration 0050) ; chaque machine a sa ligne « fille » (empreinte de jeton + identifiant de l'installation), qui suit ensuite les règles d'un jeton à usage unique | Aucune nouvelle règle de sécurité à écrire : celles de l'usage unique s'appliquent ; une requête indexée de plus par demande |
+| Identifiant de la demande | Gardé sur disque (`donnees\jeton.id`, `/var/lib/mirador-agent/jeton.id`), effacé une fois le token reçu | Un poste qui redémarre en attendant l'approbation reste reconnu (il était refusé avant : identifiant tiré à chaque démarrage) |
+| Paquet | MSI x64 construit **sous Linux** par `wixl` + `msibuild` (msitools, LGPL) : `deploy/agent/mirador-agent.wxs`, `construire-msi.sh` ; dans l'image du serveur, les Releases, `make msi` | Pas de Windows ni de WiX pour construire ; +7,1 Mo dans l'image ; arm64 : non (wixl ne le fait pas : script PowerShell) |
+| Ce que fait le MSI | Copie `mirador-agent.exe` dans `Program Files`, puis lance (en SYSTEM) `mirador-agent.exe -msi …` : même travail que le script PowerShell (dossiers et droits, service, `agent.conf`, jeton, vérification, démarrage) | Une seule logique, en Go, testée ; échec : installation annulée |
+| Propriétés | `SERVEUR`, `JETON`, `NOM`, `SITE`, `ENV`, `CA`, `SANSLOGS=1`, `SANSMETRIQUES=1` | Intune et `msiexec /qn` |
+| GPO | Sans propriété : réglages lus dans `mirador-deploiement.conf`, posé à côté du MSI (même partage) ; affiché par l'interface | Une GPO d'installation de logiciel ne passe pas de propriétés |
+| Mise à jour, réparation | Nouvelle version du MSI sans propriété : configuration gardée ; même version : remplace l'ancienne (`AllowSameVersionUpgrades`) | Pas de produit en double dans « Programmes » |
+| Retrait | Service arrêté et supprimé, programme retiré ; configuration et état gardés dans `ProgramData` | Comme `-Desinstaller` sans `-Purger` |
+| Téléchargement | *Machines › Ajouter* (administrateurs, `/machines/msi`) ou `…/install/binary?arch=amd64&systeme=windows&format=msi` avec le jeton | Le MSI ne contient aucun secret |
+
+### Modèle de menaces
+
+| Menace | Parade |
+|---|---|
+| Jeton de déploiement volé (partage GPO lisible par les ordinateurs du domaine) | Chaque machine reste **en attente** : rien n'est envoyé ni reçu avant l'approbation ; nombre de machines et durée bornés ; jeton visible seulement dans l'interface, à sa création |
+| Inondation de demandes avec un jeton volé | Places limitées (N) ; limites par adresse inchangées (1/s, rafale 20 ; 10 échecs) ; demandes refusées sans créer de place |
+| Jeton dans les journaux | `MsiHiddenProperties=JETON` et action marquée `HideTarget` (ligne de commande jamais écrite dans le journal de msiexec) ; vérifié par la CI |
+| Une installation suit la demande d'une autre | Ligne fille par identifiant aléatoire (128 bits) ; comparaison à temps constant inchangée |
+| MSI piégé | **Non signé (Authenticode)**, comme l'exécutable : empreinte dans `SHA256SUMS` de la Release ; à télécharger depuis l'interface (HTTPS) ou la Release |
+| Élévation par l'action du MSI | Action `-msi` locale, lancée par Windows Installer en SYSTEM ; mêmes contrôles que le script ; le service tourne ensuite sous son compte virtuel sans droits |
+| Exécution d'ordres à distance | Inchangé : `-msi` n'est jamais demandé par le serveur |
+
+### Limites connues
+
+- MSI non signé : SmartScreen peut avertir à l'ouverture manuelle (pas
+  avec GPO, Intune ou `msiexec /qn`).
+- Grands parcs derrière une seule adresse (NAT) : 20 demandes d'affilée
+  puis 1 par seconde ; l'agent réessaie (30 s à 5 min), aucune perte.
+- Pas de mise à jour automatique sous Windows (§ 168) : déployer la
+  nouvelle version du MSI.
+- wixl place parfois une action « Before=InstallFinalize » hors de la
+  transaction (erreur 2762 vue en CI) : `construire-msi.sh` fixe les numéros
+  de séquence (Retirer 3450, Configurer 6500) et refuse un MSI mal ordonné.
+- Sous MSYS2 (CI Windows), msibuild ne réécrit pas le MSI, sans erreur : le
+  script y passe les mêmes requêtes SQL à Windows Installer (COM).
+
+### Mesures (09/12)
+
+- Construction du MSI : < 1 s ; taille 7,1 Mo (agent 12,8 Mo compressé).
+- Serveur : une requête indexée de plus par demande d'enrôlement ; aucune
+  mémoire en plus.
+- Agent : inchangé (l'action `-msi` ne tourne qu'à l'installation).

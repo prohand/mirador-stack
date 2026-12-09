@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"syscall"
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/majagent"
@@ -134,7 +133,7 @@ func MettreAJourAssistant(cfg config.Agent, cible string) (string, error) {
 
 // lireSansLien : fichier ordinaire, sans suivre de lien, sans bloquer, borné.
 func lireSansLien(chemin string, max int64) ([]byte, error) {
-	f, err := os.OpenFile(chemin, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0) // #nosec G304 -- dossier de l'agent, nom vérifié
+	f, err := os.OpenFile(chemin, drapeauxSansLien, 0) // #nosec G304 -- dossier de l'agent, nom vérifié
 	if err != nil {
 		return nil, err
 	}

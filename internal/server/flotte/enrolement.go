@@ -26,8 +26,8 @@ var (
 	formatVersion     = regexp.MustCompile(`^[0-9A-Za-z.+_-]{1,40}$`)
 )
 
-// Architectures acceptées.
-var architectures = map[string]bool{"amd64": true, "arm64": true}
+// Architectures acceptées (arm : ARMv7 32 bits, SPEC § 169).
+var architectures = map[string]bool{"amd64": true, "arm64": true, "arm": true}
 
 // Messages renvoyés à l'agent (courts, sans détail utile à un attaquant).
 const (
@@ -94,15 +94,50 @@ func (f *Flotte) traiter(ctx context.Context, d protocole.DemandeEnrolement, ip 
 	}
 	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
 
-	e := ingestion.Empreinte(d.Jeton)
 	var (
-		idJeton, expire, utilise, remis int64
-		machine                         sql.NullInt64
-		identifiant                     string
-		etiq                            Etiquettes
+		idJeton, expire, utilise, remis, max int64
+		machine                              sql.NullInt64
+		identifiant                          string
+		etiq                                 Etiquettes
 	)
-	err = tx.QueryRowContext(ctx, `SELECT id, expire_le, utilise_le, token_remis_le, machine_id, identifiant, site, env, groupe, nom, type FROM jetons_enrolement WHERE empreinte = ?`,
-		e[:]).Scan(&idJeton, &expire, &utilise, &remis, &machine, &identifiant, &etiq.Site, &etiq.Env, &etiq.Groupe, &etiq.Nom, &etiq.TypeMachine)
+	lire := func(e [32]byte) error {
+		return tx.QueryRowContext(ctx, `SELECT id, expire_le, utilise_le, token_remis_le, machine_id, identifiant, site, env, groupe, nom, type, utilisations_max FROM jetons_enrolement WHERE empreinte = ?`,
+			e[:]).Scan(&idJeton, &expire, &utilise, &remis, &machine, &identifiant, &etiq.Site, &etiq.Env, &etiq.Groupe, &etiq.Nom, &etiq.TypeMachine, &max)
+	}
+	// Jeton de déploiement (SPEC § 170) : chaque installation a sa ligne
+	// « fille », d'empreinte propre (jeton + identifiant aléatoire de
+	// l'installation). Cherchée d'abord : une machine déjà en attente reste
+	// suivie, même si le jeton de déploiement a expiré ou est épuisé.
+	fille := ingestion.Empreinte(d.Jeton + "\n" + d.Identifiant)
+	err = lire(fille)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = lire(ingestion.Empreinte(d.Jeton))
+		if err == nil && max > 0 {
+			// Première demande de cette installation : une place de plus
+			// est prise, si le jeton est encore valable et pas épuisé.
+			if expire <= maintenant.Unix() {
+				return refus(msgJetonInvalide)
+			}
+			var prises int64
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jetons_enrolement WHERE parent_id = ?`, idJeton).Scan(&prises); err != nil {
+				return rep, false, err
+			}
+			if prises >= max {
+				return refus(msgJetonInvalide)
+			}
+			res, err := tx.ExecContext(ctx, `INSERT INTO jetons_enrolement(empreinte, expire_le, cree_par, cree_le, site, env, groupe, nom, type, parent_id)
+				VALUES (?, ?, 'deploiement', ?, ?, ?, ?, '', ?, ?)`, fille[:], expire, maintenant.Unix(), etiq.Site, etiq.Env, etiq.Groupe, etiq.TypeOuDefaut(), idJeton)
+			if err != nil {
+				return rep, false, err
+			}
+			if idJeton, err = res.LastInsertId(); err != nil {
+				return rep, false, err
+			}
+			// La ligne fille suit les règles d'un jeton à usage unique neuf
+			// (refus du nom : annulée avec la transaction, place rendue).
+			utilise, remis, max, machine, identifiant, etiq.Nom = 0, 0, 0, sql.NullInt64{}, "", ""
+		}
+	}
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return refus(msgJetonInvalide)

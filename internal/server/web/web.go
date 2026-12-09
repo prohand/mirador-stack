@@ -18,9 +18,14 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"golang.org/x/crypto/acme"
+	"golang.org/x/crypto/acme/autocert"
 )
 
 // Options des serveurs.
@@ -29,8 +34,16 @@ type Options struct {
 	EcouteInterface string
 	TLSCertificat   string
 	TLSCle          string
-	Proxys          []netip.Prefix // adresses de nginx (X-Forwarded-For accepté)
-	Journal         *slog.Logger
+	// TLS automatique (SPEC § 167) : noms servis, contact, annuaire ACME
+	// (vide : Let's Encrypt) et dossier où garder comptes et certificats.
+	TLSAuto         []string
+	TLSAutoEmail    string
+	TLSAutoAnnuaire string
+	TLSAutoCache    string
+	// TLS12 : TLS 1.2 accepté en plus de 1.3 (anciens Windows, SPEC § 168).
+	TLS12   bool
+	Proxys  []netip.Prefix // adresses de nginx (X-Forwarded-For accepté)
+	Journal *slog.Logger
 	// Agents et Interface : gestionnaires des routes (fournis par le serveur).
 	Agents    http.Handler
 	Interface http.Handler
@@ -58,6 +71,12 @@ const (
 // Nouveau prépare les deux serveurs (sans les démarrer).
 func Nouveau(opt Options) *Serveurs {
 	cfgTLS := &tls.Config{MinVersion: tls.VersionTLS13}
+	if len(opt.TLSAuto) > 0 {
+		cfgTLS = configTLSAuto(opt)
+	}
+	if opt.TLS12 {
+		accepterTLS12(cfgTLS)
+	}
 	base, annuler := context.WithCancel(context.Background())
 	nouveau := func(adr string, h http.Handler) *http.Server {
 		return &http.Server{
@@ -77,7 +96,7 @@ func Nouveau(opt Options) *Serveurs {
 	iface := ip(EntetesSecurite(opt.Interface))
 	// Revue du 28/11 : nginx déclaré et pas de TLS ici, l'interface ne
 	// répond qu'à nginx et à la machine elle-même (healthcheck Docker).
-	if len(opt.Proxys) > 0 && opt.TLSCertificat == "" {
+	if len(opt.Proxys) > 0 && !opt.tlsActif() {
 		iface = SeulementProxy(opt.Proxys, opt.Journal)(iface)
 	}
 	return &Serveurs{
@@ -86,6 +105,65 @@ func Nouveau(opt Options) *Serveurs {
 		agents:  nouveau(opt.EcouteAgents, ip(opt.Agents)),
 		iface:   nouveau(opt.EcouteInterface, iface),
 	}
+}
+
+// suitesTLS12 : seules suites TLS 1.2 acceptées : échange de clé ECDHE
+// (confidentialité persistante) et chiffrement authentifié (GCM,
+// ChaCha20). Celles de Windows Server 2016/2019 et Windows 10 sont
+// dedans (ECDHE-RSA et ECDHE-ECDSA avec AES-GCM). TLS 1.3 reste préféré.
+var suitesTLS12 = []uint16{
+	tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+	tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+	tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+	tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+	tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+	tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+}
+
+// accepterTLS12 ouvre TLS 1.2 (option MIRADOR_TLS_12), avec les suites
+// ci-dessus seulement.
+func accepterTLS12(c *tls.Config) {
+	c.MinVersion = tls.VersionTLS12
+	c.CipherSuites = suitesTLS12
+}
+
+// tlsActif : le TLS est fait ici (fichiers ou automatique).
+func (o Options) tlsActif() bool { return o.TLSCertificat != "" || len(o.TLSAuto) > 0 }
+
+// configTLSAuto : certificat obtenu et renouvelé seul par ACME (défi
+// TLS-ALPN-01 : l'autorité joint le port 443, qui doit mener à l'une des
+// deux écoutes). Seuls les noms déclarés sont servis : un nom inconnu ne
+// déclenche aucune demande. Comptes et certificats restent dans le dossier
+// des données (0700), réutilisés au redémarrage.
+func configTLSAuto(opt Options) *tls.Config {
+	m := &autocert.Manager{
+		Prompt:     autocert.AcceptTOS,
+		HostPolicy: autocert.HostWhitelist(opt.TLSAuto...),
+		Cache:      autocert.DirCache(opt.TLSAutoCache),
+		Email:      opt.TLSAutoEmail,
+	}
+	if opt.TLSAutoAnnuaire != "" {
+		m.Client = &acme.Client{DirectoryURL: opt.TLSAutoAnnuaire}
+	}
+	cfg := m.TLSConfig()
+	cfg.MinVersion = tls.VersionTLS13
+	// Échec d'obtention (DNS, port 443 fermé, limite de l'autorité…) : sans
+	// ce message, il ne serait visible qu'en debug (erreur de poignée de
+	// main TLS). Au plus une fois par minute ; noms non déclarés ignorés
+	// (balayages d'Internet).
+	obtenir := cfg.GetCertificate
+	var dernier atomic.Int64
+	cfg.GetCertificate = func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+		c, err := obtenir(hello)
+		if err != nil && slices.Contains(opt.TLSAuto, strings.ToLower(hello.ServerName)) {
+			if t := time.Now().Unix(); t-dernier.Load() >= 60 {
+				dernier.Store(t)
+				opt.Journal.Warn("certificat TLS automatique indisponible", "nom", hello.ServerName, "erreur", err)
+			}
+		}
+		return c, err
+	}
+	return cfg
 }
 
 // Demarrer ouvre les deux écoutes ; une erreur d'ouverture est renvoyée tout
@@ -98,9 +176,13 @@ func (s *Serveurs) Demarrer() error {
 		}
 		go func(srv *http.Server, l net.Listener) {
 			var err error
-			if s.opt.TLSCertificat != "" {
+			switch {
+			case len(s.opt.TLSAuto) > 0:
+				// Certificat fourni par TLSConfig.GetCertificate (ACME).
+				err = srv.ServeTLS(l, "", "")
+			case s.opt.TLSCertificat != "":
 				err = srv.ServeTLS(l, s.opt.TLSCertificat, s.opt.TLSCle)
-			} else {
+			default:
 				err = srv.Serve(l)
 			}
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -68,7 +69,7 @@ func ReglagesDefaut() Reglages {
 			alertes.Info:          {Attente: alertes.Duree(30 * time.Second), Intervalle: 5 * m, Rappel: 720 * m},
 		},
 		ReglesPanne:  []string{"AgentMuet", "ProxmoxMuet", "OpnsenseMuet", "UnifiMuet", "SynologyInjoignable"},
-		Fuseau:       "Europe/Paris",
+		Fuseau:       heure.FuseauDefaut(), // SPEC § 167 : plus « Europe/Paris » en dur
 		Canaux:       CanauxDefaut(),
 		HeuresCalmes: func() *HeuresCalmes { h := HeuresCalmesDefaut(); return &h }(),
 	}

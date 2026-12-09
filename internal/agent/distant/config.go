@@ -95,6 +95,9 @@ type ConfigDistante struct {
 	// Voisins ARP / NDP (SPEC § 163). Envoyé seulement aux agents qui
 	// annoncent la capacité « ipam_voisins ».
 	IpamVoisins *bool `json:"ipam_voisins,omitempty"`
+	// Baux DHCP locaux (SPEC § 167). Envoyé seulement aux agents qui
+	// annoncent la capacité « ipam_dhcp ».
+	IpamDhcp *bool `json:"ipam_dhcp,omitempty"`
 
 	// Intervalle de récupération de cette configuration (5 à 60 min).
 	Recuperation *config.Duree `json:"recuperation,omitempty"`
@@ -171,6 +174,7 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	affecter(&a.NiveauLog, d.NiveauLog)
 	affecter(&a.Ipam, d.Ipam)
 	affecter(&a.IpamVoisins, d.IpamVoisins)
+	affecter(&a.IpamDhcp, d.IpamDhcp)
 	if d.Recuperation != nil {
 		r := time.Duration(*d.Recuperation)
 		if r < 5*time.Minute || r > time.Hour {

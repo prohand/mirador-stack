@@ -84,6 +84,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.d.outputs.code }}
+      windows: ${{ steps.d.outputs.windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,6 +97,7 @@ jobs:
           BRANCHE: ${{ github.ref }}
         run: |
           code=true
+          windows=true
           base="$AVANT"
           # Branche autre que main : comparer à main (point de départ commun),
           # jamais au push précédent. Sinon un push de documentation juste
@@ -113,9 +115,15 @@ jobs:
               && ! printf '%s\n' "$fichiers" | grep -qx 'THIRD-PARTY.md'; then
               code=false
             fi
+            # Agent Windows : seulement si son code (ou ce qu'il utilise) change.
+            if [ -n "$fichiers" ] && ! printf '%s\n' "$fichiers" | grep -Eq '^(internal/agent/|cmd/mirador-agent/|internal/protocole/|internal/relance/|internal/version/|internal/adresses/|internal/motif/|internal/sondes/|cles/|deploy/agent/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)'; then
+              windows=false
+            fi
           fi
+          [ "$code" = true ] || windows=false
           echo "code=$code" >>"$GITHUB_OUTPUT"
-          echo "code modifié : $code"
+          echo "windows=$windows" >>"$GITHUB_OUTPUT"
+          echo "code modifié : $code ; agent Windows touché : $windows"
 
   controles:
     name: Formatage, Licences, Gosec, Govulncheck, Compilation
@@ -163,6 +171,163 @@ jobs:
       # (TestSauvegardeRestauration, internal/server).
       - name: Tests
         run: go test -race ./...
+
+  # Agent Windows (SPEC § 168) sur un vrai Windows : tests propres à
+  # Windows (collecteurs, journaux d'événements), installation du service
+  # par mirador-agent-install.ps1, puis mesure RAM / CPU pendant 2 min 30.
+  # Minutes Windows comptées double : seulement quand le code de l'agent
+  # change (ou main, dimanche, lancement à la main) ; durée ~5 min.
+  windows:
+    name: Agent Windows (tests, installation, mesure)
+    needs: changements
+    if: needs.changements.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Tests propres à Windows
+        run: |
+          go test -count=1 -v -run 'Windows|Evenement|Curseur|Priorite|Requete|SecondesModes|NettoyerTexte|ChaineUTF16|InterfaceGardee|ModeDemarrage|NomService' ./internal/agent/collect ./internal/agent/journal ./internal/agent/config
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          go test -run XXX -bench CollecteursWindows -benchmem -benchtime 200x ./internal/agent/collect
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Compilation et collecte de contrôle
+        run: |
+          $ErrorActionPreference = 'Stop'
+          go build -trimpath -o mirador-agent.exe ./cmd/mirador-agent
+          if ($LASTEXITCODE -ne 0) { throw 'compilation en échec' }
+          $d = Join-Path $env:RUNNER_TEMP 'essai'
+          New-Item -ItemType Directory -Path $d | Out-Null
+          $tok = Join-Path $d 'token'
+          'ci-token-0123456789abcdef0123456789' | Set-Content -NoNewline $tok
+          # Droits stricts, sinon l'agent refuse le jeton (lisible par
+          # « Utilisateurs » par héritage dans RUNNER_TEMP).
+          icacls $tok /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' "${env:USERNAME}:F" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'icacls en échec' }
+          @(
+            'MIRADOR_NOM=ci-windows', 'MIRADOR_SITE=ci', 'MIRADOR_ENV=ci',
+            'MIRADOR_URL_METRIQUES=https://127.0.0.1:9/api/v1/write',
+            'MIRADOR_URL_LOGS=https://127.0.0.1:9/insert/jsonline',
+            "MIRADOR_FICHIER_TOKEN=$d\token", "MIRADOR_FICHIER_CURSEUR=$d\curseur"
+          ) -join "`n" | Set-Content -NoNewline (Join-Path $d 'agent.conf')
+          $sortie = ./mirador-agent.exe -une-fois -config (Join-Path $d 'agent.conf')
+          if ($LASTEXITCODE -ne 0) { throw 'collecte de contrôle en échec' }
+          $sortie | Select-Object -First 40
+          $n = ($sortie | Measure-Object).Count
+          if ($n -lt 50 -or -not ($sortie -match '^windows_service_running')) { throw "collecte incomplète : $n séries" }
+          "$n séries" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          ./mirador-agent.exe -self-test -config (Join-Path $d 'agent.conf')
+          if ($LASTEXITCODE -ne 0) { throw 'self-test en échec' }
+      - name: Installation du service (mirador-agent-install.ps1), puis retrait
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Serveur injoignable : l'agent attend l'enrôlement, le service tourne.
+          ./deploy/agent/mirador-agent-install.ps1 -Serveur https://127.0.0.1:9 -Jeton mirador_enrol_ci_0123456789abcdef -Binaire ./mirador-agent.exe -Nom ci-windows
+          if ($LASTEXITCODE -ne 0) { throw 'installation en échec' }
+          Start-Sleep -Seconds 15
+          $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
+          "Service : $($s.State), compte $($s.StartName), $($s.PathName)"
+          if ($s.State -ne 'Running' -or $s.StartName -ne 'NT SERVICE\mirador-agent') { throw 'service pas en marche sous son compte virtuel' }
+          $log = Join-Path $env:ProgramData 'mirador-agent\donnees\agent.log'
+          Get-Content $log -Tail 20
+          if (-not (Select-String -Path $log -Pattern 'enr' -Quiet)) { throw 'journal de l''agent sans tentative d''enrôlement' }
+          icacls (Join-Path $env:ProgramData 'mirador-agent')
+          icacls (Join-Path $env:ProgramData 'mirador-agent\donnees')
+          ./deploy/agent/mirador-agent-install.ps1 -Desinstaller -Purger
+          if ($LASTEXITCODE -ne 0) { throw 'désinstallation en échec' }
+          if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
+      # Paquet MSI (SPEC § 170) : construit avec wixl et msibuild (msitools
+      # de MSYS2, présent sur l'image Windows de GitHub) ; requêtes SQL par
+      # Windows Installer (COM), msibuild n'écrivant rien sous MSYS2.
+      - name: Paquet MSI (installation silencieuse, mise à jour, GPO, retrait)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:MSYSTEM = 'UCRT64'; $env:CHERE_INVOKING = '1'
+          $bash = 'C:\msys64\usr\bin\bash.exe'
+          & $bash -lc 'pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-msitools >/dev/null && wixl --version'
+          if ($LASTEXITCODE -ne 0) { throw 'msitools (MSYS2) indisponible' }
+          # Deux constructions : deux ProductCode, pour essayer la mise à jour.
+          foreach ($n in 1, 2) {
+            & $bash -lc "bash deploy/agent/construire-msi.sh mirador-agent.exe 0.0.0 msi$n/mirador-agent-windows-amd64.msi"
+            if ($LASTEXITCODE -ne 0) { throw 'construction du MSI en échec' }
+          }
+          $jeton = 'mirador_enrol_ci_msi_0123456789abcdef'
+          $journal = Join-Path $env:RUNNER_TEMP 'msi.log'
+          function Msi([string[]]$arguments) {
+            $p = Start-Process msiexec.exe -ArgumentList ($arguments + @('/qn', '/l*v', "`"$journal`"")) -Wait -PassThru
+            if ($p.ExitCode -ne 0) {
+              Select-String -Path $journal -Pattern 'Return value 3|returned actual error|Error \d{4}' -Context 12, 2 | Select-Object -First 3 | ForEach-Object { $_.Context.PreContext; $_.Line; $_.Context.PostContext }
+              $j = Join-Path $env:ProgramData 'mirador-agent\installation-msi.log'
+              if (Test-Path $j) { 'installation-msi.log :'; Get-Content $j -Tail 10 }
+              throw "msiexec : code $($p.ExitCode)"
+            }
+          }
+          function Verifier([string]$quoi) {
+            Start-Sleep -Seconds 10
+            $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
+            "$quoi : service $($s.State), compte $($s.StartName)"
+            if ($s.State -ne 'Running' -or $s.StartName -ne 'NT SERVICE\mirador-agent') { throw "$quoi : service pas en marche" }
+            $fuites = Select-String -Path $journal -SimpleMatch $jeton
+            if ($fuites) {
+              # Jeton d'essai (factice) : on montre les lignes, jeton masqué, pour trouver la fuite.
+              $fuites | Select-Object -First 8 | ForEach-Object { "$($_.LineNumber): $($_.Line.Replace($jeton, '<JETON>'))" }
+              throw "$quoi : le jeton est dans le journal de msiexec"
+            }
+          }
+          $conf = Join-Path $env:ProgramData 'mirador-agent\agent.conf'
+          # 1. Installation avec propriétés (Intune, msiexec).
+          Msi @('/i', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"", 'SERVEUR=https://127.0.0.1:9', "JETON=$jeton", 'NOM=ci-msi', 'SANSLOGS=1')
+          Verifier 'installation'
+          Get-Content $conf
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_JOURNAL=non' -Quiet)) { throw 'SANSLOGS ignorée' }
+          # 2. Mise à jour sans propriété : configuration gardée.
+          Msi @('/i', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
+          Verifier 'mise à jour'
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_NOM=ci-msi' -Quiet)) { throw 'configuration perdue à la mise à jour' }
+          $n = @(Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").Count
+          if ($n -ne 1) { throw "$n produits mirador-agent installés (1 attendu)" }
+          # 3. Retrait : service et programme retirés, configuration gardée.
+          Msi @('/x', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
+          if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
+          if (Test-Path (Join-Path $env:ProgramFiles 'mirador-agent\mirador-agent.exe')) { throw 'programme encore présent' }
+          if (-not (Test-Path $conf)) { throw 'configuration effacée au retrait' }
+          Remove-Item -Recurse -Force (Join-Path $env:ProgramData 'mirador-agent')
+          # 4. GPO : aucune propriété, réglages à côté du MSI.
+          "MIRADOR_SERVEUR=https://127.0.0.1:9`nMIRADOR_JETON=$jeton`nMIRADOR_SITE=gpo`n" | Set-Content -NoNewline msi1/mirador-deploiement.conf
+          Msi @('/i', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
+          Verifier 'GPO'
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SITE=gpo' -Quiet)) { throw 'mirador-deploiement.conf ignoré' }
+          Msi @('/x', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
+          Remove-Item -Recurse -Force (Join-Path $env:ProgramData 'mirador-agent')
+          'Paquet MSI : installation, mise à jour, GPO et retrait réussis' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+      - name: Mesure RAM / CPU (2 min 30 de collecte, au premier plan)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $conf = Join-Path $env:RUNNER_TEMP 'essai\agent.conf'
+          $err = Join-Path $env:RUNNER_TEMP 'agent-err.txt'
+          $p = Start-Process -FilePath ./mirador-agent.exe -ArgumentList '-config', $conf -PassThru -RedirectStandardError $err
+          Start-Sleep -Seconds 30
+          $p.Refresh(); $cpu0 = $p.TotalProcessorTime.TotalSeconds
+          $ram = @()
+          for ($i = 0; $i -lt 15; $i++) { Start-Sleep -Seconds 10; $p.Refresh(); $ram += $p.WorkingSet64 }
+          $p.Refresh(); $cpu = ($p.TotalProcessorTime.TotalSeconds - $cpu0) / 150 * 100
+          $resume = "Agent Windows : RAM {0:N1} Mo (moyenne), {1:N1} Mo (pic) ; CPU {2:N2} % d'un cœur sur 150 s" -f (($ram | Measure-Object -Average).Average / 1MB), ($p.PeakWorkingSet64 / 1MB), $cpu
+          $arrete = $p.HasExited
+          if (-not $arrete) { Stop-Process -Id $p.Id -Force }
+          'Fin du journal de l''agent :'
+          if (Test-Path $err) { Get-Content $err -Tail 15 }
+          if ($arrete) { throw "l'agent s'est arrêté pendant la mesure (code $($p.ExitCode))" }
+          $resume
+          $resume | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
 
   # Fuzzing : à chaque envoi sur une branche (pas pour un tag : le commit
   # étiqueté est déjà passé par ici). 16 cibles × 15 s, coupées en DEUX

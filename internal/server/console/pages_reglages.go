@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/logs"
+	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
@@ -53,6 +54,7 @@ func (c *Console) routesReglages() {
 	m.HandleFunc("POST /settings/agents/masking", c.lecture(c.postTestMasquage))
 	m.HandleFunc("GET /settings/interface", c.lecture(c.pageInterface))
 	m.HandleFunc("POST /settings/interface", c.admin(c.postInterface))
+	m.HandleFunc("POST /settings/interface/modules", c.admin(c.postModules))
 	m.HandleFunc("GET /settings/status-page", c.lecture(c.pageStatutReglage))
 	m.HandleFunc("POST /settings/status-page", c.admin(c.postStatut))
 	m.HandleFunc("GET /settings/olvid", c.admin(c.pageOlvid)) // lien d'invitation, contacts : admins seulement
@@ -973,7 +975,8 @@ type ReglagesInterface struct {
 }
 
 func interfaceDefaut() ReglagesInterface {
-	return ReglagesInterface{Fuseau: "Europe/Paris", Theme: "auto", GeoIP: true, Menu: "gauche", PaysCarte: "FR"}
+	// Fuseau : celui du serveur ; pays de la carte : aucun (SPEC § 167).
+	return ReglagesInterface{Fuseau: heure.FuseauDefaut(), Theme: "auto", GeoIP: true, Menu: "gauche"}
 }
 
 // normaliserIngestion : « https://hôte[:port] » seul (pas de chemin, de
@@ -1060,16 +1063,8 @@ type donneesInterface struct {
 	GeoTestIP, GeoTestPays string
 	GeoTestErreur          string
 	Fuseaux                []string
+	Modules                []caseModule // modules affichés (SPEC § 167)
 }
-
-// fuseauxProposes : fuseaux courants (liste du sélecteur ; le fuseau réglé
-// est ajouté s'il n'y est pas).
-var fuseauxProposes = []string{"UTC", "Europe/Paris", "Europe/Brussels", "Europe/Zurich", "Europe/Luxembourg", "Europe/Monaco",
-	"Europe/London", "Europe/Lisbon", "Europe/Madrid", "Europe/Berlin", "Europe/Rome", "Europe/Amsterdam", "Europe/Athens",
-	"Europe/Helsinki", "Europe/Moscow", "Africa/Casablanca", "Africa/Algiers", "Africa/Tunis", "Africa/Dakar", "Africa/Abidjan",
-	"Indian/Reunion", "Indian/Mayotte", "America/Martinique", "America/Guadeloupe", "America/Cayenne", "America/Montreal",
-	"America/Toronto", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Pacific/Tahiti",
-	"Pacific/Noumea", "Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"}
 
 // pageStatutReglage : Réglages › Page de statut (onglet à part, demande du 21/11).
 func (c *Console) pageStatutReglage(q *req) {
@@ -1105,10 +1100,11 @@ func (c *Console) pageInterface(q *req) {
 			}
 		}
 	}
-	d.Fuseaux = slices.Clone(fuseauxProposes)
+	d.Fuseaux = slices.Clone(heure.Fuseaux)
 	if !slices.Contains(d.Fuseaux, d.Fuseau) {
 		d.Fuseaux = append([]string{d.Fuseau}, d.Fuseaux...)
 	}
+	d.Modules = casesModules(lireModules(q.r.Context(), c.db), false)
 	c.rendre(q, "interface", "Interface", "reglages", d)
 }
 

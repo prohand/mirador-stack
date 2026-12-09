@@ -31,16 +31,27 @@ func (a *Agent) EntetesMachine(entetes map[string]string) map[string]string {
 // § 19.8, idée reprise de Beszel). Si l'administrateur lie le token à la
 // machine, un token copié sur une autre machine est refusé.
 //
-// C'est l'empreinte SHA-256 de /etc/machine-id (32 chiffres hexadécimaux),
+// C'est l'empreinte SHA-256 de /etc/machine-id (sous Windows : MachineGuid,
+// HKLM\SOFTWARE\Microsoft\Cryptography, lisible sans droits particuliers) (32 chiffres hexadécimaux),
 // jamais l'identifiant lui-même : il ne quitte pas la machine. Vide si le
 // fichier manque (l'en-tête n'est alors pas envoyé).
 func EmpreinteMachine(chemin string) string {
 	if chemin == "" {
 		chemin = FichierIdentifiantMachine
 	}
-	brut, err := os.ReadFile(chemin) // #nosec G304 -- chemin fixe (constante ci-dessus ; variable dans les tests)
-	id := strings.TrimSpace(string(brut))
-	if err != nil || len(id) < 16 || len(id) > 128 {
+	var id string
+	if chemin == FichierIdentifiantMachine {
+		id = identifiantSysteme() // Windows : MachineGuid ; ailleurs : vide
+	}
+	if id == "" {
+		brut, err := os.ReadFile(chemin) // #nosec G304 -- chemin fixe (constante ci-dessus ; variable dans les tests)
+		if err != nil {
+			return ""
+		}
+		id = string(brut)
+	}
+	id = strings.TrimSpace(id)
+	if len(id) < 16 || len(id) > 128 {
 		return ""
 	}
 	h := sha256.Sum256([]byte("mirador-empreinte-machine:" + id))

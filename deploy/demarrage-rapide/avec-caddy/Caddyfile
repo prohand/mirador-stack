@@ -1,0 +1,29 @@
+# Caddy in front of mirador-server / Caddy devant mirador-server.
+# Certificates: automatic (Let's Encrypt). Caddy sets X-Forwarded-For to
+# the real client address; mirador trusts it only from Caddy (MIRADOR_PROXY).
+
+# Web interface / interface web
+{$MIRADOR_DOMAINE} {
+	reverse_proxy mirador-server:9441
+}
+
+# Agents: only their API. / Agents : seulement leur API.
+{$MIRADOR_DOMAINE_AGENTS} {
+	request_body /api/agent/* {
+		max_size 8MB
+	}
+	handle /api/agent/* {
+		reverse_proxy mirador-server:9440 {
+			# Agent updates are large / mises à jour de l'agent
+			transport http {
+				read_timeout 600s
+			}
+		}
+	}
+	handle /sante {
+		reverse_proxy mirador-server:9440
+	}
+	handle {
+		respond 404
+	}
+}

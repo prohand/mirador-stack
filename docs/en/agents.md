@@ -1,0 +1,164 @@
+# Installing agents
+
+`mirador-agent` sends a machine's metrics and logs to mirador-server, over
+HTTPS. It **opens no port** and **runs no command** received from the
+server. Français : [../agents.md](../agents.md).
+
+## How it works
+
+1. In mirador: *Machines › Add › Linux or Windows machine*. Optionally pick
+   the name, site, type and group, then **Create the install command**: an
+   **enrolment token** is created.
+2. Paste the command shown on the machine (as root on Linux, as
+   administrator on Windows).
+3. The machine shows up in *Machines › To approve*: approve it. It then
+   gets its own token and starts sending.
+
+The token is single-use and expires (1 h, 24 h or 7 days). It is shown only
+once. For many machines, see [Mass installation](#mass-installation).
+
+## Linux
+
+Any distribution **with systemd**: Debian, Ubuntu, RHEL, Rocky, Alma,
+Fedora, openSUSE, Arch… CPUs: amd64, arm64 and **armv7** (Raspberry Pi on a
+32-bit system).
+
+```sh
+curl -fsSL https://mirador.example.org/api/agent/v1/install -o mirador-agent-install.sh
+MIRADOR_JETON=mirador_enrol_… bash mirador-agent-install.sh --serveur https://mirador.example.org
+```
+
+Useful options (full list: header of the script):
+
+| Option | Effect |
+|---|---|
+| `--nom NAME` | machine name (default: short hostname; a name that is too common, such as `localhost`, is refused) |
+| `--site S`, `--env T` | proposed site and type (the interface decides at approval) |
+| `--sans-logs`, `--sans-metriques` | send only metrics, or only logs |
+| `--auto-update` | signed updates installed automatically |
+| `--ca FILE` | internal certificate authority (PEM), when the server certificate comes from a company PKI; copied to `/etc/mirador-agent/ca.pem` |
+| `--langue fr\|en` | language of the messages (default: the system's) |
+| `--direct` | old mode without mirador-server (VictoriaMetrics / VictoriaLogs behind a proxy) |
+| `--desinstaller` | remove the agent (then delete the machine in the interface) |
+
+What the script does: `mirador-agent` system user without root rights,
+binary in `/var/lib/mirador-agent/bin`, configuration in
+`/etc/mirador-agent`, hardened systemd service, small root helper (every
+15 min) for the measurements that need root.
+
+### Pending updates
+
+The agent counts the packages to update with the machine's own tool: `apt`
+(Debian, Ubuntu), `dnf` (RHEL, Rocky, Alma, Fedora) or `zypper` (openSUSE).
+It runs them **without root**, on the local cache, every 6 h. The system
+keeps the cache up to date (`apt`, `dnf-makecache`, `zypper` jobs): nothing
+to do.
+
+With `dnf` 5 or `zypper`, the memory limit of the service goes from 150 to
+300 MB (these tools take ~150 MB for a few seconds).
+
+### SELinux
+
+With SELinux "enforcing" (RHEL, Rocky, Alma, Fedora), the script labels the
+binary folders (`bin_t`); otherwise systemd refuses to start the agent. The
+label is removed on uninstall.
+
+## Windows
+
+Windows Server 2016 to 2025, Windows 10 and 11, 64-bit. Details:
+[windows.md](windows.md).
+
+**One machine**: paste the Windows command shown by the interface into
+PowerShell as administrator.
+
+**Many machines**: MSI package (GPO, Intune, `msiexec`), see below.
+
+## Mass installation
+
+### Deployment token
+
+In *Machines › Add*, open **Options** and set **Machines** above 1 (up to
+10,000); validity up to **30 days**. The same token then works for that
+number of machines. No name is imposed: each machine keeps its hostname.
+Each machine still has **to be approved** (button "Approve the N" in
+*Machines*, above the pending machines).
+
+From the command line on the server:
+
+```sh
+mirador-server jeton -machines 200 -duree 720h -site hq -groupe desktops
+```
+
+### Windows: MSI package
+
+Download the MSI from *Machines › Add* (**Download the MSI** button) or from
+the releases page (`mirador-agent-VERSION-windows-amd64.msi`).
+
+**Intune or msiexec** (silent):
+
+```bat
+msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.org JETON=mirador_enrol_…
+```
+
+Properties: `SERVEUR` (server), `JETON` (token), `NOM` (name), `SITE`,
+`ENV`, `CA` (PEM file), `SANSLOGS=1` (no logs), `SANSMETRIQUES=1` (no
+metrics). The token is never written to the msiexec log.
+
+**GPO** (software installation, which passes no properties): put a
+`mirador-deploiement.conf` file next to the MSI, on the same share (the
+interface shows its content):
+
+```ini
+MIRADOR_SERVEUR=https://mirador.example.org
+MIRADOR_JETON=mirador_enrol_…
+```
+
+Possible keys: `MIRADOR_SERVEUR`, `MIRADOR_JETON`, `MIRADOR_NOM`,
+`MIRADOR_SITE`, `MIRADOR_ENV`, `MIRADOR_CA` (name of a PEM file next to the
+MSI), `MIRADOR_JOURNAL=non`, `MIRADOR_METRIQUES=non`.
+
+**Update**: deploy the MSI of the new version, without properties: the
+configuration is kept. **Removal**: uninstall the "mirador-agent" product
+(the configuration stays in `C:\ProgramData\mirador-agent`).
+
+The MSI is not signed (Authenticode): compare its hash with the release's
+`SHA256SUMS`.
+
+### Linux: Ansible, Salt, scripts
+
+The same deployment token works for all machines:
+
+```yaml
+- name: Install mirador-agent
+  ansible.builtin.shell: |
+    curl -fsSL https://mirador.example.org/api/agent/v1/install -o /tmp/mirador-agent-install.sh
+    bash /tmp/mirador-agent-install.sh --serveur https://mirador.example.org
+  environment:
+    MIRADOR_JETON: "{{ mirador_token }}"
+  args:
+    creates: /etc/mirador-agent/agent.conf
+  no_log: true
+```
+
+### Many machines behind one address (NAT)
+
+The server limits requests per address: 20 in a row, then one per second.
+A refused machine retries on its own (30 s to 5 min): nothing is lost, the
+arrivals are just spread out.
+
+## Internal certificate authority
+
+If the server certificate is signed by a company authority (not a public
+one like Let's Encrypt), give its certificate (PEM) to the agent: `--ca`
+(Linux), `-Ca` (PowerShell), `CA=` (MSI). It is **added** to the system's
+authorities; only authority certificates are accepted.
+
+## Common problems
+
+| Symptom | Likely cause |
+|---|---|
+| "jeton d'enrôlement invalide, déjà utilisé ou expiré" (invalid, used or expired token) | token used up or expired: create another one |
+| "nom déjà utilisé par une autre machine" (name already used) | pick another name (`--nom`, `NOM=`) |
+| The machine does not show up in *To approve* | can the machine reach the server over HTTPS? `journalctl -u mirador-agent` (Linux), `C:\ProgramData\mirador-agent\donnees\agent.log` (Windows) |
+| `x509: certificate signed by unknown authority` | internal authority: `--ca` option |
+| PowerShell: download fails (Windows Server 2016/2019, Windows 10) | server in TLS 1.3 only: `MIRADOR_TLS_12=oui` in `server.conf`, or use the MSI |

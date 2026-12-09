@@ -9,10 +9,10 @@ les commandes toi-même.
   **jeton à usage unique** dans son journal :
 
   ```bash
-  docker logs mirador-server 2>&1 | grep premier
+  docker logs mirador-server 2>&1 | grep mirador_premier_
   ```
 
-- Ouvrir `https://CONSOLE/premier-admin`, coller le jeton, choisir un nom
+- Ouvrir `https://CONSOLE/first-admin`, coller le jeton, choisir un nom
   et un mot de passe (12 caractères au moins).
 - Se connecter : la **2FA est obligatoire** ; scanner le QR code avec une
   application (Aegis, FreeOTP…) et saisir un code.

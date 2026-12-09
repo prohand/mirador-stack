@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
@@ -33,35 +32,15 @@ func (u *Uname) Lent() bool  { return false }
 func (u *Uname) Collecter(b *metrics.Batch) error {
 	now := u.maintenant()
 	if now.Sub(u.lu) > time.Hour {
-		var ut syscall.Utsname
-		if err := syscall.Uname(&ut); err != nil {
+		l, err := lireUname()
+		if err != nil {
 			return err
 		}
-		u.labels = [6]metrics.Label{
-			metrics.L("domainname", chaineUts(ut.Domainname[:])),
-			metrics.L("machine", chaineUts(ut.Machine[:])),
-			metrics.L("nodename", chaineUts(ut.Nodename[:])),
-			metrics.L("release", chaineUts(ut.Release[:])),
-			metrics.L("sysname", chaineUts(ut.Sysname[:])),
-			metrics.L("version", chaineUts(ut.Version[:])),
-		}
-		u.lu = now
+		u.labels, u.lu = l, now
 	}
 	b.Add("node_uname_info", 1, u.labels[:]...)
 	b.Add("node_time_seconds", float64(now.UnixNano())/1e9)
 	return nil
-}
-
-// chaineUts convertit un champ de Utsname (octets terminés par 0).
-func chaineUts[T int8 | uint8](champ []T) string {
-	var sb strings.Builder
-	for _, c := range champ {
-		if c == 0 {
-			break
-		}
-		sb.WriteByte(byte(c))
-	}
-	return sb.String()
 }
 
 // --- Températures (/sys/class/hwmon et /sys/class/thermal) ----------------------------

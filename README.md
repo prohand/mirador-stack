@@ -1,77 +1,139 @@
 # mirador-stack
 
-Supervision légère pour un petit parc (une trentaine de machines), écrite en Go.
-Un seul serveur remplace VictoriaMetrics, VictoriaLogs, Grafana, vmalert et
-Alertmanager : **objectif < 256 Mio de RAM** pour le serveur, < 30 Mio par agent.
+**English** · [Français](README.fr.md)
 
-> État : en développement (étape 5 sur 7 : interface web). Utilisé en
-> parallèle d'une stack existante pour comparaison. Voir `SPEC.md`
-> (décisions) et `PROGRES.md` (avancement et mesures).
+Lightweight monitoring for Linux machines, written in Go: metrics, logs,
+alerts, notifications and dashboards in **one small server**, fed by agents
+that **open no port**.
 
-## Principe
+From a homelab of 5 machines to a company fleet of about 1,500 (one
+organization; no multi-tenant mode). See [Limits](#limits).
 
 ```
-machines (mirador-agent) ──HTTPS, push──▶ nginx ──▶ mirador-server ──▶ interface web
-                                                    (métriques, logs,     (2FA)
-                                                     alertes, notifications)
+machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ web interface
+                                          (metrics, logs,      (2FA)
+                                           alerts, notifications)
 ```
 
-- **mirador-agent** : envoie métriques et logs (journald, Docker). **N'ouvre
-  aucun port**, ne reçoit jamais de commande : sa configuration à distance est
-  typée et vérifiée (pas de shell, pas de script).
-- **mirador-server** : stockage des métriques (TSDB Prometheus) et des logs
-  (format compact maison), règles d'alerte en PromQL, notifications
-  (Telegram, Olvid, ntfy, e-mail, webhook…), interface web, sauvegardes
-  chiffrées.
-- **Versions de l'agent signées** (Ed25519) par la CI de GitHub à chaque tag,
-  importées depuis l'interface ; la clé privée ne va jamais sur le serveur
-  (`mirador-release` permet aussi de signer sur son poste).
-- **mirador-collector** (à venir) : collecteur sur le réseau local pour ce qui
-  ne sait pas pousser seul (SNMP, syslog…).
+## Why
 
-## Fonctions
+- **One server** instead of five (time-series database, log store, dashboards,
+  alert engine, alert router). Default memory budget: **< 256 MiB**.
+- **Agents never listen** and never receive commands: their remote
+  configuration is typed and checked (no shell, no script).
+- **Signed updates** (Ed25519) for agents and server, imported from the web
+  interface; the private key never touches the server.
+- **Secure by default**: mandatory 2FA, Argon2id passwords, strict CSP,
+  encrypted secrets and backups, audit log.
 
-- Enrôlement d'une machine par jeton à usage unique, approuvé dans l'interface.
-- Tableaux de bord modifiables, aide à l'écriture des requêtes PromQL.
-- Recherche dans les logs, flux bloqués par le pare-feu (carte par pays).
-- Alertes : silences, maintenances, dépendances, regroupement, mode « ombre »
-  (tout est calculé, rien n'est envoyé) pour comparer avec une autre stack.
-- Import des règles vmalert / Prometheus.
-- Mises à jour signées des agents, avec retour arrière.
+## Features
 
-## Sécurité
+- Enrolment by one-time token, approved in the interface.
+- Metrics (Prometheus TSDB, PromQL) and logs (journald, Docker, Windows
+  event logs; syslog through the LAN collector).
+- Editable dashboards, query help, log search, blocked-traffic map.
+- Alert rules in PromQL: silences, maintenance windows, dependencies,
+  grouping, **shadow mode** (everything computed, nothing sent).
+- Ready-made monitoring templates (applied to what each machine runs).
+- Notifications: e-mail, Telegram, ntfy, Gotify, Discord, Slack,
+  Microsoft Teams, Matrix, Pushover, generic webhook, Olvid, web push.
+- Optional modules (hide what you don't use): Docker, bandwidth,
+  SNMP, UniFi, IP address management (DHCP leases from dnsmasq, Pi-hole,
+  ISC dhcpd, Kea), LAN collector.
+- Import of existing Prometheus / vmalert rules.
+- Interface in English and French.
 
-- Interface : mots de passe Argon2id, **2FA obligatoire**, CSRF, CSP stricte
-  (aucun script en ligne), verrouillage des tentatives, rôles lecture / admin,
-  journal d'audit.
-- Agents : token par machine (haché côté serveur, révocable, limitable à une
-  adresse), quotas de réception.
-- Secrets chiffrés au repos ; sauvegardes chiffrées.
-- CI : tests (avec détection des accès concurrents), fuzzing, gosec,
-  govulncheck, vérification des licences.
+## Quick start
 
-Signaler une faille : voir [SECURITY.md](SECURITY.md).
+You need: a Linux host with Docker, a DNS name pointing to it, ports 443 and
+9440 open. Full guide: [docs/en/quickstart.md](docs/en/quickstart.md).
+
+```bash
+git clone https://github.com/prohand/mirador-stack.git
+cd mirador-stack/deploy/demarrage-rapide
+cp .env.exemple .env                    # set MIRADOR_IMAGE (version), TZ
+nano server.conf                        # MIRADOR_TLS_AUTO=your.dns.name
+mkdir -p secrets && openssl rand -base64 32 > secrets/mirador_cle
+sudo chown 65532:65532 secrets/mirador_cle server.conf
+sudo chmod 0400 secrets/mirador_cle server.conf
+docker compose up -d
+docker logs mirador-server 2>&1 | grep mirador_premier_   # one-time token
+```
+
+Then open `https://your.dns.name/first-admin`, create the first account,
+and follow the **first-start assistant** (language, time zone, what you use).
+
+Already have a reverse proxy (Caddy, Traefik, nginx, Pangolin)? See
+[docs/en/reverse-proxy.md](docs/en/reverse-proxy.md). A ready-made Caddy
+setup is in `deploy/demarrage-rapide/avec-caddy/`.
+
+## Two ways to get it
+
+| | Official build | Your own build |
+|---|---|---|
+| Server image | `ghcr.io/prohand/mirador-server:X.Y.Z` | built from this repository |
+| Agent binaries | GitHub Releases, signed by the project | signed with **your** key |
+| Trust | project's public key | your public key only |
+
+Both are described in [docs/en/distribution.md](docs/en/distribution.md).
+
+## Limits
+
+Measured with simulated agents (600 series every 30 s and ~10 log lines
+every 30 s each, 70+ alert rules), 0 error in every run. Set the container
+size in `.env` (`MIRADOR_MEMOIRE`, `MIRADOR_GOMEMLIMIT`, `MIRADOR_CPUS`):
+
+| Machines | Memory used (max) | CPU (average) | Written to disk | Advised `mem_limit` / `GOMEMLIMIT` / CPUs |
+|---|---|---|---|---|
+| 50 | 157 MB | ~1 % of a core | ~1.6 GB/day | 300m / 230MiB / 1 (default) |
+| 200 | 397 MB | 4 % | ~7 GB/day | 768m / 600MiB / 1 |
+| 500 | 838 MB | 11 % | ~13 GB/day | 1536m / 1200MiB / 1 |
+| 1,500 | 2.2 GB | 32 % | ~39 GB/day | 4g / 3200MiB / 2 |
+
+The advised sizes keep a margin for the interface, heavy queries and the
+storage compaction every 2 hours (not in these 20-minute runs). Large
+fleets: put the data volume on an SSD, and size the retention (*Settings ›
+Data retention*) to your disk. Details: `PROGRES.md` (SPEC § 167).
+
+Agents: Linux (any distribution with systemd: Debian, Ubuntu, RHEL,
+Rocky, Fedora, openSUSE…; amd64, arm64, armv7), < 30 MiB of memory;
+Windows (Server 2016+, 10, 11; amd64, arm64), installed as a service with
+one PowerShell command or an MSI package (GPO, Intune), see
+[docs/en/agents.md](docs/en/agents.md).
 
 ## Documentation
 
-| Sujet | Fichier |
+| Topic | File |
 |---|---|
-| Installer le serveur | [docs/installation-serveur.md](docs/installation-serveur.md) |
-| Installer un agent | [docs/installation-agent.md](docs/installation-agent.md) |
-| Interface web | [docs/interface-web.md](docs/interface-web.md) |
-| Administration | [docs/administration-serveur.md](docs/administration-serveur.md) |
-| Sauvegarde et restauration | [docs/sauvegarde-restauration.md](docs/sauvegarde-restauration.md) |
-| Notifications Olvid | [docs/olvid.md](docs/olvid.md) |
+| Quick start | [docs/en/quickstart.md](docs/en/quickstart.md) |
+| Reverse proxy | [docs/en/reverse-proxy.md](docs/en/reverse-proxy.md) |
+| Official or self-built | [docs/en/distribution.md](docs/en/distribution.md) |
+| Agent installation (Linux, Windows, MSI, mass deployment) | [docs/en/agents.md](docs/en/agents.md) |
+| Windows agent | [docs/en/windows.md](docs/en/windows.md) |
+| Web interface | [docs/en/web-interface.md](docs/en/web-interface.md) |
+| Administration | [docs/en/server-administration.md](docs/en/server-administration.md) |
+| Backup and restore | [docs/en/backup-restore.md](docs/en/backup-restore.md) |
+| Migrating from another stack (FR) | [docs/migration/](docs/migration/README.md) |
+| Help pages of the interface | [docs/en/help.md](docs/en/help.md) |
+| Translating | [docs/en/translation.md](docs/en/translation.md) |
 
-Agents : Debian / Ubuntu, amd64 et arm64. Serveur : image Docker
-(`FROM scratch`, utilisateur non root, système de fichiers en lecture seule).
+
+## Security
+
+Passwords Argon2id, **2FA required**, CSRF protection, strict CSP (no inline
+script), login lock-out, read / admin roles, audit log. Per-machine agent
+tokens (hashed, revocable, optionally bound to an address), ingestion quotas.
+Secrets and backups encrypted at rest. CI: tests with race detector, fuzzing,
+gosec, govulncheck, licence check.
+
+Report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-mirador-stack est un logiciel libre : vous pouvez le redistribuer et le modifier
-selon les termes de la GNU General Public License publiée par la Free Software
-Foundation, version 3 de la licence ou (à votre choix) toute version ultérieure.
-Il est distribué sans aucune garantie. Voir [LICENSE](LICENSE).
+mirador-stack is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It comes with no warranty. See [LICENSE](LICENSE).
 
-Le client gRPC Olvid généré (`internal/server/notif/olvid/pb/`) reste sous
-AGPL-3.0. Composants tiers et licences : [THIRD-PARTY.md](THIRD-PARTY.md).
+The generated Olvid gRPC client (`internal/server/notif/olvid/pb/`) is under
+AGPL-3.0. Third-party components: [THIRD-PARTY.md](THIRD-PARTY.md).
