@@ -5,6 +5,7 @@ package flotte
 import (
 	"context"
 	"database/sql"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"net/netip"
@@ -62,7 +63,6 @@ func avecPingIPAM(ctx context.Context, db *sql.DB, brut json.RawMessage, site st
 // dernierePing : dernière adresse d'un sous-réseau IPv4.
 func dernierePing(p netip.Prefix) netip.Addr {
 	a := p.Masked().Addr().As4()
-	n := uint32(a[0])<<24 | uint32(a[1])<<16 | uint32(a[2])<<8 | uint32(a[3])
-	n |= 1<<(32-p.Bits()) - 1
-	return netip.AddrFrom4([4]byte{byte(n >> 24), byte(n >> 16), byte(n >> 8), byte(n)})
+	binary.BigEndian.PutUint32(a[:], binary.BigEndian.Uint32(a[:])|(1<<(32-p.Bits())-1))
+	return netip.AddrFrom4(a)
 }
