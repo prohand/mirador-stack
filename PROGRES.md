@@ -2398,6 +2398,56 @@ maintenant « aucune sonde depuis le VPS · N sondes faites par les
 collecteurs (voir leur carte) ». Aucun coût (compte en mémoire, liste déjà
 lue). Test `TestSanteSondesDuServeurSurCollecteur`.
 
+## Application « impersonnelle » (08/12, SPEC § 167) **[À valider]**
+
+Demande : lots 1, 2, 3, 5 et 6 (lot 4, agent Windows : plus tard).
+
+| Lot | Fait | État |
+|---|---|---|
+| 1. Défauts neutres | fuseau du serveur (TZ), pas de pays, anglais hors fr/en ; migration 0049 qui garde les anciens défauts des installations existantes | tests OK |
+| 2. Assistant, modules | `/setup` après la première connexion ; 6 modules masquables (Réglages › Interface › Modules affichés) | tests OK, captures |
+| 3. Règles, webhooks, IPAM | règle « machine muette » pour tous ; Teams et Pushover ; baux DHCP lus par l'agent (dnsmasq, Pi-hole, ISC, Kea) | tests + fuzz OK |
+| 5. Installation, docs | HTTPS intégré (`MIRADOR_TLS_AUTO`) ; `deploy/demarrage-rapide/` (seul, avec Caddy) ; README EN + FR ; démarrage rapide, proxy inverse, deux distributions ; guides de bascule dans `docs/migration/` ; clé publique jointe aux Releases | tests OK ; compose validés (`docker compose config`) ; pas de Docker ici pour un essai réel |
+| 6. Grands parcs | mesures 200 / 500 / 1 500 agents ci-dessous ; tailles conseillées dans le README et `.env.exemple` | 0 erreur aux trois tailles |
+
+**Mesures du lot 6** (agents simulés : 600 séries / 30 s + ~10 lignes de
+logs / 30 s chacun, 68 règles importées + règles mirador ; serveur seul,
+même machine que le générateur, 4 cœurs ; plafond `GOMEMLIMIT` = celui que
+le serveur calcule pour cette taille, SPEC § 141 ; 30 min d'historique
+envoyées d'un coup, puis 20 min de mesure) :
+
+| Agents | Séries actives | Requêtes (20 min) | Erreurs | RAM propre moy. / max | RSS max | CPU moyen | Écrit | Disque après 50 min |
+|---|---|---|---|---|---|---|---|---|
+| 50 (mesure du 11/11, 2 h) | 30 000 | — | 0 | 122 Mo moy. | 157 Mo (compaction comprise) | 0,55 % | ~1,6 Go/jour | — |
+| 200 | 120 000 | 20 798 | 0 | 307 / 344 Mo | 397 Mo | 3,9 % | 81 Ko/s (~6,8 Go/jour) | 167 Mo |
+| 500 | 300 000 | 51 998 | 0 | 699 / 776 Mo | 838 Mo | 11,3 % | 152 Ko/s (~12,8 Go/jour) | 383 Mo |
+| 1 500 | 900 000 | 155 998 | 0 | 1 966 / 2 180 Mo | 2 214 Mo | 32,3 % | 459 Ko/s (~38,7 Go/jour) | 1 063 Mo |
+
+Historique de 30 min (60 lots par agent) absorbé en ~2 min aux trois
+tailles. RAM : ~1,4 Mo par agent (600 séries), linéaire ; le modèle du
+serveur (3,5 Mio par machine, SPEC § 141) garde de la marge.
+
+**Contre les objectifs** :
+- Objectif d'origine (< 256 Mio, < 5 % CPU) : tenu jusqu'à ~50 machines
+  avec 600 séries chacune (mesuré), ~100 au plus. **Dépassé au-delà, comme
+  prévu** : la RAM suit le nombre de séries.
+- Solutions retenues : tailles conseillées par palier (README, `.env.exemple` :
+  768m / 1536m / 4g, et 2 CPU à 1 500) ; les autres plafonds (séries,
+  requêtes simultanées, débit par adresse) s'ajustent seuls au nombre de
+  machines approuvées (SPEC § 141).
+- Écritures disque : ~39 Go/jour à 1 500 (journal d'écriture de la base de
+  métriques + logs) : SSD conseillé pour un grand parc. Pistes si besoin :
+  moins de séries par agent (exclusions, modèles), intervalle de 60 s
+  (÷ 2 sur RAM, CPU et écritures).
+- Non mesuré ici : pic de la compaction (toutes les 2 h ; à 50 agents,
+  RSS max 157 Mo pour 122 Mo en moyenne), interface sous charge à 1 500 machines (pages mesurées à part :
+  `MESURE_GRAND`, SPEC § 141), vraies machines (séries différentes).
+
+**Rien ne change chez l'utilisateur** (installation existante) : anciens
+défauts figés par la migration 0049 (fuseau, pays, assistant marqué
+fait). Seul conseil : `TZ=Europe/Paris` dans le `.env` du VPS, pour l'heure
+des journaux du serveur (le compose passe à `TZ: ${TZ:-UTC}`).
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2546,6 +2596,12 @@ sommaire de la page).
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
+- SPEC § 167 (application impersonnelle, lots 1, 2, 3, 5, 6) : relire
+  README (anglais par défaut) et `docs/demarrage-rapide.md` ; essayer
+  l'assistant sur une installation neuve (`deploy/demarrage-rapide/`) ;
+  publier l'empreinte de la clé officielle dans `docs/distribution.md` ;
+  rendre public le paquet `ghcr.io/prohand/mirador-server` si le dépôt
+  devient public. Ensuite : lot 4 (agent Windows).
 - SPEC § 164 : après la mise à jour du serveur **et du collecteur** :
   ajouter dhcpdns02 dans « Serveurs de secours » de la carte Leazone
   (le jeton est redemandé) ; choisir la priorité des noms (Réglages ›

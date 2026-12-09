@@ -79,15 +79,21 @@ Both are described in [docs/en/distribution.md](docs/en/distribution.md).
 
 ## Limits
 
-Measured with simulated agents (600 series every 30 s + logs each),
-server alone on 1 CPU core budget:
+Measured with simulated agents (600 series every 30 s and ~10 log lines
+every 30 s each, 70+ alert rules), 0 error in every run. Set the container
+size in `.env` (`MIRADOR_MEMOIRE`, `MIRADOR_GOMEMLIMIT`, `MIRADOR_CPUS`):
 
-| Machines | Memory (`mem_limit` / `GOMEMLIMIT`) | CPU | Disk written |
-|---|---|---|---|
-| 50 | 300m / 230MiB (default) | ~1 % of a core | ~1.6 GB/day |
-| 200 | *see PROGRES.md* | | |
-| 500 | *see PROGRES.md* | | |
-| 1,500 | *see PROGRES.md* | | |
+| Machines | Memory used (max) | CPU (average) | Written to disk | Advised `mem_limit` / `GOMEMLIMIT` / CPUs |
+|---|---|---|---|---|
+| 50 | 157 MB | ~1 % of a core | ~1.6 GB/day | 300m / 230MiB / 1 (default) |
+| 200 | 397 MB | 4 % | ~7 GB/day | 768m / 600MiB / 1 |
+| 500 | 838 MB | 11 % | ~13 GB/day | 1536m / 1200MiB / 1 |
+| 1,500 | 2.2 GB | 32 % | ~39 GB/day | 4g / 3200MiB / 2 |
+
+The advised sizes keep a margin for the interface, heavy queries and the
+storage compaction every 2 hours (not in these 20-minute runs). Large
+fleets: put the data volume on an SSD, and size the retention (*Settings ›
+Data retention*) to your disk. Details: `PROGRES.md` (SPEC § 167).
 
 Agents: Linux (Debian, Ubuntu and derivatives; amd64, arm64), < 30 MiB of
 memory. Windows agent: planned.

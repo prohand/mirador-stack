@@ -30,8 +30,8 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    # Sized for up to ~500 machines; see README (limits). / Jusqu'à ~500
-    # machines ; au-delà, voir le README (limites).
+    # Default: up to ~50 machines; bigger fleets: .env.exemple, README
+    # (limits). / Défaut : ~50 machines ; au-delà : .env.exemple, README.
     mem_limit: ${MIRADOR_MEMOIRE:-300m}
     cpus: ${MIRADOR_CPUS:-1.0}
     pids_limit: 200

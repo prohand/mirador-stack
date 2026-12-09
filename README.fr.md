@@ -85,15 +85,23 @@ Les deux sont décrites dans [docs/distribution.md](docs/distribution.md).
 
 ## Limites
 
-Mesurées avec des agents simulés (600 séries toutes les 30 s + des logs
-chacun), serveur seul :
+Mesurées avec des agents simulés (600 séries et ~10 lignes de logs toutes
+les 30 s chacun, plus de 70 règles d'alerte), 0 erreur à chaque mesure. Taille du
+conteneur dans `.env` (`MIRADOR_MEMOIRE`, `MIRADOR_GOMEMLIMIT`,
+`MIRADOR_CPUS`) :
 
-| Machines | Mémoire (`mem_limit` / `GOMEMLIMIT`) | CPU | Écrit sur disque |
-|---|---|---|---|
-| 50 | 300m / 230MiB (défaut) | ~1 % d'un cœur | ~1,6 Go/jour |
-| 200 | *voir PROGRES.md* | | |
-| 500 | *voir PROGRES.md* | | |
-| 1 500 | *voir PROGRES.md* | | |
+| Machines | Mémoire utilisée (max) | CPU (moyenne) | Écrit sur disque | Conseillé `mem_limit` / `GOMEMLIMIT` / CPU |
+|---|---|---|---|---|
+| 50 | 157 Mo | ~1 % d'un cœur | ~1,6 Go/jour | 300m / 230MiB / 1 (défaut) |
+| 200 | 397 Mo | 4 % | ~7 Go/jour | 768m / 600MiB / 1 |
+| 500 | 838 Mo | 11 % | ~13 Go/jour | 1536m / 1200MiB / 1 |
+| 1 500 | 2,2 Go | 32 % | ~39 Go/jour | 4g / 3200MiB / 2 |
+
+Les tailles conseillées gardent de la marge pour l'interface, les grosses
+requêtes et le compactage du stockage toutes les 2 h (absent de ces
+mesures de 20 min). Grand parc : volume des données sur SSD, et
+conservation réglée selon le disque (*Réglages › Conservation des
+données*). Détail : `PROGRES.md` (SPEC § 167).
 
 Agents : Linux (Debian, Ubuntu et dérivées ; amd64, arm64), < 30 Mio de
 mémoire. Agent Windows : prévu.
