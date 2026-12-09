@@ -173,7 +173,8 @@ Le token reste en place : aucun réenrôlement.
    - Windows : ligne `MIRADOR_SERVEUR=` de
      `C:\ProgramData\mirador-agent\agent.conf` (UTF-8 sans BOM), puis
      `Restart-Service mirador-agent` ;
-   - en masse : playbook `deploy/ansible/mirador-changer-serveur.yml`
+   - en masse : playbook
+     [`mirador-changer-serveur.yml`](../deploy/ansible/mirador-changer-serveur.yml)
      (Linux et Windows, agents et collecteurs ; Ansible ou Semaphore). Il
      vérifie depuis chaque machine que la nouvelle adresse répond avant d'y
      toucher, ne change que la ligne `MIRADOR_SERVEUR`, garde une copie

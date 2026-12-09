@@ -170,7 +170,8 @@ re-enrolment.
    - Windows: the `MIRADOR_SERVEUR=` line of
      `C:\ProgramData\mirador-agent\agent.conf` (UTF-8 without BOM), then
      `Restart-Service mirador-agent`;
-   - at scale: playbook `deploy/ansible/mirador-changer-serveur.yml`
+   - at scale: playbook
+     [`mirador-changer-serveur.yml`](../../deploy/ansible/mirador-changer-serveur.yml)
      (Linux and Windows, agents and collectors; Ansible or Semaphore). From
      each machine it checks that the new address answers before touching
      it, changes only the `MIRADOR_SERVEUR` line, keeps a copy on Linux and
