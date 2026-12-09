@@ -217,7 +217,7 @@ func TestPrevisionDeuxBases(t *testing.T) {
 		}
 		_ = app.Commit()
 	}
-	ecrire(brut, m.Add(-2*time.Hour), m, 30*time.Second)                          // brute : récente seulement
+	ecrire(brut, m.Add(-4*24*time.Hour), m, 5*time.Minute)                        // brute : 4 jours (assez d'historique)
 	ecrire(agrege, m.Add(-8*24*time.Hour), m.Add(-20*time.Minute), 5*time.Minute) // agrégée : 20 min de retard
 	// Comme metriques.Interroger : limite calculée au moment de la lecture.
 	c := &Console{lecteur: alertes.NouveauLecteur(storage.QueryableFunc(func(mint, maxt int64) (storage.Querier, error) {
@@ -229,6 +229,36 @@ func TestPrevisionDeuxBases(t *testing.T) {
 	p := c.previsionsDisques(context.Background(), `instance="web1"`, m)
 	if j := p["web1|/data"]; j < 16.5 || j > 17.5 {
 		t.Errorf("plein dans %v j, 17 attendus (%v)", j, p)
+	}
+}
+
+// Retour du 09/12 (music:/opt/music) : grosse copie sur un disque suivi
+// depuis moins d'un jour. 59 Go libres, 30 Go perdus en 20 h : avant,
+// « plein dans 2 j ». Moins de 3 jours d'historique : pas de prévision.
+func TestPrevisionDisqueTropRecent(t *testing.T) {
+	db, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	m := time.Now()
+	ecrire := func(instance string, depuis time.Duration) {
+		app := db.Appender(context.Background())
+		for ts := m.Add(-depuis); !ts.After(m); ts = ts.Add(5 * time.Minute) {
+			libre := 59e9 + 30e9*m.Sub(ts).Hours()/20
+			_, _ = app.Append(0, labels.FromStrings("__name__", "node_filesystem_avail_bytes", "instance", instance, "mountpoint", "/opt/music", "fstype", "ext4"), ts.UnixMilli(), libre)
+		}
+		_ = app.Commit()
+	}
+	ecrire("ancien", 80*time.Hour) // même pente, suivi depuis plus de 3 jours (écrit d'abord : base dans l'ordre)
+	ecrire("music", 20*time.Hour)  // suivi depuis 20 h
+	c := &Console{lecteur: alertes.NouveauLecteur(db, nil), cache: cacheRequetes{tout: map[string]entreeRequete{}}}
+	p := c.previsionsDisques(context.Background(), `instance=~"music|ancien"`, m)
+	if _, ok := p["music|/opt/music"]; ok {
+		t.Errorf("prévision sur moins de 3 jours d'historique : %v", p)
+	}
+	if j, ok := p["ancien|/opt/music"]; !ok || j > 3 {
+		t.Errorf("disque suivi depuis 80 h : prévision attendue (%v)", p)
 	}
 }
 
@@ -269,7 +299,7 @@ func TestPrevisionParcPlusDe2000Disques(t *testing.T) {
 	app := db.Appender(context.Background())
 	for i := 0; i < 2100; i++ { // 700 machines × 3 disques
 		lb := labels.FromStrings("__name__", "node_filesystem_avail_bytes", "instance", fmt.Sprintf("m%04d", i/3), "mountpoint", fmt.Sprintf("/d%d", i%3), "fstype", "ext4")
-		for _, h := range []float64{166, 100, 20, 2, 0} {
+		for _, h := range []float64{166, 100, 80, 20, 2, 0} { // 80 h : suivi depuis plus de 3 jours
 			ts := m.Add(-time.Duration(h * float64(time.Hour)))
 			_, _ = app.Append(0, lb, ts.UnixMilli(), 34e9+2e9*h/24)
 		}
