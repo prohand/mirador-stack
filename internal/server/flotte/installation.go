@@ -80,7 +80,9 @@ func (f *Flotte) jetonInstallation(ctx context.Context, r *http.Request, mainten
 	}
 	e := ingestion.Empreinte(jeton)
 	var n int
-	err := f.opt.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM jetons_enrolement WHERE empreinte = ? AND expire_le > ? AND token_remis_le = 0`,
+	// Jeton de déploiement (SPEC § 170) : valable tant qu'il reste des places.
+	err := f.opt.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM jetons_enrolement j WHERE empreinte = ? AND expire_le > ? AND token_remis_le = 0
+		AND (utilisations_max = 0 OR (SELECT COUNT(*) FROM jetons_enrolement c WHERE c.parent_id = j.id) < utilisations_max)`,
 		e[:], maintenant.Unix()).Scan(&n)
 	return err == nil && n == 1
 }
@@ -234,12 +236,16 @@ func (f *Flotte) binaireInstallation(ctx context.Context, produit, arch string) 
 // binaireWindows : agent Windows embarqué dans l'image du serveur (SPEC
 // § 168). Pas de version publiée ni de manifeste signé pour Windows (pas de
 // mise à jour automatique) : « X-Mirador-Signe: non ».
-func (f *Flotte) binaireWindows(arch string) (chemin, version, sha string, err error) {
+// msi : le paquet MSI (SPEC § 170) au lieu de l'exécutable.
+func (f *Flotte) binaireWindows(arch string, msi bool) (chemin, version, sha string, err error) {
 	dossier := f.opt.DossierAgent
 	if dossier == "" {
 		dossier = DossierAgentEmbarque
 	}
 	chemin = filepath.Join(dossier, protocole.ProduitAgent+"-windows-"+arch+".exe")
+	if msi {
+		chemin = CheminMSI(dossier)
+	}
 	info, err := os.Stat(chemin) // #nosec G703 -- dossier fixe + architecture constante (archConnue)
 	if err != nil {
 		return "", "", "", errors.New("aucun binaire Windows dans cette image du serveur")
@@ -249,6 +255,15 @@ func (f *Flotte) binaireWindows(arch string) (chemin, version, sha string, err e
 		return "", "", "", err
 	}
 	return chemin, "embarquée", sha, nil
+}
+
+// CheminMSI : paquet MSI de l'agent Windows amd64 dans le dossier des
+// binaires embarqués (vide : celui de l'image).
+func CheminMSI(dossier string) string {
+	if dossier == "" {
+		dossier = DossierAgentEmbarque
+	}
+	return filepath.Join(dossier, protocole.ProduitAgent+"-windows-amd64.msi")
 }
 
 // manifesteParEmpreinte : manifeste publié (le plus récent) dont l'empreinte
@@ -302,7 +317,13 @@ func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
 			erreur(w, http.StatusBadRequest, "Windows : mirador-agent seulement, amd64 ou arm64")
 			return
 		}
-		chemin, version, sha, err = f.binaireWindows(arch)
+		// Paquet MSI (SPEC § 170) : amd64 seulement (wixl ne fait pas arm64).
+		msi := r.URL.Query().Get(protocole.ParametreFormat) == "msi"
+		if msi && arch != "amd64" {
+			erreur(w, http.StatusBadRequest, "MSI : amd64 seulement (arm64 : mirador-agent-install.ps1)")
+			return
+		}
+		chemin, version, sha, err = f.binaireWindows(arch, msi)
 	default:
 		erreur(w, http.StatusBadRequest, "système inconnu (linux ou windows)")
 		return

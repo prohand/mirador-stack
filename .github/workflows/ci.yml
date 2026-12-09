@@ -245,6 +245,59 @@ jobs:
           ./deploy/agent/mirador-agent-install.ps1 -Desinstaller -Purger
           if ($LASTEXITCODE -ne 0) { throw 'désinstallation en échec' }
           if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
+      # Paquet MSI (SPEC § 170) : construit avec wixl et msibuild (msitools
+      # de MSYS2, présent sur l'image Windows de GitHub), comme sous Linux.
+      - name: Paquet MSI (installation silencieuse, mise à jour, GPO, retrait)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:MSYSTEM = 'UCRT64'; $env:CHERE_INVOKING = '1'
+          $bash = 'C:\msys64\usr\bin\bash.exe'
+          & $bash -lc 'pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-msitools >/dev/null && wixl --version'
+          if ($LASTEXITCODE -ne 0) { throw 'msitools (MSYS2) indisponible' }
+          # Deux constructions : deux ProductCode, pour essayer la mise à jour.
+          foreach ($n in 1, 2) {
+            & $bash -lc "bash deploy/agent/construire-msi.sh mirador-agent.exe 0.0.0 msi$n/mirador-agent-windows-amd64.msi"
+            if ($LASTEXITCODE -ne 0) { throw 'construction du MSI en échec' }
+          }
+          $jeton = 'mirador_enrol_ci_msi_0123456789abcdef'
+          $journal = Join-Path $env:RUNNER_TEMP 'msi.log'
+          function Msi([string[]]$arguments) {
+            $p = Start-Process msiexec.exe -ArgumentList ($arguments + @('/qn', '/l*v', "`"$journal`"")) -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content $journal -Tail 80; throw "msiexec : code $($p.ExitCode)" }
+          }
+          function Verifier([string]$quoi) {
+            Start-Sleep -Seconds 10
+            $s = Get-CimInstance Win32_Service -Filter "Name='mirador-agent'"
+            "$quoi : service $($s.State), compte $($s.StartName)"
+            if ($s.State -ne 'Running' -or $s.StartName -ne 'NT SERVICE\mirador-agent') { throw "$quoi : service pas en marche" }
+            if (Select-String -Path $journal -SimpleMatch $jeton -Quiet) { throw "$quoi : le jeton est dans le journal de msiexec" }
+          }
+          $conf = Join-Path $env:ProgramData 'mirador-agent\agent.conf'
+          # 1. Installation avec propriétés (Intune, msiexec).
+          Msi @('/i', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"", 'SERVEUR=https://127.0.0.1:9', "JETON=$jeton", 'NOM=ci-msi', 'SANSLOGS=1')
+          Verifier 'installation'
+          Get-Content $conf
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_JOURNAL=non' -Quiet)) { throw 'SANSLOGS ignorée' }
+          # 2. Mise à jour sans propriété : configuration gardée.
+          Msi @('/i', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
+          Verifier 'mise à jour'
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_NOM=ci-msi' -Quiet)) { throw 'configuration perdue à la mise à jour' }
+          $n = @(Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").Count
+          if ($n -ne 1) { throw "$n produits mirador-agent installés (1 attendu)" }
+          # 3. Retrait : service et programme retirés, configuration gardée.
+          Msi @('/x', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
+          if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
+          if (Test-Path (Join-Path $env:ProgramFiles 'mirador-agent\mirador-agent.exe')) { throw 'programme encore présent' }
+          if (-not (Test-Path $conf)) { throw 'configuration effacée au retrait' }
+          Remove-Item -Recurse -Force (Join-Path $env:ProgramData 'mirador-agent')
+          # 4. GPO : aucune propriété, réglages à côté du MSI.
+          "MIRADOR_SERVEUR=https://127.0.0.1:9`nMIRADOR_JETON=$jeton`nMIRADOR_SITE=gpo`n" | Set-Content -NoNewline msi1/mirador-deploiement.conf
+          Msi @('/i', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
+          Verifier 'GPO'
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SITE=gpo' -Quiet)) { throw 'mirador-deploiement.conf ignoré' }
+          Msi @('/x', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
+          Remove-Item -Recurse -Force (Join-Path $env:ProgramData 'mirador-agent')
+          'Paquet MSI : installation, mise à jour, GPO et retrait réussis' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
       - name: Mesure RAM / CPU (2 min 30 de collecte, au premier plan)
         run: |
           $ErrorActionPreference = 'Stop'

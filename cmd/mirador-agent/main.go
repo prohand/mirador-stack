@@ -75,6 +75,10 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 
 // lancerAvec : l'arrêt de ctx arrête l'agent comme SIGTERM (service Windows).
 func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) int {
+	if len(args) > 0 && args[0] == "-msi" {
+		// Lancé par le paquet MSI Windows (msi.go), jamais par le serveur.
+		return lancerMSI(args[1:], sortie, erreurs)
+	}
 	fs := flag.NewFlagSet("mirador-agent", flag.ContinueOnError)
 	fs.SetOutput(erreurs)
 	chemin := fs.String("config", filepath.Join(config.DossierConfig, "agent.conf"), "fichier de configuration")

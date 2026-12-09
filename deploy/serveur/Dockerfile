@@ -8,6 +8,9 @@
 # Image épinglée par empreinte (revue du 28/11) : un tag peut être republié.
 # Dependabot (docker) met à jour tag et empreinte.
 FROM golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34 AS construction
+# wixl et msitools : paquet MSI de l'agent Windows (SPEC § 170).
+RUN apt-get update && apt-get install -y --no-install-recommends wixl msitools \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -32,6 +35,9 @@ RUN for arch in amd64 arm64 arm; do \
         -ldflags "-s -w -buildid= -X mirador-stack/internal/version.Version=${VERSION} -X mirador-stack/internal/version.Commit=${COMMIT}" \
         -o /out/usr/share/mirador/agent/mirador-agent-windows-$arch.exe ./cmd/mirador-agent || exit 1; \
     done
+# Paquet MSI de l'agent Windows amd64 (GPO, Intune), même binaire.
+RUN bash deploy/agent/construire-msi.sh /out/usr/share/mirador/agent/mirador-agent-windows-amd64.exe "${VERSION}" \
+      /out/usr/share/mirador/agent/mirador-agent-windows-amd64.msi
 # Dossier des données préparé ici : l'image finale n'a pas de shell pour le créer.
 RUN mkdir -p /out/var/lib/mirador
 

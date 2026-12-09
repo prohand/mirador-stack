@@ -34,6 +34,7 @@ import (
 const AideCommandes = `Commandes (les options se placent AVANT le nom de la machine) :
   machines                           liste des machines
   jeton [-duree 24h] [-site S] [-env T] [-groupe G]  jeton d'enrôlement à usage unique (affiché une seule fois) ; site, type et groupe de la future machine
+  jeton -machines N [-duree 720h] [...]               jeton de déploiement : N machines au plus (MSI par GPO/Intune), 30 jours au plus
   approuver [-sans-ip] NOM           approuve une machine en attente (adresse de la demande
                                      gardée comme seule adresse autorisée, sauf -sans-ip)
   refuser NOM                        refuse une machine (ses tokens sont révoqués)
@@ -97,6 +98,7 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(erreurs)
 	duree := fs.Duration("duree", 24*time.Hour, "validité du jeton")
+	machines := fs.Int("machines", 1, "jeton : nombre de machines (plus de 1 : jeton de déploiement)")
 	sansIP := fs.Bool("sans-ip", false, "ne pas limiter le token à l'adresse de la demande")
 	site := fs.String("site", "", "site")
 	env := fs.String("env", "", "environnement")
@@ -135,7 +137,15 @@ func Commande(ctx context.Context, cfg config.Serveur, args []string, sortie, er
 		err = listerMachines(ctx, db, sortie, maintenant)
 	case "jeton":
 		var j string
-		if j, err = flotte.CreerJetonEtiquettes(ctx, db, *duree, flotte.Etiquettes{Site: *site, Env: *env, Groupe: *groupe}, qui, maintenant); err == nil {
+		etiq := flotte.Etiquettes{Site: *site, Env: *env, Groupe: *groupe}
+		if *machines > 1 {
+			// Jeton de déploiement (SPEC § 170).
+			if j, err = flotte.CreerJetonDeploiement(ctx, db, *duree, *machines, etiq, qui, maintenant); err == nil {
+				fmt.Fprintf(sortie, "Jeton de déploiement (%d machines au plus, valable jusqu'au %s) :\n%s\n",
+					*machines, maintenant.Add(*duree).Format("02/01/2006 15:04"), j)
+				fmt.Fprintln(sortie, "Chaque machine reste en attente : à approuver dans l'interface (Machines).")
+			}
+		} else if j, err = flotte.CreerJetonEtiquettes(ctx, db, *duree, etiq, qui, maintenant); err == nil {
 			fmt.Fprintf(sortie, "Jeton d'enrôlement (usage unique, valable jusqu'au %s) :\n%s\n",
 				maintenant.Add(*duree).Format("02/01/2006 15:04"), j)
 			fmt.Fprintln(sortie, "Il ne sera plus affiché. À passer au script d'installation de l'agent.")

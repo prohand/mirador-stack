@@ -247,6 +247,17 @@ func TestInstallationWindows(t *testing.T) {
 	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm64&systeme=windows", jeton, nil, ""); w.Code != http.StatusNotFound {
 		t.Errorf("arm64 absent : %d", w.Code)
 	}
+	// Paquet MSI (SPEC § 170) : amd64 seulement, servi avec le jeton.
+	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm64&systeme=windows&format=msi", jeton, nil, ""); w.Code != http.StatusBadRequest {
+		t.Fatalf("MSI arm64 : %d", w.Code)
+	}
+	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=amd64&systeme=windows&format=msi", jeton, nil, ""); w.Code != http.StatusNotFound {
+		t.Fatalf("MSI absent : %d", w.Code)
+	}
+	_ = os.WriteFile(CheminMSI(embarque), []byte("paquet msi"), 0o600)
+	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=amd64&systeme=windows&format=msi", jeton, nil, ""); w.Code != http.StatusOK || w.Body.String() != "paquet msi" {
+		t.Fatalf("MSI : %d %q", w.Code, w.Body)
+	}
 	// Version Linux publiée : le binaire Windows reste celui de l'image.
 	_, _ = b.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '"1.2.0"', 1, 'test')`, cleCible)
 	if w := b.requete(http.MethodGet, url, jeton, nil, ""); w.Code != http.StatusOK || w.Body.String() != string(contenu) {

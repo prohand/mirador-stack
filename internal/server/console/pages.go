@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -67,6 +68,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines/{nom}/live", c.lecture(c.fluxDirect)) // relevés en direct (SPEC § 97)
 	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))
 	m.HandleFunc("POST /machines/token", c.admin(c.postJeton))
+	m.HandleFunc("GET /machines/msi", c.admin(c.telechargerMSI))
 	m.HandleFunc("POST /machines/bulk", c.admin(c.postMachinesMasse)) // actions de masse (SPEC § 141)
 	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
 	m.HandleFunc("GET /machines/{nom}", c.lecture(c.pageMachine))
@@ -422,7 +424,11 @@ type donneesAjout struct {
 	// Jeton tout juste créé (affiché une seule fois) et options du script
 	// (« --nom », « --sans-logs », « --auto-update »…).
 	Jeton, OptionEnvoi string
-	OptionsWindows     string // mêmes choix, pour mirador-agent-install.ps1
+	OptionsWindows     string   // mêmes choix, pour mirador-agent-install.ps1
+	OptionsMSI         string   // mêmes choix, propriétés du paquet MSI (SPEC § 170)
+	LignesGPO          []string // mêmes choix, dans mirador-deploiement.conf
+	// Deploiement : nombre de machines du jeton de déploiement (0 : usage unique).
+	Deploiement int
 	// Équipement sans agent (OPNsense / Telegraf) tout juste créé : son
 	// token n'est affiché qu'ici, une seule fois.
 	Equipement, TokenEquipement string
@@ -629,14 +635,21 @@ func (c *Console) postEquipement(q *req) {
 func (c *Console) postJeton(q *req) {
 	err := c.verifierCode(q)
 	var j string
+	deploiement := 0
 	if err == nil {
 		var d alertes.Duree
 		if d, err = alertes.LireDuree(q.r.PostFormValue("duree")); err == nil {
 			f := func(k string) string { return strings.TrimSpace(q.r.PostFormValue(k)) }
+			etiq := flotte.Etiquettes{Site: f("site"), Env: f("env"), Groupe: f("groupe"), Nom: strings.ToLower(f("nom")),
+				TypeMachine: f("type_machine")}
 			if err = c.lireListes(q.r.Context()).verifierChoix(f("site"), f("env"), f("groupe"), "", "", ""); err == nil {
-				j, err = flotte.CreerJetonEtiquettes(q.r.Context(), c.db, time.Duration(d),
-					flotte.Etiquettes{Site: f("site"), Env: f("env"), Groupe: f("groupe"), Nom: strings.ToLower(f("nom")),
-						TypeMachine: f("type_machine")}, q.qui(), q.t)
+				// Plus d'une machine : jeton de déploiement (SPEC § 170).
+				if machines, _ := strconv.Atoi(f("machines")); machines > 1 {
+					deploiement = machines
+					j, err = flotte.CreerJetonDeploiement(q.r.Context(), c.db, time.Duration(d), machines, etiq, q.qui(), q.t)
+				} else {
+					j, err = flotte.CreerJetonEtiquettes(q.r.Context(), c.db, time.Duration(d), etiq, q.qui(), q.t)
+				}
 			}
 		}
 	}
@@ -649,16 +662,18 @@ func (c *Console) postJeton(q *req) {
 	// jamais gardé en session ni en base en clair. Recharger la page ne
 	// recrée rien (le code 2FA ne sert qu'une fois).
 	d := c.donneesAjout(q, quoi)
-	d.Jeton = j
+	d.Jeton, d.Deploiement = j, deploiement
 	collecteur := d.Quoi == "collecteur"
 	// Ce que la machine enverra (modifiable ensuite : Configuration des agents).
-	var options, windows []string
+	var options, windows, msi []string
 	// Nom choisi : repris dans la commande, pour que le journal de la machine
 	// porte le même nom que l'interface (sinon : son nom d'hôte). Déjà
 	// vérifié (lettres, chiffres, « . », « _ », « - ») : sûr dans la commande.
 	if nom := strings.ToLower(strings.TrimSpace(q.r.PostFormValue("nom"))); nom != "" && flotte.FormatNom.MatchString(nom) {
 		options = append(options, "--nom", nom)
 		windows = append(windows, "-Nom", nom)
+		msi = append(msi, "NOM="+nom)
+		d.LignesGPO = append(d.LignesGPO, "MIRADOR_NOM="+nom)
 	}
 	switch q.r.PostFormValue("envoi") {
 	case "metriques":
@@ -667,12 +682,16 @@ func (c *Console) postJeton(q *req) {
 		}
 		options = append(options, "--sans-logs")
 		windows = append(windows, "-SansLogs")
+		msi = append(msi, "SANSLOGS=1")
+		d.LignesGPO = append(d.LignesGPO, "MIRADOR_JOURNAL=non")
 	case "logs":
 		if collecteur {
 			break
 		}
 		options = append(options, "--sans-metriques")
 		windows = append(windows, "-SansMetriques")
+		msi = append(msi, "SANSMETRIQUES=1")
+		d.LignesGPO = append(d.LignesGPO, "MIRADOR_METRIQUES=non")
 	}
 	// Mises à jour automatiques signées : décidées sur la machine (option du
 	// script, fichier local root), jamais par le serveur seul.
@@ -681,8 +700,34 @@ func (c *Console) postJeton(q *req) {
 	}
 	d.OptionEnvoi = strings.Join(options, " ")
 	d.OptionsWindows = strings.Join(windows, " ")
-	c.flash(q, "jeton d'enrôlement créé : à utiliser une seule fois, il n'est affiché qu'ici", "")
+	d.OptionsMSI = strings.Join(msi, " ")
+	if deploiement > 0 {
+		c.flash(q, fmt.Sprintf("jeton de déploiement créé : %d machines au plus, il n'est affiché qu'ici", deploiement), "")
+	} else {
+		c.flash(q, "jeton d'enrôlement créé : à utiliser une seule fois, il n'est affiché qu'ici", "")
+	}
 	c.rendre(q, "machines-ajouter", "Ajouter une machine", "machines", d)
+}
+
+// telechargerMSI : paquet MSI de l'agent Windows (SPEC § 170), pour le
+// déposer sur le partage d'une GPO ou dans Intune. Ne contient aucun secret
+// (le jeton est passé à part). Administrateurs seulement.
+func (c *Console) telechargerMSI(q *req) {
+	fd, err := os.Open(flotte.CheminMSI(c.opt.DossierAgent))
+	if err != nil {
+		http.Error(q.w, "paquet MSI absent de cette image du serveur", http.StatusNotFound)
+		return
+	}
+	defer fd.Close()
+	info, err := fd.Stat()
+	if err != nil {
+		http.Error(q.w, "paquet MSI illisible", http.StatusNotFound)
+		return
+	}
+	q.w.Header().Set("Content-Type", "application/x-msi")
+	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-agent-windows-amd64.msi"`)
+	q.w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(q.w, q.r, "", info.ModTime(), fd)
 }
 
 // definirEtiquettes : site et type pris dans les listes (Réglages › Sites et
