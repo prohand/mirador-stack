@@ -55,9 +55,8 @@ func avecNomsAnciens(source storage.Queryable, anciens func() map[string]string,
 				}
 			}
 		}
-		if len(a) == 0 && sans == nil {
-			return q, nil
-		}
+		// Toujours enveloppé : le périmètre d'un compte limité (SPEC § 176)
+		// n'est connu qu'à la lecture (contexte de la requête).
 		return &querierNoms{Querier: q, anciens: a, sans: sans}, nil
 	})
 }
@@ -82,9 +81,29 @@ func (q *querierNoms) affiche(v string) string {
 // Select : filtres traduits vers les noms réellement stockés, puis séries
 // renommées et fusionnées.
 func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storage.SelectHints, matchers ...*labels.Matcher) storage.SeriesSet {
+	// Compte limité (SPEC § 176) : seulement les machines de son périmètre,
+	// quelle que soit l'expression.
+	var limite *labels.Matcher
+	if p := perimetreDe(ctx); p != nil {
+		m, vide, err := p.matcherNoms(q.anciens)
+		if err != nil {
+			return storage.ErrSeriesSet(err)
+		}
+		if vide {
+			return storage.EmptySeriesSet()
+		}
+		limite = m
+	}
 	if len(q.anciens) == 0 {
 		// Aucune machine renommée : seulement le filtre des supprimées.
-		return q.Querier.Select(ctx, sortSeries, hints, append(append([]*labels.Matcher(nil), matchers...), q.sans)...)
+		ms := append([]*labels.Matcher(nil), matchers...)
+		if q.sans != nil {
+			ms = append(ms, q.sans)
+		}
+		if limite != nil {
+			ms = append(ms, limite)
+		}
+		return q.Querier.Select(ctx, sortSeries, hints, ms...)
 	}
 	ms := make([]*labels.Matcher, 0, len(matchers))
 	for _, m := range matchers {
@@ -103,6 +122,9 @@ func (q *querierNoms) Select(ctx context.Context, sortSeries bool, hints *storag
 	}
 	if q.sans != nil {
 		ms = append(ms, q.sans)
+	}
+	if limite != nil {
+		ms = append(ms, limite)
 	}
 	ss := q.Querier.Select(ctx, false, hints, ms...)
 	return q.renommer(ss)
@@ -169,6 +191,10 @@ func (q *querierNoms) renommer(ss storage.SeriesSet) storage.SeriesSet {
 
 // LabelValues : noms anciens remplacés par le nom actuel (sans doublon).
 func (q *querierNoms) LabelValues(ctx context.Context, name string, hints *storage.LabelHints, matchers ...*labels.Matcher) ([]string, annotations.Annotations, error) {
+	matchers, vide, err := q.filtresPerimetre(ctx, matchers)
+	if err != nil || vide {
+		return nil, nil, err
+	}
 	if q.sans != nil {
 		matchers = append(append([]*labels.Matcher(nil), matchers...), q.sans)
 	}
@@ -190,6 +216,30 @@ func (q *querierNoms) LabelValues(ctx context.Context, name string, hints *stora
 	}
 	sort.Strings(out)
 	return out, an, nil
+}
+
+// LabelNames : seulement les étiquettes des séries du périmètre (compte
+// limité, SPEC § 176).
+func (q *querierNoms) LabelNames(ctx context.Context, hints *storage.LabelHints, matchers ...*labels.Matcher) ([]string, annotations.Annotations, error) {
+	matchers, vide, err := q.filtresPerimetre(ctx, matchers)
+	if err != nil || vide {
+		return nil, nil, err
+	}
+	return q.Querier.LabelNames(ctx, hints, matchers...)
+}
+
+// filtresPerimetre : filtres d'une lecture d'étiquettes, plus celui du
+// périmètre de la requête s'il y en a un (vide : aucune série possible).
+func (q *querierNoms) filtresPerimetre(ctx context.Context, matchers []*labels.Matcher) ([]*labels.Matcher, bool, error) {
+	p := perimetreDe(ctx)
+	if p == nil {
+		return matchers, false, nil
+	}
+	m, vide, err := p.matcherNoms(q.anciens)
+	if err != nil || vide {
+		return nil, vide, err
+	}
+	return append(append([]*labels.Matcher(nil), matchers...), m), false, nil
 }
 
 type serieRenommee struct {

@@ -34,6 +34,7 @@ type Utilisateur struct {
 	SansAides   bool   // aides de l'interface masquées (choix de l'utilisateur)
 	Menu        string // menu réorganisé (JSON, SPEC § 79) ; '' = par défaut
 	Langue      string // « fr », « en » ; '' = langue du navigateur (SPEC § 159)
+	Perimetre   string // compte lecture limité : « site:a,b », « groupe:x » ; '' = tout (SPEC § 176)
 }
 
 // Erreurs.
@@ -71,12 +72,12 @@ func auditer(ctx context.Context, x execer, qui, action, objet, avant, apres, ad
 	return err
 }
 
-const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue`
+const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue, perimetre`
 
 func scannerUtilisateur(sc interface{ Scan(...any) error }) (Utilisateur, error) {
 	var u Utilisateur
 	var d, sa int
-	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue)
+	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue, &u.Perimetre)
 	u.Desactive, u.SansAides = d != 0, sa != 0
 	return u, err
 }
@@ -237,8 +238,9 @@ func DefinirRole(ctx context.Context, db *sql.DB, nom, role, qui, adresse string
 	if err != nil {
 		return err
 	}
+	// Un administrateur n'a pas de périmètre (SPEC § 176) : retiré.
 	if err := modifier(ctx, db, nom, "utilisateur_role", u.Role, role, qui, adresse, t, false,
-		`UPDATE utilisateurs SET role = ? WHERE nom = ?`, role); err != nil {
+		`UPDATE utilisateurs SET role = ?, perimetre = CASE WHEN ? = 'admin' THEN '' ELSE perimetre END WHERE nom = ?`, role, role); err != nil {
 		return err
 	}
 	// Un rôle fixé après coup remplace un changement en attente de

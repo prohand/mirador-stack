@@ -96,6 +96,17 @@ curl -s https://CONSOLE/sante     # {"etat":"ok"}
 ## 3. Roles and sensitive actions
 
 - **admin**: everything; **read-only**: viewing only.
+- **Limited access** (read-only accounts only): Users › “Modify” ›
+  **Access**, select one or more **sites**, or one or more **groups**
+  (not both). Nothing selected = the whole fleet.
+  - The account only sees **Machines**, **Alerts** and **Logs**, filtered
+    to the machines of those sites (or groups), and “My account”.
+  - Charts, alerts, logs and lists show nothing else, even when the page
+    address is changed by hand.
+  - Other pages (overview, dashboards, settings…) are refused; the home
+    page opens Machines.
+  - A machine moved to another site leaves the access right away.
+  - Making the account “admin” removes the limit.
 - The **2FA code is asked for again** for: accounts, security, enrolment
   tokens and tokens, deleting machines or rules, agent updates, reducing
   retention, notification and backup settings, configuration import.

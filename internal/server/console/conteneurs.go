@@ -381,7 +381,9 @@ func (c *Console) nbConteneursProblemes(ctx context.Context, t time.Time) int {
 func (c *Console) etincellesConteneurs(ctx context.Context, t time.Time) map[string]string {
 	c.muEtincellesCt.Lock()
 	defer c.muEtincellesCt.Unlock()
-	if t.Before(c.etincellesCtExpire) {
+	// Compte limité (SPEC § 176) : calcul filtré, jamais gardé en commun.
+	limite := perimetreDe(ctx) != nil
+	if t.Before(c.etincellesCtExpire) && !limite {
 		return c.etincellesCtCache
 	}
 	out := map[string]string{}
@@ -413,6 +415,9 @@ func (c *Console) etincellesConteneurs(ctx context.Context, t time.Time) map[str
 				}
 			}
 		}
+	}
+	if limite {
+		return out
 	}
 	c.etincellesCtCache, c.etincellesCtExpire = out, t.Add(2*time.Minute)
 	return out

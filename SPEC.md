@@ -11296,3 +11296,63 @@ même agent. macOS écarté par l'utilisateur.
     règles de masquage que sous Linux ; envoi des logs coupé par
     `--sans-logs` ou dans l'interface ;
   - aucun port ouvert, aucune commande reçue du serveur (inchangé).
+
+## 176. Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur, « e ») **[À valider]**
+
+- **Besoin** : donner à une personne (prestataire, équipe d'un site) la vue
+  de ses machines seulement, sans le reste du parc.
+- **Réglage dans l'interface** : Utilisateurs › Modifier › **Accès** :
+  sites OU groupes (20 au plus), rien = tout le parc. Code 2FA demandé,
+  entrée « utilisateur_perimetre » dans le journal d'audit.
+- **Pour qui** : comptes « lecture » seulement. Un admin peut tout changer,
+  une limite n'aurait pas de sens ; passer un compte en admin efface sa
+  limite (même requête SQL que le rôle).
+- **Stockage** : colonne `utilisateurs.perimetre` (« site:a,b » ou
+  « groupe:x »), migration 0052. Valeur illisible (base modifiée à la
+  main) = aucune machine, jamais tout le parc.
+- **Comment c'est appliqué** (sûr par défaut) :
+  - le périmètre est calculé à chaque requête (machines dont le site ou le
+    groupe ACTUEL est dans la liste) et posé dans le contexte de la requête ;
+  - une route n'est ouverte à un compte limité que si elle est déclarée
+    `c.limite(...)` : Machines (liste, fiche, détails, direct), Alertes
+    (liste, frise, fiche), Logs (page, direct, flux, export), courbes
+    (`/data/chart`), Mon compte. Toutes les autres : 403 (« / » renvoie
+    vers /machines). Une nouvelle page est donc fermée tant qu'on ne l'a pas
+    vérifiée ;
+  - filtres posés aux points de passage uniques, pas page par page :
+    - liste des machines (`c.machines`) ;
+    - **métriques** : filtre `instance=~"noms du périmètre et leurs anciens
+      noms"` ajouté à toute lecture de la source (Select, LabelValues,
+      LabelNames) : aucune requête PromQL ne peut le contourner ;
+    - **logs** : `chercherLogs` (seul appel au moteur) force `host` dans le
+      périmètre ; une machine demandée hors périmètre = résultat vide ;
+    - **alertes** : historique filtré en SQL (`IN`), alertes en cours,
+      frise et sites injoignables filtrés, fiche d'une autre machine = 404 ;
+  - caches partagés entre comptes : clé préfixée par le périmètre, ou
+    calcul commun puis filtre par machine, ou pas de cache pour un compte
+    limité (conteneurs) ;
+  - menu réduit (Machines, Alertes, Logs), compteurs de son périmètre
+    seulement, pas de bandeaux du serveur (mode ombre, actions à confirmer).
+  - **notifications push** : un compte limité est exclu de l'envoi à tous
+    (il recevrait les alertes de tout le parc) ; bloc masqué dans « Mon
+    compte ». Les autres canaux (ntfy, e-mail, Olvid) sont réglés par
+    l'admin, pas par compte.
+- **Coût** : mesuré sur 1 500 machines, ~50 µs et ~23 Kio par page d'un
+  compte limité (liste filtrée et filtre des métriques). Rien pour les
+  autres comptes (pas de périmètre dans le contexte). Une colonne texte en
+  base. Pas de nouveau processus ni de mémoire gardée.
+- **Modèle de menaces** :
+  - accès à une page non prévue en tapant l'adresse : refusé (liste
+    blanche de routes) ;
+  - requête PromQL ou recherche de logs écrite à la main (`/data/chart`,
+    export) : filtrées à la source, pas dans la page ;
+  - fuite par un cache rempli par un autre compte : clés séparées (testé :
+    compte limité, puis admin, puis limité, puis périmètre vide) ;
+  - noms d'autres sites : listes Sites/Groupes des filtres réduites à
+    celles de ses machines ;
+  - machine déplacée : périmètre recalculé à chaque requête ;
+  - limites connues : les noms de règles d'alerte et les textes fixes de
+    l'interface restent visibles (pas des données du parc) ; une machine
+    sans site ni groupe n'est visible que des comptes sans limite.
+- Tests : `perimetre_test.go` (routes, machines, alertes, logs, métriques,
+  cache, formulaire), contrôle : les tests échouent si le filtre est retiré.

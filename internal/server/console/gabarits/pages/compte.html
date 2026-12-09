@@ -85,7 +85,7 @@
 <p class="aide"><small class="aide">{{t "Un moyen de plus : le code 2FA reste demandé pour les actions sensibles."}}</small></p>
 {{end}}
 </section>
-<section class="carte" id="push" data-push-zone>
+{{if not .Limite}}<section class="carte" id="push" data-push-zone>
 <h2>{{t "Notifications sur cet appareil"}}</h2>
 <p>{{t "Recevoir les alertes sur ce téléphone ou ce navigateur, avec le nombre d'alertes en pastille sur l'icône de l'application."}}</p>
 <p class="aide"><small class="aide">{{t "Sur iPhone ou iPad : installer d'abord mirador sur l'écran d'accueil (Partager › Sur l'écran d'accueil), puis ouvrir cette page depuis l'application."}} {{template "plus" "aide.md#application"}}</small></p>
@@ -102,5 +102,5 @@
   <button hidden data-code data-push-envoyer>{{t "Enregistrer"}}</button>
 </form>{{end}}
 <p class="erreur-texte" data-push-erreur hidden></p>
-</section>
+</section>{{end}}
 {{end}}

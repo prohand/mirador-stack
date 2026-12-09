@@ -325,6 +325,15 @@ func (c *Console) postUtilisateur(q *req) {
 			} else {
 				err = auth.DefinirRole(ctx, c.db, nom, role, q.qui(), ip, q.t)
 			}
+		case "perimetre":
+			// Compte limité à des sites ou à des groupes (SPEC § 176) :
+			// valeurs « site:NOM » ou « groupe:NOM », d'une seule sorte.
+			var s string
+			s, err = perimetreDuFormulaire(q.r.PostForm["perimetre"])
+			if err == nil {
+				err = auth.DefinirPerimetre(ctx, c.db, nom, s, q.qui(), ip, q.t)
+			}
+			ok = "accès du compte changé"
 		case "desactiver", "activer":
 			if nom == q.u.Nom {
 				err = errors.New("on ne peut pas désactiver son propre compte")
@@ -369,12 +378,34 @@ func (c *Console) postUtilisateur(q *req) {
 		}
 	}
 	if err == nil {
-		if cible.ID != 0 && action != "role" {
+		if cible.ID != 0 && action != "role" && action != "perimetre" {
 			c.fermerSessionsCompte(q.r.Context(), cible.ID, q.s.Empreinte)
 		}
 		c.oublierComptes()
 	}
 	c.retour(q, "/users", err, ok)
+}
+
+// perimetreDuFormulaire : choix « site:a », « site:b »… → « site:a,b » ;
+// rien de choisi = tout le parc.
+func perimetreDuFormulaire(choix []string) (string, error) {
+	sorte := ""
+	var valeurs []string
+	for _, x := range choix {
+		s, v, ok := strings.Cut(x, ":")
+		if !ok || v == "" {
+			return "", errors.New("périmètre : choix invalide")
+		}
+		if sorte != "" && s != sorte {
+			return "", errors.New("périmètre : choisir des sites ou des groupes, pas les deux")
+		}
+		sorte = s
+		valeurs = append(valeurs, v)
+	}
+	if sorte == "" {
+		return "", nil
+	}
+	return sorte + ":" + strings.Join(valeurs, ","), nil
 }
 
 // --- Sécurité (admin) --------------------------------------------------------------

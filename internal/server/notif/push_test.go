@@ -239,6 +239,17 @@ func TestAbonnementsPush(t *testing.T) {
 	if n := nombreAbonnements(t, db); n != 1 {
 		t.Errorf("%d abonnement(s) après la suppression du compte, 1 attendu", n)
 	}
+	// Compte limité à un site (SPEC § 176) : ne reçoit pas les alertes de
+	// tout le parc (exclu de l'envoi à tous), garde ses appareils.
+	if _, err := db.Exec(`UPDATE utilisateurs SET perimetre = 'site:paris' WHERE id = ?`, tom); err != nil {
+		t.Fatal(err)
+	}
+	if tous, _ := listerPush(ctx, db, 0); len(tous) != 0 || NombreAppareilsPush(ctx, db) != 0 {
+		t.Errorf("compte limité dans l'envoi à tous : %d", len(tous))
+	}
+	if siens, _ := ListerAppareilsPush(ctx, db, tom); len(siens) != 1 {
+		t.Errorf("appareils du compte limité : %d", len(siens))
+	}
 }
 
 func TestClePush(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -267,10 +268,17 @@ type ligneUtilisateur struct {
 	auth.Utilisateur
 	Passkeys, Secours int
 	Moi               bool
+	Acces             auth.Perimetre // accès limité (SPEC § 176), vide = tout le parc
+}
+
+// Choisi : ce site (ou ce groupe) fait-il partie de l'accès du compte ?
+func (l ligneUtilisateur) Choisi(sorte, valeur string) bool {
+	return l.Acces.Sorte == sorte && slices.Contains(l.Acces.Valeurs, valeur)
 }
 
 type donneesUtilisateurs struct {
 	Lignes            []ligneUtilisateur
+	Listes            ListesMachines // sites et groupes proposés pour l'accès limité (SPEC § 176)
 	Admins, Sans2FA   int
 	Actifs, Desactive int
 }
@@ -279,8 +287,19 @@ func (c *Console) donneesUtilisateurs(q *req) (donneesUtilisateurs, error) {
 	ctx := q.r.Context()
 	us, err := auth.ListerUtilisateurs(ctx, c.db)
 	var d donneesUtilisateurs
+	d.Listes = c.lireListes(ctx)
 	for _, u := range us {
-		l := ligneUtilisateur{Utilisateur: u, Moi: u.Nom == q.u.Nom}
+		l := ligneUtilisateur{Utilisateur: u, Moi: u.Nom == q.u.Nom, Acces: auth.PerimetreDe(u)}
+		// Valeurs gardées mais plus dans les listes (site renommé) : proposées
+		// quand même, cochées, pour pouvoir les retirer.
+		for _, v := range l.Acces.Valeurs {
+			if l.Acces.Sorte == auth.PerimetreSite && !slices.Contains(d.Listes.Sites, v) {
+				d.Listes.Sites = append(d.Listes.Sites, v)
+			}
+			if l.Acces.Sorte == auth.PerimetreGroupe && !slices.Contains(d.Listes.Groupes, v) {
+				d.Listes.Groupes = append(d.Listes.Groupes, v)
+			}
+		}
 		if pk, err := auth.ListerPasskeys(ctx, c.db, u.ID); err == nil {
 			l.Passkeys = len(pk)
 		}

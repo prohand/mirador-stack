@@ -245,7 +245,13 @@ type Filtre struct {
 	// Activees : seulement les alertes passées en alerte (pas les
 	// conditions restées en attente), pour « Dernières alertes » (§ 72).
 	Activees bool
+	// Machines : si non nil, seulement les alertes de ces machines (compte
+	// limité à un site ou à un groupe, SPEC § 176). Liste vide = aucune.
+	Machines []string
 }
+
+// exprMachine : la machine d'une alerte en SQL, même règle que Alerte.Machine().
+const exprMachine = `COALESCE(NULLIF(json_extract(etiquettes, '$.instance'), ''), NULLIF(json_extract(etiquettes, '$.host'), ''), json_extract(etiquettes, '$.src_ip'))`
 
 // HistoriqueFiltre : alertes (toutes, en cours comprises), plus récentes d'abord.
 func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, error) {
@@ -268,8 +274,17 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 		// src_ip (relecture du 21/11 : une alerte qui ne portait que « host »
 		// apparaissait sur la fiche mais pas dans la liste filtrée).
 		// NULLIF : une étiquette vide compte comme absente (comme Machine()).
-		q += ` AND COALESCE(NULLIF(json_extract(etiquettes, '$.instance'), ''), NULLIF(json_extract(etiquettes, '$.host'), ''), json_extract(etiquettes, '$.src_ip')) = ?`
+		q += ` AND ` + exprMachine + ` = ?`
 		args = append(args, f.Machine)
+	}
+	if f.Machines != nil {
+		if len(f.Machines) == 0 {
+			return nil, nil
+		}
+		q += ` AND ` + exprMachine + ` IN (?` + strings.Repeat(`, ?`, len(f.Machines)-1) + `)`
+		for _, m := range f.Machines {
+			args = append(args, m)
+		}
 	}
 	if f.Activees {
 		q += ` AND active_le > 0`
