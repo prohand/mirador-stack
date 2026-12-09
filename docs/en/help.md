@@ -127,6 +127,38 @@ this page.
   The ":" are removed automatically.
 - Passwords and API key: encrypted on the server, never shown again.
 
+<a id="exporteurs"></a>
+## Collector: Prometheus exporters
+
+Collector page › Collection tab › **Prometheus exporters** › "+ Read an
+exporter".
+
+- **Device**: the machine the series are stored under (attach it to the
+  collector first).
+- **Name (job)**: e.g. `node`, `nut`, `app`. Reserved: `snmp`, `unifi`,
+  `leazone`, `sondes`, `certificats`, `netflow`, `syslog`,
+  `mirador-agent`, `mirador-collector`.
+- **Address**: LAN only, `http://` or `https://`, with the path (often
+  `/metrics`). No redirect, no proxy.
+- **Interval**: 15 s to 10 min (1 min by default).
+- **Keep**: regular expression on the series name, to keep only part of
+  them (e.g. `node_(cpu|memory|filesystem)_.*`).
+- **Token**: sent as `Authorization: Bearer`, https only. Encrypted on the
+  server, never shown again.
+- **Fingerprint**: self-made certificate (same command as for UniFi).
+
+Limits: 20 exporters per collector, 2,000 series per exporter (the rest
+is "cut"), 8 labels per series, 8 MiB page at most. The exporter's `up`
+and `mirador_…` series are ignored; its `instance`, `job`, `site`…
+labels become `exported_…`.
+
+Added series: `up` (1 read, 0 failed), `mirador_exporteur_series`,
+`mirador_exporteur_series_coupees`, `mirador_exporteur_duree_secondes`,
+`mirador_releve_erreur{motif}` on failure.
+
+A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
+(same rule as probes).
+
 <a id="modele-listes"></a>
 ## Custom templates: lists to test
 

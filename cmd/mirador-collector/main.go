@@ -72,7 +72,8 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// « leazone.secours » compris.
 	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteDirect +
 		"," + config.CapaciteNetFlow + "," + config.CapaciteLeazone + "," + config.CapaciteIpamPing +
-		"," + protocole.CapaciteIpamVoisins + "," + config.CapaciteLeazoneSecours + "," + protocole.CapaciteProxy
+		"," + protocole.CapaciteIpamVoisins + "," + config.CapaciteLeazoneSecours + "," + protocole.CapaciteProxy +
+		"," + config.CapaciteExporteurs
 
 	fs := flag.NewFlagSet("mirador-collector", flag.ContinueOnError)
 	fs.SetOutput(erreurs)

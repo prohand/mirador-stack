@@ -47,6 +47,9 @@ type Collecteur struct {
 	// PingIPAM : scan ping des sous-réseaux cochés dans Réglages › IPAM
 	// (SPEC § 163), posé par le serveur, jamais saisi ici. nil : coupé.
 	PingIPAM *PingIPAM `json:"ipam_ping,omitempty"`
+	// Exporteurs : pages /metrics d'exporteurs Prometheus du LAN (SPEC
+	// § 178), réglées dans l'interface. Vide : rien.
+	Exporteurs []Exporteur `json:"prom,omitempty"`
 }
 
 // UniFi : contrôleur UniFi Network (UniFi OS ou logiciel), lu par son API en
@@ -406,6 +409,9 @@ func (c *Collecteur) Valider() error {
 		if err := c.NetFlow.Valider(); err != nil {
 			return err
 		}
+	}
+	if err := validerExporteurs(c.Exporteurs, connus); err != nil {
+		return err
 	}
 	if err := validerLeazone(c.Leazone, connus); err != nil {
 		return err

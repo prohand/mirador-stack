@@ -1218,7 +1218,9 @@ func (c *Console) postMachine(q *req) {
 		"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
 		"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,
 		// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
-		"leazone": true, "leazone_retirer": true}
+		"leazone": true, "leazone_retirer": true,
+		// Exporteurs Prometheus d'un collecteur (SPEC § 178).
+		"prom": true, "prom_retirer": true}
 	if sensible[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
@@ -1384,6 +1386,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#leazone"
 		ok, err = c.postLeazone(q, m, action)
+	case "prom", "prom_retirer":
+		// Exporteurs Prometheus du collecteur (SPEC § 178), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#exporteurs"
+		ok, err = c.postExporteur(q, m, action)
 	case "snmp", "snmp_retirer", "sondes", "unifi", "unifi_retirer", "sonde_ajouter", "sonde_retirer":
 		m, trouve := c.machine(q)
 		if !trouve || m.Type != "collecteur" {

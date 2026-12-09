@@ -44,6 +44,7 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ int
 - Modules facultatifs (masquez ce qui ne vous sert pas) : Docker, bande
   passante, SNMP, UniFi, gestion des adresses IP (baux DHCP de dnsmasq,
   Pi-hole, ISC dhcpd, Kea), collecteur du réseau local.
+- Exporteurs Prometheus (node_exporter, NUT…) lus par le collecteur du réseau local.
 - Import des règles Prometheus / vmalert existantes.
 - Interface en français et en anglais.
 

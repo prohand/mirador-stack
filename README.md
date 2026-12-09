@@ -40,6 +40,7 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ web
 - Optional modules (hide what you don't use): Docker, bandwidth,
   SNMP, UniFi, IP address management (DHCP leases from dnsmasq, Pi-hole,
   ISC dhcpd, Kea), LAN collector.
+- Prometheus exporters (node_exporter, NUT…) read by the LAN collector.
 - Import of existing Prometheus / vmalert rules.
 - Interface in English and French.
 

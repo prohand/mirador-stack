@@ -11406,3 +11406,74 @@ même agent. macOS écarté par l'utilisateur.
   découverte, client_secret_post), `console/oidc_test.go` (parcours
   complet avec un faux fournisseur local : création, reconnexion, refus,
   admin, groupes, liaison, compte désactivé).
+
+## 178. Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur, « f ») **[À valider]**
+
+- **But** : lire la page `/metrics` d'un exporteur du LAN (node_exporter,
+  NUT, imprimante, application…) sans installer d'agent, et ranger les
+  séries sous le nom d'un équipement rattaché au collecteur.
+- **Réglage dans l'interface** : page du collecteur › Collecte ›
+  « Exporteurs Prometheus » (admin, code 2FA, audit « config_agent »).
+  Par exporteur : équipement, nom (job), adresse, intervalle (15 s à
+  10 min, 1 min par défaut), filtre « Garder » (expression régulière sur
+  le nom), jeton facultatif (https seulement, chiffré avec la clé des
+  secrets, jamais réaffiché, gardé à la modification si l'adresse et
+  l'empreinte ne changent pas), empreinte du certificat. 20 exporteurs
+  par collecteur.
+- **Configuration** : clé `prom` de la configuration du collecteur ;
+  capacité `prom` (retirée par le serveur pour un collecteur plus ancien,
+  qui refuserait sinon toute sa configuration) ; exporteur d'un
+  équipement détaché retiré ; jeton déchiffré à l'envoi au seul
+  collecteur.
+- **Choix technique** : lecteur du format texte écrit ici
+  (`internal/collecteur/prom`, ~200 lignes) : `prometheus/common/expfmt`
+  tirerait protobuf et une dizaine de paquets pour la même chose. Le
+  format OpenMetrics se lit de la même façon (exemplaires, `# EOF`
+  ignorés). Horodatages de la page ignorés (heure de la lecture).
+- **Limites** (mémoire et quotas du serveur : 5 000 séries par machine) :
+  2 000 séries par exporteur (le reste compté dans
+  `mirador_exporteur_series_coupees`), 8 étiquettes par série (sinon
+  coupée, jamais tronquée), noms de 200 caractères au plus, valeurs
+  nettoyées (UTF-8, sans contrôle, 256 octets), page de 8 Mio, ligne de
+  1 Mio, délai min(intervalle, 20 s).
+- **Séries envoyées** : celles de la page, `instance` = équipement, `job`
+  = nom ; plus `up`, `mirador_exporteur_series`,
+  `mirador_exporteur_series_coupees`, `mirador_exporteur_duree_secondes`
+  et, en échec, `mirador_releve_erreur{motif}` (liste fermée, comme
+  Leazone ; jamais le texte de l'erreur). En échec, rien de la page
+  n'est gardé (pas de lot partiel).
+- **Coût mesuré** (pire cas : 20 exporteurs de 2 000 séries) :
+  - lecture d'une page de 2 000 séries : 1,7 ms, 250 Kio alloués ;
+  - 20 lectures : 64 ms de CPU par tour (0,1 % d'un cœur à 1 min) ;
+  - mémoire gardée entre deux tours : ~2 Mio (le lot est lâché dès son
+    envoi) ; départs étalés de 2 s pour ne pas lire les 20 en même temps
+    (pic ~2,5 Mio au lieu de ~13 Mio) ;
+  - remote write : 530 Kio par tour pour 40 000 séries ;
+  - binaire du collecteur : +40 Kio ; rien sans exporteur réglé ;
+  - console : 3 requêtes instantanées par affichage de la page du
+    collecteur (4 si un exporteur est en échec), seulement s'il y en a.
+- **Modèle de menaces** :
+  - le serveur fait lire une adresse au collecteur (comme une sonde
+    HTTP) : adresse privée du LAN seulement, contrôlée à la saisie puis
+    à chaque connexion après résolution du nom (`ControleLAN`, comme
+    SNMP, UniFi et Leazone : boucle locale, lien local et métadonnées des
+    clouds refusés), pas de redirection, pas de proxy, GET seulement ; veto
+    local `MIRADOR_SONDES=non` (fichier de root) : aucun exporteur lu ;
+  - exporteur hostile : page bornée (taille, lignes, séries, étiquettes),
+    ne peut pas écrire sous un autre équipement (`instance`, `job`,
+    `site`, `env`, `groupe`, `collecteur` renommés `exported_…`), ni
+    imiter nos séries (`up`, `mirador_…` ignorées), ni sortir de son
+    filtre (« Garder » compilé seul puis ancré) ;
+  - jeton : jamais en http (refusé), chiffré en base, absent de l'audit,
+    des pages et des messages d'erreur ; certificat vérifié ou épinglé
+    (SHA-256) ;
+  - quotas du serveur inchangés (5 000 séries par machine, 2 000 par
+    nom) : un exporteur trop bavard ne déborde pas sur les autres.
+- Tests : `prom_test.go` (lecteur : échappements, valeurs spéciales,
+  exemplaires, étiquettes internes et renommées, plafonds, 8 refus,
+  jeton, empreinte, CA inconnue, port fermé, hors LAN, redirection, tour
+  complet en succès et en échec), `config/exporteurs_test.go` (22
+  refus, jeton jamais recopié), `flotte/exporteurs_test.go` (clé retirée,
+  jeton déchiffré, équipement détaché), `console/exporteurs_test.go`
+  (ajout, chiffrement, audit, modification sans jeton, « sans jeton »,
+  adresse publique, nom réservé, retrait).

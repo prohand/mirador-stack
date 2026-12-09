@@ -2595,12 +2595,45 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
 **Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
 - binaire : 8,7 Mo (amd64), 8,0 Mo (arm64) ; image du serveur : +16,7 Mo ;
 - une ligne de syslog : 0,5 µs, 144 octets alloués ;
-- RAM / CPU sous FreeBSD : relevés par la tâche CI `freebsd` (2 min 30 de
-  collecte, serveur injoignable), affichés à la fin de la tâche ; **à
-  reporter ici** après le premier passage de la CI.
+- RAM sous FreeBSD 14.5 (VM de la CI, 2 min 30 de collecte toutes les
+  15 s, serveur injoignable, lots gardés en mémoire) : **15,4 Mio**
+  (RSS). Temps CPU : relevé à refaire (commande `ps` du script corrigée,
+  syntaxe de FreeBSD) ;
+- 1er passage de la CI dans une VM (fe8b144) : mémoire, CPU, disques,
+  swap et réseau égaux aux commandes du système ; deux erreurs du script
+  d'essai corrigées (heure de démarrage lue sur `usec` au lieu de `sec`,
+  agent de mesure pas encore arrêté au contrôle final).
 
 **À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
 de *Machines › Ajouter*, puis `service mirador_agent status`.
+
+### Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 178 : page du collecteur › Collecte › « Exporteurs Prometheus ».
+Par exporteur : équipement, nom (job), adresse du LAN, intervalle, filtre
+« Garder », jeton (https, chiffré), empreinte. Séries rangées sous
+l'équipement ; `up` et la cause d'un échec affichées sur la carte.
+
+| Partie | Essais |
+|---|---|
+| Lecteur (format texte, OpenMetrics) | `TestAnalyser`, `TestAnalyserGarderEtLimites`, `TestAnalyserRefuse` (8 lignes abîmées, page trop grande) |
+| Lecture HTTP | `TestLire` (jeton, jeton encore chiffré, empreinte, CA inconnue, 404, port fermé), `TestHorsLAN`, `TestRedirection`, `TestTourner` (succès, échec sans lot partiel) |
+| Configuration | `TestExporteursValider` (22 refus, jeton jamais recopié), `TestExporteursJSON` |
+| Serveur | `TestExporteursCollecteur` (clé retirée à un ancien collecteur, jeton déchiffré pour lui seul, équipement détaché) |
+| Console | `TestExporteursInterface` (ancien collecteur refusé, chiffrement, audit sans jeton, modification sans jeton, « sans jeton », adresse publique, nom réservé, retrait), `TestTexteMotifExporteur` |
+
+**Mesures** (pire cas : 20 exporteurs × 2 000 séries, `TestMesure` avec
+`MIRADOR_MESURE=1`, `BenchmarkAnalyser`) :
+- page de 2 000 séries : 1,7 ms, 250 Kio alloués ;
+- 20 lectures : 64 ms de CPU par minute (0,1 % d'un cœur) ;
+- mémoire gardée entre deux tours ~2 Mio ; départs étalés de 2 s (pic
+  ~2,5 Mio, ~13 Mio si les 20 lisaient ensemble) ;
+- binaire du collecteur +40 Kio (9 691 296 → 9 732 256 octets) ; rien
+  sans exporteur réglé.
+
+Objectifs tenus. **À essayer chez l'utilisateur** : mettre à jour le
+serveur et le collecteur, puis lire un node_exporter ou l'exporteur NUT
+d'un équipement rattaché.
 
 ### Connexion unique OpenID Connect (09/12, demande de l'utilisateur) **[À valider]**
 
