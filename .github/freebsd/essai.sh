@@ -8,6 +8,9 @@
 # s'éteint ensuite. Fichier resultat/statut : « OK » ou la liste des échecs.
 
 R=/root/resultat
+# Durée de la mesure RAM / CPU, en secondes : 20 sur une branche (la CI
+# remplace cette ligne, SPEC § 180).
+DUREE_MESURE=150
 mkdir -p "$R" /root/entree
 exec > "$R/journal.txt" 2>&1
 set -u
@@ -91,7 +94,7 @@ grep '^node_network_.*vtnet0' "$R/collecte2.txt"
 
 # ---------------------------------------------------------------- mesure
 # Agent en envoi direct vers une adresse fermée : collecte toutes les 15 s,
-# lots gardés en mémoire. RAM et CPU relevés après 2 min 30.
+# lots gardés en mémoire. RAM et CPU relevés après DUREE_MESURE (2 min 30).
 echo "== mesure"
 cat > /root/direct.conf <<EOF
 MIRADOR_NOM=ci-mesure
@@ -105,7 +108,7 @@ printf 'jeton-de-mesure-sans-valeur\n' > /root/token-mesure
 chmod 0600 /root/token-mesure /root/direct.conf
 /usr/local/sbin/mirador-agent -config /root/direct.conf > "$R/mesure-agent.log" 2>&1 &
 PID=$!
-sleep 150
+sleep "$DUREE_MESURE"
 ps -o rss= -o time= -o %cpu= -p "$PID" | tee "$R/mesure.txt" || echec "agent de mesure arrêté"
 kill "$PID" 2>/dev/null
 # Arrêt propre : derniers lots tentés vers l'adresse fermée ; 30 s au plus.
