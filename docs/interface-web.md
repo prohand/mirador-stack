@@ -94,6 +94,17 @@ curl -s https://CONSOLE/sante     # {"etat":"ok"}
 ## 3. Rôles et actions sensibles
 
 - **admin** : tout ; **lecture** : consultation seule.
+- **Accès limité** (compte « lecture » seulement) : Utilisateurs ›
+  « Modifier » › **Accès**, choisir un ou plusieurs **sites**, ou un ou
+  plusieurs **groupes** (pas les deux). Aucun choix = tout le parc.
+  - Le compte ne voit que **Machines**, **Alertes** et **Logs**, filtrés
+    sur les machines de ces sites (ou groupes), et « Mon compte ».
+  - Les courbes, alertes, logs et listes ne montrent rien d'autre, même
+    en changeant l'adresse de la page à la main.
+  - Les autres pages (vue d'ensemble, tableaux, réglages…) sont refusées ;
+    l'accueil ouvre la page Machines.
+  - Une machine changée de site sort de l'accès tout de suite.
+  - Passer le compte en « admin » retire la limite.
 - Le **code 2FA est redemandé** pour : comptes, sécurité, jetons et tokens,
   suppression de machines ou de règles, mises à jour des agents, réduction
   de la conservation, réglages des notifications et des sauvegardes, import

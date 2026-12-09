@@ -148,7 +148,7 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		p.MenuElements = append(p.MenuElements, elementMenu{Titre: titre, Classe: fmtOrdre(g*30, g*30)})
 		var dansGroupe []entreeMenu
 		for _, e := range entreesMenu {
-			if e.Groupe == g && (!e.Admin || p.Admin) && p.optionActive(e.Option) {
+			if e.Groupe == g && (!e.Admin || p.Admin) && p.optionActive(e.Option) && p.permis(e.Cle) {
 				dansGroupe = append(dansGroupe, e)
 			}
 		}
@@ -172,12 +172,19 @@ func construireMenu(p *Page, u auth.Utilisateur) {
 		bas = basDefaut
 	}
 	for _, c := range bas {
-		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) && p.optionActive(e.Option) {
+		if e, ok := entreeParCle(c); ok && (!e.Admin || p.Admin) && p.optionActive(e.Option) && p.permis(e.Cle) {
 			p.MenuBas = append(p.MenuBas, p.lienDe(e))
 		}
 	}
 	p.MenuBasCles = bas
 }
+
+// menuLimite : entrées du menu d'un compte limité à un site ou à un groupe
+// (SPEC § 176) ; les autres pages lui sont refusées.
+var menuLimite = map[string]bool{"machines": true, "alertes": true, "logs": true}
+
+// permis : entrée montrée à ce compte.
+func (p *Page) permis(cle string) bool { return !p.Limite || menuLimite[cle] }
 
 // positions : rang de chaque entrée à l'intérieur de son groupe.
 func positions(es []entreeMenu, rangs map[string]int) map[string]int {

@@ -2602,6 +2602,27 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
 **À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
 de *Machines › Ajouter*, puis `service mirador_agent status`.
 
+### Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 176 : réglé dans *Utilisateurs › Modifier › Accès* (sites ou
+groupes, comptes « lecture »). Le compte ne voit que Machines, Alertes et
+Logs de son périmètre ; autres pages refusées (liste blanche de routes).
+Filtres aux points de passage uniques : liste des machines, source des
+métriques (toute requête PromQL), recherche de logs, alertes en SQL.
+
+| Partie | Essais |
+|---|---|
+| Routes, menu, accueil | `TestComptePerimetre` : 10 pages refusées (403), « / » → /machines, menu réduit |
+| Machines, alertes, logs | même test : liste, fiche hors périmètre (404), historique, filtre forcé, export des logs, machine déplacée |
+| Métriques et cache commun | `TestPerimetreMetriques` : 3 requêtes PromQL × 4 comptes dans un ordre qui piège le cache, valeurs d'étiquette |
+| Formulaire et lecture | `TestPerimetreDuFormulaire` (sites ou groupes, 20 au plus, valeur abîmée = aucune machine) |
+| Contrôle | les tests échouent si le filtre est retiré |
+
+**Mesures** : ~50 µs et ~23 Kio par page d'un compte limité (1 500
+machines, `BenchmarkPerimetre`) ; rien pour les autres comptes ; une
+colonne en base. **À essayer chez l'utilisateur** : créer un compte
+lecture limité à un site, s'y connecter.
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :

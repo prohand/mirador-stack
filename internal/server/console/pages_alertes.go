@@ -23,9 +23,9 @@ import (
 
 func (c *Console) routesAlertes() {
 	m := c.mux
-	m.HandleFunc("GET /alerts", c.lecture(c.pageAlertes))
-	m.HandleFunc("GET /fragments/alerts", c.lecture(c.fragmentAlertes))
-	m.HandleFunc("GET /alerts/{id}", c.lecture(c.pageAlerte))
+	m.HandleFunc("GET /alerts", c.limite(c.pageAlertes))
+	m.HandleFunc("GET /fragments/alerts", c.limite(c.fragmentAlertes))
+	m.HandleFunc("GET /alerts/{id}", c.limite(c.pageAlerte))
 	m.HandleFunc("POST /alerts/group", c.admin(c.postAlertesGroupe)) // actions de groupe (SPEC § 141)
 	m.HandleFunc("POST /alerts/{id}", c.admin(c.postAlerte))
 	m.HandleFunc("GET /mute", c.lecture(c.pageSourdine))
@@ -67,6 +67,15 @@ func (c *Console) pageAlertes(q *req) {
 	f := alertes.Filtre{Regle: v.Get("regle"), Machine: v.Get("machine"), Gravite: v.Get("gravite"), Limite: 100,
 		Sonde: v.Get("sonde"), Application: v.Get("application"), Conteneur: v.Get("conteneur")}
 	f.Avant, _ = strconv.ParseInt(v.Get("avant"), 10, 64)
+	if p := perimetreDe(q.r.Context()); p != nil { // compte limité (SPEC § 176)
+		f.Machines = p.noms
+		if f.Machines == nil {
+			f.Machines = []string{}
+		}
+		if f.Machine != "" && !p.voit(f.Machine) {
+			f.Machines = []string{}
+		}
+	}
 	d := donneesAlertes{Vue: c.enCoursVue(q.r.Context(), q.l, v.Get("vue"), q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
 	hs, err := alertes.HistoriqueFiltre(q.r.Context(), c.db, f)
 	if err != nil {
@@ -135,7 +144,7 @@ type processusCause struct{ Nom, Groupe, Valeur string }
 func (c *Console) pageAlerte(q *req) {
 	id, _ := strconv.ParseInt(q.r.PathValue("id"), 10, 64)
 	a, err := alertes.LireAlerte(q.r.Context(), c.db, id)
-	if err != nil {
+	if err != nil || !perimetreDe(q.r.Context()).voit(a.Machine()) {
 		c.rendreCode(q, http.StatusNotFound, "introuvable", "Alerte introuvable", "alertes", nil)
 		return
 	}

@@ -100,12 +100,24 @@ func (c *Console) sitesMachines(ctx context.Context) map[string]string {
 func (c *Console) enCoursVue(ctx context.Context, l i18n.Langue, vue string, t time.Time) donneesEnCours {
 	d := donneesEnCours{Vue: vueAlertesValide(vue)}
 	d.Retour = "/alerts?vue=" + url.QueryEscape(d.Vue)
-	rs, attente := separerAttente(c.alertesEnCours(""))
+	rs, attente := separerAttente(filtrerAlertes(ctx, c.alertesEnCours("")))
 	rs, d.Prises = separerPrises(rs)
 	rs, d.Masquees = separerMasquees(rs)
 	d.Attente = attente
 	if c.opt.Aiguilleur != nil {
 		d.Sites = c.opt.Aiguilleur.SitesInjoignables()
+		if p := perimetreDe(ctx); p != nil { // compte limité : ses sites seulement
+			var garde []notif.SiteInjoignable
+			for _, s := range d.Sites {
+				for _, m := range s.Machines {
+					if p.voit(m) {
+						garde = append(garde, s)
+						break
+					}
+				}
+			}
+			d.Sites = garde
+		}
 	}
 	d.Total = len(rs)
 	for _, r := range rs {

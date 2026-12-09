@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/prometheus/prometheus/model/labels"
+
+	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/flotte"
+)
+
+// Comptes limités à un site ou à un groupe (SPEC § 176).
+//
+// Le périmètre du compte voyage avec la requête (contexte) jusqu'aux points
+// de passage uniques des données :
+//   - liste des machines (Console.machines) : une machine hors périmètre
+//     n'existe pas (404) ;
+//   - métriques : chaque lecture du stockage reçoit un filtre « instance »
+//     (querierNoms), quelle que soit l'expression PromQL ;
+//   - logs : filtre « host » ajouté à toute recherche (chercherLogs) ;
+//   - alertes : filtrées par machine (pages Alertes, fiche d'une alerte).
+// Sûr par défaut : une page qui n'est pas déclarée « limite » (c.limite)
+// est refusée à un compte limité, même si elle est ouverte au rôle lecture.
+
+type clePerimetre struct{}
+
+// perimetreReq : périmètre d'une requête d'un compte limité.
+type perimetreReq struct {
+	p        auth.Perimetre
+	machines map[string]bool // noms actuels des machines du périmètre
+	noms     []string        // les mêmes, triés
+}
+
+// perimetreDe : périmètre de la requête, nil = tout le parc.
+func perimetreDe(ctx context.Context) *perimetreReq {
+	p, _ := ctx.Value(clePerimetre{}).(*perimetreReq)
+	return p
+}
+
+// avecPerimetre : contexte d'une requête d'un compte limité.
+func avecPerimetre(ctx context.Context, p *perimetreReq) context.Context {
+	return context.WithValue(ctx, clePerimetre{}, p)
+}
+
+// nouveauPerimetre : machines du périmètre, d'après leur site ou leur groupe
+// actuel (une machine déplacée sort du périmètre tout de suite).
+func nouveauPerimetre(p auth.Perimetre, ms []flotte.InfoMachine) *perimetreReq {
+	pr := &perimetreReq{p: p, machines: map[string]bool{}}
+	for _, m := range ms {
+		if p.Contient(m.Site, m.Groupe) {
+			pr.machines[m.Nom] = true
+			pr.noms = append(pr.noms, m.Nom)
+		}
+	}
+	slices.Sort(pr.noms)
+	return pr
+}
+
+// voit : la machine (nom actuel) est-elle dans le périmètre ? Toujours vrai
+// sans périmètre.
+func (p *perimetreReq) voit(machine string) bool {
+	return p == nil || p.machines[machine]
+}
+
+// cle : préfixe des caches partagés entre comptes (résultat différent selon
+// le périmètre) ; vide sans périmètre.
+func (p *perimetreReq) cle() string {
+	if p == nil {
+		return ""
+	}
+	return "perimetre:" + strings.Join(p.noms, ",") + "\x00"
+}
+
+// matcherNoms : filtre « instance » sur des noms STOCKÉS : ceux du
+// périmètre, plus leurs anciens noms (machines renommées). vide = aucune
+// série possible.
+func (p *perimetreReq) matcherNoms(anciens map[string]string) (m *labels.Matcher, vide bool, err error) {
+	var noms []string
+	for _, n := range p.noms {
+		noms = append(noms, regexp.QuoteMeta(n))
+	}
+	for vieux, actuel := range anciens {
+		if p.machines[actuel] {
+			noms = append(noms, regexp.QuoteMeta(vieux))
+		}
+	}
+	if len(noms) == 0 {
+		return nil, true, nil
+	}
+	slices.Sort(noms)
+	m, err = labels.NewMatcher(labels.MatchRegexp, etiquetteNom, strings.Join(noms, "|"))
+	return m, false, err
+}
+
+// filtrerMachines : machines visibles par la requête.
+func filtrerMachines(ctx context.Context, ms []flotte.InfoMachine) []flotte.InfoMachine {
+	p := perimetreDe(ctx)
+	if p == nil {
+		return ms
+	}
+	out := make([]flotte.InfoMachine, 0, len(p.noms))
+	for _, m := range ms {
+		if p.voit(m.Nom) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// sansPerimetre : contexte sans le périmètre, pour un calcul partagé entre
+// comptes (cache commun) dont le résultat est filtré ensuite par
+// filtrerParMachine. À n'utiliser que dans ce cas.
+func sansPerimetre(ctx context.Context) context.Context {
+	return context.WithValue(ctx, clePerimetre{}, (*perimetreReq)(nil))
+}
+
+// filtrerParMachine : table « nom de machine → valeur » réduite au périmètre
+// de la requête (la même table sans périmètre).
+func filtrerParMachine[V any](ctx context.Context, t map[string]V) map[string]V {
+	p := perimetreDe(ctx)
+	if p == nil {
+		return t
+	}
+	out := make(map[string]V, len(p.noms))
+	for k, v := range t {
+		if p.voit(k) {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// filtrerAlertes : alertes en cours des machines du périmètre (toutes sans
+// périmètre).
+func filtrerAlertes(ctx context.Context, rs []resumeAlerte) []resumeAlerte {
+	p := perimetreDe(ctx)
+	if p == nil {
+		return rs
+	}
+	var out []resumeAlerte
+	for _, r := range rs {
+		if p.voit(r.Machine) {
+			out = append(out, r)
+		}
+	}
+	return out
+}

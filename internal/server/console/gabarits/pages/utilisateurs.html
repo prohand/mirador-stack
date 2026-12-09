@@ -12,7 +12,8 @@
 <tbody>
 {{range $d.Lignes}}{{$effacer := (tf "Effacer la 2FA de %s ? Le nouveau mot de passe saisi au-dessus devient son mot de passe provisoire ; il recréera sa 2FA à sa prochaine connexion." .Nom)}}{{$desactiver := (tf "Désactiver %s ? Ses sessions sont fermées." .Nom)}}{{$supprimer := (tf "Supprimer définitivement le compte %s ?" .Nom)}}<tr{{if .Desactive}} class="desactive"{{end}}>
   <td><span class="avatar-compte" aria-hidden="true">{{initiale .Nom}}</span><strong>{{.Nom}}</strong>{{if .Moi}} <span class="pastille">{{t "Vous"}}</span>{{end}}</td>
-  <td><span class="pastille{{if egal .Role "admin"}} info{{end}}">{{if egal .Role "lecture"}}{{t "lecture"}}{{else}}{{.Role}}{{end}}</span></td>
+  <td><span class="pastille{{if egal .Role "admin"}} info{{end}}">{{if egal .Role "lecture"}}{{t "lecture"}}{{else}}{{.Role}}{{end}}</span>
+    {{if .Acces.Limite}}<span class="pastille attention" title="{{t "Ne voit que les machines, alertes et logs de ce périmètre"}}">{{if egal .Acces.Sorte "site"}}{{t "site"}}{{else}}{{t "groupe"}}{{end}} : {{range $i, $v := .Acces.Valeurs}}{{if $i}}, {{end}}{{$v}}{{end}}</span>{{end}}</td>
   <td>{{if .TOTP}}<span class="pastille ok">{{t "2FA"}}</span>{{else}}<span class="pastille attention">{{t "2FA à créer"}}</span>{{end}}
     {{if .Passkeys}}<span class="pastille ok">{{.Passkeys}} {{accord .Passkeys "passkey(s)"}}</span>{{end}}
     {{if and .TOTP (not .Secours)}}<span class="pastille" title="{{t "Codes de secours : « Mon compte » de la personne"}}">{{t "Pas de codes de secours"}}</span>{{end}}</td>
@@ -24,6 +25,12 @@
       {{template "csrf" $.CSRF}}<input type="hidden" name="nom" value="{{.Nom}}">
       <div class="ligne"><label>{{t "Rôle"}} <select name="role"><option value="lecture" {{if egal .Role "lecture"}}selected{{end}}>{{t "Lecture"}}</option><option value="admin" {{if egal .Role "admin"}}selected{{end}}>{{t "Admin"}}</option></select></label>
       <button name="action" value="role" class="secondaire petit">{{t "Changer le rôle"}}</button></div>
+      {{if egal .Role "lecture"}}{{$l := .}}<div class="ligne"><label>{{t "Accès"}} <select name="perimetre" multiple size="4" title="{{t "Aucun choix : tout le parc. Ctrl ou Maj pour en choisir plusieurs."}}">
+        {{if $d.Listes.Sites}}<optgroup label="{{t "Sites"}}">{{range $d.Listes.Sites}}<option value="site:{{.}}"{{if $l.Choisi "site" .}} selected{{end}}>{{.}}</option>{{end}}</optgroup>{{end}}
+        {{if $d.Listes.Groupes}}<optgroup label="{{t "Groupes"}}">{{range $d.Listes.Groupes}}<option value="groupe:{{.}}"{{if $l.Choisi "groupe" .}} selected{{end}}>{{.}}</option>{{end}}</optgroup>{{end}}
+      </select></label>
+      <button name="action" value="perimetre" class="secondaire petit">{{t "Changer l'accès"}}</button></div>
+      <small class="aide">{{t "Accès : aucun choix = tout le parc ; sinon le compte ne voit que les machines, alertes et logs des sites (ou des groupes) choisis."}}</small>{{end}}
       <div class="ligne"><label>{{t "Nouveau mot de passe"}} <input type="password" name="mot_de_passe" maxlength="128" autocomplete="new-password" placeholder="{{t "12 caractères au moins"}}"></label>
       <button name="action" value="mot_de_passe" class="secondaire petit">{{t "Changer le mot de passe"}}</button></div>
       <label class="case"><input type="checkbox" name="effacer_secours" value="1" checked> {{t "Effacer aussi ses passkeys et codes de secours"}}</label>

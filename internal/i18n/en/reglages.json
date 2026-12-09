@@ -629,5 +629,20 @@
   "Imposé par MIRADOR_TLS_12=oui dans server.conf.": "Forced by MIRADOR_TLS_12=oui in server.conf.",
   "Pour installer l'agent par PowerShell sur Windows Server 2016/2019 et Windows 10 (le MSI n'en a pas besoin). Suites sûres seulement ; TLS 1.3 reste préféré. Appliqué tout de suite, sans redémarrage.": "To install the agent with PowerShell on Windows Server 2016/2019 and Windows 10 (the MSI does not need it). Strong suites only; TLS 1.3 stays preferred. Applied at once, no restart.",
   "Proxy HTTP(S) vers ce serveur": "HTTP(S) proxy to this server",
-  "http://hôte:port, https://, socks5:// ou « direct » ; vide = réglage local (MIRADOR_PROXY ou HTTPS_PROXY). Sans identifiant (agent.conf pour un proxy avec mot de passe). Serveur injoignable par ce proxy pendant 5 min : l'agent revient à son réglage local.": "http://host:port, https://, socks5:// or “direct”; empty = local setting (MIRADOR_PROXY or HTTPS_PROXY). No credentials (use agent.conf for a proxy with a password). If the server cannot be reached through this proxy for 5 min, the agent goes back to its local setting."
+  "http://hôte:port, https://, socks5:// ou « direct » ; vide = réglage local (MIRADOR_PROXY ou HTTPS_PROXY). Sans identifiant (agent.conf pour un proxy avec mot de passe). Serveur injoignable par ce proxy pendant 5 min : l'agent revient à son réglage local.": "http://host:port, https://, socks5:// or “direct”; empty = local setting (MIRADOR_PROXY or HTTPS_PROXY). No credentials (use agent.conf for a proxy with a password). If the server cannot be reached through this proxy for 5 min, the agent goes back to its local setting.",
+  "Ne voit que les machines, alertes et logs de ce périmètre": "Only sees the machines, alerts and logs in this scope",
+  "Aucun choix : tout le parc. Ctrl ou Maj pour en choisir plusieurs.": "Nothing selected: the whole fleet. Ctrl or Shift to select several.",
+  "Changer l'accès": "Change access",
+  "Accès : aucun choix = tout le parc ; sinon le compte ne voit que les machines, alertes et logs des sites (ou des groupes) choisis.": "Access: nothing selected = the whole fleet; otherwise the account only sees the machines, alerts and logs of the selected sites (or groups).",
+  "Groupes": "Groups",
+  "accès du compte changé": "account access changed",
+  "périmètre : choix invalide": "scope: invalid choice",
+  "périmètre : choisir des sites ou des groupes, pas les deux": "scope: choose sites or groups, not both",
+  "périmètre : « site:NOM » ou « groupe:NOM »": "scope: “site:NAME” or “group:NAME”",
+  "périmètre : nom de site ou de groupe invalide": "scope: invalid site or group name",
+  "périmètre : au moins un site ou un groupe": "scope: at least one site or group",
+  "périmètre : 20 sites ou groupes au plus": "scope: 20 sites or groups at most",
+  "périmètre : seulement pour un compte « lecture »": "scope: only for a “read-only” account",
+  "page non disponible pour un compte limité à un site ou à un groupe": "page not available to an account limited to a site or a group",
+  "erreur interne": "internal error"
 }

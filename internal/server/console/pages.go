@@ -42,7 +42,7 @@ func (c *Console) routesPages() {
 	m := c.mux
 	m.HandleFunc("GET /fragments/home", c.lecture(c.fragmentAccueil))
 	m.HandleFunc("GET /wall", c.lecture(c.pageMur))
-	m.HandleFunc("GET /machines", c.lecture(c.pageMachines))
+	m.HandleFunc("GET /machines", c.limite(c.pageMachines))
 	m.HandleFunc("GET /containers", c.lecture(c.pageConteneurs))
 	m.HandleFunc("GET /probes", c.lecture(c.pageSondes))
 	m.HandleFunc("GET /mirador-health", c.lecture(c.pageSante))    // Santé de mirador (SPEC § 121)
@@ -66,15 +66,15 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /applications", c.admin(c.postServices))
 	m.HandleFunc("POST /probes", c.admin(c.postSondes))
 	m.HandleFunc("POST /probes/{nom}/test", c.admin(c.postEssaiSonde))
-	m.HandleFunc("GET /machines/{nom}/detail/{quoi}", c.lecture(c.detailMachine))
-	m.HandleFunc("GET /machines/{nom}/live", c.lecture(c.fluxDirect)) // relevés en direct (SPEC § 97)
+	m.HandleFunc("GET /machines/{nom}/detail/{quoi}", c.limite(c.detailMachine))
+	m.HandleFunc("GET /machines/{nom}/live", c.limite(c.fluxDirect)) // relevés en direct (SPEC § 97)
 	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))
 	m.HandleFunc("POST /machines/token", c.admin(c.postJeton))
 	m.HandleFunc("POST /machines/token/revoke", c.admin(c.postRevoquerJeton))
 	m.HandleFunc("GET /machines/msi", c.admin(c.telechargerMSI))
 	m.HandleFunc("POST /machines/bulk", c.admin(c.postMachinesMasse)) // actions de masse (SPEC § 141)
 	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
-	m.HandleFunc("GET /machines/{nom}", c.lecture(c.pageMachine))
+	m.HandleFunc("GET /machines/{nom}", c.limite(c.pageMachine))
 	m.HandleFunc("POST /machines/{nom}", c.admin(c.postMachine))
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
@@ -82,7 +82,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
 	m.HandleFunc("GET /dashboards", c.lecture(c.pageTableaux))
 	m.HandleFunc("GET /dashboards/{nom}", c.lecture(c.pageTableau))
-	m.HandleFunc("GET /data/chart", c.lecture(c.donneesCourbe))
+	m.HandleFunc("GET /data/chart", c.limite(c.donneesCourbe))
 	m.HandleFunc("GET /data/log-volume", c.lecture(c.donneesVolumeLogs))
 	m.HandleFunc("GET /data/goto", c.lecture(c.donneesAller))
 	c.routesAlertes()
@@ -1965,6 +1965,12 @@ var zero = 0
 // etincelles : petite courbe CPU des 6 dernières heures pour chaque machine
 // (une seule requête pour tout le parc, gardée 60 s).
 func (c *Console) etincelles(ctx context.Context, t time.Time) map[string]string {
+	// Calcul commun à tous les comptes, réduit ensuite au périmètre de la
+	// requête (compte limité, SPEC § 176).
+	return filtrerParMachine(ctx, c.etincellesParc(sansPerimetre(ctx), t))
+}
+
+func (c *Console) etincellesParc(ctx context.Context, t time.Time) map[string]string {
 	c.muEtincelles.Lock()
 	defer c.muEtincelles.Unlock()
 	if t.Before(c.etincellesExpire) {

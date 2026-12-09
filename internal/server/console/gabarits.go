@@ -744,6 +744,9 @@ type Page struct {
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
 	// Caches : modules masqués (Réglages › Interface › Modules, SPEC § 167).
 	Caches map[string]bool
+	// Limite : compte limité à un site ou à un groupe (SPEC § 176) : menu
+	// réduit (Machines, Alertes, Logs), compteurs de son périmètre seulement.
+	Limite bool
 	D      any
 }
 
@@ -791,12 +794,23 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if p.Disposition == "" {
 		p.Disposition = "gauche"
 	}
+	perim := perimetreDe(q.r.Context())
+	p.Limite = perim != nil
 	if c.opt.Alertes != nil {
 		for _, a := range c.opt.Alertes.EnCours() {
-			if a.Etat == "active" {
+			if a.Etat == "active" && perim.voit(a.Machine()) {
 				p.NbAlertes++
 			}
 		}
+	}
+	if p.Limite {
+		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
+		// fonctionnement du serveur : rien hors de son périmètre.
+		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer = nil, false, false, false, false
+		construireMenu(&p, q.u)
+		p.ClassesAccueil = classesAccueil(q.u)
+		c.gab(q.l).executer(q.w, code, nom, p)
+		return
 	}
 	if c.lecteur != nil {
 		p.NbAValider = len(c.aValider(q.r.Context(), q.t))

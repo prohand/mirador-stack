@@ -17,11 +17,11 @@ import (
 // l'enregistre ici ; sans JavaScript, le formulaire recharge la page.
 
 func (c *Console) routesTheme() {
-	c.mux.HandleFunc("POST /account/theme", c.lecture(c.postTheme))
+	c.mux.HandleFunc("POST /account/theme", c.limite(c.postTheme))
 	c.mux.HandleFunc("POST /account/menu", c.lecture(c.postMenu))    // menu réorganisé (SPEC § 79)
 	c.mux.HandleFunc("POST /account/home", c.lecture(c.postAccueil)) // vue d'ensemble réorganisée (SPEC § 83)
-	c.mux.HandleFunc("POST /account/help", c.lecture(c.postAides))
-	c.mux.HandleFunc("POST /account/language", c.lecture(c.postLangue)) // langue (SPEC § 159)
+	c.mux.HandleFunc("POST /account/help", c.limite(c.postAides))
+	c.mux.HandleFunc("POST /account/language", c.limite(c.postLangue)) // langue (SPEC § 159)
 }
 
 // postAides : bouton « Avec aides / Sans aides » du menu (SPEC § 26).
