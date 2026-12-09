@@ -153,6 +153,36 @@ one like Let's Encrypt), give its certificate (PEM) to the agent: `--ca`
 (Linux), `-Ca` (PowerShell), `CA=` (MSI). It is **added** to the system's
 authorities; only authority certificates are accepted.
 
+<a id="changer-adresse"></a>
+## Changing the server address
+
+The server address is in each machine's local file (`MIRADOR_SERVEUR`): the
+server cannot change it remotely (by design). The token stays in place: no
+re-enrolment.
+
+1. Make the new address reachable **in addition to** the old one (DNS,
+   proxy); in mirador, Settings › Interface: interface address and
+   ingestion address.
+2. Switch the machines:
+   - Linux: `sed -i 's|^MIRADOR_SERVEUR=.*|MIRADOR_SERVEUR=https://new.address|' /etc/mirador-agent/agent.conf`
+     then `systemctl restart mirador-agent` (collector:
+     `/etc/mirador-collector/collector.conf`, `mirador-collector`);
+   - Windows: the `MIRADOR_SERVEUR=` line of
+     `C:\ProgramData\mirador-agent\agent.conf` (UTF-8 without BOM), then
+     `Restart-Service mirador-agent`;
+   - at scale: playbook `deploy/ansible/mirador-changer-serveur.yml`
+     (Linux and Windows, agents and collectors; Ansible or Semaphore). From
+     each machine it checks that the new address answers before touching
+     it, changes only the `MIRADOR_SERVEUR` line, keeps a copy on Linux and
+     restarts the service. Variables: `mirador_serveur` (required),
+     `mirador_ancien_serveur` (recommended), `mirador_hotes`, `mirador_lot`.
+     Try check mode (`--check`) first.
+3. Check in Machines that all are seen within the last minute, then remove
+   the old address.
+
+Interface under a new name: passkeys (bound to the name), trusted devices
+and Web Push notifications have to be set up again.
+
 ## Common problems
 
 | Symptom | Likely cause |

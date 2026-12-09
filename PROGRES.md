@@ -2525,6 +2525,17 @@ grisée. Tests : poignées de main réelles avant / après bascule
 (`TestReglageTLS12AChaud`), page et enregistrement (`TestReglageTLS12`).
 Consommation : inchangée (une lecture atomique par poignée de main).
 
+### Changer l'adresse du serveur : playbook Ansible / Semaphore (09/12)
+
+`deploy/ansible/mirador-changer-serveur.yml` : change `MIRADOR_SERVEUR` sur
+les agents (Linux, Windows) et collecteurs, sans réenrôlement. Vérifie
+depuis chaque machine que la nouvelle adresse répond (401) avant d'écrire.
+Procédure dans docs/agents.md (FR/EN). Essayé en local (Linux) : mode
+vérification sans écriture, bascule, relance sans changement, adresse
+injoignable et certificat inconnu refusés (fichier intact), adresse mal
+écrite refusée ; ansible-lint profil production : OK. Partie Windows :
+lint seulement, **à essayer sur une machine** (mode vérification d'abord).
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :
