@@ -2540,6 +2540,12 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
 - **0.6.37** (30/11) : page Bande passante, réseau par conteneur Docker,
   NetFlow d'OPNsense ; DisqueLent sur les disques entiers ; GOMEMLIMIT
   230 Mio (SPEC § 145 suite, § 146).
+- **0.7.0** (09/12, PR #139 et #140) : mirador pour tous (valeurs neutres,
+  assistant), agent Windows et MSI, Linux toutes distributions, ARMv7,
+  docs EN/FR. Premier essai de release refusé : image Docker cassée sur
+  main (script PowerShell et fichiers du MSI absents de `.dockerignore`) ;
+  corrigé, test qui le vérifie, image construite sur une branche dès que
+  `deploy/` ou `.dockerignore` changent.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.6.36** (29/11 au soir).

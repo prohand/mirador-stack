@@ -11,6 +11,11 @@
 # Script d'installation de l'agent (embarqué dans le serveur, § 18.19).
 !deploy/agent/script.go
 !deploy/agent/mirador-agent-install.sh
+# Agent Windows : script PowerShell (embarqué) et fichiers du paquet MSI
+# construit dans l'image (SPEC § 168, § 170).
+!deploy/agent/mirador-agent-install.ps1
+!deploy/agent/construire-msi.sh
+!deploy/agent/mirador-agent.wxs
 # Script d'installation du collecteur (embarqué aussi, § 23.13).
 !deploy/collecteur/script.go
 !deploy/collecteur/mirador-collector-install.sh
