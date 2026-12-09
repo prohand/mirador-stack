@@ -103,9 +103,11 @@ mesures de 20 min). Grand parc : volume des données sur SSD, et
 conservation réglée selon le disque (*Réglages › Conservation des
 données*). Détail : `PROGRES.md` (SPEC § 167).
 
-Agents : Linux (Debian, Ubuntu et dérivées ; amd64, arm64), < 30 Mio de
-mémoire ; Windows (Server 2016 et plus, 10, 11 ; amd64, arm64), installé
-comme service en une commande PowerShell, voir [docs/windows.md](docs/windows.md).
+Agents : Linux (toute distribution avec systemd : Debian, Ubuntu, RHEL,
+Rocky, Fedora, openSUSE… ; amd64, arm64, armv7), < 30 Mio de mémoire ;
+Windows (Server 2016 et plus, 10, 11 ; amd64, arm64), installé comme
+service en une commande PowerShell ou par paquet MSI (GPO, Intune), voir
+[docs/agents.md](docs/agents.md).
 
 ## Documentation
 

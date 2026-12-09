@@ -27,4 +27,17 @@ msibuild "$sortie" -q "INSERT INTO Upgrade (UpgradeCode, VersionMin, VersionMax,
 # Propriétés « sûres » : transmises à la partie qui tourne en SYSTEM.
 msibuild "$sortie" -q "UPDATE CustomAction SET Type = 11282 WHERE Action = 'Configurer'"
 msibuild "$sortie" -q "UPDATE Property SET Value = 'WIX_DOWNGRADE_DETECTED;WIX_UPGRADE_DETECTED;WIX_SAME_VERSION_UPGRADE_DETECTED;SERVEUR;JETON;NOM;SITE;ENV;CA;SANSLOGS;SANSMETRIQUES' WHERE Property = 'SecureCustomProperties'"
+# Place des actions : wixl range parfois « Before=InstallFinalize » juste
+# après InstallValidate, hors de la transaction (erreur 2762, vue en CI).
+# Numéros fixés ici : Retirer avant RemoveFiles (3500), Configurer après
+# PublishProduct (6400) et avant InstallFinalize (6600).
+msibuild "$sortie" -q "UPDATE InstallExecuteSequence SET Sequence = 3450 WHERE Action = 'Retirer'"
+msibuild "$sortie" -q "UPDATE InstallExecuteSequence SET Sequence = 6500 WHERE Action = 'Configurer'"
+# Contrôle : les deux actions entre InstallInitialize et InstallFinalize.
+if command -v msiinfo >/dev/null; then
+  msiinfo export "$sortie" InstallExecuteSequence | awk -F'\t' '
+    $1 == "InstallInitialize" { debut = $3 } $1 == "InstallFinalize" { fin = $3 }
+    $1 == "RemoveFiles" { rf = $3 } $1 == "Configurer" { c = $3 } $1 == "Retirer" { r = $3 }
+    END { if (!(debut < r && r < rf && c > debut && c < fin)) { print "séquence MSI incorrecte" > "/dev/stderr"; exit 1 } }'
+fi
 echo "MSI $version : $sortie"

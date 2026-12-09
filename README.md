@@ -95,9 +95,11 @@ storage compaction every 2 hours (not in these 20-minute runs). Large
 fleets: put the data volume on an SSD, and size the retention (*Settings ›
 Data retention*) to your disk. Details: `PROGRES.md` (SPEC § 167).
 
-Agents: Linux (Debian, Ubuntu and derivatives; amd64, arm64), < 30 MiB of
-memory; Windows (Server 2016+, 10, 11; amd64, arm64), installed as a
-service with one PowerShell command, see [docs/en/windows.md](docs/en/windows.md).
+Agents: Linux (any distribution with systemd: Debian, Ubuntu, RHEL,
+Rocky, Fedora, openSUSE…; amd64, arm64, armv7), < 30 MiB of memory;
+Windows (Server 2016+, 10, 11; amd64, arm64), installed as a service with
+one PowerShell command or an MSI package (GPO, Intune), see
+[docs/en/agents.md](docs/en/agents.md).
 
 ## Documentation
 

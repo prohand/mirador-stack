@@ -1331,7 +1331,7 @@ if [ "$MIRADOR" = oui ]; then
     echo "$(m " L'agent attend son approbation : dans l'interface de mirador, page Machines," " The agent is waiting for approval: in the mirador web interface, Machines page,")"
     echo "$(m " approuver « $NOM »." " approve '$NOM'.")"
   fi
-  echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $MAJ_AUTO")"
+  echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $([ "$MAJ_AUTO" = oui ] && echo yes || echo no)")"
   echo "$(m " Suivi : journalctl -u mirador-agent -f" " Follow the logs: journalctl -u mirador-agent -f")"
   echo
   exit 0
