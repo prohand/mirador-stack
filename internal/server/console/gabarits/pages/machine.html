@@ -145,6 +145,19 @@
 </form></details>{{end}}
 </section>{{end}}
 
+{{/* Exporteurs Prometheus, SPEC § 178 : une ligne par exporteur ; le jeton n'est jamais réaffiché. */}}{{$ex := $v.Exporteurs}}<section class="collecte-f" id="exporteurs"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-reseau"></use></svg></span><h2>{{t "Exporteurs Prometheus"}}</h2>{{with $ex.Liste}}<span class="pastille ok">{{len .}}</span>{{end}}</div>
+<p class="d">{{t "Pages /metrics d'exporteurs du LAN (node_exporter, onduleur, imprimante, application…), lues par le collecteur et rangées sous le nom d'un équipement rattaché. 2000 séries au plus par exporteur."}}</p>
+{{if not $ex.Capable}}<p class="message attention">{{t "Ce collecteur ne connaît pas encore les exporteurs : le mettre à jour d'abord (bloc « Mise à jour »)."}}</p>{{end}}
+{{if $ex.Liste}}<div class="collecte-lignes">{{range $ex.Liste}}<div class="l"><span class="e"><b>{{.Machine}}</b> · {{.Nom}} · <code>{{.Adresse}}</code>{{if .Intervalle}} <small class="doux">{{tf "toutes les %s" .Intervalle}}</small>{{end}}{{if .Series}} <small class="doux">{{.Series}} {{t "séries"}}</small>{{end}}{{if .AJeton}} <small class="doux">{{t "avec jeton"}}</small>{{end}}</span><span class="pastille{{if not (egal .Etat.Classe "gris")}} {{.Etat.Classe}}{{end}}">{{t .Etat.Texte}}</span>
+{{if $.Admin}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="prom_retirer"><input type="hidden" name="machine" value="{{.Machine}}"><input type="hidden" name="nom" value="{{.Nom}}"><button class="collecte-x" data-code data-confirmer="{{t "Retirer cet exporteur ?"}}" title="{{t "Retirer"}}" aria-label="{{t "Retirer l'exporteur"}}">✕</button></form>{{end}}</div>
+{{if .Etat.Detail}}<p class="aide"><small class="aide"><strong>{{t "Cause :"}}</strong> {{t .Etat.Detail}}</small></p>{{end}}
+{{if .Garder}}<p class="aide"><small class="aide">{{t "Garder :"}} <code>{{.Garder}}</code></small></p>{{end}}
+{{if .EmpreinteCourte}}<p class="aide"><small class="aide">{{t "Certificat épinglé (SHA-256"}} <code>{{.EmpreinteCourte}}</code>{{t ") : seul ce certificat est accepté."}}</small></p>{{end}}
+{{if and $.Admin $ex.Capable}}<details class="collecte-form"><summary>{{t "Modifier"}}</summary>{{template "form-exporteur" (dict "E" . "Eqs" $.D.Equipements "CSRF" $.CSRF)}}</details>{{end}}
+{{end}}</div>{{else}}<p class="vide">{{t "Aucun exporteur lu."}}</p>{{end}}
+{{if and .Admin .D.Equipements $ex.Capable (lt (len $ex.Liste) $ex.Max)}}<details class="collecte-form"{{if egal $v.Ajout "prom"}} open{{end}}><summary>{{t "+ Lire un exporteur"}}</summary>{{template "form-exporteur" (dict "E" nil "Eqs" .D.Equipements "CSRF" .CSRF "Pour" $v.Pour)}}</details>{{end}}
+</section>
+
 <section class="collecte-f" id="sondes-cert"><div class="tete"><span class="puce vert" aria-hidden="true"><svg class="icone"><use href="#i-cadenas"></use></svg></span><h2>{{t "Sondes de certificats"}}</h2>{{if $v.Sondes}}<span class="pastille ok">{{len $v.Sondes}} {{accord (len $v.Sondes) "sonde(s)"}}</span>{{end}}</div>
 <p class="d">{{t "Échéance des certificats HTTPS du LAN, lue toutes les 5 min ; tableau « Certificats TLS »."}}</p>
 <div class="collecte-lignes">{{range $v.Sondes}}<div class="l"><span class="e"><code>{{.Adresse}}</code> → <b>{{.Machine}}</b>{{if .Nom}} <small class="doux">{{t "nom présenté"}} {{.Nom}}</small>{{end}}</span><span class="pastille{{if not (egal .Etat.Classe "gris")}} {{.Etat.Classe}}{{end}}">{{t .Etat.Texte}}</span>

@@ -31,7 +31,7 @@ func TestLancer(t *testing.T) {
 		t.Fatalf("-version : %d %q", code, sortie.String())
 	}
 	// Ce binaire se présente comme collecteur (mises à jour et serveur).
-	if majagent.ProduitCourant != protocole.ProduitCollecteur || distant.Capacites != protocole.CapaciteCollecteur+","+protocole.CapaciteSondes+","+protocole.CapaciteSonder+","+protocole.CapaciteDirect+","+config.CapaciteNetFlow+","+config.CapaciteLeazone+","+config.CapaciteIpamPing+","+protocole.CapaciteIpamVoisins+","+config.CapaciteLeazoneSecours+","+protocole.CapaciteProxy || len(distant.Capacites) > 100 {
+	if majagent.ProduitCourant != protocole.ProduitCollecteur || distant.Capacites != protocole.CapaciteCollecteur+","+protocole.CapaciteSondes+","+protocole.CapaciteSonder+","+protocole.CapaciteDirect+","+config.CapaciteNetFlow+","+config.CapaciteLeazone+","+config.CapaciteIpamPing+","+protocole.CapaciteIpamVoisins+","+config.CapaciteLeazoneSecours+","+protocole.CapaciteProxy+","+config.CapaciteExporteurs || len(distant.Capacites) > 100 {
 		t.Errorf("produit %q, capacités %q", majagent.ProduitCourant, distant.Capacites)
 	}
 	conf := ecrireConf(t, "MIRADOR_NOM=collecteur-test\nMIRADOR_SERVEUR=https://mirador.exemple.invalid\n"+
