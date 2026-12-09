@@ -125,19 +125,20 @@
       loop_control: { label: "{{ item.item.service }}" }
       when: mirador_redemarrer | default(true) | bool
 
+    # État lu par systemd pour chaque service redémarré (le nom
+    # « services » est évité : Ansible en fait déjà une variable).
     - name: Vérifier que le service tourne
-      ansible.builtin.service_facts:
-      register: services
+      ansible.builtin.systemd_service:
+        name: "{{ item.item.service }}"
+      loop: "{{ ecrits.results | selectattr('changed') | list }}"
+      loop_control: { label: "{{ item.item.service }}" }
+      register: etat_service
       retries: 6
       delay: 5
-      until: >-
-        ecrits.results | selectattr('changed') | map(attribute='item.service')
-        | map('extract', services.ansible_facts.services, [])
-        | rejectattr('state', 'equalto', 'running') | list | length == 0
+      until: etat_service.status.ActiveState == 'active'
       when:
         - mirador_redemarrer | default(true) | bool
         - not ansible_check_mode
-        - ecrits is changed
 
 - name: "Mirador : agents Windows"
   hosts: mirador_windows
@@ -216,10 +217,10 @@
     - name: Vérifier que le service tourne
       ansible.windows.win_service_info:
         name: mirador-agent
-      register: service
+      register: etat_service_win
       retries: 6
       delay: 5
-      until: service.services[0].state == 'started'
+      until: etat_service_win.services[0].state == 'started'
       when:
         - ecrit is changed
         - mirador_redemarrer | default(true) | bool
