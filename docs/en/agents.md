@@ -6,7 +6,7 @@ server. Français : [../agents.md](../agents.md).
 
 ## How it works
 
-1. In mirador: *Machines › Add › Linux or Windows machine*. Optionally pick
+1. In mirador: *Machines › Add › Linux, Windows or FreeBSD machine*. Optionally pick
    the name, site, type and group, then **Create the install command**: an
    **enrolment token** is created.
 2. Paste the command shown on the machine (as root on Linux, as
@@ -63,6 +63,12 @@ With `dnf` 5 or `zypper`, the memory limit of the service goes from 150 to
 With SELinux "enforcing" (RHEL, Rocky, Alma, Fedora), the script labels the
 binary folders (`bin_t`); otherwise systemd refuses to start the agent. The
 label is removed on uninstall.
+
+## FreeBSD
+
+FreeBSD 14 and 15, amd64 and arm64: paste the FreeBSD command shown by the
+interface into a root shell (sh or csh). rc.d service, unprivileged
+account, no automatic update. Details: [freebsd.md](freebsd.md).
 
 ## Windows
 

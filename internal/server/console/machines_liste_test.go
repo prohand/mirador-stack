@@ -231,6 +231,12 @@ func TestPageAjouter(t *testing.T) {
 		!strings.Contains(corps, "/api/agent/v1/install/windows") || !strings.Contains(corps, `data-copier="#commande-windows"`) {
 		t.Fatal("commande Windows absente")
 	}
+	// FreeBSD (SPEC § 175) : même jeton, mêmes choix, « env » pour csh.
+	if !strings.Contains(corps, "env MIRADOR_JETON=mirador_enrol_") ||
+		!strings.Contains(corps, "mirador-agent-install-freebsd.sh --serveur https://ADRESSE-INGESTION --nom srv-web</pre>") ||
+		!strings.Contains(corps, "/api/agent/v1/install/freebsd") || !strings.Contains(corps, `data-copier="#commande-freebsd"`) {
+		t.Fatal("commande FreeBSD absente")
+	}
 	// Paquet MSI (SPEC § 170), mêmes choix.
 	if !strings.Contains(corps, "/qn SERVEUR=https://ADRESSE-INGESTION JETON=mirador_enrol_") || !strings.Contains(corps, " NOM=srv-web</pre>") ||
 		!strings.Contains(corps, "MIRADOR_NOM=srv-web</pre>") {
@@ -248,12 +254,12 @@ func TestPageAjouter(t *testing.T) {
 		!strings.Contains(corps, "MIRADOR_JOURNAL=non</pre>") || !strings.Contains(corps, "<details open>") {
 		t.Fatal("jeton de déploiement : page incomplète")
 	}
-	// Proxy sortant (SPEC § 174) : dans les quatre commandes, téléchargement
+	// Proxy sortant (SPEC § 174) : dans les cinq commandes, téléchargement
 	// compris ; une forme douteuse est refusée AVANT de créer le jeton.
 	b.h.avancer(31 * time.Second)
 	_, corps, _ = b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "duree": {"1h"}, "proxy": {"http://proxy.lan:3128"}, "code": {b.code(secret)}})
 	for _, attendu := range []string{"curl -fsSL -x http://proxy.lan:3128 https://ADRESSE-INGESTION/api/agent/v1/install -o",
-		"--proxy http://proxy.lan:3128</pre>", "-UseBasicParsing -Proxy http://proxy.lan:3128 https://", "-Proxy http://proxy.lan:3128</pre>",
+		"--proxy http://proxy.lan:3128</pre>", "-UseBasicParsing -Proxy http://proxy.lan:3128 https://", "-Proxy http://proxy.lan:3128</pre>", "-x http://proxy.lan:3128 https://ADRESSE-INGESTION/api/agent/v1/install/freebsd",
 		" PROXY=http://proxy.lan:3128</pre>", "MIRADOR_PROXY=http://proxy.lan:3128</pre>"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("proxy : %q absent", attendu)

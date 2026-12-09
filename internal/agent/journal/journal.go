@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//go:build !windows
+//go:build !windows && !freebsd
 
 // Package journal lit le journal systemd en flux (SPEC.md § 6.2).
 //

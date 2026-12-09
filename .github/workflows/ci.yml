@@ -117,8 +117,8 @@ jobs:
               && ! printf '%s\n' "$fichiers" | grep -qx 'THIRD-PARTY.md'; then
               code=false
             fi
-            # Agent Windows : seulement si son code (ou ce qu'il utilise) change.
-            if [ -n "$fichiers" ] && ! printf '%s\n' "$fichiers" | grep -Eq '^(internal/agent/|cmd/mirador-agent/|internal/protocole/|internal/relance/|internal/version/|internal/adresses/|internal/motif/|internal/sondes/|cles/|deploy/agent/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)'; then
+            # Agents Windows et FreeBSD : seulement si leur code (ou ce qu'il utilise) change.
+            if [ -n "$fichiers" ] && ! printf '%s\n' "$fichiers" | grep -Eq '^(internal/agent/|cmd/mirador-agent/|internal/protocole/|internal/relance/|internal/version/|internal/adresses/|internal/motif/|internal/sondes/|cles/|deploy/agent/|\.github/freebsd/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)'; then
               windows=false
             fi
             # Image Docker aussi sur une branche si ce qui la construit change
@@ -364,6 +364,92 @@ jobs:
           if ($arrete) { throw "l'agent s'est arrêté pendant la mesure (code $($p.ExitCode))" }
           $resume
           $resume | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+
+  # FreeBSD (SPEC § 175) : vraie VM, image officielle « BASIC-CLOUDINIT »
+  # (empreinte figée ici), lancée par QEMU (KVM si possible). Dans la VM,
+  # .github/freebsd/essai.sh : installation par le script sh, valeurs
+  # collectées comparées à sysctl / df / swapinfo / netstat (vérifie les
+  # structures lues à la main), mesure RAM / CPU 2 min 30, désinstallation.
+  # Seulement quand le code de l'agent change (même règle que Windows).
+  freebsd:
+    name: Agent FreeBSD ${{ matrix.version }} (VM)
+    needs: changements
+    if: needs.changements.outputs.windows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '15.1'
+            sha256: e4ca4db889f8559c9b9dfcacc70405c038476f4b6d41649b152d3809a2ed9e1f
+          - version: '14.5'
+            sha256: a2a8cd84cd59077225a0e75ead852e8a08fe26f9ab251a96d5a4fd4fe1db4454
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: QEMU et KVM
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils genisoimage >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "KVM absent : émulation (lente)"
+      - name: Image FreeBSD ${{ matrix.version }} (empreinte vérifiée)
+        env:
+          V: ${{ matrix.version }}
+          SHA: ${{ matrix.sha256 }}
+        run: |
+          set -eu
+          f="FreeBSD-$V-RELEASE-amd64-BASIC-CLOUDINIT-ufs.qcow2.xz"
+          curl -fsSL --proto =https --retry 3 -o "$f" "https://download.freebsd.org/releases/VM-IMAGES/$V-RELEASE/amd64/Latest/$f"
+          echo "$SHA  $f" | sha256sum -c -
+          xz -d "$f"
+          mv "${f%.xz}" freebsd.qcow2
+      - name: Binaire, script et disques de la VM
+        run: |
+          set -eu
+          mkdir entree seed
+          CGO_ENABLED=0 GOOS=freebsd GOARCH=amd64 go build -trimpath -o entree/mirador-agent ./cmd/mirador-agent
+          ls -l entree/mirador-agent
+          cp deploy/agent/mirador-agent-install-freebsd.sh entree/
+          tar -cf entree.tar -C entree .
+          truncate -s 64M sortie.img
+          cp .github/freebsd/essai.sh seed/user-data
+          printf 'instance-id: mirador-ci\nlocal-hostname: ci-freebsd\n' > seed/meta-data
+          genisoimage -quiet -output seed.iso -volid cidata -joliet -rock seed/user-data seed/meta-data
+      - name: VM (essai complet, ~6 min)
+        run: |
+          set -eu
+          accel=tcg
+          [ -w /dev/kvm ] && accel=kvm
+          if ! timeout 1300 qemu-system-x86_64 -machine "accel=$accel" -cpu max -smp 2 -m 2048 -nographic \
+               -drive file=freebsd.qcow2,if=virtio,format=qcow2 \
+               -drive file=entree.tar,if=virtio,format=raw \
+               -drive file=sortie.img,if=virtio,format=raw \
+               -drive file=seed.iso,media=cdrom \
+               -netdev user,id=n0 -device virtio-net-pci,netdev=n0 > console.log 2>&1; then
+            echo "::error::VM arrêtée sans finir (délai dépassé ?)"
+            tail -80 console.log
+            exit 1
+          fi
+          tail -20 console.log
+      - name: Résultat
+        if: always()
+        run: |
+          set -eu
+          tar -xf sortie.img
+          cat resultat/journal.txt
+          echo "Mesure (RSS en Kio, temps CPU, % CPU) après 2 min 30 : $(cat resultat/mesure.txt 2>/dev/null || echo absente)"
+          echo "Statut : $(cat resultat/statut)"
+          test "$(cat resultat/statut)" = OK
 
   # Fuzzing : à chaque envoi sur une branche (pas pour un tag : le commit
   # étiqueté est déjà passé par ici). 16 cibles × 15 s, coupées en DEUX

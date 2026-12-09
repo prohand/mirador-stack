@@ -3,6 +3,7 @@
 package flotte
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -262,5 +263,50 @@ func TestInstallationWindows(t *testing.T) {
 	_, _ = b.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '"1.2.0"', 1, 'test')`, cleCible)
 	if w := b.requete(http.MethodGet, url, jeton, nil, ""); w.Code != http.StatusOK || w.Body.String() != string(contenu) {
 		t.Fatalf("version Linux servie à Windows : %d", w.Code)
+	}
+}
+
+// Agent FreeBSD (SPEC § 175) : script sh public, binaire embarqué
+// « mirador-agent-freebsd-ARCH » avec le jeton, jamais signé, même quand
+// une version Linux est publiée ; ni arm, ni collecteur.
+func TestInstallationFreeBSD(t *testing.T) {
+	b := nouveauBanc(t)
+	embarque := filepath.Join(b.dir, "agent")
+	b.f.opt.DossierAgent = embarque
+	_ = os.MkdirAll(embarque, 0o750)
+	contenu := []byte("ELF agent freebsd amd64")
+	_ = os.WriteFile(filepath.Join(embarque, "mirador-agent-freebsd-amd64"), contenu, 0o600)
+	_ = os.WriteFile(filepath.Join(embarque, "mirador-agent-linux-amd64"), []byte("linux"), 0o600)
+	jeton, err := CreerJeton(ctx, b.db, time.Hour, "admin", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := b.requete(http.MethodGet, protocole.CheminInstallationFreeBSD, "", nil, "")
+	if w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), installagent.ScriptFreeBSD) ||
+		!strings.HasPrefix(w.Header().Get("Content-Type"), "text/x-shellscript") {
+		t.Fatalf("script FreeBSD : %d %q", w.Code, w.Header())
+	}
+	url := protocole.CheminInstallationBinaire + "?arch=amd64&systeme=freebsd"
+	if w := b.requete(http.MethodGet, url, "", nil, "198.51.100.41"); w.Code != http.StatusUnauthorized {
+		t.Fatalf("sans jeton : %d", w.Code)
+	}
+	w = b.requete(http.MethodGet, url, jeton, nil, "")
+	he := sha256.Sum256(contenu)
+	if w.Code != http.StatusOK || w.Body.String() != string(contenu) || w.Header().Get(EnteteSHA256) != hex.EncodeToString(he[:]) ||
+		w.Header().Get(EnteteSigne) != "non" {
+		t.Fatalf("binaire FreeBSD : %d %q", w.Code, w.Header())
+	}
+	for _, q := range []string{"?arch=arm&systeme=freebsd", "?arch=amd64&systeme=freebsd&produit=mirador-collector"} {
+		if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+q, jeton, nil, ""); w.Code != http.StatusBadRequest {
+			t.Errorf("%s : %d, refus attendu", q, w.Code)
+		}
+	}
+	if w := b.requete(http.MethodGet, protocole.CheminInstallationBinaire+"?arch=arm64&systeme=freebsd", jeton, nil, ""); w.Code != http.StatusNotFound {
+		t.Errorf("arm64 absent : %d", w.Code)
+	}
+	// Version Linux publiée : le binaire FreeBSD reste celui de l'image.
+	_, _ = b.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '"1.2.0"', 1, 'test')`, cleCible)
+	if w := b.requete(http.MethodGet, url, jeton, nil, ""); w.Code != http.StatusOK || w.Body.String() != string(contenu) {
+		t.Fatalf("version Linux servie à FreeBSD : %d", w.Code)
 	}
 }

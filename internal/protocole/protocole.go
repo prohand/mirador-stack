@@ -38,6 +38,8 @@ const (
 	CheminInstallationCollecteur = "/api/agent/v1/install/collecteur"
 	// CheminInstallationWindows : script PowerShell de l'agent Windows (SPEC § 168).
 	CheminInstallationWindows = "/api/agent/v1/install/windows"
+	// CheminInstallationFreeBSD : script sh de l'agent FreeBSD (SPEC § 175).
+	CheminInstallationFreeBSD = "/api/agent/v1/install/freebsd"
 	CheminCles                = "/api/agent/v1/cles" // GET : clés publiques de signature (texte)
 	// CheminDirect : relevé « en direct » de la page d'une machine (SPEC § 97).
 	CheminDirect = "/api/agent/v1/direct" // POST : JSON (Direct)
@@ -164,6 +166,11 @@ const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + Capacite
 // à jour (pas de mise à jour automatique) : le serveur ne lui envoie pas
 // ces réglages.
 const CapacitesWindows = CapaciteSurveillance + "," + CapaciteChecks + "," + CapaciteVerifier + "," + CapaciteProxy
+
+// CapacitesFreeBSD : celles de l'agent FreeBSD (SPEC § 175), les mêmes que
+// sous Windows (pas de mise à jour automatique : seuls des binaires Linux
+// sont signés et publiés).
+const CapacitesFreeBSD = CapacitesWindows
 
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).

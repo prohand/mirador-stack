@@ -8,7 +8,7 @@
 
 <h2 class="titre-section">{{t "1. Quoi ?"}}</h2>
 <nav class="grille choix-ajout" aria-label="{{t "Ce que l'on ajoute"}}">
-<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{t "Machine Linux ou Windows"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe"}} <strong>mirador-agent</strong>.</p></a>
+<a class="carte lien-carte{{if eq $q "agent"}} choisi{{end}}"{{if eq $q "agent"}} aria-current="page"{{end}} href="/machines/add"><span class="pastille info">{{t "Le plus courant"}}</span><h3>{{t "Machine Linux, Windows ou FreeBSD"}}</h3><p>{{t "Serveur, VPS, Proxmox, Raspberry, Windows Server… On y installe"}} <strong>mirador-agent</strong>.</p></a>
 <a class="carte lien-carte{{if eq $q "collecteur"}} choisi{{end}}"{{if eq $q "collecteur"}} aria-current="page"{{end}} href="/machines/add?quoi=collecteur"><h3>{{t "Collecteur du LAN"}}</h3><p>{{t "Une machine Debian/Ubuntu du LAN (un LXC suffit) qui relève les appareils sans agent."}}</p></a>
 <a class="carte lien-carte{{if eq $q "equipement"}} choisi{{end}}"{{if eq $q "equipement"}} aria-current="page"{{end}} href="/machines/add?quoi=equipement"><h3>{{t "Équipement sans agent"}}</h3><p>{{t "OPNsense (Telegraf), Synology, UniFi, imprimante… Rien à installer dessus."}}</p></a>
 </nav>
@@ -89,7 +89,12 @@ MIRADOR_JETON={{.D.Jeton}}{{range .D.LignesGPO}}
 {{.}}{{end}}</pre>
 <p class="ligne"><button type="button" class="secondaire" data-copier="#fichier-gpo">{{t "Copier le fichier"}}</button>
 <small class="doux">{{t "Le partage est lisible par les ordinateurs du domaine : le jeton aussi. Chaque machine reste à approuver ; un jeton de déploiement s'arrête au nombre de machines choisi."}}</small></p>
-</details>{{end}}
+</details>
+<h3>{{t "Ou sur une machine FreeBSD, en root (sh ou csh) :"}}</h3>
+<pre class="commande" id="commande-freebsd">curl -fsSL{{with .D.Proxy}} -x {{.}}{{end}} {{$srv}}/api/agent/v1/install/freebsd -o mirador-agent-install-freebsd.sh
+env MIRADOR_JETON={{.D.Jeton}} sh mirador-agent-install-freebsd.sh --serveur {{$srv}}{{if .D.OptionsFreeBSD}} {{.D.OptionsFreeBSD}}{{end}}</pre>
+<p class="ligne"><button type="button" class="secondaire" data-copier="#commande-freebsd">{{t "Copier la commande FreeBSD"}}</button>
+<small class="doux">{{t "FreeBSD 14 ou plus récent (amd64, arm64), curl nécessaire (pkg install curl). Pas de mise à jour automatique sous FreeBSD pour l'instant : relancer la commande."}}</small></p>{{end}}
 </section>
 <section class="carte">
 <h2>{{t "4. Approuver"}}</h2>

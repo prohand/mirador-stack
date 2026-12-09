@@ -62,8 +62,8 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 		}
 	}
 	code, sortie = commande("regles")
-	// 197 : + 9 règles du modèle Windows (SPEC § 168).
-	if code != 0 || !strings.Contains(sortie, "197 règle(s), 194 active(s)") {
+	// 197 : + 9 règles du modèle Windows (SPEC § 168) ; 206 : + 9 du modèle FreeBSD (SPEC § 175).
+	if code != 0 || !strings.Contains(sortie, "206 règle(s), 203 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

@@ -110,6 +110,7 @@ one PowerShell command or an MSI package (GPO, Intune), see
 | Official or self-built | [docs/en/distribution.md](docs/en/distribution.md) |
 | Agent installation (Linux, Windows, MSI, mass deployment) | [docs/en/agents.md](docs/en/agents.md) |
 | Windows agent | [docs/en/windows.md](docs/en/windows.md) |
+| FreeBSD agent | [docs/en/freebsd.md](docs/en/freebsd.md) |
 | Web interface | [docs/en/web-interface.md](docs/en/web-interface.md) |
 | Administration | [docs/en/server-administration.md](docs/en/server-administration.md) |
 | Backup and restore | [docs/en/backup-restore.md](docs/en/backup-restore.md) |

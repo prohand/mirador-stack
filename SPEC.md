@@ -11222,3 +11222,77 @@ configurable dans l'interface web ».
     la ligne de commande (voir plus haut) ;
   - ancien agent : la clé ne lui est pas envoyée (sinon il refuserait toute
     sa configuration).
+
+## 175. Agent FreeBSD (09/12, demande de l'utilisateur, « c sans macOS ») **[À valider]**
+
+Besoin : surveiller des machines FreeBSD (serveurs, pare-feu, NAS) avec le
+même agent. macOS écarté par l'utilisateur.
+
+- **Collecte** sans programme externe ni root, par `sysctl` et
+  `getfsstat` (paquet `golang.org/x/sys/unix`, déjà utilisé) : CPU
+  (`kern.cp_times`), charge, démarrage, mémoire (`hw.physmem`, pages
+  libres, inactives et *laundry*), swap (`vm.swap_info`), systèmes de
+  fichiers, interfaces (`net.link.generic.ifdata`), `uname`. Mêmes noms de
+  métriques que sous Linux (tableaux de bord et règles communs). Les
+  structures C lues à la main (`xswdev`, `ifmibdata` / `if_data`,
+  `loadavg`, `clockinfo`) ont leurs décalages testés sous Linux
+  (`TestStructuresFreeBSD`) et **vérifiés en vrai** dans la CI (VM FreeBSD
+  14.5 et 15.1 : valeurs comparées à `sysctl`, `df`, `swapinfo`,
+  `netstat -ibn`).
+- **Logs** : `/var/log/messages` (lisible par tous par défaut), lu toutes
+  les 2 s, rotation et troncature suivies (inode + position), position
+  gardée dans `journal.cursor` ; format syslog BSD, niveau deviné du texte.
+  Même chaîne ensuite que journald (masquage, débit, bruit).
+- **Ce qui est coupé** (`adapterSysteme`) : systemd, apt, températures,
+  Docker, assistant root, pare-feu, SMART, certificats. Capacités annoncées
+  = celles de Windows (`CapacitesFreeBSD`) : le serveur ne lui envoie ni
+  Proxmox, ni IPAM, ni relevé en direct.
+- **Pas de mise à jour automatique** : le serveur ne publie et ne signe que
+  des binaires Linux (un agent FreeBSD recevrait un binaire Linux) ;
+  l'installateur de mises à jour n'est créé que sous Linux. Mise à jour =
+  relancer le script (le token de la machine suffit).
+- **Installation** : `mirador-agent-install-freebsd.sh`, sh POSIX (FreeBSD
+  n'a pas bash), servi par le serveur (`/api/agent/v1/install/freebsd`) ;
+  binaire embarqué dans l'image (`…/install/binary?systeme=freebsd`, amd64
+  et arm64, jeton exigé, non signé : `X-Mirador-Signe: non`). Compte
+  `mirador-agent` (`pw`), binaire root dans `/usr/local/sbin`, configuration
+  `/usr/local/etc/mirador-agent` (0640), état `/var/db/mirador-agent`
+  (0700), service rc.d lancé par `daemon(8)` (relance après 10 s,
+  messages dans syslog). Commande affichée dans *Machines › Ajouter* avec
+  les options choisies (nom, envoi, proxy) ; `env MIRADOR_JETON=…` pour
+  marcher aussi sous csh (shell de root jusqu'à FreeBSD 13).
+- **Interface** : modèle de surveillance **FreeBSD** (CPU, charge, mémoire,
+  disque, inodes UFS, disque bientôt plein, erreurs réseau, redémarrage,
+  trafic ; seuils réglables par machine ou groupe), réglages d'agent
+  habituels (*Configuration des agents* : exclusions, intervalle, logs,
+  proxy…).
+- **Choix écartés** : `fetch` (base) au lieu de curl — ne sait pas envoyer
+  d'en-tête, le jeton irait dans l'adresse (journaux) ; lecture des logs
+  par `syslogd` en réseau — ouvrirait un port ; binaire armv7 — rare,
+  +8 Mo dans l'image ; action tierce pour la VM de la CI — image officielle
+  et QEMU suffisent (empreinte de l'image figée dans `ci.yml`).
+- **Coût** :
+  - binaire : 8,7 Mo (amd64), 8,0 Mo (arm64) ; image du serveur : +16,7 Mo ;
+    l'agent Linux ne change pas (fichiers FreeBSD étiquetés `freebsd`) ;
+  - une ligne de syslog : 0,5 µs, 144 octets, 2 allocations ; fichier ouvert
+    toutes les 2 s, seule la partie ajoutée est lue ;
+  - RAM / CPU de l'agent : mesurés dans la VM de la CI (tâche `freebsd`,
+    2 min 30), reportés dans PROGRES.md.
+- **Menaces** :
+  - binaire non signé : comparé à l'empreinte envoyée par le serveur dans
+    la même connexion HTTPS, et à `--sha256` (SHA256SUMS de la version)
+    s'il est donné ; même niveau que Windows (§ 168), documenté ;
+  - jeton et mot de passe du proxy : dans le fichier de configuration de
+    curl (dossier root 0700), jamais en argument (`ps`) ; mot de passe
+    masqué par `--afficher-config` ;
+  - lien symbolique posé par l'agent dans son dossier pour faire écrire
+    root ailleurs : `install -S` (fichier temporaire puis renommage, aucun
+    lien suivi) ; vérification de la configuration par `chroot -u -g`,
+    sous le compte de l'agent ;
+  - agent compromis : compte sans droits, binaire et service root, il ne
+    peut ni se remplacer ni changer son service ; `/var/run/mirador-agent`
+    (fichier pid de `daemon`) appartient à root ;
+  - logs : `/var/log/messages` peut contenir des données sensibles ; mêmes
+    règles de masquage que sous Linux ; envoi des logs coupé par
+    `--sans-logs` ou dans l'interface ;
+  - aucun port ouvert, aucune commande reçue du serveur (inchangé).

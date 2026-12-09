@@ -235,6 +235,7 @@ jobs:
             mv "mirador-maj-serveur-linux-$a" "mirador-maj-serveur-$VERSION-linux-$a"
             mv "mirador-agent-linux-$a" "mirador-agent-$VERSION-linux-$a"
             mv "mirador-agent-windows-$a.exe" "mirador-agent-$VERSION-windows-$a.exe"
+            mv "mirador-agent-freebsd-$a" "mirador-agent-$VERSION-freebsd-$a"
             mv "mirador-collector-linux-$a" "mirador-collector-$VERSION-linux-$a"
             mv "mirador-server-linux-$a" "mirador-server-$VERSION-linux-$a"
           done
@@ -298,6 +299,7 @@ jobs:
           - \`mirador-agent-${VERSION}-linux-amd64/arm64/arm\` (arm = ARMv7 32 bits) et \`mirador-collector-…\` : signés (\`.manifeste.json\`).
           - \`mirador-agent-${VERSION}-windows-amd64.exe/arm64.exe\` : agent Windows (non signé : comparer avec SHA256SUMS, option -Sha256 de mirador-agent-install.ps1).
           - \`mirador-agent-${VERSION}-windows-amd64.msi\` : paquet MSI de l'agent Windows (GPO, Intune, msiexec ; non signé).
+          - \`mirador-agent-${VERSION}-freebsd-amd64/arm64\` : agent FreeBSD (non signé : comparer avec SHA256SUMS, option --sha256 de mirador-agent-install-freebsd.sh).
           - \`mirador-server-${VERSION}-linux-amd64/arm64\` : serveur sans Docker.
           - \`mirador-server-image-${VERSION}.manifeste.json\` : empreinte signée de l'image Docker du serveur.
           - \`mirador-maj-serveur-${VERSION}-linux-amd64/arm64\` : mise à jour du serveur depuis l'interface (sur le VPS), signé (\`.manifeste.json\`). Script d'installation, épinglé sur le commit de cette version : \`curl -fsSLO https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/deploy/serveur/installer-maj-serveur.sh\`

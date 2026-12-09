@@ -2575,6 +2575,33 @@ attente 5 min au plus quand le proxy vient de l'interface). **À essayer
 chez l'utilisateur** s'il a un proxy : une machine installée avec
 `--proxy`.
 
+### Agent FreeBSD (09/12, demande de l'utilisateur) **[À valider]**
+
+SPEC § 175 : collecte par `sysctl` / `getfsstat` (CPU, charge, mémoire,
+swap, systèmes de fichiers, réseau, version), logs de `/var/log/messages`,
+script `mirador-agent-install-freebsd.sh` (sh POSIX, service rc.d par
+`daemon`), binaires amd64 / arm64 dans l'image et les Releases, commande
+dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
+à jour automatique (binaires Linux seuls signés).
+
+| Partie | Essais |
+|---|---|
+| Structures C lues à la main | `TestStructuresFreeBSD` (décalages) ; en vrai : CI `freebsd` (VM 14.5 et 15.1), valeurs comparées à `sysctl`, `df`, `swapinfo`, `netstat -ibn` |
+| Logs (syslog BSD, rotation, troncature, reprise) | `TestAnalyserSyslog`, `TestSuiviFichier` |
+| Script d'installation | `TestScriptFreeBSD` (sh POSIX, pas de bashisme, jeton hors ligne de commande) ; essai local sous `dash` avec commandes FreeBSD simulées (installation, second passage, affichage masqué, désinstallation) ; en vrai : CI `freebsd` |
+| Serveur | `TestInstallationFreeBSD` (script public, binaire avec jeton, non signé, ni arm ni collecteur), `TestPageAjouter` (commande et options), modèle (`TestModelesFournis`, e2e : 206 règles) |
+| Linux, Windows | inchangés (suite complète ; `GOOS=freebsd` et `windows` vérifiés par `make verif`) |
+
+**Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
+- binaire : 8,7 Mo (amd64), 8,0 Mo (arm64) ; image du serveur : +16,7 Mo ;
+- une ligne de syslog : 0,5 µs, 144 octets alloués ;
+- RAM / CPU sous FreeBSD : relevés par la tâche CI `freebsd` (2 min 30 de
+  collecte, serveur injoignable), affichés à la fin de la tâche ; **à
+  reporter ici** après le premier passage de la CI.
+
+**À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
+de *Machines › Ajouter*, puis `service mirador_agent status`.
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :
