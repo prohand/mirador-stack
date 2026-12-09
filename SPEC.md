@@ -11567,3 +11567,7 @@ paquet `console`), FreeBSD 14.5 11 min, Windows 8 min, contrôles 7 min.
     démarrage désactivé (`/etc/rc.conf.d/firstboot_freebsd_update`, lu
     par son script rc ; ~3 min en 14.5), essai lancé par `runcmd` depuis
     le disque d'entrée.
+- **3ᵉ passe (09/12)** : le lot « reste » (4 min 46) coupé en deux :
+  `internal/server`, `flotte` et `notif` (124 s, 89 s et 42 s avec -race)
+  d'un côté, tous les autres paquets de l'autre (liste vérifiée : chaque
+  paquet dans un seul lot).
