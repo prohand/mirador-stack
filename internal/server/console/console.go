@@ -82,6 +82,9 @@ type Options struct {
 	// (SPEC § 102) ; vides : mise à jour du serveur depuis l'interface
 	// désactivée.
 	MajDemande, MajEtat string
+	// DossierAgent : binaires embarqués (MSI de l'agent Windows, SPEC
+	// § 170) ; vide : celui de l'image.
+	DossierAgent string
 }
 
 // Console : l'interface en marche.

@@ -113,6 +113,41 @@ func CreerJetonEtiquettes(ctx context.Context, db *sql.DB, duree time.Duration, 
 	if duree < time.Minute || duree > 7*24*time.Hour {
 		return "", errors.New("durée de validité entre 1 min et 7 jours")
 	}
+	return creerJeton(ctx, db, duree, 0, e, qui, maintenant)
+}
+
+// Limites d'un jeton de déploiement (SPEC § 170).
+const (
+	DeploiementMax      = 10000               // machines au plus par jeton
+	DeploiementDureeMax = 30 * 24 * time.Hour // validité au plus
+)
+
+// CreerJetonDeploiement : jeton valable pour « machines » machines au plus
+// (installation en masse : MSI par GPO ou Intune, script). Pas de nom
+// imposé (chaque machine garde son nom d'hôte), agents seulement. Chaque
+// machine reste « en attente » jusqu'à l'approbation dans l'interface.
+func CreerJetonDeploiement(ctx context.Context, db *sql.DB, duree time.Duration, machines int, e Etiquettes, qui string, maintenant time.Time) (string, error) {
+	if err := e.verifier(); err != nil {
+		return "", err
+	}
+	if e.Nom != "" {
+		return "", errors.New("jeton de déploiement : pas de nom imposé (chaque machine garde le sien)")
+	}
+	if e.TypeOuDefaut() != "agent" {
+		return "", errors.New("jeton de déploiement : agents seulement")
+	}
+	if machines < 2 || machines > DeploiementMax {
+		return "", fmt.Errorf("jeton de déploiement : entre 2 et %d machines", DeploiementMax)
+	}
+	if duree < time.Minute || duree > DeploiementDureeMax {
+		return "", errors.New("durée de validité entre 1 min et 30 jours")
+	}
+	return creerJeton(ctx, db, duree, machines, e, qui, maintenant)
+}
+
+// creerJeton : jeton aléatoire, seule son empreinte est gardée en base.
+// machines : 0 = usage unique, sinon jeton de déploiement.
+func creerJeton(ctx context.Context, db *sql.DB, duree time.Duration, machines int, e Etiquettes, qui string, maintenant time.Time) (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -137,11 +172,15 @@ func CreerJetonEtiquettes(ctx context.Context, db *sql.DB, duree time.Duration, 
 			return "", errors.New("un jeton valable existe déjà pour ce nom")
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO jetons_enrolement(empreinte, expire_le, cree_par, cree_le, site, env, groupe, nom, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		em[:], maintenant.Add(duree).Unix(), qui, maintenant.Unix(), e.Site, e.Env, e.Groupe, e.Nom, e.TypeOuDefaut()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO jetons_enrolement(empreinte, expire_le, cree_par, cree_le, site, env, groupe, nom, type, utilisations_max) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		em[:], maintenant.Add(duree).Unix(), qui, maintenant.Unix(), e.Site, e.Env, e.Groupe, e.Nom, e.TypeOuDefaut(), machines); err != nil {
 		return "", err
 	}
-	if err := audit(ctx, tx, maintenant.Unix(), qui, "jeton_cree", "", "", "*** expire "+maintenant.Add(duree).UTC().Format(time.RFC3339), ""); err != nil {
+	detail := "*** expire " + maintenant.Add(duree).UTC().Format(time.RFC3339)
+	if machines > 0 {
+		detail += fmt.Sprintf(" (déploiement, %d machines)", machines)
+	}
+	if err := audit(ctx, tx, maintenant.Unix(), qui, "jeton_cree", "", "", detail, ""); err != nil {
 		return "", err
 	}
 	return jeton, tx.Commit()

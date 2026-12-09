@@ -14,3 +14,8 @@ func lancerService([]string) (int, bool) { return 0, false }
 func gererService(string, string) error {
 	return errors.New("-service n'existe que sous Windows")
 }
+
+// installerDepuisMSI : seulement sous Windows.
+func installerDepuisMSI(planMSI) error {
+	return errors.New("-msi n'existe que sous Windows")
+}

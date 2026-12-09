@@ -276,3 +276,28 @@ func TestAppliquerIpamVoisins(t *testing.T) {
 		t.Errorf("capacité ipam_voisins non annoncée : %q", Capacites)
 	}
 }
+
+// Identifiant de la demande gardé sur disque (SPEC § 170) : un agent relancé
+// pendant l'attente envoie le même.
+func TestIdentifiantDemande(t *testing.T) {
+	chemin := filepath.Join(t.TempDir(), "jeton.id")
+	a, err := identifiantDemande(chemin)
+	if err != nil || len(a) != 32 {
+		t.Fatalf("%q %v", a, err)
+	}
+	b, _ := identifiantDemande(chemin)
+	if a != b {
+		t.Fatalf("relance : %q puis %q", a, b)
+	}
+	// Contenu illisible : nouvel identifiant, réécrit.
+	_ = os.WriteFile(chemin, []byte("pas un identifiant"), 0o600)
+	if c, _ := identifiantDemande(chemin); c == a || len(c) != 32 {
+		t.Fatalf("contenu invalide repris : %q", c)
+	}
+	// Sans fichier : en mémoire, différent à chaque fois.
+	x, _ := identifiantDemande("")
+	y, _ := identifiantDemande("")
+	if x == y {
+		t.Fatal("identifiants identiques sans fichier")
+	}
+}

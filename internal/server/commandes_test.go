@@ -51,6 +51,9 @@ func TestCommandes(t *testing.T) {
 	if code, so, _ := lancer("jeton", "-duree", "2h"); code != 0 || !strings.Contains(so, "mirador_enrol_") {
 		t.Fatalf("jeton : %s", so)
 	}
+	if code, so, _ := lancer("jeton", "-machines", "50", "-duree", "720h"); code != 0 || !strings.Contains(so, "50 machines au plus") {
+		t.Fatalf("jeton de déploiement : %s", so)
+	}
 	code, so, _ := lancer("token", "srv-test-mirador")
 	if code != 0 || !strings.Contains(so, "mirador_") {
 		t.Fatalf("token : %s", so)

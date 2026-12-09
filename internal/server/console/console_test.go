@@ -73,7 +73,7 @@ func nouveauBanc(t *testing.T) *banc {
 		t.Fatal(err)
 	}
 	b := &banc{t: t, db: db, h: &horloge{t: time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)}, journal: &journalPartage{}}
-	b.c, err = Nouvelle(context.Background(), Options{DB: db, Cle: cleTest, Version: "test",
+	b.c, err = Nouvelle(context.Background(), Options{DB: db, Cle: cleTest, Version: "test", DossierAgent: t.TempDir(),
 		Journal: slog.New(slog.NewJSONHandler(b.journal, nil)), Maintenant: b.h.maintenant})
 	if err != nil {
 		t.Fatal(err)

@@ -17,12 +17,14 @@ package main
 //     dossiers restent : l'installateur PowerShell les efface s'il le faut).
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -286,6 +288,60 @@ func appliquerSDDL(chemin, sddl string) error {
 	}
 	return windows.SetNamedSecurityInfo(chemin, windows.SE_FILE_OBJECT,
 		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
+}
+
+// installerDepuisMSI (SPEC § 170) : service, dossiers et droits, puis
+// fichiers (ils héritent des droits), vérification et démarrage.
+func installerDepuisMSI(plan planMSI) error {
+	cheminConfig := filepath.Join(config.DossierConfig, "agent.conf")
+	if err := installerService(cheminConfig); err != nil {
+		return err
+	}
+	if err := plan.ecrire(config.DossierConfig, config.DossierEtat); err != nil {
+		return err
+	}
+	var msg bytes.Buffer
+	if lancer([]string{"-verifier", "-config", cheminConfig}, io.Discard, &msg) != 0 {
+		return fmt.Errorf("configuration refusée par l'agent : %s", strings.TrimSpace(msg.String()))
+	}
+	return demarrerService()
+}
+
+// demarrerService : (re)démarre le service et attend qu'il tourne (30 s au plus).
+func demarrerService() error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer m.Disconnect()
+	s, err := m.OpenService(nomService)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	attendre := func(voulu svc.State) svc.State {
+		limite := time.Now().Add(30 * time.Second)
+		for {
+			st, err := s.Query()
+			if err != nil || st.State == voulu || time.Now().After(limite) {
+				return st.State
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+	if st, err := s.Query(); err == nil && st.State != svc.Stopped {
+		// Réparation : le service tournait encore, il repart avec la configuration écrite.
+		if _, err := s.Control(svc.Stop); err == nil {
+			attendre(svc.Stopped)
+		}
+	}
+	if err := s.Start(); err != nil {
+		return fmt.Errorf("démarrage du service : %w", err)
+	}
+	if attendre(svc.Running) != svc.Running {
+		return errors.New("le service ne démarre pas (voir donnees\\agent.log)")
+	}
+	return nil
 }
 
 // desinstallerService : arrêt (30 s au plus) puis suppression du service.

@@ -216,6 +216,8 @@ const (
 	// ParametreSysteme : installation, « windows » pour l'agent Windows
 	// (absent : Linux).
 	ParametreSysteme = "systeme"
+	// ParametreFormat : Windows, « msi » pour le paquet MSI (SPEC § 170).
+	ParametreFormat = "format"
 )
 
 // ReponseMaj : version assignée à cette machine par l'interface.

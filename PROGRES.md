@@ -2480,6 +2480,42 @@ Demande : « Fais l'agent Windows » (lot 4 de § 167).
 3. Vérifier dans l'interface : page de la machine (CPU, mémoire, disques),
    logs (`ident:System`), modèle « Windows » proposé.
 
+## Application « impersonnelle », suite (09/12, SPEC § 169 et § 170) **[À valider]**
+
+Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
+
+| Point | Fait | Essais |
+|---|---|---|
+| 1. Toutes distributions systemd | script générique ; mises à jour par dnf 4/5 et zypper (sans root, cache local) ; SELinux ; 300M si dnf 5 / zypper | conteneurs systemd : Rocky 9, openSUSE Leap 16, Debian 12 (installation, mesure dans le bac à sable du service, retrait) ; Fedora : collecte |
+| 2. mirador-server par défaut | `--direct` pour l'ancien mode ; installation directe existante gardée | tests Go des scripts, conteneurs |
+| 3. ARMv7 32 bits | agent et collecteur `arm` (script, serveur, signature, Releases, image) | tests sous qemu armv7 |
+| 4. Scripts bilingues | français / anglais selon le système, `--langue`, `-Langue` | conteneur : les deux langues, installation et retrait ; PowerShell : CI Windows |
+| 5. Docs anglaises | `docs/en/` complétée | — |
+| 6. Fuseaux IANA | 418 fuseaux, UTC en tête | tests Go |
+| 7. Syslog sans deSEC par défaut | fournisseur DNS à choisir ; ancienne config deSEC gardée | tests Go |
+| 8. Autorité interne | `--ca` / `-Ca` / `MIRADOR_CA` (agent et collecteur) | vrai serveur TLS signé par une CA de test ; conteneur Debian |
+| 9. MSI Windows | jeton de déploiement (N machines), MSI (Intune, msiexec, GPO avec `mirador-deploiement.conf`), identifiant de demande gardé sur disque | tests Go ; CI Windows : installation silencieuse, mise à jour, GPO, retrait, jeton absent du journal |
+
+**Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
+- agent : inchangé hors mises à jour ; `MIRADOR_CA` : +208 Kio ;
+- mises à jour en attente, toutes les 6 h : dnf 4 82 Mo / 0,3 s, dnf 5
+  149 Mo / 0,7 s, zypper 160 Mo / 1,9 s (processus à part, quelques
+  secondes) → plafond de l'unité 300M sur ces distributions ;
+- image du serveur : +~14 Mo (ARMv7) et +7,1 Mo (MSI) ;
+- serveur : une requête indexée de plus par demande d'enrôlement.
+
+**À valider par l'utilisateur**
+1. RHEL / Rocky / Alma avec SELinux « enforcing » : installer l'agent, puis
+   me coller `systemctl status mirador-agent --no-pager; ls -Z /var/lib/mirador-agent/bin`.
+2. Raspberry Pi en système 32 bits : installer l'agent (commande habituelle).
+3. Windows : *Machines › Ajouter*, « Machines » = 5, « 30 jours » ;
+   télécharger le MSI, puis sur un poste de test, en administrateur :
+   `msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=… JETON=…`
+   (commande affichée) ; approuver le poste ; me coller
+   `Get-Service mirador-agent; Get-Content C:\ProgramData\mirador-agent\donnees\agent.log -Tail 20`.
+4. GPO (si utile) : MSI + `mirador-deploiement.conf` sur un partage,
+   GPO d'installation de logiciel sur une OU de test.
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).

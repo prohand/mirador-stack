@@ -10946,3 +10946,105 @@ direct, assistant root, veille (OOM, systemd), mises à jour automatiques.
   de TLS 1.0/1.1 (testé : `TestOptionTLS12`, vraies poignées de main) ;
   risque restant : TLS 1.2 bien configuré, accepté par les référentiels
   actuels (ANSSI, NIST SP 800-52r2).
+
+## 169. Application « impersonnelle », suite : toutes distributions, armv7, deux langues, autorité interne (09/12, demande de l'utilisateur) **[À valider]**
+
+Demande : « Fait tout sauf 10 » (liste d'améliorations proposée le 09/12 ;
+le point 10, connexion unique OIDC, est écarté). Le MSI Windows (point 9)
+est au § 170.
+
+### Choix
+
+| Sujet | Choix | Pourquoi (coût, sécurité) |
+|---|---|---|
+| Distributions | Toute distribution Linux **avec systemd** (Debian, Ubuntu, RHEL, Rocky, Alma, Fedora, openSUSE…) ; le script vérifie systemd, `useradd`, `runuser`, `install`, `sha256sum`, pas le nom de la distribution | L'agent est un binaire statique : seul le service (systemd) dépend du système |
+| Mises à jour en attente | `apt` (inchangé), `dnf` 4 et 5, `zypper`, choisis selon ce qui est installé ; lancés **sans root**, sur le cache local (`-C`, `--no-refresh`) ; mêmes séries `apt_*` | Aucun accès réseau ni verrou de paquets par l'agent ; dnf a besoin d'un `HOME` (dossier d'état `paquets/`) et d'un `/var/tmp` privé (`PrivateTmp=yes`) |
+| Redémarrage requis (dnf/zypper) | Noyau le plus récent de `/lib/modules` ≠ noyau en marche | Lecture de dossiers, sans programme externe |
+| Plafond mémoire | `MemoryMax=300M` si dnf 5 ou zypper est présent (sinon 150M inchangé) | dnf 5 : 149 Mo au pic, zypper : 160 Mo, toutes les 6 h, compté dans l'unité de l'agent |
+| SELinux | Dossiers des binaires étiquetés `bin_t` (`semanage fcontext`, sinon `chcon`) ; retiré à la désinstallation | Sans cela, systemd refuse de lancer un binaire de `/var/lib` sous SELinux « enforcing » |
+| Mode par défaut | `mirador-server` (jeton) ; l'ancien mode direct (nginx/Alloy, VictoriaMetrics) derrière `--direct` ; une installation directe existante le reste | L'utilisateur nouveau n'a que mirador-server |
+| ARMv7 32 bits | `GOARCH=arm GOARM=7`, nom d'architecture `arm` partout (script, serveur, signature, Releases) ; agent et collecteur, Linux seulement | Raspberry Pi 2/3/4 en système 32 bits ; image du serveur +~14 Mo |
+| Langue des scripts | Français si `LC_ALL` / `LC_MESSAGES` / `LANG` (Linux) ou la langue de Windows commence par `fr`, anglais sinon ; `--langue fr|en`, `-Langue` | Aucun coût ; fichiers écrits et valeurs d'option inchangés |
+| Documentation anglaise | `docs/en/` complétée (aide, administration, sauvegarde, interface, traduction) | — |
+| Fuseaux horaires | Liste IANA complète (418, de `zone.tab`), UTC en tête | Liste figée dans le code (pas de lecture de `/usr/share/zoneinfo`, absent de l'image) |
+| Certificat syslog | Plus de fournisseur DNS par défaut (deSEC était celui de l'utilisateur) : à choisir ; une ancienne configuration avec un jeton deSEC le garde | Neutre pour tout le monde, sans rien casser |
+| Autorité interne (`MIRADOR_CA`) | Fichier PEM (`--ca`, `-Ca`) copié dans `/etc/mirador-agent/ca.pem` ; ses autorités **s'ajoutent** à celles du système ; seuls des certificats d'autorité (CA) sont acceptés ; 1 Mio au plus | Serveur derrière une PKI d'entreprise sans toucher au magasin du système ; +208 Kio de RAM (copie du magasin) |
+
+### Modèle de menaces
+
+| Menace | Parade |
+|---|---|
+| dnf / zypper lancés par l'agent modifient le système | Sans root (utilisateur `mirador-agent`), en lecture du cache (`-C`, `--no-refresh`) ; bac à sable systemd inchangé (`ProtectSystem=strict`, aucune capacité) |
+| Sortie de dnf / zypper piégée | Lecture bornée, noms et versions filtrés comme pour apt ; zypper en XML (`encoding/xml`, pas d'entité externe en Go) |
+| Autorité interne malveillante ajoutée | Choisie par l'administrateur de la machine (fichier root, 0644) ; certificats non-CA refusés ; le magasin du système reste en place (pas de remplacement) |
+| Étiquette SELinux trop large | `bin_t` sur les seuls dossiers des binaires de l'agent ; retirée à la désinstallation |
+| Script lancé dans une langue inattendue | Seuls les messages changent ; contrôles, codes de sortie et fichiers identiques (tests Go des scripts inchangés) |
+
+### Limites connues
+
+- Systèmes sans systemd (Alpine/OpenRC, conteneurs) : refusés par le script.
+- dnf 4 sur une machine sans cache local (jamais de `dnf makecache`) :
+  aucune mise à jour connue, l'agent le signale (`apt_check_ok=0`).
+- Essais réels faits ici (conteneurs avec systemd) : Rocky 9 (dnf 4),
+  Fedora (dnf 5, collecte seulement), openSUSE Leap 16 (zypper), Debian 12 ;
+  ARMv7 : tests de l'agent et du collecteur sous qemu. À valider chez
+  l'utilisateur : RHEL/Rocky avec SELinux « enforcing », Raspberry Pi 32 bits.
+
+### Mesures (09/12)
+
+| Outil | Mémoire au pic | Durée | Fréquence |
+|---|---|---|---|
+| dnf 4 (Rocky 9) | 82 Mo | 0,3 s | toutes les 6 h |
+| dnf 5 (Fedora) | 149 Mo | 0,7 s | toutes les 6 h |
+| zypper (Leap 16) | 160 Mo | 1,9 s | toutes les 6 h |
+
+Le reste du temps, l'agent est inchangé (pas de processus en plus).
+
+## 170. Paquet MSI Windows et jeton de déploiement (09/12, demande de l'utilisateur : point 9 de § 169) **[À valider]**
+
+But : installer l'agent Windows sur beaucoup de postes à la fois, par GPO,
+Intune ou tout outil qui lance `msiexec`, sans script PowerShell ni jeton
+différent par machine.
+
+### Choix
+
+| Sujet | Choix | Pourquoi (coût, sécurité) |
+|---|---|---|
+| Jeton de déploiement | Un jeton pour **N machines** (2 à 10 000), valable 30 jours au plus, agents seulement, sans nom imposé (chaque machine garde son nom d'hôte) ; *Machines › Ajouter*, option « Machines », ou `mirador-server jeton -machines N` | Une seule valeur à mettre dans la GPO ; chaque machine reste **en attente d'approbation** (approbation groupée possible) |
+| En base | Colonnes `utilisations_max` et `parent_id` (migration 0050) ; chaque machine a sa ligne « fille » (empreinte de jeton + identifiant de l'installation), qui suit ensuite les règles d'un jeton à usage unique | Aucune nouvelle règle de sécurité à écrire : celles de l'usage unique s'appliquent ; une requête indexée de plus par demande |
+| Identifiant de la demande | Gardé sur disque (`donnees\jeton.id`, `/var/lib/mirador-agent/jeton.id`), effacé une fois le token reçu | Un poste qui redémarre en attendant l'approbation reste reconnu (il était refusé avant : identifiant tiré à chaque démarrage) |
+| Paquet | MSI x64 construit **sous Linux** par `wixl` + `msibuild` (msitools, LGPL) : `deploy/agent/mirador-agent.wxs`, `construire-msi.sh` ; dans l'image du serveur, les Releases, `make msi` | Pas de Windows ni de WiX pour construire ; +7,1 Mo dans l'image ; arm64 : non (wixl ne le fait pas : script PowerShell) |
+| Ce que fait le MSI | Copie `mirador-agent.exe` dans `Program Files`, puis lance (en SYSTEM) `mirador-agent.exe -msi …` : même travail que le script PowerShell (dossiers et droits, service, `agent.conf`, jeton, vérification, démarrage) | Une seule logique, en Go, testée ; échec : installation annulée |
+| Propriétés | `SERVEUR`, `JETON`, `NOM`, `SITE`, `ENV`, `CA`, `SANSLOGS=1`, `SANSMETRIQUES=1` | Intune et `msiexec /qn` |
+| GPO | Sans propriété : réglages lus dans `mirador-deploiement.conf`, posé à côté du MSI (même partage) ; affiché par l'interface | Une GPO d'installation de logiciel ne passe pas de propriétés |
+| Mise à jour, réparation | Nouvelle version du MSI sans propriété : configuration gardée ; même version : remplace l'ancienne (`AllowSameVersionUpgrades`) | Pas de produit en double dans « Programmes » |
+| Retrait | Service arrêté et supprimé, programme retiré ; configuration et état gardés dans `ProgramData` | Comme `-Desinstaller` sans `-Purger` |
+| Téléchargement | *Machines › Ajouter* (administrateurs, `/machines/msi`) ou `…/install/binary?arch=amd64&systeme=windows&format=msi` avec le jeton | Le MSI ne contient aucun secret |
+
+### Modèle de menaces
+
+| Menace | Parade |
+|---|---|
+| Jeton de déploiement volé (partage GPO lisible par les ordinateurs du domaine) | Chaque machine reste **en attente** : rien n'est envoyé ni reçu avant l'approbation ; nombre de machines et durée bornés ; jeton visible seulement dans l'interface, à sa création |
+| Inondation de demandes avec un jeton volé | Places limitées (N) ; limites par adresse inchangées (1/s, rafale 20 ; 10 échecs) ; demandes refusées sans créer de place |
+| Jeton dans les journaux | `MsiHiddenProperties=JETON` et action marquée `HideTarget` (ligne de commande jamais écrite dans le journal de msiexec) ; vérifié par la CI |
+| Une installation suit la demande d'une autre | Ligne fille par identifiant aléatoire (128 bits) ; comparaison à temps constant inchangée |
+| MSI piégé | **Non signé (Authenticode)**, comme l'exécutable : empreinte dans `SHA256SUMS` de la Release ; à télécharger depuis l'interface (HTTPS) ou la Release |
+| Élévation par l'action du MSI | Action `-msi` locale, lancée par Windows Installer en SYSTEM ; mêmes contrôles que le script ; le service tourne ensuite sous son compte virtuel sans droits |
+| Exécution d'ordres à distance | Inchangé : `-msi` n'est jamais demandé par le serveur |
+
+### Limites connues
+
+- MSI non signé : SmartScreen peut avertir à l'ouverture manuelle (pas
+  avec GPO, Intune ou `msiexec /qn`).
+- Grands parcs derrière une seule adresse (NAT) : 20 demandes d'affilée
+  puis 1 par seconde ; l'agent réessaie (30 s à 5 min), aucune perte.
+- Pas de mise à jour automatique sous Windows (§ 168) : déployer la
+  nouvelle version du MSI.
+
+### Mesures (09/12)
+
+- Construction du MSI : < 1 s ; taille 7,1 Mo (agent 12,8 Mo compressé).
+- Serveur : une requête indexée de plus par demande d'enrôlement ; aucune
+  mémoire en plus.
+- Agent : inchangé (l'action `-msi` ne tourne qu'à l'installation).

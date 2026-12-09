@@ -228,7 +228,8 @@ jobs:
       - name: Compilation (Agent, Collecteur, Serveur, Mirador-release, Mirador-maj-serveur)
         run: |
           set -eu
-          make agent collecteur serveur release majserveur VERSION="$VERSION"
+          sudo apt-get install -y --no-install-recommends wixl msitools >/dev/null
+          make agent msi collecteur serveur release majserveur VERSION="$VERSION"
           cd dist
           for a in amd64 arm64; do
             mv "mirador-maj-serveur-linux-$a" "mirador-maj-serveur-$VERSION-linux-$a"
@@ -237,6 +238,7 @@ jobs:
             mv "mirador-collector-linux-$a" "mirador-collector-$VERSION-linux-$a"
             mv "mirador-server-linux-$a" "mirador-server-$VERSION-linux-$a"
           done
+          mv mirador-agent-windows-amd64.msi "mirador-agent-$VERSION-windows-amd64.msi"
           # ARMv7 32 bits : agent et collecteur seulement (SPEC § 169).
           mv mirador-agent-linux-arm "mirador-agent-$VERSION-linux-arm"
           mv mirador-collector-linux-arm "mirador-collector-$VERSION-linux-arm"
@@ -295,6 +297,7 @@ jobs:
 
           - \`mirador-agent-${VERSION}-linux-amd64/arm64/arm\` (arm = ARMv7 32 bits) et \`mirador-collector-…\` : signés (\`.manifeste.json\`).
           - \`mirador-agent-${VERSION}-windows-amd64.exe/arm64.exe\` : agent Windows (non signé : comparer avec SHA256SUMS, option -Sha256 de mirador-agent-install.ps1).
+          - \`mirador-agent-${VERSION}-windows-amd64.msi\` : paquet MSI de l'agent Windows (GPO, Intune, msiexec ; non signé).
           - \`mirador-server-${VERSION}-linux-amd64/arm64\` : serveur sans Docker.
           - \`mirador-server-image-${VERSION}.manifeste.json\` : empreinte signée de l'image Docker du serveur.
           - \`mirador-maj-serveur-${VERSION}-linux-amd64/arm64\` : mise à jour du serveur depuis l'interface (sur le VPS), signé (\`.manifeste.json\`). Script d'installation, épinglé sur le commit de cette version : \`curl -fsSLO https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/deploy/serveur/installer-maj-serveur.sh\`
