@@ -2620,6 +2620,8 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
   **5 min 02** ; tests « reste » 4 min 46, Windows 4 min 19 (au lieu de
   7 min), contrôles 3 min 48, FreeBSD 15.1 2 min 47, console 2 min 44 et
   2 min 17, FreeBSD 14.5 2 min 01 (au lieu de 5 min 45).
+  3ᵉ passe : lot « reste » coupé en deux (serveur, flotte, notif / le
+  reste).
 - prévision « disque plein » : pas de prévision avant 3 jours
   d'historique (SPEC § 179) ; retour du 09/12, music:/opt/music « plein
   dans 2 j » avec 59 Go libres, juste après une grosse copie.
