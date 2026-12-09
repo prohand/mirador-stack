@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -36,15 +37,33 @@ func TestMachinesMasse(t *testing.T) {
 		}
 	}
 	jeton := b.csrf(c, "/machines")
+	// Le formulaire porte le plus grand identifiant affiché (revue du 09/12, M3).
+	_, page, _ := b.get(c, "/machines")
+	m := regexp.MustCompile(`name="jusqua" value="(\d+)"`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatal("« jusqua » absent du formulaire « Approuver tout »")
+	}
+	// Une demande arrive après l'affichage : pas approuvée par ce clic.
+	if _, err := b.db.Exec(`INSERT INTO machines(nom, statut, cree_le) VALUES ('tardive', 'en_attente', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	// Sans « jusqua » (ancienne page) : refusé, rien n'est approuvé.
+	b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"approuver_tout"}})
+	if ms, _ := flotte.ListerMachines(t.Context(), b.db); ms[len(ms)-1].Statut != "en_attente" {
+		t.Fatal("approuver_tout sans « jusqua » accepté")
+	}
 	// Approuver les 3 en attente d'un coup.
-	if code, _, _ := b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"approuver_tout"}}); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"approuver_tout"}, "jusqua": {m[1]}}); code != http.StatusSeeOther {
 		t.Fatalf("approuver_tout : %d", code)
 	}
 	ms, _ := flotte.ListerMachines(t.Context(), b.db)
 	for _, m := range ms {
-		if m.Statut != "approuvee" {
-			t.Errorf("%s : %s après « tout approuver »", m.Nom, m.Statut)
+		if attendu := map[bool]string{true: "en_attente", false: "approuvee"}[m.Nom == "tardive"]; m.Statut != attendu {
+			t.Errorf("%s : %s après « tout approuver » (attendu %s)", m.Nom, m.Statut, attendu)
 		}
+	}
+	if _, err := b.db.Exec(`DELETE FROM machines WHERE nom = 'tardive'`); err != nil {
+		t.Fatal(err)
 	}
 	// m01 et m02 passent à Lyon ; le groupe est gardé.
 	if code, _, _ := b.post(c, "/machines/bulk", url.Values{"csrf": {jeton}, "action": {"etiquettes"}, "m": {"m01", "m02"},

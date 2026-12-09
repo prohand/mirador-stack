@@ -305,6 +305,13 @@ jobs:
           if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_NOM=ci-msi' -Quiet)) { throw 'configuration perdue à la mise à jour' }
           $n = @(Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").Count
           if ($n -ne 1) { throw "$n produits mirador-agent installés (1 attendu)" }
+          # 2 bis. Réparation avec SERVEUR=… : configuration inchangée (un
+          # utilisateur standard peut lancer une réparation ; revue du 09/12).
+          $code = (Get-CimInstance Win32_Product -Filter "Name='mirador-agent'").IdentifyingNumber
+          Msi @('/i', $code, 'REINSTALL=ALL', 'REINSTALLMODE=omus', 'SERVEUR=https://127.0.0.2:9')
+          if (Select-String -Path $conf -SimpleMatch '127.0.0.2' -Quiet) { throw 'réparation : MIRADOR_SERVEUR changé' }
+          if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SERVEUR=https://127.0.0.1:9' -Quiet)) { throw 'réparation : adresse perdue' }
+          if (-not (Get-Service mirador-agent -ErrorAction SilentlyContinue)) { throw 'réparation : service perdu' }
           # 3. Retrait : service et programme retirés, configuration gardée.
           Msi @('/x', "`"$((Resolve-Path msi2/mirador-agent-windows-amd64.msi).Path)`"")
           if (Get-Service mirador-agent -ErrorAction SilentlyContinue) { throw 'service encore présent' }
@@ -318,6 +325,22 @@ jobs:
           if (-not (Select-String -Path $conf -SimpleMatch 'MIRADOR_SITE=gpo' -Quiet)) { throw 'mirador-deploiement.conf ignoré' }
           Msi @('/x', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
           Remove-Item -Recurse -Force (Join-Path $env:ProgramData 'mirador-agent')
+          # 5. Dossier créé d'avance par un utilisateur (propriétaire : Utilisateurs) :
+          # mis de côté, installation dans un dossier neuf (revue du 09/12).
+          $piege = Join-Path $env:ProgramData 'mirador-agent'
+          New-Item -ItemType Directory $piege | Out-Null
+          'MIRADOR_SERVEUR=https://127.0.0.3:9' | Set-Content (Join-Path $piege 'agent.conf')
+          icacls $piege /setowner '*S-1-5-32-545' /T /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'icacls /setowner en échec' }
+          Msi @('/i', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
+          Verifier 'dossier piégé'
+          if (Select-String -Path $conf -SimpleMatch '127.0.0.3' -Quiet) { throw 'dossier piégé réutilisé' }
+          $cote = @(Get-ChildItem $env:ProgramData -Directory -Filter 'mirador-agent.suspect-*')
+          if ($cote.Count -ne 1) { throw "dossier piégé non mis de côté ($($cote.Count))" }
+          $proprio = (Get-Acl $piege).Owner
+          if ($proprio -match 'Users|Utilisateurs') { throw "propriétaire du nouveau dossier : $proprio" }
+          Msi @('/x', "`"$((Resolve-Path msi1/mirador-agent-windows-amd64.msi).Path)`"")
+          Remove-Item -Recurse -Force $piege, $cote[0].FullName
           'Paquet MSI : installation, mise à jour, GPO et retrait réussis' | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
       - name: Mesure RAM / CPU (2 min 30 de collecte, au premier plan)
         run: |

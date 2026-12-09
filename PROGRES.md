@@ -2547,6 +2547,18 @@ plus dans l'écriture d'une minute ; mémoire et disque inchangés en
 pratique. La colonne se remplit à la première requête de chaque machine
 après la mise à jour du serveur.
 
+### Revue de sécurité du 09/12 (demande de l'utilisateur)
+
+SPEC § 173 : 1 point élevé (réparation du MSI), 4 moyens (adresse
+d'ingestion dans les commandes root, jetons non révocables, « Approuver les
+N », dossier ProgramData créé d'avance), 3 faibles, corrigés avec tests
+(`TestNormaliserIngestion`, `TestIngestionPiegeeOubliee`,
+`TestRevoquerJeton`, `TestMachinesMasse`, `TestAssistantEtModules`,
+`TestPingIPAMSeulementLAN`, `TestCommandes`) et deux essais dans la CI
+Windows (réparation avec `SERVEUR=`, dossier piégé). **À essayer sur un vrai
+poste Windows** : réparation lancée par un compte standard. Consommation :
+inchangée (contrôles à l'installation ou à l'enregistrement).
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :

@@ -124,6 +124,19 @@ configuration is kept. **Removal**: uninstall the "mirador-agent" product
 The MSI is not signed (Authenticode): compare its hash with the release's
 `SHA256SUMS`.
 
+A **repair** of the MSI never changes the configuration (even with
+`SERVEUR=…`): to change the address, see
+[Changing the server address](#changer-adresse). A
+`C:\ProgramData\mirador-agent` folder created beforehand by a user (not by an
+administrator) is moved aside (`mirador-agent.suspect-…`) and the agent
+starts from a fresh folder.
+
+**Leaked token** (GPO share readable by every computer of the domain,
+`msiexec` command line kept by Windows auditing or the EDR…):
+*Machines › Add a machine › Active tokens › Revoke* (or
+`mirador-server jetons` then `revoquer-jeton NUMBER`). Machines already
+pending still need approval or refusal.
+
 ### Linux: Ansible, Salt, scripts
 
 The same deployment token works for all machines:

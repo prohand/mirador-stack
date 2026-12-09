@@ -67,6 +67,12 @@ func HoteAppele(r *http.Request) string {
 	return h
 }
 
+// HoteValide : « hôte » ou « hôte:port » sans aucun caractère spécial
+// (lettres, chiffres, points, tirets ; IPv6 entre crochets). Sert aussi à
+// l'adresse d'ingestion réglée dans l'interface, recopiée dans les commandes
+// d'installation lancées en root (revue du 09/12, M1).
+func HoteValide(h string) bool { return formatHote.MatchString(h) }
+
 // Durées du cache des tokens. Un token révoqué cesse de marcher au plus tard
 // après dureeCache (ou tout de suite avec Oublier).
 const (

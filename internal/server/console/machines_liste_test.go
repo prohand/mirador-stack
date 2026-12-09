@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -348,5 +349,47 @@ func TestAdresseUtilisee(t *testing.T) {
 	_, corps, _ = b.get(c, "/machines/srv-neuf")
 	if strings.Contains(corps, ">autre adresse<") {
 		t.Error("page de la machine : indice à tort")
+	}
+}
+
+// Revue du 09/12 (M2) : un jeton d'enrôlement (ici de déploiement) se
+// révoque depuis « Ajouter une machine », code 2FA demandé ; ensuite plus
+// aucune machine ne peut s'en servir.
+func TestRevoquerJeton(t *testing.T) {
+	b := nouveauBanc(t)
+	c, secret := b.premierAdmin("admin", mdpAdmin)
+	csrf := b.csrf(c, "/machines/add")
+	b.h.avancer(31 * time.Second)
+	_, corps, _ := b.post(c, "/machines/token", url.Values{"csrf": {csrf}, "machines": {"5"}, "duree": {"720h"}, "code": {b.code(secret)}})
+	if !strings.Contains(corps, "mirador_enrol_") {
+		t.Fatal("jeton de déploiement non créé")
+	}
+	_, corps, _ = b.get(c, "/machines/add")
+	if !strings.Contains(corps, "Jetons en cours (1)") || !strings.Contains(corps, "déploiement : 0 / 5 machines") {
+		t.Fatal("liste des jetons en cours absente")
+	}
+	js, _ := flotte.ListerJetonsActifs(context.Background(), b.c.db, b.h.maintenant())
+	id := strconv.FormatInt(js[0].ID, 10)
+	// Sans code (mode administration fermé) : refusé.
+	b.post(c, "/admin-mode/exit", url.Values{"csrf": {b.csrf(c, "/account")}})
+	csrf = b.csrf(c, "/machines/add")
+	b.post(c, "/machines/token/revoke", url.Values{"csrf": {csrf}, "id": {id}})
+	if js, _ := flotte.ListerJetonsActifs(context.Background(), b.c.db, b.h.maintenant()); len(js) != 1 {
+		t.Fatal("jeton révoqué sans code 2FA")
+	}
+	b.h.avancer(31 * time.Second)
+	b.post(c, "/machines/token/revoke", url.Values{"csrf": {csrf}, "id": {id}, "code": {b.code(secret)}})
+	if js, _ := flotte.ListerJetonsActifs(context.Background(), b.c.db, b.h.maintenant()); len(js) != 0 {
+		t.Fatal("jeton toujours actif après révocation")
+	}
+	var n int
+	_ = b.c.db.QueryRow(`SELECT COUNT(*) FROM audit WHERE action = 'jeton_revoque'`).Scan(&n)
+	if n != 1 {
+		t.Errorf("audit : %d ligne(s)", n)
+	}
+	// Déjà révoqué : erreur claire, rien ne change.
+	b.h.avancer(31 * time.Second)
+	if err := flotte.RevoquerJeton(context.Background(), b.c.db, js[0].ID, "admin", b.h.maintenant()); err != flotte.ErrJetonInconnu {
+		t.Errorf("seconde révocation : %v", err)
 	}
 }

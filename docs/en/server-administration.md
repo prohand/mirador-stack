@@ -45,6 +45,7 @@ about thirty machines, these are the usual limits.
 |---|---|
 | List machines (status, version, last received, addresses) | `MS machines` |
 | Enrolment token (single use, 24 h by default) | `MS jeton` or `MS jeton -duree 2h` |
+| Still-usable tokens, revoke a leaked token | `MS jetons` then `MS revoquer-jeton NUMBER` |
 | Approve a waiting machine | `MS approuver NOM` (token limited to the request's address) or `MS approuver -sans-ip NOM` |
 | Refuse a machine | `MS refuser NOM` |
 | Cut off a machine's access | `MS revoquer NOM` (takes effect within 60 s) |
