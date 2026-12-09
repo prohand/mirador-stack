@@ -21,7 +21,7 @@ MIRADOR_PROXY=172.30.0.1
 #MIRADOR_TLS_AUTO_EMAIL=admin@example.org
 #MIRADOR_TLS_AUTO_ACME=https://acme.example.lan/directory
 # TLS 1.3 seul par défaut ; « oui » accepte aussi TLS 1.2 (anciens Windows,
-# docs/windows.md) :
+# docs/windows.md ; aussi dans l'interface : Sécurité › Accès) :
 #MIRADOR_TLS_12=oui
 # … ou fichiers de certificat :
 #MIRADOR_TLS_CERTIFICAT=/etc/mirador/tls/fullchain.pem

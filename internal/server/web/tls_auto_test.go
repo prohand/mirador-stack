@@ -64,8 +64,9 @@ func TestTLSAuto(t *testing.T) {
 		t.Fatal("TLS automatique non vu comme actif")
 	}
 	cfg := configTLSAuto(opt)
-	if cfg.MinVersion != tls.VersionTLS13 || !slices.Contains(cfg.NextProtos, "acme-tls/1") {
-		t.Errorf("configuration TLS : min %x, protocoles %v", cfg.MinVersion, cfg.NextProtos)
+	// Versions (TLS 1.3 seul par défaut) : choisirTLS12, voir tls12_test.go.
+	if !slices.Contains(cfg.NextProtos, "acme-tls/1") {
+		t.Errorf("configuration TLS : protocoles %v", cfg.NextProtos)
 	}
 	hello := func(nom string) *tls.ClientHelloInfo {
 		return &tls.ClientHelloInfo{ServerName: nom, SupportedCurves: []tls.CurveID{tls.CurveP256},

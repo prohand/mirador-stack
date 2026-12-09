@@ -2516,6 +2516,15 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 4. GPO (si utile) : MSI + `mirador-deploiement.conf` sur un partage,
    GPO d'installation de logiciel sur une OU de test.
 
+### « Accepter TLS 1.2 » dans l'interface (09/12, demande de l'utilisateur)
+
+Sécurité › Accès : case « Accepter TLS 1.2 (anciens Windows) », appliquée à
+chaque connexion sans redémarrage (SPEC § 171). `MIRADOR_TLS_12=oui` reste
+possible et l'emporte (case cochée et grisée) ; derrière un proxy, case
+grisée. Tests : poignées de main réelles avant / après bascule
+(`TestReglageTLS12AChaud`), page et enregistrement (`TestReglageTLS12`).
+Consommation : inchangée (une lecture atomique par poignée de main).
+
 ### Site de présentation (09/12, demande de l'utilisateur)
 
 Dépôt `prohand/mirador-stack.github.io`, branche `claude/dreamy-edison-kpz8z6` :
