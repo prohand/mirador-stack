@@ -10919,6 +10919,18 @@ direct, assistant root, veille (OOM, systemd), mises à jour automatiques.
   (l'agent lui-même, en Go, n'est pas concerné). Solutions : option
   `MIRADOR_TLS_12=oui` (ci-dessous), proxy inverse avec TLS 1.2, ou
   `-Binaire` + `-Sha256` (message clair du script).
+- Un seul groupe de processeurs (≤ 64 processeurs logiques).
+- Pas d'essai sur un vrai Windows dans l'environnement de développement :
+  tests des calculs sous Linux, et tâche CI `windows` (runner Windows
+  réel) : collecteurs, journaux d'événements, installation du service par
+  le script, désinstallation, mesure RAM / CPU.
+
+### Mesure (CI Windows Server 2025, 09/12)
+
+- Agent au premier plan, 2 min 30 de collecte, serveur injoignable (envois
+  en échec, mise en tampon) : RAM 17,2 Mo en moyenne, 18,1 Mo au pic ;
+  CPU 0,04 % d'un cœur. Objectifs (< 30 Mio, < 1 %) tenus.
+- Un tour de collecte : 2,2 ms, 26 Ko alloués (≈ 690 séries).
 
 ### Option `MIRADOR_TLS_12` (09/12, demande de l'utilisateur)
 
@@ -10934,8 +10946,3 @@ direct, assistant root, veille (OOM, systemd), mises à jour automatiques.
   de TLS 1.0/1.1 (testé : `TestOptionTLS12`, vraies poignées de main) ;
   risque restant : TLS 1.2 bien configuré, accepté par les référentiels
   actuels (ANSSI, NIST SP 800-52r2).
-- Un seul groupe de processeurs (≤ 64 processeurs logiques).
-- Pas d'essai sur un vrai Windows dans l'environnement de développement :
-  tests des calculs sous Linux, et tâche CI `windows` (runner Windows
-  réel) : collecteurs, journaux d'événements, installation du service par
-  le script, désinstallation, mesure RAM / CPU.

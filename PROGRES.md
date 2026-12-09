@@ -2464,8 +2464,10 @@ Demande : « Fais l'agent Windows » (lot 4 de § 167).
 
 **Mesures** (objectif agent : < 30 Mio de RAM, < 1 % CPU) :
 - binaire : 8,7 Mo (amd64), 7,9 Mo (arm64) ; image du serveur : +16,5 Mo ;
-- RAM / CPU sous Windows : mesurés par la tâche CI `windows` (2 min 30
-  de collecte, au premier plan) : voir ci-dessous (résultat de la CI).
+- RAM / CPU sous Windows (tâche CI `windows`, Windows Server 2025,
+  2 min 30 de collecte, serveur injoignable) : RAM 17,2 Mo en moyenne,
+  18,1 Mo au pic ; CPU 0,04 % d'un cœur ✅ ;
+- un tour de collecte : 2,2 ms, 26 Ko alloués (≈ 690 séries).
 
 **À valider par l'utilisateur** (sur une machine Windows de test) :
 0. Windows Server 2016/2019 ou Windows 10 : ajouter `MIRADOR_TLS_12=oui`
