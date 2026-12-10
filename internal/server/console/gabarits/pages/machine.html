@@ -2,7 +2,7 @@
      (title, aria-label, data-confirmer) reçoit son texte préparé dans une
      variable $tfN juste avant la balise. */}}
 {{$m := .D.M}}
-<div class="titre-page"><div>
+<div class="titre-page titre-machine"><div>
 <h1>{{$m.Nom}} {{if $m.Muette}}<span class="pastille erreur">{{t "Muette"}}</span>{{else if egal $m.Statut "approuvee"}}<span class="pastille ok">{{t "En ligne"}}</span>{{end}} {{if not (egal $m.Statut "approuvee")}}<span class="pastille attention">{{$m.Statut}}</span>{{end}}{{if .D.Alertes}} <span class="pastille erreur">{{len .D.Alertes}} {{accord (len .D.Alertes) "alerte(s)"}}</span>{{end}}{{if .D.Agent}}{{if .D.Surv.NbAValider}} <a class="pastille attention" href="#surveillance" title="{{t "L'agent a trouvé quelque chose de nouveau à surveiller"}}">{{.D.Surv.NbAValider}} {{t "à valider"}}</a>{{end}}{{if .D.Modeles.Proposes}} <a class="pastille attention" href="#modeles" title="{{t "Modèles détectés sur la machine"}}">{{.D.Modeles.Proposes}} {{accord .D.Modeles.Proposes "modèle(s) détecté(s)"}}</a>{{end}}{{end}}</h1>
 <p class="bandeau-machine"><span>{{$m.Site}}{{if $m.Env}} · {{$m.Env}}{{end}}{{if $m.Groupe}} · {{$m.Groupe}}{{end}}</span>{{with .D.Identite}}{{if .Noyau}}<span>{{.Noyau}}</span>{{end}}{{if .Coeurs}}<span>{{.Coeurs}}{{if .Memoire}} · {{.Memoire}}{{end}}</span>{{end}}{{if .Allumee}}<span>{{tf "Allumée depuis %s" .Allumee}}</span>{{end}}{{if gt .Paquets 0}}<span class="pastille {{if .PaquetsSecurite}}attention{{end}}">{{.Paquets}} {{if gt .Paquets 1}}{{t "paquets à mettre à jour"}}{{else}}{{t "paquet à mettre à jour"}}{{end}}{{if .PaquetsSecurite}}{{tf ", dont %d de sécurité" .PaquetsSecurite}}{{end}}</span>{{else if eq .Paquets 0}}<span>{{t "Paquets à jour"}}</span>{{end}}{{if .Redemarrage}}<span class="pastille attention">{{t "Redémarrage nécessaire"}}</span>{{end}}{{end}}{{if $m.Version}}<span>{{tf "Agent %s" $m.Version}}</span>{{end}}{{with .D.Identite}}{{if .Intervalle}}<span>{{tf "Métriques toutes les %s" .Intervalle}}{{if $.Admin}} · <a href="{{.LienIntervalle}}" title="{{t "Intervalle réglable pour cette machine (10 s à 5 min)"}}">{{t "changer"}}</a>{{end}}</span>{{end}}{{end}}<span>{{tf "Vue %s" (depuisS $m.VuLe)}}</span></p>
 </div>{{if and .D.Agent .D.Modeles.Principal}}<div class="actions"><a class="bouton secondaire" href="/machines/{{$m.Nom}}/templates/{{.D.Modeles.Principal}}" title="{{t "CPU, mémoire, disque, réseau… pour cette machine seulement"}}">{{t "Seuils d'alerte"}}</a></div>{{end}}</div>
@@ -23,7 +23,8 @@
 <nav class="onglets onglets-machine" data-onglets-panneaux="machine" aria-label="{{t "Parties de la page"}}">
 {{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if .D.Collecteur}}<a href="#collecte" data-onglet="collecte">{{t "Collecte"}}</a>{{end}}
 {{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches}}<a href="#vue" data-onglet="vue">{{if .D.Collecteur}}{{t "Machine"}}{{else}}{{t "Vue d'ensemble"}}{{end}}</a>{{end}}
-<a href="#activite" data-onglet="activite">{{t "Activité"}}{{with .D.Taches}}{{if .NbProbleme}} <span class="pastille erreur" title="{{t "tâches planifiées en échec ou en retard"}}">{{.NbProbleme}}</span>{{end}}{{end}}{{with .D.Services}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}{{with .D.Paquets}}{{if .NbSecurite}} <span class="pastille attention" title="{{t "paquets de sécurité"}}">{{.NbSecurite}}</span>{{end}}{{end}}</a>
+<a href="#activite" data-onglet="activite">{{t "Activité"}}</a>
+{{if or .D.Paquets .D.Taches .D.Services}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{with .D.Taches}}{{if .NbProbleme}} <span class="pastille erreur" title="{{t "tâches planifiées en échec ou en retard"}}">{{.NbProbleme}}</span>{{end}}{{end}}{{with .D.Services}}{{if .NbEchec}} <span class="pastille erreur" title="{{t "services en échec"}}">{{.NbEchec}}</span>{{end}}{{end}}{{with .D.Paquets}}{{if .NbSecurite}} <span class="pastille attention" title="{{t "paquets de sécurité"}}">{{.NbSecurite}}</span>{{end}}{{end}}</a>{{end}}
 {{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{with .D.Sondes}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}</a>{{end}}
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{if .D.Agent}}{{if .D.Surv.NbAValider}} <span class="pastille attention">{{.D.Surv.NbAValider}}</span>{{end}}{{if .D.Modeles.Proposes}} <span class="pastille attention">{{.D.Modeles.Proposes}}</span>{{end}}{{end}}</a>
 </nav>
@@ -234,6 +235,14 @@
 {{range .Anciennes}}{{template "ligne-changement" .}}{{end}}
 </tbody></table></div></details>{{end}}{{else}}<p class="vide">{{t "Aucun changement repéré depuis 7 jours."}}</p>{{end}}
 </details>{{end}}
+<section class="carte"><h2>{{tf "Volume des logs (lignes reçues par minute, %s)" .D.Periode}}</h2>
+<div class="graphe" data-courbe="/data/log-volume?periode={{.D.Periode}}&amp;instance={{.D.M.Nom}}"></div>
+<p><small><a href="/logs?host={{.D.M.Nom}}&amp;periode={{.D.Periode}}">{{tf "Voir les logs de %s" .D.M.Nom}}</a></small></p></section>
+</div>
+{{/* Onglet « Système » (retour du 10/12) : ce qui est installé et tourne
+     sur la machine (paquets, tâches planifiées, services), à part de ce qui
+     s'y est passé (« Activité » : alertes, changements, logs). */}}
+{{if or .D.Paquets .D.Taches .D.Services}}<div class="panneau-onglet" data-panneau-onglet="systeme">
 {{with .D.Paquets}}<details class="carte section-surveillance" id="paquets" data-memoire-ouvert="paquets"{{if .Ouvrir}} data-ouvrir{{end}}><summary><h2>{{t "Paquets à mettre à jour"}}</h2>{{if .Nombre}} <span class="pastille{{if .NbSecurite}} attention{{end}}">{{.Nombre}}{{if .NbSecurite}}{{tf ", dont %d de sécurité" .NbSecurite}}{{else}}{{t ", aucun de sécurité"}}{{end}}</span>{{else}} <span class="pastille ok">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention">{{t "Redémarrage nécessaire"}}</span>{{end}}{{with .Calcule}} <span class="pastille">{{tf "relevé il y a %s" .}}</span>{{end}}</summary>
 <p class="sous">{{t "Liste lue par l'agent avec « apt-get --simulate dist-upgrade » (simulation : rien n'est installé), dès qu'apt a de nouvelles listes (après un apt update) et après chaque installation, toutes les 6 h au plus tard. Commande à lancer sur la machine :"}} <code>sudo apt update &amp;&amp; sudo apt upgrade</code> {{t "(mirador n'installe jamais rien)."}}{{if .Tronquee}} {{tf "Seuls les %d premiers paquets sont listés." (len .Lignes)}}{{end}}</p>
 {{if .Lignes}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Paquet"}}</th><th>{{t "Version installée"}}</th><th>{{t "Nouvelle version"}}</th><th>{{t "Type"}}</th></tr></thead><tbody>
@@ -256,10 +265,7 @@
 {{range .Lignes}}<tr data-groupes="{{.Groupes}}"><td><strong>{{.Nom}}</strong></td><td><span class="pastille {{.Classe}}">{{t .Etat}}</span></td><td>{{if .AuDemarrage}}{{t "oui"}}{{else}}<span class="doux">{{t "non"}}</span>{{end}}</td><td class="nombre">{{if .Redemarrages}}<strong>{{.Redemarrages}}</strong>{{else}}0{{end}}</td><td>{{if .Surveille}}<span class="pastille ok">{{t "Oui"}}</span>{{else}}<span class="doux">{{t "non"}}</span>{{end}}</td><td><span class="sans-coupure">{{if and $.Admin (eq .Classe "erreur") $.D.Services.Verif}}{{template "bouton-verifier" (dict "V" $.D.Services.Verif "Retour" (printf "/machines/%s#services" $.D.M.Nom) "Texte" (t "Vérifier") "CSRF" $.CSRF)}} {{end}}<a class="pastille" href="{{.LienLogs}}">{{t "Logs"}}</a></span></td></tr>{{end}}
 </tbody></table></div>
 </details>{{end}}
-<section class="carte"><h2>{{tf "Volume des logs (lignes reçues par minute, %s)" .D.Periode}}</h2>
-<div class="graphe" data-courbe="/data/log-volume?periode={{.D.Periode}}&amp;instance={{.D.M.Nom}}"></div>
-<p><small><a href="/logs?host={{.D.M.Nom}}&amp;periode={{.D.Periode}}">{{tf "Voir les logs de %s" .D.M.Nom}}</a></small></p></section>
-</div>
+</div>{{end}}
 {{if or .D.Sondes .D.Element .D.RelevePar}}<div class="panneau-onglet" data-panneau-onglet="liens">
 {{with .D.Sondes}}<details class="carte section-surveillance" id="sondes" data-memoire-ouvert="sondes"><summary><h2>{{t "Sondes"}}</h2>{{if .NbPings}} <span class="pastille ok">{{.NbPings}} {{if gt .NbPings 1}}{{t "pings"}}{{else}}{{t "ping"}}{{end}}</span>{{end}}{{if .Sondes}} <span class="pastille">{{len .Sondes}} {{accord (len .Sondes) "sonde(s)"}}</span>{{end}}{{if .Propositions}} <span class="pastille info">{{len .Propositions}} {{accord (len .Propositions) "port(s) ouvert(s)"}}</span>{{end}}</summary>
 <p class="sous">{{t "La machine vue du réseau : ping et services essayés depuis un collecteur de son site (ou depuis le serveur pour une adresse publique). Les ports ouverts sont trouvés par l'agent, qui essaie chacun une fois pour savoir s'il parle HTTPS, HTTP ou SSH."}} {{template "plus" "aide.md#sondes"}}</p>
