@@ -272,7 +272,7 @@
 <div><h2>{{t "Étiquettes"}}</h2><p>{{range $k, $v := .Etiquettes}}<a class="etiq" href="/items?etiquette={{$k}}={{$v}}"><b>{{$k}}</b><span>{{$v}}</span></a>{{else}}<span class="vide">{{t "Aucune."}}</span>{{end}}</p>
 {{if $.Admin}}<form method="post" action="/labels" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="element" value="{{.Cle}}"><input type="hidden" name="retour" value="{{.Retour}}"><label class="masque-visuel" for="etq-machine">{{t "Étiquettes"}}</label><input id="etq-machine" name="etiquettes" value="{{.Texte}}" maxlength="1200" placeholder="{{t "critique=oui, role=dns"}}"><button class="secondaire">{{t "Enregistrer"}}</button></form>{{end}}</div></div></section>{{end}}
 {{if .D.RelevePar}}<section class="carte" id="equipements"><p>{{t "Relevé par le collecteur"}} <a href="{{lienMachine .D.RelevePar}}">{{.D.RelevePar}}</a>.</p>
-{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="detacher">{{template "code2fa"}}<button class="secondaire">{{t "Détacher de ce collecteur"}}</button></form>{{end}}</section>{{end}}
+{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="detacher">{{template "code2fa"}}<button class="secondaire" data-confirmer="{{tf `Détacher cette machine du collecteur %s ? Il ne relèvera plus ses données.` .D.RelevePar}}">{{t "Détacher de ce collecteur"}}</button></form>{{end}}</section>{{end}}
 </div>{{end}}
 <div class="panneau-onglet" data-panneau-onglet="reglages">
 {{with .D.Mirador}}{{template "bloc-mirador" (dict "B" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}

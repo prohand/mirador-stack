@@ -61,7 +61,12 @@ func (c *Console) detailMachine(q *req) {
 	for _, o := range detailsMachine {
 		valide = valide || o.Quoi == quoi
 	}
-	if !ok || !valide || m.Type != "agent" || !reValeurVariable.MatchString(m.Nom) {
+	// Collecteur : il envoie les mêmes séries node_* que l'agent pour sa
+	// propre machine, sous son nom (instance = son nom, job
+	// mirador-collector) : le panneau s'affiche comme pour un agent (SPEC
+	// § 182 (revue de l'interface du 10/12) : les tuiles « En ce moment »
+	// d'un collecteur menaient à une page 404).
+	if !ok || !valide || (m.Type != "agent" && m.Type != "collecteur") || !reValeurVariable.MatchString(m.Nom) {
 		http.NotFound(q.w, q.r)
 		return
 	}
