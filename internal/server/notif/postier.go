@@ -52,8 +52,18 @@ type OptionsPostier struct {
 	Fabrique func(c *Canaux, cle []byte) (map[string]Canal, error)
 }
 
+// tenu : un canal fabriqué et ses utilisations en cours (envoi,
+// vérification). SPEC § 181 (revue du 10/12) : un canal remplacé (réglages
+// rechargés) n'est fermé qu'après la fin de ses envois ; avant, la connexion
+// Olvid pouvait être fermée en plein envoi (doublon possible).
+type tenu struct {
+	canal   Canal
+	enCours int  // utilisations en cours (sous p.mu)
+	retire  bool // remplacé : fermé quand enCours revient à 0
+}
+
 type etatCanal struct {
-	canal          Canal
+	t              *tenu // nil : canal écarté (réglage invalide)
 	enPanne        bool
 	echecs, succes int // consécutifs
 	verifieLe      time.Time
@@ -74,6 +84,7 @@ type EtatCanal struct {
 type Postier struct {
 	opt OptionsPostier
 
+	rech     sync.Mutex // un seul rechargement à la fois (pris avant mu)
 	mu       sync.Mutex
 	reglages Reglages
 	gen      int64
@@ -82,6 +93,7 @@ type Postier struct {
 	hbOK     time.Time // dernier appel réussi
 	hbErreur string
 	hbClient *http.Client
+	echec    echecRecharge // dernier rechargement raté (journal une fois, essais espacés)
 
 	// Accusés de réception depuis Telegram.
 	offset      int64     // prochaine mise à jour à lire
@@ -107,30 +119,125 @@ func NouveauPostier(ctx context.Context, opt OptionsPostier) (*Postier, error) {
 	if opt.Fabrique == nil {
 		opt.Fabrique = fabriquer
 	}
-	p := &Postier{opt: opt, etats: map[string]*etatCanal{}, gen: -1}
-	return p, p.recharger(ctx)
+	// Réglages par défaut (mode ombre) tant que rien n'a pu être lu.
+	p := &Postier{opt: opt, etats: map[string]*etatCanal{}, gen: -1, reglages: ReglagesDefaut()}
+	// SPEC § 181 (revue du 10/12) : un réglage de canal invalide n'empêche
+	// plus le serveur de démarrer. Le canal est écarté et signalé ; une
+	// erreur de lecture est journalisée et réessayée plus tard.
+	p.recharger(ctx)
+	return p, nil
+}
+
+// Rechargement raté : nouvel essai après un délai croissant, de
+// delaiRechargeMin à delaiRechargeMax (ou tout de suite si les réglages
+// changent). SPEC § 181 (revue du 10/12) : avant, un échec refaisait tous
+// les canaux toutes les 5 s et à chaque message (connexions Olvid jamais
+// fermées : 3 000 goroutines pour 1 000 rechargements).
+const (
+	delaiRechargeMin = 5 * time.Second
+	delaiRechargeMax = 5 * time.Minute
+)
+
+// echecRecharge : dernier rechargement raté.
+type echecRecharge struct {
+	gen      int64 // génération des réglages visée
+	message  string
+	delai    time.Duration
+	prochain time.Time // pas de nouvel essai avant (même génération)
+}
+
+// genInconnue : la génération elle-même n'a pas pu être lue.
+const genInconnue = -2
+
+// fermerCanal : connexion libérée (Olvid) ; rien pour les autres canaux.
+func fermerCanal(c Canal) {
+	if f, ok := c.(interface{ Fermer() }); ok {
+		f.Fermer()
+	}
+}
+
+// prendre : canal à utiliser hors verrou (nil s'il est absent ou écarté).
+// À rendre avec rendre une fois l'envoi ou la vérification fini.
+func (p *Postier) prendre(nom string) *tenu {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	e := p.etats[nom]
+	if e == nil || e.t == nil {
+		return nil
+	}
+	e.t.enCours++
+	return e.t
+}
+
+// rendre : fin d'une utilisation ; un canal remplacé entre-temps est fermé
+// par sa dernière utilisation.
+func (p *Postier) rendre(t *tenu) {
+	p.mu.Lock()
+	t.enCours--
+	fermer := t.retire && t.enCours == 0
+	p.mu.Unlock()
+	if fermer {
+		fermerCanal(t.canal)
+	}
 }
 
 // recharger relit les réglages et refait les canaux s'ils ont changé ;
-// l'état (panne ou non) d'un canal déjà connu est gardé.
-func (p *Postier) recharger(ctx context.Context) error {
+// l'état (panne ou non) d'un canal déjà connu est gardé. Ne rend pas
+// d'erreur : un échec garde les canaux en place, est journalisé une fois et
+// réessayé plus tard (voir echecRecharge).
+func (p *Postier) recharger(ctx context.Context) {
+	// Un seul rechargement à la fois : deux rechargements croisés pourraient
+	// installer les anciens réglages après les nouveaux.
+	p.rech.Lock()
+	ecartes := p.rechargerVerrouille(ctx)
+	p.rech.Unlock()
+	// Canaux écartés : signalés hors verrou (l'envoi peut être long).
+	for _, x := range ecartes {
+		p.opt.Journal.Warn("canal de notification écarté : réglage invalide", "canal", x.nom, "role", x.role, "erreur", x.erreur)
+		p.prevenir(ctx, x.nom, x.role, "panne", x.erreur, x.le)
+	}
+}
+
+// canalEcarte : canal non fabriqué, à signaler.
+type canalEcarte struct {
+	nom, role, erreur string
+	le                time.Time
+}
+
+func (p *Postier) rechargerVerrouille(ctx context.Context) []canalEcarte {
+	t := p.opt.Maintenant()
 	gen, err := alertes.LireGeneration(ctx, p.opt.DB, "notif")
 	if err != nil {
-		return err
+		p.noterEchecRecharge(genInconnue, err, t)
+		return nil
 	}
 	p.mu.Lock()
-	inchange := gen == p.gen
+	if p.echec.gen == genInconnue {
+		p.echec = echecRecharge{} // la base répond de nouveau
+	}
+	attendre := gen == p.gen || (gen == p.echec.gen && t.Before(p.echec.prochain))
 	p.mu.Unlock()
-	if inchange {
+	if attendre {
 		return nil
 	}
 	r, err := LireReglages(ctx, p.opt.DB)
 	if err != nil {
-		return err
+		p.noterEchecRecharge(gen, err, t)
+		return nil
 	}
 	canaux, err := p.opt.Fabrique(&r.Canaux, p.opt.Cle)
-	if err != nil {
-		return err
+	var invalides erreursCanaux
+	if err != nil && !errors.As(err, &invalides) {
+		// Échec d'ensemble : les canaux déjà faits ne serviront pas, ils
+		// sont fermés tout de suite (pas de connexion laissée ouverte).
+		for _, c := range canaux {
+			fermerCanal(c)
+		}
+		p.noterEchecRecharge(gen, err, t)
+		return nil
+	}
+	if canaux == nil {
+		canaux = map[string]Canal{}
 	}
 	// Canal « application » (push) : il lit les appareils abonnés en base,
 	// il est donc fait ici et pas par la fabrique.
@@ -138,25 +245,86 @@ func (p *Postier) recharger(ctx context.Context) error {
 		canaux[NomApplication] = nouveauPush(p.opt.DB, p.opt.Cle, p.opt.Maintenant)
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	// Anciens canaux remplacés : connexions libérées (Olvid).
+	// Anciens canaux remplacés : fermés tout de suite s'ils ne servent pas,
+	// sinon par la fin de leur dernier envoi (rendre).
+	var aFermer []Canal
 	for _, e := range p.etats {
-		if f, ok := e.canal.(interface{ Fermer() }); ok {
-			f.Fermer()
+		if e.t != nil && !e.t.retire {
+			e.t.retire = true
+			if e.t.enCours == 0 {
+				aFermer = append(aFermer, e.t.canal)
+			}
 		}
 	}
 	etats := map[string]*etatCanal{}
 	for nom, c := range canaux {
 		e := p.etats[nom]
 		if e == nil {
-			e = &etatCanal{depuis: p.opt.Maintenant()}
+			e = &etatCanal{depuis: t}
 		}
-		e.canal = c
+		e.t = &tenu{canal: c}
 		etats[nom] = e
 	}
-	p.etats, p.reglages, p.gen = etats, r, gen
+	// Canaux écartés (réglage invalide) : gardés dans l'état, en panne, avec
+	// la raison (commande notif-etat, page Notifications) ; jamais utilisés.
+	var ecartes []canalEcarte
+	for nom, errC := range invalides {
+		e := p.etats[nom]
+		if e == nil {
+			e = &etatCanal{depuis: t}
+		}
+		msg := "réglage invalide : " + errC.Error()
+		nouveau := !e.enPanne || e.erreur != msg
+		if !e.enPanne {
+			e.depuis = t
+		}
+		e.t, e.enPanne, e.erreur, e.succes = nil, true, msg, 0
+		etats[nom] = e
+		if nouveau {
+			ecartes = append(ecartes, canalEcarte{nom: nom, role: roleCanal(r.Canaux, nom), erreur: msg, le: t})
+		}
+	}
+	sort.Slice(ecartes, func(i, j int) bool { return ecartes[i].nom < ecartes[j].nom })
+	repris := p.echec.message != ""
+	p.etats, p.reglages, p.gen, p.echec = etats, r, gen, echecRecharge{}
 	p.hbClient = clientHTTP(r.Canaux.ReseauPrive)
-	return nil
+	p.mu.Unlock()
+	for _, c := range aFermer {
+		fermerCanal(c)
+	}
+	if repris {
+		p.opt.Journal.Info("notifications : réglages relus, canaux refaits")
+	}
+	return ecartes
+}
+
+// noterEchecRecharge : journal une seule fois par erreur (et par
+// génération), puis essais espacés (5 s, 10 s, 20 s… 5 min au plus).
+func (p *Postier) noterEchecRecharge(gen int64, err error, t time.Time) {
+	p.mu.Lock()
+	e := &p.echec
+	nouveau := gen != e.gen || err.Error() != e.message
+	if nouveau {
+		e.gen, e.message, e.delai = gen, err.Error(), delaiRechargeMin
+	} else {
+		e.delai = min(2*e.delai, delaiRechargeMax)
+	}
+	e.prochain = t.Add(e.delai)
+	p.mu.Unlock()
+	if nouveau {
+		p.opt.Journal.Error("notifications : réglages illisibles, canaux actuels gardés (nouvel essai plus tard)", "erreur", err)
+	}
+}
+
+// roleCanal : principal, secours ou autre.
+func roleCanal(c Canaux, nom string) string {
+	switch nom {
+	case c.Principal:
+		return "principal"
+	case c.Secours:
+		return "secours"
+	}
+	return "autre"
 }
 
 // ordre : canaux à essayer pour une gravité, dans l'ordre ; tous = envoyer
@@ -187,9 +355,7 @@ func (p *Postier) ordre(gravite string) (noms []string, tous bool) {
 
 // Envoyer : appelé par l'aiguillage (mode actif).
 func (p *Postier) Envoyer(ctx context.Context, m *Message, _ *Reglages) {
-	if err := p.recharger(ctx); err != nil {
-		p.opt.Journal.Error("notifications : réglages", "erreur", err)
-	}
+	p.recharger(ctx)
 	p.envoyer(ctx, m, true)
 }
 
@@ -206,22 +372,17 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 	envoye := false
 	recus := map[string]bool{}
 	for _, nom := range noms {
-		p.mu.Lock()
-		e := p.etats[nom]
-		p.mu.Unlock()
-		if e == nil || e.canal == nil {
-			continue // canal retiré (réglages rechargés) pendant l'envoi
-		}
 		copie := *m
 		if !tous && nom != principal {
 			// Le secours ne sert que si le principal est en panne ou vient
 			// d'échouer : le message le dit.
 			copie.Secours, copie.CanalEnPanne = nom, principal
 		}
-		ctxE, annuler := context.WithTimeout(ctx, delaiEnvoi(e.canal))
 		t0 := time.Now()
-		err := e.canal.Envoyer(ctxE, &copie, r.mise(loc, nom))
-		annuler()
+		present, err := p.envoyerPar(ctx, nom, &copie, r.mise(loc, nom))
+		if !present {
+			continue // canal retiré (réglages rechargés) ou écarté (réglage invalide)
+		}
 		statut, msgErr := "ok", ""
 		if err != nil {
 			statut, msgErr = "echec", err.Error()
@@ -246,13 +407,7 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 	// Escalade (SPEC § 30) : aussi sur le canal de secours, s'il est réglé
 	// et qu'il n'a pas déjà reçu ce message.
 	if m.Escalade && r.Canaux.Secours != "" && r.Canaux.Secours != principal && !recus[r.Canaux.Secours] {
-		p.mu.Lock()
-		e, ok := p.etats[r.Canaux.Secours]
-		p.mu.Unlock()
-		if ok && e.canal != nil {
-			ctxE, annuler := context.WithTimeout(ctx, delaiEnvoi(e.canal))
-			err := e.canal.Envoyer(ctxE, m, r.mise(loc, r.Canaux.Secours))
-			annuler()
+		if present, err := p.envoyerPar(ctx, r.Canaux.Secours, m, r.mise(loc, r.Canaux.Secours)); present {
 			statut, msgErr := "ok", ""
 			if err != nil {
 				statut, msgErr = "echec", err.Error()
@@ -277,16 +432,14 @@ func (p *Postier) copierVersApplication(ctx context.Context, m *Message, r Regla
 	if dejaRecu || a == nil || !a.Actif || !a.Copie {
 		return
 	}
-	p.mu.Lock()
-	e := p.etats[NomApplication]
-	p.mu.Unlock()
-	if e == nil || e.canal == nil || NombreAppareilsPush(ctx, p.opt.DB) == 0 {
+	if NombreAppareilsPush(ctx, p.opt.DB) == 0 {
 		return
 	}
-	ctxE, annuler := context.WithTimeout(ctx, delaiEnvoi(e.canal))
-	defer annuler()
 	t0 := time.Now()
-	err := e.canal.Envoyer(ctxE, m, r.mise(loc, NomApplication))
+	present, err := p.envoyerPar(ctx, NomApplication, m, r.mise(loc, NomApplication))
+	if !present {
+		return
+	}
 	statut, msgErr := "ok", ""
 	if err != nil {
 		statut, msgErr = "echec", err.Error()
@@ -324,13 +477,7 @@ func (p *Postier) noter(ctx context.Context, nom string, err error, verification
 			e.enPanne, e.depuis, e.erreur, transition = false, t, "", "retour"
 		}
 	}
-	role := "autre"
-	switch nom {
-	case c.Principal:
-		role = "principal"
-	case c.Secours:
-		role = "secours"
-	}
+	role := roleCanal(c, nom)
 	erreur := e.erreur
 	p.mu.Unlock()
 	if transition == "" {
@@ -388,9 +535,7 @@ func (p *Postier) prevenir(ctx context.Context, nom, role, transition, erreur st
 // si panne, file d'attente si tout est en panne). En mode ombre, il est
 // seulement noté dans l'historique des envois.
 func (p *Postier) Prevenir(ctx context.Context, groupe, texte string) {
-	if err := p.recharger(ctx); err != nil {
-		p.opt.Journal.Error("notifications : réglages", "erreur", err)
-	}
+	p.recharger(ctx)
 	t := p.opt.Maintenant()
 	m := &Message{Le: t, Groupe: groupe, Gravite: alertes.Critique, Type: "securite", Systeme: texte, Son: true}
 	p.mu.Lock()
@@ -409,9 +554,7 @@ func (p *Postier) Prevenir(ctx context.Context, groupe, texte string) {
 // avec la gravité « info » (canaux de l'info). En mode ombre : noté
 // seulement dans l'historique des envois. Renvoie false si rien n'est parti.
 func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
-	if err := p.recharger(ctx); err != nil {
-		p.opt.Journal.Error("notifications : réglages", "erreur", err)
-	}
+	p.recharger(ctx)
 	t := p.opt.Maintenant()
 	m := &Message{Le: t, Groupe: groupe, Gravite: alertes.Info, Type: "resume", Systeme: texte}
 	p.mu.Lock()
@@ -430,9 +573,7 @@ func (p *Postier) Informer(ctx context.Context, groupe, texte string) bool {
 // qu'Informer, avec la gravité « avertissement » (canaux de
 // l'avertissement). Renvoie false si rien n'est parti.
 func (p *Postier) Signaler(ctx context.Context, groupe, texte string) bool {
-	if err := p.recharger(ctx); err != nil {
-		p.opt.Journal.Error("notifications : réglages", "erreur", err)
-	}
+	p.recharger(ctx)
 	t := p.opt.Maintenant()
 	m := &Message{Le: t, Groupe: groupe, Gravite: alertes.Avertissement, Type: "ipam", Systeme: texte}
 	p.mu.Lock()
@@ -448,7 +589,7 @@ func (p *Postier) Signaler(ctx context.Context, groupe, texte string) bool {
 
 // Langue : langue des messages (Réglages › Interface).
 func (p *Postier) Langue(ctx context.Context) i18n.Langue {
-	_ = p.recharger(ctx)
+	p.recharger(ctx)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return i18n.Lire(p.reglages.Langue)
@@ -470,20 +611,31 @@ func listeOuAucunL(l i18n.Langue, noms []string) string {
 	return out
 }
 
+// envoyerPar : un envoi par le canal nom, lu sous verrou et tenu pendant
+// l'envoi : un rechargement ne le ferme pas en cours de route (SPEC § 181
+// (revue du 10/12)). present = false : canal absent ou écarté, rien envoyé.
+func (p *Postier) envoyerPar(ctx context.Context, nom string, m *Message, o Mise) (present bool, err error) {
+	t := p.prendre(nom)
+	if t == nil {
+		return false, nil
+	}
+	defer p.rendre(t)
+	ctxE, annuler := context.WithTimeout(ctx, delaiEnvoi(t.canal))
+	defer annuler()
+	return true, t.canal.Envoyer(ctxE, m, o)
+}
+
 // envoyerA : un message par un canal précis (messages système, tests).
 func (p *Postier) envoyerA(ctx context.Context, nom string, m *Message) bool {
 	p.mu.Lock()
-	e := p.etats[nom]
 	r := p.reglages
 	p.mu.Unlock()
-	if e == nil {
-		return false
-	}
 	loc, _ := time.LoadLocation(r.Fuseau)
-	ctxE, annuler := context.WithTimeout(ctx, delaiEnvoi(e.canal))
-	defer annuler()
 	t0 := time.Now()
-	err := e.canal.Envoyer(ctxE, m, r.mise(loc, nom))
+	present, err := p.envoyerPar(ctx, nom, m, r.mise(loc, nom))
+	if !present {
+		return false // canal absent ou écarté (réglage invalide)
+	}
 	statut, msgErr := "ok", ""
 	if err != nil {
 		statut, msgErr = "echec", err.Error()
@@ -586,9 +738,7 @@ func (p *Postier) Boucle(ctx context.Context) {
 // Tour : vérifie les canaux arrivés à échéance, vide la file si un canal
 // marche, fait les tests demandés, appelle le heartbeat.
 func (p *Postier) Tour(ctx context.Context) {
-	if err := p.recharger(ctx); err != nil {
-		p.opt.Journal.Error("notifications : réglages", "erreur", err)
-	}
+	p.recharger(ctx)
 	t := p.opt.Maintenant()
 	p.mu.Lock()
 	c := p.reglages.Canaux
@@ -609,18 +759,14 @@ func (p *Postier) Tour(ctx context.Context) {
 	p.mu.Unlock()
 	sort.Strings(dus)
 	for _, nom := range dus {
-		p.mu.Lock()
-		var canal Canal
-		if e := p.etats[nom]; e != nil {
-			canal = e.canal
-		}
-		p.mu.Unlock()
-		if canal == nil {
-			continue // canal retiré pendant le tour
+		tc := p.prendre(nom)
+		if tc == nil {
+			continue // canal retiré pendant le tour, ou écarté (réglage invalide)
 		}
 		ctxV, annuler := context.WithTimeout(ctx, 20*time.Second)
-		err := canal.Verifier(ctxV)
+		err := tc.canal.Verifier(ctxV)
 		annuler()
+		p.rendre(tc)
 		p.noter(ctx, nom, err, true)
 	}
 	if unMarche && p.TailleFile(ctx) > 0 {
@@ -649,7 +795,13 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 	if !du {
 		return
 	}
-	tg, ok := e.canal.(*telegram)
+	// Canal lu sous verrou et tenu jusqu'à la fin (SPEC § 181 (revue du 10/12)).
+	tc := p.prendre(NomTelegram)
+	if tc == nil {
+		return
+	}
+	defer p.rendre(tc)
+	tg, ok := tc.canal.(*telegram)
 	if !ok {
 		return
 	}
@@ -738,10 +890,16 @@ func (p *Postier) faireTests(ctx context.Context) {
 		canal, typ, essaiModele := strings.Cut(d.canal, "#")
 		p.mu.Lock()
 		e := p.etats[canal]
+		ecarte := ""
+		if e != nil && e.t == nil {
+			ecarte = e.erreur // canal écarté : sa raison (réglage invalide)
+		}
 		l := i18n.Lire(p.reglages.Langue)
 		p.mu.Unlock()
 		if e == nil {
 			statut, msgErr = "echec", "canal non configuré ou désactivé"
+		} else if ecarte != "" {
+			statut, msgErr = "echec", ecarte
 		} else {
 			t := p.opt.Maintenant()
 			m := &Message{Le: t, Groupe: "test", Gravite: alertes.Info, Type: "test",
@@ -847,14 +1005,7 @@ func (p *Postier) Etat() (canaux []EtatCanal, hbOK time.Time, hbErreur string) {
 	defer p.mu.Unlock()
 	c := p.reglages.Canaux
 	for nom, e := range p.etats {
-		role := "autre"
-		switch nom {
-		case c.Principal:
-			role = "principal"
-		case c.Secours:
-			role = "secours"
-		}
-		canaux = append(canaux, EtatCanal{Nom: nom, Role: role, EnPanne: e.enPanne, Depuis: e.depuis, Verifie: e.verifieLe, Erreur: e.erreur})
+		canaux = append(canaux, EtatCanal{Nom: nom, Role: roleCanal(c, nom), EnPanne: e.enPanne, Depuis: e.depuis, Verifie: e.verifieLe, Erreur: e.erreur})
 	}
 	sort.Slice(canaux, func(i, j int) bool { return canaux[i].Nom < canaux[j].Nom })
 	return canaux, p.hbOK, p.hbErreur

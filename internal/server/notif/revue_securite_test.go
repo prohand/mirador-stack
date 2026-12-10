@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -193,7 +194,19 @@ func TestNumeroteurListeCommune(t *testing.T) {
 	if err := d.Control("tcp", net.JoinHostPort("8.8.8.8", "443"), nil); err != nil {
 		t.Errorf("adresse publique refusée : %v", err)
 	}
-	if numeroteur(true).Control != nil {
-		t.Error("réseau privé permis : pas de contrôle attendu")
+	// SPEC § 181 (revue du 10/12) : « réseau local permis » ouvre le LAN,
+	// jamais la machine elle-même ni le lien local (métadonnées des clouds).
+	defer func(f func(net.IP) bool) { refusReseauLocal = f }(refusReseauLocal)
+	refusReseauLocal = adresses.LocaleOuLienLocal // la vraie règle (TestMain l'assouplit)
+	dp := numeroteur(true)
+	for _, a := range []string{"127.0.0.1:8080", "[::1]:443", "0.0.0.0:80", "169.254.169.254:80", "[fe80::1]:80", "[::ffff:169.254.169.254]:80"} {
+		if err := dp.Control("tcp", a, nil); err == nil {
+			t.Errorf("réseau local permis : %s acceptée", a)
+		}
+	}
+	for _, a := range []string{"192.168.1.10:8123", "10.0.0.5:25", "172.18.0.3:80", "[fd00::1]:443", "8.8.8.8:443"} {
+		if err := dp.Control("tcp", a, nil); err != nil {
+			t.Errorf("réseau local permis : %s refusée : %v", a, err)
+		}
 	}
 }

@@ -70,9 +70,7 @@ func TestRevueSecoursRetirePendantEnvoi(t *testing.T) {
 	if err := EcrireReglages(ctx, db, r, cleTest, "test", h); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.recharger(ctx); err != nil {
-		t.Fatal(err)
-	}
+	p.recharger(ctx)
 	close(tg.suite)
 	if msg := <-fin; msg != "" {
 		t.Fatal(msg)
