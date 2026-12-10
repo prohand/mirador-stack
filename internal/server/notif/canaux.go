@@ -279,7 +279,7 @@ var nomsCanauxControles = []string{NomTelegram, NomNtfy, NomEmail, NomOlvid, Nom
 
 // secretCache : valeur d'un secret présent mais pas lisible ici (chiffré, ou
 // « *** » = garder l'ancien). Contient un caractère nul : jamais saisi.
-const secretCache = "\x00secret présent"
+const secretCache = "\x00secret présent" // #nosec G101 -- marqueur interne, aucun secret
 
 // vu : un secret tel que la validation peut le lire.
 func vu(v string) string {

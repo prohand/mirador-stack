@@ -281,8 +281,8 @@ func NettoyerApp(app string) string {
 			if b.Len() >= TailleMaxApp {
 				break
 			}
-			if r < utf8.RuneSelf && appOK(byte(r)) {
-				b.WriteByte(byte(r))
+			if r < utf8.RuneSelf && appOK(byte(r)) { // #nosec G115 -- r < utf8.RuneSelf vérifié avant : ASCII
+				b.WriteByte(byte(r)) // #nosec G115 -- r < utf8.RuneSelf : ASCII, tient dans un octet
 			} else {
 				b.WriteByte('_')
 			}
