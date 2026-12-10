@@ -1,0 +1,6 @@
+{{define "contenu"}}{{$e := .D}}
+<p><a href="/deliveries">{{t "← Historique des envois"}}</a></p>
+<section class="carte"><h1>{{tf "Envoi n° %d" $e.ID}} · {{motTechnique $e.Canal}}</h1>
+<p class="sous">{{date $e.Le}} · {{motTechnique $e.Type}}</p>
+<pre>{{$e.Texte}}</pre></section>
+{{end}}

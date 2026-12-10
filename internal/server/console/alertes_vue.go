@@ -57,6 +57,10 @@ type donneesEnCours struct {
 	Sites                            []notif.SiteInjoignable // sites injoignables (SPEC § 39)
 	Retour                           string                  // page après une action sur une ligne
 	Grand                            bool                    // beaucoup d'alertes : groupes repliés, pas de mini-courbes
+	// Gravite : tuile choisie (critical, warning, info), "" : toutes ;
+	// FiltreGravite : bandeau « Filtré sur … · tout voir ».
+	Gravite       string
+	FiltreGravite filtreSur
 }
 
 // maxCourbes : mini-courbes calculées par affichage (coût borné).
@@ -98,8 +102,28 @@ func (c *Console) sitesMachines(ctx context.Context) map[string]string {
 // enCoursVue : alertes en cours groupées, avec leurs mini-courbes (titres
 // des groupes et résumés dans la langue l).
 func (c *Console) enCoursVue(ctx context.Context, l i18n.Langue, vue string, t time.Time) donneesEnCours {
-	d := donneesEnCours{Vue: vueAlertesValide(vue)}
+	return c.enCoursVueG(ctx, l, vue, "", t)
+}
+
+// graviteTuile : gravité d'une tuile (critical, warning, info), "" sinon.
+func graviteTuile(g string) string {
+	switch g {
+	case alertes.Critique, alertes.Avertissement, "info":
+		return g
+	}
+	return ""
+}
+
+// enCoursVueG : comme enCoursVue, limité à une gravité (tuiles Critiques,
+// Avertissements, Infos : SPEC § 182, revue de l'interface du 10/12 ;
+// elles menaient toutes à la même page). Les compteurs des tuiles restent
+// ceux de toutes les alertes en cours.
+func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite string, t time.Time) donneesEnCours {
+	d := donneesEnCours{Vue: vueAlertesValide(vue), Gravite: graviteTuile(gravite)}
 	d.Retour = "/alerts?vue=" + url.QueryEscape(d.Vue)
+	if d.Gravite != "" {
+		d.Retour += "&gravite=" + d.Gravite
+	}
 	rs, attente := separerAttente(filtrerAlertes(ctx, c.alertesEnCours("")))
 	rs, d.Prises = separerPrises(rs)
 	rs, d.Masquees = separerMasquees(rs)
@@ -129,6 +153,21 @@ func (c *Console) enCoursVue(ctx context.Context, l i18n.Langue, vue string, t t
 		default:
 			d.Infos++
 		}
+	}
+	if d.Gravite != "" {
+		garde := make([]resumeAlerte, 0, len(rs))
+		for _, r := range rs {
+			g := r.Gravite
+			if g != alertes.Critique && g != alertes.Avertissement {
+				g = "info"
+			}
+			if g == d.Gravite {
+				garde = append(garde, r)
+			}
+		}
+		rs = garde
+		texte := map[string]string{alertes.Critique: "les alertes critiques", alertes.Avertissement: "les avertissements", "info": "les infos"}[d.Gravite]
+		d.FiltreGravite = filtreSur{i18n.T(l, texte), "/alerts?vue=" + url.QueryEscape(d.Vue)}
 	}
 	if d.Vue == "liste" {
 		d.Liste = rs
@@ -494,6 +533,6 @@ func svgCourbeEchelleL(lg i18n.Langue, ts []int64, vs []float64, debut, fin time
 
 // fragmentAlertes : bloc « en cours », rechargé toutes les 30 s.
 func (c *Console) fragmentAlertes(q *req) {
-	d := c.enCoursVue(q.r.Context(), q.l, q.r.URL.Query().Get("vue"), q.t)
+	d := c.enCoursVueG(q.r.Context(), q.l, q.r.URL.Query().Get("vue"), q.r.URL.Query().Get("gravite"), q.t)
 	c.gab(q.l).executer(q.w, 200, "alertes-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
 }
