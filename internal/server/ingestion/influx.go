@@ -127,6 +127,7 @@ func (d *decodeurInflux) ligne(b []byte) (bool, error) {
 	}
 	nomMesure := desechapper(mesure)
 	var etiquettes []stockage.Label
+	octets := 0 // noms + valeurs des tags (SPEC § 181 (revue du 10/12))
 	for len(tagsBruts) > 0 {
 		var tag []byte
 		tag, tagsBruts, _ = couper(tagsBruts, ',', false)
@@ -136,8 +137,10 @@ func (d *decodeurInflux) ligne(b []byte) (bool, error) {
 		}
 		nom := nomPrometheus(desechapper(k), false)
 		val := desechapper(v)
+		octets += len(nom) + len(val)
 		if nom == "" || strings.HasPrefix(nom, "__") ||
-			len(nom) > d.lim.MaxNom || len(val) > d.lim.MaxValeur || !utf8.ValidString(val) {
+			len(nom) > d.lim.MaxNom || len(val) > d.lim.MaxValeur || !utf8.ValidString(val) ||
+			d.lim.etiquettesTropGrosses(octets) {
 			return false, nil
 		}
 		etiquettes = append(etiquettes, stockage.Label{Nom: nom, Valeur: val})
@@ -197,7 +200,8 @@ func (d *decodeurInflux) ligne(b []byte) (bool, error) {
 	}
 	for _, c := range valeurs {
 		nom := nomPrometheus(nomMesure+"_"+c.nom, true)
-		if nom == "" || len(nom) > d.lim.MaxValeur {
+		// Plafond par série : tags + « __name__ » et le nom de la métrique.
+		if nom == "" || len(nom) > d.lim.MaxValeur || d.lim.etiquettesTropGrosses(octets+len("__name__")+len(nom)) {
 			continue
 		}
 		var cle strings.Builder
