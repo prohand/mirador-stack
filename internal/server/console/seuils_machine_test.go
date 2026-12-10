@@ -36,6 +36,10 @@ func TestSeuilsParMachine(t *testing.T) {
 	if !strings.Contains(corps, `href="/machines/web1/templates/linux"`) || !strings.Contains(corps, ">Seuils d'alerte<") {
 		t.Fatal("bouton « Seuils d'alerte » absent de la page de la machine")
 	}
+	// Capture du 10/12 : le bouton reste en haut à droite (titre-machine).
+	if !strings.Contains(corps, `class="titre-page titre-machine"`) {
+		t.Error("titre de la machine sans la classe titre-machine")
+	}
 	_, corps, _ = b.get(c, "/machines/web1/templates/linux")
 	for _, x := range []string{"Seuils de la machine web1 seulement", `href="/templates#linux"`, `name="p.trafic_sortant_mbits"`,
 		`name="p.erreurs_reseau_s"`, `name="p.swap_pages_s"`, `name="p.io_disque_pct"`} {

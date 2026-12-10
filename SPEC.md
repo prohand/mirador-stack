@@ -11992,3 +11992,14 @@ régler toutes les machines Linux ; la page était cachée dans
   binaires ni release GitHub : ne pas les utiliser. Les tags ne peuvent
   pas être déplacés (règle du dépôt) : la version suivante est la 0.7.7.
 - Modèle de menaces : inchangé (paquets du dépôt Ubuntu, signés par apt).
+
+### 183.5 Titre de la page d'une machine (capture du 10/12)
+
+- Le bouton « Seuils d'alerte » descendait seul sur une 2e ligne quand le
+  bandeau (noyau, paquets, agent…) était long : la colonne du titre se
+  réduit maintenant, le bandeau passe à la ligne dedans, le bouton reste en
+  haut à droite (`.titre-machine`). Téléphone : inchangé (bouton pleine
+  largeur sous le bandeau).
+- « En attente (1) · » : le « · » restait seul en bout de ligne (le texte
+  d'aide passe toujours à la ligne) ; retiré.
+- Coût : quelques lignes de CSS. Modèle de menaces : inchangé.
