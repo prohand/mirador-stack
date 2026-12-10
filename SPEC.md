@@ -11980,3 +11980,15 @@ régler toutes les machines Linux ; la page était cachée dans
   machine Linux.
 - Modèle de menaces : inchangé (seuils bornés par le modèle, enregistrés en
   mode administration ou avec le code 2FA, comme les autres).
+
+### 183.4 Release 0.7.6 manquée (paquets introuvables)
+
+- La release 0.7.6 (10/12) a échoué à la compilation : « Unable to locate
+  package wixl ». L'image GitHub ubuntu-26.04 du 07/12 n'a plus de liste
+  de paquets ; `apt-get install` sans `apt-get update` ne trouve rien.
+- Correctif : `sudo apt-get update -qq` avant l'installation de wixl et
+  msitools (~10 s de plus par release).
+- Le tag v0.7.6 et l'image Docker 0.7.6 (non signée) restent, sans
+  binaires ni release GitHub : ne pas les utiliser. Les tags ne peuvent
+  pas être déplacés (règle du dépôt) : la version suivante est la 0.7.7.
+- Modèle de menaces : inchangé (paquets du dépôt Ubuntu, signés par apt).
