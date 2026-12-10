@@ -710,5 +710,10 @@
   "groups": "groups",
   "https://idp.exemple.fr/realms/maison": "https://idp.example.com/realms/home",
   "https://mirador.exemple.fr": "https://mirador.example.com",
-  "preferred_username": "preferred_username"
+  "preferred_username": "preferred_username",
+  "secret « *** » sans valeur actuelle à garder : le saisir dans l'interface": "secret \"***\" with no current value to keep: enter it in the interface",
+  "secret chiffré importé différent du secret actuel (ou sans secret actuel) : le saisir dans l'interface": "imported encrypted secret differs from the current secret (or there is no current secret): enter it in the interface",
+  "secret gardé alors que « %s » change : saisir le secret dans l'interface": "secret kept while \"%s\" changes: enter the secret in the interface",
+  "journal d'audit indisponible : export refusé": "audit log unavailable: export refused",
+  "journal d'audit indisponible : téléchargement refusé": "audit log unavailable: download refused"
 }

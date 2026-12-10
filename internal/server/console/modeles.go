@@ -186,12 +186,8 @@ func (c *Console) etatModeles(ctx context.Context, m flotte.InfoMachine, det map
 	return actifs, ign, proposes, nil
 }
 
-// vueModelesMachine : le bloc « Modèles » d'une machine.
-func (c *Console) vueModelesMachine(ctx context.Context, m flotte.InfoMachine, t time.Time) vueModeles {
-	return c.vueModelesMachineL(ctx, i18n.FR, m, t)
-}
-
-// vueModelesMachineL : le même, textes des modèles livrés dans la langue l.
+// vueModelesMachineL : le bloc « Modèles » d'une machine, textes des
+// modèles livrés dans la langue l.
 func (c *Console) vueModelesMachineL(ctx context.Context, l i18n.Langue, m flotte.InfoMachine, t time.Time) vueModeles {
 	v := vueModeles{Groupe: m.Groupe}
 	actifs, ign, proposes, err := c.etatModeles(ctx, m, c.detectes(ctx, t))

@@ -66,10 +66,6 @@ type vueServices struct {
 	Resultat *resultatVerification
 }
 
-func (c *Console) servicesMachine(ctx context.Context, m flotte.InfoMachine, surv vueSurveillance, t time.Time) *vueServices {
-	return c.servicesMachineL(ctx, m, surv, t, i18n.FR)
-}
-
 // servicesMachineL : le bloc, états et résultat dans la langue lg (SPEC
 // § 159). Classe et Groupes restent des codes (couleurs, filtres).
 func (c *Console) servicesMachineL(ctx context.Context, m flotte.InfoMachine, surv vueSurveillance, t time.Time, lg i18n.Langue) *vueServices {

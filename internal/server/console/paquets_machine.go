@@ -47,10 +47,6 @@ type vuePaquets struct {
 // maxPaquetsAgent : plafond de l'agent (internal/agent/collect).
 const maxPaquetsAgent = 200
 
-func (c *Console) paquetsMachine(ctx context.Context, m flotte.InfoMachine, t time.Time) *vuePaquets {
-	return c.paquetsMachineL(ctx, m, t, i18n.FR)
-}
-
 // paquetsMachineL : le bloc, durée « Calcule » écrite dans la langue l
 // (SPEC § 159 ; les phrases sont dans le gabarit).
 func (c *Console) paquetsMachineL(ctx context.Context, m flotte.InfoMachine, t time.Time, l i18n.Langue) *vuePaquets {

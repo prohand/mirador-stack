@@ -16,6 +16,7 @@ import (
 
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/ingestion"
+	"mirador-stack/internal/server/modeles"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -318,7 +319,7 @@ func TokenManuel(ctx context.Context, db *sql.DB, nom, qui string, maintenant ti
 		if NomReserve(nom) {
 			return "", errors.New("ce nom est réservé par l'interface : en choisir un autre")
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO machines(nom, statut, cree_le) VALUES (?, 'approuvee', ?)`, nom, maintenant.Unix())
+		res, err := tx.ExecContext(ctx, `INSERT INTO machines(id, nom, statut, cree_le) VALUES (`+idNeuf+`, ?, 'approuvee', ?)`, nom, maintenant.Unix())
 		if err != nil {
 			return "", err
 		}
@@ -579,7 +580,36 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 				}
 			}
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM machines WHERE id = ?`, id)
-		return err
+		if _, err := tx.ExecContext(ctx, `DELETE FROM machines WHERE id = ?`, id); err != nil {
+			return err
+		}
+		return oublierRestes(ctx, tx, id)
 	})
+}
+
+// idNeuf : numéro d'une nouvelle machine, jamais déjà donné (migration
+// 0054 ; SPEC § 181, revue du 10/12). Un déclencheur refuse en base toute
+// création qui reprendrait un numéro.
+const idNeuf = `(SELECT dernier + 1 FROM machines_ids)`
+
+// oublierRestes : ce qui est rangé sous le numéro d'une machine supprimée
+// sans clé étrangère « ON DELETE CASCADE » : sa configuration d'agent (avec
+// les secrets chiffrés d'un collecteur), ses modèles et seuils, ses pannes.
+// Même transaction que la suppression (SPEC § 181, revue du 10/12 : une
+// nouvelle machine qui reprenait le numéro en héritait).
+func oublierRestes(ctx context.Context, tx *sql.Tx, id int64) error {
+	portee := modeles.PorteeMachine(id) // « machine:<id> »
+	for _, r := range []struct {
+		sql string
+		arg any
+	}{
+		{`DELETE FROM reglages WHERE cle = ?`, prefixeConfig + portee},
+		{`DELETE FROM modeles_attribues WHERE portee = ?`, portee},
+		{`DELETE FROM pannes WHERE machine_id = ?`, id},
+	} {
+		if _, err := tx.ExecContext(ctx, r.sql, r.arg); err != nil {
+			return err
+		}
+	}
+	return nil
 }

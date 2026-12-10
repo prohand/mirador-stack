@@ -379,7 +379,7 @@ func (c *Console) ligneResumeMisesAJour(ctx context.Context, t time.Time, l i18n
 	if len(parts) == 0 {
 		return ""
 	}
-	return "🔒 " + strings.ToUpper(parts[0][:1]) + parts[0][1:] + strings.Join(append([]string{""}, parts[1:]...), " · ")
+	return "🔒 " + majusculeDebut(parts[0]) + strings.Join(append([]string{""}, parts[1:]...), " · ")
 }
 
 func (c *Console) ligneResumeFlux(ctx context.Context, debut, fin time.Time, l i18n.Langue) string {

@@ -79,10 +79,6 @@ func classeChangement(typ string) string {
 	return ""
 }
 
-func (c *Console) changementsMachine(ctx context.Context, instance string, t time.Time) *vueChangements {
-	return c.changementsMachineL(ctx, instance, t, i18n.FR)
-}
-
 // changementsMachineL : le bloc dans la langue l (SPEC § 159). Le détail
 // enregistré en base est en français (« Machine redémarrée ») : traduit à
 // l'affichage par les modèles du catalogue (« Port ouvert : tcp/%s »…).
