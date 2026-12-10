@@ -3118,3 +3118,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   main a { color: #000000; text-decoration: underline; }
   main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; word-break: break-all; }
 }
+
+/* « Vérifier maintenant » et prochain contrôle sur la page Alertes (SPEC § 184). */
+.message.attention { border-color: var(--attention-trait); color: var(--attention); background: var(--attention-fond); }
+.table-alertes .prochain-controle { display: block; font-size: 11px; color: var(--doux); white-space: nowrap; margin-top: 2px; }

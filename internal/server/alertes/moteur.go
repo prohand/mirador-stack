@@ -167,6 +167,13 @@ type Moteur struct {
 	// évaluées tout de suite (au plus une fois toutes les 5 s).
 	reveil     chan struct{}
 	reveilleLe time.Time
+	// reveilDiffere : un réveil arrivé moins de 5 s après le précédent est
+	// repoussé (et non plus perdu) : « Vérifier maintenant » depuis la page
+	// Alertes (SPEC § 184) ne doit pas attendre le rythme de la règle.
+	reveilDiffere bool
+	// evalueLe : fin de la dernière évaluation de toutes les règles
+	// (nanosecondes), lue sans verrou par l'interface (SPEC § 184).
+	evalueLe atomic.Int64
 	// sondes : sondes qui existent, relues toutes les 10 s et à chaque
 	// changement (SondesChangees). nil : inconnues, rien n'est trié.
 	sondes map[string]bool
@@ -423,13 +430,47 @@ func (m *Moteur) Reveiller() {
 // les 5 s : une rafale de pannes ne fait pas tourner le moteur en boucle).
 func (m *Moteur) evaluerAuReveil(ctx context.Context, t time.Time) {
 	m.mu.Lock()
-	if t.Sub(m.reveilleLe) < 5*time.Second {
+	if ecart := t.Sub(m.reveilleLe); ecart < 5*time.Second {
+		// Trop tôt : évaluation repoussée à la fin des 5 s (une seule en
+		// attente), pour ne pas perdre un relevé arrivé entre-temps.
+		if !m.reveilDiffere {
+			m.reveilDiffere = true
+			time.AfterFunc(5*time.Second-ecart, func() {
+				m.mu.Lock()
+				m.reveilDiffere = false
+				m.mu.Unlock()
+				m.Reveiller()
+			})
+		}
 		m.mu.Unlock()
 		return
 	}
 	m.reveilleLe = t
 	m.mu.Unlock()
 	m.EvaluerTout(ctx, t)
+}
+
+// EvalueLe : fin de la dernière évaluation de toutes les règles (réveil),
+// zéro si aucune depuis le démarrage. Sert à « Vérifier maintenant » : le
+// résultat n'est montré qu'une fois les règles évaluées sur le relevé reçu.
+func (m *Moteur) EvalueLe() time.Time {
+	if n := m.evalueLe.Load(); n > 0 {
+		return time.Unix(0, n)
+	}
+	return time.Time{}
+}
+
+// ProchainControle : heure de la prochaine évaluation de la règle à son
+// rythme (zéro si la règle n'est pas chargée). Affiché sur la page
+// Alertes (« prochain contrôle dans 42 s », SPEC § 184).
+// L'intervalle permet à la page de continuer le compte à rebours seule.
+func (m *Moteur) ProchainControle(regle string) (time.Time, time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r, ok := m.regles[regle]; ok {
+		return r.prochain, time.Duration(r.def.Intervalle)
+	}
+	return time.Time{}, 0
 }
 
 func (m *Moteur) prochaineEcheance() time.Time {
@@ -507,6 +548,7 @@ func (m *Moteur) EvaluerTout(ctx context.Context, t time.Time) []Evenement {
 	}
 	m.ecrire(ctx)
 	m.envoyer(evs)
+	m.evalueLe.Store(m.opt.Maintenant().UnixNano())
 	return evs
 }
 

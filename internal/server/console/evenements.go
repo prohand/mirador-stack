@@ -515,6 +515,17 @@ func textePanneEv(p flotte.Panne) texteEv {
 		return nouveauTexteEv("Processus tué faute de mémoire : %s", donnee(p.Texte))
 	case protocole.EvenementSSH:
 		return nouveauTexteEv("Connexion SSH depuis une adresse nouvelle : %s (%s)", donnee(p.Objet), donnee(p.Texte))
+	case protocole.EvenementDocker: // SPEC § 185
+		switch {
+		case p.Texte == protocole.TexteDockerOOM:
+			return nouveauTexteEv("Conteneur %s tué faute de mémoire (vu par l'agent en direct)", donnee(p.Objet))
+		case p.Texte == protocole.TexteDockerMalade:
+			return nouveauTexteEv("Conteneur %s : test de santé en échec (vu par l'agent en direct)", donnee(p.Objet))
+		case strings.HasPrefix(p.Texte, protocole.PrefixeDockerCode):
+			return nouveauTexteEv("Conteneur %s arrêté, code de sortie %s (vu par l'agent en direct)", donnee(p.Objet),
+				donnee(strings.TrimPrefix(p.Texte, protocole.PrefixeDockerCode)))
+		}
+		return nouveauTexteEv("Conteneur %s : %s (vu par l'agent en direct)", donnee(p.Objet), donnee(p.Texte))
 	}
 	return nouveauTexteEv("%s %s", donnee(p.Type), donnee(p.Objet))
 }

@@ -100,20 +100,43 @@ func actualisationDe(machine int64) int64 {
 	return actualisations.m[machine]
 }
 
-// verifications : machine → numéro (horodatage en nanosecondes) de la
-// dernière demande « Vérifier maintenant » (SPEC § 127). En mémoire, comme
-// les actualisations.
+// verifications : machine → dernière demande « Vérifier maintenant »
+// (SPEC § 127). En mémoire, comme les actualisations. Depuis le § 184 :
+// accusé de l'agent (il a pris la demande) et réception du relevé qui suit,
+// pour réévaluer les alertes dès son arrivée (et non plus 6 s après).
+type verification struct {
+	demande int64 // horodatage en nanosecondes : numéro de la demande
+	accuse  bool  // l'agent a renvoyé ce numéro (EnteteVerifie)
+	recu    int64 // réception du relevé qui suit l'accusé (ns), 0 sinon
+}
+
 var verifications = struct {
 	mu sync.Mutex
-	m  map[int64]int64
-}{m: map[int64]int64{}}
+	m  map[int64]verification
+	// attendus : machine → heure (ns) d'un événement Docker reçu (SPEC
+	// § 185) ; le lot de métriques suivant fait réévaluer les alertes.
+	attendus map[int64]int64
+}{m: map[int64]verification{}, attendus: map[int64]int64{}}
+
+// AttendreReleve : un conteneur vient de changer (événement de l'agent) ;
+// l'agent envoie un relevé Docker tout de suite et les alertes seront
+// réévaluées dès son arrivée. Mémoire bornée : 10 000 machines au plus
+// (au-delà, la table est vidée : on retombe sur le rythme des règles).
+func AttendreReleve(machine int64, t time.Time) {
+	verifications.mu.Lock()
+	defer verifications.mu.Unlock()
+	if len(verifications.attendus) >= 10_000 {
+		clear(verifications.attendus)
+	}
+	verifications.attendus[machine] = t.UnixNano()
+}
 
 // DemanderVerification : bouton « Vérifier maintenant ». L'agent (s'il sait
 // le faire, CapaciteVerifier) fait un relevé complet et relance l'assistant
 // root, dans la seconde s'il est en attente. Rien n'est lancé sur la machine.
 func DemanderVerification(machine int64, maintenant time.Time) {
 	verifications.mu.Lock()
-	verifications.m[machine] = maintenant.UnixNano()
+	verifications.m[machine] = verification{demande: maintenant.UnixNano()}
 	verifications.mu.Unlock()
 	SignalerMachine(machine)
 }
@@ -127,10 +150,65 @@ func VerificationDe(machine int64) time.Time {
 	return time.Time{}
 }
 
+// ReleveVerifDe : réception du relevé fait pour la dernière demande (zéro
+// tant qu'il n'est pas arrivé).
+func ReleveVerifDe(machine int64) time.Time {
+	verifications.mu.Lock()
+	defer verifications.mu.Unlock()
+	if n := verifications.m[machine].recu; n > 0 {
+		return time.Unix(0, n)
+	}
+	return time.Time{}
+}
+
+// OublierVerification : efface la demande d'une machine (tests : la table
+// est commune à tout le paquet).
+func OublierVerification(machine int64) {
+	verifications.mu.Lock()
+	delete(verifications.m, machine)
+	delete(verifications.attendus, machine)
+	verifications.mu.Unlock()
+}
+
 func verificationDe(machine int64) int64 {
 	verifications.mu.Lock()
 	defer verifications.mu.Unlock()
-	return verifications.m[machine]
+	return verifications.m[machine].demande
+}
+
+// noterAccuse : l'agent a renvoyé le numéro de la demande (il a lancé son
+// relevé complet). Les métriques reçues AVANT ne comptent pas : c'était un
+// envoi déjà en route.
+func noterAccuse(machine, vu int64) {
+	verifications.mu.Lock()
+	defer verifications.mu.Unlock()
+	if v, ok := verifications.m[machine]; ok && vu >= v.demande && v.demande > 0 && !v.accuse {
+		v.accuse = true
+		verifications.m[machine] = v
+	}
+}
+
+// MetriquesRecues : appelée par l'ingestion à chaque lot de métriques
+// rangé. Vrai pour le premier lot qui suit l'accusé d'une demande récente
+// (moins d'une minute) : l'appelant réévalue alors les alertes tout de
+// suite. Coût : une table en mémoire lue sous verrou, rien d'écrit.
+func MetriquesRecues(machine int64, t time.Time) bool {
+	verifications.mu.Lock()
+	defer verifications.mu.Unlock()
+	// Conteneur vu en direct (SPEC § 185) : relevé attendu depuis moins
+	// d'une minute.
+	attendu := false
+	if a, ok := verifications.attendus[machine]; ok {
+		delete(verifications.attendus, machine)
+		attendu = t.UnixNano()-a <= int64(time.Minute)
+	}
+	v, ok := verifications.m[machine]
+	if !ok || !v.accuse || v.recu > 0 || t.UnixNano()-v.demande > int64(time.Minute) {
+		return attendu
+	}
+	v.recu = t.UnixNano()
+	verifications.m[machine] = v
+	return true
 }
 
 // lireAttente : durée demandée par l'agent (0 = réponse immédiate).

@@ -302,6 +302,9 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 	verif := verificationDe(m.ID)
 	vuVerif, _ := strconv.ParseInt(r.Header.Get(protocole.EnteteVerifie), 10, 64)
 	verifEnAttente := avecVerif && verif > vuVerif
+	if avecVerif && vuVerif > 0 { // accusé : le relevé complet est lancé (SPEC § 184)
+		noterAccuse(m.ID, vuVerif)
+	}
 	// Essais de sondes demandés (SPEC § 108) : seulement pour un collecteur
 	// qui envoie EnteteSonde (il sait les faire).
 	_, avecSonde := r.Header[http.CanonicalHeaderKey(protocole.EnteteSonde)]

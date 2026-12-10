@@ -2845,6 +2845,51 @@ après installation** (CPU du serveur sur le VPS).
   reprise, puis courbes en 6 min au plus sans recharger (quelques secondes
   avec un agent à jour).
 
+### Page Alertes : « Vérifier » sur chaque ligne, prochain contrôle (SPEC § 184) **[Fait, à valider]**
+
+- Bouton « ↻ Vérifier » sur chaque alerte d'une machine à agent (page
+  Alertes, vues par machine, règle et site), sans recharger la page.
+- Résultat **instantané** : alertes réévaluées dès l'arrivée du relevé
+  demandé (accusé de l'agent puis premier lot reçu), et non plus 6 s
+  après ; message au-dessus de la liste. Rien à changer sur les agents.
+- « prochain contrôle dans 42 s » sous chaque alerte (compte à rebours).
+- Moteur : un réveil trop rapproché est repoussé au lieu d'être perdu.
+- Contrôles : `make verif` OK, `go test -race ./internal/server/...` OK,
+  nouveaux tests (moteur, flotte, console), essai du script dans
+  Chromium (bouton, suivi, message, compte à rebours).
+- Mesures : +24 ns par lot de métriques reçu (0 allocation), +30 ns par
+  ligne de la page Alertes ; par clic, 35 lectures d'état au plus
+  (0,45 ms chacune). Objectifs inchangés, tenus.
+- **À essayer chez l'utilisateur après la prochaine version (serveur
+  seulement)** : arrêter un conteneur de test sur une machine, attendre
+  l'alerte, le relancer, cliquer « ↻ Vérifier » sur la page Alertes : la
+  ligne doit disparaître en quelques secondes avec « … vérifiée : plus
+  aucune alerte en cours ».
+
+### Conteneurs Docker vus en direct par l'agent (SPEC § 185) **[Fait, à valider]**
+
+- L'agent suit `GET /events` de Docker (par le relais en lecture seule) :
+  conteneur arrêté, démarré, tué faute de mémoire, malade → relevé tout
+  de suite (Docker compris) et serveur prévenu ; alertes réévaluées dès
+  ce relevé. Avant : jusqu'à 2 min ; maintenant : quelques secondes.
+- Pannes notées (code non nul sans arrêt demandé, OOM, santé) ; arrêts
+  demandés (`docker stop`, `rm -f`, compose), démarrages et conteneurs
+  ponctuels : non notés. Relevés urgents possibles toutes les 5 s (au
+  lieu d'un par 30 s).
+- Relais du script d'installation : `/events` ajouté à la liste blanche.
+- Contrôles : `make verif`, `go test -race` (agent, serveur, script) OK ;
+  essai **réel** avec Docker 29 et le relais HAProxy du script : plantage
+  → panne « code 3 », stop/relance/rm -f → changements, événements vus en
+  moins de 50 ms.
+- Mesures : agent ≈ 70 Kio au repos (flux ouvert), 0 CPU ; 2,1 µs et 2
+  allocations par événement. Objectifs tenus.
+- **À faire chez l'utilisateur après la prochaine version** : mettre à
+  jour le serveur **puis** les agents ; sur chaque machine Docker,
+  **relancer le script d'installation de l'agent** (relais recréé avec
+  `/events`). Vérifier : `journalctl -u mirador-agent | grep -i "événements Docker"`
+  ne doit rien montrer ; arrêter puis relancer un conteneur de test :
+  l'alerte s'ouvre puis se ferme en quelques secondes.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

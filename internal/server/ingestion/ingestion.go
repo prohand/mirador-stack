@@ -69,6 +69,12 @@ type Options struct {
 	// nil : rien. Appelé dans la requête : doit rester rapide.
 	ApresLignes func([]stockage.Ligne)
 
+	// ApresMetriques : un lot de métriques d'une machine vient d'être rangé
+	// (« Vérifier maintenant » : alertes réévaluées dès l'arrivée du
+	// relevé, SPEC § 184) ; nil : rien. Appelé dans la requête : doit
+	// rester rapide.
+	ApresMetriques func(machine int64, t time.Time)
+
 	// Flux : flux bloqués (SPEC § 135) lus dans les lignes reçues, avant
 	// écriture ; renvoie les lignes à ranger (les comptages du collecteur
 	// ne sont pas rangés). nil : rien.
@@ -833,6 +839,9 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 			g.recuesNom[eq] = maintenant.Unix()
 		}
 		g.mu.Unlock()
+		if g.opt.ApresMetriques != nil {
+			g.opt.ApresMetriques(m.ID, maintenant)
+		}
 	}
 	g.Compteurs.Series.Add(uint64(len(series)))
 	g.Compteurs.Points.Add(uint64(points)) // #nosec G115 -- compteur ≥ 0

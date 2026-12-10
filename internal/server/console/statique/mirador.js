@@ -175,6 +175,112 @@ document.addEventListener("click", function (e) {
     if (document.hidden) { return; }
     zones.forEach(function (z) { if (Date.now() - z.dernier >= z.s * 1000) { recharger(z); } });
   });
+  // « mirador:rafraichir » : zones rechargées tout de suite (résultat de
+  // « Vérifier maintenant » sur la page Alertes, SPEC § 184).
+  document.addEventListener("mirador:rafraichir", function () {
+    zones.forEach(function (z) { recharger(z); });
+  });
+})();
+
+// « Vérifier maintenant » sur une ligne de la page Alertes (SPEC § 184) :
+// la demande part sans recharger la page ; l'état est lu chaque seconde
+// (petit JSON, 30 s au plus), puis la liste est rechargée une fois et le
+// résultat écrit au-dessus. Sans script : formulaire classique.
+(function () {
+  var csrf = document.body.getAttribute("data-csrf") || "";
+  var zoneMessage = document.querySelector("[data-verif-message]");
+  function message(texte, classe) {
+    if (!zoneMessage || !texte) { return; }
+    zoneMessage.textContent = texte;
+    zoneMessage.className = "message " + (classe === "ok" ? "ok" : classe === "attention" ? "attention" : "");
+    zoneMessage.hidden = false;
+  }
+  var suivies = {};
+  function suivre(machine) {
+    if (suivies[machine]) { return; }
+    var fin = Date.now() + 35000;
+    suivies[machine] = true;
+    function tour() {
+      if (Date.now() > fin) { delete suivies[machine]; document.dispatchEvent(new Event("mirador:rafraichir")); return; }
+      fetch("/machines/" + encodeURIComponent(machine) + "/verify", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) {
+          if (r && r.etat && r.etat !== "attente") {
+            delete suivies[machine];
+            message(r.message, r.classe);
+            document.dispatchEvent(new Event("mirador:rafraichir"));
+            return;
+          }
+          setTimeout(tour, 1000);
+        })
+        .catch(function () { setTimeout(tour, 2000); });
+    }
+    setTimeout(tour, 800);
+  }
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f.matches || !f.matches("form[data-verifier-vite]") || !window.fetch) { return; }
+    e.preventDefault();
+    var machine = f.getAttribute("data-verifier-vite");
+    var b = f.querySelector("button");
+    if (b) { b.disabled = true; b.textContent = "↻ " + T("Vérification…"); }
+    fetch(f.action, { method: "POST", body: new URLSearchParams(new FormData(f)), credentials: "same-origin",
+      headers: { "X-CSRF": csrf, "X-Requested-With": "mirador" } })
+      .then(function (r) {
+        if (r.status === 401) { window.location = "/login"; return null; }
+        return r.json();
+      })
+      .then(function (r) {
+        if (!r) { return; }
+        if (!r.ok) {
+          message(r.message, "attention");
+          if (b) { b.disabled = false; b.textContent = "↻ " + T("Vérifier"); }
+          return;
+        }
+        message(r.message, "");
+        suivre(machine);
+      })
+      .catch(function () {
+        message(T("Vérification impossible (connexion ?)"), "attention");
+        if (b) { b.disabled = false; b.textContent = "↻ " + T("Vérifier"); }
+      });
+  });
+  // Liste rechargée (toutes les 30 s ou autre onglet) avec une vérification
+  // encore en attente : elle est suivie aussi.
+  function reprendre() {
+    document.querySelectorAll("[data-verif-attente]").forEach(function (el) { suivre(el.getAttribute("data-verif-attente")); });
+  }
+  document.addEventListener("mirador:fragment", reprendre);
+  reprendre();
+})();
+
+// Compte à rebours « prochain contrôle dans 42 s » (page Alertes, SPEC
+// § 184) : secondes restantes données par le serveur à l'affichage (pas
+// d'écart d'horloge avec le navigateur), puis l'intervalle de la règle à
+// chaque échéance. Aucune requête.
+(function () {
+  function texte(s) {
+    if (s < 60) { return s + " s"; }
+    if (s < 3600) { return Math.floor(s / 60) + " min " + ("0" + (s % 60)).slice(-2) + " s"; }
+    return Math.floor(s / 3600) + " h " + ("0" + Math.floor((s % 3600) / 60)).slice(-2);
+  }
+  var gabarit = T("prochain contrôle dans %s");
+  function tic() {
+    if (document.hidden) { return; }
+    var maintenant = Date.now();
+    document.querySelectorAll("[data-prochain]").forEach(function (el) {
+      if (!el.miradorEcheance) { el.miradorEcheance = maintenant + parseInt(el.getAttribute("data-prochain"), 10) * 1000; }
+      var tous = parseInt(el.getAttribute("data-tous"), 10) * 1000;
+      var reste = el.miradorEcheance - maintenant;
+      if (reste < -2000 && tous > 0) { // échéance passée (contrôle fait) : la suivante
+        while (reste < 0) { el.miradorEcheance += tous; reste += tous; }
+      }
+      el.textContent = reste <= 0 ? T("contrôle en cours…") : gabarit.replace("%s", texte(Math.ceil(reste / 1000)));
+    });
+  }
+  tic(); // dès l'affichage, puis chaque seconde et à chaque liste rechargée
+  setInterval(tic, 1000);
+  document.addEventListener("mirador:fragment", tic);
 })();
 
 // Liste qui s'envoie seule quand on la change (data-envoyer) : largeur d'un

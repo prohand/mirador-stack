@@ -96,6 +96,9 @@ type Lien struct {
 	// debitEvenements : pannes et connexions envoyées au serveur, débit
 	// borné (SPEC § 181 (revue du 10/12), lien_direct.go).
 	debitEvenements seauEvenements
+	// debitEtats : simples changements des conteneurs (SPEC § 185), à part :
+	// un « docker compose up » ne prive pas les vraies pannes de leur débit.
+	debitEtats seauEvenements
 	// releveDirect : relevé en direct (remplacé dans les tests ; nil = /proc).
 	releveDirect func(time.Time) protocole.Direct
 	// releveReseau : relevé « réseau seulement » (remplacé dans les tests ;

@@ -12036,3 +12036,212 @@ noyait ce qui demande d'agir. « Il faudrait mettre que les maj de sécu ».
   case mène directement au filtre `paquets`.
 - Coût : un entier de plus par machine dans la liste (déjà lu avec le
   nombre de paquets). Modèle de menaces : inchangé (lecture seule).
+
+## 184. Page Alertes : « Vérifier » sur chaque ligne, résultat instantané, prochain contrôle (10/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demandes du 10/12 : « Vérifier maintenant directement sur la page
+Alertes, et le rendre instantané si possible » ; « afficher également le
+prochain check, quand il aura lieu ».
+
+### 184.1 Bouton « ↻ Vérifier » sur chaque ligne
+
+- Vues Par machine, Par règle et Par site : bouton à côté de « Graphique »
+  pour toute alerte d'une machine à agent qui sait le faire (capacité
+  `verifier`, agent 0.6.19 ou plus). Agent trop ancien, équipement,
+  sonde, collecteur : pas de bouton (la raison reste sur la page de
+  l'alerte ; un bouton grisé n'expliquait rien sur téléphone, retour du
+  21/11). Admin seulement, sans code 2FA, une demande par minute et par
+  machine : mêmes règles que le § 127, même action `verifier`.
+- **Sans recharger la page** : le script envoie la demande (réponse JSON
+  quand l'en-tête `X-Requested-With: mirador` est présent), le bouton
+  devient « ↻ Vérification… », puis il lit l'état chaque seconde sur
+  `GET /machines/{nom}/verify` (petit JSON : `attente`, `fait`,
+  `sans-reponse`, 35 s au plus). Dès le résultat : la liste est rechargée
+  une fois et un message s'affiche au-dessus (« gladys vérifiée (relevé
+  reçu à 10:42:07) : plus aucune alerte en cours », ou « 1 alerte
+  toujours en cours », ou « pas de réponse de l'agent »).
+- Lire un petit JSON chaque seconde plutôt que la liste : la liste calcule
+  jusqu'à 30 mini-courbes (requêtes de métriques) ; l'état ne lit que la
+  mémoire.
+- Sans script : formulaire classique, retour sur la page Alertes (la page
+  de retour accepte désormais `/alerts?…`, en plus de `/alerts/…` et
+  `/machines/…`).
+- Liste rechargée pendant l'attente (30 s, autre onglet) : la ligne
+  affiche « ↻ Vérification… » et le script reprend le suivi.
+
+### 184.2 Résultat instantané
+
+Avant (§ 127) : alertes réévaluées 6 s puis 25 s après le clic, résultat
+montré au plus tôt 8 s après.
+
+Maintenant :
+- L'agent renvoie le numéro de la demande sur sa demande de configuration
+  suivante (en-tête `X-Mirador-Verifie`, déjà envoyé) : c'est l'**accusé**,
+  il a lancé son relevé complet. Le premier lot de métriques reçu **après**
+  l'accusé est le relevé demandé (un envoi déjà en route avant ne compte
+  pas).
+- L'ingestion appelle `ApresMetriques` après chaque lot rangé ; pour ce
+  relevé, le moteur d'alertes est réveillé **tout de suite** (évaluation
+  de toutes les règles).
+- Le résultat est montré dès que cette évaluation est finie (heure de fin
+  gardée par le moteur, `EvalueLe`) : en pratique 1 à 3 s après le clic
+  (temps du relevé complet de l'agent). Les réévaluations à 6 s et 25 s
+  restent en secours (assistant root, agent sans accusé).
+- Moteur : un réveil arrivé moins de 5 s après le précédent était
+  **perdu** ; il est désormais repoussé à la fin des 5 s (un seul en
+  attente). Toujours une évaluation complète toutes les 5 s au plus.
+- Rien ne change côté agent : fonctionne avec les agents déjà installés
+  (0.6.19 ou plus).
+
+### 184.3 Prochain contrôle
+
+- Sous « il y a 4 min » de chaque ligne : « prochain contrôle dans 42 s »,
+  prochaine évaluation de la règle par le moteur (heure exacte, tenue par
+  le moteur), décomptée chaque seconde par le script.
+- Le serveur donne les secondes restantes (pas l'heure : aucun écart
+  d'horloge avec le navigateur) et l'intervalle de la règle : à
+  l'échéance, « contrôle en cours… » 2 s, puis l'échéance suivante, sans
+  requête.
+- Limite : la règle est évaluée sur les dernières données reçues. Les
+  conteneurs Docker sont relevés par l'agent toutes les 60 s (collecteurs
+  lents) : une réparation peut donc attendre ce relevé, d'où le bouton.
+
+### Coût
+
+- Par lot de métriques reçu : une lecture d'une table en mémoire sous
+  verrou, **24 ns, 0 allocation** (`BenchmarkMetriquesRecues`).
+- Par ligne de la page Alertes : prochain contrôle **30 ns, 0 allocation**
+  (`BenchmarkProchainControle`) et état de la vérification (lectures en
+  mémoire) ; la liste des machines est déjà lue par la page.
+- Par clic : 35 lectures d'état au plus (0,45 ms chacune mesurée en test),
+  une évaluation complète des règles de plus, une liste rechargée.
+- Navigateur : un minuteur d'une seconde, aucune requête pour le compte à
+  rebours. Agent : rien de plus qu'au § 127.
+
+### Modèle de menaces
+
+- Rien de nouveau envoyé à l'agent : le bouton ne fait toujours que le
+  réveiller, sans paramètre (jamais d'exécution à distance).
+- `GET /machines/{nom}/verify` : admin seulement (comme le bouton), ne
+  renvoie que l'état et un message fixe (nom de la machine, heure) ;
+  machine inconnue : 404. La réponse JSON du POST garde le contrôle CSRF
+  (en-tête `X-CSRF`) et la limite d'une demande par minute.
+- Un lot de métriques ne peut que déclencher une évaluation de plus, une
+  fois par demande d'un admin et dans la minute qui suit ; le moteur reste
+  limité à une évaluation complète toutes les 5 s.
+- Page de retour : chemins du même site seulement (`/alerts?`, `/alerts/`,
+  `/machines/`), sans `//`, `\`, retour à la ligne, 300 caractères au plus.
+
+## 185. Conteneurs Docker vus en direct par l'agent (10/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demande du 10/12 : « rendre les choses plus instantanées » ; proposition
+validée : l'agent écoute les événements Docker, comme il écoute systemd
+(§ 98). Avant : un conteneur arrêté (ou relancé) n'était vu qu'au relevé
+Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
+(jusqu'à 1 min) : jusqu'à 2 min.
+
+### 185.1 Agent : flux des événements
+
+- `GET /events` par le proxy Docker en lecture seule (même adresse que les
+  métriques et les logs), filtré par Docker lui-même :
+  `type=container`, actions `start`, `die`, `kill`, `oom`, `health_status`.
+  Connexion gardée ouverte, une goroutine ; coupée (relais redémarré,
+  10 min sans événement : `timeout server` du relais), elle est rouverte
+  avec `since` = heure de la coupure : rien de perdu entre-temps. Erreur :
+  nouvel essai à 5 s, doublé jusqu'à 5 min.
+- Seulement si Docker est configuré et ses métriques relevées.
+- Lecture **ligne par ligne, tampon borné à 64 Kio** (format du flux
+  Docker : une ligne JSON par événement) ; une ligne plus longue est
+  sautée. Seuls le nom du conteneur et le code de sortie sont lus ; nom
+  vérifié (`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`).
+- Classement :
+  - **panne** (`docker`, notée côté serveur) : arrêt avec un code non nul
+    sans arrêt demandé juste avant, tué faute de mémoire, test de santé
+    en échec ;
+  - **simple changement** (`docker-etat`, non noté) : démarrage, arrêt avec
+    le code 0, arrêt **demandé** (`docker stop`, `docker rm -f`,
+    `compose down` ou recréation : un événement `kill` dans les 30 s
+    avant), de nouveau sain.
+  Ainsi les conteneurs ponctuels (sauvegardes, tâches) et les mises à jour
+  ne remplissent pas le journal des événements.
+- Seulement les **changements** (pas deux fois la même action d'affilée),
+  6 par minute et par conteneur au plus (conteneur qui redémarre en
+  boucle) ; état gardé pour 1 000 conteneurs au plus.
+- Chaque changement : relevé urgent **avec Docker** (`ReveillerDocker`,
+  d'habitude Docker est un collecteur lent) et événement envoyé au
+  serveur. L'envoi part avant le relevé.
+- Relevés urgents : un toutes les **5 s** au plus (avant : un par
+  intervalle, 30 s). Un conteneur arrêté puis relancé 5 s plus tard est vu
+  les deux fois. Une rafale reste bornée (5 s, et la limite par objet).
+- Débit vers le serveur : les simples changements ont leur propre seau
+  (20 d'un coup, puis un toutes les 3 s) : un `docker compose up` ne prive
+  pas les vraies pannes de leur débit, et leur perte n'est pas signalée
+  (le relevé suit). Serveur trop ancien (400) : message de débogage seulement.
+
+### 185.2 Serveur
+
+- Types `docker` et `docker-etat` acceptés (nom vérifié comme une unité
+  systemd, texte borné). `docker` est noté comme une panne (journal des
+  événements, « Vu tout de suite » sur la page de l'alerte : « Conteneur
+  postgres arrêté, code de sortie 137 (vu par l'agent en direct) »,
+  « … tué faute de mémoire », « … test de santé en échec »).
+  `docker-etat` n'est pas noté.
+- Dans les deux cas, les alertes sont réévaluées **dès le lot de métriques
+  qui suit** (même mécanisme que « Vérifier maintenant », § 184), sans la
+  limite d'un réveil par minute et par machine des pannes systemd. Si le
+  relevé est arrivé avant l'événement, réévaluation tout de suite aussi.
+  Le moteur reste limité à une évaluation complète toutes les 5 s.
+- Résultat : alerte « conteneur arrêté » ouverte (après sa durée « pour »)
+  ou fermée **en quelques secondes**.
+
+### 185.3 Relais Docker (script d'installation)
+
+- La liste blanche du relais HAProxy (§ 126, revue du 28/11) ajoute
+  `/events` (GET seulement, avec ou sans préfixe de version). Test :
+  `TestListeBlancheRelais` (chemins permis et refusés).
+- **Machines déjà installées** : relancer le script d'installation de
+  l'agent (il réécrit la configuration du relais ; l'empreinte change, le
+  conteneur `mirador-docker-proxy` est recréé). Sans cela, l'agent reçoit
+  403, l'écrit une fois au journal (« événements Docker refusés par le
+  relais : relancer le script d'installation… ») et réessaie toutes les
+  30 min ; tout le reste marche comme avant.
+- Proxy tecnativa réglé par variables : `EVENTS=1` (valeur par défaut de
+  l'image).
+
+### Essais
+
+- Unitaires : classement, limite par conteneur, ligne trop longue, reprise
+  `since`, 403, relevé urgent avec Docker, événements côté serveur, textes.
+- **Réel** (Docker 29 dans la session, relais HAProxy lancé avec la
+  configuration exacte du script) : plantage d'un conteneur (`exit 3`) →
+  panne « code 3 » ; `docker stop` → simple changement (« code 137 ») ;
+  `docker start` juste après → vu ; `docker rm -f` → simple changement ;
+  test de santé en échec → panne. Événements reçus moins de 50 ms après
+  l'action ; `/images` refusé (403) par le relais, `/events` permis.
+- Pas d'essai de bout en bout avec le serveur (couvert par morceaux).
+
+### Coût
+
+- Agent, au repos : une connexion ouverte et une goroutine, **≈ 70 Kio**
+  (mesuré : +80 Kio avec le faux serveur de l'essai), 0 CPU.
+- Par événement : **2,1 µs, 138 octets, 2 allocations**
+  (`BenchmarkEvenementDocker`), plus un relevé urgent (collecteurs rapides
+  et Docker) au plus toutes les 5 s.
+- Serveur : rien de plus au repos ; par événement, une requête légère et
+  au plus une évaluation complète des règles (5 s au plus entre deux).
+- Relais : une connexion de plus par machine.
+
+### Modèle de menaces
+
+- L'agent n'envoie que `GET /events` (et les GET existants) ; rien n'est
+  exécuté, rien n'est reçu du serveur. Toujours aucune commande à distance.
+- `/events` montre aussi les actions sur les images, réseaux, volumes et
+  les `exec` (avec leur commande) à qui le demanderait sans filtre : le
+  relais reste réservé aux comptes root et `mirador-agent` (iptables,
+  § 126) ; l'agent ne demande que les conteneurs et ne lit que le nom et
+  le code de sortie (les étiquettes ne sont pas lues).
+- Flux anormal (relais compromis) : tampon borné, nom vérifié, 6
+  événements par minute et par conteneur, 1 000 conteneurs suivis au
+  plus, débit borné vers le serveur ; côté serveur, 30 événements par
+  minute et par machine (existant) et le moteur limité à une évaluation
+  toutes les 5 s.
