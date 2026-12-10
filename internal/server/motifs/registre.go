@@ -134,12 +134,43 @@ func (r *Registre) Ajouter(msg string, t int64) {
 		r.sales[meilleur] = true
 		return
 	}
+	for len(r.seaux[k]) >= MaxParSeau { // « for » : un seau relu en base peut dépasser
+		r.oublierDansSeau(k)
+	}
 	e := &entree{jetons: append([]string(nil), js...), premier: t, dernier: t, n: 1, vu: r.horloge}
 	r.seaux[k] = append(r.seaux[k], e)
 	r.total++
 	r.sales[e] = true
 	if r.total > MaxMotifs {
 		r.oublier()
+	}
+}
+
+// MaxParSeau : motifs au plus dans un seau (même nombre de mots, même
+// premier mot). SPEC § 181 (revue du 10/12) : chaque ligne est comparée à
+// tous les motifs de son seau, sous le verrou du registre ; des messages
+// fabriqués (même forme, mots tous différents) remplissaient un seau
+// jusqu'aux 5 000 motifs du registre : ~0,33 ms par ligne. 200 motifs de
+// même forme suffisent largement à un vrai parc (un seau en a quelques
+// dizaines au plus) : ~15 µs par ligne au pire.
+const MaxParSeau = 200
+
+// oublierDansSeau (sous verrou) : seau plein, le motif le moins récemment
+// vu de ce seau est oublié (parcours de 200 motifs au plus).
+func (r *Registre) oublierDansSeau(k seau) {
+	s := r.seaux[k]
+	i := 0
+	for j, e := range s {
+		if e.vu < s[i].vu {
+			i = j
+		}
+	}
+	e := s[i]
+	r.seaux[k] = append(s[:i], s[i+1:]...)
+	r.total--
+	delete(r.sales, e)
+	if e.id != 0 {
+		r.oublies = append(r.oublies, e.id)
 	}
 }
 
