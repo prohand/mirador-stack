@@ -62,6 +62,33 @@ func TestHub(t *testing.T) {
 	}
 }
 
+// SPEC § 183 (retour du 10/12) : l'agent ne répond pas dans les 30 s qui
+// suivent l'ouverture de la page (serveur redémarré : il redemande sa
+// configuration jusqu'à 6 min plus tard). Tant que la page regarde, la
+// demande reste posée : l'agent qui revient reçoit encore « direct », et ses
+// relevés sont acceptés. Page partie : arrêt dans les 30 s, comme avant.
+func TestHubAgentEnRetard(t *testing.T) {
+	h := Nouveau()
+	m := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	h.maintenant = func() time.Time { return m }
+	a, _, _ := h.Abonner(1)
+	m = m.Add(5 * time.Minute) // aucun relevé pendant 5 min
+	if r := h.Reste(1); r != 30 {
+		t.Fatalf("page toujours ouverte, agent en retard : %d s restantes (30 attendues)", r)
+	}
+	if r := h.Recevoir(1, protocole.Direct{CPU: 7}); r != 30 {
+		t.Fatalf("relevé de l'agent revenu : %d", r)
+	}
+	if d := <-a.C; d.CPU != 7 {
+		t.Errorf("relevé non transmis : %+v", d)
+	}
+	h.Desabonner(a)
+	m = m.Add(31 * time.Second)
+	if h.Reste(1) != 0 || h.Recevoir(1, protocole.Direct{}) != 0 {
+		t.Error("direct encore demandé 30 s après le départ de la page")
+	}
+}
+
 func TestHubMaxAbonnes(t *testing.T) {
 	h := Nouveau()
 	for i := 0; i < MaxAbonnes; i++ {
