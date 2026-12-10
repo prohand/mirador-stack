@@ -82,7 +82,7 @@ func (l *Lecteur) arguments() []string {
 	// --all : sans lui, un champ de plus de 4 Kio arrive à null (traces Java
 	// ou Python perdues, relecture du 21/11) ; la taille reste bornée ici.
 	args := []string{"--follow", "--no-pager", "--quiet", "--all", "-o", "json",
-		"--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,SYSLOG_IDENTIFIER,_TRANSPORT",
+		"--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,SYSLOG_IDENTIFIER,_TRANSPORT,_UID,_COMM",
 		"-p", "0..6"}
 	l.mu.Lock()
 	c := l.curseur
@@ -326,6 +326,8 @@ func analyser(ligne []byte, e *Entree) bool {
 		Unite     string          `json:"_SYSTEMD_UNIT"`
 		Ident     string          `json:"SYSLOG_IDENTIFIER"`
 		Transport string          `json:"_TRANSPORT"`
+		UID       string          `json:"_UID"`
+		Comm      json.RawMessage `json:"_COMM"` // tableau d'octets si le nom n'est pas en UTF-8
 	}
 	if err := json.Unmarshal(ligne, &brut); err != nil {
 		return false
@@ -342,6 +344,9 @@ func analyser(ligne []byte, e *Entree) bool {
 		Ident:     brut.Ident,
 		Transport: brut.Transport,
 		Curseur:   brut.Curseur,
+		UID:       brut.UID,
+		Comm:      message(brut.Comm),
+		Journald:  true,
 	}
 	if p, err := strconv.Atoi(brut.Priorite); err == nil && p >= 0 && p <= 7 {
 		e.Priorite = p

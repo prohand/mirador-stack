@@ -156,13 +156,13 @@ func (t *Traitement) TraiterDocker(temps time.Time, msg, conteneur, flux string)
 // calculés AVANT le filtrage : une ligne jetée pour le débit compte quand même.
 func (t *Traitement) compter(e *journal.Entree) {
 	switch {
-	case e.Ident == "sshd" || strings.HasPrefix(e.Unite, "ssh"):
+	case ligneSSH(e):
 		if reEchecSSH.MatchString(e.Message) {
 			t.echecsSSH++
 		} else if m := reConnexionSSH.FindStringSubmatch(e.Message); m != nil {
 			t.connexionSSH(m[3], m[2], m[1], e.Temps)
 		}
-	case e.Transport == "kernel" || e.Ident == "kernel":
+	case ligneNoyau(e):
 		if reErreurDisque.MatchString(e.Message) {
 			t.erreursDisque++
 		}
@@ -177,6 +177,39 @@ func (t *Traitement) compter(e *journal.Entree) {
 			t.oom[nom]++
 		}
 	}
+}
+
+// Origine des lignes comptées (SPEC § 181 (revue du 10/12)) :
+// SYSLOG_IDENTIFIER est déclaré par le programme qui écrit ; tout compte
+// local fabriquait un faux « Accepted password for root » (logger -t sshd)
+// ou gonflait les compteurs OOM et erreurs disque (logger -t kernel). Sous
+// journald, seuls les champs fixés par journald comptent :
+//   - noyau : _TRANSPORT=kernel (lignes lues dans /dev/kmsg) ;
+//   - sshd : _UID=0 (donné par le noyau : seul root peut l'avoir) ET
+//     programme sshd (_COMM) ou unité ssh* (_SYSTEMD_UNIT). _COMM seul ne
+//     suffit pas : un programme peut changer son propre nom.
+// Le compteur OOM principal reste oom_kill de /proc/vmstat (paquet veille).
+// Autres sources (fichier syslog de FreeBSD, journaux Windows) : pas de
+// champ sûr, l'identifiant déclaré reste le seul indice.
+
+// programmesSSH : noms de sshd (OpenSSH 9.8 et suivants : sshd-session,
+// sshd-auth).
+var programmesSSH = map[string]bool{"sshd": true, "sshd-session": true, "sshd-auth": true}
+
+// ligneSSH : ligne écrite par sshd.
+func ligneSSH(e *journal.Entree) bool {
+	if e.Journald {
+		return e.UID == "0" && (programmesSSH[e.Comm] || strings.HasPrefix(e.Unite, "ssh"))
+	}
+	return e.Ident == "sshd" || strings.HasPrefix(e.Unite, "ssh")
+}
+
+// ligneNoyau : ligne écrite par le noyau.
+func ligneNoyau(e *journal.Entree) bool {
+	if e.Journald {
+		return e.Transport == "kernel"
+	}
+	return e.Transport == "kernel" || e.Ident == "kernel"
 }
 
 // connexionSSH : connexion réussie signalée au serveur (demande du 27/11),
