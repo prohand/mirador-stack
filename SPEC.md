@@ -11903,7 +11903,7 @@ trouvés et des améliorations A1 à A12 acceptées. Branche
 | Script sur la page de statut publique | un seul fichier, `/status.js`, sans script en ligne ni cookie ; CSP inchangée (§ 84 mis à jour) |
 | Contenu rechargé injecté dans la page | lu par `DOMParser`, scripts en ligne toujours bloqués par la CSP |
 
-## 183. Retours du 10/12 : direct après un redémarrage du serveur, tuiles des sondes, seuils par machine, onglet Système **[Publié en 0.7.7 et 0.7.8, à valider]**
+## 183. Retours du 10/12 : direct après un redémarrage du serveur, tuiles des sondes, seuils par machine, onglet Système, mises à jour de sécurité **[Publié en 0.7.7 à 0.7.9, à valider]**
 
 ### 183.1 Direct après un redémarrage du serveur
 
