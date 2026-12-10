@@ -680,7 +680,7 @@ func ipv4Nombre(a netip.Addr) uint32 {
 }
 
 func ipv4Adresse(x uint64) netip.Addr {
-	return netip.AddrFrom4([4]byte{byte(x >> 24), byte(x >> 16), byte(x >> 8), byte(x)})
+	return netip.AddrFrom4([4]byte{byte(x >> 24), byte(x >> 16), byte(x >> 8), byte(x)}) // #nosec G115 -- coupe voulue : un octet de l'adresse sur 32 bits
 }
 
 // --- Notes ------------------------------------------------------------------------------
