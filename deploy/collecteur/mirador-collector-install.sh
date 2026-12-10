@@ -167,6 +167,38 @@ if [ -n "$PROXY_SORTANT" ]; then
   esac
 fi
 echo "$NOM" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$' || die "--nom : lettres, chiffres, . _ - (63 caractères)" "--nom: letters, digits, . _ - only (63 characters)"
+
+# ---------------------------------------------------------------- dossiers du collecteur
+# SPEC § 181 (revue du 10/12) : $VARLIB et tout ce qu'il contient appartiennent
+# au collecteur. Un collecteur compromis peut y remplacer un fichier ou un
+# dossier par un lien symbolique (ex. bin -> /etc/systemd/system,
+# token -> /etc/shadow). Root ne suit donc jamais un chemin de ce dossier : il
+# refuse les liens, et lit ou crée sous l'identité du collecteur (runuser).
+
+# dossier_sans_lien DOSSIER : refus si DOSSIER est un lien symbolique, ou
+# existe sans être un dossier.
+dossier_sans_lien() {
+  if [ -L "$1" ] || { [ -e "$1" ] && [ ! -d "$1" ]; }; then
+    die "$1 : lien symbolique ou pas un dossier : refusé (le collecteur a peut-être été compromis, à examiner)" "$1: symbolic link or not a directory: refused (the collector may have been compromised, check it)"
+  fi
+}
+
+# lire_collecteur FICHIER : contenu (4 Kio au plus) d'un fichier du
+# collecteur, lu SOUS SON IDENTITÉ : un lien vers un fichier de root ne donne
+# rien. Vide si le compte ou le fichier n'existe pas.
+lire_collecteur() {
+  id "$UTILISATEUR" >/dev/null 2>&1 || return 0
+  runuser -u "$UTILISATEUR" -- head -c 4096 -- "$1" 2>/dev/null || true
+}
+
+# secret_collecteur FICHIER : token ou jeton du collecteur (lu par
+# lire_collecteur), vide s'il est absent ou mal formé (il part dans un en-tête
+# HTTP).
+secret_collecteur() {
+  local s
+  s=$(lire_collecteur "$1" | tr -d '[:space:]')
+  if printf '%s' "$s" | grep -Eq '^[A-Za-z0-9_-]{20,256}$'; then printf '%s' "$s"; fi
+}
 if [ -n "$JETON" ]; then
   echo "$JETON" | grep -Eq '^mirador_enrol_[A-Za-z0-9_-]{20,200}$' || die "jeton d'enrôlement illisible" "unreadable enrolment token"
 fi
@@ -538,6 +570,18 @@ version_plus_ancienne() {
   [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]
 }
 
+# plus_recente A B : la plus récente des versions 1.2.3 valables parmi A et B
+# (vide si aucune ne l'est).
+plus_recente() {
+  if version_plus_ancienne "$1" "$2"; then
+    echo "$2"
+  elif echo "$1" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'; then
+    echo "$1"
+  elif echo "$2" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'; then
+    echo "$2"
+  fi
+}
+
 # Clés publiques DÉJÀ connues sur cette machine : --cle-publique, sinon le
 # fichier posé par une installation précédente. (À la toute première
 # installation sans --cle-publique, la clé vient du serveur lui-même : elle
@@ -554,8 +598,11 @@ fi
 SIGNATURE_VERIFIEE=non; VERSION_SIGNEE=""; RETOUR_SIGNE=non; RETOUR_JUSQUA=0
 
 AUTH="$JETON"
-if [ -z "$AUTH" ] && [ -s "$VARLIB/token" ]; then
-  AUTH=$(tr -d '[:space:]' < "$VARLIB/token")
+# Le token en place est un fichier du collecteur : jamais lu par root (un lien
+# token -> /etc/shadow l'enverrait au serveur), mais sous son identité
+# (secret_collecteur, SPEC § 181 (revue du 10/12)).
+if [ -z "$AUTH" ]; then
+  AUTH=$(secret_collecteur "$VARLIB/token")
 fi
 if [ -z "$BINAIRE" ]; then
   [ -n "$AUTH" ] || die "jeton d'enrôlement absent (MIRADOR_JETON=… ou --jeton), ou --binaire" "enrolment token missing (MIRADOR_JETON=… or --jeton), or --binaire"
@@ -619,7 +666,23 @@ if [ "$SIGNATURE_VERIFIEE" = oui ]; then
   [ "$VERSION" = "$VERSION_SIGNEE" ] || die "le binaire annonce la version $VERSION, son manifeste signé la version $VERSION_SIGNEE : refusé" "the binary reports version $VERSION, its signed manifest version $VERSION_SIGNEE: refused"
   # Pas de retour vers une version plus ancienne que celle en place, sauf
   # retour arrière signé encore valable, ou --accepter-version-ancienne.
-  EN_PLACE=$(readlink "$BIN_DIR/current" 2>/dev/null | sed -n 's/^mirador-collector-//p' || true)
+  # Version en place : celle du compagnon ($BIN_PROC, copie root du même
+  # binaire, remise à jour à chaque passage de ce script), lancé sous le
+  # compte du collecteur comme plus haut. Le lien bin/current est choisi par
+  # le collecteur : compromis, il y mettrait « mirador-collector-0.0.1 » pour
+  # faire accepter une vieille version. Il ne sert donc qu'à RELEVER le seuil
+  # (plus_recente : suit les mises à jour automatiques) ; au pire,
+  # l'installation est refusée, jamais une version plus ancienne que le
+  # compagnon acceptée (SPEC § 181 (revue du 10/12)).
+  EN_PLACE=""
+  if [ -f "$BIN_PROC" ]; then
+    EN_PLACE=$(runuser -u "$UTILISATEUR" -- timeout 30 "$BIN_PROC" -version 2>/dev/null | awk '$1=="mirador-collector"{print $2; exit}' || true)
+  fi
+  LIEN_COLL=""
+  if [ -d "$BIN_DIR" ] && [ ! -L "$BIN_DIR" ]; then
+    LIEN_COLL=$(runuser -u "$UTILISATEUR" -- readlink -- "$BIN_DIR/current" 2>/dev/null | sed -n '1s/^mirador-collector-//p' || true)
+  fi
+  EN_PLACE=$(plus_recente "$EN_PLACE" "$LIEN_COLL")
   if [ "$VERSION_ANCIENNE" = non ] && version_plus_ancienne "$VERSION" "$EN_PLACE"; then
     if [ "$RETOUR_SIGNE" = oui ] && [ "$RETOUR_JUSQUA" -gt "$(date +%s)" ]; then
       info "Retour à la version $VERSION (retour arrière signé)" "Going back to version $VERSION (signed rollback)"
@@ -657,8 +720,17 @@ elif [ -n "$PLAGE" ]; then
     echo "$(m "ATTENTION : réglage net.ipv4.ping_group_range refusé : les sondes ping de ce collecteur échoueront." "WARNING: net.ipv4.ping_group_range setting refused: the ping probes of this collector will fail.")"
   fi
 fi
+# $VARLIB (dans /var/lib, à root : le collecteur ne peut pas le remplacer) :
+# jamais un lien. bin, à l'intérieur, appartient au collecteur : créé et réglé
+# SOUS SON IDENTITÉ, jamais par « install -d » en root, qui suivrait un lien
+# bin -> /etc/systemd/system et donnerait sa cible au collecteur (SPEC § 181
+# (revue du 10/12)).
+dossier_sans_lien "$VARLIB"
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$VARLIB"
-install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$BIN_DIR"
+dossier_sans_lien "$BIN_DIR"
+runuser -u "$UTILISATEUR" -- sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR" \
+  || die "dossier $BIN_DIR inutilisable par $UTILISATEUR" "folder $BIN_DIR not usable by $UTILISATEUR"
+dossier_sans_lien "$BIN_DIR"
 
 # Écritures dans les dossiers du collecteur : SOUS SON IDENTITÉ (runuser), un
 # lien posé par un collecteur compromis ne peut toucher que ses fichiers.
@@ -681,6 +753,7 @@ install -o root -g root -m 0755 "$BINAIRE" "$BIN_PROC.nouveau" && mv -f "$BIN_PR
 # (une mise à jour prend l'étiquette du dossier). Règle durable avec semanage,
 # sinon chcon.
 if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
+  dossier_sans_lien "$BIN_DIR" # restorecon / chcon : jamais à travers un lien
   if command -v semanage >/dev/null 2>&1; then
     semanage fcontext -a -t bin_t "$BIN_DIR(/.*)?" 2>/dev/null || semanage fcontext -m -t bin_t "$BIN_DIR(/.*)?"
     restorecon -R "$BIN_DIR" "$BIN_PROC"
@@ -690,7 +763,7 @@ if command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; then
 fi
 
 if [ -n "$JETON" ]; then
-  if [ -s "$VARLIB/token" ]; then
+  if [ -n "$(secret_collecteur "$VARLIB/token")" ]; then
     info "Token déjà présent : jeton ignoré (collecteur déjà enrôlé)" "Token already present: enrolment token ignored (collector already enrolled)"
   else
     printf '%s\n' "$JETON" | ecrire_collecteur "$VARLIB/jeton" 0600 || die "écriture du jeton impossible" "cannot write the enrolment token"
@@ -732,7 +805,10 @@ chown root:"$UTILISATEUR" "$ETC/collector.conf.tmp"; chmod 0640 "$ETC/collector.
 mv -f "$ETC/collector.conf.tmp" "$ETC/collector.conf"
 umask 022
 info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
-runuser -u "$UTILISATEUR" -- "$BIN_DIR/current" -verifier -config "$ETC/collector.conf" \
+# Depuis la copie root du binaire ($ESSAI, à root), jamais bin/current : un
+# collecteur compromis pourrait réécrire ce dernier (SPEC § 181 (revue du
+# 10/12)). Même contenu.
+runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-collector" -verifier -config "$ETC/collector.conf" \
   || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
 
 # ---------------------------------------------------------------- unités systemd
@@ -757,7 +833,7 @@ echo
 echo "================================================================"
 echo "$(m " mirador-collector $VERSION installé ($NOM)" " mirador-collector $VERSION installed ($NOM)")"
 echo "================================================================"
-if [ -s "$VARLIB/jeton" ]; then
+if [ -n "$(secret_collecteur "$VARLIB/jeton")" ]; then
   echo "$(m " Il attend son approbation : Machines › en attente, dans l'interface." " It is waiting for approval: Machines › To approve, in the web interface.")"
 fi
 echo "$(m " Mises à jour automatiques : $MAJ_AUTO" " Automatic updates: $([ "$MAJ_AUTO" = oui ] && echo yes || echo no)")"
