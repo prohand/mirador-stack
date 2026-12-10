@@ -113,6 +113,12 @@ type Lien struct {
 // configuration ouverte (sous les 45 s qu'il accorde au plus).
 const AttenteConfig = 40 * time.Second
 
+// repriseConfig : premier nouvel essai de la demande de configuration
+// après une erreur, quand le serveur gardait la demande ouverte (puis 10 s,
+// 20 s… jusqu'au rythme habituel). SPEC § 183. Variable : raccourcie dans
+// les tests.
+var repriseConfig = 5 * time.Second
+
 // ReglerRythmes : pour les tests seulement (tout à 0 = rythmes normaux).
 func (l *Lien) ReglerRythmes(battement, config, maj, essai, premier time.Duration) {
 	l.rythmeBattement, l.rythmeConfig, l.rythmeMaj, l.delaiEssai, l.premierDelai = battement, config, maj, essai, premier
@@ -376,6 +382,10 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 		return
 	}
 	premiere := true
+	// gardee : la dernière réponse venait d'un serveur qui garde la demande
+	// ouverte ; reprise : attente avant le prochain essai après une erreur
+	// (0 : pas d'erreur en cours).
+	gardee, reprise := false, time.Duration(0)
 	for {
 		rythme := l.rythmeConfig
 		debut := time.Now()
@@ -445,13 +455,26 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 			}
 		}
 		// Serveur qui sait garder la demande ouverte : on en relance une
-		// aussitôt (au plus une toutes les 2 s). Sinon, ou en cas d'erreur :
-		// le rythme habituel (5 min).
+		// aussitôt (au plus une toutes les 2 s). Sinon : le rythme habituel
+		// (5 min).
 		attente := alea(rythme)
-		if err == nil || errors.Is(err, ErrInchange) {
+		switch {
+		case err == nil || errors.Is(err, ErrInchange):
 			if r.Attente && r.Attendre > 0 {
 				attente = max(0, 2*time.Second-time.Since(debut))
 			}
+			gardee, reprise = r.Attente && r.Attendre > 0, 0
+		case gardee && ctx.Err() == nil && !l.Refus.Actif():
+			// Erreur alors que le serveur gardait la demande ouverte : le
+			// plus souvent un redémarrage du serveur (mise à jour), qui
+			// coupe toutes les demandes en attente. Avant, l'agent attendait
+			// alors 5 min : pas de direct, ni d'« Actualiser », ni de
+			// « Vérifier » pendant ce temps (retour du 10/12, SPEC § 183).
+			// Nouvel essai rapide, puis de plus en plus espacé : 5 s, 10 s,
+			// 20 s… jusqu'au rythme habituel. Étalé (alea) : tout le parc ne
+			// revient pas à la même seconde.
+			reprise = min(max(2*reprise, repriseConfig), rythme)
+			attente = alea(reprise)
 		}
 		if !attendre(ctx, attente) {
 			return

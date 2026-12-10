@@ -324,7 +324,15 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 		case <-signalDirect:
 		case <-minuterie.C:
 		case <-r.Context().Done():
+			// Agent parti, ou arrêt du serveur (contexte de base annulé,
+			// web.go). Avant, rien n'était écrit : net/http répondait
+			// « 200 » sans corps, et l'agent journalisait « configuration
+			// distante illisible : EOF ». Une erreur franche (503) dit ce
+			// qui se passe ; un agent parti ne la lit pas (sans effet).
+			// SPEC § 183.
 			minuterie.Stop()
+			w.Header().Set("Retry-After", "5")
+			erreur(w, http.StatusServiceUnavailable, "serveur en cours d'arrêt")
 			return
 		}
 		minuterie.Stop()
