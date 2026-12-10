@@ -163,6 +163,12 @@ a.chiffre:hover { border-color: var(--accent); }
 .titre-page h1 { margin: 0; }
 .titre-page p { margin: 2px 0 0; color: var(--pale); font-size: 13px; }
 .titre-page .actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+/* Page d'une machine (capture du 10/12) : le bandeau (noyau, paquets,
+   agent…) passe à la ligne dans sa colonne, le bouton « Seuils d'alerte »
+   reste en haut à droite au lieu de descendre seul sur une 2e ligne. */
+.titre-machine { align-items: flex-start; flex-wrap: nowrap; }
+.titre-machine > div:first-child { flex: 1 1 auto; min-width: 0; }
+.titre-machine .actions { flex: none; }
 
 /* --- Tableaux ------------------------------------------------------------------- */
 .defile { overflow-x: auto; }
@@ -1039,6 +1045,7 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   fieldset { min-width: 0; max-width: 100%; }
   label { min-width: 0; max-width: 100%; }
   .titre-page .actions { margin-left: 0; width: 100%; }
+  .titre-machine { flex-wrap: wrap; } /* téléphone : bouton sous le bandeau, pleine largeur */
   .titre-page .actions > * { flex: 1 1 auto; justify-content: center; }
 }
 
@@ -1647,13 +1654,13 @@ table.en-cartes .frise-tache { justify-content: flex-end; }
 /* Alertes sur téléphone (retour du 20/11) :
    - graduations de l'historique : une heure sur deux, sans retour à la ligne
      (avant : « 20:3 / 3 ») ;
-   - « En attente (1) » : le texte d'aide passe sous le titre, sans « · ». */
+   - « En attente (1) » : le texte d'aide passe sous le titre (sur tous les
+     écrans depuis le 10/12 : avant, un « · » restait seul en bout de ligne). */
+.attente-alertes summary .sous { margin-top: 2px; }
 @media (max-width: 640px) {
   .frise-graduations { font-size: 11px; white-space: nowrap; }
   .frise-graduations span:nth-child(even) { visibility: hidden; }
   .frise-ligne { grid-template-columns: 84px 1fr; gap: 6px; }
-  .attente-alertes .sep-point { display: none; }
-  .attente-alertes summary .sous { display: block; margin-top: 2px; }
 }
 
 /* Alertes en cours sur téléphone (capture du 20/11) : le titre de l'alerte
