@@ -51,7 +51,11 @@ func TestDataEnormeBornee(t *testing.T) {
 	var clients []ClientUniFi
 	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &clients, maxClients)
 	runtime.ReadMemStats(&m1)
-	garde := tas() - min(tas(), avant)
+	// Une seule mesure : deux appels à tas() pouvaient donner une 2e valeur
+	// plus grande que la 1re, et la soustraction (non signée) faisait le
+	// tour (CI du 10/12 : « 17592186044416 Mio gardés »).
+	apres := tas()
+	garde := apres - min(apres, avant)
 	runtime.KeepAlive(clients)
 	if err != nil || len(clients) != maxClients {
 		t.Fatalf("err=%v, %d clients", err, len(clients))
@@ -88,7 +92,8 @@ func TestAppareilEnormeBorne(t *testing.T) {
 	avant := tas()
 	var appareils []Appareil
 	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &appareils, maxAppareils)
-	garde := tas() - min(tas(), avant)
+	apres := tas() // une seule mesure (voir TestDataEnormeBornee)
+	garde := apres - min(apres, avant)
 	runtime.KeepAlive(appareils)
 	if err != nil || len(appareils) != 1 {
 		t.Fatalf("err=%v, %d appareils", err, len(appareils))
