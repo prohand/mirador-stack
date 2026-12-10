@@ -110,7 +110,7 @@ type donneesStatut struct {
 	Debut      string
 }
 
-// servirStatut : /status/<jeton> et /status.css.
+// servirStatut : /status/<jeton>, /status.css et /status.js.
 func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "méthode refusée", http.StatusMethodNotAllowed)
@@ -123,6 +123,20 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 		h.Set("Content-Type", "text/css; charset=utf-8")
 		h.Set("Cache-Control", "public, max-age=3600")
 		_, _ = w.Write(styleStatut)
+		return
+	}
+	// Script qui recharge la page en fond (SPEC § 182, revue de
+	// l'interface du 10/12) : le même que l'écran mural, servi ici car
+	// /static/ suit la liste d'adresses autorisées et cette page est publique.
+	if r.URL.Path == "/status.js" {
+		s := statiques["/static/recharge-page.js"]
+		if s == nil {
+			http.NotFound(w, r)
+			return
+		}
+		h.Set("Content-Type", "text/javascript; charset=utf-8")
+		h.Set("Cache-Control", "public, max-age=3600")
+		_, _ = w.Write(s.brut)
 		return
 	}
 	t := c.maintenant()
