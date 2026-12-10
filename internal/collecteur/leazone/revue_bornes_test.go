@@ -26,9 +26,13 @@ func TestVLANEnormeBorne(t *testing.T) {
 		{"interfaces", `{"items":[{"vlanId":40,"interfaces":[`, `{},`, `{}]}]}`},
 		{"adresses", `{"items":[{"vlanId":40,"interfaces":[{"addresses":[`, `"",`, `""]}]}]}`},
 	} {
-		corps := make([]byte, 0, 8<<20+64)
+		taille := 8 << 20
+		if avecCourse {
+			taille = 512 << 10 // -race : beaucoup plus lent
+		}
+		corps := make([]byte, 0, taille+64)
 		corps = append(corps, cas.debut...)
-		for len(corps) < 8<<20 {
+		for len(corps) < taille {
 			corps = append(corps, cas.element...)
 		}
 		corps = append(corps, cas.fin...)

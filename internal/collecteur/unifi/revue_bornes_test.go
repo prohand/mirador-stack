@@ -40,7 +40,11 @@ func tas() uint64 {
 // le 10/12 avant correction : 838 Mio gardés, 5 245 Mio alloués ; après :
 // 1 000 clients gardés, 0,7 Mio alloués.
 func TestDataEnormeBornee(t *testing.T) {
-	corps := listeVide(16 << 20)
+	taille := 16 << 20
+	if avecCourse {
+		taille = 1 << 20 // -race : ~70 fois plus lent, allocations gonflées
+	}
+	corps := listeVide(taille)
 	var m0, m1 runtime.MemStats
 	avant := tas()
 	runtime.ReadMemStats(&m0)
@@ -54,7 +58,7 @@ func TestDataEnormeBornee(t *testing.T) {
 	}
 	alloue := m1.TotalAlloc - m0.TotalAlloc
 	t.Logf("16 Mio de « {} » : %.2f Mio gardés, %.2f Mio alloués", float64(garde)/(1<<20), float64(alloue)/(1<<20))
-	if garde > 2<<20 || alloue > 4<<20 {
+	if garde > 2<<20 || alloue > 4<<20 && !avecCourse {
 		t.Errorf("tas : %.1f Mio gardés, %.1f Mio alloués", float64(garde)/(1<<20), float64(alloue)/(1<<20))
 	}
 }
@@ -65,15 +69,19 @@ func TestDataEnormeBornee(t *testing.T) {
 func TestAppareilEnormeBorne(t *testing.T) {
 	var corps []byte
 	corps = append(corps, `{"data":[{"name":"gros","state":1,"port_table":[`...)
-	for i := 0; i < 1_000_000; i++ {
+	n := 1_000_000
+	if avecCourse {
+		n = 50_000
+	}
+	for i := 0; i < n; i++ {
 		corps = append(corps, "{},"...)
 	}
 	corps = append(corps, `{}],"temperatures":[`...)
-	for i := 0; i < 500_000; i++ {
+	for i := 0; i < n/2; i++ {
 		corps = append(corps, `{"name":"t"},`...)
 	}
 	corps = append(corps, `{}],"radio_table_stats":[`...)
-	for i := 0; i < 500_000; i++ {
+	for i := 0; i < n/2; i++ {
 		corps = append(corps, "{},"...)
 	}
 	corps = append(corps, `{}]}]}`...)

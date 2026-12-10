@@ -34,9 +34,13 @@ func TestListeBornee(t *testing.T) {
 // SPEC § 181 (revue du 10/12) : 16 Mio de « {} » ne doivent pas remplir le
 // tas (avant : ~2,9 Gio pour une liste sans borne).
 func TestListeEnormeSansMemoire(t *testing.T) {
-	corps := make([]byte, 0, 16<<20+8)
+	taille := 16 << 20
+	if avecCourse {
+		taille = 1 << 20 // -race : ~70 fois plus lent
+	}
+	corps := make([]byte, 0, taille+8)
 	corps = append(corps, '[')
-	for len(corps) < 16<<20 {
+	for len(corps) < taille {
 		corps = append(corps, "{},"...)
 	}
 	corps = append(corps, "{}]"...)
@@ -53,7 +57,7 @@ func TestListeEnormeSansMemoire(t *testing.T) {
 	if err != nil || n != 100 {
 		t.Fatalf("err=%v n=%d", err, n)
 	}
-	if alloue := m1.TotalAlloc - m0.TotalAlloc; alloue > 4<<20 {
+	if alloue := m1.TotalAlloc - m0.TotalAlloc; alloue > 4<<20 && !avecCourse {
 		t.Errorf("décodage : %.1f Mio alloués", float64(alloue)/(1<<20))
 	}
 }
