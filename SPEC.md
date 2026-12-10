@@ -12037,7 +12037,7 @@ noyait ce qui demande d'agir. « Il faudrait mettre que les maj de sécu ».
 - Coût : un entier de plus par machine dans la liste (déjà lu avec le
   nombre de paquets). Modèle de menaces : inchangé (lecture seule).
 
-## 184. Page Alertes : « Vérifier » sur chaque ligne, résultat instantané, prochain contrôle (10/12, demande de l'utilisateur) **[Fait, à valider]**
+## 184. Page Alertes : « Vérifier » sur chaque ligne, résultat instantané, prochain contrôle (10/12, demande de l'utilisateur) **[Publié en 0.7.10, à valider]**
 
 Demandes du 10/12 : « Vérifier maintenant directement sur la page
 Alertes, et le rendre instantané si possible » ; « afficher également le
@@ -12132,7 +12132,7 @@ Maintenant :
 - Page de retour : chemins du même site seulement (`/alerts?`, `/alerts/`,
   `/machines/`), sans `//`, `\`, retour à la ligne, 300 caractères au plus.
 
-## 185. Conteneurs Docker vus en direct par l'agent (10/12, demande de l'utilisateur) **[Fait, à valider]**
+## 185. Conteneurs Docker vus en direct par l'agent (10/12, demande de l'utilisateur) **[Publié en 0.7.10, à valider]**
 
 Demande du 10/12 : « rendre les choses plus instantanées » ; proposition
 validée : l'agent écoute les événements Docker, comme il écoute systemd

@@ -2845,8 +2845,12 @@ après installation** (CPU du serveur sur le VPS).
   reprise, puis courbes en 6 min au plus sans recharger (quelques secondes
   avec un agent à jour).
 
-### Page Alertes : « Vérifier » sur chaque ligne, prochain contrôle (SPEC § 184) **[Fait, à valider]**
+### Page Alertes : « Vérifier » sur chaque ligne, prochain contrôle (SPEC § 184) **[Publié en 0.7.10, à valider]**
 
+- **0.7.10** (10/12, PR #161, avec la mise à jour Dependabot #152 :
+  golang.org/x/crypto 0.60.0, golang.org/x/sys 0.51.0) : binaires et image
+  signés. Serveur puis agents ; relancer le script d'installation de
+  l'agent sur les machines Docker (relais avec `/events`, SPEC § 185).
 - Bouton « ↻ Vérifier » sur chaque alerte d'une machine à agent (page
   Alertes, vues par machine, règle et site), sans recharger la page.
 - Résultat **instantané** : alertes réévaluées dès l'arrivée du relevé
@@ -2866,7 +2870,7 @@ après installation** (CPU du serveur sur le VPS).
   ligne doit disparaître en quelques secondes avec « … vérifiée : plus
   aucune alerte en cours ».
 
-### Conteneurs Docker vus en direct par l'agent (SPEC § 185) **[Fait, à valider]**
+### Conteneurs Docker vus en direct par l'agent (SPEC § 185) **[Publié en 0.7.10, à valider]**
 
 - L'agent suit `GET /events` de Docker (par le relais en lecture seule) :
   conteneur arrêté, démarré, tué faute de mémoire, malade → relevé tout
