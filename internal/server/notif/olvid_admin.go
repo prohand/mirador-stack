@@ -61,7 +61,12 @@ func OuvrirAdminOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte) (*Admi
 }
 
 func nouvelAdminOlvid(adresse, cle string) (*AdminOlvid, error) {
-	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()),
+	// Connexion sans TLS : adresse privée ou locale seulement (SPEC § 181
+	// (revue du 10/12)).
+	if err := VerifierAdresseOlvid(adresse); err != nil {
+		return nil, fmt.Errorf("olvid.adresse : %w", err)
+	}
+	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid(),
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 30 * time.Second, Timeout: 10 * time.Second}),
 		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(4<<20)))
 	if err != nil {
