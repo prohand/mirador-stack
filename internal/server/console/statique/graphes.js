@@ -687,7 +687,15 @@ var mettre = function (t) {
   setInterval(tout, 60000);
   // Pastilles d'âge tenues à jour entre deux rechargements.
   setInterval(function () { document.querySelectorAll("[data-courbe]").forEach(majAge); }, 15000);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { tout(); } });
+  // Retour sur l'onglet : seules les courbes dessinées il y a plus d'une
+  // minute sont redemandées (avant : toutes, à chaque passage d'un onglet à
+  // l'autre) — SPEC § 182 (revue de l'interface du 10/12).
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { return; }
+    document.querySelectorAll("[data-courbe]").forEach(function (el) {
+      if (!el.dessineLe || Date.now() - el.dessineLe >= 60000) { dessiner(el); }
+    });
+  });
   // Thème changé (sélecteur du menu) : courbes redessinées aux nouvelles couleurs.
   document.addEventListener("mirador:theme", tout);
   if (typeof ResizeObserver !== "undefined") {

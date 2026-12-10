@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="{{langue}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><meta http-equiv="refresh" content="60">
-<title>{{.Titre}}</title><link rel="stylesheet" href="/status.css"></head>
+<meta name="robots" content="noindex, nofollow">
+{{/* Rechargée en fond par /status.js (SPEC § 182, revue de l'interface du 10/12) : la page reste si le serveur redémarre. Sans JavaScript : rechargement simple. */}}<noscript><meta http-equiv="refresh" content="60"></noscript>
+<title>{{.Titre}}</title><link rel="stylesheet" href="/status.css"><script src="/status.js" data-intervalle="60" defer></script></head>
 <body><main>
 <h1><span class="logo" aria-hidden="true"></span>{{.Titre}}</h1>
 <p class="bandeau {{.ClasseBand}}">{{if eq .ClasseBand ""}}✓{{else if eq .ClasseBand "n"}}{{else}}⚠{{end}} {{.Bandeau}}</p>
@@ -14,5 +15,5 @@
 {{range .Incidents}}<p class="incident"><span class="etat {{if .EnCours}}a{{end}}">{{if .EnCours}}{{t "En cours"}}{{else}}{{t "Résolu"}}{{end}}</span> <strong>{{.Titre}}</strong> · {{.Quand}}</p>
 {{else}}<p class="doux">{{t "Aucun incident ces 14 derniers jours."}}</p>{{end}}
 </section>
-<p class="maj">{{tf "Mis à jour le %s · rechargée chaque minute · mirador" .Le}}</p>
+<p class="maj">{{tf "Mis à jour le %s · rechargée chaque minute · mirador" .Le}}<span class="maj-age" data-maj-age data-txt-age="{{t "mis à jour il y a %s"}}" data-txt-erreur="{{t "serveur injoignable : nouvel essai bientôt"}}"></span></p>
 </main></body></html>

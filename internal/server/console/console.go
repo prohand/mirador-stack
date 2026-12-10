@@ -372,7 +372,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Page de statut publique (SPEC § 84) : même principe, en lecture seule.
-	if strings.HasPrefix(r.URL.Path, "/status/") || r.URL.Path == "/status.css" {
+	if strings.HasPrefix(r.URL.Path, "/status/") || r.URL.Path == "/status.css" || r.URL.Path == "/status.js" {
 		c.servirStatut(w, r)
 		return
 	}

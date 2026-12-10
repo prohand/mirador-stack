@@ -97,7 +97,9 @@ func TestGourmandsChaleurMur(t *testing.T) {
 	}
 
 	_, corps, _ = b.get(c, "/wall")
-	for _, attendu := range []string{`<meta http-equiv="refresh" content="30">`, `data-theme="sombre"`, `class="ecran-mural"`, " / 2</small></b><span>en ligne</span>",
+	// Rechargement en fond par script, <meta refresh> seulement sans
+	// JavaScript (SPEC § 182, revue de l'interface du 10/12).
+	for _, attendu := range []string{`<noscript><meta http-equiv="refresh" content="30"></noscript>`, `recharge-page.js?v=`, `data-maj-age`, `data-theme="sombre"`, `class="ecran-mural"`, " / 2</small></b><span>en ligne</span>",
 		"Tout va bien", `<b>web1</b>`, "Quitter l'écran mural"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("écran mural : %q absent", attendu)
