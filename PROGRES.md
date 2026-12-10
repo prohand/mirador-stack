@@ -2821,7 +2821,7 @@ après installation** (CPU du serveur sur le VPS).
   anglais pour un compte en anglais.
 - Les tris de tableaux déjà retenus sont perdus une fois (nouvelle clé).
 
-### Retours du 10/12 : direct, sondes, seuils (SPEC § 183) **[À valider]**
+### Retours du 10/12 : direct, sondes, seuils (SPEC § 183) **[Publiés en 0.7.7, à essayer chez l'utilisateur]**
 
 - **Direct** : « la vue en direct ne marche plus » après la mise à jour en
   0.7.5. Reproduit en local (serveur 0.7.5, agents 0.7.3 et 0.7.5,
@@ -2882,8 +2882,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
 - **0.7.6** (10/12) : **manquée**, ne pas installer. Tag et image Docker
   non signée publiés, mais compilation des binaires en échec (paquets
   introuvables sur la nouvelle image GitHub, SPEC § 183.4).
-- **À publier en 0.7.7** : retours du 10/12 (SPEC § 183, PR #154) et
-  correctif de la release.
+- **0.7.7** (10/12, PR #154 et #155) : retours du 10/12 (SPEC § 183 :
+  direct après un redémarrage du serveur, tuiles des sondes, seuils par
+  machine) et correctif de la release. Binaires et image signés ;
+  remplace la 0.7.6 sur `:latest`.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
