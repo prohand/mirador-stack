@@ -573,7 +573,6 @@
   "olvid.adresse : %s": "olvid.adresse: %s",
   "adresse du daemon : %s": "daemon address: %s",
   "hôte:port du daemon attendu, avec une adresse privée (réseau Docker, LAN), locale, ou un nom de conteneur sans point (ex. mirador-olvid:50051) : la connexion au daemon n'est pas chiffrée": "daemon host:port expected, with a private (Docker network, LAN) or local address, or a container name without a dot (e.g. mirador-olvid:50051): the connection to the daemon is not encrypted",
-  "olvid : daemon injoignable à cette adresse (vérifier le nom, le port et que le conteneur tourne : docs/olvid.md)": "olvid: daemon unreachable at this address (check the name, the port and that the container is running: docs/olvid.md)",
   "adresse %s refusée même en réseau local (machine du serveur ou lien local)": "address %s refused even on the local network (server machine or link-local)",
   "adresse %s refusée pour le daemon Olvid (adresse privée ou locale seulement)": "address %s refused for the Olvid daemon (private or local address only)"
 }
