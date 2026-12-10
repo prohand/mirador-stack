@@ -16,6 +16,9 @@ Règles communes :
   direct (403 « accès direct refusé »). Si toute l'interface répond 403, la
   valeur est fausse : le journal donne l'adresse vue (`connexion directe
   refusée`, `ip=…`).
+- L'écoute des agents (9440) suit la même règle : seulement le proxy et la
+  machine elle-même (403 sinon). Pour des agents qui la joignent en direct
+  sans passer par le proxy : `MIRADOR_AGENTS_SEULEMENT_PROXY=non`.
 - Le proxy doit transmettre `Host` (contrôle d'origine des formulaires) et
   poser `X-Forwarded-For` avec l'adresse réelle du client.
 - Taille des requêtes : 8 Mo pour les agents, 32 Mo pour
