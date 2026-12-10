@@ -12007,12 +12007,16 @@ régler toutes les machines Linux ; la page était cachée dans
 ### 183.6 Onglet « Système » sur la page d'une machine
 
 Retour : Paquets et Services rangés dans « Activité » (« c'est normal ? »).
-- Nouvel onglet **Système** (après Activité) : Paquets à mettre à jour et
-  Services, avec leurs pastilles (services en échec, paquets de sécurité).
-- **Activité** garde ce qui bouge : dernières alertes, changements, tâches
-  planifiées (pastille des tâches à regarder), volume des logs.
-- Onglet affiché seulement si la machine envoie paquets ou services. Un
-  lien vers `#paquets` ou `#services` ouvre l'onglet Système (le script
+- Nouvel onglet **Système** (après Activité) : ce qui est installé et
+  tourne sur la machine. Paquets à mettre à jour, Tâches planifiées
+  (ajoutées à la demande de l'utilisateur : timers, conteneurs ponctuels,
+  sauvegardes) et Services, avec leurs pastilles (tâches à regarder,
+  services en échec, paquets de sécurité).
+- **Activité** garde ce qui s'est passé : dernières alertes, changements,
+  volume des logs. Le résumé des tâches reste dans Vue d'ensemble.
+- Onglet affiché seulement si la machine envoie paquets, tâches ou
+  services. Un lien vers `#paquets`, `#taches` ou `#services` (dont
+  « Détail » du résumé des tâches) ouvre l'onglet Système (le script
   des onglets cherche le panneau de la cible). Ancre `#systeme` libre
   (aucun bloc de la page ne porte cet id, cf. retour du 30/11 sur `#reseau`).
 - Coût : aucun (même HTML, rangé autrement). Modèle de menaces : inchangé.

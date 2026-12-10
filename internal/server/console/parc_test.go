@@ -124,8 +124,8 @@ func TestBlocsServicesEtPaquets(t *testing.T) {
 		t.Error("paquets de sécurité pas en premier")
 	}
 	// Page en onglets (SPEC § 66) : « En ce moment » dans « Vue d'ensemble »,
-	// Paquets et Services dans « Système » (retour du 10/12, SPEC § 183.6),
-	// après « Activité » (changements, tâches, logs).
+	// Paquets, Tâches planifiées et Services dans « Système » (retour du
+	// 10/12, SPEC § 183.6), après « Activité » (alertes, changements, logs).
 	vue, act := strings.Index(corps, `data-panneau-onglet="vue"`), strings.Index(corps, `data-panneau-onglet="activite"`)
 	sys, liens := strings.Index(corps, `data-panneau-onglet="systeme"`), strings.Index(corps, `data-panneau-onglet="reglages"`)
 	if vue < 0 || act < 0 || sys < act || liens < sys || !(vue < strings.Index(corps, `id="maintenant"`) && strings.Index(corps, `id="maintenant"`) < act) ||
@@ -133,6 +133,9 @@ func TestBlocsServicesEtPaquets(t *testing.T) {
 		strings.Index(corps, `id="services"`) > liens || strings.Index(corps, `id="paquets"`) > liens ||
 		strings.Index(corps, `id="changements"`) > sys {
 		t.Error("blocs pas dans leur onglet")
+	}
+	if i := strings.Index(corps, `id="taches"`); i >= 0 && (i < sys || i > liens) {
+		t.Error("Tâches planifiées hors de l'onglet « Système »")
 	}
 	// Le panneau Système suit celui d'Activité, sans y être imbriqué (sinon
 	// il reste caché avec lui).
