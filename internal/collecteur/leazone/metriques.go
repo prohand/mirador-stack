@@ -124,6 +124,9 @@ func AjouterVLANs(b *metrics.Batch, vlans []VLAN) {
 				if ip.IsLinkLocalUnicast() || ip.IsLoopback() || ip.IsMulticast() || p.Bits() == ip.BitLen() || vus[p] {
 					continue
 				}
+				if len(vus) >= maxSeriesVLAN {
+					return // SPEC § 181 (revue du 10/12) : séries bornées
+				}
 				vus[p] = true
 				b.Add(serieVLAN, 1, L("reseau", p.String()), L("nom", nom), L("vlan", numero))
 			}

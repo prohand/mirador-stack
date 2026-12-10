@@ -29,7 +29,7 @@ func TestGrandeReponseEnFlux(t *testing.T) {
 	var m0, m1 runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&m0)
-	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &clients)
+	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &clients, 10000)
 	runtime.ReadMemStats(&m1)
 	if err != nil || len(clients) != 4000 || clients[3999].Signal != -60 {
 		t.Fatalf("err=%v, %d clients", err, len(clients))

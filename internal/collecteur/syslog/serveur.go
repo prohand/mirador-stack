@@ -63,6 +63,21 @@ const (
 	// chacune). Une adresse muette depuis oubliSeauIP est oubliée.
 	maxSeauxIP  = 1024
 	oubliSeauIP = time.Minute
+	// SPEC § 181 (revue du 10/12) : un équipement déclaré par une plage
+	// (« 192.168.1.0/24 ») avait un seul seau et ses hôtes pouvaient
+	// prendre toutes les connexions : un hôte bavard étouffait les autres.
+	// MaxConnexionsParEquipement : connexions d'un équipement au plus (la
+	// moitié du total : un équipement ne bloque plus les autres) ;
+	// partIPPlage : dans une plage, chaque adresse a en plus son propre seau
+	// de débit (débit et rafale de l'équipement divisés par partIPPlage).
+	MaxConnexionsParEquipement = MaxConnexions / 2
+	partIPPlage                = 4
+	// maxIdentsHeure : noms de programme (« ident », champ de flux côté
+	// serveur) différents par équipement et par heure ; au-delà, « autre »
+	// (SPEC § 181 : un émetteur qui change d'APP-NAME à chaque message
+	// créait des millions de flux).
+	maxIdentsHeure = 50
+	IdentAutre     = "autre"
 )
 
 // Motifs de refus comptés (métrique mirador_collecteur_syslog_refus_total).
@@ -92,22 +107,34 @@ type emetteur struct {
 	machine string
 }
 
+// identsHeure : noms de programme vus pour un équipement depuis debut.
+type identsHeure struct {
+	debut time.Time
+	vus   map[string]struct{}
+}
+
 // Serveur : écoute syslog TLS.
 type Serveur struct {
 	opt       Options
 	emetteurs []emetteur
 
-	mu       sync.Mutex
-	parIP    map[netip.Addr]int
-	seaux    map[string]*seau
-	seauxIP  map[netip.Addr]*seau // filterlog : un seau par adresse IP
-	lignes   map[string]uint64    // par équipement
-	actives  atomic.Int64
-	ouverte  atomic.Bool // écoute ouverte en ce moment (mesure)
-	refus    map[string]*atomic.Uint64
-	ecoute   net.Addr
-	pret     chan struct{}
-	pretUnef sync.Once
+	mu         sync.Mutex
+	parIP      map[netip.Addr]int
+	parMachine map[string]int // connexions par équipement
+	seaux      map[string]*seau
+	seauxIP    map[netip.Addr]*seau // filterlog : un seau par adresse IP
+	// plages : équipements déclarés par une plage d'adresses (au moins une
+	// entrée), et seaux par adresse de leurs émetteurs (SPEC § 181).
+	plages      map[string]bool
+	seauxSource map[netip.Addr]*seau
+	idents      map[string]*identsHeure // par équipement
+	lignes      map[string]uint64       // par équipement
+	actives     atomic.Int64
+	ouverte     atomic.Bool // écoute ouverte en ce moment (mesure)
+	refus       map[string]*atomic.Uint64
+	ecoute      net.Addr
+	pret        chan struct{}
+	pretUnef    sync.Once
 }
 
 // Nouveau prépare le serveur (adresse et émetteurs vérifiés).
@@ -131,8 +158,9 @@ func Nouveau(opt Options) (*Serveur, error) {
 		// d'écoute sur une adresse publique ni sur toutes les adresses.
 		return nil, fmt.Errorf("syslog : écoute refusée sur %q (adresse privée du LAN seulement)", opt.Ecoute)
 	}
-	s := &Serveur{opt: opt, parIP: map[netip.Addr]int{}, seaux: map[string]*seau{}, seauxIP: map[netip.Addr]*seau{},
-		lignes: map[string]uint64{}, refus: map[string]*atomic.Uint64{}, pret: make(chan struct{})}
+	s := &Serveur{opt: opt, parIP: map[netip.Addr]int{}, parMachine: map[string]int{}, seaux: map[string]*seau{},
+		seauxIP: map[netip.Addr]*seau{}, plages: map[string]bool{}, seauxSource: map[netip.Addr]*seau{},
+		idents: map[string]*identsHeure{}, lignes: map[string]uint64{}, refus: map[string]*atomic.Uint64{}, pret: make(chan struct{})}
 	for _, m := range Motifs {
 		s.refus[m] = &atomic.Uint64{}
 	}
@@ -142,6 +170,9 @@ func Nouveau(opt Options) (*Serveur, error) {
 			return nil, err
 		}
 		s.emetteurs = append(s.emetteurs, emetteur{reseau: p, machine: e.Machine})
+		if p.Bits() < p.Addr().BitLen() {
+			s.plages[e.Machine] = true
+		}
 	}
 	return s, nil
 }
@@ -207,7 +238,7 @@ func (s *Serveur) Tourner(ctx context.Context) error {
 			_ = conn.Close()
 			continue
 		}
-		if !s.prendrePlace(ip) {
+		if !s.prendrePlace(ip, machine) {
 			s.refus[RefusConnexion].Add(1)
 			_ = conn.Close()
 			continue
@@ -215,7 +246,7 @@ func (s *Serveur) Tourner(ctx context.Context) error {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			defer s.rendrePlace(ip)
+			defer s.rendrePlace(ip, machine)
 			s.servir(ctx, tls.Server(conn, cfgTLS), machine, ip)
 		}()
 	}
@@ -229,22 +260,28 @@ func adresseDe(a net.Addr) netip.Addr {
 	return netip.Addr{}
 }
 
-func (s *Serveur) prendrePlace(ip netip.Addr) bool {
+// prendrePlace : une connexion de plus pour ip (équipement machine) ;
+// cartes bornées par les connexions actives (32 entrées au plus).
+func (s *Serveur) prendrePlace(ip netip.Addr, machine string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.actives.Load() >= MaxConnexions || s.parIP[ip] >= MaxConnexionsParIP {
+	if s.actives.Load() >= MaxConnexions || s.parIP[ip] >= MaxConnexionsParIP || s.parMachine[machine] >= MaxConnexionsParEquipement {
 		return false
 	}
 	s.parIP[ip]++
+	s.parMachine[machine]++
 	s.actives.Add(1)
 	return true
 }
 
-func (s *Serveur) rendrePlace(ip netip.Addr) {
+func (s *Serveur) rendrePlace(ip netip.Addr, machine string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.parIP[ip]--; s.parIP[ip] <= 0 {
 		delete(s.parIP, ip)
+	}
+	if s.parMachine[machine]--; s.parMachine[machine] <= 0 {
+		delete(s.parMachine, machine)
 	}
 	s.actives.Add(-1)
 }
@@ -307,10 +344,17 @@ func (s *Serveur) recevoir(machine string, ip netip.Addr, trame []byte) {
 			return
 		}
 	}
+	// Plage : seau de l'adresse d'abord (un hôte bavard ne mange plus le
+	// débit des autres hôtes de la plage), puis celui de l'équipement.
+	if s.plage(machine) && !s.prendreSource(ip, maintenant) {
+		s.refus[RefusDebit].Add(1)
+		return
+	}
 	if !s.seau(machine).prendre(maintenant) {
 		s.refus[RefusDebit].Add(1)
 		return
 	}
+	m.App = s.ident(machine, m.App, maintenant)
 	heure := m.Heure
 	// Heure annoncée gardée seulement si elle est plausible (RFC 5424 avec
 	// fuseau) ; sinon heure de réception (RFC 3164 n'a ni année ni fuseau).
@@ -371,29 +415,74 @@ func (s *Serveur) seau(machine string) *seau {
 // d'adresses suivies (plus de maxSeauxIP, même après l'oubli des muettes) :
 // refusé.
 func (s *Serveur) prendreFilterlog(ip netip.Addr, maintenant time.Time) bool {
+	return s.prendreParIP(s.seauxIP, ip, s.opt.Debit*multipleFilterlog, s.opt.Rafale*multipleFilterlog, maintenant)
+}
+
+// prendreSource : un jeton du seau de l'adresse ip d'un équipement déclaré
+// par une plage (débit et rafale de l'équipement divisés par partIPPlage,
+// un message par seconde et deux en rafale au moins).
+func (s *Serveur) prendreSource(ip netip.Addr, maintenant time.Time) bool {
+	return s.prendreParIP(s.seauxSource, ip, max(1, s.opt.Debit/partIPPlage), max(2, s.opt.Rafale/partIPPlage), maintenant)
+}
+
+// plage : équipement déclaré par une plage d'adresses ?
+func (s *Serveur) plage(machine string) bool {
 	s.mu.Lock()
-	b, ok := s.seauxIP[ip]
+	defer s.mu.Unlock()
+	return s.plages[machine]
+}
+
+// prendreParIP : un jeton du seau de ip dans carte (créé au besoin). Carte
+// bornée à maxSeauxIP adresses : les muettes depuis oubliSeauIP sont
+// oubliées ; s'il en reste trop, refusé.
+func (s *Serveur) prendreParIP(carte map[netip.Addr]*seau, ip netip.Addr, debit, rafale float64, maintenant time.Time) bool {
+	s.mu.Lock()
+	b, ok := carte[ip]
 	if !ok {
-		if len(s.seauxIP) >= maxSeauxIP {
-			for a, x := range s.seauxIP {
+		if len(carte) >= maxSeauxIP {
+			for a, x := range carte {
 				x.mu.Lock()
 				muet := maintenant.Sub(x.dernier) > oubliSeauIP
 				x.mu.Unlock()
 				if muet { // seau plein de nouveau : l'oublier ne change rien
-					delete(s.seauxIP, a)
+					delete(carte, a)
 				}
 			}
 		}
-		if len(s.seauxIP) >= maxSeauxIP {
+		if len(carte) >= maxSeauxIP {
 			s.mu.Unlock()
 			return false
 		}
-		d, r := s.opt.Debit*multipleFilterlog, s.opt.Rafale*multipleFilterlog
-		b = &seau{jetons: r, debit: d, rafale: r}
-		s.seauxIP[ip] = b
+		b = &seau{jetons: rafale, debit: debit, rafale: rafale}
+		carte[ip] = b
 	}
 	s.mu.Unlock()
 	return b.prendre(maintenant)
+}
+
+// ident : nom de programme envoyé pour cet équipement. Les maxIdentsHeure
+// premiers noms différents d'une heure passent ; au-delà, IdentAutre
+// (mémoire bornée : équipements de la configuration × 50 noms de 48
+// octets au plus).
+func (s *Serveur) ident(machine, app string, maintenant time.Time) string {
+	if app == "" {
+		return app
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h := s.idents[machine]
+	if h == nil || maintenant.Sub(h.debut) >= time.Hour || maintenant.Before(h.debut) {
+		h = &identsHeure{debut: maintenant, vus: map[string]struct{}{}}
+		s.idents[machine] = h
+	}
+	if _, ok := h.vus[app]; ok {
+		return app
+	}
+	if len(h.vus) >= maxIdentsHeure {
+		return IdentAutre
+	}
+	h.vus[app] = struct{}{}
+	return app
 }
 
 func (b *seau) prendre(maintenant time.Time) bool {
