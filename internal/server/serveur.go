@@ -290,6 +290,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		TLS12:           cfg.TLS12,
 		TLS12Reglage:    s.console.TLS12Reglage,
 		Proxys:          cfg.Proxys,
+		AgentsEnDirect:  cfg.AgentsEnDirect,
 		Journal:         journal,
 		Agents:          s.routesAgents(),
 		Interface:       s.routesInterface(),

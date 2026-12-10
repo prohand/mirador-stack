@@ -5,6 +5,7 @@ package changements
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -185,5 +186,72 @@ func TestPorts(t *testing.T) {
 	}
 	if cs := tour(4 * time.Minute); len(cs) != 2 {
 		t.Errorf("« fermé » redit : %+v", cs)
+	}
+}
+
+// SPEC § 181 (revue du 10/12), point 5 : un agent compromis qui ouvre des
+// centaines de ports à chaque minute n'écrit que 50 lignes détaillées par
+// tour (plus une ligne de résumé), et la table garde au plus parMachine
+// lignes par machine.
+func TestPlafondsChangements(t *testing.T) {
+	ctx := context.Background()
+	d := t.TempDir()
+	db, err := base.Ouvrir(filepath.Join(d, "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := base.Migrer(ctx, db, filepath.Join(d, "copies")); err != nil {
+		t.Fatal(err)
+	}
+	const ePorts = `max by (instance, port, adresse, protocole) (last_over_time(mirador_port_ecoute[10m]))`
+	t0 := time.Date(2026, 12, 10, 3, 0, 0, 0, time.UTC)
+	l := fauxLecteur{eBoot: {ech(float64(t0.Add(-time.Hour).Unix()), "instance", "pirate")},
+		ePorts: {ech(1, "instance", "pirate", "port", "22", "adresse", "*")}}
+	det := &Detecteur{DB: db, Lecteur: l}
+	if err := det.Tour(ctx, t0); err != nil { // premier tour : machine connue
+		t.Fatal(err)
+	}
+	ports := func(debut int) []alertes.Echantillon {
+		var out []alertes.Echantillon
+		for p := debut; p < debut+120; p++ {
+			out = append(out, ech(1, "instance", "pirate", "port", strconv.Itoa(p), "adresse", "*"))
+		}
+		return out
+	}
+	l[ePorts] = ports(1000)
+	if err := det.Tour(ctx, t0.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	cs, _ := Lister(ctx, db, "pirate", time.Time{}, 1000)
+	resumes := 0
+	for _, c := range cs {
+		if strings.Contains(c.Detail, "71 changements de plus") {
+			resumes++
+		}
+	}
+	// 120 ouverts + 1 fermé (le 22) = 121 : 50 détaillés + 1 résumé.
+	if len(cs) != 51 || resumes != 1 {
+		t.Fatalf("un tour : %d lignes, %d résumé(s)", len(cs), resumes)
+	}
+	// Plafond total par machine (abaissé pour le test).
+	avant := parMachine
+	parMachine = 80
+	defer func() { parMachine = avant }()
+	for i := 2; i < 6; i++ {
+		l[ePorts] = ports(1000 + i*200)
+		if err := det.Tour(ctx, t0.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM changements WHERE machine = 'pirate'`).Scan(&n); err != nil || n != 80 {
+		t.Fatalf("plafond par machine : %d lignes (%v)", n, err)
+	}
+	// Les plus récentes sont gardées : le dernier tour est là.
+	var dernier int64
+	_ = db.QueryRow(`SELECT MAX(le) FROM changements WHERE machine = 'pirate'`).Scan(&dernier)
+	if dernier != t0.Add(5*time.Minute).Unix() {
+		t.Errorf("dernier tour effacé : %d", dernier)
 	}
 }

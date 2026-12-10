@@ -145,3 +145,82 @@ func BenchmarkRegistre(b *testing.B) {
 	}
 	b.ReportMetric(float64(r.Nombre()), "motifs")
 }
+
+// mot : mot de lettres propre à i (pas de chiffre : jamais remplacé par N).
+func mot(i int) string {
+	b := []byte{}
+	for ; ; i /= 26 {
+		b = append(b, byte('a'+i%26))
+		if i < 26 {
+			break
+		}
+	}
+	return string(b)
+}
+
+// messageFabrique : même forme (5 mots, même premier mot), mots tous
+// différents : jamais fusionné avec un autre.
+func messageFabrique(i int) string {
+	return fmt.Sprintf("erreur %s %s %s %s", mot(4*i), mot(4*i+1), mot(4*i+2), mot(4*i+3))
+}
+
+// SPEC § 181 (revue du 10/12) : un seau ne dépasse pas MaxParSeau motifs
+// (coût par ligne borné), les plus récents sont gardés.
+func TestRegistreSeauBorne(t *testing.T) {
+	ctx, d := baseTest(t)
+	db, _ := base.Ouvrir(filepath.Join(d, "mirador.db"))
+	defer db.Close()
+	_, _ = base.Migrer(ctx, db, filepath.Join(d, "copies"))
+	r, _ := OuvrirRegistre(ctx, db, nil, time.Now())
+	for i := 0; i < 3*MaxParSeau; i++ {
+		r.Ajouter(messageFabrique(i), int64(i))
+	}
+	if n := r.Nombre(); n != MaxParSeau {
+		t.Fatalf("%d motifs dans le seau, %d attendus", n, MaxParSeau)
+	}
+	if _, ok := r.Vu(Jetons(messageFabrique(3*MaxParSeau - 1))); !ok {
+		t.Error("le plus récent a été oublié")
+	}
+	if _, ok := r.Vu(Jetons(messageFabrique(0))); ok {
+		t.Error("le plus ancien est encore là")
+	}
+	if err := r.Ecrire(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	_ = db.QueryRow(`SELECT count(*) FROM motifs_logs`).Scan(&n)
+	if n != MaxParSeau {
+		t.Errorf("base : %d motifs", n)
+	}
+	// Page Logs : même borne pour le regroupement d'une recherche.
+	g := NouveauRegroupeur()
+	for i := 0; i < 3*MaxParSeau; i++ {
+		g.Ajouter(i, messageFabrique(i))
+	}
+	if n := len(g.Groupes()); n != MaxParSeau {
+		t.Errorf("regroupeur : %d groupes", n)
+	}
+}
+
+// Pire cas : chaque ligne tombe dans un seau plein de motifs différents.
+func BenchmarkRegistreSeauPlein(b *testing.B) {
+	ctx, d := baseTest(b)
+	db, _ := base.Ouvrir(filepath.Join(d, "mirador.db"))
+	defer db.Close()
+	_, _ = base.Migrer(ctx, db, filepath.Join(d, "copies"))
+	r, _ := OuvrirRegistre(ctx, db, nil, time.Now())
+	lignes := make([]string, 20_000)
+	for i := range lignes {
+		lignes[i] = messageFabrique(i)
+	}
+	for i := 0; i < MaxMotifs; i++ { // registre plein
+		r.Ajouter(lignes[i], int64(i))
+	}
+	b.ResetTimer()
+	i := MaxMotifs
+	for b.Loop() {
+		r.Ajouter(lignes[i%len(lignes)], int64(i))
+		i++
+	}
+	b.ReportMetric(float64(r.Nombre()), "motifs")
+}
