@@ -288,7 +288,7 @@ func CreerEquipement(ctx context.Context, db *sql.DB, nom string, collecteur int
 	} else if typC != "collecteur" {
 		return fmt.Errorf("%s n'est pas un collecteur", nomC)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO machines(nom, statut, cree_le) VALUES (?, 'approuvee', ?)`, nom, maintenant.Unix()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO machines(id, nom, statut, cree_le) VALUES (`+idNeuf+`, ?, 'approuvee', ?)`, nom, maintenant.Unix()); err != nil {
 		return err
 	}
 	if err := audit(ctx, tx, maintenant.Unix(), qui, "equipement_cree", nom, "", "", ""); err != nil {
