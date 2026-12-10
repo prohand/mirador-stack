@@ -47,14 +47,19 @@ var interditsServeur = prefixes(
 	"224.0.0.0/4",    // multicast
 	"240.0.0.0/4",    // réservé (et 255.255.255.255)
 	// IPv6
-	"::/128",         // non spécifiée
-	"::1/128",        // boucle locale
-	"64:ff9b:1::/48", // NAT64 à usage local
-	"2001::/32",      // Teredo (adresse IPv4 cachée dedans)
-	"fc00::/7",       // privé (ULA)
-	"fe80::/10",      // lien local
-	"fec0::/10",      // ancien « site local »
-	"ff00::/8",       // multicast
+	"::/128",  // non spécifiée
+	"::1/128", // boucle locale
+	// SPEC § 181 (revue du 10/12) : autres formes qui cachent une adresse
+	// IPv4 (« ::127.0.0.1 », « ::ffff:0:127.0.0.1 ») ; jamais utiles
+	// depuis le serveur (::/96 contient aussi :: et ::1).
+	"::/96",           // IPv4 compatible (obsolète, RFC 4291)
+	"::ffff:0:0:0/96", // IPv4 traduite (SIIT, RFC 2765)
+	"64:ff9b:1::/48",  // NAT64 à usage local
+	"2001::/32",       // Teredo (adresse IPv4 cachée dedans)
+	"fc00::/7",        // privé (ULA)
+	"fe80::/10",       // lien local
+	"fec0::/10",       // ancien « site local »
+	"ff00::/8",        // multicast
 )
 
 // lienLocal : lien local (métadonnées des clouds, voisins directs).
