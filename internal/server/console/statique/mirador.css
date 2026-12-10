@@ -528,6 +528,9 @@ dialog.code-boite::backdrop { background: rgba(15,20,32,.45); }
 dialog.code-boite h2 { margin: 0 0 8px; }
 dialog.code-boite p { margin: 0 0 14px; color: var(--pale); font-size: 13px; }
 dialog.code-boite .ligne { margin-top: 16px; justify-content: flex-end; }
+/* Liste des raccourcis clavier (« ? », SPEC § 182). */
+dialog.raccourcis-boite dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 8px 0 0; align-items: baseline; }
+dialog.raccourcis-boite dd { margin: 0; }
 dialog.aller-boite input { width: 100%; }
 dialog.aller-boite ul { list-style: none; margin: 10px 0 0; padding: 0; max-height: 50vh; overflow-y: auto; }
 dialog.aller-boite li a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: var(--texte); font-weight: 500; }

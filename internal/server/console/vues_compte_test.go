@@ -130,3 +130,29 @@ func TestFuseauEtIntrouvable(t *testing.T) {
 		t.Error("machine introuvable : repère absent")
 	}
 }
+
+// Page Alertes (SPEC § 182, A6) : la vue choisie (machine, règle, site,
+// liste) est retenue par le compte et reprise sans paramètre ; une vue
+// inconnue n'est pas retenue.
+func TestVueAlertesRetenue(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	actif := func(v string) string { return `href="/alerts?vue=` + v + `" class="actif"` }
+	if _, corps, _ := b.get(cl, "/alerts"); !strings.Contains(corps, actif("machine")) {
+		t.Fatal("vue par défaut : machine attendue")
+	}
+	if _, corps, _ := b.get(cl, "/alerts?vue=regle"); !strings.Contains(corps, actif("regle")) {
+		t.Fatal("vue explicite non appliquée")
+	}
+	code, corps, _ := b.get(cl, "/alerts")
+	if code != http.StatusOK || !strings.Contains(corps, actif("regle")) {
+		t.Fatalf("vue retenue non reprise : %d", code)
+	}
+	if !strings.Contains(corps, `data-rafraichir="/fragments/alerts?vue=regle`) {
+		t.Error("le bloc rechargé ne garde pas la vue retenue")
+	}
+	b.get(cl, "/alerts?vue=nimporte")
+	if u, _ := auth.LireUtilisateur(context.Background(), b.db, "admin"); u.VueAlertes != "regle" {
+		t.Errorf("vue retenue : %q", u.VueAlertes)
+	}
+}

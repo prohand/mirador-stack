@@ -378,6 +378,38 @@ document.addEventListener("change", function (e) {
   });
 })();
 
+// miradorMenuTri : menu « Trier » (téléphone) des tableaux triés par clé
+// « colonne:sens » (parc, alertes en cours). En cartes, leurs titres de
+// colonnes sont cachés : sans ce menu, plus de tri possible. Un seul menu
+// par tableau, réutilisé après un rechargement du bloc. Caché sur
+// ordinateur (CSS .tri-cartes). SPEC § 182 (revue de l'interface, A6).
+function miradorMenuTri(table, valeur, choisir) {
+  var avant = table.closest(".defile") || table, lab = avant.previousElementSibling, sel;
+  if (lab && lab.classList.contains("tri-cartes")) {
+    sel = lab.querySelector("select");
+  } else {
+    lab = document.createElement("label");
+    lab.className = "tri-cartes";
+    lab.appendChild(document.createTextNode(T("Trier") + " "));
+    sel = document.createElement("select");
+    var o = document.createElement("option");
+    o.value = ""; o.textContent = T("ordre de la page");
+    sel.appendChild(o);
+    table.querySelectorAll("th[data-tri]").forEach(function (th) {
+      var nom = th.textContent.trim();
+      [["asc", " ↑"], ["desc", " ↓"]].forEach(function (x) {
+        var opt = document.createElement("option");
+        opt.value = th.getAttribute("data-tri") + ":" + x[0]; opt.textContent = nom + x[1];
+        sel.appendChild(opt);
+      });
+    });
+    sel.addEventListener("change", function () { choisir(sel.value); });
+    lab.appendChild(sel);
+    avant.parentNode.insertBefore(lab, avant);
+  }
+  if (sel.value !== valeur) { sel.value = valeur; }
+}
+
 // Vue d'ensemble : tri par colonne, filtre et colonnes masquées du tableau
 // des machines. Les choix sont retenus dans le navigateur et ré-appliqués
 // après chaque rechargement du tableau (toutes les minutes).
@@ -421,6 +453,7 @@ document.addEventListener("change", function (e) {
       if (th.getAttribute("data-tri") === col) { th.setAttribute("aria-sort", sens === 1 ? "ascending" : "descending"); }
       else { th.removeAttribute("aria-sort"); }
     });
+    miradorMenuTri(table, col ? col + ":" + (sens === 1 ? "asc" : "desc") : "", function (v) { ecrire(cleTri, v); appliquer(); });
     // Filtre : tous les mots tapés doivent se trouver dans nom, site, type ou groupe.
     var champ = zone.querySelector("[data-filtre-parc]");
     if (champ && champ.value !== filtre && document.activeElement !== champ) { champ.value = filtre; }
@@ -687,6 +720,71 @@ document.addEventListener("change", function (e) {
   });
 })();
 
+// Raccourcis clavier (SPEC § 182, revue de l'interface, A9) :
+//   « ⌘ K » affiché sur Mac (Ctrl+K y marche aussi) ;
+//   « / » : aller au premier champ de filtre visible de la page ;
+//   « ? » : liste des raccourcis.
+// Jamais pendant une saisie (champ, liste, zone de texte) ni avec Ctrl, Alt
+// ou ⌘, pour ne pas gêner la frappe ni les raccourcis du navigateur.
+(function () {
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
+  if (mac) {
+    document.querySelectorAll("[data-aller] kbd").forEach(function (k) { k.textContent = "⌘ K"; });
+    document.querySelectorAll("[data-aller]").forEach(function (b) {
+      if (b.title) { b.title = b.title.replace("Ctrl+K", "⌘K"); }
+    });
+  }
+  function enSaisie(e) {
+    var c = e.target;
+    return c && (c.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(c.tagName));
+  }
+  function champFiltre() {
+    var liste = document.querySelectorAll('main input[type="search"], main input.filtre-tableau, main input[data-filtre-parc], main input[data-filtre-alertes]');
+    for (var i = 0; i < liste.length; i++) {
+      if (liste[i].offsetParent !== null && !liste[i].disabled) { return liste[i]; }
+    }
+    return null;
+  }
+  var boite = null;
+  function aide() {
+    if (!boite) {
+      boite = document.createElement("dialog");
+      boite.className = "code-boite raccourcis-boite";
+      var h = document.createElement("h2");
+      h.textContent = T("Raccourcis clavier");
+      boite.appendChild(h);
+      var dl = document.createElement("dl");
+      [[mac ? "⌘ K" : "Ctrl K", T("Aller à une machine, un tableau ou une page")],
+       ["/", T("Aller au champ de filtre de la page")],
+       ["?", T("Afficher cette liste")],
+       [T("Échap"), T("Fermer une boîte ou un panneau")]].forEach(function (r) {
+        var dt = document.createElement("dt"), k = document.createElement("kbd"), dd = document.createElement("dd");
+        k.textContent = r[0]; dt.appendChild(k); dd.textContent = r[1];
+        dl.appendChild(dt); dl.appendChild(dd);
+      });
+      boite.appendChild(dl);
+      var f = document.createElement("form");
+      f.method = "dialog"; f.className = "ligne";
+      var b = document.createElement("button");
+      b.textContent = T("Fermer");
+      f.appendChild(b); boite.appendChild(f);
+      document.body.appendChild(boite);
+    }
+    if (!boite.open) { boite.showModal(); }
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || enSaisie(e)) { return; }
+    if (document.querySelector("dialog[open]")) { return; }
+    if (e.key === "/") {
+      var c = champFiltre();
+      if (c) { e.preventDefault(); c.focus(); c.select(); }
+    } else if (e.key === "?") {
+      e.preventDefault();
+      aide();
+    }
+  });
+})();
+
 // Code 2FA des actions sensibles : comme sur la page de connexion, un champ
 // caché « nom d'utilisateur » rattache le formulaire au bon compte, pour que
 // Vaultwarden / Bitwarden propose d'y remplir le code TOTP. Champ SANS nom :
@@ -751,6 +849,7 @@ document.addEventListener("change", function (e) {
       if (th.getAttribute("data-tri") === col) { th.setAttribute("aria-sort", sens === 1 ? "ascending" : "descending"); }
       else { th.removeAttribute("aria-sort"); }
     });
+    miradorMenuTri(table, col ? col + ":" + (sens === 1 ? "asc" : "desc") : "", function (v) { ecrire(cleTri, v); tout(); });
     var gravite = lire(cleGravite, ""), choix = zone.querySelector("[data-filtre-gravite]");
     if (choix && choix.value !== gravite) { choix.value = gravite; }
     // Champ « Filtre » remis après un rechargement du bloc (il revient vide

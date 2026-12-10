@@ -99,12 +99,6 @@ func (c *Console) sitesMachines(ctx context.Context) map[string]string {
 	return out
 }
 
-// enCoursVue : alertes en cours groupées, avec leurs mini-courbes (titres
-// des groupes et résumés dans la langue l).
-func (c *Console) enCoursVue(ctx context.Context, l i18n.Langue, vue string, t time.Time) donneesEnCours {
-	return c.enCoursVueG(ctx, l, vue, "", t)
-}
-
 // graviteTuile : gravité d'une tuile (critical, warning, info), "" sinon.
 func graviteTuile(g string) string {
 	switch g {
@@ -114,7 +108,8 @@ func graviteTuile(g string) string {
 	return ""
 }
 
-// enCoursVueG : comme enCoursVue, limité à une gravité (tuiles Critiques,
+// enCoursVueG : alertes en cours groupées, avec leurs mini-courbes (titres
+// des groupes et résumés dans la langue l), limitées à une gravité (tuiles Critiques,
 // Avertissements, Infos : SPEC § 182, revue de l'interface du 10/12 ;
 // elles menaient toutes à la même page). Les compteurs des tuiles restent
 // ceux de toutes les alertes en cours.

@@ -10,14 +10,14 @@ import (
 
 // Vues retenues par le compte (SPEC § 182, revue de l'interface du 10/12) :
 // la période des fiches machine et des tableaux, l'onglet de la vue
-// d'ensemble (Résumé / Ruche) et la vue des conteneurs (Par projet /
-// Liste). Avant : gardées par le navigateur (localStorage) et appliquées par
+// d'ensemble (Résumé / Ruche), la vue des conteneurs (Par projet /
+// Liste) et celle de la page Alertes (par machine, règle, site, liste). Avant : gardées par le navigateur (localStorage) et appliquées par
 // une redirection après le chargement, donc la page était construite deux
 // fois. Maintenant le serveur applique la vue retenue dès la première
 // requête. Simple préférence d'affichage, comme le thème : pas d'audit,
 // permise au rôle lecture et aux comptes limités.
 //
-// Coût : trois petites colonnes texte dans la table utilisateurs, lues avec
+// Coût : quatre petites colonnes texte dans la table utilisateurs, lues avec
 // le compte (déjà en cache 10 s) ; une écriture seulement quand le choix
 // change.
 
@@ -26,6 +26,7 @@ const (
 	VuePeriode    = "periode"        // 1h, 6h, 24h, 7d, 30d
 	VueAccueil    = "vue_accueil"    // resume, ruche
 	VueConteneurs = "vue_conteneurs" // projet, liste
+	VueAlertes    = "vue_alertes"    // machine, regle, site, liste
 )
 
 // vuesPermises : valeurs acceptées pour chaque choix. Liste fermée : rien
@@ -34,6 +35,7 @@ var vuesPermises = map[string]map[string]bool{
 	VuePeriode:    {"1h": true, "6h": true, "24h": true, "7d": true, "30d": true},
 	VueAccueil:    {"resume": true, "ruche": true},
 	VueConteneurs: {"projet": true, "liste": true},
+	VueAlertes:    {"machine": true, "regle": true, "site": true, "liste": true},
 }
 
 // VuePermise : valeur acceptée pour ce choix de vue.
@@ -49,6 +51,8 @@ var requetesVue = map[string][2]string{
 		`UPDATE utilisateurs SET vue_accueil = ? WHERE id = ? AND vue_accueil = ''`},
 	VueConteneurs: {`UPDATE utilisateurs SET vue_conteneurs = ? WHERE id = ?`,
 		`UPDATE utilisateurs SET vue_conteneurs = ? WHERE id = ? AND vue_conteneurs = ''`},
+	VueAlertes: {`UPDATE utilisateurs SET vue_alertes = ? WHERE id = ?`,
+		`UPDATE utilisateurs SET vue_alertes = ? WHERE id = ? AND vue_alertes = ''`},
 }
 
 // ErrVueInconnue : choix ou valeur hors de la liste permise.
@@ -88,6 +92,8 @@ func VueDe(u Utilisateur, quoi string) string {
 		return u.VueAccueil
 	case VueConteneurs:
 		return u.VueConteneurs
+	case VueAlertes:
+		return u.VueAlertes
 	}
 	return ""
 }
