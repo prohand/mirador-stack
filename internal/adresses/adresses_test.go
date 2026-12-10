@@ -55,6 +55,13 @@ func TestInterditeServeur(t *testing.T) {
 		{"64:ff9b:1::1", true},          // NAT64 local
 		{"2001:0:4136:e378::1", true},   // Teredo
 		{"2001:4860:4860::8888", false}, // Google (pas Teredo)
+		// SPEC § 181 (revue du 10/12) : IPv4 compatible et IPv4 traduite.
+		{"::127.0.0.1", true},
+		{"::169.254.169.254", true},
+		{"::8.8.8.8", true},
+		{"::ffff:0:127.0.0.1", true},
+		{"::ffff:0:a9fe:a9fe", true},
+		{"::ffff:0:808:808", true},
 	}
 	for _, c := range cas {
 		ip := net.ParseIP(c.ip)

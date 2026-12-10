@@ -51,6 +51,10 @@ const (
 	Delai            = 10 * time.Second // délai d'un essai
 	LenteDefaut      = time.Second
 	tailleMaxCorps   = 1 << 20 // corps lu au plus pour chercher le contenu attendu
+	// tailleMaxJSON : réponse décodée au plus pour lire un champ JSON
+	// (SPEC § 181, revue du 10/12) : décodée en entier, 1 Mio de JSON
+	// allouait ~59 Mio ; 64 Kio suffisent à une page d'état.
+	tailleMaxJSON    = 64 << 10
 	tailleMaxContenu = 200
 	tailleMaxCible   = 500
 	redirectionsMax  = 3
@@ -356,7 +360,11 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 		return r, fmt.Errorf("code %d", rep.StatusCode)
 	}
 	if s.Contenu != "" || s.ChampJSON != "" {
-		corps, err := io.ReadAll(io.LimitReader(rep.Body, tailleMaxCorps))
+		lire := int64(tailleMaxCorps)
+		if s.Contenu == "" {
+			lire = tailleMaxJSON + 1 // champ JSON seul : 64 Kio (et un octet pour voir le dépassement)
+		}
+		corps, err := io.ReadAll(io.LimitReader(rep.Body, lire))
 		if err != nil {
 			return r, err
 		}
@@ -374,6 +382,9 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 // attendue (texte comparé tel quel ; nombres et booléens écrits comme en
 // JSON : 1, 2.5, true). Rien n'est exécuté : simple lecture.
 func verifierJSON(corps []byte, champ, attendu string) error {
+	if len(corps) > tailleMaxJSON {
+		return errors.New("réponse JSON trop grande (64 Kio au plus)")
+	}
 	var v any
 	dec := json.NewDecoder(bytes.NewReader(corps))
 	dec.UseNumber()
