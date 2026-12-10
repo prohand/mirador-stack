@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -215,9 +216,21 @@ func AnnulerReduction(ctx context.Context, db *sql.DB, qui, adresse string, t ti
 	return tx.Commit()
 }
 
+// verrouConservation : appliquerConservation tourne depuis la boucle et
+// depuis le formulaire Réglages › Conservation. Sans verrou, le dernier
+// réglage appliqué (conservationAppliquee) était lu et écrit en même temps,
+// et une réduction échue pouvait être appliquée deux fois (moteurs réglés
+// deux fois, audit en double). SPEC § 181 (revue du 10/12). Verrou du
+// paquet (le champ est dans console.go) : l'appel est court et rare.
+var verrouConservation sync.Mutex
+
 // appliquerConservation : réduction échue → enregistrée ; puis réglages
-// donnés aux moteurs (à chaud). Appelé au démarrage et chaque tour.
+// donnés aux moteurs (à chaud). Appelé au démarrage, chaque tour de la
+// boucle et après l'enregistrement du formulaire : un appel à la fois
+// (verrouConservation).
 func (c *Console) appliquerConservation(ctx context.Context, t time.Time) {
+	verrouConservation.Lock()
+	defer verrouConservation.Unlock()
 	if a, err := LireAttente(ctx, c.db); err == nil && a != nil && t.Unix() >= a.Le {
 		bn, _ := json.Marshal(a.Valeur)
 		tx, err := c.db.BeginTx(ctx, nil)

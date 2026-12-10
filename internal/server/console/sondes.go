@@ -143,7 +143,7 @@ func (c *Console) pageSondes(q *req) {
 	d := donneesSondes{Depuis: []string{essais.ServeurLocal}, Toutes: c.nomsMachines(ctx), EnEssai: enEssai(q),
 		Q: strings.TrimSpace(q.r.URL.Query().Get("q")), Probleme: q.r.URL.Query().Get("filtre") == "probleme"}
 	if len(d.Q) > 100 {
-		d.Q = d.Q[:100]
+		d.Q = couperUTF8(d.Q, 100)
 	}
 	qmin := strings.ToLower(d.Q)
 	if cs, err := flotte.Collecteurs(ctx, c.db); err == nil {
@@ -196,13 +196,19 @@ func (c *Console) pageSondes(q *req) {
 	cols := c.collecteursParNom(ctx)
 	for _, s := range liste {
 		k := cleSonde(instanceDe(s), s.Nom)
-		l := ligneSonde{S: s, Depuis: s.Depuis, Attendu: attenduSondeL(q.l, s), Dispo: "—"}
+		// vue : ce qui est montré ; sans identifiants ni requête dans la cible
+		// pour un compte non admin (SPEC § 181, revue du 10/12).
+		vue := s
+		if !q.admin() {
+			vue.Cible = cibleSansSecret(s.Cible)
+		}
+		l := ligneSonde{S: vue, Depuis: s.Depuis, Attendu: attenduSondeL(q.l, s), Dispo: "—"}
 		if s.Depuis == essais.ServeurLocal {
 			l.Depuis = q.T(s.Depuis) // « serveur » ; sinon nom du collecteur
 		}
 		l.Verifiable, l.PasVerifiable = essaiPossible(s, cols)
 		l.PasVerifiable = q.T(l.PasVerifiable)
-		l.CibleCourte, l.HTTPS, l.Puces = pucesSondeL(q.l, s, lues, k, q.t)
+		l.CibleCourte, l.HTTPS, l.Puces = pucesSondeL(q.l, vue, lues, k, q.t)
 		var bilan int
 		l.Etat, l.ClasseEtat, bilan = etatSondeLue(lues, s)
 		l.Etat = q.T(l.Etat) // « Lente · 12 ms », « Échec : … »
@@ -222,7 +228,7 @@ func (c *Console) pageSondes(q *req) {
 			d.NbProbleme++
 		}
 		// Filtres d'affichage : ligne non construite (courbe comprise).
-		if (d.Probleme && !l.Probleme) || (qmin != "" && !strings.Contains(strings.ToLower(s.Nom+" "+s.Cible+" "+s.Machine), qmin)) {
+		if (d.Probleme && !l.Probleme) || (qmin != "" && !strings.Contains(strings.ToLower(s.Nom+" "+vue.Cible+" "+s.Machine), qmin)) {
 			d.Caches++
 			continue
 		}
@@ -520,6 +526,33 @@ func pucesSonde(s essais.Sonde, lues map[string]map[string]alertes.Echantillon, 
 }
 
 // pucesSondeL : comme pucesSonde, textes dans la langue l.
+// cibleSansSecret : cible d'une sonde montrée à un compte non admin, sans
+// identifiants (« user:pass@ ») ni requête ou ancre (« ?token=… »), qui
+// peuvent porter un secret. « … » signale ce qui a été retiré. SPEC § 181
+// (revue du 10/12) : le rôle lecture voyait l'adresse complète.
+func cibleSansSecret(cible string) string {
+	s, coupe := cible, false
+	if i := strings.IndexAny(s, "?#"); i >= 0 {
+		s, coupe = s[:i], true
+	}
+	// Partie « hôte » : après « schéma:// », avant le premier « / ».
+	debut := 0
+	if i := strings.Index(s, "://"); i >= 0 {
+		debut = i + 3
+	}
+	fin := len(s)
+	if i := strings.IndexByte(s[debut:], '/'); i >= 0 {
+		fin = debut + i
+	}
+	if i := strings.LastIndexByte(s[debut:fin], '@'); i >= 0 {
+		s = s[:debut] + s[debut+i+1:]
+	}
+	if coupe {
+		s += "…"
+	}
+	return s
+}
+
 func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alertes.Echantillon, k string, t time.Time) (cible string, https bool, p []puceTache) {
 	cible = s.Cible
 	if r, ok := strings.CutPrefix(cible, "https://"); ok {

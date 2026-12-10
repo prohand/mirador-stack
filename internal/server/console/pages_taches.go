@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sort"
 	"strconv"
@@ -44,6 +45,20 @@ func (l *limitePing) permis(ip string, t time.Time) bool {
 	return l.nb[ip] <= 60
 }
 
+// cleLimite : clé de comptage d'une adresse pour limitePing. En IPv6, tout
+// le /64 compte ensemble : une seule machine en a souvent un entier et
+// changerait d'adresse à chaque appel pour passer la limite (SPEC § 181,
+// revue du 10/12). IPv4 (y compris écrite en IPv6) : l'adresse seule.
+func cleLimite(a netip.Addr) string {
+	a = a.Unmap()
+	if a.Is6() {
+		if p, err := a.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return a.String()
+}
+
 // servirPing : appelé avant la liste d'adresses autorisées et sans
 // session : le jeton (aléatoire, 144 bits, gardé haché) suffit, et il ne
 // permet qu'une chose : noter « la tâche a tourné ».
@@ -56,7 +71,7 @@ func (c *Console) servirPing(w http.ResponseWriter, r *http.Request) {
 	}
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
-	if !c.pings.permis(ip, t) {
+	if !c.pings.permis(cleLimite(web.AdresseClient(r)), t) {
 		http.Error(w, "trop d'appels", http.StatusTooManyRequests)
 		return
 	}
@@ -526,7 +541,7 @@ func (c *Console) pageTaches(q *req) {
 func (c *Console) rendreTaches(q *req, d donneesTaches) {
 	d.Q = strings.TrimSpace(q.r.URL.Query().Get("q"))
 	if len(d.Q) > 100 {
-		d.Q = d.Q[:100]
+		d.Q = couperUTF8(d.Q, 100)
 	}
 	suivies := d.Suivies
 	if d.Q != "" {

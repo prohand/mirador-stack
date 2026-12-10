@@ -495,7 +495,7 @@ func jourLisibleL(l i18n.Langue, t, maintenant time.Time) string {
 	case a == maintenant.AddDate(0, 0, -1).Format("2006-01-02"):
 		return i18n.T(l, "Hier") + " · " + s
 	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	return majusculeDebut(s)
 }
 
 // textePanne : « nginx.service est passé en échec », « processus tué faute de mémoire (1) ».

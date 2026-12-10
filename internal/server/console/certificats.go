@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/certsyslog"
@@ -103,11 +105,14 @@ func (c *Console) avancementCertificat(ctx context.Context, nomCollecteur string
 }
 
 // minusculeDebut : « Commande du certificat » → « commande du certificat ».
+// Par caractère, pas par octet : « État » → « état » (SPEC § 181, revue du
+// 10/12 : le premier octet d'un « É » était coupé).
 func minusculeDebut(s string) string {
-	if s == "" {
+	r, n := utf8.DecodeRuneInString(s)
+	if r == utf8.RuneError {
 		return s
 	}
-	return strings.ToLower(s[:1]) + s[1:]
+	return string(unicode.ToLower(r)) + s[n:]
 }
 
 // avancementCertificatL : comme avancementCertificat, dans la langue l
