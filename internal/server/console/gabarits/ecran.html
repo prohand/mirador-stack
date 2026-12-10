@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111318">
 {{template "tete-app"}}
-<meta http-equiv="refresh" content="30">
+{{/* Rechargée en fond par recharge-page.js (SPEC § 182, revue de l'interface du 10/12) : la page reste si le serveur redémarre. Sans JavaScript : rechargement simple. */}}<noscript><meta http-equiv="refresh" content="30"></noscript>
 <title>{{t .Titre}} — mirador</title>
 <link rel="stylesheet" href="{{statique "mirador.css"}}">
 <link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
+<script src="{{statique "recharge-page.js"}}" data-intervalle="30" defer></script>
 </head>
 <body class="ecran-mural">
 {{template "contenu" .}}

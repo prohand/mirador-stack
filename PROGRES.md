@@ -2774,6 +2774,53 @@ journalctl -o json --output-fields=_UID,_COMM,SYSLOG_IDENTIFIER -n 2 --no-pager
 journalctl -u ssh -u sshd -o json --output-fields=_UID,_COMM -n 3 --no-pager
 ```
 
+### Revue de l'interface du 10/12 (SPEC § 182) **[À valider]**
+
+Parcours de la démo (360 pages) puis correction de tous les bugs trouvés
+et des améliorations A1 à A12. Branche `claude/interface-web-1012`, qui
+part de la branche de sécurité (§ 181). `go vet`, gofmt, `go test -race
+./...`, `node --check` passent ; essai en vrai sur la démo avec un
+navigateur (pages principales, fiche machine, téléphone 390 px, aucune
+erreur console).
+
+**Mesures (démo, sur ce conteneur)**
+
+| Cas | Avant | Après |
+|---|---|---|
+| `/logs` envoyé | 187 Kio | 14 Kio (gzip) |
+| `/rules` envoyé | 119 Kio | 11 Kio |
+| `/` envoyé | 37 Kio | 8 Kio |
+| Requêtes par page, cache chaud | 5 | 1 |
+| Page sans courbe | uPlot + graphes + passkey | ~40 Kio gzip de moins |
+| CPU gzip niveau 5, page de 250 Kio | – | ~0,5 ms |
+| Mémoire par compression en cours | – | ~800 Kio (pool) |
+| Vue retenue (fiche, accueil Ruche…) | page construite 2 fois | 1 fois |
+| mirador.js + mirador.css (gzip) | 96,4 Kio | 100,9 Kio |
+
+Objectifs de consommation : le serveur fait moins de travail (plus de
+double construction de page, moins de requêtes) ; la compression coûte
+moins d'une milliseconde par page. **À remesurer chez l'utilisateur
+après installation** (CPU du serveur sur le VPS).
+
+**Changements visibles**
+- Courbes à l'heure réglée dans mirador ; CSV en `2026-12-10T11:12:00+01:00`.
+- Période, Résumé/Ruche, vue des conteneurs et vue des alertes suivent le
+  compte (tous les appareils). /logs s'ouvre toujours sur 1 h.
+- Plus de liens morts (collecteur, règle renommée, machine IPAM absente).
+- Alertes : filtres gardés en changeant de page, tuiles qui filtrent,
+  « Plus récentes / Plus anciennes ».
+- Confirmation avant de supprimer une maintenance, un utilisateur, une
+  machine ; boutons grisés pendant un envoi ; avertissement en quittant
+  un formulaire modifié.
+- Écran mural et page de statut : « mis à jour il y a N s », restent
+  affichés si le serveur redémarre.
+- Page des envois paginée, avec filtres et « Voir ».
+- Raccourcis : « / » (filtre), « ? » (liste), « ⌘ K » sur Mac.
+- Menu « Trier » sur téléphone pour les alertes et le parc.
+- Impression propre ; libellés harmonisés ; application installée en
+  anglais pour un compte en anglais.
+- Les tris de tableaux déjà retenus sont perdus une fois (nouvelle clé).
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2807,6 +2854,8 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
   la CI de la branche fusionnée (même arbre), sans attendre celle de main.
 - **À publier** (branche `claude/intelligent-rubin-bhk3pb`) : revue de
   sécurité et de bugs du 10/12 (SPEC § 181), à valider avant fusion.
+- **À publier** (branche `claude/interface-web-1012`, après la
+  précédente) : revue de l'interface du 10/12 (SPEC § 182), à valider.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

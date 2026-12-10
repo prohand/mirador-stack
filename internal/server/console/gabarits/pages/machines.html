@@ -37,7 +37,7 @@
 </details>{{end}}
 
 <form method="get" action="/machines" class="filtres-machines">
-<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}"><button class="secondaire">{{t "Chercher"}}</button>{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span>
+<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}"><button class="secondaire">{{t "Filtrer"}}</button>{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span>
 {{if .D.ChoixSites}}<label class="liste-filtre">{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixSites}}<option{{if eq . $f.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 {{if .D.ChoixGroupes}}<label class="liste-filtre">{{t "Groupe"}} <select name="groupe" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixGroupes}}<option{{if eq . $f.Groupe}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 {{if ne $f.Vue "site"}}<input type="hidden" name="vue" value="{{$f.Vue}}">{{end}}{{if $f.Filtre}}<input type="hidden" name="filtre" value="{{$f.Filtre}}">{{end}}

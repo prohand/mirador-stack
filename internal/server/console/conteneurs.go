@@ -14,6 +14,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/servicesmetier"
 )
@@ -651,7 +652,8 @@ func casesConteneurs(lg i18n.Langue, ls []ligneConteneur, nbMachines, nbProjets 
 func (c *Console) pageConteneurs(q *req) {
 	ctx := q.r.Context()
 	d := donneesConteneurs{Machine: q.r.URL.Query().Get("machine"), Admin: q.admin(), Vue: "projet"}
-	if q.r.URL.Query().Get("vue") == "liste" {
+	// Vue de l'adresse, sinon celle retenue par le compte (SPEC § 182).
+	if c.vueRetenue(q, auth.VueConteneurs, q.r.URL.Query().Get("vue")) == "liste" {
 		d.Vue = "liste"
 	}
 	switch q.r.URL.Query().Get("etat") {

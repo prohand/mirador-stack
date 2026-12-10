@@ -3,9 +3,9 @@
 {{template "onglets-alertes" "alertes"}}
 <div class="barre-alertes"><span class="segment">{{range $x := (liste "machine" "regle" "site" "liste")}}<a href="/alerts?vue={{$x}}"{{if eq $x $.D.Vue.Vue}} class="actif"{{end}}>{{if eq $x "machine"}}{{t "Par machine"}}{{else if eq $x "regle"}}{{t "Par règle"}}{{else if eq $x "site"}}{{t "Par site"}}{{else}}{{t "Liste"}}{{end}}</a>{{end}}</span>
 <span class="maj">{{t "Mis à jour toutes les 30 s"}}</span></div>
-<div data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
+<div data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}{{with .D.Vue.Gravite}}&amp;gravite={{.}}{{end}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
 {{$f := .D.Frise}}<section class="carte" id="frise"><div class="barre-alertes"><h2>{{t "Historique"}}</h2>
-<span class="segment"><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=24h#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=7j#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>{{t "7 jours"}}</a></span></div>
+<span class="segment"><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=24h{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=7j{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>{{t "7 jours"}}</a></span></div>
 {{if $f.Lignes}}<div class="frise-alertes">
 <div class="frise-ligne frise-tete"><span></span><div class="frise-graduations g{{len $f.Graduations}}">{{range $f.Graduations}}<span>{{.}}</span>{{end}}</div></div>
 {{range $f.Lignes}}{{$al := tf "Alertes de %s" .Machine}}<div class="frise-ligne"><span class="frise-nom">{{if .Lien}}<a href="{{.Lien}}#liste-historique">{{.Machine}}</a>{{else}}{{.Machine}}{{end}} <small>{{.Nb}}</small></span>
@@ -22,7 +22,7 @@
 </section>
 <section class="carte" id="liste-historique"><h2>{{t "Toutes les alertes passées"}}</h2>
 {{template "filtre-sur" .D.FiltreSur}}
-<form method="get" class="ligne filtres">{{with .D.Filtre}}{{if .Sonde}}<input type="hidden" name="sonde" value="{{.Sonde}}">{{end}}{{if .Application}}<input type="hidden" name="application" value="{{.Application}}">{{end}}{{if .Conteneur}}<input type="hidden" name="conteneur" value="{{.Conteneur}}">{{end}}{{end}}
+<form method="get" action="/alerts#liste-historique" class="ligne filtres"><input type="hidden" name="vue" value="{{.D.Vue.Vue}}"><input type="hidden" name="hp" value="{{$f.Periode}}">{{with .D.Filtre}}{{if .Sonde}}<input type="hidden" name="sonde" value="{{.Sonde}}">{{end}}{{if .Application}}<input type="hidden" name="application" value="{{.Application}}">{{end}}{{if .Conteneur}}<input type="hidden" name="conteneur" value="{{.Conteneur}}">{{end}}{{end}}
   <label>{{t "Règle"}} <input name="regle" value="{{.D.Filtre.Regle}}" maxlength="64"></label>
   <label>{{t "Machine"}} <input name="machine" value="{{.D.Filtre.Machine}}" maxlength="128"></label>
   <label>{{t "Gravité"}} <select name="gravite"><option value="">{{t "Toutes"}}</option>{{$g := .D.Filtre.Gravite}}{{range $x := (liste "critical" "warning" "info")}}<option {{if egal $x $g}}selected{{end}}>{{$x}}</option>{{end}}</select></label>
@@ -33,7 +33,7 @@
 <td>{{date .Debut}}</td><td>{{if egal .Etat "resolue"}}{{date .Fin}}{{else}}<span class="pastille {{if egal .Etat "en_attente"}}info{{else}}erreur{{end}}">{{t (etatAlerte .Etat)}}</span>{{end}}</td>
 <td>{{if egal .Etat "resolue"}}{{duree (ecart .Debut .Fin)}}{{end}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td><td>{{.AcquitteePar}}</td></tr>{{end}}
 </tbody></table></div>
-{{if .D.Suivant}}<p><a href="/alerts?avant={{.D.Suivant}}&amp;{{.D.Requete}}">{{t "Plus anciennes →"}}</a></p>{{end}}
+{{if or .D.Precedent .D.Suivant}}<p class="pagination">{{if .D.Precedent}}<a href="/alerts?apres={{.D.Precedent}}&amp;{{.D.Requete}}#liste-historique">{{t "← Plus récentes"}}</a>{{end}}{{if and .D.Precedent .D.Suivant}} · {{end}}{{if .D.Suivant}}<a href="/alerts?avant={{.D.Suivant}}&amp;{{.D.Requete}}#liste-historique">{{t "Plus anciennes →"}}</a>{{end}}</p>{{end}}
 {{else}}{{template "vide" (t "Aucune alerte.")}}{{end}}
 </section>
 {{end}}

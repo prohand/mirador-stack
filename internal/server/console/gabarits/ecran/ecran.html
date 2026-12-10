@@ -16,5 +16,5 @@
 <b>{{.Nom}}</b><span class="mur-etat">{{t .Etat}}{{if .Alertes}} · {{.Alertes}} {{accord .Alertes "alerte(s)"}}{{end}}</span>
 <span class="mur-mesures">CPU {{.CPU}} · {{t "Mém."}} {{.Memoire}} · {{t "Disque"}} {{.Disque}}</span>{{if .PleinDans}}<span class="plein-dans{{if .PleinUrgent}} plein-urgent{{end}}">{{t .PleinDans}}</span>{{end}}
 </div>{{end}}</section>
-<p class="mur-pied">{{t "Rechargé toutes les 30 secondes"}} · {{.Utilisateur}}</p>
+<p class="mur-pied">{{t "Rechargé toutes les 30 secondes"}} · {{.Utilisateur}}<span class="maj-age" data-maj-age data-txt-age="{{t "mis à jour il y a %s"}}" data-txt-erreur="{{t "serveur injoignable : nouvel essai bientôt"}}" data-txt-session="{{t "session expirée : se reconnecter"}}"></span></p>
 {{end}}

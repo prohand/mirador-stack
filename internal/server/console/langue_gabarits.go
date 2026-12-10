@@ -26,6 +26,7 @@ import (
 func fonctions(l i18n.Langue) template.FuncMap {
 	f := fonctionsFR()
 	f["langue"] = func() string { return string(l) }
+	f["manifeste"] = func() string { return adresseManifeste(l) }
 	f["docs"] = func(chemin string) string { return AdresseDocs + cheminDocs(l, chemin) }
 	// t accepte aussi un texte déjà passé par t ({{template "vide" (t "…")}}
 	// puis {{t .}} dans le morceau) : il n'est ni retraduit de travers ni

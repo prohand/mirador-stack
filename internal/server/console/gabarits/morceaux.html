@@ -1,4 +1,4 @@
-{{define "tete-app"}}{{/* Application installée sur l'écran d'accueil (PWA, SPEC § 34.3) : manifeste et icônes. */}}<link rel="manifest" href="/static/mirador.webmanifest">
+{{define "tete-app"}}{{/* Application installée sur l'écran d'accueil (PWA, SPEC § 34.3) : manifeste et icônes. */}}<link rel="manifest" href="{{manifeste}}">
 <link rel="apple-touch-icon" sizes="180x180" href="{{statique "icones/icone-apple-180.png"}}">
 <link rel="icon" type="image/png" sizes="192x192" href="{{statique "icones/icone-192.png"}}">
 <meta name="mobile-web-app-capable" content="yes">
@@ -269,11 +269,12 @@
 {{define "alertes-en-cours"}}{{$v := .D}}<div data-nb-alertes="{{$v.Total}}">
 {{template "sites-injoignables" $v.Sites}}
 <div class="resume-alertes">
- <a class="tuile critique" href="/alerts?vue={{$v.Vue}}"><small>{{t "Critiques"}}</small><b>{{$v.Critiques}}</b></a>
- <a class="tuile avert" href="/alerts?vue={{$v.Vue}}"><small>{{t "Avertissements"}}</small><b>{{$v.Avertissements}}</b></a>
- <a class="tuile info" href="/alerts?vue={{$v.Vue}}"><small>{{t "Infos"}}</small><b>{{$v.Infos}}</b></a>
+ {{/* Tuiles : filtrent par gravité (SPEC § 182) ; un 2e clic sur la tuile choisie enlève le filtre. */}}<a class="tuile critique" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "critical"}}&amp;gravite=critical{{end}}"{{if eq $v.Gravite "critical"}} aria-current="true"{{end}}><small>{{t "Critiques"}}</small><b>{{$v.Critiques}}</b></a>
+ <a class="tuile avert" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "warning"}}&amp;gravite=warning{{end}}"{{if eq $v.Gravite "warning"}} aria-current="true"{{end}}><small>{{t "Avertissements"}}</small><b>{{$v.Avertissements}}</b></a>
+ <a class="tuile info" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "info"}}&amp;gravite=info{{end}}"{{if eq $v.Gravite "info"}} aria-current="true"{{end}}><small>{{t "Infos"}}</small><b>{{$v.Infos}}</b></a>
  <span class="tuile"><small>{{t "Nouvelles depuis ta dernière visite"}}</small><b data-nb-nouvelles>0</b></span>
 </div>
+{{template "filtre-sur" $v.FiltreGravite}}
 {{if eq $v.Vue "liste"}}<section class="carte">{{template "liste-alertes" $v.Liste}}</section>
 {{else if $v.Groupes}}{{range $g := $v.Groupes}}<details class="carte groupe-alertes"{{if $g.Ouvert}} open{{end}}><summary>{{with $g.Gravites}}<span class="point-gravite {{index . 0}}" title="{{t "Alerte la plus grave du groupe"}}"></span>{{end}}<strong><a href="{{$g.Lien}}">{{$g.Titre}}</a></strong><span class="nb">{{len $g.Alertes}} {{accord (len $g.Alertes) "alerte(s)"}}{{with $g.Resume}} · {{t .}}{{end}}</span>
 {{if and $.Admin $v.Grand (gt (len $g.Alertes) 1)}}<span class="actions-groupe"><form method="post" action="/alerts/group" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="vue" value="{{$v.Vue}}"><input type="hidden" name="cle" value="{{$g.Cle}}"><input type="hidden" name="retour" value="{{$v.Retour}}">

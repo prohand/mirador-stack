@@ -372,7 +372,7 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Page de statut publique (SPEC § 84) : même principe, en lecture seule.
-	if strings.HasPrefix(r.URL.Path, "/status/") || r.URL.Path == "/status.css" {
+	if strings.HasPrefix(r.URL.Path, "/status/") || r.URL.Path == "/status.css" || r.URL.Path == "/status.js" {
 		c.servirStatut(w, r)
 		return
 	}
@@ -405,7 +405,12 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, i18n.T(langueRequete(r), "requête refusée (origine)"), http.StatusForbidden)
 		return
 	}
-	c.mux.ServeHTTP(w, r)
+	// Pages, fragments et réponses JSON compressés si le navigateur
+	// l'accepte (SPEC § 182, revue de l'interface du 10/12) ; jamais les
+	// flux en direct (voir compression.go).
+	g := avecCompression(w, r)
+	defer g.fin()
+	c.mux.ServeHTTP(g, r)
 }
 
 // memeOrigine : refuse une écriture lancée depuis un autre site (CSRF), en

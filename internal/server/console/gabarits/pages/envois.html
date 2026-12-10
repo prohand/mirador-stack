@@ -1,9 +1,18 @@
-{{define "contenu"}}
+{{define "contenu"}}{{$d := .D}}
 <h1>{{t "Historique des envois"}}</h1>
 {{template "onglets-alertes" "envois"}}
-{{if .D}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Canal"}}</th><th>{{t "Type"}}</th><th>{{t "Gravité"}}</th><th>{{t "Alertes"}}</th><th>{{t "Statut"}}</th><th>{{t "Durée"}}</th><th>{{t "Message"}}</th></tr></thead><tbody>
-{{range .D}}<tr><td>{{date .Le}}</td><td>{{motTechnique .Canal}}{{if .Secours}} <span class="pastille attention">{{t "Secours"}}</span>{{end}}</td><td>{{motTechnique .Type}}</td><td>{{template "gravite" .Gravite}}</td><td class="nombre">{{.Nb}}</td>
+{{/* SPEC § 182 : filtres, pages, texte des messages lu seulement au clic sur « Voir ». */}}
+<form method="get" action="/deliveries" class="ligne filtres">
+  <label>{{t "Canal"}} <select name="canal"><option value="">{{t "Tous"}}</option>{{range $d.Canaux}}<option value="{{.}}"{{if eq . $d.Filtre.Canal}} selected{{end}}>{{motTechnique .}}</option>{{end}}</select></label>
+  <label>{{t "Statut"}} <select name="statut"><option value="">{{t "Tous"}}</option>{{range $d.Statuts}}<option value="{{.}}"{{if eq . $d.Filtre.Statut}} selected{{end}}>{{t (majuscule .)}}</option>{{end}}</select></label>
+  <button>{{t "Filtrer"}}</button>{{if or $d.Filtre.Canal $d.Filtre.Statut}} <a href="/deliveries">{{t "Effacer"}}</a>{{end}}
+</form>
+{{if $d.Envois}}<p class="sous">{{if and $d.PremierePage $d.Plein}}{{tf "Les %d derniers envois, du plus récent au plus ancien." $d.ParPage}}{{else if $d.PremierePage}}{{len $d.Envois}} {{accord (len $d.Envois) "envoi(s)"}}{{t ", du plus récent au plus ancien."}}{{else}}{{tf "%d envois par page, du plus récent au plus ancien." $d.ParPage}}{{end}}</p>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Canal"}}</th><th>{{t "Type"}}</th><th>{{t "Gravité"}}</th><th>{{t "Alertes"}}</th><th>{{t "Statut"}}</th><th>{{t "Durée"}}</th><th>{{t "Message"}}</th></tr></thead><tbody>
+{{range $d.Envois}}<tr><td>{{date .Le}}</td><td>{{motTechnique .Canal}}{{if .Secours}} <span class="pastille attention">{{t "Secours"}}</span>{{end}}</td><td>{{motTechnique .Type}}</td><td>{{template "gravite" .Gravite}}</td><td class="nombre">{{.Nb}}</td>
 <td><span class="pastille {{if egal .Statut "ok"}}ok{{else if egal .Statut "echec"}}erreur{{else}}info{{end}}">{{t (majuscule .Statut)}}</span>{{if .Erreur}}<br><small>{{t .Erreur}}</small>{{end}}</td>
-<td>{{duree .Duree}}</td><td><details><summary>{{t "Voir"}}</summary><pre>{{.Texte}}</pre></details></td></tr>{{end}}
-</tbody></table></div>{{else}}{{template "vide" (t "Aucun envoi.")}}{{end}}
+<td>{{duree .Duree}}</td><td>{{if .AvecTexte}}<a href="/deliveries/{{.ID}}" data-panneau>{{t "Voir"}}</a>{{else}}<span class="doux">—</span>{{end}}</td></tr>{{end}}
+</tbody></table></div>
+{{if or $d.Precedent $d.Suivant}}<p class="pagination">{{if $d.Precedent}}<a href="/deliveries?apres={{$d.Precedent}}{{with $d.Requete}}&amp;{{.}}{{end}}">{{t "← Plus récents"}}</a>{{end}}{{if and $d.Precedent $d.Suivant}} · {{end}}{{if $d.Suivant}}<a href="/deliveries?avant={{$d.Suivant}}{{with $d.Requete}}&amp;{{.}}{{end}}">{{t "Plus anciens →"}}</a>{{end}}</p>{{end}}
+{{else}}{{template "vide" (t "Aucun envoi.")}}{{end}}
 {{end}}
