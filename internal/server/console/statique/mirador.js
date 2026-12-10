@@ -450,10 +450,39 @@ document.addEventListener("change", function (e) {
     return noms[g] || g;
   }
   // Page récente : notée à chaque ouverture (8 au plus, sans doublon).
+  // Clé = chemin et paramètres utiles, sans la période ni le zoom (« periode »,
+  // « de », « a ») : une fiche vue en 1 h puis en 7 j reste une seule ligne.
+  // Accueil et Conteneurs : sans « vue » (ni « ruche ») non plus, la vue est
+  // retenue par le compte (rouvrir un ancien lien la changerait).
+  // Les pages « introuvable » (adresse fausse, machine supprimée) ne sont
+  // pas notées (SPEC § 182, revue de l'interface du 10/12).
   (function () {
-    var titre = document.title.replace(/ — mirador$/, ""), lien = window.location.pathname + window.location.search;
-    if (/^\/(connexion|premier-admin|fragments|donnees)/.test(window.location.pathname)) { return; }
-    var r = lire(cleRecents).filter(function (x) { return x && x.lien !== lien; });
+    if (document.querySelector("[data-page-introuvable]")) { return; }
+    if (/^\/(login|first-admin|fragments|data)(\/|$)/.test(window.location.pathname)) { return; }
+    // sansPeriode : « /machines/web?periode=7d#reseau » → « /machines/web ».
+    function sansPeriode(l) {
+      var i = l.indexOf("#");
+      if (i >= 0) { l = l.slice(0, i); }
+      i = l.indexOf("?");
+      if (i < 0) { return l; }
+      var q = new URLSearchParams(l.slice(i + 1));
+      var chemin = l.slice(0, i), enlever = ["periode", "de", "a"];
+      if (chemin === "/" || chemin === "/containers") { enlever.push("vue", "ruche"); }
+      enlever.forEach(function (k) { q.delete(k); });
+      var reste = q.toString();
+      return chemin + (reste ? "?" + reste : "");
+    }
+    var titre = document.title.replace(/ — mirador$/, ""), lien = sansPeriode(window.location.pathname + window.location.search), vus = {};
+    vus[lien] = true;
+    // Anciennes lignes (notées avec leur période) ramenées à la même clé :
+    // les doublons disparaissent.
+    var r = lire(cleRecents).filter(function (x) {
+      if (!x || !interne(x.lien)) { return false; }
+      x.lien = sansPeriode(x.lien);
+      if (vus[x.lien]) { return false; }
+      vus[x.lien] = true;
+      return true;
+    });
     r.unshift({ titre: titre, lien: lien, genre: "Récent" });
     ecrire(cleRecents, r.slice(0, 8));
   })();
@@ -1571,16 +1600,31 @@ document.addEventListener("change", function (e) {
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { fermer(); } });
 })();
 
-// Vue d'ensemble : onglet Résumé / Ruche retenu par ce navigateur (SPEC § 51).
+// Vues retenues par le compte (SPEC § 182, revue de l'interface du 10/12) :
+// période des fiches machine et des tableaux, onglet Résumé / Ruche, vue
+// des conteneurs. Le serveur les retient quand l'adresse en donne une et
+// les applique tout de suite sinon (avant : ce navigateur les gardait et
+// rechargeait la page, construite deux fois). Ici, seulement la reprise des
+// anciens choix de ce navigateur : envoyés une fois au compte (sans
+// remplacer un choix déjà fait ailleurs), puis effacés. Pas de rechargement.
 (function () {
-  var cle = "mirador-vue-accueil";
-  document.addEventListener("click", function (ev) {
-    var a = ev.target.closest ? ev.target.closest("[data-vue-accueil]") : null;
-    if (a) { try { window.localStorage.setItem(cle, a.getAttribute("data-vue-accueil")); } catch (e) { /* stockage refusé */ } }
-  });
-  if (window.location.pathname === "/" && !window.location.search) {
-    try { if (window.localStorage.getItem(cle) === "ruche") { window.location.replace("/?vue=ruche"); } } catch (e) { /* stockage refusé */ }
-  }
+  var anciens = { periode: "mirador-periode", accueil: "mirador-vue-accueil", conteneurs: "mirador.conteneurs.vue" };
+  var csrf = document.body.getAttribute("data-csrf"), corps = new URLSearchParams(), cles = [];
+  if (!csrf) { return; }
+  try {
+    Object.keys(anciens).forEach(function (k) {
+      var v = window.localStorage.getItem(anciens[k]);
+      if (v !== null) { corps.set(k, v); cles.push(anciens[k]); }
+    });
+  } catch (e) { return; /* stockage refusé : rien à reprendre */ }
+  if (!cles.length) { return; }
+  fetch("/account/views", { method: "POST", body: corps, credentials: "same-origin",
+    headers: { "X-CSRF": csrf, "X-Requested-With": "mirador" } })
+    .then(function (r) {
+      if (!r.ok) { return; } // réessayé à la page suivante
+      cles.forEach(function (c) { try { window.localStorage.removeItem(c); } catch (e) { /* rien */ } });
+    })
+    .catch(function () { /* hors ligne : réessayé plus tard */ });
 })();
 
 // Frise d'un incident (SPEC § 54) : position des points et de la bande
@@ -1637,35 +1681,6 @@ document.addEventListener("change", function (e) {
   tout();
   var minuteur;
   window.addEventListener("resize", function () { clearTimeout(minuteur); minuteur = setTimeout(tout, 150); });
-})();
-
-// Période commune (SPEC § 57) : la période choisie sur une fiche machine,
-// un tableau ou la page Logs est retenue par ce navigateur et reprise par
-// les autres pages qui en ont une (seulement les périodes qu'elles ont
-// toutes : 1h, 6h, 24h, 7d, 30d). Un lien qui en donne une (ou un zoom
-// « de / a ») passe avant.
-(function () {
-  var cle = "mirador-periode", communes = ["1h", "6h", "24h", "7d", "30d"];
-  var p = window.location.pathname;
-  if (!/^\/(machines\/[^/]+|dashboards\/[^/]+|logs)$/.test(p) || p === "/machines/add" || !document.querySelector("a[href*='periode='], [name=periode]")) { return; }
-  var q = new URLSearchParams(window.location.search);
-  var actuelle = q.get("periode");
-  try {
-    if (actuelle) {
-      if (communes.indexOf(actuelle) >= 0) { window.localStorage.setItem(cle, actuelle); }
-      return;
-    }
-    if (q.get("de") || q.get("avant") || q.get("motif")) { return; }
-    // Message affiché une seule fois (retour d'une action : un nouveau token,
-    // une erreur) : pas de rechargement, sinon il disparaît (retour du 22/11 :
-    // le token apparaissait puis disparaissait).
-    if (document.querySelector("[data-message-unique]")) { return; }
-    var retenue = window.localStorage.getItem(cle);
-    if (retenue && communes.indexOf(retenue) >= 0) {
-      q.set("periode", retenue);
-      window.location.replace(p + "?" + q.toString() + window.location.hash);
-    }
-  } catch (e) { /* stockage refusé : période par défaut */ }
 })();
 
 // Page d'une machine en onglets (SPEC § 66) : <nav data-onglets-panneaux>
@@ -2665,38 +2680,21 @@ document.addEventListener("change", function (ev) {
   document.querySelectorAll("[data-voir-ct]").forEach(function (b) {
     b.addEventListener("click", function () { b.closest("[data-groupe-ct]").classList.add("deplie"); appliquer(); });
   });
-  // Vue Par projet / Liste (Par projet d'office).
+  // Vue Par projet / Liste. Une seule est construite par le serveur (SPEC
+  // § 141) : celle de l'adresse (« ?vue= »), sinon celle retenue par le
+  // compte (SPEC § 182). L'autre se demande à la page, qui retient le choix.
   var choix = barre.querySelector("[data-vue-ct-choix]");
-  var cle = "mirador.conteneurs.vue";
-  function vue(v, garder) {
-    if (v !== "liste") { v = "projet"; }
-    if (garder) { try { window.localStorage.setItem(cle, v); } catch (e) { /* rien */ } }
-    // Une seule vue est construite par le serveur (SPEC § 141) : l'autre
-    // se demande à la page (« ?vue= »).
-    if (!document.querySelector('[data-vue-ct="' + v + '"]')) {
-      var u = new URL(window.location.href);
-      if (!garder && u.searchParams.has("vue")) { return; } // choix de l'adresse prioritaire
-      u.searchParams.set("vue", v);
-      window.location.replace(u.toString());
-      return;
-    }
-    document.querySelectorAll("[data-vue-ct]").forEach(function (x) { x.hidden = x.getAttribute("data-vue-ct") !== v; });
-    choix.querySelectorAll("button[data-vue]").forEach(function (x) {
-      var on = x.getAttribute("data-vue") === v;
-      x.classList.toggle("actif", on);
-      x.setAttribute("aria-pressed", on ? "true" : "false");
-    });
-    if (garder) { try { window.localStorage.setItem(cle, v); } catch (e) { /* rien */ } }
-    appliquer();
-  }
-  var lu = null;
-  try { lu = window.localStorage.getItem(cle); } catch (e) { /* rien */ }
   choix.hidden = false;
   choix.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-vue]");
-    if (b) { vue(b.getAttribute("data-vue"), true); }
+    if (!b) { return; }
+    var v = b.getAttribute("data-vue") === "liste" ? "liste" : "projet";
+    if (document.querySelector('[data-vue-ct="' + v + '"]')) { return; } // déjà affichée
+    var u = new URL(window.location.href);
+    u.searchParams.set("vue", v);
+    window.location.assign(u.toString());
   });
-  vue(lu, false);
+  appliquer();
 })();
 
 // Tableaux favoris (maquette du 26/11) : étoile sur chaque carte, retenue par
