@@ -2414,6 +2414,10 @@ document.addEventListener("change", function (ev) {
   var FENETRE = 120000, MAXP = 130; // 2 min de courbe
   var W = 300, H = 86, SVG = "http://www.w3.org/2000/svg";
   var points = [], src = null, ouvertLe = 0, arret = "", cacheLe = 0;
+  // repriseFin : serveur redémarré il y a peu (SPEC § 183) : heure à
+  // laquelle un agent d'avant 0.7.6 aura repris sa demande gardée ouverte
+  // (il attend jusqu'à 6 min après une coupure) ; 0 : rien à signaler.
+  var repriseFin = 0;
 
   // Interface en anglais (SPEC § 159) : nombres et unités à l'anglaise.
   var EN = document.documentElement.lang === "en";
@@ -2590,6 +2594,10 @@ document.addEventListener("change", function (ev) {
     if (arret) { return; }
     // Le point rouge dit déjà « direct » : pas de redite à côté du titre
     // « En ce moment » (retour du 20/11).
+    if (!points.length && repriseFin > Date.now()) {
+      etat.textContent = mettre(T("serveur redémarré il y a peu : l'agent reprend le direct d'ici %s au plus"), duree(repriseFin - Date.now()));
+      return;
+    }
     etat.textContent = points.length ? mettre(T("une valeur par seconde · depuis %s"), duree(Date.now() - ouvertLe)) : T("connexion à l'agent…");
   }
   // garder : relevés des 2 dernières minutes (heure de l'agent).
@@ -2605,7 +2613,10 @@ document.addEventListener("change", function (ev) {
     ouvertLe = Date.now();
     src = new EventSource(url);
     src.addEventListener("debut", function (e) {
-      try { points = JSON.parse(e.data).points || []; } catch (x) { points = []; }
+      var deb = {};
+      try { deb = JSON.parse(e.data) || {}; } catch (x) { deb = {}; }
+      points = deb.points || [];
+      repriseFin = deb.reprise > 0 ? Date.now() + deb.reprise * 1000 : 0;
       garder(); afficher(); texteEtat();
       bPause.hidden = false; bReprendre.hidden = true;
     });

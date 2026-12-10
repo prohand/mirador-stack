@@ -25,6 +25,25 @@ const (
 	delaiEcritFlux = 10 * time.Second // une page qui ne lit plus est coupée
 )
 
+// delaiRepriseAgents : après un redémarrage du serveur (mise à jour), un
+// agent d'avant 0.7.6 reprend sa demande de configuration gardée ouverte, et
+// donc le direct, jusqu'à 6 min plus tard (5 min ± 20 % après l'erreur vue
+// à l'arrêt). Il ne peut pas être réveillé plus tôt : rien de ce qu'il
+// envoie entre-temps (battement, métriques) ne lit la demande de direct.
+// SPEC § 183 (retour du 10/12 : « la vue en direct ne marche plus »).
+const delaiRepriseAgents = 6 * time.Minute
+
+// repriseAgents : temps restant avant que tous les agents aient repris
+// (0 : serveur démarré depuis plus longtemps, ou heure de démarrage inconnue).
+// La page l'affiche au lieu de « connexion à l'agent… » tant que rien
+// n'arrive.
+func repriseAgents(debut, maintenant time.Time) time.Duration {
+	if debut.IsZero() {
+		return 0
+	}
+	return max(0, delaiRepriseAgents-maintenant.Sub(debut))
+}
+
 func (c *Console) fluxDirect(q *req) {
 	m, ok := c.machine(q)
 	if !ok || c.opt.Direct == nil {
@@ -57,7 +76,11 @@ func (c *Console) fluxDirect(q *req) {
 	}
 	q.w.WriteHeader(http.StatusOK)
 	// Relevés déjà en mémoire (moins de 5 min) : les courbes se remplissent tout de suite.
-	if !envoyer("debut", map[string]any{"points": avant, "max": int(dureeMaxDirect / time.Second)}) {
+	debut := map[string]any{"points": avant, "max": int(dureeMaxDirect / time.Second)}
+	if r := repriseAgents(c.opt.Debut, c.maintenant()); r > 0 {
+		debut["reprise"] = int(r / time.Second)
+	}
+	if !envoyer("debut", debut) {
 		return
 	}
 	fin := time.NewTimer(dureeMaxDirect)

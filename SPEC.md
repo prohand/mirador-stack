@@ -11902,3 +11902,81 @@ trouvés et des améliorations A1 à A12 acceptées. Branche
 | Texte d'un envoi lu par un compte limité | `/deliveries/{id}` : même droit que la page des envois (lecture, pas les comptes limités) ; le texte ne contient pas de secret |
 | Script sur la page de statut publique | un seul fichier, `/status.js`, sans script en ligne ni cookie ; CSP inchangée (§ 84 mis à jour) |
 | Contenu rechargé injecté dans la page | lu par `DOMParser`, scripts en ligne toujours bloqués par la CSP |
+
+## 183. Retours du 10/12 : direct après un redémarrage du serveur, tuiles des sondes, seuils par machine **[Fait, à valider]**
+
+### 183.1 Direct après un redémarrage du serveur
+
+Constat : après la mise à jour du serveur (0.7.5), la page d'une machine
+restait sur « connexion à l'agent… ». Reproduit en local avec des agents
+0.7.3 et 0.7.5 : la cause n'est pas l'écart de versions mais le redémarrage.
+- À l'arrêt, la demande de configuration gardée ouverte recevait « 200 »
+  sans corps : l'agent notait une erreur et attendait 5 min ± 20 %.
+- La page ouverte pendant ce temps posait une demande de direct de 30 s,
+  prolongée seulement par les relevés : expirée au retour de l'agent, la
+  page restait bloquée jusqu'à son rechargement.
+
+Choix :
+- Serveur : la demande de direct reste posée tant qu'une page regarde
+  (direct.Hub). Les agents déjà installés reprennent seuls à leur retour.
+- Serveur : à l'arrêt, 503 + Retry-After: 5 au lieu d'un 200 vide.
+- Page : « serveur redémarré il y a peu : l'agent reprend le direct d'ici
+  … au plus » (6 min après le démarrage du serveur) au lieu de
+  « connexion à l'agent… ». Un agent ancien ne peut pas être réveillé plus
+  tôt : rien de ce qu'il envoie entre-temps ne lit la demande de direct.
+- Agent : après une erreur, si le serveur gardait la demande ouverte,
+  nouvel essai à 5 s, 10 s, 20 s… jusqu'au rythme habituel (5 min), étalé
+  ± 20 %. Sinon (ancien serveur, token refusé, arrêt) : comme avant.
+
+Coût :
+- Serveur : une comparaison de plus par Reste/Recevoir ; aucune mémoire en
+  plus (la page tenait déjà sa place parmi les 50).
+- Agent : pendant une coupure du serveur, ~6 demandes de plus dans les
+  5 premières minutes (5+10+20+40+80+160 s), puis le rythme habituel ;
+  aucune en marche normale. Mémoire : deux variables.
+- Page : un champ de plus dans « debut », un test par seconde.
+
+Modèle de menaces :
+- Une page ouverte garde la demande de direct posée ; une page = une place
+  sur 50 (inchangé), coupée à 15 min, session revérifiée (§ 97). Pas de
+  nouvelle surface : il faut déjà être connecté.
+- Un relevé n'est accepté que si une page regarde ou si une demande est en
+  cours (inchangé dans le principe).
+- Nouvel essai rapide de l'agent : borné (doublement jusqu'à 5 min, étalé),
+  jamais quand le token est refusé ; les limites par machine et par
+  adresse du serveur restent la protection (429 = erreur = attente qui
+  double).
+- Le décodeur strict de la configuration (champs inconnus refusés, § 5.2)
+  n'est pas touché : il n'était pas en cause.
+
+### 183.2 Tuiles de la page Sondes cliquables
+
+- OK, En échec, Lentes : `/probes?filtre=ok|echec|lente` ne liste que les
+  sondes dans cet état ; un 2e clic sur la tuile choisie enlève le filtre ;
+  la recherche est gardée ; les compteurs ne changent pas. Même principe
+  que les tuiles de la page Alertes (§ 182).
+- Valeurs du filtre dans une liste fermée ; une valeur inconnue est
+  ignorée (toutes les sondes).
+- Coût : nul (même requête, une comparaison par sonde).
+
+### 183.3 Seuils par machine
+
+Retour : la page des seuils d'un modèle pour une machine (« Linux —
+ansible ») commençait par « Socle de toute machine Linux… » : on croyait
+régler toutes les machines Linux ; la page était cachée dans
+« Surveillance et modèles » ; certains seuils étaient fixes.
+- Page d'une machine : bouton « Seuils d'alerte » en haut (modèle du
+  système — linux, freebsd, windows — sinon le premier modèle à seuils).
+- Page des seuils : « Seuils de la machine X seulement : les autres
+  machines gardent ceux du modèle ou de leur groupe », lien vers les
+  valeurs du parc ou d'un groupe (`/templates#modele`).
+- Modèle Linux, nouveaux seuils réglables par groupe ou par machine :
+  trafic sortant d'une interface (nouvelle règle `LinuxTraficSortantEleve`,
+  800 Mbit/s), erreurs réseau (1/s), échanges avec le swap (100 pages/s),
+  disque occupé (I/O, 90 % du temps). Valeurs par défaut identiques aux
+  anciens seuils fixes : rien ne change sans réglage.
+- Coût : une règle de plus (évaluée chaque minute, même forme que le
+  trafic entrant) ; trois séries `mirador_modele_parametre` de plus par
+  machine Linux.
+- Modèle de menaces : inchangé (seuils bornés par le modèle, enregistrés en
+  mode administration ou avec le code 2FA, comme les autres).

@@ -141,6 +141,11 @@ type vueModeles struct {
 	Cases    []vueCase
 	Proposes int
 	Groupe   string
+	// Principal : modèle du système (linux, freebsd, windows) appliqué, ou
+	// à défaut le premier modèle appliqué qui a des seuils : bouton « Seuils
+	// d'alerte » en haut de la page de la machine (demande du 10/12 : les
+	// seuils étaient cachés dans « Surveillance et modèles »).
+	Principal string
 }
 
 // detectes : modèle → instances où sa détection répond (cache du lecteur).
@@ -210,6 +215,11 @@ func (c *Console) vueModelesMachineL(ctx context.Context, l i18n.Langue, m flott
 		v.Cases = append(v.Cases, vueCase{M: modeleAffiche(l, mod), Coche: coche, DuGroupe: coche && e.DuGroupe, Detecte: propose[mod.Nom],
 			Ignore: ign[mod.Nom], Auto: coche && e.Auto, Seuils: coche && (len(mod.Parametres) > 0 || len(mod.Listes) > 0),
 			AVide: coche && vide})
+		if coche && len(mod.Parametres) > 0 {
+			if systeme := mod.Nom == "linux" || mod.Nom == "freebsd" || mod.Nom == "windows"; systeme || v.Principal == "" {
+				v.Principal = mod.Nom
+			}
+		}
 	}
 	return v
 }

@@ -2821,6 +2821,30 @@ après installation** (CPU du serveur sur le VPS).
   anglais pour un compte en anglais.
 - Les tris de tableaux déjà retenus sont perdus une fois (nouvelle clé).
 
+### Retours du 10/12 : direct, sondes, seuils (SPEC § 183) **[À valider]**
+
+- **Direct** : « la vue en direct ne marche plus » après la mise à jour en
+  0.7.5. Reproduit en local (serveur 0.7.5, agents 0.7.3 et 0.7.5,
+  Playwright) : direct OK avec les deux agents ; après un redémarrage du
+  serveur, page bloquée sur « connexion à l'agent… », 300 s sans relevé.
+  Cause : 200 vide à l'arrêt, attente de 5 min de l'agent, demande de 30 s
+  expirée. Pas lié aux versions. Corrigé : demande posée tant que la page
+  regarde ; 503 à l'arrêt ; message de reprise sur la page ; nouvel essai
+  rapide de l'agent. Vérifié de bout en bout : agent 0.7.3 → reprise seule
+  5 min 33 après la coupure, sans recharger ; agent corrigé → 10 s.
+- **Sondes** : tuiles OK, En échec, Lentes cliquables (filtre).
+- **Seuils par machine** : bouton « Seuils d'alerte » sur la page de la
+  machine, texte clair (cette machine seulement), 4 seuils Linux de plus
+  (trafic sortant, erreurs réseau, swap, I/O disque).
+- Contrôles : gofmt, `go vet ./...`, `go test -race ./...` OK.
+- Mesures : rien ne change en marche normale (une règle de plus par
+  minute, quelques demandes de plus de l'agent pendant une coupure du
+  serveur seulement).
+- **À essayer chez l'utilisateur après la prochaine version** : mettre à
+  jour le serveur, ouvrir la page d'une machine tout de suite : message de
+  reprise, puis courbes en 6 min au plus sans recharger (quelques secondes
+  avec un agent à jour).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
@@ -2855,6 +2879,8 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
 - **0.7.5** (10/12, PR #150 et #151) : revue de sécurité et de bugs du
   10/12 (SPEC § 181), revue de l'interface du 10/12 (SPEC § 182). Binaires
   et image signés.
+- **À publier** (branche `claude/intelligent-rubin-bhk3pb`) : retours
+  du 10/12 (SPEC § 183).
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

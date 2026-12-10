@@ -157,6 +157,7 @@
   "reçu": "received",
   "reçu %s, envoyé %s": "received %s, sent %s",
   "réduire": "show less",
+  "serveur redémarré il y a peu : l'agent reprend le direct d'ici %s au plus": "server restarted recently: the agent resumes live view within %s at most",
   "session fermée : recharger la page": "session closed: reload the page",
   "tout voir": "show all",
   "une valeur par seconde · depuis %s": "one value per second · for %s",

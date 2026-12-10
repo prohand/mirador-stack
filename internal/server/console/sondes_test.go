@@ -62,6 +62,27 @@ func TestPageSondes(t *testing.T) {
 			t.Errorf("%s : filtre mal appliqué", chemin)
 		}
 	}
+	// Tuiles cliquables (demande du 10/12) : OK, En échec, Lentes filtrent la
+	// liste ; les compteurs ne changent pas ; la tuile choisie ramène à tout.
+	for chemin, garde := range map[string]string{"/probes?filtre=ok": "Vaultwarden", "/probes?filtre=echec": "Nextcloud"} {
+		_, c, _ := b.get(cl, chemin)
+		autre := map[string]string{"Vaultwarden": "Nextcloud", "Nextcloud": "Vaultwarden"}[garde]
+		if !strings.Contains(c, garde+"</strong>") || strings.Contains(c, autre+"</strong>") || !strings.Contains(c, "<small>OK</small><b>1</b>") {
+			t.Errorf("%s : tuile mal appliquée", chemin)
+		}
+		if !strings.Contains(c, `href="/probes" aria-current="true"`) {
+			t.Errorf("%s : la tuile choisie doit ramener à toutes les sondes", chemin)
+		}
+	}
+	if _, c, _ := b.get(cl, "/probes?filtre=lente&q=pass"); strings.Contains(c, "</strong></a></td>") || !strings.Contains(c, `href="/probes?q=pass" aria-current="true"`) {
+		t.Error("tuile Lentes : aucune sonde lente attendue, recherche gardée")
+	}
+	if _, c, _ := b.get(cl, "/probes"); !strings.Contains(c, `<a class="tuile critique" href="/probes?filtre=echec">`) {
+		t.Error("tuile En échec non cliquable")
+	}
+	if _, c, _ := b.get(cl, "/probes?filtre=nimporte"); !strings.Contains(c, "Nextcloud</strong>") || !strings.Contains(c, "Vaultwarden</strong>") {
+		t.Error("filtre inconnu : toutes les sondes attendues")
+	}
 	if _, c, _ := b.get(cl, "/probes?q=introuvable"); !strings.Contains(c, "Aucune sonde pour ce filtre.") {
 		t.Error("recherche sans résultat")
 	}

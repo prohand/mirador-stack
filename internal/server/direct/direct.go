@@ -12,6 +12,8 @@
 //   - l'agent envoie ses relevés (Recevoir) ; chaque relevé prolonge la
 //     demande de 30 s tant qu'une page regarde ;
 //   - la page part : plus rien ne prolonge, l'agent s'arrête dans les 30 s.
+//     Tant qu'elle reste, la demande reste posée, relevé reçu ou non (un
+//     agent qui revient après une coupure reprend le direct, SPEC § 183).
 //
 // Page « Bande passante » en direct (demande du 30/11) : une page regarde
 // jusqu'à 20 machines à la fois (AbonnerReseau, une seule place parmi les
@@ -258,10 +260,22 @@ func (h *Hub) Reste(machine int64) int {
 	return h.resteSousVerrou(machine)
 }
 
+// resteSousVerrou : comme Reste, appelé sous verrou.
+//
+// Tant qu'une page regarde, la demande reste posée (Garde au moins), même
+// sans relevé reçu : SPEC § 183 (retour du 10/12, « la vue en direct ne
+// marche plus »). Avant, la demande ne durait que 30 s après l'ouverture
+// de la page si aucun relevé n'arrivait ; un agent qui ne pouvait pas
+// répondre tout de suite (serveur redémarré : il attend jusqu'à 6 min avant
+// de redemander sa configuration) revenait trop tard, et la page restait
+// sur « connexion à l'agent… » jusqu'à son rechargement.
 func (h *Hub) resteSousVerrou(machine int64) int {
 	e := h.machines[machine]
 	if e == nil {
 		return 0
+	}
+	if len(e.abonnes) > 0 && e.expire.Before(h.maintenant().Add(Garde)) {
+		return int(Garde / time.Second)
 	}
 	r := e.expire.Sub(h.maintenant())
 	if r <= 0 {
@@ -286,7 +300,7 @@ func (h *Hub) Recevoir(machine int64, d protocole.Direct) int {
 	defer h.mu.Unlock()
 	t := h.maintenant()
 	e := h.machines[machine]
-	if e == nil || !e.expire.After(t) {
+	if e == nil || (len(e.abonnes) == 0 && !e.expire.After(t)) {
 		return 0
 	}
 	e.vu = t
