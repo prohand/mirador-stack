@@ -7,16 +7,13 @@
 <meta name="theme-color" content="#0C0D10" media="(prefers-color-scheme: dark)">{{end}}
 {{template "tete-app"}}
 <title>{{.Titre}} — mirador</title>
-<link rel="preload" href="/static/polices/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{statique "polices/inter-400.woff2"}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{statique "mirador.css"}}">
-<link rel="stylesheet" href="{{statique "uplot/uPlot.min.css"}}">
 <link rel="icon" href="{{statique "icone.svg"}}" type="image/svg+xml">
 {{if eq langue "en"}}<script src="{{statique "i18n-en.js"}}" defer></script>{{end}}
 <script src="{{statique "mirador.js"}}" defer></script>
-<script src="{{statique "passkey.js"}}" defer></script>
 <script src="{{statique "push.js"}}" defer></script>
-<script src="{{statique "uplot/uPlot.iife.min.js"}}" defer></script>
-<script src="{{statique "graphes.js"}}" defer></script>
+{{/* Courbes (uPlot, graphes.js) et passkeys : ajoutées seulement si la page en a (SPEC § 182, voir scriptsFacultatifs). */}}{{marqueScripts}}
 </head>
 <body{{if .SansAides}} class="sans-aides"{{end}} data-csrf="{{.CSRF}}" data-fuseau="{{fuseauNom}}" data-utilisateur="{{.Utilisateur}}" data-nb-alertes="{{.NbAlertes}}"{{if .ModeAdmin}} data-mode-admin="{{.ModeAdmin}}" data-mode-admin-reste="{{.ModeAdminReste}}"{{end}}>
 {{template "icones"}}
