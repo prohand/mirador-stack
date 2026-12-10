@@ -61,6 +61,10 @@ func FormatRequis(proxmox bool) int {
 
 var reBinaireAgent = regexp.MustCompile(`^mirador-agent-([0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5})$`)
 
+// verifierFormat : format du binaire (remplacée dans les tests, dont les
+// « binaires » sont de simples textes).
+var verifierFormat = majagent.VerifierFormat
+
 // dossierAssistant : seul dossier où l'assistant accepte de se remplacer.
 var dossierAssistant = "/usr/local/lib/mirador-agent/"
 
@@ -123,6 +127,11 @@ func MettreAJourAssistant(cfg config.Agent, cible string) (string, error) {
 		return "", fmt.Errorf("binaire : %w", err)
 	}
 	if err := majagent.VerifierBinaire(&man, binaire); err != nil {
+		return "", fmt.Errorf("version %s refusée : %w", man.Version, err)
+	}
+	// Bon système et bonne architecture (SPEC § 181 (revue du 10/12)) : la
+	// signature ne couvre pas le système.
+	if err := verifierFormat(binaire); err != nil {
 		return "", fmt.Errorf("version %s refusée : %w", man.Version, err)
 	}
 	if err := remplacer(binaire); err != nil {

@@ -145,8 +145,38 @@ func ValiderCible(typ, cible string) error {
 		if typ == "dossier" && strings.ContainsAny(cible, "*?[") {
 			return errors.New("dossier : pas de motif « * »")
 		}
+		if typ == "fichier" {
+			if err := ValiderMotifFichier(cible); err != nil {
+				return err
+			}
+		}
 	default:
 		return fmt.Errorf("type %q inconnu", typ)
+	}
+	return nil
+}
+
+// JokersFichier : caractères spéciaux de filepath.Match (« \ » compris :
+// il change le sens du caractère qui suit).
+const JokersFichier = `*?[\`
+
+// ValiderMotifFichier : cible d'un check « fichier ». Le joker n'est permis
+// que dans le DERNIER élément du chemin (/srv/sauvegardes/*.tar.gz), jamais
+// dans les dossiers : « /*/*/*/*/*/* » faisait lire 2,4 millions d'entrées
+// (308 Mio, au-delà de MemoryMax) et l'agent, qui rejoue sa configuration
+// au démarrage, restait en échec. SPEC § 181 (revue du 10/12). Vérifié ici
+// (agent, et serveur qui utilise le même paquet) puis de nouveau au moment
+// du check.
+func ValiderMotifFichier(cible string) error {
+	i := strings.LastIndexByte(cible, '/')
+	if i < 0 {
+		return errors.New("chemin absolu attendu (sans « .. »)")
+	}
+	if strings.ContainsAny(cible[:i], JokersFichier) {
+		return errors.New("fichier : motif « * » seulement dans le nom du fichier, pas dans les dossiers")
+	}
+	if _, err := filepath.Match(cible[i+1:], ""); err != nil {
+		return errors.New("fichier : motif invalide")
 	}
 	return nil
 }

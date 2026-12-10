@@ -93,6 +93,9 @@ type Lien struct {
 	enDirect atomic.Bool
 	// sansEvenements : le serveur ne connaît pas les pannes vues (SPEC § 98).
 	sansEvenements atomic.Bool
+	// debitEvenements : pannes et connexions envoyées au serveur, débit
+	// borné (SPEC § 181 (revue du 10/12), lien_direct.go).
+	debitEvenements seauEvenements
 	// releveDirect : relevé en direct (remplacé dans les tests ; nil = /proc).
 	releveDirect func(time.Time) protocole.Direct
 	// releveReseau : relevé « réseau seulement » (remplacé dans les tests ;

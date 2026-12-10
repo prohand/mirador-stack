@@ -49,6 +49,11 @@ func NewInstallateur(dossier, configuration string) *Installateur {
 	return &Installateur{
 		Dossier: dossier,
 		SelfTest: func(ctx context.Context, chemin string) error {
+			// Format d'abord (SPEC § 181 (revue du 10/12)) : un binaire signé
+			// mais fait pour un autre système n'est même pas lancé.
+			if err := VerifierFormatFichier(chemin); err != nil {
+				return err
+			}
 			cmd := exec.CommandContext(ctx, chemin, "-self-test", "-config", configuration) // #nosec G204 -- binaire vérifié (signature + SHA-256), arguments figés
 			cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin"}
 			sortie, err := cmd.CombinedOutput()
