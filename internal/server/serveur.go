@@ -222,6 +222,13 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				s.motifs.Ajouter(l.Msg, l.T/1000)
 			}
 		},
+		// « Vérifier maintenant » (SPEC § 184) : le relevé demandé est
+		// arrivé, les alertes sont réévaluées tout de suite.
+		ApresMetriques: func(machine int64, t time.Time) {
+			if flotte.MetriquesRecues(machine, t) {
+				s.alertes.Reveiller()
+			}
+		},
 		Flux: s.flux.Lignes})
 	magTrafic := &trafic.Magasin{DB: s.db}
 	s.trafic = &trafic.Recepteur{Ingestion: s.ing, Magasin: magTrafic, Journal: journal.With("composant", "trafic")}

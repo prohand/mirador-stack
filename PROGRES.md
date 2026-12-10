@@ -2845,6 +2845,27 @@ après installation** (CPU du serveur sur le VPS).
   reprise, puis courbes en 6 min au plus sans recharger (quelques secondes
   avec un agent à jour).
 
+### Page Alertes : « Vérifier » sur chaque ligne, prochain contrôle (SPEC § 184) **[Fait, à valider]**
+
+- Bouton « ↻ Vérifier » sur chaque alerte d'une machine à agent (page
+  Alertes, vues par machine, règle et site), sans recharger la page.
+- Résultat **instantané** : alertes réévaluées dès l'arrivée du relevé
+  demandé (accusé de l'agent puis premier lot reçu), et non plus 6 s
+  après ; message au-dessus de la liste. Rien à changer sur les agents.
+- « prochain contrôle dans 42 s » sous chaque alerte (compte à rebours).
+- Moteur : un réveil trop rapproché est repoussé au lieu d'être perdu.
+- Contrôles : `make verif` OK, `go test -race ./internal/server/...` OK,
+  nouveaux tests (moteur, flotte, console), essai du script dans
+  Chromium (bouton, suivi, message, compte à rebours).
+- Mesures : +24 ns par lot de métriques reçu (0 allocation), +30 ns par
+  ligne de la page Alertes ; par clic, 35 lectures d'état au plus
+  (0,45 ms chacune). Objectifs inchangés, tenus.
+- **À essayer chez l'utilisateur après la prochaine version (serveur
+  seulement)** : arrêter un conteneur de test sur une machine, attendre
+  l'alerte, le relancer, cliquer « ↻ Vérifier » sur la page Alertes : la
+  ligne doit disparaître en quelques secondes avec « … vérifiée : plus
+  aucune alerte en cours ».
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -3,6 +3,9 @@
 package console
 
 import (
+	"fmt"
+	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -58,8 +61,18 @@ func (c *Console) verifMachineL(m flotte.InfoMachine, t time.Time, l i18n.Langue
 	if c.opt.Ingestion != nil {
 		recu, _ = c.opt.Ingestion.DerniereReception(m.ID)
 	}
+	// Relevé demandé reçu (après l'accusé de l'agent) et règles évaluées
+	// depuis (SPEC § 184) : le résultat est sûr, sans attendre 8 s.
+	releve := flotte.ReleveVerifDe(m.ID)
+	var evalue time.Time
+	if c.opt.Alertes != nil {
+		evalue = c.opt.Alertes.EvalueLe()
+	}
 	switch {
-	case recu >= d.Unix() && t.Sub(d) >= attenteVerif:
+	case !releve.IsZero() && !evalue.Before(releve):
+		v.Etat = "fait"
+		v.Recu = releve.In(fuseau.Load()).Format("15:04:05")
+	case recu >= d.Unix() && t.Sub(d) >= attenteVerif: // agent sans accusé, ou réveil perdu
 		v.Etat = "fait"
 		v.Recu = time.Unix(recu, 0).In(fuseau.Load()).Format("15:04:05")
 	case t.Sub(d) < 30*time.Second:
@@ -130,4 +143,76 @@ func resultatAlerteL(l i18n.Langue, v *vueVerif, enCours bool, quoi string) *res
 	}
 	return &resultatVerification{Classe: "attention", Titre: i18n.Tf(l, "Toujours en cours : %s", i18n.Message(l, quoi)),
 		Texte: i18n.Tf(l, "relevé de %s reçu à %s · l'alerte se fermera seule une fois réparé", v.Machine, v.Recu)}
+}
+
+// etatVerification : état de la dernière « Vérifier maintenant » d'une
+// machine, en JSON, pour le script de la page Alertes (SPEC § 184). Le
+// script le lit chaque seconde pendant l'attente (30 s au plus), puis
+// recharge la liste une seule fois : bien moins cher que de recharger la
+// liste (mini-courbes) chaque seconde. Admin seulement, comme le bouton.
+func (c *Console) etatVerification(q *req) {
+	m, ok := c.machine(q)
+	if !ok {
+		repondreJSON(q.w, http.StatusNotFound, map[string]string{"etat": ""})
+		return
+	}
+	v := c.verifMachineL(m, q.t, q.l)
+	r := map[string]string{"etat": ""}
+	if v == nil {
+		repondreJSON(q.w, http.StatusOK, r)
+		return
+	}
+	r["etat"] = v.Etat
+	switch v.Etat {
+	case "fait":
+		restantes := 0
+		for _, a := range c.alertesEnCours(m.Nom) {
+			if a.Etat != "en_attente" {
+				restantes++
+			}
+		}
+		r["classe"] = "ok"
+		r["message"] = q.Tf("%s vérifiée (relevé reçu à %s) : plus aucune alerte en cours", m.Nom, v.Recu)
+		if restantes > 0 {
+			r["classe"] = "attention"
+			r["message"] = accorderTexteL(q.l, q.Tf("%s vérifiée (relevé reçu à %s) : %d alerte(s) toujours en cours", m.Nom, v.Recu, restantes))
+		}
+	case "sans-reponse":
+		r["classe"] = "attention"
+		r["message"] = q.Tf("Pas de réponse de l'agent de %s : il se vérifiera à son rythme habituel (1 min)", m.Nom)
+	}
+	repondreJSON(q.w, http.StatusOK, r)
+}
+
+// prochainControle : compte à rebours « prochain contrôle dans 42 s » d'une
+// ligne de la page Alertes (SPEC § 184, demande du 10/12) : prochaine
+// évaluation de la règle par le moteur, et son intervalle pour que la page
+// continue seule (sans requête) une fois l'échéance passée.
+type prochainControle struct {
+	Dans, Tous int    // secondes restantes, intervalle de la règle (secondes)
+	Texte      string // texte affiché avant le script (« dans 42 s »)
+}
+
+// prochainDe : nil si le moteur ne connaît pas la règle.
+func (c *Console) prochainDe(regle string, t time.Time) *prochainControle {
+	if c.opt.Alertes == nil {
+		return nil
+	}
+	p, iv := c.opt.Alertes.ProchainControle(regle)
+	if p.IsZero() || iv <= 0 {
+		return nil
+	}
+	dans := max(0, int(p.Sub(t).Round(time.Second)/time.Second))
+	return &prochainControle{Dans: dans, Tous: int(iv / time.Second), Texte: texteDans(dans)}
+}
+
+// texteDans : « 42 s », « 2 min 05 s », « 1 h 00 » (même forme que le script).
+func texteDans(s int) string {
+	switch {
+	case s < 60:
+		return strconv.Itoa(s) + " s"
+	case s < 3600:
+		return fmt.Sprintf("%d min %02d s", s/60, s%60)
+	}
+	return fmt.Sprintf("%d h %02d", s/3600, s%3600/60)
 }

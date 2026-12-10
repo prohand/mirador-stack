@@ -77,6 +77,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
 	m.HandleFunc("GET /machines/{nom}", c.limite(c.pageMachine))
 	m.HandleFunc("POST /machines/{nom}", c.admin(c.postMachine))
+	m.HandleFunc("GET /machines/{nom}/verify", c.admin(c.etatVerification)) // SPEC § 184
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
 	m.HandleFunc("POST /updates", c.admin(c.postMisesAJour))
@@ -1196,7 +1197,8 @@ func (c *Console) candidatsEquipement(ctx context.Context, collecteur int64) []s
 // retourVerifierSur : page où revenir après « Vérifier maintenant » (une
 // alerte ou une machine de cette console seulement).
 func retourVerifierSur(r string) bool {
-	if !strings.HasPrefix(r, "/alerts/") && !strings.HasPrefix(r, "/machines/") {
+	// /alerts?vue=… : page Alertes (bouton sur chaque ligne, SPEC § 184).
+	if !strings.HasPrefix(r, "/alerts/") && !strings.HasPrefix(r, "/alerts?") && !strings.HasPrefix(r, "/machines/") {
 		return false
 	}
 	return !strings.ContainsAny(r, "\\\r\n") && !strings.Contains(r, "//") && len(r) < 300
@@ -1271,6 +1273,16 @@ func (c *Console) postMachine(q *req) {
 				}
 				ok = "vérification demandée : résultat dans quelques secondes"
 			}
+		}
+		// Page Alertes (SPEC § 184) : envoyé par le script, sans recharger
+		// la page ; il suit ensuite l'état (GET …/verify).
+		if q.r.Header.Get("X-Requested-With") == "mirador" {
+			if err != nil {
+				repondreJSON(q.w, http.StatusOK, map[string]any{"ok": false, "message": q.T(err.Error())})
+			} else {
+				repondreJSON(q.w, http.StatusOK, map[string]any{"ok": true, "message": q.T(ok)})
+			}
+			return
 		}
 	case "actualiser":
 		// Relecture de la configuration et relance de l'assistant root
