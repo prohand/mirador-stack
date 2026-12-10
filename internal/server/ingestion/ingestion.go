@@ -162,7 +162,6 @@ type Ingestion struct {
 	// lignesHote : lignes de logs reçues par hôte (host) depuis le démarrage
 	// (courbes de volume des logs, SPEC § 18.20). 2 000 hôtes au plus.
 	lignesHote map[string]uint64
-	enCours    map[int64]int       // requêtes en cours par machine (2 au plus)
 	avertis    map[int64]time.Time // dernier avertissement de quota (journal)
 	// refus : dernier envoi refusé par machine (token reconnu mais adresse,
 	// empreinte ou lot refusés), montré sur la page de la machine. En
@@ -188,9 +187,9 @@ func Nouvelle(opt Options) *Ingestion {
 		opt:        opt,
 		auth:       NouvelleAuth(opt.DB),
 		quotas:     NouveauxQuotas(opt.Series),
-		places:     NouvellesPlaces(opt.MaxSimultanees),
-		legeres:    NouvellesPlaces(opt.MaxLegeres),
-		telech:     NouvellesPlaces(opt.MaxTelechargements),
+		places:     &Places{n: max(1, opt.MaxSimultanees), maxMachine: MaxDecodageMachine, toutesMethodes: true, attenteMachine: attentePlaceMachine},
+		legeres:    &Places{n: max(1, opt.MaxLegeres), maxMachine: func(int) int { return placesLegeresMachine }},
+		telech:     &Places{n: max(1, opt.MaxTelechargements), maxMachine: func(int) int { return 1 }, toutesMethodes: true},
 		parIP:      NouveauLimiteur(opt.RequetesIP, opt.RequetesIP*4, maxCles),
 		echecsIP:   NouveauLimiteur(opt.EchecsIP, 10, maxCles),
 		revoques:   NouveauLimiteur(opt.EchecsIP, 10, maxCles),
@@ -200,7 +199,6 @@ func Nouvelle(opt Options) *Ingestion {
 		recues:     make(map[int64]int64),
 		recuesNom:  make(map[string]int64),
 		lignesHote: make(map[string]uint64),
-		enCours:    make(map[int64]int),
 		avertis:    make(map[int64]time.Time),
 		refus:      make(map[int64]Refus),
 		ecartes:    make(map[int64]*pointsEcartes),
@@ -475,6 +473,34 @@ func (g *Ingestion) AccueillirTelechargement(w http.ResponseWriter, r *http.Requ
 	return g.accueillir(w, r, g.telech, 60)
 }
 
+// CleMachine : clé d'une machine dans les places par machine et la limite
+// de débit par machine.
+func CleMachine(id int64) string { return "m:" + strconv.FormatInt(id, 10) }
+
+// PrendreTelechargement : une place de téléchargement de binaire pour une
+// demande déjà authentifiée ailleurs (installation par jeton, SPEC
+// § 18.19). cle : un seul téléchargement en cours par clé (CleMachine, ou
+// une par jeton d'enrôlement). SPEC § 181 (revue du 10/12) : avant, ces
+// téléchargements (10 min d'écriture permises) ne prenaient aucune place ;
+// un jeton de déploiement fuité en ouvrait des centaines. Faux : la
+// réponse (503) est déjà écrite.
+func (g *Ingestion) PrendreTelechargement(w http.ResponseWriter, cle string) (liberer func(), ok bool) {
+	g.Compteurs.Requetes.Add(1)
+	if !g.telech.Prendre() {
+		g.refuser(w, http.StatusServiceUnavailable, "serveur occupé", 60)
+		return nil, false
+	}
+	if !g.telech.PrendreMachine(cle) {
+		g.telech.Rendre()
+		g.refuser(w, http.StatusServiceUnavailable, "téléchargement déjà en cours pour ce jeton", 60)
+		return nil, false
+	}
+	return func() {
+		g.telech.RendreMachine(cle)
+		g.telech.Rendre()
+	}, true
+}
+
 func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *Places, attente int) (m Machine, liberer func(), ok bool) {
 	g.Compteurs.Requetes.Add(1)
 	if !places.Prendre() {
@@ -550,37 +576,48 @@ func (g *Ingestion) accueillir(w http.ResponseWriter, r *http.Request, places *P
 		g.refuser(w, http.StatusServiceUnavailable, "base indisponible", 5)
 		return m, nil, false
 	}
-	cle := "m:" + strconv.FormatInt(m.ID, 10)
+	cle := CleMachine(m.ID)
 	if !g.parMachine.Prendre(cle, 1, maintenant) {
 		liberer()
 		g.refuser(w, http.StatusTooManyRequests, "trop de requêtes", g.parMachine.Attente(cle))
 		return m, nil, false
 	}
-	// Envois (POST : métriques, logs, battement) : 3 au plus en cours par
-	// machine, et un corps doit arriver en 30 s. Un token volé qui enverrait
-	// des corps très lentement ne prend donc pas toutes les places. Les
-	// lectures (GET : configuration, mise à jour) ne comptent pas.
-	if r.Method != http.MethodPost {
+	// Places par machine (SPEC § 181 (revue du 10/12)) : un token volé qui
+	// enverrait ses corps très lentement ne prend pas toutes les places.
+	//   - décodage (métriques, logs) : 1 place par machine sur un petit
+	//     parc (MaxDecodageMachine) ; une requête de la même machine attend
+	//     au plus 2 s que la première finisse, SANS tenir de place pendant
+	//     l'attente ;
+	//   - petites requêtes : 3 POST en cours au plus (les GET, configuration
+	//     gardée ouverte jusqu'à 45 s, ne comptent pas) ;
+	//   - téléchargements de binaires : 1 en cours par machine.
+	if r.Method != http.MethodPost && !places.toutesMethodes {
 		return m, liberer, true
 	}
-	g.mu.Lock()
-	if g.enCours[m.ID] >= placesParMachine {
-		g.mu.Unlock()
-		liberer()
-		g.refuser(w, http.StatusServiceUnavailable, "trop de requêtes en cours pour cette machine", 2)
-		return m, nil, false
-	}
-	g.enCours[m.ID]++
-	g.mu.Unlock()
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(delaiLectureCorps))
-	libererPlace := liberer
-	liberer = func() {
-		g.mu.Lock()
-		if g.enCours[m.ID]--; g.enCours[m.ID] <= 0 {
-			delete(g.enCours, m.ID)
+	if !places.PrendreMachine(cle) {
+		if places.attenteMachine <= 0 {
+			liberer()
+			g.refuser(w, http.StatusServiceUnavailable, "trop de requêtes en cours pour cette machine", attente)
+			return m, nil, false
 		}
-		g.mu.Unlock()
-		libererPlace()
+		liberer() // place commune rendue pendant l'attente
+		if !places.AttendreMachine(r.Context(), cle, places.attenteMachine) {
+			g.refuser(w, http.StatusServiceUnavailable, "trop de requêtes en cours pour cette machine", attente)
+			return m, nil, false
+		}
+		if !places.Prendre() {
+			places.RendreMachine(cle)
+			g.refuser(w, http.StatusServiceUnavailable, "serveur occupé", attente)
+			return m, nil, false
+		}
+	}
+	if r.Method == http.MethodPost {
+		// Le corps doit arriver en delaiLectureCorps (20 s).
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(delaiLectureCorps))
+	}
+	liberer = func() {
+		places.RendreMachine(cle)
+		places.Rendre()
 	}
 	return m, liberer, true
 }
@@ -598,10 +635,21 @@ func (g *Ingestion) Reverifier(r *http.Request) (Machine, error) {
 	return g.auth.VerifierSansCache(r.Context(), token, web.AdresseClient(r), r.Header.Get(protocole.EnteteEmpreinte), g.opt.Maintenant())
 }
 
-// placesParMachine, delaiLectureCorps : voir Accueillir.
+// Voir accueillir (SPEC § 181 (revue du 10/12)) :
+//   - placesLegeresMachine : petites requêtes POST en cours par machine ;
+//   - attentePlaceMachine : attente d'une place de décodage de la même
+//     machine (métriques et logs arrivés ensemble) ;
+//   - delaiLectureCorps : temps donné au corps d'un envoi pour arriver
+//     (30 s avant). Un lot fait ~50 à 100 Kio compressés : 20 s laissent
+//     passer moins de 5 Ko/s ; le plus gros permis (4 Mio) demande
+//     ~200 Ko/s.
+//
+// heurePlausible : au-delà, l'heure envoyée par la machine est refusée (horloge).
 const (
-	placesParMachine  = 3
-	delaiLectureCorps = 30 * time.Second
+	placesLegeresMachine = 3
+	attentePlaceMachine  = 2 * time.Second
+	delaiLectureCorps    = 20 * time.Second
+	heurePlausible       = 10 * 365 * 24 * time.Hour
 )
 
 // CleLimite : l'adresse (IPv4) ou son /64 (IPv6), clé des limites par adresse.
@@ -628,6 +676,14 @@ func (g *Ingestion) horloge(r *http.Request, m Machine, maintenant time.Time) (D
 		return 0, 0, false
 	}
 	dec, d := g.opt.Horloge.Juger(time.UnixMilli(ms), maintenant)
+	// SPEC § 181 (revue du 10/12) : « -9223372036854775808 » débordait
+	// (écart de -292 ans jugé « bon »). Une heure à plus de 10 ans de celle
+	// du serveur est refusée comme une horloge trop décalée : 409, l'agent
+	// garde son lot (une machine sans horloge matérielle démarre parfois en
+	// 1970, avant NTP ; un 400 lui ferait jeter son tampon).
+	if ms < maintenant.Add(-heurePlausible).UnixMilli() || ms > maintenant.Add(heurePlausible).UnixMilli() {
+		dec = HeureRefuse
+	}
 	g.mu.Lock()
 	g.decalages[m.ID] = d
 	g.mu.Unlock()
@@ -829,7 +885,7 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g.Compteurs.LignesIgnorees.Add(uint64(ignorees)) // #nosec G115 -- compteur ≥ 0
-	cle := "m:" + strconv.FormatInt(m.ID, 10)
+	cle := CleMachine(m.ID)
 	if len(lignes) > 0 && !g.lignes.Prendre(cle, float64(len(lignes)), maintenant) {
 		// Quota de logs dépassé : 429, l'agent garde le lot et réessaie plus
 		// tard (sa file est bornée : en cas de déluge durable, il jette les
