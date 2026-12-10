@@ -323,7 +323,7 @@ func (c *Console) retourOIDC(w http.ResponseWriter, r *http.Request) {
 	}
 	if e := v.Get("error"); e != "" {
 		if len(e) > 64 {
-			e = e[:64]
+			e = couperUTF8(e, 64)
 		}
 		echec("", "refus du fournisseur ("+e+")", "le fournisseur a refusé la connexion")
 		return
