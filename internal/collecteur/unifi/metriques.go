@@ -15,10 +15,23 @@ import (
 )
 
 // Bornes d'un relevé (protection mémoire et nombre de séries).
+// SPEC § 181 (revue du 10/12) : bornes appliquées dès la lecture de la
+// réponse (plus seulement dans Ajouter), y compris aux listes d'un
+// appareil et au nombre de sites.
 const (
-	maxAppareils = 300
-	maxClients   = 1000
-	maxPorts     = 64
+	maxSites        = 50
+	maxAppareils    = 300
+	maxClients      = 1000
+	maxSante        = 32 // sous-systèmes (wlan, lan, wan, www, vpn…)
+	maxPorts        = 64
+	maxTemperatures = 16
+	maxRadios       = 8
+	// maxPointsReleve : points d'un relevé au plus, tous sites compris.
+	// Un point pèse ~290 octets : 40 000 points ≈ 11 Mio. Sans cette borne,
+	// 300 appareils de 64 ports (57 Kio de JSON) donnaient ~160 000 points
+	// par site. Large pour un réseau domestique ou de petit bureau (20
+	// appareils de 24 ports et 1 000 clients : ~10 000 points).
+	maxPointsReleve = 40000
 )
 
 // propre : texte d'étiquette (UTF-8, sans caractère de contrôle, 64 au plus).
@@ -26,11 +39,18 @@ func propre(s string) string { return metrics.Propre(s, 64) }
 
 // Ajouter : métriques d'un site, noms et étiquettes d'unpoller.
 func Ajouter(b *metrics.Batch, site string, d Donnees) {
+	ajouter(b, site, d, b.Len()+maxPointsReleve)
+}
+
+// ajouter : comme Ajouter, en s'arrêtant (au début d'un appareil ou d'un
+// client) dès que le lot atteint plafond points. Rend false si le lot est
+// plein.
+func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 	L := metrics.L
 	s := L("site_name", propre(site))
 	nomsAP := map[string]string{}
 	for i, a := range d.Appareils {
-		if i >= maxAppareils {
+		if i >= maxAppareils || b.Len() >= plafond {
 			break
 		}
 		nom := propre(a.Nom)
@@ -86,7 +106,7 @@ func Ajouter(b *metrics.Batch, site string, d Donnees) {
 		}
 	}
 	for i, c := range d.Clients {
-		if i >= maxClients {
+		if i >= maxClients || b.Len() >= plafond {
 			break
 		}
 		nom := propre(c.Nom)
@@ -119,9 +139,13 @@ func Ajouter(b *metrics.Batch, site string, d Donnees) {
 			b.Add("unpoller_client_satisfaction_ratio", float64(c.Satisfaction)/100, lbl...)
 		}
 	}
-	for _, h := range d.Sante {
+	for i, h := range d.Sante {
+		if i >= maxSante || b.Len() >= plafond {
+			break
+		}
 		b.Add("unpoller_site_disconnected", float64(h.Deconnectes), s, L("subsystem", propre(h.Sous)))
 	}
+	return b.Len() < plafond
 }
 
 // Tourner : relevé du contrôleur à son rythme (un lot par relevé, instance
@@ -194,48 +218,50 @@ func (c *Client) Releve(ctx context.Context, b *metrics.Batch) error {
 			}
 			c.connecte = true
 		}
-		lus, err := c.lireSites(ctxR)
+		debut := b.Len()
+		err := c.lireSites(ctxR, b)
+		if err != nil {
+			// Rien de ce relevé ne reste dans le lot : un essai refait
+			// après une reconnexion n'ajoute rien en double, et un relevé
+			// en échec n'envoie que « up=0 » (comme avant).
+			b.Samples = b.Samples[:debut]
+		}
 		if errors.Is(err, errSession) && essai == 0 {
 			c.connecte = false
 			continue
 		}
-		if err != nil {
-			return err
-		}
-		for _, l := range lus {
-			Ajouter(b, l.site, l.d)
-		}
-		return nil
+		return err
 	}
 }
 
-type siteLu struct {
-	site string
-	d    Donnees
-}
-
-// lireSites : tout est lu avant d'écrire dans le lot (un essai refait
-// après une reconnexion n'ajoute rien en double).
-func (c *Client) lireSites(ctx context.Context) ([]siteLu, error) {
+// lireSites : sites lus et ajoutés au lot un par un (SPEC § 181, revue
+// du 10/12 : avant, tous les sites étaient gardés en mémoire avant d'être
+// écrits) ; 50 sites au plus, maxPointsReleve points au plus.
+func (c *Client) lireSites(ctx context.Context, b *metrics.Batch) error {
 	sites := c.cfg.Sites
 	if len(sites) == 0 {
 		tous, err := c.Sites(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, s := range tous {
 			sites = append(sites, s.Nom)
 		}
 	}
-	var out []siteLu
+	if len(sites) > maxSites {
+		sites = sites[:maxSites]
+	}
+	plafond := b.Len() + maxPointsReleve
 	for _, s := range sites {
 		d, err := c.LireSite(ctx, s)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		out = append(out, siteLu{s, d})
+		if !ajouter(b, s, d, plafond) {
+			return nil // lot plein : sites suivants ignorés
+		}
 	}
-	return out, nil
+	return nil
 }
 
 type erreurTexte string

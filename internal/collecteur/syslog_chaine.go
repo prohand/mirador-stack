@@ -182,7 +182,7 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 		case <-tf.C:
 			s.envoyerFlux()
 		case l := <-s.canal:
-			s.lot.Ajouter(l.Heure, s.masque.Masquer(l.Texte), logs.Champs{{"host", l.Hote}, {"ident", l.App}, {"level", l.Niveau}})
+			s.lot.Ajouter(l.Heure, s.masque.Masquer(l.Texte), champsLigne(l))
 			if s.lot.Plein() {
 				s.vider()
 			}
@@ -194,7 +194,7 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 			for {
 				select {
 				case l := <-s.canal:
-					s.lot.Ajouter(l.Heure, s.masque.Masquer(l.Texte), logs.Champs{{"host", l.Hote}, {"ident", l.App}, {"level", l.Niveau}})
+					s.lot.Ajouter(l.Heure, s.masque.Masquer(l.Texte), champsLigne(l))
 					continue
 				default:
 				}
@@ -205,6 +205,15 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 			return
 		}
 	}
+}
+
+// champsLigne : champs d'une ligne reçue. SPEC § 181 (revue du 10/12) :
+// « ident » repassé par NettoyerApp (déjà fait à la lecture : défense en
+// profondeur), jamais égal à protocole.IdentFlux ni commençant par
+// « mirador- » : seul envoyerFlux écrit des lignes de comptage, que le
+// serveur compte (jusqu'à 1 000 000 de blocages par ligne).
+func champsLigne(l syslog.Ligne) logs.Champs {
+	return logs.Champs{{"host", l.Hote}, {"ident", syslog.NettoyerApp(l.App)}, {"level", l.Niveau}}
 }
 
 // envoyerFlux : comptages des blocages entrants de la fenêtre écoulée, mis
