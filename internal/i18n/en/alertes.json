@@ -934,5 +934,20 @@
   "Mémoire engagée à %s de la limite sur %s": "Committed memory at %s of the limit on %s",
   "Socle de toute machine FreeBSD : seuils CPU, charge, mémoire, disque, inodes (UFS) et trafic réglables par machine, erreurs réseau et redémarrages.": "Base for any FreeBSD machine: CPU, load, memory, disk, inodes (UFS) and traffic thresholds adjustable per machine, network errors and reboots.",
   "FreeBSD": "FreeBSD",
-  "Windows": "Windows"
+  "Windows": "Windows",
+  "Seuils d'alerte": "Alert thresholds",
+  "CPU, mémoire, disque, réseau… pour cette machine seulement": "CPU, memory, disk, network… for this machine only",
+  "Seuils de la machine %s seulement : les autres machines gardent ceux du modèle ou de leur groupe.": "Thresholds of machine %s only: other machines keep those of the template or of their group.",
+  "Valeurs pour tout le parc ou un groupe": "Values for the whole fleet or a group",
+  "Vide = valeur du groupe ou du modèle (en grisé). Une valeur saisie ne vaut que pour cette machine.": "Empty = value of the group or template (greyed out). A value entered applies to this machine only.",
+  "Socle de toute machine Linux : services systemd, mises à jour en attente, et seuils CPU, charge, mémoire, disque, inodes, réseau, swap et I/O réglables par groupe ou par machine.": "Base for any Linux machine: systemd services, pending updates, and CPU, load, memory, disk, inode, network, swap and I/O thresholds adjustable per group or per machine.",
+  "Trafic sortant d'une interface : alerte au-dessus de": "Outbound traffic of an interface: alert above",
+  "Erreurs réseau d'une interface : alerte au-dessus de": "Network errors of an interface: alert above",
+  "Échanges avec le swap : alerte au-dessus de": "Swap activity: alert above",
+  "Disque occupé (I/O) : alerte au-dessus de": "Disk busy (I/O): alert above",
+  "par seconde": "per second",
+  "pages par seconde": "pages per second",
+  "% du temps": "% of the time",
+  "Trafic sortant élevé sur %s (%s) : %s Mbit/s": "High outbound traffic on %s (%s): %s Mbit/s",
+  "Disque %s occupé à %s du temps sur %s": "Disk %s busy %s of the time on %s"
 }

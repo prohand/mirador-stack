@@ -3,7 +3,7 @@
  "nom": "linux",
  "titre": "Linux",
  "icone": "machines",
- "description": "Socle de toute machine Linux : services systemd, mises à jour en attente, et seuils CPU, charge, mémoire, disque et inodes réglables par machine.",
+ "description": "Socle de toute machine Linux : services systemd, mises à jour en attente, et seuils CPU, charge, mémoire, disque, inodes, réseau, swap et I/O réglables par groupe ou par machine.",
  "detection": "count by (instance) (node_uname_info{sysname=\"Linux\"})",
  "config": {
   "systemd": true,
@@ -57,6 +57,38 @@
    "defaut": 800,
    "min": 1,
    "max": 100000
+  },
+  {
+   "nom": "trafic_sortant_mbits",
+   "titre": "Trafic sortant d'une interface : alerte au-dessus de",
+   "unite": "Mbit/s",
+   "defaut": 800,
+   "min": 1,
+   "max": 100000
+  },
+  {
+   "nom": "erreurs_reseau_s",
+   "titre": "Erreurs réseau d'une interface : alerte au-dessus de",
+   "unite": "par seconde",
+   "defaut": 1,
+   "min": 0.1,
+   "max": 100000
+  },
+  {
+   "nom": "swap_pages_s",
+   "titre": "Échanges avec le swap : alerte au-dessus de",
+   "unite": "pages par seconde",
+   "defaut": 100,
+   "min": 1,
+   "max": 1000000
+  },
+  {
+   "nom": "io_disque_pct",
+   "titre": "Disque occupé (I/O) : alerte au-dessus de",
+   "unite": "% du temps",
+   "defaut": 90,
+   "min": 10,
+   "max": 100
   }
  ],
  "regles": [
@@ -130,7 +162,7 @@
    "remplace": "SwapIntensif",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "rate(node_vmstat_pswpin[10m]) + rate(node_vmstat_pswpout[10m]) > 100",
+   "expr": "rate(node_vmstat_pswpin[10m]) + rate(node_vmstat_pswpout[10m]) > $swap_pages_s",
    "resume": "Échanges intensifs avec le swap sur {{ $labels.instance }}"
   },
   {
@@ -146,15 +178,15 @@
    "remplace": "IoDisqueSature",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "rate(node_disk_io_time_seconds_total[5m]) > 0.9",
-   "resume": "Disque {{ $labels.device }} occupé à plus de 90 % sur {{ $labels.instance }}"
+   "expr": "rate(node_disk_io_time_seconds_total[5m]) * 100 > $io_disque_pct",
+   "resume": "Disque {{ $labels.device }} occupé à {{ $value | humanize }} % du temps sur {{ $labels.instance }}"
   },
   {
    "nom": "LinuxErreursReseau",
    "remplace": "ErreursReseau",
    "pour": "15m",
    "gravite": "warning",
-   "expr": "rate(node_network_receive_errs_total[10m]) + rate(node_network_transmit_errs_total[10m]) > 1",
+   "expr": "rate(node_network_receive_errs_total[10m]) + rate(node_network_transmit_errs_total[10m]) > $erreurs_reseau_s",
    "resume": "Erreurs réseau sur {{ $labels.device }} ({{ $labels.instance }})"
   },
   {
@@ -179,6 +211,13 @@
    "gravite": "warning",
    "expr": "rate(node_network_receive_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\"}[5m]) * 8 / 1000000 > $trafic_mbits",
    "resume": "Trafic entrant élevé sur {{ $labels.device }} ({{ $labels.instance }}) : {{ $value | humanize }} Mbit/s"
+  },
+  {
+   "nom": "LinuxTraficSortantEleve",
+   "pour": "10m",
+   "gravite": "warning",
+   "expr": "rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|docker.*|br-.*\"}[5m]) * 8 / 1000000 > $trafic_sortant_mbits",
+   "resume": "Trafic sortant élevé sur {{ $labels.device }} ({{ $labels.instance }}) : {{ $value | humanize }} Mbit/s"
   }
  ]
 }
