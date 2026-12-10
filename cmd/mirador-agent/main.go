@@ -201,7 +201,12 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 	// Pannes vues tout de suite (SPEC § 98) : relevé immédiat, et le serveur
 	// est prévenu (s'il est connu).
 	veilleur := &veille.Veilleur{Systemd: cfg.Systemd, Journal: journal, Garder: gardeServices(cfg),
-		Signaler: func(protocole.EvenementAgent) { a.Reveiller() }}
+		Signaler: func(e protocole.EvenementAgent) { reveillerPour(a, e) }}
+	// Conteneurs vus en direct (SPEC § 185) : seulement si leurs métriques
+	// sont relevées (sinon le relevé immédiat n'apprendrait rien).
+	if cfg.Docker != "" && cfg.DockerMetriques {
+		veilleur.Docker = cfg.Docker
+	}
 	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée)
 	if cfg.Serveur != "" {
 		lien := &distant.Lien{Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal,
@@ -220,9 +225,13 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 		// pas de relevé immédiat.
 		a.SignalerConnexions(func(e protocole.EvenementAgent) { lien.Signaler(ctxCollecte, e) })
 		veilleur.Signaler = func(e protocole.EvenementAgent) {
-			journal.Info("vu en direct", "type", e.Type, "objet", e.Objet)
-			a.Reveiller()
-			lien.Signaler(ctxCollecte, e)
+			if e.Type == protocole.EvenementDockerEtat { // démarrage, arrêt normal : courant
+				journal.Debug("vu en direct", "type", e.Type, "objet", e.Objet, "texte", e.Texte)
+			} else {
+				journal.Info("vu en direct", "type", e.Type, "objet", e.Objet, "texte", e.Texte)
+			}
+			lien.Signaler(ctxCollecte, e) // envoi en arrière-plan, parti avant le relevé
+			reveillerPour(a, e)
 		}
 	}
 	if runtime.GOOS != "windows" { // /proc et systemd : rien à surveiller sous Windows
@@ -348,4 +357,14 @@ func installateur(dossierBin, chemin string) *majagent.Installateur {
 		return nil
 	}
 	return majagent.NewInstallateur(dossierBin, chemin)
+}
+
+// reveillerPour : relevé immédiat après un événement de la veille ; un
+// événement Docker fait lire Docker aussi (SPEC § 185).
+func reveillerPour(a *agent.Agent, e protocole.EvenementAgent) {
+	if e.Type == protocole.EvenementDocker || e.Type == protocole.EvenementDockerEtat {
+		a.ReveillerDocker()
+		return
+	}
+	a.Reveiller()
 }

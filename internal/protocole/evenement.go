@@ -23,6 +23,24 @@ const (
 	// adresse source ; Texte : « utilisateur · méthode ». Le serveur ne
 	// garde que les adresses publiques jamais vues sur la machine.
 	EvenementSSH = "ssh"
+	// Conteneurs Docker vus en direct (SPEC § 185). EvenementDocker : vraie
+	// panne (arrêt avec un code non nul, tué faute de mémoire, test de
+	// santé en échec), notée comme les autres. EvenementDockerEtat :
+	// simple changement (démarrage, arrêt normal, de nouveau sain) : le
+	// serveur réévalue les alertes sans rien noter (les conteneurs
+	// ponctuels, sauvegardes et tâches, rempliraient le journal). Objet :
+	// nom du conteneur ; Texte : un des TexteDocker….
+	EvenementDocker     = "docker"
+	EvenementDockerEtat = "docker-etat"
+)
+
+// Textes d'un événement Docker (fixes, sauf le code de sortie).
+const (
+	TexteDockerOOM     = "oom"       // tué faute de mémoire
+	TexteDockerMalade  = "unhealthy" // test de santé en échec
+	TexteDockerSain    = "healthy"   // de nouveau sain
+	TexteDockerDemarre = "start"     // démarré
+	PrefixeDockerCode  = "code "     // arrêté : « code 137 »
 )
 
 // EvenementAgent : une panne vue par l'agent.
@@ -44,6 +62,10 @@ func (e *EvenementAgent) Valider() error {
 		}
 	case EvenementOOM:
 		e.Objet = ""
+	case EvenementDocker, EvenementDockerEtat:
+		if !reUnite.MatchString(e.Objet) {
+			return errors.New("conteneur invalide")
+		}
 	case EvenementSSH:
 		a, err := netip.ParseAddr(e.Objet)
 		if err != nil {

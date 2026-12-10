@@ -173,5 +173,9 @@
   "Afficher cette liste": "Show this list",
   "Échap": "Esc",
   "Fermer une boîte ou un panneau": "Close a dialog or a panel",
-  "Fermer": "Close"
+  "Fermer": "Close",
+  "Vérification…": "Checking…",
+  "Vérifier": "Check",
+  "prochain contrôle dans %s": "next check in %s",
+  "contrôle en cours…": "checking…"
 }

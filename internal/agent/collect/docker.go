@@ -51,26 +51,37 @@ type Docker struct {
 // « unix:///chemin/vers/socket » (déjà validée par la configuration).
 func NewDocker(adresse string) (*Docker, error) {
 	d := &Docker{delai: 20 * time.Second}
-	transport := &http.Transport{MaxIdleConns: 2, IdleConnTimeout: 2 * time.Minute}
-	u, err := url.Parse(adresse)
+	base, transport, err := TransportDocker(adresse)
 	if err != nil {
 		return nil, err
 	}
+	transport.MaxIdleConns, transport.IdleConnTimeout = 2, 2*time.Minute
+	d.base = base
+	d.client = &http.Client{Transport: transport, Timeout: 10 * time.Second}
+	return d, nil
+}
+
+// TransportDocker : adresse de base des requêtes et transport HTTP vers le
+// proxy Docker (« http://127.0.0.1:2375 » ou « unix:///chemin »). Partagé
+// avec l'écoute des événements (veille, SPEC § 185).
+func TransportDocker(adresse string) (string, *http.Transport, error) {
+	transport := &http.Transport{}
+	u, err := url.Parse(adresse)
+	if err != nil {
+		return "", nil, err
+	}
 	switch u.Scheme {
 	case "http":
-		d.base = strings.TrimRight(adresse, "/")
+		return strings.TrimRight(adresse, "/"), transport, nil
 	case "unix":
 		chemin := u.Path
 		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var dialer net.Dialer
 			return dialer.DialContext(ctx, "unix", chemin)
 		}
-		d.base = "http://docker"
-	default:
-		return nil, fmt.Errorf("adresse Docker %q : http:// ou unix:// attendu", adresse)
+		return "http://docker", transport, nil
 	}
-	d.client = &http.Client{Transport: transport, Timeout: 10 * time.Second}
-	return d, nil
+	return "", nil, fmt.Errorf("adresse Docker %q : http:// ou unix:// attendu", adresse)
 }
 
 func (d *Docker) Nom() string { return "docker" }

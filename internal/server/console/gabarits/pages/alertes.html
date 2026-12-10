@@ -3,6 +3,7 @@
 {{template "onglets-alertes" "alertes"}}
 <div class="barre-alertes"><span class="segment">{{range $x := (liste "machine" "regle" "site" "liste")}}<a href="/alerts?vue={{$x}}"{{if eq $x $.D.Vue.Vue}} class="actif"{{end}}>{{if eq $x "machine"}}{{t "Par machine"}}{{else if eq $x "regle"}}{{t "Par règle"}}{{else if eq $x "site"}}{{t "Par site"}}{{else}}{{t "Liste"}}{{end}}</a>{{end}}</span>
 <span class="maj">{{t "Mis à jour toutes les 30 s"}}</span></div>
+<div class="message" data-verif-message role="status" hidden></div>
 <div data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}{{with .D.Vue.Gravite}}&amp;gravite={{.}}{{end}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
 {{$f := .D.Frise}}<section class="carte" id="frise"><div class="barre-alertes"><h2>{{t "Historique"}}</h2>
 <span class="segment"><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=24h{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=7j{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>{{t "7 jours"}}</a></span></div>

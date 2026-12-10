@@ -265,7 +265,8 @@
 <button name="duree_ack" value="4h">4 h</button><button name="duree_ack" value="24h">24 h</button><button name="duree_ack" value="fin">{{t "jusqu'à la fin"}}</button></form></details>{{end}}
 {{if .Admin}}<details class="menu-silence"><summary>{{t "Silence ▾"}}</summary><form method="post" action="/alerts/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence"><input type="hidden" name="retour" value="{{.Retour}}">
 <button name="duree" value="1h">1 h</button><button name="duree" value="4h">4 h</button><button name="duree" value="24h">24 h</button></form></details>{{end}}
-<a class="bouton secondaire petit" href="/alerts/{{.A.ID}}#graphique">{{t "Graphique"}}</a></div>{{end}}
+<a class="bouton secondaire petit" href="/alerts/{{.A.ID}}#graphique">{{t "Graphique"}}</a>
+{{/* « Vérifier maintenant » sur la ligne (SPEC § 184) : envoyé par le script sans recharger la page (formulaire classique sans script). Agent trop ancien : rien (la raison est sur la page de l'alerte). */}}{{if and .Admin .V}}{{if .V.Possible}}{{if .V.EnAttente}}<span class="pastille info verif-attente" data-verif-attente="{{.V.Machine}}" role="status">↻ {{t "Vérification…"}}</span>{{else}}<form method="post" action="/machines/{{.V.Machine}}" class="enligne" data-verifier-vite="{{.V.Machine}}">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="verifier"><input type="hidden" name="retour" value="{{.Retour}}"><button class="secondaire petit" title="{{t "L'agent relit tout de suite ses services, puis l'assistant root son pare-feu, SMART et certificats. Rien n'est lancé sur la machine."}}">↻ {{t "Vérifier"}}</button></form>{{end}}{{end}}{{end}}</div>{{end}}
 {{define "alertes-en-cours"}}{{$v := .D}}<div data-nb-alertes="{{$v.Total}}">
 {{template "sites-injoignables" $v.Sites}}
 <div class="resume-alertes">
@@ -284,8 +285,8 @@
 {{range $g.Alertes}}<tr class="ligne-alerte" data-depuis="{{.Depuis}}"><td>{{template "gravite" .Gravite}}</td>
 <td><a class="titre" href="/alerts/{{.ID}}" title="{{tf `Règle %s` .Regle}}">{{nomAlerte .Regle}}</a>{{if and (eq $v.Vue "regle") .Machine}} · <a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}<span class="resume">{{message .Resume}}</span>
 {{if .Absente}}<span class="pastille attention" title="{{t "La machine n'envoie plus rien : l'alerte reste ouverte jusqu'au retour des données"}}">{{tf "Données absentes depuis %s" (valeur .Absente)}}</span>{{end}}{{if eq .Etat "en_attente"}}<span class="pastille">{{t "En attente"}}</span>{{end}}{{if .Acquittee}}<span class="pastille ok">{{t "Acquittée"}}</span>{{end}}{{if .Sourdine}}<span class="pastille info">{{tf "Sourdine : %s" (t .Sourdine)}}</span>{{end}}</td>
-<td>{{if .Courbe}}{{.Courbe}}{{else}}<span class="pale">—</span>{{end}}</td><td class="nombre">{{depuisMs .Depuis}}</td>
-<td>{{template "action-alerte" (dict "Admin" $.Admin "CSRF" $.CSRF "A" . "Retour" $v.Retour)}}</td></tr>{{end}}
+<td>{{if .Courbe}}{{.Courbe}}{{else}}<span class="pale">—</span>{{end}}</td><td class="nombre">{{depuisMs .Depuis}}{{with .Prochain}}<small class="prochain-controle" data-prochain="{{.Dans}}" data-tous="{{.Tous}}" title="{{t "Prochaine évaluation de la règle sur les dernières données reçues"}}">{{tf "prochain contrôle dans %s" .Texte}}</small>{{end}}</td>
+<td>{{template "action-alerte" (dict "Admin" $.Admin "CSRF" $.CSRF "A" . "V" .Verif "Retour" $v.Retour)}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}
 {{else}}<section class="carte"><p class="vide">{{t "Aucune alerte en cours."}}</p></section>{{end}}
 {{template "liste-prises" (dict "L" $v.Prises "Admin" $.Admin "CSRF" $.CSRF "Retour" $v.Retour)}}
