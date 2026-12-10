@@ -32,6 +32,13 @@ const (
 	dureeAttente    = 10 * time.Minute
 	maxAttentes     = 500
 	dureeDecouverte = time.Hour
+	// attentesParAdresse : connexions en cours gardées par adresse (ou par
+	// /64 en IPv6) ; au-delà, la plus ancienne de cette adresse est
+	// remplacée (revue du 10/12, SPEC § 181), comme defisParAdresse.
+	attentesParAdresse = 10
+	// dureeLiaisonOIDC : délai entre le code 2FA et le départ vers le
+	// fournisseur pour « Lier mon compte ».
+	dureeLiaisonOIDC = 5 * time.Minute
 )
 
 // ReglagesOIDC : réglages enregistrés (le secret, chiffré).
@@ -112,7 +119,8 @@ type etatOIDC struct {
 type attenteOIDC struct {
 	state, nonce, verif string
 	suite               string
-	lier                int64 // compte à lier (« Mon compte »), 0 pour une connexion
+	lier                int64  // compte à lier (« Mon compte »), 0 pour une connexion
+	adresse             string // adresse (IPv4) ou /64 (IPv6) du demandeur
 	le                  time.Time
 }
 
@@ -148,24 +156,49 @@ func (c *Console) clientOIDC(r ReglagesOIDC) (oidc.Client, error) {
 }
 
 // noterAttente : nouvelle connexion en cours ; renvoie la valeur du cookie.
-func (c *Console) noterAttente(a attenteOIDC) (string, bool) {
+//
+// Revue du 10/12 (SPEC § 181) : avant, 500 GET /login/oidc anonymes venus
+// d'une seule adresse remplissaient la table et la connexion unique était
+// refusée à tous pendant 10 min. Maintenant :
+//   - une adresse (ou son /64) ne garde que attentesParAdresse connexions
+//     en cours : la plus ancienne des siennes est remplacée ;
+//   - table pleine (beaucoup d'adresses) : la plus ancienne de toutes est
+//     remplacée, jamais de refus (au pire, une personne lente recommence).
+func (c *Console) noterAttente(a attenteOIDC) string {
 	e := &c.oidc
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.attentes == nil {
 		e.attentes = map[string]attenteOIDC{}
 	}
+	a.adresse = auth.CleAdresse(a.adresse)
+	// Ménage des attentes expirées ; au passage, celles de cette adresse
+	// sont comptées, et la plus ancienne (de l'adresse, de toutes) repérée.
+	n, vieilleAdresse, vieille := 0, "", ""
 	for k, x := range e.attentes {
 		if a.le.Sub(x.le) > dureeAttente {
 			delete(e.attentes, k)
+			continue
+		}
+		if vieille == "" || x.le.Before(e.attentes[vieille].le) {
+			vieille = k
+		}
+		if x.adresse == a.adresse {
+			n++
+			if vieilleAdresse == "" || x.le.Before(e.attentes[vieilleAdresse].le) {
+				vieilleAdresse = k
+			}
 		}
 	}
-	if len(e.attentes) >= maxAttentes {
-		return "", false
+	switch {
+	case n >= attentesParAdresse:
+		delete(e.attentes, vieilleAdresse)
+	case len(e.attentes) >= maxAttentes:
+		delete(e.attentes, vieille)
 	}
 	cle := oidc.Aleatoire()
 	e.attentes[cle] = a
-	return cle, true
+	return cle
 }
 
 // prendreAttente : la connexion en cours de ce navigateur (une seule fois).
@@ -197,10 +230,8 @@ func (c *Console) partirOIDC(w http.ResponseWriter, r *http.Request, a attenteOI
 		return err
 	}
 	a.state, a.nonce, a.verif = oidc.Aleatoire(), oidc.Aleatoire(), oidc.Aleatoire()
-	cle, ok := c.noterAttente(a)
-	if !ok {
-		return errors.New("trop de connexions en cours : réessayer dans quelques minutes")
-	}
+	a.adresse = web.AdresseClient(r).String()
+	cle := c.noterAttente(a)
 	// Cookie lié au navigateur : un code reçu ailleurs ne sert à rien.
 	// SameSite=Lax : envoyé au retour du fournisseur (navigation GET).
 	http.SetCookie(w, &http.Cookie{Name: nomCookieOIDC, Value: cle, Path: "/login/oidc", MaxAge: int(dureeAttente.Seconds()),
@@ -222,13 +253,40 @@ func (c *Console) debutOIDC(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// GET /account/oidc?jeton=CSRF : « Lier mon compte » (compte connecté).
-// Un lien plutôt qu'un formulaire : « form-action 'self' » bloquerait la
-// redirection vers le fournisseur ; le jeton CSRF de la session est vérifié
-// (sinon une page tierce lancerait la liaison à l'insu de la personne).
+// « Lier mon compte » (compte connecté), en deux temps (revue du 10/12,
+// SPEC § 181 ; même mécanisme que l'ajout d'une passkey) :
+//
+//  1. POST /account/oidc : code 2FA ressaisi (verifierCodeFrais) ; la
+//     liaison est permise pour cette session pendant 5 min, une fois ;
+//  2. GET /account/oidc (bouton « Continuer chez le fournisseur ») : départ
+//     vers le fournisseur. Un lien plutôt qu'un formulaire : « form-action
+//     'self' » bloquerait la redirection vers le fournisseur après un POST.
+//
+// Avant : un simple lien GET avec le jeton CSRF dans l'adresse ; une session
+// volée (sans le téléphone) pouvait lier le compte à l'identité de
+// l'attaquant et garder ainsi une porte d'entrée.
+func (c *Console) postLierOIDC(q *req) {
+	err := c.verifierCodeFrais(q)
+	if err == nil {
+		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.LiaisonOIDCLe = q.t })
+	}
+	c.retour(q, "/account#oidc", err, "code accepté : continuer chez le fournisseur (5 minutes)")
+}
+
+// liaisonPermise : vrai si un code 2FA juste a été donné il y a moins de
+// 5 min pour lier le compte.
+func liaisonPermise(s *auth.Session, t time.Time) bool {
+	return !s.LiaisonOIDCLe.IsZero() && t.Sub(s.LiaisonOIDCLe) <= dureeLiaisonOIDC
+}
+
 func (c *Console) lierOIDC(q *req) {
-	if subtle.ConstantTimeCompare([]byte(q.r.URL.Query().Get("jeton")), []byte(q.s.CSRF)) != 1 || q.s.CSRF == "" {
-		c.retour(q, "/account", errors.New("lien expiré : recommencer depuis « Mon compte »"), "")
+	permis := false
+	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
+		permis = liaisonPermise(s, q.t)
+		s.LiaisonOIDCLe = time.Time{} // une seule fois
+	})
+	if !permis {
+		c.retour(q, "/account#oidc", errors.New("demande expirée : recommencer avec un code 2FA"), "")
 		return
 	}
 	if err := c.partirOIDC(q.w, q.r, attenteOIDC{lier: q.u.ID, le: q.t}); err != nil {
@@ -375,6 +433,7 @@ func (c *Console) compteNouvelleIdentite(ctx context.Context, reg ReglagesOIDC, 
 		if err := auth.LierOIDC(ctx, c.db, nom, sujet, ip, t); err != nil {
 			return auth.Utilisateur{}, err
 		}
+		c.prevenirLienOIDC(nom, ip, t)
 	case errors.Is(err, auth.ErrUtilisateurInconnu):
 		if !reg.Creer {
 			return auth.Utilisateur{}, errors.New("aucun compte de ce nom dans mirador : demander à un administrateur")
@@ -416,6 +475,9 @@ func (c *Console) finirLiaison(w http.ResponseWriter, r *http.Request, compte in
 		}
 	}
 	c.oublierComptes()
+	if err == nil {
+		c.prevenirLienOIDC(u.Nom, ip, t)
+	}
 	c.sessions.Modifier(s.Empreinte, func(x *auth.Session) {
 		if err != nil {
 			x.Alerte = err.Error()
@@ -424,6 +486,14 @@ func (c *Console) finirLiaison(w http.ResponseWriter, r *http.Request, compte in
 		}
 	})
 	http.Redirect(w, r, "/account#oidc", http.StatusSeeOther)
+}
+
+// prevenirLienOIDC : un compte vient d'être lié à une identité du
+// fournisseur (nouveau moyen d'entrer) ; l'administrateur est prévenu par
+// les canaux de notification (revue du 10/12, SPEC § 181).
+func (c *Console) prevenirLienOIDC(nom, ip string, t time.Time) {
+	c.prevenirSecurite("oidc|"+nom, "🔗 mirador : le compte « "+nom+" » a été lié à une identité de connexion unique.\nAdresse : "+ip+
+		"\nSi ce n'est pas vous : retirer le lien (page Utilisateurs) et changer le mot de passe.", t)
 }
 
 // --- Réglages › Connexion unique ------------------------------------------------------

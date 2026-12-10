@@ -248,7 +248,11 @@ func IPClient(proxys []netip.Prefix) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ip := adresseConnexion(r.RemoteAddr)
 			if deConfiance(ip, proxys) {
-				if x := r.Header.Get("X-Forwarded-For"); x != "" {
+				// Toutes les lignes de l'en-tête, jointes (revue du 10/12,
+				// SPEC § 181) : Header.Get ne lit que la première ; un client
+				// qui envoie son propre X-Forwarded-For, suivi de la ligne
+				// ajoutée par le proxy, aurait choisi son adresse.
+				if x := strings.Join(r.Header.Values("X-Forwarded-For"), ","); x != "" {
 					parties := strings.Split(x, ",")
 					if a, err := netip.ParseAddr(strings.TrimSpace(parties[len(parties)-1])); err == nil {
 						ip = a.Unmap()

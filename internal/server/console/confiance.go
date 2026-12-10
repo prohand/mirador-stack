@@ -26,9 +26,11 @@ func (c *Console) confiancePermise(r *http.Request) bool {
 // noterConfiance : connexion complète d'un appareil de confiance ; garde
 // l'empreinte sur disque et pose un cookie daté. Renvoie false si la base
 // refuse (le cookie reste alors un cookie de session ordinaire).
-func (c *Console) noterConfiance(w http.ResponseWriter, r *http.Request, id string, s *auth.Session, ip string, t time.Time) bool {
+// generation : celle du compte relue après la connexion (pas celle de la
+// session d'avant le code : la création de la 2FA l'augmente).
+func (c *Console) noterConfiance(w http.ResponseWriter, r *http.Request, id string, utilisateur, generation int64, ip string, t time.Time) bool {
 	_, max := c.securite.Load().DureesConfiance()
-	a := auth.Confiance{Empreinte: auth.EmpreinteDe(id), UtilisateurID: s.UtilisateurID, Generation: s.Generation,
+	a := auth.Confiance{Empreinte: auth.EmpreinteDe(id), UtilisateurID: utilisateur, Generation: generation,
 		CreeLe: t, VuLe: t, Adresse: ip, Appareil: auth.AppareilDe(r.UserAgent())}
 	if err := auth.EnregistrerConfiance(r.Context(), c.db, a); err != nil {
 		c.journal.Warn("appareil de confiance non enregistré", "erreur", err)
