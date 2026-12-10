@@ -6121,6 +6121,9 @@ amélioration de l'onglet existant « Messages regroupés » (§ 33).
   de chaque courbe, une case pour toutes les courbes de la page, à côté du
   choix de la période, retenue par le navigateur.
 - Rien côté serveur (stockage local du navigateur).
+- **Mis à jour le 10/12 (§ 182)** : la période est retenue par le compte
+  (plus par le navigateur) et n'est plus reprise par la page Logs, qui
+  s'ouvre toujours sur 1 h.
 
 ## 58. Ctrl+K enrichi (idée de New Relic, demande du 18/11) **[Fait, validé le 25/11]**
 
@@ -11782,3 +11785,120 @@ Rien n'augmente le budget : les bornes réduisent la mémoire maximale
 ligne syslog, quelques comparaisons par session ou connexion, une ligne et
 un déclencheur en base. À remesurer en vrai après installation
 (PROGRES.md).
+
+## 182. Revue de l'interface du 10/12 (demande de l'utilisateur) **[Fait, à valider]**
+
+Parcours complet de la démo (360 pages) puis correction de tous les bugs
+trouvés et des améliorations A1 à A12 acceptées. Branche
+`claude/interface-web-1012` (part de la branche du § 181).
+
+### 182.1 Bugs corrigés
+- **Liens morts** : détail d'un collecteur (404) ; alerte dont la règle a
+  été renommée ou supprimée (lien vers la règle, le modèle, ou « supprimée
+  ou renommée depuis ») ; 404 de `/rules/edit/{nom}` avec des liens utiles
+  (règles, historique filtré `?regle=`, alertes) ; IPAM : machine disparue
+  marquée « (absente) », sans lien.
+- **Ancres IPAM en double** : suffixes -2, -3… (`ancresUniques`).
+- **Page Alertes** : formulaire, frise et pages gardent vue, période,
+  filtres et ancre ; « ← Plus récentes · Plus anciennes → » (curseur
+  `apres`, `Filtre.Apres`) ; le filtre texte reste après un rechargement.
+- **Rechargement des zones** : rien n'est remplacé si le HTML est le même ;
+  pas de rechargement si un menu est ouvert ; blocs repliables et focus
+  gardés ; au retour sur l'onglet, rechargement seulement si le dernier
+  date de plus d'un intervalle (aussi pour les courbes).
+- **Flux bloqués en direct** : flux fermé quand l'onglet est caché,
+  rouvert au retour.
+- **Tri retenu par tableau** (clé tirée de l'id ou du titre, plus du
+  numéro) ; les anciens tris retenus sont perdus une fois.
+- **Échap en « Modifier le menu / la vue »** : ignoré si une boîte est
+  ouverte, confirmation si quelque chose a changé.
+- **Assistant de requête** : 401 → connexion, autre erreur → message.
+- **Confirmations manquantes** : supprimer une maintenance, un
+  utilisateur, une machine.
+- **CSP** : `style=` de l'ajout de machine remplacé par une classe.
+- **Mobile** : pastille longue des certificats sur plusieurs lignes.
+- **Contraste de la ruche** : #15803D et #B45309.
+- **Heures des courbes** : au fuseau de mirador (`data-fuseau`, `tzDate`
+  de uPlot), plus celui du navigateur ; CSV en ISO 8601 avec décalage
+  (`2026-12-10T11:12:00+01:00`), en-tête « Heure (Europe/Paris) ».
+- **Ctrl+K « Récents »** : chemin sans période, pas de page 404 ; filtre
+  des pages exclues corrigé (`/login`, `/first-admin`, `/fragments`,
+  `/data`).
+
+### 182.2 Améliorations (A1 à A12, numéros du rapport)
+- **A1 rechargement des zones** : voir ci-dessus (contenu identique non
+  remplacé, menus ouverts respectés, état et focus gardés).
+- **A2 double envoi** : bouton désactivé pendant un POST (rendu au retour
+  arrière ou après 10 s).
+- **A3 choix retenus côté serveur** : période, Résumé/Ruche, vue des
+  conteneurs et vue des alertes, en base (`0056_vues_utilisateur.sql`,
+  quatre colonnes texte). Le serveur applique la vue directement : plus
+  de redirection JS ni de double chargement. Reprise unique de l'ancien
+  `localStorage` (`POST /account/views`, ne remplit que les valeurs
+  vides). /logs garde 1 h (§ 57 mis à jour).
+- **A4 scripts à la demande** : uPlot, `graphes.js`, `passkey.js`
+  seulement sur les pages qui ont une courbe (`data-courbe`) ou une
+  passkey. `push.js` reste partout (pastille, service worker).
+  Avec, pour le poids des pages : **cache** des fichiers statiques avec
+  `?v=` (polices comprises) en `immutable`, un an (avant, une réponse 304
+  renvoyait `no-store`) ; **compression** gzip niveau 5 des pages HTML à
+  partir de 1 Kio, compresseurs réutilisés (pool), jamais pour le flux
+  SSE, HEAD, 204, 304, 206.
+- **A5 quitter un formulaire modifié** : avertissement du navigateur.
+- **A6 alertes plus pratiques** : tuiles de gravité qui filtrent
+  (`gravite=`) ; vue retenue (A3) ; menu « Trier » sur téléphone pour les
+  alertes en cours et le parc (titres cachés en cartes).
+- **A7 impression** : bloc `@media print` (menus, boutons, filtres
+  masqués, thème clair, tableaux en entier). Limite : courbes non
+  affichées pas encore chargées.
+- **A8 historique des envois** : 300 derniers, filtres canal et statut,
+  pages ; le texte d'un message s'ouvre dans le panneau
+  (`/deliveries/{id}`) au lieu d'être dans la page.
+- **A9 raccourcis clavier** : « ⌘ K » affiché sur Mac, « / » vers le champ
+  de filtre de la page, « ? » pour la liste des raccourcis ; jamais
+  pendant une saisie ni avec Ctrl, Alt ou ⌘.
+- **A10 écran mural et page de statut** : rechargement en fond
+  (`recharge-page.js`, `/status.js`), la page reste si le serveur
+  redémarre (nouvel essai sous 15 s), « mis à jour il y a N s » (orange
+  après 2 min), bandeau si la session de l'écran mural expire. Sans
+  JavaScript : `<meta refresh>` dans `<noscript>`.
+- **A11 libellés** : « Filtrer » partout ; « Supprimer » quand on
+  supprime vraiment ; « Effacer » pour vider un filtre ou la 2FA.
+- **A12 manifeste en anglais** : `mirador.en.webmanifest`, tiré une fois
+  au démarrage du manifeste français et du catalogue ; chaque page donne
+  le manifeste de sa langue.
+
+### 182.3 Coût (mesuré)
+| | Avant | Après |
+|---|---|---|
+| `/logs` envoyé | 187 Kio | 14 Kio (gzip) |
+| `/` envoyé | 37 Kio | 8 Kio |
+| `/rules` envoyé | 119 Kio | 11 Kio |
+| Requêtes par page, cache chaud | 5 (page + 4 polices) | 1 |
+| Page sans courbe | uPlot + graphes + passkey | ~40 Kio gzip de moins |
+| mirador.js (gzip) | 44,3 Kio | 47,5 Kio |
+| mirador.css (gzip) | 52,1 Kio | 53,4 Kio |
+| recharge-page.js (gzip) | – | 2,0 Kio |
+
+- **CPU serveur** : gzip niveau 5 ≈ 0,5 ms pour 250 Kio (niveau 9 : 3,6 ms
+  pour 22 % de moins, écarté) ; recherche des scripts ≈ 0,05 ms par page.
+  Gain : plus de double construction de page quand une vue était retenue
+  (redirection JS supprimée).
+- **Mémoire serveur** : ≈ 800 Kio par compresseur, seulement pendant une
+  réponse (pool) ; 34 Ko alloués par page compressée.
+- **Base** : quatre colonnes texte, lues avec le compte (déjà en cache
+  10 s) ; une écriture seulement quand le choix change.
+- **Navigateur** : `formatToParts` pour une dizaine de graduations, rien
+  de mesurable ; aucune bibliothèque ajoutée (`tzDate` est dans uPlot
+  1.6.32).
+
+### 182.4 Modèle de menaces
+| Menace | Réponse |
+|---|---|
+| BREACH (compression + jeton CSRF dans la page) | cookie de session `SameSite=Strict` : une page ouverte depuis un autre site arrive sans session, donc sans jeton ; risque faible, noté |
+| Fuite par le flux SSE compressé | SSE jamais compressé |
+| Préférence changée par un lien externe | liste fermée de valeurs ; une période retenue ne touche aucune donnée ; `POST /account/views` exige le jeton CSRF |
+| Noms de colonnes tirés de la requête | non : écrits dans le code |
+| Texte d'un envoi lu par un compte limité | `/deliveries/{id}` : même droit que la page des envois (lecture, pas les comptes limités) ; le texte ne contient pas de secret |
+| Script sur la page de statut publique | un seul fichier, `/status.js`, sans script en ligne ni cookie ; CSP inchangée (§ 84 mis à jour) |
+| Contenu rechargé injecté dans la page | lu par `DOMParser`, scripts en ligne toujours bloqués par la CSP |
