@@ -299,3 +299,34 @@ func TestConfiancePremiereConnexion(t *testing.T) {
 		t.Errorf("appareil de confiance refusé après redémarrage : %d", code)
 	}
 }
+
+// Rôle remis par l'annulation automatique : les sessions du compte sont
+// fermées, comme pour tout changement de rôle (SPEC § 181, revue du 10/12).
+func TestRevue10DecAnnulationRoleFermeSessions(t *testing.T) {
+	b := nouveauBanc(t)
+	_, _ = b.premierAdmin("admin", mdpAdmin)
+	ctx := context.Background()
+	t0 := b.h.maintenant()
+	if err := auth.CreerUtilisateur(ctx, b.db, "alice", auth.RoleAdmin, "une autre longue phrase", "test", "", t0); err != nil {
+		t.Fatal(err)
+	}
+	// alice se rétrograde elle-même (en attente de confirmation).
+	if err := auth.DefinirRole(ctx, b.db, "alice", auth.RoleLecture, "web:alice", "", t0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DemanderConfirmationRole(ctx, b.db, "alice", auth.RoleAdmin, "web:alice", t0); err != nil {
+		t.Fatal(err)
+	}
+	avant, _ := auth.LireUtilisateur(ctx, b.db, "alice")
+	n, err := AnnulerExpires(ctx, b.db, t0.Add(3*time.Minute))
+	if err != nil || n != 1 {
+		t.Fatalf("annulation : n=%d err=%v", n, err)
+	}
+	apres, _ := auth.LireUtilisateur(ctx, b.db, "alice")
+	if apres.Role != auth.RoleAdmin {
+		t.Fatalf("rôle remis : %s, attendu admin", apres.Role)
+	}
+	if apres.Generation <= avant.Generation {
+		t.Errorf("génération %d → %d : les sessions d'alice restent ouvertes après le changement de rôle", avant.Generation, apres.Generation)
+	}
+}
