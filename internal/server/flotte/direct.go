@@ -113,7 +113,23 @@ type verification struct {
 var verifications = struct {
 	mu sync.Mutex
 	m  map[int64]verification
-}{m: map[int64]verification{}}
+	// attendus : machine → heure (ns) d'un événement Docker reçu (SPEC
+	// § 185) ; le lot de métriques suivant fait réévaluer les alertes.
+	attendus map[int64]int64
+}{m: map[int64]verification{}, attendus: map[int64]int64{}}
+
+// AttendreReleve : un conteneur vient de changer (événement de l'agent) ;
+// l'agent envoie un relevé Docker tout de suite et les alertes seront
+// réévaluées dès son arrivée. Mémoire bornée : 10 000 machines au plus
+// (au-delà, la table est vidée : on retombe sur le rythme des règles).
+func AttendreReleve(machine int64, t time.Time) {
+	verifications.mu.Lock()
+	defer verifications.mu.Unlock()
+	if len(verifications.attendus) >= 10_000 {
+		clear(verifications.attendus)
+	}
+	verifications.attendus[machine] = t.UnixNano()
+}
 
 // DemanderVerification : bouton « Vérifier maintenant ». L'agent (s'il sait
 // le faire, CapaciteVerifier) fait un relevé complet et relance l'assistant
@@ -150,6 +166,7 @@ func ReleveVerifDe(machine int64) time.Time {
 func OublierVerification(machine int64) {
 	verifications.mu.Lock()
 	delete(verifications.m, machine)
+	delete(verifications.attendus, machine)
 	verifications.mu.Unlock()
 }
 
@@ -178,9 +195,16 @@ func noterAccuse(machine, vu int64) {
 func MetriquesRecues(machine int64, t time.Time) bool {
 	verifications.mu.Lock()
 	defer verifications.mu.Unlock()
+	// Conteneur vu en direct (SPEC § 185) : relevé attendu depuis moins
+	// d'une minute.
+	attendu := false
+	if a, ok := verifications.attendus[machine]; ok {
+		delete(verifications.attendus, machine)
+		attendu = t.UnixNano()-a <= int64(time.Minute)
+	}
 	v, ok := verifications.m[machine]
 	if !ok || !v.accuse || v.recu > 0 || t.UnixNano()-v.demande > int64(time.Minute) {
-		return false
+		return attendu
 	}
 	v.recu = t.UnixNano()
 	verifications.m[machine] = v

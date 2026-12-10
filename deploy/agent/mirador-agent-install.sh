@@ -787,6 +787,9 @@ config_relais() {
 #   /containers/<id>/json   détail (nom, état, redémarrages, tty)
 #   /containers/<id>/stats  CPU, mémoire, réseau, disque
 #   /containers/<id>/logs   logs des conteneurs
+#   /events                 conteneurs arrêtés, démarrés, malades, vus en
+#                           direct (SPEC § 185 ; l'agent ne demande que les
+#                           événements des conteneurs)
 # Tout le reste est refusé (403) : /archive, /export, /attach, /exec,
 # /images, /volumes…, et toute écriture (POST, PUT, DELETE).
 global
@@ -802,8 +805,9 @@ defaults
     timeout http-request 10s
     timeout queue 1m
     timeout connect 10s
-    # Logs suivis en continu : flux coupé après 10 min sans ligne, l'agent
-    # le rouvre (mêmes valeurs que la configuration d'origine de l'image).
+    # Logs et événements suivis en continu : flux coupé après 10 min sans
+    # ligne, l'agent le rouvre (mêmes valeurs que la configuration d'origine
+    # de l'image).
     timeout client 10m
     timeout server 10m
     timeout http-keep-alive 10s
@@ -817,7 +821,7 @@ frontend relais
     # <id> : identifiant hexadécimal du conteneur (12 à 64 caractères) ;
     # préfixe de version de l'API facultatif (/v1.47/...). Chemin exact.
     acl lecture method GET
-    acl chemin_permis path -m reg '^(/v1[.][0-9]{1,3})?/(_ping|containers/json|containers/[0-9a-f]{12,64}/(json|stats|logs))$'
+    acl chemin_permis path -m reg '^(/v1[.][0-9]{1,3})?/(_ping|events|containers/json|containers/[0-9a-f]{12,64}/(json|stats|logs))$'
     http-request deny unless lecture chemin_permis
     # Seuls les refus sont journalisés (docker logs mirador-docker-proxy).
     http-request set-log-level silent

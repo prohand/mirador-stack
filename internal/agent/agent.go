@@ -49,6 +49,9 @@ type Agent struct {
 	// complet : le prochain réveil fait un relevé complet (« Vérifier
 	// maintenant », SPEC § 127), collecteurs lents compris.
 	complet atomic.Bool
+	// avecDocker : le prochain relevé urgent lit aussi Docker (conteneur
+	// vu en direct, SPEC § 185) ; d'habitude Docker est un collecteur lent.
+	avecDocker atomic.Bool
 	// refus : token refusé par le serveur (revue du 29/11, A6), suivi en
 	// commun par les envois de métriques, de logs et le battement.
 	refus *envoi.Refus
@@ -141,6 +144,14 @@ func (a *Agent) TournerLogs(ctxLecture, ctxEnvoi context.Context) {
 	}
 }
 
+// espaceUrgent : écart minimal entre deux relevés urgents (SPEC § 185).
+// Avant : un seul par intervalle (30 s) ; un conteneur arrêté puis relancé
+// 5 s plus tard attendait donc le relevé suivant pour être vu de nouveau.
+// Une rafale (service ou conteneur en boucle) reste bornée : au plus un
+// relevé urgent toutes les 5 s, et la veille ne signale chaque objet
+// qu'une fois par minute.
+var espaceUrgent = 5 * time.Second
+
 // Tourner collecte jusqu'à l'arrêt du contexte.
 func (a *Agent) Tourner(ctx context.Context) {
 	// Un collecteur « lent » tourne une fois tous les n cycles.
@@ -151,16 +162,29 @@ func (a *Agent) Tourner(ctx context.Context) {
 	ticker := time.NewTicker(a.cfg.Intervalle)
 	defer ticker.Stop()
 	debut := time.Now()
-	for {
+	normal := func() {
 		maintenant := time.Now()
 		a.verifierHorloge(maintenant, debut)
 		a.Cycle(maintenant, a.cycle%n == 0)
 		a.cycle++
+	}
+	normal()
+	var dernierUrgent time.Time
+	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			normal()
 		case <-a.reveil:
+			// Pas plus d'un relevé urgent toutes les 5 s.
+			if reste := espaceUrgent - time.Since(dernierUrgent); reste > 0 {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(reste):
+				}
+			}
 			// Panne vue (SPEC § 98) : relevé rapide tout de suite (les
 			// collecteurs lents gardent leur rythme), en plus du rythme habituel.
 			// « Vérifier maintenant » (SPEC § 127) : relevé complet.
@@ -169,11 +193,7 @@ func (a *Agent) Tourner(ctx context.Context) {
 			} else {
 				a.cycleUrgent(time.Now())
 			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
+			dernierUrgent = time.Now()
 		}
 	}
 }
@@ -230,6 +250,13 @@ func (a *Agent) Reveiller() {
 	}
 }
 
+// ReveillerDocker : relevé urgent qui lit aussi Docker (conteneur arrêté,
+// démarré, tué ou malade, vu en direct : SPEC § 185).
+func (a *Agent) ReveillerDocker() {
+	a.avecDocker.Store(true)
+	a.Reveiller()
+}
+
 // VerifierMaintenant : relevé complet tout de suite (« Vérifier maintenant »
 // dans l'interface, SPEC § 127) : rien n'est lancé de plus que d'habitude.
 func (a *Agent) VerifierMaintenant() {
@@ -251,9 +278,12 @@ func (a *Agent) Cycle(maintenant time.Time, avecLents bool) {
 
 // cycleUrgent : relevé après une panne vue (SPEC § 98) : collecteurs
 // rapides, plus systemd (lent d'habitude) pour que l'état « failed » parte
-// tout de suite.
+// tout de suite, plus Docker après un événement d'un conteneur (SPEC § 185).
 func (a *Agent) cycleUrgent(maintenant time.Time) {
-	a.remplir(maintenant, func(c collect.Collecteur) bool { return !c.Lent() || c.Nom() == "systemd" })
+	docker := a.avecDocker.Swap(false)
+	a.remplir(maintenant, func(c collect.Collecteur) bool {
+		return !c.Lent() || c.Nom() == "systemd" || (docker && c.Nom() == "docker")
+	})
 	if a.allegeur != nil {
 		a.allegeur.Filtrer(a.lot)
 	}

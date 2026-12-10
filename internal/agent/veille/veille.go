@@ -39,10 +39,15 @@ type Veilleur struct {
 	Garder   func(unite string) bool
 	Signaler func(protocole.EvenementAgent)
 	Journal  *slog.Logger
+	// Docker : adresse du proxy Docker en lecture seule ("" : pas d'écoute
+	// des conteneurs, SPEC § 185).
+	Docker string
 
 	mu    sync.Mutex
 	vues  map[string]time.Time // unité → dernier signalement (pas deux fois par minute)
 	echec map[string]bool      // unités vues en échec (leur retour est signalé)
+	// conteneurs : dernier changement signalé par conteneur (SPEC § 185).
+	conteneurs map[string]*etatConteneur
 	// systemd : nom unique (« :1.2 ») de systemd sur le bus, seul émetteur
 	// dont les signaux sont crus ("" : inconnu, tout est ignoré).
 	systemd string
@@ -71,6 +76,9 @@ func (v *Veilleur) Tourner(ctx context.Context) {
 	}
 	if v.Systemd {
 		go v.ecouterSystemd(ctx)
+	}
+	if v.Docker != "" {
+		go v.ecouterDocker(ctx)
 	}
 	v.surveillerOOM(ctx)
 }
@@ -173,9 +181,11 @@ func (v *Veilleur) suivie(unite string) bool {
 // pour une panne, « retour: » + l'unité pour un retour : un service réparé
 // juste après sa panne est quand même signalé).
 func (v *Veilleur) aSignaler(cle, unite string, t time.Time) bool {
-	if !v.suivie(unite) {
-		return false
-	}
+	return v.suivie(unite) && v.premiereFois(cle, t)
+}
+
+// premiereFois : cle pas déjà signalée dans la minute (systemd, Docker).
+func (v *Veilleur) premiereFois(cle string, t time.Time) bool {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.vues == nil {

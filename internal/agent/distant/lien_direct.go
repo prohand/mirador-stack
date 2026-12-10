@@ -125,11 +125,15 @@ func (l *Lien) Signaler(ctx context.Context, e protocole.EvenementAgent) {
 	// signal D-Bus ou d'une ligne de journal ; une rafale (vraie ou
 	// fabriquée) ne doit pas inonder le serveur. Les pannes restent vues
 	// par le relevé suivant (états systemd, compteurs).
-	ok, jetes := l.debitEvenements.prendre(time.Now())
+	seau := &l.debitEvenements
+	if e.Type == protocole.EvenementDockerEtat {
+		seau = &l.debitEtats
+	}
+	ok, jetes := seau.prendre(time.Now())
 	if !ok {
 		return
 	}
-	if jetes > 0 {
+	if jetes > 0 && seau == &l.debitEvenements { // changements de conteneurs perdus : sans gravité, relevés ensuite
 		l.Journal.Warn("trop de pannes vues d'affilée : événements non envoyés au serveur", "nombre", jetes)
 	}
 	corps, err := json.Marshal(e)
@@ -146,6 +150,10 @@ func (l *Lien) Signaler(ctx context.Context, e protocole.EvenementAgent) {
 			l.Journal.Warn("panne non signalée au serveur", "erreur", err)
 		case resp.StatusCode == http.StatusNotFound:
 			l.sansEvenements.Store(true)
+		case resp.StatusCode == http.StatusBadRequest && (e.Type == protocole.EvenementDocker || e.Type == protocole.EvenementDockerEtat):
+			// Serveur d'avant le 10/12 : il ne connaît pas les événements
+			// Docker (SPEC § 185) ; le relevé envoyé suffit.
+			l.Journal.Debug("événement Docker refusé : serveur à mettre à jour", "objet", e.Objet)
 		case resp.StatusCode/100 != 2:
 			l.Journal.Warn("panne non signalée au serveur", "statut", resp.StatusCode)
 		}

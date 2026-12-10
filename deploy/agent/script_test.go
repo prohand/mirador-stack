@@ -438,3 +438,30 @@ func TestPlusRecente(t *testing.T) {
 		}
 	}
 }
+
+// TestListeBlancheRelais : chemins permis par le relais Docker (revue du
+// 28/11, M1 ; /events depuis le 10/12, SPEC § 185) : ceux de l'agent, en
+// lecture ; tout le reste refusé.
+func TestListeBlancheRelais(t *testing.T) {
+	f := fonctionScript(t, "config_relais")
+	m := regexp.MustCompile(`path -m reg '([^']+)'`).FindStringSubmatch(f)
+	if m == nil {
+		t.Fatal("liste blanche introuvable dans config_relais")
+	}
+	re := regexp.MustCompile(m[1])
+	for _, c := range []string{"/_ping", "/events", "/v1.47/events", "/containers/json", "/containers/0123456789ab/json",
+		"/v1.47/containers/0123456789abcdef/stats", "/containers/0123456789ab/logs"} {
+		if !re.MatchString(c) {
+			t.Errorf("%s refusé", c)
+		}
+	}
+	for _, c := range []string{"/events/x", "/eventsx", "/containers/0123456789ab/archive", "/containers/0123456789ab/export",
+		"/containers/0123456789ab/exec", "/images/json", "/volumes", "/exec/abc/start", "/containers/create"} {
+		if re.MatchString(c) {
+			t.Errorf("%s permis", c)
+		}
+	}
+	if !strings.Contains(f, "acl lecture method GET") || !strings.Contains(f, "http-request deny unless lecture chemin_permis") {
+		t.Error("lecture seule (GET) absente")
+	}
+}

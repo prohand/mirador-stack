@@ -3,8 +3,11 @@
 package flotte
 
 import (
+	"net/http"
 	"testing"
 	"time"
+
+	"mirador-stack/internal/protocole"
 )
 
 // « Vérifier maintenant » (SPEC § 184) : seul le premier lot de métriques
@@ -60,5 +63,43 @@ func BenchmarkMetriquesRecues(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		MetriquesRecues(1_000_001, t0)
+	}
+}
+
+// Conteneurs vus en direct (SPEC § 185) : panne Docker notée, simple
+// changement non noté ; dans les deux cas, le lot de métriques suivant
+// fait réévaluer les alertes (une fois, dans la minute).
+func TestEvenementsDocker(t *testing.T) {
+	b := nouveauBanc(t)
+	token, _ := TokenManuel(ctx, b.db, "gladys", "admin", t0)
+	id, _ := IDMachine(ctx, b.db, "gladys")
+	t.Cleanup(func() { OublierVerification(id) })
+	envoyer := func(corps string) {
+		t.Helper()
+		if w := b.requete(http.MethodPost, protocole.CheminEvenement, token, []byte(corps), ""); w.Code != http.StatusNoContent {
+			t.Fatalf("%s : %d %s", corps, w.Code, w.Body)
+		}
+	}
+	envoyer(`{"type":"docker-etat","objet":"arcane","texte":"start","le":1}`)
+	if ps, _ := ListerPannes(ctx, b.db, "gladys", t0.Add(-time.Hour), t0.Add(time.Hour), 10); len(ps) != 0 {
+		t.Errorf("simple changement noté : %+v", ps)
+	}
+	maintenant := b.f.opt.Maintenant()
+	if !MetriquesRecues(id, maintenant.Add(time.Second)) {
+		t.Error("relevé après un changement : pas de réévaluation")
+	}
+	if MetriquesRecues(id, maintenant.Add(2*time.Second)) {
+		t.Error("réévaluation demandée deux fois")
+	}
+	envoyer(`{"type":"docker","objet":"postgres","texte":"code 137","le":1}`)
+	ps, _ := ListerPannes(ctx, b.db, "gladys", t0.Add(-time.Hour), t0.Add(time.Hour), 10)
+	if len(ps) != 1 || ps[0].Type != "docker" || ps[0].Objet != "postgres" || ps[0].Texte != "code 137" {
+		t.Errorf("panne Docker : %+v", ps)
+	}
+	if MetriquesRecues(id, maintenant.Add(2*time.Minute)) {
+		t.Error("relevé plus d'une minute après compté")
+	}
+	if w := b.requete(http.MethodPost, protocole.CheminEvenement, token, []byte(`{"type":"docker","objet":"../x"}`), ""); w.Code != http.StatusBadRequest {
+		t.Errorf("nom de conteneur invalide accepté : %d", w.Code)
 	}
 }
