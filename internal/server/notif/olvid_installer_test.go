@@ -5,6 +5,8 @@ package notif
 import (
 	"context"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -156,6 +158,19 @@ func TestPingOlvid(t *testing.T) {
 	}
 	if strings.Count(err.Error(), "injoignable") != 1 {
 		t.Fatalf("texte en double : %v", err)
+	}
+	// Service qui ne parle pas gRPC : refusé.
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(404) }))
+	defer web.Close()
+	if err := PingOlvid(ctx, strings.TrimPrefix(web.URL, "http://")); err == nil {
+		t.Fatal("serveur web : réponse acceptée")
+	}
+	// Adresse publique ou nom avec un point : refusés avant toute connexion
+	// (la clé partirait en clair).
+	for _, a := range []string{"8.8.8.8:50051", "olvid.exemple.fr:50051", "169.254.169.254:80", "[2001:db8::1]:50051"} {
+		if err := PingOlvid(ctx, a); err == nil || !strings.Contains(err.Error(), "adresse du daemon") {
+			t.Errorf("%s : %v (refus attendu avant connexion)", a, err)
+		}
 	}
 
 	if err := PingOlvid(ctx, "sans-port"); err == nil || !strings.Contains(err.Error(), "hôte:port") {

@@ -20,10 +20,11 @@ import (
 	"mirador-stack/internal/agent/metrics"
 )
 
-// Rythme et délai.
+// Rythme et délai ; tailleMaxNom : sujet et émetteur gardés au plus.
 const (
-	Intervalle = 5 * time.Minute
-	Delai      = 10 * time.Second
+	Intervalle   = 5 * time.Minute
+	Delai        = 10 * time.Second
+	tailleMaxNom = 128
 )
 
 // controleLAN : contrôle de l'adresse jointe (remplacé dans les tests, qui
@@ -65,7 +66,11 @@ func Sonder(ctx context.Context, s config.Sonde) (Resultat, error) {
 		return Resultat{Duree: time.Since(debut)}, errors.New("aucun certificat présenté")
 	}
 	c := etat.PeerCertificates[0]
-	return Resultat{Fin: c.NotAfter, Sujet: c.Subject.String(), Emetteur: c.Issuer.String(), Duree: time.Since(debut)}, nil
+	// Sujet et émetteur d'un certificat non vérifié (choisis par le
+	// service sondé) : nettoyés et coupés à 128 octets avant de devenir des
+	// étiquettes (SPEC § 181, revue du 10/12).
+	return Resultat{Fin: c.NotAfter, Sujet: metrics.Propre(c.Subject.String(), tailleMaxNom), Emetteur: metrics.Propre(c.Issuer.String(), tailleMaxNom),
+		Duree: time.Since(debut)}, nil
 }
 
 // Ajouter : métriques d'une sonde (job="certs", path = adresse sondée).

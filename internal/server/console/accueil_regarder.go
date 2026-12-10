@@ -297,11 +297,9 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 	return r
 }
 
-// resumeAvertissements : « Service en échec (vps-web) · Disque bientôt
-// plein (nas) » pour les avertissements actifs (3 au plus, puis « et N autres »).
-func resumeAvertissements(as []resumeAlerte) string { return resumeAvertissementsL(i18n.FR, as) }
-
-// resumeAvertissementsL : resumeAvertissements dans la langue l.
+// resumeAvertissementsL : « Service en échec (vps-web) · Disque bientôt
+// plein (nas) » pour les avertissements actifs (3 au plus, puis « et N
+// autres »), dans la langue l.
 func resumeAvertissementsL(l i18n.Langue, as []resumeAlerte) string {
 	var morceaux []string
 	n := 0
@@ -388,10 +386,8 @@ func nbPrises(d *donneesAccueil, machine string) int {
 	return n
 }
 
-// modeOmbre : précision ajoutée au bandeau quand rien n'est envoyé.
-func modeOmbre(mode string) string { return modeOmbreL(i18n.FR, mode) }
-
-// modeOmbreL : modeOmbre dans la langue l.
+// modeOmbreL : précision ajoutée au bandeau quand rien n'est envoyé, dans
+// la langue l.
 func modeOmbreL(l i18n.Langue, mode string) string {
 	if mode == "ombre" {
 		return i18n.T(l, " · aucune notification envoyée (mode ombre)")

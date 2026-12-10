@@ -121,6 +121,11 @@ et `MSI` = la même chose avec `docker exec -i`.
 | Clé client du bot | affichée par `identity new`, gardée dans `/opt/olvid/client.key` | longue suite de caractères |
 | Numéro de discussion | dans le CLI : `discussion get` (le `id:`) | `1` |
 
+La connexion au daemon n'est pas chiffrée : mirador n'accepte qu'une adresse
+privée (réseau Docker, LAN), locale, ou un nom de conteneur sans point
+(`mirador-olvid:50051`). Un nom avec un point ou une adresse publique est
+refusé (SPEC § 181).
+
 Si la clé client n'a pas été gardée : dans le CLI, `key --help` montre
 comment en créer une nouvelle pour l'identité du bot.
 

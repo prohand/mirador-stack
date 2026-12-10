@@ -58,6 +58,7 @@ func (d *Detecteur) ecrire(ctx context.Context, maj map[string]string, evs []nou
 			return err
 		}
 	}
+	ajoutees := map[string]bool{} // machines avec une nouvelle ligne
 	for _, e := range evs {
 		if e.fusion {
 			var id int64
@@ -73,6 +74,17 @@ func (d *Detecteur) ecrire(ctx context.Context, maj map[string]string, evs []nou
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, ?, ?)`,
 			e.Machine, e.Le.Unix(), e.Type, couper(e.Detail)); err != nil {
+			return err
+		}
+		ajoutees[e.Machine] = true
+	}
+	// Plafond par machine (SPEC § 181 (revue du 10/12)) : au-delà de
+	// parMachine lignes, les plus anciennes (par ordre d'écriture, pas par
+	// date : la date vient des métriques de la machine) sont effacées.
+	// Seulement pour les machines qui ont eu une ligne à ce tour.
+	for m := range ajoutees {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM changements WHERE machine = ? AND id IN
+			(SELECT id FROM changements WHERE machine = ? ORDER BY id DESC LIMIT -1 OFFSET ?)`, m, m, parMachine); err != nil {
 			return err
 		}
 	}

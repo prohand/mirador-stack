@@ -182,21 +182,67 @@ func (m modele) valeurs(s string) ([]string, bool) {
 		}
 	}
 	vals := make([]string, len(m.types))
-	if m.suite(s[len(m.morceaux[0]):], 0, vals) {
+	reste := s[len(m.morceaux[0]):]
+	r := recherche{vals: vals, total: len(reste)}
+	if len(reste) > seuilMemo {
+		r.echecs = make([]bool, len(m.types)*(len(reste)+1))
+	}
+	if m.suite(reste, 0, &r) {
 		return vals, true
 	}
 	return nil, false
 }
 
+// seuilMemo : au-delà de cette longueur, les échecs déjà vus sont retenus
+// (SPEC § 181 (revue du 10/12) : sans cela, le retour en arrière coûtait
+// environ n⁴ : 18 ms pour 1,4 Ko, 296 ms pour 2,9 Ko). En dessous, rien
+// n'est alloué : les textes courts vont aussi vite qu'avant.
+const seuilMemo = 64
+
+// recherche : état d'une comparaison texte / modèle.
+type recherche struct {
+	vals  []string
+	total int // longueur du texte après le premier morceau fixe
+	// echecs[i*(total+1)+len(s)] : la valeur i ne colle pas avec ce reste
+	// du texte. Le reste est toujours une fin du texte : sa longueur suffit
+	// à le reconnaître. nil : pas de mémoire (texte court).
+	echecs []bool
+}
+
 // suite : à partir de la valeur i, le reste du texte colle-t-il ?
-func (m modele) suite(s string, i int, vals []string) bool {
+// Résultat identique avec ou sans mémoire : un échec déjà vu pour (i, reste)
+// est simplement rendu sans refaire les essais.
+func (m modele) suite(s string, i int, r *recherche) bool {
 	if i == len(m.types) {
 		return s == ""
 	}
+	k := i*(r.total+1) + len(s)
+	if r.echecs != nil && r.echecs[k] {
+		return false
+	}
+	if m.essayer(s, i, r) {
+		return true
+	}
+	if r.echecs != nil {
+		r.echecs[k] = true
+	}
+	return false
+}
+
+// essayer : essais du plus court au plus long ; chaque fin possible de la
+// valeur est une position où commence le morceau suivant.
+func (m modele) essayer(s string, i int, r *recherche) bool {
 	apres := m.morceaux[i+1]
-	// Essais du plus court au plus long : chaque fin possible de la valeur
-	// est une position où commence le morceau suivant.
 	for fin := 1; fin <= len(s); fin++ {
+		if m.types[i] == 's' && apres != "" {
+			// Texte libre : saut direct à la prochaine place du morceau
+			// suivant (mêmes positions que l'essai un par un, en moins cher).
+			j := strings.Index(s[fin:], apres)
+			if j < 0 {
+				return false
+			}
+			fin += j
+		}
 		v := s[:fin]
 		if !valeurPermise(m.types[i], v) {
 			if m.types[i] != 's' {
@@ -207,8 +253,8 @@ func (m modele) suite(s string, i int, vals []string) bool {
 		if !strings.HasPrefix(s[fin:], apres) {
 			continue
 		}
-		if m.suite(s[fin+len(apres):], i+1, vals) {
-			vals[i] = v
+		if m.suite(s[fin+len(apres):], i+1, r) {
+			r.vals[i] = v
 			return true
 		}
 	}

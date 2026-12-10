@@ -35,14 +35,9 @@ type vueVerif struct {
 // EnAttente : la page se recharge seule (data-recharger).
 func (v *vueVerif) EnAttente() bool { return v != nil && v.Etat == "attente" }
 
-// verifMachine : nil pour une machine sans agent (envoi direct, équipement)
-// ou un collecteur.
-func (c *Console) verifMachine(m flotte.InfoMachine, t time.Time) *vueVerif {
-	return c.verifMachineL(m, t, i18n.FR)
-}
-
-// verifMachineL : Pourquoi dans la langue l (SPEC § 159) ; Il reste en
-// français (valeur, traduite par les résultats ci-dessous).
+// verifMachineL : nil pour une machine sans agent (envoi direct,
+// équipement) ou un collecteur. Pourquoi dans la langue l (SPEC § 159) ;
+// Il reste en français (valeur, traduite par les résultats ci-dessous).
 func (c *Console) verifMachineL(m flotte.InfoMachine, t time.Time, l i18n.Langue) *vueVerif {
 	if m.Version == "" || m.Type == "collecteur" {
 		return nil

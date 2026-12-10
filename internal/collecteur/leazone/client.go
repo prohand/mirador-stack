@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/collecteur/jsonborne"
 )
 
 // Bornes d'une lecture (protection mémoire et nombre de séries).
@@ -35,9 +36,15 @@ const (
 	maxEtendues      = 500
 	maxBaux          = 10000
 	// maxVLANs : VLAN lus au plus (4 094 numéros possibles) ; maxReseauxVLAN :
-	// adresses gardées par interface.
-	maxVLANs       = 4094
-	maxReseauxVLAN = 32
+	// adresses gardées par interface ; maxInterfacesVLAN : interfaces
+	// gardées par VLAN ; maxSeriesVLAN : séries VLAN d'un relevé au plus.
+	maxVLANs          = 4094
+	maxReseauxVLAN    = 32
+	maxInterfacesVLAN = 16
+	maxSeriesVLAN     = 4096
+	// tailleMaxVLANs : réponse de /vlans lue au plus (SPEC § 181, revue du
+	// 10/12) : un VLAN fait ~250 octets, 4 094 VLAN tiennent en ~1 Mio.
+	tailleMaxVLANs = 2 << 20
 )
 
 // controleLAN : contrôle de l'adresse jointe (remplacé dans les tests, dont
@@ -112,7 +119,11 @@ func lire[T any](ctx context.Context, c *Client, chemin string, garder func(T)) 
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("Leazone : %s → HTTP %d", chemin, resp.StatusCode)
 	}
-	lim := &io.LimitedReader{R: resp.Body, N: tailleMaxReponse + 1}
+	taille := int64(tailleMaxReponse)
+	if chemin == "/vlans" {
+		taille = tailleMaxVLANs
+	}
+	lim := &io.LimitedReader{R: resp.Body, N: taille + 1}
 	if err := lireListe(json.NewDecoder(lim), garder); err != nil {
 		if lim.N <= 0 {
 			return fmt.Errorf("%w (trop grande)", errReponse)
@@ -205,11 +216,33 @@ type Bail struct {
 // donné dans Leazone (vide s'il n'en a pas) et interfaces du serveur qui le
 // portent, avec leurs adresses (CIDR, ex. « 192.168.40.251/24 »).
 type VLAN struct {
-	Numero     int    `json:"vlanId"`
-	Nom        string `json:"name"`
-	Interfaces []struct {
-		Adresses []string `json:"addresses"`
-	} `json:"interfaces"`
+	Numero     int            `json:"vlanId"`
+	Nom        string         `json:"name"`
+	Interfaces InterfacesVLAN `json:"interfaces"`
+}
+
+// InterfaceVLAN : une interface du serveur qui porte le VLAN.
+type InterfaceVLAN struct {
+	Adresses AdressesVLAN `json:"addresses"`
+}
+
+// Listes d'un VLAN bornées dès le décodage (SPEC § 181, revue du 10/12) :
+// maxVLANs bornait les VLAN mais pas leurs listes ; un seul VLAN de 8 Mio
+// donnait 2,8 millions d'interfaces (200 Mio). Au-delà de la borne, les
+// éléments sont lus et jetés sans allocation.
+type (
+	InterfacesVLAN []InterfaceVLAN
+	AdressesVLAN   []string
+)
+
+func (l *InterfacesVLAN) UnmarshalJSON(b []byte) (err error) {
+	*l, err = jsonborne.Liste[InterfaceVLAN](b, maxInterfacesVLAN)
+	return err
+}
+
+func (l *AdressesVLAN) UnmarshalJSON(b []byte) (err error) {
+	*l, err = jsonborne.Liste[string](b, maxReseauxVLAN)
+	return err
 }
 
 // LireVLANs : VLAN du serveur (GET /vlans), bornés. Un Leazone sans ce

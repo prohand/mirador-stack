@@ -277,8 +277,11 @@ if [ "$MODE" = desinstaller ]; then
   rmdir "$ETC" 2>/dev/null || true
   rm -f "$ROOT_DIR/mirador-agent"
   rmdir "$ROOT_DIR" 2>/dev/null || true
-  rm -f "$BIN_DIR"/mirador-agent-* "$BIN_DIR/current" "$BIN_DIR/precedent" "$BIN_DIR"/*.json
-  rmdir "$BIN_DIR" 2>/dev/null || true
+  # bin appartient à l'agent : supprimé d'un bloc. « rm -rf » sur le dossier
+  # lui-même ne suit aucun lien (un lien bin -> /etc/systemd/system est retiré,
+  # sa cible reste intacte) ; jamais « $BIN_DIR/* », qui passerait par le
+  # lien (SPEC § 181 (revue du 10/12)).
+  rm -rf -- "$BIN_DIR"
   rm -f "$VARLIB/journal.cursor" "$VARLIB/token" "$VARLIB/jeton" "$VARLIB/config-distante.json"
   # Tampon disque des envois en attente et état de dnf (dossiers de l'agent).
   rm -rf -- "$VARLIB/tampon" "$VARLIB/paquets"
@@ -306,6 +309,37 @@ OS_NOM=$( (. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-${ID:-?}}") || 
 for v in "$DOCKER_MODE" "$PAREFEU_MODE" "$SMART_MODE"; do
   case "$v" in auto|oui|non) ;; *) die "mode invalide : $v (auto, oui ou non)" "invalid mode: $v (auto, oui or non)" ;; esac
 done
+
+# ---------------------------------------------------------------- dossiers de l'agent
+# SPEC § 181 (revue du 10/12) : $VARLIB et tout ce qu'il contient appartiennent
+# à l'agent. Un agent compromis peut y remplacer un fichier ou un dossier par
+# un lien symbolique (ex. bin -> /etc/systemd/system, token -> /etc/shadow).
+# Root ne suit donc jamais un chemin de ce dossier : il refuse les liens, et
+# lit ou crée sous l'identité de l'agent (runuser), qui n'a que ses droits.
+
+# dossier_sans_lien DOSSIER : refus si DOSSIER est un lien symbolique, ou
+# existe sans être un dossier.
+dossier_sans_lien() {
+  if [ -L "$1" ] || { [ -e "$1" ] && [ ! -d "$1" ]; }; then
+    die "$1 : lien symbolique ou pas un dossier : refusé (l'agent a peut-être été compromis, à examiner)" "$1: symbolic link or not a directory: refused (the agent may have been compromised, check it)"
+  fi
+}
+
+# lire_agent FICHIER : contenu (4 Kio au plus) d'un fichier de l'agent, lu
+# SOUS SON IDENTITÉ : un lien vers un fichier de root (token -> /etc/shadow)
+# ne donne rien. Vide si le compte ou le fichier n'existe pas.
+lire_agent() {
+  id "$UTILISATEUR" >/dev/null 2>&1 || return 0
+  runuser -u "$UTILISATEUR" -- head -c 4096 -- "$1" 2>/dev/null || true
+}
+
+# secret_agent FICHIER : token ou jeton de l'agent (lu par lire_agent), vide
+# s'il est absent ou mal formé (il part dans un en-tête HTTP).
+secret_agent() {
+  local s
+  s=$(lire_agent "$1" | tr -d '[:space:]')
+  if printf '%s' "$s" | grep -Eq '^[A-Za-z0-9_-]{20,256}$'; then printf '%s' "$s"; fi
+}
 
 # Site et env : repris de l'installation précédente s'ils ne sont pas donnés
 # (un second passage ne fait rien perdre).
@@ -437,7 +471,8 @@ SERVEUR=${SERVEUR%/}
 [ "$METRIQUES" = oui ] || [ "$LOGS" = oui ] || die "--sans-metriques et --sans-logs : il ne resterait rien à envoyer" "--sans-metriques and --sans-logs: nothing would be left to send"
 if [ "$MIRADOR" = oui ]; then
   [ -z "$JETON" ] || [ -z "$TOKEN" ] || die "--jeton et --token : l'un ou l'autre" "--jeton and --token: use one or the other"
-  if [ -z "$JETON" ] && [ -z "$TOKEN" ] && [ ! -s "$VARLIB/token" ]; then
+  # Token déjà en place : lu sous l'identité de l'agent (SPEC § 181).
+  if [ -z "$JETON" ] && [ -z "$TOKEN" ] && [ -z "$(secret_agent "$VARLIB/token")" ]; then
     die "--jeton requis (jeton d'enrôlement : Machines › Ajouter, dans l'interface) ; ou --direct pour l'envoi direct sans mirador-server" "--jeton required (enrolment token: Machines › Add, in the web interface); or --direct to send data directly without mirador-server"
   fi
   [ -z "$JETON" ] || echo "$JETON" | grep -Eq '^[A-Za-z0-9_-]{20,256}$' || die "jeton mal formé" "malformed enrolment token"
@@ -1005,6 +1040,18 @@ version_plus_ancienne() {
   [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]
 }
 
+# plus_recente A B : la plus récente des versions 1.2.3 valables parmi A et B
+# (vide si aucune ne l'est).
+plus_recente() {
+  if version_plus_ancienne "$1" "$2"; then
+    echo "$2"
+  elif echo "$1" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'; then
+    echo "$1"
+  elif echo "$2" | grep -Eq '^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'; then
+    echo "$2"
+  fi
+}
+
 # Clés publiques DÉJÀ connues sur cette machine : --cle-publique, sinon le
 # fichier posé par une installation précédente. (À la toute première
 # installation sans --cle-publique, la clé vient du serveur lui-même : elle
@@ -1025,8 +1072,11 @@ SIGNATURE_VERIFIEE=non; VERSION_SIGNEE=""; RETOUR_SIGNE=non; RETOUR_JUSQUA=0
 # Jeton d'enrôlement, sinon token de la machine (--token, ou celui déjà en place).
 AUTH="$JETON"
 [ -n "$AUTH" ] || AUTH="$TOKEN"
-if [ -z "$AUTH" ] && [ "$MIRADOR" = oui ] && [ -s "$VARLIB/token" ]; then
-  AUTH=$(tr -d '[:space:]' < "$VARLIB/token")
+# Le token en place est un fichier de l'agent : jamais lu par root (un lien
+# token -> /etc/shadow l'enverrait au serveur), mais sous l'identité de
+# l'agent (secret_agent, SPEC § 181 (revue du 10/12)).
+if [ -z "$AUTH" ] && [ "$MIRADOR" = oui ]; then
+  AUTH=$(secret_agent "$VARLIB/token")
 fi
 if [ -z "$BINAIRE" ] && [ -n "$AUTH" ]; then
   ARCH=$(architecture) || die "architecture $(uname -m) non prise en charge (amd64, arm64 ou armv7)" "architecture $(uname -m) not supported (amd64, arm64 or armv7)"
@@ -1063,6 +1113,7 @@ fi
 selinux_actif() { command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; }
 selinux_binaires() {
   selinux_actif || return 0
+  dossier_sans_lien "$BIN_DIR" # restorecon / chcon : jamais à travers un lien
   if command -v semanage >/dev/null 2>&1; then
     for d in "$BIN_DIR" "$ROOT_DIR"; do
       semanage fcontext -a -t bin_t "$d(/.*)?" 2>/dev/null || semanage fcontext -m -t bin_t "$d(/.*)?"
@@ -1093,8 +1144,17 @@ if [ -n "$CA" ] && [ "$CA" != "$ETC/ca.pem" ]; then
   install -o root -g root -m 0644 "$CA" "$ETC/ca.pem" # public : l'agent le lit
   CA=$ETC/ca.pem
 fi
+# $VARLIB (dans /var/lib, à root : l'agent ne peut pas le remplacer) : jamais
+# un lien. bin, à l'intérieur, appartient à l'agent : créé et réglé SOUS SON
+# IDENTITÉ, jamais par « install -d » en root, qui suivrait un lien
+# bin -> /etc/systemd/system et donnerait sa cible à l'agent (SPEC § 181
+# (revue du 10/12)).
+dossier_sans_lien "$VARLIB"
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$VARLIB"
-install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0750 "$BIN_DIR"
+dossier_sans_lien "$BIN_DIR"
+runuser -u "$UTILISATEUR" -- sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR" \
+  || die "dossier $BIN_DIR inutilisable par $UTILISATEUR" "folder $BIN_DIR not usable by $UTILISATEUR"
+dossier_sans_lien "$BIN_DIR"
 install -d -o root -g root -m 0755 "$ROOT_DIR"
 
 # ---------------------------------------------------------------- version du binaire
@@ -1112,7 +1172,19 @@ if [ "$SIGNATURE_VERIFIEE" = oui ]; then
   # Pas de retour vers une version plus ancienne que celle en place (une
   # vieille version signée peut avoir une faille connue), sauf retour
   # arrière signé encore valable, ou --accepter-version-ancienne.
-  EN_PLACE=$(readlink "$BIN_DIR/current" 2>/dev/null | sed -n 's/^mirador-agent-//p' || true)
+  # Version en place : celle de la copie root de l'assistant ($ROOT_DIR, à
+  # root, mise à jour avec l'agent sauf --sans-maj-racine), lancée sous le
+  # compte de l'agent comme plus haut. Le lien bin/current est choisi par
+  # l'agent : un agent compromis y mettrait « mirador-agent-0.0.1 » pour faire
+  # accepter une vieille version. Il ne sert donc qu'à RELEVER le seuil
+  # (plus_recente) : au pire, l'installation est refusée, jamais une version
+  # plus ancienne que la copie root acceptée (SPEC § 181 (revue du 10/12)).
+  EN_PLACE=""
+  if [ -f "$ROOT_DIR/mirador-agent" ]; then
+    EN_PLACE=$(runuser -u "$UTILISATEUR" -- timeout 30 "$ROOT_DIR/mirador-agent" -version 2>/dev/null | awk 'NR==1{print $2}' || true)
+  fi
+  LIEN_AGENT=$(runuser -u "$UTILISATEUR" -- readlink -- "$BIN_DIR/current" 2>/dev/null | sed -n '1s/^mirador-agent-//p' || true)
+  EN_PLACE=$(plus_recente "$EN_PLACE" "$LIEN_AGENT")
   if [ "$VERSION_ANCIENNE" = non ] && version_plus_ancienne "$VERSION" "$EN_PLACE"; then
     if [ "$RETOUR_SIGNE" = oui ] && [ "$RETOUR_JUSQUA" -gt "$(date +%s)" ]; then
       info "Retour à la version $VERSION (retour arrière signé)" "Going back to version $VERSION (signed rollback)"
@@ -1148,7 +1220,7 @@ if [ "$MIRADOR" = oui ]; then
     printf '%s\n' "$TOKEN" | ecrire_agent "$VARLIB/token" 0600 || die "écriture du token impossible" "cannot write the token"
     runuser -u "$UTILISATEUR" -- rm -f -- "$VARLIB/jeton"
   elif [ -n "$JETON" ]; then
-    if [ -s "$VARLIB/token" ]; then
+    if [ -n "$(secret_agent "$VARLIB/token")" ]; then
       info "Token déjà présent : jeton ignoré (machine déjà enrôlée)" "Token already present: enrolment token ignored (machine already enrolled)"
     else
       printf '%s\n' "$JETON" | ecrire_agent "$VARLIB/jeton" 0600 || die "écriture du jeton impossible" "cannot write the enrolment token"
@@ -1229,7 +1301,10 @@ mv -f "$ETC/agent.conf.tmp" "$ETC/agent.conf"
 umask 022
 
 info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
-runuser -u "$UTILISATEUR" -- "$BIN_DIR/current" -verifier -config "$ETC/agent.conf" \
+# Depuis la copie root du binaire ($ESSAI, à root), jamais bin/current : un
+# agent compromis pourrait réécrire ce dernier juste avant que root démarre
+# les services (SPEC § 181 (revue du 10/12)). Même contenu.
+runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-agent" -verifier -config "$ETC/agent.conf" \
   || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
 
 # ---------------------------------------------------------------- proxy Docker
@@ -1371,7 +1446,7 @@ if [ "$MIRADOR" = oui ]; then
   echo "$(m " mirador-agent $VERSION installé sur $NOM (mode mirador-server)" " mirador-agent $VERSION installed on $NOM (mirador-server mode)")"
   echo "================================================================"
   echo
-  if [ -s "$VARLIB/jeton" ]; then
+  if [ -n "$(secret_agent "$VARLIB/jeton")" ]; then
     echo "$(m " L'agent attend son approbation : dans l'interface de mirador, page Machines," " The agent is waiting for approval: in the mirador web interface, Machines page,")"
     echo "$(m " approuver « $NOM »." " approve '$NOM'.")"
   fi

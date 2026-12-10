@@ -15,6 +15,7 @@ import (
 	"io"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -25,7 +26,7 @@ const TailleMaxMessage = 8 << 10
 // Message : un message syslog lu.
 type Message struct {
 	Niveau string    // emerg, alert, crit, err, warning, notice, info, debug
-	App    string    // programme (TAG ou APP-NAME), 48 caractères au plus
+	App    string    // programme (TAG ou APP-NAME), 48 caractères de [A-Za-z0-9._/-] au plus
 	Texte  string    // message, UTF-8 valide
 	Heure  time.Time // heure annoncée (zéro si absente ou illisible)
 }
@@ -138,7 +139,7 @@ func Analyser(b []byte) (Message, bool) {
 	} else {
 		analyser3164(reste, &m)
 	}
-	m.App = propre(m.App, 48)
+	m.App = NettoyerApp(m.App)
 	m.Texte = propre(m.Texte, TailleMaxMessage)
 	return m, true
 }
@@ -251,4 +252,53 @@ func propre(s string, max int) string {
 		s = s[:i]
 	}
 	return s
+}
+
+// TailleMaxApp : longueur du programme (TAG ou APP-NAME) gardée au plus.
+const TailleMaxApp = 48
+
+// NettoyerApp : nom du programme sûr pour le champ « ident » des logs
+// (champ de flux côté serveur). SPEC § 181 (revue du 10/12) :
+//   - lettres et chiffres ASCII, « . _ / - » seulement ; tout autre
+//     caractère devient « _ » (un émetteur ne crée plus de flux avec des
+//     caractères de contrôle ou des variantes Unicode) ;
+//   - un nom qui commence par « mirador- » (quelle que soit la casse) est
+//     préfixé par « x- » : « mirador-flux » (protocole.IdentFlux) est
+//     réservé aux comptages que le collecteur écrit lui-même ; un émetteur
+//     qui l'annonçait faisait compter par le serveur jusqu'à 1 000 000 de
+//     blocages par ligne ;
+//   - TailleMaxApp octets au plus.
+//
+// Idempotente : appliquée deux fois, même résultat.
+func NettoyerApp(app string) string {
+	sur := len(app) <= TailleMaxApp
+	for i := 0; sur && i < len(app); i++ {
+		sur = appOK(app[i])
+	}
+	if !sur {
+		var b strings.Builder
+		for _, r := range app { // rune invalide : U+FFFD, remplacée aussi
+			if b.Len() >= TailleMaxApp {
+				break
+			}
+			if r < utf8.RuneSelf && appOK(byte(r)) { // #nosec G115 -- r < utf8.RuneSelf vérifié avant : ASCII
+				b.WriteByte(byte(r)) // #nosec G115 -- r < utf8.RuneSelf : ASCII, tient dans un octet
+			} else {
+				b.WriteByte('_')
+			}
+		}
+		app = b.String()
+	}
+	if len(app) >= 8 && strings.EqualFold(app[:8], "mirador-") {
+		app = "x-" + app
+		if len(app) > TailleMaxApp {
+			app = app[:TailleMaxApp]
+		}
+	}
+	return app
+}
+
+// appOK : caractère gardé tel quel dans le nom du programme.
+func appOK(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '/' || c == '-'
 }

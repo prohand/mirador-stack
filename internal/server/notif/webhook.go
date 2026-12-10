@@ -24,7 +24,6 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
-	"mirador-stack/internal/server/secrets"
 )
 
 // Canal « Webhook » (SPEC § 81, idée reprise de Checkmate, idée seulement) :
@@ -80,8 +79,15 @@ const (
 	usageWebhookSecret = "notif.webhook.secret" // #nosec G101 -- nom d'usage du chiffrement, pas un secret
 )
 
-// valider : format connu ; adresse lisible si elle est donnée en clair.
-func (w *Webhook) valider() error {
+// valider : réglage tel qu'enregistré (secrets chiffrés : présents mais pas
+// lus). Même contrôle qu'à la fabrication (SPEC § 181 (revue du 10/12)).
+func (w *Webhook) valider() error { return w.controler(vu(w.URL), vu(w.Secret)) }
+
+// controler : format connu ; adresse vérifiée si elle est lisible (en clair) ;
+// Pushover actif : secret « jeton:clé » obligatoire (avant, la validation
+// l'acceptait vide et la fabrication le refusait : le serveur ne redémarrait
+// plus). adresse et secret : en clair, ou secretCache.
+func (w *Webhook) controler(adresse, secret string) error {
 	connu := false
 	for _, f := range FormatsWebhook {
 		connu = connu || f[0] == w.Format
@@ -89,13 +95,16 @@ func (w *Webhook) valider() error {
 	if !connu {
 		return fmt.Errorf("webhook.format %q inconnu", w.Format)
 	}
-	if w.Format == FormatPushover && w.Secret != "" && !secrets.EstChiffre(w.Secret) && w.Secret != "***" && !rePushover.MatchString(w.Secret) {
-		return errors.New("webhook.secret (Pushover) : « jeton_application:clé_utilisateur » attendu")
+	if w.Format == FormatPushover {
+		manque := w.Actif && secret == ""
+		if manque || (secret != "" && secret != secretCache && !rePushover.MatchString(secret)) {
+			return errors.New("webhook.secret (Pushover) : « jeton_application:clé_utilisateur » attendu")
+		}
 	}
-	if secrets.EstChiffre(w.URL) || w.URL == "***" {
+	if adresse == secretCache {
 		return nil
 	}
-	return w.validerURL(w.URL)
+	return w.validerURL(adresse)
 }
 
 func (w *Webhook) validerURL(adresse string) error {
@@ -361,27 +370,4 @@ func (w *webhook) Verifier(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-// fabriquerWebhook : canal prêt, secrets déchiffrés.
-func fabriquerWebhook(c *Canaux, cle []byte) (Canal, error) {
-	w := c.Webhook
-	adresse, err := secrets.Dechiffrer(cle, usageWebhookURL, w.URL)
-	if err != nil {
-		return nil, fmt.Errorf("webhook.url : %w", err)
-	}
-	if err := w.validerURL(adresse); err != nil {
-		return nil, err
-	}
-	s := ""
-	if w.Secret != "" {
-		if s, err = secrets.Dechiffrer(cle, usageWebhookSecret, w.Secret); err != nil {
-			return nil, fmt.Errorf("webhook.secret : %w", err)
-		}
-	}
-	if w.Format == FormatPushover && !rePushover.MatchString(s) {
-		return nil, errors.New("webhook.secret (Pushover) : « jeton_application:clé_utilisateur » attendu")
-	}
-	prive := c.ReseauPrive || w.ReseauPrive
-	return &webhook{url: adresse, format: w.Format, secret: s, client: clientHTTP(prive), prive: prive}, nil
 }

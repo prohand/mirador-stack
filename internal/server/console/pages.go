@@ -1008,7 +1008,7 @@ func (c *Console) pageMachine(q *req) {
 		}
 	}
 	if d.Agent = m.Type == "agent" && m.Statut == "approuvee"; d.Agent {
-		// Sans agent ni mesures node_* : pas de bloc (blocEnCeMoment rend nil).
+		// Sans agent ni mesures node_* : pas de bloc (blocEnCeMomentL rend nil).
 		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
 		d.Gourmands = c.gourmands(ctx, m, q.t).enLangue(q.l)
 		var ech []alertes.Echantillon
@@ -1020,6 +1020,12 @@ func (c *Console) pageMachine(q *req) {
 		d.Changements = c.changementsMachineL(ctx, m.Nom, q.t, q.l)
 		_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
 		d.Sondes = c.sondesMachineL(ctx, m, releveur, q.t, q.l)
+		if d.Sondes != nil && !q.admin() {
+			// Cibles sans identifiants ni requête (SPEC § 181, revue du 10/12).
+			for i := range d.Sondes.Sondes {
+				d.Sondes.Sondes[i].Cible = cibleSansSecret(d.Sondes.Sondes[i].Cible)
+			}
+		}
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Paquets != nil {
 			// Ouvert d'office quand l'alerte des mises à jour de sécurité est en cours.

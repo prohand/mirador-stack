@@ -3,6 +3,7 @@
 package ingestion
 
 import (
+	"context"
 	"hash/fnv"
 	"sync"
 	"time"
@@ -107,12 +108,21 @@ type LimitesSeries struct {
 	ParNom     int           // séries d'un même nom de métrique, par machine (cardinalité)
 	Total      int           // toutes machines : protège la mémoire du stockage
 	Inactivite time.Duration // une série muette depuis plus longtemps ne compte plus
+	// OctetsParMachine : octets d'étiquettes (noms + valeurs) des séries
+	// actives d'une machine. 0 : pas de plafond (tests).
+	OctetsParMachine int
 }
 
 // LimitesSeriesDefaut : un agent produit ~600 à 1 000 séries ; 40 000 au
 // total tiennent dans le budget mémoire mesuré (~100 Mo pour 30 000, § 16.1).
+//
+// Octets d'étiquettes par machine (SPEC § 181 (revue du 10/12)) : le
+// nombre de séries ne suffisait pas, une série pouvant être grosse.
+// 3 Mio : un agent en a ~150 Kio (1 000 séries × ~150 octets), un
+// collecteur chargé ~1 Mio (5 000 séries × ~200 octets). Mesuré : 3 Mio
+// d'étiquettes gardent ~6 Mo de tas dans le stockage des métriques.
 func LimitesSeriesDefaut() LimitesSeries {
-	return LimitesSeries{ParMachine: 5000, ParNom: 2000, Total: 40_000, Inactivite: time.Hour}
+	return LimitesSeries{ParMachine: 5000, ParNom: 2000, Total: 40_000, Inactivite: time.Hour, OctetsParMachine: 3 << 20}
 }
 
 // Quotas suit les séries actives de chaque machine. Une nouvelle série
@@ -129,11 +139,22 @@ type Quotas struct {
 type seriesMachine struct {
 	vues   map[uint64]vue // empreinte de la série → dernier passage
 	parNom map[string]int
+	octets int // octets d'étiquettes des séries de vues
 }
 
 type vue struct {
-	nom string // __name__ (chaîne partagée avec parNom)
-	t   int64  // secondes Unix
+	nom    string // __name__ (chaîne partagée avec parNom)
+	t      int64  // secondes Unix
+	octets int32  // octets d'étiquettes de la série (≤ quelques Kio)
+}
+
+// octetsEtiquettes : noms + valeurs des étiquettes d'une série.
+func octetsEtiquettes(s *stockage.Serie) int {
+	n := 0
+	for _, l := range s.Labels {
+		n += len(l.Nom) + len(l.Valeur)
+	}
+	return n
 }
 
 // ReglerTotal change le plafond de séries de tout le parc, à chaud.
@@ -169,12 +190,15 @@ func (q *Quotas) Filtrer(machine int64, series []stockage.Serie, maintenant time
 			continue
 		}
 		nom := s.Valeur("__name__")
-		if len(m.vues) >= q.lim.ParMachine || m.parNom[nom] >= q.lim.ParNom || q.total >= q.lim.Total {
+		octets := octetsEtiquettes(&s)
+		if len(m.vues) >= q.lim.ParMachine || m.parNom[nom] >= q.lim.ParNom || q.total >= q.lim.Total ||
+			q.lim.OctetsParMachine > 0 && m.octets+octets > q.lim.OctetsParMachine {
 			refusees++
 			continue
 		}
-		m.vues[e] = vue{nom: nom, t: t}
+		m.vues[e] = vue{nom: nom, t: t, octets: int32(min(octets, 1<<30))} // #nosec G115 -- borné juste avant
 		m.parNom[nom]++
+		m.octets += octets
 		q.total++
 		gardees = append(gardees, s)
 	}
@@ -193,6 +217,7 @@ func (q *Quotas) Nettoyer(maintenant time.Time) {
 				if m.parNom[v.nom]--; m.parNom[v.nom] <= 0 {
 					delete(m.parNom, v.nom)
 				}
+				m.octets -= int(v.octets)
 				q.total--
 			}
 		}
@@ -266,6 +291,11 @@ func (h LimitesHorloge) Juger(heureAgent, maintenant time.Time) (Decision, time.
 		a = -a
 	}
 	switch {
+	case a < 0:
+		// SPEC § 181 (revue du 10/12) : écart de -292 ans (Sub plafonné à
+		// la plus petite durée) : son opposé déborde et restait négatif,
+		// donc « dans la tolérance ». Refusé.
+		return HeureRefuse, d
 	case a <= h.Tolerance:
 		return HeureBonne, d
 	case a <= h.Maximum:
@@ -277,9 +307,23 @@ func (h LimitesHorloge) Juger(heureAgent, maintenant time.Time) (Decision, time.
 
 // Places : requêtes servies en même temps, nombre réglable à chaud
 // (taille du parc, SPEC § 141).
+//
+// Places par machine (SPEC § 181 (revue du 10/12)) : en plus du total,
+// une machine ne peut tenir qu'une partie des places (maxMachine). Avant,
+// un token volé qui envoyait ses corps très lentement tenait 3 des 4
+// places de décodage, 30 s chacune.
 type Places struct {
 	mu        sync.Mutex
 	prises, n int
+
+	parMachine map[string]int  // places tenues par chaque machine (ou jeton)
+	maxMachine func(n int) int // plafond par machine pour n places (nil : aucun)
+	// toutesMethodes : les GET comptent aussi dans le plafond par machine
+	// (sinon seulement les POST, qui envoient un corps).
+	toutesMethodes bool
+	// attenteMachine : attente d'une place de la machine (0 : refus
+	// immédiat, 503).
+	attenteMachine time.Duration
 }
 
 // NouvellesPlaces : n places.
@@ -309,3 +353,63 @@ func (p *Places) Regler(n int) {
 	p.n = max(1, n)
 	p.mu.Unlock()
 }
+
+// PrendreMachine : une des places de la machine (plafond maxMachine).
+// Faux si elle les tient déjà toutes. À rendre par RendreMachine.
+func (p *Places) PrendreMachine(id string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.maxMachine == nil {
+		return true
+	}
+	if p.parMachine[id] >= p.maxMachine(p.n) {
+		return false
+	}
+	if p.parMachine == nil {
+		p.parMachine = make(map[string]int)
+	}
+	p.parMachine[id]++
+	return true
+}
+
+// RendreMachine rend une place prise par PrendreMachine.
+func (p *Places) RendreMachine(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.maxMachine == nil {
+		return
+	}
+	if p.parMachine[id]--; p.parMachine[id] <= 0 {
+		delete(p.parMachine, id) // table vide quand rien n'est en cours
+	}
+}
+
+// AttendreMachine : comme PrendreMachine, en attendant au plus attente
+// qu'une place de la machine se libère (ses métriques et ses logs arrivent
+// parfois en même temps : sans attente, l'un des deux recevait 503).
+// Vérification toutes les 20 ms : coût négligeable, et seules les
+// requêtes d'une machine déjà à son plafond attendent.
+func (p *Places) AttendreMachine(ctx context.Context, id string, attente time.Duration) bool {
+	fin := time.Now().Add(attente)
+	for {
+		if p.PrendreMachine(id) {
+			return true
+		}
+		if !time.Now().Before(fin) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
+
+// MaxDecodageMachine : places de décodage qu'une machine peut tenir, pour
+// n places en tout (SPEC § 181 (revue du 10/12)) : 1 jusqu'à 15 places
+// (4 sur un petit parc), puis un huitième, 3 au plus. Un token volé ne
+// tient donc qu'une place sur 4 (une sur 8 au plus ensuite) ; un agent
+// envoie ses métriques et ses logs l'un après l'autre (courte attente,
+// AttendreMachine) au lieu d'en même temps.
+func MaxDecodageMachine(n int) int { return max(1, min(3, n/8)) }

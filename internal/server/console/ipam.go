@@ -145,7 +145,7 @@ func (c *Console) pageIpam(q *req) {
 	u := q.r.URL.Query()
 	d.Site, d.Q = strings.TrimSpace(u.Get("site")), strings.TrimSpace(u.Get("q"))
 	if len(d.Q) > 100 {
-		d.Q = d.Q[:100]
+		d.Q = couperUTF8(d.Q, 100)
 	}
 	donnees, err := ipam.Charger(ctx, c.db, reg, q.t)
 	if err != nil {
@@ -622,43 +622,65 @@ func plan(l i18n.Langue, p netip.Prefix, as []ipam.Adresse) ([]celluleIpam, stri
 
 // plagesLibres : plages d'adresses libres (« 192.168.10.63 à .99 (37) »),
 // n au plus.
+//
+// Calcul fait sur les adresses prises, triées : le coût dépend du nombre
+// d'adresses connues, pas de la taille du réseau (SPEC § 181, revue du
+// 10/12 : avant, un /8 demandé par un compte en lecture parcourait
+// 16 millions d'adresses, ~0,4 s de CPU par requête).
 func plagesLibres(p netip.Prefix, as []ipam.Adresse, n int) []string {
-	if !p.Addr().Is4() {
+	if !p.Addr().Is4() || n <= 0 {
 		return nil
 	}
-	prises := map[netip.Addr]bool{}
-	for _, a := range as {
-		if !a.Libre {
-			prises[a.IP] = true
-		}
-	}
 	p = p.Masked()
-	premiere := p.Addr()
-	total := 1 << (32 - p.Bits())
-	derniere := premiere
-	for i := 1; i < total; i++ {
-		derniere = derniere.Next()
-	}
+	// Bornes en nombres (uint64 : pas de débordement, même pour /0).
+	premiere := uint64(ipv4Nombre(p.Addr()))
+	derniere := premiere + 1<<(32-p.Bits()) - 1
 	if p.Bits() <= 30 {
-		premiere, derniere = premiere.Next(), derniere.Prev()
+		premiere, derniere = premiere+1, derniere-1 // sans réseau ni diffusion
 	}
-	var out []string
-	for a := premiere; a.IsValid() && a.Compare(derniere) <= 0 && len(out) < n; a = a.Next() {
-		if prises[a] {
+	var prises []uint64
+	for _, a := range as {
+		if a.Libre || !a.IP.Is4() {
 			continue
 		}
-		fin, k := a, 1
-		for b := a.Next(); b.IsValid() && b.Compare(derniere) <= 0 && !prises[b]; b = b.Next() {
-			fin, k = b, k+1
+		if x := uint64(ipv4Nombre(a.IP)); x >= premiere && x <= derniere {
+			prises = append(prises, x)
 		}
-		if fin == a {
-			out = append(out, a.String())
-		} else {
-			out = append(out, a.String()+" à "+fin.String()+" ("+strconv.Itoa(k)+")")
+	}
+	slices.Sort(prises)
+	prises = slices.Compact(prises)
+	var out []string
+	ajouter := func(de, a uint64) {
+		if de == a {
+			out = append(out, ipv4Adresse(de).String())
+			return
 		}
-		a = fin
+		out = append(out, ipv4Adresse(de).String()+" à "+ipv4Adresse(a).String()+" ("+strconv.FormatUint(a-de+1, 10)+")")
+	}
+	suivante := premiere // première adresse pas encore examinée
+	for _, x := range prises {
+		if len(out) >= n {
+			return out
+		}
+		if x > suivante {
+			ajouter(suivante, x-1)
+		}
+		suivante = x + 1
+	}
+	if len(out) < n && suivante <= derniere {
+		ajouter(suivante, derniere)
 	}
 	return out
+}
+
+// ipv4Nombre, ipv4Adresse : adresse IPv4 ↔ nombre sur 32 bits.
+func ipv4Nombre(a netip.Addr) uint32 {
+	b := a.As4()
+	return uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
+}
+
+func ipv4Adresse(x uint64) netip.Addr {
+	return netip.AddrFrom4([4]byte{byte(x >> 24), byte(x >> 16), byte(x >> 8), byte(x)}) // #nosec G115 -- coupe voulue : un octet de l'adresse sur 32 bits
 }
 
 // --- Notes ------------------------------------------------------------------------------

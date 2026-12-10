@@ -43,6 +43,9 @@ type Veilleur struct {
 	mu    sync.Mutex
 	vues  map[string]time.Time // unité → dernier signalement (pas deux fois par minute)
 	echec map[string]bool      // unités vues en échec (leur retour est signalé)
+	// systemd : nom unique (« :1.2 ») de systemd sur le bus, seul émetteur
+	// dont les signaux sont crus ("" : inconnu, tout est ignoré).
+	systemd string
 }
 
 const (
@@ -50,6 +53,9 @@ const (
 	memeUnite    = time.Minute      // une unité en boucle n'est signalée qu'une fois par minute
 	ifaceProps   = "org.freedesktop.DBus.Properties"
 	cheminUnites = dbus.ObjectPath("/org/freedesktop/systemd1/unit")
+	nomSystemd   = "org.freedesktop.systemd1"
+	nomBus       = "org.freedesktop.DBus" // le bus lui-même (émetteur de NameOwnerChanged)
+	cheminBus    = dbus.ObjectPath("/org/freedesktop/DBus")
 )
 
 // rythmeOOM : relecture du compteur oom_kill (remplacé dans les tests).
@@ -203,10 +209,49 @@ func (v *Veilleur) noterEchec(unite string, enEchec bool) (avant bool) {
 	return avant
 }
 
-// traiter : un signal PropertiesChanged d'une unité.
+// Émetteur des signaux (SPEC § 181 (revue du 10/12)) : tout compte local
+// peut émettre un PropertiesChanged sur le bus système (« gdbus emit
+// --system … ActiveState 'failed' ») ; sans contrôle, l'agent signalait un
+// faux « nginx en échec » et envoyait une requête au serveur par signal.
+// Seul le nom unique de systemd (fixé par le bus, impossible à imiter) est
+// cru ; il change quand systemd se relance (daemon-reexec) : le bus
+// l'annonce par NameOwnerChanged, lui-même cru seulement s'il vient du bus.
+
+// noterSystemd : nouveau nom unique de systemd ("" : absent du bus).
+func (v *Veilleur) noterSystemd(nom string) {
+	v.mu.Lock()
+	v.systemd = nom
+	v.mu.Unlock()
+}
+
+// deSystemd : le signal vient-il de systemd (nom unique connu) ?
+func (v *Veilleur) deSystemd(s *dbus.Signal) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.systemd != "" && s.Sender == v.systemd
+}
+
+// changementSystemd : signal NameOwnerChanged du bus pour le nom de systemd ;
+// renvoie le nouveau nom unique ("" : systemd a quitté le bus).
+func changementSystemd(s *dbus.Signal) (nouveau string, ok bool) {
+	if s.Name != nomBus+".NameOwnerChanged" || s.Sender != nomBus || s.Path != cheminBus || len(s.Body) != 3 {
+		return "", false
+	}
+	nom, _ := s.Body[0].(string)
+	nouveau, ok = s.Body[2].(string)
+	if nom != nomSystemd || !ok {
+		return "", false
+	}
+	return nouveau, true
+}
+
+// traiter : un signal PropertiesChanged d'une unité, émis par systemd.
 func (v *Veilleur) traiter(s *dbus.Signal) {
 	if s.Name != ifaceProps+".PropertiesChanged" || len(s.Body) < 2 {
 		return
+	}
+	if !v.deSystemd(s) {
+		return // émis par un autre programme : faux signal ignoré
 	}
 	iface, _ := s.Body[0].(string)
 	props, _ := s.Body[1].(map[string]dbus.Variant)
@@ -288,17 +333,29 @@ func (v *Veilleur) uneEcoute(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = c.Close() }()
+	// Filtre d'émetteur posé dans le bus lui-même (moins de réveils), et
+	// revérifié par traiter (deSystemd).
 	if err := c.AddMatchSignalContext(ctx, dbus.WithMatchInterface(ifaceProps), dbus.WithMatchMember("PropertiesChanged"),
-		dbus.WithMatchPathNamespace(cheminUnites)); err != nil {
+		dbus.WithMatchPathNamespace(cheminUnites), dbus.WithMatchSender(nomSystemd)); err != nil {
 		return err
 	}
-	if err := c.Object("org.freedesktop.systemd1", "/org/freedesktop/systemd1").CallWithContext(ctx,
-		"org.freedesktop.systemd1.Manager.Subscribe", 0).Err; err != nil {
+	// Relance de systemd : son nom unique change (abonnement AVANT la
+	// lecture du nom : aucun changement manqué entre les deux).
+	if err := c.AddMatchSignalContext(ctx, dbus.WithMatchSender(nomBus), dbus.WithMatchInterface(nomBus),
+		dbus.WithMatchMember("NameOwnerChanged"), dbus.WithMatchObjectPath(cheminBus), dbus.WithMatchArg(0, nomSystemd)); err != nil {
 		return err
 	}
 	ch := make(chan *dbus.Signal, 64)
 	c.Signal(ch)
-	v.lireEchecs(ctx, c)
+	var nom string
+	if err := c.BusObject().CallWithContext(ctx, nomBus+".GetNameOwner", 0, nomSystemd).Store(&nom); err != nil {
+		return err
+	}
+	v.noterSystemd(nom)
+	defer v.noterSystemd("")
+	if err := v.abonner(ctx, c); err != nil {
+		return err
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -307,7 +364,28 @@ func (v *Veilleur) uneEcoute(ctx context.Context) error {
 			if !ok {
 				return nil // connexion fermée
 			}
+			if nouveau, ok := changementSystemd(s); ok {
+				v.noterSystemd(nouveau)
+				v.Journal.Debug("veille systemd : systemd relancé sur le bus", "nom", nouveau)
+				if nouveau != "" {
+					if err := v.abonner(ctx, c); err != nil {
+						v.Journal.Debug("veille systemd : nouvel abonnement refusé", "erreur", err)
+					}
+				}
+				continue
+			}
 			v.traiter(s)
 		}
 	}
+}
+
+// abonner : demande à systemd d'émettre les changements d'état (lecture
+// seule), puis relit les unités déjà en échec.
+func (v *Veilleur) abonner(ctx context.Context, c *dbus.Conn) error {
+	if err := c.Object(nomSystemd, "/org/freedesktop/systemd1").CallWithContext(ctx,
+		"org.freedesktop.systemd1.Manager.Subscribe", 0).Err; err != nil {
+		return err
+	}
+	v.lireEchecs(ctx, c)
+	return nil
 }

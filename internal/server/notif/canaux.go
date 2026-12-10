@@ -231,55 +231,12 @@ func (c *Canaux) Valider(exigerChoix bool) error {
 	if d := time.Duration(c.VerifAutres); d < 30*time.Second || d > time.Hour {
 		errs = append(errs, errors.New("verif_autres : entre 30 s et 1 h"))
 	}
-	if t := c.Telegram; t != nil {
-		if !secrets.EstChiffre(t.Jeton) && t.Jeton != "***" && !reJetonTelegram.MatchString(t.Jeton) {
-			errs = append(errs, errors.New("telegram.jeton : format 123456:ABC… attendu"))
-		}
-		if !reChatTelegram.MatchString(t.Chat) {
-			errs = append(errs, errors.New("telegram.chat : identifiant numérique (ex. -100…) ou @nom"))
-		}
-		if _, err := strconv.ParseInt(t.Chat, 10, 64); t.Acquitter && err != nil {
-			errs = append(errs, errors.New("telegram.acquitter : l'identifiant numérique du groupe est nécessaire (pas @nom)"))
-		}
-		if len(t.Acquitteurs) > 50 {
-			errs = append(errs, errors.New("telegram.acquitteurs : 50 au plus"))
-		}
-	}
-	if n := c.Ntfy; n != nil {
-		if err := urlHTTPS(n.URL, true); err != nil {
-			errs = append(errs, fmt.Errorf("ntfy.url : %w", err))
-		}
-	}
-	if e := c.Email; e != nil {
-		if _, _, err := net.SplitHostPort(e.Serveur); err != nil {
-			errs = append(errs, errors.New("email.serveur : hôte:port attendu"))
-		}
-		if e.Securite != "starttls" && e.Securite != "tls" {
-			errs = append(errs, errors.New("email.securite : starttls ou tls (jamais en clair)"))
-		}
-		if _, err := mail.ParseAddress(e.De); err != nil {
-			errs = append(errs, errors.New("email.de : adresse invalide"))
-		}
-		if len(e.A) == 0 || len(e.A) > 10 {
-			errs = append(errs, errors.New("email.a : 1 à 10 destinataires"))
-		}
-		for _, a := range e.A {
-			if _, err := mail.ParseAddress(a); err != nil {
-				errs = append(errs, fmt.Errorf("email.a : %q invalide", a))
-			}
-		}
-		if strings.ContainsAny(e.Utilisateur+e.De+strings.Join(e.A, ""), "\r\n") {
-			errs = append(errs, errors.New("email : retour à la ligne interdit"))
-		}
-	}
-	if o := c.Olvid; o != nil {
-		if err := o.valider(c.Principal == NomOlvid || c.Secours == NomOlvid); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	if w := c.Webhook; w != nil {
-		if err := w.valider(); err != nil {
-			errs = append(errs, err)
+	// Chaque canal : la même fonction de contrôle qu'à la fabrication
+	// (SPEC § 181 (revue du 10/12) : un réglage accepté ici ne doit plus
+	// être refusé au démarrage du serveur).
+	for _, nom := range nomsCanauxControles {
+		if err := c.controler(nom, nil); err != nil {
+			errs = append(errs, &erreurCanal{nom: nom, err: err})
 		}
 	}
 	if h := c.Heartbeat; h != nil {
@@ -305,6 +262,154 @@ func (c *Canaux) Valider(exigerChoix bool) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// --- Contrôle commun à la validation et à la fabrication -------------------------
+//
+// SPEC § 181 (revue du 10/12) : la validation acceptait un webhook Pushover
+// actif sans secret, que la fabrication refusait ensuite ; au redémarrage, le
+// serveur ne démarrait plus. Désormais, la validation (enregistrement,
+// lecture) et la fabrication (démarrage, rechargement) appellent la même
+// fonction pour chaque canal. Seule différence : à la validation, un secret
+// chiffré (ou « *** ») n'est pas lisible ; il compte comme « présent ».
+
+// nomsCanauxControles : canaux fabriqués à partir des réglages (le canal
+// « application » n'a rien à contrôler ici, le heartbeat n'est pas un canal).
+var nomsCanauxControles = []string{NomTelegram, NomNtfy, NomEmail, NomOlvid, NomWebhook}
+
+// secretCache : valeur d'un secret présent mais pas lisible ici (chiffré, ou
+// « *** » = garder l'ancien). Contient un caractère nul : jamais saisi.
+const secretCache = "\x00secret présent" // #nosec G101 -- marqueur interne, aucun secret
+
+// vu : un secret tel que la validation peut le lire.
+func vu(v string) string {
+	if secrets.EstChiffre(v) || v == "***" {
+		return secretCache
+	}
+	return v
+}
+
+// erreurCanal : erreur de réglage d'un seul canal. Ce canal est écarté
+// (signalé en panne), les autres marchent (voir LireReglages et le postier).
+type erreurCanal struct {
+	nom string
+	err error
+}
+
+func (e *erreurCanal) Error() string { return e.err.Error() }
+func (e *erreurCanal) Unwrap() error { return e.err }
+
+// controler : réglage d'un canal. clairs : secrets déchiffrés (fabrication) ;
+// nil = secrets tels qu'enregistrés (validation). Un canal non décrit est
+// toujours bon.
+func (c *Canaux) controler(nom string, clairs map[string]string) error {
+	secret := func(v string) string {
+		if clairs == nil {
+			return vu(v)
+		}
+		return clairs[nom]
+	}
+	switch nom {
+	case NomTelegram:
+		if c.Telegram != nil {
+			return c.Telegram.controler(secret(c.Telegram.Jeton))
+		}
+	case NomNtfy:
+		if c.Ntfy != nil {
+			return c.Ntfy.controler()
+		}
+	case NomEmail:
+		if c.Email != nil {
+			return c.Email.controler()
+		}
+	case NomOlvid:
+		if c.Olvid != nil {
+			return c.Olvid.controler(c.Principal == NomOlvid || c.Secours == NomOlvid, secret(c.Olvid.Cle))
+		}
+	case NomWebhook:
+		if w := c.Webhook; w != nil {
+			adresse, s := vu(w.URL), vu(w.Secret)
+			if clairs != nil {
+				adresse, s = clairs[NomWebhook], clairs[NomWebhook+".secret"]
+			}
+			return w.controler(adresse, s)
+		}
+	}
+	return nil
+}
+
+// controler (Telegram) : jeton en clair ou secretCache.
+func (t *Telegram) controler(jeton string) error {
+	var errs []error
+	if jeton != secretCache && !reJetonTelegram.MatchString(jeton) {
+		errs = append(errs, errors.New("telegram.jeton : format 123456:ABC… attendu"))
+	}
+	if !reChatTelegram.MatchString(t.Chat) {
+		errs = append(errs, errors.New("telegram.chat : identifiant numérique (ex. -100…) ou @nom"))
+	}
+	if _, err := strconv.ParseInt(t.Chat, 10, 64); t.Acquitter && err != nil {
+		errs = append(errs, errors.New("telegram.acquitter : l'identifiant numérique du groupe est nécessaire (pas @nom)"))
+	}
+	if len(t.Acquitteurs) > 50 {
+		errs = append(errs, errors.New("telegram.acquitteurs : 50 au plus"))
+	}
+	return errors.Join(errs...)
+}
+
+// controler (ntfy) : adresse https avec un sujet.
+func (n *Ntfy) controler() error {
+	if err := urlHTTPS(n.URL, true); err != nil {
+		return fmt.Errorf("ntfy.url : %w", err)
+	}
+	return nil
+}
+
+// controler (e-mail) : serveur, chiffrement, adresses.
+func (e *Email) controler() error {
+	var errs []error
+	if _, _, err := net.SplitHostPort(e.Serveur); err != nil {
+		errs = append(errs, errors.New("email.serveur : hôte:port attendu"))
+	}
+	if e.Securite != "starttls" && e.Securite != "tls" {
+		errs = append(errs, errors.New("email.securite : starttls ou tls (jamais en clair)"))
+	}
+	if _, err := mail.ParseAddress(e.De); err != nil {
+		errs = append(errs, errors.New("email.de : adresse invalide"))
+	}
+	if len(e.A) == 0 || len(e.A) > 10 {
+		errs = append(errs, errors.New("email.a : 1 à 10 destinataires"))
+	}
+	for _, a := range e.A {
+		if _, err := mail.ParseAddress(a); err != nil {
+			errs = append(errs, fmt.Errorf("email.a : %q invalide", a))
+		}
+	}
+	if strings.ContainsAny(e.Utilisateur+e.De+strings.Join(e.A, ""), "\r\n") {
+		errs = append(errs, errors.New("email : retour à la ligne interdit"))
+	}
+	return errors.Join(errs...)
+}
+
+// erreursCanaux : canaux qui n'ont pas pu être fabriqués (nom → erreur).
+// Rendue par fabriquer AVEC les canaux qui ont pu l'être : le postier
+// démarre sans les canaux en erreur et les signale (SPEC § 181 (revue du
+// 10/12)).
+type erreursCanaux map[string]error
+
+func (e erreursCanaux) Error() string {
+	noms := make([]string, 0, len(e))
+	for nom := range e {
+		noms = append(noms, nom)
+	}
+	slices.Sort(noms)
+	var b strings.Builder
+	for i, nom := range noms {
+		if i > 0 {
+			b.WriteString(" ; ")
+		}
+		b.WriteString(e[nom].Error())
+	}
+	return b.String()
 }
 
 // urlHTTPS : adresse https://hôte/chemin, sans identifiants dans l'URL.
@@ -373,7 +478,9 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 	var err error
 	// change : la destination n'est plus celle du secret enregistré ;
 	// quoi : nom du secret, pour le message.
-	prep := func(v, ancien, usage string, change bool, quoi string) string {
+	// adresse : la valeur est elle-même la destination (heartbeat, adresse
+	// du webhook) ; un chiffré de ce serveur n'envoie rien d'autre ailleurs.
+	prepVal := func(v, ancien, usage string, change bool, quoi string, adresse bool) string {
 		if err != nil {
 			return ""
 		}
@@ -384,12 +491,23 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 			}
 			return ancien
 		}
-		if secrets.EstChiffre(v) {
+		if secrets.EstChiffre(v) && adresse {
 			return v
+		}
+		if secrets.EstChiffre(v) {
+			// Chiffré différent du secret enregistré (ancien export, autre
+			// canal) : refusé, comme pour le collecteur. Sinon un import
+			// enverrait un ancien secret vers une adresse choisie sans
+			// contrôle (SPEC § 181, revue du 10/12).
+			err = fmt.Errorf("%s : valeur chiffrée qui n'est pas le secret enregistré, le saisir de nouveau en clair", quoi)
+			return ""
 		}
 		var x string
 		x, err = secrets.Chiffrer(cle, usage, v)
 		return x
+	}
+	prep := func(v, ancien, usage string, change bool, quoi string) string {
+		return prepVal(v, ancien, usage, change, quoi, false)
 	}
 	if c.Telegram != nil {
 		t := *c.Telegram
@@ -428,7 +546,7 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 			anc = anciens.Heartbeat.URL
 		}
 		// Heartbeat : l'adresse EST le secret (rien d'autre n'est envoyé).
-		h.URL = prep(h.URL, anc, usageHeartbeat, false, "adresse du heartbeat")
+		h.URL = prepVal(h.URL, anc, usageHeartbeat, false, "adresse du heartbeat", true)
 		c.Heartbeat = &h
 	}
 	if c.Olvid != nil {
@@ -450,7 +568,7 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 		// Nouvelle adresse saisie : l'en-tête secret doit l'être aussi (il
 		// n'est jamais envoyé à une autre adresse que la sienne).
 		change := w.URL != "" && w.URL != "***" && w.URL != ancURL
-		w.URL = prep(w.URL, ancURL, usageWebhookURL, false, "adresse du webhook")
+		w.URL = prepVal(w.URL, ancURL, usageWebhookURL, false, "adresse du webhook", true)
 		w.Secret = prep(w.Secret, ancSecret, usageWebhookSecret, change, "en-tête secret du webhook")
 		c.Webhook = &w
 	}
@@ -476,12 +594,30 @@ func hoteURL(adresse string) string {
 // push (ClientPush) : même client.
 func adresseInterdite(ip net.IP) bool { return adresses.InterditeServeur(ip) }
 
+// refusReseauLocal : adresses refusées MÊME avec « réseau local permis » :
+// la machine du serveur elle-même (boucle locale 127.0.0.0/8, ::1, adresse
+// non spécifiée 0.0.0.0) et le lien local (169.254.0.0/16, fe80::/10, dont
+// les métadonnées des clouds 169.254.169.254). SPEC § 181 (revue du 10/12) :
+// l'option retirait tout filtre ; un webhook, un ntfy, un serveur d'e-mail
+// ou un heartbeat pouvait viser les ports internes de mirador ou les
+// secrets de l'hébergeur. Aucun cas documenté n'utilise la boucle locale :
+// mirador tourne dans un conteneur, où 127.0.0.1 est le conteneur lui-même ;
+// un service du LAN (Home Assistant, Gotify, ntfy, SMTP) a une adresse
+// privée, qui reste permise.
+//
+// Variable : les tests joignent leurs serveurs simulés sur 127.0.0.1.
+var refusReseauLocal = adresses.LocaleOuLienLocal
+
 // numeroteur : connexions avec délai ; adresses internes refusées sauf si
 // prive (vérifié sur l'adresse réellement jointe, après résolution DNS).
+// Avec prive, le LAN est permis mais jamais la machine elle-même ni le
+// lien local.
 func numeroteur(prive bool) *net.Dialer {
 	d := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	if !prive {
 		d.Control = adresses.Controle(adresseInterdite, "interne refusée (protection SSRF ; voir reseau_prive)")
+	} else {
+		d.Control = adresses.Controle(refusReseauLocal, "refusée même en réseau local (machine du serveur ou lien local)")
 	}
 	return d
 }
@@ -859,56 +995,86 @@ func (e *email) Verifier(ctx context.Context) error {
 // --- Fabrication à partir des réglages ------------------------------------------------
 
 // fabriquer : canaux actifs, secrets déchiffrés (jamais gardés ailleurs qu'ici,
-// en mémoire).
+// en mémoire). Un canal qui ne peut pas être fait n'empêche pas les autres :
+// ils sont rendus, avec une erreursCanaux qui nomme les canaux écartés
+// (SPEC § 181 (revue du 10/12)).
 func fabriquer(c *Canaux, cle []byte) (map[string]Canal, error) {
 	out := map[string]Canal{}
-	if t := c.Telegram; t != nil && t.Actif {
-		j, err := secrets.Dechiffrer(cle, usageTelegram, t.Jeton)
+	ec := erreursCanaux{}
+	for _, nom := range nomsCanauxControles {
+		if !c.configure(nom) {
+			continue
+		}
+		canal, err := fabriquerCanal(c, nom, cle)
 		if err != nil {
-			return nil, fmt.Errorf("telegram.jeton : %w", err)
+			ec[nom] = err
+			continue
 		}
-		// Adresse de l'API figée dans le code : pas de risque SSRF ici.
-		out[NomTelegram] = &telegram{api: APITelegram, jeton: j, chat: t.Chat, acquitter: t.Acquitter, client: clientHTTP(c.ReseauPrive)}
+		out[nom] = canal
 	}
-	if n := c.Ntfy; n != nil && n.Actif {
-		j := ""
-		if n.Jeton != "" {
-			var err error
-			if j, err = secrets.Dechiffrer(cle, usageNtfy, n.Jeton); err != nil {
-				return nil, fmt.Errorf("ntfy.jeton : %w", err)
-			}
-		}
-		out[NomNtfy] = &ntfy{url: n.URL, jeton: j, client: clientHTTP(c.ReseauPrive)}
-	}
-	if e := c.Email; e != nil && e.Actif {
-		m := ""
-		if e.MotDePasse != "" {
-			var err error
-			if m, err = secrets.Dechiffrer(cle, usageEmail, e.MotDePasse); err != nil {
-				return nil, fmt.Errorf("email.mot_de_passe : %w", err)
-			}
-		}
-		out[NomEmail] = &email{cfg: *e, mdp: m, prive: c.ReseauPrive}
-	}
-	// Olvid : daemon sur le réseau Docker interne (adresse privée par nature,
-	// donnée par l'administrateur) ; jamais exposé.
-	if o := c.Olvid; o != nil && o.Actif {
-		k, err := secrets.Dechiffrer(cle, usageOlvid, o.Cle)
-		if err != nil {
-			return nil, fmt.Errorf("olvid.cle : %w", err)
-		}
-		ov, err := nouvelOlvid(*o, k)
-		if err != nil {
-			return nil, err
-		}
-		out[NomOlvid] = ov
-	}
-	if w := c.Webhook; w != nil && w.Actif {
-		wh, err := fabriquerWebhook(c, cle)
-		if err != nil {
-			return nil, err
-		}
-		out[NomWebhook] = wh
+	if len(ec) > 0 {
+		return out, ec
 	}
 	return out, nil
+}
+
+// fabriquerCanal : un canal actif. Secrets déchiffrés, puis le même
+// contrôle que la validation ; la connexion (Olvid) n'est ouverte qu'en
+// dernier, quand tout est bon : rien à fermer en cas d'erreur.
+func fabriquerCanal(c *Canaux, nom string, cle []byte) (Canal, error) {
+	clairs := map[string]string{}
+	dechiffrer := func(ou, usage, chiffre, quoi string, facultatif bool) error {
+		if facultatif && chiffre == "" {
+			return nil
+		}
+		v, err := secrets.Dechiffrer(cle, usage, chiffre)
+		if err != nil {
+			return fmt.Errorf("%s : %w", quoi, err)
+		}
+		clairs[ou] = v
+		return nil
+	}
+	var err error
+	switch nom {
+	case NomTelegram:
+		err = dechiffrer(nom, usageTelegram, c.Telegram.Jeton, "telegram.jeton", false)
+	case NomNtfy:
+		err = dechiffrer(nom, usageNtfy, c.Ntfy.Jeton, "ntfy.jeton", true)
+	case NomEmail:
+		err = dechiffrer(nom, usageEmail, c.Email.MotDePasse, "email.mot_de_passe", true)
+	case NomOlvid:
+		err = dechiffrer(nom, usageOlvid, c.Olvid.Cle, "olvid.cle", false)
+	case NomWebhook:
+		err = errors.Join(dechiffrer(nom, usageWebhookURL, c.Webhook.URL, "webhook.url", false),
+			dechiffrer(nom+".secret", usageWebhookSecret, c.Webhook.Secret, "webhook.secret", true))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := c.controler(nom, clairs); err != nil {
+		return nil, err
+	}
+	switch nom {
+	case NomTelegram:
+		t := c.Telegram
+		// Adresse de l'API figée dans le code : pas de risque SSRF ici.
+		return &telegram{api: APITelegram, jeton: clairs[nom], chat: t.Chat, acquitter: t.Acquitter, client: clientHTTP(c.ReseauPrive)}, nil
+	case NomNtfy:
+		return &ntfy{url: c.Ntfy.URL, jeton: clairs[nom], client: clientHTTP(c.ReseauPrive)}, nil
+	case NomEmail:
+		return &email{cfg: *c.Email, mdp: clairs[nom], prive: c.ReseauPrive}, nil
+	case NomOlvid:
+		// Olvid : daemon sur le réseau Docker interne (adresse privée,
+		// vérifiée par le contrôle) ; jamais exposé.
+		o, err := nouvelOlvid(*c.Olvid, clairs[nom])
+		if err != nil {
+			return nil, err
+		}
+		return o, nil
+	case NomWebhook:
+		w := c.Webhook
+		prive := c.ReseauPrive || w.ReseauPrive
+		return &webhook{url: clairs[nom], format: w.Format, secret: clairs[nom+".secret"], client: clientHTTP(prive), prive: prive}, nil
+	}
+	return nil, fmt.Errorf("canal %q inconnu", nom)
 }

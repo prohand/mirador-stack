@@ -134,12 +134,43 @@ func (r *Registre) Ajouter(msg string, t int64) {
 		r.sales[meilleur] = true
 		return
 	}
+	for len(r.seaux[k]) >= MaxParSeau { // « for » : un seau relu en base peut dépasser
+		r.oublierDansSeau(k)
+	}
 	e := &entree{jetons: append([]string(nil), js...), premier: t, dernier: t, n: 1, vu: r.horloge}
 	r.seaux[k] = append(r.seaux[k], e)
 	r.total++
 	r.sales[e] = true
 	if r.total > MaxMotifs {
 		r.oublier()
+	}
+}
+
+// MaxParSeau : motifs au plus dans un seau (même nombre de mots, même
+// premier mot). SPEC § 181 (revue du 10/12) : chaque ligne est comparée à
+// tous les motifs de son seau, sous le verrou du registre ; des messages
+// fabriqués (même forme, mots tous différents) remplissaient un seau
+// jusqu'aux 5 000 motifs du registre : ~0,33 ms par ligne. 200 motifs de
+// même forme suffisent largement à un vrai parc (un seau en a quelques
+// dizaines au plus) : ~15 µs par ligne au pire.
+const MaxParSeau = 200
+
+// oublierDansSeau (sous verrou) : seau plein, le motif le moins récemment
+// vu de ce seau est oublié (parcours de 200 motifs au plus).
+func (r *Registre) oublierDansSeau(k seau) {
+	s := r.seaux[k]
+	i := 0
+	for j, e := range s {
+		if e.vu < s[i].vu {
+			i = j
+		}
+	}
+	e := s[i]
+	r.seaux[k] = append(s[:i], s[i+1:]...)
+	r.total--
+	delete(r.sales, e)
+	if e.id != 0 {
+		r.oublies = append(r.oublies, e.id)
 	}
 }
 
@@ -179,7 +210,12 @@ func (r *Registre) oublier() {
 }
 
 // Ecrire : motifs changés depuis la dernière écriture, et oubliés.
-func (r *Registre) Ecrire(ctx context.Context) error {
+//
+// SPEC § 181 (revue du 10/12) : la liste des changements est vidée avant
+// l'écriture ; si l'écriture échoue (disque plein, base occupée…), elle est
+// remise en place (fusionnée avec ce qui est arrivé entre-temps) au lieu
+// d'être perdue. Un motif oublié entre-temps n'est pas remis.
+func (r *Registre) Ecrire(ctx context.Context) (err error) {
 	r.mu.Lock()
 	type ligne struct {
 		e                   *entree
@@ -188,8 +224,10 @@ func (r *Registre) Ecrire(ctx context.Context) error {
 		premier, dernier, n int64
 	}
 	var lignes []ligne
+	entrees := make([]*entree, 0, len(r.sales))
 	for e := range r.sales {
 		lignes = append(lignes, ligne{e, e.id, Gabarit(e.jetons), e.premier, e.dernier, e.n})
+		entrees = append(entrees, e)
 	}
 	oublies := r.oublies
 	r.sales, r.oublies = map[*entree]bool{}, nil
@@ -197,6 +235,11 @@ func (r *Registre) Ecrire(ctx context.Context) error {
 	if len(lignes) == 0 && len(oublies) == 0 {
 		return nil
 	}
+	defer func() {
+		if err != nil {
+			r.remettre(entrees, oublies)
+		}
+	}()
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -229,11 +272,46 @@ func (r *Registre) Ecrire(ctx context.Context) error {
 		return err
 	}
 	r.mu.Lock()
+	presents := r.presents(len(ids) > 0)
 	for e, id := range ids {
 		e.id = id
+		if !presents[e] {
+			// Oublié pendant l'écriture (il n'avait pas encore de numéro) :
+			// sa ligne sera effacée à la prochaine écriture.
+			r.oublies = append(r.oublies, id)
+		}
 	}
 	r.mu.Unlock()
 	return nil
+}
+
+// presents (sous verrou) : motifs encore en mémoire ; nil si pas utile.
+func (r *Registre) presents(utile bool) map[*entree]bool {
+	if !utile {
+		return nil
+	}
+	out := make(map[*entree]bool, r.total)
+	for _, s := range r.seaux {
+		for _, e := range s {
+			out[e] = true
+		}
+	}
+	return out
+}
+
+// remettre : écriture ratée, changements et oublis remis en attente pour
+// la prochaine écriture. Un motif changé depuis est déjà dans r.sales (la
+// fusion ne double rien) ; un motif oublié depuis n'est pas remis.
+func (r *Registre) remettre(entrees []*entree, oublies []int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	presents := r.presents(len(entrees) > 0)
+	for _, e := range entrees {
+		if presents[e] {
+			r.sales[e] = true
+		}
+	}
+	r.oublies = append(oublies, r.oublies...)
 }
 
 // Boucle : écriture toutes les 5 min, et une dernière à l'arrêt.

@@ -23,7 +23,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	// Checks des modèles (HTTP, TCP, certificat, fichier…) : ceux qui lisent
 	// /proc (processus) répondent « en erreur » sous FreeBSD.
 	if cfg.ChecksActifs && len(cfg.Checks) > 0 {
-		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal}
+		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal, Docker: cfg.Docker}
 		if cfg.Serveur != "" {
 			o.FichierContient = checks.FichierContient(cfg.FichierConfigDistante)
 		}

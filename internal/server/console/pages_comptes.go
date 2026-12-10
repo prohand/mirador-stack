@@ -40,6 +40,9 @@ type donneesCompte struct {
 	PushCanalActif bool
 	// Connexion unique (SPEC § 177) : bouton du fournisseur réglé (vide sinon).
 	OIDC string
+	// OIDCPret : code 2FA donné pour « Lier mon compte » (SPEC § 181) :
+	// le bouton « Continuer chez le fournisseur » est proposé.
+	OIDCPret bool
 	// Passkey en cours de création (défi préparé après le code 2FA).
 	PKDefi, PKNom, PKUtilisateur, PKExclure, PKAlgorithmes string
 }
@@ -49,6 +52,7 @@ func (c *Console) pageCompte(q *req) {
 	d := donneesCompte{U: q.u}
 	if reg := c.lireOIDC(ctx); reg.pret() {
 		d.OIDC = reg.bouton()
+		d.OIDCPret = liaisonPermise(q.s, q.t)
 	}
 	if q.s.SecretPropose != "" {
 		d.QR, _ = auth.ImageQR(auth.URITOTP(q.u.Nom, q.s.SecretPropose))
@@ -323,8 +327,12 @@ func (c *Console) postUtilisateur(q *req) {
 			role := q.r.PostFormValue("role")
 			if nom == q.u.Nom && role != q.u.Role {
 				// Changer son propre rôle peut enfermer dehors : à confirmer.
+				// Les autres sessions du compte sont fermées (revue du 10/12,
+				// SPEC § 181) ; celle-ci continue, avec un nouvel identifiant.
 				if err = auth.DefinirRole(ctx, c.db, nom, role, q.qui(), ip, q.t); err == nil {
-					_, err = DemanderConfirmationRole(ctx, c.db, nom, q.u.Role, q.qui(), q.t)
+					if err = c.garderSession(q); err == nil {
+						_, err = DemanderConfirmationRole(ctx, c.db, nom, q.u.Role, q.qui(), q.t)
+					}
 					ok = "rôle changé : confirmer dans les 2 minutes (bandeau en haut), sinon il revient"
 				}
 			} else {
@@ -367,6 +375,13 @@ func (c *Console) postUtilisateur(q *req) {
 				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
 			}
 			ok = "mot de passe provisoire posé ; 2FA, codes de secours et passkeys effacés : la personne recrée sa 2FA à sa prochaine connexion"
+			// Lien de connexion unique retiré aussi (revue du 10/12, SPEC
+			// § 181) : posé par quelqu'un qui avait pris le compte, il lui
+			// rouvrirait la porte sans mot de passe.
+			if err == nil && cible.SujetOIDC != "" {
+				err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+				ok = "mot de passe provisoire posé ; 2FA, codes de secours, passkeys et lien de connexion unique effacés : la personne recrée sa 2FA à sa prochaine connexion"
+			}
 		case "mot_de_passe":
 			err = auth.DefinirMotDePasse(ctx, c.db, nom, q.r.PostFormValue("mot_de_passe"), q.qui(), ip, q.t)
 			ok = "mot de passe changé, sessions de ce compte fermées"
@@ -376,6 +391,12 @@ func (c *Console) postUtilisateur(q *req) {
 			if err == nil && q.r.PostFormValue("effacer_secours") == "1" {
 				err = auth.EffacerSecoursEtPasskeys(ctx, c.db, nom)
 				ok = "mot de passe changé, passkeys et codes de secours effacés, sessions de ce compte fermées"
+				// Le lien de connexion unique est un autre moyen d'entrer
+				// sans le nouveau mot de passe : retiré aussi (SPEC § 181).
+				if err == nil && cible.SujetOIDC != "" {
+					err = auth.DelierOIDC(ctx, c.db, nom, q.qui(), ip, q.t)
+					ok = "mot de passe changé, passkeys, codes de secours et lien de connexion unique effacés, sessions de ce compte fermées"
+				}
 			}
 		case "supprimer":
 			if nom == q.u.Nom {
@@ -388,7 +409,11 @@ func (c *Console) postUtilisateur(q *req) {
 		}
 	}
 	if err == nil {
-		if cible.ID != 0 && action != "role" && action != "perimetre" {
+		// Sessions de la cible fermées (mémoire et appareils de confiance),
+		// sauf pour un périmètre (relu à chaque requête) ou un rôle inchangé.
+		// Rôle changé : fermées aussi depuis la revue du 10/12 (SPEC § 181).
+		inchange := action == "perimetre" || (action == "role" && cible.Role == q.r.PostFormValue("role"))
+		if cible.ID != 0 && !inchange {
 			c.fermerSessionsCompte(q.r.Context(), cible.ID, q.s.Empreinte)
 		}
 		c.oublierComptes()
@@ -630,6 +655,16 @@ func (c *Console) postFermerSession(q *req) {
 		_ = Auditer(q.r.Context(), c.db, q.qui(), "sessions_fermees", "", "", strconv.Itoa(n)+" session(s)", q.ip.String(), q.t)
 		c.retour(q, "/security#sessions", nil, fmt.Sprintf("%d session(s) fermée(s)", n))
 		return
+	}
+	// Une session ou un appareil d'un autre : code 2FA ressaisi aussi
+	// (revue du 10/12, SPEC § 181), comme pour « Fermer toutes les autres » :
+	// une session volée ne doit pas pouvoir mettre dehors, un par un, les
+	// autres comptes. Oublier son propre appareil reste libre.
+	if e != q.s.Ref() {
+		if err := c.verifierCodeFrais(q); err != nil {
+			c.retour(q, "/security#sessions", err, "")
+			return
+		}
 	}
 	trouvee := false
 	for _, s := range c.sessions.Lister() {

@@ -83,3 +83,56 @@ func TestMasquerEtGarder(t *testing.T) {
 		}
 	}
 }
+
+// SPEC § 181 (revue du 10/12) : un secret chiffré importé (export « avec
+// secrets chiffrés ») suit les mêmes règles que « *** » : même valeur que
+// l'actuelle, même adresse, même empreinte, mêmes serveurs de secours.
+func TestGarderChiffreEtSecours(t *testing.T) {
+	cle := bytes.Repeat([]byte{4}, 32)
+	a, _ := Chiffrer(cle, "essai", "mot de passe UniFi")
+	j, _ := Chiffrer(cle, "essai", "jeton Leazone")
+	actuelDoc := `{"collecteur":{"unifi":{"machine":"unifi","adresse":"https://192.0.2.5","mot_de_passe":"` + a + `"},` +
+		`"leazone":{"machine":"dhcp","adresse":"https://192.0.2.7","jeton":"` + j + `","secours":[{"adresse":"https://192.0.2.8"}]},` +
+		`"prom":[{"machine":"nas","adresse":"http://192.0.2.9:9100/metrics","jeton":"` + j + `"},{"machine":"nas","adresse":"https://192.0.2.9:9182/metrics","jeton":"` + a + `"}]}}`
+	lire := func(d string) any {
+		var v any
+		if err := json.Unmarshal([]byte(d), &v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	// Refusés : le secret partirait ailleurs.
+	for nom, d := range map[string]string{
+		"chiffré, adresse changée":            `{"collecteur":{"unifi":{"machine":"unifi","adresse":"https://203.0.113.1","mot_de_passe":"` + a + `"}}}`,
+		"chiffré, empreinte ajoutée":          `{"collecteur":{"unifi":{"machine":"unifi","adresse":"https://192.0.2.5","empreinte":"ab","mot_de_passe":"` + a + `"}}}`,
+		"chiffré, sans actuel":                `{"collecteur":{"snmp":[{"machine":"autre","adresse":"192.0.2.66","mot_de_passe":"` + a + `"}]}}`,
+		"chiffré d'un autre secret":           `{"collecteur":{"unifi":{"machine":"unifi","adresse":"https://192.0.2.5","mot_de_passe":"` + j + `"}}}`,
+		"*** et secours ajouté":               `{"collecteur":{"leazone":{"machine":"dhcp","adresse":"https://192.0.2.7","jeton":"***","secours":[{"adresse":"https://192.0.2.8"},{"adresse":"https://203.0.113.2"}]}}}`,
+		"chiffré et secours changé":           `{"collecteur":{"leazone":{"machine":"dhcp","adresse":"https://192.0.2.7","jeton":"` + j + `","secours":[{"adresse":"https://203.0.113.2"}]}}}`,
+		"*** et secours retiré puis ailleurs": `{"collecteur":{"leazone":{"machine":"dhcp","adresse":"https://203.0.113.2","jeton":"***"}}}`,
+		"exporteur, adresse changée":          `{"collecteur":{"prom":[{"machine":"nas","adresse":"http://203.0.113.3/metrics","jeton":"***"}]}}`,
+	} {
+		if _, err := Garder(lire(d), lire(actuelDoc)); err == nil {
+			t.Errorf("%s : accepté", nom)
+		}
+	}
+	// Acceptés : même destination (ré-import sur le même serveur).
+	for nom, d := range map[string]string{
+		"chiffré identique":   `{"collecteur":{"unifi":{"machine":"unifi","adresse":"https://192.0.2.5","mot_de_passe":"` + a + `"}}}`,
+		"*** mêmes secours":   `{"collecteur":{"leazone":{"machine":"dhcp","adresse":"https://192.0.2.7","jeton":"***","secours":[{"adresse":"https://192.0.2.8"}]}}}`,
+		"exporteurs inversés": `{"collecteur":{"prom":[{"machine":"nas","adresse":"https://192.0.2.9:9182/metrics","jeton":"***"},{"machine":"nas","adresse":"http://192.0.2.9:9100/metrics","jeton":"***"}]}}`,
+		"sans secret":         `{"collecteur":{"unifi":{"machine":"unifi","adresse":"https://203.0.113.1","cle_api":"une cle API en clair"}}}`,
+	} {
+		g, err := Garder(lire(d), lire(actuelDoc))
+		if err != nil {
+			t.Errorf("%s : refusé : %v", nom, err)
+			continue
+		}
+		if nom == "exporteurs inversés" {
+			l := g.(map[string]any)["collecteur"].(map[string]any)["prom"].([]any)
+			if l[0].(map[string]any)["jeton"] != a || l[1].(map[string]any)["jeton"] != j {
+				t.Error("jetons d'exporteurs repris sur la mauvaise adresse")
+			}
+		}
+	}
+}

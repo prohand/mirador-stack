@@ -62,21 +62,39 @@ const (
 )
 
 // jetonInstallation : le jeton de l'en-tête Authorization est-il un jeton
-// d'enrôlement valable (pas expiré, token pas encore remis) ?
-func (f *Flotte) jetonInstallation(ctx context.Context, r *http.Request, maintenant time.Time) bool {
+// d'enrôlement valable (pas expiré, token pas encore remis) ? cle : à qui
+// compter le téléchargement (un seul en cours par jeton ou par machine).
+func (f *Flotte) jetonInstallation(ctx context.Context, r *http.Request, maintenant time.Time) (cle string, ok bool) {
 	jeton, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || len(jeton) < 20 || len(jeton) > 256 {
-		return false
+		return "", false
 	}
 	if !strings.HasPrefix(jeton, PrefixeJeton) {
 		// Machine déjà enrôlée qui relance le script (réinstallation, clé de
 		// signature, --auto-update) : son token suffit (11/11). Mêmes règles
 		// que l'ingestion : token valable, non révoqué, adresse autorisée.
 		if f.opt.Ingestion == nil {
-			return false
+			return "", false
 		}
-		_, err := f.opt.Ingestion.Auth().Verifier(ctx, jeton, web.AdresseClient(r), maintenant)
-		return err == nil
+		auth := f.opt.Ingestion.Auth()
+		adresse := web.AdresseClient(r)
+		var (
+			m   ingestion.Machine
+			err error
+		)
+		// SPEC § 181 (revue du 10/12) : empreinte de machine envoyée →
+		// contrôlée comme sur les autres routes (token lié à une machine et
+		// présenté par une autre : refusé). Le script d'installation ne
+		// l'envoie pas : sans elle, contrôle d'avant (token et adresse).
+		if e := r.Header.Get(protocole.EnteteEmpreinte); e != "" {
+			m, err = auth.VerifierMachine(ctx, jeton, adresse, e, ingestion.HoteAppele(r), maintenant)
+		} else {
+			m, err = auth.Verifier(ctx, jeton, adresse, maintenant)
+		}
+		if err != nil {
+			return "", false
+		}
+		return ingestion.CleMachine(m.ID), true
 	}
 	e := ingestion.Empreinte(jeton)
 	var n int
@@ -84,26 +102,31 @@ func (f *Flotte) jetonInstallation(ctx context.Context, r *http.Request, mainten
 	err := f.opt.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM jetons_enrolement j WHERE empreinte = ? AND expire_le > ? AND token_remis_le = 0
 		AND (utilisations_max = 0 OR (SELECT COUNT(*) FROM jetons_enrolement c WHERE c.parent_id = j.id) < utilisations_max)`,
 		e[:], maintenant.Unix()).Scan(&n)
-	return err == nil && n == 1
+	if err != nil || n != 1 {
+		return "", false
+	}
+	return "j:" + hex.EncodeToString(e[:8]), true
 }
 
-// accueillirInstallation : limites par adresse puis jeton.
-func (f *Flotte) accueillirInstallation(w http.ResponseWriter, r *http.Request) bool {
+// accueillirInstallation : limites par adresse puis jeton. cle : voir
+// jetonInstallation.
+func (f *Flotte) accueillirInstallation(w http.ResponseWriter, r *http.Request) (cle string, ok bool) {
 	maintenant := f.opt.Maintenant()
 	ip := web.AdresseClient(r).String()
-	cle := ingestion.CleLimite(web.AdresseClient(r))
-	if !f.demandes.Prendre(cle, 1, maintenant) || !f.echecs.Prendre(cle, 0, maintenant) {
+	cleIP := ingestion.CleLimite(web.AdresseClient(r))
+	if !f.demandes.Prendre(cleIP, 1, maintenant) || !f.echecs.Prendre(cleIP, 0, maintenant) {
 		w.Header().Set("Retry-After", "30")
 		erreur(w, http.StatusTooManyRequests, "trop de demandes")
-		return false
+		return "", false
 	}
-	if !f.jetonInstallation(r.Context(), r, maintenant) {
-		f.echecs.Prendre(cle, 1, maintenant)
+	cle, ok = f.jetonInstallation(r.Context(), r, maintenant)
+	if !ok {
+		f.echecs.Prendre(cleIP, 1, maintenant)
 		f.opt.Journal.Warn("téléchargement de l'installation refusé", "ip", ip)
 		erreur(w, http.StatusUnauthorized, "jeton d'enrôlement (ou token de la machine) absent, expiré ou déjà utilisé")
-		return false
+		return "", false
 	}
-	return true
+	return cle, true
 }
 
 // scriptInstallation : le script est public (il est dans le dépôt, sous
@@ -317,8 +340,22 @@ func enteteManifeste(m *protocole.Manifeste) (string, error) {
 }
 
 func (f *Flotte) binaireAInstaller(w http.ResponseWriter, r *http.Request) {
-	if !f.accueillirInstallation(w, r) {
+	cle, ok := f.accueillirInstallation(w, r)
+	if !ok {
 		return
+	}
+	// SPEC § 181 (revue du 10/12) : mêmes places que les mises à jour des
+	// agents (quelques binaires servis en même temps, 10 min d'écriture
+	// permises chacun), et un seul téléchargement en cours par jeton ou par
+	// machine : un jeton de déploiement fuité ne tient plus des centaines
+	// de lectures lentes. Les places sont prises après le jeton : un
+	// inconnu n'en prend aucune.
+	if f.opt.Ingestion != nil {
+		liberer, ok := f.opt.Ingestion.PrendreTelechargement(w, cle)
+		if !ok {
+			return
+		}
+		defer liberer()
 	}
 	// Architecture recopiée depuis une constante : rien de ce que le client
 	// envoie n'entre dans un chemin de fichier.

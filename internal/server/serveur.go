@@ -176,6 +176,9 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	if _, err := notif.PoserDefauts(ctx, s.db, time.Now()); err != nil {
 		return echec(fmt.Errorf("inhibitions par défaut : %w", err))
 	}
+	// Un canal au réglage invalide ne bloque plus le démarrage (SPEC § 181
+	// (revue du 10/12)) : le postier démarre sans lui et le signale (journal,
+	// état « en panne » du canal, message par les autres canaux).
 	if s.postier, err = notif.NouveauPostier(ctx, notif.OptionsPostier{DB: s.db, Cle: cle,
 		Journal: journal.With("composant", "canaux"), DerniereEvaluationOK: s.alertes.DerniereEvaluationOK,
 		PanneStockage: s.panneStockage}); err != nil {
@@ -290,6 +293,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		TLS12:           cfg.TLS12,
 		TLS12Reglage:    s.console.TLS12Reglage,
 		Proxys:          cfg.Proxys,
+		AgentsEnDirect:  cfg.AgentsEnDirect,
 		Journal:         journal,
 		Agents:          s.routesAgents(),
 		Interface:       s.routesInterface(),

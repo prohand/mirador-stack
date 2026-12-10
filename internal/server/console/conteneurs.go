@@ -60,7 +60,6 @@ type ligneConteneur struct {
 	Application    string
 	ProblemeDepuis string // « il y a 3 h » (alerte en cours)
 	DepuisTexte    string // « il y a 3 j » (démarré), dans la langue de la page
-	rang           int
 }
 
 // Lien : fiche du conteneur.
@@ -99,10 +98,8 @@ func (l ligneConteneur) RaisonL(langue string) string {
 	return strings.Join(morceaux, " ; ")
 }
 
-// texteCodeSortie : « code de sortie 137 (tué : mémoire ou arrêt forcé) ».
-func texteCodeSortie(code string) string { return texteCodeSortieL(i18n.FR, code) }
-
-// texteCodeSortieL : texteCodeSortie dans une langue.
+// texteCodeSortieL : « code de sortie 137 (tué : mémoire ou arrêt forcé) »,
+// dans une langue.
 func texteCodeSortieL(l i18n.Langue, code string) string {
 	switch code {
 	case "137":

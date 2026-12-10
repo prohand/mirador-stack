@@ -174,12 +174,33 @@ umask 077
 TELE=$(mktemp -d /tmp/mirador-install.XXXXXXXX)
 umask 022
 
+# ---------------------------------------------------------------- dossier de l'agent
+# SPEC § 181 (revue du 10/12) : $VARDB et tout ce qu'il contient appartiennent
+# à l'agent. Un agent compromis peut y remplacer un fichier par un lien
+# symbolique (ex. token -> /etc/master.passwd). Root ne lit donc jamais ces
+# fichiers lui-même : il les lit sous l'identité de l'agent (chroot -u -g /),
+# qui n'a que ses droits.
+
+# en_agent COMMANDE… : lance la commande sous le compte de l'agent (chroot
+# -u -g / : sans dépendre du shell de root, csh avant FreeBSD 14).
+en_agent() { chroot -u "$UTILISATEUR" -g "$UTILISATEUR" / "$@"; }
+
+# secret_agent FICHIER : token ou jeton de l'agent (4 Kio au plus, lu sous
+# son identité), vide s'il est absent ou mal formé (il part dans un en-tête
+# HTTP).
+secret_agent() {
+  pw usershow "$UTILISATEUR" >/dev/null 2>&1 || return 0
+  secret_lu=$(en_agent head -c 4096 "$1" 2>/dev/null | tr -d '[:space:]' || true)
+  if printf '%s' "$secret_lu" | grep -Eq '^[A-Za-z0-9_-]{20,256}$'; then printf '%s' "$secret_lu"; fi
+}
+
 # ---------------------------------------------------------------- binaire
-# Jeton d'enrôlement, sinon token donné, sinon celui de la machine.
+# Jeton d'enrôlement, sinon token donné, sinon celui de la machine (lu sous
+# l'identité de l'agent : un lien token -> fichier de root ne donne rien).
 AUTH="$JETON"
 [ -n "$AUTH" ] || AUTH="$TOKEN"
-if [ -z "$AUTH" ] && [ -s "$VARDB/token" ]; then
-  AUTH=$(tr -d '[:space:]' < "$VARDB/token")
+if [ -z "$AUTH" ]; then
+  AUTH=$(secret_agent "$VARDB/token")
 fi
 if [ -z "$BINAIRE" ]; then
   [ -n "$AUTH" ] || die "--jeton (ou MIRADOR_JETON) est nécessaire pour télécharger l'agent (ou --binaire)" "--jeton (or MIRADOR_JETON) is required to download the agent (or --binaire)"
@@ -214,6 +235,11 @@ fi
 # /usr/local/sbin et /usr/local/etc/rc.d : absents d'un système sans paquet.
 install -d -m 0755 /usr/local/sbin /usr/local/etc/rc.d
 install -d -o root -g "$UTILISATEUR" -m 0750 "$ETC"
+# $VARDB (dans /var/db, à root : l'agent ne peut pas le remplacer) : jamais un
+# lien, que « install -d » suivrait (SPEC § 181 (revue du 10/12)).
+if [ -L "$VARDB" ] || { [ -e "$VARDB" ] && [ ! -d "$VARDB" ]; }; then
+  die "$VARDB : lien symbolique ou pas un dossier : refusé" "$VARDB: symbolic link or not a directory: refused"
+fi
 install -d -o "$UTILISATEUR" -g "$UTILISATEUR" -m 0700 "$VARDB"
 if [ -n "$CA" ] && [ "$CA" != "$ETC/ca.pem" ]; then
   install -o root -g "$UTILISATEUR" -m 0644 "$CA" "$ETC/ca.pem"
@@ -224,7 +250,10 @@ fi
 if [ -x "$RCD" ]; then service mirador_agent onestop >/dev/null 2>&1 || true; fi
 install -o root -g wheel -m 0755 "$BINAIRE" "$BINAIRE_CIBLE.nouveau"
 mv -f "$BINAIRE_CIBLE.nouveau" "$BINAIRE_CIBLE"
-VERSION=$("$BINAIRE_CIBLE" -version 2>/dev/null | awk '{print $2}') || VERSION="?"
+# Version : binaire non signé reçu du serveur, lancé sous le compte de
+# l'agent, jamais en root (SPEC § 181 (revue du 10/12)).
+VERSION=$(en_agent timeout 30 "$BINAIRE_CIBLE" -version 2>/dev/null | awk '{print $2}') || VERSION="?"
+printf '%s' "$VERSION" | grep -Eq '^[A-Za-z0-9._-]{1,40}$' || VERSION="?"
 info "Binaire $VERSION" "Binary $VERSION"
 
 # ---------------------------------------------------------------- token
@@ -239,7 +268,7 @@ if [ -n "$TOKEN" ]; then
   printf '%s\n' "$TOKEN" | ecrire_agent "$VARDB/token" || die "écriture du token impossible" "cannot write the token"
   rm -f -- "$VARDB/jeton"
 elif [ -n "$JETON" ]; then
-  if [ -s "$VARDB/token" ]; then
+  if [ -n "$(secret_agent "$VARDB/token")" ]; then
     info "Token déjà présent : jeton ignoré (machine déjà enrôlée)" "Token already present: enrolment token ignored (machine already enrolled)"
   else
     printf '%s\n' "$JETON" | ecrire_agent "$VARDB/jeton" || die "écriture du jeton impossible" "cannot write the enrolment token"
@@ -268,9 +297,7 @@ chown root:"$UTILISATEUR" "$ETC/agent.conf.tmp"; chmod 0640 "$ETC/agent.conf.tmp
 mv -f "$ETC/agent.conf.tmp" "$ETC/agent.conf"
 
 info "Vérification de la configuration (en tant que $UTILISATEUR)" "Checking the configuration (as $UTILISATEUR)"
-# (chroot -u -g / : lance la commande sous ce compte, sans dépendre du shell
-# de root, csh avant FreeBSD 14.)
-chroot -u "$UTILISATEUR" -g "$UTILISATEUR" / "$BINAIRE_CIBLE" -verifier -config "$ETC/agent.conf" \
+en_agent "$BINAIRE_CIBLE" -verifier -config "$ETC/agent.conf" \
   || die "configuration refusée (voir le message ci-dessus)" "configuration refused (see the message above)"
 
 # ---------------------------------------------------------------- service rc.d
@@ -323,7 +350,7 @@ echo "================================================================"
 echo "$(m " mirador-agent $VERSION installé sur $NOM (FreeBSD)" " mirador-agent $VERSION installed on $NOM (FreeBSD)")"
 echo "================================================================"
 echo
-if [ -s "$VARDB/jeton" ]; then
+if [ -n "$(secret_agent "$VARDB/jeton")" ]; then
   echo "$(m " L'agent attend son approbation : dans l'interface de mirador, page Machines," " The agent is waiting for approval: in the mirador web interface, Machines page,")"
   echo "$(m " approuver « $NOM »." " approve '$NOM'.")"
 fi
