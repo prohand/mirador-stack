@@ -23,4 +23,6 @@ section { background: var(--carte); border: 1px solid var(--bord); border-radius
 .pied { display: flex; justify-content: space-between; color: var(--doux); font-size: 12px; margin-top: 4px; }
 .incident { margin: 0 0 10px; } .doux { color: var(--doux); margin: 0; }
 .maj { text-align: center; color: var(--doux); font-size: 13px; }
+/* Âge de la dernière mise à jour (/status.js, SPEC § 182) : orange au-delà de 2 min. */
+.maj-age:not(:empty)::before { content: " · "; } .maj-age.vieux { color: var(--a-t); font-weight: 600; }
 @media (max-width: 560px) { .jours { grid-template-columns: repeat(45, 1fr); } .jours i:nth-child(-n+45) { display: none; } .pied span:first-child { visibility: hidden; } }

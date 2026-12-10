@@ -69,10 +69,21 @@ func TestPageStatut(t *testing.T) {
 			t.Errorf("page : %q absent", attendu)
 		}
 	}
-	for _, interdit := range []string{"nas-secret", "Interne", "<script", "csrf", "Set-Cookie"} {
+	for _, interdit := range []string{"nas-secret", "Interne", "csrf", "Set-Cookie"} {
 		if strings.Contains(page, interdit) {
 			t.Errorf("page : %q ne doit pas paraître", interdit)
 		}
+	}
+	// Un seul script : celui qui recharge la page en fond (SPEC § 182,
+	// revue de l'interface du 10/12), servi par /status.js ; aucun en ligne.
+	if strings.Count(page, "<script") != 1 || !strings.Contains(page, `<script src="/status.js" data-intervalle="60" defer></script>`) {
+		t.Errorf("page : seul /status.js attendu comme script")
+	}
+	if !strings.Contains(page, `<noscript><meta http-equiv="refresh" content="60"></noscript>`) {
+		t.Error("page : rechargement sans JavaScript absent")
+	}
+	if code, js, _ := b.get(anonyme, "/status.js"); code != http.StatusOK || !strings.Contains(js, "data-maj-age") {
+		t.Errorf("script de rechargement : %d", code)
 	}
 	if ent.Get("Set-Cookie") != "" || !strings.Contains(ent.Get("X-Robots-Tag"), "noindex") {
 		t.Errorf("en-têtes : %v", ent)

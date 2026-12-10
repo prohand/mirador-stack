@@ -17,6 +17,13 @@ var mettre = function (t) {
   var v = arguments, i = 1;
   return t.replace(/%[sd]/g, function () { return String(v[i++]); });
 };
+// echapLibre : Échap n'a pas déjà servi à fermer une boîte (code 2FA,
+// « Aller à » Ctrl+K, panneau de détail). Au moment de la touche, la boîte
+// est encore ouverte : elle se ferme juste après. SPEC § 182 (revue de
+// l'interface du 10/12) : Échap quittait aussi « Modifier le menu ».
+var echapLibre = function (e) {
+  return !e.defaultPrevented && !document.querySelector("dialog[open], .panneau-detail:not([hidden])");
+};
 
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-confirmer]");
@@ -65,35 +72,108 @@ document.addEventListener("click", function (e) {
 
 (function () {
   var zones = [];
+  // Menus d'action ouverts (Acquitter ▾, Silence ▾, Colonnes, ⋯) : pas de
+  // rechargement, il les refermerait sous le doigt (SPEC § 182, revue de
+  // l'interface du 10/12).
+  var MENUS = "details.menu-silence[open], details.menu-action[open], details.colonnes[open], details.logs-menu[open]";
+  // cleDetails : clé stable d'un <details> d'une zone, pour rouvrir après
+  // rechargement ceux que l'on avait ouverts (ou refermer ceux que l'on
+  // avait fermés) : id, data-cle, sinon le titre de son résumé (premier
+  // <strong>, <h2>, <h3> ou <a>, sans les compteurs qui changent). Le rang
+  // parmi les mêmes clés départage les doublons.
+  function cleDetails(d) {
+    if (d.id) { return "#" + d.id; }
+    if (d.getAttribute("data-cle")) { return "c:" + d.getAttribute("data-cle"); }
+    var s = d.querySelector("summary"), t = "";
+    if (s) {
+      var titre = s.querySelector("strong, h2, h3, a");
+      t = (titre || s).textContent.replace(/\s+/g, " ").trim().slice(0, 80);
+    }
+    return d.className + "|" + t;
+  }
+  function etatDetails(zone) {
+    var etat = {}, vus = {};
+    zone.querySelectorAll("details").forEach(function (d) {
+      var c = cleDetails(d);
+      vus[c] = (vus[c] || 0) + 1;
+      etat[c + "|" + vus[c]] = d.open;
+    });
+    return etat;
+  }
+  function remettreDetails(zone, etat) {
+    var vus = {};
+    zone.querySelectorAll("details").forEach(function (d) {
+      var c = cleDetails(d);
+      vus[c] = (vus[c] || 0) + 1;
+      var v = etat[c + "|" + vus[c]];
+      if (v !== undefined && d.open !== v) { d.open = v; }
+    });
+  }
+  // cleFocus : de quoi retrouver l'élément qui a le focus dans le nouveau
+  // contenu (id, sinon balise + lien / nom / valeur, et son rang).
+  function cleFocus(zone) {
+    var a = document.activeElement;
+    if (!a || a === document.body || !zone.contains(a) || !window.CSS || !CSS.escape) { return null; }
+    if (a.id) { return { sel: "#" + CSS.escape(a.id), rang: 0 }; }
+    var sel = a.tagName.toLowerCase();
+    ["href", "name", "value"].forEach(function (n) {
+      var v = a.getAttribute(n);
+      if (v !== null) { sel += "[" + n + '="' + CSS.escape(v) + '"]'; }
+    });
+    var tous = Array.prototype.slice.call(zone.querySelectorAll(sel));
+    return { sel: sel, rang: Math.max(0, tous.indexOf(a)) };
+  }
+  function remettreFocus(zone, f) {
+    if (!f) { return; }
+    var el = zone.querySelectorAll(f.sel)[f.rang];
+    if (el && el.focus) { el.focus({ preventScroll: true }); }
+  }
   function recharger(z) {
     if (document.hidden || z.enCours) { return; }
     // Pas de rechargement pendant une saisie ou un menu ouvert dans la zone
     // (filtre et colonnes de la vue d'ensemble) : il reviendra au tour suivant.
     var actif = document.activeElement;
-    if ((actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || z.el.querySelector("details.colonnes[open]") || z.el.matches(".edition-accueil") || z.el.querySelector(".edition-accueil")) { return; }
+    if ((actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || z.el.querySelector(MENUS) || z.el.matches(".edition-accueil") || z.el.querySelector(".edition-accueil")) { return; }
     z.enCours = true;
+    z.dernier = Date.now();
     fetch(z.url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
       .then(function (r) {
         if (r.status === 401) { window.location = "/login"; return null; }
         return r.ok ? r.text() : null;
       })
       .then(function (html) {
+        // Rien de changé : on ne touche à rien (ni focus, ni menus, ni
+        // défilement d'un tableau) — SPEC § 182 (revue de l'interface du 10/12).
+        if (html === null || html === z.html) { return; }
+        // Un menu a pu s'ouvrir pendant la requête : on garde l'ancien contenu.
+        if (z.el.querySelector(MENUS)) { return; }
+        var ouverts = etatDetails(z.el), focus = cleFocus(z.el);
         // Le fragment vient du serveur (échappé par html/template) ; la CSP
         // interdit de toute façon les scripts qu'il pourrait contenir.
-        if (html !== null) { z.el.innerHTML = html; document.dispatchEvent(new Event("mirador:fragment")); }
+        z.el.innerHTML = html;
+        z.html = html;
+        remettreDetails(z.el, ouverts);
+        remettreFocus(z.el, focus);
+        document.dispatchEvent(new Event("mirador:fragment"));
       })
       .catch(function () {})
       .finally(function () { z.enCours = false; });
   }
   document.querySelectorAll("[data-rafraichir]").forEach(function (el) {
-    var z = { el: el, url: el.getAttribute("data-rafraichir"), enCours: false };
     var s = parseInt(el.getAttribute("data-intervalle") || "30", 10);
     if (s < 10) { s = 10; }
+    // html : dernier fragment reçu (vide au départ : la page vient du
+    // serveur, mais le script a pu la retoucher, tri ou cartes).
+    var z = { el: el, url: el.getAttribute("data-rafraichir"), enCours: false, s: s, dernier: Date.now(), html: "" };
     zones.push(z);
     setInterval(function () { recharger(z); }, s * 1000);
   });
+  // Retour sur l'onglet : rechargé seulement si le dernier rechargement
+  // date de plus d'un intervalle (avant : une requête à chaque passage
+  // d'un onglet à l'autre).
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) { zones.forEach(recharger); }
+    if (document.hidden) { return; }
+    zones.forEach(function (z) { if (Date.now() - z.dernier >= z.s * 1000) { recharger(z); } });
   });
 })();
 
@@ -250,15 +330,26 @@ document.addEventListener("change", function (e) {
     remplir(q("filtre_etiquette"), [], T("(aucun)"));
     remplir(q("filtre_valeur"), [], "—");
     if (!this.value) { return; }
-    fetch(base + "/labels?metrique=" + encodeURIComponent(this.value), { credentials: "same-origin" })
-      .then(function (r) { return r.json(); })
+    // En-tête X-Requested-With (401 au lieu de la page de connexion) et
+    // échec dit à l'utilisateur : SPEC § 182 (revue de l'interface du 10/12).
+    var err = q("erreur");
+    if (err) { err.hidden = true; }
+    fetch(base + "/labels?metrique=" + encodeURIComponent(this.value), { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
+      .then(function (r) {
+        if (r.status === 401) { window.location = "/login"; return null; }
+        if (!r.ok) { throw new Error(String(r.status)); }
+        return r.json();
+      })
       .then(function (d) {
+        if (!d) { return; }
         etiquettes = d.etiquettes || [];
         var noms = etiquettes.map(function (e) { return e.nom; });
         remplir(q("par"), noms, T("(rien : une seule valeur)"));
         remplir(q("filtre_etiquette"), noms, T("(aucun)"));
         if (noms.indexOf("instance") >= 0) { q("par").value = "instance"; }
-      }).catch(function () {});
+      }).catch(function () {
+        if (err) { err.textContent = T("Étiquettes de la métrique illisibles (connexion ?)"); err.hidden = false; }
+      });
   });
   q("filtre_etiquette").addEventListener("change", function () {
     var nom = this.value, e = null;
@@ -662,6 +753,11 @@ document.addEventListener("change", function (e) {
     });
     var gravite = lire(cleGravite, ""), choix = zone.querySelector("[data-filtre-gravite]");
     if (choix && choix.value !== gravite) { choix.value = gravite; }
+    // Champ « Filtre » remis après un rechargement du bloc (il revient vide
+    // du serveur alors que le filtre s'applique encore), sauf pendant la
+    // saisie : SPEC § 182 (revue de l'interface du 10/12), comme le parc.
+    var champ = zone.querySelector("[data-filtre-alertes]");
+    if (champ && champ.value !== (textes[n] || "") && document.activeElement !== champ) { champ.value = textes[n] || ""; }
     var mots = (textes[n] || "").toLowerCase().split(/\s+/).filter(Boolean), visibles = 0;
     lignes.forEach(function (l) {
       var texte = l.getAttribute("data-texte").toLowerCase();
@@ -806,10 +902,31 @@ document.addEventListener("change", function (e) {
     avant.parentNode.insertBefore(lab, avant);
     table._menuTri = sel;
   }
+  // nomTableau : nom stable d'un tableau dans sa page, pour retenir son tri.
+  // Avant : son numéro dans la page, qui change quand un bloc apparaît ou
+  // disparaît (le tri retenu passait à un autre tableau). Maintenant : l'id
+  // du tableau ou de sa section, sinon le titre h2 / h3 de son bloc ; le
+  // rang dans le bloc départage plusieurs tableaux ; repli : le numéro.
+  // SPEC § 182 (revue de l'interface du 10/12).
+  function nomTableau(table, n) {
+    if (table.id) { return "#" + table.id; }
+    var bloc = table.closest("section, details, .carte, article");
+    if (!bloc) { return String(n); }
+    var nom = "";
+    var avecId = table.closest("section[id], details[id], .carte[id], article[id]");
+    if (avecId) { bloc = avecId; nom = "#" + avecId.id; }
+    else {
+      var titre = bloc.querySelector("h2, h3") || bloc.querySelector("summary strong, summary");
+      nom = titre ? titre.textContent.replace(/\s+/g, " ").replace(/\(\d+\)|\d+/g, "").trim().slice(0, 60) : "";
+    }
+    if (!nom) { return String(n); }
+    var rang = Array.prototype.indexOf.call(bloc.querySelectorAll("table"), table);
+    return nom + (rang > 0 ? "." + rang : "");
+  }
   function preparer(table, n) {
     if (table.getAttribute("data-trie") || exclu(table)) { return; }
     table.setAttribute("data-trie", "1");
-    var cle = "mirador.tri." + location.pathname + "." + n;
+    var cle = "mirador.tri." + location.pathname + "." + nomTableau(table, n);
     Array.prototype.forEach.call(table.tBodies[0].rows, function (l, i) { l.setAttribute("data-rang-tri", i); });
     var ths = table.tHead.rows[0].cells, cols = [];
     Array.prototype.forEach.call(ths, function (th, i) {
@@ -1478,8 +1595,15 @@ document.addEventListener("change", function (e) {
 })();
 
 // Barre « Enregistrer » collée en bas (SPEC § 38) : dit s'il y a des
-// changements pas encore enregistrés dans le formulaire.
+// changements pas encore enregistrés dans le formulaire. Quitter la page
+// avec des changements non envoyés demande confirmation au navigateur
+// (SPEC § 182, revue de l'interface du 10/12) ; plus rien après l'envoi.
 (function () {
+  var formes = [], ecoute = false;
+  function avertir(e) {
+    var reste = formes.some(function (f) { return f.modifie && !f.envoye; });
+    if (reste) { e.preventDefault(); e.returnValue = ""; }
+  }
   document.querySelectorAll("form[data-barre-enregistrer]").forEach(function (f) {
     var barre = f.querySelector(".barre-enregistrer"), etat = f.querySelector("[data-barre-etat]");
     if (!barre || !etat) { return; }
@@ -1491,9 +1615,21 @@ document.addEventListener("change", function (e) {
       var k = Object.keys(n).length;
       barre.classList.add("modifie");
       etat.textContent = k === 1 ? T("1 changement non enregistré") : mettre(T("%d changements non enregistrés"), k);
+      f.modifie = true;
+      f.envoye = false;
+      // Posé au premier changement seulement : sinon le navigateur ne
+      // garderait plus la page en mémoire pour le retour arrière.
+      if (!ecoute) { ecoute = true; window.addEventListener("beforeunload", avertir); }
     }
+    formes.push(f);
     f.addEventListener("input", noter);
     f.addEventListener("change", noter);
+  });
+  // Envoi du formulaire : plus d'avertissement. Écouté sur le document,
+  // après la demande du code 2FA : un envoi arrêté par la boîte du code
+  // (e.defaultPrevented) ne compte pas.
+  document.addEventListener("submit", function (e) {
+    if (!e.defaultPrevented && formes.indexOf(e.target) >= 0) { e.target.envoye = true; }
   });
 })();
 
@@ -1899,6 +2035,13 @@ document.addEventListener("change", function (ev) {
     nav.classList.add("edition");
     bouton.hidden = true;
     fleches();
+    avant = photo();
+  }
+  // photo : ordre, entrées masquées et barre du bas, pour savoir si quelque
+  // chose a changé depuis le début de l'édition.
+  var avant = "";
+  function photo() {
+    return JSON.stringify([liens().map(function (x) { return x.getAttribute("data-cle") + (x.classList.contains("masque") ? "-" : ""); }), bas]);
   }
   function majBas() {
     nav.querySelectorAll("[data-raccourci]").forEach(function (b) {
@@ -1940,7 +2083,13 @@ document.addEventListener("change", function (ev) {
         bas: mode === "tel" ? bas : null });
     }
   });
-  document.addEventListener("keydown", function (e) { if (enEdition && e.key === "Escape") { window.location.reload(); } });
+  // Échap : quitte l'édition, sauf s'il fermait une boîte ; avec des
+  // changements, confirmation avant de les perdre (SPEC § 182).
+  document.addEventListener("keydown", function (e) {
+    if (!enEdition || e.key !== "Escape" || !echapLibre(e)) { return; }
+    if (photo() !== avant && !window.confirm(T("Abandonner les changements du menu ?"))) { return; }
+    window.location.reload();
+  });
   // Glisser-déposer (ordinateur), seulement dans le même groupe.
   nav.addEventListener("dragstart", function (e) {
     var a = e.target.closest && e.target.closest("a[data-cle]");
@@ -2023,6 +2172,16 @@ document.addEventListener("change", function (ev) {
     z.parentElement.insertBefore(tete, z);
     var b = document.querySelector("[data-modifier-accueil]");
     if (b) { b.hidden = true; }
+    avant = photo();
+  }
+  // photo : ordre et cartes masquées, pour savoir si quelque chose a
+  // changé depuis le début de l'édition (Échap, SPEC § 182).
+  var avant = "";
+  function photo() {
+    var z = zone();
+    if (!z) { return ""; }
+    var tous = cartes(z.querySelector(".kpis") || z).concat(cartes(z));
+    return tous.map(function (x) { return x.getAttribute("data-bloc") + (x.classList.contains("masque") ? "-" : ""); }).join(" ");
   }
   function envoyer(corps) {
     fetch("/account/home", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF": csrf, "X-Requested-With": "mirador" }, body: JSON.stringify(corps) })
@@ -2062,7 +2221,13 @@ document.addEventListener("change", function (ev) {
         caches: tous.filter(function (x) { return x.classList.contains("masque"); }).map(function (x) { return x.getAttribute("data-bloc"); }) });
     }
   }, true);
-  document.addEventListener("keydown", function (e) { if (enEdition && e.key === "Escape") { window.location.reload(); } });
+  // Échap : quitte l'édition, sauf s'il fermait une boîte ; avec des
+  // changements, confirmation avant de les perdre (SPEC § 182).
+  document.addEventListener("keydown", function (e) {
+    if (!enEdition || e.key !== "Escape" || !echapLibre(e)) { return; }
+    if (photo() !== avant && !window.confirm(T("Abandonner les changements de la vue ?"))) { return; }
+    window.location.reload();
+  });
   document.addEventListener("dragstart", function (e) {
     var b = enEdition && e.target.closest && e.target.closest("[data-bloc]");
     if (!b || !b.closest(".edition-accueil")) { return; }
@@ -2821,38 +2986,64 @@ document.addEventListener("change", function (ev) {
     enPause = !enPause;
     pauseBtn.textContent = enPause ? "▶ " + T("reprendre") : "❚❚ " + T("pause");
   });
-  var source = new EventSource(page.getAttribute('data-flux-direct'));
-  source.addEventListener('open', function () { if (etat) etat.classList.remove('coupe'); });
-  source.addEventListener('error', function () { if (etat) etat.classList.add('coupe'); });
-  source.addEventListener('fin', function (e) {
-    source.close();
-    // « session » : session fermée ou compte désactivé (revue du 28/11).
-    var r = ''; try { r = JSON.parse(e.data).raison; } catch (err) { r = ''; }
-    var texte = r === 'session' ? T("Session fermée : recharger la page") : T("Direct arrêté (30 min) : recharger la page");
-    if (etat) { etat.classList.add('coupe'); etat.lastChild.textContent = texte; }
-  });
-  source.addEventListener('minute', function (e) {
-    try {
-      var m = JSON.parse(e.data);
-      var n = page.querySelector('[data-flux-minute]'); if (n) n.textContent = m.minute;
-      var sp = page.querySelector('[data-flux-spark]'); if (sp && m.spark) sp.setAttribute('points', m.spark);
-    } catch (err) { /* données illisibles : ignorées */ }
-  });
-  source.addEventListener('flux', function (e) {
-    var evs;
-    try { evs = JSON.parse(e.data); } catch (err) { return; }
-    if (!Array.isArray(evs)) return;
-    evs.slice(-30).forEach(function (ev) {
-      if (!enPause && fil) {
-        var vide = page.querySelector('[data-flux-fil-vide]'); if (vide) vide.remove();
-        fil.insertBefore(ligne(ev), fil.firstChild);
-        while (fil.children.length > MAX_FIL) fil.lastChild.remove();
-      }
-      surCarte(ev);
-      surReseau(ev);
+  // Flux mis en pause quand personne ne regarde (onglet caché plus de
+  // 30 s : il occupe une des places du serveur), repris au retour, comme
+  // les autres directs — SPEC § 182 (revue de l'interface du 10/12).
+  var source = null, fini = false, cacheLe = 0;
+  function ouvrir() {
+    if (source || fini) return;
+    source = new EventSource(page.getAttribute('data-flux-direct'));
+    source.addEventListener('open', function () { if (etat) etat.classList.remove('coupe'); });
+    source.addEventListener('error', function () { if (etat) etat.classList.add('coupe'); });
+    source.addEventListener('fin', function (e) {
+      fermer();
+      fini = true;
+      // « session » : session fermée ou compte désactivé (revue du 28/11).
+      var r = ''; try { r = JSON.parse(e.data).raison; } catch (err) { r = ''; }
+      var texte = r === 'session' ? T("Session fermée : recharger la page") : T("Direct arrêté (30 min) : recharger la page");
+      if (etat) { etat.classList.add('coupe'); etat.lastChild.textContent = texte; }
     });
-  });
-  window.addEventListener('pagehide', function () { source.close(); });
+    source.addEventListener('minute', function (e) {
+      try {
+        var m = JSON.parse(e.data);
+        var n = page.querySelector('[data-flux-minute]'); if (n) n.textContent = m.minute;
+        var sp = page.querySelector('[data-flux-spark]'); if (sp && m.spark) sp.setAttribute('points', m.spark);
+      } catch (err) { /* données illisibles : ignorées */ }
+    });
+    source.addEventListener('flux', function (e) {
+      var evs;
+      try { evs = JSON.parse(e.data); } catch (err) { return; }
+      if (!Array.isArray(evs)) return;
+      evs.slice(-30).forEach(function (ev) {
+        if (!enPause && fil) {
+          var vide = page.querySelector('[data-flux-fil-vide]'); if (vide) vide.remove();
+          fil.insertBefore(ligne(ev), fil.firstChild);
+          while (fil.children.length > MAX_FIL) fil.lastChild.remove();
+        }
+        surCarte(ev);
+        surReseau(ev);
+      });
+    });
+  }
+  function fermer() {
+    if (source) { source.close(); source = null; }
+  }
+  function verifier() {
+    if (fini) return;
+    if (!document.hidden) {
+      cacheLe = 0;
+      ouvrir();
+    } else if (source) {
+      if (!cacheLe) cacheLe = Date.now();
+      if (Date.now() - cacheLe > 30000) fermer();
+    }
+  }
+  document.addEventListener('visibilitychange', verifier);
+  setInterval(verifier, 2000);
+  // Retour arrière (page gardée en mémoire par le navigateur) : flux rouvert.
+  window.addEventListener('pageshow', verifier);
+  window.addEventListener('pagehide', fermer);
+  verifier();
 })();
 
 // « Mon réseau » (SPEC § 138) : au survol d'un bloc ou d'un lien, ses
@@ -3218,4 +3409,39 @@ document.addEventListener("change", function (ev) {
   setInterval(verifier, 2000);
   setInterval(texteEtat, 1000);
   verifier();
+})();
+
+// Double envoi évité (SPEC § 182, revue de l'interface du 10/12) : au
+// départ d'un formulaire POST, le bouton cliqué (lui seul) est désactivé le
+// temps que la page suivante arrive. Écouté sur le document, après les
+// autres scripts : un envoi arrêté (confirmation refusée, boîte du code
+// 2FA, envoi par fetch) ne bloque rien ; le code saisi, le formulaire
+// repart (requestSubmit) et le bouton est alors désactivé.
+(function () {
+  function reactiver(b) {
+    if (!b.hasAttribute("data-envoi")) { return; }
+    b.disabled = false;
+    b.removeAttribute("data-envoi");
+  }
+  document.addEventListener("submit", function (e) {
+    var f = e.target, b = e.submitter;
+    if (e.defaultPrevented || !f || !b || !f.getAttribute) { return; }
+    var methode = (b.getAttribute("formmethod") || f.getAttribute("method") || "get").toLowerCase();
+    var cible = b.getAttribute("formtarget") || f.getAttribute("target") || "";
+    if (methode !== "post" || (cible && cible !== "_self")) { return; }
+    // Un peu plus tard : les données du formulaire sont déjà prises (un
+    // bouton désactivé tout de suite ne serait pas envoyé avec son nom).
+    window.setTimeout(function () {
+      if (e.defaultPrevented) { return; } // arrêté par un script écouté après celui-ci
+      b.disabled = true;
+      b.setAttribute("data-envoi", "");
+      // Pas de nouvelle page (fichier téléchargé, serveur lent) : bouton
+      // rendu après 10 s.
+      window.setTimeout(function () { reactiver(b); }, 10000);
+    }, 0);
+  });
+  // Retour arrière (page gardée en mémoire par le navigateur) : boutons rendus.
+  window.addEventListener("pageshow", function () {
+    document.querySelectorAll("[data-envoi]").forEach(reactiver);
+  });
 })();
