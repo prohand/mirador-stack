@@ -6906,7 +6906,7 @@ ci-dessous.
   | Adresse partagée trop largement | « Nouvelle adresse » coupe l'ancienne ; « Activée » décochée : 404 |
   | Indexation par un moteur de recherche | `X-Robots-Tag: noindex`, balise `robots`, `Referrer-Policy: no-referrer` |
   | Inondation | 60 lectures par minute et par adresse IP (429) ; page légère (une lecture SQL et une requête de métriques) |
-  | Script ou cookie sur une page publique | aucun script, aucun cookie, aucune session ; CSP stricte de l'interface ; feuille de style à part, sans ressource externe |
+  | Script ou cookie sur une page publique | aucun cookie, aucune session ; un seul script, `/status.js` (rechargement en fond, SPEC § 182), sans script en ligne ; CSP stricte de l'interface ; feuille de style à part, sans ressource externe |
   | Changement discret du réglage | administrateurs seulement ; inscrit au journal d'audit |
 - Coût : rien tant que personne ne l'ouvre ; une lecture SQL des alertes
   d'applications sur 90 jours et une requête de métriques par affichage.

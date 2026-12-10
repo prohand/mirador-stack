@@ -30,7 +30,8 @@ import (
 // au § 12.2, acceptée le 20/11 avec ces protections) : /status/<jeton>,
 // sans connexion, servie avant la liste d'adresses autorisées. Seules les
 // applications choisies y paraissent, par leur nom : jamais de machine,
-// d'adresse IP, de message d'alerte ni de log. Sans script ni cookie.
+// d'adresse IP, de message d'alerte ni de log. Sans cookie ; un seul script,
+// /status.js, qui recharge la page en fond (SPEC § 182).
 
 const cleStatut = "page_statut"
 
