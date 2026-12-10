@@ -325,6 +325,25 @@ func TestCasePaquets(t *testing.T) {
 	if f.Filtre != "paquets" || !f.garde(vueMachine{Paquets: 3}) || f.garde(vueMachine{}) {
 		t.Error("filtre « paquets »")
 	}
+	// Retour du 10/12 (SPEC § 183.7) : le grand chiffre ne compte que les
+	// machines à paquets de sécurité ; les autres en petit dessous.
+	if c.MachinesSecurite != 1 || c.DetailSecuriteL("fr") != "a (2 paquets)" ||
+		c.AutresMajL("fr") != "+ 1 machine avec des mises à jour normales" ||
+		c.AutresMajL("en") != "+ 1 machine with regular updates" || c.DetailSecuriteL("en") != "a (2 packages)" {
+		t.Errorf("case sécurité : %d, %q, %q, %q", c.MachinesSecurite, c.DetailSecuriteL("fr"), c.AutresMajL("fr"), c.AutresMajL("en"))
+	}
+	f = lireFiltresMachines("", "securite", "")
+	if f.Filtre != "securite" || !f.garde(vueMachine{Paquets: 3, PaquetsSecurite: 1}) || f.garde(vueMachine{Paquets: 3}) {
+		t.Error("filtre « securite »")
+	}
+	// Rien en sécurité : « aucune » est écrit par la page, le reste dessous.
+	c = calculerCases(ms, map[string]*ligneParc{"a": {Paquets: 1}, "b": {Paquets: 1}, "c": {Paquets: 1}}, 0)
+	if c.MachinesSecurite != 0 || c.DetailSecuriteL("fr") != "" || c.AutresMajL("fr") != "+ 3 machines avec des mises à jour normales" {
+		t.Errorf("sans sécurité : %d, %q", c.MachinesSecurite, c.AutresMajL("fr"))
+	}
+	if c = calculerCases(ms, nil, 0); c.AutresMajL("fr") != "" {
+		t.Error("tout à jour : mises à jour normales affichées")
+	}
 }
 
 // Retour du 26/11 : « À regarder 1 » (sup, disque bientôt plein) mais
