@@ -98,17 +98,12 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	}
 	// Sondes de services (SPEC § 48) : une tâche par sonde, séries sous le
 	// nom du collecteur (instance posée par le serveur), job="sondes".
-	for _, s := range cfg.Collecteur.Services {
-		if !cfg.SondesActives {
-			break
-		}
+	// Contenu attendu : refus local ou un changement par heure au plus
+	// (SPEC § 181, revue du 10/12, contenu.go).
+	if cfg.SondesActives && len(cfg.Collecteur.Services) > 0 {
+		g := GardeContenu{SansContenu: !cfg.ChecksContient, Fichier: FichierContenu(cfg.FichierConfigDistante), Journal: journal}
 		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			essais.Tourner(ctx, s, OptionsSonde(decl.Canal(s.Nom)), func(s essais.Sonde, r essais.Resultat) {
-				envoyer(LotSonde(s, r, time.Now()))
-			})
-		}()
+		go func() { defer wg.Done(); tournerServices(ctx, cfg.Collecteur.Services, g, envoyer, decl) }()
 	}
 	wg.Wait()
 }
