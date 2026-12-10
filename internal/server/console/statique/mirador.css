@@ -2084,6 +2084,7 @@ a.case-etat.attention { box-shadow: inset 3px 0 0 var(--attention-trait); }
 .case-etat b { font-size: 22px; letter-spacing: -.01em; }
 .case-etat b i { font-style: normal; font-size: 14px; color: var(--pale); font-weight: 500; }
 .case-etat .s { font-size: 12.5px; color: var(--doux); overflow-wrap: anywhere; }
+.case-etat .s.pale { color: var(--pale); font-size: 12px; } /* mises à jour normales, sous celles de sécurité */
 .barre-etat { height: 6px; border-radius: 99px; background: var(--bord); overflow: hidden; display: flex; margin: 4px 0 2px; }
 .barre-etat i { display: block; height: 100%; }
 .barre-etat i.ok { background: var(--ok); } .barre-etat i.erreur { background: var(--erreur); } .barre-etat i.attention { background: var(--attention); }
