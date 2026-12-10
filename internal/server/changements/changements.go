@@ -185,7 +185,67 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 				Detail: "Port fermé : tcp/" + p[2] + texteAdresse(p[3])}})
 		}
 	}
-	return d.ecrire(ctx, maj, evs, disparus, fermes, t)
+	return d.ecrire(ctx, maj, plafonner(evs, t), disparus, fermes, t)
+}
+
+// Plafonds de la table changements (SPEC § 181 (revue du 10/12)) : un
+// agent compromis (ports ouverts et fermés à chaque minute, heures de
+// démarrage qui bougent) pouvait écrire ~2,9 millions de lignes par jour.
+//   - parTourMachine : changements détaillés par machine et par tour (une
+//     minute) ; au-delà, une seule ligne « N changements de plus ». Une
+//     vraie machine en a 0 à 3 par tour (une mise à jour de paquets = 1) ;
+//   - parMachine : lignes gardées par machine (les plus anciennes, par
+//     ordre d'écriture, sont effacées). 90 jours de conservation : 5 000
+//     lignes laissent ~55 changements par jour à une machine très active.
+//     ~100 octets par ligne : 0,5 Mo par machine au plus.
+const parTourMachine = 50
+
+// parMachine : variable pour les tests seulement.
+var parMachine = 5000
+
+// plafonner : au plus parTourMachine changements par machine pour ce
+// tour ; les suivants sont résumés en une ligne (type le plus fréquent).
+func plafonner(evs []nouveau, t time.Time) []nouveau {
+	parMachineVus := map[string]int{}
+	for _, e := range evs {
+		parMachineVus[e.Machine]++
+	}
+	trop := false
+	for _, n := range parMachineVus {
+		if n > parTourMachine {
+			trop = true
+		}
+	}
+	if !trop {
+		return evs // cas normal : rien à faire
+	}
+	gardes := make([]nouveau, 0, len(evs))
+	vus := map[string]int{}
+	ecartes := map[string]map[string]int{} // machine → type → nombre
+	var ordre []string                     // machines à résumer, dans l'ordre
+	for _, e := range evs {
+		if vus[e.Machine]++; vus[e.Machine] <= parTourMachine {
+			gardes = append(gardes, e)
+			continue
+		}
+		if ecartes[e.Machine] == nil {
+			ecartes[e.Machine] = map[string]int{}
+			ordre = append(ordre, e.Machine)
+		}
+		ecartes[e.Machine][e.Type]++
+	}
+	for _, m := range ordre {
+		typ, total, plus := "", 0, 0
+		for ty, n := range ecartes[m] {
+			total += n
+			if n > plus || n == plus && ty < typ {
+				typ, plus = ty, n
+			}
+		}
+		gardes = append(gardes, nouveau{Changement: Changement{Machine: m, Le: t, Type: typ,
+			Detail: fmt.Sprintf("%d changements de plus, non détaillés (plafond : %d par minute)", total, parTourMachine)}})
+	}
+	return gardes
 }
 
 // disparus : clés « prefixe machine|… » (conteneurs « ct| », ports

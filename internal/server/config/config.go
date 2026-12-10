@@ -52,6 +52,10 @@ type Serveur struct {
 	Donnees    string
 	FichierCle string
 	Proxys     []netip.Prefix
+	// AgentsEnDirect : MIRADOR_AGENTS_SEULEMENT_PROXY=non. L'écoute des
+	// agents répond aussi aux connexions qui ne viennent pas du proxy
+	// (défaut : non, même filtre que l'interface, SPEC § 181 (revue du 10/12)).
+	AgentsEnDirect bool
 	// Mise à jour du serveur depuis l'interface (SPEC § 102) : dossiers
 	// d'échange avec mirador-maj-serveur (VPS). Vide : désactivée. Dossier
 	// absent : l'interface explique comment installer le service.
@@ -120,6 +124,15 @@ func Lire(r io.Reader) (Serveur, error) {
 			case "non", "":
 			default:
 				return Serveur{}, fmt.Errorf("ligne %d : MIRADOR_TLS_12 : « oui » ou « non », pas %q", n, val)
+			}
+		case "MIRADOR_AGENTS_SEULEMENT_PROXY":
+			switch val {
+			case "oui", "":
+				s.AgentsEnDirect = false
+			case "non":
+				s.AgentsEnDirect = true
+			default:
+				return Serveur{}, fmt.Errorf("ligne %d : MIRADOR_AGENTS_SEULEMENT_PROXY : « oui » ou « non », pas %q", n, val)
 			}
 		case "MIRADOR_DONNEES":
 			s.Donnees = val

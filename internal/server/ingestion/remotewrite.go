@@ -30,21 +30,46 @@ type LimitesDecodage struct {
 	MaxLabels      int // étiquettes par série
 	MaxNom         int // longueur d'un nom d'étiquette
 	MaxValeur      int // longueur d'une valeur d'étiquette
+	// MaxEtiquettesSerie : octets de toutes les étiquettes d'une série
+	// (noms + valeurs, __name__ compris). 0 : pas de plafond (tests).
+	MaxEtiquettesSerie int
 }
 
 // LimitesDecodageDefaut : un agent envoie ~600 à 1 000 séries par lot
 // (~100 Kio décompressés, un lot par requête même après une coupure). 4 Mio
 // laissent 40 fois cette marge ; le pire cas mesuré reste ~16 Mo de mémoire
 // par requête (SPEC § 16.4).
+//
+// Taille des étiquettes (SPEC § 181 (revue du 10/12)) : avant, une série
+// pouvait porter 64 × (256 + 2048) octets ≈ 147 Kio d'étiquettes, gardés
+// dans l'index du stockage tant que la série vit. Mesuré : 2000 séries de
+// 60 étiquettes de 2000 octets = +262 Mo de tas (budget du serveur :
+// 230 Mio). Maintenant :
+//   - une valeur : 1024 octets au plus (2048 avant). Pas 256 : des valeurs
+//     légitimes dépassent 256 octets (cible d'une sonde jusqu'à 500 octets,
+//     sujet et émetteur d'un certificat, chemin d'un certificat, image
+//     Docker avec son empreinte) ; les plus longues vues font ~500 octets ;
+//   - toutes les étiquettes d'une série : 2 Kio au plus (noms + valeurs).
+//     Une série d'agent en fait ~150 ; la plus grosse vue (certificat sondé :
+//     chemin, sujet, émetteur, machine, site…) ~1,2 Kio.
+//
+// Une série au-delà est ignorée et comptée (SeriesIgnorees), comme une
+// étiquette invalide : le reste du lot passe (réponse 204).
 func LimitesDecodageDefaut() LimitesDecodage {
 	return LimitesDecodage{
-		MaxDecompresse: 4 << 20,
-		MaxSeries:      20_000,
-		MaxPoints:      200_000,
-		MaxLabels:      64,
-		MaxNom:         256,
-		MaxValeur:      2048,
+		MaxDecompresse:     4 << 20,
+		MaxSeries:          20_000,
+		MaxPoints:          200_000,
+		MaxLabels:          64,
+		MaxNom:             256,
+		MaxValeur:          1024,
+		MaxEtiquettesSerie: 2048,
 	}
+}
+
+// etiquettesTropGrosses : la série dépasse le plafond d'octets d'étiquettes.
+func (lim LimitesDecodage) etiquettesTropGrosses(octets int) bool {
+	return lim.MaxEtiquettesSerie > 0 && octets > lim.MaxEtiquettesSerie
 }
 
 // DecoderRemoteWrite décode un WriteRequest Prometheus (remote write 1.0,
@@ -114,6 +139,7 @@ func decoderWriteRequest(b []byte, lim LimitesDecodage) ([]stockage.Serie, int, 
 func decoderSerie(b []byte, lim LimitesDecodage, textes interneur) (s stockage.Serie, valide bool, err error) {
 	l := lecteur{b: b}
 	valide = true
+	octets := 0 // noms + valeurs des étiquettes lues (SPEC § 181 (revue du 10/12))
 	for !l.fini() {
 		champ, typ, err := l.tag()
 		if err != nil {
@@ -134,10 +160,13 @@ func decoderSerie(b []byte, lim LimitesDecodage, textes interneur) (s stockage.S
 			if err != nil {
 				return s, false, err
 			}
+			octets += len(nom) + len(val)
 			switch {
 			case !valide:
 			case len(s.Labels) >= lim.MaxLabels, len(nom) > lim.MaxNom, len(val) > lim.MaxValeur,
-				!utf8.Valid(val):
+				lim.etiquettesTropGrosses(octets), !utf8.Valid(val):
+				// Série ignorée : plus rien n'en est gardé (étiquettes déjà lues libérées).
+				s.Labels = nil
 				valide = false
 			case len(val) == 0: // valeur vide = étiquette absente (règle Prometheus)
 			default:

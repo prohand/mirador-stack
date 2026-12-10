@@ -30,9 +30,9 @@ import (
 	"hash/fnv"
 	"io"
 	"log/slog"
-	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -119,6 +119,8 @@ type Moteur struct {
 	// (champ → valeur → dernière fois, ms). En mémoire seulement : la
 	// liste se remplit de nouveau après un redémarrage, au fil des lignes.
 	vus map[string]map[string]int64
+	// heuresVues : tampon de oublierValeurs (évite une allocation).
+	heuresVues []int64
 }
 
 // ChampsListes : champs dont les valeurs vues sont gardées pour les listes.
@@ -143,17 +145,35 @@ func (m *Moteur) noterValeurs(l *stockage.Ligne) {
 			m.vus[ch] = vals
 		}
 		if _, connu := vals[v]; !connu && len(vals) >= maxValeursVues {
-			// Oublie la plus ancienne (rare : une valeur nouvelle au-delà de 500).
-			var vieille string
-			var t int64 = math.MaxInt64
-			for k, tv := range vals {
-				if tv < t {
-					vieille, t = k, tv
-				}
-			}
-			delete(vals, vieille)
+			m.oublierValeurs(vals)
 		}
 		vals[v] = l.T
+	}
+}
+
+// oublieesParTour : valeurs oubliées d'un coup quand une liste est pleine.
+const oublieesParTour = maxValeursVues / 5
+
+// oublierValeurs (m.mu tenu) : oublie d'un coup les oublieesParTour
+// valeurs les plus anciennes. SPEC § 181 (revue du 10/12) : avant, la plus
+// ancienne seule, cherchée parmi les 500, pour CHAQUE valeur nouvelle : des
+// logs dont l'unité change à chaque ligne coûtaient un parcours de 500
+// entrées par ligne, sous le verrou des logs. Maintenant un tri de 500
+// heures toutes les 100 valeurs nouvelles (~50 opérations par valeur,
+// 10 fois moins). Heures égales : approximatif (sans effet sur la liste).
+func (m *Moteur) oublierValeurs(vals map[string]int64) {
+	ts := m.heuresVues[:0]
+	for _, t := range vals {
+		ts = append(ts, t)
+	}
+	slices.Sort(ts)
+	m.heuresVues = ts // tampon réutilisé (4 Kio)
+	seuil, n := ts[min(oublieesParTour, len(ts))-1], 0
+	for k, t := range vals {
+		if t <= seuil && n < oublieesParTour {
+			delete(vals, k)
+			n++
+		}
 	}
 }
 
