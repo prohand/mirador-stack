@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// Migration 0054 (SPEC § 182, revue de l'interface du 10/12) : sur une base
-// existante (version 53, un compte avec son thème), les trois vues
+// Migration 0056 (SPEC § 182, revue de l'interface du 10/12) : sur une base
+// existante (version 55, un compte avec son thème), les trois vues
 // retenues arrivent vides ; rien d'autre ne change.
 func TestMigrationVuesUtilisateur(t *testing.T) {
 	ctx := context.Background()
@@ -18,7 +18,7 @@ func TestMigrationVuesUtilisateur(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := migrerJusqua(ctx, db, t.TempDir(), 53); err != nil {
+	if _, err := migrerJusqua(ctx, db, t.TempDir(), 55); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO utilisateurs(nom, role, mot_de_passe, cree_le, theme, langue) VALUES ('admin', 'admin', 'x', 1, 'sombre', 'en')`); err != nil {
@@ -31,7 +31,7 @@ func TestMigrationVuesUtilisateur(t *testing.T) {
 	if copie == "" {
 		t.Error("pas de copie avant migration d'une base existante")
 	}
-	if v, _ := Version(ctx, db); v < 54 {
+	if v, _ := Version(ctx, db); v < 56 {
 		t.Fatalf("version %d après migration", v)
 	}
 	var theme, langue, periode, accueil, conteneurs string
