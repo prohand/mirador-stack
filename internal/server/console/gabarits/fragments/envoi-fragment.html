@@ -1,0 +1,3 @@
+{{define "contenu"}}{{$e := .D}}<div class="panneau-tete"><h2>{{tf "Envoi n° %d" $e.ID}} · {{motTechnique $e.Canal}}</h2><button type="button" class="secondaire petit" data-fermer-panneau>{{t "Fermer"}}</button></div>
+<p class="sous">{{date $e.Le}} · {{motTechnique $e.Type}}</p>
+<pre>{{$e.Texte}}</pre>{{end}}

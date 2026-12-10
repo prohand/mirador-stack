@@ -1,1 +1,1 @@
-{{define "contenu"}}<h1>{{t "Page introuvable"}}</h1><p><a href="/">{{t "Retour à la vue d'ensemble"}}</a></p>{{end}}
+{{define "contenu"}}<h1 data-page-introuvable>{{t "Page introuvable"}}</h1>{{with .D}}<p>{{.Texte}}</p><ul>{{range .Liens}}<li><a href="{{.URL}}">{{.Texte}}</a></li>{{end}}</ul>{{end}}<p><a href="/">{{t "Retour à la vue d'ensemble"}}</a></p>{{end}}

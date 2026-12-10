@@ -8,10 +8,12 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
 	"html/template"
+	"io"
 	"io/fs"
 	"mime"
 	"mirador-stack/internal/heure"
@@ -66,6 +68,79 @@ func init() {
 	})
 	// Textes des scripts en anglais (SPEC § 159), tirés du catalogue.
 	ajouterStatique("i18n-en.js", i18n.ScriptJS())
+	manifesteAnglais()
+	versionnerFeuilles()
+}
+
+// manifesteAnglais : manifeste de l'application installée en anglais
+// (description et noms des raccourcis), tiré une fois au démarrage du
+// manifeste français et du catalogue de traductions. SPEC § 182 (revue de
+// l'interface, A12) : avant, les raccourcis restaient en français
+// (« Santé de mirador ») pour un compte en anglais.
+func manifesteAnglais() {
+	s := statiques["/static/mirador.webmanifest"]
+	if s == nil {
+		return
+	}
+	var m map[string]any
+	if json.Unmarshal(s.brut, &m) != nil {
+		return
+	}
+	traduire := func(o map[string]any, cles ...string) {
+		for _, k := range cles {
+			if v, ok := o[k].(string); ok {
+				o[k] = i18n.Message(i18n.EN, v)
+			}
+		}
+	}
+	m["lang"] = "en"
+	traduire(m, "description")
+	if rs, ok := m["shortcuts"].([]any); ok {
+		for _, r := range rs {
+			if o, ok := r.(map[string]any); ok {
+				traduire(o, "name", "short_name")
+			}
+		}
+	}
+	if b, err := json.MarshalIndent(m, "", "  "); err == nil {
+		ajouterStatique("mirador.en.webmanifest", b)
+	}
+}
+
+// adresseManifeste : manifeste dans la langue de la page. Sans « ?v= » :
+// le navigateur le relit lui-même (ETag), son adresse doit rester stable.
+func adresseManifeste(l i18n.Langue) string {
+	if l == i18n.EN {
+		return "/static/mirador.en.webmanifest"
+	}
+	return "/static/mirador.webmanifest"
+}
+
+// reUrlStatique : adresses « url(/static/…) » d'une feuille de style.
+var reUrlStatique = regexp.MustCompile(`url\("?(/static/[^")?]+)"?\)`)
+
+// versionnerFeuilles : dans les feuilles de style servies, les adresses
+// des polices reçoivent leur empreinte (« ?v=… »), comme les liens des
+// gabarits. SPEC § 182 (revue de l'interface du 10/12) : sans elle, les
+// polices étaient revalidées (4 réponses « 304 ») à chaque page. Le
+// fichier d'origine ne change pas : la réécriture est faite une fois, au
+// démarrage.
+func versionnerFeuilles() {
+	for nom, s := range statiques {
+		if !strings.HasPrefix(s.type_, "text/css") {
+			continue
+		}
+		neuf := reUrlStatique.ReplaceAllFunc(s.brut, func(m []byte) []byte {
+			adr := string(reUrlStatique.FindSubmatch(m)[1])
+			if x := statiques[adr]; x != nil {
+				return []byte(`url("` + adr + "?v=" + x.ver + `")`)
+			}
+			return m
+		})
+		if !bytes.Equal(neuf, s.brut) {
+			ajouterStatique(strings.TrimPrefix(nom, "/static/"), neuf)
+		}
+	}
 }
 
 // ajouterStatique : fichier servi sous /static/<nom>, compressé une fois.
@@ -106,20 +181,19 @@ func servirStatique(w http.ResponseWriter, r *http.Request) {
 	}
 	h := w.Header()
 	h.Set("Content-Type", s.type_)
+	// Durée de garde posée AVANT la réponse « 304 » (SPEC § 182, revue de
+	// l'interface du 10/12) : sinon le « no-store » de toute l'interface
+	// partait avec le 304 et le navigateur l'appliquait au fichier gardé.
+	h.Set("Cache-Control", cacheStatique(r.URL.Query().Get("v"), s.ver))
+	h.Set("Vary", "Accept-Encoding")
 	// Empreinte du contenu : un navigateur qui l'a déjà reçoit « 304 »
-	// (polices, liées depuis la feuille de style sans « ?v= »).
+	// (manifeste et adresses sans « ?v= »).
 	etag := `"` + s.ver + `"`
 	h.Set("ETag", etag)
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	if r.URL.Query().Get("v") == s.ver {
-		h.Set("Cache-Control", "public, max-age=31536000, immutable")
-	} else {
-		h.Set("Cache-Control", "no-cache")
-	}
-	h.Set("Vary", "Accept-Encoding")
 	corps := s.brut
 	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") && len(s.gz) < len(s.brut) {
 		h.Set("Content-Encoding", "gzip")
@@ -130,6 +204,18 @@ func servirStatique(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write(corps)
+}
+
+// cacheStatique : en-tête Cache-Control d'un fichier statique demandé avec
+// l'empreinte v (vide : sans « ?v= »). Empreinte actuelle : gardé un an
+// sans redemander (l'adresse change avec le contenu) ; sans empreinte ou
+// empreinte périmée (page restée ouverte pendant une mise à jour) :
+// revalidé à chaque fois.
+func cacheStatique(v, ver string) string {
+	if v != "" && v == ver {
+		return "public, max-age=31536000, immutable"
+	}
+	return "no-cache"
 }
 
 // --- Gabarits ----------------------------------------------------------------------
@@ -152,7 +238,10 @@ func init() {
 
 func fonctionsFR() template.FuncMap {
 	return template.FuncMap{
-		"statique": adresseStatique,
+		"statique":  adresseStatique,
+		"manifeste": func() string { return adresseManifeste(i18n.FR) },
+		// marqueScripts : place des scripts facultatifs (voir scriptsFacultatifs).
+		"marqueScripts": func() template.HTML { return template.HTML(marqueScripts) }, // #nosec G203 -- texte fixe du code
 		// familleIP : « IPv4 » ou « IPv6 » (SPEC § 154), affiché à côté d'une
 		// adresse pour éviter de prendre une IPv6 dont la fin ressemble à une
 		// IPv4 (ex. « …:45:147:98:154 ») pour une IPv4 mal écrite.
@@ -213,6 +302,11 @@ func fonctionsFR() template.FuncMap {
 			}
 			return time.UnixMilli(ms).In(fuseau.Load()).Format("02/01/2006 15:04:05")
 		},
+		// fuseauNom : nom IANA du fuseau de l'interface (« Europe/Paris »),
+		// posé sur <body data-fuseau> : les courbes (graphes.js) affichent
+		// leurs heures dans ce fuseau, comme les tableaux et les logs, et non
+		// dans celui du navigateur (SPEC § 182, revue de l'interface du 10/12).
+		"fuseauNom":     func() string { return fuseau.Load().String() },
 		"heureCourte":   func(t time.Time) string { return t.In(fuseau.Load()).Format("15:04") },
 		"heureSecondes": func(t time.Time) string { return t.In(fuseau.Load()).Format("15:04:05") },
 		// textePanne : panne vue par l'agent, en clair (SPEC § 98).
@@ -648,7 +742,60 @@ func (g *gabarits) executer(w http.ResponseWriter, code int, nom string, donnees
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
-	_, _ = w.Write(b.Bytes())
+	ecrireAvecScripts(w, b.Bytes())
+}
+
+// marqueScripts : repère posé par base.html dans <head>, remplacé à
+// l'envoi par les scripts facultatifs dont la page a besoin (ou par rien).
+const marqueScripts = "<!--mirador:scripts-->"
+
+// scriptFacultatif : balises ajoutées seulement si la page contient
+// l'attribut (le script ne sert qu'aux éléments qui le portent).
+type scriptFacultatif struct {
+	attribut []byte
+	balises  string
+}
+
+// scriptsFacultatifs : SPEC § 182 (revue de l'interface du 10/12). Avant,
+// toutes les pages chargeaient uPlot (js + css), graphes.js et passkey.js :
+// ~40 Kio compressés à lire et 4 scripts à exécuter pour rien sur la
+// plupart des pages. La détection se fait sur la page rendue (le résultat
+// réel, pas une liste de pages à tenir à jour) : une recherche d'octets
+// sur la page, ~0,05 ms pour 250 Kio. push.js reste sur toutes les pages
+// (pastille de l'icône, service worker), comme mirador.js.
+//   - data-courbe : courbes dessinées par graphes.js avec uPlot ;
+//   - data-passkey : boutons des passkeys (Mon compte).
+//
+// Préparé au premier besoin : les empreintes des fichiers (?v=) sont
+// calculées par init().
+var scriptsFacultatifs = sync.OnceValue(func() []scriptFacultatif {
+	return []scriptFacultatif{
+		{[]byte("data-courbe"), `<link rel="stylesheet" href="` + adresseStatique("uplot/uPlot.min.css") + `">` + "\n" +
+			`<script src="` + adresseStatique("uplot/uPlot.iife.min.js") + `" defer></script>` + "\n" +
+			`<script src="` + adresseStatique("graphes.js") + `" defer></script>`},
+		{[]byte("data-passkey"), `<script src="` + adresseStatique("passkey.js") + `" defer></script>`},
+	}
+})
+
+// ecrireAvecScripts : écrit la page ; le repère marqueScripts (s'il y est)
+// est remplacé par les balises des scripts utiles à la page. Pas de copie
+// de la page : trois écritures (avant, balises, après).
+func ecrireAvecScripts(w io.Writer, page []byte) {
+	i := bytes.Index(page, []byte(marqueScripts))
+	if i < 0 {
+		_, _ = w.Write(page)
+		return
+	}
+	suite := page[i+len(marqueScripts):]
+	var balises []string
+	for _, s := range scriptsFacultatifs() {
+		if bytes.Contains(suite, s.attribut) {
+			balises = append(balises, s.balises)
+		}
+	}
+	_, _ = w.Write(page[:i])
+	_, _ = io.WriteString(w, strings.Join(balises, "\n"))
+	_, _ = w.Write(suite)
 }
 
 // Pages de connexion (sans menu).

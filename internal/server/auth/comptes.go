@@ -36,6 +36,10 @@ type Utilisateur struct {
 	Langue      string // « fr », « en » ; '' = langue du navigateur (SPEC § 159)
 	Perimetre   string // compte lecture limité : « site:a,b », « groupe:x » ; '' = tout (SPEC § 176)
 	SujetOIDC   string // identité de connexion unique liée (« émetteur|sujet », SPEC § 177) ; '' = aucune
+	// Vues retenues par le compte (SPEC § 182) : période des fiches machine
+	// et des tableaux, onglet de la vue d'ensemble, vue des conteneurs ;
+	// '' = défaut de la page.
+	Periode, VueAccueil, VueConteneurs, VueAlertes string
 }
 
 // Erreurs.
@@ -73,12 +77,12 @@ func auditer(ctx context.Context, x execer, qui, action, objet, avant, apres, ad
 	return err
 }
 
-const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue, perimetre, oidc_sujet`
+const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue, perimetre, oidc_sujet, periode, vue_accueil, vue_conteneurs, vue_alertes`
 
 func scannerUtilisateur(sc interface{ Scan(...any) error }) (Utilisateur, error) {
 	var u Utilisateur
 	var d, sa int
-	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue, &u.Perimetre, &u.SujetOIDC)
+	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue, &u.Perimetre, &u.SujetOIDC, &u.Periode, &u.VueAccueil, &u.VueConteneurs, &u.VueAlertes)
 	u.Desactive, u.SansAides = d != 0, sa != 0
 	return u, err
 }

@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// recharge-page.js : page entière rechargée en fond, pour l'écran mural
+// (/wall) et la page de statut publique (/status/…). SPEC § 182 (revue de
+// l'interface du 10/12).
+//
+// Avant : <meta http-equiv="refresh">. Si le serveur redémarrait, la page
+// d'erreur du navigateur restait affichée pour toujours (plus rien pour
+// recharger). Maintenant :
+//  - la page est redemandée en fond toutes les data-intervalle secondes
+//    (sur la balise <script>, défaut 30) ; son contenu n'est remplacé que
+//    si la réponse est bonne, sinon nouvel essai un peu plus tard ;
+//  - [data-maj-age] dit « mis à jour il y a N s », en orange (classe
+//    « vieux ») au-delà de 2 min ;
+//  - session expirée (écran mural) : un bandeau le dit, avec le lien vers
+//    la page de connexion ; plus de rechargement.
+// Textes : attributs data-txt-* de [data-maj-age], traduits par le serveur.
+// Sans JavaScript : <noscript><meta refresh></noscript> dans la page.
+"use strict";
+(function () {
+  var script = document.currentScript;
+  var s = parseInt((script && script.getAttribute("data-intervalle")) || "30", 10);
+  if (!(s >= 10)) { s = 30; }
+  var dernier = Date.now(), prochain = dernier + s * 1000, enCours = false, echec = false, fini = false;
+  function texte(el, nom, defaut) { return el.getAttribute("data-txt-" + nom) || defaut; }
+  // afficher : âge de la dernière mise à jour réussie.
+  function afficher() {
+    var el = document.querySelector("[data-maj-age]");
+    if (!el) { return; }
+    var age = Math.max(0, Math.round((Date.now() - dernier) / 1000));
+    var duree = age < 60 ? age + " s" : Math.floor(age / 60) + " min";
+    var t = texte(el, "age", "mis à jour il y a %s").replace("%s", duree);
+    if (echec) { t += " · " + texte(el, "erreur", "serveur injoignable : nouvel essai bientôt"); }
+    el.textContent = t;
+    el.classList.toggle("vieux", age > 120);
+  }
+  // session : plus de session (écran mural) ; on le dit et on s'arrête.
+  function session() {
+    fini = true;
+    if (document.querySelector("[data-maj-session]")) { return; }
+    var el = document.querySelector("[data-maj-age]");
+    var p = document.createElement("p");
+    p.className = "message erreur maj-session";
+    p.setAttribute("role", "alert");
+    p.setAttribute("data-maj-session", "");
+    var a = document.createElement("a");
+    a.href = "/login?suite=" + encodeURIComponent(location.pathname + location.search);
+    a.textContent = el ? texte(el, "session", "session expirée : se reconnecter") : "session expirée : se reconnecter";
+    p.appendChild(a);
+    document.body.insertBefore(p, document.body.firstChild);
+  }
+  function recharger() {
+    if (enCours || fini || document.hidden) { return; }
+    enCours = true;
+    fetch(location.href, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store" })
+      .then(function (r) {
+        // 401 : session expirée (l'en-tête X-Requested-With évite la
+        // redirection vers la page de connexion).
+        if (r.status === 401 || (r.redirected && /^\/login/.test(new URL(r.url).pathname))) { session(); return null; }
+        if (!r.ok) { throw new Error(String(r.status)); }
+        return r.text();
+      })
+      .then(function (html) {
+        if (html === null) { return; }
+        // Lu par DOMParser (aucun script n'y est exécuté) ; la page vient du
+        // serveur (gabarit échappé) et la CSP interdit tout script en ligne.
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        if (!doc.body || !doc.body.firstElementChild) { throw new Error("page vide"); }
+        document.body.replaceChildren.apply(document.body, Array.prototype.slice.call(doc.body.childNodes));
+        document.body.className = doc.body.className;
+        if (doc.title) { document.title = doc.title; }
+        dernier = Date.now();
+        prochain = dernier + s * 1000;
+        echec = false;
+      })
+      .catch(function () {
+        // Serveur coupé ou en redémarrage : la page reste, nouvel essai.
+        echec = true;
+        prochain = Date.now() + Math.min(s, 15) * 1000;
+      })
+      .finally(function () { enCours = false; afficher(); });
+  }
+  setInterval(function () {
+    afficher();
+    if (Date.now() >= prochain) { recharger(); }
+  }, 1000);
+  // Retour sur l'onglet (ou écran rallumé) : recharge tout de suite si
+  // l'heure est passée.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && Date.now() >= prochain) { recharger(); }
+  });
+  afficher();
+})();

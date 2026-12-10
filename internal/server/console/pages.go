@@ -30,6 +30,7 @@ import (
 	"mirador-stack/internal/agent/majagent"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/notif"
@@ -214,13 +215,16 @@ type donneesAccueil struct {
 }
 
 func (c *Console) pageAccueil(q *req) {
-	c.rendre(q, "accueil", "Vue d'ensemble", "accueil", c.donneesAccueilVue(q))
+	// Onglet de l'adresse, sinon celui retenu par le compte (SPEC § 182) :
+	// plus de rechargement par le navigateur.
+	vue := c.vueRetenue(q, auth.VueAccueil, q.r.URL.Query().Get("vue"))
+	c.rendre(q, "accueil", "Vue d'ensemble", "accueil", c.donneesAccueilVue(q, vue))
 }
 
 // donneesAccueilVue : résumé ou ruche (onglet, SPEC § 51).
-func (c *Console) donneesAccueilVue(q *req) donneesAccueil {
+func (c *Console) donneesAccueilVue(q *req, vue string) donneesAccueil {
 	d := c.donneesAccueil(q)
-	if q.r.URL.Query().Get("vue") == "ruche" {
+	if vue == "ruche" {
 		d.Vue = "ruche"
 		d.Ruche = c.ruche(q.r.Context(), q.r.URL.Query().Get("ruche"), d.Parc, q.t, q.l)
 	}
@@ -229,7 +233,7 @@ func (c *Console) donneesAccueilVue(q *req) donneesAccueil {
 
 // fragmentAccueil : même contenu, sans le cadre (rechargé toutes les 60 s).
 func (c *Console) fragmentAccueil(q *req) {
-	c.gab(q.l).executer(q.w, http.StatusOK, "accueil-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: c.donneesAccueilVue(q),
+	c.gab(q.l).executer(q.w, http.StatusOK, "accueil-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: c.donneesAccueilVue(q, q.r.URL.Query().Get("vue")),
 		ClassesAccueil: classesAccueil(q.u)})
 }
 
@@ -1079,7 +1083,8 @@ func (c *Console) pageMachine(q *req) {
 		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
 	}
 	if t, _ := c.tableauOuCatalogue(nomTableau); t != nil && (m.Type == "agent" || collecteurLinux) {
-		v := url.Values{"periode": {q.r.URL.Query().Get("periode")}}
+		// Période de l'adresse, sinon celle retenue par le compte (SPEC § 182).
+		v := url.Values{"periode": {c.periodeRetenue(q).Get("periode")}}
 		if variable != "" {
 			v.Set(variable, valeur)
 		}

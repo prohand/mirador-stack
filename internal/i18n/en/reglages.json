@@ -145,7 +145,7 @@
   "Résultat :": "Result:",
   "Page de statut publique": "Public status page",
   "activée": "enabled",
-  "Une page à partager (proches, clients, collègues) : l'état des applications choisies et leur disponibilité sur 90 jours. Seuls les noms choisis apparaissent : jamais de machine, d'adresse IP, de message d'alerte ni de log. Sans connexion, sans cookie ni script ; l'adresse secrète suffit.": "A page to share (family, customers, colleagues): the state of the chosen applications and their uptime over 90 days. Only the chosen names appear: never a machine, an IP address, an alert message or a log. No login, no cookie and no script; the secret address is enough.",
+  "Une page à partager (proches, clients, collègues) : l'état des applications choisies et leur disponibilité sur 90 jours. Seuls les noms choisis apparaissent : jamais de machine, d'adresse IP, de message d'alerte ni de log. Sans connexion ni cookie ; un petit script, servi par mirador, la recharge en fond. L'adresse secrète suffit.": "A page to share (family, customers, colleagues): the state of the chosen applications and their uptime over 90 days. Only the chosen names appear: never a machine, an IP address, an alert message or a log. No login and no cookie; a small script, served by mirador, reloads it in the background. The secret address is enough.",
   "Copier l'adresse": "Copy the address",
   "Aperçu": "Preview",
   "Activée": "Enabled",

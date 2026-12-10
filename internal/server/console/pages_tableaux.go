@@ -528,7 +528,8 @@ func (c *Console) pageTableau(q *req) {
 	}
 	// Tableau fourni : textes dans la langue de l'interface (SPEC § 159).
 	t = c.traduireSi(q.l, t)
-	vals, periode, d, err := lireFiltres(t, q.r.URL.Query())
+	// Période de l'adresse, sinon celle retenue par le compte (SPEC § 182).
+	vals, periode, d, err := lireFiltres(t, c.periodeRetenue(q))
 	if err != nil {
 		c.flash(q, "", err.Error())
 		vals, periode, d = map[string]string{}, t.Periode, 6*time.Hour
