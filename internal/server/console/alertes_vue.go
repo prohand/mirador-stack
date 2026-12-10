@@ -18,6 +18,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 )
 
@@ -30,6 +31,11 @@ import (
 type vueAlerte struct {
 	resumeAlerte
 	Courbe template.HTML // mini-courbe SVG (vide : pas de courbe)
+	// « Vérifier maintenant » sur la ligne (SPEC § 184) : nil pour une
+	// alerte sans machine à agent (équipement, sonde, collecteur).
+	Verif *vueVerif
+	// Prochain : prochain contrôle de la règle (compte à rebours).
+	Prochain *prochainControle
 }
 
 // groupeAlertes : alertes d'une machine (ou d'une règle).
@@ -183,6 +189,12 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 	index := map[string]int{}
 	n := 0
 	sites := c.sitesMachines(ctx)
+	parNom := map[string]flotte.InfoMachine{} // bouton « Vérifier » (SPEC § 184)
+	if ms, err := c.machines(ctx); err == nil {
+		for _, m := range ms {
+			parNom[m.Nom] = m
+		}
+	}
 	// Grand parc : au-delà de maxCourbes alertes, groupes repliés (le plus
 	// grave ouvert) et pas de mini-courbes (30 requêtes toutes les 30 s
 	// par onglet ouvert, pour des courbes que personne ne déplie).
@@ -202,7 +214,10 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 		if !contientTexte(g.Gravites, r.Gravite) {
 			g.Gravites = append(g.Gravites, r.Gravite)
 		}
-		v := vueAlerte{resumeAlerte: r}
+		v := vueAlerte{resumeAlerte: r, Prochain: c.prochainDe(r.Regle, t)}
+		if m, ok := parNom[r.Machine]; ok && r.Machine != "" {
+			v.Verif = c.verifMachineL(m, t, l)
+		}
 		if !d.Grand && n < maxCourbes && c.lecteur != nil {
 			n++
 			v.Courbe = c.courbeAlerteL(ctx, l, exprs[r.Regle], etiquettes[r.ID], r.Gravite, t, 6*time.Hour, 120, 28)

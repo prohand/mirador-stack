@@ -949,5 +949,12 @@
   "pages par seconde": "pages per second",
   "% du temps": "% of the time",
   "Trafic sortant élevé sur %s (%s) : %s Mbit/s": "High outbound traffic on %s (%s): %s Mbit/s",
-  "Disque %s occupé à %s du temps sur %s": "Disk %s busy %s of the time on %s"
+  "Disque %s occupé à %s du temps sur %s": "Disk %s busy %s of the time on %s",
+  "Vérification…": "Checking…",
+  "Vérifier": "Check",
+  "Prochaine évaluation de la règle sur les dernières données reçues": "Next evaluation of the rule on the latest data received",
+  "prochain contrôle dans %s": "next check in %s",
+  "%s vérifiée (relevé reçu à %s) : plus aucune alerte en cours": "%s checked (data received at %s): no more ongoing alerts",
+  "%s vérifiée (relevé reçu à %s) : %d alerte(s) toujours en cours": "%s checked (data received at %s): %d alert(s) still ongoing",
+  "Pas de réponse de l'agent de %s : il se vérifiera à son rythme habituel (1 min)": "No answer from the agent of %s: it will check at its usual pace (1 min)"
 }

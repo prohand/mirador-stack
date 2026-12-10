@@ -12036,3 +12036,98 @@ noyait ce qui demande d'agir. « Il faudrait mettre que les maj de sécu ».
   case mène directement au filtre `paquets`.
 - Coût : un entier de plus par machine dans la liste (déjà lu avec le
   nombre de paquets). Modèle de menaces : inchangé (lecture seule).
+
+## 184. Page Alertes : « Vérifier » sur chaque ligne, résultat instantané, prochain contrôle (10/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demandes du 10/12 : « Vérifier maintenant directement sur la page
+Alertes, et le rendre instantané si possible » ; « afficher également le
+prochain check, quand il aura lieu ».
+
+### 184.1 Bouton « ↻ Vérifier » sur chaque ligne
+
+- Vues Par machine, Par règle et Par site : bouton à côté de « Graphique »
+  pour toute alerte d'une machine à agent qui sait le faire (capacité
+  `verifier`, agent 0.6.19 ou plus). Agent trop ancien, équipement,
+  sonde, collecteur : pas de bouton (la raison reste sur la page de
+  l'alerte ; un bouton grisé n'expliquait rien sur téléphone, retour du
+  21/11). Admin seulement, sans code 2FA, une demande par minute et par
+  machine : mêmes règles que le § 127, même action `verifier`.
+- **Sans recharger la page** : le script envoie la demande (réponse JSON
+  quand l'en-tête `X-Requested-With: mirador` est présent), le bouton
+  devient « ↻ Vérification… », puis il lit l'état chaque seconde sur
+  `GET /machines/{nom}/verify` (petit JSON : `attente`, `fait`,
+  `sans-reponse`, 35 s au plus). Dès le résultat : la liste est rechargée
+  une fois et un message s'affiche au-dessus (« gladys vérifiée (relevé
+  reçu à 10:42:07) : plus aucune alerte en cours », ou « 1 alerte
+  toujours en cours », ou « pas de réponse de l'agent »).
+- Lire un petit JSON chaque seconde plutôt que la liste : la liste calcule
+  jusqu'à 30 mini-courbes (requêtes de métriques) ; l'état ne lit que la
+  mémoire.
+- Sans script : formulaire classique, retour sur la page Alertes (la page
+  de retour accepte désormais `/alerts?…`, en plus de `/alerts/…` et
+  `/machines/…`).
+- Liste rechargée pendant l'attente (30 s, autre onglet) : la ligne
+  affiche « ↻ Vérification… » et le script reprend le suivi.
+
+### 184.2 Résultat instantané
+
+Avant (§ 127) : alertes réévaluées 6 s puis 25 s après le clic, résultat
+montré au plus tôt 8 s après.
+
+Maintenant :
+- L'agent renvoie le numéro de la demande sur sa demande de configuration
+  suivante (en-tête `X-Mirador-Verifie`, déjà envoyé) : c'est l'**accusé**,
+  il a lancé son relevé complet. Le premier lot de métriques reçu **après**
+  l'accusé est le relevé demandé (un envoi déjà en route avant ne compte
+  pas).
+- L'ingestion appelle `ApresMetriques` après chaque lot rangé ; pour ce
+  relevé, le moteur d'alertes est réveillé **tout de suite** (évaluation
+  de toutes les règles).
+- Le résultat est montré dès que cette évaluation est finie (heure de fin
+  gardée par le moteur, `EvalueLe`) : en pratique 1 à 3 s après le clic
+  (temps du relevé complet de l'agent). Les réévaluations à 6 s et 25 s
+  restent en secours (assistant root, agent sans accusé).
+- Moteur : un réveil arrivé moins de 5 s après le précédent était
+  **perdu** ; il est désormais repoussé à la fin des 5 s (un seul en
+  attente). Toujours une évaluation complète toutes les 5 s au plus.
+- Rien ne change côté agent : fonctionne avec les agents déjà installés
+  (0.6.19 ou plus).
+
+### 184.3 Prochain contrôle
+
+- Sous « il y a 4 min » de chaque ligne : « prochain contrôle dans 42 s »,
+  prochaine évaluation de la règle par le moteur (heure exacte, tenue par
+  le moteur), décomptée chaque seconde par le script.
+- Le serveur donne les secondes restantes (pas l'heure : aucun écart
+  d'horloge avec le navigateur) et l'intervalle de la règle : à
+  l'échéance, « contrôle en cours… » 2 s, puis l'échéance suivante, sans
+  requête.
+- Limite : la règle est évaluée sur les dernières données reçues. Les
+  conteneurs Docker sont relevés par l'agent toutes les 60 s (collecteurs
+  lents) : une réparation peut donc attendre ce relevé, d'où le bouton.
+
+### Coût
+
+- Par lot de métriques reçu : une lecture d'une table en mémoire sous
+  verrou, **24 ns, 0 allocation** (`BenchmarkMetriquesRecues`).
+- Par ligne de la page Alertes : prochain contrôle **30 ns, 0 allocation**
+  (`BenchmarkProchainControle`) et état de la vérification (lectures en
+  mémoire) ; la liste des machines est déjà lue par la page.
+- Par clic : 35 lectures d'état au plus (0,45 ms chacune mesurée en test),
+  une évaluation complète des règles de plus, une liste rechargée.
+- Navigateur : un minuteur d'une seconde, aucune requête pour le compte à
+  rebours. Agent : rien de plus qu'au § 127.
+
+### Modèle de menaces
+
+- Rien de nouveau envoyé à l'agent : le bouton ne fait toujours que le
+  réveiller, sans paramètre (jamais d'exécution à distance).
+- `GET /machines/{nom}/verify` : admin seulement (comme le bouton), ne
+  renvoie que l'état et un message fixe (nom de la machine, heure) ;
+  machine inconnue : 404. La réponse JSON du POST garde le contrôle CSRF
+  (en-tête `X-CSRF`) et la limite d'une demande par minute.
+- Un lot de métriques ne peut que déclencher une évaluation de plus, une
+  fois par demande d'un admin et dans la minute qui suit ; le moteur reste
+  limité à une évaluation complète toutes les 5 s.
+- Page de retour : chemins du même site seulement (`/alerts?`, `/alerts/`,
+  `/machines/`), sans `//`, `\`, retour à la ligne, 300 caractères au plus.
