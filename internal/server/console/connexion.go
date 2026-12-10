@@ -145,9 +145,7 @@ func (c *Console) postConnexion(w http.ResponseWriter, r *http.Request) {
 	mdp := r.PostFormValue("mot_de_passe")
 	suite := suiteLocale(r.PostFormValue("suite"))
 	d := donneesConnexion{Nom: nom, Suite: suite}
-	if len(nom) > 64 {
-		nom = nom[:64]
-	}
+	nom = couperUTF8(nom, 64) // sans couper un caractère accentué (SPEC § 181)
 	if c.verrous.BloqueAdresse(ip, t) {
 		d.Erreur = "trop d'essais depuis cette adresse : réessayer plus tard"
 		c.journal.Warn("console : échec de connexion", "ip", ip, "utilisateur", nomJournal(nom), "raison", "adresse verrouillée")
