@@ -1008,7 +1008,7 @@ func (c *Console) pageMachine(q *req) {
 		}
 	}
 	if d.Agent = m.Type == "agent" && m.Statut == "approuvee"; d.Agent {
-		// Sans agent ni mesures node_* : pas de bloc (blocEnCeMoment rend nil).
+		// Sans agent ni mesures node_* : pas de bloc (blocEnCeMomentL rend nil).
 		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
 		d.Gourmands = c.gourmands(ctx, m, q.t).enLangue(q.l)
 		var ech []alertes.Echantillon

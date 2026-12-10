@@ -202,10 +202,8 @@ func (c *Console) postTableaux(q *req) {
 	c.retour(q, vers, err, ok)
 }
 
-// panneauExemple : premier panneau d'un tableau neuf (à modifier).
-func panneauExemple() Panneau { return panneauExempleL(i18n.FR) }
-
-// panneauExempleL : le même, titre dans la langue demandée.
+// panneauExempleL : premier panneau d'un tableau neuf (à modifier), titre
+// dans la langue demandée.
 func panneauExempleL(l i18n.Langue) Panneau {
 	return Panneau{Type: PanneauCourbe, Titre: i18n.T(l, "CPU utilisé"), Unite: "percent",
 		Requetes: []Requete{{ID: "A", Expr: `100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))`, Legende: "{{instance}}"}}}

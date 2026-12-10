@@ -457,11 +457,8 @@ func (c *Console) pageAudit(q *req) {
 	c.rendre(q, "audit", "Journal d'audit", "audit", d)
 }
 
-// libelleJour : « Aujourd'hui · samedi 15/11 », « Hier · … » ou
-// « jeudi 13/11/2026 ».
-func libelleJour(t, maintenant time.Time) string { return libelleJourL(i18n.FR, t, maintenant) }
-
-// libelleJourL : libelleJour dans une langue (« Today · Saturday 15/11 »).
+// libelleJourL : « Aujourd'hui · samedi 15/11 », « Hier · … » ou
+// « jeudi 13/11/2026 », dans une langue (« Today · Saturday 15/11 »).
 func libelleJourL(l i18n.Langue, t, maintenant time.Time) string {
 	m := maintenant.In(t.Location())
 	jour := i18n.T(l, [...]string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}[t.Weekday()])

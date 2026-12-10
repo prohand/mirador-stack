@@ -233,13 +233,8 @@ func elementsApp(l i18n.Langue, e servicesmetier.EtatService, machines map[strin
 	return out
 }
 
-// infosApps : informations de la page et de la fiche, pour chaque état
-// (textes en français ; infosAppsL pour une autre langue).
-func (c *Console) infosApps(ctx context.Context, etats []servicesmetier.EtatService, t time.Time) map[string]infoApp {
-	return c.infosAppsL(ctx, i18n.FR, etats, t)
-}
-
-// infosAppsL : comme infosApps, textes dans la langue l.
+// infosAppsL : informations de la page et de la fiche, pour chaque état,
+// textes dans la langue l.
 func (c *Console) infosAppsL(ctx context.Context, l i18n.Langue, etats []servicesmetier.EtatService, t time.Time) map[string]infoApp {
 	hist := c.historiqueApplications(ctx, t.AddDate(0, 0, -joursFriseApp), t)
 	machines := map[string]flotte.InfoMachine{}

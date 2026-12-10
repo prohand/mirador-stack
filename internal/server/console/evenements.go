@@ -478,10 +478,8 @@ func (c *Console) pageEvenements(q *req) {
 	c.rendre(q, "evenements", "Événements", "alertes", d)
 }
 
-// jourLisible : « Aujourd'hui · mercredi 18/11 », « Hier · … », « lundi 16/11 ».
-func jourLisible(t, maintenant time.Time) string { return jourLisibleL(i18n.FR, t, maintenant) }
-
-// jourLisibleL : jourLisible dans une langue (anglais : « Today · Wednesday 18/11 »).
+// jourLisibleL : « Aujourd'hui · mercredi 18/11 », « Hier · … », « lundi
+// 16/11 », dans une langue (anglais : « Today · Wednesday 18/11 »).
 func jourLisibleL(l i18n.Langue, t, maintenant time.Time) string {
 	jours := []string{"dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"}
 	if l == i18n.EN {

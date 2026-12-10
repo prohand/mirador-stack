@@ -155,17 +155,6 @@ type mesuresBP struct {
 	Calcul int
 }
 
-// taille : estimation de la mémoire gardée en cache (octets).
-func (m *mesuresBP) taille() int {
-	n := 0
-	for _, l := range [][]conso{m.Machines, m.Invites, m.Unifi, m.Docker} {
-		for _, x := range l {
-			n += 120 + len(x.Nom) + len(x.Detail) + len(x.Lien) + len(x.Courbe) + len(x.Instance)
-		}
-	}
-	return n
-}
-
 // cacheBP : résultats gardés dureeCacheBP (consommateurs par période,
 // adresses par période et site).
 type cacheBP struct {

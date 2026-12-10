@@ -100,10 +100,6 @@ type vueChaleur struct {
 	Cachees int
 }
 
-// lignesChaleurVisibles : lignes montrées d'office, les autres derrière
-// « Voir les N autres » (déplié par mirador.js, qui tient compte des filtres).
-const lignesChaleurVisibles = 10
-
 // Moyenne par heure sur 24 h (une requête par mesure pour tout le parc).
 var exprsChaleur = []struct{ titre, expr string }{
 	{"Processeur", `100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1h])))`},
