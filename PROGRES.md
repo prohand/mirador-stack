@@ -2879,8 +2879,11 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
 - **0.7.5** (10/12, PR #150 et #151) : revue de sécurité et de bugs du
   10/12 (SPEC § 181), revue de l'interface du 10/12 (SPEC § 182). Binaires
   et image signés.
-- **À publier** (branche `claude/intelligent-rubin-bhk3pb`) : retours
-  du 10/12 (SPEC § 183).
+- **0.7.6** (10/12) : **manquée**, ne pas installer. Tag et image Docker
+  non signée publiés, mais compilation des binaires en échec (paquets
+  introuvables sur la nouvelle image GitHub, SPEC § 183.4).
+- **À publier en 0.7.7** : retours du 10/12 (SPEC § 183, PR #154) et
+  correctif de la release.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
