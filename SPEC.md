@@ -12003,3 +12003,16 @@ régler toutes les machines Linux ; la page était cachée dans
 - « En attente (1) · » : le « · » restait seul en bout de ligne (le texte
   d'aide passe toujours à la ligne) ; retiré.
 - Coût : quelques lignes de CSS. Modèle de menaces : inchangé.
+
+### 183.6 Onglet « Système » sur la page d'une machine
+
+Retour : Paquets et Services rangés dans « Activité » (« c'est normal ? »).
+- Nouvel onglet **Système** (après Activité) : Paquets à mettre à jour et
+  Services, avec leurs pastilles (services en échec, paquets de sécurité).
+- **Activité** garde ce qui bouge : dernières alertes, changements, tâches
+  planifiées (pastille des tâches à regarder), volume des logs.
+- Onglet affiché seulement si la machine envoie paquets ou services. Un
+  lien vers `#paquets` ou `#services` ouvre l'onglet Système (le script
+  des onglets cherche le panneau de la cible). Ancre `#systeme` libre
+  (aucun bloc de la page ne porte cet id, cf. retour du 30/11 sur `#reseau`).
+- Coût : aucun (même HTML, rangé autrement). Modèle de menaces : inchangé.

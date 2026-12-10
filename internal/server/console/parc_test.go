@@ -124,11 +124,27 @@ func TestBlocsServicesEtPaquets(t *testing.T) {
 		t.Error("paquets de sécurité pas en premier")
 	}
 	// Page en onglets (SPEC § 66) : « En ce moment » dans « Vue d'ensemble »,
-	// Paquets et Services dans « Activité ».
+	// Paquets et Services dans « Système » (retour du 10/12, SPEC § 183.6),
+	// après « Activité » (changements, tâches, logs).
 	vue, act := strings.Index(corps, `data-panneau-onglet="vue"`), strings.Index(corps, `data-panneau-onglet="activite"`)
-	if vue < 0 || act < 0 || !(vue < strings.Index(corps, `id="maintenant"`) && strings.Index(corps, `id="maintenant"`) < act) ||
-		strings.Index(corps, `id="services"`) < act || strings.Index(corps, `id="paquets"`) < act {
+	sys, liens := strings.Index(corps, `data-panneau-onglet="systeme"`), strings.Index(corps, `data-panneau-onglet="reglages"`)
+	if vue < 0 || act < 0 || sys < act || liens < sys || !(vue < strings.Index(corps, `id="maintenant"`) && strings.Index(corps, `id="maintenant"`) < act) ||
+		strings.Index(corps, `id="services"`) < sys || strings.Index(corps, `id="paquets"`) < sys ||
+		strings.Index(corps, `id="services"`) > liens || strings.Index(corps, `id="paquets"`) > liens ||
+		strings.Index(corps, `id="changements"`) > sys {
 		t.Error("blocs pas dans leur onglet")
+	}
+	// Le panneau Système suit celui d'Activité, sans y être imbriqué (sinon
+	// il reste caché avec lui).
+	if act > 0 && sys > act {
+		if entre := corps[act:sys]; strings.Count(entre, "<div") != strings.Count(entre, "</div>") {
+			t.Error("panneau « Système » imbriqué dans « Activité »")
+		}
+	}
+	if i := strings.Index(corps, `data-onglet="systeme">Système`); i < 0 {
+		t.Error("onglet « Système » absent")
+	} else if lien := corps[i : i+strings.Index(corps[i:], "</a>")]; !strings.Contains(lien, `title="paquets de sécurité">1<`) {
+		t.Errorf("onglet « Système » sans la pastille des paquets de sécurité : %s", lien)
 	}
 	if !strings.Contains(corps, `data-onglets-panneaux="machine"`) {
 		t.Error("barre d'onglets absente")
