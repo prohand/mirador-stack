@@ -75,7 +75,11 @@ type donneesSondes struct {
 	Q          string
 	Probleme   bool
 	NbProbleme int
-	Caches     int // sondes masquées par la recherche ou le filtre
+	// Etat : tuile choisie (« ok », « echec », « lente ») : seules les
+	// sondes dans cet état sont listées ; un 2e clic sur la tuile enlève
+	// le filtre. Les compteurs ne changent pas.
+	Etat   string
+	Caches int // sondes masquées par la recherche ou le filtre
 }
 
 // ajoutSonde : panneau « + Ajouter une sonde » en haut de la page (retour du
@@ -142,6 +146,11 @@ func (c *Console) pageSondes(q *req) {
 	ctx := q.r.Context()
 	d := donneesSondes{Depuis: []string{essais.ServeurLocal}, Toutes: c.nomsMachines(ctx), EnEssai: enEssai(q),
 		Q: strings.TrimSpace(q.r.URL.Query().Get("q")), Probleme: q.r.URL.Query().Get("filtre") == "probleme"}
+	// Tuiles OK / En échec / Lentes cliquables (demande du 10/12) : filtre
+	// sur un état, valeurs d'une liste fermée.
+	if e := q.r.URL.Query().Get("filtre"); bilanFiltre[e] != 0 {
+		d.Etat = e
+	}
 	if len(d.Q) > 100 {
 		d.Q = couperUTF8(d.Q, 100)
 	}
@@ -228,7 +237,7 @@ func (c *Console) pageSondes(q *req) {
 			d.NbProbleme++
 		}
 		// Filtres d'affichage : ligne non construite (courbe comprise).
-		if (d.Probleme && !l.Probleme) || (qmin != "" && !strings.Contains(strings.ToLower(s.Nom+" "+vue.Cible+" "+s.Machine), qmin)) {
+		if (d.Probleme && !l.Probleme) || (d.Etat != "" && bilanFiltre[d.Etat] != bilan) || (qmin != "" && !strings.Contains(strings.ToLower(s.Nom+" "+vue.Cible+" "+s.Machine), qmin)) {
 			d.Caches++
 			continue
 		}
@@ -350,6 +359,10 @@ func codeSondeLu(lues map[string]map[string]alertes.Echantillon, s essais.Sonde)
 	}
 	return "Code " + strconv.Itoa(code), classe
 }
+
+// bilanFiltre : valeur du filtre « filtre= » d'une tuile → bilan gardé
+// (jamais bilanSansEssai, qui vaut 0 : « pas de filtre »).
+var bilanFiltre = map[string]int{"ok": bilanOK, "echec": bilanEchec, "lente": bilanLente}
 
 // Bilan du dernier essai d'une sonde.
 const (

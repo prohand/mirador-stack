@@ -84,6 +84,48 @@ func TestFluxDirect(t *testing.T) {
 	}
 }
 
+// SPEC § 183 : serveur redémarré il y a peu (mise à jour). Un agent d'avant
+// 0.7.6 ne reprend sa demande gardée ouverte, donc le direct, que jusqu'à
+// 6 min plus tard : le début du flux le dit à la page (« reprise », en
+// secondes), qui l'affiche au lieu de « connexion à l'agent… ».
+func TestFluxDirectApresRedemarrage(t *testing.T) {
+	maintenant := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		debut time.Time
+		reste time.Duration
+	}{{time.Time{}, 0}, {maintenant.Add(-time.Minute), 5 * time.Minute}, {maintenant.Add(-10 * time.Minute), 0}} {
+		if r := repriseAgents(c.debut, maintenant); r != c.reste {
+			t.Errorf("démarré %v : reprise %v, attendu %v", c.debut, r, c.reste)
+		}
+	}
+	b := nouveauBanc(t)
+	b.c.opt.Direct = direct.Nouveau()
+	b.c.opt.Debut = time.Now().Add(-time.Minute)
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, capacites, version_agent) VALUES
+		('web1', 'approuvee', 'agent', 1, 'surveillance,direct', '0.7.3')`); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := b.premierAdmin("admin", "une longue phrase de passe")
+	resp, err := c.Get(b.srv.URL + "/machines/web1/live")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	lu := bufio.NewReader(resp.Body)
+	for {
+		l, err := lu.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(l, "data: ") {
+			if !strings.Contains(l, `"reprise":`) {
+				t.Errorf("début du flux sans « reprise » : %s", l)
+			}
+			return
+		}
+	}
+}
+
 // Collecteur (retour du 22/11 : « En ce moment n'est pas en direct sur le
 // collecteur ») : direct dès qu'il annonce la capacité, sinon les moyennes,
 // sans message « agent trop ancien ».

@@ -629,6 +629,9 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
    le brun du texte paraissait rouge) ; le texte garde --attention (contraste). */
 .resume-alertes .tuile.avert { border-left: 4px solid var(--attention-trait); }
 .resume-alertes .tuile.info { border-left: 4px solid var(--info); }
+/* Tuiles cliquables (alertes, sondes) : survol, et tuile choisie entourée. */
+.resume-alertes a.tuile:hover { box-shadow: 0 0 0 1px var(--accent); }
+.resume-alertes a.tuile[aria-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .barre-alertes { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
 .segment { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--survol); gap: 2px; }
 .segment a { padding: 5px 12px; border-radius: 8px; font-size: 13px; color: var(--doux); text-decoration: none; }
