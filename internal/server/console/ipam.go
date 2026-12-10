@@ -90,6 +90,51 @@ type ligneAdresseIpam struct {
 	// Reseau : sous-réseau de l'adresse (liste « Toutes les adresses »).
 	Reseau, ReseauLien string
 	Publique           bool // adresse publique (étiquette dans la colonne Réseau)
+	// MachineConnue : la machine existe encore dans le parc (lien vers sa
+	// fiche) ; sinon son nom seul, « (absente) ». SPEC § 182 (revue de
+	// l'interface du 10/12) : liens morts vers nvr, proxy, pihole…
+	MachineConnue bool
+}
+
+// ancreIP : identifiant HTML de la ligne d'une adresse (« a-192-168-1-5 »,
+// « a-fd00--20 ») : lettres et chiffres gardés, le reste devient « - ».
+func ancreIP(ip string) string {
+	b := []byte("a-" + ip)
+	for i := 2; i < len(b); i++ {
+		if c := b[i]; !(c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+			b[i] = '-'
+		}
+	}
+	return string(b)
+}
+
+// ancresUniques : une même adresse peut figurer sur plusieurs lignes
+// (plusieurs MAC, plusieurs sites) ; SPEC § 182 (revue de l'interface du
+// 10/12) : identifiants en double (« a-fd00--20 »). La première ligne
+// garde l'ancre simple (cible des liens « #a-… » du plan et de la liste
+// de toutes les adresses), les suivantes reçoivent « -2 », « -3 »…
+func ancresUniques(lignes []ligneAdresseIpam) {
+	vues := make(map[string]bool, len(lignes))
+	for i := range lignes {
+		a := lignes[i].Ancre
+		for n := 2; vues[a]; n++ {
+			a = lignes[i].Ancre + "-" + strconv.Itoa(n)
+		}
+		vues[a] = true
+		lignes[i].Ancre = a
+	}
+}
+
+// machinesConnues : noms des machines du parc (fiche existante), plus le
+// serveur lui-même (lien vers la page Santé).
+func (c *Console) machinesConnues(ctx context.Context) map[string]bool {
+	out := map[string]bool{instanceServeur: true}
+	if ms, err := c.machines(ctx); err == nil {
+		for _, m := range ms {
+			out[m.Nom] = true
+		}
+	}
+	return out
 }
 
 // groupeReseauxIpam : sous-réseaux d'un site (un tableau par site quand le
@@ -183,9 +228,11 @@ func (c *Console) pageIpam(q *req) {
 	}
 	if d.Q != "" {
 		d.Cherche = true
+		connues := c.machinesConnues(ctx)
 		for _, a := range donnees.Chercher(d.Q) {
-			d.Resultats = append(d.Resultats, ligneAdresse(q.l, a, q.t))
+			d.Resultats = append(d.Resultats, ligneAdresse(q.l, a, q.t, connues))
 		}
+		ancresUniques(d.Resultats)
 	}
 	c.rendre(q, "ipam", "IPAM", "ipam", d)
 }
@@ -341,8 +388,8 @@ func vuePar(l i18n.Langue, s int) string {
 	return strings.Join(p, ", ")
 }
 
-func ligneAdresse(lg i18n.Langue, a ipam.Adresse, t time.Time) ligneAdresseIpam {
-	l := ligneAdresseIpam{IP: a.IP.String(), Ancre: "a-" + strings.NewReplacer(".", "-", ":", "-").Replace(a.IP.String()),
+func ligneAdresse(lg i18n.Langue, a ipam.Adresse, t time.Time, connues map[string]bool) ligneAdresseIpam {
+	l := ligneAdresseIpam{IP: a.IP.String(), Ancre: ancreIP(a.IP.String()), MachineConnue: connues[a.Machine],
 		Nom: a.Nom, Machine: a.Machine, MAC: a.MAC, Iface: a.Iface, VuePar: vuePar(lg, a.Sources), Note: a.Note,
 		NomSaisi: a.NomSaisi, Remplace: a.NomSaisi != "" && a.NomTrouve != "" && a.NomTrouve != a.NomSaisi,
 		Conflit: a.Conflit, Inconnue: a.Inconnue(), Libre: a.Libre}
@@ -533,16 +580,20 @@ func (c *Console) pageIpamReseau(q *req) {
 	d.Page, _ = strconv.Atoi(u.Get("page"))
 	d.Page = min(max(d.Page, 1), d.Pages)
 	debut := (d.Page - 1) * ipam.ParPage
+	connues := c.machinesConnues(ctx)
 	for _, a := range gardees[debut:min(d.Total, debut+ipam.ParPage)] {
-		l := ligneAdresse(q.l, a, q.t)
+		l := ligneAdresse(q.l, a, q.t, connues)
 		if donneesToutes != nil {
 			if r, ok := donneesToutes.ReseauDe(a.IP); ok {
+				// Ancre simple : la première ligne de cette adresse sur la
+				// page du sous-réseau (avant ancresUniques).
 				l.Reseau, l.ReseauLien = r.Prefixe.String(), "/ipam/subnet?p="+url.QueryEscape(r.Prefixe.String())+"#"+l.Ancre
 			}
 			l.Publique = !ipam.Privee(a.IP)
 		}
 		d.Lignes = append(d.Lignes, l)
 	}
+	ancresUniques(d.Lignes)
 	if d.Page > 1 {
 		base.Set("page", strconv.Itoa(d.Page-1))
 		d.Precedente = "/ipam/subnet?" + base.Encode()
@@ -613,7 +664,7 @@ func plan(l i18n.Langue, p netip.Prefix, as []ipam.Adresse) ([]celluleIpam, stri
 			cl.Classe, cl.Titre = "v", a.String()+sep+inconnu
 		}
 		if _, vu := etat[a]; vu {
-			cl.Lien = "#a-" + strings.ReplaceAll(a.String(), ".", "-")
+			cl.Lien = "#" + ancreIP(a.String())
 		}
 		out = append(out, cl)
 	}

@@ -303,8 +303,27 @@ func (c *Console) pageModifierRegle(q *req) {
 			return
 		}
 	}
-	c.rendreCode(q, http.StatusNotFound, "introuvable", "Règle introuvable", "regles", nil)
+	// Règle supprimée ou renommée (lien d'une ancienne alerte, d'un
+	// favori) : SPEC § 182 (revue de l'interface du 10/12), la page
+	// propose la liste des règles et l'historique de ce nom.
+	nom := q.r.PathValue("nom")
+	c.rendreCode(q, http.StatusNotFound, "introuvable", "Règle introuvable", "regles", &aideIntrouvable{
+		Texte: q.Tf("La règle « %s » n'existe pas (ou plus) : elle a pu être supprimée ou renommée.", nom),
+		Liens: []lienAide{
+			{"/rules", q.T("Toutes les règles")},
+			{"/rules/history?regle=" + url.QueryEscape(nom), q.T("Modifications de ce nom de règle")},
+			{"/alerts?regle=" + url.QueryEscape(nom) + "#liste-historique", q.T("Alertes passées de ce nom de règle")},
+		}})
 }
+
+// aideIntrouvable : page 404 avec une explication et des pages utiles
+// (gabarit « introuvable ») ; nil : page 404 simple.
+type aideIntrouvable struct {
+	Texte string
+	Liens []lienAide
+}
+
+type lienAide struct{ URL, Texte string }
 
 func texteEtiquettes(m map[string]string) string {
 	var lignes []string
@@ -614,11 +633,26 @@ type ligneAudit struct {
 }
 
 func (c *Console) pageHistoriqueRegles(q *req) {
-	ls, err := c.lireAudit(q, "action LIKE 'regle%'", nil, 300)
+	// ?regle=NOM : modifications de ce nom seulement (lien de la page
+	// « règle introuvable », SPEC § 182).
+	d := historiqueRegles{Regle: strings.TrimSpace(q.r.URL.Query().Get("regle"))}
+	var err error
+	if d.Regle != "" {
+		d.Lignes, err = c.lireAudit(q, "action LIKE 'regle%' AND objet = ?", []any{d.Regle}, 300)
+	} else {
+		d.Lignes, err = c.lireAudit(q, "action LIKE 'regle%'", nil, 300)
+	}
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
-	c.rendre(q, "regles-historique", "Modifications des règles", "regles", ls)
+	c.rendre(q, "regles-historique", "Modifications des règles", "regles", d)
+}
+
+// historiqueRegles : page « Modifications des règles » (Regle : filtre
+// sur un nom, vide : toutes).
+type historiqueRegles struct {
+	Regle  string
+	Lignes []ligneAudit
 }
 
 // lireAudit : lignes du journal d'audit (condition fixée dans le code).

@@ -39,7 +39,7 @@
       <div class="ligne">
         <button name="action" value="reinitialiser_2fa" class="secondaire petit" data-confirmer="{{$effacer}}">{{t "Effacer la 2FA"}}</button>
         {{if .Desactive}}<button name="action" value="activer" class="secondaire petit">{{t "Réactiver"}}</button>{{else}}<button name="action" value="desactiver" class="secondaire petit" data-confirmer="{{$desactiver}}">{{t "Désactiver"}}</button>{{end}}
-        {{if .SujetOIDC}}<button name="action" value="delier_oidc" class="secondaire petit">{{t "Retirer le lien SSO"}}</button>{{end}}
+        {{if .SujetOIDC}}<button name="action" value="delier_oidc" class="secondaire petit" data-confirmer="{{tf `Retirer le lien SSO de %s ? Sa session ouverte par SSO est fermée.` .Nom}}">{{t "Retirer le lien SSO"}}</button>{{end}}
         <button name="action" value="supprimer" class="danger petit" data-confirmer="{{$supprimer}}">{{t "Supprimer"}}</button>
       </div>
       <small class="aide">{{t "« Effacer la 2FA » demande aussi un nouveau mot de passe (provisoire)."}}</small>

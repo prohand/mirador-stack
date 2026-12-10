@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -234,7 +235,11 @@ func etiquettesJSON(s string) labels.Labels {
 
 // Filtre de l'historique (interface) : pagination par numéro décroissant.
 type Filtre struct {
-	Avant   int64  // numéros plus petits que celui-ci (0 = depuis le plus récent)
+	Avant int64 // numéros plus petits que celui-ci (0 = depuis le plus récent)
+	// Apres : numéros plus grands que celui-ci, les Limite plus proches
+	// (lien « Plus récentes », SPEC § 182) ; rendus du plus récent au plus
+	// ancien, comme les autres. Ignoré si Avant est donné.
+	Apres   int64
 	Regle   string // nom exact
 	Machine string // étiquette instance exacte
 	Gravite string
@@ -261,9 +266,14 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 	q := `SELECT id, regle, etiquettes, gravite, etat, debut, active_le, fin, valeur_debut, valeur_max, valeur, resume,
 		acquittee_le, acquittee_par, commentaire, description, acquittee_jusqua FROM alertes WHERE 1 = 1`
 	var args []any
+	apres := f.Apres > 0 && f.Avant <= 0
 	if f.Avant > 0 {
 		q += ` AND id < ?`
 		args = append(args, f.Avant)
+	}
+	if apres {
+		q += ` AND id > ?`
+		args = append(args, f.Apres)
 	}
 	if f.Regle != "" {
 		q += ` AND regle = ?`
@@ -298,6 +308,12 @@ func HistoriqueFiltre(ctx context.Context, db *sql.DB, f Filtre) ([]Alerte, erro
 			q += ` AND json_extract(etiquettes, '$.` + x.cle + `') = ?`
 			args = append(args, x.val)
 		}
+	}
+	if apres {
+		// Les plus proches de Apres, puis remises du plus récent au plus ancien.
+		as, err := lireAlertes(ctx, db, q+` ORDER BY id ASC LIMIT ?`, append(args, f.Limite)...)
+		slices.Reverse(as)
+		return as, err
 	}
 	q += ` ORDER BY id DESC LIMIT ?`
 	args = append(args, f.Limite)

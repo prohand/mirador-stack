@@ -31,6 +31,7 @@ func (c *Console) routesAlertes() {
 	m.HandleFunc("GET /mute", c.lecture(c.pageSourdine))
 	m.HandleFunc("POST /mute", c.admin(c.postSourdine))
 	m.HandleFunc("GET /deliveries", c.lecture(c.pageEnvois))
+	m.HandleFunc("GET /deliveries/{id}", c.lecture(c.pageEnvoi)) // texte d'un envoi (SPEC § 182)
 	m.HandleFunc("GET /outages", c.lecture(c.pageCoupures))
 	m.HandleFunc("GET /uptime", c.lecture(c.pageDisponibilite))
 	m.HandleFunc("GET /events", c.lecture(c.pageEvenements))
@@ -55,8 +56,16 @@ type donneesAlertes struct {
 	Historique []ligneHistorique
 	Filtre     alertes.Filtre
 	Suivant    int64
-	Requete    template.URL // voir donneesLogs.Requete
-	FiltreSur  filtreSur
+	// Precedent : lien « ← Plus récentes » (numéro à partir duquel lire
+	// vers le haut), 0 : déjà les plus récentes (SPEC § 182).
+	Precedent int64
+	// Requete : filtres, vue et période de la frise (liens de pagination) ;
+	// RequeteFiltres : les filtres seuls (liens 24 h / 7 jours de la
+	// frise, qui posent eux-mêmes vue et période). SPEC § 182 (revue de
+	// l'interface du 10/12) : ces liens perdaient les filtres.
+	Requete        template.URL // voir donneesLogs.Requete
+	RequeteFiltres template.URL
+	FiltreSur      filtreSur
 }
 
 // filtreSur : page filtrée depuis une fiche (bandeau « Filtré sur … »).
@@ -67,6 +76,9 @@ func (c *Console) pageAlertes(q *req) {
 	f := alertes.Filtre{Regle: v.Get("regle"), Machine: v.Get("machine"), Gravite: v.Get("gravite"), Limite: 100,
 		Sonde: v.Get("sonde"), Application: v.Get("application"), Conteneur: v.Get("conteneur")}
 	f.Avant, _ = strconv.ParseInt(v.Get("avant"), 10, 64)
+	if f.Avant <= 0 { // « ← Plus récentes » (SPEC § 182)
+		f.Apres, _ = strconv.ParseInt(v.Get("apres"), 10, 64)
+	}
 	if p := perimetreDe(q.r.Context()); p != nil { // compte limité (SPEC § 176)
 		f.Machines = p.noms
 		if f.Machines == nil {
@@ -76,7 +88,9 @@ func (c *Console) pageAlertes(q *req) {
 			f.Machines = []string{}
 		}
 	}
-	d := donneesAlertes{Vue: c.enCoursVue(q.r.Context(), q.l, v.Get("vue"), q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
+	// Gravité : filtre aussi les alertes en cours (tuiles Critiques,
+	// Avertissements, Infos, SPEC § 182).
+	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, v.Get("vue"), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
 	hs, err := alertes.HistoriqueFiltre(q.r.Context(), c.db, f)
 	if err != nil {
 		c.flash(q, "", err.Error())
@@ -84,8 +98,16 @@ func (c *Console) pageAlertes(q *req) {
 	for _, a := range hs {
 		d.Historique = append(d.Historique, ligneHistorique{Alerte: a, Machine: a.Machine()})
 	}
-	if len(hs) == f.Limite {
-		d.Suivant = hs[len(hs)-1].ID
+	if len(hs) > 0 {
+		// Plus anciennes : page pleine, ou page lue « vers le haut » (il
+		// reste au moins celles d'avant). Plus récentes : page lue « vers
+		// le bas », ou page pleine lue « vers le haut ».
+		if len(hs) == f.Limite || f.Apres > 0 {
+			d.Suivant = hs[len(hs)-1].ID
+		}
+		if f.Avant > 0 || (f.Apres > 0 && len(hs) == f.Limite) {
+			d.Precedent = hs[0].ID
+		}
 	}
 	qs := url.Values{}
 	for k, x := range map[string]string{"regle": f.Regle, "machine": f.Machine, "gravite": f.Gravite,
@@ -94,6 +116,9 @@ func (c *Console) pageAlertes(q *req) {
 			qs.Set(k, x)
 		}
 	}
+	d.RequeteFiltres = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
+	qs.Set("vue", d.Vue.Vue)
+	qs.Set("hp", d.Frise.Periode)
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
 	switch {
 	case f.Sonde != "":
@@ -109,18 +134,23 @@ func (c *Console) pageAlertes(q *req) {
 type etiquette struct{ Nom, Valeur string }
 
 type donneesAlerte struct {
-	A          alertes.Alerte
-	Procedure  string // « Que faire ? » de la règle, montré replié (demande du 27/11)
-	SSHConnue  bool   // bouton « C'est moi » (connexion SSH, 27/11)
-	Machine    string
-	Etiquettes []etiquette
-	Sourdine   string
-	EnCours    bool
-	Selecteur  string        // pour le silence en un clic
-	Courbe     template.HTML // valeur suivie sur 24 h et seuil (SPEC § 28)
-	CourbeJSON string        // la même pour graphes.js (axes, survol, seuil)
-	Absente    string        // données absentes depuis (SPEC § 46), vide sinon
-	Incident   *incident     // incident dont l'alerte fait partie (SPEC § 54)
+	A         alertes.Alerte
+	Procedure string // « Que faire ? » de la règle, montré replié (demande du 27/11)
+	// LienRegle : page de la règle, ou du modèle qui la gère (ModeleRegle :
+	// son titre) ; vide si la règle a été supprimée ou renommée depuis
+	// l'alerte (SPEC § 182, revue de l'interface du 10/12 : le lien menait
+	// à une page 404).
+	LienRegle, ModeleRegle string
+	SSHConnue              bool // bouton « C'est moi » (connexion SSH, 27/11)
+	Machine                string
+	Etiquettes             []etiquette
+	Sourdine               string
+	EnCours                bool
+	Selecteur              string        // pour le silence en un clic
+	Courbe                 template.HTML // valeur suivie sur 24 h et seuil (SPEC § 28)
+	CourbeJSON             string        // la même pour graphes.js (axes, survol, seuil)
+	Absente                string        // données absentes depuis (SPEC § 46), vide sinon
+	Incident               *incident     // incident dont l'alerte fait partie (SPEC § 54)
 	// Cause probable (SPEC § 98) : processus les plus gourmands au début de
 	// l'alerte (relevé de l'agent chaque minute) ; CauseQuoi : « CPU » ou « mémoire ».
 	Cause     []processusCause
@@ -166,6 +196,10 @@ func (c *Console) pageAlerte(q *req) {
 		for _, r := range rs {
 			if r.Nom == a.Regle {
 				d.Procedure = r.Procedure // « Que faire ? » (demande du 27/11)
+				d.LienRegle = "/rules/edit/" + url.PathEscape(r.Nom)
+				if m, lien := modeleDeRegle(r); m != nil {
+					d.LienRegle, d.ModeleRegle = lien, m.Titre
+				}
 				if c.lecteur != nil {
 					fin := q.t
 					if !d.EnCours && !a.Fin.IsZero() {
@@ -513,16 +547,6 @@ func (c *Console) postSourdine(q *req) {
 		err = errors.New("action inconnue")
 	}
 	c.retour(q, "/mute", err, ok)
-}
-
-// --- Historique des envois -------------------------------------------------------
-
-func (c *Console) pageEnvois(q *req) {
-	es, err := notif.ListerEnvois(q.r.Context(), c.db, 300)
-	if err != nil {
-		c.flash(q, "", err.Error())
-	}
-	c.rendre(q, "envois", "Historique des envois", "alertes", es)
 }
 
 // causeProbable (SPEC § 98) : pour une alerte de CPU, de charge ou de
