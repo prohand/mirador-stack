@@ -261,6 +261,10 @@ jobs:
       - name: Compilation (Agent, Collecteur, Serveur, Mirador-release, Mirador-maj-serveur)
         run: |
           set -eu
+          # Liste des paquets mise à jour d'abord : l'image ubuntu-26.04 du
+          # 07/12 n'en contient plus (« Unable to locate package wixl »,
+          # release 0.7.6 du 10/12, SPEC § 183.4).
+          sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends wixl msitools >/dev/null
           make agent msi collecteur serveur release majserveur VERSION="$VERSION"
           cd dist
