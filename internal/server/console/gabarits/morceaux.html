@@ -292,7 +292,7 @@
 {{template "liste-masquees" $v.Masquees}}
 {{template "liste-attente" $v.Attente}}
 </div>{{end}}
-{{define "liste-attente"}}{{if .}}<details class="carte attente-alertes"><summary><strong>{{t "En attente"}}</strong> ({{len .}})<span class="sep-point"> · </span><span class="sous">{{t "conditions vraies, pas encore des alertes : rien n'est compté ni envoyé"}}</span></summary>
+{{define "liste-attente"}}{{if .}}<details class="carte attente-alertes"><summary><strong>{{t "En attente"}}</strong> ({{len .}})<span class="sous">{{t "conditions vraies, pas encore des alertes : rien n'est compté ni envoyé"}}</span></summary>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Gravité"}}</th><th>{{t "Règle"}}</th><th>{{t "Machine"}}</th><th>{{t "Vraie depuis"}}</th><th>{{t "Deviendra une alerte"}}</th></tr></thead><tbody>
 {{range .}}<tr><td>{{template "gravite" .Gravite}}</td><td><a href="/alerts/{{.ID}}" title="{{tf `Règle %s` .Regle}}">{{nomAlerte .Regle}}</a></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td><td>{{t .Reste}} <small class="pale">{{t "si elle dure"}}</small></td></tr>{{end}}
 </tbody></table></div></details>{{end}}{{end}}

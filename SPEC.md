@@ -11992,3 +11992,31 @@ régler toutes les machines Linux ; la page était cachée dans
   binaires ni release GitHub : ne pas les utiliser. Les tags ne peuvent
   pas être déplacés (règle du dépôt) : la version suivante est la 0.7.7.
 - Modèle de menaces : inchangé (paquets du dépôt Ubuntu, signés par apt).
+
+### 183.5 Titre de la page d'une machine (capture du 10/12)
+
+- Le bouton « Seuils d'alerte » descendait seul sur une 2e ligne quand le
+  bandeau (noyau, paquets, agent…) était long : la colonne du titre se
+  réduit maintenant, le bandeau passe à la ligne dedans, le bouton reste en
+  haut à droite (`.titre-machine`). Téléphone : inchangé (bouton pleine
+  largeur sous le bandeau).
+- « En attente (1) · » : le « · » restait seul en bout de ligne (le texte
+  d'aide passe toujours à la ligne) ; retiré.
+- Coût : quelques lignes de CSS. Modèle de menaces : inchangé.
+
+### 183.6 Onglet « Système » sur la page d'une machine
+
+Retour : Paquets et Services rangés dans « Activité » (« c'est normal ? »).
+- Nouvel onglet **Système** (après Activité) : ce qui est installé et
+  tourne sur la machine. Paquets à mettre à jour, Tâches planifiées
+  (ajoutées à la demande de l'utilisateur : timers, conteneurs ponctuels,
+  sauvegardes) et Services, avec leurs pastilles (tâches à regarder,
+  services en échec, paquets de sécurité).
+- **Activité** garde ce qui s'est passé : dernières alertes, changements,
+  volume des logs. Le résumé des tâches reste dans Vue d'ensemble.
+- Onglet affiché seulement si la machine envoie paquets, tâches ou
+  services. Un lien vers `#paquets`, `#taches` ou `#services` (dont
+  « Détail » du résumé des tâches) ouvre l'onglet Système (le script
+  des onglets cherche le panneau de la cible). Ancre `#systeme` libre
+  (aucun bloc de la page ne porte cet id, cf. retour du 30/11 sur `#reseau`).
+- Coût : aucun (même HTML, rangé autrement). Modèle de menaces : inchangé.

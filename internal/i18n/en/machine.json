@@ -583,6 +583,7 @@
   "paquet à mettre à jour": "package to update",
   "paquet à mettre à jour (nom, versions, sécurité)": "package to update (name, versions, security)",
   "paquets de sécurité": "security packages",
+  "services en échec": "failed services",
   "paquets envoyés jetés": "sent packets dropped",
   "paquets reçus jetés": "received packets dropped",
   "paquets à mettre à jour": "packages to update",
