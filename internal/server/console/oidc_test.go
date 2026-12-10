@@ -88,6 +88,14 @@ func (b *banc) connexionSSO(c *http.Client, i *idpTest, depart string, qui map[s
 	return code, corps, h.Get("Location")
 }
 
+// lierSSO : « Lier mon compte » : code 2FA ressaisi (POST), puis départ
+// vers le fournisseur et retour (SPEC § 181).
+func (b *banc) lierSSO(c *http.Client, secret string, i *idpTest, qui map[string]any) (int, string, string) {
+	b.t.Helper()
+	b.post(c, "/account/oidc", url.Values{"csrf": {b.csrf(c, "/account")}, "code": {b.code(secret)}})
+	return b.connexionSSO(c, i, "/account/oidc", qui)
+}
+
 func TestConnexionUnique(t *testing.T) {
 	b := nouveauBanc(t)
 	ctx := context.Background()
@@ -161,16 +169,24 @@ func TestConnexionUnique(t *testing.T) {
 	if u, _ := auth.LireUtilisateur(ctx, b.db, "max"); u.Role != auth.RoleAdmin {
 		t.Errorf("rôle de max : %s", u.Role)
 	}
-	// L'admin lie son compte depuis « Mon compte » (jeton CSRF exigé).
-	if code, _, h := b.get(adm, "/account/oidc?jeton=faux"); code != http.StatusSeeOther || strings.HasPrefix(h.Get("Location"), i.srv.URL) {
-		t.Errorf("liaison sans jeton : %d %s", code, h.Get("Location"))
-	}
+	// L'admin lie son compte depuis « Mon compte » : code 2FA ressaisi
+	// (revue du 10/12, SPEC § 181 ; avant : simple lien GET avec le jeton
+	// CSRF).
 	_, corps, _ := b.get(adm, "/account")
-	if !strings.Contains(corps, "Lier mon compte") {
-		t.Fatal("bouton « Lier mon compte » absent")
+	if !strings.Contains(corps, "Lier mon compte") || !strings.Contains(corps, `action="/account/oidc"`) {
+		t.Fatal("formulaire « Lier mon compte » absent")
 	}
 	jeton := trouver(t, reCSRF, corps)
-	code, _, loc = b.connexionSSO(adm, i, "/account/oidc?jeton="+url.QueryEscape(jeton), map[string]any{"sub": "u-admin", "preferred_username": "nimporte"})
+	for nom, chemin := range map[string]string{"sans code": "/account/oidc", "ancien lien avec jeton": "/account/oidc?jeton=" + url.QueryEscape(jeton)} {
+		if code, _, h := b.get(adm, chemin); code != http.StatusSeeOther || strings.HasPrefix(h.Get("Location"), i.srv.URL) {
+			t.Errorf("liaison %s : %d %s", nom, code, h.Get("Location"))
+		}
+	}
+	b.post(adm, "/account/oidc", url.Values{"csrf": {jeton}, "code": {"000000"}})
+	if code, _, h := b.get(adm, "/account/oidc"); code != http.StatusSeeOther || strings.HasPrefix(h.Get("Location"), i.srv.URL) {
+		t.Errorf("liaison avec un code faux : %d %s", code, h.Get("Location"))
+	}
+	code, _, loc = b.lierSSO(adm, secret, i, map[string]any{"sub": "u-admin", "preferred_username": "nimporte"})
 	if code != http.StatusSeeOther || loc != "/account#oidc" {
 		t.Fatalf("liaison : %d %s", code, loc)
 	}
@@ -179,13 +195,12 @@ func TestConnexionUnique(t *testing.T) {
 	}
 	// Identité déjà liée à lea : refusée pour un autre compte.
 	b.post(adm, "/users", url.Values{"csrf": {b.csrf(adm, "/users")}, "action": {"delier_oidc"}, "nom": {"admin"}, "code": {b.code(secret)}})
-	_, corps, _ = b.get(adm, "/account")
-	b.connexionSSO(adm, i, "/account/oidc?jeton="+url.QueryEscape(trouver(t, reCSRF, corps)), map[string]any{"sub": "u-lea"})
+	b.lierSSO(adm, secret, i, map[string]any{"sub": "u-lea"})
 	if u, _ := auth.LireUtilisateur(ctx, b.db, "admin"); u.SujetOIDC != "" {
 		t.Errorf("identité de lea liée à admin : %q", u.SujetOIDC)
 	}
 	// Connexion de l'admin par le fournisseur : 2FA de mirador demandée.
-	b.connexionSSO(adm, i, "/account/oidc?jeton="+url.QueryEscape(b.csrf(adm, "/account")), map[string]any{"sub": "u-admin"})
+	b.lierSSO(adm, secret, i, map[string]any{"sub": "u-admin"})
 	if code, _, loc := b.connexionSSO(b.client(), i, "/login/oidc", map[string]any{"sub": "u-admin"}); code != http.StatusSeeOther || loc != "/login/code" {
 		t.Errorf("admin par le fournisseur : %d %s", code, loc)
 	}
