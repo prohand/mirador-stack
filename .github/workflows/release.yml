@@ -253,7 +253,11 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          # Pas de cache Go dans l'environnement « signature » : ce cache est
+          # aussi écrit par la CI (autres tâches, branches), un cache
+          # empoisonné passerait dans ce qui est signé (SPEC § 181 (revue du
+          # 10/12)). Prix : modules et compilation refaits (~1 min de plus).
+          cache: false
       - name: Compilation (Agent, Collecteur, Serveur, Mirador-release, Mirador-maj-serveur)
         run: |
           set -eu
@@ -420,7 +424,11 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          # Pas de cache Go dans l'environnement « signature » : ce cache est
+          # aussi écrit par la CI (autres tâches, branches), un cache
+          # empoisonné passerait dans ce qui est signé (SPEC § 181 (revue du
+          # 10/12)). Prix : modules et compilation refaits (~1 min de plus).
+          cache: false
       - name: Manifeste signé de l'image
         env:
           MIRADOR_CLE_SIGNATURE: ${{ secrets.MIRADOR_CLE_SIGNATURE }}
