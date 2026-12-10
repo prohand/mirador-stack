@@ -127,29 +127,41 @@ func MasquerJSON(doc string) string {
 
 // Garder remet, dans un document JSON décodé, la valeur actuelle à la place
 // de chaque Masque (import d'un export « sans secret »). Les listes de
-// tables sont rapprochées par leur champ « machine » s'il existe, sinon par
-// leur rang. Erreur si un Masque n'a aucune valeur actuelle à reprendre.
+// tables sont rapprochées par leur champ « machine » s'il existe (puis par
+// « adresse » si plusieurs ont la même machine), sinon par leur rang.
+// Erreur si un Masque n'a aucune valeur actuelle à reprendre.
+//
+// Un secret déjà chiffré (export « avec secrets chiffrés ») n'est repris que
+// s'il est identique à la valeur actuelle au même endroit : sinon il
+// pourrait partir vers un autre hôte (nouvel équipement, adresse changée,
+// secret d'un autre équipement recopié). SPEC § 181 (revue du 10/12) :
+// avant, seul « *** » était contrôlé.
 func Garder(nouveau, actuel any) (any, error) {
 	switch x := nouveau.(type) {
 	case string:
-		if x != Masque {
-			return x, nil
-		}
 		a, _ := actuel.(string)
-		if !EstChiffre(a) {
-			return nil, errors.New("secret « *** » sans valeur actuelle à garder : le saisir dans l'interface")
+		if x == Masque {
+			if !EstChiffre(a) {
+				return nil, errors.New("secret « *** » sans valeur actuelle à garder : le saisir dans l'interface")
+			}
+			return a, nil
 		}
-		return a, nil
+		if EstChiffre(x) && x != a {
+			return nil, errors.New("secret chiffré importé différent du secret actuel (ou sans secret actuel) : le saisir dans l'interface")
+		}
+		return x, nil
 	case map[string]any:
 		am, _ := actuel.(map[string]any)
-		// Secret gardé (« *** ») d'un équipement : seulement pour la même
-		// adresse et la même empreinte TLS (relecture du 21/11 : à l'import,
-		// un mot de passe UniFi ou SNMP pouvait partir vers une autre
-		// machine du LAN ; le formulaire refusait déjà ce cas).
-		if contientMasque(x) {
-			for _, k := range []string{"adresse", "empreinte"} {
-				if fmt.Sprint(vide(x[k])) != fmt.Sprint(vide(am[k])) {
-					return nil, fmt.Errorf("secret « *** » gardé alors que « %s » change : saisir le secret dans l'interface", k)
+		// Secret gardé (« *** » ou chiffré) d'un équipement : seulement pour
+		// la même adresse, la même empreinte TLS et les mêmes serveurs de
+		// secours (relecture du 21/11 : à l'import, un mot de passe UniFi ou
+		// SNMP pouvait partir vers une autre machine du LAN ; SPEC § 181,
+		// revue du 10/12 : le secret chiffré et la liste « secours » de
+		// Leazone n'étaient pas contrôlés). Même règle que les formulaires.
+		if contientSecret(x) {
+			for _, k := range clesDestination {
+				if !memeValeur(x[k], am[k]) {
+					return nil, fmt.Errorf("secret gardé alors que « %s » change : saisir le secret dans l'interface", k)
 				}
 			}
 		}
@@ -167,11 +179,17 @@ func Garder(nouveau, actuel any) (any, error) {
 			if i < len(al) {
 				a = al[i]
 			}
-			// Même « machine » : c'est le même équipement, où qu'il soit dans la liste.
+			// Même « machine » : c'est le même équipement, où qu'il soit dans
+			// la liste. Plusieurs entrées pour la même machine (exporteurs) :
+			// celle qui a aussi la même adresse.
 			if em, ok := e.(map[string]any); ok && em["machine"] != nil {
 				a = nil
 				for _, c := range al {
-					if cm, ok := c.(map[string]any); ok && cm["machine"] == em["machine"] {
+					cm, ok := c.(map[string]any)
+					if !ok || cm["machine"] != em["machine"] {
+						continue
+					}
+					if a == nil || memeValeur(cm["adresse"], em["adresse"]) {
 						a = c
 					}
 				}
@@ -186,19 +204,31 @@ func Garder(nouveau, actuel any) (any, error) {
 	return nouveau, nil
 }
 
-// contientMasque : un champ direct de m vaut « *** ».
-func contientMasque(m map[string]any) bool {
+// clesDestination : champs qui disent où part le secret d'un équipement
+// (UniFi, SNMP, Leazone et ses serveurs de secours, exporteurs).
+var clesDestination = []string{"adresse", "empreinte", "secours"}
+
+// contientSecret : un champ direct de m vaut « *** » ou un secret chiffré.
+func contientSecret(m map[string]any) bool {
 	for _, v := range m {
-		if v == Masque {
+		if s, ok := v.(string); ok && (s == Masque || EstChiffre(s)) {
 			return true
 		}
 	}
 	return false
 }
 
-// vide : nil et "" comptent pareil (champ absent).
+// memeValeur : même valeur JSON ; absent, nil, "" et liste vide comptent
+// pareil (champ absent).
+func memeValeur(a, b any) bool {
+	ja, err1 := json.Marshal(vide(a))
+	jb, err2 := json.Marshal(vide(b))
+	return err1 == nil && err2 == nil && string(ja) == string(jb)
+}
+
+// vide : nil, "" et liste vide comptent pareil (champ absent).
 func vide(v any) any {
-	if v == nil {
+	if l, ok := v.([]any); v == nil || ok && len(l) == 0 {
 		return ""
 	}
 	return v

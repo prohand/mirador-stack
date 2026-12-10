@@ -99,7 +99,7 @@ func lireFiltreDirectBP(v url.Values, sites map[string]bool, fiches map[string]f
 		f.Type = ""
 	}
 	if len(f.Nom) > 64 {
-		f.Nom = f.Nom[:64]
+		f.Nom = couperUTF8(f.Nom, 64)
 	}
 	vus := map[string]bool{}
 	for _, n := range strings.Split(v.Get("epingles"), ",") {

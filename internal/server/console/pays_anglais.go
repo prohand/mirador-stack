@@ -5,28 +5,12 @@ package console
 import (
 	"strings"
 	"sync"
-
-	"mirador-stack/internal/i18n"
 )
 
 // Noms des pays en anglais (SPEC § 159), pour les pays de la carte et les
 // petits pays de la GéoIP (nomsPetitsPays). Noms usuels tirés de la table
 // iso3166.tab de la base des fuseaux horaires (domaine public), un peu
 // raccourcis (« Bosnia and Herzegovina », « DR Congo »).
-
-// nomPaysL : nom d'un pays dans une langue (français : la carte ; anglais :
-// cette table) ; vide s'il n'est pas connu.
-func nomPaysL(l i18n.Langue, code string) string {
-	if l == i18n.EN {
-		if n, ok := nomsPaysEN[code]; ok {
-			return n
-		}
-	}
-	if n, ok := nomsPays[code]; ok {
-		return n
-	}
-	return nomsPetitsPays[code]
-}
 
 var nomsPaysEN = map[string]string{
 	"AD": "Andorra", "AE": "United Arab Emirates", "AF": "Afghanistan", "AG": "Antigua and Barbuda", "AL": "Albania",

@@ -222,7 +222,7 @@ func (c *Console) servirBlocage(w http.ResponseWriter, r *http.Request) {
 	}
 	t := c.maintenant()
 	ip := web.AdresseClient(r).String()
-	if !c.lecturesBlocage.permis(ip, t) {
+	if !c.lecturesBlocage.permis(cleLimite(web.AdresseClient(r)), t) {
 		http.Error(w, "trop d'appels", http.StatusTooManyRequests)
 		return
 	}

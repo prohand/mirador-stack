@@ -114,12 +114,8 @@ type blocMirador struct {
 	Collecteur      bool
 }
 
-// blocMiradorMachine : agent (ou collecteur) et son second morceau.
-func (c *Console) blocMiradorMachine(ctx context.Context, m flotte.InfoMachine, maj vueMaj, t time.Time) *blocMirador {
-	return c.blocMiradorMachineL(ctx, m, maj, t, i18n.FR)
-}
-
-// blocMiradorMachineL : le bloc, textes dans la langue l (SPEC § 159).
+// blocMiradorMachineL : agent (ou collecteur) et son second morceau,
+// textes dans la langue l (SPEC § 159).
 // Icone, Teinte et Classe restent des codes.
 func (c *Console) blocMiradorMachineL(ctx context.Context, m flotte.InfoMachine, maj vueMaj, t time.Time, l i18n.Langue) *blocMirador {
 	if m.Version == "" {

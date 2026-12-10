@@ -145,11 +145,9 @@ func (c *Console) verifierRequete(ctx context.Context, l i18n.Langue, t *Tableau
 
 var rePositionErreur = regexp.MustCompile(`(^|: )\d+:(\d+): `)
 
-// erreurLisible : messages du moteur PromQL, en plus simple (en français).
-func erreurLisible(err error) string { return erreurLisibleL(i18n.FR, err) }
-
-// erreurLisibleL : le même dans une langue. En anglais, les messages du
-// moteur (déjà en anglais) restent tels quels, la position en plus.
+// erreurLisibleL : messages du moteur PromQL, en plus simple, dans une
+// langue. En anglais, les messages du moteur (déjà en anglais) restent tels
+// quels, la position en plus.
 func erreurLisibleL(l i18n.Langue, err error) string {
 	if l == i18n.EN {
 		s := rePositionErreur.ReplaceAllString(i18n.Message(l, err.Error()), "${1}near character $2: ")
@@ -214,7 +212,7 @@ func expliquerL(l i18n.Langue, e parser.Expr) string {
 		s = strings.NewReplacer(" de le ", " du ", " de les ", " des ").Replace(s)
 	}
 	if s != "" {
-		s = strings.ToUpper(s[:1]) + s[1:]
+		s = majusculeDebut(s)
 	}
 	if r := []rune(s); len(r) > 300 {
 		s = string(r[:300]) + "…"

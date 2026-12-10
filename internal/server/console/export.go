@@ -128,6 +128,12 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 				continue
 			}
 			if id, ok := strings.CutPrefix(p, "machine:"); ok {
+				if noms[id] == "" {
+					// Reste d'une machine supprimée (base d'avant la
+					// migration 0055) : rien à exporter, et surtout pas une
+					// portée « machine: » sans nom (SPEC § 181, revue du 10/12).
+					continue
+				}
 				p = "machine:" + noms[id]
 			}
 			doc := map[string]any{}
@@ -203,7 +209,12 @@ func (c *Console) exportConfiguration(q *req) {
 		http.Error(q.w, q.T(err.Error()), http.StatusInternalServerError)
 		return
 	}
-	_ = Auditer(q.r.Context(), c.db, q.qui(), "export_configuration", "", "", map[bool]string{true: "secrets chiffrés", false: "sans secret"}[avec], q.ip.String(), q.t)
+	// Pas de ligne d'audit, pas d'export (SPEC § 181, revue du 10/12 :
+	// l'erreur était ignorée, l'export avec secrets partait sans trace).
+	if err := Auditer(q.r.Context(), c.db, q.qui(), "export_configuration", "", "", map[bool]string{true: "secrets chiffrés", false: "sans secret"}[avec], q.ip.String(), q.t); err != nil {
+		http.Error(q.w, q.T("journal d'audit indisponible : export refusé"), http.StatusInternalServerError)
+		return
+	}
 	q.w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
 	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-configuration-`+q.t.Format("2006-01-02")+`.yaml"`)
 	_, _ = q.w.Write(b)

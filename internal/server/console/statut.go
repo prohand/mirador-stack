@@ -126,7 +126,7 @@ func (c *Console) servirStatut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := c.maintenant()
-	if !c.statuts.permis(web.AdresseClient(r).String(), t) {
+	if !c.statuts.permis(cleLimite(web.AdresseClient(r)), t) {
 		http.Error(w, "trop d'appels", http.StatusTooManyRequests)
 		return
 	}

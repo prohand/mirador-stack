@@ -78,6 +78,10 @@ func (c *Console) ficheElement(q *req, cle string) {
 					d.Verifiable, d.PasVerifiable = essaiPossible(ss[i], c.collecteursParNom(ctx))
 					d.PasVerifiable = q.T(d.PasVerifiable)
 					d.EnEssai = enEssai(q)
+					if !q.admin() {
+						// Sans identifiants ni requête (SPEC § 181, revue du 10/12).
+						ss[i].Cible = cibleSansSecret(ss[i].Cible)
+					}
 				}
 			}
 		}
