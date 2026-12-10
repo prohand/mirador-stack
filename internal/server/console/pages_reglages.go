@@ -684,7 +684,12 @@ func (c *Console) telechargerSauvegarde(q *req) {
 		http.NotFound(q.w, q.r)
 		return
 	}
-	_ = Auditer(q.r.Context(), c.db, q.qui(), "sauvegarde_telechargee", nom, "", sauvegarde.FormatTaille(info.Size()), q.ip.String(), q.t)
+	// Pas de ligne d'audit, pas de téléchargement (SPEC § 181, revue du
+	// 10/12 : l'erreur était ignorée).
+	if err := Auditer(q.r.Context(), c.db, q.qui(), "sauvegarde_telechargee", nom, "", sauvegarde.FormatTaille(info.Size()), q.ip.String(), q.t); err != nil {
+		http.Error(q.w, q.T("journal d'audit indisponible : téléchargement refusé"), http.StatusInternalServerError)
+		return
+	}
 	q.w.Header().Set("Content-Type", "application/octet-stream")
 	q.w.Header().Set("Content-Disposition", `attachment; filename="`+nom+`"`)
 	q.w.Header().Set("Cache-Control", "no-store")

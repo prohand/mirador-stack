@@ -1020,6 +1020,12 @@ func (c *Console) pageMachine(q *req) {
 		d.Changements = c.changementsMachineL(ctx, m.Nom, q.t, q.l)
 		_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
 		d.Sondes = c.sondesMachineL(ctx, m, releveur, q.t, q.l)
+		if d.Sondes != nil && !q.admin() {
+			// Cibles sans identifiants ni requête (SPEC § 181, revue du 10/12).
+			for i := range d.Sondes.Sondes {
+				d.Sondes.Sondes[i].Cible = cibleSansSecret(d.Sondes.Sondes[i].Cible)
+			}
+		}
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Paquets != nil {
 			// Ouvert d'office quand l'alerte des mises à jour de sécurité est en cours.

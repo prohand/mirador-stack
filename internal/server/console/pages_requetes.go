@@ -214,7 +214,7 @@ func expliquerL(l i18n.Langue, e parser.Expr) string {
 		s = strings.NewReplacer(" de le ", " du ", " de les ", " des ").Replace(s)
 	}
 	if s != "" {
-		s = strings.ToUpper(s[:1]) + s[1:]
+		s = majusculeDebut(s)
 	}
 	if r := []rune(s); len(r) > 300 {
 		s = string(r[:300]) + "…"
