@@ -33,6 +33,7 @@ type Moteur struct {
 	checks []config.Check // tels que reçus (étiquettes des mesures)
 	proc   string         // racine de /proc (tests)
 	opt    Options
+	ref    refus // adresses refusées aux checks http et tcp (reseau.go)
 
 	// Liste effective (garde du « contient », contient.go), lue et changée
 	// seulement par la tâche de fond : eff[i] est fait si actifs[i] ;
@@ -63,7 +64,7 @@ func Nouveau(checks []config.Check, proc string) *Moteur {
 // NouveauAvec prépare le moteur avec les réglages locaux de l'agent (rien
 // ne tourne avant le premier passage du collecteur).
 func NouveauAvec(checks []config.Check, proc string, o Options) *Moteur {
-	m := &Moteur{checks: checks, proc: proc, opt: o, res: map[int]resultat{},
+	m := &Moteur{checks: checks, proc: proc, opt: o, ref: nouveauRefus(o.Docker), res: map[int]resultat{},
 		periode: time.Minute, periodeDossier: 15 * time.Minute, maintenant: time.Now}
 	m.faire = m.executer
 	m.appliquerContient(time.Now())
@@ -153,9 +154,9 @@ func (m *Moteur) executer(ctx context.Context, c config.Check) resultat {
 	var r resultat
 	switch c.Type {
 	case "http":
-		r = checkHTTP(ctx, c)
+		r = checkHTTP(ctx, c, m.ref)
 	case "tcp":
-		r = checkTCP(ctx, c)
+		r = checkTCP(ctx, c, m.ref)
 	case "dns":
 		r = checkDNS(ctx, c)
 	case "ping":
@@ -163,7 +164,7 @@ func (m *Moteur) executer(ctx context.Context, c config.Check) resultat {
 	case "processus":
 		r = checkProcessus(m.proc, c)
 	case "fichier":
-		r = checkFichier(c, time.Now())
+		r = checkFichier(ctx, c, time.Now())
 	case "dossier":
 		r = checkDossier(ctx, c)
 	}

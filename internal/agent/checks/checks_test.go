@@ -105,11 +105,11 @@ func TestProcessusFichierDossier(t *testing.T) {
 		_ = os.WriteFile(f, make([]byte, 100*(i+1)), 0o600)
 		_ = os.Chtimes(f, maintenant.Add(time.Duration(-30+i*10)*time.Hour), maintenant.Add(time.Duration(-30+i*10)*time.Hour))
 	}
-	r = checkFichier(config.Check{Type: "fichier", Nom: "sauv", Cible: filepath.Join(d, "sauv-*.tar")}, maintenant)
+	r = checkFichier(context.Background(), config.Check{Type: "fichier", Nom: "sauv", Cible: filepath.Join(d, "sauv-*.tar")}, maintenant)
 	if !r.ok || r.valeur["mirador_check_fichier_taille_octets"] != 300 || int(r.valeur["mirador_check_fichier_age_secondes"]/3600+0.5) != 10 {
 		t.Errorf("fichier : %+v", r)
 	}
-	if r := checkFichier(config.Check{Type: "fichier", Nom: "rien", Cible: filepath.Join(d, "absent-*.tar")}, maintenant); r.ok {
+	if r := checkFichier(context.Background(), config.Check{Type: "fichier", Nom: "rien", Cible: filepath.Join(d, "absent-*.tar")}, maintenant); r.ok {
 		t.Error("fichier absent : ok")
 	}
 	r = checkDossier(context.Background(), config.Check{Type: "dossier", Nom: "d", Cible: d})

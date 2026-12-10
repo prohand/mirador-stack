@@ -82,7 +82,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	// « contient » : refus local (MIRADOR_CHECKS_CONTIENT=non) et un
 	// changement par heure au plus (revue du 28/11, M4).
 	if cfg.ChecksActifs && len(cfg.Checks) > 0 {
-		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal}
+		o := checks.Options{SansContient: !cfg.ChecksContient, Journal: journal, Docker: cfg.Docker}
 		if cfg.Serveur != "" {
 			o.FichierContient = checks.FichierContient(cfg.FichierConfigDistante)
 		}

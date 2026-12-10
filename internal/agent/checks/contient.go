@@ -41,6 +41,9 @@ type Options struct {
 	// délai, configuration locale seule, sans serveur).
 	FichierContient string
 	Journal         *slog.Logger
+	// Docker : adresse du relais Docker de la configuration (MIRADOR_DOCKER) :
+	// refusée aux checks http et tcp (SPEC § 181 (revue du 10/12), reseau.go).
+	Docker string
 }
 
 // FichierContient : fichier d'état, rangé à côté de la configuration
