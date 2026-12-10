@@ -15,6 +15,9 @@ Common rules:
   `X-Forwarded-For` only from there; the interface refuses direct access
   (403). If the whole interface answers 403, the value is wrong: the server
   log shows the address seen (`connexion directe refusée`, `ip=…`).
+- The agent listener (9440) follows the same rule: only the proxy and the
+  host itself (403 otherwise). For agents that reach it directly, without
+  the proxy: `MIRADOR_AGENTS_SEULEMENT_PROXY=non`.
 - The proxy must pass `Host` (form origin check) and set `X-Forwarded-For`
   to the real client address.
 - Request size: 8 MB for agents, 32 MB for `/updates/publish` (interface),

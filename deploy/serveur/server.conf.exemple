@@ -10,6 +10,10 @@ MIRADOR_FICHIER_CLE=/run/secrets/mirador_cle
 # seule autorisée à transmettre l'IP réelle du client. Obligatoire quand
 # l'écoute sort de la machine (0.0.0.0) et que le TLS n'est pas fait ici.
 MIRADOR_PROXY=172.30.0.1
+# Avec MIRADOR_PROXY et sans TLS fait ici, l'écoute des agents ne répond
+# qu'au proxy et à la machine elle-même (SPEC § 181). « non » seulement si
+# des agents joignent le port 9440 en direct, sans passer par le proxy :
+#MIRADOR_AGENTS_SEULEMENT_PROXY=non
 # Mise à jour du serveur depuis l'interface (SPEC § 102), avec
 # mirador-maj-serveur sur le VPS : dossiers d'échange vus du conteneur
 # (valeurs par défaut ci-dessous ; « non » pour désactiver).
