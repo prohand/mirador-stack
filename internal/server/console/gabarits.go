@@ -213,6 +213,11 @@ func fonctionsFR() template.FuncMap {
 			}
 			return time.UnixMilli(ms).In(fuseau.Load()).Format("02/01/2006 15:04:05")
 		},
+		// fuseauNom : nom IANA du fuseau de l'interface (« Europe/Paris »),
+		// posé sur <body data-fuseau> : les courbes (graphes.js) affichent
+		// leurs heures dans ce fuseau, comme les tableaux et les logs, et non
+		// dans celui du navigateur (SPEC § 182, revue de l'interface du 10/12).
+		"fuseauNom":     func() string { return fuseau.Load().String() },
 		"heureCourte":   func(t time.Time) string { return t.In(fuseau.Load()).Format("15:04") },
 		"heureSecondes": func(t time.Time) string { return t.In(fuseau.Load()).Format("15:04:05") },
 		// textePanne : panne vue par l'agent, en clair (SPEC § 98).
