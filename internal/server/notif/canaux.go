@@ -478,7 +478,9 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 	var err error
 	// change : la destination n'est plus celle du secret enregistré ;
 	// quoi : nom du secret, pour le message.
-	prep := func(v, ancien, usage string, change bool, quoi string) string {
+	// adresse : la valeur est elle-même la destination (heartbeat, adresse
+	// du webhook) ; un chiffré de ce serveur n'envoie rien d'autre ailleurs.
+	prepVal := func(v, ancien, usage string, change bool, quoi string, adresse bool) string {
 		if err != nil {
 			return ""
 		}
@@ -489,12 +491,23 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 			}
 			return ancien
 		}
-		if secrets.EstChiffre(v) {
+		if secrets.EstChiffre(v) && adresse {
 			return v
+		}
+		if secrets.EstChiffre(v) {
+			// Chiffré différent du secret enregistré (ancien export, autre
+			// canal) : refusé, comme pour le collecteur. Sinon un import
+			// enverrait un ancien secret vers une adresse choisie sans
+			// contrôle (SPEC § 181, revue du 10/12).
+			err = fmt.Errorf("%s : valeur chiffrée qui n'est pas le secret enregistré, le saisir de nouveau en clair", quoi)
+			return ""
 		}
 		var x string
 		x, err = secrets.Chiffrer(cle, usage, v)
 		return x
+	}
+	prep := func(v, ancien, usage string, change bool, quoi string) string {
+		return prepVal(v, ancien, usage, change, quoi, false)
 	}
 	if c.Telegram != nil {
 		t := *c.Telegram
@@ -533,7 +546,7 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 			anc = anciens.Heartbeat.URL
 		}
 		// Heartbeat : l'adresse EST le secret (rien d'autre n'est envoyé).
-		h.URL = prep(h.URL, anc, usageHeartbeat, false, "adresse du heartbeat")
+		h.URL = prepVal(h.URL, anc, usageHeartbeat, false, "adresse du heartbeat", true)
 		c.Heartbeat = &h
 	}
 	if c.Olvid != nil {
@@ -555,7 +568,7 @@ func PreparerSecrets(nouveaux, anciens Canaux, cle []byte) (Canaux, error) {
 		// Nouvelle adresse saisie : l'en-tête secret doit l'être aussi (il
 		// n'est jamais envoyé à une autre adresse que la sienne).
 		change := w.URL != "" && w.URL != "***" && w.URL != ancURL
-		w.URL = prep(w.URL, ancURL, usageWebhookURL, false, "adresse du webhook")
+		w.URL = prepVal(w.URL, ancURL, usageWebhookURL, false, "adresse du webhook", true)
 		w.Secret = prep(w.Secret, ancSecret, usageWebhookSecret, change, "en-tête secret du webhook")
 		c.Webhook = &w
 	}

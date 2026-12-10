@@ -412,6 +412,7 @@
   "chaque %s à %s pendant %s": "every %s at %s for %s",
   "%d appareils au plus par compte : en retirer un d'abord": "%d devices at most per account: remove one first",
   "%s : l'adresse a changé, le saisir de nouveau (il n'est pas envoyé à une autre adresse)": "%s: the address changed, enter it again (it is never sent to another address)",
+  "%s : valeur chiffrée qui n'est pas le secret enregistré, le saisir de nouveau en clair": "%s: encrypted value that is not the stored secret, enter it again in clear",
   "jeton Telegram": "Telegram token",
   "jeton ntfy": "ntfy token",
   "mot de passe de l'e-mail": "email password",
