@@ -2709,7 +2709,7 @@ débordement à 390 px (24 pages vérifiées). Captures prises sur une démo loc
 de déploiement et une autorité interne `--ca`), jeton masqué. Rien n'est
 publié tant que la branche n'est pas fusionnée dans `main` et Pages activé.
 
-### Revue de sécurité et de bugs du 10/12 (SPEC § 181) **[À valider]**
+### Revue de sécurité et de bugs du 10/12 (SPEC § 181) **[Publiée en 0.7.5, à essayer chez l'utilisateur]**
 
 Audit complet (6 zones), puis correction de tous les points : 4 élevés
 (script d'installation menant un agent compromis à root, session OIDC
@@ -2774,7 +2774,7 @@ journalctl -o json --output-fields=_UID,_COMM,SYSLOG_IDENTIFIER -n 2 --no-pager
 journalctl -u ssh -u sshd -o json --output-fields=_UID,_COMM -n 3 --no-pager
 ```
 
-### Revue de l'interface du 10/12 (SPEC § 182) **[À valider]**
+### Revue de l'interface du 10/12 (SPEC § 182) **[Publiée en 0.7.5, à essayer chez l'utilisateur]**
 
 Parcours de la démo (360 pages) puis correction de tous les bugs trouvés
 et des améliorations A1 à A12. Branche `claude/interface-web-1012`, qui
@@ -2823,7 +2823,7 @@ après installation** (CPU du serveur sur le VPS).
 
 ## Prochaine étape
 
-Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
+Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
 
 **Versions publiées**
 - **0.6.34** (27/11) : revue performance, bugs, interface (SPEC § 143).
@@ -2852,10 +2852,9 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
 - **0.7.4** (09/12, PR #146 à #148) : CI plus rapide (~11 min → ~4 min,
   SPEC § 180) ; rien ne change à l'usage. Première release vérifiée sur
   la CI de la branche fusionnée (même arbre), sans attendre celle de main.
-- **À publier** (branche `claude/intelligent-rubin-bhk3pb`) : revue de
-  sécurité et de bugs du 10/12 (SPEC § 181), à valider avant fusion.
-- **À publier** (branche `claude/interface-web-1012`, après la
-  précédente) : revue de l'interface du 10/12 (SPEC § 182), à valider.
+- **0.7.5** (10/12, PR #150 et #151) : revue de sécurité et de bugs du
+  10/12 (SPEC § 181), revue de l'interface du 10/12 (SPEC § 182). Binaires
+  et image signés.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
