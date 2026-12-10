@@ -392,8 +392,9 @@ type vueMachine struct {
 	// Machine en attente (SPEC § 36) : nom d'hôte trop commun, et demande
 	// venue d'un réseau où aucune machine approuvée n'a été vue.
 	NomBanal, AdresseInconnue bool
-	// Paquets à mettre à jour (filtre « paquets » de la page Machines).
-	Paquets int
+	// Paquets à mettre à jour (filtres « paquets » et « securite » de la
+	// page Machines).
+	Paquets, PaquetsSecurite int
 	// Point orange ou rouge (alerte, disque bientôt plein, paquets de
 	// sécurité…) : compté par le filtre « Problèmes » (retour du 26/11 :
 	// « À regarder 1 » mais « Problèmes (0) »).
@@ -535,7 +536,7 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 	for i := range approuvees {
 		m := mesures[approuvees[i].Nom]
 		if m != nil {
-			approuvees[i].Paquets = m.Paquets
+			approuvees[i].Paquets, approuvees[i].PaquetsSecurite = m.Paquets, m.PaquetsSecurite
 		}
 		approuvees[i].PointAttention = pointMachine(approuvees[i], m) != "ok"
 	}
