@@ -12,7 +12,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -87,7 +89,7 @@ func TestPlageRelais(t *testing.T) {
 
 // fonctionsSignature : fonctions de vérification du manifeste, communes aux
 // scripts de l'agent et du collecteur.
-var fonctionsSignature = []string{"valeur_entete", "champ_json", "openssl_recent", "verifier_manifeste", "version_plus_ancienne"}
+var fonctionsSignature = []string{"valeur_entete", "champ_json", "openssl_recent", "verifier_manifeste", "version_plus_ancienne", "plus_recente"}
 
 // TestFonctionsSignatureIdentiques : les deux scripts vérifient la signature
 // de la même façon (fonctions recopiées à l'identique).
@@ -291,5 +293,148 @@ func TestScriptEmbarque(t *testing.T) {
 	}
 	if string(disque) != string(Script) {
 		t.Error("script embarqué différent du fichier")
+	}
+}
+
+// lignesCode : lignes du script hors commentaires (pour chercher une
+// commande sans tomber sur un commentaire qui la cite).
+func lignesCode(texte string) []string {
+	var code []string
+	for _, l := range strings.Split(texte, "\n") {
+		if t := strings.TrimSpace(l); t != "" && !strings.HasPrefix(t, "#") {
+			code = append(code, l)
+		}
+	}
+	return code
+}
+
+// TestGardeFousLiens : root ne suit jamais un lien posé par l'agent dans
+// ses dossiers (SPEC § 181, revue du 10/12) : bin créé sous l'identité de
+// l'agent, refus des liens, -verifier lancé depuis la copie root, token lu
+// sous l'identité de l'agent, version en place prise d'une source root,
+// désinstallation sans passer par bin.
+func TestGardeFousLiens(t *testing.T) {
+	s := string(Script)
+	for _, attendu := range []string{
+		`dossier_sans_lien "$VARLIB"`,
+		`dossier_sans_lien "$BIN_DIR"`,
+		`runuser -u "$UTILISATEUR" -- sh -c 'if [ ! -d "$1" ]; then mkdir -m 0750 -- "$1"; fi && chmod 0750 -- "$1"' sh "$BIN_DIR"`,
+		`runuser -u "$UTILISATEUR" -- "$ESSAI/mirador-agent" -verifier`,
+		`runuser -u "$UTILISATEUR" -- head -c 4096 -- "$1"`,
+		`AUTH=$(secret_agent "$VARLIB/token")`,
+		`"$ROOT_DIR/mirador-agent" -version`,
+		`EN_PLACE=$(plus_recente "$EN_PLACE" "$LIEN_AGENT")`,
+		`rm -rf -- "$BIN_DIR"`,
+	} {
+		if !strings.Contains(s, attendu) {
+			t.Errorf("garde-fou absent : %s", attendu)
+		}
+	}
+	interdits := []*regexp.Regexp{
+		regexp.MustCompile(`install -d[^|;&]*"\$BIN_DIR"`),     // suivrait un lien bin
+		regexp.MustCompile(`"\$BIN_DIR/current" -verifier`),    // binaire réécrivable par l'agent
+		regexp.MustCompile(`"\$BIN_DIR"/\*|"\$BIN_DIR"/[a-z]`), // glob à travers bin
+		regexp.MustCompile(`< "\$VARLIB/`),                     // lecture root d'un fichier de l'agent
+		regexp.MustCompile(`-s "\$VARLIB/`),                    // idem (suit les liens)
+	}
+	for _, l := range lignesCode(s) {
+		for _, re := range interdits {
+			if re.MatchString(l) {
+				t.Errorf("tournure dangereuse (%s) : %s", re, strings.TrimSpace(l))
+			}
+		}
+		// readlink dans les dossiers de l'agent : seulement sous son identité.
+		if strings.Contains(l, "readlink") && !strings.Contains(l, `runuser -u "$UTILISATEUR"`) {
+			t.Errorf("readlink lancé par root : %s", strings.TrimSpace(l))
+		}
+	}
+}
+
+// TestDossierSansLien : refus d'un lien ou d'un fichier, dossier accepté.
+func TestDossierSansLien(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash absent")
+	}
+	f := fonctionScript(t, "dossier_sans_lien")
+	d := t.TempDir()
+	cible := filepath.Join(d, "cible")
+	if err := os.Mkdir(cible, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(cible, filepath.Join(d, "lien")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d, "fichier"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cas := map[string]string{"cible": "ok", "absent": "ok", "lien": "refus", "fichier": "refus"}
+	for nom, attendu := range cas {
+		code := `die() { echo refus; exit 0; }` + "\n" + f + "\n" + `dossier_sans_lien "$1"; echo ok`
+		sortie, err := exec.Command("bash", "-c", code, "test", filepath.Join(d, nom)).CombinedOutput() // #nosec G204 -- code du dépôt
+		if err != nil {
+			t.Fatalf("%s : %v\n%s", nom, err, sortie)
+		}
+		if g := strings.TrimSpace(string(sortie)); g != attendu {
+			t.Errorf("dossier_sans_lien %s = %s, attendu %s", nom, g, attendu)
+		}
+	}
+}
+
+// TestSecretAgent : token lu (runuser simulé), ignoré s'il est mal formé
+// (il part dans un en-tête HTTP).
+func TestSecretAgent(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash absent")
+	}
+	code := `UTILISATEUR=essai; id() { return 0; }; runuser() { shift 3; "$@"; }` + "\n" +
+		fonctionScript(t, "lire_agent") + "\n" + fonctionScript(t, "secret_agent") + "\n" +
+		`secret_agent "$1"`
+	cas := []struct{ contenu, attendu string }{
+		{"mirador_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n", "mirador_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+		{"court\n", ""},
+		{"x\r\nAuthorization: y\n", ""},
+		{"root:$6$abc:19000:0:99999:7:::", ""},
+	}
+	d := t.TempDir()
+	for i, c := range cas {
+		f := filepath.Join(d, "token"+strconv.Itoa(i))
+		if err := os.WriteFile(f, []byte(c.contenu), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		sortie, err := exec.Command("bash", "-c", "set -euo pipefail\n"+code, "test", f).CombinedOutput() // #nosec G204 -- code du dépôt
+		if err != nil {
+			t.Fatalf("%q : %v\n%s", c.contenu, err, sortie)
+		}
+		if g := string(sortie); g != c.attendu {
+			t.Errorf("secret_agent(%q) = %q, attendu %q", c.contenu, g, c.attendu)
+		}
+	}
+	// Fichier absent : rien, sans erreur.
+	sortie, err := exec.Command("bash", "-c", "set -euo pipefail\n"+code, "test", filepath.Join(d, "absent")).CombinedOutput() // #nosec G204 -- code du dépôt
+	if err != nil || len(sortie) != 0 {
+		t.Errorf("fichier absent : %v %q", err, sortie)
+	}
+}
+
+// TestPlusRecente : seuil du refus de retour arrière (SPEC § 181) : la plus
+// récente des versions valables ; une valeur illisible ne l'abaisse jamais.
+func TestPlusRecente(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash absent")
+	}
+	f := fonctionScript(t, "version_plus_ancienne") + "\n" + fonctionScript(t, "plus_recente")
+	cas := map[[2]string]string{
+		{"0.7.4", "0.0.1"}: "0.7.4", {"0.7.4", "0.8.0"}: "0.8.0", {"0.7.4", ""}: "0.7.4",
+		{"", "0.7.4"}: "0.7.4", {"", ""}: "", {"0.7.4", "dev"}: "0.7.4", {"x", "y"}: "",
+		{"0.7.4", "0.7.4"}: "0.7.4",
+	}
+	for c, attendu := range cas {
+		sortie, err := exec.Command("bash", "-c", f+"\nplus_recente \"$1\" \"$2\"", "test", c[0], c[1]).CombinedOutput() // #nosec G204 -- code du dépôt
+		if err != nil {
+			t.Fatalf("%v : %v", c, err)
+		}
+		if g := strings.TrimSpace(string(sortie)); g != attendu {
+			t.Errorf("plus_recente %q %q = %q, attendu %q", c[0], c[1], g, attendu)
+		}
 	}
 }

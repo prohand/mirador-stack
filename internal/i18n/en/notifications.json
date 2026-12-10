@@ -412,6 +412,7 @@
   "chaque %s à %s pendant %s": "every %s at %s for %s",
   "%d appareils au plus par compte : en retirer un d'abord": "%d devices at most per account: remove one first",
   "%s : l'adresse a changé, le saisir de nouveau (il n'est pas envoyé à une autre adresse)": "%s: the address changed, enter it again (it is never sent to another address)",
+  "%s : valeur chiffrée qui n'est pas le secret enregistré, le saisir de nouveau en clair": "%s: encrypted value that is not the stored secret, enter it again in clear",
   "jeton Telegram": "Telegram token",
   "jeton ntfy": "ntfy token",
   "mot de passe de l'e-mail": "email password",
@@ -568,5 +569,11 @@
   "Microsoft Teams": "Microsoft Teams",
   "Pushover": "Pushover",
   "webhook.secret (Pushover) : « jeton_application:clé_utilisateur » attendu": "webhook.secret (Pushover): “application_token:user_key” expected",
-  "webhook.url (Pushover) : https://api.pushover.net/1/messages.json attendu": "webhook.url (Pushover): https://api.pushover.net/1/messages.json expected"
+  "webhook.url (Pushover) : https://api.pushover.net/1/messages.json attendu": "webhook.url (Pushover): https://api.pushover.net/1/messages.json expected",
+  "réglage invalide : %s": "invalid setting: %s",
+  "olvid.adresse : %s": "olvid.adresse: %s",
+  "adresse du daemon : %s": "daemon address: %s",
+  "hôte:port du daemon attendu, avec une adresse privée (réseau Docker, LAN), locale, ou un nom de conteneur sans point (ex. mirador-olvid:50051) : la connexion au daemon n'est pas chiffrée": "daemon host:port expected, with a private (Docker network, LAN) or local address, or a container name without a dot (e.g. mirador-olvid:50051): the connection to the daemon is not encrypted",
+  "adresse %s refusée même en réseau local (machine du serveur ou lien local)": "address %s refused even on the local network (server machine or link-local)",
+  "adresse %s refusée pour le daemon Olvid (adresse privée ou locale seulement)": "address %s refused for the Olvid daemon (private or local address only)"
 }

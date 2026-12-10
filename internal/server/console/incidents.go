@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -498,6 +497,3 @@ func (c *Console) postNoteIncident(q *req) {
 	_, err := c.db.ExecContext(q.r.Context(), `INSERT INTO notes_incidents(incident, le, qui, texte) VALUES (?, ?, ?, ?)`, id, q.t.Unix(), q.qui(), txt)
 	c.retour(q, lien, err, "note ajoutée")
 }
-
-// lienIncident : page de l'incident d'une alerte (page de l'alerte).
-func lienIncident(id int64) string { return "/incidents/" + url.PathEscape(strconv.FormatInt(id, 10)) }

@@ -11571,3 +11571,214 @@ paquet `console`), FreeBSD 14.5 11 min, Windows 8 min, contrôles 7 min.
   `internal/server`, `flotte` et `notif` (124 s, 89 s et 42 s avec -race)
   d'un côté, tous les autres paquets de l'autre (liste vérifiée : chaque
   paquet dans un seul lot).
+
+## 181. Revue de sécurité et de bugs du 10/12 (demande de l'utilisateur) **[Fait, à valider]**
+
+Audit de tout le code (6 zones lues en parallèle : connexion, réception des
+données, agent, collecteur, console, secrets et notifications), puis
+correction de tous les points trouvés. Outils : `go vet`, gosec, staticcheck
+propres (fausses alertes annotées) ; chaque correction a un test qui échoue
+sur l'ancien code.
+
+### 181.1 Scripts d'installation (risque root)
+
+- **Menace** : un agent ou un collecteur compromis (compte sans droits)
+  pose des liens symboliques dans son propre dossier (`/var/lib/mirador-*`)
+  pour que le script, lancé en root par l'administrateur :
+  - lui donne un dossier de root (`install -d -o agent bin` suivait le
+    lien : `bin -> /etc/systemd/system` menait à root au démarrage de
+    `mirador-agent-root.service` ; `bin -> /` passait `/` en 0750) ;
+  - lise un fichier de root (`token -> /etc/shadow`, envoyé au serveur
+    comme token) ;
+  - lance son propre binaire hors du bac à sable (`bin/current -verifier`) ;
+  - abaisse le seuil du refus de retour arrière (`readlink bin/current`).
+- **Règle** : root ne suit jamais un chemin de ce dossier.
+  - Liens refusés (`dossier_sans_lien`) ; `bin` créé et réglé sous
+    l'identité du compte de service (`runuser`, `chroot -u` sous FreeBSD).
+  - Token et jeton lus sous cette identité, 4 Kio au plus, forme
+    `^[A-Za-z0-9_-]{20,256}$` exigée.
+  - `-verifier` lancé depuis la copie root (`$ESSAI`), jamais depuis
+    `bin/current`.
+  - Version de référence lue depuis une copie root ; le compte de service
+    peut seulement la relever (`plus_recente`).
+  - Désinstallation : `rm -rf bin` (ne suit pas un lien).
+  - FreeBSD : `-version` du binaire reçu (non signé) lancé sous le compte
+    de l'agent, plus en root.
+- **Risque restant** : sous SELinux, fenêtre entre le contrôle `-L` et
+  `restorecon` ; le gain se limite à l'étiquette `bin_t`.
+- CI : pas de cache Go dans l'environnement « signature » (+~1 min par
+  release). Compose « avec Caddy » : image épinglée par empreinte
+  (`caddy:2.11.9@sha256:05d7…ba41`), suivie par Dependabot.
+
+### 181.2 Connexion, OIDC, sessions
+
+- Session OIDC sans 2FA : refusée à chaque requête si le compte n'est plus
+  « lecture » ou n'est plus lié ; jamais de mode administration. Avant : un
+  compte lecture lié, promu admin, gardait sa session et ouvrait le mode
+  administration sans code.
+- Changement de rôle (y compris l'annulation automatique d'un changement
+  non confirmé) : sessions du compte fermées (génération + 1).
+- Lier son compte à OIDC : `POST /account/oidc` avec un code frais, valable
+  5 min une fois, puis « Continuer chez le fournisseur » ; plus de jeton
+  CSRF dans l'adresse ; message de sécurité à chaque lien créé.
+- Connexions OIDC en cours : 10 par adresse (ou /64), la plus ancienne
+  remplacée ; plus de refus global à 500.
+- Sessions : 20 complètes par compte au plus ; magasin plein : on retire
+  d'abord une session incomplète, puis une du compte qui en a le plus
+  (l'admin n'est plus évincé par un autre compte).
+- Fermer ou oublier la session d'un autre : code frais (son propre
+  appareil reste libre).
+- Effacer la 2FA (ou mot de passe avec « effacer les secours ») retire
+  aussi le lien OIDC.
+- `X-Forwarded-For` en plusieurs lignes : la dernière adresse (celle du
+  proxy) fait foi.
+- Bug : « Rester connecté » enregistré avec la bonne génération à la toute
+  première connexion.
+
+### 181.3 Réception des données (menace « token volé », § 11.2)
+
+| Parade | Valeur | Raison |
+|---|---|---|
+| Valeur d'étiquette | 1 024 o (2 048 avant) | cible de sonde jusqu'à 500 o, sujet de certificat, image Docker avec empreinte |
+| Étiquettes d'une série | 2 Kio | plus grosse série normale ~1,2 Kio |
+| Étiquettes actives par machine | 3 Mio | agent ~150 Kio, collecteur chargé ~1 Mio |
+| Places de décodage par machine | 1 (jusqu'à 15 places), puis 1/8, 3 au plus | un token ne bloque plus le parc ; 2ᵉ requête : attente ≤ 2 s sans place, puis 503 |
+| Délai pour recevoir un corps | 20 s (30 avant) | 4 Mio demandent ~200 Ko/s |
+| Téléchargements de binaires | places partagées, 1 par jeton ou machine | jeton de déploiement fuité |
+| Table `changements` | 50 par tour, 5 000 par machine | inondation de la base |
+| `X-Mirador-Heure` | ±10 ans, sinon 409 | débordement ; 409 : l'agent garde son lot |
+| Valeurs vues des logs | éviction de 100 d'un coup | 4,06 → 0,41 µs par valeur nouvelle |
+| Motifs | 200 par seau | 110 → 6,1 µs par ligne |
+
+- Mesure : 2 000 séries × 60 étiquettes × 2 000 o : +262,5 Mo de tas
+  avant, +0 après ; pire cas permis (5 000 séries de 2 Kio) : +19,8 Mo
+  avant, +6,0 Mo après (quota atteint).
+- Écoute des agents (9440) : avec `MIRADOR_PROXY` et sans TLS fait par
+  mirador, seulement le proxy et la machine elle-même (403 sinon). Nouveau
+  réglage `MIRADOR_AGENTS_SEULEMENT_PROXY=oui|non` (défaut `oui`) ;
+  installations documentées vérifiées (nginx, Caddy, Traefik, Pangolin,
+  TLS intégré).
+- Installation : empreinte de machine contrôlée quand l'en-tête est
+  présent (le script ne l'envoie pas : limite connue).
+- Coût : ≤ ~6 Mo de tas par machine compromise ; 8 o par série suivie
+  (~320 Ko pour 40 000) ; ~0,5 Mo de base par machine (changements).
+
+### 181.4 Agent
+
+- **Check « fichier »** : joker seulement dans le nom du fichier
+  (`config.ValiderMotifFichier`, même règle côté serveur) ; parcours d'un
+  seul dossier par paquets de 256 noms, 100 000 noms et 10 000 fichiers au
+  plus, arrêt au délai du check ; mesure `mirador_check_fichier_incomplet`.
+  Avant : `/*/*/*/*/*/*` = 308 Mio, au-delà de `MemoryMax`, et l'agent
+  restait en échec (config rejouée au démarrage). Compatibilité : le
+  nouveau serveur saute ces lignes ; seul un serveur ancien pourrait encore
+  les envoyer (l'agent garde alors sa config locale).
+- **Faux événements d'un compte local** :
+  - D-Bus : seul l'émetteur `org.freedesktop.systemd1` (nom unique suivi
+    par `NameOwnerChanged`) est cru ; événements vers le serveur limités à
+    20 d'affilée, puis 1 toutes les 3 s ;
+  - journald : noyau = `_TRANSPORT=kernel` ; sshd = `_UID=0` et
+    (`_COMM` sshd, sshd-session, sshd-auth, ou unité `ssh*`). Avant,
+    `logger -t sshd …` créait une fausse connexion SSH root et
+    `logger -t kernel …` gonflait les compteurs OOM.
+  - Risque restant : FreeBSD (`/var/log/messages`) n'a pas de champ sûr.
+- **Checks http, tcp, ping** : refusés vers le relais Docker (port de
+  `MIRADOR_DOCKER` en local, `172.31.254.0/29:2375`, plage du pont
+  `br-mirador`) et les métadonnées des clouds (`fd00:ec2::254`,
+  `100.100.100.200`, `192.0.0.192`, `168.63.129.16`, lien local). Avant :
+  un serveur compromis lisait l'API Docker (variables des conteneurs) par
+  « contient ».
+- **Format du binaire** (ELF : OSABI, machine, classe ; PE pour Windows)
+  vérifié avant le self-test et avant le remplacement de l'assistant
+  root. Le message signé ne change pas : les versions signées restent
+  valides.
+- Coût : check fichier à mémoire constante ; ~50 µs par check vers une
+  adresse privée (lecture du pont) ; 2 champs journald de plus par ligne.
+
+### 181.5 Collecteur
+
+- Nouveau paquet `collecteur/jsonborne` : liste JSON lue en flux, les
+  éléments au-delà de la borne sont jetés sans allocation.
+- UniFi : 50 sites, 300 appareils, 1 000 clients, 32 éléments de santé ;
+  par appareil 64 ports, 16 températures, 8 radios ; 40 000 points par
+  relevé ; sites traités un par un. 16 Mio de `{}` : 5 245 Mio alloués et
+  838 Mio gardés avant, 0,7 Mio alloués après.
+- Leazone : 16 interfaces et 32 adresses par VLAN, `/vlans` ≤ 2 Mio,
+  4 096 séries VLAN. 8 Mio : 67 Mio gardés avant, rien après.
+- Syslog :
+  - un nom de programme `mirador-*` devient `x-mirador-*` (un émetteur ne
+    peut plus se faire passer pour les comptages « Flux bloqués ») ;
+    pas de contrôle côté serveur pour l'instant (anciens collecteurs) :
+    quand tous seront à jour, `envoyerFlux` pourra poser un champ réservé
+    exigé par le serveur ;
+  - nom de programme limité à `[A-Za-z0-9._/-]`, 50 noms par équipement
+    et par heure, puis `autre` (explosion des flux de logs) ;
+  - équipement déclaré par une plage : seau de débit par adresse (un
+    quart de celui de l'équipement, 1 024 adresses au plus), 16 des 32
+    connexions au plus par équipement. Coût : 310 → 360 ns par ligne.
+- Sondes du collecteur : motif de contenu, champ ou valeur JSON, réponse
+  DNS attendue : un changement appliqué au plus une fois par heure (état
+  dans `sondes-contenu.json`), comme les checks de l'agent ; « Vérifier
+  maintenant » une fois par minute par sonde ;
+  `MIRADOR_CHECKS_CONTIENT=non` les coupe. Avant : un serveur compromis
+  devinait une page du LAN par préfixes.
+- Sujet et émetteur des certificats sondés : 128 caractères nettoyés.
+- Réponse JSON avec champ demandé : 64 Kio au plus (sondes du collecteur
+  et du serveur) ; 1 Mio : 62 Mio alloués avant, 0,2 Mio après.
+- `adresses.InterditeServeur` : refuse aussi `::/96` et `::ffff:0:0:0/96`.
+
+### 181.6 Console, import, flotte
+
+- Import : un secret chiffré ou `***` n'est repris que s'il est le secret
+  actuel et va vers la même destination (adresse, empreinte, serveurs de
+  secours). Vaut pour UniFi, SNMP, Leazone, exporteurs, et les
+  notifications (jetons, mots de passe, clés ; une adresse chiffrée de
+  heartbeat ou de webhook reste acceptée, rien d'autre n'est envoyé).
+  Avant : export avec secrets chiffrés, adresse changée, réimport → le
+  collecteur envoyait le mot de passe à l'hôte choisi. Conséquence : une
+  migration de serveur par l'export demande de ressaisir ces secrets.
+- Numéros de machine jamais réutilisés : migration `0054` (table
+  `machines_ids` et déclencheurs ; la table `machines` n'est pas recréée,
+  pour ne pas déclencher les `ON DELETE CASCADE`), migration `0055`
+  (restes des machines déjà supprimées). `Supprimer` efface la config
+  d'agent, les modèles attribués et les pannes de la machine. Avant : une
+  nouvelle machine héritait de la config de l'ancienne, identifiants du
+  collecteur compris.
+- IPAM « plages libres » calculées sur les adresses prises : /8 en
+  ~0,4 s avant, < 20 ms après (rôle lecture).
+- Conservation appliquée sous verrou (course et double audit).
+- `/ping/`, `/status/`, `/blocklist/` : limite comptée par /64 en IPv6.
+- Export avec secrets et téléchargement d'une sauvegarde : refusés (500)
+  si la ligne d'audit ne peut pas être écrite.
+- Cibles de sonde montrées au rôle lecture sans identifiants ni requête.
+- Textes coupés sans casser un caractère accentué ; code mort retiré.
+
+### 181.7 Notifications
+
+- Fabrication des canaux : rien ne reste ouvert en cas d'erreur
+  (connexion Olvid ouverte en dernier) ; nouvel essai au changement des
+  réglages ou après un délai de 5 s à 5 min ; erreur écrite une fois.
+  Avant : 300 rechargements = 900 goroutines de plus, puis manque de
+  mémoire en quelques jours.
+- Validation et fabrication partagent le même contrôle par canal
+  (webhook Pushover sans secret refusé à l'enregistrement). Un canal
+  invalide ne bloque plus le démarrage du serveur : il est écarté, montré
+  « en panne : réglage invalide » et signalé par les autres canaux.
+- Canal lu sous verrou partout ; un canal remplacé n'est fermé qu'après
+  son dernier envoi (course signalée par `-race`, doublons possibles).
+- « Réseau local permis » : la machine du serveur (boucle locale,
+  0.0.0.0) et le lien local (169.254.x, métadonnées) restent refusés.
+- Olvid : adresse privée, locale ou nom de conteneur sans point
+  seulement (la clé part en clair, gRPC sans TLS), contrôlée aussi après
+  résolution DNS. L'assistant garde la cause détaillée (§ 153) : code 2FA
+  demandé, adresse limitée au réseau privé.
+- Motifs : modifications remises en attente si l'écriture en base échoue.
+- Traductions : longs textes en quelques µs (147 ms pour 3 Ko avant).
+
+### 181.8 Coût global
+
+Rien n'augmente le budget : les bornes réduisent la mémoire maximale
+(serveur, agent, collecteur). Coûts ajoutés mesurés ci-dessus : +50 ns par
+ligne syslog, quelques comparaisons par session ou connexion, une ligne et
+un déclencheur en base. À remesurer en vrai après installation
+(PROGRES.md).

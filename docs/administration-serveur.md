@@ -701,6 +701,8 @@ Secours et inversion : `"principal": "telegram", "secours": "ntfy"` ;
 pour inverser, échanger les deux valeurs et renvoyer le fichier.
 `"tous": ["critical"]` envoie les critiques sur tous les canaux actifs.
 Un ntfy ou un serveur SMTP du réseau local demande `"reseau_prive": true`.
+Même ainsi, la machine du serveur (127.0.0.1, ::1) et le lien local
+(169.254.x, dont les métadonnées du cloud) restent refusés (SPEC § 181).
 
 Le mode reste **ombre** tant que `MS mode actif` n'a pas été lancé (refusé
 si le canal principal n'est pas configuré).

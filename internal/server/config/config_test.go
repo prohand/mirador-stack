@@ -22,6 +22,24 @@ func TestLire(t *testing.T) {
 	}
 }
 
+// SPEC § 181 (revue du 10/12) : écoute des agents filtrée par défaut,
+// « non » pour un cas qui joint le 9440 en direct.
+func TestAgentsSeulementProxy(t *testing.T) {
+	for contenu, enDirect := range map[string]bool{
+		"":                                     false,
+		"MIRADOR_AGENTS_SEULEMENT_PROXY=oui\n": false,
+		"MIRADOR_AGENTS_SEULEMENT_PROXY=non\n": true,
+	} {
+		s, err := Lire(strings.NewReader(contenu + "MIRADOR_PROXY=172.30.0.1\n"))
+		if err != nil || s.AgentsEnDirect != enDirect {
+			t.Errorf("%q : %v, %v", contenu, s.AgentsEnDirect, err)
+		}
+	}
+	if _, err := Lire(strings.NewReader("MIRADOR_AGENTS_SEULEMENT_PROXY=peut-etre\nMIRADOR_PROXY=172.30.0.1\n")); err == nil {
+		t.Error("valeur inconnue acceptée")
+	}
+}
+
 func TestRefus(t *testing.T) {
 	for nom, contenu := range map[string]string{
 		"clé inconnue (réglage de l'interface)": "MIRADOR_RETENTION=30d\n",

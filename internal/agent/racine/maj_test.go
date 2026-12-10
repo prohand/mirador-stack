@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -25,10 +26,11 @@ import (
 func TestMettreAJourAssistant(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	_, autre, _ := ed25519.GenerateKey(rand.Reader)
-	ancienneCle, ancienneVersion, ancienDossier := majagent.ClesPubliques, version.Version, dossierAssistant
+	ancienneCle, ancienneVersion, ancienDossier, ancienFormat := majagent.ClesPubliques, version.Version, dossierAssistant, verifierFormat
 	t.Cleanup(func() {
-		majagent.ClesPubliques, version.Version, dossierAssistant = ancienneCle, ancienneVersion, ancienDossier
+		majagent.ClesPubliques, version.Version, dossierAssistant, verifierFormat = ancienneCle, ancienneVersion, ancienDossier, ancienFormat
 	})
+	verifierFormat = func([]byte) error { return nil } // « binaires » de test : du texte
 	majagent.ClesPubliques = base64.StdEncoding.EncodeToString(pub)
 	version.Version = "1.0.0"
 
@@ -99,6 +101,14 @@ func TestMettreAJourAssistant(t *testing.T) {
 	if _, err := MettreAJourAssistant(cfg, cible); err == nil || !strings.Contains(err.Error(), "manifeste signé absent") || contenu() != "assistant 1.0.0" {
 		t.Fatalf("manifeste absent : %v", err)
 	}
+	// Signée, mais pas un exécutable de ce système (SPEC § 181 (revue du
+	// 10/12)) : refusée par le vrai contrôle de format.
+	verifierFormat = majagent.VerifierFormat
+	poser("1.1.0", priv, "assistant 1.1.0")
+	if _, err := MettreAJourAssistant(cfg, cible); !errors.Is(err, majagent.ErrFormat) || contenu() != "assistant 1.0.0" {
+		t.Fatalf("binaire d'un autre système accepté : %v", err)
+	}
+	verifierFormat = func([]byte) error { return nil }
 	// Cas normal : signée, confirmée, plus récente → remplacée, ancienne gardée.
 	poser("1.1.0", priv, "assistant 1.1.0")
 	msg, err := MettreAJourAssistant(cfg, cible)

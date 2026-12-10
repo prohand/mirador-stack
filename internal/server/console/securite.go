@@ -310,7 +310,9 @@ func AnnulerExpires(ctx context.Context, db *sql.DB, t time.Time) (int, error) {
 		case l.quoi == "securite":
 			err = ecrireReglage(ctx, tx, cleSecurite, l.avant, "annulation automatique", t)
 		case strings.HasPrefix(l.quoi, "role:"):
-			_, err = tx.ExecContext(ctx, `UPDATE utilisateurs SET role = ? WHERE nom = ?`, l.avant, strings.TrimPrefix(l.quoi, "role:"))
+			// Rôle remis : les sessions du compte sont fermées (generation + 1),
+			// comme pour tout changement de rôle (SPEC § 181, revue du 10/12).
+			_, err = tx.ExecContext(ctx, `UPDATE utilisateurs SET role = ?, generation = generation + 1 WHERE nom = ? AND role != ?`, l.avant, strings.TrimPrefix(l.quoi, "role:"), l.avant)
 		}
 		if err == nil {
 			_, err = tx.ExecContext(ctx, `DELETE FROM a_confirmer WHERE id = ?`, l.id)

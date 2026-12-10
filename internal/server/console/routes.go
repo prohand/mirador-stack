@@ -30,7 +30,8 @@ func (c *Console) routes() {
 
 	// Compte et sécurité.
 	m.HandleFunc("GET /account", c.limite(c.pageCompte))
-	m.HandleFunc("GET /account/oidc", c.limite(c.lierOIDC)) // lier son compte à la connexion unique
+	m.HandleFunc("POST /account/oidc", c.limite(c.postLierOIDC)) // lier son compte : code 2FA (SPEC § 181)
+	m.HandleFunc("GET /account/oidc", c.limite(c.lierOIDC))      // puis départ vers le fournisseur
 	m.HandleFunc("POST /account/password", c.limite(c.postMotDePasse))
 	m.HandleFunc("POST /account/2fa", c.limite(c.post2FANouvelle))
 	m.HandleFunc("POST /account/2fa-confirm", c.limite(c.post2FAConfirmer))

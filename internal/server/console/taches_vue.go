@@ -22,12 +22,8 @@ type caseFriseTache struct {
 	Titre  string // « 20/11 02:14 · OK · 12 min »
 }
 
-// friseTache : exécutions de la plus ancienne à la plus récente.
-func friseTache(hist []taches.Execution) []caseFriseTache {
-	return friseTacheL(i18n.FR, hist)
-}
-
-// friseTacheL : friseTache dans une langue (textes du survol).
+// friseTacheL : exécutions de la plus ancienne à la plus récente, dans une
+// langue (textes du survol).
 func friseTacheL(l i18n.Langue, hist []taches.Execution) []caseFriseTache {
 	n := min(caseFrise, len(hist))
 	out := make([]caseFriseTache, 0, n)

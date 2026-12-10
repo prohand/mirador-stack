@@ -134,6 +134,7 @@ func (m *Magasin) Restaurer(id string, s *Session, t time.Time) *Session {
 	s.Etape, s.Confiance, s.Vue = EtapeComplet, true, t
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.limiterCompletes(s.UtilisateurID, s.Empreinte) // SPEC § 181
 	if len(m.tout) >= sessionsMax {
 		m.evincer()
 	}

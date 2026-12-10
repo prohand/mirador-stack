@@ -16,7 +16,11 @@ name: mirador
 
 services:
   caddy:
-    image: caddy:2
+    # Version figée, épinglée par l'empreinte de l'index multi-architecture
+    # (vérifiée le 10/12/2026 : caddy:2 = caddy:2.11.9) ; mise à jour
+    # proposée par Dependabot (SPEC § 181 (revue du 10/12)).
+    # Pinned by digest (multi-arch index), updated by Dependabot.
+    image: caddy:2.11.9@sha256:05d7be1eb161002c57802c6e55758fb833decec4de0ad085a91306d42c7dba41
     container_name: mirador-caddy
     restart: unless-stopped
     ports:

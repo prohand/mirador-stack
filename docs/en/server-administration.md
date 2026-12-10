@@ -697,6 +697,8 @@ Backup channel and swapping: `"principal": "telegram", "secours": "ntfy"`;
 to swap, exchange the two values and send the file again.
 `"tous": ["critical"]` sends critical alerts on all active channels.
 An ntfy or SMTP server on the local network needs `"reseau_prive": true`.
+Even then, the server machine itself (127.0.0.1, ::1) and link-local
+addresses (169.254.x, including cloud metadata) stay refused (SPEC § 181).
 
 The mode stays **shadow** until `MS mode actif` has been run (refused if
 the main channel is not configured).

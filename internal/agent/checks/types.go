@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"golang.org/x/net/icmp"
@@ -32,10 +33,10 @@ const tailleLueHTTP = 64 << 10
 // checkHTTP : GET, 3 redirections au plus, sans proxy, code 2xx ou 3xx ;
 // texte attendu dans les 64 premiers Kio ; fin du certificat (même non
 // vérifié si verifier_tls = non).
-func checkHTTP(ctx context.Context, c config.Check) resultat {
+func checkHTTP(ctx context.Context, c config.Check, ref refus) resultat {
 	verifier := c.VerifierTLS == nil || *c.VerifierTLS
 	tr := &http.Transport{Proxy: nil, DisableKeepAlives: true, TLSHandshakeTimeout: c.DelaiEffectif(),
-		DialContext:     numeroteur().DialContext,                                                 // lien local refusé, redirections comprises
+		DialContext:     numeroteur(ref).DialContext,                                              // adresses refusées (reseau.go), redirections comprises
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: !verifier, MinVersion: tls.VersionTLS12}} // #nosec G402 -- choix de l'admin (site au certificat maison), la date de fin reste mesurée
 	defer tr.CloseIdleConnections()
 	client := &http.Client{Transport: tr, CheckRedirect: func(_ *http.Request, via []*http.Request) error {
@@ -70,19 +71,10 @@ func checkHTTP(ctx context.Context, c config.Check) resultat {
 	return r
 }
 
-// numeroteur : connexions des checks. Le lien local (169.254.0.0/16,
-// fe80::/10 : métadonnées des clouds, qui donnent les secrets de la
-// machine) est toujours refusé, vérifié sur l'adresse réellement jointe
-// (après résolution, à chaque redirection) ; revue du 28/11, M4. Le LAN et
-// la machine elle-même restent permis : c'est le but des checks.
-func numeroteur() *net.Dialer {
-	return &net.Dialer{Control: adresses.Controle(adresses.LienLocal, "refusée (lien local)")}
-}
-
 // --- tcp, dns ----------------------------------------------------------------------------
 
-func checkTCP(ctx context.Context, c config.Check) resultat {
-	d := numeroteur()
+func checkTCP(ctx context.Context, c config.Check, ref refus) resultat {
+	d := numeroteur(ref)
 	debut := time.Now()
 	conn, err := d.DialContext(ctx, "tcp", c.Cible)
 	r := resultat{duree: time.Since(debut)}
@@ -112,8 +104,8 @@ func checkPing(ctx context.Context, c config.Check) resultat {
 		return r
 	}
 	ip := ips[0].IP
-	if adresses.LienLocal(ip) {
-		return r // lien local toujours refusé (voir numeroteur)
+	if adresses.LienLocal(ip) || metadonnees(ip) {
+		return r // lien local et métadonnées des clouds toujours refusés (reseau.go)
 	}
 	reseau, proto := "udp4", 1
 	var typ icmp.Type = ipv4.ICMPTypeEcho
@@ -192,29 +184,45 @@ func checkProcessus(proc string, c config.Check) resultat {
 
 // --- fichier, dossier ------------------------------------------------------------------------
 
-// maxCorrespondances : fichiers examinés au plus pour un motif « * ».
-const maxCorrespondances = 10000
+// Bornes du motif « * » d'un check fichier. SPEC § 181 (revue du 10/12) :
+// filepath.Glob lisait tout l'arbre avant la limite (« /*/*/*/*/*/* » :
+// 2,4 millions de chemins, 308 Mio). Désormais un seul dossier est lu, par
+// paquets de 256 noms, sans rien garder d'autre que le plus récent.
+const (
+	maxCorrespondances = 10000  // fichiers correspondants examinés (un stat chacun)
+	maxEntreesFichier  = 100000 // noms lus dans le dossier
+	paquetNoms         = 256    // noms lus à la fois
+)
 
 // checkFichier : le fichier, ou le plus récent de ceux qui correspondent au
 // motif (sauvegardes datées) : existe, âge, taille. Rien n'est lu dedans.
-func checkFichier(c config.Check, maintenant time.Time) resultat {
+// Le joker n'est permis que dans le nom du fichier (config.ValiderMotifFichier,
+// revérifié ici) ; le parcours s'arrête au délai du check (ctx).
+func checkFichier(ctx context.Context, c config.Check, maintenant time.Time) resultat {
 	r := resultat{valeur: map[string]float64{}}
-	chemins := []string{c.Cible}
-	if m, err := filepath.Glob(c.Cible); err == nil && len(m) > 0 {
-		chemins = m
-	}
-	if len(chemins) > maxCorrespondances {
-		chemins = chemins[:maxCorrespondances]
+	if config.ValiderMotifFichier(c.Cible) != nil {
+		return r // motif refusé (configuration d'un agent plus ancien) : rien n'est lu
 	}
 	var plusRecent fs.FileInfo
-	for _, ch := range chemins {
-		info, err := os.Stat(ch)
+	garder := func(chemin string) {
+		info, err := os.Stat(chemin)
 		if err != nil || !info.Mode().IsRegular() {
-			continue
+			return
 		}
 		if plusRecent == nil || info.ModTime().After(plusRecent.ModTime()) {
 			plusRecent = info
 		}
+	}
+	dossier, motif := filepath.Split(c.Cible)
+	incomplet := false
+	if strings.ContainsAny(motif, config.JokersFichier) {
+		incomplet = parcourirMotif(ctx, dossier, motif, garder)
+	}
+	if plusRecent == nil && !incomplet {
+		garder(c.Cible) // pas de joker, ou aucun nom correspondant : le chemin tel quel
+	}
+	if incomplet {
+		r.valeur["mirador_check_fichier_incomplet"] = 1
 	}
 	if plusRecent == nil {
 		return r
@@ -223,6 +231,40 @@ func checkFichier(c config.Check, maintenant time.Time) resultat {
 	r.valeur["mirador_check_fichier_age_secondes"] = maintenant.Sub(plusRecent.ModTime()).Seconds()
 	r.valeur["mirador_check_fichier_taille_octets"] = float64(plusRecent.Size())
 	return r
+}
+
+// parcourirMotif lit le dossier par paquets et appelle garder pour chaque
+// nom qui correspond au motif. Renvoie vrai si le parcours a été arrêté
+// avant la fin (trop de noms, trop de correspondances, délai dépassé).
+func parcourirMotif(ctx context.Context, dossier, motif string, garder func(string)) (incomplet bool) {
+	d, err := os.Open(dossier) // #nosec G304 -- chemin absolu validé (config.ValiderCible), lecture des noms seulement
+	if err != nil {
+		return false
+	}
+	defer d.Close()
+	lus, trouves := 0, 0
+	for {
+		if ctx.Err() != nil {
+			return true
+		}
+		noms, err := d.Readdirnames(paquetNoms)
+		lus += len(noms)
+		for _, n := range noms {
+			if ok, _ := filepath.Match(motif, n); !ok {
+				continue
+			}
+			if trouves++; trouves > maxCorrespondances {
+				return true
+			}
+			garder(filepath.Join(dossier, n))
+		}
+		if err != nil { // io.EOF : dossier lu en entier (ou illisible)
+			return false
+		}
+		if lus >= maxEntreesFichier {
+			return true
+		}
+	}
 }
 
 // maxEntreesDossier : entrées parcourues au plus (protection disque).

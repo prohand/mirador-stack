@@ -125,24 +125,24 @@ func TestLienLocalRefuse(t *testing.T) {
 	defer srv.Close()
 	ctx, fin := context.WithTimeout(context.Background(), 3*time.Second)
 	defer fin()
-	if r := checkHTTP(ctx, config.Check{Type: "http", Nom: "ok", Cible: srv.URL + "/"}); !r.ok {
+	if r := checkHTTP(ctx, config.Check{Type: "http", Nom: "ok", Cible: srv.URL + "/"}, refus{}); !r.ok {
 		t.Fatalf("machine locale refusée : %+v", r)
 	}
-	if r := checkHTTP(ctx, config.Check{Type: "http", Nom: "redir", Cible: srv.URL + "/vers-metadonnees"}); r.ok {
+	if r := checkHTTP(ctx, config.Check{Type: "http", Nom: "redir", Cible: srv.URL + "/vers-metadonnees"}, refus{}); r.ok {
 		t.Fatalf("redirection vers le lien local suivie : %+v", r)
 	}
 	for _, cible := range []string{"http://169.254.169.254/", "http://[fe80::1]/", "http://[::ffff:169.254.169.254]/"} {
-		if r := checkHTTP(ctx, config.Check{Type: "http", Nom: "md", Cible: cible}); r.ok || r.valeur["mirador_check_http_code"] != 0 {
+		if r := checkHTTP(ctx, config.Check{Type: "http", Nom: "md", Cible: cible}, refus{}); r.ok || r.valeur["mirador_check_http_code"] != 0 {
 			t.Errorf("%s : %+v", cible, r)
 		}
 	}
-	if err := numeroteur().Control("tcp", "169.254.169.254:80", nil); err == nil {
+	if err := numeroteur(refus{}).Control("tcp", "169.254.169.254:80", nil); err == nil {
 		t.Error("tcp vers le lien local permis")
 	}
-	if err := numeroteur().Control("tcp", "192.168.1.10:80", nil); err != nil {
+	if err := numeroteur(refus{}).Control("tcp", "192.168.1.10:80", nil); err != nil {
 		t.Errorf("LAN refusé : %v", err)
 	}
-	if r := checkTCP(ctx, config.Check{Type: "tcp", Nom: "md", Cible: "169.254.169.254:80"}); r.ok {
+	if r := checkTCP(ctx, config.Check{Type: "tcp", Nom: "md", Cible: "169.254.169.254:80"}, refus{}); r.ok {
 		t.Error("tcp lien local : ok")
 	}
 }

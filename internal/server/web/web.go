@@ -47,7 +47,12 @@ type Options struct {
 	TLS12        bool
 	TLS12Reglage func() bool
 	Proxys       []netip.Prefix // adresses de nginx (X-Forwarded-For accepté)
-	Journal      *slog.Logger
+	// AgentsEnDirect : l'écoute des agents répond aussi aux connexions qui
+	// ne viennent pas du proxy déclaré (MIRADOR_AGENTS_SEULEMENT_PROXY=non).
+	// Par défaut (faux), même filtre que l'interface (SPEC § 181 (revue du
+	// 10/12)).
+	AgentsEnDirect bool
+	Journal        *slog.Logger
 	// Agents et Interface : gestionnaires des routes (fournis par le serveur).
 	Agents    http.Handler
 	Interface http.Handler
@@ -101,10 +106,22 @@ func Nouveau(opt Options) *Serveurs {
 	if len(opt.Proxys) > 0 && !opt.tlsActif() {
 		iface = SeulementProxy(opt.Proxys, opt.Journal)(iface)
 	}
+	// SPEC § 181 (revue du 10/12) : même filtre pour l'écoute des agents.
+	// Avant, un autre conteneur du réseau Docker joignait le 9440 en
+	// direct, sans la liste d'adresses ni les limites du proxy (un token
+	// volé s'en servait depuis n'importe où sur ce réseau). Toutes les
+	// installations documentées passent par le proxy ; pour un cas qui
+	// joint le 9440 en direct : MIRADOR_AGENTS_SEULEMENT_PROXY=non.
+	agents := ip(opt.Agents)
+	if len(opt.Proxys) > 0 && !opt.tlsActif() && !opt.AgentsEnDirect {
+		agents = seulementProxy(opt.Proxys, opt.Journal,
+			"agents : connexion directe refusée (ni le proxy déclaré dans MIRADOR_PROXY, ni la machine elle-même ; MIRADOR_AGENTS_SEULEMENT_PROXY=non pour l'accepter)",
+			"accès direct refusé : passer par l'adresse d'ingestion habituelle (proxy)")(agents)
+	}
 	return &Serveurs{
 		annuler: annuler,
 		opt:     opt,
-		agents:  nouveau(opt.EcouteAgents, ip(opt.Agents)),
+		agents:  nouveau(opt.EcouteAgents, agents),
 		iface:   nouveau(opt.EcouteInterface, iface),
 	}
 }
@@ -248,7 +265,11 @@ func IPClient(proxys []netip.Prefix) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ip := adresseConnexion(r.RemoteAddr)
 			if deConfiance(ip, proxys) {
-				if x := r.Header.Get("X-Forwarded-For"); x != "" {
+				// Toutes les lignes de l'en-tête, jointes (revue du 10/12,
+				// SPEC § 181) : Header.Get ne lit que la première ; un client
+				// qui envoie son propre X-Forwarded-For, suivi de la ligne
+				// ajoutée par le proxy, aurait choisi son adresse.
+				if x := strings.Join(r.Header.Values("X-Forwarded-For"), ","); x != "" {
 					parties := strings.Split(x, ",")
 					if a, err := netip.ParseAddr(strings.TrimSpace(parties[len(parties)-1])); err == nil {
 						ip = a.Unmap()
@@ -272,6 +293,14 @@ func IPClient(proxys []netip.Prefix) func(http.Handler) http.Handler {
 // (diagnostic d'un MIRADOR_PROXY faux, CrowdSec). Coût : une comparaison
 // d'adresse par requête.
 func SeulementProxy(proxys []netip.Prefix, journal *slog.Logger) func(http.Handler) http.Handler {
+	return seulementProxy(proxys, journal,
+		"interface : connexion directe refusée (ni nginx déclaré dans MIRADOR_PROXY, ni la machine elle-même)",
+		"accès direct refusé : passer par l'adresse habituelle de l'interface")
+}
+
+// seulementProxy : filtre de SeulementProxy, avec la ligne de journal et
+// le texte de la réponse propres à chaque écoute (interface, agents).
+func seulementProxy(proxys []netip.Prefix, journal *slog.Logger, ligne, reponse string) func(http.Handler) http.Handler {
 	var (
 		mu       sync.Mutex
 		dernier  time.Time
@@ -285,8 +314,7 @@ func SeulementProxy(proxys []netip.Prefix, journal *slog.Logger) func(http.Handl
 			return
 		}
 		if journal != nil {
-			journal.Warn("interface : connexion directe refusée (ni nginx déclaré dans MIRADOR_PROXY, ni la machine elle-même)",
-				"ip", ip.String(), "chemin", chemin, "refus_non_notes", ignorees)
+			journal.Warn(ligne, "ip", ip.String(), "chemin", chemin, "refus_non_notes", ignorees)
 		}
 		dernier, ignorees = time.Now(), 0
 	}
@@ -295,7 +323,7 @@ func SeulementProxy(proxys []netip.Prefix, journal *slog.Logger) func(http.Handl
 			ip := adresseConnexion(r.RemoteAddr)
 			if !ip.IsLoopback() && !deConfiance(ip, proxys) {
 				noter(ip, r.URL.Path)
-				http.Error(w, "accès direct refusé : passer par l'adresse habituelle de l'interface", http.StatusForbidden)
+				http.Error(w, reponse, http.StatusForbidden)
 				return
 			}
 			suite.ServeHTTP(w, r)

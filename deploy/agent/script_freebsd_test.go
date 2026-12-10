@@ -41,6 +41,33 @@ func TestScriptFreeBSD(t *testing.T) {
 			t.Errorf("le script devrait contenir %q", attendu)
 		}
 	}
+	// SPEC § 181 (revue du 10/12) : root ne lance jamais le binaire reçu
+	// (non signé) et ne lit jamais un fichier de l'agent lui-même (un lien
+	// token -> fichier de root serait suivi) : tout passe par en_agent.
+	for _, attendu := range []string{
+		`en_agent() { chroot -u "$UTILISATEUR" -g "$UTILISATEUR" / "$@"; }`,
+		`en_agent timeout 30 "$BINAIRE_CIBLE" -version`,
+		`en_agent "$BINAIRE_CIBLE" -verifier`,
+		`en_agent head -c 4096 "$1"`,
+		`AUTH=$(secret_agent "$VARDB/token")`,
+		`if [ -L "$VARDB" ]`,
+	} {
+		if !strings.Contains(s, attendu) {
+			t.Errorf("garde-fou absent : %s", attendu)
+		}
+	}
+	interdits := []*regexp.Regexp{
+		regexp.MustCompile(`"\$BINAIRE_CIBLE" -`), // lancé : seulement par en_agent (contrôlé ci-dessous)
+		regexp.MustCompile(`< "\$VARDB/`),
+		regexp.MustCompile(`-s "\$VARDB/`),
+	}
+	for _, l := range lignesCode(s) {
+		for i, re := range interdits {
+			if re.MatchString(l) && !(i == 0 && strings.Contains(l, "en_agent ")) {
+				t.Errorf("tournure dangereuse (%s) : %s", re, strings.TrimSpace(l))
+			}
+		}
+	}
 	for _, sh := range []string{"dash", "sh"} {
 		if _, err := exec.LookPath(sh); err != nil {
 			continue

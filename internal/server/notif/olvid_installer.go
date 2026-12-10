@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 	"time"
 	"unicode"
@@ -59,10 +58,11 @@ func verifierNomBot(s string) error {
 
 // PingOlvid : le daemon répond-il à cette adresse ? (sans clé)
 func PingOlvid(ctx context.Context, adresse string) error {
-	if _, _, err := net.SplitHostPort(strings.TrimSpace(adresse)); err != nil {
-		return errors.New("adresse du daemon : hôte:port attendu (ex. mirador-olvid:50051)")
+	adresse = strings.TrimSpace(adresse)
+	if err := VerifierAdresseOlvid(adresse); err != nil {
+		return fmt.Errorf("adresse du daemon : %w", err)
 	}
-	conn, err := grpc.NewClient(strings.TrimSpace(adresse), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid())
 	if err != nil {
 		return fmt.Errorf("olvid : %w", err)
 	}
@@ -77,6 +77,10 @@ func PingOlvid(ctx context.Context, adresse string) error {
 		return nil
 	}
 	if err != nil {
+		// Cause dite en clair (nom introuvable, port fermé, pas de route :
+		// SPEC § 153, demande de l'utilisateur). Le bouton demande le code
+		// 2FA et l'adresse est limitée au réseau privé (SPEC § 181) : sonder
+		// des ports n'apprend rien de plus à un admin.
 		return erreurGRPC("vérification", err)
 	}
 	return nil
@@ -87,8 +91,10 @@ func PingOlvid(ctx context.Context, adresse string) error {
 func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse, cleAdmin, nomBot, qui string, t time.Time) (ResultatInstallOlvid, error) {
 	var res ResultatInstallOlvid
 	adresse, nomBot, cleAdmin = strings.TrimSpace(adresse), strings.TrimSpace(nomBot), strings.TrimSpace(cleAdmin)
-	if _, _, err := net.SplitHostPort(adresse); err != nil {
-		return res, errors.New("adresse du daemon : hôte:port attendu (ex. 172.30.0.21:50051)")
+	// La clé admin part en clair (gRPC sans TLS) : adresse privée ou locale
+	// seulement (SPEC § 181 (revue du 10/12)).
+	if err := VerifierAdresseOlvid(adresse); err != nil {
+		return res, fmt.Errorf("adresse du daemon : %w", err)
 	}
 	if cleAdmin == "" || len(cleAdmin) > 200 {
 		return res, errors.New("clé admin du daemon manquante")
@@ -96,7 +102,7 @@ func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse,
 	if err := verifierNomBot(nomBot); err != nil {
 		return res, err
 	}
-	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid())
 	if err != nil {
 		return res, fmt.Errorf("olvid : %w", err)
 	}

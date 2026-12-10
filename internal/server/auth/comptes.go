@@ -230,7 +230,11 @@ func ReinitialiserTOTP(ctx context.Context, db *sql.DB, nom, qui, adresse string
 		`UPDATE utilisateurs SET totp = '', totp_dernier = 0 WHERE nom = ?`)
 }
 
-// DefinirRole change le rôle (refusé s'il ne reste plus d'admin).
+// DefinirRole change le rôle (refusé s'il ne reste plus d'admin). Un rôle
+// qui change ferme les sessions du compte (generation + 1) : revue du 10/12
+// (SPEC § 181), une session ouverte avec les droits d'avant (par exemple
+// une connexion unique sans 2FA d'un compte lecture) ne garde rien après
+// une promotion.
 func DefinirRole(ctx context.Context, db *sql.DB, nom, role, qui, adresse string, t time.Time) error {
 	if err := verifierRole(role); err != nil {
 		return err
@@ -240,7 +244,7 @@ func DefinirRole(ctx context.Context, db *sql.DB, nom, role, qui, adresse string
 		return err
 	}
 	// Un administrateur n'a pas de périmètre (SPEC § 176) : retiré.
-	if err := modifier(ctx, db, nom, "utilisateur_role", u.Role, role, qui, adresse, t, false,
+	if err := modifier(ctx, db, nom, "utilisateur_role", u.Role, role, qui, adresse, t, u.Role != role,
 		`UPDATE utilisateurs SET role = ?, perimetre = CASE WHEN ? = 'admin' THEN '' ELSE perimetre END WHERE nom = ?`, role, role); err != nil {
 		return err
 	}

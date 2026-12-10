@@ -492,10 +492,16 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 			return
 		}
 		u, err := c.compte(r.Context(), q.s.UtilisateurID, t)
-		// Sans 2FA créée : seulement une session de connexion unique d'un
-		// compte lecture encore lié (lien retiré = session fermée).
-		sansDeuxFA := u.TOTP == "" && !(q.s.ParOIDC && u.SujetOIDC != "" && u.Role == auth.RoleLecture)
-		if err != nil || u.Desactive || u.Generation != q.s.Generation || sansDeuxFA {
+		// Session ouverte par la connexion unique sans la 2FA de mirador
+		// (SPEC § 177) : seulement pour un compte lecture encore lié (lien
+		// retiré ou compte passé admin = session fermée), que le compte ait
+		// une 2FA ou non. Revue du 10/12 (SPEC § 181) : avant, un compte
+		// promu admin qui avait une 2FA gardait cette session, sans avoir
+		// donné de code.
+		oidcRefuse := q.s.ParOIDC && (u.SujetOIDC == "" || u.Role != auth.RoleLecture)
+		// Sans 2FA créée : seulement une telle session de connexion unique.
+		sansDeuxFA := u.TOTP == "" && !q.s.ParOIDC
+		if err != nil || u.Desactive || u.Generation != q.s.Generation || sansDeuxFA || oidcRefuse {
 			c.sessions.Supprimer(q.s.Empreinte)
 			c.versConnexion(w, r)
 			return

@@ -20,11 +20,11 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
-	"reflect"
 	"strconv"
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/collecteur/jsonborne"
 )
 
 // tailleMaxReponse : réponse JSON du contrôleur lue au plus.
@@ -148,8 +148,10 @@ func (c *Client) poster(ctx context.Context, chemin string, corps []byte) (int, 
 	return resp.StatusCode, resp.Header, nil
 }
 
-// lire : GET d'un point de l'API (« data » de la réponse dans v).
-func (c *Client) lire(ctx context.Context, chemin string, v any) error {
+// lire : GET d'un point de l'API ; « data » de la réponse ajouté à liste,
+// max éléments au plus (les suivants sont lus et jetés, SPEC § 181, revue
+// du 10/12). Fonction et non méthode : Go n'a pas de méthode générique.
+func lire[T any](ctx context.Context, c *Client, chemin string, liste *[]T, max int) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.cfg.Adresse+c.prefixe+chemin, nil)
 	if err != nil {
 		return err
@@ -173,7 +175,7 @@ func (c *Client) lire(ctx context.Context, chemin string, v any) error {
 		return fmt.Errorf("contrôleur UniFi : %s → HTTP %d", chemin, resp.StatusCode)
 	}
 	lim := &io.LimitedReader{R: resp.Body, N: tailleMaxReponse + 1}
-	if err := lireData(json.NewDecoder(lim), v); err != nil {
+	if err := lireData(json.NewDecoder(lim), liste, max); err != nil {
 		if lim.N <= 0 {
 			return errors.New("contrôleur UniFi : réponse trop grande")
 		}
@@ -182,12 +184,13 @@ func (c *Client) lire(ctx context.Context, chemin string, v any) error {
 	return nil
 }
 
-// lireData : liste « data » de la réponse, lue élément par élément dans v
-// (pointeur vers une tranche). Relecture du 21/11 : la réponse entière était
-// lue, copiée puis décodée (~4 fois sa taille en mémoire) ; maintenant, un
-// élément à la fois, et les champs inutiles ne sont pas gardés.
-func lireData(dec *json.Decoder, v any) error {
-	liste := reflect.ValueOf(v).Elem()
+// lireData : liste « data » de la réponse, lue élément par élément dans
+// liste. Relecture du 21/11 : la réponse entière était lue, copiée puis
+// décodée (~4 fois sa taille en mémoire) ; maintenant, un élément à la
+// fois, et les champs inutiles ne sont pas gardés. SPEC § 181 (revue du
+// 10/12) : au plus max éléments gardés (avant, 16 Mio de « {} » donnaient
+// 5,59 millions d'éléments et ~2,9 Gio de tas avant les bornes de Ajouter).
+func lireData[T any](dec *json.Decoder, liste *[]T, max int) error {
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
 		return fmt.Errorf("objet attendu (%v)", err)
 	}
@@ -213,14 +216,10 @@ func lireData(dec *json.Decoder, v any) error {
 		if t != json.Delim('[') {
 			return errors.New("« data » : liste attendue")
 		}
-		for dec.More() {
-			e := reflect.New(liste.Type().Elem())
-			if err := dec.Decode(e.Interface()); err != nil {
-				return err
-			}
-			liste.Set(reflect.Append(liste, e.Elem()))
-		}
-		if _, err := dec.Token(); err != nil { // « ] »
+		// Borne commune à tous les « data » de la réponse (une clé répétée
+		// ne la double pas).
+		reste := max - len(*liste)
+		if err := jsonborne.Elements(dec, reste, func(e T) { *liste = append(*liste, e) }); err != nil {
 			return err
 		}
 	}
@@ -236,20 +235,20 @@ type Site struct {
 // Sites : sites du contrôleur.
 func (c *Client) Sites(ctx context.Context) ([]Site, error) {
 	var s []Site
-	return s, c.lire(ctx, "/api/self/sites", &s)
+	return s, lire(ctx, c, "/api/self/sites", &s, maxSites)
 }
 
-// LireSite : appareils, clients et santé d'un site.
+// LireSite : appareils, clients et santé d'un site (bornés à la lecture).
 func (c *Client) LireSite(ctx context.Context, site string) (Donnees, error) {
 	var d Donnees
 	base := "/api/s/" + url.PathEscape(site)
-	if err := c.lire(ctx, base+"/stat/device", &d.Appareils); err != nil {
+	if err := lire(ctx, c, base+"/stat/device", &d.Appareils, maxAppareils); err != nil {
 		return d, err
 	}
-	if err := c.lire(ctx, base+"/stat/sta", &d.Clients); err != nil {
+	if err := lire(ctx, c, base+"/stat/sta", &d.Clients, maxClients); err != nil {
 		return d, err
 	}
-	return d, c.lire(ctx, base+"/stat/health", &d.Sante)
+	return d, lire(ctx, c, base+"/stat/health", &d.Sante, maxSante)
 }
 
 // --- Données de l'API (champs utiles seulement) ---------------------------------------
@@ -298,29 +297,61 @@ type Appareil struct {
 		CPU Nombre `json:"cpu"`
 		Mem Nombre `json:"mem"`
 	} `json:"system-stats"`
-	Temperatures []struct {
-		Nom    string `json:"name"`
-		Type   string `json:"type"`
-		Valeur Nombre `json:"value"`
-	} `json:"temperatures"`
-	TemperatureGenerale Nombre `json:"general_temperature"`
-	Ports               []struct {
-		Numero    Nombre `json:"port_idx"`
-		Nom       string `json:"name"`
-		Rx        Nombre `json:"rx_bytes"`
-		Tx        Nombre `json:"tx_bytes"`
-		RxErreurs Nombre `json:"rx_errors"`
-		TxErreurs Nombre `json:"tx_errors"`
-		RxRejets  Nombre `json:"rx_dropped"`
-		TxRejets  Nombre `json:"tx_dropped"`
-		Vitesse   Nombre `json:"speed"`
-		PoE       Nombre `json:"poe_power"`
-	} `json:"port_table"`
-	Radios []struct {
-		Nom   string `json:"name"`
-		Radio string `json:"radio"`
-		CU    Nombre `json:"cu_total"`
-	} `json:"radio_table_stats"`
+	Temperatures        Temperatures `json:"temperatures"`
+	TemperatureGenerale Nombre       `json:"general_temperature"`
+	Ports               Ports        `json:"port_table"`
+	Radios              Radios       `json:"radio_table_stats"`
+}
+
+// Temperature : une sonde de température d'un appareil.
+type Temperature struct {
+	Nom    string `json:"name"`
+	Type   string `json:"type"`
+	Valeur Nombre `json:"value"`
+}
+
+// Port : un port d'un switch ou d'une passerelle.
+type Port struct {
+	Numero    Nombre `json:"port_idx"`
+	Nom       string `json:"name"`
+	Rx        Nombre `json:"rx_bytes"`
+	Tx        Nombre `json:"tx_bytes"`
+	RxErreurs Nombre `json:"rx_errors"`
+	TxErreurs Nombre `json:"tx_errors"`
+	RxRejets  Nombre `json:"rx_dropped"`
+	TxRejets  Nombre `json:"tx_dropped"`
+	Vitesse   Nombre `json:"speed"`
+	PoE       Nombre `json:"poe_power"`
+}
+
+// Radio : une radio d'une borne.
+type Radio struct {
+	Nom   string `json:"name"`
+	Radio string `json:"radio"`
+	CU    Nombre `json:"cu_total"`
+}
+
+// Listes d'un appareil, bornées dès le décodage (SPEC § 181, revue du
+// 10/12) : un seul appareil de 16 Mio ne remplit plus la mémoire.
+type (
+	Temperatures []Temperature
+	Ports        []Port
+	Radios       []Radio
+)
+
+func (l *Temperatures) UnmarshalJSON(b []byte) (err error) {
+	*l, err = jsonborne.Liste[Temperature](b, maxTemperatures)
+	return err
+}
+
+func (l *Ports) UnmarshalJSON(b []byte) (err error) {
+	*l, err = jsonborne.Liste[Port](b, maxPorts)
+	return err
+}
+
+func (l *Radios) UnmarshalJSON(b []byte) (err error) {
+	*l, err = jsonborne.Liste[Radio](b, maxRadios)
+	return err
 }
 
 // ClientUniFi : appareil connecté (téléphone, PC…).

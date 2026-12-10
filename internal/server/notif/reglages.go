@@ -162,7 +162,32 @@ func LireReglages(ctx context.Context, db *sql.DB) (Reglages, error) {
 	if err := dec.Decode(&r); err != nil {
 		return r, fmt.Errorf("réglages des notifications abîmés en base : %w", err)
 	}
-	return r, r.Valider()
+	// SPEC § 181 (revue du 10/12) : un canal au réglage devenu invalide
+	// (contrôle renforcé depuis son enregistrement) ne bloque pas la
+	// lecture : le postier l'écarte et le signale, les pages restent
+	// ouvertes pour le corriger. L'enregistrement, lui, reste strict.
+	if err := r.Valider(); err != nil && !seulementCanaux(err) {
+		return r, err
+	}
+	return r, nil
+}
+
+// seulementCanaux : toutes les erreurs portent sur le réglage d'un canal
+// (erreurCanal) ?
+func seulementCanaux(err error) bool {
+	if err == nil {
+		return true
+	}
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, e := range j.Unwrap() {
+			if !seulementCanaux(e) {
+				return false
+			}
+		}
+		return true
+	}
+	_, ok := err.(*erreurCanal)
+	return ok
 }
 
 // EcrireReglages enregistre des réglages vérifiés (audit avant / après,

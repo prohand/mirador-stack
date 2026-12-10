@@ -35,11 +35,16 @@ const NomCookie = "__Host-mirador"
 
 // Bornes.
 const (
-	sessionsMax      = 1000
-	partiellesMax    = 3               // sessions « avant le code » par compte
-	DureeAvantCode   = 5 * time.Minute // entre le mot de passe et le code
-	EssaisCodeMax    = 5               // codes faux avant de tout reprendre
-	tailleIdentifant = 32
+	sessionsMax   = 1000
+	partiellesMax = 3 // sessions « avant le code » par compte
+	// SessionsParCompteMax : sessions complètes par compte (SPEC § 181,
+	// revue du 10/12). Au-delà, la moins récemment vue DE CE COMPTE est
+	// fermée : un compte qui se reconnecte sans fin ne peut ni remplir le
+	// magasin ni évincer les sessions des autres comptes.
+	SessionsParCompteMax = 20
+	DureeAvantCode       = 5 * time.Minute // entre le mot de passe et le code
+	EssaisCodeMax        = 5               // codes faux avant de tout reprendre
+	tailleIdentifant     = 32
 )
 
 // Session : état d'une connexion.
@@ -74,6 +79,10 @@ type Session struct {
 	DefiPasskey   string
 	DefiPasskeyLe time.Time
 	NomPasskey    string
+	// LiaisonOIDCLe : « Lier mon compte » à la connexion unique permis
+	// après un code 2FA juste (SPEC § 181, revue du 10/12) ; quelques
+	// minutes, une seule fois. Zéro = rien en cours.
+	LiaisonOIDCLe time.Time
 	// Codes de secours tout juste créés : affichés une seule fois.
 	CodesSecours []string
 	// EssaiPushLe : dernière notification d'essai demandée (une toutes les
@@ -151,12 +160,38 @@ func (m *Magasin) Creer(s *Session, t time.Time) string {
 	defer m.mu.Unlock()
 	if s.Etape != EtapeComplet {
 		m.limiterPartielles(s.UtilisateurID)
+	} else {
+		m.limiterCompletes(s.UtilisateurID, "")
 	}
 	if len(m.tout) >= sessionsMax {
 		m.evincer()
 	}
 	m.tout[s.Empreinte] = s
 	return id
+}
+
+// limiterCompletes : au plus SessionsParCompteMax - 1 sessions complètes du
+// compte en plus de celle qui arrive (garder : son empreinte, ou « » si elle
+// n'est pas encore dans le magasin). Appelé sous verrou. La moins récemment
+// vue est fermée (SPEC § 181, revue du 10/12).
+func (m *Magasin) limiterCompletes(utilisateur int64, garder string) {
+	for {
+		var vieille *Session
+		n := 0
+		for k, s := range m.tout {
+			if s.UtilisateurID != utilisateur || s.Etape != EtapeComplet || k == garder {
+				continue
+			}
+			n++
+			if vieille == nil || s.Vue.Before(vieille.Vue) {
+				vieille = s
+			}
+		}
+		if n < SessionsParCompteMax {
+			return
+		}
+		delete(m.tout, vieille.Empreinte)
+	}
 }
 
 // limiterPartielles : au plus partiellesMax sessions « avant le code » par
@@ -183,11 +218,42 @@ func (m *Magasin) limiterPartielles(utilisateur int64) {
 	}
 }
 
-// evincer retire la session la moins récemment vue (appelé sous verrou).
+// evincer fait une place quand le magasin est plein (appelé sous verrou).
+// Revue du 10/12 (SPEC § 181) : avant, la session la moins récemment vue
+// partait, de n'importe quel compte ; un compte qui ouvrait des centaines de
+// sessions faisait sortir l'administrateur. Ordre suivi maintenant :
+//  1. une session pas encore complète (mot de passe donné, code attendu),
+//     la moins récemment vue ;
+//  2. sinon une session du compte qui en a le plus, la moins récemment vue
+//     de ce compte.
 func (m *Magasin) evincer() {
+	var partielle *Session
+	compte := map[int64]int{}
+	for _, s := range m.tout {
+		if s.Etape != EtapeComplet {
+			if partielle == nil || s.Vue.Before(partielle.Vue) {
+				partielle = s
+			}
+			continue
+		}
+		compte[s.UtilisateurID]++
+	}
+	if partielle != nil {
+		delete(m.tout, partielle.Empreinte)
+		return
+	}
+	// Compte le plus représenté (à égalité : le plus petit numéro, pour un
+	// choix stable).
+	var cible int64
+	plus := 0
+	for id, n := range compte {
+		if n > plus || (n == plus && id < cible) {
+			cible, plus = id, n
+		}
+	}
 	var vieille *Session
 	for _, s := range m.tout {
-		if vieille == nil || s.Vue.Before(vieille.Vue) {
+		if s.UtilisateurID == cible && (vieille == nil || s.Vue.Before(vieille.Vue)) {
 			vieille = s
 		}
 	}
@@ -248,6 +314,10 @@ func (m *Magasin) Renouveler(empreinte string, t time.Time, f func(*Session)) st
 	s.CSRF = csrfDe(id) // nouvel identifiant (changement de droits) : nouveau jeton
 	s.Vue = t
 	f(s)
+	// Session devenue complète (connexion réussie) : plafond par compte.
+	if s.Etape == EtapeComplet {
+		m.limiterCompletes(s.UtilisateurID, "")
+	}
 	m.tout[s.Empreinte] = s
 	return id
 }

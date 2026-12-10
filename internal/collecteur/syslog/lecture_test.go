@@ -78,7 +78,7 @@ func TestLireTrame(t *testing.T) {
 
 // FuzzSyslog : ni panique ni texte invalide, quel que soit le flux reçu.
 func FuzzSyslog(f *testing.F) {
-	for _, s := range []string{"<165>1 2026-11-14T10:00:00Z h a p m [x y=\"z\"] m", "<134>Nov 14 10:00:00 h t[1]: m", "12 <14>app: un\n", "<0>"} {
+	for _, s := range []string{"<14>1 2026-12-10T10:00:00Z h mirador-flux - - - N=1", "<165>1 2026-11-14T10:00:00Z h a p m [x y=\"z\"] m", "<134>Nov 14 10:00:00 h t[1]: m", "12 <14>app: un\n", "<0>"} {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
@@ -93,6 +93,17 @@ func FuzzSyslog(f *testing.F) {
 			}
 			if m, ok := Analyser(trame); ok && (!utf8.ValidString(m.Texte) || !utf8.ValidString(m.App) || len(m.App) > 48) {
 				t.Fatalf("message invalide : %+v", m)
+			} else if ok {
+				// SPEC § 181 (revue du 10/12) : nom de programme sûr, jamais
+				// « mirador-… » (réservé au collecteur).
+				for i := 0; i < len(m.App); i++ {
+					if !appOK(m.App[i]) {
+						t.Fatalf("caractère refusé dans le programme : %q", m.App)
+					}
+				}
+				if strings.HasPrefix(strings.ToLower(m.App), "mirador-") || NettoyerApp(m.App) != m.App {
+					t.Fatalf("programme réservé ou non stable : %q", m.App)
+				}
 			}
 		}
 	})

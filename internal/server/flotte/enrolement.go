@@ -176,8 +176,8 @@ func (f *Flotte) traiter(ctx context.Context, d protocole.DemandeEnrolement, ip 
 		}
 		// Type choisi à la création du jeton (agent ou collecteur) : jamais
 		// celui que la machine dirait d'elle-même.
-		res, err := tx.ExecContext(ctx, `INSERT INTO machines(nom, type, statut, identifiant, version_agent, architecture, ip_enrolement, cree_le, site, env, groupe)
-			VALUES (?, ?, 'en_attente', ?, ?, ?, ?, ?, ?, ?, ?)`, d.NomPropose, etiq.TypeOuDefaut(), d.Identifiant, d.Version, d.Architecture, ip, maintenant.Unix(),
+		res, err := tx.ExecContext(ctx, `INSERT INTO machines(id, nom, type, statut, identifiant, version_agent, architecture, ip_enrolement, cree_le, site, env, groupe)
+			VALUES (`+idNeuf+`, ?, ?, 'en_attente', ?, ?, ?, ?, ?, ?, ?, ?)`, d.NomPropose, etiq.TypeOuDefaut(), d.Identifiant, d.Version, d.Architecture, ip, maintenant.Unix(),
 			etiq.Site, etiq.Env, etiq.Groupe)
 		if err != nil {
 			return rep, false, err

@@ -442,14 +442,9 @@ func svgCourbeL(lg i18n.Langue, ts []int64, vs []float64, debut, fin time.Time, 
 	return svgCourbeEchelleL(lg, ts, vs, debut, fin, seuil, aSeuil, gravite, l, h, false)
 }
 
-// svgCourbeEchelle : idem ; depuisZero : l'échelle part de 0 (temps de
-// réponse des sondes, SPEC § 48).
-func svgCourbeEchelle(ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64, depuisZero bool) template.HTML {
-	return svgCourbeEchelleL(i18n.FR, ts, vs, debut, fin, seuil, aSeuil, gravite, l, h, depuisZero)
-}
-
-// svgCourbeEchelleL : svgCourbeEchelle dans une langue (texte pour les
-// lecteurs d'écran).
+// svgCourbeEchelleL : idem, dans une langue (texte pour les lecteurs
+// d'écran) ; depuisZero : l'échelle part de 0 (temps de réponse des sondes,
+// SPEC § 48).
 func svgCourbeEchelleL(lg i18n.Langue, ts []int64, vs []float64, debut, fin time.Time, seuil float64, aSeuil bool, gravite string, l, h float64, depuisZero bool) template.HTML {
 	const marge = 2.0
 	mn, mx := math.Inf(1), math.Inf(-1)

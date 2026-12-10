@@ -264,7 +264,10 @@ func (r *Regroupeur) Ajouter(i int, msg string) *Groupe {
 			mieux, meilleur = s, g
 		}
 	}
-	if meilleur != nil && mieux >= Seuil {
+	// Seau plein (MaxParSeau, SPEC § 181 (revue du 10/12)) : le message va
+	// dans le groupe le plus proche, même sous le seuil (regroupement
+	// approximatif, mais le coût par ligne reste borné).
+	if meilleur != nil && (mieux >= Seuil || len(r.seaux[k]) >= MaxParSeau) {
 		fusionner(meilleur.Jetons, js)
 		meilleur.Indices = append(meilleur.Indices, i)
 		return meilleur
