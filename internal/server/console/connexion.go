@@ -617,7 +617,9 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 		x.Suite = "" // la page demandée ne sert qu'une fois
 		// Le second facteur vient d'être donné : le mode administration
 		// s'ouvre (comme après un code juste sur une action sensible).
-		if d := c.dureeModeAdmin(); d > 0 {
+		// Jamais pour une connexion unique sans 2FA (ParOIDC) : aucun
+		// second facteur n'a été donné (revue du 10/12, SPEC § 181).
+		if d := c.dureeModeAdmin(); d > 0 && !x.ParOIDC {
 			x.AdminJusqua = t.Add(d)
 		}
 	})
@@ -632,7 +634,10 @@ func (c *Console) reussir(w http.ResponseWriter, r *http.Request, s *auth.Sessio
 	}
 	// « Rester connecté sur cet appareil » (SPEC § 78) : cookie daté et
 	// empreinte gardée sur disque ; sinon cookie de session ordinaire.
-	if !s.Confiance || c.securite.Load().SansConfiance || !c.noterConfiance(w, r, id, s, ip, t) {
+	// Génération relue (u) : à la création de la 2FA, DefinirTOTP vient de
+	// l'augmenter ; celle de s est l'ancienne, et l'appareil était ensuite
+	// refusé (revue du 10/12, SPEC § 181).
+	if !s.Confiance || c.securite.Load().SansConfiance || !c.noterConfiance(w, r, id, s.UtilisateurID, u.Generation, ip, t) {
 		c.sessions.Modifier(auth.EmpreinteDe(id), func(x *auth.Session) { x.Confiance = false })
 		auth.PoserCookie(w, id)
 	}

@@ -58,7 +58,7 @@
 <div class="defile"><table data-cartes>
 <thead><tr><th>{{t "Compte"}}</th><th>{{t "Adresse"}}</th><th>{{t "Ouverte"}}</th><th>{{t "Dernière requête"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
 <tbody>{{range .D.Sessions}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cette session"}}</span>{{end}}{{if .Confiance}} <span class="pastille info">{{t "Appareil de confiance"}}</span>{{end}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .Creee}}">{{depuisS .Creee.Unix}}</td><td title="{{date .Vue}}">{{depuisS .Vue.Unix}}</td>
-<td>{{if ne .Ref $.D.MaSession}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit">{{t "Fermer"}}</button></form>{{end}}</td></tr>{{end}}</tbody>
+<td>{{if ne .Ref $.D.MaSession}}<form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}">{{template "code2fa-toujours"}}<button class="secondaire petit">{{t "Fermer"}}</button></form>{{end}}</td></tr>{{end}}</tbody>
 </table></div>
 <p class="aide"><small class="aide">{{t "Un redémarrage du serveur ferme toutes les sessions, sauf celles des appareils de confiance."}}</small></p>
 </section>
@@ -67,7 +67,7 @@
 {{if .D.Appareils}}<div class="defile"><table data-cartes>
 <thead><tr><th>{{t "Compte"}}</th><th>{{t "Appareil"}}</th><th>{{t "Adresse"}}</th><th>{{t "Connecté"}}</th><th>{{t "Dernier usage"}}</th><th>{{t "Expire"}}</th><th aria-label="{{t "Action"}}"></th></tr></thead>
 <tbody>{{range .D.Appareils}}<tr><td><strong>{{.Nom}}</strong>{{if eq .Ref $.D.MaSession}} <span class="pastille ok">{{t "Cet appareil"}}</span>{{end}}</td><td>{{t .Appareil}}</td><td><code>{{.Adresse}}</code></td><td title="{{date .CreeLe}}">{{depuisS .CreeLe.Unix}}</td><td title="{{date .VuLe}}">{{depuisS .VuLe.Unix}}</td><td>{{date .Expire}}</td>
-<td><form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}"><button class="secondaire petit" data-confirmer="{{t "Oublier cet appareil ? Il devra se reconnecter."}}">{{t "Oublier"}}</button></form></td></tr>{{end}}</tbody>
+<td><form method="post" action="/security/close-session">{{template "csrf" $.CSRF}}<input type="hidden" name="session" value="{{.Ref}}">{{if ne .Ref $.D.MaSession}}{{template "code2fa-toujours"}}{{end}}<button class="secondaire petit" data-confirmer="{{t "Oublier cet appareil ? Il devra se reconnecter."}}">{{t "Oublier"}}</button></form></td></tr>{{end}}</tbody>
 </table></div>{{else}}<p class="vide">{{t "Aucun. À la connexion, cocher « Rester connecté sur cet appareil » (coché d'office dans l'application installée)."}}</p>{{end}}
 <p class="aide"><small class="aide">{{tf "Un appareil de confiance reste connecté %s au plus, et se déconnecte après %s sans usage." (dureeC .D.S.ConfianceMaxVue) (dureeC .D.S.ConfianceInactiviteVue)}} {{t "Changer le mot de passe les oublie tous ; les actions sensibles demandent toujours le code 2FA."}}</small></p>
 </section>
