@@ -127,28 +127,37 @@ func TestSeulementProxy(t *testing.T) {
 	}
 }
 
-// Le filtre n'est posé que sur l'interface, et seulement avec nginx
-// déclaré et sans TLS fait par le serveur.
+// Le filtre n'est posé qu'avec nginx déclaré et sans TLS fait par le
+// serveur ; sur les deux écoutes depuis la revue du 10/12 (SPEC § 181),
+// sauf MIRADOR_AGENTS_SEULEMENT_PROXY=non pour les agents.
 func TestNouveauFiltreInterface(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	proxys := []netip.Prefix{netip.MustParsePrefix("172.30.0.1/32")}
-	code := func(h http.Handler) int {
+	code := func(h http.Handler, remote string) int {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		r.RemoteAddr = "172.30.0.5:5555"
+		r.RemoteAddr = remote
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		return w.Code
 	}
+	const direct, nginx, local = "172.30.0.5:5555", "172.30.0.1:40000", "127.0.0.1:5555"
 	s := Nouveau(Options{Proxys: proxys, Journal: journalMuet(), Agents: ok, Interface: ok})
-	if code(s.iface.Handler) != http.StatusForbidden || code(s.agents.Handler) != http.StatusOK {
-		t.Error("avec nginx déclaré : interface filtrée, agents non")
+	if code(s.iface.Handler, direct) != http.StatusForbidden || code(s.agents.Handler, direct) != http.StatusForbidden {
+		t.Error("avec nginx déclaré : interface et agents filtrés")
+	}
+	if code(s.agents.Handler, nginx) != http.StatusOK || code(s.agents.Handler, local) != http.StatusOK {
+		t.Error("agents : nginx et la machine elle-même acceptés")
+	}
+	s = Nouveau(Options{Proxys: proxys, AgentsEnDirect: true, Journal: journalMuet(), Agents: ok, Interface: ok})
+	if code(s.iface.Handler, direct) != http.StatusForbidden || code(s.agents.Handler, direct) != http.StatusOK {
+		t.Error("MIRADOR_AGENTS_SEULEMENT_PROXY=non : agents en direct, interface toujours filtrée")
 	}
 	s = Nouveau(Options{Journal: journalMuet(), Agents: ok, Interface: ok})
-	if code(s.iface.Handler) != http.StatusOK {
+	if code(s.iface.Handler, direct) != http.StatusOK || code(s.agents.Handler, direct) != http.StatusOK {
 		t.Error("sans nginx déclaré : pas de filtre")
 	}
 	s = Nouveau(Options{Proxys: proxys, TLSCertificat: "c.pem", TLSCle: "c.key", Journal: journalMuet(), Agents: ok, Interface: ok})
-	if code(s.iface.Handler) != http.StatusOK {
+	if code(s.iface.Handler, direct) != http.StatusOK || code(s.agents.Handler, direct) != http.StatusOK {
 		t.Error("TLS fait par le serveur : pas de filtre")
 	}
 }
