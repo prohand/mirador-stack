@@ -12131,3 +12131,117 @@ Maintenant :
   limité à une évaluation complète toutes les 5 s.
 - Page de retour : chemins du même site seulement (`/alerts?`, `/alerts/`,
   `/machines/`), sans `//`, `\`, retour à la ligne, 300 caractères au plus.
+
+## 185. Conteneurs Docker vus en direct par l'agent (10/12, demande de l'utilisateur) **[Fait, à valider]**
+
+Demande du 10/12 : « rendre les choses plus instantanées » ; proposition
+validée : l'agent écoute les événements Docker, comme il écoute systemd
+(§ 98). Avant : un conteneur arrêté (ou relancé) n'était vu qu'au relevé
+Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
+(jusqu'à 1 min) : jusqu'à 2 min.
+
+### 185.1 Agent : flux des événements
+
+- `GET /events` par le proxy Docker en lecture seule (même adresse que les
+  métriques et les logs), filtré par Docker lui-même :
+  `type=container`, actions `start`, `die`, `kill`, `oom`, `health_status`.
+  Connexion gardée ouverte, une goroutine ; coupée (relais redémarré,
+  10 min sans événement : `timeout server` du relais), elle est rouverte
+  avec `since` = heure de la coupure : rien de perdu entre-temps. Erreur :
+  nouvel essai à 5 s, doublé jusqu'à 5 min.
+- Seulement si Docker est configuré et ses métriques relevées.
+- Lecture **ligne par ligne, tampon borné à 64 Kio** (format du flux
+  Docker : une ligne JSON par événement) ; une ligne plus longue est
+  sautée. Seuls le nom du conteneur et le code de sortie sont lus ; nom
+  vérifié (`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`).
+- Classement :
+  - **panne** (`docker`, notée côté serveur) : arrêt avec un code non nul
+    sans arrêt demandé juste avant, tué faute de mémoire, test de santé
+    en échec ;
+  - **simple changement** (`docker-etat`, non noté) : démarrage, arrêt avec
+    le code 0, arrêt **demandé** (`docker stop`, `docker rm -f`,
+    `compose down` ou recréation : un événement `kill` dans les 30 s
+    avant), de nouveau sain.
+  Ainsi les conteneurs ponctuels (sauvegardes, tâches) et les mises à jour
+  ne remplissent pas le journal des événements.
+- Seulement les **changements** (pas deux fois la même action d'affilée),
+  6 par minute et par conteneur au plus (conteneur qui redémarre en
+  boucle) ; état gardé pour 1 000 conteneurs au plus.
+- Chaque changement : relevé urgent **avec Docker** (`ReveillerDocker`,
+  d'habitude Docker est un collecteur lent) et événement envoyé au
+  serveur. L'envoi part avant le relevé.
+- Relevés urgents : un toutes les **5 s** au plus (avant : un par
+  intervalle, 30 s). Un conteneur arrêté puis relancé 5 s plus tard est vu
+  les deux fois. Une rafale reste bornée (5 s, et la limite par objet).
+- Débit vers le serveur : les simples changements ont leur propre seau
+  (20 d'un coup, puis un toutes les 3 s) : un `docker compose up` ne prive
+  pas les vraies pannes de leur débit, et leur perte n'est pas signalée
+  (le relevé suit). Serveur trop ancien (400) : message de débogage seulement.
+
+### 185.2 Serveur
+
+- Types `docker` et `docker-etat` acceptés (nom vérifié comme une unité
+  systemd, texte borné). `docker` est noté comme une panne (journal des
+  événements, « Vu tout de suite » sur la page de l'alerte : « Conteneur
+  postgres arrêté, code de sortie 137 (vu par l'agent en direct) »,
+  « … tué faute de mémoire », « … test de santé en échec »).
+  `docker-etat` n'est pas noté.
+- Dans les deux cas, les alertes sont réévaluées **dès le lot de métriques
+  qui suit** (même mécanisme que « Vérifier maintenant », § 184), sans la
+  limite d'un réveil par minute et par machine des pannes systemd. Si le
+  relevé est arrivé avant l'événement, réévaluation tout de suite aussi.
+  Le moteur reste limité à une évaluation complète toutes les 5 s.
+- Résultat : alerte « conteneur arrêté » ouverte (après sa durée « pour »)
+  ou fermée **en quelques secondes**.
+
+### 185.3 Relais Docker (script d'installation)
+
+- La liste blanche du relais HAProxy (§ 126, revue du 28/11) ajoute
+  `/events` (GET seulement, avec ou sans préfixe de version). Test :
+  `TestListeBlancheRelais` (chemins permis et refusés).
+- **Machines déjà installées** : relancer le script d'installation de
+  l'agent (il réécrit la configuration du relais ; l'empreinte change, le
+  conteneur `mirador-docker-proxy` est recréé). Sans cela, l'agent reçoit
+  403, l'écrit une fois au journal (« événements Docker refusés par le
+  relais : relancer le script d'installation… ») et réessaie toutes les
+  30 min ; tout le reste marche comme avant.
+- Proxy tecnativa réglé par variables : `EVENTS=1` (valeur par défaut de
+  l'image).
+
+### Essais
+
+- Unitaires : classement, limite par conteneur, ligne trop longue, reprise
+  `since`, 403, relevé urgent avec Docker, événements côté serveur, textes.
+- **Réel** (Docker 29 dans la session, relais HAProxy lancé avec la
+  configuration exacte du script) : plantage d'un conteneur (`exit 3`) →
+  panne « code 3 » ; `docker stop` → simple changement (« code 137 ») ;
+  `docker start` juste après → vu ; `docker rm -f` → simple changement ;
+  test de santé en échec → panne. Événements reçus moins de 50 ms après
+  l'action ; `/images` refusé (403) par le relais, `/events` permis.
+- Pas d'essai de bout en bout avec le serveur (couvert par morceaux).
+
+### Coût
+
+- Agent, au repos : une connexion ouverte et une goroutine, **≈ 70 Kio**
+  (mesuré : +80 Kio avec le faux serveur de l'essai), 0 CPU.
+- Par événement : **2,1 µs, 138 octets, 2 allocations**
+  (`BenchmarkEvenementDocker`), plus un relevé urgent (collecteurs rapides
+  et Docker) au plus toutes les 5 s.
+- Serveur : rien de plus au repos ; par événement, une requête légère et
+  au plus une évaluation complète des règles (5 s au plus entre deux).
+- Relais : une connexion de plus par machine.
+
+### Modèle de menaces
+
+- L'agent n'envoie que `GET /events` (et les GET existants) ; rien n'est
+  exécuté, rien n'est reçu du serveur. Toujours aucune commande à distance.
+- `/events` montre aussi les actions sur les images, réseaux, volumes et
+  les `exec` (avec leur commande) à qui le demanderait sans filtre : le
+  relais reste réservé aux comptes root et `mirador-agent` (iptables,
+  § 126) ; l'agent ne demande que les conteneurs et ne lit que le nom et
+  le code de sortie (les étiquettes ne sont pas lues).
+- Flux anormal (relais compromis) : tampon borné, nom vérifié, 6
+  événements par minute et par conteneur, 1 000 conteneurs suivis au
+  plus, débit borné vers le serveur ; côté serveur, 30 événements par
+  minute et par machine (existant) et le moteur limité à une évaluation
+  toutes les 5 s.

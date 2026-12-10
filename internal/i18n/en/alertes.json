@@ -956,5 +956,9 @@
   "prochain contrôle dans %s": "next check in %s",
   "%s vérifiée (relevé reçu à %s) : plus aucune alerte en cours": "%s checked (data received at %s): no more ongoing alerts",
   "%s vérifiée (relevé reçu à %s) : %d alerte(s) toujours en cours": "%s checked (data received at %s): %d alert(s) still ongoing",
-  "Pas de réponse de l'agent de %s : il se vérifiera à son rythme habituel (1 min)": "No answer from the agent of %s: it will check at its usual pace (1 min)"
+  "Pas de réponse de l'agent de %s : il se vérifiera à son rythme habituel (1 min)": "No answer from the agent of %s: it will check at its usual pace (1 min)",
+  "Conteneur %s tué faute de mémoire (vu par l'agent en direct)": "Container %s killed for lack of memory (seen live by the agent)",
+  "Conteneur %s : test de santé en échec (vu par l'agent en direct)": "Container %s: health check failing (seen live by the agent)",
+  "Conteneur %s arrêté, code de sortie %s (vu par l'agent en direct)": "Container %s stopped, exit code %s (seen live by the agent)",
+  "Conteneur %s : %s (vu par l'agent en direct)": "Container %s: %s (seen live by the agent)"
 }

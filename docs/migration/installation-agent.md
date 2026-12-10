@@ -81,8 +81,10 @@ Ce que fait le script :
   (le script le signale s'il ne joint pas le relais) ;
 - relais en **liste blanche** (revue du 28/11) : sa configuration HAProxy,
   écrite dans `/etc/mirador-agent/relais-docker.cfg`, ne laisse passer qu'en
-  GET `/_ping`, `/containers/json` et `/containers/<id>/json|stats|logs` (les
-  seuls chemins utilisés par l'agent) ; tout le reste (`/archive`, `/export`,
+  GET `/_ping`, `/events`, `/containers/json` et
+  `/containers/<id>/json|stats|logs` (les seuls chemins utilisés par
+  l'agent ; `/events` depuis le 10/12, SPEC § 185 : relancer le script sur
+  une machine installée avant pour voir les conteneurs en direct) ; tout le reste (`/archive`, `/export`,
   `/attach`, `/exec`, écritures…) reçoit un 403 ;
 - relais **réservé aux comptes root et `mirador-agent`** : unité
   `mirador-agent-relais.service` (règles iptables de sortie, chaîne

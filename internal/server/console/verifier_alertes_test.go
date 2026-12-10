@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -87,5 +88,23 @@ func TestVerifierDepuisAlertes(t *testing.T) {
 	}
 	if code, _, _ := b.get(cl, "/machines/inconnue/verify"); code != http.StatusNotFound {
 		t.Errorf("machine inconnue : %d", code)
+	}
+}
+
+// Pannes Docker vues en direct (SPEC § 185) : texte clair, en français et
+// en anglais.
+func TestTextePanneDocker(t *testing.T) {
+	for texte, attendu := range map[string]string{
+		"code 137":  "Conteneur postgres arrêté, code de sortie 137 (vu par l'agent en direct)",
+		"oom":       "Conteneur postgres tué faute de mémoire (vu par l'agent en direct)",
+		"unhealthy": "Conteneur postgres : test de santé en échec (vu par l'agent en direct)",
+	} {
+		p := flotte.Panne{Machine: "gladys", Type: "docker", Objet: "postgres", Texte: texte}
+		if got := textePanne(p); got != attendu {
+			t.Errorf("%s : %q", texte, got)
+		}
+		if got := textePanneL(i18n.EN, p); !strings.HasPrefix(got, "Container postgres") || !strings.Contains(got, "seen live by the agent") {
+			t.Errorf("%s (anglais) : %q", texte, got)
+		}
 	}
 }

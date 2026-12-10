@@ -97,6 +97,24 @@ func (f *Flotte) recevoirEvenement(w http.ResponseWriter, r *http.Request) {
 		erreur(w, http.StatusTooManyRequests, "trop d'événements")
 		return
 	}
+	// Conteneur vu en direct (SPEC § 185) : les alertes sont réévaluées dès
+	// le relevé Docker qui suit (envoyé par l'agent au même moment), sans
+	// la limite d'un réveil par minute : un conteneur arrêté puis relancé
+	// 10 s plus tard est vu les deux fois. Le moteur reste limité à une
+	// évaluation complète toutes les 5 s.
+	if e.Type == protocole.EvenementDocker || e.Type == protocole.EvenementDockerEtat {
+		// Relevé peut-être déjà arrivé (il a doublé l'événement) :
+		// réévaluation tout de suite, et de nouveau à l'arrivée du lot
+		// suivant (le moteur repousse un réveil trop rapproché, sans le perdre).
+		if recu, ok := f.opt.Ingestion.DerniereReception(m.ID); ok && recu >= t.Add(-2*time.Second).Unix() && f.opt.ReveilAlertes != nil {
+			f.opt.ReveilAlertes()
+		}
+		AttendreReleve(m.ID, t)
+	}
+	if e.Type == protocole.EvenementDockerEtat { // simple changement : rien de noté
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if e.Type == protocole.EvenementSSH { // connexion réussie (demande du 27/11)
 		nouvelle, err := NoterConnexionSSH(r.Context(), f.opt.DB, m.ID, m.Nom, e, t)
 		if err != nil {
