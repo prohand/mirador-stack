@@ -52,3 +52,9 @@ updates:
     ignore:
       - dependency-name: "*mirador-server"
 
+  # Caddy du démarrage rapide avec proxy inverse, épinglé par empreinte
+  # (SPEC § 181 (revue du 10/12)). Notre image y vient de .env (ignorée).
+  - package-ecosystem: docker-compose
+    directory: /deploy/demarrage-rapide/avec-caddy
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
