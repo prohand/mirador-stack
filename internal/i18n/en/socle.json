@@ -445,6 +445,8 @@
   "Quitter l'écran mural": "Leave the wall display",
   "Recevoir les alertes sur ce téléphone ou ce navigateur, avec le nombre d'alertes en pastille sur l'icône de l'application.": "Receive alerts on this phone or browser, with the number of alerts as a badge on the app icon.",
   "Rechargé toutes les 30 secondes": "Reloaded every 30 seconds",
+  "mis à jour il y a %s": "updated %s ago",
+  "serveur injoignable : nouvel essai bientôt": "server unreachable: retrying soon",
   "Redémarrage nécessaire (/run/reboot-required)": "Restart needed (/run/reboot-required)",
   "Redémarrer": "Restart",
   "Replier ou déplier le menu": "Collapse or expand the menu",
