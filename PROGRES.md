@@ -2709,6 +2709,71 @@ débordement à 390 px (24 pages vérifiées). Captures prises sur une démo loc
 de déploiement et une autorité interne `--ca`), jeton masqué. Rien n'est
 publié tant que la branche n'est pas fusionnée dans `main` et Pages activé.
 
+### Revue de sécurité et de bugs du 10/12 (SPEC § 181) **[À valider]**
+
+Audit complet (6 zones), puis correction de tous les points : 4 élevés
+(script d'installation menant un agent compromis à root, session OIDC
+gardée après une promotion admin, mémoire du serveur saturée par un token,
+mémoire du collecteur saturée par une réponse UniFi), une vingtaine de
+moyens et de faibles. Chaque correction a un test qui échoue sur l'ancien
+code. `go vet`, gosec (0 alerte), staticcheck, `go test -race ./...`
+passent ; compilation Linux amd64/arm64/arm, FreeBSD, Windows vérifiée.
+
+**Mesures (bancs et tests, sur ce conteneur)**
+
+| Cas | Avant | Après |
+|---|---|---|
+| Serveur : 2 000 séries à étiquettes géantes | +262,5 Mo de tas | +0 (ignorées) |
+| Serveur : pire cas permis par machine | +19,8 Mo | +6,0 Mo (quota) |
+| Agent : check fichier `/*/*/*/*/*/*` | 308 Mio | mémoire constante |
+| Collecteur : réponse UniFi de 16 Mio | 838 Mio gardés | 0,7 Mio alloués |
+| Collecteur : `/vlans` Leazone de 8 Mio | 67 Mio gardés | 0 |
+| Notifications : 300 rechargements ratés | +900 goroutines | 0 |
+| IPAM « libres » d'un /8 | ~0,4 s de CPU | < 20 ms |
+| Syslog : une ligne | 310 ns | 360 ns |
+| Logs : valeur nouvelle (liste pleine) | 4,06 µs | 0,41 µs |
+| Motifs : une ligne (seau plein) | 110 µs | 6,1 µs |
+
+Objectifs de consommation : rien n'augmente en usage normal, les maxima
+baissent. **À remesurer chez l'utilisateur après installation** (RAM et
+CPU du serveur sur le VPS, agent de srv-test, collecteur).
+
+**Changements visibles**
+- Script d'installation : refus si le dossier de l'agent ou `bin` est un
+  lien ; la désinstallation supprime tout `bin`.
+- Changement de rôle : la personne visée est déconnectée.
+- « Lier mon compte » (OIDC), « Fermer » et « Oublier » une session d'un
+  autre (page Sécurité) : code 2FA demandé.
+- Écoute des agents (9440) derrière un proxy : seulement le proxy
+  (`MIRADOR_AGENTS_SEULEMENT_PROXY=non` pour l'ancien comportement).
+- Check « fichier » : joker seulement dans le nom du fichier.
+- Import : les secrets chiffrés (collecteur, notifications) sont à
+  ressaisir si la destination change ou s'ils viennent d'un ancien export.
+- Olvid : adresse privée ou nom de conteneur sans point seulement.
+- Serveur qui démarre même avec un canal mal réglé (« en panne : réglage
+  invalide »).
+
+**Commandes à lancer sur une machine de test, après mise à jour de l'agent**
+(résultats à coller dans une nouvelle session) :
+
+```bash
+# 1. Faux signal systemd envoyé par un compte ordinaire : rien ne doit
+#    apparaître (ni dans le journal de l'agent, ni dans l'interface).
+gdbus emit --system --object-path /org/freedesktop/systemd1/unit/nginx_2eservice \
+  --signal org.freedesktop.DBus.Properties.PropertiesChanged \
+  org.freedesktop.systemd1.Unit "{'ActiveState': <'failed'>}" "@as []"
+journalctl -u mirador-agent --since "-2 min" --no-pager | tail -5
+
+# 2. Faux SSH et faux noyau (compte ordinaire) : aucun événement SSH,
+#    compteur OOM inchangé.
+logger -t sshd "Accepted password for root from 203.0.113.9 port 4242 ssh2"
+logger -t kernel "Out of memory: Killed process 1 (essai)"
+journalctl -o json --output-fields=_UID,_COMM,SYSLOG_IDENTIFIER -n 2 --no-pager
+
+# 3. Champs lus pour le vrai sshd : _UID = "0", _COMM = sshd ou sshd-session.
+journalctl -u ssh -u sshd -o json --output-fields=_UID,_COMM -n 3 --no-pager
+```
+
 ## Prochaine étape
 
 Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
@@ -2740,6 +2805,8 @@ Mise à jour le 30/11 au soir. Les 7 étapes du plan sont validées (26/11).
 - **0.7.4** (09/12, PR #146 à #148) : CI plus rapide (~11 min → ~4 min,
   SPEC § 180) ; rien ne change à l'usage. Première release vérifiée sur
   la CI de la branche fusionnée (même arbre), sans attendre celle de main.
+- **À publier** (branche `claude/intelligent-rubin-bhk3pb`) : revue de
+  sécurité et de bugs du 10/12 (SPEC § 181), à valider avant fusion.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
