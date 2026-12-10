@@ -162,7 +162,7 @@ func (g *reponseGzip) choisir(compresser bool) {
 		if g.gz != nil {
 			_, _ = g.gz.Write(g.tampon)
 		} else {
-			_, _ = g.ResponseWriter.Write(g.tampon)
+			_, _ = g.ResponseWriter.Write(g.tampon) // #nosec G705 -- octets déjà produits par le gestionnaire (gabarits échappés), seulement retenus ici
 		}
 	}
 	g.tampon = nil
