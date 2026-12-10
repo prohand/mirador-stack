@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -67,7 +68,52 @@ func init() {
 	})
 	// Textes des scripts en anglais (SPEC § 159), tirés du catalogue.
 	ajouterStatique("i18n-en.js", i18n.ScriptJS())
+	manifesteAnglais()
 	versionnerFeuilles()
+}
+
+// manifesteAnglais : manifeste de l'application installée en anglais
+// (description et noms des raccourcis), tiré une fois au démarrage du
+// manifeste français et du catalogue de traductions. SPEC § 182 (revue de
+// l'interface, A12) : avant, les raccourcis restaient en français
+// (« Santé de mirador ») pour un compte en anglais.
+func manifesteAnglais() {
+	s := statiques["/static/mirador.webmanifest"]
+	if s == nil {
+		return
+	}
+	var m map[string]any
+	if json.Unmarshal(s.brut, &m) != nil {
+		return
+	}
+	traduire := func(o map[string]any, cles ...string) {
+		for _, k := range cles {
+			if v, ok := o[k].(string); ok {
+				o[k] = i18n.Message(i18n.EN, v)
+			}
+		}
+	}
+	m["lang"] = "en"
+	traduire(m, "description")
+	if rs, ok := m["shortcuts"].([]any); ok {
+		for _, r := range rs {
+			if o, ok := r.(map[string]any); ok {
+				traduire(o, "name", "short_name")
+			}
+		}
+	}
+	if b, err := json.MarshalIndent(m, "", "  "); err == nil {
+		ajouterStatique("mirador.en.webmanifest", b)
+	}
+}
+
+// adresseManifeste : manifeste dans la langue de la page. Sans « ?v= » :
+// le navigateur le relit lui-même (ETag), son adresse doit rester stable.
+func adresseManifeste(l i18n.Langue) string {
+	if l == i18n.EN {
+		return "/static/mirador.en.webmanifest"
+	}
+	return "/static/mirador.webmanifest"
 }
 
 // reUrlStatique : adresses « url(/static/…) » d'une feuille de style.
@@ -192,7 +238,8 @@ func init() {
 
 func fonctionsFR() template.FuncMap {
 	return template.FuncMap{
-		"statique": adresseStatique,
+		"statique":  adresseStatique,
+		"manifeste": func() string { return adresseManifeste(i18n.FR) },
 		// marqueScripts : place des scripts facultatifs (voir scriptsFacultatifs).
 		"marqueScripts": func() template.HTML { return template.HTML(marqueScripts) }, // #nosec G203 -- texte fixe du code
 		// familleIP : « IPv4 » ou « IPv6 » (SPEC § 154), affiché à côté d'une

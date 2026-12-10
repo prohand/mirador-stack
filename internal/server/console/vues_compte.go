@@ -11,7 +11,8 @@ import (
 
 // Vues retenues par le compte (SPEC § 182, revue de l'interface du 10/12) :
 // période des fiches machine et des tableaux, onglet Résumé / Ruche de la
-// vue d'ensemble, vue Par projet / Liste des conteneurs.
+// vue d'ensemble, vue Par projet / Liste des conteneurs, vue de la page
+// Alertes (par machine, règle, site, liste).
 //
 // Avant : le navigateur gardait le choix (localStorage) et, après le
 // chargement, rechargeait la page avec « ?periode= » ou « ?vue= » : le
@@ -54,6 +55,8 @@ func majVue(u auth.Utilisateur, quoi, v string) auth.Utilisateur {
 		u.VueAccueil = v
 	case auth.VueConteneurs:
 		u.VueConteneurs = v
+	case auth.VueAlertes:
+		u.VueAlertes = v
 	}
 	return u
 }

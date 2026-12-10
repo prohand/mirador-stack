@@ -17,6 +17,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 )
@@ -90,7 +91,7 @@ func (c *Console) pageAlertes(q *req) {
 	}
 	// Gravité : filtre aussi les alertes en cours (tuiles Critiques,
 	// Avertissements, Infos, SPEC § 182).
-	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, v.Get("vue"), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
+	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, c.vueRetenue(q, auth.VueAlertes, v.Get("vue")), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
 	hs, err := alertes.HistoriqueFiltre(q.r.Context(), c.db, f)
 	if err != nil {
 		c.flash(q, "", err.Error())

@@ -165,5 +165,12 @@
   "écrit": "written",
   "écrit %s": "written %s",
   "−7 j": "−7 d",
-  "Tableau (type de destination)": "Dashboard"
+  "Tableau (type de destination)": "Dashboard",
+  "Raccourcis clavier": "Keyboard shortcuts",
+  "Aller à une machine, un tableau ou une page": "Go to a machine, a dashboard or a page",
+  "Aller au champ de filtre de la page": "Go to the page's filter field",
+  "Afficher cette liste": "Show this list",
+  "Échap": "Esc",
+  "Fermer une boîte ou un panneau": "Close a dialog or a panel",
+  "Fermer": "Close"
 }

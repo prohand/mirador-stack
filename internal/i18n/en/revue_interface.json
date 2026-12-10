@@ -30,5 +30,6 @@
   "supprimée ou renommée depuis": "deleted or renamed since",
   "← Historique des envois": "← Delivery history",
   "← Plus récentes": "← Newer",
-  "← Plus récents": "← Newer"
+  "← Plus récents": "← Newer",
+  "Supervision : machines, alertes, métriques et logs": "Monitoring: machines, alerts, metrics and logs"
 }
