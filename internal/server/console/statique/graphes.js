@@ -65,18 +65,61 @@ var mettre = function (t) {
     : ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
   var JOURS = EN ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
   function deux(n) { return (n < 10 ? "0" : "") + n; }
+
+  // Fuseau de mirador (SPEC § 182, revue de l'interface du 10/12) : les
+  // heures des courbes (légende, axe, exports PNG et CSV) suivent le réglage
+  // « Interface », posé par le serveur sur <body data-fuseau>, comme les
+  // tableaux, les logs et les notifications. Avant : fuseau du navigateur,
+  // donc un décalage quand l'ordinateur est réglé autrement (voyage, poste
+  // en UTC). Fuseau absent ou inconnu du navigateur : celui du navigateur.
+  var FUSEAU = (function (f) {
+    if (!f) { return ""; }
+    try { new Intl.DateTimeFormat("en-US", { timeZone: f }); return f; } catch (e) { return ""; }
+  })(document.body.getAttribute("data-fuseau"));
+  // Morceaux de date en chiffres (« en-US » : toujours des chiffres
+  // latins), lus un à un : les mots (mois, jours) restent ceux de MOIS et JOURS.
+  var formatFuseau = FUSEAU ? new Intl.DateTimeFormat("en-US", { timeZone: FUSEAU, hourCycle: "h23",
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }) : null;
+  // heureDe : date et heure d'un instant (secondes Unix) dans le fuseau de
+  // mirador : an, mois (0 à 11), jour, js (jour de la semaine, 0 = dimanche),
+  // h, mi, s, et decalage (minutes d'avance sur UTC, ex. 60 l'hiver à Paris).
+  function heureDe(t) {
+    var sec = Math.floor(t), d = new Date(sec * 1000);
+    if (!formatFuseau) {
+      return { an: d.getFullYear(), mois: d.getMonth(), jour: d.getDate(), js: d.getDay(),
+        h: d.getHours(), mi: d.getMinutes(), s: d.getSeconds(), decalage: -d.getTimezoneOffset() };
+    }
+    var p = {};
+    formatFuseau.formatToParts(d).forEach(function (x) { if (x.type !== "literal") { p[x.type] = parseInt(x.value, 10); } });
+    var h = p.hour % 24; // certains navigateurs écrivent « 24 » à minuit
+    // Même date et heure lues comme si c'était UTC : l'écart avec l'instant
+    // réel donne le décalage du fuseau à ce moment (heure d'été comprise).
+    var mur = Date.UTC(p.year, p.month - 1, p.day, h, p.minute, p.second);
+    return { an: p.year, mois: p.month - 1, jour: p.day, js: new Date(mur).getUTCDay(),
+      h: h, mi: p.minute, s: p.second, decalage: Math.round((mur - sec * 1000) / 60000) };
+  }
+  // tzDate de uPlot : l'axe des temps place ses graduations (heures
+  // rondes, minuit) dans le fuseau de mirador.
+  var tzDate = FUSEAU ? function (ts) { return uPlot.tzDate(new Date(ts * 1000), FUSEAU); } : undefined;
+
   function dateFr(t) {
-    var d = new Date(t * 1000);
+    var d = heureDe(t);
     // Anglais : « Dec 8 14:05 » ; français : « 8 déc. 14:05 ».
-    if (EN) { return MOIS[d.getMonth()] + " " + d.getDate() + " " + deux(d.getHours()) + ":" + deux(d.getMinutes()); }
-    return d.getDate() + " " + MOIS[d.getMonth()] + " " + deux(d.getHours()) + ":" + deux(d.getMinutes());
+    if (EN) { return MOIS[d.mois] + " " + d.jour + " " + deux(d.h) + ":" + deux(d.mi); }
+    return d.jour + " " + MOIS[d.mois] + " " + deux(d.h) + ":" + deux(d.mi);
+  }
+  // isoFuseau : « 2026-12-10T14:05:00+01:00 » (ISO 8601 avec décalage).
+  function isoFuseau(t) {
+    var d = heureDe(t), o = Math.abs(d.decalage);
+    return d.an + "-" + deux(d.mois + 1) + "-" + deux(d.jour) + "T" + deux(d.h) + ":" + deux(d.mi) + ":" + deux(d.s) +
+      (d.decalage < 0 ? "-" : "+") + deux(Math.floor(o / 60)) + ":" + deux(o % 60);
   }
   function axeTemps(u, vals) {
     var ecart = (u.scales.x.max || 0) - (u.scales.x.min || 0);
     return vals.map(function (v) {
-      var d = new Date(v * 1000);
-      if (ecart > 2 * 86400) { return JOURS[d.getDay()] + " " + d.getDate(); }
-      return deux(d.getHours()) + ":" + deux(d.getMinutes());
+      var d = heureDe(v);
+      if (ecart > 2 * 86400) { return JOURS[d.js] + " " + d.jour; }
+      return deux(d.h) + ":" + deux(d.mi);
     });
   }
 
@@ -273,8 +316,8 @@ var mettre = function (t) {
     var carte = el.closest(".carte"), h = carte && carte.querySelector("h2, h3");
     var titre = (h ? h.firstChild.textContent : "courbe").trim().toLowerCase()
       .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    var t = new Date();
-    return (titre || "courbe") + "-" + t.getFullYear() + deux(t.getMonth() + 1) + deux(t.getDate()) + "-" + deux(t.getHours()) + deux(t.getMinutes()) + "." + ext;
+    var t = heureDe(Date.now() / 1000); // heure de mirador, comme dans le fichier
+    return (titre || "courbe") + "-" + t.an + deux(t.mois + 1) + deux(t.jour) + "-" + deux(t.h) + deux(t.mi) + "." + ext;
   }
   function telecharger(blob, nom) {
     var a = document.createElement("a");
@@ -299,6 +342,12 @@ var mettre = function (t) {
   }
   // CSV pour un tableur français : « ; » entre colonnes, virgule décimale.
   // En anglais : « , » entre colonnes, point décimal.
+  // Heure (SPEC § 182) : dans le fuseau de mirador, en ISO 8601 avec son
+  // décalage (« 2026-12-10T14:05:00+01:00 ») : la même heure que dans les
+  // tableaux de l'interface, sans ambiguïté au passage à l'heure d'hiver
+  // (02:30 existe deux fois, le décalage les distingue) et lue telle quelle
+  // par les outils (Python, pandas, bases de données). Le nom du fuseau est
+  // dans le titre de la colonne.
   function exporterCSV(el) {
     var sep = EN ? "," : ";";
     var d = el.donnees;
@@ -312,10 +361,9 @@ var mettre = function (t) {
       if (/^[=+\-@\t\r]/.test(t)) { t = "'" + t; }
       return (EN ? /[",\n]/ : /[";\n]/).test(t) ?"\"" + t.replace(/"/g, "\"\"") + "\"" : t;
     };
-    var lignes = [[T("Heure")].concat(d.series.map(function (s) { return cellule(s.nom); })).concat(d.precedent ? [T("Il y a 7 jours")] : []).join(sep)];
+    var lignes = [[T("Heure") + (FUSEAU ? " (" + FUSEAU + ")" : "")].concat(d.series.map(function (s) { return cellule(s.nom); })).concat(d.precedent ? [T("Il y a 7 jours")] : []).join(sep)];
     d.x.forEach(function (t, k) {
-      var dt = new Date(t * 1000);
-      var l = [dt.getFullYear() + "-" + deux(dt.getMonth() + 1) + "-" + deux(dt.getDate()) + " " + deux(dt.getHours()) + ":" + deux(dt.getMinutes()) + ":" + deux(dt.getSeconds())];
+      var l = [isoFuseau(t)];
       d.series.forEach(function (s) { l.push(s.v[k] === null ? "" : dec(String(s.v[k]))); });
       if (d.precedent) { l.push(d.precedent[k] === null ? "" : dec(String(d.precedent[k]))); }
       lignes.push(l.join(sep));
@@ -446,7 +494,7 @@ var mettre = function (t) {
           d.unite === "percent" ? 100 : d.unite === "percentunit" ? 1 : null;
         var hauteur = el.closest(".plein-ecran") ? Math.max(window.innerHeight - 260, 260) : el.closest("[data-regrouper-vides]") ? 200 : 220;
         var opts = {
-          width: Math.max(el.clientWidth, 200), height: hauteur, series: series,
+          width: Math.max(el.clientWidth, 200), height: hauteur, series: series, tzDate: tzDate,
           // Page d'un tableau : légende toujours là, courte (5 premières +
           // « N autres », maquette du 26/11) ; ailleurs, 12 courbes au plus.
           legend: { show: d.series.length <= 12 || !!el.closest("[data-valeur-moyenne]"), live: true },
