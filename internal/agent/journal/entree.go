@@ -17,6 +17,15 @@ type Entree struct {
 	Ident     string // SYSLOG_IDENTIFIER
 	Transport string // _TRANSPORT (kernel, syslog, journal, stdout…)
 	Curseur   string
+	// Champs fixés par journald d'après le noyau, impossibles à choisir par
+	// le programme qui écrit (SYSLOG_IDENTIFIER, lui, est déclaré par
+	// l'émetteur : « logger -t sshd » l'imite). SPEC § 181 (revue du 10/12).
+	UID  string // _UID : compte du programme qui écrit
+	Comm string // _COMM : nom du programme (15 caractères)
+	// Journald : entrée lue par journalctl ; Transport, Unite, UID et Comm
+	// sont alors sûrs. Faux pour les autres sources (fichier syslog de
+	// FreeBSD, journaux Windows), qui n'ont que des champs déclarés.
+	Journald bool
 }
 
 // Niveaux syslog, dans l'ordre des priorités (même nommage qu'Alloy).

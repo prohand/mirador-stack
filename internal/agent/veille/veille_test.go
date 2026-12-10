@@ -34,9 +34,9 @@ func TestTraiter(t *testing.T) {
 	var mu sync.Mutex
 	var recus []protocole.EvenementAgent
 	v := &Veilleur{Garder: func(u string) bool { return u != "ignore.service" },
-		Signaler: func(e protocole.EvenementAgent) { mu.Lock(); recus = append(recus, e); mu.Unlock() }}
+		Signaler: func(e protocole.EvenementAgent) { mu.Lock(); recus = append(recus, e); mu.Unlock() }, systemd: ":1.1"}
 	sig := func(chemin string, etat string) *dbus.Signal {
-		return &dbus.Signal{Path: dbus.ObjectPath(chemin), Name: "org.freedesktop.DBus.Properties.PropertiesChanged",
+		return &dbus.Signal{Sender: ":1.1", Path: dbus.ObjectPath(chemin), Name: "org.freedesktop.DBus.Properties.PropertiesChanged",
 			Body: []any{"org.freedesktop.systemd1.Unit", map[string]dbus.Variant{"ActiveState": dbus.MakeVariant(etat)}, []string{}}}
 	}
 	v.traiter(sig("/org/freedesktop/systemd1/unit/nginx_2eservice", "active"))
@@ -57,9 +57,9 @@ func TestTraiter(t *testing.T) {
 // sa panne ; les états de passage (activating) attendent.
 func TestRetour(t *testing.T) {
 	var recus []protocole.EvenementAgent
-	v := &Veilleur{Signaler: func(e protocole.EvenementAgent) { recus = append(recus, e) }}
+	v := &Veilleur{Signaler: func(e protocole.EvenementAgent) { recus = append(recus, e) }, systemd: ":1.1"}
 	sig := func(unite, etat string) *dbus.Signal {
-		return &dbus.Signal{Path: dbus.ObjectPath("/org/freedesktop/systemd1/unit/" + unite), Name: "org.freedesktop.DBus.Properties.PropertiesChanged",
+		return &dbus.Signal{Sender: ":1.1", Path: dbus.ObjectPath("/org/freedesktop/systemd1/unit/" + unite), Name: "org.freedesktop.DBus.Properties.PropertiesChanged",
 			Body: []any{"org.freedesktop.systemd1.Unit", map[string]dbus.Variant{"ActiveState": dbus.MakeVariant(etat)}, []string{}}}
 	}
 	v.traiter(sig("cron_2eservice", "active")) // jamais en échec : rien
