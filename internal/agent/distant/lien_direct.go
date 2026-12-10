@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"mirador-stack/internal/agent/direct"
@@ -120,6 +121,17 @@ func (l *Lien) Signaler(ctx context.Context, e protocole.EvenementAgent) {
 	if l.sansEvenements.Load() {
 		return
 	}
+	// Débit borné : une requête par événement, et un événement vient d'un
+	// signal D-Bus ou d'une ligne de journal ; une rafale (vraie ou
+	// fabriquée) ne doit pas inonder le serveur. Les pannes restent vues
+	// par le relevé suivant (états systemd, compteurs).
+	ok, jetes := l.debitEvenements.prendre(time.Now())
+	if !ok {
+		return
+	}
+	if jetes > 0 {
+		l.Journal.Warn("trop de pannes vues d'affilée : événements non envoyés au serveur", "nombre", jetes)
+	}
 	corps, err := json.Marshal(e)
 	if err != nil {
 		return
@@ -138,4 +150,41 @@ func (l *Lien) Signaler(ctx context.Context, e protocole.EvenementAgent) {
 			l.Journal.Warn("panne non signalée au serveur", "statut", resp.StatusCode)
 		}
 	}()
+}
+
+// Débit des événements envoyés au serveur (SPEC § 181 (revue du 10/12)) :
+// 20 d'affilée au plus, puis un toutes les 3 s (20 par minute).
+const (
+	rafaleEvenements    = 20
+	intervalleEvenement = 3 * time.Second
+)
+
+// seauEvenements : seau à jetons des événements (valeur zéro : plein).
+type seauEvenements struct {
+	mu       sync.Mutex
+	pret     bool      // jetons initialisés
+	jetons   float64   // événements encore permis tout de suite
+	derniere time.Time // dernière recharge
+	jetes    int       // événements refusés depuis le dernier accepté
+}
+
+// prendre : vrai si l'événement peut partir ; jetes : nombre d'événements
+// refusés juste avant celui-ci (à journaliser une fois).
+func (s *seauEvenements) prendre(maintenant time.Time) (ok bool, jetes int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.pret {
+		s.pret, s.jetons, s.derniere = true, rafaleEvenements, maintenant
+	}
+	if ecoule := maintenant.Sub(s.derniere); ecoule > 0 {
+		s.jetons = min(rafaleEvenements, s.jetons+ecoule.Seconds()/intervalleEvenement.Seconds())
+		s.derniere = maintenant
+	}
+	if s.jetons < 1 {
+		s.jetes++
+		return false, 0
+	}
+	s.jetons--
+	jetes, s.jetes = s.jetes, 0
+	return true, jetes
 }
