@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 	"time"
 	"unicode"
@@ -57,14 +56,35 @@ func verifierNomBot(s string) error {
 	return nil
 }
 
+// ErrOlvidInjoignable : réponse unique de PingOlvid quand le daemon ne
+// répond pas. SPEC § 181 (revue du 10/12) : le détail (port fermé, pas de
+// route, pas de réponse) permettait de sonder les ports du réseau depuis
+// l'interface ; il n'est plus donné ici. Le canal Olvid configuré garde la
+// cause détaillée (erreurGRPC) : son adresse est fixée par les réglages.
+var ErrOlvidInjoignable = errors.New("olvid : daemon injoignable à cette adresse (vérifier le nom, le port et que le conteneur tourne : docs/olvid.md)")
+
+// erreurPremierContact : premier appel vers une adresse saisie dans
+// l'assistant. Daemon absent ou muet : toujours ErrOlvidInjoignable, sans
+// la cause réseau ; les autres refus (clé admin refusée…) restent détaillés.
+func erreurPremierContact(quoi string, err error) error {
+	if s, ok := status.FromError(err); ok && (s.Code() == codes.Unavailable || s.Code() == codes.DeadlineExceeded) {
+		return ErrOlvidInjoignable
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return ErrOlvidInjoignable
+	}
+	return erreurGRPC(quoi, err)
+}
+
 // PingOlvid : le daemon répond-il à cette adresse ? (sans clé)
 func PingOlvid(ctx context.Context, adresse string) error {
-	if _, _, err := net.SplitHostPort(strings.TrimSpace(adresse)); err != nil {
-		return errors.New("adresse du daemon : hôte:port attendu (ex. mirador-olvid:50051)")
+	adresse = strings.TrimSpace(adresse)
+	if err := VerifierAdresseOlvid(adresse); err != nil {
+		return fmt.Errorf("adresse du daemon : %w", err)
 	}
-	conn, err := grpc.NewClient(strings.TrimSpace(adresse), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid())
 	if err != nil {
-		return fmt.Errorf("olvid : %w", err)
+		return ErrOlvidInjoignable
 	}
 	defer conn.Close()
 	c, annuler := context.WithTimeout(ctx, 5*time.Second)
@@ -77,7 +97,9 @@ func PingOlvid(ctx context.Context, adresse string) error {
 		return nil
 	}
 	if err != nil {
-		return erreurGRPC("vérification", err)
+		// Toute autre réponse (port fermé, pas de route, pas de réponse,
+		// service qui ne parle pas gRPC) : un seul message, sans détail.
+		return ErrOlvidInjoignable
 	}
 	return nil
 }
@@ -87,8 +109,10 @@ func PingOlvid(ctx context.Context, adresse string) error {
 func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse, cleAdmin, nomBot, qui string, t time.Time) (ResultatInstallOlvid, error) {
 	var res ResultatInstallOlvid
 	adresse, nomBot, cleAdmin = strings.TrimSpace(adresse), strings.TrimSpace(nomBot), strings.TrimSpace(cleAdmin)
-	if _, _, err := net.SplitHostPort(adresse); err != nil {
-		return res, errors.New("adresse du daemon : hôte:port attendu (ex. 172.30.0.21:50051)")
+	// La clé admin part en clair (gRPC sans TLS) : adresse privée ou locale
+	// seulement (SPEC § 181 (revue du 10/12)).
+	if err := VerifierAdresseOlvid(adresse); err != nil {
+		return res, fmt.Errorf("adresse du daemon : %w", err)
 	}
 	if cleAdmin == "" || len(cleAdmin) > 200 {
 		return res, errors.New("clé admin du daemon manquante")
@@ -96,9 +120,9 @@ func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse,
 	if err := verifierNomBot(nomBot); err != nil {
 		return res, err
 	}
-	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(adresse, grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid())
 	if err != nil {
-		return res, fmt.Errorf("olvid : %w", err)
+		return res, ErrOlvidInjoignable
 	}
 	defer conn.Close()
 	adm := &olvid{cle: cleAdmin} // même en-tête que la clé client
@@ -112,7 +136,7 @@ func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse,
 	flux, err := svcv1.NewIdentityAdminServiceClient(conn).IdentityList(c, &adminv1.IdentityListRequest{})
 	if err != nil {
 		annuler()
-		return res, erreurGRPC("liste des identités (clé admin ?)", err)
+		return res, erreurPremierContact("liste des identités (clé admin ?)", err)
 	}
 	err = lireFlux(flux, func(r *adminv1.IdentityListResponse) int {
 		for _, x := range r.GetIdentities() {
@@ -123,8 +147,8 @@ func InstallerOlvid(ctx context.Context, db *sql.DB, cleSecrets []byte, adresse,
 		return len(r.GetIdentities())
 	})
 	annuler()
-	if err = erreurNil("liste des identités (clé admin ?)", err); err != nil {
-		return res, err
+	if err != nil {
+		return res, erreurPremierContact("liste des identités (clé admin ?)", err)
 	}
 	if res.Identite == 0 {
 		c, annuler = appel()

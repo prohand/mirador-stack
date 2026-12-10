@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +20,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/alertes"
 	cmdv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/command/v1"
 	dtv1 "mirador-stack/internal/server/notif/olvid/pb/olvid/daemon/datatypes/v1"
@@ -57,10 +61,14 @@ const usageOlvid = "notif.olvid.cle"
 // valider : utilise = Olvid est le canal principal ou de secours. Le numéro
 // de discussion n'est exigé qu'alors : on peut activer Olvid (adresse + clé)
 // puis choisir la discussion dans la page « Olvid ».
-func (o *Olvid) valider(utilise bool) error {
+func (o *Olvid) valider(utilise bool) error { return o.controler(utilise, vu(o.Cle)) }
+
+// controler : même contrôle à la validation et à la fabrication (SPEC § 181
+// (revue du 10/12)). cle : clé en clair, ou secretCache.
+func (o *Olvid) controler(utilise bool, cle string) error {
 	var errs []error
-	if _, _, err := net.SplitHostPort(o.Adresse); err != nil {
-		errs = append(errs, errors.New("olvid.adresse : hôte:port du daemon attendu"))
+	if err := VerifierAdresseOlvid(o.Adresse); err != nil {
+		errs = append(errs, fmt.Errorf("olvid.adresse : %w", err))
 	}
 	if o.Discussion == 0 && utilise {
 		errs = append(errs, errors.New("olvid.discussion : numéro de discussion attendu (voir « discussion get » dans le CLI)"))
@@ -68,10 +76,67 @@ func (o *Olvid) valider(utilise bool) error {
 	if d := time.Duration(o.Confirmation); d != 0 && (d < 5*time.Second || d > 5*time.Minute) {
 		errs = append(errs, errors.New("olvid.confirmation : entre 5 s et 5 min"))
 	}
-	if o.Cle == "" {
+	if cle == "" {
 		errs = append(errs, errors.New("olvid.cle : clé client du bot manquante"))
 	}
 	return errors.Join(errs...)
+}
+
+// reNomService : nom de conteneur ou de service Docker (sans point).
+var reNomService = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$`)
+
+// errAdresseOlvid : adresse refusée (message commun).
+var errAdresseOlvid = errors.New("hôte:port du daemon attendu, avec une adresse privée (réseau Docker, LAN), locale, " +
+	"ou un nom de conteneur sans point (ex. mirador-olvid:50051) : la connexion au daemon n'est pas chiffrée")
+
+// VerifierAdresseOlvid : adresse du daemon Olvid acceptée ? SPEC § 181
+// (revue du 10/12) : la connexion gRPC n'est pas chiffrée (pas de TLS) et
+// porte la clé client (ou la clé admin, dans l'assistant). Elle ne doit
+// jamais partir vers Internet. Sont acceptés : une adresse IP privée
+// (10/8, 172.16/12, 192.168/16, fc00::/7) ou de boucle locale, ou un nom
+// sans point (nom de conteneur Docker, ex. « mirador-olvid »). Le nom est
+// de plus vérifié à la connexion (numeroteurOlvid) : il doit mener à une
+// adresse privée ou locale.
+func VerifierAdresseOlvid(adresse string) error {
+	hote, port, err := net.SplitHostPort(strings.TrimSpace(adresse))
+	if err != nil || hote == "" {
+		return errAdresseOlvid
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return errAdresseOlvid
+	}
+	if ip := net.ParseIP(hote); ip != nil {
+		if !adresseOlvidPermise(ip) {
+			return errAdresseOlvid
+		}
+		return nil
+	}
+	if !reNomService.MatchString(hote) {
+		return errAdresseOlvid
+	}
+	return nil
+}
+
+// adresseOlvidPermise : adresse privée ou de boucle locale (formes IPv4
+// dans IPv6 comprises) ; jamais le lien local ni une adresse publique.
+func adresseOlvidPermise(ip net.IP) bool {
+	if adresses.Privee(ip) {
+		return true
+	}
+	a, ok := netip.AddrFromSlice(ip)
+	return ok && adresses.Normaliser(a).IsLoopback()
+}
+
+// numeroteurOlvid : connexion au daemon, refusée si le nom mène à une
+// adresse publique ou de lien local (vérifié sur l'adresse réellement
+// jointe, après résolution). Jamais de proxy : le daemon est interne.
+func numeroteurOlvid() grpc.DialOption {
+	d := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second,
+		Control: adresses.Controle(func(ip net.IP) bool { return !adresseOlvidPermise(ip) },
+			"refusée pour le daemon Olvid (adresse privée ou locale seulement)")}
+	return grpc.WithContextDialer(func(ctx context.Context, adresse string) (net.Conn, error) {
+		return d.DialContext(ctx, "tcp", adresse)
+	})
 }
 
 // delaiAppel : chaque appel gRPC simple est borné (repris de gladys-olvid).
@@ -90,9 +155,13 @@ type olvid struct {
 // nouvelOlvid prépare la connexion (établie au premier appel, rétablie
 // toute seule ensuite).
 func nouvelOlvid(cfg Olvid, cle string) (*olvid, error) {
+	if err := VerifierAdresseOlvid(cfg.Adresse); err != nil {
+		return nil, fmt.Errorf("olvid.adresse : %w", err)
+	}
 	conn, err := grpc.NewClient(cfg.Adresse,
-		// Réseau Docker interne, sans TLS (le daemon ne publie aucun port).
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		// Réseau Docker interne, sans TLS (le daemon ne publie aucun port) :
+		// adresse privée ou locale seulement (SPEC § 181 (revue du 10/12)).
+		grpc.WithTransportCredentials(insecure.NewCredentials()), numeroteurOlvid(),
 		grpc.WithKeepaliveParams(keepalive.ClientParameters{Time: 30 * time.Second, Timeout: 10 * time.Second, PermitWithoutStream: true}),
 		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(4<<20)))
 	if err != nil {
