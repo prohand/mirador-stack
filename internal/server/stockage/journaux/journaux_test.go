@@ -352,12 +352,33 @@ func TestValeursVues(t *testing.T) {
 	if v := m.ValeursVues("container"); len(v) != 1 || v[0] != "web" {
 		t.Errorf("conteneurs : %v", v)
 	}
+	// Liste pleine : les 100 plus anciennes (ssh.service des 2 premières
+	// lignes, u0000 à u0098) oubliées d'un coup (revue du 10/12, SPEC
+	// § 181), les plus récentes gardées.
 	u := m.ValeursVues("unit")
-	if len(u) != maxValeursVues || slices.Contains(u, "u0000.service") || !slices.Contains(u, fmt.Sprintf("u%04d.service", maxValeursVues+19)) {
+	if len(u) > maxValeursVues || len(u) <= maxValeursVues-oublieesParTour ||
+		slices.Contains(u, "ssh.service") || slices.Contains(u, fmt.Sprintf("u%04d.service", oublieesParTour-2)) ||
+		!slices.Contains(u, fmt.Sprintf("u%04d.service", oublieesParTour-1)) || !slices.Contains(u, fmt.Sprintf("u%04d.service", maxValeursVues+19)) {
 		t.Errorf("unités : %d, plus anciennes oubliées attendu", len(u))
 	}
 	if v := m.ValeursVues("host"); len(v) != 0 {
 		t.Errorf("host n'est pas suivi : %v", v)
+	}
+}
+
+// Coût sous verrou d'une valeur nouvelle quand la liste est pleine (revue
+// du 10/12, SPEC § 181) : des logs dont l'unité change à chaque ligne.
+func BenchmarkValeursNouvelles(b *testing.B) {
+	m := &Moteur{}
+	lignes := make([]stockage.Ligne, 4096)
+	for i := range lignes {
+		lignes[i] = stockage.Ligne{Champs: map[string]string{"unit": fmt.Sprintf("u%d.service", i)}}
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		l := &lignes[i%len(lignes)]
+		l.T = int64(i)
+		m.noterValeurs(l)
 	}
 }
 
