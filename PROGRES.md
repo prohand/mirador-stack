@@ -2821,7 +2821,7 @@ après installation** (CPU du serveur sur le VPS).
   anglais pour un compte en anglais.
 - Les tris de tableaux déjà retenus sont perdus une fois (nouvelle clé).
 
-### Retours du 10/12 : direct, sondes, seuils, onglet Système (SPEC § 183) **[Publiés en 0.7.7 et 0.7.8, à essayer chez l'utilisateur]**
+### Retours du 10/12 : direct, sondes, seuils, onglet Système, mises à jour de sécurité (SPEC § 183) **[Publiés en 0.7.7 à 0.7.9, à essayer chez l'utilisateur]**
 
 - **Direct** : « la vue en direct ne marche plus » après la mise à jour en
   0.7.5. Reproduit en local (serveur 0.7.5, agents 0.7.3 et 0.7.5,
@@ -2890,6 +2890,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   (paquets, tâches planifiées, services), bouton « Seuils d'alerte » en
   haut à droite (SPEC § 183.5 et § 183.6). Serveur seulement ; binaires et
   image signés.
+- **0.7.9** (10/12, PR #159) : page Machines, case « Mises à jour de
+  sécurité » (machines à paquets de sécurité seulement, les autres en petit
+  dessous ; filtre `securite`, SPEC § 183.7). Serveur seulement ; binaires
+  et image signés.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
