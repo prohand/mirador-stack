@@ -25,14 +25,26 @@ type casesMachines struct {
 	DetailRegarder                          string
 	Paquets, Securite                       int
 	DetailPaquets                           string
-	// MachinesPaquets : machines qui ont des paquets à mettre à jour (le
-	// grand chiffre de la case ; retour du 25/11 : le total des paquets de
-	// toutes les machines se lisait mal).
+	// MachinesPaquets : machines qui ont des paquets à mettre à jour (retour
+	// du 25/11 : le total des paquets de toutes les machines se lisait mal).
 	MachinesPaquets int
+	// MachinesSecurite : machines qui ont des paquets de sécurité, le grand
+	// chiffre de la case « Mises à jour de sécurité » (retour du 10/12 :
+	// « 20 machines à mettre à jour » pour un seul paquet normal sur
+	// presque toutes, ce qui demande d'agir était noyé ; SPEC § 183.7).
+	MachinesSecurite int
 	// Listes brutes, pour écrire les textes dans la langue de la page
 	// (SPEC § 159) : NomsMuettesL, DetailRegarderL, DetailPaquetsL.
 	muettes, paquets []string
-	regarder         []machineARegarder
+	// securite : machines à paquets de sécurité, avec leur nombre.
+	securite []machineSecurite
+	regarder []machineARegarder
+}
+
+// machineSecurite : une machine de la case « Mises à jour de sécurité ».
+type machineSecurite struct {
+	nom string
+	n   int // paquets de sécurité
 }
 
 // machineARegarder : une machine de la case « À regarder » et sa raison.
@@ -149,6 +161,8 @@ func calculerCases(ms []vueMachine, mesures map[string]*ligneParc, enAttente int
 			c.Securite += m.PaquetsSecurite
 			if m.PaquetsSecurite > 0 {
 				c.paquets = append(c.paquets, v.Nom)
+				c.MachinesSecurite++
+				c.securite = append(c.securite, machineSecurite{nom: v.Nom, n: m.PaquetsSecurite})
 			}
 		}
 	}
@@ -197,6 +211,28 @@ func (c casesMachines) DetailPaquetsL(langue string) string {
 		return accorderTexteL(l, i18n.Tf(l, "%d paquet(s) en tout, aucun de sécurité", c.Paquets))
 	}
 	return ""
+}
+
+// DetailSecuriteL : « proxy (2 paquets) · web (1 paquet) », les machines
+// qui ont des paquets de sécurité ; vide s'il n'y en a pas.
+func (c casesMachines) DetailSecuriteL(langue string) string {
+	l := i18n.Lire(langue)
+	textes := make([]string, 0, len(c.securite))
+	for _, s := range c.securite {
+		textes = append(textes, accorderTexteL(l, i18n.Tf(l, "%s (%d paquet(s))", s.nom, s.n)))
+	}
+	return resumeNomsL(l, textes)
+}
+
+// AutresMajL : « + 19 machines avec des mises à jour normales » (machines
+// à paquets sans paquet de sécurité) ; vide s'il n'y en a pas.
+func (c casesMachines) AutresMajL(langue string) string {
+	n := c.MachinesPaquets - c.MachinesSecurite
+	if n <= 0 {
+		return ""
+	}
+	l := i18n.Lire(langue)
+	return accorderTexteL(l, i18n.Tf(l, "+ %d machine(s) avec des mises à jour normales", n))
 }
 
 // resumeNoms : « a, b, c » ou « a, b, c et 4 autres ».

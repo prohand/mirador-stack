@@ -12020,3 +12020,19 @@ Retour : Paquets et Services rangés dans « Activité » (« c'est normal ? »)
   des onglets cherche le panneau de la cible). Ancre `#systeme` libre
   (aucun bloc de la page ne porte cet id, cf. retour du 30/11 sur `#reseau`).
 - Coût : aucun (même HTML, rangé autrement). Modèle de menaces : inchangé.
+
+### 183.7 Case « Mises à jour de sécurité » (page Machines)
+
+Retour : « Machines à mettre à jour : 20 — 21 paquets en tout, dont 2 de
+sécurité (proxy) » : un seul paquet normal sur presque toutes les machines
+noyait ce qui demande d'agir. « Il faudrait mettre que les maj de sécu ».
+- Case renommée **Mises à jour de sécurité** : le grand chiffre compte les
+  machines qui ont au moins un paquet de sécurité ; dessous, ces machines
+  avec leur nombre (« proxy (2 paquets) »), puis en petit « + 19 machines
+  avec des mises à jour normales ». Rien en sécurité : « aucune » ; rien du
+  tout : « tout est à jour ». Trait orange seulement s'il y a de la sécurité.
+- Clic : filtre `securite` (machines à paquets de sécurité), avec un lien
+  « Toutes les mises à jour » (filtre `paquets`, gardé). Sans sécurité, la
+  case mène directement au filtre `paquets`.
+- Coût : un entier de plus par machine dans la liste (déjà lu avec le
+  nombre de paquets). Modèle de menaces : inchangé (lecture seule).
