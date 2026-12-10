@@ -388,10 +388,7 @@ func dispoDecimales(v float64) int {
 	return 1
 }
 
-// attenduSonde : ce qui est vérifié, en clair (en français).
-func attenduSonde(s essais.Sonde) string { return attenduSondeL(i18n.FR, s) }
-
-// attenduSondeL : comme attenduSonde, dans la langue l.
+// attenduSondeL : ce qui est vérifié, en clair, dans la langue l.
 func attenduSondeL(l i18n.Langue, s essais.Sonde) string {
 	var p []string
 	switch s.Type {

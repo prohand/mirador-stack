@@ -44,13 +44,8 @@ type blocMaintenant struct {
 	Bas    []jaugeMachine
 }
 
-// blocEnCeMoment range les jauges dans le bloc (nil : rien à montrer).
-func blocEnCeMoment(nom, direct string, js []jaugeMachine) *blocMaintenant {
-	return blocEnCeMomentL(nom, direct, js, i18n.FR)
-}
-
-// blocEnCeMomentL : comme blocEnCeMoment, cases vides titrées dans la
-// langue l (SPEC § 159).
+// blocEnCeMomentL range les jauges dans le bloc (nil : rien à montrer),
+// cases vides titrées dans la langue l (SPEC § 159).
 func blocEnCeMomentL(nom, direct string, js []jaugeMachine, l i18n.Langue) *blocMaintenant {
 	if len(js) == 0 && direct == "" {
 		return nil // rien à montrer (un agent trop ancien garde son message)
@@ -156,12 +151,8 @@ func pctBarre(v float64) int {
 	return int(math.Max(0, math.Min(100, math.Round(v))))
 }
 
-// enCeMoment : jauges de la machine (vide si l'agent n'envoie rien).
-func (c *Console) enCeMoment(ctx context.Context, m flotte.InfoMachine, t time.Time) []jaugeMachine {
-	return c.enCeMomentL(ctx, m, t, i18n.FR)
-}
-
-// enCeMomentL : jauges écrites dans la langue l (SPEC § 159).
+// enCeMomentL : jauges de la machine (vide si l'agent n'envoie rien),
+// écrites dans la langue l (SPEC § 159).
 func (c *Console) enCeMomentL(ctx context.Context, m flotte.InfoMachine, t time.Time, l i18n.Langue) []jaugeMachine {
 	if c.lecteur == nil || !reValeurVariable.MatchString(m.Nom) {
 		return nil

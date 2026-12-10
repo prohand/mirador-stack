@@ -206,12 +206,8 @@ func dureeCourteTache(d time.Duration) string {
 // puceTache : info courte affichée sous une tâche.
 type puceTache struct{ Texte, Classe string }
 
-// pucesTache : infos de la dernière sauvegarde Proxmox (SPEC § 89).
-func pucesTache(r taches.Releve) []puceTache {
-	return pucesTacheL(i18n.FR, r)
-}
-
-// pucesTacheL : pucesTache dans une langue.
+// pucesTacheL : infos de la dernière sauvegarde Proxmox (SPEC § 89), dans
+// une langue.
 func pucesTacheL(l i18n.Langue, r taches.Releve) []puceTache {
 	var out []puceTache
 	if n := len(r.VMs); n > 0 {

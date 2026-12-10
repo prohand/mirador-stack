@@ -1080,10 +1080,6 @@ type identiteMachine struct {
 	Redemarrage              bool
 }
 
-func (c *Console) identite(ctx context.Context, m flotte.InfoMachine, ech []alertes.Echantillon, t time.Time) identiteMachine {
-	return c.identiteL(ctx, m, ech, t, i18n.FR)
-}
-
 // identiteL : le bandeau, valeurs écrites dans la langue l (SPEC § 159).
 func (c *Console) identiteL(ctx context.Context, m flotte.InfoMachine, ech []alertes.Echantillon, t time.Time, l i18n.Langue) identiteMachine {
 	var id identiteMachine
