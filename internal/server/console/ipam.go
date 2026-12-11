@@ -293,6 +293,9 @@ func (c *Console) sourcesIpam(q *req, reg ipam.Reglages, e ipam.Etat) []sourceIp
 		d := ""
 		if e.UniFi > 0 && e.ClientsUniFi == 0 {
 			d = q.T("aucun client : collecteur d'avant la 0.6.51 ?")
+		} else if e.ConnusUniFi > 0 {
+			// SPEC § 187 : noms saisis dans UniFi, connectés ou non.
+			d = q.Tf("%d nom(s) d'appareils connus, même hors ligne", e.ConnusUniFi)
 		}
 		out = append(out, ok(q.Tf("UniFi : %d équipement(s), %d client(s)", e.UniFi, e.ClientsUniFi), d))
 	} else {

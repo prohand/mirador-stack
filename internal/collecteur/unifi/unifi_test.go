@@ -63,6 +63,13 @@ func controleur(t *testing.T, unifiOS bool) *httptest.Server {
 			_, _ = w.Write([]byte(clients))
 		case r.URL.Path == p+"/api/s/default/stat/health":
 			_, _ = w.Write([]byte(sante))
+		case r.URL.Path == p+"/api/s/default/rest/user":
+			appelsConnus.Add(1)
+			if connusEnPanne.Load() {
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_, _ = w.Write([]byte(connus))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

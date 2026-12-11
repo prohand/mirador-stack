@@ -72,15 +72,18 @@ type Etat struct {
 	AvecMAC int   `json:"avec_mac"` // dont avec préfixe et MAC (agent à jour)
 	UniFi   int   `json:"unifi"`    // appareils UniFi (bornes, switchs, passerelles)
 	// ClientsUniFi : clients UniFi avec une IP (téléphones, PC… ; 0.6.51).
-	ClientsUniFi int    `json:"clients_unifi"`
-	Voisins      int    `json:"voisins"`  // voisins ARP / NDP (étape 2)
-	Etendues     int    `json:"etendues"` // étendues Leazone
-	VLANs        int    `json:"vlans"`    // réseaux des VLAN Leazone (SPEC § 166)
-	Baux         int    `json:"baux"`     // baux Leazone
-	Ping         int    `json:"ping"`     // adresses qui répondent au ping
-	Erreur       string `json:"erreur,omitempty"`
-	Plafond      bool   `json:"plafond,omitempty"` // limite d'adresses atteinte
-	Adresses     int    `json:"adresses"`
+	ClientsUniFi int `json:"clients_unifi"`
+	// ConnusUniFi : clients connus d'UniFi avec un nom saisi, connectés ou
+	// non (SPEC § 187 ; collecteur 0.7.12).
+	ConnusUniFi int    `json:"connus_unifi,omitempty"`
+	Voisins     int    `json:"voisins"`  // voisins ARP / NDP (étape 2)
+	Etendues    int    `json:"etendues"` // étendues Leazone
+	VLANs       int    `json:"vlans"`    // réseaux des VLAN Leazone (SPEC § 166)
+	Baux        int    `json:"baux"`     // baux Leazone
+	Ping        int    `json:"ping"`     // adresses qui répondent au ping
+	Erreur      string `json:"erreur,omitempty"`
+	Plafond     bool   `json:"plafond,omitempty"` // limite d'adresses atteinte
+	Adresses    int    `json:"adresses"`
 }
 
 // LireEtat : état du dernier tour (vide s'il n'y en a pas encore eu).
@@ -121,9 +124,11 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 			erreurs = append(erreurs, "agents : "+err.Error())
 		}
 	}
+	var connusUniFi map[string]string
 	if reg.UniFi {
-		v, clients, err := s.lireUniFi(ctx, t)
+		v, clients, connus, err := s.lireUniFi(ctx, t)
 		vues, etat.UniFi, etat.ClientsUniFi = append(vues, v...), len(v)-clients, clients
+		connusUniFi, etat.ConnusUniFi = connus, len(connus)
 		if err != nil {
 			erreurs = append(erreurs, "UniFi : "+err.Error())
 		}
@@ -170,6 +175,7 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		return err
 	}
 	vues = trierVues(vues, connus)
+	nommerParMAC(vues, connusUniFi)
 	choisirNoms(vues, reg.NomsPriorite)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -220,6 +226,9 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 				return err
 			}
 		}
+	}
+	if err := nommerAnciennes(ctx, tx, connusUniFi); err != nil {
+		return err
 	}
 	for _, r := range reseaux {
 		d, f := bornes(r.p)
@@ -319,15 +328,20 @@ func (s *Suivi) lireAgents(ctx context.Context, t time.Time) (out []vue, nb, ave
 // lireUniFi : appareils UniFi (bornes, switchs, passerelles) et clients
 // connectés (téléphones, PC… ; série envoyée par le collecteur depuis la
 // 0.6.51, SPEC § 163) : IP, MAC, nom.
-// Rend aussi le nombre de clients gardés (les derniers de la liste).
-func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, int, error) {
+// Rend aussi le nombre de clients gardés (les derniers de la liste), et les
+// noms des clients connus d'UniFi par MAC, connectés ou non (SPEC § 187).
+func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, int, map[string]string, error) {
 	ech, err := s.lire(ctx, `max by (name, ip, mac, site_name) (last_over_time(unpoller_device_info[`+fenetre+`]))`, t)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	clients, err := s.lire(ctx, `max by (name, alias, ip, mac, site_name) (last_over_time(mirador_unifi_client_info[`+fenetre+`]))`, t)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
+	}
+	connus, err := s.lireConnusUniFi(ctx, t)
+	if err != nil {
+		return nil, 0, nil, err
 	}
 	nbAppareils := len(ech)
 	ech = append(ech, clients...)
@@ -352,7 +366,94 @@ func (s *Suivi) lireUniFi(ctx context.Context, t time.Time) ([]vue, int, error) 
 			nbClients++
 		}
 	}
-	return out, nbClients, nil
+	return out, nbClients, connus, nil
+}
+
+// maxConnusUniFi : noms de clients connus gardés au plus (comme le
+// collecteur, par contrôleur ; large pour plusieurs contrôleurs).
+const maxConnusUniFi = 10000
+
+// lireConnusUniFi : nom saisi dans UniFi de chaque MAC connue du contrôleur,
+// que l'appareil soit connecté ou non (série du collecteur 0.7.12 et plus,
+// SPEC § 187). Une MAC à deux noms (deux sites) garde le premier par ordre
+// alphabétique, pour un résultat stable.
+func (s *Suivi) lireConnusUniFi(ctx context.Context, t time.Time) (map[string]string, error) {
+	ech, err := s.lire(ctx, `max by (name, mac) (last_over_time(mirador_unifi_client_connu[`+fenetre+`]))`, t)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, e := range ech {
+		mac, nom := macValide(e.Etiquettes.Get("mac")), borne(e.Etiquettes.Get("name"), 64)
+		if mac == "" || nom == "" {
+			continue
+		}
+		if prec, ok := out[mac]; ok && prec <= nom {
+			continue
+		}
+		if _, ok := out[mac]; !ok && len(out) >= maxConnusUniFi {
+			continue
+		}
+		out[mac] = nom
+	}
+	return out, nil
+}
+
+// nommerAnciennes : les adresses déjà rangées, sans nom, dont la MAC a un
+// nom dans UniFi le prennent (SPEC § 187), même si elles n'ont pas été vues
+// pendant ce tour (appareil hors ligne : l'aspirateur vu par ARP il y a
+// deux jours). Une lecture des lignes sans nom, puis une mise à jour par
+// clé primaire pour celles dont la MAC est connue : pas de recherche par MAC
+// (la MAC n'a pas d'index à elle).
+func nommerAnciennes(ctx context.Context, tx *sql.Tx, connus map[string]string) error {
+	if len(connus) == 0 {
+		return nil
+	}
+	type ligne struct {
+		octets []byte
+		mac    string
+	}
+	var aNommer []ligne
+	rows, err := tx.QueryContext(ctx, `SELECT octets, mac FROM ipam_adresses WHERE nom = '' AND mac != ''`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var l ligne
+		if err := rows.Scan(&l.octets, &l.mac); err != nil {
+			rows.Close()
+			return err
+		}
+		if _, ok := connus[l.mac]; ok {
+			aNommer = append(aNommer, l)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, l := range aNommer {
+		if _, err := tx.ExecContext(ctx, `UPDATE ipam_adresses SET nom = ? WHERE octets = ? AND mac = ? AND nom = ''`,
+			connus[l.mac], l.octets, l.mac); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// nommerParMAC : une adresse sans nom (vue par ARP, DHCP sans nom d'hôte,
+// agent…) prend le nom saisi dans UniFi pour sa MAC (SPEC § 187). Compté
+// comme un alias : choisirNoms le classe ensuite avec les autres noms de la
+// même adresse, selon la priorité réglée.
+func nommerParMAC(vues []vue, connus map[string]string) {
+	for i := range vues {
+		if vues[i].nom != "" || vues[i].mac == "" {
+			continue
+		}
+		if nom, ok := connus[vues[i].mac]; ok {
+			vues[i].nom, vues[i].genre = nom, genreAlias
+		}
+	}
 }
 
 // macValide : MAC en minuscules « aa:bb:cc:dd:ee:ff », ou "".

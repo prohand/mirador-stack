@@ -164,6 +164,7 @@
   "Toutes les adresses": "All addresses",
   "Toutes les sources": "All sources",
   "UniFi : %d équipement(s), %d client(s)": "UniFi: %d device(s), %d client(s)",
+  "%d nom(s) d'appareils connus, même hors ligne": "%d known device name(s), even offline",
   "Voisins (ARP / NDP) : %d vu(s)": "Neighbours (ARP / NDP): %d seen",
   "aucun client : collecteur d'avant la 0.6.51 ?": "no client: collector older than 0.6.51?",
   "pas réglé": "not set up",

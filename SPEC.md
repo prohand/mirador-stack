@@ -12276,3 +12276,43 @@ Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
 - Après la mise à jour du serveur : l'alerte « UniFi : mise à jour
   disponible » se termine au contrôle suivant ; « Réseau mise à jour
   disponible » reste tant que le firmware n'est pas installé.
+
+## 187. IPAM : nom UniFi des appareils hors ligne (11/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Constat : `192.168.20.10` (MAC `8c:51:09:…`) vue par ARP, sans nom, « inconnu »,
+  alors qu'UniFi la connaît sous le nom « Aspirateur Robot ».
+- Cause : le collecteur lit `stat/sta`, qui ne donne que les clients
+  **connectés**. L'aspirateur est hors ligne dans UniFi : son nom n'est
+  jamais arrivé à l'IPAM (l'ARP ne donne pas de nom).
+- Fait :
+  - collecteur : lecture de `rest/user` (clients connus du contrôleur,
+    connectés ou non), sans garder ceux qui n'ont pas d'alias saisi ;
+    relue au plus toutes les 10 min (liste gardée entre deux relevés) ;
+    série `mirador_unifi_client_connu{name, mac, site_name}`, ajoutée en
+    dernier dans le lot. Une erreur sur `rest/user` ne fait pas échouer le
+    relevé (liste précédente gardée, vide au début) ;
+  - serveur (IPAM) : une adresse sans nom prend le nom UniFi de sa MAC,
+    au tour même (compté comme un alias : la priorité réglée des noms
+    s'applique) et pour les lignes déjà rangées qui ne sont plus vues
+    (appareil hors ligne). Un nom déjà trouvé n'est jamais remplacé par
+    cette voie ;
+  - page Adresses IP, bloc Sources : « N nom(s) d'appareils connus, même
+    hors ligne ».
+- Bornes : 20 000 clients décodés au plus par lecture, 2 000 nommés gardés
+  (collecteur) ; 10 000 noms au plus côté serveur ; réponse de 16 Mio au plus
+  (comme les autres lectures).
+- Coût mesuré (`BenchmarkClientsConnus`, 5 000 clients connus, ≈ 1 Mio de
+  JSON, 2 000 nommés) : 7 ms de CPU et ~360 Kio alloués par lecture, une
+  fois toutes les 10 min ; mémoire gardée : la liste des nommés (~100 o
+  chacun). Séries : une par client nommé (quelques dizaines chez soi).
+  Serveur : une requête de plus par tour IPAM (toutes les 5 min) et une
+  lecture des lignes sans nom.
+- Menaces : lecture seule (GET), mêmes droits que les autres lectures
+  (compte en lecture seule ou clé API). Noms : texte d'étiquette nettoyé
+  et coupé à 64 caractères, affiché échappé. Un nom saisi dans UniFi peut
+  être trompeur : c'est déjà le cas des alias de `stat/sta`.
+- Tests : `TestClientsConnus` (nommés seulement, liste gardée, panne sans
+  échec), `TestClientsConnusBornes`, `TestNomsConnusUniFi` (au tour, ligne
+  ancienne, nom existant gardé, état).
+- À faire chez l'utilisateur : mettre à jour le serveur **et** le
+  collecteur (`collecteur-lan`) ; le nom apparaît au tour IPAM suivant.

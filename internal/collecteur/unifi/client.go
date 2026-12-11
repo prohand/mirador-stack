@@ -44,6 +44,15 @@ type Client struct {
 	// du 21/11 : une connexion au compte par relevé, jamais fermée, soit
 	// 1 440 sessions par jour sur le contrôleur).
 	connecte bool
+	// connus : clients connus nommés de chaque site, relus au plus toutes
+	// les rythmeConnus (SPEC § 187).
+	connus map[string]cacheConnus
+}
+
+// cacheConnus : clients connus nommés d'un site, et l'heure de leur lecture.
+type cacheConnus struct {
+	le    time.Time
+	liste []ClientConnu
 }
 
 // errSession : le contrôleur refuse la session (expirée) : se reconnecter.
@@ -152,6 +161,12 @@ func (c *Client) poster(ctx context.Context, chemin string, corps []byte) (int, 
 // max éléments au plus (les suivants sont lus et jetés, SPEC § 181, revue
 // du 10/12). Fonction et non méthode : Go n'a pas de méthode générique.
 func lire[T any](ctx context.Context, c *Client, chemin string, liste *[]T, max int) error {
+	return lireSi(ctx, c, chemin, liste, max, nil)
+}
+
+// lireSi : comme lire, en ne gardant que les éléments acceptés par garder
+// (nil : tous). max borne les éléments décodés, gardés ou non.
+func lireSi[T any](ctx context.Context, c *Client, chemin string, liste *[]T, max int, garder func(T) bool) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.cfg.Adresse+c.prefixe+chemin, nil)
 	if err != nil {
 		return err
@@ -175,7 +190,7 @@ func lire[T any](ctx context.Context, c *Client, chemin string, liste *[]T, max 
 		return fmt.Errorf("contrôleur UniFi : %s → HTTP %d", chemin, resp.StatusCode)
 	}
 	lim := &io.LimitedReader{R: resp.Body, N: tailleMaxReponse + 1}
-	if err := lireData(json.NewDecoder(lim), liste, max); err != nil {
+	if err := lireData(json.NewDecoder(lim), liste, max, garder); err != nil {
 		if lim.N <= 0 {
 			return errors.New("contrôleur UniFi : réponse trop grande")
 		}
@@ -190,7 +205,7 @@ func lire[T any](ctx context.Context, c *Client, chemin string, liste *[]T, max 
 // fois, et les champs inutiles ne sont pas gardés. SPEC § 181 (revue du
 // 10/12) : au plus max éléments gardés (avant, 16 Mio de « {} » donnaient
 // 5,59 millions d'éléments et ~2,9 Gio de tas avant les bornes de Ajouter).
-func lireData[T any](dec *json.Decoder, liste *[]T, max int) error {
+func lireData[T any](dec *json.Decoder, liste *[]T, max int, garder func(T) bool) error {
 	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
 		return fmt.Errorf("objet attendu (%v)", err)
 	}
@@ -219,7 +234,11 @@ func lireData[T any](dec *json.Decoder, liste *[]T, max int) error {
 		// Borne commune à tous les « data » de la réponse (une clé répétée
 		// ne la double pas).
 		reste := max - len(*liste)
-		if err := jsonborne.Elements(dec, reste, func(e T) { *liste = append(*liste, e) }); err != nil {
+		if err := jsonborne.Elements(dec, reste, func(e T) {
+			if garder == nil || garder(e) {
+				*liste = append(*liste, e)
+			}
+		}); err != nil {
 			return err
 		}
 	}
@@ -251,6 +270,36 @@ func (c *Client) LireSite(ctx context.Context, site string) (Donnees, error) {
 	return d, lire(ctx, c, base+"/stat/health", &d.Sante, maxSante)
 }
 
+// rythmeConnus : clients connus relus au plus toutes les 10 minutes (la
+// liste change rarement et peut être longue).
+const rythmeConnus = 10 * time.Minute
+
+// connusDe : clients connus du site qui ont un nom saisi dans UniFi (alias),
+// connectés ou non (SPEC § 187 : « stat/sta » ne donne que les clients
+// connectés ; un appareil hors ligne restait sans nom dans l'IPAM). Liste
+// gardée rythmeConnus. Une erreur ne fait pas échouer le relevé : la liste
+// précédente reste (vide au début), et la lecture est refaite au relevé
+// suivant.
+func (c *Client) connusDe(ctx context.Context, site string, maintenant time.Time) []ClientConnu {
+	if prec, ok := c.connus[site]; ok && maintenant.Sub(prec.le) < rythmeConnus {
+		return prec.liste
+	}
+	var l []ClientConnu
+	err := lireSi(ctx, c, "/api/s/"+url.PathEscape(site)+"/rest/user", &l, maxConnusLus,
+		func(u ClientConnu) bool { return u.Nom != "" && u.Mac != "" })
+	if err != nil {
+		return c.connus[site].liste
+	}
+	if len(l) > maxConnus {
+		l = l[:maxConnus]
+	}
+	if c.connus == nil {
+		c.connus = map[string]cacheConnus{}
+	}
+	c.connus[site] = cacheConnus{le: maintenant, liste: l}
+	return l
+}
+
 // --- Données de l'API (champs utiles seulement) ---------------------------------------
 
 // Nombre : nombre JSON, ou texte qui contient un nombre (l'API UniFi mélange).
@@ -276,6 +325,14 @@ type Donnees struct {
 	Appareils []Appareil
 	Clients   []ClientUniFi
 	Sante     []Sous
+	Connus    []ClientConnu // clients connus nommés (SPEC § 187)
+}
+
+// ClientConnu : client déjà vu par le contrôleur (« rest/user »), connecté
+// ou non. Nom : alias saisi dans UniFi (vide s'il n'y en a pas).
+type ClientConnu struct {
+	Nom string `json:"name"`
+	Mac string `json:"mac"`
 }
 
 // Appareil : borne, switch, passerelle.

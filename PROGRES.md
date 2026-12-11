@@ -2919,6 +2919,15 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test ./...` et `make verif` réussis. Coût RAM / CPU :
   négligeable (un `group()` par règle remplacée).
 
+## IPAM : nom UniFi des appareils hors ligne (11/12, SPEC § 187) **[À valider]**
+
+- Le collecteur lit aussi les clients connus d'UniFi (`rest/user`, noms
+  saisis), l'IPAM nomme par MAC les adresses sans nom, même hors ligne
+  (ex. l'aspirateur vu par ARP).
+- Mesure : 7 ms de CPU et ~360 Kio alloués par lecture de 5 000 clients,
+  une fois toutes les 10 min (objectifs tenus).
+- Tests : `go test ./...`, `make verif` réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
