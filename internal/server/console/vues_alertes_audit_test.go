@@ -82,9 +82,15 @@ func TestCourbeAlerteModele(t *testing.T) {
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
 	expr := `smartctl_device_temperature{temperature_type="current"} > on (instance) group_left () mirador_modele_parametre{modele="physique", parametre="disque_temp_max"}`
 	al := labels.FromStrings("alertname", "PhysiqueDisqueChaud", "instance", "nas", "job", "node", "device", "nvme0", "temperature_type", "current")
-	j := b.c.courbeAlerteJSON(context.Background(), expr, "Physique disque chaud", al, maintenant, 6*time.Hour)
+	j := b.c.courbeAlerteJSON(context.Background(), expr, "Physique disque chaud", al, maintenant, 6*time.Hour, nil)
 	if !strings.Contains(j, `"seuil":55`) || !strings.Contains(j, `"unite":"celsius"`) || !strings.Contains(j, `"series":[{"nom":"Physique disque chaud"`) {
 		t.Fatalf("courbe JSON : %.300s", j)
+	}
+	// Repères de la machine (SPEC § 189) : gardés, sans la pastille d'âge.
+	an := &annotationsCourbe{Evenements: []evenementCourbe{{T: maintenant.Add(-time.Hour).Unix(), Nom: "Paquets : 3 paquets mis à jour"}}, Derniere: 12}
+	j = b.c.courbeAlerteJSON(context.Background(), expr, "Physique disque chaud", al, maintenant, 6*time.Hour, an)
+	if !strings.Contains(j, `"annotations":{"evenements":[{"t":`) || strings.Contains(j, "derniere") {
+		t.Errorf("repères de la courbe d'alerte : %s", j[strings.Index(j, `"annotations"`)+0:])
 	}
 }
 

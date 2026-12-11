@@ -2928,6 +2928,16 @@ après installation** (CPU du serveur sur le VPS).
   une fois toutes les 10 min (objectifs tenus).
 - Tests : `go test ./...`, `make verif` réussis.
 
+## Repères de changements : tableaux et page d'alerte (11/12, SPEC § 188, § 189) **[À valider]**
+
+- Tableaux : pointillés des changements (paquets, noyau, conteneurs…) des
+  machines de chaque courbe, nom de la machine au survol.
+- Page d'une alerte : bloc « Changements avant l'alerte » (24 h) et
+  repères sur la courbe.
+- Mesure : 0,2 ms et 25 Kio par courbe de tableau (180 000 changements en
+  base, 50 machines dans la courbe), gardé 30 s (objectifs tenus).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

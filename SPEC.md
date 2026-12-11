@@ -12316,3 +12316,58 @@ Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
   ancienne, nom existant gardé, état).
 - À faire chez l'utilisateur : mettre à jour le serveur **et** le
   collecteur (`collecteur-lan`) ; le nom apparaît au tour IPAM suivant.
+
+## 188. Repères de changements sur les tableaux à plusieurs machines (11/12, idée de Datadog) **[Fait, à valider]**
+
+Idée reprise des « change overlays » de Datadog : idée seulement, aucun code.
+
+- Avant : les pointillés des changements (§ 31, § 47) n'existaient que sur
+  les courbes de la fiche machine.
+- Fait : sur les courbes des tableaux (tous les tableaux, toutes les
+  machines ou une sélection), pointillés des changements repérés
+  (paquets, noyau, conteneurs, redémarrages, agent) des **machines
+  présentes dans la courbe** ; au survol « web1 — Paquets : 14 paquets mis
+  à jour ». Courbe sans étiquette `instance` (somme par mode…) : la
+  machine du filtre, s'il n'y en a qu'une.
+- Pas les bandes d'alerte ni les réglages de l'interface : sur 20 machines,
+  elles couvriraient la courbe. 20 repères au plus (les plus récents).
+- La fiche machine garde ses annotations complètes (`annoter=1`).
+- Coût : une requête SQL par courbe (table `changements`, index sur `le`,
+  `machine IN (…)` de 50 noms au plus), gardée 30 s. Mesuré
+  (`TestCoutAnnotationsParc`, `MIRADOR_MESURE=1`, 180 000 lignes, 2 000
+  machines, 50 dans la courbe) : 0,16 ms (6 h) à 0,2 ms (30 jours) par
+  courbe, 25 Kio alloués. Navigateur : rien de neuf (dessin existant).
+- Menaces : seules les machines du périmètre du compte (§ 176) sont lues
+  (séries déjà filtrées, puis `voit()`) ; noms vérifiés
+  (`reValeurVariable`) ; requête paramétrée ; textes échappés à
+  l'affichage (dessin canvas et `textContent`).
+- Tests : `TestAnnotationsEtDisques` (machine de la courbe, autre machine
+  exclue, hors période exclue, sans alerte, traduction anglaise).
+
+## 189. Page d'une alerte : changements juste avant (11/12, idée de Datadog / New Relic) **[Fait, à valider]**
+
+Idée reprise du lien « alerte ↔ déploiement » de Datadog et New Relic :
+idée seulement, aucun code.
+
+- Avant : le message d'alerte disait déjà « 🔧 12 min avant : 14 paquets
+  mis à jour » (§ 47, dernier changement de l'heure), mais la page de
+  l'alerte ne montrait rien.
+- Fait, page d'une alerte d'une machine :
+  - bloc « Changements avant l'alerte » : changements repérés et réglages
+    faits dans l'interface pour la machine dans les **24 h avant** le
+    début (et 10 min après : un changement est noté au relevé suivant de
+    l'agent), 8 lignes au plus, regroupées comme sur la fiche machine,
+    avec l'écart (« 12 min avant », « juste après ») et un lien vers tous
+    les changements de la machine ; pas de bloc s'il n'y a rien ;
+  - courbe « Valeur suivie sur 24 h » : mêmes repères que la fiche
+    machine (alertes, redémarrages, versions, changements), sans la
+    pastille d'âge.
+- Coût : à l'ouverture de la page seulement : une requête SQL (index
+  `machine, le`), une lecture de l'audit, et les annotations de la machine
+  (déjà mesurées au § 31, gardées 30 s).
+- Menaces : la page n'est montrée qu'aux comptes qui voient la machine
+  (§ 176, déjà vérifié) ; textes venus des machines échappés par les
+  gabarits ; lecture seule.
+- Tests : `TestChangementsAvantAlerte` (écart, ordre, autre machine et
+  changement trop ancien exclus, pas de bloc vide),
+  `TestCourbeAlerteModele` (repères sans pastille d'âge).

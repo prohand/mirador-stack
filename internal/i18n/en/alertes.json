@@ -1,4 +1,9 @@
 {
+  "juste après": "just after",
+  "%s avant": "%s before",
+  "Changements avant l'alerte": "Changes before the alert",
+  "Changements de la machine dans les 24 h avant le début de l'alerte (aussi en pointillés sur la courbe).": "Changes on the machine in the 24 h before the alert started (also dotted on the chart).",
+  "Tous les changements de la machine": "All changes on the machine",
   " (vu par l'agent en direct)": " (seen live by the agent)",
   " : c'est vous ?": ": is it you?",
   " : toutes les machines du site, et les équipements relevés par son collecteur (coupure de courant, travaux).": ": all machines of the site, and the devices read by its collector (power outage, works).",

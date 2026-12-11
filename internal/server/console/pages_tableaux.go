@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -615,6 +616,9 @@ type jsonCourbe struct {
 	// tôt, sur les mêmes instants (comparaison, SPEC § 31).
 	Empile    bool       `json:"empile,omitempty"`
 	Precedent []*float64 `json:"precedent,omitempty"`
+	// instances : machines présentes dans les séries (repères du parc,
+	// SPEC § 188) ; pas envoyé au navigateur.
+	instances []string
 }
 
 const seriesParCourbeMax = 50
@@ -665,6 +669,18 @@ func (c *Console) donneesCourbe(q *req) {
 			fin = q.t
 		}
 		donnees.Annotations = c.annotationsMachineL(q.r.Context(), vals["instance"], time.Unix(donnees.X[0], 0), fin, q.l)
+	} else if n > 1 && q.r.URL.Query().Get("annoter") == "" {
+		// Tableau : changements des machines de la courbe (SPEC § 188). Séries
+		// sans étiquette « instance » (somme par mode…) : la machine choisie
+		// dans le filtre, s'il n'y en a qu'une.
+		if len(donnees.instances) == 0 && !strings.ContainsAny(vals["instance"], "|*.()[]\\") {
+			donnees.instances = []string{vals["instance"]}
+		}
+		fin := time.Unix(donnees.X[n-1], 0).Add(pasPour(d))
+		if fin.After(q.t) {
+			fin = q.t
+		}
+		donnees.Annotations = traduireAnnotations(c.annotationsParc(q.r.Context(), donnees.instances, time.Unix(donnees.X[0], 0), fin), q.l)
 	}
 	ecrireCourbe(q, donnees)
 }
@@ -795,6 +811,9 @@ func (c *Console) courbe(ctx context.Context, rs []Requete, unite string, vals m
 				}
 			}
 			out.Series = append(out.Series, s)
+			if m := cb.Etiquettes.Get("instance"); m != "" && !slices.Contains(out.instances, m) {
+				out.instances = append(out.instances, m)
+			}
 		}
 	}
 	return out

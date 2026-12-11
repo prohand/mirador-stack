@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"regexp"
 	"sort"
@@ -15,6 +16,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/changements"
 )
 
 // Annotations des courbes d'une machine (SPEC § 31) : alertes de la période
@@ -66,7 +68,12 @@ const maxEvenements = 20
 // garde le français : la traduction est faite sur une copie. Les noms des
 // alertes sont des noms de règles (jamais traduits).
 func (c *Console) annotationsMachineL(ctx context.Context, instance string, debut, fin time.Time, l i18n.Langue) *annotationsCourbe {
-	a := c.annotationsMachine(ctx, instance, debut, fin)
+	return traduireAnnotations(c.annotationsMachine(ctx, instance, debut, fin), l)
+}
+
+// traduireAnnotations : copie des annotations, noms des événements dans la
+// langue l (le cache garde le français).
+func traduireAnnotations(a *annotationsCourbe, l i18n.Langue) *annotationsCourbe {
 	if a == nil || l == i18n.FR {
 		return a
 	}
@@ -159,6 +166,74 @@ func (c *Console) annotationsMachine(ctx context.Context, instance string, debut
 	sort.Slice(out.Evenements, func(a, b int) bool { return out.Evenements[a].T < out.Evenements[b].T })
 	if len(out.Evenements) > maxEvenements {
 		out.Evenements = out.Evenements[len(out.Evenements)-maxEvenements:]
+	}
+	c.annot.mu.Lock()
+	if c.annot.tout == nil || len(c.annot.tout) > 500 {
+		c.annot.tout = map[string]entreeAnnotations{}
+	}
+	c.annot.tout[cle] = entreeAnnotations{a: out, expire: fin.Add(30 * time.Second)}
+	c.annot.mu.Unlock()
+	return out
+}
+
+// Repères des courbes de plusieurs machines (SPEC § 188) : les changements
+// repérés (paquets, noyau, conteneurs, redémarrages, agent) des machines
+// présentes dans la courbe, « web1 — 14 paquets mis à jour ». Une requête
+// sur la table changements (index sur le), limitée aux machines de la
+// courbe (50 au plus, seriesParCourbeMax) ; gardée 30 s comme les autres.
+// Pas les bandes d'alerte : sur 20 machines, elles couvriraient la courbe.
+const maxMachinesParc = seriesParCourbeMax
+
+func (c *Console) annotationsParc(ctx context.Context, instances []string, debut, fin time.Time) *annotationsCourbe {
+	var garder []string
+	for _, m := range instances {
+		if m != "" && reValeurVariable.MatchString(m) && perimetreDe(ctx).voit(m) {
+			garder = append(garder, m)
+		}
+	}
+	if len(garder) == 0 || len(garder) > maxMachinesParc {
+		return nil
+	}
+	sort.Strings(garder)
+	h := fnv.New64a()
+	for _, m := range garder {
+		_, _ = h.Write([]byte(m + "\n"))
+	}
+	cle := "parc|" + strconv.FormatUint(h.Sum64(), 36) + "|" + strconv.FormatInt(debut.Unix()/60, 10) + "|" + strconv.FormatInt(fin.Unix()/60, 10)
+	c.annot.mu.Lock()
+	if e, ok := c.annot.tout[cle]; ok && fin.Before(e.expire) {
+		c.annot.mu.Unlock()
+		return e.a
+	}
+	c.annot.mu.Unlock()
+	out := &annotationsCourbe{}
+	args := []any{debut.Unix(), fin.Unix()}
+	for _, m := range garder {
+		args = append(args, m)
+	}
+	args = append(args, maxEvenements)
+	// #nosec G202 -- seulement des « ? » ajoutés ; valeurs passées en paramètres
+	rows, err := c.db.QueryContext(ctx, `SELECT machine, le, type, detail FROM changements WHERE le BETWEEN ? AND ? AND machine IN (?`+
+		strings.Repeat(",?", len(garder)-1)+`) ORDER BY le DESC LIMIT ?`, args...)
+	if err != nil {
+		return nil
+	}
+	for rows.Next() {
+		var x changements.Changement
+		var le int64
+		if rows.Scan(&x.Machine, &le, &x.Type, &x.Detail) != nil {
+			continue
+		}
+		x.Le = time.Unix(le, 0)
+		e := evenement{Le: x.Le, Type: evChangement, Objet: x.Machine, Machine: x.Machine}.avecTexte(
+			nouveauTexteEv("%s — %s : %s", donnee(x.Machine), texteMirador(changements.Titre(x.Type)), texteMirador(x.Resume())))
+		out.Evenements = append(out.Evenements, evenementCourbe{T: le, Nom: e.Texte, ev: &e})
+	}
+	c.lectureIncomplete(rows.Err(), "annotationsParc")
+	_ = rows.Close()
+	sort.Slice(out.Evenements, func(a, b int) bool { return out.Evenements[a].T < out.Evenements[b].T })
+	if len(out.Evenements) == 0 {
+		out = nil // rien à montrer : pas de bloc « annotations » vide
 	}
 	c.annot.mu.Lock()
 	if c.annot.tout == nil || len(c.annot.tout) > 500 {

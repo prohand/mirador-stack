@@ -4,11 +4,15 @@
 {{template "onglets-alertes" ""}}
 {{if and .Admin .D.SSHConnue}}<form method="post" class="ligne ssh-connue">{{template "csrf" .CSRF}}<span>{{t "Connexion depuis"}} <code>{{.D.A.Etiquettes.Get "adresse"}}</code>{{t " : c'est vous ?"}}</span><input type="hidden" name="action" value="ssh_connue">{{template "code2fa"}}<button name="portee" value="toutes" class="secondaire petit">{{t "C'est moi : toutes les machines"}}</button>{{with .D.Machine}}<button name="portee" value="machine" class="secondaire petit">{{tf "Seulement sur %s" .}}</button>{{end}}</form>{{end}}
 {{with .D.Procedure}}<details class="que-faire"><summary>📝 {{t "Que faire ?"}}</summary><div class="texte-procedure">{{.}}</div>{{with $.D.LienRegle}}<small class="aide"><a href="{{.}}">{{t "Modifier dans la règle"}}</a></small>{{end}}</details>{{end}}
-{{if or .D.Cause .D.VuToutDeSuite (and .Admin .D.Verif)}}<div class="grille">
+{{if or .D.Cause .D.VuToutDeSuite .D.ChangementsAvant (and .Admin .D.Verif)}}<div class="grille">
 {{if .D.Cause}}<section class="carte cause-probable"><h2>{{t "Cause probable"}}</h2><p class="sous">{{tf "Processus qui prenaient le plus de %s vers %s (relevé de l'agent, chaque minute) :" (t .D.CauseQuoi) (heureCourte .D.CauseLe)}}</p>
 <ol>{{range .D.Cause}}<li><b>{{.Nom}}</b>{{with .Groupe}} <small class="doux">{{.}}</small>{{end}} — {{.Valeur}}</li>{{end}}</ol></section>{{end}}
 {{if .D.VuToutDeSuite}}<section class="carte"><h2>{{t "Vu tout de suite"}}</h2><p class="sous">{{t "Signalé par l'agent dès que c'est arrivé (sans attendre le relevé suivant)."}}</p>
 {{range $k, $p := .D.VuToutDeSuite}}<div class="evt-rapide"><time>{{heureSecondes $p.Le}}</time><span>{{index $.D.TextesVus $k}}</span></div>{{end}}</section>{{end}}
+{{with .D.ChangementsAvant}}<section class="carte changements-avant"><h2>{{t "Changements avant l'alerte"}}</h2><p class="sous">{{t "Changements de la machine dans les 24 h avant le début de l'alerte (aussi en pointillés sur la courbe)."}}</p>
+<div class="defile"><table data-cartes data-sans-filtre class="changements"><thead><tr><th>{{t "Quand"}}</th><th>{{t "Type"}}</th><th>{{t "Détail"}}</th></tr></thead><tbody>
+{{range .}}<tr><td class="sans-coupure" title="{{date .Le}} · {{.Source}}">{{.Ecart}}</td><td class="sans-coupure"><span class="pastille{{if .Classe}} {{.Classe}}{{end}}">{{t .Titre}}</span>{{if gt .Nombre 1}} <small class="doux">×{{.Nombre}}</small>{{end}}</td><td>{{if .DetailCourt}}<details class="detail-long"><summary>{{.DetailCourt}}</summary>{{.Detail}}</details>{{else}}{{.Detail}}{{end}}</td></tr>{{end}}
+</tbody></table></div>{{with $.D.Machine}}<small class="aide"><a href="{{lienMachine .}}#changements">{{t "Tous les changements de la machine"}}</a></small>{{end}}</section>{{end}}
 {{if and .Admin .D.Verif}}<section class="carte verifier-alerte"><h2>{{t "Vérifier maintenant"}}</h2>
 {{with .D.Resultat}}{{template "resultat-verif" .}}{{end}}
 {{if .D.EnCours}}<p class="sous">{{tf "Réparé sur la machine ? L'agent de %s relit tout de suite ses services, puis l'assistant root son pare-feu, SMART et certificats. Rien n'est lancé sur la machine. L'alerte se ferme toute seule si c'est réparé." .D.Verif.Machine}}</p>

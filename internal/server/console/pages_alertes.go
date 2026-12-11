@@ -159,8 +159,11 @@ type donneesAlerte struct {
 	CauseLe   time.Time
 	// VuToutDeSuite : pannes vues par l'agent autour du début (SPEC § 98) ;
 	// TextesVus : leur texte, dans la langue de la page.
-	VuToutDeSuite []flotte.Panne
-	TextesVus     []string
+	// ChangementsAvant : changements de la machine dans les 24 h avant le
+	// début (SPEC § 189).
+	ChangementsAvant []ligneChangement
+	VuToutDeSuite    []flotte.Panne
+	TextesVus        []string
 	// « Vérifier maintenant » (SPEC § 127) : alerte d'une machine à agent,
 	// en cours ou fermée depuis moins de 10 min (résultat d'une vérification).
 	Verif    *vueVerif
@@ -207,7 +210,13 @@ func (c *Console) pageAlerte(q *req) {
 						fin = a.Fin.Add(2 * time.Hour)
 					}
 					exprRegle = r.Expr
-					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour)
+					// Repères de la machine sur la courbe : alertes, redémarrages,
+					// changements (SPEC § 189).
+					var an *annotationsCourbe
+					if d.Machine != "" {
+						an = c.annotationsMachineL(q.r.Context(), d.Machine, fin.Add(-24*time.Hour), fin, q.l)
+					}
+					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour, an)
 					if d.CourbeJSON == "" { // repli : simple trait
 						d.Courbe = c.courbeAlerteL(q.r.Context(), q.l, r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
 					}
@@ -219,6 +228,7 @@ func (c *Console) pageAlerte(q *req) {
 		d.Cause, d.CauseQuoi, d.CauseLe = c.causeProbable(q.r.Context(), d.Machine, exprRegle+" "+a.Regle, a.Debut)
 	}
 	if d.Machine != "" && !a.Debut.IsZero() {
+		d.ChangementsAvant = c.changementsAvantAlerte(q.r.Context(), d.Machine, a.Debut, q.l)
 		d.VuToutDeSuite, _ = flotte.ListerPannes(q.r.Context(), c.db, d.Machine, a.Debut.Add(-10*time.Minute), a.Debut.Add(10*time.Minute), 5)
 		for _, p := range d.VuToutDeSuite {
 			d.TextesVus = append(d.TextesVus, textePanneL(q.l, p))

@@ -388,7 +388,10 @@ func (c *Console) courbeAlerteL(ctx context.Context, l i18n.Langue, expr string,
 // courbeAlerteJSON : mêmes données pour la grande courbe de la page d'une
 // alerte, dessinée par graphes.js (axes, valeur au survol, seuil en
 // pointillé, unité) au lieu d'un simple trait sans échelle (retour du 19/11).
-func (c *Console) courbeAlerteJSON(ctx context.Context, expr, nom string, alerte labels.Labels, t time.Time, duree time.Duration) string {
+//
+// an : repères de la machine (SPEC § 189), sans la pastille « il y a 25 s »
+// (la courbe d'une alerte terminée ne se met pas à jour).
+func (c *Console) courbeAlerteJSON(ctx context.Context, expr, nom string, alerte labels.Labels, t time.Time, duree time.Duration, an *annotationsCourbe) string {
 	ts, vs, seuil, aSeuil, ok := c.serieAlerte(ctx, expr, alerte, t, duree, 288)
 	if !ok {
 		return ""
@@ -405,6 +408,11 @@ func (c *Console) courbeAlerteJSON(ctx context.Context, expr, nom string, alerte
 	}
 	if aSeuil && !math.IsNaN(seuil) && !math.IsInf(seuil, 0) {
 		d.Seuil = &seuil
+	}
+	if an != nil && (len(an.Alertes) > 0 || len(an.Evenements) > 0) {
+		copie := *an
+		copie.Derniere = 0
+		d.Annotations = &copie
 	}
 	b, err := json.Marshal(d)
 	if err != nil {
