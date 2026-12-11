@@ -981,6 +981,7 @@ func (c *Console) postIpamReglages(q *req) {
 		if f.texte("etape2") == "1" {
 			r.Voisins, r.Leazone, r.Ping, r.AlerteInconnu = f.coche("voisins"), f.coche("leazone"), f.coche("ping"), f.coche("alerte_inconnu")
 			r.PingHeures = f.entier("ping_heures", &errs)
+			r.Decouverte = f.coche("decouverte")
 			// Machines : celles listées et décochées sont exclues ; une
 			// machine ajoutée plus tard lit ses voisins (défaut).
 			machines, err := machinesAvecAgent(ctx, c.db)
@@ -1040,7 +1041,7 @@ func (c *Console) postIpamReglages(q *req) {
 		c.retenirIpam(r.Actif)
 		// Activé ou coupé : les agents relisent leur configuration tout de
 		// suite (préfixe et MAC envoyés ou non).
-		if r.Actif != avant.Actif || r.Voisins != avant.Voisins || r.Ping != avant.Ping || r.PingHeures != avant.PingHeures ||
+		if r.Actif != avant.Actif || r.Voisins != avant.Voisins || r.Ping != avant.Ping || r.PingHeures != avant.PingHeures || r.Decouverte != avant.Decouverte ||
 			!slices.Equal(r.VoisinsExclus, avant.VoisinsExclus) || !slices.Equal(r.PingReseaux, avant.PingReseaux) {
 			flotte.SignalerConfig()
 		}

@@ -3005,6 +3005,16 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : une petite requête par jour et par agent.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Services trouvés sur le LAN (SPEC § 197) **[À valider]**
+
+- Les collecteurs essaient une fois par jour 17 ports courants sur les
+  appareils de leur table ARP ; la page Sondes propose d'en faire des
+  sondes en un clic. Coupé par défaut (Réglages › IPAM).
+- Ports et adresses jamais choisis par le serveur.
+- Coût mesuré : 1,6 s et 1,5 Mio (rendus) pour 64 appareils ; une série
+  par port ouvert, un point par jour.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -78,6 +78,11 @@ type Reglages struct {
 	Ping        bool     `json:"ping"`
 	PingReseaux []string `json:"ping_reseaux,omitempty"`
 	PingHeures  int      `json:"ping_heures"`
+	// Decouverte : les collecteurs essaient une liste fixe de ports TCP
+	// courants sur les appareils de leur table ARP, une fois par jour, pour
+	// proposer des sondes (SPEC § 197). Coupée par défaut ; ne dépend pas
+	// de Actif.
+	Decouverte bool `json:"decouverte"`
 	// AlerteInconnu : notification pour un appareil inconnu présent depuis
 	// 10 minutes (coupée par défaut).
 	AlerteInconnu bool `json:"alerte_inconnu"`

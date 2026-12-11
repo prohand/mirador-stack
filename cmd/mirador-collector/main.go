@@ -71,11 +71,12 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// même règle pour les clés « leazone » et « ipam_ping ».
 	// Voisins ARP / NDP (SPEC § 163) : clé « ipam_voisins » comprise.
 	// Serveurs de secours du cluster Leazone (SPEC § 164) : champ
-	// « leazone.secours » compris.
+	// « leazone.secours » compris. Découverte des services (SPEC § 197) :
+	// clé « decouverte » comprise.
 	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteDirect +
 		"," + config.CapaciteNetFlow + "," + config.CapaciteLeazone + "," + config.CapaciteIpamPing +
 		"," + protocole.CapaciteIpamVoisins + "," + config.CapaciteLeazoneSecours + "," + protocole.CapaciteProxy +
-		"," + config.CapaciteExporteurs
+		"," + config.CapaciteExporteurs + "," + config.CapaciteDecouverte
 
 	fs := flag.NewFlagSet("mirador-collector", flag.ContinueOnError)
 	fs.SetOutput(erreurs)

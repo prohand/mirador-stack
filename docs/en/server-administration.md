@@ -267,7 +267,8 @@ and thresholds (SPEC.md § 24).
   an empty list. Only `MIRADOR_MASQUAGE_PLANCHER=non` in `agent.conf`
   makes them optional.
 - Collector: `MIRADOR_SONDES=non` in `/etc/mirador-collector/collector.conf`
-  refuses all probes requested by the server. Loopback (127.0.0.1, ::1)
+  refuses all probes requested by the server (LAN service discovery
+  included). Loopback (127.0.0.1, ::1)
   and link-local are refused for the collector's probes; SNMP, UniFi and
   certificates only reach private addresses (checked at connection time,
   even for a DNS name).

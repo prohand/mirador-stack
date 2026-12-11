@@ -25,6 +25,9 @@
 <div class="ipam-cases">{{range $d.ReseauxPing}}<label class="case"><input type="checkbox" name="ping_reseau" value="{{.Valeur}}" {{if .Coche}}checked{{end}} {{if not $.Admin}}disabled{{end}}> <span><code>{{.Valeur}}</code> <small class="doux">{{.Nom}}</small></span></label>{{end}}</div></details>
 {{else}}<p class="aide"><small class="aide">{{t "Aucun sous-réseau IPv4 connu pour l'instant (de /20 à /30)."}}</small></p>{{end}}
 <p class="aide"><small class="aide">{{t "Fait par le collecteur du même site que le sous-réseau, 4 096 adresses au plus en tout, IPv4 seulement. Refusé si le collecteur a « MIRADOR_SONDES=non »."}}</small></p>
+<h3>{{t "Découverte des services"}}</h3>
+<label class="case"><input type="checkbox" name="decouverte" value="1" {{if $d.Decouverte}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span><strong>{{t "Chercher les services du LAN depuis les collecteurs"}}</strong> — {{t "une fois par jour, une ouverture de connexion TCP sur 17 ports courants (SSH, web, DNS, Proxmox, Synology…), seulement vers les appareils déjà vus par le collecteur (table ARP). La page Sondes propose ensuite d'en faire des sondes en un clic. Coupé par défaut."}}</span></label>
+<p class="aide"><small class="aide">{{t "Ports et adresses fixés par le collecteur, jamais par le serveur ; 1 024 appareils au plus, 4 à la fois. Refusé si le collecteur a « MIRADOR_SONDES=non »."}}</small></p>
 <h3>{{t "Alerte"}}</h3>
 <label class="case"><input type="checkbox" name="alerte_inconnu" value="1" {{if $d.AlerteInconnu}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span><strong>{{t "Prévenir d'un appareil inconnu"}}</strong> — {{t "ni machine du parc, ni nom connu, présent depuis 10 minutes : un message par appareil, sur le canal habituel. Les appareils déjà inconnus à l'activation ne sont pas signalés. Une note sur l'adresse le rend connu."}}</span></label>
 <h3>{{t "Règles"}}</h3>

@@ -83,7 +83,7 @@ var nomsPorts = map[int]string{
 	389: "LDAP", 443: "web", 445: "SMB", 465: "SMTPS", 587: "SMTP", 631: "CUPS", 636: "LDAPS",
 	853: "DNS TLS", 993: "IMAPS", 995: "POP3S", 1883: "MQTT", 2049: "NFS", 3000: "Grafana",
 	3306: "MySQL", 3389: "RDP", 5000: "DSM", 5001: "DSM", 5432: "PostgreSQL", 5900: "VNC",
-	6379: "Redis", 8006: "Proxmox", 8080: "web", 8096: "Jellyfin", 8123: "Home Assistant",
+	6379: "Redis", 8006: "Proxmox", 8007: "Proxmox Backup", 8080: "web", 8096: "Jellyfin", 8123: "Home Assistant",
 	8443: "web", 8883: "MQTT TLS", 9000: "web", 9090: "Cockpit", 9443: "Portainer",
 	27017: "MongoDB", 32400: "Plex",
 }

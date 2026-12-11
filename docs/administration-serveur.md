@@ -269,7 +269,8 @@ et ses seuils (SPEC.md § 24).
   si le serveur envoie une liste vide. Seul `MIRADOR_MASQUAGE_PLANCHER=non`
   dans `agent.conf` les rend facultatifs.
 - Collecteur : `MIRADOR_SONDES=non` dans `/etc/mirador-collector/collector.conf`
-  refuse toutes les sondes demandées par le serveur. La boucle locale
+  refuse toutes les sondes demandées par le serveur (découverte des services
+  du LAN comprise). La boucle locale
   (127.0.0.1, ::1) et le lien local sont refusés aux sondes du collecteur ;
   SNMP, UniFi et certificats ne joignent que des adresses privées (vérifié
   à la connexion, même pour un nom DNS).

@@ -352,3 +352,24 @@ aucun exporteur (même règle que les sondes).
     vérifier » ;
   - un agent ancien (avant 0.3.9) ne donne pas ses adresses : le ping
     reste possible en tapant l'adresse.
+
+<a id="decouverte"></a>
+## Sondes : services trouvés sur le LAN
+
+- **Ce que c'est** : les collecteurs cherchent, une fois par jour, les
+  services ouverts du LAN (SSH, web, DNS, Proxmox VE et Backup Server,
+  Synology, Home Assistant, imprimantes…) et la page Sondes propose d'en
+  faire des sondes en un clic (SPEC § 197).
+- **Activer** : Réglages › IPAM › « Découverte des services » (coupé par
+  défaut ; ne demande pas que l'IPAM soit activé).
+- **Doucement** :
+  - seulement vers les appareils déjà dans la table ARP du collecteur
+    (cocher aussi le scan ping de l'IPAM en trouve davantage) ;
+  - une liste fixe de 17 ports TCP, dans le collecteur : le serveur ne
+    peut choisir ni les ports ni les adresses ;
+  - une simple ouverture de connexion, fermée aussitôt, sans rien
+    envoyer ; 4 appareils à la fois, 1 024 au plus.
+- **Propositions** : nom de l'IPAM (ou machine du parc) dans le nom de
+  la sonde ; un service déjà surveillé n'est pas reproposé ; la sonde est
+  faite depuis le collecteur qui l'a trouvé.
+- Refusé par un collecteur qui a `MIRADOR_SONDES=non`.

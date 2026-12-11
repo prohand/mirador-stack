@@ -1189,5 +1189,15 @@
   "Mémoire engagée à %s de la limite sur %s": "Committed memory at %s of the limit on %s",
   "Socle de toute machine FreeBSD : seuils CPU, charge, mémoire, disque, inodes (UFS) et trafic réglables par machine, erreurs réseau et redémarrages.": "Base for any FreeBSD machine: CPU, load, memory, disk, inodes (UFS) and traffic thresholds adjustable per machine, network errors and reboots.",
   "FreeBSD": "FreeBSD",
-  "Windows": "Windows"
+  "Windows": "Windows",
+  "Services trouvés sur le LAN": "Services found on the LAN",
+  "Ports ouverts trouvés par les collecteurs (une fois par jour, appareils de leur table ARP). Cocher ceux à surveiller : la sonde est faite depuis le collecteur qui les a trouvés.": "Open ports found by the collectors (once a day, devices in their ARP table). Tick the ones to monitor: the probe runs from the collector that found them.",
+  "%d déjà surveillé(s), pas montré(s).": "%d already monitored, not shown.",
+  "Sonde proposée": "Suggested probe",
+  "%d autre(s) non montré(s) (200 au plus).": "%d more not shown (200 at most).",
+  "Ajouter les sondes cochées": "Add the ticked probes",
+  "Les collecteurs peuvent chercher les services du LAN (SSH, web, Proxmox…) et les proposer ici :": "The collectors can look for LAN services (SSH, web, Proxmox…) and suggest them here:",
+  "rien à ajouter (cocher un service trouvé)": "nothing to add (tick a service found)",
+  "services cochés introuvables (déjà ajoutés, ou plus vus depuis 2 jours)": "ticked services not found (already added, or not seen for 2 days)",
+  "%d sonde(s) ajoutée(s) : premier essai dans la minute": "%d probe(s) added: first check within a minute"
 }

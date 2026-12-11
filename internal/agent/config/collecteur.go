@@ -50,6 +50,9 @@ type Collecteur struct {
 	// Exporteurs : pages /metrics d'exporteurs Prometheus du LAN (SPEC
 	// § 178), réglées dans l'interface. Vide : rien.
 	Exporteurs []Exporteur `json:"prom,omitempty"`
+	// Decouverte : ports courants essayés sur les appareils du LAN (SPEC
+	// § 197), posé par le serveur. nil : coupée (défaut).
+	Decouverte *Decouverte `json:"decouverte,omitempty"`
 }
 
 // UniFi : contrôleur UniFi Network (UniFi OS ou logiciel), lu par son API en
@@ -415,6 +418,11 @@ func (c *Collecteur) Valider() error {
 	}
 	if err := validerLeazone(c.Leazone, connus); err != nil {
 		return err
+	}
+	if c.Decouverte != nil {
+		if err := c.Decouverte.Valider(); err != nil {
+			return err
+		}
 	}
 	if c.PingIPAM != nil {
 		if _, err := c.PingIPAM.Adresses(); err != nil {

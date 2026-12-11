@@ -12839,3 +12839,89 @@ est révoqué et un autre est remis.
 - `distant` : 204, 3 réponses mal formées (ancien gardé), 200 (fichier
   0600, aucun reste, relance sur place), 404, dossier non modifiable.
 - Doc : « Le principe » (agents, FR/EN).
+
+## 197. Services trouvés sur le LAN, proposés en sondes (11/12, demande de l'utilisateur, revue des agents point 4) **[Fait, à valider]**
+
+Avant : une sonde se créait à la main, ou depuis les ports d'une machine
+**avec agent**. Le NAS, l'imprimante, Proxmox Backup Server sans agent
+restaient à saisir un par un.
+
+### 197.1 Ce qui est fait
+- Réglages › IPAM › « Découverte des services » (coupé par défaut ; ne
+  dépend pas de l'IPAM activé). Coché : le serveur pose la clé
+  `collecteur.decouverte` = `{"intervalle":"24h"}` chez les collecteurs
+  qui annoncent la capacité `decouverte` (retirée pour les autres, qui
+  refuseraient toute leur configuration).
+- Collecteur (`internal/collecteur/decouverte`), 10 min après le
+  démarrage puis une fois par jour :
+  - adresses : sa table ARP (`/proc/net/arp`, entrées complètes),
+    IPv4 du LAN seulement (`config.PingLAN`), sans les siennes, triées,
+    **1 024 au plus** ;
+  - ports : **liste fixe** de 17 ports TCP dans le code (22, 53, 80, 443,
+    445, 631, 1883, 3389, 5000, 5001, 8006, 8007, 8080, 8123, 8443, 9100,
+    9443) ;
+  - une ouverture de connexion TCP (1 s au plus), fermée tout de suite,
+    rien d'envoyé ; **4 appareils à la fois**, ports d'un appareil l'un
+    après l'autre, 100 ms entre deux appareils ;
+  - envoie `mirador_decouverte_port{adresse, port} = 1` par port ouvert
+    et `mirador_decouverte_essais` (appareils essayés), job `decouverte`,
+    sous le nom du collecteur.
+- Page Sondes (admin seulement) : bloc « Services trouvés sur le LAN »
+  (vus dans les 2 derniers jours) :
+  - nom de la sonde d'après la machine du parc ou le nom de l'IPAM
+    (sinon l'adresse) : « nas DSM 5001 », « 192.168.1.30 Proxmox 8006 » ;
+  - type proposé selon le port (HTTPS pour 443, 5001, 8006, 8007, 8443,
+    9443 avec « certificat non vérifié », adresse IP oblige ; HTTP pour
+    80, 5000, 8080, 8123 ; TCP sinon) ;
+  - service déjà surveillé (même type et cible) : pas reproposé, compté ;
+  - sonde faite depuis le collecteur qui l'a trouvé, rangée sous la
+    machine du parc si l'adresse en est une ;
+  - 200 lignes au plus ; réglage coupé et rien de trouvé : un lien vers
+    le réglage.
+- Au clic, le serveur **recalcule** la liste et n'ajoute que les clés
+  cochées qui y figurent : cible, collecteur et machine viennent des
+  mesures, pas du formulaire. Code 2FA demandé (comme tout ajout).
+
+### Coût
+- Collecteur : un passage par jour. Mesuré sur 64 adresses (ports
+  fermés) : 1,6 s, 1,5 Mio alloués en tout puis rendus (~1,4 Kio par
+  essai), 4 goroutines. Pire cas (1 024 appareils, tous les ports
+  filtrés) : ~73 min de connexions en attente, 4 à la fois, sans charge.
+  Réseau : au plus 17 408 SYN par jour (souvent ~30 appareils : ~500).
+- Serveur : une série par port ouvert (un point par jour). Page Sondes
+  (admin) : une requête instantanée sur 2 jours de cette seule métrique,
+  plus une lecture des noms de l'IPAM par lot de 100 adresses.
+- Binaire du collecteur : +50 Kio.
+
+### Menaces
+- Serveur compromis : il ne peut qu'allumer ou éteindre la découverte et
+  choisir son rythme (6 h à 7 jours) ; **ni les ports ni les adresses**
+  (champ inconnu refusé par la lecture stricte de la configuration). Il
+  ne peut donc pas s'en servir pour scanner un réseau choisi.
+- Veto local `MIRADOR_SONDES=non` : la découverte est refusée comme les
+  sondes.
+- Pas de scan de sous-réseau : seulement les appareils déjà vus par le
+  collecteur ; adresses publiques, boucle locale, multicast exclues (et
+  ignorées à l'affichage).
+- Rien n'est envoyé aux appareils (pas de bannière lue, pas de requête
+  HTTP) : pas de journal applicatif rempli, pas de compte bloqué. Un IDS
+  du LAN peut voir 17 connexions par appareil et par jour (le réglage le
+  dit : « une ouverture de connexion TCP sur 17 ports courants »).
+- Formulaire : valeurs cochées recalculées côté serveur (une clé inventée
+  est ignorée) ; sondes vérifiées ensuite par `EnregistrerSondes` comme à
+  la main.
+
+### Tests
+- `decouverte` : table ARP (entrées incomplètes, doublons, IPv6, publique,
+  sa propre adresse, ligne mal formée), plafond 1 024, passage (ordre,
+  4 à la fois au plus, liste fixe seulement, arrêt), lot.
+- `config` : bornes du rythme. `flotte` : clé posée si cochée (IPAM
+  coupé), retirée pour un collecteur sans la capacité.
+- `console` : propositions (noms IPAM et machine, déjà surveillé caché,
+  adresse publique ignorée), ajout de 2 sondes (collecteur, machine liée,
+  HTTPS non vérifié), clé inventée ignorée, pas d'ajout en double, lien
+  vers le réglage. `cmd/mirador-collector` : capacités (108 caractères :
+  un serveur d'avant la 0.7.2 ignore la liste, le collecteur marche sans
+  ses options).
+- Doc : aide (FR/EN) « Sondes : services trouvés sur le LAN »,
+  administration (veto).

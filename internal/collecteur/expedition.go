@@ -13,6 +13,7 @@ import (
 	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/remotewrite"
+	"mirador-stack/internal/collecteur/decouverte"
 	"mirador-stack/internal/collecteur/ipamping"
 	"mirador-stack/internal/collecteur/leazone"
 	"mirador-stack/internal/collecteur/prom"
@@ -61,10 +62,10 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	// fichier local du collecteur (fichier de root, le serveur ne peut pas
 	// le changer) : aucune sonde demandée par le serveur n'est faite.
 	if !cfg.SondesActives && (len(cfg.Collecteur.Sondes) > 0 || len(cfg.Collecteur.Services) > 0 || cfg.Collecteur.PingIPAM != nil ||
-		len(cfg.Collecteur.Exporteurs) > 0) && journal != nil {
+		len(cfg.Collecteur.Exporteurs) > 0 || cfg.Collecteur.Decouverte != nil) && journal != nil {
 		journal.Warn("sondes demandées par le serveur ignorées (MIRADOR_SONDES=non)",
 			"certificats", len(cfg.Collecteur.Sondes), "services", len(cfg.Collecteur.Services),
-			"scan_ping", cfg.Collecteur.PingIPAM != nil, "exporteurs", len(cfg.Collecteur.Exporteurs))
+			"scan_ping", cfg.Collecteur.PingIPAM != nil, "exporteurs", len(cfg.Collecteur.Exporteurs), "decouverte", cfg.Collecteur.Decouverte != nil)
 	}
 	// Exporteurs Prometheus (SPEC § 178) : une tâche par exporteur, séries
 	// sous le nom de l'équipement rattaché, job = nom de l'exporteur. Même
@@ -91,6 +92,12 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	if p := cfg.Collecteur.PingIPAM; cfg.SondesActives && p != nil {
 		wg.Add(1)
 		go func() { defer wg.Done(); ipamping.Tourner(ctx, *p, envoyer, journal) }()
+	}
+	// Découverte des services du LAN (SPEC § 197) : même veto ; ports et
+	// adresses jamais choisis par le serveur (liste fixe, table ARP).
+	if d := cfg.Collecteur.Decouverte; cfg.SondesActives && d != nil {
+		wg.Add(1)
+		go func() { defer wg.Done(); decouverte.Tourner(ctx, *d, cfg.RacineProc, envoyer, journal) }()
 	}
 	if cfg.SondesActives && len(cfg.Collecteur.Sondes) > 0 {
 		wg.Add(1)

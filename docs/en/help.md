@@ -348,3 +348,24 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
     the site's name and untick "Do not verify";
   - an old agent (before 0.3.9) does not give its addresses: ping is
     still possible by typing the address.
+
+<a id="decouverte"></a>
+## Probes: services found on the LAN
+
+- **What it is**: once a day, the collectors look for open services on
+  the LAN (SSH, web, DNS, Proxmox VE and Backup Server, Synology, Home
+  Assistant, printers…) and the Probes page offers to turn them into
+  probes in one click (SPEC § 197).
+- **Turn on**: Settings › IPAM › "Service discovery" (off by default;
+  IPAM itself does not need to be on).
+- **Gently**:
+  - only towards devices already in the collector's ARP table (turning
+    on the IPAM ping scan finds more);
+  - a fixed list of 17 TCP ports, inside the collector: the server can
+    choose neither the ports nor the addresses;
+  - a plain connection attempt, closed at once, nothing sent; 4 devices
+    at a time, 1,024 at most.
+- **Suggestions**: IPAM name (or fleet machine) in the probe name; a
+  service already monitored is not suggested again; the probe runs from
+  the collector that found it.
+- Refused by a collector with `MIRADOR_SONDES=non`.
