@@ -2979,6 +2979,15 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : négligeable (liste Ctrl+K 4 Kio compressés, à l'ouverture).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Diagnostic de l'agent (SPEC § 194) **[À valider]**
+
+- `mirador-agent -diagnostic` et `mirador-collector -diagnostic` :
+  adresse, proxy, DNS, TCP, TLS, token, heure, tampon ; verdict et
+  « à faire » en français ; code 1 si bloqué.
+- Une seule requête au serveur, en lecture ; token jamais affiché.
+- Coût : +60 Kio de binaire ; rien quand le service tourne.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -10,6 +10,8 @@
 //	mirador-agent                      démarre (config /etc/mirador-agent/agent.conf)
 //	mirador-agent -config FICHIER      autre fichier de configuration
 //	mirador-agent -verifier            vérifie la configuration et le token, puis s'arrête
+//	mirador-agent -diagnostic          teste la liaison avec le serveur (DNS, TCP, TLS,
+//	                                   token, heure, tampon) et dit ce qui bloque
 //	mirador-agent -une-fois            fait une collecte, l'affiche, n'envoie rien
 //	mirador-agent -self-test           collecte + encodage à vide ; code 0 si tout va bien
 //	mirador-agent -retour-arriere      remet la version précédente (mise à jour ratée ;
@@ -41,6 +43,7 @@ import (
 
 	"mirador-stack/internal/agent"
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/diagnostic"
 	"mirador-stack/internal/agent/distant"
 	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/majagent"
@@ -83,6 +86,7 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 	fs.SetOutput(erreurs)
 	chemin := fs.String("config", filepath.Join(config.DossierConfig, "agent.conf"), "fichier de configuration")
 	verifier := fs.Bool("verifier", false, "vérifier la configuration et le token, puis s'arrêter")
+	diag := fs.Bool("diagnostic", false, "tester la liaison avec le serveur (DNS, TLS, token, heure) et dire ce qui bloque")
 	uneFois := fs.Bool("une-fois", false, "faire une collecte et l'afficher, sans rien envoyer")
 	selfTest := fs.Bool("self-test", false, "collecte et encodage de contrôle, sans envoi")
 	collecteRoot := fs.Bool("collecte-root", false, "assistant root : mesures réservées à root, écrites dans /run/mirador-agent")
@@ -159,6 +163,11 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 		return 0
 	}
 
+	if *diag {
+		// Diagnostic de la liaison (SPEC § 194) : lancé à la main par
+		// l'administrateur ; une seule requête, en lecture.
+		return diagnostic.Ecrire(sortie, "mirador-agent", diagnostic.Lancer(ctx, optionsDiagnostic(cfg)))
+	}
 	if *uneFois || *selfTest {
 		return collecteDeControle(cfg, journal, sortie, *uneFois)
 	}
@@ -367,4 +376,12 @@ func reveillerPour(a *agent.Agent, e protocole.EvenementAgent) {
 		return
 	}
 	a.Reveiller()
+}
+
+// optionsDiagnostic : mêmes réglages que le service (proxy, autorités,
+// empreinte, capacités).
+func optionsDiagnostic(cfg config.Agent) diagnostic.Options {
+	return diagnostic.Options{Produit: "mirador-agent", Serveur: cfg.Serveur, URLMetriques: cfg.URLMetriques,
+		FichierToken: cfg.FichierToken, FichierJeton: cfg.FichierJeton, DossierTampon: cfg.DossierTampon,
+		Empreinte: config.EmpreinteMachine(""), Capacites: distant.Capacites, Transport: envoi.TransportServeur()}
 }

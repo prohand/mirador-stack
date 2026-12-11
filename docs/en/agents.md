@@ -246,6 +246,24 @@ and Web Push notifications have to be set up again.
 
 ## Common problems
 
+**A machine no longer sends?** Run the diagnostic on the machine:
+
+```sh
+sudo /var/lib/mirador-agent/bin/current -diagnostic     # Linux
+sudo /usr/local/sbin/mirador-agent -diagnostic          # FreeBSD
+sudo /var/lib/mirador-collector/bin/current -diagnostic # collector
+```
+
+```powershell
+& 'C:\Program Files\mirador-agent\mirador-agent.exe' -diagnostic -config C:\ProgramData\mirador-agent\agent.conf
+```
+
+It checks, in order, the address, the proxy, DNS, the port, the
+certificate, the server's answer to the token, the machine's clock and the
+batches waiting on disk, then says where it is blocked and what to do (in
+French). A single request to the server, which changes nothing; the token
+is not shown.
+
 | Symptom | Likely cause |
 |---|---|
 | "jeton d'enrôlement invalide, déjà utilisé ou expiré" (invalid, used or expired token) | token used up or expired: create another one |

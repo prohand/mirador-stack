@@ -248,6 +248,23 @@ confiance et les notifications Web Push sont à refaire.
 
 ## Problèmes courants
 
+**Une machine n'envoie plus ?** Lancer le diagnostic sur la machine :
+
+```sh
+sudo /var/lib/mirador-agent/bin/current -diagnostic     # Linux
+sudo /usr/local/sbin/mirador-agent -diagnostic          # FreeBSD
+sudo /var/lib/mirador-collector/bin/current -diagnostic # collecteur
+```
+
+```powershell
+& 'C:\Program Files\mirador-agent\mirador-agent.exe' -diagnostic -config C:\ProgramData\mirador-agent\agent.conf
+```
+
+Il teste, dans l'ordre, l'adresse, le proxy, le DNS, le port, le
+certificat, la réponse du serveur au token, l'heure de la machine et les
+lots en attente sur le disque, puis dit où ça bloque et quoi faire. Une
+seule requête au serveur, qui ne change rien ; le token n'est pas affiché.
+
 | Symptôme | Cause probable |
 |---|---|
 | « jeton d'enrôlement invalide, déjà utilisé ou expiré » | jeton consommé ou expiré : en créer un autre |

@@ -12624,3 +12624,77 @@ onglets, titre, lien de retour relevés sur chacune).
   pleine page, h2 dans le panneau).
 - Vérifié dans la démo (bureau et téléphone) : fil sur 8 pages de détail,
   Ctrl+K « muet » et « serveur », aucune erreur JavaScript.
+
+## 194. `-diagnostic` : pourquoi une machine n'envoie plus (11/12, demande de l'utilisateur, revue des agents point 1) **[Fait, à valider]**
+
+Avant : `-verifier` ne lisait que la configuration et le token, sans
+contacter le serveur. Pour une machine muette, il fallait lire le journal
+et deviner (DNS ? pare-feu ? certificat ? token révoqué ? heure ?).
+
+### 194.1 Ce que fait `mirador-agent -diagnostic` (et `mirador-collector -diagnostic`)
+Étapes dans l'ordre du chemin d'un envoi, avec les réglages du service
+(configuration locale + dernière configuration distante, proxy, MIRADOR_CA,
+empreinte de la machine) :
+1. **Adresse** du serveur (MIRADOR_SERVEUR ; sinon la destination des
+   métriques) ; `http://` signalé (token en clair).
+2. **Proxy** utilisé (MIRADOR_PROXY, interface, HTTPS_PROXY), mot de passe
+   masqué.
+3. **DNS** du serveur (ou du proxy) : nom inconnu / DNS muet.
+4. **TCP** : connexion refusée (rien n'écoute) / pas de réponse (pare-feu)
+   / réseau injoignable.
+5. **TLS** : autorité inconnue (→ MIRADOR_CA, ou proxy filtrant), nom
+   absent du certificat (noms présents affichés), expiré ; attention si
+   le certificat finit dans moins de 14 jours. À travers un proxy : vérifié
+   avec la requête suivante.
+6. **Token** : une requête authentifiée (GET de la version assignée,
+   `/api/agent/v1/update`). Réponse lue avec les textes fixes du serveur :
+   accepté ; token refusé ; adresse non autorisée ; lié à une autre
+   machine ; limité (429) ; occupé (503). Et ce qui ne vient pas de
+   mirador : 404 (reverse proxy qui ne transmet pas `/api/agent/`), 502
+   / 504, redirection (non suivie : elle ferait perdre le token), 401/403
+   sans le texte de mirador (équipement devant mirador qui bloque).
+7. **Heure** : en-tête `Date` du serveur comparé à l'heure locale au
+   milieu de la requête ; mêmes seuils que le serveur (≤ 30 s bon, ≤ 10 min
+   corrigé, au-delà données refusées).
+8. **Tampon** : lots en attente sur le disque (nombre, taille, plus ancien).
+
+Après un échec réseau, les étapes suivantes sont sautées (même cause) ; le
+tampon est toujours regardé. Sortie : une ligne par étape
+(`[OK]`, `[ATTENTION]`, `[ÉCHEC]`, `[-]`), le conseil sous chaque problème,
+puis un verdict (« l'envoi est bloqué à l'étape « TLS ». À faire : … »).
+Code de sortie 1 si une étape bloque (utilisable dans un script).
+Sous Windows, « connexion refusée » est reconnue à son texte (l'erreur
+n'est pas `ECONNREFUSED`).
+
+### Coût
+- Binaire : +60 Kio (9,54 → 9,60 Mo). Rien quand le service tourne : le
+  code n'est lancé qu'à la main.
+- Une exécution : une résolution DNS, une connexion TCP, une poignée de
+  main TLS, une requête HTTP (réponse < 1 Kio), lecture du dossier du
+  tampon.
+
+### Menaces
+- **Lecture seule** : la seule requête authentifiée est la demande de
+  version, qui ne modifie rien côté serveur (elle note seulement « vue à
+  telle heure depuis telle adresse », comme le service). Pas de battement,
+  pas de données, pas de téléchargement.
+- Le token n'est jamais affiché (vérifié par les tests) ; le mot de passe
+  du proxy est masqué (`Redacted`).
+- Redirections refusées : le token n'est pas envoyé ailleurs.
+- Textes venus du réseau ou d'erreurs nettoyés (caractères de contrôle
+  retirés : pas de séquence d'échappement dans le terminal), 160
+  caractères au plus ; réponse lue sur 512 octets au plus.
+- Aucun port ouvert, aucune commande exécutée ; lancé par l'administrateur
+  sur la machine, jamais par le serveur.
+
+### Tests
+- `internal/agent/diagnostic` : tout va bien (en-têtes du service,
+  empreinte), 7 refus du serveur ou d'un équipement devant, 429, autorité
+  inconnue (suite sautée), nom absent du certificat, DNS inconnu / muet,
+  port fermé, heure (bonne, corrigée, refusée), token absent / enrôlement
+  en attente, sans mirador-server, proxy qui refuse (mot de passe masqué),
+  tampon (lots du collecteur compris), nettoyage des textes.
+- `cmd/mirador-agent` : `-diagnostic` de bout en bout (code 1, token non
+  affiché). Compilé pour Windows, FreeBSD, Linux arm64.
+- Doc : « Problèmes courants » (agents, FR/EN), commandes utiles Windows
+  et FreeBSD.

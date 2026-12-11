@@ -12,6 +12,7 @@
 //	mirador-collector                  démarre (config /etc/mirador-collector/collector.conf)
 //	mirador-collector -config FICHIER  autre fichier de configuration
 //	mirador-collector -verifier        vérifie la configuration et le token, puis s'arrête
+//	mirador-collector -diagnostic      teste la liaison avec le serveur et dit ce qui bloque
 //	mirador-collector -self-test       contrôle à vide (mise à jour) ; code 0 si tout va bien
 //	mirador-collector -retour-arriere  remet la version précédente (mise à jour ratée)
 //	mirador-collector -version         affiche la version
@@ -33,6 +34,7 @@ import (
 
 	"mirador-stack/internal/agent"
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/agent/diagnostic"
 	"mirador-stack/internal/agent/direct"
 	"mirador-stack/internal/agent/distant"
 	"mirador-stack/internal/agent/envoi"
@@ -79,6 +81,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	fs.SetOutput(erreurs)
 	chemin := fs.String("config", "/etc/mirador-collector/collector.conf", "fichier de configuration")
 	verifier := fs.Bool("verifier", false, "vérifier la configuration et le token, puis s'arrêter")
+	diag := fs.Bool("diagnostic", false, "tester la liaison avec le serveur (DNS, TLS, token, heure) et dire ce qui bloque")
 	selfTest := fs.Bool("self-test", false, "contrôle à vide, sans envoi")
 	retourArriere := fs.Bool("retour-arriere", false, "remettre la version précédente (mise à jour en échec)")
 	dossierBin := fs.String("dossier-bin", "/var/lib/mirador-collector/bin", "dossier des binaires (mise à jour)")
@@ -128,6 +131,11 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// échange avec le serveur.
 	distant.ReglerProxy(cfg.Proxy)
 
+	if *diag {
+		// Diagnostic de la liaison (SPEC § 194) : lancé à la main par
+		// l'administrateur ; une seule requête, en lecture.
+		return diagnostic.Ecrire(sortie, "mirador-collector", diagnostic.Lancer(context.Background(), optionsDiagnostic(cfg)))
+	}
 	if *selfTest {
 		return controle(cfg, journal, sortie)
 	}
@@ -308,4 +316,12 @@ func lancerCompagnon(erreurs io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// optionsDiagnostic : mêmes réglages que le service (proxy, autorités,
+// empreinte, capacités).
+func optionsDiagnostic(cfg config.Agent) diagnostic.Options {
+	return diagnostic.Options{Produit: "mirador-collector", Serveur: cfg.Serveur, URLMetriques: cfg.URLMetriques,
+		FichierToken: cfg.FichierToken, FichierJeton: cfg.FichierJeton, DossierTampon: cfg.DossierTampon,
+		Empreinte: config.EmpreinteMachine(""), Capacites: distant.Capacites, Transport: envoi.TransportServeur()}
 }

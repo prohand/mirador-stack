@@ -58,6 +58,7 @@ service mirador_agent status
 service mirador_agent restart
 grep mirador-agent /var/log/messages | tail -30
 /usr/local/sbin/mirador-agent -une-fois -config /usr/local/etc/mirador-agent/agent.conf   # what would be sent
+/usr/local/sbin/mirador-agent -diagnostic -config /usr/local/etc/mirador-agent/agent.conf   # link to the server
 ```
 
 ## What is collected
