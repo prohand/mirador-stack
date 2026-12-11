@@ -152,15 +152,15 @@ func TestRefusAdressePrivee(t *testing.T) {
 
 func TestIPPrivee(t *testing.T) {
 	cas := map[string]bool{
-		"172.18.2.2":                  true,
-		"10.0.0.1":                    true,
-		"192.168.1.10":                true,
-		"127.0.0.1":                   true,
-		"fd00::1":                     true,
-		"fe80::1":                     true,
-		"::ffff:10.0.0.1":             true,
-		"203.0.113.7":                 false,
-		"198.51.100.7":               false,
+		"172.18.2.2":                true,
+		"10.0.0.1":                  true,
+		"192.168.1.10":              true,
+		"127.0.0.1":                 true,
+		"fd00::1":                   true,
+		"fe80::1":                   true,
+		"::ffff:10.0.0.1":           true,
+		"203.0.113.7":               false,
+		"198.51.100.7":              false,
 		"2001:db8:0:2:198:51:100:7": false,
 	}
 	for s, attendu := range cas {
