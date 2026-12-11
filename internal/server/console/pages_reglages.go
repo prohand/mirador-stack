@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"mirador-stack/internal/server/ingestion"
 	"net/http"
 	"net/netip"
@@ -143,7 +144,17 @@ type donneesNotif struct {
 	Dernier *dernierEnvoi
 	// Actifs : canaux configurés et actifs, par nom (résumé du haut).
 	Actifs map[string]bool
+	// Destinataires par site ou groupe (SPEC § 205) : liste en clair,
+	// canaux possibles (nom, libellé) et suggestions de cibles.
+	Dest       []vueDestinataire
+	CanauxDest [][2]string
+	CiblesDest []string
 }
+
+type vueDestinataire struct{ Cible, Canal, Adresse, Note string }
+
+// libellesCanauxDest : nom des canaux qui portent un destinataire.
+var libellesCanauxDest = map[string]string{notif.NomTelegram: "Telegram", notif.NomEmail: "E-mail", notif.NomNtfy: "ntfy"}
 
 type dernierEnvoi struct {
 	Le                           int64
@@ -224,6 +235,7 @@ func (c *Console) pageNotifications(q *req) {
 	if d.R.Canaux.Webhook == nil {
 		d.R.Canaux.Webhook = &notif.Webhook{Format: notif.FormatJSON}
 	}
+	c.destinatairesVue(q, &d)
 	d.AppareilsPush = notif.NombreAppareilsPush(ctx, c.db)
 	var de dernierEnvoi
 	if c.db.QueryRowContext(ctx, `SELECT le, canal, gravite, type, statut FROM envois WHERE type NOT IN ('test') ORDER BY id DESC LIMIT 1`).
@@ -254,6 +266,17 @@ func (c *Console) postNotifications(q *req) {
 		case action == "tests-effacer":
 			_, err := c.db.ExecContext(ctx, `DELETE FROM tests_canaux WHERE fait_le > 0`)
 			return "tests terminés effacés", err
+		case action == "destinataire-tester":
+			// Test d'un destinataire (SPEC § 205) : un message, sans code
+			// (comme « Tester » d'un canal).
+			if c.opt.Postier == nil {
+				return "", errors.New("service de notification absent")
+			}
+			i, _ := strconv.Atoi(f.texte("index"))
+			if err := c.opt.Postier.TesterDestinataire(ctx, i); err != nil {
+				return "", fmt.Errorf("test du destinataire : %w", err)
+			}
+			return "message de test envoyé au destinataire", nil
 		case action == "tester-heartbeat":
 			if c.opt.Postier == nil {
 				return "", errors.New("heartbeat : service de notification absent")
@@ -307,10 +330,25 @@ func (c *Console) postNotifications(q *req) {
 			ok, vers = "règles « machine en panne » enregistrées", "/mute#dependances"
 		case "defaut":
 			d := notif.ReglagesDefaut()
-			d.Canaux = r.Canaux // les canaux décrits et leurs secrets restent
+			d.Canaux = r.Canaux               // les canaux décrits et leurs secrets restent
+			d.Destinataires = r.Destinataires // SPEC § 205 : gardés aussi
 			d.Canaux.Principal, d.Canaux.Secours, d.Canaux.Tous = notif.CanauxDefaut().Principal, "", []string{}
 			r = d
 			ok = "valeurs par défaut rétablies (canaux décrits gardés)"
+		case "destinataire-ajouter":
+			d := notif.Destinataire{Cible: f.texte("cible"), Canal: f.texte("canal"), Adresse: f.texte("adresse"), Note: f.texte("note")}
+			if err := d.Valider(); err != nil {
+				return "", err
+			}
+			r.Destinataires = append(r.Destinataires, d)
+			ok = fmt.Sprintf("destinataire ajouté pour %s", d.Cible)
+		case "destinataire-retirer":
+			i, err := strconv.Atoi(f.texte("index"))
+			if err != nil || i < 0 || i >= len(r.Destinataires) {
+				return "", errors.New("destinataire inconnu (page rechargée entre-temps ?)")
+			}
+			ok = fmt.Sprintf("destinataire retiré : %s", r.Destinataires[i].Cible)
+			r.Destinataires = slices.Delete(r.Destinataires, i, i+1)
 		case "inverser":
 			if r.Canaux.Secours == "" {
 				return "", errors.New("aucun canal de secours à inverser")
@@ -1281,3 +1319,43 @@ func (c *Console) enregistrerInterface(ctx context.Context, avant, r ReglagesInt
 }
 
 // --- Journal d'audit ----------------------------------------------------------------------
+
+// destinatairesVue : carte « Destinataires par site ou groupe » (SPEC § 205).
+// Rôle lecture : le sujet ntfy n'est pas montré (le connaître suffit pour
+// lire les alertes, comme pour le canal ntfy).
+func (c *Console) destinatairesVue(q *req, d *donneesNotif) {
+	for _, x := range d.R.Destinataires {
+		v := vueDestinataire{Cible: texteCibleNotif(q, x.Cible), Canal: libellesCanauxDest[x.Canal], Adresse: x.Adresse, Note: x.Note}
+		if x.Canal == notif.NomNtfy && !q.admin() {
+			v.Adresse = secrets.Masque
+		}
+		d.Dest = append(d.Dest, v)
+	}
+	for _, n := range notif.CanauxDestinataires {
+		if d.Actifs[n] {
+			d.CanauxDest = append(d.CanauxDest, [2]string{n, libellesCanauxDest[n]})
+		}
+	}
+	sites, groupes := map[string]bool{}, map[string]bool{}
+	ms, _ := c.machines(q.r.Context())
+	for _, m := range ms {
+		if m.Site != "" {
+			sites["site:"+m.Site] = true
+		}
+		if m.Groupe != "" {
+			groupes["groupe:"+m.Groupe] = true
+		}
+	}
+	d.CiblesDest = append(slices.Sorted(maps.Keys(sites)), slices.Sorted(maps.Keys(groupes))...)
+}
+
+// texteCibleNotif : « site:lyon » → « site lyon ».
+func texteCibleNotif(q *req, cible string) string {
+	if v, ok := strings.CutPrefix(cible, "site:"); ok {
+		return q.Tf("site %s", v)
+	}
+	if v, ok := strings.CutPrefix(cible, "groupe:"); ok {
+		return q.Tf("groupe %s", v)
+	}
+	return cible
+}

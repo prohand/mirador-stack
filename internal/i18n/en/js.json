@@ -181,5 +181,6 @@
   "Vérification…": "Checking…",
   "Vérifier": "Check",
   "prochain contrôle dans %s": "next check in %s",
-  "contrôle en cours…": "checking…"
+  "contrôle en cours…": "checking…",
+  "Réponse inattendue du serveur": "Unexpected answer from the server"
 }

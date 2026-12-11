@@ -3052,6 +3052,48 @@ après installation** (CPU du serveur sur le VPS).
   demande de moins par courbe). +24 Kio avant gzip pour 4 courbes.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Sauvegarde Proxmox en échec : alerte d'office (SPEC § 201) **[À valider]**
+
+- Règle **SauvegardeProxmoxEnEchec** (critique), active sans rien cocher :
+  une alerte par VM en échec, ou par travail si l'échec arrive avant les
+  VM. Se ferme à la sauvegarde réussie suivante. Serveur seulement.
+- Coût : une règle de plus, négligeable.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Machines exclues d'une règle (SPEC § 202) **[À valider]**
+
+- Règles › « Exclure… » (ou sur une alerte : « Ne plus alerter pour X
+  avec cette règle ») : cocher les machines. Pas de date de fin, aussi
+  pour les règles des modèles. L'alerte en cours de la machine se ferme.
+- Grand parc : un champ avec suggestions (pas une case par machine) ;
+  un groupe ou un site entier s'exclut aussi (« groupe:X », « site:X ») et
+  suit le parc (machine ajoutée plus tard au groupe : exclue aussi).
+- Code 2FA (ou mode administration), audit dans Règles › Modifications.
+- Coût : négligeable (petite table lue quand les règles changent).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Page Règles plus simple (SPEC § 203) **[À valider]**
+
+- Groupes repliés sauf alerte ou erreur ; recherche et filtres ;
+  4 colonnes ; import / export dans son onglet.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Grand parc : listes de machines (SPEC § 204) **[À valider]**
+
+- Sécurité (adresses SSH connues), Nouvelle règle (cible), Dépendances
+  (parent) : champs avec suggestions, sans doublon.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Destinataires par site ou groupe (SPEC § 205) **[À valider]**
+
+- Réglages › Notifications : pour un site ou un groupe, une conversation
+  Telegram, des adresses e-mail ou un sujet ntfy **en plus**. Seules les
+  alertes de leurs machines leur sont envoyées ; le canal principal
+  reçoit toujours tout.
+- Coût : rien sans destinataire ; sinon une lecture de la table des
+  machines par message.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

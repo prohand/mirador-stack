@@ -165,16 +165,19 @@ type donneesAlerte struct {
 	// l'alerte (SPEC § 182, revue de l'interface du 10/12 : le lien menait
 	// à une page 404).
 	LienRegle, ModeleRegle string
-	SSHConnue              bool // bouton « C'est moi » (connexion SSH, 27/11)
-	Machine                string
-	Etiquettes             []etiquette
-	Sourdine               string
-	EnCours                bool
-	Selecteur              string        // pour le silence en un clic
-	Courbe                 template.HTML // valeur suivie sur 24 h et seuil (SPEC § 28)
-	CourbeJSON             string        // la même pour graphes.js (axes, survol, seuil)
-	Absente                string        // données absentes depuis (SPEC § 46), vide sinon
-	Incident               *incident     // incident dont l'alerte fait partie (SPEC § 54)
+	// LienSauf : « Ne plus alerter pour cette machine » (SPEC § 202), vide
+	// sans étiquette instance.
+	LienSauf   string
+	SSHConnue  bool // bouton « C'est moi » (connexion SSH, 27/11)
+	Machine    string
+	Etiquettes []etiquette
+	Sourdine   string
+	EnCours    bool
+	Selecteur  string        // pour le silence en un clic
+	Courbe     template.HTML // valeur suivie sur 24 h et seuil (SPEC § 28)
+	CourbeJSON string        // la même pour graphes.js (axes, survol, seuil)
+	Absente    string        // données absentes depuis (SPEC § 46), vide sinon
+	Incident   *incident     // incident dont l'alerte fait partie (SPEC § 54)
 	// Cause probable (SPEC § 98) : processus les plus gourmands au début de
 	// l'alerte (relevé de l'agent chaque minute) ; CauseQuoi : « CPU » ou « mémoire ».
 	Cause     []processusCause
@@ -224,6 +227,9 @@ func (c *Console) pageAlerte(q *req) {
 			if r.Nom == a.Regle {
 				d.Procedure = r.Procedure // « Que faire ? » (demande du 27/11)
 				d.LienRegle = "/rules/edit/" + url.PathEscape(r.Nom)
+				if inst := a.Etiquettes.Get("instance"); inst != "" {
+					d.LienSauf = "/rules/except/" + url.PathEscape(r.Nom) + "?ajouter=" + url.QueryEscape(inst)
+				}
 				if m, lien := modeleDeRegle(r); m != nil {
 					d.LienRegle, d.ModeleRegle = lien, m.Titre
 				}

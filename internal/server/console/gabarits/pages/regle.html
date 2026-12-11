@@ -8,5 +8,8 @@
 {{range .Declenchements}}<tr><td>{{.Serie}}</td><td class="nombre">{{.Fois}}</td><td>{{duree .Total}}</td><td>{{date .Premier}}</td><td>{{date .Dernier}}</td><td class="nombre">{{printf "%.4g" .ValeurMax}}</td></tr>{{end}}
 </tbody></table></div>{{end}}{{end}}</section>{{end}}
 {{template "form-regle" .}}
+{{if not .D.Nouvelle}}<section class="carte" id="sauf"><h2>{{t "Machines exclues"}}</h2>
+<p>{{with .D.Sauf}}{{t "Pas d'alerte pour :"}} {{range $i, $n := .}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}{{else}}<span class="doux">{{t "Aucune : la règle vaut pour toutes les machines."}}</span>{{end}}</p>
+<p><a class="bouton secondaire" href="/rules/except/{{.D.R.Nom}}">{{t "Choisir les machines exclues"}}</a></p></section>{{end}}
 {{if and .Admin (not .D.Nouvelle)}}{{$conf := tf "Supprimer la règle %s ?" .D.R.Nom}}<section class="carte"><h2>{{t "Supprimer"}}</h2><form method="post" action="/rules/action" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.R.Nom}}">{{template "code2fa"}}<button name="action" value="supprimer" class="danger" data-confirmer="{{$conf}}">{{t "Supprimer"}}</button></form></section>{{end}}
 {{end}}

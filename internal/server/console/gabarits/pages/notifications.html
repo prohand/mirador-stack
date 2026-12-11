@@ -140,6 +140,21 @@
 <button name="action" value="inverser" class="secondaire" formnovalidate data-confirmer="{{t "Inverser le canal principal et le canal de secours ?"}}">{{t "Inverser principal et secours"}}</button>
 {{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
 </form>
+<section class="carte" id="destinataires"><h2>{{t "Destinataires par site ou groupe"}}</h2>
+<p class="sous">{{t "Prévenus en plus, seulement pour les alertes des machines de leur site ou de leur groupe (ex. l'équipe de Lyon). Le canal principal reçoit toujours tout : rien ne se perd si un destinataire est mal réglé. Même bot, même serveur d'e-mail ou ntfy que ci-dessus ; seule la destination change."}} {{template "plus" "aide.md#destinataires"}}</p>
+{{with .D.Dest}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Pour"}}</th><th>{{t "Canal"}}</th><th>{{t "Destination"}}</th><th>{{t "Note"}}</th><th></th></tr></thead><tbody>
+{{range $i, $d := .}}<tr><td>{{$d.Cible}}</td><td>{{$d.Canal}}</td><td><code>{{$d.Adresse}}</code></td><td>{{$d.Note}}</td>
+<td class="sans-coupure">{{if $.Admin}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="index" value="{{$i}}"><button name="action" value="destinataire-tester" class="secondaire petit">{{t "Tester"}}</button>
+<button name="action" value="destinataire-retirer" class="secondaire petit" data-code data-confirmer="{{t "Retirer ce destinataire ?"}}">{{t "Retirer"}}</button></form>{{end}}</td></tr>{{end}}
+</tbody></table></div>{{else}}<p class="vide">{{t "Aucun : tout part vers les canaux ci-dessus."}}</p>{{end}}
+{{if .Admin}}{{if .D.CanauxDest}}<details{{if not .D.Dest}} open{{end}}><summary>{{t "Ajouter un destinataire"}}</summary><form method="post" class="pile">{{template "csrf" .CSRF}}
+<div class="ligne"><label>{{t "Pour"}} <input name="cible" list="cibles-dest" required maxlength="70" autocomplete="off" placeholder="{{t "site:lyon ou groupe:web"}}"></label><datalist id="cibles-dest">{{range .D.CiblesDest}}<option value="{{.}}">{{end}}</datalist>
+<label>{{t "Canal"}} <select name="canal">{{range .D.CanauxDest}}<option value="{{index . 0}}">{{index . 1}}</option>{{end}}</select></label></div>
+<label>{{t "Destination"}} <input name="adresse" required maxlength="1000" placeholder="{{t "Telegram : -100… ou @canal · e-mail : une ou plusieurs adresses · ntfy : nom du sujet"}}"></label>
+<label>{{t "Note"}} <input name="note" maxlength="100" placeholder="{{t "équipe de Lyon"}}"></label>
+<div class="ligne">{{template "code2fa"}}<button name="action" value="destinataire-ajouter">{{t "Ajouter"}}</button></div></form></details>
+{{else}}<p class="doux">{{t "Régler d'abord Telegram, l'e-mail ou ntfy (plus haut)."}}</p>{{end}}{{end}}
+</section>
 <section class="carte" id="resume"><div class="entete-carte"><h2>{{t "Résumé de la semaine"}}</h2>{{if .D.Resume.Actif}}<span class="pastille ok">{{tf "chaque %s à %s" (t .D.Resume.NomJour) .D.Resume.Heure}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p class="sous">{{t "Un message sur les 7 derniers jours : alertes, disponibilité, disques bientôt pleins, tâches en échec, mises à jour de sécurité, flux bloqués. Une ligne n'apparaît que s'il y a quelque chose à dire. Envoyé sur les canaux de l'info, sans son."}}</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}

@@ -25,7 +25,7 @@ func TestPagesAlertesEnAnglais(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/rules"}})
 	pages := map[string][]string{
-		"/rules":  {`<html lang="en"`, "Alert rules", "Language: restricted PromQL"},
+		"/rules":  {`<html lang="en"`, "Alert rules", "Search a rule (name, expression)", "Groups without alerts or errors are collapsed."},
 		"/mute":   {`<html lang="en"`, "Silences and maintenance", "Comment"},
 		"/alerts": {`<html lang="en"`, "Alerts", "Filter"},
 	}

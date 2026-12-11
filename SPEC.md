@@ -13135,3 +13135,211 @@ même ») : la partie est testée sur simulations seulement.
 - `console` : en-tête et type du fichier de règles, exclusions, flash
   gardé après un préchargement ; courbes dans la page identiques à la
   demande à part, 4 au plus, rien pour un préchargement.
+
+## 201. Alerte d'office pour une sauvegarde Proxmox en échec (12/12, demande de l'utilisateur : « il y a pas moyen de faire plus simple ? ») **[Fait, à valider]**
+
+Avant : un vzdump en échec ne donnait une alerte que si la tâche était
+« suivie » (Tâches planifiées, rien suivi d'office, § 80). Sinon, seule
+SauvegardePBSAncienne prévenait, 36 h plus tard. La règle existante
+SauvegardeEnEchec (groupe mirador) ne concerne que la sauvegarde du
+serveur mirador lui-même.
+
+### 201.1 Ce qui est fait
+- Règle **SauvegardeProxmoxEnEchec** (groupe « taches », **critique**,
+  active d'office, posée aussi sur une installation existante au
+  démarrage du serveur ; supprimée, elle ne revient pas) :
+  - une alerte par VM / conteneur en échec dans la dernière sauvegarde
+    (`mirador_tache_vm{source="pve"} == 0` : « … sur pve1 : 101 base ») ;
+  - travail en échec sans détail par VM (stockage injoignable, PBS
+    arrêté…) : une alerte pour le travail (`mirador_tache_code != 0`) ;
+  - tâche déjà suivie : rien ici (TacheEnEchec* parle déjà, pas de
+    doublon) ;
+  - se ferme à la sauvegarde réussie suivante.
+- Rien ne change sur les agents (séries déjà envoyées, § 89).
+- Le **retard** (sauvegarde pas lancée) demande toujours de suivre la
+  tâche : sans elle, mirador ne connaît pas l'heure attendue.
+
+### Coût
+- Une règle de plus, évaluée chaque minute sur quelques séries par nœud
+  Proxmox : négligeable.
+
+### Menaces
+- Aucune nouvelle donnée ni entrée : séries déjà reçues ; textes des
+  étiquettes (nom de VM) bornés à la réception, échappés à l'affichage.
+
+### Tests
+- `alertes` : VM en échec (une alerte), travail en échec sans détail
+  (une alerte), réussie (rien), tâche suivie (rien), timer systemd
+  (rien) ; texte du résumé dans les deux cas ; règle critique et active.
+- Compteurs de règles mis à jour (`taches`, e2e).
+
+## 202. Machines exclues d'une règle (« sauf pour ») (12/12, demande de l'utilisateur : « est-ce qu'une règle peut être désactivée pour un seul hôte ? ») **[Fait, à valider]**
+
+Avant : rien de prévu. Il fallait un silence (90 j au plus), changer le
+PromQL (`instance!="…"`, impossible pour une règle de modèle) ou un
+seuil par machine (règles de modèle seulement).
+
+### 202.1 Ce qui est fait
+- Page **Machines exclues** d'une règle (`/rules/except/{nom}`), ouverte
+  depuis :
+  - la liste des règles (bouton « Exclure… ») ;
+  - la page de la règle (carte « Machines exclues ») ;
+  - la fiche d'une alerte (« Ne plus alerter pour X avec cette règle » :
+    la case de la machine arrive cochée, rien n'est enregistré avant le
+    bouton).
+- Pensée pour un grand parc (retour du 12/12 : « avec un grand parc ce
+  n'est pas pratique pour cocher les machines ») : pas une case par
+  machine du parc.
+  - Cases seulement pour les machines déjà exclues (décocher = retirer)
+    et celles en alerte pour cette règle (cocher = exclure).
+  - Champ « Ajouter » avec suggestions (machines du parc, en tapant le
+    début du nom) ; plusieurs noms séparés par des espaces ou des
+    virgules ; une étiquette `instance` hors parc (sonde, équipement,
+    `ip:port`) s'y tape aussi.
+- **Groupe ou site entier** (retour du 12/12) : « groupe:X » ou
+  « site:X », proposés dans les suggestions avec leur nombre de machines.
+  L'exclusion suit le parc : une machine ajoutée plus tard au groupe est
+  exclue aussi ; une machine qui en sort est de nouveau surveillée (vu en
+  10 s au plus). Affiché en clair : « Sauf : groupe sauvegarde, pbs ».
+- Liste rangée à part (réglage `alertes.sauf` : règle → noms) : elle vaut
+  pour les règles livrées, importées **et gérées par un modèle** (le
+  modèle réécrit sa règle sans toucher à la liste). Le PromQL ne change
+  pas ; pas de date de fin.
+- Moteur : une série dont l'étiquette `instance` est exclue est ignorée ;
+  l'alerte en cours de cette machine se ferme au tour suivant (message
+  de fin normal). « Données absentes » : rien non plus pour elle.
+- Liste vidée : la machine est de nouveau surveillée tout de suite.
+- Code 2FA ou mode administration (exclure fait taire des alertes).
+  Audit `regle_sauf` avec avant / après, visible dans Règles ›
+  Modifications.
+- Bornes : 200 noms par règle, 500 règles avec exclusions, nom de
+  200 caractères sans espace ni caractère de contrôle.
+
+### Coût
+- Une lecture du réglage quand les règles changent ; puis une recherche
+  dans une petite table par série et par évaluation : négligeable.
+- Groupe ou site : lecture de (nom, site, groupe) des machines toutes les
+  10 s, **seulement** si une règle exclut un groupe ou un site (petite
+  table, quelques Kio en mémoire pour 1 000 machines).
+
+### Menaces
+- Cacher une panne : réservé aux admins, code 2FA, audit, liste visible
+  sur la règle et dans le filtre « Avec machines exclues ».
+- Entrée : noms bornés et vérifiés, échappés à l'affichage ; nom de
+  règle vérifié (règle existante). Liste en base abîmée : journalisée,
+  ignorée (les alertes continuent plutôt que de se taire).
+
+### Tests
+- `alertes` : nettoyage (espaces, doublons, tri), refus (espace,
+  contrôle, trop long, trop de noms, règle invalide) ; moteur : l'alerte
+  de la machine exclue se ferme, l'autre reste, liste vidée : revient ;
+  pas d'audit si rien ne change.
+- `alertes` (groupe et site) : machines du groupe et du site exclues ;
+  machine ajoutée plus tard au groupe exclue sans changer la liste ;
+  machine sortie du groupe de nouveau surveillée ; sans exclusion de
+  groupe, la table n'est plus lue ; noms de groupe / site invalides
+  refusés.
+- `console` : page (aucune case par machine du parc, parc en
+  suggestions, « ajouter » prérempli, exclues cochées et retirées des
+  suggestions), refus sans code, noms
+  invalides refusés, règle de modèle acceptée, liste affichée sur la
+  règle et dans la liste, historique, liste vidée.
+
+## 203. Page Règles plus simple (12/12, demande de l'utilisateur : « regarde pour simplifier la page règle ») **[Fait, à valider]**
+
+Avant : 215 règles en groupes tous ouverts, 7 colonnes (dont « Active »
+et « Dernière évaluation »), le bloc « Importer » en bas de la liste.
+
+### 203.1 Ce qui est fait
+- Groupes **repliés**, sauf ceux qui ont une alerte en cours ou une
+  erreur ; leur titre dit « N en alerte », « N en erreur »,
+  « N désactivée(s) ».
+- **Recherche** (nom technique, nom lisible, groupe, expression) et
+  **filtre** : Toutes, En alerte, Désactivées, En erreur, Avec machines
+  exclues (avec leur nombre). Avec une recherche ou un filtre, les
+  groupes trouvés sont ouverts. Sans JavaScript : bouton « Filtrer ».
+- 4 colonnes : règle (nom lisible d'abord, nom technique en petit,
+  « Modèle X », « Désactivée », « Sauf : … », erreur), gravité et délai
+  (« après 5 min » / « tout de suite »), nombre en alerte (lien vers
+  les alertes de la règle), boutons Désactiver / Activer et Exclure….
+- Onglet **Import / export** (`/rules/import`) : export YAML et import
+  (une erreur d'import revient sur cet onglet).
+
+### Coût
+- Page faite côté serveur comme avant ; moins de HTML envoyé (groupes
+  repliés : mêmes lignes, moins de colonnes).
+
+### Menaces
+- Recherche : texte comparé en mémoire, jamais dans une requête SQL ;
+  filtre limité à une liste fixe.
+
+### Tests
+- `console` : groupes repliés, lien « Exclure… », import absent de la
+  liste et présent dans l'onglet, filtres désactivées / avec machines
+  exclues, recherche dans l'expression, recherche sans résultat.
+
+## 204. Grand parc : trois listes de machines plus pratiques (12/12, « fais tout ») **[Fait, à valider]**
+
+- Sécurité › adresses SSH connues : au-delà de 30 machines, champ avec
+  suggestions (un menu de tout le parc avant).
+- Nouvelle règle, champ « Cible » : sites et groupes proposés une fois
+  (ils étaient répétés une fois par machine : des milliers de lignes à
+  1 500 machines).
+- Dépendances : suggestions pour le champ « Parent ».
+- Coût : pages plus légères. Menaces : aucune nouvelle entrée (le serveur
+  vérifiait déjà la machine).
+- Tests : `console` (35 machines : site et groupe proposés une fois,
+  champ au lieu du menu, suggestions du parent).
+
+## 205. Destinataires par site ou groupe (12/12, « fais tout ») **[Fait, à valider]**
+
+Avant : tous les canaux recevaient toutes les alertes ; le réglage ne
+dépendait que de la gravité. Sur un grand parc, une équipe veut
+seulement les alertes de ses machines.
+
+### 205.1 Ce qui est fait
+- Réglages › Notifications › **Destinataires par site ou groupe** : pour
+  `site:X` ou `groupe:X`, une destination **en plus** :
+  - Telegram : autre conversation (même bot) ;
+  - e-mail : 1 à 10 adresses (même serveur) ;
+  - ntfy : autre sujet (même serveur, même jeton).
+- Le message envoyé ne garde que les alertes des machines de la cible
+  (gravité recalculée) ; sans alerte de la cible, rien. Messages de
+  mirador lui-même (panne d'un canal…) : jamais.
+- Le canal principal reçoit toujours tout (aucun risque de perdre une
+  alerte par un destinataire mal réglé).
+- Envoi au mieux : ni bascule ni file d'attente ; noté dans l'historique
+  des envois (« telegram → site:lyon »), erreur comprise. Pas renvoyé
+  quand la file d'attente du canal principal se vide (déjà reçu).
+- Bouton « Tester » ; ajout et retrait avec code 2FA ; 100 destinataires
+  au plus ; « Valeurs par défaut » les garde.
+- Machine → site / groupe : table des machines, lue à l'envoi seulement
+  si un destinataire existe.
+
+### Coût
+- Sans destinataire : rien. Avec : une lecture de la table des machines
+  par message envoyé (petite table) et un envoi de plus par destinataire
+  concerné.
+
+### Menaces
+- Les secrets (jeton du bot, mot de passe SMTP, jeton ntfy) ne partent
+  jamais vers un autre serveur : seule la destination change (ntfy :
+  le sujet seul est saisi, l'adresse du serveur reste celle réglée).
+- Fuite d'alertes vers un tiers : ajout réservé aux admins, code 2FA,
+  enregistré avec les réglages (audit des réglages des notifications).
+- Rôle lecture : sujet ntfy masqué (le connaître suffit pour lire).
+- Entrées vérifiées : cible (`site:`/`groupe:` + nom simple), conversation
+  Telegram (`-100…` ou `@canal`), adresses e-mail (`net/mail`, 10 au
+  plus), sujet ntfy (lettres, chiffres, `-`, `_`) ; pas de doublon.
+- Bouton « Acquitter » de Telegram : jamais chez un destinataire (il
+  reste lié au groupe principal).
+
+### Tests
+- `notif` : principal reçoit tout ; site lyon : ses deux machines, pas
+  Paris ; groupe sauvegarde par ntfy : même serveur, autre sujet ; pas de
+  bouton Acquitter ; historique noté ; alerte de Paris seule : aucun
+  destinataire ; test d'un destinataire ; validation (cibles, adresses,
+  canaux, doublons, canal pas réglé, message système).
+- `console` : carte (suggestions, canaux réglés), ajout refusé sans code,
+  accepté avec, jeton Telegram gardé chiffré, adresse invalide refusée,
+  « Valeurs par défaut » garde la liste, retrait.

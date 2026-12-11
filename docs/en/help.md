@@ -226,6 +226,25 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Server restored without its database, or secrets key changed**: the
   notification key changes, all devices must subscribe again.
 
+<a id="destinataires"></a>
+## Notifications: recipients per site or group
+
+- **Where**: Settings › Notifications › "Recipients per site or group".
+- **What for**: notify a team only for its machines (e.g. the Lyon team
+  for the lyon site, the backup team for the backup group).
+- **In addition**: the main channel still receives everything. Nothing is
+  lost if a recipient is misconfigured or unreachable.
+- **Same channel, other destination**: same Telegram bot (another chat:
+  `-100…` or `@channel`, the bot must be added to it), same e-mail server
+  (other addresses), same ntfy server (another topic).
+- **The message** only contains the alerts of the site's or group's
+  machines. A message from mirador itself (channel down…) is not sent
+  there.
+- **"Test"** sends a test message to the recipient.
+- **Sent messages history**: "telegram → site:lyon". No failover or queue
+  for a recipient (the main channel has them).
+- **Shadow mode**: nothing is sent to recipients either.
+
 <a id="modeles"></a>
 ## Notifications: message templates
 

@@ -54,6 +54,9 @@ type Reglages struct {
 	// HeuresCalmes : avertissements et infos sans son la nuit (revue du
 	// 29/11). Absente des réglages déjà en base : défaut 22 h – 7 h.
 	HeuresCalmes *HeuresCalmes `json:"heures_calmes,omitempty"`
+	// Destinataires : prévenus en plus pour les alertes d'un site ou d'un
+	// groupe (SPEC § 205).
+	Destinataires []Destinataire `json:"destinataires,omitempty"`
 }
 
 // ReglagesDefaut : repris d'alertmanager.yml (SPEC § 4.7) ; mode ombre tant
@@ -139,6 +142,9 @@ func (r *Reglages) Valider() error {
 		}
 	}
 	if err := validerModeles(r.Modeles); err != nil {
+		errs = append(errs, err)
+	}
+	if err := validerDestinataires(r.Destinataires); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)

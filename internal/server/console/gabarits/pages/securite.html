@@ -48,7 +48,7 @@
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucune : « C'est moi » sur une alerte, ou le formulaire ci-dessous."}}</p>{{end}}
 <form method="post" action="/security/ssh" class="ligne">{{template "csrf" .CSRF}}
 <label>{{t "Adresse ou plage"}} <input name="plage" required maxlength="50" placeholder="{{t "203.0.113.7 ou 203.0.113.0/24"}}"></label>
-<label>{{t "Machines"}} <select name="machine"><option value="">{{t "Toutes"}}</option>{{range .D.Machines}}<option>{{.}}</option>{{end}}</select></label>
+{{/* Grand parc (12/12) : au-delà de 30 machines, champ avec suggestions au lieu d'un menu. */}}{{if gt (len .D.Machines) 30}}<label>{{t "Machines"}} <input name="machine" list="ssh-machines" maxlength="100" autocomplete="off" placeholder="{{t "Toutes (vide) ou une machine"}}"></label><datalist id="ssh-machines">{{range .D.Machines}}<option value="{{.}}">{{end}}</datalist>{{else}}<label>{{t "Machines"}} <select name="machine"><option value="">{{t "Toutes"}}</option>{{range .D.Machines}}<option>{{.}}</option>{{end}}</select></label>{{end}}
 <label>{{t "Note"}} <input name="note" maxlength="100" placeholder="{{t "box de la maison"}}"></label>
 {{template "code2fa-toujours"}}<button name="action" value="ajouter">{{t "Ajouter"}}</button></form>
 <small class="aide">{{t "Votre adresse actuelle :"}} <code>{{.D.MonIP}}</code>. {{t "Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6)."}}</small></section>

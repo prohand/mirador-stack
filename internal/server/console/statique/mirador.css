@@ -3136,3 +3136,11 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 @media print { .fil-ariane { display: none; } }
 /* Matériel d'une carte de gestion (SPEC § 199) : tableaux côte à côte. */
 .grille-materiel { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
+/* Page Règles (SPEC § 203) : recherche, groupes repliés, règles désactivées
+   en grisé ; page « Machines exclues » (SPEC § 202) : cases en colonnes. */
+.filtres-regles { margin-bottom: 8px; flex-wrap: wrap; }
+.filtres-regles input[type="search"] { flex: 1 1 260px; max-width: 420px; }
+.groupe-regles > summary .pastille { margin-left: 4px; }
+.liste-regles tr.desactivee td:first-child > a:first-child { color: var(--pale); }
+.liste-regles td:last-child form.enligne { margin-right: 4px; }
+.cases-sauf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 4px 14px; }

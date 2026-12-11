@@ -14,7 +14,7 @@
 <section class="carte"><h2>{{t "Personnalisée"}}</h2><p class="aide"><small class="aide">{{t "Expression PromQL libre (langage restreint)."}}</small></p>
 <p><a href="#perso">{{t "Formulaire complet ↓"}}</a></p></section>
 </div>
-<datalist id="cibles"><option value="toutes">{{range .D.Machines}}<option value="machine:{{.Nom}}">{{if .Site}}<option value="site:{{.Site}}">{{end}}{{if .Groupe}}<option value="groupe:{{.Groupe}}">{{end}}{{end}}</datalist>
+<datalist id="cibles"><option value="toutes">{{range .D.Sites}}<option value="site:{{.}}">{{end}}{{range .D.GroupesMachines}}<option value="groupe:{{.}}">{{end}}{{range .D.Machines}}<option value="machine:{{.Nom}}">{{end}}</datalist>
 <p class="aide"><small class="aide">{{t "Canaux choisis selon la gravité. Un groupe devient la liste de ses machines."}}</small></p>
 <div id="perso">{{template "form-regle" .}}</div>
 {{end}}

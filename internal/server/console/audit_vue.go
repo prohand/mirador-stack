@@ -71,6 +71,7 @@ func estSensible(action string) bool {
 var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« token_remis »…), aucun secret
 	"regle":                            "Règle %s créée ou modifiée",
 	"regle_supprimee":                  "Règle %s supprimée",
+	"regle_sauf":                       "Machines exclues de la règle %s changées",
 	"reglages_vmalert":                 "Réglages de la comparaison vmalert changés", // fonction supprimée (SPEC § 161), gardé pour l'historique
 	"silence":                          "Silence posé (%s)",
 	"silence_annule":                   "Silence %s annulé",

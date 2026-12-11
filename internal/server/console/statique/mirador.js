@@ -228,6 +228,15 @@ document.addEventListener("click", function (e) {
       headers: { "X-CSRF": csrf, "X-Requested-With": "mirador" } })
       .then(function (r) {
         if (r.status === 401) { window.location = "/login"; return null; }
+        // Réponse qui n'est pas celle de mirador (proxy devant, jeton refusé,
+        // page d'erreur) : la cause est dite, au lieu de « connexion ? ».
+        var type = r.headers.get("Content-Type") || "";
+        if (type.indexOf("application/json") < 0) {
+          return r.text().then(function (txt) {
+            var court = txt.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+            return { ok: false, message: T("Réponse inattendue du serveur") + " (HTTP " + r.status + (court ? " : " + court : "") + ")" };
+          });
+        }
         return r.json();
       })
       .then(function (r) {
