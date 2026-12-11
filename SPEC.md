@@ -12698,3 +12698,74 @@ n'est pas `ECONNREFUSED`).
   affiché). Compilé pour Windows, FreeBSD, Linux arm64.
 - Doc : « Problèmes courants » (agents, FR/EN), commandes utiles Windows
   et FreeBSD.
+
+## 195. Coupures d'envoi : quand et pourquoi (11/12, demande de l'utilisateur, revue des agents point 2) **[Fait, à valider]**
+
+Avant : après une coupure, la fiche machine montrait un trou dans les
+courbes (et l'alerte « agent muet ») sans dire pourquoi ; la cause n'était
+que dans le journal de la machine.
+
+### 195.1 Agent et collecteur
+- `envoi.Coupures` suit l'expéditeur des métriques : premier échec = début
+  (heure, cause) ; échecs suivants comptés, cause nouvelle ajoutée (3 au
+  plus, dans l'ordre : « délai dépassé, puis passerelle ») ; dernier code
+  HTTP gardé ; premier envoi réussi = fin. Gardée si elle a duré au moins
+  1 min ; 20 au plus.
+- Cause : code fixe du protocole, pas de texte libre (`dns`, `refus`,
+  `delai`, `injoignable`, `tls`, `proxy`, `token`, `adresse`, `horloge`,
+  `limite`, `occupe`, `passerelle`, `http`, `reseau`). Un 503 avec le
+  texte de mirador = « serveur occupé » ; un 502/504 ou un 503 en HTML =
+  « reverse proxy sans réponse de mirador ». Un lot refusé pour toujours
+  (400, 413) n'est pas une coupure (le serveur a répondu).
+- Après chaque battement réussi, les coupures finies partent
+  (`POST /api/agent/v1/coupures`) puis sont oubliées. 404 (serveur
+  d'avant le § 195) : plus d'envoi jusqu'au redémarrage ; 400 : oubliées ;
+  autre erreur : nouvel essai au battement suivant.
+- Une ligne au journal local à la fin : « envoi rétabli après une
+  coupure » (début, durée, causes, échecs).
+- Rien sur le disque : une coupure en cours pendant un redémarrage de
+  l'agent est perdue (le trou dans les courbes reste visible).
+
+### 195.2 Serveur
+- Table `coupures_envoi` (migration 0057) : une ligne par coupure,
+  unique par (machine, début) : un renvoi après une réponse perdue n'est
+  pas compté deux fois. 30 jours, 100 par machine ; oubliées avec la
+  machine.
+- Heures de l'agent ramenées à celles du serveur si son décalage
+  d'horloge mesuré dépasse 30 s (comme ses données).
+- Fiche machine, onglet **Activité** : bloc « Coupures d'envoi »
+  (30 jours, 20 lignes : « 11/12 15:01 → 15:34 · 33 min · délai dépassé
+  vers le serveur, puis reverse proxy sans réponse de mirador (HTTP 502)
+  · 14 essais ratés »). Ouvert si la dernière date de moins de 24 h,
+  pastille sur l'onglet Activité ; absent sans coupure. Textes traduits
+  (EN).
+
+### Coût
+- Agent : un verrou et une petite structure à chaque échec d'envoi ; une
+  requête de quelques centaines d'octets par coupure, au retour de la
+  liaison. Aucune écriture disque.
+- Serveur : une insertion par coupure ; une lecture indexée (machine,
+  début) à l'affichage de la fiche. 100 lignes au plus par machine.
+
+### Menaces
+- Endpoint authentifié comme les autres (token, adresses autorisées,
+  empreinte, limites par IP et par machine) ; JSON de 8 Kio au plus,
+  champs inconnus refusés.
+- Rien de libre venant de l'agent : causes dans une liste fixe
+  (vérifiées à la réception et relues), nombres bornés (20 coupures, 3
+  causes, dates dans les 30 jours, pas plus de 10 min dans le futur, code
+  HTTP 100–599). Un agent volé ne peut écrire que des coupures fausses de
+  sa propre machine, 100 lignes au plus.
+- Affichage par gabarit échappé.
+
+### Tests
+- `envoi` : suivi (début, fin, causes, doublons, 1 min, 20 au plus,
+  copie), 18 erreurs classées (dont le refus Windows), expéditeur (502
+  puis 204 = coupure ; 400 = pas de coupure).
+- `distant` : envoi après battement, 503 gardées, 204 oubliées, 404 plus
+  rien.
+- `flotte` : reçues, pas de doublon, 7 refus (cause inconnue, dates,
+  trop vieille, futur, 4 causes, 0 échec, 21 coupures, champ inconnu,
+  sans token), 100 par machine, suppression de la machine.
+- `console` : bloc et pastille sur la fiche, absent sans coupure.
+- Vérifié dans la démo (vps-web, onglet Activité).

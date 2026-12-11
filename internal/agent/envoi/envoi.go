@@ -42,6 +42,9 @@ type Options struct {
 	// Refus : suivi du token refusé (401/403), partagé avec les autres
 	// envois et le battement (revue du 29/11, A6). nil : pas de suivi.
 	Refus *Refus
+	// Coupures : périodes sans envoi réussi et leur cause (SPEC § 195).
+	// nil : pas de suivi.
+	Coupures *Coupures
 }
 
 // pauseRattrapageDefaut : au plus 2 lots par seconde pendant une reprise.
@@ -151,6 +154,15 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 			}
 		}
 		err := e.envoyer(ctx, lot)
+		if ctx.Err() == nil {
+			// Un lot refusé pour toujours (400, 413) : le serveur a répondu,
+			// la liaison marche.
+			if errors.Is(err, erreurDefinitive) {
+				e.opt.Coupures.Noter(nil)
+			} else {
+				e.opt.Coupures.Noter(err)
+			}
+		}
 		if renouv.Noter(e.opt.Client, err) {
 			e.opt.Journal.Info("serveur sans réponse : connexion renouvelée", "url", e.opt.URL)
 		}
@@ -249,7 +261,7 @@ func (e *Expediteur) envoyer(ctx context.Context, lot []byte) error {
 	default:
 		// 401/403 (token refusé), 409 (horloge), 429 (limite ou quota), 5xx :
 		// on réessaie plus tard, au plus tôt après « Retry-After ».
-		err := fmt.Errorf("HTTP %d : %s", resp.StatusCode, bytes.TrimSpace(extrait))
+		var err error = &ErreurHTTP{Code: resp.StatusCode, Texte: string(bytes.TrimSpace(extrait))}
 		if s, e := strconv.Atoi(resp.Header.Get("Retry-After")); e == nil && s > 0 {
 			return &erreurPlusTard{err: err, apres: min(time.Duration(s)*time.Second, 10*time.Minute)}
 		}

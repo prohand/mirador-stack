@@ -331,6 +331,13 @@ func TestDemoInterface(t *testing.T) {
 	_ = s.db.QueryRow(`SELECT id FROM machines WHERE nom = 'vps-web'`).Scan(&idVps)
 	_ = flotte.NoterPanne(ctx, s.db, idVps, now.Add(-40*time.Minute-2*time.Second),
 		protocole.EvenementAgent{Type: protocole.EvenementService, Objet: "nginx.service", Texte: "passé en échec"})
+	// Coupures d'envoi signalées par l'agent (SPEC § 195) : vps-web.
+	_ = flotte.NoterCoupures(ctx, s.db, idVps, []protocole.Coupure{
+		{Debut: now.Add(-5 * time.Hour).Unix(), Fin: now.Add(-5*time.Hour + 33*time.Minute).Unix(),
+			Causes: []string{protocole.CauseDelai, protocole.CausePasserelle}, HTTP: 502, Echecs: 14},
+		{Debut: now.Add(-50 * time.Hour).Unix(), Fin: now.Add(-50*time.Hour + 4*time.Minute).Unix(),
+			Causes: []string{protocole.CauseDNS}, Echecs: 3},
+	}, now)
 	// Tâches suivies (SPEC § 80) : un timer de pve1, la sauvegarde
 	// Proxmox, un ping en retard.
 	_, _ = s.db.Exec(`INSERT INTO taches(cle, nom, source, machine, periode, marge, gravite, cree_le) VALUES

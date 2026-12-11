@@ -2988,6 +2988,15 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : +60 Kio de binaire ; rien quand le service tourne.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Coupures d'envoi (SPEC § 195) **[À valider]**
+
+- L'agent note ses coupures d'envoi (début, fin, cause) et les envoie au
+  retour de la liaison ; fiche machine › Activité : « 11/12 15:01 →
+  15:34 · 33 min · délai dépassé vers le serveur ».
+- Migration 0057 (table `coupures_envoi`, 30 jours, 100 par machine).
+- Coût : rien tant que l'envoi marche ; une petite requête par coupure.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

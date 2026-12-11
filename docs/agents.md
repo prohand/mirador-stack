@@ -246,6 +246,7 @@ Le token reste en place : aucun réenrôlement.
 Interface sous un autre nom : les passkeys (liées au nom), les appareils de
 confiance et les notifications Web Push sont à refaire.
 
+<a id="problemes-courants"></a>
 ## Problèmes courants
 
 **Une machine n'envoie plus ?** Lancer le diagnostic sur la machine :

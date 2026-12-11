@@ -606,6 +606,7 @@ func oublierRestes(ctx context.Context, tx *sql.Tx, id int64) error {
 		{`DELETE FROM reglages WHERE cle = ?`, prefixeConfig + portee},
 		{`DELETE FROM modeles_attribues WHERE portee = ?`, portee},
 		{`DELETE FROM pannes WHERE machine_id = ?`, id},
+		{`DELETE FROM coupures_envoi WHERE machine_id = ?`, id},
 	} {
 		if _, err := tx.ExecContext(ctx, r.sql, r.arg); err != nil {
 			return err

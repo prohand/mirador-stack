@@ -244,6 +244,7 @@ re-enrolment.
 Interface under a new name: passkeys (bound to the name), trusted devices
 and Web Push notifications have to be set up again.
 
+<a id="problemes-courants"></a>
 ## Common problems
 
 **A machine no longer sends?** Run the diagnostic on the machine:

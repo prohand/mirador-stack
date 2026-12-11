@@ -887,10 +887,11 @@ type donneesMachine struct {
 	Equipements []flotte.Equipement
 	Candidats   []string
 	RelevePar   string
-	Syslog      vueSyslog   // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
-	SNMP        vueSNMP     // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
-	Collecte    vueCollecte // onglet « Collecte » : tableau et cartes (SPEC § 119)
-	Token       vueToken    // bloc « Token » : actif ou non, dernier envoi, dernier refus
+	Syslog      vueSyslog    // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
+	SNMP        vueSNMP      // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
+	Collecte    vueCollecte  // onglet « Collecte » : tableau et cartes (SPEC § 119)
+	Token       vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
+	Coupures    *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
 }
 
 // vueToken : état du token d'une machine (retour du 22/11 : « on ne voit
@@ -1061,6 +1062,9 @@ func (c *Console) pageMachine(q *req) {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
 	}
 	d.Token = c.vueTokenDe(ctx, m)
+	if m.Type == "agent" || m.Type == "collecteur" {
+		d.Coupures = c.coupuresDe(ctx, q, m.ID)
+	}
 	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un
 	// collecteur (NAS Synology en SNMP, contrôleur UniFi), sinon les courbes

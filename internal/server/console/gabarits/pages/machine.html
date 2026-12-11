@@ -23,7 +23,7 @@
 <nav class="onglets onglets-machine" data-onglets-panneaux="machine" aria-label="{{t "Parties de la page"}}">
 {{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if .D.Collecteur}}<a href="#collecte" data-onglet="collecte">{{t "Collecte"}}</a>{{end}}
 {{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches}}<a href="#vue" data-onglet="vue">{{if .D.Collecteur}}{{t "Machine"}}{{else}}{{t "Vue d'ensemble"}}{{end}}</a>{{end}}
-<a href="#activite" data-onglet="activite">{{t "Activité"}}</a>
+<a href="#activite" data-onglet="activite">{{t "Activité"}}{{with .D.Coupures}}{{if .NbRecentes}} <span class="pastille attention" title="{{t "coupures d'envoi dans les dernières 24 h"}}">{{.NbRecentes}}</span>{{end}}{{end}}</a>
 {{if or .D.Paquets .D.Taches .D.Services}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{with .D.Taches}}{{if .NbProbleme}} <span class="pastille erreur" title="{{t "tâches planifiées en échec ou en retard"}}">{{.NbProbleme}}</span>{{end}}{{end}}{{with .D.Services}}{{if .NbEchec}} <span class="pastille erreur" title="{{t "services en échec"}}">{{.NbEchec}}</span>{{end}}{{end}}{{with .D.Paquets}}{{if .NbSecurite}} <span class="pastille attention" title="{{t "paquets de sécurité"}}">{{.NbSecurite}}</span>{{end}}{{end}}</a>{{end}}
 {{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{with .D.Sondes}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}</a>{{end}}
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{if .D.Agent}}{{if .D.Surv.NbAValider}} <span class="pastille attention">{{.D.Surv.NbAValider}}</span>{{end}}{{if .D.Modeles.Proposes}} <span class="pastille attention">{{.D.Modeles.Proposes}}</span>{{end}}{{end}}</a>
@@ -235,6 +235,11 @@
 {{range .Anciennes}}{{template "ligne-changement" .}}{{end}}
 </tbody></table></div></details>{{end}}{{else}}<p class="vide">{{t "Aucun changement repéré depuis 7 jours."}}</p>{{end}}
 </details>{{end}}
+{{with .D.Coupures}}<details class="carte section-surveillance" id="coupures"{{if .Recente}} open{{end}}><summary><h2>{{t "Coupures d'envoi"}}</h2> <span class="pastille{{if .Recente}} attention{{end}}">{{tf "%d en 30 jours" (len .Lignes)}}</span></summary>
+<p class="sous">{{t "Périodes où l'agent n'a pas pu envoyer ses données, avec la cause qu'il a vue. Signalées quand la liaison revient ; les données gardées sur son disque sont envoyées ensuite."}} {{template "plus" "agents.md#problemes-courants"}}</p>
+<div class="defile"><table data-cartes data-sans-filtre><thead><tr><th>{{t "Coupé"}}</th><th>{{t "Durée"}}</th><th>{{t "Cause"}}</th><th class="nombre">{{t "Essais ratés"}}</th></tr></thead><tbody>
+{{range .Lignes}}<tr><td>{{dateCourte .Debut}} {{heureCourte .Debut}} → {{if not .MemeJour}}{{dateCourte .Fin}} {{end}}{{heureCourte .Fin}}</td><td>{{duree .Duree}}</td><td>{{.Cause}}</td><td class="nombre">{{.Echecs}}</td></tr>{{end}}
+</tbody></table></div></details>{{end}}
 <section class="carte"><h2>{{tf "Volume des logs (lignes reçues par minute, %s)" .D.Periode}}</h2>
 <div class="graphe" data-courbe="/data/log-volume?periode={{.D.Periode}}&amp;instance={{.D.M.Nom}}"></div>
 <p><small><a href="/logs?host={{.D.M.Nom}}&amp;periode={{.D.Periode}}">{{tf "Voir les logs de %s" .D.M.Nom}}</a></small></p></section>

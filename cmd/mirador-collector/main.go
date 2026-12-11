@@ -200,6 +200,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 		releveur.SourceProcessus = compagnon.NouveauLecteur().ProcessusDirect
 		lien := &distant.Lien{Direct: releveur, Sonder: decl.Declencher, Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal, CSRSyslog: csr,
 			Refus:        a.RefusToken(), // token refusé : battement espacé (revue du 29/11, A6)
+			Coupures:     a.Coupures(),   // coupures d'envoi signalées (SPEC § 195)
 			Empreinte:    config.EmpreinteMachine(""),
 			Installateur: majagent.NewInstallateur(*dossierBin, *chemin),
 			Redemarrer: func(raison string) {
