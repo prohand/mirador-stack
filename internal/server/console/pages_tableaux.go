@@ -616,12 +616,20 @@ type jsonCourbe struct {
 	// tôt, sur les mêmes instants (comparaison, SPEC § 31).
 	Empile    bool       `json:"empile,omitempty"`
 	Precedent []*float64 `json:"precedent,omitempty"`
+	// Habitude : zone grise « habituel à cette heure-ci » (SPEC § 190).
+	Habitude *jsonHabitude `json:"habitude,omitempty"`
 	// instances : machines présentes dans les séries (repères du parc,
 	// SPEC § 188) ; pas envoyé au navigateur.
 	instances []string
 }
 
 const seriesParCourbeMax = 50
+
+// jsonHabitude : bas et haut habituels à chaque instant de X.
+type jsonHabitude struct {
+	Bas  []*float64 `json:"bas"`
+	Haut []*float64 `json:"haut"`
+}
 
 func (c *Console) donneesCourbe(q *req) {
 	w := q.w
@@ -681,6 +689,12 @@ func (c *Console) donneesCourbe(q *req) {
 			fin = q.t
 		}
 		donnees.Annotations = traduireAnnotations(c.annotationsParc(q.r.Context(), donnees.instances, time.Unix(donnees.X[0], 0), fin), q.l)
+	}
+	// Habitude (SPEC § 190) : une seule machine, une seule courbe.
+	if p.Habitude != "" && c.opt.Habitudes != nil && !horsPerimetre && len(donnees.Series) == 1 && len(donnees.instances) == 1 {
+		if bas, haut := c.opt.Habitudes.Bande(donnees.instances[0], p.Habitude, donnees.X); bas != nil {
+			donnees.Habitude = &jsonHabitude{Bas: bas, Haut: haut}
+		}
 	}
 	ecrireCourbe(q, donnees)
 }

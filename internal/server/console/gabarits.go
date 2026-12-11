@@ -228,6 +228,10 @@ type gabarits struct {
 // fuseau : fuseau d'affichage des dates (réglage « Interface »).
 var fuseau atomic.Pointer[time.Location]
 
+// Fuseau : fuseau horaire de l'interface (heures montrées, heure de la
+// journée des habitudes, SPEC § 190).
+func Fuseau() *time.Location { return fuseau.Load() }
+
 func init() {
 	if l, err := time.LoadLocation(heure.FuseauDefaut()); err == nil {
 		fuseau.Store(l)

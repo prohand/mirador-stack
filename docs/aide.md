@@ -278,8 +278,30 @@ aucun exporteur (même règle que les sondes).
 - **Affichage** : les 5 plus récents ; les autres repliés (« N plus
   anciens »). Les changements identiques du même jour sont regroupés (×N).
   Un détail long (liste de paquets) se déplie d'un clic.
-- **Sur les courbes** : traits pointillés (survol pour le nom).
+- **Sur les courbes** : traits pointillés (survol pour le nom), sur la
+  page de la machine et sur les tableaux (« web1 — Paquets : … » quand la
+  courbe montre plusieurs machines).
+- **Page d'une alerte** : bloc « Changements avant l'alerte » (24 h avant
+  son début) et pointillés sur sa courbe.
 - Ouvert d'office s'il y a eu un changement depuis 24 h.
+
+<a id="habitudes"></a>
+## Inhabituel pour cette heure-ci
+
+- **Ce que c'est** : mirador apprend ce qui est habituel à chaque heure de
+  la journée pour le CPU, la mémoire, le réseau et le disque de chaque
+  machine, d'après les 14 derniers jours (SPEC § 190). Une sauvegarde qui
+  charge le disque chaque nuit est normale la nuit, pas l'après-midi.
+- **Courbes CPU et Mémoire** (une seule machine) : zone grise = habituel
+  à cette heure-ci.
+- **Alertes** (gravité « info ») :
+  - *Inhabituel* : moyenne des 15 dernières minutes bien au-dessus de
+    l'habitude pendant 30 min (au moins +20 points de CPU, +15 points de
+    mémoire, +20 Mbit/s de réseau, +20 Mo/s de disque) ;
+  - *InhabituelBas* : trafic réseau sous le quart de son niveau habituel
+    (machine habituellement active seulement).
+- **Démarrage** : rien tant qu'il n'y a pas ~5 jours d'historique.
+  Réglables (délai, gravité, désactivation) dans Règles.
 
 <a id="sondes"></a>
 ## Sondes

@@ -273,8 +273,30 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Display**: the 5 most recent; the others folded ("N older").
   Identical changes on the same day are grouped (×N). A long detail
   (list of packages) unfolds with a click.
-- **On the graphs**: dotted lines (hover for the name).
+- **On the graphs**: dotted lines (hover for the name), on the machine
+  page and on dashboards ("web1 — Packages: …" when the graph shows
+  several machines).
+- **Alert page**: "Changes before the alert" block (24 h before it
+  started) and dotted lines on its graph.
 - Open by default if there has been a change in the last 24 h.
+
+<a id="habitudes"></a>
+## Unusual for this time of day
+
+- **What it is**: mirador learns what is usual at each hour of the day
+  for the CPU, memory, network and disk of each machine, from the last
+  14 days (SPEC § 190). A backup that loads the disk every night is normal
+  at night, not in the afternoon.
+- **CPU and Memory graphs** (one machine): grey area = usual for this
+  time of day.
+- **Alerts** ("info" severity):
+  - *Inhabituel*: average of the last 15 minutes well above the usual
+    range for 30 min (at least +20 points of CPU, +15 points of memory,
+    +20 Mbit/s of network, +20 MB/s of disk);
+  - *InhabituelBas*: network traffic below a quarter of its usual level
+    (only for machines that are usually busy).
+- **Start**: nothing until there are ~5 days of history. Adjustable
+  (delay, severity, disabling) in Rules.
 
 <a id="sondes"></a>
 ## Probes

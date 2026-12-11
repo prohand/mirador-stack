@@ -2938,6 +2938,17 @@ après installation** (CPU du serveur sur le VPS).
   base, 50 machines dans la courbe), gardé 30 s (objectifs tenus).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## « Inhabituel pour cette heure-ci » (11/12, SPEC § 190) **[À valider]**
+
+- Habitude du CPU, de la mémoire, du réseau et du disque de chaque
+  machine pour chaque heure de la journée (14 derniers jours) ; alertes
+  Inhabituel / InhabituelBas (info, 30 min) ; zone grise sur les courbes
+  CPU et Mémoire de la fiche machine.
+- Mesure (50 machines, 14 jours) : 0,5 s de CPU une fois par jour, 2,5 ms
+  toutes les 5 min, 150 Kio gardés, 12 séries au plus par machine
+  (objectifs tenus).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

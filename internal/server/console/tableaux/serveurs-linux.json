@@ -434,6 +434,7 @@
           "type": "courbe",
           "titre": "CPU",
           "description": "Utilisation moyenne de tous les cœurs",
+          "habitude": "CPU",
           "unite": "percent",
           "requetes": [
             {
@@ -467,6 +468,7 @@
         {
           "type": "courbe",
           "titre": "Mémoire utilisée",
+          "habitude": "mémoire",
           "description": "Mémoire occupée, sans le cache du système",
           "unite": "percent",
           "requetes": [

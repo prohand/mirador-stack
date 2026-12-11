@@ -59,6 +59,7 @@ func TestAnnotationsEtDisques(t *testing.T) {
 		ajout(100e9, "__name__", "node_filesystem_size_bytes", "mountpoint", "/", "fstype", "ext4")
 		ajout(60e9, "__name__", "node_filesystem_avail_bytes", "mountpoint", "/", "fstype", "ext4")
 		ajout(0.5, "__name__", "node_load5")
+		ajout(1, "__name__", "node_uname_info", "site", "maison", "env", "prod")
 		ajout(age, "__name__", "node_cpu_seconds_total", "cpu", "0", "mode", "idle")
 		if ts.Before(boot) {
 			ajout(float64(m.Add(-10*24*time.Hour).Unix()), "__name__", "node_boot_time_seconds")
@@ -154,8 +155,8 @@ func TestAnnotationsEtDisques(t *testing.T) {
 			t.Errorf("repère en trop %q : %.800s", interdit, js)
 		}
 	}
-	// Tableau sur tout le parc : machines lues dans les séries.
-	_, js, _ = b.get(c, "/data/chart?instance=web1&instance=web2&panneau=1.1&periode=6h&tableau=serveurs-linux")
+	// Tableau sur tout le parc (filtre « tous ») : machines lues dans les séries.
+	_, js, _ = b.get(c, "/data/chart?panneau=1.1&periode=6h&tableau=serveurs-linux")
 	if i := strings.Index(js, `"annotations"`); i > 0 {
 		js = js[i:]
 	}

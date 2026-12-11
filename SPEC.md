@@ -12371,3 +12371,65 @@ idée seulement, aucun code.
 - Tests : `TestChangementsAvantAlerte` (écart, ordre, autre machine et
   changement trop ancien exclus, pas de bloc vide),
   `TestCourbeAlerteModele` (repères sans pastille d'âge).
+
+## 190. « Inhabituel pour cette heure-ci » (11/12, idée de Datadog / New Relic) **[Fait, à valider]**
+
+Idée reprise des « anomaly monitors » de Datadog et de la « baseline » de
+New Relic : idée seulement, aucun code.
+
+- Besoin : un seuil fixe (CPU > 90 %) ne voit pas un CPU à 60 % un
+  après-midi sur une machine qui tourne d'habitude à 10 %, et crie chaque
+  nuit pendant une sauvegarde normale.
+- Mesures suivies, une valeur par machine (paquet `habitudes`) : CPU (%),
+  mémoire utilisée (%), réseau (entrant + sortant, bit/s, interfaces
+  virtuelles exclues comme la courbe « Trafic »), disque (lu + écrit, o/s).
+- Habitude : pour chaque heure de la journée (fuseau de l'interface), les
+  moyennes horaires des **14 derniers jours**, heure voisine comprise (3
+  valeurs par jour) → 10 %, médiane, 90 %. Connue à partir de 15 valeurs
+  (~5 jours). Moyenne horaire exacte sans sous-requête : `rate(…[1h])` des
+  compteurs, `avg_over_time(…[1h])` de la mémoire, au pas d'une heure.
+  Lecture dans la base brute et les agrégats (comme les courbes).
+- Comparaison toutes les 5 min : moyenne des 15 dernières minutes.
+  - inhabituel si au-dessus de « 90 % habituel + max(plancher, moitié de
+    l'écart habituel) » ; planchers : CPU +20 points, mémoire +15 points,
+    réseau +20 Mbit/s, disque +20 Mo/s (pas d'alerte pour 3 % de plus sur
+    une machine calme) ;
+  - réseau seulement : inhabituellement bas sous le quart du « 10 %
+    habituel », si celui-ci dépasse 2 Mbit/s (service arrêté, lien coupé).
+- Sorties :
+  - séries écrites chaque minute par le serveur (instance de la machine) :
+    `mirador_habitude_valeur`, `mirador_habitude_haut`,
+    `mirador_habitude_bas` (réseau), étiquette `mesure` ;
+  - règles **Inhabituel** et **InhabituelBas** (gravité info, « pour »
+    30 min), réglables dans Règles ; la page de l'alerte trace la valeur et
+    la limite (décomposition « valeur > limite » existante) et montre les
+    changements juste avant (§ 189) ;
+  - zone grise « habituel à cette heure-ci » sous les courbes CPU et
+    Mémoire d'une seule machine (champ `habitude` d'un panneau de
+    tableau, réutilisable).
+- Limites connues : pas de différence semaine / week-end (14 valeurs par
+  heure seulement ; à revoir avec plus d'historique) ; une habitude prise
+  pendant un incident long le rend « normal » jusqu'à ce qu'il sorte des
+  14 jours.
+- Coût :
+  - calcul de l'habitude **une fois par jour** (et au démarrage ; nouvel
+    essai après 1 h en cas d'échec) : 4 requêtes par paquet de 20 machines.
+    Mesuré (`TestCoutHabitudes`, `MIRADOR_MESURE=1`, 50 machines, 14 jours
+    à un point par minute) : 0,5 s de CPU, ~100 Mio alloués au total
+    (~8 Mio par requête, rendus aussitôt) ;
+  - comparaison toutes les 5 min : 2,5 ms, 1,4 Mio alloués (50 machines) ;
+  - mémoire gardée : 24 plages par machine et par mesure (~770 o) :
+    150 Kio pour 50 machines, 6 Mio au plus (2 000 machines ; au-delà,
+    rien n'est calculé) ;
+  - séries : 2 à 3 par machine et par mesure, 12 au plus par machine
+    (600 pour 50 machines, ~2 % de l'objectif de 25 000) ;
+  - navigateur : une zone de plus sur deux courbes de la fiche machine.
+- Menaces : aucune entrée nouvelle (lecture des métriques déjà reçues) ;
+  noms de machines filtrés (`^[A-Za-z0-9 ._:/@+-]{1,128}$`) et échappés
+  dans l'expression régulière PromQL ; requêtes bornées par le lecteur
+  (séries, points, 10 s, 2 à la fois) ; un agent compromis peut fausser
+  sa propre habitude (comme ses propres mesures), pas celle des autres.
+- Tests : `TestHabitudes` (habitude par heure, sauvegarde de nuit apprise,
+  CPU inhabituel l'après-midi, réseau coupé, pas d'habitude sous 5 jours,
+  rythme, état périmé), `TestPaquets`, `TestLimites`,
+  `TestHabitudeCourbe` (zone grise d'une seule machine).

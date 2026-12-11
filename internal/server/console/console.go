@@ -50,6 +50,12 @@ import (
 
 // Options : ce dont l'interface a besoin. Les moteurs peuvent être nil
 // (tests) : les pages concernées l'indiquent au lieu de planter.
+// Habitudes : habitude d'une machine pour une mesure aux instants x
+// (SPEC § 190) ; nil, nil si elle n'est pas connue.
+type Habitudes interface {
+	Bande(instance, mesure string, x []int64) (bas, haut []*float64)
+}
+
 type Options struct {
 	// Redimensionner : applique tout de suite une nouvelle taille du parc
 	// (plafonds du serveur, SPEC § 141). Nil : appliquée au prochain tour.
@@ -74,6 +80,9 @@ type Options struct {
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
+	// Habitudes : « d'habitude à cette heure-ci » (zone grise des courbes,
+	// SPEC § 190) ; nil : pas de zone.
+	Habitudes Habitudes
 	// Niveau : niveau du journal du serveur (mode debug temporaire) ; peut être nil.
 	Niveau *slog.LevelVar
 	// Maintenant : horloge (remplaçable dans les tests).

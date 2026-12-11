@@ -2,6 +2,7 @@
   " (survoler)": " (hover)",
   " · bandes : alertes · traits gris : événements": " · bands: alerts · grey lines: events",
   " · rouge : seuil du modèle": " · red: template threshold",
+  " · zone grise : habituel à cette heure-ci": " · grey area: usual for this time of day",
   "%d % du total suivi · %s": "%d% of tracked total · %s",
   "%d changements non enregistrés": "%d unsaved changes",
   "%d cœurs": "%d cores",

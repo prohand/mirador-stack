@@ -206,6 +206,39 @@ var mettre = function (t) {
     });
     ctx.restore();
   }
+  // Zone grise « habituel à cette heure-ci » (SPEC § 190) : bas et haut
+  // habituels à chaque instant, tracés sous la courbe.
+  function dessinerHabitude(u, hab) {
+    if (!hab || !hab.bas || !hab.haut) { return; }
+    var ctx = u.ctx, x = u.data[0], k, haut = [], bas = [];
+    ctx.save();
+    ctx.beginPath(); // pas de débord sur les axes
+    ctx.rect(u.bbox.left, u.bbox.top, u.bbox.width, u.bbox.height);
+    ctx.clip();
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = couleurVar("--doux");
+    // Un morceau par suite d'instants connus (trous : heures sans habitude).
+    function fermer() {
+      if (haut.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(haut[0][0], haut[0][1]);
+        for (k = 1; k < haut.length; k++) { ctx.lineTo(haut[k][0], haut[k][1]); }
+        for (k = bas.length - 1; k >= 0; k--) { ctx.lineTo(bas[k][0], bas[k][1]); }
+        ctx.closePath();
+        ctx.fill();
+      }
+      haut = [];
+      bas = [];
+    }
+    for (var i = 0; i < x.length; i++) {
+      if (hab.bas[i] === null || hab.haut[i] === null || hab.bas[i] === undefined) { fermer(); continue; }
+      var px = u.valToPos(x[i], "x", true);
+      haut.push([px, u.valToPos(hab.haut[i], "y", true)]);
+      bas.push([px, u.valToPos(hab.bas[i], "y", true)]);
+    }
+    fermer();
+    ctx.restore();
+  }
   function dessinerEvenements(u, an) {
     if (!an || !an.evenements) { return; }
     var ctx = u.ctx, r = window.devicePixelRatio || 1;
@@ -375,12 +408,13 @@ var mettre = function (t) {
   // (avant : répétée sous chacune). Texte adapté au doigt : sur un écran
   // tactile on ne glisse pas pour zoomer (le geste fait défiler la page) et
   // on ne survole pas.
-  var indicePage = null, indiceSeuil = false, indiceAn = false;
+  var indicePage = null, indiceSeuil = false, indiceAn = false, indiceHab = false;
   var tactile = !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
-  function majIndice(el, seuil, avecAn) {
+  function majIndice(el, seuil, avecAn, avecHab) {
     if (!el.parentNode) { return; }
     indiceSeuil = indiceSeuil || seuil;
     indiceAn = indiceAn || avecAn;
+    indiceHab = indiceHab || avecHab;
     if (!indicePage || !document.contains(indicePage)) {
       indicePage = document.createElement("p");
       indicePage.className = "indice-courbe";
@@ -390,7 +424,8 @@ var mettre = function (t) {
     }
     indicePage.textContent = (tactile ? T("Toucher une courbe : valeurs à cet instant") : T("Glisser : zoom · double-clic : retour")) +
       (indiceSeuil ? T(" · rouge : seuil du modèle") : "") +
-      (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "");
+      (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "") +
+      (indiceHab ? T(" · zone grise : habituel à cette heure-ci") : "");
   }
 
   // Courbes chargées à l'affichage (SPEC § 34.4) : une courbe n'est demandée
@@ -529,7 +564,7 @@ var mettre = function (t) {
               survolAnnotations(el, u, an);
               if ((u.cursor.idx === null || u.cursor.idx === undefined) && dernier >= 0) { u.setLegend({ idx: dernier }, false); }
             }],
-            drawClear: [function (u) { dessinerBandes(u, an); }],
+            drawClear: [function (u) { dessinerHabitude(u, d.habitude); dessinerBandes(u, an); }],
             draw: [function (u) {
               dessinerEvenements(u, an);
               if (seuil === null) { return; }
@@ -561,7 +596,7 @@ var mettre = function (t) {
           el.survol.className = "survol-annotation vide";
           el.parentNode.insertBefore(el.survol, el.nextSibling);
         }
-        majIndice(el, seuil !== null, !!avecAn);
+        majIndice(el, seuil !== null, !!avecAn, !!d.habitude);
         valeurMoyenne(el, d);
         filtrer(el, d.series.length);
         outils(el, d);

@@ -1,4 +1,10 @@
 {
+  "Inhabituel pour cette heure-ci": "Unusual for this time of day",
+  "Inhabituellement bas pour cette heure-ci": "Unusually low for this time of day",
+  "%s inhabituel pour cette heure-ci sur %s": "%s unusual for this time of day on %s",
+  "%s inhabituellement bas pour cette heure-ci sur %s": "%s unusually low for this time of day on %s",
+  "Moyenne des 15 dernières minutes bien au-dessus de ce qui est habituel à cette heure-ci (14 derniers jours). Zone grise des courbes CPU et Mémoire de la fiche machine : l'habitude. Voir aussi « Changements avant l'alerte ».": "Average of the last 15 minutes well above what is usual at this time of day (last 14 days). Grey area on the CPU and Memory charts of the machine page: the usual range. See also “Changes before the alert”.",
+  "Trafic réseau sous le quart de son niveau habituel le plus bas à cette heure-ci (14 derniers jours) : service arrêté, lien coupé ?": "Network traffic below a quarter of its usual lowest level at this time of day (last 14 days): service stopped, link down?",
   "juste après": "just after",
   "%s avant": "%s before",
   "Changements avant l'alerte": "Changes before the alert",
