@@ -2,7 +2,7 @@
 
 [English](README.md) · **Français**
 
-Supervision légère de machines Linux, écrite en Go : métriques, logs,
+Supervision légère de machines Linux, Windows et FreeBSD, écrite en Go : métriques, logs,
 alertes, notifications et tableaux de bord dans **un seul petit serveur**,
 alimenté par des agents qui **n'ouvrent aucun port**.
 
@@ -45,6 +45,20 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ int
   passante, SNMP, UniFi, gestion des adresses IP (baux DHCP de dnsmasq,
   Pi-hole, ISC dhcpd, Kea), collecteur du réseau local.
 - Exporteurs Prometheus (node_exporter, NUT…) lus par le collecteur du réseau local.
+- Sondes : HTTP(S), TCP, ping et DNS, depuis le serveur (vue de
+  l'extérieur) ou un collecteur du réseau local ; échéance des certificats
+  TLS ; services trouvés sur le réseau local proposés en sondes en un clic.
+- Matériel : cartes de gestion des serveurs (iDRAC, iLO, Supermicro,
+  XClarity… en Redfish ou IPMI, lecture seule), Proxmox Backup Server
+  (dernière sauvegarde de chaque VM / conteneur, place des datastores).
+- Zone « inhabituel pour cette heure-ci » et repères de changements
+  (mises à jour, redémarrages) sur les courbes.
+- Page de statut publique (applications, disponibilité sur 90 jours,
+  incidents).
+- Connexion unique (OpenID Connect) et comptes limités à un site ou à un
+  groupe.
+- `mirador-agent -diagnostic` : dit pourquoi une machine n'envoie plus
+  (DNS, pare-feu, certificat, token, heure).
 - Import des règles Prometheus / vmalert existantes.
 - Interface en français et en anglais.
 
@@ -107,8 +121,8 @@ données*). Détail : `PROGRES.md` (SPEC § 167).
 Agents : Linux (toute distribution avec systemd : Debian, Ubuntu, RHEL,
 Rocky, Fedora, openSUSE… ; amd64, arm64, armv7), < 30 Mio de mémoire ;
 Windows (Server 2016 et plus, 10, 11 ; amd64, arm64), installé comme
-service en une commande PowerShell ou par paquet MSI (GPO, Intune), voir
-[docs/agents.md](docs/agents.md).
+service en une commande PowerShell ou par paquet MSI (GPO, Intune) ;
+FreeBSD 14 et 15 (amd64, arm64). Voir [docs/agents.md](docs/agents.md).
 
 ## Documentation
 
@@ -130,8 +144,9 @@ service en une commande PowerShell ou par paquet MSI (GPO, Intune), voir
 
 Mots de passe Argon2id, **2FA obligatoire**, CSRF, CSP stricte (aucun script
 en ligne), verrouillage des tentatives, rôles lecture / admin, journal
-d'audit. Token par machine (haché, révocable, limitable à une adresse),
-quotas de réception. Secrets et sauvegardes chiffrés. CI : tests (avec
+d'audit. Token par machine (haché, révocable, limitable à une adresse, renouvelé
+tout seul tous les 90 jours), quotas de réception. Connexion unique
+(OpenID Connect) en option. Secrets et sauvegardes chiffrés. CI : tests (avec
 détection des accès concurrents), fuzzing, gosec, govulncheck, vérification
 des licences.
 
