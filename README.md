@@ -2,7 +2,7 @@
 
 **English** · [Français](README.fr.md)
 
-Lightweight monitoring for Linux machines, written in Go: metrics, logs,
+Lightweight monitoring for Linux, Windows and FreeBSD machines, written in Go: metrics, logs,
 alerts, notifications and dashboards in **one small server**, fed by agents
 that **open no port**.
 
@@ -41,6 +41,18 @@ machines (mirador-agent) ──HTTPS, push──▶ mirador-server ──▶ web
   SNMP, UniFi, IP address management (DHCP leases from dnsmasq, Pi-hole,
   ISC dhcpd, Kea), LAN collector.
 - Prometheus exporters (node_exporter, NUT…) read by the LAN collector.
+- Probes: HTTP(S), TCP, ping and DNS, from the server (outside view) or a
+  LAN collector; TLS certificate expiry; services found on the LAN
+  proposed as probes in one click.
+- Hardware: server management cards (iDRAC, iLO, Supermicro, XClarity…
+  through Redfish or IPMI, read only), Proxmox Backup Server (last backup
+  of each VM / container, datastore space).
+- "Unusual for this time of day" bands and change markers (updates,
+  restarts) on the charts.
+- Public status page (applications, 90-day availability, incidents).
+- Single sign-on (OpenID Connect) and accounts limited to a site or group.
+- `mirador-agent -diagnostic`: tells why a machine no longer sends (DNS,
+  firewall, certificate, token, clock).
 - Import of existing Prometheus / vmalert rules.
 - Interface in English and French.
 
@@ -99,8 +111,8 @@ Data retention*) to your disk. Details: `PROGRES.md` (SPEC § 167).
 Agents: Linux (any distribution with systemd: Debian, Ubuntu, RHEL,
 Rocky, Fedora, openSUSE…; amd64, arm64, armv7), < 30 MiB of memory;
 Windows (Server 2016+, 10, 11; amd64, arm64), installed as a service with
-one PowerShell command or an MSI package (GPO, Intune), see
-[docs/en/agents.md](docs/en/agents.md).
+one PowerShell command or an MSI package (GPO, Intune); FreeBSD 14 and 15
+(amd64, arm64). See [docs/en/agents.md](docs/en/agents.md).
 
 ## Documentation
 
@@ -123,7 +135,9 @@ one PowerShell command or an MSI package (GPO, Intune), see
 
 Passwords Argon2id, **2FA required**, CSRF protection, strict CSP (no inline
 script), login lock-out, read / admin roles, audit log. Per-machine agent
-tokens (hashed, revocable, optionally bound to an address), ingestion quotas.
+tokens (hashed, revocable, optionally bound to an address, renewed
+automatically every 90 days), ingestion quotas. Optional single sign-on
+(OpenID Connect).
 Secrets and backups encrypted at rest. CI: tests with race detector, fuzzing,
 gosec, govulncheck, licence check.
 
