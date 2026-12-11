@@ -3065,6 +3065,9 @@ après installation** (CPU du serveur sur le VPS).
 - Règles › « Exclure… » (ou sur une alerte : « Ne plus alerter pour X
   avec cette règle ») : cocher les machines. Pas de date de fin, aussi
   pour les règles des modèles. L'alerte en cours de la machine se ferme.
+- Grand parc : un champ avec suggestions (pas une case par machine) ;
+  un groupe ou un site entier s'exclut aussi (« groupe:X », « site:X ») et
+  suit le parc (machine ajoutée plus tard au groupe : exclue aussi).
 - Code 2FA (ou mode administration), audit dans Règles › Modifications.
 - Coût : négligeable (petite table lue quand les règles changent).
 - Tests : `go test ./...`, `make verif`, gosec réussis.

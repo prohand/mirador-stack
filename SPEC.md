@@ -13196,6 +13196,11 @@ seuil par machine (règles de modèle seulement).
     début du nom) ; plusieurs noms séparés par des espaces ou des
     virgules ; une étiquette `instance` hors parc (sonde, équipement,
     `ip:port`) s'y tape aussi.
+- **Groupe ou site entier** (retour du 12/12) : « groupe:X » ou
+  « site:X », proposés dans les suggestions avec leur nombre de machines.
+  L'exclusion suit le parc : une machine ajoutée plus tard au groupe est
+  exclue aussi ; une machine qui en sort est de nouveau surveillée (vu en
+  10 s au plus). Affiché en clair : « Sauf : groupe sauvegarde, pbs ».
 - Liste rangée à part (réglage `alertes.sauf` : règle → noms) : elle vaut
   pour les règles livrées, importées **et gérées par un modèle** (le
   modèle réécrit sa règle sans toucher à la liste). Le PromQL ne change
@@ -13213,6 +13218,9 @@ seuil par machine (règles de modèle seulement).
 ### Coût
 - Une lecture du réglage quand les règles changent ; puis une recherche
   dans une petite table par série et par évaluation : négligeable.
+- Groupe ou site : lecture de (nom, site, groupe) des machines toutes les
+  10 s, **seulement** si une règle exclut un groupe ou un site (petite
+  table, quelques Kio en mémoire pour 1 000 machines).
 
 ### Menaces
 - Cacher une panne : réservé aux admins, code 2FA, audit, liste visible
@@ -13226,6 +13234,11 @@ seuil par machine (règles de modèle seulement).
   contrôle, trop long, trop de noms, règle invalide) ; moteur : l'alerte
   de la machine exclue se ferme, l'autre reste, liste vidée : revient ;
   pas d'audit si rien ne change.
+- `alertes` (groupe et site) : machines du groupe et du site exclues ;
+  machine ajoutée plus tard au groupe exclue sans changer la liste ;
+  machine sortie du groupe de nouveau surveillée ; sans exclusion de
+  groupe, la table n'est plus lue ; noms de groupe / site invalides
+  refusés.
 - `console` : page (aucune case par machine du parc, parc en
   suggestions, « ajouter » prérempli, exclues cochées et retirées des
   suggestions), refus sans code, noms

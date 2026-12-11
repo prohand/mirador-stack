@@ -130,8 +130,10 @@ type etatRegle struct {
 	decalage time.Duration // étale les évaluations dans l'intervalle
 	prochain time.Time
 	alertes  map[uint64]*Alerte
-	// sauf : machines (étiquette instance) exclues de la règle (SPEC § 202).
-	sauf map[string]bool
+	// sauf : machines (étiquette instance), « groupe:X » et « site:X »
+	// exclus de la règle (SPEC § 202) ; avecCibles : un groupe ou un site.
+	sauf       map[string]bool
+	avecCibles bool
 
 	// Santé (affichée par la commande regles, métriques internes).
 	derniere     time.Time
@@ -185,6 +187,10 @@ type Moteur struct {
 	// partis : noms sortis du parc depuis le démarrage (machine supprimée
 	// ou renommée), pour que l'interface les cache tout de suite (§ 160).
 	partis map[string]bool
+	// cibles : site et groupe de chaque machine (« site:X », « groupe:Y »),
+	// pour les exclusions par groupe ou site (SPEC § 202) ; relus toutes
+	// les 10 s, seulement si une règle en a. Remplacée d'un bloc.
+	cibles map[string][]string
 	// parc : copie de machines et partis pour l'interface, lue SANS le
 	// verrou du moteur (correctif 0.6.49). Le moteur garde son verrou en
 	// attendant la base (ecrire) ; l'interface lit cette liste au milieu de
@@ -279,7 +285,7 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 			m.regles[d.Nom] = r
 		}
 		r.def, r.expr = d, e
-		r.sauf = nil
+		r.sauf, r.avecCibles = nil, avecCibles(sauf[d.Nom])
 		for _, inst := range sauf[d.Nom] {
 			if r.sauf == nil {
 				r.sauf = map[string]bool{}
@@ -310,6 +316,7 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 	}
 	m.generation = gen
 	m.mu.Unlock()
+	m.chargerCibles(ctx) // exclusion par groupe ou site ajoutée : tout de suite
 	m.ecrire(ctx)
 	m.envoyer(evs)
 	m.opt.Journal.Info("règles d'alerte chargées", "actives", len(vues), "total", len(defs))
@@ -421,6 +428,7 @@ func (m *Moteur) Boucle(ctx context.Context) {
 			}
 			// Sondes ou machines changées par un autre chemin que l'interface.
 			sondes, machines := m.chargerSondes(ctx), m.chargerMachines(ctx)
+			m.chargerCibles(ctx) // groupe ou site d'une machine changé
 			if sondes || machines {
 				m.fermerRetirees(ctx)
 			}
@@ -609,7 +617,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	// Définition copiée sous le verrou : la requête tourne sans lui, et
 	// Recharger peut remplacer r.def et r.expr pendant ce temps.
 	m.mu.Lock()
-	def, expr, sauf := r.def, r.expr, r.sauf
+	def, expr, sauf, cibles := r.def, r.expr, r.sauf, m.cibles
 	m.mu.Unlock()
 	res, err := m.requete(ctx, m.exprEvaluee(&def), ts)
 	// « Ouvrir » (SPEC § 46) : machines qui avaient des données pour cette
@@ -646,7 +654,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	enGrace := ts.Before(m.debut.Add(m.opt.Grace))
 	for _, x := range res {
 		etq := etiquettesAlerte(x.etq, &r.def)
-		if sauf[etq.Get("instance")] {
+		if exclue(etq.Get("instance"), sauf, cibles) {
 			continue // machine exclue de la règle (SPEC § 202) : son alerte se ferme
 		}
 		if m.retiree(etq) {
@@ -715,7 +723,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		apres := r.def.apresAbsence()
 		for _, inst := range recentes {
 			derniere, muette := m.muette(inst, ts)
-			if sauf[inst] || !muette || ts.Sub(derniere) < apres || r.instanceEnAlerte(inst) {
+			if exclue(inst, sauf, cibles) || !muette || ts.Sub(derniere) < apres || r.instanceEnAlerte(inst) {
 				continue
 			}
 			etq := etiquettesAlerte(labels.FromStrings("instance", inst), &r.def)

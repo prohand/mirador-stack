@@ -46,7 +46,8 @@ type ligneRegle struct {
 	// alors que dans le modèle (ici : activer ou désactiver).
 	Modele *modeles.Modele
 	Lien   string // page du modèle
-	// Sauf : machines exclues de la règle (SPEC § 202).
+	// Sauf : machines, groupes et sites exclus de la règle, en clair
+	// (SPEC § 202).
 	Sauf []string
 }
 
@@ -117,7 +118,7 @@ func (c *Console) pageRegles(q *req) {
 	groupes := map[string]*groupeRegles{}
 	var noms []string
 	for _, r := range rs {
-		l := ligneRegle{R: r, Sante: sante[r.Nom], Sauf: sauf[r.Nom]}
+		l := ligneRegle{R: r, Sante: sante[r.Nom], Sauf: textesSauf(q, sauf[r.Nom])}
 		l.Modele, l.Lien = modeleDeRegle(r)
 		d.Total++
 		if r.Active {
@@ -374,7 +375,7 @@ func (c *Console) pageModifierRegle(q *req) {
 				return
 			}
 			sauf, _ := alertes.LireSauf(q.r.Context(), c.db)
-			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes), Sauf: sauf[r.Nom]})
+			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes), Sauf: textesSauf(q, sauf[r.Nom])})
 			return
 		}
 	}

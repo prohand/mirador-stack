@@ -24,7 +24,7 @@ func TestReglesSaufEtListe(t *testing.T) {
 	if _, err := alertes.Enregistrer(t.Context(), b.c.db, rs, "test", m); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('pbs', 'approuvee', 'agent', 1, ?), ('web1', 'approuvee', 'agent', 1, ?)`,
+	if _, err := b.db.Exec(`INSERT INTO machines(nom, statut, type, groupe, cree_le, vu_le) VALUES ('pbs', 'approuvee', 'agent', 'sauvegarde', 1, ?), ('web1', 'approuvee', 'agent', '', 1, ?)`,
 		m.Unix(), m.Unix()); err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +106,20 @@ func TestReglesSaufEtListe(t *testing.T) {
 	// Historique des modifications de la règle : ligne d'audit.
 	if _, corps, _ = b.get(cl, "/rules/history?regle=DisqueTest"); !strings.Contains(corps, "Machines exclues") {
 		t.Error("historique : exclusion absente")
+	}
+	// Groupe entier : proposé en suggestion, accepté, montré en clair.
+	if _, corps, _ = b.get(cl, "/rules/except/ModeleTest"); !strings.Contains(corps, `<option value="groupe:sauvegarde" label="groupe sauvegarde : 1 machine, et celles ajoutées plus tard">`) {
+		t.Error("suggestion du groupe absente")
+	}
+	b.post(cl, "/rules/except", url.Values{"csrf": {csrf}, "nom": {"ModeleTest"}, "machine": {"web1"}, "autres": {"groupe:sauvegarde"}, "code": {b.code(secret)}})
+	if s, _ := alertes.LireSauf(t.Context(), b.c.db); strings.Join(s["ModeleTest"], ",") != "groupe:sauvegarde,web1" {
+		t.Errorf("groupe : %v", s)
+	}
+	if _, corps, _ = b.get(cl, "/rules?q=ModeleTest"); !strings.Contains(corps, "Sauf : groupe sauvegarde, web1") {
+		t.Error("liste : groupe pas en clair")
+	}
+	if _, corps, _ = b.get(cl, "/rules/except/ModeleTest"); !strings.Contains(corps, `value="groupe:sauvegarde" checked> groupe sauvegarde (1 machine)`) {
+		t.Error("page : groupe exclu pas en clair")
 	}
 	// Tout décocher : plus rien.
 	b.post(cl, "/rules/except", url.Values{"csrf": {csrf}, "nom": {"DisqueTest"}, "code": {b.code(secret)}})

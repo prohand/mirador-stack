@@ -1020,6 +1020,11 @@
   "La règle ne déclenche plus d'alerte pour ces machines ; les autres restent surveillées. Pas de date de fin : décocher pour revenir. Pour une pause courte (travaux), préférer un silence.": "The rule no longer raises alerts for these machines; the others stay monitored. No end date: untick to undo. For a short pause (works), use a silence instead.",
   "Exclues, ou en alerte pour cette règle": "Excluded, or alerting for this rule",
   "Cochée : exclue. Décocher puis enregistrer pour surveiller de nouveau.": "Ticked: excluded. Untick then save to monitor it again.",
-  "nom de la machine": "machine name",
-  "Suggestions en tapant le début du nom. Plusieurs : séparer par des espaces ou des virgules. Hors parc (sonde, équipement) : l'étiquette instance.": "Suggestions as you type the start of the name. Several: separate with spaces or commas. Outside the fleet (probe, device): the instance label."
+  "groupe %s": "group %s",
+  "site %s": "site %s",
+  "%s : %d machine(s), et celles ajoutées plus tard": "%s: %d machine(s), and those added later",
+  "%s (%d machine(s))": "%s (%d machine(s))",
+  "machine, groupe:nom ou site:nom": "machine, groupe:name or site:name",
+  "Suggestions en tapant le début du nom. Un groupe ou un site entier (groupe:nom, site:nom) suit le parc : une machine ajoutée plus tard y est exclue aussi. Plusieurs : séparer par des espaces ou des virgules. Hors parc (sonde, équipement) : l'étiquette instance.": "Suggestions as you type the start of the name. A whole group or site (groupe:name, site:name) follows the fleet: a machine added to it later is excluded too. Several: separate with spaces or commas. Outside the fleet (probe, device): the instance label.",
+  "%s %q invalide": "invalid %s %q"
 }

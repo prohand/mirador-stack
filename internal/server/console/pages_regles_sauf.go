@@ -4,6 +4,7 @@ package console
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -27,7 +28,8 @@ import (
 // choixSauf : une case de la page.
 type choixSauf struct {
 	Nom      string
-	Coche    bool // déjà exclue
+	Texte    string // en clair : « groupe sauvegarde (3 machines) »
+	Coche    bool   // déjà exclue
 	EnAlerte bool
 	HorsParc bool // pas une machine du parc (sonde, équipement, ancien nom)
 }
@@ -36,9 +38,33 @@ type donneesSauf struct {
 	Nom     string
 	Choix   []choixSauf
 	Exclus  []string
-	Parc    []string // suggestions du champ « Ajouter »
-	Ajouter string   // prérempli (lien de la fiche d'une alerte)
-	Modele  string   // titre du modèle qui gère la règle, vide sinon
+	Parc    []suggestionSauf // suggestions du champ « Ajouter »
+	Ajouter string           // prérempli (lien de la fiche d'une alerte)
+	Modele  string           // titre du modèle qui gère la règle, vide sinon
+}
+
+// suggestionSauf : une suggestion du champ « Ajouter » (machine, groupe
+// ou site ; Texte : libellé montré à côté).
+type suggestionSauf struct{ Valeur, Texte string }
+
+// texteSauf : nom d'une exclusion en clair (« groupe X », « site X » ou le
+// nom de la machine).
+func texteSauf(q *req, n string) string {
+	switch genre, v, _ := alertes.CibleSauf(n); genre {
+	case "groupe":
+		return q.Tf("groupe %s", v)
+	case "site":
+		return q.Tf("site %s", v)
+	}
+	return n
+}
+
+func textesSauf(q *req, l []string) []string {
+	out := make([]string, len(l))
+	for i, n := range l {
+		out[i] = texteSauf(q, n)
+	}
+	return out
 }
 
 func (c *Console) pageSaufRegle(q *req) {
@@ -56,19 +82,46 @@ func (c *Console) pageSaufRegle(q *req) {
 	if m, _ := modeleDeRegle(r); m != nil {
 		d.Modele = m.Titre
 	}
+	// Suggestions : groupes et sites d'abord (ils suivent le parc : une
+	// machine ajoutée plus tard au groupe est exclue aussi), puis les
+	// machines. Déjà exclus : en cases, pas en suggestions.
 	parc := map[string]bool{}
+	nb := map[string]int{} // « groupe:X » / « site:X » → nombre de machines
+	var machines []string
 	ms, _ := c.machines(q.r.Context())
 	for _, m := range ms {
-		if m.Statut == "approuvee" {
-			parc[m.Nom] = true
-			if !slices.Contains(d.Exclus, m.Nom) {
-				d.Parc = append(d.Parc, m.Nom)
-			}
+		if m.Statut != "approuvee" {
+			continue
+		}
+		parc[m.Nom] = true
+		machines = append(machines, m.Nom)
+		if m.Groupe != "" {
+			nb["groupe:"+m.Groupe]++
+		}
+		if m.Site != "" {
+			nb["site:"+m.Site]++
 		}
 	}
-	slices.Sort(d.Parc)
+	cibles := slices.Sorted(maps.Keys(nb))
+	slices.Sort(machines)
+	for _, n := range append(cibles, machines...) {
+		if slices.Contains(d.Exclus, n) {
+			continue
+		}
+		txt := ""
+		if k, ok := nb[n]; ok {
+			txt = q.Tf("%s : %d machine(s), et celles ajoutées plus tard", texteSauf(q, n), k)
+		}
+		d.Parc = append(d.Parc, suggestionSauf{n, accorderTexteL(q.l, txt)})
+	}
 	for _, n := range d.Exclus {
-		d.Choix = append(d.Choix, choixSauf{Nom: n, Coche: true, HorsParc: !parc[n]})
+		ch := choixSauf{Nom: n, Texte: texteSauf(q, n), Coche: true}
+		if k, ok := nb[n]; ok {
+			ch.Texte = accorderTexteL(q.l, q.Tf("%s (%d machine(s))", ch.Texte, k))
+		} else if _, _, cible := alertes.CibleSauf(n); !cible {
+			ch.HorsParc = !parc[n]
+		}
+		d.Choix = append(d.Choix, ch)
 	}
 	// Machines en alerte pour la règle (non exclues), après les exclues.
 	var enAlerte []choixSauf
@@ -78,7 +131,7 @@ func (c *Console) pageSaufRegle(q *req) {
 			if a.Regle != r.Nom || inst == "" || slices.Contains(d.Exclus, inst) || slices.ContainsFunc(enAlerte, func(x choixSauf) bool { return x.Nom == inst }) {
 				continue
 			}
-			enAlerte = append(enAlerte, choixSauf{Nom: inst, EnAlerte: true, HorsParc: !parc[inst]})
+			enAlerte = append(enAlerte, choixSauf{Nom: inst, Texte: inst, EnAlerte: true, HorsParc: !parc[inst]})
 		}
 	}
 	slices.SortFunc(enAlerte, func(a, b choixSauf) int { return strings.Compare(strings.ToLower(a.Nom), strings.ToLower(b.Nom)) })
