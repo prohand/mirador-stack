@@ -22,6 +22,7 @@ import (
 //	smartctl_device_attribute{device,attribute_name,attribute_value_type="raw"}
 //	ssl_cert_not_after_timestamp_seconds{path,cn,issuer} (+ not_before)
 //	ssl_certs_found_total, ssl_certs_read_errors_total
+//	mirador_pbs_* (datastores Proxmox Backup Server, voir AjouterPBS)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -154,6 +155,9 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 			AjouterDetailSauvegarde(b, t.Source, t.Nom, t.Detail)
 		}
 	}
+
+	// Datastores Proxmox Backup Server (SPEC § 198).
+	AjouterPBS(b, res.PBS)
 
 	if pf := res.PareFeu; pf != nil && !r.SansPareFeu {
 		l := [2]metrics.Label{metrics.L("tool", pf.Outil), metrics.L("policy", pf.Politique)}

@@ -369,3 +369,21 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   service already monitored is not suggested again; the probe runs from
   the collector that found it.
 - Refused by a collector with `MIRADOR_SONDES=non`.
+
+<a id="pbs"></a>
+## Proxmox Backup Server
+
+- **What it is**: on the PBS machine page (System tab), each datastore
+  with its space, and each backup group (vm/100, ct/105, host/…,
+  namespaces included) with the date of its last complete backup and
+  its number of snapshots (SPEC § 198).
+- **How**: the agent installed on the PBS; its root helper reads
+  `/etc/proxmox-backup/datastore.cfg` and the datastore folders every
+  15 min. No API, no token, nothing to set up.
+- **Name**: the group comment in PBS, otherwise the VM name if a
+  Proxmox VE node of the fleet knows it.
+- **Alert** *SauvegardePBSAncienne*: no complete backup for 36 h. After
+  8 days, the group is taken as abandoned (VM deleted): no more alert.
+  Weekly backups: raise the threshold in Rules.
+- PBS tasks (garbage collection, verify, prune, sync) are already on the
+  Scheduled tasks page.

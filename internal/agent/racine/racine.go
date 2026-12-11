@@ -51,7 +51,9 @@ type Resultat struct {
 	DisquesVM map[string]DisqueVM `json:"disques_vm,omitempty"`
 	DisquesLe time.Time           `json:"disques_le,omitempty"`
 	// Tâches Proxmox VE / Proxmox Backup Server (sauvegardes…), SPEC § 80.
-	Taches  []TacheProxmox `json:"taches,omitempty"`
+	Taches []TacheProxmox `json:"taches,omitempty"`
+	// PBS : datastores de Proxmox Backup Server (SPEC § 198, format 8).
+	PBS     []DatastorePBS `json:"pbs,omitempty"`
 	Erreurs []string       `json:"erreurs,omitempty"`
 }
 
@@ -145,6 +147,12 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 	r.Proxmox = pve
 	// Sauvegardes et tâches Proxmox (rien hors Proxmox : fichiers absents).
 	r.Taches = lireTachesProxmox()
+	// Datastores PBS (SPEC § 198 ; rien hors PBS : configuration absente).
+	pbs, err := lireDatastoresPBS()
+	if err != nil {
+		r.Erreurs = append(r.Erreurs, "datastores PBS : "+err.Error())
+	}
+	r.PBS = pbs
 	return r
 }
 

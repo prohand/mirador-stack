@@ -195,6 +195,18 @@ func ReglesMirador() []Regle {
 			Gravite:     Critique,
 			Resume:      "Tâche {{ $labels.tache }} en retard sur {{ $labels.instance }}",
 			Description: "La tâche planifiée n'a pas tourné à temps (fréquence attendue et marge : Sondes › Tâches planifiées)."}),
+		// Proxmox Backup Server (SPEC § 198) : groupe (vm/100, ct/105…) sans
+		// nouvelle sauvegarde depuis 36 h. Au-delà de 8 jours, le groupe est
+		// pris pour abandonné (VM supprimée) : plus d'alerte, il reste
+		// visible sur la fiche du PBS.
+		m(Regle{Nom: "SauvegardePBSAncienne", Groupe: "taches", Intervalle: Duree(5 * time.Minute),
+			Expr: `(time() - mirador_pbs_groupe_derniere_timestamp_seconds) > 36 * 3600 ` +
+				`and (time() - mirador_pbs_groupe_derniere_timestamp_seconds) < 8 * 86400`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Pas de sauvegarde de {{ $labels.groupe }} depuis plus de 36 h sur {{ $labels.instance }} (datastore {{ $labels.datastore }})",
+			Description: "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. " +
+				"Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver)."}),
 		// Anomalies des tâches suivies (SPEC § 95) : durée bien plus longue
 		// que d'habitude, tâche qui tourne trop longtemps, sauvegarde d'une
 		// VM bien plus petite que la fois d'avant.

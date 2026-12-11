@@ -3015,6 +3015,22 @@ après installation** (CPU du serveur sur le VPS).
   par port ouvert, un point par jour.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Proxmox Backup Server (SPEC § 198) **[À valider]**
+
+- Fiche du PBS › Système : place de chaque datastore, dernière sauvegarde
+  complète et nombre d'instantanés par VM / CT ; alerte
+  SauvegardePBSAncienne (36 h). Lu par l'assistant root, sans API.
+- Coût mesuré : 1,9 ms et 715 Kio par passage (50 groupes × 60).
+- À vérifier sur ton PBS après la mise à jour de l'agent (15 min après) :
+
+  ```
+  sudo systemctl start mirador-agent-root.service
+  sudo python3 -c "import json; d=json.load(open('/run/mirador-agent/root.json')); print(d.get('format'), json.dumps(d.get('pbs'), indent=1)[:3000])"
+  ```
+
+  Attendu : `8`, puis tes datastores et groupes (vm/…, ct/…).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

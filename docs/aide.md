@@ -373,3 +373,22 @@ aucun exporteur (même règle que les sondes).
   la sonde ; un service déjà surveillé n'est pas reproposé ; la sonde est
   faite depuis le collecteur qui l'a trouvé.
 - Refusé par un collecteur qui a `MIRADOR_SONDES=non`.
+
+<a id="pbs"></a>
+## Proxmox Backup Server
+
+- **Ce que c'est** : sur la fiche du PBS (onglet Système), chaque
+  datastore avec sa place, et chaque groupe de sauvegarde (vm/100,
+  ct/105, host/…, espaces de noms compris) avec la date de sa dernière
+  sauvegarde complète et son nombre d'instantanés (SPEC § 198).
+- **Comment** : l'agent installé sur le PBS ; son assistant root lit
+  `/etc/proxmox-backup/datastore.cfg` et les dossiers des datastores
+  toutes les 15 min. Pas d'API, pas de token, rien à régler.
+- **Nom** : commentaire du groupe dans PBS, sinon le nom de la VM si un
+  nœud Proxmox VE du parc la connaît.
+- **Alerte** *SauvegardePBSAncienne* : pas de sauvegarde complète depuis
+  36 h. Au-delà de 8 jours, le groupe est pris pour abandonné (VM
+  supprimée) : plus d'alerte. Sauvegarde hebdomadaire : allonger le seuil
+  dans Règles.
+- Les tâches de PBS (nettoyage, vérification, élagage, synchronisation)
+  sont déjà sur la page Tâches planifiées.

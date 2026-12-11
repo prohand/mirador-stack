@@ -753,5 +753,18 @@
   "réponse inattendue du serveur": "unexpected answer from the server",
   "erreur réseau": "network error",
   "coupures d'envoi dans les dernières 24 h": "sending outages in the last 24 h",
-  "Token de %s renouvelé automatiquement": "Token of %s renewed automatically"
+  "Token de %s renouvelé automatiquement": "Token of %s renewed automatically",
+  "%d en retard": "%d late",
+  "%s utilisés sur %s": "%s used of %s",
+  "Aucun groupe de sauvegarde dans ce datastore.": "No backup group in this datastore.",
+  "Dernière sauvegarde": "Last backup",
+  "Instantanés": "Snapshots",
+  "Lu toutes les 15 min par l'assistant root de l'agent, dans les dossiers des datastores (sans API). « En retard » : pas de sauvegarde complète depuis 36 h ; au-delà de 8 jours, le groupe est pris pour abandonné (VM supprimée). Alerte : SauvegardePBSAncienne.": "Read every 15 min by the agent's root helper, in the datastore folders (no API). \"Late\": no complete backup for 36 h; after 8 days, the group is taken as abandoned (VM deleted). Alert: SauvegardePBSAncienne.",
+  "Plus de 500 groupes : les suivants ne sont pas lus.": "More than 500 groups: the next ones are not read.",
+  "datastore(s)": "datastore(s)",
+  "espace de noms": "namespace",
+  "sauvegardes PBS en retard": "late PBS backups",
+  "aucune sauvegarde complète": "no complete backup",
+  "ancienne (groupe abandonné ?)": "old (abandoned group?)",
+  "en retard": "late"
 }

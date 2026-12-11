@@ -972,5 +972,6 @@
   "Conteneur %s tué faute de mémoire (vu par l'agent en direct)": "Container %s killed for lack of memory (seen live by the agent)",
   "Conteneur %s : test de santé en échec (vu par l'agent en direct)": "Container %s: health check failing (seen live by the agent)",
   "Conteneur %s arrêté, code de sortie %s (vu par l'agent en direct)": "Container %s stopped, exit code %s (seen live by the agent)",
-  "Conteneur %s : %s (vu par l'agent en direct)": "Container %s: %s (seen live by the agent)"
+  "Conteneur %s : %s (vu par l'agent en direct)": "Container %s: %s (seen live by the agent)",
+  "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver).": "Last complete snapshot of the group in the Proxmox Backup Server datastore, read by the PBS agent. Weekly backups: raise the threshold in the rule (or turn it off)."
 }

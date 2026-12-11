@@ -12925,3 +12925,68 @@ restaient à saisir un par un.
   ses options).
 - Doc : aide (FR/EN) « Sondes : services trouvés sur le LAN »,
   administration (veto).
+
+## 198. Proxmox Backup Server : datastores et dernière sauvegarde par groupe (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, à valider]**
+
+Avant : sur le PBS, seules les tâches (nettoyage, vérification, élagage,
+synchronisation : § 80, § 95) étaient suivies. Rien ne disait « la VM 105
+n'a plus de sauvegarde depuis 3 jours », ni la place des datastores.
+
+### 198.1 Ce qui est fait
+- Assistant root (format **8**), sur le PBS seulement
+  (`/etc/proxmox-backup/datastore.cfg` absent ailleurs : rien) :
+  - liste des datastores (nom, chemin absolu ; 20 au plus) ;
+  - place du système de fichiers (statfs : total, disponible) ;
+  - groupes `vm|ct|host/<id>`, espaces de noms compris (`ns/<nom>`,
+    imbriqués, 7 niveaux) ; **500 groupes au plus** en tout (« tronqué ») ;
+  - par groupe : nombre d'instantanés (dossiers datés), date du dernier
+    **complet** (manifeste `index.json.blob` présent : une sauvegarde en
+    cours n'en a pas), 1re ligne du commentaire (`notes`, 60 caractères).
+- Agent : `mirador_pbs_datastore_octets{datastore,type}`,
+  `mirador_pbs_datastore_groupes`, `mirador_pbs_datastore_tronque`,
+  `mirador_pbs_groupe_derniere_timestamp_seconds{datastore,ns,groupe}`,
+  `mirador_pbs_groupe_instantanes`, `mirador_pbs_groupe_info{…,notes}`.
+- Fiche du PBS › Système : bloc « Proxmox Backup Server » (jauge par
+  datastore ; groupes en retard d'abord ; nom de la VM pris du
+  commentaire, sinon de `mirador_pve_invite_info` si l'identifiant est
+  unique dans le parc) ; pastille sur l'onglet.
+- Règle **SauvegardePBSAncienne** (avertissement, 30 min) : dernier
+  complet entre 36 h et 8 jours. Au-delà, groupe pris pour abandonné (VM
+  supprimée) : plus d'alerte, il reste sur la fiche (« ancienne »).
+- Pas d'API ni de token : rien à créer dans PBS. L'option « API en
+  lecture seule (rôle Audit) » depuis un collecteur reste possible plus
+  tard pour un PBS sans agent (boîtier, hébergé).
+
+### Coût
+- Assistant root (toutes les 15 min) : mesuré **1,9 ms et 715 Kio**
+  (passagers) pour 50 groupes × 60 instantanés : des listes de dossiers
+  et une vérification par groupe.
+- Fichier root.json : ~150 octets par groupe (500 au plus : ~75 Kio,
+  sous la limite de 1 Mio).
+- Séries : 2 à 3 par groupe (typiquement 20 groupes : ~60 séries).
+- Fiche : une requête instantanée de plus (séries de la machine), une
+  sur les noms des invités s'il y a des groupes.
+
+### Menaces
+- Les dossiers des datastores appartiennent au compte `backup` (exposé au
+  web par PBS) : l'assistant root ne suit **aucun lien** (`os.ReadDir`
+  donne le type sans suivre ; seuls les vrais dossiers sont parcourus ;
+  manifeste testé avec `Lstat` ; `notes` lu sans lien, 4 Kio au plus).
+- Profondeur et nombre bornés (7 niveaux, 500 groupes, 20 datastores) :
+  une arborescence piégée ne fait pas tourner l'assistant sans fin.
+- Textes lus (noms, commentaires) : UTF-8 valide, sans caractère de
+  contrôle, bornés ; affichés échappés.
+- Aucun programme lancé, aucune connexion, rien écrit dans PBS.
+- Chemin des datastores lu dans un fichier de root (`root:backup 0640`).
+- Service root inchangé : lecture via `CAP_DAC_READ_SEARCH` (déjà là) ;
+  un datastore sous `/home` n'est pas lu (`ProtectHome=yes`, gardé).
+
+### Tests
+- `racine` : configuration (chemin relatif refusé), datastore absent,
+  groupes et espaces de noms imbriqués, instantané en cours ignoré, notes
+  nettoyées, lien de groupe et de notes ignorés, place, plafond de 500,
+  rien hors PBS.
+- `collect` : séries. `console` : fiche (place en To, ordre des états,
+  nom de l'invité, commentaire, espace de noms, pastille ; rien sur une
+  autre machine), tri vm/9 < vm/100.
+- À confirmer sur le PBS de l'utilisateur (commande dans PROGRES).
