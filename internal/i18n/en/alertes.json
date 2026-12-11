@@ -976,5 +976,7 @@
   "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver).": "Last complete snapshot of the group in the Proxmox Backup Server datastore, read by the PBS agent. Weekly backups: raise the threshold in the rule (or turn it off).",
   "Santé signalée par la carte (iDRAC, iLO…). Détail : fiche de l'équipement, bloc « Matériel », et journal de la carte.": "Health reported by the card (iDRAC, iLO…). Details: device page, \"Hardware\" block, and the card's log.",
   "Bloc d'alimentation, ventilateur ou température signalé critique par la carte de gestion.": "Power supply, fan or temperature reported critical by the management card.",
-  "Le collecteur n'arrive plus à lire la carte (cause : page du collecteur, carte « Cartes de gestion »).": "The collector can no longer read the card (cause: collector page, \"Management cards\" card)."
+  "Le collecteur n'arrive plus à lire la carte (cause : page du collecteur, carte « Cartes de gestion »).": "The collector can no longer read the card (cause: collector page, \"Management cards\" card).",
+  "Sauvegarde Proxmox en échec sur {{ $labels.instance }}{{ if $labels.vm }} : {{ $labels.vm }} {{ $labels.nom }}{{ else }} ({{ $labels.tache }}){{ end }}": "Proxmox backup failed on {{ $labels.instance }}{{ if $labels.vm }}: {{ $labels.vm }} {{ $labels.nom }}{{ else }} ({{ $labels.tache }}){{ end }}",
+  "La dernière sauvegarde vzdump a échoué. Cause et historique : Tâches planifiées. L'alerte se ferme à la prochaine sauvegarde réussie.": "The last vzdump backup failed. Cause and history: Scheduled tasks. The alert closes at the next successful backup."
 }

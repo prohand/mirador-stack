@@ -225,6 +225,17 @@ func ReglesMirador() []Regle {
 			Gravite:     Critique,
 			Resume:      "Tâche {{ $labels.tache }} en retard sur {{ $labels.instance }}",
 			Description: "La tâche planifiée n'a pas tourné à temps (fréquence attendue et marge : Sondes › Tâches planifiées)."}),
+		// Sauvegardes Proxmox VE en échec (SPEC § 201) : active d'office, sans
+		// avoir à « suivre » la tâche. Une alerte par VM / conteneur en échec
+		// (étiquettes vm, nom) ; travail en échec sans détail par VM
+		// (stockage injoignable…) : une alerte pour le travail. Tâche suivie :
+		// rien ici, TacheEnEchec* parle déjà (pas de doublon).
+		m(Regle{Nom: "SauvegardeProxmoxEnEchec", Groupe: "taches",
+			Expr:    ExprSauvegardeProxmoxEnEchec,
+			Gravite: Critique,
+			Resume:  "Sauvegarde Proxmox en échec sur {{ $labels.instance }}{{ if $labels.vm }} : {{ $labels.vm }} {{ $labels.nom }}{{ else }} ({{ $labels.tache }}){{ end }}",
+			Description: "La dernière sauvegarde vzdump a échoué. Cause et historique : Tâches planifiées. " +
+				"L'alerte se ferme à la prochaine sauvegarde réussie."}),
 		// Proxmox Backup Server (SPEC § 198) : groupe (vm/100, ct/105…) sans
 		// nouvelle sauvegarde depuis 36 h. Au-delà de 8 jours, le groupe est
 		// pris pour abandonné (VM supprimée) : plus d'alerte, il reste

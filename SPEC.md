@@ -13135,3 +13135,40 @@ même ») : la partie est testée sur simulations seulement.
 - `console` : en-tête et type du fichier de règles, exclusions, flash
   gardé après un préchargement ; courbes dans la page identiques à la
   demande à part, 4 au plus, rien pour un préchargement.
+
+## 201. Alerte d'office pour une sauvegarde Proxmox en échec (12/12, demande de l'utilisateur : « il y a pas moyen de faire plus simple ? ») **[Fait, à valider]**
+
+Avant : un vzdump en échec ne donnait une alerte que si la tâche était
+« suivie » (Tâches planifiées, rien suivi d'office, § 80). Sinon, seule
+SauvegardePBSAncienne prévenait, 36 h plus tard. La règle existante
+SauvegardeEnEchec (groupe mirador) ne concerne que la sauvegarde du
+serveur mirador lui-même.
+
+### 201.1 Ce qui est fait
+- Règle **SauvegardeProxmoxEnEchec** (groupe « taches », **critique**,
+  active d'office, posée aussi sur une installation existante au
+  démarrage du serveur ; supprimée, elle ne revient pas) :
+  - une alerte par VM / conteneur en échec dans la dernière sauvegarde
+    (`mirador_tache_vm{source="pve"} == 0` : « … sur pve1 : 101 base ») ;
+  - travail en échec sans détail par VM (stockage injoignable, PBS
+    arrêté…) : une alerte pour le travail (`mirador_tache_code != 0`) ;
+  - tâche déjà suivie : rien ici (TacheEnEchec* parle déjà, pas de
+    doublon) ;
+  - se ferme à la sauvegarde réussie suivante.
+- Rien ne change sur les agents (séries déjà envoyées, § 89).
+- Le **retard** (sauvegarde pas lancée) demande toujours de suivre la
+  tâche : sans elle, mirador ne connaît pas l'heure attendue.
+
+### Coût
+- Une règle de plus, évaluée chaque minute sur quelques séries par nœud
+  Proxmox : négligeable.
+
+### Menaces
+- Aucune nouvelle donnée ni entrée : séries déjà reçues ; textes des
+  étiquettes (nom de VM) bornés à la réception, échappés à l'affichage.
+
+### Tests
+- `alertes` : VM en échec (une alerte), travail en échec sans détail
+  (une alerte), réussie (rien), tâche suivie (rien), timer systemd
+  (rien) ; texte du résumé dans les deux cas ; règle critique et active.
+- Compteurs de règles mis à jour (`taches`, e2e).

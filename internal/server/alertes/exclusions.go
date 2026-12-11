@@ -30,6 +30,12 @@ const (
 	exprVMSansSauvegardeAvant = `mirador_pve_invite_sans_sauvegarde == 1`
 )
 
+// ExprSauvegardeProxmoxEnEchec : VM / conteneur en échec dans la dernière
+// sauvegarde vzdump, ou travail en échec sans détail par VM ; tâches
+// suivies écartées (leurs règles TacheEnEchec* s'en chargent).
+const ExprSauvegardeProxmoxEnEchec = `(mirador_tache_vm{source="pve"} == 0 or on (instance, source, tache) mirador_tache_code{source="pve"} != 0) ` +
+	`unless on (instance, source, tache) mirador_tache_suivie`
+
 const cleInvitesExclus = "taches.invites_exclus"
 
 // InviteExclu : un invité (VM, CT) d'un nœud exclu de la règle.

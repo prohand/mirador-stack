@@ -3052,6 +3052,14 @@ après installation** (CPU du serveur sur le VPS).
   demande de moins par courbe). +24 Kio avant gzip pour 4 courbes.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Sauvegarde Proxmox en échec : alerte d'office (SPEC § 201) **[À valider]**
+
+- Règle **SauvegardeProxmoxEnEchec** (critique), active sans rien cocher :
+  une alerte par VM en échec, ou par travail si l'échec arrive avant les
+  VM. Se ferme à la sauvegarde réussie suivante. Serveur seulement.
+- Coût : une règle de plus, négligeable.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
