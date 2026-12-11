@@ -13187,9 +13187,15 @@ seuil par machine (règles de modèle seulement).
   - la fiche d'une alerte (« Ne plus alerter pour X avec cette règle » :
     la case de la machine arrive cochée, rien n'est enregistré avant le
     bouton).
-- Cases des machines du parc, des machines en alerte pour la règle et
-  des noms déjà exclus ; champ « Autres noms » pour une étiquette
-  `instance` hors parc (sonde, équipement, `ip:port`).
+- Pensée pour un grand parc (retour du 12/12 : « avec un grand parc ce
+  n'est pas pratique pour cocher les machines ») : pas une case par
+  machine du parc.
+  - Cases seulement pour les machines déjà exclues (décocher = retirer)
+    et celles en alerte pour cette règle (cocher = exclure).
+  - Champ « Ajouter » avec suggestions (machines du parc, en tapant le
+    début du nom) ; plusieurs noms séparés par des espaces ou des
+    virgules ; une étiquette `instance` hors parc (sonde, équipement,
+    `ip:port`) s'y tape aussi.
 - Liste rangée à part (réglage `alertes.sauf` : règle → noms) : elle vaut
   pour les règles livrées, importées **et gérées par un modèle** (le
   modèle réécrit sa règle sans toucher à la liste). Le PromQL ne change
@@ -13220,7 +13226,9 @@ seuil par machine (règles de modèle seulement).
   contrôle, trop long, trop de noms, règle invalide) ; moteur : l'alerte
   de la machine exclue se ferme, l'autre reste, liste vidée : revient ;
   pas d'audit si rien ne change.
-- `console` : page (cases, « ajouter » coché), refus sans code, noms
+- `console` : page (aucune case par machine du parc, parc en
+  suggestions, « ajouter » prérempli, exclues cochées et retirées des
+  suggestions), refus sans code, noms
   invalides refusés, règle de modèle acceptée, liste affichée sur la
   règle et dans la liste, historique, liste vidée.
 

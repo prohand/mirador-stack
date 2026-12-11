@@ -2,13 +2,15 @@
 <h1>{{t "Machines exclues"}} : {{t (nomAlerte .D.Nom)}}{{if not (egal (nomAlerte .D.Nom) .D.Nom)}} <small class="doux">{{.D.Nom}}</small>{{end}}</h1>
 {{template "onglets-regles" ""}}
 <section class="carte">
-<p>{{t "La règle ne déclenche plus d'alerte pour les machines cochées ; les autres restent surveillées. Pas de date de fin : décocher pour revenir. Pour une pause courte (travaux), préférer un silence."}}</p>
+<p>{{t "La règle ne déclenche plus d'alerte pour ces machines ; les autres restent surveillées. Pas de date de fin : décocher pour revenir. Pour une pause courte (travaux), préférer un silence."}}</p>
 {{with .D.Modele}}<p class="aide">{{tf "Règle gérée par le modèle « %s » : la liste reste valable quand le modèle change." (t .)}}</p>{{end}}
 {{if .Admin}}<form method="post" action="/rules/except" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="nom" value="{{.D.Nom}}">
-{{if .D.Choix}}<fieldset><legend>{{t "Ne pas alerter pour"}}</legend><div class="cases-sauf">
-{{range .D.Choix}}<label class="case"><input type="checkbox" name="machine" value="{{.Nom}}"{{if .Coche}} checked{{end}}> {{.Nom}}{{if .EnAlerte}} <span class="pastille erreur">{{t "en alerte"}}</span>{{else if .Inconnue}} <small class="doux">{{t "hors parc"}}</small>{{end}}</label>{{end}}
-</div></fieldset>{{end}}
-<label>{{t "Autres noms (étiquette instance : sonde, équipement… ; un par ligne)"}} <textarea name="autres" rows="2" maxlength="4000"></textarea></label>
+{{if .D.Choix}}<fieldset><legend>{{t "Exclues, ou en alerte pour cette règle"}}</legend><div class="cases-sauf">
+{{range .D.Choix}}<label class="case"><input type="checkbox" name="machine" value="{{.Nom}}"{{if .Coche}} checked{{end}}> {{.Nom}}{{if .EnAlerte}} <span class="pastille erreur">{{t "en alerte"}}</span>{{end}}{{if .HorsParc}} <small class="doux">{{t "hors parc"}}</small>{{end}}</label>{{end}}
+</div><small class="aide">{{t "Cochée : exclue. Décocher puis enregistrer pour surveiller de nouveau."}}</small></fieldset>{{else}}<p class="doux">{{t "Aucune machine exclue."}}</p>{{end}}
+<label>{{t "Ajouter"}} <input name="autres" list="parc-sauf" value="{{.D.Ajouter}}" maxlength="4000" autocomplete="off" placeholder="{{t "nom de la machine"}}"{{if .D.Ajouter}} autofocus{{end}}></label>
+<datalist id="parc-sauf">{{range .D.Parc}}<option value="{{.}}">{{end}}</datalist>
+<small class="aide">{{t "Suggestions en tapant le début du nom. Plusieurs : séparer par des espaces ou des virgules. Hors parc (sonde, équipement) : l'étiquette instance."}}</small>
 <div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>
 </form>
 {{else}}{{if .D.Exclus}}<p>{{range $i, $n := .D.Exclus}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}</p>{{else}}<p class="doux">{{t "Aucune machine exclue."}}</p>{{end}}{{end}}

@@ -54,10 +54,12 @@ func TestReglesSaufEtListe(t *testing.T) {
 		t.Errorf("onglet Import / export : %d", code)
 	}
 
-	// Page des exclusions : machines du parc ; lien « ajouter » de la fiche
-	// d'une alerte : case cochée.
+	// Page des exclusions (grand parc : pas une case par machine) : parc
+	// en suggestions ; lien « ajouter » de la fiche d'une alerte : champ
+	// prérempli.
 	code, corps, _ := b.get(cl, "/rules/except/DisqueTest?ajouter=web1")
-	if code != 200 || !strings.Contains(corps, `value="pbs">`) || !strings.Contains(corps, `value="web1" checked>`) {
+	if code != 200 || !strings.Contains(corps, `<option value="pbs">`) || !strings.Contains(corps, `name="autres" list="parc-sauf" value="web1"`) ||
+		strings.Contains(corps, `type="checkbox" name="machine"`) {
 		t.Fatalf("page des exclusions : %d", code)
 	}
 	if code, _, _ := b.get(cl, "/rules/except/Inconnue"); code != http.StatusNotFound {
@@ -72,15 +74,20 @@ func TestReglesSaufEtListe(t *testing.T) {
 		t.Fatalf("enregistré sans code : %v", s)
 	}
 	code, _, h := b.post(cl, "/rules/except", url.Values{"csrf": {csrf}, "nom": {"DisqueTest"}, "machine": {"pbs"},
-		"autres": {"192.0.2.7:9100\nsonde-x"}, "code": {b.code(secret)}})
+		"autres": {"192.0.2.7:9100 sonde-x,"}, "code": {b.code(secret)}})
 	if code != http.StatusSeeOther || !strings.HasPrefix(h.Get("Location"), "/rules?q=DisqueTest") {
 		t.Fatalf("enregistrement : %d %s", code, h.Get("Location"))
 	}
 	if s, _ := alertes.LireSauf(t.Context(), b.c.db); strings.Join(s["DisqueTest"], ",") != "192.0.2.7:9100,pbs,sonde-x" {
 		t.Fatalf("liste : %v", s)
 	}
+	// Exclues : en cases cochées, retirées des suggestions.
+	_, corps, _ = b.get(cl, "/rules/except/DisqueTest")
+	if !strings.Contains(corps, `value="pbs" checked>`) || !strings.Contains(corps, `value="sonde-x" checked>`) || strings.Contains(corps, `<option value="pbs">`) {
+		t.Error("exclues : cases ou suggestions")
+	}
 	// Nom invalide : refusé, rien ne change.
-	b.post(cl, "/rules/except", url.Values{"csrf": {csrf}, "nom": {"DisqueTest"}, "autres": {"a b"}, "machine": {"x y"}, "code": {b.code(secret)}})
+	b.post(cl, "/rules/except", url.Values{"csrf": {csrf}, "nom": {"DisqueTest"}, "autres": {"a\x01b"}, "machine": {"x y"}, "code": {b.code(secret)}})
 	if s, _ := alertes.LireSauf(t.Context(), b.c.db); len(s["DisqueTest"]) != 3 {
 		t.Errorf("nom invalide accepté : %v", s)
 	}

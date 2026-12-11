@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 
 	"mirador-stack/internal/server/alertes"
 )
@@ -17,20 +18,27 @@ import (
 // fiche d'une alerte (« Ne plus alerter pour cette machine »). Vaut aussi
 // pour les règles gérées par un modèle.
 
-// choixSauf : une case de la page (machine du parc, machine en alerte pour
-// la règle ou nom déjà exclu).
+// Page pensée pour un grand parc (retour du 12/12 : « avec un grand parc
+// ce n'est pas pratique de cocher ») : pas une case par machine du parc.
+// Cases seulement pour les machines déjà exclues (décocher = retirer) et
+// celles en alerte pour la règle (cocher = exclure) ; les autres
+// s'ajoutent dans un champ avec suggestions (liste des machines du parc).
+
+// choixSauf : une case de la page.
 type choixSauf struct {
 	Nom      string
-	Coche    bool
+	Coche    bool // déjà exclue
 	EnAlerte bool
-	Inconnue bool // pas une machine du parc (sonde, équipement, ancien nom)
+	HorsParc bool // pas une machine du parc (sonde, équipement, ancien nom)
 }
 
 type donneesSauf struct {
-	Nom    string
-	Choix  []choixSauf
-	Exclus []string
-	Modele string // titre du modèle qui gère la règle, vide sinon
+	Nom     string
+	Choix   []choixSauf
+	Exclus  []string
+	Parc    []string // suggestions du champ « Ajouter »
+	Ajouter string   // prérempli (lien de la fiche d'une alerte)
+	Modele  string   // titre du modèle qui gère la règle, vide sinon
 }
 
 func (c *Console) pageSaufRegle(q *req) {
@@ -48,46 +56,44 @@ func (c *Console) pageSaufRegle(q *req) {
 	if m, _ := modeleDeRegle(r); m != nil {
 		d.Modele = m.Titre
 	}
-	// Cases : machines du parc, puis celles en alerte pour la règle, puis
-	// les noms exclus qui ne sont ni l'un ni l'autre. Lien « ajouter » de
-	// la fiche d'une alerte : la case arrive cochée (rien n'est enregistré
-	// avant le bouton).
-	ajouter := strings.TrimSpace(q.r.URL.Query().Get("ajouter"))
-	vus := map[string]int{}
-	ajout := func(n string, inconnue bool) *choixSauf {
-		if i, ok := vus[n]; ok {
-			return &d.Choix[i]
-		}
-		vus[n] = len(d.Choix)
-		d.Choix = append(d.Choix, choixSauf{Nom: n, Inconnue: inconnue, Coche: slices.Contains(d.Exclus, n) || n == ajouter})
-		return &d.Choix[len(d.Choix)-1]
-	}
+	parc := map[string]bool{}
 	ms, _ := c.machines(q.r.Context())
 	for _, m := range ms {
 		if m.Statut == "approuvee" {
-			ajout(m.Nom, false)
-		}
-	}
-	if c.opt.Alertes != nil {
-		for _, a := range c.opt.Alertes.EnCours() {
-			if inst := a.Etiquettes.Get("instance"); a.Regle == r.Nom && inst != "" {
-				ajout(inst, true).EnAlerte = true
+			parc[m.Nom] = true
+			if !slices.Contains(d.Exclus, m.Nom) {
+				d.Parc = append(d.Parc, m.Nom)
 			}
 		}
 	}
+	slices.Sort(d.Parc)
 	for _, n := range d.Exclus {
-		ajout(n, true)
+		d.Choix = append(d.Choix, choixSauf{Nom: n, Coche: true, HorsParc: !parc[n]})
 	}
-	if ajouter != "" {
-		if _, err := alertes.NettoyerSauf([]string{ajouter}); err == nil {
-			ajout(ajouter, true)
+	// Machines en alerte pour la règle (non exclues), après les exclues.
+	var enAlerte []choixSauf
+	if c.opt.Alertes != nil {
+		for _, a := range c.opt.Alertes.EnCours() {
+			inst := a.Etiquettes.Get("instance")
+			if a.Regle != r.Nom || inst == "" || slices.Contains(d.Exclus, inst) || slices.ContainsFunc(enAlerte, func(x choixSauf) bool { return x.Nom == inst }) {
+				continue
+			}
+			enAlerte = append(enAlerte, choixSauf{Nom: inst, EnAlerte: true, HorsParc: !parc[inst]})
 		}
 	}
-	slices.SortFunc(d.Choix, func(a, b choixSauf) int { return strings.Compare(strings.ToLower(a.Nom), strings.ToLower(b.Nom)) })
+	slices.SortFunc(enAlerte, func(a, b choixSauf) int { return strings.Compare(strings.ToLower(a.Nom), strings.ToLower(b.Nom)) })
+	d.Choix = append(d.Choix, enAlerte...)
+	// Lien « ajouter » de la fiche d'une alerte : champ prérempli (rien
+	// n'est enregistré avant le bouton).
+	if v := strings.TrimSpace(q.r.URL.Query().Get("ajouter")); v != "" && !slices.Contains(d.Exclus, v) {
+		if _, err := alertes.NettoyerSauf([]string{v}); err == nil {
+			d.Ajouter = v
+		}
+	}
 	c.rendre(q, "regle-sauf", q.Tf("Machines exclues : %s", q.T(libelleRegle(r.Nom))), "regles", d)
 }
 
-// postSaufRegle : enregistre la liste (cases cochées + « autres noms »).
+// postSaufRegle : enregistre la liste (cases cochées + champ « Ajouter »).
 // Exclure une machine fait taire ses alertes : code 2FA ou mode
 // administration, comme pour changer la règle.
 func (c *Console) postSaufRegle(q *req) {
@@ -104,7 +110,7 @@ func (c *Console) postSaufRegle(q *req) {
 	}
 	noms := q.r.PostForm["machine"]
 	noms = append(noms, strings.FieldsFunc(q.r.PostFormValue("autres"), func(r rune) bool {
-		return r == '\n' || r == '\r' || r == ',' || r == ';'
+		return r == ',' || r == ';' || unicode.IsSpace(r) // un nom n'a jamais d'espace
 	})...)
 	noms, err := alertes.NettoyerSauf(noms)
 	if err == nil {

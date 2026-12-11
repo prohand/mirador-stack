@@ -983,7 +983,6 @@
   "Aucune : la règle vaut pour toutes les machines.": "None: the rule applies to every machine.",
   "Aucune machine exclue.": "No machine excluded.",
   "Aucune règle ne correspond.": "No rule matches.",
-  "Autres noms (étiquette instance : sonde, équipement… ; un par ligne)": "Other names (instance label: probe, device…; one per line)",
   "Avec machines exclues (%d)": "With excluded machines (%d)",
   "Chercher une règle (nom, expression)": "Search a rule (name, expression)",
   "Chercher une règle": "Search a rule",
@@ -996,13 +995,11 @@
   "Import / export des règles": "Rules import / export",
   "Import / export": "Import / export",
   "Importer un autre fichier": "Import another file",
-  "La règle ne déclenche plus d'alerte pour les machines cochées ; les autres restent surveillées. Pas de date de fin : décocher pour revenir. Pour une pause courte (travaux), préférer un silence.": "The rule no longer raises alerts for the ticked machines; the others stay monitored. No end date: untick to undo. For a short pause (works), use a silence instead.",
   "Les groupes sans alerte ni erreur sont repliés.": "Groups without alerts or errors are collapsed.",
   "Machines exclues : %s": "Excluded machines: %s",
   "Machines exclues": "Excluded machines",
   "Modifications de cette règle": "Changes to this rule",
   "Ne pas alerter pour certaines machines": "Do not alert for some machines",
-  "Ne pas alerter pour": "Do not alert for",
   "Ne plus alerter pour %s avec cette règle": "Stop alerting for %s with this rule",
   "Pas d'alerte pour :": "No alert for:",
   "Règle gérée par le modèle « %s » : la liste reste valable quand le modèle change.": "Rule managed by the “%s” template: the list stays valid when the template changes.",
@@ -1019,5 +1016,10 @@
   "%d règles avec exclusions au plus": "%d rules with exclusions at most",
   "liste des machines exclues abîmée : %w": "excluded machines list damaged: %w",
   "Machines exclues de la règle %s changées": "Excluded machines of rule %s changed",
-  "nom de règle invalide": "invalid rule name"
+  "nom de règle invalide": "invalid rule name",
+  "La règle ne déclenche plus d'alerte pour ces machines ; les autres restent surveillées. Pas de date de fin : décocher pour revenir. Pour une pause courte (travaux), préférer un silence.": "The rule no longer raises alerts for these machines; the others stay monitored. No end date: untick to undo. For a short pause (works), use a silence instead.",
+  "Exclues, ou en alerte pour cette règle": "Excluded, or alerting for this rule",
+  "Cochée : exclue. Décocher puis enregistrer pour surveiller de nouveau.": "Ticked: excluded. Untick then save to monitor it again.",
+  "nom de la machine": "machine name",
+  "Suggestions en tapant le début du nom. Plusieurs : séparer par des espaces ou des virgules. Hors parc (sonde, équipement) : l'étiquette instance.": "Suggestions as you type the start of the name. Several: separate with spaces or commas. Outside the fleet (probe, device): the instance label."
 }
