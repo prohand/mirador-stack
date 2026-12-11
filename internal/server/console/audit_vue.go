@@ -107,6 +107,7 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"config_agent":                     "Configuration des agents changée (%s)",
 	"jeton_cree":                       "Jeton d'enrôlement créé",
 	"token_manuel":                     "Jeton d'une machine créé à la main (%s)",
+	"token_renouvele":                  "Token de %s renouvelé automatiquement",
 	"token_remis":                      "Jeton remis à la machine %s",
 	"enrolement_demande":               "Demande d'enrôlement de %s",
 	"equipement_cree":                  "Équipement %s créé",

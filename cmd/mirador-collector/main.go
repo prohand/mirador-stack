@@ -192,7 +192,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	nf.PartagerRefus(a.RefusToken()) // même suivi du token refusé (A6)
 	// « Vérifier maintenant » (SPEC § 108) : essais demandés dans l'interface.
 	decl := &collecteur.Declencheurs{Journal: journal}
-	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée)
+	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée, token renouvelé)
 	if cfg.Serveur != "" {
 		// Direct : processus lus chez le compagnon sans réseau (il voit toute
 		// la machine ; le collecteur ne voit que lui-même).
@@ -205,7 +205,7 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 			Installateur: majagent.NewInstallateur(*dossierBin, *chemin),
 			Redemarrer: func(raison string) {
 				journal.Info("redémarrage demandé", "raison", raison)
-				surPlace.Store(raison == distant.RaisonConfiguration)
+				surPlace.Store(distant.SurPlace(raison))
 				arreter() // arrêt propre ; systemd relance le collecteur
 			}}
 		go lien.Tourner(ctx)

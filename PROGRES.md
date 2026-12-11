@@ -2997,6 +2997,14 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : rien tant que l'envoi marche ; une petite requête par coupure.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Renouvellement du token (SPEC § 196) **[À valider]**
+
+- Token d'agent changé tout seul tous les 90 jours ; l'ancien reste
+  valable jusqu'au premier usage du nouveau, puis 24 h. Jamais de blocage.
+- Migration 0058 (`tokens.expire_le`, `tokens.remplace_id`).
+- Coût : une petite requête par jour et par agent.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

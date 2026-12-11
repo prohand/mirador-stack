@@ -512,7 +512,7 @@ func (c *Console) postEmetteur(q *req, m flotte.InfoMachine, action string) (str
 func (c *Console) celluleDirect(ctx context.Context, e flotte.Equipement, t time.Time) (cellule, bool) {
 	var n int
 	var version string
-	if err := c.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tokens WHERE machine_id = ? AND revoque_le = 0),
+	if err := c.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tokens WHERE machine_id = ? AND revoque_le = 0 AND remplace_id = 0 AND expire_le = 0),
 		COALESCE((SELECT version_agent FROM machines WHERE id = ?), '')`, e.ID, e.ID).Scan(&n, &version); err != nil || n == 0 {
 		return cellule{}, false
 	}

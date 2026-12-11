@@ -194,10 +194,12 @@ func creerJeton(ctx context.Context, db *sql.DB, duree time.Duration, machines i
 }
 
 // TokenCreeLe : date du token actif le plus récent d'une machine (0 :
-// aucun token actif).
+// aucun token actif). Renouvellement en cours (SPEC § 196) : ni le token
+// remis pas encore utilisé, ni l'ancien en délai de grâce ne comptent ;
+// il en reste un, celui que la machine utilise.
 func TokenCreeLe(ctx context.Context, db *sql.DB, machine int64) (int64, error) {
 	var t sql.NullInt64
-	err := db.QueryRowContext(ctx, `SELECT max(cree_le) FROM tokens WHERE machine_id = ? AND revoque_le = 0`, machine).Scan(&t)
+	err := db.QueryRowContext(ctx, `SELECT max(cree_le) FROM tokens WHERE machine_id = ? AND revoque_le = 0 AND remplace_id = 0 AND expire_le = 0`, machine).Scan(&t)
 	return t.Int64, err
 }
 
@@ -205,7 +207,7 @@ func TokenCreeLe(ctx context.Context, db *sql.DB, machine int64) (int64, error) 
 func ListerMachines(ctx context.Context, db *sql.DB) ([]InfoMachine, error) {
 	rows, err := db.QueryContext(ctx, `SELECT m.id, m.nom, m.type, m.statut, m.site, m.env, m.groupe, m.version_agent, m.architecture,
 		m.version_cible, m.ip_enrolement, m.ips_autorisees, m.derniere_ip, m.maj_essai, m.maj_echec, m.vu_le, m.battement_le, m.cree_le,
-		(SELECT count(*) FROM tokens t WHERE t.machine_id = m.id AND t.revoque_le = 0),
+		(SELECT count(*) FROM tokens t WHERE t.machine_id = m.id AND t.revoque_le = 0 AND t.remplace_id = 0 AND t.expire_le = 0),
 		EXISTS(SELECT 1 FROM jetons_enrolement j WHERE j.machine_id = m.id AND j.nom != ''),
 		EXISTS(SELECT 1 FROM jetons_enrolement j WHERE j.machine_id = m.id AND j.parent_id != 0),
 		m.capacites, m.demarrage_le, m.empreinte_vue, m.empreinte_liee, m.adresse_vue

@@ -752,5 +752,6 @@
   "reverse proxy sans réponse de mirador": "reverse proxy got no answer from mirador",
   "réponse inattendue du serveur": "unexpected answer from the server",
   "erreur réseau": "network error",
-  "coupures d'envoi dans les dernières 24 h": "sending outages in the last 24 h"
+  "coupures d'envoi dans les dernières 24 h": "sending outages in the last 24 h",
+  "Token de %s renouvelé automatiquement": "Token of %s renewed automatically"
 }

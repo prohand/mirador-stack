@@ -17,6 +17,12 @@ server. Français : [../agents.md](../agents.md).
 The token is single-use and expires (1 h, 24 h or 7 days). It is shown only
 once. For many machines, see [Mass installation](#mass-installation).
 
+The machine's token is **changed automatically every 90 days**: the agent
+receives the new one, saves it and restarts; the old one stays valid for
+24 h after the first send with the new one. Nothing to do (a "token
+renewed automatically" line in the audit log). A token given by hand
+(Telegraf, script) is never changed.
+
 ## Linux
 
 Any distribution **with systemd**: Debian, Ubuntu, RHEL, Rocky, Alma,

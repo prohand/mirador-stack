@@ -12769,3 +12769,73 @@ que dans le journal de la machine.
   sans token), 100 par machine, suppression de la machine.
 - `console` : bloc et pastille sur la fiche, absent sans coupure.
 - Vérifié dans la démo (vps-web, onglet Activité).
+
+## 196. Renouvellement automatique du token (11/12, demande de l'utilisateur, revue des agents point 3) **[Fait, à valider]**
+
+Avant : le token d'une machine ne changeait jamais (sauf « Nouveau
+token » à la main, qui exige de le recopier sur la machine). Un token
+volé il y a un an marchait toujours.
+
+### 196.1 Déroulé, sans risque de blocage
+1. Une fois par jour (première demande 10 min à 1 h après le démarrage),
+   l'agent demande `POST /api/agent/v1/token` avec son token actuel.
+2. Le serveur décide : token de moins de **90 jours** → 204, rien.
+   Sinon il crée un token neuf (`remplace_id` = l'ancien), le remet dans
+   la réponse (`Cache-Control: no-store`) et l'écrit au journal d'audit
+   (« Token de pc renouvelé automatiquement », sans le token). L'ancien
+   reste valable.
+3. L'agent écrit le neuf (fichier temporaire 0600 puis renommage : jamais
+   de fichier à moitié écrit) puis redémarre **sur place** (même
+   mécanisme que pour une configuration modifiée, Linux, FreeBSD,
+   Windows).
+4. Premier usage du neuf : le serveur pose une fin à l'ancien
+   (`expire_le` = maintenant + **24 h** : lots en route, autre processus),
+   puis le refuse comme un token révoqué. La purge le note révoqué puis
+   l'efface.
+
+Échec à une étape (réponse perdue, disque plein, agent arrêté) : l'ancien
+marche toujours. À la demande suivante, le token remis mais jamais utilisé
+est révoqué et un autre est remis.
+
+### 196.2 Qui est concerné
+- Seuls les agents et collecteurs récents qui le demandent. Un token
+  donné à Telegraf ou à un script (« Nouveau token ») n'est jamais
+  changé : rien ne le demande.
+- Pas de demande si le dossier du token n'est pas modifiable par l'agent
+  (token posé par l'administrateur, mode sans mirador-server), pendant
+  l'essai d'une mise à jour, ni quand le token est refusé.
+- Serveur d'avant le § 196 (404) : l'agent n'insiste pas.
+- Fiche machine : toujours « 1 token actif » pendant un renouvellement
+  (ni le neuf pas encore utilisé, ni l'ancien en délai de grâce ne sont
+  comptés).
+
+### Coût
+- Agent : une petite requête par jour ; un redémarrage sur place tous les
+  90 jours. Serveur : une ligne de plus dans `tokens` pendant 24 h ; la
+  vérification d'un token lit deux colonnes de plus (même requête
+  indexée) ; une écriture au premier usage d'un token renouvelé.
+- Migration 0058 : deux colonnes (`expire_le`, `remplace_id`).
+
+### Menaces
+- Le neuf n'est remis qu'à une requête authentifiée par l'ancien (mêmes
+  contrôles : adresses autorisées, empreinte de la machine, limites) ;
+  rien de plus qu'avant n'est exposé.
+- Token volé : il cesse de marcher au plus 90 jours + 24 h après sa
+  création, au lieu de jamais. Si le voleur demande le renouvellement
+  avant l'agent, l'agent légitime garde l'ancien 24 h puis est refusé :
+  la fiche machine le montre (refus, coupure d'envoi « token refusé »),
+  ce qui révèle le vol ; « Nouveau token » le règle.
+- Token jamais écrit dans un journal ni un en-tête ; réponse non mise en
+  cache ; en base, seulement son empreinte SHA-256.
+- Fichier écrit de façon atomique, 0600, dans le dossier de l'agent
+  (droits hérités sous Windows : SYSTEM, administrateurs, service).
+
+### Tests
+- `flotte` : récent → 204 ; vieux → 200 ; réponse « perdue » puis
+  nouvelle demande (premier remis révoqué) ; ancien valable avant le
+  premier usage du neuf, puis 23 h oui / 25 h non ; un seul token actif
+  affiché ; pas de second renouvellement ; audit sans le token ; sans
+  token 401.
+- `distant` : 204, 3 réponses mal formées (ancien gardé), 200 (fichier
+  0600, aucun reste, relance sur place), 404, dossier non modifiable.
+- Doc : « Le principe » (agents, FR/EN).

@@ -216,14 +216,14 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 	if cfg.Docker != "" && cfg.DockerMetriques {
 		veilleur.Docker = cfg.Docker
 	}
-	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée)
+	var surPlace atomic.Bool // relance sur place demandée (configuration modifiée, token renouvelé)
 	if cfg.Serveur != "" {
 		lien := &distant.Lien{Cfg: cfg, Locale: locale, Token: token, Client: client, Journal: journal,
 			Empreinte:    config.EmpreinteMachine(""),
 			Installateur: installateur(*dossierBin, *chemin),
 			Redemarrer: func(raison string) {
 				journal.Info("redémarrage demandé", "raison", raison)
-				surPlace.Store(raison == distant.RaisonConfiguration)
+				surPlace.Store(distant.SurPlace(raison))
 				arreterCollecte() // arrêt propre ; systemd relance l'agent
 			},
 			Verifier: a.VerifierMaintenant,

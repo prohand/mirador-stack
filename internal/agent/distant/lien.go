@@ -83,6 +83,9 @@ type Lien struct {
 
 	// Rythmes (modifiables dans les tests).
 	rythmeBattement, rythmeConfig, rythmeMaj, delaiEssai, premierDelai time.Duration
+	// premierDelaiToken, rythmeToken : demandes de renouvellement du token
+	// (SPEC § 196 ; 0 = rythmes normaux, raccourcis dans les tests).
+	premierDelaiToken, rythmeToken time.Duration
 	// delaiProxy : sans battement réussi dans ce délai, le proxy choisi dans
 	// l'interface est abandonné pour le réglage local (SPEC § 174).
 	delaiProxy time.Duration
@@ -161,6 +164,7 @@ func (l *Lien) Tourner(ctx context.Context) {
 	}
 	lancer(l.boucleBattement)
 	lancer(l.boucleConfig)
+	lancer(l.boucleToken) // renouvellement du token (SPEC § 196)
 	if l.Installateur != nil {
 		lancer(l.surveillerEssai)
 		if l.Cfg.MajAuto {

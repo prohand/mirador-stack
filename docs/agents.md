@@ -18,6 +18,12 @@ Le jeton est à usage unique et expire (1 h, 24 h ou 7 jours). Il n'est
 affiché qu'une fois. Pour beaucoup de machines, voir
 [Installation en masse](#installation-en-masse).
 
+Le token de la machine est **changé tout seul tous les 90 jours** : l'agent
+reçoit le nouveau, l'enregistre et redémarre ; l'ancien reste valable 24 h
+après le premier envoi avec le nouveau. Rien à faire (ligne « Token de …
+renouvelé automatiquement » dans le journal d'audit). Un token donné à la
+main (Telegraf, script) n'est jamais changé.
+
 ## Linux
 
 Toute distribution **avec systemd** : Debian, Ubuntu, RHEL, Rocky, Alma,

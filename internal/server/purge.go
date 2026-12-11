@@ -36,6 +36,9 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		{`DELETE FROM maintenances WHERE recurrence = '' AND fin > 0 AND fin < ?`, []any{avantMs}},
 		// Jetons d'installation expirés et jamais liés à une machine.
 		{`DELETE FROM jetons_enrolement WHERE expire_le < ? AND machine_id IS NULL`, []any{avant}},
+		// Tokens remplacés dont le délai de grâce est fini (SPEC § 196) :
+		// déjà refusés, notés révoqués pour être effacés plus tard.
+		{`UPDATE tokens SET revoque_le = expire_le WHERE expire_le > 0 AND expire_le < ? AND revoque_le = 0`, []any{t.Unix()}},
 		// Tokens d'agent révoqués.
 		{`DELETE FROM tokens WHERE revoque_le > 0 AND revoque_le < ?`, []any{avant}},
 		// Notes d'incident (l'incident, une alerte, part avec l'historique).
