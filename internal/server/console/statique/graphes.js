@@ -487,8 +487,13 @@ var mettre = function (t) {
     if (el.comparer === undefined) { el.comparer = comparerTout; }
     if (el.btnComparer) { el.btnComparer.classList.toggle("actif", !!el.comparer); }
     if (el.comparer && source !== "apercu") { source += "&comparer=1"; }
-    var donneesPretes = source === "apercu"
-      ? Promise.resolve(JSON.parse(el.getAttribute("data-json") || "{}"))
+    // Premières courbes d'un tableau (R2, SPEC § 200) : données posées dans
+    // la page, servies une fois ; les rafraîchissements les redemandent.
+    var dansPage = el.getAttribute("data-json");
+    if (source !== "apercu" && dansPage !== null) { el.removeAttribute("data-json"); }
+    var direct = source === "apercu" || (dansPage !== null && !el.comparer);
+    var donneesPretes = direct
+      ? Promise.resolve(JSON.parse(dansPage || "{}"))
       : fetch(source, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
         .then(function (r) {
           if (r.status === 401) { window.location = "/login"; return null; }

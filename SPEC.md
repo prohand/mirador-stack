@@ -12990,3 +12990,148 @@ n'a plus de sauvegarde depuis 3 jours », ni la place des datastores.
   nom de l'invité, commentaire, espace de noms, pastille ; rien sur une
   autre machine), tri vm/9 < vm/100.
 - À confirmer sur le PBS de l'utilisateur (commande dans PROGRES).
+
+## 199. Cartes de gestion des serveurs : iDRAC, iLO, IPMI (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, à valider]**
+
+Avant : rien sur le matériel des serveurs (ventilateur en panne, bloc
+d'alimentation tombé, barrette signalée) tant que le système tourne.
+L'utilisateur n'a pas de telle carte mais l'a demandé (« rajoute quand
+même ») : la partie est testée sur simulations seulement.
+
+### 199.1 Ce qui est fait
+- Clé `bmc` de la configuration du collecteur (capacité `bmc` : un
+  collecteur plus ancien ne la reçoit pas). 20 cartes au plus, une par
+  équipement rattaché ; intervalle 2 min (1 à 15 min).
+- Deux protocoles, **lecture seule** :
+  - **Redfish** (HTTPS, cartes récentes : iDRAC 8/9, iDRAC 7 fw ≥ 2.40,
+    iLO 4 fw ≥ 2.30, iLO 5/6/7, Supermicro X10+, XClarity, OpenBMC) :
+    `Systems` (santé, alimentation, processeurs, mémoire), `Chassis` →
+    `Thermal` (températures, ventilateurs) et `Power` (blocs,
+    consommation), `Managers` (firmware). 4 membres par collection.
+    Écrit à la main (`net/http`) : aucune dépendance.
+  - **IPMI 2.0 lanplus** (UDP 623, cartes anciennes) : état du châssis et
+    capteurs à seuils, par `github.com/bougou/go-ipmi` (Apache-2.0).
+- Séries `job="bmc"`, `instance` = l'équipement : `up`,
+  `mirador_bmc_info{protocole,fabricant,modele,firmware}`,
+  `mirador_bmc_allume`, `mirador_bmc_sante{partie}` (0 OK, 1 avert., 2
+  critique), `mirador_bmc_capteur_sante{type,capteur}`,
+  `mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur{unite}`,
+  `mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info{empreinte}`,
+  `mirador_releve_erreur{motif}`.
+- Interface : page du collecteur › Collecte › bloc « Cartes de gestion »
+  (ajout, modification, retrait, épinglage du certificat en un clic) ;
+  fiche de l'équipement › bloc « Matériel » (parties, températures,
+  ventilateurs, alimentations, consommation).
+- Règles (groupe « materiel ») : **BmcSanteDegradee** (10 min),
+  **BmcSanteCritique** et **BmcCapteurEnPanne** (critique, 5 min),
+  **BmcInjoignable** (15 min).
+
+### Coût
+- Lecture Redfish mesurée : **0,9 ms et 71 Kio** alloués (serveur de test
+  compris, connexion gardée), 7 requêtes, toutes les 2 min. Une vraie
+  carte répond en 0,5 à 3 s : c'est l'attente, pas le processeur.
+- Binaire du collecteur : **+568 Kio** (go-ipmi et ses dépendances
+  `google/uuid`, `kr/pretty`, `kr/text`, `go-internal/fmtsort`). Écrire
+  la session RMCP+ (RAKP, HMAC, AES-CBC) soi-même serait risqué : accepté.
+  Agent et serveur : inchangés (go-ipmi n'est que dans le collecteur).
+- Séries : ~20 à 40 par carte. Fiche : 2 requêtes instantanées de plus,
+  seulement pour un équipement relevé par un collecteur.
+
+### Menaces
+- **Compte de la carte** : le formulaire demande un compte en lecture
+  seule ; le collecteur n'envoie que des GET Redfish et des commandes
+  IPMI de lecture (aucune commande de châssis, ni marche, ni arrêt).
+- **Mot de passe** : chiffré sur le serveur (comme SNMP, § 23), déchiffré
+  à l'envoi au seul collecteur ; jamais réaffiché, jamais dans l'audit
+  ni dans un message d'erreur ; gardé à la modification seulement si
+  adresse, protocole, utilisateur et empreinte ne changent pas (sinon il
+  irait vers une autre machine).
+- **Redfish** : adresse du LAN seulement (contrôle de l'adresse jointe,
+  même après DNS : `ControleLAN`), pas de proxy, pas de redirection ;
+  seuls les chemins relatifs `/redfish/v1…` sont suivis (un lien absolu
+  vers ailleurs est ignoré) ; 2 Mio par réponse ; 45 s par lecture.
+- **Certificat** : épinglage SHA-256 (TOFU) ; l'empreinte épinglée vient
+  des séries du collecteur, pas du formulaire. Sans épinglage, le
+  certificat n'est pas vérifié (dit sur la page) : le mot de passe
+  pourrait être lu par une machine du LAN qui se fait passer pour la
+  carte ; épingler l'empêche.
+- **IPMI** : adresse IP du LAN seulement (pas de nom : la bibliothèque
+  ouvre sa propre connexion UDP) ; le protocole IPMI 2.0 a des faiblesses
+  connues (RAKP : l'empreinte du mot de passe peut être demandée par
+  quiconque joint la carte) : c'est la carte qui est exposée, pas
+  mirador ; conseillé : Redfish quand la carte le permet, carte sur un
+  réseau d'administration. Une panique de la bibliothèque est rattrapée
+  (`recover`) : le collecteur ne tombe pas.
+- Textes lus (noms de capteurs, modèle) : bornés, nettoyés, affichés
+  échappés.
+- `MIRADOR_SONDES=non` (fichier local) : aucune carte lue.
+
+### Tests
+- `config` : adresses (http, chemin, identifiant dans l'URL, publique,
+  nom en IPMI), protocole, empreinte, intervalle, doublon, mot de passe
+  jamais recopié, port.
+- `collecteur/bmc` : fausse carte Redfish en TLS (iDRAC 9) : santé,
+  capteurs absents ignorés, ventilateur ancien format, unités,
+  consommation, lien absolu ignoré, empreinte juste / fausse, mot de
+  passe refusé, secret encore chiffré (rien envoyé), chemins refusés ;
+  tour (up, motif, empreinte en échec) ; capteurs IPMI ; panique
+  rattrapée ; noms en double.
+- `flotte` : clé retirée pour un ancien collecteur, mot de passe
+  déchiffré, carte d'un équipement détaché retirée.
+- `console` : ajout, ancien collecteur refusé, mot de passe chiffré
+  (base, audit, page), gardé ou redemandé, adresse publique refusée,
+  épinglage depuis les séries, bloc Matériel, retrait ; traductions.
+- `alertes` : les 4 règles.
+- Pas de carte réelle chez l'utilisateur : Redfish et IPMI restent à
+  confirmer sur un vrai serveur.
+
+## 200. Pages plus rapides : préchargement au survol (R1) et courbes dans la page (R2) (11/12, revue « rapidité des pages ») **[Fait, à valider]**
+
+### 200.1 R1 : préchargement au survol
+- En-tête `Speculation-Rules` sur chaque page de l'interface → fichier
+  `/static/precharge.json` (type `application/speculationrules+json`,
+  gardé en cache comme les autres fichiers). Règle `prefetch`,
+  « moderate » : Chrome et Edge vont chercher la page quand la souris
+  reste ~200 ms sur un lien (ou au toucher) ; le clic l'affiche aussitôt.
+  Firefox et Safari ignorent l'en-tête : rien ne change pour eux.
+- Seulement le **préchargement** (HTML), pas le « prerender » (aucun
+  script lancé en avance, aucun rafraîchissement en double).
+- Exclus : connexion, déconnexion, premier compte, assistant, liaison
+  SSO, `/data/*`, `/fragments/*`, flux en direct (`*/live*`,
+  `/logs/stream`), exports et téléchargements (CSV, YAML, JSON,
+  sauvegardes, MSI), `/explorer/data`, mur ; tout lien `download`,
+  `target`, `rel=nofollow` ou `data-sans-prechargement` ; tout autre site.
+- Un préchargement (`Sec-Purpose: prefetch`) ne prend pas le message
+  « flash » : il reste pour la vraie visite.
+
+### 200.2 R2 : courbes dans la page
+- Page d'un tableau : les 4 premières courbes visibles (pas celles d'une
+  rangée repliée) sont calculées pendant la page, **en parallèle, 300 ms
+  au plus**, et posées dans `data-json` ; graphes.js les dessine sans
+  seconde demande, puis rafraîchit comme avant. Une courbe en erreur, pas
+  prête à temps ou de plus de 64 Kio est demandée à part (comme avant).
+- Même calcul que `/data/chart` (fonction commune `calculerCourbe`) :
+  mêmes données, même périmètre (comptes limités).
+- Rien pour un préchargement (R1) : il reste léger.
+
+### Coût
+- R1 : un en-tête de ~50 octets par page ; serveur : une page de plus
+  calculée par lien survolé puis non cliqué (borné par la règle
+  « moderate » : survol volontaire).
+- R2 : aucun calcul de plus (les mêmes 4 requêtes, faites plus tôt) ;
+  page du tableau mesurée **+24 Kio** avant gzip (~+5 Kio après) pour 4
+  courbes ; jusqu'à 300 ms d'attente de la page au plus, contre un aller-
+  retour de plus et le démarrage des scripts avant.
+
+### Menaces
+- Préchargement : requêtes GET seulement, même origine, même session ;
+  les pages GET ne changent rien (actions en POST avec CSRF) ; les
+  adresses à effet (SSO, téléchargements) sont exclues. Aucun script
+  en ligne : la CSP stricte ne change pas.
+- Courbes dans la page : données du même compte, filtrées comme
+  `/data/chart` ; JSON échappé par html/template dans l'attribut.
+
+### Tests
+- `console` : en-tête et type du fichier de règles, exclusions, flash
+  gardé après un préchargement ; courbes dans la page identiques à la
+  demande à part, 4 au plus, rien pour un préchargement.

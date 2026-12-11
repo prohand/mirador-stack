@@ -50,6 +50,9 @@ type Collecteur struct {
 	// Exporteurs : pages /metrics d'exporteurs Prometheus du LAN (SPEC
 	// § 178), réglées dans l'interface. Vide : rien.
 	Exporteurs []Exporteur `json:"prom,omitempty"`
+	// Bmc : cartes de gestion des serveurs (iDRAC, iLO, Redfish, IPMI ;
+	// SPEC § 199).
+	Bmc []Bmc `json:"bmc,omitempty"`
 	// Decouverte : ports courants essayés sur les appareils du LAN (SPEC
 	// § 197), posé par le serveur. nil : coupée (défaut).
 	Decouverte *Decouverte `json:"decouverte,omitempty"`
@@ -414,6 +417,9 @@ func (c *Collecteur) Valider() error {
 		}
 	}
 	if err := validerExporteurs(c.Exporteurs, connus); err != nil {
+		return err
+	}
+	if err := validerBmc(c.Bmc, connus); err != nil {
 		return err
 	}
 	if err := validerLeazone(c.Leazone, connus); err != nil {

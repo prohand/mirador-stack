@@ -248,7 +248,7 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 		// et pour les exporteurs Prometheus (SPEC § 178) et la découverte
 		// des services (SPEC § 197).
 		if m.Type == "collecteur" {
-			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte} {
+			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte, config.CapaciteBmc} {
 				// Ici, la capacité porte le nom de la clé.
 				if ACapacite(capacitesDe(r), cle) {
 					continue

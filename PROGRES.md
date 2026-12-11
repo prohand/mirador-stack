@@ -3031,6 +3031,27 @@ après installation** (CPU du serveur sur le VPS).
   Attendu : `8`, puis tes datastores et groupes (vm/…, ct/…).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Cartes de gestion iDRAC / iLO / IPMI (SPEC § 199) **[À valider]**
+
+- Page du collecteur › Collecte › « Cartes de gestion » : santé,
+  températures, ventilateurs, alimentations, consommation des serveurs,
+  en Redfish (cartes récentes) ou IPMI (anciennes). Lecture seule.
+- Fiche de l'équipement : bloc « Matériel » ; 4 alertes.
+- Nouvelle dépendance `github.com/bougou/go-ipmi` (Apache-2.0) :
+  collecteur **+568 Kio**. govulncheck : voir ci-dessous.
+- Coût mesuré : 0,9 ms et 71 Kio par lecture Redfish (toutes les 2 min).
+- Testé sur simulations seulement (pas de carte chez toi).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Pages plus rapides : R1 et R2 (SPEC § 200) **[À valider]**
+
+- R1 : Chrome / Edge préchargent une page quand la souris reste sur son
+  lien ; le clic l'affiche aussitôt. Exports, téléchargements, flux en
+  direct et connexion exclus.
+- R2 : les 4 premières courbes d'un tableau arrivent avec la page (une
+  demande de moins par courbe). +24 Kio avant gzip pour 4 courbes.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

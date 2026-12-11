@@ -159,6 +159,9 @@ func ajouterStatique(nom string, b []byte) {
 	case ".ico":
 		t = "image/x-icon"
 	}
+	if nom == fichierPrecharge {
+		t = "application/speculationrules+json" // type exigé par le navigateur
+	}
 	if t == "" {
 		t = "application/octet-stream"
 	}
@@ -934,13 +937,29 @@ func (c *Console) rendre(q *req, nom, titre, menu string, d any) {
 	c.rendreCode(q, http.StatusOK, nom, titre, menu, d)
 }
 
+// fichierPrecharge : règles de préchargement des pages (R1, SPEC § 200) :
+// le navigateur (Chrome, Edge) va chercher une page quand la souris
+// reste 200 ms sur son lien ; le clic l'affiche aussitôt. Les autres
+// navigateurs ignorent l'en-tête.
+const fichierPrecharge = "precharge.json"
+
+// estPrecharge : requête de préchargement (pas encore une visite).
+func estPrecharge(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Sec-Purpose"), "prefetch")
+}
+
 func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p := Page{Titre: q.T(titre), Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: d}
-	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
-		p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
-		p.Saisie, s.Saisie = s.Saisie, nil
-	})
+	// Un préchargement ne prend pas le message « flash » : la page
+	// préchargée peut ne jamais être affichée.
+	if !estPrecharge(q.r) {
+		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
+			p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
+			p.Saisie, s.Saisie = s.Saisie, nil
+		})
+	}
+	q.w.Header().Set("Speculation-Rules", `"`+adresseStatique(fichierPrecharge)+`"`)
 	p.Flash, p.Alerte = majusculeDebut(p.Flash), majusculeDebut(p.Alerte)
 	if c.opt.Aiguilleur != nil {
 		p.ModeOmbre = c.opt.Aiguilleur.Mode() == "ombre"

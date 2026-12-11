@@ -392,3 +392,43 @@ aucun exporteur (même règle que les sondes).
   dans Règles.
 - Les tâches de PBS (nettoyage, vérification, élagage, synchronisation)
   sont déjà sur la page Tâches planifiées.
+
+<a id="bmc"></a>
+## Collecteur : cartes de gestion (iDRAC, iLO, IPMI)
+
+Page du collecteur › onglet Collecte › **Cartes de gestion** › « + Lire
+une carte de gestion » (SPEC § 199).
+
+- **Ce qui est lu** : santé globale (système, processeurs, mémoire),
+  sous tension ou non, températures, ventilateurs, blocs
+  d'alimentation, consommation en watts. Affiché sur la fiche de
+  l'équipement (bloc « Matériel »). **Lecture seule** : jamais de marche,
+  d'arrêt, ni de console.
+- **Compte** : en créer un **en lecture seule** sur la carte :
+  - iDRAC : rôle « Read Only » ;
+  - iLO : seulement le droit « Login » ;
+  - IPMI : privilège « User ».
+- **Protocole** :
+  - **Redfish** (HTTPS) : cartes récentes (iDRAC 8 et 9, iDRAC 7 au
+    firmware 2.40 ou plus ; iLO 5, 6, 7, iLO 4 au firmware 2.30 ou plus ;
+    Supermicro X10 et plus ; Lenovo XClarity ; OpenBMC). Adresse :
+    `192.168.1.50` ou `https://192.168.1.50:8443`.
+  - **IPMI 2.0** (UDP 623) : cartes plus anciennes. Adresse IP seulement
+    (pas de nom). « IPMI over LAN » doit être activé sur la carte.
+    Mot de passe de 20 caractères au plus.
+- **Certificat** (Redfish) : celui de la carte est souvent fait maison.
+  Sans empreinte, il n'est pas vérifié ; une fois la carte lue, le bouton
+  « Épingler ce certificat » le fixe : un autre sera refusé.
+- **Mot de passe** : chiffré sur le serveur, jamais réaffiché. Changer
+  l'adresse, le protocole ou l'utilisateur demande de le ressaisir.
+- **Intervalle** : 2 min par défaut (1 à 15 min). 20 cartes au plus.
+- **Alertes** : *BmcSanteDegradee* (avertissement 10 min),
+  *BmcSanteCritique* et *BmcCapteurEnPanne* (critique 5 min),
+  *BmcInjoignable* (carte non lue depuis 15 min).
+- Un collecteur avec `MIRADOR_SONDES=non` ne lit aucune carte.
+
+Séries : `up`, `mirador_bmc_info`, `mirador_bmc_allume`,
+`mirador_bmc_sante{partie}`, `mirador_bmc_capteur_sante{type,capteur}`,
+`mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur`,
+`mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info`,
+`mirador_releve_erreur{motif}` en cas d'échec.

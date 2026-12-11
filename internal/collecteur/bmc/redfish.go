@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package bmc
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/agent/config"
+)
+
+// Redfish : API HTTPS des cartes récentes. Une lecture : 6 à 12 GET
+// (Systems, Chassis et leurs Thermal / Power, Managers), en « Basic »
+// sur la connexion TLS gardée ouverte. Seuls des chemins relatifs
+// « /redfish/v1/… » donnés par la carte sont suivis (jamais une adresse
+// complète, jamais une redirection).
+
+// Plafonds Redfish.
+const (
+	tailleMaxRedfish = 2 << 20 // une réponse
+	maxMembres       = 4       // systèmes, châssis, contrôleurs
+)
+
+// controleLAN : contrôle de l'adresse jointe (remplacé dans les tests).
+var controleLAN = config.ControleLAN
+
+// redfish : lecteur Redfish.
+type redfish struct {
+	cfg       config.Bmc
+	http      *http.Client
+	empreinte string // certificat vu à la dernière connexion
+}
+
+// NouveauRedfish : TLS 1.2 au moins ; certificat épinglé si une empreinte
+// est réglée, sinon non vérifié (certificat fait maison des cartes) mais
+// relevé pour pouvoir l'épingler ; pas de proxy ni de redirection ;
+// adresse du LAN seulement.
+func NouveauRedfish(cfg config.Bmc) Lecteur {
+	r := &redfish{cfg: cfg}
+	attendue := cfg.Empreinte
+	// #nosec G402 -- vérification remplacée par l'empreinte épinglée, ou
+	// certificat fait maison accepté sur le LAN (choix affiché dans
+	// l'interface, empreinte relevée pour l'épingler).
+	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true,
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 {
+				return errors.New("aucun certificat")
+			}
+			h := sha256.Sum256(cs.PeerCertificates[0].Raw)
+			r.empreinte = hex.EncodeToString(h[:])
+			if attendue != "" && r.empreinte != attendue {
+				return errEmpreinte
+			}
+			return nil
+		}}
+	d := &net.Dialer{Timeout: 10 * time.Second, Control: controleLAN}
+	r.http = &http.Client{Timeout: 30 * time.Second,
+		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: tlsCfg,
+			MaxIdleConns: 1, MaxConnsPerHost: 1, IdleConnTimeout: 20 * time.Minute},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return r
+}
+
+func (r *redfish) Fermer() { r.http.CloseIdleConnections() }
+
+// lien : {"@odata.id": "/redfish/v1/…"}.
+type lien struct {
+	ID string `json:"@odata.id"`
+}
+
+type etatRedfish struct {
+	State        string `json:"State"`
+	Health       string `json:"Health"`
+	HealthRollup string `json:"HealthRollup"`
+}
+
+// cheminValide : chemin relatif sous /redfish/v1, sans « .. » ni requête.
+func cheminValide(chemin string) bool {
+	return strings.HasPrefix(chemin, "/redfish/v1") && !strings.Contains(chemin, "..") && !strings.ContainsAny(chemin, "?#\\ ")
+}
+
+// get : un GET JSON d'un chemin relatif de la carte.
+func (r *redfish) get(ctx context.Context, chemin string, v any) error {
+	if !cheminValide(chemin) {
+		return errReponse
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(r.cfg.Adresse, "/")+chemin, nil)
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(r.cfg.Utilisateur, r.cfg.MotDePasse)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "mirador-collector")
+	resp, err := r.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized:
+		return errIdentifiants
+	case resp.StatusCode == http.StatusForbidden:
+		return errDroits
+	case resp.StatusCode != http.StatusOK:
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+		return fmt.Errorf("carte de gestion %s → HTTP %d", chemin, resp.StatusCode)
+	}
+	corps, err := io.ReadAll(io.LimitReader(resp.Body, tailleMaxRedfish+1))
+	if err != nil {
+		return err
+	}
+	if len(corps) > tailleMaxRedfish || json.Unmarshal(corps, v) != nil {
+		return errReponse
+	}
+	return nil
+}
+
+// membres : liens d'une collection (maxMembres au plus). Un lien qui
+// n'est pas un chemin relatif de la carte est ignoré (jamais suivi).
+func (r *redfish) membres(ctx context.Context, chemin string) ([]string, error) {
+	var c struct {
+		Members []lien `json:"Members"`
+	}
+	if err := r.get(ctx, chemin, &c); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range c.Members {
+		if len(out) < maxMembres && cheminValide(m.ID) {
+			out = append(out, m.ID)
+		}
+	}
+	return out, nil
+}
+
+// Lire : systèmes (santé, alimentation), châssis (températures,
+// ventilateurs, blocs d'alimentation, consommation), contrôleur (firmware).
+func (r *redfish) Lire(ctx context.Context) (*Releve, error) {
+	rel := &Releve{Sante: map[string]int{}}
+	if strings.HasPrefix(r.cfg.MotDePasse, config.PrefixeSecretChiffre) {
+		return nil, errSecret
+	}
+	systemes, err := r.membres(ctx, "/redfish/v1/Systems")
+	rel.Empreinte = r.empreinte
+	if err != nil {
+		return rel, err
+	}
+	for _, chemin := range systemes {
+		var s struct {
+			Manufacturer     string      `json:"Manufacturer"`
+			Model            string      `json:"Model"`
+			PowerState       string      `json:"PowerState"`
+			Status           etatRedfish `json:"Status"`
+			ProcessorSummary struct {
+				Status etatRedfish `json:"Status"`
+			} `json:"ProcessorSummary"`
+			MemorySummary struct {
+				Status etatRedfish `json:"Status"`
+			} `json:"MemorySummary"`
+		}
+		if err := r.get(ctx, chemin, &s); err != nil {
+			return rel, err
+		}
+		if rel.Modele == "" {
+			rel.Fabricant, rel.Modele = s.Manufacturer, s.Model
+		}
+		if s.PowerState != "" {
+			allume := strings.EqualFold(s.PowerState, "On")
+			rel.Allume = &allume
+		}
+		pire(rel.Sante, "systeme", santeRedfish(premier(s.Status.HealthRollup, s.Status.Health)))
+		pire(rel.Sante, "processeurs", santeRedfish(premier(s.ProcessorSummary.Status.HealthRollup, s.ProcessorSummary.Status.Health)))
+		pire(rel.Sante, "memoire", santeRedfish(premier(s.MemorySummary.Status.HealthRollup, s.MemorySummary.Status.Health)))
+	}
+	chassis, err := r.membres(ctx, "/redfish/v1/Chassis")
+	if err != nil {
+		return rel, err
+	}
+	for _, chemin := range chassis {
+		var c struct {
+			Thermal lien `json:"Thermal"`
+			Power   lien `json:"Power"`
+		}
+		if err := r.get(ctx, chemin, &c); err != nil {
+			return rel, err
+		}
+		if cheminValide(c.Thermal.ID) {
+			if err := r.thermique(ctx, c.Thermal.ID, rel); err != nil {
+				return rel, err
+			}
+		}
+		if cheminValide(c.Power.ID) {
+			if err := r.puissance(ctx, c.Power.ID, rel); err != nil {
+				return rel, err
+			}
+		}
+	}
+	// Firmware de la carte : facultatif (un refus ici ne fait pas échouer).
+	if ms, err := r.membres(ctx, "/redfish/v1/Managers"); err == nil && len(ms) > 0 {
+		var m struct {
+			FirmwareVersion string `json:"FirmwareVersion"`
+			Model           string `json:"Model"`
+		}
+		if r.get(ctx, ms[0], &m) == nil {
+			rel.Firmware = strings.TrimSpace(m.Model + " " + m.FirmwareVersion)
+		}
+	}
+	return rel, nil
+}
+
+// thermique : températures et ventilateurs (ressource « Thermal »).
+func (r *redfish) thermique(ctx context.Context, chemin string, rel *Releve) error {
+	var t struct {
+		Temperatures []struct {
+			Name           string      `json:"Name"`
+			ReadingCelsius *float64    `json:"ReadingCelsius"`
+			Status         etatRedfish `json:"Status"`
+		} `json:"Temperatures"`
+		Fans []struct {
+			Name         string      `json:"Name"`
+			FanName      string      `json:"FanName"` // anciens iLO / iDRAC
+			Reading      *float64    `json:"Reading"`
+			ReadingUnits string      `json:"ReadingUnits"`
+			Status       etatRedfish `json:"Status"`
+		} `json:"Fans"`
+	}
+	if err := r.get(ctx, chemin, &t); err != nil {
+		return err
+	}
+	for _, x := range t.Temperatures {
+		if x.ReadingCelsius == nil || absent(x.Status) || len(rel.Temperatures) >= maxTemperatures {
+			continue
+		}
+		rel.Temperatures = append(rel.Temperatures, Mesure{Nom: nomCapteur(x.Name), Valeur: *x.ReadingCelsius, Sante: santeRedfish(x.Status.Health)})
+	}
+	for _, x := range t.Fans {
+		if absent(x.Status) || len(rel.Ventilateurs) >= maxVentilateurs {
+			continue
+		}
+		m := Mesure{Nom: nomCapteur(premier(x.Name, x.FanName)), Sante: santeRedfish(x.Status.Health)}
+		if x.Reading != nil {
+			m.Valeur = *x.Reading
+			m.Unite = "rpm"
+			if strings.EqualFold(x.ReadingUnits, "Percent") {
+				m.Unite = "pourcent"
+			}
+		}
+		rel.Ventilateurs = append(rel.Ventilateurs, m)
+	}
+	return nil
+}
+
+// puissance : consommation et blocs d'alimentation (ressource « Power »).
+func (r *redfish) puissance(ctx context.Context, chemin string, rel *Releve) error {
+	var p struct {
+		PowerControl []struct {
+			PowerConsumedWatts *float64 `json:"PowerConsumedWatts"`
+		} `json:"PowerControl"`
+		PowerSupplies []struct {
+			Name   string      `json:"Name"`
+			Status etatRedfish `json:"Status"`
+		} `json:"PowerSupplies"`
+	}
+	if err := r.get(ctx, chemin, &p); err != nil {
+		return err
+	}
+	for _, x := range p.PowerControl {
+		if x.PowerConsumedWatts != nil && *x.PowerConsumedWatts >= 0 {
+			w := *x.PowerConsumedWatts
+			if rel.Puissance != nil {
+				w += *rel.Puissance // plusieurs châssis : total
+			}
+			rel.Puissance = &w
+			break
+		}
+	}
+	for _, x := range p.PowerSupplies {
+		if absent(x.Status) || len(rel.Alimentations) >= maxAlimentations {
+			continue
+		}
+		rel.Alimentations = append(rel.Alimentations, Mesure{Nom: nomCapteur(x.Name), Sante: santeRedfish(x.Status.Health)})
+	}
+	return nil
+}
+
+// absent : capteur sans matériel (emplacement vide) ou coupé.
+func absent(e etatRedfish) bool {
+	return strings.EqualFold(e.State, "Absent") || strings.EqualFold(e.State, "Disabled")
+}
+
+// pire : garde la plus mauvaise santé d'une partie (plusieurs systèmes).
+func pire(m map[string]int, partie string, s int) {
+	if s < 0 {
+		return
+	}
+	if v, ok := m[partie]; !ok || s > v {
+		m[partie] = s
+	}
+}
+
+func premier(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}

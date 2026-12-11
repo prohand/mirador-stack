@@ -866,6 +866,7 @@ type donneesMachine struct {
 	Paquets       *vuePaquets           // bloc « Paquets à mettre à jour » (SPEC § 42.3)
 	Taches        *donneesTaches        // bloc « Tâches planifiées » (SPEC § 80)
 	PBS           *vuePBS               // bloc « Proxmox Backup Server » (SPEC § 198)
+	Materiel      *vueMateriel          // bloc « Matériel » d'une carte de gestion (SPEC § 199)
 	Changements   *vueChangements       // bloc « Changements » (SPEC § 47)
 	Sondes        *vueSondesMachine     // bloc « Sondes » (SPEC § 60)
 	Dernieres     *blocDernieresAlertes // « Dernières alertes » (SPEC § 72)
@@ -1062,6 +1063,9 @@ func (c *Console) pageMachine(q *req) {
 		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t).enLangue(q.l)
 	} else {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
+		if d.RelevePar != "" {
+			d.Materiel = c.materielDe(ctx, q, m.Nom) // carte de gestion (SPEC § 199)
+		}
 	}
 	d.Token = c.vueTokenDe(ctx, m)
 	if m.Type == "agent" || m.Type == "collecteur" {
@@ -1240,7 +1244,9 @@ func (c *Console) postMachine(q *req) {
 		// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
 		"leazone": true, "leazone_retirer": true,
 		// Exporteurs Prometheus d'un collecteur (SPEC § 178).
-		"prom": true, "prom_retirer": true}
+		"prom": true, "prom_retirer": true,
+		// Cartes de gestion d'un collecteur (SPEC § 199).
+		"bmc": true, "bmc_retirer": true, "bmc_epingler": true}
 	if sensible[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
@@ -1416,6 +1422,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#leazone"
 		ok, err = c.postLeazone(q, m, action)
+	case "bmc", "bmc_retirer", "bmc_epingler":
+		// Cartes de gestion du collecteur (SPEC § 199), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#bmc"
+		ok, err = c.postBmc(q, m, action)
 	case "prom", "prom_retirer":
 		// Exporteurs Prometheus du collecteur (SPEC § 178), carte de l'onglet « Collecte ».
 		m, trouve := c.machine(q)

@@ -34,7 +34,7 @@ func TestLancer(t *testing.T) {
 	// Plus de 100 caractères depuis le § 197 : un serveur d'avant la 0.7.2
 	// ignore la liste (le collecteur marche, sans ses options) ; les
 	// suivants en acceptent 400.
-	if majagent.ProduitCourant != protocole.ProduitCollecteur || distant.Capacites != protocole.CapaciteCollecteur+","+protocole.CapaciteSondes+","+protocole.CapaciteSonder+","+protocole.CapaciteDirect+","+config.CapaciteNetFlow+","+config.CapaciteLeazone+","+config.CapaciteIpamPing+","+protocole.CapaciteIpamVoisins+","+config.CapaciteLeazoneSecours+","+protocole.CapaciteProxy+","+config.CapaciteExporteurs+","+config.CapaciteDecouverte || len(distant.Capacites) > 200 {
+	if majagent.ProduitCourant != protocole.ProduitCollecteur || distant.Capacites != protocole.CapaciteCollecteur+","+protocole.CapaciteSondes+","+protocole.CapaciteSonder+","+protocole.CapaciteDirect+","+config.CapaciteNetFlow+","+config.CapaciteLeazone+","+config.CapaciteIpamPing+","+protocole.CapaciteIpamVoisins+","+config.CapaciteLeazoneSecours+","+protocole.CapaciteProxy+","+config.CapaciteExporteurs+","+config.CapaciteDecouverte+","+config.CapaciteBmc || len(distant.Capacites) > 200 {
 		t.Errorf("produit %q, capacités %q", majagent.ProduitCourant, distant.Capacites)
 	}
 	conf := ecrireConf(t, "MIRADOR_NOM=collecteur-test\nMIRADOR_SERVEUR=https://mirador.exemple.invalid\n"+

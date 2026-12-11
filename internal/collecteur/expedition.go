@@ -13,6 +13,7 @@ import (
 	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/remotewrite"
+	"mirador-stack/internal/collecteur/bmc"
 	"mirador-stack/internal/collecteur/decouverte"
 	"mirador-stack/internal/collecteur/ipamping"
 	"mirador-stack/internal/collecteur/leazone"
@@ -62,10 +63,10 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	// fichier local du collecteur (fichier de root, le serveur ne peut pas
 	// le changer) : aucune sonde demandée par le serveur n'est faite.
 	if !cfg.SondesActives && (len(cfg.Collecteur.Sondes) > 0 || len(cfg.Collecteur.Services) > 0 || cfg.Collecteur.PingIPAM != nil ||
-		len(cfg.Collecteur.Exporteurs) > 0 || cfg.Collecteur.Decouverte != nil) && journal != nil {
+		len(cfg.Collecteur.Exporteurs) > 0 || cfg.Collecteur.Decouverte != nil || len(cfg.Collecteur.Bmc) > 0) && journal != nil {
 		journal.Warn("sondes demandées par le serveur ignorées (MIRADOR_SONDES=non)",
 			"certificats", len(cfg.Collecteur.Sondes), "services", len(cfg.Collecteur.Services),
-			"scan_ping", cfg.Collecteur.PingIPAM != nil, "exporteurs", len(cfg.Collecteur.Exporteurs), "decouverte", cfg.Collecteur.Decouverte != nil)
+			"scan_ping", cfg.Collecteur.PingIPAM != nil, "exporteurs", len(cfg.Collecteur.Exporteurs), "decouverte", cfg.Collecteur.Decouverte != nil, "cartes_gestion", len(cfg.Collecteur.Bmc))
 	}
 	// Exporteurs Prometheus (SPEC § 178) : une tâche par exporteur, séries
 	// sous le nom de l'équipement rattaché, job = nom de l'exporteur. Même
@@ -85,6 +86,23 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 			case <-time.After(time.Duration(i) * 2 * time.Second):
 			}
 			prom.Tourner(ctx, e, envoyer, journal)
+		}()
+	}
+	// Cartes de gestion (iDRAC, iLO, Redfish, IPMI ; SPEC § 199) : même veto
+	// que les exporteurs (adresse choisie par le serveur) ; départs étalés.
+	for i, c := range cfg.Collecteur.Bmc {
+		if !cfg.SondesActives {
+			break
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Duration(i) * 3 * time.Second):
+			}
+			bmc.Tourner(ctx, c, envoyer, journal)
 		}()
 	}
 	// Scan ping de l'IPAM (SPEC § 163) : refusé par le même veto ; séries

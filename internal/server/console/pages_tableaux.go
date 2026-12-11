@@ -544,7 +544,64 @@ func (c *Console) pageTableau(q *req) {
 	for i := range dt.Liens {
 		dt.Liens[i].Texte = q.V(dt.Liens[i].Texte)
 	}
+	c.courbesDansLaPage(q, t, dt.Rangees, vals, d)
 	c.rendre(q, "tableau", t.Titre, "tableaux", dt)
+}
+
+// Courbes dans la page (R2, SPEC § 200) : les premières courbes visibles
+// sont calculées pendant la page et posées dans data-json ; le navigateur
+// les dessine sans attendre une seconde demande. Calcul en parallèle, avec
+// un temps borné : une courbe pas prête à temps est demandée comme avant.
+const (
+	courbesDansLaPageMax   = 4
+	courbesDansLaPageDelai = 300 * time.Millisecond
+	courbeDansLaPageTaille = 64 << 10 // au-delà : demandée à part (page légère)
+)
+
+func (c *Console) courbesDansLaPage(q *req, t *Tableau, rs []vueRangee, vals map[string]string, d time.Duration) {
+	if c.lecteur == nil || estPrecharge(q.r) {
+		return
+	}
+	var cibles []*vuePanneau
+	for ri := range rs {
+		if rs[ri].Enroulee {
+			continue // rangée repliée : rien n'est dessiné avant ouverture
+		}
+		for pi := range rs[ri].Panneaux {
+			vp := &rs[ri].Panneaux[pi]
+			if vp.P != nil && vp.P.Type == PanneauCourbe && vp.Courbe != "" && len(cibles) < courbesDansLaPageMax {
+				cibles = append(cibles, vp)
+			}
+		}
+	}
+	if len(cibles) == 0 {
+		return
+	}
+	ctx, fin := context.WithTimeout(q.r.Context(), courbesDansLaPageDelai)
+	defer fin()
+	resultats := make([]string, len(cibles))
+	var g sync.WaitGroup
+	for i, vp := range cibles {
+		g.Add(1)
+		go func() {
+			defer g.Done()
+			u, err := url.Parse(vp.Courbe)
+			if err != nil {
+				return
+			}
+			donnees := c.calculerCourbe(ctx, q, vp.P, vals, d, u.Query())
+			if ctx.Err() != nil || donnees.Erreur != "" {
+				return // trop tard ou en erreur : le navigateur redemandera
+			}
+			if b, err := json.Marshal(donnees); err == nil && len(b) <= courbeDansLaPageTaille {
+				resultats[i] = string(b)
+			}
+		}()
+	}
+	g.Wait()
+	for i, vp := range cibles {
+		vp.CourbeJSON = resultats[i]
+	}
 }
 
 // evaluerTableauL : comme evaluerTableau, textes d'un tableau fourni dans la
@@ -656,28 +713,35 @@ func (c *Console) donneesCourbe(q *req) {
 		return
 	}
 	c.completerTous(q.r.Context(), t, vals, q.t)
+	ecrireCourbe(q, c.calculerCourbe(q.r.Context(), q, p, vals, d, q.r.URL.Query()))
+}
+
+// calculerCourbe : données d'une courbe de tableau, comme graphes.js les
+// demande (vals déjà complétées) ; reprise par la page du tableau pour
+// ses premières courbes (R2, SPEC § 200).
+func (c *Console) calculerCourbe(ctx context.Context, q *req, p *Panneau, vals map[string]string, d time.Duration, qv url.Values) jsonCourbe {
 	// Compte limité (SPEC § 176) : ni seuil ni annotations d'une machine
 	// hors de son périmètre (les mesures, elles, sont filtrées à la lecture).
-	horsPerimetre := vals["instance"] != "" && !perimetreDe(q.r.Context()).voit(vals["instance"])
-	donnees := c.courbe(q.r.Context(), p.Requetes, p.Unite, vals, d, q.t)
+	horsPerimetre := vals["instance"] != "" && !perimetreDe(ctx).voit(vals["instance"])
+	donnees := c.courbe(ctx, p.Requetes, p.Unite, vals, d, q.t)
 	if !horsPerimetre {
-		donnees.Seuil = c.seuilModele(q.r.Context(), p.SeuilModele, vals["instance"])
+		donnees.Seuil = c.seuilModele(ctx, p.SeuilModele, vals["instance"])
 	}
 	donnees.Empile = p.Empile
 	// Semaine dernière : même période décalée de 7 jours (une seule courbe).
-	if q.r.URL.Query().Get("comparer") == "1" && len(donnees.Series) == 1 && !p.Empile && d <= 7*24*time.Hour {
-		avant := c.courbe(q.r.Context(), p.Requetes, p.Unite, vals, d, q.t.Add(-7*24*time.Hour))
+	if qv.Get("comparer") == "1" && len(donnees.Series) == 1 && !p.Empile && d <= 7*24*time.Hour {
+		avant := c.courbe(ctx, p.Requetes, p.Unite, vals, d, q.t.Add(-7*24*time.Hour))
 		if len(avant.Series) == 1 && len(avant.Series[0].V) == len(donnees.X) {
 			donnees.Precedent = avant.Series[0].V
 		}
 	}
-	if n := len(donnees.X); n > 1 && q.r.URL.Query().Get("annoter") == "1" && !horsPerimetre {
+	if n := len(donnees.X); n > 1 && qv.Get("annoter") == "1" && !horsPerimetre {
 		fin := time.Unix(donnees.X[n-1], 0).Add(pasPour(d))
 		if fin.After(q.t) {
 			fin = q.t
 		}
-		donnees.Annotations = c.annotationsMachineL(q.r.Context(), vals["instance"], time.Unix(donnees.X[0], 0), fin, q.l)
-	} else if n > 1 && q.r.URL.Query().Get("annoter") == "" {
+		donnees.Annotations = c.annotationsMachineL(ctx, vals["instance"], time.Unix(donnees.X[0], 0), fin, q.l)
+	} else if n > 1 && qv.Get("annoter") == "" {
 		// Tableau : changements des machines de la courbe (SPEC § 188). Séries
 		// sans étiquette « instance » (somme par mode…) : la machine choisie
 		// dans le filtre, s'il n'y en a qu'une.
@@ -688,7 +752,7 @@ func (c *Console) donneesCourbe(q *req) {
 		if fin.After(q.t) {
 			fin = q.t
 		}
-		donnees.Annotations = traduireAnnotations(c.annotationsParc(q.r.Context(), donnees.instances, time.Unix(donnees.X[0], 0), fin), q.l)
+		donnees.Annotations = traduireAnnotations(c.annotationsParc(ctx, donnees.instances, time.Unix(donnees.X[0], 0), fin), q.l)
 	}
 	// Habitude (SPEC § 190) : une seule machine, une seule courbe.
 	if p.Habitude != "" && c.opt.Habitudes != nil && !horsPerimetre && len(donnees.Series) == 1 && len(donnees.instances) == 1 {
@@ -696,7 +760,7 @@ func (c *Console) donneesCourbe(q *req) {
 			donnees.Habitude = &jsonHabitude{Bas: bas, Haut: haut}
 		}
 	}
-	ecrireCourbe(q, donnees)
+	return donnees
 }
 
 // seuilModele : seuil du modèle pour une seule machine qui le porte (nil

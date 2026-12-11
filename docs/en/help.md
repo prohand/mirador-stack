@@ -387,3 +387,42 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   Weekly backups: raise the threshold in Rules.
 - PBS tasks (garbage collection, verify, prune, sync) are already on the
   Scheduled tasks page.
+
+<a id="bmc"></a>
+## Collector: management cards (iDRAC, iLO, IPMI)
+
+Collector page › Collection tab › **Management cards** › “+ Read a
+management card” (SPEC § 199).
+
+- **What is read**: overall health (system, processors, memory), power
+  state, temperatures, fans, power supplies, power draw in watts. Shown
+  on the device page (“Hardware” block). **Read only**: never power on,
+  power off or console.
+- **Account**: create a **read-only** one on the card:
+  - iDRAC: “Read Only” role;
+  - iLO: only the “Login” privilege;
+  - IPMI: “User” privilege.
+- **Protocol**:
+  - **Redfish** (HTTPS): recent cards (iDRAC 8 and 9, iDRAC 7 with
+    firmware 2.40 or later; iLO 5, 6, 7, iLO 4 with firmware 2.30 or
+    later; Supermicro X10 and later; Lenovo XClarity; OpenBMC). Address:
+    `192.168.1.50` or `https://192.168.1.50:8443`.
+  - **IPMI 2.0** (UDP 623): older cards. IP address only (no name).
+    “IPMI over LAN” must be enabled on the card. Password of 20
+    characters at most.
+- **Certificate** (Redfish): the card's is often self-signed. Without a
+  fingerprint it is not checked; once the card is read, the “Pin this
+  certificate” button fixes it: any other will be refused.
+- **Password**: encrypted on the server, never shown again. Changing the
+  address, protocol or user requires entering it again.
+- **Interval**: 2 min by default (1 to 15 min). 20 cards at most.
+- **Alerts**: *BmcSanteDegradee* (warning, 10 min), *BmcSanteCritique*
+  and *BmcCapteurEnPanne* (critical, 5 min), *BmcInjoignable* (card not
+  read for 15 min).
+- A collector with `MIRADOR_SONDES=non` reads no card.
+
+Series: `up`, `mirador_bmc_info`, `mirador_bmc_allume`,
+`mirador_bmc_sante{partie}`, `mirador_bmc_capteur_sante{type,capteur}`,
+`mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur`,
+`mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info`,
+`mirador_releve_erreur{motif}` on failure.

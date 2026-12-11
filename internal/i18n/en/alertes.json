@@ -973,5 +973,8 @@
   "Conteneur %s : test de santé en échec (vu par l'agent en direct)": "Container %s: health check failing (seen live by the agent)",
   "Conteneur %s arrêté, code de sortie %s (vu par l'agent en direct)": "Container %s stopped, exit code %s (seen live by the agent)",
   "Conteneur %s : %s (vu par l'agent en direct)": "Container %s: %s (seen live by the agent)",
-  "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver).": "Last complete snapshot of the group in the Proxmox Backup Server datastore, read by the PBS agent. Weekly backups: raise the threshold in the rule (or turn it off)."
+  "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver).": "Last complete snapshot of the group in the Proxmox Backup Server datastore, read by the PBS agent. Weekly backups: raise the threshold in the rule (or turn it off).",
+  "Santé signalée par la carte (iDRAC, iLO…). Détail : fiche de l'équipement, bloc « Matériel », et journal de la carte.": "Health reported by the card (iDRAC, iLO…). Details: device page, \"Hardware\" block, and the card's log.",
+  "Bloc d'alimentation, ventilateur ou température signalé critique par la carte de gestion.": "Power supply, fan or temperature reported critical by the management card.",
+  "Le collecteur n'arrive plus à lire la carte (cause : page du collecteur, carte « Cartes de gestion »).": "The collector can no longer read the card (cause: collector page, \"Management cards\" card)."
 }

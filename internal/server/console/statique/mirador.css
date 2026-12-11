@@ -3134,3 +3134,5 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .fil-ariane a { color: var(--doux); text-decoration: none; }
 .fil-ariane a:hover, .fil-ariane a:focus-visible { color: var(--texte, inherit); text-decoration: underline; }
 @media print { .fil-ariane { display: none; } }
+/* Matériel d'une carte de gestion (SPEC § 199) : tableaux côte à côte. */
+.grille-materiel { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }

@@ -473,6 +473,20 @@
 
 {{/* Formulaire d'un exporteur Prometheus (SPEC § 178) : ajout (E nil) ou
 modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteur). */}}
+{{define "form-bmc"}}{{$b := .B}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="bmc">
+<div class="ligne">
+{{if $b}}<input type="hidden" name="machine" value="{{$b.Machine}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>{{end}}
+<label>{{t "Protocole"}} <select name="protocole"><option value="redfish"{{if and $b (eq $b.Protocole "redfish")}} selected{{end}}>{{t "Redfish (HTTPS, cartes récentes)"}}</option><option value="ipmi"{{if and $b (eq $b.Protocole "ipmi")}} selected{{end}}>{{t "IPMI 2.0 (UDP 623, anciennes cartes)"}}</option></select></label>
+<label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"192.168.1.50"}}" spellcheck="false" value="{{if $b}}{{$b.Adresse}}{{end}}"></label>
+<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="2m" value="{{if $b}}{{$b.IntervalleSaisie}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Utilisateur (lecture seule)"}} <input name="utilisateur" required size="16" maxlength="64" autocomplete="off" spellcheck="false" value="{{if $b}}{{$b.Utilisateur}}{{end}}"></label>
+<label>{{t "Mot de passe"}} <input name="mot_de_passe" type="password" size="20" maxlength="128" autocomplete="new-password" spellcheck="false" {{if $b}}placeholder="{{t "vide = garder"}}"{{else}}required{{end}}></label>
+<label>{{t "Empreinte SHA-256 du certificat (facultatif, Redfish)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $b}}{{$b.Empreinte}}{{end}}"></label>
+</div>
+<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
+<small class="aide">{{t "Adresse du LAN seulement. Créer sur la carte un compte en lecture seule (iDRAC : « Read Only » ; iLO : « Login » seul ; IPMI : « User »). Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le certificat n'est pas vérifié : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#bmc"}}</small>
+</form>{{end}}
 {{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">
 {{if $e}}<input type="hidden" name="machine" value="{{$e.Machine}}"><input type="hidden" name="nom" value="{{$e.Nom}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
