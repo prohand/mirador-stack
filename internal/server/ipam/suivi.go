@@ -421,14 +421,16 @@ func nommerAnciennes(ctx context.Context, tx *sql.Tx, connus map[string]string) 
 	for rows.Next() {
 		var l ligne
 		if err := rows.Scan(&l.octets, &l.mac); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		if _, ok := connus[l.mac]; ok {
 			aNommer = append(aNommer, l)
 		}
 	}
-	rows.Close()
+	if err := rows.Close(); err != nil {
+		return err
+	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
