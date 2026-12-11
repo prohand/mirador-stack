@@ -74,8 +74,9 @@ passes `Host` and `X-Forwarded-For` by default.
 ## nginx
 
 Interface virtual host: [interface-web.md § 2](../interface-web.md#2-nginx-vhost-de-la-console)
-(French). Agents virtual host:
-[migration/installation-en-parallele.md § 3 bis](../migration/installation-en-parallele.md#3-bis-vhost-dédié-choix-du-1011).
+(French). Agents virtual host: example in
+[proxy-inverse.md › nginx](../proxy-inverse.md#nginx) (French; the
+nginx block itself needs no translation).
 In those examples mirador has a fixed address (`172.30.0.20`) and
 `MIRADOR_PROXY` is the Docker network gateway (nginx on the host).
 

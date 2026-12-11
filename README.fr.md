@@ -124,7 +124,6 @@ service en une commande PowerShell ou par paquet MSI (GPO, Intune), voir
 | Administration | [docs/administration-serveur.md](docs/administration-serveur.md) |
 | Sauvegarde et restauration | [docs/sauvegarde-restauration.md](docs/sauvegarde-restauration.md) |
 | Notifications Olvid | [docs/olvid.md](docs/olvid.md) |
-| Venir d'une autre supervision | [docs/migration/](docs/migration/README.md) |
 | Traduire | [docs/traduction.md](docs/traduction.md) |
 
 ## Sécurité

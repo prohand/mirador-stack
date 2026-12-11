@@ -75,7 +75,41 @@ mirador et Traefik sur un réseau Docker dédié (ex. `proxy`, sous-réseau
 ## nginx
 
 Vhost de l'interface : [interface-web.md § 2](interface-web.md#2-nginx-vhost-de-la-console).
-Vhost des agents : [migration/installation-en-parallele.md § 3 bis](migration/installation-en-parallele.md#3-bis-vhost-dédié-choix-du-1011).
+Vhost des agents (exemple, remplacer `INGESTION` par le nom choisi) :
+
+```nginx
+# Contexte http (ex. /etc/nginx/conf.d/mirador.conf) : limite de débit.
+limit_req_zone $binary_remote_addr zone=mirador_ingestion:1m rate=20r/s;
+
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;
+  server_name INGESTION;                       # nom choisi pour les agents
+  ssl_certificate     /etc/letsencrypt/live/INGESTION/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/INGESTION/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  server_tokens off;
+
+  # Facultatif : adresses autorisées (le token reste vérifié par mirador).
+  # allow 203.0.113.0/24;
+  # deny  all;
+
+  location /api/agent/ {
+    limit_req zone=mirador_ingestion burst=50 nodelay;
+    proxy_pass         http://172.30.0.20:9440;
+    proxy_http_version 1.1;
+    proxy_set_header   Host $host;
+    proxy_set_header   X-Forwarded-For $remote_addr;
+    proxy_set_header   Connection "";
+    client_max_body_size 8m;
+    proxy_read_timeout 600s;                    # mises à jour de l'agent
+  }
+  location = /sante { proxy_pass http://172.30.0.20:9440; }
+  location / { return 404; }
+}
+```
+
 Dans ces exemples, mirador est joint par son adresse fixe (`172.30.0.20`)
 et `MIRADOR_PROXY` est la passerelle du réseau Docker (nginx sur l'hôte).
 

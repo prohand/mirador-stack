@@ -115,7 +115,6 @@ one PowerShell command or an MSI package (GPO, Intune), see
 | Web interface | [docs/en/web-interface.md](docs/en/web-interface.md) |
 | Administration | [docs/en/server-administration.md](docs/en/server-administration.md) |
 | Backup and restore | [docs/en/backup-restore.md](docs/en/backup-restore.md) |
-| Migrating from another stack (FR) | [docs/migration/](docs/migration/README.md) |
 | Help pages of the interface | [docs/en/help.md](docs/en/help.md) |
 | Translating | [docs/en/translation.md](docs/en/translation.md) |
 

@@ -8,8 +8,7 @@ Autres installations :
 - derrière Caddy, Traefik, nginx ou Pangolin : [proxy-inverse.md](proxy-inverse.md) ;
 - votre propre version et votre clé de signature : [distribution.md](distribution.md) ;
 - réseau local seulement, sans nom public : votre certificat (PKI
-  d'entreprise) ou une autorité ACME interne, voir [§ 6](#6-réseau-local-seulement-ou-pki-dentreprise) ;
-- à côté d'une supervision existante : [migration/](migration/README.md).
+  d'entreprise) ou une autorité ACME interne, voir [§ 6](#6-réseau-local-seulement-ou-pki-dentreprise).
 
 ## 1. Ce qu'il faut
 

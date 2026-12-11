@@ -40,7 +40,7 @@ Options utiles (liste complète : en-tête du script) :
 | `--ca FICHIER` | autorité de certification interne (PEM), si le certificat du serveur vient d'une PKI d'entreprise ; copiée dans `/etc/mirador-agent/ca.pem` |
 | `--proxy URL` | proxy HTTP(S) sortant (`http://hôte:port`, `https://`, `socks5://`, ou `direct`) : voir [Proxy sortant](#proxy) |
 | `--langue fr\|en` | langue des messages (défaut : celle du système) |
-| `--direct` | ancien mode sans mirador-server (VictoriaMetrics / VictoriaLogs derrière un proxy) ; voir [migration](migration/README.md) |
+| `--direct` | ancien mode sans mirador-server (VictoriaMetrics / VictoriaLogs derrière un proxy) |
 | `--desinstaller` | retirer l'agent (la machine reste à supprimer dans l'interface) |
 
 Ce que fait le script : utilisateur système `mirador-agent` sans droits root,

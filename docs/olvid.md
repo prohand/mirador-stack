@@ -5,8 +5,8 @@ Le canal Olvid de mirador parle au daemon officiel pour bots
 daemon ne publie **aucun port**. Choix et mesures : SPEC.md § 10, § 17.10,
 § 17.11.
 
-Le daemon de test (`/opt/olvid`, `docs/migration/test-olvid.md`) peut être gardé : il
-suffit de le brancher sur le réseau `obs`.
+Un daemon déjà installé peut être gardé : il suffit de le brancher sur le
+réseau Docker de mirador-server (`obs`).
 
 ## 0. Le plus simple : l'assistant de l'interface
 
@@ -104,7 +104,7 @@ publié : `docker port olvid-daemon` ne doit rien afficher.
 But : dire à mirador-server où est le daemon et comment s'y connecter.
 
 **Avant** : mirador-server doit tourner sur le VPS
-(`docs/migration/installation-en-parallele.md`). Vérifier :
+([démarrage rapide](demarrage-rapide.md)). Vérifier :
 
 ```bash
 docker ps --filter name=mirador-server --format '{{.Names}} {{.Status}}'

@@ -2894,6 +2894,19 @@ après installation** (CPU du serveur sur le VPS).
   ne doit rien montrer ; arrêter puis relancer un conteneur de test :
   l'alerte s'ouvre puis se ferme en quelques secondes.
 
+## Dépôt public sans infos personnelles (11/12)
+
+- Domaine, adresse du VPS, hébergeur et noms de machines propres au parc
+  remplacés par des exemples (`exemple.org`, plages de documentation,
+  `pbs1`, `ancien-collecteur`, `dhcp1/2/3`), code, tests et docs compris.
+- `docs/migration/` supprimé (propre à l'ancienne stack). Le vhost nginx
+  des agents est maintenant dans `docs/proxy-inverse.md`. Les renvois à
+  `docs/migration/` dans SPEC et PROGRES sont de l'historique.
+- Historique Git réécrit (`git filter-repo`) : ces infos et `docs/migration/`
+  n'y sont plus. Les copies gardées par GitHub dans les pull requests
+  fermées ne s'effacent qu'à la demande du propriétaire (support GitHub).
+- Tests : `go test ./...` réussi. Coût RAM / CPU : aucun (textes seulement).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
