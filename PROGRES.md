@@ -2906,6 +2906,10 @@ après installation** (CPU du serveur sur le VPS).
   n'y sont plus. Les copies gardées par GitHub dans les pull requests
   fermées ne s'effacent qu'à la demande du propriétaire (support GitHub).
 - Tests : `go test ./...` réussi. Coût RAM / CPU : aucun (textes seulement).
+- 11/12 : CI rouge après la réécriture. `gofmt` (alignement de deux tests
+  après le changement d'IPv6) ; failles Go publiées le jour même
+  (GO-2026-7037 à 7052) : Go 1.27.5 et `golang.org/x/net` v0.64.0.
+  `make verif`, `govulncheck` et `go test ./...` réussis.
 
 ## Prochaine étape
 
