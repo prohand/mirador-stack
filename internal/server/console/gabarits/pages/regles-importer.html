@@ -1,0 +1,15 @@
+{{define "contenu"}}
+<h1>{{t "Import / export des règles"}}</h1>
+{{template "onglets-regles" "import"}}
+<div class="grille">
+<section class="carte"><h2>{{t "Exporter"}}</h2>
+<p>{{t "Toutes les règles dans un fichier YAML : copie de secours avant un gros changement, ou pour les reprendre sur un autre serveur mirador."}}</p>
+<p><a class="bouton secondaire" href="/rules/export.yaml">{{t "Exporter en YAML"}}</a></p></section>
+{{if .Admin}}<section class="carte"><h2>{{t "Importer"}}</h2>
+<form method="post" action="/rules/import" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
+<label>{{t "Fichier YAML (export mirador, ou fichier de règles vmalert)"}} <input type="file" name="fichier" accept=".yml,.yaml" required></label>
+<label class="case"><input type="checkbox" name="essai" value="1" checked> {{t "Essai seulement (rapport, rien d'enregistré)"}}</label>
+<label class="case"><input type="checkbox" name="desactivees" value="1"> {{t "Importer désactivées"}}</label>
+<button data-code data-code-sauf="essai">{{t "Importer"}}</button></form></section>{{end}}
+</div>
+{{end}}

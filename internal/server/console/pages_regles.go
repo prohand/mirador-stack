@@ -30,7 +30,10 @@ func (c *Console) routesRegles() {
 	m.HandleFunc("POST /rules/save", c.admin(c.postEnregistrerRegle))
 	m.HandleFunc("POST /rules/action", c.admin(c.postActionRegle))
 	m.HandleFunc("GET /rules/export.yaml", c.lecture(c.exportRegles))
+	m.HandleFunc("GET /rules/import", c.lecture(c.pageImportRegles))
 	m.HandleFunc("POST /rules/import", c.admin(c.postImporterRegles))
+	m.HandleFunc("GET /rules/except/{nom}", c.lecture(c.pageSaufRegle))
+	m.HandleFunc("POST /rules/except", c.admin(c.postSaufRegle))
 	m.HandleFunc("GET /rules/history", c.lecture(c.pageHistoriqueRegles))
 }
 
@@ -43,6 +46,17 @@ type ligneRegle struct {
 	// alors que dans le modèle (ici : activer ou désactiver).
 	Modele *modeles.Modele
 	Lien   string // page du modèle
+	// Sauf : machines exclues de la règle (SPEC § 202).
+	Sauf []string
+}
+
+// groupeRegles : un groupe de la liste (SPEC § 203) : replié sauf s'il a
+// une alerte en cours ou une erreur (ou si un filtre est posé).
+type groupeRegles struct {
+	Nom                            string
+	Lignes                         []ligneRegle
+	EnAlerte, Desactivees, Erreurs int
+	Ouvert                         bool
 }
 
 // modeleDeRegle : modèle qui gère une règle (nil : règle libre).
@@ -62,11 +76,15 @@ func modeleDeRegle(r alertes.Regle) (*modeles.Modele, string) {
 }
 
 type donneesRegles struct {
-	Groupes  map[string][]ligneRegle
-	Noms     []string
-	Total    int
-	Actives  int
-	Erreurs  int
+	Groupes []groupeRegles
+	Total   int
+	Actives int
+	Erreurs int
+	// Recherche et filtre (SPEC § 203) ; Nb : nombre de règles par filtre
+	// (pour les libellés) ; Montrees : règles affichées.
+	Q, F     string
+	Nb       map[string]int
+	Montrees int
 	Modeles  []modeleRegle
 	Rapport  *alertes.Rapport
 	Compteur map[string]int
@@ -86,23 +104,63 @@ func (c *Console) pageRegles(q *req) {
 			sante[s.Nom] = s
 		}
 	}
-	d := donneesRegles{Groupes: map[string][]ligneRegle{}, Modeles: modelesRegles}
+	sauf, err := alertes.LireSauf(q.r.Context(), c.db)
+	if err != nil {
+		c.flash(q, "", err.Error())
+	}
+	v := q.r.URL.Query()
+	d := donneesRegles{Modeles: modelesRegles, Q: strings.TrimSpace(v.Get("q")), F: v.Get("f"), Nb: map[string]int{}}
+	if _, ok := filtresRegles[d.F]; !ok {
+		d.F = ""
+	}
+	cherche := strings.ToLower(d.Q)
+	groupes := map[string]*groupeRegles{}
+	var noms []string
 	for _, r := range rs {
+		l := ligneRegle{R: r, Sante: sante[r.Nom], Sauf: sauf[r.Nom]}
+		l.Modele, l.Lien = modeleDeRegle(r)
 		d.Total++
 		if r.Active {
 			d.Actives++
 		}
-		if sante[r.Nom].Erreur != "" {
+		if l.Sante.Erreur != "" {
 			d.Erreurs++
 		}
-		l := ligneRegle{R: r, Sante: sante[r.Nom]}
-		l.Modele, l.Lien = modeleDeRegle(r)
-		d.Groupes[r.Groupe] = append(d.Groupes[r.Groupe], l)
+		for f, garde := range filtresRegles {
+			if garde(&l) {
+				d.Nb[f]++
+			}
+		}
+		// Recherche : nom technique, nom lisible (dans la langue de la
+		// page), groupe et expression.
+		if cherche != "" && !strings.Contains(strings.ToLower(r.Nom+"\x00"+q.T(libelleRegle(r.Nom))+"\x00"+r.Groupe+"\x00"+r.Expr), cherche) {
+			continue
+		}
+		if !filtresRegles[d.F](&l) {
+			continue
+		}
+		g := groupes[r.Groupe]
+		if g == nil {
+			g = &groupeRegles{Nom: r.Groupe}
+			groupes[r.Groupe] = g
+			noms = append(noms, r.Groupe)
+		}
+		g.Lignes = append(g.Lignes, l)
+		g.EnAlerte += l.Sante.EnAlerte
+		if !r.Active {
+			g.Desactivees++
+		}
+		if l.Sante.Erreur != "" {
+			g.Erreurs++
+		}
+		d.Montrees++
 	}
-	for g := range d.Groupes {
-		d.Noms = append(d.Noms, g)
+	sort.Strings(noms)
+	for _, n := range noms {
+		g := groupes[n]
+		g.Ouvert = g.EnAlerte > 0 || g.Erreurs > 0 || d.Q != "" || d.F != ""
+		d.Groupes = append(d.Groupes, *g)
 	}
-	sort.Strings(d.Noms)
 	if c.lecteur != nil {
 		d.Couvertes, _ = c.reglesCouvertes(q.r.Context(), q.t)
 		for _, r := range d.Couvertes {
@@ -112,6 +170,21 @@ func (c *Console) pageRegles(q *req) {
 		}
 	}
 	c.rendre(q, "regles", "Règles d'alerte", "regles", d)
+}
+
+// filtresRegles : filtres de la liste (SPEC § 203), « » = toutes.
+var filtresRegles = map[string]func(*ligneRegle) bool{
+	"":            func(*ligneRegle) bool { return true },
+	"alerte":      func(l *ligneRegle) bool { return l.Sante.EnAlerte > 0 },
+	"desactivees": func(l *ligneRegle) bool { return !l.R.Active },
+	"erreur":      func(l *ligneRegle) bool { return l.Sante.Erreur != "" },
+	"sauf":        func(l *ligneRegle) bool { return len(l.Sauf) > 0 },
+}
+
+// pageImportRegles : onglet « Import / export » (SPEC § 203 : sorti de la
+// liste des règles, où il prenait de la place sans servir souvent).
+func (c *Console) pageImportRegles(q *req) {
+	c.rendre(q, "regles-importer", "Import / export des règles", "regles", nil)
 }
 
 // --- Modèles prêts à l'emploi (formulaire sans YAML) --------------------------------
@@ -229,7 +302,8 @@ type donneesFormRegle struct {
 	Test     *resultatTest
 	Modeles  []modeleRegle
 	Machines []flotte.InfoMachine
-	Etiq     string // étiquettes en texte « nom=valeur » par ligne
+	Etiq     string   // étiquettes en texte « nom=valeur » par ligne
+	Sauf     []string // machines exclues (SPEC § 202)
 }
 
 func (c *Console) pageNouvelleRegle(q *req) {
@@ -299,7 +373,8 @@ func (c *Console) pageModifierRegle(q *req) {
 				c.retour(q, lien, nil, fmt.Sprintf("règle gérée par le modèle « %s » : elle se règle dans le modèle", m.Titre))
 				return
 			}
-			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes)})
+			sauf, _ := alertes.LireSauf(q.r.Context(), c.db)
+			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes), Sauf: sauf[r.Nom]})
 			return
 		}
 	}
@@ -582,7 +657,7 @@ func (c *Console) postImporterRegles(q *req) {
 				rap.Regles[i].Active = false
 			}
 		}
-		d := donneesRegles{Rapport: rap, Compteur: rap.Compter(), Groupes: map[string][]ligneRegle{}, Modeles: modelesRegles}
+		d := donneesRegles{Rapport: rap, Compteur: rap.Compter(), Modeles: modelesRegles}
 		if q.r.PostFormValue("essai") == "" {
 			// Un import peut écraser ou désactiver des règles : code 2FA ou
 			// mode administration. L'essai (rien n'est enregistré) reste libre.
@@ -610,7 +685,7 @@ func (c *Console) postImporterRegles(q *req) {
 	if errors.Is(err, errRedirige) {
 		return
 	}
-	c.retour(q, "/rules", err, "")
+	c.retour(q, "/rules/import", err, "")
 }
 
 // traduireNotes : « note ; note » du rapport d'import, chaque note traduite.

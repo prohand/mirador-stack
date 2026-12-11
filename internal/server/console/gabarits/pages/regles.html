@@ -1,7 +1,15 @@
 {{define "contenu"}}
 <h1>{{t "Règles d'alerte"}}</h1>
 {{template "onglets-regles" "regles"}}
-<p>{{tf "%d règles, %d actives" .D.Total .D.Actives}}{{if .D.Erreurs}}, <span class="erreur">{{tf "%d en erreur" .D.Erreurs}}</span>{{end}}. {{t "Langage : PromQL restreint (comme vmalert)."}}</p>
+<form method="get" action="/rules" class="ligne filtres-regles">
+<input type="search" name="q" value="{{.D.Q}}" placeholder="{{t "Chercher une règle (nom, expression)"}}" aria-label="{{t "Chercher une règle"}}" maxlength="100">
+<select name="f" aria-label="{{t "Filtre"}}" data-envoi-auto><option value="">{{tf "Toutes (%d)" .D.Total}}</option>
+<option value="alerte"{{if egal .D.F "alerte"}} selected{{end}}>{{tf "En alerte (%d)" (index .D.Nb "alerte")}}</option>
+<option value="desactivees"{{if egal .D.F "desactivees"}} selected{{end}}>{{tf "Désactivées (%d)" (index .D.Nb "desactivees")}}</option>
+<option value="erreur"{{if egal .D.F "erreur"}} selected{{end}}>{{tf "En erreur (%d)" (index .D.Nb "erreur")}}</option>
+<option value="sauf"{{if egal .D.F "sauf"}} selected{{end}}>{{tf "Avec machines exclues (%d)" (index .D.Nb "sauf")}}</option></select>
+<button class="secondaire">{{t "Filtrer"}}</button>{{if or .D.Q .D.F}} <a href="/rules">{{t "Tout voir"}}</a>{{end}}</form>
+<p class="sous">{{tf "%d règles, %d actives" .D.Total .D.Actives}}{{if .D.Erreurs}}, <span class="erreur">{{tf "%d en erreur" .D.Erreurs}}</span>{{end}}{{if or .D.Q .D.F}} — {{.D.Montrees}} {{accord .D.Montrees "affichée(s)"}}{{else}}. {{t "Les groupes sans alerte ni erreur sont repliés."}}{{end}}</p>
 {{if .D.Couvertes}}<details class="carte" id="couvertes"{{if .D.NbCouvertes}} open{{end}}><summary><strong>{{t "Règles importées remplacées par un modèle"}}</strong> ({{tf "%d sur %d ne servent plus" .D.NbCouvertes (len .D.Couvertes)}})</summary>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Règle importée"}}</th><th>{{t "Remplacée par"}}</th><th>{{t "État"}}</th></tr></thead><tbody>
 {{range .D.Couvertes}}<tr><td>{{.Nom}}</td><td>{{range $i, $m := .Modeles}}{{if $i}}, {{end}}{{t $m}}{{end}} ({{.Porteurs}} {{accord .Porteurs "machine(s)"}})</td>
@@ -11,18 +19,16 @@
 {{template "code2fa"}}{{if eq .D.NbCouvertes 1}}<button data-confirmer="{{t "Retirer la règle importée qui ne sert plus ?"}}">{{t "Retirer la règle qui ne sert plus"}}</button>{{else}}{{$conf := tf "Retirer les %d règles importées qui ne servent plus ?" .D.NbCouvertes}}<button data-confirmer="{{$conf}}">{{tf "Retirer les %d règles qui ne servent plus" .D.NbCouvertes}}</button>{{end}}</form>{{end}}
 <p class="aide"><small class="aide">{{t "« Sert encore » : le modèle est détecté sur ces machines sans y être coché. Avant de retirer : export YAML (onglet Import / export) pour revenir en arrière."}}</small></p>
 </details>{{end}}
-{{range $g := .D.Noms}}<details class="carte" open><summary><strong>{{t (groupeRegle $g)}}</strong> ({{len (index $.D.Groupes $g)}})</summary>
-<div class="defile"><table data-cartes="serrees"><thead><tr><th>{{t "Nom"}}</th><th>{{t "Gravité"}}</th><th>{{t "Pendant"}}</th><th>{{t "Active"}}</th><th>{{t "Dernière évaluation"}}</th><th>{{t "En alerte"}}</th><th></th></tr></thead><tbody>
-{{range index $.D.Groupes $g}}<tr><td>{{if .Modele}}{{.R.Nom}} <a class="pastille" href="{{.Lien}}" title="{{t "Règle gérée par le modèle : seuils et expression se règlent dans le modèle"}}">{{tf "Modèle %s" (t .Modele.Titre)}}</a>{{else}}<a href="/rules/edit/{{.R.Nom}}">{{.R.Nom}}</a>{{end}}<br><small class="doux">{{t (nomAlerte .R.Nom)}}</small>{{if .Sante.Erreur}}<br><small class="erreur">{{t .Sante.Erreur}}</small>{{end}}</td>
-<td>{{template "gravite" .R.Gravite}}</td><td>{{dureeFr .R.Pour}}</td><td>{{if .R.Active}}{{t "Oui"}}{{else}}<span class="pastille">{{t "Non"}}</span>{{end}}</td>
-<td>{{if not .Sante.Derniere.IsZero}}{{date .Sante.Derniere}} ({{duree .Sante.Duree}}){{end}}</td><td class="nombre">{{.Sante.EnAlerte}}</td>
-<td>{{if $.Admin}}<form method="post" action="/rules/action" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="nom" value="{{.R.Nom}}">
-{{if .R.Active}}<button name="action" value="desactiver" class="secondaire" data-code>{{t "Désactiver"}}</button>{{else}}<button name="action" value="activer" class="secondaire">{{t "Activer"}}</button>{{end}}</form>{{end}}</td></tr>{{end}}
+{{if .D.Montrees}}{{range $g := .D.Groupes}}<details class="carte groupe-regles"{{if .Ouvert}} open{{end}}><summary><strong>{{t (groupeRegle .Nom)}}</strong> <small class="doux">({{len .Lignes}})</small>{{if .EnAlerte}} <span class="pastille erreur">{{tf "%d en alerte" .EnAlerte}}</span>{{end}}{{if .Erreurs}} <span class="pastille erreur">{{tf "%d en erreur" .Erreurs}}</span>{{end}}{{if .Desactivees}} <span class="pastille">{{.Desactivees}} {{accord .Desactivees "désactivée(s)"}}</span>{{end}}</summary>
+<div class="defile"><table data-cartes="serrees" data-sans-filtre class="liste-regles"><thead><tr><th>{{t "Règle"}}</th><th>{{t "Gravité, délai"}}</th><th class="nombre">{{t "En alerte"}}</th><th></th></tr></thead><tbody>
+{{range .Lignes}}<tr{{if not .R.Active}} class="desactivee"{{end}}><td>{{if .Modele}}<a href="{{.Lien}}">{{t (nomAlerte .R.Nom)}}</a>{{else}}<a href="/rules/edit/{{.R.Nom}}">{{t (nomAlerte .R.Nom)}}</a>{{end}}{{if not (egal (nomAlerte .R.Nom) .R.Nom)}} <small class="doux">{{.R.Nom}}</small>{{end}}
+{{if .Modele}} <a class="pastille" href="{{.Lien}}" title="{{t "Règle gérée par le modèle : seuils et expression se règlent dans le modèle"}}">{{tf "Modèle %s" (t .Modele.Titre)}}</a>{{end}}{{if not .R.Active}} <span class="pastille">{{t "Désactivée"}}</span>{{end}}
+{{with .Sauf}}<br><small>{{t "Sauf :"}} {{range $i, $n := .}}{{if lt $i 5}}{{if $i}}, {{end}}{{$n}}{{end}}{{end}}{{if gt (len .) 5}} {{tf "et %d autre(s)" (sub (len .) 5)}}{{end}}</small>{{end}}{{if .Sante.Erreur}}<br><small class="erreur">{{t .Sante.Erreur}}</small>{{end}}</td>
+<td class="sans-coupure">{{template "gravite" .R.Gravite}} <small class="doux">{{if .R.Pour}}{{tf "après %s" (dureeFr .R.Pour)}}{{else}}{{t "tout de suite"}}{{end}}</small></td>
+<td class="nombre">{{if .Sante.EnAlerte}}<a href="/alerts?regle={{.R.Nom}}"><strong>{{.Sante.EnAlerte}}</strong></a>{{else}}<span class="doux">0</span>{{end}}</td>
+<td class="sans-coupure">{{if $.Admin}}<form method="post" action="/rules/action" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="nom" value="{{.R.Nom}}">
+{{if .R.Active}}<button name="action" value="desactiver" class="secondaire petit" data-code>{{t "Désactiver"}}</button>{{else}}<button name="action" value="activer" class="secondaire petit">{{t "Activer"}}</button>{{end}}</form>
+<a class="bouton secondaire petit" href="/rules/except/{{.R.Nom}}" title="{{t "Ne pas alerter pour certaines machines"}}">{{t "Exclure…"}}</a>{{end}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}
-{{if .Admin}}<section class="carte"><h2>{{t "Importer"}}</h2>
-<form method="post" action="/rules/import" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
-<label>{{t "Fichier YAML (export mirador, ou fichier de règles vmalert)"}} <input type="file" name="fichier" accept=".yml,.yaml" required></label>
-<label class="case"><input type="checkbox" name="essai" value="1" checked> {{t "Essai seulement (rapport, rien d'enregistré)"}}</label>
-<label class="case"><input type="checkbox" name="desactivees" value="1"> {{t "Importer désactivées"}}</label>
-<button data-code data-code-sauf="essai">{{t "Importer"}}</button></form></section>{{end}}
+{{else}}<p class="carte doux">{{t "Aucune règle ne correspond."}} <a href="/rules">{{t "Tout voir"}}</a></p>{{end}}
 {{end}}

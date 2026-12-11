@@ -3060,6 +3060,21 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : une règle de plus, négligeable.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Machines exclues d'une règle (SPEC § 202) **[À valider]**
+
+- Règles › « Exclure… » (ou sur une alerte : « Ne plus alerter pour X
+  avec cette règle ») : cocher les machines. Pas de date de fin, aussi
+  pour les règles des modèles. L'alerte en cours de la machine se ferme.
+- Code 2FA (ou mode administration), audit dans Règles › Modifications.
+- Coût : négligeable (petite table lue quand les règles changent).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Page Règles plus simple (SPEC § 203) **[À valider]**
+
+- Groupes repliés sauf alerte ou erreur ; recherche et filtres ;
+  4 colonnes ; import / export dans son onglet.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
