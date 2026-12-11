@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -305,13 +307,27 @@ type donneesFormRegle struct {
 	Machines []flotte.InfoMachine
 	Etiq     string   // étiquettes en texte « nom=valeur » par ligne
 	Sauf     []string // machines exclues (SPEC § 202)
+	// Sites, GroupesMachines : suggestions de la cible, chacun une fois
+	// (grand parc, 12/12 : ils étaient répétés une fois par machine).
+	Sites, GroupesMachines []string
 }
 
 func (c *Console) pageNouvelleRegle(q *req) {
 	ms, _ := c.machines(q.r.Context())
 	r := alertes.Regle{Groupe: "perso", Gravite: alertes.Avertissement, Active: true, Origine: "interface",
 		Intervalle: alertes.Duree(time.Minute)}
-	c.rendre(q, "regle-nouvelle", "Nouvelle règle", "regles", donneesFormRegle{R: r, Nouvelle: true, Modeles: modelesRegles, Machines: ms})
+	d := donneesFormRegle{R: r, Nouvelle: true, Modeles: modelesRegles, Machines: ms}
+	sites, groupes := map[string]bool{}, map[string]bool{}
+	for _, m := range ms {
+		if m.Site != "" {
+			sites[m.Site] = true
+		}
+		if m.Groupe != "" {
+			groupes[m.Groupe] = true
+		}
+	}
+	d.Sites, d.GroupesMachines = slices.Sorted(maps.Keys(sites)), slices.Sorted(maps.Keys(groupes))
+	c.rendre(q, "regle-nouvelle", "Nouvelle règle", "regles", d)
 }
 
 // postNouvelleRegle : le formulaire simple fabrique la règle, puis la page

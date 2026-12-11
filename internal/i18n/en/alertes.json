@@ -1026,5 +1026,6 @@
   "%s (%d machine(s))": "%s (%d machine(s))",
   "machine, groupe:nom ou site:nom": "machine, groupe:name or site:name",
   "Suggestions en tapant le début du nom. Un groupe ou un site entier (groupe:nom, site:nom) suit le parc : une machine ajoutée plus tard y est exclue aussi. Plusieurs : séparer par des espaces ou des virgules. Hors parc (sonde, équipement) : l'étiquette instance.": "Suggestions as you type the start of the name. A whole group or site (groupe:name, site:name) follows the fleet: a machine added to it later is excluded too. Several: separate with spaces or commas. Outside the fleet (probe, device): the instance label.",
-  "%s %q invalide": "invalid %s %q"
+  "%s %q invalide": "invalid %s %q",
+  "Toutes (vide) ou une machine": "All (empty) or one machine"
 }
