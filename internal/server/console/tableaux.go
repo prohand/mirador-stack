@@ -96,6 +96,13 @@ type Panneau struct {
 	// Empile : courbes en aires empilées (CPU par mode, répartition de la
 	// mémoire), SPEC § 31.
 	Empile bool `json:"empile,omitempty"`
+	// Habitude : mesure des habitudes (« CPU », « mémoire ») dont la zone
+	// grise est tracée sous la courbe d'une seule machine (SPEC § 190).
+	Habitude string `json:"habitude,omitempty"`
+	// VideOk : tableau dont la liste vide veut dire « tout va bien »
+	// (unités en échec…) ; il reste affiché même vide. Les autres tableaux
+	// vides sont regroupés comme les courbes sans données (SPEC § 192).
+	VideOk bool `json:"vide_ok,omitempty"`
 }
 
 // iconesPanneaux : icônes proposées (dessinées dans morceaux.html).

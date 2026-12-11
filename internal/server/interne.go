@@ -265,6 +265,19 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		}
 	}
 
+	// Habitudes (SPEC § 190) : valeur des 15 dernières minutes et limites de
+	// l'heure en cours, par machine et par mesure (règles Inhabituel et
+	// InhabituelBas). Rien tant que l'habitude n'est pas connue (~5 jours).
+	if s.habitudes != nil {
+		for _, e := range s.habitudes.Etats(t) {
+			ajout("mirador_habitude_valeur", e.Valeur, "instance", e.Instance, "mesure", e.Mesure)
+			ajout("mirador_habitude_haut", e.Haut, "instance", e.Instance, "mesure", e.Mesure)
+			if e.AvecBas {
+				ajout("mirador_habitude_bas", e.Bas, "instance", e.Instance, "mesure", e.Mesure)
+			}
+		}
+	}
+
 	// Étiquettes libres (SPEC § 59) : une série par étiquette, pour les
 	// règles (« and on (instance) mirador_element_etiquette{cle="critique", valeur="oui"} »).
 	var brutEtq string

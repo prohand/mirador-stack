@@ -61,6 +61,7 @@
       <form method="post" action="/confirm" class="enligne"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}"><button>{{t "Confirmer"}}</button></form>
     </div>{{end}}
     <main>
+      {{with .Fil}}<nav class="fil-ariane" aria-label="{{t "Fil d'Ariane"}}">{{range .}}<a href="{{.Lien}}">{{.Titre}}</a><span aria-hidden="true">›</span>{{end}}</nav>{{end}}
       {{if .ModeOmbre}}<div class="etat-ombre"><a href="/settings/notifications" title="{{t "Les alertes sont calculées mais aucune notification ne part. Cliquer pour changer."}}">{{t "Mode ombre : aucune notification"}}</a></div>{{end}}
       {{if .Flash}}<p class="message ok" role="status" data-message-unique>{{.Flash}}</p>{{end}}
       {{if .Alerte}}<p class="message erreur" role="alert" data-message-unique>{{.Alerte}}</p>{{end}}

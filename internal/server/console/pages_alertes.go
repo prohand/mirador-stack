@@ -48,6 +48,10 @@ func (c *Console) routesAlertes() {
 type ligneHistorique struct {
 	alertes.Alerte
 	Machine string
+	// ValeurTexte : valeur max avec son unité (« 92,3 % », « 1,8 Go ») ;
+	// vide pour une règle oui/non (service en échec…), dont la valeur
+	// (0 ou 1) ne dit rien (SPEC § 192).
+	ValeurTexte string
 }
 
 type donneesAlertes struct {
@@ -67,6 +71,10 @@ type donneesAlertes struct {
 	Requete        template.URL // voir donneesLogs.Requete
 	RequeteFiltres template.URL
 	FiltreSur      filtreSur
+	// HistoriqueOuvert : liste des alertes passées ouverte d'office (filtre
+	// ou page suivante demandés) ; sinon repliée, SPEC § 192 (sur
+	// téléphone, elle faisait de la page une trentaine d'écrans).
+	HistoriqueOuvert bool
 }
 
 // filtreSur : page filtrée depuis une fiche (bandeau « Filtré sur … »).
@@ -96,8 +104,20 @@ func (c *Console) pageAlertes(q *req) {
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
+	exprs := map[string]string{}
+	if len(hs) > 0 {
+		if rs, err := alertes.ListerRegles(q.r.Context(), c.db); err == nil {
+			for _, r := range rs {
+				exprs[r.Nom] = r.Expr
+			}
+		}
+	}
 	for _, a := range hs {
-		d.Historique = append(d.Historique, ligneHistorique{Alerte: a, Machine: a.Machine()})
+		l := ligneHistorique{Alerte: a, Machine: a.Machine()}
+		if e, connue := exprs[a.Regle]; !connue || !regleOuiNon(e) {
+			l.ValeurTexte = valeurAvecUnite(a.ValeurMax, uniteHistorique(e))
+		}
+		d.Historique = append(d.Historique, l)
 	}
 	if len(hs) > 0 {
 		// Plus anciennes : page pleine, ou page lue « vers le haut » (il
@@ -118,6 +138,9 @@ func (c *Console) pageAlertes(q *req) {
 		}
 	}
 	d.RequeteFiltres = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
+	// La gravité seule filtre aussi les tuiles du haut : elle n'ouvre pas la liste.
+	d.HistoriqueOuvert = f.Regle != "" || f.Machine != "" || f.Sonde != "" || f.Application != "" || f.Conteneur != "" ||
+		f.Avant > 0 || f.Apres > 0
 	qs.Set("vue", d.Vue.Vue)
 	qs.Set("hp", d.Frise.Periode)
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
@@ -159,8 +182,11 @@ type donneesAlerte struct {
 	CauseLe   time.Time
 	// VuToutDeSuite : pannes vues par l'agent autour du début (SPEC § 98) ;
 	// TextesVus : leur texte, dans la langue de la page.
-	VuToutDeSuite []flotte.Panne
-	TextesVus     []string
+	// ChangementsAvant : changements de la machine dans les 24 h avant le
+	// début (SPEC § 189).
+	ChangementsAvant []ligneChangement
+	VuToutDeSuite    []flotte.Panne
+	TextesVus        []string
 	// « Vérifier maintenant » (SPEC § 127) : alerte d'une machine à agent,
 	// en cours ou fermée depuis moins de 10 min (résultat d'une vérification).
 	Verif    *vueVerif
@@ -207,7 +233,13 @@ func (c *Console) pageAlerte(q *req) {
 						fin = a.Fin.Add(2 * time.Hour)
 					}
 					exprRegle = r.Expr
-					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour)
+					// Repères de la machine sur la courbe : alertes, redémarrages,
+					// changements (SPEC § 189).
+					var an *annotationsCourbe
+					if d.Machine != "" {
+						an = c.annotationsMachineL(q.r.Context(), d.Machine, fin.Add(-24*time.Hour), fin, q.l)
+					}
+					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour, an)
 					if d.CourbeJSON == "" { // repli : simple trait
 						d.Courbe = c.courbeAlerteL(q.r.Context(), q.l, r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
 					}
@@ -219,6 +251,7 @@ func (c *Console) pageAlerte(q *req) {
 		d.Cause, d.CauseQuoi, d.CauseLe = c.causeProbable(q.r.Context(), d.Machine, exprRegle+" "+a.Regle, a.Debut)
 	}
 	if d.Machine != "" && !a.Debut.IsZero() {
+		d.ChangementsAvant = c.changementsAvantAlerte(q.r.Context(), d.Machine, a.Debut, q.l)
 		d.VuToutDeSuite, _ = flotte.ListerPannes(q.r.Context(), c.db, d.Machine, a.Debut.Add(-10*time.Minute), a.Debut.Add(10*time.Minute), 5)
 		for _, p := range d.VuToutDeSuite {
 			d.TextesVus = append(d.TextesVus, textePanneL(q.l, p))
@@ -249,7 +282,7 @@ func (c *Console) pageAlerte(q *req) {
 			}
 		}
 	}
-	c.rendre(q, "alerte", a.Regle, "alertes", d)
+	c.rendre(q, "alerte", libelleRegle(a.Regle), "alertes", d)
 }
 
 // selecteurSilence : règle + machine (ou toutes les étiquettes utiles).

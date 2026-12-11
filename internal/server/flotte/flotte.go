@@ -102,6 +102,8 @@ func (f *Flotte) Routes(m *http.ServeMux) {
 	m.HandleFunc("GET "+protocole.CheminCles, f.cles)
 	m.HandleFunc("POST "+protocole.CheminDirect, f.recevoirDirect)
 	m.HandleFunc("POST "+protocole.CheminEvenement, f.recevoirEvenement)
+	m.HandleFunc("POST "+protocole.CheminCoupures, f.recevoirCoupures)
+	m.HandleFunc("POST "+protocole.CheminToken, f.renouvelerToken)
 }
 
 // Boucle : écrit les battements en base une fois par minute, et à l'arrêt.

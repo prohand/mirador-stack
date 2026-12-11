@@ -55,6 +55,9 @@ type Agent struct {
 	// refus : token refusé par le serveur (revue du 29/11, A6), suivi en
 	// commun par les envois de métriques, de logs et le battement.
 	refus *envoi.Refus
+	// coupures : périodes sans envoi réussi des métriques (SPEC § 195),
+	// envoyées au serveur par le lien quand la liaison revient.
+	coupures *envoi.Coupures
 	// saut : saut de l'horloge du système entre deux relevés (A4).
 	saut sautHorloge
 }
@@ -100,6 +103,7 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 	// envoyer après une longue coupure (revue du 29/11, A1).
 	a.file.LimiterAge(envoi.AgeMaxMetriques)
 	a.refus = &envoi.Refus{Journal: journal}
+	a.coupures = &envoi.Coupures{Journal: journal}
 	if cfg.EnvoiAllege {
 		a.allegeur = mm.NouvelAllegeur((2 * time.Minute).Milliseconds())
 	}
@@ -112,8 +116,9 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 			"Content-Encoding":                  "snappy",
 			"X-Prometheus-Remote-Write-Version": "0.1.0",
 		}),
-		Journal: journal,
-		Refus:   a.refus,
+		Journal:  journal,
+		Refus:    a.refus,
+		Coupures: a.coupures,
 	})
 	return a
 }
@@ -121,6 +126,10 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 // RefusToken : suivi du token refusé, à partager avec le battement
 // (distant.Lien.Refus) pour qu'il s'espace lui aussi (revue du 29/11, A6).
 func (a *Agent) RefusToken() *envoi.Refus { return a.refus }
+
+// Coupures : coupures d'envoi des métriques, à donner au lien
+// (distant.Lien.Coupures) qui les envoie au serveur (SPEC § 195).
+func (a *Agent) Coupures() *envoi.Coupures { return a.coupures }
 
 // Envoyer vide la file vers le serveur jusqu'à l'arrêt de ctx. Il tourne à
 // part de la collecte : à l'arrêt, on peut finir d'envoyer après la dernière

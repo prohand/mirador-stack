@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"net/url"
+	"strings"
+)
+
+// Fil d'Ariane (SPEC § 193) : en haut de chaque page de détail, les pages
+// « au-dessus » de celle affichée (« Alertes › Incidents », « Réglages ›
+// Notifications »), au même endroit partout. Remplace les liens « ← … »
+// posés à la main sur quelques pages seulement.
+//
+// Calculé d'après l'adresse, sans lecture en base (sauf le titre d'un
+// tableau de bord, en mémoire). Les pages du menu et celles qui ont déjà
+// une barre d'onglets du même niveau (Silences, Envois, Mises à jour des
+// agents…) n'en ont pas.
+
+// lienMachine : page d'une machine ; le serveur lui-même mène à « Santé de
+// mirador » (il n'a pas de fiche machine).
+func lienMachine(nom string) string {
+	if nom == instanceServeur {
+		return "/mirador-health"
+	}
+	return "/machines/" + url.PathEscape(nom)
+}
+
+// lienFil : une étape du fil.
+type lienFil struct {
+	Titre string
+	Lien  string
+}
+
+// filAriane : étapes au-dessus de la page demandée (vide : pas de fil).
+// limite : compte limité à un site ou un groupe (SPEC § 176) : seules les
+// étapes qu'il peut ouvrir (machines, alertes, logs) sont gardées.
+func (c *Console) filAriane(q *req, limite bool) []lienFil {
+	if q.r.URL.Path == "/blocked-flows" { // ouverte depuis la liste des tableaux
+		if limite {
+			return nil
+		}
+		return []lienFil{{q.T("Tableaux"), "/dashboards"}}
+	}
+	s := strings.Split(strings.Trim(q.r.URL.Path, "/"), "/")
+	if len(s) < 2 {
+		return nil // page du menu (ou accueil)
+	}
+	l := func(titre, lien string) lienFil { return lienFil{q.T(titre), lien} }
+	machine := func(nom string) lienFil { return lienFil{nom, lienMachine(nom)} }
+	var fil []lienFil
+	switch s[0] {
+	case "machines":
+		fil = []lienFil{l("Machines", "/machines")}
+		// Sous-pages d'une machine : détail, modèle, vérification.
+		if len(s) >= 3 && s[1] != "add" && s[1] != "msi" {
+			fil = append(fil, machine(s[1]))
+		}
+	case "alerts":
+		fil = []lienFil{l("Alertes", "/alerts")}
+	case "incidents":
+		fil = []lienFil{l("Alertes", "/alerts"), l("Incidents", "/incidents")}
+	case "deliveries":
+		fil = []lienFil{l("Alertes", "/alerts"), l("Envois", "/deliveries")}
+	case "containers":
+		fil = []lienFil{l("Conteneurs", "/containers")}
+		if len(s) >= 3 {
+			fil = append(fil, machine(s[1])) // la machine du conteneur
+		}
+	case "applications":
+		fil = []lienFil{l("Applications", "/applications")}
+	case "probes":
+		fil = []lienFil{l("Sondes", "/probes")}
+	case "tasks":
+		fil = []lienFil{l("Tâches planifiées", "/tasks")}
+	case "rules":
+		if s[1] == "edit" { // Nouvelle règle et Modifications : onglets de Règles
+			fil = []lienFil{l("Règles", "/rules")}
+		}
+	case "dashboards":
+		fil = []lienFil{l("Tableaux", "/dashboards")}
+		if len(s) >= 3 { // modifier, supprimer, étiquettes, panneau
+			titre := s[1]
+			if t := c.tableau(s[1]); t != nil {
+				titre = t.Titre
+				if c.origineTableau(t.Nom) != OriginePerso {
+					titre = q.T(titre) // tableau livré : titre traduit
+				}
+			}
+			fil = append(fil, lienFil{titre, "/dashboards/" + url.PathEscape(s[1])})
+		}
+	case "templates":
+		fil = []lienFil{l("Machines", "/machines"), l("Modèles de surveillance", "/templates")}
+	case "ipam":
+		fil = []lienFil{l("IPAM", "/ipam")}
+	case "account":
+		fil = []lienFil{l("Mon compte", "/account")}
+	case "settings":
+		if s[1] == "agents" { // onglet de Machines
+			return nil
+		}
+		fil = []lienFil{l("Réglages", "/settings")}
+		if (s[1] == "notifications" && len(s) >= 3) || s[1] == "olvid" {
+			fil = append(fil, l("Notifications", "/settings/notifications"))
+		}
+	}
+	if limite {
+		garde := fil[:0]
+		for _, f := range fil {
+			if f.Lien == "/machines" || f.Lien == "/alerts" || strings.HasPrefix(f.Lien, "/machines/") {
+				garde = append(garde, f)
+			}
+		}
+		fil = garde
+	}
+	return fil
+}

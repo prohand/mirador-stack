@@ -63,8 +63,9 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	}
 	code, sortie = commande("regles")
 	// 197 : + 9 règles du modèle Windows (SPEC § 168) ; 206 : + 9 du modèle FreeBSD (SPEC § 175) ;
-	// 207 : + LinuxTraficSortantEleve (seuils par machine, SPEC § 183).
-	if code != 0 || !strings.Contains(sortie, "207 règle(s), 204 active(s)") {
+	// 207 : + LinuxTraficSortantEleve (seuils par machine, SPEC § 183) ;
+	// 209 : + Inhabituel et InhabituelBas (habitudes, SPEC § 190).
+	if code != 0 || !strings.Contains(sortie, "214 règle(s), 211 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

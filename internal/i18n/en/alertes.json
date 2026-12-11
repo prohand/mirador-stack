@@ -1,4 +1,16 @@
 {
+  "%d et plus": "%d and more",
+  "Inhabituel pour cette heure-ci": "Unusual for this time of day",
+  "Inhabituellement bas pour cette heure-ci": "Unusually low for this time of day",
+  "%s inhabituel pour cette heure-ci sur %s": "%s unusual for this time of day on %s",
+  "%s inhabituellement bas pour cette heure-ci sur %s": "%s unusually low for this time of day on %s",
+  "Moyenne des 15 dernières minutes bien au-dessus de ce qui est habituel à cette heure-ci (14 derniers jours). Zone grise des courbes CPU et Mémoire de la fiche machine : l'habitude. Voir aussi « Changements avant l'alerte ».": "Average of the last 15 minutes well above what is usual at this time of day (last 14 days). Grey area on the CPU and Memory charts of the machine page: the usual range. See also “Changes before the alert”.",
+  "Trafic réseau sous le quart de son niveau habituel le plus bas à cette heure-ci (14 derniers jours) : service arrêté, lien coupé ?": "Network traffic below a quarter of its usual lowest level at this time of day (last 14 days): service stopped, link down?",
+  "juste après": "just after",
+  "%s avant": "%s before",
+  "Changements avant l'alerte": "Changes before the alert",
+  "Changements de la machine dans les 24 h avant le début de l'alerte (aussi en pointillés sur la courbe).": "Changes on the machine in the 24 h before the alert started (also dotted on the chart).",
+  "Tous les changements de la machine": "All changes on the machine",
   " (vu par l'agent en direct)": " (seen live by the agent)",
   " : c'est vous ?": ": is it you?",
   " : toutes les machines du site, et les équipements relevés par son collecteur (coupure de courant, travaux).": ": all machines of the site, and the devices read by its collector (power outage, works).",
@@ -960,5 +972,9 @@
   "Conteneur %s tué faute de mémoire (vu par l'agent en direct)": "Container %s killed for lack of memory (seen live by the agent)",
   "Conteneur %s : test de santé en échec (vu par l'agent en direct)": "Container %s: health check failing (seen live by the agent)",
   "Conteneur %s arrêté, code de sortie %s (vu par l'agent en direct)": "Container %s stopped, exit code %s (seen live by the agent)",
-  "Conteneur %s : %s (vu par l'agent en direct)": "Container %s: %s (seen live by the agent)"
+  "Conteneur %s : %s (vu par l'agent en direct)": "Container %s: %s (seen live by the agent)",
+  "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver).": "Last complete snapshot of the group in the Proxmox Backup Server datastore, read by the PBS agent. Weekly backups: raise the threshold in the rule (or turn it off).",
+  "Santé signalée par la carte (iDRAC, iLO…). Détail : fiche de l'équipement, bloc « Matériel », et journal de la carte.": "Health reported by the card (iDRAC, iLO…). Details: device page, \"Hardware\" block, and the card's log.",
+  "Bloc d'alimentation, ventilateur ou température signalé critique par la carte de gestion.": "Power supply, fan or temperature reported critical by the management card.",
+  "Le collecteur n'arrive plus à lire la carte (cause : page du collecteur, carte « Cartes de gestion »).": "The collector can no longer read the card (cause: collector page, \"Management cards\" card)."
 }

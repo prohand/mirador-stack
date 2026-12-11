@@ -49,7 +49,7 @@ func TestDataEnormeBornee(t *testing.T) {
 	avant := tas()
 	runtime.ReadMemStats(&m0)
 	var clients []ClientUniFi
-	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &clients, maxClients)
+	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &clients, maxClients, nil)
 	runtime.ReadMemStats(&m1)
 	// Une seule mesure : deux appels à tas() pouvaient donner une 2e valeur
 	// plus grande que la 1re, et la soustraction (non signée) faisait le
@@ -91,7 +91,7 @@ func TestAppareilEnormeBorne(t *testing.T) {
 	corps = append(corps, `{}]}]}`...)
 	avant := tas()
 	var appareils []Appareil
-	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &appareils, maxAppareils)
+	err := lireData(json.NewDecoder(bytes.NewReader(corps)), &appareils, maxAppareils, nil)
 	apres := tas() // une seule mesure (voir TestDataEnormeBornee)
 	garde := apres - min(apres, avant)
 	runtime.KeepAlive(appareils)

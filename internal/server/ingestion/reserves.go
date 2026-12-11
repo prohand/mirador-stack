@@ -56,6 +56,9 @@ var nomsReservesServeur = map[string]bool{
 	"mirador_processus_rss_octets":             true,
 	"mirador_pve_invite_exclue":                true,
 	"mirador_tache_anomalie":                   true,
+	"mirador_habitude_valeur":                  true, // habitudes (SPEC § 190)
+	"mirador_habitude_haut":                    true,
+	"mirador_habitude_bas":                     true,
 	"mirador_tache_echeance_timestamp_seconds": true,
 	"mirador_tache_suivie":                     true,
 }

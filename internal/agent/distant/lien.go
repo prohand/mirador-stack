@@ -69,6 +69,9 @@ type Lien struct {
 	// (revue du 29/11, A6) : après 1 h, battement toutes les 5 min. nil :
 	// pas de suivi.
 	Refus *envoi.Refus
+	// Coupures : coupures d'envoi des métriques à signaler au serveur
+	// (SPEC § 195). nil : rien n'est signalé.
+	Coupures *envoi.Coupures
 
 	demarrage time.Time
 	mu        sync.Mutex
@@ -80,6 +83,9 @@ type Lien struct {
 
 	// Rythmes (modifiables dans les tests).
 	rythmeBattement, rythmeConfig, rythmeMaj, delaiEssai, premierDelai time.Duration
+	// premierDelaiToken, rythmeToken : demandes de renouvellement du token
+	// (SPEC § 196 ; 0 = rythmes normaux, raccourcis dans les tests).
+	premierDelaiToken, rythmeToken time.Duration
 	// delaiProxy : sans battement réussi dans ce délai, le proxy choisi dans
 	// l'interface est abandonné pour le réglage local (SPEC § 174).
 	delaiProxy time.Duration
@@ -93,6 +99,8 @@ type Lien struct {
 	enDirect atomic.Bool
 	// sansEvenements : le serveur ne connaît pas les pannes vues (SPEC § 98).
 	sansEvenements atomic.Bool
+	// sansCoupures : le serveur ne connaît pas les coupures (SPEC § 195).
+	sansCoupures atomic.Bool
 	// debitEvenements : pannes et connexions envoyées au serveur, débit
 	// borné (SPEC § 181 (revue du 10/12), lien_direct.go).
 	debitEvenements seauEvenements
@@ -156,6 +164,7 @@ func (l *Lien) Tourner(ctx context.Context) {
 	}
 	lancer(l.boucleBattement)
 	lancer(l.boucleConfig)
+	lancer(l.boucleToken) // renouvellement du token (SPEC § 196)
 	if l.Installateur != nil {
 		lancer(l.surveillerEssai)
 		if l.Cfg.MajAuto {
@@ -316,6 +325,8 @@ func (l *Lien) battre(ctx context.Context) error {
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	l.unSucces.Do(func() { close(l.confirme) })
+	// Liaison revenue : coupures d'envoi signalées (SPEC § 195).
+	l.envoyerCoupures(ctx)
 	return nil
 }
 

@@ -125,6 +125,7 @@ Get-Service mirador-agent                                   # state
 Restart-Service mirador-agent
 Get-Content C:\ProgramData\mirador-agent\donnees\agent.log -Tail 30
 & 'C:\Program Files\mirador-agent\mirador-agent.exe' -une-fois -config C:\ProgramData\mirador-agent\agent.conf   # what would be sent
+& 'C:\Program Files\mirador-agent\mirador-agent.exe' -diagnostic -config C:\ProgramData\mirador-agent\agent.conf  # link to the server
 ```
 
 ## Update, uninstall

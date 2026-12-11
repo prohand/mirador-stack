@@ -130,6 +130,7 @@ Get-Service mirador-agent                                   # état
 Restart-Service mirador-agent
 Get-Content C:\ProgramData\mirador-agent\donnees\agent.log -Tail 30
 & 'C:\Program Files\mirador-agent\mirador-agent.exe' -une-fois -config C:\ProgramData\mirador-agent\agent.conf   # ce qui serait envoyé
+& 'C:\Program Files\mirador-agent\mirador-agent.exe' -diagnostic -config C:\ProgramData\mirador-agent\agent.conf  # liaison avec le serveur
 ```
 
 ## Mise à jour, désinstallation

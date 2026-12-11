@@ -56,6 +56,8 @@ type vueCollecte struct {
 	Leazone vueLeazone
 	// Exporteurs : carte « Exporteurs Prometheus » (SPEC § 178).
 	Exporteurs vueExporteurs
+	// Bmc : carte « Cartes de gestion » (iDRAC, iLO… ; SPEC § 199).
+	Bmc vueBmc
 	// Pour refaire le détail du syslog dans une autre langue (enLangue).
 	syslogEcoute  string
 	syslogRegle   bool
@@ -186,6 +188,7 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 	v.NetFlow = c.netflowDe(ctx, col, cfgCol, t)
 	v.Leazone = c.leazoneDe(ctx, col, cfgCol, t)
 	v.Exporteurs = c.exporteursDe(ctx, col, cfgCol, t)
+	v.Bmc = c.bmcDe(ctx, col, cfgCol, t)
 
 	// UniFi : état du contrôleur.
 	if n.UniFi != nil {
@@ -512,7 +515,7 @@ func (c *Console) postEmetteur(q *req, m flotte.InfoMachine, action string) (str
 func (c *Console) celluleDirect(ctx context.Context, e flotte.Equipement, t time.Time) (cellule, bool) {
 	var n int
 	var version string
-	if err := c.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tokens WHERE machine_id = ? AND revoque_le = 0),
+	if err := c.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tokens WHERE machine_id = ? AND revoque_le = 0 AND remplace_id = 0 AND expire_le = 0),
 		COALESCE((SELECT version_agent FROM machines WHERE id = ?), '')`, e.ID, e.ID).Scan(&n, &version); err != nil || n == 0 {
 		return cellule{}, false
 	}

@@ -15,6 +15,7 @@ import (
 	"html/template"
 	"io"
 	"io/fs"
+	"math"
 	"mime"
 	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
@@ -22,7 +23,6 @@ import (
 	"mirador-stack/internal/server/taches"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"path"
 	"reflect"
 	"regexp"
@@ -159,6 +159,9 @@ func ajouterStatique(nom string, b []byte) {
 	case ".ico":
 		t = "image/x-icon"
 	}
+	if nom == fichierPrecharge {
+		t = "application/speculationrules+json" // type exigé par le navigateur
+	}
 	if t == "" {
 		t = "application/octet-stream"
 	}
@@ -228,6 +231,10 @@ type gabarits struct {
 // fuseau : fuseau d'affichage des dates (réglage « Interface »).
 var fuseau atomic.Pointer[time.Location]
 
+// Fuseau : fuseau horaire de l'interface (heures montrées, heure de la
+// journée des habitudes, SPEC § 190).
+func Fuseau() *time.Location { return fuseau.Load() }
+
 func init() {
 	if l, err := time.LoadLocation(heure.FuseauDefaut()); err == nil {
 		fuseau.Store(l)
@@ -268,12 +275,7 @@ func fonctionsFR() template.FuncMap {
 		// heure : « aujourd'hui 03:43 », « demain 03:43 » ou date (fuseau de l'interface).
 		// lienMachine : fiche d'une machine ; « mirador-server » (sondes et
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
-		"lienMachine": func(nom string) string {
-			if nom == instanceServeur {
-				return "/mirador-health"
-			}
-			return "/machines/" + url.PathEscape(nom)
-		},
+		"lienMachine": lienMachine,
 		"heure": func(t time.Time) string {
 			loc := fuseau.Load()
 			l, n := t.In(loc), time.Now().In(loc)
@@ -925,7 +927,9 @@ type Page struct {
 	// Limite : compte limité à un site ou à un groupe (SPEC § 176) : menu
 	// réduit (Machines, Alertes, Logs), compteurs de son périmètre seulement.
 	Limite bool
-	D      any
+	// Fil : fil d'Ariane des pages de détail (SPEC § 193).
+	Fil []lienFil
+	D   any
 }
 
 // rendre affiche une page avec le menu (message « flash » consommé).
@@ -933,13 +937,29 @@ func (c *Console) rendre(q *req, nom, titre, menu string, d any) {
 	c.rendreCode(q, http.StatusOK, nom, titre, menu, d)
 }
 
+// fichierPrecharge : règles de préchargement des pages (R1, SPEC § 200) :
+// le navigateur (Chrome, Edge) va chercher une page quand la souris
+// reste 200 ms sur son lien ; le clic l'affiche aussitôt. Les autres
+// navigateurs ignorent l'en-tête.
+const fichierPrecharge = "precharge.json"
+
+// estPrecharge : requête de préchargement (pas encore une visite).
+func estPrecharge(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Sec-Purpose"), "prefetch")
+}
+
 func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p := Page{Titre: q.T(titre), Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: d}
-	c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
-		p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
-		p.Saisie, s.Saisie = s.Saisie, nil
-	})
+	// Un préchargement ne prend pas le message « flash » : la page
+	// préchargée peut ne jamais être affichée.
+	if !estPrecharge(q.r) {
+		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
+			p.Flash, p.Alerte, s.Flash, s.Alerte = s.Flash, s.Alerte, "", ""
+			p.Saisie, s.Saisie = s.Saisie, nil
+		})
+	}
+	q.w.Header().Set("Speculation-Rules", `"`+adresseStatique(fichierPrecharge)+`"`)
 	p.Flash, p.Alerte = majusculeDebut(p.Flash), majusculeDebut(p.Alerte)
 	if c.opt.Aiguilleur != nil {
 		p.ModeOmbre = c.opt.Aiguilleur.Mode() == "ombre"
@@ -974,6 +994,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	}
 	perim := perimetreDe(q.r.Context())
 	p.Limite = perim != nil
+	p.Fil = c.filAriane(q, p.Limite)
 	if c.opt.Alertes != nil {
 		for _, a := range c.opt.Alertes.EnCours() {
 			if a.Etat == "active" && perim.voit(a.Machine()) {
@@ -1056,6 +1077,40 @@ func coupeURL(u string) template.HTML {
 }
 
 // nombreLisible : 38214 → « 38 214 » (espace fine insécable).
+// valeurCourte : valeur d'alerte lisible, 3 chiffres et un multiple
+// (« 1,8 G », « 14,7 », « 250 m ») ; revue du 11/12 : « 1.797e+09 » dans
+// l'historique des alertes. En français (virgule) : passer par « valeur »
+// pour l'anglais.
+func valeurCourte(v float64) string {
+	if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	}
+	a, suffixe := math.Abs(v), ""
+	switch {
+	case a >= 1e15:
+		return strings.ReplaceAll(strconv.FormatFloat(v, 'g', 3, 64), ".", ",")
+	case a >= 1e12:
+		v, suffixe = v/1e12, " T"
+	case a >= 1e9:
+		v, suffixe = v/1e9, " G"
+	case a >= 1e6:
+		v, suffixe = v/1e6, " M"
+	case a >= 1e4:
+		v, suffixe = v/1e3, " k"
+	case a >= 1e3: // 1 000 à 9 999 : entier, tel quel
+		return strconv.FormatFloat(math.Round(v), 'f', 0, 64)
+	case a < 0.01:
+		return strings.ReplaceAll(strconv.FormatFloat(v, 'g', 3, 64), ".", ",")
+	}
+	return strings.ReplaceAll(strconv.FormatFloat(arrondi3(v), 'f', -1, 64), ".", ",") + suffixe
+}
+
+// arrondi3 : 3 chiffres significatifs.
+func arrondi3(v float64) float64 {
+	f, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 3, 64), 64)
+	return f
+}
+
 func nombreLisible(n int) string {
 	s := strconv.Itoa(n)
 	signe := ""

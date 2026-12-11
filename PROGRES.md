@@ -2911,6 +2911,147 @@ après installation** (CPU du serveur sur le VPS).
   (GO-2026-7037 à 7052) : Go 1.27.5 et `golang.org/x/net` v0.64.0.
   `make verif`, `govulncheck` et `go test ./...` réussis.
 
+## Alerte UniFi en double (11/12, SPEC § 186) **[À valider]**
+
+- L'ancienne règle `UnifiMiseAJourDisponible` (regroupée par `name`, sans
+  machine) n'était pas coupée par le modèle UniFi qui la remplace : deux
+  alertes pour le même firmware. Corrigé dans le moteur d'alertes.
+- Tests : `go test ./...` et `make verif` réussis. Coût RAM / CPU :
+  négligeable (un `group()` par règle remplacée).
+
+## IPAM : nom UniFi des appareils hors ligne (11/12, SPEC § 187) **[À valider]**
+
+- Le collecteur lit aussi les clients connus d'UniFi (`rest/user`, noms
+  saisis), l'IPAM nomme par MAC les adresses sans nom, même hors ligne
+  (ex. l'aspirateur vu par ARP).
+- Mesure : 7 ms de CPU et ~360 Kio alloués par lecture de 5 000 clients,
+  une fois toutes les 10 min (objectifs tenus).
+- Tests : `go test ./...`, `make verif` réussis.
+
+## Repères de changements : tableaux et page d'alerte (11/12, SPEC § 188, § 189) **[À valider]**
+
+- Tableaux : pointillés des changements (paquets, noyau, conteneurs…) des
+  machines de chaque courbe, nom de la machine au survol.
+- Page d'une alerte : bloc « Changements avant l'alerte » (24 h) et
+  repères sur la courbe.
+- Mesure : 0,2 ms et 25 Kio par courbe de tableau (180 000 changements en
+  base, 50 machines dans la courbe), gardé 30 s (objectifs tenus).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## « Inhabituel pour cette heure-ci » (11/12, SPEC § 190) **[À valider]**
+
+- Habitude du CPU, de la mémoire, du réseau et du disque de chaque
+  machine pour chaque heure de la journée (14 derniers jours) ; alertes
+  Inhabituel / InhabituelBas (info, 30 min) ; zone grise sur les courbes
+  CPU et Mémoire de la fiche machine.
+- Mesure (50 machines, 14 jours) : 0,5 s de CPU une fois par jour, 2,5 ms
+  toutes les 5 min, 150 Kio gardés, 12 séries au plus par machine
+  (objectifs tenus).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Revue de l'interface du 11/12 (SPEC § 191) **[À valider]**
+
+- 450 pages parcourues (bureau et téléphone) : aucune erreur JavaScript,
+  aucun débordement. 4 bugs corrigés (lien mort vers le serveur, jauges
+  vides des Réglages, « 1.797e+09 », tutoiement). Améliorations proposées
+  à l'utilisateur.
+- Tests : `go test ./...`, `make verif` réussis.
+
+## Améliorations de l'interface (SPEC § 192) **[À valider]**
+
+- Alertes : alertes passées repliées (ouvertes avec un filtre) ; page
+  téléphone de ~37 000 px à 3 700 px.
+- Machine : tableaux vides regroupés (sauf « liste vide = tout va bien »),
+  sections entièrement vides masquées et nommées en bas.
+- Réglages : état sur Mise à jour du serveur, Page de statut, IPAM, SSO.
+- Historique des alertes : pas de valeur pour les règles oui/non, unité
+  tirée du paramètre du modèle.
+- Coût : < 1 ms par affichage de la page Alertes (100 lignes) ; rien
+  d'autre côté serveur.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Navigation (SPEC § 193) **[À valider]**
+
+- Fil d'Ariane en haut de chaque page de détail (remplace 6 « ← … »).
+- Ctrl+K complet : réglages, modèles, audit, IPAM, règles par libellé,
+  « Ajouter une machine ». Pages récentes et favoris : existaient déjà.
+- Titres lisibles (règle, alerte) ; h1 sur les pages de détail pleines.
+- Coût : négligeable (liste Ctrl+K 4 Kio compressés, à l'ouverture).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Diagnostic de l'agent (SPEC § 194) **[À valider]**
+
+- `mirador-agent -diagnostic` et `mirador-collector -diagnostic` :
+  adresse, proxy, DNS, TCP, TLS, token, heure, tampon ; verdict et
+  « à faire » en français ; code 1 si bloqué.
+- Une seule requête au serveur, en lecture ; token jamais affiché.
+- Coût : +60 Kio de binaire ; rien quand le service tourne.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Coupures d'envoi (SPEC § 195) **[À valider]**
+
+- L'agent note ses coupures d'envoi (début, fin, cause) et les envoie au
+  retour de la liaison ; fiche machine › Activité : « 11/12 15:01 →
+  15:34 · 33 min · délai dépassé vers le serveur ».
+- Migration 0057 (table `coupures_envoi`, 30 jours, 100 par machine).
+- Coût : rien tant que l'envoi marche ; une petite requête par coupure.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Renouvellement du token (SPEC § 196) **[À valider]**
+
+- Token d'agent changé tout seul tous les 90 jours ; l'ancien reste
+  valable jusqu'au premier usage du nouveau, puis 24 h. Jamais de blocage.
+- Migration 0058 (`tokens.expire_le`, `tokens.remplace_id`).
+- Coût : une petite requête par jour et par agent.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Services trouvés sur le LAN (SPEC § 197) **[À valider]**
+
+- Les collecteurs essaient une fois par jour 17 ports courants sur les
+  appareils de leur table ARP ; la page Sondes propose d'en faire des
+  sondes en un clic. Coupé par défaut (Réglages › IPAM).
+- Ports et adresses jamais choisis par le serveur.
+- Coût mesuré : 1,6 s et 1,5 Mio (rendus) pour 64 appareils ; une série
+  par port ouvert, un point par jour.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Proxmox Backup Server (SPEC § 198) **[À valider]**
+
+- Fiche du PBS › Système : place de chaque datastore, dernière sauvegarde
+  complète et nombre d'instantanés par VM / CT ; alerte
+  SauvegardePBSAncienne (36 h). Lu par l'assistant root, sans API.
+- Coût mesuré : 1,9 ms et 715 Kio par passage (50 groupes × 60).
+- À vérifier sur ton PBS après la mise à jour de l'agent (15 min après) :
+
+  ```
+  sudo systemctl start mirador-agent-root.service
+  sudo python3 -c "import json; d=json.load(open('/run/mirador-agent/root.json')); print(d.get('format'), json.dumps(d.get('pbs'), indent=1)[:3000])"
+  ```
+
+  Attendu : `8`, puis tes datastores et groupes (vm/…, ct/…).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Cartes de gestion iDRAC / iLO / IPMI (SPEC § 199) **[À valider]**
+
+- Page du collecteur › Collecte › « Cartes de gestion » : santé,
+  températures, ventilateurs, alimentations, consommation des serveurs,
+  en Redfish (cartes récentes) ou IPMI (anciennes). Lecture seule.
+- Fiche de l'équipement : bloc « Matériel » ; 4 alertes.
+- Nouvelle dépendance `github.com/bougou/go-ipmi` (Apache-2.0) :
+  collecteur **+568 Kio**. govulncheck : voir ci-dessous.
+- Coût mesuré : 0,9 ms et 71 Kio par lecture Redfish (toutes les 2 min).
+- Testé sur simulations seulement (pas de carte chez toi).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Pages plus rapides : R1 et R2 (SPEC § 200) **[À valider]**
+
+- R1 : Chrome / Edge préchargent une page quand la souris reste sur son
+  lien ; le clic l'affiche aussitôt. Exports, téléchargements, flux en
+  direct et connexion exclus.
+- R2 : les 4 premières courbes d'un tableau arrivent avec la page (une
+  demande de moins par courbe). +24 Kio avant gzip pour 4 courbes.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

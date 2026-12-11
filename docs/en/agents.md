@@ -17,6 +17,12 @@ server. Français : [../agents.md](../agents.md).
 The token is single-use and expires (1 h, 24 h or 7 days). It is shown only
 once. For many machines, see [Mass installation](#mass-installation).
 
+The machine's token is **changed automatically every 90 days**: the agent
+receives the new one, saves it and restarts; the old one stays valid for
+24 h after the first send with the new one. Nothing to do (a "token
+renewed automatically" line in the audit log). A token given by hand
+(Telegraf, script) is never changed.
+
 ## Linux
 
 Any distribution **with systemd**: Debian, Ubuntu, RHEL, Rocky, Alma,
@@ -244,7 +250,26 @@ re-enrolment.
 Interface under a new name: passkeys (bound to the name), trusted devices
 and Web Push notifications have to be set up again.
 
+<a id="problemes-courants"></a>
 ## Common problems
+
+**A machine no longer sends?** Run the diagnostic on the machine:
+
+```sh
+sudo /var/lib/mirador-agent/bin/current -diagnostic     # Linux
+sudo /usr/local/sbin/mirador-agent -diagnostic          # FreeBSD
+sudo /var/lib/mirador-collector/bin/current -diagnostic # collector
+```
+
+```powershell
+& 'C:\Program Files\mirador-agent\mirador-agent.exe' -diagnostic -config C:\ProgramData\mirador-agent\agent.conf
+```
+
+It checks, in order, the address, the proxy, DNS, the port, the
+certificate, the server's answer to the token, the machine's clock and the
+batches waiting on disk, then says where it is blocked and what to do (in
+French). A single request to the server, which changes nothing; the token
+is not shown.
 
 | Symptom | Likely cause |
 |---|---|

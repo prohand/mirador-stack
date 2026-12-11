@@ -26,7 +26,7 @@ func TestReglesTaches(t *testing.T) {
 			t.Errorf("%s : %v", r.Nom, err)
 		}
 	}
-	if n != 6 {
+	if n != 7 { // dont SauvegardePBSAncienne (SPEC § 198)
 		t.Fatalf("%d règles de tâches", n)
 	}
 }

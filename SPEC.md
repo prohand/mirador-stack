@@ -12245,3 +12245,893 @@ Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
   plus, débit borné vers le serveur ; côté serveur, 30 événements par
   minute et par machine (existant) et le moteur limité à une évaluation
   toutes les 5 s.
+
+## 186. Alerte UniFi en double : ancienne règle sans machine non remplacée (11/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Constat : deux alertes pour la même mise à jour de firmware
+  (« Borne 1 ») : « UniFi : mise à jour disponible » (ancienne règle
+  importée, colonne Machine vide) et « Réseau mise à jour disponible »
+  (modèle UniFi, machine `unifi`), alors que le modèle déclare remplacer
+  l'ancienne (`remplace`, § 24.2).
+- Cause : l'ancienne règle regroupe par `name` seulement
+  (`max by (name) (…)`) : ses séries n'ont pas d'étiquette `instance`.
+  Le filtre du remplacement (`unless on (instance)
+  mirador_machine_regle_remplacee{…}`) ne peut pas les rattacher à une
+  machine et les laissait passer.
+- Fait : un deuxième filtre, `unless on (instance) group(…)`.
+  `group(…)` n'a aucune étiquette, donc il ne vise que les séries sans
+  `instance` : elles sont retirées dès qu'au moins une machine porte le
+  modèle qui remplace la règle. Les séries qui ont une `instance` suivent
+  le premier filtre, comme avant (une machine sans le modèle garde son
+  alerte). Une règle de modèle n'est jamais filtrée.
+- Limite acceptée : une ancienne règle sans `instance` qui couvrait aussi
+  des appareils non suivis par le modèle se tait pour eux ; le modèle les
+  couvre normalement (ici : tous les appareils UniFi du collecteur).
+- Coût : un `group()` sur une série par machine, seulement pour les
+  règles remplacées ; négligeable.
+- Menaces : rien de nouveau (texte de requête fixe, nom de règle déjà
+  vérifié).
+- Tests : `TestRemplaceeSansInstance` (échoue sans la correction : les deux
+  alertes restent), `TestExprRemplacee`.
+- Après la mise à jour du serveur : l'alerte « UniFi : mise à jour
+  disponible » se termine au contrôle suivant ; « Réseau mise à jour
+  disponible » reste tant que le firmware n'est pas installé.
+
+## 187. IPAM : nom UniFi des appareils hors ligne (11/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Constat : `192.168.20.10` (MAC `8c:51:09:…`) vue par ARP, sans nom, « inconnu »,
+  alors qu'UniFi la connaît sous le nom « Aspirateur Robot ».
+- Cause : le collecteur lit `stat/sta`, qui ne donne que les clients
+  **connectés**. L'aspirateur est hors ligne dans UniFi : son nom n'est
+  jamais arrivé à l'IPAM (l'ARP ne donne pas de nom).
+- Fait :
+  - collecteur : lecture de `rest/user` (clients connus du contrôleur,
+    connectés ou non), sans garder ceux qui n'ont pas d'alias saisi ;
+    relue au plus toutes les 10 min (liste gardée entre deux relevés) ;
+    série `mirador_unifi_client_connu{name, mac, site_name}`, ajoutée en
+    dernier dans le lot. Une erreur sur `rest/user` ne fait pas échouer le
+    relevé (liste précédente gardée, vide au début) ;
+  - serveur (IPAM) : une adresse sans nom prend le nom UniFi de sa MAC,
+    au tour même (compté comme un alias : la priorité réglée des noms
+    s'applique) et pour les lignes déjà rangées qui ne sont plus vues
+    (appareil hors ligne). Un nom déjà trouvé n'est jamais remplacé par
+    cette voie ;
+  - page Adresses IP, bloc Sources : « N nom(s) d'appareils connus, même
+    hors ligne ».
+- Bornes : 20 000 clients décodés au plus par lecture, 2 000 nommés gardés
+  (collecteur) ; 10 000 noms au plus côté serveur ; réponse de 16 Mio au plus
+  (comme les autres lectures).
+- Coût mesuré (`BenchmarkClientsConnus`, 5 000 clients connus, ≈ 1 Mio de
+  JSON, 2 000 nommés) : 7 ms de CPU et ~360 Kio alloués par lecture, une
+  fois toutes les 10 min ; mémoire gardée : la liste des nommés (~100 o
+  chacun). Séries : une par client nommé (quelques dizaines chez soi).
+  Serveur : une requête de plus par tour IPAM (toutes les 5 min) et une
+  lecture des lignes sans nom.
+- Menaces : lecture seule (GET), mêmes droits que les autres lectures
+  (compte en lecture seule ou clé API). Noms : texte d'étiquette nettoyé
+  et coupé à 64 caractères, affiché échappé. Un nom saisi dans UniFi peut
+  être trompeur : c'est déjà le cas des alias de `stat/sta`.
+- Tests : `TestClientsConnus` (nommés seulement, liste gardée, panne sans
+  échec), `TestClientsConnusBornes`, `TestNomsConnusUniFi` (au tour, ligne
+  ancienne, nom existant gardé, état).
+- À faire chez l'utilisateur : mettre à jour le serveur **et** le
+  collecteur (`collecteur-lan`) ; le nom apparaît au tour IPAM suivant.
+
+## 188. Repères de changements sur les tableaux à plusieurs machines (11/12, idée de Datadog) **[Fait, à valider]**
+
+Idée reprise des « change overlays » de Datadog : idée seulement, aucun code.
+
+- Avant : les pointillés des changements (§ 31, § 47) n'existaient que sur
+  les courbes de la fiche machine.
+- Fait : sur les courbes des tableaux (tous les tableaux, toutes les
+  machines ou une sélection), pointillés des changements repérés
+  (paquets, noyau, conteneurs, redémarrages, agent) des **machines
+  présentes dans la courbe** ; au survol « web1 — Paquets : 14 paquets mis
+  à jour ». Courbe sans étiquette `instance` (somme par mode…) : la
+  machine du filtre, s'il n'y en a qu'une.
+- Pas les bandes d'alerte ni les réglages de l'interface : sur 20 machines,
+  elles couvriraient la courbe. 20 repères au plus (les plus récents).
+- La fiche machine garde ses annotations complètes (`annoter=1`).
+- Coût : une requête SQL par courbe (table `changements`, index sur `le`,
+  `machine IN (…)` de 50 noms au plus), gardée 30 s. Mesuré
+  (`TestCoutAnnotationsParc`, `MIRADOR_MESURE=1`, 180 000 lignes, 2 000
+  machines, 50 dans la courbe) : 0,16 ms (6 h) à 0,2 ms (30 jours) par
+  courbe, 25 Kio alloués. Navigateur : rien de neuf (dessin existant).
+- Menaces : seules les machines du périmètre du compte (§ 176) sont lues
+  (séries déjà filtrées, puis `voit()`) ; noms vérifiés
+  (`reValeurVariable`) ; requête paramétrée ; textes échappés à
+  l'affichage (dessin canvas et `textContent`).
+- Tests : `TestAnnotationsEtDisques` (machine de la courbe, autre machine
+  exclue, hors période exclue, sans alerte, traduction anglaise).
+
+## 189. Page d'une alerte : changements juste avant (11/12, idée de Datadog / New Relic) **[Fait, à valider]**
+
+Idée reprise du lien « alerte ↔ déploiement » de Datadog et New Relic :
+idée seulement, aucun code.
+
+- Avant : le message d'alerte disait déjà « 🔧 12 min avant : 14 paquets
+  mis à jour » (§ 47, dernier changement de l'heure), mais la page de
+  l'alerte ne montrait rien.
+- Fait, page d'une alerte d'une machine :
+  - bloc « Changements avant l'alerte » : changements repérés et réglages
+    faits dans l'interface pour la machine dans les **24 h avant** le
+    début (et 10 min après : un changement est noté au relevé suivant de
+    l'agent), 8 lignes au plus, regroupées comme sur la fiche machine,
+    avec l'écart (« 12 min avant », « juste après ») et un lien vers tous
+    les changements de la machine ; pas de bloc s'il n'y a rien ;
+  - courbe « Valeur suivie sur 24 h » : mêmes repères que la fiche
+    machine (alertes, redémarrages, versions, changements), sans la
+    pastille d'âge.
+- Coût : à l'ouverture de la page seulement : une requête SQL (index
+  `machine, le`), une lecture de l'audit, et les annotations de la machine
+  (déjà mesurées au § 31, gardées 30 s).
+- Menaces : la page n'est montrée qu'aux comptes qui voient la machine
+  (§ 176, déjà vérifié) ; textes venus des machines échappés par les
+  gabarits ; lecture seule.
+- Tests : `TestChangementsAvantAlerte` (écart, ordre, autre machine et
+  changement trop ancien exclus, pas de bloc vide),
+  `TestCourbeAlerteModele` (repères sans pastille d'âge).
+
+## 190. « Inhabituel pour cette heure-ci » (11/12, idée de Datadog / New Relic) **[Fait, à valider]**
+
+Idée reprise des « anomaly monitors » de Datadog et de la « baseline » de
+New Relic : idée seulement, aucun code.
+
+- Besoin : un seuil fixe (CPU > 90 %) ne voit pas un CPU à 60 % un
+  après-midi sur une machine qui tourne d'habitude à 10 %, et crie chaque
+  nuit pendant une sauvegarde normale.
+- Mesures suivies, une valeur par machine (paquet `habitudes`) : CPU (%),
+  mémoire utilisée (%), réseau (entrant + sortant, bit/s, interfaces
+  virtuelles exclues comme la courbe « Trafic »), disque (lu + écrit, o/s).
+- Habitude : pour chaque heure de la journée (fuseau de l'interface), les
+  moyennes horaires des **14 derniers jours**, heure voisine comprise (3
+  valeurs par jour) → 10 %, médiane, 90 %. Connue à partir de 15 valeurs
+  (~5 jours). Moyenne horaire exacte sans sous-requête : `rate(…[1h])` des
+  compteurs, `avg_over_time(…[1h])` de la mémoire, au pas d'une heure.
+  Lecture dans la base brute et les agrégats (comme les courbes).
+- Comparaison toutes les 5 min : moyenne des 15 dernières minutes.
+  - inhabituel si au-dessus de « 90 % habituel + max(plancher, moitié de
+    l'écart habituel) » ; planchers : CPU +20 points, mémoire +15 points,
+    réseau +20 Mbit/s, disque +20 Mo/s (pas d'alerte pour 3 % de plus sur
+    une machine calme) ;
+  - réseau seulement : inhabituellement bas sous le quart du « 10 %
+    habituel », si celui-ci dépasse 2 Mbit/s (service arrêté, lien coupé).
+- Sorties :
+  - séries écrites chaque minute par le serveur (instance de la machine) :
+    `mirador_habitude_valeur`, `mirador_habitude_haut`,
+    `mirador_habitude_bas` (réseau), étiquette `mesure` ;
+  - règles **Inhabituel** et **InhabituelBas** (gravité info, « pour »
+    30 min), réglables dans Règles ; la page de l'alerte trace la valeur et
+    la limite (décomposition « valeur > limite » existante) et montre les
+    changements juste avant (§ 189) ;
+  - zone grise « habituel à cette heure-ci » sous les courbes CPU et
+    Mémoire d'une seule machine (champ `habitude` d'un panneau de
+    tableau, réutilisable).
+- Limites connues : pas de différence semaine / week-end (14 valeurs par
+  heure seulement ; à revoir avec plus d'historique) ; une habitude prise
+  pendant un incident long le rend « normal » jusqu'à ce qu'il sorte des
+  14 jours.
+- Coût :
+  - calcul de l'habitude **une fois par jour** (et au démarrage ; nouvel
+    essai après 1 h en cas d'échec) : 4 requêtes par paquet de 20 machines.
+    Mesuré (`TestCoutHabitudes`, `MIRADOR_MESURE=1`, 50 machines, 14 jours
+    à un point par minute) : 0,5 s de CPU, ~100 Mio alloués au total
+    (~8 Mio par requête, rendus aussitôt) ;
+  - comparaison toutes les 5 min : 2,5 ms, 1,4 Mio alloués (50 machines) ;
+  - mémoire gardée : 24 plages par machine et par mesure (~770 o) :
+    150 Kio pour 50 machines, 6 Mio au plus (2 000 machines ; au-delà,
+    rien n'est calculé) ;
+  - séries : 2 à 3 par machine et par mesure, 12 au plus par machine
+    (600 pour 50 machines, ~2 % de l'objectif de 25 000) ;
+  - navigateur : une zone de plus sur deux courbes de la fiche machine.
+- Menaces : aucune entrée nouvelle (lecture des métriques déjà reçues) ;
+  noms de machines filtrés (`^[A-Za-z0-9 ._:/@+-]{1,128}$`) et échappés
+  dans l'expression régulière PromQL ; requêtes bornées par le lecteur
+  (séries, points, 10 s, 2 à la fois) ; un agent compromis peut fausser
+  sa propre habitude (comme ses propres mesures), pas celle des autres ;
+  les noms `mirador_habitude_*` sont réservés au serveur (refusés à
+  l'ingestion : un agent ne peut ni lever ni cacher l'alerte d'une autre
+  machine). Règles écrites avec `max by` / `min by` (instance, mesure) :
+  une série en double ne les met pas en erreur.
+- Tests : `TestHabitudes` (habitude par heure, sauvegarde de nuit apprise,
+  CPU inhabituel l'après-midi, réseau coupé, pas d'habitude sous 5 jours,
+  rythme, état périmé), `TestPaquets`, `TestLimites`,
+  `TestHabitudeCourbe` (zone grise d'une seule machine).
+
+## 191. Revue de l'interface du 11/12 (demande de l'utilisateur) **[Bugs corrigés ; améliorations faites au § 192, à valider]**
+
+Parcours automatique de la démo (450 pages, bureau et téléphone :
+statut, erreurs JavaScript, requêtes en échec, débordement horizontal,
+identifiants en double, champs sans libellé), puis captures des pages
+principales. Résultat : aucune erreur JavaScript, aucun débordement sur
+téléphone, aucun identifiant en double (travail du § 182 tenu).
+
+### 191.1 Bugs corrigés
+- **Lien mort** : page Alertes, vue « par machine » : le groupe des alertes
+  du serveur lui-même (`mirador-server`, ex. sonde vue de l'extérieur)
+  menait à `/machines/mirador-server` (404) ; il mène à « Santé de
+  mirador », comme ailleurs (`lienMachine`).
+- **Réglages** : les cartes sans état (Mise à jour du serveur, Page de
+  statut, IPAM, Connexion unique) montraient une jauge vide (état absent
+  = jauge à 0) ; plus de jauge sans état.
+- **Historique des alertes** : « Valeur max » écrite `1.797e+09` ; écrite
+  maintenant `1,8 G` (3 chiffres et un multiple ; `valeurCourte`).
+- **Tutoiement** : « Nouvelles depuis ta dernière visite », « sur ton
+  poste » → « votre » (l'interface vouvoie partout ailleurs).
+- Coût : nul (mise en forme d'un nombre, quelques entrées de map).
+- Tests : `TestValeurCourte`, lien du serveur dans le test des groupes
+  d'alertes, une seule jauge sur l'accueil des réglages (échoue sans la
+  correction : 5 jauges).
+
+## 192. Améliorations de l'interface après la revue du 11/12 (accord de l'utilisateur : « oui tout ») **[Fait, à valider]**
+
+Les 4 améliorations proposées au § 191.
+
+### 192.1 Page Alertes trop longue
+- Sur téléphone, la page faisait ~37 000 px, surtout la liste des
+  alertes passées (100 lignes en cartes).
+- « Toutes les alertes passées » est un bloc repliable, **replié par
+  défaut**, avec le nombre de lignes (« 100 et plus » si la page est
+  pleine). Il s'ouvre d'office quand on arrive avec un filtre (règle,
+  machine, sonde, application, conteneur) ou une page suivante : c'est
+  ce qu'on est venu voir. Le seul filtre de gravité ne l'ouvre pas (il
+  sert d'abord aux alertes en cours). Ouvert ou fermé est retenu par le
+  navigateur (`data-memoire-ouvert`, comme les autres blocs).
+- « Les plus bruyantes » (sous la frise) devient aussi repliable, avec
+  son nombre.
+- Résultat sur la démo : 1 000 px sur grand écran, 3 700 px sur
+  téléphone (au lieu de ~37 000).
+
+### 192.2 Page d'une machine : sections vides
+- Constat : les courbes sans données étaient déjà regroupées (§ 29),
+  mais pas les **tableaux** vides (Docker sur une machine sans Docker,
+  pare-feu non suivi) ; et une section dont tout est vide (Températures
+  et Docker sur un VPS) gardait son titre et sa ligne « Pas de données ».
+- Un tableau vide est regroupé comme une courbe vide (classe
+  `panneau-vide`), **sauf** ceux dont la liste vide veut dire « tout va
+  bien » (Unités en échec, Actives au démarrage arrêtées) : nouveau champ
+  `vide_ok` dans la définition du panneau, posé sur ces 3 tableaux
+  (Serveurs Linux, Proxmox). Un tableau perso sans `vide_ok` vide est
+  regroupé.
+- Une section dont tous les panneaux sont vides est masquée ; une seule
+  ligne en bas les nomme (« Sections sans données : Températures,
+  Docker. ») avec le même bouton « Afficher » qui montre tout.
+- Vaut aussi pour les pages de tableaux de bord (même code).
+
+### 192.3 Réglages : état des 4 cartes qui n'en avaient pas
+- Mise à jour du serveur : version en service ; « X disponible »
+  (orange) ou « à jour » si la dernière version a déjà été lue (aucun
+  appel réseau en plus : valeur gardée par la page de mise à jour) ;
+  « dernière mise à jour en échec » (rouge) si le fichier d'état de
+  `mirador-maj-serveur` le dit.
+- Page de statut : « active » + nombre d'applications, ou « désactivée ».
+- IPAM : « activé » / « désactivé ».
+- Connexion unique : « active », « incomplète : bouton caché » (orange :
+  activée mais pas tous les champs) ou « désactivée ».
+
+### 192.4 Historique des alertes : « Valeur max »
+- Une règle **oui/non** n'a plus de valeur affichée (la valeur était
+  toujours 1 ou 0 : « Service en échec 1 »). Est oui/non une règle sans
+  comparaison (absent(), « unless », plusieurs conditions en « or ») ou
+  comparée par `==` à un nombre, ou à `time()` (échéance : la valeur est
+  une date). `!= 0` garde sa valeur (code de sortie
+  d'une tâche) ; `> 0` aussi (un nombre : OOM, paquets de sécurité).
+- Les autres ont leur **unité**. Source sûre : une règle de modèle
+  compare la valeur à `mirador_modele_parametre{modele, parametre}` ;
+  l'unité de ce paramètre (%, °C, ms, Mbit/s, Mo, jours, heures) est
+  celle de la valeur. Sinon, seulement les noms sans ambiguïté
+  (`…_celsius`, `…temperature`, `…_percent`). Sinon rien : l'ancienne
+  devinette (`uniteDeRegle`, gardée pour les courbes) donnait « s » pour
+  la charge (à cause de `node_cpu_seconds_total` dans le diviseur), « % »
+  pour le ping en ms, « octets » pour le trafic en Mbit/s ; une fausse
+  unité est pire que pas d'unité.
+- Vérifié sur les 141 règles livrées : 37 avec unité, 45 oui/non, aucune
+  unité fausse relevée.
+
+### Coût
+- Alertes : une lecture des règles (déjà faite par la page pour les
+  alertes en cours) et 7,6 µs par ligne d'historique (analyse PromQL),
+  soit < 1 ms pour 100 lignes, à l'affichage seulement.
+- Réglages : lecture d'un petit fichier d'état et de 3 réglages en base
+  par affichage de la page.
+- Machine : rien côté serveur ; une boucle sur les sections dans le
+  navigateur après chaque courbe chargée (quelques dizaines d'éléments).
+- Aucune donnée stockée en plus, aucune requête réseau en plus.
+
+### Menaces
+- Rien de nouveau exposé : mêmes pages, mêmes droits. L'unité vient du
+  catalogue des modèles (texte fixe ou saisi par un administrateur),
+  passée par l'échappement des gabarits. Les noms de sections affichés
+  par le JavaScript passent par `textContent` (pas d'HTML).
+
+### Tests
+- `TestPageAlertesVue` (replié sans filtre, ouvert avec, pas par la
+  gravité), `TestTableauxVidesRegroupes`, `TestValeurHistorique` (oui/non,
+  unité par paramètre de modèle, pas d'unité devinée), états des cartes
+  dans `TestReglagesUtilisateursSecurite`.
+- Vérifié dans la démo (Playwright) : Températures et Docker masquées sur
+  un VPS et nommées en bas, « Afficher » les remontre ; aucune erreur
+  JavaScript.
+
+## 193. Navigation : fil d'Ariane, Ctrl+K complet, titres lisibles (11/12, demande de l'utilisateur : « fais tout pour navigation ») **[Fait, à valider]**
+
+Revue de la navigation (103 pages parcourues dans la démo, menu actif,
+onglets, titre, lien de retour relevés sur chacune).
+
+### 193.1 Constats
+- Retour vers la page « au-dessus » irrégulier : « ← Machines », « ← Tâches
+  planifiées », « ← Retour à web1 » sur 6 pages, rien sur les autres
+  pages de détail (alerte, incident, conteneur, application, sonde,
+  règle, tableau, adresses IPAM, installation d'Olvid, réglages).
+- Ctrl+K ne connaissait ni Réglages et la plupart de ses pages, ni
+  Modèles, Audit, IPAM, Écran mural, « Ajouter une machine », ni les
+  règles une à une. Les pages récentes et les favoris y étaient déjà
+  (§ 58) : rien à ajouter de ce côté (proposé à tort dans la revue).
+- Page d'une règle et onglet du navigateur sur une alerte : nom technique
+  (« Règle AgentMuet », « ServiceEnEchec — mirador »).
+- Pages pleines « Voir l'erreur » (tâche) et détail d'une machine : pas de
+  titre principal (h1) pour les lecteurs d'écran.
+
+### 193.2 Fil d'Ariane
+- En haut de chaque page de détail, petit et discret : « Alertes ›
+  Incidents › », « Conteneurs › vm-docker › », « Réglages › Notifications
+  › », « Machines › pve1 › ». Le titre de la page suit en dessous.
+- Calculé d'après l'adresse (`filAriane`, `navigation.go`), au même endroit
+  pour toutes les pages ; aucune lecture en base (le titre d'un tableau de
+  bord est en mémoire). Pas de fil sur les pages du menu ni sur les pages
+  qui sont des onglets d'une même rubrique (Nouvelle règle, Silences,
+  Mises à jour des agents, Configuration des agents…).
+- Compte limité à un site ou un groupe (§ 176) : seules les étapes qu'il
+  peut ouvrir (Machines, une machine, Alertes) sont montrées.
+- Les 6 liens « ← … » posés à la main sont retirés (le fil les remplace).
+- Masqué à l'impression.
+
+### 193.3 Ctrl+K complet
+- Ajoutés : Réglages et chacune de ses pages (genre « Réglage » ; Olvid
+  seulement s'il est activé, Olvid et Connexion unique pour les
+  administrateurs), Modèles de surveillance, Journal d'audit, Écran
+  mural, IPAM (s'il est activé), Explorer (s'il est activé, admin),
+  « Ajouter une machine » (action, admin).
+- Chaque règle d'alerte par son libellé, suivi du nom technique
+  (« Agent muet · AgentMuet ») : on la trouve en tapant l'un ou l'autre.
+- Les réglages lisibles en lecture seule (conservation, sauvegardes…)
+  sont proposés à tous, comme les pages elles-mêmes.
+
+### 193.4 Titres
+- Page d'une règle : « Agent muet » en titre, nom technique en petit à
+  côté ; onglet du navigateur « Agent muet — mirador ». Page d'une
+  alerte : onglet au libellé de la règle.
+- « Voir l'erreur » et détail d'une machine en pleine page : titre h1 (le
+  panneau ouvert dans la page garde son h2).
+
+### Coût
+- Fil : découpage de l'adresse à chaque page, négligeable.
+- Ctrl+K : la liste passe à 221 entrées sur la démo (22 Kio, 4 Kio
+  compressés, 8 ms), lue une fois, seulement à l'ouverture de la
+  recherche ; une lecture des règles en plus.
+
+### Menaces
+- Rien de nouveau exposé : le fil ne montre que des pages ouvertes au
+  compte ; la liste de Ctrl+K suit les droits des pages (admin, compte
+  limité refusé comme avant). Noms de machines, de conteneurs et de
+  règles insérés comme texte (gabarits échappés, `textContent` côté
+  navigateur).
+
+### Tests
+- `TestFilAriane` (22 adresses, compte limité), `TestNavigationPages`
+  (fil affiché, ancien lien retiré, titre de règle, Ctrl+K complet,
+  Olvid absent s'il n'est pas activé), `TestPanneauDetail` (fil et h1 en
+  pleine page, h2 dans le panneau).
+- Vérifié dans la démo (bureau et téléphone) : fil sur 8 pages de détail,
+  Ctrl+K « muet » et « serveur », aucune erreur JavaScript.
+
+## 194. `-diagnostic` : pourquoi une machine n'envoie plus (11/12, demande de l'utilisateur, revue des agents point 1) **[Fait, à valider]**
+
+Avant : `-verifier` ne lisait que la configuration et le token, sans
+contacter le serveur. Pour une machine muette, il fallait lire le journal
+et deviner (DNS ? pare-feu ? certificat ? token révoqué ? heure ?).
+
+### 194.1 Ce que fait `mirador-agent -diagnostic` (et `mirador-collector -diagnostic`)
+Étapes dans l'ordre du chemin d'un envoi, avec les réglages du service
+(configuration locale + dernière configuration distante, proxy, MIRADOR_CA,
+empreinte de la machine) :
+1. **Adresse** du serveur (MIRADOR_SERVEUR ; sinon la destination des
+   métriques) ; `http://` signalé (token en clair).
+2. **Proxy** utilisé (MIRADOR_PROXY, interface, HTTPS_PROXY), mot de passe
+   masqué.
+3. **DNS** du serveur (ou du proxy) : nom inconnu / DNS muet.
+4. **TCP** : connexion refusée (rien n'écoute) / pas de réponse (pare-feu)
+   / réseau injoignable.
+5. **TLS** : autorité inconnue (→ MIRADOR_CA, ou proxy filtrant), nom
+   absent du certificat (noms présents affichés), expiré ; attention si
+   le certificat finit dans moins de 14 jours. À travers un proxy : vérifié
+   avec la requête suivante.
+6. **Token** : une requête authentifiée (GET de la version assignée,
+   `/api/agent/v1/update`). Réponse lue avec les textes fixes du serveur :
+   accepté ; token refusé ; adresse non autorisée ; lié à une autre
+   machine ; limité (429) ; occupé (503). Et ce qui ne vient pas de
+   mirador : 404 (reverse proxy qui ne transmet pas `/api/agent/`), 502
+   / 504, redirection (non suivie : elle ferait perdre le token), 401/403
+   sans le texte de mirador (équipement devant mirador qui bloque).
+7. **Heure** : en-tête `Date` du serveur comparé à l'heure locale au
+   milieu de la requête ; mêmes seuils que le serveur (≤ 30 s bon, ≤ 10 min
+   corrigé, au-delà données refusées).
+8. **Tampon** : lots en attente sur le disque (nombre, taille, plus ancien).
+
+Après un échec réseau, les étapes suivantes sont sautées (même cause) ; le
+tampon est toujours regardé. Sortie : une ligne par étape
+(`[OK]`, `[ATTENTION]`, `[ÉCHEC]`, `[-]`), le conseil sous chaque problème,
+puis un verdict (« l'envoi est bloqué à l'étape « TLS ». À faire : … »).
+Code de sortie 1 si une étape bloque (utilisable dans un script).
+Sous Windows, « connexion refusée » est reconnue à son texte (l'erreur
+n'est pas `ECONNREFUSED`).
+
+### Coût
+- Binaire : +60 Kio (9,54 → 9,60 Mo). Rien quand le service tourne : le
+  code n'est lancé qu'à la main.
+- Une exécution : une résolution DNS, une connexion TCP, une poignée de
+  main TLS, une requête HTTP (réponse < 1 Kio), lecture du dossier du
+  tampon.
+
+### Menaces
+- **Lecture seule** : la seule requête authentifiée est la demande de
+  version, qui ne modifie rien côté serveur (elle note seulement « vue à
+  telle heure depuis telle adresse », comme le service). Pas de battement,
+  pas de données, pas de téléchargement.
+- Le token n'est jamais affiché (vérifié par les tests) ; le mot de passe
+  du proxy est masqué (`Redacted`).
+- Redirections refusées : le token n'est pas envoyé ailleurs.
+- Textes venus du réseau ou d'erreurs nettoyés (caractères de contrôle
+  retirés : pas de séquence d'échappement dans le terminal), 160
+  caractères au plus ; réponse lue sur 512 octets au plus.
+- Aucun port ouvert, aucune commande exécutée ; lancé par l'administrateur
+  sur la machine, jamais par le serveur.
+
+### Tests
+- `internal/agent/diagnostic` : tout va bien (en-têtes du service,
+  empreinte), 7 refus du serveur ou d'un équipement devant, 429, autorité
+  inconnue (suite sautée), nom absent du certificat, DNS inconnu / muet,
+  port fermé, heure (bonne, corrigée, refusée), token absent / enrôlement
+  en attente, sans mirador-server, proxy qui refuse (mot de passe masqué),
+  tampon (lots du collecteur compris), nettoyage des textes.
+- `cmd/mirador-agent` : `-diagnostic` de bout en bout (code 1, token non
+  affiché). Compilé pour Windows, FreeBSD, Linux arm64.
+- Doc : « Problèmes courants » (agents, FR/EN), commandes utiles Windows
+  et FreeBSD.
+
+## 195. Coupures d'envoi : quand et pourquoi (11/12, demande de l'utilisateur, revue des agents point 2) **[Fait, à valider]**
+
+Avant : après une coupure, la fiche machine montrait un trou dans les
+courbes (et l'alerte « agent muet ») sans dire pourquoi ; la cause n'était
+que dans le journal de la machine.
+
+### 195.1 Agent et collecteur
+- `envoi.Coupures` suit l'expéditeur des métriques : premier échec = début
+  (heure, cause) ; échecs suivants comptés, cause nouvelle ajoutée (3 au
+  plus, dans l'ordre : « délai dépassé, puis passerelle ») ; dernier code
+  HTTP gardé ; premier envoi réussi = fin. Gardée si elle a duré au moins
+  1 min ; 20 au plus.
+- Cause : code fixe du protocole, pas de texte libre (`dns`, `refus`,
+  `delai`, `injoignable`, `tls`, `proxy`, `token`, `adresse`, `horloge`,
+  `limite`, `occupe`, `passerelle`, `http`, `reseau`). Un 503 avec le
+  texte de mirador = « serveur occupé » ; un 502/504 ou un 503 en HTML =
+  « reverse proxy sans réponse de mirador ». Un lot refusé pour toujours
+  (400, 413) n'est pas une coupure (le serveur a répondu).
+- Après chaque battement réussi, les coupures finies partent
+  (`POST /api/agent/v1/coupures`) puis sont oubliées. 404 (serveur
+  d'avant le § 195) : plus d'envoi jusqu'au redémarrage ; 400 : oubliées ;
+  autre erreur : nouvel essai au battement suivant.
+- Une ligne au journal local à la fin : « envoi rétabli après une
+  coupure » (début, durée, causes, échecs).
+- Rien sur le disque : une coupure en cours pendant un redémarrage de
+  l'agent est perdue (le trou dans les courbes reste visible).
+
+### 195.2 Serveur
+- Table `coupures_envoi` (migration 0057) : une ligne par coupure,
+  unique par (machine, début) : un renvoi après une réponse perdue n'est
+  pas compté deux fois. 30 jours, 100 par machine ; oubliées avec la
+  machine.
+- Heures de l'agent ramenées à celles du serveur si son décalage
+  d'horloge mesuré dépasse 30 s (comme ses données).
+- Fiche machine, onglet **Activité** : bloc « Coupures d'envoi »
+  (30 jours, 20 lignes : « 11/12 15:01 → 15:34 · 33 min · délai dépassé
+  vers le serveur, puis reverse proxy sans réponse de mirador (HTTP 502)
+  · 14 essais ratés »). Ouvert si la dernière date de moins de 24 h,
+  pastille sur l'onglet Activité ; absent sans coupure. Textes traduits
+  (EN).
+
+### Coût
+- Agent : un verrou et une petite structure à chaque échec d'envoi ; une
+  requête de quelques centaines d'octets par coupure, au retour de la
+  liaison. Aucune écriture disque.
+- Serveur : une insertion par coupure ; une lecture indexée (machine,
+  début) à l'affichage de la fiche. 100 lignes au plus par machine.
+
+### Menaces
+- Endpoint authentifié comme les autres (token, adresses autorisées,
+  empreinte, limites par IP et par machine) ; JSON de 8 Kio au plus,
+  champs inconnus refusés.
+- Rien de libre venant de l'agent : causes dans une liste fixe
+  (vérifiées à la réception et relues), nombres bornés (20 coupures, 3
+  causes, dates dans les 30 jours, pas plus de 10 min dans le futur, code
+  HTTP 100–599). Un agent volé ne peut écrire que des coupures fausses de
+  sa propre machine, 100 lignes au plus.
+- Affichage par gabarit échappé.
+
+### Tests
+- `envoi` : suivi (début, fin, causes, doublons, 1 min, 20 au plus,
+  copie), 18 erreurs classées (dont le refus Windows), expéditeur (502
+  puis 204 = coupure ; 400 = pas de coupure).
+- `distant` : envoi après battement, 503 gardées, 204 oubliées, 404 plus
+  rien.
+- `flotte` : reçues, pas de doublon, 7 refus (cause inconnue, dates,
+  trop vieille, futur, 4 causes, 0 échec, 21 coupures, champ inconnu,
+  sans token), 100 par machine, suppression de la machine.
+- `console` : bloc et pastille sur la fiche, absent sans coupure.
+- Vérifié dans la démo (vps-web, onglet Activité).
+
+## 196. Renouvellement automatique du token (11/12, demande de l'utilisateur, revue des agents point 3) **[Fait, à valider]**
+
+Avant : le token d'une machine ne changeait jamais (sauf « Nouveau
+token » à la main, qui exige de le recopier sur la machine). Un token
+volé il y a un an marchait toujours.
+
+### 196.1 Déroulé, sans risque de blocage
+1. Une fois par jour (première demande 10 min à 1 h après le démarrage),
+   l'agent demande `POST /api/agent/v1/token` avec son token actuel.
+2. Le serveur décide : token de moins de **90 jours** → 204, rien.
+   Sinon il crée un token neuf (`remplace_id` = l'ancien), le remet dans
+   la réponse (`Cache-Control: no-store`) et l'écrit au journal d'audit
+   (« Token de pc renouvelé automatiquement », sans le token). L'ancien
+   reste valable.
+3. L'agent écrit le neuf (fichier temporaire 0600 puis renommage : jamais
+   de fichier à moitié écrit) puis redémarre **sur place** (même
+   mécanisme que pour une configuration modifiée, Linux, FreeBSD,
+   Windows).
+4. Premier usage du neuf : le serveur pose une fin à l'ancien
+   (`expire_le` = maintenant + **24 h** : lots en route, autre processus),
+   puis le refuse comme un token révoqué. La purge le note révoqué puis
+   l'efface.
+
+Échec à une étape (réponse perdue, disque plein, agent arrêté) : l'ancien
+marche toujours. À la demande suivante, le token remis mais jamais utilisé
+est révoqué et un autre est remis.
+
+### 196.2 Qui est concerné
+- Seuls les agents et collecteurs récents qui le demandent. Un token
+  donné à Telegraf ou à un script (« Nouveau token ») n'est jamais
+  changé : rien ne le demande.
+- Pas de demande si le dossier du token n'est pas modifiable par l'agent
+  (token posé par l'administrateur, mode sans mirador-server), pendant
+  l'essai d'une mise à jour, ni quand le token est refusé.
+- Serveur d'avant le § 196 (404) : l'agent n'insiste pas.
+- Fiche machine : toujours « 1 token actif » pendant un renouvellement
+  (ni le neuf pas encore utilisé, ni l'ancien en délai de grâce ne sont
+  comptés).
+
+### Coût
+- Agent : une petite requête par jour ; un redémarrage sur place tous les
+  90 jours. Serveur : une ligne de plus dans `tokens` pendant 24 h ; la
+  vérification d'un token lit deux colonnes de plus (même requête
+  indexée) ; une écriture au premier usage d'un token renouvelé.
+- Migration 0058 : deux colonnes (`expire_le`, `remplace_id`).
+
+### Menaces
+- Le neuf n'est remis qu'à une requête authentifiée par l'ancien (mêmes
+  contrôles : adresses autorisées, empreinte de la machine, limites) ;
+  rien de plus qu'avant n'est exposé.
+- Token volé : il cesse de marcher au plus 90 jours + 24 h après sa
+  création, au lieu de jamais. Si le voleur demande le renouvellement
+  avant l'agent, l'agent légitime garde l'ancien 24 h puis est refusé :
+  la fiche machine le montre (refus, coupure d'envoi « token refusé »),
+  ce qui révèle le vol ; « Nouveau token » le règle.
+- Token jamais écrit dans un journal ni un en-tête ; réponse non mise en
+  cache ; en base, seulement son empreinte SHA-256.
+- Fichier écrit de façon atomique, 0600, dans le dossier de l'agent
+  (droits hérités sous Windows : SYSTEM, administrateurs, service).
+
+### Tests
+- `flotte` : récent → 204 ; vieux → 200 ; réponse « perdue » puis
+  nouvelle demande (premier remis révoqué) ; ancien valable avant le
+  premier usage du neuf, puis 23 h oui / 25 h non ; un seul token actif
+  affiché ; pas de second renouvellement ; audit sans le token ; sans
+  token 401.
+- `distant` : 204, 3 réponses mal formées (ancien gardé), 200 (fichier
+  0600, aucun reste, relance sur place), 404, dossier non modifiable.
+- Doc : « Le principe » (agents, FR/EN).
+
+## 197. Services trouvés sur le LAN, proposés en sondes (11/12, demande de l'utilisateur, revue des agents point 4) **[Fait, à valider]**
+
+Avant : une sonde se créait à la main, ou depuis les ports d'une machine
+**avec agent**. Le NAS, l'imprimante, Proxmox Backup Server sans agent
+restaient à saisir un par un.
+
+### 197.1 Ce qui est fait
+- Réglages › IPAM › « Découverte des services » (coupé par défaut ; ne
+  dépend pas de l'IPAM activé). Coché : le serveur pose la clé
+  `collecteur.decouverte` = `{"intervalle":"24h"}` chez les collecteurs
+  qui annoncent la capacité `decouverte` (retirée pour les autres, qui
+  refuseraient toute leur configuration).
+- Collecteur (`internal/collecteur/decouverte`), 10 min après le
+  démarrage puis une fois par jour :
+  - adresses : sa table ARP (`/proc/net/arp`, entrées complètes),
+    IPv4 du LAN seulement (`config.PingLAN`), sans les siennes, triées,
+    **1 024 au plus** ;
+  - ports : **liste fixe** de 17 ports TCP dans le code (22, 53, 80, 443,
+    445, 631, 1883, 3389, 5000, 5001, 8006, 8007, 8080, 8123, 8443, 9100,
+    9443) ;
+  - une ouverture de connexion TCP (1 s au plus), fermée tout de suite,
+    rien d'envoyé ; **4 appareils à la fois**, ports d'un appareil l'un
+    après l'autre, 100 ms entre deux appareils ;
+  - envoie `mirador_decouverte_port{adresse, port} = 1` par port ouvert
+    et `mirador_decouverte_essais` (appareils essayés), job `decouverte`,
+    sous le nom du collecteur.
+- Page Sondes (admin seulement) : bloc « Services trouvés sur le LAN »
+  (vus dans les 2 derniers jours) :
+  - nom de la sonde d'après la machine du parc ou le nom de l'IPAM
+    (sinon l'adresse) : « nas DSM 5001 », « 192.168.1.30 Proxmox 8006 » ;
+  - type proposé selon le port (HTTPS pour 443, 5001, 8006, 8007, 8443,
+    9443 avec « certificat non vérifié », adresse IP oblige ; HTTP pour
+    80, 5000, 8080, 8123 ; TCP sinon) ;
+  - service déjà surveillé (même type et cible) : pas reproposé, compté ;
+  - sonde faite depuis le collecteur qui l'a trouvé, rangée sous la
+    machine du parc si l'adresse en est une ;
+  - 200 lignes au plus ; réglage coupé et rien de trouvé : un lien vers
+    le réglage.
+- Au clic, le serveur **recalcule** la liste et n'ajoute que les clés
+  cochées qui y figurent : cible, collecteur et machine viennent des
+  mesures, pas du formulaire. Code 2FA demandé (comme tout ajout).
+
+### Coût
+- Collecteur : un passage par jour. Mesuré sur 64 adresses (ports
+  fermés) : 1,6 s, 1,5 Mio alloués en tout puis rendus (~1,4 Kio par
+  essai), 4 goroutines. Pire cas (1 024 appareils, tous les ports
+  filtrés) : ~73 min de connexions en attente, 4 à la fois, sans charge.
+  Réseau : au plus 17 408 SYN par jour (souvent ~30 appareils : ~500).
+- Serveur : une série par port ouvert (un point par jour). Page Sondes
+  (admin) : une requête instantanée sur 2 jours de cette seule métrique,
+  plus une lecture des noms de l'IPAM par lot de 100 adresses.
+- Binaire du collecteur : +50 Kio.
+
+### Menaces
+- Serveur compromis : il ne peut qu'allumer ou éteindre la découverte et
+  choisir son rythme (6 h à 7 jours) ; **ni les ports ni les adresses**
+  (champ inconnu refusé par la lecture stricte de la configuration). Il
+  ne peut donc pas s'en servir pour scanner un réseau choisi.
+- Veto local `MIRADOR_SONDES=non` : la découverte est refusée comme les
+  sondes.
+- Pas de scan de sous-réseau : seulement les appareils déjà vus par le
+  collecteur ; adresses publiques, boucle locale, multicast exclues (et
+  ignorées à l'affichage).
+- Rien n'est envoyé aux appareils (pas de bannière lue, pas de requête
+  HTTP) : pas de journal applicatif rempli, pas de compte bloqué. Un IDS
+  du LAN peut voir 17 connexions par appareil et par jour (le réglage le
+  dit : « une ouverture de connexion TCP sur 17 ports courants »).
+- Formulaire : valeurs cochées recalculées côté serveur (une clé inventée
+  est ignorée) ; sondes vérifiées ensuite par `EnregistrerSondes` comme à
+  la main.
+
+### Tests
+- `decouverte` : table ARP (entrées incomplètes, doublons, IPv6, publique,
+  sa propre adresse, ligne mal formée), plafond 1 024, passage (ordre,
+  4 à la fois au plus, liste fixe seulement, arrêt), lot.
+- `config` : bornes du rythme. `flotte` : clé posée si cochée (IPAM
+  coupé), retirée pour un collecteur sans la capacité.
+- `console` : propositions (noms IPAM et machine, déjà surveillé caché,
+  adresse publique ignorée), ajout de 2 sondes (collecteur, machine liée,
+  HTTPS non vérifié), clé inventée ignorée, pas d'ajout en double, lien
+  vers le réglage. `cmd/mirador-collector` : capacités (108 caractères :
+  un serveur d'avant la 0.7.2 ignore la liste, le collecteur marche sans
+  ses options).
+- Doc : aide (FR/EN) « Sondes : services trouvés sur le LAN »,
+  administration (veto).
+
+## 198. Proxmox Backup Server : datastores et dernière sauvegarde par groupe (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, à valider]**
+
+Avant : sur le PBS, seules les tâches (nettoyage, vérification, élagage,
+synchronisation : § 80, § 95) étaient suivies. Rien ne disait « la VM 105
+n'a plus de sauvegarde depuis 3 jours », ni la place des datastores.
+
+### 198.1 Ce qui est fait
+- Assistant root (format **8**), sur le PBS seulement
+  (`/etc/proxmox-backup/datastore.cfg` absent ailleurs : rien) :
+  - liste des datastores (nom, chemin absolu ; 20 au plus) ;
+  - place du système de fichiers (statfs : total, disponible) ;
+  - groupes `vm|ct|host/<id>`, espaces de noms compris (`ns/<nom>`,
+    imbriqués, 7 niveaux) ; **500 groupes au plus** en tout (« tronqué ») ;
+  - par groupe : nombre d'instantanés (dossiers datés), date du dernier
+    **complet** (manifeste `index.json.blob` présent : une sauvegarde en
+    cours n'en a pas), 1re ligne du commentaire (`notes`, 60 caractères).
+- Agent : `mirador_pbs_datastore_octets{datastore,type}`,
+  `mirador_pbs_datastore_groupes`, `mirador_pbs_datastore_tronque`,
+  `mirador_pbs_groupe_derniere_timestamp_seconds{datastore,ns,groupe}`,
+  `mirador_pbs_groupe_instantanes`, `mirador_pbs_groupe_info{…,notes}`.
+- Fiche du PBS › Système : bloc « Proxmox Backup Server » (jauge par
+  datastore ; groupes en retard d'abord ; nom de la VM pris du
+  commentaire, sinon de `mirador_pve_invite_info` si l'identifiant est
+  unique dans le parc) ; pastille sur l'onglet.
+- Règle **SauvegardePBSAncienne** (avertissement, 30 min) : dernier
+  complet entre 36 h et 8 jours. Au-delà, groupe pris pour abandonné (VM
+  supprimée) : plus d'alerte, il reste sur la fiche (« ancienne »).
+- Pas d'API ni de token : rien à créer dans PBS. L'option « API en
+  lecture seule (rôle Audit) » depuis un collecteur reste possible plus
+  tard pour un PBS sans agent (boîtier, hébergé).
+
+### Coût
+- Assistant root (toutes les 15 min) : mesuré **1,9 ms et 715 Kio**
+  (passagers) pour 50 groupes × 60 instantanés : des listes de dossiers
+  et une vérification par groupe.
+- Fichier root.json : ~150 octets par groupe (500 au plus : ~75 Kio,
+  sous la limite de 1 Mio).
+- Séries : 2 à 3 par groupe (typiquement 20 groupes : ~60 séries).
+- Fiche : une requête instantanée de plus (séries de la machine), une
+  sur les noms des invités s'il y a des groupes.
+
+### Menaces
+- Les dossiers des datastores appartiennent au compte `backup` (exposé au
+  web par PBS) : l'assistant root ne suit **aucun lien** (`os.ReadDir`
+  donne le type sans suivre ; seuls les vrais dossiers sont parcourus ;
+  manifeste testé avec `Lstat` ; `notes` lu sans lien, 4 Kio au plus).
+- Profondeur et nombre bornés (7 niveaux, 500 groupes, 20 datastores) :
+  une arborescence piégée ne fait pas tourner l'assistant sans fin.
+- Textes lus (noms, commentaires) : UTF-8 valide, sans caractère de
+  contrôle, bornés ; affichés échappés.
+- Aucun programme lancé, aucune connexion, rien écrit dans PBS.
+- Chemin des datastores lu dans un fichier de root (`root:backup 0640`).
+- Service root inchangé : lecture via `CAP_DAC_READ_SEARCH` (déjà là) ;
+  un datastore sous `/home` n'est pas lu (`ProtectHome=yes`, gardé).
+
+### Tests
+- `racine` : configuration (chemin relatif refusé), datastore absent,
+  groupes et espaces de noms imbriqués, instantané en cours ignoré, notes
+  nettoyées, lien de groupe et de notes ignorés, place, plafond de 500,
+  rien hors PBS.
+- `collect` : séries. `console` : fiche (place en To, ordre des états,
+  nom de l'invité, commentaire, espace de noms, pastille ; rien sur une
+  autre machine), tri vm/9 < vm/100.
+- À confirmer sur le PBS de l'utilisateur (commande dans PROGRES).
+
+## 199. Cartes de gestion des serveurs : iDRAC, iLO, IPMI (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, à valider]**
+
+Avant : rien sur le matériel des serveurs (ventilateur en panne, bloc
+d'alimentation tombé, barrette signalée) tant que le système tourne.
+L'utilisateur n'a pas de telle carte mais l'a demandé (« rajoute quand
+même ») : la partie est testée sur simulations seulement.
+
+### 199.1 Ce qui est fait
+- Clé `bmc` de la configuration du collecteur (capacité `bmc` : un
+  collecteur plus ancien ne la reçoit pas). 20 cartes au plus, une par
+  équipement rattaché ; intervalle 2 min (1 à 15 min).
+- Deux protocoles, **lecture seule** :
+  - **Redfish** (HTTPS, cartes récentes : iDRAC 8/9, iDRAC 7 fw ≥ 2.40,
+    iLO 4 fw ≥ 2.30, iLO 5/6/7, Supermicro X10+, XClarity, OpenBMC) :
+    `Systems` (santé, alimentation, processeurs, mémoire), `Chassis` →
+    `Thermal` (températures, ventilateurs) et `Power` (blocs,
+    consommation), `Managers` (firmware). 4 membres par collection.
+    Écrit à la main (`net/http`) : aucune dépendance.
+  - **IPMI 2.0 lanplus** (UDP 623, cartes anciennes) : état du châssis et
+    capteurs à seuils, par `github.com/bougou/go-ipmi` (Apache-2.0).
+- Séries `job="bmc"`, `instance` = l'équipement : `up`,
+  `mirador_bmc_info{protocole,fabricant,modele,firmware}`,
+  `mirador_bmc_allume`, `mirador_bmc_sante{partie}` (0 OK, 1 avert., 2
+  critique), `mirador_bmc_capteur_sante{type,capteur}`,
+  `mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur{unite}`,
+  `mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info{empreinte}`,
+  `mirador_releve_erreur{motif}`.
+- Interface : page du collecteur › Collecte › bloc « Cartes de gestion »
+  (ajout, modification, retrait, épinglage du certificat en un clic) ;
+  fiche de l'équipement › bloc « Matériel » (parties, températures,
+  ventilateurs, alimentations, consommation).
+- Règles (groupe « materiel ») : **BmcSanteDegradee** (10 min),
+  **BmcSanteCritique** et **BmcCapteurEnPanne** (critique, 5 min),
+  **BmcInjoignable** (15 min).
+
+### Coût
+- Lecture Redfish mesurée : **0,9 ms et 71 Kio** alloués (serveur de test
+  compris, connexion gardée), 7 requêtes, toutes les 2 min. Une vraie
+  carte répond en 0,5 à 3 s : c'est l'attente, pas le processeur.
+- Binaire du collecteur : **+568 Kio** (go-ipmi et ses dépendances
+  `google/uuid`, `kr/pretty`, `kr/text`, `go-internal/fmtsort`). Écrire
+  la session RMCP+ (RAKP, HMAC, AES-CBC) soi-même serait risqué : accepté.
+  Agent et serveur : inchangés (go-ipmi n'est que dans le collecteur).
+- Séries : ~20 à 40 par carte. Fiche : 2 requêtes instantanées de plus,
+  seulement pour un équipement relevé par un collecteur.
+
+### Menaces
+- **Compte de la carte** : le formulaire demande un compte en lecture
+  seule ; le collecteur n'envoie que des GET Redfish et des commandes
+  IPMI de lecture (aucune commande de châssis, ni marche, ni arrêt).
+- **Mot de passe** : chiffré sur le serveur (comme SNMP, § 23), déchiffré
+  à l'envoi au seul collecteur ; jamais réaffiché, jamais dans l'audit
+  ni dans un message d'erreur ; gardé à la modification seulement si
+  adresse, protocole, utilisateur et empreinte ne changent pas (sinon il
+  irait vers une autre machine).
+- **Redfish** : adresse du LAN seulement (contrôle de l'adresse jointe,
+  même après DNS : `ControleLAN`), pas de proxy, pas de redirection ;
+  seuls les chemins relatifs `/redfish/v1…` sont suivis (un lien absolu
+  vers ailleurs est ignoré) ; 2 Mio par réponse ; 45 s par lecture.
+- **Certificat** : épinglage SHA-256 (TOFU) ; l'empreinte épinglée vient
+  des séries du collecteur, pas du formulaire. Sans épinglage, le
+  certificat n'est pas vérifié (dit sur la page) : le mot de passe
+  pourrait être lu par une machine du LAN qui se fait passer pour la
+  carte ; épingler l'empêche.
+- **IPMI** : adresse IP du LAN seulement (pas de nom : la bibliothèque
+  ouvre sa propre connexion UDP) ; le protocole IPMI 2.0 a des faiblesses
+  connues (RAKP : l'empreinte du mot de passe peut être demandée par
+  quiconque joint la carte) : c'est la carte qui est exposée, pas
+  mirador ; conseillé : Redfish quand la carte le permet, carte sur un
+  réseau d'administration. Une panique de la bibliothèque est rattrapée
+  (`recover`) : le collecteur ne tombe pas.
+- Textes lus (noms de capteurs, modèle) : bornés, nettoyés, affichés
+  échappés.
+- `MIRADOR_SONDES=non` (fichier local) : aucune carte lue.
+
+### Tests
+- `config` : adresses (http, chemin, identifiant dans l'URL, publique,
+  nom en IPMI), protocole, empreinte, intervalle, doublon, mot de passe
+  jamais recopié, port.
+- `collecteur/bmc` : fausse carte Redfish en TLS (iDRAC 9) : santé,
+  capteurs absents ignorés, ventilateur ancien format, unités,
+  consommation, lien absolu ignoré, empreinte juste / fausse, mot de
+  passe refusé, secret encore chiffré (rien envoyé), chemins refusés ;
+  tour (up, motif, empreinte en échec) ; capteurs IPMI ; panique
+  rattrapée ; noms en double.
+- `flotte` : clé retirée pour un ancien collecteur, mot de passe
+  déchiffré, carte d'un équipement détaché retirée.
+- `console` : ajout, ancien collecteur refusé, mot de passe chiffré
+  (base, audit, page), gardé ou redemandé, adresse publique refusée,
+  épinglage depuis les séries, bloc Matériel, retrait ; traductions.
+- `alertes` : les 4 règles.
+- Pas de carte réelle chez l'utilisateur : Redfish et IPMI restent à
+  confirmer sur un vrai serveur.
+
+## 200. Pages plus rapides : préchargement au survol (R1) et courbes dans la page (R2) (11/12, revue « rapidité des pages ») **[Fait, à valider]**
+
+### 200.1 R1 : préchargement au survol
+- En-tête `Speculation-Rules` sur chaque page de l'interface → fichier
+  `/static/precharge.json` (type `application/speculationrules+json`,
+  gardé en cache comme les autres fichiers). Règle `prefetch`,
+  « moderate » : Chrome et Edge vont chercher la page quand la souris
+  reste ~200 ms sur un lien (ou au toucher) ; le clic l'affiche aussitôt.
+  Firefox et Safari ignorent l'en-tête : rien ne change pour eux.
+- Seulement le **préchargement** (HTML), pas le « prerender » (aucun
+  script lancé en avance, aucun rafraîchissement en double).
+- Exclus : connexion, déconnexion, premier compte, assistant, liaison
+  SSO, `/data/*`, `/fragments/*`, flux en direct (`*/live*`,
+  `/logs/stream`), exports et téléchargements (CSV, YAML, JSON,
+  sauvegardes, MSI), `/explorer/data`, mur ; tout lien `download`,
+  `target`, `rel=nofollow` ou `data-sans-prechargement` ; tout autre site.
+- Un préchargement (`Sec-Purpose: prefetch`) ne prend pas le message
+  « flash » : il reste pour la vraie visite.
+
+### 200.2 R2 : courbes dans la page
+- Page d'un tableau : les 4 premières courbes visibles (pas celles d'une
+  rangée repliée) sont calculées pendant la page, **en parallèle, 300 ms
+  au plus**, et posées dans `data-json` ; graphes.js les dessine sans
+  seconde demande, puis rafraîchit comme avant. Une courbe en erreur, pas
+  prête à temps ou de plus de 64 Kio est demandée à part (comme avant).
+- Même calcul que `/data/chart` (fonction commune `calculerCourbe`) :
+  mêmes données, même périmètre (comptes limités).
+- Rien pour un préchargement (R1) : il reste léger.
+
+### Coût
+- R1 : un en-tête de ~50 octets par page ; serveur : une page de plus
+  calculée par lien survolé puis non cliqué (borné par la règle
+  « moderate » : survol volontaire).
+- R2 : aucun calcul de plus (les mêmes 4 requêtes, faites plus tôt) ;
+  page du tableau mesurée **+24 Kio** avant gzip (~+5 Kio après) pour 4
+  courbes ; jusqu'à 300 ms d'attente de la page au plus, contre un aller-
+  retour de plus et le démarrage des scripts avant.
+
+### Menaces
+- Préchargement : requêtes GET seulement, même origine, même session ;
+  les pages GET ne changent rien (actions en POST avec CSRF) ; les
+  adresses à effet (SSO, téléchargements) sont exclues. Aucun script
+  en ligne : la CSP stricte ne change pas.
+- Courbes dans la page : données du même compte, filtrées comme
+  `/data/chart` ; JSON échappé par html/template dans l'attribut.
+
+### Tests
+- `console` : en-tête et type du fichier de règles, exclusions, flash
+  gardé après un préchargement ; courbes dans la page identiques à la
+  demande à part, 4 au plus, rien pour un préchargement.

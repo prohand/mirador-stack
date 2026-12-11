@@ -29,8 +29,9 @@ import (
 //	4 : tâches Proxmox VE / Backup Server (sauvegardes, SPEC § 80) ;
 //	5 : détail des sauvegardes vzdump (VM, stockage, planning, SPEC § 89) ;
 //	6 : lignes « ERROR » du journal des sauvegardes (SPEC § 93) ;
-//	7 : VM sans sauvegarde planifiée, détail des tâches PBS (SPEC § 95).
-const FormatAssistant = 7
+//	7 : VM sans sauvegarde planifiée, détail des tâches PBS (SPEC § 95) ;
+//	8 : datastores PBS, dernière sauvegarde par groupe (SPEC § 198).
+const FormatAssistant = 8
 
 // FormatRequis : numéro dont l'agent a besoin. Les formats 3 à 7
 // n'apportent rien hors Proxmox : pas d'alerte « assistant trop ancien »

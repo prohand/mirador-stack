@@ -80,6 +80,8 @@ type donneesSondes struct {
 	// le filtre. Les compteurs ne changent pas.
 	Etat   string
 	Caches int // sondes masquées par la recherche ou le filtre
+	// Decouverte : services trouvés sur le LAN (SPEC § 197), admin seulement.
+	Decouverte *vueDecouverte
 }
 
 // ajoutSonde : panneau « + Ajouter une sonde » en haut de la page (retour du
@@ -281,6 +283,9 @@ func (c *Console) pageSondes(q *req) {
 	if len(durees) > 0 {
 		sort.Float64s(durees)
 		d.Mediane = strconv.FormatFloat(durees[len(durees)/2], 'f', 0, 64) + " ms"
+	}
+	if q.admin() && d.FiltreSur.Texte == "" {
+		d.Decouverte = c.decouvertes(ctx, q.t)
 	}
 	c.rendre(q, "sondes", "Sondes", "sondes", d)
 }
@@ -495,6 +500,15 @@ func (c *Console) postSondes(q *req) {
 			ok = fmt.Sprintf("sonde « %s » modifiée : prise en compte dans la minute ; l'historique des mesures repart sous le nouveau nom", s.Nom)
 		}
 		c.retour(q, "/probes/"+url.PathEscape(s.Nom), nil, ok)
+	case "decouverte":
+		// Services trouvés sur le LAN (SPEC § 197).
+		var n int
+		if liste, n, err = c.ajouterDecouvertes(ctx, q, liste); err != nil {
+			c.retour(q, "/probes#decouverte", err, "")
+			return
+		}
+		err = c.enregistrerSondes(ctx, q, liste)
+		c.retour(q, "/probes", err, fmt.Sprintf("%d sonde(s) ajoutée(s) : premier essai dans la minute", n))
 	case "supprimer":
 		nom := f.texte("nom")
 		garde := liste[:0]

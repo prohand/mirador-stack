@@ -23,6 +23,7 @@ type ligneChangement struct {
 	Source                string
 	Nombre                int    // changements identiques le même jour, regroupés (×N)
 	DetailCourt           string // détail coupé (le reste en dépliant)
+	Ecart                 string // page d'une alerte : « 12 min avant » (SPEC § 189)
 }
 
 type vueChangements struct {
@@ -83,22 +84,7 @@ func classeChangement(typ string) string {
 // enregistré en base est en français (« Machine redémarrée ») : traduit à
 // l'affichage par les modèles du catalogue (« Port ouvert : tcp/%s »…).
 func (c *Console) changementsMachineL(ctx context.Context, instance string, t time.Time, l i18n.Langue) *vueChangements {
-	v := &vueChangements{}
-	debut := t.Add(-dureeChangements)
-	if cs, err := changements.Lister(ctx, c.db, instance, debut, 100); err == nil {
-		for _, x := range cs {
-			source := i18n.T(l, "agent")
-			if x.Type == changements.Agent {
-				source = i18n.T(l, "serveur")
-			}
-			v.Lignes = append(v.Lignes, ligneChangement{Le: x.Le, Titre: i18n.T(l, changements.Titre(x.Type)), Classe: classeChangement(x.Type),
-				Detail: i18n.Message(l, x.Detail), Source: source})
-		}
-	}
-	for _, e := range c.auditMachine(ctx, instance, debut, t, 50, l) {
-		v.Lignes = append(v.Lignes, ligneChangement{Le: time.Unix(e.T, 0), Titre: i18n.T(l, "Réglage"), Detail: e.Nom, Source: i18n.T(l, "audit mirador")})
-	}
-	sort.SliceStable(v.Lignes, func(i, j int) bool { return v.Lignes[i].Le.After(v.Lignes[j].Le) })
+	v := &vueChangements{Lignes: c.lignesChangements(ctx, instance, t.Add(-dureeChangements), t, 100, l)}
 	v.Total = len(v.Lignes)
 	for _, l := range v.Lignes {
 		if t.Sub(l.Le) < 24*time.Hour {
@@ -111,6 +97,58 @@ func (c *Console) changementsMachineL(ctx context.Context, instance string, t ti
 		v.Recentes, v.Anciennes = v.Lignes[:changementsMontres], v.Lignes[changementsMontres:]
 	}
 	return v
+}
+
+// lignesChangements : changements repérés et réglages faits dans
+// l'interface pour la machine entre debut et fin, les plus récents
+// d'abord, dans la langue l (avant regroupement).
+func (c *Console) lignesChangements(ctx context.Context, instance string, debut, fin time.Time, max int, l i18n.Langue) []ligneChangement {
+	var out []ligneChangement
+	if cs, err := changements.Entre(ctx, c.db, instance, debut, fin, max); err == nil {
+		for _, x := range cs {
+			source := i18n.T(l, "agent")
+			if x.Type == changements.Agent {
+				source = i18n.T(l, "serveur")
+			}
+			out = append(out, ligneChangement{Le: x.Le, Titre: i18n.T(l, changements.Titre(x.Type)), Classe: classeChangement(x.Type),
+				Detail: i18n.Message(l, x.Detail), Source: source})
+		}
+	}
+	for _, e := range c.auditMachine(ctx, instance, debut, fin, max/2, l) {
+		out = append(out, ligneChangement{Le: time.Unix(e.T, 0), Titre: i18n.T(l, "Réglage"), Detail: e.Nom, Source: i18n.T(l, "audit mirador")})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Le.After(out[j].Le) })
+	return out
+}
+
+// Page d'une alerte (SPEC § 189) : changements de la machine dans les 24 h
+// avant le début de l'alerte (et 10 min après : un changement est noté au
+// relevé suivant de l'agent), 8 lignes au plus après regroupement.
+const (
+	avantAlerte      = 24 * time.Hour
+	apresAlerte      = 10 * time.Minute
+	changementsAvant = 8
+)
+
+// changementsAvantAlerte : lignes à montrer sur la page d'une alerte ;
+// Ecart dit « 12 min avant » (ou « juste après »).
+func (c *Console) changementsAvantAlerte(ctx context.Context, instance string, debut time.Time, l i18n.Langue) []ligneChangement {
+	ls := regrouperChangements(c.lignesChangements(ctx, instance, debut.Add(-avantAlerte), debut.Add(apresAlerte), 4*changementsAvant, l))
+	if len(ls) > changementsAvant {
+		ls = ls[:changementsAvant]
+	}
+	for i := range ls {
+		ecart := debut.Sub(ls[i].Le).Round(time.Minute)
+		switch {
+		case ecart < 0:
+			ls[i].Ecart = i18n.T(l, "juste après")
+		case ecart < time.Minute:
+			ls[i].Ecart = i18n.T(l, "juste avant")
+		default:
+			ls[i].Ecart = i18n.Tf(l, "%s avant", i18n.Valeur(l, dureeLisible(ecart)))
+		}
+	}
+	return ls
 }
 
 // auditMachine : changements faits dans l'interface pour cette machine

@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package racine
+
+import (
+	"bufio"
+	"bytes"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
+
+// Datastores Proxmox Backup Server (SPEC § 198) : sur le PBS lui-même,
+// l'assistant root lit la liste des datastores
+// (/etc/proxmox-backup/datastore.cfg), leur place (statfs) et, pour chaque
+// groupe de sauvegarde (vm/100, ct/105, host/nom, espaces de noms compris),
+// la date du dernier instantané complet et le nombre d'instantanés.
+//
+// Lecture seule, sans API ni programme lancé : des listes de dossiers. Les
+// dossiers appartiennent au compte « backup » (exposé au web) : aucun lien
+// n'est suivi (os.ReadDir ne suit pas les liens des entrées ; seuls les
+// vrais dossiers sont parcourus), fichiers lus sans lien et bornés.
+//
+// Arborescence (PBS 2 et 3) :
+//
+//	<chemin>/<type>/<id>/<AAAA-MM-JJTHH:MM:SSZ>/index.json.blob
+//	<chemin>/ns/<nom>/<type>/<id>/…        (espaces de noms, imbriqués)
+//	<chemin>/<type>/<id>/notes             (commentaire du groupe)
+
+var configDatastoresPBS = "/etc/proxmox-backup/datastore.cfg"
+
+// Limites.
+const (
+	MaxDatastoresPBS = 20
+	MaxGroupesPBS    = 500 // en tout
+	profondeurNSPBS  = 7   // PBS : 7 niveaux d'espaces de noms au plus
+	tailleConfigPBS  = 256 << 10
+	tailleNotesPBS   = 4 << 10
+	longueurNotesPBS = 60
+)
+
+// DatastorePBS : un datastore et ses groupes.
+type DatastorePBS struct {
+	Nom     string      `json:"nom"`
+	Total   uint64      `json:"total,omitempty"` // octets (0 : statfs impossible)
+	Libre   uint64      `json:"libre,omitempty"` // disponibles
+	Groupes []GroupePBS `json:"groupes,omitempty"`
+	Tronque bool        `json:"tronque,omitempty"` // plus de MaxGroupesPBS groupes
+}
+
+// GroupePBS : un groupe de sauvegarde.
+type GroupePBS struct {
+	NS       string    `json:"ns,omitempty"` // « a/b » ; vide : racine
+	Type     string    `json:"type"`         // vm, ct, host
+	ID       string    `json:"id"`
+	Derniere time.Time `json:"derniere,omitempty"` // dernier instantané complet
+	Nombre   int       `json:"nombre"`
+	Notes    string    `json:"notes,omitempty"` // 1re ligne du commentaire
+}
+
+// lireConfigDatastores : nom → chemin, dans l'ordre du fichier.
+func lireConfigDatastores(b []byte) [][2]string {
+	var out [][2]string
+	sc := bufio.NewScanner(bytes.NewReader(b))
+	nom := ""
+	for sc.Scan() {
+		l := sc.Text()
+		if strings.HasPrefix(l, "datastore:") {
+			nom = strings.TrimSpace(strings.TrimPrefix(l, "datastore:"))
+			continue
+		}
+		champs := strings.Fields(l)
+		if nom != "" && len(champs) >= 2 && champs[0] == "path" && (l[0] == ' ' || l[0] == '\t') {
+			chemin := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "path"))
+			if filepath.IsAbs(chemin) && texteSur(nom, 64) {
+				out = append(out, [2]string{nom, filepath.Clean(chemin)})
+			}
+			nom = ""
+		}
+	}
+	return out
+}
+
+// texteSur : texte court, UTF-8, sans caractère de contrôle.
+func texteSur(s string, max int) bool {
+	if s == "" || len(s) > max || !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+// lireDatastoresPBS : rien hors d'un PBS (fichier absent).
+func lireDatastoresPBS() ([]DatastorePBS, error) {
+	b, err := lireBorne(configDatastoresPBS, tailleConfigPBS)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []DatastorePBS
+	reste := MaxGroupesPBS
+	for _, d := range lireConfigDatastores(b) {
+		if len(out) >= MaxDatastoresPBS {
+			break
+		}
+		ds := DatastorePBS{Nom: d[0]}
+		ds.Total, ds.Libre = placeDossier(d[1])
+		ds.Groupes, ds.Tronque = groupesPBS(d[1], "", 0, &reste)
+		out = append(out, ds)
+	}
+	return out, nil
+}
+
+// typesGroupePBS : types de groupes de PBS.
+var typesGroupePBS = []string{"vm", "ct", "host"}
+
+// groupesPBS : groupes sous base (espace de noms ns), puis ceux des espaces
+// de noms imbriqués. reste : groupes encore permis (tous datastores).
+func groupesPBS(base, ns string, profondeur int, reste *int) ([]GroupePBS, bool) {
+	var out []GroupePBS
+	for _, typ := range typesGroupePBS {
+		ids, err := dossiers(filepath.Join(base, typ))
+		if err != nil {
+			continue
+		}
+		for _, id := range ids {
+			if *reste <= 0 {
+				return out, true
+			}
+			if !texteSur(id, 128) {
+				continue
+			}
+			g := GroupePBS{NS: ns, Type: typ, ID: id}
+			dir := filepath.Join(base, typ, id)
+			g.Derniere, g.Nombre = instantanesPBS(dir)
+			if n, err := lireBorne(filepath.Join(dir, "notes"), tailleNotesPBS); err == nil {
+				g.Notes = premiereLigne(n, longueurNotesPBS)
+			}
+			*reste--
+			out = append(out, g)
+		}
+	}
+	if profondeur >= profondeurNSPBS {
+		return out, false
+	}
+	sous, err := dossiers(filepath.Join(base, "ns"))
+	if err != nil {
+		return out, false
+	}
+	for _, n := range sous {
+		if !texteSur(n, 32) {
+			continue
+		}
+		nom := n
+		if ns != "" {
+			nom = ns + "/" + n
+		}
+		gs, t := groupesPBS(filepath.Join(base, "ns", n), nom, profondeur+1, reste)
+		out = append(out, gs...)
+		if t {
+			return out, true
+		}
+	}
+	return out, false
+}
+
+// dossiers : noms des vrais dossiers (pas de lien), triés, sans « . ».
+func dossiers(chemin string) ([]string, error) {
+	es, err := os.ReadDir(chemin)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range es {
+		if e.Type().IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			out = append(out, e.Name())
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// instantanesPBS : date du dernier instantané complet (manifeste
+// « index.json.blob » présent : une sauvegarde en cours n'en a pas encore)
+// et nombre d'instantanés.
+func instantanesPBS(dir string) (time.Time, int) {
+	noms, err := dossiers(dir)
+	if err != nil {
+		return time.Time{}, 0
+	}
+	var dates []time.Time
+	for _, n := range noms {
+		if t, err := time.Parse("2006-01-02T15:04:05Z", n); err == nil {
+			dates = append(dates, t)
+		}
+	}
+	sort.Slice(dates, func(i, j int) bool { return dates[i].After(dates[j]) })
+	for _, t := range dates {
+		m, err := os.Lstat(filepath.Join(dir, t.Format("2006-01-02T15:04:05Z"), "index.json.blob"))
+		if err == nil && m.Mode().IsRegular() {
+			return t, len(dates)
+		}
+	}
+	return time.Time{}, len(dates)
+}
+
+// premiereLigne : première ligne non vide, sans caractère de contrôle,
+// coupée à max caractères.
+func premiereLigne(b []byte, max int) string {
+	for _, l := range strings.Split(string(b), "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" {
+			continue
+		}
+		l = strings.Map(func(r rune) rune {
+			if r < 0x20 || r == 0x7f || r == utf8.RuneError {
+				return -1
+			}
+			return r
+		}, l)
+		if r := []rune(l); len(r) > max {
+			l = string(r[:max]) + "…"
+		}
+		return l
+	}
+	return ""
+}

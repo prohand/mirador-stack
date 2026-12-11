@@ -14,6 +14,7 @@ import (
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/version"
 )
 
 // champsFormulaire : valeurs que le navigateur enverrait pour le premier
@@ -254,10 +255,17 @@ func TestReglagesUtilisateursSecurite(t *testing.T) {
 	}
 	_, corps, _ := b.get(c, "/settings")
 	for _, attendu := range []string{"pas de secours", "adresse d'ingestion vide", `class="mini-jauge"`, "dernier export : jamais",
-		"2 comptes", "2 points à regarder", `href="#i-envoi"`} {
+		"2 comptes", "2 points à regarder", `href="#i-envoi"`,
+		// États des cartes Serveur, Page de statut, IPAM et SSO (SPEC § 192).
+		"version " + version.Version, "désactivée", "désactivé<"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("accueil des réglages : %q absent", attendu)
 		}
+	}
+	// Une seule jauge (conservation) : pas de barre vide sur les cartes
+	// sans état (revue du 11/12).
+	if n := strings.Count(corps, `class="mini-jauge"`); n != 1 {
+		t.Errorf("%d jauges sur l'accueil des réglages, 1 attendue", n)
 	}
 	_, corps, _ = b.get(c, "/users")
 	for _, attendu := range []string{`<strong>admin</strong> <span class="pastille">Vous</span>`, "2FA à créer", "1 sans 2FA", `href="#nouveau"`,

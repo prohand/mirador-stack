@@ -278,8 +278,30 @@ aucun exporteur (même règle que les sondes).
 - **Affichage** : les 5 plus récents ; les autres repliés (« N plus
   anciens »). Les changements identiques du même jour sont regroupés (×N).
   Un détail long (liste de paquets) se déplie d'un clic.
-- **Sur les courbes** : traits pointillés (survol pour le nom).
+- **Sur les courbes** : traits pointillés (survol pour le nom), sur la
+  page de la machine et sur les tableaux (« web1 — Paquets : … » quand la
+  courbe montre plusieurs machines).
+- **Page d'une alerte** : bloc « Changements avant l'alerte » (24 h avant
+  son début) et pointillés sur sa courbe.
 - Ouvert d'office s'il y a eu un changement depuis 24 h.
+
+<a id="habitudes"></a>
+## Inhabituel pour cette heure-ci
+
+- **Ce que c'est** : mirador apprend ce qui est habituel à chaque heure de
+  la journée pour le CPU, la mémoire, le réseau et le disque de chaque
+  machine, d'après les 14 derniers jours (SPEC § 190). Une sauvegarde qui
+  charge le disque chaque nuit est normale la nuit, pas l'après-midi.
+- **Courbes CPU et Mémoire** (une seule machine) : zone grise = habituel
+  à cette heure-ci.
+- **Alertes** (gravité « info ») :
+  - *Inhabituel* : moyenne des 15 dernières minutes bien au-dessus de
+    l'habitude pendant 30 min (au moins +20 points de CPU, +15 points de
+    mémoire, +20 Mbit/s de réseau, +20 Mo/s de disque) ;
+  - *InhabituelBas* : trafic réseau sous le quart de son niveau habituel
+    (machine habituellement active seulement).
+- **Démarrage** : rien tant qu'il n'y a pas ~5 jours d'historique.
+  Réglables (délai, gravité, désactivation) dans Règles.
 
 <a id="sondes"></a>
 ## Sondes
@@ -330,3 +352,83 @@ aucun exporteur (même règle que les sondes).
     vérifier » ;
   - un agent ancien (avant 0.3.9) ne donne pas ses adresses : le ping
     reste possible en tapant l'adresse.
+
+<a id="decouverte"></a>
+## Sondes : services trouvés sur le LAN
+
+- **Ce que c'est** : les collecteurs cherchent, une fois par jour, les
+  services ouverts du LAN (SSH, web, DNS, Proxmox VE et Backup Server,
+  Synology, Home Assistant, imprimantes…) et la page Sondes propose d'en
+  faire des sondes en un clic (SPEC § 197).
+- **Activer** : Réglages › IPAM › « Découverte des services » (coupé par
+  défaut ; ne demande pas que l'IPAM soit activé).
+- **Doucement** :
+  - seulement vers les appareils déjà dans la table ARP du collecteur
+    (cocher aussi le scan ping de l'IPAM en trouve davantage) ;
+  - une liste fixe de 17 ports TCP, dans le collecteur : le serveur ne
+    peut choisir ni les ports ni les adresses ;
+  - une simple ouverture de connexion, fermée aussitôt, sans rien
+    envoyer ; 4 appareils à la fois, 1 024 au plus.
+- **Propositions** : nom de l'IPAM (ou machine du parc) dans le nom de
+  la sonde ; un service déjà surveillé n'est pas reproposé ; la sonde est
+  faite depuis le collecteur qui l'a trouvé.
+- Refusé par un collecteur qui a `MIRADOR_SONDES=non`.
+
+<a id="pbs"></a>
+## Proxmox Backup Server
+
+- **Ce que c'est** : sur la fiche du PBS (onglet Système), chaque
+  datastore avec sa place, et chaque groupe de sauvegarde (vm/100,
+  ct/105, host/…, espaces de noms compris) avec la date de sa dernière
+  sauvegarde complète et son nombre d'instantanés (SPEC § 198).
+- **Comment** : l'agent installé sur le PBS ; son assistant root lit
+  `/etc/proxmox-backup/datastore.cfg` et les dossiers des datastores
+  toutes les 15 min. Pas d'API, pas de token, rien à régler.
+- **Nom** : commentaire du groupe dans PBS, sinon le nom de la VM si un
+  nœud Proxmox VE du parc la connaît.
+- **Alerte** *SauvegardePBSAncienne* : pas de sauvegarde complète depuis
+  36 h. Au-delà de 8 jours, le groupe est pris pour abandonné (VM
+  supprimée) : plus d'alerte. Sauvegarde hebdomadaire : allonger le seuil
+  dans Règles.
+- Les tâches de PBS (nettoyage, vérification, élagage, synchronisation)
+  sont déjà sur la page Tâches planifiées.
+
+<a id="bmc"></a>
+## Collecteur : cartes de gestion (iDRAC, iLO, IPMI)
+
+Page du collecteur › onglet Collecte › **Cartes de gestion** › « + Lire
+une carte de gestion » (SPEC § 199).
+
+- **Ce qui est lu** : santé globale (système, processeurs, mémoire),
+  sous tension ou non, températures, ventilateurs, blocs
+  d'alimentation, consommation en watts. Affiché sur la fiche de
+  l'équipement (bloc « Matériel »). **Lecture seule** : jamais de marche,
+  d'arrêt, ni de console.
+- **Compte** : en créer un **en lecture seule** sur la carte :
+  - iDRAC : rôle « Read Only » ;
+  - iLO : seulement le droit « Login » ;
+  - IPMI : privilège « User ».
+- **Protocole** :
+  - **Redfish** (HTTPS) : cartes récentes (iDRAC 8 et 9, iDRAC 7 au
+    firmware 2.40 ou plus ; iLO 5, 6, 7, iLO 4 au firmware 2.30 ou plus ;
+    Supermicro X10 et plus ; Lenovo XClarity ; OpenBMC). Adresse :
+    `192.168.1.50` ou `https://192.168.1.50:8443`.
+  - **IPMI 2.0** (UDP 623) : cartes plus anciennes. Adresse IP seulement
+    (pas de nom). « IPMI over LAN » doit être activé sur la carte.
+    Mot de passe de 20 caractères au plus.
+- **Certificat** (Redfish) : celui de la carte est souvent fait maison.
+  Sans empreinte, il n'est pas vérifié ; une fois la carte lue, le bouton
+  « Épingler ce certificat » le fixe : un autre sera refusé.
+- **Mot de passe** : chiffré sur le serveur, jamais réaffiché. Changer
+  l'adresse, le protocole ou l'utilisateur demande de le ressaisir.
+- **Intervalle** : 2 min par défaut (1 à 15 min). 20 cartes au plus.
+- **Alertes** : *BmcSanteDegradee* (avertissement 10 min),
+  *BmcSanteCritique* et *BmcCapteurEnPanne* (critique 5 min),
+  *BmcInjoignable* (carte non lue depuis 15 min).
+- Un collecteur avec `MIRADOR_SONDES=non` ne lit aucune carte.
+
+Séries : `up`, `mirador_bmc_info`, `mirador_bmc_allume`,
+`mirador_bmc_sante{partie}`, `mirador_bmc_capteur_sante{type,capteur}`,
+`mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur`,
+`mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info`,
+`mirador_releve_erreur{motif}` en cas d'échec.

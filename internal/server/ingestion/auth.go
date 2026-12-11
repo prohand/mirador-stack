@@ -263,22 +263,37 @@ func (a *Auth) chercher(ctx context.Context, e [32]byte, maintenant time.Time) (
 	// Une seule lecture (empreinte unique, indexée) : le token est trouvé
 	// même révoqué, pour distinguer « connu mais refusé » d'un token tiré
 	// au hasard (revue du 29/11, A6).
-	var revoque int64
+	var revoque, idToken, expireLe, remplace int64
 	var statut string
-	err := a.db.QueryRowContext(ctx, `SELECT m.id, m.nom, m.type, m.site, m.env, m.groupe, m.ips_autorisees, m.empreinte_liee, t.revoque_le, m.statut FROM tokens t
+	err := a.db.QueryRowContext(ctx, `SELECT m.id, m.nom, m.type, m.site, m.env, m.groupe, m.ips_autorisees, m.empreinte_liee, t.revoque_le, m.statut,
+		t.id, t.expire_le, t.remplace_id FROM tokens t
 		JOIN machines m ON m.id = t.machine_id
-		WHERE t.empreinte = ?`, e[:]).Scan(&c.m.ID, &c.m.Nom, &c.m.Type, &c.m.Site, &c.m.Env, &c.m.Groupe, &ips, &c.liee, &revoque, &statut)
+		WHERE t.empreinte = ?`, e[:]).Scan(&c.m.ID, &c.m.Nom, &c.m.Type, &c.m.Site, &c.m.Env, &c.m.Groupe, &ips, &c.liee, &revoque, &statut,
+		&idToken, &expireLe, &remplace)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		c.expire = maintenant.Add(dureeCacheRefus).UnixNano()
 	case err != nil:
 		return c, err
-	case revoque != 0 || statut != "approuvee":
-		// Refusé, mais connu : rien de la machine n'est gardé.
+	case revoque != 0 || statut != "approuvee" || (expireLe != 0 && expireLe <= maintenant.Unix()):
+		// Refusé, mais connu : rien de la machine n'est gardé. Token
+		// remplacé dont le délai de grâce est fini : pareil (SPEC § 196).
 		c = entreeCache{connu: true, expire: maintenant.Add(dureeCacheRefus).UnixNano()}
 	default:
 		c.ok = true
 		c.expire = maintenant.Add(dureeCache).UnixNano()
+		if expireLe != 0 {
+			// Délai de grâce : le cache ne le garde pas au-delà.
+			c.expire = min(c.expire, time.Unix(expireLe, 0).UnixNano())
+		}
+		if remplace != 0 {
+			// Premier usage d'un token renouvelé (SPEC § 196) : l'agent l'a
+			// bien enregistré. L'ancien reste valable 24 h (lots en route,
+			// autre processus), puis est refusé.
+			if err := ConfirmerRenouvellement(ctx, a.db, idToken, remplace, maintenant); err != nil {
+				return c, err
+			}
+		}
 		if c.ips, err = LireIPs(ips); err != nil {
 			// Liste illisible : on refuse tout plutôt que tout accepter.
 			c.ips = []netip.Prefix{{}}
@@ -303,6 +318,32 @@ func (a *Auth) chercher(ctx context.Context, e [32]byte, maintenant time.Time) (
 	a.mu.Unlock()
 	return c, nil
 }
+
+// GraceRenouvellement : durée pendant laquelle l'ancien token reste
+// valable après le premier usage de son remplaçant (SPEC § 196).
+const GraceRenouvellement = 24 * time.Hour
+
+// ConfirmerRenouvellement : le token neuf (id) a servi ; l'ancien
+// (remplace) expire dans GraceRenouvellement. Sans effet si c'est déjà fait.
+func ConfirmerRenouvellement(ctx context.Context, db *sql.DB, id, remplace int64, maintenant time.Time) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // sans effet après Commit
+	if _, err := tx.ExecContext(ctx, `UPDATE tokens SET expire_le = ? WHERE id = ? AND revoque_le = 0 AND expire_le = 0`,
+		maintenant.Add(GraceRenouvellement).Unix(), remplace); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE tokens SET remplace_id = 0 WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// TokenRequete : token de la requête (« Bearer » ou « Token »), s'il a la
+// bonne forme.
+func TokenRequete(r *http.Request) (string, bool) { return extraireToken(r) }
 
 // Oublier vide le cache (à appeler après une révocation ou un refus de
 // machine, pour un effet immédiat).

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -57,6 +58,9 @@ func TestAnnotationsEtDisques(t *testing.T) {
 		// Disque stable : pas de prévision.
 		ajout(100e9, "__name__", "node_filesystem_size_bytes", "mountpoint", "/", "fstype", "ext4")
 		ajout(60e9, "__name__", "node_filesystem_avail_bytes", "mountpoint", "/", "fstype", "ext4")
+		ajout(0.5, "__name__", "node_load5")
+		ajout(1, "__name__", "node_uname_info", "site", "maison", "env", "prod")
+		ajout(age, "__name__", "node_cpu_seconds_total", "cpu", "0", "mode", "idle")
 		if ts.Before(boot) {
 			ajout(float64(m.Add(-10*24*time.Hour).Unix()), "__name__", "node_boot_time_seconds")
 		} else {
@@ -126,6 +130,48 @@ func TestAnnotationsEtDisques(t *testing.T) {
 	_, js, _ = b.get(c, "/data/chart?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
 	if strings.Contains(js, "annotations") {
 		t.Error("annotations hors page machine")
+	}
+	// Tableau (SPEC § 188) : changements des machines de la courbe, avec
+	// leur nom ; pas ceux d'une machine absente de la courbe, ni les alertes.
+	for _, x := range [][]any{
+		{"web1", m.Add(-2 * time.Hour).Unix(), "paquets", "openssl 3.0.1 → 3.0.2, curl 8.1 → 8.2"},
+		{"web2", m.Add(-time.Hour).Unix(), "noyau", "6.1 → 6.2"},
+		{"web1", m.Add(-10 * time.Hour).Unix(), "noyau", "hors période"},
+	} {
+		if _, err := b.c.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, ?, ?)`, x...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.c.annot.tout = nil // cache de 30 s : la lecture précédente ne voyait rien
+	_, js, _ = b.get(c, "/data/chart?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
+	if i := strings.Index(js, `"annotations"`); i > 0 {
+		js = js[i:] // message d'erreur lisible
+	}
+	if !strings.Contains(js, `"t":`+itoa(m.Add(-2*time.Hour).Unix())+`,"nom":"web1 — Paquets : 2 paquets mis à jour"`) {
+		t.Errorf("changement du parc absent : %.800s", js)
+	}
+	for _, interdit := range []string{"web2", "hors période", "CpuEleve", "Redémarrage"} {
+		if strings.Contains(js, interdit) {
+			t.Errorf("repère en trop %q : %.800s", interdit, js)
+		}
+	}
+	// Tableau sur tout le parc (filtre « tous ») : machines lues dans les séries.
+	_, js, _ = b.get(c, "/data/chart?panneau=1.1&periode=6h&tableau=serveurs-linux")
+	if i := strings.Index(js, `"annotations"`); i > 0 {
+		js = js[i:]
+	}
+	if !strings.Contains(js, "web1 — Paquets") || strings.Contains(js, "web2") {
+		t.Errorf("repères du parc (machines des séries) : %.800s", js)
+	}
+	// En anglais : même repère, texte traduit.
+	b.get(c, "/login?lang=en")
+	_, js, _ = b.get(c, "/data/chart?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
+	b.get(c, "/login?lang=fr")
+	if i := strings.Index(js, `"annotations"`); i > 0 {
+		js = js[i:]
+	}
+	if !strings.Contains(js, `web1 — `) || strings.Contains(js, "mis à jour") {
+		t.Errorf("repère non traduit : %.800s", js)
 	}
 
 	// Vue d'ensemble : le disque le plus pressé de la machine.
@@ -360,5 +406,39 @@ func TestPrevisionInodesEtRAID(t *testing.T) {
 	}
 	if pm := pleinDansMachine(fusionPrevisions(p, r)); len(pm) != 2 || pm["nas"] == 0 {
 		t.Errorf("par machine : %v", pm)
+	}
+}
+
+// Coût des repères d'une courbe de tableau (SPEC § 188) : 50 machines dans
+// la courbe, 90 jours de changements pour 2 000 machines (180 000 lignes),
+// sans le cache de 30 s. Lancé à la main : MIRADOR_MESURE=1.
+func TestCoutAnnotationsParc(t *testing.T) {
+	if os.Getenv("MIRADOR_MESURE") == "" {
+		t.Skip("mesure : MIRADOR_MESURE=1")
+	}
+	bc := nouveauBanc(t)
+	m := bc.h.maintenant()
+	tx, _ := bc.c.db.Begin()
+	for i := 0; i < 180000; i++ {
+		_, _ = tx.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES (?, ?, 'paquets', 'openssl 3.0.1 → 3.0.2')`,
+			"m"+itoa(int64(i%2000)), m.Add(-time.Duration(i)*43*time.Second).Unix())
+	}
+	_ = tx.Commit()
+	var machines []string
+	for i := 0; i < 50; i++ {
+		machines = append(machines, "m"+itoa(int64(i)))
+	}
+	ctx := context.Background()
+	for _, d := range []time.Duration{6 * time.Hour, 7 * 24 * time.Hour, 30 * 24 * time.Hour} {
+		r := testing.Benchmark(func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				bc.c.annot.tout = nil
+				if a := bc.c.annotationsParc(ctx, machines, m.Add(-d), m); a == nil {
+					b.Fatal("repères attendus")
+				}
+			}
+		})
+		t.Logf("période %v : %v/requête, %d octets, %d allocations", d, time.Duration(r.NsPerOp()), r.AllocedBytesPerOp(), r.AllocsPerOp())
 	}
 }

@@ -676,7 +676,8 @@ function miradorMenuTri(table, valeur, choisir) {
     // « Tableau » ici = tableau de bord ; ailleurs, la vue en tableau des
     // machines (« Table ») : une clé à part pour l'anglais.
     var noms = { "Récent": T("Récent"), "Page": T("Page"), "Action": T("Action"), "Machine": T("Machine"),
-      "Tableau": (window.MIRADOR_EN && window.MIRADOR_EN["Tableau (type de destination)"]) || "Tableau", "Sonde": T("Sonde"), "Application": T("Application"), "Conteneur": T("Conteneur") };
+      "Tableau": (window.MIRADOR_EN && window.MIRADOR_EN["Tableau (type de destination)"]) || "Tableau", "Sonde": T("Sonde"), "Application": T("Application"), "Conteneur": T("Conteneur"),
+      "Règle": T("Règle"), "Réglage": T("Réglage") };
     return noms[g] || g;
   }
   // Page récente : notée à chaque ouverture (8 au plus, sans doublon).
@@ -1257,7 +1258,7 @@ document.addEventListener("change", function (e) {
 })();
 
 // --- Alertes (SPEC § 28) ------------------------------------------------------
-// « Nouvelles depuis ta dernière visite » (heure de la visite précédente
+// « Nouvelles depuis votre dernière visite » (heure de la visite précédente
 // gardée dans ce navigateur), nombre d'alertes dans le titre de l'onglet,
 // refait après chaque rechargement du bloc ; menu « Silence » refermé au
 // clic ailleurs.

@@ -53,6 +53,8 @@ var libellesRegles = map[string]string{
 	"TacheEnRetard":                        "Tâche planifiée en retard",
 	"TacheEnRetardCritique":                "Tâche planifiée en retard",
 	"TacheAnormale":                        "Tâche planifiée inhabituelle",
+	"Inhabituel":                           "Inhabituel pour cette heure-ci",
+	"InhabituelBas":                        "Inhabituellement bas pour cette heure-ci",
 	"VMSansSauvegarde":                     "VM sans sauvegarde planifiée",
 	"Watchdog":                             "Watchdog (test de la chaîne d'alerte)",
 	"OpnsenseRedemarre":                    "OPNsense a redémarré",

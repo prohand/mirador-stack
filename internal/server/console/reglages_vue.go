@@ -6,21 +6,48 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/majserveur"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/certsyslog"
+	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
+	"mirador-stack/internal/version"
 )
 
 // Réglages, Utilisateurs et Sécurité plus clairs (SPEC § 38) : l'état du
 // moment sur chaque carte, un bilan de sécurité, des pastilles. Tout est lu
 // en base à l'affichage ; rien de plus n'est collecté ni gardé.
+
+// etatsServeur : version en service, dernière publiée (si déjà lue, sans
+// appel réseau) et issue de la dernière mise à jour.
+func (c *Console) etatsServeur(q *req) []pastilleEtat {
+	ps := []pastilleEtat{{q.T("version") + " " + version.Version, ""}}
+	c.derniere.mu.Lock()
+	derniere := c.derniere.version
+	c.derniere.mu.Unlock()
+	if derniere != "" && majserveur.ValiderVersion(version.Version) == nil {
+		if majserveur.Comparer(derniere, version.Version) > 0 {
+			ps = append(ps, pastilleEtat{q.Tf("%s disponible", derniere), "attention"})
+		} else {
+			ps = append(ps, pastilleEtat{q.T("à jour"), "ok"})
+		}
+	}
+	if c.opt.MajEtat != "" {
+		var e majserveur.Etat
+		if majserveur.LireJSON(filepath.Join(c.opt.MajEtat, majserveur.NomEtat), &e) == nil && e.Etat == majserveur.EtatEchec {
+			ps = append(ps, pastilleEtat{q.T("dernière mise à jour en échec"), "erreur"})
+		}
+	}
+	return ps
+}
 
 // pastilleEtat : un petit texte d'état sur une carte (classe : ok,
 // attention, erreur, ou vide pour neutre).
@@ -43,7 +70,15 @@ type donneesReglages struct {
 }
 
 func (c *Console) pageReglages(q *req) {
-	c.rendre(q, "reglages", "Réglages", "reglages", c.donneesReglages(q))
+	d := c.donneesReglages(q)
+	// Carte sans état : pas de jauge (revue du 11/12 : l'état vide donnait
+	// une jauge à 0, une barre grise sans rien dessus).
+	for _, s := range sectionsReglages {
+		if _, ok := d.Etats[s.Cle]; !ok {
+			d.Etats[s.Cle] = etatCarte{Jauge: -1}
+		}
+	}
+	c.rendre(q, "reglages", "Réglages", "reglages", d)
 }
 
 func (c *Console) donneesReglages(q *req) donneesReglages {
@@ -184,6 +219,29 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		} else {
 			d.Etats["export"] = sans(pastilleEtat{q.T("dernier export") + " " + q.V(depuis(le*1000)), ""})
 		}
+	}
+
+	// Cartes qui n'avaient pas d'état (revue de l'interface du 11/12, SPEC
+	// § 192). Rien n'est demandé au réseau ici : la dernière version publiée
+	// n'est montrée que si la page « Mise à jour du serveur » l'a déjà lue.
+	d.Etats["serveur"] = sans(c.etatsServeur(q)...)
+	if r := lireStatut(ctx, c.db); r.Actif {
+		d.Etats["statut"] = sans(pastilleEtat{q.T("active"), "ok"}, pastilleEtat{nombre(len(r.Applications), "%d application(s)"), ""})
+	} else {
+		d.Etats["statut"] = sans(pastilleEtat{q.T("désactivée"), ""})
+	}
+	if ipam.Actif(ctx, c.db) {
+		d.Etats["ipam"] = sans(pastilleEtat{q.T("activé"), "ok"})
+	} else {
+		d.Etats["ipam"] = sans(pastilleEtat{q.T("désactivé"), ""})
+	}
+	switch o := c.lireOIDC(ctx); {
+	case o.pret():
+		d.Etats["sso"] = sans(pastilleEtat{q.T("active"), "ok"})
+	case o.Actif:
+		d.Etats["sso"] = sans(pastilleEtat{q.T("incomplète : bouton caché"), "attention"})
+	default:
+		d.Etats["sso"] = sans(pastilleEtat{q.T("désactivée"), ""})
 	}
 
 	// Pages liées : utilisateurs et points de sécurité à regarder.

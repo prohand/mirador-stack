@@ -10,6 +10,10 @@ de cette liste.
 | `github.com/klauspost/compress` | v1.20.3 | BSD-3-Clause (+ parties Apache-2.0 et MIT) | mirador-agent | compression snappy du format *remote write* (et zstd pour les logs) ; plus rapide que les versions de la bibliothèque standard, sans cgo |
 | `github.com/godbus/dbus/v5` | v5.2.4 | BSD-2-Clause | mirador-agent | lecture de l'état des services systemd par D-Bus, sans lancer `systemctl` |
 | `github.com/gosnmp/gosnmp` | v1.47.0 | BSD-2-Clause | mirador-collector | SNMP v3 (sécurité USM : authentification et chiffrement) en lecture seule ; écrire soi-même l'USM serait risqué (SPEC § 23.3) ; aucune dépendance compilée en plus |
+| `github.com/bougou/go-ipmi` | v0.9.2 | Apache-2.0 | mirador-collector | IPMI 2.0 sur le réseau (lanplus : RAKP, HMAC, AES) pour les cartes de gestion sans Redfish, en lecture seule (SPEC § 199) ; écrire soi-même la session RMCP+ serait risqué. Seuls `pkg/client` et `pkg/types` sont appelés |
+| `github.com/kr/pretty` | v0.3.1 | MIT | mirador-collector (via go-ipmi) | |
+| `github.com/kr/text` | v0.2.0 | MIT | mirador-collector (via go-ipmi) | |
+| `github.com/rogpeppe/go-internal` | v1.14.1 | BSD-3-Clause | mirador-collector (via go-ipmi, paquet `fmtsort` seul) | |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | agent, serveur, mirador-release | appels système (Linux, Windows) |
 | `golang.org/x/term` | v0.48.0 | BSD-3-Clause | mirador-release | saisie de la phrase de passe sans l'afficher (Windows et Linux) |
 | `rsc.io/qr` | v0.2.0 | BSD-3-Clause | mirador-server | QR code de la 2FA (et de l'invitation Olvid) dessiné par le serveur, sans service externe ; ~1 500 lignes, aucune dépendance |
@@ -20,7 +24,7 @@ de cette liste.
 | `modernc.org/mathutil` | v1.7.1 | BSD-3-Clause | mirador-server (via sqlite) | |
 | `modernc.org/memory` | v1.12.1 | BSD-3-Clause | mirador-server (via sqlite) | |
 | `github.com/remyoudompheng/bigfft` | 2023-01-29 | BSD-3-Clause | mirador-server (via sqlite) | |
-| `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | mirador-server (via sqlite) | |
+| `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | mirador-server (via sqlite), mirador-collector (via go-ipmi) | |
 | `github.com/dustin/go-humanize` | v1.1.0 | MIT | mirador-server (via sqlite) | |
 | `github.com/edsrzf/mmap-go` | 2024-12-12 | BSD-3-Clause | mirador-server (via prometheus/promql) | journal des requêtes du moteur PromQL (non utilisé par mirador) |
 | `github.com/facette/natsort` | 2018-12-10 | BSD-3-Clause | mirador-server (via prometheus/promql) | tri naturel (fonctions sort_by_label) |

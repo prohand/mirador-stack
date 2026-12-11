@@ -26,7 +26,7 @@
 {{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
 </div>{{end}}
 {{define "vide"}}<p class="vide">{{t .}}</p>{{end}}
-{{define "panneau"}}<section class="carte panneau-{{.P.Type}}{{if .P.Largeur}} l{{.P.Largeur}}{{end}}{{if .P.Icone}} avec-icone{{end}}{{if and (egal .P.Type "barres") (not .Barres) (not .Erreur)}} panneau-vide{{end}}"{{if and (egal .P.Type "chiffre") .P.Description}} title="{{.P.Description}}"{{end}}>
+{{define "panneau"}}<section class="carte panneau-{{.P.Type}}{{if .P.Largeur}} l{{.P.Largeur}}{{end}}{{if .P.Icone}} avec-icone{{end}}{{if and (egal .P.Type "barres") (not .Barres) (not .Erreur)}} panneau-vide{{end}}{{if and (egal .P.Type "tableau") (not .Lignes) (not .Erreur) (not .P.VideOk)}} panneau-vide{{end}}"{{if and (egal .P.Type "chiffre") .P.Description}} title="{{.P.Description}}"{{end}}>
 {{if .P.Icone}}<div class="kpi-tete"><span class="puce {{if .P.Teinte}}{{.P.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{.P.Icone}}"></use></svg></span><h2>{{.P.Titre}}</h2></div>{{else}}<h2>{{.P.Titre}}</h2>{{end}}
 {{if .P.Description}}<p><small>{{.P.Description}}</small></p>{{end}}
 {{if .Erreur}}<p class="message erreur">{{majuscule .Erreur}}</p>
@@ -273,7 +273,7 @@
  {{/* Tuiles : filtrent par gravité (SPEC § 182) ; un 2e clic sur la tuile choisie enlève le filtre. */}}<a class="tuile critique" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "critical"}}&amp;gravite=critical{{end}}"{{if eq $v.Gravite "critical"}} aria-current="true"{{end}}><small>{{t "Critiques"}}</small><b>{{$v.Critiques}}</b></a>
  <a class="tuile avert" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "warning"}}&amp;gravite=warning{{end}}"{{if eq $v.Gravite "warning"}} aria-current="true"{{end}}><small>{{t "Avertissements"}}</small><b>{{$v.Avertissements}}</b></a>
  <a class="tuile info" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "info"}}&amp;gravite=info{{end}}"{{if eq $v.Gravite "info"}} aria-current="true"{{end}}><small>{{t "Infos"}}</small><b>{{$v.Infos}}</b></a>
- <span class="tuile"><small>{{t "Nouvelles depuis ta dernière visite"}}</small><b data-nb-nouvelles>0</b></span>
+ <span class="tuile"><small>{{t "Nouvelles depuis votre dernière visite"}}</small><b data-nb-nouvelles>0</b></span>
 </div>
 {{template "filtre-sur" $v.FiltreGravite}}
 {{if eq $v.Vue "liste"}}<section class="carte">{{template "liste-alertes" $v.Liste}}</section>
@@ -311,7 +311,7 @@
 {{define "etat-canal"}}{{if not .Actif}}<span class="pastille">{{t "Inactif"}}</span>{{else if .E.EnPanne}}<span class="pastille erreur" title="{{.E.Erreur}}">{{t "En panne"}}</span>{{else if eq .Nom .C.Principal}}<span class="pastille ok">{{t "Actif · principal"}}</span>{{else if eq .Nom .C.Secours}}<span class="pastille ok">{{t "Actif · secours"}}</span>{{else}}<span class="pastille ok">{{t "Actif"}}</span>{{end}}{{end}}
 {{define "sites-injoignables"}}{{range .}}<p class="message erreur site-injoignable">📡 <strong>{{tf "Site %s injoignable" .Site}}</strong> {{tf "depuis %s : ses %d machines (%s) se sont tues en même temps (coupure d'internet ou de courant ?). Un seul message envoyé pour le site, un autre au retour." (date .Depuis) (len .Machines) (joindre .Machines)}} <a href="/outages?site={{.Site}}">{{t "Suivre la coupure"}}</a></p>
 {{end}}{{end}}
-{{define "detail-machine"}}{{$d := .D}}<div class="panneau-tete"><h2>{{t $d.Titre}} · {{$d.Machine}}</h2><button type="button" class="secondaire petit" data-fermer-panneau>{{t "Fermer"}}</button></div>
+{{define "detail-machine"}}{{$d := .D}}<div class="panneau-tete">{{if .PleinePage}}<h1>{{t $d.Titre}} · {{$d.Machine}}</h1>{{else}}<h2>{{t $d.Titre}} · {{$d.Machine}}</h2>{{end}}<button type="button" class="secondaire petit" data-fermer-panneau>{{t "Fermer"}}</button></div>
 <p class="onglets">{{range $d.Onglets}}<a href="/machines/{{$d.Machine}}/detail/{{.Quoi}}" data-panneau{{if .Actif}} class="actif" aria-current="page"{{end}}>{{t .Titre}}</a>{{end}}</p>
 {{if $d.Resume}}<p class="sous">{{t $d.Resume}}</p>{{end}}
 {{range $d.Blocs}}<section class="bloc-detail"><h3>{{t .Titre}}{{if .Note}} <small class="doux">· {{t .Note}}</small>{{end}}</h3>
@@ -356,7 +356,7 @@
 {{define "puces-tache"}}{{if .}}<div class="puces-tache">{{range .}}<span class="puce-info{{if .Classe}} {{.Classe}}{{end}}">{{t .Texte}}</span>{{end}}</div>{{end}}{{end}}
 {{define "vms-tache"}}{{if .}}<details class="vms-tache"><summary>{{tf "Détail de la dernière sauvegarde (%d VM/CT)" (len .)}}</summary>
 <table class="table-vms"><tbody>{{range .}}<tr><td><b>{{.ID}}</b></td><td>{{.Nom}}{{if eq .Type "lxc"}} <small class="doux">{{t "CT"}}</small>{{end}}</td><td>{{if .OK}}<span class="pastille ok">OK</span>{{else}}<span class="pastille erreur">{{t "Échec"}}</span>{{end}}</td><td class="nombre">{{if .Duree}}{{dureeVM .Duree}}{{end}}</td><td class="doux">{{if .Message}}{{.Message}}{{else if .Octets}}{{tailleOctets .Octets}}{{end}}</td></tr>{{end}}</tbody></table></details>{{end}}{{end}}
-{{define "erreur-tache"}}{{$d := .D}}<div class="panneau-tete"><div><p class="doux sans-marge">{{t "Erreur"}} · {{t $d.SourceTexte}}{{if $d.Machine}} · {{$d.Machine}}{{end}}</p><h2>{{$d.Titre}}</h2></div><button type="button" class="secondaire petit" data-fermer-panneau>{{t "Fermer"}}</button></div>
+{{define "erreur-tache"}}{{$d := .D}}<div class="panneau-tete"><div><p class="doux sans-marge">{{t "Erreur"}} · {{t $d.SourceTexte}}{{if $d.Machine}} · {{$d.Machine}}{{end}}</p>{{if .PleinePage}}<h1>{{$d.Titre}}</h1>{{else}}<h2>{{$d.Titre}}</h2>{{end}}</div><button type="button" class="secondaire petit" data-fermer-panneau>{{t "Fermer"}}</button></div>
 <p><span class="pastille {{$d.Etat.Classe}}">{{t $d.Etat.Texte}}</span> {{if not $d.Fin.IsZero}}<span class="doux">{{tf "fini le %s" (date $d.Fin)}}{{if $d.Duree}} · {{tf "a duré %s" $d.Duree}}{{end}}</span>{{end}}</p>
 {{if $d.Message}}<section class="bloc-detail"><h3>{{t "Message"}}</h3><p>{{$d.Message}}</p></section>{{end}}
 {{if $d.VMs}}<section class="bloc-detail"><h3>{{t "VM et conteneurs en échec"}}</h3><table class="table-vms"><tbody>{{range $d.VMs}}<tr><td><b>{{.ID}}</b></td><td>{{.Nom}}</td><td class="texte-erreur">{{.Message}}</td></tr>{{end}}</tbody></table></section>{{end}}
@@ -473,6 +473,20 @@
 
 {{/* Formulaire d'un exporteur Prometheus (SPEC § 178) : ajout (E nil) ou
 modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteur). */}}
+{{define "form-bmc"}}{{$b := .B}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="bmc">
+<div class="ligne">
+{{if $b}}<input type="hidden" name="machine" value="{{$b.Machine}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>{{end}}
+<label>{{t "Protocole"}} <select name="protocole"><option value="redfish"{{if and $b (eq $b.Protocole "redfish")}} selected{{end}}>{{t "Redfish (HTTPS, cartes récentes)"}}</option><option value="ipmi"{{if and $b (eq $b.Protocole "ipmi")}} selected{{end}}>{{t "IPMI 2.0 (UDP 623, anciennes cartes)"}}</option></select></label>
+<label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"192.168.1.50"}}" spellcheck="false" value="{{if $b}}{{$b.Adresse}}{{end}}"></label>
+<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="2m" value="{{if $b}}{{$b.IntervalleSaisie}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Utilisateur (lecture seule)"}} <input name="utilisateur" required size="16" maxlength="64" autocomplete="off" spellcheck="false" value="{{if $b}}{{$b.Utilisateur}}{{end}}"></label>
+<label>{{t "Mot de passe"}} <input name="mot_de_passe" type="password" size="20" maxlength="128" autocomplete="new-password" spellcheck="false" {{if $b}}placeholder="{{t "vide = garder"}}"{{else}}required{{end}}></label>
+<label>{{t "Empreinte SHA-256 du certificat (facultatif, Redfish)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $b}}{{$b.Empreinte}}{{end}}"></label>
+</div>
+<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
+<small class="aide">{{t "Adresse du LAN seulement. Créer sur la carte un compte en lecture seule (iDRAC : « Read Only » ; iLO : « Login » seul ; IPMI : « User »). Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le certificat n'est pas vérifié : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#bmc"}}</small>
+</form>{{end}}
 {{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">
 {{if $e}}<input type="hidden" name="machine" value="{{$e.Machine}}"><input type="hidden" name="nom" value="{{$e.Nom}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>

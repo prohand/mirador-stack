@@ -434,6 +434,7 @@
           "type": "courbe",
           "titre": "CPU",
           "description": "Utilisation moyenne de tous les cœurs",
+          "habitude": "CPU",
           "unite": "percent",
           "requetes": [
             {
@@ -467,6 +468,7 @@
         {
           "type": "courbe",
           "titre": "Mémoire utilisée",
+          "habitude": "mémoire",
           "description": "Mémoire occupée, sans le cache du système",
           "unite": "percent",
           "requetes": [
@@ -705,6 +707,7 @@
           "type": "tableau",
           "titre": "Unités en échec",
           "description": "Liste vide = tout va bien.",
+          "vide_ok": true,
           "requetes": [
             {
               "id": "A",
@@ -740,6 +743,7 @@
           "type": "tableau",
           "titre": "Actives au démarrage, arrêtés",
           "description": "Liste vide = tout va bien. Faux positif : ajouter le service à « Unités systemd ignorées » (Configuration des agents, pour tout le parc ou pour la machine).",
+          "vide_ok": true,
           "requetes": [
             {
               "id": "A",

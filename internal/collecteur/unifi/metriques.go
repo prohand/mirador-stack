@@ -26,6 +26,10 @@ const (
 	maxPorts        = 64
 	maxTemperatures = 16
 	maxRadios       = 8
+	// Clients connus (SPEC § 187) : 20 000 décodés au plus (un élément est
+	// lu puis oublié s'il n'a pas de nom), 2 000 nommés gardés.
+	maxConnusLus = 20000
+	maxConnus    = 2000
 	// maxPointsReleve : points d'un relevé au plus, tous sites compris.
 	// Un point pèse ~290 octets : 40 000 points ≈ 11 Mio. Sans cette borne,
 	// 300 appareils de 64 ports (57 Kio de JSON) donnaient ~160 000 points
@@ -145,6 +149,17 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 		}
 		b.Add("unpoller_site_disconnected", float64(h.Deconnectes), s, L("subsystem", propre(h.Sous)))
 	}
+	// Clients connus nommés (SPEC § 187), en dernier (les moins utiles si
+	// le lot est plein) : l'IPAM nomme par leur MAC les adresses vues par
+	// ARP ou DHCP d'un appareil hors ligne dans UniFi.
+	for i, c := range d.Connus {
+		if i >= maxConnus || b.Len() >= plafond {
+			break
+		}
+		if nom, mac := propre(c.Nom), propre(c.Mac); nom != "" && mac != "" {
+			b.Add("mirador_unifi_client_connu", 1, L("name", nom), L("mac", mac), s)
+		}
+	}
 	return b.Len() < plafond
 }
 
@@ -257,6 +272,7 @@ func (c *Client) lireSites(ctx context.Context, b *metrics.Batch) error {
 		if err != nil {
 			return err
 		}
+		d.Connus = c.connusDe(ctx, s, time.Now())
 		if !ajouter(b, s, d, plafond) {
 			return nil // lot plein : sites suivants ignorés
 		}

@@ -18,6 +18,12 @@ Le jeton est à usage unique et expire (1 h, 24 h ou 7 jours). Il n'est
 affiché qu'une fois. Pour beaucoup de machines, voir
 [Installation en masse](#installation-en-masse).
 
+Le token de la machine est **changé tout seul tous les 90 jours** : l'agent
+reçoit le nouveau, l'enregistre et redémarre ; l'ancien reste valable 24 h
+après le premier envoi avec le nouveau. Rien à faire (ligne « Token de …
+renouvelé automatiquement » dans le journal d'audit). Un token donné à la
+main (Telegraf, script) n'est jamais changé.
+
 ## Linux
 
 Toute distribution **avec systemd** : Debian, Ubuntu, RHEL, Rocky, Alma,
@@ -246,7 +252,25 @@ Le token reste en place : aucun réenrôlement.
 Interface sous un autre nom : les passkeys (liées au nom), les appareils de
 confiance et les notifications Web Push sont à refaire.
 
+<a id="problemes-courants"></a>
 ## Problèmes courants
+
+**Une machine n'envoie plus ?** Lancer le diagnostic sur la machine :
+
+```sh
+sudo /var/lib/mirador-agent/bin/current -diagnostic     # Linux
+sudo /usr/local/sbin/mirador-agent -diagnostic          # FreeBSD
+sudo /var/lib/mirador-collector/bin/current -diagnostic # collecteur
+```
+
+```powershell
+& 'C:\Program Files\mirador-agent\mirador-agent.exe' -diagnostic -config C:\ProgramData\mirador-agent\agent.conf
+```
+
+Il teste, dans l'ordre, l'adresse, le proxy, le DNS, le port, le
+certificat, la réponse du serveur au token, l'heure de la machine et les
+lots en attente sur le disque, puis dit où ça bloque et quoi faire. Une
+seule requête au serveur, qui ne change rien ; le token n'est pas affiché.
 
 | Symptôme | Cause probable |
 |---|---|

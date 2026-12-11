@@ -216,13 +216,13 @@ func configCollecteur(ctx context.Context, db *sql.DB, collecteur int64, saisie 
 			}
 		}
 	}
-	// Cibles SNMP, sondes et exporteurs (SPEC § 178) d'équipements
-	// détachés : retirés.
+	// Cibles SNMP, sondes, exporteurs (SPEC § 178) et cartes de gestion
+	// (SPEC § 199) d'équipements détachés : retirés.
 	rattache := map[string]bool{}
 	for _, n := range noms {
 		rattache[n] = true
 	}
-	for _, cle := range []string{"snmp", "sondes", config.CapaciteExporteurs} {
+	for _, cle := range []string{"snmp", "sondes", config.CapaciteExporteurs, config.CapaciteBmc} {
 		if brut, ok := m[cle]; ok {
 			var liste []map[string]any
 			if json.Unmarshal(brut, &liste) == nil {
@@ -414,6 +414,21 @@ func dechiffrerSecretsCollecteur(doc []byte, cle []byte) ([]byte, error) {
 			}
 		}
 		if c[config.CapaciteExporteurs], err = json.Marshal(es); err != nil {
+			return nil, err
+		}
+	}
+	// Mots de passe des cartes de gestion (SPEC § 199), chiffrés de même.
+	if brutB, ok := c[config.CapaciteBmc]; ok {
+		var bs []map[string]any
+		if err := json.Unmarshal(brutB, &bs); err != nil {
+			return nil, err
+		}
+		for _, e := range bs {
+			if err := dechiffrer(e, []string{"mot_de_passe"}); err != nil {
+				return nil, err
+			}
+		}
+		if c[config.CapaciteBmc], err = json.Marshal(bs); err != nil {
 			return nil, err
 		}
 	}

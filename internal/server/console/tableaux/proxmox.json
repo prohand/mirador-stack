@@ -793,6 +793,7 @@
      "type": "tableau",
      "titre": "Unités en échec",
      "description": "Liste vide = tout va bien",
+     "vide_ok": true,
      "requetes": [
       {
        "id": "A",

@@ -865,6 +865,8 @@ type donneesMachine struct {
 	PareFeu       *vuePareFeu           // bloc « Pare-feu » (SPEC § 136)
 	Paquets       *vuePaquets           // bloc « Paquets à mettre à jour » (SPEC § 42.3)
 	Taches        *donneesTaches        // bloc « Tâches planifiées » (SPEC § 80)
+	PBS           *vuePBS               // bloc « Proxmox Backup Server » (SPEC § 198)
+	Materiel      *vueMateriel          // bloc « Matériel » d'une carte de gestion (SPEC § 199)
 	Changements   *vueChangements       // bloc « Changements » (SPEC § 47)
 	Sondes        *vueSondesMachine     // bloc « Sondes » (SPEC § 60)
 	Dernieres     *blocDernieresAlertes // « Dernières alertes » (SPEC § 72)
@@ -887,10 +889,11 @@ type donneesMachine struct {
 	Equipements []flotte.Equipement
 	Candidats   []string
 	RelevePar   string
-	Syslog      vueSyslog   // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
-	SNMP        vueSNMP     // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
-	Collecte    vueCollecte // onglet « Collecte » : tableau et cartes (SPEC § 119)
-	Token       vueToken    // bloc « Token » : actif ou non, dernier envoi, dernier refus
+	Syslog      vueSyslog    // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
+	SNMP        vueSNMP      // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
+	Collecte    vueCollecte  // onglet « Collecte » : tableau et cartes (SPEC § 119)
+	Token       vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
+	Coupures    *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
 }
 
 // vueToken : état du token d'une machine (retour du 22/11 : « on ne voit
@@ -1023,6 +1026,7 @@ func (c *Console) pageMachine(q *req) {
 		d.Services = c.servicesMachineL(ctx, m, d.Surv, q.t, q.l)
 		d.Paquets = c.paquetsMachineL(ctx, m, q.t, q.l)
 		d.Taches = c.tachesMachine(q, m.Nom)
+		d.PBS = c.pbsDe(ctx, q, m.Nom)
 		d.Changements = c.changementsMachineL(ctx, m.Nom, q.t, q.l)
 		_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
 		d.Sondes = c.sondesMachineL(ctx, m, releveur, q.t, q.l)
@@ -1059,8 +1063,14 @@ func (c *Console) pageMachine(q *req) {
 		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t).enLangue(q.l)
 	} else {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
+		if d.RelevePar != "" {
+			d.Materiel = c.materielDe(ctx, q, m.Nom) // carte de gestion (SPEC § 199)
+		}
 	}
 	d.Token = c.vueTokenDe(ctx, m)
+	if m.Type == "agent" || m.Type == "collecteur" {
+		d.Coupures = c.coupuresDe(ctx, q, m.ID)
+	}
 	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un
 	// collecteur (NAS Synology en SNMP, contrôleur UniFi), sinon les courbes
@@ -1234,7 +1244,9 @@ func (c *Console) postMachine(q *req) {
 		// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
 		"leazone": true, "leazone_retirer": true,
 		// Exporteurs Prometheus d'un collecteur (SPEC § 178).
-		"prom": true, "prom_retirer": true}
+		"prom": true, "prom_retirer": true,
+		// Cartes de gestion d'un collecteur (SPEC § 199).
+		"bmc": true, "bmc_retirer": true, "bmc_epingler": true}
 	if sensible[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
@@ -1410,6 +1422,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#leazone"
 		ok, err = c.postLeazone(q, m, action)
+	case "bmc", "bmc_retirer", "bmc_epingler":
+		// Cartes de gestion du collecteur (SPEC § 199), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#bmc"
+		ok, err = c.postBmc(q, m, action)
 	case "prom", "prom_retirer":
 		// Exporteurs Prometheus du collecteur (SPEC § 178), carte de l'onglet « Collecte ».
 		m, trouve := c.machine(q)
@@ -2078,13 +2099,41 @@ func (c *Console) donneesAller(q *req) {
 			}
 		}
 	}
+	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
+	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
+	// (« IPAM » existe en page et en réglage).
+	out = append(out, destination{"Mises à jour des agents", "Page", "/updates"},
+		destination{"Configuration des agents", "Page", "/settings/agents"},
+		destination{"Modèles de surveillance", "Page", "/templates"},
+		destination{"Journal d'audit", "Page", "/audit"}, destination{"Écran mural", "Page", "/wall"},
+		destination{"Réglages", "Page", "/settings"})
+	if c.ipamActif(ctx) {
+		out = append(out, destination{"IPAM", "Page", "/ipam"})
+	}
+	olvid := c.olvidActive(ctx)
+	for _, s := range sectionsReglages {
+		if (s.Cle == "olvid" && !olvid) || ((s.Cle == "olvid" || s.Cle == "sso") && !q.admin()) {
+			continue // pages réservées aux administrateurs
+		}
+		out = append(out, destination{q.T(s.Titre), "Réglage", s.Href})
+	}
 	if q.admin() {
-		out = append(out, destination{"Mises à jour des agents", "Page", "/updates"},
-			destination{"Configuration des agents", "Page", "/settings/agents"},
-			destination{"Notifications", "Page", "/settings/notifications"},
-			destination{"Conservation des données", "Page", "/settings/retention"},
-			destination{"Sauvegardes", "Page", "/settings/backups"},
-			destination{"Utilisateurs", "Page", "/users"}, destination{"Sécurité", "Page", "/security"})
+		out = append(out, destination{"Utilisateurs", "Page", "/users"}, destination{"Sécurité", "Page", "/security"},
+			destination{q.T("Ajouter une machine"), "Action", "/machines/add"})
+		if r := c.interfaceCourante.Load(); r != nil && r.Explorer {
+			out = append(out, destination{"Explorer", "Page", "/explorer"})
+		}
+	}
+	// Règles d'alerte, par leur libellé (« Agent muet ») : le nom technique
+	// est cherché aussi (il est dans le lien, ajouté au texte cherché).
+	if rs, err := alertes.ListerRegles(ctx, c.db); err == nil {
+		for _, r := range rs {
+			titre := q.T(libelleRegle(r.Nom))
+			if titre != r.Nom {
+				titre += " · " + r.Nom
+			}
+			out = append(out, destination{titre, "Règle", "/rules/edit/" + url.PathEscape(r.Nom)})
+		}
 	}
 	if ms, err := c.machines(ctx); err == nil {
 		for _, m := range ms {

@@ -1,4 +1,3 @@
 {{define "contenu"}}
-<p><a href="/tasks">← {{t "Tâches planifiées"}}</a></p>
-<section class="carte detail-pleine-page">{{template "erreur-tache" .}}</section>
+<section class="carte detail-pleine-page">{{template "erreur-tache" (dict "D" .D "PleinePage" true)}}</section>
 {{end}}

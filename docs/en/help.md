@@ -273,8 +273,30 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Display**: the 5 most recent; the others folded ("N older").
   Identical changes on the same day are grouped (×N). A long detail
   (list of packages) unfolds with a click.
-- **On the graphs**: dotted lines (hover for the name).
+- **On the graphs**: dotted lines (hover for the name), on the machine
+  page and on dashboards ("web1 — Packages: …" when the graph shows
+  several machines).
+- **Alert page**: "Changes before the alert" block (24 h before it
+  started) and dotted lines on its graph.
 - Open by default if there has been a change in the last 24 h.
+
+<a id="habitudes"></a>
+## Unusual for this time of day
+
+- **What it is**: mirador learns what is usual at each hour of the day
+  for the CPU, memory, network and disk of each machine, from the last
+  14 days (SPEC § 190). A backup that loads the disk every night is normal
+  at night, not in the afternoon.
+- **CPU and Memory graphs** (one machine): grey area = usual for this
+  time of day.
+- **Alerts** ("info" severity):
+  - *Inhabituel*: average of the last 15 minutes well above the usual
+    range for 30 min (at least +20 points of CPU, +15 points of memory,
+    +20 Mbit/s of network, +20 MB/s of disk);
+  - *InhabituelBas*: network traffic below a quarter of its usual level
+    (only for machines that are usually busy).
+- **Start**: nothing until there are ~5 days of history. Adjustable
+  (delay, severity, disabling) in Rules.
 
 <a id="sondes"></a>
 ## Probes
@@ -326,3 +348,81 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
     the site's name and untick "Do not verify";
   - an old agent (before 0.3.9) does not give its addresses: ping is
     still possible by typing the address.
+
+<a id="decouverte"></a>
+## Probes: services found on the LAN
+
+- **What it is**: once a day, the collectors look for open services on
+  the LAN (SSH, web, DNS, Proxmox VE and Backup Server, Synology, Home
+  Assistant, printers…) and the Probes page offers to turn them into
+  probes in one click (SPEC § 197).
+- **Turn on**: Settings › IPAM › "Service discovery" (off by default;
+  IPAM itself does not need to be on).
+- **Gently**:
+  - only towards devices already in the collector's ARP table (turning
+    on the IPAM ping scan finds more);
+  - a fixed list of 17 TCP ports, inside the collector: the server can
+    choose neither the ports nor the addresses;
+  - a plain connection attempt, closed at once, nothing sent; 4 devices
+    at a time, 1,024 at most.
+- **Suggestions**: IPAM name (or fleet machine) in the probe name; a
+  service already monitored is not suggested again; the probe runs from
+  the collector that found it.
+- Refused by a collector with `MIRADOR_SONDES=non`.
+
+<a id="pbs"></a>
+## Proxmox Backup Server
+
+- **What it is**: on the PBS machine page (System tab), each datastore
+  with its space, and each backup group (vm/100, ct/105, host/…,
+  namespaces included) with the date of its last complete backup and
+  its number of snapshots (SPEC § 198).
+- **How**: the agent installed on the PBS; its root helper reads
+  `/etc/proxmox-backup/datastore.cfg` and the datastore folders every
+  15 min. No API, no token, nothing to set up.
+- **Name**: the group comment in PBS, otherwise the VM name if a
+  Proxmox VE node of the fleet knows it.
+- **Alert** *SauvegardePBSAncienne*: no complete backup for 36 h. After
+  8 days, the group is taken as abandoned (VM deleted): no more alert.
+  Weekly backups: raise the threshold in Rules.
+- PBS tasks (garbage collection, verify, prune, sync) are already on the
+  Scheduled tasks page.
+
+<a id="bmc"></a>
+## Collector: management cards (iDRAC, iLO, IPMI)
+
+Collector page › Collection tab › **Management cards** › “+ Read a
+management card” (SPEC § 199).
+
+- **What is read**: overall health (system, processors, memory), power
+  state, temperatures, fans, power supplies, power draw in watts. Shown
+  on the device page (“Hardware” block). **Read only**: never power on,
+  power off or console.
+- **Account**: create a **read-only** one on the card:
+  - iDRAC: “Read Only” role;
+  - iLO: only the “Login” privilege;
+  - IPMI: “User” privilege.
+- **Protocol**:
+  - **Redfish** (HTTPS): recent cards (iDRAC 8 and 9, iDRAC 7 with
+    firmware 2.40 or later; iLO 5, 6, 7, iLO 4 with firmware 2.30 or
+    later; Supermicro X10 and later; Lenovo XClarity; OpenBMC). Address:
+    `192.168.1.50` or `https://192.168.1.50:8443`.
+  - **IPMI 2.0** (UDP 623): older cards. IP address only (no name).
+    “IPMI over LAN” must be enabled on the card. Password of 20
+    characters at most.
+- **Certificate** (Redfish): the card's is often self-signed. Without a
+  fingerprint it is not checked; once the card is read, the “Pin this
+  certificate” button fixes it: any other will be refused.
+- **Password**: encrypted on the server, never shown again. Changing the
+  address, protocol or user requires entering it again.
+- **Interval**: 2 min by default (1 to 15 min). 20 cards at most.
+- **Alerts**: *BmcSanteDegradee* (warning, 10 min), *BmcSanteCritique*
+  and *BmcCapteurEnPanne* (critical, 5 min), *BmcInjoignable* (card not
+  read for 15 min).
+- A collector with `MIRADOR_SONDES=non` reads no card.
+
+Series: `up`, `mirador_bmc_info`, `mirador_bmc_allume`,
+`mirador_bmc_sante{partie}`, `mirador_bmc_capteur_sante{type,capteur}`,
+`mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur`,
+`mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info`,
+`mirador_releve_erreur{motif}` on failure.

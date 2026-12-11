@@ -66,6 +66,36 @@ func ReglesMirador() []Regle {
 			Resume:      "Le ventilateur {{ $labels.sensor }} ({{ $labels.chip }}) de {{ $labels.instance }} est à l'arrêt",
 			Description: "Il tournait dans les dernières 24 h. Un capteur non branché (toujours à 0) ne déclenche rien.",
 			Note:        "SPEC § 19"}),
+		// Cartes de gestion iDRAC, iLO, Redfish, IPMI (SPEC § 199), lues par
+		// un collecteur.
+		m(Regle{Nom: "BmcSanteDegradee", Groupe: "materiel", Intervalle: Duree(time.Minute),
+			Expr:        `max by (instance, partie) (mirador_bmc_sante) == 1`,
+			Pour:        Duree(10 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Carte de gestion de {{ $labels.instance }} : avertissement ({{ $labels.partie }})",
+			Description: "Santé signalée par la carte (iDRAC, iLO…). Détail : fiche de l'équipement, bloc « Matériel », et journal de la carte.",
+			Note:        "SPEC § 199"}),
+		m(Regle{Nom: "BmcSanteCritique", Groupe: "materiel", Intervalle: Duree(time.Minute),
+			Expr:        `max by (instance, partie) (mirador_bmc_sante) >= 2`,
+			Pour:        Duree(5 * time.Minute),
+			Gravite:     Critique,
+			Resume:      "Carte de gestion de {{ $labels.instance }} : état critique ({{ $labels.partie }})",
+			Description: "Santé signalée par la carte (iDRAC, iLO…). Détail : fiche de l'équipement, bloc « Matériel », et journal de la carte.",
+			Note:        "SPEC § 199"}),
+		m(Regle{Nom: "BmcCapteurEnPanne", Groupe: "materiel", Intervalle: Duree(time.Minute),
+			Expr:        `mirador_bmc_capteur_sante >= 2`,
+			Pour:        Duree(5 * time.Minute),
+			Gravite:     Critique,
+			Resume:      "{{ $labels.instance }} : {{ $labels.type }} « {{ $labels.capteur }} » en panne ou critique",
+			Description: "Bloc d'alimentation, ventilateur ou température signalé critique par la carte de gestion.",
+			Note:        "SPEC § 199"}),
+		m(Regle{Nom: "BmcInjoignable", Groupe: "materiel", Intervalle: Duree(time.Minute),
+			Expr:        `up{job="bmc"} == 0`,
+			Pour:        Duree(15 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Carte de gestion de {{ $labels.instance }} illisible",
+			Description: "Le collecteur n'arrive plus à lire la carte (cause : page du collecteur, carte « Cartes de gestion »).",
+			Note:        "SPEC § 199"}),
 		// Proxmox par l'agent (SPEC § 23.7) : invités lus dans les cgroups,
 		// noms par l'assistant root. Sans nœud Proxmox, ces règles ne voient rien.
 		m(Regle{Nom: "ProxmoxInviteCpuSature", Groupe: "proxmox",
@@ -195,6 +225,18 @@ func ReglesMirador() []Regle {
 			Gravite:     Critique,
 			Resume:      "Tâche {{ $labels.tache }} en retard sur {{ $labels.instance }}",
 			Description: "La tâche planifiée n'a pas tourné à temps (fréquence attendue et marge : Sondes › Tâches planifiées)."}),
+		// Proxmox Backup Server (SPEC § 198) : groupe (vm/100, ct/105…) sans
+		// nouvelle sauvegarde depuis 36 h. Au-delà de 8 jours, le groupe est
+		// pris pour abandonné (VM supprimée) : plus d'alerte, il reste
+		// visible sur la fiche du PBS.
+		m(Regle{Nom: "SauvegardePBSAncienne", Groupe: "taches", Intervalle: Duree(5 * time.Minute),
+			Expr: `(time() - mirador_pbs_groupe_derniere_timestamp_seconds) > 36 * 3600 ` +
+				`and (time() - mirador_pbs_groupe_derniere_timestamp_seconds) < 8 * 86400`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Pas de sauvegarde de {{ $labels.groupe }} depuis plus de 36 h sur {{ $labels.instance }} (datastore {{ $labels.datastore }})",
+			Description: "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. " +
+				"Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver)."}),
 		// Anomalies des tâches suivies (SPEC § 95) : durée bien plus longue
 		// que d'habitude, tâche qui tourne trop longtemps, sauvegarde d'une
 		// VM bien plus petite que la fois d'avant.
@@ -203,6 +245,26 @@ func ReglesMirador() []Regle {
 			Gravite:     Avertissement,
 			Resume:      "Tâche {{ $labels.tache }} sur {{ $labels.instance }} : {{ $labels.quoi }}",
 			Description: "La dernière exécution sort de l'habitude (durée 3 fois plus longue, ou sauvegarde d'une VM 2 fois plus petite que la fois d'avant). Détail : Tâches planifiées."}),
+		// Habitudes (SPEC § 190) : CPU, mémoire, réseau ou disque bien
+		// au-dessus de ce qui est habituel à cette heure-ci (14 derniers
+		// jours) ; réseau bien en dessous. Séries écrites par le serveur
+		// (mirador_habitude_*) ; rien avant ~5 jours d'historique. Gravité
+		// « info » : un écart à l'habitude n'est pas une panne.
+		m(Regle{Nom: "Inhabituel", Groupe: "hote",
+			Expr:    `max by (instance, mesure) (mirador_habitude_valeur) > on (instance, mesure) max by (instance, mesure) (mirador_habitude_haut)`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Info,
+			Resume:  "{{ $labels.mesure }} inhabituel pour cette heure-ci sur {{ $labels.instance }}",
+			Description: "Moyenne des 15 dernières minutes bien au-dessus de ce qui est habituel à cette heure-ci " +
+				"(14 derniers jours). Zone grise des courbes CPU et Mémoire de la fiche machine : l'habitude. " +
+				"Voir aussi « Changements avant l'alerte »."}),
+		m(Regle{Nom: "InhabituelBas", Groupe: "hote",
+			Expr:    `min by (instance, mesure) (mirador_habitude_valeur) < on (instance, mesure) min by (instance, mesure) (mirador_habitude_bas)`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Info,
+			Resume:  "{{ $labels.mesure }} inhabituellement bas pour cette heure-ci sur {{ $labels.instance }}",
+			Description: "Trafic réseau sous le quart de son niveau habituel le plus bas à cette heure-ci " +
+				"(14 derniers jours) : service arrêté, lien coupé ?"}),
 		// VM ou conteneur d'un nœud Proxmox qu'aucun travail de sauvegarde
 		// planifié ne couvre (SPEC § 95, lu par l'assistant root ; seulement
 		// sur un nœud qui a au moins un travail de sauvegarde).

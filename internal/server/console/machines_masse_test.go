@@ -189,11 +189,72 @@ func TestGroupesAlertesGrandParc(t *testing.T) {
 	if k, _, _ := cleGroupeAlerte(resumeAlerte{Machine: "p1", Regle: "DisqueFaible"}, "regle", sites); k != "r:DisqueFaible" {
 		t.Errorf("règle : %q", k)
 	}
+	// Alertes du serveur lui-même : vers « Santé de mirador » (revue du 11/12 : 404).
+	if _, _, lien := cleGroupeAlerte(resumeAlerte{Machine: instanceServeur, Regle: "SondeEnEchec"}, "machine", sites); lien != "/mirador-health" {
+		t.Errorf("lien du serveur : %q", lien)
+	}
 	var as []vueAlerte
 	for _, m := range []string{"p1", "p2", "l1", "m1"} {
 		as = append(as, vueAlerte{resumeAlerte: resumeAlerte{Machine: m}})
 	}
 	if r := resumeGroupe(as, "regle", sites); r != "4 machines · Paris 2, Lyon 1, + 1 site" {
 		t.Errorf("résumé : %q", r)
+	}
+}
+
+// Valeur max de l'historique des alertes : lisible (revue du 11/12).
+func TestValeurCourte(t *testing.T) {
+	for v, attendu := range map[float64]string{
+		1.797e9: "1,8 G", 14.69: "14,7", 1: "1", 0: "0", 60: "60", 9999: "9999", 25000: "25 k",
+		0.25: "0,25", 3.2e6: "3,2 M", -1.5e9: "-1,5 G", 0.004: "0,004",
+	} {
+		if g := valeurCourte(v); g != attendu {
+			t.Errorf("valeurCourte(%v) = %q, attendu %q", v, g, attendu)
+		}
+	}
+}
+
+// Historique des alertes : pas de valeur pour une règle oui/non, unité
+// pour les autres (SPEC § 192).
+func TestValeurHistorique(t *testing.T) {
+	for expr, attendu := range map[string]bool{
+		`node_systemd_unit_state{state="failed"} == 1`:                                        true,
+		`up{job="node"} == 0`:                                                                 true,
+		`absent_over_time(up[5m])`:                                                            true,
+		`(mirador_sonde_ok == 0) and on (instance) (up == 1)`:                                 true,
+		`mirador_tache_code != 0 and on (instance) mirador_tache_suivie`:                      false,
+		`mirador_tache_echeance_timestamp_seconds{gravite="warning"} < time()`:                true,
+		`100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90`:        false,
+		`increase(node_systemd_service_restart_total[1h]) > 3`:                                false,
+		`max by (instance, mesure) (a) > on (instance, mesure) max by (instance, mesure) (b)`: false,
+		`pas une règle ((`: false,
+	} {
+		if g := regleOuiNon(expr); g != attendu {
+			t.Errorf("regleOuiNon(%q) = %v, attendu %v", expr, g, attendu)
+		}
+	}
+	// Unité : celle du paramètre du modèle comparé, sinon un nom de
+	// métrique sans ambiguïté, sinon rien (pas « s » pour une charge).
+	for expr, attendu := range map[string]string{
+		`100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > on (instance) group_left () max by (instance) (mirador_modele_parametre{modele="linux", parametre="cpu_pct"})`: "%",
+		`max by (instance) (node_load5) / on (instance) count by (instance) (node_cpu_seconds_total{mode="idle"}) > 2`:                                                                                    "",
+		`(unpoller_device_temperature_celsius > 75) and on (instance) mirador_machine_modele{modele="unifi"}`:                                                                                             "°C",
+		`(ping_percent_packet_loss > 10) and on (instance) mirador_machine_modele{modele="opnsense"}`:                                                                                                     "%",
+		`a > on (instance) mirador_modele_parametre{modele="inconnu", parametre="x"}`:                                                                                                                     "",
+	} {
+		if g := uniteHistorique(expr); g != attendu {
+			t.Errorf("uniteHistorique(%.60q…) = %q, attendu %q", expr, g, attendu)
+		}
+	}
+	for _, c := range []struct {
+		v       float64
+		unite   string
+		attendu string
+	}{
+		{92.34, "%", "92,3 %"}, {71, "°C", "71 °C"}, {250, "ms", "250 ms"}, {14.69, "", "14,7"}, {12, "j", "12 j"},
+	} {
+		if g := valeurAvecUnite(c.v, c.unite); g != c.attendu {
+			t.Errorf("valeurAvecUnite(%v, %q) = %q, attendu %q", c.v, c.unite, g, c.attendu)
+		}
 	}
 }

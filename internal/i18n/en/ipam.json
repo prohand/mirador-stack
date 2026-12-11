@@ -164,6 +164,7 @@
   "Toutes les adresses": "All addresses",
   "Toutes les sources": "All sources",
   "UniFi : %d équipement(s), %d client(s)": "UniFi: %d device(s), %d client(s)",
+  "%d nom(s) d'appareils connus, même hors ligne": "%d known device name(s), even offline",
   "Voisins (ARP / NDP) : %d vu(s)": "Neighbours (ARP / NDP): %d seen",
   "aucun client : collecteur d'avant la 0.6.51 ?": "no client: collector older than 0.6.51?",
   "pas réglé": "not set up",
@@ -209,5 +210,9 @@
   "site : 64 caractères au plus, sur une ligne": "site: 64 characters at most, on one line",
   "Supprimer ce sous-réseau ? Son nom est effacé ; les adresses vues restent.": "Delete this subnet? Its name is erased; the addresses seen remain.",
   "%d réseau(x) de VLAN": "%d VLAN network(s)",
-  "Serveurs DHCP : baux (IP, MAC, nom) lus par les agents sur la machine du serveur DHCP (dnsmasq, Pi-hole, ISC dhcpd, Kea), et étendues (nom, VLAN, plage) si Leazone est déclaré sur un collecteur": "DHCP servers: leases (IP, MAC, name) read by the agents on the DHCP server's machine (dnsmasq, Pi-hole, ISC dhcpd, Kea), and scopes (name, VLAN, range) if Leazone is declared on a collector"
+  "Serveurs DHCP : baux (IP, MAC, nom) lus par les agents sur la machine du serveur DHCP (dnsmasq, Pi-hole, ISC dhcpd, Kea), et étendues (nom, VLAN, plage) si Leazone est déclaré sur un collecteur": "DHCP servers: leases (IP, MAC, name) read by the agents on the DHCP server's machine (dnsmasq, Pi-hole, ISC dhcpd, Kea), and scopes (name, VLAN, range) if Leazone is declared on a collector",
+  "Découverte des services": "Service discovery",
+  "Chercher les services du LAN depuis les collecteurs": "Look for LAN services from the collectors",
+  "une fois par jour, une ouverture de connexion TCP sur 17 ports courants (SSH, web, DNS, Proxmox, Synology…), seulement vers les appareils déjà vus par le collecteur (table ARP). La page Sondes propose ensuite d'en faire des sondes en un clic. Coupé par défaut.": "once a day, one TCP connection attempt on 17 common ports (SSH, web, DNS, Proxmox, Synology…), only towards devices the collector has already seen (ARP table). The Probes page then offers to turn them into probes in one click. Off by default.",
+  "Ports et adresses fixés par le collecteur, jamais par le serveur ; 1 024 appareils au plus, 4 à la fois. Refusé si le collecteur a « MIRADOR_SONDES=non ».": "Ports and addresses are set by the collector, never by the server; 1,024 devices at most, 4 at a time. Refused if the collector has \"MIRADOR_SONDES=non\"."
 }

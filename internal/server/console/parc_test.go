@@ -244,9 +244,16 @@ func TestPanneauDetail(t *testing.T) {
 	if !strings.Contains(f, "eth0") || strings.Contains(f, "veth12ab") || !strings.Contains(f, "8,0 kbit/s · 800,0 bit/s") {
 		t.Errorf("fragment Réseau : %s", f)
 	}
-	// Sans l'en-tête : page complète avec retour.
-	if code, corps, _ := b.get(cl, "/machines/web1/detail/disques"); code != 200 || !strings.Contains(corps, "<html") || !strings.Contains(corps, "Retour à web1") {
+	// Sans l'en-tête : page complète, fil d'Ariane « Machines › web1 » et
+	// titre principal (SPEC § 193).
+	if code, corps, _ := b.get(cl, "/machines/web1/detail/disques"); code != 200 || !strings.Contains(corps, "<html") ||
+		!strings.Contains(corps, `<nav class="fil-ariane" aria-label="Fil d&#39;Ariane"><a href="/machines">Machines</a><span aria-hidden="true">›</span><a href="/machines/web1">web1</a>`) ||
+		!strings.Contains(corps, "<h1>") {
 		t.Errorf("page complète : code %d", code)
+	}
+	// Le fragment (panneau ouvert dans la page) garde son titre h2.
+	if _, f = fragment("/machines/web1/detail/disques"); strings.Contains(f, "<h1>") || !strings.Contains(f, "<h2>") {
+		t.Error("fragment : titre h1 au lieu de h2")
 	}
 	for _, chemin := range []string{"/machines/web1/detail/processus", "/machines/inconnue/detail/cpu"} {
 		if code, _, _ := b.get(cl, chemin); code != http.StatusNotFound {

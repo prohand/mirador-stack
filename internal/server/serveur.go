@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/prometheus/storage"
+
 	"mirador-stack/internal/majserveur"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/base"
@@ -31,6 +33,7 @@ import (
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
+	"mirador-stack/internal/server/habitudes"
 	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
@@ -76,6 +79,7 @@ type Serveur struct {
 	geo       *geoip.Base       // pays des adresses (flux bloqués), base DB-IP mensuelle
 	vus       vusParNom         // dernières données par machine (SPEC § 46)
 	motifs    *motifs.Registre  // motifs des logs (SPEC § 52)
+	habitudes *habitudes.Suivi  // « inhabituel pour cette heure-ci » (SPEC § 190)
 	flux      *fluxbloques.Flux
 	dbFlux    [2]*sql.DB // flux.db (entrants, SPEC § 135) et flux-sortants.db (§ 136)
 	// trafic : bande passante par adresse (résumés NetFlow des collecteurs,
@@ -240,10 +244,18 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Sources: sauvegarde.Sources{DB: s.db, Dossier: cfg.Donnees, FichierDemarrage: cfg.Fichier,
 			Metriques: s.met, Logs: segmentsLogs{s.jx}}}
 	s.redim = make(chan struct{}, 1)
+	// Habitudes (SPEC § 190) : lues sur 14 jours, donc dans la base brute
+	// et dans les agrégats (comme les courbes de l'interface).
+	s.habitudes = &habitudes.Suivi{
+		Lecteur: alertes.NouveauLecteur(storage.QueryableFunc(func(mint, maxt int64) (storage.Querier, error) {
+			q, _, err := s.met.Interroger(mint, maxt)
+			return q, err
+		}), journal.With("composant", "habitudes")),
+		Machines: s.machinesApprouvees, Fuseau: console.Fuseau, Journal: journal.With("composant", "habitudes")}
 	if s.console, err = console.Nouvelle(ctx, console.Options{Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
-		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic,
+		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
 		TLSInterne: cfg.TLSActif(), TLS12Fichier: cfg.TLS12}); err != nil {
 		return echec(fmt.Errorf("interface web : %w", err))
 	}
@@ -264,7 +276,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	go func() {
 		defer close(s.finFond)
 		taches := []func(context.Context){s.flotte.Boucle, s.planif.Boucle, s.alertes.Boucle, s.aiguille.Boucle,
-			s.postier.Boucle, (&interne{s: s}).boucle, s.console.Boucle,
+			s.postier.Boucle, (&interne{s: s}).boucle, s.console.Boucle, s.habitudes.Boucle,
 			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
 			(&sondeur{s: s}).boucle, s.motifs.Boucle,
 			(&changements.Detecteur{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements")),

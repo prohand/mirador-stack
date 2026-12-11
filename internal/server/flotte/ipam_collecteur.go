@@ -19,7 +19,7 @@ import (
 // posée par le serveur, jamais saisie à la main. Sous-réseaux cochés dans
 // Réglages › IPAM, envoyés aux collecteurs du même site (à tous si le
 // sous-réseau n'a pas de site). Scan coupé, ou rien pour ce site : clé
-// retirée.
+// retirée. Ajoute aussi la clé « decouverte » (SPEC § 197).
 func avecPingIPAM(ctx context.Context, db *sql.DB, brut json.RawMessage, site string, reg ipam.Reglages) (json.RawMessage, error) {
 	m := map[string]json.RawMessage{}
 	if len(brut) > 0 {
@@ -28,6 +28,12 @@ func avecPingIPAM(ctx context.Context, db *sql.DB, brut json.RawMessage, site st
 		}
 	}
 	delete(m, "ipam_ping")
+	delete(m, config.CapaciteDecouverte)
+	// Découverte des services (SPEC § 197) : rythme seul, ports et adresses
+	// choisis par le collecteur.
+	if reg.Decouverte {
+		m[config.CapaciteDecouverte] = json.RawMessage(`{"intervalle":"24h"}`)
+	}
 	if reg.Actif && reg.Ping {
 		ps, err := ipam.PrefixesPing(reg.PingReseaux)
 		if err != nil {

@@ -82,9 +82,15 @@ func TestCourbeAlerteModele(t *testing.T) {
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
 	expr := `smartctl_device_temperature{temperature_type="current"} > on (instance) group_left () mirador_modele_parametre{modele="physique", parametre="disque_temp_max"}`
 	al := labels.FromStrings("alertname", "PhysiqueDisqueChaud", "instance", "nas", "job", "node", "device", "nvme0", "temperature_type", "current")
-	j := b.c.courbeAlerteJSON(context.Background(), expr, "Physique disque chaud", al, maintenant, 6*time.Hour)
+	j := b.c.courbeAlerteJSON(context.Background(), expr, "Physique disque chaud", al, maintenant, 6*time.Hour, nil)
 	if !strings.Contains(j, `"seuil":55`) || !strings.Contains(j, `"unite":"celsius"`) || !strings.Contains(j, `"series":[{"nom":"Physique disque chaud"`) {
 		t.Fatalf("courbe JSON : %.300s", j)
+	}
+	// Repères de la machine (SPEC § 189) : gardés, sans la pastille d'âge.
+	an := &annotationsCourbe{Evenements: []evenementCourbe{{T: maintenant.Add(-time.Hour).Unix(), Nom: "Paquets : 3 paquets mis à jour"}}, Derniere: 12}
+	j = b.c.courbeAlerteJSON(context.Background(), expr, "Physique disque chaud", al, maintenant, 6*time.Hour, an)
+	if !strings.Contains(j, `"annotations":{"evenements":[{"t":`) || strings.Contains(j, "derniere") {
+		t.Errorf("repères de la courbe d'alerte : %s", j[strings.Index(j, `"annotations"`)+0:])
 	}
 }
 
@@ -93,6 +99,16 @@ func TestPageAlertesVue(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, "/alerts?vue=regle")
+	// Alertes passées repliées sans filtre, ouvertes d'office avec (SPEC § 192).
+	if !strings.Contains(corps, `id="liste-historique" data-memoire-ouvert="alertes-historique"><summary>`) {
+		t.Error("liste des alertes passées pas repliée")
+	}
+	if _, filtre, _ := b.get(c, "/alerts?machine=web1"); !strings.Contains(filtre, `data-memoire-ouvert="alertes-historique" data-ouvrir>`) {
+		t.Error("liste filtrée pas ouverte d'office")
+	}
+	if _, gravite, _ := b.get(c, "/alerts?gravite=critical"); strings.Contains(gravite, `"alertes-historique" data-ouvrir`) {
+		t.Error("liste ouverte par le seul filtre de gravité")
+	}
 	for _, attendu := range []string{`class="resume-alertes"`, `href="/alerts?vue=regle" class="actif"`, `data-rafraichir="/fragments/alerts?vue=regle"`, `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Alertes : %s absent", attendu)

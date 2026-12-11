@@ -179,3 +179,58 @@ func TestReglagePrioriteNoms(t *testing.T) {
 		t.Errorf("anciens réglages : %+v %v", lu, err)
 	}
 }
+
+const eConnusUniFi = `max by (name, mac) (last_over_time(mirador_unifi_client_connu[15m]))`
+
+// SPEC § 187 : nom saisi dans UniFi pour une MAC, l'appareil étant hors
+// ligne (absent de « stat/sta ») : l'adresse vue par ARP le prend, au tour
+// même (nommerParMAC) ou plus tard (nommerAnciennes : ligne déjà rangée, plus
+// vue). Un nom déjà trouvé n'est pas remplacé par une ligne non vue.
+func TestNomsConnusUniFi(t *testing.T) {
+	db := ouvrir(t)
+	ctx := context.Background()
+	reg := reglagesEtape2()
+	activer(t, db, reg)
+	l := etape2()
+	s := &Suivi{DB: db, Lecteur: l}
+	t0 := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	if err := s.Tour(ctx, t0); err != nil {
+		t.Fatal(err)
+	}
+	if a := nomDe(t, s, reg, t0, "192.168.10.77"); a.NomTrouve != "" {
+		t.Fatalf("sans nom au départ : %+v", a)
+	}
+	// Tour suivant : l'appareil n'est plus vu (hors ligne), le collecteur
+	// envoie les clients connus (MAC en majuscules : remise en forme).
+	l[eVoisins], l[eBaux] = nil, nil
+	l[eConnusUniFi] = []alertes.Echantillon{
+		ech("name", "Aspirateur Robot", "mac", "3C:22:FB:00:00:07"),
+		ech("name", "Tablette", "mac", "aa:bb:cc:00:01:05"), // a déjà le nom du bail
+		ech("name", "", "mac", "00:11:32:00:00:8a"),         // sans nom : ignoré
+	}
+	t1 := t0.Add(Rythme)
+	if err := s.Tour(ctx, t1); err != nil {
+		t.Fatal(err)
+	}
+	if a := nomDe(t, s, reg, t1, "192.168.10.77"); a.NomTrouve != "Aspirateur Robot" {
+		t.Errorf("ancienne ligne non nommée : %+v", a)
+	}
+	if a := nomDe(t, s, reg, t1, "192.168.20.105"); a.NomTrouve != "tablette-lea" {
+		t.Errorf("nom du bail remplacé : %+v", a)
+	}
+	if e := LireEtat(ctx, db); e.ConnusUniFi != 2 {
+		t.Errorf("état : %d clients connus", e.ConnusUniFi)
+	}
+	// Base neuve : voisin vu au même tour que le nom connu.
+	db2 := ouvrir(t)
+	activer(t, db2, reg)
+	l2 := etape2()
+	l2[eConnusUniFi] = l[eConnusUniFi]
+	s2 := &Suivi{DB: db2, Lecteur: l2}
+	if err := s2.Tour(ctx, t0); err != nil {
+		t.Fatal(err)
+	}
+	if a := nomDe(t, s2, reg, t0, "192.168.10.77"); a.NomTrouve != "Aspirateur Robot" {
+		t.Errorf("voisin du tour non nommé : %+v", a)
+	}
+}

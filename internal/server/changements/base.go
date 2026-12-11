@@ -167,6 +167,28 @@ func Lister(ctx context.Context, db *sql.DB, machine string, depuis time.Time, m
 	return out, rows.Err()
 }
 
+// Entre : changements d'une machine entre deux dates (bornes comprises),
+// les plus récents d'abord (max lignes). Page d'une alerte (SPEC § 189).
+func Entre(ctx context.Context, db *sql.DB, machine string, debut, fin time.Time, max int) ([]Changement, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, machine, le, type, detail FROM changements WHERE machine = ? AND le >= ? AND le <= ?
+		ORDER BY le DESC, id DESC LIMIT ?`, machine, debut.Unix(), fin.Unix(), max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Changement
+	for rows.Next() {
+		var c Changement
+		var le int64
+		if err := rows.Scan(&c.ID, &c.Machine, &le, &c.Type, &c.Detail); err != nil {
+			return nil, err
+		}
+		c.Le = time.Unix(le, 0)
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 // ListerType : changements d'un type, toutes machines, depuis une date, les
 // plus récents d'abord (max lignes). Une requête pour tout le parc (page
 // Conteneurs, SPEC § 141 : avant, une requête par machine).

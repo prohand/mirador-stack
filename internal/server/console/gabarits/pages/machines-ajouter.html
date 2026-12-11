@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}{{$q := .D.Quoi}}
-<div class="titre-page"><div><p><a href="/machines">{{t "← Machines"}}</a></p><h1>{{t "Ajouter une machine"}}</h1></div></div>
+<div class="titre-page"><div><h1>{{t "Ajouter une machine"}}</h1></div></div>
 {{$fait := or .D.Jeton .D.TokenEquipement}}
 <ol class="etapes-ajout" aria-label="{{t "Étapes"}}">
 <li class="fait">{{t "Quoi ?"}}</li><li{{if not $fait}} class="actif" aria-current="step"{{else}} class="fait"{{end}}>{{t "Réglages"}}</li>
