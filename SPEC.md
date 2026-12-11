@@ -12438,7 +12438,7 @@ New Relic : idée seulement, aucun code.
   rythme, état périmé), `TestPaquets`, `TestLimites`,
   `TestHabitudeCourbe` (zone grise d'une seule machine).
 
-## 191. Revue de l'interface du 11/12 (demande de l'utilisateur) **[Bugs corrigés ; améliorations proposées, à valider]**
+## 191. Revue de l'interface du 11/12 (demande de l'utilisateur) **[Bugs corrigés ; améliorations faites au § 192, à valider]**
 
 Parcours automatique de la démo (450 pages, bureau et téléphone :
 statut, erreurs JavaScript, requêtes en échec, débordement horizontal,
@@ -12462,3 +12462,93 @@ téléphone, aucun identifiant en double (travail du § 182 tenu).
 - Tests : `TestValeurCourte`, lien du serveur dans le test des groupes
   d'alertes, une seule jauge sur l'accueil des réglages (échoue sans la
   correction : 5 jauges).
+
+## 192. Améliorations de l'interface après la revue du 11/12 (accord de l'utilisateur : « oui tout ») **[Fait, à valider]**
+
+Les 4 améliorations proposées au § 191.
+
+### 192.1 Page Alertes trop longue
+- Sur téléphone, la page faisait ~37 000 px, surtout la liste des
+  alertes passées (100 lignes en cartes).
+- « Toutes les alertes passées » est un bloc repliable, **replié par
+  défaut**, avec le nombre de lignes (« 100 et plus » si la page est
+  pleine). Il s'ouvre d'office quand on arrive avec un filtre (règle,
+  machine, sonde, application, conteneur) ou une page suivante : c'est
+  ce qu'on est venu voir. Le seul filtre de gravité ne l'ouvre pas (il
+  sert d'abord aux alertes en cours). Ouvert ou fermé est retenu par le
+  navigateur (`data-memoire-ouvert`, comme les autres blocs).
+- « Les plus bruyantes » (sous la frise) devient aussi repliable, avec
+  son nombre.
+- Résultat sur la démo : 1 000 px sur grand écran, 3 700 px sur
+  téléphone (au lieu de ~37 000).
+
+### 192.2 Page d'une machine : sections vides
+- Constat : les courbes sans données étaient déjà regroupées (§ 29),
+  mais pas les **tableaux** vides (Docker sur une machine sans Docker,
+  pare-feu non suivi) ; et une section dont tout est vide (Températures
+  et Docker sur un VPS) gardait son titre et sa ligne « Pas de données ».
+- Un tableau vide est regroupé comme une courbe vide (classe
+  `panneau-vide`), **sauf** ceux dont la liste vide veut dire « tout va
+  bien » (Unités en échec, Actives au démarrage arrêtées) : nouveau champ
+  `vide_ok` dans la définition du panneau, posé sur ces 3 tableaux
+  (Serveurs Linux, Proxmox). Un tableau perso sans `vide_ok` vide est
+  regroupé.
+- Une section dont tous les panneaux sont vides est masquée ; une seule
+  ligne en bas les nomme (« Sections sans données : Températures,
+  Docker. ») avec le même bouton « Afficher » qui montre tout.
+- Vaut aussi pour les pages de tableaux de bord (même code).
+
+### 192.3 Réglages : état des 4 cartes qui n'en avaient pas
+- Mise à jour du serveur : version en service ; « X disponible »
+  (orange) ou « à jour » si la dernière version a déjà été lue (aucun
+  appel réseau en plus : valeur gardée par la page de mise à jour) ;
+  « dernière mise à jour en échec » (rouge) si le fichier d'état de
+  `mirador-maj-serveur` le dit.
+- Page de statut : « active » + nombre d'applications, ou « désactivée ».
+- IPAM : « activé » / « désactivé ».
+- Connexion unique : « active », « incomplète : bouton caché » (orange :
+  activée mais pas tous les champs) ou « désactivée ».
+
+### 192.4 Historique des alertes : « Valeur max »
+- Une règle **oui/non** n'a plus de valeur affichée (la valeur était
+  toujours 1 ou 0 : « Service en échec 1 »). Est oui/non une règle sans
+  comparaison (absent(), « unless », plusieurs conditions en « or ») ou
+  comparée par `==` à un nombre, ou à `time()` (échéance : la valeur est
+  une date). `!= 0` garde sa valeur (code de sortie
+  d'une tâche) ; `> 0` aussi (un nombre : OOM, paquets de sécurité).
+- Les autres ont leur **unité**. Source sûre : une règle de modèle
+  compare la valeur à `mirador_modele_parametre{modele, parametre}` ;
+  l'unité de ce paramètre (%, °C, ms, Mbit/s, Mo, jours, heures) est
+  celle de la valeur. Sinon, seulement les noms sans ambiguïté
+  (`…_celsius`, `…temperature`, `…_percent`). Sinon rien : l'ancienne
+  devinette (`uniteDeRegle`, gardée pour les courbes) donnait « s » pour
+  la charge (à cause de `node_cpu_seconds_total` dans le diviseur), « % »
+  pour le ping en ms, « octets » pour le trafic en Mbit/s ; une fausse
+  unité est pire que pas d'unité.
+- Vérifié sur les 141 règles livrées : 37 avec unité, 45 oui/non, aucune
+  unité fausse relevée.
+
+### Coût
+- Alertes : une lecture des règles (déjà faite par la page pour les
+  alertes en cours) et 7,6 µs par ligne d'historique (analyse PromQL),
+  soit < 1 ms pour 100 lignes, à l'affichage seulement.
+- Réglages : lecture d'un petit fichier d'état et de 3 réglages en base
+  par affichage de la page.
+- Machine : rien côté serveur ; une boucle sur les sections dans le
+  navigateur après chaque courbe chargée (quelques dizaines d'éléments).
+- Aucune donnée stockée en plus, aucune requête réseau en plus.
+
+### Menaces
+- Rien de nouveau exposé : mêmes pages, mêmes droits. L'unité vient du
+  catalogue des modèles (texte fixe ou saisi par un administrateur),
+  passée par l'échappement des gabarits. Les noms de sections affichés
+  par le JavaScript passent par `textContent` (pas d'HTML).
+
+### Tests
+- `TestPageAlertesVue` (replié sans filtre, ouvert avec, pas par la
+  gravité), `TestTableauxVidesRegroupes`, `TestValeurHistorique` (oui/non,
+  unité par paramètre de modèle, pas d'unité devinée), états des cartes
+  dans `TestReglagesUtilisateursSecurite`.
+- Vérifié dans la démo (Playwright) : Températures et Docker masquées sur
+  un VPS et nommées en bas, « Afficher » les remontre ; aucune erreur
+  JavaScript.

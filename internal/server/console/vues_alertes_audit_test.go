@@ -99,6 +99,16 @@ func TestPageAlertesVue(t *testing.T) {
 	b := nouveauBanc(t)
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, "/alerts?vue=regle")
+	// Alertes passées repliées sans filtre, ouvertes d'office avec (SPEC § 192).
+	if !strings.Contains(corps, `id="liste-historique" data-memoire-ouvert="alertes-historique"><summary>`) {
+		t.Error("liste des alertes passées pas repliée")
+	}
+	if _, filtre, _ := b.get(c, "/alerts?machine=web1"); !strings.Contains(filtre, `data-memoire-ouvert="alertes-historique" data-ouvrir>`) {
+		t.Error("liste filtrée pas ouverte d'office")
+	}
+	if _, gravite, _ := b.get(c, "/alerts?gravite=critical"); strings.Contains(gravite, `"alertes-historique" data-ouvrir`) {
+		t.Error("liste ouverte par le seul filtre de gravité")
+	}
 	for _, attendu := range []string{`class="resume-alertes"`, `href="/alerts?vue=regle" class="actif"`, `data-rafraichir="/fragments/alerts?vue=regle"`, `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Alertes : %s absent", attendu)

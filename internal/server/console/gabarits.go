@@ -432,9 +432,8 @@ func fonctionsFR() template.FuncMap {
 			return strings.Contains(classes, "cache-o") && strings.Contains(classes, "cache-t")
 		},
 		// nombre : entier avec espace fine entre les milliers (38 214).
-		"nombre":       nombreLisible,
-		"valeurCourte": valeurCourte,
-		"maxf":         func(a, b float64) float64 { return max(a, b) },
+		"nombre": nombreLisible,
+		"maxf":   func(a, b float64) float64 { return max(a, b) },
 		// sorte : « sonde http » → « Sonde HTTP », « conteneur » → « Conteneur »
 		// (affichage seulement ; la valeur sert aux filtres).
 		"sorte": sorteLisible,

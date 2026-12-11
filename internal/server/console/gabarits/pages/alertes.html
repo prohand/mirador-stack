@@ -14,14 +14,14 @@
 {{range .Barres}}<a href="/alerts/{{.ID}}"><rect x="{{printf "%.1f" .X}}" y="3" width="{{printf "%.1f" .L}}" height="10" rx="2" class="g-{{.Classe}}"><title>{{.Titre}}</title></rect></a>{{end}}</svg></div>{{end}}
 {{if $f.Coupee}}<p class="maj">{{tf "Les %d machines qui ont eu le plus d'alertes." (len $f.Lignes)}}</p>{{end}}
 </div>
-<h3>{{t "Les plus bruyantes"}}</h3>
+<details class="bruyantes" data-memoire-ouvert="alertes-bruyantes"><summary><h3>{{t "Les plus bruyantes"}}</h3> <span class="pastille">{{len $f.Bruyantes}}</span></summary>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Règle"}}</th><th class="nombre">{{t "Fois"}}</th><th class="nombre">{{t "Machines"}}</th><th class="nombre">{{t "Durée totale"}}</th><th>{{t "Pour moins de bruit"}}</th></tr></thead><tbody>
 {{range $f.Bruyantes}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="{{.LienHistorique}}#liste-historique" title="{{$tr}}">{{t (nomAlerte .Regle)}}</a></td><td class="nombre">{{.Fois}}</td><td class="nombre">{{.Machines}}</td><td class="nombre">{{duree .Duree}}</td>
 <td>{{if .LienRegler}}<a href="{{.LienRegler}}">{{tf "Régler %s" .Regler}}</a>{{end}}</td></tr>{{end}}
-</tbody></table></div>
+</tbody></table></div></details>
 {{else}}<p class="vide">{{t "Aucune alerte sur la période."}}</p>{{end}}
 </section>
-<section class="carte" id="liste-historique"><h2>{{t "Toutes les alertes passées"}}</h2>
+<details class="carte section-surveillance" id="liste-historique" data-memoire-ouvert="alertes-historique"{{if .D.HistoriqueOuvert}} data-ouvrir{{end}}><summary><h2>{{t "Toutes les alertes passées"}}</h2>{{if .D.Historique}} <span class="pastille">{{if .D.Suivant}}{{tf "%d et plus" (len .D.Historique)}}{{else}}{{len .D.Historique}}{{end}}</span>{{end}}</summary>
 {{template "filtre-sur" .D.FiltreSur}}
 <form method="get" action="/alerts#liste-historique" class="ligne filtres"><input type="hidden" name="vue" value="{{.D.Vue.Vue}}"><input type="hidden" name="hp" value="{{$f.Periode}}">{{with .D.Filtre}}{{if .Sonde}}<input type="hidden" name="sonde" value="{{.Sonde}}">{{end}}{{if .Application}}<input type="hidden" name="application" value="{{.Application}}">{{end}}{{if .Conteneur}}<input type="hidden" name="conteneur" value="{{.Conteneur}}">{{end}}{{end}}
   <label>{{t "Règle"}} <input name="regle" value="{{.D.Filtre.Regle}}" maxlength="64"></label>
@@ -32,9 +32,9 @@
 {{if .D.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Alerte"}}</th><th>{{t "Gravité"}}</th><th>{{t "Machine"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Valeur max"}}</th><th>{{t "Acquittée par"}}</th></tr></thead><tbody>
 {{range .D.Historique}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="/alerts/{{.ID}}" title="{{$tr}}"><strong>{{t (nomAlerte .Regle)}}</strong></a> <small class="doux">{{t "n°"}} {{.ID}}</small></td><td>{{template "gravite" .Gravite}}</td><td>{{.Machine}}</td>
 <td>{{date .Debut}}</td><td>{{if egal .Etat "resolue"}}{{date .Fin}}{{else}}<span class="pastille {{if egal .Etat "en_attente"}}info{{else}}erreur{{end}}">{{t (etatAlerte .Etat)}}</span>{{end}}</td>
-<td>{{if egal .Etat "resolue"}}{{duree (ecart .Debut .Fin)}}{{end}}</td><td class="nombre">{{valeur (valeurCourte .ValeurMax)}}</td><td>{{.AcquitteePar}}</td></tr>{{end}}
+<td>{{if egal .Etat "resolue"}}{{duree (ecart .Debut .Fin)}}{{end}}</td><td class="nombre">{{valeur .ValeurTexte}}</td><td>{{.AcquitteePar}}</td></tr>{{end}}
 </tbody></table></div>
 {{if or .D.Precedent .D.Suivant}}<p class="pagination">{{if .D.Precedent}}<a href="/alerts?apres={{.D.Precedent}}&amp;{{.D.Requete}}#liste-historique">{{t "← Plus récentes"}}</a>{{end}}{{if and .D.Precedent .D.Suivant}} · {{end}}{{if .D.Suivant}}<a href="/alerts?avant={{.D.Suivant}}&amp;{{.D.Requete}}#liste-historique">{{t "Plus anciennes →"}}</a>{{end}}</p>{{end}}
 {{else}}{{template "vide" (t "Aucune alerte.")}}{{end}}
-</section>
+</details>
 {{end}}

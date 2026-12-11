@@ -48,6 +48,10 @@ func (c *Console) routesAlertes() {
 type ligneHistorique struct {
 	alertes.Alerte
 	Machine string
+	// ValeurTexte : valeur max avec son unité (« 92,3 % », « 1,8 Go ») ;
+	// vide pour une règle oui/non (service en échec…), dont la valeur
+	// (0 ou 1) ne dit rien (SPEC § 192).
+	ValeurTexte string
 }
 
 type donneesAlertes struct {
@@ -67,6 +71,10 @@ type donneesAlertes struct {
 	Requete        template.URL // voir donneesLogs.Requete
 	RequeteFiltres template.URL
 	FiltreSur      filtreSur
+	// HistoriqueOuvert : liste des alertes passées ouverte d'office (filtre
+	// ou page suivante demandés) ; sinon repliée, SPEC § 192 (sur
+	// téléphone, elle faisait de la page une trentaine d'écrans).
+	HistoriqueOuvert bool
 }
 
 // filtreSur : page filtrée depuis une fiche (bandeau « Filtré sur … »).
@@ -96,8 +104,20 @@ func (c *Console) pageAlertes(q *req) {
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
+	exprs := map[string]string{}
+	if len(hs) > 0 {
+		if rs, err := alertes.ListerRegles(q.r.Context(), c.db); err == nil {
+			for _, r := range rs {
+				exprs[r.Nom] = r.Expr
+			}
+		}
+	}
 	for _, a := range hs {
-		d.Historique = append(d.Historique, ligneHistorique{Alerte: a, Machine: a.Machine()})
+		l := ligneHistorique{Alerte: a, Machine: a.Machine()}
+		if e, connue := exprs[a.Regle]; !connue || !regleOuiNon(e) {
+			l.ValeurTexte = valeurAvecUnite(a.ValeurMax, uniteHistorique(e))
+		}
+		d.Historique = append(d.Historique, l)
 	}
 	if len(hs) > 0 {
 		// Plus anciennes : page pleine, ou page lue « vers le haut » (il
@@ -118,6 +138,9 @@ func (c *Console) pageAlertes(q *req) {
 		}
 	}
 	d.RequeteFiltres = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé
+	// La gravité seule filtre aussi les tuiles du haut : elle n'ouvre pas la liste.
+	d.HistoriqueOuvert = f.Regle != "" || f.Machine != "" || f.Sonde != "" || f.Application != "" || f.Conteneur != "" ||
+		f.Avant > 0 || f.Apres > 0
 	qs.Set("vue", d.Vue.Vue)
 	qs.Set("hp", d.Frise.Periode)
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé

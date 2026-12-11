@@ -151,6 +151,38 @@ var mettre = function (t) {
         return h ? h.textContent.trim() : "";
       }).filter(Boolean).join(", "));
     });
+    regrouperRangeesVides();
+  }
+  // Sections dont tous les panneaux sont vides (Températures, Docker sur un
+  // VPS) : masquées, et nommées dans une seule ligne en bas de la zone, avec
+  // le même bouton « Afficher » (SPEC § 192).
+  function regrouperRangeesVides() {
+    document.querySelectorAll("[data-regrouper-vides]").forEach(function (zone) {
+      var noms = [];
+      zone.querySelectorAll("details.rangee").forEach(function (d) {
+        var cartes = d.querySelectorAll(".panneaux > .carte");
+        var vide = cartes.length > 0 && Array.prototype.every.call(cartes, function (c) { return c.classList.contains("panneau-vide"); });
+        d.classList.toggle("rangee-vide", vide);
+        if (vide) { var h = d.querySelector("summary"); if (h && h.textContent.trim()) { noms.push(h.textContent.trim()); } }
+      });
+      var ligne = zone.querySelector(":scope > .sans-donnees-rangees");
+      if (!noms.length) { if (ligne) { ligne.remove(); } return; }
+      if (!ligne) {
+        ligne = document.createElement("p"); ligne.className = "sans-donnees sans-donnees-rangees";
+        ligne.appendChild(document.createElement("span"));
+        var bouton = document.createElement("button");
+        bouton.type = "button"; bouton.className = "lien";
+        bouton.addEventListener("click", function () {
+          var montre = zone.classList.toggle("montrer-vides");
+          zone.querySelectorAll(".sans-donnees button").forEach(function (b) { b.textContent = montre ? T("Masquer") : T("Afficher"); });
+          window.dispatchEvent(new Event("resize"));
+        });
+        bouton.textContent = zone.classList.contains("montrer-vides") ? T("Masquer") : T("Afficher");
+        ligne.appendChild(bouton);
+        zone.appendChild(ligne);
+      }
+      ligne.firstChild.textContent = mettre(T("Sections sans données : %s."), noms.join(", "));
+    });
   }
   function marquerVide(el, vide) {
     var carte = el.closest(".carte");

@@ -213,3 +213,48 @@ func TestValeurCourte(t *testing.T) {
 		}
 	}
 }
+
+// Historique des alertes : pas de valeur pour une règle oui/non, unité
+// pour les autres (SPEC § 192).
+func TestValeurHistorique(t *testing.T) {
+	for expr, attendu := range map[string]bool{
+		`node_systemd_unit_state{state="failed"} == 1`:                                        true,
+		`up{job="node"} == 0`:                                                                 true,
+		`absent_over_time(up[5m])`:                                                            true,
+		`(mirador_sonde_ok == 0) and on (instance) (up == 1)`:                                 true,
+		`mirador_tache_code != 0 and on (instance) mirador_tache_suivie`:                      false,
+		`mirador_tache_echeance_timestamp_seconds{gravite="warning"} < time()`:                true,
+		`100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90`:        false,
+		`increase(node_systemd_service_restart_total[1h]) > 3`:                                false,
+		`max by (instance, mesure) (a) > on (instance, mesure) max by (instance, mesure) (b)`: false,
+		`pas une règle ((`: false,
+	} {
+		if g := regleOuiNon(expr); g != attendu {
+			t.Errorf("regleOuiNon(%q) = %v, attendu %v", expr, g, attendu)
+		}
+	}
+	// Unité : celle du paramètre du modèle comparé, sinon un nom de
+	// métrique sans ambiguïté, sinon rien (pas « s » pour une charge).
+	for expr, attendu := range map[string]string{
+		`100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > on (instance) group_left () max by (instance) (mirador_modele_parametre{modele="linux", parametre="cpu_pct"})`: "%",
+		`max by (instance) (node_load5) / on (instance) count by (instance) (node_cpu_seconds_total{mode="idle"}) > 2`:                                                                                    "",
+		`(unpoller_device_temperature_celsius > 75) and on (instance) mirador_machine_modele{modele="unifi"}`:                                                                                             "°C",
+		`(ping_percent_packet_loss > 10) and on (instance) mirador_machine_modele{modele="opnsense"}`:                                                                                                     "%",
+		`a > on (instance) mirador_modele_parametre{modele="inconnu", parametre="x"}`:                                                                                                                     "",
+	} {
+		if g := uniteHistorique(expr); g != attendu {
+			t.Errorf("uniteHistorique(%.60q…) = %q, attendu %q", expr, g, attendu)
+		}
+	}
+	for _, c := range []struct {
+		v       float64
+		unite   string
+		attendu string
+	}{
+		{92.34, "%", "92,3 %"}, {71, "°C", "71 °C"}, {250, "ms", "250 ms"}, {14.69, "", "14,7"}, {12, "j", "12 j"},
+	} {
+		if g := valeurAvecUnite(c.v, c.unite); g != c.attendu {
+			t.Errorf("valeurAvecUnite(%v, %q) = %q, attendu %q", c.v, c.unite, g, c.attendu)
+		}
+	}
+}

@@ -2957,6 +2957,19 @@ après installation** (CPU du serveur sur le VPS).
   à l'utilisateur.
 - Tests : `go test ./...`, `make verif` réussis.
 
+## Améliorations de l'interface (SPEC § 192) **[À valider]**
+
+- Alertes : alertes passées repliées (ouvertes avec un filtre) ; page
+  téléphone de ~37 000 px à 3 700 px.
+- Machine : tableaux vides regroupés (sauf « liste vide = tout va bien »),
+  sections entièrement vides masquées et nommées en bas.
+- Réglages : état sur Mise à jour du serveur, Page de statut, IPAM, SSO.
+- Historique des alertes : pas de valeur pour les règles oui/non, unité
+  tirée du paramètre du modèle.
+- Coût : < 1 ms par affichage de la page Alertes (100 lignes) ; rien
+  d'autre côté serveur.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

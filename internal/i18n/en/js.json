@@ -99,6 +99,7 @@
   "Par défaut": "Default",
   "Pas assez de place": "Not enough space",
   "Pas de données sur la période : %s.": "No data for this period: %s.",
+  "Sections sans données : %s.": "Sections without data: %s.",
   "Peu de place": "Low space",
   "Plafond %s : %s → %s (le plus ancien au-delà supprimé)": "Cap for %s: %s → %s (oldest data beyond it deleted)",
   "Prévu : %s (%s × %s = %s, limité par le plafond : ~%d j gardés)": "Expected: %s (%s × %s = %s, limited by the cap: ~%d d kept)",

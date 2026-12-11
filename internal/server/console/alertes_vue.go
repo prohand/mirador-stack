@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"math"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
 )
 
@@ -427,6 +429,83 @@ func (c *Console) courbeAlerteJSON(ctx context.Context, expr, nom string, alerte
 }
 
 // uniteDeRegle : unité devinée d'après le nom de la métrique suivie.
+// regleOuiNon : règle dont la valeur ne dit rien : sans comparaison
+// (absent(), « unless », « or » de plusieurs conditions), ou comparée par
+// == à un nombre (« … == 1 », « up == 0 » : la valeur est toujours ce
+// nombre), ou à time() (la valeur est une date d'échéance). « != 0 » garde
+// sa valeur (code de sortie d'une tâche). SPEC § 192.
+func regleOuiNon(expr string) bool {
+	e, err := alertes.AnalyserExpr(expr)
+	if err != nil {
+		return false // illisible : on montre la valeur plutôt que rien
+	}
+	for {
+		switch x := e.(type) {
+		case *parser.ParenExpr:
+			e = x.Expr
+			continue
+		case *parser.BinaryExpr:
+			if x.Op == parser.LAND || x.Op == parser.LUNLESS {
+				e = x.LHS
+				continue
+			}
+			if x.Op.IsComparisonOperator() {
+				// « échéance < time() » : la valeur est une date (1,8 G
+				// secondes), pas une mesure.
+				if f, ok := x.RHS.(*parser.Call); ok && f.Func.Name == "time" {
+					return true
+				}
+				_, nombre := x.RHS.(*parser.NumberLiteral)
+				return nombre && x.Op == parser.EQLC
+			}
+		}
+		return true // pas de comparaison : la règle dit seulement oui ou non
+	}
+}
+
+// Unité de la valeur d'une alerte, pour l'historique (SPEC § 192). Une
+// règle de modèle compare sa valeur à un paramètre du modèle
+// (mirador_modele_parametre{modele=…, parametre=…}) : l'unité de ce
+// paramètre est donc celle de la valeur, sans deviner. Sinon, seulement
+// les noms de métriques sans ambiguïté (…_celsius, …_percent). Mieux vaut
+// pas d'unité qu'une fausse (« 4 s » pour une charge).
+var (
+	reParamModele = regexp.MustCompile(`modele="([^"]+)"[^}]*parametre="([^"]+)"`)
+	// unitesAffichees : unités des paramètres reprises telles quelles
+	// (« jours » abrégé pour la traduction : « 3 j » → « 3 d »).
+	unitesAffichees = map[string]string{"%": "%", "% du temps": "%", "°C": "°C", "ms": "ms", "Mbit/s": "Mbit/s",
+		"Mo": "Mo", "jours": "j", "heures": "h"}
+)
+
+func uniteHistorique(expr string) string {
+	if m := reParamModele.FindStringSubmatch(expr); m != nil {
+		if mod := modeles.Trouver(m[1]); mod != nil {
+			for _, p := range mod.Parametres {
+				if p.Nom == m[2] {
+					return unitesAffichees[p.Unite]
+				}
+			}
+		}
+		return ""
+	}
+	e := strings.ToLower(expr)
+	switch {
+	case strings.Contains(e, "_celsius") || strings.Contains(e, "temperature"):
+		return "°C"
+	case strings.Contains(e, "_percent"):
+		return "%"
+	}
+	return ""
+}
+
+// valeurAvecUnite : « 92,3 % », « 71 °C », « 250 ms », « 14,7 ».
+func valeurAvecUnite(v float64, unite string) string {
+	if unite == "" {
+		return valeurCourte(v)
+	}
+	return valeurCourte(v) + " " + unite
+}
+
 func uniteDeRegle(expr string) string {
 	e := strings.ToLower(expr)
 	switch {
