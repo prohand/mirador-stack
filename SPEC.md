@@ -1105,7 +1105,7 @@ VictoriaMetrics 248, VictoriaLogs 187), § 2.1.
 
 | Choix | Raison | Coût mesuré ou attendu |
 |---|---|---|
-| Go 1.27.4 (dernière version disponible ; 1.27.3 → 1.27.4 le 11/11 pour GO-2026-6859), fixée dans `go.mod` (`toolchain`) | versions maintenues = correctifs de sécurité ; `govulncheck` propre | aucun |
+| Go 1.27.5 (dernière version disponible ; 1.27.3 → 1.27.4 le 11/11 pour GO-2026-6859 ; 1.27.4 → 1.27.5 et `golang.org/x/net` v0.64.0 le 11/12 pour GO-2026-7037, 7038, 7039, 7049, 7051, 7052), fixée dans `go.mod` (`toolchain`) | versions maintenues = correctifs de sécurité ; `govulncheck` propre | aucun |
 | Module Go `mirador-stack` (nom du brief) | demandé tel quel | aucun |
 | Une seule dépendance pour l'instant : `klauspost/compress` (snappy, zstd) | plus rapide que la bibliothèque standard, sans cgo, licence BSD | +~0,3 Mo de binaire |
 | Encodeur protobuf *remote write* écrit à la main | 4 messages simples ; évite une grosse bibliothèque et ses allocations | **0 allocation** pour 576 points, 0,17 ms |
