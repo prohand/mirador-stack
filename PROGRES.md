@@ -3078,6 +3078,22 @@ après installation** (CPU du serveur sur le VPS).
   4 colonnes ; import / export dans son onglet.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Grand parc : listes de machines (SPEC § 204) **[À valider]**
+
+- Sécurité (adresses SSH connues), Nouvelle règle (cible), Dépendances
+  (parent) : champs avec suggestions, sans doublon.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
+## Destinataires par site ou groupe (SPEC § 205) **[À valider]**
+
+- Réglages › Notifications : pour un site ou un groupe, une conversation
+  Telegram, des adresses e-mail ou un sujet ntfy **en plus**. Seules les
+  alertes de leurs machines leur sont envoyées ; le canal principal
+  reçoit toujours tout.
+- Coût : rien sans destinataire ; sinon une lecture de la table des
+  machines par message.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

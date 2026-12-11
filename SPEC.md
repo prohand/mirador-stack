@@ -13277,3 +13277,69 @@ et « Dernière évaluation »), le bloc « Importer » en bas de la liste.
 - `console` : groupes repliés, lien « Exclure… », import absent de la
   liste et présent dans l'onglet, filtres désactivées / avec machines
   exclues, recherche dans l'expression, recherche sans résultat.
+
+## 204. Grand parc : trois listes de machines plus pratiques (12/12, « fais tout ») **[Fait, à valider]**
+
+- Sécurité › adresses SSH connues : au-delà de 30 machines, champ avec
+  suggestions (un menu de tout le parc avant).
+- Nouvelle règle, champ « Cible » : sites et groupes proposés une fois
+  (ils étaient répétés une fois par machine : des milliers de lignes à
+  1 500 machines).
+- Dépendances : suggestions pour le champ « Parent ».
+- Coût : pages plus légères. Menaces : aucune nouvelle entrée (le serveur
+  vérifiait déjà la machine).
+- Tests : `console` (35 machines : site et groupe proposés une fois,
+  champ au lieu du menu, suggestions du parent).
+
+## 205. Destinataires par site ou groupe (12/12, « fais tout ») **[Fait, à valider]**
+
+Avant : tous les canaux recevaient toutes les alertes ; le réglage ne
+dépendait que de la gravité. Sur un grand parc, une équipe veut
+seulement les alertes de ses machines.
+
+### 205.1 Ce qui est fait
+- Réglages › Notifications › **Destinataires par site ou groupe** : pour
+  `site:X` ou `groupe:X`, une destination **en plus** :
+  - Telegram : autre conversation (même bot) ;
+  - e-mail : 1 à 10 adresses (même serveur) ;
+  - ntfy : autre sujet (même serveur, même jeton).
+- Le message envoyé ne garde que les alertes des machines de la cible
+  (gravité recalculée) ; sans alerte de la cible, rien. Messages de
+  mirador lui-même (panne d'un canal…) : jamais.
+- Le canal principal reçoit toujours tout (aucun risque de perdre une
+  alerte par un destinataire mal réglé).
+- Envoi au mieux : ni bascule ni file d'attente ; noté dans l'historique
+  des envois (« telegram → site:lyon »), erreur comprise. Pas renvoyé
+  quand la file d'attente du canal principal se vide (déjà reçu).
+- Bouton « Tester » ; ajout et retrait avec code 2FA ; 100 destinataires
+  au plus ; « Valeurs par défaut » les garde.
+- Machine → site / groupe : table des machines, lue à l'envoi seulement
+  si un destinataire existe.
+
+### Coût
+- Sans destinataire : rien. Avec : une lecture de la table des machines
+  par message envoyé (petite table) et un envoi de plus par destinataire
+  concerné.
+
+### Menaces
+- Les secrets (jeton du bot, mot de passe SMTP, jeton ntfy) ne partent
+  jamais vers un autre serveur : seule la destination change (ntfy :
+  le sujet seul est saisi, l'adresse du serveur reste celle réglée).
+- Fuite d'alertes vers un tiers : ajout réservé aux admins, code 2FA,
+  enregistré avec les réglages (audit des réglages des notifications).
+- Rôle lecture : sujet ntfy masqué (le connaître suffit pour lire).
+- Entrées vérifiées : cible (`site:`/`groupe:` + nom simple), conversation
+  Telegram (`-100…` ou `@canal`), adresses e-mail (`net/mail`, 10 au
+  plus), sujet ntfy (lettres, chiffres, `-`, `_`) ; pas de doublon.
+- Bouton « Acquitter » de Telegram : jamais chez un destinataire (il
+  reste lié au groupe principal).
+
+### Tests
+- `notif` : principal reçoit tout ; site lyon : ses deux machines, pas
+  Paris ; groupe sauvegarde par ntfy : même serveur, autre sujet ; pas de
+  bouton Acquitter ; historique noté ; alerte de Paris seule : aucun
+  destinataire ; test d'un destinataire ; validation (cibles, adresses,
+  canaux, doublons, canal pas réglé, message système).
+- `console` : carte (suggestions, canaux réglés), ajout refusé sans code,
+  accepté avec, jeton Telegram gardé chiffré, adresse invalide refusée,
+  « Valeurs par défaut » garde la liste, retrait.

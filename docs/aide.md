@@ -229,6 +229,25 @@ aucun exporteur (même règle que les sondes).
 - **Serveur restauré sans sa base, ou clé des secrets changée** : la clé
   des notifications change, tous les appareils doivent être réabonnés.
 
+<a id="destinataires"></a>
+## Notifications : destinataires par site ou groupe
+
+- **Où** : Réglages › Notifications › « Destinataires par site ou groupe ».
+- **À quoi ça sert** : prévenir une équipe seulement pour ses machines
+  (ex. l'équipe de Lyon pour le site lyon, l'équipe sauvegarde pour le
+  groupe sauvegarde).
+- **En plus** : le canal principal reçoit toujours tout. Rien ne se perd
+  si un destinataire est mal réglé ou injoignable.
+- **Même canal, autre destination** : même bot Telegram (autre
+  conversation : `-100…` ou `@canal`, le bot doit y être ajouté), même
+  serveur d'e-mail (autres adresses), même serveur ntfy (autre sujet).
+- **Le message** ne contient que les alertes des machines du site ou du
+  groupe. Un message de mirador lui-même (canal en panne…) n'y part pas.
+- **« Tester »** envoie un message d'essai au destinataire.
+- **Historique des envois** : « telegram → site:lyon ». Pas de bascule ni
+  de file d'attente pour un destinataire (le canal principal les a).
+- **Mode ombre** : rien n'est envoyé aux destinataires non plus.
+
 <a id="modeles"></a>
 ## Notifications : modèles des messages
 

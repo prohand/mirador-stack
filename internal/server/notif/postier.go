@@ -404,6 +404,11 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 		p.mettreEnFile(ctx, m)
 	}
 	p.copierVersApplication(ctx, m, r, loc, recus[NomApplication])
+	// Destinataires par site ou groupe (SPEC § 205) : au premier envoi
+	// seulement (enFile), pas quand la file d'attente se vide (déjà reçu).
+	if enFile {
+		p.envoyerDestinataires(ctx, m, r, loc)
+	}
 	// Escalade (SPEC § 30) : aussi sur le canal de secours, s'il est réglé
 	// et qu'il n'a pas déjà reçu ce message.
 	if m.Escalade && r.Canaux.Secours != "" && r.Canaux.Secours != principal && !recus[r.Canaux.Secours] {
