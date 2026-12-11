@@ -2911,6 +2911,14 @@ après installation** (CPU du serveur sur le VPS).
   (GO-2026-7037 à 7052) : Go 1.27.5 et `golang.org/x/net` v0.64.0.
   `make verif`, `govulncheck` et `go test ./...` réussis.
 
+## Alerte UniFi en double (11/12, SPEC § 186) **[À valider]**
+
+- L'ancienne règle `UnifiMiseAJourDisponible` (regroupée par `name`, sans
+  machine) n'était pas coupée par le modèle UniFi qui la remplace : deux
+  alertes pour le même firmware. Corrigé dans le moteur d'alertes.
+- Tests : `go test ./...` et `make verif` réussis. Coût RAM / CPU :
+  négligeable (un `group()` par règle remplacée).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -481,7 +482,7 @@ func TestImportVlogs(t *testing.T) {
 func TestExprRemplacee(t *testing.T) {
 	m := &Moteur{opt: Options{Remplacees: func(n string) bool { return n == "DisqueFaible" }}}
 	r := Regle{Nom: "DisqueFaible", Expr: "x < 15", Origine: "vmalert:system.yml"}
-	if e := m.exprEvaluee(&r); e != `(x < 15) unless on (instance) mirador_machine_regle_remplacee{regle="DisqueFaible"}` {
+	if e := m.exprEvaluee(&r); e != `((x < 15) unless on (instance) mirador_machine_regle_remplacee{regle="DisqueFaible"}) unless on (instance) group(mirador_machine_regle_remplacee{regle="DisqueFaible"})` {
 		t.Errorf("remplacée : %s", e)
 	}
 	r.Origine = "modele:linux"
@@ -491,6 +492,59 @@ func TestExprRemplacee(t *testing.T) {
 	r = Regle{Nom: "Autre", Expr: "y", Origine: "vmalert:system.yml"}
 	if e := m.exprEvaluee(&r); e != "y" {
 		t.Errorf("non remplacée : %s", e)
+	}
+}
+
+// SPEC § 186 : une ancienne règle qui regroupe sans l'étiquette instance
+// (« max by (name) ») doublait l'alerte du modèle UniFi qui la remplace.
+// Ses séries sans machine sont retirées dès qu'une machine porte le modèle ;
+// une série d'une machine sans le modèle reste en alerte.
+func TestRemplaceeSansInstance(t *testing.T) {
+	ctx := context.Background()
+	t0 := time.Now().Truncate(time.Minute).Add(-time.Hour)
+	ancienne := Regle{Nom: "UnifiMiseAJourDisponible", Expr: `max by (name) (unpoller_device_upgradable) == 1`,
+		Gravite: Info, Intervalle: Duree(30 * time.Second), Active: true, Origine: "vmalert:equipements.yml"}
+	parMachine := Regle{Nom: "DisqueFaible", Expr: `disque < 15`,
+		Gravite: Avertissement, Intervalle: Duree(30 * time.Second), Active: true, Origine: "vmalert:system.yml"}
+	un := func(time.Time) float64 { return 1 }
+	for _, cas := range []struct {
+		nom     string
+		modele  bool // une machine porte le modèle (série de remplacement présente)
+		attendu []string
+	}{
+		{"sans modèle", false, []string{"DisqueFaible", "UnifiMiseAJourDisponible"}},
+		{"avec modèle", true, []string{"DisqueFaible"}},
+	} {
+		db := baseTest(t)
+		donnees := tsdbTest(t)
+		if _, err := Enregistrer(ctx, db, []Regle{ancienne, parMachine}, "test", t0); err != nil {
+			t.Fatal(err)
+		}
+		fin := t0.Add(10 * time.Minute)
+		ecrirePoints(t, donnees, labels.FromStrings("__name__", "unpoller_device_upgradable", "instance", "unifi", "name", "Borne 1"), t0, fin, 30*time.Second, un)
+		// pc2 ne porte pas de modèle : son alerte disque doit rester.
+		ecrirePoints(t, donnees, labels.FromStrings("__name__", "disque", "instance", "pc2"), t0, fin, 30*time.Second, func(time.Time) float64 { return 5 })
+		if cas.modele {
+			for _, r := range []string{"UnifiMiseAJourDisponible", "DisqueFaible"} {
+				ecrirePoints(t, donnees, labels.FromStrings("__name__", "mirador_machine_regle_remplacee", "instance", "unifi", "regle", r), t0, fin, 30*time.Second, un)
+			}
+		}
+		horloge := t0.Add(5 * time.Minute)
+		m, err := Nouveau(ctx, Options{DB: db, Donnees: donnees, Recepteur: &recepteurTest{}, Maintenant: func() time.Time { return horloge },
+			Remplacees: func(n string) bool { return n == "UnifiMiseAJourDisponible" || n == "DisqueFaible" }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.debut = t0.Add(-time.Hour)
+		m.EvaluerTout(ctx, horloge)
+		var noms []string
+		for _, a := range m.EnCours() {
+			noms = append(noms, a.Regle)
+		}
+		sort.Strings(noms)
+		if strings.Join(noms, ",") != strings.Join(cas.attendu, ",") {
+			t.Errorf("%s : %v, attendu %v", cas.nom, noms, cas.attendu)
+		}
 	}
 }
 

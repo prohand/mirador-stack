@@ -12245,3 +12245,34 @@ Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
   plus, débit borné vers le serveur ; côté serveur, 30 événements par
   minute et par machine (existant) et le moteur limité à une évaluation
   toutes les 5 s.
+
+## 186. Alerte UniFi en double : ancienne règle sans machine non remplacée (11/12, retour de l'utilisateur) **[Fait, à valider]**
+
+- Constat : deux alertes pour la même mise à jour de firmware
+  (« Borne 1 ») : « UniFi : mise à jour disponible » (ancienne règle
+  importée, colonne Machine vide) et « Réseau mise à jour disponible »
+  (modèle UniFi, machine `unifi`), alors que le modèle déclare remplacer
+  l'ancienne (`remplace`, § 24.2).
+- Cause : l'ancienne règle regroupe par `name` seulement
+  (`max by (name) (…)`) : ses séries n'ont pas d'étiquette `instance`.
+  Le filtre du remplacement (`unless on (instance)
+  mirador_machine_regle_remplacee{…}`) ne peut pas les rattacher à une
+  machine et les laissait passer.
+- Fait : un deuxième filtre, `unless on (instance) group(…)`.
+  `group(…)` n'a aucune étiquette, donc il ne vise que les séries sans
+  `instance` : elles sont retirées dès qu'au moins une machine porte le
+  modèle qui remplace la règle. Les séries qui ont une `instance` suivent
+  le premier filtre, comme avant (une machine sans le modèle garde son
+  alerte). Une règle de modèle n'est jamais filtrée.
+- Limite acceptée : une ancienne règle sans `instance` qui couvrait aussi
+  des appareils non suivis par le modèle se tait pour eux ; le modèle les
+  couvre normalement (ici : tous les appareils UniFi du collecteur).
+- Coût : un `group()` sur une série par machine, seulement pour les
+  règles remplacées ; négligeable.
+- Menaces : rien de nouveau (texte de requête fixe, nom de règle déjà
+  vérifié).
+- Tests : `TestRemplaceeSansInstance` (échoue sans la correction : les deux
+  alertes restent), `TestExprRemplacee`.
+- Après la mise à jour du serveur : l'alerte « UniFi : mise à jour
+  disponible » se termine au contrôle suivant ; « Réseau mise à jour
+  disponible » reste tant que le firmware n'est pas installé.

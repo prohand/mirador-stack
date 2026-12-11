@@ -969,9 +969,18 @@ func (m *Moteur) DureeCumulee() time.Duration {
 // exprEvaluee : expression de la règle, sauf pour les machines qui portent un
 // modèle qui la remplace (SPEC § 24.2). Une règle de modèle n'est jamais
 // remplacée.
+//
+// Deuxième « unless » (SPEC § 186) : une règle qui regroupe sans garder
+// l'étiquette instance (ex. « max by (name) (…) » d'une ancienne règle
+// UniFi) donne des séries sans machine, que le premier filtre ne peut pas
+// rattacher : elle doublait alors l'alerte du modèle. group(…) n'a aucune
+// étiquette, donc « on (instance) » le compare aux seules séries sans
+// instance : elles sont retirées dès qu'au moins une machine porte le
+// modèle. Les séries qui ont une instance suivent le premier filtre.
 func (m *Moteur) exprEvaluee(r *Regle) string {
 	if m.opt.Remplacees == nil || !m.opt.Remplacees(r.Nom) || strings.HasPrefix(r.Origine, "modele:") {
 		return r.Expr
 	}
-	return "(" + r.Expr + `) unless on (instance) mirador_machine_regle_remplacee{regle="` + r.Nom + `"}`
+	serie := `mirador_machine_regle_remplacee{regle="` + r.Nom + `"}`
+	return "((" + r.Expr + ") unless on (instance) " + serie + ") unless on (instance) group(" + serie + ")"
 }
