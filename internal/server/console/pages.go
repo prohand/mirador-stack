@@ -2078,13 +2078,41 @@ func (c *Console) donneesAller(q *req) {
 			}
 		}
 	}
+	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
+	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
+	// (« IPAM » existe en page et en réglage).
+	out = append(out, destination{"Mises à jour des agents", "Page", "/updates"},
+		destination{"Configuration des agents", "Page", "/settings/agents"},
+		destination{"Modèles de surveillance", "Page", "/templates"},
+		destination{"Journal d'audit", "Page", "/audit"}, destination{"Écran mural", "Page", "/wall"},
+		destination{"Réglages", "Page", "/settings"})
+	if c.ipamActif(ctx) {
+		out = append(out, destination{"IPAM", "Page", "/ipam"})
+	}
+	olvid := c.olvidActive(ctx)
+	for _, s := range sectionsReglages {
+		if (s.Cle == "olvid" && !olvid) || ((s.Cle == "olvid" || s.Cle == "sso") && !q.admin()) {
+			continue // pages réservées aux administrateurs
+		}
+		out = append(out, destination{q.T(s.Titre), "Réglage", s.Href})
+	}
 	if q.admin() {
-		out = append(out, destination{"Mises à jour des agents", "Page", "/updates"},
-			destination{"Configuration des agents", "Page", "/settings/agents"},
-			destination{"Notifications", "Page", "/settings/notifications"},
-			destination{"Conservation des données", "Page", "/settings/retention"},
-			destination{"Sauvegardes", "Page", "/settings/backups"},
-			destination{"Utilisateurs", "Page", "/users"}, destination{"Sécurité", "Page", "/security"})
+		out = append(out, destination{"Utilisateurs", "Page", "/users"}, destination{"Sécurité", "Page", "/security"},
+			destination{q.T("Ajouter une machine"), "Action", "/machines/add"})
+		if r := c.interfaceCourante.Load(); r != nil && r.Explorer {
+			out = append(out, destination{"Explorer", "Page", "/explorer"})
+		}
+	}
+	// Règles d'alerte, par leur libellé (« Agent muet ») : le nom technique
+	// est cherché aussi (il est dans le lien, ajouté au texte cherché).
+	if rs, err := alertes.ListerRegles(ctx, c.db); err == nil {
+		for _, r := range rs {
+			titre := q.T(libelleRegle(r.Nom))
+			if titre != r.Nom {
+				titre += " · " + r.Nom
+			}
+			out = append(out, destination{titre, "Règle", "/rules/edit/" + url.PathEscape(r.Nom)})
+		}
 	}
 	if ms, err := c.machines(ctx); err == nil {
 		for _, m := range ms {

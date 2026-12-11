@@ -2970,6 +2970,15 @@ après installation** (CPU du serveur sur le VPS).
   d'autre côté serveur.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Navigation (SPEC § 193) **[À valider]**
+
+- Fil d'Ariane en haut de chaque page de détail (remplace 6 « ← … »).
+- Ctrl+K complet : réglages, modèles, audit, IPAM, règles par libellé,
+  « Ajouter une machine ». Pages récentes et favoris : existaient déjà.
+- Titres lisibles (règle, alerte) ; h1 sur les pages de détail pleines.
+- Coût : négligeable (liste Ctrl+K 4 Kio compressés, à l'ouverture).
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

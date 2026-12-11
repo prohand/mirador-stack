@@ -299,7 +299,7 @@ func (c *Console) pageModifierRegle(q *req) {
 				c.retour(q, lien, nil, fmt.Sprintf("règle gérée par le modèle « %s » : elle se règle dans le modèle", m.Titre))
 				return
 			}
-			c.rendre(q, "regle", r.Nom, "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes)})
+			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", donneesFormRegle{R: r, Etiq: texteEtiquettes(r.Etiquettes)})
 			return
 		}
 	}
@@ -384,7 +384,7 @@ func (c *Console) postEnregistrerRegle(q *req) {
 	}
 	if q.r.PostFormValue("bouton") == "tester" {
 		d.Test = c.testerRegle(q, r)
-		c.rendre(q, "regle", r.Nom, "regles", d)
+		c.rendre(q, "regle", libelleRegle(r.Nom), "regles", d)
 		return
 	}
 	if c.regleDeModele(q, r.Nom) {
@@ -395,7 +395,7 @@ func (c *Console) postEnregistrerRegle(q *req) {
 	// réaffiché tel quel si le code manque.
 	if err := c.verifierCode(q); err != nil {
 		c.flash(q, "", err.Error())
-		c.rendre(q, "regle", r.Nom, "regles", d)
+		c.rendre(q, "regle", libelleRegle(r.Nom), "regles", d)
 		return
 	}
 	// Modification : la règle doit exister (relecture du 21/11 : le nom
@@ -410,7 +410,7 @@ func (c *Console) postEnregistrerRegle(q *req) {
 		}
 		if !existe {
 			c.flash(q, "", "règle inconnue : pour une nouvelle règle, passer par « Nouvelle règle »")
-			c.rendre(q, "regle", r.Nom, "regles", d)
+			c.rendre(q, "regle", libelleRegle(r.Nom), "regles", d)
 			return
 		}
 	}
@@ -419,7 +419,7 @@ func (c *Console) postEnregistrerRegle(q *req) {
 			for _, x := range rs {
 				if x.Nom == r.Nom {
 					c.flash(q, "", "une règle porte déjà ce nom")
-					c.rendre(q, "regle", r.Nom, "regles", d)
+					c.rendre(q, "regle", libelleRegle(r.Nom), "regles", d)
 					return
 				}
 			}

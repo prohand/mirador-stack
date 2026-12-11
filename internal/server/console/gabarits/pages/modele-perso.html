@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}{{$m := $d.M}}{{$ro := not $.Admin}}
 <h1>{{if $d.Nouveau}}{{t "Nouveau modèle"}}{{else}}{{tf "Modèle personnel « %s »" $m.Titre}}{{end}}</h1>
-<p><a href="/templates">← {{t "Modèles de surveillance"}}</a>{{if not $d.Nouveau}} · <a href="/templates/export/{{$m.Nom}}">{{t "Exporter en JSON"}}</a>{{end}}</p>
+{{if not $d.Nouveau}}<p><a href="/templates/export/{{$m.Nom}}">{{t "Exporter en JSON"}}</a></p>{{end}}
 {{if $d.Depuis}}<p><small>{{tf "Copie de « %s » (règles suffixées « Perso »). Pas les deux modèles sur les mêmes machines : alertes en double." $d.Depuis}}</small></p>{{end}}
 <form method="post" action="/templates/custom" class="pile modele-perso">{{template "csrf" .CSRF}}
 <input type="hidden" name="action" value="enregistrer"><input type="hidden" name="depuis" value="{{$d.Depuis}}">

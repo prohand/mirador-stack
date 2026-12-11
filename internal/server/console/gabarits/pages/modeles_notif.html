@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>{{t "Modèles des messages"}}</h1>
-<p class="sous"><a href="/settings/notifications">← {{t "Notifications"}}</a> · {{t "Le texte des alertes, à votre façon : par type de message, pour tous les canaux ou un seul. Sans modèle, mirador garde sa mise en forme."}} {{template "plus" "aide.md#modeles"}}</p>
+<p class="sous">{{t "Le texte des alertes, à votre façon : par type de message, pour tous les canaux ou un seul. Sans modèle, mirador garde sa mise en forme."}} {{template "plus" "aide.md#modeles"}}</p>
 <p class="onglets">{{range $d.Types}}<a {{if eq (index . 0) $d.Type}}class="actif" aria-current="page"{{end}} href="/settings/notifications/templates?type={{index . 0}}&amp;canal={{$d.Canal}}">{{t (index . 1)}}</a>{{end}}</p>
 <div class="grille grille-modeles">
 {{$nom := ""}}{{range $d.Types}}{{if eq (index . 0) $d.Type}}{{$nom = index . 1}}{{end}}{{end}}<section class="carte"><h2>{{tf "Modèle « %s »" (t $nom)}}{{if $d.Canal}} · {{majuscule $d.Canal}}{{end}}</h2>

@@ -12552,3 +12552,75 @@ Les 4 améliorations proposées au § 191.
 - Vérifié dans la démo (Playwright) : Températures et Docker masquées sur
   un VPS et nommées en bas, « Afficher » les remontre ; aucune erreur
   JavaScript.
+
+## 193. Navigation : fil d'Ariane, Ctrl+K complet, titres lisibles (11/12, demande de l'utilisateur : « fais tout pour navigation ») **[Fait, à valider]**
+
+Revue de la navigation (103 pages parcourues dans la démo, menu actif,
+onglets, titre, lien de retour relevés sur chacune).
+
+### 193.1 Constats
+- Retour vers la page « au-dessus » irrégulier : « ← Machines », « ← Tâches
+  planifiées », « ← Retour à web1 » sur 6 pages, rien sur les autres
+  pages de détail (alerte, incident, conteneur, application, sonde,
+  règle, tableau, adresses IPAM, installation d'Olvid, réglages).
+- Ctrl+K ne connaissait ni Réglages et la plupart de ses pages, ni
+  Modèles, Audit, IPAM, Écran mural, « Ajouter une machine », ni les
+  règles une à une. Les pages récentes et les favoris y étaient déjà
+  (§ 58) : rien à ajouter de ce côté (proposé à tort dans la revue).
+- Page d'une règle et onglet du navigateur sur une alerte : nom technique
+  (« Règle AgentMuet », « ServiceEnEchec — mirador »).
+- Pages pleines « Voir l'erreur » (tâche) et détail d'une machine : pas de
+  titre principal (h1) pour les lecteurs d'écran.
+
+### 193.2 Fil d'Ariane
+- En haut de chaque page de détail, petit et discret : « Alertes ›
+  Incidents › », « Conteneurs › vm-docker › », « Réglages › Notifications
+  › », « Machines › pve1 › ». Le titre de la page suit en dessous.
+- Calculé d'après l'adresse (`filAriane`, `navigation.go`), au même endroit
+  pour toutes les pages ; aucune lecture en base (le titre d'un tableau de
+  bord est en mémoire). Pas de fil sur les pages du menu ni sur les pages
+  qui sont des onglets d'une même rubrique (Nouvelle règle, Silences,
+  Mises à jour des agents, Configuration des agents…).
+- Compte limité à un site ou un groupe (§ 176) : seules les étapes qu'il
+  peut ouvrir (Machines, une machine, Alertes) sont montrées.
+- Les 6 liens « ← … » posés à la main sont retirés (le fil les remplace).
+- Masqué à l'impression.
+
+### 193.3 Ctrl+K complet
+- Ajoutés : Réglages et chacune de ses pages (genre « Réglage » ; Olvid
+  seulement s'il est activé, Olvid et Connexion unique pour les
+  administrateurs), Modèles de surveillance, Journal d'audit, Écran
+  mural, IPAM (s'il est activé), Explorer (s'il est activé, admin),
+  « Ajouter une machine » (action, admin).
+- Chaque règle d'alerte par son libellé, suivi du nom technique
+  (« Agent muet · AgentMuet ») : on la trouve en tapant l'un ou l'autre.
+- Les réglages lisibles en lecture seule (conservation, sauvegardes…)
+  sont proposés à tous, comme les pages elles-mêmes.
+
+### 193.4 Titres
+- Page d'une règle : « Agent muet » en titre, nom technique en petit à
+  côté ; onglet du navigateur « Agent muet — mirador ». Page d'une
+  alerte : onglet au libellé de la règle.
+- « Voir l'erreur » et détail d'une machine en pleine page : titre h1 (le
+  panneau ouvert dans la page garde son h2).
+
+### Coût
+- Fil : découpage de l'adresse à chaque page, négligeable.
+- Ctrl+K : la liste passe à 221 entrées sur la démo (22 Kio, 4 Kio
+  compressés, 8 ms), lue une fois, seulement à l'ouverture de la
+  recherche ; une lecture des règles en plus.
+
+### Menaces
+- Rien de nouveau exposé : le fil ne montre que des pages ouvertes au
+  compte ; la liste de Ctrl+K suit les droits des pages (admin, compte
+  limité refusé comme avant). Noms de machines, de conteneurs et de
+  règles insérés comme texte (gabarits échappés, `textContent` côté
+  navigateur).
+
+### Tests
+- `TestFilAriane` (22 adresses, compte limité), `TestNavigationPages`
+  (fil affiché, ancien lien retiré, titre de règle, Ctrl+K complet,
+  Olvid absent s'il n'est pas activé), `TestPanneauDetail` (fil et h1 en
+  pleine page, h2 dans le panneau).
+- Vérifié dans la démo (bureau et téléphone) : fil sur 8 pages de détail,
+  Ctrl+K « muet » et « serveur », aucune erreur JavaScript.

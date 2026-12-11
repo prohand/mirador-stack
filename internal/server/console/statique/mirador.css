@@ -1235,7 +1235,7 @@ summary.bouton:hover { filter: brightness(1.05); }
   background: var(--carte); border-left: 1px solid var(--bord-doux); box-shadow: -12px 0 32px rgba(16, 24, 40, .14); padding: 18px 22px 28px; }
 .panneau-detail:focus { outline: none; }
 .panneau-tete { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.panneau-tete h2 { margin: 0; flex: 1 1 auto; }
+.panneau-tete h2, .panneau-tete h1 { margin: 0; flex: 1 1 auto; }
 .panneau-detail .onglets, .detail-pleine-page .onglets { margin-bottom: 10px; }
 .bloc-detail { border: 1px solid var(--bord-doux); border-radius: 12px; padding: 12px 14px; margin: 12px 0 0; }
 .bloc-detail h3 { margin: 0 0 8px; font-size: 15px; }
@@ -3128,3 +3128,9 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 /* « Vérifier maintenant » et prochain contrôle sur la page Alertes (SPEC § 184). */
 .message.attention { border-color: var(--attention-trait); color: var(--attention); background: var(--attention-fond); }
 .table-alertes .prochain-controle { display: block; font-size: 11px; color: var(--doux); white-space: nowrap; margin-top: 2px; }
+
+/* Fil d'Ariane des pages de détail (SPEC § 193) : petit, au-dessus du titre. */
+.fil-ariane { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13px; color: var(--doux); }
+.fil-ariane a { color: var(--doux); text-decoration: none; }
+.fil-ariane a:hover, .fil-ariane a:focus-visible { color: var(--texte, inherit); text-decoration: underline; }
+@media print { .fil-ariane { display: none; } }

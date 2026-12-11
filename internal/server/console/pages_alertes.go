@@ -282,7 +282,7 @@ func (c *Console) pageAlerte(q *req) {
 			}
 		}
 	}
-	c.rendre(q, "alerte", a.Regle, "alertes", d)
+	c.rendre(q, "alerte", libelleRegle(a.Regle), "alertes", d)
 }
 
 // selecteurSilence : règle + machine (ou toutes les étiquettes utiles).

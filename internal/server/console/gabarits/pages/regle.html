@@ -1,5 +1,5 @@
 {{define "contenu"}}
-<h1>{{if .D.Nouvelle}}{{t "Nouvelle règle"}}{{else}}{{tf "Règle %s" .D.R.Nom}}{{end}}</h1>
+<h1>{{if .D.Nouvelle}}{{t "Nouvelle règle"}}{{else}}{{t (nomAlerte .D.R.Nom)}}{{if not (egal (nomAlerte .D.R.Nom) .D.R.Nom)}} <small class="doux">{{.D.R.Nom}}</small>{{end}}{{end}}</h1>
 {{template "onglets-regles" ""}}
 {{with .D.Test}}<section class="carte"><h2>{{t "Test sur les dernières 24 h"}}</h2>
 {{if .Erreur}}<p class="message erreur">{{majuscule (t .Erreur)}}</p>{{else}}

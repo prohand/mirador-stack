@@ -23,7 +23,6 @@ import (
 	"mirador-stack/internal/server/taches"
 	"net/http"
 	"net/netip"
-	"net/url"
 	"path"
 	"reflect"
 	"regexp"
@@ -273,12 +272,7 @@ func fonctionsFR() template.FuncMap {
 		// heure : « aujourd'hui 03:43 », « demain 03:43 » ou date (fuseau de l'interface).
 		// lienMachine : fiche d'une machine ; « mirador-server » (sondes et
 		// alertes du serveur lui-même) n'a pas de fiche : page Santé.
-		"lienMachine": func(nom string) string {
-			if nom == instanceServeur {
-				return "/mirador-health"
-			}
-			return "/machines/" + url.PathEscape(nom)
-		},
+		"lienMachine": lienMachine,
 		"heure": func(t time.Time) string {
 			loc := fuseau.Load()
 			l, n := t.In(loc), time.Now().In(loc)
@@ -930,7 +924,9 @@ type Page struct {
 	// Limite : compte limité à un site ou à un groupe (SPEC § 176) : menu
 	// réduit (Machines, Alertes, Logs), compteurs de son périmètre seulement.
 	Limite bool
-	D      any
+	// Fil : fil d'Ariane des pages de détail (SPEC § 193).
+	Fil []lienFil
+	D   any
 }
 
 // rendre affiche une page avec le menu (message « flash » consommé).
@@ -979,6 +975,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	}
 	perim := perimetreDe(q.r.Context())
 	p.Limite = perim != nil
+	p.Fil = c.filAriane(q, p.Limite)
 	if c.opt.Alertes != nil {
 		for _, a := range c.opt.Alertes.EnCours() {
 			if a.Etat == "active" && perim.voit(a.Machine()) {
