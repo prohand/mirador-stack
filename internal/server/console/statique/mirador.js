@@ -1257,7 +1257,7 @@ document.addEventListener("change", function (e) {
 })();
 
 // --- Alertes (SPEC § 28) ------------------------------------------------------
-// « Nouvelles depuis ta dernière visite » (heure de la visite précédente
+// « Nouvelles depuis votre dernière visite » (heure de la visite précédente
 // gardée dans ce navigateur), nombre d'alertes dans le titre de l'onglet,
 // refait après chaque rechargement du bloc ; menu « Silence » refermé au
 // clic ailleurs.

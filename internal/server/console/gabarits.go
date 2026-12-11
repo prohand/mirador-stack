@@ -15,6 +15,7 @@ import (
 	"html/template"
 	"io"
 	"io/fs"
+	"math"
 	"mime"
 	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
@@ -431,8 +432,9 @@ func fonctionsFR() template.FuncMap {
 			return strings.Contains(classes, "cache-o") && strings.Contains(classes, "cache-t")
 		},
 		// nombre : entier avec espace fine entre les milliers (38 214).
-		"nombre": nombreLisible,
-		"maxf":   func(a, b float64) float64 { return max(a, b) },
+		"nombre":       nombreLisible,
+		"valeurCourte": valeurCourte,
+		"maxf":         func(a, b float64) float64 { return max(a, b) },
 		// sorte : « sonde http » → « Sonde HTTP », « conteneur » → « Conteneur »
 		// (affichage seulement ; la valeur sert aux filtres).
 		"sorte": sorteLisible,
@@ -1060,6 +1062,40 @@ func coupeURL(u string) template.HTML {
 }
 
 // nombreLisible : 38214 → « 38 214 » (espace fine insécable).
+// valeurCourte : valeur d'alerte lisible, 3 chiffres et un multiple
+// (« 1,8 G », « 14,7 », « 250 m ») ; revue du 11/12 : « 1.797e+09 » dans
+// l'historique des alertes. En français (virgule) : passer par « valeur »
+// pour l'anglais.
+func valeurCourte(v float64) string {
+	if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+		return strconv.FormatFloat(v, 'g', -1, 64)
+	}
+	a, suffixe := math.Abs(v), ""
+	switch {
+	case a >= 1e15:
+		return strings.ReplaceAll(strconv.FormatFloat(v, 'g', 3, 64), ".", ",")
+	case a >= 1e12:
+		v, suffixe = v/1e12, " T"
+	case a >= 1e9:
+		v, suffixe = v/1e9, " G"
+	case a >= 1e6:
+		v, suffixe = v/1e6, " M"
+	case a >= 1e4:
+		v, suffixe = v/1e3, " k"
+	case a >= 1e3: // 1 000 à 9 999 : entier, tel quel
+		return strconv.FormatFloat(math.Round(v), 'f', 0, 64)
+	case a < 0.01:
+		return strings.ReplaceAll(strconv.FormatFloat(v, 'g', 3, 64), ".", ",")
+	}
+	return strings.ReplaceAll(strconv.FormatFloat(arrondi3(v), 'f', -1, 64), ".", ",") + suffixe
+}
+
+// arrondi3 : 3 chiffres significatifs.
+func arrondi3(v float64) float64 {
+	f, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'g', 3, 64), 64)
+	return f
+}
+
 func nombreLisible(n int) string {
 	s := strconv.Itoa(n)
 	signe := ""

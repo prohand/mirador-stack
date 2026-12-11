@@ -91,6 +91,11 @@ func cleGroupeAlerte(r resumeAlerte, vue string, sites map[string]string) (cle, 
 	case vue == "regle" || r.Machine == "":
 		return "r:" + r.Regle, libelleRegle(r.Regle), "/alerts?regle=" + url.QueryEscape(r.Regle)
 	}
+	if r.Machine == instanceServeur {
+		// Alertes du serveur lui-même (sonde vue de l'extérieur…) : pas une
+		// machine, sa page est « Santé de mirador » (revue du 11/12 : 404).
+		return r.Machine, r.Machine, "/mirador-health"
+	}
 	return r.Machine, r.Machine, "/machines/" + url.PathEscape(r.Machine)
 }
 

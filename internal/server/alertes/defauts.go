@@ -209,7 +209,7 @@ func ReglesMirador() []Regle {
 		// (mirador_habitude_*) ; rien avant ~5 jours d'historique. Gravité
 		// « info » : un écart à l'habitude n'est pas une panne.
 		m(Regle{Nom: "Inhabituel", Groupe: "hote",
-			Expr:    `mirador_habitude_valeur > on (instance, mesure) mirador_habitude_haut`,
+			Expr:    `max by (instance, mesure) (mirador_habitude_valeur) > on (instance, mesure) max by (instance, mesure) (mirador_habitude_haut)`,
 			Pour:    Duree(30 * time.Minute),
 			Gravite: Info,
 			Resume:  "{{ $labels.mesure }} inhabituel pour cette heure-ci sur {{ $labels.instance }}",
@@ -217,7 +217,7 @@ func ReglesMirador() []Regle {
 				"(14 derniers jours). Zone grise des courbes CPU et Mémoire de la fiche machine : l'habitude. " +
 				"Voir aussi « Changements avant l'alerte »."}),
 		m(Regle{Nom: "InhabituelBas", Groupe: "hote",
-			Expr:    `mirador_habitude_valeur < on (instance, mesure) mirador_habitude_bas`,
+			Expr:    `min by (instance, mesure) (mirador_habitude_valeur) < on (instance, mesure) min by (instance, mesure) (mirador_habitude_bas)`,
 			Pour:    Duree(30 * time.Minute),
 			Gravite: Info,
 			Resume:  "{{ $labels.mesure }} inhabituellement bas pour cette heure-ci sur {{ $labels.instance }}",

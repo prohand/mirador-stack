@@ -140,7 +140,7 @@
   "Les autres sont supprimées chaque jour (réimportables depuis GitHub).": "The others are deleted every day (can be re-imported from GitHub).",
   "Versions récentes gardées": "Recent versions kept",
   "Publier une version à la main": "Publish a version manually",
-  "manifeste et binaire signés sur ton poste": "manifest and binary signed on your computer",
+  "manifeste et binaire signés sur votre poste": "manifest and binary signed on your computer",
   "Manifeste signé (.json, fait par mirador-release)": "Signed manifest (.json, made by mirador-release)",
   "Binaire (mirador-agent-…-linux-amd64, 30 Mo au plus)": "Binary (mirador-agent-…-linux-amd64, 30 MB at most)",
   "Publier": "Publish",

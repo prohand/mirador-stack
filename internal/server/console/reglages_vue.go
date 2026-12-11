@@ -43,7 +43,15 @@ type donneesReglages struct {
 }
 
 func (c *Console) pageReglages(q *req) {
-	c.rendre(q, "reglages", "Réglages", "reglages", c.donneesReglages(q))
+	d := c.donneesReglages(q)
+	// Carte sans état : pas de jauge (revue du 11/12 : l'état vide donnait
+	// une jauge à 0, une barre grise sans rien dessus).
+	for _, s := range sectionsReglages {
+		if _, ok := d.Etats[s.Cle]; !ok {
+			d.Etats[s.Cle] = etatCarte{Jauge: -1}
+		}
+	}
+	c.rendre(q, "reglages", "Réglages", "reglages", d)
 }
 
 func (c *Console) donneesReglages(q *req) donneesReglages {

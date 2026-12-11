@@ -273,7 +273,7 @@
  {{/* Tuiles : filtrent par gravité (SPEC § 182) ; un 2e clic sur la tuile choisie enlève le filtre. */}}<a class="tuile critique" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "critical"}}&amp;gravite=critical{{end}}"{{if eq $v.Gravite "critical"}} aria-current="true"{{end}}><small>{{t "Critiques"}}</small><b>{{$v.Critiques}}</b></a>
  <a class="tuile avert" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "warning"}}&amp;gravite=warning{{end}}"{{if eq $v.Gravite "warning"}} aria-current="true"{{end}}><small>{{t "Avertissements"}}</small><b>{{$v.Avertissements}}</b></a>
  <a class="tuile info" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "info"}}&amp;gravite=info{{end}}"{{if eq $v.Gravite "info"}} aria-current="true"{{end}}><small>{{t "Infos"}}</small><b>{{$v.Infos}}</b></a>
- <span class="tuile"><small>{{t "Nouvelles depuis ta dernière visite"}}</small><b data-nb-nouvelles>0</b></span>
+ <span class="tuile"><small>{{t "Nouvelles depuis votre dernière visite"}}</small><b data-nb-nouvelles>0</b></span>
 </div>
 {{template "filtre-sur" $v.FiltreGravite}}
 {{if eq $v.Vue "liste"}}<section class="carte">{{template "liste-alertes" $v.Liste}}</section>

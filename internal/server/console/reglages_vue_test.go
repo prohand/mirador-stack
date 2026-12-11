@@ -259,6 +259,11 @@ func TestReglagesUtilisateursSecurite(t *testing.T) {
 			t.Errorf("accueil des réglages : %q absent", attendu)
 		}
 	}
+	// Une seule jauge (conservation) : pas de barre vide sur les cartes
+	// sans état (revue du 11/12).
+	if n := strings.Count(corps, `class="mini-jauge"`); n != 1 {
+		t.Errorf("%d jauges sur l'accueil des réglages, 1 attendue", n)
+	}
 	_, corps, _ = b.get(c, "/users")
 	for _, attendu := range []string{`<strong>admin</strong> <span class="pastille">Vous</span>`, "2FA à créer", "1 sans 2FA", `href="#nouveau"`,
 		`value="desactiver"`, `value="supprimer"`} {

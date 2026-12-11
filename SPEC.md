@@ -12428,8 +12428,37 @@ New Relic : idée seulement, aucun code.
   noms de machines filtrés (`^[A-Za-z0-9 ._:/@+-]{1,128}$`) et échappés
   dans l'expression régulière PromQL ; requêtes bornées par le lecteur
   (séries, points, 10 s, 2 à la fois) ; un agent compromis peut fausser
-  sa propre habitude (comme ses propres mesures), pas celle des autres.
+  sa propre habitude (comme ses propres mesures), pas celle des autres ;
+  les noms `mirador_habitude_*` sont réservés au serveur (refusés à
+  l'ingestion : un agent ne peut ni lever ni cacher l'alerte d'une autre
+  machine). Règles écrites avec `max by` / `min by` (instance, mesure) :
+  une série en double ne les met pas en erreur.
 - Tests : `TestHabitudes` (habitude par heure, sauvegarde de nuit apprise,
   CPU inhabituel l'après-midi, réseau coupé, pas d'habitude sous 5 jours,
   rythme, état périmé), `TestPaquets`, `TestLimites`,
   `TestHabitudeCourbe` (zone grise d'une seule machine).
+
+## 191. Revue de l'interface du 11/12 (demande de l'utilisateur) **[Bugs corrigés ; améliorations proposées, à valider]**
+
+Parcours automatique de la démo (450 pages, bureau et téléphone :
+statut, erreurs JavaScript, requêtes en échec, débordement horizontal,
+identifiants en double, champs sans libellé), puis captures des pages
+principales. Résultat : aucune erreur JavaScript, aucun débordement sur
+téléphone, aucun identifiant en double (travail du § 182 tenu).
+
+### 191.1 Bugs corrigés
+- **Lien mort** : page Alertes, vue « par machine » : le groupe des alertes
+  du serveur lui-même (`mirador-server`, ex. sonde vue de l'extérieur)
+  menait à `/machines/mirador-server` (404) ; il mène à « Santé de
+  mirador », comme ailleurs (`lienMachine`).
+- **Réglages** : les cartes sans état (Mise à jour du serveur, Page de
+  statut, IPAM, Connexion unique) montraient une jauge vide (état absent
+  = jauge à 0) ; plus de jauge sans état.
+- **Historique des alertes** : « Valeur max » écrite `1.797e+09` ; écrite
+  maintenant `1,8 G` (3 chiffres et un multiple ; `valeurCourte`).
+- **Tutoiement** : « Nouvelles depuis ta dernière visite », « sur ton
+  poste » → « votre » (l'interface vouvoie partout ailleurs).
+- Coût : nul (mise en forme d'un nombre, quelques entrées de map).
+- Tests : `TestValeurCourte`, lien du serveur dans le test des groupes
+  d'alertes, une seule jauge sur l'accueil des réglages (échoue sans la
+  correction : 5 jauges).

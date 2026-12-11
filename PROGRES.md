@@ -2949,6 +2949,14 @@ après installation** (CPU du serveur sur le VPS).
   (objectifs tenus).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## Revue de l'interface du 11/12 (SPEC § 191) **[À valider]**
+
+- 450 pages parcourues (bureau et téléphone) : aucune erreur JavaScript,
+  aucun débordement. 4 bugs corrigés (lien mort vers le serveur, jauges
+  vides des Réglages, « 1.797e+09 », tutoiement). Améliorations proposées
+  à l'utilisateur.
+- Tests : `go test ./...`, `make verif` réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -103,7 +103,7 @@
 <label>{{t "Versions récentes gardées"}} <input type="number" name="nombre" min="1" max="10" value="{{$d.Garder}}" required></label>
 {{template "code2fa"}}<button>{{t "Enregistrer"}}</button></form>{{end}}
 </div></details>
-{{if .Admin}}<details id="publier"><summary>{{t "Publier une version à la main"}} <small>{{t "manifeste et binaire signés sur ton poste"}}</small></summary><div class="corps">
+{{if .Admin}}<details id="publier"><summary>{{t "Publier une version à la main"}} <small>{{t "manifeste et binaire signés sur votre poste"}}</small></summary><div class="corps">
 <form method="post" action="/updates/publish" enctype="multipart/form-data" class="pile">{{template "csrf" .CSRF}}
 <label>{{t "Manifeste signé (.json, fait par mirador-release)"}} <input type="file" name="manifeste" accept=".json,application/json" required></label>
 <label>{{t "Binaire (mirador-agent-…-linux-amd64, 30 Mo au plus)"}} <input type="file" name="binaire" required></label>

@@ -189,11 +189,27 @@ func TestGroupesAlertesGrandParc(t *testing.T) {
 	if k, _, _ := cleGroupeAlerte(resumeAlerte{Machine: "p1", Regle: "DisqueFaible"}, "regle", sites); k != "r:DisqueFaible" {
 		t.Errorf("règle : %q", k)
 	}
+	// Alertes du serveur lui-même : vers « Santé de mirador » (revue du 11/12 : 404).
+	if _, _, lien := cleGroupeAlerte(resumeAlerte{Machine: instanceServeur, Regle: "SondeEnEchec"}, "machine", sites); lien != "/mirador-health" {
+		t.Errorf("lien du serveur : %q", lien)
+	}
 	var as []vueAlerte
 	for _, m := range []string{"p1", "p2", "l1", "m1"} {
 		as = append(as, vueAlerte{resumeAlerte: resumeAlerte{Machine: m}})
 	}
 	if r := resumeGroupe(as, "regle", sites); r != "4 machines · Paris 2, Lyon 1, + 1 site" {
 		t.Errorf("résumé : %q", r)
+	}
+}
+
+// Valeur max de l'historique des alertes : lisible (revue du 11/12).
+func TestValeurCourte(t *testing.T) {
+	for v, attendu := range map[float64]string{
+		1.797e9: "1,8 G", 14.69: "14,7", 1: "1", 0: "0", 60: "60", 9999: "9999", 25000: "25 k",
+		0.25: "0,25", 3.2e6: "3,2 M", -1.5e9: "-1,5 G", 0.004: "0,004",
+	} {
+		if g := valeurCourte(v); g != attendu {
+			t.Errorf("valeurCourte(%v) = %q, attendu %q", v, g, attendu)
+		}
 	}
 }
