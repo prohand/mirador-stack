@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/15-outils-page.js : copier, barre « Enregistrer », blocs repliables retenus, onglets-filtres, panneau de détail, vues retenues.
+// ===== js/15-page-tools.js : copier, barre « Enregistrer », blocs repliables retenus, onglets-filtres, panneau de détail, vues retenues.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Bouton « Copier » (SPEC § 36) : [data-copier="#id"] copie le texte de
 // l'élément visé (commande d'installation, token d'un équipement).

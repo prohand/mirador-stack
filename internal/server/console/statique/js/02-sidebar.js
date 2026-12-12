@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/02-menu-lateral.js : menu latéral replié / déplié, tablette.
+// ===== js/02-sidebar.js : menu latéral replié / déplié, tablette.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Menu latéral : bouton replier / déplier. Sur grand écran, le choix est
 // retenu dans le navigateur (localStorage) et l'emporte sur le réglage

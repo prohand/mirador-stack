@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/17-petits-outils.js : listes data-envoi-auto, onglet actif visible, longues aides repliées, lignes de logs semblables.
+// ===== js/17-small-tools.js : listes data-envoi-auto, onglet actif visible, longues aides repliées, lignes de logs semblables.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Liste qui envoie son formulaire dès qu'on choisit (data-envoi-auto) : le
 // bouton reste pour un navigateur sans JavaScript.

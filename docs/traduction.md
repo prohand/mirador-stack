@@ -69,7 +69,7 @@ morceaux qui ressemblent à du français) :
 
 - Un mot français peut n'avoir qu'**une** traduction (« Tableau » =
   « Table » ; le tableau de bord du menu de recherche a sa clé à part
-  dans `statique/js/06-aller-a.js`). Pour deux sens, écrire deux phrases
+  dans `statique/js/06-go-to.js`). Pour deux sens, écrire deux phrases
   françaises différentes.
 - `{{t}}`, `{{tf}}`, `{{accord}}` rendent un texte prêt pour la page (seuls
   `&`, `<`, `>` échappés) : l'apostrophe reste telle quelle, comme avant.

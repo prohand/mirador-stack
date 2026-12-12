@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/08-tri-tableaux.js : tri et filtres des tableaux (« Alertes en cours » et tous les autres).
+// ===== js/08-table-sort.js : tri et filtres des tableaux (« Alertes en cours » et tous les autres).
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Tableaux « Alertes en cours » (vue d'ensemble, fiche machine, Alertes) :
 // tri par colonne (clic sur le titre) et filtres gravité + texte, retenus

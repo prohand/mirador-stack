@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/13-actions-protegees.js : actions protégées (code 2FA), mode administration.
+// ===== js/13-protected-actions.js : actions protégées (code 2FA), mode administration.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Actions protégées (boutons data-code) : si le mode administration est
 // fermé, le code 2FA est demandé dans une petite boîte au moment d'envoyer,

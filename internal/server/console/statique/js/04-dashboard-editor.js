@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/04-editeur-tableaux.js : éditeur de tableaux : liste data-envoyer, glisser-déposer, vérification des requêtes.
+// ===== js/04-dashboard-editor.js : éditeur de tableaux : liste data-envoyer, glisser-déposer, vérification des requêtes.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Liste qui s'envoie seule quand on la change (data-envoyer) : largeur d'un
 // panneau dans l'éditeur de tableaux.

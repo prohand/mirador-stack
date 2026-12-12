@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/20-barre-haut-telephone.js : téléphone : barre du haut « à la iOS ».
+// ===== js/20-phone-top-bar.js : téléphone : barre du haut « à la iOS ».
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Téléphone : barre du haut « à la iOS » (SPEC § 86). html.defile dès que la
 // page a défilé (verre dépoli) ; html.titre-cache quand le grand titre (h1)

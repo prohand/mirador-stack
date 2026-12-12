@@ -40,7 +40,7 @@ func TestScriptMiradorParties(t *testing.T) {
 	for i, n := range noms {
 		m := reNom.FindStringSubmatch(n)
 		if m == nil {
-			t.Errorf("%s : nom attendu « NN-nom.js »", n)
+			t.Errorf("%s : nom attendu « NN-name.js »", n)
 			continue
 		}
 		if want := fmt.Sprintf("%02d", i+1); m[1] != want {
@@ -58,7 +58,7 @@ func TestScriptMiradorParties(t *testing.T) {
 			t.Errorf("%s : doit finir par un saut de ligne (sinon collé à la partie suivante)", n)
 		}
 	}
-	if !strings.HasSuffix(noms[len(noms)-1], "-double-envoi.js") {
+	if !strings.HasSuffix(noms[len(noms)-1], "-double-submit.js") {
 		t.Errorf("dernière partie : %s ; le double envoi doit rester en dernier", noms[len(noms)-1])
 	}
 	// Fichier servi = recollage ; parties non servies.

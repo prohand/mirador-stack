@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/18-menu-modifiable.js : menu réorganisable (« Modifier le menu »).
+// ===== js/18-menu-editor.js : menu réorganisable (« Modifier le menu »).
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Menu réorganisable (SPEC § 79) : « Modifier le menu » passe le menu en
 // édition. Ordinateur : glisser une entrée dans son groupe ; téléphone :

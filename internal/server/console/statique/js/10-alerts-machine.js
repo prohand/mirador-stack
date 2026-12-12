@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/10-alertes-machine.js : alertes nouvelles depuis la dernière visite, sections repliées de la page d'une machine.
+// ===== js/10-alerts-machine.js : alertes nouvelles depuis la dernière visite, sections repliées de la page d'une machine.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // --- Alertes (SPEC § 28) ------------------------------------------------------
 // « Nouvelles depuis votre dernière visite » (heure de la visite précédente

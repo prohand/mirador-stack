@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/24-conteneurs-favoris.js : Conteneurs, tableaux favoris.
+// ===== js/24-containers-favorites.js : Conteneurs, tableaux favoris.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Conteneurs (SPEC § 123) : recherche, filtres (Tous, Problèmes, Arrêtés,
 // Sans test de santé), vue « Par projet » ou « Liste » retenue dans le

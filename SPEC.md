@@ -13614,17 +13614,17 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 
 ### 213.1 Ce qui est fait
 - `internal/server/console/statique/js/` : **28 parties**, une par sujet
-  (`01-base.js`, `12-logs.js`, `21-en-ce-moment.js`…), de 34 à 286 lignes.
-  Mode d'emploi : `statique/js/LISEZMOI.md`.
+  (`01-base.js`, `12-logs.js`, `21-live-now.js`…), de 34 à 286 lignes.
+  Mode d'emploi : `statique/js/README.md`.
 - Au démarrage, le serveur les recolle dans l'ordre de leur numéro et les
   sert sous le même nom qu'avant, `/static/mirador.js` : une requête, même
   cache, même ordre d'exécution. Les parties ne sont pas servies à part.
 - **Aucune ligne de code changée** : le recollage sans les en-têtes ajoutés
   est identique, octet pour octet, à l'ancien fichier (vérifié).
-- Chaque partie commence par `// ===== js/NN-nom.js : sujet` : dans les
+- Chaque partie commence par `// ===== js/NN-name.js : sujet` : dans les
   outils du navigateur, cette ligne dit de quel fichier vient le code.
 - Fonctions partagées : `T`, `mettre`, `echapLibre` (`01-base.js`),
-  `miradorMenuTri` (`05-vue-ensemble.js`). `28-double-envoi.js` reste la
+  `miradorMenuTri` (`05-overview.js`). `28-double-submit.js` reste la
   dernière (son écouteur « submit » passe après les autres).
 
 ### 213.2 Pas fait (pour plus tard, si utile)

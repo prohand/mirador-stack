@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/27-bande-passante-direct.js : bande passante « En direct ».
+// ===== js/27-bandwidth-live.js : bande passante « En direct ».
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Bande passante « ● En direct » (maquette du 30/11) : un seul flux pour la
 // page (EventSource) ; chaque seconde, reçu et envoyé de chaque machine

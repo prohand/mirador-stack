@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/06-aller-a.js : recherche rapide « Aller à… » (Ctrl+K), récents, favoris.
+// ===== js/06-go-to.js : recherche rapide « Aller à… » (Ctrl+K), récents, favoris.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Recherche rapide (Ctrl+K ou bouton « Aller à… », SPEC § 58) : machines,
 // conteneurs, sondes, services, tableaux, pages et actions. La liste est lue

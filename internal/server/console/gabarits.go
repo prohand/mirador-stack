@@ -82,7 +82,7 @@ func init() {
 const dossierPartiesJS = "statique/js"
 
 // scriptMirador : mirador.js recollé à partir de ses parties
-// (statique/js/NN-nom.js), dans l'ordre de leur numéro. SPEC § 213 : un
+// (statique/js/NN-name.js), dans l'ordre de leur numéro. SPEC § 213 : un
 // seul fichier de 3 700 lignes devenait dur à relire ; le découpage ne
 // change rien pour le navigateur (une seule requête, même script, même
 // ordre d'exécution). Fait une fois au démarrage (~0,2 Mio gardés).

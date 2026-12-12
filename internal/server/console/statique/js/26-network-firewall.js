@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/26-reseau-pare-feu.js : « Mon réseau », choix d'un pare-feu, actions de masse, bande passante 15 min.
+// ===== js/26-network-firewall.js : « Mon réseau », choix d'un pare-feu, actions de masse, bande passante 15 min.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // « Mon réseau » (SPEC § 138) : au survol d'un bloc ou d'un lien, ses
 // chemins ressortent et les autres s'atténuent.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/07-clavier-code-2fa.js : raccourcis clavier, champ du code 2FA des actions sensibles.
+// ===== js/07-keyboard-2fa-code.js : raccourcis clavier, champ du code 2FA des actions sensibles.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Raccourcis clavier (SPEC § 182, revue de l'interface, A9) :
 //   « ⌘ K » affiché sur Mac (Ctrl+K y marche aussi) ;

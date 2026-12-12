@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/09-theme-aides.js : thème, champs du fournisseur DNS du certificat, aides affichées ou masquées.
+// ===== js/09-theme-help.js : thème, champs du fournisseur DNS du certificat, aides affichées ou masquées.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // --- Thème par utilisateur (SPEC § 25) ------------------------------------------
 // Sélecteur Jour / Nuit / Auto en bas du menu : le thème change tout de

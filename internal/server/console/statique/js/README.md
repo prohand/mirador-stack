@@ -7,13 +7,13 @@ sous un seul nom : `/static/mirador.js` (une requête, gardée en cache).
 ## Règles
 
 - **L'ordre compte** : les parties s'exécutent l'une après l'autre, comme
-  avant le découpage. `28-double-envoi.js` doit rester la dernière (son
+  avant le découpage. `28-double-submit.js` doit rester la dernière (son
   écouteur « submit » passe après tous les autres).
 - **Fonctions partagées** (définies une fois, utilisables partout après) :
   - `T`, `mettre`, `echapLibre` : `01-base.js` ;
-  - `miradorMenuTri` : `05-vue-ensemble.js`.
+  - `miradorMenuTri` : `05-overview.js`.
 - Chaque partie commence par l'en-tête de licence et une ligne
-  `// ===== js/NN-nom.js : …` : dans les outils du navigateur, chercher
+  `// ===== js/NN-name.js : …` : dans les outils du navigateur, chercher
   cette ligne dans `mirador.js` pour savoir de quel fichier vient le code.
 - Nouvelle partie : prendre le numéro qui la place au bon endroit (on peut
   renuméroter, rien d'autre ne dépend des noms).

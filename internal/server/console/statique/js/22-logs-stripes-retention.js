@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/22-logs-teinte-conservation.js : logs : une ligne sur deux teintée ; conservation des données.
+// ===== js/22-logs-stripes-retention.js : logs : une ligne sur deux teintée ; conservation des données.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Logs : une ligne sur deux légèrement teintée (retour du 20/11 : « on ne
 // voit pas bien la séparation »). Seules les lignes visibles comptent

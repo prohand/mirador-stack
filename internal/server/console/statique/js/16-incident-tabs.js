@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/16-incident-onglets.js : frise d'un incident, page d'une machine en onglets.
+// ===== js/16-incident-tabs.js : frise d'un incident, page d'une machine en onglets.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Frise d'un incident (SPEC § 54) : position des points et de la bande
 // (data-x, data-l en %), posée par le script (pas de style dans la page).

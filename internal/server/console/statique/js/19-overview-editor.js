@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/19-vue-modifiable.js : vue d'ensemble réorganisable (« Modifier la vue »).
+// ===== js/19-overview-editor.js : vue d'ensemble réorganisable (« Modifier la vue »).
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Vue d'ensemble réorganisable (SPEC § 83) : « Modifier la vue » passe les
 // cartes en édition. Ordinateur : glisser une carte (les tuiles entre

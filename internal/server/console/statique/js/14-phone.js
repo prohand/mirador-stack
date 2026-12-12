@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/14-telephone.js : téléphone : bouton « Plus », tableaux en cartes.
+// ===== js/14-phone.js : téléphone : bouton « Plus », tableaux en cartes.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Téléphone (SPEC § 34.4) : bouton « Plus » de la barre du bas. Il ouvre ou
 // ferme tout le menu, affiché en plein écran au-dessus de la barre.

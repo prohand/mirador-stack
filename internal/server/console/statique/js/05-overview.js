@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/05-vue-ensemble.js : menu « Trier » (miradorMenuTri), tableau de la vue d'ensemble, carte « Le parc sur 24 h ».
+// ===== js/05-overview.js : menu « Trier » (miradorMenuTri), tableau de la vue d'ensemble, carte « Le parc sur 24 h ».
 // Partie de mirador.js : collée à la suite des autres au démarrage du
-// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // miradorMenuTri : menu « Trier » (téléphone) des tableaux triés par clé
 // « colonne:sens » (parc, alertes en cours). En cartes, leurs titres de
