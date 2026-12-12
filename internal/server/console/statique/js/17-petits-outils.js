@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// ===== js/17-petits-outils.js : listes data-envoi-auto, onglet actif visible, longues aides repliées, lignes de logs semblables.
+// Partie de mirador.js : collée à la suite des autres au démarrage du
+// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+
+// Liste qui envoie son formulaire dès qu'on choisit (data-envoi-auto) : le
+// bouton reste pour un navigateur sans JavaScript.
+document.addEventListener("change", function (ev) {
+  var c = ev.target;
+  if (c && c.hasAttribute && c.hasAttribute("data-envoi-auto") && c.form && (c.value || !c.required)) { c.form.submit(); }
+});
+
+// Téléphone : l'onglet actif d'une ligne d'onglets qui défile de côté est
+// amené dans l'écran (audit du 19/11 : onglets sur une seule ligne).
+// Fondu sur le bord qui cache encore des onglets (retour du 20/11).
+(function () {
+  function bords(nav) {
+    var reste = nav.scrollWidth - nav.clientWidth;
+    nav.classList.toggle("plus-g", reste > 2 && nav.scrollLeft > 2);
+    nav.classList.toggle("plus-d", reste > 2 && nav.scrollLeft < reste - 2);
+  }
+  document.querySelectorAll(".onglets").forEach(function (nav) {
+    var a = nav.querySelector(".actif, [aria-current]");
+    if (a && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2);
+    }
+    bords(nav);
+    nav.addEventListener("scroll", function () { bords(nav); }, { passive: true });
+  });
+  window.addEventListener("resize", function () { document.querySelectorAll(".onglets").forEach(bords); });
+})();
+
+// Téléphone : longues aides (plus de 140 caractères) repliées sur deux
+// lignes, avec « Lire la suite » : les données arrivent dès le premier
+// écran (audit du 19/11). « Sans aides » (menu) les cache toujours toutes.
+(function () {
+  if (!window.matchMedia || !window.matchMedia("(max-width: 640px)").matches) { return; }
+  // Aides, et paragraphes d'introduction posés directement sous le titre.
+  document.querySelectorAll("main .aide, main > p.sous, main > p:not([class])").forEach(function (el) {
+    if (el.parentElement.closest(".aide") || el.closest("form, table, details") || el.textContent.trim().length <= 140) { return; }
+    el.classList.add("aide-repliee");
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "lien lire-suite";
+    b.textContent = T("Lire la suite");
+    b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", function () {
+      var ouvert = el.classList.toggle("aide-repliee") === false;
+      b.textContent = ouvert ? T("Réduire") : T("Lire la suite");
+      b.setAttribute("aria-expanded", ouvert ? "true" : "false");
+    });
+    el.insertAdjacentElement("afterend", b);
+  });
+})();
+
+// Logs : lignes semblables repliées (SPEC § 77). Le serveur marque les
+// lignes ; ici, la case « Replier les lignes semblables » (retenue par ce
+// navigateur) et « tout voir » d'un groupe. Sans JavaScript : tout visible.
+(function () {
+  var t = document.querySelector("[data-logs-table]"), caseR = document.querySelector("[data-replier-semblables]");
+  if (!t) { return; }
+  var cle = "mirador-logs-replier", replier = true;
+  try { replier = window.localStorage.getItem(cle) !== "0"; } catch (e) { /* stockage refusé */ }
+  t.classList.toggle("replie-semblables", replier);
+  if (caseR) {
+    caseR.checked = replier;
+    caseR.addEventListener("change", function () {
+      t.classList.toggle("replie-semblables", caseR.checked);
+      try { window.localStorage.setItem(cle, caseR.checked ? "1" : "0"); } catch (e) { /* rien */ }
+    });
+  }
+  t.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-ouvrir-groupe]");
+    if (!b) { return; }
+    e.stopPropagation();
+    var ouvert = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", ouvert ? "true" : "false");
+    t.querySelectorAll('tr.logs-semblable[data-groupe="' + b.getAttribute("data-ouvrir-groupe") + '"]').forEach(function (tr) { tr.classList.toggle("montree", ouvert); });
+    b.querySelector("u").textContent = ouvert ? T("replier") : T("tout voir");
+  });
+})();
+

@@ -3117,6 +3117,15 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : aucun.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## `mirador.js` découpé en 28 parties (SPEC § 213) **[À valider]**
+
+- `statique/js/NN-nom.js`, une partie par sujet ; recollées au démarrage
+  en un seul `/static/mirador.js` (rien ne change pour le navigateur).
+- Code identique octet pour octet (hors en-têtes ajoutés).
+- Coût : +0,6 Kio compressé, ~0,2 Mio de RAM, 0,1 ms au démarrage.
+- Tests : `go test ./...`, `TestScriptMiradorParties` (avec `node
+  --check`), 37 pages ouvertes dans Chromium sans erreur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

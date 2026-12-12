@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// ===== js/26-reseau-pare-feu.js : « Mon réseau », choix d'un pare-feu, actions de masse, bande passante 15 min.
+// Partie de mirador.js : collée à la suite des autres au démarrage du
+// serveur (voir js/LISEZMOI.md). Mode strict donné par 01-base.js.
+
+// « Mon réseau » (SPEC § 138) : au survol d'un bloc ou d'un lien, ses
+// chemins ressortent et les autres s'atténuent.
+(function () {
+  var svg = document.querySelector('[data-flux-sankey]');
+  if (!svg) return;
+  var rubans = svg.querySelectorAll('path.ruban');
+  function eteindre() {
+    svg.classList.remove('focus');
+    rubans.forEach(function (r) { r.classList.remove('fort'); });
+  }
+  function allumer(test) {
+    svg.classList.add('focus');
+    rubans.forEach(function (r) { r.classList.toggle('fort', test(r)); });
+  }
+  svg.addEventListener('mouseover', function (e) {
+    var r = e.target.closest('path.ruban');
+    if (r) { allumer(function (x) { return x === r; }); return; }
+    var n = e.target.closest('g.noeud[data-cle]');
+    if (n) {
+      var cle = n.getAttribute('data-cle');
+      allumer(function (x) { return x.getAttribute('data-a') === cle || x.getAttribute('data-b') === cle; });
+      return;
+    }
+    eteindre();
+  });
+  svg.addEventListener('mouseleave', eteindre);
+})();
+
+// Choix d'un pare-feu (SPEC § 140) : la pastille choisie est rendue visible
+// dans la barre qui défile (téléphone, parc de plus de 8 pare-feu).
+(function () {
+  var actif = document.querySelector('.flux-choix-pf .choix.actif');
+  var barre = actif && actif.parentElement;
+  if (!barre || barre.scrollWidth <= barre.clientWidth) return;
+  barre.scrollLeft = Math.max(0, actif.offsetLeft - barre.offsetLeft - 16);
+})();
+
+// Machines, actions de masse (SPEC § 141) : compte des machines cochées,
+// case « tout cocher » d'un bloc. Sans JavaScript, la barre marche aussi.
+(function () {
+  var barre = document.querySelector('[data-barre-masse]');
+  if (!barre) return;
+  var nombre = barre.querySelector('[data-masse-nombre]');
+  function compter() {
+    var n = document.querySelectorAll('input[data-masse]:checked').length;
+    nombre.textContent = n ? mettre(n > 1 ? T("%d machines cochées") : T("%d machine cochée"), n) : T("Cocher des machines (présentation « Tableau »)");
+    barre.classList.toggle('active', n > 0);
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.matches && t.matches('input[data-masse-tout]')) {
+      var table = t.closest('table');
+      table.querySelectorAll('input[data-masse]').forEach(function (c) { c.checked = t.checked; });
+    }
+    if (t.matches && t.matches('input[data-masse], input[data-masse-tout]')) compter();
+  });
+  compter();
+})();
+
+// Bande passante, période 15 min (maquette du 30/11) : « dernière il y a
+// N s » et petite barre jusqu'au prochain rechargement du corps de la page
+// (data-rafraichir : seulement quand l'onglet est visible).
+(function () {
+  var b = document.querySelector("[data-bp-auto]");
+  if (!b) { return; }
+  var periode = parseInt(b.getAttribute("data-bp-auto"), 10) || 30;
+  var ilya = b.querySelector("[data-bp-il-y-a]"), barre = b.querySelector("[data-bp-progres]");
+  var derniere = Date.now();
+  function tic() {
+    if (document.hidden) { return; }
+    var s = Math.max(0, Math.floor((Date.now() - derniere) / 1000));
+    ilya.textContent = s < 60 ? s + " s" : Math.floor(s / 60) + " min";
+    barre.style.width = Math.min(100, 100 * s / periode) + "%"; // CSSOM : permis par la CSP
+  }
+  document.addEventListener("mirador:fragment", function () { derniere = Date.now(); tic(); });
+  setInterval(tic, 1000);
+  tic();
+})();
+

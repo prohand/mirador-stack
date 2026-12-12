@@ -13604,3 +13604,53 @@ Demande : « monte à 1000 sondes » (avant : 50, `essais.MaxSondes`).
   machine), le nom est montré sans « - machine » (« SSH ») ; nom complet
   au survol. Alertes et notifications gardent le nom complet.
   Test : `TestNomCourtSonde`, `TestSondesParMachine`.
+
+## 213. `mirador.js` découpé en parties (demande du 12/12) **[Fait, à valider]**
+
+Demande : l'interface va encore beaucoup évoluer ; `mirador.js` (3 673
+lignes, un seul fichier) devenait dur à relire et à maintenir seul.
+Écartés le 12/12 : Rust (objectifs déjà tenus en Go,
+réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
+
+### 213.1 Ce qui est fait
+- `internal/server/console/statique/js/` : **28 parties**, une par sujet
+  (`01-base.js`, `12-logs.js`, `21-en-ce-moment.js`…), de 34 à 286 lignes.
+  Mode d'emploi : `statique/js/LISEZMOI.md`.
+- Au démarrage, le serveur les recolle dans l'ordre de leur numéro et les
+  sert sous le même nom qu'avant, `/static/mirador.js` : une requête, même
+  cache, même ordre d'exécution. Les parties ne sont pas servies à part.
+- **Aucune ligne de code changée** : le recollage sans les en-têtes ajoutés
+  est identique, octet pour octet, à l'ancien fichier (vérifié).
+- Chaque partie commence par `// ===== js/NN-nom.js : sujet` : dans les
+  outils du navigateur, cette ligne dit de quel fichier vient le code.
+- Fonctions partagées : `T`, `mettre`, `echapLibre` (`01-base.js`),
+  `miradorMenuTri` (`05-vue-ensemble.js`). `28-double-envoi.js` reste la
+  dernière (son écouteur « submit » passe après les autres).
+
+### 213.2 Pas fait (pour plus tard, si utile)
+- Charger seulement les parties utiles à chaque page (comme uPlot, § 182) :
+  gain faible (50 Kio compressés, gardés en cache un an), et risque qu'un
+  bloc rechargé en fond ou un panneau de détail ait besoin d'une partie
+  absente de la page d'origine.
+
+### Coût (mesuré)
+- Script servi : 183 742 → 191 524 octets (+7,8 Kio d'en-têtes) ;
+  compressé : 50 712 → 51 345 octets (+0,6 Kio).
+- Démarrage : recollage 0,1 ms (la compression gzip, ~9 ms, existait déjà).
+- RAM : ~0,2 Mio gardés (le script recollé ; avant, il était lu
+  directement dans le binaire).
+- CPU en service : aucun changement.
+
+### Menaces
+- Aucune nouvelle : mêmes fichiers embarqués, même CSP, rien de servi en
+  plus. Une partie mal formée casserait tout le script : la CI le voit
+  (`node --check` dans le test).
+
+### Tests
+- `console` : `TestScriptMiradorParties` (numéros sans trou, en-têtes,
+  double envoi en dernier, fichier servi = recollage, parties non servies,
+  syntaxe avec `node --check`) ; `TestScriptSansFormAction` et
+  `TestRaccourcisEtTriTelephone` lisent le script recollé.
+- `go test ./...` réussi.
+- Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
+  chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
