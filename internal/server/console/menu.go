@@ -219,7 +219,7 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 	case "taches":
 		l.Compteur, l.AideCompteur = p.NbTaches, "Tâches suivies en échec ou en retard"
 	case "alertes":
-		l.Compteur = p.NbAlertes
+		l.Compteur, l.ClasseCompteur = p.NbAlertes, p.ClasseAlertes
 	case "sante":
 		l.Compteur, l.ClasseCompteur, l.AideCompteur = p.NbSante, "attention", "Services de mirador à regarder"
 	}
