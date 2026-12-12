@@ -3149,3 +3149,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .cases-sauf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 4px 14px; }
 /* Heures du dernier essai et du prochain sous l'état (page Sondes, retour du 12/12). */
 .heures-essai { font-size: .78em; line-height: 1.3; white-space: nowrap; }
+/* Page Sondes, vue par machine (beaucoup de sondes, retour du 12/12). */
+.groupe-sondes { border-top: 1px solid var(--bord); padding: 6px 0; }
+.groupe-sondes > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
+.groupe-sondes > .aide { margin: 2px 0 6px 22px; }
+.vue-sondes { margin: 6px 0; gap: 8px; align-items: center; }

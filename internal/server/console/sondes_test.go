@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -270,5 +271,73 @@ func TestHeuresEssai(t *testing.T) {
 	}
 	if der, pro, _ := heuresEssai(lues, s, "autre", d); der != "" || pro != "" {
 		t.Error("sans essai lu : rien à montrer")
+	}
+}
+
+// Beaucoup de sondes (retour du 12/12) : au-delà de 30, rangées par
+// machine (ou adresse visée), groupes à problème d'abord, groupes sans
+// problème repliés et non envoyés ; vue « Liste » au choix ; lien d'un
+// groupe replié vers ses sondes.
+func TestSondesParMachine(t *testing.T) {
+	b := nouveauBanc(t)
+	var liste []essais.Sonde
+	var series []serieTest
+	ajout := func(nom, machine, cible string, ok float64) {
+		liste = append(liste, essais.Sonde{Nom: nom, Type: essais.TCP, Cible: cible, Depuis: "lan", Machine: machine})
+		series = append(series, serieTest{[]string{"__name__", "mirador_sonde_succes", "instance", "lan", "job", "sondes", "sonde", nom}, constante(ok)})
+	}
+	for i := range 20 {
+		ajout(fmt.Sprintf("TCP %d - nas", 1000+i), "nas", fmt.Sprintf("192.168.1.5:%d", 1000+i), 1)
+	}
+	for i := range 15 {
+		v := 1.0
+		if i == 3 {
+			v = 0 // une sonde de web1 en échec
+		}
+		ajout(fmt.Sprintf("TCP %d - web1", 2000+i), "web1", fmt.Sprintf("192.168.1.6:%d", 2000+i), v)
+	}
+	for i := range 5 {
+		ajout(fmt.Sprintf("TCP %d - 192.168.1.30", 3000+i), "", fmt.Sprintf("192.168.1.30:%d", 3000+i), 1)
+	}
+	b.machinesApprouvees(t, "nas", "web1")
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('lan', 'approuvee', 'collecteur', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := flotte.EnregistrerSondes(t.Context(), b.c.db, liste, "test", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	b.metriquesSimulees(t, series)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(cl, "/probes")
+	for _, attendu := range []string{`class="actif" href="/probes?vue=machine"`, "plus de 30 sondes : rangées par machine",
+		`<span class="pastille erreur">1 en échec</span>`, `href="/probes?machine=nas&amp;vue=liste">Voir les 20 sondes</a>`,
+		`href="/probes?hote=192.168.1.30&amp;vue=liste">Voir les 5 sondes</a>`, "(sans machine)", "TCP 2003 - web1</strong>"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("vue par machine : %q absent", attendu)
+		}
+	}
+	if i := strings.Index(corps, `class="groupe-sondes"`); i < 0 || !strings.Contains(corps[i:], `<table data-cartes data-sans-filtre>`) || strings.Contains(corps[i:], `machine-liee petite`) {
+		t.Error("tableau d'un groupe : sans colonne Machine ni filtre répété")
+	}
+	if strings.Contains(corps, "TCP 1000 - nas</strong>") {
+		t.Error("groupe sans problème replié : ses lignes ne doivent pas être envoyées")
+	}
+	if i, j := strings.Index(corps, "TCP 2003 - web1"), strings.Index(corps, "Voir les 20 sondes"); i < 0 || j < 0 || i > j {
+		t.Error("groupe à problème d'abord")
+	}
+	// Vue « Liste » choisie : toutes les lignes, sans groupes.
+	_, corps, _ = b.get(cl, "/probes?vue=liste")
+	if strings.Contains(corps, `class="groupe-sondes"`) || !strings.Contains(corps, "TCP 1000 - nas</strong>") || !strings.Contains(corps, `name="vue" value="liste"`) {
+		t.Error("vue liste : toutes les sondes, choix gardé dans la recherche")
+	}
+	// Lien d'un groupe sans machine : ses 5 sondes seulement.
+	_, corps, _ = b.get(cl, "/probes?hote=192.168.1.30&vue=liste")
+	if strings.Count(corps, "- 192.168.1.30</strong>") != 5 || strings.Contains(corps, "- nas</strong>") || !strings.Contains(corps, "l&#39;adresse « 192.168.1.30 »") {
+		t.Error("filtre sur l'adresse")
+	}
+	// Peu de sondes (recherche) : liste d'office.
+	_, corps, _ = b.get(cl, "/probes?q=web1")
+	if strings.Contains(corps, `class="groupe-sondes"`) || strings.Count(corps, "- web1</strong>") != 15 {
+		t.Error("15 sondes montrées : liste attendue")
 	}
 }

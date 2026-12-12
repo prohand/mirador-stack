@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"math"
+	"net"
 	"net/url"
 	"slices"
 	"sort"
@@ -86,6 +87,30 @@ type donneesSondes struct {
 	Caches int // sondes masquées par la recherche ou le filtre
 	// Decouverte : services trouvés sur le LAN (SPEC § 197), admin seulement.
 	Decouverte *vueDecouverte
+	// Beaucoup de sondes (retour du 12/12) : au-delà de SeuilGroupesSondes
+	// sondes montrées, rangées par machine (ou par adresse visée si la
+	// sonde n'a pas de machine) ; groupes sans problème repliés. Vue :
+	// « machine » ou « liste » (choisie, sinon d'après le nombre).
+	Groupes      []groupeSondes
+	Vue          string
+	VueAuto      bool // pas de choix : la page a décidé
+	SeuilGroupes int
+}
+
+// SeuilGroupesSondes : sondes montrées au-delà desquelles la page les
+// range par machine.
+const SeuilGroupesSondes = 30
+
+// groupeSondes : sondes d'une machine (ou d'une adresse).
+type groupeSondes struct {
+	Titre   string
+	Machine bool   // Titre est une machine du parc (lien vers sa fiche)
+	Lien    string // page Sondes filtrée sur le groupe
+	Lignes  []ligneSonde
+	Total   int
+	Echecs  int
+	Lentes  int
+	Replie  bool // sans problème : seulement l'en-tête
 }
 
 // ajoutSonde : panneau « + Ajouter une sonde » en haut de la page (retour du
@@ -153,7 +178,7 @@ func (c *Console) nbSondesEnEchec(ctx context.Context, t time.Time) int {
 
 func (c *Console) pageSondes(q *req) {
 	ctx := q.r.Context()
-	d := donneesSondes{Depuis: []string{essais.ServeurLocal}, Toutes: c.nomsMachines(ctx), EnEssai: enEssai(q),
+	d := donneesSondes{SeuilGroupes: SeuilGroupesSondes, Depuis: []string{essais.ServeurLocal}, Toutes: c.nomsMachines(ctx), EnEssai: enEssai(q),
 		Q: strings.TrimSpace(q.r.URL.Query().Get("q")), Probleme: q.r.URL.Query().Get("filtre") == "probleme"}
 	// Tuiles OK / En échec / Lentes cliquables (demande du 10/12) : filtre
 	// sur un état, valeurs d'une liste fermée.
@@ -172,17 +197,22 @@ func (c *Console) pageSondes(q *req) {
 		c.flash(q, "", err.Error())
 	}
 	// Depuis une fiche (§ 68) : une seule sonde, ou celles d'une machine.
-	if nom, machine := q.r.URL.Query().Get("sonde"), q.r.URL.Query().Get("machine"); nom != "" || machine != "" {
+	// « hote » : sondes sans machine visant cette adresse (groupe replié
+	// de la vue par machine, retour du 12/12).
+	if nom, machine, hote := q.r.URL.Query().Get("sonde"), q.r.URL.Query().Get("machine"), q.r.URL.Query().Get("hote"); nom != "" || machine != "" || hote != "" {
 		garde := liste[:0]
 		for _, s := range liste {
-			if (nom != "" && s.Nom == nom) || (machine != "" && s.Machine == machine) {
+			if (nom != "" && s.Nom == nom) || (machine != "" && s.Machine == machine) || (hote != "" && s.Machine == "" && hoteSonde(s) == hote) {
 				garde = append(garde, s)
 			}
 		}
 		liste = garde
 		d.FiltreSur = filtreSur{q.Tf("la sonde « %s »", nom), "/probes"}
-		if nom == "" {
+		switch {
+		case machine != "":
 			d.FiltreSur.Texte = q.Tf("la machine « %s »", machine)
+		case hote != "" && nom == "":
+			d.FiltreSur.Texte = q.Tf("l'adresse « %s »", hote)
 		}
 	}
 	// Panneau d'ajout : machine choisie → son bloc (adresses, ports proposés).
@@ -301,7 +331,86 @@ func (c *Console) pageSondes(q *req) {
 	if q.admin() && d.FiltreSur.Texte == "" {
 		d.Decouverte = c.decouvertes(ctx, q.t)
 	}
+	// Vue par machine : choisie, ou d'office au-delà du seuil.
+	d.Vue = q.r.URL.Query().Get("vue")
+	if d.Vue != "liste" && d.Vue != "machine" {
+		d.Vue, d.VueAuto = "liste", true
+		if len(d.Lignes) > SeuilGroupesSondes {
+			d.Vue = "machine"
+		}
+	}
+	if d.Vue == "machine" {
+		d.Groupes = grouperSondes(d.Lignes, len(d.Lignes) > SeuilGroupesSondes)
+	}
 	c.rendre(q, "sondes", "Sondes", "sondes", d)
+}
+
+// hoteSonde : adresse ou nom visé par la sonde, sans port ni chemin
+// (« 192.168.1.30 », « cloud.exemple.fr »).
+func hoteSonde(s essais.Sonde) string {
+	c := s.Cible
+	if u, err := url.Parse(c); err == nil && u.Host != "" {
+		return u.Hostname()
+	}
+	if h, _, err := net.SplitHostPort(c); err == nil {
+		return h
+	}
+	return c
+}
+
+// grouperSondes : lignes rangées par machine (ou par adresse visée pour
+// les sondes sans machine). Groupes à problème d'abord (les plus touchés
+// en tête), puis les machines du parc, puis les adresses, par nom. replier : groupes sans problème repliés (leurs
+// lignes ne sont pas envoyées : page légère avec des centaines de sondes).
+func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
+	index := map[string]int{}
+	var gs []groupeSondes
+	for _, l := range lignes {
+		cle, titre, machine := "m:"+l.S.Machine, l.S.Machine, true
+		if l.S.Machine == "" {
+			titre = hoteSonde(l.S)
+			cle, machine = "h:"+titre, false
+		}
+		i, ok := index[cle]
+		if !ok {
+			i = len(gs)
+			index[cle] = i
+			lien := "/probes?machine=" + url.QueryEscape(titre)
+			if !machine {
+				lien = "/probes?hote=" + url.QueryEscape(titre)
+			}
+			gs = append(gs, groupeSondes{Titre: titre, Machine: machine, Lien: lien + "&vue=liste"})
+		}
+		g := &gs[i]
+		g.Lignes = append(g.Lignes, l)
+		g.Total++
+		switch l.ClasseLigne {
+		case "echec":
+			g.Echecs++
+		case "lente":
+			g.Lentes++
+		}
+	}
+	// Un seul groupe : rien à replier (son lien ramènerait ici).
+	for i := range gs {
+		if replier && len(gs) > 1 && gs[i].Echecs == 0 && gs[i].Lentes == 0 {
+			gs[i].Replie, gs[i].Lignes = true, nil
+		}
+	}
+	sort.SliceStable(gs, func(i, j int) bool {
+		a, b := gs[i], gs[j]
+		if a.Echecs != b.Echecs {
+			return a.Echecs > b.Echecs
+		}
+		if a.Lentes != b.Lentes {
+			return a.Lentes > b.Lentes
+		}
+		if a.Machine != b.Machine { // machines du parc avant les adresses
+			return a.Machine
+		}
+		return strings.ToLower(a.Titre) < strings.ToLower(b.Titre)
+	})
+	return gs
 }
 
 // heuresEssai : heure du dernier essai et du prochain (dernier +

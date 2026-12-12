@@ -13424,3 +13424,99 @@ Le § 207 avait corrigé le point des groupes, pas ce compteur.
 - `console` : `TestCompteurAlertesCouleur` (aucune, info seule, info +
   avertissement, critique avant ou après, critique en attente, critique
   hors périmètre ; le lien du menu reprend la couleur).
+
+## 209. Nom par défaut des sondes proposées (retour du 12/12) **[Fait, à valider]**
+
+Retour : modèle voulu « PING - dhcp-dns02 », « SSH - dhcp-dns02 » ; le
+numéro de port seulement s'il n'est pas standard (« SSH 2222 - … »).
+
+### 209.1 Ce qui est fait
+- Nom : type d'abord, puis « - », puis la machine (avant : « nas SSH 22 »).
+- Port écrit seulement s'il n'est pas le port habituel : SSH 22, HTTP 80,
+  HTTPS 443. « HTTPS 8443 - nas », « HTTP 8080 - nas ». TCP et TLS n'ont
+  pas de port habituel : « TCP 9999 - nas ».
+- Service connu par son port : son nom (« Proxmox - pve1 », « MySQL - db »).
+  Le port reste si le même nom va avec plusieurs ports (« SMB 445 - nas »,
+  « DSM 5001 - nas ») pour que deux sondes n'aient pas le même nom.
+- Ping : « PING - nas » ; plusieurs adresses : « PING 10.10.0.5 - nas ».
+- Partout où un nom est proposé : bloc Sondes de la fiche machine, panneau
+  « Depuis une machine » de la page Sondes, services trouvés sur le LAN
+  (§ 197 ; sans machine connue : « Proxmox - 192.168.1.30 »).
+- Les sondes déjà créées gardent leur nom (renommer : « Modifier »).
+- Toujours 48 caractères au plus : la machine est raccourcie.
+
+### Coût
+- Aucun (texte calculé à l'affichage).
+
+### Menaces
+- Aucune : même liste de caractères permis, nom revérifié à
+  l'enregistrement.
+
+### Tests
+- `console` : `TestProposerSonde` (12 cas : ports standard ou non,
+  services connus, noms partagés), `TestNomSondeLong`, `TestSondesMachine`,
+  `TestDecouverteSondes`.
+
+## 210. Heures du dernier essai et du prochain, page Sondes (retour du 12/12) **[Fait, à valider]**
+
+### 210.1 Ce qui est fait
+- Sous l'état de chaque sonde : « Dernier essai 14:32:05 » et « Prochain
+  vers 14:33:05 », au fuseau de la console.
+- Dernier essai : horodatage du dernier point de `mirador_sonde_succes`
+  (posé à la fin de l'essai par le collecteur ou le serveur).
+- Prochain : dernier + intervalle de la sonde (comme `essais.Tourner`) ;
+  « vers » car l'essai dure quelques ms à 10 s. Heure dépassée (essai en
+  cours, collecteur en retard) : « Prochain imminent ».
+- Rien d'écrit si la sonde n'a pas d'essai récent.
+
+### Coût
+- 1 requête instantanée de plus à l'ouverture de la page (une série par
+  sonde, 50 au plus).
+
+### Menaces
+- Aucune : heures déjà connues des comptes qui voient la page.
+
+### Tests
+- `console` : `TestHeuresEssai` (intervalle de 5 min, heure dépassée,
+  sans essai), `TestPageSondes`.
+
+## 211. Page Sondes avec beaucoup de sondes (retour du 12/12) **[Fait, à valider]**
+
+Demande : « adapte la page des sondes quand il y a beaucoup de sondes ».
+Existant : recherche, « En problème », tuiles qui filtrent (§ 141).
+
+### 211.1 Ce qui est fait
+- Au-delà de 30 sondes montrées : rangées **par machine** ; une sonde sans
+  machine est rangée sous l'adresse qu'elle vise (« 192.168.1.30 (sans
+  machine) »).
+- En-tête de chaque groupe : machine (lien vers sa fiche), nombre de
+  sondes, « N en échec », « N lente(s) » ou « Tout va bien ».
+- Groupes à problème ouverts et en tête ; groupes sans problème repliés,
+  leurs lignes ne sont pas envoyées (page plus légère) : « Voir les N
+  sondes » ouvre la page filtrée sur ce groupe.
+- Dans un groupe : plus de colonne « Machine » (redondante) ni de
+  « Filtrer ce tableau » répété.
+- Bouton « Par machine / Liste » pour choisir ; 30 sondes ou moins (ou
+  une recherche qui en garde peu) : liste comme avant.
+- Nouveau filtre `?hote=ADRESSE` (sondes sans machine visant cette adresse).
+- Démo (`TestDemoInterface`) : 42 sondes, dont une en échec.
+
+### 211.2 Limite actuelle
+- Le serveur accepte **50 sondes au plus** (`essais.MaxSondes`, § 48).
+  Les services trouvés sur le LAN (§ 197) peuvent en proposer bien plus.
+  Monter la limite est une décision à prendre (charge du collecteur : une
+  petite tâche par sonde, un essai par minute par défaut).
+
+### Coût (mesuré, 50 sondes dont 3 en échec, banc de test)
+- Page « Liste » : 145 Kio, ~6 ms. Page « Par machine » : 59 Kio, ~5 ms.
+- Aucune requête de plus : regroupement en mémoire sur les lignes déjà lues.
+
+### Menaces
+- `vue` et `hote` lus dans l'URL : valeurs comparées seulement (liste
+  fermée pour `vue`), échappées par les gabarits.
+
+### Tests
+- `console` : `TestSondesParMachine` (groupes, ordre, repli sans lignes
+  envoyées, vue liste gardée dans la recherche, filtre `hote`, peu de
+  sondes en liste).
+- Navigateur (Playwright, ordinateur et téléphone) sur la démo.
