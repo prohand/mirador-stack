@@ -224,7 +224,7 @@ document.addEventListener("click", function (e) {
     var machine = f.getAttribute("data-verifier-vite");
     var b = f.querySelector("button");
     if (b) { b.disabled = true; b.textContent = "↻ " + T("Vérification…"); }
-    fetch(f.action, { method: "POST", body: new URLSearchParams(new FormData(f)), credentials: "same-origin",
+    fetch(f.getAttribute("action"), { method: "POST", body: new URLSearchParams(new FormData(f)), credentials: "same-origin",
       headers: { "X-CSRF": csrf, "X-Requested-With": "mirador" } })
       .then(function (r) {
         if (r.status === 401) { window.location = "/login"; return null; }
@@ -1222,7 +1222,7 @@ function miradorMenuTri(table, valeur, choisir) {
       theme = ordre[(ordre.indexOf(theme) + 1) % ordre.length];
     }
     appliquer(theme);
-    fetch(form.action, { method: "POST", credentials: "same-origin",
+    fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin",
       headers: { "X-Requested-With": "mirador", "X-CSRF": document.body.getAttribute("data-csrf") || "" },
       body: new URLSearchParams({ theme: theme }) }).catch(function () { /* gardé pour cette page */ });
   });
@@ -1260,7 +1260,7 @@ document.addEventListener("change", function (e) {
     }
     document.body.classList.toggle("sans-aides", choix === "sans");
     boutons.forEach(function (x) { x.setAttribute("aria-checked", x.value === choix ? "true" : "false"); });
-    fetch(form.action, { method: "POST", credentials: "same-origin",
+    fetch(form.getAttribute("action"), { method: "POST", credentials: "same-origin",
       headers: { "X-Requested-With": "mirador", "X-CSRF": document.body.getAttribute("data-csrf") || "" },
       body: new URLSearchParams({ aides: choix }) }).catch(function () { /* gardé pour cette page */ });
   });

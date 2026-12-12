@@ -3094,6 +3094,14 @@ après installation** (CPU du serveur sur le VPS).
   machines par message.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## « Vérifier » de la page Alertes : 404 corrigé (SPEC § 206) **[À valider]**
+
+- Cause : le champ caché « action » du formulaire cachait son adresse
+  pour le script ; la demande partait vers une page introuvable.
+- Coût : aucun.
+- Tests : `go test ./...`, `make verif`, gosec réussis ; essai réel
+  dans un navigateur (serveur de démo).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
