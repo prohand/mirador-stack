@@ -44,7 +44,11 @@ const (
 
 // Bornes.
 const (
-	MaxSondes        = 50
+	// MaxSondes : 1 000 depuis le 12/12 (50 avant). Charge tenue par
+	// l'étalement des départs et EssaisSimultanes (voir Tourner).
+	MaxSondes        = 1000
+	EssaisSimultanes = 64 // essais en cours en même temps, par processus
+	etalementMax     = time.Minute
 	IntervalleMin    = 30 * time.Second
 	IntervalleMax    = time.Hour
 	IntervalleDefaut = time.Minute
@@ -620,16 +624,28 @@ func (r Resultat) Texte() string {
 	return "OK · " + strconv.FormatInt(r.Duree.Milliseconds(), 10) + " ms"
 }
 
+// decalage : attente avant le premier essai, tirée du nom (toujours la
+// même pour une sonde), entre 0 et l'intervalle (une minute au plus).
+func decalage(nom string, intervalle time.Duration) time.Duration {
+	var h uint32
+	for i := 0; i < len(nom); i++ { // octets : pas de conversion signée
+		h = h*31 + uint32(nom[i])
+	}
+	return time.Duration(h%uint32(min(intervalle, etalementMax)/time.Millisecond)) * time.Millisecond // #nosec G115 -- une minute au plus
+}
+
+// places : essais en cours en même temps dans ce processus (collecteur ou
+// serveur). Avec 1 000 sondes (retour du 12/12) : pas 1 000 connexions
+// d'un coup ; une sonde qui attend sa place est faite un peu plus tard.
+var places = make(chan struct{}, EssaisSimultanes)
+
 // Tourner : essais d'une sonde à son rythme jusqu'à l'arrêt de ctx ;
-// chaque résultat est passé à rendre. Premier essai décalé (0 à 10 s,
-// d'après le nom) pour étaler les sondes.
+// chaque résultat est passé à rendre. Premier essai décalé d'après le nom
+// pour étaler les sondes : sur l'intervalle, une minute au plus (avant le
+// 12/12 : 0 à 10 s, soit 100 essais par seconde avec 1 000 sondes).
 func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resultat)) {
 	intervalle, _ := s.Durees()
-	var h uint32
-	for i := 0; i < len(s.Nom); i++ { // octets : pas de conversion signée
-		h = h*31 + uint32(s.Nom[i])
-	}
-	attente := time.Duration(h%10) * time.Second
+	attente := decalage(s.Nom, intervalle)
 	for {
 		minuterie := time.NewTimer(attente)
 		select {
@@ -640,7 +656,13 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		case <-o.Maintenant: // demandé dans l'interface : rythme repris ensuite
 			minuterie.Stop()
 		}
+		select {
+		case places <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
 		r := Essayer(ctx, s, o)
+		<-places
 		if !r.OK && ctx.Err() != nil {
 			return // essai coupé par l'arrêt : pas de faux échec (relecture du 21/11)
 		}

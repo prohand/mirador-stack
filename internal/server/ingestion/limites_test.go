@@ -115,3 +115,38 @@ func TestJugerHorloge(t *testing.T) {
 		}
 	}
 }
+
+// Séries des sondes d'un collecteur (retour du 12/12, 1 000 sondes) :
+// plafond à part, hors quota de la machine et du parc ; un agent n'y a
+// pas droit ; oubliées après une heure de silence.
+func TestQuotasSondesCollecteur(t *testing.T) {
+	q := NouveauxQuotas(LimitesSeries{ParMachine: 3, ParNom: 2, Total: 5, Inactivite: time.Hour, Sondes: 4})
+	sonde := func(i int) stockage.Serie {
+		return serie("mirador_sonde_succes", "job", "sondes", "sonde", strconv.Itoa(i))
+	}
+	lot := []stockage.Serie{serie("a"), serie("b"), serie("c")}
+	for i := range 5 {
+		lot = append(lot, sonde(i))
+	}
+	gardees, refusees := q.FiltrerDe(1, true, lot, reception)
+	if len(gardees) != 7 || refusees != 1 || q.total != 3 || q.sondes != 4 {
+		t.Fatalf("collecteur : gardées %d, refusées %d, total %d, sondes %d", len(gardees), refusees, q.total, q.sondes)
+	}
+	// Le quota de la machine (3) reste tenu pour ses autres séries.
+	if _, r := q.FiltrerDe(1, true, []stockage.Serie{serie("d")}, reception); r != 1 {
+		t.Error("série ordinaire au-delà du quota du collecteur acceptée")
+	}
+	// Un agent : « job=sondes » compte comme une série ordinaire.
+	g, r := q.FiltrerDe(2, false, []stockage.Serie{sonde(10), sonde(11), sonde(12)}, reception)
+	if len(g) != 2 || r != 1 || q.sondes != 4 {
+		t.Fatalf("agent : gardées %d, refusées %d (ParNom 2), sondes %d", len(g), r, q.sondes)
+	}
+	// Nom hors mirador_sonde_* : ordinaire même avec job=sondes.
+	if !serieSonde(&lot[3], "mirador_sonde_succes") || func() bool { s := serie("x", "job", "sondes"); return serieSonde(&s, "x") }() {
+		t.Error("serieSonde")
+	}
+	q.Nettoyer(reception.Add(2 * time.Hour))
+	if q.sondes != 0 || q.total != 0 || len(q.machines) != 0 {
+		t.Fatalf("nettoyage : sondes %d, total %d", q.sondes, q.total)
+	}
+}

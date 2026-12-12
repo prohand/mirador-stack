@@ -95,7 +95,12 @@ type donneesSondes struct {
 	Vue          string
 	VueAuto      bool // pas de choix : la page a décidé
 	SeuilGroupes int
+	HorsListe    int // vue liste : sondes au-delà de MaxLignesListe, non montrées
 }
+
+// MaxLignesListe : lignes de la vue « Liste » au plus (les autres :
+// recherche ou vue par machine).
+const MaxLignesListe = 250
 
 // SeuilGroupesSondes : sondes montrées au-delà desquelles la page les
 // range par machine.
@@ -144,7 +149,6 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		"lente":  `max by (instance, sonde) (mirador_sonde_lente)`,
 		"erreur": `max by (instance, sonde, erreur) (mirador_sonde_erreur)`,
 		"code":   `max by (instance, sonde) (mirador_sonde_code_http)`, // HTTP(S) : code reçu (retour du 19/11)
-		"dispo":  `avg by (instance, sonde) (avg_over_time(mirador_sonde_succes[24h]))`,
 		// Heure du dernier essai (secondes) : horodatage du point, posé
 		// à la fin de l'essai (collecteur.LotSonde) ; retour du 12/12.
 		"dernier": `max by (instance, sonde) (timestamp(mirador_sonde_succes))`,
@@ -161,7 +165,33 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		}
 		out[nom] = m
 	}
+	// Dispo 24 h : moyenne de tous les points tant qu'ils tiennent sous
+	// la limite des requêtes (500 000 points) ; au-delà (retour du 12/12,
+	// jusqu'à 1 000 sondes : ~1,4 million de points), un point toutes les
+	// N minutes (5 min pour 1 000 sondes : 288 000 points).
+	if ech, err := c.instant(ctx, exprDispo24h(len(out["succes"])), t); err == nil {
+		m := map[string]alertes.Echantillon{}
+		for _, e := range ech {
+			m[cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))] = e
+		}
+		out["dispo"] = m
+	}
 	return out
+}
+
+// pointsDispoMax : points lus au plus pour la dispo sur 24 h (sous
+// alertes.LecteurPointsMax, avec de la marge).
+const pointsDispoMax = 300_000
+
+// exprDispo24h : requête de la dispo sur 24 h pour n sondes. Un essai par
+// minute (intervalle par défaut), deux au plus (30 s) : 2 880 points par
+// sonde et par jour au pire.
+func exprDispo24h(n int) string {
+	if n*2880 <= pointsDispoMax {
+		return `avg by (instance, sonde) (avg_over_time(mirador_sonde_succes[24h]))`
+	}
+	pas := (n*1440 + pointsDispoMax - 1) / pointsDispoMax // minutes, arrondi au-dessus
+	return fmt.Sprintf(`avg by (instance, sonde) (avg_over_time(mirador_sonde_succes[24h:%dm]))`, pas)
 }
 
 // nbSondesEnEchec : compteur du menu.
@@ -341,6 +371,11 @@ func (c *Console) pageSondes(q *req) {
 	}
 	if d.Vue == "machine" {
 		d.Groupes = grouperSondes(d.Lignes, len(d.Lignes) > SeuilGroupesSondes)
+	} else if len(d.Lignes) > MaxLignesListe {
+		// Liste choisie avec des centaines de sondes : 2,5 Mio pour 1 000
+		// (mesure du 12/12). Les sondes en problème sont déjà en tête.
+		d.HorsListe = len(d.Lignes) - MaxLignesListe
+		d.Lignes = d.Lignes[:MaxLignesListe]
 	}
 	c.rendre(q, "sondes", "Sondes", "sondes", d)
 }

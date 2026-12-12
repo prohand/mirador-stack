@@ -310,8 +310,9 @@ func lireCertificat(chemin string, distant bool) (Certificat, uint64, bool) {
 }
 
 // tailleMaxConfigDistante : le fichier gardé par l'agent ne dépasse jamais
-// 256 Kio (taille maximale d'un document accepté).
-const tailleMaxConfigDistante = 256 << 10
+// la taille maximale d'un document accepté (distant.tailleMaxDocument,
+// 2 Mio depuis le 12/12).
+const tailleMaxConfigDistante = 2 << 20
 
 // MotifsDistants lit SEULEMENT la clé « certificats_ajout » de la dernière
 // configuration reçue du serveur, gardée par l'agent (SPEC.md § 21.3).

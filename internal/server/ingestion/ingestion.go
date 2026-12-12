@@ -814,7 +814,7 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 		g.avertirQuota(m, "séries au nom réservé au serveur refusées (mirador_*)", reserves)
 	}
 	series = sansSeriesVides(series)
-	series, refusees := g.quotas.Filtrer(m.ID, series, maintenant)
+	series, refusees := g.quotas.FiltrerDe(m.ID, m.Type == "collecteur", series, maintenant)
 	g.Compteurs.PointsAnciens.Add(uint64(anciens)) // #nosec G115 -- compteur ≥ 0
 	g.Compteurs.PointsFuturs.Add(uint64(futurs))   // #nosec G115 -- compteur ≥ 0
 	if futurs+anciens > 0 {

@@ -341,3 +341,49 @@ func TestSondesParMachine(t *testing.T) {
 		t.Error("15 sondes montrées : liste attendue")
 	}
 }
+
+// Dispo 24 h avec beaucoup de sondes (retour du 12/12) : tous les points
+// tant qu'ils tiennent sous la limite, sinon un point toutes les N min.
+func TestExprDispo24h(t *testing.T) {
+	if e := exprDispo24h(50); !strings.Contains(e, "[24h])") {
+		t.Errorf("50 sondes : %s", e)
+	}
+	if e := exprDispo24h(1000); !strings.Contains(e, "[24h:5m]") {
+		t.Errorf("1 000 sondes : %s", e)
+	}
+	if e := exprDispo24h(200); !strings.Contains(e, "[24h:1m]") {
+		t.Errorf("200 sondes : %s", e)
+	}
+}
+
+// Vue « Liste » choisie avec des centaines de sondes (retour du 12/12) :
+// 250 lignes au plus, sondes en problème d'abord, le reste annoncé.
+func TestSondesListeLimitee(t *testing.T) {
+	b := nouveauBanc(t)
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('lan', 'approuvee', 'collecteur', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	var liste []essais.Sonde
+	var series []serieTest
+	for i := range MaxLignesListe + 10 {
+		nom := fmt.Sprintf("TCP %d - 10.0.0.1", 1000+i)
+		liste = append(liste, essais.Sonde{Nom: nom, Type: essais.TCP, Cible: fmt.Sprintf("10.0.0.1:%d", 1000+i), Depuis: "lan"})
+		v := 1.0
+		if i == MaxLignesListe+5 {
+			v = 0 // la dernière par nom, en échec : montrée quand même
+		}
+		series = append(series, serieTest{[]string{"__name__", "mirador_sonde_succes", "instance", "lan", "job", "sondes", "sonde", nom}, constante(v)})
+	}
+	if err := flotte.EnregistrerSondes(t.Context(), b.c.db, liste, "test", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	b.metriquesSimulees(t, series)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(cl, "/probes?vue=liste")
+	if n := strings.Count(corps, `<tr id="sonde-`); n != MaxLignesListe {
+		t.Errorf("lignes montrées : %d", n)
+	}
+	if !strings.Contains(corps, "10 autres sondes non montrées") || !strings.Contains(corps, fmt.Sprintf("TCP %d - 10.0.0.1</strong>", 1000+MaxLignesListe+5)) {
+		t.Error("reste annoncé, sonde en échec montrée")
+	}
+}

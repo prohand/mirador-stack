@@ -34,7 +34,7 @@ import (
 //     gardé sur disque : le collecteur redémarre à chaque configuration
 //     reçue.
 //
-// Coût : un petit fichier JSON (50 sondes au plus), relu au démarrage,
+// Coût : un petit fichier JSON (1 000 sondes au plus), relu au démarrage,
 // réécrit seulement quand un changement est accepté.
 
 // DelaiContenu : délai minimal entre deux changements de motif.

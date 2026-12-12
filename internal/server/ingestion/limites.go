@@ -5,10 +5,12 @@ package ingestion
 import (
 	"context"
 	"hash/fnv"
+	"strings"
 	"sync"
 	"time"
 
 	"mirador-stack/internal/server/stockage"
+	essais "mirador-stack/internal/sondes"
 )
 
 // --- Limite de débit (seau à jetons) ----------------------------------------------
@@ -111,7 +113,17 @@ type LimitesSeries struct {
 	// OctetsParMachine : octets d'étiquettes (noms + valeurs) des séries
 	// actives d'une machine. 0 : pas de plafond (tests).
 	OctetsParMachine int
+	// Sondes (retour du 12/12, 1 000 sondes) : séries des sondes de
+	// services envoyées par les collecteurs (job="sondes", noms
+	// mirador_sonde_*), comptées à part, tout le parc : elles ne prennent
+	// pas la place des séries du collecteur (5 000) ni du parc. 0 : comptées
+	// comme les autres (tests).
+	Sondes int
 }
+
+// SeriesParSonde : séries d'une sonde au plus, en pratique (succès,
+// durée, lente, code HTTP, certificat, erreur(s) récentes).
+const SeriesParSonde = 8
 
 // LimitesSeriesDefaut : un agent produit ~600 à 1 000 séries ; 40 000 au
 // total tiennent dans le budget mémoire mesuré (~100 Mo pour 30 000, § 16.1).
@@ -122,7 +134,8 @@ type LimitesSeries struct {
 // collecteur chargé ~1 Mio (5 000 séries × ~200 octets). Mesuré : 3 Mio
 // d'étiquettes gardent ~6 Mo de tas dans le stockage des métriques.
 func LimitesSeriesDefaut() LimitesSeries {
-	return LimitesSeries{ParMachine: 5000, ParNom: 2000, Total: 40_000, Inactivite: time.Hour, OctetsParMachine: 3 << 20}
+	return LimitesSeries{ParMachine: 5000, ParNom: 2000, Total: 40_000, Inactivite: time.Hour, OctetsParMachine: 3 << 20,
+		Sondes: SeriesParSonde * essais.MaxSondes}
 }
 
 // Quotas suit les séries actives de chaque machine. Une nouvelle série
@@ -133,6 +146,7 @@ type Quotas struct {
 
 	mu       sync.Mutex
 	total    int
+	sondes   int // séries de sondes (LimitesSeries.Sondes), tout le parc
 	machines map[int64]*seriesMachine
 }
 
@@ -140,12 +154,14 @@ type seriesMachine struct {
 	vues   map[uint64]vue // empreinte de la série → dernier passage
 	parNom map[string]int
 	octets int // octets d'étiquettes des séries de vues
+	sondes int // dont séries de sondes (hors ParMachine, ParNom, octets)
 }
 
 type vue struct {
 	nom    string // __name__ (chaîne partagée avec parNom)
 	t      int64  // secondes Unix
 	octets int32  // octets d'étiquettes de la série (≤ quelques Kio)
+	sonde  bool   // comptée dans les séries de sondes
 }
 
 // octetsEtiquettes : noms + valeurs des étiquettes d'une série.
@@ -170,8 +186,20 @@ func NouveauxQuotas(lim LimitesSeries) *Quotas {
 }
 
 // Filtrer garde les séries autorisées (dans le même tableau) et renvoie le
-// nombre de séries refusées.
+// nombre de séries refusées (machine avec agent).
 func (q *Quotas) Filtrer(machine int64, series []stockage.Serie, maintenant time.Time) ([]stockage.Serie, int) {
+	return q.FiltrerDe(machine, false, series, maintenant)
+}
+
+// serieSonde : série d'une sonde de services du collecteur.
+func serieSonde(s *stockage.Serie, nom string) bool {
+	return strings.HasPrefix(nom, "mirador_sonde_") && s.Valeur("job") == "sondes"
+}
+
+// FiltrerDe : comme Filtrer ; collecteur : ses séries de sondes vont dans
+// le plafond à part (LimitesSeries.Sondes). Un agent n'y a pas droit :
+// une série « job=sondes » d'agent compte comme les autres.
+func (q *Quotas) FiltrerDe(machine int64, collecteur bool, series []stockage.Serie, maintenant time.Time) ([]stockage.Serie, int) {
 	t := maintenant.Unix()
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -191,7 +219,18 @@ func (q *Quotas) Filtrer(machine int64, series []stockage.Serie, maintenant time
 		}
 		nom := s.Valeur("__name__")
 		octets := octetsEtiquettes(&s)
-		if len(m.vues) >= q.lim.ParMachine || m.parNom[nom] >= q.lim.ParNom || q.total >= q.lim.Total ||
+		if collecteur && q.lim.Sondes > 0 && serieSonde(&s, nom) {
+			if q.sondes >= q.lim.Sondes {
+				refusees++
+				continue
+			}
+			m.vues[e] = vue{nom: nom, t: t, sonde: true}
+			m.sondes++
+			q.sondes++
+			gardees = append(gardees, s)
+			continue
+		}
+		if len(m.vues)-m.sondes >= q.lim.ParMachine || m.parNom[nom] >= q.lim.ParNom || q.total >= q.lim.Total ||
 			q.lim.OctetsParMachine > 0 && m.octets+octets > q.lim.OctetsParMachine {
 			refusees++
 			continue
@@ -212,6 +251,12 @@ func (q *Quotas) Nettoyer(maintenant time.Time) {
 	defer q.mu.Unlock()
 	for id, m := range q.machines {
 		for e, v := range m.vues {
+			if v.t < limite && v.sonde {
+				delete(m.vues, e)
+				m.sondes--
+				q.sondes--
+				continue
+			}
 			if v.t < limite {
 				delete(m.vues, e)
 				if m.parNom[v.nom]--; m.parNom[v.nom] <= 0 {

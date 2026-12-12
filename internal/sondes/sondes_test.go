@@ -307,3 +307,29 @@ func TestTournerArretSansFauxEchec(t *testing.T) {
 		t.Errorf("faux échec envoyé à l'arrêt : %+v", <-rendus)
 	}
 }
+
+// 1 000 sondes (retour du 12/12) : premiers essais étalés sur une minute
+// (avant : 10 s), jamais au-delà de l'intervalle.
+func TestDecalageEtale(t *testing.T) {
+	parSeconde := map[int64]int{}
+	for i := range 1000 {
+		d := decalage(fmt.Sprintf("TCP %d - machine%d", 9000+i, i%40), time.Minute)
+		if d < 0 || d >= time.Minute {
+			t.Fatalf("décalage hors de la minute : %v", d)
+		}
+		parSeconde[int64(d/time.Second)]++
+	}
+	pire := 0
+	for _, n := range parSeconde {
+		pire = max(pire, n)
+	}
+	if len(parSeconde) < 55 || pire > 40 {
+		t.Errorf("mal étalé : %d secondes occupées, %d essais au pire dans une seconde", len(parSeconde), pire)
+	}
+	if d := decalage("x", 30*time.Second); d >= 30*time.Second {
+		t.Errorf("intervalle de 30 s : %v", d)
+	}
+	if cap(places) != EssaisSimultanes {
+		t.Error("places")
+	}
+}

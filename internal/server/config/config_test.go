@@ -192,3 +192,11 @@ func TestOptionTLS12(t *testing.T) {
 		}
 	}
 }
+
+// Mémoire des sondes (retour du 12/12) : 24 Kio par sonde en plus.
+func TestDimensionsAvecSondes(t *testing.T) {
+	d := DimensionsPour(40)
+	if got := d.AvecSondes(1000).Memoire - d.Memoire; got != 1000*MemoireParSonde || d.AvecSondes(-1).Memoire != d.Memoire {
+		t.Errorf("mémoire des sondes : %d", got)
+	}
+}

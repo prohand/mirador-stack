@@ -246,6 +246,7 @@
   "Prochain vers %s": "Next around %s",
   "Prochain imminent": "Next test imminent",
   "Vue": "View",
+  "%d autres sondes non montrées (les sondes en problème sont en tête) : chercher, ou passer en vue par machine.": "%d more probes not shown (probes with a problem come first): search, or switch to the per-machine view.",
   "plus de %d sondes : rangées par machine, celles sans problème repliées": "more than %d probes: grouped by machine, healthy ones folded",
   "Voir les %d sondes": "Show the %d probes",
   "l'adresse « %s »": "address \"%s\"",
