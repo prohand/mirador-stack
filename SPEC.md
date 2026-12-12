@@ -13372,3 +13372,29 @@ En 0.7.12 : « Vérification impossible (connexion ?) », même cause.
   `mirador.js`) ; il échoue sans la correction.
 - Navigateur (Playwright, serveur de démo) : la demande part vers
   `/machines/nas` et « vérification demandée » s'affiche.
+
+## 207. Point de couleur des groupes d'alertes (retour du 12/12) **[Fait, à valider]**
+
+Retour : sur téléphone, en mode sombre, le point de couleur d'un groupe
+(page Alertes, « Par machine ») n'avait pas la même couleur que la
+pastille « Info » ni que la tuile « Infos ».
+
+### 207.1 Cause et correction
+- Le point avait des couleurs fixes (bleu, orange, rouge foncés), alors
+  que la pastille et les tuiles suivent le thème.
+- Il prend maintenant les couleurs du thème : `--info`, `--attention-trait`,
+  `--erreur` (les mêmes que les tuiles du haut), en clair comme en sombre.
+- Le point montre bien la gravité la plus haute du groupe : les alertes
+  arrivent déjà triées (critique, puis avertissement, puis info).
+
+### Coût
+- Aucun (CSS seulement).
+
+### Menaces
+- Aucune.
+
+### Tests
+- `console` : `TestPointGraviteCouleursDuTheme` (aucune couleur fixe
+  dans `.point-gravite`).
+- Navigateur (Playwright, sombre et clair) : couleur calculée du point =
+  pastille = bord de la tuile, pour les trois gravités.

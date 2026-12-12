@@ -1695,9 +1695,11 @@ table.en-cartes .frise-tache { justify-content: flex-end; }
 /* En-tête d'un groupe d'alertes : un point de la couleur de l'alerte la plus
    grave, au lieu de répéter la pastille de gravité déjà sur chaque alerte
    (retour du 20/11 : « Avertissement est affiché 2 fois »). */
-.point-gravite { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #2563EB; }
-.point-gravite.critical { background: #DC2626; }
-.point-gravite.warning { background: #D97706; }
+/* Couleurs du thème (retour du 12/12, SPEC § 207) : mêmes que la pastille
+   de gravité et les tuiles du haut, en clair comme en sombre. */
+.point-gravite { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--info); }
+.point-gravite.critical { background: var(--erreur); }
+.point-gravite.warning { background: var(--attention-trait); }
 
 /* « En ce moment » sur la page d'une machine, en direct (SPEC § 29 et § 97 ;
    retour du 20/11 : blocs réunis, courbes plus lisibles). */
