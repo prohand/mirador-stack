@@ -130,6 +130,11 @@ func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adr
 		return err
 	}
 	c.appliquerModules(ctx)
+	// Schéma réseau activé ou coupé : les collecteurs relisent leur
+	// configuration (relevé de la topologie, SPEC § 214.5).
+	if slices.Contains(avant.Caches, "schema") != slices.Contains(r.Caches, "schema") {
+		flotte.SignalerConfig()
+	}
 	return nil
 }
 

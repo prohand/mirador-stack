@@ -39,6 +39,10 @@ func (c *Console) routesSchema() {
 // Liste gardée en mémoire : aucune requête de plus.
 func (c *Console) schemaActif() bool { return !c.modulesCaches()["schema"] }
 
+// SchemaActif : pour la flotte (relevé de la topologie par les
+// collecteurs, SPEC § 214.6).
+func (c *Console) SchemaActif() bool { return c.schemaActif() }
+
 // Limites du dessin : au-delà, « + N autres ».
 const (
 	maxAdressesCadre = 8  // adresses par sous-réseau

@@ -145,6 +145,19 @@ type CibleSNMP struct {
 	Topologie bool `json:"topologie,omitempty"`
 }
 
+// CapaciteSNMP2 : annoncée par un collecteur qui comprend SNMP v1/v2c, les
+// trois niveaux v3, tous les protocoles et le champ « topologie »
+// (SPEC § 214.6). Un plus ancien refuserait toute sa configuration : le
+// serveur ne lui envoie que les relevés v3 qu'il connaît, sans topologie.
+const CapaciteSNMP2 = "snmp2"
+
+// AncienAuthSNMP, AncienChiffrementSNMP : protocoles compris par un
+// collecteur sans CapaciteSNMP2.
+var (
+	AncienAuthSNMP        = []string{"SHA", "SHA256", "SHA512"}
+	AncienChiffrementSNMP = []string{"AES", "AES256"}
+)
+
 // Versions et niveaux SNMP (valeurs normalisées).
 const (
 	SNMPv1       = "1"

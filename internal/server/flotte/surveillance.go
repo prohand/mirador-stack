@@ -11,9 +11,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/distant"
 	"mirador-stack/internal/protocole"
 )
@@ -320,6 +322,74 @@ func sansCleCollecteur(doc []byte, cle string) ([]byte, string, error) {
 			}
 			m["collecteur"] = nouveau
 		}
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return nil, "", err
+	}
+	h := sha256.Sum256(out)
+	return out, `"` + hex.EncodeToString(h[:16]) + `"`, nil
+}
+
+// adapterSNMP : relevés SNMP envoyés à un collecteur (SPEC § 214.6).
+//   - nouveau (snmp2) : « topologie » posé sur chaque relevé si le module
+//     « Schéma réseau » est actif ;
+//   - ancien : seuls les relevés v3 authPriv aux protocoles qu'il connaît
+//     lui sont envoyés (il refuserait toute sa configuration sinon), sans
+//     topologie.
+//
+// ETag recalculé seulement si le document change.
+func adapterSNMP(doc []byte, etag string, nouveau, topologie bool) ([]byte, string, error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return nil, "", err
+	}
+	var c map[string]json.RawMessage
+	if brut, ok := m["collecteur"]; !ok || json.Unmarshal(brut, &c) != nil {
+		return doc, etag, nil
+	}
+	brutS, ok := c["snmp"]
+	if !ok {
+		return doc, etag, nil
+	}
+	var cibles []map[string]any
+	if err := json.Unmarshal(brutS, &cibles); err != nil {
+		return nil, "", err
+	}
+	change := false
+	garde := cibles[:0]
+	for _, x := range cibles {
+		if nouveau {
+			if topologie {
+				x["topologie"] = true
+				change = true
+			}
+			garde = append(garde, x)
+			continue
+		}
+		v, _ := x["version"].(string)
+		n, _ := x["niveau"].(string)
+		a, _ := x["auth"].(string)
+		p, _ := x["chiffrement"].(string)
+		if (v == "" || v == config.SNMPv3) && (n == "" || n == config.AuthPriv) &&
+			slices.Contains(config.AncienAuthSNMP, a) && slices.Contains(config.AncienChiffrementSNMP, p) {
+			delete(x, "version")
+			delete(x, "niveau")
+			garde = append(garde, x)
+		}
+		change = true
+	}
+	if !change {
+		return doc, etag, nil
+	}
+	var err error
+	if len(garde) == 0 {
+		delete(c, "snmp")
+	} else if c["snmp"], err = json.Marshal(garde); err != nil {
+		return nil, "", err
+	}
+	if m["collecteur"], err = json.Marshal(c); err != nil {
+		return nil, "", err
 	}
 	out, err := json.Marshal(m)
 	if err != nil {

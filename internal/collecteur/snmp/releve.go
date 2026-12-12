@@ -231,6 +231,9 @@ func marcherBorne(src Source, racine string, max int) ([]gosnmp.SnmpPDU, error) 
 // dureeMaxReleve : un relevé complet (toutes les tables) ne dure jamais plus.
 const dureeMaxReleve = 60 * time.Second
 
+// periodeTopologie : intervalle minimal entre deux relevés de topologie.
+const periodeTopologie = 5 * time.Minute
+
 // --- Relevé périodique d'une cible ---------------------------------------------------
 
 // Releveur : relève une cible à son rythme et passe chaque lot à Envoyer.
@@ -255,7 +258,13 @@ func (r *Releveur) Tourner(ctx context.Context) {
 	t := time.NewTicker(intervalle)
 	defer t.Stop()
 	dernierEchec := ""
+	// Topologie (SPEC § 214.6) : au premier relevé, puis toutes les 5 min
+	// au plus (la disposition du réseau change peu).
+	tousLes := max(1, int((periodeTopologie+intervalle-1)/intervalle))
+	cycle := 0
 	for {
+		avecTopo := r.Cible.Topologie && cycle%tousLes == 0
+		cycle++
 		debut := time.Now()
 		b := metrics.NewBatch(256, []metrics.Label{metrics.L("instance", r.Cible.Machine), metrics.L("job", "snmp")})
 		b.Reset(debut.UnixMilli())
@@ -273,7 +282,11 @@ func (r *Releveur) Tourner(ctx context.Context) {
 				defer fin()
 				g.Context = ctxReleve
 			}
-			return Releve(src, r.Cible.Prereglage, b)
+			err = Releve(src, r.Cible.Prereglage, b)
+			if err == nil && avecTopo {
+				Topologie(src, b)
+			}
+			return err
 		}()
 		if err != nil && ctx.Err() != nil {
 			return // relevé coupé par l'arrêt : pas de faux « up=0 »

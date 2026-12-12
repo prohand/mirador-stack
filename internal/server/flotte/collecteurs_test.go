@@ -230,7 +230,7 @@ func TestSecretsSNMP(t *testing.T) {
 	if strings.Contains(string(enBase), "tres-secret") {
 		t.Fatal("secret en clair en base")
 	}
-	w := b.requete(http.MethodGet, protocole.CheminConfig, tokC, nil, "", protocole.EnteteCapacites, protocole.CapaciteCollecteur)
+	w := b.requete(http.MethodGet, protocole.CheminConfig, tokC, nil, "", protocole.EnteteCapacites, protocole.CapaciteCollecteur+","+config.CapaciteSNMP2)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"mot_de_passe":"auth-tres-secret"`) || w.Header().Get("ETag") != etag ||
 		!strings.Contains(w.Body.String(), `"cle_api":"cle-api-unifi-tres-secrete"`) ||
 		!strings.Contains(w.Body.String(), `"communaute":"communaute-tres-secrete"`) {
@@ -317,5 +317,30 @@ func TestNetFlowAncienCollecteur(t *testing.T) {
 	corps, e = lire(ancien + "," + config.CapaciteNetFlow)
 	if !strings.Contains(corps, `"netflow"`) || e != etag {
 		t.Errorf("collecteur récent : netflow absent ou ETag changé : %s", corps)
+	}
+}
+
+// adapterSNMP (SPEC § 214.6) : nouveau collecteur → topologie posée si le
+// schéma est actif ; ancien → seulement les relevés v3 qu'il comprend.
+func TestAdapterSNMP(t *testing.T) {
+	doc := []byte(`{"collecteur":{"snmp":[` +
+		`{"machine":"nas","adresse":"192.168.1.20","prereglage":"synology","utilisateur":"m","auth":"SHA","mot_de_passe":"x","chiffrement":"AES","cle_chiffrement":"y"},` +
+		`{"machine":"sw","adresse":"192.168.1.3","prereglage":"standard","version":"2c","communaute":"c"},` +
+		`{"machine":"sw2","adresse":"192.168.1.4","prereglage":"standard","utilisateur":"m","auth":"SHA384","mot_de_passe":"x","chiffrement":"AES","cle_chiffrement":"y"}]}}`)
+	d, e, err := adapterSNMP(doc, `"a"`, true, false)
+	if err != nil || string(d) != string(doc) || e != `"a"` {
+		t.Errorf("nouveau, sans topologie : changé (%v)", err)
+	}
+	d, e, _ = adapterSNMP(doc, `"a"`, true, true)
+	if strings.Count(string(d), `"topologie":true`) != 3 || e == `"a"` {
+		t.Errorf("nouveau, topologie : %s %s", d, e)
+	}
+	d, _, _ = adapterSNMP(doc, `"a"`, false, true)
+	if !strings.Contains(string(d), `"machine":"nas"`) || strings.Contains(string(d), `"sw"`) || strings.Contains(string(d), "sw2") || strings.Contains(string(d), "topologie") {
+		t.Errorf("ancien collecteur : %s", d)
+	}
+	sans := []byte(`{"collecteur":{"syslog":{}}}`)
+	if d, e, _ := adapterSNMP(sans, `"b"`, false, true); string(d) != string(sans) || e != `"b"` {
+		t.Error("sans SNMP : changé")
 	}
 }
