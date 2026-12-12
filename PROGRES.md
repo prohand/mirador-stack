@@ -3110,6 +3110,13 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test` (console), `make verif` réussis ; couleurs comparées
   dans un navigateur.
 
+## Couleur du compteur « Alertes » du menu (SPEC § 208) **[À valider]**
+
+- Le compteur suit l'alerte la plus grave : rouge, orange ou bleu (info
+  seule). Avant : toujours rouge.
+- Coût : aucun.
+- Tests : `go test ./...`, `make verif`, gosec réussis.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -13398,3 +13398,29 @@ pastille « Info » ni que la tuile « Infos ».
   dans `.point-gravite`).
 - Navigateur (Playwright, sombre et clair) : couleur calculée du point =
   pastille = bord de la tuile, pour les trois gravités.
+
+## 208. Couleur du compteur « Alertes » du menu (retour du 12/12) **[Fait, à valider]**
+
+Retour : avec une seule alerte de gravité info, le compteur du menu
+(barre du bas sur téléphone, menu de gauche sur ordinateur) restait rouge.
+Le § 207 avait corrigé le point des groupes, pas ce compteur.
+
+### 208.1 Ce qui est fait
+- Le compteur prend la couleur de l'alerte active la plus grave :
+  rouge (critique), orange (avertissement), bleu (info seule).
+- Mêmes alertes comptées qu'avant : actives seulement (pas « en
+  attente »), dans le périmètre du compte.
+- Couleurs fixes, comme les autres compteurs du menu (menu sombre dans
+  tous les thèmes) : bleu = couleurs « info » du thème sombre.
+
+### Coût
+- Aucun : la même boucle sur les alertes en cours (en mémoire).
+
+### Menaces
+- Aucune ; un compte limité ne voit toujours que la couleur de ses
+  machines (une critique hors périmètre ne colore pas son compteur).
+
+### Tests
+- `console` : `TestCompteurAlertesCouleur` (aucune, info seule, info +
+  avertissement, critique avant ou après, critique en attente, critique
+  hors périmètre ; le lien du menu reprend la couleur).

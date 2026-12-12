@@ -104,6 +104,7 @@ main { width: 100%; max-width: 1400px; margin: 0 auto; padding: 28px 36px; }
 .appli.replie .barre nav a { width: 44px; height: 44px; justify-content: center; padding: 0; }
 .appli.replie .barre nav a + .groupe-sep { display: block; }
 .compteur.attention { background: #3A2A10; color: #F5B83D; }
+.compteur.info { background: #1C2442; color: #97B0FF; } /* alertes : infos seules (SPEC § 208) */
 .appli.replie .compteur { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
 .appli.replie .barre-pied { flex-direction: column; padding: 14px 0 18px; }
 .appli.replie .sortir { margin: 0; }

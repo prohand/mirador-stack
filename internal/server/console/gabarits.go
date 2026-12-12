@@ -19,6 +19,7 @@ import (
 	"mime"
 	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/taches"
 	"net/http"
@@ -907,6 +908,7 @@ type Page struct {
 	Disposition       string // gauche ou haut (réglage « Interface »)
 	Replie            bool   // menu replié par défaut
 	NbAlertes         int    // alertes actives (compteur du menu)
+	ClasseAlertes     string // couleur du compteur : la plus grave ("" rouge, attention, info) — SPEC § 208
 	NbAValider        int    // machines avec des éléments « à valider » (compteur du menu)
 	NbConteneurs      int    // conteneurs non sains ou arrêtés à tort (compteur du menu, SPEC § 42)
 	NbSondes          int    // sondes en échec (compteur du menu, SPEC § 48)
@@ -996,11 +998,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.Limite = perim != nil
 	p.Fil = c.filAriane(q, p.Limite)
 	if c.opt.Alertes != nil {
-		for _, a := range c.opt.Alertes.EnCours() {
-			if a.Etat == "active" && perim.voit(a.Machine()) {
-				p.NbAlertes++
-			}
-		}
+		p.NbAlertes, p.ClasseAlertes = compteurAlertes(c.opt.Alertes.EnCours(), perim.voit)
 	}
 	if p.Limite {
 		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
@@ -1187,3 +1185,43 @@ var reTFixe = regexp.MustCompile(`\{\{t "([^"\\]*)"\}\}`)
 // reAttrSensible : on est dans la valeur d'un attribut où html/template
 // échappe autrement (adresse, style, script).
 var reAttrSensible = regexp.MustCompile(`(?i)(?:href|src|action|formaction|style|on[a-z]+)\s*=\s*["']?[^"']*$`)
+
+// compteurAlertes : nombre d'alertes actives visibles et couleur du
+// compteur du menu, celle de la plus grave (SPEC § 208).
+func compteurAlertes(as []alertes.Alerte, voit func(string) bool) (n int, classe string) {
+	for i := range as {
+		a := &as[i]
+		if a.Etat != "active" || !voit(a.Machine()) {
+			continue
+		}
+		n++
+		if g := classeGraviteCompteur(a.Gravite); n == 1 || rangClasseCompteur(g) < rangClasseCompteur(classe) {
+			classe = g
+		}
+	}
+	return n, classe
+}
+
+// classeGraviteCompteur : couleur du compteur « Alertes » du menu pour une
+// gravité (retour du 12/12, SPEC § 208) : rouge pour une critique, orange
+// pour un avertissement, bleu pour une info. Avant : toujours rouge.
+func classeGraviteCompteur(g string) string {
+	switch g {
+	case alertes.Critique:
+		return ""
+	case alertes.Avertissement:
+		return "attention"
+	}
+	return "info"
+}
+
+// rangClasseCompteur : 0 = la plus grave.
+func rangClasseCompteur(c string) int {
+	switch c {
+	case "":
+		return 0
+	case "attention":
+		return 1
+	}
+	return 2
+}
