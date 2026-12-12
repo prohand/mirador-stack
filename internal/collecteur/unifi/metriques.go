@@ -67,6 +67,20 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 		if a.Etat != 1 { // déconnecté : seulement l'info (comme unpoller)
 			continue
 		}
+		// Vue physique (SPEC § 214.6) : branchement de l'appareil, valeur
+		// = vitesse du lien en Mbit/s (0 : inconnue).
+		if parent := propre(a.Uplink.Mac); parent != "" {
+			port := ""
+			if a.Uplink.PortDistant > 0 {
+				port = strconv.Itoa(int(a.Uplink.PortDistant))
+			}
+			typ := "filaire"
+			if a.Uplink.Type == "wireless" {
+				typ = "wifi"
+			}
+			b.Add("mirador_unifi_lien_info", float64(a.Uplink.Vitesse), L("name", nom), L("mac", propre(a.Mac)),
+				L("parent_mac", parent), L("parent_port", port), L("type", typ), L("genre", "equipement"), s)
+		}
 		b.Add("unpoller_device_uptime_seconds", float64(a.Uptime), n, t, s)
 		b.Add("unpoller_device_cpu_utilization_ratio", float64(a.SystemeStats.CPU)/100, n, t, s)
 		b.Add("unpoller_device_memory_utilization_ratio", float64(a.SystemeStats.Mem)/100, n, t, s)
@@ -135,6 +149,18 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 		}
 		lbl := []metrics.Label{L("name", nom), L("mac", propre(c.Mac)), s, L("wired", filaire), L("essid", propre(c.ESSID)),
 			L("ap_name", nomsAP[c.APMac]), L("radio", propre(c.Radio))}
+		// Vue physique (SPEC § 214.6) : switch et port d'un client filaire,
+		// borne d'un client Wi-Fi.
+		if parent, port, typ := propre(c.SwMac), "", "filaire"; c.Filaire && parent != "" {
+			if c.SwPort > 0 {
+				port = strconv.Itoa(int(c.SwPort))
+			}
+			b.Add("mirador_unifi_lien_info", 0, L("name", nom), L("mac", propre(c.Mac)), L("parent_mac", parent),
+				L("parent_port", port), L("type", typ), L("genre", "client"), s)
+		} else if ap := propre(c.APMac); !c.Filaire && ap != "" {
+			b.Add("mirador_unifi_lien_info", 0, L("name", nom), L("mac", propre(c.Mac)), L("parent_mac", ap),
+				L("parent_port", ""), L("type", "wifi"), L("genre", "client"), s)
+		}
 		b.Add("unpoller_client_uptime_seconds", float64(c.Uptime), lbl...)
 		b.Add("unpoller_client_receive_bytes_total", float64(c.Rx), lbl...)
 		b.Add("unpoller_client_transmit_bytes_total", float64(c.Tx), lbl...)
