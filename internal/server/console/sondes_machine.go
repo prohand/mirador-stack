@@ -274,15 +274,50 @@ func proposer(machine, hote string, port int, protocole string) propositionSonde
 	if nomPort != "" && !strings.EqualFold(nomPort, quoi) {
 		libelle += " (" + nomPort + ")"
 	}
-	// Port toujours dans le nom : deux ports d'un même service (SMB 139
-	// et 445, DSM 5000 et 5001) donnent deux noms.
-	court := quoi + " " + strconv.Itoa(port)
+	// Nom par défaut (retour du 12/12) : « SSH - dhcp-dns02 ». Le port
+	// n'est ajouté que s'il n'est pas le port habituel du service :
+	// « SSH 2222 - nas », « HTTPS 8443 - nas », « TCP 9999 - nas ».
+	court := quoi
+	if !portHabituel(protocole, port) {
+		court = quoi + " " + strconv.Itoa(port)
+	}
+	// Service connu par son port (Proxmox, MySQL…) : son nom à la place
+	// de TCP / HTTPS. Le port reste si ce nom va avec plusieurs ports
+	// (SMB 139 et 445, DSM 5000 et 5001) pour que les noms diffèrent.
 	if nomPort != "" && nomPort != "web" && !strings.EqualFold(nomPort, quoi) {
-		court = nomPort + " " + strconv.Itoa(port)
+		court = nomPort
+		if nomPartage(nomPort) {
+			court = nomPort + " " + strconv.Itoa(port)
+		}
 	}
 	nom := nomSonde(machine, court)
 	val := typ + "|" + cible + "|" + nom + "|" + strconv.FormatBool(nv)
 	return propositionSonde{Valeur: val, Nom: nom, Quoi: libelle, Cible: cible}
+}
+
+// portHabituel : port standard du protocole (pas écrit dans le nom).
+// TCP et TLS n'en ont pas : leur port est toujours écrit.
+func portHabituel(protocole string, port int) bool {
+	switch protocole {
+	case "https":
+		return port == 443
+	case "http":
+		return port == 80
+	case "ssh":
+		return port == 22
+	}
+	return false
+}
+
+// nomPartage : nom de service porté par plusieurs ports de nomsPorts.
+func nomPartage(nom string) bool {
+	n := 0
+	for _, x := range nomsPorts {
+		if x == nom {
+			n++
+		}
+	}
+	return n > 1
 }
 
 func crochets(hote string) string {
@@ -292,8 +327,9 @@ func crochets(hote string) string {
 	return hote
 }
 
-// nomSonde : « nas HTTPS 5001 » ; caractères hors du permis remplacés,
-// 48 caractères au plus.
+// nomSonde : « HTTPS 5001 - nas », « PING - nas » (retour du 12/12 :
+// le type d'abord, puis la machine) ; caractères hors du permis
+// remplacés, 48 caractères au plus (la machine est raccourcie).
 func nomSonde(machine, quoi string) string {
 	var b strings.Builder
 	for _, r := range machine {
@@ -304,18 +340,21 @@ func nomSonde(machine, quoi string) string {
 			b.WriteRune('-')
 		}
 	}
-	m := []rune(b.String())
-	q := []rune(quoi)
+	m := []rune(strings.TrimSpace(b.String()))
+	q := []rune(strings.TrimSpace(quoi))
 	// Relecture du 21/11 : un « quoi » long (ping d'un nom d'hôte de plus de
 	// 40 caractères) rendait max négatif et faisait planter la page.
 	if len(q) > 40 {
 		q = q[:40]
 	}
-	max := 47 - len(q)
+	if len(m) == 0 {
+		return string(q)
+	}
+	max := 48 - len(q) - len(" - ")
 	if len(m) > max {
 		m = m[:max]
 	}
-	return strings.TrimSpace(string(m) + " " + string(q))
+	return strings.TrimSpace(string(q)) + " - " + strings.TrimSpace(string(m))
 }
 
 func typeDeValeur(v string) string { t, _, _ := strings.Cut(v, "|"); return t }
@@ -426,11 +465,11 @@ func (c *Console) postSondesMachine(q *req) {
 			return
 		}
 		for _, a := range nouvelles {
-			// Une seule adresse pour la machine : « nas ping » ; plusieurs :
-			// « nas ping 192.168.1.10 », « nas ping 10.10.0.1 ».
-			nom := nomSonde(m.Nom, "ping")
+			// Une seule adresse pour la machine : « PING - nas » ; plusieurs :
+			// « PING 192.168.1.10 - nas », « PING 10.10.0.1 - nas ».
+			nom := nomSonde(m.Nom, "PING")
 			if pings+len(nouvelles) > 1 {
-				nom = nomSonde(m.Nom, "ping "+a)
+				nom = nomSonde(m.Nom, "PING "+a)
 			}
 			ajout = append(ajout, essais.Sonde{Nom: nom, Type: essais.Ping, Cible: a, Depuis: depuis, Machine: m.Nom})
 		}

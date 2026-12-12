@@ -59,6 +59,10 @@ type ligneSonde struct {
 	// « Vérifier maintenant » (SPEC § 108) : possible, sinon pourquoi.
 	Verifiable    bool
 	PasVerifiable string
+	// Heures du dernier essai et du prochain (retour du 12/12) :
+	// « Dernier essai 14:32:05 », « Prochain vers 14:33:05 » ; vides
+	// sans essai récent.
+	Dernier, Prochain string
 }
 
 type donneesSondes struct {
@@ -116,6 +120,9 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		"erreur": `max by (instance, sonde, erreur) (mirador_sonde_erreur)`,
 		"code":   `max by (instance, sonde) (mirador_sonde_code_http)`, // HTTP(S) : code reçu (retour du 19/11)
 		"dispo":  `avg by (instance, sonde) (avg_over_time(mirador_sonde_succes[24h]))`,
+		// Heure du dernier essai (secondes) : horodatage du point, posé
+		// à la fin de l'essai (collecteur.LotSonde) ; retour du 12/12.
+		"dernier": `max by (instance, sonde) (timestamp(mirador_sonde_succes))`,
 		// Fin du certificat du site (sondes HTTPS, SPEC § 89).
 		"certif": `max by (instance, sonde) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[15m]))`,
 	} {
@@ -250,6 +257,13 @@ func (c *Console) pageSondes(q *req) {
 		}
 		l.Code, l.CodeClasse = codeSondeLu(lues, s)
 		l.Code = q.T(l.Code)
+		if dernier, prochain, passe := heuresEssai(lues, s, k, q.t); dernier != "" {
+			l.Dernier = q.Tf("Dernier essai %s", dernier)
+			l.Prochain = q.Tf("Prochain vers %s", prochain)
+			if passe { // essai en cours, ou collecteur en retard
+				l.Prochain = q.T("Prochain imminent")
+			}
+		}
 		if v, ok := lues["dispo"][k]; ok && !math.IsNaN(v.Valeur) {
 			l.Dispo = q.V(virgule(strconv.FormatFloat(100*v.Valeur, 'f', dispoDecimales(v.Valeur), 64)) + " %")
 			l.DispoPct = int(math.Round(100 * v.Valeur))
@@ -288,6 +302,21 @@ func (c *Console) pageSondes(q *req) {
 		d.Decouverte = c.decouvertes(ctx, q.t)
 	}
 	c.rendre(q, "sondes", "Sondes", "sondes", d)
+}
+
+// heuresEssai : heure du dernier essai et du prochain (dernier +
+// intervalle de la sonde, comme essais.Tourner), au fuseau de la console.
+// Vides sans essai lu. passe : l'heure prévue est déjà dépassée.
+func heuresEssai(lues map[string]map[string]alertes.Echantillon, s essais.Sonde, k string, t time.Time) (dernier, prochain string, passe bool) {
+	e, ok := lues["dernier"][k]
+	if !ok || math.IsNaN(e.Valeur) || e.Valeur <= 0 {
+		return "", "", false
+	}
+	d := time.UnixMilli(int64(e.Valeur * 1000))
+	intervalle, _ := s.Durees()
+	p := d.Add(intervalle)
+	f := Fuseau()
+	return d.In(f).Format("15:04:05"), p.In(f).Format("15:04:05"), !p.After(t)
 }
 
 // sondeDuFormulaire : sonde lue dans le formulaire d'ajout ou de

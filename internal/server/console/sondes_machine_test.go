@@ -37,8 +37,8 @@ func TestSondesMachine(t *testing.T) {
 	_, corps, _ := b.get(cl, "/machines/nas")
 	for _, attendu := range []string{`id="sondes"`, `<option value="coll-maison" selected>site « maison » · collecteur coll-maison</option>`,
 		`<input type="checkbox" name="adresse" value="192.168.1.5" checked> <code>192.168.1.5</code> <span class="doux">eth0 · route par défaut</span>`,
-		`<input type="checkbox" name="adresse" value="10.10.0.5"> <code>10.10.0.5</code>`, "HTTPS · port 5001 (DSM)", "https://192.168.1.5:5001/", "nas DSM 5001", "http://192.168.1.5/",
-		"SSH · port 22", "nas SSH 22", "TCP · port 53 (DNS)", "Enregistrer le ping"} {
+		`<input type="checkbox" name="adresse" value="10.10.0.5"> <code>10.10.0.5</code>`, "HTTPS · port 5001 (DSM)", "https://192.168.1.5:5001/", "DSM 5001 - nas", "http://192.168.1.5/",
+		"SSH · port 22", "SSH - nas", "TCP · port 53 (DNS)", "Enregistrer le ping"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("bloc Sondes : %q absent", attendu)
 		}
@@ -46,8 +46,8 @@ func TestSondesMachine(t *testing.T) {
 	if strings.Contains(corps, "port 111") || strings.Contains(corps, "port 40123") {
 		t.Error("rpcbind (111) et ports hauts sans nom ne doivent pas être proposés")
 	}
-	if !strings.Contains(corps, `value="http|https://192.168.1.5:5001/|nas DSM 5001|true" aria-label="HTTPS · port 5001 (DSM)" checked`) ||
-		strings.Contains(corps, `value="tcp|192.168.1.5:53|nas DNS 53|false" aria-label="TCP · port 53 (DNS)" checked`) {
+	if !strings.Contains(corps, `value="http|https://192.168.1.5:5001/|DSM 5001 - nas|true" aria-label="HTTPS · port 5001 (DSM)" checked`) ||
+		strings.Contains(corps, `value="tcp|192.168.1.5:53|DNS 53 - nas|false" aria-label="TCP · port 53 (DNS)" checked`) {
 		t.Error("cases cochées d'office : HTTPS, HTTP, SSH seulement")
 	}
 
@@ -67,7 +67,7 @@ func TestSondesMachine(t *testing.T) {
 	// un ping par adresse, nommé avec l'adresse.
 	envoyer(url.Values{"action": {"ping"}, "depuis": {"coll-maison"}, "adresse": {"192.168.1.5", "10.10.0.5"}, "autre": {"fd00::5, 192.168.1.5"}})
 	envoyer(url.Values{"action": {"ajouter"}, "depuis": {"coll-maison"},
-		"p": {"http|https://192.168.1.5:5001/|nas DSM 5001|true", "tcp|192.168.1.5:22|nas SSH 22|false"}})
+		"p": {"http|https://192.168.1.5:5001/|DSM 5001 - nas|true", "tcp|192.168.1.5:22|SSH - nas|false"}})
 	l, _ := flotte.LireSondes(ctx, b.c.db)
 	if len(l) != 5 {
 		t.Fatalf("sondes : %+v", l)
@@ -81,25 +81,25 @@ func TestSondesMachine(t *testing.T) {
 			noms[s.Cible] = s.Nom
 		}
 	}
-	if noms["192.168.1.5"] != "nas ping 192.168.1.5" || noms["10.10.0.5"] != "nas ping 10.10.0.5" || noms["fd00::5"] != "nas ping fd00::5" {
+	if noms["192.168.1.5"] != "PING 192.168.1.5 - nas" || noms["10.10.0.5"] != "PING 10.10.0.5 - nas" || noms["fd00::5"] != "PING fd00::5 - nas" {
 		t.Errorf("pings : %v", noms)
 	}
 	_, corps, _ = b.get(cl, "/machines/nas")
-	if !strings.Contains(corps, "3 pings") || !strings.Contains(corps, `name="garder_a" value="nas ping 10.10.0.5" checked`) ||
-		!strings.Contains(corps, `name="garder_p" value="nas DSM 5001" checked`) {
+	if !strings.Contains(corps, "3 pings") || !strings.Contains(corps, `name="garder_a" value="PING 10.10.0.5 - nas" checked`) ||
+		!strings.Contains(corps, `name="garder_p" value="DSM 5001 - nas" checked`) {
 		t.Error("après ajout : 3 pings, adresses et propositions déjà créées en cases cochées")
 	}
 	// Décocher une sonde déjà créée la retire (retour du 19/11) ; le ping
 	// n'est pas touché par l'enregistrement des sondes proposées.
 	envoyer(url.Values{"action": {"ajouter"}, "depuis": {"coll-maison"},
-		"present_p": {"nas DSM 5001", "nas SSH 22"}, "garder_p": {"nas SSH 22"},
-		"present_a": {"nas ping 10.10.0.5"}})
+		"present_p": {"DSM 5001 - nas", "SSH - nas"}, "garder_p": {"SSH - nas"},
+		"present_a": {"PING 10.10.0.5 - nas"}})
 	l, _ = flotte.LireSondes(ctx, b.c.db)
 	reste := map[string]bool{}
 	for _, s := range l {
 		reste[s.Nom] = true
 	}
-	if reste["nas DSM 5001"] || !reste["nas SSH 22"] || !reste["nas ping 10.10.0.5"] || len(l) != 4 {
+	if reste["DSM 5001 - nas"] || !reste["SSH - nas"] || !reste["PING 10.10.0.5 - nas"] || len(l) != 4 {
 		t.Fatalf("après décochage : %v", reste)
 	}
 	// Une sonde d'une autre machine (ou sans machine) ne se retire pas d'ici.
@@ -113,7 +113,7 @@ func TestSondesMachine(t *testing.T) {
 	// Plus rien de nouveau : refusé avec un message clair.
 	envoyer(url.Values{"action": {"ping"}, "depuis": {"coll-maison"}, "adresse": {"10.10.0.5"}})
 	// Retrait.
-	envoyer(url.Values{"action": {"retirer"}, "sonde": {"nas ping 10.10.0.5"}})
+	envoyer(url.Values{"action": {"retirer"}, "sonde": {"PING 10.10.0.5 - nas"}})
 	if l, _ := flotte.LireSondes(ctx, b.c.db); len(l) != 3 {
 		t.Errorf("retrait : %+v", l)
 	}
@@ -133,10 +133,18 @@ func TestProposerSonde(t *testing.T) {
 		port              int
 		proto, nom, cible string
 	}{
-		{443, "https", "nas HTTPS 443", "https://192.168.1.5/"},
-		{8123, "http", "nas Home Assistant 8123", "http://192.168.1.5:8123/"},
-		{22, "ssh", "nas SSH 22", "192.168.1.5:22"},
-		{9999, "tls", "nas TLS 9999", "192.168.1.5:9999"},
+		{443, "https", "HTTPS - nas", "https://192.168.1.5/"},
+		{8443, "https", "HTTPS 8443 - nas", "https://192.168.1.5:8443/"},
+		{80, "http", "HTTP - nas", "http://192.168.1.5/"},
+		{8080, "http", "HTTP 8080 - nas", "http://192.168.1.5:8080/"},
+		{8123, "http", "Home Assistant - nas", "http://192.168.1.5:8123/"},
+		{22, "ssh", "SSH - nas", "192.168.1.5:22"},
+		{2222, "ssh", "SSH 2222 - nas", "192.168.1.5:2222"},
+		{9999, "tls", "TLS 9999 - nas", "192.168.1.5:9999"},
+		{9999, "tcp", "TCP 9999 - nas", "192.168.1.5:9999"},
+		{8006, "https", "Proxmox - nas", "https://192.168.1.5:8006/"},
+		{445, "tcp", "SMB 445 - nas", "192.168.1.5:445"},
+		{5001, "https", "DSM 5001 - nas", "https://192.168.1.5:5001/"},
 	}
 	for _, c := range cas {
 		p := proposer("nas", "192.168.1.5", c.port, c.proto)
@@ -151,7 +159,7 @@ func TestProposerSonde(t *testing.T) {
 	if p := proposer("nas", "fd00::5", 443, "https"); p.Cible != "https://[fd00::5]/" {
 		t.Errorf("IPv6 : %q", p.Cible)
 	}
-	if n := nomSonde(strings.Repeat("très-long-nom-", 6)+"x/y", "ping"); len([]rune(n)) > 48 || !strings.HasSuffix(n, " ping") {
+	if n := nomSonde(strings.Repeat("très-long-nom-", 6)+"x/y", "PING"); len([]rune(n)) > 48 || !strings.HasPrefix(n, "PING - ") {
 		t.Errorf("nom trop long : %q", n)
 	}
 	as := []adresseMachine{{IP: "fd00::5"}, {IP: "203.0.113.9"}, {IP: "192.168.1.5"}, {IP: "10.0.0.9", Principale: true}}

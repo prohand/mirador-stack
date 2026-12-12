@@ -41,14 +41,14 @@ func TestDecouverteSondes(t *testing.T) {
 		p("192.168.1.30", "8006"), p("203.0.113.9", "80")})
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/probes")
-	for _, attendu := range []string{`id="decouverte"`, "Services trouvés sur le LAN", "nas DSM 5001", "https://192.168.1.5:5001/",
-		"imprimante-salon CUPS 631", "192.168.1.30 Proxmox 8006", "https://192.168.1.30:8006/", "1 déjà surveillé(s)",
+	for _, attendu := range []string{`id="decouverte"`, "Services trouvés sur le LAN", "DSM 5001 - nas", "https://192.168.1.5:5001/",
+		"CUPS - imprimante-salon", "Proxmox - 192.168.1.30", "https://192.168.1.30:8006/", "1 déjà surveillé(s)",
 		`value="coll|192.168.1.5|5001"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Sondes : %q absent", attendu)
 		}
 	}
-	if strings.Contains(corps, "203.0.113.9") || strings.Contains(corps, "nas SSH 22") {
+	if strings.Contains(corps, "203.0.113.9") || strings.Contains(corps, "SSH - nas") {
 		t.Error("adresse publique ou service déjà surveillé proposé")
 	}
 	_, _, h := b.post(cl, "/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "code": {b.code(secret)}, "action": {"decouverte"},
@@ -64,12 +64,12 @@ func TestDecouverteSondes(t *testing.T) {
 	for _, s := range l {
 		par[s.Nom] = s
 	}
-	for _, n := range []string{"nas DSM 5001", "192.168.1.30 Proxmox 8006"} {
+	for _, n := range []string{"DSM 5001 - nas", "Proxmox - 192.168.1.30"} {
 		if s := par[n]; s.Depuis != "coll" || s.Type != essais.HTTP || !s.NonVerifie {
 			t.Errorf("sonde ajoutée %q : %+v", n, s)
 		}
 	}
-	if par["nas DSM 5001"].Machine != "nas" || par["192.168.1.30 Proxmox 8006"].Machine != "" {
+	if par["DSM 5001 - nas"].Machine != "nas" || par["Proxmox - 192.168.1.30"].Machine != "" {
 		t.Error("machine liée : nas pour son adresse, aucune pour l'appareil inconnu")
 	}
 	// Déjà ajoutés : plus proposés, ni ajoutés une 2e fois.

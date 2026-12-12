@@ -21,6 +21,7 @@ import (
 // Page Sondes (SPEC § 48) : ajout (code 2FA), état, retrait.
 func TestPageSondes(t *testing.T) {
 	b := nouveauBanc(t)
+	t0 := b.h.maintenant() // dernier point simulé
 	s := func(sonde, nom string, v float64, extra ...string) serieTest {
 		return serieTest{append([]string{"__name__", nom, "instance", "mirador-server", "job", "sondes", "sonde", sonde}, extra...), constante(v)}
 	}
@@ -50,6 +51,12 @@ func TestPageSondes(t *testing.T) {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page des sondes : %q absent", attendu)
 		}
+	}
+	// Dernier essai et prochain (retour du 12/12) : dernier point lu
+	// (horodatage simulé : heure du remplissage). Le prochain est vérifié
+	// dans TestHeuresEssai (ici, l'horloge du banc a déjà avancé).
+	if !strings.Contains(corps, `<small class="doux heures-essai">Dernier essai `+t0.In(Fuseau()).Format("15:04:05")+"<br>Prochain ") {
+		t.Error("heures des essais absentes")
 	}
 	if strings.Index(corps, "Nextcloud</strong>") > strings.Index(corps, "Vaultwarden</strong>") {
 		t.Error("la sonde en échec doit venir en premier")
@@ -245,5 +252,23 @@ func TestPucesSonde(t *testing.T) {
 	d := essais.Sonde{Type: essais.DNS, Cible: "192.168.1.2", Question: "nas.lan", Contenu: "192.168.1.5", Intervalle: "5m", Depuis: "lan"}
 	if _, https, p = pucesSonde(d, nil, "", m); https || len(p) != 2 || p[0].Texte != "nas.lan → 192.168.1.5" || p[1].Texte != "toutes les 5 min" {
 		t.Errorf("DNS : %+v", p)
+	}
+}
+
+// Heures du dernier essai et du prochain (retour du 12/12) : intervalle de
+// la sonde ; heure prévue dépassée signalée ; rien sans essai lu.
+func TestHeuresEssai(t *testing.T) {
+	d := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+	lues := map[string]map[string]alertes.Echantillon{"dernier": {"k": {Valeur: float64(d.Unix())}}}
+	s := essais.Sonde{Nom: "x", Intervalle: "5m"}
+	der, pro, passe := heuresEssai(lues, s, "k", d.Add(time.Minute))
+	if der != d.In(Fuseau()).Format("15:04:05") || pro != d.Add(5*time.Minute).In(Fuseau()).Format("15:04:05") || passe {
+		t.Errorf("intervalle 5 min : %q %q %v", der, pro, passe)
+	}
+	if _, _, passe := heuresEssai(lues, s, "k", d.Add(6*time.Minute)); !passe {
+		t.Error("heure prévue dépassée : « imminent » attendu")
+	}
+	if der, pro, _ := heuresEssai(lues, s, "autre", d); der != "" || pro != "" {
+		t.Error("sans essai lu : rien à montrer")
 	}
 }
