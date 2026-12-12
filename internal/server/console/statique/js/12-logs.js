@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// ===== js/12-logs.js : page Logs : détail, copier, zoom, mode direct.
+// Partie de mirador.js : collée à la suite des autres au démarrage du
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
+
+// Page Logs (SPEC § 33) : détail d'une ligne au clic, copier, zoom sur
+// l'histogramme, mode direct. Le contenu des logs est toujours posé avec
+// textContent (jamais comme du HTML).
+(function () {
+  function basculer(tr) {
+    var d = tr.nextElementSibling;
+    if (!d || !d.classList.contains("logs-detail")) { return; }
+    d.hidden = !d.hidden;
+    tr.setAttribute("aria-expanded", d.hidden ? "false" : "true");
+    tr.classList.toggle("ouvert", !d.hidden);
+  }
+  document.addEventListener("click", function (e) {
+    var tr = e.target.closest && e.target.closest("[data-logs-ouvrir]");
+    if (tr && !e.target.closest("a, button") && !(window.getSelection && String(window.getSelection()))) { basculer(tr); }
+  });
+  document.addEventListener("keydown", function (e) {
+    var tr = e.target.closest && e.target.closest("[data-logs-ouvrir]");
+    if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); basculer(tr); }
+  });
+  function copier(texte, bouton) {
+    var fini = function () {
+      var avant = bouton.textContent;
+      bouton.textContent = T("Copié ✓");
+      setTimeout(function () { bouton.textContent = avant; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texte).then(fini, function () {}); }
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-copier-ligne], [data-copier-json], [data-copier-lien]");
+    if (!b) { return; }
+    e.preventDefault();
+    if (b.hasAttribute("data-copier-json")) { copier(b.getAttribute("data-copier-json"), b); return; }
+    if (b.hasAttribute("data-copier-lien")) { copier(new URL(b.getAttribute("href"), window.location.href).href, b); return; }
+    var tr = b.closest(".logs-detail").previousElementSibling;
+    copier(Array.prototype.map.call(tr.cells, function (c) { return c.textContent.trim(); }).filter(Boolean).join(" "), b);
+  });
+
+  // Zoom : glisser sur l'histogramme choisit une période (de, a).
+  var svg = document.querySelector("[data-zoom-logs]");
+  if (svg) {
+    var debut = parseInt(svg.getAttribute("data-debut"), 10), fin = parseInt(svg.getAttribute("data-fin"), 10);
+    var sel = svg.querySelector(".h-selection"), x0 = null;
+    var pos = function (e) {
+      var r = svg.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    };
+    // Événements pointeur : souris et doigt (relecture du 21/11).
+    svg.addEventListener("pointerdown", function (e) {
+      x0 = pos(e); e.preventDefault();
+      try { svg.setPointerCapture(e.pointerId); } catch (x) { /* ancien navigateur */ }
+    });
+    svg.addEventListener("pointercancel", function () { x0 = null; sel.setAttribute("width", "0"); });
+    window.addEventListener("pointermove", function (e) {
+      if (x0 === null) { return; }
+      var x = pos(e);
+      sel.setAttribute("x", String(Math.min(x0, x) * 1000));
+      sel.setAttribute("width", String(Math.abs(x - x0) * 1000));
+    });
+    window.addEventListener("pointerup", function (e) {
+      if (x0 === null) { return; }
+      var x = pos(e), a = Math.min(x0, x), b = Math.max(x0, x);
+      x0 = null;
+      if (b - a < 0.01) { sel.setAttribute("width", "0"); return; }
+      var q = new URLSearchParams(window.location.search);
+      q.set("de", String(Math.round(debut + (fin - debut) * a)));
+      q.set("a", String(Math.round(debut + (fin - debut) * b)));
+      q.delete("avant");
+      window.location = "/logs?" + q.toString();
+    });
+  }
+
+  // Mode direct (SPEC § 99) : les nouvelles lignes arrivent en haut du
+  // tableau dès que le serveur les reçoit (flux EventSource, 1 à 2 s) ;
+  // sans EventSource, lues toutes les 5 s. Quand on lit plus bas dans la
+  // page, qu'on survole le tableau ou qu'une ligne est ouverte, elles sont
+  // gardées de côté : « ↑ N nouvelles lignes » les affiche.
+  var bouton = document.querySelector("[data-logs-direct]");
+  if (!bouton) { return; }
+  var minuterie = null, flux = null, finDirect = 0, dernier = 0, nouvelles = 0, enAttente = [];
+  var bandeau = document.querySelector("[data-logs-nouvelles]");
+  document.querySelectorAll("[data-logs-ouvrir][data-t]").forEach(function (tr) { dernier = Math.max(dernier, parseInt(tr.getAttribute("data-t"), 10) || 0); });
+  function enPause() {
+    var t = document.querySelector("[data-logs-table]");
+    var haut = t ? t.getBoundingClientRect().top + window.scrollY : 0;
+    return document.hidden || (t && t.matches(":hover")) || !!document.querySelector(".logs-detail:not([hidden])") ||
+      window.scrollY > haut + 200; // on lit plus bas : on ne fait pas bouger les lignes
+  }
+  function cellule(tr, texte, classe) {
+    var td = document.createElement("td");
+    if (classe) { td.className = classe; }
+    td.textContent = texte;
+    tr.appendChild(td);
+    return td;
+  }
+  function majBandeau() {
+    if (!bandeau) { return; }
+    bandeau.hidden = !enAttente.length && !nouvelles;
+    bandeau.textContent = enAttente.length ? "↑ " + mettre(T("%d nouvelle(s) ligne(s) : afficher"), enAttente.length) :
+      mettre(T("%d nouvelle(s) ligne(s) depuis l'activation du mode direct"), nouvelles);
+    bandeau.classList.toggle("attente", enAttente.length > 0);
+  }
+  function inserer(lignes) {
+    var t = document.querySelector("[data-logs-table]");
+    if (!t || !lignes.length) { return; }
+    t.hidden = false;
+    document.querySelectorAll("tr.logs-ligne-log.nouvelle").forEach(function (x) { x.classList.remove("toute-neuve"); });
+    var corps = t.tBodies[0], avant = corps.querySelector("tr.logs-ligne-log");
+    // Plus anciennes d'abord dans la boucle : la plus récente finit en haut.
+    lignes.slice().reverse().forEach(function (l) {
+      var tr = document.createElement("tr");
+      tr.className = "logs-ligne-log nouvelle toute-neuve " + (l.classe || "");
+      cellule(tr, l.heure, "mono logs-heure");
+      // Machine en gras, origine dessous ; pastille seulement pour
+      // avertissement et erreur (même forme que les lignes de la page).
+      var qui = cellule(tr, "", "logs-qui"), b = document.createElement("b"), o = document.createElement("small");
+      b.textContent = l.host || ""; o.textContent = l.origine || l.job || "";
+      qui.appendChild(b); qui.appendChild(o);
+      var niv = cellule(tr, "", "logs-niveau");
+      var libelle = l.classe === "err" ? T("Erreur") : l.classe === "warn" ? T("Avert.") : "";
+      if (libelle) { var s = document.createElement("span"); s.className = "logs-niv " + l.classe; s.textContent = libelle; s.title = mettre(T("Niveau : %s"), l.niveau || ""); niv.appendChild(s); }
+      cellule(tr, l.msg, "logs-msg");
+      corps.insertBefore(tr, avant);
+      avant = tr;
+    });
+    nouvelles += lignes.length;
+  }
+  function recevoir(lignes) {
+    lignes.forEach(function (l) { dernier = Math.max(dernier, l.t); });
+    enAttente = enAttente.concat(lignes).slice(-2000); // borne mémoire
+    vider();
+  }
+  function vider(force) {
+    if (enAttente.length && (force || !enPause())) {
+      inserer(enAttente);
+      enAttente = [];
+    }
+    majBandeau();
+  }
+  if (bandeau) {
+    bandeau.addEventListener("click", function () {
+      var t = document.querySelector("[data-logs-table]");
+      if (t) { window.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + window.scrollY - 120) }); }
+      vider(true);
+    });
+  }
+  window.addEventListener("scroll", function () { if (enAttente.length) { vider(); } }, { passive: true });
+  function tirer() {
+    if (Date.now() > finDirect) { arreter(); return; }
+    if (document.hidden) { return; }
+    fetch(bouton.getAttribute("data-logs-direct") + "&depuis=" + dernier, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
+      .then(function (r) { if (r.status === 401) { window.location = "/login"; return null; } return r.json(); })
+      .then(function (d) { if (d && d.lignes) { recevoir(d.lignes); } })
+      .catch(function () {});
+  }
+  function arreter() {
+    clearInterval(minuterie);
+    minuterie = null;
+    if (flux) { flux.close(); flux = null; }
+    bouton.classList.remove("actif");
+    bouton.setAttribute("aria-pressed", "false");
+    bouton.querySelector("span").textContent = T("Direct");
+  }
+  bouton.addEventListener("click", function () {
+    if (minuterie || flux) { arreter(); return; }
+    if (!dernier) { dernier = Date.now() - 60000; }
+    finDirect = Date.now() + 30 * 60 * 1000; // arrêt seul après 30 min
+    bouton.classList.add("actif");
+    bouton.setAttribute("aria-pressed", "true");
+    var url = bouton.getAttribute("data-logs-flux");
+    if (window.EventSource && url) {
+      bouton.querySelector("span").textContent = T("En direct");
+      flux = new EventSource(url + "&depuis=" + dernier);
+      flux.addEventListener("lignes", function (e) {
+        try { recevoir(JSON.parse(e.data).lignes || []); } catch (x) { /* lot illisible : ignoré */ }
+      });
+      flux.addEventListener("fin", arreter);
+      flux.onerror = function () {
+        if (flux && flux.readyState === 2) {
+          // Fermé par le serveur (refus : trop de pages en direct, session…).
+          arreter();
+          bouton.querySelector("span").textContent = T("Direct indisponible");
+          bouton.title = T("Le serveur a refusé le direct (trop de pages ouvertes ?). Réessayer plus tard.");
+          setTimeout(function () { if (!flux && !minuterie) { bouton.querySelector("span").textContent = T("Direct"); } }, 8000);
+        }
+      };
+      return;
+    }
+    bouton.querySelector("span").textContent = T("En direct · 5 s");
+    tirer();
+    minuterie = setInterval(tirer, 5000);
+  });
+  // Onglet caché plus de 30 s : flux fermé (il occupe une des places du
+  // serveur), repris au retour (relecture du 21/11).
+  var cache = null, aReprendre = false;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (flux) { cache = setTimeout(function () { if (flux && document.hidden) { arreter(); aReprendre = true; } }, 30000); }
+      return;
+    }
+    clearTimeout(cache);
+    if (aReprendre && Date.now() < finDirect) { aReprendre = false; bouton.click(); }
+  });
+})();
+

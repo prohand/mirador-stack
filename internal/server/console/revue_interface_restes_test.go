@@ -4,7 +4,6 @@ package console
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -43,10 +42,7 @@ func TestManifesteAnglais(t *testing.T) {
 // A6 et A9 (SPEC § 182) : menu « Trier » des alertes et du parc sur
 // téléphone, raccourcis « / » et « ? », « ⌘ K » sur Mac.
 func TestRaccourcisEtTriTelephone(t *testing.T) {
-	b, err := os.ReadFile("statique/mirador.js")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := scriptMirador() // parties recollées (SPEC § 213)
 	js := string(b)
 	for _, x := range []string{"function miradorMenuTri(", `miradorMenuTri(table, col ? col + ":"`, `e.key === "/"`, `e.key === "?"`, `"⌘ K"`} {
 		if !strings.Contains(js, x) {

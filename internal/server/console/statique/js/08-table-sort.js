@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// ===== js/08-table-sort.js : tri et filtres des tableaux (« Alertes en cours » et tous les autres).
+// Partie de mirador.js : collée à la suite des autres au démarrage du
+// serveur (voir js/README.md). Mode strict donné par 01-base.js.
+
+// Tableaux « Alertes en cours » (vue d'ensemble, fiche machine, Alertes) :
+// tri par colonne (clic sur le titre) et filtres gravité + texte, retenus
+// dans le navigateur. Sans JavaScript, le tableau reste dans l'ordre du
+// serveur.
+(function () {
+  var cleTri = "mirador.alertes.tri", cleGravite = "mirador.alertes.gravite";
+  function lire(cle, defaut) {
+    try { var v = window.localStorage.getItem(cle); return v === null ? defaut : v; } catch (e) { return defaut; }
+  }
+  function ecrire(cle, v) { try { window.localStorage.setItem(cle, v); } catch (e) { /* rien */ } }
+  var textes = {};
+  function appliquer(zone, n) {
+    var table = zone.querySelector("table");
+    if (!table) { return; }
+    table.querySelectorAll("th[data-tri]").forEach(function (th) {
+      if (th.querySelector("button")) { return; }
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = th.textContent;
+      th.textContent = "";
+      th.appendChild(b);
+    });
+    var tri = lire(cleTri, "").split(":"), col = tri[0], sens = tri[1] === "asc" ? 1 : -1;
+    var corps = table.tBodies[0], lignes = Array.prototype.slice.call(corps.rows);
+    lignes.sort(function (a, b) {
+      if (col === "regle" || col === "machine") {
+        var c = a.getAttribute("data-" + col).localeCompare(b.getAttribute("data-" + col));
+        if (c !== 0) { return sens * c; }
+      } else if (col) {
+        var x = parseFloat(a.getAttribute("data-" + col)), y = parseFloat(b.getAttribute("data-" + col));
+        if (x !== y) { return sens * (x - y); }
+      }
+      return parseInt(a.getAttribute("data-rang"), 10) - parseInt(b.getAttribute("data-rang"), 10);
+    });
+    lignes.forEach(function (l) { corps.appendChild(l); });
+    table.querySelectorAll("th[data-tri]").forEach(function (th) {
+      if (th.getAttribute("data-tri") === col) { th.setAttribute("aria-sort", sens === 1 ? "ascending" : "descending"); }
+      else { th.removeAttribute("aria-sort"); }
+    });
+    miradorMenuTri(table, col ? col + ":" + (sens === 1 ? "asc" : "desc") : "", function (v) { ecrire(cleTri, v); tout(); });
+    var gravite = lire(cleGravite, ""), choix = zone.querySelector("[data-filtre-gravite]");
+    if (choix && choix.value !== gravite) { choix.value = gravite; }
+    // Champ « Filtre » remis après un rechargement du bloc (il revient vide
+    // du serveur alors que le filtre s'applique encore), sauf pendant la
+    // saisie : SPEC § 182 (revue de l'interface du 10/12), comme le parc.
+    var champ = zone.querySelector("[data-filtre-alertes]");
+    if (champ && champ.value !== (textes[n] || "") && document.activeElement !== champ) { champ.value = textes[n] || ""; }
+    var mots = (textes[n] || "").toLowerCase().split(/\s+/).filter(Boolean), visibles = 0;
+    lignes.forEach(function (l) {
+      var texte = l.getAttribute("data-texte").toLowerCase();
+      var garde = (gravite === "" || l.getAttribute("data-gravite") === gravite) &&
+        mots.every(function (m) { return texte.indexOf(m) >= 0; });
+      l.hidden = !garde;
+      if (garde) { visibles++; }
+    });
+    var vide = zone.querySelector("[data-alertes-vide]");
+    if (vide) { vide.hidden = visibles > 0; }
+  }
+  function tout() {
+    document.querySelectorAll("[data-alertes]").forEach(function (z, n) { appliquer(z, n); });
+  }
+  tout();
+  // Bloc rechargé en fond : tri et filtres remis (relecture du 21/11).
+  document.addEventListener("mirador:fragment", tout);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-alertes] th[data-tri] button");
+    if (!b) { return; }
+    var col = b.parentNode.getAttribute("data-tri"), tri = lire(cleTri, "").split(":");
+    // Premier clic : décroissant (la plus grave, la plus récente d'abord) ;
+    // pour les noms : croissant. Troisième clic : ordre du serveur.
+    var premier = (col === "regle" || col === "machine") ? "asc" : "desc";
+    var second = premier === "asc" ? "desc" : "asc", nouveau;
+    if (tri[0] !== col) { nouveau = col + ":" + premier; }
+    else if (tri[1] === premier) { nouveau = col + ":" + second; }
+    else { nouveau = ""; }
+    ecrire(cleTri, nouveau);
+    tout();
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches("[data-alertes] [data-filtre-gravite]")) {
+      ecrire(cleGravite, e.target.value);
+      tout();
+    }
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.matches && e.target.matches("[data-alertes] [data-filtre-alertes]")) {
+      var zones = document.querySelectorAll("[data-alertes]");
+      for (var n = 0; n < zones.length; n++) {
+        if (zones[n].contains(e.target)) { textes[n] = e.target.value; appliquer(zones[n], n); }
+      }
+    }
+  });
+})();
+
+// Tous les autres tableaux (demande du 12/11) : tri par clic sur un titre et,
+// à partir de 6 lignes, un champ « Filtrer ce tableau ». Le tri comprend les
+// nombres (« 1 234,5 »), les tailles (« 20,5 Go »), les durées (« il y a
+// 3 min », « 2 h 05 ») et les dates (« 12/11/2026 08:14 »). Le tri choisi est
+// retenu par page. Exclus : tableaux déjà triables (vue d'ensemble, alertes),
+// tableaux d'édition (class « formulaire », l'ordre y compte), tableaux
+// marqués data-sans-tri, lignes fusionnées (colspan).
+(function () {
+  var unites = { o: 1, ko: 1e3, mo: 1e6, go: 1e9, to: 1e12, kio: 1024, mio: 1048576, gio: 1073741824, tio: 1099511627776,
+    ms: 0.001, s: 1, min: 60, h: 3600, j: 86400,
+    // Interface en anglais (SPEC § 159) : « 20.5 GB », « 2 d ».
+    b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1048576, gib: 1073741824, tib: 1099511627776, d: 86400 };
+  // En anglais : virgule des milliers (« 38,214 »), point décimal.
+  var EN = document.documentElement.lang === "en";
+  var reNombre = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s*(%|[kKmMgGtT]?i?B|ms|s|min|h|d)?(?:\s|$|\/)/
+    : /^(-?\d[\d ]*(?:[.,]\d+)?)\s*(%|[kKmMgGtT]?i?o|ms|s|min|h|j)?(?:\s|$|\/)/;
+  function valeur(td) {
+    var brut = td.getAttribute("data-valeur");
+    if (brut !== null) { var n = parseFloat(brut); return isNaN(n) ? brut.toLowerCase() : n; }
+    var t = td.textContent.replace(/[  ]/g, " ").trim();
+    if (t === "" || t === "—" || t === "-") { return null; }
+    var d = t.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if (d) { return Date.UTC(+d[3], +d[2] - 1, +d[1], +(d[4] || 0), +(d[5] || 0), +(d[6] || 0)); }
+    var r = t.match(/^il y a\s+(\d+)\s*(s|min|h|j)\b/i);
+    if (r) { return parseInt(r[1], 10) * unites[r[2].toLowerCase()]; }
+    // Durées des règles : « 3d », « 15m », « 1h30m », « 0s ».
+    if (/^(\d+(d|h|m|s))+$/.test(t)) {
+      var total = 0, mult = { d: 86400, h: 3600, m: 60, s: 1 };
+      t.replace(/(\d+)(d|h|m|s)/g, function (_, n, u) { total += parseInt(n, 10) * mult[u]; return ""; });
+      return total;
+    }
+    var hm = t.match(/^(\d+)\s*h\s*(\d{2})$/);
+    if (hm) { return parseInt(hm[1], 10) * 3600 + parseInt(hm[2], 10) * 60; }
+    var m = t.match(reNombre);
+    if (m) {
+      var x = parseFloat(EN ? m[1].replace(/,/g, "") : m[1].replace(/ /g, "").replace(",", "."));
+      if (!isNaN(x)) { return x * (m[2] && unites[m[2].toLowerCase()] ? unites[m[2].toLowerCase()] : 1); }
+    }
+    return t.toLowerCase();
+  }
+  function comparer(a, b) {
+    if (a === null && b === null) { return 0; }
+    if (a === null) { return 1; }
+    if (b === null) { return -1; }
+    if (typeof a === "number" && typeof b === "number") { return a - b; }
+    return String(a).localeCompare(String(b), "fr", { numeric: true, sensitivity: "base" });
+  }
+  function lire(cle) { try { return window.localStorage.getItem(cle) || ""; } catch (e) { return ""; } }
+  function ecrire(cle, v) { try { window.localStorage.setItem(cle, v); } catch (e) { /* rien */ } }
+  function exclu(table) {
+    return table.hasAttribute("data-sans-tri") || table.classList.contains("formulaire") || table.classList.contains("parc") ||
+      table.closest("[data-alertes], [data-parc]") || table.querySelector("th[data-tri]") ||
+      !table.tHead || !table.tBodies[0] || table.tBodies[0].rows.length < 2 || table.tBodies[0].querySelector("td[colspan], th[colspan]");
+  }
+  function trier(table, cle) {
+    var etat = lire(cle).split(":"), col = etat[0] === "" ? -1 : parseInt(etat[0], 10), sens = etat[1] === "desc" ? -1 : 1;
+    var corps = table.tBodies[0], lignes = Array.prototype.slice.call(corps.rows);
+    lignes.sort(function (a, b) {
+      if (col >= 0 && a.cells[col] && b.cells[col]) {
+        var c = comparer(valeur(a.cells[col]), valeur(b.cells[col]));
+        if (c !== 0) { return sens * c; }
+      }
+      return parseInt(a.getAttribute("data-rang-tri"), 10) - parseInt(b.getAttribute("data-rang-tri"), 10);
+    });
+    lignes.forEach(function (l) { corps.appendChild(l); });
+    var ths = table.tHead.rows[0].cells;
+    for (var i = 0; i < ths.length; i++) {
+      if (i === col) { ths[i].setAttribute("aria-sort", sens === 1 ? "ascending" : "descending"); }
+      else { ths[i].removeAttribute("aria-sort"); }
+    }
+    if (table._menuTri) { table._menuTri.value = col >= 0 ? col + ":" + (sens === 1 ? "asc" : "desc") : ""; }
+  }
+  // menuTri : sur téléphone, le tableau passe en cartes et ses titres de
+  // colonnes sont cachés : un menu « Trier » les remplace (retour du 20/11,
+  // « il faut du tri dans les sondes »). Caché sur ordinateur (CSS).
+  function menuTri(table, cle, cols) {
+    if (cols.length === 0) { return; }
+    var lab = document.createElement("label");
+    lab.className = "tri-cartes";
+    lab.appendChild(document.createTextNode(T("Trier") + " "));
+    var sel = document.createElement("select");
+    var o = document.createElement("option");
+    o.value = ""; o.textContent = T("ordre de la page");
+    sel.appendChild(o);
+    cols.forEach(function (c) {
+      [["asc", " ↑"], ["desc", " ↓"]].forEach(function (s) {
+        var x = document.createElement("option");
+        x.value = c.i + ":" + s[0]; x.textContent = c.nom + s[1];
+        sel.appendChild(x);
+      });
+    });
+    sel.addEventListener("change", function () { ecrire(cle, sel.value); trier(table, cle); });
+    lab.appendChild(sel);
+    var avant = table.closest(".defile") || table;
+    avant.parentNode.insertBefore(lab, avant);
+    table._menuTri = sel;
+  }
+  // nomTableau : nom stable d'un tableau dans sa page, pour retenir son tri.
+  // Avant : son numéro dans la page, qui change quand un bloc apparaît ou
+  // disparaît (le tri retenu passait à un autre tableau). Maintenant : l'id
+  // du tableau ou de sa section, sinon le titre h2 / h3 de son bloc ; le
+  // rang dans le bloc départage plusieurs tableaux ; repli : le numéro.
+  // SPEC § 182 (revue de l'interface du 10/12).
+  function nomTableau(table, n) {
+    if (table.id) { return "#" + table.id; }
+    var bloc = table.closest("section, details, .carte, article");
+    if (!bloc) { return String(n); }
+    var nom = "";
+    var avecId = table.closest("section[id], details[id], .carte[id], article[id]");
+    if (avecId) { bloc = avecId; nom = "#" + avecId.id; }
+    else {
+      var titre = bloc.querySelector("h2, h3") || bloc.querySelector("summary strong, summary");
+      nom = titre ? titre.textContent.replace(/\s+/g, " ").replace(/\(\d+\)|\d+/g, "").trim().slice(0, 60) : "";
+    }
+    if (!nom) { return String(n); }
+    var rang = Array.prototype.indexOf.call(bloc.querySelectorAll("table"), table);
+    return nom + (rang > 0 ? "." + rang : "");
+  }
+  function preparer(table, n) {
+    if (table.getAttribute("data-trie") || exclu(table)) { return; }
+    table.setAttribute("data-trie", "1");
+    var cle = "mirador.tri." + location.pathname + "." + nomTableau(table, n);
+    Array.prototype.forEach.call(table.tBodies[0].rows, function (l, i) { l.setAttribute("data-rang-tri", i); });
+    var ths = table.tHead.rows[0].cells, cols = [];
+    Array.prototype.forEach.call(ths, function (th, i) {
+      if (th.textContent.trim() === "" || th.querySelector("button, input, select, a")) { return; }
+      cols.push({ i: i, nom: th.textContent.trim() });
+      th.setAttribute("data-tri", String(i)); // même style que les autres titres triables
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = th.textContent.trim();
+      th.textContent = "";
+      th.appendChild(b);
+      b.addEventListener("click", function () {
+        // 1er clic : croissant ; 2e : décroissant ; 3e : ordre d'origine.
+        var etat = lire(cle).split(":"), nouveau;
+        if (etat[0] !== String(i)) { nouveau = i + ":asc"; }
+        else if (etat[1] === "asc") { nouveau = i + ":desc"; }
+        else { nouveau = ""; }
+        ecrire(cle, nouveau);
+        trier(table, cle);
+      });
+    });
+    if (table.tBodies[0].rows.length >= 6 && !table.hasAttribute("data-sans-filtre")) {
+      var champ = document.createElement("input");
+      champ.type = "search";
+      champ.placeholder = T("Filtrer ce tableau…");
+      champ.setAttribute("aria-label", T("Filtrer ce tableau"));
+      champ.maxLength = 63;
+      champ.className = "filtre-tableau";
+      var avant = table.closest(".defile") || table;
+      avant.parentNode.insertBefore(champ, avant);
+      champ.addEventListener("input", function () {
+        var mots = champ.value.toLowerCase().split(/\s+/).filter(Boolean);
+        Array.prototype.forEach.call(table.tBodies[0].rows, function (l) {
+          var texte = l.textContent.toLowerCase();
+          l.hidden = !mots.every(function (m) { return texte.indexOf(m) >= 0; });
+        });
+      });
+    }
+    if ((table.hasAttribute("data-cartes") || table.closest(".defile")) && table.tBodies[0].rows.length >= 3 && !table.hasAttribute("data-sans-menu-tri")) { menuTri(table, cle, cols); }
+    if (lire(cle)) { trier(table, cle); }
+  }
+  function tout() {
+    var tables = document.querySelectorAll("table");
+    var vues = [];
+    Array.prototype.forEach.call(tables, function (t) {
+      if (vues.indexOf(t) >= 0) { return; }
+      vues.push(t);
+      preparer(t, vues.length - 1);
+    });
+  }
+  tout();
+  document.addEventListener("mirador:fragment", tout);
+})();
+

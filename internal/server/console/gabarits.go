@@ -58,6 +58,10 @@ func init() {
 		if err != nil || d.IsDir() {
 			return err
 		}
+		// Parties de mirador.js : servies seulement recollées (voir scriptMirador).
+		if strings.HasPrefix(p, dossierPartiesJS+"/") {
+			return nil
+		}
 		b, err := fichiers.ReadFile(p)
 		if err != nil {
 			return err
@@ -67,10 +71,40 @@ func init() {
 		ajouterStatique(strings.TrimPrefix(p, "statique/"), b)
 		return nil
 	})
+	ajouterStatique("mirador.js", scriptMirador())
 	// Textes des scripts en anglais (SPEC § 159), tirés du catalogue.
 	ajouterStatique("i18n-en.js", i18n.ScriptJS())
 	manifesteAnglais()
 	versionnerFeuilles()
+}
+
+// dossierPartiesJS : les parties de mirador.js, une par sujet (SPEC § 213).
+const dossierPartiesJS = "statique/js"
+
+// scriptMirador : mirador.js recollé à partir de ses parties
+// (statique/js/NN-name.js), dans l'ordre de leur numéro. SPEC § 213 : un
+// seul fichier de 3 700 lignes devenait dur à relire ; le découpage ne
+// change rien pour le navigateur (une seule requête, même script, même
+// ordre d'exécution). Fait une fois au démarrage (~0,2 Mio gardés).
+// Une partie illisible est une faute de construction : arrêt net (les
+// fichiers sont embarqués dans le binaire, testés par la CI).
+func scriptMirador() []byte {
+	es, err := fs.ReadDir(fichiers, dossierPartiesJS)
+	if err != nil {
+		panic("mirador.js : " + err.Error())
+	}
+	var b bytes.Buffer
+	for _, e := range es { // ReadDir rend les noms triés : 01-…, 02-…
+		if e.IsDir() || path.Ext(e.Name()) != ".js" {
+			continue
+		}
+		c, err := fs.ReadFile(fichiers, dossierPartiesJS+"/"+e.Name())
+		if err != nil {
+			panic("mirador.js : " + err.Error())
+		}
+		b.Write(c)
+	}
+	return b.Bytes()
 }
 
 // manifesteAnglais : manifeste de l'application installée en anglais

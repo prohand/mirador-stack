@@ -3,7 +3,6 @@
 package console
 
 import (
-	"os"
 	"regexp"
 	"testing"
 )
@@ -14,10 +13,7 @@ import (
 // l'adresse du formulaire, et la demande partait vers une fausse adresse.
 // Le script doit lire l'adresse avec getAttribute("action").
 func TestScriptSansFormAction(t *testing.T) {
-	b, err := os.ReadFile("statique/mirador.js")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := scriptMirador() // parties recollées (SPEC § 213)
 	if x := regexp.MustCompile(`\b(f|form|formulaire)\.action\b`).FindAll(b, -1); len(x) > 0 {
 		t.Errorf("mirador.js : %d usage(s) de form.action (piège du champ « action ») : utiliser getAttribute(\"action\")", len(x))
 	}

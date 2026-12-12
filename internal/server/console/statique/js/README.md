@@ -1,0 +1,23 @@
+# Parties de mirador.js (SPEC § 213)
+
+Le script de l'interface est rangé ici, **un fichier par sujet**. Au
+démarrage, le serveur les recolle dans l'ordre de leur numéro et les sert
+sous un seul nom : `/static/mirador.js` (une requête, gardée en cache).
+
+## Règles
+
+- **L'ordre compte** : les parties s'exécutent l'une après l'autre, comme
+  avant le découpage. `28-double-submit.js` doit rester la dernière (son
+  écouteur « submit » passe après tous les autres).
+- **Fonctions partagées** (définies une fois, utilisables partout après) :
+  - `T`, `mettre`, `echapLibre` : `01-base.js` ;
+  - `miradorMenuTri` : `05-overview.js`.
+- Chaque partie commence par l'en-tête de licence et une ligne
+  `// ===== js/NN-name.js : …` : dans les outils du navigateur, chercher
+  cette ligne dans `mirador.js` pour savoir de quel fichier vient le code.
+- Nouvelle partie : prendre le numéro qui la place au bon endroit (on peut
+  renuméroter, rien d'autre ne dépend des noms).
+- Mode strict : la ligne `"use strict";` en haut de `01-base.js` vaut pour tout.
+- Tests : `go test ./internal/server/console -run TestScriptMiradorParties`
+  vérifie l'ordre, les en-têtes et la syntaxe (avec `node --check` s'il
+  est installé).
