@@ -58,7 +58,18 @@ func Releve(src Source, nomPrereglage string, b *metrics.Batch) error {
 		if err != nil {
 			return err // pas de réponse (adresse, utilisateur, mots de passe…)
 		}
-		for _, pdu := range pkt.Variables {
+		vars := pkt.Variables
+		if pkt.Error != gosnmp.NoError && len(oids) > 1 {
+			// SNMP v1 : un seul OID absent (noSuchName) fait échouer toute
+			// la demande ; on redemande OID par OID (vieux équipements).
+			vars = nil
+			for _, o := range oids {
+				if p1, err := src.Get([]string{o}); err == nil && p1.Error == gosnmp.NoError {
+					vars = append(vars, p1.Variables...)
+				}
+			}
+		}
+		for _, pdu := range vars {
 			s, ok := parOID[strings.TrimPrefix(pdu.Name, ".")]
 			if !ok {
 				continue
@@ -85,7 +96,14 @@ func Releve(src Source, nomPrereglage string, b *metrics.Batch) error {
 		return v
 	}
 	etiquettes := map[string]map[string]string{} // colonne d'étiquettes → index → valeur
-	for _, t := range p.tables {
+	tables := p.tables
+	if g := sessionDe(src); g != nil && g.Version == gosnmp.Version1 {
+		// SNMP v1 ne transporte pas les compteurs 64 bits (ifHC*) : compteurs
+		// 32 bits d'IF-MIB en plus, sous leur propre nom (ils repartent de
+		// zéro après 4 Gio : débit faux au-delà de ~500 Mbit/s relevé à 60 s).
+		tables = append(append([]table{}, tables...), tableOctets32)
+	}
+	for _, t := range tables {
 		etiq, ok := etiquettes[t.colEtiq]
 		if !ok {
 			etiq = map[string]string{}
@@ -250,7 +268,7 @@ func (r *Releveur) Tourner(ctx context.Context) {
 			// Arrêt du collecteur et durée bornée transmis à gosnmp (relecture
 			// du 21/11 : un équipement lent retardait l'arrêt au-delà du délai
 			// de systemd, et les derniers lots étaient perdus).
-			if g, ok := src.(*gosnmp.GoSNMP); ok {
+			if g := sessionDe(src); g != nil {
 				ctxReleve, fin := context.WithTimeout(ctx, dureeMaxReleve)
 				defer fin()
 				g.Context = ctxReleve
@@ -286,12 +304,41 @@ func (r *Releveur) Tourner(ctx context.Context) {
 	}
 }
 
-// OuvrirReseau : session SNMP v3 authPriv vers la cible (UDP, 5 s, 1 essai
-// de plus). Un secret encore chiffré (le serveur n'a pas pu le déchiffrer)
-// est refusé.
+// sessionV1 : SNMP v1 n'a pas de GETBULK : les tables sont lues par
+// GETNEXT (Walk), plus lent mais compris des plus vieux équipements.
+type sessionV1 struct{ g *gosnmp.GoSNMP }
+
+func (s sessionV1) Get(oids []string) (*gosnmp.SnmpPacket, error)  { return s.g.Get(oids) }
+func (s sessionV1) BulkWalkAll(r string) ([]gosnmp.SnmpPDU, error) { return s.g.WalkAll(r) }
+func (s sessionV1) BulkWalk(r string, f gosnmp.WalkFunc) error     { return s.g.Walk(r, f) }
+
+// sessionDe : session gosnmp derrière une source (nil dans les tests).
+func sessionDe(src Source) *gosnmp.GoSNMP {
+	switch x := src.(type) {
+	case *gosnmp.GoSNMP:
+		return x
+	case sessionV1:
+		return x.g
+	}
+	return nil
+}
+
+// Protocoles v3 : noms de l'interface → gosnmp (tous ceux qu'il connaît).
+var (
+	protocolesAuth = map[string]gosnmp.SnmpV3AuthProtocol{"MD5": gosnmp.MD5, "SHA": gosnmp.SHA, "SHA224": gosnmp.SHA224,
+		"SHA256": gosnmp.SHA256, "SHA384": gosnmp.SHA384, "SHA512": gosnmp.SHA512}
+	protocolesChiffrement = map[string]gosnmp.SnmpV3PrivProtocol{"DES": gosnmp.DES, "AES": gosnmp.AES, "AES192": gosnmp.AES192,
+		"AES256": gosnmp.AES256, "AES192C": gosnmp.AES192C, "AES256C": gosnmp.AES256C}
+)
+
+// OuvrirReseau : session SNMP vers la cible (UDP, 5 s, 1 essai de plus),
+// en v1, v2c ou v3 (authPriv, authNoPriv, noAuthNoPriv) selon la cible.
+// Un secret encore chiffré (le serveur n'a pas pu le déchiffrer) est refusé.
 func OuvrirReseau(c config.CibleSNMP) (Source, func(), error) {
-	if strings.HasPrefix(c.MotDePasse, config.PrefixeSecretChiffre) || strings.HasPrefix(c.CleChiffre, config.PrefixeSecretChiffre) {
-		return nil, nil, errors.New("mots de passe SNMP non déchiffrés par le serveur")
+	for _, s := range []string{c.MotDePasse, c.CleChiffre, c.Communaute} {
+		if strings.HasPrefix(s, config.PrefixeSecretChiffre) {
+			return nil, nil, errors.New("mots de passe SNMP non déchiffrés par le serveur")
+		}
 	}
 	hote, port, err := net.SplitHostPort(c.Adresse)
 	if err != nil {
@@ -301,19 +348,39 @@ func OuvrirReseau(c config.CibleSNMP) (Source, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	auth := map[string]gosnmp.SnmpV3AuthProtocol{"SHA": gosnmp.SHA, "SHA256": gosnmp.SHA256, "SHA512": gosnmp.SHA512}[c.Auth]
-	priv := map[string]gosnmp.SnmpV3PrivProtocol{"AES": gosnmp.AES, "AES256": gosnmp.AES256}[c.Chiffrement]
-	g := &gosnmp.GoSNMP{Target: hote, Port: uint16(n), Version: gosnmp.Version3, Timeout: 5 * time.Second, Retries: 1,
-		MaxRepetitions: 25, SecurityModel: gosnmp.UserSecurityModel, MsgFlags: gosnmp.AuthPriv,
+	g := &gosnmp.GoSNMP{Target: hote, Port: uint16(n), Timeout: 5 * time.Second, Retries: 1, MaxRepetitions: 25,
 		// Adresse réellement jointe : du LAN seulement, même donnée par un
 		// nom (revue du 28/11).
-		Control: controleLAN,
-		SecurityParameters: &gosnmp.UsmSecurityParameters{UserName: c.Utilisateur, AuthenticationProtocol: auth,
-			AuthenticationPassphrase: c.MotDePasse, PrivacyProtocol: priv, PrivacyPassphrase: c.CleChiffre}}
+		Control: controleLAN}
+	switch c.VersionSNMP() {
+	case config.SNMPv1:
+		g.Version, g.Community = gosnmp.Version1, c.Communaute
+	case config.SNMPv2c:
+		g.Version, g.Community = gosnmp.Version2c, c.Communaute
+	default:
+		g.Version, g.SecurityModel = gosnmp.Version3, gosnmp.UserSecurityModel
+		usm := &gosnmp.UsmSecurityParameters{UserName: c.Utilisateur}
+		switch c.NiveauSNMP() {
+		case config.NoAuthNoPriv:
+			g.MsgFlags = gosnmp.NoAuthNoPriv
+		case config.AuthNoPriv:
+			g.MsgFlags = gosnmp.AuthNoPriv
+			usm.AuthenticationProtocol, usm.AuthenticationPassphrase = protocolesAuth[c.Auth], c.MotDePasse
+		default:
+			g.MsgFlags = gosnmp.AuthPriv
+			usm.AuthenticationProtocol, usm.AuthenticationPassphrase = protocolesAuth[c.Auth], c.MotDePasse
+			usm.PrivacyProtocol, usm.PrivacyPassphrase = protocolesChiffrement[c.Chiffrement], c.CleChiffre
+		}
+		g.SecurityParameters = usm
+	}
 	if err := g.Connect(); err != nil {
 		return nil, nil, err
 	}
-	return g, func() { _ = g.Conn.Close() }, nil
+	fermer := func() { _ = g.Conn.Close() }
+	if g.Version == gosnmp.Version1 {
+		return sessionV1{g}, fermer, nil
+	}
+	return g, fermer, nil
 }
 
 // controleLAN : contrôle de l'adresse jointe (remplaçable dans les tests).

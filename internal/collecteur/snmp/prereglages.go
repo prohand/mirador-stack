@@ -55,6 +55,10 @@ var (
 	}
 )
 
+// tableOctets32 : compteurs 32 bits d'IF-MIB, pour SNMP v1 seulement.
+var tableOctets32 = table{entree: "1.3.6.1.2.1.2.2.1", etiquette: "ifName", colEtiq: "1.3.6.1.2.1.31.1.1.1.1", garderIndex: "ifIndex",
+	colonnes: []colonne{{"10", "ifInOctets", false}, {"16", "ifOutOctets", false}}}
+
 // prereglages : « standard » (tout équipement SNMP) et « synology »
 // (SYNOLOGY-SYSTEM/DISK/RAID/UPS/SERVICES/STORAGEIO-MIB).
 var prereglages = map[string]prereglage{

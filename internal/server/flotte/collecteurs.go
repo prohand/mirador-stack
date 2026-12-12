@@ -326,7 +326,7 @@ func Collecteurs(ctx context.Context, db *sql.DB) ([]string, error) {
 const UsageSecretSNMP = "collecteur.snmp" // #nosec G101 -- nom d'usage du chiffrement, pas un secret
 
 // champsSecretsSNMP : champs chiffrés d'une cible SNMP.
-var champsSecretsSNMP = []string{"mot_de_passe", "cle_chiffrement"}
+var champsSecretsSNMP = []string{"mot_de_passe", "cle_chiffrement", "communaute"}
 
 // ChiffrerSecretSNMP : mot de passe SNMP chiffré pour la base.
 func ChiffrerSecretSNMP(cle []byte, clair string) (string, error) {

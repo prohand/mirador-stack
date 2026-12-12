@@ -79,9 +79,9 @@
 </section>
 
 <div class="collecte-grille">
-{{if or ($.Module "snmp") $n.Cibles}}<section class="collecte-f" id="snmp"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-reseau"></use></svg></span><h2>{{t "SNMP v3"}}</h2>{{if $n.Cibles}}<span class="pastille ok">{{len $n.Cibles}} {{accord (len $n.Cibles) "relevé(s)"}}</span>{{end}}</div>
-<p class="d">{{t "Lecture seule, authentification et chiffrement obligatoires. Préréglage « synology » : mêmes noms que snmp_exporter. Mots de passe chiffrés sur le serveur, jamais réaffichés."}}</p>
-{{if $n.Cibles}}<div class="collecte-lignes">{{range $n.Cibles}}<div class="l"><span class="e"><b>{{.Machine}}</b> · <code>{{.Adresse}}</code> · {{.Prereglage}} · {{.Utilisateur}} <small class="doux">{{.Auth}} / {{.Chiffrement}} · {{if .Intervalle}}{{dureeC .Intervalle}}{{else}}1 min{{end}}</small></span>
+{{if or ($.Module "snmp") $n.Cibles}}<section class="collecte-f" id="snmp"><div class="tete"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-reseau"></use></svg></span><h2>{{t "SNMP"}}</h2>{{if $n.Cibles}}<span class="pastille ok">{{len $n.Cibles}} {{accord (len $n.Cibles) "relevé(s)"}}</span>{{end}}</div>
+<p class="d">{{t "Lecture seule, SNMP v1, v2c ou v3. Conseillé : v3 avec authentification et chiffrement. Préréglage « synology » : mêmes noms que snmp_exporter. Mots de passe et communautés chiffrés sur le serveur, jamais réaffichés."}}</p>
+{{if $n.Cibles}}<div class="collecte-lignes">{{range $n.Cibles}}<div class="l"><span class="e"><b>{{.Machine}}</b> · <code>{{.Adresse}}</code> · {{.Prereglage}} · {{printf "v%s" .VersionSNMP}}{{if egal .VersionSNMP "3"}} {{.Utilisateur}} <small class="doux">{{if .Auth}}{{.Auth}}{{end}}{{if .Chiffrement}} / {{.Chiffrement}}{{end}}{{if egal .NiveauSNMP "noAuthNoPriv"}}{{t "sans authentification"}}{{end}}</small>{{end}} <small class="doux">· {{if .Intervalle}}{{dureeC .Intervalle}}{{else}}1 min{{end}}</small>{{if egal .Securite "clair"}} <span class="pastille erreur" title="{{t "Communauté ou réponses lisibles par tout le LAN : à réserver aux équipements qui n'ont pas mieux."}}">{{t "non chiffré"}}</span>{{else if egal .Securite "faible"}} <span class="pastille attention" title="{{t "MD5, DES ou sans chiffrement : protection faible."}}">{{t "faible"}}</span>{{end}}</span>
 {{if $.Admin}}<a class="pastille" href="/machines/{{$moi}}?snmp={{.Machine}}#snmp">{{t "Modifier"}}</a><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="snmp_retirer"><input type="hidden" name="machine" value="{{.Machine}}">{{$tf10 := (tf "Arrêter le relevé SNMP de « %s » ?" .Machine)}}{{$tf11 := (tf "Retirer le relevé SNMP de %s" .Machine)}}<button class="collecte-x" data-code data-confirmer="{{$tf10}}" title="{{t "Retirer"}}" aria-label="{{$tf11}}">✕</button></form>{{end}}</div>{{end}}</div>
 {{else}}<p class="vide">{{t "Aucun relevé SNMP."}}</p>{{end}}
 {{if and .Admin .D.Equipements}}<details class="collecte-form"{{if or $v.Modif (egal $v.Ajout "snmp")}} open{{end}}><summary>{{with $v.Modif}}{{tf "Modifier le relevé de %s" .Machine}}{{else}}{{t "+ Ajouter un relevé SNMP"}}{{end}}</summary>
@@ -92,14 +92,18 @@
 <label>{{t "Préréglage"}} <select name="prereglage">{{range $n.Prereglages}}<option{{if and $v.Modif (egal $v.Modif.Prereglage .)}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="60s" value="{{$v.ModifIntervalle}}"></label>
 </div><div class="ligne">
-<label>{{t "Utilisateur SNMP v3"}} <input name="utilisateur" required size="14" autocomplete="off" value="{{with $v.Modif}}{{.Utilisateur}}{{end}}"></label>
-<label>{{t "Authentification"}} <select name="auth">{{range liste "SHA" "SHA256" "SHA512"}}<option{{if and $v.Modif (egal $v.Modif.Auth .)}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>{{t "Version"}} <select name="version">{{range liste "3" "2c" "1"}}<option value="{{.}}"{{if and $v.Modif (egal $v.Modif.VersionSNMP .)}} selected{{end}}>{{printf "v%s" .}} ({{if egal . "3"}}{{t "conseillé"}}{{else}}{{t "non chiffré"}}{{end}})</option>{{end}}</select></label>
+<label>{{t "Communauté (v1, v2c)"}} <input name="communaute" type="password" size="14" maxlength="64" autocomplete="new-password" placeholder="{{if $v.Modif}}{{t "vide = garder"}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Utilisateur (v3)"}} <input name="utilisateur" size="14" autocomplete="off" value="{{with $v.Modif}}{{.Utilisateur}}{{end}}"></label>
+<label>{{t "Niveau (v3)"}} <select name="niveau">{{range liste "authPriv" "authNoPriv" "noAuthNoPriv"}}<option value="{{.}}"{{if and $v.Modif (egal $v.Modif.NiveauSNMP .)}} selected{{end}}>{{if egal . "authPriv"}}{{t "authentifié et chiffré"}}{{else if egal . "authNoPriv"}}{{t "authentifié, non chiffré"}}{{else}}{{t "ni l'un ni l'autre"}}{{end}}</option>{{end}}</select></label>
+<label>{{t "Authentification"}} <select name="auth">{{range $n.Auths}}<option{{if and $v.Modif (egal $v.Modif.Auth .)}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label>{{t "Mot de passe"}} <input name="mot_de_passe" type="password" size="16" autocomplete="new-password" placeholder="{{if $v.Modif}}{{t "vide = garder"}}{{end}}"></label>
-<label>{{t "Chiffrement"}} <select name="chiffrement">{{range liste "AES" "AES256"}}<option{{if and $v.Modif (egal $v.Modif.Chiffrement .)}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>{{t "Chiffrement"}} <select name="chiffrement">{{range $n.Chiffres}}<option{{if and $v.Modif (egal $v.Modif.Chiffrement .)}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label>{{t "Clé de chiffrement"}} <input name="cle_chiffrement" type="password" size="16" autocomplete="new-password" placeholder="{{if $v.Modif}}{{t "vide = garder"}}{{end}}"></label>
 </div>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button>{{if $v.Modif}}<a class="pastille" href="/machines/{{$moi}}#snmp">{{t "Annuler"}}</a>{{end}}</div>
-<small class="aide">{{t "Même équipement : relevé remplacé (mots de passe vides = gardés, si l'adresse ne change pas). Synology : Terminal et SNMP › SNMP v3."}}</small>
+<small class="aide">{{t "Même équipement : relevé remplacé (mots de passe vides = gardés, si l'adresse ne change pas). Seuls les champs de la version choisie servent. v1 et v2c : communauté en lecture seule, limitée à l'adresse du collecteur sur l'équipement. Synology : Terminal et SNMP › SNMP v3."}}</small>
 </form></details>{{else if not .D.Equipements}}<p class="aide"><small class="aide">{{t "Rattacher d'abord un équipement (tableau ci-dessus)."}}</small></p>{{end}}
 </section>{{end}}
 
