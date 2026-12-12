@@ -36,6 +36,13 @@ type dessinSchema struct {
 	Groupes []groupeDessin
 	Noeuds  []noeudDessin
 	Puces   []puceDessin
+	Textes  []texteDessin // petites étiquettes (ports et vitesse d'un lien)
+}
+
+// texteDessin : petit texte posé sur le dessin.
+type texteDessin struct {
+	X, Y          float64
+	Texte, Classe string
 }
 
 // lienDessin : un trait (chemin SVG).

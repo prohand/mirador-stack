@@ -259,3 +259,151 @@ func TestSchemaHoteGenerique(t *testing.T) {
 		t.Error("genreInfo")
 	}
 }
+
+// Vue physique (SPEC § 214.6) : réseau simulé avec deux switchs relevés
+// en SNMP, un voisin LLDP, la table des MAC, un switch non géré déduit,
+// une borne UniFi et ses clients Wi-Fi.
+func TestSchemaReseauPhysique(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "sw-coeur", "sw-bureau", "pve1", "nas", "vps1")
+
+	// Sans aucune donnée de câblage : message et lien vers les collecteurs.
+	_, corps, _ := b.get(cl, "/network-map?vue=physique")
+	if !strings.Contains(corps, "Aucune donnée de câblage") || !strings.Contains(corps, `href="/machines?type=collecteur"`) {
+		t.Error("vue physique vide : message ou lien absent")
+	}
+
+	s := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	port := func(inst, idx, nom string) serieTest {
+		return serieTest{s("mirador_topo_port_info", inst, "ifIndex", idx, "ifName", nom, "type", "6"), constante(1)}
+	}
+	mac := func(inst, idx, m string) serieTest {
+		return serieTest{s("mirador_topo_mac_info", inst, "ifIndex", idx, "mac", m), constante(1)}
+	}
+	series := []serieTest{
+		// MAC des machines du parc (agents).
+		{s("mirador_adresse_info", "pve1", "mac", "00:AA:BB:CC:DD:01", "adresse", "192.168.10.2"), constante(1)},
+		{s("mirador_adresse_info", "nas", "mac", "00:aa:bb:cc:dd:02", "adresse", "192.168.10.3"), constante(1)},
+		// sw-coeur : 5 ports.
+		{s("mirador_topo_equipement_info", "sw-coeur", "chassis", "00:11:22:00:00:01", "nom", "sw-coeur"), constante(1)},
+		port("sw-coeur", "1", "ge-0/0/1"), port("sw-coeur", "2", "ge-0/0/2"), port("sw-coeur", "3", "ge-0/0/3"),
+		port("sw-coeur", "4", "ge-0/0/4"), port("sw-coeur", "5", "ge-0/0/5"),
+		{s("ifHighSpeed", "sw-coeur", "ifIndex", "2"), constante(10000)},
+		{s("ifHighSpeed", "sw-coeur", "ifIndex", "3"), constante(1000)},
+		// LLDP : routeur sur le port 1, sw-bureau sur le port 2.
+		{s("mirador_topo_voisin_info", "sw-coeur", "source", "lldp", "ifIndex", "1", "chassis", "aa:aa:aa:00:00:01", "port", "eth1", "nom", "routeur-fai", "adresse", "192.168.10.254"), constante(2)},
+		{s("mirador_topo_voisin_info", "sw-coeur", "source", "lldp", "ifIndex", "2", "chassis", "00:11:22:00:00:02", "port", "1", "port_desc", "Port 1"), constante(1)},
+		// Table des MAC : pve1 (et une VM) sur le port 3, deux appareils
+		// sur le port 4 (switch non géré), une VM seule sur le port 5 ;
+		// le port 2 (voisin LLDP) est ignoré.
+		{s("mirador_topo_port_macs", "sw-coeur", "ifIndex", "2"), constante(20)},
+		{s("mirador_topo_port_macs", "sw-coeur", "ifIndex", "3"), constante(2)},
+		{s("mirador_topo_port_macs", "sw-coeur", "ifIndex", "4"), constante(2)},
+		{s("mirador_topo_port_macs", "sw-coeur", "ifIndex", "5"), constante(1)},
+		mac("sw-coeur", "2", "00:aa:bb:cc:dd:02"),
+		mac("sw-coeur", "3", "00:aa:bb:cc:dd:01"), mac("sw-coeur", "3", "bc:24:11:00:00:01"),
+		mac("sw-coeur", "4", "00:de:ad:00:00:01"), mac("sw-coeur", "4", "00:de:ad:00:00:02"),
+		mac("sw-coeur", "5", "52:54:00:00:00:09"),
+		// sw-bureau : nas sur le port 7.
+		{s("mirador_topo_equipement_info", "sw-bureau", "chassis", "00:11:22:00:00:02", "nom", "sw-bureau"), constante(1)},
+		port("sw-bureau", "1", "Port 1"), port("sw-bureau", "7", "Port 7"),
+		{s("mirador_topo_port_macs", "sw-bureau", "ifIndex", "7"), constante(1)},
+		mac("sw-bureau", "7", "00:aa:bb:cc:dd:02"),
+		// UniFi : une borne branchée sur sw-bureau, deux clients Wi-Fi.
+		{s("unpoller_device_info", "unifi", "name", "U6-Salon", "mac", "78:45:58:00:00:01", "ip", "192.168.10.5", "type", "uap"), constante(1)},
+		{s("mirador_unifi_lien_info", "unifi", "name", "U6-Salon", "mac", "78:45:58:00:00:01", "parent_mac", "00:11:22:00:00:02", "parent_port", "8", "type", "filaire", "genre", "equipement"), constante(1000)},
+		{s("mirador_unifi_lien_info", "unifi", "name", "tel-alice", "mac", "02:00:00:00:00:01", "parent_mac", "78:45:58:00:00:01", "type", "wifi", "genre", "client"), constante(0)},
+		{s("mirador_unifi_lien_info", "unifi", "name", "tablette", "mac", "02:00:00:00:00:02", "parent_mac", "78:45:58:00:00:01", "type", "wifi", "genre", "client"), constante(0)},
+	}
+	b.metriquesSimulees(t, series)
+
+	code, corps, _ := b.get(cl, "/network-map?vue=physique")
+	if code != http.StatusOK {
+		t.Fatalf("vue physique : %d", code)
+	}
+	for _, attendu := range []string{
+		`class="actif" aria-current="page">Physique (câbles, ports)`,
+		">routeur-fai<", ">sw-coeur<", ">sw-bureau<", ">pve1<", ">nas<", ">U6-Salon<",
+		">Switch non géré<", "2 clients Wi-Fi", "Internet",
+		"SNMP 2 · UniFi 1", // équipements relevés
+		"BRANCHEMENT INCONNU (1)", ">vps1<",
+		`class="sr-lien deduit"`,
+	} {
+		if !strings.Contains(html.UnescapeString(corps), html.UnescapeString(attendu)) {
+			t.Errorf("vue physique : %q absent", attendu)
+		}
+	}
+	if strings.Contains(corps, "style=") {
+		t.Error("style en ligne dans la page (CSP)")
+	}
+	// Le nas est sur sw-bureau (port 7), pas sur le port 2 de sw-coeur.
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel=m:nas")
+	u := html.UnescapeString(corps)
+	for _, attendu := range []string{"Branché sur", "sw-bureau · Port 7", "table des MAC du switch", "00:aa:bb:cc:dd:02", `href="/machines/nas"`} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("volet du nas : %q absent", attendu)
+		}
+	}
+	// pve1 : port 3, 1 Gbit/s ; la MAC virtuelle n'en fait pas un switch non géré.
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel=m:pve1")
+	if u := html.UnescapeString(corps); !strings.Contains(u, "sw-coeur · ge-0/0/3 · 1 Gbit/s") {
+		t.Error("volet de pve1 : branchement attendu absent")
+	}
+	// sw-bureau : relié en LLDP, port distant, liste des appareils.
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel=m:sw-bureau")
+	u = html.UnescapeString(corps)
+	for _, attendu := range []string{"sw-coeur · ge-0/0/2 · 10 Gbit/s", "Son port", "Port 1", "LLDP", "Branchés dessus (2)", "U6-Salon", "nas"} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("volet de sw-bureau : %q absent", attendu)
+		}
+	}
+	// Borne : ses clients Wi-Fi.
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel="+url.QueryEscape("p:u:78:45:58:00:00:01"))
+	u = html.UnescapeString(corps)
+	for _, attendu := range []string{"Clients Wi-Fi (2)", "tel-alice", "tablette", "sw-bureau · Port 8"} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("volet de la borne : %q absent", attendu)
+		}
+	}
+	// Switch non géré : déduit, deux appareils dessous.
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel="+url.QueryEscape("p:ng:sw-coeur/4"))
+	u = html.UnescapeString(corps)
+	for _, attendu := range []string{"Switch non géré", "déduit", "Branchés dessus (2)", "00:de:ad:00:00:01"} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("volet du switch non géré : %q absent", attendu)
+		}
+	}
+}
+
+// Fonctions de la vue physique : MAC virtuelles, genres, ports, liens.
+func TestSchemaPhysiqueFonctions(t *testing.T) {
+	for m, v := range map[string]bool{
+		"BC:24:11:aa:bb:cc": true, "52:54:00:01:02:03": true, "02:00:00:00:00:01": true, // Proxmox, QEMU, locale
+		"00:11:22:33:44:55": false, "78:45:58:00:00:01": false,
+	} {
+		if macVirtuelle(macNorm(m)) != v {
+			t.Errorf("macVirtuelle(%s) != %v", m, v)
+		}
+	}
+	if macNorm("00-AA-bb-CC-dd-01") != "00:aa:bb:cc:dd:01" || macNorm("pas une mac") != "" {
+		t.Error("macNorm")
+	}
+	for caps, g := range map[int]string{2: genreRouteur, 1: genreSwitch, 3: genreRouteur, 4: genreBorne, 8: genreTelephone, 0: genreInconnu} {
+		if genreCaps(caps) != g {
+			t.Errorf("genreCaps(%d) = %s, attendu %s", caps, genreCaps(caps), g)
+		}
+	}
+	if numeroPort("ge-0/0/12") != 12 || numeroPort("Port 3") != 3 {
+		t.Error("numeroPort")
+	}
+	for l, c := range map[*lienPhys]string{
+		{}: "", {deduit: true}: "deduit", {wifi: true}: "wifi", {lent: true, deduit: true}: "deduit lent",
+	} {
+		if classeLien(l) != c {
+			t.Errorf("classeLien = %q, attendu %q", classeLien(l), c)
+		}
+	}
+}

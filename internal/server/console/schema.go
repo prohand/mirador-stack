@@ -134,10 +134,13 @@ type donneesSchema struct {
 type etatsAlertes struct {
 	machines, invites, conteneurs map[string]int
 	nb                            map[string]int // alertes actives par machine
+	// liensLents : « équipement\x00port » des ports en alerte « lien plus
+	// lent que prévu » (vue physique, SPEC § 214.6).
+	liensLents map[string]bool
 }
 
 func (c *Console) etatsAlertes() etatsAlertes {
-	e := etatsAlertes{machines: map[string]int{}, invites: map[string]int{}, conteneurs: map[string]int{}, nb: map[string]int{}}
+	e := etatsAlertes{machines: map[string]int{}, invites: map[string]int{}, conteneurs: map[string]int{}, nb: map[string]int{}, liensLents: map[string]bool{}}
 	if c.opt.Alertes == nil {
 		return e
 	}
@@ -154,6 +157,9 @@ func (c *Console) etatsAlertes() etatsAlertes {
 		}
 		m := a.Machine()
 		e.nb[m]++
+		if a.Regle == regleLienLent && a.Etiquettes.Get("ifName") != "" {
+			e.liensLents[m+"\x00"+a.Etiquettes.Get("ifName")] = true
+		}
 		if g == 0 {
 			continue
 		}
@@ -206,7 +212,7 @@ func (c *Console) pageSchema(q *req) {
 	u := q.r.URL.Query()
 	ipamOK := c.ipamActif(ctx)
 	e := etatSchema{vue: u.Get("vue")}
-	if e.vue != "logique" && e.vue != "hebergement" {
+	if e.vue != "logique" && e.vue != "hebergement" && e.vue != "physique" {
 		e.vue = "logique"
 		if !ipamOK {
 			e.vue = "hebergement"
@@ -238,7 +244,7 @@ func (c *Console) pageSchema(q *req) {
 	if s := u.Get("deplier"); len(s) <= 200 {
 		e.deplier = s
 	}
-	for _, o := range []struct{ vue, nom string }{{"logique", "Logique (IP, VLAN)"}, {"hebergement", "Hébergement"}} {
+	for _, o := range []struct{ vue, nom string }{{"logique", "Logique (IP, VLAN)"}, {"physique", "Physique (câbles, ports)"}, {"hebergement", "Hébergement"}} {
 		d.Onglets = append(d.Onglets, choixSchema{Nom: q.T(o.nom), Lien: etatSchema{vue: o.vue, site: e.site}.lien("", ""), Actif: o.vue == e.vue})
 	}
 	etats := c.etatsAlertes()
@@ -251,6 +257,8 @@ func (c *Console) pageSchema(q *req) {
 		} else {
 			c.vueLogique(q, e, &d, donnees, ms, etats)
 		}
+	} else if e.vue == "physique" {
+		c.vuePhysique(q, e, &d, ms, donnees, etats)
 	} else {
 		c.vueHebergement(q, e, &d, ms, donnees, etats)
 	}

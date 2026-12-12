@@ -3176,6 +3176,13 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-lien { stroke: var(--pale); stroke-width: 2; fill: none; }
 .sr-lien.choisi { stroke: var(--accent); }
 .sr-lien.court { stroke-width: 1.4; }
+.sr-lien.deduit { stroke-dasharray: 6 4; }
+.sr-lien.wifi { stroke-dasharray: 2 4; stroke-linecap: round; }
+.sr-lien.lent { stroke: var(--attention-trait); stroke-width: 2.6; }
+.sr-legende i.deduit { border-top-style: dashed; } .sr-legende i.wifi { border-top-style: dotted; } .sr-legende i.lent { border-top-color: var(--attention-trait); border-top-width: 3px; }
+.sr-texte { font-size: 10px; fill: var(--pale); }
+.sr-texte.lent { fill: var(--attention); font-weight: 600; }
+.sr-noeud.deduit rect.fond { stroke-dasharray: 5 3; }
 .sr-nuage path { fill: var(--survol); stroke: var(--bord-champ); }
 .sr-nuage text { fill: var(--doux); font-size: 12px; font-weight: 600; }
 .sr-zone rect { fill: none; stroke: var(--bord); stroke-dasharray: 2 4; }
@@ -3214,6 +3221,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-puce.plus text { fill: var(--accent-texte); font-weight: 600; }
 .sr-puce.vide rect { fill: none; stroke-dasharray: 3 2; }
 .sr-puce.vide text { fill: var(--pale); font-style: italic; }
+.sr-puce.deduit rect { stroke-dasharray: 4 3; }
+.sr-puce.wifi text { fill: var(--accent-texte); }
 .sr-volet h2 { margin: 0 0 2px; font-size: 16px; overflow-wrap: anywhere; }
 .sr-volet .sous { color: var(--pale); font-size: 12.5px; margin: 0 0 12px; }
 .sr-volet dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 14px; font-size: 13px; }
