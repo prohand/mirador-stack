@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"mirador-stack/internal/i18n"
 )
 
 // activerIpamTest : IPAM activé par le formulaire des réglages.
@@ -118,7 +120,7 @@ func TestSchemaReseauHebergement(t *testing.T) {
 		t.Fatalf("vue hébergement : %d", code)
 	}
 	for _, attendu := range []string{
-		">pve1<", "Proxmox · 3 VM ou LXC", // hôte
+		">pve1<", "Proxmox · 2 VM · 1 LXC", // hôte
 		">Docker-1.maison.lan<", "VM 101 · 4 vCPU", // VM reliée à docker-1
 		"CONTENEURS (2)", ">traefik<", ">paperless<", // conteneurs de docker-1
 		">win-test<", "arrêtée · sans sauvegarde", ">dns-1<", "LXC 200",
@@ -149,7 +151,7 @@ func TestSchemaReseauHebergement(t *testing.T) {
 	}
 	// Volet de l'hôte.
 	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=m:pve1")
-	if !strings.Contains(corps, "3 VM ou LXC") || !strings.Contains(corps, `href="/machines/pve1"`) {
+	if !strings.Contains(corps, "2 VM · 1 LXC") || !strings.Contains(corps, `href="/machines/pve1"`) {
 		t.Error("volet de l'hôte : contenu attendu absent")
 	}
 }
@@ -200,5 +202,60 @@ func TestSchemaFonctions(t *testing.T) {
 	l := bus(100, 10, 30, 50, []float64{50, 150}, nil)
 	if len(l) != 4 || l[1].D != "M50.0 30.0 H150.0" {
 		t.Errorf("bus : %+v", l)
+	}
+}
+
+// Module décoché (Réglages › Interface › Modules) : la page est coupée
+// (404, message), l'entrée quitte le menu ; recochée, tout revient.
+func TestSchemaReseauDesactive(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "pve1")
+	modules := func(schema bool) {
+		t.Helper()
+		v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_docker": {"1"}}
+		if schema {
+			v.Set("module_schema", "1")
+		}
+		if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+			t.Fatalf("modules : %d", code)
+		}
+	}
+	modules(false)
+	code, corps, _ := b.get(cl, "/network-map?vue=hebergement&sel=m:pve1")
+	if code != http.StatusNotFound || !strings.Contains(corps, "Le schéma réseau est désactivé") || !strings.Contains(corps, `href="/settings/interface#modules"`) {
+		t.Fatalf("module désactivé : %d, message attendu", code)
+	}
+	if strings.Contains(corps, "<svg class=\"sr-svg\"") || strings.Contains(corps, `href="/network-map"`) {
+		t.Error("module désactivé : dessin ou entrée de menu encore là")
+	}
+	modules(true)
+	if code, corps, _ = b.get(cl, "/network-map"); code != http.StatusOK || !strings.Contains(corps, `href="/network-map"`) {
+		t.Errorf("module réactivé : %d", code)
+	}
+}
+
+// Générique (SPEC § 214.4) : un hôte qui a des invités de deux plateformes
+// et des conteneurs, un genre inconnu ; ordre VM, puis conteneurs système.
+func TestSchemaHoteGenerique(t *testing.T) {
+	q := &req{l: i18n.FR}
+	x := &hoteSchema{
+		invites: []*invite{
+			{plateforme: "Proxmox", genre: "qemu"}, {plateforme: "Proxmox", genre: "lxc"}, {plateforme: "Proxmox", genre: "qemu"},
+			{plateforme: "libvirt", genre: "vm"}, {plateforme: "libvirt", genre: "zone"},
+		},
+		conteneurs: []ligneConteneur{{Nom: "a"}, {Nom: "b"}},
+	}
+	if g := q.sousHote(x); g != "Proxmox + libvirt + Docker · 2 VM · 1 LXC · 1 VM · 1 ZONE · 2 conteneurs" {
+		t.Errorf("sousHote : %q", g)
+	}
+	if g := basPlateformes([]string{"Proxmox", "Docker"}, map[string]int{"Proxmox": 1, "Docker": 2}); g != "1 Proxmox · 2 Docker" {
+		t.Errorf("basPlateformes : %q", g)
+	}
+	if !genreConnu("lxc") || !genreConnu("vm") || genreConnu("") || genreConnu("zone") {
+		t.Error("genreConnu")
+	}
+	if (&invite{genre: "ct"}).genreInfo().icone != "conteneur" || (&invite{genre: "zone"}).typeAffiche() != "ZONE" {
+		t.Error("genreInfo")
 	}
 }

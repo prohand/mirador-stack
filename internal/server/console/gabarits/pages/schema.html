@@ -1,7 +1,8 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Schéma réseau (maquettes validées le 12/12, SPEC § 214) : dessin calculé par le serveur (SVG, classes CSS seulement), volet de détail à droite. */}}
-<div class="titre-page"><div><h1>{{t "Schéma réseau"}}</h1><p>{{t "Dessiné tout seul à partir de l'IPAM, des agents, de Proxmox et de Docker. Cliquer sur un élément pour voir son détail."}}</p></div></div>
-{{with $d.Chiffres}}<div class="kpis kpis-serres">{{range .}}{{if .Lien}}<a class="kpi" href="{{.Lien}}">{{else}}<div class="kpi">{{end}}<div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur{{if .Classe}} {{.Classe}}{{end}}">{{.Valeur}}</div><div class="kpi-bas">{{.Bas}}</div>{{if .Lien}}</a>{{else}}</div>{{end}}{{end}}</div>{{end}}
+<div class="titre-page"><div><h1>{{t "Schéma réseau"}}</h1><p>{{t "Dessiné tout seul à partir de ce que mirador connaît déjà : IPAM, agents, hyperviseurs, conteneurs. Cliquer sur un élément pour voir son détail."}}</p></div></div>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le schéma réseau est désactivé. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>
+{{else}}{{with $d.Chiffres}}<div class="kpis kpis-serres">{{range .}}{{if .Lien}}<a class="kpi" href="{{.Lien}}">{{else}}<div class="kpi">{{end}}<div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur{{if .Classe}} {{.Classe}}{{end}}">{{.Valeur}}</div><div class="kpi-bas">{{.Bas}}</div>{{if .Lien}}</a>{{else}}</div>{{end}}{{end}}</div>{{end}}
 <div class="sr-outils">
 <nav aria-label="{{t "Vue"}}"><p class="onglets">{{range $d.Onglets}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</p></nav>
 {{if $d.Sites}}<form method="get" action="/network-map" class="sr-site"><input type="hidden" name="vue" value="{{$d.Vue}}"><label>{{t "Site"}} <select name="site" data-envoyer><option value="">{{t "Tous les sites"}}</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label><noscript><button class="secondaire petit">{{t "Afficher"}}</button></noscript></form>{{end}}
@@ -30,4 +31,5 @@
 {{else}}<h2>{{t "Détail"}}</h2><p class="sous">{{t "Cliquer sur un sous-réseau, une machine, un hôte ou une VM du schéma pour voir son détail ici."}}</p>{{end}}
 </section>
 </div>{{end}}{{end}}
+{{end}}{{/* Desactive */}}
 {{end}}

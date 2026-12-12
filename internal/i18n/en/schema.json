@@ -1,10 +1,9 @@
 {
   "Schéma réseau": "Network map",
   "Schéma": "Map",
-  "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls": "Network map page: subnets, hosts, VMs and containers drawn automatically",
   "Logique (IP, VLAN)": "Logical (IP, VLAN)",
   "Hébergement": "Hosting",
-  "Dessiné tout seul à partir de l'IPAM, des agents, de Proxmox et de Docker. Cliquer sur un élément pour voir son détail.": "Drawn automatically from the IPAM, the agents, Proxmox and Docker. Click an item to see its details.",
+  "Dessiné tout seul à partir de ce que mirador connaît déjà : IPAM, agents, hyperviseurs, conteneurs. Cliquer sur un élément pour voir son détail.": "Drawn automatically from what mirador already knows: IPAM, agents, hypervisors, containers. Click an item to see its details.",
   "Cliquer sur un sous-réseau, une machine, un hôte ou une VM du schéma pour voir son détail ici.": "Click a subnet, a machine, a host or a VM on the map to see its details here.",
   "Un cadre = un sous-réseau de l'IPAM": "One box = one IPAM subnet",
   "machine en alerte": "machine with an alert",
@@ -35,7 +34,6 @@
   "Dernière adresse": "Last address",
   "Tourne sur": "Runs on",
   "%s %s sur %s": "%s %s on %s",
-  "%d VM ou LXC": "%d VM(s) or LXC(s)",
   "Ouvrir la fiche": "Open the page",
   "Ouvrir l'hôte": "Open the host",
   "Hôtes": "Hosts",
@@ -55,5 +53,8 @@
   "Conteneurs (%d)": "Containers (%d)",
   "problème": "problem",
   "à regarder": "to check",
-  "alerte": "alert"
+  "alerte": "alert",
+  "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls ; décoché, la page est coupée et rien n'est calculé": "Network map page: subnets, hosts, VMs and containers drawn automatically; unchecked, the page is turned off and nothing is computed",
+  "Le schéma réseau est désactivé. Un administrateur peut l'activer dans": "The network map is turned off. An administrator can turn it on in",
+  "Réglages › Interface › Modules": "Settings › Interface › Modules"
 }

@@ -13667,7 +13667,8 @@ un hôte, « + N autres ».
 
 ### 214.1 La page
 - Menu : **Schéma réseau** (`/network-map`), après IPAM, dans Supervision.
-  Module masquable (Réglages › Interface › Modules), affiché d'office.
+  Module **désactivable** (Réglages › Interface › Modules), actif d'office
+  (§ 214.5).
 - Trois onglets (`?vue=`) :
   - **Logique** (IP, VLAN) : Internet → site → un cadre par sous-réseau de
     l'IPAM (nom, VLAN, préfixe, occupation) avec ses adresses (machine,
@@ -13711,15 +13712,67 @@ un hôte, « + N autres ».
   collectée pour l'instant (possible plus tard si les noms diffèrent).
 - Rien en base, rien sur disque, aucune tâche de fond.
 
-### 214.3 Lots
+### 214.3 Lots (revus le 12/12 : « le plus générique possible »)
 1. **Fait** : page, vues logique et hébergement, volet, sites, menu,
-   anglais.
-2. Vue physique avec UniFi : `uplink` des équipements (switch parent,
-   port), port des clients filaires (`sw_mac`, `sw_port`), liens « plus
-   lents que prévu » (alerte validée le 12/12).
-3. LLDP par SNMP (LLDP-MIB) pour les autres marques ; liens déduits par
-   ARP (pointillés) ; exports draw.io, SVG, PNG (notés dans l'audit) ;
-   couleur selon le débit ; zoom et plein écran.
+   anglais ; module désactivable ; hébergement par **sources** (§ 214.4).
+2. Vue physique **par les normes**, toutes marques : LLDP-MIB, table des
+   MAC (BRIDGE-MIB, Q-BRIDGE-MIB), IF-MIB (vitesse, état) relevés par
+   le collecteur SNMP ; CDP pour le vieux Cisco ; UniFi (API) en plus,
+   comme une source parmi d'autres. Liens « plus lents que prévu »
+   (alerte validée le 12/12). Switch non géré déduit.
+3. Autres hyperviseurs (sources d'invités) : libvirt/KVM, Incus/LXD,
+   systemd-nspawn (cgroups, comme Proxmox), Podman (API compatible
+   Docker), Hyper-V (agent Windows), ESXi (SNMP), bhyve et jails
+   (agent FreeBSD). Ordre selon le parc de l'utilisateur.
+4. Exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
+   JSON ; couleur selon le débit ; zoom et plein écran.
+
+### 214.4 Générique : des sources, un seul dessin
+Demande du 12/12 : « le plus générique possible et compatible avec le
+plus de choses ». Principe : le dessin ne connaît **aucune marque**.
+Chaque vue lit un modèle commun (nœuds, liens, invités) rempli par des
+**sources** ; ajouter une marque ou un hyperviseur = ajouter une source,
+sans toucher au dessin, aux couleurs ni au volet.
+
+| Vue | Sources | Compatibilité |
+|---|---|---|
+| Logique | IPAM (ARP des agents, DHCP, UniFi, Leazone, ping du collecteur) | tout ce qui a une adresse IP |
+| Hébergement | Proxmox (fait) ; libvirt, Incus, nspawn, Podman, Hyper-V, ESXi, bhyve (lot 3) | hyperviseurs et moteurs de conteneurs courants |
+| Physique | LLDP-MIB (IEEE 802.1AB) ; table des MAC ; IF-MIB ; CDP ; UniFi (lot 2) | presque tous les switchs administrables : Cisco, HPE/Aruba, Juniper, Netgear, TP-Link (Omada), D-Link, Zyxel, MikroTik, UniFi, Synology/QNAP… |
+
+- **Normes d'abord** : LLDP et les tables MAC sont standard (MIB de
+  l'IETF et de l'IEEE) ; les API propres à une marque (UniFi) ne
+  servent qu'en plus, jamais seules.
+- **Machines sans LLDP** (PC, caméras, imprimantes) : placées sur leur
+  port grâce à la table des MAC du switch ; les agents envoient déjà
+  leurs MAC (`mirador_adresse_info{mac}`) : rien à changer sur les
+  machines.
+- **Switch non géré** : plusieurs MAC derrière un même port d'un switch
+  géré → un switch « non géré (déduit) » dessiné en pointillés.
+- **Rien d'inventé** : un lien déduit est en pointillés et dit d'où il
+  vient (volet : « vu par LLDP », « table MAC de USW-Pro-24 port 5 »…).
+- **Agents** : aucun nouveau droit. Pas d'écoute LLDP sur les machines
+  (il faudrait un accès brut au réseau) ; la table MAC du switch suffit.
+- Code (lot 1) : `sourcesInvites` (une fonction par plateforme, même
+  format d'invité) ; genres communs `qemu`/`vm` → VM, `lxc`/`ct` →
+  conteneur système, inconnu → affiché tel quel ; chiffres et sous-titres
+  calculés par plateforme (« 1 Proxmox · 2 Docker », « 2 VM · 1 LXC »).
+- Coût : aucun de plus au lot 1 (même requêtes). Lot 2 : 4 tables SNMP
+  de plus par switch, relevées **seulement si le module est actif**,
+  au plus toutes les 5 min (la topologie change peu).
+
+### 214.5 Désactivable
+Demande du 12/12 : « il faut que ce module soit désactivable ».
+- Réglages › Interface › Modules, case « Schéma réseau ». Décochée :
+  - la page répond **404** avec un message (lien vers les réglages) ;
+  - l'entrée quitte le menu et la recherche « Aller à… » ;
+  - **rien n'est lu ni calculé** (la vérification est faite avant toute
+    requête ; liste des modules gardée en mémoire) ;
+  - lots suivants : les relevés SNMP propres au schéma (LLDP, table MAC)
+    s'arrêtent aussi.
+- Seul ce module est « désactivé » au sens fort ; les autres modules
+  décochés restent seulement masqués (§ 167).
+- Test : `TestSchemaReseauDesactive`.
 
 ### Menaces
 - Le schéma est une **carte du réseau** : page réservée aux comptes
@@ -13753,7 +13806,8 @@ conteneurs.
 
 ### Tests
 - `TestSchemaReseauLogique`, `TestSchemaReseauHebergement`,
-  `TestSchemaReseauDeplier`, `TestSchemaFonctions` ; page ajoutée aux
+  `TestSchemaReseauDeplier`, `TestSchemaFonctions`,
+  `TestSchemaReseauDesactive`, `TestSchemaHoteGenerique` ; page ajoutée aux
   tests des comptes limités (403) et de l'anglais.
 - `go test ./...`, `make verif`, gosec réussis.
 - Essai réel dans Chromium avec la CSP active (serveur de démo) : vues

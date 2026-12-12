@@ -3143,8 +3143,13 @@ après installation** (CPU du serveur sur le VPS).
   11 à 35 ms par page, 6 à 8 Mio de mémoire passagère, rien de gardé.
 - Tests : `go test ./...`, `make verif`, gosec réussis ; essai réel dans
   Chromium (clair et sombre), sans erreur.
-- Reste : lot 2 (vue physique UniFi), lot 3 (LLDP par SNMP, exports,
-  couleur selon le débit, zoom).
+- Retours du 12/12 :
+  - module **désactivable** : décoché, la page répond 404 et rien n'est
+    calculé (SPEC § 214.5) ;
+  - **générique** : hébergement par sources (une par plateforme), plan
+    revu pour toutes les marques (SPEC § 214.4).
+- Reste : lot 2 (vue physique par LLDP, table MAC, IF-MIB, CDP, UniFi
+  en plus), lot 3 (autres hyperviseurs), lot 4 (exports, débit, zoom).
 
 ## Prochaine étape
 

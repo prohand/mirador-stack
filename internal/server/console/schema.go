@@ -35,6 +35,10 @@ func (c *Console) routesSchema() {
 	c.mux.HandleFunc("GET /network-map", c.lecture(c.pageSchema))
 }
 
+// schemaActif : module « schema » coché (Réglages › Interface › Modules).
+// Liste gardée en mémoire : aucune requête de plus.
+func (c *Console) schemaActif() bool { return !c.modulesCaches()["schema"] }
+
 // Limites du dessin : au-delà, « + N autres ».
 const (
 	maxAdressesCadre = 8  // adresses par sous-réseau
@@ -114,6 +118,8 @@ type donneesSchema struct {
 	Message, MessageLien, MessageTexteLien string
 	// Reste : éléments non dessinés faute de place (« choisir un site »).
 	Reste string
+	// Desactive : module décoché dans Réglages › Interface › Modules.
+	Desactive bool
 }
 
 // --- États des alertes ------------------------------------------------------------------
@@ -148,7 +154,7 @@ func (c *Console) etatsAlertes() etatsAlertes {
 			continue
 		}
 		switch {
-		case a.Etiquettes.Get("id") != "" && (a.Etiquettes.Get("type") == "qemu" || a.Etiquettes.Get("type") == "lxc"):
+		case a.Etiquettes.Get("id") != "" && genreConnu(a.Etiquettes.Get("type")):
 			k := m + "\x00" + a.Etiquettes.Get("id")
 			e.invites[k] = max(e.invites[k], g)
 		case strings.HasPrefix(a.Regle, "Conteneur") && a.Etiquettes.Get("name") != "":
@@ -186,6 +192,12 @@ func (q *req) pastilleGravite(g int) (string, string) {
 // --- Page ------------------------------------------------------------------------------
 
 func (c *Console) pageSchema(q *req) {
+	// Module désactivé : la page n'existe plus (404) et rien n'est lu ni
+	// calculé (demande du 12/12 : « il faut que ce module soit désactivable »).
+	if !c.schemaActif() {
+		c.rendreCode(q, http.StatusNotFound, "schema", "Schéma réseau", "schema", donneesSchema{Desactive: true})
+		return
+	}
 	ctx := q.r.Context()
 	u := q.r.URL.Query()
 	ipamOK := c.ipamActif(ctx)
@@ -628,11 +640,8 @@ func (c *Console) voletMachine(q *req, e etatSchema, nom string, ms []flotte.Inf
 	}
 	if h != nil {
 		if hote := h.hotes[m.Nom]; hote != nil {
-			if n := len(hote.invites); n > 0 {
-				v.Lignes = append(v.Lignes, ligneVolet{Nom: "Proxmox", Valeur: accorderTexteL(q.l, q.Tf("%d VM ou LXC", n))})
-			}
-			if n := len(hote.conteneurs); n > 0 {
-				v.Lignes = append(v.Lignes, ligneVolet{Nom: "Docker", Valeur: accorderTexteL(q.l, q.Tf("%d conteneur(s)", n))})
+			for _, p := range hote.plateformes() {
+				v.Lignes = append(v.Lignes, ligneVolet{Nom: p, Valeur: q.compteHote(hote, p)})
 			}
 			v.ListeTitre, v.Liste, v.Plus = c.listeConteneursVolet(q, hote.conteneurs, etats)
 		}
@@ -646,9 +655,11 @@ func (c *Console) voletMachine(q *req, e etatSchema, nom string, ms []flotte.Inf
 
 // --- Vue hébergement --------------------------------------------------------------------
 
-// invite : une VM ou un conteneur LXC d'un hôte Proxmox.
+// invite : une VM ou un conteneur système (LXC…) d'un hôte, quelle que
+// soit la plateforme qui l'a fait connaître (SPEC § 214.4 : générique).
 type invite struct {
-	hote, id, genre, nom string // genre : qemu ou lxc
+	plateforme           string // Proxmox aujourd'hui ; libvirt, Hyper-V, ESXi… ensuite
+	hote, id, genre, nom string // genre : qemu, lxc, vm, ct… (genresInvites)
 	enMarche             bool
 	sansSauvegarde       bool
 	coeurs               float64
@@ -656,18 +667,99 @@ type invite struct {
 	machine              string // machine du parc qui tourne dedans (même nom)
 }
 
-func (i *invite) typeAffiche() string {
-	if i.genre == "lxc" {
-		return "LXC"
-	}
-	return "VM"
+// genreInvite : libellé, icône et rang d'affichage d'un genre d'invité.
+type genreInvite struct {
+	libelle, icone string
+	rang           int
 }
+
+// genresInvites : genres connus, toutes plateformes confondues. Une
+// plateforme nouvelle réutilise ces genres (ou en ajoute un ici) : le
+// dessin, les couleurs et le volet ne changent pas.
+var genresInvites = map[string]genreInvite{
+	"qemu": {"VM", "ecran", 0}, // Proxmox, libvirt/KVM
+	"vm":   {"VM", "ecran", 0}, // Hyper-V, ESXi, bhyve…
+	"lxc":  {"LXC", "conteneur", 1},
+	"ct":   {"CT", "conteneur", 1}, // Incus/LXD, systemd-nspawn, jails…
+}
+
+// genreConnu : le genre vient d'une plateforme connue (étiquette « type »
+// d'une alerte d'invité).
+func genreConnu(g string) bool { _, ok := genresInvites[g]; return ok }
+
+func (i *invite) genreInfo() genreInvite {
+	if g, ok := genresInvites[i.genre]; ok {
+		return g
+	}
+	return genreInvite{libelle: strings.ToUpper(i.genre), icone: "ecran", rang: 2}
+}
+
+func (i *invite) typeAffiche() string { return i.genreInfo().libelle }
 
 // hoteSchema : une machine qui héberge des invités ou des conteneurs.
 type hoteSchema struct {
 	m          flotte.InfoMachine
 	invites    []*invite
 	conteneurs []ligneConteneur
+}
+
+// plateformeConteneurs : nom affiché des hôtes de conteneurs (métriques
+// node_docker_* : Docker, ou Podman par son API compatible).
+const plateformeConteneurs = "Docker"
+
+// plateformes : plateformes de l'hôte, dans l'ordre (invités d'abord).
+func (x *hoteSchema) plateformes() []string {
+	var out []string
+	for _, inv := range x.invites {
+		if !slices.Contains(out, inv.plateforme) {
+			out = append(out, inv.plateforme)
+		}
+	}
+	if len(x.conteneurs) > 0 {
+		out = append(out, plateformeConteneurs)
+	}
+	return out
+}
+
+// compteHote : « 5 VM · 1 LXC » ou « 3 conteneurs » pour une plateforme.
+func (q *req) compteHote(x *hoteSchema, plateforme string) string {
+	if plateforme == plateformeConteneurs {
+		return accorderTexteL(q.l, q.Tf("%d conteneur(s)", len(x.conteneurs)))
+	}
+	type part struct {
+		g genreInvite
+		n int
+	}
+	var parts []part
+	for _, inv := range x.invites {
+		if inv.plateforme != plateforme {
+			continue
+		}
+		g := inv.genreInfo()
+		i := slices.IndexFunc(parts, func(p part) bool { return p.g.libelle == g.libelle })
+		if i < 0 {
+			parts = append(parts, part{g: g})
+			i = len(parts) - 1
+		}
+		parts[i].n++
+	}
+	slices.SortStableFunc(parts, func(a, b part) int { return a.g.rang - b.g.rang })
+	morceaux := make([]string, len(parts))
+	for i, p := range parts {
+		morceaux[i] = strconv.Itoa(p.n) + " " + p.g.libelle
+	}
+	return strings.Join(morceaux, " · ")
+}
+
+// sousHote : « Proxmox · 5 VM · 1 LXC », « Docker · 3 conteneurs », ou
+// « Proxmox + Docker · 2 VM · 4 conteneurs » pour un hôte qui a les deux.
+func (q *req) sousHote(x *hoteSchema) string {
+	ps := x.plateformes()
+	comptes := make([]string, len(ps))
+	for i, p := range ps {
+		comptes[i] = q.compteHote(x, p)
+	}
+	return strings.Join(ps, " + ") + " · " + strings.Join(comptes, " · ")
 }
 
 // hebergement : tout ce que la vue dessine.
@@ -688,12 +780,44 @@ func cleNom(s string) string {
 	return s
 }
 
-// lireInvites : invités Proxmox du parc (une requête par mesure, gardées 20 s
-// dans le cache des requêtes).
+// sourceInvites : une plateforme qui fait connaître des invités (VM,
+// conteneurs système). Chaque source rend des invités au même format ;
+// « hote » est le nom de la machine du parc (étiquette instance de son
+// agent). Ajouter une plateforme = ajouter une source ici (SPEC § 214.4).
+type sourceInvites func(c *Console, ctx context.Context, q *req) []*invite
+
+var sourcesInvites = []sourceInvites{
+	(*Console).invitesProxmox,
+}
+
+// lireInvites : invités de toutes les sources, rangés par hôte, genre
+// (VM avant conteneurs système) puis numéro.
 func (c *Console) lireInvites(ctx context.Context, q *req) []*invite {
 	if c.lecteur == nil {
 		return nil
 	}
+	var out []*invite
+	for _, src := range sourcesInvites {
+		out = append(out, src(c, ctx, q)...)
+	}
+	slices.SortStableFunc(out, func(a, b *invite) int {
+		if r := a.genreInfo().rang - b.genreInfo().rang; r != 0 {
+			return r
+		}
+		x, ex := strconv.Atoi(a.id)
+		y, ey := strconv.Atoi(b.id)
+		if ex == nil && ey == nil && x != y {
+			return x - y
+		}
+		return strings.Compare(a.id, b.id)
+	})
+	return out
+}
+
+// invitesProxmox : source Proxmox (métriques mirador_pve_invite_* de
+// l'agent ; une requête par mesure, gardées 20 s dans le cache des
+// requêtes).
+func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 	cle := func(inst, id string) string { return inst + "\x00" + id }
 	par := map[string]*invite{}
 	var out []*invite
@@ -703,7 +827,7 @@ func (c *Console) lireInvites(ctx context.Context, q *req) []*invite {
 			if par[k] != nil {
 				continue
 			}
-			inv := &invite{hote: x.Etiquettes.Get("instance"), id: x.Etiquettes.Get("id"), genre: x.Etiquettes.Get("type"), nom: x.Etiquettes.Get("nom")}
+			inv := &invite{plateforme: "Proxmox", hote: x.Etiquettes.Get("instance"), id: x.Etiquettes.Get("id"), genre: x.Etiquettes.Get("type"), nom: x.Etiquettes.Get("nom")}
 			par[k] = inv
 			out = append(out, inv)
 		}
@@ -724,15 +848,6 @@ func (c *Console) lireInvites(ctx context.Context, q *req) []*invite {
 	valeurs(`max by (instance, id) (mirador_pve_invite_coeurs)`, func(i *invite, v float64) { i.coeurs = v })
 	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_max_octets)`, func(i *invite, v float64) { i.memMax = v })
 	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_octets)`, func(i *invite, v float64) { i.mem = v })
-	// Ordre de Proxmox : VM puis LXC, par numéro.
-	slices.SortFunc(out, func(a, b *invite) int {
-		if a.genre != b.genre {
-			return strings.Compare(b.genre, a.genre) // qemu avant lxc
-		}
-		x, _ := strconv.Atoi(a.id)
-		y, _ := strconv.Atoi(b.id)
-		return x - y
-	})
 	return out
 }
 
@@ -782,7 +897,8 @@ func (c *Console) construireHebergement(ctx context.Context, q *req, site string
 		}
 		h.hote(parNom[nom]).conteneurs = ls
 	}
-	// Ordre : Proxmox d'abord (plus d'invités d'abord), puis Docker, par nom.
+	// Ordre : hôtes d'invités d'abord (les plus chargés d'abord), puis hôtes
+	// de conteneurs, par nom.
 	for nom := range h.hotes {
 		h.ordre = append(h.ordre, nom)
 	}
@@ -819,7 +935,9 @@ func (h *hebergement) hote(m flotte.InfoMachine) *hoteSchema {
 func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []flotte.InfoMachine, donnees *ipam.Donnees, etats etatsAlertes) {
 	h := c.construireHebergement(q.r.Context(), q, e.site, ms)
 	// Chiffres du haut.
-	nbPVE, nbDocker, nbInv, nbInvMarche, nbCont, nbContMarche := 0, 0, 0, 0, 0, 0
+	nbInv, nbInvMarche, nbCont, nbContMarche := 0, 0, 0, 0
+	var plats []string          // plateformes, dans l'ordre d'apparition
+	parPlat := map[string]int{} // hôtes par plateforme
 	var sansSauv []string
 	compterConteneurs := func(ls []ligneConteneur) {
 		for _, l := range ls {
@@ -831,10 +949,11 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 	}
 	for _, nom := range h.ordre {
 		x := h.hotes[nom]
-		if len(x.invites) > 0 {
-			nbPVE++
-		} else {
-			nbDocker++
+		for _, p := range x.plateformes() {
+			if parPlat[p] == 0 {
+				plats = append(plats, p)
+			}
+			parPlat[p]++
 		}
 		compterConteneurs(x.conteneurs)
 		for _, inv := range x.invites {
@@ -858,7 +977,7 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 		}
 	}
 	d.Chiffres = []chiffreSchema{
-		{Titre: q.T("Hôtes"), Valeur: strconv.Itoa(len(h.ordre)), Bas: fmt.Sprintf("%d Proxmox · %d Docker", nbPVE, nbDocker)},
+		{Titre: q.T("Hôtes"), Valeur: strconv.Itoa(len(h.ordre)), Bas: basPlateformes(plats, parPlat)},
 		{Titre: q.T("VM et LXC"), Valeur: strconv.Itoa(nbInv), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêtée(s)", nbInvMarche, nbInv-nbInvMarche))},
 		{Titre: q.T("Conteneurs"), Valeur: strconv.Itoa(nbCont), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêté(s)", nbContMarche, nbCont-nbContMarche)), Lien: "/containers"},
 		{Titre: q.T("Sans sauvegarde"), Valeur: strconv.Itoa(len(sansSauv)), Bas: basSauv, Lien: "/tasks"},
@@ -876,6 +995,15 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 	}
 	d.Dessin = c.dessinHebergement(q, e, h, etats)
 	d.Volet = c.voletHebergement(q, e, h, ms, donnees, etats)
+}
+
+// basPlateformes : « 1 Proxmox · 2 Docker » (une part par plateforme vue).
+func basPlateformes(plats []string, n map[string]int) string {
+	morceaux := make([]string, len(plats))
+	for i, p := range plats {
+		morceaux[i] = fmt.Sprintf("%d %s", n[p], p)
+	}
+	return strings.Join(morceaux, " · ")
 }
 
 // pointInvite : état d'un invité (alertes de l'invité et de sa machine,
@@ -973,10 +1101,7 @@ func (c *Console) dessinHebergement(q *req, e etatSchema, h *hebergement, etats 
 // colonneHebergement : un hôte et ce qu'il héberge ; renvoie la hauteur.
 func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *hebergement, hote *hoteSchema, x, y, l float64, etats etatsAlertes) float64 {
 	m := hote.m
-	sous := "Docker · " + accorderTexteL(q.l, q.Tf("%d conteneur(s)", len(hote.conteneurs)))
-	if len(hote.invites) > 0 {
-		sous = "Proxmox · " + accorderTexteL(q.l, q.Tf("%d VM ou LXC", len(hote.invites)))
-	}
+	sous := q.sousHote(hote)
 	classe := ""
 	if g := etats.machines[m.Nom]; g == 2 {
 		classe = "panne"
@@ -988,7 +1113,7 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 	xf, lf := x+32, l-32 // feuilles
 	yy := y + hNoeud + 20
 	var ys []float64
-	// Invités Proxmox.
+	// Invités (VM, conteneurs système), toutes plateformes.
 	invites := hote.invites
 	reste := 0
 	if len(invites) > maxInvites && e.deplier != m.Nom {
@@ -1001,10 +1126,7 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 		if e.sel == cle {
 			cl = strings.TrimSpace(cl + " choisi")
 		}
-		icone := "ecran"
-		if inv.genre == "lxc" {
-			icone = "conteneur"
-		}
+		icone := inv.genreInfo().icone
 		nom := inv.nom
 		if nom == "" {
 			nom = inv.typeAffiche() + " " + inv.id
@@ -1023,7 +1145,7 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 		d.Noeuds = append(d.Noeuds, noeud(xf, yy, lf, true, "chevron", q.Tf("+ %d autres", reste), q.T("déplier ›"), "", "plus", e.lien(e.sel, m.Nom)))
 		yy += pasFeuille
 	}
-	// Conteneurs Docker de l'hôte lui-même.
+	// Conteneurs de l'hôte lui-même (Docker, Podman).
 	if len(hote.conteneurs) > 0 {
 		if len(hote.invites) > 0 {
 			ys = append(ys, yy)

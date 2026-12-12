@@ -32,7 +32,8 @@ import (
 // Modules : un module décoché disparaît des menus et des formulaires
 // d'ajout ; rien n'est supprimé, les pages restent joignables par leur
 // adresse, et un module déjà en service (ex. Olvid actif, relevé UniFi
-// déclaré) reste affiché. Coût : une petite liste en mémoire, relue avec
+// déclaré) reste affiché. Exception : le schéma réseau décoché est
+// désactivé pour de bon (page 404, rien de calculé, SPEC § 214.5). Coût : une petite liste en mémoire, relue avec
 // les réglages de l'interface (aucune requête de plus par page).
 
 // cleAssistant, cleModules : clés de la table reglages.
@@ -51,7 +52,7 @@ type moduleAffiche struct {
 var modulesAffiches = []moduleAffiche{
 	{Cle: "docker", Titre: "Docker", Aide: "page Conteneurs, état des conteneurs des machines", Defaut: true},
 	{Cle: "bande_passante", Titre: "Bande passante et NetFlow", Aide: "page Bande passante, réception NetFlow par un collecteur"},
-	{Cle: "schema", Titre: "Schéma réseau", Aide: "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls", Defaut: true},
+	{Cle: "schema", Titre: "Schéma réseau", Aide: "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls ; décoché, la page est coupée et rien n'est calculé", Defaut: true},
 	{Cle: "snmp", Titre: "SNMP", Aide: "NAS (Synology…), imprimantes, commutateurs relevés par un collecteur"},
 	{Cle: "unifi", Titre: "UniFi", Aide: "contrôleur Ubiquiti relevé par un collecteur"},
 	{Cle: "leazone", Titre: "Leazone (DHCP)", Aide: "serveur DNS/DHCP Leazone relevé par un collecteur"},
