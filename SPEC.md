@@ -13343,3 +13343,58 @@ seulement les alertes de ses machines.
 - `console` : carte (suggestions, canaux réglés), ajout refusé sans code,
   accepté avec, jeton Telegram gardé chiffré, adresse invalide refusée,
   « Valeurs par défaut » garde la liste, retrait.
+
+## 206. « Vérifier » de la page Alertes : 404 (retour du 12/12) **[Fait, à valider]**
+
+Retour : en 0.7.13, « Vérifier » sur une ligne de la page Alertes
+répondait « Réponse inattendue du serveur (HTTP 404 : Page introuvable) ».
+En 0.7.12 : « Vérification impossible (connexion ?) », même cause.
+
+### 206.1 Cause
+- Le formulaire a un champ caché nommé `action` (`action=verifier`).
+- Dans un navigateur, `form.action` renvoie alors **ce champ**, pas
+  l'adresse du formulaire. Le script envoyait la demande vers
+  « /alerts/[object HTMLInputElement] » : page introuvable.
+- Le bouton de la page d'une alerte (sans script) n'était pas touché.
+
+### 206.2 Correction
+- Le script lit l'adresse avec `getAttribute("action")` (page Alertes,
+  et aussi les boutons thème et aides, par sûreté).
+
+### Coût
+- Aucun.
+
+### Menaces
+- Rien de nouveau : même adresse, même jeton CSRF, même rôle admin.
+
+### Tests
+- `console` : `TestScriptSansFormAction` (aucun `form.action` dans
+  `mirador.js`) ; il échoue sans la correction.
+- Navigateur (Playwright, serveur de démo) : la demande part vers
+  `/machines/nas` et « vérification demandée » s'affiche.
+
+## 207. Point de couleur des groupes d'alertes (retour du 12/12) **[Fait, à valider]**
+
+Retour : sur téléphone, en mode sombre, le point de couleur d'un groupe
+(page Alertes, « Par machine ») n'avait pas la même couleur que la
+pastille « Info » ni que la tuile « Infos ».
+
+### 207.1 Cause et correction
+- Le point avait des couleurs fixes (bleu, orange, rouge foncés), alors
+  que la pastille et les tuiles suivent le thème.
+- Il prend maintenant les couleurs du thème : `--info`, `--attention-trait`,
+  `--erreur` (les mêmes que les tuiles du haut), en clair comme en sombre.
+- Le point montre bien la gravité la plus haute du groupe : les alertes
+  arrivent déjà triées (critique, puis avertissement, puis info).
+
+### Coût
+- Aucun (CSS seulement).
+
+### Menaces
+- Aucune.
+
+### Tests
+- `console` : `TestPointGraviteCouleursDuTheme` (aucune couleur fixe
+  dans `.point-gravite`).
+- Navigateur (Playwright, sombre et clair) : couleur calculée du point =
+  pastille = bord de la tuile, pour les trois gravités.

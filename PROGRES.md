@@ -3094,6 +3094,22 @@ après installation** (CPU du serveur sur le VPS).
   machines par message.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
+## « Vérifier » de la page Alertes : 404 corrigé (SPEC § 206) **[À valider]**
+
+- Cause : le champ caché « action » du formulaire cachait son adresse
+  pour le script ; la demande partait vers une page introuvable.
+- Coût : aucun.
+- Tests : `go test ./...`, `make verif`, gosec réussis ; essai réel
+  dans un navigateur (serveur de démo).
+
+## Point de couleur des groupes d'alertes (SPEC § 207) **[À valider]**
+
+- Le point suit maintenant les couleurs du thème (comme la pastille et
+  les tuiles), en mode clair comme en sombre.
+- Coût : aucun.
+- Tests : `go test` (console), `make verif` réussis ; couleurs comparées
+  dans un navigateur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
