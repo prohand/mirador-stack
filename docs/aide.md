@@ -350,6 +350,26 @@ aucun exporteur (même règle que les sondes).
   `echo "net.ipv4.ping_group_range = $G $G" > /etc/sysctl.d/60-mirador-collector-ping.conf`,
   puis `sysctl -p /etc/sysctl.d/60-mirador-collector-ping.conf` (si
   `sysctl net.ipv4.ping_group_range` affiche `1 0`, plage vide).
+- **Noms proposés** : le type, puis la machine : « PING - nas »,
+  « SSH - nas », « HTTPS - nas ». Le port n'est écrit que s'il n'est pas
+  le port habituel (SSH 22, HTTP 80, HTTPS 443) : « SSH 2222 - nas »,
+  « HTTPS 8443 - nas » ; toujours pour TCP (« TCP 9999 - nas »). Un service
+  connu garde son nom (« Proxmox - pve1 », « SMB 445 - nas »). Le nom
+  complet sert dans les alertes ; là où la machine est déjà écrite (vue
+  par machine, fiche de la machine), seul « SSH » est affiché.
+- **Dernier et prochain essai** : sous l'état de chaque sonde, « Dernier
+  essai 14:32:05 » et « Prochain vers 14:33:05 » (dernier essai +
+  intervalle) ; « Prochain imminent » si l'heure est passée.
+- **Beaucoup de sondes** (1 000 au plus) : au-delà de 30, la page Sondes
+  les range par machine (une sonde sans machine : sous l'adresse visée) ;
+  les groupes en problème sont ouverts et en tête, les autres repliés
+  (« Voir les N sondes »). Bouton « Par machine / Liste » ; la liste
+  s'arrête à 250 lignes (sondes en problème en tête). Au-delà de ~100
+  sondes, la « Dispo 24 h » est calculée sur un point toutes les quelques
+  minutes (la page Disponibilité reste exacte).
+- **Plus de 50 sondes sur un collecteur** : le mettre à jour d'abord
+  (0.7.16 ou plus récent). Un collecteur plus ancien garde sa
+  configuration actuelle et n'applique plus aucun changement.
 - **Modifier, renommer** : lien « Modifier » (page Sondes, bloc Sondes de
   la machine) ou fiche de la sonde. Le nouveau nom suit dans les applications et
   les étiquettes ; l'historique des mesures repart sous le nouveau nom.
