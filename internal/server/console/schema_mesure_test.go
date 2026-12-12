@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"fmt"
+	"net/netip"
+	"os"
+	"testing"
+	"time"
+)
+
+// Coût de la page Schéma réseau (SPEC § 214) sur un grand parc : 200
+// machines, IPAM de 20 sous-réseaux et 2 000 adresses, 5 hôtes Proxmox de
+// 20 invités, 300 conteneurs. Page entière (HTTP), avec le cache des
+// requêtes vidé à chaque fois (pire cas) puis gardé (cas courant : 20 s).
+// Lancé à la main : MIRADOR_MESURE=1.
+func TestCoutSchemaReseau(t *testing.T) {
+	if os.Getenv("MIRADOR_MESURE") == "" {
+		t.Skip("mesure : MIRADOR_MESURE=1")
+	}
+	bc := nouveauBanc(t)
+	cl, _ := bc.premierAdmin("admin", mdpAdmin)
+	bc.activerIpamTest(t, cl)
+	ts := bc.h.maintenant().Unix()
+	var noms []string
+	for i := 0; i < 200; i++ {
+		noms = append(noms, fmt.Sprintf("m%03d", i))
+	}
+	bc.machinesApprouvees(t, noms...)
+	// IPAM : 20 sous-réseaux, 100 adresses chacun, les 200 machines dedans.
+	tx, _ := bc.db.Begin()
+	for r := 0; r < 20; r++ {
+		p := netip.MustParsePrefix(fmt.Sprintf("10.0.%d.0/24", r))
+		_, _ = tx.Exec(`INSERT INTO ipam_reseaux(prefixe, debut, fin, nom, site, premiere, derniere) VALUES (?, ?, ?, ?, '', ?, ?)`,
+			p.String(), ipamOctets(fmt.Sprintf("10.0.%d.0", r)), ipamOctets(fmt.Sprintf("10.0.%d.255", r)), fmt.Sprintf("vlan%d", r), ts-86400, ts)
+		for a := 1; a <= 100; a++ {
+			machine := ""
+			if a <= 10 {
+				machine = noms[r*10+a-1]
+			}
+			ip := fmt.Sprintf("10.0.%d.%d", r, a)
+			_, _ = tx.Exec(`INSERT INTO ipam_adresses(octets, mac, adresse, nom, machine, interface, site, sources, premiere, derniere) VALUES (?, ?, ?, '', ?, '', '', 1, ?, ?)`,
+				ipamOctets(ip), fmt.Sprintf("aa:bb:cc:00:%02x:%02x", r, a), ip, machine, ts-86400, ts)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	// 5 hôtes Proxmox (m000 à m004) de 20 invités ; les invités 0 à 9 de
+	// chaque hôte sont des machines du parc ; 300 conteneurs.
+	var series []serieTest
+	for h := 0; h < 5; h++ {
+		hote := noms[h]
+		for g := 0; g < 20; g++ {
+			id := fmt.Sprint(100 + g)
+			nom := fmt.Sprintf("invite-%d-%d", h, g)
+			if g < 10 {
+				nom = noms[10+h*10+g]
+			}
+			series = append(series,
+				serieTest{[]string{"__name__", "mirador_pve_invite_info", "instance", hote, "id", id, "type", "qemu", "nom", nom, "noeud", hote}, constante(1)},
+				serieTest{[]string{"__name__", "mirador_pve_invite_en_marche", "instance", hote, "id", id, "type", "qemu"}, constante(1)},
+				serieTest{[]string{"__name__", "mirador_pve_invite_coeurs", "instance", hote, "id", id, "type", "qemu"}, constante(2)},
+				serieTest{[]string{"__name__", "mirador_pve_invite_memoire_max_octets", "instance", hote, "id", id, "type", "qemu"}, constante(4 << 30)})
+		}
+	}
+	for i := 0; i < 300; i++ {
+		series = append(series, serieTest{[]string{"__name__", "node_docker_container_running", "instance", noms[10+i%60], "name", fmt.Sprintf("c%d", i), "restart_policy", "always"}, constante(1)})
+	}
+	bc.metriquesSimulees(t, series)
+
+	// Référence : page IPAM sur le même parc.
+	ref := testing.Benchmark(func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			bc.get(cl, "/ipam")
+		}
+	})
+	t.Logf("référence /ipam : %v/page, %d Kio alloués", time.Duration(ref.NsPerOp()), ref.AllocedBytesPerOp()/1024)
+	for _, vue := range []string{"logique", "hebergement"} {
+		for _, froid := range []bool{true, false} {
+			taille := 0
+			r := testing.Benchmark(func(b *testing.B) {
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					if froid {
+						bc.c.cache.mu.Lock()
+						bc.c.cache.tout = map[string]entreeRequete{}
+						bc.c.cache.mu.Unlock()
+					}
+					code, corps, _ := bc.get(cl, "/network-map?vue="+vue)
+					if code != 200 {
+						b.Fatal(code)
+					}
+					taille = len(corps)
+				}
+			})
+			t.Logf("vue %s, cache %s : %v/page, %d Kio de HTML, %d Kio alloués, %d allocations",
+				vue, map[bool]string{true: "vidé", false: "gardé"}[froid], time.Duration(r.NsPerOp()), taille/1024, r.AllocedBytesPerOp()/1024, r.AllocsPerOp())
+		}
+	}
+}

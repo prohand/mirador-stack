@@ -51,6 +51,7 @@ type moduleAffiche struct {
 var modulesAffiches = []moduleAffiche{
 	{Cle: "docker", Titre: "Docker", Aide: "page Conteneurs, état des conteneurs des machines", Defaut: true},
 	{Cle: "bande_passante", Titre: "Bande passante et NetFlow", Aide: "page Bande passante, réception NetFlow par un collecteur"},
+	{Cle: "schema", Titre: "Schéma réseau", Aide: "page Schéma réseau : sous-réseaux, hôtes, VM et conteneurs dessinés tout seuls", Defaut: true},
 	{Cle: "snmp", Titre: "SNMP", Aide: "NAS (Synology…), imprimantes, commutateurs relevés par un collecteur"},
 	{Cle: "unifi", Titre: "UniFi", Aide: "contrôleur Ubiquiti relevé par un collecteur"},
 	{Cle: "leazone", Titre: "Leazone (DHCP)", Aide: "serveur DNS/DHCP Leazone relevé par un collecteur"},

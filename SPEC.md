@@ -13654,3 +13654,107 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - `go test ./...` réussi.
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
+
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lot 1 fait, à valider]**
+
+Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
+sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
+switchs UniFi plus un d'une autre marque (il faut que ça marche avec
+d'autres marques) ; placement **tout automatique** ; **tous** les exports ;
+page à part. Maquettes validées : vues physique et logique, puis vue
+« Hébergement » ; chiffre « Sans sauvegarde » gardé ; au-delà de 10 VM sur
+un hôte, « + N autres ».
+
+### 214.1 La page
+- Menu : **Schéma réseau** (`/network-map`), après IPAM, dans Supervision.
+  Module masquable (Réglages › Interface › Modules), affiché d'office.
+- Trois onglets (`?vue=`) :
+  - **Logique** (IP, VLAN) : Internet → site → un cadre par sous-réseau de
+    l'IPAM (nom, VLAN, préfixe, occupation) avec ses adresses (machine,
+    nom, inconnu) ; un cadre « Adresses publiques » pour les VPS ;
+  - **Hébergement** : hôte → VM et LXC → conteneurs ; hôtes Docker →
+    conteneurs ; cadre « Sans VM ni conteneur » ;
+  - **Physique** (câbles, ports) : lot 2 (onglet absent avant).
+- Choix du **site** (`?site=`), un à la fois : un grand parc reste lisible.
+- Clic sur un élément (`?sel=`) : **volet de détail** à droite (sous-réseau,
+  machine, hôte, VM). Tout est calculé par le serveur : **aucun
+  JavaScript** nécessaire, liens ordinaires.
+- Couleurs : point vert / orange / rouge selon les **alertes actives**
+  (pire gravité) ; une alerte qui porte `id` (invité Proxmox) ou `name`
+  (conteneur) colore l'invité ou le conteneur, pas tout l'hôte.
+- Grands ensembles repliés : 8 adresses par sous-réseau (les machines en
+  alerte d'abord), 10 VM par hôte, 8 conteneurs par VM ou hôte, 15
+  machines « sans VM ni conteneur », puis « + N autres » (lien vers l'IPAM
+  ou « déplier » : `?deplier=hôte`).
+- Chiffres du haut, selon la vue : sous-réseaux, adresses vues, inconnus,
+  conflits (logique) ; hôtes, VM et LXC, conteneurs, sans sauvegarde
+  (hébergement, lien vers Tâches planifiées).
+
+### 214.2 Choix techniques (coût)
+- **Dessin fait par le serveur** en SVG (gabarit Go) : placement en
+  colonnes et en arbre, calculé en quelques microsecondes ; pas de
+  bibliothèque de graphes côté navigateur (elkjs ~1,3 Mio, cytoscape
+  ~400 Kio écartés), pas de Graphviz (programme externe, hors binaire
+  statique). Couleurs par classes CSS : **CSP inchangée** (aucun style en
+  ligne).
+- **Aucune donnée nouvelle** pour les lots 1 : tout est déjà là
+  - IPAM (`ipam.Charger` : 2 requêtes SQL, bornées par les limites de
+    l'IPAM) ;
+  - métriques Proxmox (`mirador_pve_invite_*`) et Docker
+    (`node_docker_container_*`) : requêtes instantanées, gardées 20 s dans
+    le cache des requêtes (les mêmes que les pages Conteneurs et Tâches) ;
+  - alertes en cours (mémoire du moteur).
+- **VM ↔ machine du parc** : par le **nom** (nom de l'invité Proxmox = nom
+  de la machine, sans tenir compte des majuscules ni du domaine). Les
+  conteneurs de la VM sont alors rangés sous elle, et la machine
+  n'apparaît pas une seconde fois comme hôte. Pas d'adresse MAC des VM
+  collectée pour l'instant (possible plus tard si les noms diffèrent).
+- Rien en base, rien sur disque, aucune tâche de fond.
+
+### 214.3 Lots
+1. **Fait** : page, vues logique et hébergement, volet, sites, menu,
+   anglais.
+2. Vue physique avec UniFi : `uplink` des équipements (switch parent,
+   port), port des clients filaires (`sw_mac`, `sw_port`), liens « plus
+   lents que prévu » (alerte validée le 12/12).
+3. LLDP par SNMP (LLDP-MIB) pour les autres marques ; liens déduits par
+   ARP (pointillés) ; exports draw.io, SVG, PNG (notés dans l'audit) ;
+   couleur selon le débit ; zoom et plein écran.
+
+### Menaces
+- Le schéma est une **carte du réseau** : page réservée aux comptes
+  connectés ; **refusée aux comptes limités à un site ou à un groupe**
+  (§ 176), comme l'IPAM (elle montre toutes les adresses d'un site) ;
+  jamais sur la page de statut publique.
+- Paramètres `vue`, `site`, `sel`, `deplier` : valeurs connues seulement
+  (une valeur inconnue est ignorée), longueur bornée ; noms des machines,
+  VM, conteneurs et sous-réseaux **échappés** par le gabarit (texte SVG
+  compris).
+- Lecture seule : aucune action, aucun formulaire.
+
+### Coût (mesuré)
+Banc `TestCoutSchemaReseau` (`MIRADOR_MESURE=1`) : 200 machines, IPAM de
+20 sous-réseaux et 2 000 adresses, 5 hôtes Proxmox × 20 invités, 300
+conteneurs.
+
+| Page | Cache des requêtes | Temps / page | HTML | Mémoire passagère | Allocations |
+|---|---|---|---|---|---|
+| `/ipam` (référence) | — | 6,35 ms | — | 4 450 Kio | — |
+| Vue logique | vidé | 15,8 ms | 75 Kio | 6,3 Mio | 58 123 |
+| Vue logique | gardé | 10,9 ms | 75 Kio | 5,9 Mio | 54 494 |
+| Vue hébergement | vidé | 35,0 ms | 130 Kio | 7,6 Mio | 111 624 |
+| Vue hébergement | gardé | 14,8 ms | 130 Kio | 6,4 Mio | 100 123 |
+
+- Mémoire passagère seulement (rendue après la page) : rien de gardé,
+  aucune tâche de fond, rien sur disque. Le plafond `GOMEMLIMIT` du
+  serveur n'est pas touché.
+- Calcul fait seulement à l'ouverture de la page ; 2 à 3 fois le coût
+  de `/ipam`, du même ordre que les autres pages du parc.
+
+### Tests
+- `TestSchemaReseauLogique`, `TestSchemaReseauHebergement`,
+  `TestSchemaReseauDeplier`, `TestSchemaFonctions` ; page ajoutée aux
+  tests des comptes limités (403) et de l'anglais.
+- `go test ./...`, `make verif`, gosec réussis.
+- Essai réel dans Chromium avec la CSP active (serveur de démo) : vues
+  logique et hébergement, clair et sombre, sans erreur dans la console.

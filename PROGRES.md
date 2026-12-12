@@ -3126,6 +3126,26 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test ./...`, `TestScriptMiradorParties` (avec `node
   --check`), 37 pages ouvertes dans Chromium sans erreur.
 
+## Schéma réseau, lot 1 (SPEC § 214) **[À valider]**
+
+- Nouvelle page **Schéma réseau** (`/network-map`), dans le menu après
+  IPAM, dessinée toute seule :
+  - **Logique** : Internet → site → un cadre par sous-réseau de l'IPAM
+    avec ses adresses ; inconnus en orange, machines en alerte en rouge ;
+  - **Hébergement** : hôte Proxmox → VM et LXC → conteneurs ; hôtes
+    Docker → conteneurs ; « + N autres » au-delà de 10 VM.
+- Clic sur un élément : volet de détail à droite. Aucun JavaScript
+  nécessaire.
+- VM reliée à sa machine du parc par le **nom** (sans majuscules ni
+  domaine).
+- Refusée aux comptes limités à un site ou un groupe (comme l'IPAM).
+- Coût (200 machines, 2 000 adresses, 100 invités, 300 conteneurs) :
+  11 à 35 ms par page, 6 à 8 Mio de mémoire passagère, rien de gardé.
+- Tests : `go test ./...`, `make verif`, gosec réussis ; essai réel dans
+  Chromium (clair et sombre), sans erreur.
+- Reste : lot 2 (vue physique UniFi), lot 3 (LLDP par SNMP, exports,
+  couleur selon le débit, zoom).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

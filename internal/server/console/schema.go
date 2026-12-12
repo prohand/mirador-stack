@@ -1,0 +1,1252 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/ipam"
+)
+
+// Schéma réseau (demande du 12/12, maquettes validées, SPEC § 214) :
+//   - /network-map?vue=logique : Internet → site → sous-réseaux de l'IPAM et
+//     leurs adresses ;
+//   - /network-map?vue=hebergement : hôtes → VM et LXC → conteneurs.
+// Paramètres : site (un site à la fois, vide = tous), sel (élément choisi,
+// détail dans le volet de droite), deplier (hôte dont toutes les VM sont
+// montrées). Tout est calculé à chaque page, sans JavaScript, à partir de
+// données déjà là (IPAM, métriques Proxmox et Docker, alertes en cours) :
+// rien en base, aucune tâche de fond.
+//
+// Refusée aux comptes limités à un site (page non déclarée « limite », comme
+// l'IPAM) : c'est une carte de tout le réseau.
+
+func (c *Console) routesSchema() {
+	c.mux.HandleFunc("GET /network-map", c.lecture(c.pageSchema))
+}
+
+// Limites du dessin : au-delà, « + N autres ».
+const (
+	maxAdressesCadre = 8  // adresses par sous-réseau
+	maxCadres        = 40 // sous-réseaux dessinés
+	maxInvites       = 10 // VM et LXC par hôte (sauf « déplier »)
+	maxConteneurs    = 8  // conteneurs par VM ou par hôte
+	maxSeules        = 15 // machines « sans VM ni conteneur »
+	maxHotes         = 40 // hôtes dessinés
+)
+
+// etatSchema : paramètres de la page (déjà vérifiés).
+type etatSchema struct {
+	vue, site, sel, deplier string
+}
+
+// lien : adresse de la page avec ces paramètres (vides omis).
+func (e etatSchema) lien(sel, deplier string) string {
+	v := url.Values{}
+	v.Set("vue", e.vue)
+	if e.site != "" {
+		v.Set("site", e.site)
+	}
+	if sel != "" {
+		v.Set("sel", sel)
+	}
+	if deplier != "" {
+		v.Set("deplier", deplier)
+	}
+	return "/network-map?" + v.Encode()
+}
+
+// choixSchema : un onglet.
+type choixSchema struct {
+	Nom, Lien string
+	Actif     bool
+}
+
+// chiffreSchema : une case du haut de la page.
+type chiffreSchema struct {
+	Titre, Valeur, Bas, Classe, Lien string
+}
+
+// ligneVolet : une ligne « nom : valeur » du volet.
+type ligneVolet struct {
+	Nom, Valeur      string
+	Pastille, Classe string // pastille après la valeur
+	Mono             bool   // valeur en police à chasse fixe (adresse)
+	Lien             string
+}
+
+// elementVolet : une ligne de la liste du volet.
+type elementVolet struct {
+	A, B             string
+	Pastille, Classe string
+	Lien             string
+}
+
+// voletSchema : détail de l'élément choisi.
+type voletSchema struct {
+	Titre, Sous string
+	Lignes      []ligneVolet
+	ListeTitre  string
+	Liste       []elementVolet
+	Plus        string
+	Boutons     []choixSchema
+}
+
+type donneesSchema struct {
+	Vue      string
+	Onglets  []choixSchema
+	Sites    []string
+	Site     string
+	Chiffres []chiffreSchema
+	Dessin   *dessinSchema
+	Volet    *voletSchema
+	// Message : à la place du dessin (IPAM désactivé, rien à montrer).
+	Message, MessageLien, MessageTexteLien string
+	// Reste : éléments non dessinés faute de place (« choisir un site »).
+	Reste string
+}
+
+// --- États des alertes ------------------------------------------------------------------
+
+// etatsAlertes : pire gravité des alertes actives (2 critique, 1
+// avertissement) par machine, par invité Proxmox (« hôte\x00id ») et par
+// conteneur (« machine\x00nom »).
+type etatsAlertes struct {
+	machines, invites, conteneurs map[string]int
+	nb                            map[string]int // alertes actives par machine
+}
+
+func (c *Console) etatsAlertes() etatsAlertes {
+	e := etatsAlertes{machines: map[string]int{}, invites: map[string]int{}, conteneurs: map[string]int{}, nb: map[string]int{}}
+	if c.opt.Alertes == nil {
+		return e
+	}
+	for _, a := range c.opt.Alertes.EnCours() {
+		if a.Etat != "active" {
+			continue
+		}
+		g := 0
+		switch a.Gravite {
+		case alertes.Critique:
+			g = 2
+		case alertes.Avertissement:
+			g = 1
+		}
+		m := a.Machine()
+		e.nb[m]++
+		if g == 0 {
+			continue
+		}
+		switch {
+		case a.Etiquettes.Get("id") != "" && (a.Etiquettes.Get("type") == "qemu" || a.Etiquettes.Get("type") == "lxc"):
+			k := m + "\x00" + a.Etiquettes.Get("id")
+			e.invites[k] = max(e.invites[k], g)
+		case strings.HasPrefix(a.Regle, "Conteneur") && a.Etiquettes.Get("name") != "":
+			k := m + "\x00" + a.Etiquettes.Get("name")
+			e.conteneurs[k] = max(e.conteneurs[k], g)
+		default:
+			e.machines[m] = max(e.machines[m], g)
+		}
+	}
+	return e
+}
+
+// point : classe du point d'état d'une gravité.
+func point(g int) string {
+	switch g {
+	case 2:
+		return "err"
+	case 1:
+		return "att"
+	}
+	return "ok"
+}
+
+// pastilleGravite : pastille d'une gravité (volet).
+func (q *req) pastilleGravite(g int) (string, string) {
+	switch g {
+	case 2:
+		return q.T("alerte"), "erreur"
+	case 1:
+		return q.T("avertissement"), "attention"
+	}
+	return "OK", "ok"
+}
+
+// --- Page ------------------------------------------------------------------------------
+
+func (c *Console) pageSchema(q *req) {
+	ctx := q.r.Context()
+	u := q.r.URL.Query()
+	ipamOK := c.ipamActif(ctx)
+	e := etatSchema{vue: u.Get("vue")}
+	if e.vue != "logique" && e.vue != "hebergement" {
+		e.vue = "logique"
+		if !ipamOK {
+			e.vue = "hebergement"
+		}
+	}
+	ms, err := c.machines(ctx)
+	if err != nil {
+		c.journal.Error("schéma réseau : machines", "erreur", err)
+		http.Error(q.w, q.T("Erreur interne."), http.StatusInternalServerError)
+		return
+	}
+	var donnees *ipam.Donnees
+	if ipamOK {
+		if reg, err := ipam.Lire(ctx, c.db); err == nil && reg.Actif {
+			donnees, err = ipam.Charger(ctx, c.db, reg, q.t)
+			if err != nil {
+				c.journal.Error("schéma réseau : adresses IP", "erreur", err)
+			}
+		}
+	}
+	d := donneesSchema{Vue: e.vue, Sites: sitesSchema(ms, donnees)}
+	if s := u.Get("site"); slices.Contains(d.Sites, s) {
+		e.site = s
+	}
+	d.Site = e.site
+	if s := u.Get("sel"); len(s) <= 300 {
+		e.sel = s
+	}
+	if s := u.Get("deplier"); len(s) <= 200 {
+		e.deplier = s
+	}
+	for _, o := range []struct{ vue, nom string }{{"logique", "Logique (IP, VLAN)"}, {"hebergement", "Hébergement"}} {
+		d.Onglets = append(d.Onglets, choixSchema{Nom: q.T(o.nom), Lien: etatSchema{vue: o.vue, site: e.site}.lien("", ""), Actif: o.vue == e.vue})
+	}
+	etats := c.etatsAlertes()
+	if e.vue == "logique" {
+		if donnees == nil {
+			d.Message = q.T("La vue logique a besoin de l'IPAM, désactivé pour l'instant.")
+			if q.admin() {
+				d.MessageLien, d.MessageTexteLien = "/settings/ipam", q.T("Activer l'IPAM")
+			}
+		} else {
+			c.vueLogique(q, e, &d, donnees, ms, etats)
+		}
+	} else {
+		c.vueHebergement(q, e, &d, ms, donnees, etats)
+	}
+	c.rendre(q, "schema", "Schéma réseau", "schema", d)
+}
+
+// sitesSchema : sites des machines et des sous-réseaux, triés.
+func sitesSchema(ms []flotte.InfoMachine, d *ipam.Donnees) []string {
+	vu := map[string]bool{}
+	for _, m := range ms {
+		if m.Site != "" {
+			vu[m.Site] = true
+		}
+	}
+	if d != nil {
+		for _, s := range d.Sites() {
+			vu[s] = true
+		}
+	}
+	out := make([]string, 0, len(vu))
+	for s := range vu {
+		out = append(out, s)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// --- Vue logique ------------------------------------------------------------------------
+
+// cadreLogique : un sous-réseau (ou les adresses publiques) et ses adresses.
+type cadreLogique struct {
+	cle      string // « r:préfixe » ; « p: » pour les adresses publiques
+	reseau   ipam.Reseau
+	publique bool
+	adresses []ipam.Adresse // une par adresse IP (la plus récente)
+}
+
+func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ipam.Donnees, ms []flotte.InfoMachine, etats etatsAlertes) {
+	var cadres []cadreLogique
+	index := map[netip.Prefix]int{}
+	nbIPv6 := 0
+	for _, r := range donnees.Reseaux(e.site) {
+		if !r.Prefixe.Addr().Is4() {
+			nbIPv6++
+			continue
+		}
+		index[r.Prefixe] = len(cadres)
+		cadres = append(cadres, cadreLogique{cle: "r:" + r.Prefixe.String(), reseau: r})
+	}
+	publiques := cadreLogique{cle: "p:", publique: true}
+	vues := map[netip.Addr]bool{}
+	nbVues, nbInconnues, nbConflits := 0, 0, 0
+	for _, a := range donnees.Toutes() { // triées par adresse, la plus récente d'abord
+		if a.Libre || vues[a.IP] {
+			continue
+		}
+		if !ipam.Privee(a.IP) {
+			if e.site == "" || a.Site == e.site {
+				if _, dedans := donnees.ReseauDe(a.IP); !dedans {
+					vues[a.IP] = true
+					publiques.adresses = append(publiques.adresses, a)
+				}
+			}
+			continue
+		}
+		r, ok := donnees.ReseauDe(a.IP)
+		if !ok {
+			continue
+		}
+		i, ok := index[r.Prefixe]
+		if !ok {
+			continue // autre site, ou IPv6
+		}
+		vues[a.IP] = true
+		cadres[i].adresses = append(cadres[i].adresses, a)
+		nbVues++
+		if a.Inconnue() {
+			nbInconnues++
+		}
+		if a.Conflit {
+			nbConflits++
+		}
+	}
+	if len(publiques.adresses) > 0 {
+		cadres = append(cadres, publiques)
+	}
+	// Chiffres du haut.
+	bas := q.T("IPv4 dans l'IPAM")
+	if nbIPv6 > 0 {
+		bas = accorderTexteL(q.l, q.Tf("+ %d en IPv6 (voir l'IPAM)", nbIPv6))
+	}
+	d.Chiffres = []chiffreSchema{
+		{Titre: q.T("Sous-réseaux"), Valeur: strconv.Itoa(len(index)), Bas: bas, Lien: "/ipam"},
+		{Titre: q.T("Adresses vues"), Valeur: strconv.Itoa(nbVues), Bas: q.T("dans ces sous-réseaux"), Lien: "/ipam/subnet?p=toutes"},
+		{Titre: q.T("Appareils inconnus"), Valeur: strconv.Itoa(nbInconnues), Bas: q.T("ni machine du parc, ni nom"), Lien: "/ipam/subnet?p=toutes&f=inconnues"},
+		{Titre: q.T("Conflits"), Valeur: strconv.Itoa(nbConflits), Bas: q.T("même adresse, plusieurs MAC"), Lien: "/ipam/subnet?p=toutes&f=conflits"},
+	}
+	if nbInconnues > 0 {
+		d.Chiffres[2].Classe = "attention"
+	}
+	if nbConflits > 0 {
+		d.Chiffres[3].Classe = "erreur"
+	}
+	if len(cadres) == 0 {
+		d.Message = q.T("Aucun sous-réseau pour ce choix. Ils apparaissent quand les agents envoient leurs adresses (IPAM).")
+		return
+	}
+	if len(cadres) > maxCadres {
+		d.Reste = accorderTexteL(q.l, q.Tf("%d sous-réseau(x) non dessiné(s) : choisir un site.", len(cadres)-maxCadres))
+		cadres = cadres[:maxCadres]
+	}
+	d.Dessin = c.dessinLogique(q, e, cadres, etats, len(index))
+	d.Volet = c.voletLogique(q, e, cadres, ms, etats)
+}
+
+// gravitePuce : état d'une adresse (machine en alerte, inconnue, conflit).
+func classeAdresse(a ipam.Adresse, etats etatsAlertes) (classe string, rang int) {
+	switch {
+	case a.Machine != "" && etats.machines[a.Machine] == 2:
+		return "panne", 4
+	case a.Conflit:
+		return "conflit", 3
+	case a.Machine != "" && etats.machines[a.Machine] == 1:
+		return "attention", 2
+	case a.Inconnue():
+		return "inconnu", 1
+	}
+	return "", 0
+}
+
+// finAdresse : fin courte d'une adresse dans son sous-réseau (« .11 »).
+func finAdresse(ip netip.Addr, p netip.Prefix) string {
+	if ip.Is4() && p.IsValid() {
+		b := ip.As4()
+		switch {
+		case p.Bits() >= 24:
+			return "." + strconv.Itoa(int(b[3]))
+		case p.Bits() >= 16:
+			return fmt.Sprintf(".%d.%d", b[2], b[3])
+		}
+	}
+	return ip.String()
+}
+
+// nomAdresse : machine du parc, sinon nom trouvé ou saisi, sinon « inconnu ».
+func (q *req) nomAdresse(a ipam.Adresse) string {
+	switch {
+	case a.Machine != "":
+		return a.Machine
+	case a.Nom != "":
+		return a.Nom
+	}
+	return q.T("inconnu")
+}
+
+// titreCadre : « VLAN 10 · Serveurs », « Serveurs », sinon le préfixe.
+func (q *req) titreCadre(cl cadreLogique) (titre, sous string) {
+	if cl.publique {
+		return q.T("Adresses publiques"), q.T("VPS, hébergeurs")
+	}
+	r := cl.reseau
+	titre = r.Nom
+	if r.VLAN > 0 {
+		if titre != "" {
+			titre = fmt.Sprintf("VLAN %d · %s", r.VLAN, titre)
+		} else {
+			titre = fmt.Sprintf("VLAN %d", r.VLAN)
+		}
+	}
+	if titre == "" {
+		titre = r.Prefixe.String()
+	}
+	return titre, r.Prefixe.String()
+}
+
+func (c *Console) dessinLogique(q *req, e etatSchema, cadres []cadreLogique, etats etatsAlertes, nbReseaux int) *dessinSchema {
+	const (
+		lCadre, ecart = 210.0, 14.0
+		parLigne      = 4
+		yCadres       = 184.0
+	)
+	d := &dessinSchema{L: schemaLargeur, Aide: q.T("Schéma logique : sites, sous-réseaux et adresses")}
+	d.Nuages = append(d.Nuages, nuageDessin{X: schemaLargeur / 2, Y: 30, Texte: "Internet"})
+	// Nœud du site.
+	nomSite := q.T("Tous les sites")
+	if e.site != "" {
+		nomSite = q.Tf("Site %s", e.site)
+	}
+	sous := accorderTexteL(q.l, q.Tf("%d sous-réseau(x)", nbReseaux))
+	d.Noeuds = append(d.Noeuds, noeud(schemaLargeur/2-115, 80, 230, false, "reseau", nomSite, sous, "", "", ""))
+	d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f 46 V80", schemaLargeur/2)})
+	// Cadres en grille (4 par ligne) ; une ligne incomplète est centrée si
+	// c'est la seule, sinon alignée à gauche (le tronc passe entre la 2e et
+	// la 3e colonne).
+	x0 := (schemaLargeur - (parLigne*lCadre + (parLigne-1)*ecart)) / 2
+	if len(cadres) < parLigne {
+		x0 = (schemaLargeur - (float64(len(cadres))*lCadre + float64(len(cadres)-1)*ecart)) / 2
+	}
+	y := yCadres
+	yBus := 160.0
+	for debut := 0; debut < len(cadres); debut += parLigne {
+		ligne := cadres[debut:min(debut+parLigne, len(cadres))]
+		hLigne := 0.0
+		var xs []float64
+		for i, cl := range ligne {
+			x := x0 + float64(i)*(lCadre+ecart)
+			xs = append(xs, x+lCadre/2)
+			h := c.cadreLogique(q, e, d, cl, x, y, lCadre, etats)
+			hLigne = max(hLigne, h)
+		}
+		// Trait du site (ou de la ligne précédente) vers cette ligne.
+		yHaut := 128.0
+		if debut > 0 {
+			yHaut = y - 48
+		}
+		sel := func(i int) string {
+			if ligne[i].cle == e.sel {
+				return "choisi"
+			}
+			return ""
+		}
+		d.Liens = append(d.Liens, bus(schemaLargeur/2, yHaut, yBus, y, xs, sel)...)
+		y += hLigne + 48
+		yBus = y - 24
+	}
+	d.H = y - 30
+	return d
+}
+
+// cadreLogique : dessine un sous-réseau et ses puces ; renvoie sa hauteur.
+func (c *Console) cadreLogique(q *req, e etatSchema, d *dessinSchema, cl cadreLogique, x, y, l float64, etats etatsAlertes) float64 {
+	titre, sous := q.titreCadre(cl)
+	cd := cadreDessin{X: x, Y: y, L: l, Titre: abreger(titre, 28), Sous: sous, Aide: titre, JaugePct: -1, Lien: e.lien(cl.cle, "")}
+	if !cl.publique {
+		cd.JaugePct = cl.reseau.Pct
+		cd.Pct = q.Tf("%d %% utilisé", cl.reseau.Pct)
+	} else {
+		cd.Pct = accorderTexteL(q.l, q.Tf("%d adresse(s)", len(cl.adresses)))
+	}
+	if cl.cle == e.sel {
+		cd.Classe = "choisi"
+	}
+	// Adresses montrées : les plus importantes (alerte, conflit, inconnue),
+	// puis dans l'ordre ; affichées dans l'ordre des adresses.
+	type choix struct {
+		i, rang int
+		classe  string
+	}
+	var tous []choix
+	for i, a := range cl.adresses {
+		cls, rang := classeAdresse(a, etats)
+		tous = append(tous, choix{i, rang, cls})
+	}
+	montres := tous
+	if len(tous) > maxAdressesCadre {
+		tri := slices.Clone(tous)
+		slices.SortStableFunc(tri, func(a, b choix) int { return b.rang - a.rang })
+		montres = tri[:maxAdressesCadre-1]
+		slices.SortFunc(montres, func(a, b choix) int { return a.i - b.i })
+	}
+	yy := y + 56
+	for _, ch := range montres {
+		a := cl.adresses[ch.i]
+		lien := "/ipam/subnet?p=" + url.QueryEscape(cl.reseau.Prefixe.String()) + "#" + ancreIP(a.IP.String())
+		if cl.publique {
+			lien = "/ipam/subnet?p=toutes&type=publiques"
+		}
+		if a.Machine != "" {
+			lien = e.lien("m:"+a.Machine, "")
+		}
+		classe := ch.classe
+		if a.Machine != "" && e.sel == "m:"+a.Machine {
+			classe += " choisi"
+		}
+		fin := finAdresse(a.IP, cl.reseau.Prefixe)
+		d.Puces = append(d.Puces, puce(x+10, yy, l-20, q.nomAdresse(a), fin, strings.TrimSpace(classe), lien))
+		yy += pasPuce
+	}
+	if reste := len(tous) - len(montres); reste > 0 {
+		lien := "/ipam/subnet?p=" + url.QueryEscape(cl.reseau.Prefixe.String())
+		if cl.publique {
+			lien = "/ipam/subnet?p=toutes&type=publiques"
+		}
+		d.Puces = append(d.Puces, puce(x+10, yy, l-20, q.Tf("+ %d autres", reste), q.T("IPAM ›"), "plus", lien))
+		yy += pasPuce
+	}
+	if len(tous) == 0 {
+		d.Puces = append(d.Puces, puce(x+10, yy, l-20, q.T("aucune adresse vue"), "", "vide", ""))
+		yy += pasPuce
+	}
+	cd.H = max(yy-y+6, 120)
+	d.Cadres = append(d.Cadres, cd)
+	return cd.H
+}
+
+// voletLogique : détail du sous-réseau ou de la machine choisi.
+func (c *Console) voletLogique(q *req, e etatSchema, cadres []cadreLogique, ms []flotte.InfoMachine, etats etatsAlertes) *voletSchema {
+	if m, ok := strings.CutPrefix(e.sel, "m:"); ok {
+		return c.voletMachine(q, e, m, ms, cadres, etats, nil)
+	}
+	for _, cl := range cadres {
+		if cl.cle != e.sel {
+			continue
+		}
+		titre, _ := q.titreCadre(cl)
+		v := &voletSchema{Titre: titre}
+		if cl.publique {
+			v.Sous = q.T("Adresses publiques hors sous-réseau")
+			v.Boutons = []choixSchema{{Nom: q.T("Ouvrir dans l'IPAM"), Lien: "/ipam/subnet?p=toutes&type=publiques"}}
+		} else {
+			r := cl.reseau
+			v.Sous = q.T("Sous-réseau")
+			v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Réseau"), Valeur: r.Prefixe.String(), Mono: true})
+			if r.VLAN > 0 {
+				v.Lignes = append(v.Lignes, ligneVolet{Nom: "VLAN", Valeur: strconv.Itoa(r.VLAN)})
+			}
+			if r.DHCPDebut != "" {
+				v.Lignes = append(v.Lignes, ligneVolet{Nom: "DHCP", Valeur: r.DHCPDebut + " – " + r.DHCPFin, Mono: true})
+			}
+			v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Occupation"), Valeur: fmt.Sprintf("%d / %d (%d %%)", r.Utilisees, r.Taille, r.Pct)})
+			if r.Inconnues > 0 {
+				v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Inconnus"), Valeur: strconv.Itoa(r.Inconnues), Pastille: q.T("à regarder"), Classe: "attention"})
+			}
+			if r.Conflits > 0 {
+				v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Conflits"), Valeur: strconv.Itoa(r.Conflits), Pastille: q.T("à regarder"), Classe: "erreur"})
+			}
+			v.Boutons = []choixSchema{{Nom: q.T("Ouvrir dans l'IPAM"), Lien: "/ipam/subnet?p=" + url.QueryEscape(r.Prefixe.String())}}
+		}
+		// Machines du parc dans ce cadre, en alerte d'abord.
+		var liste []elementVolet
+		for _, a := range cl.adresses {
+			if a.Machine == "" {
+				continue
+			}
+			g := etats.machines[a.Machine]
+			p, cls := q.pastilleGravite(g)
+			liste = append(liste, elementVolet{A: finAdresse(a.IP, cl.reseau.Prefixe), B: a.Machine, Pastille: p, Classe: cls, Lien: e.lien("m:"+a.Machine, "")})
+		}
+		slices.SortStableFunc(liste, func(a, b elementVolet) int { return rangClasse(b.Classe) - rangClasse(a.Classe) })
+		v.ListeTitre = q.Tf("Machines du parc (%d)", len(liste))
+		if len(liste) > 8 {
+			v.Plus = q.Tf("+ %d autres", len(liste)-8)
+			liste = liste[:8]
+		}
+		v.Liste = liste
+		return v
+	}
+	return nil
+}
+
+// rangClasse : ordre des pastilles (erreur d'abord).
+func rangClasse(c string) int {
+	switch c {
+	case "erreur":
+		return 2
+	case "attention":
+		return 1
+	}
+	return 0
+}
+
+// voletMachine : détail d'une machine du parc (vues logique et hébergement).
+func (c *Console) voletMachine(q *req, e etatSchema, nom string, ms []flotte.InfoMachine, cadres []cadreLogique, etats etatsAlertes, h *hebergement) *voletSchema {
+	i := slices.IndexFunc(ms, func(m flotte.InfoMachine) bool { return m.Nom == nom })
+	if i < 0 {
+		return nil
+	}
+	m := ms[i]
+	v := &voletSchema{Titre: m.Nom, Sous: q.T("Machine du parc")}
+	if m.Site != "" {
+		v.Sous += " · " + q.Tf("site %s", m.Site)
+	}
+	g := etats.machines[m.Nom]
+	p, cls := q.pastilleGravite(g)
+	v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("État"), Pastille: p, Classe: cls})
+	if n := etats.nb[m.Nom]; n > 0 {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Alertes"), Valeur: strconv.Itoa(n), Lien: "/alerts?q=" + url.QueryEscape(m.Nom)})
+	}
+	var ips []string
+	for _, cl := range cadres {
+		for _, a := range cl.adresses {
+			if a.Machine == m.Nom && len(ips) < 4 {
+				ips = append(ips, a.IP.String())
+			}
+		}
+	}
+	if len(ips) > 0 {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Adresses"), Valeur: strings.Join(ips, ", "), Mono: true})
+	} else if m.DerniereIP != "" {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Dernière adresse"), Valeur: m.DerniereIP, Mono: true})
+	}
+	if h != nil {
+		if hote := h.hotes[m.Nom]; hote != nil {
+			if n := len(hote.invites); n > 0 {
+				v.Lignes = append(v.Lignes, ligneVolet{Nom: "Proxmox", Valeur: accorderTexteL(q.l, q.Tf("%d VM ou LXC", n))})
+			}
+			if n := len(hote.conteneurs); n > 0 {
+				v.Lignes = append(v.Lignes, ligneVolet{Nom: "Docker", Valeur: accorderTexteL(q.l, q.Tf("%d conteneur(s)", n))})
+			}
+			v.ListeTitre, v.Liste, v.Plus = c.listeConteneursVolet(q, hote.conteneurs, etats)
+		}
+		if inv := h.invitDe[m.Nom]; inv != nil {
+			v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Tourne sur"), Valeur: q.Tf("%s %s sur %s", inv.typeAffiche(), inv.id, inv.hote), Lien: e.lien("g:"+inv.hote+"/"+inv.id, "")})
+		}
+	}
+	v.Boutons = []choixSchema{{Nom: q.T("Ouvrir la fiche"), Lien: "/machines/" + url.PathEscape(m.Nom)}}
+	return v
+}
+
+// --- Vue hébergement --------------------------------------------------------------------
+
+// invite : une VM ou un conteneur LXC d'un hôte Proxmox.
+type invite struct {
+	hote, id, genre, nom string // genre : qemu ou lxc
+	enMarche             bool
+	sansSauvegarde       bool
+	coeurs               float64
+	memMax, mem          float64
+	machine              string // machine du parc qui tourne dedans (même nom)
+}
+
+func (i *invite) typeAffiche() string {
+	if i.genre == "lxc" {
+		return "LXC"
+	}
+	return "VM"
+}
+
+// hoteSchema : une machine qui héberge des invités ou des conteneurs.
+type hoteSchema struct {
+	m          flotte.InfoMachine
+	invites    []*invite
+	conteneurs []ligneConteneur
+}
+
+// hebergement : tout ce que la vue dessine.
+type hebergement struct {
+	hotes   map[string]*hoteSchema // par nom de machine
+	ordre   []string               // hôtes dessinés, dans l'ordre
+	invitDe map[string]*invite     // machine du parc → l'invité où elle tourne
+	cont    map[string][]ligneConteneur
+	seules  []flotte.InfoMachine
+}
+
+// cleNom : nom comparable (minuscules, sans le domaine).
+func cleNom(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if i := strings.IndexByte(s, '.'); i > 0 {
+		s = s[:i]
+	}
+	return s
+}
+
+// lireInvites : invités Proxmox du parc (une requête par mesure, gardées 20 s
+// dans le cache des requêtes).
+func (c *Console) lireInvites(ctx context.Context, q *req) []*invite {
+	if c.lecteur == nil {
+		return nil
+	}
+	cle := func(inst, id string) string { return inst + "\x00" + id }
+	par := map[string]*invite{}
+	var out []*invite
+	if ech, err := c.instant(ctx, `max by (instance, id, type, nom) (mirador_pve_invite_info)`, q.t); err == nil {
+		for _, x := range ech {
+			k := cle(x.Etiquettes.Get("instance"), x.Etiquettes.Get("id"))
+			if par[k] != nil {
+				continue
+			}
+			inv := &invite{hote: x.Etiquettes.Get("instance"), id: x.Etiquettes.Get("id"), genre: x.Etiquettes.Get("type"), nom: x.Etiquettes.Get("nom")}
+			par[k] = inv
+			out = append(out, inv)
+		}
+	}
+	valeurs := func(expr string, f func(*invite, float64)) {
+		ech, err := c.instant(ctx, expr, q.t)
+		if err != nil {
+			return
+		}
+		for _, x := range ech {
+			if inv := par[cle(x.Etiquettes.Get("instance"), x.Etiquettes.Get("id"))]; inv != nil && !math.IsNaN(x.Valeur) {
+				f(inv, x.Valeur)
+			}
+		}
+	}
+	valeurs(`max by (instance, id) (mirador_pve_invite_en_marche)`, func(i *invite, v float64) { i.enMarche = v == 1 })
+	valeurs(`max by (instance, id) (mirador_pve_invite_sans_sauvegarde == 1)`, func(i *invite, _ float64) { i.sansSauvegarde = true })
+	valeurs(`max by (instance, id) (mirador_pve_invite_coeurs)`, func(i *invite, v float64) { i.coeurs = v })
+	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_max_octets)`, func(i *invite, v float64) { i.memMax = v })
+	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_octets)`, func(i *invite, v float64) { i.mem = v })
+	// Ordre de Proxmox : VM puis LXC, par numéro.
+	slices.SortFunc(out, func(a, b *invite) int {
+		if a.genre != b.genre {
+			return strings.Compare(b.genre, a.genre) // qemu avant lxc
+		}
+		x, _ := strconv.Atoi(a.id)
+		y, _ := strconv.Atoi(b.id)
+		return x - y
+	})
+	return out
+}
+
+// construireHebergement : hôtes du site, invités reliés aux machines du
+// parc par le nom, machines sans rien.
+func (c *Console) construireHebergement(ctx context.Context, q *req, site string, ms []flotte.InfoMachine) *hebergement {
+	h := &hebergement{hotes: map[string]*hoteSchema{}, invitDe: map[string]*invite{}, cont: map[string][]ligneConteneur{}}
+	parNom := map[string]flotte.InfoMachine{}
+	parCle := map[string]string{}
+	doublons := map[string]bool{}
+	for _, m := range ms {
+		if m.Statut != "approuvee" {
+			continue
+		}
+		parNom[m.Nom] = m
+		k := cleNom(m.Nom)
+		if _, deja := parCle[k]; deja {
+			doublons[k] = true
+		}
+		parCle[k] = m.Nom
+	}
+	dansSite := func(nom string) bool {
+		m, ok := parNom[nom]
+		return ok && (site == "" || m.Site == site)
+	}
+	for _, l := range c.conteneursDuParc(ctx, q.t) {
+		h.cont[l.Machine] = append(h.cont[l.Machine], l)
+	}
+	for _, inv := range c.lireInvites(ctx, q) {
+		if _, ok := parNom[inv.hote]; !ok {
+			continue
+		}
+		if k := cleNom(inv.nom); k != "" && !doublons[k] {
+			if nom, ok := parCle[k]; ok && nom != inv.hote {
+				inv.machine = nom
+				h.invitDe[nom] = inv
+			}
+		}
+		if dansSite(inv.hote) {
+			hote := h.hote(parNom[inv.hote])
+			hote.invites = append(hote.invites, inv)
+		}
+	}
+	for nom, ls := range h.cont {
+		if h.invitDe[nom] != nil || !dansSite(nom) {
+			continue // rangés sous leur VM
+		}
+		h.hote(parNom[nom]).conteneurs = ls
+	}
+	// Ordre : Proxmox d'abord (plus d'invités d'abord), puis Docker, par nom.
+	for nom := range h.hotes {
+		h.ordre = append(h.ordre, nom)
+	}
+	slices.SortFunc(h.ordre, func(a, b string) int {
+		x, y := h.hotes[a], h.hotes[b]
+		if (len(x.invites) > 0) != (len(y.invites) > 0) {
+			if len(x.invites) > 0 {
+				return -1
+			}
+			return 1
+		}
+		if len(x.invites) != len(y.invites) {
+			return len(y.invites) - len(x.invites)
+		}
+		return strings.Compare(a, b)
+	})
+	for _, m := range ms {
+		if m.Statut == "approuvee" && dansSite(m.Nom) && h.hotes[m.Nom] == nil && h.invitDe[m.Nom] == nil {
+			h.seules = append(h.seules, m)
+		}
+	}
+	return h
+}
+
+func (h *hebergement) hote(m flotte.InfoMachine) *hoteSchema {
+	if x := h.hotes[m.Nom]; x != nil {
+		return x
+	}
+	x := &hoteSchema{m: m}
+	h.hotes[m.Nom] = x
+	return x
+}
+
+func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []flotte.InfoMachine, donnees *ipam.Donnees, etats etatsAlertes) {
+	h := c.construireHebergement(q.r.Context(), q, e.site, ms)
+	// Chiffres du haut.
+	nbPVE, nbDocker, nbInv, nbInvMarche, nbCont, nbContMarche := 0, 0, 0, 0, 0, 0
+	var sansSauv []string
+	compterConteneurs := func(ls []ligneConteneur) {
+		for _, l := range ls {
+			nbCont++
+			if l.EnMarche {
+				nbContMarche++
+			}
+		}
+	}
+	for _, nom := range h.ordre {
+		x := h.hotes[nom]
+		if len(x.invites) > 0 {
+			nbPVE++
+		} else {
+			nbDocker++
+		}
+		compterConteneurs(x.conteneurs)
+		for _, inv := range x.invites {
+			nbInv++
+			if inv.enMarche {
+				nbInvMarche++
+			}
+			if inv.sansSauvegarde {
+				sansSauv = append(sansSauv, inv.nom)
+			}
+			if inv.machine != "" {
+				compterConteneurs(h.cont[inv.machine])
+			}
+		}
+	}
+	basSauv := q.T("VM et LXC couvertes")
+	if len(sansSauv) > 0 {
+		basSauv = sansSauv[0]
+		if len(sansSauv) > 1 {
+			basSauv += " " + q.Tf("et %d autres", len(sansSauv)-1)
+		}
+	}
+	d.Chiffres = []chiffreSchema{
+		{Titre: q.T("Hôtes"), Valeur: strconv.Itoa(len(h.ordre)), Bas: fmt.Sprintf("%d Proxmox · %d Docker", nbPVE, nbDocker)},
+		{Titre: q.T("VM et LXC"), Valeur: strconv.Itoa(nbInv), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêtée(s)", nbInvMarche, nbInv-nbInvMarche))},
+		{Titre: q.T("Conteneurs"), Valeur: strconv.Itoa(nbCont), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêté(s)", nbContMarche, nbCont-nbContMarche)), Lien: "/containers"},
+		{Titre: q.T("Sans sauvegarde"), Valeur: strconv.Itoa(len(sansSauv)), Bas: basSauv, Lien: "/tasks"},
+	}
+	if len(sansSauv) > 0 {
+		d.Chiffres[3].Classe = "attention"
+	}
+	if len(h.ordre) == 0 && len(h.seules) == 0 {
+		d.Message = q.T("Rien à montrer : aucune machine dans ce site.")
+		return
+	}
+	if len(h.ordre) > maxHotes {
+		d.Reste = accorderTexteL(q.l, q.Tf("%d hôte(s) non dessiné(s) : choisir un site.", len(h.ordre)-maxHotes))
+		h.ordre = h.ordre[:maxHotes]
+	}
+	d.Dessin = c.dessinHebergement(q, e, h, etats)
+	d.Volet = c.voletHebergement(q, e, h, ms, donnees, etats)
+}
+
+// pointInvite : état d'un invité (alertes de l'invité et de sa machine,
+// sans sauvegarde, arrêté).
+func pointInvite(inv *invite, etats etatsAlertes) (string, string) {
+	g := max(etats.invites[inv.hote+"\x00"+inv.id], etats.machines[inv.machine])
+	classe := ""
+	if !inv.enMarche {
+		classe = "arret"
+	}
+	switch {
+	case g > 0:
+		if g == 2 {
+			classe = strings.TrimSpace(classe + " panne")
+		}
+		return point(g), classe
+	case inv.sansSauvegarde:
+		return "att", classe
+	case !inv.enMarche:
+		return "gris", classe
+	}
+	return "ok", classe
+}
+
+// sousInvite : « VM 101 · 4 vCPU · 8 Go · arrêtée · sans sauvegarde ».
+func (q *req) sousInvite(inv *invite) string {
+	morceaux := []string{inv.typeAffiche() + " " + inv.id}
+	if inv.coeurs > 0 {
+		morceaux = append(morceaux, fmt.Sprintf("%g vCPU", inv.coeurs))
+	}
+	if inv.memMax > 0 {
+		morceaux = append(morceaux, q.V(tailleLisible(int64(inv.memMax))))
+	}
+	if !inv.enMarche {
+		morceaux = append(morceaux, q.T("arrêtée"))
+	}
+	if inv.sansSauvegarde {
+		morceaux = append(morceaux, q.T("sans sauvegarde"))
+	}
+	return strings.Join(morceaux, " · ")
+}
+
+// pointConteneur : état d'un conteneur (alerte, problème, arrêté).
+func pointConteneur(l ligneConteneur, etats etatsAlertes) (string, string) {
+	g := etats.conteneurs[l.Machine+"\x00"+l.Nom]
+	classe := ""
+	if !l.EnMarche {
+		classe = "arret"
+	}
+	switch {
+	case g > 0:
+		return point(g), classe
+	case l.ClasseEtat == "erreur" || l.ClasseSante == "erreur":
+		return "err", classe
+	case l.ClasseEtat == "attention":
+		return "att", classe
+	case !l.EnMarche:
+		return "gris", classe
+	}
+	return "ok", classe
+}
+
+// colonneHote : largeur de la colonne d'un hôte.
+func colonneHote(x *hoteSchema) float64 {
+	if len(x.invites) > 0 {
+		return 270
+	}
+	return 230
+}
+
+func (c *Console) dessinHebergement(q *req, e etatSchema, h *hebergement, etats etatsAlertes) *dessinSchema {
+	const marge, ecart = 20.0, 20.0
+	d := &dessinSchema{L: schemaLargeur, Aide: q.T("Schéma de l'hébergement : hôtes, VM et conteneurs")}
+	x, y, hLigne := marge, 20.0, 0.0
+	for _, nom := range h.ordre {
+		hote := h.hotes[nom]
+		l := colonneHote(hote)
+		if x+l > schemaLargeur-marge && x > marge {
+			x, y, hLigne = marge, y+hLigne+30, 0
+		}
+		hc := c.colonneHebergement(q, e, d, h, hote, x, y, l, etats)
+		hLigne = max(hLigne, hc)
+		x += l + ecart
+	}
+	if len(h.ordre) > 0 {
+		y += hLigne + 30
+	}
+	if len(h.seules) > 0 {
+		y = c.zoneSeules(q, e, d, h.seules, y, etats)
+	}
+	d.H = y
+	return d
+}
+
+// colonneHebergement : un hôte et ce qu'il héberge ; renvoie la hauteur.
+func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *hebergement, hote *hoteSchema, x, y, l float64, etats etatsAlertes) float64 {
+	m := hote.m
+	sous := "Docker · " + accorderTexteL(q.l, q.Tf("%d conteneur(s)", len(hote.conteneurs)))
+	if len(hote.invites) > 0 {
+		sous = "Proxmox · " + accorderTexteL(q.l, q.Tf("%d VM ou LXC", len(hote.invites)))
+	}
+	classe := ""
+	if g := etats.machines[m.Nom]; g == 2 {
+		classe = "panne"
+	}
+	if e.sel == "m:"+m.Nom {
+		classe = strings.TrimSpace(classe + " choisi")
+	}
+	d.Noeuds = append(d.Noeuds, noeud(x, y, l, false, "machines", m.Nom, sous, point(etats.machines[m.Nom]), classe, e.lien("m:"+m.Nom, "")))
+	xf, lf := x+32, l-32 // feuilles
+	yy := y + hNoeud + 20
+	var ys []float64
+	// Invités Proxmox.
+	invites := hote.invites
+	reste := 0
+	if len(invites) > maxInvites && e.deplier != m.Nom {
+		reste = len(invites) - (maxInvites - 1)
+		invites = invites[:maxInvites-1]
+	}
+	for _, inv := range invites {
+		pt, cl := pointInvite(inv, etats)
+		cle := "g:" + inv.hote + "/" + inv.id
+		if e.sel == cle {
+			cl = strings.TrimSpace(cl + " choisi")
+		}
+		icone := "ecran"
+		if inv.genre == "lxc" {
+			icone = "conteneur"
+		}
+		nom := inv.nom
+		if nom == "" {
+			nom = inv.typeAffiche() + " " + inv.id
+		}
+		ys = append(ys, yy)
+		d.Noeuds = append(d.Noeuds, noeud(xf, yy, lf, true, icone, nom, q.sousInvite(inv), pt, cl, e.lien(cle, "")))
+		yy += pasFeuille
+		// Conteneurs de la machine qui tourne dans cette VM.
+		if ls := h.cont[inv.machine]; inv.machine != "" && len(ls) > 0 {
+			d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", xf+16, yy-pasFeuille+hFeuille, yy), Classe: "court"})
+			yy = c.groupeConteneurs(q, d, ls, inv.machine, xf+10, yy, lf-10, etats) + 8
+		}
+	}
+	if reste > 0 {
+		ys = append(ys, yy)
+		d.Noeuds = append(d.Noeuds, noeud(xf, yy, lf, true, "chevron", q.Tf("+ %d autres", reste), q.T("déplier ›"), "", "plus", e.lien(e.sel, m.Nom)))
+		yy += pasFeuille
+	}
+	// Conteneurs Docker de l'hôte lui-même.
+	if len(hote.conteneurs) > 0 {
+		if len(hote.invites) > 0 {
+			ys = append(ys, yy)
+			yy = c.groupeConteneurs(q, d, hote.conteneurs, m.Nom, xf, yy, lf, etats) + 8
+		} else {
+			ls := hote.conteneurs
+			plus := 0
+			if len(ls) > maxConteneurs {
+				plus = len(ls) - (maxConteneurs - 1)
+				ls = ls[:maxConteneurs-1]
+			}
+			for _, l := range ls {
+				pt, cl := pointConteneur(l, etats)
+				ys = append(ys, yy)
+				d.Noeuds = append(d.Noeuds, noeud(xf, yy, lf, true, "conteneur", l.Nom, q.sousConteneur(l), pt, cl, l.Lien()))
+				yy += pasFeuille
+			}
+			if plus > 0 {
+				ys = append(ys, yy)
+				d.Noeuds = append(d.Noeuds, noeud(xf, yy, lf, true, "chevron", q.Tf("+ %d autres", plus), q.T("page Conteneurs ›"), "", "plus", "/containers?machine="+url.QueryEscape(m.Nom)))
+				yy += pasFeuille
+			}
+		}
+	}
+	d.Liens = append(d.Liens, tronc(x+16, y+hNoeud, ys, hFeuille)...)
+	return yy - y
+}
+
+// sousConteneur : « en marche · 3 j », « arrêté ».
+func (q *req) sousConteneur(l ligneConteneur) string {
+	if !l.EnMarche {
+		return q.T("arrêté")
+	}
+	s := q.T("en marche")
+	if l.Depuis != "" {
+		s += " · " + q.V(l.Depuis)
+	}
+	return s
+}
+
+// groupeConteneurs : cadre « CONTENEURS (n) » avec des puces sur deux
+// colonnes ; renvoie le bas du cadre.
+func (c *Console) groupeConteneurs(q *req, d *dessinSchema, ls []ligneConteneur, machine string, x, y, l float64, etats etatsAlertes) float64 {
+	plus := 0
+	if len(ls) > maxConteneurs {
+		plus = len(ls) - (maxConteneurs - 1)
+		ls = ls[:maxConteneurs-1]
+	}
+	lp := (l - 30) / 2
+	n := len(ls)
+	if plus > 0 {
+		n++
+	}
+	lignes := (n + 1) / 2
+	hg := 26 + float64(lignes)*25 + 4
+	d.Groupes = append(d.Groupes, groupeDessin{X: x, Y: y, L: l, H: hg, Titre: q.Tf("CONTENEURS (%d)", len(ls)+plus)})
+	for i, ct := range ls {
+		cl := ""
+		pt, arret := pointConteneur(ct, etats)
+		switch {
+		case pt == "err":
+			cl = "panne"
+		case pt == "att":
+			cl = "attention"
+		case arret != "":
+			cl = "arret"
+		}
+		px := x + 10 + float64(i%2)*(lp+10)
+		py := y + 26 + float64(i/2)*25
+		p := puce(px, py, lp, ct.Nom, "", cl, ct.Lien())
+		if !ct.EnMarche {
+			p.Aide += " — " + q.T("arrêté") // grisé : le mot reste au survol
+		}
+		d.Puces = append(d.Puces, p)
+	}
+	if plus > 0 {
+		i := len(ls)
+		px := x + 10 + float64(i%2)*(lp+10)
+		py := y + 26 + float64(i/2)*25
+		d.Puces = append(d.Puces, puce(px, py, lp, q.Tf("+ %d autres", plus), "›", "plus", "/containers?machine="+url.QueryEscape(machine)))
+	}
+	return y + hg
+}
+
+// zoneSeules : machines sans VM ni conteneur ; renvoie le bas de la zone.
+func (c *Console) zoneSeules(q *req, e etatSchema, d *dessinSchema, seules []flotte.InfoMachine, y float64, etats etatsAlertes) float64 {
+	const parLigne = 5
+	x0, l := 20.0, schemaLargeur-40
+	lp := (l - 24 - float64(parLigne-1)*10) / parLigne
+	ms := seules
+	plus := 0
+	if len(ms) > maxSeules {
+		plus = len(ms) - (maxSeules - 1)
+		ms = ms[:maxSeules-1]
+	}
+	n := len(ms)
+	if plus > 0 {
+		n++
+	}
+	lignes := (n + parLigne - 1) / parLigne
+	hz := 34 + float64(lignes)*30
+	d.Zones = append(d.Zones, zoneDessin{X: x0, Y: y, L: l, H: hz, Titre: q.Tf("SANS VM NI CONTENEUR (%d)", len(seules))})
+	for i, m := range ms {
+		cl := ""
+		switch etats.machines[m.Nom] {
+		case 2:
+			cl = "panne"
+		case 1:
+			cl = "attention"
+		}
+		if e.sel == "m:"+m.Nom {
+			cl = strings.TrimSpace(cl + " choisi")
+		}
+		px := x0 + 12 + float64(i%parLigne)*(lp+10)
+		py := y + 32 + float64(i/parLigne)*30
+		d.Puces = append(d.Puces, puce(px, py, lp, m.Nom, "", cl, e.lien("m:"+m.Nom, "")))
+	}
+	if plus > 0 {
+		i := len(ms)
+		px := x0 + 12 + float64(i%parLigne)*(lp+10)
+		py := y + 32 + float64(i/parLigne)*30
+		d.Puces = append(d.Puces, puce(px, py, lp, q.Tf("+ %d autres", plus), "›", "plus", "/machines"))
+	}
+	return y + hz + 10
+}
+
+// voletHebergement : détail de l'hôte, de la VM ou de la machine choisie.
+func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []flotte.InfoMachine, donnees *ipam.Donnees, etats etatsAlertes) *voletSchema {
+	if nom, ok := strings.CutPrefix(e.sel, "m:"); ok {
+		return c.voletMachine(q, e, nom, ms, cadresDeMachine(donnees, nom), etats, h)
+	}
+	ref, ok := strings.CutPrefix(e.sel, "g:")
+	if !ok {
+		return nil
+	}
+	hoteNom, id, ok := strings.Cut(ref, "/")
+	hote := h.hotes[hoteNom]
+	if !ok || hote == nil {
+		return nil
+	}
+	i := slices.IndexFunc(hote.invites, func(inv *invite) bool { return inv.id == id })
+	if i < 0 {
+		return nil
+	}
+	inv := hote.invites[i]
+	titre := inv.nom
+	if titre == "" {
+		titre = inv.typeAffiche() + " " + inv.id
+	}
+	v := &voletSchema{Titre: titre, Sous: q.Tf("%s %s sur %s", inv.typeAffiche(), inv.id, inv.hote)}
+	etat, cls := q.T("en marche"), "ok"
+	if !inv.enMarche {
+		etat, cls = q.T("arrêtée"), ""
+	}
+	v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("État"), Pastille: etat, Classe: cls})
+	if g := max(etats.invites[inv.hote+"\x00"+inv.id], etats.machines[inv.machine]); g > 0 {
+		p, c := q.pastilleGravite(g)
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Alertes"), Pastille: p, Classe: c})
+	}
+	var res []string
+	if inv.coeurs > 0 {
+		res = append(res, fmt.Sprintf("%g vCPU", inv.coeurs))
+	}
+	if inv.memMax > 0 {
+		res = append(res, q.V(tailleLisible(int64(inv.memMax))))
+	}
+	if len(res) > 0 {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Ressources"), Valeur: strings.Join(res, " · ")})
+	}
+	if inv.enMarche && inv.memMax > 0 && inv.mem > 0 {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Mémoire"), Valeur: fmt.Sprintf("%s / %s (%d %%)", q.V(tailleLisible(int64(inv.mem))), q.V(tailleLisible(int64(inv.memMax))), int(100*inv.mem/inv.memMax))})
+	}
+	if inv.sansSauvegarde {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("aucune sauvegarde planifiée"), Pastille: q.T("à regarder"), Classe: "attention", Lien: "/tasks"})
+	}
+	if inv.machine != "" {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Machine du parc"), Valeur: inv.machine, Lien: e.lien("m:"+inv.machine, "")})
+		v.ListeTitre, v.Liste, v.Plus = c.listeConteneursVolet(q, h.cont[inv.machine], etats)
+		v.Boutons = append(v.Boutons, choixSchema{Nom: q.T("Ouvrir la fiche"), Lien: "/machines/" + url.PathEscape(inv.machine)})
+	}
+	v.Boutons = append(v.Boutons, choixSchema{Nom: q.T("Ouvrir l'hôte"), Lien: "/machines/" + url.PathEscape(inv.hote)})
+	return v
+}
+
+// listeConteneursVolet : conteneurs d'une machine (problèmes d'abord).
+func (c *Console) listeConteneursVolet(q *req, ls []ligneConteneur, etats etatsAlertes) (string, []elementVolet, string) {
+	if len(ls) == 0 {
+		return "", nil, ""
+	}
+	var out []elementVolet
+	for _, l := range ls {
+		pt, _ := pointConteneur(l, etats)
+		p, cls := q.T("en marche"), "ok"
+		switch {
+		case pt == "err":
+			p, cls = q.T("problème"), "erreur"
+		case pt == "att":
+			p, cls = q.T("à regarder"), "attention"
+		case !l.EnMarche:
+			p, cls = q.T("arrêté"), ""
+		}
+		out = append(out, elementVolet{A: l.Nom, Pastille: p, Classe: cls, Lien: l.Lien()})
+	}
+	slices.SortStableFunc(out, func(a, b elementVolet) int { return rangClasse(b.Classe) - rangClasse(a.Classe) })
+	plus := ""
+	if len(out) > 8 {
+		plus = q.Tf("+ %d autres", len(out)-8)
+		out = out[:8]
+	}
+	return q.Tf("Conteneurs (%d)", len(ls)), out, plus
+}
+
+// cadresDeMachine : adresses de la machine dans l'IPAM (volet de la vue
+// hébergement).
+func cadresDeMachine(d *ipam.Donnees, nom string) []cadreLogique {
+	if d == nil {
+		return nil
+	}
+	var cl cadreLogique
+	for _, a := range d.Toutes() {
+		if a.Machine == nom && !a.Libre {
+			cl.adresses = append(cl.adresses, a)
+		}
+	}
+	return []cadreLogique{cl}
+}

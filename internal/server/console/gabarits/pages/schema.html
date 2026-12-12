@@ -1,0 +1,33 @@
+{{define "contenu"}}{{$d := .D}}
+{{/* Schéma réseau (maquettes validées le 12/12, SPEC § 214) : dessin calculé par le serveur (SVG, classes CSS seulement), volet de détail à droite. */}}
+<div class="titre-page"><div><h1>{{t "Schéma réseau"}}</h1><p>{{t "Dessiné tout seul à partir de l'IPAM, des agents, de Proxmox et de Docker. Cliquer sur un élément pour voir son détail."}}</p></div></div>
+{{with $d.Chiffres}}<div class="kpis kpis-serres">{{range .}}{{if .Lien}}<a class="kpi" href="{{.Lien}}">{{else}}<div class="kpi">{{end}}<div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur{{if .Classe}} {{.Classe}}{{end}}">{{.Valeur}}</div><div class="kpi-bas">{{.Bas}}</div>{{if .Lien}}</a>{{else}}</div>{{end}}{{end}}</div>{{end}}
+<div class="sr-outils">
+<nav aria-label="{{t "Vue"}}"><p class="onglets">{{range $d.Onglets}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</p></nav>
+{{if $d.Sites}}<form method="get" action="/network-map" class="sr-site"><input type="hidden" name="vue" value="{{$d.Vue}}"><label>{{t "Site"}} <select name="site" data-envoyer><option value="">{{t "Tous les sites"}}</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label><noscript><button class="secondaire petit">{{t "Afficher"}}</button></noscript></form>{{end}}
+</div>
+{{if $d.Message}}<section class="carte"><p class="vide">{{$d.Message}}{{if $d.MessageLien}} <a href="{{$d.MessageLien}}">{{$d.MessageTexteLien}}</a>{{end}}</p></section>
+{{else}}{{with $d.Dessin}}
+<div class="sr-grille">
+<section class="carte sr-carte">
+<div class="sr-defile"><svg class="sr-svg" viewBox="0 0 {{printf "%.0f" .L}} {{printf "%.0f" .H}}" role="img" aria-label="{{.Aide}}">
+{{range .Liens}}<path class="sr-lien{{if .Classe}} {{.Classe}}{{end}}" d="{{.D}}"/>{{end}}
+{{range .Nuages}}<g class="sr-nuage"><path d="{{.D}}"/><text x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .TY}}" text-anchor="middle">{{.Texte}}</text></g>{{end}}
+{{range .Zones}}<g class="sr-zone"><rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .H}}" rx="10"/><text x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .TY}}">{{.Titre}}</text></g>{{end}}
+{{range .Cadres}}<a href="{{.Lien}}" class="sr-cadre{{if .Classe}} {{.Classe}}{{end}}"><title>{{.Aide}}</title><rect class="fond" x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .H}}" rx="10"/><text class="t" x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .TitreY}}">{{.Titre}}</text><text class="s" x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .SousY}}">{{.Sous}}</text><text class="s" x="{{printf "%.1f" .PctX}}" y="{{printf "%.1f" .SousY}}" text-anchor="end">{{.Pct}}</text>{{if ge .JaugePct 0}}<rect class="jauge-fond" x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .JaugeY}}" width="{{printf "%.1f" .JaugeL}}" height="4" rx="2"/><rect class="jauge-v" x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .JaugeY}}" width="{{printf "%.1f" .JaugeV}}" height="4" rx="2"/>{{end}}</a>{{end}}
+{{range .Groupes}}<g class="sr-groupe"><rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .H}}" rx="8"/><text x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .TY}}">{{.Titre}}</text></g>{{end}}
+{{range .Puces}}{{if .Lien}}<a href="{{.Lien}}" class="sr-puce{{if .Classe}} {{.Classe}}{{end}}">{{else}}<g class="sr-puce{{if .Classe}} {{.Classe}}{{end}}">{{end}}<title>{{.Aide}}</title><rect x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .H}}" rx="6"/><text x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .TY}}">{{.Nom}}</text>{{if .Fin}}<text class="fin" x="{{printf "%.1f" .FX}}" y="{{printf "%.1f" .TY}}" text-anchor="end">{{.Fin}}</text>{{end}}{{if .Lien}}</a>{{else}}</g>{{end}}{{end}}
+{{range .Noeuds}}{{if .Lien}}<a href="{{.Lien}}" class="sr-noeud{{if .Petit}} petit{{end}}{{if .Classe}} {{.Classe}}{{end}}">{{else}}<g class="sr-noeud{{if .Petit}} petit{{end}}{{if .Classe}} {{.Classe}}{{end}}">{{end}}<title>{{.Aide}}</title><rect class="fond" x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" width="{{printf "%.1f" .L}}" height="{{printf "%.1f" .H}}" rx="{{if .Petit}}8{{else}}10{{end}}"/><circle class="ico-fond" cx="{{printf "%.1f" .CX}}" cy="{{printf "%.1f" .CY}}" r="{{printf "%.1f" .R}}"/><use class="ico" href="#i-{{.Icone}}" x="{{printf "%.1f" .UX}}" y="{{printf "%.1f" .UY}}" width="{{printf "%.1f" .UL}}" height="{{printf "%.1f" .UL}}"/><text class="nom" x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .NomY}}">{{.Nom}}</text><text class="sous" x="{{printf "%.1f" .TX}}" y="{{printf "%.1f" .SousY}}">{{.Sous}}</text>{{if .Point}}<circle class="sr-point {{.Point}}" cx="{{printf "%.1f" .PX}}" cy="{{printf "%.1f" .PY}}" r="{{printf "%.1f" .PR}}"/>{{end}}{{if .Lien}}</a>{{else}}</g>{{end}}{{end}}
+</svg></div>
+<div class="sr-legende">{{if eq $d.Vue "logique"}}<span>{{t "Un cadre = un sous-réseau de l'IPAM"}}</span><span class="pastille erreur">{{t "machine en alerte"}}</span><span class="pastille attention">{{t "appareil inconnu"}}</span>{{else}}<span><i></i>{{t "tourne sur"}}</span><span><b class="ok"></b>OK</span><span><b class="att"></b>{{t "avertissement"}}</span><span><b class="err"></b>{{t "alerte"}}</span><span class="pastille">{{t "arrêté : grisé"}}</span>{{end}}</div>
+{{with $d.Reste}}<p class="message sr-reste">{{.}}</p>{{end}}
+</section>
+<section class="carte sr-volet" aria-live="polite">{{with $d.Volet}}
+<h2>{{.Titre}}</h2><p class="sous">{{.Sous}}</p>
+{{with .Lignes}}<dl>{{range .}}<dt>{{.Nom}}</dt><dd>{{if .Lien}}<a href="{{.Lien}}">{{end}}{{if .Mono}}<code>{{.Valeur}}</code>{{else}}{{.Valeur}}{{end}}{{if .Lien}}</a>{{end}}{{if .Pastille}} <span class="pastille{{if .Classe}} {{.Classe}}{{end}}">{{.Pastille}}</span>{{end}}</dd>{{end}}</dl>{{end}}
+{{if .ListeTitre}}<h3>{{.ListeTitre}}</h3><table class="sr-liste"><tbody>{{range .Liste}}<tr><td>{{if .Lien}}<a href="{{.Lien}}">{{.A}}</a>{{else}}{{.A}}{{end}}</td><td>{{.B}}</td><td>{{if .Pastille}}<span class="pastille{{if .Classe}} {{.Classe}}{{end}}">{{.Pastille}}</span>{{end}}</td></tr>{{end}}</tbody></table>{{with .Plus}}<p class="doux sr-plus">{{.}}</p>{{end}}{{end}}
+{{with .Boutons}}<div class="actions">{{range .}}<a class="bouton secondaire" href="{{.Lien}}">{{.Nom}}</a>{{end}}</div>{{end}}
+{{else}}<h2>{{t "Détail"}}</h2><p class="sous">{{t "Cliquer sur un sous-réseau, une machine, un hôte ou une VM du schéma pour voir son détail ici."}}</p>{{end}}
+</section>
+</div>{{end}}{{end}}
+{{end}}

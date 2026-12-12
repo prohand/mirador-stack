@@ -3154,3 +3154,76 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .groupe-sondes > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
 .groupe-sondes > .aide { margin: 2px 0 6px 22px; }
 .vue-sondes { margin: 6px 0; gap: 8px; align-items: center; }
+
+/* --- Schéma réseau (SPEC § 214, maquettes validées le 12/12) ---------------------------- */
+/* Dessin SVG calculé par le serveur : couleurs par classes seulement (CSP). */
+.sr-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 16px; }
+.sr-outils .onglets { margin: 0; }
+.sr-site label { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--doux); }
+.sr-grille { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.sr-carte { padding: 10px 10px 6px; }
+.sr-defile { overflow-x: auto; }
+.sr-svg { width: 100%; min-width: 640px; height: auto; display: block; }
+.sr-svg a { cursor: pointer; }
+.sr-svg a:focus-visible { outline: none; }
+.sr-svg a:focus-visible rect { stroke: var(--accent); stroke-width: 2.4; }
+.sr-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 12px; color: var(--pale); padding: 8px 10px 6px; border-top: 1px solid var(--bord-doux); }
+.sr-legende span { display: inline-flex; align-items: center; gap: 6px; }
+.sr-legende i { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--pale); }
+.sr-legende b { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.sr-legende b.ok { background: var(--ok); } .sr-legende b.att { background: var(--attention-trait); } .sr-legende b.err { background: var(--erreur); }
+.sr-reste { margin: 8px 10px 4px; font-size: 13px; }
+.sr-lien { stroke: var(--pale); stroke-width: 2; fill: none; }
+.sr-lien.choisi { stroke: var(--accent); }
+.sr-lien.court { stroke-width: 1.4; }
+.sr-nuage path { fill: var(--survol); stroke: var(--bord-champ); }
+.sr-nuage text { fill: var(--doux); font-size: 12px; font-weight: 600; }
+.sr-zone rect { fill: none; stroke: var(--bord); stroke-dasharray: 2 4; }
+.sr-zone text { fill: var(--pale); font-size: 11px; font-weight: 600; }
+.sr-groupe rect { fill: var(--fond); stroke: var(--bord); stroke-dasharray: 3 3; }
+.sr-groupe text { fill: var(--pale); font-size: 10px; font-weight: 600; letter-spacing: .03em; }
+.sr-noeud rect.fond { fill: var(--carte); stroke: var(--bord-champ); stroke-width: 1.2; }
+.sr-noeud:hover rect.fond, .sr-cadre:hover rect.fond { stroke: var(--accent); }
+.sr-noeud.choisi rect.fond, .sr-cadre.choisi rect.fond { stroke: var(--accent); stroke-width: 2.4; fill: var(--accent-fond); }
+.sr-noeud.panne rect.fond { stroke: var(--erreur); stroke-width: 1.8; }
+.sr-noeud.arret rect.fond { stroke-dasharray: 4 3; fill: var(--fond); }
+.sr-noeud.arret .nom { fill: var(--pale); }
+.sr-noeud.plus .nom { fill: var(--accent-texte); }
+.sr-noeud .nom { fill: var(--texte); font-size: 12.5px; font-weight: 600; }
+.sr-noeud .sous { fill: var(--pale); font-size: 10.5px; }
+.sr-noeud.petit .nom { font-size: 11.5px; }
+.sr-noeud.petit .sous { font-size: 10px; }
+.sr-noeud .ico-fond { fill: var(--survol); }
+.sr-noeud .ico { fill: none; stroke: var(--doux); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sr-point.ok { fill: var(--ok); } .sr-point.att { fill: var(--attention-trait); } .sr-point.err { fill: var(--erreur); } .sr-point.gris { fill: var(--pale); }
+.sr-cadre rect.fond { fill: var(--carte); stroke: var(--bord-champ); }
+.sr-cadre text.t { fill: var(--texte); font-size: 12px; font-weight: 700; }
+.sr-cadre text.s { fill: var(--pale); font-size: 10.5px; }
+.sr-cadre .jauge-fond { fill: var(--bord-doux); } .sr-cadre .jauge-v { fill: var(--accent); }
+.sr-puce rect { fill: var(--fond); stroke: var(--bord); }
+.sr-puce text { fill: var(--texte); font-size: 11px; }
+.sr-puce text.fin { fill: var(--pale); }
+.sr-puce:hover rect { stroke: var(--accent); }
+.sr-puce.choisi rect { stroke: var(--accent); stroke-width: 2; fill: var(--accent-fond); }
+.sr-puce.inconnu rect, .sr-puce.attention rect { fill: var(--attention-fond); stroke: var(--attention-trait); }
+.sr-puce.inconnu text, .sr-puce.attention text { fill: var(--attention); }
+.sr-puce.panne rect, .sr-puce.conflit rect { stroke: var(--erreur); fill: var(--erreur-fond); }
+.sr-puce.panne text, .sr-puce.conflit text { fill: var(--erreur); font-weight: 600; }
+.sr-puce.arret rect { stroke-dasharray: 3 2; fill: none; }
+.sr-puce.arret text { fill: var(--pale); }
+.sr-puce.plus text { fill: var(--accent-texte); font-weight: 600; }
+.sr-puce.vide rect { fill: none; stroke-dasharray: 3 2; }
+.sr-puce.vide text { fill: var(--pale); font-style: italic; }
+.sr-volet h2 { margin: 0 0 2px; font-size: 16px; overflow-wrap: anywhere; }
+.sr-volet .sous { color: var(--pale); font-size: 12.5px; margin: 0 0 12px; }
+.sr-volet dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 14px; font-size: 13px; }
+.sr-volet dt { color: var(--pale); }
+.sr-volet dd { margin: 0; overflow-wrap: anywhere; }
+.sr-volet h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--pale); margin: 14px 0 6px; }
+.sr-volet table.sr-liste { width: 100%; margin: 0; font-size: 12.5px; }
+.sr-volet table.sr-liste td { padding: 5px 4px; }
+.sr-volet table.sr-liste td:first-child { white-space: nowrap; }
+.sr-volet table.sr-liste td:last-child { text-align: right; white-space: nowrap; }
+.sr-volet .sr-plus { font-size: 12.5px; margin: 6px 0 0; }
+.sr-volet .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+@media (max-width: 1100px) { .sr-grille { grid-template-columns: minmax(0, 1fr); } }

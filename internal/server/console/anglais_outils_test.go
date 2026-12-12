@@ -24,6 +24,7 @@ func TestPagesOutilsEnAnglais(t *testing.T) {
 		{"/logs", []string{"Save the search", "Search"}, []string{"Enregistrer la recherche", ">Chercher<"}},
 		{"/mirador-health", []string{"mirador health", "Running", "Root helper"}, []string{"Santé de mirador", "Tout va bien", "En marche"}},
 		{"/bandwidth", []string{"Bandwidth", "Consumers", "By address"}, []string{"Bande passante", "Consommateurs", "Par adresse"}},
+		{"/network-map", []string{"Network map", "Hosting", "Logical (IP, VLAN)", "Without backup"}, []string{"Schéma réseau", "Hébergement", "Sans sauvegarde", "Cliquer sur"}},
 	}
 	for _, p := range pages {
 		_, c, _ := b.get(cl, p.chemin)
