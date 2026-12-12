@@ -13424,3 +13424,183 @@ Le § 207 avait corrigé le point des groupes, pas ce compteur.
 - `console` : `TestCompteurAlertesCouleur` (aucune, info seule, info +
   avertissement, critique avant ou après, critique en attente, critique
   hors périmètre ; le lien du menu reprend la couleur).
+
+## 209. Nom par défaut des sondes proposées (retour du 12/12) **[Fait, à valider]**
+
+Retour : modèle voulu « PING - dhcp-dns02 », « SSH - dhcp-dns02 » ; le
+numéro de port seulement s'il n'est pas standard (« SSH 2222 - … »).
+
+### 209.1 Ce qui est fait
+- Nom : type d'abord, puis « - », puis la machine (avant : « nas SSH 22 »).
+- Port écrit seulement s'il n'est pas le port habituel : SSH 22, HTTP 80,
+  HTTPS 443. « HTTPS 8443 - nas », « HTTP 8080 - nas ». TCP et TLS n'ont
+  pas de port habituel : « TCP 9999 - nas ».
+- Service connu par son port : son nom (« Proxmox - pve1 », « MySQL - db »).
+  Le port reste si le même nom va avec plusieurs ports (« SMB 445 - nas »,
+  « DSM 5001 - nas ») pour que deux sondes n'aient pas le même nom.
+- Ping : « PING - nas » ; plusieurs adresses : « PING 10.10.0.5 - nas ».
+- Partout où un nom est proposé : bloc Sondes de la fiche machine, panneau
+  « Depuis une machine » de la page Sondes, services trouvés sur le LAN
+  (§ 197 ; sans machine connue : « Proxmox - 192.168.1.30 »).
+- Les sondes déjà créées gardent leur nom (renommer : « Modifier »).
+- Toujours 48 caractères au plus : la machine est raccourcie.
+
+### Coût
+- Aucun (texte calculé à l'affichage).
+
+### Menaces
+- Aucune : même liste de caractères permis, nom revérifié à
+  l'enregistrement.
+
+### Tests
+- `console` : `TestProposerSonde` (12 cas : ports standard ou non,
+  services connus, noms partagés), `TestNomSondeLong`, `TestSondesMachine`,
+  `TestDecouverteSondes`.
+
+## 210. Heures du dernier essai et du prochain, page Sondes (retour du 12/12) **[Fait, à valider]**
+
+### 210.1 Ce qui est fait
+- Sous l'état de chaque sonde : « Dernier essai 14:32:05 » et « Prochain
+  vers 14:33:05 », au fuseau de la console.
+- Dernier essai : horodatage du dernier point de `mirador_sonde_succes`
+  (posé à la fin de l'essai par le collecteur ou le serveur).
+- Prochain : dernier + intervalle de la sonde (comme `essais.Tourner`) ;
+  « vers » car l'essai dure quelques ms à 10 s. Heure dépassée (essai en
+  cours, collecteur en retard) : « Prochain imminent ».
+- Rien d'écrit si la sonde n'a pas d'essai récent.
+
+### Coût
+- 1 requête instantanée de plus à l'ouverture de la page (une série par
+  sonde, 50 au plus).
+
+### Menaces
+- Aucune : heures déjà connues des comptes qui voient la page.
+
+### Tests
+- `console` : `TestHeuresEssai` (intervalle de 5 min, heure dépassée,
+  sans essai), `TestPageSondes`.
+
+## 211. Page Sondes avec beaucoup de sondes (retour du 12/12) **[Fait, à valider]**
+
+Demande : « adapte la page des sondes quand il y a beaucoup de sondes ».
+Existant : recherche, « En problème », tuiles qui filtrent (§ 141).
+
+### 211.1 Ce qui est fait
+- Au-delà de 30 sondes montrées : rangées **par machine** ; une sonde sans
+  machine est rangée sous l'adresse qu'elle vise (« 192.168.1.30 (sans
+  machine) »).
+- En-tête de chaque groupe : machine (lien vers sa fiche), nombre de
+  sondes, « N en échec », « N lente(s) » ou « Tout va bien ».
+- Groupes à problème ouverts et en tête ; groupes sans problème repliés,
+  leurs lignes ne sont pas envoyées (page plus légère) : « Voir les N
+  sondes » ouvre la page filtrée sur ce groupe.
+- Dans un groupe : plus de colonne « Machine » (redondante) ni de
+  « Filtrer ce tableau » répété.
+- Bouton « Par machine / Liste » pour choisir ; 30 sondes ou moins (ou
+  une recherche qui en garde peu) : liste comme avant.
+- Nouveau filtre `?hote=ADRESSE` (sondes sans machine visant cette adresse).
+- Démo (`TestDemoInterface`) : 42 sondes, dont une en échec.
+
+### 211.2 Limite
+- 50 sondes au plus à l'origine ; **1 000 depuis le 12/12** (§ 212).
+- Vue « Liste » : 250 lignes au plus (sondes en problème en tête), le
+  reste annoncé (« chercher, ou passer en vue par machine »).
+
+### Coût (mesuré, 50 sondes dont 3 en échec, banc de test)
+- Page « Liste » : 145 Kio, ~6 ms. Page « Par machine » : 59 Kio, ~5 ms.
+- Aucune requête de plus : regroupement en mémoire sur les lignes déjà lues.
+
+### Menaces
+- `vue` et `hote` lus dans l'URL : valeurs comparées seulement (liste
+  fermée pour `vue`), échappées par les gabarits.
+
+### Tests
+- `console` : `TestSondesParMachine` (groupes, ordre, repli sans lignes
+  envoyées, vue liste gardée dans la recherche, filtre `hote`, peu de
+  sondes en liste).
+- Navigateur (Playwright, ordinateur et téléphone) sur la démo.
+
+## 212. Jusqu'à 1 000 sondes (demande du 12/12) **[Fait, à valider]**
+
+Demande : « monte à 1000 sondes » (avant : 50, `essais.MaxSondes`).
+
+### 212.1 Ce qui bloquait, et ce qui est fait
+- **Limite** : `essais.MaxSondes` = 1 000 (serveur et collecteur).
+- **Config du collecteur** : un document de plus de 256 Kio était refusé ;
+  1 000 sondes font ~110 Kio en pratique, ~1,4 Mio au pire (cible, contenu,
+  question au maximum). Limite portée à 2 Mio (même valeur relue par
+  l'assistant root de l'agent).
+- **Quotas de séries** : un collecteur a droit à 5 000 séries, 2 000 par
+  nom ; 1 000 sondes en ajoutent ~5 000. Les séries de sondes d'un
+  collecteur (`job="sondes"`, noms `mirador_sonde_*`) sont comptées à part :
+  8 000 pour tout le parc (8 par sonde), hors quota de la machine et du
+  parc. Un agent n'y a pas droit (« job=sondes » envoyé par un agent compte
+  comme une série ordinaire).
+- **Mémoire du serveur** : plafond du ramasse-miettes (GOMEMLIMIT) et
+  mémoire conseillée du conteneur augmentés de 24 Kio par sonde (~24 Mio
+  pour 1 000), recalculés toutes les 5 min avec la taille du parc.
+- **Départs étalés** : premier essai décalé sur l'intervalle (une minute au
+  plus ; avant : 0 à 10 s, soit 100 essais par seconde avec 1 000 sondes).
+- **64 essais en même temps au plus**, par processus (collecteur ou
+  serveur) : un VLAN éteint (10 s par essai) retarde les essais au lieu
+  d'ouvrir des centaines de connexions.
+- **Dispo 24 h** (page Sondes) : 1 000 sondes × 1 440 points dépassaient
+  la limite des requêtes (500 000 points), colonne vide. Au-delà de ~100
+  sondes, moyenne sur un point toutes les N minutes (5 min pour 1 000).
+  Une panne plus courte peut y être lissée ; la page Disponibilité reste
+  exacte (historique des alertes).
+- **Serveur** : une boucle comparait chaque sonde à toutes les autres
+  toutes les 10 s (1 million de comparaisons pour 1 000) : remplacée par
+  une table des noms.
+
+### 212.2 Collecteurs à mettre à jour d'abord
+- Un collecteur ancien refuse une config de plus de 50 sondes ou de plus
+  de 256 Kio : il garde sa config actuelle (rien ne casse) et l'écrit dans
+  son journal, mais n'applique plus aucun changement (SNMP compris) tant
+  qu'il n'est pas à jour. Mettre à jour les collecteurs avant de dépasser
+  50 sondes sur l'un d'eux.
+
+### Coût (mesuré)
+- Collecteur, 1 000 sondes (moitié TCP, moitié HTTP) **toutes les 30 s**
+  (le pire) : ~34 essais/s, 10 Mio au pic (tas + piles, 1 004 tâches),
+  1,5 % d'un cœur serveurs de test compris. Au rythme par défaut (1 min) :
+  moitié moins. Plafond du collecteur (150 Mio) loin.
+- Serveur, page Sondes avec 1 000 sondes (100 machines, 11 en échec) :
+  vue par machine 321 Kio, ~50 ms ; vue liste (250 lignes) ; une machine
+  44 Kio, ~30 ms. Avant la limite de 250 lignes, la liste complète faisait
+  2,5 Mio.
+- Enregistrement de 1 000 sondes : 4 ms ; relecture : 0,8 ms (toutes les
+  10 s : < 0,01 % d'un cœur).
+- Séries : ~5 000 de plus sur le serveur (~16 Mio).
+
+### Menaces
+- Plafond à part des séries de sondes réservé aux collecteurs (comptes
+  approuvés) et borné (8 000) : un agent ne peut pas s'en servir pour
+  dépasser son quota.
+- Document de config jusqu'à 2 Mio : lu une fois par config reçue, borné
+  à la lecture (`LimitReader`), refusé au-delà.
+
+### Tests
+- `ingestion` : `TestQuotasSondesCollecteur` (plafond à part, quota du
+  collecteur tenu, agent sans droit, nettoyage).
+- `sondes` : `TestDecalageEtale` (1 000 noms : départs étalés sur la
+  minute, 40 au plus dans une seconde).
+- `console` : `TestExprDispo24h`, `TestSondesListeLimitee`.
+- `config` : `TestDimensionsAvecSondes`.
+
+### Nom de la machine dans le nom de la sonde (question du 12/12)
+- Gardé : le nom d'une sonde est son identifiant (unique dans tout le
+  parc), utilisé dans les alertes et notifications (« Sonde SSH - nas en
+  échec »), l'historique, les maintenances et les applications. Sans la
+  machine, toutes les sondes SSH s'appelleraient « SSH ».
+- Retirer la machine du nom (demande du 12/12, « si pas possible pas
+  grave ») : il faudrait que l'identifiant devienne « machine + nom » dans
+  les séries (étiquette `sonde`), les alertes, les liens `/probes/NOM`, les
+  maintenances, les applications, les étiquettes et la config des
+  collecteurs (une vingtaine d'endroits), avec reprise de l'historique.
+  Pas fait : coût et risque trop élevés pour le gain.
+- Fait à la place, **affichage seulement** : là où la machine est déjà
+  écrite (vue par machine de la page Sondes, bloc Sondes de la fiche
+  machine), le nom est montré sans « - machine » (« SSH ») ; nom complet
+  au survol. Alertes et notifications gardent le nom complet.
+  Test : `TestNomCourtSonde`, `TestSondesParMachine`.

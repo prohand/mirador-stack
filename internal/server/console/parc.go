@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/config"
+	"mirador-stack/internal/server/flotte"
 )
 
 const cleTailleParc = "parc.taille" // machines prévues ; absent = automatique
@@ -30,6 +31,7 @@ const disqueParMachine = 73 << 20
 // retenue pour les plafonds.
 type TailleParc struct {
 	Approuvees, Prevue, Retenue int
+	Sondes                      int // sondes de services (mémoire en plus)
 }
 
 // LireTailleParc : état actuel (une requête et une lecture de réglage).
@@ -41,6 +43,9 @@ func LireTailleParc(ctx context.Context, db *sql.DB) TailleParc {
 		t.Prevue, _ = strconv.Atoi(v)
 	}
 	t.Retenue = max(t.Prevue, t.Approuvees+t.Approuvees/5, 1)
+	if l, err := flotte.LireSondes(ctx, db); err == nil {
+		t.Sondes = len(l)
+	}
 	return t
 }
 
@@ -57,7 +62,7 @@ type vueParc struct {
 
 func (c *Console) vueTailleParc(ctx context.Context) vueParc {
 	t := LireTailleParc(ctx, c.db)
-	v := vueParc{T: t, D: config.DimensionsPour(t.Retenue), MemoireFixee: os.Getenv("GOMEMLIMIT") != ""}
+	v := vueParc{T: t, D: config.DimensionsPour(t.Retenue).AvecSondes(t.Sondes), MemoireFixee: os.Getenv("GOMEMLIMIT") != ""}
 	v.ConteneurConseille = v.D.Memoire * 3 / 2
 	v.DisqueConseille = int64(t.Retenue) * disqueParMachine
 	v.Conteneur = limiteMemoireConteneur()

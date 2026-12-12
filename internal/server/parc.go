@@ -21,7 +21,7 @@ import (
 // dimensionner applique les plafonds de la taille retenue ; renvoie la taille.
 func (s *Serveur) dimensionner(ctx context.Context) int {
 	t := console.LireTailleParc(ctx, s.db)
-	d := config.DimensionsPour(t.Retenue)
+	d := config.DimensionsPour(t.Retenue).AvecSondes(t.Sondes)
 	if os.Getenv("GOMEMLIMIT") == "" { // le conteneur le fixe : on n'y touche pas
 		debug.SetMemoryLimit(d.Memoire)
 	}

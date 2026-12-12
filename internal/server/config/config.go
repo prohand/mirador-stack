@@ -344,6 +344,17 @@ type Dimensions struct {
 	RequetesIP      float64 // requêtes par seconde depuis une même adresse (site derrière un NAT)
 }
 
+// MemoireParSonde : mémoire d'une sonde de services sur le serveur (~5
+// séries actives à ~3,3 Ko, plus son état), retour du 12/12 (jusqu'à
+// 1 000 sondes : ~24 Mio).
+const MemoireParSonde = 24 << 10
+
+// AvecSondes : plafond mémoire augmenté pour n sondes.
+func (d Dimensions) AvecSondes(n int) Dimensions {
+	d.Memoire += int64(max(n, 0)) * MemoireParSonde
+	return d
+}
+
 // DimensionsPour : plafonds pour n machines prévues.
 func DimensionsPour(n int) Dimensions {
 	if n < 1 {

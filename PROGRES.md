@@ -3302,6 +3302,15 @@ sommaire de la page).
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
+- SPEC § 209 à 211 (retours du 12/12, après la mise à jour du serveur) :
+  noms proposés « SSH - machine » (port si non standard) ; « Dernier
+  essai » et « Prochain vers » sous l'état des sondes ; page Sondes
+  rangée par machine au-delà de 30 sondes (mesure : 145 → 59 Kio pour 50
+  sondes).
+- SPEC § 212 : jusqu'à 1 000 sondes. **Mettre à jour les collecteurs
+  avant de dépasser 50 sondes sur l'un d'eux** (un ancien garde sa config
+  et n'applique plus les changements). Mesuré : collecteur 10 Mio, 1,5 %
+  d'un cœur pour 1 000 sondes toutes les 30 s ; page par machine 321 Kio.
 - SPEC § 167 (application impersonnelle, lots 1, 2, 3, 5, 6) : relire
   README (anglais par défaut) et `docs/demarrage-rapide.md` ; essayer
   l'assistant sur une installation neuve (`deploy/demarrage-rapide/`) ;

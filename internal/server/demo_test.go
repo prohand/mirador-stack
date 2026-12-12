@@ -527,6 +527,23 @@ func TestDemoInterface(t *testing.T) {
 			ChampJSON: "message", ValeurJSON: "API running.", Certificat: 14},
 		{Nom: "DNS interne", Type: essais.DNS, Cible: "192.168.1.2", Question: "nas.lan", Depuis: "collecteur-lan"},
 	}, "demo", now)
+	// Beaucoup de sondes (retour du 12/12) : une quarantaine, noms par
+	// défaut (« SSH - pve1 », « HTTPS 8006 - pve1 ») : page rangée par machine.
+	var parc []essais.Sonde
+	for i, m := range []string{"srv-test", "pve1", "vps-web", "nas-backup", "vm-docker"} {
+		ip := fmt.Sprintf("192.168.1.%d", 10+i)
+		parc = append(parc, essais.Sonde{Nom: "PING - " + m, Type: essais.Ping, Cible: ip, Depuis: "collecteur-lan", Machine: m},
+			essais.Sonde{Nom: "SSH - " + m, Type: essais.TCP, Cible: ip + ":22", Depuis: "collecteur-lan", Machine: m})
+		for p := range 5 {
+			parc = append(parc, essais.Sonde{Nom: fmt.Sprintf("TCP %d - %s", 9100+p, m), Type: essais.TCP, Cible: fmt.Sprintf("%s:%d", ip, 9100+p), Depuis: "collecteur-lan", Machine: m})
+		}
+	}
+	for p := range 4 {
+		parc = append(parc, essais.Sonde{Nom: fmt.Sprintf("TCP %d - 192.168.1.30", 8000+p), Type: essais.TCP, Cible: fmt.Sprintf("192.168.1.30:%d", 8000+p), Depuis: "collecteur-lan"})
+	}
+	if l, err := flotte.LireSondes(ctx, s.db); err == nil {
+		_ = flotte.EnregistrerSondes(ctx, s.db, append(l, parc...), "demo", now)
+	}
 	// Maintenances (SPEC § 81) : chaque mois, et tout un site.
 	_, _ = notif.AjouterMaintenance(ctx, s.db, "machine:pve1", now, now, &notif.Recurrence{Rythme: "mois", JourMois: 1, Heure: "03:00",
 		Duree: alertes.Duree(2 * time.Hour), Fuseau: "Europe/Paris"}, "admin", "mises à jour Proxmox", now)
@@ -545,6 +562,20 @@ func TestDemoInterface(t *testing.T) {
 			for nom, v := range vals {
 				sondesDemo = append(sondesDemo, stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "cible", Valeur: "-"},
 					{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.nom}},
+					Points: []stockage.Point{{T: ts, V: v}}})
+			}
+		}
+	}
+	for k := 0; k < 120; k++ {
+		ts := now.Add(time.Duration(-k) * 30 * time.Second).UnixMilli()
+		for _, x := range parc {
+			ok := 1.0
+			if x.Nom == "TCP 9102 - pve1" {
+				ok = 0 // une en échec : son groupe reste ouvert, en tête
+			}
+			for nom, v := range map[string]float64{"mirador_sonde_succes": ok, "mirador_sonde_duree_secondes": 0.003 + float64(k%5)/1000, "mirador_sonde_lente": 0} {
+				sondesDemo = append(sondesDemo, stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "cible", Valeur: "-"},
+					{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.Nom}},
 					Points: []stockage.Point{{T: ts, V: v}}})
 			}
 		}

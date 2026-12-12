@@ -312,6 +312,9 @@ func fonctionsFR() template.FuncMap {
 		"fuseauNom":     func() string { return fuseau.Load().String() },
 		"heureCourte":   func(t time.Time) string { return t.In(fuseau.Load()).Format("15:04") },
 		"heureSecondes": func(t time.Time) string { return t.In(fuseau.Load()).Format("15:04:05") },
+		// nomCourt : nom d'une sonde sans « - machine » là où la machine est
+		// déjà affichée (retour du 12/12).
+		"nomCourt": nomCourtSonde,
 		// textePanne : panne vue par l'agent, en clair (SPEC § 98).
 		"textePanne": textePanne,
 		"dateCourte": func(t time.Time) string { return t.In(fuseau.Load()).Format("02/01") },

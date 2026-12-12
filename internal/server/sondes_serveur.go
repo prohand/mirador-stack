@@ -96,22 +96,20 @@ func (x *sondeur) ajuster(ctx context.Context) {
 			delete(x.taches, cle)
 		}
 	}
+	// Noms gardés, une seule fois (avant le 12/12 : chaque nom comparé à
+	// toutes les sondes, 1 million de comparaisons avec 1 000 sondes).
+	noms := make(map[string]bool, len(voulues))
+	for _, s := range voulues {
+		noms[s.Nom] = true
+	}
 	for nom := range x.signaux {
-		garder := false
-		for _, s := range voulues {
-			garder = garder || s.Nom == nom
-		}
-		if !garder {
+		if !noms[nom] {
 			delete(x.signaux, nom)
 		}
 	}
 	// Dernier résultat des sondes retirées : oublié (relecture du 21/11).
 	for nom := range x.resultats {
-		garder := false
-		for _, s := range voulues {
-			garder = garder || s.Nom == nom
-		}
-		if !garder {
+		if !noms[nom] {
 			delete(x.resultats, nom)
 		}
 	}

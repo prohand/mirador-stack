@@ -109,8 +109,11 @@ type ConfigDistante struct {
 	Recuperation *config.Duree `json:"recuperation,omitempty"`
 }
 
-// tailleMaxDocument : une configuration plus grosse est refusée.
-const tailleMaxDocument = 256 << 10
+// tailleMaxDocument : une configuration plus grosse est refusée. 2 Mio
+// depuis le 12/12 (256 Kio avant) : un collecteur peut recevoir jusqu'à
+// 1 000 sondes (~1,4 Mio au pire : cible, contenu et question au maximum).
+// Lu une fois par configuration reçue, puis libéré.
+const tailleMaxDocument = 2 << 20
 
 // Decoder lit le document JSON en refusant tout champ inconnu.
 func Decoder(r io.Reader) (*ConfigDistante, error) {

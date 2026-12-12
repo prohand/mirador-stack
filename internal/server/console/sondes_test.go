@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ import (
 // Page Sondes (SPEC § 48) : ajout (code 2FA), état, retrait.
 func TestPageSondes(t *testing.T) {
 	b := nouveauBanc(t)
+	t0 := b.h.maintenant() // dernier point simulé
 	s := func(sonde, nom string, v float64, extra ...string) serieTest {
 		return serieTest{append([]string{"__name__", nom, "instance", "mirador-server", "job", "sondes", "sonde", sonde}, extra...), constante(v)}
 	}
@@ -50,6 +52,12 @@ func TestPageSondes(t *testing.T) {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page des sondes : %q absent", attendu)
 		}
+	}
+	// Dernier essai et prochain (retour du 12/12) : dernier point lu
+	// (horodatage simulé : heure du remplissage). Le prochain est vérifié
+	// dans TestHeuresEssai (ici, l'horloge du banc a déjà avancé).
+	if !strings.Contains(corps, `<small class="doux heures-essai">Dernier essai `+t0.In(Fuseau()).Format("15:04:05")+"<br>Prochain ") {
+		t.Error("heures des essais absentes")
 	}
 	if strings.Index(corps, "Nextcloud</strong>") > strings.Index(corps, "Vaultwarden</strong>") {
 		t.Error("la sonde en échec doit venir en premier")
@@ -245,5 +253,150 @@ func TestPucesSonde(t *testing.T) {
 	d := essais.Sonde{Type: essais.DNS, Cible: "192.168.1.2", Question: "nas.lan", Contenu: "192.168.1.5", Intervalle: "5m", Depuis: "lan"}
 	if _, https, p = pucesSonde(d, nil, "", m); https || len(p) != 2 || p[0].Texte != "nas.lan → 192.168.1.5" || p[1].Texte != "toutes les 5 min" {
 		t.Errorf("DNS : %+v", p)
+	}
+}
+
+// Heures du dernier essai et du prochain (retour du 12/12) : intervalle de
+// la sonde ; heure prévue dépassée signalée ; rien sans essai lu.
+func TestHeuresEssai(t *testing.T) {
+	d := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+	lues := map[string]map[string]alertes.Echantillon{"dernier": {"k": {Valeur: float64(d.Unix())}}}
+	s := essais.Sonde{Nom: "x", Intervalle: "5m"}
+	der, pro, passe := heuresEssai(lues, s, "k", d.Add(time.Minute))
+	if der != d.In(Fuseau()).Format("15:04:05") || pro != d.Add(5*time.Minute).In(Fuseau()).Format("15:04:05") || passe {
+		t.Errorf("intervalle 5 min : %q %q %v", der, pro, passe)
+	}
+	if _, _, passe := heuresEssai(lues, s, "k", d.Add(6*time.Minute)); !passe {
+		t.Error("heure prévue dépassée : « imminent » attendu")
+	}
+	if der, pro, _ := heuresEssai(lues, s, "autre", d); der != "" || pro != "" {
+		t.Error("sans essai lu : rien à montrer")
+	}
+}
+
+// Beaucoup de sondes (retour du 12/12) : au-delà de 30, rangées par
+// machine (ou adresse visée), groupes à problème d'abord, groupes sans
+// problème repliés et non envoyés ; vue « Liste » au choix ; lien d'un
+// groupe replié vers ses sondes.
+func TestSondesParMachine(t *testing.T) {
+	b := nouveauBanc(t)
+	var liste []essais.Sonde
+	var series []serieTest
+	ajout := func(nom, machine, cible string, ok float64) {
+		liste = append(liste, essais.Sonde{Nom: nom, Type: essais.TCP, Cible: cible, Depuis: "lan", Machine: machine})
+		series = append(series, serieTest{[]string{"__name__", "mirador_sonde_succes", "instance", "lan", "job", "sondes", "sonde", nom}, constante(ok)})
+	}
+	for i := range 20 {
+		ajout(fmt.Sprintf("TCP %d - nas", 1000+i), "nas", fmt.Sprintf("192.168.1.5:%d", 1000+i), 1)
+	}
+	for i := range 15 {
+		v := 1.0
+		if i == 3 {
+			v = 0 // une sonde de web1 en échec
+		}
+		ajout(fmt.Sprintf("TCP %d - web1", 2000+i), "web1", fmt.Sprintf("192.168.1.6:%d", 2000+i), v)
+	}
+	for i := range 5 {
+		ajout(fmt.Sprintf("TCP %d - 192.168.1.30", 3000+i), "", fmt.Sprintf("192.168.1.30:%d", 3000+i), 1)
+	}
+	b.machinesApprouvees(t, "nas", "web1")
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('lan', 'approuvee', 'collecteur', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := flotte.EnregistrerSondes(t.Context(), b.c.db, liste, "test", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	b.metriquesSimulees(t, series)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(cl, "/probes")
+	for _, attendu := range []string{`class="actif" href="/probes?vue=machine"`, "plus de 30 sondes : rangées par machine",
+		`<span class="pastille erreur">1 en échec</span>`, `href="/probes?machine=nas&amp;vue=liste">Voir les 20 sondes</a>`,
+		`href="/probes?hote=192.168.1.30&amp;vue=liste">Voir les 5 sondes</a>`, "(sans machine)", `title="TCP 2003 - web1"><strong>TCP 2003</strong>`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("vue par machine : %q absent", attendu)
+		}
+	}
+	if i := strings.Index(corps, `class="groupe-sondes"`); i < 0 || !strings.Contains(corps[i:], `<table data-cartes data-sans-filtre>`) || strings.Contains(corps[i:], `machine-liee petite`) {
+		t.Error("tableau d'un groupe : sans colonne Machine ni filtre répété")
+	}
+	if strings.Contains(corps, "TCP 1000 - nas</strong>") {
+		t.Error("groupe sans problème replié : ses lignes ne doivent pas être envoyées")
+	}
+	if i, j := strings.Index(corps, "TCP 2003 - web1"), strings.Index(corps, "Voir les 20 sondes"); i < 0 || j < 0 || i > j {
+		t.Error("groupe à problème d'abord")
+	}
+	// Vue « Liste » choisie : toutes les lignes, sans groupes.
+	_, corps, _ = b.get(cl, "/probes?vue=liste")
+	if strings.Contains(corps, `class="groupe-sondes"`) || !strings.Contains(corps, "TCP 1000 - nas</strong>") || !strings.Contains(corps, `name="vue" value="liste"`) {
+		t.Error("vue liste : toutes les sondes, choix gardé dans la recherche")
+	}
+	// Lien d'un groupe sans machine : ses 5 sondes seulement.
+	_, corps, _ = b.get(cl, "/probes?hote=192.168.1.30&vue=liste")
+	if strings.Count(corps, "- 192.168.1.30</strong>") != 5 || strings.Contains(corps, "- nas</strong>") || !strings.Contains(corps, "l&#39;adresse « 192.168.1.30 »") {
+		t.Error("filtre sur l'adresse")
+	}
+	// Peu de sondes (recherche) : liste d'office.
+	_, corps, _ = b.get(cl, "/probes?q=web1")
+	if strings.Contains(corps, `class="groupe-sondes"`) || strings.Count(corps, "- web1</strong>") != 15 {
+		t.Error("15 sondes montrées : liste attendue")
+	}
+}
+
+// Dispo 24 h avec beaucoup de sondes (retour du 12/12) : tous les points
+// tant qu'ils tiennent sous la limite, sinon un point toutes les N min.
+func TestExprDispo24h(t *testing.T) {
+	if e := exprDispo24h(50); !strings.Contains(e, "[24h])") {
+		t.Errorf("50 sondes : %s", e)
+	}
+	if e := exprDispo24h(1000); !strings.Contains(e, "[24h:5m]") {
+		t.Errorf("1 000 sondes : %s", e)
+	}
+	if e := exprDispo24h(200); !strings.Contains(e, "[24h:1m]") {
+		t.Errorf("200 sondes : %s", e)
+	}
+}
+
+// Vue « Liste » choisie avec des centaines de sondes (retour du 12/12) :
+// 250 lignes au plus, sondes en problème d'abord, le reste annoncé.
+func TestSondesListeLimitee(t *testing.T) {
+	b := nouveauBanc(t)
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('lan', 'approuvee', 'collecteur', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	var liste []essais.Sonde
+	var series []serieTest
+	for i := range MaxLignesListe + 10 {
+		nom := fmt.Sprintf("TCP %d - 10.0.0.1", 1000+i)
+		liste = append(liste, essais.Sonde{Nom: nom, Type: essais.TCP, Cible: fmt.Sprintf("10.0.0.1:%d", 1000+i), Depuis: "lan"})
+		v := 1.0
+		if i == MaxLignesListe+5 {
+			v = 0 // la dernière par nom, en échec : montrée quand même
+		}
+		series = append(series, serieTest{[]string{"__name__", "mirador_sonde_succes", "instance", "lan", "job", "sondes", "sonde", nom}, constante(v)})
+	}
+	if err := flotte.EnregistrerSondes(t.Context(), b.c.db, liste, "test", b.h.maintenant()); err != nil {
+		t.Fatal(err)
+	}
+	b.metriquesSimulees(t, series)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(cl, "/probes?vue=liste")
+	if n := strings.Count(corps, `<tr id="sonde-`); n != MaxLignesListe {
+		t.Errorf("lignes montrées : %d", n)
+	}
+	if !strings.Contains(corps, "10 autres sondes non montrées") || !strings.Contains(corps, fmt.Sprintf("TCP %d - 10.0.0.1</strong>", 1000+MaxLignesListe+5)) {
+		t.Error("reste annoncé, sonde en échec montrée")
+	}
+}
+
+// Nom court (retour du 12/12) : « - machine » retiré là où la machine est
+// déjà affichée ; nom choisi à la main inchangé.
+func TestNomCourtSonde(t *testing.T) {
+	for _, c := range [][3]string{
+		{"SSH - nas", "nas", "SSH"}, {"PING 10.0.0.5 - nas", "nas", "PING 10.0.0.5"},
+		{"Nextcloud", "nas", "Nextcloud"}, {"SSH - nas", "", "SSH - nas"}, {"SSH - nas2", "nas", "SSH - nas2"}, {" - nas", "nas", " - nas"},
+	} {
+		if got := nomCourtSonde(c[0], c[1]); got != c[2] {
+			t.Errorf("%q, %q : %q au lieu de %q", c[0], c[1], got, c[2])
+		}
 	}
 }
