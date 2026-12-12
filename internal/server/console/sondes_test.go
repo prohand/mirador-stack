@@ -311,7 +311,7 @@ func TestSondesParMachine(t *testing.T) {
 	_, corps, _ := b.get(cl, "/probes")
 	for _, attendu := range []string{`class="actif" href="/probes?vue=machine"`, "plus de 30 sondes : rangées par machine",
 		`<span class="pastille erreur">1 en échec</span>`, `href="/probes?machine=nas&amp;vue=liste">Voir les 20 sondes</a>`,
-		`href="/probes?hote=192.168.1.30&amp;vue=liste">Voir les 5 sondes</a>`, "(sans machine)", "TCP 2003 - web1</strong>"} {
+		`href="/probes?hote=192.168.1.30&amp;vue=liste">Voir les 5 sondes</a>`, "(sans machine)", `title="TCP 2003 - web1"><strong>TCP 2003</strong>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("vue par machine : %q absent", attendu)
 		}
@@ -385,5 +385,18 @@ func TestSondesListeLimitee(t *testing.T) {
 	}
 	if !strings.Contains(corps, "10 autres sondes non montrées") || !strings.Contains(corps, fmt.Sprintf("TCP %d - 10.0.0.1</strong>", 1000+MaxLignesListe+5)) {
 		t.Error("reste annoncé, sonde en échec montrée")
+	}
+}
+
+// Nom court (retour du 12/12) : « - machine » retiré là où la machine est
+// déjà affichée ; nom choisi à la main inchangé.
+func TestNomCourtSonde(t *testing.T) {
+	for _, c := range [][3]string{
+		{"SSH - nas", "nas", "SSH"}, {"PING 10.0.0.5 - nas", "nas", "PING 10.0.0.5"},
+		{"Nextcloud", "nas", "Nextcloud"}, {"SSH - nas", "", "SSH - nas"}, {"SSH - nas2", "nas", "SSH - nas2"}, {" - nas", "nas", " - nas"},
+	} {
+		if got := nomCourtSonde(c[0], c[1]); got != c[2] {
+			t.Errorf("%q, %q : %q au lieu de %q", c[0], c[1], got, c[2])
+		}
 	}
 }

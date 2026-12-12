@@ -357,6 +357,20 @@ func nomSonde(machine, quoi string) string {
 	return strings.TrimSpace(string(q)) + " - " + strings.TrimSpace(string(m))
 }
 
+// nomCourtSonde : « SSH - nas » → « SSH » pour la machine « nas » ; nom
+// inchangé s'il ne finit pas par « - machine » (nom choisi à la main).
+// Affichage seulement : le nom complet reste l'identifiant de la sonde
+// (alertes, notifications, historique), unique dans tout le parc.
+func nomCourtSonde(nom, machine string) string {
+	if machine == "" {
+		return nom
+	}
+	if court := strings.TrimSuffix(nom, " - "+machine); court != nom && court != "" {
+		return court
+	}
+	return nom
+}
+
 func typeDeValeur(v string) string { t, _, _ := strings.Cut(v, "|"); return t }
 
 // cleCible : même cible (le / final ne compte pas).

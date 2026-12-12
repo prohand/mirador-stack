@@ -13593,3 +13593,14 @@ Demande : « monte à 1000 sondes » (avant : 50, `essais.MaxSondes`).
   parc), utilisé dans les alertes et notifications (« Sonde SSH - nas en
   échec »), l'historique, les maintenances et les applications. Sans la
   machine, toutes les sondes SSH s'appelleraient « SSH ».
+- Retirer la machine du nom (demande du 12/12, « si pas possible pas
+  grave ») : il faudrait que l'identifiant devienne « machine + nom » dans
+  les séries (étiquette `sonde`), les alertes, les liens `/probes/NOM`, les
+  maintenances, les applications, les étiquettes et la config des
+  collecteurs (une vingtaine d'endroits), avec reprise de l'historique.
+  Pas fait : coût et risque trop élevés pour le gain.
+- Fait à la place, **affichage seulement** : là où la machine est déjà
+  écrite (vue par machine de la page Sondes, bloc Sondes de la fiche
+  machine), le nom est montré sans « - machine » (« SSH ») ; nom complet
+  au survol. Alertes et notifications gardent le nom complet.
+  Test : `TestNomCourtSonde`, `TestSondesParMachine`.
