@@ -262,20 +262,10 @@ func TestSchemaHoteGenerique(t *testing.T) {
 	}
 }
 
-// Vue physique (SPEC § 214.6) : réseau simulé avec deux switchs relevés
-// en SNMP, un voisin LLDP, la table des MAC, un switch non géré déduit,
-// une borne UniFi et ses clients Wi-Fi.
-func TestSchemaReseauPhysique(t *testing.T) {
-	b := nouveauBanc(t)
-	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	b.machinesApprouvees(t, "sw-coeur", "sw-bureau", "pve1", "nas", "vps1")
-
-	// Sans aucune donnée de câblage : message et lien vers les collecteurs.
-	_, corps, _ := b.get(cl, "/network-map?vue=physique")
-	if !strings.Contains(corps, "Aucune donnée de câblage") || !strings.Contains(corps, `href="/machines?type=collecteur"`) {
-		t.Error("vue physique vide : message ou lien absent")
-	}
-
+// seriesPhysiqueTest : réseau simulé de la vue physique (SPEC § 214.6) :
+// deux switchs relevés en SNMP, un voisin LLDP, la table des MAC, un
+// switch non géré déduit, une borne UniFi et ses clients Wi-Fi.
+func seriesPhysiqueTest() []serieTest {
 	s := func(nom, inst string, v ...string) []string {
 		return append([]string{"__name__", nom, "instance", inst}, v...)
 	}
@@ -285,10 +275,10 @@ func TestSchemaReseauPhysique(t *testing.T) {
 	mac := func(inst, idx, m string) serieTest {
 		return serieTest{s("mirador_topo_mac_info", inst, "ifIndex", idx, "mac", m), constante(1)}
 	}
-	series := []serieTest{
+	return []serieTest{
 		// MAC des machines du parc (agents).
 		{s("mirador_adresse_info", "pve1", "mac", "00:AA:BB:CC:DD:01", "adresse", "192.168.10.2"), constante(1)},
-		{s("mirador_adresse_info", "nas", "mac", "00:aa:bb:cc:dd:02", "adresse", "192.168.10.3"), constante(1)},
+		{s("mirador_adresse_info", "nas", "mac", "00:aa:bb:cc:dd:02", "adresse", "192.168.10.3", "interface", "eth0", "principale", "1"), constante(1)},
 		// sw-coeur : 5 ports.
 		{s("mirador_topo_equipement_info", "sw-coeur", "chassis", "00:11:22:00:00:01", "nom", "sw-coeur"), constante(1)},
 		port("sw-coeur", "1", "ge-0/0/1"), port("sw-coeur", "2", "ge-0/0/2"), port("sw-coeur", "3", "ge-0/0/3"),
@@ -320,6 +310,23 @@ func TestSchemaReseauPhysique(t *testing.T) {
 		{s("mirador_unifi_lien_info", "unifi", "name", "tel-alice", "mac", "02:00:00:00:00:01", "parent_mac", "78:45:58:00:00:01", "type", "wifi", "genre", "client"), constante(0)},
 		{s("mirador_unifi_lien_info", "unifi", "name", "tablette", "mac", "02:00:00:00:00:02", "parent_mac", "78:45:58:00:00:01", "type", "wifi", "genre", "client"), constante(0)},
 	}
+}
+
+// Vue physique (SPEC § 214.6) : réseau simulé avec deux switchs relevés
+// en SNMP, un voisin LLDP, la table des MAC, un switch non géré déduit,
+// une borne UniFi et ses clients Wi-Fi.
+func TestSchemaReseauPhysique(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "sw-coeur", "sw-bureau", "pve1", "nas", "vps1")
+
+	// Sans aucune donnée de câblage : message et lien vers les collecteurs.
+	_, corps, _ := b.get(cl, "/network-map?vue=physique")
+	if !strings.Contains(corps, "Aucune donnée de câblage") || !strings.Contains(corps, `href="/machines?type=collecteur"`) {
+		t.Error("vue physique vide : message ou lien absent")
+	}
+
+	series := seriesPhysiqueTest()
 	b.metriquesSimulees(t, series)
 
 	code, corps, _ := b.get(cl, "/network-map?vue=physique")
@@ -432,5 +439,131 @@ func TestPortCourt(t *testing.T) {
 		if g := portCourt(e); g != a {
 			t.Errorf("portCourt(%q) = %q, attendu %q", e, g, a)
 		}
+	}
+}
+
+// compteurOctets : compteur d'octets qui monte de mbps Mbit/s (un point
+// toutes les 30 s).
+func compteurOctets(mbps float64) func(int) float64 {
+	return func(k int) float64 { return float64(k) * mbps * 1e6 / 8 * 30 }
+}
+
+// Onglet « Débits (direct) » (SPEC § 214.7) : même réseau que la vue
+// physique, compteurs SNMP, UniFi et des agents, WAN du routeur.
+func TestSchemaReseauDebits(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "sw-coeur", "sw-bureau", "pve1", "nas", "vps1", "routeur-fai")
+	s := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	snmp := func(nom, idx string, mbps float64) serieTest {
+		return serieTest{s(nom, "sw-coeur", "ifIndex", idx, "job", "snmp"), compteurOctets(mbps)}
+	}
+	series := append(seriesPhysiqueTest(),
+		// sw-coeur : pve1 (port 3), sw-bureau (port 2), switch non géré (port 4, 1 G).
+		snmp("ifHCOutOctets", "3", 312), snmp("ifHCInOctets", "3", 41),
+		snmp("ifHCOutOctets", "2", 48), snmp("ifHCInOctets", "2", 6),
+		snmp("ifHCOutOctets", "4", 870), snmp("ifHCInOctets", "4", 25),
+		serieTest{s("ifHighSpeed", "sw-coeur", "ifIndex", "4"), constante(1000)},
+		// UniFi : port 8 vers la borne (1 G).
+		serieTest{s("unpoller_device_port_transmit_bytes_total", "unifi", "name", "sw-bureau", "port_num", "8"), compteurOctets(610)},
+		serieTest{s("unpoller_device_port_receive_bytes_total", "unifi", "name", "sw-bureau", "port_num", "8"), compteurOctets(20)},
+		// nas : sans compteur de switch, sa carte (agent).
+		serieTest{s("node_network_receive_bytes_total", "nas", "device", "eth0"), compteurOctets(45)},
+		serieTest{s("node_network_transmit_bytes_total", "nas", "device", "eth0"), compteurOctets(4)},
+		serieTest{s("node_network_receive_bytes_total", "nas", "device", "docker0"), compteurOctets(900)},
+		// Routeur à agent : WAN sur igb0 (1 Gbit/s).
+		serieTest{s("mirador_adresse_info", "routeur-fai", "interface", "igb0", "adresse", "203.0.113.7", "principale", "1"), constante(1)},
+		serieTest{s("mirador_adresse_info", "routeur-fai", "interface", "igb1", "adresse", "192.168.10.254", "principale", "0"), constante(1)},
+		serieTest{s("node_network_receive_bytes_total", "routeur-fai", "device", "igb0"), compteurOctets(86)},
+		serieTest{s("node_network_transmit_bytes_total", "routeur-fai", "device", "igb0"), compteurOctets(12)},
+		serieTest{s("node_network_receive_bytes_total", "routeur-fai", "device", "igb1"), compteurOctets(500)},
+		serieTest{s("node_network_speed_bytes", "routeur-fai", "device", "igb0"), constante(125e6)},
+	)
+	b.metriquesSimulees(t, series)
+
+	code, corps, _ := b.get(cl, "/network-map?vue=debits")
+	if code != http.StatusOK {
+		t.Fatalf("onglet Débits : %d", code)
+	}
+	u := html.UnescapeString(corps)
+	for _, attendu := range []string{
+		`class="actif" aria-current="page">Débits (direct)`,
+		"WAN ↓ 86 M ↑ 12 M · 9 %", "WAN de routeur-fai · 9 % de 1 Gbit/s", // Internet
+		">↓ 312 M ↑ 41 M<",                 // pve1 : débit à la place du port
+		"ge-0/0/2 → p1 · ↓ 48 M ↑ 6 M",     // lien entre switchs
+		"ge-0/0/4 · ↓ 870 M ↑ 25 M · 87 %", // switch non géré saturé
+		"p8 · ↓ 610 M ↑ 20 M · 61 %",       // borne UniFi chargée
+		`class="sr-lien deduit occ-r"`, `class="sr-lien occ-o"`, `class="sr-lien occ-v"`,
+		">↓ 45 M ↑ 4 M<", // nas par sa carte (docker0 ignorée)
+		"Liens saturés", "Liens chargés", "Plus gros débit",
+		"Liens les plus chargés", // volet sans choix
+		`data-cible="#sr-direct"`, `data-duree-max="900"`, "Débits en direct",
+	} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("onglet Débits : %q absent", attendu)
+		}
+	}
+	if strings.Contains(corps, "style=") {
+		t.Error("style en ligne dans la page (CSP)")
+	}
+	// Liste du volet : le plus chargé d'abord.
+	if i, j := strings.Index(u, ">Switch non géré</a>"), strings.Index(u, ">U6-Salon</a>"); i < 0 || j < 0 || i > j {
+		t.Error("liens les plus chargés : ordre faux")
+	}
+	// Volet du nas : débit, courbe de la dernière heure.
+	_, corps, _ = b.get(cl, "/network-map?vue=debits&sel=m:nas")
+	u = html.UnescapeString(corps)
+	for _, attendu := range []string{"↓ 45 Mbit/s ↑ 4 Mbit/s", `<svg class="sr-courbe"`, `<polyline class="bas"`, "Dernière heure", `href="/bandwidth"`} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("volet du nas : %q absent", attendu)
+		}
+	}
+	// Volet du switch non géré : 87 % du lien, seuil en pointillés.
+	_, corps, _ = b.get(cl, "/network-map?vue=debits&sel="+url.QueryEscape("p:ng:sw-coeur/4"))
+	if u := html.UnescapeString(corps); !strings.Contains(u, "87 % du lien") || !strings.Contains(u, `<line class="seuil"`) {
+		t.Error("volet du switch non géré : occupation ou seuil absent")
+	}
+	// Direct arrêté : pas de rechargement, lien pour reprendre ; les liens
+	// gardent l'arrêt.
+	_, corps, _ = b.get(cl, "/network-map?vue=debits&direct=0")
+	if strings.Contains(corps, "recharge-page.js") || !strings.Contains(corps, "Reprendre le direct") || !strings.Contains(corps, "direct=0&amp;sel=") {
+		t.Error("direct arrêté : script présent ou liens faux")
+	}
+	// La vue physique ne lit ni ne montre aucun débit.
+	_, corps, _ = b.get(cl, "/network-map?vue=physique")
+	if strings.Contains(corps, "occ-") || strings.Contains(corps, "recharge-page.js") || strings.Contains(corps, "↓") {
+		t.Error("vue physique : débits montrés")
+	}
+}
+
+func TestDebitsFonctions(t *testing.T) {
+	q := &req{l: i18n.FR}
+	for v, a := range map[float64]string{312e6: "312 M", 1.24e9: "1,2 G", 4e5: "0,4 M", 1e3: "0 M", 10e9: "10 G"} {
+		if g := q.debitCourt(v); g != a {
+			t.Errorf("debitCourt(%v) = %q, attendu %q", v, g, a)
+		}
+	}
+	for o, n := range map[float64]string{-1: "", 0.1: "occ-v", 0.5: "occ-o", 0.79: "occ-o", 0.8: "occ-r", 1.2: "occ-r"} {
+		if niveauOcc(o) != n {
+			t.Errorf("niveauOcc(%v) = %q", o, niveauOcc(o))
+		}
+	}
+	if g := q.fleches(86e6, 12e6); g != "↓ 86 M ↑ 12 M" {
+		t.Errorf("fleches : %q", g)
+	}
+	if pctOcc(0.866) != "87 %" || pastilleOcc(0.9) != "erreur" || pastilleOcc(0.6) != "attention" || pastilleOcc(0.1) != "ok" {
+		t.Error("pctOcc / pastilleOcc")
+	}
+	w := wanDebits{bas: 86e6, haut: 12e6, vitesse: 1000, ok: true}
+	if o := w.occupation(); o < 0.0859 || o > 0.0861 {
+		t.Errorf("occupation WAN : %v", o)
+	}
+	if (wanDebits{bas: 1, ok: true}).occupation() != -1 || (wanDebits{vitesse: 1000}).occupation() != -1 {
+		t.Error("occupation sans vitesse ou sans mesure : -1 attendu")
+	}
+	if f := filtreInstances([]string{"a.b", "c|d"}); f != `"a\\.b|c\\|d"` {
+		t.Errorf("filtreInstances : %s", f)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -97,6 +98,13 @@ func TestCoutSchemaReseau(t *testing.T) {
 		for k := 0; k < 40; k++ {
 			series = append(series, serieTest{etq("mirador_topo_mac_info", "ifIndex", fmt.Sprint(20+k/2), "mac", fmt.Sprintf("00:de:ad:%02x:00:%02x", sw, k)), constante(1)})
 		}
+		// Onglet Débits : compteurs d'octets des 48 ports.
+		for idx := 1; idx <= 48; idx++ {
+			i := fmt.Sprint(idx)
+			series = append(series,
+				serieTest{etq("ifHCInOctets", "ifIndex", i), compteurOctets(float64(idx * 10))},
+				serieTest{etq("ifHCOutOctets", "ifIndex", i), compteurOctets(float64(idx))})
+		}
 		borne := fmt.Sprintf("78:45:58:00:00:%02x", sw)
 		series = append(series,
 			serieTest{[]string{"__name__", "unpoller_device_info", "instance", "unifi", "name", fmt.Sprintf("ap-%d", sw), "mac", borne, "type", "uap"}, constante(1)},
@@ -106,6 +114,17 @@ func TestCoutSchemaReseau(t *testing.T) {
 			series = append(series, serieTest{[]string{"__name__", "mirador_unifi_lien_info", "instance", "unifi", "name", fmt.Sprintf("tel-%d-%d", sw, k),
 				"mac", fmt.Sprintf("02:00:00:%02x:00:%02x", sw, k), "parent_mac", borne, "type", "wifi", "genre", "client"}, constante(0)})
 		}
+	}
+	// Onglet Débits : carte principale et compteurs de chaque machine,
+	// plus une carte secondaire (docker0) à écarter.
+	for _, n := range noms {
+		for _, d := range []string{"eth0", "docker0"} {
+			series = append(series,
+				serieTest{[]string{"__name__", "node_network_receive_bytes_total", "instance", n, "device", d}, compteurOctets(40)},
+				serieTest{[]string{"__name__", "node_network_transmit_bytes_total", "instance", n, "device", d}, compteurOctets(5)},
+				serieTest{[]string{"__name__", "node_network_speed_bytes", "instance", n, "device", d}, constante(125e6)})
+		}
+		series = append(series, serieTest{[]string{"__name__", "mirador_adresse_info", "instance", n, "interface", "eth0", "principale", "1"}, constante(1)})
 	}
 	bc.metriquesSimulees(t, series)
 
@@ -117,7 +136,7 @@ func TestCoutSchemaReseau(t *testing.T) {
 		}
 	})
 	t.Logf("référence /ipam : %v/page, %d Kio alloués", time.Duration(ref.NsPerOp()), ref.AllocedBytesPerOp()/1024)
-	for _, vue := range []string{"logique", "hebergement", "physique"} {
+	for _, vue := range []string{"logique", "hebergement", "physique", "debits"} {
 		for _, froid := range []bool{true, false} {
 			taille := 0
 			r := testing.Benchmark(func(b *testing.B) {
@@ -138,5 +157,24 @@ func TestCoutSchemaReseau(t *testing.T) {
 			t.Logf("vue %s, cache %s : %v/page, %d Kio de HTML, %d Kio alloués, %d allocations",
 				vue, map[bool]string{true: "vidé", false: "gardé"}[froid], time.Duration(r.NsPerOp()), taille/1024, r.AllocedBytesPerOp()/1024, r.AllocsPerOp())
 		}
+	}
+	// Onglet Débits avec une machine choisie : volet et courbe de la
+	// dernière heure (2 requêtes de plage en plus).
+	for _, froid := range []bool{true, false} {
+		r := testing.Benchmark(func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				if froid {
+					bc.c.cache.mu.Lock()
+					bc.c.cache.tout = map[string]entreeRequete{}
+					bc.c.cache.mu.Unlock()
+				}
+				code, corps, _ := bc.get(cl, "/network-map?vue=debits&sel=p:m:m000")
+				if code != 200 || !strings.Contains(corps, `class="sr-courbe"`) {
+					b.Fatal(code, "pas de courbe")
+				}
+			}
+		})
+		t.Logf("vue debits + courbe, cache %s : %v/page, %d Kio alloués", map[bool]string{true: "vidé", false: "gardé"}[froid], time.Duration(r.NsPerOp()), r.AllocedBytesPerOp()/1024)
 	}
 }

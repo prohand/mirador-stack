@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/ipam"
@@ -64,6 +65,7 @@ type appareilPhys struct {
 	ip, mac         string
 	gere            bool   // relevé (SNMP ou UniFi) : ses ports sont connus
 	source          string // d'où il est connu (snmp, unifi, lldp, mac…)
+	nomUniFi        string // nom dans le contrôleur UniFi (compteurs des ports)
 	wifi            []string
 	// Arbre (après orientation).
 	parent  *appareilPhys
@@ -80,6 +82,32 @@ type lienPhys struct {
 	deduit       bool    // table des MAC ou switch non géré deviné
 	wifi         bool
 	lent         bool // alerte « lien plus lent que prévu » active
+	// Compteurs d'octets de chaque côté (onglet Débits, SPEC § 214.7) :
+	// « s:instance\x00ifIndex » (SNMP) ou « u:nom\x00port » (UniFi).
+	cptA, cptB string
+	// Débits (bit/s) vers l'enfant (bas) et vers le parent (haut), lus
+	// seulement pour l'onglet Débits ; occ : occupation (0 à 1, -1 :
+	// vitesse du lien inconnue).
+	bas, haut float64
+	aDebit    bool
+	occ       float64
+	// cleDebit : compteurs lus (clé de cpt, ou « a:machine » : carte de la
+	// machine) ; inverse : débit « bas » = entrée du port (compteurs du
+	// côté de l'enfant, ou carte de la machine).
+	cleDebit string
+	inverse  bool
+}
+
+// noterCompteur : compteurs du port du côté de x (le premier gardé).
+func (l *lienPhys) noterCompteur(x *appareilPhys, cle string) {
+	if l == nil {
+		return
+	}
+	if l.a == x && l.cptA == "" {
+		l.cptA = cle
+	} else if l.b == x && l.cptB == "" {
+		l.cptB = cle
+	}
 }
 
 // portDe : port du lien du côté de x (et de l'autre côté).
@@ -335,23 +363,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			}
 		}
 	}
-	lire := func(expr string, f func(e map[string]string, v float64)) {
-		if c.lecteur == nil {
-			return
-		}
-		ech, err := c.instant(ctx, expr, q.t)
-		if err != nil {
-			return
-		}
-		for _, x := range ech {
-			if math.IsNaN(x.Valeur) {
-				continue
-			}
-			e := map[string]string{}
-			x.Etiquettes.Range(func(l labelsLabel) { e[l.Name] = l.Value })
-			f(e, x.Valeur)
-		}
-	}
+	lire := func(expr string, f func(e map[string]string, v float64)) { c.lireEchantillons(ctx, q.t, expr, f) }
 	// Adresses MAC des machines du parc (agents).
 	lire(`max by (instance, mac) (mirador_adresse_info{mac!=""})`, func(e map[string]string, _ float64) {
 		if _, ok := p.machines[e["instance"]]; ok {
@@ -433,6 +445,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			p.geresUniFi++
 		}
 		a.genre, a.gere, a.source = genreUniFi(e["type"]), true, premierNonVide(a.source, "unifi")
+		a.nomUniFi = premierNonVide(a.nomUniFi, e["name"])
 		if mac != "" {
 			unifiParMac[mac] = a
 		}
@@ -457,7 +470,8 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 		idx := e["ifIndex"]
 		port(e["instance"], idx).voisin = infra(v.genre) || v.gere
 		portV := premierNonVide(e["port_desc"], e["port"])
-		p.relier(a, nomPort(e["instance"], idx), v, portV, vitessePort(e["instance"], idx), e["source"], false, false)
+		l := p.relier(a, nomPort(e["instance"], idx), v, portV, vitessePort(e["instance"], idx), e["source"], false, false)
+		l.noterCompteur(a, "s:"+e["instance"]+"\x00"+idx)
 	})
 
 	// 4. UniFi : branchements (équipements, clients filaires, Wi-Fi).
@@ -480,14 +494,17 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			genre = genreSwitch
 		}
 		enfant := p.obtenir(e["mac"], e["name"], "", genre, "unifi")
-		portP := ""
+		portP, nomP := "", premierNonVide(parent.nomUniFi, parent.nom)
 		if e["parent_port"] != "" {
 			portP = "Port " + e["parent_port"]
 			if v == 0 {
-				v = vitesseUniFi[parent.nom+"\x00"+e["parent_port"]]
+				v = vitesseUniFi[nomP+"\x00"+e["parent_port"]]
 			}
 		}
-		p.relier(parent, portP, enfant, "", v, "unifi", false, e["type"] == "wifi")
+		l := p.relier(parent, portP, enfant, "", v, "unifi", false, e["type"] == "wifi")
+		if e["parent_port"] != "" {
+			l.noterCompteur(parent, "u:"+nomP+"\x00"+e["parent_port"])
+		}
 	})
 
 	// 5. Table des MAC : appareils sur les ports qui n'ont pas de voisin
@@ -550,6 +567,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 		}
 		sw := geres[pl.inst]
 		nom, vitesse := nomPort(pl.inst, pl.idx), vitessePort(pl.inst, pl.idx)
+		cle := "s:" + pl.inst + "\x00" + pl.idx
 		switch {
 		case len(physiques) >= 2:
 			// Plusieurs appareils derrière un port sans LLDP : un switch
@@ -557,16 +575,16 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			ng := p.ajouter("ng:"+pl.inst+"/"+pl.idx, q.T("Switch non géré"), genreNonGere)
 			ng.source = "mac"
 			p.nonGeres++
-			p.relier(sw, nom, ng, "", vitesse, "mac", true, false)
+			p.relier(sw, nom, ng, "", vitesse, "mac", true, false).noterCompteur(sw, cle)
 			for _, a := range physiques {
 				p.relier(ng, "", a, "", 0, "mac", true, false)
 			}
 		case len(physiques) == 1:
-			p.relier(sw, nom, physiques[0], "", vitesse, "mac", false, false)
+			p.relier(sw, nom, physiques[0], "", vitesse, "mac", false, false).noterCompteur(sw, cle)
 		case len(virtuels) > 0:
 			// Seulement des adresses virtuelles : la première représente
 			// l'hôte (VM ou conteneur sans agent).
-			p.relier(sw, nom, virtuels[0], "", vitesse, "mac", true, false)
+			p.relier(sw, nom, virtuels[0], "", vitesse, "mac", true, false).noterCompteur(sw, cle)
 		}
 	}
 
@@ -596,6 +614,26 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 		}
 	}
 	return p
+}
+
+// lireEchantillons : valeurs d'une requête instantanée, étiquettes en
+// table ; rien si les métriques ne sont pas lisibles (NaN ignorés).
+func (c *Console) lireEchantillons(ctx context.Context, t time.Time, expr string, f func(e map[string]string, v float64)) {
+	if c.lecteur == nil {
+		return
+	}
+	ech, err := c.instant(ctx, expr, t)
+	if err != nil {
+		return
+	}
+	for _, x := range ech {
+		if math.IsNaN(x.Valeur) || math.IsInf(x.Valeur, 0) {
+			continue
+		}
+		e := map[string]string{}
+		x.Etiquettes.Range(func(l labelsLabel) { e[l.Name] = l.Value })
+		f(e, x.Valeur)
+	}
 }
 
 // orienter : arbre à partir des racines (routeurs d'abord, puis les
@@ -725,6 +763,12 @@ func (p *physique) contientSite(a *appareilPhys, site string) bool {
 
 func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flotte.InfoMachine, donnees *ipam.Donnees, etats etatsAlertes) {
 	p := c.construirePhysique(q.r.Context(), q, e.site, ms, donnees, etats)
+	debits := e.vue == "debits"
+	var w *wanDebits
+	if debits {
+		x := c.lireDebits(q.r.Context(), q.t, p)
+		w = &x
+	}
 	places, total := 0, 0
 	for _, a := range p.appareils {
 		if a.parent != nil {
@@ -743,6 +787,9 @@ func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flott
 	if p.lents > 0 {
 		d.Chiffres[3].Classe = "attention"
 	}
+	if debits {
+		d.Chiffres = c.chiffresDebits(q, p, *w)
+	}
 	if len(p.racines) == 0 || total == 0 && len(p.racines) < 2 && (len(p.racines) == 0 || len(p.racines[0].enfants) == 0) {
 		d.Message = q.T("Aucune donnée de câblage pour l'instant. Il en faut au moins une : relevé SNMP des switchs (LLDP et table des MAC sont lus tout seuls) ou contrôleur UniFi, sur la page du collecteur.")
 		if q.admin() {
@@ -750,8 +797,12 @@ func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flott
 		}
 		return
 	}
-	d.Dessin = c.dessinPhysique(q, e, p, etats)
-	d.Volet = c.voletPhysique(q, e, p, etats)
+	d.Dessin = c.dessinPhysique(q, e, p, etats, w)
+	if debits {
+		d.Volet = c.voletDebits(q, e, p, etats)
+	} else {
+		d.Volet = c.voletPhysique(q, e, p, etats)
+	}
 }
 
 // iconeGenre : symbole d'un genre d'appareil.
@@ -777,7 +828,7 @@ func (q *req) vitesseCourte(mbps float64) string {
 	case mbps <= 0:
 		return ""
 	case mbps >= 1000:
-		return q.V(strconv.FormatFloat(mbps/1000, 'f', -1, 64)) + " G"
+		return q.V(virgule(strconv.FormatFloat(mbps/1000, 'f', -1, 64))) + " G"
 	}
 	return strconv.FormatFloat(mbps, 'f', 0, 64) + " M"
 }
@@ -821,7 +872,7 @@ func largeurArbre(a *appareilPhys) float64 {
 	return max(largeurInfra, l)
 }
 
-func (c *Console) dessinPhysique(q *req, e etatSchema, p *physique, etats etatsAlertes) *dessinSchema {
+func (c *Console) dessinPhysique(q *req, e etatSchema, p *physique, etats etatsAlertes, w *wanDebits) *dessinSchema {
 	const marge = 20.0
 	d := &dessinSchema{Aide: q.T("Schéma physique : switchs, ports et appareils branchés")}
 	total := 0.0
@@ -840,7 +891,22 @@ func (c *Console) dessinPhysique(q *req, e etatSchema, p *physique, etats etatsA
 	if len(p.racines) > 0 && p.racines[0].genre == genreRouteur {
 		l := largeurArbre(p.racines[0])
 		d.Nuages = append(d.Nuages, nuageDessin{X: x + l/2, Y: 44, Texte: "Internet"})
-		d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", x+l/2, 58.0, 96.0)})
+		ld := lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", x+l/2, 58.0, 96.0)}
+		// Onglet Débits : débit du WAN du routeur, à droite du trait.
+		if w != nil && w.ok {
+			occ := w.occupation()
+			ld.Classe = niveauOcc(occ)
+			t := "WAN " + q.fleches(w.bas, w.haut)
+			if occ >= 0 {
+				t += " · " + pctOcc(occ)
+			}
+			cl := ""
+			if occ >= seuilCharge {
+				cl = niveauOcc(occ)
+			}
+			d.Textes = append(d.Textes, texteDessin{X: x + l/2 + 8, Y: 81, Texte: t, Classe: cl})
+		}
+		d.Liens = append(d.Liens, ld)
 		y = 96
 	}
 	bas := y
@@ -895,12 +961,25 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		reste = len(feuilles) - (maxFeuillesPhys - 1)
 		feuilles = feuilles[:maxFeuillesPhys-1]
 	}
+	debits := e.vue == "debits"
 	var ys []float64
+	var classesTronc []string
 	for _, f := range feuilles {
 		port, _ := f.lien.portDe(a)
 		// Port et vitesse à droite (séparés d'une espace : le nom garde
-		// plus de place).
+		// plus de place). Onglet Débits : les débits à la place (le port
+		// reste dans la bulle et le volet).
 		fin := strings.TrimSpace(portCourt(port) + " " + q.vitesseCourte(f.lien.vitesse))
+		aide := ""
+		if debits && f.lien.aDebit {
+			aide = fin
+			fin = q.fleches(f.lien.bas, f.lien.haut)
+		}
+		if debits && f.lien.aDebit {
+			classesTronc = append(classesTronc, niveauOcc(f.lien.occ))
+		} else {
+			classesTronc = append(classesTronc, "")
+		}
 		cl := ""
 		switch {
 		case etats.machines[f.machine] == 2:
@@ -913,24 +992,33 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		if f.lien.deduit {
 			cl = strings.TrimSpace(cl + " deduit")
 		}
+		if debits && f.lien.occ >= seuilCharge {
+			cl = strings.TrimSpace(cl + " " + niveauOcc(f.lien.occ))
+		}
 		if e.sel == "p:"+f.cle {
 			cl = strings.TrimSpace(cl + " choisi")
 		}
 		ys = append(ys, yy)
-		d.Puces = append(d.Puces, puce(xf, yy, lf, f.nom, fin, cl, e.lien("p:"+f.cle, "")))
+		pu := puce(xf, yy, lf, f.nom, fin, cl, e.lien("p:"+f.cle, ""))
+		if aide != "" {
+			pu.Aide += " · " + aide
+		}
+		d.Puces = append(d.Puces, pu)
 		yy += pasPuce
 	}
 	if reste > 0 {
 		ys = append(ys, yy)
+		classesTronc = append(classesTronc, "")
 		d.Puces = append(d.Puces, puce(xf, yy, lf, accorderTexteL(q.l, q.Tf("+ %d autre(s)", reste)), "", "plus", e.lien("p:"+a.cle, a.cle)))
 		yy += pasPuce
 	}
 	if n := len(a.wifi); n > 0 {
 		ys = append(ys, yy)
+		classesTronc = append(classesTronc, "")
 		d.Puces = append(d.Puces, puce(xf, yy, lf, accorderTexteL(q.l, q.Tf("%d client(s) Wi-Fi", n)), "", "wifi", e.lien("p:"+a.cle, "")))
 		yy += pasPuce
 	}
-	for _, l := range tronc(nx+14, y+hNoeud, ys, hPuce) {
+	for _, l := range tronc(nx+14, y+hNoeud, ys, hPuce, classesTronc) {
 		d.Liens = append(d.Liens, l)
 	}
 	if len(enfants) == 0 {
@@ -972,16 +1060,24 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		if pb != "" {
 			etiq = strings.TrimSpace(etiq + " → " + portCourt(pb))
 		}
-		if v := q.vitesseCourte(en.lien.vitesse); v != "" {
+		if v := q.vitesseCourte(en.lien.vitesse); v != "" && !(debits && en.lien.aDebit) {
 			etiq = strings.TrimSpace(etiq + " · " + v)
 		}
 		if en.lien.wifi {
 			etiq = strings.TrimSpace(etiq + " · Wi-Fi")
 		}
+		if debits && en.lien.aDebit {
+			etiq = strings.TrimSpace(etiq + " · " + q.fleches(en.lien.bas, en.lien.haut))
+			if en.lien.occ >= seuilCharge {
+				etiq += " · " + pctOcc(en.lien.occ)
+			}
+		}
 		if etiq != "" {
 			cl := ""
 			if en.lien.lent {
 				cl = "lent"
+			} else if debits && en.lien.occ >= seuilCharge {
+				cl = niveauOcc(en.lien.occ)
 			}
 			d.Textes = append(d.Textes, texteDessin{X: xs[i] + 5, Y: yEnf - 4, Texte: etiq, Classe: cl})
 		}
@@ -1002,6 +1098,10 @@ func classeLien(l *lienPhys) string {
 	}
 	if l.lent {
 		cl = append(cl, "lent")
+	}
+	// Onglet Débits : couleur selon l'occupation (le lien lent reste orange).
+	if n := niveauOcc(l.occ); l.aDebit && n != "" && !l.lent {
+		cl = append(cl, n)
 	}
 	return strings.Join(cl, " ")
 }
@@ -1134,9 +1234,15 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 			}
 			port, _ := en.lien.portDe(a)
 			el := elementVolet{A: en.nom, B: strings.TrimSpace(port + " " + q.vitesseCourte(en.lien.vitesse)), Lien: e.lien("p:"+en.cle, "")}
-			if en.lien.lent {
+			if e.vue == "debits" && en.lien.aDebit {
+				el.B, el.B2 = portCourt(port), q.fleches(en.lien.bas, en.lien.haut)
+			}
+			switch {
+			case en.lien.lent:
 				el.Pastille, el.Classe = q.T("lent"), "attention"
-			} else if en.lien.deduit {
+			case e.vue == "debits" && en.lien.aDebit && en.lien.occ >= 0:
+				el.Pastille, el.Classe = pctOcc(en.lien.occ), pastilleOcc(en.lien.occ)
+			case en.lien.deduit:
 				el.Pastille = q.T("déduit")
 			}
 			v.Liste = append(v.Liste, el)

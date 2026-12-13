@@ -3149,7 +3149,7 @@ après installation** (CPU du serveur sur le VPS).
   - **générique** : hébergement par sources (une par plateforme), plan
     revu pour toutes les marques (SPEC § 214.4).
 
-## Schéma réseau, lot 2 : vue physique (SPEC § 214.6) **[À valider]**
+## Schéma réseau, lot 2 : vue physique (SPEC § 214.6) **[Validé le 13/12]**
 
 - **SNMP compatible au maximum** (collecteur) : v1, v2c (communauté) et
   v3 aux trois niveaux ; SHA-256/512/384/224, SHA, MD5 ; AES, AES-192,
@@ -3179,7 +3179,31 @@ après installation** (CPU du serveur sur le VPS).
   - Objectifs RAM/CPU respectés (rien de permanent ajouté).
 - Tests : `go test ./...` réussi ; essai réel dans Chromium (clair et
   sombre, CSP active), sans erreur dans la console.
-- Reste : lot 3 (autres hyperviseurs), lot 4 (exports, débit, zoom).
+- Reste : lot 3 (autres hyperviseurs), lot 4 (exports, zoom).
+
+## Schéma réseau : onglet « Débits (direct) » (SPEC § 214.7) **[À valider]**
+
+- Nouvel onglet **Débits (direct)** (maquette validée le 13/12) : le
+  schéma physique avec le débit de chaque lien (↓ vers l'appareil,
+  ↑ vers son parent).
+  - Couleur selon l'occupation : vert < 50 %, orange 50 à 80 %,
+    rouge > 80 % ; gris si inconnu.
+  - Débit WAN sur le nuage Internet (routeur avec agent).
+  - Chiffres : Internet, liens saturés, liens chargés, plus gros débit.
+  - Volet : liens les plus chargés ; clic sur un appareil : débit et
+    courbe de la dernière heure.
+- Mise à jour toutes les **30 s**, seule la zone du schéma est
+  rechargée ; arrêt tout seul au bout de **15 min** (la session n'est
+  pas gardée ouverte sans fin), lien « Arrêter ».
+- Rien de nouveau à collecter : compteurs SNMP (IF-MIB), UniFi et
+  carte principale des agents, déjà relevés.
+- Coût mesuré (cas extrême : 10 switchs de 48 ports, 200 machines) :
+  87 ms par page (cache vidé), 29 ms (gardé), 13 à 17 Mio passagers,
+  rien de gardé ; ≈ 0,3 % d'un cœur par écran ouvert. Coût nul sans
+  page ouverte. Objectifs RAM/CPU respectés.
+- Tests : `go test ./...`, `make verif` réussis ; essai réel dans
+  Chromium (clair et sombre, CSP active), rechargement partiel et arrêt
+  au bout de 15 min vérifiés, sans erreur.
 
 ## Prochaine étape
 

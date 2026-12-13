@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"math"
 	"net/http"
 	"net/netip"
@@ -21,6 +22,8 @@ import (
 // Schéma réseau (demande du 12/12, maquettes validées, SPEC § 214) :
 //   - /network-map?vue=logique : Internet → site → sous-réseaux de l'IPAM et
 //     leurs adresses ;
+//   - /network-map?vue=physique : câbles et ports (SPEC § 214.6) ;
+//   - /network-map?vue=debits : même arbre, débits en direct (SPEC § 214.7) ;
 //   - /network-map?vue=hebergement : hôtes → VM et LXC → conteneurs.
 // Paramètres : site (un site à la fois, vide = tous), sel (élément choisi,
 // détail dans le volet de droite), deplier (hôte dont toutes les VM sont
@@ -56,6 +59,7 @@ const (
 // etatSchema : paramètres de la page (déjà vérifiés).
 type etatSchema struct {
 	vue, site, sel, deplier string
+	arret                   bool // onglet Débits : direct arrêté (direct=0)
 }
 
 // lien : adresse de la page avec ces paramètres (vides omis).
@@ -70,6 +74,9 @@ func (e etatSchema) lien(sel, deplier string) string {
 	}
 	if deplier != "" {
 		v.Set("deplier", deplier)
+	}
+	if e.arret {
+		v.Set("direct", "0")
 	}
 	return "/network-map?" + v.Encode()
 }
@@ -96,6 +103,7 @@ type ligneVolet struct {
 // elementVolet : une ligne de la liste du volet.
 type elementVolet struct {
 	A, B             string
+	B2               string // 2e ligne de B, sans retour à la ligne (débits)
 	Pastille, Classe string
 	Lien             string
 }
@@ -108,6 +116,9 @@ type voletSchema struct {
 	Liste       []elementVolet
 	Plus        string
 	Boutons     []choixSchema
+	// Courbe : débits de la dernière heure (onglet Débits).
+	Courbe        template.HTML
+	CourbeLegende string
 }
 
 type donneesSchema struct {
@@ -124,6 +135,11 @@ type donneesSchema struct {
 	Reste string
 	// Desactive : module décoché dans Réglages › Interface › Modules.
 	Desactive bool
+	// Onglet Débits : page rechargée en fond (Direct), liens pour
+	// arrêter et reprendre, rythme et durée maximale (secondes).
+	Direct                bool
+	LienArret, LienDirect string
+	DirectSec, DirectMax  int
 }
 
 // --- États des alertes ------------------------------------------------------------------
@@ -212,7 +228,7 @@ func (c *Console) pageSchema(q *req) {
 	u := q.r.URL.Query()
 	ipamOK := c.ipamActif(ctx)
 	e := etatSchema{vue: u.Get("vue")}
-	if e.vue != "logique" && e.vue != "hebergement" && e.vue != "physique" {
+	if e.vue != "logique" && e.vue != "hebergement" && e.vue != "physique" && e.vue != "debits" {
 		e.vue = "logique"
 		if !ipamOK {
 			e.vue = "hebergement"
@@ -244,7 +260,14 @@ func (c *Console) pageSchema(q *req) {
 	if s := u.Get("deplier"); len(s) <= 200 {
 		e.deplier = s
 	}
-	for _, o := range []struct{ vue, nom string }{{"logique", "Logique (IP, VLAN)"}, {"physique", "Physique (câbles, ports)"}, {"hebergement", "Hébergement"}} {
+	if e.vue == "debits" {
+		e.arret = u.Get("direct") == "0"
+		d.Direct, d.DirectSec, d.DirectMax = !e.arret, directDebitsSec, directDebitsMax
+		marche, arret := e, e
+		marche.arret, arret.arret = false, true
+		d.LienDirect, d.LienArret = marche.lien(e.sel, e.deplier), arret.lien(e.sel, e.deplier)
+	}
+	for _, o := range []struct{ vue, nom string }{{"logique", "Logique (IP, VLAN)"}, {"physique", "Physique (câbles, ports)"}, {"debits", "Débits (direct)"}, {"hebergement", "Hébergement"}} {
 		d.Onglets = append(d.Onglets, choixSchema{Nom: q.T(o.nom), Lien: etatSchema{vue: o.vue, site: e.site}.lien("", ""), Actif: o.vue == e.vue})
 	}
 	etats := c.etatsAlertes()
@@ -257,7 +280,7 @@ func (c *Console) pageSchema(q *req) {
 		} else {
 			c.vueLogique(q, e, &d, donnees, ms, etats)
 		}
-	} else if e.vue == "physique" {
+	} else if e.vue == "physique" || e.vue == "debits" {
 		c.vuePhysique(q, e, &d, ms, donnees, etats)
 	} else {
 		c.vueHebergement(q, e, &d, ms, donnees, etats)
@@ -1182,7 +1205,7 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 			}
 		}
 	}
-	d.Liens = append(d.Liens, tronc(x+16, y+hNoeud, ys, hFeuille)...)
+	d.Liens = append(d.Liens, tronc(x+16, y+hNoeud, ys, hFeuille, nil)...)
 	return yy - y
 }
 

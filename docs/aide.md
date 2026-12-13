@@ -342,6 +342,16 @@ aucun exporteur (même règle que les sondes).
   vitesse est plus basse que d'habitude (plus haute des 7 derniers
   jours) depuis 15 min, souvent un câble abîmé ou une prise mal
   enfoncée. Le lien passe en orange sur le schéma.
+- **Débits (direct)** : le schéma physique avec le débit de chaque lien,
+  mis à jour toutes les 30 s pendant 15 min (lien « Arrêter » pour
+  couper avant).
+  - Couleur selon l'occupation du lien : vert moins de 50 %, orange 50
+    à 80 %, rouge plus de 80 % ; gris : débit inconnu.
+  - ↓ vers l'appareil, ↑ vers son parent (bit/s).
+  - Débits lus sur les ports des switchs (SNMP, UniFi), sinon sur la
+    carte principale de la machine (agent). Le WAN s'affiche si le
+    routeur a l'agent.
+  - Clic sur un appareil : son débit et la courbe de la dernière heure.
 
 <a id="sondes"></a>
 ## Sondes

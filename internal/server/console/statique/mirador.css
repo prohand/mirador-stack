@@ -3182,6 +3182,20 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-legende i.deduit { border-top-style: dashed; } .sr-legende i.wifi { border-top-style: dotted; } .sr-legende i.lent { border-top-color: var(--attention-trait); border-top-width: 3px; }
 .sr-texte { font-size: 10px; fill: var(--pale); }
 .sr-texte.lent { fill: var(--attention); font-weight: 600; }
+/* Onglet Débits (SPEC § 214.7) : couleur selon l'occupation du lien. */
+.sr-lien.occ-v { stroke: var(--ok); stroke-width: 3; }
+.sr-lien.occ-o { stroke: var(--attention-trait); stroke-width: 3; }
+.sr-lien.occ-r { stroke: var(--erreur); stroke-width: 3; }
+.sr-legende i.occ-v { border-top: 3px solid var(--ok); } .sr-legende i.occ-o { border-top: 3px solid var(--attention-trait); } .sr-legende i.occ-r { border-top: 3px solid var(--erreur); }
+.sr-texte.occ-o, .sr-puce.occ-o text.fin { fill: var(--attention); font-weight: 600; }
+.sr-texte.occ-r, .sr-puce.occ-r text.fin { fill: var(--erreur); font-weight: 600; }
+.sr-direct { margin: 0; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--pale); }
+.sr-direct .maj-age.vieux { color: var(--attention); }
+.sr-courbe { display: block; width: 100%; height: 90px; margin: 4px 0; }
+.sr-courbe polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.sr-courbe .bas { stroke: var(--accent); }
+.sr-courbe .haut { stroke: var(--pale); }
+.sr-courbe .seuil { stroke: var(--erreur); stroke-width: 1; stroke-dasharray: 4 3; }
 .sr-noeud.deduit rect.fond { stroke-dasharray: 5 3; }
 .sr-nuage path { fill: var(--survol); stroke: var(--bord-champ); }
 .sr-nuage text { fill: var(--doux); font-size: 12px; font-weight: 600; }
@@ -3235,6 +3249,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-volet table.sr-liste td { padding: 5px 4px; }
 .sr-volet table.sr-liste td:first-child { white-space: nowrap; }
 .sr-volet table.sr-liste td:last-child { text-align: right; white-space: nowrap; }
+.sr-volet table.sr-liste .sr-b2 { display: block; white-space: nowrap; color: var(--doux); }
 .sr-volet .sr-plus { font-size: 12.5px; margin: 6px 0 0; }
 .sr-volet .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 @media (max-width: 1100px) { .sr-grille { grid-template-columns: minmax(0, 1fr); } }

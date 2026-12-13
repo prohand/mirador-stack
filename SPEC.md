@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 faits, lot 2 à valider]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 faits et validés ; onglet Débits fait, à valider]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13676,7 +13676,9 @@ un hôte, « + N autres ».
   - **Hébergement** : hôte → VM et LXC → conteneurs ; hôtes Docker →
     conteneurs ; cadre « Sans VM ni conteneur » ;
   - **Physique** (câbles, ports) : Internet → routeur → switchs → appareils,
-    avec ports et vitesses ; cadre « Branchement inconnu » (§ 214.6).
+    avec ports et vitesses ; cadre « Branchement inconnu » (§ 214.6) ;
+  - **Débits (direct)** : le même arbre, chaque lien coloré selon son
+    occupation, rafraîchi toutes les 30 s (§ 214.7).
 - Choix du **site** (`?site=`), un à la fois : un grand parc reste lisible.
 - Clic sur un élément (`?sel=`) : **volet de détail** à droite (sous-réseau,
   machine, hôte, VM). Tout est calculé par le serveur : **aucun
@@ -13726,7 +13728,8 @@ un hôte, « + N autres ».
    Docker), Hyper-V (agent Windows), ESXi (SNMP), bhyve et jails
    (agent FreeBSD). Ordre selon le parc de l'utilisateur.
 4. Exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
-   JSON ; couleur selon le débit ; zoom et plein écran.
+   JSON ; zoom et plein écran. La couleur selon le débit est **faite**
+   (13/12) dans l'onglet Débits (§ 214.7).
 
 ### 214.4 Générique : des sources, un seul dessin
 Demande du 12/12 : « le plus générique possible et compatible avec le
@@ -13911,3 +13914,114 @@ les 5 min. Serveur : 1 137 séries de plus par switch (≈ 38 points/s pour
 - `go test ./...`, `make verif`, gosec réussis.
 - Essai réel dans Chromium avec la CSP active (serveur de démo) : vues
   logique et hébergement, clair et sombre, sans erreur dans la console.
+
+### 214.7 Onglet « Débits (direct) » (demande du 13/12, maquette validée le 13/12)
+Demande : « Possible de rajouter une carte avec les débits en temps
+réel ? ». Réponses : rafraîchi toutes les **30 s** ; seuils **vert
+< 50 %, orange 50 à 80 %, rouge > 80 %** du lien ; débit WAN sur le
+nuage Internet ; maquette d'abord. Maquette sur la vue physique, puis
+« Montre sur un onglet à part » : validée (« Oui »).
+
+**La page** (`/network-map?vue=debits`) :
+- Même arbre que la vue physique (§ 214.6), mais chaque lien est coloré
+  selon son occupation ; les feuilles montrent « ↓ 312 M ↑ 41 M » à la
+  place du port (le port passe dans l'info-bulle) ; les liens des
+  switchs portent « port · ↓ … ↑ … · NN % ». Un lien sans compteur
+  reste gris (« débit inconnu »).
+- Sens : **↓ vers l'appareil** (descend l'arbre), **↑ vers son parent**.
+- Chiffres du haut : Internet (↓ ↑ du WAN, « NN % de 1 Gbit/s »),
+  liens saturés (> 80 %), liens chargés (50 à 80 %), plus gros débit.
+- Volet sans sélection : « Liens les plus chargés », triés par
+  occupation puis débit, 15 au plus puis « + N autre(s) » ; bouton vers
+  Bande passante.
+- Volet d'un appareil : celui de la vue physique, plus une ligne
+  « Débit » (pastille « NN % du lien ») et la **courbe de la dernière
+  heure** (SVG du serveur, pas d'une minute, pointillés à 80 % du lien),
+  bouton « Voir dans Bande passante ».
+- **Direct** : pastille « Débits en direct », âge de la mesure, lien
+  « Arrêter » (`direct=0`, gardé dans tous les liens de la page) et
+  « Reprendre le direct ». Seule la zone du schéma (`#sr-direct`) est
+  rechargée (`recharge-page.js`, nouveaux attributs `data-cible` et
+  `data-duree-max`) : le menu et le défilement restent en place. Sans
+  JavaScript : `<meta refresh>` dans `<noscript>`.
+- **Arrêt au bout de 15 min** : chaque rechargement prolonge la session
+  (comme Bande passante en direct, § 97) ; un écran oublié ne doit pas
+  garder une session ouverte sans fin. Message « direct arrêté après
+  15 min : recharger la page pour le reprendre ».
+
+**D'où viennent les débits** (rien de nouveau à collecter) :
+
+| Lien | Compteurs | Sens |
+|---|---|---|
+| Port d'un switch SNMP | `ifHCInOctets`/`ifHCOutOctets` (`ifInOctets`/`ifOutOctets` en v1) du port côté parent | ↓ = sortie du port |
+| Port d'un équipement UniFi | `unpoller_device_port_transmit/receive_bytes_total` du port parent | ↓ = émis par le port |
+| Lien LLDP vu du côté enfant seulement | compteurs du port de l'enfant | inversé : ↓ = entrée |
+| Machine du parc sans compteur côté switch | carte **principale** de l'agent (`node_network_*` de l'interface de la route par défaut, `mirador_adresse_info{principale="1"}`) | inversé |
+| WAN | carte principale du routeur racine, s'il a l'agent | ↓ = entrée |
+
+- Débit = `8 × irate(compteur[5m])` (deux derniers points : vrai
+  « instantané », 30 s avec le pas de collecte). Une requête par famille
+  (SNMP entrée et sortie, UniFi entrée et sortie, cartes des agents),
+  agrégée par port : **4 à 7 requêtes instantanées par page**, gardées
+  20 s dans le cache des requêtes.
+- Occupation = `max(↓, ↑) / vitesse du lien` (`ifHighSpeed`, UniFi,
+  sinon `node_network_speed_bytes`). Vitesse inconnue : débit affiché,
+  pas de couleur ni de pourcentage.
+- Les cartes secondaires (docker0, ponts, VPN) ne comptent pas : seule la
+  carte principale est lue.
+
+**Choix (coût)** :
+- Rendu par le serveur, comme les autres vues : pas de WebSocket ni de
+  flux dédié, pas de bibliothèque de graphes ; le rechargement partiel
+  réutilise `recharge-page.js` (déjà servi pour l'écran mural).
+- Rien de nouveau collecté ni stocké, aucune tâche de fond : coût nul
+  sans page ouverte.
+- Courbe : 2 requêtes de plage (1 h, pas de 1 min, 60 points) seulement
+  quand un appareil est choisi.
+- Au plus 300 machines lues par leur carte (celles qui n'ont pas de
+  compteur côté switch) : la requête reste de taille bornée ; au-delà,
+  ces machines restent en « débit inconnu ».
+
+### Menaces (onglet Débits)
+- Lecture seule, mêmes droits que la page (comptes limités refusés).
+- **Session gardée ouverte** par le rechargement : plafond de 15 min,
+  puis arrêt côté navigateur ; « Arrêter » à tout moment.
+- Requêtes PromQL : noms de machines et de ports passés par
+  `strconv.Quote` et `regexp.QuoteMeta` ; jamais de texte de
+  l'utilisateur dans une requête (seulement des noms connus du serveur).
+- Courbe SVG construite à partir de nombres seulement ; noms et ports
+  échappés par le gabarit. CSP inchangée (classes CSS, aucun style en
+  ligne).
+- Paramètre `direct` : seule la valeur `0` change quelque chose.
+
+### Coût (mesuré, onglet Débits)
+Même banc (`TestCoutSchemaReseau`), plus les compteurs d'octets des 480
+ports SNMP et deux cartes (eth0, docker0) pour chacune des 200 machines :
+
+| Page | Cache des requêtes | Temps / page | HTML | Mémoire passagère | Allocations |
+|---|---|---|---|---|---|
+| Vue physique (rappel) | vidé | 67,7 ms | 346 Kio | 13,8 Mio | 236 815 |
+| Onglet Débits | vidé | 87,3 ms | 356 Kio | 16,7 Mio | 254 962 |
+| Onglet Débits | gardé | 29,0 ms | 356 Kio | 12,6 Mio | 225 370 |
+| Onglet Débits + courbe | vidé | 85,7 ms | — | 16,8 Mio | — |
+
+- Toutes les 30 s, le cache de 20 s est le plus souvent expiré : ≈ 87 ms
+  de CPU par écran ouvert toutes les 30 s, soit **≈ 0,3 % d'un cœur**
+  dans ce cas extrême (≈ 0,01 % pour un réseau domestique). Mémoire
+  passagère seulement.
+- Réseau : la zone du schéma seulement, compressée en gzip (§ 182) ;
+  quelques Kio toutes les 30 s.
+- 15 min au plus par ouverture : au pire 30 rechargements.
+
+### Tests (onglet Débits)
+- `TestSchemaReseauDebits` : WAN du routeur, ports SNMP (côté parent et
+  côté enfant inversé), port UniFi, carte principale d'un NAS (docker0
+  écarté), étiquettes, classes `occ-*`, ordre du volet, courbe et ligne
+  des 80 %, `direct=0` (pas de script, « Reprendre le direct », liens
+  qui gardent `direct=0`), vue physique inchangée (aucun `occ-`, aucune
+  flèche).
+- `TestDebitsFonctions` : `debitCourt`, `fleches`, `niveauOcc`,
+  `pastilleOcc`, `pctOcc`, `occupation`, `filtreInstances` (échappement).
+- Essai réel dans Chromium avec la CSP (serveur de démo) : clair et
+  sombre sans erreur ; rechargement partiel (seule `#sr-direct` change,
+  menu gardé, âge « il y a 3 s ») ; arrêt au bout de la durée maximale.

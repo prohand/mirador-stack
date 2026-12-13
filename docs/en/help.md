@@ -336,6 +336,15 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Alert** *LienPlusLent* (warning): connected port whose speed has
   been lower than usual (highest of the last 7 days) for 15 min, often
   a damaged cable or a loose plug. The link turns orange on the map.
+- **Throughput (live)**: the physical map with the throughput of each
+  link, updated every 30 s for 15 min ("Stop" link to end it sooner).
+  - Colour by link usage: green under 50%, orange 50 to 80%, red over
+    80%; grey: throughput unknown.
+  - ↓ to the device, ↑ to its parent (bit/s).
+  - Throughput read on switch ports (SNMP, UniFi), otherwise on the
+    machine's main network card (agent). The WAN is shown if the router
+    has the agent.
+  - Click a device: its throughput and the last hour's curve.
 
 <a id="sondes"></a>
 ## Probes

@@ -240,13 +240,17 @@ func bus(x0, y0, yBus, yEnfants float64, xs []float64, classe func(i int) string
 
 // tronc : trait vertical à gauche d'une liste de feuilles, avec une branche
 // vers chacune (ys : haut de chaque feuille, de hauteur h).
-func tronc(x, y0 float64, ys []float64, h float64) []lienDessin {
+func tronc(x, y0 float64, ys []float64, h float64, classes []string) []lienDessin {
 	if len(ys) == 0 {
 		return nil
 	}
 	out := []lienDessin{{D: fmt.Sprintf("M%.1f %.1f V%.1f", x, y0, ys[len(ys)-1]+h/2)}}
-	for _, y := range ys {
-		out = append(out, lienDessin{D: fmt.Sprintf("M%.1f %.1f H%.1f", x, y+h/2, x+16)})
+	for i, y := range ys {
+		l := lienDessin{D: fmt.Sprintf("M%.1f %.1f H%.1f", x, y+h/2, x+16)}
+		if i < len(classes) {
+			l.Classe = classes[i] // couleur de chaque branche (onglet Débits)
+		}
+		out = append(out, l)
 	}
 	return out
 }
