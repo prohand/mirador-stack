@@ -347,6 +347,10 @@ aucun exporteur (même règle que les sondes).
   - **Accès Internet direct** : machines sans switch connu dont la route
     par défaut sort sur une adresse publique (VPS) ; *Branchement
     inconnu* : les autres machines dont le câble n'est pas connu.
+  - **Pare-feu sans agent** (OPNsense ou pfSense par Telegraf) : reconnu
+    comme routeur, en haut avec Internet au-dessus. Pour le relier à son
+    switch, donner son nom (ex. `fw`) à son adresse côté LAN dans l'IPAM,
+    ou en alias dans UniFi.
 - **Alerte** *LienPlusLent* (avertissement) : port branché dont la
   vitesse est plus basse que d'habitude (plus haute des 7 derniers
   jours) depuis 15 min, souvent un câble abîmé ou une prise mal

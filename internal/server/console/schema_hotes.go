@@ -151,6 +151,46 @@ func (p *physique) rangerInvites(iv invitesPhys) {
 		}
 		p.relier(h, "", a, "", 0, "hote", false, false)
 	}
+	p.placerInvitesSeuls(iv)
+}
+
+// marquerPareFeux : les machines qui envoient les mesures d'un pare-feu
+// (pf_entries : OPNsense ou pfSense par Telegraf, SPEC § 23.10) sont des
+// routeurs : la passerelle, en haut de l'arbre avec Internet au-dessus.
+// Sans branchement connu, la passerelle est dessinée seule (Internet →
+// elle) et son volet dit comment la relier. Une passerelle qui est une VM
+// reste sous son hôte (c'est là qu'elle tourne).
+func (c *Console) marquerPareFeux(ctx context.Context, q *req, p *physique, iv invitesPhys) {
+	c.lireEchantillons(ctx, q.t, `count by (instance) (last_over_time(pf_entries[15m]))`, func(e map[string]string, _ float64) {
+		nom := e["instance"]
+		if _, ok := p.machines[nom]; !ok || iv.hoteDe[nom] != "" {
+			return
+		}
+		a := p.appareilMachine(nom)
+		if a.genre == genreServeur || a.genre == genreInconnu || a.genre == genreHote {
+			a.genre = genreRouteur
+		}
+	})
+}
+
+// placerInvitesSeuls : invités du parc qu'aucun switch ne voit (LXC sur
+// un pont, VM dont la MAC n'est pas relevée), sous leur hôte quand celui-ci
+// est sur le schéma. Sinon ils restent en « Branchement inconnu ».
+func (p *physique) placerInvitesSeuls(iv invitesPhys) {
+	noms := make([]string, 0, len(iv.hoteDe))
+	for n := range iv.hoteDe {
+		noms = append(noms, n)
+	}
+	sort.Strings(noms)
+	for _, n := range noms {
+		h := p.parCle["m:"+iv.hoteDe[n]]
+		if h == nil || p.parCle["m:"+n] != nil {
+			continue // hôte absent du schéma, ou invité déjà placé
+		}
+		a := p.appareilMachine(n)
+		devenirHote(h)
+		p.relier(h, "", a, "", 0, "hote", false, false)
+	}
 }
 
 // partagerPorts : un port de switch qui porte plusieurs appareils (UniFi

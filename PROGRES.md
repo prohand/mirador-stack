@@ -3366,9 +3366,12 @@ après installation** (CPU du serveur sur le VPS).
 - **Mesures** : vue physique 28,5 → 28,9 ms, Débits 28,6 → 30,5 ms
   (200 machines, cache gardé). Objectifs respectés.
 - Tests : `go test ./...`, `make verif`, gosec ; rendu vérifié.
-- À vérifier après la mise à jour : `collecteur-lan` et `fw` quittent
-  « Branchement inconnu » s'ils sont des VM de l'hôte (ou passent en
-  « Accès Internet direct » si leur route par défaut est publique).
+- **fw (OPNsense par Telegraf)** : reconnu comme routeur (mesures
+  `pf_*`), en haut avec Internet au-dessus ; relié au switch quand son
+  adresse LAN porte son nom (IPAM ou alias UniFi). VM et LXC que le
+  switch ne voit pas : sous leur hôte (cas possible de `collecteur-lan`).
+- À faire chez l'utilisateur : nommer `fw` l'adresse LAN de l'OPNsense
+  dans l'IPAM (si UniFi ne lui donne pas déjà ce nom).
 
 ## Prochaine étape
 

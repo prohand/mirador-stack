@@ -14629,6 +14629,20 @@ Retour de l'utilisateur, captures à l'appui :
 4. **Débits** : le débit d'un port n'est dessiné qu'une fois ; une VM
    montre le débit de sa propre carte (agent), sinon rien ; un VPS, celui
    de sa carte (zone, volet avec la courbe, export).
+5. **Pare-feu sans agent** (précision de l'utilisateur : `fw` est un
+   OPNsense, passerelle de tous ses réseaux, qui envoie par Telegraf) :
+   - une machine qui envoie `pf_entries` (OPNsense, pfSense) est un
+     routeur : racine de l'arbre, Internet au-dessus ; sans branchement
+     connu, dessinée seule (Internet → elle) au lieu de « Branchement
+     inconnu », et son volet dit comment la relier ;
+   - Telegraf n'envoie ni adresse ni MAC : une adresse de l'IPAM nommée
+     comme une machine du parc (nom saisi, ou alias UniFi) donne sa MAC à
+     cette machine, donc son port de switch ;
+   - un pare-feu qui est une VM reste sous son hôte ;
+   - WAN : pas de débit (Telegraf ne dit pas quelle carte est le WAN).
+6. **Invités sans switch** : une VM ou un LXC du parc que le switch ne
+   voit pas (LXC derrière un pont, cas possible de `collecteur-lan`) passe
+   sous son hôte quand celui-ci est sur le schéma.
 
 ### 217.3 Choix
 - Hôte des VM pris dans les données de la vue Hébergement (déjà lues,
@@ -14644,6 +14658,9 @@ Retour de l'utilisateur, captures à l'appui :
   aussi une adresse publique vue de l'extérieur).
 - Ménage des ponts : une fois au tour IPAM, quelques lignes lues ; rien à
   faire chez l'utilisateur.
+- Pare-feu Telegraf relié par le nom de son adresse plutôt que deviné
+  (« .1 ou .254 du réseau ») : une passerelle n'a pas toujours ces
+  adresses, et une erreur placerait un autre appareil en haut de l'arbre.
 
 ### Coût (mesuré, `TestCoutSchemaReseau`, MIRADOR_MESURE=1)
 200 machines, 5 hôtes Proxmox de 20 invités, 10 switchs SNMP (cache des
@@ -14672,5 +14689,8 @@ requêtes gardé, avant → après) :
   Proxmox et VM sur un port UniFi, VM sans agent, adresse de VM, deux
   appareils sur un port, VPS ; débit du port dessiné une seule fois ;
   volets ; export), `TestSchemaReseauLogique` (SITE OVH, HORS SITE sans
-  site, réseau sans nom, page IPAM).
+  site, réseau sans nom, page IPAM), `TestSchemaPareFeuTelegraf` (fw seul
+  en routeur, puis relié par le nom de son adresse ; LXC sous son hôte).
+- Coût après le point 5 : vue physique 28,0 ms, Débits 28,4 ms (une
+  requête de plus, en cache).
 - `go test ./...`, `make verif`, gosec ; rendu vérifié dans Chromium.

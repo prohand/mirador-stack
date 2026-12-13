@@ -195,5 +195,6 @@
   "Internet direct : adresse publique sur sa route par défaut (VPS, hébergeur)": "Direct Internet: public address on its default route (VPS, hosting provider)",
   "accès Internet direct": "direct Internet access",
   "hôte de VM": "VM host",
-  "hôte des VM (vue Hébergement)": "host of the VMs (Hosting view)"
+  "hôte des VM (vue Hébergement)": "host of the VMs (Hosting view)",
+  "donner le nom « %s » à son adresse côté LAN dans l'IPAM (ou en alias dans UniFi) pour le relier à son switch": "give the name “%s” to its LAN-side address in the IPAM (or as an alias in UniFi) to link it to its switch"
 }

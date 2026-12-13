@@ -358,10 +358,22 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 				continue
 			}
 			p.ipam[mac] = a
-			if a.Machine != "" {
-				if _, ok := p.machines[a.Machine]; ok {
-					p.macParc[mac] = a.Machine
-					p.ipParc[a.IP.String()] = a.Machine
+			machine := a.Machine
+			if machine == "" {
+				// Adresse nommée comme une machine du parc (nom saisi dans
+				// l'IPAM, alias UniFi) : c'est elle. Relie un équipement
+				// sans agent (OPNsense par Telegraf) à son port de switch.
+				for _, n := range []string{a.Nom, a.NomSaisi} {
+					if m, ok := p.parNom[cleNom(n)]; ok && n != "" {
+						machine = m
+						break
+					}
+				}
+			}
+			if machine != "" {
+				if _, ok := p.machines[machine]; ok {
+					p.macParc[mac] = machine
+					p.ipParc[a.IP.String()] = machine
 				}
 			}
 		}
@@ -606,6 +618,8 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 	// (le débit d'un port n'est donné qu'une fois, retour du 13/12).
 	p.rangerInvites(iv)
 	p.partagerPorts(q)
+	// Pare-feu sans agent (OPNsense, pfSense par Telegraf) : la passerelle.
+	c.marquerPareFeux(ctx, q, p, iv)
 
 	// Liens lents (alerte active, SPEC § 214.6).
 	for _, l := range p.liens {
@@ -671,7 +685,7 @@ func (p *physique) orienter() {
 	}
 	candidats := make([]*appareilPhys, 0, len(p.appareils))
 	for _, a := range p.appareils {
-		if degre[a] > 0 || a.gere {
+		if degre[a] > 0 || a.gere || a.genre == genreRouteur {
 			candidats = append(candidats, a)
 		}
 	}
@@ -1471,6 +1485,10 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 			src += " (" + q.T("déduit") + ")"
 		}
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Vu par"), Valeur: src})
+	}
+	if a.parent == nil && len(a.enfants) == 0 && a.machine != "" {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Branché sur"), Pastille: q.T("inconnu"), Classe: "attention",
+			Valeur: q.Tf("donner le nom « %s » à son adresse côté LAN dans l'IPAM (ou en alias dans UniFi) pour le relier à son switch", a.machine)})
 	}
 	if a.ip != "" {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Adresse"), Valeur: a.ip, Mono: true})

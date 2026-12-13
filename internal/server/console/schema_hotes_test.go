@@ -143,3 +143,72 @@ func TestSchemaHotesEtPortsPartages(t *testing.T) {
 		t.Errorf("export : genres %v, liens %v", genres, liens)
 	}
 }
+
+// fw : OPNsense sans agent (Telegraf, mesures pf_*), passerelle de tous les
+// réseaux (retour du 13/12). Sans rien d'autre : routeur seul, Internet
+// au-dessus, volet qui dit comment le relier. Son adresse LAN nommée « fw »
+// dans l'IPAM, vue par UniFi sur le port 1 : il devient la racine, le
+// switch dessous. Un LXC que le switch ne voit pas passe sous son hôte.
+func TestSchemaPareFeuTelegraf(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "proxmox", "pbs", "vps1", "fw", "collecteur-lan")
+	s := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	series := append(seriesHotesTest(),
+		serieTest{s("pf_entries", "fw", "host", "OPNsense.localdomain"), constante(120)},
+		serieTest{s("mirador_pve_invite_info", "proxmox", "id", "200", "type", "lxc", "nom", "collecteur-lan", "noeud", "proxmox"), constante(1)},
+	)
+	b.metriquesSimulees(t, series)
+	ms, err := b.c.machines(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := &req{r: httptest.NewRequest(http.MethodGet, "/network-map", nil), t: b.h.maintenant()}
+
+	// 1. Rien ne relie fw au switch : routeur seul, pas « branchement inconnu ».
+	p := b.c.construirePhysique(context.Background(), q, "", ms, nil, etatsAlertes{})
+	fw := p.parCle["m:fw"]
+	if fw == nil || fw.genre != genreRouteur || fw.parent != nil {
+		t.Fatalf("fw : routeur racine attendu (%+v)", fw)
+	}
+	if lxc := p.parCle["m:collecteur-lan"]; lxc == nil || lxc.parent == nil || lxc.parent.machine != "proxmox" {
+		t.Errorf("collecteur-lan : pas sous proxmox (%+v)", lxc)
+	}
+	for _, m := range p.sansLien {
+		if m.Nom == "fw" || m.Nom == "collecteur-lan" {
+			t.Errorf("%s encore en branchement inconnu", m.Nom)
+		}
+	}
+	_, corps, _ := b.get(cl, "/network-map?vue=physique&sel=m:fw")
+	u := html.UnescapeString(corps)
+	for _, attendu := range []string{">fw<", "routeur", "Internet", "donner le nom « fw » à son adresse côté LAN"} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("fw seul : %q absent", attendu)
+		}
+	}
+
+	// 2. Adresse LAN de fw nommée dans l'IPAM, vue par UniFi sur le port 1.
+	b.activerIpamTest(t, cl)
+	ts := b.h.maintenant().Unix()
+	if _, err := b.db.Exec(`INSERT INTO ipam_adresses(octets, mac, adresse, nom, machine, interface, site, sources, premiere, derniere)
+		VALUES (?, '00:0d:b9:00:00:01', '192.168.35.254', 'fw', '', '', '', 4, ?, ?)`, ipamOctets("192.168.35.254"), ts-3600, ts); err != nil {
+		t.Fatal(err)
+	}
+	b.metriquesSimulees(t, append(series, serieTest{s("mirador_unifi_lien_info", "unifi", "name", "", "mac", "00:0d:b9:00:00:01",
+		"parent_mac", "74:ac:b9:00:00:01", "parent_port", "1", "type", "filaire", "genre", "client"), constante(1000)}))
+	b.c.cache.mu.Lock()
+	b.c.cache.tout = map[string]entreeRequete{} // nouvelles métriques : cache des requêtes vidé
+	b.c.cache.mu.Unlock()
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel=m:fw")
+	u = html.UnescapeString(corps)
+	for _, attendu := range []string{"Branchés dessus (1)", "USW-24"} {
+		if !strings.Contains(u, attendu) {
+			t.Errorf("fw relié : %q absent", attendu)
+		}
+	}
+	if strings.Contains(u, "donner le nom") {
+		t.Error("fw relié : conseil encore affiché")
+	}
+}
