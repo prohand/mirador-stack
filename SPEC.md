@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait et validé le 13/12]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait et validé le 13/12 ; lot 5 (autres hyperviseurs) fait, à valider]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13726,8 +13726,8 @@ un hôte, « + N autres ».
 3. Autres hyperviseurs (sources d'invités) : **fait et validé** (13/12) :
    ESXi par l'API vSphere (collecteur), Hyper-V (agent Windows),
    instantanés et points de contrôle, tout adapté aux sites et au parc
-   (§ 214.8). Restent, selon le parc : libvirt/KVM, Incus/LXD,
-   systemd-nspawn, Podman, bhyve et jails.
+   (§ 214.8). Puis (lot 5, 13/12, à valider, § 214.10) : libvirt/KVM,
+   Incus/LXD, LXC, systemd-nspawn, Podman. Restent : bhyve et jails.
 4. **Fait et validé** (13/12, § 214.9) : exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
    JSON ; zoom et plein écran. La couleur selon le débit est **faite**
    (13/12) dans l'onglet Débits (§ 214.7).
@@ -13742,7 +13742,7 @@ sans toucher au dessin, aux couleurs ni au volet.
 | Vue | Sources | Compatibilité |
 |---|---|---|
 | Logique | IPAM (ARP des agents, DHCP, UniFi, Leazone, ping du collecteur) | tout ce qui a une adresse IP |
-| Hébergement | Proxmox (fait) ; libvirt, Incus, nspawn, Podman, Hyper-V, ESXi, bhyve (lot 3) | hyperviseurs et moteurs de conteneurs courants |
+| Hébergement | Proxmox, ESXi, Hyper-V (lot 3) ; libvirt/KVM, Incus, LXD, LXC, nspawn, Podman (lot 5) ; bhyve, jails (plus tard) | hyperviseurs et moteurs de conteneurs courants |
 | Physique | LLDP-MIB (IEEE 802.1AB) ; table des MAC ; IF-MIB ; CDP ; UniFi (lot 2) | presque tous les switchs administrables : Cisco, HPE/Aruba, Juniper, Netgear, TP-Link (Omada), D-Link, Zyxel, MikroTik, UniFi, Synology/QNAP… |
 
 - **Normes d'abord** : LLDP et les tables MAC sont standard (MIB de
@@ -14267,3 +14267,94 @@ Parc simulé : 200 machines, 2 000 adresses IPAM, 100 invités,
   et PNG cachés, autres exports présents ; aucune erreur dans la console.
 - Fichiers draw.io ouverts et redessinés pour vérifier le placement
   (vues physique et hébergement).
+
+### 214.10 Lot 5 : libvirt/KVM, Incus/LXD, nspawn, Podman (13/12) **[fait, à valider]**
+
+Demande du 13/12 : « Fais tout comme tu le souhaites » (plan proposé :
+libvirt, Incus/LXD, nspawn, Podman ; bhyve et jails plus tard ; pas de
+maquette, le dessin ne change pas).
+
+**Principe** : même format commun que ESXi et Hyper-V
+(`mirador_invite_*`) : le serveur n'a presque rien à apprendre (noms des
+plateformes). **Aucun droit nouveau pour l'agent.**
+
+| Plateforme | Agent (sans droits, chaque minute) | Assistant root (toutes les 15 min, lecture seule) |
+|---|---|---|
+| libvirt/KVM | cgroup `machine.slice/machine-qemu\x2d<n>\x2d<nom>.scope` (ou `machine/…libvirt-qemu`) : CPU, mémoire | XML des VM (`/etc/libvirt/qemu`, `/run/libvirt/qemu` pour les VM transitoires) : vCPU, mémoire, système (libosinfo) ; instantanés (`/var/lib/libvirt/qemu/snapshot`, date de création). **Aucune connexion à libvirtd** |
+| Incus / LXD | cgroup `lxc.payload.<nom>` (projet : `<projet>_<nom>`) | API locale par le socket Unix, `GET /1.0/instances?recursion=2&all-projects=true` : état, limites, système, instantanés, mémoire des VM |
+| LXC seul | cgroup `lxc.payload.<nom>` (nommé « LXC ») | — |
+| nspawn | cgroup `systemd-nspawn@<nom>.service` ou `machine-<nom>.scope` : CPU, mémoire, limites `cpu.max` et `memory.max` | noms des machines de `/var/lib/machines` (arrêtées comprises) |
+| Podman | collecteur Docker par le même relais (API compatible) ; `GET /version` → « Podman Engine » : `mirador_conteneurs_moteur_info{moteur="podman"}`, le schéma écrit « Podman » | — |
+
+- **Rapprochement** cgroup ↔ liste de l'assistant : par le nom ; pour
+  libvirt, avec la règle de libvirt qui fabrique le nom donné à systemd
+  (caractères retirés, 64 au plus : `machineLibvirt`, testée).
+- **Processeur** : ratio = temps pris / temps écoulé / vCPU de l'invité
+  (cœurs de l'hôte s'il n'a pas de limite) ; rien au premier passage.
+- **Sans assistant** (ou liste de plus de 45 min) : seulement les invités
+  en marche, avec le nom du cgroup, sans instantanés.
+- **Identifiant** = nom (`projet/nom` pour un projet Incus) ; le schéma
+  n'écrit plus « VM web » quand l'identifiant est le nom.
+- **Instantanés** : affichés dès que la plateforme les compte (nouveau
+  drapeau, plus de liste de plateformes) ; alerte *InstantaneAncien*
+  inchangée, elle marche seule.
+- **Assistant root** : format 9 ; exigé seulement si l'agent voit un de
+  ces hyperviseurs (pas d'alerte « assistant trop ancien » ailleurs).
+- **Relais Docker** : `/version` ajouté à la liste blanche (GET, chemin
+  exact ; donne la version du moteur, rien d'autre).
+- Détection au démarrage de l'agent (comme Proxmox) : rien n'est lancé
+  sans libvirt, Incus, LXD, nspawn ni invité dans les cgroups ; jamais
+  dans un conteneur.
+- **Écartés** : client du protocole libvirt (go-libvirt : plusieurs Mio
+  de code généré, et une connexion au démon) ; groupe `libvirt` ou
+  `incus-admin` pour l'agent (valent root) ; lecture de
+  `/etc/os-release` dans les machines nspawn (fichier de l'invité, liens
+  possibles vers l'hôte) ; bhyve et jails (FreeBSD, plus tard).
+
+### Menaces (lot 5)
+| Menace | Parade |
+|---|---|
+| Agent compromis qui pilote les VM | l'agent n'a aucun droit nouveau : cgroups en lecture (ouverts à tous) ; aucun groupe `libvirt`, `incus-admin`, `kvm` |
+| Assistant root détourné par un fichier piégé | chemins figés ; fichiers ouverts sans suivre de lien (`O_NOFOLLOW`, contrôle du type) ; taille bornée (1 Mio par VM, 64 Kio lus par instantané) ; 2 000 invités, 1 000 instantanés par VM ; noms filtrés (`[A-Za-z0-9_][A-Za-z0-9._+-]*`, test avec `<script>`) |
+| API Incus (vaut root) mal employée | seul l'assistant root l'appelle ; **GET seulement**, adresse figée, sans proxy ni redirection (test) ; 20 s au plus ; réponse de 16 Mio au plus ; seuls nom, projet, type, état, limites, système, mémoire et dates d'instantanés gardés : pas de variable d'environnement (test) |
+| Secret dans le XML d'une VM (mot de passe VNC) | seuls nom, mémoire, vCPU, identifiant libosinfo et dates sont décodés (test avec `passwd`) |
+| Relais Docker élargi | un seul chemin ajouté, exact (`/version`), GET ; test de la liste blanche (permis et refusés) |
+| Fichier root.json énorme | limite existante (1 Mio) ; une liste trop longue est coupée |
+
+### Coût (mesuré)
+- **Agent, un passage** (50 VM libvirt + 50 conteneurs Incus en marche,
+  liste de l'assistant comprise) : **0,8 ms, 93 Kio alloués**, 500 points ;
+  chemins gardés en cache comme pour Proxmox. Chaque minute : ≈ 0,001 %
+  d'un cœur. Rien sans hyperviseur (collecteur pas lancé).
+- **Assistant root, un passage** (100 VM libvirt avec 3 instantanés
+  chacune + 100 instances Incus) : **12 ms, 5,6 Mio alloués**
+  (passagers) toutes les 15 min. Un seul tampon de 64 Kio pour les
+  instantanés (25 → 5,6 Mio).
+- **Binaires** : agent +64 Kio (9 658 631 → 9 724 167 octets) ;
+  serveur +4 Kio.
+- **Séries** : 5 à 7 par invité (comme ESXi et Hyper-V) ; Podman : 1 de
+  plus par hôte.
+- **Serveur** : une requête de plus par vue Hébergement (Podman), dans le
+  cache de 20 s.
+
+### Tests (lot 5)
+- `racine` : `TestLireLibvirtEtNspawn` (VM définie, transitoire, arrêtée,
+  instantanés et le plus ancien, nom piégé, XML cassé, lien jamais suivi,
+  image `.raw`, verrous ignorés) ; `TestLireIncus` (GET seul, chemin,
+  projets, VM, limites `0-3` et `50%`, aucune variable d'environnement) ;
+  `TestLireIncusAncienEtErreurs` (sans `all-projects`, réponse trop
+  grosse, redirection refusée, démon arrêté noté sans bloquer le reste) ;
+  `TestUnitesHV` ; `BenchmarkLireHyperviseurs`.
+- `collect` : `TestMachineLibvirt` (règle de nommage de libvirt),
+  `TestHyperviseurs` (rapprochement, projet Incus, VM Incus sans cgroup,
+  limites nspawn, LXC seul, libvirt sans systemd, LXC de libvirt ignoré,
+  ratio CPU au 2e passage, sans assistant) ; `TestPodman` (moteur lu une
+  fois par heure) ; `BenchmarkHyperviseurs`.
+- Serveur : `TestSchemaHyperviseursLinux` (« KVM + nspawn · 2 VM · 1 CT »,
+  « Incus · 1 CT », « Podman · 1 conteneur », volets, instantané de 9 j
+  « à supprimer », identifiant avec « / »).
+- Relais : `TestListeBlancheRelais` complété (`/version` permis,
+  `/versionx` refusé).
+- **Pas essayé sur de vrais hôtes** (formats relevés dans la
+  documentation et le code de libvirt, Incus et systemd) : commandes de
+  vérification dans l'aide (`aide.md#hyperviseurs-linux`) et `PROGRES.md`.

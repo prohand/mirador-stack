@@ -45,6 +45,38 @@ type Docker struct {
 	// Masquer : masquage des logs appliqué à la sortie du test de santé
 	// (nil : sortie telle quelle).
 	Masquer func(string) string
+	// Moteur derrière le proxy (« docker » ou « podman », SPEC § 214.10),
+	// relu toutes les heures par GET /version.
+	moteur, versionMoteur string
+	moteurLu              time.Time
+}
+
+// lireMoteur : Docker ou Podman (API compatible), d'après GET /version
+// (« Components[].Name » vaut « Podman Engine » chez Podman). Une erreur
+// (proxy qui refuse /version) n'empêche rien : « docker » par défaut.
+func (d *Docker) lireMoteur(ctx context.Context, maintenant time.Time) {
+	if !d.moteurLu.IsZero() && maintenant.Sub(d.moteurLu) < time.Hour {
+		return
+	}
+	d.moteurLu = maintenant
+	var v struct {
+		Version    string `json:"Version"`
+		Components []struct {
+			Name string `json:"Name"`
+		} `json:"Components"`
+	}
+	if d.get(ctx, "/version", &v) != nil {
+		if d.moteur == "" {
+			d.moteur = "docker"
+		}
+		return
+	}
+	d.moteur, d.versionMoteur = "docker", texteSante(v.Version)
+	for _, c := range v.Components {
+		if strings.Contains(strings.ToLower(c.Name), "podman") {
+			d.moteur = "podman"
+		}
+	}
 }
 
 // NewDocker crée le collecteur. adresse : « http://127.0.0.1:2375 » ou
@@ -159,6 +191,8 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 		return err
 	}
 	b.Add("node_docker_up", 1)
+	d.lireMoteur(ctx, time.Now())
+	b.Add("mirador_conteneurs_moteur_info", 1, metrics.L("moteur", d.moteur), metrics.L("version", d.versionMoteur))
 
 	var premiereErreur error
 	for _, c := range liste {

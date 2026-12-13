@@ -892,6 +892,7 @@ type invite struct {
 	cpu                  float64       // processeur utilisé, 0 à 1 (-1 : inconnu)
 	instantanes          int           // instantanés (ESXi) ou points de contrôle (Hyper-V)
 	ageInstantane        time.Duration // âge du plus ancien (0 : aucun)
+	instantanesConnus    bool          // la plateforme les compte (ESXi, Hyper-V, libvirt, Incus…)
 }
 
 // ageMaxInstantane : au-delà, un instantané est signalé (règle
@@ -939,9 +940,9 @@ func (i *invite) genreInfo() genreInvite {
 func (i *invite) typeAffiche() string { return i.genreInfo().libelle }
 
 // typeEtId : « VM 101 » ; « VM » seul quand l'identifiant est long
-// (GUID d'Hyper-V).
+// (GUID d'Hyper-V) ou n'est que le nom (libvirt, Incus, nspawn).
 func (i *invite) typeEtId() string {
-	if len(i.id) > 8 {
+	if len(i.id) > 8 || i.id == i.nom || strings.HasSuffix(i.id, "/"+i.nom) {
 		return i.typeAffiche()
 	}
 	return i.typeAffiche() + " " + i.id
@@ -953,11 +954,24 @@ type hoteSchema struct {
 	invites    []*invite
 	conteneurs []ligneConteneur
 	sansAgent  bool // équipement relevé par le collecteur (ESXi : API vSphere), sans agent
+	podman     bool // conteneurs servis par Podman (API compatible Docker)
 }
 
 // plateformeConteneurs : nom affiché des hôtes de conteneurs (métriques
-// node_docker_* : Docker, ou Podman par son API compatible).
-const plateformeConteneurs = "Docker"
+// node_docker_* : Docker, ou Podman par son API compatible, reconnu par
+// mirador_conteneurs_moteur_info, SPEC § 214.10).
+const (
+	plateformeConteneurs = "Docker"
+	plateformePodman     = "Podman"
+)
+
+// moteurConteneurs : « Docker » ou « Podman ».
+func (x *hoteSchema) moteurConteneurs() string {
+	if x.podman {
+		return plateformePodman
+	}
+	return plateformeConteneurs
+}
 
 // plateformes : plateformes de l'hôte, dans l'ordre (invités d'abord).
 func (x *hoteSchema) plateformes() []string {
@@ -968,14 +982,14 @@ func (x *hoteSchema) plateformes() []string {
 		}
 	}
 	if len(x.conteneurs) > 0 {
-		out = append(out, plateformeConteneurs)
+		out = append(out, x.moteurConteneurs())
 	}
 	return out
 }
 
 // compteHote : « 5 VM · 1 LXC » ou « 3 conteneurs » pour une plateforme.
 func (q *req) compteHote(x *hoteSchema, plateforme string) string {
-	if plateforme == plateformeConteneurs {
+	if len(x.conteneurs) > 0 && plateforme == x.moteurConteneurs() {
 		return accorderTexteL(q.l, q.Tf("%d conteneur(s)", len(x.conteneurs)))
 	}
 	type part struct {
@@ -1055,13 +1069,19 @@ var sourcesInvites = []sourceInvites{
 // séries mirador_invite_* (format commun, SPEC § 214.8). Une valeur
 // inconnue est affichée telle quelle.
 var plateformesGeneriques = map[string]string{
-	"esxi":   "ESXi",
-	"hyperv": "Hyper-V",
+	"esxi":    "ESXi",
+	"hyperv":  "Hyper-V",
+	"libvirt": "KVM", // libvirt/KVM (agent Linux, SPEC § 214.10)
+	"incus":   "Incus",
+	"lxd":     "LXD",
+	"lxc":     "LXC", // LXC seul (sans Incus ni LXD)
+	"nspawn":  "nspawn",
 }
 
 // invitesGeneriques : invités au format commun mirador_invite_* : ESXi
-// (collecteur, SNMP), Hyper-V (agent Windows), et toute plateforme
-// future qui suit ce format, sans code de plus ici.
+// (collecteur, API vSphere), Hyper-V (agent Windows), libvirt/KVM, Incus,
+// LXD, LXC et nspawn (agent Linux), et toute plateforme future qui suit ce
+// format, sans code de plus ici.
 func (c *Console) invitesGeneriques(ctx context.Context, q *req) []*invite {
 	cle := func(inst, id string) string { return inst + "\x00" + id }
 	par := map[string]*invite{}
@@ -1101,7 +1121,9 @@ func (c *Console) invitesGeneriques(ctx context.Context, q *req) []*invite {
 	valeurs(`max by (instance, id) (mirador_invite_memoire_max_octets)`, func(i *invite, v float64) { i.memMax = v })
 	valeurs(`max by (instance, id) (mirador_invite_memoire_octets)`, func(i *invite, v float64) { i.mem = v })
 	valeurs(`max by (instance, id) (mirador_invite_cpu_ratio)`, func(i *invite, v float64) { i.cpu = v })
-	valeurs(`max by (instance, id) (mirador_invite_instantanes)`, func(i *invite, v float64) { i.instantanes = int(v) })
+	valeurs(`max by (instance, id) (mirador_invite_instantanes)`, func(i *invite, v float64) {
+		i.instantanes, i.instantanesConnus = int(v), true
+	})
 	valeurs(`min by (instance, id) (mirador_invite_instantane_plus_ancien_horodatage)`, func(i *invite, v float64) {
 		if v > 0 {
 			i.ageInstantane = max(q.t.Sub(time.Unix(int64(v), 0)), time.Second)
@@ -1216,6 +1238,14 @@ func (c *Console) construireHebergement(ctx context.Context, q *req, site string
 			continue // rangés sous leur VM
 		}
 		h.hote(parNom[nom]).conteneurs = ls
+	}
+	// Hôtes de conteneurs servis par Podman (sinon : Docker).
+	if ech, err := c.instant(ctx, `max by (instance) (mirador_conteneurs_moteur_info{moteur="podman"})`, q.t); err == nil {
+		for _, x := range ech {
+			if hote := h.hotes[x.Etiquettes.Get("instance")]; hote != nil {
+				hote.podman = true
+			}
+		}
 	}
 	// Ordre : hôtes d'invités d'abord (les plus chargés d'abord), puis hôtes
 	// de conteneurs, par nom.
@@ -1810,7 +1840,7 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 // ligneInstantanes : « 2 · le plus ancien il y a 12 j » ; attention
 // au-delà de 7 jours. Rien si la plateforme ne les compte pas (Proxmox).
 func (q *req) ligneInstantanes(inv *invite) (ligneVolet, bool) {
-	if inv.plateforme != plateformesGeneriques["esxi"] && inv.plateforme != plateformesGeneriques["hyperv"] {
+	if !inv.instantanesConnus {
 		return ligneVolet{}, false
 	}
 	l := ligneVolet{Nom: q.T(inv.nomInstantanes()), Valeur: q.T("aucun")}

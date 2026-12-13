@@ -79,6 +79,8 @@ func TestDocker(t *testing.T) {
 	p := collecter(t, d)
 	verifier(t, p, map[string]float64{
 		"node_docker_up": 1,
+		// /version refusé par le proxy : Docker par défaut (SPEC § 214.10).
+		"mirador_conteneurs_moteur_info|moteur=docker|version=": 1,
 		// SPEC § 123 : port publié (doublon IPv6 réuni, port non publié
 		// ignoré), code de sortie des arrêtés, sortie du test de santé
 		// (première ligne non vide, masquée).
@@ -169,5 +171,38 @@ func TestDockerSocketUnix(t *testing.T) {
 	}
 	if p := collecter(t, d); p["node_docker_up"] != 1 {
 		t.Error("lecture par socket Unix en échec")
+	}
+}
+
+// Podman derrière le même proxy (API compatible Docker) : reconnu par
+// GET /version, relu au plus une fois par heure (SPEC § 214.10).
+func TestPodman(t *testing.T) {
+	versions := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/version":
+			versions++
+			_, _ = w.Write([]byte(`{"Platform":{"Name":"linux/amd64/debian-12"},"Components":[{"Name":"Podman Engine","Version":"4.3.1"}],"Version":"4.3.1","ApiVersion":"1.41"}`))
+		case "/containers/json":
+			_, _ = w.Write([]byte(`[{"Id":"aaaaaaaaaaaaaaaa","Names":["/web"],"State":"exited","Labels":{}}]`))
+		case "/containers/aaaaaaaaaaaaaaaa/json":
+			_, _ = w.Write([]byte(`{"RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":"always"}},"State":{"ExitCode":0}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	d, err := NewDocker(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := collecter(t, d)
+	verifier(t, p, map[string]float64{
+		"mirador_conteneurs_moteur_info|moteur=podman|version=4.3.1":                         1,
+		"node_docker_container_running|name=web|project=|state=exited|restart_policy=always": 0,
+	})
+	_ = collecter(t, d)
+	if versions != 1 {
+		t.Errorf("/version lu %d fois (1 attendu par heure)", versions)
 	}
 }

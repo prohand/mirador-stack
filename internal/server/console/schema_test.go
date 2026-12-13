@@ -663,3 +663,60 @@ func TestSchemaAdapteSitesEtParc(t *testing.T) {
 		t.Error("Hyper-V sans droits non signalé")
 	}
 }
+
+// TestSchemaHyperviseursLinux : libvirt/KVM, Incus, nspawn (format commun
+// mirador_invite_*) et Podman (API compatible Docker), SPEC § 214.10.
+func TestSchemaHyperviseursLinux(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	inv := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	b.metriquesSimulees(t, []serieTest{
+		{inv("mirador_invite_info", "kvm-a", "plateforme", "libvirt", "id", "web", "type", "vm", "nom", "web", "systeme", "debian 12", "outils", ""), constante(1)},
+		{inv("mirador_invite_en_marche", "kvm-a", "id", "web"), constante(1)},
+		{inv("mirador_invite_coeurs", "kvm-a", "id", "web"), constante(2)},
+		{inv("mirador_invite_cpu_ratio", "kvm-a", "id", "web"), constante(0.3)},
+		{inv("mirador_invite_instantanes", "kvm-a", "id", "web"), constante(1)},
+		{inv("mirador_invite_instantane_plus_ancien_horodatage", "kvm-a", "id", "web"), constante(float64(b.h.maintenant().Add(-9 * 24 * time.Hour).Unix()))},
+		{inv("mirador_invite_info", "kvm-a", "plateforme", "libvirt", "id", "win11", "type", "vm", "nom", "win11", "systeme", "", "outils", ""), constante(1)},
+		{inv("mirador_invite_en_marche", "kvm-a", "id", "win11"), constante(0)},
+		{inv("mirador_invite_info", "kvm-a", "plateforme", "nspawn", "id", "deb", "type", "ct", "nom", "deb", "systeme", "", "outils", ""), constante(1)},
+		{inv("mirador_invite_en_marche", "kvm-a", "id", "deb"), constante(1)},
+		{inv("mirador_invite_info", "incus-a", "plateforme", "incus", "id", "labo/db", "type", "ct", "nom", "db", "systeme", "Debian bookworm", "outils", ""), constante(1)},
+		{inv("mirador_invite_en_marche", "incus-a", "id", "labo/db"), constante(1)},
+		{inv("node_docker_container_running", "pod-a", "name", "web", "restart_policy", "always"), constante(1)},
+		{inv("mirador_conteneurs_moteur_info", "pod-a", "moteur", "podman", "version", "4.3.1"), constante(1)},
+		{inv("node_docker_container_running", "docker-a", "name", "traefik", "restart_policy", "always"), constante(1)},
+		{inv("mirador_conteneurs_moteur_info", "docker-a", "moteur", "docker", "version", "27.1"), constante(1)},
+	})
+	b.machinesApprouvees(t, "kvm-a", "incus-a", "pod-a", "docker-a")
+	_, corps, _ := b.get(cl, "/network-map?vue=hebergement")
+	corps = html.UnescapeString(corps) // « + » est écrit &#43;
+	for _, attendu := range []string{
+		"1 KVM · 1 nspawn · 1 Incus · 1 Docker · 1 Podman", "KVM + nspawn · 2 VM · 1 CT", "Incus · 1 CT", "Podman · 1 conteneur", "Docker · 1 conteneur",
+		">web<", ">win11<", ">deb<", ">db<",
+	} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("hébergement : %q absent", attendu)
+		}
+	}
+	// Le nom n'est pas répété comme numéro (« VM web »).
+	if strings.Contains(corps, "VM web") || strings.Contains(corps, "CT labo/db") {
+		t.Error("identifiant = nom affiché deux fois")
+	}
+	// Volet d'une VM KVM : processeur, instantané ancien ; d'un conteneur
+	// Incus d'un projet (identifiant avec « / »).
+	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=g%3Akvm-a%2Fweb")
+	for _, attendu := range []string{"VM sur kvm-a · KVM", "debian 12", "30 %", "Instantanés", "le plus ancien il y a 9 j", "à supprimer"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("volet KVM : %q absent", attendu)
+		}
+	}
+	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=g%3Aincus-a%2Flabo%2Fdb")
+	for _, attendu := range []string{"CT sur incus-a · Incus", "Debian bookworm"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("volet Incus : %q absent", attendu)
+		}
+	}
+}

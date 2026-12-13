@@ -324,7 +324,9 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   mirador already knows (SPEC § 214). Can be turned off in
   Settings › Interface › Modules: unchecked, nothing is computed or read.
 - **Logical**: IPAM subnets and their addresses.
-- **Hosting**: hosts, VMs, LXC and containers.
+- **Hosting**: hosts, VMs, LXC and containers. Sources: Proxmox, ESXi,
+  Hyper-V, libvirt/KVM, Incus, LXD, LXC, nspawn, Docker and Podman (see
+  [Linux hypervisors](help.md#hyperviseurs-linux)).
 - **Physical** (cables, ports): what is plugged into which port of which
   switch. Sources, any brand:
   - SNMP reading of the switches on the collector page (v1, v2c or v3):
@@ -604,3 +606,43 @@ Restart-Service mirador-agent
 
 Series: `mirador_hyperv_vms`, `mirador_hyperv_releve_erreur{motif}`
 (`droits` or `wmi`), `mirador_invite_*` (platform `hyperv`).
+
+<a id="hyperviseurs-linux"></a>
+## Linux agent: libvirt/KVM, Incus, LXD, nspawn, Podman
+
+The Linux agent finds the VMs and containers of these hypervisors on its
+own (SPEC § 214.10). They appear in **Network map › Hosting**, like the
+Proxmox ones. Nothing to set, no right to give.
+
+- **Running**: read by the agent in the kernel cgroups, every minute:
+  CPU and memory used, limits.
+- **Full list** (stopped VMs, vCPUs, planned memory, system, snapshots):
+  read by the root helper, every 15 min, read only:
+  - libvirt/KVM: XML files of the VMs (`/etc/libvirt/qemu`) and of the
+    snapshots. No connection to libvirtd;
+  - Incus / LXD: local API, through its Unix socket, GET only (all
+    projects);
+  - nspawn: machines stored in `/var/lib/machines`.
+- **Without the root helper**: only running guests, without snapshots.
+- **Plain LXC** (no Incus or LXD): running containers, named "LXC".
+- **Podman**: same read-only relay as Docker (compatible API), detected
+  on its own ("Podman" instead of "Docker" in the map). The install
+  script mounts the Docker socket: with Podman, the `podman-docker`
+  package provides this socket, or give the address of a relay with
+  `--docker-proxy` (not yet tried on a real Podman).
+- **Alert** *InstantaneAncien*: libvirt or Incus snapshot older than
+  7 days.
+- **Not yet**: bhyve and jails (FreeBSD), libvirt VMs in session mode
+  (non root), libvirt LXC.
+
+Check on the host (paste the output in a new session if something is
+missing):
+
+```sh
+ls /sys/fs/cgroup/machine.slice /sys/fs/cgroup | grep -E 'machine-|nspawn|lxc.payload'
+sudo ls /etc/libvirt/qemu /var/lib/libvirt/qemu/snapshot
+sudo head -c 2000 /run/mirador-agent/root.json
+```
+
+Series: `mirador_invite_*` (platforms `libvirt`, `incus`, `lxd`, `lxc`,
+`nspawn`), `mirador_conteneurs_moteur_info{moteur,version}`.

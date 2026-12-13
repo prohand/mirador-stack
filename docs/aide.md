@@ -329,7 +329,9 @@ aucun exporteur (même règle que les sondes).
   de ce que mirador connaît déjà (SPEC § 214). Désactivable dans
   Réglages › Interface › Modules : décochée, rien n'est calculé ni relevé.
 - **Logique** : sous-réseaux de l'IPAM et leurs adresses.
-- **Hébergement** : hôtes, VM, LXC et conteneurs.
+- **Hébergement** : hôtes, VM, LXC et conteneurs. Sources : Proxmox,
+  ESXi, Hyper-V, libvirt/KVM, Incus, LXD, LXC, nspawn, Docker et Podman
+  (voir [hyperviseurs Linux](aide.md#hyperviseurs-linux)).
 - **Physique** (câbles, ports) : qui est branché sur quel port de quel
   switch. Sources, toutes marques :
   - relevé SNMP des switchs sur la page du collecteur (v1, v2c ou v3) :
@@ -614,3 +616,44 @@ Restart-Service mirador-agent
 
 Séries : `mirador_hyperv_vms`, `mirador_hyperv_releve_erreur{motif}`
 (`droits` ou `wmi`), `mirador_invite_*` (plateforme `hyperv`).
+
+<a id="hyperviseurs-linux"></a>
+## Agent Linux : libvirt/KVM, Incus, LXD, nspawn, Podman
+
+L'agent Linux trouve seul les VM et conteneurs de ces hyperviseurs
+(SPEC § 214.10). Ils apparaissent dans **Schéma réseau › Hébergement**,
+comme ceux de Proxmox. Rien à régler, aucun droit à donner.
+
+- **En marche** : lus par l'agent dans les cgroups du noyau, chaque
+  minute : processeur et mémoire utilisés, limites.
+- **Liste complète** (VM arrêtées, vCPU, mémoire prévue, système,
+  instantanés) : lue par l'assistant root, toutes les 15 min, en lecture
+  seule :
+  - libvirt/KVM : fichiers XML des VM (`/etc/libvirt/qemu`) et des
+    instantanés. Aucune connexion à libvirtd ;
+  - Incus / LXD : API locale, par son socket Unix, en GET seulement
+    (tous les projets) ;
+  - nspawn : machines rangées dans `/var/lib/machines`.
+- **Sans assistant root** : seuls les invités en marche, sans instantanés.
+- **LXC seul** (sans Incus ni LXD) : conteneurs en marche, nommés « LXC ».
+- **Podman** : même relais en lecture seule que Docker (API compatible),
+  reconnu tout seul (« Podman » au lieu de « Docker » dans le schéma).
+  Le script d'installation monte le socket de Docker : avec Podman, le
+  paquet `podman-docker` fournit ce socket, ou donner l'adresse d'un
+  relais avec `--docker-proxy` (pas encore essayé sur un vrai Podman).
+- **Alerte** *InstantaneAncien* : instantané libvirt ou Incus de plus de
+  7 jours.
+- **Pas encore** : bhyve et jails (FreeBSD), VM de libvirt en mode
+  session (non root), LXC de libvirt.
+
+Vérifier sur l'hôte (sorties à coller dans une nouvelle session si
+quelque chose manque) :
+
+```sh
+ls /sys/fs/cgroup/machine.slice /sys/fs/cgroup | grep -E 'machine-|nspawn|lxc.payload'
+sudo ls /etc/libvirt/qemu /var/lib/libvirt/qemu/snapshot
+sudo head -c 2000 /run/mirador-agent/root.json
+```
+
+Séries : `mirador_invite_*` (plateformes `libvirt`, `incus`, `lxd`,
+`lxc`, `nspawn`), `mirador_conteneurs_moteur_info{moteur,version}`.

@@ -42,6 +42,9 @@ type Racine struct {
 	// Proxmox : nœud Proxmox (invités trouvés dans les cgroups) ; l'assistant
 	// doit alors savoir lister les invités (FormatRequis).
 	Proxmox bool
+	// Hyperviseurs : vrai si libvirt, Incus, LXD ou nspawn a des invités
+	// (l'assistant doit alors savoir les lister, format 9).
+	Hyperviseurs func() bool
 	// Certificats retirés un par un dans l'interface (chemins exacts) : lus
 	// par l'assistant root, mais pas envoyés (SPEC.md § 21).
 	certsIgnores map[string]bool
@@ -71,6 +74,17 @@ func (r *Racine) DisquesVM() map[string]racine.DisqueVM {
 		return nil
 	}
 	return r.resultat.DisquesVM
+}
+
+// InvitesHV : invités de libvirt, Incus / LXD et nspawn listés par
+// l'assistant root (SPEC § 214.10), nil si la liste a plus de 45 min
+// (assistant arrêté : seuls les invités en marche restent, vus dans les
+// cgroups).
+func (r *Racine) InvitesHV() []racine.InviteHV {
+	if r.resultat == nil || r.maintenant().Sub(r.resultat.Horodatage) > 45*time.Minute {
+		return nil
+	}
+	return r.resultat.InvitesHV
 }
 
 func (r *Racine) Nom() string { return "racine" }
@@ -104,7 +118,7 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 	// L'assistant a-t-il tout ce que cet agent sait lui demander ? (pas une
 	// simple comparaison de versions : l'assistant ne change pas à chaque
 	// version de l'agent).
-	b.Add("mirador_agent_root_a_jour", bool01(res.Format >= racine.FormatRequis(r.Proxmox)))
+	b.Add("mirador_agent_root_a_jour", bool01(res.Format >= racine.FormatRequis(r.Proxmox, r.Hyperviseurs != nil && r.Hyperviseurs())))
 	if age > r.ageMax {
 		return nil
 	}

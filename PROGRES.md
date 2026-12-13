@@ -3275,6 +3275,36 @@ après installation** (CPU du serveur sur le VPS).
   (simulation locale) : 6 téléchargements, zoom, plein écran, volet,
   retour arrière, page sans JS.
 
+## Schéma réseau, lot 5 : libvirt/KVM, Incus/LXD, nspawn, Podman (SPEC § 214.10) **[À valider]**
+
+- **Demande** : « Fais tout comme tu le souhaites » (13/12).
+- **Ce qui marche tout seul**, dans Schéma réseau › Hébergement :
+  - libvirt/KVM, Incus, LXD, LXC seul, nspawn : VM et conteneurs, en
+    marche ou arrêtés, vCPU, mémoire, processeur, système, instantanés ;
+  - Podman : reconnu derrière le relais Docker, écrit « Podman ».
+- **Aucun droit en plus pour l'agent** : cgroups (lisibles par tous)
+  chaque minute ; le reste par l'assistant root toutes les 15 min
+  (fichiers XML de libvirt, API Incus en GET, `/var/lib/machines`).
+- Alerte *InstantaneAncien* : marche aussi pour libvirt et Incus.
+- Relais Docker : `/version` ajouté à la liste blanche (relais recréé à
+  la prochaine installation).
+- **Mesures** :
+  - agent : 0,8 ms par minute pour 100 invités en marche (93 Kio
+    passagers) ; rien sans hyperviseur ;
+  - assistant root : 12 ms toutes les 15 min pour 200 invités (5,6 Mio
+    passagers) ;
+  - binaires : agent +64 Kio, serveur +4 Kio.
+  - Objectifs RAM/CPU/I/O respectés.
+- **Tests** : `go test ./...` réussi (faux cgroups, faux fichiers
+  libvirt, fausse API Incus sur un socket Unix, faux Podman).
+- **Pas essayé sur de vrais hôtes**. Si tu en as un, à coller dans une
+  nouvelle session :
+  - `ls /sys/fs/cgroup/machine.slice /sys/fs/cgroup | grep -E 'machine-|nspawn|lxc.payload'`
+  - `sudo ls /etc/libvirt/qemu /var/lib/libvirt/qemu/snapshot`
+  - `sudo head -c 2000 /run/mirador-agent/root.json`
+  - Podman : `sudo curl -s --unix-socket /run/podman/podman.sock http://d/version | head -c 300`
+- **Reste** : bhyve et jails (FreeBSD).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

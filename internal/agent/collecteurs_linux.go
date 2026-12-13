@@ -68,6 +68,15 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	}
 	r.IgnorerCertificats(cfg.CertificatsIgnorer)
 	liste = append(liste, r)
+	// libvirt/KVM, Incus/LXD, LXC, nspawn (SPEC § 214.10) : invités en marche
+	// lus dans les cgroups, liste complète par l'assistant root. Placé après
+	// Racine : il lit son fichier du même passage.
+	if collect.Conteneur() == "" && collect.HyperviseursPresents("/", cfg.RacineSys) {
+		hv := collect.NewHyperviseurs(cfg.RacineSys)
+		hv.Racine = r.InvitesHV
+		r.Hyperviseurs = hv.VuInvites
+		liste = append(liste, hv)
+	}
 	if cfg.Systemd {
 		s := collect.NewSystemd(cfg.SystemdIgnorer)
 		if cfg.SystemdValidation {

@@ -783,6 +783,7 @@ config_relais() {
 # par l'agent (internal/agent/collect/docker.go, internal/agent/dockerlogs),
 # en GET :
 #   /_ping                  vérification par le script d'installation
+#   /version                moteur : Docker ou Podman (SPEC § 214.10)
 #   /containers/json        liste des conteneurs
 #   /containers/<id>/json   détail (nom, état, redémarrages, tty)
 #   /containers/<id>/stats  CPU, mémoire, réseau, disque
@@ -821,7 +822,7 @@ frontend relais
     # <id> : identifiant hexadécimal du conteneur (12 à 64 caractères) ;
     # préfixe de version de l'API facultatif (/v1.47/...). Chemin exact.
     acl lecture method GET
-    acl chemin_permis path -m reg '^(/v1[.][0-9]{1,3})?/(_ping|events|containers/json|containers/[0-9a-f]{12,64}/(json|stats|logs))$'
+    acl chemin_permis path -m reg '^(/v1[.][0-9]{1,3})?/(_ping|version|events|containers/json|containers/[0-9a-f]{12,64}/(json|stats|logs))$'
     http-request deny unless lecture chemin_permis
     # Seuls les refus sont journalisés (docker logs mirador-docker-proxy).
     http-request set-log-level silent
