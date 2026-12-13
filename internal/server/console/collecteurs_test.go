@@ -219,6 +219,31 @@ func TestSNMPInterface(t *testing.T) {
 	if !strings.Contains(string(doc2), "192.168.1.21:161") || strings.Count(string(doc2), "chiffre:v1:") != 2 {
 		t.Fatalf("adresse changée avec ses mots de passe : %s", doc2)
 	}
+	// v2c (SPEC § 214.6) : communauté obligatoire puis chiffrée, champs v3
+	// retirés, « non chiffré » affiché.
+	v2 := url.Values{"csrf": {csrf}, "action": {"snmp"}, "machine": {"nas"}, "adresse": {"192.168.1.21:161"}, "prereglage": {"standard"},
+		"version": {"2c"}, "utilisateur": {"mirador"}, "auth": {"SHA256"}, "chiffrement": {"AES"}}
+	b.post(c, "/machines/collecteur-lan", v2)
+	if d, _, _ := flotte.ConfigMachine(ctx, b.c.db, idC); strings.Contains(string(d), `"version":"2c"`) {
+		t.Fatalf("v2c sans communauté acceptée : %s", d)
+	}
+	v2.Set("communaute", "lecture-tres-secret")
+	b.post(c, "/machines/collecteur-lan", v2)
+	d2, _, _ := flotte.ConfigMachine(ctx, b.c.db, idC)
+	if !strings.Contains(string(d2), `"version":"2c"`) || strings.Contains(string(d2), "lecture-tres-secret") ||
+		strings.Contains(string(d2), `"utilisateur"`) || strings.Contains(string(d2), `"auth"`) || strings.Count(string(d2), "chiffre:v1:") != 1 {
+		t.Fatalf("v2c : %s", d2)
+	}
+	if _, corps, _ := b.get(c, "/machines/collecteur-lan"); !strings.Contains(corps, "non chiffré") || strings.Contains(corps, "lecture-tres-secret") {
+		t.Error("v2c : « non chiffré » absent ou communauté affichée")
+	}
+	// Retour en v3 : mots de passe à ressaisir (la communauté ne sert pas).
+	f.Set("mot_de_passe", "tres-secret-auth")
+	f.Set("cle_chiffrement", "tres-secret-priv")
+	b.post(c, "/machines/collecteur-lan", f)
+	if d, _, _ := flotte.ConfigMachine(ctx, b.c.db, idC); strings.Contains(string(d), "communaute") || !strings.Contains(string(d), `"utilisateur":"mirador"`) {
+		t.Fatalf("retour en v3 : %s", d)
+	}
 	f.Set("mot_de_passe", "")
 	f.Set("cle_chiffrement", "")
 	// Adresse publique refusée.

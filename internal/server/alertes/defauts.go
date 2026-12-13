@@ -96,6 +96,33 @@ func ReglesMirador() []Regle {
 			Resume:      "Carte de gestion de {{ $labels.instance }} illisible",
 			Description: "Le collecteur n'arrive plus à lire la carte (cause : page du collecteur, carte « Cartes de gestion »).",
 			Note:        "SPEC § 199"}),
+		// Schéma réseau, vue physique (SPEC § 214.6) : port d'un équipement
+		// relevé en SNMP retombé sous sa vitesse habituelle. Sans relevé
+		// SNMP, la règle ne voit rien.
+		m(Regle{Nom: "LienPlusLent", Groupe: "collecteurs", Intervalle: Duree(5 * time.Minute),
+			Expr:    exprLienPlusLent,
+			Pour:    Duree(15 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Port {{ $labels.ifName }} de {{ $labels.instance }} à {{ $value }} Mbit/s, plus lent que d'habitude",
+			Description: "La vitesse négociée du port (ifHighSpeed, relevé SNMP) est plus basse que la plus haute " +
+				"des 7 derniers jours, port branché : câble abîmé, prise mal enfoncée, appareil retombé en " +
+				"100 Mbit/s. Après 7 jours, la nouvelle vitesse devient l'habitude et l'alerte s'arrête. Que " +
+				"faire : changer le câble ou la prise ; le lien est en orange dans le schéma réseau (vue physique).",
+			Note: "SPEC § 214.6"}),
+		// Schéma réseau, hébergement (SPEC § 214.8) : instantané ESXi ou
+		// point de contrôle Hyper-V gardé plus de 7 jours. Valeur : son âge
+		// en secondes. Sans ESXi ni Hyper-V lus, la règle ne voit rien.
+		m(Regle{Nom: "InstantaneAncien", Groupe: "hebergement", Intervalle: Duree(15 * time.Minute),
+			Expr: `(time() - max by (instance, id) (mirador_invite_instantane_plus_ancien_horodatage)) ` +
+				`* on (instance, id) group_left (nom, type, plateforme) topk by (instance, id) (1, mirador_invite_info) > 7 * 86400`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.nom }} sur {{ $labels.instance }} garde un instantané depuis {{ $value | humanizeDuration }}",
+			Description: "Un instantané (ESXi) ou point de contrôle (Hyper-V) n'est pas une sauvegarde : tant qu'il " +
+				"existe, chaque écriture de la VM va dans un fichier à part qui grossit sans fin et la ralentit ; " +
+				"il peut remplir la banque de données. Que faire : le supprimer (ou le fusionner) une fois le " +
+				"changement validé ; un point de contrôle de « récupération » laissé par un logiciel de sauvegarde " +
+				"se supprime aussi. Seuil : 7 jours.",
+			Note: "SPEC § 214.8"}),
 		// Proxmox par l'agent (SPEC § 23.7) : invités lus dans les cgroups,
 		// noms par l'assistant root. Sans nœud Proxmox, ces règles ne voient rien.
 		m(Regle{Nom: "ProxmoxInviteCpuSature", Groupe: "proxmox",
@@ -451,6 +478,12 @@ func ReglesMirador() []Regle {
 				"machine ; après une longue coupure, l'alerte se termine seule."}),
 	}
 }
+
+// exprLienPlusLent : vitesse du port sous son maximum des 7 derniers
+// jours, port branché (ifOperStatus 1). Une vitesse nulle (port en train
+// de négocier) ne compte pas.
+const exprLienPlusLent = `ifHighSpeed > 0 and ifHighSpeed < max_over_time(ifHighSpeed[7d]) ` +
+	`and on (instance, ifIndex) ifOperStatus == 1`
 
 // infoInviteUnique : une seule série mirador_pve_invite_info par invité
 // (machine, id), pour le côté « un » d'un group_left (revue du 28/11, H1) :

@@ -38,7 +38,7 @@ func TestAssistantEtModules(t *testing.T) {
 	// Olvid gardé, IPAM et modèles automatiques activés.
 	v := url.Values{"csrf": {b.csrf(c, "/setup")}, "action": {"enregistrer"}, "langue": {"en"}, "langue_messages": {"en"},
 		"fuseau": {"America/New_York"}, "module_snmp": {"1"}, "module_unifi": {"1"}, "module_leazone": {"1"},
-		"module_olvid": {"1"}, "ipam": {"1"}, "modeles_auto": {"1"}, "suite": {"notifications"}}
+		"module_olvid": {"1"}, "module_schema": {"1"}, "ipam": {"1"}, "modeles_auto": {"1"}, "suite": {"notifications"}}
 	code, corps, h := b.post(c, "/setup", v)
 	if code != http.StatusSeeOther || h.Get("Location") != "/settings/notifications" {
 		t.Fatalf("assistant enregistré : %d %s %s", code, h.Get("Location"), corps)
@@ -71,7 +71,7 @@ func TestAssistantEtModules(t *testing.T) {
 	}
 	// Réglages › Interface : Docker revient, le reste ne change pas.
 	v = url.Values{"csrf": {b.csrf(c, "/settings/interface")}, "module_docker": {"1"}, "module_snmp": {"1"}, "module_unifi": {"1"},
-		"module_leazone": {"1"}, "module_olvid": {"1"}}
+		"module_leazone": {"1"}, "module_olvid": {"1"}, "module_schema": {"1"}}
 	if code, _, _ := b.post(c, "/settings/interface/modules", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}

@@ -21,6 +21,7 @@ import (
 	"mirador-stack/internal/collecteur/snmp"
 	"mirador-stack/internal/collecteur/sondes"
 	"mirador-stack/internal/collecteur/unifi"
+	"mirador-stack/internal/collecteur/vsphere"
 	essais "mirador-stack/internal/sondes"
 )
 
@@ -63,10 +64,10 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	// fichier local du collecteur (fichier de root, le serveur ne peut pas
 	// le changer) : aucune sonde demandée par le serveur n'est faite.
 	if !cfg.SondesActives && (len(cfg.Collecteur.Sondes) > 0 || len(cfg.Collecteur.Services) > 0 || cfg.Collecteur.PingIPAM != nil ||
-		len(cfg.Collecteur.Exporteurs) > 0 || cfg.Collecteur.Decouverte != nil || len(cfg.Collecteur.Bmc) > 0) && journal != nil {
+		len(cfg.Collecteur.Exporteurs) > 0 || cfg.Collecteur.Decouverte != nil || len(cfg.Collecteur.Bmc) > 0 || len(cfg.Collecteur.VSphere) > 0) && journal != nil {
 		journal.Warn("sondes demandées par le serveur ignorées (MIRADOR_SONDES=non)",
 			"certificats", len(cfg.Collecteur.Sondes), "services", len(cfg.Collecteur.Services),
-			"scan_ping", cfg.Collecteur.PingIPAM != nil, "exporteurs", len(cfg.Collecteur.Exporteurs), "decouverte", cfg.Collecteur.Decouverte != nil, "cartes_gestion", len(cfg.Collecteur.Bmc))
+			"scan_ping", cfg.Collecteur.PingIPAM != nil, "exporteurs", len(cfg.Collecteur.Exporteurs), "decouverte", cfg.Collecteur.Decouverte != nil, "cartes_gestion", len(cfg.Collecteur.Bmc), "vsphere", len(cfg.Collecteur.VSphere))
 	}
 	// Exporteurs Prometheus (SPEC § 178) : une tâche par exporteur, séries
 	// sous le nom de l'équipement rattaché, job = nom de l'exporteur. Même
@@ -103,6 +104,23 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 			case <-time.After(time.Duration(i) * 3 * time.Second):
 			}
 			bmc.Tourner(ctx, c, envoyer, journal)
+		}()
+	}
+	// Hôtes VMware ESXi / vCenter (API vSphere, SPEC § 214.8) : même veto
+	// (adresse choisie par le serveur) ; départs étalés.
+	for i, v := range cfg.Collecteur.VSphere {
+		if !cfg.SondesActives {
+			break
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Duration(i)*3*time.Second + time.Second):
+			}
+			vsphere.Tourner(ctx, v, envoyer, journal)
 		}()
 	}
 	// Scan ping de l'IPAM (SPEC § 163) : refusé par le même veto ; séries

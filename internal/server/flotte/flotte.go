@@ -47,6 +47,10 @@ type Options struct {
 	// ReveilAlertes : évalue les règles d'alerte tout de suite (panne vue
 	// par un agent, SPEC § 98) ; nil : rien.
 	ReveilAlertes func()
+	// Topologie : le module « Schéma réseau » est actif ; les collecteurs
+	// relèvent alors LLDP, CDP et la table des MAC de leurs équipements
+	// SNMP (SPEC § 214.6). nil : jamais.
+	Topologie func() bool
 }
 
 // Flotte : points d'entrée des machines (hors métriques et logs).

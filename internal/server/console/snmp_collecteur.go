@@ -15,27 +15,30 @@ import (
 	"mirador-stack/internal/server/flotte"
 )
 
-// SNMP v3 et sondes de certificats d'un collecteur dans l'interface
-// (SPEC § 23.15). Les mots de passe SNMP sont chiffrés avant d'être rangés,
-// jamais réaffichés ; laissés vides à la modification, ils sont gardés.
+// SNMP (v1, v2c, v3 : SPEC § 23.15, § 214.6) et sondes de certificats d'un
+// collecteur dans l'interface. Mots de passe et communautés SNMP chiffrés
+// avant d'être rangés, jamais réaffichés ; laissés vides à la
+// modification, ils sont gardés.
 
 // vueSNMP : bloc « SNMP et sondes » de la page d'un collecteur.
 type vueSNMP struct {
 	Cibles      []config.CibleSNMP // mots de passe jamais affichés
 	Sondes      string             // « adresse équipement [nom] » par ligne
 	Prereglages []string
+	Auths       []string // protocoles v3 (du plus sûr au plus ancien)
+	Chiffres    []string
 	UniFi       *config.UniFi // contrôleur UniFi (secrets jamais affichés)
 	UniFiCle    bool          // clé API (sinon compte local)
 }
 
 func (c *Console) snmpDe(ctx context.Context, m flotte.InfoMachine) vueSNMP {
-	v := vueSNMP{Prereglages: []string{"synology", "standard"}}
+	v := vueSNMP{Prereglages: []string{"synology", "standard"}, Auths: config.AuthSNMP, Chiffres: config.ChiffrementSNMP}
 	cfg, err := flotte.ConfigEffective(ctx, c.db, m.ID)
 	if err != nil || cfg.Collecteur == nil {
 		return v
 	}
 	for _, x := range cfg.Collecteur.SNMP {
-		x.MotDePasse, x.CleChiffre = "", ""
+		x.MotDePasse, x.CleChiffre, x.Communaute = "", "", ""
 		v.Cibles = append(v.Cibles, x)
 	}
 	var lignes []string
@@ -95,8 +98,27 @@ func (c *Console) postSNMP(q *req, m flotte.InfoMachine, action string) (string,
 	}
 	switch action {
 	case "snmp":
-		cible := config.CibleSNMP{Machine: f("machine"), Adresse: f("adresse"), Prereglage: f("prereglage"), Utilisateur: f("utilisateur"),
-			Auth: f("auth"), Chiffrement: f("chiffrement")}
+		cible := config.CibleSNMP{Machine: f("machine"), Adresse: f("adresse"), Prereglage: f("prereglage")}
+		// Seuls les champs de la version et du niveau choisis sont gardés
+		// (le formulaire les montre tous, sans script).
+		var secretsVoulus []string // champs secrets attendus
+		switch f("version") {
+		case config.SNMPv1, config.SNMPv2c:
+			cible.Version = f("version")
+			secretsVoulus = []string{"communaute"}
+		default:
+			cible.Utilisateur = f("utilisateur")
+			switch f("niveau") {
+			case config.NoAuthNoPriv:
+				cible.Niveau = config.NoAuthNoPriv
+			case config.AuthNoPriv:
+				cible.Niveau, cible.Auth = config.AuthNoPriv, f("auth")
+				secretsVoulus = []string{"mot_de_passe"}
+			default:
+				cible.Auth, cible.Chiffrement = f("auth"), f("chiffrement")
+				secretsVoulus = []string{"mot_de_passe", "cle_chiffrement"}
+			}
+		}
 		if v := f("intervalle"); v != "" {
 			d, err := time.ParseDuration(v)
 			if err != nil {
@@ -104,7 +126,6 @@ func (c *Console) postSNMP(q *req, m flotte.InfoMachine, action string) (string,
 			}
 			cible.Intervalle = config.Duree(d)
 		}
-		mdp, cleCh := q.r.PostFormValue("mot_de_passe"), q.r.PostFormValue("cle_chiffrement")
 		err := modifier(func(col map[string]any) error {
 			liste, _ := col["snmp"].([]any)
 			var garde []any
@@ -116,11 +137,14 @@ func (c *Console) postSNMP(q *req, m flotte.InfoMachine, action string) (string,
 				}
 				garde = append(garde, e)
 			}
-			// Mots de passe : nouveaux (chiffrés), sinon ceux déjà rangés.
-			for _, s := range []struct {
-				clair, champ string
-				dest         *string
-			}{{mdp, "mot_de_passe", &cible.MotDePasse}, {cleCh, "cle_chiffrement", &cible.CleChiffre}} {
+			// Mots de passe et communauté : nouveaux (chiffrés), sinon ceux
+			// déjà rangés.
+			dest := map[string]*string{"mot_de_passe": &cible.MotDePasse, "cle_chiffrement": &cible.CleChiffre, "communaute": &cible.Communaute}
+			for _, champ := range secretsVoulus {
+				s := struct {
+					clair, champ string
+					dest         *string
+				}{q.r.PostFormValue(champ), champ, dest[champ]}
 				if s.clair == "" {
 					if ancien == nil {
 						return errors.New("mots de passe SNMP obligatoires pour un nouvel équipement")
@@ -133,7 +157,11 @@ func (c *Console) postSNMP(q *req, m flotte.InfoMachine, action string) (string,
 					*s.dest, _ = ancien[s.champ].(string)
 					continue
 				}
-				if len(s.clair) < 8 || len(s.clair) > 64 {
+				if s.champ == "communaute" {
+					if len(s.clair) > 64 || strings.ContainsAny(s.clair, " \t\r\n\x00") {
+						return errors.New("communauté SNMP de 1 à 64 caractères, sans espace")
+					}
+				} else if len(s.clair) < 8 || len(s.clair) > 64 {
 					return errors.New("mots de passe SNMP de 8 à 64 caractères")
 				}
 				chiffre, err := flotte.ChiffrerSecretSNMP(c.opt.Cle, s.clair)

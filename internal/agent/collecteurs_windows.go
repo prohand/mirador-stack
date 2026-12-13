@@ -22,6 +22,10 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewUname(),
 		collect.NewServicesWindows(),
 	}
+	// Hyper-V (SPEC § 214.8) : seulement si le rôle est installé.
+	if collect.HyperVPresent() {
+		liste = append(liste, collect.NewHyperV())
+	}
 	// Checks des modèles (HTTP, TCP, certificat, fichier…) : ceux qui lisent
 	// /proc (processus) répondent « en erreur » sous Windows.
 	if cfg.ChecksActifs && len(cfg.Checks) > 0 {

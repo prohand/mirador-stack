@@ -18,6 +18,7 @@ import (
 
 const (
 	appareils = `{"data":[{"name":"Borne salon","mac":"aa:01","type":"uap","model":"U6LR","version":"6.6.77","ip":"192.168.1.30","state":1,
+"uplink":{"uplink_mac":"aa:02","uplink_remote_port":1,"type":"wire","speed":1000},
 "uptime":86400,"upgradable":true,"user-num_sta":7,"guest-num_sta":1,"rx_bytes":1000,"tx_bytes":2000,"system-stats":{"cpu":"12.5","mem":"40"},
 "radio_table_stats":[{"name":"wifi0","radio":"ng","cu_total":35}],"general_temperature":52},
 {"name":"Switch bureau","mac":"aa:02","type":"usw","model":"USL8LP","version":"7.0","ip":"192.168.1.31","state":1,"uptime":3600,
@@ -25,7 +26,7 @@ const (
 "port_table":[{"port_idx":1,"name":"Port 1","rx_bytes":5,"tx_bytes":6,"rx_errors":2,"speed":1000,"poe_power":"3.5"}]},
 {"name":"Borne garage","mac":"aa:03","type":"uap","state":0}]}`
 	clients = `{"data":[{"name":"Téléphone","mac":"bb:01","is_wired":false,"essid":"Maison","ap_mac":"aa:01","radio":"na","signal":-61,
-"satisfaction":96,"uptime":1200,"rx_bytes":10,"tx_bytes":20},{"hostname":"pc-bureau","mac":"bb:02","ip":"192.168.1.42","is_wired":true,"uptime":99},
+"satisfaction":96,"uptime":1200,"rx_bytes":10,"tx_bytes":20},{"hostname":"pc-bureau","mac":"bb:02","ip":"192.168.1.42","is_wired":true,"uptime":99,"sw_mac":"aa:02","sw_port":3},
 {"name":"Imprimante bureau","hostname":"HP1234","mac":"bb:03","ip":"192.168.1.43","is_wired":true,"uptime":50}]}`
 	sante = `{"data":[{"subsystem":"wlan","num_disconnected":1},{"subsystem":"lan","num_disconnected":0}]}`
 )
@@ -133,6 +134,11 @@ func TestReleveUniFi(t *testing.T) {
 			// « alias » (SPEC § 164) : nom d'hôte seul → false ; alias saisi → true.
 			"mirador_unifi_client_info|name=pc-bureau|alias=false|mac=bb:02|ip=192.168.1.42|site_name=default":        1,
 			"mirador_unifi_client_info|name=Imprimante bureau|alias=true|mac=bb:03|ip=192.168.1.43|site_name=default": 1,
+			// Vue physique (SPEC § 214.6) : borne branchée au port 1 du switch
+			// à 1 Gbit/s ; PC au port 3 ; téléphone sur la borne.
+			"mirador_unifi_lien_info|name=Borne salon|mac=aa:01|parent_mac=aa:02|parent_port=1|type=filaire|genre=equipement|site_name=default": 1000,
+			"mirador_unifi_lien_info|name=pc-bureau|mac=bb:02|parent_mac=aa:02|parent_port=3|type=filaire|genre=client|site_name=default":       0,
+			"mirador_unifi_lien_info|name=Téléphone|mac=bb:01|parent_mac=aa:01|parent_port=|type=wifi|genre=client|site_name=default":           0,
 		}
 		for k, v := range attendus {
 			if got, ok := p[k]; !ok || got != v {

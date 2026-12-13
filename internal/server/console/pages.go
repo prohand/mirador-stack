@@ -93,6 +93,7 @@ func (c *Console) routesPages() {
 	c.routesBandePassante() // demande du 30/11
 	c.routesExplorer()      // demande du 04/12 (SPEC § 149)
 	c.routesIpam()          // demande du 08/12 (SPEC § 158)
+	c.routesSchema()        // demande du 12/12 (SPEC § 214)
 	c.routesModeles()
 	c.routesModelesPerso()
 	c.routesTheme()
@@ -1246,7 +1247,9 @@ func (c *Console) postMachine(q *req) {
 		// Exporteurs Prometheus d'un collecteur (SPEC § 178).
 		"prom": true, "prom_retirer": true,
 		// Cartes de gestion d'un collecteur (SPEC § 199).
-		"bmc": true, "bmc_retirer": true, "bmc_epingler": true}
+		"bmc": true, "bmc_retirer": true, "bmc_epingler": true,
+		// Hôtes VMware d'un collecteur (SPEC § 214.8).
+		"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true}
 	if sensible[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
@@ -1431,6 +1434,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#bmc"
 		ok, err = c.postBmc(q, m, action)
+	case "vsphere", "vsphere_retirer", "vsphere_epingler":
+		// Hôtes VMware du collecteur (SPEC § 214.8), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#vsphere"
+		ok, err = c.postVSphere(q, m, action)
 	case "prom", "prom_retirer":
 		// Exporteurs Prometheus du collecteur (SPEC § 178), carte de l'onglet « Collecte ».
 		m, trouve := c.machine(q)

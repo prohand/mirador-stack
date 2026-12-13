@@ -96,6 +96,7 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"conservation_reduction_annulee":   "Réduction de la conservation annulée",
 	"sites_types":                      "Listes des sites, types et groupes changées",
 	"export_configuration":             "Configuration exportée",
+	"export_schema":                    "Schéma réseau exporté (%s)",
 	"audit_purge":                      "Ancien journal d'audit purgé",
 	"cles_publiques":                   "Clés publiques de signature changées",
 	"depot_versions":                   "Dépôt des versions changé",

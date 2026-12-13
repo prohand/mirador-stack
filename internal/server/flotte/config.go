@@ -246,9 +246,10 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 		}
 		// Même règle pour Leazone et le scan ping de l'IPAM (SPEC § 163)
 		// et pour les exporteurs Prometheus (SPEC § 178) et la découverte
-		// des services (SPEC § 197).
+		// des services (SPEC § 197), les cartes de gestion (SPEC § 199) et
+		// les hôtes VMware (SPEC § 214.8).
 		if m.Type == "collecteur" {
-			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte, config.CapaciteBmc} {
+			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte, config.CapaciteBmc, config.CapaciteVSphere} {
 				// Ici, la capacité porte le nom de la clé.
 				if ACapacite(capacitesDe(r), cle) {
 					continue
@@ -256,6 +257,12 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 				if doc, etag, err = retirerCleCollecteur(doc, etag, cle); err != nil {
 					return nil, "", err
 				}
+			}
+			// SNMP v1/v2c, niveaux v3 et topologie (SPEC § 214.6) : selon la
+			// capacité du collecteur et l'état du module « Schéma réseau ».
+			topo := f.opt.Topologie != nil && f.opt.Topologie()
+			if doc, etag, err = adapterSNMP(doc, etag, ACapacite(capacitesDe(r), config.CapaciteSNMP2), topo); err != nil {
+				return nil, "", err
 			}
 			// Collecteur d'avant les secours Leazone (SPEC § 164) : il
 			// refuserait le champ « leazone.secours » ; il lit le principal seul.

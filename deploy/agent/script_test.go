@@ -449,13 +449,13 @@ func TestListeBlancheRelais(t *testing.T) {
 		t.Fatal("liste blanche introuvable dans config_relais")
 	}
 	re := regexp.MustCompile(m[1])
-	for _, c := range []string{"/_ping", "/events", "/v1.47/events", "/containers/json", "/containers/0123456789ab/json",
+	for _, c := range []string{"/_ping", "/version", "/v1.41/version", "/events", "/v1.47/events", "/containers/json", "/containers/0123456789ab/json",
 		"/v1.47/containers/0123456789abcdef/stats", "/containers/0123456789ab/logs"} {
 		if !re.MatchString(c) {
 			t.Errorf("%s refusé", c)
 		}
 	}
-	for _, c := range []string{"/events/x", "/eventsx", "/containers/0123456789ab/archive", "/containers/0123456789ab/export",
+	for _, c := range []string{"/events/x", "/eventsx", "/versionx", "/version/x", "/containers/0123456789ab/archive", "/containers/0123456789ab/export",
 		"/containers/0123456789ab/exec", "/images/json", "/volumes", "/exec/abc/start", "/containers/create"} {
 		if re.MatchString(c) {
 			t.Errorf("%s permis", c)

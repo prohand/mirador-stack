@@ -358,6 +358,14 @@ type Appareil struct {
 	TemperatureGenerale Nombre       `json:"general_temperature"`
 	Ports               Ports        `json:"port_table"`
 	Radios              Radios       `json:"radio_table_stats"`
+	// Uplink : où l'appareil est branché (switch parent et son port, ou
+	// borne parente en maillage Wi-Fi) ; vue physique (SPEC § 214.6).
+	Uplink struct {
+		Mac         string `json:"uplink_mac"`
+		PortDistant Nombre `json:"uplink_remote_port"`
+		Type        string `json:"type"` // wire, wireless
+		Vitesse     Nombre `json:"speed"`
+	} `json:"uplink"`
 }
 
 // Temperature : une sonde de température d'un appareil.
@@ -426,6 +434,9 @@ type ClientUniFi struct {
 	Uptime       Nombre `json:"uptime"`
 	Rx           Nombre `json:"rx_bytes"`
 	Tx           Nombre `json:"tx_bytes"`
+	// Switch et port d'un client filaire (vue physique, SPEC § 214.6).
+	SwMac  string `json:"sw_mac"`
+	SwPort Nombre `json:"sw_port"`
 }
 
 // Sous : santé d'un sous-système (wlan, lan, wan…).

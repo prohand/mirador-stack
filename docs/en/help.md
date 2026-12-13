@@ -317,6 +317,63 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Start**: nothing until there are ~5 days of history. Adjustable
   (delay, severity, disabling) in Rules.
 
+<a id="schema-reseau"></a>
+## Network map
+
+- **What it is**: the *Network map* page, drawn automatically from what
+  mirador already knows (SPEC § 214). Can be turned off in
+  Settings › Interface › Modules: unchecked, nothing is computed or read.
+- **Logical**: IPAM subnets and their addresses.
+- **Hosting**: hosts, VMs, LXC and containers. Sources: Proxmox, ESXi,
+  Hyper-V, libvirt/KVM, Incus, LXD, LXC, nspawn, Docker and Podman (see
+  [Linux hypervisors](help.md#hyperviseurs-linux)).
+- **Physical** (cables, ports): what is plugged into which port of which
+  switch. Sources, any brand:
+  - SNMP reading of the switches on the collector page (v1, v2c or v3):
+    LLDP, CDP (old Cisco) and the MAC table are read automatically,
+    every 5 min;
+  - UniFi controller (access points, switches, wired and Wi-Fi clients).
+  - Solid line: cable seen; dashed: deduced (unmanaged switch when
+    several devices are behind one port, VM without an agent).
+- **Alert** *LienPlusLent* (warning): connected port whose speed has
+  been lower than usual (highest of the last 7 days) for 15 min, often
+  a damaged cable or a loose plug. The link turns orange on the map.
+- **Throughput (live)**: the physical map with the throughput of each
+  link, updated every 30 s for 15 min ("Stop" link to end it sooner).
+  - Colour by link usage: green under 50%, orange 50 to 80%, red over
+    80%; grey: throughput unknown.
+  - ↓ to the device, ↑ to its parent (bit/s).
+  - Throughput read on switch ports (SNMP, UniFi), otherwise on the
+    machine's main network card (agent). The WAN is shown if the router
+    has the agent.
+  - Click a device: its throughput and the last hour's curve.
+
+<a id="schema-export"></a>
+## Network map: zoom, full screen, exports
+
+- **Zoom**: − and + buttons above the map, or Ctrl + wheel; "Fit" goes
+  back to the card's width (in full screen: the whole map visible).
+  Zoomed map: drag it with the mouse to move it.
+- **Full screen**: "Full screen" button, Esc to leave. Clicking an
+  element opens its details on top, on the right (× to close).
+- **Export** (menu above the map): the view and site shown.
+  - **SVG image**: the map as on screen (same groups folded or
+    unfolded), sharp at any size. Standalone file, no links.
+  - **PNG image**: the same image, made by the browser (needs
+    JavaScript).
+  - **draw.io**: to open in diagrams.net (draw.io), editable boxes and
+    links. The **complete** map: nothing folded ("+ N others"
+    unfolded), laid out automatically.
+  - **GraphML**: the complete map for yEd (boxes laid out) or Gephi.
+  - **CSV**: one line per element, then one per link, for a
+    spreadsheet (";" separator).
+  - **JSON**: every detail, for a script: `elements` (id, genre, nom,
+    etat, site, parent, ip, mac, machine, infos) and `liens` (source,
+    cible, genre, ports, speed, throughput in the Throughput tab).
+- Every export is recorded in the **Audit** log ("Network map
+  exported").
+- Same rights as the page: any account that sees it can export.
+
 <a id="sondes"></a>
 ## Probes
 
@@ -465,3 +522,127 @@ Series: `up`, `mirador_bmc_info`, `mirador_bmc_allume`,
 `mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur`,
 `mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info`,
 `mirador_releve_erreur{motif}` on failure.
+
+<a id="vsphere"></a>
+## Collector: VMware hosts (ESXi, vCenter)
+
+Collector page › Collection tab › **VMware hosts** › « + Read a VMware
+host » (SPEC § 214.8). The host must first be a device attached to the
+collector (« Collected devices » block).
+
+- **What is read**, through the vSphere API (SOAP, the only one on a
+  standalone ESXi):
+  - each VM: powered on or not, processors, memory, processor used,
+    operating system, VMware Tools state, **snapshots** (count and date
+    of the oldest);
+  - the host: processor and memory used;
+  - datastores: size, free space, mounted or not.
+
+  VMs appear in **Network map › Hosting**. Templates are left out.
+  **Read only**: never any action on the VMs.
+- **Account**: on the ESXi (Host › Actions › Permissions), create a
+  local user and give it the **« Read-only »** role at the root. On a
+  vCenter: same role, at the vCenter level, with « Propagate to
+  children ».
+- **Address**: `192.168.1.30` or `https://192.168.1.30:443`.
+- **Certificate**: an ESXi certificate is often self-signed. Without a
+  fingerprint it is not verified; once the host has been read, the
+  « Pin this certificate » button fixes it: any other is refused.
+- **Password**: encrypted on the server, never shown again. Changing the
+  address or the user requires typing it again.
+- **Session**: opened once, kept between two readings (no login every
+  2 min in the host's logs), closed when stopping.
+- **Interval**: 2 min by default (1 to 15 min). 20 hosts at most.
+- **Alert**: *InstantaneAncien* (warning): a snapshot (ESXi) or
+  checkpoint (Hyper-V) older than 7 days. A lasting snapshot grows
+  endlessly and slows the VM down.
+- A collector with `MIRADOR_SONDES=non` reads no host.
+
+Series (job `vsphere`): `up`, `mirador_vsphere_info`,
+`mirador_vsphere_hote_cpu_ratio`, `mirador_vsphere_hote_memoire_octets`,
+`mirador_vsphere_banque_octets`, `mirador_vsphere_banque_libre_octets`,
+`mirador_vsphere_banque_accessible`, `mirador_vsphere_certificat_info`,
+`mirador_invite_*` (common guest format),
+`mirador_releve_erreur{motif}` on failure.
+
+<a id="hyperv"></a>
+## Windows agent: Hyper-V virtual machines
+
+On a Windows host with the Hyper-V role, the agent reads the VMs from
+WMI (SPEC § 214.8): state, processors, startup memory, processor used,
+guest operating system, integration services (heartbeat),
+**checkpoints** (count and date of the oldest). VMs appear in
+**Network map › Hosting**. Reads only: the agent never calls a WMI
+action (no start, no stop, no checkpoint).
+
+**Rights**: Windows only lets administrators and the local
+**« Hyper-V Administrators »** group read the VMs. The agent runs
+without rights (account `NT SERVICE\mirador-agent`): by default it sees
+Hyper-V but reads nothing, and the host panel says « VMs not read:
+rights to grant to the agent account ». To read the VMs, on the host, in
+an administrator PowerShell:
+
+```powershell
+# « Hyper-V Administrators » group (S-1-5-32-578, same in every language)
+Add-LocalGroupMember -SID S-1-5-32-578 -Member "NT SERVICE\mirador-agent"
+Restart-Service mirador-agent
+```
+
+To undo:
+
+```powershell
+Remove-LocalGroupMember -SID S-1-5-32-578 -Member "NT SERVICE\mirador-agent"
+Restart-Service mirador-agent
+```
+
+- **What this group allows**: Hyper-V has no « read-only » right. This
+  group can also start, stop, change or delete VMs. The agent does not
+  use that, but a compromised agent could: only do it if this host's VMs
+  must appear.
+- **Rhythm**: at the agent's slow rhythm (1 min), 7 WMI queries.
+- **Alert**: *InstantaneAncien*: a checkpoint older than 7 days
+  (including a « recovery » checkpoint left by backup software).
+- **Not yet**: memory used by each VM (only the startup memory).
+
+Series: `mirador_hyperv_vms`, `mirador_hyperv_releve_erreur{motif}`
+(`droits` or `wmi`), `mirador_invite_*` (platform `hyperv`).
+
+<a id="hyperviseurs-linux"></a>
+## Linux agent: libvirt/KVM, Incus, LXD, nspawn, Podman
+
+The Linux agent finds the VMs and containers of these hypervisors on its
+own (SPEC § 214.10). They appear in **Network map › Hosting**, like the
+Proxmox ones. Nothing to set, no right to give.
+
+- **Running**: read by the agent in the kernel cgroups, every minute:
+  CPU and memory used, limits.
+- **Full list** (stopped VMs, vCPUs, planned memory, system, snapshots):
+  read by the root helper, every 15 min, read only:
+  - libvirt/KVM: XML files of the VMs (`/etc/libvirt/qemu`) and of the
+    snapshots. No connection to libvirtd;
+  - Incus / LXD: local API, through its Unix socket, GET only (all
+    projects);
+  - nspawn: machines stored in `/var/lib/machines`.
+- **Without the root helper**: only running guests, without snapshots.
+- **Plain LXC** (no Incus or LXD): running containers, named "LXC".
+- **Podman**: same read-only relay as Docker (compatible API), detected
+  on its own ("Podman" instead of "Docker" in the map). The install
+  script mounts the Docker socket: with Podman, the `podman-docker`
+  package provides this socket, or give the address of a relay with
+  `--docker-proxy` (not yet tried on a real Podman).
+- **Alert** *InstantaneAncien*: libvirt or Incus snapshot older than
+  7 days.
+- **Not yet**: bhyve and jails (FreeBSD), libvirt VMs in session mode
+  (non root), libvirt LXC.
+
+Check on the host (paste the output in a new session if something is
+missing):
+
+```sh
+ls /sys/fs/cgroup/machine.slice /sys/fs/cgroup | grep -E 'machine-|nspawn|lxc.payload'
+sudo ls /etc/libvirt/qemu /var/lib/libvirt/qemu/snapshot
+sudo head -c 2000 /run/mirador-agent/root.json
+```
+
+Series: `mirador_invite_*` (platforms `libvirt`, `incus`, `lxd`, `lxc`,
+`nspawn`), `mirador_conteneurs_moteur_info{moteur,version}`.

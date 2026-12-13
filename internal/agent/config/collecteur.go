@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -53,6 +54,9 @@ type Collecteur struct {
 	// Bmc : cartes de gestion des serveurs (iDRAC, iLO, Redfish, IPMI ;
 	// SPEC § 199).
 	Bmc []Bmc `json:"bmc,omitempty"`
+	// VSphere : hôtes VMware ESXi (ou vCenter) lus par l'API vSphere en
+	// lecture seule (SPEC § 214.8).
+	VSphere []VSphere `json:"vsphere,omitempty"`
 	// Decouverte : ports courants essayés sur les appareils du LAN (SPEC
 	// § 197), posé par le serveur. nil : coupée (défaut).
 	Decouverte *Decouverte `json:"decouverte,omitempty"`
@@ -117,19 +121,85 @@ func validerUniFi(u *UniFi, connus map[string]bool) error {
 	return nil
 }
 
-// CibleSNMP : un équipement relevé en SNMP v3, en lecture seule, avec une
-// liste d'OID figée dans le code (préréglage). Authentification et
-// chiffrement obligatoires (authPriv).
+// CibleSNMP : un équipement relevé en SNMP, en lecture seule, avec une
+// liste d'OID figée dans le code (préréglage).
+//
+// Compatibilité maximale (demande du 12/12, SPEC § 214.6) : SNMP v1, v2c
+// et v3 (authPriv, authNoPriv, noAuthNoPriv), tous les protocoles connus de
+// gosnmp. Défaut et conseil : v3 authPriv (SHA-2 + AES). Les modes faibles
+// (v1, v2c, sans chiffrement, MD5, DES) restent possibles pour les vieux
+// équipements, signalés « non chiffré » ou « faible » dans l'interface.
 type CibleSNMP struct {
-	Machine     string `json:"machine"`              // équipement rattaché (instance)
-	Adresse     string `json:"adresse"`              // IP du LAN[:port] (161 par défaut)
-	Prereglage  string `json:"prereglage"`           // « synology » ou « standard »
-	Utilisateur string `json:"utilisateur"`          // utilisateur SNMP v3 (lecture seule)
-	Auth        string `json:"auth"`                 // SHA, SHA256, SHA512
-	MotDePasse  string `json:"mot_de_passe"`         // authentification (chiffré sur le serveur)
-	Chiffrement string `json:"chiffrement"`          // AES, AES256
-	CleChiffre  string `json:"cle_chiffrement"`      // chiffrement (chiffré sur le serveur)
-	Intervalle  Duree  `json:"intervalle,omitempty"` // 30 s à 10 min (défaut 60 s)
+	Machine     string `json:"machine"`                   // équipement rattaché (instance)
+	Adresse     string `json:"adresse"`                   // IP du LAN[:port] (161 par défaut)
+	Prereglage  string `json:"prereglage"`                // « synology » ou « standard »
+	Version     string `json:"version,omitempty"`         // "3" (défaut, vide), "2c" ou "1"
+	Communaute  string `json:"communaute,omitempty"`      // v1 et v2c (chiffrée sur le serveur)
+	Niveau      string `json:"niveau,omitempty"`          // v3 : authPriv (défaut, vide), authNoPriv, noAuthNoPriv
+	Utilisateur string `json:"utilisateur,omitempty"`     // v3 : utilisateur (lecture seule)
+	Auth        string `json:"auth,omitempty"`            // v3 : MD5, SHA, SHA224, SHA256, SHA384, SHA512
+	MotDePasse  string `json:"mot_de_passe,omitempty"`    // v3 : authentification (chiffré sur le serveur)
+	Chiffrement string `json:"chiffrement,omitempty"`     // v3 : DES, AES, AES192, AES256, AES192C, AES256C
+	CleChiffre  string `json:"cle_chiffrement,omitempty"` // v3 : chiffrement (chiffré sur le serveur)
+	Intervalle  Duree  `json:"intervalle,omitempty"`      // 30 s à 10 min (défaut 60 s)
+	// Topologie : relever aussi LLDP, CDP, la table des MAC et l'état des
+	// ports (vue physique du schéma réseau, SPEC § 214.6). Posé par le
+	// serveur quand le module « Schéma réseau » est actif ; jamais saisi.
+	Topologie bool `json:"topologie,omitempty"`
+}
+
+// CapaciteSNMP2 : annoncée par un collecteur qui comprend SNMP v1/v2c, les
+// trois niveaux v3, tous les protocoles et le champ « topologie »
+// (SPEC § 214.6). Un plus ancien refuserait toute sa configuration : le
+// serveur ne lui envoie que les relevés v3 qu'il connaît, sans topologie.
+const CapaciteSNMP2 = "snmp2"
+
+// AncienAuthSNMP, AncienChiffrementSNMP : protocoles compris par un
+// collecteur sans CapaciteSNMP2.
+var (
+	AncienAuthSNMP        = []string{"SHA", "SHA256", "SHA512"}
+	AncienChiffrementSNMP = []string{"AES", "AES256"}
+)
+
+// Versions et niveaux SNMP (valeurs normalisées).
+const (
+	SNMPv1       = "1"
+	SNMPv2c      = "2c"
+	SNMPv3       = "3"
+	AuthPriv     = "authPriv"
+	AuthNoPriv   = "authNoPriv"
+	NoAuthNoPriv = "noAuthNoPriv"
+)
+
+// VersionSNMP : version effective ("" = v3).
+func (c CibleSNMP) VersionSNMP() string {
+	if c.Version == "" {
+		return SNMPv3
+	}
+	return c.Version
+}
+
+// NiveauSNMP : niveau v3 effectif ("" = authPriv).
+func (c CibleSNMP) NiveauSNMP() string {
+	if c.Niveau == "" {
+		return AuthPriv
+	}
+	return c.Niveau
+}
+
+// Securite : « chiffre » (v3 authPriv avec AES et SHA), « faible » (v3
+// avec MD5 ou DES, cassables ; v3 authNoPriv : réponses lisibles sur le
+// réseau) ou « clair » (v1, v2c, noAuthNoPriv : rien n'est protégé).
+// Affiché à côté du relevé. SHA-1 (« SHA ») reste « chiffre » : HMAC-SHA1
+// n'est pas cassé, et c'est le défaut de beaucoup d'équipements (Synology).
+func (c CibleSNMP) Securite() string {
+	switch {
+	case c.VersionSNMP() != SNMPv3 || c.NiveauSNMP() == NoAuthNoPriv:
+		return "clair"
+	case c.NiveauSNMP() == AuthNoPriv || c.Auth == "MD5" || c.Chiffrement == "DES":
+		return "faible"
+	}
+	return "chiffre"
 }
 
 // Sonde : certificat TLS d'un service du LAN (lu sans être validé : seule
@@ -152,11 +222,31 @@ const (
 // Prereglages : listes d'OID connues du collecteur.
 var Prereglages = map[string]bool{"synology": true, "standard": true}
 
+// AuthSNMP, ChiffrementSNMP : protocoles v3 acceptés (tous ceux de gosnmp),
+// du plus sûr au plus ancien (ordre des listes de l'interface).
 var (
-	reUtilisateurSNMP = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,32}$`)
-	authSNMP          = map[string]bool{"SHA": true, "SHA256": true, "SHA512": true}
-	chiffrementSNMP   = map[string]bool{"AES": true, "AES256": true}
+	AuthSNMP        = []string{"SHA256", "SHA512", "SHA384", "SHA224", "SHA", "MD5"}
+	ChiffrementSNMP = []string{"AES", "AES256", "AES192", "AES256C", "AES192C", "DES"}
 )
+
+var reUtilisateurSNMP = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,32}$`)
+
+// communauteValide : communauté v1/v2c de 1 à 64 caractères imprimables,
+// ou valeur encore chiffrée.
+func communauteValide(s string) bool {
+	if strings.HasPrefix(s, PrefixeSecretChiffre) {
+		return len(s) <= tailleMaxSecretChiffre
+	}
+	if len(s) < 1 || len(s) > 64 {
+		return false
+	}
+	for _, r := range s {
+		if r < 0x21 || r > 0x7e {
+			return false
+		}
+	}
+	return true
+}
 
 // secretValide : 8 à 64 caractères (SNMP v3), ou valeur encore chiffrée
 // (configuration telle que rangée sur le serveur).
@@ -204,7 +294,7 @@ var reHoteLAN = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$`)
 var ControleLAN func(reseau, adresse string, c syscall.RawConn) error = adresses.Controle(
 	func(ip net.IP) bool { return !adresses.Privee(ip) }, "hors du LAN refusée")
 
-// validerSNMP : cibles SNMP (équipements connus, authPriv obligatoire).
+// validerSNMP : cibles SNMP (équipements connus, sécurité cohérente).
 func validerSNMP(cibles []CibleSNMP, connus map[string]bool) error {
 	if len(cibles) > MaxCiblesSNMP {
 		return fmt.Errorf("snmp : %d équipements au plus", MaxCiblesSNMP)
@@ -219,19 +309,66 @@ func validerSNMP(cibles []CibleSNMP, connus map[string]bool) error {
 			return fmt.Errorf("%s : en double", quoi)
 		case !Prereglages[c.Prereglage]:
 			return fmt.Errorf("%s : préréglage inconnu (synology, standard)", quoi)
-		case !reUtilisateurSNMP.MatchString(c.Utilisateur):
-			return fmt.Errorf("%s : utilisateur SNMP invalide", quoi)
-		case !authSNMP[c.Auth] || !chiffrementSNMP[c.Chiffrement]:
-			return fmt.Errorf("%s : authentification (SHA, SHA256, SHA512) et chiffrement (AES, AES256) obligatoires", quoi)
-		case !secretValide(c.MotDePasse) || !secretValide(c.CleChiffre):
-			return fmt.Errorf("%s : mots de passe SNMP de 8 à 64 caractères", quoi)
 		case c.Intervalle != 0 && (time.Duration(c.Intervalle) < 30*time.Second || time.Duration(c.Intervalle) > 10*time.Minute):
 			return fmt.Errorf("%s : intervalle de 30 s à 10 min", quoi)
+		}
+		if err := validerSecuriteSNMP(c); err != nil {
+			return fmt.Errorf("%s : %w", quoi, err)
 		}
 		if _, err := hoteDuLAN(c.Adresse, true); err != nil {
 			return fmt.Errorf("%s : %w", quoi, err)
 		}
 		vus[c.Machine] = true
+	}
+	return nil
+}
+
+// validerSecuriteSNMP : version, niveau, protocoles et secrets cohérents.
+// Un champ qui ne sert pas à la version choisie doit être vide (rien
+// d'inutile ne part vers le collecteur).
+func validerSecuriteSNMP(c CibleSNMP) error {
+	switch c.VersionSNMP() {
+	case SNMPv1, SNMPv2c:
+		if !communauteValide(c.Communaute) {
+			return errors.New("communauté SNMP de 1 à 64 caractères (sans espace) obligatoire")
+		}
+		if c.Niveau != "" || c.Utilisateur != "" || c.Auth != "" || c.MotDePasse != "" || c.Chiffrement != "" || c.CleChiffre != "" {
+			return errors.New("SNMP v1 et v2c : utilisateur et mots de passe v3 inutiles")
+		}
+		return nil
+	case SNMPv3:
+	default:
+		return errors.New("version SNMP inconnue (1, 2c, 3)")
+	}
+	if c.Communaute != "" {
+		return errors.New("SNMP v3 : pas de communauté")
+	}
+	if !reUtilisateurSNMP.MatchString(c.Utilisateur) {
+		return errors.New("utilisateur SNMP invalide")
+	}
+	auth := slices.Contains(AuthSNMP, c.Auth)
+	priv := slices.Contains(ChiffrementSNMP, c.Chiffrement)
+	switch c.NiveauSNMP() {
+	case AuthPriv:
+		if !auth || !priv {
+			return errors.New("authentification et chiffrement obligatoires (authPriv)")
+		}
+		if !secretValide(c.MotDePasse) || !secretValide(c.CleChiffre) {
+			return errors.New("mots de passe SNMP de 8 à 64 caractères")
+		}
+	case AuthNoPriv:
+		if !auth || c.Chiffrement != "" || c.CleChiffre != "" {
+			return errors.New("authNoPriv : authentification seule (pas de chiffrement)")
+		}
+		if !secretValide(c.MotDePasse) {
+			return errors.New("mot de passe SNMP de 8 à 64 caractères")
+		}
+	case NoAuthNoPriv:
+		if c.Auth != "" || c.MotDePasse != "" || c.Chiffrement != "" || c.CleChiffre != "" {
+			return errors.New("noAuthNoPriv : ni authentification ni chiffrement")
+		}
+	default:
+		return errors.New("niveau SNMP v3 inconnu (authPriv, authNoPriv, noAuthNoPriv)")
 	}
 	return nil
 }
@@ -420,6 +557,9 @@ func (c *Collecteur) Valider() error {
 		return err
 	}
 	if err := validerBmc(c.Bmc, connus); err != nil {
+		return err
+	}
+	if err := validerVSphere(c.VSphere, connus); err != nil {
 		return err
 	}
 	if err := validerLeazone(c.Leazone, connus); err != nil {

@@ -3126,6 +3126,186 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test ./...`, `TestScriptMiradorParties` (avec `node
   --check`), 37 pages ouvertes dans Chromium sans erreur.
 
+## Schéma réseau, lot 1 (SPEC § 214) **[Validé]**
+
+- Nouvelle page **Schéma réseau** (`/network-map`), dans le menu après
+  IPAM, dessinée toute seule :
+  - **Logique** : Internet → site → un cadre par sous-réseau de l'IPAM
+    avec ses adresses ; inconnus en orange, machines en alerte en rouge ;
+  - **Hébergement** : hôte Proxmox → VM et LXC → conteneurs ; hôtes
+    Docker → conteneurs ; « + N autres » au-delà de 10 VM.
+- Clic sur un élément : volet de détail à droite. Aucun JavaScript
+  nécessaire.
+- VM reliée à sa machine du parc par le **nom** (sans majuscules ni
+  domaine).
+- Refusée aux comptes limités à un site ou un groupe (comme l'IPAM).
+- Coût (200 machines, 2 000 adresses, 100 invités, 300 conteneurs) :
+  11 à 35 ms par page, 6 à 8 Mio de mémoire passagère, rien de gardé.
+- Tests : `go test ./...`, `make verif`, gosec réussis ; essai réel dans
+  Chromium (clair et sombre), sans erreur.
+- Retours du 12/12 :
+  - module **désactivable** : décoché, la page répond 404 et rien n'est
+    calculé (SPEC § 214.5) ;
+  - **générique** : hébergement par sources (une par plateforme), plan
+    revu pour toutes les marques (SPEC § 214.4).
+
+## Schéma réseau, lot 2 : vue physique (SPEC § 214.6) **[Validé le 13/12]**
+
+- **SNMP compatible au maximum** (collecteur) : v1, v2c (communauté) et
+  v3 aux trois niveaux ; SHA-256/512/384/224, SHA, MD5 ; AES, AES-192,
+  AES-256 (et variantes Cisco), DES. Défaut inchangé : v3 `authPriv`.
+  Badges « non chiffré » / « faible » dans la liste. Essai réel contre
+  net-snmp 5.9 (sandbox) : 13 combinaisons sur 13.
+- **Topologie par les normes** (toutes marques), relevée toutes les
+  5 min si le module est actif : LLDP (et LLDP-V2), CDP, table des MAC
+  (Q-BRIDGE, BRIDGE), IF-MIB (nom, vitesse, état).
+- **UniFi** en plus : uplink des équipements, port des clients filaires,
+  borne des clients Wi-Fi.
+- **Onglet Physique** (câbles, ports) : Internet → routeur → switchs →
+  appareils, ports et vitesses ; switch non géré déduit (pointillés) ;
+  VM sans agent rattachées par leur MAC virtuelle ; « N clients Wi-Fi » ;
+  cadre « Branchement inconnu » ; volet (branché sur, port, vu par…).
+- **Alerte `LienPlusLent`** (avertissement) : port branché sous sa
+  vitesse des 7 derniers jours depuis 15 min ; lien en orange.
+- **Le collecteur doit être mis à jour** (capacité `snmp2`) : un ancien
+  collecteur garde seulement ses cibles v3 `authPriv`, sans topologie.
+- Coût mesuré :
+  - serveur, cas extrême (10 switchs de 48 ports, ~600 appareils,
+    200 switchs non gérés) : 27 ms par page (cache gardé), 65 ms (vidé),
+    12 à 14 Mio passagers, rien de gardé ;
+  - collecteur : 2,9 ms de CPU et 2 Mio passagers par switch de
+    48 ports toutes les 5 min (≈ 0,001 % d'un cœur) ;
+  - stockage : ~1 100 séries de plus par switch de 48 ports.
+  - Objectifs RAM/CPU respectés (rien de permanent ajouté).
+- Tests : `go test ./...` réussi ; essai réel dans Chromium (clair et
+  sombre, CSP active), sans erreur dans la console.
+- Reste : lot 3 (autres hyperviseurs), lot 4 (exports, zoom).
+
+## Schéma réseau : onglet « Débits (direct) » (SPEC § 214.7) **[Validé le 13/12]**
+
+- Nouvel onglet **Débits (direct)** (maquette validée le 13/12) : le
+  schéma physique avec le débit de chaque lien (↓ vers l'appareil,
+  ↑ vers son parent).
+  - Couleur selon l'occupation : vert < 50 %, orange 50 à 80 %,
+    rouge > 80 % ; gris si inconnu.
+  - Débit WAN sur le nuage Internet (routeur avec agent).
+  - Chiffres : Internet, liens saturés, liens chargés, plus gros débit.
+  - Volet : liens les plus chargés ; clic sur un appareil : débit et
+    courbe de la dernière heure.
+- Mise à jour toutes les **30 s**, seule la zone du schéma est
+  rechargée ; arrêt tout seul au bout de **15 min** (la session n'est
+  pas gardée ouverte sans fin), lien « Arrêter ».
+- Rien de nouveau à collecter : compteurs SNMP (IF-MIB), UniFi et
+  carte principale des agents, déjà relevés.
+- Coût mesuré (cas extrême : 10 switchs de 48 ports, 200 machines) :
+  87 ms par page (cache vidé), 29 ms (gardé), 13 à 17 Mio passagers,
+  rien de gardé ; ≈ 0,3 % d'un cœur par écran ouvert. Coût nul sans
+  page ouverte. Objectifs RAM/CPU respectés.
+- Tests : `go test ./...`, `make verif` réussis ; essai réel dans
+  Chromium (clair et sombre, CSP active), rechargement partiel et arrêt
+  au bout de 15 min vérifiés, sans erreur.
+
+## Schéma réseau, lot 3 : ESXi, Hyper-V, adapté au parc (SPEC § 214.8) **[Validé le 13/12]**
+
+- **Tout s'adapte aux sites et au parc** (maquette validée le 13/12) :
+  seulement les onglets qui ont des données, un cadre par site, un nuage
+  Internet par routeur, chiffres du haut selon les sources présentes.
+- **ESXi / vCenter par l'API vSphere**, lu par le collecteur : bloc
+  « Hôtes VMware » de la page du collecteur (compte « Lecture seule »,
+  mot de passe chiffré, certificat épinglable). VM, hôte, banques de
+  données, instantanés. Client SOAP écrit à la main (pas govmomi).
+- **Hyper-V par l'agent Windows** (WMI, SELECT seulement) : VM, vCPU,
+  mémoire de démarrage, charge, système, services d'intégration,
+  **points de contrôle**.
+  - **Droits** : l'agent reste sans droits par défaut ; Hyper-V est alors
+    signalé « VM non lues : droits à donner ». Pour lire les VM, ajouter
+    `NT SERVICE\mirador-agent` au groupe « Administrateurs Hyper-V »
+    (commande dans l'aide). Ce groupe peut aussi agir sur les VM :
+    choix validé le 13/12 (rien par défaut, ajout à la main).
+- **Alerte** *InstantaneAncien* : instantané ou point de contrôle de plus
+  de 7 jours (217 règles, 214 actives).
+- **Mesures** :
+  - collecteur, une lecture vSphere : 20 VM → 5,6 ms et 0,44 Mio
+    alloués ; 600 VM → 111 ms et 11,6 Mio (passagers) ; ≈ 0,005 % d'un
+    cœur pour 20 VM toutes les 2 min ;
+  - binaires : collecteur +156 Kio, agent Windows +157 Kio ;
+  - serveur : 3 requêtes de plus par vue Hébergement (cache de 20 s),
+    6 à l'ouverture du volet d'un hôte ; rien sans ESXi ni Hyper-V.
+  - Objectifs RAM/CPU/I/O respectés.
+- **Tests** : `go test ./...` réussi ; client vSphere essayé contre le
+  simulateur officiel vcsim (ESXi seul, vCenter de 600 VM, mauvais mot de
+  passe, session expirée, instantanés). Lecture WMI : compilée et
+  vérifiée pour Windows, calculs testés sous Linux.
+- **Pas essayé sur du vrai matériel** (ni ESXi ni Hyper-V chez
+  l'utilisateur). Si un jour il y en a un, à coller dans une nouvelle
+  session :
+  - ESXi : la page du collecteur (état du bloc « Hôtes VMware ») et le
+    volet de l'hôte dans Schéma réseau › Hébergement ;
+  - Hyper-V, en PowerShell administrateur sur l'hôte :
+    `Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_ComputerSystem -Filter "Caption='Virtual Machine'" | Select Name, ElementName, EnabledState`
+    puis
+    `Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemSettingData | Select VirtualSystemIdentifier, VirtualSystemType, CreationTime`.
+
+## Schéma réseau, lot 4 : exports, zoom, plein écran (SPEC § 214.9) **[Validé le 13/12]**
+
+- **Maquette validée le 13/12** (« 1. Oui 2. Ok 3. Oui 4 oui 5. Oui »).
+- **Exports** (menu « Exporter » au-dessus du dessin) :
+  - SVG et PNG : ce qui est à l'écran ; le PNG est fait dans le
+    navigateur à partir du SVG ;
+  - draw.io, GraphML, CSV, JSON : le schéma complet, rien de replié ;
+    draw.io et GraphML déjà placés (boîtes et liens qui ne se croisent
+    pas), données de chaque élément dans les attributs ;
+  - chaque export est **noté dans l'audit** (format, vue, site) ; si
+    l'audit échoue, l'export est refusé ;
+  - mêmes droits que la page (comptes limités refusés).
+- **Zoom** : − / + / Ajuster, Ctrl + molette, glisser pour se déplacer ;
+  gardé au rafraîchissement de l'onglet Débits.
+- **Plein écran** : le volet s'ouvre par-dessus, à droite, sans
+  recharger la page ; × pour le fermer.
+- **Mesures** (200 machines, 2 000 adresses, 100 invités, 300 conteneurs,
+  10 switchs) :
+  - un export : 6 à 27 ms, comme une page, seulement au clic ;
+  - le plus gros : draw.io/GraphML de la vue Logique, 1,8 à 1,9 Mo,
+    ≈ 23 Mio alloués le temps du calcul, rendus juste après ;
+  - PNG : rien sur le serveur ;
+  - binaire du serveur : +188 Kio ; JS : 4,2 Ko compressé ;
+  - rien en tâche de fond, rien gardé en mémoire (sauf ~10 Kio de
+    styles pour le SVG). Objectifs RAM/CPU/I/O respectés.
+- **Tests** : `go test ./...` réussi ; essais dans un navigateur
+  (simulation locale) : 6 téléchargements, zoom, plein écran, volet,
+  retour arrière, page sans JS.
+
+## Schéma réseau, lot 5 : libvirt/KVM, Incus/LXD, nspawn, Podman (SPEC § 214.10) **[Validé le 13/12, pas de vrai hôte pour essayer]**
+
+- **Demande** : « Fais tout comme tu le souhaites » (13/12).
+- **Ce qui marche tout seul**, dans Schéma réseau › Hébergement :
+  - libvirt/KVM, Incus, LXD, LXC seul, nspawn : VM et conteneurs, en
+    marche ou arrêtés, vCPU, mémoire, processeur, système, instantanés ;
+  - Podman : reconnu derrière le relais Docker, écrit « Podman ».
+- **Aucun droit en plus pour l'agent** : cgroups (lisibles par tous)
+  chaque minute ; le reste par l'assistant root toutes les 15 min
+  (fichiers XML de libvirt, API Incus en GET, `/var/lib/machines`).
+- Alerte *InstantaneAncien* : marche aussi pour libvirt et Incus.
+- Relais Docker : `/version` ajouté à la liste blanche (relais recréé à
+  la prochaine installation).
+- **Mesures** :
+  - agent : 0,8 ms par minute pour 100 invités en marche (93 Kio
+    passagers) ; rien sans hyperviseur ;
+  - assistant root : 12 ms toutes les 15 min pour 200 invités (5,6 Mio
+    passagers) ;
+  - binaires : agent +64 Kio, serveur +4 Kio.
+  - Objectifs RAM/CPU/I/O respectés.
+- **Tests** : `go test ./...` réussi (faux cgroups, faux fichiers
+  libvirt, fausse API Incus sur un socket Unix, faux Podman).
+- **Pas essayé sur de vrais hôtes**. Si tu en as un, à coller dans une
+  nouvelle session :
+  - `ls /sys/fs/cgroup/machine.slice /sys/fs/cgroup | grep -E 'machine-|nspawn|lxc.payload'`
+  - `sudo ls /etc/libvirt/qemu /var/lib/libvirt/qemu/snapshot`
+  - `sudo head -c 2000 /run/mirador-agent/root.json`
+  - Podman : `sudo curl -s --unix-socket /run/podman/podman.sock http://d/version | head -c 300`
+- **bhyve et jails (FreeBSD)** : remis à plus tard, sur demande (aucun
+  chez l'utilisateur, rien pour les essayer ; SPEC § 214.10).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

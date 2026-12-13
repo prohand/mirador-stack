@@ -16,7 +16,8 @@
 //     (mémoire, pas de disque) et s'arrête ;
 //   - l'agent lit ce fichier et envoie les valeurs.
 //
-// L'assistant n'ouvre aucune connexion réseau. L'agent ne le modifie jamais :
+// L'assistant n'ouvre aucune connexion réseau (seul échange : l'API locale
+// d'Incus / LXD, par son socket Unix, en GET, SPEC § 214.10). L'agent ne le modifie jamais :
 // c'est l'assistant lui-même qui se remplace par la version signée de l'agent,
 // après avoir revérifié la signature en root (SPEC.md § 22.5 ; refusé avec
 // MIRADOR_MAJ_RACINE=non). De la configuration distante, il ne lit qu'UNE
@@ -25,6 +26,7 @@
 package racine
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -53,8 +55,10 @@ type Resultat struct {
 	// Tâches Proxmox VE / Proxmox Backup Server (sauvegardes…), SPEC § 80.
 	Taches []TacheProxmox `json:"taches,omitempty"`
 	// PBS : datastores de Proxmox Backup Server (SPEC § 198, format 8).
-	PBS     []DatastorePBS `json:"pbs,omitempty"`
-	Erreurs []string       `json:"erreurs,omitempty"`
+	PBS []DatastorePBS `json:"pbs,omitempty"`
+	// Invités de libvirt, Incus / LXD et nspawn (SPEC § 214.10, format 9).
+	InvitesHV []InviteHV `json:"invites_hv,omitempty"`
+	Erreurs   []string   `json:"erreurs,omitempty"`
 }
 
 // TailleMaxFichier borne la lecture du fichier par l'agent.
@@ -153,6 +157,13 @@ func Mesurer(cfg config.Agent, maintenant time.Time, precedent *Resultat, prog p
 		r.Erreurs = append(r.Erreurs, "datastores PBS : "+err.Error())
 	}
 	r.PBS = pbs
+	// Hyperviseurs Linux (SPEC § 214.10 ; rien sans eux : dossiers et
+	// sockets absents).
+	hv, errs := lireHyperviseurs(context.Background())
+	for _, err := range errs {
+		r.Erreurs = append(r.Erreurs, err.Error())
+	}
+	r.InvitesHV = hv
 	return r
 }
 

@@ -95,3 +95,57 @@ func TestNetFlowValider(t *testing.T) {
 		}
 	}
 }
+
+// SNMP compatible maximum (SPEC § 214.6) : chaque version et chaque niveau
+// n'acceptent que les champs qui lui servent ; sécurité affichée.
+func TestSecuriteSNMP(t *testing.T) {
+	base := func(c CibleSNMP) Collecteur {
+		c.Machine, c.Adresse, c.Prereglage = "sw1", "192.168.1.2", "standard"
+		return Collecteur{Equipements: []string{"sw1"}, SNMP: []CibleSNMP{c}}
+	}
+	bons := map[string]CibleSNMP{
+		"v1":                {Version: "1", Communaute: "public"},
+		"v2c":               {Version: "2c", Communaute: "lecture-seule"},
+		"v3 défaut":         {Utilisateur: "mirador", Auth: "SHA", MotDePasse: "motdepasse", Chiffrement: "AES", CleChiffre: "clechiffre"},
+		"v3 MD5 DES":        {Version: "3", Utilisateur: "m", Auth: "MD5", MotDePasse: "motdepasse", Chiffrement: "DES", CleChiffre: "clechiffre"},
+		"v3 SHA384 AES192C": {Utilisateur: "m", Auth: "SHA384", MotDePasse: "motdepasse", Chiffrement: "AES192C", CleChiffre: "clechiffre"},
+		"v3 authNoPriv":     {Niveau: "authNoPriv", Utilisateur: "m", Auth: "SHA256", MotDePasse: "motdepasse"},
+		"v3 noAuthNoPriv":   {Niveau: "noAuthNoPriv", Utilisateur: "m"},
+		"v2c chiffrée":      {Version: "2c", Communaute: PrefixeSecretChiffre + "abc"},
+	}
+	for nom, c := range bons {
+		cc := base(c)
+		if err := cc.Valider(); err != nil {
+			t.Errorf("%s refusé : %v", nom, err)
+		}
+	}
+	mauvais := map[string]CibleSNMP{
+		"version inconnue":      {Version: "4", Communaute: "public"},
+		"v2c sans communauté":   {Version: "2c"},
+		"v2c communauté espace": {Version: "2c", Communaute: "a b"},
+		"v2c avec utilisateur":  {Version: "2c", Communaute: "public", Utilisateur: "m"},
+		"v3 avec communauté":    {Utilisateur: "m", Auth: "SHA", MotDePasse: "motdepasse", Chiffrement: "AES", CleChiffre: "clechiffre", Communaute: "public"},
+		"v3 sans chiffrement":   {Utilisateur: "m", Auth: "SHA", MotDePasse: "motdepasse"},
+		"v3 protocole inconnu":  {Utilisateur: "m", Auth: "SHA1", MotDePasse: "motdepasse", Chiffrement: "AES", CleChiffre: "clechiffre"},
+		"v3 mot de passe court": {Utilisateur: "m", Auth: "SHA", MotDePasse: "court", Chiffrement: "AES", CleChiffre: "clechiffre"},
+		"authNoPriv avec clé":   {Niveau: "authNoPriv", Utilisateur: "m", Auth: "SHA", MotDePasse: "motdepasse", Chiffrement: "AES", CleChiffre: "clechiffre"},
+		"noAuthNoPriv avec mdp": {Niveau: "noAuthNoPriv", Utilisateur: "m", MotDePasse: "motdepasse"},
+		"niveau inconnu":        {Niveau: "tout", Utilisateur: "m"},
+		"v3 sans utilisateur":   {Niveau: "noAuthNoPriv"},
+	}
+	for nom, c := range mauvais {
+		cc := base(c)
+		if err := cc.Valider(); err == nil {
+			t.Errorf("%s accepté", nom)
+		}
+	}
+	for c, attendu := range map[*CibleSNMP]string{
+		{Version: "2c"}: "clair", {Niveau: "noAuthNoPriv"}: "clair", {Niveau: "authNoPriv", Auth: "SHA256"}: "faible",
+		{Auth: "MD5", Chiffrement: "AES"}: "faible", {Auth: "SHA", Chiffrement: "DES"}: "faible",
+		{Auth: "SHA", Chiffrement: "AES"}: "chiffre", {Auth: "SHA512", Chiffrement: "AES256"}: "chiffre",
+	} {
+		if g := c.Securite(); g != attendu {
+			t.Errorf("Securite(%+v) = %s, attendu %s", *c, g, attendu)
+		}
+	}
+}

@@ -14,13 +14,26 @@
 //  - session expirée (écran mural) : un bandeau le dit, avec le lien vers
 //    la page de connexion ; plus de rechargement.
 // Textes : attributs data-txt-* de [data-maj-age], traduits par le serveur.
+//
+// Schéma réseau, onglet Débits (SPEC § 214.7) : deux attributs de plus sur
+// la balise <script>, facultatifs :
+//  - data-cible : sélecteur CSS de la seule partie remplacée (le menu et le
+//    reste de la page ne bougent pas) ; absent : toute la page ;
+//  - data-duree-max : secondes après lesquelles le rechargement s'arrête
+//    (une page oubliée ne garde pas la session ouverte) ; le texte
+//    data-txt-fin de [data-maj-age] le dit.
+// Après chaque remplacement, l'événement « mirador:recharge » est envoyé au
+// document (le schéma réseau y remet son zoom, SPEC § 214.9).
 // Sans JavaScript : <noscript><meta refresh></noscript> dans la page.
 "use strict";
 (function () {
   var script = document.currentScript;
   var s = parseInt((script && script.getAttribute("data-intervalle")) || "30", 10);
   if (!(s >= 10)) { s = 30; }
-  var dernier = Date.now(), prochain = dernier + s * 1000, enCours = false, echec = false, fini = false;
+  var cible = (script && script.getAttribute("data-cible")) || "";
+  var dureeMax = parseInt((script && script.getAttribute("data-duree-max")) || "0", 10) || 0;
+  var dernier = Date.now(), prochain = dernier + s * 1000, enCours = false, echec = false, fini = false, expire = false;
+  var debut = dernier;
   function texte(el, nom, defaut) { return el.getAttribute("data-txt-" + nom) || defaut; }
   // afficher : âge de la dernière mise à jour réussie.
   function afficher() {
@@ -30,6 +43,7 @@
     var duree = age < 60 ? age + " s" : Math.floor(age / 60) + " min";
     var t = texte(el, "age", "mis à jour il y a %s").replace("%s", duree);
     if (echec) { t += " · " + texte(el, "erreur", "serveur injoignable : nouvel essai bientôt"); }
+    if (expire) { t = texte(el, "fin", "rechargement arrêté"); }
     el.textContent = t;
     el.classList.toggle("vieux", age > 120);
   }
@@ -50,6 +64,12 @@
   }
   function recharger() {
     if (enCours || fini || document.hidden) { return; }
+    if (dureeMax > 0 && Date.now() - debut > dureeMax * 1000) {
+      fini = true;
+      expire = true;
+      afficher();
+      return;
+    }
     enCours = true;
     fetch(location.href, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store" })
       .then(function (r) {
@@ -65,9 +85,17 @@
         // serveur (gabarit échappé) et la CSP interdit tout script en ligne.
         var doc = new DOMParser().parseFromString(html, "text/html");
         if (!doc.body || !doc.body.firstElementChild) { throw new Error("page vide"); }
-        document.body.replaceChildren.apply(document.body, Array.prototype.slice.call(doc.body.childNodes));
-        document.body.className = doc.body.className;
+        if (cible) {
+          var neuf = doc.querySelector(cible), ancien = document.querySelector(cible);
+          if (!neuf || !ancien) { throw new Error("partie absente"); }
+          ancien.replaceWith(document.importNode(neuf, true));
+        } else {
+          document.body.replaceChildren.apply(document.body, Array.prototype.slice.call(doc.body.childNodes));
+          document.body.className = doc.body.className;
+        }
         if (doc.title) { document.title = doc.title; }
+        // Les scripts de la page remettent leur état (zoom du schéma réseau).
+        document.dispatchEvent(new CustomEvent("mirador:recharge"));
         dernier = Date.now();
         prochain = dernier + s * 1000;
         echec = false;

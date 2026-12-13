@@ -55,6 +55,9 @@ var entreesMenu = []entreeMenu{
 	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
 	// passante, seulement si activé.
 	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
+	// Schéma réseau (demande du 12/12, SPEC § 214) : après IPAM, module
+	// masquable (affiché d'office).
+	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema"},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
@@ -316,7 +319,7 @@ func (p *Page) optionActive(option string) bool {
 		return p.Explorer
 	case "ipam":
 		return p.Ipam
-	case "docker", "bande_passante": // modules masquables (SPEC § 167)
+	case "docker", "bande_passante", "schema": // modules masquables (SPEC § 167, § 214)
 		return !p.Caches[option]
 	}
 	return option == ""

@@ -49,11 +49,18 @@ var (
 	}
 	tablesInterfaces = []table{
 		{entree: "1.3.6.1.2.1.31.1.1.1", etiquette: "ifName", colEtiq: "1.3.6.1.2.1.31.1.1.1.1", garderIndex: "ifIndex",
-			colonnes: []colonne{{"6", "ifHCInOctets", false}, {"10", "ifHCOutOctets", false}}},
+			// ifHighSpeed (Mbit/s) : vitesse négociée, pour la vue physique et
+			// l'alerte « lien plus lent que prévu » (SPEC § 214.6).
+			colonnes: []colonne{{"6", "ifHCInOctets", false}, {"10", "ifHCOutOctets", false}, {"15", "ifHighSpeed", false}}},
 		{entree: "1.3.6.1.2.1.2.2.1", etiquette: "ifName", colEtiq: "1.3.6.1.2.1.31.1.1.1.1", garderIndex: "ifIndex",
-			colonnes: []colonne{{"13", "ifInDiscards", false}, {"14", "ifInErrors", false}, {"19", "ifOutDiscards", false}, {"20", "ifOutErrors", false}}},
+			// ifOperStatus : 1 branché, 2 débranché…
+			colonnes: []colonne{{"8", "ifOperStatus", false}, {"13", "ifInDiscards", false}, {"14", "ifInErrors", false}, {"19", "ifOutDiscards", false}, {"20", "ifOutErrors", false}}},
 	}
 )
+
+// tableOctets32 : compteurs 32 bits d'IF-MIB, pour SNMP v1 seulement.
+var tableOctets32 = table{entree: "1.3.6.1.2.1.2.2.1", etiquette: "ifName", colEtiq: "1.3.6.1.2.1.31.1.1.1.1", garderIndex: "ifIndex",
+	colonnes: []colonne{{"10", "ifInOctets", false}, {"16", "ifOutOctets", false}}}
 
 // prereglages : « standard » (tout équipement SNMP) et « synology »
 // (SYNOLOGY-SYSTEM/DISK/RAID/UPS/SERVICES/STORAGEIO-MIB).
