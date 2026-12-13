@@ -132,5 +132,8 @@
   "%d hôte(s)": "%d host(s)",
   "SANS SITE": "NO SITE",
   "SITE %s": "SITE %s",
-  "sur %d sites": "on %d sites"
+  "sur %d sites": "on %d sites",
+  "%d accès Internet": "%d Internet access(es)",
+  "%d sans mesure": "%d not measured",
+  "HORS SITE": "OUTSIDE SITES"
 }

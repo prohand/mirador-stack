@@ -567,3 +567,74 @@ func TestDebitsFonctions(t *testing.T) {
 		t.Errorf("filtreInstances : %s", f)
 	}
 }
+
+// Tout s'adapte aux sites et au parc (SPEC § 214.8) : onglets sans
+// données cachés, un cadre par site, cases seulement si utiles ; ESXi et
+// Hyper-V au format commun mirador_invite_*.
+func TestSchemaAdapteSitesEtParc(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	inv := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	b.metriquesSimulees(t, []serieTest{
+		{inv("mirador_pve_invite_info", "pve-a", "id", "101", "type", "qemu", "nom", "web", "noeud", "pve-a"), constante(1)},
+		{inv("mirador_pve_invite_en_marche", "pve-a", "id", "101", "type", "qemu"), constante(1)},
+		{inv("mirador_invite_info", "esxi-a", "plateforme", "esxi", "id", "12", "type", "vm", "nom", "sql", "systeme", "Debian", "outils", "anciens"), constante(1)},
+		{inv("mirador_invite_en_marche", "esxi-a", "id", "12"), constante(1)},
+		{inv("mirador_invite_info", "hv-b", "plateforme", "hyperv", "id", "6f3c2a1e-8b4d-4e2a-9c1f-0a1b2c3d4e5f", "type", "vm", "nom", "dc", "systeme", "Windows Server 2022", "outils", "ok"), constante(1)},
+		{inv("mirador_invite_en_marche", "hv-b", "id", "6f3c2a1e-8b4d-4e2a-9c1f-0a1b2c3d4e5f"), constante(1)},
+		{inv("mirador_invite_coeurs", "hv-b", "id", "6f3c2a1e-8b4d-4e2a-9c1f-0a1b2c3d4e5f"), constante(2)},
+		{inv("node_docker_container_running", "docker-b", "name", "traefik", "restart_policy", "always"), constante(1)},
+	})
+	b.machinesApprouvees(t, "pve-a", "hv-b", "docker-b", "nas")
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('esxi-a', 'approuvee', 'equipement', 1, ?)`, b.h.maintenant().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []string{
+		`UPDATE machines SET site = 'alpha' WHERE nom IN ('pve-a', 'esxi-a')`,
+		`UPDATE machines SET site = 'beta' WHERE nom IN ('hv-b', 'docker-b')`,
+	} {
+		if _, err := b.c.db.Exec(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Sans vue demandée : la seule vue qui a des données (pas d'IPAM, pas
+	// de câblage relevé), et seulement son onglet.
+	_, corps, _ := b.get(cl, "/network-map")
+	for _, attendu := range []string{
+		"SITE ALPHA · 2 HÔTES", "SITE BETA · 2 HÔTES", "SANS SITE", ">nas<",
+		"ESXi · 1 VM · SNMP", "Hyper-V · 1 VM", "VM · 2 vCPU", // GUID masqué
+		"sur 2 sites", "Sans sauvegarde", "2 VM non suivie",
+	} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("tous les sites : %q absent", attendu)
+		}
+	}
+	for _, absent := range []string{"Logique (IP, VLAN)", "Physique (câbles, ports)", "Débits (direct)", "VM 6f3c"} {
+		if strings.Contains(corps, absent) {
+			t.Errorf("tous les sites : %q présent", absent)
+		}
+	}
+	// Site beta : pas de Proxmox → pas de case « Sans sauvegarde » ; VM
+	// seules → titre « VM » ; pas de cadre de site.
+	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&site=beta")
+	for _, attendu := range []string{">VM<", "Conteneurs", ">dc<", ">traefik<"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("site beta : %q absent", attendu)
+		}
+	}
+	for _, absent := range []string{"Sans sauvegarde", "VM et LXC", "SITE BETA", ">sql<"} {
+		if strings.Contains(corps, absent) {
+			t.Errorf("site beta : %q présent", absent)
+		}
+	}
+	// Volet d'une VM ESXi : système, outils à mettre à jour, sauvegarde
+	// non suivie.
+	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=g%3Aesxi-a%2F12")
+	for _, attendu := range []string{"VM 12 sur esxi-a · ESXi", "Debian", "à mettre à jour", "non suivie par mirador"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("volet ESXi : %q absent", attendu)
+		}
+	}
+}

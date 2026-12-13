@@ -80,6 +80,7 @@ func exprVitesseCarte(filtre string) string {
 // wanDebits : débit Internet, lu sur la carte de la route par défaut du
 // routeur (machine à agent : OPNsense, pfSense, Linux…).
 type wanDebits struct {
+	racine    *appareilPhys // routeur racine de son arbre
 	routeur   string
 	bas, haut float64 // bit/s
 	vitesse   float64 // Mbit/s (0 : inconnue)
@@ -95,7 +96,7 @@ func (w wanDebits) occupation() float64 {
 }
 
 // lireDebits : débits de chaque lien de l'arbre (et du WAN).
-func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) wanDebits {
+func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wanDebits {
 	// Compteurs des ports : entrée, sortie (vues par le port ; -1 : absent).
 	cpt := map[string]*[2]float64{}
 	noter := func(cle string, i int, v float64) {
@@ -150,16 +151,19 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) wanD
 			sansCompteur = append(sansCompteur, a)
 		}
 	}
-	// Cartes des machines à agent : appareils sans compteur, et WAN.
-	var r *appareilPhys
-	if len(p.racines) > 0 && p.racines[0].genre == genreRouteur && p.racines[0].machine != "" {
-		r = p.racines[0]
+	// Cartes des machines à agent : appareils sans compteur, et WAN de
+	// chaque routeur racine (un par site en général).
+	var routeurs []*appareilPhys
+	for _, r := range p.racines {
+		if r.genre == genreRouteur && r.machine != "" {
+			routeurs = append(routeurs, r)
+		}
 	}
 	var noms []string
 	for _, a := range sansCompteur {
 		noms = append(noms, a.machine)
 	}
-	if r != nil {
+	for _, r := range routeurs {
 		noms = append(noms, r.machine)
 	}
 	cartes := map[string]*[3]float64{} // machine → reçu, envoyé (bit/s), vitesse (Mbit/s)
@@ -196,14 +200,25 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) wanD
 			l.occ = max(l.bas, l.haut) / (l.vitesse * 1e6)
 		}
 	}
-	w := wanDebits{}
-	if r != nil {
-		w.routeur = r.nom
+	var ws []wanDebits
+	for _, r := range routeurs {
+		w := wanDebits{racine: r, routeur: r.nom}
 		if x := cartes[r.machine]; x != nil && x[0] >= 0 && x[1] >= 0 {
 			w.bas, w.haut, w.vitesse, w.ok = x[0], x[1], x[2], true
 		}
+		ws = append(ws, w)
 	}
-	return w
+	return ws
+}
+
+// wanDe : WAN mesuré du routeur racine r (nil : aucun).
+func wanDe(ws []wanDebits, r *appareilPhys) *wanDebits {
+	for i := range ws {
+		if ws[i].racine == r {
+			return &ws[i]
+		}
+	}
+	return nil
 }
 
 // niveauOcc : classe CSS d'une occupation (vide : inconnue).
@@ -254,8 +269,18 @@ func (q *req) fleches(bas, haut float64) string {
 	return "↓ " + q.debitCourt(bas) + " ↑ " + q.debitCourt(haut)
 }
 
+// insecable : « ↓ 127 M ↑ 21 M » ne se coupe qu'entre ses deux moitiés
+// (espaces insécables entre flèche, nombre et unité).
+func insecable(s string) string {
+	m := strings.Fields(s)
+	if len(m) != 6 {
+		return s
+	}
+	return strings.Join(m[:3], "\u00a0") + " " + strings.Join(m[3:], "\u00a0")
+}
+
 // chiffresDebits : cases du haut de l'onglet.
-func (c *Console) chiffresDebits(q *req, p *physique, w wanDebits) []chiffreSchema {
+func (c *Console) chiffresDebits(q *req, p *physique, ws []wanDebits) []chiffreSchema {
 	satures, charges := 0, 0
 	var plus *appareilPhys
 	for _, a := range p.appareils {
@@ -274,8 +299,26 @@ func (c *Console) chiffresDebits(q *req, p *physique, w wanDebits) []chiffreSche
 		}
 	}
 	internet := chiffreSchema{Titre: q.T("Internet"), Valeur: "—", Bas: q.T("débit inconnu : il faut l'agent sur le routeur")}
-	if w.ok {
-		internet.Valeur, internet.Bas = q.fleches(w.bas, w.haut), q.Tf("WAN de %s", w.routeur)
+	// Plusieurs accès (un routeur par site) : la somme, et combien.
+	var w wanDebits
+	mesures := 0
+	for _, x := range ws {
+		if x.ok {
+			mesures++
+			w.bas += x.bas
+			w.haut += x.haut
+			w.vitesse += x.vitesse
+			w.routeur, w.ok = x.routeur, true
+		}
+	}
+	if mesures > 1 {
+		internet.Valeur = insecable(q.fleches(w.bas, w.haut))
+		internet.Bas = accorderTexteL(q.l, q.Tf("%d accès Internet", mesures))
+		if n := len(ws) - mesures; n > 0 {
+			internet.Bas += " · " + accorderTexteL(q.l, q.Tf("%d sans mesure", n))
+		}
+	} else if w.ok {
+		internet.Valeur, internet.Bas = insecable(q.fleches(w.bas, w.haut)), q.Tf("WAN de %s", w.routeur)
 		if occ := w.occupation(); occ >= 0 {
 			internet.Bas += " · " + q.Tf("%s de %sbit/s", pctOcc(occ), q.vitesseCourte(w.vitesse))
 		}

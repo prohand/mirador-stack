@@ -228,11 +228,9 @@ func (c *Console) pageSchema(q *req) {
 	u := q.r.URL.Query()
 	ipamOK := c.ipamActif(ctx)
 	e := etatSchema{vue: u.Get("vue")}
-	if e.vue != "logique" && e.vue != "hebergement" && e.vue != "physique" && e.vue != "debits" {
-		e.vue = "logique"
-		if !ipamOK {
-			e.vue = "hebergement"
-		}
+	vueDemandee := e.vue == "logique" || e.vue == "hebergement" || e.vue == "physique" || e.vue == "debits"
+	if !vueDemandee {
+		e.vue = ""
 	}
 	ms, err := c.machines(ctx)
 	if err != nil {
@@ -260,6 +258,23 @@ func (c *Console) pageSchema(q *req) {
 	if s := u.Get("deplier"); len(s) <= 200 {
 		e.deplier = s
 	}
+	// Onglets adaptés au parc (SPEC § 214.8) : seulement ceux qui ont de
+	// quoi dessiner pour ce site ; sans vue demandée, le premier d'entre
+	// eux. Rien nulle part : tous les onglets, chacun dit quoi faire.
+	dispo := c.vuesDisponibles(q, e.site, ms, donnees)
+	if e.vue == "" {
+		e.vue = "hebergement"
+		if ipamOK {
+			e.vue = "logique"
+		}
+		for _, v := range ordreVues {
+			if dispo[v] {
+				e.vue = v
+				break
+			}
+		}
+	}
+	d.Vue = e.vue
 	if e.vue == "debits" {
 		e.arret = u.Get("direct") == "0"
 		d.Direct, d.DirectSec, d.DirectMax = !e.arret, directDebitsSec, directDebitsMax
@@ -267,7 +282,11 @@ func (c *Console) pageSchema(q *req) {
 		marche.arret, arret.arret = false, true
 		d.LienDirect, d.LienArret = marche.lien(e.sel, e.deplier), arret.lien(e.sel, e.deplier)
 	}
+	aucune := len(dispo) == 0
 	for _, o := range []struct{ vue, nom string }{{"logique", "Logique (IP, VLAN)"}, {"physique", "Physique (câbles, ports)"}, {"debits", "Débits (direct)"}, {"hebergement", "Hébergement"}} {
+		if !aucune && !dispo[o.vue] && o.vue != e.vue {
+			continue
+		}
 		d.Onglets = append(d.Onglets, choixSchema{Nom: q.T(o.nom), Lien: etatSchema{vue: o.vue, site: e.site}.lien("", ""), Actif: o.vue == e.vue})
 	}
 	etats := c.etatsAlertes()
@@ -286,6 +305,48 @@ func (c *Console) pageSchema(q *req) {
 		c.vueHebergement(q, e, &d, ms, donnees, etats)
 	}
 	c.rendre(q, "schema", "Schéma réseau", "schema", d)
+}
+
+// ordreVues : vues proposées d'office, dans cet ordre (pas Débits : le
+// direct ne démarre que si on le demande).
+var ordreVues = []string{"logique", "physique", "hebergement"}
+
+// vuesDisponibles : vues qui ont de quoi dessiner pour ce site ("" : tous).
+// Lectures légères (les mêmes requêtes que les vues, gardées 20 s dans le
+// cache des requêtes).
+func (c *Console) vuesDisponibles(q *req, site string, ms []flotte.InfoMachine, donnees *ipam.Donnees) map[string]bool {
+	ctx := q.r.Context()
+	dispo := map[string]bool{}
+	if donnees != nil && len(donnees.Reseaux(site)) > 0 {
+		dispo["logique"] = true
+	}
+	if c.lecteur != nil {
+		if ech, err := c.instant(ctx, `count(last_over_time(mirador_topo_equipement_info[15m])) or count(last_over_time(mirador_unifi_lien_info[15m]))`, q.t); err == nil && len(ech) > 0 {
+			dispo["physique"], dispo["debits"] = true, true
+		}
+	}
+	// Hébergement : un hôte d'invités ou de conteneurs dans le site.
+	dansSite := map[string]bool{}
+	for _, m := range ms {
+		if m.Statut == "approuvee" && (site == "" || m.Site == site) {
+			dansSite[m.Nom] = true
+		}
+	}
+	for _, inv := range c.lireInvites(ctx, q) {
+		if dansSite[inv.hote] {
+			dispo["hebergement"] = true
+			break
+		}
+	}
+	if !dispo["hebergement"] && c.lecteur != nil {
+		for _, l := range c.conteneursDuParc(ctx, q.t) {
+			if dansSite[l.Machine] {
+				dispo["hebergement"] = true
+				break
+			}
+		}
+	}
+	return dispo
 }
 
 // sitesSchema : sites des machines et des sous-réseaux, triés.
@@ -316,6 +377,7 @@ type cadreLogique struct {
 	cle      string // « r:préfixe » ; « p: » pour les adresses publiques
 	reseau   ipam.Reseau
 	publique bool
+	site     string         // site du sous-réseau (ou des adresses publiques)
 	adresses []ipam.Adresse // une par adresse IP (la plus récente)
 }
 
@@ -329,9 +391,11 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 			continue
 		}
 		index[r.Prefixe] = len(cadres)
-		cadres = append(cadres, cadreLogique{cle: "r:" + r.Prefixe.String(), reseau: r})
+		cadres = append(cadres, cadreLogique{cle: "r:" + r.Prefixe.String(), reseau: r, site: r.Site})
 	}
-	publiques := cadreLogique{cle: "p:", publique: true}
+	// Adresses publiques : un cadre par site (VPS rangés avec leur site).
+	publiques := map[string]*cadreLogique{}
+	var sitesPub []string
 	vues := map[netip.Addr]bool{}
 	nbVues, nbInconnues, nbConflits := 0, 0, 0
 	for _, a := range donnees.Toutes() { // triées par adresse, la plus récente d'abord
@@ -342,7 +406,13 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 			if e.site == "" || a.Site == e.site {
 				if _, dedans := donnees.ReseauDe(a.IP); !dedans {
 					vues[a.IP] = true
-					publiques.adresses = append(publiques.adresses, a)
+					pub := publiques[a.Site]
+					if pub == nil {
+						pub = &cadreLogique{cle: "p:" + a.Site, publique: true, site: a.Site}
+						publiques[a.Site] = pub
+						sitesPub = append(sitesPub, a.Site)
+					}
+					pub.adresses = append(pub.adresses, a)
 				}
 			}
 			continue
@@ -365,8 +435,9 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 			nbConflits++
 		}
 	}
-	if len(publiques.adresses) > 0 {
-		cadres = append(cadres, publiques)
+	slices.Sort(sitesPub)
+	for _, st := range sitesPub {
+		cadres = append(cadres, *publiques[st])
 	}
 	// Chiffres du haut.
 	bas := q.T("IPv4 dans l'IPAM")
@@ -393,7 +464,7 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 		d.Reste = accorderTexteL(q.l, q.Tf("%d sous-réseau(x) non dessiné(s) : choisir un site.", len(cadres)-maxCadres))
 		cadres = cadres[:maxCadres]
 	}
-	d.Dessin = c.dessinLogique(q, e, cadres, etats, len(index))
+	d.Dessin = c.dessinLogique(q, e, cadres, etats)
 	d.Volet = c.voletLogique(q, e, cadres, ms, etats)
 }
 
@@ -457,43 +528,125 @@ func (q *req) titreCadre(cl cadreLogique) (titre, sous string) {
 	return titre, r.Prefixe.String()
 }
 
-func (c *Console) dessinLogique(q *req, e etatSchema, cadres []cadreLogique, etats etatsAlertes, nbReseaux int) *dessinSchema {
-	const (
-		lCadre, ecart = 210.0, 14.0
-		parLigne      = 4
-		yCadres       = 184.0
-	)
+func (c *Console) dessinLogique(q *req, e etatSchema, cadres []cadreLogique, etats etatsAlertes) *dessinSchema {
+	const marge, pad = 20.0, 12.0
 	d := &dessinSchema{L: schemaLargeur, Aide: q.T("Schéma logique : sites, sous-réseaux et adresses")}
-	d.Nuages = append(d.Nuages, nuageDessin{X: schemaLargeur / 2, Y: 30, Texte: "Internet"})
-	// Nœud du site.
-	nomSite := q.T("Tous les sites")
-	if e.site != "" {
-		nomSite = q.Tf("Site %s", e.site)
+	// Sites des cadres, triés, « sans site » en dernier.
+	vu := map[string]bool{}
+	for _, cl := range cadres {
+		vu[cl.site] = true
+	}
+	var sites []string
+	for st := range vu {
+		if st != "" {
+			sites = append(sites, st)
+		}
+	}
+	slices.Sort(sites)
+	if vu[""] {
+		sites = append(sites, "")
+	}
+	// Un site choisi, ou un seul site : un seul arbre, sans cadre.
+	if e.site != "" || len(sites) <= 1 {
+		nom := q.T("Tous les sites")
+		switch {
+		case e.site != "":
+			nom = q.Tf("Site %s", e.site)
+		case len(sites) == 1 && sites[0] != "":
+			nom = q.Tf("Site %s", sites[0])
+		}
+		d.H = c.arbreLogique(q, e, d, cadres, nom, marge, schemaLargeur-2*marge, 0, etats)
+		return d
+	}
+	// Plusieurs sites : un cadre par site, chacun avec son accès Internet
+	// et ses sous-réseaux (SPEC § 214.8).
+	y := 10.0
+	for _, st := range sites {
+		var du []cadreLogique
+		for _, cl := range cadres {
+			if cl.site == st {
+				du = append(du, cl)
+			}
+		}
+		titre, nom := q.Tf("SITE %s", strings.ToUpper(st)), q.Tf("Site %s", st)
+		if st == "" {
+			titre, nom = q.T("SANS SITE"), q.T("Sans site")
+		}
+		iz, y0 := len(d.Zones), y
+		if seulesPubliques(du) {
+			titre = q.T("HORS SITE")
+		}
+		y = c.arbreLogique(q, e, d, du, nom, marge+pad, schemaLargeur-2*marge-2*pad, y+20, etats)
+		d.Zones = slices.Insert(d.Zones, iz, zoneDessin{X: marge, Y: y0, L: schemaLargeur - 2*marge, H: y - y0 + 10, Titre: titre})
+		y += 30
+	}
+	d.H = y
+	return d
+}
+
+// seulesPubliques : rien que des adresses publiques (pas de sous-réseau).
+func seulesPubliques(cs []cadreLogique) bool {
+	for _, cl := range cs {
+		if !cl.publique {
+			return false
+		}
+	}
+	return len(cs) > 0
+}
+
+// arbreLogique : Internet → site → sous-réseaux en grille, dans
+// [x0, x0+l] à partir de y0 ; renvoie le bas.
+func (c *Console) arbreLogique(q *req, e etatSchema, d *dessinSchema, cadres []cadreLogique, nomSite string, x0, l, y0 float64, etats etatsAlertes) float64 {
+	const (
+		ecart    = 14.0
+		parLigne = 4
+	)
+	lCadre := min(210.0, (l-(parLigne-1)*ecart)/parLigne)
+	milieu := x0 + l/2
+	// Adresses publiques seules (VPS sans site) : la grille, sans Internet
+	// ni nœud de site.
+	if seulesPubliques(cadres) {
+		xg := x0 + (l-(float64(min(len(cadres), parLigne))*lCadre+float64(min(len(cadres), parLigne)-1)*ecart))/2
+		y, hLigne := y0+14, 0.0
+		for i, cl := range cadres {
+			if i > 0 && i%parLigne == 0 {
+				y, hLigne = y+hLigne+20, 0
+			}
+			hLigne = max(hLigne, c.cadreLogique(q, e, d, cl, xg+float64(i%parLigne)*(lCadre+ecart), y, lCadre, etats))
+		}
+		return y + hLigne
+	}
+	d.Nuages = append(d.Nuages, nuageDessin{X: milieu, Y: y0 + 30, Texte: "Internet"})
+	nbReseaux := 0
+	for _, cl := range cadres {
+		if !cl.publique {
+			nbReseaux++
+		}
 	}
 	sous := accorderTexteL(q.l, q.Tf("%d sous-réseau(x)", nbReseaux))
-	d.Noeuds = append(d.Noeuds, noeud(schemaLargeur/2-115, 80, 230, false, "reseau", nomSite, sous, "", "", ""))
-	d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f 46 V80", schemaLargeur/2)})
+	d.Noeuds = append(d.Noeuds, noeud(milieu-115, y0+80, 230, false, "reseau", nomSite, sous, "", "", ""))
+	d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", milieu, y0+46, y0+80)})
 	// Cadres en grille (4 par ligne) ; une ligne incomplète est centrée si
 	// c'est la seule, sinon alignée à gauche (le tronc passe entre la 2e et
 	// la 3e colonne).
-	x0 := (schemaLargeur - (parLigne*lCadre + (parLigne-1)*ecart)) / 2
+	xg := x0 + (l-(parLigne*lCadre+(parLigne-1)*ecart))/2
 	if len(cadres) < parLigne {
-		x0 = (schemaLargeur - (float64(len(cadres))*lCadre + float64(len(cadres)-1)*ecart)) / 2
+		xg = x0 + (l-(float64(len(cadres))*lCadre+float64(len(cadres)-1)*ecart))/2
 	}
-	y := yCadres
-	yBus := 160.0
+	y := y0 + 184
+	yBus := y0 + 160
 	for debut := 0; debut < len(cadres); debut += parLigne {
 		ligne := cadres[debut:min(debut+parLigne, len(cadres))]
 		hLigne := 0.0
 		var xs []float64
 		for i, cl := range ligne {
-			x := x0 + float64(i)*(lCadre+ecart)
+			x := xg + float64(i)*(lCadre+ecart)
 			xs = append(xs, x+lCadre/2)
 			h := c.cadreLogique(q, e, d, cl, x, y, lCadre, etats)
 			hLigne = max(hLigne, h)
 		}
 		// Trait du site (ou de la ligne précédente) vers cette ligne.
-		yHaut := 128.0
+		yHaut := y0 + 128
 		if debut > 0 {
 			yHaut = y - 48
 		}
@@ -503,12 +656,11 @@ func (c *Console) dessinLogique(q *req, e etatSchema, cadres []cadreLogique, eta
 			}
 			return ""
 		}
-		d.Liens = append(d.Liens, bus(schemaLargeur/2, yHaut, yBus, y, xs, sel)...)
+		d.Liens = append(d.Liens, bus(milieu, yHaut, yBus, y, xs, sel)...)
 		y += hLigne + 48
 		yBus = y - 24
 	}
-	d.H = y - 30
-	return d
+	return y - 30
 }
 
 // cadreLogique : dessine un sous-réseau et ses puces ; renvoie sa hauteur.
@@ -1105,7 +1257,7 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 	// Chiffres adaptés à ce qui existe (SPEC § 214.8) : une case n'est
 	// montrée que si le parc a de quoi la remplir.
 	basHotes := basPlateformes(plats, parPlat)
-	if n := len(h.sitesVus()); e.site == "" && n > 1 {
+	if n := nbSites(h.sitesVus()); e.site == "" && n > 1 {
 		basHotes += " · " + q.Tf("sur %d sites", n)
 	}
 	d.Chiffres = []chiffreSchema{{Titre: q.T("Hôtes"), Valeur: strconv.Itoa(len(h.ordre)), Bas: basHotes}}
@@ -1295,7 +1447,9 @@ func (c *Console) dessinHebergement(q *req, e etatSchema, h *hebergement, etats 
 		if site == "" {
 			titre = q.T("SANS SITE")
 		}
-		titre += " · " + strings.ToUpper(accorderTexteL(q.l, q.Tf("%d hôte(s)", len(hotes))))
+		if len(hotes) > 0 {
+			titre += " · " + strings.ToUpper(accorderTexteL(q.l, q.Tf("%d hôte(s)", len(hotes))))
+		}
 		iz := len(d.Zones) // le cadre du site passe sous ce qu'il contient
 		y0 := y
 		yy := y + 34

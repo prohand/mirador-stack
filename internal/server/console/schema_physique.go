@@ -745,6 +745,33 @@ func (p *physique) filtrerSite(site string) {
 		}
 	}
 	p.racines = garde
+	// Chiffres et listes du site seulement : appareils de ses arbres.
+	var dedans []*appareilPhys
+	var marquer func(a *appareilPhys)
+	marquer = func(a *appareilPhys) {
+		dedans = append(dedans, a)
+		for _, e := range a.enfants {
+			marquer(e)
+		}
+	}
+	for _, r := range garde {
+		marquer(r)
+	}
+	p.appareils = dedans
+	p.geresSNMP, p.geresUniFi, p.nonGeres, p.lents = 0, 0, 0, 0
+	for _, a := range dedans {
+		switch {
+		case a.gere && a.source == "snmp":
+			p.geresSNMP++
+		case a.gere:
+			p.geresUniFi++
+		case a.genre == genreNonGere:
+			p.nonGeres++
+		}
+		if a.lien != nil && a.lien.lent {
+			p.lents++
+		}
+	}
 }
 
 func (p *physique) contientSite(a *appareilPhys, site string) bool {
@@ -764,10 +791,9 @@ func (p *physique) contientSite(a *appareilPhys, site string) bool {
 func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flotte.InfoMachine, donnees *ipam.Donnees, etats etatsAlertes) {
 	p := c.construirePhysique(q.r.Context(), q, e.site, ms, donnees, etats)
 	debits := e.vue == "debits"
-	var w *wanDebits
+	var ws []wanDebits
 	if debits {
-		x := c.lireDebits(q.r.Context(), q.t, p)
-		w = &x
+		ws = c.lireDebits(q.r.Context(), q.t, p)
 	}
 	places, total := 0, 0
 	for _, a := range p.appareils {
@@ -778,17 +804,35 @@ func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flott
 			}
 		}
 	}
-	d.Chiffres = []chiffreSchema{
-		{Titre: q.T("Équipements relevés"), Valeur: strconv.Itoa(p.geresSNMP + p.geresUniFi), Bas: fmt.Sprintf("SNMP %d · UniFi %d", p.geresSNMP, p.geresUniFi)},
-		{Titre: q.T("Appareils placés"), Valeur: strconv.Itoa(places), Bas: q.T("sur leur port de switch")},
-		{Titre: q.T("Switchs non gérés"), Valeur: strconv.Itoa(p.nonGeres), Bas: q.T("déduits de la table des MAC")},
-		{Titre: q.T("Liens lents"), Valeur: strconv.Itoa(p.lents), Bas: q.T("plus lents que d'habitude"), Lien: "/alerts"},
+	// Chiffres adaptés à ce qui existe (SPEC § 214.8) : seulement les
+	// sources présentes, une case vide n'est pas montrée.
+	var sources []string
+	if p.geresSNMP > 0 {
+		sources = append(sources, fmt.Sprintf("SNMP %d", p.geresSNMP))
 	}
-	if p.lents > 0 {
-		d.Chiffres[3].Classe = "attention"
+	if p.geresUniFi > 0 {
+		sources = append(sources, fmt.Sprintf("UniFi %d", p.geresUniFi))
+	}
+	basEq := strings.Join(sources, " · ")
+	if n := nbSites(p.sitesVus()); e.site == "" && n > 1 {
+		basEq = strings.TrimPrefix(basEq+" · "+q.Tf("sur %d sites", n), " · ")
+	}
+	d.Chiffres = []chiffreSchema{
+		{Titre: q.T("Équipements relevés"), Valeur: strconv.Itoa(p.geresSNMP + p.geresUniFi), Bas: basEq},
+		{Titre: q.T("Appareils placés"), Valeur: strconv.Itoa(places), Bas: q.T("sur leur port de switch")},
+	}
+	if p.nonGeres > 0 {
+		d.Chiffres = append(d.Chiffres, chiffreSchema{Titre: q.T("Switchs non gérés"), Valeur: strconv.Itoa(p.nonGeres), Bas: q.T("déduits de la table des MAC")})
+	}
+	if p.geresSNMP > 0 { // l'alerte LienPlusLent vient du SNMP
+		ch := chiffreSchema{Titre: q.T("Liens lents"), Valeur: strconv.Itoa(p.lents), Bas: q.T("plus lents que d'habitude"), Lien: "/alerts"}
+		if p.lents > 0 {
+			ch.Classe = "attention"
+		}
+		d.Chiffres = append(d.Chiffres, ch)
 	}
 	if debits {
-		d.Chiffres = c.chiffresDebits(q, p, *w)
+		d.Chiffres = c.chiffresDebits(q, p, ws)
 	}
 	if len(p.racines) == 0 || total == 0 && len(p.racines) < 2 && (len(p.racines) == 0 || len(p.racines[0].enfants) == 0) {
 		d.Message = q.T("Aucune donnée de câblage pour l'instant. Il en faut au moins une : relevé SNMP des switchs (LLDP et table des MAC sont lus tout seuls) ou contrôleur UniFi, sur la page du collecteur.")
@@ -797,7 +841,7 @@ func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flott
 		}
 		return
 	}
-	d.Dessin = c.dessinPhysique(q, e, p, etats, w)
+	d.Dessin = c.dessinPhysique(q, e, p, etats, ws, debits)
 	if debits {
 		d.Volet = c.voletDebits(q, e, p, etats)
 	} else {
@@ -872,55 +916,187 @@ func largeurArbre(a *appareilPhys) float64 {
 	return max(largeurInfra, l)
 }
 
-func (c *Console) dessinPhysique(q *req, e etatSchema, p *physique, etats etatsAlertes, w *wanDebits) *dessinSchema {
-	const marge = 20.0
+func (c *Console) dessinPhysique(q *req, e etatSchema, p *physique, etats etatsAlertes, ws []wanDebits, debits bool) *dessinSchema {
+	const marge, pad = 20.0, 12.0
 	d := &dessinSchema{Aide: q.T("Schéma physique : switchs, ports et appareils branchés")}
+	groupes := p.groupes(e.site)
+	cadre := len(groupes) > 1
+	larg := 0.0
+	for _, g := range groupes {
+		larg = max(larg, largeurArbres(g.racines))
+	}
+	if cadre {
+		larg += 2 * pad
+	}
+	d.L = max(schemaLargeur, larg+2*marge)
+	y := 20.0
+	for _, g := range groupes {
+		x0, l := marge, d.L-2*marge
+		iz, y0 := len(d.Zones), y
+		if cadre {
+			x0, l = marge+pad, l-2*pad
+			y += 30
+		}
+		y = c.arbresPhys(q, e, d, p, g.racines, x0, l, y, etats, ws, debits)
+		y = c.zoneSansLien(q, e, d, g.sansLien, x0, l, y+24, etats)
+		if cadre {
+			titre := q.Tf("SITE %s", strings.ToUpper(g.site))
+			if g.site == "" {
+				titre = q.T("SANS SITE")
+			}
+			d.Zones = slices.Insert(d.Zones, iz, zoneDessin{X: marge, Y: y0, L: d.L - 2*marge, H: y - y0 + 10, Titre: titre})
+			y += 34
+		}
+	}
+	d.H = y + 10
+	return d
+}
+
+// largeurArbres : largeur des arbres posés côte à côte.
+func largeurArbres(rs []*appareilPhys) float64 {
 	total := 0.0
-	for i, r := range p.racines {
+	for i, r := range rs {
 		if i > 0 {
 			total += ecartInfra * 2
 		}
 		total += largeurArbre(r)
 	}
-	d.L = max(schemaLargeur, total+2*marge)
-	x, y := marge, 20.0
-	if d.L > total+2*marge {
-		x = (d.L - total) / 2
+	return total
+}
+
+// arbresPhys : arbres côte à côte, centrés dans [x0, x0+l], un nuage
+// Internet au-dessus de chaque routeur racine ; renvoie le bas.
+func (c *Console) arbresPhys(q *req, e etatSchema, d *dessinSchema, p *physique, rs []*appareilPhys, x0, l, y float64, etats etatsAlertes, ws []wanDebits, debits bool) float64 {
+	if len(rs) == 0 {
+		return y - 24
 	}
-	// Internet au-dessus du premier routeur.
-	if len(p.racines) > 0 && p.racines[0].genre == genreRouteur {
-		l := largeurArbre(p.racines[0])
-		d.Nuages = append(d.Nuages, nuageDessin{X: x + l/2, Y: 44, Texte: "Internet"})
-		ld := lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", x+l/2, 58.0, 96.0)}
-		// Onglet Débits : débit du WAN du routeur, à droite du trait.
-		if w != nil && w.ok {
-			occ := w.occupation()
-			ld.Classe = niveauOcc(occ)
-			t := "WAN " + q.fleches(w.bas, w.haut)
-			if occ >= 0 {
-				t += " · " + pctOcc(occ)
-			}
-			cl := ""
-			if occ >= seuilCharge {
-				cl = niveauOcc(occ)
-			}
-			d.Textes = append(d.Textes, texteDessin{X: x + l/2 + 8, Y: 81, Texte: t, Classe: cl})
+	total := largeurArbres(rs)
+	x := x0
+	if l > total {
+		x = x0 + (l-total)/2
+	}
+	haut := y
+	for _, r := range rs {
+		if r.genre == genreRouteur {
+			haut = y + 76
 		}
-		d.Liens = append(d.Liens, ld)
-		y = 96
 	}
-	bas := y
-	for i, r := range p.racines {
+	bas := haut
+	for i, r := range rs {
 		if i > 0 {
 			x += ecartInfra * 2
 		}
-		l := largeurArbre(r)
-		bas = max(bas, c.placerPhys(q, e, d, p, r, x, y, l, etats))
-		x += l
+		lr := largeurArbre(r)
+		if r.genre == genreRouteur {
+			d.Nuages = append(d.Nuages, nuageDessin{X: x + lr/2, Y: y + 24, Texte: "Internet"})
+			ld := lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", x+lr/2, y+38, haut)}
+			// Onglet Débits : débit du WAN du routeur, à droite du trait.
+			if w := wanDe(ws, r); debits && w != nil && w.ok {
+				occ := w.occupation()
+				ld.Classe = niveauOcc(occ)
+				t := "WAN " + q.fleches(w.bas, w.haut)
+				if occ >= 0 {
+					t += " · " + pctOcc(occ)
+				}
+				cl := ""
+				if occ >= seuilCharge {
+					cl = niveauOcc(occ)
+				}
+				d.Textes = append(d.Textes, texteDessin{X: x + lr/2 + 8, Y: y + 61, Texte: t, Classe: cl})
+			}
+			d.Liens = append(d.Liens, ld)
+		}
+		bas = max(bas, c.placerPhys(q, e, d, p, r, x, haut, lr, etats))
+		x += lr
 	}
-	bas = c.zoneSansLien(q, e, d, p, bas+24, etats)
-	d.H = bas + 10
-	return d
+	return bas
+}
+
+// nbSites : nombre de vrais sites (sans compter « sans site »).
+func nbSites(sites []string) int {
+	n := len(sites)
+	if n > 0 && sites[n-1] == "" {
+		n--
+	}
+	return n
+}
+
+// groupePhys : arbres et machines sans branchement d'un site.
+type groupePhys struct {
+	site     string
+	racines  []*appareilPhys
+	sansLien []flotte.InfoMachine
+}
+
+// siteArbre : site le plus présent parmi les machines de l'arbre ("" :
+// aucune machine avec un site).
+func (p *physique) siteArbre(r *appareilPhys) string {
+	n := map[string]int{}
+	var compter func(a *appareilPhys)
+	compter = func(a *appareilPhys) {
+		if m, ok := p.machines[a.machine]; ok && m.Site != "" {
+			n[m.Site]++
+		}
+		for _, e := range a.enfants {
+			compter(e)
+		}
+	}
+	compter(r)
+	site, best := "", 0
+	for s, k := range n {
+		if k > best || k == best && s < site {
+			site, best = s, k
+		}
+	}
+	return site
+}
+
+// sitesVus : sites des arbres et des machines sans branchement, triés,
+// "" (sans site) en dernier.
+func (p *physique) sitesVus() []string {
+	vu := map[string]bool{}
+	for _, r := range p.racines {
+		vu[p.siteArbre(r)] = true
+	}
+	for _, m := range p.sansLien {
+		vu[m.Site] = true
+	}
+	var out []string
+	for s := range vu {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	slices.Sort(out)
+	if vu[""] {
+		out = append(out, "")
+	}
+	return out
+}
+
+// groupes : un groupe par site quand tous les sites sont montrés et
+// qu'il y en a plusieurs ; sinon un seul groupe, sans cadre.
+func (p *physique) groupes(site string) []groupePhys {
+	sites := p.sitesVus()
+	if site != "" || len(sites) <= 1 {
+		return []groupePhys{{site: site, racines: p.racines, sansLien: p.sansLien}}
+	}
+	var out []groupePhys
+	for _, s := range sites {
+		g := groupePhys{site: s}
+		for _, r := range p.racines {
+			if p.siteArbre(r) == s {
+				g.racines = append(g.racines, r)
+			}
+		}
+		for _, m := range p.sansLien {
+			if m.Site == s {
+				g.sansLien = append(g.sansLien, m)
+			}
+		}
+		out = append(out, g)
+	}
+	return out
 }
 
 // placerPhys : un appareil d'infrastructure dans sa colonne (x, l), ses
@@ -1152,24 +1328,24 @@ func (c *Console) sousPhys(q *req, a *appareilPhys) string {
 }
 
 // zoneSansLien : machines du parc dont le branchement n'est pas connu.
-func (c *Console) zoneSansLien(q *req, e etatSchema, d *dessinSchema, p *physique, y float64, etats etatsAlertes) float64 {
-	if len(p.sansLien) == 0 {
-		return y
+func (c *Console) zoneSansLien(q *req, e etatSchema, d *dessinSchema, sansLien []flotte.InfoMachine, x0, lz, y float64, etats etatsAlertes) float64 {
+	if len(sansLien) == 0 {
+		return y - 24
 	}
-	const marge, l, ecart = 20.0, 210.0, 12.0
-	parLigne := max(1, int((d.L-2*marge-24+ecart)/(l+ecart)))
-	n := min(len(p.sansLien), maxSeules)
+	const l, ecart = 210.0, 12.0
+	parLigne := max(1, int((lz-24+ecart)/(l+ecart)))
+	n := min(len(sansLien), maxSeules)
 	lignes := (n + parLigne - 1) / parLigne
 	h := 34 + float64(lignes)*pasPuce + 8
-	d.Zones = append(d.Zones, zoneDessin{X: marge, Y: y, L: d.L - 2*marge, H: h,
-		Titre: strings.ToUpper(accorderTexteL(q.l, q.Tf("Branchement inconnu (%d)", len(p.sansLien))))})
+	d.Zones = append(d.Zones, zoneDessin{X: x0, Y: y, L: lz, H: h,
+		Titre: strings.ToUpper(accorderTexteL(q.l, q.Tf("Branchement inconnu (%d)", len(sansLien))))})
 	for i := 0; i < n; i++ {
-		m := p.sansLien[i]
+		m := sansLien[i]
 		cl := ""
 		if etats.machines[m.Nom] == 2 {
 			cl = "panne"
 		}
-		d.Puces = append(d.Puces, puce(marge+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, "", cl, e.lien("m:"+m.Nom, "")))
+		d.Puces = append(d.Puces, puce(x0+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, "", cl, e.lien("m:"+m.Nom, "")))
 	}
 	return y + h
 }
