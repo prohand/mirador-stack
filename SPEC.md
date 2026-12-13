@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 à faire]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait, à valider]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13728,7 +13728,7 @@ un hôte, « + N autres ».
    instantanés et points de contrôle, tout adapté aux sites et au parc
    (§ 214.8). Restent, selon le parc : libvirt/KVM, Incus/LXD,
    systemd-nspawn, Podman, bhyve et jails.
-4. Exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
+4. **Fait, à valider** (13/12, § 214.9) : exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
    JSON ; zoom et plein écran. La couleur selon le débit est **faite**
    (13/12) dans l'onglet Débits (§ 214.7).
 
@@ -14151,3 +14151,119 @@ plateforme) ; l'alerte colore la VM dans le schéma.
   95 % « presque pleine »), Hyper-V sans droits signalé.
 - **Pas essayé sur un vrai ESXi ni un vrai Hyper-V** (aucun chez
   l'utilisateur) : commandes de vérification proposées dans `PROGRES.md`.
+
+### 214.9 Lot 4 : exports, zoom, plein écran (maquette validée le 13/12) **[fait, à valider]**
+
+**Choix validés** (« 1. Oui 2. Ok 3. Oui 4 oui 5. Oui ») :
+1. Six formats : SVG, PNG, draw.io, GraphML, CSV, JSON.
+2. PNG fait **dans le navigateur** à partir du SVG.
+3. SVG et PNG = **ce qui est à l'écran** (groupes repliés compris).
+   draw.io, GraphML, CSV, JSON = **le schéma complet**, rien de replié.
+4. Plein écran : le volet s'ouvre **par-dessus, à droite**, au clic sur
+   un élément ; × pour le fermer.
+5. Droits : ceux de la page. Qui voit la page peut exporter. Les comptes
+   limités n'ont pas la page, donc pas l'export (même contrôle
+   `c.lecture`).
+
+**Ce qui est fait**
+- Barre au-dessus du dessin : − / % / + / Ajuster, Plein écran, menu
+  « Exporter » (6 liens, « Chaque export est noté dans l'Audit »).
+- Une seule adresse : `GET /network-map/export?format=…&vue=…&site=…`.
+  Rien de nouveau à écrire côté serveur pour le PNG.
+- Nom du fichier : `mirador-schema-<vue>[-<site>]-AAAAMMJJ-HHMM.<ext>`.
+- **SVG** : le même gabarit que l'écran (`schema-svg`), sans liens ;
+  styles clairs et seuls symboles utilisés copiés dans le fichier ; pied
+  « mirador · Schéma réseau · vue · site · date ». S'ouvre seul dans un
+  navigateur, Inkscape, LibreOffice.
+- **PNG** : le JS lit le SVG, le dessine sur un canvas (×2 au plus,
+  16 000 px et 64 Mpx au plus), puis le télécharge.
+- **Graphe commun** (`schema_graphe.go`) : éléments (id, genre, nom,
+  état, site, parent, IP, MAC, machine, infos) et liens (genre, ports,
+  vitesse, origine, déduit, lent, débits) pour les trois vues.
+- **draw.io** : boîtes placées (colonne de feuilles avec tronc à gauche,
+  sous-arbres côte à côte sous une barre, retour à la ligne à 3 200 px),
+  liens orthogonaux avec coudes ; couleur selon le genre et l'état ;
+  toutes les données en attributs (`mirador_id`, `ip`…) visibles dans
+  « Modifier les données ». Port et vitesse en 3e ligne de la boîte
+  (pas d'étiquettes qui se chevauchent).
+- **GraphML** : même placement (format yEd), données en clés.
+- **CSV** : `;`, BOM UTF-8 (Excel), lignes « élément » puis « lien ».
+- **JSON** : `{"format":"mirador-schema","version":1,…}`, pour un script.
+- **Zoom** : 25 % à 400 %, boutons, Ctrl + molette (garde le point sous
+  la souris), glisser à la souris pour se déplacer ; gardé au
+  rafraîchissement de l'onglet Débits.
+- **Plein écran** : API Fullscreen (repli : classe CSS, Échap) ; le clic
+  sur un élément remplace le dessin et le volet **sans recharger la
+  page** (fetch + pushState ; retour arrière géré). Sans JS : rien ne
+  change, les exports restent des liens.
+
+**Pourquoi ces choix (coût)**
+- Rien en tâche de fond, rien gardé en mémoire : chaque export est
+  calculé à la demande puis jeté. Seuls les styles et symboles du SVG
+  (~10 Kio) sont tirés une fois.
+- PNG dans le navigateur : pas de bibliothèque d'image ni de moteur de
+  rendu sur le VPS (qui en aurait coûté plusieurs Mio et du CPU).
+- `encoding/xml` et `encoding/csv` étaient déjà dans le binaire :
+  +188 Kio seulement, aucune dépendance ajoutée.
+
+### Menaces (lot 4)
+| Menace | Parade |
+|---|---|
+| Fuite de la carte du réseau | mêmes droits que la page (`c.lecture`, comptes limités refusés : test) ; **chaque export noté dans l'audit** (format, vue, site) ; si l'audit échoue, l'export est **refusé** |
+| Export lancé à l'insu (préchargement du navigateur) | requête de préchargement refusée (503) ; liens marqués `download` et `data-sans-prechargement` ; `/*/export*` déjà exclu des règles de préchargement |
+| Nom de machine piégé (`<script>`, `&`, guillemets) | SVG par html/template ; draw.io et GraphML par `xml.EscapeText` ; test avec `=cmd\|"<b>&x</b>` ; fichiers vérifiés bien formés par le test |
+| Script ou lien dans le SVG ouvert à part | aucun `<a>`, aucun `href="/…"`, aucun `<script>` (test) ; symboles en `xlink:href="#…"` internes seulement |
+| HTML dans draw.io | `html=0` dans chaque style : le texte reste du texte |
+| Attribut en double (fichier draw.io refusé) | noms réservés écartés des infos (`id`, `label`…), test qui cherche les doublons |
+| Formule dans le CSV (`=cmd…` ouvert dans Excel) | `csvSur` : apostrophe devant `= + - @` tabulation et retour chariot (même règle que l'export de l'audit) |
+| Fichier énorme / déni de service | même calcul que la page (cache de 20 s), plafonds de la page ; PNG borné dans le navigateur ; profondeur du placement bornée à 64 |
+| Mauvais format ou vue | 400 ; module coupé : 404 |
+
+### Coût (mesuré, `TestCoutSchemaReseau`, `MIRADOR_MESURE=1`)
+Parc simulé : 200 machines, 2 000 adresses IPAM, 100 invités,
+300 conteneurs, 10 switchs ; cache gardé. Référence `/ipam` : 6,4 ms,
+4,4 Mio alloués.
+
+| Vue | Format | Temps | Taille | Alloué (passager) |
+|---|---|---|---|---|
+| Logique | SVG | 9,5 ms | 51 Kio | 5,7 Mio |
+| | draw.io | 19,2 ms | 1 780 Kio | 22,6 Mio |
+| | GraphML | 18,1 ms | 1 925 Kio | 22,8 Mio |
+| | CSV | 10,0 ms | 379 Kio | 9,9 Mio |
+| | JSON | 12,2 ms | 809 Kio | 12,1 Mio |
+| Hébergement | SVG | 13,6 ms | 104 Kio | 6,2 Mio |
+| | draw.io | 7,8 ms | 383 Kio | 7,3 Mio |
+| | GraphML | 7,7 ms | 435 Kio | 7,5 Mio |
+| | CSV | 6,4 ms | 68 Kio | 4,3 Mio |
+| | JSON | 6,9 ms | 154 Kio | 4,7 Mio |
+| Physique | SVG | 26,7 ms | 283 Kio | 12,1 Mio |
+| | draw.io | 14,7 ms | 997 Kio | 14,9 Mio |
+| | GraphML | 14,6 ms | 1 121 Kio | 15,0 Mio |
+| | CSV | 10,2 ms | 199 Kio | 7,7 Mio |
+| | JSON | 11,4 ms | 418 Kio | 8,9 Mio |
+
+- Un export coûte comme une page (10 à 30 ms), seulement au clic ;
+  la mémoire est rendue juste après (GOMEMLIMIT inchangé).
+- PNG : 0 sur le serveur (c'est le SVG) ; dans le navigateur, une image
+  de quelques Mo pendant le calcul.
+- Binaire du serveur : **+188 Kio** (57 446 407 → 57 638 918 octets).
+- JS : 12,6 Ko (4,2 Ko compressé), ajouté au fichier unique `mirador.js`.
+
+### Tests (lot 4)
+- `TestSchemaExportHebergement` : barre et menu dans la page ; SVG comme
+  à l'écran (« + 5 autres »), sans lien ni script, déplié si demandé ;
+  JSON complet (14 VM) ; draw.io et GraphML bien formés, sans attribut en
+  double, nom piégé échappé ; CSV (BOM, formule neutralisée) ; une ligne
+  d'audit par export ; format inconnu 400 ; préchargement 503.
+- `TestSchemaExportLogiquePhysique` : les deux autres vues, liens
+  câble/Wi-Fi/WAN, ports et vitesses.
+- `TestPlacerGraphe` : aucune boîte qui en chevauche une autre, liens
+  faits de segments droits, sortie sous le parent, colonne et 3e ligne.
+- `TestPerimetre` : export refusé (403) aux comptes limités.
+- Navigateur (Playwright, simulation locale) : les 6 téléchargements,
+  PNG de 307 Ko, zoom (boutons, Ctrl + molette, glisser), Ajuster, zoom
+  gardé au rafraîchissement, plein écran + volet par-dessus sans
+  rechargement, ×, sortie, retour arrière ; sans JS : zoom, plein écran
+  et PNG cachés, autres exports présents ; aucune erreur dans la console.
+- Fichiers draw.io ouverts et redessinés pour vérifier le placement
+  (vues physique et hébergement).

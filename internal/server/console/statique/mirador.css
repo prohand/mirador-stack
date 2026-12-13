@@ -3253,3 +3253,32 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-volet .sr-plus { font-size: 12.5px; margin: 6px 0 0; }
 .sr-volet .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 @media (max-width: 1100px) { .sr-grille { grid-template-columns: minmax(0, 1fr); } }
+/* Schéma réseau, lot 4 (SPEC § 214.9) : barre d'outils (zoom, plein écran,
+   exports). Zoom et plein écran demandent JavaScript (cachés sinon) ; les
+   exports sont de simples liens. */
+.sr-barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 4px 8px; border-bottom: 1px solid var(--bord-doux); margin-bottom: 8px; }
+.sr-zoom, .sr-barre-d { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sr-barre-d { margin-left: auto; }
+.sr-zoom small { font-size: 12px; }
+.sr-pct { min-width: 46px; text-align: center; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sr-export { display: flex; flex-direction: column; gap: 2px; min-width: 300px; }
+.sr-export > a { display: flex; flex-direction: column; padding: 7px 10px; border-radius: 8px; color: var(--texte); text-decoration: none; }
+.sr-export > a:hover, .sr-export > a:focus-visible { background: var(--survol); }
+.sr-export > a small { color: var(--doux); font-size: 12px; }
+.sr-export > a.sr-occupe { opacity: .6; pointer-events: none; }
+.sr-export p { margin: 2px 10px 6px; font-size: 12px; }
+.sr-defile.sr-zoome { overflow: auto; max-height: 78vh; cursor: grab; }
+.sr-defile.sr-glisse { cursor: grabbing; user-select: none; }
+.sr-fermer { display: none; }
+/* Plein écran : le dessin prend tout l'écran ; le volet s'ouvre par-dessus,
+   à droite, quand un élément est choisi (réponse 4 de la maquette). */
+.sr-ecran.sr-plein { position: fixed; inset: 0; z-index: 60; background: var(--fond); padding: 12px; display: flex; flex-direction: column; overflow: hidden; }
+.sr-plein #sr-direct { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sr-plein .kpis, .sr-plein .sr-outils { display: none; }
+.sr-plein .sr-grille { display: block; position: relative; flex: 1; min-height: 0; }
+.sr-plein .sr-carte { height: 100%; display: flex; flex-direction: column; margin: 0; }
+.sr-plein .sr-defile, .sr-plein .sr-defile.sr-zoome { flex: 1; min-height: 0; max-height: none; overflow: auto; }
+.sr-plein .sr-volet { position: absolute; top: 56px; right: 16px; width: 340px; max-width: calc(100% - 32px); max-height: calc(100% - 72px); overflow: auto; z-index: 2; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.sr-plein .sr-volet.sr-vide { display: none; }
+.sr-plein .sr-fermer { display: block; float: right; font-size: 22px; line-height: 1; text-decoration: none; color: var(--pale); margin: -4px -2px 0 8px; }
+.sr-plein .sr-fermer:hover { color: var(--texte); }

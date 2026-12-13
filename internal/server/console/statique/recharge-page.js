@@ -22,6 +22,8 @@
 //  - data-duree-max : secondes après lesquelles le rechargement s'arrête
 //    (une page oubliée ne garde pas la session ouverte) ; le texte
 //    data-txt-fin de [data-maj-age] le dit.
+// Après chaque remplacement, l'événement « mirador:recharge » est envoyé au
+// document (le schéma réseau y remet son zoom, SPEC § 214.9).
 // Sans JavaScript : <noscript><meta refresh></noscript> dans la page.
 "use strict";
 (function () {
@@ -92,6 +94,8 @@
           document.body.className = doc.body.className;
         }
         if (doc.title) { document.title = doc.title; }
+        // Les scripts de la page remettent leur état (zoom du schéma réseau).
+        document.dispatchEvent(new CustomEvent("mirador:recharge"));
         dernier = Date.now();
         prochain = dernier + s * 1000;
         echec = false;

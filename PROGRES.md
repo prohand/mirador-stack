@@ -3246,6 +3246,35 @@ après installation** (CPU du serveur sur le VPS).
     puis
     `Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemSettingData | Select VirtualSystemIdentifier, VirtualSystemType, CreationTime`.
 
+## Schéma réseau, lot 4 : exports, zoom, plein écran (SPEC § 214.9) **[À valider]**
+
+- **Maquette validée le 13/12** (« 1. Oui 2. Ok 3. Oui 4 oui 5. Oui »).
+- **Exports** (menu « Exporter » au-dessus du dessin) :
+  - SVG et PNG : ce qui est à l'écran ; le PNG est fait dans le
+    navigateur à partir du SVG ;
+  - draw.io, GraphML, CSV, JSON : le schéma complet, rien de replié ;
+    draw.io et GraphML déjà placés (boîtes et liens qui ne se croisent
+    pas), données de chaque élément dans les attributs ;
+  - chaque export est **noté dans l'audit** (format, vue, site) ; si
+    l'audit échoue, l'export est refusé ;
+  - mêmes droits que la page (comptes limités refusés).
+- **Zoom** : − / + / Ajuster, Ctrl + molette, glisser pour se déplacer ;
+  gardé au rafraîchissement de l'onglet Débits.
+- **Plein écran** : le volet s'ouvre par-dessus, à droite, sans
+  recharger la page ; × pour le fermer.
+- **Mesures** (200 machines, 2 000 adresses, 100 invités, 300 conteneurs,
+  10 switchs) :
+  - un export : 6 à 27 ms, comme une page, seulement au clic ;
+  - le plus gros : draw.io/GraphML de la vue Logique, 1,8 à 1,9 Mo,
+    ≈ 23 Mio alloués le temps du calcul, rendus juste après ;
+  - PNG : rien sur le serveur ;
+  - binaire du serveur : +188 Kio ; JS : 4,2 Ko compressé ;
+  - rien en tâche de fond, rien gardé en mémoire (sauf ~10 Kio de
+    styles pour le SVG). Objectifs RAM/CPU/I/O respectés.
+- **Tests** : `go test ./...` réussi ; essais dans un navigateur
+  (simulation locale) : 6 téléchargements, zoom, plein écran, volet,
+  retour arrière, page sans JS.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

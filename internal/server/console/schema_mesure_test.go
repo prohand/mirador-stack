@@ -177,4 +177,21 @@ func TestCoutSchemaReseau(t *testing.T) {
 		})
 		t.Logf("vue debits + courbe, cache %s : %v/page, %d Kio alloués", map[bool]string{true: "vidé", false: "gardé"}[froid], time.Duration(r.NsPerOp()), r.AllocedBytesPerOp()/1024)
 	}
+	// Lot 4 (SPEC § 214.9) : exports, cache gardé (cas courant).
+	for _, vue := range []string{"logique", "hebergement", "physique"} {
+		for _, f := range []string{"svg", "drawio", "graphml", "csv", "json"} {
+			taille := 0
+			r := testing.Benchmark(func(b *testing.B) {
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					code, corps, _ := bc.get(cl, "/network-map/export?format="+f+"&vue="+vue)
+					if code != 200 {
+						b.Fatal(code, corps)
+					}
+					taille = len(corps)
+				}
+			})
+			t.Logf("export %s %s : %v, %d Kio, %d Kio alloués", vue, f, time.Duration(r.NsPerOp()), taille/1024, r.AllocedBytesPerOp()/1024)
+		}
+	}
 }

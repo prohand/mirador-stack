@@ -346,6 +346,32 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
     has the agent.
   - Click a device: its throughput and the last hour's curve.
 
+<a id="schema-export"></a>
+## Network map: zoom, full screen, exports
+
+- **Zoom**: − and + buttons above the map, or Ctrl + wheel; "Fit" goes
+  back to the card's width (in full screen: the whole map visible).
+  Zoomed map: drag it with the mouse to move it.
+- **Full screen**: "Full screen" button, Esc to leave. Clicking an
+  element opens its details on top, on the right (× to close).
+- **Export** (menu above the map): the view and site shown.
+  - **SVG image**: the map as on screen (same groups folded or
+    unfolded), sharp at any size. Standalone file, no links.
+  - **PNG image**: the same image, made by the browser (needs
+    JavaScript).
+  - **draw.io**: to open in diagrams.net (draw.io), editable boxes and
+    links. The **complete** map: nothing folded ("+ N others"
+    unfolded), laid out automatically.
+  - **GraphML**: the complete map for yEd (boxes laid out) or Gephi.
+  - **CSV**: one line per element, then one per link, for a
+    spreadsheet (";" separator).
+  - **JSON**: every detail, for a script: `elements` (id, genre, nom,
+    etat, site, parent, ip, mac, machine, infos) and `liens` (source,
+    cible, genre, ports, speed, throughput in the Throughput tab).
+- Every export is recorded in the **Audit** log ("Network map
+  exported").
+- Same rights as the page: any account that sees it can export.
+
 <a id="sondes"></a>
 ## Probes
 

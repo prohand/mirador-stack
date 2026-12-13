@@ -89,7 +89,7 @@ func TestComptePerimetre(t *testing.T) {
 	if code, _, h := b.get(cl, "/"); code != http.StatusSeeOther || h.Get("Location") != "/machines" {
 		t.Errorf("accueil d'un compte limité : %d %s", code, h.Get("Location"))
 	}
-	for _, p := range []string{"/containers", "/applications", "/dashboards", "/settings", "/rules", "/probes", "/wall", "/data/goto?q=web2", "/fragments/home", "/ipam", "/network-map"} {
+	for _, p := range []string{"/containers", "/applications", "/dashboards", "/settings", "/rules", "/probes", "/wall", "/data/goto?q=web2", "/fragments/home", "/ipam", "/network-map", "/network-map/export?format=json"} {
 		if code, _, _ := b.get(cl, p); code != http.StatusForbidden {
 			t.Errorf("compte limité : GET %s → %d, 403 attendu", p, code)
 		}

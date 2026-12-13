@@ -37,6 +37,7 @@ import (
 
 func (c *Console) routesSchema() {
 	c.mux.HandleFunc("GET /network-map", c.lecture(c.pageSchema))
+	c.mux.HandleFunc("GET /network-map/export", c.lecture(c.exportSchemaPage))
 }
 
 // schemaActif : module « schema » coché (Réglages › Interface › Modules).
@@ -60,7 +61,8 @@ const (
 // etatSchema : paramètres de la page (déjà vérifiés).
 type etatSchema struct {
 	vue, site, sel, deplier string
-	arret                   bool // onglet Débits : direct arrêté (direct=0)
+	arret                   bool   // onglet Débits : direct arrêté (direct=0)
+	export                  string // "", « dessin » ou « graphe » (voir calculerSchema)
 }
 
 // lien : adresse de la page avec ces paramètres (vides omis).
@@ -141,6 +143,13 @@ type donneesSchema struct {
 	Direct                bool
 	LienArret, LienDirect string
 	DirectSec, DirectMax  int
+	// Barre d'outils (lot 4, SPEC § 214.9) : nom de la vue et du site
+	// montrés, exports proposés, lien du volet sans élément choisi.
+	NomVue, NomSite string
+	Exports         []exportSchema
+	LienFermer      string
+	// graphe : export complet (rien de replié), seulement pour l'export.
+	graphe *grapheSchema
 }
 
 // --- États des alertes ------------------------------------------------------------------
@@ -225,10 +234,24 @@ func (c *Console) pageSchema(q *req) {
 		c.rendreCode(q, http.StatusNotFound, "schema", "Schéma réseau", "schema", donneesSchema{Desactive: true})
 		return
 	}
+	d, e, ok := c.calculerSchema(q, "")
+	if !ok {
+		return
+	}
+	c.outilsSchema(q, e, &d)
+	c.rendre(q, "schema", "Schéma réseau", "schema", d)
+}
+
+// calculerSchema : données de la vue demandée (paramètres de l'adresse).
+// export : "" pour la page ; « dessin » pour l'export SVG (le dessin comme
+// à l'écran, sans élément choisi ni volet) ; « graphe » pour les exports
+// complets (rien de replié, voir schema_graphe.go). Faux : réponse déjà
+// envoyée (erreur).
+func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSchema, bool) {
 	ctx := q.r.Context()
 	u := q.r.URL.Query()
 	ipamOK := c.ipamActif(ctx)
-	e := etatSchema{vue: u.Get("vue")}
+	e := etatSchema{vue: u.Get("vue"), export: export}
 	vueDemandee := e.vue == "logique" || e.vue == "hebergement" || e.vue == "physique" || e.vue == "debits"
 	if !vueDemandee {
 		e.vue = ""
@@ -237,7 +260,7 @@ func (c *Console) pageSchema(q *req) {
 	if err != nil {
 		c.journal.Error("schéma réseau : machines", "erreur", err)
 		http.Error(q.w, q.T("Erreur interne."), http.StatusInternalServerError)
-		return
+		return donneesSchema{}, e, false
 	}
 	var donnees *ipam.Donnees
 	if ipamOK {
@@ -253,10 +276,10 @@ func (c *Console) pageSchema(q *req) {
 		e.site = s
 	}
 	d.Site = e.site
-	if s := u.Get("sel"); len(s) <= 300 {
+	if s := u.Get("sel"); len(s) <= 300 && export == "" {
 		e.sel = s
 	}
-	if s := u.Get("deplier"); len(s) <= 200 {
+	if s := u.Get("deplier"); len(s) <= 200 && export != "graphe" {
 		e.deplier = s
 	}
 	// Onglets adaptés au parc (SPEC § 214.8) : seulement ceux qui ont de
@@ -305,7 +328,7 @@ func (c *Console) pageSchema(q *req) {
 	} else {
 		c.vueHebergement(q, e, &d, ms, donnees, etats)
 	}
-	c.rendre(q, "schema", "Schéma réseau", "schema", d)
+	return d, e, true
 }
 
 // ordreVues : vues proposées d'office, dans cet ordre (pas Débits : le
@@ -461,12 +484,18 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 		d.Message = q.T("Aucun sous-réseau pour ce choix. Ils apparaissent quand les agents envoient leurs adresses (IPAM).")
 		return
 	}
+	if e.export == "graphe" { // export complet : tous les sous-réseaux
+		d.graphe = q.grapheLogique(cadres, etats)
+		return
+	}
 	if len(cadres) > maxCadres {
 		d.Reste = accorderTexteL(q.l, q.Tf("%d sous-réseau(x) non dessiné(s) : choisir un site.", len(cadres)-maxCadres))
 		cadres = cadres[:maxCadres]
 	}
 	d.Dessin = c.dessinLogique(q, e, cadres, etats)
-	d.Volet = c.voletLogique(q, e, cadres, ms, etats)
+	if e.export == "" {
+		d.Volet = c.voletLogique(q, e, cadres, ms, etats)
+	}
 }
 
 // gravitePuce : état d'une adresse (machine en alerte, inconnue, conflit).
@@ -1329,12 +1358,18 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 		d.Message = q.T("Rien à montrer : aucune machine dans ce site.")
 		return
 	}
+	if e.export == "graphe" { // export complet : tous les hôtes
+		d.graphe = c.grapheHebergement(q, h, etats, e.site)
+		return
+	}
 	if len(h.ordre) > maxHotes {
 		d.Reste = accorderTexteL(q.l, q.Tf("%d hôte(s) non dessiné(s) : choisir un site.", len(h.ordre)-maxHotes))
 		h.ordre = h.ordre[:maxHotes]
 	}
 	d.Dessin = c.dessinHebergement(q, e, h, etats)
-	d.Volet = c.voletHebergement(q, e, h, ms, donnees, etats)
+	if e.export == "" {
+		d.Volet = c.voletHebergement(q, e, h, ms, donnees, etats)
+	}
 }
 
 // rangLibelle : rang d'affichage d'un libellé de genre (VM avant LXC).

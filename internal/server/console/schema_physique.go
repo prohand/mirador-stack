@@ -841,7 +841,14 @@ func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flott
 		}
 		return
 	}
+	if e.export == "graphe" { // export complet : tous les appareils
+		d.graphe = c.graphePhysique(q, p, ws, etats, e.site, debits)
+		return
+	}
 	d.Dessin = c.dessinPhysique(q, e, p, etats, ws, debits)
+	if e.export != "" {
+		return
+	}
 	if debits {
 		d.Volet = c.voletDebits(q, e, p, etats)
 	} else {

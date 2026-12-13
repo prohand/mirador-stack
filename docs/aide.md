@@ -353,6 +353,32 @@ aucun exporteur (même règle que les sondes).
     routeur a l'agent.
   - Clic sur un appareil : son débit et la courbe de la dernière heure.
 
+<a id="schema-export"></a>
+## Schéma réseau : zoom, plein écran, exports
+
+- **Zoom** : boutons − et + au-dessus du dessin, ou Ctrl + molette ;
+  « Ajuster » revient à la largeur de la carte (en plein écran : tout le
+  dessin visible). Dessin agrandi : le glisser à la souris pour le
+  déplacer.
+- **Plein écran** : bouton « Plein écran », Échap pour sortir. Un clic
+  sur un élément ouvre son détail par-dessus, à droite (× pour fermer).
+- **Exporter** (menu au-dessus du dessin) : la vue et le site affichés.
+  - **Image SVG** : le dessin comme à l'écran (mêmes groupes repliés ou
+    dépliés), net à toute taille. Fichier autonome, sans lien.
+  - **Image PNG** : la même image, faite par le navigateur (demande
+    JavaScript).
+  - **draw.io** : à ouvrir dans diagrams.net (draw.io), boîtes et liens
+    modifiables. Le schéma **complet** : rien n'est replié (« + N
+    autres » dépliés), placé tout seul.
+  - **GraphML** : le schéma complet pour yEd (boîtes placées) ou Gephi.
+  - **CSV** : une ligne par élément, puis une par lien, pour un tableur
+    (séparateur « ; »).
+  - **JSON** : tout le détail, pour un script : `elements` (id, genre,
+    nom, état, site, parent, ip, mac, machine, infos) et `liens`
+    (source, cible, genre, ports, vitesse, débits dans l'onglet Débits).
+- Chaque export est noté dans l'**Audit** (« Schéma réseau exporté »).
+- Mêmes droits que la page : tout compte qui la voit peut exporter.
+
 <a id="sondes"></a>
 ## Sondes
 
