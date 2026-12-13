@@ -198,6 +198,8 @@ func (p *physique) placerInvitesSeuls(iv invitesPhys) {
 // peut pas être donné à chacun :
 //   - un hôte (VM rangées dessous, ou seule machine du parc physique du
 //     port) prend le port ; les adresses de VM passent sous lui ;
+//   - un seul équipement d'infrastructure (routeur, switch, borne) sur le
+//     port : il le prend, les autres adresses passent sous lui ;
 //   - sinon un nœud déduit porte le port : switch non géré (appareils
 //     physiques), ou hôte de VM sans agent (seulement des adresses de VM).
 func (p *physique) partagerPorts(q *req) {
@@ -263,6 +265,24 @@ func (p *physique) partagerPorts(q *req) {
 			physiques = append(physiques, h)
 		} else {
 			physiques = append(physiques, hotes...)
+			// Le port mène à un équipement d'infrastructure (routeur,
+			// switch ou borne géré, voisin LLDP) : les autres adresses vues
+			// sur ce port sont derrière lui (ou sont à lui : adresse CARP,
+			// autre interface). Pas de switch non géré inventé (retour du
+			// 13/12 : le switch UniFi apparaissait sous un « Switch non
+			// géré », sous fw, à cause d'une adresse de plus sur son LAG).
+			if r := relaisUnique(physiques); r != nil {
+				for _, a := range append(physiques, virtuels...) {
+					if a == r {
+						continue
+					}
+					if l := p.lienEntre(c.sw, a); l != nil {
+						p.retirer(l)
+					}
+					p.relier(r, "", a, "", 0, ls[0].source, true, false)
+				}
+				continue
+			}
 		}
 		// Plusieurs appareils restent sur le port : un nœud déduit le porte.
 		nom, genre := q.T("Switch non géré"), genreNonGere
@@ -284,6 +304,23 @@ func (p *physique) partagerPorts(q *req) {
 			p.relier(ng, "", a, "", 0, ls[0].source, true, false)
 		}
 	}
+}
+
+// relaisUnique : le seul équipement d'infrastructure de la liste (routeur,
+// switch, borne ; pas un hôte de VM ni un switch déjà déduit), nil s'il n'y
+// en a aucun ou plusieurs (plusieurs : un vrai switch non géré entre eux).
+func relaisUnique(as []*appareilPhys) *appareilPhys {
+	var r *appareilPhys
+	for _, a := range as {
+		if !infra(a.genre) || a.genre == genreHote || a.genre == genreNonGere {
+			continue
+		}
+		if r != nil {
+			return nil
+		}
+		r = a
+	}
+	return r
 }
 
 // directes : machines sans branchement connu dont la route par défaut

@@ -237,3 +237,65 @@ func TestSchemaPareFeuTelegraf(t *testing.T) {
 		t.Error("fw relié : conseil encore affiché")
 	}
 }
+
+// Retour du 13/12 (SPEC § 218) : UniFi voit une adresse de plus sur le
+// port du LAG vers fw (adresse CARP, autre interface…). Avant : un
+// « Switch non géré » inventé entre fw et le switch UniFi. Maintenant le
+// switch reste branché sur fw, l'adresse en plus passe sous fw (déduite).
+func TestSchemaPortVersRouteur(t *testing.T) {
+	b := nouveauBanc(t)
+	b.machinesApprouvees(t, "proxmox", "pbs", "vps1", "fw")
+	s := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	usw := func(nom, port string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", "unifi", "name", "USW-24", "port_num", port}, v...)
+	}
+	b.metriquesSimulees(t, append(seriesHotesTest(),
+		serieTest{s("pf_entries", "fw", "host", "OPNsense.localdomain"), constante(120)},
+		serieTest{s("mirador_adresse_info", "fw", "mac", "7c:5a:1c:82:97:ee", "adresse", "192.168.35.254", "interface", "lagg0", "principale", "1"), constante(1)},
+		serieTest{usw("mirador_unifi_port_mac_info", "12", "mac", "7c:5a:1c:82:97:ee"), constante(1)},
+		serieTest{usw("mirador_unifi_port_lag_info", "13", "lag", "12"), constante(1)},
+		serieTest{s("mirador_unifi_lien_info", "unifi", "name", "", "mac", "00:00:5e:00:01:01", "parent_mac", "74:ac:b9:00:00:01",
+			"parent_port", "13", "type", "filaire", "genre", "client"), constante(0)},
+	))
+	ms, err := b.c.machines(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := &req{r: httptest.NewRequest(http.MethodGet, "/network-map", nil), t: b.h.maintenant()}
+	p := b.c.construirePhysique(context.Background(), q, "", ms, nil, etatsAlertes{})
+	fw, sw, carp := p.parCle["m:fw"], p.parMac["74:ac:b9:00:00:01"], p.parMac["00:00:5e:00:01:01"]
+	if fw == nil || fw.genre != genreRouteur || fw.parent != nil {
+		t.Fatalf("fw : routeur racine attendu (%+v)", fw)
+	}
+	if sw == nil || sw.parent != fw || sw.lien == nil || sw.lien.deduit {
+		t.Fatalf("switch UniFi : branché sur fw attendu (parent %+v)", sw.parent)
+	}
+	if port, _ := sw.lien.portDe(sw); port != "Port 12+13" {
+		t.Errorf("port du switch vers fw : %q", port)
+	}
+	if carp == nil || carp.parent != fw || !carp.lien.deduit {
+		t.Errorf("adresse en plus : sous fw, déduite, attendue (%+v)", carp)
+	}
+	if p.nonGeres != 1 { // seul le port 9 (imprimante, pc-salon) en a un
+		t.Errorf("%d switchs non gérés, 1 attendu (port 9)", p.nonGeres)
+	}
+	for _, a := range p.appareils {
+		if a.genre == genreNonGere && strings.Contains(a.cle, "/12") {
+			t.Error("switch non géré inventé sur le port 12")
+		}
+	}
+}
+
+// relaisUnique : un seul équipement d'infrastructure, sinon rien.
+func TestRelaisUnique(t *testing.T) {
+	r := &appareilPhys{genre: genreRouteur}
+	sw := &appareilPhys{genre: genreSwitch}
+	pc := &appareilPhys{genre: genreInconnu}
+	h := &appareilPhys{genre: genreHote}
+	if relaisUnique([]*appareilPhys{pc, r}) != r || relaisUnique([]*appareilPhys{pc, h}) != nil ||
+		relaisUnique([]*appareilPhys{r, sw}) != nil || relaisUnique([]*appareilPhys{pc}) != nil {
+		t.Error("relaisUnique")
+	}
+}

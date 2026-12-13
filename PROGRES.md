@@ -2505,6 +2505,11 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 218 (retour du 13/12) : après la mise à jour du serveur,
+  vue physique du schéma réseau : le switch UniFi est branché
+  directement sous fw (Port 12+13), sans « Switch non géré » entre les
+  deux ; prendre une alerte en charge : le compteur « Alertes » du menu
+  et la pastille de l'icône baissent de 1 (mesuré : 0,08 ms par page).
 1. RHEL / Rocky / Alma avec SELinux « enforcing » : installer l'agent, puis
    me coller `systemctl status mirador-agent --no-pager; ls -Z /var/lib/mirador-agent/bin`.
 2. Raspberry Pi en système 32 bits : installer l'agent (commande habituelle).

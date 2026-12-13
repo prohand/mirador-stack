@@ -14716,3 +14716,67 @@ requêtes gardé, avant → après) :
   plus par port actif (borne du relevé inchangée : 40 000 points) ;
   serveur : 2 requêtes de plus, en cache.
 - `go test ./...`, `make verif`, gosec ; rendu vérifié dans Chromium.
+
+## 218. Switch UniFi sous un « Switch non géré », alertes prises en charge comptées (retour du 13/12) **[Fait, à valider]**
+
+Retour de l'utilisateur :
+- dans le schéma réseau, le switch UniFi apparaît comme un switch non géré ;
+- une alerte prise en charge reste comptée sur l'icône « Alertes ».
+
+### 218.1 Causes
+- **Schéma** : UniFi peut donner une adresse de plus sur le port qui va
+  vers fw (LAG ports 12+13) : adresse CARP, autre interface de fw,
+  appareil vu à travers lui. Deux appareils sur un même port = mirador
+  inventait un « Switch non géré » entre fw et le switch UniFi. Dessin
+  obtenu : fw → Switch non géré → switch UniFi. En plus, fw n'était
+  marqué routeur qu'après ce partage des ports.
+- **Compteur** : le compteur « Alertes » du menu comptait toutes les
+  alertes actives, prises en charge comprises. Ce même nombre sert à la
+  pastille de l'icône de l'application installée et au titre de l'onglet.
+  La page Alertes (« À traiter ») et les notifications push les
+  enlevaient déjà : les nombres ne collaient pas.
+
+### 218.2 Ce qui est fait
+1. **Schéma, vue physique** (et onglet Débits, exports) :
+   - un port qui porte un seul équipement d'infrastructure (routeur,
+     switch, borne, voisin LLDP) : cet équipement garde le port ; les
+     autres adresses vues sur ce port passent sous lui (lien déduit, en
+     pointillés). Plus de switch non géré inventé ;
+   - plusieurs équipements d'infrastructure sur un même port : le switch
+     non géré déduit reste (il y en a sans doute un) ;
+   - les pare-feux (OPNsense, pfSense par Telegraf) sont marqués routeurs
+     avant ce partage.
+2. **Compteur « Alertes »** (menu, pastille de l'icône, titre de
+   l'onglet) : les alertes prises en charge ne comptent plus, ni pour le
+   nombre ni pour la couleur. Quand la prise en charge finit (durée
+   passée, « Reprendre »), l'alerte compte de nouveau.
+
+### 218.3 Choix
+- Équipement d'infrastructure seul sur le port = il garde le port : un
+  lien vers un routeur ou un switch voit toujours plus d'une adresse ;
+  c'est normal, pas le signe d'un switch caché.
+- Prises en charge lues en base (une requête courte, index des alertes
+  en cours) plutôt que gardées dans le moteur d'alertes : c'est la base
+  qui sait (bouton, Telegram, fin de durée), même source que la page
+  Alertes et que les push. Requête faite seulement s'il y a une alerte
+  active.
+
+### Coût (mesuré)
+- Compteur : 0,08 ms par page avec 200 alertes actives (100 prises en
+  charge) et 5 000 dans l'historique ; aucune requête sans alerte active.
+- Schéma (`TestCoutSchemaReseau`, 200 machines) : vue physique 39,6 →
+  37,4 ms, Débits 41,2 → 46,0 ms (bruit de la machine de mesure, même
+  nombre d'allocations) ; mémoire allouée identique.
+- RAM gardée, disque, agent, collecteur : aucun changement.
+
+### Menaces
+- Aucune entrée nouvelle. Compteur : même périmètre qu'avant (un compte
+  limité ne compte que ses machines).
+
+### Tests
+- `console` : `TestSchemaPortVersRouteur` (cas du retour : adresse de
+  plus sur le LAG vers fw ; switch UniFi branché sur fw, adresse sous fw,
+  seul le switch non géré du port 9 reste), `TestRelaisUnique`,
+  `TestCompteurAlertesCouleur` (critique prise en charge : pas comptée ;
+  toutes prises en charge : zéro).
+- `go test ./...`, `make verif`.

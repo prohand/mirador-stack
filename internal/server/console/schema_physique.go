@@ -625,9 +625,11 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 	// Invités sous leur hôte, puis ports qui portent plusieurs appareils
 	// (le débit d'un port n'est donné qu'une fois, retour du 13/12).
 	p.rangerInvites(iv)
-	p.partagerPorts(q)
 	// Pare-feu sans agent (OPNsense, pfSense par Telegraf) : la passerelle.
+	// Avant le partage des ports : un routeur garde son port (pas de
+	// switch non géré inventé devant lui).
 	c.marquerPareFeux(ctx, q, p, iv)
+	p.partagerPorts(q)
 
 	// Liens lents (alerte active, SPEC § 214.6).
 	for _, l := range p.liens {

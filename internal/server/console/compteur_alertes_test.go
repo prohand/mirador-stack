@@ -17,25 +17,37 @@ func TestCompteurAlertesCouleur(t *testing.T) {
 	al := func(machine, gravite, etat string) alertes.Alerte {
 		return alertes.Alerte{Etiquettes: labels.FromStrings("instance", machine), Gravite: gravite, Etat: etat}
 	}
+	alID := func(id int64, machine, gravite string) alertes.Alerte {
+		a := al(machine, gravite, "active")
+		a.ID = id
+		return a
+	}
 	tous := func(string) bool { return true }
 	cas := []struct {
 		nom    string
 		as     []alertes.Alerte
 		voit   func(string) bool
+		prises map[int64]infoPrise
 		n      int
 		classe string
 	}{
-		{"aucune", nil, tous, 0, ""},
-		{"info seule", []alertes.Alerte{al("unifi", "info", "active")}, tous, 1, "info"},
-		{"info et avertissement", []alertes.Alerte{al("a", "info", "active"), al("b", "warning", "active")}, tous, 2, "attention"},
-		{"critique d'abord", []alertes.Alerte{al("a", "critical", "active"), al("b", "info", "active")}, tous, 2, ""},
-		{"critique ensuite", []alertes.Alerte{al("a", "info", "active"), al("b", "warning", "active"), al("c", "critical", "active")}, tous, 3, ""},
-		{"critique en attente : pas comptée", []alertes.Alerte{al("a", "critical", "en_attente"), al("b", "info", "active")}, tous, 1, "info"},
+		{"aucune", nil, tous, nil, 0, ""},
+		{"info seule", []alertes.Alerte{al("unifi", "info", "active")}, tous, nil, 1, "info"},
+		{"info et avertissement", []alertes.Alerte{al("a", "info", "active"), al("b", "warning", "active")}, tous, nil, 2, "attention"},
+		{"critique d'abord", []alertes.Alerte{al("a", "critical", "active"), al("b", "info", "active")}, tous, nil, 2, ""},
+		{"critique ensuite", []alertes.Alerte{al("a", "info", "active"), al("b", "warning", "active"), al("c", "critical", "active")}, tous, nil, 3, ""},
+		{"critique en attente : pas comptée", []alertes.Alerte{al("a", "critical", "en_attente"), al("b", "info", "active")}, tous, nil, 1, "info"},
 		{"critique hors périmètre : pas comptée", []alertes.Alerte{al("paris", "critical", "active"), al("lyon", "info", "active")},
-			func(m string) bool { return m == "lyon" }, 1, "info"},
+			func(m string) bool { return m == "lyon" }, nil, 1, "info"},
+		// Retour du 13/12 (SPEC § 218) : une alerte prise en charge ne
+		// compte plus, ni pour le nombre ni pour la couleur.
+		{"critique prise en charge : pas comptée", []alertes.Alerte{alID(1, "a", "critical"), alID(2, "b", "info")}, tous,
+			map[int64]infoPrise{1: {Par: "admin", Le: 1}}, 1, "info"},
+		{"toutes prises en charge : zéro", []alertes.Alerte{alID(1, "a", "critical")}, tous,
+			map[int64]infoPrise{1: {Par: "admin", Le: 1}}, 0, ""},
 	}
 	for _, c := range cas {
-		n, classe := compteurAlertes(c.as, c.voit)
+		n, classe := compteurAlertes(c.as, c.voit, c.prises)
 		if n != c.n || classe != c.classe {
 			t.Errorf("%s : %d %q, attendu %d %q", c.nom, n, classe, c.n, c.classe)
 		}
