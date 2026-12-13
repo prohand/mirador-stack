@@ -387,6 +387,62 @@ type Port struct {
 	TxRejets  Nombre `json:"tx_dropped"`
 	Vitesse   Nombre `json:"speed"`
 	PoE       Nombre `json:"poe_power"`
+	// Vue physique (retour du 13/12) : appareils appris sur le port
+	// (passerelle d'un autre fabricant, que le contrôleur ne liste pas
+	// parmi ses clients) et agrégation (LAG : numéro du port maître,
+	// « false » sinon).
+	Macs              MacsPort `json:"mac_table"`
+	DerniereConnexion struct {
+		Mac string `json:"mac"`
+	} `json:"last_connection"`
+	AgregePar Nombre `json:"aggregated_by"`
+}
+
+// maxMacsPort : adresses gardées par port. Au-delà, le port mène à
+// d'autres switchs ou bornes (liaison) : ses adresses ne disent pas où est
+// branché un appareil, seul leur nombre est envoyé.
+const maxMacsPort = 8
+
+// MacsPort : adresses apprises sur un port (les maxMacsPort premières) et
+// leur nombre total ; la liste est lue en flux, rien n'est gardé au-delà.
+type MacsPort struct {
+	Macs  []string
+	Total int
+}
+
+// sauter : élément lu puis jeté.
+type sauter struct{}
+
+func (*sauter) UnmarshalJSON([]byte) error { return nil }
+
+func (m *MacsPort) UnmarshalJSON(b []byte) error {
+	*m = MacsPort{}
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 || string(b) == "null" {
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if t, err := dec.Token(); err != nil || t != json.Delim('[') {
+		return nil // forme inattendue : ignorée plutôt que tout refuser
+	}
+	for dec.More() {
+		if len(m.Macs) < maxMacsPort {
+			var e struct {
+				Mac string `json:"mac"`
+			}
+			if err := dec.Decode(&e); err != nil {
+				return err
+			}
+			if e.Mac != "" {
+				m.Macs = append(m.Macs, e.Mac)
+			}
+		} else if err := dec.Decode(&sauter{}); err != nil {
+			return err
+		}
+		m.Total++
+	}
+	_, err := dec.Token()
+	return err
 }
 
 // Radio : une radio d'une borne.

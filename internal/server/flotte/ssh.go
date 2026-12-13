@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/netip"
 	"strings"
 	"time"
@@ -240,6 +241,98 @@ func AjouterSSHConnue(ctx context.Context, db *sql.DB, plage, machine, note, qui
 		return p, err
 	}
 	return p, nil
+}
+
+// AjouterSSHConnues (SPEC § 216) : la même plage pour plusieurs machines
+// (une ligne par machine, en une transaction) ; liste vide : toutes.
+func AjouterSSHConnues(ctx context.Context, db *sql.DB, plage string, machines []string, note, qui string, t time.Time) (netip.Prefix, error) {
+	if len(machines) <= 1 {
+		m := ""
+		if len(machines) == 1 {
+			m = machines[0]
+		}
+		return AjouterSSHConnue(ctx, db, plage, m, note, qui, t)
+	}
+	p, err := LirePlage(plage)
+	if err != nil {
+		return p, err
+	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > 100 {
+		return p, errors.New("note : 100 caractères au plus")
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return p, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM ssh_connues`).Scan(&n); err != nil {
+		return p, err
+	}
+	// Compte large (une ligne déjà là est seulement mise à jour) : simple
+	// et sans risque de dépasser.
+	if n+len(machines) > maxSSHConnues {
+		return p, fmt.Errorf("500 adresses connues au plus (déjà %d)", n)
+	}
+	for _, m := range machines {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO ssh_connues(prefixe, machine, note, par, le) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT(prefixe, machine) DO UPDATE SET note = excluded.note, par = excluded.par, le = excluded.le`,
+			p.String(), m, note, qui, t.Unix()); err != nil {
+			return p, err
+		}
+	}
+	return p, tx.Commit()
+}
+
+// LireSSHConnue : une ligne, par identifiant (formulaire de modification).
+func LireSSHConnue(ctx context.Context, db *sql.DB, id int64) (SSHConnue, error) {
+	var c SSHConnue
+	var p string
+	var le int64
+	if err := db.QueryRowContext(ctx, `SELECT id, prefixe, machine, note, par, le FROM ssh_connues WHERE id = ?`, id).
+		Scan(&c.ID, &p, &c.Machine, &c.Note, &c.Par, &le); err != nil {
+		return c, errors.New("adresse connue introuvable")
+	}
+	c.Prefixe, _ = netip.ParsePrefix(p)
+	c.Le = time.Unix(le, 0)
+	return c, nil
+}
+
+// ModifierSSHConnue (SPEC § 216) : plage, machine (vide : toutes) et note
+// d'une ligne. Renvoie l'avant et l'après en clair (audit).
+func ModifierSSHConnue(ctx context.Context, db *sql.DB, id int64, plage, machine, note, qui string, t time.Time) (avant, apres string, err error) {
+	ancien, err := LireSSHConnue(ctx, db, id)
+	if err != nil {
+		return "", "", err
+	}
+	p, err := LirePlage(plage)
+	if err != nil {
+		return "", "", err
+	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > 100 {
+		return "", "", errors.New("note : 100 caractères au plus")
+	}
+	var deja int
+	_ = db.QueryRowContext(ctx, `SELECT count(*) FROM ssh_connues WHERE prefixe = ? AND machine = ? AND id <> ?`, p.String(), machine, id).Scan(&deja)
+	if deja > 0 {
+		return "", "", errors.New("cette adresse est déjà connue pour cette machine")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE ssh_connues SET prefixe = ?, machine = ?, note = ?, par = ?, le = ? WHERE id = ?`,
+		p.String(), machine, note, qui, t.Unix(), id); err != nil {
+		return "", "", err
+	}
+	enClair := func(p, m, n string) string {
+		if m == "" {
+			m = "toutes les machines"
+		}
+		if n != "" {
+			return p + " (" + m + ", " + n + ")"
+		}
+		return p + " (" + m + ")"
+	}
+	return enClair(ancien.Prefixe.String(), ancien.Machine, ancien.Note), enClair(p.String(), machine, note), nil
 }
 
 // RetirerSSHConnue : par identifiant ; renvoie la ligne retirée (audit).

@@ -10,7 +10,8 @@
 // s'ouvre depuis « Mon compte ».
 //  - data-code : toujours ;
 //  - data-code-sauf="nom" : pas si la case de ce nom est cochée (essai) ;
-//  - data-code-long="nom" : seulement si la durée du champ dépasse 24 h.
+//  - data-code-long="nom" : seulement si la durée du champ (ou l'écart
+//    entre « debut » et « fin », s'ils sont là) dépasse 24 h.
 (function () {
   if (!window.HTMLDialogElement) { return; }
   var boite = null, champ = null, suite = null;
@@ -106,6 +107,13 @@
     if (!besoin && b.getAttribute("data-code-long")) {
       var d = form.elements[b.getAttribute("data-code-long")];
       besoin = !!d && secondes(d.value) > 86400;
+      // « Jusqu'à » rempli (SPEC § 215) : il remplace la durée ; écart
+      // entre le début (vide = maintenant) et la fin.
+      var fin = form.elements.fin, deb = form.elements.debut;
+      if (fin && fin.value) {
+        var t0 = deb && deb.value ? Date.parse(deb.value) : Date.now();
+        besoin = Date.parse(fin.value) - t0 > 86400000;
+      }
     }
     if (!besoin) { return; }
     var saisi = form.querySelector('input[name="code"]');

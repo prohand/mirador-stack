@@ -114,6 +114,25 @@ func ajouter(b *metrics.Batch, site string, d Donnees, plafond int) bool {
 			if p.PoE > 0 {
 				b.Add("unpoller_device_port_poe_watts", float64(p.PoE), n, t, s, num, pn)
 			}
+			// Vue physique : LAG (port maître) et adresses apprises.
+			if p.AgregePar > 0 {
+				b.Add("mirador_unifi_port_lag_info", 1, n, s, num, L("lag", strconv.Itoa(int(p.AgregePar))))
+			}
+			macs := p.Macs.Macs
+			total := p.Macs.Total
+			if total == 0 && p.DerniereConnexion.Mac != "" {
+				macs, total = []string{p.DerniereConnexion.Mac}, 1
+			}
+			if total > 0 {
+				b.Add("mirador_unifi_port_macs", float64(total), n, s, num)
+			}
+			if total <= maxMacsPort {
+				for _, m := range macs {
+					if m := propre(m); m != "" {
+						b.Add("mirador_unifi_port_mac_info", 1, n, s, num, L("mac", m))
+					}
+				}
+			}
 		}
 		for _, r := range a.Radios {
 			radio := r.Radio

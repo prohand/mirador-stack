@@ -194,13 +194,24 @@ sessions (they are in memory).
 | Machines | enrolment token (optional name, site, type, group), approval (name can be fixed), labels, renaming (history of the old name attached to the new one in graphs and logs), addresses, token, target version, deletion; machine graphs; foldable Packages and Services blocks (open by default if there is a problem); details on click on the "Right now" tiles (CPU per core, memory, disks, network) |
 | Updates | published versions, global version, time window, publishing (signed manifest + binary) |
 | Containers | all Docker containers of the fleet, problems first (counter in the menu); machine and status filters; "Logs" button; "Since" and the package list need an up-to-date agent (SPEC § 42) |
-| Alerts | current, history, details, acknowledgement, one-click silence; silences, maintenance windows, inhibitions, dependencies; sent messages; site outages (summary of data catch-up, SPEC § 39). When all machines of a site go silent at the same time: a single "Site X unreachable" message and a banner |
+| Alerts | current, history, details, acknowledgement, one-click silence (or prefilled "Other duration…", "Recurring maintenance…"); silences, maintenance windows, inhibitions, dependencies, editable after adding, target picked from lists (alert, machines, one label) with a preview of the affected alerts, duration or end date (SPEC § 215); sent messages; site outages (summary of data catch-up, SPEC § 39). When all machines of a site go silent at the same time: a single "Site X unreachable" message and a banner |
 | Rules | list by group (collapsed, except those with an alert or an error), search and filters (alerting, disabled, in error, with excluded machines); templates, form, test over 24 h; **excluded machines** of a rule, or a whole group / site that follows the fleet ("Exclude…" button, or "Stop alerting for this machine" on an alert: no end date, also for template rules); YAML Import / export and Changes tabs |
 | Logs | bounded search, repeats folded, top list; blocked flows |
 | Dashboards | Linux servers, Proxmox, OPNsense, Synology, UniFi, Certificates (converted from Grafana dashboards), and those created here; all editable (§ 9) |
 | Settings | notifications, (Olvid), retention, backups, sites / types / configuration groups, interface (GeoIP: download on demand, erased if unticked), export / import; same names and same order in the tabs and the cards. At the bottom, "Elsewhere in mirador": the settings stored with what they relate to (agent configuration and updates in Machines, silences in Alerts, users, security, audit) |
 | Agent configuration | tab in Machines: default → group → machine |
 | Users, Security, Audit | accounts, sessions, lockout, address list, audit log |
+
+**Picking machines** (SPEC § 216): the same picker everywhere (silences,
+maintenance windows, dependencies, Sites and groups, Excluded machines,
+Known SSH addresses, New rule). Type part of the name, filter by site or
+group, check; "Check all" takes the displayed results (50 at most);
+"+ whole site X" / "+ whole group Y" takes the whole site or group. Chosen
+machines are checked boxes: uncheck to remove. Without JavaScript, paste
+the names in the field provided. **Edit** also exists for recipients per
+site or group, known SSH addresses and saved log searches (✎).
+Inhibitions: "while this alert is ongoing, mute … on the same machine",
+without PromQL, with a preview.
 
 Theme: **Day / Night / Auto** at the bottom of the menu (Auto follows the
 computer or the phone). The choice is kept in each user's account; the

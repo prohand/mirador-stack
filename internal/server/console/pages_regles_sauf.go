@@ -4,12 +4,10 @@ package console
 
 import (
 	"fmt"
-	"maps"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
-	"unicode"
 
 	"mirador-stack/internal/server/alertes"
 )
@@ -21,9 +19,9 @@ import (
 
 // Page pensée pour un grand parc (retour du 12/12 : « avec un grand parc
 // ce n'est pas pratique de cocher ») : pas une case par machine du parc.
-// Cases seulement pour les machines déjà exclues (décocher = retirer) et
-// celles en alerte pour la règle (cocher = exclure) ; les autres
-// s'ajoutent dans un champ avec suggestions (liste des machines du parc).
+// Exclues : puces du sélecteur de machines commun (SPEC § 216 ; décocher =
+// retirer ; recherche, filtres, « tout le groupe X ») ; cases pour celles
+// en alerte pour la règle (cocher = exclure).
 
 // choixSauf : une case de la page.
 type choixSauf struct {
@@ -35,17 +33,12 @@ type choixSauf struct {
 }
 
 type donneesSauf struct {
-	Nom     string
-	Choix   []choixSauf
-	Exclus  []string
-	Parc    []suggestionSauf // suggestions du champ « Ajouter »
-	Ajouter string           // prérempli (lien de la fiche d'une alerte)
-	Modele  string           // titre du modèle qui gère la règle, vide sinon
+	Nom      string
+	Puces    []puceMachine // exclues (sélecteur de machines)
+	EnAlerte []choixSauf   // en alerte pour la règle, pas exclues
+	Exclus   []string
+	Modele   string // titre du modèle qui gère la règle, vide sinon
 }
-
-// suggestionSauf : une suggestion du champ « Ajouter » (machine, groupe
-// ou site ; Texte : libellé montré à côté).
-type suggestionSauf struct{ Valeur, Texte string }
 
 // texteSauf : nom d'une exclusion en clair (« groupe X », « site X » ou le
 // nom de la machine).
@@ -82,65 +75,47 @@ func (c *Console) pageSaufRegle(q *req) {
 	if m, _ := modeleDeRegle(r); m != nil {
 		d.Modele = m.Titre
 	}
-	// Suggestions : groupes et sites d'abord (ils suivent le parc : une
-	// machine ajoutée plus tard au groupe est exclue aussi), puis les
-	// machines. Déjà exclus : en cases, pas en suggestions.
-	parc := map[string]bool{}
-	nb := map[string]int{} // « groupe:X » / « site:X » → nombre de machines
-	var machines []string
-	ms, _ := c.machines(q.r.Context())
-	for _, m := range ms {
-		if m.Statut != "approuvee" {
-			continue
-		}
-		parc[m.Nom] = true
-		machines = append(machines, m.Nom)
-		if m.Groupe != "" {
-			nb["groupe:"+m.Groupe]++
-		}
-		if m.Site != "" {
-			nb["site:"+m.Site]++
-		}
+	// Nombre de machines des groupes et sites exclus, machines du parc
+	// (une exclusion d'un nom inconnu est dite « hors parc »).
+	// Lecture légère du parc (SPEC § 216).
+	p, _ := c.parcChoix(q.r.Context())
+	parc := make(map[string]bool, len(p.noms))
+	for _, n := range p.noms {
+		parc[n] = true
 	}
-	cibles := slices.Sorted(maps.Keys(nb))
-	slices.Sort(machines)
-	for _, n := range append(cibles, machines...) {
-		if slices.Contains(d.Exclus, n) {
-			continue
-		}
-		txt := ""
-		if k, ok := nb[n]; ok {
-			txt = q.Tf("%s : %d machine(s), et celles ajoutées plus tard", texteSauf(q, n), k)
-		}
-		d.Parc = append(d.Parc, suggestionSauf{n, accorderTexteL(q.l, txt)})
+	nb := map[string]int{} // « groupe:X » / « site:X » → nombre de machines
+	for g, k := range p.nbGroup {
+		nb["groupe:"+g] = k
+	}
+	for s, k := range p.nbSite {
+		nb["site:"+s] = k
 	}
 	for _, n := range d.Exclus {
-		ch := choixSauf{Nom: n, Texte: texteSauf(q, n), Coche: true}
+		p := puceMachine{Valeur: n, Texte: texteSauf(q, n)}
 		if k, ok := nb[n]; ok {
-			ch.Texte = accorderTexteL(q.l, q.Tf("%s (%d machine(s))", ch.Texte, k))
-		} else if _, _, cible := alertes.CibleSauf(n); !cible {
-			ch.HorsParc = !parc[n]
+			p.Texte = accorderTexteL(q.l, q.Tf("%s (%d machine(s))", p.Texte, k))
+		} else if _, _, cible := alertes.CibleSauf(n); !cible && !parc[n] {
+			p.Texte = q.Tf("%s (hors parc)", n)
 		}
-		d.Choix = append(d.Choix, ch)
+		d.Puces = append(d.Puces, p)
 	}
-	// Machines en alerte pour la règle (non exclues), après les exclues.
-	var enAlerte []choixSauf
+	// Machines en alerte pour la règle (non exclues).
 	if c.opt.Alertes != nil {
 		for _, a := range c.opt.Alertes.EnCours() {
 			inst := a.Etiquettes.Get("instance")
-			if a.Regle != r.Nom || inst == "" || slices.Contains(d.Exclus, inst) || slices.ContainsFunc(enAlerte, func(x choixSauf) bool { return x.Nom == inst }) {
+			if a.Regle != r.Nom || inst == "" || slices.Contains(d.Exclus, inst) || slices.ContainsFunc(d.EnAlerte, func(x choixSauf) bool { return x.Nom == inst }) {
 				continue
 			}
-			enAlerte = append(enAlerte, choixSauf{Nom: inst, Texte: inst, EnAlerte: true, HorsParc: !parc[inst]})
+			d.EnAlerte = append(d.EnAlerte, choixSauf{Nom: inst, Texte: inst, EnAlerte: true, HorsParc: !parc[inst]})
 		}
 	}
-	slices.SortFunc(enAlerte, func(a, b choixSauf) int { return strings.Compare(strings.ToLower(a.Nom), strings.ToLower(b.Nom)) })
-	d.Choix = append(d.Choix, enAlerte...)
-	// Lien « ajouter » de la fiche d'une alerte : champ prérempli (rien
-	// n'est enregistré avant le bouton).
+	slices.SortFunc(d.EnAlerte, func(a, b choixSauf) int { return strings.Compare(strings.ToLower(a.Nom), strings.ToLower(b.Nom)) })
+	// Lien « ajouter » de la fiche d'une alerte : puce ajoutée, rien n'est
+	// enregistré avant le bouton.
 	if v := strings.TrimSpace(q.r.URL.Query().Get("ajouter")); v != "" && !slices.Contains(d.Exclus, v) {
 		if _, err := alertes.NettoyerSauf([]string{v}); err == nil {
-			d.Ajouter = v
+			d.Puces = append(d.Puces, puceMachine{Valeur: v, Texte: v})
+			d.EnAlerte = slices.DeleteFunc(d.EnAlerte, func(x choixSauf) bool { return x.Nom == v })
 		}
 	}
 	c.rendre(q, "regle-sauf", q.Tf("Machines exclues : %s", q.T(libelleRegle(r.Nom))), "regles", d)
@@ -161,11 +136,7 @@ func (c *Console) postSaufRegle(q *req) {
 		c.retour(q, retour, err, "")
 		return
 	}
-	noms := q.r.PostForm["machine"]
-	noms = append(noms, strings.FieldsFunc(q.r.PostFormValue("autres"), func(r rune) bool {
-		return r == ',' || r == ';' || unicode.IsSpace(r) // un nom n'a jamais d'espace
-	})...)
-	noms, err := alertes.NettoyerSauf(noms)
+	noms, err := alertes.NettoyerSauf(lireChoix(q, "machine", "autres"))
 	if err == nil {
 		err = alertes.ReglerSauf(q.r.Context(), c.db, r.Nom, noms, q.qui(), q.t)
 	}

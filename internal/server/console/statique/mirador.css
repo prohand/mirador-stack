@@ -660,6 +660,9 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
    tableau le couperait). */
 .menu-silence .menu { display: flex; gap: 4px; margin-top: 4px; }
 .menu-silence .menu button { padding: 3px 8px; font-size: 12px; min-height: 0; border: 1px solid var(--bord-champ); border-radius: 6px; background: var(--survol); color: var(--texte); text-decoration: none; }
+/* Liens « Autre durée… » et « Maintenance récurrente… » (SPEC § 215). */
+.menu-silence .menu { flex-wrap: wrap; align-items: center; }
+.menu-silence .menu a { font-size: 12px; padding: 3px 4px; }
 .courbe-alerte { display: block; }
 .courbe-alerte .seuil { stroke: var(--pale); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .courbe-grande .courbe-alerte { width: 100%; height: 160px; }
@@ -1486,6 +1489,23 @@ form:has(.choix-repeter option[value="jour"]:checked) :is(.si-une-fois, .si-sema
 form:has(.choix-repeter option[value="semaine"]:checked) :is(.si-une-fois, .si-mois),
 form:has(.choix-repeter option[value="mois"]:checked) :is(.si-une-fois, .si-semaine) { display: none; }
 
+/* Silences et maintenances (SPEC § 215) : cible choisie dans les listes ou
+   saisie libre (sans script) ; aperçu des alertes touchées ; ligne en
+   cours de modification marquée. */
+form:has(input[name="mode_cible"][value="simple"]:checked) .si-avance,
+form:has(input[name="mode_cible"][value="avance"]:checked) .si-simple { display: none; }
+fieldset.cible-sourdine { border: 1px solid var(--bord-champ); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+fieldset.cible-sourdine legend { padding: 0 4px; font-weight: 600; }
+fieldset.cible-sourdine select[multiple] { min-width: 16em; }
+.apercu-sourdine { font-size: 13px; padding: 8px 10px; border-radius: 6px; background: var(--survol); }
+.apercu-sourdine.erreur { background: var(--erreur-fond); color: var(--erreur); }
+.apercu-sourdine code { word-break: break-all; }
+.apercu-sourdine ul { margin: 4px 0 0; padding-left: 18px; }
+.choix-rapides { display: inline-flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; }
+.actions-sourdine { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+tr.en-modification > td { background: var(--info-fond); }
+.liens-sourdine { font-size: 13px; margin: 8px 0 0; }
+
 /* Modèles des messages (SPEC § 82). */
 .grille-modeles { align-items: start; }
 .grille-modeles textarea.code { font-family: var(--mono, ui-monospace, monospace); font-size: 13px; width: 100%; }
@@ -1911,7 +1931,6 @@ form.pile.large.form-large, form.form-large { max-width: none; }
 .ajout-valeur > summary { list-style: none; cursor: pointer; }
 .ajout-valeur > summary::-webkit-details-marker { display: none; }
 .ajout-valeur[open] > summary { margin-bottom: 8px; }
-.choix-machines { display: grid; gap: 6px 14px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); margin: 0 0 12px; }
 form.en-ligne { display: inline; }
 /* Audit : lignes aussi nettes que dans les logs (retour du 21/11) : fond
    blanc, trait plein entre les lignes, survol, barre rouge pour une action
@@ -3282,3 +3301,21 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-plein .sr-volet.sr-vide { display: none; }
 .sr-plein .sr-fermer { display: block; float: right; font-size: 22px; line-height: 1; text-decoration: none; color: var(--pale); margin: -4px -2px 0 8px; }
 .sr-plein .sr-fermer:hover { color: var(--texte); }
+
+/* Sélecteur de machines commun (SPEC § 216) : puces des valeurs choisies,
+   recherche, résultats (50 au plus) ; « coller des noms » sans script. */
+.choix-m { display: flex; flex-direction: column; gap: 6px; }
+.choix-m-puces { display: flex; flex-wrap: wrap; gap: 4px; max-height: 12em; overflow-y: auto; }
+.choix-m-puces:empty { display: none; }
+.choix-m-puce { display: inline-flex; flex-direction: row; align-items: center; font-weight: 400; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--info-fond); color: var(--texte); font-size: 13px; border: 1px solid var(--bord-champ); }
+.choix-m-puce input { margin: 0; }
+.choix-m-vide { margin: 0; font-size: 13px; }
+.choix-m-outils { display: flex; flex-wrap: wrap; gap: 6px; }
+.choix-m-outils input[type="search"] { flex: 1 1 14em; min-width: 10em; }
+.choix-m-outils select { flex: 0 1 auto; width: auto; }
+.choix-m-resultats { border: 1px solid var(--bord-champ); border-radius: 8px; padding: 6px 8px; }
+.choix-m-tete { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; font-size: 13px; }
+.choix-m-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: 2px 12px; max-height: 16em; overflow-y: auto; }
+.choix-m-liste .case { font-size: 13px; }
+.choix-m-coller { font-size: 13px; }
+.choix-m-coller textarea { min-height: 2.2em; }

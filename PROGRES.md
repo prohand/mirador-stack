@@ -3306,6 +3306,76 @@ après installation** (CPU du serveur sur le VPS).
 - **bhyve et jails (FreeBSD)** : remis à plus tard, sur demande (aucun
   chez l'utilisateur, rien pour les essayer ; SPEC § 214.10).
 
+## Silences et maintenances modifiables, cible sans PromQL (SPEC § 215) **[À valider]**
+
+- **Demande** (13/12) : ajout plus simple, modification après ajout ;
+  « fais tout », Modifier aussi pour inhibitions et dépendances.
+- Bouton **Modifier** sur les silences, maintenances, inhibitions et
+  dépendances (formulaire prérempli, audit avant / après).
+- **Cible choisie dans des listes** (alerte, machines, une étiquette en
+  plus) ; mode « Avancé » pour le PromQL.
+- **Aperçu** : alertes en cours touchées, pendant la saisie.
+- **Depuis une alerte** : « Autre durée… », « Maintenance récurrente… »
+  préremplis (étiquette `mesure` gardée pour « Inhabituel »).
+- **Durée** : boutons 1 h, 4 h, 24 h, 7 j, ou « jusqu'à » une date.
+- Mesures : aperçu 0,7 ms pour 1 000 alertes en cours (seulement pendant
+  la saisie) ; rien en plus en service. Objectifs respectés.
+- Tests : `go test ./...`, `make verif`, gosec réussis ; démo ouverte
+  dans Chromium sans erreur.
+- À essayer après la mise à jour : ouvrir la maintenance du PBS, cliquer
+  « Modifier », vérifier qu'elle se relit dans les listes.
+
+## Choisir des machines sur un grand parc, Modifier partout (SPEC § 216) **[À valider]**
+
+- **Demande** (13/12) : d'autres pages comme les silences, utilisables
+  sur un grand parc pour choisir les machines ; « 1 tout / 2 fais comme
+  tu veux / 3 le mieux ».
+- **Un seul sélecteur de machines** (recherche, filtres site et groupe,
+  « Tout cocher », « + tout le site / groupe », coller une liste) sur :
+  silences, maintenances, dépendances, Sites et groupes, Machines
+  exclues, Adresses SSH connues, Nouvelle règle.
+- **Modifier** : destinataires par site/groupe, adresses SSH connues,
+  recherches de logs enregistrées.
+- **Inhibitions sans PromQL** (listes + aperçu) ; destinataires :
+  « site lyon → 42 machines ».
+- **Mesures** (5 000 machines) : `/mute` 560 → 37 Kio et 34 → 1,8 ms ;
+  `/rules/new` 192 → 34 Kio ; `/security` 148 → 27 Kio ; recherche
+  3,5 ms et 4,6 Kio par frappe. Rien en plus en service. Objectifs
+  respectés.
+- Reste lent : `/settings/sites` à 5 000 machines (17 ms, 10 Mio par
+  requête : décompte de chaque valeur, code antérieur) ; acceptable pour
+  une page de réglage, à revoir si besoin.
+- Tests : `go test ./...`, `make verif`, gosec ; démo dans Chromium.
+- À essayer après la mise à jour : Alertes › Silences et maintenances,
+  « Nouveau silence », chercher une machine, filtrer par site, cliquer
+  « + tout le site » ; ouvrir une inhibition existante avec « Modifier ».
+
+## Schéma réseau : VPS, VM sous leur hôte, débits (SPEC § 217) **[À valider]**
+
+- **Demande** (13/12, captures) : VPS « hors site », branchements
+  inconnus, débit d'un hôte recopié sur ses VM, « lxdbr0 de z2m »,
+  réseau « ens18 de ansible ».
+- **Vue logique** : les VPS gardent leur site ; « HORS SITE » seulement
+  sans site ; réseau sans nom : son préfixe.
+- **IPAM** : ponts internes (Docker, LXD, Incus…) ignorés, l'ancien
+  « lxdbr0 de z2m » retiré au tour suivant ; plus de nom « interface de
+  machine ».
+- **Vue physique** : VM rangées sous leur hôte ; un port partagé n'a
+  qu'un débit (l'hôte, ou un switch non géré déduit) ; zone « Accès
+  Internet direct » pour les VPS, avec leur débit.
+- **Mesures** : vue physique 28,5 → 28,9 ms, Débits 28,6 → 30,5 ms
+  (200 machines, cache gardé). Objectifs respectés.
+- Tests : `go test ./...`, `make verif`, gosec ; rendu vérifié.
+- **fw (OPNsense par Telegraf)** : reconnu comme routeur (mesures
+  `pf_*`), en haut avec Internet au-dessus ; relié au switch quand son
+  adresse LAN porte son nom (IPAM ou alias UniFi). VM et LXC que le
+  switch ne voit pas : sous leur hôte (cas possible de `collecteur-lan`).
+- **LAG et table des MAC UniFi** : fw (ports 12 et 13 agrégés) est
+  retrouvé par la table des MAC du switch ; un seul lien « Port 12+13 »,
+  débits des deux ports additionnés. Le collecteur doit être mis à jour.
+- Chez l'utilisateur : l'adresse LAN de fw est déjà nommée « Fw » dans
+  l'IPAM : rien d'autre à faire que mettre à jour serveur et collecteur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
@@ -3362,6 +3432,12 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   débits en direct, exports (SVG, PNG, draw.io, GraphML, CSV, JSON).
   Serveur, collecteur (SNMP v1/v2c, topologie, vSphere) et agents à
   mettre à jour. Binaires et image signés (28 fichiers, tag sur `main`).
+- **0.8.1** (13/12, PR #174) : silences et maintenances modifiables
+  (SPEC § 215) ; sélecteur de machines pour grand parc, Modifier partout,
+  inhibitions sans PromQL (SPEC § 216) ; schéma réseau corrigé : VPS dans
+  leur site, VM sous leur hôte, un seul débit par port, accès Internet
+  direct, ponts internes ignorés, OPNsense (Telegraf) en routeur, LAG et
+  table des MAC UniFi (SPEC § 217). Serveur et collecteur à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

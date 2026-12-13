@@ -193,13 +193,25 @@ toutes les sessions (elles sont en mémoire).
 | Machines | jeton (nom facultatif, site, type, groupe), approbation (nom corrigeable), étiquettes, renommage (historique de l'ancien nom rattaché au nouveau dans les graphiques et les logs), adresses, token, version cible, suppression ; graphiques de la machine ; blocs repliables Paquets et Services (ouverts d'office s'il y a un problème) ; détail au clic sur les tuiles « En ce moment » (processeur par cœur, mémoire, disques, réseau) |
 | Mises à jour | versions publiées, version globale, fenêtre horaire, publication (manifeste signé + binaire) |
 | Conteneurs | tous les conteneurs Docker du parc, problèmes en premier (compteur dans le menu) ; filtres machine et état ; bouton « Logs » ; « Depuis » et la liste des paquets demandent un agent à jour (SPEC § 42) |
-| Alertes | en cours, historique, détail, accusé de réception, silence en un clic ; silences, maintenances, inhibitions, dépendances ; envois ; coupures de site (bilan du rattrapage des données, SPEC § 39). Quand toutes les machines d'un site se taisent en même temps : un seul message « Site X injoignable » et un bandeau |
+| Alertes | en cours, historique, détail, accusé de réception, silence en un clic (ou « Autre durée… », « Maintenance récurrente… » préremplis) ; silences, maintenances, inhibitions, dépendances, modifiables après ajout, cible choisie dans des listes (alerte, machines, une étiquette) avec aperçu des alertes touchées, durée ou date de fin (SPEC § 215) ; envois ; coupures de site (bilan du rattrapage des données, SPEC § 39). Quand toutes les machines d'un site se taisent en même temps : un seul message « Site X injoignable » et un bandeau |
 | Règles | liste par groupe (repliés, sauf ceux qui ont une alerte ou une erreur), recherche et filtres (en alerte, désactivées, en erreur, avec machines exclues) ; modèles, formulaire, test sur 24 h ; **machines exclues** d'une règle, ou un groupe / un site entier qui suit le parc (bouton « Exclure… », ou « Ne plus alerter pour cette machine » sur une alerte : pas de date de fin, aussi pour les règles des modèles) ; onglets Import / export YAML et Modifications |
 | Logs | recherche bornée, répétitions repliées, palmarès ; flux bloqués |
 | Tableaux | Serveurs Linux, Proxmox, OPNsense, Synology, UniFi, Certificats (convertis des tableaux Grafana), et ceux créés ici ; tous modifiables (§ 9) |
 | Réglages | notifications, (Olvid), conservation, sauvegardes, sites / types / groupes de configuration, interface (GéoIP : téléchargement à la demande, effacée si décochée), export / import ; mêmes noms et même ordre dans les onglets et les cartes. En bas, « Ailleurs dans mirador » : les réglages rangés avec ce qu'ils concernent (configuration et mises à jour des agents dans Machines, silences dans Alertes, utilisateurs, sécurité, audit) |
 | Configuration des agents | onglet de Machines : par défaut → groupe → machine |
 | Utilisateurs, Sécurité, Audit | comptes, sessions, verrouillage, liste d'adresses, journal d'audit |
+
+**Choisir des machines** (SPEC § 216) : partout le même sélecteur
+(silences, maintenances, dépendances, Sites et groupes, Machines exclues,
+Adresses SSH connues, Nouvelle règle). Taper une partie du nom, filtrer
+par site ou groupe, cocher ; « Tout cocher » prend les résultats affichés
+(50 au plus) ; « + tout le site X » / « + tout le groupe Y » prend le site
+ou le groupe entier. Les machines choisies sont des cases cochées :
+décocher pour retirer. Sans script, coller les noms dans le champ prévu.
+**Modifier** existe aussi pour les destinataires par site ou groupe, les
+adresses SSH connues et les recherches de logs enregistrées (✎).
+Inhibitions : « quand cette alerte est en cours, taire … sur la même
+machine », sans PromQL, avec un aperçu.
 
 Thème : **Jour / Nuit / Auto** en bas du menu (Auto suit l'ordinateur ou le
 téléphone). Le choix est retenu dans le compte de chaque utilisateur ; le

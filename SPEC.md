@@ -14368,3 +14368,351 @@ m'a laissé choisir) :
   structures brutes du noyau (`kern.proc.all`, `jail_get`) sans pouvoir
   vérifier leur forme : risque d'un résultat faux sans le voir ;
 - à reprendre si quelqu'un le demande, avec un hôte pour essayer.
+
+## 215. Silences et maintenances plus simples, modifiables après ajout (demande du 13/12) **[Fait, à valider]**
+
+Demande : « rendre plus user-friendly l'ajout de silence et maintenance ;
+pouvoir les modifier après ajout » (cas d'origine : alerte
+« Inhabituel » sur le réseau du PBS pendant la vérification hebdomadaire
+des sauvegardes). Accord : « fais tout », bouton Modifier aussi pour les
+inhibitions et les dépendances.
+
+### 215.1 Ce qui est fait
+1. **Modifier** sur chaque silence (en cours ou à venir), maintenance,
+   inhibition et dépendance (page Alertes › Silences et maintenances) :
+   - lien `/mute?modifier=silence:12` : le même formulaire qu'à la
+     création, rempli, ligne marquée dans le tableau ;
+   - « Enregistrer les modifications » ou « Abandonner » ; un refus
+     ramène au formulaire de modification ;
+   - l'auteur d'origine est gardé ; l'audit note `silence_modifie`,
+     `maintenance_modifiee`, `inhibition_modifiee`, `dependance_modifiee`
+     avec la version d'avant et celle d'après ;
+   - silence annulé ou fini : plus modifiable (message « élément
+     introuvable ») ;
+   - maintenance récurrente de 24 h ou plus (posée par la commande
+     `maintenance`) : pas de bouton (le formulaire « de … à … » la
+     raccourcirait) ; à modifier avec la commande.
+2. **Cible sans PromQL** (silence et maintenance) : « Choisir dans les
+   listes » (alerte, machines à choix multiple, une étiquette en plus,
+   ex. `mesure` = `réseau`) ou « Avancé » (saisie libre, comme avant).
+   - Le **serveur** fabrique le sélecteur :
+     `{alertname="Inhabituel", instance=~"pbs|proxmoxbackup", mesure="réseau"}`
+     (noms de machines protégés avec `regexp.QuoteMeta`) ; une machine
+     seule pour une maintenance donne `machine:NOM` (comme avant) ;
+   - une cible enregistrée est relue dans les listes si elle s'y écrit,
+     sinon le formulaire s'ouvre en mode avancé (site:, groupe:, vraie
+     expression, plusieurs étiquettes) ;
+   - mêmes contrôles qu'avant (sélecteur qui vise tout refusé).
+3. **Aperçu** sous la cible : « Touche 2 alertes en cours : … » (liens
+   vers les alertes, 20 au plus), ou « aucune alerte en cours ne
+   correspond ». Mis à jour pendant la saisie (400 ms après le dernier
+   changement) par `GET /mute/preview` (admin, lecture seule, JSON) ; en
+   mode listes, la cible fabriquée est recopiée dans le champ avancé.
+4. **Depuis une alerte** : menu « Silence ▾ » de la page Alertes et page
+   de l'alerte : « Autre durée… » et « Maintenance récurrente… » ouvrent
+   le formulaire avec la cible de l'alerte (`/mute?alerte=ID&pour=…`) ;
+   maintenance proposée « chaque semaine », règle en commentaire.
+   Le sélecteur d'une alerte (silence en un clic compris) garde aussi
+   l'étiquette `mesure` : un silence de « Inhabituel » sur le réseau ne
+   coupe plus le CPU de la même machine.
+5. **Durée plus simple** : boutons 1 h, 4 h, 24 h, 7 j, et « ou jusqu'à »
+   (date de fin, prioritaire sur la durée). Le code 2FA d'un silence de
+   plus de 24 h est demandé aussi quand c'est la date de fin qui le
+   rallonge (script et serveur).
+
+### 215.2 Choix
+- Sans script, tout marche (mode des listes en CSS `:has`, cible
+  fabriquée par le serveur) ; le script ajoute l'aperçu et les durées
+  rapides (`js/29-mute-forms.js` ; le double envoi passe en
+  `30-double-submit.js`, toujours dernier).
+- Modification en place (`UPDATE`) plutôt que « annuler + recréer » :
+  numéro gardé, historique clair dans l'audit.
+- Machines en liste à choix multiple (comme le périmètre des comptes,
+  page Utilisateurs) : rien à ajouter au script.
+
+### Coût (mesuré)
+- Page : une requête SQL de plus (liste des règles).
+- Aperçu : seulement pendant la saisie d'un admin. `BenchmarkViser`
+  (1 000 alertes en cours, cible par groupe, lecture des machines en base
+  comprise) : 0,7 ms et 1,2 Mio passagers par appel. Cible par sélecteur :
+  sans requête SQL.
+- RAM gardée, CPU en service, disque : aucun changement.
+- Script : +5 Kio (non compressé).
+
+### Menaces
+- Mêmes droits qu'avant : modifier demande le rôle admin et, pour une
+  maintenance, une inhibition, une dépendance ou un silence de plus de
+  24 h, le code 2FA (ou le mode administration), comme créer. Testé :
+  maintenance et silence de 30 h refusés sans code.
+- Aperçu : GET admin seulement, lecture seule ; cible vérifiée comme à
+  l'enregistrement ; réponse JSON (pas de HTML) ; le script n'accepte
+  que des liens `/alerts/NN` et écrit tout en `textContent`.
+- Sélecteur fabriqué par le serveur : valeurs échappées (`"`, `\`,
+  retour à la ligne) et noms de machines protégés dans l'expression
+  régulière ; nom d'étiquette limité à `[a-zA-Z_][a-zA-Z0-9_]*`.
+- Audit : avant / après gardés pour chaque modification.
+
+### Tests
+- `notif` : `TestModifierSourdine` (valeurs, auteur gardé, audit avant /
+  après, refus sans changement, silence annulé ou fini, élément
+  inconnu), `TestViser` (sélecteur, machine, groupe, silence refusant
+  `machine:`), `BenchmarkViser`.
+- `console` : `TestCibleSimple` (fabrication et relecture, échappement,
+  mode avancé), `TestLireFenetre`, `TestSourdineModifier` (poser avec les
+  listes, formulaires préremplis, code 2FA, retour au formulaire, aperçu,
+  depuis une alerte), `TestMenuSilenceLiens`.
+- `go test ./...`, `make verif`, gosec réussis.
+- Navigateur (démo) : formulaires ouverts, aperçu affiché, aucune erreur
+  JavaScript.
+
+## 216. Choisir des machines sur un grand parc, Modifier partout, inhibitions sans PromQL (demande du 13/12) **[Fait, à valider]**
+
+Demande : « d'autres pages pourraient être améliorées comme celle-ci ? Il
+faut que ce soit possible sur un grand parc pour choisir les machines ».
+Réponse : « 1 tout / 2 fais comme tu veux / 3 le mieux ».
+
+### 216.1 Ce qui est fait
+1. **Un seul sélecteur de machines**, le même partout (gabarit
+   `choix-machines`, script `js/30-machine-picker.js`) :
+   - la page n'envoie que les machines déjà choisies, en « puces »
+     cochées (décocher = retirer) ;
+   - recherche dans le parc au clavier (250 ms après la frappe), filtres
+     site et groupe, 50 résultats au plus avec le total
+     (« 312 trouvées sur 5 000, les 50 premières ») ; « Tout cocher » ;
+   - raccourcis « + tout le site X », « + tout le groupe Y » sur les
+     pages qui savent les suivre ;
+   - sans script : un champ où coller des noms (virgules, espaces ou
+     retours à la ligne) ; Entrée ne soumet pas le formulaire ;
+   - recherche : `GET /data/machine-search?q=&site=&groupe=` (admin, JSON,
+     lecture seule).
+2. **Branché sur 6 pages** :
+   | Page | Vide | Site / groupe |
+   |---|---|---|
+   | Silence (cible en listes) | toutes | dépliés en leurs machines du moment (un silence ne vise que des étiquettes) |
+   | Maintenance (cible en listes) | toutes | seul : `site:X` / `groupe:Y`, suit le parc ; avec d'autres : machines du moment |
+   | Dépendance : enfant ; parent (une seule machine) | refusé | comme la maintenance ; sélecteur PromQL toujours possible (« Avancé ») |
+   | Réglages › Sites et groupes (machines d'une valeur) | aucune | — (noms inconnus refusés) |
+   | Règles › Machines exclues | aucune | `groupe:` / `site:` gardés, suivent le parc ; machines en alerte proposées à part |
+   | Sécurité › Adresses SSH connues | toutes | — (une ligne par machine choisie) |
+   | Nouvelle règle (modèles) | toutes | un site seul ou plusieurs sites seuls : `site=~`, suit le parc ; sinon machines du moment |
+   La taille d'un sélecteur passe de 1 Kio à 16 Kio (silence sur quelques
+   centaines de machines) ; au-delà, le message conseille un site ou un
+   groupe.
+3. **Modifier** ajouté :
+   - destinataires par site ou groupe (Réglages › Notifications),
+     `?modifier_dest=N` ; audit par l'écriture des réglages (avant /
+     après) ;
+   - adresses SSH connues (Sécurité), `?modifier_ssh=ID` : plage,
+     machine (une seule, ou toutes), note ; doublon refusé ; audit
+     `ssh_adresse_modifiee` ;
+   - recherches de logs enregistrées : ✎ à côté du raccourci ; le nom et
+     les filtres affichés remplacent ceux enregistrés (préférence
+     personnelle : sans audit, comme l'ajout).
+4. **Inhibition sans PromQL** : « Quand cette alerte est en cours »,
+   « taire » une alerte ou toutes les autres, gravités en cases, « seulement
+   sur la même machine / le même site » + autres étiquettes ; aperçu
+   (alertes source en cours, alertes qui seraient tues) ; mode avancé
+   gardé ; une inhibition enregistrée se relit dans les listes si elle
+   s'y écrit. « Toutes les autres » = `{alertname=~".+", alertname!="A"}`.
+5. **Destinataires** : chaque ligne dit combien de machines elle vise
+   aujourd'hui (« site lyon → 42 machines ») ; suggestions avec le nombre.
+
+### 216.2 Choix
+- Recherche côté serveur plutôt que la liste du parc dans chaque page : la
+  page ne grossit plus avec le parc (voir les mesures).
+- Lecture légère du parc pour le sélecteur (`nom, site, groupe`, 3
+  colonnes) au lieu de la fiche complète des machines : appelée à chaque
+  frappe.
+- Compte limité (SPEC § 176) : la recherche ne voit que son périmètre
+  (même filtre que le reste de l'interface).
+- « Suit le parc » seulement là où le moteur sait relire un site ou un
+  groupe (maintenance, dépendance, exclusion, `site=` d'une règle) ;
+  ailleurs, dépliés au moment de l'enregistrement, et l'aide le dit.
+- Le texte du bouton ne dit plus « (suit le parc) » : l'aide de chaque
+  page dit ce qui est fait.
+
+### Coût (mesuré, `TestCoutChoixMachines`, MIRADOR_MESURE=1)
+5 000 machines (20 sites, 50 groupes), page entière, avant → après :
+| Page | Taille | Temps | Alloué / requête |
+|---|---|---|---|
+| `/mute` | 560 → 37 Kio | 34 → 1,8 ms | 17 → 0,8 Mio |
+| `/settings/sites` (machines d'un site) | 665 → 62 Kio | 29 → 17 ms | 17 → 10 Mio |
+| `/rules/except/X` (200 exclues) | 164 → 43 Kio | 21 → 5 ms | 13 → 3 Mio |
+| `/rules/new` | 192 → 34 Kio | 18 → 1,3 ms | 12 → 0,8 Mio |
+| `/security` | 148 → 27 Kio | 17 → 1,4 ms | 12 → 0,3 Mio |
+| `/data/machine-search` (nouveau) | 4,6 Kio | 3,5 ms | 2,3 Mio |
+- À 2 000 machines : `/mute` 244 → 36 Kio, recherche 1,6 ms.
+- Silence sur un site de 250 machines : 5 ms pour l'enregistrer.
+- RAM gardée, CPU en service, disque : aucun changement ; la recherche ne
+  sert que pendant qu'un admin choisit.
+- Script : +7 Kio (non compressé).
+
+### Menaces
+- Recherche : admin seulement, lecture seule, JSON ; périmètre du compte
+  appliqué ; noms écrits par le script en `textContent`.
+- Valeurs envoyées revérifiées par le serveur : machines connues (sites,
+  SSH), noms protégés dans les expressions régulières (`QuoteMeta`),
+  valeurs échappées, sélecteur qui vise tout refusé, 5 000 valeurs lues
+  au plus.
+- Modifier demande les mêmes droits que créer (admin ; code 2FA pour les
+  adresses SSH à chaque fois, et pour destinataires, dépendances,
+  inhibitions comme avant) ; une recherche de logs d'un autre compte ne
+  se modifie pas (testé).
+- Inhibition fabriquée : jamais « tout taire » (filtre précis exigé),
+  une alerte ne se fait pas taire elle-même.
+
+### Tests
+- `console` : `TestLireChoixValeurs`, `TestChoixMachines` (recherche,
+  filtres, limite de 50, machine refusée cachée, dépliage, silence par
+  site, maintenance par groupe, dépendances), `TestFiltreCibles`,
+  `TestInhibSimple`, `TestInhibitionListesPage`, `TestSSHConnuesSecurite`
+  (plusieurs machines, Modifier), `TestDestinatairesParSiteConsole`
+  (Modifier, nombre de machines), `TestRecherchesLogsModifier`,
+  `TestGrandParcListes1212` (aucune liste du parc dans les pages),
+  `TestReglesSaufEtListe`, `TestSourdineModifier`.
+- `flotte` : `AjouterSSHConnues`, `ModifierSSHConnue` (doublon, ligne
+  inconnue). `notif` : `TestViserInhibition`.
+- `go test ./...`, `make verif`, gosec ; démo dans Chromium.
+
+## 217. Schéma réseau : VPS, VM sous leur hôte, débits, ponts internes (retour du 13/12) **[Fait, à valider]**
+
+Retour de l'utilisateur, captures à l'appui :
+- VPS marqués « HORS SITE » dans la vue logique, alors que la vue
+  physique les range dans leur site ;
+- deux machines en « Branchement inconnu » ; les machines en accès
+  Internet direct (VPS) aussi, débit compris ;
+- le débit d'un hôte Proxmox entier recopié sur chacune de ses VM ;
+- un sous-réseau « lxdbr0 de z2m » (pont LXD interne à la machine z2m) ;
+- un réseau nommé « ens18 de ansible » (nom d'une machine, pas du réseau).
+
+### 217.1 Causes
+- Vue logique : un site qui n'avait que des adresses publiques était
+  titré « HORS SITE » même s'il avait un nom ; le site d'une adresse
+  publique ne venait que de l'IPAM (pas de la machine).
+- IPAM : les adresses des agents étaient lues sur toutes les interfaces,
+  ponts internes compris ; un réseau trouvé par les agents était nommé
+  « <interface> de <première machine> ».
+- Vue physique : UniFi donne à chaque VM le port de son hôte. Chaque VM
+  était un lien vers ce port, avec les compteurs du port (le débit de
+  l'hôte). Une VM avec agent comptait comme un appareil physique.
+- Une machine sans switch connu allait toujours en « Branchement
+  inconnu », même un VPS.
+
+### 217.2 Ce qui est fait
+1. **Vue logique** : « HORS SITE » seulement pour les adresses sans site ;
+   site d'une adresse publique = celui de l'adresse, sinon celui de sa
+   machine. Réseau sans nom : le préfixe en titre, sans le répéter dessous.
+2. **IPAM** :
+   - adresses des agents sur les ponts internes ignorées dès la requête
+     (`docker*`, `br-*`, `veth*`, `cni*`, `virbr*`, `lxcbr*`, `lxdbr*`,
+     `incusbr*`, `podman*`, `cali*`, `flannel*` ; pas `vmbr*` : pont
+     Proxmox qui porte l'adresse de l'hôte) ; même liste pour les voisins ;
+   - ce que l'ancienne version avait enregistré sur ces ponts (adresses,
+     réseau « lxdbr0 de z2m ») est retiré au tour suivant, sans attendre
+     la fin de l'historique ; jamais un réseau créé à la main ;
+   - plus de nom « interface de machine » : le nom vient d'une étendue
+     DHCP (Leazone), d'un VLAN nommé ou d'une note ; les anciens noms
+     sont effacés au tour suivant. Page IPAM : « sans nom : en donner un
+     ci-dessous ».
+3. **Vue physique** :
+   - VM et conteneurs connus de la vue Hébergement (Proxmox, libvirt,
+     Hyper-V, ESXi, Incus…) rangés sous leur hôte (lien « héberge ») ;
+     l'hôte devient un nœud qui porte ses invités ; s'il n'était vu qu'à
+     travers eux, il prend leur port ;
+   - port qui porte plusieurs appareils : un hôte prend le port et les
+     adresses de VM passent dessous (déduites) ; sinon un switch non géré
+     déduit (appareils physiques), ou un « Hôte de VM (déduit) » (rien
+     que des adresses de VM) ;
+   - **Accès Internet direct** : machine sans switch connu dont l'adresse
+     IPv4 de la route par défaut est publique ; zone à part dans son site,
+     volet, export (Internet → machine, lien WAN).
+4. **Débits** : le débit d'un port n'est dessiné qu'une fois ; une VM
+   montre le débit de sa propre carte (agent), sinon rien ; un VPS, celui
+   de sa carte (zone, volet avec la courbe, export).
+5. **Pare-feu sans agent** (précision de l'utilisateur : `fw` est un
+   OPNsense, passerelle de tous ses réseaux, qui envoie par Telegraf) :
+   - une machine qui envoie `pf_entries` (OPNsense, pfSense) est un
+     routeur : racine de l'arbre, Internet au-dessus ; sans branchement
+     connu, dessinée seule (Internet → elle) au lieu de « Branchement
+     inconnu », et son volet dit comment la relier ;
+   - Telegraf n'envoie ni adresse ni MAC : une adresse de l'IPAM nommée
+     comme une machine du parc (nom saisi, ou alias UniFi) donne sa MAC à
+     cette machine, donc son port de switch ;
+   - un pare-feu qui est une VM reste sous son hôte ;
+   - WAN : pas de débit (Telegraf ne dit pas quelle carte est le WAN).
+6. **Invités sans switch** : une VM ou un LXC du parc que le switch ne
+   voit pas (LXC derrière un pont, cas possible de `collecteur-lan`) passe
+   sous son hôte quand celui-ci est sur le schéma.
+7. **LAG et table des MAC UniFi** (captures de l'utilisateur : `Fw`
+   nommée dans l'IPAM, vue seulement par l'ARP des voisins ; dans UniFi,
+   ports 12 et 13 agrégés « LAGG Firewall » avec la MAC de fw). Le
+   contrôleur ne liste pas une passerelle d'un autre fabricant parmi ses
+   clients :
+   - collecteur : pour chaque port, `aggregated_by` (port maître du LAG)
+     et la table des MAC (`mac_table`, sinon `last_connection`), lue en
+     flux ; séries `mirador_unifi_port_lag_info`,
+     `mirador_unifi_port_mac_info` (8 adresses au plus : au-delà, port de
+     liaison, seul le nombre est envoyé) et `mirador_unifi_port_macs` ;
+   - serveur : un LAG = un seul lien « Port 12+13 », vitesses et débits
+     additionnés (courbe : somme des ports) ; une machine du parc vue
+     seulement dans la table des MAC d'un port est placée sur ce port
+     (pas les adresses inconnues : pas de puces de plus ; pas un port qui
+     porte une borne ou un switch UniFi) ;
+   - il faut le collecteur à jour (page du collecteur) pour ces séries.
+
+### 217.3 Choix
+- Hôte des VM pris dans les données de la vue Hébergement (déjà lues,
+  20 s de cache) plutôt que deviné : exact, et générique (toute
+  plateforme de cette vue). Repli sur les adresses MAC de VM (préfixes des
+  hyperviseurs, adresses administrées localement) pour les VM sans agent
+  et sans nom connu.
+- Pas de nom automatique de réseau plutôt qu'un nom inventé : le préfixe
+  est juste ; le nom saisi (note) reste prioritaire.
+- Accès direct : adresse IPv4 publique de la route par défaut (série
+  `mirador_adresse_info{principale="1"}`, déjà envoyée), pas la dernière
+  adresse vue par le serveur (une machine du LAN derrière une box a
+  aussi une adresse publique vue de l'extérieur).
+- Ménage des ponts : une fois au tour IPAM, quelques lignes lues ; rien à
+  faire chez l'utilisateur.
+- Pare-feu Telegraf relié par le nom de son adresse plutôt que deviné
+  (« .1 ou .254 du réseau ») : une passerelle n'a pas toujours ces
+  adresses, et une erreur placerait un autre appareil en haut de l'arbre.
+
+### Coût (mesuré, `TestCoutSchemaReseau`, MIRADOR_MESURE=1)
+200 machines, 5 hôtes Proxmox de 20 invités, 10 switchs SNMP (cache des
+requêtes gardé, avant → après) :
+| Vue | Temps | Alloué / page |
+|---|---|---|
+| Physique | 28,5 → 28,9 ms | 12,3 → 13,0 Mio |
+| Débits | 28,6 → 30,5 ms | 12,9 → 13,8 Mio |
+- Une requête en plus (adresses de la route par défaut) et les invités
+  (déjà dans le cache de la vue Hébergement). RAM gardée, disque, agent :
+  aucun changement. IPAM : moins de séries lues (ponts ignorés).
+
+### Menaces
+- Aucune entrée nouvelle : seulement des métriques déjà relevées ; les
+  noms (VM, UniFi) passent par l'échappement du dessin.
+- Ménage IPAM : seulement les lignes non revues à ce tour, sur un nom ou
+  une interface de pont interne connu ; jamais un réseau créé à la main.
+- Un invité ne peut pas « voler » un port : il passe sous un hôte qui est
+  une machine du parc approuvée, nommé par l'hyperviseur.
+
+### Tests
+- `ipam` : `TestPontsInternesEtNoms` (ménage, réseau manuel et vrai
+  réseau gardés, nom vidé), `TestInterfacesVirtuelles` ; tests existants
+  mis à jour (plus de nom « eth0 de nas »).
+- `console` : `TestSchemaHotesEtPortsPartages` (cas des captures : hôte
+  Proxmox et VM sur un port UniFi, VM sans agent, adresse de VM, deux
+  appareils sur un port, VPS ; débit du port dessiné une seule fois ;
+  volets ; export), `TestSchemaReseauLogique` (SITE OVH, HORS SITE sans
+  site, réseau sans nom, page IPAM), `TestSchemaPareFeuTelegraf` (fw seul
+  en routeur, puis relié par le nom de son adresse ; LXC sous son hôte).
+- Coût après le point 5 : vue physique 28,0 ms, Débits 28,4 ms (une
+  requête de plus, en cache).
+- Point 7 : `TestPortsMacsEtLAG` (collecteur : LAG, table des MAC,
+  port de liaison, `last_connection`) ; `TestSchemaPareFeuTelegraf` (cas
+  réel : fw vu seulement dans la table des MAC des ports 12 et 13 en LAG,
+  relié en 2 Gbit/s, débits additionnés). Collecteur : 2 à 10 séries de
+  plus par port actif (borne du relevé inchangée : 40 000 points) ;
+  serveur : 2 requêtes de plus, en cache.
+- `go test ./...`, `make verif`, gosec ; rendu vérifié dans Chromium.

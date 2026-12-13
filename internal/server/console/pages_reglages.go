@@ -148,10 +148,28 @@ type donneesNotif struct {
 	// canaux possibles (nom, libellé) et suggestions de cibles.
 	Dest       []vueDestinataire
 	CanauxDest [][2]string
-	CiblesDest []string
+	CiblesDest []cibleDest
+	// FDest : formulaire (modification : ?modifier_dest=N, SPEC § 216).
+	FDest formDest
 }
 
-type vueDestinataire struct{ Cible, Canal, Adresse, Note string }
+// vueDestinataire : une ligne ; Machines : machines du parc visées
+// aujourd'hui (« site lyon → 42 machines », SPEC § 216).
+type vueDestinataire struct {
+	Cible, Canal, Adresse, Note string
+	Machines                    int
+}
+
+// cibleDest : suggestion de cible avec son nombre de machines.
+type cibleDest struct {
+	Valeur, Texte string
+}
+
+// formDest : formulaire d'ajout (Index -1) ou de modification.
+type formDest struct {
+	Index                       int
+	Cible, Canal, Adresse, Note string
+}
 
 // libellesCanauxDest : nom des canaux qui portent un destinataire.
 var libellesCanauxDest = map[string]string{notif.NomTelegram: "Telegram", notif.NomEmail: "E-mail", notif.NomNtfy: "ntfy"}
@@ -342,6 +360,20 @@ func (c *Console) postNotifications(q *req) {
 			}
 			r.Destinataires = append(r.Destinataires, d)
 			ok = fmt.Sprintf("destinataire ajouté pour %s", d.Cible)
+		case "destinataire-modifier":
+			// Modification en place (SPEC § 216) ; l'audit des réglages
+			// garde l'avant et l'après (EcrireReglages).
+			i, err := strconv.Atoi(f.texte("index"))
+			if err != nil || i < 0 || i >= len(r.Destinataires) {
+				return "", errors.New("destinataire inconnu (page rechargée entre-temps ?)")
+			}
+			d := notif.Destinataire{Cible: f.texte("cible"), Canal: f.texte("canal"), Adresse: f.texte("adresse"), Note: f.texte("note")}
+			if err := d.Valider(); err != nil {
+				vers = "/settings/notifications?modifier_dest=" + strconv.Itoa(i)
+				return "", err
+			}
+			r.Destinataires[i] = d
+			ok = fmt.Sprintf("destinataire modifié pour %s", d.Cible)
 		case "destinataire-retirer":
 			i, err := strconv.Atoi(f.texte("index"))
 			if err != nil || i < 0 || i >= len(r.Destinataires) {
@@ -1324,8 +1356,21 @@ func (c *Console) enregistrerInterface(ctx context.Context, avant, r ReglagesInt
 // Rôle lecture : le sujet ntfy n'est pas montré (le connaître suffit pour
 // lire les alertes, comme pour le canal ntfy).
 func (c *Console) destinatairesVue(q *req, d *donneesNotif) {
+	p, _ := c.parcChoix(q.r.Context())
+	nb := func(cible string) int {
+		if v, ok := strings.CutPrefix(cible, "site:"); ok {
+			return p.nbSite[v]
+		}
+		return p.nbGroup[strings.TrimPrefix(cible, "groupe:")]
+	}
+	d.FDest.Index = -1
+	if i, err := strconv.Atoi(q.r.URL.Query().Get("modifier_dest")); err == nil && i >= 0 && i < len(d.R.Destinataires) && q.admin() {
+		x := d.R.Destinataires[i]
+		d.FDest = formDest{Index: i, Cible: x.Cible, Canal: x.Canal, Adresse: x.Adresse, Note: x.Note}
+	}
 	for _, x := range d.R.Destinataires {
-		v := vueDestinataire{Cible: texteCibleNotif(q, x.Cible), Canal: libellesCanauxDest[x.Canal], Adresse: x.Adresse, Note: x.Note}
+		v := vueDestinataire{Cible: texteCibleNotif(q, x.Cible), Canal: libellesCanauxDest[x.Canal], Adresse: x.Adresse, Note: x.Note,
+			Machines: nb(x.Cible)}
 		if x.Canal == notif.NomNtfy && !q.admin() {
 			v.Adresse = secrets.Masque
 		}
@@ -1336,17 +1381,14 @@ func (c *Console) destinatairesVue(q *req, d *donneesNotif) {
 			d.CanauxDest = append(d.CanauxDest, [2]string{n, libellesCanauxDest[n]})
 		}
 	}
-	sites, groupes := map[string]bool{}, map[string]bool{}
-	ms, _ := c.machines(q.r.Context())
-	for _, m := range ms {
-		if m.Site != "" {
-			sites["site:"+m.Site] = true
-		}
-		if m.Groupe != "" {
-			groupes["groupe:"+m.Groupe] = true
-		}
+	// Suggestions : chaque site et chaque groupe une fois, avec son nombre
+	// de machines (comptes du parc, sans liste des machines).
+	for _, s := range slices.SortedFunc(maps.Keys(p.nbSite), comparerNoms) {
+		d.CiblesDest = append(d.CiblesDest, cibleDest{"site:" + s, accorderTexteL(q.l, q.Tf("site %s : %d machine(s)", s, p.nbSite[s]))})
 	}
-	d.CiblesDest = append(slices.Sorted(maps.Keys(sites)), slices.Sorted(maps.Keys(groupes))...)
+	for _, g := range slices.SortedFunc(maps.Keys(p.nbGroup), comparerNoms) {
+		d.CiblesDest = append(d.CiblesDest, cibleDest{"groupe:" + g, accorderTexteL(q.l, q.Tf("groupe %s : %d machine(s)", g, p.nbGroup[g]))})
+	}
 }
 
 // texteCibleNotif : « site:lyon » → « site lyon ».

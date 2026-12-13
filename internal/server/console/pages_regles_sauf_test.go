@@ -54,12 +54,13 @@ func TestReglesSaufEtListe(t *testing.T) {
 		t.Errorf("onglet Import / export : %d", code)
 	}
 
-	// Page des exclusions (grand parc : pas une case par machine) : parc
-	// en suggestions ; lien « ajouter » de la fiche d'une alerte : champ
-	// prérempli.
+	// Page des exclusions (grand parc : pas une case par machine, ni une
+	// suggestion par machine ; sélecteur commun, SPEC § 216) ; lien
+	// « ajouter » de la fiche d'une alerte : puce ajoutée (rien n'est
+	// enregistré avant le bouton).
 	code, corps, _ := b.get(cl, "/rules/except/DisqueTest?ajouter=web1")
-	if code != 200 || !strings.Contains(corps, `<option value="pbs">`) || !strings.Contains(corps, `name="autres" list="parc-sauf" value="web1"`) ||
-		strings.Contains(corps, `type="checkbox" name="machine"`) {
+	if code != 200 || strings.Contains(corps, `<option value="pbs">`) || !strings.Contains(corps, `name="machine" value="web1" checked`) ||
+		!strings.Contains(corps, "data-choix-machines") || !strings.Contains(corps, `name="autres"`) {
 		t.Fatalf("page des exclusions : %d", code)
 	}
 	if code, _, _ := b.get(cl, "/rules/except/Inconnue"); code != http.StatusNotFound {
@@ -81,10 +82,10 @@ func TestReglesSaufEtListe(t *testing.T) {
 	if s, _ := alertes.LireSauf(t.Context(), b.c.db); strings.Join(s["DisqueTest"], ",") != "192.0.2.7:9100,pbs,sonde-x" {
 		t.Fatalf("liste : %v", s)
 	}
-	// Exclues : en cases cochées, retirées des suggestions.
+	// Exclues : en puces cochées ; hors parc signalé.
 	_, corps, _ = b.get(cl, "/rules/except/DisqueTest")
-	if !strings.Contains(corps, `value="pbs" checked>`) || !strings.Contains(corps, `value="sonde-x" checked>`) || strings.Contains(corps, `<option value="pbs">`) {
-		t.Error("exclues : cases ou suggestions")
+	if !strings.Contains(corps, `value="pbs" checked>`) || !strings.Contains(corps, `value="sonde-x" checked>`) || !strings.Contains(corps, "sonde-x (hors parc)") {
+		t.Error("exclues : puces")
 	}
 	// Nom invalide : refusé, rien ne change.
 	b.post(cl, "/rules/except", url.Values{"csrf": {csrf}, "nom": {"DisqueTest"}, "autres": {"a\x01b"}, "machine": {"x y"}, "code": {b.code(secret)}})
@@ -107,10 +108,7 @@ func TestReglesSaufEtListe(t *testing.T) {
 	if _, corps, _ = b.get(cl, "/rules/history?regle=DisqueTest"); !strings.Contains(corps, "Machines exclues") {
 		t.Error("historique : exclusion absente")
 	}
-	// Groupe entier : proposé en suggestion, accepté, montré en clair.
-	if _, corps, _ = b.get(cl, "/rules/except/ModeleTest"); !strings.Contains(corps, `<option value="groupe:sauvegarde" label="groupe sauvegarde : 1 machine, et celles ajoutées plus tard">`) {
-		t.Error("suggestion du groupe absente")
-	}
+	// Groupe entier : accepté, montré en clair (nombre de machines).
 	b.post(cl, "/rules/except", url.Values{"csrf": {csrf}, "nom": {"ModeleTest"}, "machine": {"web1"}, "autres": {"groupe:sauvegarde"}, "code": {b.code(secret)}})
 	if s, _ := alertes.LireSauf(t.Context(), b.c.db); strings.Join(s["ModeleTest"], ",") != "groupe:sauvegarde,web1" {
 		t.Errorf("groupe : %v", s)
@@ -118,7 +116,7 @@ func TestReglesSaufEtListe(t *testing.T) {
 	if _, corps, _ = b.get(cl, "/rules?q=ModeleTest"); !strings.Contains(corps, "Sauf : groupe sauvegarde, web1") {
 		t.Error("liste : groupe pas en clair")
 	}
-	if _, corps, _ = b.get(cl, "/rules/except/ModeleTest"); !strings.Contains(corps, `value="groupe:sauvegarde" checked> groupe sauvegarde (1 machine)`) {
+	if _, corps, _ = b.get(cl, "/rules/except/ModeleTest"); !strings.Contains(corps, `value="groupe:sauvegarde" checked> <span>groupe sauvegarde (1 machine)</span>`) {
 		t.Error("page : groupe exclu pas en clair")
 	}
 	// Tout décocher : plus rien.

@@ -93,6 +93,33 @@ func TestConnexionsSSH(t *testing.T) {
 	if len(cs) != 2 || cs[0].Prefixe.String() != "198.51.100.0/24" || cs[1].Machine != "web9" {
 		t.Fatalf("liste : %+v", cs)
 	}
+	// Plusieurs machines d'un coup (SPEC § 216) : une ligne chacune.
+	if _, err := AjouterSSHConnues(ctx, db, "203.0.113.9", []string{"db1", "db2", "web9"}, "vpn", "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if cs, _ = ListerSSHConnues(ctx, db); len(cs) != 5 {
+		t.Fatalf("plusieurs machines : %+v", cs)
+	}
+	// Modifier : plage, machine, note ; doublon refusé.
+	var id int64
+	for _, c := range cs {
+		if c.Machine == "db2" {
+			id = c.ID
+		}
+	}
+	if _, _, err := ModifierSSHConnue(ctx, db, id, "203.0.113.9", "db1", "", "admin", t0); err == nil {
+		t.Error("doublon accepté")
+	}
+	av, ap, err := ModifierSSHConnue(ctx, db, id, "203.0.113.0/28", "", "bureau", "admin", t0)
+	if err != nil || av != "203.0.113.9/32 (db2, vpn)" || ap != "203.0.113.0/28 (toutes les machines, bureau)" {
+		t.Errorf("modification : %q → %q %v", av, ap, err)
+	}
+	if c, _ := LireSSHConnue(ctx, db, id); c.Machine != "" || c.Note != "bureau" || c.Prefixe.String() != "203.0.113.0/28" {
+		t.Errorf("relue : %+v", c)
+	}
+	if _, _, err := ModifierSSHConnue(ctx, db, 9999, "203.0.113.9", "", "", "admin", t0); err == nil {
+		t.Error("ligne inconnue modifiée")
+	}
 	if quoi, err := RetirerSSHConnue(ctx, db, cs[0].ID); err != nil || quoi != "198.51.100.0/24 (toutes les machines)" {
 		t.Errorf("retrait : %q %v", quoi, err)
 	}

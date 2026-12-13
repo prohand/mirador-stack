@@ -81,6 +81,37 @@ func TestSchemaReseauLogique(t *testing.T) {
 	if !strings.Contains(corps, `href="/machines/pve1"`) || !strings.Contains(corps, "192.168.10.1") {
 		t.Error("volet de la machine : lien ou adresse absent")
 	}
+	// Retour du 13/12 : un VPS d'un site garde le nom du site (pas « hors
+	// site ») ; un réseau sans nom montre son préfixe une seule fois.
+	if _, err := b.db.Exec(`UPDATE machines SET site = CASE nom WHEN 'vps1' THEN 'ovh' ELSE 'maison' END`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.db.Exec(`UPDATE ipam_reseaux SET nom = '', site = 'maison'`); err != nil {
+		t.Fatal(err)
+	}
+	_, corps, _ = b.get(cl, "/network-map?vue=logique")
+	if !strings.Contains(corps, "SITE OVH") || strings.Contains(corps, "HORS SITE") || !strings.Contains(corps, "SITE MAISON") {
+		t.Error("VPS d'un site : « SITE OVH » attendu, pas « HORS SITE »")
+	}
+	if n := strings.Count(corps, ">192.168.10.0/24</text>"); n != 1 {
+		t.Errorf("réseau sans nom : préfixe écrit %d fois (attendu 1)", n)
+	}
+	// Page IPAM du réseau sans nom : le préfixe seul, invitation à nommer.
+	_, corps, _ = b.get(cl, "/ipam/subnet?p="+url.QueryEscape("192.168.10.0/24"))
+	if !strings.Contains(corps, "<code>192.168.10.0/24</code></h1>") || !strings.Contains(corps, "sans nom : en donner un ci-dessous") {
+		t.Error("IPAM : réseau sans nom mal affiché")
+	}
+	_, corps, _ = b.get(cl, "/network-map?vue=logique&site=ovh")
+	if !strings.Contains(corps, ">vps1<") || strings.Contains(corps, ">pve1<") {
+		t.Error("site ovh : le VPS seul attendu")
+	}
+	// Sans site : toujours « hors site ».
+	if _, err := b.db.Exec(`UPDATE machines SET site = '' WHERE nom = 'vps1'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, corps, _ = b.get(cl, "/network-map?vue=logique"); !strings.Contains(corps, "HORS SITE") {
+		t.Error("VPS sans site : « HORS SITE » attendu")
+	}
 	// Valeurs inconnues : ignorées, page normale.
 	for _, p := range []string{"?vue=autre", "?site=nulle-part", "?sel=" + strings.Repeat("x", 500), "?sel=m:absente", "?sel=r:10.0.0.0/8"} {
 		if code, c, _ := b.get(cl, "/network-map"+p); code != http.StatusOK || !strings.Contains(c, "Cliquer sur un sous-réseau") {

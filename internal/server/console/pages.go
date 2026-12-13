@@ -87,6 +87,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /data/chart", c.limite(c.donneesCourbe))
 	m.HandleFunc("GET /data/log-volume", c.lecture(c.donneesVolumeLogs))
 	m.HandleFunc("GET /data/goto", c.lecture(c.donneesAller))
+	m.HandleFunc("GET /data/machine-search", c.admin(c.rechercheMachines)) // sélecteur de machines (SPEC § 216)
 	c.routesAlertes()
 	c.routesLogs()
 	c.routesFlux()

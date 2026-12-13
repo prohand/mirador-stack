@@ -55,7 +55,7 @@ const (
 
 // infra : le genre forme l'arbre (les autres sont des feuilles).
 func infra(g string) bool {
-	return g == genreRouteur || g == genreSwitch || g == genreBorne || g == genreNonGere
+	return g == genreRouteur || g == genreSwitch || g == genreBorne || g == genreNonGere || g == genreHote
 }
 
 // appareilPhys : un appareil du dessin.
@@ -96,6 +96,8 @@ type lienPhys struct {
 	// côté de l'enfant, ou carte de la machine).
 	cleDebit string
 	inverse  bool
+	// lagPorts : ports d'un LAG UniFi (débits additionnés), nil sinon.
+	lagPorts []string
 }
 
 // noterCompteur : compteurs du port du côté de x (le premier gardé).
@@ -126,6 +128,9 @@ type physique struct {
 	liens     []*lienPhys
 	racines   []*appareilPhys
 	sansLien  []flotte.InfoMachine // machines du parc sans branchement connu
+	directes  []flotte.InfoMachine // sans branchement, accès Internet direct (VPS)
+	// Débit de la carte des machines en accès direct (onglet Débits).
+	liensDirects map[string]*lienPhys
 	// Index pour reconnaître un appareil.
 	machines map[string]flotte.InfoMachine // nom → machine
 	parNom   map[string]string             // cleNom → machine
@@ -134,6 +139,7 @@ type physique struct {
 	ipam     map[string]ipam.Adresse       // MAC → adresse IPAM
 	// Ports relevés : instance → ifIndex → port.
 	ports map[string]map[string]*portReleve
+	lag   lagUniFi // ports agrégés UniFi
 	// Chiffres.
 	geresSNMP, geresUniFi, nonGeres, lents int
 }
@@ -355,10 +361,22 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 				continue
 			}
 			p.ipam[mac] = a
-			if a.Machine != "" {
-				if _, ok := p.machines[a.Machine]; ok {
-					p.macParc[mac] = a.Machine
-					p.ipParc[a.IP.String()] = a.Machine
+			machine := a.Machine
+			if machine == "" {
+				// Adresse nommée comme une machine du parc (nom saisi dans
+				// l'IPAM, alias UniFi) : c'est elle. Relie un équipement
+				// sans agent (OPNsense par Telegraf) à son port de switch.
+				for _, n := range []string{a.Nom, a.NomSaisi} {
+					if m, ok := p.parNom[cleNom(n)]; ok && n != "" {
+						machine = m
+						break
+					}
+				}
+			}
+			if machine != "" {
+				if _, ok := p.machines[machine]; ok {
+					p.macParc[mac] = machine
+					p.ipParc[a.IP.String()] = machine
 				}
 			}
 		}
@@ -450,9 +468,12 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			unifiParMac[mac] = a
 		}
 	})
+	// LAG : un seul lien par agrégat, vitesse et débits additionnés.
+	p.lag = c.lireLAG(ctx, q)
 	vitesseUniFi := map[string]float64{} // nom équipement \x00 numéro de port → Mbit/s
 	lire(`max by (name, port_num) (unpoller_device_port_port_speed_bps)`, func(e map[string]string, v float64) {
-		vitesseUniFi[e["name"]+"\x00"+e["port_num"]] = v / 1e6
+		num, _ := p.lag.port(e["name"], e["port_num"])
+		vitesseUniFi[e["name"]+"\x00"+num] += v / 1e6
 	})
 
 	// 3. LLDP et CDP.
@@ -494,18 +515,23 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			genre = genreSwitch
 		}
 		enfant := p.obtenir(e["mac"], e["name"], "", genre, "unifi")
-		portP, nomP := "", premierNonVide(parent.nomUniFi, parent.nom)
-		if e["parent_port"] != "" {
-			portP = "Port " + e["parent_port"]
-			if v == 0 {
-				v = vitesseUniFi[nomP+"\x00"+e["parent_port"]]
-			}
+		nomP := premierNonVide(parent.nomUniFi, parent.nom)
+		num, portP := p.lag.port(nomP, e["parent_port"])
+		if num != "" && (v == 0 || p.lag.ports(nomP, num) != nil) {
+			v = vitesseUniFi[nomP+"\x00"+num]
 		}
 		l := p.relier(parent, portP, enfant, "", v, "unifi", false, e["type"] == "wifi")
-		if e["parent_port"] != "" {
-			l.noterCompteur(parent, "u:"+nomP+"\x00"+e["parent_port"])
+		if num != "" {
+			l.noterCompteur(parent, "u:"+nomP+"\x00"+num)
+			l.lagPorts = p.lag.ports(nomP, num)
 		}
 	})
+	// 4 bis. Table des MAC des ports UniFi : machines du parc que le
+	// contrôleur ne liste pas comme clientes (passerelle OPNsense…).
+	c.placerMacsUniFi(ctx, q, p, p.lag, vitesseUniFi)
+
+	// Invités connus (vue Hébergement) : ils suivent leur hôte.
+	iv := c.lireInvitesPhys(ctx, q, p)
 
 	// 5. Table des MAC : appareils sur les ports qui n'ont pas de voisin
 	// LLDP/CDP. Une adresse vue sur plusieurs ports va à celui qui en a
@@ -559,7 +585,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 				continue // déjà placé par LLDP ou UniFi
 			}
 			vus[a] = true
-			if macVirtuelle(mac) && a.machine == "" {
+			if (macVirtuelle(mac) && a.machine == "") || iv.hote(a) != "" {
 				virtuels = append(virtuels, a)
 				continue
 			}
@@ -581,12 +607,27 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			}
 		case len(physiques) == 1:
 			p.relier(sw, nom, physiques[0], "", vitesse, "mac", false, false).noterCompteur(sw, cle)
+			// Une machine du parc et des adresses de VM : un hôte, ses VM
+			// dessous (déduites ; les invités connus sont rangés ensuite).
+			if h := physiques[0]; h.machine != "" && len(virtuels) > 0 {
+				devenirHote(h)
+				for _, v := range virtuels {
+					p.relier(h, "", v, "", 0, "mac", iv.hote(v) == "", false)
+				}
+			}
 		case len(virtuels) > 0:
 			// Seulement des adresses virtuelles : la première représente
 			// l'hôte (VM ou conteneur sans agent).
 			p.relier(sw, nom, virtuels[0], "", vitesse, "mac", true, false).noterCompteur(sw, cle)
 		}
 	}
+
+	// Invités sous leur hôte, puis ports qui portent plusieurs appareils
+	// (le débit d'un port n'est donné qu'une fois, retour du 13/12).
+	p.rangerInvites(iv)
+	p.partagerPorts(q)
+	// Pare-feu sans agent (OPNsense, pfSense par Telegraf) : la passerelle.
+	c.marquerPareFeux(ctx, q, p, iv)
 
 	// Liens lents (alerte active, SPEC § 214.6).
 	for _, l := range p.liens {
@@ -613,6 +654,9 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			p.sansLien = append(p.sansLien, m)
 		}
 	}
+	// Celles dont la route par défaut sort sur une adresse publique : accès
+	// Internet direct (VPS), pas un branchement inconnu.
+	p.sansLien, p.directes = c.directes(ctx, q, p.sansLien)
 	return p
 }
 
@@ -649,7 +693,7 @@ func (p *physique) orienter() {
 	}
 	candidats := make([]*appareilPhys, 0, len(p.appareils))
 	for _, a := range p.appareils {
-		if degre[a] > 0 || a.gere {
+		if degre[a] > 0 || a.gere || a.genre == genreRouteur {
 			candidats = append(candidats, a)
 		}
 	}
@@ -799,7 +843,7 @@ func (c *Console) vuePhysique(q *req, e etatSchema, d *donneesSchema, ms []flott
 	for _, a := range p.appareils {
 		if a.parent != nil {
 			total++
-			if !infra(a.genre) {
+			if !infra(a.genre) || a.genre == genreHote {
 				places++
 			}
 		}
@@ -946,6 +990,7 @@ func (c *Console) dessinPhysique(q *req, e etatSchema, p *physique, etats etatsA
 		}
 		y = c.arbresPhys(q, e, d, p, g.racines, x0, l, y, etats, ws, debits)
 		y = c.zoneSansLien(q, e, d, g.sansLien, x0, l, y+24, etats)
+		y = c.zoneDirectes(q, e, d, p, g.directes, x0, l, y+24, etats, debits)
 		if cadre {
 			titre := q.Tf("SITE %s", strings.ToUpper(g.site))
 			if g.site == "" {
@@ -1033,6 +1078,7 @@ type groupePhys struct {
 	site     string
 	racines  []*appareilPhys
 	sansLien []flotte.InfoMachine
+	directes []flotte.InfoMachine
 }
 
 // siteArbre : site le plus présent parmi les machines de l'arbre ("" :
@@ -1065,7 +1111,7 @@ func (p *physique) sitesVus() []string {
 	for _, r := range p.racines {
 		vu[p.siteArbre(r)] = true
 	}
-	for _, m := range p.sansLien {
+	for _, m := range slices.Concat(p.sansLien, p.directes) {
 		vu[m.Site] = true
 	}
 	var out []string
@@ -1086,7 +1132,7 @@ func (p *physique) sitesVus() []string {
 func (p *physique) groupes(site string) []groupePhys {
 	sites := p.sitesVus()
 	if site != "" || len(sites) <= 1 {
-		return []groupePhys{{site: site, racines: p.racines, sansLien: p.sansLien}}
+		return []groupePhys{{site: site, racines: p.racines, sansLien: p.sansLien, directes: p.directes}}
 	}
 	var out []groupePhys
 	for _, s := range sites {
@@ -1099,6 +1145,11 @@ func (p *physique) groupes(site string) []groupePhys {
 		for _, m := range p.sansLien {
 			if m.Site == s {
 				g.sansLien = append(g.sansLien, m)
+			}
+		}
+		for _, m := range p.directes {
+			if m.Site == s {
+				g.directes = append(g.directes, m)
 			}
 		}
 		out = append(out, g)
@@ -1301,6 +1352,12 @@ func (c *Console) sousPhys(q *req, a *appareilPhys) string {
 		m = append(m, q.T("déduit"))
 	case genreSwitch:
 		m = append(m, q.T("switch"))
+	case genreHote:
+		if a.machine != "" {
+			m = append(m, q.T("hôte de VM"))
+		} else {
+			m = append(m, q.T("déduit"))
+		}
 	case genreTelephone:
 		m = append(m, q.T("téléphone IP"))
 	case genrePoste:
@@ -1339,20 +1396,55 @@ func (c *Console) zoneSansLien(q *req, e etatSchema, d *dessinSchema, sansLien [
 	if len(sansLien) == 0 {
 		return y - 24
 	}
+	titre := strings.ToUpper(accorderTexteL(q.l, q.Tf("Branchement inconnu (%d)", len(sansLien))))
+	return c.zoneMachines(q, e, d, titre, sansLien, nil, x0, lz, y, etats)
+}
+
+// zoneDirectes : machines en accès Internet direct (VPS) ; onglet Débits :
+// le débit de leur carte (route par défaut) à droite.
+func (c *Console) zoneDirectes(q *req, e etatSchema, d *dessinSchema, p *physique, ms []flotte.InfoMachine, x0, lz, y float64, etats etatsAlertes, debits bool) float64 {
+	if len(ms) == 0 {
+		return y - 24
+	}
+	fin := func(m flotte.InfoMachine) (string, string) {
+		l := p.liensDirects[m.Nom]
+		if !debits || l == nil || !l.aDebit {
+			return "", ""
+		}
+		cl := ""
+		if l.occ >= seuilCharge {
+			cl = niveauOcc(l.occ)
+		}
+		return q.fleches(l.bas, l.haut), cl
+	}
+	titre := strings.ToUpper(accorderTexteL(q.l, q.Tf("Accès Internet direct (%d)", len(ms))))
+	return c.zoneMachines(q, e, d, titre, ms, fin, x0, lz, y, etats)
+}
+
+// zoneMachines : cadre titré de puces de machines (fin : texte et classe
+// à droite de chaque puce, nil : rien).
+func (c *Console) zoneMachines(q *req, e etatSchema, d *dessinSchema, titre string, ms []flotte.InfoMachine, fin func(flotte.InfoMachine) (string, string), x0, lz, y float64, etats etatsAlertes) float64 {
 	const l, ecart = 210.0, 12.0
 	parLigne := max(1, int((lz-24+ecart)/(l+ecart)))
-	n := min(len(sansLien), maxSeules)
+	n := min(len(ms), maxSeules)
 	lignes := (n + parLigne - 1) / parLigne
 	h := 34 + float64(lignes)*pasPuce + 8
-	d.Zones = append(d.Zones, zoneDessin{X: x0, Y: y, L: lz, H: h,
-		Titre: strings.ToUpper(accorderTexteL(q.l, q.Tf("Branchement inconnu (%d)", len(sansLien))))})
+	d.Zones = append(d.Zones, zoneDessin{X: x0, Y: y, L: lz, H: h, Titre: titre})
 	for i := 0; i < n; i++ {
-		m := sansLien[i]
-		cl := ""
+		m := ms[i]
+		cl, texte := "", ""
 		if etats.machines[m.Nom] == 2 {
 			cl = "panne"
 		}
-		d.Puces = append(d.Puces, puce(x0+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, "", cl, e.lien("m:"+m.Nom, "")))
+		if fin != nil {
+			var c2 string
+			texte, c2 = fin(m)
+			cl = strings.TrimSpace(cl + " " + c2)
+		}
+		if e.sel == "m:"+m.Nom {
+			cl = strings.TrimSpace(cl + " choisi")
+		}
+		d.Puces = append(d.Puces, puce(x0+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, texte, cl, e.lien("m:"+m.Nom, "")))
 	}
 	return y + h
 }
@@ -1367,7 +1459,7 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 	}
 	a := p.parCle[cle]
 	if a == nil {
-		return nil
+		return c.voletDirecte(q, p, strings.TrimPrefix(cle, "m:"), etats)
 	}
 	v := &voletSchema{Titre: a.nom, Sous: c.sousPhys(q, a)}
 	if a.machine != "" {
@@ -1395,11 +1487,16 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 		if pMoi != "" {
 			v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Son port"), Valeur: pMoi})
 		}
-		src := map[string]string{"lldp": "LLDP", "cdp": "CDP", "unifi": "UniFi", "mac": q.T("table des MAC du switch")}[a.lien.source]
+		src := map[string]string{"lldp": "LLDP", "cdp": "CDP", "unifi": "UniFi", "mac": q.T("table des MAC du switch"),
+			"hote": q.T("hôte des VM (vue Hébergement)")}[a.lien.source]
 		if a.lien.deduit {
 			src += " (" + q.T("déduit") + ")"
 		}
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Vu par"), Valeur: src})
+	}
+	if a.parent == nil && len(a.enfants) == 0 && a.machine != "" {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Branché sur"), Pastille: q.T("inconnu"), Classe: "attention",
+			Valeur: q.Tf("donner le nom « %s » à son adresse côté LAN dans l'IPAM (ou en alias dans UniFi) pour le relier à son switch", a.machine)})
 	}
 	if a.ip != "" {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Adresse"), Valeur: a.ip, Mono: true})
@@ -1450,3 +1547,21 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 
 // regleLienLent : règle par défaut « lien plus lent que prévu » (SPEC § 214.6).
 const regleLienLent = "LienPlusLent"
+
+// voletDirecte : machine en accès Internet direct (VPS) ; nil : autre.
+func (c *Console) voletDirecte(q *req, p *physique, nom string, etats etatsAlertes) *voletSchema {
+	i := slices.IndexFunc(p.directes, func(m flotte.InfoMachine) bool { return m.Nom == nom })
+	if i < 0 {
+		return nil
+	}
+	m := p.directes[i]
+	v := &voletSchema{Titre: m.Nom, Sous: q.T("machine du parc")}
+	pa, cl := q.pastilleGravite(etats.machines[m.Nom])
+	v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("État"), Pastille: pa, Classe: cl},
+		ligneVolet{Nom: q.T("Accès"), Valeur: q.T("Internet direct : adresse publique sur sa route par défaut (VPS, hébergeur)")})
+	if m.Site != "" {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Site"), Valeur: m.Site})
+	}
+	v.Boutons = append(v.Boutons, choixSchema{Nom: q.T("Ouvrir la fiche"), Lien: "/machines/" + url.PathEscape(m.Nom)})
+	return v
+}

@@ -84,18 +84,13 @@ type ongletListe struct {
 	Actif  bool
 }
 
-type choixMachine struct {
-	Nom, Actuelle string
-	Coche         bool
-}
-
 type donneesSites struct {
 	Liste    listeMachines
 	Onglets  []ongletListe
 	Lignes   []ligneListe
 	Renommer *panneauRenommer
-	Choisir  string // valeur dont on range les machines (« Machines… »)
-	Choix    []choixMachine
+	Choisir  string        // valeur dont on range les machines (« Machines… »)
+	Puces    []puceMachine // machines déjà rangées sur cette valeur (SPEC § 216)
 }
 
 type panneauRenommer struct {
@@ -143,8 +138,12 @@ func (c *Console) pageSites(q *req) {
 			if m.Statut == "refusee" {
 				continue
 			}
-			act := valeurDe(m, liste.Cle)
-			d.Choix = append(d.Choix, choixMachine{m.Nom, act, act == v})
+			// Grand parc (SPEC § 216) : seules les machines déjà rangées
+			// sont dans la page (puces du sélecteur) ; les autres se
+			// cherchent.
+			if valeurDe(m, liste.Cle) == v {
+				d.Puces = append(d.Puces, puceMachine{Valeur: m.Nom, Texte: m.Nom})
+			}
 		}
 	}
 	c.rendre(q, "sites", "Sites, types et groupes", "reglages", d)
@@ -266,7 +265,7 @@ func (c *Console) postSites(q *req) {
 			if !slices.Contains(*cible, v) {
 				return erreurListe(nom, " %q inconnu", v)
 			}
-			n, err := c.rangerMachines(ctx, liste, v, q.r.PostForm["machine"], q)
+			n, err := c.rangerMachines(ctx, liste, v, lireChoix(q, "machine", "machine_texte"), q)
 			message = fmt.Sprintf("%d machine(s) changée(s) pour « %s »", n, v) // accordé à l'affichage
 			return err
 		default:
@@ -294,6 +293,23 @@ func (c *Console) rangerMachines(ctx context.Context, liste listeMachines, v str
 	if err != nil {
 		return 0, err
 	}
+	// Noms inconnus (faute de frappe dans « coller des noms ») : refusés,
+	// rien n'est changé.
+	coche := map[string]bool{}
+	connues := map[string]bool{}
+	for _, m := range ms {
+		connues[m.Nom] = true
+	}
+	var inconnues []string
+	for _, n := range cochees {
+		coche[n] = true
+		if !connues[n] {
+			inconnues = append(inconnues, n)
+		}
+	}
+	if len(inconnues) > 0 {
+		return 0, fmt.Errorf("machines inconnues : %s", strings.Join(inconnues[:min(len(inconnues), 10)], ", "))
+	}
 	n := 0
 	// Étiquettes relues par l'ingestion même si une écriture échoue en
 	// route (les machines déjà rangées le restent).
@@ -310,7 +326,7 @@ func (c *Console) rangerMachines(ctx context.Context, liste listeMachines, v str
 		}
 		avant := valeurDe(m, liste.Cle)
 		apres := avant
-		if slices.Contains(cochees, m.Nom) {
+		if coche[m.Nom] {
 			apres = v
 		} else if avant == v {
 			apres = ""

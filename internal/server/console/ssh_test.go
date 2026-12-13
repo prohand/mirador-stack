@@ -88,4 +88,40 @@ func TestSSHConnuesSecurite(t *testing.T) {
 	if n != 3 {
 		t.Errorf("audit : %d", n)
 	}
+
+	// Plusieurs machines d'un coup (sélecteur commun, SPEC § 216) : cases
+	// + champ « coller ».
+	b.machinesApprouvees(t, "web2", "web3")
+	b.post(c, "/security/ssh", url.Values{"csrf": {b.csrf(c, "/security")}, "action": {"ajouter"}, "plage": {"192.0.2.9"},
+		"machine": {"web1"}, "machine_texte": {"web2, web3"}, "code": {b.code(secret)}})
+	_ = b.c.db.QueryRow(`SELECT count(*) FROM ssh_connues WHERE prefixe = '192.0.2.9/32'`).Scan(&n)
+	if n != 3 {
+		t.Errorf("plusieurs machines : %d lignes", n)
+	}
+	// Modifier : formulaire prérempli, puis enregistré (une machine au plus).
+	_ = b.c.db.QueryRow(`SELECT id FROM ssh_connues WHERE machine = 'web2'`).Scan(&id)
+	_, corps, _ = b.get(c, "/security?modifier_ssh="+id)
+	for _, attendu := range []string{"Modifier l'adresse connue n° " + id, `name="plage" required maxlength="50" value="192.0.2.9/32"`,
+		`name="machine" value="web2" checked`, "data-un", `value="modifier"`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("modification : %q absent\n%s", attendu, extrait(corps, "<summary>Modifier"))
+		}
+	}
+	modif := url.Values{"csrf": {b.csrf(c, "/security")}, "action": {"modifier"}, "id": {id}, "plage": {"192.0.2.0/29"},
+		"machine": {"web2", "web3"}, "note": {"vpn"}, "code": {b.code(secret)}}
+	if _, _, h := b.post(c, "/security/ssh", modif); h.Get("Location") != "/security?modifier_ssh="+id {
+		t.Errorf("deux machines : retour vers %q", h.Get("Location"))
+	}
+	modif.Del("machine")
+	modif.Set("code", b.code(secret))
+	b.post(c, "/security/ssh", modif)
+	var pr, m, note string
+	_ = b.c.db.QueryRow(`SELECT prefixe, machine, note FROM ssh_connues WHERE id = ?`, id).Scan(&pr, &m, &note)
+	if pr != "192.0.2.0/29" || m != "" || note != "vpn" {
+		t.Errorf("modifiée : %q %q %q", pr, m, note)
+	}
+	_ = b.c.db.QueryRow(`SELECT count(*) FROM audit WHERE action = 'ssh_adresse_modifiee'`).Scan(&n)
+	if n != 1 {
+		t.Errorf("audit de la modification : %d", n)
+	}
 }

@@ -211,6 +211,8 @@ func genrePhysGraphe(a *appareilPhys) string {
 		return a.genre
 	case genreNonGere:
 		return "switch-non-gere"
+	case genreHote:
+		return "hote"
 	case genreServeur:
 		if a.machine != "" {
 			return "machine"
@@ -258,6 +260,9 @@ func (c *Console) graphePhysique(q *req, p *physique, ws []wanDebits, etats etat
 					l.VitesseMbps, l.Origine, l.Deduit, l.Lent = a.lien.vitesse, a.lien.source, a.lien.deduit, a.lien.lent
 					if a.lien.wifi {
 						l.Genre = "wifi"
+					}
+					if a.lien.source == "hote" { // invité sous son hôte
+						l.Genre = "heberge"
 					}
 					if debits && a.lien.aDebit {
 						bas, haut := a.lien.bas, a.lien.haut
@@ -315,6 +320,31 @@ func (c *Console) graphePhysique(q *req, p *physique, ws []wanDebits, etats etat
 				Site: m.Site, Parent: racine, Machine: m.Nom}, vus)
 			if racine != "" {
 				g.Liens = append(g.Liens, lienGraphe{Source: racine, Cible: id, Genre: "contient"})
+			}
+		}
+		// Accès Internet direct (VPS) : Internet → machine, débit de sa carte.
+		if len(gr.directes) > 0 {
+			idi := "internet:direct:" + gr.site
+			g.ajouter(elementGraphe{ID: idi, Genre: "internet", Nom: "Internet", Site: gr.site, Parent: racine}, vus)
+			if racine != "" {
+				g.Liens = append(g.Liens, lienGraphe{Source: racine, Cible: idi, Genre: "contient"})
+			}
+			for _, m := range gr.directes {
+				id := "m:" + m.Nom
+				if !g.ajouter(elementGraphe{ID: id, Genre: "machine", Nom: m.Nom, Detail: q.T("accès Internet direct"), Etat: etatGravite(etats.machines[m.Nom]),
+					Site: m.Site, Parent: idi, Machine: m.Nom}, vus) {
+					continue
+				}
+				l := lienGraphe{Source: idi, Cible: id, Genre: "wan"}
+				if x := p.liensDirects[m.Nom]; debits && x != nil && x.aDebit {
+					bas, haut := x.bas, x.haut
+					l.DebitBas, l.DebitHaut = &bas, &haut
+					if x.occ >= 0 {
+						occ := x.occ
+						l.Occupation = &occ
+					}
+				}
+				g.Liens = append(g.Liens, l)
 			}
 		}
 	}

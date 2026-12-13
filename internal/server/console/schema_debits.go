@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -122,7 +123,22 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 	}
 	if unifi {
 		for i, expr := range []string{exprDebitUniFiEntree, exprDebitUniFiSortie} {
-			c.lireEchantillons(ctx, t, expr, func(e map[string]string, v float64) { noter("u:"+e["name"]+"\x00"+e["port_num"], i, v) })
+			c.lireEchantillons(ctx, t, expr, func(e map[string]string, v float64) {
+				// Membre d'un LAG : ajouté au port maître (débit de l'agrégat).
+				num, _ := p.lag.port(e["name"], e["port_num"])
+				if num != e["port_num"] {
+					k := "u:" + e["name"] + "\x00" + num
+					if x := cpt[k]; x != nil && x[i] >= 0 {
+						v += x[i]
+					}
+					noter(k, i, v)
+					return
+				}
+				if x := cpt["u:"+e["name"]+"\x00"+num]; x != nil && x[i] >= 0 {
+					v += x[i] // un membre déjà lu
+				}
+				noter("u:"+e["name"]+"\x00"+num, i, v)
+			})
 		}
 	}
 	complet := func(k string) *[2]float64 {
@@ -147,7 +163,7 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 			l.bas, l.haut, l.aDebit, l.cleDebit = x[1], x[0], true, cp
 		} else if x := complet(ce); x != nil {
 			l.bas, l.haut, l.aDebit, l.cleDebit, l.inverse = x[0], x[1], true, ce, true
-		} else if a.machine != "" && !infra(a.genre) && len(sansCompteur) < maxCartesDebits {
+		} else if a.machine != "" && (!infra(a.genre) || a.genre == genreHote) && len(sansCompteur) < maxCartesDebits {
 			sansCompteur = append(sansCompteur, a)
 		}
 	}
@@ -165,6 +181,13 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 	}
 	for _, r := range routeurs {
 		noms = append(noms, r.machine)
+	}
+	// Machines en accès Internet direct (VPS) : leur carte est leur WAN.
+	for i, m := range p.directes {
+		if i >= maxCartesDebits {
+			break
+		}
+		noms = append(noms, m.Nom)
 	}
 	cartes := map[string]*[3]float64{} // machine → reçu, envoyé (bit/s), vitesse (Mbit/s)
 	carte := func(m string) *[3]float64 {
@@ -195,7 +218,15 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 			}
 		}
 	}
-	for _, l := range p.liens {
+	p.liensDirects = map[string]*lienPhys{}
+	for _, m := range p.directes {
+		l := &lienPhys{occ: -1, cleDebit: "a:" + m.Nom, inverse: true}
+		if x := cartes[m.Nom]; x != nil && x[0] >= 0 && x[1] >= 0 {
+			l.bas, l.haut, l.aDebit, l.vitesse = x[0], x[1], true, x[2]
+		}
+		p.liensDirects[m.Nom] = l
+	}
+	for _, l := range slices.Concat(p.liens, slices.Collect(maps.Values(p.liensDirects))) {
 		if l.aDebit && l.vitesse > 0 {
 			l.occ = max(l.bas, l.haut) / (l.vitesse * 1e6)
 		}
@@ -361,15 +392,20 @@ func (c *Console) voletDebits(q *req, e etatSchema, p *physique, etats etatsAler
 		cle = "m:" + nom
 	}
 	a := p.parCle[cle]
-	if a == nil || a.parent == nil || a.lien == nil || !a.lien.aDebit {
+	var l *lienPhys
+	switch {
+	case a != nil && a.parent != nil && a.lien != nil && a.lien.aDebit:
+		l = a.lien
+	case a == nil && p.liensDirects[strings.TrimPrefix(cle, "m:")] != nil && p.liensDirects[strings.TrimPrefix(cle, "m:")].aDebit:
+		l = p.liensDirects[strings.TrimPrefix(cle, "m:")] // accès Internet direct
+	default:
 		return v
 	}
-	l := a.lien
 	ld := ligneVolet{Nom: q.T("Débit"), Valeur: "↓ " + q.debitCourt(l.bas) + "bit/s ↑ " + q.debitCourt(l.haut) + "bit/s"}
 	if l.occ >= 0 {
 		ld.Pastille, ld.Classe = q.Tf("%s du lien", pctOcc(l.occ)), pastilleOcc(l.occ)
 	}
-	i := slices.IndexFunc(v.Lignes, func(x ligneVolet) bool { return x.Nom == q.T("Branché sur") })
+	i := slices.IndexFunc(v.Lignes, func(x ligneVolet) bool { return x.Nom == q.T("Branché sur") || x.Nom == q.T("Accès") })
 	v.Lignes = slices.Insert(v.Lignes, i+1, ld)
 	v.Courbe = c.courbeDebit(q.r.Context(), q, l)
 	if v.Courbe != "" {
@@ -430,8 +466,12 @@ func exprsDebit(l *lienPhys) (bas, haut string, ok bool) {
 	case strings.HasPrefix(l.cleDebit, "u:"):
 		nom, port, _ := strings.Cut(l.cleDebit[2:], "\x00")
 		sel := `{name=` + strconv.Quote(nom) + `, port_num=` + strconv.Quote(port) + `}`
-		entree = `max(8 * irate(unpoller_device_port_receive_bytes_total` + sel + `[5m]))`
-		sortie = `max(8 * irate(unpoller_device_port_transmit_bytes_total` + sel + `[5m]))`
+		agr := "max"
+		if len(l.lagPorts) > 1 { // LAG : somme des ports
+			sel, agr = `{name=`+strconv.Quote(nom)+`, port_num=~`+filtreInstances(l.lagPorts)+`}`, "sum"
+		}
+		entree = agr + `(8 * irate(unpoller_device_port_receive_bytes_total` + sel + `[5m]))`
+		sortie = agr + `(8 * irate(unpoller_device_port_transmit_bytes_total` + sel + `[5m]))`
 	case strings.HasPrefix(l.cleDebit, "a:"):
 		f := filtreInstances([]string{l.cleDebit[2:]})
 		entree = exprCarte("node_network_receive_bytes_total", f)

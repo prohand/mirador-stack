@@ -5,7 +5,7 @@
 {{range .D.Modeles}}<section class="carte"><h2>{{t .Titre}}</h2><p><small>{{t .Aide}}</small></p>
 {{if $.Admin}}<form method="post" action="/rules/new" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="modele" value="{{.Cle}}">
 <label>{{t "Nom"}} <input name="nom" required pattern="[A-Za-z][A-Za-z0-9_]{0,63}" maxlength="64" placeholder="{{t "ex."}} {{nomRegleDe (t .Titre)}}"></label>
-<label>{{t "Machines"}} <input name="cible" value="toutes" list="cibles" maxlength="80"></label>
+<div class="pile"><span>{{t "Machines"}}</span>{{template "choix-machines" (dict "Nom" "cible" "Ajout" "cible_texte" "Puces" nil "Raccourcis" true "Un" false "Vide" (t "Aucune : toutes les machines."))}}</div>
 {{if .Unite}}<label>{{t "Seuil"}} ({{t .Unite}}) <input name="seuil" value="{{.Seuil}}" inputmode="decimal" required maxlength="20"></label>{{end}}
 {{if .Parametre}}<label>{{t .Parametre}} <input name="parametre" value="{{.ParamDefaut}}" maxlength="200"></label>{{end}}
 <label>{{t "Pendant au moins"}} <input name="pour" value="{{.Pour}}" maxlength="10"></label>
@@ -14,7 +14,6 @@
 <section class="carte"><h2>{{t "Personnalisée"}}</h2><p class="aide"><small class="aide">{{t "Expression PromQL libre (langage restreint)."}}</small></p>
 <p><a href="#perso">{{t "Formulaire complet ↓"}}</a></p></section>
 </div>
-<datalist id="cibles"><option value="toutes">{{range .D.Sites}}<option value="site:{{.}}">{{end}}{{range .D.GroupesMachines}}<option value="groupe:{{.}}">{{end}}{{range .D.Machines}}<option value="machine:{{.Nom}}">{{end}}</datalist>
-<p class="aide"><small class="aide">{{t "Canaux choisis selon la gravité. Un groupe devient la liste de ses machines."}}</small></p>
+<p class="aide"><small class="aide">{{t "Canaux choisis selon la gravité. Un groupe devient la liste de ses machines."}} {{t "Un site seul (ou plusieurs sites) suit le parc ; avec des machines, ce sont ses machines du moment. env:X ou machine:NOM peuvent aussi être collés."}}</small></p>
 <div id="perso">{{template "form-regle" .}}</div>
 {{end}}

@@ -182,5 +182,18 @@
   "Vérifier": "Check",
   "prochain contrôle dans %s": "next check in %s",
   "contrôle en cours…": "checking…",
-  "Réponse inattendue du serveur": "Unexpected answer from the server"
+  "Réponse inattendue du serveur": "Unexpected answer from the server",
+  "Aperçu indisponible": "Preview unavailable",
+  "Cible :": "Target:",
+  "%d trouvée(s) sur %d": "%d found out of %d",
+  "%d trouvées sur %d, les %d premières :": "%d found out of %d, the first %d:",
+  "%s (%d)": "%s (%d)",
+  "+ tout le groupe %s": "+ whole group %s",
+  "+ tout le site %s": "+ whole site %s",
+  "Recherche indisponible": "Search unavailable",
+  "Tout cocher (%d)": "Check all (%d)",
+  "groupe %s": "group %s",
+  "site %s": "site %s",
+  "Source :": "Source:",
+  "Étiquettes égales :": "Equal labels:"
 }

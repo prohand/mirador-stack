@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -258,6 +259,9 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 		}
 		dejaR += 1 - existe
 	}
+	if err := oublierVirtuels(ctx, tx, ts); err != nil {
+		return err
+	}
 	// Ménage : ce qui n'a pas été vu depuis l'historique choisi.
 	limite := t.Add(-time.Duration(reg.HistoriqueJours) * 24 * time.Hour).Unix()
 	if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_adresses WHERE derniere < ?`, limite); err != nil {
@@ -302,7 +306,9 @@ func (s *Suivi) lire(ctx context.Context, expr string, t time.Time) ([]alertes.E
 // lireAgents : adresses des interfaces des machines (mirador_adresse_info).
 // nb : machines vues ; avecMAC : celles qui envoient préfixe et MAC.
 func (s *Suivi) lireAgents(ctx context.Context, t time.Time) (out []vue, nb, avecMAC int, err error) {
-	ech, err := s.lire(ctx, `max by (instance, site, interface, adresse, prefixe, mac) (last_over_time(mirador_adresse_info[`+fenetre+`]))`, t)
+	// Ponts internes (Docker, LXD…) ignorés : leur réseau n'existe que dans
+	// la machine (sinon « lxdbr0 de z2m » apparaît comme un sous-réseau).
+	ech, err := s.lire(ctx, `max by (instance, site, interface, adresse, prefixe, mac) (last_over_time(mirador_adresse_info{interface!~"`+interfacesVirtuelles+`"}[`+fenetre+`]))`, t)
 	if err != nil {
 		return nil, 0, 0, err
 	}
@@ -497,8 +503,10 @@ type reseauTrouve struct {
 // gardé. Public : gardé si deux machines au moins y sont, ou si l'une d'elles
 // a aussi une adresse privée (machine du réseau local : son IPv6 publique
 // est celle du LAN). Un VPS seul n'a que des adresses publiques : le réseau
-// de son hébergeur n'est pas gardé. Nom : « <interface> de <machine> » (la
-// première par ordre alphabétique).
+// de son hébergeur n'est pas gardé. Pas de nom : l'ancien « <interface> de
+// <machine> » faisait croire que le réseau appartenait à cette machine
+// (« ens18 de ansible », demande du 13/12) ; le schéma et l'IPAM montrent
+// alors le préfixe, et un nom vient d'une étendue DHCP ou d'une note.
 func reseauxDe(vues []vue) []reseauTrouve {
 	locales := map[string]bool{} // machines qui ont une adresse privée
 	for _, v := range vues {
@@ -507,7 +515,7 @@ func reseauxDe(vues []vue) []reseauTrouve {
 		}
 	}
 	type acc struct {
-		machines map[string]string // machine → interface
+		machines map[string]bool
 		site     string
 	}
 	par := map[netip.Prefix]*acc{}
@@ -521,10 +529,10 @@ func reseauxDe(vues []vue) []reseauTrouve {
 		}
 		a := par[p]
 		if a == nil {
-			a = &acc{machines: map[string]string{}}
+			a = &acc{machines: map[string]bool{}}
 			par[p] = a
 		}
-		a.machines[v.machine] = v.iface
+		a.machines[v.machine] = true
 		if a.site == "" {
 			a.site = v.site
 		}
@@ -534,27 +542,81 @@ func reseauxDe(vues []vue) []reseauTrouve {
 		if !privee(p.Addr()) && len(a.machines) < 2 && !unLocal(a.machines, locales) {
 			continue
 		}
-		noms := make([]string, 0, len(a.machines))
-		for m := range a.machines {
-			noms = append(noms, m)
-		}
-		sort.Strings(noms)
-		nom := noms[0]
-		if i := a.machines[nom]; i != "" {
-			nom = i + " de " + nom
-		}
-		out = append(out, reseauTrouve{p: p, nom: borne(nom, 80), site: a.site})
+		out = append(out, reseauTrouve{p: p, site: a.site})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].p.String() < out[j].p.String() })
 	return out
 }
 
 // unLocal : l'une des machines a-t-elle une adresse privée ?
-func unLocal(machines map[string]string, locales map[string]bool) bool {
+func unLocal(machines map[string]bool, locales map[string]bool) bool {
 	for m := range machines {
 		if locales[m] {
 			return true
 		}
 	}
 	return false
+}
+
+// virtuelle : nom d'un pont interne (Docker, LXD…), voir interfacesVirtuelles.
+var virtuelle = regexp.MustCompile(`^(?:` + interfacesVirtuelles + `)$`)
+
+// oublierVirtuels : retire tout de suite ce qu'avaient enregistré les
+// versions d'avant (adresses prises sur un pont interne, et sous-réseau
+// nommé « lxdbr0 de z2m ») au lieu d'attendre la fin de l'historique.
+// Seulement ce qui n'a pas été revu à ce tour, jamais un réseau créé à la
+// main.
+func oublierVirtuels(ctx context.Context, tx *sql.Tx, ts int64) error {
+	rows, err := tx.QueryContext(ctx, `SELECT octets, mac, interface FROM ipam_adresses WHERE interface != '' AND derniere < ?`, ts)
+	if err != nil {
+		return err
+	}
+	type adr struct {
+		o        []byte
+		mac, ifc string
+	}
+	var vues []adr
+	for rows.Next() {
+		var a adr
+		if err := rows.Scan(&a.o, &a.mac, &a.ifc); err != nil {
+			_ = rows.Close() // erreur de lecture déjà rendue
+			return err
+		}
+		vues = append(vues, a)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	for _, a := range vues {
+		if !virtuelle.MatchString(a.ifc) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_adresses WHERE octets = ? AND mac = ?`, a.o, a.mac); err != nil {
+			return err
+		}
+	}
+	rows, err = tx.QueryContext(ctx, `SELECT prefixe, nom FROM ipam_reseaux WHERE manuel = 0 AND dhcp_debut = '' AND derniere < ?`, ts)
+	if err != nil {
+		return err
+	}
+	var prefixes []string
+	for rows.Next() {
+		var p, nom string
+		if err := rows.Scan(&p, &nom); err != nil {
+			_ = rows.Close() // erreur de lecture déjà rendue
+			return err
+		}
+		if ifc, _, ok := strings.Cut(nom, " de "); ok && virtuelle.MatchString(ifc) {
+			prefixes = append(prefixes, p)
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	for _, p := range prefixes {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM ipam_reseaux WHERE prefixe = ?`, p); err != nil {
+			return err
+		}
+	}
+	return nil
 }

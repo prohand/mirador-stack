@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	eVoisins      = `max by (site, adresse, mac) (last_over_time(mirador_voisin_info{interface!~"docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|podman.*|cali.*|flannel.*"}[15m]))`
+	eVoisins      = `max by (site, adresse, mac) (last_over_time(mirador_voisin_info{interface!~"docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|lxdbr.*|incusbr.*|podman.*|cali.*|flannel.*"}[15m]))`
 	eBaux         = `max by (adresse, mac, nom) (last_over_time(mirador_dhcp_bail_info[35m]))`
 	eEtendues     = `max by (reseau, nom, vlan, debut, fin) (last_over_time(mirador_dhcp_etendue_info[35m]))`
 	ePing         = `max by (adresse) (last_over_time(mirador_ipam_ping_vu[75m]))`
@@ -286,13 +286,13 @@ func TestVLANsLeazone(t *testing.T) {
 	}
 }
 
-// Sous-réseau d'un agent (nom « eth0 de pve1 ») : le VLAN Leazone donne
-// son numéro ; son nom seulement s'il en a un.
+// Sous-réseau d'un agent (sans nom) : le VLAN Leazone donne son numéro ;
+// son nom seulement s'il en a un.
 func TestAvecVLANs(t *testing.T) {
 	p := func(s string) netip.Prefix { return netip.MustParsePrefix(s) }
 	reseaux := []reseauTrouve{
-		{p: p("192.168.40.0/24"), nom: "vlan40 de dhcp-2", site: "maison"},
-		{p: p("192.168.45.0/24"), nom: "vlan45 de dhcp-2"},
+		{p: p("192.168.40.0/24"), site: "maison"},
+		{p: p("192.168.45.0/24")},
 		{p: p("192.168.15.0/24"), nom: "IOT1", etendue: true},
 	}
 	out := avecVLANs(reseaux, []reseauTrouve{
@@ -307,7 +307,7 @@ func TestAvecVLANs(t *testing.T) {
 	if r := vus["192.168.40.0/24"]; r.nom != "Caméras" || r.vlan != 40 || r.site != "maison" || !r.vlanLeazone {
 		t.Errorf("40 : %+v", r)
 	}
-	if r := vus["192.168.45.0/24"]; r.nom != "vlan45 de dhcp-2" || r.vlan != 45 {
+	if r := vus["192.168.45.0/24"]; r.nom != "" || r.vlan != 45 {
 		t.Errorf("45 : %+v", r)
 	}
 	if r := vus["192.168.15.0/24"]; r.nom != "IOT1" || r.vlan != 15 {

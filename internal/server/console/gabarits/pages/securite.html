@@ -44,13 +44,14 @@
 <p class="sous">{{t "Une connexion SSH depuis ces adresses ne déclenche pas l'alerte « adresse nouvelle » (règle SshAdresseNouvelle). Une adresse ou une plage, pour toutes les machines ou une seule. Ces adresses ne sont jamais mises dans la liste de blocage."}}</p>
 {{if .D.SSHConnues}}<div class="defile"><table><thead><tr><th>{{t "Adresse ou plage"}}</th><th>{{t "Machines"}}</th><th>{{t "Note"}}</th><th>{{t "Ajoutée"}}</th><th></th></tr></thead><tbody>
 {{range .D.SSHConnues}}{{$confirmer := (tf "Retirer %s ? Une connexion depuis elle alertera de nouveau." .Prefixe)}}<tr><td><code>{{.Prefixe}}</code></td><td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "toutes"}}{{end}}</td><td>{{.Note}}</td><td><small class="doux">{{.Par}} · {{dateCourte .Le}}</small></td>
-<td><form method="post" action="/security/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="{{$confirmer}}">{{t "Retirer"}}</button></form></td></tr>{{end}}
+<td><div class="actions-sourdine"><a class="bouton secondaire petit" href="/security?modifier_ssh={{.ID}}#ssh">{{t "Modifier"}}</a><form method="post" action="/security/ssh" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="retirer" class="secondaire petit" data-confirmer="{{$confirmer}}">{{t "Retirer"}}</button></form></div></td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucune : « C'est moi » sur une alerte, ou le formulaire ci-dessous."}}</p>{{end}}
-<form method="post" action="/security/ssh" class="ligne">{{template "csrf" .CSRF}}
-<label>{{t "Adresse ou plage"}} <input name="plage" required maxlength="50" placeholder="{{t "203.0.113.7 ou 203.0.113.0/24"}}"></label>
-{{/* Grand parc (12/12) : au-delà de 30 machines, champ avec suggestions au lieu d'un menu. */}}{{if gt (len .D.Machines) 30}}<label>{{t "Machines"}} <input name="machine" list="ssh-machines" maxlength="100" autocomplete="off" placeholder="{{t "Toutes (vide) ou une machine"}}"></label><datalist id="ssh-machines">{{range .D.Machines}}<option value="{{.}}">{{end}}</datalist>{{else}}<label>{{t "Machines"}} <select name="machine"><option value="">{{t "Toutes"}}</option>{{range .D.Machines}}<option>{{.}}</option>{{end}}</select></label>{{end}}
-<label>{{t "Note"}} <input name="note" maxlength="100" placeholder="{{t "box de la maison"}}"></label>
-{{template "code2fa-toujours"}}<button name="action" value="ajouter">{{t "Ajouter"}}</button></form>
+{{$f := .D.SSHForm}}<details{{if $f.ID}} open{{end}}><summary>{{if $f.ID}}{{tf "Modifier l'adresse connue n° %d" $f.ID}}{{else}}{{t "Ajouter une adresse connue"}}{{end}}</summary>
+<form method="post" action="/security/ssh" class="pile">{{template "csrf" .CSRF}}{{if $f.ID}}<input type="hidden" name="id" value="{{$f.ID}}">{{end}}
+<label>{{t "Adresse ou plage"}} <input name="plage" required maxlength="50" value="{{$f.Plage}}" placeholder="{{t "203.0.113.7 ou 203.0.113.0/24"}}"></label>
+{{/* Grand parc : sélecteur commun (SPEC § 216) ; une seule machine en modification. */}}<div class="pile"><span>{{t "Machines"}}</span>{{template "choix-machines" (dict "Nom" "machine" "Ajout" "machine_texte" "Puces" $f.Puces "Raccourcis" false "Un" (ne $f.ID 0) "Vide" (t "Aucune : toutes les machines."))}}</div>
+<label>{{t "Note"}} <input name="note" maxlength="100" value="{{$f.Note}}" placeholder="{{t "box de la maison"}}"></label>
+<div class="ligne">{{template "code2fa-toujours"}}{{if $f.ID}}<button name="action" value="modifier">{{t "Enregistrer les modifications"}}</button><a class="bouton secondaire" href="/security#ssh">{{t "Abandonner"}}</a>{{else}}<button name="action" value="ajouter">{{t "Ajouter"}}</button>{{end}}</div></form></details>
 <small class="aide">{{t "Votre adresse actuelle :"}} <code>{{.D.MonIP}}</code>. {{t "Plage trop large refusée (au moins /8 en IPv4, /16 en IPv6)."}}</small></section>
 <section class="carte" id="sessions">
 <div class="entete-carte"><h2>{{t "Sessions ouvertes"}} ({{len .D.Sessions}})</h2>

@@ -369,7 +369,7 @@ func (c *Console) recherchesLogs(ctx context.Context, utilisateur int64) ([]racc
 	return out, rows.Err()
 }
 
-// postRechercheLogs : enregistrer ou supprimer une recherche (préférence
+// postRechercheLogs : enregistrer, modifier ou supprimer une recherche (préférence
 // personnelle : pas de code 2FA ni d'audit, comme le thème).
 func (c *Console) postRechercheLogs(q *req) {
 	ctx := q.r.Context()
@@ -396,6 +396,26 @@ func (c *Console) postRechercheLogs(q *req) {
 			}
 			_, err = c.db.ExecContext(ctx, `INSERT INTO recherches_logs(utilisateur_id, nom, requete, cree_le) VALUES (?, ?, ?, ?)`, q.u.ID, nom, req, q.t.Unix())
 			return err
+		case "modifier":
+			// Renommer et remplacer par la recherche affichée (SPEC § 216).
+			id, _ := strconv.ParseInt(f("id"), 10, 64)
+			nom := f("nom")
+			if nom == "" || utf8.RuneCountInString(nom) > nomRechercheMax || strings.ContainsAny(nom, "\r\n<>") {
+				return errors.New("nom de la recherche : 1 à 60 caractères")
+			}
+			req, err := nettoyerRequete(f("requete"))
+			if err != nil {
+				return err
+			}
+			retour = "/logs?" + req
+			res, err := c.db.ExecContext(ctx, `UPDATE recherches_logs SET nom = ?, requete = ? WHERE id = ? AND utilisateur_id = ?`, nom, req, id, q.u.ID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				return errors.New("recherche inconnue")
+			}
+			return nil
 		case "supprimer":
 			id, _ := strconv.ParseInt(f("id"), 10, 64)
 			res, err := c.db.ExecContext(ctx, `DELETE FROM recherches_logs WHERE id = ? AND utilisateur_id = ?`, id, q.u.ID)
@@ -409,5 +429,12 @@ func (c *Console) postRechercheLogs(q *req) {
 		}
 		return errors.New("action inconnue")
 	}()
-	c.retour(q, retour, err, map[bool]string{true: "recherche enregistrée", false: "recherche supprimée"}[f("action") == "ajouter"])
+	ok := "recherche supprimée"
+	switch f("action") {
+	case "ajouter":
+		ok = "recherche enregistrée"
+	case "modifier":
+		ok = "recherche modifiée"
+	}
+	c.retour(q, retour, err, ok)
 }

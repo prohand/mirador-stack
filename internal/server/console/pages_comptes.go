@@ -456,10 +456,18 @@ type donneesSecurite struct {
 	Appareils []appareilVue
 	// Adresses SSH connues (retour du 27/11) et machines (choix de la portée).
 	SSHConnues []flotte.SSHConnue
-	Machines   []string
+	// Formulaire d'ajout ou de modification (?modifier_ssh=ID, SPEC § 216) ;
+	// machines par le sélecteur commun (grand parc).
+	SSHForm formSSH
 	// Case « Accepter TLS 1.2 » (SPEC § 171) : HTTPS fait par mirador, et
 	// option imposée par server.conf.
 	TLSInterne, TLS12Fichier bool
+}
+
+type formSSH struct {
+	ID          int64
+	Plage, Note string
+	Puces       []puceMachine
 }
 
 type appareilVue struct {
@@ -490,7 +498,16 @@ func (c *Console) pageSecurite(q *req) {
 		d.Bilan = bilanSecurite(s, us)
 	}
 	d.SSHConnues, _ = flotte.ListerSSHConnues(q.r.Context(), c.db)
-	d.Machines = c.nomsMachines(q.r.Context())
+	if id, _ := strconv.ParseInt(q.r.URL.Query().Get("modifier_ssh"), 10, 64); id > 0 {
+		if x, err := flotte.LireSSHConnue(q.r.Context(), c.db, id); err == nil {
+			d.SSHForm = formSSH{ID: x.ID, Plage: x.Prefixe.String(), Note: x.Note}
+			if x.Machine != "" {
+				d.SSHForm.Puces = c.puces(q, []string{x.Machine})
+			}
+		} else {
+			c.flash(q, "", q.T(err.Error()))
+		}
+	}
 	c.rendre(q, "securite", "Sécurité", "securite", d)
 }
 
@@ -502,21 +519,50 @@ func (c *Console) postSSHConnues(q *req) {
 	var err error
 	ok := ""
 	switch q.r.PostFormValue("action") {
-	case "ajouter":
+	case "ajouter", "modifier":
 		if err = c.verifierCodeFrais(q); err != nil {
 			break
 		}
-		machine := strings.TrimSpace(q.r.PostFormValue("machine"))
-		if machine != "" && !slices.Contains(c.nomsMachines(ctx), machine) {
-			err = errors.New("machine inconnue")
+		// Machines (sélecteur commun, SPEC § 216) : vide = toutes ; à
+		// l'ajout, une ligne par machine.
+		machines := lireChoix(q, "machine", "machine_texte")
+		noms := c.nomsMachines(ctx)
+		var inconnues []string
+		for _, m := range machines {
+			if !slices.Contains(noms, m) {
+				inconnues = append(inconnues, m)
+			}
+		}
+		if len(inconnues) > 0 {
+			err = fmt.Errorf("machines inconnues : %s", strings.Join(inconnues, ", "))
+			break
+		}
+		ou := strings.Join(machines, ", ")
+		if ou == "" {
+			ou = "toutes les machines"
+		} else if len(machines) > 5 {
+			ou = fmt.Sprintf("%d machines", len(machines))
+		}
+		if q.r.PostFormValue("action") == "modifier" {
+			id, _ := strconv.ParseInt(q.r.PostFormValue("id"), 10, 64)
+			var avant, apres string
+			if len(machines) > 1 {
+				err = errors.New("modification : une seule machine (ou toutes) ; ajouter les autres")
+			} else {
+				avant, apres, err = flotte.ModifierSSHConnue(ctx, c.db, id, q.r.PostFormValue("plage"), strings.Join(machines, ""), q.r.PostFormValue("note"), q.qui(), q.t)
+			}
+			if err == nil {
+				_ = Auditer(ctx, c.db, q.qui(), "ssh_adresse_modifiee", avant+" → "+apres, "", "", q.ip.String(), q.t)
+				ok = fmt.Sprintf("adresse connue modifiée : %s", apres)
+			} else if err.Error() != "adresse connue introuvable" {
+				// Refus : retour au formulaire de modification.
+				c.retour(q, "/security?modifier_ssh="+strconv.FormatInt(id, 10)+"#ssh", err, "")
+				return
+			}
 			break
 		}
 		var p netip.Prefix
-		if p, err = flotte.AjouterSSHConnue(ctx, c.db, q.r.PostFormValue("plage"), machine, q.r.PostFormValue("note"), q.qui(), q.t); err == nil {
-			ou := machine
-			if ou == "" {
-				ou = "toutes les machines"
-			}
+		if p, err = flotte.AjouterSSHConnues(ctx, c.db, q.r.PostFormValue("plage"), machines, q.r.PostFormValue("note"), q.qui(), q.t); err == nil {
 			_ = Auditer(ctx, c.db, q.qui(), "ssh_adresse_connue", p.String()+" ("+ou+")", "", "", q.ip.String(), q.t)
 			ok = fmt.Sprintf("%s ajoutée (%s)", p.String(), ou)
 		}

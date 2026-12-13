@@ -56,13 +56,7 @@ func verifierTexte(s string) error {
 // AjouterSilence crée un silence [debut, debut+duree) ; renvoie son numéro.
 func AjouterSilence(ctx context.Context, db *sql.DB, selecteur string, debut time.Time, duree time.Duration,
 	qui, commentaire string, t time.Time) (int64, error) {
-	if _, err := LireSelecteur(selecteur); err != nil {
-		return 0, err
-	}
-	if duree < time.Minute || duree > DureeSilenceMax {
-		return 0, errors.New("durée d'un silence entre 1 min et 90 j")
-	}
-	if err := verifierTexte(commentaire); err != nil {
+	if err := verifierSilence(selecteur, duree, commentaire); err != nil {
 		return 0, err
 	}
 	var id int64
@@ -80,6 +74,17 @@ func AjouterSilence(ctx context.Context, db *sql.DB, selecteur string, debut tim
 				debut.Add(duree).UTC().Format(time.RFC3339), commentaire), t)
 	})
 	return id, err
+}
+
+// verifierSilence : contrôles communs à l'ajout et à la modification.
+func verifierSilence(selecteur string, duree time.Duration, commentaire string) error {
+	if _, err := LireSelecteur(selecteur); err != nil {
+		return err
+	}
+	if duree < time.Minute || duree > DureeSilenceMax {
+		return errors.New("durée d'un silence entre 1 min et 90 j")
+	}
+	return verifierTexte(commentaire)
 }
 
 // AnnulerSilence met fin à un silence (gardé dans l'historique).
@@ -100,24 +105,12 @@ func AnnulerSilence(ctx context.Context, db *sql.DB, id int64, qui string, t tim
 // ou récurrente.
 func AjouterMaintenance(ctx context.Context, db *sql.DB, c string, debut, fin time.Time, rec *Recurrence,
 	qui, commentaire string, t time.Time) (int64, error) {
-	if _, err := LireCible(c); err != nil {
+	recTxt, debut, fin, err := preparerMaintenance(c, debut, fin, rec, commentaire)
+	if err != nil {
 		return 0, err
-	}
-	if err := verifierTexte(commentaire); err != nil {
-		return 0, err
-	}
-	recTxt := ""
-	if rec != nil {
-		if err := rec.Valider(); err != nil {
-			return 0, err
-		}
-		b, _ := json.Marshal(rec)
-		recTxt, debut, fin = string(b), time.Time{}, time.Time{}
-	} else if !fin.After(debut) || fin.Sub(debut) > DureeSilenceMax {
-		return 0, errors.New("maintenance ponctuelle : fin après le début, 90 j au plus")
 	}
 	var id int64
-	err := ecrire(ctx, db, "sourdine", func(tx *sql.Tx) error {
+	err = ecrire(ctx, db, "sourdine", func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO maintenances(cible, debut, fin, recurrence, auteur, commentaire, cree_le)
 			VALUES (?, ?, ?, ?, ?, ?, ?)`, c, ms(debut), ms(fin), recTxt, qui, commentaire, ms(t))
 		if err != nil {
@@ -131,53 +124,79 @@ func AjouterMaintenance(ctx context.Context, db *sql.DB, c string, debut, fin ti
 	return id, err
 }
 
-// AjouterInhibition : source et cible sont des sélecteurs.
-func AjouterInhibition(ctx context.Context, db *sql.DB, source, cibleSel string, egales []string, qui, commentaire string, t time.Time) (int64, error) {
-	if _, err := LireSelecteur(source); err != nil {
-		return 0, err
-	}
-	if _, err := LireSelecteur(cibleSel); err != nil {
-		return 0, err
-	}
-	if len(egales) > 16 {
-		return 0, errors.New("16 étiquettes égales au plus")
+// preparerMaintenance : contrôles communs à l'ajout et à la modification ;
+// renvoie la récurrence en JSON ("" : ponctuelle), et début / fin remis à
+// zéro pour une récurrente.
+func preparerMaintenance(c string, debut, fin time.Time, rec *Recurrence, commentaire string) (string, time.Time, time.Time, error) {
+	if _, err := LireCible(c); err != nil {
+		return "", debut, fin, err
 	}
 	if err := verifierTexte(commentaire); err != nil {
+		return "", debut, fin, err
+	}
+	if rec != nil {
+		if err := rec.Valider(); err != nil {
+			return "", debut, fin, err
+		}
+		b, _ := json.Marshal(rec)
+		return string(b), time.Time{}, time.Time{}, nil
+	}
+	if !fin.After(debut) || fin.Sub(debut) > DureeSilenceMax {
+		return "", debut, fin, errors.New("maintenance ponctuelle : fin après le début, 90 j au plus")
+	}
+	return "", debut, fin, nil
+}
+
+// AjouterInhibition : source et cible sont des sélecteurs.
+func AjouterInhibition(ctx context.Context, db *sql.DB, source, cibleSel string, egales []string, qui, commentaire string, t time.Time) (int64, error) {
+	eg, err := preparerInhibition(source, cibleSel, egales, commentaire)
+	if err != nil {
 		return 0, err
 	}
-	if egales == nil {
-		egales = []string{}
-	}
-	eg, _ := json.Marshal(egales)
 	var id int64
-	err := ecrire(ctx, db, "sourdine", func(tx *sql.Tx) error {
+	err = ecrire(ctx, db, "sourdine", func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO inhibitions(source, cible, egales, commentaire, cree_le) VALUES (?, ?, ?, ?, ?)`,
-			source, cibleSel, string(eg), commentaire, ms(t))
+			source, cibleSel, eg, commentaire, ms(t))
 		if err != nil {
 			return err
 		}
 		if id, err = res.LastInsertId(); err != nil {
 			return err
 		}
-		return auditer(ctx, tx, qui, "inhibition", strconv.FormatInt(id, 10), "", source+" → "+cibleSel+" "+string(eg), t)
+		return auditer(ctx, tx, qui, "inhibition", strconv.FormatInt(id, 10), "", source+" → "+cibleSel+" "+eg, t)
 	})
 	return id, err
 }
 
-// AjouterDependance : les alertes de enfant sont tues quand parent est en panne.
-func AjouterDependance(ctx context.Context, db *sql.DB, enfant, parent, qui, commentaire string, t time.Time) (int64, error) {
-	c, err := LireCible(enfant)
-	if err != nil {
-		return 0, err
+// preparerInhibition : contrôles communs à l'ajout et à la modification ;
+// renvoie les étiquettes égales en JSON.
+func preparerInhibition(source, cibleSel string, egales []string, commentaire string) (string, error) {
+	if _, err := LireSelecteur(source); err != nil {
+		return "", err
 	}
-	if parent == "" || len(parent) > 255 || c.machine == parent {
-		return 0, errors.New("parent : nom de machine, différent de l'enfant")
+	if _, err := LireSelecteur(cibleSel); err != nil {
+		return "", err
+	}
+	if len(egales) > 16 {
+		return "", errors.New("16 étiquettes égales au plus")
 	}
 	if err := verifierTexte(commentaire); err != nil {
+		return "", err
+	}
+	if egales == nil {
+		egales = []string{}
+	}
+	eg, _ := json.Marshal(egales)
+	return string(eg), nil
+}
+
+// AjouterDependance : les alertes de enfant sont tues quand parent est en panne.
+func AjouterDependance(ctx context.Context, db *sql.DB, enfant, parent, qui, commentaire string, t time.Time) (int64, error) {
+	if err := verifierDependance(enfant, parent, commentaire); err != nil {
 		return 0, err
 	}
 	var id int64
-	err = ecrire(ctx, db, "sourdine", func(tx *sql.Tx) error {
+	err := ecrire(ctx, db, "sourdine", func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `INSERT INTO dependances(enfant, parent, commentaire, cree_le) VALUES (?, ?, ?, ?)`,
 			enfant, parent, commentaire, ms(t))
 		if err != nil {
@@ -189,6 +208,18 @@ func AjouterDependance(ctx context.Context, db *sql.DB, enfant, parent, qui, com
 		return auditer(ctx, tx, qui, "dependance", strconv.FormatInt(id, 10), "", enfant+" dépend de "+parent, t)
 	})
 	return id, err
+}
+
+// verifierDependance : contrôles communs à l'ajout et à la modification.
+func verifierDependance(enfant, parent, commentaire string) error {
+	c, err := LireCible(enfant)
+	if err != nil {
+		return err
+	}
+	if parent == "" || len(parent) > 255 || c.machine == parent {
+		return errors.New("parent : nom de machine, différent de l'enfant")
+	}
+	return verifierTexte(commentaire)
 }
 
 // SupprimerElement retire une maintenance, une inhibition ou une dépendance.

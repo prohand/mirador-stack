@@ -31,7 +31,7 @@ func ech(kv ...string) alertes.Echantillon {
 }
 
 const (
-	eAgents = `max by (instance, site, interface, adresse, prefixe, mac) (last_over_time(mirador_adresse_info[15m]))`
+	eAgents = `max by (instance, site, interface, adresse, prefixe, mac) (last_over_time(mirador_adresse_info{interface!~"` + interfacesVirtuelles + `"}[15m]))`
 	eUniFi  = `max by (name, ip, mac, site_name) (last_over_time(unpoller_device_info[15m]))`
 )
 
@@ -98,7 +98,7 @@ func TestTourSousReseauxEtAdresses(t *testing.T) {
 	}
 	// LAN IPv4 (4 adresses dont la passerelle UniFi et l'agent ancien),
 	// IPv6 du LAN ; pas le réseau de l'hébergeur du VPS.
-	if want := "192.168.10.0/24 eth0 de nas 4/254|2a01:db8:12:3450::/64 vmbr0 de pve1 1/-1"; strings.Join(noms, "|") != want {
+	if want := "192.168.10.0/24  4/254|2a01:db8:12:3450::/64  1/-1"; strings.Join(noms, "|") != want {
 		t.Errorf("sous-réseaux :\n %s\nattendu\n %s", strings.Join(noms, "|"), want)
 	}
 	lan := d.Reseaux("maison")[0]

@@ -607,5 +607,8 @@
   "ntfy n'est pas réglé (Réglages › Notifications)": "ntfy is not set up (Settings › Notifications)",
   "ntfy : adresse du serveur illisible": "ntfy: unreadable server address",
   "canal indisponible": "channel unavailable",
-  "Test de mirador : ce destinataire recevra les alertes de %s.": "mirador test: this recipient will receive the alerts of %s."
+  "Test de mirador : ce destinataire recevra les alertes de %s.": "mirador test: this recipient will receive the alerts of %s.",
+  "Modifier le destinataire": "Edit recipient",
+  "→ aucune machine aujourd'hui": "→ no machine today",
+  "destinataire modifié pour %s": "recipient updated for %s"
 }
