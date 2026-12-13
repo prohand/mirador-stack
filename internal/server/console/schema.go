@@ -700,6 +700,9 @@ type invite struct {
 	coeurs               float64
 	memMax, mem          float64
 	machine              string // machine du parc qui tourne dedans (même nom)
+	systeme              string // système invité annoncé par l'hyperviseur (ESXi, Hyper-V)
+	outils               string // outils invité : ok, absents, anciens ("" : inconnu)
+	sauvegardeInconnue   bool   // la plateforme ne dit rien des sauvegardes
 }
 
 // genreInvite : libellé, icône et rang d'affichage d'un genre d'invité.
@@ -731,11 +734,21 @@ func (i *invite) genreInfo() genreInvite {
 
 func (i *invite) typeAffiche() string { return i.genreInfo().libelle }
 
+// typeEtId : « VM 101 » ; « VM » seul quand l'identifiant est long
+// (GUID d'Hyper-V).
+func (i *invite) typeEtId() string {
+	if len(i.id) > 8 {
+		return i.typeAffiche()
+	}
+	return i.typeAffiche() + " " + i.id
+}
+
 // hoteSchema : une machine qui héberge des invités ou des conteneurs.
 type hoteSchema struct {
 	m          flotte.InfoMachine
 	invites    []*invite
 	conteneurs []ligneConteneur
+	sansAgent  bool // équipement relevé par le collecteur (SNMP : ESXi), sans agent
 }
 
 // plateformeConteneurs : nom affiché des hôtes de conteneurs (métriques
@@ -794,7 +807,11 @@ func (q *req) sousHote(x *hoteSchema) string {
 	for i, p := range ps {
 		comptes[i] = q.compteHote(x, p)
 	}
-	return strings.Join(ps, " + ") + " · " + strings.Join(comptes, " · ")
+	sous := strings.Join(ps, " + ") + " · " + strings.Join(comptes, " · ")
+	if x.sansAgent {
+		sous += " · " + q.T("SNMP")
+	}
+	return sous
 }
 
 // hebergement : tout ce que la vue dessine.
@@ -823,6 +840,59 @@ type sourceInvites func(c *Console, ctx context.Context, q *req) []*invite
 
 var sourcesInvites = []sourceInvites{
 	(*Console).invitesProxmox,
+	(*Console).invitesGeneriques,
+}
+
+// plateformesGeneriques : nom affiché de l'étiquette « plateforme » des
+// séries mirador_invite_* (format commun, SPEC § 214.8). Une valeur
+// inconnue est affichée telle quelle.
+var plateformesGeneriques = map[string]string{
+	"esxi":   "ESXi",
+	"hyperv": "Hyper-V",
+}
+
+// invitesGeneriques : invités au format commun mirador_invite_* : ESXi
+// (collecteur, SNMP), Hyper-V (agent Windows), et toute plateforme
+// future qui suit ce format, sans code de plus ici.
+func (c *Console) invitesGeneriques(ctx context.Context, q *req) []*invite {
+	cle := func(inst, id string) string { return inst + "\x00" + id }
+	par := map[string]*invite{}
+	var out []*invite
+	ech, err := c.instant(ctx, `max by (instance, plateforme, id, type, nom, systeme, outils) (mirador_invite_info)`, q.t)
+	if err != nil {
+		return nil
+	}
+	for _, x := range ech {
+		e := x.Etiquettes
+		k := cle(e.Get("instance"), e.Get("id"))
+		if par[k] != nil || e.Get("id") == "" {
+			continue
+		}
+		plat := e.Get("plateforme")
+		if n, ok := plateformesGeneriques[plat]; ok {
+			plat = n
+		}
+		inv := &invite{plateforme: plat, hote: e.Get("instance"), id: e.Get("id"), genre: e.Get("type"), nom: e.Get("nom"),
+			systeme: e.Get("systeme"), outils: e.Get("outils"), sauvegardeInconnue: true}
+		par[k] = inv
+		out = append(out, inv)
+	}
+	valeurs := func(expr string, f func(*invite, float64)) {
+		ech, err := c.instant(ctx, expr, q.t)
+		if err != nil {
+			return
+		}
+		for _, x := range ech {
+			if inv := par[cle(x.Etiquettes.Get("instance"), x.Etiquettes.Get("id"))]; inv != nil && !math.IsNaN(x.Valeur) {
+				f(inv, x.Valeur)
+			}
+		}
+	}
+	valeurs(`max by (instance, id) (mirador_invite_en_marche)`, func(i *invite, v float64) { i.enMarche = v == 1 })
+	valeurs(`max by (instance, id) (mirador_invite_coeurs)`, func(i *invite, v float64) { i.coeurs = v })
+	valeurs(`max by (instance, id) (mirador_invite_memoire_max_octets)`, func(i *invite, v float64) { i.memMax = v })
+	valeurs(`max by (instance, id) (mirador_invite_memoire_octets)`, func(i *invite, v float64) { i.mem = v })
+	return out
 }
 
 // lireInvites : invités de toutes les sources, rangés par hôte, genre
@@ -962,7 +1032,7 @@ func (h *hebergement) hote(m flotte.InfoMachine) *hoteSchema {
 	if x := h.hotes[m.Nom]; x != nil {
 		return x
 	}
-	x := &hoteSchema{m: m}
+	x := &hoteSchema{m: m, sansAgent: m.Type == "equipement"}
 	h.hotes[m.Nom] = x
 	return x
 }
@@ -974,6 +1044,7 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 	var plats []string          // plateformes, dans l'ordre d'apparition
 	parPlat := map[string]int{} // hôtes par plateforme
 	var sansSauv []string
+	nonSuivies := 0
 	compterConteneurs := func(ls []ligneConteneur) {
 		for _, l := range ls {
 			nbCont++
@@ -999,6 +1070,9 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 			if inv.sansSauvegarde {
 				sansSauv = append(sansSauv, inv.nom)
 			}
+			if inv.sauvegardeInconnue {
+				nonSuivies++
+			}
 			if inv.machine != "" {
 				compterConteneurs(h.cont[inv.machine])
 			}
@@ -1009,6 +1083,15 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 		basSauv = sansSauv[0]
 		if len(sansSauv) > 1 {
 			basSauv += " " + q.Tf("et %d autres", len(sansSauv)-1)
+		}
+	}
+	if nonSuivies > 0 {
+		// ESXi, Hyper-V : la plateforme ne dit rien des sauvegardes.
+		ns := accorderTexteL(q.l, q.Tf("%d VM non suivie(s)", nonSuivies))
+		if len(sansSauv) == 0 {
+			basSauv = ns
+		} else {
+			basSauv += " · " + ns
 		}
 	}
 	d.Chiffres = []chiffreSchema{
@@ -1055,7 +1138,7 @@ func pointInvite(inv *invite, etats etatsAlertes) (string, string) {
 			classe = strings.TrimSpace(classe + " panne")
 		}
 		return point(g), classe
-	case inv.sansSauvegarde:
+	case inv.sansSauvegarde, inv.enMarche && (inv.outils == "absents" || inv.outils == "anciens"):
 		return "att", classe
 	case !inv.enMarche:
 		return "gris", classe
@@ -1065,7 +1148,7 @@ func pointInvite(inv *invite, etats etatsAlertes) (string, string) {
 
 // sousInvite : « VM 101 · 4 vCPU · 8 Go · arrêtée · sans sauvegarde ».
 func (q *req) sousInvite(inv *invite) string {
-	morceaux := []string{inv.typeAffiche() + " " + inv.id}
+	morceaux := []string{inv.typeEtId()}
 	if inv.coeurs > 0 {
 		morceaux = append(morceaux, fmt.Sprintf("%g vCPU", inv.coeurs))
 	}
@@ -1330,7 +1413,7 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 	if titre == "" {
 		titre = inv.typeAffiche() + " " + inv.id
 	}
-	v := &voletSchema{Titre: titre, Sous: q.Tf("%s %s sur %s", inv.typeAffiche(), inv.id, inv.hote)}
+	v := &voletSchema{Titre: titre, Sous: q.Tf("%s sur %s", inv.typeEtId(), inv.hote) + " · " + inv.plateforme}
 	etat, cls := q.T("en marche"), "ok"
 	if !inv.enMarche {
 		etat, cls = q.T("arrêtée"), ""
@@ -1353,8 +1436,22 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 	if inv.enMarche && inv.memMax > 0 && inv.mem > 0 {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Mémoire"), Valeur: fmt.Sprintf("%s / %s (%d %%)", q.V(tailleLisible(int64(inv.mem))), q.V(tailleLisible(int64(inv.memMax))), int(100*inv.mem/inv.memMax))})
 	}
+	if inv.systeme != "" {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Système"), Valeur: inv.systeme})
+	}
+	switch inv.outils {
+	case "ok":
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Outils invité"), Pastille: q.T("en marche"), Classe: "ok"})
+	case "anciens":
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Outils invité"), Pastille: q.T("à mettre à jour"), Classe: "attention"})
+	case "absents":
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Outils invité"), Pastille: q.T("absents"), Classe: "attention"})
+	}
 	if inv.sansSauvegarde {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("aucune sauvegarde planifiée"), Pastille: q.T("à regarder"), Classe: "attention", Lien: "/tasks"})
+	}
+	if inv.sauvegardeInconnue {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("non suivie par mirador")})
 	}
 	if inv.machine != "" {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Machine du parc"), Valeur: inv.machine, Lien: e.lien("m:"+inv.machine, "")})

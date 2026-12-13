@@ -122,5 +122,11 @@
   "plus de 80 %": "over 80%",
   "toutes les 30 s": "every 30 s",
   "↓ vers l'appareil · ↑ vers son parent · pointillés : 80 % du lien": "↓ to the device · ↑ to its parent · dashed: 80% of the link",
-  "↓ vers l'appareil, ↑ vers son parent (bit/s)": "↓ to the device, ↑ to its parent (bit/s)"
+  "↓ vers l'appareil, ↑ vers son parent (bit/s)": "↓ to the device, ↑ to its parent (bit/s)",
+  "%d VM non suivie(s)": "%d VM(s) not tracked",
+  "%s sur %s": "%s on %s",
+  "Outils invité": "Guest tools",
+  "absents": "missing",
+  "non suivie par mirador": "not tracked by mirador",
+  "à mettre à jour": "to update"
 }
