@@ -280,21 +280,24 @@ type vueAutour struct {
 }
 
 type donneesLogs struct {
-	Machine       champLog // filtres visibles
-	Niveau        champLog
-	Autres        []champLog // dans « Plus de filtres »
-	Recherche     string
-	Periode       string
-	Periodes      []string
-	Perso         bool
-	PeriodePerso  string
-	Limite        int
-	Replier       bool
-	Vue, Tri      string
-	Motif         string
-	Pastilles     []pastilleFiltre
-	LienEffacer   string
-	Raccourcis    []raccourciLogs
+	Machine      champLog // filtres visibles
+	Niveau       champLog
+	Autres       []champLog // dans « Plus de filtres »
+	Recherche    string
+	Periode      string
+	Periodes     []string
+	Perso        bool
+	PeriodePerso string
+	Limite       int
+	Replier      bool
+	Vue, Tri     string
+	Motif        string
+	Pastilles    []pastilleFiltre
+	LienEffacer  string
+	Raccourcis   []raccourciLogs
+	// Modif : recherche enregistrée en cours de modification
+	// (?modifier_recherche=ID, SPEC § 216) ; gardée par le formulaire.
+	Modif         *raccourciLogs
 	Cherche       bool
 	Lignes        []ligneVue
 	NbTrouvees    int
@@ -580,10 +583,16 @@ func (c *Console) pageLogs(q *req) {
 	}
 	if perso, e := c.recherchesLogs(ctx, q.u.ID); e == nil {
 		d.Raccourcis = append(d.Raccourcis, perso...)
+		id, _ := strconv.ParseInt(v.Get("modifier_recherche"), 10, 64)
+		for i := range perso {
+			if perso[i].ID == id {
+				d.Modif = &perso[i]
+			}
+		}
 	}
 	w := url.Values{}
 	for k, x := range v {
-		if k != "avant" && k != "autour" && k != "n_avant" && k != "n_apres" && k != "vue" && k != "tri" {
+		if k != "avant" && k != "autour" && k != "n_avant" && k != "n_apres" && k != "vue" && k != "tri" && k != "modifier_recherche" {
 			w[k] = x
 		}
 	}

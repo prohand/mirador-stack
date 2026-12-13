@@ -406,9 +406,6 @@ type donneesSourdine struct {
 	Maintenances []ligneMaintenance
 	Inhibitions  []notif.Inhibition
 	Dependances  []notif.Dependance
-	Machines     []string
-	Sites        []string // cibles « site:NOM » (SPEC § 81)
-	Groupes      []string
 	Jours        []string
 	JoursMois    []int
 	// ReglesPanne : règles qui veulent dire « machine en panne » (réglage
@@ -435,36 +432,24 @@ func (c *Console) pageSourdine(q *req) {
 		d.Regles = append(d.Regles, r.Nom)
 	}
 	sort.Strings(d.Regles)
-	var ms []flotte.InfoMachine
-	ms, e[4] = c.machines(ctx)
-	vuS, vuG := map[string]bool{}, map[string]bool{}
-	for _, m := range ms {
-		d.Machines = append(d.Machines, m.Nom)
-		if m.Site != "" && !vuS[m.Site] {
-			vuS[m.Site] = true
-			d.Sites = append(d.Sites, m.Site)
-		}
-		if m.Groupe != "" && !vuG[m.Groupe] {
-			vuG[m.Groupe] = true
-			d.Groupes = append(d.Groupes, m.Groupe)
-		}
-	}
-	sort.Strings(d.Sites)
-	sort.Strings(d.Groupes)
-	sort.Strings(d.Machines)
 	if q.admin() {
 		e[6] = c.preremplir(ctx, &d, q.r.URL.Query().Get, q.t)
-		// Règle ou machine d'une cible relue mais disparue depuis : gardée
-		// dans les listes (sinon elle serait perdue en enregistrant).
-		for _, s := range []cibleSimple{d.FS.Simple, d.FM.Simple} {
-			if s.Regle != "" && !slices.Contains(d.Regles, s.Regle) {
-				d.Regles = append(d.Regles, s.Regle)
+		// Règle d'une cible relue mais disparue depuis : gardée dans la
+		// liste (sinon elle serait perdue en enregistrant).
+		for _, r := range []string{d.FS.Simple.Regle, d.FM.Simple.Regle, d.FI.Simple.Source, d.FI.Simple.Regle} {
+			if r != "" && !slices.Contains(d.Regles, r) {
+				d.Regles = append(d.Regles, r)
 			}
-			for _, m := range s.Machines {
-				if !slices.Contains(d.Machines, m) {
-					d.Machines = append(d.Machines, m)
-				}
-			}
+		}
+		// Machines choisies : puces du sélecteur (SPEC § 216).
+		d.FS.Puces, d.FM.Puces = c.puces(q, d.FS.Simple.Machines), c.puces(q, d.FM.Simple.Machines)
+		// Dépendance relue : enfant en puces s'il s'y écrit (machines,
+		// site, groupe), sinon dans le champ avancé.
+		if s, ok := decomposerCible(d.FD.Enfant); ok && s.Regle == "" && s.EtqNom == "" && s.EtqValeur == "" {
+			d.FD.PucesEnfant, d.FD.Enfant = c.puces(q, s.Machines), ""
+		}
+		if d.FD.Parent != "" {
+			d.FD.PucesParent = c.puces(q, []string{d.FD.Parent})
 		}
 	}
 	d.Jours = []string{"lun", "mar", "mer", "jeu", "ven", "sam", "dim"}
@@ -594,7 +579,7 @@ func (c *Console) postSourdine(q *req) {
 			err = c.verifierCode(q)
 		}
 		if err == nil {
-			sel, err = lireCibleFormulaire(f, q.r.PostForm["c_machines"], "selecteur", false)
+			sel, err = c.lireCibleFormulaire(ctx, q.r.PostForm, "selecteur", false)
 		}
 		if err == nil {
 			if modif {
@@ -614,7 +599,7 @@ func (c *Console) postSourdine(q *req) {
 		var cible string
 		debut, d, rec, e := lireMaintenance(f, q.r.PostForm["jours"], q.t)
 		if err = e; err == nil {
-			cible, err = lireCibleFormulaire(f, q.r.PostForm["c_machines"], "cible", true)
+			cible, err = c.lireCibleFormulaire(ctx, q.r.PostForm, "cible", true)
 		}
 		if err == nil {
 			if modif {
@@ -625,22 +610,25 @@ func (c *Console) postSourdine(q *req) {
 		}
 		ok = "maintenance enregistrée"
 	case "inhibition", "inhibition_modifier":
-		var egales []string
-		for _, e := range strings.Split(f("egales"), ",") {
-			if e = strings.TrimSpace(e); e != "" {
-				egales = append(egales, e)
-			}
-		}
-		if modif {
-			err = notif.ModifierInhibition(ctx, c.db, id, f("source"), f("cible"), egales, q.qui(), f("commentaire"), q.t)
-		} else {
-			_, err = notif.AjouterInhibition(ctx, c.db, f("source"), f("cible"), egales, q.qui(), f("commentaire"), q.t)
+		// Listes (SPEC § 216) ou sélecteurs saisis (mode avancé).
+		source, cible, egales, e := lireInhibition(q.r.PostForm)
+		switch {
+		case e != nil:
+			err = e
+		case modif:
+			err = notif.ModifierInhibition(ctx, c.db, id, source, cible, egales, q.qui(), f("commentaire"), q.t)
+		default:
+			_, err = notif.AjouterInhibition(ctx, c.db, source, cible, egales, q.qui(), f("commentaire"), q.t)
 		}
 	case "dependance", "dependance_modifier":
-		if modif {
-			err = notif.ModifierDependance(ctx, c.db, id, f("enfant"), f("parent"), q.qui(), f("commentaire"), q.t)
-		} else {
-			_, err = notif.AjouterDependance(ctx, c.db, f("enfant"), f("parent"), q.qui(), f("commentaire"), q.t)
+		enfant, parent, e := c.lireDependance(ctx, q.r.PostForm)
+		switch {
+		case e != nil:
+			err = e
+		case modif:
+			err = notif.ModifierDependance(ctx, c.db, id, enfant, parent, q.qui(), f("commentaire"), q.t)
+		default:
+			_, err = notif.AjouterDependance(ctx, c.db, enfant, parent, q.qui(), f("commentaire"), q.t)
 		}
 	case "supprimer":
 		err = notif.SupprimerElement(ctx, c.db, f("table"), id, q.qui(), q.t)

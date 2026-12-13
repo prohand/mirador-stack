@@ -202,6 +202,17 @@ sessions (they are in memory).
 | Agent configuration | tab in Machines: default → group → machine |
 | Users, Security, Audit | accounts, sessions, lockout, address list, audit log |
 
+**Picking machines** (SPEC § 216): the same picker everywhere (silences,
+maintenance windows, dependencies, Sites and groups, Excluded machines,
+Known SSH addresses, New rule). Type part of the name, filter by site or
+group, check; "Check all" takes the displayed results (50 at most);
+"+ whole site X" / "+ whole group Y" takes the whole site or group. Chosen
+machines are checked boxes: uncheck to remove. Without JavaScript, paste
+the names in the field provided. **Edit** also exists for recipients per
+site or group, known SSH addresses and saved log searches (✎).
+Inhibitions: "while this alert is ongoing, mute … on the same machine",
+without PromQL, with a preview.
+
 Theme: **Day / Night / Auto** at the bottom of the menu (Auto follows the
 computer or the phone). The choice is kept in each user's account; the
 theme in Settings › Interface is used for accounts that have chosen

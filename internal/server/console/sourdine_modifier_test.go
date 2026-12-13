@@ -47,6 +47,14 @@ func TestCibleSimple(t *testing.T) {
 			}
 		}
 	}
+	// Site ou groupe entier (SPEC § 216) : une puce, gardé tel quel pour
+	// une maintenance (il suit le parc).
+	for _, texte := range []string{"groupe:proxmox", "site:bureau"} {
+		r, ok := decomposerCible(texte)
+		if cible, err := r.Cible(); !ok || err != nil || cible != texte {
+			t.Errorf("%q : relu %+v %v, cible %q %v", texte, r, ok, cible, err)
+		}
+	}
 	// Rien de choisi, ou nom d'étiquette faux : refusé.
 	if _, err := (cibleSimple{}).Selecteur(); err != errCibleVide {
 		t.Errorf("cible vide : %v", err)
@@ -55,7 +63,7 @@ func TestCibleSimple(t *testing.T) {
 		t.Error("nom d'étiquette « a b » accepté")
 	}
 	// Mode avancé : vraie expression, groupe, site, deux étiquettes en plus.
-	for _, texte := range []string{`{instance=~"vm-.*"}`, "groupe:proxmox", "site:bureau", `{mountpoint="/", device="sda1"}`, `{instance!="pve1"}`} {
+	for _, texte := range []string{`{instance=~"vm-.*"}`, `{mountpoint="/", device="sda1"}`, `{instance!="pve1"}`, "site:", "env:prod"} {
 		if _, ok := decomposerCible(texte); ok {
 			t.Errorf("%q relu dans les listes", texte)
 		}
@@ -103,7 +111,7 @@ func TestSourdineModifier(t *testing.T) {
 	// Formulaire de modification prérempli.
 	_, corps, _ := b.get(c, "/mute?modifier=silence:"+sid)
 	for _, attendu := range []string{"Modifier le silence n° " + sid, `value="silence_modifier"`, `<option selected>Inhabituel</option>`,
-		`<option selected>pbs</option>`, `<option selected>proxmoxbackup</option>`, `name="c_val" maxlength="200" value="réseau"`,
+		`name="c_machines" value="pbs" checked`, `name="c_machines" value="proxmoxbackup" checked`, `name="c_val" maxlength="200" value="réseau"`,
 		`class="en-modification"`, "Enregistrer les modifications"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("modification du silence : %q absent\n%s", attendu, extrait(corps, "Nouveau silence"))
@@ -140,7 +148,7 @@ func TestSourdineModifier(t *testing.T) {
 	_, corps, _ = b.get(c, "/mute?modifier=maintenance:"+mid)
 	for _, attendu := range []string{"Modifier la maintenance n° " + mid, `value="maintenance_modifier"`, `<option value="semaine" selected>`,
 		`value="sam" checked`, `value="dim" checked`, `name="de" value="02:00"`, `name="a" value="05:30"`,
-		`name="mode_cible" value="avance" checked`, `value="site:bureau"`} {
+		`name="mode_cible" value="simple" checked`, `name="c_machines" value="site:bureau" checked`, "site bureau : 0 machine"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("modification de la maintenance : %q absent\n%s", attendu, extrait(corps, "Modifier la maintenance"))
 		}
@@ -174,11 +182,12 @@ func TestSourdineModifier(t *testing.T) {
 		t.Error("boutons « Modifier » absents")
 	}
 	_, corps, _ = b.get(c, "/mute?modifier=dependance:"+did)
-	if !strings.Contains(corps, `value="dependance_modifier"`) || !strings.Contains(corps, `name="parent" required maxlength="128" list="parents" autocomplete="off" value="pve1"`) {
+	if !strings.Contains(corps, `value="dependance_modifier"`) || !strings.Contains(corps, `name="enfant_m" value="vm1" checked`) ||
+		!strings.Contains(corps, `name="parent" value="pve1" checked`) || !strings.Contains(corps, `name="enfant" maxlength="16384" value=""`) {
 		t.Errorf("modification de la dépendance :\n%s", extrait(corps, "Modifier la dépendance"))
 	}
-	b.post(c, "/mute", url.Values{"csrf": {csrf}, "action": {"dependance_modifier"}, "id": {did}, "enfant": {"machine:vm1"}, "parent": {"pve2"}})
-	if ds, _ := notif.ListerDependances(ctx, b.db); ds[0].Parent != "pve2" {
+	b.post(c, "/mute", url.Values{"csrf": {csrf}, "action": {"dependance_modifier"}, "id": {did}, "enfant_m": {"vm1"}, "parent": {"pve2"}, "code": {b.code(secret)}})
+	if ds, _ := notif.ListerDependances(ctx, b.db); ds[0].Parent != "pve2" || ds[0].Enfant != "machine:vm1" {
 		t.Errorf("dépendance modifiée : %+v", ds)
 	}
 	// Élément inconnu : message, page normale.
@@ -223,7 +232,7 @@ func TestSourdineModifier(t *testing.T) {
 		t.Fatalf("formulaire de maintenance pas ouvert :\n%s", extrait(corps, "Nouvelle maintenance"))
 	}
 	f := corps[i:]
-	for _, attendu := range []string{`<option selected>Inhabituel</option>`, `<option selected>proxmoxbackup</option>`,
+	for _, attendu := range []string{`<option selected>Inhabituel</option>`, `name="c_machines" value="proxmoxbackup" checked`,
 		`name="c_etq" maxlength="100" value="mesure"`, `<option value="semaine" selected>`, `name="mode_cible" value="simple" checked`} {
 		if !strings.Contains(f, attendu) {
 			t.Errorf("maintenance depuis l'alerte : %q absent", attendu)

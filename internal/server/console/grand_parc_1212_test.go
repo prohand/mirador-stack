@@ -22,21 +22,18 @@ func TestGrandParcListes1212(t *testing.T) {
 		}
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	// Nouvelle règle : site et groupe proposés une seule fois.
+	// Nouvelle règle : sélecteur commun (SPEC § 216), rien du parc dans
+	// la page (sites et groupes viennent de la recherche).
 	_, corps, _ := b.get(cl, "/rules/new")
-	if n := strings.Count(corps, `value="site:lyon"`); n != 1 {
-		t.Errorf("site:lyon proposé %d fois", n)
+	if !strings.Contains(corps, `data-nom="cible" data-raccourcis`) || strings.Contains(corps, "web17") || strings.Contains(corps, `value="site:lyon"`) {
+		t.Error("nouvelle règle : pas de sélecteur, ou liste du parc")
 	}
-	if n := strings.Count(corps, `value="groupe:web"`); n != 1 {
-		t.Errorf("groupe:web proposé %d fois", n)
-	}
-	// Sécurité : champ avec suggestions au lieu d'un menu de 35 machines.
-	if _, corps, _ = b.get(cl, "/security"); !strings.Contains(corps, `list="ssh-machines"`) || strings.Contains(corps, `<select name="machine">`) {
-		t.Error("adresses SSH : menu au lieu du champ avec suggestions")
-	}
-	// Dépendances : suggestions pour le parent.
-	if _, corps, _ = b.get(cl, "/mute"); !strings.Contains(corps, `list="parents"`) || !strings.Contains(corps, `<datalist id="parents"><option value="web00">`) {
-		t.Error("dépendances : pas de suggestions pour le parent")
+	// Sécurité et dépendances : sélecteur commun (recherche serveur, SPEC
+	// § 216), aucune liste des 35 machines dans la page.
+	for _, page := range []string{"/security", "/mute"} {
+		if _, corps, _ = b.get(cl, page); !strings.Contains(corps, "data-choix-machines") || strings.Contains(corps, "web17") {
+			t.Errorf("%s : pas de sélecteur, ou liste du parc", page)
+		}
 	}
 }
 
@@ -55,7 +52,7 @@ func TestDestinatairesParSiteConsole(t *testing.T) {
 	}
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/settings/notifications")
-	if !strings.Contains(corps, `id="destinataires"`) || !strings.Contains(corps, `<option value="site:lyon">`) || !strings.Contains(corps, `<option value="telegram">Telegram</option>`) {
+	if !strings.Contains(corps, `id="destinataires"`) || !strings.Contains(corps, `<option value="site:lyon" label="site lyon : 1 machine">`) || !strings.Contains(corps, `<option value="telegram">Telegram</option>`) {
 		t.Fatal("carte des destinataires absente ou incomplète")
 	}
 	b.quitterModeAdmin(cl)
@@ -77,6 +74,27 @@ func TestDestinatairesParSiteConsole(t *testing.T) {
 	}
 	if _, corps, _ = b.get(cl, "/settings/notifications"); !strings.Contains(corps, "site lyon") || !strings.Contains(corps, "<code>-1005555</code>") {
 		t.Error("liste : destinataire absent")
+	}
+	if !strings.Contains(corps, "→ 1 machine</small>") {
+		t.Error("liste : nombre de machines visées absent")
+	}
+	// Modifier (SPEC § 216) : formulaire prérempli, puis enregistré.
+	_, corps, _ = b.get(cl, "/settings/notifications?modifier_dest=0")
+	for _, attendu := range []string{"Modifier le destinataire", `name="index" value="0"`, `value="-1005555"`, `value="équipe de Lyon"`,
+		`<option value="telegram" selected>`, `value="destinataire-modifier"`, `class="en-modification"`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("modification : %q absent", attendu)
+		}
+	}
+	modif := url.Values{"csrf": {csrf}, "action": {"destinataire-modifier"}, "index": {"0"}, "cible": {"groupe:web"}, "canal": {"telegram"},
+		"adresse": {"-1006666"}, "note": {"équipe web"}}
+	if _, _, h := b.post(cl, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"destinataire-modifier"}, "index": {"0"},
+		"cible": {"pas une cible"}, "canal": {"telegram"}, "adresse": {"-1006666"}}); h.Get("Location") != "/settings/notifications?modifier_dest=0" {
+		t.Errorf("modification refusée : retour vers %q", h.Get("Location"))
+	}
+	b.post(cl, "/settings/notifications", modif)
+	if l, _ := notif.LireReglages(ctx, b.db); len(l.Destinataires) != 1 || l.Destinataires[0] != (notif.Destinataire{Cible: "groupe:web", Canal: "telegram", Adresse: "-1006666", Note: "équipe web"}) {
+		t.Errorf("modifié : %+v", l.Destinataires)
 	}
 	// Refus : ntfy pas réglé, adresse invalide.
 	b.post(cl, "/settings/notifications", url.Values{"csrf": {csrf}, "action": {"destinataire-ajouter"}, "cible": {"site:lyon"}, "canal": {"telegram"}, "adresse": {"pas-un-chat"}})

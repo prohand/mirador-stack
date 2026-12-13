@@ -7,11 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,7 +17,6 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
-	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/modeles"
 )
 
@@ -299,34 +296,64 @@ func (c *Console) filtreCible(q *req, cible string) (string, error) {
 	return "", errors.New("cible inconnue")
 }
 
+// filtreCibles (SPEC § 216) : valeurs du sélecteur de machines → morceau
+// de filtre. Aucune : toutes ; une seule : filtreCible (un site suit le
+// parc) ; plusieurs sites seuls : « site=~ » (suit le parc) ; sinon les
+// sites et groupes sont dépliés en leurs machines du moment.
+func (c *Console) filtreCibles(q *req, vals []string) (string, error) {
+	switch {
+	case len(vals) == 0:
+		return "", nil
+	case len(vals) == 1:
+		v := vals[0]
+		if !strings.Contains(v, ":") && v != "toutes" {
+			v = "machine:" + v // nom tapé ou coché
+		}
+		return c.filtreCible(q, v)
+	}
+	var sites []string
+	for _, v := range vals {
+		if s, ok := strings.CutPrefix(v, "site:"); ok && reValeurSimple.MatchString(s) {
+			sites = append(sites, regexp.QuoteMeta(s))
+		}
+		if strings.HasPrefix(v, "env:") || v == "toutes" {
+			return "", errors.New("cible : « toutes » ou env:X seuls, sans autre machine")
+		}
+	}
+	if len(sites) == len(vals) {
+		return `,site=~"` + echapperPromQL(strings.Join(sites, "|")) + `"`, nil
+	}
+	p, err := c.parcChoix(q.r.Context())
+	if err != nil {
+		return "", err
+	}
+	noms := p.deplier(vals)
+	if len(noms) == 0 {
+		return "", errors.New("cible : aucune machine dans ce site ou ce groupe")
+	}
+	for i, n := range noms {
+		if !reValeurSimple.MatchString(n) {
+			return "", fmt.Errorf("cible : nom de machine invalide %q", n)
+		}
+		noms[i] = regexp.QuoteMeta(n)
+	}
+	return `,instance=~"` + echapperPromQL(strings.Join(noms, "|")) + `"`, nil
+}
+
 type donneesFormRegle struct {
 	R        alertes.Regle
 	Nouvelle bool
 	Test     *resultatTest
 	Modeles  []modeleRegle
-	Machines []flotte.InfoMachine
 	Etiq     string   // étiquettes en texte « nom=valeur » par ligne
 	Sauf     []string // machines exclues (SPEC § 202)
-	// Sites, GroupesMachines : suggestions de la cible, chacun une fois
-	// (grand parc, 12/12 : ils étaient répétés une fois par machine).
-	Sites, GroupesMachines []string
 }
 
 func (c *Console) pageNouvelleRegle(q *req) {
-	ms, _ := c.machines(q.r.Context())
 	r := alertes.Regle{Groupe: "perso", Gravite: alertes.Avertissement, Active: true, Origine: "interface",
 		Intervalle: alertes.Duree(time.Minute)}
-	d := donneesFormRegle{R: r, Nouvelle: true, Modeles: modelesRegles, Machines: ms}
-	sites, groupes := map[string]bool{}, map[string]bool{}
-	for _, m := range ms {
-		if m.Site != "" {
-			sites[m.Site] = true
-		}
-		if m.Groupe != "" {
-			groupes[m.Groupe] = true
-		}
-	}
-	d.Sites, d.GroupesMachines = slices.Sorted(maps.Keys(sites)), slices.Sorted(maps.Keys(groupes))
+	// Machines : sélecteur commun (SPEC § 216), rien du parc dans la page.
+	d := donneesFormRegle{R: r, Nouvelle: true, Modeles: modelesRegles}
 	c.rendre(q, "regle-nouvelle", "Nouvelle règle", "regles", d)
 }
 
@@ -340,7 +367,7 @@ func (c *Console) postNouvelleRegle(q *req) {
 		if m == nil {
 			return errors.New("modèle inconnu")
 		}
-		filtre, err := c.filtreCible(q, f("cible"))
+		filtre, err := c.filtreCibles(q, lireChoix(q, "cible", "cible_texte"))
 		if err != nil {
 			return err
 		}
@@ -365,8 +392,7 @@ func (c *Console) postNouvelleRegle(q *req) {
 		if _, err := r.Valider(); err != nil {
 			return err
 		}
-		ms, _ := c.machines(q.r.Context())
-		d := donneesFormRegle{R: r, Nouvelle: true, Machines: ms}
+		d := donneesFormRegle{R: r, Nouvelle: true}
 		d.Test = c.testerRegle(q, r)
 		c.flash(q, "règle préparée et testée sur 24 h : vérifier puis enregistrer", "")
 		c.rendre(q, "regle", "Nouvelle règle", "regles", d)

@@ -222,3 +222,39 @@ func groupesEtSites(ctx context.Context, db *sql.DB) (map[string]string, map[str
 	}
 	return groupes, sites, rows.Err()
 }
+
+// ViserInhibition (aperçu, SPEC § 216) : parmi les alertes en cours, les
+// sources et celles que l'inhibition ferait taire (même logique que
+// Preparer et RaisonAvec ; une alerte ne se tait jamais elle-même).
+func ViserInhibition(source, cibleSel string, egales []string, actives []alertes.Alerte) (sources int, tues []alertes.Alerte, err error) {
+	fs, err := LireSelecteur(source)
+	if err != nil {
+		return 0, nil, err
+	}
+	fc, err := LireSelecteur(cibleSel)
+	if err != nil {
+		return 0, nil, err
+	}
+	src := map[string][]uint64{}
+	for i := range actives {
+		if a := &actives[i]; correspond(fs, a.Etiquettes) {
+			sources++
+			k := cleEgales(egales, a)
+			src[k] = append(src[k], a.Etiquettes.Hash())
+		}
+	}
+	for i := range actives {
+		a := &actives[i]
+		if !correspond(fc, a.Etiquettes) {
+			continue
+		}
+		h := a.Etiquettes.Hash()
+		for _, hs := range src[cleEgales(egales, a)] {
+			if hs != h {
+				tues = append(tues, *a)
+				break
+			}
+		}
+	}
+	return sources, tues, nil
+}

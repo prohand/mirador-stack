@@ -3325,6 +3325,31 @@ après installation** (CPU du serveur sur le VPS).
 - À essayer après la mise à jour : ouvrir la maintenance du PBS, cliquer
   « Modifier », vérifier qu'elle se relit dans les listes.
 
+## Choisir des machines sur un grand parc, Modifier partout (SPEC § 216) **[À valider]**
+
+- **Demande** (13/12) : d'autres pages comme les silences, utilisables
+  sur un grand parc pour choisir les machines ; « 1 tout / 2 fais comme
+  tu veux / 3 le mieux ».
+- **Un seul sélecteur de machines** (recherche, filtres site et groupe,
+  « Tout cocher », « + tout le site / groupe », coller une liste) sur :
+  silences, maintenances, dépendances, Sites et groupes, Machines
+  exclues, Adresses SSH connues, Nouvelle règle.
+- **Modifier** : destinataires par site/groupe, adresses SSH connues,
+  recherches de logs enregistrées.
+- **Inhibitions sans PromQL** (listes + aperçu) ; destinataires :
+  « site lyon → 42 machines ».
+- **Mesures** (5 000 machines) : `/mute` 560 → 37 Kio et 34 → 1,8 ms ;
+  `/rules/new` 192 → 34 Kio ; `/security` 148 → 27 Kio ; recherche
+  3,5 ms et 4,6 Kio par frappe. Rien en plus en service. Objectifs
+  respectés.
+- Reste lent : `/settings/sites` à 5 000 machines (17 ms, 10 Mio par
+  requête : décompte de chaque valeur, code antérieur) ; acceptable pour
+  une page de réglage, à revoir si besoin.
+- Tests : `go test ./...`, `make verif`, gosec ; démo dans Chromium.
+- À essayer après la mise à jour : Alertes › Silences et maintenances,
+  « Nouveau silence », chercher une machine, filtrer par site, cliquer
+  « + tout le site » ; ouvrir une inhibition existante avec « Modifier ».
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

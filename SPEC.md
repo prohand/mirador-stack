@@ -14464,3 +14464,112 @@ inhibitions et les dépendances.
 - `go test ./...`, `make verif`, gosec réussis.
 - Navigateur (démo) : formulaires ouverts, aperçu affiché, aucune erreur
   JavaScript.
+
+## 216. Choisir des machines sur un grand parc, Modifier partout, inhibitions sans PromQL (demande du 13/12) **[Fait, à valider]**
+
+Demande : « d'autres pages pourraient être améliorées comme celle-ci ? Il
+faut que ce soit possible sur un grand parc pour choisir les machines ».
+Réponse : « 1 tout / 2 fais comme tu veux / 3 le mieux ».
+
+### 216.1 Ce qui est fait
+1. **Un seul sélecteur de machines**, le même partout (gabarit
+   `choix-machines`, script `js/30-machine-picker.js`) :
+   - la page n'envoie que les machines déjà choisies, en « puces »
+     cochées (décocher = retirer) ;
+   - recherche dans le parc au clavier (250 ms après la frappe), filtres
+     site et groupe, 50 résultats au plus avec le total
+     (« 312 trouvées sur 5 000, les 50 premières ») ; « Tout cocher » ;
+   - raccourcis « + tout le site X », « + tout le groupe Y » sur les
+     pages qui savent les suivre ;
+   - sans script : un champ où coller des noms (virgules, espaces ou
+     retours à la ligne) ; Entrée ne soumet pas le formulaire ;
+   - recherche : `GET /data/machine-search?q=&site=&groupe=` (admin, JSON,
+     lecture seule).
+2. **Branché sur 6 pages** :
+   | Page | Vide | Site / groupe |
+   |---|---|---|
+   | Silence (cible en listes) | toutes | dépliés en leurs machines du moment (un silence ne vise que des étiquettes) |
+   | Maintenance (cible en listes) | toutes | seul : `site:X` / `groupe:Y`, suit le parc ; avec d'autres : machines du moment |
+   | Dépendance : enfant ; parent (une seule machine) | refusé | comme la maintenance ; sélecteur PromQL toujours possible (« Avancé ») |
+   | Réglages › Sites et groupes (machines d'une valeur) | aucune | — (noms inconnus refusés) |
+   | Règles › Machines exclues | aucune | `groupe:` / `site:` gardés, suivent le parc ; machines en alerte proposées à part |
+   | Sécurité › Adresses SSH connues | toutes | — (une ligne par machine choisie) |
+   | Nouvelle règle (modèles) | toutes | un site seul ou plusieurs sites seuls : `site=~`, suit le parc ; sinon machines du moment |
+   La taille d'un sélecteur passe de 1 Kio à 16 Kio (silence sur quelques
+   centaines de machines) ; au-delà, le message conseille un site ou un
+   groupe.
+3. **Modifier** ajouté :
+   - destinataires par site ou groupe (Réglages › Notifications),
+     `?modifier_dest=N` ; audit par l'écriture des réglages (avant /
+     après) ;
+   - adresses SSH connues (Sécurité), `?modifier_ssh=ID` : plage,
+     machine (une seule, ou toutes), note ; doublon refusé ; audit
+     `ssh_adresse_modifiee` ;
+   - recherches de logs enregistrées : ✎ à côté du raccourci ; le nom et
+     les filtres affichés remplacent ceux enregistrés (préférence
+     personnelle : sans audit, comme l'ajout).
+4. **Inhibition sans PromQL** : « Quand cette alerte est en cours »,
+   « taire » une alerte ou toutes les autres, gravités en cases, « seulement
+   sur la même machine / le même site » + autres étiquettes ; aperçu
+   (alertes source en cours, alertes qui seraient tues) ; mode avancé
+   gardé ; une inhibition enregistrée se relit dans les listes si elle
+   s'y écrit. « Toutes les autres » = `{alertname=~".+", alertname!="A"}`.
+5. **Destinataires** : chaque ligne dit combien de machines elle vise
+   aujourd'hui (« site lyon → 42 machines ») ; suggestions avec le nombre.
+
+### 216.2 Choix
+- Recherche côté serveur plutôt que la liste du parc dans chaque page : la
+  page ne grossit plus avec le parc (voir les mesures).
+- Lecture légère du parc pour le sélecteur (`nom, site, groupe`, 3
+  colonnes) au lieu de la fiche complète des machines : appelée à chaque
+  frappe.
+- Compte limité (SPEC § 176) : la recherche ne voit que son périmètre
+  (même filtre que le reste de l'interface).
+- « Suit le parc » seulement là où le moteur sait relire un site ou un
+  groupe (maintenance, dépendance, exclusion, `site=` d'une règle) ;
+  ailleurs, dépliés au moment de l'enregistrement, et l'aide le dit.
+- Le texte du bouton ne dit plus « (suit le parc) » : l'aide de chaque
+  page dit ce qui est fait.
+
+### Coût (mesuré, `TestCoutChoixMachines`, MIRADOR_MESURE=1)
+5 000 machines (20 sites, 50 groupes), page entière, avant → après :
+| Page | Taille | Temps | Alloué / requête |
+|---|---|---|---|
+| `/mute` | 560 → 37 Kio | 34 → 1,8 ms | 17 → 0,8 Mio |
+| `/settings/sites` (machines d'un site) | 665 → 62 Kio | 29 → 17 ms | 17 → 10 Mio |
+| `/rules/except/X` (200 exclues) | 164 → 43 Kio | 21 → 5 ms | 13 → 3 Mio |
+| `/rules/new` | 192 → 34 Kio | 18 → 1,3 ms | 12 → 0,8 Mio |
+| `/security` | 148 → 27 Kio | 17 → 1,4 ms | 12 → 0,3 Mio |
+| `/data/machine-search` (nouveau) | 4,6 Kio | 3,5 ms | 2,3 Mio |
+- À 2 000 machines : `/mute` 244 → 36 Kio, recherche 1,6 ms.
+- Silence sur un site de 250 machines : 5 ms pour l'enregistrer.
+- RAM gardée, CPU en service, disque : aucun changement ; la recherche ne
+  sert que pendant qu'un admin choisit.
+- Script : +7 Kio (non compressé).
+
+### Menaces
+- Recherche : admin seulement, lecture seule, JSON ; périmètre du compte
+  appliqué ; noms écrits par le script en `textContent`.
+- Valeurs envoyées revérifiées par le serveur : machines connues (sites,
+  SSH), noms protégés dans les expressions régulières (`QuoteMeta`),
+  valeurs échappées, sélecteur qui vise tout refusé, 5 000 valeurs lues
+  au plus.
+- Modifier demande les mêmes droits que créer (admin ; code 2FA pour les
+  adresses SSH à chaque fois, et pour destinataires, dépendances,
+  inhibitions comme avant) ; une recherche de logs d'un autre compte ne
+  se modifie pas (testé).
+- Inhibition fabriquée : jamais « tout taire » (filtre précis exigé),
+  une alerte ne se fait pas taire elle-même.
+
+### Tests
+- `console` : `TestLireChoixValeurs`, `TestChoixMachines` (recherche,
+  filtres, limite de 50, machine refusée cachée, dépliage, silence par
+  site, maintenance par groupe, dépendances), `TestFiltreCibles`,
+  `TestInhibSimple`, `TestInhibitionListesPage`, `TestSSHConnuesSecurite`
+  (plusieurs machines, Modifier), `TestDestinatairesParSiteConsole`
+  (Modifier, nombre de machines), `TestRecherchesLogsModifier`,
+  `TestGrandParcListes1212` (aucune liste du parc dans les pages),
+  `TestReglesSaufEtListe`, `TestSourdineModifier`.
+- `flotte` : `AjouterSSHConnues`, `ModifierSSHConnue` (doublon, ligne
+  inconnue). `notif` : `TestViserInhibition`.
+- `go test ./...`, `make verif`, gosec ; démo dans Chromium.

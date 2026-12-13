@@ -34,13 +34,15 @@ import (
 
 var analyseSelecteur = parser.NewParser(parser.Options{})
 
-// TailleMaxSelecteur : longueur maximale d'un sélecteur.
-const TailleMaxSelecteur = 1024
+// TailleMaxSelecteur : longueur maximale d'un sélecteur. 16 Kio (SPEC § 216) :
+// une liste de quelques centaines de machines choisies dans le sélecteur
+// (instance=~"a|b|…") ; avant 1 024 octets.
+const TailleMaxSelecteur = 16384
 
 // LireSelecteur vérifie et lit un sélecteur d'étiquettes ({nom="valeur",…}).
 func LireSelecteur(s string) ([]*labels.Matcher, error) {
 	if len(s) > TailleMaxSelecteur {
-		return nil, errors.New("sélecteur trop long")
+		return nil, errors.New("sélecteur trop long (16 Kio au plus) : choisir un site ou un groupe plutôt que des centaines de machines")
 	}
 	if !strings.HasPrefix(strings.TrimSpace(s), "{") {
 		return nil, fmt.Errorf("sélecteur %q : attendu {nom=\"valeur\", …}", s)

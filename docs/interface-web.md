@@ -201,6 +201,18 @@ toutes les sessions (elles sont en mémoire).
 | Configuration des agents | onglet de Machines : par défaut → groupe → machine |
 | Utilisateurs, Sécurité, Audit | comptes, sessions, verrouillage, liste d'adresses, journal d'audit |
 
+**Choisir des machines** (SPEC § 216) : partout le même sélecteur
+(silences, maintenances, dépendances, Sites et groupes, Machines exclues,
+Adresses SSH connues, Nouvelle règle). Taper une partie du nom, filtrer
+par site ou groupe, cocher ; « Tout cocher » prend les résultats affichés
+(50 au plus) ; « + tout le site X » / « + tout le groupe Y » prend le site
+ou le groupe entier. Les machines choisies sont des cases cochées :
+décocher pour retirer. Sans script, coller les noms dans le champ prévu.
+**Modifier** existe aussi pour les destinataires par site ou groupe, les
+adresses SSH connues et les recherches de logs enregistrées (✎).
+Inhibitions : « quand cette alerte est en cours, taire … sur la même
+machine », sans PromQL, avec un aperçu.
+
 Thème : **Jour / Nuit / Auto** en bas du menu (Auto suit l'ordinateur ou le
 téléphone). Le choix est retenu dans le compte de chaque utilisateur ; le
 thème de Réglages › Interface sert aux comptes qui n'ont rien choisi.

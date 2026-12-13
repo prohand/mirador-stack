@@ -6,7 +6,7 @@
 // Silences et maintenances (SPEC § 215). Sans script, tout marche aussi :
 // le serveur fabrique la cible et refuse ce qui ne va pas.
 //  - data-duree-rapide="4h" : met la durée et vide « Jusqu'à » ;
-//  - form[data-apercu="silence|maintenance"] : à chaque changement de la
+//  - form[data-apercu="silence|maintenance|inhibition"] : à chaque changement de la
 //    cible, le serveur dit quelles alertes en cours elle toucherait
 //    (GET /mute/preview, lecture seule) ; en mode « listes », la cible
 //    fabriquée est recopiée dans le champ du mode avancé.
@@ -20,21 +20,24 @@
   });
 
   // Champs de la cible envoyés à l'aperçu (rien d'autre du formulaire).
-  var champs = ["mode_cible", "c_regle", "c_machines", "c_etq", "c_val", "selecteur", "cible"];
+  var champs = ["mode_cible", "c_regle", "c_machines", "c_machines_texte", "c_etq", "c_val", "selecteur", "cible",
+    // Inhibition (SPEC § 216).
+    "i_source", "i_regle", "i_grav", "i_egales", "i_autres", "source", "egales"];
 
   function afficher(zone, d) {
     zone.textContent = "";
     zone.hidden = false;
     zone.classList.toggle("erreur", !!d.erreur);
     if (d.erreur) { zone.textContent = d.erreur; return; }
-    if (d.cible) {
+    [[T("Source :"), d.source], [T("Cible :"), d.cible], [T("Étiquettes égales :"), d.egales]].forEach(function (x) {
+      if (!x[1]) { return; }
       var p = document.createElement("div");
-      p.appendChild(document.createTextNode(T("Cible :") + " "));
+      p.appendChild(document.createTextNode(x[0] + " "));
       var c = document.createElement("code");
-      c.textContent = d.cible;
+      c.textContent = x[1];
       p.appendChild(c);
       zone.appendChild(p);
-    }
+    });
     var t = document.createElement("div");
     t.textContent = d.texte || "";
     zone.appendChild(t);
@@ -82,6 +85,10 @@
         // avancé (on peut basculer et l'ajuster à la main).
         var libre = f.elements.selecteur || f.elements.cible;
         if (simple && d.cible && libre) { libre.value = d.cible; }
+        if (simple && d.source && f.elements.source) {
+          f.elements.source.value = d.source;
+          if (f.elements.egales) { f.elements.egales.value = d.egales || ""; }
+        }
       })
       .catch(function () { if (n === f._apercuN) { afficher(zone, { erreur: T("Aperçu indisponible") }); } });
   }
@@ -93,8 +100,11 @@
   }
   function surChangement(e) {
     var el = e.target;
-    if (!el || !el.form || !el.form.hasAttribute("data-apercu") || champs.indexOf(el.name) < 0) { return; }
-    plusTard(el.form);
+    // Sélecteur de machines (SPEC § 216) : prévient par un événement « change » sur sa boîte.
+    var f = el && (el.form || (el.closest && el.matches("[data-choix-machines]") && el.closest("form")));
+    if (!f || !f.hasAttribute("data-apercu")) { return; }
+    if (el.form && champs.indexOf(el.name) < 0) { return; }
+    plusTard(f);
   }
   document.addEventListener("change", surChangement);
   document.addEventListener("input", surChangement);

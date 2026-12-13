@@ -31,10 +31,10 @@
 </tbody></table></div>{{else}}<p class="vide">{{t "Aucune valeur."}}</p>{{end}}
 </section>
 {{if and .Admin $d.Choisir}}<section class="carte" id="machines"><h2>{{tf "Machines… : choisir les machines du %s « %s »" (t $l.Un) $d.Choisir}}</h2>
-<p class="sous">{{tf "Coche les machines à mettre dans ce %s (elles quittent leur %s actuel) ; décocher retire la valeur." (t $l.Un) (t $l.Un)}}</p>
-{{if $d.Choix}}<form method="post">{{template "csrf" .CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="valeur" value="{{$d.Choisir}}"><input type="hidden" name="action" value="machines">
-<div class="choix-machines">{{range $d.Choix}}<label class="case"><input type="checkbox" name="machine" value="{{.Nom}}"{{if .Coche}} checked{{end}}> {{.Nom}} {{if .Actuelle}}<small class="doux">({{.Actuelle}})</small>{{end}}</label>{{end}}</div>
-<div class="ligne"><button>{{t "Enregistrer"}}</button> <a class="bouton secondaire" href="/settings/sites?liste={{$l.Cle}}">{{t "Annuler"}}</a></div></form>{{else}}<p class="vide">{{t "Aucune machine."}}</p>{{end}}
+<p class="sous">{{tf "Choisissez les machines à mettre dans ce %s (elles quittent leur %s actuel) ; décocher une machine lui retire la valeur." (t $l.Un) (t $l.Un)}}</p>
+<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="liste" value="{{$l.Cle}}"><input type="hidden" name="valeur" value="{{$d.Choisir}}"><input type="hidden" name="action" value="machines">
+{{template "choix-machines" (dict "Nom" "machine" "Ajout" "machine_texte" "Puces" $d.Puces "Raccourcis" false "Un" false "Vide" (t "Aucune machine pour l'instant."))}}
+<div class="ligne"><button>{{t "Enregistrer"}}</button> <a class="bouton secondaire" href="/settings/sites?liste={{$l.Cle}}">{{t "Annuler"}}</a></div></form>
 </section>{{end}}
 <p class="aide"><small class="aide">{{t "Renommer vers un nom existant ="}} <strong>{{t "fusionner"}}</strong> {{t "(confirmation demandée). Lettres, chiffres, . _ - sans espace. Une valeur utilisée ne peut pas être supprimée."}}</small></p>
 {{end}}

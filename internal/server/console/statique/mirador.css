@@ -1931,7 +1931,6 @@ form.pile.large.form-large, form.form-large { max-width: none; }
 .ajout-valeur > summary { list-style: none; cursor: pointer; }
 .ajout-valeur > summary::-webkit-details-marker { display: none; }
 .ajout-valeur[open] > summary { margin-bottom: 8px; }
-.choix-machines { display: grid; gap: 6px 14px; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); margin: 0 0 12px; }
 form.en-ligne { display: inline; }
 /* Audit : lignes aussi nettes que dans les logs (retour du 21/11) : fond
    blanc, trait plein entre les lignes, survol, barre rouge pour une action
@@ -3302,3 +3301,21 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-plein .sr-volet.sr-vide { display: none; }
 .sr-plein .sr-fermer { display: block; float: right; font-size: 22px; line-height: 1; text-decoration: none; color: var(--pale); margin: -4px -2px 0 8px; }
 .sr-plein .sr-fermer:hover { color: var(--texte); }
+
+/* Sélecteur de machines commun (SPEC § 216) : puces des valeurs choisies,
+   recherche, résultats (50 au plus) ; « coller des noms » sans script. */
+.choix-m { display: flex; flex-direction: column; gap: 6px; }
+.choix-m-puces { display: flex; flex-wrap: wrap; gap: 4px; max-height: 12em; overflow-y: auto; }
+.choix-m-puces:empty { display: none; }
+.choix-m-puce { display: inline-flex; flex-direction: row; align-items: center; font-weight: 400; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--info-fond); color: var(--texte); font-size: 13px; border: 1px solid var(--bord-champ); }
+.choix-m-puce input { margin: 0; }
+.choix-m-vide { margin: 0; font-size: 13px; }
+.choix-m-outils { display: flex; flex-wrap: wrap; gap: 6px; }
+.choix-m-outils input[type="search"] { flex: 1 1 14em; min-width: 10em; }
+.choix-m-outils select { flex: 0 1 auto; width: auto; }
+.choix-m-resultats { border: 1px solid var(--bord-champ); border-radius: 8px; padding: 6px 8px; }
+.choix-m-tete { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; font-size: 13px; }
+.choix-m-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: 2px 12px; max-height: 16em; overflow-y: auto; }
+.choix-m-liste .case { font-size: 13px; }
+.choix-m-coller { font-size: 13px; }
+.choix-m-coller textarea { min-height: 2.2em; }

@@ -519,3 +519,12 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Adresse du LAN seulement (http ou https), sans redirection ni proxy. Le jeton est envoyé en « Authorization: Bearer », jamais réaffiché. Séries « up » et « mirador_… » de l'exporteur ignorées ; ses étiquettes « instance », « job », « site »… deviennent « exported_… »."}} {{template "plus" "aide.md#exporteurs"}}</small>
 </form>{{end}}
+{{/* Sélecteur de machines commun (SPEC § 216), pensé pour un grand parc : seules les valeurs choisies sont dans la page (puces) ; la recherche demande les autres au serveur (50 au plus). Sans script : champ « coller des noms ». . = dict Nom (champ des cases), Ajout (champ texte), Puces ([]puceMachine), Raccourcis (sites et groupes proposés), Un (une seule valeur), Vide (texte quand rien n'est choisi). */}}
+{{define "choix-machines"}}<div class="choix-m" data-choix-machines data-nom="{{.Nom}}"{{if .Raccourcis}} data-raccourcis{{end}}{{if .Un}} data-un{{end}}>
+<div class="choix-m-puces" data-cm-puces aria-live="polite">{{range .Puces}}<label class="choix-m-puce"><input type="checkbox" name="{{$.Nom}}" value="{{.Valeur}}" checked> <span>{{.Texte}}</span></label>{{end}}</div>
+<p class="choix-m-vide doux" data-cm-vide{{if .Puces}} hidden{{end}}>{{.Vide}}</p>
+<div class="choix-m-outils" data-cm-outils hidden><input type="search" data-cm-q autocomplete="off" placeholder="{{t "Chercher une machine…"}}" aria-label="{{t "Chercher une machine"}}">
+<select data-cm-site aria-label="{{t "Site"}}"><option value="">{{t "Tous les sites"}}</option></select><select data-cm-groupe aria-label="{{t "Groupe"}}"><option value="">{{t "Tous les groupes"}}</option></select></div>
+<div class="choix-m-resultats" data-cm-resultats hidden></div>
+{{if .Un}}<label class="choix-m-coller">{{t "Ou taper le nom"}} <input name="{{.Ajout}}" maxlength="200" autocomplete="off" spellcheck="false"></label>{{else}}<label class="choix-m-coller">{{t "Ou coller des noms (séparés par des virgules ou des espaces)"}} <textarea name="{{.Ajout}}" rows="1" maxlength="100000" spellcheck="false"></textarea></label>{{end}}
+</div>{{end}}
