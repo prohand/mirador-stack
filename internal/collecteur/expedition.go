@@ -14,7 +14,6 @@ import (
 	"mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/remotewrite"
 	"mirador-stack/internal/collecteur/bmc"
-	"mirador-stack/internal/collecteur/vsphere"
 	"mirador-stack/internal/collecteur/decouverte"
 	"mirador-stack/internal/collecteur/ipamping"
 	"mirador-stack/internal/collecteur/leazone"
@@ -22,6 +21,7 @@ import (
 	"mirador-stack/internal/collecteur/snmp"
 	"mirador-stack/internal/collecteur/sondes"
 	"mirador-stack/internal/collecteur/unifi"
+	"mirador-stack/internal/collecteur/vsphere"
 	essais "mirador-stack/internal/sondes"
 )
 
