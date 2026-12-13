@@ -27,11 +27,13 @@ import (
 // dernier point de chaque série dans la fenêtre.
 
 // fonctionsPermises : fonctions PromQL acceptées dans une règle.
+// histogram_quantile (ajout du 13/12, SPEC § 219) : quantiles des temps de
+// réponse du trafic web, calculés sur les seaux déjà lus (rien de plus lu).
 var fonctionsPermises = []string{
 	"abs", "absent", "absent_over_time", "avg_over_time", "ceil", "changes",
 	"clamp", "clamp_max", "clamp_min", "count_over_time", "day_of_month",
 	"day_of_week", "day_of_year", "days_in_month", "delta", "deriv", "exp",
-	"floor", "hour", "idelta", "increase", "irate", "label_join",
+	"floor", "histogram_quantile", "hour", "idelta", "increase", "irate", "label_join",
 	"label_replace", "last_over_time", "ln", "log10", "log2", "max_over_time",
 	"min_over_time", "minute", "month", "predict_linear", "present_over_time",
 	"quantile_over_time", "rate", "resets", "round", "scalar", "sgn", "sort",

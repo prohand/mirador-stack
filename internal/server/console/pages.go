@@ -95,6 +95,7 @@ func (c *Console) routesPages() {
 	c.routesExplorer()      // demande du 04/12 (SPEC § 149)
 	c.routesIpam()          // demande du 08/12 (SPEC § 158)
 	c.routesSchema()        // demande du 12/12 (SPEC § 214)
+	c.routesTraficWeb()     // demande du 13/12 (SPEC § 219)
 	c.routesModeles()
 	c.routesModelesPerso()
 	c.routesTheme()
@@ -877,9 +878,10 @@ type donneesMachine struct {
 	Periode       string
 	Periodes      []string
 	Versions      []string
-	Surv          vueSurveillance // bloc « À surveiller sur cette machine »
-	Identite      identiteMachine // bandeau sous le nom
-	Agent         bool            // machine avec agent (pas un collecteur)
+	Surv          vueSurveillance      // bloc « À surveiller sur cette machine »
+	Identite      identiteMachine      // bandeau sous le nom
+	Agent         bool                 // machine avec agent (pas un collecteur)
+	TraficWeb     *vueTraficWebMachine // bloc « Trafic web » (SPEC § 219.8), module coché
 	// Direct (SPEC § 97) : "ok" (bloc « En direct »), "ancien" (agent trop
 	// ancien : le bloc le dit), "" (pas de direct : collecteur, serveur sans direct).
 	Direct    string
@@ -1024,6 +1026,9 @@ func (c *Console) pageMachine(q *req) {
 		d.Gourmands = c.gourmands(ctx, m, q.t).enLangue(q.l)
 		var ech []alertes.Echantillon
 		d.Surv, ech = c.surveillanceL(ctx, m, q.t, q.l)
+		if c.traficWebActif() {
+			d.TraficWeb = c.traficWebMachine(ctx, m, q.t)
+		}
 		d.Identite = c.identiteL(ctx, m, ech, q.t, q.l)
 		d.Services = c.servicesMachineL(ctx, m, d.Surv, q.t, q.l)
 		d.Paquets = c.paquetsMachineL(ctx, m, q.t, q.l)

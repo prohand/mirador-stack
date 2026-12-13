@@ -24,6 +24,7 @@ import (
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/secrets"
+	"mirador-stack/internal/server/traficweb"
 )
 
 // Portées de la configuration des agents (SPEC § 6.7) : défaut global, puis
@@ -180,6 +181,18 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 	// que des fichiers aux chemins figés, et n'envoie rien s'il n'en trouve pas.
 	if errIpam == nil && regIpam.Actif && regIpam.Leazone {
 		fusion["ipam_dhcp"] = json.RawMessage("true")
+	}
+	// Trafic web (SPEC § 219) : posé ici seulement (module coché, machine
+	// non exclue) ; jamais saisi à la main.
+	delete(fusion, "trafic_web")
+	delete(fusion, "trafic_web_ignorer")
+	if typeMachine != "collecteur" {
+		if actif, ignorer := traficweb.PourAgent(ctx, db, machine); actif {
+			fusion["trafic_web"] = json.RawMessage("true")
+			if len(ignorer) > 0 {
+				fusion["trafic_web_ignorer"], _ = json.Marshal(ignorer)
+			}
+		}
 	}
 	// Collecteur (SPEC § 23.13) : la liste de ses équipements est posée par
 	// le serveur (rattachements de l'interface), jamais saisie à la main.

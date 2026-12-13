@@ -457,7 +457,7 @@ func (a *Agent) Valider() error {
 		ajoute("trafic_web_ignorer : %d sources au plus", 2*MaxIgnores)
 	}
 	for _, m := range a.TraficWebIgnorer {
-		if err := validerSourceWeb(m); err != nil {
+		if err := ValiderSourceWeb(m); err != nil {
 			ajoute("trafic_web_ignorer : %v", err)
 		}
 	}
@@ -600,11 +600,11 @@ func validerChemin(c string) error {
 	return nil
 }
 
-// validerSourceWeb : identifiant d'une source du trafic web (SPEC § 219) :
+// ValiderSourceWeb : identifiant d'une source du trafic web (SPEC § 219) :
 // « fichier: » suivi d'un chemin absolu, ou « docker: » / « journal: »
 // suivi d'un nom simple. Sert seulement à comparer : rien n'est ouvert
 // d'après cette valeur.
-func validerSourceWeb(s string) error {
+func ValiderSourceWeb(s string) error {
 	switch {
 	case strings.HasPrefix(s, "fichier:"):
 		return validerChemin(strings.TrimPrefix(s, "fichier:"))

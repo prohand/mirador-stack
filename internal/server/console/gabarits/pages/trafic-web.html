@@ -1,0 +1,63 @@
+{{define "contenu"}}{{$d := .D}}{{$admin := .Admin}}{{$csrf := .CSRF}}
+<div class="page-bp page-tw">
+<div class="bp-tete"><h1>{{t "Trafic web"}}</h1>
+{{if not $d.Desactive}}<div class="bp-choix"><nav aria-label="{{t "Période"}}"><span class="segment">{{range $d.Periodes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav></div>{{end}}</div>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>
+{{else}}
+<p class="sous bp-phrase">{{t "Ce que reçoivent vos serveurs web et proxys, d'après leurs journaux d'accès : requêtes par minute, codes de réponse, temps de réponse et volumes."}}</p>
+{{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
+<form method="get" action="/web-traffic" class="carte tw-filtres">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}
+<label><span>{{t "Machine"}}</span><select name="machine" data-envoyer><option value="">{{t "Toutes"}}</option>{{range $d.Machines}}<option value="{{.}}"{{if eq . $d.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label><span>{{t "Serveur"}}</span><select name="serveur" data-envoyer><option value="">{{t "Tous"}}</option>{{range $d.Serveurs}}<option value="{{.}}"{{if eq . $d.Serveur}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+{{if $d.Site}}<p class="tw-site">{{t "Site"}} : <strong>{{$d.Site}}</strong> <a href="{{$d.LienSansSite}}">{{t "tous les sites"}}</a></p>{{end}}
+<noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript></form>
+{{if $d.Vide}}<section class="carte"><p class="vide">{{t "Aucune requête reçue sur la période."}}</p>
+<p class="sous">{{t "Les agents cherchent les journaux d'accès toutes les 30 s : dossiers habituels (/var/log/nginx, apache2, httpd, caddy, traefik, haproxy), chemins de la configuration de nginx et d'Apache, volumes et sortie des conteneurs Docker, journal du système. Voir la carte « Sources trouvées » ci-dessous."}}</p></section>
+{{else}}
+<div class="kpis">{{range $d.Kpis}}<div class="kpi"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur">{{.Valeur}}{{with .Unite}} <span>{{.}}</span>{{end}}</div>{{if .Bas}}<div class="kpi-bas{{if .Rouge}} rouge{{end}}">{{.Bas}}</div>{{end}}</div>{{end}}</div>
+<section class="carte"><header class="tw-tete"><h2>{{t "Requêtes par minute"}}</h2>
+<span class="tw-leg">{{range $d.Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}{{if $d.AutresClasses}}<span><i class="tw-ca"></i>{{t "autre (TCP…)"}}</span>{{end}}</span></header>
+{{if $d.CourbeRequetes}}{{$d.CourbeRequetes}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
+<section class="carte"><header class="tw-tete"><h2>{{t "Temps de réponse"}}</h2>
+<span class="tw-leg"><span><i class="tw-l50"></i>{{t "médiane"}}</span><span><i class="tw-l95"></i>{{t "p95"}}</span></span></header>
+{{if $d.CourbeLatence}}{{$d.CourbeLatence}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}</section>
+<section class="carte"><header class="tw-tete"><h2>{{t "Sites"}} <span class="sous">· {{tf "sur %s" $d.NomPeriode}}</span></h2>
+<span class="tw-leg">{{range $d.Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}</span></header>
+<div class="defile"><table class="tw-tab">
+<thead><tr><th class="n">#</th><th>{{t "Site"}}</th><th class="n">{{t "Requêtes"}}</th><th>{{t "Codes"}}</th><th class="n">{{t "p95"}}</th><th class="n">{{t "Envoyé"}}</th><th class="n tw-tel-cache">{{t "Reçu"}}</th></tr></thead>
+<tbody>{{range $d.Sites}}<tr><td class="n doux">{{.Rang}}</td>
+<td>{{if .Lien}}<a href="{{.Lien}}"><strong>{{.Site}}</strong></a>{{else}}<strong>{{.Site}}</strong>{{end}}<small>{{.Serveur}} · {{.Machine}}</small></td>
+<td class="n">{{.Requetes}}</td>
+<td>{{if .TCP}}<span class="doux">{{t "mode TCP : pas de code"}}</span>{{else}}{{.Codes}}{{with .Erreurs}} <span class="tw-rouge">{{.}}</span>{{end}}{{end}}</td>
+<td class="n">{{if .Lent}}<span class="tw-att">{{.P95}}</span>{{else}}{{.P95}}{{end}}</td>
+<td class="n">{{.Envoye}}</td><td class="n tw-tel-cache">{{.Recu}}</td></tr>{{end}}</tbody></table></div>
+{{if $d.SitesCaches}}<p class="sous">{{tf "%d lignes de plus, moins chargées, non montrées." $d.SitesCaches}}</p>{{end}}
+<p class="sous">{{t "Site = nom demandé (Host) ; sans nom : l'entrée du serveur (routeur Traefik, frontend HAProxy). Cliquer un site filtre toute la page."}}</p></section>
+{{end}}{{/* Vide */}}
+<section class="carte" id="sources"><h2>{{t "Sources trouvées"}}</h2>
+{{if not $d.Sources}}<p class="vide">{{t "Aucune source pour l'instant."}}</p>{{end}}
+{{range $m := $d.Sources}}<div class="tw-machine"><header class="tw-tete"><h3><a href="{{$m.Lien}}">{{$m.Nom}}</a>{{if $m.Exclue}} <span class="pastille">{{t "exclue : rien n'est lu"}}</span>{{end}}{{if $m.AgentAncien}} <span class="pastille attention">{{t "agent à mettre à jour"}}</span>{{end}}</h3>
+{{if $admin}}<form method="post" action="/web-traffic/machine"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{$m.ID}}">{{if $m.Exclue}}<button class="secondaire petit" name="exclure" value="0">{{t "Reprendre la lecture"}}</button>{{else}}<button class="secondaire petit" name="exclure" value="1">{{t "Ne rien lire sur cette machine"}}</button>{{end}}</form>{{end}}</header>
+{{if $m.Sources}}<div class="defile"><table class="tw-tab"><thead><tr><th>{{t "Source"}}</th><th class="tw-tel-cache">{{t "Serveur"}}</th><th class="tw-tel-cache">{{t "Format"}}</th><th>{{t "État"}}</th><th class="n">{{t "Lignes (1 h)"}}</th><th>{{t "Suivi"}}</th></tr></thead><tbody>
+{{range $m.Sources}}<tr><td><code>{{.Libelle}}</code></td><td class="tw-tel-cache">{{.Serveur}}</td><td class="tw-tel-cache">{{.Format}}</td>
+<td>{{if eq .Etat "lu"}}<span class="tw-ok">{{.Texte}}</span>{{else if or (eq .Etat "droits") (eq .Etat "illisible")}}<span class="tw-att">{{.Texte}}</span>{{else}}<span class="doux">{{.Texte}}</span>{{end}}</td>
+<td class="n">{{.Lignes}}{{with .Illisibles}} <small class="tw-att">{{tf "%s illisibles" .}}</small>{{end}}</td>
+<td>{{if $admin}}<form method="post" action="/web-traffic/source"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{$m.ID}}"><input type="hidden" name="source" value="{{.Source}}">{{if .Suivi}}<button class="secondaire petit" name="suivi" value="0">{{t "Ne plus lire"}}</button>{{else}}<button class="secondaire petit" name="suivi" value="1">{{t "Lire"}}</button>{{end}}</form>{{else}}{{if .Suivi}}{{t "oui"}}{{else}}{{t "non"}}{{end}}{{end}}</td></tr>{{end}}
+</tbody></table></div>{{else if not $m.Exclue}}<p class="sous">{{t "Aucun journal d'accès trouvé sur cette machine."}}</p>{{end}}</div>{{end}}
+<p class="sous">{{t "Fichiers sur l'hôte : l'agent a besoin du droit de lecture. Relancer le script d'installation de l'agent avec l'option --trafic-web : il donne ce droit sur les seuls dossiers des serveurs web (ACL), y compris pour les fichiers créés par la rotation. Conteneurs : rien à faire si le journal d'accès va vers la sortie standard."}}</p>
+<p class="sous">{{t "Désactiver : une source (« Ne plus lire »), une machine, ou tout le module (Réglages › Interface › Modules). L'agent arrête de lire en quelques secondes."}}</p></section>
+<div class="tw-grille">
+<section class="carte"><h2>{{t "Ce qui est gardé"}}</h2><ul>
+<li>{{t "Chaque minute, par site : requêtes par famille de codes, temps de réponse (seaux de durée), volumes reçu et envoyé."}}</li>
+<li>{{t "50 sites par machine au plus ; un nom jamais servi (réponse 4xx ou 5xx) va dans « autres »."}}</li>
+<li>{{t "Lignes brutes, chemins et adresses : jamais envoyés."}}</li>
+<li>{{t "Même durée de conservation que les autres métriques."}}</li></ul></section>
+{{if $admin}}<section class="carte"><h2>{{t "Effacer"}}</h2>
+<p>{{t "Supprime tout de suite l'historique du trafic web (les autres métriques sont gardées). La lecture continue si le module reste coché."}}</p>
+<form method="post" action="/web-traffic/erase"><input type="hidden" name="csrf" value="{{$csrf}}">
+<label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : effacer les données du trafic web"}}</span></label>
+<button class="danger">{{t "Effacer les données du trafic web"}}</button></form></section>{{end}}
+</div>
+{{end}}{{/* Desactive */}}
+</div>
+{{end}}

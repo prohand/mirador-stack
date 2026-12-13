@@ -16,7 +16,7 @@ import (
 //   - mirador_web_requetes_total{site, serveur, classe} : 2xx…5xx, autre, tcp ;
 //   - mirador_web_octets_total{site, serveur, sens} : envoye, recu ;
 //   - mirador_web_duree_secondes_bucket{site, serveur, le}, _sum, _count :
-//     12 seaux fixes (médiane, p95, p99 calculés par le serveur).
+//     9 seaux fixes (médiane, p95, p99 calculés par le serveur).
 // Une ligne n'est jamais envoyée telle quelle.
 
 // Bornes (protection mémoire et nombre de séries).
@@ -34,8 +34,11 @@ const SiteAutres = "autres"
 // SiteSansNom : format sans nom d'hôte ni routeur (common, combined).
 const SiteSansNom = "-"
 
-// seaux : bornes hautes des seaux de durée, en secondes.
-var seaux = [...]float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10}
+// seaux : bornes hautes des seaux de durée, en secondes. 9 avec +Inf
+// (mesure du 13/12 : les seaux font l'essentiel des séries d'un site ;
+// 5 s et 10 s retirés, au-delà de 2,5 s tout est « lent », seuil proposé
+// 800 ms).
+var seaux = [...]float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5}
 
 // textesSeaux : étiquettes « le » (format Prometheus), dernier = +Inf.
 var textesSeaux = func() []string {

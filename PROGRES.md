@@ -2505,12 +2505,21 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
-- SPEC § 219 : **Trafic web** (nginx, Traefik, Caddy, Apache, HAProxy,
-  Nginx Proxy Manager), direct et historique : proposition et maquette
-  **validée le 13/12** (avec 30 jours de classements et les 5 alertes ;
-  réglage des IP prévu, § 219.10). Reste à choisir : droits de lecture
-  des journaux (§ 219.9), puis lot 1. Désactivable à 4 niveaux (module, détail,
-  machine, source ; § 219.8) ; **désactivé par défaut** (réponse du 13/12).
+- SPEC § 219.11 : **Trafic web, lot 1** (détection, formats, compteurs
+  par minute, page historique, désactivation). À essayer après la mise à
+  jour du serveur et des agents :
+  1. Réglages › Interface › Modules : cocher « Trafic web » (décoché par
+     défaut) ; menu « Trafic web » ;
+  2. sur une machine avec nginx / Apache sur l'hôte, en root :
+     `bash mirador-agent-install.sh --trafic-web` (droits de lecture,
+     rien d'autre ; NPM : ajouter `--trafic-web-dossier /chemin/data/logs`) ;
+  3. me coller la carte « Sources trouvées » (ou une capture) et, si
+     une source reste « format non reconnu », 3 lignes de ce journal
+     (adresses masquées si tu veux).
+  Mesures : agent 0,65 µs par ligne texte, 5 à 6 µs en JSON, ≈ 1,1 Mio ;
+  page 7 j 1,0 s la première fois (10 machines × 5 sites), puis 4 ms.
+  Lots suivants (à valider) : 2 direct et défilé, 3 classements horaires
+  et alertes, 4 formats personnalisés.
 - SPEC § 218 (retour du 13/12) : après la mise à jour du serveur,
   vue physique du schéma réseau : le switch UniFi est branché
   directement sous fw (Port 12+13), sans « Switch non géré » entre les

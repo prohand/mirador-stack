@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Maquette validée le 13/12 ; droits de lecture à choisir (§ 219.9)]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lots 2 à 4 à venir]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -14974,3 +14974,138 @@ Réglages › Trafic web, « Adresses des clients » :
   aussi l'historique » (administrateur, confirmation) le fait.
 - Coût : aucun (quelques octets de configuration, un calcul par ligne
   négligeable).
+
+Droits de lecture (§ 219.9) : proposition **validée le 13/12** (« Oui »)
+avec le départ du lot 1.
+
+### 219.11 Lot 1 fait (13/12) : détection, formats, compteurs, page historique, désactivation
+**Agent** (`internal/agent/webtrafic`, Linux) :
+- Sources cherchées toutes les 30 s, lues chaque seconde, **à partir de
+  la fin** (jamais de relecture du passé) :
+  - fichiers de l'hôte : dossiers habituels (`/var/log/nginx`,
+    `apache2`, `httpd`, `caddy`, `traefik`, `haproxy`), chemins
+    `access_log` / `CustomLog` de la configuration de nginx et d'Apache
+    (sous `/var/log/` seulement, sans variable) ; journaux d'erreurs,
+    archives (`.gz`, `.1`) et fichiers de plus de 7 jours écartés ;
+  - conteneurs (proxy Docker déjà en place) : sortie standard des
+    conteneurs d'images connues (traefik, caddy, nginx, openresty, swag,
+    httpd, haproxy, Nginx Proxy Manager), et leurs volumes de logs
+    (NPM : `/data/logs/proxy-host-*_access.log`) ;
+  - journal du système : programmes haproxy, nginx, apache2, httpd,
+    caddy, traefik (entrées de plus de 2 min ignorées au démarrage).
+- Fichiers : fichiers ordinaires seulement (lien symbolique refusé),
+  rotation (renommé puis recréé) et troncature suivies, 4 Mio lus au plus
+  par seconde et par fichier, lignes de plus de 16 Kio ignorées ; 60
+  sources au plus.
+- Formats reconnus seuls, ligne par ligne (changement de format suivi) :
+  JSON (Traefik, Caddy, nginx `escape=json`), combined, common,
+  vhost_combined, Traefik CLF, NPM, HAProxy HTTP et TCP.
+- Envoyé chaque relevé (30 s), par (site, serveur) :
+  `mirador_web_requetes_total{classe}` (2xx, 3xx, 4xx, 5xx, autre,
+  tcp), `mirador_web_octets_total{sens}`, `mirador_web_duree_secondes`
+  (9 seaux : 10 ms à 2,5 s et +Inf, somme, nombre ; seulement si le
+  journal donne la durée), et l'état des sources
+  (`mirador_web_source_info{etat=lu|attente|illisible|droits}`,
+  `mirador_web_source_lignes_total`). **Aucune ligne, aucun chemin,
+  aucune adresse n'est envoyé** dans ce lot.
+- Site = nom demandé (Host, sans port, minuscules, filtré) ; sans nom :
+  routeur Traefik / frontend HAProxy ; sinon « - ». 50 sites par machine ;
+  un nom nouveau n'entre que si la réponse est 2xx, 3xx ou TCP (un Host
+  inventé par un robot, en 4xx, va dans « autres ») ; un site sans
+  requête depuis 24 h est oublié.
+- Réglages reçus du serveur : `trafic_web` (oui / non) et
+  `trafic_web_ignorer` (sources décochées : `fichier:/chemin`,
+  `docker:nom`, `journal:programme`, contrôlées par l'agent ; servent
+  seulement à comparer, rien n'est ouvert d'après elles). Capacité
+  annoncée : `web` (nom court : l'en-tête reste sous 100 caractères).
+
+**Serveur** :
+- Module « Trafic web » dans Réglages › Interface › Modules, **décoché
+  par défaut**, même sur une installation existante : nouvelle liste
+  `actifs` des modules « à activer » (les autres restent dans la liste
+  des modules masqués, comme avant). Décoché : page en 404 avec un lien
+  vers les réglages, entrée retirée du menu, rien d'envoyé aux agents
+  (`trafic_web` posé par le serveur seulement, jamais saisi à la main).
+- Paquet `internal/server/traficweb` : réglage `trafic_web` (machines
+  exclues, sources décochées par machine), audité, transmis tout de
+  suite aux agents (`SignalerConfig`).
+- Page `/web-traffic` (maquette validée, sans le direct ni les
+  classements, lots 2 et 3) : périodes 15 min, 1 h, 24 h, 7 j ; filtres
+  machine, serveur, site (un clic sur un site) ; 4 cartes (requêtes et
+  pointe, 5xx et 4xx, p95 et médiane, volumes) ; courbe empilée des
+  requêtes par minute ; médiane et p95 ; tableau des sites ; carte
+  « Sources trouvées » (état et conseil par source : droits, format non
+  reconnu…, « Ne plus lire » / « Lire », « Ne rien lire sur cette
+  machine ») ; « Effacer les données du trafic web » (administrateur,
+  case de confirmation, audit).
+- Page de la machine : bloc « Trafic web » (sources lues, exclure /
+  reprendre). Page Applications : « Serveur web détecté sur N machines :
+  activer Trafic web » tant que le module est décoché (administrateur ;
+  une requête, cache de 20 s).
+- `histogram_quantile` ajouté aux fonctions permises du langage des
+  règles (stable, ne lit rien de plus que les seaux ; servira aussi à
+  l'alerte TraficWebLent du lot 3). Les quantiles de la page sont
+  calculés en Go sur une seule lecture des seaux (`quantileSeaux`,
+  mêmes valeurs que Prometheus, testé).
+- Script d'installation de l'agent : `--trafic-web` (seul sur une
+  machine déjà installée : pose les droits et s'arrête) et
+  `--trafic-web-dossier DOSSIER` (répétable : chemin absolu contenant
+  « log », pas dans `/var/lib/docker`, `/etc`, `/root`, `/home`). ACL
+  `u:mirador-agent:rX` récursive **sans suivre les liens**, ACL par
+  défaut pour les fichiers recréés par la rotation, traversée seule
+  (`x`) sur les dossiers parents si besoin ; liste notée dans
+  `/etc/mirador-agent/trafic-web.dossiers`, tout est retiré à la
+  désinstallation. Sans `setfacl` ou sans ACL : message avec les autres
+  moyens (journal du système, groupe `adm`).
+
+**Mesures** (13/12) :
+| Quoi | Mesure | Objectif / remarque |
+|---|---|---|
+| Agent, une ligne texte (nginx, HAProxy) | 0,65 µs, 112 o alloués | 1 % d'un cœur ≈ 15 000 requêtes/s |
+| Agent, une ligne JSON (Traefik, Caddy) | 4,7 à 6,3 µs | 1 % d'un cœur ≈ 1 600 requêtes/s ; plus léger possible si besoin (lecture JSON sans table) |
+| Agent, 1 million de lignes d'un fichier | 0,67 s | |
+| Agent, mémoire (50 sites, 1 fichier) | ≈ 1,1 Mio | < 30 Mio : tenu |
+| Agent, séries | 17 par site (sans durée : 6) ; 870 pour 50 sites | 12 seaux au départ → 9 après mesure |
+| Disque serveur | ≈ 17 séries × 2 880 points par jour et par site, ≈ 60 Kio/jour/site | conservation normale |
+| Page, 10 machines × 5 sites, 7 j de données | 15 min 14 ms · 1 h 18 ms · 24 h 189 ms · 7 j 1,0 s (99 Mo alloués) ; ensuite 3 à 4 ms (cache 60 s) | 7 j : 4,6 s et 1,8 Go avant (seaux relus 5 fois) |
+
+- 24 h et 7 j : une lecture par famille, un point par pas (10 min, 1 h ;
+  fenêtres qui ne se chevauchent pas : chaque point brut lu une fois) ;
+  totaux = somme des pas, courbes = somme des sites. Le lecteur de
+  l'interface lit 500 000 points au plus : `increase(...[7d])` en brut
+  n'aurait tenu que pour 24 séries.
+- Limites : plus de 2 000 séries par requête refusées par le lecteur
+  (≈ 330 sites pour les requêtes, ≈ 180 avec durées : p95 alors « — ») ;
+  7 j reste à ~1 s sur un grand parc. Solution prévue au lot 3 : les
+  heures précalculées (comme la page Bande passante), qui servent aussi
+  aux classements horaires.
+- Fichier recréé par la rotation en `0600` : l'ACL par défaut est
+  masquée (droits du groupe à 0) ; nginx et Apache recréent en `0640`
+  (Debian) : lisible.
+
+**Menaces (lot 1)** :
+- Lignes venues d'Internet : lues comme du texte (pas d'expression
+  régulière lancée sur elles, découpage borné à 40 morceaux, 16 Kio par
+  ligne) ; noms de site filtrés (`[a-z0-9._-]`, 100 caractères) ; 50
+  sites par machine : un robot ne peut pas créer de séries sans fin.
+- L'agent ne lit que des fichiers ordinaires choisis par lui (jamais un
+  chemin venu du serveur), sans suivre de lien ; droits : ACL ciblée en
+  lecture, jamais tout `/var/log`, jamais root, jamais
+  `CAP_DAC_READ_SEARCH`.
+- Filtres de la page : valeurs échappées dans PromQL (essai avec
+  guillemets et `or vector(1)`), 200 caractères. Actions (suivi, exclusion,
+  effacement) : administrateur, jeton CSRF, audit ; retour seulement vers
+  `/web-traffic` ou la page de la machine.
+
+**Tests** : formats (12 lignes types, changement de format, Host),
+compteurs (bornes, oubli après 24 h), lecteur (fichiers, rotation,
+troncature, archives et erreurs écartées, configuration nginx, journal,
+Docker, sources ignorées), volumes des conteneurs, configuration de
+l'agent (`trafic_web`, sources invalides refusées), page
+(`TestTraficWeb` : désactivé par défaut, 404, menu, aide Applications,
+configuration des agents, source décochée, machine exclue, page de la
+machine, effacement sans confirmation refusé, module décoché),
+anglais, `quantileSeaux` contre Prometheus, mesures
+(`MIRADOR_MESURE=1`). Script : essayé dans un conteneur de test (droits
+posés, lien piège vers `/etc/shadow` refusé, fichier recréé lisible,
+`/var/lib/docker` refusé, tout retiré ensuite).

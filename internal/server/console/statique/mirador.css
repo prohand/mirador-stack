@@ -3319,3 +3319,42 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .choix-m-liste .case { font-size: 13px; }
 .choix-m-coller { font-size: 13px; }
 .choix-m-coller textarea { min-height: 2.2em; }
+
+/* Trafic web (SPEC § 219) : courbes et barres dessinées par le serveur,
+   classes fixes (CSP : aucun style en ligne). */
+.page-tw > .carte + .carte, .page-tw > .kpis + .carte { margin-top: 20px; }
+.tw-grille > .carte { margin: 0; }
+.tw-tete { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tw-filtres { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 18px; }
+.tw-filtres label { display: flex; flex-direction: column; font-size: 13px; color: var(--doux); gap: 4px; }
+.tw-site { margin: 0 0 6px; }
+.tw-leg { display: flex; gap: 14px; font-size: 13px; color: var(--doux); flex-wrap: wrap; }
+.tw-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.tw-leg i.tw-c2 { background: var(--ok); } .tw-leg i.tw-c3 { background: var(--info); }
+.tw-leg i.tw-c4 { background: var(--attention); } .tw-leg i.tw-c5 { background: var(--erreur); }
+.tw-leg i.tw-ca { background: var(--pale); } .tw-leg i.tw-l50 { background: var(--accent); } .tw-leg i.tw-l95 { background: var(--attention); }
+.tw-graphe { margin-top: 8px; }
+.tw-echelle { display: block; font-size: 12px; color: var(--doux); margin-bottom: 2px; }
+.tw-axe { display: flex; justify-content: space-between; font-size: 12px; color: var(--doux); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tw-courbe { display: block; width: 100%; height: 220px; border-bottom: 1px solid var(--bord); }
+.tw-courbe.tw-latence { height: 140px; }
+@media (max-width: 600px) { .tw-courbe { height: 160px; } .tw-courbe.tw-latence { height: 110px; } .tw-tel-cache { display: none; } .tw-axe span:nth-child(even) { visibility: hidden; } }
+.tw-courbe polygon { stroke: none; opacity: .9; }
+.tw-courbe .tw-c2, .tw-codes .tw-c2 { fill: var(--ok); } .tw-courbe .tw-c3, .tw-codes .tw-c3 { fill: var(--info); }
+.tw-courbe .tw-c4, .tw-codes .tw-c4 { fill: var(--attention); } .tw-courbe .tw-c5, .tw-codes .tw-c5 { fill: var(--erreur); }
+.tw-courbe .tw-ca, .tw-codes .tw-ca { fill: var(--pale); }
+.tw-courbe polyline { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.tw-courbe .tw-p50 { stroke: var(--accent); } .tw-courbe .tw-p95 { stroke: var(--attention); }
+.tw-codes { display: inline-block; width: 120px; height: 10px; border-radius: 5px; vertical-align: middle; background: var(--survol); }
+.tw-tab { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tw-tab th { text-align: left; color: var(--doux); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--bord); }
+.tw-tab td { padding: 7px 8px; border-bottom: 1px solid var(--bord-doux, var(--bord)); vertical-align: middle; }
+.tw-tab .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tw-tab small { display: block; color: var(--doux); font-size: 12px; }
+.tw-tab code { font-size: 13px; word-break: break-all; }
+.tw-tab form { margin: 0; }
+.tw-machine + .tw-machine { margin-top: 18px; }
+.tw-machine h3 { margin: 6px 0; font-size: 15px; }
+.tw-ok { color: var(--ok); } .tw-att { color: var(--attention); font-weight: 600; } .tw-rouge { color: var(--erreur); font-weight: 600; font-size: 12px; }
+.tw-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
+@media (max-width: 900px) { .tw-grille { grid-template-columns: 1fr; } }

@@ -188,6 +188,7 @@ type Console struct {
 	resumesTab         cacheResumes     // cartes de la liste des tableaux (maquette du 26/11)
 	chaleur            cacheChaleur     // carte de chaleur du parc sur 24 h (SPEC § 31)
 	cacheBP            cacheBP          // page « Bande passante » (60 s par période)
+	cacheTW            cacheTW          // page « Trafic web » (60 s par période et filtres)
 	heuresBP           heuresBP         // Bande passante : volumes précalculés par heure (7 j)
 	lecteurBP          *alertes.Lecteur // lecteur du précalcul (ses propres places)
 }
