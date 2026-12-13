@@ -3205,7 +3205,7 @@ après installation** (CPU du serveur sur le VPS).
   Chromium (clair et sombre, CSP active), rechargement partiel et arrêt
   au bout de 15 min vérifiés, sans erreur.
 
-## Schéma réseau, lot 3 : ESXi, Hyper-V, adapté au parc (SPEC § 214.8) **[À valider]**
+## Schéma réseau, lot 3 : ESXi, Hyper-V, adapté au parc (SPEC § 214.8) **[Validé le 13/12]**
 
 - **Tout s'adapte aux sites et au parc** (maquette validée le 13/12) :
   seulement les onglets qui ont des données, un cadre par site, un nuage
@@ -3221,7 +3221,7 @@ après installation** (CPU du serveur sur le VPS).
     signalé « VM non lues : droits à donner ». Pour lire les VM, ajouter
     `NT SERVICE\mirador-agent` au groupe « Administrateurs Hyper-V »
     (commande dans l'aide). Ce groupe peut aussi agir sur les VM :
-    choix à confirmer.
+    choix validé le 13/12 (rien par défaut, ajout à la main).
 - **Alerte** *InstantaneAncien* : instantané ou point de contrôle de plus
   de 7 jours (217 règles, 214 actives).
 - **Mesures** :

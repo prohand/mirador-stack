@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait, à valider ; lot 4 à faire]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 à faire]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13723,7 +13723,7 @@ un hôte, « + N autres ».
    le collecteur SNMP ; CDP pour le vieux Cisco ; UniFi (API) en plus,
    comme une source parmi d'autres. Liens « plus lents que prévu »
    (alerte validée le 12/12). Switch non géré déduit.
-3. Autres hyperviseurs (sources d'invités) : **fait** (13/12, à valider) :
+3. Autres hyperviseurs (sources d'invités) : **fait et validé** (13/12) :
    ESXi par l'API vSphere (collecteur), Hyper-V (agent Windows),
    instantanés et points de contrôle, tout adapté aux sites et au parc
    (§ 214.8). Restent, selon le parc : libvirt/KVM, Incus/LXD,
@@ -14027,7 +14027,7 @@ ports SNMP et deux cartes (eth0, docker0) pour chacune des 200 machines :
   sombre sans erreur ; rechargement partiel (seule `#sr-direct` change,
   menu gardé, âge « il y a 3 s ») ; arrêt au bout de la durée maximale.
 
-### 214.8 Lot 3 : ESXi, Hyper-V, et tout s'adapte au parc (demandes du 13/12)
+### 214.8 Lot 3 : ESXi, Hyper-V, et tout s'adapte au parc (demandes du 13/12, validé le 13/12)
 
 Demandes : « Sa tourne pas chez moi mais fais esxi et hyperv / Fais une
 maquette », puis « Tout dois s'adapter en fonction des sites et des
@@ -14074,7 +14074,7 @@ Hyper-V comptés avec alerte au-delà de 7 jours (3. Oui).
   virtuels, pulsation (services d'intégration), système invité (KVP
   `OSName`), points de contrôle standards **et** de récupération
   (nombre, date du plus ancien). Pas encore : mémoire utilisée par VM.
-- **Droits [décidé par défaut, à confirmer]** : Windows ne donne la
+- **Droits [validé le 13/12]** : Windows ne donne la
   lecture de cet espace qu'aux administrateurs et au groupe
   « Administrateurs Hyper-V » (aucun droit « lecture seule » depuis
   Windows Server 2012 R2). L'agent reste **sans droits** par défaut : il
