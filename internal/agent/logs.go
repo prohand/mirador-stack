@@ -27,6 +27,9 @@ type chaineLogs struct {
 	file       *envoi.File
 	exp        *envoi.Expediteur
 	journal    *slog.Logger
+	// ecoute : reçoit aussi chaque entrée du journal (trafic web, SPEC
+	// § 219 : HAProxy ou nginx qui écrivent leurs accès dans le journal).
+	ecoute func(*journal.Entree)
 }
 
 // Envoi d'un lot : toutes les 2 s (logs presque en direct, demande du 12/11 ;
@@ -117,7 +120,12 @@ func (c *chaineLogs) tourner(ctxLecture, ctxEnvoi context.Context) {
 	var lecteurs sync.WaitGroup
 	if c.lecteur != nil {
 		lecteurs.Add(1)
-		go func() { defer lecteurs.Done(); c.lecteur.Tourner(ctxLecture, c.traitement.Traiter) }()
+		traiter := c.traitement.Traiter
+		if ecoute := c.ecoute; ecoute != nil {
+			// L'écoute lit l'entrée avant le masquage et ne la garde pas.
+			traiter = func(e *journal.Entree) { ecoute(e); c.traitement.Traiter(e) }
+		}
+		go func() { defer lecteurs.Done(); c.lecteur.Tourner(ctxLecture, traiter) }()
 	}
 	if c.suiveur != nil {
 		lecteurs.Add(1)

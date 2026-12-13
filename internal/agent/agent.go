@@ -18,6 +18,7 @@ import (
 	"mirador-stack/internal/agent/collect"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/envoi"
+	"mirador-stack/internal/agent/journal"
 	mm "mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/racine"
 	"mirador-stack/internal/agent/remotewrite"
@@ -108,6 +109,12 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 		a.allegeur = mm.NouvelAllegeur((2 * time.Minute).Milliseconds())
 	}
 	a.logs = nouvelleChaineLogs(cfg, token, journal, a.refus)
+	// Collecteurs qui écoutent le journal du système (trafic web, SPEC § 219).
+	for _, c := range opt.Collecteurs {
+		if e, ok := c.(ecouteJournal); ok && a.logs != nil {
+			a.logs.ecoute = e.Journal
+		}
+	}
 	a.exp = envoi.NewExpediteur(a.file, envoi.Options{
 		URL:   cfg.URLMetriques,
 		Token: token,
@@ -161,8 +168,20 @@ func (a *Agent) TournerLogs(ctxLecture, ctxEnvoi context.Context) {
 // qu'une fois par minute.
 var espaceUrgent = 5 * time.Second
 
+// ecouteJournal : collecteur qui lit aussi les entrées du journal du système.
+type ecouteJournal interface{ Journal(*journal.Entree) }
+
+// tacheFond : collecteur qui lit en continu entre deux relevés (journaux
+// d'accès du trafic web, SPEC § 219) ; arrêté avec la collecte.
+type tacheFond interface{ Tourner(context.Context) }
+
 // Tourner collecte jusqu'à l'arrêt du contexte.
 func (a *Agent) Tourner(ctx context.Context) {
+	for _, c := range a.collecteurs {
+		if t, ok := c.(tacheFond); ok {
+			go t.Tourner(ctx)
+		}
+	}
 	// Un collecteur « lent » tourne une fois tous les n cycles.
 	n := uint64(a.cfg.IntervalleLent / a.cfg.Intervalle) // #nosec G115 -- durées validées positives (config.Valider)
 	if n == 0 {

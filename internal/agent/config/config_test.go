@@ -259,3 +259,17 @@ func TestOptionCA(t *testing.T) {
 		t.Error("chemin relatif accepté")
 	}
 }
+
+// Sources du trafic web décochées (SPEC § 219) : identifiants contrôlés.
+func TestValiderSourceWeb(t *testing.T) {
+	for _, s := range []string{"fichier:/var/log/nginx/access.log", "docker:traefik", "journal:haproxy", "docker:npm_app-1.2"} {
+		if err := validerSourceWeb(s); err != nil {
+			t.Errorf("%s refusée : %v", s, err)
+		}
+	}
+	for _, s := range []string{"", "fichier:relatif.log", "fichier:/var/log/../etc/shadow", "docker:", "docker:a b", "journal:x\n", "web:/x", "docker:" + strings.Repeat("a", 129)} {
+		if validerSourceWeb(s) == nil {
+			t.Errorf("%q acceptée", s)
+		}
+	}
+}

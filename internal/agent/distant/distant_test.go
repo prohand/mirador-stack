@@ -301,3 +301,26 @@ func TestIdentifiantDemande(t *testing.T) {
 		t.Fatal("identifiants identiques sans fichier")
 	}
 }
+
+// Trafic web (SPEC § 219) : posé par le serveur, sources décochées
+// contrôlées ; la capacité « web » est annoncée.
+func TestAppliquerTraficWeb(t *testing.T) {
+	d, err := Decoder(strings.NewReader(`{"trafic_web":true,"trafic_web_ignorer":["docker:traefik","fichier:/var/log/nginx/access.log"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := Appliquer(base(), d)
+	if err != nil || !a.TraficWeb || len(a.TraficWebIgnorer) != 2 {
+		t.Fatalf("trafic web : %v %v %v", a.TraficWeb, a.TraficWebIgnorer, err)
+	}
+	if a, _ := Appliquer(base(), &ConfigDistante{}); a.TraficWeb {
+		t.Error("trafic web actif sans demande du serveur")
+	}
+	d, _ = Decoder(strings.NewReader(`{"trafic_web_ignorer":["fichier:../x"]}`))
+	if _, err := Appliquer(base(), d); err == nil {
+		t.Error("source invalide acceptée")
+	}
+	if !strings.Contains(","+protocole.Capacites+",", ",web,") {
+		t.Error("capacité « web » non annoncée")
+	}
+}

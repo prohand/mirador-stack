@@ -98,6 +98,10 @@ type ConfigDistante struct {
 	// Baux DHCP locaux (SPEC § 167). Envoyé seulement aux agents qui
 	// annoncent la capacité « ipam_dhcp ».
 	IpamDhcp *bool `json:"ipam_dhcp,omitempty"`
+	// Trafic web (SPEC § 219). Envoyé seulement aux agents qui annoncent la
+	// capacité « web ».
+	TraficWeb        *bool     `json:"trafic_web,omitempty"`
+	TraficWebIgnorer *[]string `json:"trafic_web_ignorer,omitempty"`
 
 	// Proxy sortant choisi dans l'interface (SPEC § 174) : http://hôte:port
 	// ou « direct », sans identifiant. Envoyé seulement aux agents qui
@@ -184,6 +188,8 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	affecter(&a.Ipam, d.Ipam)
 	affecter(&a.IpamVoisins, d.IpamVoisins)
 	affecter(&a.IpamDhcp, d.IpamDhcp)
+	affecter(&a.TraficWeb, d.TraficWeb)
+	affecter(&a.TraficWebIgnorer, d.TraficWebIgnorer)
 	if d.Proxy != nil && *d.Proxy != "" {
 		u, _, err := config.LireProxy(*d.Proxy)
 		if err != nil {
