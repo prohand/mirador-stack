@@ -3126,7 +3126,7 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test ./...`, `TestScriptMiradorParties` (avec `node
   --check`), 37 pages ouvertes dans Chromium sans erreur.
 
-## Schéma réseau, lot 1 (SPEC § 214) **[À valider]**
+## Schéma réseau, lot 1 (SPEC § 214) **[Validé]**
 
 - Nouvelle page **Schéma réseau** (`/network-map`), dans le menu après
   IPAM, dessinée toute seule :
