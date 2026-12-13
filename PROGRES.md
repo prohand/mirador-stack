@@ -3148,8 +3148,38 @@ après installation** (CPU du serveur sur le VPS).
     calculé (SPEC § 214.5) ;
   - **générique** : hébergement par sources (une par plateforme), plan
     revu pour toutes les marques (SPEC § 214.4).
-- Reste : lot 2 (vue physique par LLDP, table MAC, IF-MIB, CDP, UniFi
-  en plus), lot 3 (autres hyperviseurs), lot 4 (exports, débit, zoom).
+
+## Schéma réseau, lot 2 : vue physique (SPEC § 214.6) **[À valider]**
+
+- **SNMP compatible au maximum** (collecteur) : v1, v2c (communauté) et
+  v3 aux trois niveaux ; SHA-256/512/384/224, SHA, MD5 ; AES, AES-192,
+  AES-256 (et variantes Cisco), DES. Défaut inchangé : v3 `authPriv`.
+  Badges « non chiffré » / « faible » dans la liste. Essai réel contre
+  net-snmp 5.9 (sandbox) : 13 combinaisons sur 13.
+- **Topologie par les normes** (toutes marques), relevée toutes les
+  5 min si le module est actif : LLDP (et LLDP-V2), CDP, table des MAC
+  (Q-BRIDGE, BRIDGE), IF-MIB (nom, vitesse, état).
+- **UniFi** en plus : uplink des équipements, port des clients filaires,
+  borne des clients Wi-Fi.
+- **Onglet Physique** (câbles, ports) : Internet → routeur → switchs →
+  appareils, ports et vitesses ; switch non géré déduit (pointillés) ;
+  VM sans agent rattachées par leur MAC virtuelle ; « N clients Wi-Fi » ;
+  cadre « Branchement inconnu » ; volet (branché sur, port, vu par…).
+- **Alerte `LienPlusLent`** (avertissement) : port branché sous sa
+  vitesse des 7 derniers jours depuis 15 min ; lien en orange.
+- **Le collecteur doit être mis à jour** (capacité `snmp2`) : un ancien
+  collecteur garde seulement ses cibles v3 `authPriv`, sans topologie.
+- Coût mesuré :
+  - serveur, cas extrême (10 switchs de 48 ports, ~600 appareils,
+    200 switchs non gérés) : 27 ms par page (cache gardé), 65 ms (vidé),
+    12 à 14 Mio passagers, rien de gardé ;
+  - collecteur : 2,9 ms de CPU et 2 Mio passagers par switch de
+    48 ports toutes les 5 min (≈ 0,001 % d'un cœur) ;
+  - stockage : ~1 100 séries de plus par switch de 48 ports.
+  - Objectifs RAM/CPU respectés (rien de permanent ajouté).
+- Tests : `go test ./...` réussi ; essai réel dans Chromium (clair et
+  sombre, CSP active), sans erreur dans la console.
+- Reste : lot 3 (autres hyperviseurs), lot 4 (exports, débit, zoom).
 
 ## Prochaine étape
 

@@ -322,6 +322,27 @@ aucun exporteur (même règle que les sondes).
 - **Démarrage** : rien tant qu'il n'y a pas ~5 jours d'historique.
   Réglables (délai, gravité, désactivation) dans Règles.
 
+<a id="schema-reseau"></a>
+## Schéma réseau
+
+- **Ce que c'est** : page *Schéma réseau*, dessinée toute seule à partir
+  de ce que mirador connaît déjà (SPEC § 214). Désactivable dans
+  Réglages › Interface › Modules : décochée, rien n'est calculé ni relevé.
+- **Logique** : sous-réseaux de l'IPAM et leurs adresses.
+- **Hébergement** : hôtes, VM, LXC et conteneurs.
+- **Physique** (câbles, ports) : qui est branché sur quel port de quel
+  switch. Sources, toutes marques :
+  - relevé SNMP des switchs sur la page du collecteur (v1, v2c ou v3) :
+    LLDP, CDP (vieux Cisco) et table des MAC sont lus tout seuls, toutes
+    les 5 min ;
+  - contrôleur UniFi (bornes, switchs, clients filaires et Wi-Fi).
+  - Trait plein : câble vu ; pointillés : déduit (switch non géré quand
+    plusieurs appareils sont derrière un même port, VM sans agent).
+- **Alerte** *LienPlusLent* (avertissement) : port branché dont la
+  vitesse est plus basse que d'habitude (plus haute des 7 derniers
+  jours) depuis 15 min, souvent un câble abîmé ou une prise mal
+  enfoncée. Le lien passe en orange sur le schéma.
+
 <a id="sondes"></a>
 ## Sondes
 

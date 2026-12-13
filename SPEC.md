@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lot 1 fait, à valider]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 faits, lot 2 à valider]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13675,7 +13675,8 @@ un hôte, « + N autres ».
     nom, inconnu) ; un cadre « Adresses publiques » pour les VPS ;
   - **Hébergement** : hôte → VM et LXC → conteneurs ; hôtes Docker →
     conteneurs ; cadre « Sans VM ni conteneur » ;
-  - **Physique** (câbles, ports) : lot 2 (onglet absent avant).
+  - **Physique** (câbles, ports) : Internet → routeur → switchs → appareils,
+    avec ports et vitesses ; cadre « Branchement inconnu » (§ 214.6).
 - Choix du **site** (`?site=`), un à la fois : un grand parc reste lisible.
 - Clic sur un élément (`?sel=`) : **volet de détail** à droite (sous-réseau,
   machine, hôte, VM). Tout est calculé par le serveur : **aucun
@@ -13715,7 +13716,7 @@ un hôte, « + N autres ».
 ### 214.3 Lots (revus le 12/12 : « le plus générique possible »)
 1. **Fait** : page, vues logique et hébergement, volet, sites, menu,
    anglais ; module désactivable ; hébergement par **sources** (§ 214.4).
-2. Vue physique **par les normes**, toutes marques : LLDP-MIB, table des
+2. **Fait** (13/12) : vue physique **par les normes**, toutes marques : LLDP-MIB, table des
    MAC (BRIDGE-MIB, Q-BRIDGE-MIB), IF-MIB (vitesse, état) relevés par
    le collecteur SNMP ; CDP pour le vieux Cisco ; UniFi (API) en plus,
    comme une source parmi d'autres. Liens « plus lents que prévu »
@@ -13774,6 +13775,69 @@ Demande du 12/12 : « il faut que ce module soit désactivable ».
   décochés restent seulement masqués (§ 167).
 - Test : `TestSchemaReseauDesactive`.
 
+### 214.6 Vue physique et SNMP « compatible au maximum » (lot 2)
+Réponse du 12/12 aux questions (marque du switch, hyperviseurs, ordre) :
+« il faut rendre compatible avec le maximum, SNMPv3 et LLDP compris ».
+
+**SNMP, toutes versions** (collecteur, page du collecteur) :
+- v3 (défaut) aux trois niveaux : `authPriv` (défaut), `authNoPriv`,
+  `noAuthNoPriv` ; authentification SHA-256 (défaut), SHA-512, SHA-384,
+  SHA-224, SHA, MD5 ; chiffrement AES (128), AES-256, AES-192, AES-256C,
+  AES-192C (variantes Cisco), DES.
+- v2c et v1 (communauté) pour le vieux matériel. v1 : pas de compteurs
+  64 bits (repli sur `ifInOctets`/`ifOutOctets`), pas de GETBULK (WALK
+  simple), une erreur sur un OID ne fait plus échouer les autres.
+- Essai réel (sandbox seulement) contre net-snmp 5.9 : les 13
+  combinaisons passent (`MIRADOR_SNMPD=… go test ./internal/collecteur/snmp/`).
+- Ancien collecteur (sans la capacité `snmp2`) : le serveur ne lui envoie
+  que les cibles v3 `authPriv` aux protocoles qu'il connaît, et pas la
+  topologie. **Mettre à jour le collecteur** pour le reste.
+
+**Topologie relevée** (`topologie.go`), toutes les 5 min, seulement si le
+module Schéma réseau est actif (`topologie: true` dans la config du
+collecteur) :
+
+| Source | MIB | Donne |
+|---|---|---|
+| Équipement | SNMPv2-MIB, LLDP-MIB (`lldpLocChassisId`) | nom, description, MAC |
+| Ports | IF-MIB (`ifName`/`ifDescr`, `ifType`, `ifPhysAddress`, `ifAlias`, `ifHighSpeed`, `ifOperStatus`) | nom, vitesse, état |
+| Voisins | LLDP-MIB, sinon LLDP-V2-MIB ; CDP (Cisco) | qui est au bout du câble, son port, ses capacités |
+| Table des MAC | Q-BRIDGE-MIB, sinon BRIDGE-MIB (entrées apprises seulement) | MAC vues derrière chaque port |
+
+- Séries : `mirador_topo_equipement_info`, `mirador_topo_port_info`,
+  `mirador_topo_voisin_info` (valeur : capacités LLDP),
+  `mirador_topo_port_macs`, `mirador_topo_mac_info`,
+  `mirador_topo_incomplet`. Au plus 32 MAC détaillées par port (au-delà,
+  le nombre seulement : port vers le reste du réseau).
+- UniFi (en plus) : `mirador_unifi_lien_info` (uplink des équipements,
+  port des clients filaires, borne des clients Wi-Fi).
+
+**Placement** (`schema_physique.go`), dans cet ordre de confiance :
+1. LLDP/CDP : lien sûr, ports des deux côtés ;
+2. UniFi : équipements et clients ;
+3. table des MAC : une MAC vue sur plusieurs ports va sur celui qui en
+   voit le moins (le plus proche) ; les ports avec un voisin LLDP sont
+   ignorés ; ≥ 2 appareils physiques sur un port → **switch non géré
+   déduit** (pointillés) ; MAC virtuelles (Proxmox, QEMU, Hyper-V,
+   VMware, VirtualBox, Xen, Parallels, adresses locales) rattachées à
+   leur hôte, ou en pointillés si seules.
+- Machine du parc reconnue par sa MAC (agents : `mirador_adresse_info`,
+  IPAM), son nom ou son IP. Appareil inconnu : nom de l'IPAM, sinon MAC.
+- Arbre : racine = routeur, sinon switch géré le plus relié ; Internet
+  au-dessus du routeur ; au plus 12 appareils par switch puis
+  « + N autre(s) » (`déplier`) ; « N client(s) Wi-Fi » sous une borne.
+- Volet : état, branché sur (switch, port, vitesse), son port, vu par
+  (LLDP, CDP, UniFi, table des MAC, déduit), adresse, MAC, appareils
+  branchés dessus ou clients Wi-Fi.
+
+**Alerte `LienPlusLent`** (validée le 12/12, avertissement, 15 min) :
+`ifHighSpeed > 0 and ifHighSpeed < max_over_time(ifHighSpeed[7d]) and
+on (instance, ifIndex) ifOperStatus == 1`, évaluée toutes les 5 min.
+Câble abîmé, prise mal enfoncée, appareil retombé en 100 Mbit/s. Après
+7 jours la nouvelle vitesse devient l'habitude : l'alerte s'arrête. Le
+lien passe en orange dans le schéma ; chiffre « Liens lents » (lien vers
+les alertes). Ports UniFi : pas encore (UniFi a déjà `UnifiErreursPort`).
+
 ### Menaces
 - Le schéma est une **carte du réseau** : page réservée aux comptes
   connectés ; **refusée aux comptes limités à un site ou à un groupe**
@@ -13784,6 +13848,20 @@ Demande du 12/12 : « il faut que ce module soit désactivable ».
   VM, conteneurs et sous-réseaux **échappés** par le gabarit (texte SVG
   compris).
 - Lecture seule : aucune action, aucun formulaire.
+- **SNMP v1, v2c, MD5, DES, `noAuthNoPriv`** (lot 2) : faibles ou en
+  clair. Proposés seulement pour le vieux matériel ; le défaut reste v3
+  `authPriv` SHA-256/AES. Badge « non chiffré » ou « faible » dans la
+  liste des cibles. Lecture seule toujours (aucun SET). Communauté
+  chiffrée en base comme les mots de passe v3, jamais réaffichée,
+  1 à 64 caractères sans espace ; les champs qui ne vont pas avec la
+  version choisie sont refusés. Conseil : vue SNMP en lecture seule
+  limitée à l'adresse du collecteur, sur le switch.
+- **Données relevées** : MAC et noms des voisins ne sont que de
+  l'affichage (échappés) ; un équipement ne peut placer que ses propres
+  ports ; tailles bornées (32 MAC détaillées par port, 500 clients Wi-Fi
+  par borne, 40 lignes dans le volet).
+- **Module décoché** : le collecteur ne relève plus la topologie (moins
+  de trafic SNMP, rien de nouveau sur le réseau).
 
 ### Coût (mesuré)
 Banc `TestCoutSchemaReseau` (`MIRADOR_MESURE=1`) : 200 machines, IPAM de
@@ -13797,6 +13875,21 @@ conteneurs.
 | Vue logique | gardé | 10,9 ms | 75 Kio | 5,9 Mio | 54 494 |
 | Vue hébergement | vidé | 35,0 ms | 130 Kio | 7,6 Mio | 111 624 |
 | Vue hébergement | gardé | 14,8 ms | 130 Kio | 6,4 Mio | 100 123 |
+| Vue physique (lot 2) | vidé | 64,7 ms | 347 Kio | 13,7 Mio | 235 905 |
+| Vue physique (lot 2) | gardé | 27,1 ms | 347 Kio | 11,8 Mio | 217 085 |
+
+Vue physique : même parc + 10 switchs SNMP de 48 ports chaînés en LLDP,
+190 machines et 400 inconnus dans les tables MAC (200 switchs non gérés
+déduits), 10 bornes UniFi × 30 clients Wi-Fi. Cas extrême : un réseau
+domestique ou de PME est 10 à 50 fois plus petit.
+
+Collecteur (`TestCoutTopologie`, `MIRADOR_MESURE=1`) : relevé de la
+topologie d'un switch de 48 ports, 48 voisins LLDP, 1 000 MAC : **2,9 ms
+de CPU, 2 Mio passagers, 1 137 séries**, toutes les 5 min seulement
+(≈ 0,001 % d'un cœur). Réseau : quelques dizaines de requêtes GETBULK par switch toutes
+les 5 min. Serveur : 1 137 séries de plus par switch (≈ 38 points/s pour
+10 switchs).
+
 
 - Mémoire passagère seulement (rendue après la page) : rien de gardé,
   aucune tâche de fond, rien sur disque. Le plafond `GOMEMLIMIT` du
@@ -13809,6 +13902,12 @@ conteneurs.
   `TestSchemaReseauDeplier`, `TestSchemaFonctions`,
   `TestSchemaReseauDesactive`, `TestSchemaHoteGenerique` ; page ajoutée aux
   tests des comptes limités (403) et de l'anglais.
+- Lot 2 : `TestSchemaReseauPhysique` (LLDP, table des MAC, switch non
+  géré, UniFi, Wi-Fi, volets, lien lent, filtre de site),
+  `TestSchemaPhysiqueFonctions`, `TestLienPlusLent`, `TestTopologie*`,
+  `TestReleveurTopologie`, `TestVersionsSNMPReel` (net-snmp réel),
+  `TestV1OIDAbsent`, `TestSecuriteSNMP`, `TestAdapterSNMP`,
+  `TestSNMPInterface` (v2c puis retour en v3).
 - `go test ./...`, `make verif`, gosec réussis.
 - Essai réel dans Chromium avec la CSP active (serveur de démo) : vues
   logique et hébergement, clair et sombre, sans erreur dans la console.

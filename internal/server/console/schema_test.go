@@ -3,8 +3,10 @@
 package console
 
 import (
+	"context"
 	"html"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -376,6 +378,22 @@ func TestSchemaReseauPhysique(t *testing.T) {
 			t.Errorf("volet du switch non géré : %q absent", attendu)
 		}
 	}
+
+	// Alerte « LienPlusLent » sur le port de pve1 : lien en orange, compté.
+	ms, err := b.c.machines(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := &req{r: httptest.NewRequest(http.MethodGet, "/network-map", nil), t: b.h.maintenant()}
+	etats := etatsAlertes{liensLents: map[string]bool{"sw-coeur\x00ge-0/0/3": true}}
+	p := b.c.construirePhysique(context.Background(), q, "", ms, nil, etats)
+	if a := p.parCle["m:pve1"]; p.lents != 1 || a == nil || a.lien == nil || !a.lien.lent || classeLien(a.lien) != "lent" {
+		t.Errorf("lien lent de pve1 non marqué (%d)", p.lents)
+	}
+	// Filtre de site : aucune machine du site « paris », rien ne reste.
+	if p := b.c.construirePhysique(context.Background(), q, "paris", ms, nil, etats); len(p.racines) != 0 || len(p.sansLien) != 0 {
+		t.Errorf("filtre de site : %d racines, %d sans lien", len(p.racines), len(p.sansLien))
+	}
 }
 
 // Fonctions de la vue physique : MAC virtuelles, genres, ports, liens.
@@ -404,6 +422,15 @@ func TestSchemaPhysiqueFonctions(t *testing.T) {
 	} {
 		if classeLien(l) != c {
 			t.Errorf("classeLien = %q, attendu %q", classeLien(l), c)
+		}
+	}
+}
+
+func TestPortCourt(t *testing.T) {
+	for e, a := range map[string]string{"Port 12": "p12", "GigabitEthernet1/0/4": "Gi1/0/4", "TenGigabitEthernet1/1/1": "Te1/1/1",
+		"gigabitEthernet 1/0/3": "Gi1/0/3", "Ethernet1/2": "Eth1/2", "ge-0/0/4": "ge-0/0/4", "eth0": "eth0"} {
+		if g := portCourt(e); g != a {
+			t.Errorf("portCourt(%q) = %q, attendu %q", e, g, a)
 		}
 	}
 }

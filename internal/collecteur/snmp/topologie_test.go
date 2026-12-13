@@ -4,6 +4,7 @@ package snmp
 
 import (
 	"context"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -173,4 +174,44 @@ func TestReleveurTopologie(t *testing.T) {
 	if n := max(1, int((periodeTopologie+time.Minute-1)/time.Minute)); n != 5 {
 		t.Errorf("rythme à 1 min : %d", n)
 	}
+}
+
+// Coût d'un relevé de topologie (SPEC § 214.6) : switch de 48 ports,
+// 48 voisins LLDP, 1 000 MAC (20 par port, 40 ports). Fait toutes les
+// 5 min seulement. Lancé à la main : MIRADOR_MESURE=1.
+func TestCoutTopologie(t *testing.T) {
+	if os.Getenv("MIRADOR_MESURE") == "" {
+		t.Skip("mesure : MIRADOR_MESURE=1")
+	}
+	f := fauxNAS{}
+	f.pdu(oidSysName, gosnmp.OctetString, []byte("sw-48"))
+	f.pdu(oidLldpLocSubtype, gosnmp.Integer, 4)
+	f.pdu(oidLldpLocChassis, gosnmp.OctetString, []byte{0x24, 0x5a, 0x4c, 0, 0, 1})
+	for i := 1; i <= 48; i++ {
+		n := strconv.Itoa(i)
+		f.pdu(oidIfName+"."+n, gosnmp.OctetString, []byte("ge-0/0/"+n))
+		f.pdu(oidIfType+"."+n, gosnmp.Integer, 6)
+		f.pdu(oidIfPhysAddress+"."+n, gosnmp.OctetString, []byte{0x24, 0x5a, 0x4c, 0, 1, byte(i)})
+		f.pdu(oidLldpLocPort+".3."+n, gosnmp.OctetString, []byte("ge-0/0/"+n))
+		f.pdu(oidBasePortIf+"."+n, gosnmp.Integer, i)
+		f.pdu(oidLldpRem+".4.0."+n+".1", gosnmp.Integer, 4)
+		f.pdu(oidLldpRem+".5.0."+n+".1", gosnmp.OctetString, []byte{0x02, 0, 0, 0, 0, byte(i)})
+		f.pdu(oidLldpRem+".7.0."+n+".1", gosnmp.OctetString, []byte("eth0"))
+		f.pdu(oidLldpRem+".9.0."+n+".1", gosnmp.OctetString, []byte("voisin-"+n))
+	}
+	for i := 0; i < 1000; i++ {
+		idx := ".1.0.0.0.0." + strconv.Itoa(i/250) + "." + strconv.Itoa(i%250)
+		f.pdu(oidDot1qFdbPort+idx, gosnmp.Integer, 1+i/25)
+		f.pdu(oidDot1qFdbStatus+idx, gosnmp.Integer, 3)
+	}
+	n := 0
+	r := testing.Benchmark(func(tb *testing.B) {
+		tb.ReportAllocs()
+		for i := 0; i < tb.N; i++ {
+			b := metrics.NewBatch(4096, nil)
+			Topologie(f, b)
+			n = len(b.Samples)
+		}
+	})
+	t.Logf("relevé de topologie : %v, %d Kio alloués, %d séries", time.Duration(r.NsPerOp()), r.AllocedBytesPerOp()/1024, n)
 }

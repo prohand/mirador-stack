@@ -317,6 +317,26 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Start**: nothing until there are ~5 days of history. Adjustable
   (delay, severity, disabling) in Rules.
 
+<a id="schema-reseau"></a>
+## Network map
+
+- **What it is**: the *Network map* page, drawn automatically from what
+  mirador already knows (SPEC § 214). Can be turned off in
+  Settings › Interface › Modules: unchecked, nothing is computed or read.
+- **Logical**: IPAM subnets and their addresses.
+- **Hosting**: hosts, VMs, LXC and containers.
+- **Physical** (cables, ports): what is plugged into which port of which
+  switch. Sources, any brand:
+  - SNMP reading of the switches on the collector page (v1, v2c or v3):
+    LLDP, CDP (old Cisco) and the MAC table are read automatically,
+    every 5 min;
+  - UniFi controller (access points, switches, wired and Wi-Fi clients).
+  - Solid line: cable seen; dashed: deduced (unmanaged switch when
+    several devices are behind one port, VM without an agent).
+- **Alert** *LienPlusLent* (warning): connected port whose speed has
+  been lower than usual (highest of the last 7 days) for 15 min, often
+  a damaged cable or a loose plug. The link turns orange on the map.
+
 <a id="sondes"></a>
 ## Probes
 

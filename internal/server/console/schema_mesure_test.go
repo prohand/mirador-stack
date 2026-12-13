@@ -12,7 +12,7 @@ import (
 
 // Coût de la page Schéma réseau (SPEC § 214) sur un grand parc : 200
 // machines, IPAM de 20 sous-réseaux et 2 000 adresses, 5 hôtes Proxmox de
-// 20 invités, 300 conteneurs. Page entière (HTTP), avec le cache des
+// 20 invités, 300 conteneurs, 10 switchs SNMP de 48 ports (vue physique). Page entière (HTTP), avec le cache des
 // requêtes vidé à chaque fois (pire cas) puis gardé (cas courant : 20 s).
 // Lancé à la main : MIRADOR_MESURE=1.
 func TestCoutSchemaReseau(t *testing.T) {
@@ -68,6 +68,45 @@ func TestCoutSchemaReseau(t *testing.T) {
 	for i := 0; i < 300; i++ {
 		series = append(series, serieTest{[]string{"__name__", "node_docker_container_running", "instance", noms[10+i%60], "name", fmt.Sprintf("c%d", i), "restart_policy", "always"}, constante(1)})
 	}
+	// Vue physique : 10 switchs (m190 à m199) de 48 ports relevés en SNMP,
+	// chaînés en LLDP ; les 190 autres machines (MAC de l'IPAM) et 400
+	// appareils inconnus dans la table des MAC (1 à 3 par port : switchs
+	// non gérés) ; une borne UniFi par switch, 30 clients Wi-Fi chacune.
+	for sw := 0; sw < 10; sw++ {
+		inst := noms[190+sw]
+		etq := func(nom string, kv ...string) []string {
+			return append([]string{"__name__", nom, "instance", inst}, kv...)
+		}
+		series = append(series, serieTest{etq("mirador_topo_equipement_info", "chassis", fmt.Sprintf("00:11:22:00:00:%02x", sw)), constante(1)})
+		for idx := 1; idx <= 48; idx++ {
+			i := fmt.Sprint(idx)
+			series = append(series,
+				serieTest{etq("mirador_topo_port_info", "ifIndex", i, "ifName", "ge-0/0/"+i), constante(1)},
+				serieTest{etq("ifHighSpeed", "ifIndex", i), constante(1000)})
+		}
+		if sw > 0 {
+			series = append(series, serieTest{etq("mirador_topo_voisin_info", "source", "lldp", "ifIndex", "48",
+				"chassis", fmt.Sprintf("00:11:22:00:00:%02x", sw-1), "port", "ge-0/0/47"), constante(1)})
+		}
+		// 19 machines du parc, puis 40 inconnus sur 20 ports.
+		for k := 0; k < 19; k++ {
+			n := sw*19 + k
+			mac := fmt.Sprintf("aa:bb:cc:00:%02x:%02x", n/10, n%10+1)
+			series = append(series, serieTest{etq("mirador_topo_mac_info", "ifIndex", fmt.Sprint(k+1), "mac", mac), constante(1)})
+		}
+		for k := 0; k < 40; k++ {
+			series = append(series, serieTest{etq("mirador_topo_mac_info", "ifIndex", fmt.Sprint(20+k/2), "mac", fmt.Sprintf("00:de:ad:%02x:00:%02x", sw, k)), constante(1)})
+		}
+		borne := fmt.Sprintf("78:45:58:00:00:%02x", sw)
+		series = append(series,
+			serieTest{[]string{"__name__", "unpoller_device_info", "instance", "unifi", "name", fmt.Sprintf("ap-%d", sw), "mac", borne, "type", "uap"}, constante(1)},
+			serieTest{[]string{"__name__", "mirador_unifi_lien_info", "instance", "unifi", "name", fmt.Sprintf("ap-%d", sw), "mac", borne,
+				"parent_mac", fmt.Sprintf("00:11:22:00:00:%02x", sw), "parent_port", "46", "type", "filaire", "genre", "equipement"}, constante(1000)})
+		for k := 0; k < 30; k++ {
+			series = append(series, serieTest{[]string{"__name__", "mirador_unifi_lien_info", "instance", "unifi", "name", fmt.Sprintf("tel-%d-%d", sw, k),
+				"mac", fmt.Sprintf("02:00:00:%02x:00:%02x", sw, k), "parent_mac", borne, "type", "wifi", "genre", "client"}, constante(0)})
+		}
+	}
 	bc.metriquesSimulees(t, series)
 
 	// Référence : page IPAM sur le même parc.
@@ -78,7 +117,7 @@ func TestCoutSchemaReseau(t *testing.T) {
 		}
 	})
 	t.Logf("référence /ipam : %v/page, %d Kio alloués", time.Duration(ref.NsPerOp()), ref.AllocedBytesPerOp()/1024)
-	for _, vue := range []string{"logique", "hebergement"} {
+	for _, vue := range []string{"logique", "hebergement", "physique"} {
 		for _, froid := range []bool{true, false} {
 			taille := 0
 			r := testing.Benchmark(func(b *testing.B) {

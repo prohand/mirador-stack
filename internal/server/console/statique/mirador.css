@@ -3222,6 +3222,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .sr-puce.vide rect { fill: none; stroke-dasharray: 3 2; }
 .sr-puce.vide text { fill: var(--pale); font-style: italic; }
 .sr-puce.deduit rect { stroke-dasharray: 4 3; }
+.sr-puce.lent rect { stroke: var(--attention-trait); stroke-width: 2; }
+.sr-puce.lent text.fin { fill: var(--attention); font-weight: 600; }
 .sr-puce.wifi text { fill: var(--accent-texte); }
 .sr-volet h2 { margin: 0 0 2px; font-size: 16px; overflow-wrap: anywhere; }
 .sr-volet .sous { color: var(--pale); font-size: 12.5px; margin: 0 0 12px; }

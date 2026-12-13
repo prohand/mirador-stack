@@ -782,12 +782,26 @@ func (q *req) vitesseCourte(mbps float64) string {
 	return strconv.FormatFloat(mbps, 'f', 0, 64) + " M"
 }
 
-// portCourt : « Port 12 » → « p12 » ; autres noms gardés (coupés).
+// portCourt : « Port 12 » → « p12 », « GigabitEthernet1/0/4 » →
+// « Gi1/0/4 » (abréviations Cisco, reprises par la plupart des marques) ;
+// autres noms gardés (coupés).
 func portCourt(s string) string {
 	if n, ok := strings.CutPrefix(s, "Port "); ok {
 		return "p" + n
 	}
+	for _, x := range abrevPorts {
+		if len(s) > len(x[0]) && strings.EqualFold(s[:len(x[0])], x[0]) {
+			return x[1] + strings.TrimSpace(s[len(x[0]):])
+		}
+	}
 	return abreger(s, 12)
+}
+
+// abrevPorts : noms longs de ports, du plus long au plus court.
+var abrevPorts = [][2]string{
+	{"HundredGigabitEthernet", "Hu"}, {"FortyGigabitEthernet", "Fo"}, {"TwentyFiveGigE", "Twe"},
+	{"TenGigabitEthernet", "Te"}, {"TwoGigabitEthernet", "Tw"}, {"FiveGigabitEthernet", "Fi"},
+	{"GigabitEthernet", "Gi"}, {"FastEthernet", "Fa"}, {"Ethernet", "Eth"}, {"Port-channel", "Po"},
 }
 
 // largeurArbre : place prise par un appareil d'infrastructure et ses
@@ -875,7 +889,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		}
 	}
 	yy := y + hNoeud + 12
-	xf, lf := nx+30, largeurInfra-30-22
+	xf, lf := nx+30, largeurInfra-30-14
 	reste := 0
 	if len(feuilles) > maxFeuillesPhys && e.deplier != a.cle {
 		reste = len(feuilles) - (maxFeuillesPhys - 1)
@@ -884,16 +898,15 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	var ys []float64
 	for _, f := range feuilles {
 		port, _ := f.lien.portDe(a)
-		fin := portCourt(port)
-		if v := q.vitesseCourte(f.lien.vitesse); v != "" {
-			fin = strings.TrimSpace(fin + " · " + v)
-		}
+		// Port et vitesse à droite (séparés d'une espace : le nom garde
+		// plus de place).
+		fin := strings.TrimSpace(portCourt(port) + " " + q.vitesseCourte(f.lien.vitesse))
 		cl := ""
 		switch {
 		case etats.machines[f.machine] == 2:
 			cl = "panne"
 		case f.lien.lent:
-			cl = "attention"
+			cl = "lent"
 		case f.genre == genreInconnu && f.machine == "":
 			cl = "inconnu"
 		}
@@ -925,7 +938,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	}
 	// Enfants d'infrastructure : bus depuis le côté droit du nœud.
 	yEnf := yy + 34
-	xd := nx + largeurInfra - 18
+	xd := nx + largeurInfra - 10
 	var xs []float64
 	cx := x
 	n := 0
@@ -1003,8 +1016,20 @@ func (c *Console) sousPhys(q *req, a *appareilPhys) string {
 		m = append(m, q.T("borne Wi-Fi"))
 	case genreNonGere:
 		m = append(m, q.T("déduit"))
-	default:
+	case genreSwitch:
 		m = append(m, q.T("switch"))
+	case genreTelephone:
+		m = append(m, q.T("téléphone IP"))
+	case genrePoste:
+		m = append(m, q.T("poste de travail"))
+	case genreServeur:
+		if a.machine != "" {
+			m = append(m, q.T("machine du parc"))
+		} else {
+			m = append(m, q.T("appareil"))
+		}
+	default:
+		m = append(m, q.T("appareil inconnu"))
 	}
 	switch a.source {
 	case "snmp":

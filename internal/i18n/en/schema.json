@@ -85,5 +85,8 @@
   "switch": "switch",
   "table des MAC du switch": "switch MAC table",
   "vu par": "seen by",
-  "Physique (câbles, ports)": "Physical (cables, ports)"
+  "Physique (câbles, ports)": "Physical (cables, ports)",
+  "téléphone IP": "IP phone",
+  "poste de travail": "workstation",
+  "appareil": "device"
 }
