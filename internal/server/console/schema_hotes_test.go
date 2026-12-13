@@ -8,6 +8,7 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -189,15 +190,29 @@ func TestSchemaPareFeuTelegraf(t *testing.T) {
 		}
 	}
 
-	// 2. Adresse LAN de fw nommée dans l'IPAM, vue par UniFi sur le port 1.
+	// 2. Cas réel : adresse LAN de fw nommée « Fw » dans l'IPAM ; UniFi ne
+	// la liste pas comme cliente, seule la table des MAC des ports 12 et 13
+	// (LAG « LAGG Firewall ») la montre.
 	b.activerIpamTest(t, cl)
 	ts := b.h.maintenant().Unix()
 	if _, err := b.db.Exec(`INSERT INTO ipam_adresses(octets, mac, adresse, nom, machine, interface, site, sources, premiere, derniere)
-		VALUES (?, '00:0d:b9:00:00:01', '192.168.35.254', 'fw', '', '', '', 4, ?, ?)`, ipamOctets("192.168.35.254"), ts-3600, ts); err != nil {
+		VALUES (?, '7c:5a:1c:82:97:ee', '192.168.35.254', 'Fw', '', '', '', 4, ?, ?)`, ipamOctets("192.168.35.254"), ts-3600, ts); err != nil {
 		t.Fatal(err)
 	}
-	b.metriquesSimulees(t, append(series, serieTest{s("mirador_unifi_lien_info", "unifi", "name", "", "mac", "00:0d:b9:00:00:01",
-		"parent_mac", "74:ac:b9:00:00:01", "parent_port", "1", "type", "filaire", "genre", "client"), constante(1000)}))
+	usw := func(nom, port string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", "unifi", "name", "USW-24", "port_num", port}, v...)
+	}
+	b.metriquesSimulees(t, append(series,
+		serieTest{usw("mirador_unifi_port_mac_info", "12", "mac", "7c:5a:1c:82:97:ee"), constante(1)},
+		serieTest{usw("mirador_unifi_port_mac_info", "13", "mac", "7c:5a:1c:82:97:ee"), constante(1)},
+		serieTest{usw("mirador_unifi_port_lag_info", "13", "lag", "12"), constante(1)},
+		serieTest{usw("unpoller_device_port_port_speed_bps", "12"), constante(1e9)},
+		serieTest{usw("unpoller_device_port_port_speed_bps", "13"), constante(1e9)},
+		serieTest{usw("unpoller_device_port_transmit_bytes_total", "12"), compteurOctets(300)},
+		serieTest{usw("unpoller_device_port_transmit_bytes_total", "13"), compteurOctets(200)},
+		serieTest{usw("unpoller_device_port_receive_bytes_total", "12"), compteurOctets(40)},
+		serieTest{usw("unpoller_device_port_receive_bytes_total", "13"), compteurOctets(20)},
+	))
 	b.c.cache.mu.Lock()
 	b.c.cache.tout = map[string]entreeRequete{} // nouvelles métriques : cache des requêtes vidé
 	b.c.cache.mu.Unlock()
@@ -207,6 +222,16 @@ func TestSchemaPareFeuTelegraf(t *testing.T) {
 		if !strings.Contains(u, attendu) {
 			t.Errorf("fw relié : %q absent", attendu)
 		}
+	}
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel="+url.QueryEscape("p:u:74:ac:b9:00:00:01"))
+	if u := html.UnescapeString(corps); !strings.Contains(u, "fw · 2 Gbit/s") || !strings.Contains(u, "Port 12+13") {
+		t.Error("volet du switch : branché sur fw par le LAG attendu")
+	}
+	// Le switch est sous fw (racine), lien de 2 Gbit/s, débits des deux
+	// ports additionnés (fw → switch : ↓ = reçu par le switch).
+	_, corps, _ = b.get(cl, "/network-map?vue=debits")
+	if u := html.UnescapeString(corps); !strings.Contains(u, "→ p12+13 · ↓ 60 M ↑ 500 M") {
+		t.Errorf("LAG : débit additionné absent")
 	}
 	if strings.Contains(u, "donner le nom") {
 		t.Error("fw relié : conseil encore affiché")

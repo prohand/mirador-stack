@@ -345,7 +345,10 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   - **Firewall without an agent** (OPNsense or pfSense through Telegraf):
     recognised as a router, at the top with Internet above. To link it to
     its switch, give its name (e.g. `fw`) to its LAN-side address in the
-    IPAM, or as an alias in UniFi.
+    IPAM, or as an alias in UniFi. UniFi: the ports' MAC table is enough
+    (the controller does not list another vendor's gateway).
+  - **LAG** (aggregated UniFi ports): a single "Port 12+13" link, speeds
+    and throughputs added up.
 - **Alert** *LienPlusLent* (warning): connected port whose speed has
   been lower than usual (highest of the last 7 days) for 15 min, often
   a damaged cable or a loose plug. The link turns orange on the map.

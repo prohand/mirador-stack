@@ -96,6 +96,8 @@ type lienPhys struct {
 	// côté de l'enfant, ou carte de la machine).
 	cleDebit string
 	inverse  bool
+	// lagPorts : ports d'un LAG UniFi (débits additionnés), nil sinon.
+	lagPorts []string
 }
 
 // noterCompteur : compteurs du port du côté de x (le premier gardé).
@@ -137,6 +139,7 @@ type physique struct {
 	ipam     map[string]ipam.Adresse       // MAC → adresse IPAM
 	// Ports relevés : instance → ifIndex → port.
 	ports map[string]map[string]*portReleve
+	lag   lagUniFi // ports agrégés UniFi
 	// Chiffres.
 	geresSNMP, geresUniFi, nonGeres, lents int
 }
@@ -465,9 +468,12 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			unifiParMac[mac] = a
 		}
 	})
+	// LAG : un seul lien par agrégat, vitesse et débits additionnés.
+	p.lag = c.lireLAG(ctx, q)
 	vitesseUniFi := map[string]float64{} // nom équipement \x00 numéro de port → Mbit/s
 	lire(`max by (name, port_num) (unpoller_device_port_port_speed_bps)`, func(e map[string]string, v float64) {
-		vitesseUniFi[e["name"]+"\x00"+e["port_num"]] = v / 1e6
+		num, _ := p.lag.port(e["name"], e["port_num"])
+		vitesseUniFi[e["name"]+"\x00"+num] += v / 1e6
 	})
 
 	// 3. LLDP et CDP.
@@ -509,18 +515,20 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			genre = genreSwitch
 		}
 		enfant := p.obtenir(e["mac"], e["name"], "", genre, "unifi")
-		portP, nomP := "", premierNonVide(parent.nomUniFi, parent.nom)
-		if e["parent_port"] != "" {
-			portP = "Port " + e["parent_port"]
-			if v == 0 {
-				v = vitesseUniFi[nomP+"\x00"+e["parent_port"]]
-			}
+		nomP := premierNonVide(parent.nomUniFi, parent.nom)
+		num, portP := p.lag.port(nomP, e["parent_port"])
+		if num != "" && (v == 0 || p.lag.ports(nomP, num) != nil) {
+			v = vitesseUniFi[nomP+"\x00"+num]
 		}
 		l := p.relier(parent, portP, enfant, "", v, "unifi", false, e["type"] == "wifi")
-		if e["parent_port"] != "" {
-			l.noterCompteur(parent, "u:"+nomP+"\x00"+e["parent_port"])
+		if num != "" {
+			l.noterCompteur(parent, "u:"+nomP+"\x00"+num)
+			l.lagPorts = p.lag.ports(nomP, num)
 		}
 	})
+	// 4 bis. Table des MAC des ports UniFi : machines du parc que le
+	// contrôleur ne liste pas comme clientes (passerelle OPNsense…).
+	c.placerMacsUniFi(ctx, q, p, p.lag, vitesseUniFi)
 
 	// Invités connus (vue Hébergement) : ils suivent leur hôte.
 	iv := c.lireInvitesPhys(ctx, q, p)

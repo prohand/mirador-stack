@@ -14643,6 +14643,22 @@ Retour de l'utilisateur, captures à l'appui :
 6. **Invités sans switch** : une VM ou un LXC du parc que le switch ne
    voit pas (LXC derrière un pont, cas possible de `collecteur-lan`) passe
    sous son hôte quand celui-ci est sur le schéma.
+7. **LAG et table des MAC UniFi** (captures de l'utilisateur : `Fw`
+   nommée dans l'IPAM, vue seulement par l'ARP des voisins ; dans UniFi,
+   ports 12 et 13 agrégés « LAGG Firewall » avec la MAC de fw). Le
+   contrôleur ne liste pas une passerelle d'un autre fabricant parmi ses
+   clients :
+   - collecteur : pour chaque port, `aggregated_by` (port maître du LAG)
+     et la table des MAC (`mac_table`, sinon `last_connection`), lue en
+     flux ; séries `mirador_unifi_port_lag_info`,
+     `mirador_unifi_port_mac_info` (8 adresses au plus : au-delà, port de
+     liaison, seul le nombre est envoyé) et `mirador_unifi_port_macs` ;
+   - serveur : un LAG = un seul lien « Port 12+13 », vitesses et débits
+     additionnés (courbe : somme des ports) ; une machine du parc vue
+     seulement dans la table des MAC d'un port est placée sur ce port
+     (pas les adresses inconnues : pas de puces de plus ; pas un port qui
+     porte une borne ou un switch UniFi) ;
+   - il faut le collecteur à jour (page du collecteur) pour ces séries.
 
 ### 217.3 Choix
 - Hôte des VM pris dans les données de la vue Hébergement (déjà lues,
@@ -14693,4 +14709,10 @@ requêtes gardé, avant → après) :
   en routeur, puis relié par le nom de son adresse ; LXC sous son hôte).
 - Coût après le point 5 : vue physique 28,0 ms, Débits 28,4 ms (une
   requête de plus, en cache).
+- Point 7 : `TestPortsMacsEtLAG` (collecteur : LAG, table des MAC,
+  port de liaison, `last_connection`) ; `TestSchemaPareFeuTelegraf` (cas
+  réel : fw vu seulement dans la table des MAC des ports 12 et 13 en LAG,
+  relié en 2 Gbit/s, débits additionnés). Collecteur : 2 à 10 séries de
+  plus par port actif (borne du relevé inchangée : 40 000 points) ;
+  serveur : 2 requêtes de plus, en cache.
 - `go test ./...`, `make verif`, gosec ; rendu vérifié dans Chromium.

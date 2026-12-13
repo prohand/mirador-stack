@@ -350,7 +350,10 @@ aucun exporteur (même règle que les sondes).
   - **Pare-feu sans agent** (OPNsense ou pfSense par Telegraf) : reconnu
     comme routeur, en haut avec Internet au-dessus. Pour le relier à son
     switch, donner son nom (ex. `fw`) à son adresse côté LAN dans l'IPAM,
-    ou en alias dans UniFi.
+    ou en alias dans UniFi. UniFi : la table des MAC des ports suffit (le
+    contrôleur ne liste pas une passerelle d'un autre fabricant).
+  - **LAG** (ports agrégés UniFi) : un seul lien « Port 12+13 », vitesses
+    et débits additionnés.
 - **Alerte** *LienPlusLent* (avertissement) : port branché dont la
   vitesse est plus basse que d'habitude (plus haute des 7 derniers
   jours) depuis 15 min, souvent un câble abîmé ou une prise mal

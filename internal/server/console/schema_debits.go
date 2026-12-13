@@ -123,7 +123,22 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 	}
 	if unifi {
 		for i, expr := range []string{exprDebitUniFiEntree, exprDebitUniFiSortie} {
-			c.lireEchantillons(ctx, t, expr, func(e map[string]string, v float64) { noter("u:"+e["name"]+"\x00"+e["port_num"], i, v) })
+			c.lireEchantillons(ctx, t, expr, func(e map[string]string, v float64) {
+				// Membre d'un LAG : ajouté au port maître (débit de l'agrégat).
+				num, _ := p.lag.port(e["name"], e["port_num"])
+				if num != e["port_num"] {
+					k := "u:" + e["name"] + "\x00" + num
+					if x := cpt[k]; x != nil && x[i] >= 0 {
+						v += x[i]
+					}
+					noter(k, i, v)
+					return
+				}
+				if x := cpt["u:"+e["name"]+"\x00"+num]; x != nil && x[i] >= 0 {
+					v += x[i] // un membre déjà lu
+				}
+				noter("u:"+e["name"]+"\x00"+num, i, v)
+			})
 		}
 	}
 	complet := func(k string) *[2]float64 {
@@ -451,8 +466,12 @@ func exprsDebit(l *lienPhys) (bas, haut string, ok bool) {
 	case strings.HasPrefix(l.cleDebit, "u:"):
 		nom, port, _ := strings.Cut(l.cleDebit[2:], "\x00")
 		sel := `{name=` + strconv.Quote(nom) + `, port_num=` + strconv.Quote(port) + `}`
-		entree = `max(8 * irate(unpoller_device_port_receive_bytes_total` + sel + `[5m]))`
-		sortie = `max(8 * irate(unpoller_device_port_transmit_bytes_total` + sel + `[5m]))`
+		agr := "max"
+		if len(l.lagPorts) > 1 { // LAG : somme des ports
+			sel, agr = `{name=`+strconv.Quote(nom)+`, port_num=~`+filtreInstances(l.lagPorts)+`}`, "sum"
+		}
+		entree = agr + `(8 * irate(unpoller_device_port_receive_bytes_total` + sel + `[5m]))`
+		sortie = agr + `(8 * irate(unpoller_device_port_transmit_bytes_total` + sel + `[5m]))`
 	case strings.HasPrefix(l.cleDebit, "a:"):
 		f := filtreInstances([]string{l.cleDebit[2:]})
 		entree = exprCarte("node_network_receive_bytes_total", f)

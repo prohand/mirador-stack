@@ -3370,8 +3370,11 @@ après installation** (CPU du serveur sur le VPS).
   `pf_*`), en haut avec Internet au-dessus ; relié au switch quand son
   adresse LAN porte son nom (IPAM ou alias UniFi). VM et LXC que le
   switch ne voit pas : sous leur hôte (cas possible de `collecteur-lan`).
-- À faire chez l'utilisateur : nommer `fw` l'adresse LAN de l'OPNsense
-  dans l'IPAM (si UniFi ne lui donne pas déjà ce nom).
+- **LAG et table des MAC UniFi** : fw (ports 12 et 13 agrégés) est
+  retrouvé par la table des MAC du switch ; un seul lien « Port 12+13 »,
+  débits des deux ports additionnés. Le collecteur doit être mis à jour.
+- Chez l'utilisateur : l'adresse LAN de fw est déjà nommée « Fw » dans
+  l'IPAM : rien d'autre à faire que mettre à jour serveur et collecteur.
 
 ## Prochaine étape
 
