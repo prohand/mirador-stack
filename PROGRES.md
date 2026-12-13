@@ -3303,7 +3303,8 @@ après installation** (CPU du serveur sur le VPS).
   - `sudo ls /etc/libvirt/qemu /var/lib/libvirt/qemu/snapshot`
   - `sudo head -c 2000 /run/mirador-agent/root.json`
   - Podman : `sudo curl -s --unix-socket /run/podman/podman.sock http://d/version | head -c 300`
-- **Reste** : bhyve et jails (FreeBSD).
+- **bhyve et jails (FreeBSD)** : remis à plus tard, sur demande (aucun
+  chez l'utilisateur, rien pour les essayer ; SPEC § 214.10).
 
 ## Prochaine étape
 

@@ -13727,7 +13727,8 @@ un hôte, « + N autres ».
    ESXi par l'API vSphere (collecteur), Hyper-V (agent Windows),
    instantanés et points de contrôle, tout adapté aux sites et au parc
    (§ 214.8). Puis (lot 5, validé le 13/12, § 214.10) : libvirt/KVM,
-   Incus/LXD, LXC, systemd-nspawn, Podman. Restent : bhyve et jails.
+   Incus/LXD, LXC, systemd-nspawn, Podman. bhyve et jails : **remis à
+   plus tard, sur demande** (décision du 13/12, voir fin du § 214.10).
 4. **Fait et validé** (13/12, § 214.9) : exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
    JSON ; zoom et plein écran. La couleur selon le débit est **faite**
    (13/12) dans l'onglet Débits (§ 214.7).
@@ -14358,3 +14359,12 @@ plateformes). **Aucun droit nouveau pour l'agent.**
 - **Pas essayé sur de vrais hôtes** (formats relevés dans la
   documentation et le code de libvirt, Incus et systemd) : commandes de
   vérification dans l'aide (`aide.md#hyperviseurs-linux`) et `PROGRES.md`.
+
+**bhyve et jails (FreeBSD) : remis à plus tard** (13/12, l'utilisateur
+m'a laissé choisir) :
+- aucun chez l'utilisateur (seulement OPNsense), et pas de FreeBSD pour
+  essayer ici ;
+- l'agent FreeBSD n'a pas d'assistant root : il faudrait lire les
+  structures brutes du noyau (`kern.proc.all`, `jail_get`) sans pouvoir
+  vérifier leur forme : risque d'un résultat faux sans le voir ;
+- à reprendre si quelqu'un le demande, avec un hôte pour essayer.
