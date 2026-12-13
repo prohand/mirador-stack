@@ -14780,3 +14780,122 @@ Retour de l'utilisateur :
   `TestCompteurAlertesCouleur` (critique prise en charge : pas comptée ;
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
+
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Proposition et maquette, à valider]**
+
+Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
+Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
+formats**, **tout voir** (requêtes/s par site, codes, temps de réponse, IP
+et pays, chemins, défilé des requêtes), **avec historique**, serveurs :
+nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager.
+
+### 219.1 Ce que voit l'utilisateur (maquette)
+- Page **Trafic web** (menu, sous « Bande passante ») ; période
+  « ● En direct », 15 min, 1 h, 24 h, 7 j ; filtres machine, serveur,
+  site, codes. Onglet « Trafic web » aussi sur la page d'une machine qui
+  a un serveur web (même contenu, filtré).
+- **En direct** (chaque seconde, comme § 97 et § 147) : requêtes/s,
+  part des 5xx, temps de réponse p95 et médiane, débit sortant ; sites
+  retriés chaque seconde (courbe des 60 s, barre des codes, p95, débit) ;
+  chemins et clients les plus actifs (pays, logiciel, adresse qui ne
+  reçoit que des 4xx marquée) ; codes, méthodes, logiciels clients ;
+  **défilé des dernières requêtes** (pause, « erreurs seulement »).
+- **Historique** : requêtes par minute empilées par famille de code,
+  temps de réponse (médiane, p95, seuil d'alerte), sites sur la période,
+  chemins et clients les plus actifs par heure.
+- **Sources trouvées** : ce que les agents ont détecté (machine, serveur,
+  journal lu, format reconnu ou « à compléter » avec la ligne à ajouter).
+  Rien à déclarer à la main.
+
+### 219.2 Source : les journaux d'accès, lus par l'agent
+Seule source commune à tous les serveurs, et seule qui donne chemins,
+adresses et durées. Les métriques intégrées (Traefik et Caddy
+`/metrics`, nginx `stub_status`) n'ont ni chemins ni adresses, et
+`stub_status` n'a pas les sites : gardées en **repli** (lot 4) quand le
+journal d'accès est coupé.
+
+| Serveur | Où l'agent lit | Formats reconnus |
+|---|---|---|
+| nginx (hôte) | `access_log` des fichiers de `/etc/nginx` (sinon `/var/log/nginx/*access*.log`) | combined, common, `$request_time` / `$upstream_response_time` / `$host` en plus, JSON (`escape=json`) |
+| Traefik | sortie Docker (proxy Docker déjà utilisé) ou fichier `accessLog.filePath` (volume lu par les montages du conteneur) | JSON, format CLF de Traefik (combined + n°, routeur, service, durée) |
+| Caddy | sortie Docker ou fichier `log { output file }` | JSON (`request.host`, `status`, `duration`, `size`…) |
+| Apache | `CustomLog` de `/etc/apache2`, `/etc/httpd` | common, combined, vhost_combined, `%D` / `%T` en plus |
+| HAProxy | journald ou syslog (déjà lus par l'agent) | `option httplog`, `option tcplog` (mode TCP : pas de code ni de chemin) |
+| Nginx Proxy Manager | volume `/data/logs` du conteneur (`proxy-host-*_access.log`) | format de NPM |
+| Autre / personnalisé | chemin donné dans la page de la machine | modèle saisi avec la syntaxe `log_format` de nginx ou `LogFormat` d'Apache |
+
+- Format reconnu **tout seul** sur les premières lignes, puis surveillé
+  (plus de 10 % de lignes illisibles : « à compléter » et alerte info).
+- Détection : processus (`nginx`, `traefik`, `caddy`, `haproxy`,
+  `apache2`/`httpd`) et conteneurs par image ; aucune commande lancée,
+  aucun port ouvert (règles du projet).
+- Lecture comme le syslog de FreeBSD (§ 175) : suivi chaque seconde,
+  rotation (changement d'inode, troncature) gérée, ligne de 16 Kio au
+  plus, fichiers ordinaires seulement (pas de lien symbolique suivi hors
+  des dossiers de logs).
+- Droits : l'agent reste non root. Debian/Ubuntu : groupe `adm` ajouté au
+  service (`SupplementaryGroups`, comme `systemd-journal`). RHEL et
+  autres : le script d'installation propose une ACL en lecture sur le
+  dossier des logs. La page dit ce qui manque si un fichier est illisible.
+
+### 219.3 Ce que l'agent calcule et envoie
+L'agent ne renvoie **pas** chaque ligne : il compte sur place.
+- **Chaque minute, par site** (métriques ordinaires) :
+  `mirador_web_requetes_total{site, serveur, classe}` (2xx…5xx),
+  `mirador_web_octets_total{site, sens}`,
+  `mirador_web_duree_secondes_bucket{site, le}` (12 seaux fixes : p50,
+  p95, p99 calculés par le serveur, additionnables entre machines).
+- **Chaque heure, par site** : 20 premiers chemins, adresses (pays par
+  la base GeoIP de « Flux bloqués »), codes, logiciels clients ; calcul
+  borné (algorithme « Space-Saving », 200 entrées par liste) ; envoyé
+  en JSON (lot ≤ 64 Kio), gardé **30 jours** en base.
+- **En direct** (seulement page ouverte, mécanisme du § 97) : un relevé
+  par seconde (sites, classements des 10 dernières secondes) et
+  **50 lignes au plus** pour le défilé (échantillon au-delà, dit à
+  l'écran). En mémoire du serveur seulement, jamais écrit.
+- **Site** = nom du routeur Traefik, `server_name` de nginx, sinon l'en-tête
+  Host ; 50 sites par machine au plus (le reste dans « autres ») : un
+  Host inventé par un robot ne crée pas de série.
+- Chemins : partie après « ? » retirée ; identifiants longs (UUID,
+  nombres, jetons de 16 caractères et plus) remplacés par « … » ; masquage
+  des secrets des logs appliqué au défilé.
+
+### 219.4 Alertes proposées (règles ordinaires, modifiables)
+- `TraficWebErreurs` : plus de 5 % de 5xx sur un site pendant 5 min (au
+  moins 1 req/s) ; `TraficWebLent` : p95 > 800 ms pendant 10 min ;
+  `TraficWebSilence` : site d'habitude actif sans requête depuis 15 min ;
+  `TraficWebScan` (info) : une adresse fait plus de 200 réponses 4xx en
+  5 min ; `JournalAccesIllisible` (info).
+
+### 219.5 Choix et coût (estimés, à mesurer à chaque lot)
+| Choix | Pourquoi | Coût estimé |
+|---|---|---|
+| Lecture des journaux d'accès par l'agent | tous les serveurs, chemins et adresses, rien à exposer | 1 à 3 µs par ligne (JSON lu sans `encoding/json`, champs cherchés directement) : ~0,3 % d'un cœur à 1 000 req/s ; rien quand il n'y a pas de trafic |
+| Compteurs et seaux de durée, pas de lignes | 18 séries par site, quel que soit le trafic | 10 sites ≈ 180 séries par machine ; 50 au plus ≈ 900 |
+| Classements horaires bornés | « tout voir » dans l'historique sans exploser la base | ≈ 20 Kio par site et par heure, 30 jours ≈ 150 Mio pour 10 sites (à mesurer, compté dans le plafond de 8 Go) |
+| Direct à la demande (§ 97) | aucun coût quand personne ne regarde | ≈ 3 à 6 Kio/s par serveur suivi, page ouverte seulement |
+| Mémoire de l'agent | classements et tampons bornés | ≤ 2 Mio en tout |
+
+### 219.6 Menaces
+- Lignes hostiles (injection dans l'interface, UTF-8 invalide, lignes
+  géantes) : longueur bornée, texte nettoyé, affiché par `textContent`.
+- Host inventé, chemins aléatoires (explosion du nombre de séries) :
+  50 sites, classements bornés, chemins seulement en classement horaire.
+- Jetons dans les adresses : « ? » retiré, identifiants masqués, masquage
+  des logs ; lignes brutes jamais gardées.
+- Adresses IP (données personnelles) : visibles aux connectés selon
+  leur périmètre ; réglage « masquer le dernier octet » proposé.
+- Lecture de fichiers : droits de l'agent seuls (non root, groupe `adm`
+  ou ACL), fichiers ordinaires, pas de lien symbolique suivi ; un chemin
+  donné par un conteneur (montage) doit être sous un dossier de logs ou un
+  volume Docker.
+- Rien n'est exécuté, aucun port ouvert, rien de modifié chez
+  l'utilisateur : les lignes de config (JSON de Traefik, `%D` d'Apache…)
+  sont données dans la page, il les applique lui-même.
+
+### 219.7 Lots proposés
+1. Agent : détection, formats, compteurs par minute ; page historique.
+2. Direct et défilé.
+3. Classements horaires (chemins, clients, pays, logiciels) et alertes.
+4. Formats personnalisés, repli sur les métriques Traefik / Caddy /
+   `stub_status`, aide « à compléter ».
