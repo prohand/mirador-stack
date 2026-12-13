@@ -2520,6 +2520,16 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
   page 7 j 1,0 s la première fois (10 machines × 5 sites), puis 4 ms.
   Lots suivants (à valider) : 2 direct et défilé, 3 classements horaires
   et alertes, 4 formats personnalisés.
+  **Cas Pangolin (proxy, 13/12, essai reporté par l'utilisateur)** :
+  Traefik en Docker, volume `/opt/pangolin/config/traefik/logs` →
+  `/var/log/traefik`, `access.log` en 0644, rotation chaque nuit
+  (`.1`, puis `.gz`) ; `traefik.log` = journal général. Détection prévue
+  par le volume (destination avec « log », fichier `*access*`) ; à faire :
+  `--trafic-web-dossier /opt/pangolin/config/traefik/logs`, suivi Docker
+  actif sur l'agent, me coller `sed -n '1,30p'` de `traefik_config.yml`
+  (format CLF ou JSON) et `ls -ld` des dossiers parents. Conseil donné :
+  `Cookie: drop` et `Set-Cookie: drop` dans `accessLog.fields.headers`
+  (en-têtes gardés, fichier lisible par tous).
 - SPEC § 218 (retour du 13/12) : après la mise à jour du serveur,
   vue physique du schéma réseau : le switch UniFi est branché
   directement sous fw (Port 12+13), sans « Switch non géré » entre les
