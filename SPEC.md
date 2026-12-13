@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait, à valider]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait et validé le 13/12]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13728,7 +13728,7 @@ un hôte, « + N autres ».
    instantanés et points de contrôle, tout adapté aux sites et au parc
    (§ 214.8). Restent, selon le parc : libvirt/KVM, Incus/LXD,
    systemd-nspawn, Podman, bhyve et jails.
-4. **Fait, à valider** (13/12, § 214.9) : exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
+4. **Fait et validé** (13/12, § 214.9) : exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
    JSON ; zoom et plein écran. La couleur selon le débit est **faite**
    (13/12) dans l'onglet Débits (§ 214.7).
 
@@ -14152,7 +14152,7 @@ plateforme) ; l'alerte colore la VM dans le schéma.
 - **Pas essayé sur un vrai ESXi ni un vrai Hyper-V** (aucun chez
   l'utilisateur) : commandes de vérification proposées dans `PROGRES.md`.
 
-### 214.9 Lot 4 : exports, zoom, plein écran (maquette validée le 13/12) **[fait, à valider]**
+### 214.9 Lot 4 : exports, zoom, plein écran (maquette validée le 13/12, validé le 13/12)
 
 **Choix validés** (« 1. Oui 2. Ok 3. Oui 4 oui 5. Oui ») :
 1. Six formats : SVG, PNG, draw.io, GraphML, CSV, JSON.

@@ -3246,7 +3246,7 @@ après installation** (CPU du serveur sur le VPS).
     puis
     `Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemSettingData | Select VirtualSystemIdentifier, VirtualSystemType, CreationTime`.
 
-## Schéma réseau, lot 4 : exports, zoom, plein écran (SPEC § 214.9) **[À valider]**
+## Schéma réseau, lot 4 : exports, zoom, plein écran (SPEC § 214.9) **[Validé le 13/12]**
 
 - **Maquette validée le 13/12** (« 1. Oui 2. Ok 3. Oui 4 oui 5. Oui »).
 - **Exports** (menu « Exporter » au-dessus du dessin) :
