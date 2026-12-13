@@ -14894,8 +14894,36 @@ L'agent ne renvoie **pas** chaque ligne : il compte sur place.
   sont données dans la page, il les applique lui-même.
 
 ### 219.7 Lots proposés
-1. Agent : détection, formats, compteurs par minute ; page historique.
+1. Agent : détection, formats, compteurs par minute ; page historique ;
+   désactivation à tous les niveaux (§ 219.8).
 2. Direct et défilé.
 3. Classements horaires (chemins, clients, pays, logiciels) et alertes.
 4. Formats personnalisés, repli sur les métriques Traefik / Caddy /
    `stub_status`, aide « à compléter ».
+
+### 219.8 Désactivable (demande du 13/12 : « doit pouvoir être désactivé si besoin »)
+Même principe que le schéma réseau (§ 214.5), avec en plus l'arrêt chez
+les agents, pour que « désactivé » veuille dire **coût zéro** :
+| Niveau | Où | Effet |
+|---|---|---|
+| Tout le module | Réglages › Interface › Modules, case « Trafic web » | page en **404** avec un lien vers les réglages ; entrée retirée du menu, de « Aller à… » et des pages des machines ; alertes `TraficWeb*` mises en pause ; **les agents arrêtent de lire les journaux** |
+| Le détail seulement | Réglages › Trafic web, case « Chemins, adresses et défilé » | seuls les compteurs par minute restent (requêtes, codes, durées, volumes) ; plus de classements ni de défilé (utile pour la vie privée) |
+| Une machine | page de la machine, onglet « Trafic web » | l'agent de cette machine arrête de lire |
+| Une source | page Trafic web, carte « Sources trouvées », case « Suivi » | ce journal n'est plus lu (ex. un serveur de test, un format illisible) |
+
+- Transmis aux agents par la configuration distante (§ 22) : arrêt en
+  quelques secondes, sans redémarrer l'agent. Un agent trop ancien ne lit
+  rien de toute façon.
+- Désactivé : rien n'est lu, calculé ni envoyé (vérification faite avant
+  toute lecture ; état gardé en mémoire côté serveur et côté agent).
+- Données déjà reçues : **gardées** (supprimées par la conservation
+  normale). Bouton à part « Effacer les données du trafic web »
+  (administrateur, confirmation) pour tout supprimer tout de suite.
+- Réactivé : la lecture reprend **à la fin** des journaux (pas de
+  relecture du passé, pas de pic de charge).
+- Par défaut : module **activé**, détail **activé** (à valider).
+- Tests prévus : `TestTraficWebDesactive` (404, menu, rien lu côté
+  serveur), test de l'agent (configuration reçue → lecteurs arrêtés,
+  fichiers fermés), test par machine et par source.
+- Coût de la désactivation : aucun ; un champ de plus dans la
+  configuration envoyée aux agents (quelques octets).
