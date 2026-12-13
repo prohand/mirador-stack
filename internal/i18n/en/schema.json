@@ -128,5 +128,9 @@
   "Outils invité": "Guest tools",
   "absents": "missing",
   "non suivie par mirador": "not tracked by mirador",
-  "à mettre à jour": "to update"
+  "à mettre à jour": "to update",
+  "%d hôte(s)": "%d host(s)",
+  "SANS SITE": "NO SITE",
+  "SITE %s": "SITE %s",
+  "sur %d sites": "on %d sites"
 }

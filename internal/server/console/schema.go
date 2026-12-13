@@ -1044,7 +1044,9 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 	var plats []string          // plateformes, dans l'ordre d'apparition
 	parPlat := map[string]int{} // hôtes par plateforme
 	var sansSauv []string
-	nonSuivies := 0
+	nonSuivies, suivies := 0, 0
+	var genres []string // libellés des genres vus (VM, LXC, CT…), dans l'ordre
+	vuGenre := map[string]bool{}
 	compterConteneurs := func(ls []ligneConteneur) {
 		for _, l := range ls {
 			nbCont++
@@ -1072,6 +1074,12 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 			}
 			if inv.sauvegardeInconnue {
 				nonSuivies++
+			} else {
+				suivies++
+			}
+			if g := inv.genreInfo().libelle; !vuGenre[g] {
+				vuGenre[g] = true
+				genres = append(genres, g)
 			}
 			if inv.machine != "" {
 				compterConteneurs(h.cont[inv.machine])
@@ -1094,14 +1102,42 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 			basSauv += " · " + ns
 		}
 	}
-	d.Chiffres = []chiffreSchema{
-		{Titre: q.T("Hôtes"), Valeur: strconv.Itoa(len(h.ordre)), Bas: basPlateformes(plats, parPlat)},
-		{Titre: q.T("VM et LXC"), Valeur: strconv.Itoa(nbInv), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêtée(s)", nbInvMarche, nbInv-nbInvMarche))},
-		{Titre: q.T("Conteneurs"), Valeur: strconv.Itoa(nbCont), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêté(s)", nbContMarche, nbCont-nbContMarche)), Lien: "/containers"},
-		{Titre: q.T("Sans sauvegarde"), Valeur: strconv.Itoa(len(sansSauv)), Bas: basSauv, Lien: "/tasks"},
+	// Chiffres adaptés à ce qui existe (SPEC § 214.8) : une case n'est
+	// montrée que si le parc a de quoi la remplir.
+	basHotes := basPlateformes(plats, parPlat)
+	if n := len(h.sitesVus()); e.site == "" && n > 1 {
+		basHotes += " · " + q.Tf("sur %d sites", n)
 	}
-	if len(sansSauv) > 0 {
-		d.Chiffres[3].Classe = "attention"
+	d.Chiffres = []chiffreSchema{{Titre: q.T("Hôtes"), Valeur: strconv.Itoa(len(h.ordre)), Bas: basHotes}}
+	if nbInv > 0 {
+		slices.SortStableFunc(genres, func(a, b string) int { return rangLibelle(a) - rangLibelle(b) })
+		titre := q.T("VM")
+		if len(genres) > 0 {
+			titre = strings.Join(genres, " "+q.T("et")+" ")
+		}
+		d.Chiffres = append(d.Chiffres, chiffreSchema{Titre: titre, Valeur: strconv.Itoa(nbInv), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêtée(s)", nbInvMarche, nbInv-nbInvMarche))})
+	}
+	if nbCont > 0 {
+		d.Chiffres = append(d.Chiffres, chiffreSchema{Titre: q.T("Conteneurs"), Valeur: strconv.Itoa(nbCont), Bas: accorderTexteL(q.l, q.Tf("%d en marche · %d arrêté(s)", nbContMarche, nbCont-nbContMarche)), Lien: "/containers"})
+	}
+	// Sauvegardes : seulement si une plateforme les suit (Proxmox).
+	if suivies > 0 {
+		basSauv := q.T("VM et LXC couvertes")
+		if len(sansSauv) > 0 {
+			basSauv = sansSauv[0]
+			if len(sansSauv) > 1 {
+				basSauv += " " + q.Tf("et %d autres", len(sansSauv)-1)
+			}
+		}
+		if nonSuivies > 0 {
+			// ESXi, Hyper-V : la plateforme ne dit rien des sauvegardes.
+			basSauv += " · " + accorderTexteL(q.l, q.Tf("%d VM non suivie(s)", nonSuivies))
+		}
+		ch := chiffreSchema{Titre: q.T("Sans sauvegarde"), Valeur: strconv.Itoa(len(sansSauv)), Bas: basSauv, Lien: "/tasks"}
+		if len(sansSauv) > 0 {
+			ch.Classe = "attention"
+		}
+		d.Chiffres = append(d.Chiffres, ch)
 	}
 	if len(h.ordre) == 0 && len(h.seules) == 0 {
 		d.Message = q.T("Rien à montrer : aucune machine dans ce site.")
@@ -1113,6 +1149,40 @@ func (c *Console) vueHebergement(q *req, e etatSchema, d *donneesSchema, ms []fl
 	}
 	d.Dessin = c.dessinHebergement(q, e, h, etats)
 	d.Volet = c.voletHebergement(q, e, h, ms, donnees, etats)
+}
+
+// rangLibelle : rang d'affichage d'un libellé de genre (VM avant LXC).
+func rangLibelle(l string) int {
+	r := 9
+	for _, g := range genresInvites {
+		if g.libelle == l {
+			r = min(r, g.rang)
+		}
+	}
+	return r
+}
+
+// sitesVus : sites des hôtes dessinés et des machines sans rien, triés ;
+// "" (sans site) en dernier s'il y en a.
+func (h *hebergement) sitesVus() []string {
+	vu := map[string]bool{}
+	for _, nom := range h.ordre {
+		vu[h.hotes[nom].m.Site] = true
+	}
+	for _, m := range h.seules {
+		vu[m.Site] = true
+	}
+	var out []string
+	for s := range vu {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	slices.Sort(out)
+	if vu[""] {
+		out = append(out, "")
+	}
+	return out
 }
 
 // basPlateformes : « 1 Proxmox · 2 Docker » (une part par plateforme vue).
@@ -1193,27 +1263,74 @@ func colonneHote(x *hoteSchema) float64 {
 }
 
 func (c *Console) dessinHebergement(q *req, e etatSchema, h *hebergement, etats etatsAlertes) *dessinSchema {
-	const marge, ecart = 20.0, 20.0
+	const marge = 20.0
 	d := &dessinSchema{L: schemaLargeur, Aide: q.T("Schéma de l'hébergement : hôtes, VM et conteneurs")}
-	x, y, hLigne := marge, 20.0, 0.0
-	for _, nom := range h.ordre {
-		hote := h.hotes[nom]
-		l := colonneHote(hote)
-		if x+l > schemaLargeur-marge && x > marge {
-			x, y, hLigne = marge, y+hLigne+30, 0
+	y := 20.0
+	sites := h.sitesVus()
+	// Un seul site (ou un site choisi) : pas de cadre de site.
+	if e.site != "" || len(sites) <= 1 {
+		y = c.placerHotes(q, e, d, h, h.ordre, marge, schemaLargeur-2*marge, y, etats)
+		if len(h.seules) > 0 {
+			y = c.zoneSeules(q, e, d, h.seules, marge, schemaLargeur-2*marge, y, etats)
 		}
-		hc := c.colonneHebergement(q, e, d, h, hote, x, y, l, etats)
-		hLigne = max(hLigne, hc)
-		x += l + ecart
+		d.H = y
+		return d
 	}
-	if len(h.ordre) > 0 {
-		y += hLigne + 30
-	}
-	if len(h.seules) > 0 {
-		y = c.zoneSeules(q, e, d, h.seules, y, etats)
+	// Plusieurs sites : un cadre par site, ses hôtes et ses machines sans
+	// rien dedans (SPEC § 214.8).
+	for _, site := range sites {
+		var hotes []string
+		for _, nom := range h.ordre {
+			if h.hotes[nom].m.Site == site {
+				hotes = append(hotes, nom)
+			}
+		}
+		var seules []flotte.InfoMachine
+		for _, m := range h.seules {
+			if m.Site == site {
+				seules = append(seules, m)
+			}
+		}
+		titre := q.Tf("SITE %s", strings.ToUpper(site))
+		if site == "" {
+			titre = q.T("SANS SITE")
+		}
+		titre += " · " + strings.ToUpper(accorderTexteL(q.l, q.Tf("%d hôte(s)", len(hotes))))
+		iz := len(d.Zones) // le cadre du site passe sous ce qu'il contient
+		y0 := y
+		yy := y + 34
+		if len(hotes) > 0 {
+			yy = c.placerHotes(q, e, d, h, hotes, marge+12, schemaLargeur-2*marge-24, yy, etats)
+		}
+		if len(seules) > 0 {
+			yy = c.zoneSeules(q, e, d, seules, marge+12, schemaLargeur-2*marge-24, yy, etats)
+		}
+		d.Zones = slices.Insert(d.Zones, iz, zoneDessin{X: marge, Y: y0, L: schemaLargeur - 2*marge, H: yy - y0, Titre: titre})
+		y = yy + 20
 	}
 	d.H = y
 	return d
+}
+
+// placerHotes : colonnes des hôtes à partir de x0, sur la largeur l ;
+// renvoie le y sous la dernière ligne.
+func (c *Console) placerHotes(q *req, e etatSchema, d *dessinSchema, h *hebergement, noms []string, x0, l, y float64, etats etatsAlertes) float64 {
+	const ecart = 20.0
+	x, hLigne := x0, 0.0
+	for _, nom := range noms {
+		hote := h.hotes[nom]
+		lc := colonneHote(hote)
+		if x+lc > x0+l && x > x0 {
+			x, y, hLigne = x0, y+hLigne+30, 0
+		}
+		hc := c.colonneHebergement(q, e, d, h, hote, x, y, lc, etats)
+		hLigne = max(hLigne, hc)
+		x += lc + ecart
+	}
+	if len(noms) > 0 {
+		y += hLigne + 30
+	}
+	return y
 }
 
 // colonneHebergement : un hôte et ce qu'il héberge ; renvoie la hauteur.
@@ -1349,9 +1466,8 @@ func (c *Console) groupeConteneurs(q *req, d *dessinSchema, ls []ligneConteneur,
 }
 
 // zoneSeules : machines sans VM ni conteneur ; renvoie le bas de la zone.
-func (c *Console) zoneSeules(q *req, e etatSchema, d *dessinSchema, seules []flotte.InfoMachine, y float64, etats etatsAlertes) float64 {
+func (c *Console) zoneSeules(q *req, e etatSchema, d *dessinSchema, seules []flotte.InfoMachine, x0, l, y float64, etats etatsAlertes) float64 {
 	const parLigne = 5
-	x0, l := 20.0, schemaLargeur-40
 	lp := (l - 24 - float64(parLigne-1)*10) / parLigne
 	ms := seules
 	plus := 0
