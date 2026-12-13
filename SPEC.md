@@ -14921,7 +14921,15 @@ les agents, pour que « désactivé » veuille dire **coût zéro** :
   (administrateur, confirmation) pour tout supprimer tout de suite.
 - Réactivé : la lecture reprend **à la fin** des journaux (pas de
   relecture du passé, pas de pic de charge).
-- Par défaut : module **activé**, détail **activé** (à valider).
+- Par défaut (réponse du 13/12) : module **désactivé**, sur une
+  installation neuve comme après une mise à jour. Une fois le module
+  coché, le détail est activé (on peut le décocher) et toutes les sources
+  trouvées sont suivies.
+- Tant qu'il est désactivé, les agents ne lisent aucun journal d'accès.
+  Seule aide : la page Applications, qui repère déjà nginx, Traefik,
+  Caddy, Apache et HAProxy (§ 122), affiche une ligne « Serveur web
+  détecté : activer Trafic web (Réglages › Interface › Modules) ».
+  Aucun coût de plus : ce repérage existe déjà.
 - Tests prévus : `TestTraficWebDesactive` (404, menu, rien lu côté
   serveur), test de l'agent (configuration reçue → lecteurs arrêtés,
   fichiers fermés), test par machine et par source.
