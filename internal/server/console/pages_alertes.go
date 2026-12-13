@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ func (c *Console) routesAlertes() {
 	m.HandleFunc("POST /alerts/{id}", c.admin(c.postAlerte))
 	m.HandleFunc("GET /mute", c.lecture(c.pageSourdine))
 	m.HandleFunc("POST /mute", c.admin(c.postSourdine))
+	m.HandleFunc("GET /mute/preview", c.admin(c.apercuSourdine)) // aperçu de la cible (SPEC § 215)
 	m.HandleFunc("GET /deliveries", c.lecture(c.pageEnvois))
 	m.HandleFunc("GET /deliveries/{id}", c.lecture(c.pageEnvoi)) // texte d'un envoi (SPEC § 182)
 	m.HandleFunc("GET /outages", c.lecture(c.pageCoupures))
@@ -294,7 +296,8 @@ func (c *Console) pageAlerte(q *req) {
 // selecteurSilence : règle + machine (ou toutes les étiquettes utiles).
 func selecteurSilence(a *alertes.Alerte) string {
 	parts := []string{`alertname="` + echapperPromQL(a.Regle) + `"`}
-	for _, n := range []string{"instance", "host", "mountpoint", "name", "device"} {
+	// mesure : « Inhabituel » vise une seule mesure (réseau, CPU…), SPEC § 215.
+	for _, n := range []string{"instance", "host", "mountpoint", "name", "device", "mesure"} {
 		if v := a.Etiquettes.Get(n); v != "" {
 			parts = append(parts, n+`="`+echapperPromQL(v)+`"`)
 		}
@@ -391,7 +394,14 @@ func (c *Console) postAlerte(q *req) {
 // --- Sourdine : silences, maintenances, inhibitions, dépendances ---------------------
 
 type donneesSourdine struct {
-	Prerempli    string // cible de maintenance proposée (Ctrl+K, SPEC § 58)
+	// Formulaires, vides ou préremplis (modifier, depuis une alerte, Ctrl+K :
+	// SPEC § 58 et § 215).
+	FS           formSilence
+	FM           formMaintenance
+	FI           formInhibition
+	FD           formDependance
+	Modif        string   // élément en cours de modification (« silence:12 »)
+	Regles       []string // listes du mode simple de la cible
 	Silences     []notif.Silence
 	Maintenances []ligneMaintenance
 	Inhibitions  []notif.Inhibition
@@ -409,10 +419,8 @@ type donneesSourdine struct {
 func (c *Console) pageSourdine(q *req) {
 	ctx := q.r.Context()
 	var d donneesSourdine
-	if m := q.r.URL.Query().Get("maintenance"); len(m) <= 200 && (strings.HasPrefix(m, "machine:") || strings.HasPrefix(m, "site:")) {
-		d.Prerempli = m
-	}
-	var e [5]error
+	d.FS, d.FM, d.FI, d.FD = formulairesNeufs()
+	var e [7]error
 	d.Silences, e[0] = notif.ListerSilences(ctx, c.db, false, q.t)
 	var mts []notif.Maintenance
 	mts, e[1] = notif.ListerMaintenances(ctx, c.db)
@@ -421,6 +429,12 @@ func (c *Console) pageSourdine(q *req) {
 	}
 	d.Inhibitions, e[2] = notif.ListerInhibitions(ctx, c.db)
 	d.Dependances, e[3] = notif.ListerDependances(ctx, c.db)
+	var rs []alertes.Regle
+	rs, e[5] = alertes.ListerRegles(ctx, c.db)
+	for _, r := range rs {
+		d.Regles = append(d.Regles, r.Nom)
+	}
+	sort.Strings(d.Regles)
 	var ms []flotte.InfoMachine
 	ms, e[4] = c.machines(ctx)
 	vuS, vuG := map[string]bool{}, map[string]bool{}
@@ -437,6 +451,22 @@ func (c *Console) pageSourdine(q *req) {
 	}
 	sort.Strings(d.Sites)
 	sort.Strings(d.Groupes)
+	sort.Strings(d.Machines)
+	if q.admin() {
+		e[6] = c.preremplir(ctx, &d, q.r.URL.Query().Get, q.t)
+		// Règle ou machine d'une cible relue mais disparue depuis : gardée
+		// dans les listes (sinon elle serait perdue en enregistrant).
+		for _, s := range []cibleSimple{d.FS.Simple, d.FM.Simple} {
+			if s.Regle != "" && !slices.Contains(d.Regles, s.Regle) {
+				d.Regles = append(d.Regles, s.Regle)
+			}
+			for _, m := range s.Machines {
+				if !slices.Contains(d.Machines, m) {
+					d.Machines = append(d.Machines, m)
+				}
+			}
+		}
+	}
 	d.Jours = []string{"lun", "mar", "mer", "jeu", "ven", "sam", "dim"}
 	for j := 1; j <= 31; j++ {
 		d.JoursMois = append(d.JoursMois, j)
@@ -458,12 +488,14 @@ type ligneMaintenance struct {
 	Prochaine string // « dim 23/11 03:00 → 04:00 » (récurrente, à venir)
 	EnCours   string // « jusqu'à dim 23/11 04:00 »
 	Finie     bool
+	// Modifiable : le formulaire sait la réécrire (SPEC § 215).
+	Modifiable bool
 }
 
 // decrireMaintenanceL : dans la langue de la page (SPEC § 159).
 func decrireMaintenanceL(lg i18n.Langue, m notif.Maintenance, t time.Time) ligneMaintenance {
 	loc := fuseau.Load()
-	l := ligneMaintenance{Maintenance: m}
+	l := ligneMaintenance{Maintenance: m, Modifiable: maintenanceModifiable(m)}
 	debut, fin := m.Debut, m.Fin
 	if m.Recurrence != nil {
 		l.Quand = i18n.Message(lg, m.Recurrence.Texte())
@@ -491,12 +523,8 @@ func decrireMaintenanceL(lg i18n.Langue, m notif.Maintenance, t time.Time) ligne
 func lireMaintenance(f func(string) string, jours []string, t time.Time) (debut time.Time, d time.Duration, rec *notif.Recurrence, err error) {
 	rythme := f("repeter")
 	if rythme == "" || rythme == "non" {
-		if debut, err = lireDebut(f("debut"), t); err != nil {
-			return
-		}
-		var dd alertes.Duree
-		dd, err = alertes.LireDuree(f("duree"))
-		return debut, time.Duration(dd), nil, err
+		debut, d, err = lireFenetre(f, t) // durée ou « jusqu'à » (SPEC § 215)
+		return debut, d, nil, err
 	}
 	de, err1 := time.Parse("15:04", f("de"))
 	a, err2 := time.Parse("15:04", f("a"))
@@ -537,56 +565,93 @@ func (c *Console) postSourdine(q *req) {
 	id, _ := strconv.ParseInt(f("id"), 10, 64)
 	var err error
 	ok := "fait"
+	action := f("action")
+	// Modification (SPEC § 215) : en cas de refus, retour au formulaire de
+	// modification (rempli avec ce qui est en base).
+	quoi, modif := strings.CutSuffix(action, "_modifier")
+	vers := "/mute"
 	// Ce qui fait taire des alertes longtemps demande le code 2FA ou le mode
 	// administration (audit du 16/11, SPEC § 34) : maintenance, inhibition,
-	// dépendance, silence de plus de silenceSansCode. Un silence court,
-	// annuler ou supprimer restent sans code (gestes courants, sans risque).
-	switch f("action") {
+	// dépendance (création ou modification), silence de plus de
+	// silenceSansCode. Un silence court, annuler ou supprimer restent sans
+	// code (gestes courants, sans risque).
+	switch quoi {
 	case "maintenance", "inhibition", "dependance":
 		if err := c.verifierCode(q); err != nil {
-			c.retour(q, "/mute", err, "")
+			if modif {
+				vers = "/mute?modifier=" + quoi + ":" + strconv.FormatInt(id, 10)
+			}
+			c.retour(q, vers, err, "")
 			return
 		}
 	}
-	switch f("action") {
-	case "silence":
-		var d alertes.Duree
+	switch action {
+	case "silence", "silence_modifier":
+		var d time.Duration
 		var debut time.Time
-		if d, err = alertes.LireDuree(f("duree")); err == nil && time.Duration(d) > silenceSansCode {
+		var sel string
+		if debut, d, err = lireFenetre(f, q.t); err == nil && d > silenceSansCode {
 			err = c.verifierCode(q)
 		}
 		if err == nil {
-			if debut, err = lireDebut(f("debut"), q.t); err == nil {
-				_, err = notif.AjouterSilence(ctx, c.db, f("selecteur"), debut, time.Duration(d), q.qui(), f("commentaire"), q.t)
+			sel, err = lireCibleFormulaire(f, q.r.PostForm["c_machines"], "selecteur", false)
+		}
+		if err == nil {
+			if modif {
+				err = notif.ModifierSilence(ctx, c.db, id, sel, debut, d, q.qui(), f("commentaire"), q.t)
+			} else {
+				_, err = notif.AjouterSilence(ctx, c.db, sel, debut, d, q.qui(), f("commentaire"), q.t)
 			}
 		}
 		ok = "silence posé"
+		if modif {
+			ok = "silence modifié"
+		}
 	case "silence_annuler":
 		err = notif.AnnulerSilence(ctx, c.db, id, q.qui(), q.t)
 		ok = "silence annulé"
-	case "maintenance":
+	case "maintenance", "maintenance_modifier":
+		var cible string
 		debut, d, rec, e := lireMaintenance(f, q.r.PostForm["jours"], q.t)
 		if err = e; err == nil {
-			_, err = notif.AjouterMaintenance(ctx, c.db, f("cible"), debut, debut.Add(d), rec, q.qui(), f("commentaire"), q.t)
+			cible, err = lireCibleFormulaire(f, q.r.PostForm["c_machines"], "cible", true)
+		}
+		if err == nil {
+			if modif {
+				err = notif.ModifierMaintenance(ctx, c.db, id, cible, debut, debut.Add(d), rec, q.qui(), f("commentaire"), q.t)
+			} else {
+				_, err = notif.AjouterMaintenance(ctx, c.db, cible, debut, debut.Add(d), rec, q.qui(), f("commentaire"), q.t)
+			}
 		}
 		ok = "maintenance enregistrée"
-	case "inhibition":
+	case "inhibition", "inhibition_modifier":
 		var egales []string
 		for _, e := range strings.Split(f("egales"), ",") {
 			if e = strings.TrimSpace(e); e != "" {
 				egales = append(egales, e)
 			}
 		}
-		_, err = notif.AjouterInhibition(ctx, c.db, f("source"), f("cible"), egales, q.qui(), f("commentaire"), q.t)
-	case "dependance":
-		_, err = notif.AjouterDependance(ctx, c.db, f("enfant"), f("parent"), q.qui(), f("commentaire"), q.t)
+		if modif {
+			err = notif.ModifierInhibition(ctx, c.db, id, f("source"), f("cible"), egales, q.qui(), f("commentaire"), q.t)
+		} else {
+			_, err = notif.AjouterInhibition(ctx, c.db, f("source"), f("cible"), egales, q.qui(), f("commentaire"), q.t)
+		}
+	case "dependance", "dependance_modifier":
+		if modif {
+			err = notif.ModifierDependance(ctx, c.db, id, f("enfant"), f("parent"), q.qui(), f("commentaire"), q.t)
+		} else {
+			_, err = notif.AjouterDependance(ctx, c.db, f("enfant"), f("parent"), q.qui(), f("commentaire"), q.t)
+		}
 	case "supprimer":
 		err = notif.SupprimerElement(ctx, c.db, f("table"), id, q.qui(), q.t)
 		ok = "supprimé"
 	default:
 		err = errors.New("action inconnue")
 	}
-	c.retour(q, "/mute", err, ok)
+	if err != nil && modif && !errors.Is(err, notif.ErrIntrouvable) {
+		vers = "/mute?modifier=" + quoi + ":" + strconv.FormatInt(id, 10)
+	}
+	c.retour(q, vers, err, ok)
 }
 
 // causeProbable (SPEC § 98) : pour une alerte de CPU, de charge ou de

@@ -14368,3 +14368,99 @@ m'a laissé choisir) :
   structures brutes du noyau (`kern.proc.all`, `jail_get`) sans pouvoir
   vérifier leur forme : risque d'un résultat faux sans le voir ;
 - à reprendre si quelqu'un le demande, avec un hôte pour essayer.
+
+## 215. Silences et maintenances plus simples, modifiables après ajout (demande du 13/12) **[Fait, à valider]**
+
+Demande : « rendre plus user-friendly l'ajout de silence et maintenance ;
+pouvoir les modifier après ajout » (cas d'origine : alerte
+« Inhabituel » sur le réseau du PBS pendant la vérification hebdomadaire
+des sauvegardes). Accord : « fais tout », bouton Modifier aussi pour les
+inhibitions et les dépendances.
+
+### 215.1 Ce qui est fait
+1. **Modifier** sur chaque silence (en cours ou à venir), maintenance,
+   inhibition et dépendance (page Alertes › Silences et maintenances) :
+   - lien `/mute?modifier=silence:12` : le même formulaire qu'à la
+     création, rempli, ligne marquée dans le tableau ;
+   - « Enregistrer les modifications » ou « Abandonner » ; un refus
+     ramène au formulaire de modification ;
+   - l'auteur d'origine est gardé ; l'audit note `silence_modifie`,
+     `maintenance_modifiee`, `inhibition_modifiee`, `dependance_modifiee`
+     avec la version d'avant et celle d'après ;
+   - silence annulé ou fini : plus modifiable (message « élément
+     introuvable ») ;
+   - maintenance récurrente de 24 h ou plus (posée par la commande
+     `maintenance`) : pas de bouton (le formulaire « de … à … » la
+     raccourcirait) ; à modifier avec la commande.
+2. **Cible sans PromQL** (silence et maintenance) : « Choisir dans les
+   listes » (alerte, machines à choix multiple, une étiquette en plus,
+   ex. `mesure` = `réseau`) ou « Avancé » (saisie libre, comme avant).
+   - Le **serveur** fabrique le sélecteur :
+     `{alertname="Inhabituel", instance=~"pbs|proxmoxbackup", mesure="réseau"}`
+     (noms de machines protégés avec `regexp.QuoteMeta`) ; une machine
+     seule pour une maintenance donne `machine:NOM` (comme avant) ;
+   - une cible enregistrée est relue dans les listes si elle s'y écrit,
+     sinon le formulaire s'ouvre en mode avancé (site:, groupe:, vraie
+     expression, plusieurs étiquettes) ;
+   - mêmes contrôles qu'avant (sélecteur qui vise tout refusé).
+3. **Aperçu** sous la cible : « Touche 2 alertes en cours : … » (liens
+   vers les alertes, 20 au plus), ou « aucune alerte en cours ne
+   correspond ». Mis à jour pendant la saisie (400 ms après le dernier
+   changement) par `GET /mute/preview` (admin, lecture seule, JSON) ; en
+   mode listes, la cible fabriquée est recopiée dans le champ avancé.
+4. **Depuis une alerte** : menu « Silence ▾ » de la page Alertes et page
+   de l'alerte : « Autre durée… » et « Maintenance récurrente… » ouvrent
+   le formulaire avec la cible de l'alerte (`/mute?alerte=ID&pour=…`) ;
+   maintenance proposée « chaque semaine », règle en commentaire.
+   Le sélecteur d'une alerte (silence en un clic compris) garde aussi
+   l'étiquette `mesure` : un silence de « Inhabituel » sur le réseau ne
+   coupe plus le CPU de la même machine.
+5. **Durée plus simple** : boutons 1 h, 4 h, 24 h, 7 j, et « ou jusqu'à »
+   (date de fin, prioritaire sur la durée). Le code 2FA d'un silence de
+   plus de 24 h est demandé aussi quand c'est la date de fin qui le
+   rallonge (script et serveur).
+
+### 215.2 Choix
+- Sans script, tout marche (mode des listes en CSS `:has`, cible
+  fabriquée par le serveur) ; le script ajoute l'aperçu et les durées
+  rapides (`js/29-mute-forms.js` ; le double envoi passe en
+  `30-double-submit.js`, toujours dernier).
+- Modification en place (`UPDATE`) plutôt que « annuler + recréer » :
+  numéro gardé, historique clair dans l'audit.
+- Machines en liste à choix multiple (comme le périmètre des comptes,
+  page Utilisateurs) : rien à ajouter au script.
+
+### Coût (mesuré)
+- Page : une requête SQL de plus (liste des règles).
+- Aperçu : seulement pendant la saisie d'un admin. `BenchmarkViser`
+  (1 000 alertes en cours, cible par groupe, lecture des machines en base
+  comprise) : 0,7 ms et 1,2 Mio passagers par appel. Cible par sélecteur :
+  sans requête SQL.
+- RAM gardée, CPU en service, disque : aucun changement.
+- Script : +5 Kio (non compressé).
+
+### Menaces
+- Mêmes droits qu'avant : modifier demande le rôle admin et, pour une
+  maintenance, une inhibition, une dépendance ou un silence de plus de
+  24 h, le code 2FA (ou le mode administration), comme créer. Testé :
+  maintenance et silence de 30 h refusés sans code.
+- Aperçu : GET admin seulement, lecture seule ; cible vérifiée comme à
+  l'enregistrement ; réponse JSON (pas de HTML) ; le script n'accepte
+  que des liens `/alerts/NN` et écrit tout en `textContent`.
+- Sélecteur fabriqué par le serveur : valeurs échappées (`"`, `\`,
+  retour à la ligne) et noms de machines protégés dans l'expression
+  régulière ; nom d'étiquette limité à `[a-zA-Z_][a-zA-Z0-9_]*`.
+- Audit : avant / après gardés pour chaque modification.
+
+### Tests
+- `notif` : `TestModifierSourdine` (valeurs, auteur gardé, audit avant /
+  après, refus sans changement, silence annulé ou fini, élément
+  inconnu), `TestViser` (sélecteur, machine, groupe, silence refusant
+  `machine:`), `BenchmarkViser`.
+- `console` : `TestCibleSimple` (fabrication et relecture, échappement,
+  mode avancé), `TestLireFenetre`, `TestSourdineModifier` (poser avec les
+  listes, formulaires préremplis, code 2FA, retour au formulaire, aperçu,
+  depuis une alerte), `TestMenuSilenceLiens`.
+- `go test ./...`, `make verif`, gosec réussis.
+- Navigateur (démo) : formulaires ouverts, aperçu affiché, aucune erreur
+  JavaScript.

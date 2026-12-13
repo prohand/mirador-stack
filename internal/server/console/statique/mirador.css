@@ -660,6 +660,9 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
    tableau le couperait). */
 .menu-silence .menu { display: flex; gap: 4px; margin-top: 4px; }
 .menu-silence .menu button { padding: 3px 8px; font-size: 12px; min-height: 0; border: 1px solid var(--bord-champ); border-radius: 6px; background: var(--survol); color: var(--texte); text-decoration: none; }
+/* Liens « Autre durée… » et « Maintenance récurrente… » (SPEC § 215). */
+.menu-silence .menu { flex-wrap: wrap; align-items: center; }
+.menu-silence .menu a { font-size: 12px; padding: 3px 4px; }
 .courbe-alerte { display: block; }
 .courbe-alerte .seuil { stroke: var(--pale); stroke-dasharray: 3 3; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .courbe-grande .courbe-alerte { width: 100%; height: 160px; }
@@ -1485,6 +1488,23 @@ form:has(.choix-repeter option[value="non"]:checked) :is(.si-repete, .si-semaine
 form:has(.choix-repeter option[value="jour"]:checked) :is(.si-une-fois, .si-semaine, .si-mois),
 form:has(.choix-repeter option[value="semaine"]:checked) :is(.si-une-fois, .si-mois),
 form:has(.choix-repeter option[value="mois"]:checked) :is(.si-une-fois, .si-semaine) { display: none; }
+
+/* Silences et maintenances (SPEC § 215) : cible choisie dans les listes ou
+   saisie libre (sans script) ; aperçu des alertes touchées ; ligne en
+   cours de modification marquée. */
+form:has(input[name="mode_cible"][value="simple"]:checked) .si-avance,
+form:has(input[name="mode_cible"][value="avance"]:checked) .si-simple { display: none; }
+fieldset.cible-sourdine { border: 1px solid var(--bord-champ); border-radius: 8px; padding: 8px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+fieldset.cible-sourdine legend { padding: 0 4px; font-weight: 600; }
+fieldset.cible-sourdine select[multiple] { min-width: 16em; }
+.apercu-sourdine { font-size: 13px; padding: 8px 10px; border-radius: 6px; background: var(--survol); }
+.apercu-sourdine.erreur { background: var(--erreur-fond); color: var(--erreur); }
+.apercu-sourdine code { word-break: break-all; }
+.apercu-sourdine ul { margin: 4px 0 0; padding-left: 18px; }
+.choix-rapides { display: inline-flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; }
+.actions-sourdine { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+tr.en-modification > td { background: var(--info-fond); }
+.liens-sourdine { font-size: 13px; margin: 8px 0 0; }
 
 /* Modèles des messages (SPEC § 82). */
 .grille-modeles { align-items: start; }

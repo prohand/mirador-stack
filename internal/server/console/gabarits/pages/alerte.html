@@ -45,7 +45,8 @@
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence">
 <p>{{t "Sélecteur :"}} <code>{{.D.Selecteur}}</code></p>
 <label>{{t "Pendant"}} <select name="duree"><option>1h</option><option selected>4h</option><option>24h</option><option>168h</option></select></label>
-<label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000"></label><button data-code-long="duree">{{t "Poser le silence"}}</button></form></section>
+<label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000"></label><button data-code-long="duree">{{t "Poser le silence"}}</button></form>
+<p class="liens-sourdine"><a href="/mute?alerte={{$a.ID}}#silence">{{t "Autre durée ou date de fin…"}}</a> · <a href="/mute?alerte={{$a.ID}}&amp;pour=maintenance#maintenance">{{t "Maintenance récurrente…"}}</a></p></section>
 {{with .D.ExclureVM}}<section class="carte" id="exclure-vm"><h2>{{t "Ne pas surveiller cette VM"}}</h2>
 <p class="sous">{{t "Pour une VM qui n'a pas à être sauvegardée (le Proxmox Backup Server lui-même, une VM de test…)."}} {{.ID}}{{with .Nom}} {{.}}{{end}} {{tf "sur %s sort de cette règle ; l'alerte se ferme seule. Liste et retour en arrière :" .Machine}} <a href="/tasks">{{t "Tâches planifiées"}}</a>.</p>
 <form method="post" action="/tasks" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="exclure_vm">

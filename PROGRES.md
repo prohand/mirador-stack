@@ -3306,6 +3306,25 @@ après installation** (CPU du serveur sur le VPS).
 - **bhyve et jails (FreeBSD)** : remis à plus tard, sur demande (aucun
   chez l'utilisateur, rien pour les essayer ; SPEC § 214.10).
 
+## Silences et maintenances modifiables, cible sans PromQL (SPEC § 215) **[À valider]**
+
+- **Demande** (13/12) : ajout plus simple, modification après ajout ;
+  « fais tout », Modifier aussi pour inhibitions et dépendances.
+- Bouton **Modifier** sur les silences, maintenances, inhibitions et
+  dépendances (formulaire prérempli, audit avant / après).
+- **Cible choisie dans des listes** (alerte, machines, une étiquette en
+  plus) ; mode « Avancé » pour le PromQL.
+- **Aperçu** : alertes en cours touchées, pendant la saisie.
+- **Depuis une alerte** : « Autre durée… », « Maintenance récurrente… »
+  préremplis (étiquette `mesure` gardée pour « Inhabituel »).
+- **Durée** : boutons 1 h, 4 h, 24 h, 7 j, ou « jusqu'à » une date.
+- Mesures : aperçu 0,7 ms pour 1 000 alertes en cours (seulement pendant
+  la saisie) ; rien en plus en service. Objectifs respectés.
+- Tests : `go test ./...`, `make verif`, gosec réussis ; démo ouverte
+  dans Chromium sans erreur.
+- À essayer après la mise à jour : ouvrir la maintenance du PBS, cliquer
+  « Modifier », vérifier qu'elle se relit dans les listes.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
