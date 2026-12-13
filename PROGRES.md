@@ -3355,6 +3355,13 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   sécurité » (machines à paquets de sécurité seulement, les autres en petit
   dessous ; filtre `securite`, SPEC § 183.7). Serveur seulement ; binaires
   et image signés.
+- (0.7.10 à 0.7.17 : voir plus haut, sections du 10 au 12/12.)
+- **0.8.0** (13/12, PR #172) : **Schéma réseau** (SPEC § 214) : vues
+  logique, hébergement (Proxmox, ESXi, Hyper-V, libvirt/KVM, Incus, LXD,
+  LXC, nspawn, Docker, Podman), physique (LLDP, CDP, table MAC, UniFi),
+  débits en direct, exports (SVG, PNG, draw.io, GraphML, CSV, JSON).
+  Serveur, collecteur (SNMP v1/v2c, topologie, vSphere) et agents à
+  mettre à jour. Binaires et image signés (28 fichiers, tag sur `main`).
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
