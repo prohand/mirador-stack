@@ -3181,7 +3181,7 @@ après installation** (CPU du serveur sur le VPS).
   sombre, CSP active), sans erreur dans la console.
 - Reste : lot 3 (autres hyperviseurs), lot 4 (exports, zoom).
 
-## Schéma réseau : onglet « Débits (direct) » (SPEC § 214.7) **[À valider]**
+## Schéma réseau : onglet « Débits (direct) » (SPEC § 214.7) **[Validé le 13/12]**
 
 - Nouvel onglet **Débits (direct)** (maquette validée le 13/12) : le
   schéma physique avec le débit de chaque lien (↓ vers l'appareil,

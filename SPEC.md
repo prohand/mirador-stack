@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 faits et validés ; onglet Débits fait, à valider]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lots 3 et 4 à faire]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13915,7 +13915,7 @@ les 5 min. Serveur : 1 137 séries de plus par switch (≈ 38 points/s pour
 - Essai réel dans Chromium avec la CSP active (serveur de démo) : vues
   logique et hébergement, clair et sombre, sans erreur dans la console.
 
-### 214.7 Onglet « Débits (direct) » (demande du 13/12, maquette validée le 13/12)
+### 214.7 Onglet « Débits (direct) » (demande du 13/12, maquette validée le 13/12, validé le 13/12)
 Demande : « Possible de rajouter une carte avec les débits en temps
 réel ? ». Réponses : rafraîchi toutes les **30 s** ; seuils **vert
 < 50 %, orange 50 à 80 %, rouge > 80 %** du lien ; débit WAN sur le
