@@ -488,6 +488,20 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Adresse du LAN seulement. Créer sur la carte un compte en lecture seule (iDRAC : « Read Only » ; iLO : « Login » seul ; IPMI : « User »). Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le certificat n'est pas vérifié : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#bmc"}}</small>
 </form>{{end}}
+{{/* Formulaire d'un hôte VMware (SPEC § 214.8) : ajout (H nil) ou modification (H : la ligne ; équipement fixé). */}}
+{{define "form-vsphere"}}{{$h := .H}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="vsphere">
+<div class="ligne">
+{{if $h}}<input type="hidden" name="machine" value="{{$h.Machine}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>{{end}}
+<label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"192.168.1.30"}}" spellcheck="false" value="{{if $h}}{{$h.Adresse}}{{end}}"></label>
+<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="2m" value="{{if $h}}{{$h.IntervalleSaisie}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Utilisateur (lecture seule)"}} <input name="utilisateur" required size="20" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{"mirador@vsphere.local"}}" value="{{if $h}}{{$h.Utilisateur}}{{end}}"></label>
+<label>{{t "Mot de passe"}} <input name="mot_de_passe" type="password" size="20" maxlength="128" autocomplete="new-password" spellcheck="false" {{if $h}}placeholder="{{t "vide = garder"}}"{{else}}required{{end}}></label>
+<label>{{t "Empreinte SHA-256 du certificat (facultatif)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $h}}{{$h.Empreinte}}{{end}}"></label>
+</div>
+<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
+<small class="aide">{{t "Adresse du LAN seulement. Créer sur l'hôte un compte local avec le rôle « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le certificat n'est pas vérifié : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#vsphere"}}</small>
+</form>{{end}}
 {{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">
 {{if $e}}<input type="hidden" name="machine" value="{{$e.Machine}}"><input type="hidden" name="nom" value="{{$e.Nom}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>

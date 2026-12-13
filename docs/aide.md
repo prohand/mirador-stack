@@ -502,3 +502,44 @@ Séries : `up`, `mirador_bmc_info`, `mirador_bmc_allume`,
 `mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur`,
 `mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info`,
 `mirador_releve_erreur{motif}` en cas d'échec.
+
+<a id="vsphere"></a>
+## Collecteur : hôtes VMware (ESXi, vCenter)
+
+Page du collecteur › onglet Collecte › **Hôtes VMware** › « + Lire un
+hôte VMware » (SPEC § 214.8). L'hôte doit d'abord être un équipement
+rattaché au collecteur (bloc « Équipements relevés »).
+
+- **Ce qui est lu**, par l'API vSphere (SOAP, la seule d'un ESXi seul) :
+  - chaque VM : allumée ou non, processeurs, mémoire, processeur
+    utilisé, système, état des VMware Tools, **instantanés** (nombre et
+    date du plus ancien) ;
+  - l'hôte : processeur et mémoire utilisés ;
+  - les banques de données : taille, place libre, montée ou non.
+
+  Les VM apparaissent dans **Schéma réseau › Hébergement**. Les modèles
+  (templates) sont écartés. **Lecture seule** : jamais d'action sur les VM.
+- **Compte** : sur l'ESXi (Hôte › Actions › Autorisations), créer un
+  utilisateur local et lui donner le rôle **« Lecture seule »**
+  (Read-only) à la racine. Sur un vCenter : même rôle, au niveau du
+  vCenter, avec « Propager aux enfants ».
+- **Adresse** : `192.168.1.30` ou `https://192.168.1.30:443`.
+- **Certificat** : celui d'un ESXi est souvent fait maison. Sans
+  empreinte, il n'est pas vérifié ; une fois l'hôte lu, le bouton
+  « Épingler ce certificat » le fixe : un autre sera refusé.
+- **Mot de passe** : chiffré sur le serveur, jamais réaffiché. Changer
+  l'adresse ou l'utilisateur demande de le ressaisir.
+- **Session** : ouverte une fois, gardée entre deux lectures (pas une
+  connexion toutes les 2 min dans les journaux de l'hôte), fermée à l'arrêt.
+- **Intervalle** : 2 min par défaut (1 à 15 min). 20 hôtes au plus.
+- **Alerte** : *InstantaneAncien* (avertissement) : un instantané (ESXi)
+  ou point de contrôle (Hyper-V) de plus de 7 jours. Un instantané qui
+  dure grossit sans fin et ralentit la VM.
+- Un collecteur avec `MIRADOR_SONDES=non` ne lit aucun hôte.
+
+Séries (job `vsphere`) : `up`, `mirador_vsphere_info`,
+`mirador_vsphere_hote_cpu_ratio`, `mirador_vsphere_hote_memoire_octets`,
+`mirador_vsphere_banque_octets`, `mirador_vsphere_banque_libre_octets`,
+`mirador_vsphere_banque_accessible`, `mirador_vsphere_certificat_info`,
+`mirador_invite_*` (format commun des invités),
+`mirador_releve_erreur{motif}` en cas d'échec.

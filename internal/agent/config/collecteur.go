@@ -54,6 +54,9 @@ type Collecteur struct {
 	// Bmc : cartes de gestion des serveurs (iDRAC, iLO, Redfish, IPMI ;
 	// SPEC § 199).
 	Bmc []Bmc `json:"bmc,omitempty"`
+	// VSphere : hôtes VMware ESXi (ou vCenter) lus par l'API vSphere en
+	// lecture seule (SPEC § 214.8).
+	VSphere []VSphere `json:"vsphere,omitempty"`
 	// Decouverte : ports courants essayés sur les appareils du LAN (SPEC
 	// § 197), posé par le serveur. nil : coupée (défaut).
 	Decouverte *Decouverte `json:"decouverte,omitempty"`
@@ -554,6 +557,9 @@ func (c *Collecteur) Valider() error {
 		return err
 	}
 	if err := validerBmc(c.Bmc, connus); err != nil {
+		return err
+	}
+	if err := validerVSphere(c.VSphere, connus); err != nil {
 		return err
 	}
 	if err := validerLeazone(c.Leazone, connus); err != nil {

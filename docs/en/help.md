@@ -494,3 +494,45 @@ Series: `up`, `mirador_bmc_info`, `mirador_bmc_allume`,
 `mirador_bmc_temperature_celsius`, `mirador_bmc_ventilateur`,
 `mirador_bmc_puissance_watts`, `mirador_bmc_certificat_info`,
 `mirador_releve_erreur{motif}` on failure.
+
+<a id="vsphere"></a>
+## Collector: VMware hosts (ESXi, vCenter)
+
+Collector page › Collection tab › **VMware hosts** › « + Read a VMware
+host » (SPEC § 214.8). The host must first be a device attached to the
+collector (« Collected devices » block).
+
+- **What is read**, through the vSphere API (SOAP, the only one on a
+  standalone ESXi):
+  - each VM: powered on or not, processors, memory, processor used,
+    operating system, VMware Tools state, **snapshots** (count and date
+    of the oldest);
+  - the host: processor and memory used;
+  - datastores: size, free space, mounted or not.
+
+  VMs appear in **Network map › Hosting**. Templates are left out.
+  **Read only**: never any action on the VMs.
+- **Account**: on the ESXi (Host › Actions › Permissions), create a
+  local user and give it the **« Read-only »** role at the root. On a
+  vCenter: same role, at the vCenter level, with « Propagate to
+  children ».
+- **Address**: `192.168.1.30` or `https://192.168.1.30:443`.
+- **Certificate**: an ESXi certificate is often self-signed. Without a
+  fingerprint it is not verified; once the host has been read, the
+  « Pin this certificate » button fixes it: any other is refused.
+- **Password**: encrypted on the server, never shown again. Changing the
+  address or the user requires typing it again.
+- **Session**: opened once, kept between two readings (no login every
+  2 min in the host's logs), closed when stopping.
+- **Interval**: 2 min by default (1 to 15 min). 20 hosts at most.
+- **Alert**: *InstantaneAncien* (warning): a snapshot (ESXi) or
+  checkpoint (Hyper-V) older than 7 days. A lasting snapshot grows
+  endlessly and slows the VM down.
+- A collector with `MIRADOR_SONDES=non` reads no host.
+
+Series (job `vsphere`): `up`, `mirador_vsphere_info`,
+`mirador_vsphere_hote_cpu_ratio`, `mirador_vsphere_hote_memoire_octets`,
+`mirador_vsphere_banque_octets`, `mirador_vsphere_banque_libre_octets`,
+`mirador_vsphere_banque_accessible`, `mirador_vsphere_certificat_info`,
+`mirador_invite_*` (common guest format),
+`mirador_releve_erreur{motif}` on failure.

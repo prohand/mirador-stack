@@ -246,9 +246,10 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 		}
 		// Même règle pour Leazone et le scan ping de l'IPAM (SPEC § 163)
 		// et pour les exporteurs Prometheus (SPEC § 178) et la découverte
-		// des services (SPEC § 197).
+		// des services (SPEC § 197), les cartes de gestion (SPEC § 199) et
+		// les hôtes VMware (SPEC § 214.8).
 		if m.Type == "collecteur" {
-			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte, config.CapaciteBmc} {
+			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte, config.CapaciteBmc, config.CapaciteVSphere} {
 				// Ici, la capacité porte le nom de la clé.
 				if ACapacite(capacitesDe(r), cle) {
 					continue
