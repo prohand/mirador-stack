@@ -3205,6 +3205,47 @@ après installation** (CPU du serveur sur le VPS).
   Chromium (clair et sombre, CSP active), rechargement partiel et arrêt
   au bout de 15 min vérifiés, sans erreur.
 
+## Schéma réseau, lot 3 : ESXi, Hyper-V, adapté au parc (SPEC § 214.8) **[À valider]**
+
+- **Tout s'adapte aux sites et au parc** (maquette validée le 13/12) :
+  seulement les onglets qui ont des données, un cadre par site, un nuage
+  Internet par routeur, chiffres du haut selon les sources présentes.
+- **ESXi / vCenter par l'API vSphere**, lu par le collecteur : bloc
+  « Hôtes VMware » de la page du collecteur (compte « Lecture seule »,
+  mot de passe chiffré, certificat épinglable). VM, hôte, banques de
+  données, instantanés. Client SOAP écrit à la main (pas govmomi).
+- **Hyper-V par l'agent Windows** (WMI, SELECT seulement) : VM, vCPU,
+  mémoire de démarrage, charge, système, services d'intégration,
+  **points de contrôle**.
+  - **Droits** : l'agent reste sans droits par défaut ; Hyper-V est alors
+    signalé « VM non lues : droits à donner ». Pour lire les VM, ajouter
+    `NT SERVICE\mirador-agent` au groupe « Administrateurs Hyper-V »
+    (commande dans l'aide). Ce groupe peut aussi agir sur les VM :
+    choix à confirmer.
+- **Alerte** *InstantaneAncien* : instantané ou point de contrôle de plus
+  de 7 jours (217 règles, 214 actives).
+- **Mesures** :
+  - collecteur, une lecture vSphere : 20 VM → 5,6 ms et 0,44 Mio
+    alloués ; 600 VM → 111 ms et 11,6 Mio (passagers) ; ≈ 0,005 % d'un
+    cœur pour 20 VM toutes les 2 min ;
+  - binaires : collecteur +156 Kio, agent Windows +157 Kio ;
+  - serveur : 3 requêtes de plus par vue Hébergement (cache de 20 s),
+    6 à l'ouverture du volet d'un hôte ; rien sans ESXi ni Hyper-V.
+  - Objectifs RAM/CPU/I/O respectés.
+- **Tests** : `go test ./...` réussi ; client vSphere essayé contre le
+  simulateur officiel vcsim (ESXi seul, vCenter de 600 VM, mauvais mot de
+  passe, session expirée, instantanés). Lecture WMI : compilée et
+  vérifiée pour Windows, calculs testés sous Linux.
+- **Pas essayé sur du vrai matériel** (ni ESXi ni Hyper-V chez
+  l'utilisateur). Si un jour il y en a un, à coller dans une nouvelle
+  session :
+  - ESXi : la page du collecteur (état du bloc « Hôtes VMware ») et le
+    volet de l'hôte dans Schéma réseau › Hébergement ;
+  - Hyper-V, en PowerShell administrateur sur l'hôte :
+    `Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_ComputerSystem -Filter "Caption='Virtual Machine'" | Select Name, ElementName, EnabledState`
+    puis
+    `Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_VirtualSystemSettingData | Select VirtualSystemIdentifier, VirtualSystemType, CreationTime`.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

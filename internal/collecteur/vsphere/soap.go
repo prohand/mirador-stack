@@ -190,23 +190,19 @@ func (c *client) appel(ctx context.Context, corps string, v any) error {
 		}
 		return fmt.Errorf("vSphere → HTTP %d", resp.StatusCode)
 	}
-	brut, err := io.ReadAll(io.LimitReader(resp.Body, tailleMaxReponse+1))
+	// Lecture au fil de l'eau (une seule passe, sans copie de la réponse) :
+	// premier élément de <Body>, faute ou réponse. Au-delà de
+	// tailleMaxReponse, le XML coupé est illisible : errReponse.
+	d := xml.NewDecoder(io.LimitReader(resp.Body, tailleMaxReponse))
+	premier, err := premierDuCorps(d)
 	if err != nil {
-		return err
-	}
-	if len(brut) > tailleMaxReponse {
 		return errReponse
 	}
-	var e struct {
-		Body struct {
-			Faute *faute `xml:"Fault"`
-			Inner []byte `xml:",innerxml"`
-		} `xml:"Body"`
-	}
-	if xml.Unmarshal(brut, &e) != nil {
-		return errReponse
-	}
-	if f := e.Body.Faute; f != nil {
+	if premier.Name.Local == "Fault" {
+		var f faute
+		if d.DecodeElement(&f, &premier) != nil {
+			return errReponse
+		}
 		switch f.genre() {
 		case "InvalidLogin", "InvalidLocale":
 			return errIdentifiants
@@ -222,10 +218,27 @@ func (c *client) appel(ctx context.Context, corps string, v any) error {
 	if v == nil {
 		return nil
 	}
-	if xml.Unmarshal(e.Body.Inner, v) != nil {
+	if d.DecodeElement(v, &premier) != nil {
 		return errReponse
 	}
 	return nil
+}
+
+// premierDuCorps : premier élément dans <soapenv:Body>.
+func premierDuCorps(d *xml.Decoder) (xml.StartElement, error) {
+	dansCorps := false
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return xml.StartElement{}, err
+		}
+		if se, ok := tok.(xml.StartElement); ok {
+			if dansCorps {
+				return se, nil
+			}
+			dansCorps = se.Name.Local == "Body"
+		}
+	}
 }
 
 // court : message d'erreur de l'hôte borné (journal).
@@ -291,13 +304,57 @@ var proprietes = map[string][]string{
 	"Datastore": {"summary.name", "summary.type", "summary.capacity", "summary.freeSpace", "summary.accessible"},
 }
 
-// propriete : une propriété lue (valeur brute : texte ou XML).
+// propriete : une propriété lue.
 type propriete struct {
 	Nom string `xml:"name"`
-	Val struct {
-		Texte string `xml:",chardata"`
-		Inner []byte `xml:",innerxml"`
-	} `xml:"val"`
+	Val valeur `xml:"val"`
+}
+
+// valeur : texte d'une propriété simple ; pour l'arbre « snapshot », le
+// nombre d'instantanés et la date du plus ancien (chaque nœud a un
+// createTime). Lue au fil de l'eau : pas de copie du XML de l'arbre.
+type valeur struct {
+	Texte       string
+	Instantanes int
+	PlusAncien  time.Time
+}
+
+func (v *valeur) UnmarshalXML(d *xml.Decoder, debut xml.StartElement) error {
+	var texte strings.Builder
+	profondeur, dansDate := 0, false
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			profondeur++
+			dansDate = t.Name.Local == "createTime"
+		case xml.EndElement:
+			if profondeur == 0 {
+				v.Texte = texte.String()
+				return nil
+			}
+			profondeur--
+			dansDate = false
+		case xml.CharData:
+			switch {
+			case profondeur == 0:
+				if texte.Len() < 4096 {
+					texte.Write(t)
+				}
+			case dansDate && v.Instantanes < maxInstantan:
+				if h, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(string(t))); err == nil {
+					v.Instantanes++
+					if v.PlusAncien.IsZero() || h.Before(v.PlusAncien) {
+						v.PlusAncien = h
+					}
+				}
+				dansDate = false
+			}
+		}
+	}
 }
 
 // objet : un objet lu et ses propriétés.

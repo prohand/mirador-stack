@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
@@ -832,6 +833,10 @@ func (c *Console) voletMachine(q *req, e etatSchema, nom string, ms []flotte.Inf
 			}
 			v.ListeTitre, v.Liste, v.Plus = c.listeConteneursVolet(q, hote.conteneurs, etats)
 		}
+		v.Lignes = append(v.Lignes, c.lignesHyperviseur(q, m.Nom)...)
+		if v.ListeTitre == "" {
+			v.ListeTitre, v.Liste, v.Plus = c.banquesVolet(q, m.Nom)
+		}
 		if inv := h.invitDe[m.Nom]; inv != nil {
 			v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Tourne sur"), Valeur: q.Tf("%s %s sur %s", inv.typeAffiche(), inv.id, inv.hote), Lien: e.lien("g:"+inv.hote+"/"+inv.id, "")})
 		}
@@ -851,10 +856,28 @@ type invite struct {
 	sansSauvegarde       bool
 	coeurs               float64
 	memMax, mem          float64
-	machine              string // machine du parc qui tourne dedans (même nom)
-	systeme              string // système invité annoncé par l'hyperviseur (ESXi, Hyper-V)
-	outils               string // outils invité : ok, absents, anciens ("" : inconnu)
-	sauvegardeInconnue   bool   // la plateforme ne dit rien des sauvegardes
+	machine              string        // machine du parc qui tourne dedans (même nom)
+	systeme              string        // système invité annoncé par l'hyperviseur (ESXi, Hyper-V)
+	outils               string        // outils invité : ok, absents, anciens ("" : inconnu)
+	sauvegardeInconnue   bool          // la plateforme ne dit rien des sauvegardes
+	cpu                  float64       // processeur utilisé, 0 à 1 (-1 : inconnu)
+	instantanes          int           // instantanés (ESXi) ou points de contrôle (Hyper-V)
+	ageInstantane        time.Duration // âge du plus ancien (0 : aucun)
+}
+
+// ageMaxInstantane : au-delà, un instantané est signalé (règle
+// InstantaneAncien, SPEC § 214.8) : il grossit sans fin et ralentit la VM.
+const ageMaxInstantane = 7 * 24 * time.Hour
+
+// instantaneAncien : la VM a un instantané de plus de 7 jours.
+func (inv *invite) instantaneAncien() bool { return inv.ageInstantane > ageMaxInstantane }
+
+// nomInstantanes : vocabulaire de la plateforme.
+func (inv *invite) nomInstantanes() string {
+	if inv.plateforme == plateformesGeneriques["hyperv"] {
+		return "Points de contrôle"
+	}
+	return "Instantanés"
 }
 
 // genreInvite : libellé, icône et rang d'affichage d'un genre d'invité.
@@ -900,7 +923,7 @@ type hoteSchema struct {
 	m          flotte.InfoMachine
 	invites    []*invite
 	conteneurs []ligneConteneur
-	sansAgent  bool // équipement relevé par le collecteur (SNMP : ESXi), sans agent
+	sansAgent  bool // équipement relevé par le collecteur (ESXi : API vSphere), sans agent
 }
 
 // plateformeConteneurs : nom affiché des hôtes de conteneurs (métriques
@@ -960,8 +983,12 @@ func (q *req) sousHote(x *hoteSchema) string {
 		comptes[i] = q.compteHote(x, p)
 	}
 	sous := strings.Join(ps, " + ") + " · " + strings.Join(comptes, " · ")
-	if x.sansAgent {
-		sous += " · " + q.T("SNMP")
+	if x.sansAgent { // équipement lu par le collecteur : API vSphere pour un ESXi
+		if slices.Contains(ps, plateformesGeneriques["esxi"]) {
+			sous += " · vSphere"
+		} else {
+			sous += " · " + q.T("SNMP")
+		}
 	}
 	return sous
 }
@@ -1025,7 +1052,7 @@ func (c *Console) invitesGeneriques(ctx context.Context, q *req) []*invite {
 			plat = n
 		}
 		inv := &invite{plateforme: plat, hote: e.Get("instance"), id: e.Get("id"), genre: e.Get("type"), nom: e.Get("nom"),
-			systeme: e.Get("systeme"), outils: e.Get("outils"), sauvegardeInconnue: true}
+			systeme: e.Get("systeme"), outils: e.Get("outils"), sauvegardeInconnue: true, cpu: -1}
 		par[k] = inv
 		out = append(out, inv)
 	}
@@ -1044,6 +1071,13 @@ func (c *Console) invitesGeneriques(ctx context.Context, q *req) []*invite {
 	valeurs(`max by (instance, id) (mirador_invite_coeurs)`, func(i *invite, v float64) { i.coeurs = v })
 	valeurs(`max by (instance, id) (mirador_invite_memoire_max_octets)`, func(i *invite, v float64) { i.memMax = v })
 	valeurs(`max by (instance, id) (mirador_invite_memoire_octets)`, func(i *invite, v float64) { i.mem = v })
+	valeurs(`max by (instance, id) (mirador_invite_cpu_ratio)`, func(i *invite, v float64) { i.cpu = v })
+	valeurs(`max by (instance, id) (mirador_invite_instantanes)`, func(i *invite, v float64) { i.instantanes = int(v) })
+	valeurs(`min by (instance, id) (mirador_invite_instantane_plus_ancien_horodatage)`, func(i *invite, v float64) {
+		if v > 0 {
+			i.ageInstantane = max(q.t.Sub(time.Unix(int64(v), 0)), time.Second)
+		}
+	})
 	return out
 }
 
@@ -1360,7 +1394,7 @@ func pointInvite(inv *invite, etats etatsAlertes) (string, string) {
 			classe = strings.TrimSpace(classe + " panne")
 		}
 		return point(g), classe
-	case inv.sansSauvegarde, inv.enMarche && (inv.outils == "absents" || inv.outils == "anciens"):
+	case inv.sansSauvegarde, inv.enMarche && (inv.outils == "absents" || inv.outils == "anciens"), inv.instantaneAncien():
 		return "att", classe
 	case !inv.enMarche:
 		return "gris", classe
@@ -1703,6 +1737,9 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 	if len(res) > 0 {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Ressources"), Valeur: strings.Join(res, " · ")})
 	}
+	if inv.enMarche && inv.cpu >= 0 {
+		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Processeur"), Valeur: fmt.Sprintf("%d %%", int(math.Round(100*inv.cpu)))})
+	}
 	if inv.enMarche && inv.memMax > 0 && inv.mem > 0 {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Mémoire"), Valeur: fmt.Sprintf("%s / %s (%d %%)", q.V(tailleLisible(int64(inv.mem))), q.V(tailleLisible(int64(inv.memMax))), int(100*inv.mem/inv.memMax))})
 	}
@@ -1717,6 +1754,9 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 	case "absents":
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Outils invité"), Pastille: q.T("absents"), Classe: "attention"})
 	}
+	if l, ok := q.ligneInstantanes(inv); ok {
+		v.Lignes = append(v.Lignes, l)
+	}
 	if inv.sansSauvegarde {
 		v.Lignes = append(v.Lignes, ligneVolet{Nom: q.T("Sauvegarde"), Valeur: q.T("aucune sauvegarde planifiée"), Pastille: q.T("à regarder"), Classe: "attention", Lien: "/tasks"})
 	}
@@ -1730,6 +1770,25 @@ func (c *Console) voletHebergement(q *req, e etatSchema, h *hebergement, ms []fl
 	}
 	v.Boutons = append(v.Boutons, choixSchema{Nom: q.T("Ouvrir l'hôte"), Lien: "/machines/" + url.PathEscape(inv.hote)})
 	return v
+}
+
+// ligneInstantanes : « 2 · le plus ancien il y a 12 j » ; attention
+// au-delà de 7 jours. Rien si la plateforme ne les compte pas (Proxmox).
+func (q *req) ligneInstantanes(inv *invite) (ligneVolet, bool) {
+	if inv.plateforme != plateformesGeneriques["esxi"] && inv.plateforme != plateformesGeneriques["hyperv"] {
+		return ligneVolet{}, false
+	}
+	l := ligneVolet{Nom: q.T(inv.nomInstantanes()), Valeur: q.T("aucun")}
+	if inv.instantanes > 0 {
+		l.Valeur = strconv.Itoa(inv.instantanes)
+		if inv.ageInstantane > 0 {
+			l.Valeur += " · " + q.Tf("le plus ancien il y a %d j", int(inv.ageInstantane.Hours()/24))
+		}
+		if inv.instantaneAncien() {
+			l.Pastille, l.Classe = q.T("à supprimer"), "attention"
+		}
+	}
+	return l, true
 }
 
 // listeConteneursVolet : conteneurs d'une machine (problèmes d'abord).
@@ -1773,4 +1832,81 @@ func cadresDeMachine(d *ipam.Donnees, nom string) []cadreLogique {
 		}
 	}
 	return []cadreLogique{cl}
+}
+
+// lignesHyperviseur : processeur et mémoire d'un hôte ESXi (vSphere), et
+// Hyper-V présent mais non lu faute de droits (SPEC § 214.8). Trois
+// requêtes, gardées 20 s dans le cache, seulement à l'ouverture du volet.
+func (c *Console) lignesHyperviseur(q *req, nom string) []ligneVolet {
+	ctx := q.r.Context()
+	sel := `{instance=` + strconv.Quote(nom) + `}`
+	var out []ligneVolet
+	if ech, err := c.instant(ctx, `max(last_over_time(mirador_vsphere_hote_cpu_ratio`+sel+`[10m]))`, q.t); err == nil && len(ech) == 1 && !math.IsNaN(ech[0].Valeur) {
+		out = append(out, ligneVolet{Nom: q.T("Processeur hôte"), Valeur: fmt.Sprintf("%d %%", int(math.Round(100*ech[0].Valeur)))})
+	}
+	mem, err1 := c.instant(ctx, `sum(last_over_time(mirador_vsphere_hote_memoire_octets`+sel+`[10m]))`, q.t)
+	tot, err2 := c.instant(ctx, `sum(last_over_time(mirador_vsphere_hote_memoire_max_octets`+sel+`[10m]))`, q.t)
+	if err1 == nil && err2 == nil && len(mem) == 1 && len(tot) == 1 && tot[0].Valeur > 0 {
+		out = append(out, ligneVolet{Nom: q.T("Mémoire hôte"), Valeur: fmt.Sprintf("%s / %s (%d %%)", q.V(tailleLisible(int64(mem[0].Valeur))),
+			q.V(tailleLisible(int64(tot[0].Valeur))), int(100*mem[0].Valeur/tot[0].Valeur))})
+	}
+	if ech, err := c.instant(ctx, `max by (motif) (last_over_time(mirador_hyperv_releve_erreur`+sel+`[10m]))`, q.t); err == nil && len(ech) > 0 {
+		l := ligneVolet{Nom: "Hyper-V", Valeur: q.T("VM non lues : erreur WMI"), Pastille: q.T("à regarder"), Classe: "attention", Lien: AdresseDocs + "aide.md#hyperv"}
+		if ech[0].Etiquettes.Get("motif") == "droits" {
+			l.Valeur = q.T("VM non lues : droits à donner au compte de l'agent")
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// banquesVolet : banques de données d'un hôte ESXi (pleines d'abord).
+func (c *Console) banquesVolet(q *req, nom string) (string, []elementVolet, string) {
+	ctx := q.r.Context()
+	sel := `{instance=` + strconv.Quote(nom) + `}`
+	taille, err := c.instant(ctx, `max by (banque) (last_over_time(mirador_vsphere_banque_octets`+sel+`[10m]))`, q.t)
+	if err != nil || len(taille) == 0 {
+		return "", nil, ""
+	}
+	libre := map[string]float64{}
+	if ech, err := c.instant(ctx, `max by (banque) (last_over_time(mirador_vsphere_banque_libre_octets`+sel+`[10m]))`, q.t); err == nil {
+		for _, x := range ech {
+			libre[x.Etiquettes.Get("banque")] = x.Valeur
+		}
+	}
+	horsLigne := map[string]bool{}
+	if ech, err := c.instant(ctx, `max by (banque) (last_over_time(mirador_vsphere_banque_accessible`+sel+`[10m])) == 0`, q.t); err == nil {
+		for _, x := range ech {
+			horsLigne[x.Etiquettes.Get("banque")] = true
+		}
+	}
+	type banque struct {
+		nom        string
+		pct, total float64
+	}
+	var bs []banque
+	for _, x := range taille {
+		if x.Valeur > 0 {
+			n := x.Etiquettes.Get("banque")
+			bs = append(bs, banque{n, 100 * (1 - libre[n]/x.Valeur), x.Valeur})
+		}
+	}
+	slices.SortFunc(bs, func(a, b banque) int { return int(math.Round(b.pct - a.pct)) })
+	var out []elementVolet
+	for _, b := range bs {
+		e := elementVolet{A: b.nom, B: fmt.Sprintf("%d %%", int(b.pct)), B2: q.Tf("taille %s", q.V(tailleLisible(int64(b.total)))), Pastille: q.T("OK"), Classe: "ok"}
+		switch {
+		case horsLigne[b.nom]:
+			e.Pastille, e.Classe = q.T("inaccessible"), "erreur"
+		case b.pct >= 90:
+			e.Pastille, e.Classe = q.T("presque pleine"), "attention"
+		}
+		out = append(out, e)
+	}
+	plus := ""
+	if len(out) > 8 {
+		plus = q.Tf("+ %d autres", len(out)-8)
+		out = out[:8]
+	}
+	return q.Tf("Banques de données (%d)", len(bs)), out, plus
 }

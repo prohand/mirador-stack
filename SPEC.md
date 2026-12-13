@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lots 3 et 4 à faire]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait, à valider ; lot 4 à faire]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13723,10 +13723,11 @@ un hôte, « + N autres ».
    le collecteur SNMP ; CDP pour le vieux Cisco ; UniFi (API) en plus,
    comme une source parmi d'autres. Liens « plus lents que prévu »
    (alerte validée le 12/12). Switch non géré déduit.
-3. Autres hyperviseurs (sources d'invités) : libvirt/KVM, Incus/LXD,
-   systemd-nspawn (cgroups, comme Proxmox), Podman (API compatible
-   Docker), Hyper-V (agent Windows), ESXi (SNMP), bhyve et jails
-   (agent FreeBSD). Ordre selon le parc de l'utilisateur.
+3. Autres hyperviseurs (sources d'invités) : **fait** (13/12, à valider) :
+   ESXi par l'API vSphere (collecteur), Hyper-V (agent Windows),
+   instantanés et points de contrôle, tout adapté aux sites et au parc
+   (§ 214.8). Restent, selon le parc : libvirt/KVM, Incus/LXD,
+   systemd-nspawn, Podman, bhyve et jails.
 4. Exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
    JSON ; zoom et plein écran. La couleur selon le débit est **faite**
    (13/12) dans l'onglet Débits (§ 214.7).
@@ -14025,3 +14026,128 @@ ports SNMP et deux cartes (eth0, docker0) pour chacune des 200 machines :
 - Essai réel dans Chromium avec la CSP (serveur de démo) : clair et
   sombre sans erreur ; rechargement partiel (seule `#sr-direct` change,
   menu gardé, âge « il y a 3 s ») ; arrêt au bout de la durée maximale.
+
+### 214.8 Lot 3 : ESXi, Hyper-V, et tout s'adapte au parc (demandes du 13/12)
+
+Demandes : « Sa tourne pas chez moi mais fais esxi et hyperv / Fais une
+maquette », puis « Tout dois s'adapter en fonction des sites et des
+machines présentes dans mirador ». Réponses du 13/12 : adaptation
+validée (1. Oui) ; ESXi par **l'API** (2. API) ; points de contrôle
+Hyper-V comptés avec alerte au-delà de 7 jours (3. Oui).
+
+**Tout s'adapte au parc** (maquette validée) :
+- Onglets : seulement les vues qui ont des données (logique : IPAM ;
+  physique et débits : topologie SNMP ou UniFi ; hébergement : au moins
+  un hôte d'invités ou de conteneurs). Vue par défaut : la première qui
+  a des données (jamais Débits).
+- Un cadre par site dans chaque vue (« SITE X · N HÔTES », « SANS SITE »,
+  « HORS SITE » pour les adresses publiques) ; un nuage Internet par
+  routeur de tête ; les chiffres du haut ne montrent que les sources
+  présentes (« Sans sauvegarde » seulement si une plateforme les suit).
+
+**ESXi (et vCenter) par l'API vSphere, lue par le collecteur** :
+- Clé `vsphere` de la configuration du collecteur (capacité `vsphere`),
+  réglée dans la page du collecteur (bloc « Hôtes VMware »), comme les
+  cartes de gestion (§ 199) : équipement rattaché, adresse du LAN,
+  compte **« Lecture seule »**, mot de passe chiffré sur le serveur,
+  certificat épinglable, 20 hôtes au plus, 2 min par défaut.
+- Client **SOAP vim25 écrit à la main** (`encoding/xml`) : un ESXi seul
+  n'a que cette API (l'API REST `/api` n'existe que sur vCenter).
+  Appels : RetrieveServiceContent, Login, CreateContainerView,
+  RetrievePropertiesEx (+ Continue, pages de 500 objets), Logout.
+  Session et vue gardées d'une lecture à l'autre (un seul Login),
+  reprises une fois si l'hôte les a fermées.
+- Lu : VM (nom, uuid, allumée, vCPU, mémoire, processeur et mémoire
+  utilisés, système, VMware Tools, arbre des instantanés → nombre et date
+  du plus ancien ; modèles écartés), hôtes (processeur, mémoire),
+  banques de données (taille, libre, accessible).
+- Séries des VM au **format commun** `mirador_invite_*`
+  (`plateforme="esxi"`) : le schéma les lit sans code propre à ESXi.
+
+**Hyper-V, lu par l'agent Windows** :
+- WMI `root\virtualization\v2` par l'objet COM `SWbemLocator`
+  (bibliothèque go-ole, MIT, déjà dans `go.sum`) ; 7 requêtes SELECT,
+  jamais une méthode. Collecteur ajouté seulement si le service `vmms`
+  existe ; rythme lent (1 min).
+- Lu : VM (GUID, nom, état), vCPU et mémoire de démarrage (réglages de
+  la VM, pas ceux des points de contrôle), charge des processeurs
+  virtuels, pulsation (services d'intégration), système invité (KVP
+  `OSName`), points de contrôle standards **et** de récupération
+  (nombre, date du plus ancien). Pas encore : mémoire utilisée par VM.
+- **Droits [décidé par défaut, à confirmer]** : Windows ne donne la
+  lecture de cet espace qu'aux administrateurs et au groupe
+  « Administrateurs Hyper-V » (aucun droit « lecture seule » depuis
+  Windows Server 2012 R2). L'agent reste **sans droits** par défaut : il
+  voit Hyper-V, n'a pas le droit de lire, l'envoie
+  (`mirador_hyperv_releve_erreur{motif="droits"}`) et le volet de l'hôte
+  le dit. L'administrateur choisit d'ajouter `NT SERVICE\mirador-agent`
+  au groupe (commande dans l'aide, avec le retour en arrière).
+  Rien n'est fait automatiquement par l'installation.
+
+**Schéma** :
+- Volet d'une VM : processeur utilisé ; « Instantanés » (ESXi) ou
+  « Points de contrôle » (Hyper-V) : nombre, âge du plus ancien,
+  « à supprimer » au-delà de 7 jours (point orange sur le dessin).
+- Volet d'un hôte ESXi : processeur et mémoire de l'hôte, banques de
+  données (les plus pleines d'abord, « presque pleine » à 90 %,
+  « inaccessible »). Hôte Hyper-V non lu : ligne « VM non lues : droits à
+  donner au compte de l'agent » avec lien vers l'aide.
+- Sous-titre d'un hôte ESXi : « · vSphere » (au lieu de « · SNMP » de la
+  maquette).
+
+**Alerte** : `InstantaneAncien` (avertissement, groupe `hebergement`) :
+`time() − plus ancien > 7 j`, jointe à `mirador_invite_info` (nom, type,
+plateforme) ; l'alerte colore la VM dans le schéma.
+
+### Menaces (lot 3)
+| Menace | Parade |
+|---|---|
+| Mot de passe vSphere volé | chiffré sur le serveur, déchiffré seulement à l'envoi au collecteur qui annonce la capacité ; jamais réaffiché, jamais dans l'audit ni les journaux ; à ressaisir si l'adresse, l'utilisateur ou l'empreinte change |
+| Faux hôte ESXi (homme du milieu sur le LAN) | certificat épinglable (SHA-256), relevé côté serveur, jamais pris du formulaire ; sans épinglage, choix affiché « certificat non vérifié » ; TLS 1.2 au moins |
+| Serveur compromis qui vise autre chose | adresse du LAN seulement (contrôle à la connexion, `ControleLAN`), pas de proxy, pas de redirection ; veto local `MIRADOR_SONDES=non` |
+| Injection XML par l'identifiant ou le mot de passe | tout texte envoyé passe par `xml.EscapeText` (test avec `<` et `&`) |
+| Réponse énorme ou piégée | 16 Mio au plus par réponse, 5 000 objets, 1 000 instantanés par VM, textes bornés à 64 caractères sans caractère de contrôle ; panique rattrapée |
+| Actions sur les VM | ESXi : compte « Lecture seule », aucun appel d'action ; Hyper-V : SELECT seulement |
+| Agent Windows compromis + groupe Administrateurs Hyper-V | **risque réel** : ce groupe peut arrêter, modifier ou supprimer les VM et lire leurs disques. D'où : rien par défaut, choix de l'administrateur, aide qui le dit, commande de retour en arrière |
+| Session ESXi laissée ouverte | Logout à l'arrêt du collecteur ; une seule session par hôte |
+
+### Coût (mesuré)
+- **Collecteur, une lecture vSphere** (simulateur vcsim de VMware, outil
+  de test seulement) : 20 VM : **5,6 ms, 0,44 Mio alloués** (128 séries) ;
+  600 VM (vCenter, 7 hôtes, 2 pages) : 111 ms, 11,6 Mio alloués
+  (3 626 séries). Toutes les 2 min : ≈ 0,005 % d'un cœur pour 20 VM.
+  Décodage XML au fil de l'eau : moitié moins d'allocations qu'avec une
+  copie de la réponse (0,94 → 0,44 Mio pour 20 VM).
+- **Binaire du collecteur** : +156 Kio (10,85 → 11,01 Mo) ; govmomi
+  aurait ajouté plusieurs Mio.
+- **Agent Windows** : +157 Kio (go-ole) ; 7 requêtes WMI par minute
+  (le travail est fait par le service WMI de Windows) ; aucun coût sans
+  Hyper-V (collecteur pas ajouté).
+- **Serveur** : vue Hébergement : 3 requêtes instantanées de plus
+  (processeur, instantanés, plus ancien), dans le cache de 20 s ; volet
+  d'un hôte : 6 requêtes, seulement quand il est ouvert.
+- Stockage : par VM, 7 à 9 séries toutes les 2 min (ESXi) ou 1 min
+  (Hyper-V).
+
+### Tests (lot 3)
+- `internal/collecteur/vsphere` : faux hôte SOAP en TLS (forme relevée
+  sur vcsim) : lecture complète en 2 pages, mot de passe échappé, modèles
+  écartés, VM arrêtée sans mesure, session gardée (pas de 2e Login),
+  reprise après session fermée, Logout ; mauvais mot de passe, secret non
+  déchiffré (aucun Login), empreinte fausse puis juste, hors LAN ;
+  genre des fautes SOAP ; plafond d'instantanés.
+- Essais contre **vcsim** (ESXi seul, et vCenter de 600 VM avec
+  identifiants imposés) : lecture, pagination, mauvais mot de passe,
+  cookie périmé, instantanés créés avec `govc`.
+- `TestValiderVSphere`, `TestVSphereCollecteur` (capacité, déchiffrement,
+  équipement détaché), `TestVSphereInterface` (ajout, mot de passe jamais
+  réaffiché, gardé seulement si rien ne change, épinglage, retrait).
+- Hyper-V (sous Linux, la lecture WMI ne peut pas l'être) : `dateCIM`,
+  `systemeKVP`, `assemblerHyperV` (casse des GUID, réglages des points de
+  contrôle ignorés, pulsation, KVP), séries, erreur de droits ;
+  compilation et `go vet` pour Windows.
+- `TestSchemaAdapteSitesEtParc` complété : processeur, instantané de
+  12 jours « à supprimer », volet hôte (processeur, mémoire, banque à
+  95 % « presque pleine »), Hyper-V sans droits signalé.
+- **Pas essayé sur un vrai ESXi ni un vrai Hyper-V** (aucun chez
+  l'utilisateur) : commandes de vérification proposées dans `PROGRES.md`.

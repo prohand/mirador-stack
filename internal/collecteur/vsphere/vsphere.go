@@ -28,7 +28,6 @@
 package vsphere
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -126,37 +125,14 @@ func outils(enMarche, versionStatut string) string {
 	return ""
 }
 
-// instantanes : nombre d'instantanés d'une VM et date du plus ancien, lus
-// dans l'arbre « snapshot » (chaque nœud a un createTime).
+// instantanes : nombre d'instantanés et date du plus ancien dans le XML
+// d'un arbre « snapshot » (tests ; la lecture passe par valeur).
 func instantanes(inner []byte) (int, time.Time) {
-	d := xml.NewDecoder(bytes.NewReader(inner))
-	n := 0
-	var ancien time.Time
-	dansDate := false
-	for n < maxInstantan {
-		tok, err := d.Token()
-		if err != nil {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			dansDate = t.Name.Local == "createTime"
-		case xml.EndElement:
-			dansDate = false
-		case xml.CharData:
-			if !dansDate {
-				continue
-			}
-			if h, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(string(t))); err == nil {
-				n++
-				if ancien.IsZero() || h.Before(ancien) {
-					ancien = h
-				}
-			}
-			dansDate = false
-		}
+	var v valeur
+	if xml.Unmarshal(append(append([]byte("<val>"), inner...), "</val>"...), &v) != nil {
+		return 0, time.Time{}
 	}
-	return n, ancien
+	return v.Instantanes, v.PlusAncien
 }
 
 // analyser : objets lus → relevé.
@@ -187,7 +163,7 @@ func analyser(objets []objet) *Releve {
 				v.Systeme = propre(val("config.guestFullName"))
 			}
 			if s, ok := p["snapshot"]; ok {
-				v.Instantanes, v.PlusAncien = instantanes(s.Val.Inner)
+				v.Instantanes, v.PlusAncien = s.Val.Instantanes, s.Val.PlusAncien
 			}
 			r.VMs = append(r.VMs, v)
 		case "HostSystem":

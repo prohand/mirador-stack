@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"mirador-stack/internal/i18n"
 )
@@ -582,6 +583,16 @@ func TestSchemaAdapteSitesEtParc(t *testing.T) {
 		{inv("mirador_pve_invite_en_marche", "pve-a", "id", "101", "type", "qemu"), constante(1)},
 		{inv("mirador_invite_info", "esxi-a", "plateforme", "esxi", "id", "12", "type", "vm", "nom", "sql", "systeme", "Debian", "outils", "anciens"), constante(1)},
 		{inv("mirador_invite_en_marche", "esxi-a", "id", "12"), constante(1)},
+		{inv("mirador_invite_cpu_ratio", "esxi-a", "id", "12"), constante(0.25)},
+		{inv("mirador_invite_instantanes", "esxi-a", "id", "12"), constante(2)},
+		{inv("mirador_invite_instantane_plus_ancien_horodatage", "esxi-a", "id", "12"), constante(float64(b.h.maintenant().Add(-12 * 24 * time.Hour).Unix()))},
+		{inv("mirador_vsphere_hote_cpu_ratio", "esxi-a", "hote", "esxi-a.lan"), constante(0.4)},
+		{inv("mirador_vsphere_hote_memoire_octets", "esxi-a", "hote", "esxi-a.lan"), constante(32 << 30)},
+		{inv("mirador_vsphere_hote_memoire_max_octets", "esxi-a", "hote", "esxi-a.lan"), constante(64 << 30)},
+		{inv("mirador_vsphere_banque_octets", "esxi-a", "banque", "datastore1", "genre", "VMFS"), constante(1e12)},
+		{inv("mirador_vsphere_banque_libre_octets", "esxi-a", "banque", "datastore1", "genre", "VMFS"), constante(5e10)},
+		{inv("mirador_vsphere_banque_accessible", "esxi-a", "banque", "datastore1"), constante(1)},
+		{inv("mirador_hyperv_releve_erreur", "hv-c", "motif", "droits"), constante(1.8e9)},
 		{inv("mirador_invite_info", "hv-b", "plateforme", "hyperv", "id", "6f3c2a1e-8b4d-4e2a-9c1f-0a1b2c3d4e5f", "type", "vm", "nom", "dc", "systeme", "Windows Server 2022", "outils", "ok"), constante(1)},
 		{inv("mirador_invite_en_marche", "hv-b", "id", "6f3c2a1e-8b4d-4e2a-9c1f-0a1b2c3d4e5f"), constante(1)},
 		{inv("mirador_invite_coeurs", "hv-b", "id", "6f3c2a1e-8b4d-4e2a-9c1f-0a1b2c3d4e5f"), constante(2)},
@@ -604,7 +615,7 @@ func TestSchemaAdapteSitesEtParc(t *testing.T) {
 	_, corps, _ := b.get(cl, "/network-map")
 	for _, attendu := range []string{
 		"SITE ALPHA · 2 HÔTES", "SITE BETA · 2 HÔTES", "SANS SITE", ">nas<",
-		"ESXi · 1 VM · SNMP", "Hyper-V · 1 VM", "VM · 2 vCPU", // GUID masqué
+		"ESXi · 1 VM · vSphere", "Hyper-V · 1 VM", "VM · 2 vCPU", // GUID masqué
 		"sur 2 sites", "Sans sauvegarde", "2 VM non suivie",
 	} {
 		if !strings.Contains(corps, attendu) {
@@ -632,9 +643,23 @@ func TestSchemaAdapteSitesEtParc(t *testing.T) {
 	// Volet d'une VM ESXi : système, outils à mettre à jour, sauvegarde
 	// non suivie.
 	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=g%3Aesxi-a%2F12")
-	for _, attendu := range []string{"VM 12 sur esxi-a · ESXi", "Debian", "à mettre à jour", "non suivie par mirador"} {
+	for _, attendu := range []string{"VM 12 sur esxi-a · ESXi", "Debian", "à mettre à jour", "non suivie par mirador",
+		"25 %", "Instantanés", "2 · le plus ancien il y a 12 j", "à supprimer"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("volet ESXi : %q absent", attendu)
 		}
+	}
+	// Volet de l'hôte ESXi : processeur, mémoire, banques de données.
+	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=m%3Aesxi-a")
+	for _, attendu := range []string{"Processeur hôte", "40 %", "Mémoire hôte", "(50 %)", "Banques de données (1)", "datastore1", "95 %", "presque pleine"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("volet hôte ESXi : %q absent", attendu)
+		}
+	}
+	// Hôte Hyper-V que l'agent n'a pas le droit de lire : dit dans son volet.
+	b.machinesApprouvees(t, "hv-c")
+	_, corps, _ = b.get(cl, "/network-map?vue=hebergement&sel=m%3Ahv-c")
+	if !strings.Contains(corps, "droits à donner au compte de l&#39;agent") && !strings.Contains(corps, "droits à donner au compte de l'agent") {
+		t.Error("Hyper-V sans droits non signalé")
 	}
 }

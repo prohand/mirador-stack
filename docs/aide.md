@@ -543,3 +543,48 @@ Séries (job `vsphere`) : `up`, `mirador_vsphere_info`,
 `mirador_vsphere_banque_accessible`, `mirador_vsphere_certificat_info`,
 `mirador_invite_*` (format commun des invités),
 `mirador_releve_erreur{motif}` en cas d'échec.
+
+<a id="hyperv"></a>
+## Agent Windows : machines virtuelles Hyper-V
+
+Sur un hôte Windows avec le rôle Hyper-V, l'agent lit les VM dans WMI
+(SPEC § 214.8) : état, processeurs, mémoire de démarrage, processeur
+utilisé, système invité, services d'intégration (pulsation), **points
+de contrôle** (nombre et date du plus ancien). Les VM apparaissent dans
+**Schéma réseau › Hébergement**. Seulement des lectures : l'agent
+n'appelle jamais une action WMI (ni démarrage, ni arrêt, ni point de
+contrôle).
+
+**Droits** : Windows ne laisse lire les VM qu'aux administrateurs et au
+groupe local **« Administrateurs Hyper-V »**. L'agent tourne sans droits
+(compte `NT SERVICE\mirador-agent`) : par défaut, il voit Hyper-V mais ne
+lit rien, et le volet de l'hôte dit « VM non lues : droits à donner au
+compte de l'agent ». Pour lire les VM, sur l'hôte, en PowerShell
+administrateur :
+
+```powershell
+# Groupe « Administrateurs Hyper-V » (S-1-5-32-578, même nom dans toutes les langues)
+Add-LocalGroupMember -SID S-1-5-32-578 -Member "NT SERVICE\mirador-agent"
+Restart-Service mirador-agent
+```
+
+Pour revenir en arrière :
+
+```powershell
+Remove-LocalGroupMember -SID S-1-5-32-578 -Member "NT SERVICE\mirador-agent"
+Restart-Service mirador-agent
+```
+
+- **Ce que ce groupe permet** : il n'existe pas de droit « lecture
+  seule » pour Hyper-V. Ce groupe peut aussi démarrer, arrêter, modifier
+  ou supprimer les VM. L'agent ne s'en sert pas, mais un agent compromis
+  le pourrait : à ne faire que si les VM de cet hôte doivent apparaître.
+- **Rythme** : au rythme lent de l'agent (1 min), 7 requêtes WMI.
+- **Alerte** : *InstantaneAncien* : un point de contrôle de plus de
+  7 jours (y compris un point de contrôle de « récupération » laissé
+  par un logiciel de sauvegarde).
+- **Pas encore** : la mémoire utilisée par chaque VM (seulement la
+  mémoire de démarrage).
+
+Séries : `mirador_hyperv_vms`, `mirador_hyperv_releve_erreur{motif}`
+(`droits` ou `wmi`), `mirador_invite_*` (plateforme `hyperv`).

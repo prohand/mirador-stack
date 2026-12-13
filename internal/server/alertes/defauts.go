@@ -109,6 +109,20 @@ func ReglesMirador() []Regle {
 				"100 Mbit/s. Après 7 jours, la nouvelle vitesse devient l'habitude et l'alerte s'arrête. Que " +
 				"faire : changer le câble ou la prise ; le lien est en orange dans le schéma réseau (vue physique).",
 			Note: "SPEC § 214.6"}),
+		// Schéma réseau, hébergement (SPEC § 214.8) : instantané ESXi ou
+		// point de contrôle Hyper-V gardé plus de 7 jours. Valeur : son âge
+		// en secondes. Sans ESXi ni Hyper-V lus, la règle ne voit rien.
+		m(Regle{Nom: "InstantaneAncien", Groupe: "hebergement", Intervalle: Duree(15 * time.Minute),
+			Expr: `(time() - max by (instance, id) (mirador_invite_instantane_plus_ancien_horodatage)) ` +
+				`* on (instance, id) group_left (nom, type, plateforme) topk by (instance, id) (1, mirador_invite_info) > 7 * 86400`,
+			Gravite: Avertissement,
+			Resume:  "{{ $labels.nom }} sur {{ $labels.instance }} garde un instantané depuis {{ $value | humanizeDuration }}",
+			Description: "Un instantané (ESXi) ou point de contrôle (Hyper-V) n'est pas une sauvegarde : tant qu'il " +
+				"existe, chaque écriture de la VM va dans un fichier à part qui grossit sans fin et la ralentit ; " +
+				"il peut remplir la banque de données. Que faire : le supprimer (ou le fusionner) une fois le " +
+				"changement validé ; un point de contrôle de « récupération » laissé par un logiciel de sauvegarde " +
+				"se supprime aussi. Seuil : 7 jours.",
+			Note: "SPEC § 214.8"}),
 		// Proxmox par l'agent (SPEC § 23.7) : invités lus dans les cgroups,
 		// noms par l'assistant root. Sans nœud Proxmox, ces règles ne voient rien.
 		m(Regle{Nom: "ProxmoxInviteCpuSature", Groupe: "proxmox",

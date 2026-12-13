@@ -135,5 +135,16 @@
   "sur %d sites": "on %d sites",
   "%d accès Internet": "%d Internet access(es)",
   "%d sans mesure": "%d not measured",
-  "HORS SITE": "OUTSIDE SITES"
+  "HORS SITE": "OUTSIDE SITES",
+  "Banques de données (%d)": "Datastores (%d)",
+  "Mémoire hôte": "Host memory",
+  "Processeur hôte": "Host processor",
+  "VM non lues : droits à donner au compte de l'agent": "VMs not read: rights to grant to the agent account",
+  "VM non lues : erreur WMI": "VMs not read: WMI error",
+  "inaccessible": "unreachable",
+  "le plus ancien il y a %d j": "oldest %d d ago",
+  "presque pleine": "nearly full",
+  "à supprimer": "to delete",
+  "Points de contrôle": "Checkpoints",
+  "taille %s": "size %s"
 }

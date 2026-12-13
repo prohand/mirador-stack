@@ -536,3 +536,45 @@ Series (job `vsphere`): `up`, `mirador_vsphere_info`,
 `mirador_vsphere_banque_accessible`, `mirador_vsphere_certificat_info`,
 `mirador_invite_*` (common guest format),
 `mirador_releve_erreur{motif}` on failure.
+
+<a id="hyperv"></a>
+## Windows agent: Hyper-V virtual machines
+
+On a Windows host with the Hyper-V role, the agent reads the VMs from
+WMI (SPEC § 214.8): state, processors, startup memory, processor used,
+guest operating system, integration services (heartbeat),
+**checkpoints** (count and date of the oldest). VMs appear in
+**Network map › Hosting**. Reads only: the agent never calls a WMI
+action (no start, no stop, no checkpoint).
+
+**Rights**: Windows only lets administrators and the local
+**« Hyper-V Administrators »** group read the VMs. The agent runs
+without rights (account `NT SERVICE\mirador-agent`): by default it sees
+Hyper-V but reads nothing, and the host panel says « VMs not read:
+rights to grant to the agent account ». To read the VMs, on the host, in
+an administrator PowerShell:
+
+```powershell
+# « Hyper-V Administrators » group (S-1-5-32-578, same in every language)
+Add-LocalGroupMember -SID S-1-5-32-578 -Member "NT SERVICE\mirador-agent"
+Restart-Service mirador-agent
+```
+
+To undo:
+
+```powershell
+Remove-LocalGroupMember -SID S-1-5-32-578 -Member "NT SERVICE\mirador-agent"
+Restart-Service mirador-agent
+```
+
+- **What this group allows**: Hyper-V has no « read-only » right. This
+  group can also start, stop, change or delete VMs. The agent does not
+  use that, but a compromised agent could: only do it if this host's VMs
+  must appear.
+- **Rhythm**: at the agent's slow rhythm (1 min), 7 WMI queries.
+- **Alert**: *InstantaneAncien*: a checkpoint older than 7 days
+  (including a « recovery » checkpoint left by backup software).
+- **Not yet**: memory used by each VM (only the startup memory).
+
+Series: `mirador_hyperv_vms`, `mirador_hyperv_releve_erreur{motif}`
+(`droits` or `wmi`), `mirador_invite_*` (platform `hyperv`).
