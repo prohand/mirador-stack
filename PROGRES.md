@@ -2507,7 +2507,9 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 **À valider par l'utilisateur**
 - SPEC § 219 : **Trafic web** (nginx, Traefik, Caddy, Apache, HAProxy,
   Nginx Proxy Manager), direct et historique : proposition et maquette
-  à valider avant le lot 1. Désactivable à 4 niveaux (module, détail,
+  **validée le 13/12** (avec 30 jours de classements et les 5 alertes ;
+  réglage des IP prévu, § 219.10). Reste à choisir : droits de lecture
+  des journaux (§ 219.9), puis lot 1. Désactivable à 4 niveaux (module, détail,
   machine, source ; § 219.8) ; **désactivé par défaut** (réponse du 13/12).
 - SPEC § 218 (retour du 13/12) : après la mise à jour du serveur,
   vue physique du schéma réseau : le switch UniFi est branché

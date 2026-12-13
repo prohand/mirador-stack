@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Proposition et maquette, à valider]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Maquette validée le 13/12 ; droits de lecture à choisir (§ 219.9)]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -14833,10 +14833,8 @@ journal d'accès est coupé.
   rotation (changement d'inode, troncature) gérée, ligne de 16 Kio au
   plus, fichiers ordinaires seulement (pas de lien symbolique suivi hors
   des dossiers de logs).
-- Droits : l'agent reste non root. Debian/Ubuntu : groupe `adm` ajouté au
-  service (`SupplementaryGroups`, comme `systemd-journal`). RHEL et
-  autres : le script d'installation propose une ACL en lecture sur le
-  dossier des logs. La page dit ce qui manque si un fichier est illisible.
+- Droits : l'agent reste non root. Moyens possibles (question du 13/12 :
+  « il existe d'autres moyens ? ») — voir § 219.9, **à choisir**.
 
 ### 219.3 Ce que l'agent calcule et envoie
 L'agent ne renvoie **pas** chaque ligne : il compte sur place.
@@ -14884,7 +14882,7 @@ L'agent ne renvoie **pas** chaque ligne : il compte sur place.
 - Jetons dans les adresses : « ? » retiré, identifiants masqués, masquage
   des logs ; lignes brutes jamais gardées.
 - Adresses IP (données personnelles) : visibles aux connectés selon
-  leur périmètre ; réglage « masquer le dernier octet » proposé.
+  leur périmètre ; réglage d'affichage et de conservation (§ 219.10).
 - Lecture de fichiers : droits de l'agent seuls (non root, groupe `adm`
   ou ACL), fichiers ordinaires, pas de lien symbolique suivi ; un chemin
   donné par un conteneur (montage) doit être sous un dossier de logs ou un
@@ -14935,3 +14933,44 @@ les agents, pour que « désactivé » veuille dire **coût zéro** :
   fichiers fermés), test par machine et par source.
 - Coût de la désactivation : aucun ; un champ de plus dans la
   configuration envoyée aux agents (quelques octets).
+
+Réponses du 13/12 : maquette **validée** ; classements horaires gardés
+30 jours et les 5 alertes **validés** ; IP : **un réglage** (§ 219.10) ;
+droits de lecture : « il existe d'autres moyens ? » (§ 219.9).
+
+### 219.9 Droits de lecture des journaux : les moyens possibles
+| Moyen | Ce qu'il faut faire | Pour | Contre |
+|---|---|---|---|
+| **Sortie Docker** (Traefik, Caddy, nginx en conteneur) | rien, ou journal d'accès vers la sortie standard | aucun droit en plus : passe par le proxy Docker déjà en place | seulement pour les conteneurs |
+| **ACL ciblée** | le script d'installation pose `setfacl` en lecture sur les seuls dossiers des serveurs web (`/var/log/nginx`, `apache2`/`httpd`, logs de NPM), avec une ACL par défaut pour les fichiers créés par la rotation | l'agent ne lit que ces dossiers ; tient après `logrotate` ; tous les systèmes Linux | système de fichiers avec ACL (ext4, xfs, btrfs : oui ; ZFS : `acltype=posixacl`) ; à refaire si un nouveau serveur web est installé (relancer le script) |
+| **Groupe `adm`** (Debian/Ubuntu) | une ligne `SupplementaryGroups` | le plus simple | ouvre **tout** `/var/log` (dont `auth.log`) : plus large que besoin |
+| **Journal du système** (journald) | le serveur web écrit ses accès dans journald (nginx : `access_log syslog:server=unix:/dev/log` ; HAProxy le fait déjà) | aucun droit en plus : l'agent lit déjà journald | change la config du serveur web ; journald limite le débit (≈ 330 lignes/s par service par défaut : pertes au-delà) ; le journal se remplit plus vite, les autres logs partent plus tôt. Pour les petits sites |
+| Assistant root (§ 6.4) | — | — | **écarté** : il tourne toutes les 15 min, pas en continu ; le faire tourner en permanence = un processus root qui lit des lignes venues d'Internet |
+| Droit « tout lire » (`CAP_DAC_READ_SEARCH`) | — | — | **écarté** : l'agent pourrait lire tous les fichiers (clés, `/etc/shadow`) |
+| Changer le propriétaire des fichiers (`logrotate create … mirador`) | — | — | **écarté** : fragile (écrasé par les mises à jour des paquets) |
+
+**Proposition** : choisir **tout seul** selon le cas, du plus sûr au
+moins sûr, et le dire dans la carte « Sources trouvées » :
+1. conteneur → sortie Docker (rien à faire) ;
+2. fichier sur l'hôte → **ACL ciblée**, posée par le script
+   d'installation avec l'option `--trafic-web` (lancée par l'utilisateur,
+   jamais par mirador) ;
+3. ACL impossible (système de fichiers sans ACL) → la page propose le
+   journal du système (ligne nginx à ajouter) ou, en dernier, le groupe
+   `adm`, avec ses limites écrites.
+
+### 219.10 Adresses IP : réglage (réponse du 13/12)
+Réglages › Trafic web, « Adresses des clients » :
+- **Entières** (par défaut) ;
+- **Masquées** : IPv4 sans le dernier nombre (`203.0.113.x`), IPv6
+  limitée au /48 ; les classements regroupent alors par bloc ;
+- **Non gardées** : seulement le pays et le type de logiciel ; plus de
+  classement « Clients », ni d'adresse dans le défilé.
+- Le masquage est fait **par l'agent**, avant l'envoi : une adresse
+  masquée ne quitte jamais la machine. Le pays est calculé par le
+  serveur sur l'adresse reçue (entière ou bloc : le bon pays dans
+  presque tous les cas).
+- Changer le réglage ne réécrit pas l'historique : un bouton « Masquer
+  aussi l'historique » (administrateur, confirmation) le fait.
+- Coût : aucun (quelques octets de configuration, un calcul par ligne
+  négligeable).
