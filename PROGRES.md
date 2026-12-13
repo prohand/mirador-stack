@@ -3432,6 +3432,12 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   débits en direct, exports (SVG, PNG, draw.io, GraphML, CSV, JSON).
   Serveur, collecteur (SNMP v1/v2c, topologie, vSphere) et agents à
   mettre à jour. Binaires et image signés (28 fichiers, tag sur `main`).
+- **0.8.1** (13/12, PR #174) : silences et maintenances modifiables
+  (SPEC § 215) ; sélecteur de machines pour grand parc, Modifier partout,
+  inhibitions sans PromQL (SPEC § 216) ; schéma réseau corrigé : VPS dans
+  leur site, VM sous leur hôte, un seul débit par port, accès Internet
+  direct, ponts internes ignorés, OPNsense (Telegraf) en routeur, LAG et
+  table des MAC UniFi (SPEC § 217). Serveur et collecteur à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
