@@ -13655,7 +13655,7 @@ réécriture trop lourde) et htmx (6 % du JavaScript remplacé seulement).
 - Navigateur (Chromium) : 37 pages ouvertes sur le banc de test, script
   chargé partout, aucune erreur JavaScript ; Ctrl+K ouvre « Aller à ».
 
-## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait et validé le 13/12 ; lot 5 (autres hyperviseurs) fait, à valider]**
+## 214. Schéma réseau (demande du 12/12, maquettes validées le 12/12) **[Lots 1 et 2 et onglet Débits faits et validés ; lot 3 fait et validé le 13/12 ; lot 4 fait et validé le 13/12 ; lot 5 (autres hyperviseurs) fait et validé le 13/12]**
 
 Demande : « un module qui génère un schéma réseau en fonction de ce qu'il y a
 sur l'application ». Réponses du 12/12 : vues logique **et** physique ;
@@ -13726,7 +13726,7 @@ un hôte, « + N autres ».
 3. Autres hyperviseurs (sources d'invités) : **fait et validé** (13/12) :
    ESXi par l'API vSphere (collecteur), Hyper-V (agent Windows),
    instantanés et points de contrôle, tout adapté aux sites et au parc
-   (§ 214.8). Puis (lot 5, 13/12, à valider, § 214.10) : libvirt/KVM,
+   (§ 214.8). Puis (lot 5, validé le 13/12, § 214.10) : libvirt/KVM,
    Incus/LXD, LXC, systemd-nspawn, Podman. Restent : bhyve et jails.
 4. **Fait et validé** (13/12, § 214.9) : exports (notés dans l'audit) : SVG, PNG, draw.io, GraphML, CSV et
    JSON ; zoom et plein écran. La couleur selon le débit est **faite**
@@ -14268,7 +14268,7 @@ Parc simulé : 200 machines, 2 000 adresses IPAM, 100 invités,
 - Fichiers draw.io ouverts et redessinés pour vérifier le placement
   (vues physique et hébergement).
 
-### 214.10 Lot 5 : libvirt/KVM, Incus/LXD, nspawn, Podman (13/12) **[fait, à valider]**
+### 214.10 Lot 5 : libvirt/KVM, Incus/LXD, nspawn, Podman (13/12, validé le 13/12)
 
 Demande du 13/12 : « Fais tout comme tu le souhaites » (plan proposé :
 libvirt, Incus/LXD, nspawn, Podman ; bhyve et jails plus tard ; pas de

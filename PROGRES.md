@@ -3275,7 +3275,7 @@ après installation** (CPU du serveur sur le VPS).
   (simulation locale) : 6 téléchargements, zoom, plein écran, volet,
   retour arrière, page sans JS.
 
-## Schéma réseau, lot 5 : libvirt/KVM, Incus/LXD, nspawn, Podman (SPEC § 214.10) **[À valider]**
+## Schéma réseau, lot 5 : libvirt/KVM, Incus/LXD, nspawn, Podman (SPEC § 214.10) **[Validé le 13/12, pas de vrai hôte pour essayer]**
 
 - **Demande** : « Fais tout comme tu le souhaites » (13/12).
 - **Ce qui marche tout seul**, dans Schéma réseau › Hébergement :
