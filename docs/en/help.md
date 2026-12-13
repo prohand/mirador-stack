@@ -323,7 +323,9 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **What it is**: the *Network map* page, drawn automatically from what
   mirador already knows (SPEC § 214). Can be turned off in
   Settings › Interface › Modules: unchecked, nothing is computed or read.
-- **Logical**: IPAM subnets and their addresses.
+- **Logical**: IPAM subnets and their addresses. A subnet without a
+  name shows its prefix (give it a name in the IPAM). Machines' internal
+  bridges (Docker, LXD, Incus, libvirt…) are ignored.
 - **Hosting**: hosts, VMs, LXC and containers. Sources: Proxmox, ESXi,
   Hyper-V, libvirt/KVM, Incus, LXD, LXC, nspawn, Docker and Podman (see
   [Linux hypervisors](help.md#hyperviseurs-linux)).
@@ -335,6 +337,11 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   - UniFi controller (access points, switches, wired and Wi-Fi clients).
   - Solid line: cable seen; dashed: deduced (unmanaged switch when
     several devices are behind one port, VM without an agent).
+  - Known VMs and containers (Hosting tab): placed under their host, not
+    on the switch port; the port's throughput is the host's.
+  - **Direct Internet access**: machines with no known switch whose
+    default route leaves through a public address (VPS); *Unknown
+    connection*: the other machines whose cable is not known.
 - **Alert** *LienPlusLent* (warning): connected port whose speed has
   been lower than usual (highest of the last 7 days) for 15 min, often
   a damaged cable or a loose plug. The link turns orange on the map.
@@ -345,7 +352,8 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   - ↓ to the device, ↑ to its parent (bit/s).
   - Throughput read on switch ports (SNMP, UniFi), otherwise on the
     machine's main network card (agent). The WAN is shown if the router
-    has the agent.
+    has the agent. VMs: throughput of their own card (agent), otherwise
+    none; VPS: throughput of their card.
   - Click a device: its throughput and the last hour's curve.
 
 <a id="schema-export"></a>

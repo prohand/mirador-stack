@@ -417,7 +417,12 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 		index[r.Prefixe] = len(cadres)
 		cadres = append(cadres, cadreLogique{cle: "r:" + r.Prefixe.String(), reseau: r, site: r.Site})
 	}
-	// Adresses publiques : un cadre par site (VPS rangés avec leur site).
+	// Adresses publiques : un cadre par site (VPS rangés avec leur site :
+	// celui de l'adresse, sinon celui de sa machine, comme la vue physique).
+	siteMachine := map[string]string{}
+	for _, m := range ms {
+		siteMachine[m.Nom] = m.Site
+	}
 	publiques := map[string]*cadreLogique{}
 	var sitesPub []string
 	vues := map[netip.Addr]bool{}
@@ -427,14 +432,15 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 			continue
 		}
 		if !ipam.Privee(a.IP) {
-			if e.site == "" || a.Site == e.site {
+			st := premierNonVide(a.Site, siteMachine[a.Machine])
+			if e.site == "" || st == e.site {
 				if _, dedans := donnees.ReseauDe(a.IP); !dedans {
 					vues[a.IP] = true
-					pub := publiques[a.Site]
+					pub := publiques[st]
 					if pub == nil {
-						pub = &cadreLogique{cle: "p:" + a.Site, publique: true, site: a.Site}
-						publiques[a.Site] = pub
-						sitesPub = append(sitesPub, a.Site)
+						pub = &cadreLogique{cle: "p:" + st, publique: true, site: st}
+						publiques[st] = pub
+						sitesPub = append(sitesPub, st)
 					}
 					pub.adresses = append(pub.adresses, a)
 				}
@@ -552,8 +558,8 @@ func (q *req) titreCadre(cl cadreLogique) (titre, sous string) {
 			titre = fmt.Sprintf("VLAN %d", r.VLAN)
 		}
 	}
-	if titre == "" {
-		titre = r.Prefixe.String()
+	if titre == "" { // sans nom : le préfixe en titre, pas répété dessous
+		return r.Prefixe.String(), ""
 	}
 	return titre, r.Prefixe.String()
 }
@@ -603,7 +609,9 @@ func (c *Console) dessinLogique(q *req, e etatSchema, cadres []cadreLogique, eta
 			titre, nom = q.T("SANS SITE"), q.T("Sans site")
 		}
 		iz, y0 := len(d.Zones), y
-		if seulesPubliques(du) {
+		// VPS sans site : « hors site » ; ceux d'un site gardent son nom,
+		// comme dans la vue physique (retour du 13/12).
+		if st == "" && seulesPubliques(du) {
 			titre = q.T("HORS SITE")
 		}
 		y = c.arbreLogique(q, e, d, du, nom, marge+pad, schemaLargeur-2*marge-2*pad, y+20, etats)

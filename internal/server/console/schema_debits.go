@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -147,7 +148,7 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 			l.bas, l.haut, l.aDebit, l.cleDebit = x[1], x[0], true, cp
 		} else if x := complet(ce); x != nil {
 			l.bas, l.haut, l.aDebit, l.cleDebit, l.inverse = x[0], x[1], true, ce, true
-		} else if a.machine != "" && !infra(a.genre) && len(sansCompteur) < maxCartesDebits {
+		} else if a.machine != "" && (!infra(a.genre) || a.genre == genreHote) && len(sansCompteur) < maxCartesDebits {
 			sansCompteur = append(sansCompteur, a)
 		}
 	}
@@ -165,6 +166,13 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 	}
 	for _, r := range routeurs {
 		noms = append(noms, r.machine)
+	}
+	// Machines en accès Internet direct (VPS) : leur carte est leur WAN.
+	for i, m := range p.directes {
+		if i >= maxCartesDebits {
+			break
+		}
+		noms = append(noms, m.Nom)
 	}
 	cartes := map[string]*[3]float64{} // machine → reçu, envoyé (bit/s), vitesse (Mbit/s)
 	carte := func(m string) *[3]float64 {
@@ -195,7 +203,15 @@ func (c *Console) lireDebits(ctx context.Context, t time.Time, p *physique) []wa
 			}
 		}
 	}
-	for _, l := range p.liens {
+	p.liensDirects = map[string]*lienPhys{}
+	for _, m := range p.directes {
+		l := &lienPhys{occ: -1, cleDebit: "a:" + m.Nom, inverse: true}
+		if x := cartes[m.Nom]; x != nil && x[0] >= 0 && x[1] >= 0 {
+			l.bas, l.haut, l.aDebit, l.vitesse = x[0], x[1], true, x[2]
+		}
+		p.liensDirects[m.Nom] = l
+	}
+	for _, l := range slices.Concat(p.liens, slices.Collect(maps.Values(p.liensDirects))) {
 		if l.aDebit && l.vitesse > 0 {
 			l.occ = max(l.bas, l.haut) / (l.vitesse * 1e6)
 		}
@@ -361,15 +377,20 @@ func (c *Console) voletDebits(q *req, e etatSchema, p *physique, etats etatsAler
 		cle = "m:" + nom
 	}
 	a := p.parCle[cle]
-	if a == nil || a.parent == nil || a.lien == nil || !a.lien.aDebit {
+	var l *lienPhys
+	switch {
+	case a != nil && a.parent != nil && a.lien != nil && a.lien.aDebit:
+		l = a.lien
+	case a == nil && p.liensDirects[strings.TrimPrefix(cle, "m:")] != nil && p.liensDirects[strings.TrimPrefix(cle, "m:")].aDebit:
+		l = p.liensDirects[strings.TrimPrefix(cle, "m:")] // accès Internet direct
+	default:
 		return v
 	}
-	l := a.lien
 	ld := ligneVolet{Nom: q.T("Débit"), Valeur: "↓ " + q.debitCourt(l.bas) + "bit/s ↑ " + q.debitCourt(l.haut) + "bit/s"}
 	if l.occ >= 0 {
 		ld.Pastille, ld.Classe = q.Tf("%s du lien", pctOcc(l.occ)), pastilleOcc(l.occ)
 	}
-	i := slices.IndexFunc(v.Lignes, func(x ligneVolet) bool { return x.Nom == q.T("Branché sur") })
+	i := slices.IndexFunc(v.Lignes, func(x ligneVolet) bool { return x.Nom == q.T("Branché sur") || x.Nom == q.T("Accès") })
 	v.Lignes = slices.Insert(v.Lignes, i+1, ld)
 	v.Courbe = c.courbeDebit(q.r.Context(), q, l)
 	if v.Courbe != "" {

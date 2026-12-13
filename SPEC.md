@@ -14573,3 +14573,104 @@ Réponse : « 1 tout / 2 fais comme tu veux / 3 le mieux ».
 - `flotte` : `AjouterSSHConnues`, `ModifierSSHConnue` (doublon, ligne
   inconnue). `notif` : `TestViserInhibition`.
 - `go test ./...`, `make verif`, gosec ; démo dans Chromium.
+
+## 217. Schéma réseau : VPS, VM sous leur hôte, débits, ponts internes (retour du 13/12) **[Fait, à valider]**
+
+Retour de l'utilisateur, captures à l'appui :
+- VPS marqués « HORS SITE » dans la vue logique, alors que la vue
+  physique les range dans leur site ;
+- deux machines en « Branchement inconnu » ; les machines en accès
+  Internet direct (VPS) aussi, débit compris ;
+- le débit d'un hôte Proxmox entier recopié sur chacune de ses VM ;
+- un sous-réseau « lxdbr0 de z2m » (pont LXD interne à la machine z2m) ;
+- un réseau nommé « ens18 de ansible » (nom d'une machine, pas du réseau).
+
+### 217.1 Causes
+- Vue logique : un site qui n'avait que des adresses publiques était
+  titré « HORS SITE » même s'il avait un nom ; le site d'une adresse
+  publique ne venait que de l'IPAM (pas de la machine).
+- IPAM : les adresses des agents étaient lues sur toutes les interfaces,
+  ponts internes compris ; un réseau trouvé par les agents était nommé
+  « <interface> de <première machine> ».
+- Vue physique : UniFi donne à chaque VM le port de son hôte. Chaque VM
+  était un lien vers ce port, avec les compteurs du port (le débit de
+  l'hôte). Une VM avec agent comptait comme un appareil physique.
+- Une machine sans switch connu allait toujours en « Branchement
+  inconnu », même un VPS.
+
+### 217.2 Ce qui est fait
+1. **Vue logique** : « HORS SITE » seulement pour les adresses sans site ;
+   site d'une adresse publique = celui de l'adresse, sinon celui de sa
+   machine. Réseau sans nom : le préfixe en titre, sans le répéter dessous.
+2. **IPAM** :
+   - adresses des agents sur les ponts internes ignorées dès la requête
+     (`docker*`, `br-*`, `veth*`, `cni*`, `virbr*`, `lxcbr*`, `lxdbr*`,
+     `incusbr*`, `podman*`, `cali*`, `flannel*` ; pas `vmbr*` : pont
+     Proxmox qui porte l'adresse de l'hôte) ; même liste pour les voisins ;
+   - ce que l'ancienne version avait enregistré sur ces ponts (adresses,
+     réseau « lxdbr0 de z2m ») est retiré au tour suivant, sans attendre
+     la fin de l'historique ; jamais un réseau créé à la main ;
+   - plus de nom « interface de machine » : le nom vient d'une étendue
+     DHCP (Leazone), d'un VLAN nommé ou d'une note ; les anciens noms
+     sont effacés au tour suivant. Page IPAM : « sans nom : en donner un
+     ci-dessous ».
+3. **Vue physique** :
+   - VM et conteneurs connus de la vue Hébergement (Proxmox, libvirt,
+     Hyper-V, ESXi, Incus…) rangés sous leur hôte (lien « héberge ») ;
+     l'hôte devient un nœud qui porte ses invités ; s'il n'était vu qu'à
+     travers eux, il prend leur port ;
+   - port qui porte plusieurs appareils : un hôte prend le port et les
+     adresses de VM passent dessous (déduites) ; sinon un switch non géré
+     déduit (appareils physiques), ou un « Hôte de VM (déduit) » (rien
+     que des adresses de VM) ;
+   - **Accès Internet direct** : machine sans switch connu dont l'adresse
+     IPv4 de la route par défaut est publique ; zone à part dans son site,
+     volet, export (Internet → machine, lien WAN).
+4. **Débits** : le débit d'un port n'est dessiné qu'une fois ; une VM
+   montre le débit de sa propre carte (agent), sinon rien ; un VPS, celui
+   de sa carte (zone, volet avec la courbe, export).
+
+### 217.3 Choix
+- Hôte des VM pris dans les données de la vue Hébergement (déjà lues,
+  20 s de cache) plutôt que deviné : exact, et générique (toute
+  plateforme de cette vue). Repli sur les adresses MAC de VM (préfixes des
+  hyperviseurs, adresses administrées localement) pour les VM sans agent
+  et sans nom connu.
+- Pas de nom automatique de réseau plutôt qu'un nom inventé : le préfixe
+  est juste ; le nom saisi (note) reste prioritaire.
+- Accès direct : adresse IPv4 publique de la route par défaut (série
+  `mirador_adresse_info{principale="1"}`, déjà envoyée), pas la dernière
+  adresse vue par le serveur (une machine du LAN derrière une box a
+  aussi une adresse publique vue de l'extérieur).
+- Ménage des ponts : une fois au tour IPAM, quelques lignes lues ; rien à
+  faire chez l'utilisateur.
+
+### Coût (mesuré, `TestCoutSchemaReseau`, MIRADOR_MESURE=1)
+200 machines, 5 hôtes Proxmox de 20 invités, 10 switchs SNMP (cache des
+requêtes gardé, avant → après) :
+| Vue | Temps | Alloué / page |
+|---|---|---|
+| Physique | 28,5 → 28,9 ms | 12,3 → 13,0 Mio |
+| Débits | 28,6 → 30,5 ms | 12,9 → 13,8 Mio |
+- Une requête en plus (adresses de la route par défaut) et les invités
+  (déjà dans le cache de la vue Hébergement). RAM gardée, disque, agent :
+  aucun changement. IPAM : moins de séries lues (ponts ignorés).
+
+### Menaces
+- Aucune entrée nouvelle : seulement des métriques déjà relevées ; les
+  noms (VM, UniFi) passent par l'échappement du dessin.
+- Ménage IPAM : seulement les lignes non revues à ce tour, sur un nom ou
+  une interface de pont interne connu ; jamais un réseau créé à la main.
+- Un invité ne peut pas « voler » un port : il passe sous un hôte qui est
+  une machine du parc approuvée, nommé par l'hyperviseur.
+
+### Tests
+- `ipam` : `TestPontsInternesEtNoms` (ménage, réseau manuel et vrai
+  réseau gardés, nom vidé), `TestInterfacesVirtuelles` ; tests existants
+  mis à jour (plus de nom « eth0 de nas »).
+- `console` : `TestSchemaHotesEtPortsPartages` (cas des captures : hôte
+  Proxmox et VM sur un port UniFi, VM sans agent, adresse de VM, deux
+  appareils sur un port, VPS ; débit du port dessiné une seule fois ;
+  volets ; export), `TestSchemaReseauLogique` (SITE OVH, HORS SITE sans
+  site, réseau sans nom, page IPAM).
+- `go test ./...`, `make verif`, gosec ; rendu vérifié dans Chromium.

@@ -560,7 +560,7 @@ func (c *Console) pageIpamReseau(q *req) {
 		for i, x := range d.Libres {
 			d.Libres[i] = strings.Replace(x, " à ", q.T(" à "), 1)
 		}
-		c.rendre(q, "ipam-reseau", d.Nom, "ipam", d)
+		c.rendre(q, "ipam-reseau", premierNonVide(d.Nom, d.Prefixe), "ipam", d)
 		return
 	}
 	var gardees []ipam.Adresse
@@ -605,7 +605,7 @@ func (c *Console) pageIpamReseau(q *req) {
 		base.Set("page", strconv.Itoa(d.Page+1))
 		d.Suivante = "/ipam/subnet?" + base.Encode()
 	}
-	c.rendre(q, "ipam-reseau", d.Nom, "ipam", d)
+	c.rendre(q, "ipam-reseau", premierNonVide(d.Nom, d.Prefixe), "ipam", d)
 }
 
 // garderToutes : filtres « source », « VLAN » et « type » (privées /

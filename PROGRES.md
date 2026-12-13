@@ -3350,6 +3350,26 @@ après installation** (CPU du serveur sur le VPS).
   « Nouveau silence », chercher une machine, filtrer par site, cliquer
   « + tout le site » ; ouvrir une inhibition existante avec « Modifier ».
 
+## Schéma réseau : VPS, VM sous leur hôte, débits (SPEC § 217) **[À valider]**
+
+- **Demande** (13/12, captures) : VPS « hors site », branchements
+  inconnus, débit d'un hôte recopié sur ses VM, « lxdbr0 de z2m »,
+  réseau « ens18 de ansible ».
+- **Vue logique** : les VPS gardent leur site ; « HORS SITE » seulement
+  sans site ; réseau sans nom : son préfixe.
+- **IPAM** : ponts internes (Docker, LXD, Incus…) ignorés, l'ancien
+  « lxdbr0 de z2m » retiré au tour suivant ; plus de nom « interface de
+  machine ».
+- **Vue physique** : VM rangées sous leur hôte ; un port partagé n'a
+  qu'un débit (l'hôte, ou un switch non géré déduit) ; zone « Accès
+  Internet direct » pour les VPS, avec leur débit.
+- **Mesures** : vue physique 28,5 → 28,9 ms, Débits 28,6 → 30,5 ms
+  (200 machines, cache gardé). Objectifs respectés.
+- Tests : `go test ./...`, `make verif`, gosec ; rendu vérifié.
+- À vérifier après la mise à jour : `collecteur-lan` et `fw` quittent
+  « Branchement inconnu » s'ils sont des VM de l'hôte (ou passent en
+  « Accès Internet direct » si leur route par défaut est publique).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

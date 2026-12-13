@@ -24,10 +24,12 @@ const (
 )
 
 // interfacesVirtuelles : ponts et liens des conteneurs et des VM locales
-// (Docker, Podman, LXC, libvirt, Kubernetes). Leurs voisins sont des
-// conteneurs de la machine elle-même, pas des appareils du réseau : on les
-// ignore dès la requête (moins de séries lues).
-const interfacesVirtuelles = `docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|podman.*|cali.*|flannel.*`
+// (Docker, Podman, LXC, LXD, Incus, libvirt, Kubernetes). Leurs adresses et
+// leurs voisins sont internes à la machine (réseau de ses conteneurs), pas
+// le réseau local : on les ignore dès la requête (moins de séries lues).
+// Les ponts Proxmox (vmbr*) ne sont pas dedans : ils portent l'adresse de
+// l'hôte sur le vrai réseau.
+const interfacesVirtuelles = `docker.*|br-.*|veth.*|cni.*|virbr.*|lxcbr.*|lxdbr.*|incusbr.*|podman.*|cali.*|flannel.*`
 
 // lireVoisins : voisins vus par les agents et les collecteurs
 // (mirador_voisin_info). Pas de nom ni de machine : un voisin qui est une

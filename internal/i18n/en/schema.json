@@ -189,5 +189,11 @@
   "contient": "contains",
   "câble": "cable",
   "héberge": "hosts",
-  "Schéma réseau exporté (%s)": "Network map exported (%s)"
+  "Schéma réseau exporté (%s)": "Network map exported (%s)",
+  "Accès Internet direct (%d)": "Direct Internet access (%d)",
+  "Hôte de VM (déduit)": "VM host (deduced)",
+  "Internet direct : adresse publique sur sa route par défaut (VPS, hébergeur)": "Direct Internet: public address on its default route (VPS, hosting provider)",
+  "accès Internet direct": "direct Internet access",
+  "hôte de VM": "VM host",
+  "hôte des VM (vue Hébergement)": "host of the VMs (Hosting view)"
 }
