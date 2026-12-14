@@ -323,4 +323,13 @@ func TestAppliquerTraficWeb(t *testing.T) {
 	if !strings.Contains(","+protocole.Capacites+",", ",web,") {
 		t.Error("capacité « web » non annoncée")
 	}
+	// Lot 2 : détail coupé, adresses masquées ; valeur inconnue refusée.
+	d, _ = Decoder(strings.NewReader(`{"trafic_web":true,"trafic_web_sans_detail":true,"trafic_web_adresses":"masquees"}`))
+	if a, err := Appliquer(base(), d); err != nil || !a.TraficWebSansDetail || a.TraficWebAdresses != "masquees" {
+		t.Errorf("détail : %v %q %v", a.TraficWebSansDetail, a.TraficWebAdresses, err)
+	}
+	d, _ = Decoder(strings.NewReader(`{"trafic_web_adresses":"tout"}`))
+	if _, err := Appliquer(base(), d); err == nil {
+		t.Error("réglage d'adresses inconnu accepté")
+	}
 }

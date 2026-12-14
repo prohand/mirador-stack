@@ -4,6 +4,7 @@ package flotte
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -128,4 +129,51 @@ func TestDirectModeReseau(t *testing.T) {
 	}
 	hub.Desabonner(p)
 	hub.Desabonner(a)
+}
+
+// Trafic web en direct (SPEC § 219, lot 2) : mode « web » demandé ;
+// lignes remises à l'heure du serveur ; trafic web refusé quand aucune
+// page Trafic web ne regarde ; relevé trop gros ou invalide refusé.
+func TestDirectModeWeb(t *testing.T) {
+	b := nouveauBanc(t)
+	hub := direct.Nouveau()
+	b.f.opt.Direct = hub
+	token, _ := TokenManuel(ctx, b.db, "pc", "admin", t0)
+	id, _ := IDMachine(ctx, b.db, "pc")
+	web := func(t int64, code int) []byte {
+		return []byte(`{"t":` + strconv.FormatInt(t, 10) + `,"cpu":0,"coeurs":0,"charge":0,"mem_utilisee":0,"mem_totale":0,"net_recu":1,"net_envoye":1,"disque_lu":0,"disque_ecrit":0,"reseau":true,` +
+			`"web":{"vues":1,"sites":[{"site":"a.example.org","serveur":"nginx","classes":[1,0,0,0,0,0],"envoye":10,"seaux":[1,0,0,0,0,0,0,0,0]}],` +
+			`"lignes":[{"t":` + strconv.FormatInt(t-500, 10) + `,"site":"a.example.org","chemin":"/","code":` + strconv.Itoa(code) + `,"duree":0.01,"octets":10}]}}`)
+	}
+	// Une page de la machine seulement : trafic web non gardé.
+	p, _, _ := hub.Abonner(id)
+	if w := b.requete(http.MethodPost, protocole.CheminDirect, token, web(1000, 200), ""); w.Code != http.StatusNoContent || len(hub.WebDepuis(id, 0)) != 0 {
+		t.Fatalf("sans page Trafic web : %d, %d gardé(s)", w.Code, len(hub.WebDepuis(id, 0)))
+	}
+	hub.Desabonner(p)
+	a, _ := hub.AbonnerWeb([]int64{id})
+	defer hub.Desabonner(a)
+	w := b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "")
+	if w.Header().Get(protocole.EnteteDirectMode) != protocole.DirectModeWeb {
+		t.Fatalf("configuration : mode %q", w.Header().Get(protocole.EnteteDirectMode))
+	}
+	if w = b.requete(http.MethodPost, protocole.CheminDirect, token, web(1000, 200), ""); w.Code != http.StatusNoContent {
+		t.Fatalf("relevé web : %d %s", w.Code, w.Body)
+	}
+	pts := hub.WebDepuis(id, 0)
+	if len(pts) != 1 || pts[0].Web.Vues != 1 {
+		t.Fatalf("gardés : %+v", pts)
+	}
+	// Heure de l'agent 1 000 ms, ligne à 500 ms : 500 ms avant l'heure du serveur.
+	if l := pts[0].Web.Lignes[0]; pts[0].T-l.T != 500 {
+		t.Errorf("ligne : %d ms avant le relevé, attendu 500", pts[0].T-l.T)
+	}
+	if w = b.requete(http.MethodPost, protocole.CheminDirect, token, web(1000, 1200), ""); w.Code != http.StatusBadRequest {
+		t.Errorf("code 1200 accepté : %d", w.Code)
+	}
+	gros := append([]byte(`{"t":1,"web":{"vues":0},"x":"`), []byte(strings.Repeat("a", protocole.TailleMaxDirectWeb))...)
+	gros = append(gros, []byte(`"}`)...)
+	if w = b.requete(http.MethodPost, protocole.CheminDirect, token, gros, ""); w.Code != http.StatusBadRequest {
+		t.Errorf("relevé de plus de 48 Kio accepté : %d", w.Code)
+	}
 }

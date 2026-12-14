@@ -147,6 +147,11 @@ type donneesTW struct {
 	Vide                bool
 	Erreur              string
 	Retour              string // adresse de la page (retour des formulaires)
+	Direct              *donneesDirectTW
+	// Réglage « Chemins, adresses et défilé » (carte des administrateurs).
+	SansDetail    bool
+	Adresses      string // "", masquees, aucune
+	ChoixAdresses [][2]string
 }
 
 func (c *Console) routesTraficWeb() {
@@ -154,6 +159,8 @@ func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("POST /web-traffic/source", c.admin(c.postSourceTW))
 	c.mux.HandleFunc("POST /web-traffic/machine", c.admin(c.postMachineTW))
 	c.mux.HandleFunc("POST /web-traffic/erase", c.admin(c.postEffacerTW))
+	c.mux.HandleFunc("GET /web-traffic/live", c.lecture(c.fluxDirectTW))
+	c.mux.HandleFunc("POST /web-traffic/detail", c.admin(c.postDetailTW))
 }
 
 // traficWebActif : module « Trafic web » coché (Réglages › Interface ›
@@ -208,8 +215,13 @@ func (c *Console) donneesTraficWeb(q *req) donneesTW {
 		}
 	}
 	d.Periode, d.NomPeriode = p.Cle, q.V(p.Nom)
+	enDirect := choix == periodeDirectTW
+	if enDirect {
+		d.Periode, d.NomPeriode = periodeDirectTW, q.T("En direct")
+	}
+	d.Periodes = append(d.Periodes, lienFlux{"● " + q.T("En direct"), lienTW(v, "periode", periodeDirectTW), enDirect})
 	for _, x := range periodesTW {
-		d.Periodes = append(d.Periodes, lienFlux{q.V(x.Nom), lienTW(v, "periode", x.Cle), x.Cle == p.Cle})
+		d.Periodes = append(d.Periodes, lienFlux{q.V(x.Nom), lienTW(v, "periode", x.Cle), !enDirect && x.Cle == p.Cle})
 	}
 	d.Retour = lienTW(v, "", "")
 	d.LienSansSite = lienTW(v, "site", "")
@@ -223,6 +235,10 @@ func (c *Console) donneesTraficWeb(q *req) donneesTW {
 
 	// Sources : listes des filtres et carte « Sources trouvées ».
 	c.sourcesTW(ctx, q, &d)
+	if enDirect {
+		c.vueDirectTW(q, &d, v)
+		return d
+	}
 
 	// Points alignés sur le pas : la même grille que le lecteur.
 	fin := q.t.Truncate(p.Pas)
@@ -952,6 +968,9 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 		ids[m.Nom] = m
 	}
 	reg, _ := traficweb.Lire(ctx, c.db)
+	d.SansDetail, d.Adresses = reg.SansDetail, reg.Adresses
+	d.ChoixAdresses = [][2]string{{traficweb.AdressesEntieres, q.T("entières")}, {traficweb.AdressesMasquees, q.T("masquées (192.0.2.x, IPv6 en /48)")},
+		{traficweb.AdressesAucune, q.T("non gardées")}}
 	par := map[string]*machineTW{}
 	machine := func(nom string) *machineTW {
 		if m := par[nom]; m != nil {

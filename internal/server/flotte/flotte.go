@@ -214,11 +214,17 @@ func erreur(w http.ResponseWriter, code int, msg string) {
 
 // lireJSON lit un petit document JSON, champs inconnus refusés.
 func lireJSON(r *http.Request, v any) error {
-	brut, err := io.ReadAll(io.LimitReader(r.Body, protocole.TailleMaxDemande+1))
+	return lireJSONTaille(r, v, protocole.TailleMaxDemande)
+}
+
+// lireJSONTaille : comme lireJSON, avec une autre taille maximale (relevé
+// du direct avec le trafic web).
+func lireJSONTaille(r *http.Request, v any, max int) error {
+	brut, err := io.ReadAll(io.LimitReader(r.Body, int64(max)+1))
 	if err != nil {
 		return err
 	}
-	if len(brut) > protocole.TailleMaxDemande {
+	if len(brut) > max {
 		return errors.New("demande trop grosse")
 	}
 	dec := json.NewDecoder(bytes.NewReader(brut))

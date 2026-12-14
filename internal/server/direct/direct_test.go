@@ -189,3 +189,69 @@ func TestHubReseau(t *testing.T) {
 		t.Error("51e page acceptée")
 	}
 }
+
+// Page Trafic web (SPEC § 219, lot 2) : mode demandé à l'agent selon les
+// pages ouvertes, trafic web gardé 2 min à part.
+func TestHubWeb(t *testing.T) {
+	h := Nouveau()
+	m := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	h.maintenant = func() time.Time { return m }
+	if h.Mode(1) != "" {
+		t.Fatal("mode sans page")
+	}
+	w, ok := h.AbonnerWeb([]int64{1, 2})
+	if !ok || h.Mode(1) != protocole.DirectModeWeb || h.Reseau(1) {
+		t.Fatalf("page Trafic web : %v %q", ok, h.Mode(1))
+	}
+	bp, _ := h.AbonnerReseau([]int64{1})
+	if h.Mode(1) != "reseau,web" || h.Mode(2) != protocole.DirectModeWeb {
+		t.Errorf("avec Bande passante : %q %q", h.Mode(1), h.Mode(2))
+	}
+	p, _, _ := h.Abonner(1)
+	if h.Mode(1) != "complet,web" {
+		t.Errorf("avec la page de la machine : %q", h.Mode(1))
+	}
+	// Relevé avec trafic web : gardé à part, retiré du relevé de la page.
+	h.Recevoir(1, protocole.Direct{T: 1000, CPU: 5, Web: &protocole.DirectWeb{Vues: 3}})
+	if d := <-p.C; d.Web != nil || d.CPU != 5 {
+		t.Errorf("page de machine : %+v", d)
+	}
+	if d, _ := h.Dernier(1); d.Web != nil {
+		t.Error("trafic web gardé dans les relevés")
+	}
+	ligne := []protocole.DirectLigne{{Site: "a"}}
+	for i := int64(2); i <= GardesWeb+10; i++ {
+		h.Recevoir(1, protocole.Direct{T: i * 1000, Web: &protocole.DirectWeb{Vues: int(i), Lignes: ligne,
+			Sites: []protocole.DirectWebSite{{Site: "a"}}, Clients: []protocole.DirectCompte{{Nom: "x", N: 1}}}})
+	}
+	pts := h.WebDepuis(1, 0)
+	if len(pts) != GardesWeb || pts[len(pts)-1].Web.Vues != GardesWeb+10 || pts[0].T != 11000 {
+		t.Fatalf("gardés : %d, premier %d", len(pts), pts[0].T)
+	}
+	// Détail (lignes, classements) : les DetailWeb derniers seulement ; les
+	// compteurs des sites restent.
+	for i, p := range pts {
+		detail := p.Web.Lignes != nil || p.Web.Clients != nil
+		if detail != (i >= len(pts)-DetailWeb) || len(p.Web.Sites) != 1 {
+			t.Fatalf("relevé %d sur %d : détail %v, %d site(s)", i, len(pts), detail, len(p.Web.Sites))
+		}
+	}
+	if n := len(h.WebDepuis(1, (GardesWeb+8)*1000)); n != 2 {
+		t.Errorf("depuis : %d", n)
+	}
+	h.Desabonner(p)
+	h.Desabonner(bp)
+	if h.Mode(1) != protocole.DirectModeWeb {
+		t.Errorf("après fermeture des autres pages : %q", h.Mode(1))
+	}
+	h.Desabonner(w)
+	if h.Mode(1) != "" || h.NbAbonnes() != 0 {
+		t.Errorf("tout fermé : %q, %d", h.Mode(1), h.NbAbonnes())
+	}
+	// Direct fini depuis plus de 10 min : relevés web rendus.
+	m = m.Add(20 * time.Minute)
+	h.Signal(3) // ménage
+	if len(h.WebDepuis(1, 0)) != 0 {
+		t.Error("trafic web gardé après le direct")
+	}
+}

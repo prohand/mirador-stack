@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lots 2 à 4 à venir]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lots 3 et 4 à venir]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -15109,6 +15109,95 @@ anglais, `quantileSeaux` contre Prometheus, mesures
 (`MIRADOR_MESURE=1`). Script : essayé dans un conteneur de test (droits
 posés, lien piège vers `/etc/shadow` refusé, fichier recréé lisible,
 `/var/lib/docker` refusé, tout retiré ensuite).
+
+### 219.12 Lot 2 fait (14/12) : direct et défilé
+
+**Ce que voit l'utilisateur** : page Trafic web, période **« ● En
+direct »** (avant 15 min). Bandeau comme Bande passante (pause, « s'arrête
+dans », « Continuer en direct ») ; 4 chiffres sur les 10 dernières
+secondes (requêtes/s et pointe sur 60 s, part des 5xx et des 4xx, p95 et
+médiane, débit envoyé) ; barres empilées par famille de codes, une par
+seconde sur 60 s ; tableau des sites (10 s) ; classements des 10
+dernières secondes : chemins, clients (drapeau du pays si la GeoIP est
+active, ⚠ pour une adresse qui ne reçoit que des 4xx : balayage
+probable), logiciels, méthodes et codes ; **défilé** des requêtes (200
+lignes, la plus récente en haut, case « Erreurs seulement »). Filtres
+Machine, Serveur, Site gardés (les classements restent ceux de toute la
+machine : l'agent ne les range pas par site, la page le dit).
+
+**Comment** (aucun port ouvert chez l'agent, même chemin que le direct
+des machines, § 97) :
+- la page ouvre **un seul flux** (`GET /web-traffic/live`, SSE) ; le
+  serveur choisit lui-même les machines (journal d'accès suivi, agent à
+  jour, non exclue ; 20 au plus) et prend **une** place parmi les 50
+  pages en direct (`AbonnerWeb`) ;
+- l'agent reçoit le mode `web` (en-tête `X-Mirador-Direct-Mode`, avec
+  `reseau` ou `complet` si une autre page regarde aussi) et ajoute à son
+  relevé de la seconde un bloc `web` : sites (20 ; au-delà additionnés
+  dans « autres », totaux justes), 5 classements de 10, et **50 lignes**
+  au plus (tirées au hasard au-delà : la page dit « échantillon ») ;
+- **hors direct, l'agent ne capte rien** : un seul test d'un booléen par
+  requête. La capture démarre à la demande et s'arrête (mémoire rendue)
+  dès que la page ferme ;
+- le serveur garde **60 s** de relevés web par machine en mémoire
+  (jamais dans la base), le détail (lignes, classements) seulement sur
+  les **10 dernières secondes** ; chaque seconde il additionne les
+  machines et pousse un message (quantiles calculés sur les seaux, comme
+  l'historique).
+
+**Mise en forme faite par l'agent, avant l'envoi** :
+- chemin sans paramètres (`?…`, `#…`), morceaux qui changent à chaque
+  requête remplacés par « … » (nombres, UUID, jetons de 16 caractères avec
+  un chiffre) pour que les classements regroupent, puis masqué comme les
+  logs (mots de passe, jetons), 200 caractères ;
+- adresse selon le réglage (§ 219.10) : entière, masquée
+  (`192.0.2.x`, IPv6 en /48) ou non gardée ;
+- logiciel : **famille seulement** (« Firefox », « Chrome mobile »,
+  « robot Googlebot », « curl ») ; le User-Agent complet n'est jamais
+  envoyé.
+
+**Réglage « Chemins, adresses et défilé »** (carte de la page,
+administrateur, toutes périodes) : case décochée → l'agent n'envoie ni
+chemins, ni adresses, ni lignes (le serveur les retire aussi d'un agent
+fautif) ; liste « Adresses des clients ». Envoyés aux agents par la
+configuration (`trafic_web_sans_detail`, `trafic_web_adresses`), audit
+`reglages_trafic_web`. « Masquer aussi l'historique » : avec le lot 3
+(il n'y a pas encore d'adresse gardée).
+
+**Choix et coût** :
+| Choix | Pourquoi | Coût mesuré (14/12) |
+|---|---|---|
+| Bloc `web` dans le relevé du direct existant | pas de nouvelle connexion, l'agent n'ouvre aucun port | relevé pire cas 24,5 Ko (limite 48 Kio) ; typique < 2 Ko |
+| Capture seulement pendant le direct | coût zéro le reste du temps | 1 test atomique par requête hors direct ; **3,1 µs et 256 o par requête** en direct (0,3 % d'un cœur à 1 000 req/s) |
+| 50 lignes tirées au hasard par seconde | défilé lisible, taille bornée | mémoire agent < 100 Kio pendant le direct |
+| Hub : 60 s, détail sur 10 s | la page n'en montre pas plus | pire cas 20 machines pleines : **12 Mo** (73 Mo avec 120 s complètes, première version) |
+| Cumul serveur chaque seconde | un seul message pour la page | pire cas 20 machines pleines : **2,6 ms et 2,2 Mo alloués par seconde** |
+
+**Menaces** :
+- Lignes venues d'Internet (chemin, Host, User-Agent) : nettoyées deux
+  fois (agent puis `Valider` du serveur : une ligne, sans caractère de
+  contrôle, bornée) ; envoyées en JSON, posées par la page avec
+  `textContent` (jamais du HTML) ; test avec `/<script>`.
+- Vie privée : rien n'est écrit dans la base ; réglage pour tout couper
+  ou masquer les adresses, appliqué **avant l'envoi** ; mots de passe et
+  jetons dans un chemin masqués comme les logs ; User-Agent réduit à une
+  famille.
+- Charge : 20 machines par flux, une place parmi les 50 pages en
+  direct, arrêt 30 s après que la page est cachée, coupure à 15 min,
+  session revérifiée toutes les 10 s ; relevé refusé au-delà de 48 Kio
+  et hors bornes ; un bloc `web` reçu sans page Trafic web ouverte est
+  jeté.
+- Les machines du flux sont choisies par le serveur (droit de lecture,
+  comptes limités à un site exclus comme la page), jamais par la page.
+
+**Tests** : protocole (`TestValiderDirectWeb`, `TestLireModeDirect`),
+agent (capture, sans détail, sans adresses, réservoir et « autres »,
+chemins, adresses, familles de logiciels, pire cas de taille), hub
+(`TestHubWeb` : modes, 60 s, détail sur 10 s, oubli), réception
+(`TestDirectModeWeb` : heure des lignes, bloc jeté sans page, refus),
+console (`TestSecondeTW`, `TestQuantilesTW`, `TestSelectionDirectTW`,
+`TestTraficWebDirect` : page, flux, filtre, réglage, anglais), mesures
+(`BenchmarkCaptureDirect`, `BenchmarkSecondeTW`, `TestMesureHubWebTW`).
 
 ## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
 

@@ -171,6 +171,24 @@ var espaceUrgent = 5 * time.Second
 // ecouteJournal : collecteur qui lit aussi les entrées du journal du système.
 type ecouteJournal interface{ Journal(*journal.Entree) }
 
+// directWeb : collecteur qui sait faire le direct du trafic web (SPEC
+// § 219, lot 2).
+type directWeb interface {
+	ReleverDirect(actif bool) *protocole.DirectWeb
+}
+
+// ReleveWeb : trafic web de la seconde écoulée pour le direct (nil : pas de
+// lecture du trafic web sur cette machine, ou première seconde). actif
+// faux : la capture s'arrête.
+func (a *Agent) ReleveWeb(actif bool) *protocole.DirectWeb {
+	for _, c := range a.collecteurs {
+		if d, ok := c.(directWeb); ok {
+			return d.ReleverDirect(actif)
+		}
+	}
+	return nil
+}
+
 // tacheFond : collecteur qui lit en continu entre deux relevés (journaux
 // d'accès du trafic web, SPEC § 219) ; arrêté avec la collecte.
 type tacheFond interface{ Tourner(context.Context) }

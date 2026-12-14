@@ -27,6 +27,9 @@ const (
 
 func (l *Lien) boucleDirect(ctx context.Context) {
 	defer l.enDirect.Store(false)
+	if l.Web != nil {
+		defer l.Web(false) // fin du direct : la capture du trafic web s'arrête
+	}
 	complet, reseau := l.releveDirect, l.releveReseau
 	if complet == nil || reseau == nil {
 		r := l.Direct
@@ -78,8 +81,26 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		default:
 			d = complet(maintenant)
 		}
+		// Trafic web (lot 2) : seulement si une page Trafic web regarde ;
+		// sinon la capture est arrêtée (rien n'est noté par requête).
+		taille := protocole.TailleMaxDirect
+		if l.Web != nil {
+			if l.directWeb.Load() {
+				d.Web = l.Web(true)
+				taille = protocole.TailleMaxDirectWeb
+			} else {
+				l.Web(false)
+			}
+		}
 		corps, err := json.Marshal(d)
-		if err != nil || len(corps) > protocole.TailleMaxDirect {
+		if err == nil && len(corps) > taille && d.Web != nil {
+			// Trop gros (ne devrait pas arriver : pire cas mesuré 24 Ko) :
+			// la seconde part sans le détail du trafic web plutôt que
+			// d'arrêter le direct.
+			d.Web = &protocole.DirectWeb{Vues: d.Web.Vues, Sites: d.Web.Sites, SansDetail: d.Web.SansDetail, SansAdresses: d.Web.SansAdresses}
+			corps, err = json.Marshal(d)
+		}
+		if err != nil || len(corps) > taille {
 			return
 		}
 		ctxReq, annuler := context.WithTimeout(ctx, 5*time.Second)
@@ -106,7 +127,9 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		}
 		echecs = 0
 		reste, err := strconv.Atoi(resp.Header.Get(protocole.EnteteDirect))
-		l.directReseau.Store(resp.Header.Get(protocole.EnteteDirectMode) == protocole.DirectModeReseau)
+		reseau, web := protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
+		l.directReseau.Store(reseau)
+		l.directWeb.Store(web)
 		if err != nil || reste <= 0 {
 			l.Journal.Debug("direct : fin")
 			return

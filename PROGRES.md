@@ -2505,6 +2505,20 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.12 : **Trafic web, lot 2 : direct et défilé** (14/12).
+  Page Trafic web, période « ● En direct » : chiffres et barres par
+  seconde, sites, classements des 10 dernières secondes (chemins,
+  clients avec pays, logiciels, méthodes, codes), défilé des requêtes
+  (« Erreurs seulement »). Carte « Chemins, adresses et défilé »
+  (administrateur) : tout couper, ou adresses masquées / non gardées,
+  appliqué par l'agent avant l'envoi. Rien n'est gardé en base.
+  Mesures : agent **3,1 µs par requête pendant le direct**, rien hors
+  direct ; relevé pire cas 24,5 Ko ; serveur pire cas (20 machines
+  pleines) 2,6 ms par seconde et **12 Mo** (73 Mo dans une première
+  version : réduit à 60 s gardées et le détail sur 10 s). À essayer
+  après le lot 1 (même mise à jour du serveur et des agents) : ouvrir
+  « ● En direct », faire quelques requêtes sur un site, me dire si elles
+  apparaissent dans le défilé en 1 à 2 s.
 - SPEC § 220 : **conteneurs en boucle d'une même panne = une seule
   alerte, sur la cause** (demande du 14/12, incident LAPI CrowdSec sur
   « mail »). Dépendances Compose lues par l'agent, et à la main dans
@@ -2530,8 +2544,8 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
      (adresses masquées si tu veux).
   Mesures : agent 0,65 µs par ligne texte, 5 à 6 µs en JSON, ≈ 1,1 Mio ;
   page 7 j 1,0 s la première fois (10 machines × 5 sites), puis 4 ms.
-  Lots suivants (à valider) : 2 direct et défilé, 3 classements horaires
-  et alertes, 4 formats personnalisés.
+  Lots suivants : 2 direct et défilé (fait le 14/12, ci-dessus), 3
+  classements horaires et alertes, 4 formats personnalisés.
   **Cas Pangolin (proxy, 13/12, essai reporté par l'utilisateur)** :
   Traefik en Docker, volume `/opt/pangolin/config/traefik/logs` →
   `/var/log/traefik`, `access.log` en 0644, rotation chaque nuit

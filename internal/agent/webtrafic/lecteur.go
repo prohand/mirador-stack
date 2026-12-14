@@ -39,6 +39,8 @@ type Lecteur struct {
 	fichiers map[string]*suiviFichier // id de source → suivi
 	serveurs map[string]string        // nom de conteneur suivi → serveur
 	docker   *dockerlogs.Suiveur
+
+	direct captureDirect // trafic web en direct (lot 2), seulement page ouverte
 }
 
 // Options du lecteur.
@@ -51,6 +53,14 @@ type Options struct {
 	// Racine : "/" en service ; un dossier de test sinon.
 	Racine  string
 	Journal *slog.Logger
+	// SansDetail : ni chemins, ni adresses, ni défilé dans le direct
+	// (réglage « Chemins, adresses et défilé », SPEC § 219.8).
+	SansDetail bool
+	// Adresses : AdressesEntieres, AdressesMasquees ou AdressesAucune
+	// (SPEC § 219.10), appliqué ici, avant tout envoi.
+	Adresses string
+	// Masquer : masquage des logs appliqué aux chemins (nil : aucun).
+	Masquer func(string) string
 }
 
 // Bornes.
@@ -242,6 +252,9 @@ func (l *Lecteur) traiter(s *source, ligne string, fichierAcces bool) {
 	serveur := s.serveur
 	s.mu.Unlock()
 	l.cpt.Ajouter(&r, serveur)
+	if l.direct.actif.Load() { // une page Trafic web regarde (lot 2)
+		l.direct.ajouter(&r, serveur, &l.opt, time.Now())
+	}
 }
 
 // --- Docker ----------------------------------------------------------------------------

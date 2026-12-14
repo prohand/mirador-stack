@@ -155,6 +155,12 @@ type Agent struct {
 	// TraficWebIgnorer : sources décochées dans l'interface (« fichier:/chemin »,
 	// « docker:nom », « journal:programme »), jamais lues.
 	TraficWebIgnorer []string `json:"trafic_web_ignorer"`
+	// TraficWebSansDetail : ni chemins, ni adresses, ni défilé dans le
+	// direct (réglage du serveur, SPEC § 219.8).
+	TraficWebSansDetail bool `json:"trafic_web_sans_detail"`
+	// TraficWebAdresses : adresses des clients : "" (entières), « masquees »
+	// ou « aucune » (SPEC § 219.10), appliqué par l'agent avant l'envoi.
+	TraficWebAdresses string `json:"trafic_web_adresses"`
 
 	// Surveillance choisie dans l'interface (SPEC.md § 19) : ce que la machine
 	// envoie ou non. Les trois derniers sont nouveaux et éteints par défaut :
@@ -460,6 +466,11 @@ func (a *Agent) Valider() error {
 		if err := ValiderSourceWeb(m); err != nil {
 			ajoute("trafic_web_ignorer : %v", err)
 		}
+	}
+	switch a.TraficWebAdresses {
+	case "", "masquees", "aucune":
+	default:
+		ajoute("trafic_web_adresses : « », « masquees » ou « aucune »")
 	}
 	if len(a.CertificatsAjout) > MaxMotifsDistants {
 		ajoute("certificats_ajout : %d chemins au plus", MaxMotifsDistants)

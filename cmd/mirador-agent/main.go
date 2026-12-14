@@ -230,7 +230,9 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 			// Token refusé : battement espacé lui aussi (revue du 29/11, A6).
 			Refus: a.RefusToken(),
 			// Coupures d'envoi signalées au retour de la liaison (SPEC § 195).
-			Coupures: a.Coupures()}
+			Coupures: a.Coupures(),
+			// Trafic web en direct (SPEC § 219, lot 2).
+			Web: a.ReleveWeb}
 		go lien.Tourner(ctxCollecte)
 		// Connexions SSH réussies (demande du 27/11) : seulement envoyées,
 		// pas de relevé immédiat.

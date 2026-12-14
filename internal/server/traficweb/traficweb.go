@@ -42,7 +42,20 @@ type Reglages struct {
 	// SourcesIgnorees : par machine (identifiant en texte), sources
 	// décochées (« fichier:/chemin », « docker:nom », « journal:prog »).
 	SourcesIgnorees map[string][]string `json:"sources_ignorees"`
+	// SansDetail : case « Chemins, adresses et défilé » décochée (SPEC
+	// § 219.8) : seuls les compteurs par minute restent.
+	SansDetail bool `json:"sans_detail,omitempty"`
+	// Adresses : adresses des clients : "" (entières), « masquees » ou
+	// « aucune » (SPEC § 219.10), appliqué par les agents.
+	Adresses string `json:"adresses,omitempty"`
 }
+
+// Valeurs du réglage « Adresses des clients ».
+const (
+	AdressesEntieres = ""
+	AdressesMasquees = "masquees"
+	AdressesAucune   = "aucune"
+)
 
 // Defaut : rien d'exclu.
 func Defaut() Reglages {
@@ -53,6 +66,11 @@ func Defaut() Reglages {
 func (r Reglages) Valider() error {
 	if len(r.MachinesExclues) > maxMachines || len(r.SourcesIgnorees) > maxMachines {
 		return fmt.Errorf("trafic web : %d machines au plus", maxMachines)
+	}
+	switch r.Adresses {
+	case AdressesEntieres, AdressesMasquees, AdressesAucune:
+	default:
+		return fmt.Errorf("trafic web : adresses %q inconnu", r.Adresses)
 	}
 	for m, l := range r.SourcesIgnorees {
 		if id, err := strconv.ParseInt(m, 10, 64); err != nil || id <= 0 {
@@ -141,15 +159,24 @@ func (r Reglages) Ignorees(machine int64) []string {
 	return r.SourcesIgnorees[strconv.FormatInt(machine, 10)]
 }
 
+// Agent : ce que la configuration d'une machine reçoit.
+type Agent struct {
+	Actif      bool     // module coché et machine non exclue
+	Ignorer    []string // sources décochées
+	SansDetail bool
+	Adresses   string
+}
+
 // PourAgent : ce que la configuration d'une machine reçoit. Module coché et
-// machine non exclue : lecture, et la liste des sources décochées.
-func PourAgent(ctx context.Context, db *sql.DB, machine int64) (actif bool, ignorer []string) {
+// machine non exclue : lecture, la liste des sources décochées, et les
+// réglages du détail et des adresses.
+func PourAgent(ctx context.Context, db *sql.DB, machine int64) Agent {
 	if !ModuleActif(ctx, db) {
-		return false, nil
+		return Agent{}
 	}
 	r, err := Lire(ctx, db)
 	if err != nil || r.Exclue(machine) {
-		return false, nil
+		return Agent{}
 	}
-	return true, r.Ignorees(machine)
+	return Agent{Actif: true, Ignorer: r.Ignorees(machine), SansDetail: r.SansDetail, Adresses: r.Adresses}
 }

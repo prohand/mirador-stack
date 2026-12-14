@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/protocole"
 )
 
 // Compteurs par site (SPEC § 219.3), envoyés à chaque relevé comme des
@@ -37,8 +38,8 @@ const SiteSansNom = "-"
 // seaux : bornes hautes des seaux de durée, en secondes. 9 avec +Inf
 // (mesure du 13/12 : les seaux font l'essentiel des séries d'un site ;
 // 5 s et 10 s retirés, au-delà de 2,5 s tout est « lent », seuil proposé
-// 800 ms).
-var seaux = [...]float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5}
+// 800 ms). Les mêmes pour le direct : protocole.DirectWebBornes.
+var seaux = protocole.DirectWebBornes
 
 // textesSeaux : étiquettes « le » (format Prometheus), dernier = +Inf.
 var textesSeaux = func() []string {

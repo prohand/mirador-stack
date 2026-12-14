@@ -101,7 +101,13 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	// Trafic web (SPEC § 219) : seulement si le serveur l'a demandé (module
 	// actif, machine non exclue) ; lu en continu, compté par minute.
 	if cfg.TraficWeb {
-		liste = append(liste, webtrafic.Nouveau(webtrafic.Options{Ignorer: cfg.TraficWebIgnorer, Docker: cfg.Docker, Journal: journal}))
+		o := webtrafic.Options{Ignorer: cfg.TraficWebIgnorer, Docker: cfg.Docker, Journal: journal,
+			SansDetail: cfg.TraficWebSansDetail, Adresses: cfg.TraficWebAdresses}
+		// Chemins du direct masqués comme les logs (jetons dans une adresse).
+		if m, err := logs.NewMasqueur(cfg.Masquage, cfg.MasquagePerso); err == nil {
+			o.Masquer = m.Masquer
+		}
+		liste = append(liste, webtrafic.Nouveau(o))
 	}
 	if cfg.Docker != "" && cfg.DockerMetriques {
 		if d, err := collect.NewDocker(cfg.Docker); err == nil {
