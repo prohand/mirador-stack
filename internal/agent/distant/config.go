@@ -100,10 +100,12 @@ type ConfigDistante struct {
 	IpamDhcp *bool `json:"ipam_dhcp,omitempty"`
 	// Trafic web (SPEC § 219). Envoyé seulement aux agents qui annoncent la
 	// capacité « web ».
-	TraficWeb           *bool     `json:"trafic_web,omitempty"`
-	TraficWebIgnorer    *[]string `json:"trafic_web_ignorer,omitempty"`
-	TraficWebSansDetail *bool     `json:"trafic_web_sans_detail,omitempty"`
-	TraficWebAdresses   *string   `json:"trafic_web_adresses,omitempty"`
+	TraficWeb           *bool              `json:"trafic_web,omitempty"`
+	TraficWebIgnorer    *[]string          `json:"trafic_web_ignorer,omitempty"`
+	TraficWebSansDetail *bool              `json:"trafic_web_sans_detail,omitempty"`
+	TraficWebAdresses   *string            `json:"trafic_web_adresses,omitempty"`
+	TraficWebFormats    *map[string]string `json:"trafic_web_formats,omitempty"`
+	TraficWebRepli      *[]config.RepliWeb `json:"trafic_web_repli,omitempty"`
 
 	// Proxy sortant choisi dans l'interface (SPEC § 174) : http://hôte:port
 	// ou « direct », sans identifiant. Envoyé seulement aux agents qui
@@ -194,6 +196,8 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	affecter(&a.TraficWebIgnorer, d.TraficWebIgnorer)
 	affecter(&a.TraficWebSansDetail, d.TraficWebSansDetail)
 	affecter(&a.TraficWebAdresses, d.TraficWebAdresses)
+	affecter(&a.TraficWebFormats, d.TraficWebFormats)
+	affecter(&a.TraficWebRepli, d.TraficWebRepli)
 	if d.Proxy != nil && *d.Proxy != "" {
 		u, _, err := config.LireProxy(*d.Proxy)
 		if err != nil {

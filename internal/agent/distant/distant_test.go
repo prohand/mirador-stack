@@ -332,4 +332,32 @@ func TestAppliquerTraficWeb(t *testing.T) {
 	if _, err := Appliquer(base(), d); err == nil {
 		t.Error("réglage d'adresses inconnu accepté")
 	}
+	// Lot 4 : formats personnalisés et pages de métriques.
+	d, err = Decoder(strings.NewReader(`{"trafic_web":true,"trafic_web_formats":{"fichier:/var/log/nginx/a.log":"$remote_addr $status"},` +
+		`"trafic_web_repli":[{"serveur":"traefik","adresse":"http://127.0.0.1:8080/metrics"},{"serveur":"nginx","adresse":"http://192.168.1.2/stub"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := Appliquer(base(), d); err != nil || len(a.TraficWebFormats) != 1 || len(a.TraficWebRepli) != 2 {
+		t.Errorf("lot 4 : %v %v %v", a.TraficWebFormats, a.TraficWebRepli, err)
+	}
+	for _, mauvais := range []string{
+		`{"trafic_web_formats":{"docker:../x":"$status"}}`,
+		`{"trafic_web_formats":{"docker:a":"$status\n$x"}}`,
+		`{"trafic_web_repli":[{"serveur":"apache","adresse":"http://127.0.0.1/"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"https://127.0.0.1/"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://203.0.113.5/metrics"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://traefik.lan/metrics"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://user:pw@127.0.0.1/metrics"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://127.0.0.1/metrics?x=1"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://0.0.0.0/metrics"}]}`,
+	} {
+		d, err := Decoder(strings.NewReader(mauvais))
+		if err != nil {
+			continue // refusé au décodage : bien
+		}
+		if _, err := Appliquer(base(), d); err == nil {
+			t.Errorf("accepté : %s", mauvais)
+		}
+	}
 }

@@ -114,9 +114,13 @@ type ligneSiteTW struct {
 // sourceTW : une source de journal d'une machine.
 type sourceTW struct {
 	Source, Libelle, Serveur, Format string
-	Etat, Texte                      string // etat : lu, attente, illisible, droits, ignoree
+	CleServeur                       string // nginx, apache… (Serveur : nom affiché)
+	Etat, Texte                      string // etat : lu, attente, illisible, droits, format, ignoree
 	Lignes, Illisibles               string
 	Suivi                            bool
+	Duree, Hote                      bool    // le journal donne la durée, le nom du site
+	FormatPerso                      string  // format saisi (lot 4)
+	Aide                             *aideTW // réglage conseillé, si quelque chose manque
 }
 
 // machineTW : sources d'une machine (carte « Sources trouvées »).
@@ -126,6 +130,7 @@ type machineTW struct {
 	Exclue      bool
 	AgentAncien bool
 	Sources     []sourceTW
+	Replis      []repliTW // pages de métriques (lot 4)
 }
 
 type donneesTW struct {
@@ -153,6 +158,8 @@ type donneesTW struct {
 	SansDetail    bool
 	Adresses      string // "", masquees, aucune
 	ChoixAdresses [][2]string
+	// Lot 4 : exemple du champ « Format personnalisé ».
+	ExempleFormat string
 }
 
 func (c *Console) routesTraficWeb() {
@@ -163,6 +170,8 @@ func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("GET /web-traffic/live", c.lecture(c.fluxDirectTW))
 	c.mux.HandleFunc("POST /web-traffic/detail", c.admin(c.postDetailTW))
 	c.mux.HandleFunc("POST /web-traffic/mask-history", c.admin(c.postMasquerTW))
+	c.mux.HandleFunc("POST /web-traffic/format", c.admin(c.postFormatTW))
+	c.mux.HandleFunc("POST /web-traffic/fallback", c.admin(c.postRepliTW))
 }
 
 // traficWebActif : module « Trafic web » coché (Réglages › Interface ›
@@ -974,6 +983,7 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 	}
 	reg, _ := traficweb.Lire(ctx, c.db)
 	d.SansDetail, d.Adresses = reg.SansDetail, reg.Adresses
+	d.ExempleFormat = `$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent …`
 	d.ChoixAdresses = [][2]string{{traficweb.AdressesEntieres, q.T("entières")}, {traficweb.AdressesMasquees, q.T("masquées (192.0.2.x, IPv6 en /48)")},
 		{traficweb.AdressesAucune, q.T("non gardées")}}
 	par := map[string]*machineTW{}
@@ -1001,7 +1011,8 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 		}
 		m := machine(nom)
 		s := sourceTW{Source: e.Etiquettes.Get("source"), Serveur: nomServeurTW(e.Etiquettes.Get("serveur")),
-			Format: e.Etiquettes.Get("format"), Etat: e.Etiquettes.Get("etat"), Suivi: true}
+			CleServeur: e.Etiquettes.Get("serveur"), Format: e.Etiquettes.Get("format"), Etat: e.Etiquettes.Get("etat"), Suivi: true,
+			Duree: e.Etiquettes.Get("duree") == "1", Hote: e.Etiquettes.Get("hote") == "1"}
 		if s.Serveur != "" {
 			serveurs[e.Etiquettes.Get("serveur")] = true
 		}
@@ -1023,6 +1034,13 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 			machine(m.Nom)
 		}
 	}
+	nums := make(map[string]int64, len(ms))
+	for _, m := range ms {
+		if m.Type != "collecteur" {
+			nums[m.Nom] = m.ID
+		}
+	}
+	c.completerSourcesTW(ctx, q, reg, par, machine, nums)
 	for _, m := range par {
 		for i := range m.Sources {
 			s := &m.Sources[i]
@@ -1070,6 +1088,8 @@ func texteEtatTW(q *req, etat string) string {
 		return q.T("pas le droit de lire : relancer le script d'installation de l'agent avec --trafic-web")
 	case "ignoree":
 		return q.T("non suivie")
+	case "format":
+		return q.T("format personnalisé refusé par l'agent")
 	}
 	return etat
 }

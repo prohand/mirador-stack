@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 à venir]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14)]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -15305,6 +15305,108 @@ réception (`TestRecevoirHeuresWeb`), page (`TestTraficWebClassements`),
 règles (`TestReglesTraficWeb` : chaque règle ne voit que le site en
 défaut), mesures (`BenchmarkClassements*`, `BenchmarkLireHeures7j`,
 `BenchmarkLireJours7j`, `BenchmarkEnregistrerHeure`).
+
+### 219.14 Lot 4 fait (14/12) : formats personnalisés, repli sur les métriques, aide « à compléter »
+
+**Ce que voit l'utilisateur** (carte **« Sources trouvées »**) :
+- sous une source illisible, au format refusé, ou dont le journal n'a
+  ni durée ni nom du site : ce qui manque, et **les lignes à copier**
+  dans la configuration du serveur (nginx, Apache, Traefik, Caddy,
+  HAProxy ; formats reconnus d'office, rien à saisir ensuite) ; pour
+  Traefik, Caddy et nginx, la page de métriques possible ;
+- **« Format personnalisé »** sous chaque source nginx / Apache / HAProxy
+  (administrateurs) : coller la ligne `log_format` ou `LogFormat` ;
+  vérifiée tout de suite (message d'erreur clair), envoyée à l'agent,
+  essayée avant les formats reconnus d'office ; vide = retirée ;
+- **« Pages de métriques »** par machine (administrateurs) : serveur
+  (Traefik, Caddy, nginx `stub_status`) et adresse ; l'état de chaque
+  page (lue, pas lue car le journal est lu, injoignable, sans les
+  métriques attendues, trop grande) ;
+- aide : `docs/aide.md#trafic-web` (et `en/help.md`), lien « En savoir
+  plus » sur la carte.
+
+**Comment** :
+- **format personnalisé** : compilé une fois en une liste « texte fixe /
+  champ » (`$variable` de nginx, `%directive` d'Apache, `%{…}i`,
+  `%{ms}T`, `%t` entre crochets, `\"` des fichiers de configuration).
+  Lecture : un champ va jusqu'au texte fixe suivant ; la ligne doit être
+  lue **en entier**, sinon elle passe aux formats reconnus d'office.
+  Code de réponse obligatoire ; deux champs collés sans séparateur,
+  plus de 40 champs ou plus de 1 000 caractères : refusé. Durée :
+  `$request_time` avant `$upstream_response_time` (première valeur si
+  plusieurs amonts). Format refusé par l'agent (vérifié aussi au
+  serveur, donc seulement si les règles changent) → état « format » de
+  la source ;
+- **repli** : l'agent lit la page toutes les 30 s, **seulement si aucune
+  source du même serveur n'a de ligne reconnue** (nginx et Nginx Proxy
+  Manager comptent ensemble). Séries envoyées : les mêmes que depuis
+  les journaux, avec l'étiquette `origine="metriques"` :
+  - Traefik : par routeur (`traefik_router_*`, avec
+    `addRoutersLabels`), sinon par service, sinon tout dans « - » (point
+    d'entrée) ; requêtes par code, seaux de durée, octets ;
+  - Caddy : par hôte (`per_host`) sinon par serveur (`srv0`) ; Caddy
+    compte une requête dans **chaque** handler traversé : par site, le
+    handler qui en a le plus est gardé (approximation, dite dans l'aide) ;
+  - nginx `stub_status` : total des requêtes, classe « autre », site « - » ;
+  - seaux du serveur web ramenés aux nôtres par interpolation linéaire
+    (comme `histogram_quantile`) : une somme de compteurs à coefficients
+    fixes, donc jamais décroissante ; au-delà de la plus grande borne du
+    serveur web (5 s chez Traefik), comptée dans +Inf seulement ;
+  - 50 sites au plus par page (le reste dans « autres »), état publié
+    par `mirador_web_repli_info{serveur, adresse, etat}` ;
+  - pas de classements horaires ni de défilé depuis une page de
+    métriques (ni chemins ni adresses) ;
+- **configuration** : deux clés de plus, `trafic_web_formats` (20 sources
+  au plus) et `trafic_web_repli` (5 pages au plus), posées par le
+  serveur avec les autres clés du module, sous la même capacité « web » :
+  les lots 1 à 4 partent ensemble (aucun agent publié n'annonce encore
+  « web » ; `protocole.Capacites` est à 98 caractères sur 100, pas de
+  place pour une capacité de plus).
+
+**Choix et coût** :
+| Choix | Pourquoi | Coût mesuré (14/12) |
+|---|---|---|
+| Modèle compilé (texte fixe / champ), sans expression régulière | une expression régulière par ligne coûterait 2 à 5 µs, et une expression saisie peut être lente à dessein | **0,3 µs par ligne** (ligne nginx de 190 caractères, 1 allocation) ; la reconnaissance d'office coûte 0,5 µs |
+| Modèle aussi vérifié au serveur | l'erreur est vue à la saisie, pas dans le journal de l'agent | une compilation par enregistrement |
+| Lecteur du format Prometheus écrit à la main | pas de dépendance ; ne garde que les séries `traefik_*` / `caddy_http_*` utiles ; une seule table d'étiquettes réutilisée | page Traefik de 100 routeurs (320 Ko) : **1,3 ms toutes les 30 s** ; 440 Ko alloués puis rendus ; gardé entre deux lectures : ≈ 10 Ko (51 sites) |
+| Page lue dans sa propre boucle | une page lente (3 s au plus) ne retarde ni le relevé ni la lecture des journaux | une goroutine si au moins une page est déclarée, aucune sinon |
+| Lecture seulement sans journal lu | pas de double compte ; rien à lire dans le cas courant | zéro requête quand les journaux sont lus |
+
+**Menaces** :
+- **Adresse venue du serveur** (l'agent fait une requête vers elle) :
+  validée deux fois (serveur et agent) : `http` seulement, **adresse IP
+  littérale** de la boucle locale ou du LAN (jamais un nom, rien à
+  résoudre ni à détourner), sans identifiant, `?` ni `#` ; contrôlée
+  encore **au moment de la connexion** (`Dialer.Control`) ; pas de
+  proxy, **pas de redirection**, 3 s, **4 Mio** au plus. Un serveur
+  compromis peut seulement faire lire à l'agent une page http d'une
+  adresse privée : la réponse n'est jamais renvoyée telle quelle, seuls
+  des nombres de séries précises en sont tirés (rien si la page ne les a
+  pas) ; l'état publié est un mot parmi six.
+- **Format venu du serveur** : sert seulement à découper une ligne
+  (aucune expression régulière, aucune commande, aucun fichier ouvert
+  d'après lui) ; borné à 1 000 caractères et 40 champs ; une lecture
+  linéaire de la ligne (pas de retour en arrière).
+- **Page hostile** (serveur web compromis sur la machine) : lignes de
+  64 Kio au plus, 20 étiquettes par ligne, 64 seaux par site, nombre de
+  sites borné pendant la lecture, valeurs négatives ou NaN ignorées ;
+  noms de site nettoyés comme ceux des journaux.
+- Droits : rien de plus que les lots 1 à 3 ; l'agent n'ouvre toujours
+  aucun port.
+
+**Tests** : modèles (`TestModeleNginx`, `TestModeleApache`,
+`TestModeleRefus`, `TestAnalyseurModele`), repli (`TestRepliTraefik`,
+`TestRepliCaddy`, `TestRepliStubStatus`, `TestRepliRefus` : redirection,
+page géante, adresse publique ; `TestRepliLecteur` : page ignorée dès
+qu'un journal est lu ; `TestLigneProm`, `TestLecteurFormatRefuse`),
+configuration (`TestAppliquerTraficWeb` : 9 valeurs refusées), page
+(`TestTraficWebFormatsEtRepli`), mesures (`BenchmarkModele`,
+`BenchmarkRepliTraefik`).
+
+**À essayer chez l'utilisateur** (sorties à coller dans une nouvelle
+session) : `curl -s http://127.0.0.1:8080/metrics | grep -c '^traefik_router_requests_total'`
+(Traefik, routeurs activés) ; `curl -s http://127.0.0.1:2019/metrics | grep -c '^caddy_http'` ;
+`curl -s http://127.0.0.1/nginx_status`.
 
 ## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
 

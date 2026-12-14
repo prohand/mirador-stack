@@ -2505,6 +2505,23 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.14 : **Trafic web, lot 4 : formats personnalisés, repli
+  sur les métriques, aide « à compléter »** (14/12). Carte « Sources
+  trouvées » : sous une source illisible ou incomplète, ce qui manque et
+  les lignes à copier (nginx, Apache, Traefik, Caddy, HAProxy) ;
+  « Format personnalisé » par source (log_format / LogFormat collé tel
+  quel, vérifié à la saisie) ; « Pages de métriques » par machine
+  (Traefik, Caddy, `stub_status` de nginx ; IP de la machine ou du LAN,
+  http, sans redirection), lues seulement si aucun journal du même
+  serveur n'est lu. Aide : `docs/aide.md#trafic-web`. Les lots 1 à 4
+  partent ensemble (même capacité « web »).
+  Mesures : modèle **0,3 µs par ligne** (reconnaissance d'office :
+  0,5 µs) ; page Traefik de 100 routeurs (320 Ko) **1,3 ms toutes les
+  30 s**, 440 Ko alloués puis rendus, ≈ 10 Ko gardés ; rien quand les
+  journaux sont lus. À essayer après la mise à jour : si une source
+  reste « format non reconnu », coller son log_format dans « Format
+  personnalisé » ; sinon, sur une machine Traefik, me coller la sortie
+  de `curl -s http://127.0.0.1:8080/metrics | grep -c '^traefik_router_requests_total'`.
 - SPEC § 219.13 : **Trafic web, lot 3 : classements horaires et
   alertes** (14/12). Carte « Classements » de la page (chemins,
   clients avec pays et ⚠, pays, logiciels, codes ; dernière heure

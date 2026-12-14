@@ -672,3 +672,88 @@ sudo head -c 2000 /run/mirador-agent/root.json
 
 Séries : `mirador_invite_*` (plateformes `libvirt`, `incus`, `lxd`,
 `lxc`, `nspawn`), `mirador_conteneurs_moteur_info{moteur,version}`.
+
+<a id="trafic-web"></a>
+## Trafic web : journaux d'accès
+
+Module « à activer » (**Réglages › Interface › Modules**, SPEC § 219).
+Coché, l'agent lit les journaux d'accès des serveurs web de la machine
+(nginx, Apache, Traefik, Caddy, HAProxy, Nginx Proxy Manager), sur l'hôte
+ou dans la sortie des conteneurs. Il compte chaque minute, par site :
+requêtes par famille de codes, temps de réponse, volumes. Les lignes
+brutes ne quittent jamais la machine.
+
+**Droits** : fichiers sur l'hôte, relancer le script d'installation de
+l'agent avec `--trafic-web` (droit de lecture sur les seuls dossiers des
+serveurs web). Conteneurs : rien à faire si le journal va vers la sortie
+standard.
+
+### Compléter un journal
+
+La carte **Sources trouvées** dit, pour chaque source, ce qui manque et
+donne les lignes à copier. Réglages conseillés, reconnus d'office :
+
+- **nginx** (dans `http { }`) :
+  ```nginx
+  log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';
+  access_log /var/log/nginx/access.log mirador;
+  ```
+- **Apache** :
+  ```apache
+  LogFormat "%h %l %u %t \"%r\" %>s %O \"%{Referer}i\" \"%{User-Agent}i\" %D %v" mirador
+  CustomLog ${APACHE_LOG_DIR}/access.log mirador
+  ```
+- **Traefik** (configuration statique) :
+  ```yaml
+  accessLog:
+    format: json
+    fields:
+      headers:
+        names:
+          User-Agent: keep
+  ```
+- **Caddy** (dans le bloc du site) : `log { output stdout format json }`.
+- **HAProxy** (dans le `frontend`) : `option httplog` et
+  `http-request capture req.hdr(Host) len 64` (nom du site).
+
+### Format personnalisé
+
+Un journal nginx ou Apache à un format maison : coller sa ligne
+`log_format` (la partie entre guillemets) ou `LogFormat` dans
+**Format personnalisé**, sous la source (administrateurs). Le format est
+vérifié tout de suite, puis envoyé à l'agent, qui l'essaie avant les
+formats reconnus d'office.
+
+- Obligatoire : le code de réponse (`$status`, `%>s`).
+- Pris s'ils y sont : adresse, nom du site (`$host`, `%v`), requête,
+  durée (`$request_time`, `%D`, `%T`), volumes, logiciel.
+- Refusé : deux champs collés sans séparateur, plus de 40 champs, plus de
+  1 000 caractères. Le format ne sert qu'à découper la ligne : aucune
+  expression régulière, aucune commande.
+
+### Pages de métriques (repli)
+
+Quand aucun journal d'un serveur n'est lisible, l'agent peut lire sa
+page de métriques (case **Pages de métriques**, par machine) :
+
+| Serveur | À activer | Adresse type | Ce qui est compté |
+|---|---|---|---|
+| Traefik | `--metrics.prometheus=true`, `--metrics.prometheus.addRoutersLabels=true` | `http://127.0.0.1:8080/metrics` | par routeur : codes, durées, volumes |
+| Caddy | page d'administration (port 2019), `metrics { per_host }` | `http://127.0.0.1:2019/metrics` | par hôte (ou par serveur) : codes, durées, volumes |
+| nginx | `stub_status` dans un `location` | `http://127.0.0.1/nginx_status` | total des requêtes seulement |
+
+- Adresse IP littérale de la machine (`127.0.0.1`) ou du LAN, en `http`,
+  sans nom, sans redirection : refusé sinon.
+- Lue toutes les 30 s, **seulement** si aucun journal du même serveur
+  n'est lu ; l'état est montré à côté (« lue », « pas lue : le journal
+  est lu », « injoignable »…).
+- Séries marquées `origine="metriques"`. Pas de classements horaires ni
+  de défilé depuis une page de métriques (pas de chemins ni d'adresses).
+
+Vérifier depuis la machine (sortie à coller dans une nouvelle session) :
+
+```sh
+curl -s http://127.0.0.1:8080/metrics | grep -c '^traefik_router_requests_total'
+curl -s http://127.0.0.1:2019/metrics | grep -c '^caddy_http_request_duration_seconds_count'
+curl -s http://127.0.0.1/nginx_status
+```

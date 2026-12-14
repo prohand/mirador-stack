@@ -59,7 +59,10 @@ const LongueurMax = 16 << 10
 type Analyseur struct {
 	Serveur string // nginx, apache, traefik, caddy, haproxy, npm (aide aux cas ambigus)
 	Format  string // format retenu ("" : pas encore reconnu)
-	jetons  []jeton
+	// Modele : format personnalisé saisi dans l'interface (lot 4), essayé
+	// avant les autres ; nil : aucun.
+	Modele *Modele
+	jetons []jeton
 }
 
 // Analyser lit une ligne. ok faux : pas une ligne de journal d'accès connue.
@@ -70,7 +73,13 @@ func (a *Analyseur) Analyser(ligne string) (Requete, bool) {
 		return Requete{}, false
 	}
 	ligne = strings.TrimRight(ligne, "\r\n")
-	if a.Format != "" {
+	if a.Modele != nil {
+		if r, ok := a.Modele.Lire(ligne); ok {
+			a.Format = FormatPerso
+			return r, true
+		}
+	}
+	if a.Format != "" && a.Format != FormatPerso {
 		if r, ok := a.essayer(a.Format, ligne); ok {
 			return r, true
 		}

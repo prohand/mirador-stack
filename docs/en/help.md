@@ -661,3 +661,86 @@ sudo head -c 2000 /run/mirador-agent/root.json
 
 Series: `mirador_invite_*` (platforms `libvirt`, `incus`, `lxd`, `lxc`,
 `nspawn`), `mirador_conteneurs_moteur_info{moteur,version}`.
+
+<a id="trafic-web"></a>
+## Web traffic: access logs
+
+Opt-in module (**Settings › Interface › Modules**, SPEC § 219). When
+enabled, the agent reads the access logs of the machine's web servers
+(nginx, Apache, Traefik, Caddy, HAProxy, Nginx Proxy Manager), on the host
+or in container output. Every minute and per site it counts requests by
+status family, response times and volumes. Raw lines never leave the
+machine.
+
+**Permissions**: for files on the host, re-run the agent install script
+with `--trafic-web` (read access to the web servers' folders only).
+Containers: nothing to do if the access log goes to standard output.
+
+### Completing a log
+
+The **Sources found** card says, for each source, what is missing and
+gives the lines to copy. Recommended settings, recognised out of the box:
+
+- **nginx** (inside `http { }`):
+  ```nginx
+  log_format mirador '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time $host';
+  access_log /var/log/nginx/access.log mirador;
+  ```
+- **Apache**:
+  ```apache
+  LogFormat "%h %l %u %t \"%r\" %>s %O \"%{Referer}i\" \"%{User-Agent}i\" %D %v" mirador
+  CustomLog ${APACHE_LOG_DIR}/access.log mirador
+  ```
+- **Traefik** (static configuration):
+  ```yaml
+  accessLog:
+    format: json
+    fields:
+      headers:
+        names:
+          User-Agent: keep
+  ```
+- **Caddy** (in the site block): `log { output stdout format json }`.
+- **HAProxy** (in the `frontend`): `option httplog` and
+  `http-request capture req.hdr(Host) len 64` (site name).
+
+### Custom format
+
+An nginx or Apache log with a home-made format: paste its `log_format`
+line (the quoted part) or `LogFormat` into **Custom format**, under the
+source (administrators). The format is checked straight away, then sent
+to the agent, which tries it before the built-in formats.
+
+- Required: the status code (`$status`, `%>s`).
+- Used when present: address, site name (`$host`, `%v`), request,
+  duration (`$request_time`, `%D`, `%T`), volumes, user agent.
+- Rejected: two fields stuck together with no separator, more than 40
+  fields, more than 1,000 characters. The format only splits the line: no
+  regular expression, no command.
+
+### Metrics pages (fallback)
+
+When no log of a server is readable, the agent can read its metrics
+page (**Metrics pages**, per machine):
+
+| Server | To enable | Typical address | What is counted |
+|---|---|---|---|
+| Traefik | `--metrics.prometheus=true`, `--metrics.prometheus.addRoutersLabels=true` | `http://127.0.0.1:8080/metrics` | per router: codes, durations, volumes |
+| Caddy | admin endpoint (port 2019), `metrics { per_host }` | `http://127.0.0.1:2019/metrics` | per host (or per server): codes, durations, volumes |
+| nginx | `stub_status` in a `location` | `http://127.0.0.1/nginx_status` | total requests only |
+
+- Literal IP address of the machine (`127.0.0.1`) or of the LAN, over
+  `http`, no host name, no redirects: rejected otherwise.
+- Read every 30 s, **only** when no log of the same server is read; the
+  state is shown next to it ("read", "not read: the log is read",
+  "unreachable"…).
+- Series tagged `origine="metriques"`. No hourly rankings and no live
+  feed from a metrics page (no paths, no addresses).
+
+Check from the machine (paste the output into a new session):
+
+```sh
+curl -s http://127.0.0.1:8080/metrics | grep -c '^traefik_router_requests_total'
+curl -s http://127.0.0.1:2019/metrics | grep -c '^caddy_http_request_duration_seconds_count'
+curl -s http://127.0.0.1/nginx_status
+```

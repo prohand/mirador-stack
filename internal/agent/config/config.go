@@ -161,6 +161,13 @@ type Agent struct {
 	// TraficWebAdresses : adresses des clients : "" (entières), « masquees »
 	// ou « aucune » (SPEC § 219.10), appliqué par l'agent avant l'envoi.
 	TraficWebAdresses string `json:"trafic_web_adresses"`
+	// TraficWebFormats : format personnalisé par source (« fichier:/chemin »
+	// → log_format de nginx ou LogFormat d'Apache), lu avant les formats
+	// reconnus d'office (SPEC § 219.14).
+	TraficWebFormats map[string]string `json:"trafic_web_formats"`
+	// TraficWebRepli : pages de métriques (Traefik, Caddy, stub_status de
+	// nginx) lues quand aucun journal du même serveur n'est lu.
+	TraficWebRepli []RepliWeb `json:"trafic_web_repli"`
 
 	// Surveillance choisie dans l'interface (SPEC.md § 19) : ce que la machine
 	// envoie ou non. Les trois derniers sont nouveaux et éteints par défaut :
@@ -471,6 +478,9 @@ func (a *Agent) Valider() error {
 	case "", "masquees", "aucune":
 	default:
 		ajoute("trafic_web_adresses : « », « masquees » ou « aucune »")
+	}
+	for _, e := range validerTraficWeb(a.TraficWebFormats, a.TraficWebRepli) {
+		ajoute("%s", e)
 	}
 	if len(a.CertificatsAjout) > MaxMotifsDistants {
 		ajoute("certificats_ajout : %d chemins au plus", MaxMotifsDistants)

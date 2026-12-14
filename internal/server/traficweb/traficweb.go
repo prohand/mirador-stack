@@ -48,6 +48,13 @@ type Reglages struct {
 	// Adresses : adresses des clients : "" (entières), « masquees » ou
 	// « aucune » (SPEC § 219.10), appliqué par les agents.
 	Adresses string `json:"adresses,omitempty"`
+	// Formats : par machine (identifiant en texte), format personnalisé
+	// par source (log_format de nginx, LogFormat d'Apache ; lot 4, SPEC
+	// § 219.14).
+	Formats map[string]map[string]string `json:"formats,omitempty"`
+	// Replis : par machine, pages de métriques lues quand aucun journal
+	// du serveur n'est lu (Traefik, Caddy, stub_status de nginx).
+	Replis map[string][]config.RepliWeb `json:"replis,omitempty"`
 }
 
 // Valeurs du réglage « Adresses des clients ».
@@ -72,8 +79,27 @@ func (r Reglages) Valider() error {
 	default:
 		return fmt.Errorf("trafic web : adresses %q inconnu", r.Adresses)
 	}
+	if len(r.Formats) > maxMachines || len(r.Replis) > maxMachines {
+		return fmt.Errorf("trafic web : %d machines au plus", maxMachines)
+	}
+	for m, f := range r.Formats {
+		if !machineValide(m) {
+			return fmt.Errorf("trafic web : machine %q invalide", m)
+		}
+		if err := config.ValiderTraficWeb(f, nil); err != nil {
+			return err
+		}
+	}
+	for m, l := range r.Replis {
+		if !machineValide(m) {
+			return fmt.Errorf("trafic web : machine %q invalide", m)
+		}
+		if err := config.ValiderTraficWeb(nil, l); err != nil {
+			return err
+		}
+	}
 	for m, l := range r.SourcesIgnorees {
-		if id, err := strconv.ParseInt(m, 10, 64); err != nil || id <= 0 {
+		if !machineValide(m) {
 			return fmt.Errorf("trafic web : machine %q invalide", m)
 		}
 		if len(l) > maxSources {
@@ -86,6 +112,11 @@ func (r Reglages) Valider() error {
 		}
 	}
 	return nil
+}
+
+func machineValide(m string) bool {
+	id, err := strconv.ParseInt(m, 10, 64)
+	return err == nil && id > 0
 }
 
 // Lire : réglages (défaut si rien n'est enregistré).
@@ -130,6 +161,20 @@ func (r Reglages) JSON() string {
 		}
 	}
 	r.SourcesIgnorees = s
+	f := make(map[string]map[string]string, len(r.Formats))
+	for m, l := range r.Formats {
+		if len(l) > 0 {
+			f[m] = l
+		}
+	}
+	r.Formats = f
+	rp := make(map[string][]config.RepliWeb, len(r.Replis))
+	for m, l := range r.Replis {
+		if len(l) > 0 {
+			rp[m] = l
+		}
+	}
+	r.Replis = rp
 	b, _ := json.Marshal(r)
 	return string(b)
 }
@@ -159,12 +204,23 @@ func (r Reglages) Ignorees(machine int64) []string {
 	return r.SourcesIgnorees[strconv.FormatInt(machine, 10)]
 }
 
+// FormatsDe, ReplisDe : réglages du lot 4 d'une machine.
+func (r Reglages) FormatsDe(machine int64) map[string]string {
+	return r.Formats[strconv.FormatInt(machine, 10)]
+}
+
+func (r Reglages) ReplisDe(machine int64) []config.RepliWeb {
+	return r.Replis[strconv.FormatInt(machine, 10)]
+}
+
 // Agent : ce que la configuration d'une machine reçoit.
 type Agent struct {
 	Actif      bool     // module coché et machine non exclue
 	Ignorer    []string // sources décochées
 	SansDetail bool
 	Adresses   string
+	Formats    map[string]string // formats personnalisés par source
+	Repli      []config.RepliWeb // pages de métriques
 }
 
 // PourAgent : ce que la configuration d'une machine reçoit. Module coché et
@@ -178,5 +234,6 @@ func PourAgent(ctx context.Context, db *sql.DB, machine int64) Agent {
 	if err != nil || r.Exclue(machine) {
 		return Agent{}
 	}
-	return Agent{Actif: true, Ignorer: r.Ignorees(machine), SansDetail: r.SansDetail, Adresses: r.Adresses}
+	return Agent{Actif: true, Ignorer: r.Ignorees(machine), SansDetail: r.SansDetail, Adresses: r.Adresses,
+		Formats: r.FormatsDe(machine), Repli: r.ReplisDe(machine)}
 }

@@ -184,7 +184,8 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 	}
 	// Trafic web (SPEC § 219) : posé ici seulement (module coché, machine
 	// non exclue) ; jamais saisi à la main.
-	for _, k := range []string{"trafic_web", "trafic_web_ignorer", "trafic_web_sans_detail", "trafic_web_adresses"} {
+	for _, k := range []string{"trafic_web", "trafic_web_ignorer", "trafic_web_sans_detail", "trafic_web_adresses",
+		"trafic_web_formats", "trafic_web_repli"} {
 		delete(fusion, k)
 	}
 	if typeMachine != "collecteur" {
@@ -198,6 +199,12 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 			}
 			if tw.Adresses != "" {
 				fusion["trafic_web_adresses"], _ = json.Marshal(tw.Adresses)
+			}
+			if len(tw.Formats) > 0 {
+				fusion["trafic_web_formats"], _ = json.Marshal(tw.Formats)
+			}
+			if len(tw.Repli) > 0 {
+				fusion["trafic_web_repli"], _ = json.Marshal(tw.Repli)
 			}
 		}
 	}

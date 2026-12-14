@@ -71,7 +71,7 @@ var clesIpamDhcp = map[string]bool{"ipam_dhcp": true}
 // clesTraficWeb : journaux d'accès des serveurs web (SPEC § 219), envoyés
 // seulement aux agents qui annoncent la capacité « web ».
 var clesTraficWeb = map[string]bool{"trafic_web": true, "trafic_web_ignorer": true,
-	"trafic_web_sans_detail": true, "trafic_web_adresses": true}
+	"trafic_web_sans_detail": true, "trafic_web_adresses": true, "trafic_web_formats": true, "trafic_web_repli": true}
 
 // clesProxy : proxy sortant (SPEC § 174), envoyé seulement aux agents qui
 // annoncent la capacité « proxy ».

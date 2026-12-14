@@ -43,6 +43,12 @@ type Lecteur struct {
 
 	direct captureDirect // trafic web en direct (lot 2), seulement page ouverte
 	cls    *Classements  // classements horaires et 4xx par adresse (lot 3)
+
+	// Lot 4 : formats personnalisés compilés (par source), refusés, et
+	// pages de métriques de repli (état protégé par mu).
+	modeles map[string]*Modele
+	refuses map[string]bool
+	replis  []*etatRepli
 }
 
 // Options du lecteur.
@@ -63,6 +69,12 @@ type Options struct {
 	Adresses string
 	// Masquer : masquage des logs appliqué aux chemins (nil : aucun).
 	Masquer func(string) string
+	// Formats : format personnalisé par source (identifiant → log_format
+	// de nginx ou LogFormat d'Apache), essayé avant les autres (SPEC
+	// § 219.14).
+	Formats map[string]string
+	// Repli : pages de métriques lues si aucun journal du serveur n'est lu.
+	Repli []Repli
 }
 
 // Bornes.
@@ -87,7 +99,7 @@ type source struct {
 	an                    Analyseur
 	reconnues, illisibles uint64
 	avecDuree, avecHote   bool
-	etat                  string // "", "droits" (fichier illisible pour l'agent)
+	etat                  string // "", "droits" (fichier illisible pour l'agent), "format" (modèle refusé)
 }
 
 // Nouveau : lecteur prêt (rien ne tourne avant Tourner).
@@ -103,6 +115,20 @@ func Nouveau(opt Options) *Lecteur {
 	for _, id := range opt.Ignorer {
 		l.ignorer[id] = true
 	}
+	// Formats personnalisés : compilés une fois ; un modèle refusé est
+	// signalé par l'état « format » de la source (et dans le journal).
+	l.modeles = map[string]*Modele{}
+	l.refuses = map[string]bool{}
+	for id, f := range opt.Formats {
+		m, err := CompilerModele(f)
+		if err != nil {
+			opt.Journal.Warn("trafic web : format personnalisé refusé", "source", id, "erreur", err)
+			l.refuses[id] = true
+			continue
+		}
+		l.modeles[id] = m
+	}
+	l.replis = preparerReplis(opt.Repli, opt.Journal)
 	return l
 }
 
@@ -122,6 +148,9 @@ func (l *Lecteur) Tourner(ctx context.Context) {
 			l.docker = s
 			go s.Tourner(ctx)
 		}
+	}
+	if len(l.replis) > 0 {
+		go l.tournerReplis(ctx)
 	}
 	l.rechercher(ctx)
 	recherche := time.NewTicker(periodeRecherche)
@@ -225,7 +254,10 @@ func (l *Lecteur) sourceVerrou(id, serveur, genre string) *source {
 	if len(l.sources) >= maxSources {
 		return nil
 	}
-	s := &source{id: id, serveur: serveur, genre: genre, an: Analyseur{Serveur: serveur}}
+	s := &source{id: id, serveur: serveur, genre: genre, an: Analyseur{Serveur: serveur, Modele: l.modeles[id]}}
+	if l.refuses[id] {
+		s.etat = "format"
+	}
 	l.sources[id] = s
 	return s
 }
@@ -368,6 +400,7 @@ func (l *Lecteur) Journal(e *journal.Entree) {
 func (l *Lecteur) Collecter(b *metrics.Batch) error {
 	l.cpt.Collecter(b)
 	l.cls.CollecterScan(b, l.opt.Adresses)
+	l.collecterReplis(b)
 	l.mu.Lock()
 	srcs := make([]*source, 0, len(l.sources))
 	for _, s := range l.sources {

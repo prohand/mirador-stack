@@ -102,7 +102,10 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	// actif, machine non exclue) ; lu en continu, compté par minute.
 	if cfg.TraficWeb {
 		o := webtrafic.Options{Ignorer: cfg.TraficWebIgnorer, Docker: cfg.Docker, Journal: journal,
-			SansDetail: cfg.TraficWebSansDetail, Adresses: cfg.TraficWebAdresses}
+			SansDetail: cfg.TraficWebSansDetail, Adresses: cfg.TraficWebAdresses, Formats: cfg.TraficWebFormats}
+		for _, r := range cfg.TraficWebRepli {
+			o.Repli = append(o.Repli, webtrafic.Repli{Serveur: r.Serveur, Adresse: r.Adresse})
+		}
 		// Chemins du direct masqués comme les logs (jetons dans une adresse).
 		if m, err := logs.NewMasqueur(cfg.Masquage, cfg.MasquagePerso); err == nil {
 			o.Masquer = m.Masquer
