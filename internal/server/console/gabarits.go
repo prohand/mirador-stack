@@ -1035,7 +1035,17 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p.Limite = perim != nil
 	p.Fil = c.filAriane(q, p.Limite)
 	if c.opt.Alertes != nil {
-		p.NbAlertes, p.ClasseAlertes = compteurAlertes(c.opt.Alertes.EnCours(), perim.voit)
+		as := c.opt.Alertes.EnCours()
+		// Prises en charge lues en base seulement s'il y a une alerte
+		// active (une requête courte, sur l'index des alertes en cours).
+		var prises map[int64]infoPrise
+		for i := range as {
+			if as[i].Etat == "active" {
+				prises = c.prisesEnCharge(q.r.Context())
+				break
+			}
+		}
+		p.NbAlertes, p.ClasseAlertes = compteurAlertes(as, perim.voit, prises)
 	}
 	if p.Limite {
 		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
@@ -1224,11 +1234,17 @@ var reTFixe = regexp.MustCompile(`\{\{t "([^"\\]*)"\}\}`)
 var reAttrSensible = regexp.MustCompile(`(?i)(?:href|src|action|formaction|style|on[a-z]+)\s*=\s*["']?[^"']*$`)
 
 // compteurAlertes : nombre d'alertes actives visibles et couleur du
-// compteur du menu, celle de la plus grave (SPEC § 208).
-func compteurAlertes(as []alertes.Alerte, voit func(string) bool) (n int, classe string) {
+// compteur du menu, celle de la plus grave (SPEC § 208). Les alertes
+// prises en charge ne comptent pas (retour du 13/12, SPEC § 218) : comme
+// la page Alertes (« À traiter ») et la pastille des notifications push.
+// Ce nombre sert aussi à la pastille de l'icône et au titre de l'onglet.
+func compteurAlertes(as []alertes.Alerte, voit func(string) bool, prises map[int64]infoPrise) (n int, classe string) {
 	for i := range as {
 		a := &as[i]
 		if a.Etat != "active" || !voit(a.Machine()) {
+			continue
+		}
+		if _, prise := prises[a.ID]; prise {
 			continue
 		}
 		n++

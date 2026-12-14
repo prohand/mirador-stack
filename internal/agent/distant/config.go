@@ -98,6 +98,14 @@ type ConfigDistante struct {
 	// Baux DHCP locaux (SPEC § 167). Envoyé seulement aux agents qui
 	// annoncent la capacité « ipam_dhcp ».
 	IpamDhcp *bool `json:"ipam_dhcp,omitempty"`
+	// Trafic web (SPEC § 219). Envoyé seulement aux agents qui annoncent la
+	// capacité « web ».
+	TraficWeb           *bool              `json:"trafic_web,omitempty"`
+	TraficWebIgnorer    *[]string          `json:"trafic_web_ignorer,omitempty"`
+	TraficWebSansDetail *bool              `json:"trafic_web_sans_detail,omitempty"`
+	TraficWebAdresses   *string            `json:"trafic_web_adresses,omitempty"`
+	TraficWebFormats    *map[string]string `json:"trafic_web_formats,omitempty"`
+	TraficWebRepli      *[]config.RepliWeb `json:"trafic_web_repli,omitempty"`
 
 	// Proxy sortant choisi dans l'interface (SPEC § 174) : http://hôte:port
 	// ou « direct », sans identifiant. Envoyé seulement aux agents qui
@@ -184,6 +192,12 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	affecter(&a.Ipam, d.Ipam)
 	affecter(&a.IpamVoisins, d.IpamVoisins)
 	affecter(&a.IpamDhcp, d.IpamDhcp)
+	affecter(&a.TraficWeb, d.TraficWeb)
+	affecter(&a.TraficWebIgnorer, d.TraficWebIgnorer)
+	affecter(&a.TraficWebSansDetail, d.TraficWebSansDetail)
+	affecter(&a.TraficWebAdresses, d.TraficWebAdresses)
+	affecter(&a.TraficWebFormats, d.TraficWebFormats)
+	affecter(&a.TraficWebRepli, d.TraficWebRepli)
 	if d.Proxy != nil && *d.Proxy != "" {
 		u, _, err := config.LireProxy(*d.Proxy)
 		if err != nil {
@@ -237,6 +251,8 @@ type Recuperateur struct {
 	// DirectReseau : le serveur ne demande que le réseau (page Bande
 	// passante) ; faux avec un serveur qui ne connaît pas ce mode.
 	DirectReseau bool
+	// DirectWeb : la page Trafic web regarde (relevé du trafic web en plus).
+	DirectWeb bool
 	// Essais de sondes (SPEC § 108) : AvecSonde envoie Sonde (dernière
 	// demande faite) ; réponse : Sonder (la plus récente) et SonderNoms.
 	AvecSonde  bool
@@ -291,7 +307,7 @@ func (r *Recuperateur) Recuperer(ctx context.Context) (*ConfigDistante, error) {
 	r.Attente = resp.Header.Get(protocole.EnteteAttente) == "1"
 	r.Actualiser, _ = strconv.ParseInt(resp.Header.Get(protocole.EnteteActualiser), 10, 64)
 	r.Direct, _ = strconv.Atoi(resp.Header.Get(protocole.EnteteDirect))
-	r.DirectReseau = resp.Header.Get(protocole.EnteteDirectMode) == protocole.DirectModeReseau
+	r.DirectReseau, r.DirectWeb = protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
 	r.Sonder, r.SonderNoms = protocole.LireSonder(resp.Header.Get(protocole.EnteteSonder))
 	r.Verifier, _ = strconv.ParseInt(resp.Header.Get(protocole.EnteteVerifier), 10, 64)
 	switch resp.StatusCode {

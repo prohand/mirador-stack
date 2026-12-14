@@ -18,6 +18,7 @@ import (
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/traficweb"
 )
 
 // Assistant de premier démarrage et modules affichés (demande du 08/12 :
@@ -46,6 +47,9 @@ const (
 type moduleAffiche struct {
 	Cle, Titre, Aide string
 	Defaut           bool // coché par défaut dans l'assistant (base neuve)
+	// AActiver : module décoché tant qu'on ne l'a pas coché, même après une
+	// mise à jour (trafic web, SPEC § 219.8) : rangé dans « actifs ».
+	AActiver bool
 }
 
 // modulesAffiches : liste fermée (les clés servent dans les gabarits).
@@ -57,6 +61,7 @@ var modulesAffiches = []moduleAffiche{
 	{Cle: "unifi", Titre: "UniFi", Aide: "contrôleur Ubiquiti relevé par un collecteur"},
 	{Cle: "leazone", Titre: "Leazone (DHCP)", Aide: "serveur DNS/DHCP Leazone relevé par un collecteur"},
 	{Cle: "olvid", Titre: "Olvid", Aide: "messagerie chiffrée pour les notifications"},
+	{Cle: traficweb.CleModule, Titre: "Trafic web", Aide: "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; décoché, les agents ne lisent aucun journal d'accès", AActiver: true},
 }
 
 // ReglagesModules : modules masqués (clé « modules »). Une liste de ce qui
@@ -64,6 +69,13 @@ var modulesAffiches = []moduleAffiche{
 // version future apparaît d'office.
 type ReglagesModules struct {
 	Caches []string `json:"caches"`
+	// Actifs : modules « à activer » cochés (les autres restent masqués).
+	Actifs []string `json:"actifs,omitempty"`
+}
+
+// moduleAActiver : module de la liste fermée qui démarre décoché.
+func moduleAActiver(cle string) bool {
+	return slices.ContainsFunc(modulesAffiches, func(m moduleAffiche) bool { return m.Cle == cle && m.AActiver })
 }
 
 // cleModuleConnue : clé de la liste fermée.
@@ -77,14 +89,21 @@ func lireModules(ctx context.Context, db *sql.DB) ReglagesModules {
 		return ReglagesModules{}
 	}
 	r.Caches = slices.DeleteFunc(r.Caches, func(c string) bool { return !cleModuleConnue(c) })
+	r.Actifs = slices.DeleteFunc(r.Actifs, func(c string) bool { return !moduleAActiver(c) })
 	return r
 }
 
 // carte : modules masqués, pour la page.
 func (r ReglagesModules) carte() map[string]bool {
-	m := make(map[string]bool, len(r.Caches))
+	m := make(map[string]bool, len(r.Caches)+1)
 	for _, c := range r.Caches {
 		m[c] = true
+	}
+	// Module « à activer » : masqué sauf s'il est dans « actifs ».
+	for _, md := range modulesAffiches {
+		if md.AActiver {
+			m[md.Cle] = !slices.Contains(r.Actifs, md.Cle)
+		}
 	}
 	return m
 }
@@ -97,7 +116,8 @@ func (c *Console) modulesCaches() map[string]bool {
 	if m := c.modulesCourant.Load(); m != nil {
 		return *m
 	}
-	return nil
+	// Pas encore lue : modules « à activer » masqués.
+	return ReglagesModules{}.carte()
 }
 
 // appliquerModules : relecture (démarrage, boucle de la console,
@@ -115,6 +135,9 @@ func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adr
 	if r.Caches == nil {
 		r.Caches = []string{}
 	}
+	r.Caches = slices.DeleteFunc(r.Caches, moduleAActiver)
+	slices.Sort(r.Actifs)
+	r.Actifs = slices.Compact(slices.DeleteFunc(r.Actifs, func(c string) bool { return !moduleAActiver(c) }))
 	b, _ := json.Marshal(r)
 	a, _ := json.Marshal(avant)
 	tx, err := c.db.BeginTx(ctx, nil)
@@ -132,7 +155,10 @@ func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adr
 	c.appliquerModules(ctx)
 	// Schéma réseau activé ou coupé : les collecteurs relisent leur
 	// configuration (relevé de la topologie, SPEC § 214.5).
-	if slices.Contains(avant.Caches, "schema") != slices.Contains(r.Caches, "schema") {
+	// Trafic web coché ou décoché : les agents commencent ou arrêtent de
+	// lire les journaux d'accès (SPEC § 219.8).
+	if slices.Contains(avant.Caches, "schema") != slices.Contains(r.Caches, "schema") ||
+		slices.Contains(avant.Actifs, traficweb.CleModule) != slices.Contains(r.Actifs, traficweb.CleModule) {
 		flotte.SignalerConfig()
 	}
 	return nil
@@ -142,7 +168,10 @@ func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adr
 func modulesDuFormulaire(f champs) ReglagesModules {
 	r := ReglagesModules{Caches: []string{}}
 	for _, m := range modulesAffiches {
-		if !f.coche("module_" + m.Cle) {
+		switch coche := f.coche("module_" + m.Cle); {
+		case m.AActiver && coche:
+			r.Actifs = append(r.Actifs, m.Cle)
+		case !m.AActiver && !coche:
 			r.Caches = append(r.Caches, m.Cle)
 		}
 	}

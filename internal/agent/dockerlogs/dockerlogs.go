@@ -45,6 +45,10 @@ type Suiveur struct {
 	periode    time.Duration
 	maintenant func() time.Time
 
+	// Garder : conteneurs à suivre (nil : tous). Trafic web (SPEC § 219) :
+	// seulement les serveurs web, d'après leur image.
+	Garder func(image, nom string) bool
+
 	mu     sync.Mutex
 	actifs map[string]context.CancelFunc // id → arrêt du flux
 	depuis map[string]time.Time          // id → heure de la dernière ligne lue
@@ -102,29 +106,23 @@ func (s *Suiveur) Tourner(ctx context.Context) {
 // synchroniser ouvre un flux pour chaque nouveau conteneur et ferme ceux des
 // conteneurs disparus.
 func (s *Suiveur) synchroniser(ctx context.Context) error {
-	var liste []struct {
-		ID    string   `json:"Id"`
-		Names []string `json:"Names"`
-	}
 	ctxListe, annuler := context.WithTimeout(ctx, 10*time.Second)
 	defer annuler()
-	if err := s.get(ctxListe, "/containers/json", &liste); err != nil {
+	liste, err := s.Lister(ctxListe)
+	if err != nil {
 		return err
 	}
 	vus := make(map[string]bool, len(liste))
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, c := range liste {
-		if !idValide(c.ID) {
-			continue
+		nom := c.Nom
+		if s.Garder != nil && !s.Garder(c.Image, nom) {
+			continue // pas suivi : son flux éventuel est fermé plus bas
 		}
 		vus[c.ID] = true
 		if _, actif := s.actifs[c.ID]; actif {
 			continue
-		}
-		nom := c.ID[:12]
-		if len(c.Names) > 0 {
-			nom = strings.TrimPrefix(c.Names[0], "/")
 		}
 		if _, connu := s.depuis[c.ID]; !connu {
 			s.depuis[c.ID] = s.maintenant() // pas de relecture du passé
@@ -148,6 +146,49 @@ func (s *Suiveur) synchroniser(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// Conteneur : un conteneur en marche, tel que la liste de l'API le donne.
+type Conteneur struct {
+	ID, Nom, Image string
+	Montages       []Montage
+}
+
+// Montage : dossier de l'hôte monté dans le conteneur.
+type Montage struct {
+	Source, Destination string
+}
+
+// Lister : conteneurs en marche (identifiant valide seulement), nom sans
+// « / » ; montages compris (trafic web : journaux écrits dans un volume).
+func (s *Suiveur) Lister(ctx context.Context) ([]Conteneur, error) {
+	var liste []struct {
+		ID     string   `json:"Id"`
+		Names  []string `json:"Names"`
+		Image  string   `json:"Image"`
+		Mounts []struct {
+			Source      string `json:"Source"`
+			Destination string `json:"Destination"`
+		} `json:"Mounts"`
+	}
+	if err := s.get(ctx, "/containers/json", &liste); err != nil {
+		return nil, err
+	}
+	out := make([]Conteneur, 0, len(liste))
+	for _, c := range liste {
+		if !idValide(c.ID) {
+			continue
+		}
+		x := Conteneur{ID: c.ID, Nom: c.ID[:12], Image: c.Image}
+		if len(c.Names) > 0 {
+			x.Nom = strings.TrimPrefix(c.Names[0], "/")
+		}
+		for _, m := range c.Mounts {
+			x.Montages = append(x.Montages, Montage{Source: m.Source, Destination: m.Destination})
+		}
+		out = append(out, x)
+	}
+	return out, nil
 }
 
 // Un identifiant Docker : 64 caractères hexadécimaux.

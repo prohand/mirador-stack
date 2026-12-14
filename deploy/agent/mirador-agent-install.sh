@@ -65,6 +65,16 @@
 #                        défaut 172.31.254.0/29 : passerelle .1, relais .2)
 #   --pare-feu MODE      auto | oui | non   (défaut auto : oui si --env vps ou INPUT restrictif)
 #   --smart MODE         auto | oui | non   (défaut auto : oui sur machine physique)
+#   --trafic-web         Trafic web (SPEC § 219.9) : droit de LECTURE ciblé (ACL)
+#                        pour l'agent sur les seuls dossiers des journaux des
+#                        serveurs web (/var/log/nginx, apache2, httpd, caddy,
+#                        traefik, haproxy), y compris les fichiers recréés par
+#                        la rotation. Seul (sans --serveur ni --jeton) sur une
+#                        machine où l'agent est déjà installé : pose les droits
+#                        et s'arrête. Jamais tout /var/log.
+#   --trafic-web-dossier DOSSIER  dossier de journaux de plus (ex. logs de
+#                        Nginx Proxy Manager : /opt/npm/data/logs) ; répétable ;
+#                        chemin absolu contenant « log », hors /var/lib/docker.
 #   --sans-logs          ne pas envoyer les logs (métriques seulement)
 #   --sans-metriques     ne pas envoyer les métriques de la machine (logs seulement ;
 #                        l'agent envoie encore ses propres métriques) ; mode mirador
@@ -138,6 +148,7 @@ PROXY_PLAGE=172.31.254.0/29
 BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ_RACINE=""; CA=""
 PROXY_SORTANT="" # --proxy (SPEC § 174) ; PROXY_* : relais de socket Docker
 DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
+TRAFIC_WEB=non; TRAFIC_WEB_DOSSIERS=()
 LOGS=oui; METRIQUES=oui; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO=non
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non; FILTRE_RELAIS=oui
 
@@ -199,6 +210,8 @@ while [ $# -gt 0 ]; do
     --docker-reseau)   PROXY_PLAGE="${2:-}"; shift 2 ;;
     --pare-feu)        PAREFEU_MODE="${2:-}"; shift 2 ;;
     --smart)           SMART_MODE="${2:-}"; shift 2 ;;
+    --trafic-web)      TRAFIC_WEB=oui; shift ;;
+    --trafic-web-dossier) TRAFIC_WEB=oui; TRAFIC_WEB_DOSSIERS+=("${2:-}"); shift 2 ;;
     --sans-logs)       LOGS=non; shift ;;
     --sans-metriques)  METRIQUES=non; shift ;;
     --auto-update)     MAJ_AUTO=oui; shift ;;
@@ -255,8 +268,97 @@ plage_relais "$PROXY_PLAGE"
 
 [ "$(id -u)" -eq 0 ] || die "à lancer en root (sudo)" "must be run as root (sudo)"
 
+# ---------------------------------------------------------------- trafic web
+# Droit de lecture ciblé (SPEC § 219.9) : ACL pour l'agent sur les seuls
+# dossiers des journaux des serveurs web, plus une ACL « par défaut » pour
+# que les fichiers recréés par la rotation (logrotate) restent lisibles.
+# Lecture seulement ; liens symboliques jamais suivis (-P, find -P). La
+# liste des dossiers traités est gardée pour la désinstallation.
+LISTE_TRAFIC_WEB=$ETC/trafic-web.dossiers
+DOSSIERS_WEB_HABITUELS=(/var/log/nginx /var/log/apache2 /var/log/httpd /var/log/caddy /var/log/traefik /var/log/haproxy)
+
+# dossier_web_valide : dossier donné avec --trafic-web-dossier.
+dossier_web_valide() {
+  local d=$1
+  [[ "$d" == /* ]] && [[ "$d" != *"/../"* ]] && [[ "$d" != *"/.." ]] && [[ "$d" == *log* ]] \
+    || die "--trafic-web-dossier : « $d » : chemin absolu contenant « log » attendu" "--trafic-web-dossier: '$d': absolute path containing 'log' expected"
+  case "$d" in
+    /var/lib/docker|/var/lib/docker/*) die "--trafic-web-dossier : pas dans /var/lib/docker (envoyer le journal d'accès vers la sortie du conteneur, ou un dossier monté)" "--trafic-web-dossier: not under /var/lib/docker (send the access log to the container output, or to a mounted folder)" ;;
+    /etc|/etc/*|/root|/root/*|/home|/proc/*|/sys/*|/dev/*) die "--trafic-web-dossier : « $d » refusé" "--trafic-web-dossier: '$d' refused" ;;
+  esac
+  [ -d "$d" ] && [ ! -L "$d" ] || die "--trafic-web-dossier : « $d » n'est pas un dossier" "--trafic-web-dossier: '$d' is not a folder"
+}
+
+acl_trafic_web() {
+  local d p n=0 echec=0
+  if ! command -v setfacl >/dev/null 2>&1; then
+    echo "$(m "  setfacl absent : installer le paquet « acl » (apt install acl / dnf install acl), puis relancer avec --trafic-web." "  setfacl missing: install the 'acl' package (apt install acl / dnf install acl), then run again with --trafic-web.")"
+    return 0
+  fi
+  # Dossier de la configuration : jamais retouché s'il existe (il garde le
+  # token, groupe de l'agent, 0750).
+  [ -d "$ETC" ] || install -d -o root -g "$UTILISATEUR" -m 0750 "$ETC"
+  touch "$LISTE_TRAFIC_WEB"; chmod 0644 "$LISTE_TRAFIC_WEB"
+  for d in "${TRAFIC_WEB_DOSSIERS[@]}"; do dossier_web_valide "$d"; done
+  for d in "${DOSSIERS_WEB_HABITUELS[@]}" "${TRAFIC_WEB_DOSSIERS[@]}"; do
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    # Lecture des fichiers, traversée des dossiers (X), sans suivre les liens.
+    if setfacl -R -P -m "u:$UTILISATEUR:rX" -- "$d" \
+       && find -P "$d" -type d -exec setfacl -d -m "u:$UTILISATEUR:rX" -- {} +; then
+      # Dossiers parents : traversée seulement (x, sans lister), s'il le faut.
+      p=$(dirname -- "$d")
+      while [ "$p" != / ]; do
+        runuser -u "$UTILISATEUR" -- test -x "$p" || setfacl -m "u:$UTILISATEUR:x" -- "$p"
+        p=$(dirname -- "$p")
+      done
+      if runuser -u "$UTILISATEUR" -- test -r "$d"; then
+        echo "$(m "  lecture permise : $d" "  read access granted: $d")"
+        grep -qxF -- "$d" "$LISTE_TRAFIC_WEB" || echo "$d" >> "$LISTE_TRAFIC_WEB"
+        n=$((n + 1))
+        continue
+      fi
+    fi
+    echec=1
+    echo "$(m "  ACL impossible sur $d (système de fichiers sans ACL ? ZFS : acltype=posixacl)" "  ACL not possible on $d (file system without ACL? ZFS: acltype=posixacl)")"
+  done
+  if [ "$n" -eq 0 ] && [ "$echec" -eq 0 ]; then
+    echo "$(m "  aucun dossier de journaux de serveur web trouvé (conteneurs : rien à faire si le journal va vers la sortie standard)" "  no web server log folder found (containers: nothing to do if the log goes to standard output)")"
+  fi
+  if [ "$echec" -eq 1 ]; then
+    echo "$(m "  Autres moyens (SPEC § 219.9) : journal du système (nginx : access_log syslog:server=unix:/dev/log;), ou en dernier le groupe adm (ouvre tout /var/log)." "  Other ways: system journal (nginx: access_log syslog:server=unix:/dev/log;), or as a last resort the adm group (opens all of /var/log).")"
+  fi
+  echo "$(m "  Le trafic web s'active dans l'interface : Réglages › Interface › Modules." "  Web traffic is turned on in the web interface: Settings › Interface › Modules.")"
+}
+
+# retirer_acl_trafic_web : désinstallation (dossiers habituels et ceux notés).
+retirer_acl_trafic_web() {
+  local d p
+  command -v setfacl >/dev/null 2>&1 || return 0
+  { printf '%s\n' "${DOSSIERS_WEB_HABITUELS[@]}"; [ -r "$LISTE_TRAFIC_WEB" ] && cat -- "$LISTE_TRAFIC_WEB"; } | sort -u |
+  while IFS= read -r d; do
+    [ -n "$d" ] && [ -d "$d" ] && [ ! -L "$d" ] || continue
+    setfacl -R -P -x "u:$UTILISATEUR" -- "$d" 2>/dev/null || true
+    find -P "$d" -type d -exec setfacl -x "d:u:$UTILISATEUR" -- {} + 2>/dev/null || true
+    # Traversée posée sur les dossiers parents (dossiers donnés en plus).
+    p=$(dirname -- "$d")
+    while [ "$p" != / ]; do
+      setfacl -x "u:$UTILISATEUR" -- "$p" 2>/dev/null || true
+      p=$(dirname -- "$p")
+    done
+  done
+}
+
+# --trafic-web seul, agent déjà installé : droits posés, rien d'autre.
+if [ "$TRAFIC_WEB" = oui ] && [ "$MODE" = installer ] && [ -z "$SERVEUR" ] && [ -z "$JETON" ]; then
+  id "$UTILISATEUR" >/dev/null 2>&1 || die "--trafic-web seul : l'agent n'est pas installé (ajouter --serveur ou --jeton)" "--trafic-web alone: the agent is not installed (add --serveur or --jeton)"
+  info "Trafic web : droit de lecture des journaux d'accès" "Web traffic: read access to access logs"
+  acl_trafic_web
+  exit 0
+fi
+
 # ---------------------------------------------------------------- désinstallation
 if [ "$MODE" = desinstaller ]; then
+  retirer_acl_trafic_web
   info "Arrêt et suppression de mirador-agent" "Stopping and removing mirador-agent"
   # mirador-agent-relais : son arrêt retire ses règles iptables.
   systemctl disable --now mirador-agent.service mirador-agent-root.timer mirador-agent-root.path \
@@ -273,7 +375,7 @@ if [ "$MODE" = desinstaller ]; then
   fi
   rm -f "$TMPFILES"
   rm -rf /run/mirador-agent
-  rm -f "$ETC/agent.conf" "$ETC/token" "$ETC/cles-publiques.txt" "$ETC/ca.pem" "$PROXY_CONFIG"
+  rm -f "$ETC/agent.conf" "$ETC/token" "$ETC/cles-publiques.txt" "$ETC/ca.pem" "$PROXY_CONFIG" "$LISTE_TRAFIC_WEB"
   rmdir "$ETC" 2>/dev/null || true
   rm -f "$ROOT_DIR/mirador-agent"
   rmdir "$ROOT_DIR" 2>/dev/null || true
@@ -1145,6 +1247,10 @@ if ! id "$UTILISATEUR" >/dev/null 2>&1; then
   useradd --system --no-create-home --home-dir "$VARLIB" --shell /usr/sbin/nologin "$UTILISATEUR"
 fi
 install -d -o root -g "$UTILISATEUR" -m 0750 "$ETC"
+if [ "$TRAFIC_WEB" = oui ]; then
+  info "Trafic web : droit de lecture des journaux d'accès" "Web traffic: read access to access logs"
+  acl_trafic_web
+fi
 if [ -n "$CA" ] && [ "$CA" != "$ETC/ca.pem" ]; then
   install -o root -g root -m 0644 "$CA" "$ETC/ca.pem" # public : l'agent le lit
   CA=$ETC/ca.pem

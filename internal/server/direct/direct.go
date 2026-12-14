@@ -46,8 +46,28 @@ const (
 type Abonne struct {
 	C        chan protocole.Direct // relevés complets (perdus si la page ne suit pas)
 	machine  int64
-	machines []int64 // page Bande passante
+	machines []int64 // page Bande passante ou Trafic web
 	reseau   bool
+	web      bool // page Trafic web (lot 2 du § 219) : elle lit WebDepuis
+}
+
+// plusieurs : page qui regarde plusieurs machines (Bande passante, Trafic web).
+func (a *Abonne) plusieurs() bool { return a.reseau || a.web }
+
+// GardesWeb : relevés web gardés par machine (60 s à une seconde : la
+// courbe de la page). DetailWeb : les plus récents gardent aussi leur
+// détail (lignes du défilé, classements) ; plus vieux, seuls les compteurs
+// des sites restent. Mesure du 14/12, pire cas (20 machines, relevés
+// pleins) : 73 Mo avec 120 relevés complets ; voir PROGRES.
+const (
+	GardesWeb = 60
+	DetailWeb = 10
+)
+
+// PointWeb : trafic web d'une seconde reçu d'une machine (heure du serveur).
+type PointWeb struct {
+	T   int64 // ms
+	Web *protocole.DirectWeb
 }
 
 // MaxMachinesReseau : machines regardées au plus par une page Bande passante.
@@ -56,6 +76,7 @@ const MaxMachinesReseau = 20
 type etat struct {
 	expire  time.Time
 	points  []protocole.Direct // du plus ancien au plus récent
+	web     []PointWeb         // trafic web (page Trafic web), du plus ancien au plus récent
 	abonnes map[*Abonne]struct{}
 	signal  chan struct{} // fermé pour réveiller l'agent
 	vu      time.Time     // dernier relevé ou dernier abonnement
@@ -106,7 +127,7 @@ func (h *Hub) oublier(t time.Time) {
 		case t.Sub(e.vu) > oubli:
 			delete(h.machines, id)
 		case e.points != nil && t.Sub(e.expire) > oubli:
-			e.points = nil
+			e.points, e.web = nil, nil
 		}
 	}
 }
@@ -154,6 +175,17 @@ func (h *Hub) reveiller(e *etat, t time.Time) {
 // (20 au plus, doublons retirés). Une seule place parmi les MaxAbonnes ;
 // false si elles sont toutes prises ou si la liste est vide ou trop longue.
 func (h *Hub) AbonnerReseau(machines []int64) (*Abonne, bool) {
+	return h.abonnerPlusieurs(machines, false)
+}
+
+// AbonnerWeb : la page Trafic web (SPEC § 219, lot 2) commence à regarder
+// ces machines (20 au plus) : leurs agents ajoutent le trafic web de la
+// seconde à un relevé « réseau seulement » (rien de plus lu sur la machine).
+func (h *Hub) AbonnerWeb(machines []int64) (*Abonne, bool) {
+	return h.abonnerPlusieurs(machines, true)
+}
+
+func (h *Hub) abonnerPlusieurs(machines []int64, web bool) (*Abonne, bool) {
 	vues := map[int64]bool{}
 	var ids []int64
 	for _, m := range machines {
@@ -172,7 +204,7 @@ func (h *Hub) AbonnerReseau(machines []int64) (*Abonne, bool) {
 	}
 	t := h.maintenant()
 	h.oublier(t)
-	a := &Abonne{machines: ids, reseau: true}
+	a := &Abonne{machines: ids, reseau: !web, web: web}
 	for _, m := range ids {
 		e := h.etatDe(m)
 		e.abonnes[a] = struct{}{}
@@ -180,6 +212,30 @@ func (h *Hub) AbonnerReseau(machines []int64) (*Abonne, bool) {
 	}
 	h.nbAbonnes++
 	return a, true
+}
+
+// compteursSeuls : copie d'un relevé web sans son détail (lignes,
+// classements) : les sites restent pour la courbe et les totaux.
+func compteursSeuls(w *protocole.DirectWeb) *protocole.DirectWeb {
+	return &protocole.DirectWeb{Vues: w.Vues, Sites: w.Sites, SansDetail: w.SansDetail, SansAdresses: w.SansAdresses}
+}
+
+// WebDepuis : trafic web reçu de la machine après depuis (heure du serveur,
+// ms), du plus ancien au plus récent.
+func (h *Hub) WebDepuis(machine int64, depuis int64) []PointWeb {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	e := h.machines[machine]
+	if e == nil {
+		return nil
+	}
+	var out []PointWeb
+	for _, p := range e.web {
+		if p.T > depuis {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // Dernier : relevé le plus récent de la machine (réseau seulement ou
@@ -216,18 +272,42 @@ func (h *Hub) Historique(machine int64, depuis int64) [][3]float64 {
 // l'agent peut ne relever que le réseau. Une page de la machine ouverte
 // (relevé complet) gagne.
 func (h *Hub) Reseau(machine int64) bool {
+	return h.Mode(machine) == protocole.DirectModeReseau
+}
+
+// Mode : valeur de l'en-tête EnteteDirectMode pour l'agent de la machine
+// ("" : relevé complet, comme avant). Page de la machine : complet ; page
+// Bande passante : réseau ; page Trafic web : web (avec le réseau, ou avec
+// le relevé complet si une page de la machine regarde aussi).
+func (h *Hub) Mode(machine int64) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	e := h.machines[machine]
 	if e == nil || len(e.abonnes) == 0 {
-		return false
+		return ""
 	}
+	complet, reseau, web := false, false, false
 	for a := range e.abonnes {
-		if !a.reseau {
-			return false
+		switch {
+		case a.web:
+			web = true
+		case a.reseau:
+			reseau = true
+		default:
+			complet = true
 		}
 	}
-	return true
+	switch {
+	case complet && web:
+		return protocole.DirectModeComplet + "," + protocole.DirectModeWeb
+	case complet:
+		return ""
+	case reseau && web:
+		return protocole.DirectModeReseau + "," + protocole.DirectModeWeb
+	case web:
+		return protocole.DirectModeWeb
+	}
+	return protocole.DirectModeReseau
 }
 
 // Desabonner : la page est fermée ou cachée. La demande n'est plus
@@ -236,7 +316,7 @@ func (h *Hub) Desabonner(a *Abonne) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	machines := a.machines
-	if !a.reseau {
+	if !a.plusieurs() {
 		machines = []int64{a.machine}
 	}
 	parti := false
@@ -307,13 +387,29 @@ func (h *Hub) Recevoir(machine int64, d protocole.Direct) int {
 	if len(e.abonnes) > 0 {
 		e.expire = t.Add(Garde) // une page regarde encore : on prolonge
 	}
+	// Trafic web : gardé à part (60 s), jamais envoyé aux pages des machines.
+	if d.Web != nil {
+		if len(e.web) >= GardesWeb {
+			copy(e.web, e.web[1:])
+			e.web = e.web[:GardesWeb-1]
+		}
+		e.web = append(e.web, PointWeb{T: d.T, Web: d.Web})
+		d.Web = nil
+		// Le relevé qui sort des DetailWeb derniers perd son détail. Copie
+		// sans le détail (jamais modifié en place : le flux d'une page peut
+		// le lire en ce moment, hors du verrou).
+		// Chaque relevé passe une seule fois à cette place.
+		if i := len(e.web) - 1 - DetailWeb; i >= 0 {
+			e.web[i].Web = compteursSeuls(e.web[i].Web)
+		}
+	}
 	if len(e.points) >= Gardes {
 		copy(e.points, e.points[1:])
 		e.points = e.points[:Gardes-1]
 	}
 	e.points = append(e.points, d)
 	for a := range e.abonnes {
-		if a.reseau || d.Reseau {
+		if a.plusieurs() || d.Reseau {
 			continue // page Bande passante (elle lit Dernier) ; relevé partiel : pas pour une page de machine
 		}
 		select {

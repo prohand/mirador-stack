@@ -5,6 +5,7 @@ package flotte
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -235,15 +236,30 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var d protocole.Direct
-	if err := lireJSON(r, &d); err != nil {
+	if err := lireJSONTaille(r, &d, protocole.TailleMaxDirectWeb); err != nil {
 		erreur(w, http.StatusBadRequest, "relevé illisible")
+		return
+	}
+	if d.Web == nil && r.ContentLength > protocole.TailleMaxDirect {
+		erreur(w, http.StatusBadRequest, "relevé trop gros")
 		return
 	}
 	if err := d.Valider(); err != nil {
 		erreur(w, http.StatusBadRequest, "relevé invalide")
 		return
 	}
-	d.T = f.opt.Maintenant().UnixMilli() // heure du serveur : les courbes ne dépendent pas de l'horloge de l'agent
+	maintenant := f.opt.Maintenant().UnixMilli()
+	if d.Web != nil && !strings.Contains(f.opt.Direct.Mode(m.ID), protocole.DirectModeWeb) {
+		d.Web = nil // aucune page Trafic web ne regarde : rien n'est gardé
+	}
+	if d.Web != nil && d.T > 0 {
+		// Lignes du défilé : heure de l'agent remise à l'heure du serveur
+		// (même décalage que le relevé).
+		for i := range d.Web.Lignes {
+			d.Web.Lignes[i].T += maintenant - d.T
+		}
+	}
+	d.T = maintenant // heure du serveur : les courbes ne dépendent pas de l'horloge de l'agent
 	w.Header().Set(protocole.EnteteDirect, strconv.Itoa(f.opt.Direct.Recevoir(m.ID, d)))
 	ecrireModeDirect(w, f.opt.Direct, m.ID)
 	w.WriteHeader(http.StatusNoContent)
@@ -253,7 +269,7 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 // regarde la machine (demande du 30/11) ; sinon rien (relevé complet, comme
 // avant). Un ancien agent ignore l'en-tête : son relevé complet est accepté.
 func ecrireModeDirect(w http.ResponseWriter, h *direct.Hub, machine int64) {
-	if h.Reseau(machine) {
-		w.Header().Set(protocole.EnteteDirectMode, protocole.DirectModeReseau)
+	if m := h.Mode(machine); m != "" { // réseau, trafic web (SPEC § 219, lot 2)
+		w.Header().Set(protocole.EnteteDirectMode, m)
 	}
 }

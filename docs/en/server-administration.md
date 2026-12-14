@@ -623,6 +623,27 @@ MS dependance groupe:vms pve1                 # the VMs depend on Proxmox
 MS dependance-supprimer 1
 ```
 
+Containers in a restart loop because of the same failure (SPEC § 220): a
+single alert, on the cause. Compose dependencies (`depends_on`) are read
+automatically; the others are written in *Alerts › Silences and
+dependencies › Container dependencies*, one per line:
+
+```text
+regroupement: oui
+mail/cs-firewall-bouncer -> mail/crowdsec
+mail/crowdsec -> sonde:LAPI CrowdSec
+```
+
+- Container: full name or Compose service; probe: name from the Probes
+  page (for an API that answers 401 when all is well, set its expected
+  code to 401).
+- Impacted containers stay in the alert list, marked "impacted by …",
+  without notification. The message of the cause says for example "LAPI
+  CrowdSec unreachable → crowdsec and cs-firewall-bouncer in a restart
+  loop", with the last "fatal" or "error" line of the container.
+- An unknown or unreadable dependency: one alert per container, as
+  before. `regroupement: non` turns it all off.
+
 Acknowledgement (stops the reminders; the number is in `MS alertes`):
 
 ```bash

@@ -1,6 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="titre-page"><h1>{{t "Applications"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/applications?nouvelle=1#editeur">+ {{t "Nouvelle application"}}</a></div>{{end}}</div>
 {{template "filtre-sur" $d.FiltreSur}}
+{{if $d.ServeursWeb}}<p class="message">{{tf "Serveur web détecté sur %d machine(s) : activer Trafic web pour voir ses requêtes, erreurs et temps de réponse" $d.ServeursWeb}} (<a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>).</p>{{end}}
 <p class="sous">{{t "Ce qui fait marcher un service (machines, conteneurs, sondes) et son état d'un coup d'œil."}} <strong>{{t "En panne"}}</strong> {{t "si un élément « clé » a un problème,"}} <strong>{{t "dégradée"}}</strong> {{t "si un autre en a un (alertes ApplicationEnPanne après 2 min, ApplicationDegradee après 10 min)."}}</p>
 {{range $d.Cartes}}{{if eq .Etat 2}}<div class="bandeau-accueil erreur"><span class="puce rouge" aria-hidden="true"><svg class="icone"><use href="#i-attention"></use></svg></span><div class="d"><h2>{{tf "%s est en panne %s" .Nom .Depuis}}</h2><p>{{if .Cause}}{{.Cause}}{{else}}{{t "un élément clé a un problème"}}{{end}}</p></div><a class="bouton secondaire" href="/applications/{{.Nom}}">{{t "Voir l'application"}}</a></div>{{end}}{{end}}
 {{if $d.Cartes}}<div class="kpis kpis-apps">

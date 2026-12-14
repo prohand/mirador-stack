@@ -7,7 +7,6 @@ import (
 	"math"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 // Mode « direct » de la page d'une machine (SPEC § 97, demande du 20/11) :
@@ -35,13 +34,45 @@ const (
 	// (relevé complet, dont le serveur ne garde que le réseau).
 	EnteteDirectMode = "X-Mirador-Direct-Mode"
 	DirectModeReseau = "reseau"
+	// DirectModeWeb : la page Trafic web regarde (SPEC § 219, lot 2) : le
+	// relevé porte aussi le trafic web de la seconde (Direct.Web). Les modes
+	// se combinent, séparés par des virgules (« reseau,web »,
+	// « complet,web ») ; « web » seul : réseau seulement + trafic web.
+	// Un ancien agent (qui compare à « reseau ») envoie un relevé complet.
+	DirectModeWeb     = "web"
+	DirectModeComplet = "complet"
 	// CapaciteDirect : l'agent sait faire le direct.
 	CapaciteDirect = "direct"
 	// DirectMaxProcessus : processus envoyés au plus par relevé.
 	DirectMaxProcessus = 10
 	// TailleMaxDirect : taille d'un relevé (octets).
 	TailleMaxDirect = 8 << 10
+	// TailleMaxDirectWeb : relevé avec le trafic web (50 lignes au plus).
+	TailleMaxDirectWeb = 48 << 10
 )
+
+// LireModeDirect : ce que demande l'en-tête EnteteDirectMode. Vide (ancien
+// serveur, page d'une machine) : relevé complet.
+func LireModeDirect(v string) (reseau, web bool) {
+	if v == "" {
+		return false, false
+	}
+	complet := false
+	for _, m := range strings.Split(v, ",") {
+		switch strings.TrimSpace(m) {
+		case DirectModeReseau:
+			reseau = true
+		case DirectModeWeb:
+			web = true
+		case DirectModeComplet:
+			complet = true
+		}
+	}
+	if complet {
+		return false, web
+	}
+	return reseau || web, web
+}
 
 // ProcessusDirect : un processus parmi les plus gourmands.
 type ProcessusDirect struct {
@@ -71,6 +102,8 @@ type Direct struct {
 	// Reseau : relevé « réseau seulement » (NetRecu, NetEnvoye) : les autres
 	// valeurs ne sont pas mesurées (0), à ne pas montrer sur la page d'une machine.
 	Reseau bool `json:"reseau,omitempty"`
+	// Web : trafic web de la seconde écoulée (mode « web » seulement).
+	Web *DirectWeb `json:"web,omitempty"`
 }
 
 // Valider : bornes d'un relevé reçu (le serveur refuse au-delà) ; les noms
@@ -85,6 +118,11 @@ func (d *Direct) Valider() error {
 	if d.CPU > 100 || d.Coeurs < 0 || d.Coeurs > 4096 || len(d.Processus) > DirectMaxProcessus {
 		return errors.New("relevé hors bornes")
 	}
+	if d.Web != nil {
+		if err := d.Web.Valider(); err != nil {
+			return err
+		}
+	}
 	for i := range d.Processus {
 		p := &d.Processus[i]
 		if p.PID <= 0 || math.IsNaN(p.CPU) || p.CPU < 0 || p.CPU > 409600 || math.IsNaN(p.Memoire) || p.Memoire < 0 || p.Memoire > 1e15 {
@@ -95,7 +133,10 @@ func (d *Direct) Valider() error {
 	return nil
 }
 
-func texteDirect(s string) string {
+func texteDirect(s string) string { return texteBorne(s, 64) }
+
+// texteBorne : une ligne, sans caractère de contrôle, n caractères au plus.
+func texteBorne(s string, n int) string {
 	s = strings.ToValidUTF8(s, "")
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
@@ -103,9 +144,15 @@ func texteDirect(s string) string {
 		}
 		return r
 	}, s)
-	for utf8.RuneCountInString(s) > 64 {
-		_, n := utf8.DecodeLastRuneInString(s)
-		s = s[:len(s)-n]
+	// Coupe après n caractères, en un seul passage (un texte géant envoyé
+	// par un agent fautif ne coûte qu'une lecture).
+	k := 0
+	for i := range s {
+		if k == n {
+			s = s[:i]
+			break
+		}
+		k++
 	}
 	return strings.TrimSpace(s)
 }

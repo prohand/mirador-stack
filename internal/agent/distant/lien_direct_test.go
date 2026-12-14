@@ -207,3 +207,66 @@ func TestBoucleDirectSansMode(t *testing.T) {
 		t.Errorf("%d relevés", envois.Load())
 	}
 }
+
+// Trafic web en direct (SPEC § 219, lot 2) : mode « web » de la
+// configuration puis des réponses ; le bloc web part tant qu'il est
+// demandé, puis la capture est arrêtée (aussi à la fin du direct).
+func TestBoucleDirectWeb(t *testing.T) {
+	var envois atomic.Int32
+	var webs []bool
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case protocole.CheminConfig:
+			w.Header().Set(protocole.EnteteDirect, "30")
+			w.Header().Set(protocole.EnteteDirectMode, protocole.DirectModeWeb)
+			w.WriteHeader(http.StatusNotModified)
+		case protocole.CheminDirect:
+			var d protocole.Direct
+			_ = json.NewDecoder(r.Body).Decode(&d)
+			mu.Lock()
+			webs = append(webs, d.Web != nil && d.Web.Vues == 7)
+			mu.Unlock()
+			n := envois.Add(1)
+			if n <= 2 {
+				w.Header().Set(protocole.EnteteDirectMode, protocole.DirectModeWeb)
+			}
+			reste := "5"
+			if n >= 4 {
+				reste = "0"
+			}
+			w.Header().Set(protocole.EnteteDirect, reste)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+	var actif atomic.Bool
+	var arrets atomic.Int32
+	l := &Lien{Cfg: config.Agent{Serveur: srv.URL}, Token: "t", Client: srv.Client(), Journal: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		releveDirect: func(time.Time) protocole.Direct { return protocole.Direct{CPU: 1} },
+		releveReseau: func(time.Time) protocole.Direct { return protocole.Direct{NetRecu: 1, Reseau: true} },
+		Web: func(a bool) *protocole.DirectWeb {
+			actif.Store(a)
+			if !a {
+				arrets.Add(1)
+				return nil
+			}
+			return &protocole.DirectWeb{Vues: 7}
+		}}
+	r := &Recuperateur{URL: srv.URL + protocole.CheminConfig, Token: "t", Client: srv.Client(), DirectActif: l.enDirect.Load}
+	if _, err := r.Recuperer(context.Background()); err != ErrInchange || !r.DirectWeb || !r.DirectReseau {
+		t.Fatalf("configuration : web %v, réseau %v (%v)", r.DirectWeb, r.DirectReseau, err)
+	}
+	l.directReseau.Store(r.DirectReseau)
+	l.directWeb.Store(r.DirectWeb)
+	l.enDirect.Store(true)
+	l.boucleDirect(context.Background())
+	mu.Lock()
+	defer mu.Unlock()
+	if fmt.Sprint(webs) != "[true true true false]" {
+		t.Errorf("blocs web envoyés : %v", webs)
+	}
+	if actif.Load() || arrets.Load() < 2 {
+		t.Errorf("capture non arrêtée : actif %v, %d arrêt(s)", actif.Load(), arrets.Load())
+	}
+}

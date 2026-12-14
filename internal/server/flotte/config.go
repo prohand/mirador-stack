@@ -24,6 +24,7 @@ import (
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/secrets"
+	"mirador-stack/internal/server/traficweb"
 )
 
 // Portées de la configuration des agents (SPEC § 6.7) : défaut global, puis
@@ -180,6 +181,32 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 	// que des fichiers aux chemins figés, et n'envoie rien s'il n'en trouve pas.
 	if errIpam == nil && regIpam.Actif && regIpam.Leazone {
 		fusion["ipam_dhcp"] = json.RawMessage("true")
+	}
+	// Trafic web (SPEC § 219) : posé ici seulement (module coché, machine
+	// non exclue) ; jamais saisi à la main.
+	for _, k := range []string{"trafic_web", "trafic_web_ignorer", "trafic_web_sans_detail", "trafic_web_adresses",
+		"trafic_web_formats", "trafic_web_repli"} {
+		delete(fusion, k)
+	}
+	if typeMachine != "collecteur" {
+		if tw := traficweb.PourAgent(ctx, db, machine); tw.Actif {
+			fusion["trafic_web"] = json.RawMessage("true")
+			if len(tw.Ignorer) > 0 {
+				fusion["trafic_web_ignorer"], _ = json.Marshal(tw.Ignorer)
+			}
+			if tw.SansDetail {
+				fusion["trafic_web_sans_detail"] = json.RawMessage("true")
+			}
+			if tw.Adresses != "" {
+				fusion["trafic_web_adresses"], _ = json.Marshal(tw.Adresses)
+			}
+			if len(tw.Formats) > 0 {
+				fusion["trafic_web_formats"], _ = json.Marshal(tw.Formats)
+			}
+			if len(tw.Repli) > 0 {
+				fusion["trafic_web_repli"], _ = json.Marshal(tw.Repli)
+			}
+		}
 	}
 	// Collecteur (SPEC § 23.13) : la liste de ses équipements est posée par
 	// le serveur (rattachements de l'interface), jamais saisie à la main.

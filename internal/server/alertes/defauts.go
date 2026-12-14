@@ -468,6 +468,51 @@ func ReglesMirador() []Regle {
 			r.Active = false
 			return r
 		}(),
+		// Trafic web (SPEC § 219, lot 3) : séries envoyées par les agents
+		// seulement si le module est coché (§ 219.8) ; décoché, les règles
+		// ne voient rien. Mode TCP (HAProxy) et « autre » : hors du calcul
+		// des erreurs.
+		m(Regle{Nom: "TraficWebErreurs", Groupe: "web",
+			Expr: `(sum by (instance, site, serveur) (rate(mirador_web_requetes_total{classe="5xx"}[5m]))` +
+				` / sum by (instance, site, serveur) (rate(mirador_web_requetes_total{classe=~"[2-5]xx"}[5m]))) * 100 > 5` +
+				` and on (instance, site, serveur) sum by (instance, site, serveur) (rate(mirador_web_requetes_total{classe=~"[2-5]xx"}[5m])) >= 1`,
+			Pour:    Duree(5 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) répond {{ $value | humanize }} % d'erreurs 5xx",
+			Description: "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir la page " +
+				"Trafic web (en direct, « Erreurs seulement ») et les logs de l'application derrière le proxy."}),
+		m(Regle{Nom: "TraficWebLent", Groupe: "web",
+			Expr: `histogram_quantile(0.95, sum by (instance, site, serveur, le) (rate(mirador_web_duree_secondes_bucket[10m]))) > 0.8` +
+				` and on (instance, site, serveur) sum by (instance, site, serveur) (rate(mirador_web_duree_secondes_count[10m])) * 60 >= 10`,
+			Pour:    Duree(10 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) est lent : p95 à {{ $value | humanizeDuration }}",
+			Description: "95 % des requêtes répondent en moins de cette durée ; seuil : 800 ms pendant 10 min (au moins " +
+				"10 requêtes par minute). Seulement si le journal d'accès donne la durée."}),
+		// Silence : comparé au même quart d'heure de la veille ; seulement si
+		// l'agent envoie encore l'état de ses sources (agent arrêté : autre
+		// alerte ; machine exclue ou module décoché : rien).
+		m(Regle{Nom: "TraficWebSilence", Groupe: "web", Intervalle: Duree(5 * time.Minute),
+			Expr: `(sum by (instance, site, serveur) (increase(mirador_web_requetes_total{site!~"autres|-"}[15m] offset 1d)) > 15` +
+				` unless on (instance, site, serveur) sum by (instance, site, serveur) (increase(mirador_web_requetes_total[15m])) >= 1)` +
+				` and on (instance) max by (instance) (mirador_web_source_info)`,
+			Gravite: Avertissement,
+			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) ne reçoit plus de requêtes depuis 15 min",
+			Description: "Hier à la même heure : {{ $value | humanize }} requêtes en 15 min. Le site, le proxy ou le DNS " +
+				"est peut-être en panne, ou le journal d'accès n'est plus écrit (rotation, conteneur recréé)."}),
+		m(Regle{Nom: "TraficWebScan", Groupe: "web",
+			Expr:    `max by (instance, adresse) (mirador_web_4xx_adresse_max) > 200`,
+			Gravite: Info,
+			Resume:  "Balayage possible vers {{ $labels.instance }} : {{ $value | humanize }} réponses 4xx en 5 min pour {{ $labels.adresse }}",
+			Description: "Une seule adresse reçoit beaucoup de réponses 4xx (pages inexistantes, accès refusés) : " +
+				"souvent un robot qui cherche des failles. Adresse « - » : non gardée (réglage du trafic web)."}),
+		m(Regle{Nom: "JournalAccesIllisible", Groupe: "web",
+			Expr:    `max by (instance, source) (mirador_web_source_info{etat="illisible"}) == 1`,
+			Pour:    Duree(30 * time.Minute),
+			Gravite: Info,
+			Resume:  "Journal d'accès illisible sur {{ $labels.instance }} : {{ $labels.source }}",
+			Description: "Plus de 10 % des lignes ne sont pas reconnues depuis 30 min : format personnalisé ? Voir la " +
+				"carte « Sources trouvées » de la page Trafic web (« Ne plus lire » pour arrêter)."}),
 		m(Regle{Nom: "PointsEcartes", Groupe: "mirador", Intervalle: Duree(5 * time.Minute),
 			Expr:    `sum by (instance, raison) (increase(mirador_machine_points_ecartes_total[15m])) > 0`,
 			Pour:    Duree(15 * time.Minute),

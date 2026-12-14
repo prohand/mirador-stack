@@ -147,6 +147,27 @@ type Agent struct {
 	// envoyés comme mirador_dhcp_bail_info. Posé par le serveur (IPAM actif,
 	// source DHCP cochée) ; défaut non : rien n'est lu ni envoyé.
 	IpamDhcp bool `json:"ipam_dhcp"`
+	// TraficWeb : journaux d'accès des serveurs web (nginx, Traefik, Caddy,
+	// Apache, HAProxy, Nginx Proxy Manager, SPEC § 219) lus et comptés par
+	// minute. Posé par le serveur (module « Trafic web » actif, machine non
+	// exclue) ; défaut non : rien n'est lu ni envoyé.
+	TraficWeb bool `json:"trafic_web"`
+	// TraficWebIgnorer : sources décochées dans l'interface (« fichier:/chemin »,
+	// « docker:nom », « journal:programme »), jamais lues.
+	TraficWebIgnorer []string `json:"trafic_web_ignorer"`
+	// TraficWebSansDetail : ni chemins, ni adresses, ni défilé dans le
+	// direct (réglage du serveur, SPEC § 219.8).
+	TraficWebSansDetail bool `json:"trafic_web_sans_detail"`
+	// TraficWebAdresses : adresses des clients : "" (entières), « masquees »
+	// ou « aucune » (SPEC § 219.10), appliqué par l'agent avant l'envoi.
+	TraficWebAdresses string `json:"trafic_web_adresses"`
+	// TraficWebFormats : format personnalisé par source (« fichier:/chemin »
+	// → log_format de nginx ou LogFormat d'Apache), lu avant les formats
+	// reconnus d'office (SPEC § 219.14).
+	TraficWebFormats map[string]string `json:"trafic_web_formats"`
+	// TraficWebRepli : pages de métriques (Traefik, Caddy, stub_status de
+	// nginx) lues quand aucun journal du même serveur n'est lu.
+	TraficWebRepli []RepliWeb `json:"trafic_web_repli"`
 
 	// Surveillance choisie dans l'interface (SPEC.md § 19) : ce que la machine
 	// envoie ou non. Les trois derniers sont nouveaux et éteints par défaut :
@@ -445,6 +466,22 @@ func (a *Agent) Valider() error {
 			ajoute("certificats_ignorer : %v", err)
 		}
 	}
+	if len(a.TraficWebIgnorer) > 2*MaxIgnores {
+		ajoute("trafic_web_ignorer : %d sources au plus", 2*MaxIgnores)
+	}
+	for _, m := range a.TraficWebIgnorer {
+		if err := ValiderSourceWeb(m); err != nil {
+			ajoute("trafic_web_ignorer : %v", err)
+		}
+	}
+	switch a.TraficWebAdresses {
+	case "", "masquees", "aucune":
+	default:
+		ajoute("trafic_web_adresses : « », « masquees » ou « aucune »")
+	}
+	for _, e := range validerTraficWeb(a.TraficWebFormats, a.TraficWebRepli) {
+		ajoute("%s", e)
+	}
 	if len(a.CertificatsAjout) > MaxMotifsDistants {
 		ajoute("certificats_ajout : %d chemins au plus", MaxMotifsDistants)
 	}
@@ -582,6 +619,29 @@ func validerChemin(c string) error {
 		}
 	}
 	return nil
+}
+
+// ValiderSourceWeb : identifiant d'une source du trafic web (SPEC § 219) :
+// « fichier: » suivi d'un chemin absolu, ou « docker: » / « journal: »
+// suivi d'un nom simple. Sert seulement à comparer : rien n'est ouvert
+// d'après cette valeur.
+func ValiderSourceWeb(s string) error {
+	switch {
+	case strings.HasPrefix(s, "fichier:"):
+		return validerChemin(strings.TrimPrefix(s, "fichier:"))
+	case strings.HasPrefix(s, "docker:"), strings.HasPrefix(s, "journal:"):
+		nom := s[strings.IndexByte(s, ':')+1:]
+		if nom == "" || len(nom) > 128 {
+			return fmt.Errorf("source %q : nom vide ou trop long", s)
+		}
+		for _, r := range nom {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("._-", r)) {
+				return fmt.Errorf("source %q : caractère interdit", s)
+			}
+		}
+		return nil
+	}
+	return fmt.Errorf("source %q : « fichier: », « docker: » ou « journal: » attendu", s)
 }
 
 // Dossiers où l'assistant root accepte de chercher un certificat demandé par

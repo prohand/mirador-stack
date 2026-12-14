@@ -1,0 +1,17 @@
+{
+  "%s injoignable → %s en boucle": "%s unreachable → %s in a restart loop",
+  "%s en boucle → %s en boucle aussi": "%s in a restart loop → %s in a restart loop too",
+  "📄 Dernière erreur de %s :": "📄 Last error of %s:",
+  "Conteneurs impactés": "Impacted containers",
+  "Dépendances des conteneurs": "Container dependencies",
+  "Plusieurs conteneurs en boucle à cause d'une même panne : une seule alerte, sur la cause (conteneur ou sonde). Les autres sont marqués « impactés » et ne sont pas envoyés. Une dépendance inconnue : une alerte par conteneur, comme avant.": "Several containers in a restart loop because of the same failure: a single alert, on the cause (container or probe). The others are marked \"impacted\" and are not sent. An unknown dependency: one alert per container, as before.",
+  "Dépendances Compose (depends_on) lues tout seules : %d conteneurs. Ajouter ici celles que Compose ne connaît pas.": "Compose dependencies (depends_on) read automatically: %d containers. Add here the ones Compose does not know.",
+  "Une règle par ligne : machine/conteneur -> machine/conteneur, ou -> sonde:NOM": "One rule per line: machine/container -> machine/container, or -> sonde:NAME",
+  "Conteneur : nom complet ou service Compose. « regroupement: non » coupe tout. Lignes commençant par # : commentaires.": "Container: full name or Compose service. \"regroupement: non\" turns it all off. Lines starting with #: comments.",
+  "dépendances des conteneurs enregistrées": "container dependencies saved",
+  "ligne %d : conteneur « %s » jamais vu sur %s (2 derniers jours)": "line %d: container \"%s\" never seen on %s (last 2 days)",
+  "ligne %d : machine « %s » inconnue": "line %d: unknown machine \"%s\"",
+  "ligne %d : sonde « %s » inconnue (page Sondes)": "line %d: unknown probe \"%s\" (Probes page)",
+  "liste des conteneurs illisible : %w": "container list unreadable: %w",
+  "regroupement: oui\nmail/cs-firewall-bouncer -> mail/crowdsec\nmail/crowdsec -> sonde:LAPI CrowdSec": "regroupement: oui\nmail/cs-firewall-bouncer -> mail/crowdsec\nmail/crowdsec -> sonde:LAPI CrowdSec"
+}

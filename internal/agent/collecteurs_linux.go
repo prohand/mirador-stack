@@ -11,6 +11,7 @@ import (
 	"mirador-stack/internal/agent/collect"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/logs"
+	"mirador-stack/internal/agent/webtrafic"
 )
 
 // Collecteurs renvoie la liste des collecteurs selon la configuration.
@@ -96,6 +97,20 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 			o.FichierContient = checks.FichierContient(cfg.FichierConfigDistante)
 		}
 		liste = append(liste, checks.NouveauAvec(cfg.Checks, cfg.RacineProc, o))
+	}
+	// Trafic web (SPEC § 219) : seulement si le serveur l'a demandé (module
+	// actif, machine non exclue) ; lu en continu, compté par minute.
+	if cfg.TraficWeb {
+		o := webtrafic.Options{Ignorer: cfg.TraficWebIgnorer, Docker: cfg.Docker, Journal: journal,
+			SansDetail: cfg.TraficWebSansDetail, Adresses: cfg.TraficWebAdresses, Formats: cfg.TraficWebFormats}
+		for _, r := range cfg.TraficWebRepli {
+			o.Repli = append(o.Repli, webtrafic.Repli{Serveur: r.Serveur, Adresse: r.Adresse})
+		}
+		// Chemins du direct masqués comme les logs (jetons dans une adresse).
+		if m, err := logs.NewMasqueur(cfg.Masquage, cfg.MasquagePerso); err == nil {
+			o.Masquer = m.Masquer
+		}
+		liste = append(liste, webtrafic.Nouveau(o))
 	}
 	if cfg.Docker != "" && cfg.DockerMetriques {
 		if d, err := collect.NewDocker(cfg.Docker); err == nil {

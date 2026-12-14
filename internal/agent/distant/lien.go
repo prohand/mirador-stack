@@ -115,6 +115,18 @@ type Lien struct {
 	// directReseau : le serveur ne demande que le réseau (page Bande
 	// passante) ; mis à jour par chaque réponse du serveur.
 	directReseau atomic.Bool
+	// directWeb : une page Trafic web regarde (SPEC § 219, lot 2) : le
+	// relevé porte aussi le trafic web de la seconde.
+	directWeb atomic.Bool
+	// Web : trafic web de la seconde (nil : rien à relever) ; actif faux :
+	// fin de la capture.
+	Web func(actif bool) *protocole.DirectWeb
+	// HeuresWeb, HeuresWebRecues : classements horaires du trafic web à
+	// envoyer après un battement (SPEC § 219, lot 3) ; nil : rien.
+	HeuresWeb       func() []protocole.TraficWebHeure
+	HeuresWebRecues func(n int)
+	// sansHeuresWeb : le serveur ne connaît pas les classements horaires.
+	sansHeuresWeb atomic.Bool
 	// Direct : releveur du direct (mirador-collector : processus lus chez son
 	// compagnon) ; nil : direct.Nouveau().
 	Direct *direct.Releveur
@@ -327,6 +339,7 @@ func (l *Lien) battre(ctx context.Context) error {
 	l.unSucces.Do(func() { close(l.confirme) })
 	// Liaison revenue : coupures d'envoi signalées (SPEC § 195).
 	l.envoyerCoupures(ctx)
+	l.envoyerHeuresWeb(ctx)
 	return nil
 }
 
@@ -464,6 +477,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 			// Une page regarde la machine (SPEC § 97) : relevés en direct.
 			if r.Direct > 0 && !l.enDirect.Load() {
 				l.directReseau.Store(r.DirectReseau)
+				l.directWeb.Store(r.DirectWeb)
 				l.enDirect.Store(true)
 				go l.boucleDirect(ctx)
 			}

@@ -52,6 +52,9 @@ var entreesMenu = []entreeMenu{
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
 	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante"},
+	// Trafic web (demande du 13/12, SPEC § 219) : après Bande passante,
+	// module « à activer » (décoché par défaut).
+	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web"},
 	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
 	// passante, seulement si activé.
 	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
@@ -319,7 +322,7 @@ func (p *Page) optionActive(option string) bool {
 		return p.Explorer
 	case "ipam":
 		return p.Ipam
-	case "docker", "bande_passante", "schema": // modules masquables (SPEC § 167, § 214)
+	case "docker", "bande_passante", "schema", "trafic_web": // modules masquables (SPEC § 167, § 214, § 219)
 		return !p.Caches[option]
 	}
 	return option == ""

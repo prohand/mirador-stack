@@ -85,13 +85,13 @@ func (r *recepteurTest) vider() []Evenement {
 
 func TestLangageRefus(t *testing.T) {
 	cas := map[string]string{
-		"fonction non permise":   `info(node_load5)`,
-		"@":                      `node_load5 @ 1700000000`,
-		"décalage négatif":       `node_load5 offset -5m`,
-		"matrice":                `node_load5[5m]`,
-		"syntaxe":                `rate(node_cpu_seconds_total[1m]`,
-		"chaîne":                 `"texte"`,
-		"histogramme non permis": `histogram_quantile(0.9, rate(x_bucket[5m]))`,
+		"fonction non permise":         `info(node_load5)`,
+		"@":                            `node_load5 @ 1700000000`,
+		"décalage négatif":             `node_load5 offset -5m`,
+		"matrice":                      `node_load5[5m]`,
+		"syntaxe":                      `rate(node_cpu_seconds_total[1m]`,
+		"chaîne":                       `"texte"`,
+		"histogramme natif non permis": `histogram_count(rate(x[5m]))`,
 	}
 	for nom, expr := range cas {
 		if _, err := AnalyserExpr(expr); err == nil {

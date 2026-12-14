@@ -1,0 +1,135 @@
+{{define "contenu"}}{{$d := .D}}{{$admin := .Admin}}{{$csrf := .CSRF}}
+<div class="page-bp page-tw">
+<div class="bp-tete"><h1>{{t "Trafic web"}}</h1>
+{{if not $d.Desactive}}<div class="bp-choix"><nav aria-label="{{t "Période"}}"><span class="segment">{{range $d.Periodes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav></div>{{end}}</div>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>
+{{else}}
+<p class="sous bp-phrase">{{t "Ce que reçoivent vos serveurs web et proxys, d'après leurs journaux d'accès : requêtes par minute, codes de réponse, temps de réponse et volumes."}}</p>
+{{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
+<form method="get" action="/web-traffic" class="carte tw-filtres">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}
+<label><span>{{t "Machine"}}</span><select name="machine" data-envoyer><option value="">{{t "Toutes"}}</option>{{range $d.Machines}}<option value="{{.}}"{{if eq . $d.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label><span>{{t "Serveur"}}</span><select name="serveur" data-envoyer><option value="">{{t "Tous"}}</option>{{range $d.Serveurs}}<option value="{{.}}"{{if eq . $d.Serveur}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+{{if $d.Site}}<p class="tw-site">{{t "Site"}} : <strong>{{$d.Site}}</strong> <a href="{{$d.LienSansSite}}">{{t "tous les sites"}}</a></p>{{end}}
+<noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript></form>
+{{if $d.Direct}}{{with $d.Direct}}
+<div class="twd" data-twd="{{.Flux}}" data-max="{{.DureeMax}}">
+{{if .Flux}}<div class="bpd-bandeau direct" role="status"><span class="bpd-etat-l"><span class="point-direct" aria-hidden="true"></span><strong data-twd-titre>{{t "En direct"}}</strong><span data-twd-etat> · {{len .Machines}} {{accord (len .Machines) "machine(s) suivie(s)"}} · {{t "chaque seconde"}} · {{t "s'arrête dans"}} {{.Reste}}</span></span>
+<span class="actions"><button type="button" class="secondaire" data-twd-pause>{{t "Pause"}}</button><button type="button" class="secondaire" data-twd-reprendre hidden>{{t "Reprendre"}}</button></span></div>
+{{else}}<section class="carte"><p class="vide">{{t "Aucune machine à suivre en direct : il faut un agent à jour avec un journal d'accès suivi (carte « Sources trouvées »)."}}</p></section>{{end}}
+{{with .Anciens}}<p class="sous">{{t "Pas de direct (agent à mettre à jour) :"}} {{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}.</p>{{end}}
+{{if .Trop}}<p class="sous">{{tf "%d machines de plus non suivies (20 au plus) : choisir une machine dans le filtre." .Trop}}</p>{{end}}
+{{if .Flux}}
+<div class="kpis">
+<div class="kpi"><div class="kpi-tete">{{t "Requêtes par seconde"}}</div><div class="kpi-valeur" data-twd-kpi="req">—</div><div class="kpi-bas" data-twd-kpi="req-bas">{{t "en attente du premier relevé"}}</div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Erreurs serveur (5xx)"}}</div><div class="kpi-valeur" data-twd-kpi="e5">—</div><div class="kpi-bas" data-twd-kpi="e4"></div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Temps de réponse p95"}}</div><div class="kpi-valeur" data-twd-kpi="p95">—</div><div class="kpi-bas" data-twd-kpi="p50"></div></div>
+<div class="kpi"><div class="kpi-tete">{{t "Débit envoyé"}}</div><div class="kpi-valeur" data-twd-kpi="env">—</div></div>
+</div>
+<section class="carte"><header class="tw-tete"><h2>{{t "Requêtes par seconde"}} <span class="sous">· {{t "60 dernières secondes"}}</span></h2>
+<span class="tw-leg">{{range .Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}</span></header>
+<span class="tw-echelle" data-twd-echelle></span><svg class="tw-courbe twd-courbe" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="{{t "Requêtes par seconde"}}" data-twd-courbe></svg></section>
+<div class="tw-grille twd-grille">
+<section class="carte"><h2>{{t "Sites"}} <span class="sous">· {{t "10 dernières secondes"}}</span></h2>
+<div class="defile"><table class="tw-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Site"}}</th><th class="n">{{t "req/s"}}</th><th class="n">{{t "5xx"}}</th></tr></thead><tbody data-twd-sites><tr><td colspan="3" class="doux">—</td></tr></tbody></table></div></section>
+<section class="carte"><h2>{{t "Logiciels"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="logiciels"></ol></section>
+{{if not $d.SansDetail}}<section class="carte"><h2>{{t "Chemins"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="chemins"></ol></section>
+{{if ne $d.Adresses "aucune"}}<section class="carte"><h2>{{t "Clients"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="clients"></ol>
+<p class="sous">{{t "⚠ : rien que des réponses 4xx (balayage possible)."}}{{if not .GeoIP}} {{t "Pays : activer la GeoIP (Réglages › Interface)."}}{{end}}</p></section>{{end}}{{end}}
+<section class="carte"><h2>{{t "Méthodes et codes"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="methodes"></ol><ol class="twd-rang" data-twd-rang="codes"></ol></section>
+</div>
+{{if .FiltreSite}}<p class="sous">{{t "Classements : toute la machine (les agents ne les rangent pas par site). Sites, courbe et défilé suivent le filtre."}}</p>{{end}}
+{{if $d.SansDetail}}<section class="carte"><p class="message">{{t "Chemins, adresses et défilé coupés (réglage « Chemins, adresses et défilé ») : seuls les compteurs sont montrés."}}</p></section>
+{{else}}<section class="carte"><header class="tw-tete"><h2>{{t "Défilé des requêtes"}}</h2>
+<label class="case"><input type="checkbox" data-twd-erreurs><span>{{t "Erreurs seulement (4xx, 5xx)"}}</span></label></header>
+<p class="sous" data-twd-ech hidden>{{t "Trafic élevé : échantillon de 50 lignes par seconde et par machine, tirées au hasard."}}</p>
+<div class="defile twd-defile"><table class="tw-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Heure"}}</th><th>{{t "Site"}}</th><th>{{t "Requête"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th><th class="tw-tel-cache">{{t "Client"}}</th><th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
+<tbody data-twd-lignes><tr class="twd-attente"><td colspan="8" class="doux">{{t "en attente du premier relevé"}}</td></tr></tbody></table></div>
+<p class="sous">{{t "200 dernières lignes, la plus récente en haut. Chemins sans paramètres, identifiants remplacés par « … », valeurs sensibles masquées par l'agent."}}</p></section>{{end}}
+{{end}}{{/* Flux */}}
+</div>
+
+{{end}}{{else if $d.Vide}}<section class="carte"><p class="vide">{{t "Aucune requête reçue sur la période."}}</p>
+<p class="sous">{{t "Les agents cherchent les journaux d'accès toutes les 30 s : dossiers habituels (/var/log/nginx, apache2, httpd, caddy, traefik, haproxy), chemins de la configuration de nginx et d'Apache, volumes et sortie des conteneurs Docker, journal du système. Voir la carte « Sources trouvées » ci-dessous."}}</p></section>
+{{else}}
+<div class="kpis">{{range $d.Kpis}}<div class="kpi"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur">{{.Valeur}}{{with .Unite}} <span>{{.}}</span>{{end}}</div>{{if .Bas}}<div class="kpi-bas{{if .Rouge}} rouge{{end}}">{{.Bas}}</div>{{end}}</div>{{end}}</div>
+<section class="carte"><header class="tw-tete"><h2>{{t "Requêtes par minute"}}</h2>
+<span class="tw-leg">{{range $d.Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}{{if $d.AutresClasses}}<span><i class="tw-ca"></i>{{t "autre (TCP…)"}}</span>{{end}}</span></header>
+{{if $d.CourbeRequetes}}{{$d.CourbeRequetes}}{{else}}<p class="vide">{{t "Pas assez de points pour une courbe."}}</p>{{end}}</section>
+<section class="carte"><header class="tw-tete"><h2>{{t "Temps de réponse"}}</h2>
+<span class="tw-leg"><span><i class="tw-l50"></i>{{t "médiane"}}</span><span><i class="tw-l95"></i>{{t "p95"}}</span></span></header>
+{{if $d.CourbeLatence}}{{$d.CourbeLatence}}{{else}}<p class="vide">{{t "Durée absente des journaux : ajouter $request_time (nginx) ou %D (Apache) au format, ou utiliser le format JSON."}}</p>{{end}}</section>
+<section class="carte"><header class="tw-tete"><h2>{{t "Sites"}} <span class="sous">· {{tf "sur %s" $d.NomPeriode}}</span></h2>
+<span class="tw-leg">{{range $d.Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}</span></header>
+<div class="defile"><table class="tw-tab">
+<thead><tr><th class="n">#</th><th>{{t "Site"}}</th><th class="n">{{t "Requêtes"}}</th><th>{{t "Codes"}}</th><th class="n">{{t "p95"}}</th><th class="n">{{t "Envoyé"}}</th><th class="n tw-tel-cache">{{t "Reçu"}}</th></tr></thead>
+<tbody>{{range $d.Sites}}<tr><td class="n doux">{{.Rang}}</td>
+<td>{{if .Lien}}<a href="{{.Lien}}"><strong>{{.Site}}</strong></a>{{else}}<strong>{{.Site}}</strong>{{end}}<small>{{.Serveur}} · {{.Machine}}</small></td>
+<td class="n">{{.Requetes}}</td>
+<td>{{if .TCP}}<span class="doux">{{t "mode TCP : pas de code"}}</span>{{else}}{{.Codes}}{{with .Erreurs}} <span class="tw-rouge">{{.}}</span>{{end}}{{end}}</td>
+<td class="n">{{if .Lent}}<span class="tw-att">{{.P95}}</span>{{else}}{{.P95}}{{end}}</td>
+<td class="n">{{.Envoye}}</td><td class="n tw-tel-cache">{{.Recu}}</td></tr>{{end}}</tbody></table></div>
+{{if $d.SitesCaches}}<p class="sous">{{tf "%d lignes de plus, moins chargées, non montrées." $d.SitesCaches}}</p>{{end}}
+<p class="sous">{{t "Site = nom demandé (Host) ; sans nom : l'entrée du serveur (routeur Traefik, frontend HAProxy). Cliquer un site filtre toute la page."}}</p></section>
+{{end}}{{/* Direct, Vide */}}
+{{if not $d.Direct}}{{with $d.Classements}}<section class="carte" id="classements"><h2>{{t "Classements"}} <span class="sous">· {{.Titre}}</span></h2>
+{{with .Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{else}}{{if .Vide}}<p class="vide">{{t "Aucun classement reçu pour ces heures : les agents envoient ceux d'une heure une fois finie."}}</p>
+{{else}}<div class="tw-grille twd-grille">{{range .Listes}}<div><h3>{{.Titre}}</h3><ol class="twd-rang">{{range .Entrees}}<li><span class="twd-nom{{if .Scan}} tw-att{{end}}" title="{{.Nom}}">{{with .Drapeau}}{{.}} {{end}}{{.Nom}}{{if .Scan}} ⚠{{end}}</span><span class="twd-n">{{.N}}</span></li>{{else}}<li class="doux">—</li>{{end}}</ol>{{with .Remarque}}<p class="sous">{{.}}</p>{{end}}</div>{{end}}</div>
+<p class="sous">{{t "Chaque agent envoie, pour chaque heure, les 20 premiers de chaque liste par site. Sur plusieurs heures, les nombres sont des minimums : une heure où une entrée n'était pas dans les 20 premières ne compte pas."}}</p>{{end}}{{end}}</section>{{end}}{{end}}
+<section class="carte" id="sources"><h2>{{t "Sources trouvées"}}</h2>
+{{if not $d.Sources}}<p class="vide">{{t "Aucune source pour l'instant."}}</p>{{end}}
+{{range $m := $d.Sources}}<div class="tw-machine"><header class="tw-tete"><h3><a href="{{$m.Lien}}">{{$m.Nom}}</a>{{if $m.Exclue}} <span class="pastille">{{t "exclue : rien n'est lu"}}</span>{{end}}{{if $m.AgentAncien}} <span class="pastille attention">{{t "agent à mettre à jour"}}</span>{{end}}</h3>
+{{if $admin}}<form method="post" action="/web-traffic/machine"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{$m.ID}}">{{if $m.Exclue}}<button class="secondaire petit" name="exclure" value="0">{{t "Reprendre la lecture"}}</button>{{else}}<button class="secondaire petit" name="exclure" value="1">{{t "Ne rien lire sur cette machine"}}</button>{{end}}</form>{{end}}</header>
+{{if $m.Sources}}<div class="defile"><table class="tw-tab"><thead><tr><th>{{t "Source"}}</th><th class="tw-tel-cache">{{t "Serveur"}}</th><th class="tw-tel-cache">{{t "Format"}}</th><th>{{t "État"}}</th><th class="n">{{t "Lignes (1 h)"}}</th><th>{{t "Suivi"}}</th></tr></thead><tbody>
+{{range $m.Sources}}<tr><td><code>{{.Libelle}}</code></td><td class="tw-tel-cache">{{.Serveur}}</td><td class="tw-tel-cache">{{.Format}}</td>
+<td>{{if eq .Etat "lu"}}<span class="tw-ok">{{.Texte}}</span>{{else if or (eq .Etat "droits") (eq .Etat "illisible")}}<span class="tw-att">{{.Texte}}</span>{{else}}<span class="doux">{{.Texte}}</span>{{end}}</td>
+<td class="n">{{.Lignes}}{{with .Illisibles}} <small class="tw-att">{{tf "%s illisibles" .}}</small>{{end}}</td>
+<td>{{if $admin}}<form method="post" action="/web-traffic/source"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{$m.ID}}"><input type="hidden" name="source" value="{{.Source}}">{{if .Suivi}}<button class="secondaire petit" name="suivi" value="0">{{t "Ne plus lire"}}</button>{{else}}<button class="secondaire petit" name="suivi" value="1">{{t "Lire"}}</button>{{end}}</form>{{else}}{{if .Suivi}}{{t "oui"}}{{else}}{{t "non"}}{{end}}{{end}}</td></tr>
+{{if .Suivi}}{{if or .Aide (and $admin (ne .CleServeur "traefik") (ne .CleServeur "caddy"))}}<tr class="tw-plus"><td colspan="6">
+{{with .Aide}}<div class="tw-aide"><p class="tw-att">{{.Texte}}</p>{{if .Lignes}}<pre class="tw-code">{{range .Lignes}}{{.}}
+{{end}}</pre>{{end}}{{with .Repli}}<p class="sous">{{.}}</p>{{end}}</div>{{end}}
+{{if and $admin (ne .CleServeur "traefik") (ne .CleServeur "caddy")}}<details{{if or .FormatPerso (eq .Etat "illisible") (eq .Etat "format")}} open{{end}}><summary>{{t "Format personnalisé"}}{{with .FormatPerso}} <span class="pastille">{{t "saisi"}}</span>{{end}}</summary>
+<form method="post" action="/web-traffic/format" class="tw-format"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{$m.ID}}"><input type="hidden" name="source" value="{{.Source}}">
+<label><span>{{t "log_format de nginx ou LogFormat d'Apache, copié tel quel (vide : retiré)"}}</span><input type="text" name="format" value="{{.FormatPerso}}" maxlength="1000" spellcheck="false" placeholder="{{$d.ExempleFormat}}"></label>
+<button class="secondaire petit">{{t "Enregistrer"}}</button></form>
+<p class="sous">{{t "Essayé avant les formats reconnus d'office. Seul le code de réponse est obligatoire ; durée, nom du site, adresse, chemin et logiciel sont pris s'ils y sont."}}</p></details>{{end}}
+</td></tr>{{end}}{{end}}{{end}}
+</tbody></table></div>{{else if not $m.Exclue}}<p class="sous">{{t "Aucun journal d'accès trouvé sur cette machine."}}</p>{{end}}
+{{if or $m.Replis (and $admin (not $m.Exclue))}}<details class="tw-replis"{{if $m.Replis}} open{{end}}><summary>{{t "Pages de métriques (si aucun journal n'est lisible)"}}</summary>
+{{if $m.Replis}}<table class="tw-tab"><thead><tr><th>{{t "Serveur"}}</th><th>{{t "Adresse"}}</th><th>{{t "État"}}</th>{{if $admin}}<th></th>{{end}}</tr></thead><tbody>
+{{range $m.Replis}}<tr><td>{{.NomServeur}}</td><td><code>{{.Adresse}}</code></td><td>{{if eq .Etat "lu"}}<span class="tw-ok">{{.Texte}}</span>{{else if or (eq .Etat "injoignable") (eq .Etat "illisible") (eq .Etat "trop_grand")}}<span class="tw-att">{{.Texte}}</span>{{else}}<span class="doux">{{.Texte}}</span>{{end}}</td>
+{{if $admin}}<td><form method="post" action="/web-traffic/fallback"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{$m.ID}}"><input type="hidden" name="adresse" value="{{.Adresse}}"><button class="secondaire petit" name="retirer" value="1">{{t "Retirer"}}</button></form></td>{{end}}</tr>{{end}}
+</tbody></table>{{end}}
+{{if $admin}}<form method="post" action="/web-traffic/fallback" class="tw-format"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}"><input type="hidden" name="machine" value="{{$m.ID}}">
+<label><span>{{t "Serveur"}}</span><select name="serveur"><option value="traefik">{{"Traefik"}}</option><option value="caddy">{{"Caddy"}}</option><option value="nginx">{{"nginx (stub_status)"}}</option></select></label>
+<label><span>{{t "Adresse"}}</span><input type="text" name="adresse" maxlength="256" spellcheck="false" placeholder="{{"http://127.0.0.1:8080/metrics"}}" required></label>
+<button class="secondaire petit">{{t "Ajouter"}}</button></form>
+<p class="sous">{{t "Lue toutes les 30 s par l'agent, seulement quand aucun journal du même serveur n'est lu. Adresse IP de la machine (127.0.0.1) ou du LAN, en http, sans redirection. Seuls des nombres sont gardés : requêtes par code, durées, volumes (Traefik, Caddy) ; total des requêtes (stub_status)."}}</p>{{end}}
+</details>{{end}}</div>{{end}}
+<p class="sous">{{t "Fichiers sur l'hôte : l'agent a besoin du droit de lecture. Relancer le script d'installation de l'agent avec l'option --trafic-web : il donne ce droit sur les seuls dossiers des serveurs web (ACL), y compris pour les fichiers créés par la rotation. Conteneurs : rien à faire si le journal d'accès va vers la sortie standard."}}</p>
+<p class="sous">{{t "Désactiver : une source (« Ne plus lire »), une machine, ou tout le module (Réglages › Interface › Modules). L'agent arrête de lire en quelques secondes."}} {{template "plus" "aide.md#trafic-web"}}</p></section>
+<div class="tw-grille">
+<section class="carte"><h2>{{t "Ce qui est gardé"}}</h2><ul>
+<li>{{t "Chaque minute, par site : requêtes par famille de codes, temps de réponse (seaux de durée), volumes reçu et envoyé."}}</li>
+<li>{{t "50 sites par machine au plus ; un nom jamais servi (réponse 4xx ou 5xx) va dans « autres »."}}</li>
+<li>{{t "Chaque heure, par site, si le réglage le permet : les 20 chemins, clients, pays, logiciels et codes les plus vus, gardés 30 jours."}}</li>
+<li>{{t "Lignes brutes : jamais gardées. Le défilé est montré seulement en direct, page ouverte."}}</li>
+<li>{{t "Compteurs : même durée de conservation que les autres métriques."}}</li></ul></section>
+{{if $admin}}<section class="carte" id="detail"><h2>{{t "Chemins, adresses et défilé"}}</h2>
+<form method="post" action="/web-traffic/detail" class="twd-reglages"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}">
+<label class="case"><input type="checkbox" name="detail" value="1"{{if not $d.SansDetail}} checked{{end}}><span>{{t "Lire les chemins et les adresses des clients : défilé en direct et classements horaires (gardés 30 jours)"}}</span></label>
+<label><span>{{t "Adresses des clients"}}</span><select name="adresses">{{range $d.ChoixAdresses}}<option value="{{index . 0}}"{{if eq (index . 0) $d.Adresses}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
+<button class="secondaire">{{t "Enregistrer"}}</button></form>
+<p class="sous">{{t "Appliqué par les agents : une adresse masquée ou non gardée ne quitte jamais la machine."}}</p>
+{{if $d.Adresses}}<form method="post" action="/web-traffic/mask-history"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}">
+<p class="sous">{{t "Les classements déjà gardés suivent le réglage seulement pour les heures à venir. Pour les mettre au réglage tout de suite :"}}</p>
+<label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : masquer ou effacer les adresses déjà gardées"}}</span></label>
+<button class="secondaire">{{t "Masquer aussi l'historique"}}</button></form>{{end}}</section>{{end}}
+{{if $admin}}<section class="carte"><h2>{{t "Effacer"}}</h2>
+<p>{{t "Supprime tout de suite l'historique du trafic web (les autres métriques sont gardées). La lecture continue si le module reste coché."}}</p>
+<form method="post" action="/web-traffic/erase"><input type="hidden" name="csrf" value="{{$csrf}}">
+<label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : effacer les données du trafic web"}}</span></label>
+<button class="danger">{{t "Effacer les données du trafic web"}}</button></form></section>{{end}}
+</div>
+{{end}}{{/* Desactive */}}
+</div>
+{{end}}

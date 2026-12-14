@@ -44,3 +44,27 @@ func TestPagesOutilsEnAnglais(t *testing.T) {
 		}
 	}
 }
+
+// Trafic web (SPEC § 219) en anglais.
+func TestTraficWebEnAnglais(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "vps", "web1")
+	b.metriquesSimulees(t, seriesTraficWebTest())
+	b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/"}})
+	b.post(cl, "/settings/interface/modules", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}})
+	_, c, _ := b.get(cl, "/web-traffic")
+	if i := strings.Index(c, "<main>"); i >= 0 {
+		c = c[i:]
+	}
+	for _, a := range []string{"Web traffic", "Requests per minute", "Sources found", "no read access", "Erase web traffic data", "Server errors (5xx)"} {
+		if !strings.Contains(c, a) {
+			t.Errorf("%q absent", a)
+		}
+	}
+	for _, a := range []string{"Requêtes", "Sources trouvées", "Effacer", "pas le droit", "Erreurs serveur", "reçu", "médiane", "pointe"} {
+		if i := strings.Index(c, a); i >= 0 {
+			t.Errorf("français restant %q (…%s…)", a, c[max(0, i-80):min(len(c), i+len(a)+20)])
+		}
+	}
+}

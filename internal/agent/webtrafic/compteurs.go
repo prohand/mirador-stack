@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package webtrafic
+
+import (
+	"sort"
+	"strconv"
+	"sync"
+	"time"
+
+	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/protocole"
+)
+
+// Compteurs par site (SPEC § 219.3), envoyés à chaque relevé comme des
+// compteurs Prometheus (cumulés depuis le démarrage de l'agent) :
+//   - mirador_web_requetes_total{site, serveur, classe} : 2xx…5xx, autre, tcp ;
+//   - mirador_web_octets_total{site, serveur, sens} : envoye, recu ;
+//   - mirador_web_duree_secondes_bucket{site, serveur, le}, _sum, _count :
+//     9 seaux fixes (médiane, p95, p99 calculés par le serveur).
+// Une ligne n'est jamais envoyée telle quelle.
+
+// Bornes (protection mémoire et nombre de séries).
+const (
+	// MaxSites : sites par agent. Au-delà, le trafic va dans « autres ».
+	MaxSites = 50
+	// oubliSite : un site sans requête depuis 24 h est oublié (place rendue).
+	oubliSite = 24 * time.Hour
+)
+
+// SiteAutres : trafic des sites au-delà de MaxSites, ou d'un nom jamais
+// servi (Host inventé par un robot).
+const SiteAutres = "autres"
+
+// SiteSansNom : format sans nom d'hôte ni routeur (common, combined).
+const SiteSansNom = "-"
+
+// seaux : bornes hautes des seaux de durée, en secondes. 9 avec +Inf
+// (mesure du 13/12 : les seaux font l'essentiel des séries d'un site ;
+// 5 s et 10 s retirés, au-delà de 2,5 s tout est « lent », seuil proposé
+// 800 ms). Les mêmes pour le direct : protocole.DirectWebBornes.
+var seaux = protocole.DirectWebBornes
+
+// textesSeaux : étiquettes « le » (format Prometheus), dernier = +Inf.
+var textesSeaux = func() []string {
+	out := make([]string, 0, len(seaux)+1)
+	for _, s := range seaux {
+		out = append(out, strconv.FormatFloat(s, 'g', -1, 64))
+	}
+	return append(out, "+Inf")
+}()
+
+// classes : familles de code, dans l'ordre de l'envoi.
+var classes = [...]string{"2xx", "3xx", "4xx", "5xx", "autre", "tcp"}
+
+func classeDe(r *Requete) int {
+	switch {
+	case r.TCP:
+		return 5
+	case r.Code >= 200 && r.Code < 300:
+		return 0
+	case r.Code >= 300 && r.Code < 400:
+		return 1
+	case r.Code >= 400 && r.Code < 500:
+		return 2
+	case r.Code >= 500 && r.Code < 600:
+		return 3
+	}
+	return 4
+}
+
+// statSite : compteurs d'un site pour un type de serveur.
+type statSite struct {
+	requetes       [len(classes)]uint64
+	envoye, recu   uint64
+	duree          [len(seaux) + 1]uint64 // non cumulés (cumulés à l'envoi)
+	sommeDuree     float64
+	nbDuree        uint64
+	derniere       time.Time
+	cleSite, cleSv string
+}
+
+// Compteurs : tous les sites de la machine. Sûr entre goroutines.
+type Compteurs struct {
+	mu         sync.Mutex
+	sites      map[[2]string]*statSite // {site, serveur}
+	nbNoms     int                     // sites nommés gardés (borne MaxSites)
+	maintenant func() time.Time
+}
+
+// NouveauxCompteurs : compteurs vides.
+func NouveauxCompteurs() *Compteurs {
+	return &Compteurs{sites: map[[2]string]*statSite{}, maintenant: time.Now}
+}
+
+// siteDe : nom du site d'une requête. Le nom demandé (Host), sinon le
+// routeur (Traefik) ou le frontend (HAProxy), sinon « - ».
+func siteDe(r *Requete) string {
+	if r.Hote != "" {
+		return r.Hote
+	}
+	if r.Routeur != "" {
+		return r.Routeur
+	}
+	return SiteSansNom
+}
+
+// Ajouter compte une requête ; renvoie le nom sous lequel le site est
+// compté (« autres » au-delà de 50 sites ou pour un nom jamais servi).
+func (c *Compteurs) Ajouter(r *Requete, serveur string) string {
+	nom := siteDe(r)
+	cl := classeDe(r)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.site(nom, serveur, cl)
+	s.requetes[cl]++
+	if r.Envoye > 0 {
+		s.envoye += uint64(r.Envoye)
+	}
+	if r.Recu > 0 {
+		s.recu += uint64(r.Recu)
+	}
+	if r.Duree >= 0 {
+		i := sort.SearchFloat64s(seaux[:], r.Duree)
+		s.duree[i]++
+		s.sommeDuree += r.Duree
+		s.nbDuree++
+	}
+	s.derniere = c.maintenant()
+	return s.cleSite
+}
+
+// site : compteurs du site. Un nom n'est gardé que s'il a été servi (code
+// < 400 : un Host inventé reçoit une erreur) et s'il reste de la place ;
+// sinon le trafic va dans « autres ».
+func (c *Compteurs) site(nom, serveur string, classe int) *statSite {
+	if s := c.sites[[2]string{nom, serveur}]; s != nil {
+		return s
+	}
+	special := nom == SiteSansNom || nom == SiteAutres
+	if !special {
+		servi := classe == 0 || classe == 1 || classe == 5
+		if !servi || c.nbNoms >= MaxSites {
+			nom = SiteAutres
+			if s := c.sites[[2]string{nom, serveur}]; s != nil {
+				return s
+			}
+			special = true
+		}
+	}
+	s := &statSite{cleSite: nom, cleSv: serveur}
+	c.sites[[2]string{nom, serveur}] = s
+	if !special {
+		c.nbNoms++
+	}
+	return s
+}
+
+// Collecter ajoute les compteurs au lot de métriques, et oublie les sites
+// sans requête depuis 24 h.
+func (c *Compteurs) Collecter(b *metrics.Batch) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	maintenant := c.maintenant()
+	cles := make([][2]string, 0, len(c.sites))
+	for k, s := range c.sites {
+		if maintenant.Sub(s.derniere) > oubliSite {
+			delete(c.sites, k)
+			if k[0] != SiteSansNom && k[0] != SiteAutres {
+				c.nbNoms--
+			}
+			continue
+		}
+		cles = append(cles, k)
+	}
+	sort.Slice(cles, func(i, j int) bool {
+		if cles[i][0] != cles[j][0] {
+			return cles[i][0] < cles[j][0]
+		}
+		return cles[i][1] < cles[j][1]
+	})
+	for _, k := range cles {
+		s := c.sites[k]
+		site, sv := metrics.L("site", s.cleSite), metrics.L("serveur", s.cleSv)
+		// Les 4 familles HTTP toujours (un taux à 0 reste lisible) ; HAProxy
+		// en TCP : seulement « tcp ».
+		tcp := s.requetes[5] > 0
+		for i, n := range s.requetes {
+			if n > 0 || (i < 4 && !tcp) {
+				b.Add("mirador_web_requetes_total", float64(n), site, sv, metrics.L("classe", classes[i]))
+			}
+		}
+		b.Add("mirador_web_octets_total", float64(s.envoye), site, sv, metrics.L("sens", "envoye"))
+		b.Add("mirador_web_octets_total", float64(s.recu), site, sv, metrics.L("sens", "recu"))
+		if s.nbDuree == 0 {
+			continue // format sans durée : pas d'histogramme
+		}
+		var cumul uint64
+		for i, n := range s.duree {
+			cumul += n
+			b.Add("mirador_web_duree_secondes_bucket", float64(cumul), site, sv, metrics.L("le", textesSeaux[i]))
+		}
+		b.Add("mirador_web_duree_secondes_sum", s.sommeDuree, site, sv)
+		b.Add("mirador_web_duree_secondes_count", float64(s.nbDuree), site, sv)
+	}
+}
+
+// NbSites : sites suivis (mesures, tests).
+func (c *Compteurs) NbSites() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.sites)
+}

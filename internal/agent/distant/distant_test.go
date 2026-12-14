@@ -301,3 +301,63 @@ func TestIdentifiantDemande(t *testing.T) {
 		t.Fatal("identifiants identiques sans fichier")
 	}
 }
+
+// Trafic web (SPEC § 219) : posé par le serveur, sources décochées
+// contrôlées ; la capacité « web » est annoncée.
+func TestAppliquerTraficWeb(t *testing.T) {
+	d, err := Decoder(strings.NewReader(`{"trafic_web":true,"trafic_web_ignorer":["docker:traefik","fichier:/var/log/nginx/access.log"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := Appliquer(base(), d)
+	if err != nil || !a.TraficWeb || len(a.TraficWebIgnorer) != 2 {
+		t.Fatalf("trafic web : %v %v %v", a.TraficWeb, a.TraficWebIgnorer, err)
+	}
+	if a, _ := Appliquer(base(), &ConfigDistante{}); a.TraficWeb {
+		t.Error("trafic web actif sans demande du serveur")
+	}
+	d, _ = Decoder(strings.NewReader(`{"trafic_web_ignorer":["fichier:../x"]}`))
+	if _, err := Appliquer(base(), d); err == nil {
+		t.Error("source invalide acceptée")
+	}
+	if !strings.Contains(","+protocole.Capacites+",", ",web,") {
+		t.Error("capacité « web » non annoncée")
+	}
+	// Lot 2 : détail coupé, adresses masquées ; valeur inconnue refusée.
+	d, _ = Decoder(strings.NewReader(`{"trafic_web":true,"trafic_web_sans_detail":true,"trafic_web_adresses":"masquees"}`))
+	if a, err := Appliquer(base(), d); err != nil || !a.TraficWebSansDetail || a.TraficWebAdresses != "masquees" {
+		t.Errorf("détail : %v %q %v", a.TraficWebSansDetail, a.TraficWebAdresses, err)
+	}
+	d, _ = Decoder(strings.NewReader(`{"trafic_web_adresses":"tout"}`))
+	if _, err := Appliquer(base(), d); err == nil {
+		t.Error("réglage d'adresses inconnu accepté")
+	}
+	// Lot 4 : formats personnalisés et pages de métriques.
+	d, err = Decoder(strings.NewReader(`{"trafic_web":true,"trafic_web_formats":{"fichier:/var/log/nginx/a.log":"$remote_addr $status"},` +
+		`"trafic_web_repli":[{"serveur":"traefik","adresse":"http://127.0.0.1:8080/metrics"},{"serveur":"nginx","adresse":"http://192.168.1.2/stub"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := Appliquer(base(), d); err != nil || len(a.TraficWebFormats) != 1 || len(a.TraficWebRepli) != 2 {
+		t.Errorf("lot 4 : %v %v %v", a.TraficWebFormats, a.TraficWebRepli, err)
+	}
+	for _, mauvais := range []string{
+		`{"trafic_web_formats":{"docker:../x":"$status"}}`,
+		`{"trafic_web_formats":{"docker:a":"$status\n$x"}}`,
+		`{"trafic_web_repli":[{"serveur":"apache","adresse":"http://127.0.0.1/"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"https://127.0.0.1/"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://203.0.113.5/metrics"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://traefik.lan/metrics"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://user:pw@127.0.0.1/metrics"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://127.0.0.1/metrics?x=1"}]}`,
+		`{"trafic_web_repli":[{"serveur":"traefik","adresse":"http://0.0.0.0/metrics"}]}`,
+	} {
+		d, err := Decoder(strings.NewReader(mauvais))
+		if err != nil {
+			continue // refusé au décodage : bien
+		}
+		if _, err := Appliquer(base(), d); err == nil {
+			t.Errorf("accepté : %s", mauvais)
+		}
+	}
+}

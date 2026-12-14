@@ -626,6 +626,27 @@ MS dependance groupe:vms pve1                 # les VM dépendent de Proxmox
 MS dependance-supprimer 1
 ```
 
+Conteneurs en boucle d'une même panne (SPEC § 220) : une seule alerte, sur
+la cause. Les dépendances Compose (`depends_on`) sont lues toutes seules ;
+les autres s'écrivent dans *Alertes › Silences et dépendances ›
+Dépendances des conteneurs*, une par ligne :
+
+```text
+regroupement: oui
+mail/cs-firewall-bouncer -> mail/crowdsec
+mail/crowdsec -> sonde:LAPI CrowdSec
+```
+
+- Conteneur : nom complet ou service Compose ; sonde : nom de la page
+  Sondes (pour une API qui répond 401 quand tout va bien, régler son code
+  attendu à 401).
+- Les conteneurs impactés restent dans la liste des alertes, marqués
+  « impactée par … », sans notification. Le message de la cause dit par
+  exemple « LAPI CrowdSec injoignable → crowdsec et cs-firewall-bouncer en
+  boucle », avec la dernière ligne « fatal » ou « error » du conteneur.
+- Une dépendance inconnue ou illisible : une alerte par conteneur, comme
+  avant. `regroupement: non` coupe tout.
+
 Accusé de réception (arrête les rappels ; le numéro est dans `MS alertes`) :
 
 ```bash

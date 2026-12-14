@@ -14716,3 +14716,804 @@ requêtes gardé, avant → après) :
   plus par port actif (borne du relevé inchangée : 40 000 points) ;
   serveur : 2 requêtes de plus, en cache.
 - `go test ./...`, `make verif`, gosec ; rendu vérifié dans Chromium.
+
+## 218. Switch UniFi sous un « Switch non géré », alertes prises en charge comptées (retour du 13/12) **[Fait, à valider]**
+
+Retour de l'utilisateur :
+- dans le schéma réseau, le switch UniFi apparaît comme un switch non géré ;
+- une alerte prise en charge reste comptée sur l'icône « Alertes ».
+
+### 218.1 Causes
+- **Schéma** : UniFi peut donner une adresse de plus sur le port qui va
+  vers fw (LAG ports 12+13) : adresse CARP, autre interface de fw,
+  appareil vu à travers lui. Deux appareils sur un même port = mirador
+  inventait un « Switch non géré » entre fw et le switch UniFi. Dessin
+  obtenu : fw → Switch non géré → switch UniFi. En plus, fw n'était
+  marqué routeur qu'après ce partage des ports.
+- **Compteur** : le compteur « Alertes » du menu comptait toutes les
+  alertes actives, prises en charge comprises. Ce même nombre sert à la
+  pastille de l'icône de l'application installée et au titre de l'onglet.
+  La page Alertes (« À traiter ») et les notifications push les
+  enlevaient déjà : les nombres ne collaient pas.
+
+### 218.2 Ce qui est fait
+1. **Schéma, vue physique** (et onglet Débits, exports) :
+   - un port qui porte un seul équipement d'infrastructure (routeur,
+     switch, borne, voisin LLDP) : cet équipement garde le port ; les
+     autres adresses vues sur ce port passent sous lui (lien déduit, en
+     pointillés). Plus de switch non géré inventé ;
+   - plusieurs équipements d'infrastructure sur un même port : le switch
+     non géré déduit reste (il y en a sans doute un) ;
+   - les pare-feux (OPNsense, pfSense par Telegraf) sont marqués routeurs
+     avant ce partage.
+2. **Compteur « Alertes »** (menu, pastille de l'icône, titre de
+   l'onglet) : les alertes prises en charge ne comptent plus, ni pour le
+   nombre ni pour la couleur. Quand la prise en charge finit (durée
+   passée, « Reprendre »), l'alerte compte de nouveau.
+
+### 218.3 Choix
+- Équipement d'infrastructure seul sur le port = il garde le port : un
+  lien vers un routeur ou un switch voit toujours plus d'une adresse ;
+  c'est normal, pas le signe d'un switch caché.
+- Prises en charge lues en base (une requête courte, index des alertes
+  en cours) plutôt que gardées dans le moteur d'alertes : c'est la base
+  qui sait (bouton, Telegram, fin de durée), même source que la page
+  Alertes et que les push. Requête faite seulement s'il y a une alerte
+  active.
+
+### Coût (mesuré)
+- Compteur : 0,08 ms par page avec 200 alertes actives (100 prises en
+  charge) et 5 000 dans l'historique ; aucune requête sans alerte active.
+- Schéma (`TestCoutSchemaReseau`, 200 machines) : vue physique 39,6 →
+  37,4 ms, Débits 41,2 → 46,0 ms (bruit de la machine de mesure, même
+  nombre d'allocations) ; mémoire allouée identique.
+- RAM gardée, disque, agent, collecteur : aucun changement.
+
+### Menaces
+- Aucune entrée nouvelle. Compteur : même périmètre qu'avant (un compte
+  limité ne compte que ses machines).
+
+### Tests
+- `console` : `TestSchemaPortVersRouteur` (cas du retour : adresse de
+  plus sur le LAG vers fw ; switch UniFi branché sur fw, adresse sous fw,
+  seul le switch non géré du port 9 reste), `TestRelaisUnique`,
+  `TestCompteurAlertesCouleur` (critique prise en charge : pas comptée ;
+  toutes prises en charge : zéro).
+- `go test ./...`, `make verif`.
+
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14)]**
+
+Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
+Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
+formats**, **tout voir** (requêtes/s par site, codes, temps de réponse, IP
+et pays, chemins, défilé des requêtes), **avec historique**, serveurs :
+nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager.
+
+### 219.1 Ce que voit l'utilisateur (maquette)
+- Page **Trafic web** (menu, sous « Bande passante ») ; période
+  « ● En direct », 15 min, 1 h, 24 h, 7 j ; filtres machine, serveur,
+  site, codes. Onglet « Trafic web » aussi sur la page d'une machine qui
+  a un serveur web (même contenu, filtré).
+- **En direct** (chaque seconde, comme § 97 et § 147) : requêtes/s,
+  part des 5xx, temps de réponse p95 et médiane, débit sortant ; sites
+  retriés chaque seconde (courbe des 60 s, barre des codes, p95, débit) ;
+  chemins et clients les plus actifs (pays, logiciel, adresse qui ne
+  reçoit que des 4xx marquée) ; codes, méthodes, logiciels clients ;
+  **défilé des dernières requêtes** (pause, « erreurs seulement »).
+- **Historique** : requêtes par minute empilées par famille de code,
+  temps de réponse (médiane, p95, seuil d'alerte), sites sur la période,
+  chemins et clients les plus actifs par heure.
+- **Sources trouvées** : ce que les agents ont détecté (machine, serveur,
+  journal lu, format reconnu ou « à compléter » avec la ligne à ajouter).
+  Rien à déclarer à la main.
+
+### 219.2 Source : les journaux d'accès, lus par l'agent
+Seule source commune à tous les serveurs, et seule qui donne chemins,
+adresses et durées. Les métriques intégrées (Traefik et Caddy
+`/metrics`, nginx `stub_status`) n'ont ni chemins ni adresses, et
+`stub_status` n'a pas les sites : gardées en **repli** (lot 4) quand le
+journal d'accès est coupé.
+
+| Serveur | Où l'agent lit | Formats reconnus |
+|---|---|---|
+| nginx (hôte) | `access_log` des fichiers de `/etc/nginx` (sinon `/var/log/nginx/*access*.log`) | combined, common, `$request_time` / `$upstream_response_time` / `$host` en plus, JSON (`escape=json`) |
+| Traefik | sortie Docker (proxy Docker déjà utilisé) ou fichier `accessLog.filePath` (volume lu par les montages du conteneur) | JSON, format CLF de Traefik (combined + n°, routeur, service, durée) |
+| Caddy | sortie Docker ou fichier `log { output file }` | JSON (`request.host`, `status`, `duration`, `size`…) |
+| Apache | `CustomLog` de `/etc/apache2`, `/etc/httpd` | common, combined, vhost_combined, `%D` / `%T` en plus |
+| HAProxy | journald ou syslog (déjà lus par l'agent) | `option httplog`, `option tcplog` (mode TCP : pas de code ni de chemin) |
+| Nginx Proxy Manager | volume `/data/logs` du conteneur (`proxy-host-*_access.log`) | format de NPM |
+| Autre / personnalisé | chemin donné dans la page de la machine | modèle saisi avec la syntaxe `log_format` de nginx ou `LogFormat` d'Apache |
+
+- Format reconnu **tout seul** sur les premières lignes, puis surveillé
+  (plus de 10 % de lignes illisibles : « à compléter » et alerte info).
+- Détection : processus (`nginx`, `traefik`, `caddy`, `haproxy`,
+  `apache2`/`httpd`) et conteneurs par image ; aucune commande lancée,
+  aucun port ouvert (règles du projet).
+- Lecture comme le syslog de FreeBSD (§ 175) : suivi chaque seconde,
+  rotation (changement d'inode, troncature) gérée, ligne de 16 Kio au
+  plus, fichiers ordinaires seulement (pas de lien symbolique suivi hors
+  des dossiers de logs).
+- Droits : l'agent reste non root. Moyens possibles (question du 13/12 :
+  « il existe d'autres moyens ? ») — voir § 219.9, **à choisir**.
+
+### 219.3 Ce que l'agent calcule et envoie
+L'agent ne renvoie **pas** chaque ligne : il compte sur place.
+- **Chaque minute, par site** (métriques ordinaires) :
+  `mirador_web_requetes_total{site, serveur, classe}` (2xx…5xx),
+  `mirador_web_octets_total{site, sens}`,
+  `mirador_web_duree_secondes_bucket{site, le}` (12 seaux fixes : p50,
+  p95, p99 calculés par le serveur, additionnables entre machines).
+- **Chaque heure, par site** : 20 premiers chemins, adresses (pays par
+  la base GeoIP de « Flux bloqués »), codes, logiciels clients ; calcul
+  borné (algorithme « Space-Saving », 200 entrées par liste) ; envoyé
+  en JSON (lot ≤ 64 Kio), gardé **30 jours** en base.
+- **En direct** (seulement page ouverte, mécanisme du § 97) : un relevé
+  par seconde (sites, classements des 10 dernières secondes) et
+  **50 lignes au plus** pour le défilé (échantillon au-delà, dit à
+  l'écran). En mémoire du serveur seulement, jamais écrit.
+- **Site** = nom du routeur Traefik, `server_name` de nginx, sinon l'en-tête
+  Host ; 50 sites par machine au plus (le reste dans « autres ») : un
+  Host inventé par un robot ne crée pas de série.
+- Chemins : partie après « ? » retirée ; identifiants longs (UUID,
+  nombres, jetons de 16 caractères et plus) remplacés par « … » ; masquage
+  des secrets des logs appliqué au défilé.
+
+### 219.4 Alertes proposées (règles ordinaires, modifiables)
+- `TraficWebErreurs` : plus de 5 % de 5xx sur un site pendant 5 min (au
+  moins 1 req/s) ; `TraficWebLent` : p95 > 800 ms pendant 10 min ;
+  `TraficWebSilence` : site d'habitude actif sans requête depuis 15 min ;
+  `TraficWebScan` (info) : une adresse fait plus de 200 réponses 4xx en
+  5 min ; `JournalAccesIllisible` (info).
+
+### 219.5 Choix et coût (estimés, à mesurer à chaque lot)
+| Choix | Pourquoi | Coût estimé |
+|---|---|---|
+| Lecture des journaux d'accès par l'agent | tous les serveurs, chemins et adresses, rien à exposer | 1 à 3 µs par ligne (JSON lu sans `encoding/json`, champs cherchés directement) : ~0,3 % d'un cœur à 1 000 req/s ; rien quand il n'y a pas de trafic |
+| Compteurs et seaux de durée, pas de lignes | 18 séries par site, quel que soit le trafic | 10 sites ≈ 180 séries par machine ; 50 au plus ≈ 900 |
+| Classements horaires bornés | « tout voir » dans l'historique sans exploser la base | ≈ 20 Kio par site et par heure, 30 jours ≈ 150 Mio pour 10 sites (à mesurer, compté dans le plafond de 8 Go) |
+| Direct à la demande (§ 97) | aucun coût quand personne ne regarde | ≈ 3 à 6 Kio/s par serveur suivi, page ouverte seulement |
+| Mémoire de l'agent | classements et tampons bornés | ≤ 2 Mio en tout |
+
+### 219.6 Menaces
+- Lignes hostiles (injection dans l'interface, UTF-8 invalide, lignes
+  géantes) : longueur bornée, texte nettoyé, affiché par `textContent`.
+- Host inventé, chemins aléatoires (explosion du nombre de séries) :
+  50 sites, classements bornés, chemins seulement en classement horaire.
+- Jetons dans les adresses : « ? » retiré, identifiants masqués, masquage
+  des logs ; lignes brutes jamais gardées.
+- Adresses IP (données personnelles) : visibles aux connectés selon
+  leur périmètre ; réglage d'affichage et de conservation (§ 219.10).
+- Lecture de fichiers : droits de l'agent seuls (non root, groupe `adm`
+  ou ACL), fichiers ordinaires, pas de lien symbolique suivi ; un chemin
+  donné par un conteneur (montage) doit être sous un dossier de logs ou un
+  volume Docker.
+- Rien n'est exécuté, aucun port ouvert, rien de modifié chez
+  l'utilisateur : les lignes de config (JSON de Traefik, `%D` d'Apache…)
+  sont données dans la page, il les applique lui-même.
+
+### 219.7 Lots proposés
+1. Agent : détection, formats, compteurs par minute ; page historique ;
+   désactivation à tous les niveaux (§ 219.8).
+2. Direct et défilé.
+3. Classements horaires (chemins, clients, pays, logiciels) et alertes.
+4. Formats personnalisés, repli sur les métriques Traefik / Caddy /
+   `stub_status`, aide « à compléter ».
+
+### 219.8 Désactivable (demande du 13/12 : « doit pouvoir être désactivé si besoin »)
+Même principe que le schéma réseau (§ 214.5), avec en plus l'arrêt chez
+les agents, pour que « désactivé » veuille dire **coût zéro** :
+| Niveau | Où | Effet |
+|---|---|---|
+| Tout le module | Réglages › Interface › Modules, case « Trafic web » | page en **404** avec un lien vers les réglages ; entrée retirée du menu, de « Aller à… » et des pages des machines ; alertes `TraficWeb*` mises en pause ; **les agents arrêtent de lire les journaux** |
+| Le détail seulement | Réglages › Trafic web, case « Chemins, adresses et défilé » | seuls les compteurs par minute restent (requêtes, codes, durées, volumes) ; plus de classements ni de défilé (utile pour la vie privée) |
+| Une machine | page de la machine, onglet « Trafic web » | l'agent de cette machine arrête de lire |
+| Une source | page Trafic web, carte « Sources trouvées », case « Suivi » | ce journal n'est plus lu (ex. un serveur de test, un format illisible) |
+
+- Transmis aux agents par la configuration distante (§ 22) : arrêt en
+  quelques secondes, sans redémarrer l'agent. Un agent trop ancien ne lit
+  rien de toute façon.
+- Désactivé : rien n'est lu, calculé ni envoyé (vérification faite avant
+  toute lecture ; état gardé en mémoire côté serveur et côté agent).
+- Données déjà reçues : **gardées** (supprimées par la conservation
+  normale). Bouton à part « Effacer les données du trafic web »
+  (administrateur, confirmation) pour tout supprimer tout de suite.
+- Réactivé : la lecture reprend **à la fin** des journaux (pas de
+  relecture du passé, pas de pic de charge).
+- Par défaut (réponse du 13/12) : module **désactivé**, sur une
+  installation neuve comme après une mise à jour. Une fois le module
+  coché, le détail est activé (on peut le décocher) et toutes les sources
+  trouvées sont suivies.
+- Tant qu'il est désactivé, les agents ne lisent aucun journal d'accès.
+  Seule aide : la page Applications, qui repère déjà nginx, Traefik,
+  Caddy, Apache et HAProxy (§ 122), affiche une ligne « Serveur web
+  détecté : activer Trafic web (Réglages › Interface › Modules) ».
+  Aucun coût de plus : ce repérage existe déjà.
+- Tests prévus : `TestTraficWebDesactive` (404, menu, rien lu côté
+  serveur), test de l'agent (configuration reçue → lecteurs arrêtés,
+  fichiers fermés), test par machine et par source.
+- Coût de la désactivation : aucun ; un champ de plus dans la
+  configuration envoyée aux agents (quelques octets).
+
+Réponses du 13/12 : maquette **validée** ; classements horaires gardés
+30 jours et les 5 alertes **validés** ; IP : **un réglage** (§ 219.10) ;
+droits de lecture : « il existe d'autres moyens ? » (§ 219.9).
+
+### 219.9 Droits de lecture des journaux : les moyens possibles
+| Moyen | Ce qu'il faut faire | Pour | Contre |
+|---|---|---|---|
+| **Sortie Docker** (Traefik, Caddy, nginx en conteneur) | rien, ou journal d'accès vers la sortie standard | aucun droit en plus : passe par le proxy Docker déjà en place | seulement pour les conteneurs |
+| **ACL ciblée** | le script d'installation pose `setfacl` en lecture sur les seuls dossiers des serveurs web (`/var/log/nginx`, `apache2`/`httpd`, logs de NPM), avec une ACL par défaut pour les fichiers créés par la rotation | l'agent ne lit que ces dossiers ; tient après `logrotate` ; tous les systèmes Linux | système de fichiers avec ACL (ext4, xfs, btrfs : oui ; ZFS : `acltype=posixacl`) ; à refaire si un nouveau serveur web est installé (relancer le script) |
+| **Groupe `adm`** (Debian/Ubuntu) | une ligne `SupplementaryGroups` | le plus simple | ouvre **tout** `/var/log` (dont `auth.log`) : plus large que besoin |
+| **Journal du système** (journald) | le serveur web écrit ses accès dans journald (nginx : `access_log syslog:server=unix:/dev/log` ; HAProxy le fait déjà) | aucun droit en plus : l'agent lit déjà journald | change la config du serveur web ; journald limite le débit (≈ 330 lignes/s par service par défaut : pertes au-delà) ; le journal se remplit plus vite, les autres logs partent plus tôt. Pour les petits sites |
+| Assistant root (§ 6.4) | — | — | **écarté** : il tourne toutes les 15 min, pas en continu ; le faire tourner en permanence = un processus root qui lit des lignes venues d'Internet |
+| Droit « tout lire » (`CAP_DAC_READ_SEARCH`) | — | — | **écarté** : l'agent pourrait lire tous les fichiers (clés, `/etc/shadow`) |
+| Changer le propriétaire des fichiers (`logrotate create … mirador`) | — | — | **écarté** : fragile (écrasé par les mises à jour des paquets) |
+
+**Proposition** : choisir **tout seul** selon le cas, du plus sûr au
+moins sûr, et le dire dans la carte « Sources trouvées » :
+1. conteneur → sortie Docker (rien à faire) ;
+2. fichier sur l'hôte → **ACL ciblée**, posée par le script
+   d'installation avec l'option `--trafic-web` (lancée par l'utilisateur,
+   jamais par mirador) ;
+3. ACL impossible (système de fichiers sans ACL) → la page propose le
+   journal du système (ligne nginx à ajouter) ou, en dernier, le groupe
+   `adm`, avec ses limites écrites.
+
+### 219.10 Adresses IP : réglage (réponse du 13/12)
+Réglages › Trafic web, « Adresses des clients » :
+- **Entières** (par défaut) ;
+- **Masquées** : IPv4 sans le dernier nombre (`203.0.113.x`), IPv6
+  limitée au /48 ; les classements regroupent alors par bloc ;
+- **Non gardées** : seulement le pays et le type de logiciel ; plus de
+  classement « Clients », ni d'adresse dans le défilé.
+- Le masquage est fait **par l'agent**, avant l'envoi : une adresse
+  masquée ne quitte jamais la machine. Le pays est calculé par le
+  serveur sur l'adresse reçue (entière ou bloc : le bon pays dans
+  presque tous les cas).
+- Changer le réglage ne réécrit pas l'historique : un bouton « Masquer
+  aussi l'historique » (administrateur, confirmation) le fait.
+- Coût : aucun (quelques octets de configuration, un calcul par ligne
+  négligeable).
+
+Droits de lecture (§ 219.9) : proposition **validée le 13/12** (« Oui »)
+avec le départ du lot 1.
+
+### 219.11 Lot 1 fait (13/12) : détection, formats, compteurs, page historique, désactivation
+**Agent** (`internal/agent/webtrafic`, Linux) :
+- Sources cherchées toutes les 30 s, lues chaque seconde, **à partir de
+  la fin** (jamais de relecture du passé) :
+  - fichiers de l'hôte : dossiers habituels (`/var/log/nginx`,
+    `apache2`, `httpd`, `caddy`, `traefik`, `haproxy`), chemins
+    `access_log` / `CustomLog` de la configuration de nginx et d'Apache
+    (sous `/var/log/` seulement, sans variable) ; journaux d'erreurs,
+    archives (`.gz`, `.1`) et fichiers de plus de 7 jours écartés ;
+  - conteneurs (proxy Docker déjà en place) : sortie standard des
+    conteneurs d'images connues (traefik, caddy, nginx, openresty, swag,
+    httpd, haproxy, Nginx Proxy Manager), et leurs volumes de logs
+    (NPM : `/data/logs/proxy-host-*_access.log`) ;
+  - journal du système : programmes haproxy, nginx, apache2, httpd,
+    caddy, traefik (entrées de plus de 2 min ignorées au démarrage).
+- Fichiers : fichiers ordinaires seulement (lien symbolique refusé),
+  rotation (renommé puis recréé) et troncature suivies, 4 Mio lus au plus
+  par seconde et par fichier, lignes de plus de 16 Kio ignorées ; 60
+  sources au plus.
+- Formats reconnus seuls, ligne par ligne (changement de format suivi) :
+  JSON (Traefik, Caddy, nginx `escape=json`), combined, common,
+  vhost_combined, Traefik CLF, NPM, HAProxy HTTP et TCP.
+- Envoyé chaque relevé (30 s), par (site, serveur) :
+  `mirador_web_requetes_total{classe}` (2xx, 3xx, 4xx, 5xx, autre,
+  tcp), `mirador_web_octets_total{sens}`, `mirador_web_duree_secondes`
+  (9 seaux : 10 ms à 2,5 s et +Inf, somme, nombre ; seulement si le
+  journal donne la durée), et l'état des sources
+  (`mirador_web_source_info{etat=lu|attente|illisible|droits}`,
+  `mirador_web_source_lignes_total`). **Aucune ligne, aucun chemin,
+  aucune adresse n'est envoyé** dans ce lot.
+- Site = nom demandé (Host, sans port, minuscules, filtré) ; sans nom :
+  routeur Traefik / frontend HAProxy ; sinon « - ». 50 sites par machine ;
+  un nom nouveau n'entre que si la réponse est 2xx, 3xx ou TCP (un Host
+  inventé par un robot, en 4xx, va dans « autres ») ; un site sans
+  requête depuis 24 h est oublié.
+- Réglages reçus du serveur : `trafic_web` (oui / non) et
+  `trafic_web_ignorer` (sources décochées : `fichier:/chemin`,
+  `docker:nom`, `journal:programme`, contrôlées par l'agent ; servent
+  seulement à comparer, rien n'est ouvert d'après elles). Capacité
+  annoncée : `web` (nom court : l'en-tête reste sous 100 caractères).
+
+**Serveur** :
+- Module « Trafic web » dans Réglages › Interface › Modules, **décoché
+  par défaut**, même sur une installation existante : nouvelle liste
+  `actifs` des modules « à activer » (les autres restent dans la liste
+  des modules masqués, comme avant). Décoché : page en 404 avec un lien
+  vers les réglages, entrée retirée du menu, rien d'envoyé aux agents
+  (`trafic_web` posé par le serveur seulement, jamais saisi à la main).
+- Paquet `internal/server/traficweb` : réglage `trafic_web` (machines
+  exclues, sources décochées par machine), audité, transmis tout de
+  suite aux agents (`SignalerConfig`).
+- Page `/web-traffic` (maquette validée, sans le direct ni les
+  classements, lots 2 et 3) : périodes 15 min, 1 h, 24 h, 7 j ; filtres
+  machine, serveur, site (un clic sur un site) ; 4 cartes (requêtes et
+  pointe, 5xx et 4xx, p95 et médiane, volumes) ; courbe empilée des
+  requêtes par minute ; médiane et p95 ; tableau des sites ; carte
+  « Sources trouvées » (état et conseil par source : droits, format non
+  reconnu…, « Ne plus lire » / « Lire », « Ne rien lire sur cette
+  machine ») ; « Effacer les données du trafic web » (administrateur,
+  case de confirmation, audit).
+- Page de la machine : bloc « Trafic web » (sources lues, exclure /
+  reprendre). Page Applications : « Serveur web détecté sur N machines :
+  activer Trafic web » tant que le module est décoché (administrateur ;
+  une requête, cache de 20 s).
+- `histogram_quantile` ajouté aux fonctions permises du langage des
+  règles (stable, ne lit rien de plus que les seaux ; servira aussi à
+  l'alerte TraficWebLent du lot 3). Les quantiles de la page sont
+  calculés en Go sur une seule lecture des seaux (`quantileSeaux`,
+  mêmes valeurs que Prometheus, testé).
+- Script d'installation de l'agent : `--trafic-web` (seul sur une
+  machine déjà installée : pose les droits et s'arrête) et
+  `--trafic-web-dossier DOSSIER` (répétable : chemin absolu contenant
+  « log », pas dans `/var/lib/docker`, `/etc`, `/root`, `/home`). ACL
+  `u:mirador-agent:rX` récursive **sans suivre les liens**, ACL par
+  défaut pour les fichiers recréés par la rotation, traversée seule
+  (`x`) sur les dossiers parents si besoin ; liste notée dans
+  `/etc/mirador-agent/trafic-web.dossiers`, tout est retiré à la
+  désinstallation. Sans `setfacl` ou sans ACL : message avec les autres
+  moyens (journal du système, groupe `adm`).
+
+**Mesures** (13/12) :
+| Quoi | Mesure | Objectif / remarque |
+|---|---|---|
+| Agent, une ligne texte (nginx, HAProxy) | 0,65 µs, 112 o alloués | 1 % d'un cœur ≈ 15 000 requêtes/s |
+| Agent, une ligne JSON (Traefik, Caddy) | 4,7 à 6,3 µs | 1 % d'un cœur ≈ 1 600 requêtes/s ; plus léger possible si besoin (lecture JSON sans table) |
+| Agent, 1 million de lignes d'un fichier | 0,67 s | |
+| Agent, mémoire (50 sites, 1 fichier) | ≈ 1,1 Mio | < 30 Mio : tenu |
+| Agent, séries | 17 par site (sans durée : 6) ; 870 pour 50 sites | 12 seaux au départ → 9 après mesure |
+| Disque serveur | ≈ 17 séries × 2 880 points par jour et par site, ≈ 60 Kio/jour/site | conservation normale |
+| Page, 10 machines × 5 sites, 7 j de données | 15 min 14 ms · 1 h 18 ms · 24 h 189 ms · 7 j 1,0 s (99 Mo alloués) ; ensuite 3 à 4 ms (cache 60 s) | 7 j : 4,6 s et 1,8 Go avant (seaux relus 5 fois) |
+
+- 24 h et 7 j : une lecture par famille, un point par pas (10 min, 1 h ;
+  fenêtres qui ne se chevauchent pas : chaque point brut lu une fois) ;
+  totaux = somme des pas, courbes = somme des sites. Le lecteur de
+  l'interface lit 500 000 points au plus : `increase(...[7d])` en brut
+  n'aurait tenu que pour 24 séries.
+- Limites : plus de 2 000 séries par requête refusées par le lecteur
+  (≈ 330 sites pour les requêtes, ≈ 180 avec durées : p95 alors « — ») ;
+  7 j reste à ~1 s sur un grand parc. Solution prévue au lot 3 : les
+  heures précalculées (comme la page Bande passante), qui servent aussi
+  aux classements horaires.
+- Fichier recréé par la rotation en `0600` : l'ACL par défaut est
+  masquée (droits du groupe à 0) ; nginx et Apache recréent en `0640`
+  (Debian) : lisible.
+
+**Menaces (lot 1)** :
+- Lignes venues d'Internet : lues comme du texte (pas d'expression
+  régulière lancée sur elles, découpage borné à 40 morceaux, 16 Kio par
+  ligne) ; noms de site filtrés (`[a-z0-9._-]`, 100 caractères) ; 50
+  sites par machine : un robot ne peut pas créer de séries sans fin.
+- L'agent ne lit que des fichiers ordinaires choisis par lui (jamais un
+  chemin venu du serveur), sans suivre de lien ; droits : ACL ciblée en
+  lecture, jamais tout `/var/log`, jamais root, jamais
+  `CAP_DAC_READ_SEARCH`.
+- Filtres de la page : valeurs échappées dans PromQL (essai avec
+  guillemets et `or vector(1)`), 200 caractères. Actions (suivi, exclusion,
+  effacement) : administrateur, jeton CSRF, audit ; retour seulement vers
+  `/web-traffic` ou la page de la machine.
+
+**Tests** : formats (12 lignes types, changement de format, Host),
+compteurs (bornes, oubli après 24 h), lecteur (fichiers, rotation,
+troncature, archives et erreurs écartées, configuration nginx, journal,
+Docker, sources ignorées), volumes des conteneurs, configuration de
+l'agent (`trafic_web`, sources invalides refusées), page
+(`TestTraficWeb` : désactivé par défaut, 404, menu, aide Applications,
+configuration des agents, source décochée, machine exclue, page de la
+machine, effacement sans confirmation refusé, module décoché),
+anglais, `quantileSeaux` contre Prometheus, mesures
+(`MIRADOR_MESURE=1`). Script : essayé dans un conteneur de test (droits
+posés, lien piège vers `/etc/shadow` refusé, fichier recréé lisible,
+`/var/lib/docker` refusé, tout retiré ensuite).
+
+### 219.12 Lot 2 fait (14/12) : direct et défilé
+
+**Ce que voit l'utilisateur** : page Trafic web, période **« ● En
+direct »** (avant 15 min). Bandeau comme Bande passante (pause, « s'arrête
+dans », « Continuer en direct ») ; 4 chiffres sur les 10 dernières
+secondes (requêtes/s et pointe sur 60 s, part des 5xx et des 4xx, p95 et
+médiane, débit envoyé) ; barres empilées par famille de codes, une par
+seconde sur 60 s ; tableau des sites (10 s) ; classements des 10
+dernières secondes : chemins, clients (drapeau du pays si la GeoIP est
+active, ⚠ pour une adresse qui ne reçoit que des 4xx : balayage
+probable), logiciels, méthodes et codes ; **défilé** des requêtes (200
+lignes, la plus récente en haut, case « Erreurs seulement »). Filtres
+Machine, Serveur, Site gardés (les classements restent ceux de toute la
+machine : l'agent ne les range pas par site, la page le dit).
+
+**Comment** (aucun port ouvert chez l'agent, même chemin que le direct
+des machines, § 97) :
+- la page ouvre **un seul flux** (`GET /web-traffic/live`, SSE) ; le
+  serveur choisit lui-même les machines (journal d'accès suivi, agent à
+  jour, non exclue ; 20 au plus) et prend **une** place parmi les 50
+  pages en direct (`AbonnerWeb`) ;
+- l'agent reçoit le mode `web` (en-tête `X-Mirador-Direct-Mode`, avec
+  `reseau` ou `complet` si une autre page regarde aussi) et ajoute à son
+  relevé de la seconde un bloc `web` : sites (20 ; au-delà additionnés
+  dans « autres », totaux justes), 5 classements de 10, et **50 lignes**
+  au plus (tirées au hasard au-delà : la page dit « échantillon ») ;
+- **hors direct, l'agent ne capte rien** : un seul test d'un booléen par
+  requête. La capture démarre à la demande et s'arrête (mémoire rendue)
+  dès que la page ferme ;
+- le serveur garde **60 s** de relevés web par machine en mémoire
+  (jamais dans la base), le détail (lignes, classements) seulement sur
+  les **10 dernières secondes** ; chaque seconde il additionne les
+  machines et pousse un message (quantiles calculés sur les seaux, comme
+  l'historique).
+
+**Mise en forme faite par l'agent, avant l'envoi** :
+- chemin sans paramètres (`?…`, `#…`), morceaux qui changent à chaque
+  requête remplacés par « … » (nombres, UUID, jetons de 16 caractères avec
+  un chiffre) pour que les classements regroupent, puis masqué comme les
+  logs (mots de passe, jetons), 200 caractères ;
+- adresse selon le réglage (§ 219.10) : entière, masquée
+  (`192.0.2.x`, IPv6 en /48) ou non gardée ;
+- logiciel : **famille seulement** (« Firefox », « Chrome mobile »,
+  « robot Googlebot », « curl ») ; le User-Agent complet n'est jamais
+  envoyé.
+
+**Réglage « Chemins, adresses et défilé »** (carte de la page,
+administrateur, toutes périodes) : case décochée → l'agent n'envoie ni
+chemins, ni adresses, ni lignes (le serveur les retire aussi d'un agent
+fautif) ; liste « Adresses des clients ». Envoyés aux agents par la
+configuration (`trafic_web_sans_detail`, `trafic_web_adresses`), audit
+`reglages_trafic_web`. « Masquer aussi l'historique » : avec le lot 3
+(il n'y a pas encore d'adresse gardée).
+
+**Choix et coût** :
+| Choix | Pourquoi | Coût mesuré (14/12) |
+|---|---|---|
+| Bloc `web` dans le relevé du direct existant | pas de nouvelle connexion, l'agent n'ouvre aucun port | relevé pire cas 24,5 Ko (limite 48 Kio) ; typique < 2 Ko |
+| Capture seulement pendant le direct | coût zéro le reste du temps | 1 test atomique par requête hors direct ; **3,1 µs et 256 o par requête** en direct (0,3 % d'un cœur à 1 000 req/s) |
+| 50 lignes tirées au hasard par seconde | défilé lisible, taille bornée | mémoire agent < 100 Kio pendant le direct |
+| Hub : 60 s, détail sur 10 s | la page n'en montre pas plus | pire cas 20 machines pleines : **12 Mo** (73 Mo avec 120 s complètes, première version) |
+| Cumul serveur chaque seconde | un seul message pour la page | pire cas 20 machines pleines : **2,6 ms et 2,2 Mo alloués par seconde** |
+
+**Menaces** :
+- Lignes venues d'Internet (chemin, Host, User-Agent) : nettoyées deux
+  fois (agent puis `Valider` du serveur : une ligne, sans caractère de
+  contrôle, bornée) ; envoyées en JSON, posées par la page avec
+  `textContent` (jamais du HTML) ; test avec `/<script>`.
+- Vie privée : rien n'est écrit dans la base ; réglage pour tout couper
+  ou masquer les adresses, appliqué **avant l'envoi** ; mots de passe et
+  jetons dans un chemin masqués comme les logs ; User-Agent réduit à une
+  famille.
+- Charge : 20 machines par flux, une place parmi les 50 pages en
+  direct, arrêt 30 s après que la page est cachée, coupure à 15 min,
+  session revérifiée toutes les 10 s ; relevé refusé au-delà de 48 Kio
+  et hors bornes ; un bloc `web` reçu sans page Trafic web ouverte est
+  jeté.
+- Les machines du flux sont choisies par le serveur (droit de lecture,
+  comptes limités à un site exclus comme la page), jamais par la page.
+
+**Tests** : protocole (`TestValiderDirectWeb`, `TestLireModeDirect`),
+agent (capture, sans détail, sans adresses, réservoir et « autres »,
+chemins, adresses, familles de logiciels, pire cas de taille), hub
+(`TestHubWeb` : modes, 60 s, détail sur 10 s, oubli), réception
+(`TestDirectModeWeb` : heure des lignes, bloc jeté sans page, refus),
+console (`TestSecondeTW`, `TestQuantilesTW`, `TestSelectionDirectTW`,
+`TestTraficWebDirect` : page, flux, filtre, réglage, anglais), mesures
+(`BenchmarkCaptureDirect`, `BenchmarkSecondeTW`, `TestMesureHubWebTW`).
+
+### 219.13 Lot 3 fait (14/12) : classements horaires et alertes
+
+**Ce que voit l'utilisateur** : page Trafic web, carte **« Classements »**
+sous le tableau des sites (périodes 15 min à 7 j, pas en direct) :
+chemins, clients (drapeau si la GeoIP est active, ⚠ pour une adresse qui
+n'a reçu que des 4xx), pays, logiciels, codes ; 10 lignes chacun. 15 min
+et 1 h : la **dernière heure complète** (le titre le dit) ; 24 h : les
+24 dernières heures complètes ; 7 j : **7 derniers jours, aujourd'hui
+compris**. Filtres Machine, Serveur, Site appliqués (rangés par site,
+cette fois). Phrase sous la carte : sur plusieurs heures, les nombres
+sont des **minimums** (une heure où une entrée n'était pas dans les 20
+premières ne compte pas). Carte absente si « Chemins, adresses et
+défilé » est décoché. 5 alertes nouvelles (groupe « web », Alertes ›
+Règles, modifiables).
+
+**Comment** :
+- l'agent tient, pour l'heure en cours et par site, 4 listes
+  « Space-Saving » (algorithme à mémoire fixe : 100 chemins, 100
+  clients, 50 logiciels, 30 codes ; une entrée fréquente ne peut pas
+  être perdue, les comptes sont au plus surestimés de la plus petite
+  entrée remplacée) ; rangées en tas (la plus petite en tête) ;
+- l'heure finie part au serveur **après un battement réussi** (comme les
+  coupures, § 195), en envois de 10 sites (`POST /api/agent/v1/web/heures`,
+  JSON, 128 Kio au plus) : 20 chemins, **50 clients** (le serveur en
+  garde 20 ; les 50 servent au calcul des pays), 20 logiciels, 20 codes ;
+  6 envois au plus par battement ;
+- file d'attente bornée à **24 envois** (24 h pour 10 sites, 5 h pour
+  50) : serveur injoignable plus longtemps → les plus vieux sont
+  perdus ; 404 (serveur ancien) → plus d'envoi jusqu'au redémarrage ;
+  400 / 413 → cet envoi est oublié ;
+- le serveur vérifie (bornes, textes nettoyés, clients = adresses ou
+  blocs), ramène l'heure à son horloge si celle de l'agent est décalée,
+  refuse une heure pas finie ou de plus de 26 h ; module décoché,
+  machine exclue ou détail coupé → **rien n'est gardé** (204, l'agent
+  oublie) ; puis calcule les **pays** (GeoIP active, adresses privées
+  écartées) et range dans SQLite (migration 0059), **30 jours** ;
+- rangement : une ligne par site et par heure (requêtes comptées) ; les
+  classements s'y rattachent par son identifiant (table sans rowid) ;
+  plus un **cumul par jour** (minuit du fuseau de l'interface) tenu à
+  jour à chaque heure reçue : la période 7 j le lit (7 lignes par entrée
+  au lieu de 168). Une heure renvoyée (réponse perdue) remplace
+  l'ancienne, cumul compris ;
+- adresses (§ 219.10) : « masquées » → l'agent envoie `192.0.2.x` /
+  `/48` ; « non gardées » → l'agent envoie les blocs masqués **pour les
+  pays seulement** (`pays_seulement`), le serveur ne les garde pas (et
+  ne garde aucune adresse si son réglage dit « non gardées », même d'un
+  agent pas encore à jour de sa configuration) ;
+- **« Masquer aussi l'historique »** (carte « Chemins, adresses et
+  défilé », administrateur, case de confirmation, audit
+  `masquer_historique_trafic_web`) : montré si les adresses sont
+  masquées ou non gardées ; met les adresses déjà gardées au réglage
+  (masquées, deux adresses du même bloc additionnées ; ou effacées),
+  heures et cumuls ;
+- « Effacer les données du trafic web » efface aussi les classements ;
+  machine supprimée → ses classements partent avec elle.
+
+**Alertes** (règles ordinaires, posées une fois, modifiables ; séries
+envoyées seulement si le module est coché, donc rien quand il est
+décoché, § 219.8) :
+| Règle | Gravité | Condition |
+|---|---|---|
+| `TraficWebErreurs` | avertissement | plus de 5 % de 5xx sur 5 min, au moins 1 req/s (mode TCP exclu), pendant 5 min |
+| `TraficWebLent` | avertissement | p95 > 800 ms sur 10 min, au moins 10 req/min, pendant 10 min (si le journal donne la durée) |
+| `TraficWebSilence` | avertissement | aucune requête en 15 min alors qu'il y en avait plus de 15 sur le même quart d'heure la veille ; seulement si l'agent envoie encore l'état de ses sources (agent arrêté : `AgentMuet`) ; « autres » et « sans nom » exclus |
+| `TraficWebScan` | info | une adresse a reçu plus de 200 réponses 4xx en 5 min (mesuré par l'agent : `mirador_web_4xx_adresse_max`, adresse selon le réglage, « - » si non gardée) |
+| `JournalAccesIllisible` | info | plus de 10 % de lignes non reconnues pendant 30 min |
+
+**Choix et coût** :
+| Choix | Pourquoi | Coût mesuré (14/12) |
+|---|---|---|
+| Space-Saving en tas | mémoire fixe quel que soit le trafic ; pas de parcours des 100 entrées (première version : 3,0 µs par requête au pire cas) | **0,44 µs par requête** (trafic ordinaire), **0,61 µs** au pire cas (chemins et adresses tous différents) |
+| Cache des familles de logiciels (512) | reconnaître un User-Agent coûtait 0,5 µs ; les mêmes reviennent | ≈ 100 Ko au plus |
+| File de 24 envois | 120 envois prenaient 8,9 Mio au pire cas | agent, pire cas (50 sites, listes pleines, file pleine) : **2,5 Mio** |
+| Envoi après le battement | pas de nouvelle connexion ni de minuterie | un envoi de 10 sites : ≈ 22 Ko (pire cas calculé 84 Ko, limite 128 Kio) |
+| SQLite, pas la base des métriques | des milliers de chemins et d'adresses feraient des milliers de séries | **2,6 Ko par site et par heure** (9,7 Ko dans une première version avec le nom du site dans chaque ligne) → ≈ 1,9 Mo par site sur 30 jours |
+| Cumul par jour | 7 j lus en 0,62 s heure par heure (10 machines × 5 sites) | 7 j : **27 ms** ; 24 h (par heures) : 63 ms ; un envoi rangé : 5,3 ms |
+| Pays calculés à la réception | la base GeoIP est sur le serveur ; l'agent n'en a pas | 50 recherches par site et par heure |
+
+**Menaces** :
+- Contenu venu d'Internet (chemins, User-Agent) : nettoyé par l'agent puis
+  par `Valider` (une ligne, sans caractère de contrôle, borné) ; clients
+  acceptés seulement s'ils sont des adresses ou des blocs ; affiché par
+  le gabarit (échappé), jamais en HTML ; rien de ce contenu dans le
+  journal du serveur.
+- Vie privée : rien n'est envoyé si le détail est coupé ; adresses
+  masquées ou non gardées **avant l'envoi** ; le serveur applique aussi
+  son réglage ; 30 jours puis effacé ; « Masquer aussi l'historique » et
+  « Effacer » pour le passé ; User-Agent réduit à une famille.
+- Agent menteur : bornes à la réception (10 sites, 20/50/20/20 entrées,
+  128 Kio, heure finie de moins de 26 h) ; un agent ne peut écrire que
+  pour sa machine (token) ; une heure renvoyée remplace, elle ne
+  s'ajoute pas.
+- Charge : 6 envois par battement au plus, après un battement réussi ;
+  débit limité par l'accueil commun des agents.
+
+**Tests** : protocole (`TestTraficWebHeureValider`, `TestAdresseClient`,
+`TestMasquerClient`), agent (`TestListeSpaceSaving`,
+`TestClassementsHeure`, `TestClassementsAdresses`,
+`TestClassementsDecoupeEtFile`, `TestScan4xx`), envoi
+(`TestEnvoyerHeuresWeb` : 503, 204, 6 par battement, 400, 404), base
+(`TestEnregistrerLireHeures`, `TestPaysSeulement`,
+`TestMasquerEffacerHeures`, `TestCumulJour`, `TestHeuresMachineSupprimee`),
+réception (`TestRecevoirHeuresWeb`), page (`TestTraficWebClassements`),
+règles (`TestReglesTraficWeb` : chaque règle ne voit que le site en
+défaut), mesures (`BenchmarkClassements*`, `BenchmarkLireHeures7j`,
+`BenchmarkLireJours7j`, `BenchmarkEnregistrerHeure`).
+
+### 219.14 Lot 4 fait (14/12) : formats personnalisés, repli sur les métriques, aide « à compléter »
+
+**Ce que voit l'utilisateur** (carte **« Sources trouvées »**) :
+- sous une source illisible, au format refusé, ou dont le journal n'a
+  ni durée ni nom du site : ce qui manque, et **les lignes à copier**
+  dans la configuration du serveur (nginx, Apache, Traefik, Caddy,
+  HAProxy ; formats reconnus d'office, rien à saisir ensuite) ; pour
+  Traefik, Caddy et nginx, la page de métriques possible ;
+- **« Format personnalisé »** sous chaque source nginx / Apache / HAProxy
+  (administrateurs) : coller la ligne `log_format` ou `LogFormat` ;
+  vérifiée tout de suite (message d'erreur clair), envoyée à l'agent,
+  essayée avant les formats reconnus d'office ; vide = retirée ;
+- **« Pages de métriques »** par machine (administrateurs) : serveur
+  (Traefik, Caddy, nginx `stub_status`) et adresse ; l'état de chaque
+  page (lue, pas lue car le journal est lu, injoignable, sans les
+  métriques attendues, trop grande) ;
+- aide : `docs/aide.md#trafic-web` (et `en/help.md`), lien « En savoir
+  plus » sur la carte.
+
+**Comment** :
+- **format personnalisé** : compilé une fois en une liste « texte fixe /
+  champ » (`$variable` de nginx, `%directive` d'Apache, `%{…}i`,
+  `%{ms}T`, `%t` entre crochets, `\"` des fichiers de configuration).
+  Lecture : un champ va jusqu'au texte fixe suivant ; la ligne doit être
+  lue **en entier**, sinon elle passe aux formats reconnus d'office.
+  Code de réponse obligatoire ; deux champs collés sans séparateur,
+  plus de 40 champs ou plus de 1 000 caractères : refusé. Durée :
+  `$request_time` avant `$upstream_response_time` (première valeur si
+  plusieurs amonts). Format refusé par l'agent (vérifié aussi au
+  serveur, donc seulement si les règles changent) → état « format » de
+  la source ;
+- **repli** : l'agent lit la page toutes les 30 s, **seulement si aucune
+  source du même serveur n'a de ligne reconnue** (nginx et Nginx Proxy
+  Manager comptent ensemble). Séries envoyées : les mêmes que depuis
+  les journaux, avec l'étiquette `origine="metriques"` :
+  - Traefik : par routeur (`traefik_router_*`, avec
+    `addRoutersLabels`), sinon par service, sinon tout dans « - » (point
+    d'entrée) ; requêtes par code, seaux de durée, octets ;
+  - Caddy : par hôte (`per_host`) sinon par serveur (`srv0`) ; Caddy
+    compte une requête dans **chaque** handler traversé : par site, le
+    handler qui en a le plus est gardé (approximation, dite dans l'aide) ;
+  - nginx `stub_status` : total des requêtes, classe « autre », site « - » ;
+  - seaux du serveur web ramenés aux nôtres par interpolation linéaire
+    (comme `histogram_quantile`) : une somme de compteurs à coefficients
+    fixes, donc jamais décroissante ; au-delà de la plus grande borne du
+    serveur web (5 s chez Traefik), comptée dans +Inf seulement ;
+  - 50 sites au plus par page (le reste dans « autres »), état publié
+    par `mirador_web_repli_info{serveur, adresse, etat}` ;
+  - pas de classements horaires ni de défilé depuis une page de
+    métriques (ni chemins ni adresses) ;
+- **configuration** : deux clés de plus, `trafic_web_formats` (20 sources
+  au plus) et `trafic_web_repli` (5 pages au plus), posées par le
+  serveur avec les autres clés du module, sous la même capacité « web » :
+  les lots 1 à 4 partent ensemble (aucun agent publié n'annonce encore
+  « web » ; `protocole.Capacites` est à 98 caractères sur 100, pas de
+  place pour une capacité de plus).
+
+**Choix et coût** :
+| Choix | Pourquoi | Coût mesuré (14/12) |
+|---|---|---|
+| Modèle compilé (texte fixe / champ), sans expression régulière | une expression régulière par ligne coûterait 2 à 5 µs, et une expression saisie peut être lente à dessein | **0,3 µs par ligne** (ligne nginx de 190 caractères, 1 allocation) ; la reconnaissance d'office coûte 0,5 µs |
+| Modèle aussi vérifié au serveur | l'erreur est vue à la saisie, pas dans le journal de l'agent | une compilation par enregistrement |
+| Lecteur du format Prometheus écrit à la main | pas de dépendance ; ne garde que les séries `traefik_*` / `caddy_http_*` utiles ; une seule table d'étiquettes réutilisée | page Traefik de 100 routeurs (320 Ko) : **1,3 ms toutes les 30 s** ; 440 Ko alloués puis rendus ; gardé entre deux lectures : ≈ 10 Ko (51 sites) |
+| Page lue dans sa propre boucle | une page lente (3 s au plus) ne retarde ni le relevé ni la lecture des journaux | une goroutine si au moins une page est déclarée, aucune sinon |
+| Lecture seulement sans journal lu | pas de double compte ; rien à lire dans le cas courant | zéro requête quand les journaux sont lus |
+
+**Menaces** :
+- **Adresse venue du serveur** (l'agent fait une requête vers elle) :
+  validée deux fois (serveur et agent) : `http` seulement, **adresse IP
+  littérale** de la boucle locale ou du LAN (jamais un nom, rien à
+  résoudre ni à détourner), sans identifiant, `?` ni `#` ; contrôlée
+  encore **au moment de la connexion** (`Dialer.Control`) ; pas de
+  proxy, **pas de redirection**, 3 s, **4 Mio** au plus. Un serveur
+  compromis peut seulement faire lire à l'agent une page http d'une
+  adresse privée : la réponse n'est jamais renvoyée telle quelle, seuls
+  des nombres de séries précises en sont tirés (rien si la page ne les a
+  pas) ; l'état publié est un mot parmi six.
+- **Format venu du serveur** : sert seulement à découper une ligne
+  (aucune expression régulière, aucune commande, aucun fichier ouvert
+  d'après lui) ; borné à 1 000 caractères et 40 champs ; une lecture
+  linéaire de la ligne (pas de retour en arrière).
+- **Page hostile** (serveur web compromis sur la machine) : lignes de
+  64 Kio au plus, 20 étiquettes par ligne, 64 seaux par site, nombre de
+  sites borné pendant la lecture, valeurs négatives ou NaN ignorées ;
+  noms de site nettoyés comme ceux des journaux.
+- Droits : rien de plus que les lots 1 à 3 ; l'agent n'ouvre toujours
+  aucun port.
+
+**Tests** : modèles (`TestModeleNginx`, `TestModeleApache`,
+`TestModeleRefus`, `TestAnalyseurModele`), repli (`TestRepliTraefik`,
+`TestRepliCaddy`, `TestRepliStubStatus`, `TestRepliRefus` : redirection,
+page géante, adresse publique ; `TestRepliLecteur` : page ignorée dès
+qu'un journal est lu ; `TestLigneProm`, `TestLecteurFormatRefuse`),
+configuration (`TestAppliquerTraficWeb` : 9 valeurs refusées), page
+(`TestTraficWebFormatsEtRepli`), mesures (`BenchmarkModele`,
+`BenchmarkRepliTraefik`).
+
+**À essayer chez l'utilisateur** (sorties à coller dans une nouvelle
+session) : `curl -s http://127.0.0.1:8080/metrics | grep -c '^traefik_router_requests_total'`
+(Traefik, routeurs activés) ; `curl -s http://127.0.0.1:2019/metrics | grep -c '^caddy_http'` ;
+`curl -s http://127.0.0.1/nginx_status`.
+
+## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
+
+Incident du 14/12 (hôte « mail », mailcow) : la LAPI CrowdSec distante ne
+répondait plus ; `crowdsec` plantait au démarrage (« while initializing
+LAPIClient … i/o timeout ») et redémarrait en boucle (15 fois), son bouncer
+aussi (10 fois). Résultat : 2 alertes « conteneur en boucle » séparées, et
+rien ne montrait la vraie cause. Demande : une panne = une alerte, sur la
+cause racine, avec les conteneurs impactés, la dernière ligne d'erreur, et
+jamais d'alerte perdue. Choix laissés à mon avis (« fais comme il te semble
+le mieux ») : format ci-dessous, impactées visibles mais non envoyées,
+impactées tues aussi si la cause est en silence, regroupement activé par
+défaut.
+
+### 220.1 Avant
+- Règle `DockerConteneurEnBoucle` (modèle Docker) :
+  `increase(node_docker_container_restart_count[30m]) > 3` (seuil
+  réglable) : une alerte par conteneur, sans lien entre elles.
+- Les dépendances de la sourdine (§ 4.7) ne marchent qu'entre machines.
+
+### 220.2 Dépendances connues
+- **Compose** : l'agent envoie, par conteneur Compose,
+  `node_docker_container_compose_info{name, project, service, depends_on}`
+  (label `com.docker.compose.depends_on`, services triés, 20 au plus ;
+  `!` si le label est illisible). Une série de plus par conteneur.
+- **À la main** : *Alertes › Silences et dépendances › Dépendances des
+  conteneurs*, un texte, une règle par ligne (réglage
+  `dependances_conteneurs`, audité, code 2FA ou mode administration) :
+  ```text
+  regroupement: oui
+  mail/cs-firewall-bouncer -> mail/crowdsec
+  mail/crowdsec -> sonde:LAPI CrowdSec
+  ```
+  Conteneur : nom complet ou service Compose ; cible : `machine/conteneur`,
+  `conteneur` (même machine) ou `sonde:NOM` (une sonde de la page Sondes ;
+  une API qui répond 401 quand tout va bien : code attendu 401, déjà
+  possible). À l'enregistrement, chaque nom doit exister (machine connue,
+  conteneur vu sur elle dans les 2 derniers jours, sonde connue) ; refus
+  avec le numéro de ligne, texte saisi réaffiché.
+
+### 220.3 Regroupement (aiguillage des notifications, chaque tour de 5 s)
+- Panne : conteneur dont l'alerte « en boucle » est active ; sonde dont
+  `SondeEnEchec` est en attente ou active.
+- Pour chaque conteneur en boucle : on suit ses dépendances en panne
+  jusqu'à la **cause racine** (panne dont aucune dépendance n'est en
+  panne). S'il n'est pas lui-même la cause :
+  - son alerte reste dans la liste, marquée « impactée par … », **sans
+    notification** (raison de sourdine) ;
+  - l'alerte de la cause dit « LAPI CrowdSec injoignable → crowdsec et
+    cs-firewall-bouncer en boucle » (ou « crowdsec en boucle →
+    cs-firewall-bouncer en boucle aussi »), dans le message, le modèle de
+    message (`.Cause`, `.CauseLigne`) et la page de l'alerte
+    (« Conteneurs impactés ») ;
+  - avec la dernière ligne « fatal » ou « error » (la plus récente des
+    deux, dernière heure) du conteneur racine (pour une sonde : le
+    conteneur qui en dépend directement), une ligne, 160 caractères,
+    déjà masquée par l'agent ; coupée avec les extraits de logs
+    (`sans_extraits_logs`).
+- **Jamais d'alerte perdue** : le conteneur garde sa propre alerte si
+  une dépendance (de lui ou des pannes suivies) est inconnue (conteneur
+  disparu, service Compose introuvable, sonde supprimée), si le label est
+  illisible, si les dépendances tournent en rond, si la liste des
+  conteneurs n'a pas pu être lue, ou avec `regroupement: non`.
+- La cause doit avoir une alerte en cours : une sonde encore « en
+  attente » (sa minute de confirmation) retient les conteneurs impactés
+  **3 min au plus** ; ensuite, chacun a sa propre alerte.
+- Cause en silence ou en maintenance : les impactés restent tus (même
+  panne) ; la cause revenue à la normale : les conteneurs encore en boucle
+  redeviennent leur propre cause (alerte envoyée).
+- Fenêtre de temps : celle de la règle (30 min) : deux conteneurs liés en
+  boucle en même temps sont dans la même panne.
+
+### 220.4 Choix et coût (mesurés le 14/12)
+| Quoi | Mesure | Remarque |
+|---|---|---|
+| Agent | une série de plus par conteneur Compose ; lecture d'un label déjà reçu | rien d'autre (aucune requête en plus au proxy Docker) |
+| Serveur, lecture des conteneurs | 2 lectures PromQL d'une fenêtre de 10 min, une fois par minute | quelques ms |
+| Serveur, graphe (2 000 conteneurs, 100 machines) | 2,9 ms, 2,8 Mo passagers, une fois par minute | |
+| Serveur, un tour (200 conteneurs en boucle, chaînes de 2, une sonde) | 0,78 ms, 171 Ko passagers, toutes les 5 s | 0,016 % d'un cœur |
+| Message | 2 recherches de logs (« fatal », « error ») par cause envoyée | bornées à 3 s comme les extraits (§ 41) |
+
+Écarté : une règle PromQL qui joindrait les dépendances (illisible, et une
+sonde n'a pas la même machine) ; une inhibition par conteneur à poser à la
+main (on perd la cause dans le message).
+
+### 220.5 Menaces
+- Texte des dépendances : 16 Kio, 200 lignes, noms bornés et filtrés
+  (machine sans espace ni `/`, conteneur `[A-Za-z0-9._-]`, sonde sans
+  caractère de contrôle) ; administrateur, CSRF, code 2FA, audit.
+- Un agent compromis peut envoyer un faux `depends_on` : au pire, une
+  alerte d'un de ses conteneurs est tue tant qu'un autre de **ses**
+  conteneurs (ou une sonde) est en panne et porte l'alerte ; jamais une
+  alerte d'une autre machine (les noms Compose sont cherchés sur la même
+  machine), et l'alerte reste visible dans la liste.
+- La ligne d'erreur vient des logs déjà masqués par l'agent ; nettoyée
+  (une ligne, sans caractère de contrôle), échappée selon le canal.
+- Aucune adresse réelle dans le code ni les tests (`lapi.example.org`).
+
+### 220.6 Tests
+`TestIncidentLAPI` (a : LAPI en panne + 2 conteneurs → une alerte sur la
+sonde, texte, ligne « fatal », impactées marquées, rien plus tard),
+`TestIncidentLAPIAttenteSonde` (sonde pas encore confirmée : retenue,
+puis une seule alerte ; sonde jamais confirmée : 2 alertes après 3 min),
+`TestCrowdsecSeul` (b : Compose et à la main), `TestConteneursSansLien`
+(c), `TestDependanceIllisible` (d : label illisible, service introuvable,
+conteneur inconnu, sonde supprimée, conteneurs illisibles, regroupement
+coupé, boucle de dépendances), format, base et audit, page
+(`TestDependancesConteneurs` : refus des noms inconnus, code 2FA, texte
+gardé), agent (`TestDependancesCompose`), `BenchmarkRegrouper`. Contrôle :
+les tests a et b échouent si le regroupement est coupé.

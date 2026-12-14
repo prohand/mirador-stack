@@ -174,12 +174,14 @@ type donneesAlerte struct {
 	Machine    string
 	Etiquettes []etiquette
 	Sourdine   string
-	EnCours    bool
-	Selecteur  string        // pour le silence en un clic
-	Courbe     template.HTML // valeur suivie sur 24 h et seuil (SPEC § 28)
-	CourbeJSON string        // la même pour graphes.js (axes, survol, seuil)
-	Absente    string        // données absentes depuis (SPEC § 46), vide sinon
-	Incident   *incident     // incident dont l'alerte fait partie (SPEC § 54)
+	// CauseRegroupee : conteneurs en boucle à cause de cette panne (SPEC § 220).
+	CauseRegroupee string
+	EnCours        bool
+	Selecteur      string        // pour le silence en un clic
+	Courbe         template.HTML // valeur suivie sur 24 h et seuil (SPEC § 28)
+	CourbeJSON     string        // la même pour graphes.js (axes, survol, seuil)
+	Absente        string        // données absentes depuis (SPEC § 46), vide sinon
+	Incident       *incident     // incident dont l'alerte fait partie (SPEC § 54)
 	// Cause probable (SPEC § 98) : processus les plus gourmands au début de
 	// l'alerte (relevé de l'agent chaque minute) ; CauseQuoi : « CPU » ou « mémoire ».
 	Cause     []processusCause
@@ -287,6 +289,7 @@ func (c *Console) pageAlerte(q *req) {
 		for _, e := range c.opt.Alertes.EnCours() {
 			if e.ID == a.ID {
 				d.Sourdine = c.opt.Aiguilleur.RaisonSourdine(&e)
+				d.CauseRegroupee = c.opt.Aiguilleur.CauseRegroupee(&e, q.l)
 			}
 		}
 	}
@@ -411,6 +414,10 @@ type donneesSourdine struct {
 	// ReglesPanne : règles qui veulent dire « machine en panne » (réglage
 	// des notifications, modifié ici depuis le 16/11, SPEC § 38).
 	ReglesPanne []string
+	// DepConteneurs : texte des dépendances des conteneurs (SPEC § 220) ;
+	// ComposeLus : conteneurs dont les dépendances Compose sont connues.
+	DepConteneurs string
+	ComposeLus    int
 }
 
 func (c *Console) pageSourdine(q *req) {
@@ -458,6 +465,10 @@ func (c *Console) pageSourdine(q *req) {
 	}
 	if rn, err := notif.LireReglages(ctx, c.db); err == nil {
 		d.ReglesPanne = rn.ReglesPanne
+	}
+	d.DepConteneurs, _, e[4] = notif.LireDepConteneurs(ctx, c.db)
+	if ech, err := c.instant(ctx, `count(last_over_time(node_docker_container_compose_info[10m]))`, q.t); err == nil && len(ech) > 0 {
+		d.ComposeLus = int(ech[0].Valeur)
 	}
 	if err := errors.Join(e[:]...); err != nil {
 		c.flash(q, "", err.Error())
@@ -561,7 +572,7 @@ func (c *Console) postSourdine(q *req) {
 	// silenceSansCode. Un silence court, annuler ou supprimer restent sans
 	// code (gestes courants, sans risque).
 	switch quoi {
-	case "maintenance", "inhibition", "dependance":
+	case "maintenance", "inhibition", "dependance", "dependances_conteneurs":
 		if err := c.verifierCode(q); err != nil {
 			if modif {
 				vers = "/mute?modifier=" + quoi + ":" + strconv.FormatInt(id, 10)
@@ -630,6 +641,10 @@ func (c *Console) postSourdine(q *req) {
 		default:
 			_, err = notif.AjouterDependance(ctx, c.db, enfant, parent, q.qui(), f("commentaire"), q.t)
 		}
+	case "dependances_conteneurs": // SPEC § 220
+		vers = "/mute#dependances-conteneurs"
+		err = notif.EcrireDepConteneurs(ctx, c.db, q.r.PostFormValue("dep_conteneurs"), c.verifierCiblesConteneurs, q.qui(), q.t)
+		ok = "dépendances des conteneurs enregistrées"
 	case "supprimer":
 		err = notif.SupprimerElement(ctx, c.db, f("table"), id, q.qui(), q.t)
 		ok = "supprimé"

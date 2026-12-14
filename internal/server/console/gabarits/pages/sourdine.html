@@ -70,6 +70,17 @@
 <label>{{t "Commentaire"}} <input name="commentaire" maxlength="1000" value="{{$f.Commentaire}}"></label>
 <div class="ligne"><button data-code>{{if $f.ID}}{{t "Enregistrer les modifications"}}{{else}}{{t "Ajouter"}}{{end}}</button>{{if $f.ID}}<a class="bouton secondaire" href="/mute">{{t "Abandonner"}}</a>{{end}}</div></form></details>{{end}}
 </section>
+<section class="carte" id="dependances-conteneurs"><h2>{{t "Dépendances des conteneurs"}}</h2>
+<p class="aide"><small class="aide">{{t "Plusieurs conteneurs en boucle à cause d'une même panne : une seule alerte, sur la cause (conteneur ou sonde). Les autres sont marqués « impactés » et ne sont pas envoyés. Une dépendance inconnue : une alerte par conteneur, comme avant."}}</small></p>
+<p class="aide"><small class="aide">{{tf "Dépendances Compose (depends_on) lues tout seules : %d conteneurs. Ajouter ici celles que Compose ne connaît pas." .D.ComposeLus}}</small></p>
+<form method="post" action="/mute#dependances-conteneurs" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="dependances_conteneurs">
+<label class="pleine">{{t "Une règle par ligne : machine/conteneur -> machine/conteneur, ou -> sonde:NOM"}}
+<textarea name="dep_conteneurs" rows="7" maxlength="16384" spellcheck="false" {{if not .Admin}}readonly{{end}} placeholder="{{t `regroupement: oui
+mail/cs-firewall-bouncer -> mail/crowdsec
+mail/crowdsec -> sonde:LAPI CrowdSec`}}">{{with index .Saisie "dep_conteneurs"}}{{.}}{{else}}{{.D.DepConteneurs}}{{end}}</textarea></label>
+<small class="aide">{{t "Conteneur : nom complet ou service Compose. « regroupement: non » coupe tout. Lignes commençant par # : commentaires."}}</small>
+{{if .Admin}}<div class="ligne">{{template "code2fa"}}<button class="secondaire">{{t "Enregistrer"}}</button></div>{{end}}</form>
+</section>
 </div>
 {{end}}
 {{/* Cible d'un silence ou d'une maintenance (SPEC § 215) : listes (le serveur fabrique le sélecteur) ou saisie libre ; aperçu des alertes touchées rempli par le script. . = dict F (cibleSimple), Avance, Champ, Valeur, D, Maint. */}}

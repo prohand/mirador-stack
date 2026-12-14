@@ -18,6 +18,7 @@ import (
 	"mirador-stack/internal/agent/collect"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/envoi"
+	"mirador-stack/internal/agent/journal"
 	mm "mirador-stack/internal/agent/metrics"
 	"mirador-stack/internal/agent/racine"
 	"mirador-stack/internal/agent/remotewrite"
@@ -108,6 +109,12 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 		a.allegeur = mm.NouvelAllegeur((2 * time.Minute).Milliseconds())
 	}
 	a.logs = nouvelleChaineLogs(cfg, token, journal, a.refus)
+	// Collecteurs qui écoutent le journal du système (trafic web, SPEC § 219).
+	for _, c := range opt.Collecteurs {
+		if e, ok := c.(ecouteJournal); ok && a.logs != nil {
+			a.logs.ecoute = e.Journal
+		}
+	}
 	a.exp = envoi.NewExpediteur(a.file, envoi.Options{
 		URL:   cfg.URLMetriques,
 		Token: token,
@@ -161,8 +168,65 @@ func (a *Agent) TournerLogs(ctxLecture, ctxEnvoi context.Context) {
 // qu'une fois par minute.
 var espaceUrgent = 5 * time.Second
 
+// ecouteJournal : collecteur qui lit aussi les entrées du journal du système.
+type ecouteJournal interface{ Journal(*journal.Entree) }
+
+// directWeb : collecteur qui sait faire le direct du trafic web (SPEC
+// § 219, lot 2).
+type directWeb interface {
+	ReleverDirect(actif bool) *protocole.DirectWeb
+}
+
+// ReleveWeb : trafic web de la seconde écoulée pour le direct (nil : pas de
+// lecture du trafic web sur cette machine, ou première seconde). actif
+// faux : la capture s'arrête.
+func (a *Agent) ReleveWeb(actif bool) *protocole.DirectWeb {
+	for _, c := range a.collecteurs {
+		if d, ok := c.(directWeb); ok {
+			return d.ReleverDirect(actif)
+		}
+	}
+	return nil
+}
+
+// heuresWeb : collecteur qui garde les classements horaires du trafic web
+// (SPEC § 219, lot 3).
+type heuresWeb interface {
+	HeuresFinies() []protocole.TraficWebHeure
+	HeuresRecues(n int)
+}
+
+// HeuresWeb : classements horaires du trafic web à envoyer au serveur.
+func (a *Agent) HeuresWeb() []protocole.TraficWebHeure {
+	for _, c := range a.collecteurs {
+		if h, ok := c.(heuresWeb); ok {
+			return h.HeuresFinies()
+		}
+	}
+	return nil
+}
+
+// HeuresWebRecues : les n premières heures sont arrivées (ou refusées).
+func (a *Agent) HeuresWebRecues(n int) {
+	for _, c := range a.collecteurs {
+		if h, ok := c.(heuresWeb); ok {
+			h.HeuresRecues(n)
+			return
+		}
+	}
+}
+
+// tacheFond : collecteur qui lit en continu entre deux relevés (journaux
+// d'accès du trafic web, SPEC § 219) ; arrêté avec la collecte.
+type tacheFond interface{ Tourner(context.Context) }
+
 // Tourner collecte jusqu'à l'arrêt du contexte.
 func (a *Agent) Tourner(ctx context.Context) {
+	for _, c := range a.collecteurs {
+		if t, ok := c.(tacheFond); ok {
+			go t.Tourner(ctx)
+		}
+	}
 	// Un collecteur « lent » tourne une fois tous les n cycles.
 	n := uint64(a.cfg.IntervalleLent / a.cfg.Intervalle) // #nosec G115 -- durées validées positives (config.Valider)
 	if n == 0 {

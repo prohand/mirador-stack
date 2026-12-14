@@ -2505,6 +2505,95 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.14 : **Trafic web, lot 4 : formats personnalisés, repli
+  sur les métriques, aide « à compléter »** (14/12). Carte « Sources
+  trouvées » : sous une source illisible ou incomplète, ce qui manque et
+  les lignes à copier (nginx, Apache, Traefik, Caddy, HAProxy) ;
+  « Format personnalisé » par source (log_format / LogFormat collé tel
+  quel, vérifié à la saisie) ; « Pages de métriques » par machine
+  (Traefik, Caddy, `stub_status` de nginx ; IP de la machine ou du LAN,
+  http, sans redirection), lues seulement si aucun journal du même
+  serveur n'est lu. Aide : `docs/aide.md#trafic-web`. Les lots 1 à 4
+  partent ensemble (même capacité « web »).
+  Mesures : modèle **0,3 µs par ligne** (reconnaissance d'office :
+  0,5 µs) ; page Traefik de 100 routeurs (320 Ko) **1,3 ms toutes les
+  30 s**, 440 Ko alloués puis rendus, ≈ 10 Ko gardés ; rien quand les
+  journaux sont lus. À essayer après la mise à jour : si une source
+  reste « format non reconnu », coller son log_format dans « Format
+  personnalisé » ; sinon, sur une machine Traefik, me coller la sortie
+  de `curl -s http://127.0.0.1:8080/metrics | grep -c '^traefik_router_requests_total'`.
+- SPEC § 219.13 : **Trafic web, lot 3 : classements horaires et
+  alertes** (14/12). Carte « Classements » de la page (chemins,
+  clients avec pays et ⚠, pays, logiciels, codes ; dernière heure
+  complète, 24 h, 7 jours), gardés 30 jours ; bouton « Masquer aussi
+  l'historique » ; 5 alertes (groupe « web ») : TraficWebErreurs,
+  TraficWebLent, TraficWebSilence, TraficWebScan, JournalAccesIllisible.
+  Mesures : agent **0,44 µs par requête** (0,61 µs au pire cas ;
+  3,0 µs dans une première version), **2,5 Mio** au pire cas (50 sites,
+  file pleine ; 8,9 Mio avec une file de 120 envois) ; envoi ≈ 22 Ko par
+  heure et par 10 sites ; serveur **2,6 Ko par site et par heure** en
+  base (≈ 1,9 Mo par site sur 30 jours ; 9,7 Ko dans une première
+  version), page 7 j **27 ms** (0,62 s sans le cumul par jour), 24 h
+  63 ms (10 machines × 5 sites). À essayer après la mise à jour du
+  serveur et des agents : attendre une heure pleine, ouvrir Trafic web,
+  période « 1 h », me dire si la carte « Classements » se remplit ; dans
+  Alertes › Règles, le groupe « web » a 5 règles.
+- SPEC § 219.12 : **Trafic web, lot 2 : direct et défilé** (14/12).
+  Page Trafic web, période « ● En direct » : chiffres et barres par
+  seconde, sites, classements des 10 dernières secondes (chemins,
+  clients avec pays, logiciels, méthodes, codes), défilé des requêtes
+  (« Erreurs seulement »). Carte « Chemins, adresses et défilé »
+  (administrateur) : tout couper, ou adresses masquées / non gardées,
+  appliqué par l'agent avant l'envoi. Rien n'est gardé en base.
+  Mesures : agent **3,1 µs par requête pendant le direct**, rien hors
+  direct ; relevé pire cas 24,5 Ko ; serveur pire cas (20 machines
+  pleines) 2,6 ms par seconde et **12 Mo** (73 Mo dans une première
+  version : réduit à 60 s gardées et le détail sur 10 s). À essayer
+  après le lot 1 (même mise à jour du serveur et des agents) : ouvrir
+  « ● En direct », faire quelques requêtes sur un site, me dire si elles
+  apparaissent dans le défilé en 1 à 2 s.
+- SPEC § 220 : **conteneurs en boucle d'une même panne = une seule
+  alerte, sur la cause** (demande du 14/12, incident LAPI CrowdSec sur
+  « mail »). Dépendances Compose lues par l'agent, et à la main dans
+  Alertes › Silences et dépendances › Dépendances des conteneurs :
+  `mail/crowdsec -> sonde:LAPI CrowdSec` (régler le code attendu de la
+  sonde à 401). Impactés marqués, non envoyés ; « LAPI CrowdSec
+  injoignable → crowdsec et cs-firewall-bouncer en boucle » + dernière
+  ligne « fatal » / « error ». Dépendance inconnue : une alerte par
+  conteneur. Mesures : graphe 2,9 ms par minute (2 000 conteneurs), tour
+  0,78 ms toutes les 5 s (200 conteneurs en boucle). À essayer après la
+  mise à jour du serveur et de l'agent de « mail » : écrire la ligne,
+  puis me dire si le compteur « Dépendances Compose lues » est > 0.
+- SPEC § 219.11 : **Trafic web, lot 1** (détection, formats, compteurs
+  par minute, page historique, désactivation). À essayer après la mise à
+  jour du serveur et des agents :
+  1. Réglages › Interface › Modules : cocher « Trafic web » (décoché par
+     défaut) ; menu « Trafic web » ;
+  2. sur une machine avec nginx / Apache sur l'hôte, en root :
+     `bash mirador-agent-install.sh --trafic-web` (droits de lecture,
+     rien d'autre ; NPM : ajouter `--trafic-web-dossier /chemin/data/logs`) ;
+  3. me coller la carte « Sources trouvées » (ou une capture) et, si
+     une source reste « format non reconnu », 3 lignes de ce journal
+     (adresses masquées si tu veux).
+  Mesures : agent 0,65 µs par ligne texte, 5 à 6 µs en JSON, ≈ 1,1 Mio ;
+  page 7 j 1,0 s la première fois (10 machines × 5 sites), puis 4 ms.
+  Lots suivants : 2 direct et défilé et 3 classements horaires et
+  alertes (faits le 14/12, ci-dessus), 4 formats personnalisés.
+  **Cas Pangolin (proxy, 13/12, essai reporté par l'utilisateur)** :
+  Traefik en Docker, volume `/opt/pangolin/config/traefik/logs` →
+  `/var/log/traefik`, `access.log` en 0644, rotation chaque nuit
+  (`.1`, puis `.gz`) ; `traefik.log` = journal général. Détection prévue
+  par le volume (destination avec « log », fichier `*access*`) ; à faire :
+  `--trafic-web-dossier /opt/pangolin/config/traefik/logs`, suivi Docker
+  actif sur l'agent, me coller `sed -n '1,30p'` de `traefik_config.yml`
+  (format CLF ou JSON) et `ls -ld` des dossiers parents. Conseil donné :
+  `Cookie: drop` et `Set-Cookie: drop` dans `accessLog.fields.headers`
+  (en-têtes gardés, fichier lisible par tous).
+- SPEC § 218 (retour du 13/12) : après la mise à jour du serveur,
+  vue physique du schéma réseau : le switch UniFi est branché
+  directement sous fw (Port 12+13), sans « Switch non géré » entre les
+  deux ; prendre une alerte en charge : le compteur « Alertes » du menu
+  et la pastille de l'icône baissent de 1 (mesuré : 0,08 ms par page).
 1. RHEL / Rocky / Alma avec SELinux « enforcing » : installer l'agent, puis
    me coller `systemctl status mirador-agent --no-pager; ls -Z /var/lib/mirador-agent/bin`.
 2. Raspberry Pi en système 32 bits : installer l'agent (commande habituelle).
@@ -3438,6 +3527,15 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   leur site, VM sous leur hôte, un seul débit par port, accès Internet
   direct, ponts internes ignorés, OPNsense (Telegraf) en routeur, LAG et
   table des MAC UniFi (SPEC § 217). Serveur et collecteur à mettre à jour.
+- **0.9.0** (14/12) : **Trafic web** (SPEC § 219, module à activer,
+  décoché par défaut) : journaux d'accès de nginx, Apache, Traefik,
+  Caddy, HAProxy, Nginx Proxy Manager lus par l'agent ; compteurs par
+  minute, page historique, direct et défilé, classements horaires
+  (30 jours), 5 alertes, formats personnalisés, repli sur les pages de
+  métriques, aide « à compléter » ; script `--trafic-web`. Conteneurs en
+  boucle d'une même panne : une seule alerte, sur la cause (SPEC § 220).
+  Schéma : plus de switch non géré inventé (SPEC § 218). Serveur et
+  agents à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

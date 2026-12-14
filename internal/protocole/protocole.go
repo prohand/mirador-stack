@@ -156,10 +156,15 @@ const CapaciteIpamDhcp = "ipam_dhcp"
 // clé : le serveur la lui retire.
 const CapaciteProxy = "proxy"
 
+// CapaciteTraficWeb : l'agent connaît les réglages « trafic_web » et
+// « trafic_web_ignorer » (SPEC § 219) : journaux d'accès des serveurs web.
+// Nom court : l'en-tête des capacités reste sous 100 caractères.
+const CapaciteTraficWeb = "web"
+
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
 // Rester sous 100 caractères : un serveur d'avant la 0.7.2 ignore un en-tête
 // plus long (il le croirait d'un très ancien agent).
-const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp + "," + CapaciteProxy
+const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + CapaciteProxmox + "," + CapaciteChecks + "," + CapaciteReessai + "," + CapaciteDirect + "," + CapaciteVerifier + "," + CapaciteIpam + "," + CapaciteIpamVoisins + "," + CapaciteIpamDhcp + "," + CapaciteProxy + "," + CapaciteTraficWeb
 
 // CapacitesWindows : celles de l'agent Windows (SPEC § 168). Ni Proxmox,
 // ni IPAM, ni relevé en direct, ni retrait d'éléments, ni réessai de mise

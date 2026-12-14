@@ -29,6 +29,9 @@ type donneesServices struct {
 	Cartes                   []carteService
 	NbPanne, NbDegrade, NbOK int
 	FiltreSur                filtreSur
+	// ServeursWeb : machines où un serveur web tourne, module Trafic web
+	// décoché (SPEC § 219.8 : seule aide tant qu'il est désactivé).
+	ServeursWeb int
 	// SPEC § 122 : disponibilité moyenne, noms par état (cases), propositions
 	// Docker Compose, éditeur.
 	DispoMoyenne                   string
@@ -119,6 +122,9 @@ func (c *Console) pageServices(q *req) {
 		for j := i; j > 0 && d.Cartes[j].Etat > d.Cartes[j-1].Etat; j-- {
 			d.Cartes[j], d.Cartes[j-1] = d.Cartes[j-1], d.Cartes[j]
 		}
+	}
+	if q.admin() && q.r.URL.Query().Get("nom") == "" && !c.traficWebActif() {
+		d.ServeursWeb = c.serveursWebVus(ctx, q.t)
 	}
 	c.rendre(q, "services", "Applications", "services", d)
 }
