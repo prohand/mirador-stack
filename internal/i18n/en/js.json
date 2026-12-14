@@ -203,5 +203,13 @@
   "Étiquettes égales :": "Equal labels:",
   "écrit": "written",
   "écrit %s": "written %s",
-  "−7 j": "−7 d"
+  "−7 j": "−7 d",
+  "%d requêtes en attente": "%d requests waiting",
+  "Filtrer sur cette valeur": "Filter on this value",
+  "au total": "in total",
+  "correspondent sur %s": "match out of %s",
+  "en attente des premières requêtes…": "waiting for the first requests…",
+  "req/s": "req/s",
+  "s'arrête dans %s": "stops in %s",
+  "écran vidé : les nouvelles requêtes s'affichent ici": "screen cleared: new requests show up here"
 }

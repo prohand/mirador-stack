@@ -72,8 +72,8 @@ type donneesSourcesTW struct {
 
 // ongletsTW : barre « Trafic | Sources » des deux pages.
 type ongletsTW struct {
-	Actif, LienTrafic, LienSources string
-	ACorriger                      int
+	Actif, LienTrafic, LienSources, LienRequetes string
+	ACorriger                                    int
 }
 
 // etatsACorrigerTW : la source ne donne rien tant qu'on n'y touche pas.
@@ -200,7 +200,10 @@ func (c *Console) pageSourcesTW(q *req) {
 	if s.Machine != "" {
 		s.Retour += "?machine=" + url.QueryEscape(s.Machine)
 	}
-	s.Onglet = ongletsTW{Actif: "sources", LienTrafic: lienTW(v, "", ""), LienSources: s.Retour, ACorriger: d.Resume.ACorriger}
+	s.Onglet = ongletsTW{Actif: "sources", LienTrafic: lienTW(v, "", ""), LienSources: s.Retour, LienRequetes: "/web-traffic/requests", ACorriger: d.Resume.ACorriger}
+	if s.Machine != "" {
+		s.Onglet.LienRequetes += "?machine=" + url.QueryEscape(s.Machine)
+	}
 	s.Lignes, s.Corrections = lignesSourcesTW(q, d.Sources, s.Machine, q.admin())
 	for _, m := range d.Sources {
 		if s.Machine != "" && m.Nom != s.Machine {

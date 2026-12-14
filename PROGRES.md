@@ -2505,6 +2505,21 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.16 : **Trafic web › Requêtes HTTP** (14/12, demande « voir
+  toutes les requêtes en temps réel avec filtre »). Nouvel onglet entre
+  Trafic et Sources : requêtes une à une en direct, filtres (machine,
+  site, codes, méthode, chemin, client, logiciel, plus lent que), clic
+  sur une valeur pour filtrer, pause, vider, export CSV, 1 000 lignes
+  gardées. Le filtre part aux agents : toutes les requêtes qui passent
+  sont envoyées (200/s par machine au plus, au lieu de 50 au hasard).
+  Le défilé de la page Trafic est retiré (lien vers l'onglet). Mesures :
+  agent 1,2 µs par requête filtrée, relevé de 84 Ko/s au pire (limite
+  128 Kio) ; serveur 1,8 ms de CPU par seconde au pire (20 machines ×
+  200 lignes), hub 24 Mo au pire page ouverte ; navigateur 130 Ko/s au
+  pire. Rien de tout cela quand la page est fermée. Il faut le
+  nouvel agent pour le filtre côté agent (un ancien agent marche, en
+  échantillon). À essayer : ouvrir l'onglet, filtrer « Erreurs »,
+  cliquer une adresse, exporter.
 - SPEC § 219.15 : **Trafic web rangé en trois pages** (14/12, demande
   « c'est le bazar », solution 1 choisie sur maquettes). Page
   **Trafic** : surveillance seule, bandeau d'une ligne si une source est

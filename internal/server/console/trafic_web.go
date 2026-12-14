@@ -166,7 +166,7 @@ type donneesTW struct {
 	Retour              string // adresse de la page (retour des formulaires)
 	Direct              *donneesDirectTW
 	Classements         *classementsTW // lot 3 : classements horaires
-	// Réglage « Chemins, adresses et défilé » (carte des administrateurs).
+	// Réglage « Chemins, adresses et requêtes » (carte des administrateurs).
 	SansDetail    bool
 	Adresses      string // "", masquees, aucune
 	ChoixAdresses [][2]string
@@ -177,6 +177,8 @@ type donneesTW struct {
 func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("GET /web-traffic", c.lecture(c.pageTraficWeb))
 	c.mux.HandleFunc("GET /web-traffic/sources", c.lecture(c.pageSourcesTW))
+	c.mux.HandleFunc("GET /web-traffic/requests", c.lecture(c.pageRequetesTW))
+	c.mux.HandleFunc("GET /web-traffic/requests/live", c.lecture(c.fluxRequetesTW))
 	c.mux.HandleFunc("GET /settings/web-traffic", c.lecture(c.pageReglagesTW))
 	c.mux.HandleFunc("POST /web-traffic/source", c.admin(c.postSourceTW))
 	c.mux.HandleFunc("POST /web-traffic/machine", c.admin(c.postMachineTW))
@@ -254,9 +256,10 @@ func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) 
 		d.Periodes = append(d.Periodes, lienFlux{q.V(x.Nom), lienTW(v, "periode", x.Cle), !enDirect && x.Cle == p.Cle})
 	}
 	d.Retour = lienTW(v, "", "")
-	d.Onglet = ongletsTW{Actif: "trafic", LienTrafic: d.Retour, LienSources: "/web-traffic/sources"}
+	d.Onglet = ongletsTW{Actif: "trafic", LienTrafic: d.Retour, LienSources: "/web-traffic/sources", LienRequetes: "/web-traffic/requests"}
 	if d.Machine != "" {
 		d.Onglet.LienSources += "?machine=" + url.QueryEscape(d.Machine)
+		d.Onglet.LienRequetes += "?machine=" + url.QueryEscape(d.Machine)
 	}
 	d.LienSansSite = lienTW(v, "site", "")
 	for _, k := range []string{"periode", "site"} {

@@ -54,7 +54,7 @@ func heuresTW(p periodeTW, t time.Time) (debut, fin time.Time) {
 func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classementsTW {
 	k := &classementsTW{}
 	if d.SansDetail {
-		return nil // réglage « Chemins, adresses et défilé » coupé : rien n'est rangé
+		return nil // réglage « Chemins, adresses et requêtes » coupé : rien n'est rangé
 	}
 	ctx := q.r.Context()
 	f := traficweb.FiltreHeures{Site: d.Site, Serveur: d.Serveur}

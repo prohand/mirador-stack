@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14) ; pages rangées le 14/12, à valider (§ 219.15)]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14) ; pages rangées le 14/12, à valider (§ 219.15) ; page Requêtes HTTP le 14/12, à valider (§ 219.16)]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -14905,7 +14905,7 @@ les agents, pour que « désactivé » veuille dire **coût zéro** :
 | Niveau | Où | Effet |
 |---|---|---|
 | Tout le module | Réglages › Interface › Modules, case « Trafic web » | page en **404** avec un lien vers les réglages ; entrée retirée du menu, de « Aller à… » et des pages des machines ; alertes `TraficWeb*` mises en pause ; **les agents arrêtent de lire les journaux** |
-| Le détail seulement | Réglages › Trafic web, case « Chemins, adresses et défilé » | seuls les compteurs par minute restent (requêtes, codes, durées, volumes) ; plus de classements ni de défilé (utile pour la vie privée) |
+| Le détail seulement | Réglages › Trafic web, case « Chemins, adresses et requêtes » (avant : « … et défilé », § 219.16) | seuls les compteurs par minute restent (requêtes, codes, durées, volumes) ; plus de classements ni de défilé (utile pour la vie privée) |
 | Une machine | page de la machine, onglet « Trafic web » | l'agent de cette machine arrête de lire |
 | Une source | page Trafic web › Sources, bouton « Ne plus lire » | ce journal n'est plus lu (ex. un serveur de test, un format illisible) |
 
@@ -15468,6 +15468,90 @@ filtre inconnu ignoré, lecture seule sans formulaire, retour étranger
 refusé), `TestTraficWebFormatsEtRepli` (aide hors du tableau),
 `TestTraficWebClassements`, `TestTraficWebDirect`, `TestTraficWebEnAnglais`
 (trois pages).
+
+### 219.16 Page « Requêtes HTTP » en direct (demande du 14/12 : « une page où l'on voit toutes les requêtes en temps réel avec filtre si besoin »)
+
+**Choix de l'utilisateur** (maquette du 14/12) : un onglet de plus entre
+Trafic et Sources ; le reste « au mieux » ; export CSV demandé.
+
+| Élément | Choix |
+|---|---|
+| Page | `/web-traffic/requests`, onglet **« Requêtes HTTP »** (« Requêtes » seul est déjà traduit « Queries » pour les tableaux) |
+| Filtres (dans l'adresse) | machine, site (exact), `codes` (2xx…5xx, `err` = 4xx et 5xx, ou code exact), méthode, chemin (contient, sans tenir compte des majuscules), client (exact, ou début s'il finit par `.`, `:` ou `*`), logiciel (navigateurs, robots, outils, ou une famille exacte), plus lent que (ms). Paramètre `codes` et non `code` : ce nom est réservé aux champs 2FA (`TestChampsCode2FAReconnus`) |
+| Clic sur une valeur | lien vers la même page avec ce filtre en plus ; ✕ sur chaque puce |
+| Navigateur | 1 000 lignes gardées ; **Pause** (l'écran se fige, le flux continue, 1 000 en attente au plus) ; **Vider l'écran** ; **Exporter (CSV)** des lignes gardées (côté navigateur, rien de nouveau sur le serveur) |
+| Page Trafic | le **défilé** (200 lignes, « erreurs seulement ») est **retiré** : une ligne renvoie vers l'onglet ; le flux de la page n'envoie plus de lignes |
+| Réglage | « Chemins, adresses et défilé » devient **« Chemins, adresses et requêtes »** ; coupé : la page le dit, pas de flux |
+
+**Fonctionnement** (protocole compatible dans les deux sens) :
+- Le hub (`AbonnerRequetes`) ajoute `requetes` au mode du direct
+  (`web,requetes`) et l'en-tête **`X-Mirador-Direct-Filtre`** (forme
+  d'une adresse, clés triées) : le filtre des pages Requêtes qui
+  regardent la machine s'il est le même pour toutes, sinon aucun.
+- L'agent applique le filtre **avant** de choisir les lignes : toutes
+  celles qui passent partent, **200 par seconde au plus** (réservoir
+  au-delà) au lieu de 50 au hasard parmi toutes. Les compteurs (sites,
+  classements) comptent toujours tout. Le relevé dit `requetes`,
+  `filtre` et `retenues` (requêtes qui passent) : le serveur affiche
+  un compte exact. Le filtre change au début de la seconde suivante.
+- Le filtre ne porte que sur ce que la ligne montre (adresse déjà
+  masquée selon le réglage, chemin déjà nettoyé).
+- Le serveur **refiltre toujours** : ancien agent (50 lignes au
+  hasard : compte estimé, « ≈ »), deux pages aux filtres différents.
+- Un ancien agent ignore `requetes` et l'en-tête ; un ancien serveur
+  n'envoie ni l'un ni l'autre. Pas de capacité nouvelle (la chaîne des
+  capacités est pleine).
+- Flux `GET /web-traffic/requests/live` : un message par seconde, 400
+  lignes au plus (au-delà, une sur n, dans l'ordre) ; à l'ouverture,
+  les lignes des 10 dernières secondes gardées par le hub. Mêmes
+  garde-fous que le direct (§ 97) : session revérifiée, 15 min, arrêt
+  30 s après la fermeture, une place parmi les 50.
+
+**Coût** (mesuré le 14/12) :
+| Mesure | Valeur |
+|---|---|
+| Agent, par requête lue avec un filtre (`BenchmarkCaptureDirectFiltre`) | 1,2 µs, 133 o (sans filtre : 2,1 µs) ; seulement page ouverte |
+| Relevé de l'agent, pire cas (200 lignes, chemins de 200 caractères, IPv6) | 84 Ko par seconde (limite 128 Kio, avant 48 Kio) ; trop gros : moitié moins de lignes, puis sans détail |
+| Serveur, une seconde de flux, pire cas 20 machines × 200 lignes (`BenchmarkSecondeRQ`) | 1,8 ms de CPU, 6 Mo passagers |
+| Message envoyé au navigateur, pire cas (400 lignes) | 130 Ko/s ; cas courant quelques Ko/s |
+| Hub, pire cas (20 machines, 60 relevés, 10 derniers à 200 lignes) | 24 Mo (page Trafic seule : 12 Mo) ; rendu 10 min après la fermeture |
+| Navigateur | 1 000 lignes au plus dans la page |
+
+Écartés : filtrer seulement côté serveur (les 50 lignes tirées au hasard
+rateraient presque toutes les requêtes recherchées sur un site chargé) ;
+garder les lignes plus de 10 s côté serveur (mémoire) ; filtrer dans le
+navigateur sans recharger (deux codes de filtre à tenir d'accord ; le
+rechargement rend aussitôt les 10 dernières secondes filtrées).
+
+**Menaces** :
+- Lecture seulement (comptes de lecture, pas les comptes limités à un
+  site, comme la page Trafic) ; machines choisies par le serveur, jamais
+  par la page.
+- Le filtre ne permet pas de retrouver une adresse cachée : il porte sur
+  l'adresse déjà masquée (ou absente) par l'agent.
+- Filtre borné partout : valeurs nettoyées (une ligne, sans caractère de
+  contrôle, 64 ou 200 caractères), en-tête de 600 octets au plus (sinon
+  ignoré), valeurs impossibles ignorées (filtre plus large, jamais
+  d'erreur). Côté agent : comparaisons de textes seulement, aucune
+  expression régulière, rien d'exécuté.
+- Relevé reçu : 200 lignes seulement si le relevé le dit (`requetes`),
+  sinon 50 ; 128 Kio lus au plus tant qu'une page Trafic web regarde,
+  48 Kio sinon.
+- Textes des journaux : JSON puis `textContent` (jamais du HTML) ;
+  export CSV : une valeur qui commence par `=`, `+`, `-`, `@` est
+  préfixée d'une apostrophe (pas de formule dans un tableur).
+
+**Tests** : `TestLireFiltreDirect`, `TestFiltreDirectAccepte`,
+`TestValiderDirectRequetes` (protocole), `TestCaptureDirectFiltre`,
+`TestTailleReleveRequetes` (agent), `TestBoucleDirectRequetes` (mode et
+filtre reçus, 200 lignes envoyées, plus de filtre à la fin),
+`TestHubRequetes`, `TestDirectModeRequetes` (en-têtes, deux filtres
+différents, relevé de 200 lignes accepté), `TestLecteurRQ` (comptes
+exacts ou estimés, 400 lignes par message), `TestTraficWebRequetes`
+(page, puces, échappement, flux filtré, réglage coupé, adresses non
+gardées, anglais), `TestTraficWebDirect` (plus de défilé). Captures
+navigateur (bureau et téléphone) : pas de débordement, pas d'erreur,
+pause et export essayés.
 
 ## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
 

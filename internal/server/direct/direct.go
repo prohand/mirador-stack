@@ -21,6 +21,11 @@
 // aussi, l'agent est prié de ne relever que le réseau (Reseau) : pas de
 // parcours des processus. Le relevé complet gagne dès qu'une page de la
 // machine est ouverte.
+//
+// Page « Requêtes » du trafic web (SPEC § 219.16) : comme la page Trafic
+// web, avec un filtre (AbonnerRequetes). L'agent reçoit le mode
+// « requetes » et le filtre (Filtre) : il n'envoie que les lignes qui le
+// passent, 200 par seconde au plus.
 package direct
 
 import (
@@ -49,6 +54,8 @@ type Abonne struct {
 	machines []int64 // page Bande passante ou Trafic web
 	reseau   bool
 	web      bool // page Trafic web (lot 2 du § 219) : elle lit WebDepuis
+	requetes bool // page Requêtes (§ 219.16) : web aussi, avec un filtre
+	filtre   string
 }
 
 // plusieurs : page qui regarde plusieurs machines (Bande passante, Trafic web).
@@ -175,17 +182,23 @@ func (h *Hub) reveiller(e *etat, t time.Time) {
 // (20 au plus, doublons retirés). Une seule place parmi les MaxAbonnes ;
 // false si elles sont toutes prises ou si la liste est vide ou trop longue.
 func (h *Hub) AbonnerReseau(machines []int64) (*Abonne, bool) {
-	return h.abonnerPlusieurs(machines, false)
+	return h.abonnerPlusieurs(machines, &Abonne{reseau: true})
 }
 
 // AbonnerWeb : la page Trafic web (SPEC § 219, lot 2) commence à regarder
 // ces machines (20 au plus) : leurs agents ajoutent le trafic web de la
 // seconde à un relevé « réseau seulement » (rien de plus lu sur la machine).
 func (h *Hub) AbonnerWeb(machines []int64) (*Abonne, bool) {
-	return h.abonnerPlusieurs(machines, true)
+	return h.abonnerPlusieurs(machines, &Abonne{web: true})
 }
 
-func (h *Hub) abonnerPlusieurs(machines []int64, web bool) (*Abonne, bool) {
+// AbonnerRequetes : la page Requêtes (SPEC § 219.16) commence à regarder
+// ces machines (20 au plus) avec ce filtre (texte de protocole.FiltreDirect).
+func (h *Hub) AbonnerRequetes(machines []int64, filtre string) (*Abonne, bool) {
+	return h.abonnerPlusieurs(machines, &Abonne{web: true, requetes: true, filtre: filtre})
+}
+
+func (h *Hub) abonnerPlusieurs(machines []int64, a *Abonne) (*Abonne, bool) {
 	vues := map[int64]bool{}
 	var ids []int64
 	for _, m := range machines {
@@ -204,7 +217,7 @@ func (h *Hub) abonnerPlusieurs(machines []int64, web bool) (*Abonne, bool) {
 	}
 	t := h.maintenant()
 	h.oublier(t)
-	a := &Abonne{machines: ids, reseau: !web, web: web}
+	a.machines, a.reseau = ids, !a.web
 	for _, m := range ids {
 		e := h.etatDe(m)
 		e.abonnes[a] = struct{}{}
@@ -286,11 +299,14 @@ func (h *Hub) Mode(machine int64) string {
 	if e == nil || len(e.abonnes) == 0 {
 		return ""
 	}
-	complet, reseau, web := false, false, false
+	complet, reseau, web, requetes := false, false, false, ""
 	for a := range e.abonnes {
 		switch {
 		case a.web:
 			web = true
+			if a.requetes {
+				requetes = "," + protocole.DirectModeRequetes
+			}
 		case a.reseau:
 			reseau = true
 		default:
@@ -299,15 +315,39 @@ func (h *Hub) Mode(machine int64) string {
 	}
 	switch {
 	case complet && web:
-		return protocole.DirectModeComplet + "," + protocole.DirectModeWeb
+		return protocole.DirectModeComplet + "," + protocole.DirectModeWeb + requetes
 	case complet:
 		return ""
 	case reseau && web:
-		return protocole.DirectModeReseau + "," + protocole.DirectModeWeb
+		return protocole.DirectModeReseau + "," + protocole.DirectModeWeb + requetes
 	case web:
-		return protocole.DirectModeWeb
+		return protocole.DirectModeWeb + requetes
 	}
 	return protocole.DirectModeReseau
+}
+
+// Filtre : filtre à donner à l'agent de la machine (en-tête
+// EnteteDirectFiltre) : celui des pages Requêtes qui la regardent s'il est
+// le même pour toutes ; sinon "" (toutes les lignes : chaque page filtre
+// de son côté).
+func (h *Hub) Filtre(machine int64) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	e := h.machines[machine]
+	if e == nil {
+		return ""
+	}
+	f, vu := "", false
+	for a := range e.abonnes {
+		if !a.requetes {
+			continue
+		}
+		if vu && a.filtre != f {
+			return ""
+		}
+		f, vu = a.filtre, true
+	}
+	return f
 }
 
 // Desabonner : la page est fermée ou cachée. La demande n'est plus

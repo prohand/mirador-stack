@@ -121,6 +121,12 @@ type Lien struct {
 	// Web : trafic web de la seconde (nil : rien à relever) ; actif faux :
 	// fin de la capture.
 	Web func(actif bool) *protocole.DirectWeb
+	// FiltreWeb : filtre de la page Requêtes (SPEC § 219.16 ; nil : pas de
+	// page Requêtes) ; nil si l'agent ne lit pas le trafic web.
+	FiltreWeb func(*protocole.FiltreDirect)
+	// directFiltre : filtre demandé par le serveur (nil : pas de page
+	// Requêtes) ; mis à jour par chaque réponse du serveur.
+	directFiltre atomic.Pointer[protocole.FiltreDirect]
 	// HeuresWeb, HeuresWebRecues : classements horaires du trafic web à
 	// envoyer après un battement (SPEC § 219, lot 3) ; nil : rien.
 	HeuresWeb       func() []protocole.TraficWebHeure
@@ -478,6 +484,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 			if r.Direct > 0 && !l.enDirect.Load() {
 				l.directReseau.Store(r.DirectReseau)
 				l.directWeb.Store(r.DirectWeb)
+				l.directFiltre.Store(r.DirectFiltre)
 				l.enDirect.Store(true)
 				go l.boucleDirect(ctx)
 			}

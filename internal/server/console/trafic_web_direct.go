@@ -4,8 +4,6 @@ package console
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -28,12 +26,13 @@ import (
 //     seulement » (une seule place parmi les 50 pages en direct).
 //   - Chaque seconde, le serveur additionne ce que les agents ont envoyé
 //     et pousse un petit message : totaux de la seconde, sites, classements
-//     des 10 dernières secondes, nouvelles lignes du défilé.
+//     des 10 dernières secondes. Les requêtes une à une sont sur la page
+//     Requêtes (SPEC § 219.16 ; avant, un « défilé » de 200 lignes ici).
 //   - Mêmes garde-fous que le direct des machines (SPEC § 97) : arrêt 30 s
 //     après la fermeture de la page, coupure à 15 min, session revérifiée
 //     toutes les 10 s. Rien n'est écrit dans la base : le hub garde 60 s
 //     (le détail : 10 s).
-//   - Réglage « Chemins, adresses et défilé » décoché : les agents
+//   - Réglage « Chemins, adresses et requêtes » décoché : les agents
 //     n'envoient ni chemins, ni adresses, ni lignes ; la page le dit.
 
 const (
@@ -43,8 +42,6 @@ const (
 	fenetreRangsTW = 10
 	// histoDirectTW : historique envoyé à l'ouverture (la page garde 60 s).
 	histoDirectTW = 60 * time.Second
-	// lignesDebutTW : lignes du défilé envoyées à l'ouverture.
-	lignesDebutTW = 100
 	// sitesFluxTW : sites par message (les plus actifs de la seconde).
 	sitesFluxTW = 20
 	// paysCacheTW : adresses dont le pays est gardé par flux.
@@ -167,7 +164,7 @@ type siteFluxTW struct {
 	E5      int    `json:"e5"`
 }
 
-// ligneFluxTW : une ligne du défilé.
+// ligneFluxTW : une requête (page Requêtes).
 type ligneFluxTW struct {
 	T        int64   `json:"t"` // heure du serveur (ms)
 	Machine  string  `json:"m"`
@@ -192,10 +189,8 @@ type pointTW struct {
 	Env   int64                           `json:"env"` // octets envoyés
 	Sites []siteFluxTW                    `json:"sites,omitempty"`
 	Rangs *rangsTW                        `json:"rangs,omitempty"`
-	Lgn   []ligneFluxTW                   `json:"lignes,omitempty"`
-	Ech   bool                            `json:"ech,omitempty"` // défilé : échantillon (trop de lignes)
-	SansD bool                            `json:"sd,omitempty"`  // un agent n'envoie pas le détail
-	SansA bool                            `json:"sa,omitempty"`  // un agent ne garde pas les adresses
+	SansD bool                            `json:"sd,omitempty"` // un agent n'envoie pas le détail
+	SansA bool                            `json:"sa,omitempty"` // un agent ne garde pas les adresses
 	seaux [protocole.DirectWebNbSeaux]int `json:"-"`
 	sites map[[3]string]*siteFluxTW       `json:"-"`
 	rangs [5][]protocole.DirectCompte     `json:"-"`
@@ -222,12 +217,10 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 	}
 	p.SansD = p.SansD || w.SansDetail
 	p.SansA = p.SansA || w.SansAdresses
-	sitesGardes := map[string]bool{}
 	for _, s := range w.Sites {
 		if (k.f.serveur != "" && s.Serveur != k.f.serveur) || (k.f.site != "" && s.Site != k.f.site) {
 			continue
 		}
-		sitesGardes[s.Site] = true
 		cle := [3]string{s.Site, s.Serveur, machine}
 		x := p.sites[cle]
 		if x == nil {
@@ -248,16 +241,6 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 	// Classements : toute la machine (l'agent ne les range pas par site).
 	for i, l := range [][]protocole.DirectCompte{w.Chemins, w.Clients, w.Logiciels, w.Methodes, w.Codes} {
 		p.rangs[i] = append(p.rangs[i], l...)
-	}
-	if len(w.Lignes) < w.Vues && !w.SansDetail {
-		p.Ech = true
-	}
-	for _, l := range w.Lignes {
-		if (k.f.site != "" || k.f.serveur != "") && !sitesGardes[l.Site] {
-			continue
-		}
-		p.Lgn = append(p.Lgn, ligneFluxTW{T: l.T, Machine: machine, Site: l.Site, Methode: l.Methode, Chemin: l.Chemin,
-			Code: l.Code, Duree: l.Duree, Octets: l.Octets, Client: l.Client, Pays: k.drapeau(l.Client), Logiciel: l.Logiciel})
 	}
 }
 
@@ -293,7 +276,6 @@ func (k *cumulTW) finir(p *pointTW, avecRangs bool) {
 	if len(p.Sites) > sitesFluxTW {
 		p.Sites = p.Sites[:sitesFluxTW]
 	}
-	sort.SliceStable(p.Lgn, func(i, j int) bool { return p.Lgn[i].T < p.Lgn[j].T })
 	k.fen = append(k.fen, p.rangs)
 	if len(k.fen) > fenetreRangsTW {
 		k.fen = k.fen[len(k.fen)-fenetreRangsTW:]
@@ -368,9 +350,8 @@ func quantilesTW(s [protocole.DirectWebNbSeaux]int) (float64, float64) {
 }
 
 // histoTW : les relevés déjà en mémoire, regroupés par seconde (heure du
-// serveur), pour remplir la courbe, les classements et le défilé dès
-// l'ouverture.
-func histoTW(k *cumulTW, h *direct.Hub, l []suivieTW, dernier []int64, maintenant time.Time) (pts []pointTW, lignes []ligneFluxTW) {
+// serveur), pour remplir la courbe et les classements dès l'ouverture.
+func histoTW(k *cumulTW, h *direct.Hub, l []suivieTW, dernier []int64, maintenant time.Time) (pts []pointTW) {
 	type releve struct {
 		machine string
 		w       *protocole.DirectWeb
@@ -394,14 +375,9 @@ func histoTW(k *cumulTW, h *direct.Hub, l []suivieTW, dernier []int64, maintenan
 			k.ajouter(&p, r.machine, r.w)
 		}
 		k.finir(&p, false)
-		lignes = append(lignes, p.Lgn...)
-		p.Lgn = nil
 		pts = append(pts, p)
 	}
-	if len(lignes) > lignesDebutTW {
-		lignes = lignes[len(lignes)-lignesDebutTW:]
-	}
-	return pts, lignes
+	return pts
 }
 
 // secondeTW : le message d'une seconde : les relevés neufs (pas déjà
@@ -470,34 +446,17 @@ func (c *Console) fluxDirectTW(q *req) {
 	defer c.opt.Direct.Desabonner(a)
 	k := &cumulTW{f: filtreFluxTW{serveur: filtreTW(v, "serveur"), site: filtreTW(v, "site")}, pays: c.paysTW(ctx)}
 
-	h := q.w.Header()
-	h.Set("Content-Type", "text/event-stream; charset=utf-8")
-	h.Set("Cache-Control", "no-store")
-	h.Set("X-Accel-Buffering", "no") // nginx : pas de mise en tampon
-	rc := http.NewResponseController(q.w)
-	ecrire := func(s string) bool {
-		_ = rc.SetWriteDeadline(time.Now().Add(delaiEcritFlux))
-		if _, err := io.WriteString(q.w, s); err != nil {
-			return false
-		}
-		return rc.Flush() == nil
-	}
-	envoyer := func(evenement string, v any) bool {
-		b, _ := json.Marshal(v)
-		return ecrire("event: " + evenement + "\ndata: " + string(b) + "\n\n")
-	}
-	q.w.WriteHeader(http.StatusOK)
+	ecrire, envoyer := ouvrirFluxTW(q)
 	maintenant := c.maintenant()
 	dernier := make([]int64, len(l))
-	pts, lignes := histoTW(k, c.opt.Direct, l, dernier, maintenant)
+	pts := histoTW(k, c.opt.Direct, l, dernier, maintenant)
 	debut := struct {
-		Machines []string      `json:"machines"`
-		Max      int           `json:"max"`
-		T        int64         `json:"t"`
-		Histo    []pointTW     `json:"histo,omitempty"`
-		Lignes   []ligneFluxTW `json:"lignes,omitempty"`
-		Rangs    *rangsTW      `json:"rangs,omitempty"`
-	}{Max: int(dureeMaxDirect / time.Second), T: maintenant.UnixMilli(), Histo: pts, Lignes: lignes}
+		Machines []string  `json:"machines"`
+		Max      int       `json:"max"`
+		T        int64     `json:"t"`
+		Histo    []pointTW `json:"histo,omitempty"`
+		Rangs    *rangsTW  `json:"rangs,omitempty"`
+	}{Max: int(dureeMaxDirect / time.Second), T: maintenant.UnixMilli(), Histo: pts}
 	for _, s := range l {
 		debut.Machines = append(debut.Machines, s.nom)
 	}
@@ -545,7 +504,7 @@ func (c *Console) fluxDirectTW(q *req) {
 	}
 }
 
-// postDetailTW : réglages « Chemins, adresses et défilé » et « Adresses des
+// postDetailTW : réglages « Chemins, adresses et requêtes » et « Adresses des
 // clients » (administrateur) ; envoyés aux agents avec leur configuration.
 func (c *Console) postDetailTW(q *req) {
 	detail := q.r.PostFormValue("detail") == "1"

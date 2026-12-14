@@ -189,6 +189,23 @@ func (a *Agent) ReleveWeb(actif bool) *protocole.DirectWeb {
 	return nil
 }
 
+// filtreWeb : collecteur qui sait filtrer les lignes du direct (page
+// Requêtes, SPEC § 219.16).
+type filtreWeb interface {
+	FiltrerDirect(f *protocole.FiltreDirect)
+}
+
+// FiltreWeb : filtre de la page Requêtes pour les secondes suivantes (nil :
+// pas de page Requêtes).
+func (a *Agent) FiltreWeb(f *protocole.FiltreDirect) {
+	for _, c := range a.collecteurs {
+		if d, ok := c.(filtreWeb); ok {
+			d.FiltrerDirect(f)
+			return
+		}
+	}
+}
+
 // heuresWeb : collecteur qui garde les classements horaires du trafic web
 // (SPEC § 219, lot 3).
 type heuresWeb interface {

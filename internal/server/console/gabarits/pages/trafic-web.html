@@ -39,14 +39,9 @@
 <p class="sous">{{t "⚠ : rien que des réponses 4xx (balayage possible)."}}{{if not .GeoIP}} {{t "Pays : activer la GeoIP (Réglages › Interface)."}}{{end}}</p></section>{{end}}{{end}}
 <section class="carte"><h2>{{t "Méthodes et codes"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="methodes"></ol><ol class="twd-rang" data-twd-rang="codes"></ol></section>
 </div>
-{{if .FiltreSite}}<p class="sous">{{t "Classements : toute la machine (les agents ne les rangent pas par site). Sites, courbe et défilé suivent le filtre."}}</p>{{end}}
-{{if $d.SansDetail}}<section class="carte"><p class="message">{{t "Chemins, adresses et défilé coupés (réglage « Chemins, adresses et défilé ») : seuls les compteurs sont montrés."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p></section>
-{{else}}<section class="carte"><header class="tw-tete"><h2>{{t "Défilé des requêtes"}}</h2>
-<label class="case"><input type="checkbox" data-twd-erreurs><span>{{t "Erreurs seulement (4xx, 5xx)"}}</span></label></header>
-<p class="sous" data-twd-ech hidden>{{t "Trafic élevé : échantillon de 50 lignes par seconde et par machine, tirées au hasard."}}</p>
-<div class="defile twd-defile"><table class="tw-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Heure"}}</th><th>{{t "Site"}}</th><th>{{t "Requête"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th><th class="tw-tel-cache">{{t "Client"}}</th><th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
-<tbody data-twd-lignes><tr class="twd-attente"><td colspan="8" class="doux">{{t "en attente du premier relevé"}}</td></tr></tbody></table></div>
-<p class="sous">{{t "200 dernières lignes, la plus récente en haut. Chemins sans paramètres, identifiants remplacés par « … », valeurs sensibles masquées par l'agent."}}</p></section>{{end}}
+{{if .FiltreSite}}<p class="sous">{{t "Classements : toute la machine (les agents ne les rangent pas par site). Sites et courbe suivent le filtre."}}</p>{{end}}
+{{if $d.SansDetail}}<section class="carte"><p class="message">{{t "Chemins, adresses et requêtes coupés (réglage « Chemins, adresses et requêtes ») : seuls les compteurs sont montrés."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p></section>
+{{else}}<p class="sous tw-vers-rq">{{t "Chaque requête, une à une, avec des filtres :"}} <a href="{{$d.Onglet.LienRequetes}}">{{t "onglet « Requêtes HTTP »"}} ›</a></p>{{end}}
 {{end}}{{/* Flux */}}
 </div>
 

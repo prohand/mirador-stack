@@ -61,9 +61,6 @@ func TestSecondeTW(t *testing.T) {
 	if len(p.Sites) != 2 || p.Sites[0].Site != "a.example.org" || p.Sites[0].E5 != 1 || p.Sites[1].Machine != "web1" { // à égalité : par nom
 		t.Errorf("sites : %+v", p.Sites)
 	}
-	if len(p.Lgn) != 1 || p.Lgn[0].Machine != "vps" || p.Lgn[0].Pays != "🇳🇱" || !p.Ech {
-		t.Errorf("lignes : %+v (échantillon %v)", p.Lgn, p.Ech)
-	}
 	r := p.Rangs
 	if r == nil || len(r.Clients) != 2 || r.Clients[0].Nom != "192.0.2.10" || r.Clients[0].N != 16 || r.Clients[0].Q4 ||
 		!r.Clients[1].Q4 || r.Clients[1].Pays != "🇳🇱" || r.Logiciels[0].N != 16 {
@@ -82,9 +79,9 @@ func TestSecondeTW(t *testing.T) {
 		t.Errorf("classements après 10 s : %+v", p.Rangs.Clients)
 	}
 
-	// Filtre Site : sites et lignes suivent, pas les classements.
+	// Filtre Site : les sites suivent, pas les classements.
 	k = &cumulTW{f: filtreFluxTW{site: "b.example.org"}}
-	pts, lignes := histoTW(k, h, l, make([]int64, 2), maintenant)
+	pts := histoTW(k, h, l, make([]int64, 2), maintenant)
 	n := 0
 	for _, x := range pts {
 		n += x.N
@@ -94,14 +91,17 @@ func TestSecondeTW(t *testing.T) {
 			}
 		}
 	}
-	if n != 10 || len(lignes) != 0 {
-		t.Errorf("filtre site : %d requêtes, %d lignes", n, len(lignes))
+	if n != 10 {
+		t.Errorf("filtre site : %d requêtes", n)
 	}
-	// Filtre Serveur : les lignes de ses sites restent.
+	// Filtre Serveur : ses sites seulement.
 	k = &cumulTW{f: filtreFluxTW{serveur: "traefik"}}
-	pts, lignes = histoTW(k, h, l, make([]int64, 2), maintenant)
-	if len(lignes) != 1 || len(pts) == 0 {
-		t.Errorf("filtre serveur : %d lignes", len(lignes))
+	n = 0
+	for _, x := range histoTW(k, h, l, make([]int64, 2), maintenant) {
+		n += x.N
+	}
+	if n != 10 {
+		t.Errorf("filtre serveur : %d requêtes", n)
 	}
 }
 
@@ -187,19 +187,19 @@ func TestTraficWebDirect(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
-	for _, a := range []string{`data-twd="/web-traffic/live"`, "● En direct", "Pas de direct (agent à mettre à jour) : web1", "Défilé des requêtes",
-		"data-twd-lignes"} {
+	for _, a := range []string{`data-twd="/web-traffic/live"`, "● En direct", "Pas de direct (agent à mettre à jour) : web1",
+		`<a href="/web-traffic/requests">onglet « Requêtes HTTP »`} {
 		if !strings.Contains(corps, a) {
 			t.Errorf("page : %q absent", a)
 		}
 	}
-	if strings.Contains(corps, "Requêtes par minute") {
-		t.Error("page en direct : courbe de l'historique montrée")
+	if strings.Contains(corps, "Requêtes par minute") || strings.Contains(corps, "Défilé") {
+		t.Error("page en direct : courbe de l'historique ou défilé montrés")
 	}
 	// Carte du réglage : Réglages › Trafic web (SPEC § 219.15).
 	if _, corps, _ = b.get(cl, "/settings/web-traffic"); !strings.Contains(corps, `action="/web-traffic/detail"`) ||
 		!strings.Contains(corps, `name="detail" value="1" checked`) || !strings.Contains(corps, "Adresses des clients") {
-		t.Error("réglages : carte « Chemins, adresses et défilé » absente")
+		t.Error("réglages : carte « Chemins, adresses et requêtes » absente")
 	}
 	// Filtre gardé dans l'adresse du flux.
 	if _, corps, _ = b.get(cl, "/web-traffic?periode=direct&site=a.example.org"); !strings.Contains(corps, `data-twd="/web-traffic/live?site=a.example.org"`) ||
@@ -234,17 +234,15 @@ func TestTraficWebDirect(t *testing.T) {
 		t.Fatalf("point : %s", e)
 	}
 	var p struct {
-		N      int `json:"n"`
-		Lignes []struct {
-			M, Ch string
-		} `json:"lignes"`
+		N     int          `json:"n"`
 		Sites []siteFluxTW `json:"sites"`
 		Rangs rangsTW      `json:"rangs"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(e, "point ")), &p); err != nil {
 		t.Fatal(err)
 	}
-	if p.N != 5 || len(p.Lignes) != 1 || p.Lignes[0].M != "vps" || p.Lignes[0].Ch != "/<script>" || len(p.Sites) != 1 || p.Sites[0].Serveur != "traefik" {
+	// Plus de lignes ici (page Requêtes, SPEC § 219.16).
+	if p.N != 5 || len(p.Sites) != 1 || p.Sites[0].Serveur != "traefik" || strings.Contains(e, `"lignes"`) {
 		t.Errorf("point : %s", e)
 	}
 	// Texte venu des journaux : jamais rendu par le serveur (échappé en JSON,
@@ -269,7 +267,7 @@ func TestTraficWebDirect(t *testing.T) {
 	if c := string(doc); !strings.Contains(c, `"trafic_web_sans_detail":true`) || !strings.Contains(c, `"trafic_web_adresses":"masquees"`) {
 		t.Errorf("agent : %s", c)
 	}
-	if _, corps, _ = b.get(cl, "/web-traffic?periode=direct"); !strings.Contains(corps, "Chemins, adresses et défilé coupés") || strings.Contains(corps, "data-twd-lignes") {
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=direct"); !strings.Contains(corps, "Chemins, adresses et requêtes coupés") || strings.Contains(corps, "tw-vers-rq") {
 		t.Error("détail coupé : page")
 	}
 	v.Set("adresses", "n'importe quoi")
@@ -287,7 +285,7 @@ func TestTraficWebDirect(t *testing.T) {
 	// Anglais.
 	b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/web-traffic"}})
 	_, en, _ := b.get(cl, "/web-traffic?periode=direct")
-	for _, a := range []string{"● Live", "No live view (agent to update): web1", "Paths, addresses and request feed"} {
+	for _, a := range []string{"● Live", "No live view (agent to update): web1", "Paths, addresses and requests"} {
 		if !strings.Contains(en, a) {
 			t.Errorf("anglais : %q absent", a)
 		}
@@ -300,8 +298,12 @@ func TestTraficWebDirect(t *testing.T) {
 }
 
 // releveWebPlein : relevé web au pire cas (20 sites, classements pleins,
-// 50 lignes aux chemins longs).
+// 50 lignes aux chemins longs ; page Requêtes : 200).
 func releveWebPlein(m int64) *protocole.DirectWeb {
+	return releveWebLignes(m, protocole.DirectWebLignes)
+}
+
+func releveWebLignes(m int64, nLignes int) *protocole.DirectWeb {
 	w := &protocole.DirectWeb{Vues: 5000}
 	for i := 0; i < protocole.DirectWebSites; i++ {
 		s := protocole.DirectWebSite{Site: "site" + strconv.Itoa(i) + ".example.org", Serveur: "nginx", Envoye: 1e6}
@@ -317,7 +319,8 @@ func releveWebPlein(m int64) *protocole.DirectWeb {
 		w.Methodes = append(w.Methodes, protocole.DirectCompte{Nom: "M" + n, N: 100 - i})
 		w.Codes = append(w.Codes, protocole.DirectCompte{Nom: strconv.Itoa(200 + i), N: 100 - i})
 	}
-	for i := 0; i < protocole.DirectWebLignes; i++ {
+	w.Requetes, w.Retenues = nLignes > protocole.DirectWebLignes, nLignes
+	for i := 0; i < nLignes; i++ {
 		w.Lignes = append(w.Lignes, protocole.DirectLigne{T: m, Site: "site1.example.org", Methode: "GET", Chemin: "/" + strings.Repeat("dossier/", 24),
 			Code: 200, Duree: 0.05, Octets: 1000, Client: "192.0.2." + strconv.Itoa(i), Logiciel: "Firefox"})
 	}

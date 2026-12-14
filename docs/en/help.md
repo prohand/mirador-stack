@@ -681,9 +681,30 @@ Containers: nothing to do if the access log goes to standard output.
 | Page | Content |
 |---|---|
 | **Web traffic › Traffic** | figures, charts, sites, rankings, live view; an orange line when a source needs fixing |
+| **Web traffic › HTTP requests** | every request, one by one, live, with filters; pause, CSV export |
 | **Web traffic › Sources** | every log found (one table, those to fix on top), “To fix” cards, machines (exclude), metrics pages |
 | **Settings › Web traffic** | client paths and addresses, what is kept, data erasing |
 | **Machine › Web traffic tab** | the machine's last hour: figures, sites, sources (when it has some) |
+
+### Seeing every request live
+
+**HTTP requests** tab: requests come in one by one, newest at the top
+(the last 1,000 stay on screen).
+
+- **Filters**: machine, site, codes (2xx… or “Errors” = 4xx and 5xx),
+  method, path (contains), client (exact address, or its start ending
+  with “.”: `203.0.113.`), software (browsers, bots, tools), slower
+  than (ms).
+- **Click a value** in the table (machine, site, path, code, client…)
+  to add it to the filters; the ✕ of a chip removes it.
+- The filter goes to the agents: they send **every** request that
+  matches (at most 200 per second and per machine). Without a filter,
+  on a very busy site, a sample is shown (orange message).
+- **Pause** freezes the screen (requests received show up on resume),
+  **Clear screen**, **Export (CSV)** the lines on screen.
+- Stops by itself after 15 min or 30 s after leaving the page. Nothing
+  is kept. Paths without parameters, identifiers replaced with “…”,
+  addresses according to the setting (Settings › Web traffic).
 
 ### Completing a log
 
@@ -746,7 +767,7 @@ server, the address):
   state is shown next to it ("read", "not read: the log is read",
   "unreachable"…).
 - Series tagged `origine="metriques"`. No hourly rankings and no live
-  feed from a metrics page (no paths, no addresses).
+  requests from a metrics page (no paths, no addresses).
 
 Check from the machine (paste the output into a new session):
 

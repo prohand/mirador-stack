@@ -207,3 +207,104 @@ func TestTailleDirectWebPireCas(t *testing.T) {
 		t.Fatalf("relevé trop gros : %d octets", len(b))
 	}
 }
+
+// Page Requêtes (SPEC § 219.16) : le filtre du serveur choisit les lignes
+// (à partir de la seconde suivante), 200 au plus ; les compteurs comptent
+// toujours tout.
+func TestCaptureDirectFiltre(t *testing.T) {
+	l := &Lecteur{}
+	l.ReleverDirect(true)
+	now := time.Now()
+	l.direct.ajouter(requeteTest("a.example.org", "/", "192.0.2.1", "curl/8.0", 200, 0.1), "nginx", &l.opt, now)
+	f := &protocole.FiltreDirect{Code: "err", Client: "198.51.100."}
+	l.FiltrerDirect(f)
+	f.Code = "2xx" // copie gardée par le lecteur : sans effet
+	// Seconde en cours : encore sans filtre (une seconde ne mélange pas deux filtres).
+	l.direct.ajouter(requeteTest("a.example.org", "/", "192.0.2.1", "curl/8.0", 200, 0.1), "nginx", &l.opt, now)
+	if w := l.ReleverDirect(true); w.Requetes || len(w.Lignes) != 2 {
+		t.Fatalf("seconde sans filtre : %+v", w)
+	}
+	for i := 0; i < 1000; i++ {
+		ip, code := "192.0.2.1", 200
+		if i%2 == 0 {
+			ip, code = "198.51.100."+strconv.Itoa(i%250), 404
+		}
+		if i%10 == 0 {
+			code = 200 // client du filtre, mais pas une erreur
+		}
+		l.direct.ajouter(requeteTest("a.example.org", "/x", ip, "curl/8.0", code, 0.1), "nginx", &l.opt, now)
+	}
+	w := l.ReleverDirect(true)
+	if !w.Requetes || w.Filtre != "client=198.51.100.&codes=err" || w.Vues != 1000 || w.Retenues != 400 || len(w.Lignes) != protocole.DirectRequetesLignes {
+		t.Fatalf("filtré : requetes %v, filtre %q, vues %d, retenues %d, lignes %d", w.Requetes, w.Filtre, w.Vues, w.Retenues, len(w.Lignes))
+	}
+	for _, x := range w.Lignes {
+		if x.Code != 404 || !strings.HasPrefix(x.Client, "198.51.100.") {
+			t.Fatalf("ligne hors filtre : %+v", x)
+		}
+	}
+	if w.Sites[0].Classes[0] != 600 || w.Sites[0].Classes[2] != 400 {
+		t.Errorf("compteurs : %+v", w.Sites[0].Classes)
+	}
+	if err := w.Valider(); err != nil {
+		t.Fatal(err)
+	}
+	// Filtre vide : toutes les lignes (200 au plus), mode requetes gardé.
+	l.FiltrerDirect(&protocole.FiltreDirect{})
+	l.ReleverDirect(true)
+	for i := 0; i < 120; i++ {
+		l.direct.ajouter(requeteTest("a.example.org", "/", "192.0.2.1", "curl/8.0", 200, 0.1), "nginx", &l.opt, now)
+	}
+	if w := l.ReleverDirect(true); !w.Requetes || w.Filtre != "" || w.Retenues != 120 || len(w.Lignes) != 120 {
+		t.Fatalf("filtre vide : %+v", w)
+	}
+	// Plus de page Requêtes : 50 lignes au hasard, comme avant.
+	l.FiltrerDirect(nil)
+	l.ReleverDirect(true)
+	for i := 0; i < 120; i++ {
+		l.direct.ajouter(requeteTest("a.example.org", "/", "192.0.2.1", "curl/8.0", 200, 0.1), "nginx", &l.opt, now)
+	}
+	if w := l.ReleverDirect(true); w.Requetes || len(w.Lignes) != protocole.DirectWebLignes {
+		t.Fatalf("sans filtre : %+v", w)
+	}
+}
+
+// Taille du relevé de la page Requêtes au pire cas (200 lignes aux
+// chemins de 200 caractères, adresses IPv6 entières).
+func TestTailleReleveRequetes(t *testing.T) {
+	l := &Lecteur{}
+	l.FiltrerDirect(&protocole.FiltreDirect{})
+	l.ReleverDirect(true)
+	now := time.Now()
+	for i := 0; i < 2000; i++ {
+		s := strconv.Itoa(i)
+		l.direct.ajouter(requeteTest("site"+strconv.Itoa(i%30)+".example.org", "/"+strings.Repeat("dossier"+s+"/", 30), "2001:db8:1234:5678:9abc:def0:1234:"+strconv.FormatInt(int64(i), 16),
+			"Mozilla/5.0 Firefox/120.0", 200+i%300, 0.123456), "nginx", &l.opt, now)
+	}
+	w := l.ReleverDirect(true)
+	b, err := json.Marshal(protocole.Direct{T: now.UnixMilli(), Web: w})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("relevé page Requêtes, pire cas : %d octets, %d lignes (limite %d)", len(b), len(w.Lignes), protocole.TailleMaxDirectRequetes)
+	if len(w.Lignes) != protocole.DirectRequetesLignes || len(b) > protocole.TailleMaxDirectRequetes {
+		t.Errorf("trop gros : %d octets", len(b))
+	}
+}
+
+// Coût par requête lue avec un filtre (page Requêtes ouverte).
+func BenchmarkCaptureDirectFiltre(b *testing.B) {
+	l := &Lecteur{}
+	l.FiltrerDirect(&protocole.FiltreDirect{Code: "err", Chemin: "/wp"})
+	l.ReleverDirect(true)
+	l.ReleverDirect(true)
+	r := requeteTest("a.example.org", "/wp-login.php", "198.51.100.7", "Mozilla/5.0 Firefox/120.0", 404, 0.01)
+	now := time.Now()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		l.direct.ajouter(r, "nginx", &l.opt, now)
+		if i%5000 == 4999 {
+			l.ReleverDirect(true)
+		}
+	}
+}

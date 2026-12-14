@@ -171,9 +171,55 @@ func TestDirectModeWeb(t *testing.T) {
 	if w = b.requete(http.MethodPost, protocole.CheminDirect, token, web(1000, 1200), ""); w.Code != http.StatusBadRequest {
 		t.Errorf("code 1200 accepté : %d", w.Code)
 	}
-	gros := append([]byte(`{"t":1,"web":{"vues":0},"x":"`), []byte(strings.Repeat("a", protocole.TailleMaxDirectWeb))...)
+	gros := append([]byte(`{"t":1,"web":{"vues":0},"x":"`), []byte(strings.Repeat("a", protocole.TailleMaxDirectRequetes))...)
 	gros = append(gros, []byte(`"}`)...)
 	if w = b.requete(http.MethodPost, protocole.CheminDirect, token, gros, ""); w.Code != http.StatusBadRequest {
-		t.Errorf("relevé de plus de 48 Kio accepté : %d", w.Code)
+		t.Errorf("relevé de plus de 128 Kio accepté : %d", w.Code)
+	}
+}
+
+// Page Requêtes (SPEC § 219.16) : mode « requetes » et filtre envoyés à
+// l'agent ; deux pages aux filtres différents : pas de filtre (chaque page
+// filtre de son côté) ; relevé de 200 lignes accepté.
+func TestDirectModeRequetes(t *testing.T) {
+	b := nouveauBanc(t)
+	hub := direct.Nouveau()
+	b.f.opt.Direct = hub
+	token, _ := TokenManuel(ctx, b.db, "pc", "admin", t0)
+	id, _ := IDMachine(ctx, b.db, "pc")
+	a, _ := hub.AbonnerRequetes([]int64{id}, "codes=err")
+	w := b.requete(http.MethodGet, protocole.CheminConfig, token, nil, "")
+	if w.Header().Get(protocole.EnteteDirectMode) != "web,requetes" || w.Header().Get(protocole.EnteteDirectFiltre) != "codes=err" {
+		t.Fatalf("configuration : mode %q, filtre %q", w.Header().Get(protocole.EnteteDirectMode), w.Header().Get(protocole.EnteteDirectFiltre))
+	}
+	var l strings.Builder
+	for i := 0; i < protocole.DirectRequetesLignes; i++ {
+		if i > 0 {
+			l.WriteString(",")
+		}
+		l.WriteString(`{"t":1,"site":"a.example.org","chemin":"/` + strings.Repeat("x", 190) + `","code":500,"duree":0.01,"octets":10,"client":"2001:db8:1234:5678:9abc:def0:1234:5678","logiciel":"Firefox"}`)
+	}
+	releve := []byte(`{"t":1000,"reseau":true,"web":{"vues":300,"requetes":true,"filtre":"codes=err","retenues":250,"lignes":[` + l.String() + `]}}`)
+	if len(releve) <= protocole.TailleMaxDirectWeb {
+		t.Fatalf("relevé de test trop petit : %d", len(releve))
+	}
+	if w = b.requete(http.MethodPost, protocole.CheminDirect, token, releve, ""); w.Code != http.StatusNoContent || w.Header().Get(protocole.EnteteDirectFiltre) != "codes=err" {
+		t.Fatalf("relevé de 200 lignes : %d %s", w.Code, w.Body)
+	}
+	if pts := hub.WebDepuis(id, 0); len(pts) != 1 || len(pts[0].Web.Lignes) != protocole.DirectRequetesLignes || pts[0].Web.Retenues != 250 {
+		t.Fatalf("gardé : %+v", pts)
+	}
+	// Deuxième page, autre filtre : plus de filtre pour l'agent.
+	a2, _ := hub.AbonnerRequetes([]int64{id}, "site=b.example.org")
+	if w = b.requete(http.MethodGet, protocole.CheminConfig, token, nil, ""); w.Header().Get(protocole.EnteteDirectFiltre) != "" ||
+		w.Header().Get(protocole.EnteteDirectMode) != "web,requetes" {
+		t.Errorf("deux filtres : mode %q, filtre %q", w.Header().Get(protocole.EnteteDirectMode), w.Header().Get(protocole.EnteteDirectFiltre))
+	}
+	hub.Desabonner(a2)
+	hub.Desabonner(a)
+	// Plus de page : ni mode ni filtre.
+	if w = b.requete(http.MethodGet, protocole.CheminConfig, token, nil, ""); w.Header().Get(protocole.EnteteDirectFiltre) != "" ||
+		strings.Contains(w.Header().Get(protocole.EnteteDirectMode), "requetes") {
+		t.Errorf("après la page : mode %q", w.Header().Get(protocole.EnteteDirectMode))
 	}
 }

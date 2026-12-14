@@ -255,3 +255,36 @@ func TestHubWeb(t *testing.T) {
 		t.Error("trafic web gardé après le direct")
 	}
 }
+
+// Page Requêtes (SPEC § 219.16) : mode « requetes » en plus de « web »,
+// filtre commun des pages, une place par page.
+func TestHubRequetes(t *testing.T) {
+	h := Nouveau()
+	w, _ := h.AbonnerWeb([]int64{1})
+	if h.Mode(1) != protocole.DirectModeWeb || h.Filtre(1) != "" {
+		t.Fatalf("page Trafic : mode %q, filtre %q", h.Mode(1), h.Filtre(1))
+	}
+	a, ok := h.AbonnerRequetes([]int64{1, 2}, "codes=err")
+	if !ok || h.Mode(1) != "web,requetes" || h.Filtre(1) != "codes=err" || h.Filtre(2) != "codes=err" || h.NbAbonnes() != 2 {
+		t.Fatalf("page Requêtes : mode %q, filtre %q, %d pages", h.Mode(1), h.Filtre(1), h.NbAbonnes())
+	}
+	b, _ := h.AbonnerRequetes([]int64{1}, "codes=err")
+	if h.Filtre(1) != "codes=err" {
+		t.Error("même filtre : perdu")
+	}
+	c, _ := h.AbonnerRequetes([]int64{1}, "")
+	if h.Filtre(1) != "" || h.Filtre(2) != "codes=err" {
+		t.Errorf("filtres différents : %q %q", h.Filtre(1), h.Filtre(2))
+	}
+	if p, _, _ := h.Abonner(1); h.Mode(1) != "complet,web,requetes" {
+		t.Errorf("page de la machine en plus : %q", h.Mode(1))
+	} else {
+		h.Desabonner(p)
+	}
+	for _, x := range []*Abonne{a, b, c, w} {
+		h.Desabonner(x)
+	}
+	if h.Mode(1) != "" || h.Filtre(1) != "" || h.NbAbonnes() != 0 {
+		t.Errorf("après : mode %q, %d pages", h.Mode(1), h.NbAbonnes())
+	}
+}

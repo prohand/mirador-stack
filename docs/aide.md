@@ -693,9 +693,30 @@ standard.
 | Page | Contenu |
 |---|---|
 | **Trafic web › Trafic** | chiffres, courbes, sites, classements, direct ; une ligne orange si une source est à corriger |
+| **Trafic web › Requêtes HTTP** | chaque requête, une à une, en direct, avec des filtres ; pause, export CSV |
 | **Trafic web › Sources** | tous les journaux trouvés (un tableau, ceux à corriger en haut), cartes « À corriger », machines (exclure), pages de métriques |
 | **Réglages › Trafic web** | chemins et adresses des clients, ce qui est gardé, effacement des données |
 | **Machine › onglet Trafic web** | dernière heure de la machine : chiffres, sites, sources (si elle en a) |
+
+### Voir chaque requête en direct
+
+Onglet **Requêtes HTTP** : les requêtes arrivent une à une, la plus
+récente en haut (les 1 000 dernières restent à l'écran).
+
+- **Filtres** : machine, site, codes (2xx… ou « Erreurs » = 4xx et 5xx),
+  méthode, chemin (contient), client (adresse exacte, ou son début
+  finissant par « . » : `203.0.113.`), logiciel (navigateurs, robots,
+  outils), plus lent que (ms).
+- **Cliquer une valeur** du tableau (machine, site, chemin, code,
+  client…) l'ajoute aux filtres ; le ✕ d'une puce la retire.
+- Le filtre part aux agents : ils envoient **toutes** les requêtes qui
+  y passent (200 par seconde et par machine au plus). Sans filtre, sur
+  un site très chargé, un échantillon est montré (message orange).
+- **Pause** fige l'écran (les requêtes reçues s'affichent à la reprise),
+  **Vider l'écran**, **Exporter (CSV)** les lignes à l'écran.
+- Arrêt tout seul après 15 min ou 30 s après avoir quitté la page. Rien
+  n'est gardé. Chemins sans paramètres, identifiants remplacés par
+  « … », adresses selon le réglage (Réglages › Trafic web).
 
 ### Compléter un journal
 
@@ -760,7 +781,7 @@ choisir la machine, le serveur, l'adresse) :
   n'est lu ; l'état est montré à côté (« lue », « pas lue : le journal
   est lu », « injoignable »…).
 - Séries marquées `origine="metriques"`. Pas de classements horaires ni
-  de défilé depuis une page de métriques (pas de chemins ni d'adresses).
+  de requêtes une à une depuis une page de métriques (pas de chemins ni d'adresses).
 
 Vérifier depuis la machine (sortie à coller dans une nouvelle session) :
 
