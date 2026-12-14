@@ -188,7 +188,7 @@ func TestTraficWebDirect(t *testing.T) {
 		t.Fatalf("page : %d", code)
 	}
 	for _, a := range []string{`data-twd="/web-traffic/live"`, "● En direct", "Pas de direct (agent à mettre à jour) : web1", "Défilé des requêtes",
-		"data-twd-lignes", `name="detail" value="1" checked`, "Adresses des clients"} {
+		"data-twd-lignes"} {
 		if !strings.Contains(corps, a) {
 			t.Errorf("page : %q absent", a)
 		}
@@ -196,9 +196,10 @@ func TestTraficWebDirect(t *testing.T) {
 	if strings.Contains(corps, "Requêtes par minute") {
 		t.Error("page en direct : courbe de l'historique montrée")
 	}
-	// Carte du réglage aussi sur l'historique (administrateur).
-	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); !strings.Contains(corps, `action="/web-traffic/detail"`) {
-		t.Error("historique : carte « Chemins, adresses et défilé » absente")
+	// Carte du réglage : Réglages › Trafic web (SPEC § 219.15).
+	if _, corps, _ = b.get(cl, "/settings/web-traffic"); !strings.Contains(corps, `action="/web-traffic/detail"`) ||
+		!strings.Contains(corps, `name="detail" value="1" checked`) || !strings.Contains(corps, "Adresses des clients") {
+		t.Error("réglages : carte « Chemins, adresses et défilé » absente")
 	}
 	// Filtre gardé dans l'adresse du flux.
 	if _, corps, _ = b.get(cl, "/web-traffic?periode=direct&site=a.example.org"); !strings.Contains(corps, `data-twd="/web-traffic/live?site=a.example.org"`) ||

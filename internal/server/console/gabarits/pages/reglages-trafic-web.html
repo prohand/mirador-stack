@@ -1,0 +1,35 @@
+{{define "contenu"}}{{$d := .D}}{{$admin := .Admin}}{{$csrf := .CSRF}}
+<h1>{{t "Réglages"}}</h1>
+{{template "onglets-reglages" (onglet $ "trafic-web")}}
+{{/* Réglages › Trafic web (SPEC § 219.15) : sortis de la page Trafic web,
+comme prévu au § 219.8. */}}
+<div class="tw-grille">
+<section class="carte" id="detail"><h2>{{t "Chemins, adresses et défilé"}}</h2>
+{{if $admin}}<form method="post" action="/web-traffic/detail" class="twd-reglages"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="/settings/web-traffic">
+<label class="case"><input type="checkbox" name="detail" value="1"{{if not $d.SansDetail}} checked{{end}}><span>{{t "Lire les chemins et les adresses des clients : défilé en direct et classements horaires (gardés 30 jours)"}}</span></label>
+<label><span>{{t "Adresses des clients"}}</span><select name="adresses">{{range $d.ChoixAdresses}}<option value="{{index . 0}}"{{if eq (index . 0) $d.Adresses}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
+<button class="secondaire">{{t "Enregistrer"}}</button></form>
+{{else}}<p>{{if $d.SansDetail}}{{t "Chemins, adresses et défilé : coupés."}}{{else}}{{t "Chemins, adresses et défilé : lus."}}{{end}} {{t "Adresses des clients"}} : {{range $d.ChoixAdresses}}{{if eq (index . 0) $d.Adresses}}{{index . 1}}{{end}}{{end}}.</p>{{end}}
+<p class="sous">{{t "Appliqué par les agents : une adresse masquée ou non gardée ne quitte jamais la machine."}}</p>
+{{if and $admin $d.Adresses}}<form method="post" action="/web-traffic/mask-history"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="/settings/web-traffic">
+<p class="sous">{{t "Les classements déjà gardés suivent le réglage seulement pour les heures à venir. Pour les mettre au réglage tout de suite :"}}</p>
+<label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : masquer ou effacer les adresses déjà gardées"}}</span></label>
+<button class="secondaire">{{t "Masquer aussi l'historique"}}</button></form>{{end}}</section>
+<section class="carte"><h2>{{t "Ce qui est gardé"}}</h2><ul>
+<li>{{t "Chaque minute, par site : requêtes par famille de codes, temps de réponse (seaux de durée), volumes reçu et envoyé."}}</li>
+<li>{{t "50 sites par machine au plus ; un nom jamais servi (réponse 4xx ou 5xx) va dans « autres »."}}</li>
+<li>{{t "Chaque heure, par site, si le réglage le permet : les 20 chemins, clients, pays, logiciels et codes les plus vus, gardés 30 jours."}}</li>
+<li>{{t "Lignes brutes : jamais gardées. Le défilé est montré seulement en direct, page ouverte."}}</li>
+<li>{{t "Compteurs : même durée de conservation que les autres métriques."}}</li></ul></section>
+</div>
+<div class="tw-grille">
+{{if $admin}}<section class="carte" id="effacer"><h2>{{t "Effacer"}}</h2>
+<p>{{t "Supprime tout de suite l'historique du trafic web (les autres métriques sont gardées). La lecture continue si le module reste coché."}}</p>
+<form method="post" action="/web-traffic/erase"><input type="hidden" name="csrf" value="{{$csrf}}">
+<label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : effacer les données du trafic web"}}</span></label>
+<button class="danger">{{t "Effacer les données du trafic web"}}</button></form></section>{{end}}
+<section class="carte"><div class="entete-carte"><h2>{{t "Module"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
+<p>{{if $d.Actif}}{{t "Les agents lisent les journaux d'accès. Pour tout couper (page, alertes, lecture chez les agents) :"}}{{else}}{{t "Les agents ne lisent aucun journal d'accès. Pour l'activer :"}}{{end}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p>
+{{if $d.Actif}}<p class="sous"><a href="/web-traffic">{{t "Trafic web"}}</a> · <a href="/web-traffic/sources">{{t "Sources"}}</a> · {{template "plus" "aide.md#trafic-web"}}</p>{{end}}</section>
+</div>
+{{end}}

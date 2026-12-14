@@ -676,10 +676,20 @@ machine.
 with `--trafic-web` (read access to the web servers' folders only).
 Containers: nothing to do if the access log goes to standard output.
 
+### Where to find what
+
+| Page | Content |
+|---|---|
+| **Web traffic › Traffic** | figures, charts, sites, rankings, live view; an orange line when a source needs fixing |
+| **Web traffic › Sources** | every log found (one table, those to fix on top), “To fix” cards, machines (exclude), metrics pages |
+| **Settings › Web traffic** | client paths and addresses, what is kept, data erasing |
+| **Machine › Web traffic tab** | the machine's last hour: figures, sites, sources (when it has some) |
+
 ### Completing a log
 
-The **Sources found** card says, for each source, what is missing and
-gives the lines to copy. Recommended settings, recognised out of the box:
+On the **Sources** page, each source to fix or complete has its “To fix”
+card (“Fix ↓” link in the table): what is missing and the lines to copy.
+Recommended settings, recognised out of the box:
 
 - **nginx** (inside `http { }`):
   ```nginx
@@ -707,8 +717,8 @@ gives the lines to copy. Recommended settings, recognised out of the box:
 ### Custom format
 
 An nginx or Apache log with a home-made format: paste its `log_format`
-line (the quoted part) or `LogFormat` into **Custom format**, under the
-source (administrators). The format is checked straight away, then sent
+line (the quoted part) or `LogFormat` into “Or enter its format”, in the
+source's “To fix” card (Sources page, administrators). The format is checked straight away, then sent
 to the agent, which tries it before the built-in formats.
 
 - Required: the status code (`$status`, `%>s`).
@@ -721,7 +731,8 @@ to the agent, which tries it before the built-in formats.
 ### Metrics pages (fallback)
 
 When no log of a server is readable, the agent can read its metrics
-page (**Metrics pages**, per machine):
+page (**Metrics pages** card of the Sources page: pick the machine, the
+server, the address):
 
 | Server | To enable | Typical address | What is counted |
 |---|---|---|---|

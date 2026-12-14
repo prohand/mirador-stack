@@ -72,7 +72,7 @@ func aideSourceTW(q *req, s sourceTW) *aideTW {
 	case s.Etat == "format":
 		texte = q.T("Le format saisi est refusé (voir le journal de l'agent) : le corriger, ou régler le journal comme ci-dessous et vider le champ.")
 	case s.Etat == "illisible":
-		texte = q.T("Format non reconnu. Régler le journal ainsi (reconnu d'office), ou saisir son format dans « Format personnalisé ».")
+		texte = q.T("Format non reconnu. Régler le journal ainsi (reconnu d'office), ou saisir son format plus bas.")
 	case s.Etat != "lu" || s.CleServeur == "haproxy" && s.Format == "haproxy_tcp":
 		return nil
 	case !s.Duree && !s.Hote:

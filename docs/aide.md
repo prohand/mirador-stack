@@ -688,10 +688,20 @@ l'agent avec `--trafic-web` (droit de lecture sur les seuls dossiers des
 serveurs web). Conteneurs : rien à faire si le journal va vers la sortie
 standard.
 
+### Où trouver quoi
+
+| Page | Contenu |
+|---|---|
+| **Trafic web › Trafic** | chiffres, courbes, sites, classements, direct ; une ligne orange si une source est à corriger |
+| **Trafic web › Sources** | tous les journaux trouvés (un tableau, ceux à corriger en haut), cartes « À corriger », machines (exclure), pages de métriques |
+| **Réglages › Trafic web** | chemins et adresses des clients, ce qui est gardé, effacement des données |
+| **Machine › onglet Trafic web** | dernière heure de la machine : chiffres, sites, sources (si elle en a) |
+
 ### Compléter un journal
 
-La carte **Sources trouvées** dit, pour chaque source, ce qui manque et
-donne les lignes à copier. Réglages conseillés, reconnus d'office :
+Sur la page **Sources**, chaque source à corriger ou à compléter a sa
+carte « À corriger » (lien « Corriger ↓ » dans le tableau) : ce qui
+manque et les lignes à copier. Réglages conseillés, reconnus d'office :
 
 - **nginx** (dans `http { }`) :
   ```nginx
@@ -720,7 +730,8 @@ donne les lignes à copier. Réglages conseillés, reconnus d'office :
 
 Un journal nginx ou Apache à un format maison : coller sa ligne
 `log_format` (la partie entre guillemets) ou `LogFormat` dans
-**Format personnalisé**, sous la source (administrateurs). Le format est
+« Ou saisir son format », dans la carte « À corriger » de la source
+(page Sources, administrateurs). Le format est
 vérifié tout de suite, puis envoyé à l'agent, qui l'essaie avant les
 formats reconnus d'office.
 
@@ -734,7 +745,8 @@ formats reconnus d'office.
 ### Pages de métriques (repli)
 
 Quand aucun journal d'un serveur n'est lisible, l'agent peut lire sa
-page de métriques (case **Pages de métriques**, par machine) :
+page de métriques (carte **Pages de métriques** de la page Sources :
+choisir la machine, le serveur, l'adresse) :
 
 | Serveur | À activer | Adresse type | Ce qui est compté |
 |---|---|---|---|

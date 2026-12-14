@@ -2505,6 +2505,20 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.15 : **Trafic web rangé en trois pages** (14/12, demande
+  « c'est le bazar », solution 1 choisie sur maquettes). Page
+  **Trafic** : surveillance seule, bandeau d'une ligne si une source est
+  à corriger. Page **Sources** (onglet à côté) : un seul tableau, à
+  corriger en haut, cartes « À corriger » avec les lignes à copier,
+  machines, pages de métriques. **Réglages › Trafic web** : chemins et
+  adresses, ce qui est gardé, effacement. Page d'une machine : onglet
+  **Trafic web** (dernière heure, sites, sources). Corrigé : la colonne
+  « Suivi » qui sortait de l'écran avec une longue ligne `log_format`.
+  Mesures (10 machines, 7 jours) : Sources 2 à 3 ms, Réglages 1 ms,
+  page Trafic inchangée ; page d'une machine 11 à 12 ms au lieu de 9 ms
+  à la 1re ouverture (+1,7 Mo passagers), 3 à 4 ms ensuite ; agent
+  inchangé. À regarder après la mise à jour : les trois pages et
+  l'onglet d'une machine qui a un serveur web.
 - SPEC § 219.14 : **Trafic web, lot 4 : formats personnalisés, repli
   sur les métriques, aide « à compléter »** (14/12). Carte « Sources
   trouvées » : sous une source illisible ou incomplète, ce qui manque et

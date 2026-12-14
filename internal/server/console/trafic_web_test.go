@@ -98,10 +98,34 @@ func TestTraficWeb(t *testing.T) {
 		t.Fatalf("page : %d", code)
 	}
 	for _, a := range []string{`href="/web-traffic"`, "cloud.exemple.fr", "Traefik · vps", `<svg class="tw-courbe"`, `class="tw-courbe tw-latence"`,
-		"Sources trouvées", "conteneur traefik (sortie)", "pas le droit de lire", "/var/log/nginx/access.log", "Effacer les données du trafic web",
-		"5xx 7,7 %", "Erreurs serveur (5xx)"} {
+		"5xx 7,7 %", "Erreurs serveur (5xx)",
+		// Bandeau d'une ligne (SPEC § 219.15) : web1 sans droit de lecture.
+		"1 source à corriger", "(web1)", `href="/web-traffic/sources">Voir les sources`, `<p class="onglets">`} {
 		if !strings.Contains(corps, a) {
 			t.Errorf("page : %q absent", a)
+		}
+	}
+	// Sources et réglages : plus sur la page Trafic (SPEC § 219.15).
+	for _, a := range []string{"Sources trouvées", "conteneur traefik (sortie)", "Effacer les données du trafic web", `action="/web-traffic/format"`} {
+		if strings.Contains(corps, a) {
+			t.Errorf("page Trafic : %q encore là", a)
+		}
+	}
+	_, corps, _ = b.get(cl, "/web-traffic/sources")
+	for _, a := range []string{"Sources trouvées", "conteneur traefik (sortie)", "⚠ pas le droit de lire", "/var/log/nginx/access.log", "À corriger",
+		"--trafic-web", `id="machines"`, "Ne rien lire sur cette machine", `class="actif" aria-current="page" href="/web-traffic/sources"`} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("page Sources : %q absent", a)
+		}
+	}
+	// À corriger en haut du tableau : web1 (droits) avant vps (lu).
+	if i, j := strings.Index(corps, "/var/log/nginx/access.log"), strings.Index(corps, "conteneur traefik (sortie)"); i < 0 || j < 0 || i > j {
+		t.Error("page Sources : la source à corriger n'est pas en haut")
+	}
+	_, corps, _ = b.get(cl, "/settings/web-traffic")
+	for _, a := range []string{"Effacer les données du trafic web", "Ce qui est gardé", "Adresses des clients", `href="/settings/web-traffic"`} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("Réglages › Trafic web : %q absent", a)
 		}
 	}
 	if c := config(idVps); !strings.Contains(c, `"trafic_web":true`) || strings.Contains(c, "trafic_web_ignorer") {
@@ -120,13 +144,13 @@ func TestTraficWeb(t *testing.T) {
 	// Source décochée : envoyée à l'agent, montrée « non suivie ».
 	v := url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "machine": {strconv.FormatInt(idWeb1, 10)},
 		"source": {"fichier:/var/log/nginx/access.log"}, "suivi": {"0"}, "retour": {"/web-traffic?periode=24h"}}
-	if code, _, h := b.post(cl, "/web-traffic/source", v); code != http.StatusSeeOther || h.Get("Location") != "/web-traffic?periode=24h#sources" {
+	if code, _, h := b.post(cl, "/web-traffic/source", v); code != http.StatusSeeOther || h.Get("Location") != "/web-traffic?periode=24h" {
 		t.Fatalf("source : %d %s", code, h.Get("Location"))
 	}
 	if c := config(idWeb1); !strings.Contains(c, `"trafic_web_ignorer":["fichier:/var/log/nginx/access.log"]`) {
 		t.Errorf("agent après source décochée : %s", c)
 	}
-	if _, corps, _ = b.get(cl, "/web-traffic"); !strings.Contains(corps, "non suivie") {
+	if _, corps, _ = b.get(cl, "/web-traffic/sources"); !strings.Contains(corps, "non suivie") {
 		t.Error("source décochée : « non suivie » absent")
 	}
 	// Source invalide : refusée.
@@ -144,7 +168,7 @@ func TestTraficWeb(t *testing.T) {
 	if strings.Contains(config(idVps), "trafic_web") || !strings.Contains(config(idWeb1), `"trafic_web":true`) {
 		t.Error("machine exclue : configuration des agents")
 	}
-	if _, corps, _ = b.get(cl, "/web-traffic"); !strings.Contains(corps, "exclue : rien n&#39;est lu") && !strings.Contains(corps, "exclue : rien n'est lu") {
+	if _, corps, _ = b.get(cl, "/web-traffic/sources"); !strings.Contains(corps, "exclue : rien n&#39;est lu") && !strings.Contains(corps, "exclue : rien n'est lu") {
 		t.Error("machine exclue : pastille absente")
 	}
 
@@ -162,10 +186,10 @@ func TestTraficWeb(t *testing.T) {
 
 	// Effacer sans la case de confirmation : refusé.
 	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic")}}
-	if _, _, h := b.post(cl, "/web-traffic/erase", v); h.Get("Location") != "/web-traffic" {
+	if _, _, h := b.post(cl, "/web-traffic/erase", v); h.Get("Location") != "/settings/web-traffic" {
 		t.Errorf("effacer : %s", h.Get("Location"))
 	}
-	if _, corps, _ = b.get(cl, "/web-traffic"); !strings.Contains(strings.ToLower(corps), "cocher la case de confirmation") {
+	if _, corps, _ = b.get(cl, "/settings/web-traffic"); !strings.Contains(strings.ToLower(corps), "cocher la case de confirmation") {
 		t.Error("effacer sans confirmation : pas de message")
 	}
 
@@ -173,6 +197,12 @@ func TestTraficWeb(t *testing.T) {
 	modules(false)
 	if code, _, _ = b.get(cl, "/web-traffic"); code != http.StatusNotFound || strings.Contains(config(idWeb1), "trafic_web") {
 		t.Errorf("module décoché : %d", code)
+	}
+	if code, _, _ = b.get(cl, "/web-traffic/sources"); code != http.StatusNotFound {
+		t.Errorf("module décoché, page Sources : %d", code)
+	}
+	if code, corps, _ = b.get(cl, "/settings/web-traffic"); code != http.StatusOK || !strings.Contains(corps, "désactivé") {
+		t.Errorf("module décoché, réglages : %d", code)
 	}
 }
 
@@ -211,5 +241,81 @@ func TestQuantileSeaux(t *testing.T) {
 		if !(g == c.v || math.IsNaN(g) && math.IsNaN(c.v) || math.Abs(g-c.v) < 1e-9) {
 			t.Errorf("%v q=%g : %g, attendu %g", c.s, c.q, g, c.v)
 		}
+	}
+}
+
+// Trafic web rangé en trois pages (demande du 14/12 « c'est le bazar »,
+// SPEC § 219.15) : onglet « Trafic web » de la machine, page Sources
+// filtrée et ancres des cartes « À corriger », lecture seule sans
+// formulaire.
+func TestTraficWebPagesRangees(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "vps", "web1")
+	b.metriquesSimulees(t, seriesTraficWebTest())
+	ctx := context.Background()
+	idWeb1, _ := flotte.IDMachine(ctx, b.c.db, "web1")
+
+	// Module décoché : pas d'onglet sur la machine.
+	if _, corps, _ := b.get(cl, "/machines/vps"); strings.Contains(corps, `data-onglet="web"`) {
+		t.Error("onglet Trafic web montré, module décoché")
+	}
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+		t.Fatalf("modules : %d", code)
+	}
+
+	// vps : journal lu, sites de la dernière heure.
+	_, corps, _ := b.get(cl, "/machines/vps")
+	for _, a := range []string{`data-onglet="web"`, `data-panneau-onglet="web"`, "cloud.exemple.fr", "Erreurs serveur (5xx)",
+		`href="/web-traffic?machine=vps&amp;periode=1h"`, "conteneur traefik (sortie)"} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("machine vps : %q absent", a)
+		}
+	}
+	// web1 : une source à corriger, lien vers sa carte.
+	ancre := ancreSourceTW(idWeb1, "fichier:/var/log/nginx/access.log")
+	_, corps, _ = b.get(cl, "/machines/web1")
+	for _, a := range []string{`data-onglet="web"`, `title="sources à corriger">1</span>`, `href="/web-traffic/sources?machine=web1#` + ancre + `"`} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("machine web1 : %q absent", a)
+		}
+	}
+	_, corps, _ = b.get(cl, "/web-traffic/sources?machine=web1")
+	for _, a := range []string{`id="` + ancre + `"`, "toutes les machines", `href="/web-traffic?machine=web1"`, `name="retour" value="/web-traffic/sources?machine=web1"`} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("sources filtrées : %q absent", a)
+		}
+	}
+	if strings.Contains(corps, "conteneur traefik") {
+		t.Error("sources filtrées : source d'une autre machine")
+	}
+	// Machine inconnue dans le filtre : ignorée.
+	if code, corps, _ := b.get(cl, "/web-traffic/sources?machine=%3Cx%3E"); code != http.StatusOK || !strings.Contains(corps, "conteneur traefik") {
+		t.Errorf("filtre inconnu : %d", code)
+	}
+	// Réglages : onglet présent.
+	if _, corps, _ = b.get(cl, "/settings/interface"); !strings.Contains(corps, `href="/settings/web-traffic"`) {
+		t.Error("onglet Réglages › Trafic web absent")
+	}
+
+	// Lecture seule : rien à modifier.
+	lect := b.connecterLecture(t)
+	for _, chemin := range []string{"/web-traffic/sources", "/settings/web-traffic"} {
+		code, corps, _ := b.get(lect, chemin)
+		if code != http.StatusOK {
+			t.Fatalf("%s en lecture : %d", chemin, code)
+		}
+		for _, a := range []string{`method="post"` + ` action="/web-traffic/`, "Effacer les données du trafic web"} {
+			if strings.Contains(corps, a) {
+				t.Errorf("%s en lecture : %q montré", chemin, a)
+			}
+		}
+	}
+	// Retour d'un formulaire vers une adresse étrangère : refusé.
+	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic/sources")}, "machine": {strconv.FormatInt(idWeb1, 10)},
+		"source": {"fichier:/var/log/nginx/access.log"}, "suivi": {"1"}, "retour": {"//exemple.org/"}}
+	if _, _, h := b.post(cl, "/web-traffic/source", v); h.Get("Location") != "/web-traffic/sources" {
+		t.Errorf("retour étranger : %s", h.Get("Location"))
 	}
 }

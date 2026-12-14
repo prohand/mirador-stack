@@ -23,6 +23,7 @@
 <nav class="onglets onglets-machine" data-onglets-panneaux="machine" aria-label="{{t "Parties de la page"}}">
 {{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if .D.Collecteur}}<a href="#collecte" data-onglet="collecte">{{t "Collecte"}}</a>{{end}}
 {{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches .D.Materiel}}<a href="#vue" data-onglet="vue">{{if .D.Collecteur}}{{t "Machine"}}{{else}}{{t "Vue d'ensemble"}}{{end}}{{with .D.Materiel}}{{if .NbProblemes}} <span class="pastille erreur" title="{{t "problèmes matériels signalés par la carte de gestion"}}">{{.NbProblemes}}</span>{{end}}{{end}}</a>{{end}}
+{{with .D.TraficWeb}}{{if .Onglet}}<a href="#web" data-onglet="web">{{t "Trafic web"}}{{if .ACorriger}} <span class="pastille attention" title="{{t "sources à corriger"}}">{{.ACorriger}}</span>{{end}}</a>{{end}}{{end}}
 <a href="#activite" data-onglet="activite">{{t "Activité"}}{{with .D.Coupures}}{{if .NbRecentes}} <span class="pastille attention" title="{{t "coupures d'envoi dans les dernières 24 h"}}">{{.NbRecentes}}</span>{{end}}{{end}}</a>
 {{if or .D.Paquets .D.Taches .D.Services .D.PBS}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{with .D.Taches}}{{if .NbProbleme}} <span class="pastille erreur" title="{{t "tâches planifiées en échec ou en retard"}}">{{.NbProbleme}}</span>{{end}}{{end}}{{with .D.PBS}}{{if .NbRetard}} <span class="pastille attention" title="{{t "sauvegardes PBS en retard"}}">{{.NbRetard}}</span>{{end}}{{end}}{{with .D.Services}}{{if .NbEchec}} <span class="pastille erreur" title="{{t "services en échec"}}">{{.NbEchec}}</span>{{end}}{{end}}{{with .D.Paquets}}{{if .NbSecurite}} <span class="pastille attention" title="{{t "paquets de sécurité"}}">{{.NbSecurite}}</span>{{end}}{{end}}</a>{{end}}
 {{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{with .D.Sondes}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}</a>{{end}}
@@ -263,6 +264,27 @@
 </section>{{end}}
 </div>
 </div>{{end}}
+{{/* Trafic web de la machine (SPEC § 219.15, maquette validée le 14/12) :
+dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. */}}
+{{with .D.TraficWeb}}{{if .Onglet}}<div class="panneau-onglet page-tw" data-panneau-onglet="web">
+{{with .Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
+{{if .Kpis}}<div class="kpis">{{range .Kpis}}<div class="kpi"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur">{{.Valeur}}{{with .Unite}} <span>{{.}}</span>{{end}}</div>{{if .Bas}}<div class="kpi-bas{{if .Rouge}} rouge{{end}}">{{.Bas}}</div>{{end}}</div>{{end}}</div>{{end}}
+<section class="carte"><div class="entete-carte"><h2>{{t "Sites"}} <span class="sous">· {{t "dernière heure"}}</span></h2><a href="{{.Lien}}">{{t "Voir le trafic web de cette machine"}} ›</a></div>
+{{if .Sites}}<div class="defile"><table class="tw-tab" data-sans-filtre><thead><tr><th>{{t "Site"}}</th><th class="n">{{t "Requêtes"}}</th><th>{{t "Codes"}}</th><th class="n">{{t "p95"}}</th><th class="n">{{t "Envoyé"}}</th><th class="n tw-tel-cache">{{t "Reçu"}}</th></tr></thead>
+<tbody>{{range .Sites}}<tr><td>{{if .Lien}}<a href="{{.Lien}}"><strong>{{.Site}}</strong></a>{{else}}<strong>{{.Site}}</strong>{{end}}<small>{{.Serveur}}</small></td>
+<td class="n">{{.Requetes}}</td>
+<td>{{if .TCP}}<span class="doux">{{t "mode TCP : pas de code"}}</span>{{else}}{{.Codes}}{{with .Erreurs}} <span class="tw-rouge">{{.}}</span>{{end}}{{end}}</td>
+<td class="n">{{if .Lent}}<span class="tw-att">{{.P95}}</span>{{else}}{{.P95}}{{end}}</td>
+<td class="n">{{.Envoye}}</td><td class="n tw-tel-cache">{{.Recu}}</td></tr>{{end}}</tbody></table></div>
+{{else}}<p class="vide">{{t "Aucune requête reçue sur la période."}}</p>{{end}}</section>
+<section class="carte"><div class="entete-carte"><h2>{{t "Sources"}}</h2>{{if .ACorriger}}<span class="pastille attention">{{tf "%d à corriger" .ACorriger}}</span>{{end}}</div>
+<div class="defile"><table class="tw-tab" data-sans-filtre><thead><tr><th>{{t "Source"}}</th><th class="tw-tel-cache">{{t "Serveur"}}</th><th class="tw-tel-cache">{{t "Format"}}</th><th>{{t "État"}}</th><th class="n">{{t "Lignes (1 h)"}}</th><th></th></tr></thead><tbody>
+{{$src := .LienSrc}}{{range .Lignes}}<tr><td><code>{{.Libelle}}</code></td><td class="tw-tel-cache">{{.Serveur}}</td><td class="tw-tel-cache">{{with .Format}}{{.}}{{else}}—{{end}}</td>
+<td>{{if eq .Etat "lu"}}<span class="tw-ok">{{.Texte}}</span>{{if .Aide}} <small class="doux">· {{if and (not .Duree) (not .Hote)}}{{t "sans durée ni site"}}{{else if not .Duree}}{{t "sans durée"}}{{else}}{{t "sans nom du site"}}{{end}}</small>{{end}}{{else if or (eq .Etat "droits") (eq .Etat "illisible") (eq .Etat "format")}}<span class="tw-att">⚠ {{.TexteCourt}}</span>{{else}}<span class="doux">{{.Texte}}</span>{{end}}</td>
+<td class="n">{{.Lignes}}</td><td>{{if .Ancre}}<a href="{{$src}}#{{.Ancre}}">{{.Action}} ›</a>{{end}}</td></tr>{{end}}
+</tbody></table></div>
+<p class="sous">{{t "Ne rien lire sur cette machine : onglet Réglages."}} <a href="{{.LienSrc}}">{{t "Voir les sources"}} ›</a></p></section>
+</div>{{end}}{{end}}
 <div class="panneau-onglet" data-panneau-onglet="activite">
 {{with .D.Dernieres}}{{template "dernieres-alertes" .}}{{end}}
 {{with .D.Changements}}<details class="carte section-surveillance" id="changements" data-memoire-ouvert="changements"{{if .Recent}} data-ouvrir{{end}}><summary><h2>{{t "Changements"}}</h2> <span class="pastille">{{tf "%d sur 7 jours" .Total}}</span></summary>

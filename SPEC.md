@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14)]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14) ; pages rangées le 14/12, à valider (§ 219.15)]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -14907,7 +14907,7 @@ les agents, pour que « désactivé » veuille dire **coût zéro** :
 | Tout le module | Réglages › Interface › Modules, case « Trafic web » | page en **404** avec un lien vers les réglages ; entrée retirée du menu, de « Aller à… » et des pages des machines ; alertes `TraficWeb*` mises en pause ; **les agents arrêtent de lire les journaux** |
 | Le détail seulement | Réglages › Trafic web, case « Chemins, adresses et défilé » | seuls les compteurs par minute restent (requêtes, codes, durées, volumes) ; plus de classements ni de défilé (utile pour la vie privée) |
 | Une machine | page de la machine, onglet « Trafic web » | l'agent de cette machine arrête de lire |
-| Une source | page Trafic web, carte « Sources trouvées », case « Suivi » | ce journal n'est plus lu (ex. un serveur de test, un format illisible) |
+| Une source | page Trafic web › Sources, bouton « Ne plus lire » | ce journal n'est plus lu (ex. un serveur de test, un format illisible) |
 
 - Transmis aux agents par la configuration distante (§ 22) : arrêt en
   quelques secondes, sans redémarrer l'agent. Un agent trop ancien ne lit
@@ -15407,6 +15407,67 @@ configuration (`TestAppliquerTraficWeb` : 9 valeurs refusées), page
 session) : `curl -s http://127.0.0.1:8080/metrics | grep -c '^traefik_router_requests_total'`
 (Traefik, routeurs activés) ; `curl -s http://127.0.0.1:2019/metrics | grep -c '^caddy_http'` ;
 `curl -s http://127.0.0.1/nginx_status`.
+
+### 219.15 Pages rangées (demande du 14/12 : « c'est le bazar »)
+
+**Avant** : une seule page mêlait la surveillance (chiffres, courbes,
+sites, classements), les sources (un tableau par machine, colonnes
+décalées, « Format personnalisé » sous chaque source, « Pages de
+métriques » sous chaque machine, aide glissée entre deux lignes), les
+réglages et l'effacement. Bug : une ligne `log_format` longue élargissait
+le tableau et poussait la colonne « Suivi » hors de l'écran.
+
+**Choix de l'utilisateur** (maquettes du 14/12) : solution 1, deux pages
+reliées par une barre d'onglets (comme Alertes ou Règles), réglages dans
+Réglages, onglet sur la page d'une machine.
+
+| Page | Contenu |
+|---|---|
+| `/web-traffic` (Trafic) | période, filtres, chiffres, courbes, sites, classements, direct ; **bandeau d'une ligne** si une source est à corriger ou un agent à mettre à jour (« Voir les sources › ») ; une seule légende des codes |
+| `/web-traffic/sources` (Sources) | **un seul tableau** (machine, source, serveur, format, état, lignes, action, suivi), sources à corriger en haut ; cartes **« À corriger »** (ce qui manque, lignes à copier dans un cadre qui défile, format personnalisé) ; machines (exclure) ; pages de métriques (une carte, choix de la machine) ; filtre `?machine=` |
+| `/settings/web-traffic` (Réglages › Trafic web) | chemins et adresses, masquer l'historique, ce qui est gardé, effacement, état du module |
+| Machine, onglet **Trafic web** | dernière heure de la machine : 4 chiffres, ses sites, ses sources avec lien « Corriger › » vers la carte ; montré si la machine a des sources et n'est pas exclue ; « Ne rien lire sur cette machine » reste dans l'onglet Réglages |
+
+- « À corriger » = état `illisible`, `droits` ou `format` (la source ne
+  donne rien) ; « Compléter » = lue mais sans durée ou nom du site.
+- Ancre d'une carte : identifiant de la machine et empreinte FNV du nom
+  de la source (stable : le lien de la page machine tombe sur la carte).
+- Retour des formulaires : seulement vers `/web-traffic…` ou
+  `/settings/web-traffic` (sinon la page Sources).
+- Corrigé au passage : « Masquer aussi l'historique » renvoyait vers une
+  adresse cassée une fois l'ancre `#sources` retirée.
+
+**Choix et coût** (mesuré le 14/12, `TestCoutTraficWeb`, 10 machines,
+760 séries, 7 jours) :
+| Page | 1re ouverture | 2e (cache 20 s) |
+|---|---|---|
+| Trafic 1 h / 7 j | 13 ms / 816 ms (inchangé) | 2 à 3 ms |
+| Sources | 2 à 3 ms, 1,8 Mo passagers | 1 à 2 ms |
+| Réglages › Trafic web | 1 ms, 0,4 Mo | 1 ms |
+| Page d'une machine | 11 à 12 ms (avant : 9 ms), 6,2 Mo passagers (avant : 4,5) | 3 à 4 ms (avant : 3) |
+
+- Aucune requête nouvelle : les mêmes lectures, rangées autrement.
+  Ouvrir « Sources » ne relit plus les courbes ; ouvrir « Trafic » ne
+  construit plus les formulaires des sources.
+- Onglet machine : 5 lectures PromQL de plus (la page Trafic filtrée sur
+  la machine, sans les classements), seulement si le module est coché et
+  la machine a des sources ; mêmes caches de 20 s. Écarté : charger
+  l'onglet à la demande (un aller-retour de plus pour 2 à 3 ms).
+- Agent : rien ne change.
+
+**Menaces** : rien de nouveau. Pages en lecture pour les connectés ;
+formulaires (administrateur, CSRF) inchangés ; filtre `machine` borné et
+gardé seulement s'il nomme une machine connue ; textes affichés par les
+gabarits (échappés).
+
+**Tests** : `TestTraficWeb` (bandeau, rien des sources ni des réglages
+sur la page Trafic, page Sources, ordre « à corriger d'abord », Réglages,
+404 de Sources module décoché), `TestTraficWebPagesRangees` (onglet
+machine, ancre « Corriger › » retrouvée sur la page Sources filtrée,
+filtre inconnu ignoré, lecture seule sans formulaire, retour étranger
+refusé), `TestTraficWebFormatsEtRepli` (aide hors du tableau),
+`TestTraficWebClassements`, `TestTraficWebDirect`, `TestTraficWebEnAnglais`
+(trois pages).
 
 ## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
 
