@@ -432,9 +432,9 @@ func (c *Console) mesuresTW(ctx context.Context, p periodeTW, sel string, debut,
 // Mesure du 13/12 (10 machines × 5 sites, 7 j) : 4,6 s et 1,8 Go alloués
 // avec des totaux et des courbes lus à part ; 1,3 s et 118 Mo ainsi.
 const (
-	exprTWPasReq    = `sum by (instance, site, serveur, classe) (increase(mirador_web_requetes_total%[1]s[%[2]s]))`
-	exprTWPasSeaux  = `sum by (instance, site, serveur, le) (increase(mirador_web_duree_secondes_bucket%[1]s[%[2]s]))`
-	exprTWPasOctets = `sum by (instance, site, serveur, sens) (increase(mirador_web_octets_total%[1]s[%[2]s]))`
+	exprTWReqParPas    = `sum by (instance, site, serveur, classe) (increase(mirador_web_requetes_total%[1]s[%[2]s]))`
+	exprTWSeauxParPas  = `sum by (instance, site, serveur, le) (increase(mirador_web_duree_secondes_bucket%[1]s[%[2]s]))`
+	exprTWOctetsParPas = `sum by (instance, site, serveur, sens) (increase(mirador_web_octets_total%[1]s[%[2]s]))`
 )
 
 func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeTW, sel string, debut, fin time.Time) {
@@ -491,17 +491,17 @@ func (c *Console) lireParPasTW(ctx context.Context, m *mesuresLuesTW, p periodeT
 		}
 		return out
 	}
-	req := lire(exprTWPasReq)
+	req := lire(exprTWReqParPas)
 	if m.err != nil {
 		return
 	}
 	m.sites = total(req)
 	m.req = parT(req, "classe", 1/p.Pas.Minutes()) // requêtes par minute
-	seaux := lire(exprTWPasSeaux)
+	seaux := lire(exprTWSeauxParPas)
 	m.err = nil // sans durées (ou trop de séries) : la page reste, sans p95
 	m.seaux = total(seaux)
 	m.seauxCourbe = parT(seaux, "le", 1)
-	m.octets = total(lire(exprTWPasOctets))
+	m.octets = total(lire(exprTWOctetsParPas))
 	m.err = nil
 }
 

@@ -225,6 +225,7 @@ func lire(ctx context.Context, db *sql.DB, source, colonne string, debut, fin ti
 		return c, nil
 	}
 	c.Debut, c.Fin = time.Unix(mini.Int64, 0), time.Unix(maxi.Int64+3600, 0)
+	// #nosec G202 -- source, colonne et filtreHeures : constantes du paquet ; valeurs en paramètres
 	rows, err := db.QueryContext(ctx, `SELECT liste, nom, t, e FROM (
 			SELECT liste, nom, sum(n) AS t, sum(e4xx) AS e,
 				row_number() OVER (PARTITION BY liste ORDER BY sum(n) DESC, nom) AS rang
@@ -282,12 +283,12 @@ func MasquerClients(ctx context.Context, db *sql.DB, mode string) (int64, error)
 	for rows.Next() {
 		var n string
 		if err := rows.Scan(&n); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return 0, err
 		}
 		noms = append(noms, n)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}

@@ -136,7 +136,7 @@ func (c *captureDirect) ajouter(r *Requete, serveur string, o *Options, maintena
 	// de la seconde a la même chance d'être montrée.
 	if len(c.lignes) < protocole.DirectWebLignes {
 		c.lignes = append(c.lignes, l)
-	} else if j := c.hasard() % uint64(c.vues); j < protocole.DirectWebLignes {
+	} else if j := c.hasard() % uint64(c.vues); j < protocole.DirectWebLignes { // #nosec G115 -- vues > DirectWebLignes > 0 ici
 		c.lignes[j] = l
 	}
 }

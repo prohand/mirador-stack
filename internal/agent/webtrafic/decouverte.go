@@ -97,7 +97,7 @@ func cheminsConfig(chemin string) []string {
 	if err != nil || !st.Mode().IsRegular() && st.Mode()&os.ModeSymlink == 0 {
 		return nil // sites-enabled : liens symboliques vers sites-available, admis
 	}
-	f, err := os.Open(chemin)
+	f, err := os.Open(chemin) // #nosec G304 -- fichier de configuration trouvé sous les dossiers fixes des serveurs web
 	if err != nil {
 		return nil
 	}

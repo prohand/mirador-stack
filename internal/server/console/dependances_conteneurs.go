@@ -31,12 +31,12 @@ func (c *Console) verifierCiblesConteneurs(ctx context.Context, d notif.DepConte
 	for rows.Next() {
 		var n string
 		if err := rows.Scan(&n); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		machines[n] = true
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}

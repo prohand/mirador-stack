@@ -82,7 +82,7 @@ func (s *suiviFichier) ouvrir() error {
 	}
 	info, err := f.Stat()
 	if err != nil || !os.SameFile(st, info) {
-		f.Close()
+		_ = f.Close()
 		if err == nil {
 			err = errPasFichier // remplacé entre les deux appels
 		}
@@ -154,7 +154,7 @@ func (s *suiviFichier) decouper(b []byte, ligne func(string)) {
 
 func (s *suiviFichier) fermer() {
 	if s.f != nil {
-		s.f.Close()
+		_ = s.f.Close()
 		s.f = nil
 	}
 }
