@@ -4,9 +4,9 @@
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
 // Trafic web « ● En direct » (SPEC § 219, lot 2) : un seul flux pour la
-// page (EventSource). Chaque seconde : totaux, sites, classements des 10
-// dernières secondes et nouvelles lignes du défilé. La page garde 60 s pour
-// la courbe et 200 lignes. Pause, arrêt 30 s après que la page est cachée,
+// page (EventSource). Chaque seconde : totaux, sites et classements des 10
+// dernières secondes ; la page garde 60 s pour la courbe. Les requêtes une
+// à une sont sur la page Requêtes (32-web-traffic-requests.js). Pause, arrêt 30 s après que la page est cachée,
 // coupure du serveur à 15 min (« Continuer en direct »). Tout ce qui vient
 // des journaux (sites, chemins, logiciels…) est posé avec textContent :
 // rien n'est lu comme du HTML.
@@ -18,10 +18,9 @@
   var bandeau = bloc.querySelector(".bpd-bandeau"), etat = bloc.querySelector("[data-twd-etat]"), titre = bloc.querySelector("[data-twd-titre]");
   var bPause = bloc.querySelector("[data-twd-pause]"), bReprendre = bloc.querySelector("[data-twd-reprendre]");
   var courbe = bloc.querySelector("[data-twd-courbe]"), echelle = bloc.querySelector("[data-twd-echelle]");
-  var corpsSites = bloc.querySelector("[data-twd-sites]"), corpsLignes = bloc.querySelector("[data-twd-lignes]");
-  var caseErreurs = bloc.querySelector("[data-twd-erreurs]"), avisEch = bloc.querySelector("[data-twd-ech]");
+  var corpsSites = bloc.querySelector("[data-twd-sites]");
   var maxS = parseInt(bloc.getAttribute("data-max"), 10) || 900;
-  var N = 60, W = 600, H = 160, MAXL = 200, SVG = "http://www.w3.org/2000/svg";
+  var N = 60, W = 600, H = 160, SVG = "http://www.w3.org/2000/svg";
   var serie = [], src = null, ouvertLe = 0, arret = "", cacheLe = 0, nbMachines = 0;
 
   var EN = document.documentElement.lang === "en";
@@ -32,19 +31,11 @@
     if (m >= 0.1 || m === 0) { return nombre(m, m >= 10 || m === 0 ? 0 : 1) + " Mbit/s"; }
     return nombre(m * 1000, m * 1000 >= 10 ? 0 : 1) + " kbit/s";
   }
-  function taille(n) {
-    if (n < 0) { return "—"; }
-    if (n >= 1048576) { return nombre(n / 1048576, 1) + (EN ? " MB" : " Mo"); }
-    if (n >= 1024) { return Math.round(n / 1024) + (EN ? " kB" : " Ko"); }
-    return Math.round(n) + (EN ? " B" : " o");
-  }
   function ms(s) {
     if (s < 0) { return "—"; }
     if (s >= 1) { return nombre(s, 2) + " s"; }
     return Math.round(s * 1000) + " ms";
   }
-  function deux(n) { return (n < 10 ? "0" : "") + n; }
-  function heure(t) { var d = new Date(t); return deux(d.getHours()) + ":" + deux(d.getMinutes()) + ":" + deux(d.getSeconds()); }
   function duree(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + " min " + (s % 60 < 10 ? "0" : "") + (s % 60) + " s"; }
   function nomSite(s) {
     if (s === "-") { return T("sans nom"); }
@@ -92,11 +83,10 @@
 
   // --- Chiffres du haut et sites : 10 dernières secondes. ---
   function chiffres() {
-    var der = serie.slice(-10), n = 0, c4 = 0, c5 = 0, http = 0, env = 0, pointe = 0, p95 = -1, p50 = -1, ech = false;
+    var der = serie.slice(-10), n = 0, c4 = 0, c5 = 0, http = 0, env = 0, pointe = 0, p95 = -1, p50 = -1;
     der.forEach(function (p) {
       n += p.n; env += p.env; c4 += p.c[2]; c5 += p.c[3];
       http += p.c[0] + p.c[1] + p.c[2] + p.c[3] + p.c[4];
-      ech = ech || p.ech;
     });
     serie.forEach(function (p) { pointe = Math.max(pointe, p.n); });
     for (var i = serie.length - 1; i >= 0 && p95 < 0; i--) { if (serie[i].p95 >= 0) { p95 = serie[i].p95; p50 = serie[i].p50; } }
@@ -110,8 +100,26 @@
     kpi("p95", ms(p95));
     kpi("p50", p50 >= 0 ? mettre(T("médiane %s"), ms(p50)) : T("durée absente des journaux"));
     kpi("env", debit(env / s));
-    if (avisEch) { avisEch.hidden = !ech; }
     sites(der, s);
+  }
+  // p95 d'après les seaux de durée (mêmes bornes que protocole.DirectWebBornes,
+  // le dernier va au-delà) : interpolation dans le seau, comme
+  // histogram_quantile ; au-delà de 2,5 s : 2,5 s. -1 : aucune durée.
+  var BORNES = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5];
+  function p95Seaux(sx) {
+    var n = 0, i;
+    for (i = 0; i < sx.length; i++) { n += sx[i]; }
+    if (!n) { return -1; }
+    var rang = 0.95 * n, cumul = 0;
+    for (i = 0; i < sx.length; i++) {
+      if (cumul + sx[i] >= rang) {
+        if (i >= BORNES.length) { return BORNES[BORNES.length - 1]; }
+        var bas = i ? BORNES[i - 1] : 0;
+        return bas + (BORNES[i] - bas) * (rang - cumul) / sx[i];
+      }
+      cumul += sx[i];
+    }
+    return BORNES[BORNES.length - 1];
   }
   function sites(der, s) {
     if (!corpsSites) { return; }
@@ -119,15 +127,16 @@
     der.forEach(function (p) {
       (p.sites || []).forEach(function (x) {
         var k = x.site + "\u0000" + x.serveur + "\u0000" + x.machine;
-        if (!parCle[k]) { parCle[k] = { site: x.site, serveur: x.serveur, machine: x.machine, n: 0, e5: 0 }; l.push(parCle[k]); }
+        if (!parCle[k]) { parCle[k] = { site: x.site, serveur: x.serveur, machine: x.machine, n: 0, e5: 0, sx: [0, 0, 0, 0, 0, 0, 0, 0, 0] }; l.push(parCle[k]); }
         parCle[k].n += x.n; parCle[k].e5 += x.e5;
+        (x.sx || []).forEach(function (v, i) { parCle[k].sx[i] += v; });
       });
     });
     l.sort(function (a, b) { return b.n - a.n || (a.site < b.site ? -1 : 1); });
     corpsSites.textContent = "";
     if (!l.length) {
       var tr0 = document.createElement("tr");
-      cellule(tr0, T("aucune requête"), "doux").colSpan = 3;
+      cellule(tr0, T("aucune requête"), "doux").colSpan = 4;
       corpsSites.appendChild(tr0);
       return;
     }
@@ -139,6 +148,8 @@
       td.appendChild(b); td.appendChild(sm);
       cellule(tr, nombre(x.n / s, x.n / s >= 10 ? 0 : 1), "n");
       cellule(tr, x.n && x.e5 ? nombre(100 * x.e5 / x.n, 0) + " %" : "—", "n" + (x.n && x.e5 / x.n > 0.05 ? " tw-rouge" : ""));
+      var p = p95Seaux(x.sx);
+      cellule(tr, ms(p), "n" + (p >= 0.8 ? " tw-att" : ""));
       corpsSites.appendChild(tr);
     });
   }
@@ -172,37 +183,9 @@
     });
   }
 
-  // --- Défilé : la plus récente en haut, 200 lignes. ---
-  function lignes(ls) {
-    if (!corpsLignes || !ls || !ls.length) { return; }
-    var attente = corpsLignes.querySelector(".twd-attente");
-    if (attente) { attente.remove(); }
-    var frag = document.createDocumentFragment();
-    for (var i = ls.length - 1; i >= 0; i--) {
-      var x = ls[i], tr = document.createElement("tr");
-      tr.className = x.c >= 500 ? "twd-5" : x.c >= 400 ? "twd-4" : "twd-ok";
-      cellule(tr, heure(x.t), "doux");
-      var td = cellule(tr, nomSite(x.s));
-      if (nbMachines > 1) { var sm = document.createElement("small"); sm.textContent = x.m; td.appendChild(sm); }
-      var req = cellule(tr, ((x.me || "") + " " + (x.ch || "")).trim() || "—");
-      req.className = "twd-req";
-      cellule(tr, x.c ? String(x.c) : "tcp", "n");
-      cellule(tr, ms(x.d), "n");
-      cellule(tr, taille(x.o), "n tw-tel-cache");
-      cellule(tr, x.cl ? (x.p ? x.p + " " : "") + x.cl : "—", "tw-tel-cache");
-      cellule(tr, x.l || "—", "tw-tel-cache doux");
-      frag.appendChild(tr);
-    }
-    corpsLignes.insertBefore(frag, corpsLignes.firstChild);
-    while (corpsLignes.children.length > MAXL) { corpsLignes.removeChild(corpsLignes.lastChild); }
-  }
-  if (caseErreurs && corpsLignes) {
-    caseErreurs.addEventListener("change", function () { corpsLignes.classList.toggle("twd-erreurs", caseErreurs.checked); });
-  }
-
   // --- Flux. ---
   function ajouter(p) {
-    serie.push({ t: p.t, n: p.n || 0, c: p.c || [0, 0, 0, 0, 0, 0], p50: p.p50, p95: p.p95, env: p.env || 0, sites: p.sites, ech: p.ech });
+    serie.push({ t: p.t, n: p.n || 0, c: p.c || [0, 0, 0, 0, 0, 0], p50: p.p50, p95: p.p95, env: p.env || 0, sites: p.sites });
     while (serie.length > N) { serie.shift(); }
   }
   function texteEtat() {
@@ -226,7 +209,6 @@
       serie = [];
       (d.histo || []).forEach(ajouter);
       dessiner(); chiffres(); classements(d.rangs);
-      if (corpsLignes && d.lignes && d.lignes.length) { corpsLignes.textContent = ""; lignes(d.lignes); }
       texteEtat();
       bPause.hidden = false; bReprendre.hidden = true;
     });
@@ -235,7 +217,7 @@
       try { d = JSON.parse(e.data); } catch (x) { return; }
       if (bandeau) { bandeau.classList.add("recu"); }
       ajouter(d);
-      dessiner(); chiffres(); classements(d.rangs); lignes(d.lignes);
+      dessiner(); chiffres(); classements(d.rangs);
     });
     src.addEventListener("fin", function (e) {
       var r = "";

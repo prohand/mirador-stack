@@ -59,6 +59,9 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		// Classements du trafic web : effacés avec leur ligne « site-heure ».
 		{`DELETE FROM trafic_web_heure_site WHERE heure < ?`, []any{t.Add(-traficweb.GardeHeures).Unix()}},
 		{`DELETE FROM trafic_web_jour WHERE jour < ?`, []any{t.Add(-traficweb.GardeHeures - 24*time.Hour).Unix()}},
+		// Trafic web, erreurs 5xx (SPEC § 219.17) : 24 h.
+		{`DELETE FROM trafic_web_erreur WHERE t < ?`, []any{t.Add(-traficweb.GardeErreurs).UnixMilli()}},
+		{`DELETE FROM trafic_web_erreur_perdues WHERE heure < ?`, []any{t.Add(-traficweb.GardeErreurs - time.Hour).Unix()}},
 	}
 	var total int64
 	for _, r := range requetes {

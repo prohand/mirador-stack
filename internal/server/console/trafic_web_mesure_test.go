@@ -97,6 +97,25 @@ func TestCoutTraficWeb(t *testing.T) {
 		}
 		t.Logf("%-5s : 1re ouverture %4d ms (%5.1f Mo alloués), 2e %4d ms", p, froid.Milliseconds(), float64(ms.TotalAlloc-avant)/1e6, chaud.Milliseconds())
 	}
+	// Pages rangées (SPEC § 219.15) : Sources, Réglages, et la page d'une
+	// machine avec son onglet « Trafic web » (dernière heure, filtrée).
+	for _, p := range []string{"/web-traffic/sources", "/settings/web-traffic", "/machines/web03"} {
+		var ms runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&ms)
+		avant := ms.TotalAlloc
+		d0 := time.Now()
+		code, _, _ := b.get(cl, p)
+		froid := time.Since(d0)
+		runtime.ReadMemStats(&ms)
+		d1 := time.Now()
+		b.get(cl, p)
+		chaud := time.Since(d1)
+		if code != 200 {
+			t.Errorf("%s : %d", p, code)
+		}
+		t.Logf("%-22s : 1re ouverture %4d ms (%5.1f Mo alloués), 2e %4d ms", p, froid.Milliseconds(), float64(ms.TotalAlloc-avant)/1e6, chaud.Milliseconds())
+	}
 }
 
 func containsTW(s, x string) bool { return strings.Contains(s, x) }

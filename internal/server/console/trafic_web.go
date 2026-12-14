@@ -41,6 +41,15 @@ import (
 // Droits : lecture pour la page (pas les comptes limités à un site) ;
 // administrateur pour les cases « Suivi », l'exclusion d'une machine et
 // l'effacement des données.
+//
+// Trois pages (demande du 14/12 « c'est le bazar », SPEC § 219.15) :
+//   - /web-traffic : ce qui se passe (chiffres, courbes, sites,
+//     classements), avec un bandeau d'une ligne si des sources sont à
+//     corriger ;
+//   - /web-traffic/sources : les journaux trouvés, en un seul tableau, ce
+//     qu'il faut corriger, les machines, les pages de métriques ;
+//   - /settings/web-traffic : chemins et adresses, ce qui est gardé,
+//     effacement.
 
 // periodeTW : une période proposée.
 type periodeTW struct {
@@ -116,6 +125,7 @@ type sourceTW struct {
 	Source, Libelle, Serveur, Format string
 	CleServeur                       string // nginx, apache… (Serveur : nom affiché)
 	Etat, Texte                      string // etat : lu, attente, illisible, droits, format, ignoree
+	TexteCourt                       string // état en quelques mots (tableau de la page Sources)
 	Lignes, Illisibles               string
 	Suivi                            bool
 	Duree, Hote                      bool    // le journal donne la durée, le nom du site
@@ -149,12 +159,14 @@ type donneesTW struct {
 	Sites               []ligneSiteTW
 	SitesCaches         int
 	Sources             []machineTW
+	Resume              resumeSourcesTW // bandeau de la page et onglet « Sources »
+	Onglet              ongletsTW
 	Vide                bool
 	Erreur              string
 	Retour              string // adresse de la page (retour des formulaires)
 	Direct              *donneesDirectTW
 	Classements         *classementsTW // lot 3 : classements horaires
-	// Réglage « Chemins, adresses et défilé » (carte des administrateurs).
+	// Réglage « Chemins, adresses et requêtes » (carte des administrateurs).
 	SansDetail    bool
 	Adresses      string // "", masquees, aucune
 	ChoixAdresses [][2]string
@@ -164,6 +176,10 @@ type donneesTW struct {
 
 func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("GET /web-traffic", c.lecture(c.pageTraficWeb))
+	c.mux.HandleFunc("GET /web-traffic/sources", c.lecture(c.pageSourcesTW))
+	c.mux.HandleFunc("GET /web-traffic/requests", c.lecture(c.pageRequetesTW))
+	c.mux.HandleFunc("GET /web-traffic/requests/live", c.lecture(c.fluxRequetesTW))
+	c.mux.HandleFunc("GET /settings/web-traffic", c.lecture(c.pageReglagesTW))
 	c.mux.HandleFunc("POST /web-traffic/source", c.admin(c.postSourceTW))
 	c.mux.HandleFunc("POST /web-traffic/machine", c.admin(c.postMachineTW))
 	c.mux.HandleFunc("POST /web-traffic/erase", c.admin(c.postEffacerTW))
@@ -215,7 +231,12 @@ func lienTW(v url.Values, cle, val string) string {
 }
 
 func (c *Console) donneesTraficWeb(q *req) donneesTW {
-	v := q.r.URL.Query()
+	return c.donneesTraficWebV(q, q.r.URL.Query(), true)
+}
+
+// donneesTraficWebV : données de la page pour des filtres donnés (aussi
+// l'onglet « Trafic web » d'une machine, sans les classements).
+func (c *Console) donneesTraficWebV(q *req, v url.Values, avecClassements bool) donneesTW {
 	d := donneesTW{Machine: filtreTW(v, "machine"), Serveur: filtreTW(v, "serveur"), Site: filtreTW(v, "site"),
 		Classes: [][2]string{{"2", "2xx"}, {"3", "3xx"}, {"4", "4xx"}, {"5", "5xx"}}}
 	choix := v.Get("periode")
@@ -235,6 +256,11 @@ func (c *Console) donneesTraficWeb(q *req) donneesTW {
 		d.Periodes = append(d.Periodes, lienFlux{q.V(x.Nom), lienTW(v, "periode", x.Cle), !enDirect && x.Cle == p.Cle})
 	}
 	d.Retour = lienTW(v, "", "")
+	d.Onglet = ongletsTW{Actif: "trafic", LienTrafic: d.Retour, LienSources: "/web-traffic/sources", LienRequetes: "/web-traffic/requests"}
+	if d.Machine != "" {
+		d.Onglet.LienSources += "?machine=" + url.QueryEscape(d.Machine)
+		d.Onglet.LienRequetes += "?machine=" + url.QueryEscape(d.Machine)
+	}
 	d.LienSansSite = lienTW(v, "site", "")
 	for _, k := range []string{"periode", "site"} {
 		if x := v.Get(k); x != "" {
@@ -262,7 +288,9 @@ func (c *Console) donneesTraficWeb(q *req) donneesTW {
 	lignes := rangerSitesTW(m.sites, m.octets, m.seaux)
 	// Classements horaires (gardés 30 jours : montrés même sans compteurs
 	// récents).
-	d.Classements = c.classementsHeuresTW(q, &d, p)
+	if avecClassements {
+		d.Classements = c.classementsHeuresTW(q, &d, p)
+	}
 	if len(lignes) == 0 {
 		d.Vide = true
 		return d
@@ -954,23 +982,6 @@ func (c *Console) serveursWebVus(ctx context.Context, t time.Time) int {
 	return int(es[0].Valeur)
 }
 
-// vueTraficWebMachine : bloc « Trafic web » de la page d'une machine.
-type vueTraficWebMachine struct {
-	ID                  int64
-	Exclue, AgentAncien bool
-	Sources             int // sources vues ces 5 dernières minutes
-}
-
-// traficWebMachine : une requête (cache 20 s) et la lecture des réglages.
-func (c *Console) traficWebMachine(ctx context.Context, m flotte.InfoMachine, t time.Time) *vueTraficWebMachine {
-	reg, _ := traficweb.Lire(ctx, c.db)
-	v := &vueTraficWebMachine{ID: m.ID, Exclue: reg.Exclue(m.ID), AgentAncien: !flotte.ACapacite(m.Capacites, protocole.CapaciteTraficWeb)}
-	if es, err := c.instant(ctx, `count(last_over_time(mirador_web_source_info{instance="`+echapperPromQL(m.Nom)+`"}[5m]))`, t); err == nil && len(es) > 0 {
-		v.Sources = int(es[0].Valeur)
-	}
-	return v
-}
-
 // --- Sources ---------------------------------------------------------------------------
 
 // sourcesTW : sources vues par les agents (dernières 5 min), sources
@@ -984,8 +995,7 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 	reg, _ := traficweb.Lire(ctx, c.db)
 	d.SansDetail, d.Adresses = reg.SansDetail, reg.Adresses
 	d.ExempleFormat = `$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent …`
-	d.ChoixAdresses = [][2]string{{traficweb.AdressesEntieres, q.T("entières")}, {traficweb.AdressesMasquees, q.T("masquées (192.0.2.x, IPv6 en /48)")},
-		{traficweb.AdressesAucune, q.T("non gardées")}}
+	d.ChoixAdresses = choixAdressesTW(q)
 	par := map[string]*machineTW{}
 	machine := func(nom string) *machineTW {
 		if m := par[nom]; m != nil {
@@ -1049,6 +1059,7 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 			}
 			s.Libelle = libelleSourceTW(q, s.Source)
 			s.Texte = texteEtatTW(q, s.Etat)
+			s.TexteCourt = texteCourtEtatTW(q, s.Etat)
 		}
 		sort.Slice(m.Sources, func(i, j int) bool { return m.Sources[i].Source < m.Sources[j].Source })
 		d.Sources = append(d.Sources, *m)
@@ -1056,6 +1067,8 @@ func (c *Console) sourcesTW(ctx context.Context, q *req, d *donneesTW) {
 	}
 	sort.Slice(d.Sources, func(i, j int) bool { return d.Sources[i].Nom < d.Sources[j].Nom })
 	slices.Sort(d.Machines)
+	d.Resume = resumerSourcesTW(d.Sources, d.Machine)
+	d.Onglet.ACorriger = d.Resume.ACorriger
 	for s := range serveurs {
 		d.Serveurs = append(d.Serveurs, s)
 	}
@@ -1094,15 +1107,30 @@ func texteEtatTW(q *req, etat string) string {
 	return etat
 }
 
+// texteCourtEtatTW : état à corriger en quelques mots (le détail est
+// dans la carte « À corriger »).
+func texteCourtEtatTW(q *req, etat string) string {
+	switch etat {
+	case "illisible":
+		return q.T("format non reconnu")
+	case "droits":
+		return q.T("pas le droit de lire")
+	case "format":
+		return q.T("format personnalisé refusé")
+	}
+	return texteEtatTW(q, etat)
+}
+
 // --- Actions (administrateur) ----------------------------------------------------------
 
-// retourTW : retour vers la page, en gardant ses filtres (adresse locale).
+// retourTW : retour vers la page d'où vient le formulaire, en gardant ses
+// filtres (adresse locale : pages du trafic web ou leurs réglages).
 func retourTW(q *req) string {
 	r := q.r.PostFormValue("retour")
-	if !strings.HasPrefix(r, "/web-traffic") || strings.ContainsAny(r, "\\\r\n") {
-		return "/web-traffic"
+	if !(strings.HasPrefix(r, "/web-traffic") || strings.HasPrefix(r, "/settings/web-traffic")) || strings.ContainsAny(r, "\\\r\n") {
+		return "/web-traffic/sources"
 	}
-	return r + "#sources"
+	return r
 }
 
 // ecrireReglagesTW : enregistre (audit), puis les agents relisent leur
@@ -1226,5 +1254,5 @@ func (c *Console) postEffacerTW(q *req) {
 			err = Auditer(q.r.Context(), c.db, q.qui(), "effacer_trafic_web", "mirador_web_*", "", "", q.ip.String(), q.t)
 		}
 	}
-	c.retour(q, "/web-traffic", err, q.T("données du trafic web effacées"))
+	c.retour(q, "/settings/web-traffic", err, q.T("données du trafic web effacées"))
 }

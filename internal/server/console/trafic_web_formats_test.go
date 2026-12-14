@@ -42,9 +42,19 @@ func TestTraficWebFormatsEtRepli(t *testing.T) {
 	}
 
 	// Aide sous la source illisible : lignes Apache à copier.
-	_, corps, _ := b.get(cl, "/web-traffic")
-	for _, a := range []string{"Format non reconnu. Régler le journal ainsi", "LogFormat &#34;%h %l %u %t", "Format personnalisé",
-		`action="/web-traffic/format"`, "Pages de métriques (si aucun journal n'est lisible)", `action="/web-traffic/fallback"`} {
+	// Page Sources (SPEC § 219.15) : carte « À corriger » de la source.
+	_, corps, _ := b.get(cl, "/web-traffic/sources")
+	for _, a := range []string{"Format non reconnu. Régler le journal ainsi", "LogFormat &#34;%h %l %u %t", "Ou saisir son format (format personnalisé)",
+		`action="/web-traffic/format"`, "Pages de métriques", `action="/web-traffic/fallback"`, "⚠ format non reconnu", "Corriger ↓",
+		// La ligne nginx longue défile dans son cadre (bug du 14/12) : plus
+		// dans une ligne du tableau.
+		`<tr class="tw-plus">`} {
+		if a == `<tr class="tw-plus">` {
+			if strings.Contains(corps, a) {
+				t.Error("aide encore dans le tableau")
+			}
+			continue
+		}
 		if !strings.Contains(corps, a) {
 			t.Errorf("page : %q absent", a)
 		}
@@ -53,20 +63,20 @@ func TestTraficWebFormatsEtRepli(t *testing.T) {
 	// Format personnalisé : compilé à la saisie, envoyé à l'agent.
 	web1 := strconv.FormatInt(idWeb1, 10)
 	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "machine": {web1}, "source": {"fichier:/srv/www/acces.log"},
-		"format": {`"%v %h %t \"%r\" %>s %O %D"`}, "retour": {"/web-traffic"}}
-	if code, _, h := b.post(cl, "/web-traffic/format", v); code != http.StatusSeeOther || h.Get("Location") != "/web-traffic#sources" {
+		"format": {`"%v %h %t \"%r\" %>s %O %D"`}, "retour": {"/web-traffic/sources"}}
+	if code, _, h := b.post(cl, "/web-traffic/format", v); code != http.StatusSeeOther || h.Get("Location") != "/web-traffic/sources" {
 		t.Fatalf("format : %d %s", code, h.Get("Location"))
 	}
 	if c := config(idWeb1); !strings.Contains(c, `"trafic_web_formats":{"fichier:/srv/www/acces.log":"\"%v %h %t \\\"%r\\\" %\u003es %O %D\""}`) {
 		t.Errorf("agent : %s", c)
 	}
-	if _, corps, _ = b.get(cl, "/web-traffic"); !strings.Contains(corps, `>saisi</span>`) {
+	if _, corps, _ = b.get(cl, "/web-traffic/sources"); !strings.Contains(corps, `>saisi</span>`) {
 		t.Error("format saisi : pastille absente")
 	}
 	// Format sans code de réponse : refusé, rien changé.
 	v.Set("format", "$remote_addr $request")
 	b.post(cl, "/web-traffic/format", v)
-	if _, corps, _ = b.get(cl, "/web-traffic"); !strings.Contains(corps, "Format refusé : le code de réponse manque") {
+	if _, corps, _ = b.get(cl, "/web-traffic/sources"); !strings.Contains(corps, "Format refusé : le code de réponse manque") {
 		t.Error("format sans code : pas de message")
 	}
 	if strings.Contains(config(idWeb1), "$remote_addr $request") {
@@ -88,7 +98,7 @@ func TestTraficWebFormatsEtRepli(t *testing.T) {
 	if c := config(idVps); !strings.Contains(c, `"trafic_web_repli":[{"serveur":"caddy","adresse":"http://127.0.0.1:2019/metrics"}]`) {
 		t.Errorf("agent : %s", c)
 	}
-	if _, corps, _ = b.get(cl, "/web-traffic"); !strings.Contains(corps, "lue : trafic compté depuis les métriques") {
+	if _, corps, _ = b.get(cl, "/web-traffic/sources"); !strings.Contains(corps, "lue : trafic compté depuis les métriques") {
 		t.Error("état de la page de métriques absent")
 	}
 	for _, mauvaise := range []string{"http://203.0.113.9/metrics", "http://caddy.lan:2019/metrics", "file:///etc/passwd", "https://127.0.0.1/"} {

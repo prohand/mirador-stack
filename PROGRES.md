@@ -2505,6 +2505,55 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.17 : **huit améliorations du trafic web** (14/12, « Fais
+  tout ») : boutons « Voir les requêtes… » en haut des alertes web ;
+  filtres repliés sur téléphone ; filtre **Pays** (GeoIP) et clic sur
+  un drapeau ; filtrer **sans recharger** la page (lignes gardées) ;
+  **p95 par site** en direct ; carte **Bloquer** une adresse (commandes
+  nftables et iptables à copier, jamais lancées par mirador) et ajout à
+  la **liste de blocage** pour 7 jours ; **Garder les erreurs 5xx 24 h**
+  (Réglages › Trafic web, **coupé par défaut**, vue « Erreurs 5xx
+  (24 h) ») ; **Créer une alerte** d'après le filtre (formulaire
+  pré-rempli). Mesures : agent 0,96 µs par 5xx gardée, 60 Ko au plus en
+  attente, une petite question au serveur toutes les 10 min quand le
+  réglage est coupé ; serveur ~195 o par 5xx en base (1 Mo au plus par
+  machine), vue 24 h lue en 62 ms au pire ; p95 par site : < 2 Ko/s de
+  plus page ouverte ; filtrer sans recharger : une page demandée par
+  changement. Migration 0060 (deux tables). Il faut le nouvel agent pour
+  les 5xx gardées (un ancien agent marche, sans elles). À essayer :
+  ouvrir une alerte « TraficWebErreurs » ; sur Requêtes HTTP, cliquer
+  une adresse puis « Bloquer » ; cocher « Garder les erreurs 5xx 24 h »
+  et regarder la vue le lendemain ; « Créer une alerte » sur un filtre
+  site + 5xx.
+- SPEC § 219.16 : **Trafic web › Requêtes HTTP** (14/12, demande « voir
+  toutes les requêtes en temps réel avec filtre »). Nouvel onglet entre
+  Trafic et Sources : requêtes une à une en direct, filtres (machine,
+  site, codes, méthode, chemin, client, logiciel, plus lent que), clic
+  sur une valeur pour filtrer, pause, vider, export CSV, 1 000 lignes
+  gardées. Le filtre part aux agents : toutes les requêtes qui passent
+  sont envoyées (200/s par machine au plus, au lieu de 50 au hasard).
+  Le défilé de la page Trafic est retiré (lien vers l'onglet). Mesures :
+  agent 1,2 µs par requête filtrée, relevé de 84 Ko/s au pire (limite
+  128 Kio) ; serveur 1,8 ms de CPU par seconde au pire (20 machines ×
+  200 lignes), hub 24 Mo au pire page ouverte ; navigateur 130 Ko/s au
+  pire. Rien de tout cela quand la page est fermée. Il faut le
+  nouvel agent pour le filtre côté agent (un ancien agent marche, en
+  échantillon). À essayer : ouvrir l'onglet, filtrer « Erreurs »,
+  cliquer une adresse, exporter.
+- SPEC § 219.15 : **Trafic web rangé en trois pages** (14/12, demande
+  « c'est le bazar », solution 1 choisie sur maquettes). Page
+  **Trafic** : surveillance seule, bandeau d'une ligne si une source est
+  à corriger. Page **Sources** (onglet à côté) : un seul tableau, à
+  corriger en haut, cartes « À corriger » avec les lignes à copier,
+  machines, pages de métriques. **Réglages › Trafic web** : chemins et
+  adresses, ce qui est gardé, effacement. Page d'une machine : onglet
+  **Trafic web** (dernière heure, sites, sources). Corrigé : la colonne
+  « Suivi » qui sortait de l'écran avec une longue ligne `log_format`.
+  Mesures (10 machines, 7 jours) : Sources 2 à 3 ms, Réglages 1 ms,
+  page Trafic inchangée ; page d'une machine 11 à 12 ms au lieu de 9 ms
+  à la 1re ouverture (+1,7 Mo passagers), 3 à 4 ms ensuite ; agent
+  inchangé. À regarder après la mise à jour : les trois pages et
+  l'onglet d'une machine qui a un serveur web.
 - SPEC § 219.14 : **Trafic web, lot 4 : formats personnalisés, repli
   sur les métriques, aide « à compléter »** (14/12). Carte « Sources
   trouvées » : sous une source illisible ou incomplète, ce qui manque et
@@ -3536,6 +3585,13 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   boucle d'une même panne : une seule alerte, sur la cause (SPEC § 220).
   Schéma : plus de switch non géré inventé (SPEC § 218). Serveur et
   agents à mettre à jour.
+- **0.10.0** (14/12) : **Trafic web** rangé en trois pages (Trafic,
+  Sources, Réglages, SPEC § 219.15) ; onglet **Requêtes HTTP** en direct
+  avec filtres (§ 219.16) ; huit améliorations (§ 219.17) : filtres sans
+  rechargement et repliables sur téléphone, filtre par pays, p95 par
+  site, « Créer une alerte » depuis un filtre, commandes nft / iptables
+  et ajout à la liste de blocage, erreurs 5xx gardées 24 h (option),
+  descriptions d'alertes plus claires. Serveur et agents à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

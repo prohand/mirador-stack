@@ -688,10 +688,59 @@ l'agent avec `--trafic-web` (droit de lecture sur les seuls dossiers des
 serveurs web). Conteneurs : rien à faire si le journal va vers la sortie
 standard.
 
+### Où trouver quoi
+
+| Page | Contenu |
+|---|---|
+| **Trafic web › Trafic** | chiffres, courbes, sites, classements, direct ; une ligne orange si une source est à corriger |
+| **Trafic web › Requêtes HTTP** | chaque requête, une à une, en direct, avec des filtres ; pause, export CSV |
+| **Trafic web › Sources** | tous les journaux trouvés (un tableau, ceux à corriger en haut), cartes « À corriger », machines (exclure), pages de métriques |
+| **Réglages › Trafic web** | chemins et adresses des clients, ce qui est gardé, effacement des données |
+| **Machine › onglet Trafic web** | dernière heure de la machine : chiffres, sites, sources (si elle en a) |
+
+### Voir chaque requête en direct
+
+Onglet **Requêtes HTTP** : les requêtes arrivent une à une, la plus
+récente en haut (les 1 000 dernières restent à l'écran).
+
+- **Filtres** : machine, site, codes (2xx… ou « Erreurs » = 4xx et 5xx),
+  méthode, chemin (contient), client (adresse exacte, ou son début
+  finissant par « . » : `203.0.113.`), logiciel (navigateurs, robots,
+  outils), plus lent que (ms).
+- **Cliquer une valeur** du tableau (machine, site, chemin, code,
+  client…) l'ajoute aux filtres ; le ✕ d'une puce la retire.
+- Le filtre part aux agents : ils envoient **toutes** les requêtes qui
+  y passent (200 par seconde et par machine au plus). Sans filtre, sur
+  un site très chargé, un échantillon est montré (message orange).
+- **Pause** fige l'écran (les requêtes reçues s'affichent à la reprise),
+  **Vider l'écran**, **Exporter (CSV)** les lignes à l'écran.
+- Arrêt tout seul après 15 min ou 30 s après avoir quitté la page. Rien
+  n'est gardé. Chemins sans paramètres, identifiants remplacés par
+  « … », adresses selon le réglage (Réglages › Trafic web).
+- Changer un filtre ne recharge pas la page : les lignes à l'écran qui
+  y passent restent. Sur téléphone, la barre est repliée : bouton
+  **Filtres (n)**.
+- **Pays** (si la GeoIP est active) : code en deux lettres (`FR`), ou
+  clic sur un drapeau.
+- **Bloquer** (filtre client = une adresse entière) : commandes
+  nftables et iptables à copier et lancer vous-même (mirador ne touche
+  à aucun pare-feu), ou **Ajouter à la liste de blocage (7 jours)** si
+  la liste est publiée (Flux bloqués › Mon réseau, où l'on peut la
+  retirer).
+- **Créer une alerte** : ouvre une règle pré-remplie (machine, site,
+  codes, lenteur) ; régler le seuil, tester, puis enregistrer.
+- **Erreurs 5xx (24 h)** : si la case « Garder les erreurs 5xx 24 h »
+  est cochée (Réglages › Trafic web, coupée par défaut), les réponses
+  5xx sont gardées une par une pendant 24 h (5 000 par machine au plus)
+  et se filtrent de même. Décocher les efface tout de suite.
+- Depuis une alerte web (erreurs, lenteur, balayage), un bouton ouvre
+  cette page déjà filtrée.
+
 ### Compléter un journal
 
-La carte **Sources trouvées** dit, pour chaque source, ce qui manque et
-donne les lignes à copier. Réglages conseillés, reconnus d'office :
+Sur la page **Sources**, chaque source à corriger ou à compléter a sa
+carte « À corriger » (lien « Corriger ↓ » dans le tableau) : ce qui
+manque et les lignes à copier. Réglages conseillés, reconnus d'office :
 
 - **nginx** (dans `http { }`) :
   ```nginx
@@ -720,7 +769,8 @@ donne les lignes à copier. Réglages conseillés, reconnus d'office :
 
 Un journal nginx ou Apache à un format maison : coller sa ligne
 `log_format` (la partie entre guillemets) ou `LogFormat` dans
-**Format personnalisé**, sous la source (administrateurs). Le format est
+« Ou saisir son format », dans la carte « À corriger » de la source
+(page Sources, administrateurs). Le format est
 vérifié tout de suite, puis envoyé à l'agent, qui l'essaie avant les
 formats reconnus d'office.
 
@@ -734,7 +784,8 @@ formats reconnus d'office.
 ### Pages de métriques (repli)
 
 Quand aucun journal d'un serveur n'est lisible, l'agent peut lire sa
-page de métriques (case **Pages de métriques**, par machine) :
+page de métriques (carte **Pages de métriques** de la page Sources :
+choisir la machine, le serveur, l'adresse) :
 
 | Serveur | À activer | Adresse type | Ce qui est compté |
 |---|---|---|---|
@@ -748,7 +799,7 @@ page de métriques (case **Pages de métriques**, par machine) :
   n'est lu ; l'état est montré à côté (« lue », « pas lue : le journal
   est lu », « injoignable »…).
 - Séries marquées `origine="metriques"`. Pas de classements horaires ni
-  de défilé depuis une page de métriques (pas de chemins ni d'adresses).
+  de requêtes une à une depuis une page de métriques (pas de chemins ni d'adresses).
 
 Vérifier depuis la machine (sortie à coller dans une nouvelle session) :
 

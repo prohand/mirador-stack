@@ -55,6 +55,9 @@ type Reglages struct {
 	// Replis : par machine, pages de métriques lues quand aucun journal
 	// du serveur n'est lu (Traefik, Caddy, stub_status de nginx).
 	Replis map[string][]config.RepliWeb `json:"replis,omitempty"`
+	// Erreurs24h : réponses 5xx gardées 24 h, une par une (SPEC § 219.17).
+	// Coupé par défaut : chemins et adresses gardés sur le serveur.
+	Erreurs24h bool `json:"erreurs_24h,omitempty"`
 }
 
 // Valeurs du réglage « Adresses des clients ».

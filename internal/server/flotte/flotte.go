@@ -116,6 +116,7 @@ func (f *Flotte) Routes(m *http.ServeMux) {
 	m.HandleFunc("POST "+protocole.CheminEvenement, f.recevoirEvenement)
 	m.HandleFunc("POST "+protocole.CheminCoupures, f.recevoirCoupures)
 	m.HandleFunc("POST "+protocole.CheminTraficWebHeure, f.recevoirHeuresWeb)
+	m.HandleFunc("POST "+protocole.CheminTraficWebErreurs, f.recevoirErreursWeb) // 5xx gardées 24 h (SPEC § 219.17)
 	m.HandleFunc("POST "+protocole.CheminToken, f.renouvelerToken)
 }
 

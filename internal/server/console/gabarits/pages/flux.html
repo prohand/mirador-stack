@@ -90,6 +90,10 @@
 {{if not .R.Actif}}{{template "code2fa"}}{{end}}
 <div class="ligne"><button name="action" value="reglages">{{t "Enregistrer"}}</button>{{if .R.Actif}}<button name="action" value="jeton" class="secondaire" data-code data-confirmer="{{t "Nouvelle adresse de lecture ? L'ancienne ne marchera plus (OPNsense et VPS à mettre à jour)."}}">{{if .R.Jeton}}{{t "Nouvelle adresse"}}{{else}}{{t "Créer l'adresse de lecture"}}{{end}}</button>{{end}}</div></form>{{end}}
 {{if .R.Actif}}<p class="aide"><small>{{if .R.Jeton}}{{t "Adresse de lecture créée (montrée une seule fois ; « Nouvelle adresse » pour en refaire une)."}}{{else}}{{t "Pas encore d'adresse de lecture : rien n'est lisible."}}{{end}} {{if .Ecartees}}{{.Ecartees}} {{t "adresse(s) écartée(s) (jamais bloquées)."}} {{end}}{{t "2 000 adresses au plus, liste recalculée toutes les 10 min."}}</small></p>{{end}}
+{{with .Ajouts}}<details class="bl-ajouts"><summary>{{len .}} {{accord (len .) "adresse(s) ajoutée(s) à la main"}}</summary>
+<table class="tableau-simple"><thead><tr><th>{{t "Adresse"}}</th><th>{{t "Jusqu'au"}}</th><th>{{t "Par"}}</th>{{if $.Admin}}<th></th>{{end}}</tr></thead><tbody>
+{{range .}}<tr><td><code>{{.IP}}</code></td><td>{{dateS .Jusqu}}</td><td>{{.Par}}</td>{{if $.Admin}}<td><form method="post" action="/blocked-flows/block">{{template "csrf" $.CSRF}}<input type="hidden" name="ip" value="{{.IP}}"><button name="action" value="retirer" class="secondaire petit">{{t "Retirer"}}</button></form></td>{{end}}</tr>{{end}}
+</tbody></table><p class="aide"><small>{{t "Ajoutées depuis Trafic web › Requêtes HTTP, 7 jours chacune."}}</small></p></details>{{end}}
 <details><summary>{{t "Comment l'utiliser"}}</summary>
 <p><b>OPNsense</b> {{t ": Pare-feu › Alias › Ajouter, type « URL Table (IPs) », adresse de lecture, mise à jour toutes les heures ; puis une règle « bloquer » qui utilise l'alias."}}</p>
 <p><b>VPS (nftables)</b>{{t ", une fois par VPS, à lancer vous-même (lire le script avant) :"}}</p>

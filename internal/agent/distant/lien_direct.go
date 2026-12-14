@@ -30,6 +30,9 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 	if l.Web != nil {
 		defer l.Web(false) // fin du direct : la capture du trafic web s'arrête
 	}
+	if l.FiltreWeb != nil {
+		defer l.FiltreWeb(nil)
+	}
 	complet, reseau := l.releveDirect, l.releveReseau
 	if complet == nil || reseau == nil {
 		r := l.Direct
@@ -86,17 +89,30 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		taille := protocole.TailleMaxDirect
 		if l.Web != nil {
 			if l.directWeb.Load() {
+				// Page Requêtes (SPEC § 219.16) : filtre pris pour la
+				// seconde suivante ; relevé plus gros permis (200 lignes).
+				f := l.directFiltre.Load()
+				if l.FiltreWeb != nil {
+					l.FiltreWeb(f)
+				}
 				d.Web = l.Web(true)
 				taille = protocole.TailleMaxDirectWeb
+				if f != nil || (d.Web != nil && d.Web.Requetes) {
+					taille = protocole.TailleMaxDirectRequetes
+				}
 			} else {
 				l.Web(false)
 			}
 		}
 		corps, err := json.Marshal(d)
+		// Trop gros (ne devrait pas arriver : pire cas mesuré 24 Ko pour 50
+		// lignes) : moitié moins de lignes, puis la seconde part sans le
+		// détail du trafic web plutôt que d'arrêter le direct.
+		for err == nil && len(corps) > taille && d.Web != nil && len(d.Web.Lignes) > 10 {
+			d.Web.Lignes = d.Web.Lignes[:len(d.Web.Lignes)/2]
+			corps, err = json.Marshal(d)
+		}
 		if err == nil && len(corps) > taille && d.Web != nil {
-			// Trop gros (ne devrait pas arriver : pire cas mesuré 24 Ko) :
-			// la seconde part sans le détail du trafic web plutôt que
-			// d'arrêter le direct.
 			d.Web = &protocole.DirectWeb{Vues: d.Web.Vues, Sites: d.Web.Sites, SansDetail: d.Web.SansDetail, SansAdresses: d.Web.SansAdresses}
 			corps, err = json.Marshal(d)
 		}
@@ -130,11 +146,22 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		reseau, web := protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
 		l.directReseau.Store(reseau)
 		l.directWeb.Store(web)
+		l.directFiltre.Store(filtreRequetes(resp.Header))
 		if err != nil || reste <= 0 {
 			l.Journal.Debug("direct : fin")
 			return
 		}
 	}
+}
+
+// filtreRequetes : filtre de la page Requêtes d'après la réponse du serveur
+// (nil : pas de page Requêtes).
+func filtreRequetes(h http.Header) *protocole.FiltreDirect {
+	if !protocole.LireModeRequetes(h.Get(protocole.EnteteDirectMode)) {
+		return nil
+	}
+	f := protocole.LireEnteteFiltre(h.Get(protocole.EnteteDirectFiltre))
+	return &f
 }
 
 // Signaler : une panne vue par l'agent (SPEC § 98) est envoyée au serveur,

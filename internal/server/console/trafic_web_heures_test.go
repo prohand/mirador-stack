@@ -46,8 +46,9 @@ func TestTraficWebClassements(t *testing.T) {
 	for _, a := range []string{`id="classements"`, "dernière heure complète", "/wp-login.php", "198.51.100.7", "203.0.113.66 ⚠", "robot zgrab",
 		"Pays : activer la GeoIP", "Masquer aussi l&#39;historique"} {
 		if a == "Masquer aussi l&#39;historique" {
-			// Réglage « entières » : bouton absent.
-			if strings.Contains(corps, a) || strings.Contains(corps, "mask-history") {
+			// Réglage « entières » : bouton absent (Réglages › Trafic web).
+			_, reg, _ := b.get(cl, "/settings/web-traffic")
+			if strings.Contains(reg, a) || strings.Contains(reg, "mask-history") || !strings.Contains(reg, "Adresses des clients") {
 				t.Error("bouton Masquer montré avec des adresses entières")
 			}
 			continue
@@ -75,12 +76,12 @@ func TestTraficWebClassements(t *testing.T) {
 	if code, _, _ := b.post(cl, "/web-traffic/detail", v); code != http.StatusSeeOther {
 		t.Fatalf("réglage : %d", code)
 	}
-	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); !strings.Contains(corps, "mask-history") {
+	if _, corps, _ = b.get(cl, "/settings/web-traffic"); !strings.Contains(corps, "mask-history") {
 		t.Fatal("bouton Masquer absent")
 	}
-	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "retour": {"/web-traffic?periode=1h"}}
+	v = url.Values{"csrf": {b.csrf(cl, "/settings/web-traffic")}, "retour": {"/settings/web-traffic"}}
 	// Refus : retour sans l'ancre (message en haut de la page).
-	if _, _, h := b.post(cl, "/web-traffic/mask-history", v); h.Get("Location") != "/web-traffic?periode=1h" {
+	if _, _, h := b.post(cl, "/web-traffic/mask-history", v); h.Get("Location") != "/settings/web-traffic" {
 		t.Errorf("retour : %s", h.Get("Location"))
 	}
 	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); !strings.Contains(corps, "198.51.100.7") {
@@ -88,7 +89,7 @@ func TestTraficWebClassements(t *testing.T) {
 	}
 	v.Set("confirmer", "1")
 	v.Set("csrf", b.csrf(cl, "/web-traffic"))
-	if _, _, h := b.post(cl, "/web-traffic/mask-history", v); h.Get("Location") != "/web-traffic?periode=1h#detail" {
+	if _, _, h := b.post(cl, "/web-traffic/mask-history", v); h.Get("Location") != "/settings/web-traffic#detail" {
 		t.Errorf("retour : %s", h.Get("Location"))
 	}
 	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); strings.Contains(corps, "198.51.100.7") || !strings.Contains(corps, "198.51.100.x") {

@@ -1027,7 +1027,7 @@ func (c *Console) pageMachine(q *req) {
 		var ech []alertes.Echantillon
 		d.Surv, ech = c.surveillanceL(ctx, m, q.t, q.l)
 		if c.traficWebActif() {
-			d.TraficWeb = c.traficWebMachine(ctx, m, q.t)
+			d.TraficWeb = c.traficWebMachine(ctx, q, m)
 		}
 		d.Identite = c.identiteL(ctx, m, ech, q.t, q.l)
 		d.Services = c.servicesMachineL(ctx, m, d.Surv, q.t, q.l)

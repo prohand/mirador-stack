@@ -121,12 +121,27 @@ type Lien struct {
 	// Web : trafic web de la seconde (nil : rien à relever) ; actif faux :
 	// fin de la capture.
 	Web func(actif bool) *protocole.DirectWeb
+	// FiltreWeb : filtre de la page Requêtes (SPEC § 219.16 ; nil : pas de
+	// page Requêtes) ; nil si l'agent ne lit pas le trafic web.
+	FiltreWeb func(*protocole.FiltreDirect)
+	// directFiltre : filtre demandé par le serveur (nil : pas de page
+	// Requêtes) ; mis à jour par chaque réponse du serveur.
+	directFiltre atomic.Pointer[protocole.FiltreDirect]
 	// HeuresWeb, HeuresWebRecues : classements horaires du trafic web à
 	// envoyer après un battement (SPEC § 219, lot 3) ; nil : rien.
 	HeuresWeb       func() []protocole.TraficWebHeure
 	HeuresWebRecues func(n int)
 	// sansHeuresWeb : le serveur ne connaît pas les classements horaires.
 	sansHeuresWeb atomic.Bool
+	// ErreursWeb, GarderErreursWeb : 5xx gardées 24 h par le serveur (SPEC
+	// § 219.17) : à envoyer ; réponse du serveur (garder ou non).
+	ErreursWeb       func() protocole.TraficWebErreurs
+	GarderErreursWeb func(oui bool)
+	// sansErreursWeb : le serveur ne connaît pas les 5xx gardées ;
+	// erreursWeb : le serveur les garde ; questionErreurs : prochaine
+	// question au serveur (Unix, secondes).
+	sansErreursWeb, erreursWeb atomic.Bool
+	questionErreurs            atomic.Int64
 	// Direct : releveur du direct (mirador-collector : processus lus chez son
 	// compagnon) ; nil : direct.Nouveau().
 	Direct *direct.Releveur
@@ -340,6 +355,7 @@ func (l *Lien) battre(ctx context.Context) error {
 	// Liaison revenue : coupures d'envoi signalées (SPEC § 195).
 	l.envoyerCoupures(ctx)
 	l.envoyerHeuresWeb(ctx)
+	l.envoyerErreursWeb(ctx)
 	return nil
 }
 
@@ -478,6 +494,7 @@ func (l *Lien) boucleConfig(ctx context.Context) {
 			if r.Direct > 0 && !l.enDirect.Load() {
 				l.directReseau.Store(r.DirectReseau)
 				l.directWeb.Store(r.DirectWeb)
+				l.directFiltre.Store(r.DirectFiltre)
 				l.enDirect.Store(true)
 				go l.boucleDirect(ctx)
 			}

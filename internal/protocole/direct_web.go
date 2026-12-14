@@ -17,7 +17,7 @@ import (
 const (
 	DirectWebSites   = 20  // sites par relevé (les plus actifs)
 	DirectWebListe   = 10  // entrées par classement
-	DirectWebLignes  = 50  // lignes du défilé
+	DirectWebLignes  = 50  // lignes du défilé (page Requêtes : DirectRequetesLignes)
 	DirectWebTexte   = 64  // site, client, logiciel…
 	DirectWebChemin  = 200 // chemin (sans « ? », identifiants masqués)
 	DirectWebNbSeaux = 9   // seaux de durée (mêmes bornes que les compteurs)
@@ -45,6 +45,14 @@ type DirectWeb struct {
 	// SansAdresses : adresses non gardées (seulement le logiciel).
 	SansDetail   bool `json:"sans_detail,omitempty"`
 	SansAdresses bool `json:"sans_adresses,omitempty"`
+	// Page Requêtes (SPEC § 219.16) : Requetes : les lignes sont celles qui
+	// passent le filtre Filtre (texte de FiltreDirect, vide : toutes), 200
+	// au plus ; Retenues : requêtes de la seconde qui le passent (plus que
+	// len(Lignes) : échantillon). Absents (ancien agent) : 50 lignes au
+	// hasard parmi toutes.
+	Requetes bool   `json:"requetes,omitempty"`
+	Filtre   string `json:"filtre,omitempty"`
+	Retenues int    `json:"retenues,omitempty"`
 }
 
 // DirectWebSite : un site pendant la seconde.
@@ -81,7 +89,12 @@ type DirectLigne struct {
 // Valider : bornes d'un relevé web reçu ; les textes sont nettoyés (une
 // ligne, sans caractère de contrôle, longueur bornée).
 func (w *DirectWeb) Valider() error {
-	if w.Vues < 0 || w.Vues > 10_000_000 || len(w.Sites) > DirectWebSites || len(w.Lignes) > DirectWebLignes {
+	maxLignes := DirectWebLignes
+	if w.Requetes {
+		maxLignes = DirectRequetesLignes // page Requêtes (SPEC § 219.16)
+	}
+	if w.Vues < 0 || w.Vues > 10_000_000 || len(w.Sites) > DirectWebSites || len(w.Lignes) > maxLignes ||
+		w.Retenues < 0 || w.Retenues > 10_000_000 || len(w.Filtre) > tailleMaxFiltre {
 		return errors.New("relevé web hors bornes")
 	}
 	for i := range w.Sites {

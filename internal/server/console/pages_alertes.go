@@ -169,8 +169,10 @@ type donneesAlerte struct {
 	LienRegle, ModeleRegle string
 	// LienSauf : « Ne plus alerter pour cette machine » (SPEC § 202), vide
 	// sans étiquette instance.
-	LienSauf   string
-	SSHConnue  bool // bouton « C'est moi » (connexion SSH, 27/11)
+	LienSauf  string
+	SSHConnue bool // bouton « C'est moi » (connexion SSH, 27/11)
+	// LiensWeb : alerte du trafic web : pages déjà filtrées (SPEC § 219.17).
+	LiensWeb   [][2]string // libellé, adresse
 	Machine    string
 	Etiquettes []etiquette
 	Sourdine   string
@@ -214,6 +216,9 @@ func (c *Console) pageAlerte(q *req) {
 	}
 	d := donneesAlerte{A: a, Machine: a.Machine(), EnCours: a.Etat != "resolue", Selecteur: selecteurSilence(&a)}
 	d.SSHConnue = a.Regle == "SshAdresseNouvelle" && a.Etiquettes.Get("adresse") != ""
+	if c.traficWebActif() {
+		d.LiensWeb = liensAlerteWeb(q, a.Regle, a.Etiquettes)
+	}
 	if inc := c.incidentPar(q.r.Context(), a.ID, q.t); inc != nil && len(inc.Alertes) > 1 {
 		inc.traduire(q.l)
 		d.Incident = inc

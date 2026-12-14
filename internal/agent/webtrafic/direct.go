@@ -19,6 +19,9 @@ import (
 // une « seconde » (compteurs par site, petits classements, 50 lignes au
 // plus tirées au hasard), que le direct de l'agent envoie et vide chaque
 // seconde. Le reste du temps : un seul test d'un booléen par requête.
+//
+// Page Requêtes (SPEC § 219.16) : le serveur donne un filtre (FiltrerDirect) ;
+// les lignes sont alors choisies parmi celles qui le passent, 200 au plus.
 
 // Bornes d'une seconde (mémoire : quelques centaines de Kio au pire).
 const (
@@ -55,6 +58,13 @@ type captureDirect struct {
 	listes [nbListes]map[string]*compteSeconde
 	lignes []protocole.DirectLigne
 	alea   uint64 // tirage des lignes gardées (xorshift)
+	// filtre : page Requêtes (nil : 50 lignes au hasard parmi toutes) ;
+	// retenues : requêtes de la seconde qui le passent. suivant : filtre
+	// demandé par le serveur, pris au début de la seconde suivante (une
+	// seconde ne mélange pas deux filtres).
+	filtre   *protocole.FiltreDirect
+	retenues int
+	suivant  atomic.Pointer[protocole.FiltreDirect]
 }
 
 func (c *captureDirect) vider() {
@@ -64,6 +74,8 @@ func (c *captureDirect) vider() {
 		c.listes[i] = map[string]*compteSeconde{}
 	}
 	c.lignes = c.lignes[:0]
+	c.retenues = 0
+	c.filtre = c.suivant.Load()
 }
 
 // hasard : nombre pseudo-aléatoire (choix des lignes gardées ; rien de secret).
@@ -133,10 +145,19 @@ func (c *captureDirect) ajouter(r *Requete, serveur string, o *Options, maintena
 	l := protocole.DirectLigne{T: maintenant.UnixMilli(), Site: nom, Methode: methodeDirect(r.Methode), Chemin: chemin,
 		Code: r.Code, Duree: r.Duree, Octets: r.Envoye, Client: client, Logiciel: familleLogiciel(r.Logiciel)}
 	// Échantillon au hasard de taille fixe (« réservoir ») : chaque requête
-	// de la seconde a la même chance d'être montrée.
-	if len(c.lignes) < protocole.DirectWebLignes {
+	// de la seconde a la même chance d'être montrée. Page Requêtes : parmi
+	// celles qui passent le filtre seulement, 200 au plus.
+	taille, parmi := protocole.DirectWebLignes, c.vues
+	if c.filtre != nil {
+		if !c.filtre.Accepte(&l) {
+			return
+		}
+		c.retenues++
+		taille, parmi = protocole.DirectRequetesLignes, c.retenues
+	}
+	if len(c.lignes) < taille {
 		c.lignes = append(c.lignes, l)
-	} else if j := c.hasard() % uint64(c.vues); j < protocole.DirectWebLignes { // #nosec G115 -- vues > DirectWebLignes > 0 ici
+	} else if j := c.hasard() % uint64(parmi); j < uint64(taille) { // #nosec G115 -- parmi > taille > 0 ici
 		c.lignes[j] = l
 	}
 }
@@ -163,6 +184,9 @@ func (c *captureDirect) relever(o *Options) *protocole.DirectWeb {
 		c.vider()
 	}
 	w := &protocole.DirectWeb{Vues: c.vues, SansDetail: o.SansDetail, SansAdresses: o.Adresses == AdressesAucune}
+	if c.filtre != nil {
+		w.Requetes, w.Filtre, w.Retenues = true, c.filtre.Texte(), c.retenues
+	}
 	for _, s := range c.sites {
 		w.Sites = append(w.Sites, *s)
 	}
@@ -245,6 +269,16 @@ func (l *Lecteur) ReleverDirect(actif bool) *protocole.DirectWeb {
 		return nil
 	}
 	return l.direct.relever(&l.opt)
+}
+
+// FiltrerDirect : filtre de la page Requêtes (nil : pas de page Requêtes),
+// appliqué à partir de la seconde suivante.
+func (l *Lecteur) FiltrerDirect(f *protocole.FiltreDirect) {
+	if f != nil {
+		x := *f
+		f = &x // copie : l'appelant peut réutiliser la sienne
+	}
+	l.direct.suivant.Store(f)
 }
 
 // --- Mise en forme -------------------------------------------------------------------

@@ -5,7 +5,6 @@ package console
 import (
 	"errors"
 	"strconv"
-	"strings"
 	"time"
 
 	"mirador-stack/internal/server/traficweb"
@@ -55,7 +54,7 @@ func heuresTW(p periodeTW, t time.Time) (debut, fin time.Time) {
 func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classementsTW {
 	k := &classementsTW{}
 	if d.SansDetail {
-		return nil // réglage « Chemins, adresses et défilé » coupé : rien n'est rangé
+		return nil // réglage « Chemins, adresses et requêtes » coupé : rien n'est rangé
 	}
 	ctx := q.r.Context()
 	f := traficweb.FiltreHeures{Site: d.Site, Serveur: d.Serveur}
@@ -153,7 +152,6 @@ func (c *Console) postMasquerTW(q *req) {
 				"", reg.Adresses+" ("+strconv.FormatInt(n, 10)+")", q.ip.String(), q.t)
 		}
 	}
-	vers := retourTW(q)
-	vers = vers[:strings.LastIndexByte(vers, '#')+1] + "detail" // carte du réglage
+	vers := retourTW(q) + "#detail" // carte du réglage
 	c.retour(q, vers, err, q.Tf("historique des adresses mis au réglage : %d lignes changées", n))
 }

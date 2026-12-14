@@ -189,6 +189,23 @@ func (a *Agent) ReleveWeb(actif bool) *protocole.DirectWeb {
 	return nil
 }
 
+// filtreWeb : collecteur qui sait filtrer les lignes du direct (page
+// Requêtes, SPEC § 219.16).
+type filtreWeb interface {
+	FiltrerDirect(f *protocole.FiltreDirect)
+}
+
+// FiltreWeb : filtre de la page Requêtes pour les secondes suivantes (nil :
+// pas de page Requêtes).
+func (a *Agent) FiltreWeb(f *protocole.FiltreDirect) {
+	for _, c := range a.collecteurs {
+		if d, ok := c.(filtreWeb); ok {
+			d.FiltrerDirect(f)
+			return
+		}
+	}
+}
+
 // heuresWeb : collecteur qui garde les classements horaires du trafic web
 // (SPEC § 219, lot 3).
 type heuresWeb interface {
@@ -211,6 +228,32 @@ func (a *Agent) HeuresWebRecues(n int) {
 	for _, c := range a.collecteurs {
 		if h, ok := c.(heuresWeb); ok {
 			h.HeuresRecues(n)
+			return
+		}
+	}
+}
+
+// erreursWeb : collecteur qui garde les 5xx pour le serveur (SPEC § 219.17).
+type erreursWeb interface {
+	GarderErreurs(oui bool)
+	Erreurs5xx() protocole.TraficWebErreurs
+}
+
+// ErreursWeb : 5xx à envoyer au serveur (vide sans trafic web).
+func (a *Agent) ErreursWeb() protocole.TraficWebErreurs {
+	for _, c := range a.collecteurs {
+		if e, ok := c.(erreursWeb); ok {
+			return e.Erreurs5xx()
+		}
+	}
+	return protocole.TraficWebErreurs{}
+}
+
+// GarderErreursWeb : réponse du serveur (garder les 5xx ou non).
+func (a *Agent) GarderErreursWeb(oui bool) {
+	for _, c := range a.collecteurs {
+		if e, ok := c.(erreursWeb); ok {
+			e.GarderErreurs(oui)
 			return
 		}
 	}

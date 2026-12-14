@@ -270,3 +270,85 @@ func TestBoucleDirectWeb(t *testing.T) {
 		t.Errorf("capture non arrêtée : actif %v, %d arrêt(s)", actif.Load(), arrets.Load())
 	}
 }
+
+// Page Requêtes (SPEC § 219.16) : le mode « requetes » et le filtre de la
+// configuration puis des réponses arrivent au lecteur ; le relevé peut
+// porter 200 lignes ; à la fin du direct, plus de filtre.
+func TestBoucleDirectRequetes(t *testing.T) {
+	var envois atomic.Int32
+	var lignes []int
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case protocole.CheminConfig:
+			w.Header().Set(protocole.EnteteDirect, "30")
+			w.Header().Set(protocole.EnteteDirectMode, "web,requetes")
+			w.Header().Set(protocole.EnteteDirectFiltre, "codes=err")
+			w.WriteHeader(http.StatusNotModified)
+		case protocole.CheminDirect:
+			var d protocole.Direct
+			_ = json.NewDecoder(r.Body).Decode(&d)
+			mu.Lock()
+			if d.Web != nil {
+				lignes = append(lignes, len(d.Web.Lignes))
+			}
+			mu.Unlock()
+			n := envois.Add(1)
+			reste := "5"
+			if n == 1 {
+				w.Header().Set(protocole.EnteteDirectMode, "web,requetes")
+				w.Header().Set(protocole.EnteteDirectFiltre, "site=a.example.org")
+			} else {
+				w.Header().Set(protocole.EnteteDirectMode, protocole.DirectModeWeb) // la page Requêtes est fermée
+			}
+			if n >= 3 {
+				reste = "0"
+			}
+			w.Header().Set(protocole.EnteteDirect, reste)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+	var filtres []string
+	l := &Lien{Cfg: config.Agent{Serveur: srv.URL}, Token: "t", Client: srv.Client(), Journal: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		releveDirect: func(time.Time) protocole.Direct { return protocole.Direct{CPU: 1} },
+		releveReseau: func(time.Time) protocole.Direct { return protocole.Direct{NetRecu: 1, Reseau: true} },
+		Web: func(a bool) *protocole.DirectWeb {
+			if !a {
+				return nil
+			}
+			// 200 lignes aux chemins longs : plus que la limite d'avant (48 Kio).
+			// Relevé sans le mode requetes quand le dernier filtre donné est nil.
+			w := &protocole.DirectWeb{Vues: 300, Requetes: filtres[len(filtres)-1] != "nil", Retenues: 300}
+			for i := 0; i < protocole.DirectRequetesLignes; i++ {
+				w.Lignes = append(w.Lignes, protocole.DirectLigne{Site: "a.example.org", Chemin: "/" + strings.Repeat("x", 190), Code: 500, Duree: 0.1})
+			}
+			return w
+		},
+		FiltreWeb: func(f *protocole.FiltreDirect) {
+			if f == nil {
+				filtres = append(filtres, "nil")
+			} else {
+				filtres = append(filtres, f.Texte())
+			}
+		}}
+	r := &Recuperateur{URL: srv.URL + protocole.CheminConfig, Token: "t", Client: srv.Client(), DirectActif: l.enDirect.Load}
+	if _, err := r.Recuperer(context.Background()); err != ErrInchange || r.DirectFiltre == nil || r.DirectFiltre.Code != "err" {
+		t.Fatalf("configuration : filtre %+v (%v)", r.DirectFiltre, err)
+	}
+	l.directWeb.Store(r.DirectWeb)
+	l.directReseau.Store(r.DirectReseau)
+	l.directFiltre.Store(r.DirectFiltre)
+	l.enDirect.Store(true)
+	l.boucleDirect(context.Background())
+	mu.Lock()
+	defer mu.Unlock()
+	if got := strings.Join(filtres, " | "); got != "codes=err | site=a.example.org | nil | nil" {
+		t.Errorf("filtres donnés au lecteur : %s", got)
+	}
+	// 1er et 2e envois : 200 lignes (limite du mode requetes) ; 3e : mode
+	// web seul, limite d'avant : moins de lignes plutôt que rien.
+	if len(lignes) != 3 || lignes[0] != protocole.DirectRequetesLignes || lignes[1] != protocole.DirectRequetesLignes || lignes[2] == 0 || lignes[2] >= protocole.DirectRequetesLignes {
+		t.Errorf("lignes envoyées : %v", lignes)
+	}
+}

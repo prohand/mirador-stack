@@ -479,8 +479,8 @@ func ReglesMirador() []Regle {
 			Pour:    Duree(5 * time.Minute),
 			Gravite: Avertissement,
 			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) répond {{ $value | humanize }} % d'erreurs 5xx",
-			Description: "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir la page " +
-				"Trafic web (en direct, « Erreurs seulement ») et les logs de l'application derrière le proxy."}),
+			Description: "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir les requêtes " +
+				"en erreur (bouton en haut de l'alerte, page Trafic web › Requêtes HTTP) et les logs de l'application derrière le proxy."}),
 		m(Regle{Nom: "TraficWebLent", Groupe: "web",
 			Expr: `histogram_quantile(0.95, sum by (instance, site, serveur, le) (rate(mirador_web_duree_secondes_bucket[10m]))) > 0.8` +
 				` and on (instance, site, serveur) sum by (instance, site, serveur) (rate(mirador_web_duree_secondes_count[10m])) * 60 >= 10`,
@@ -512,7 +512,7 @@ func ReglesMirador() []Regle {
 			Gravite: Info,
 			Resume:  "Journal d'accès illisible sur {{ $labels.instance }} : {{ $labels.source }}",
 			Description: "Plus de 10 % des lignes ne sont pas reconnues depuis 30 min : format personnalisé ? Voir la " +
-				"carte « Sources trouvées » de la page Trafic web (« Ne plus lire » pour arrêter)."}),
+				"page Trafic web › Sources, carte « À corriger » (« Ne plus lire » pour arrêter)."}),
 		m(Regle{Nom: "PointsEcartes", Groupe: "mirador", Intervalle: Duree(5 * time.Minute),
 			Expr:    `sum by (instance, raison) (increase(mirador_machine_points_ecartes_total[15m])) > 0`,
 			Pour:    Duree(15 * time.Minute),

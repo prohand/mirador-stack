@@ -676,10 +676,57 @@ machine.
 with `--trafic-web` (read access to the web servers' folders only).
 Containers: nothing to do if the access log goes to standard output.
 
+### Where to find what
+
+| Page | Content |
+|---|---|
+| **Web traffic › Traffic** | figures, charts, sites, rankings, live view; an orange line when a source needs fixing |
+| **Web traffic › HTTP requests** | every request, one by one, live, with filters; pause, CSV export |
+| **Web traffic › Sources** | every log found (one table, those to fix on top), “To fix” cards, machines (exclude), metrics pages |
+| **Settings › Web traffic** | client paths and addresses, what is kept, data erasing |
+| **Machine › Web traffic tab** | the machine's last hour: figures, sites, sources (when it has some) |
+
+### Seeing every request live
+
+**HTTP requests** tab: requests come in one by one, newest at the top
+(the last 1,000 stay on screen).
+
+- **Filters**: machine, site, codes (2xx… or “Errors” = 4xx and 5xx),
+  method, path (contains), client (exact address, or its start ending
+  with “.”: `203.0.113.`), software (browsers, bots, tools), slower
+  than (ms).
+- **Click a value** in the table (machine, site, path, code, client…)
+  to add it to the filters; the ✕ of a chip removes it.
+- The filter goes to the agents: they send **every** request that
+  matches (at most 200 per second and per machine). Without a filter,
+  on a very busy site, a sample is shown (orange message).
+- **Pause** freezes the screen (requests received show up on resume),
+  **Clear screen**, **Export (CSV)** the lines on screen.
+- Stops by itself after 15 min or 30 s after leaving the page. Nothing
+  is kept. Paths without parameters, identifiers replaced with “…”,
+  addresses according to the setting (Settings › Web traffic).
+- Changing a filter does not reload the page: lines on screen that match
+  stay. On a phone, the bar is folded: **Filters (n)** button.
+- **Country** (when GeoIP is on): two-letter code (`FR`), or click a
+  flag.
+- **Block** (client filter = one full address): nftables and iptables
+  commands to copy and run yourself (mirador touches no firewall), or
+  **Add to the blocklist (7 days)** when the list is published (Blocked
+  flows › My network, where it can be removed).
+- **Create an alert**: opens a prefilled rule (machine, site, codes,
+  slowness); set the threshold, test, then save.
+- **5xx errors (24 h)**: when “Keep 5xx errors for 24 h” is checked
+  (Settings › Web traffic, off by default), 5xx responses are kept one
+  by one for 24 h (5,000 per machine at most) and can be filtered the
+  same way. Unchecking erases them at once.
+- From a web alert (errors, slowness, scan), a button opens this page
+  already filtered.
+
 ### Completing a log
 
-The **Sources found** card says, for each source, what is missing and
-gives the lines to copy. Recommended settings, recognised out of the box:
+On the **Sources** page, each source to fix or complete has its “To fix”
+card (“Fix ↓” link in the table): what is missing and the lines to copy.
+Recommended settings, recognised out of the box:
 
 - **nginx** (inside `http { }`):
   ```nginx
@@ -707,8 +754,8 @@ gives the lines to copy. Recommended settings, recognised out of the box:
 ### Custom format
 
 An nginx or Apache log with a home-made format: paste its `log_format`
-line (the quoted part) or `LogFormat` into **Custom format**, under the
-source (administrators). The format is checked straight away, then sent
+line (the quoted part) or `LogFormat` into “Or enter its format”, in the
+source's “To fix” card (Sources page, administrators). The format is checked straight away, then sent
 to the agent, which tries it before the built-in formats.
 
 - Required: the status code (`$status`, `%>s`).
@@ -721,7 +768,8 @@ to the agent, which tries it before the built-in formats.
 ### Metrics pages (fallback)
 
 When no log of a server is readable, the agent can read its metrics
-page (**Metrics pages**, per machine):
+page (**Metrics pages** card of the Sources page: pick the machine, the
+server, the address):
 
 | Server | To enable | Typical address | What is counted |
 |---|---|---|---|
@@ -735,7 +783,7 @@ page (**Metrics pages**, per machine):
   state is shown next to it ("read", "not read: the log is read",
   "unreachable"…).
 - Series tagged `origine="metriques"`. No hourly rankings and no live
-  feed from a metrics page (no paths, no addresses).
+  requests from a metrics page (no paths, no addresses).
 
 Check from the machine (paste the output into a new session):
 

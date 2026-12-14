@@ -53,18 +53,26 @@ func TestTraficWebEnAnglais(t *testing.T) {
 	b.metriquesSimulees(t, seriesTraficWebTest())
 	b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/"}})
 	b.post(cl, "/settings/interface/modules", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}})
-	_, c, _ := b.get(cl, "/web-traffic")
-	if i := strings.Index(c, "<main>"); i >= 0 {
-		c = c[i:]
-	}
-	for _, a := range []string{"Web traffic", "Requests per minute", "Sources found", "no read access", "Erase web traffic data", "Server errors (5xx)"} {
-		if !strings.Contains(c, a) {
-			t.Errorf("%q absent", a)
+	// Trois pages (SPEC § 219.15) : Trafic, Sources, Réglages › Trafic web.
+	for chemin, mots := range map[string][]string{
+		"/web-traffic":          {"Web traffic", "Requests per minute", "Server errors (5xx)", "1 source to fix", "See the sources"},
+		"/web-traffic/sources":  {"Sources found", "no read access", "To fix", "Metrics pages"},
+		"/settings/web-traffic": {"Erase web traffic data", "Client addresses", "What is kept"},
+	} {
+		_, c, _ := b.get(cl, chemin)
+		if i := strings.Index(c, "<main>"); i >= 0 {
+			c = c[i:]
 		}
-	}
-	for _, a := range []string{"Requêtes", "Sources trouvées", "Effacer", "pas le droit", "Erreurs serveur", "reçu", "médiane", "pointe"} {
-		if i := strings.Index(c, a); i >= 0 {
-			t.Errorf("français restant %q (…%s…)", a, c[max(0, i-80):min(len(c), i+len(a)+20)])
+		for _, a := range mots {
+			if !strings.Contains(c, a) {
+				t.Errorf("%s : %q absent", chemin, a)
+			}
+		}
+		for _, a := range []string{"Requêtes", "Sources trouvées", "Effacer", "pas le droit", "Erreurs serveur", "reçu", "médiane", "pointe",
+			"à corriger", "Corriger", "Voir les sources", "Ce qui est gardé", "Pages de métriques"} {
+			if i := strings.Index(c, a); i >= 0 {
+				t.Errorf("%s : français restant %q (…%s…)", chemin, a, c[max(0, i-80):min(len(c), i+len(a)+20)])
+			}
 		}
 	}
 }

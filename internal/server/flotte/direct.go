@@ -236,7 +236,14 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var d protocole.Direct
-	if err := lireJSONTaille(r, &d, protocole.TailleMaxDirectWeb); err != nil {
+	// Page Requêtes (SPEC § 219.16) : 200 lignes, relevé plus gros permis.
+	// Aussi pendant la seconde qui suit sa fermeture (relevé fait avec le
+	// filtre) : tant qu'une page Trafic web regarde.
+	limite := protocole.TailleMaxDirectWeb
+	if strings.Contains(f.opt.Direct.Mode(m.ID), protocole.DirectModeWeb) {
+		limite = protocole.TailleMaxDirectRequetes
+	}
+	if err := lireJSONTaille(r, &d, limite); err != nil {
 		erreur(w, http.StatusBadRequest, "relevé illisible")
 		return
 	}
@@ -271,5 +278,8 @@ func (f *Flotte) recevoirDirect(w http.ResponseWriter, r *http.Request) {
 func ecrireModeDirect(w http.ResponseWriter, h *direct.Hub, machine int64) {
 	if m := h.Mode(machine); m != "" { // réseau, trafic web (SPEC § 219, lot 2)
 		w.Header().Set(protocole.EnteteDirectMode, m)
+		if f := h.Filtre(machine); f != "" && strings.Contains(m, protocole.DirectModeRequetes) {
+			w.Header().Set(protocole.EnteteDirectFiltre, f) // page Requêtes (SPEC § 219.16)
+		}
 	}
 }

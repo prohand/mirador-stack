@@ -354,6 +354,12 @@ func (c *Console) pageNouvelleRegle(q *req) {
 		Intervalle: alertes.Duree(time.Minute)}
 	// Machines : sélecteur commun (SPEC § 216), rien du parc dans la page.
 	d := donneesFormRegle{R: r, Nouvelle: true, Modeles: modelesRegles}
+	// Depuis Trafic web › Requêtes HTTP (SPEC § 219.17) : formulaire complet
+	// pré-rempli d'après le filtre ; rien n'est enregistré avant « Enregistrer ».
+	if q.r.URL.Query().Get("depuis") == "requetes" {
+		d.R = regleDepuisRQ(q.r.URL.Query())
+		c.flash(q, "règle préparée d'après le filtre (formulaire complet plus bas) : régler le seuil, tester, puis enregistrer", "")
+	}
 	c.rendre(q, "regle-nouvelle", "Nouvelle règle", "regles", d)
 }
 
