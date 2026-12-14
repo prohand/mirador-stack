@@ -2505,6 +2505,18 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 220 : **conteneurs en boucle d'une même panne = une seule
+  alerte, sur la cause** (demande du 14/12, incident LAPI CrowdSec sur
+  « mail »). Dépendances Compose lues par l'agent, et à la main dans
+  Alertes › Silences et dépendances › Dépendances des conteneurs :
+  `mail/crowdsec -> sonde:LAPI CrowdSec` (régler le code attendu de la
+  sonde à 401). Impactés marqués, non envoyés ; « LAPI CrowdSec
+  injoignable → crowdsec et cs-firewall-bouncer en boucle » + dernière
+  ligne « fatal » / « error ». Dépendance inconnue : une alerte par
+  conteneur. Mesures : graphe 2,9 ms par minute (2 000 conteneurs), tour
+  0,78 ms toutes les 5 s (200 conteneurs en boucle). À essayer après la
+  mise à jour du serveur et de l'agent de « mail » : écrire la ligne,
+  puis me dire si le compteur « Dépendances Compose lues » est > 0.
 - SPEC § 219.11 : **Trafic web, lot 1** (détection, formats, compteurs
   par minute, page historique, désactivation). À essayer après la mise à
   jour du serveur et des agents :

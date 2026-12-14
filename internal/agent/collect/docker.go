@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -228,6 +229,15 @@ func (d *Docker) Collecter(b *metrics.Batch) error {
 			}
 			b.Add("node_docker_container_info", 1, base[0], base[1], metrics.L("image", img))
 		}
+		// Service Compose et ses dépendances (« depends_on »), pour réunir
+		// les conteneurs en boucle d'une même panne (SPEC § 220). Une série
+		// par conteneur Compose ; « ! » : label illisible (le serveur garde
+		// alors une alerte par conteneur).
+		if svc := c.Labels["com.docker.compose.service"]; svc != "" && nomCompose(svc) {
+			deps := dependancesCompose(c.Labels["com.docker.compose.depends_on"])
+			b.Add("node_docker_container_compose_info", 1, base[0], base[1], metrics.L("service", svc),
+				metrics.L("depends_on", deps))
+		}
 		b.Add("node_docker_container_oom_killed", bool01(det.State.OOMKilled), base[:]...)
 		if h := det.State.Health; h != nil && (h.Status == "healthy" || h.Status == "unhealthy") {
 			b.Add("node_docker_container_healthy", bool01(h.Status == "healthy"), base[:]...)
@@ -381,4 +391,55 @@ func texteSante(s string) string {
 		}
 	}
 	return "(sortie vide)"
+}
+
+// Bornes du label « depends_on » de Compose.
+const (
+	maxDependancesCompose = 20
+	maxNomCompose         = 64
+)
+
+// nomCompose : nom de service Compose accepté (lettres, chiffres, « . _ - »).
+func nomCompose(s string) bool {
+	if s == "" || len(s) > maxNomCompose {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// dependancesCompose : services dont dépend le conteneur, d'après le label
+// « com.docker.compose.depends_on » (« crowdsec:service_started:false,
+// redis:service_healthy:true »), triés et séparés par des virgules. Vide :
+// aucune dépendance (ou Compose trop ancien pour poser ce label). « ! » :
+// label illisible (nom invalide, trop de dépendances) : le serveur ne
+// devine rien et garde une alerte par conteneur.
+func dependancesCompose(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ""
+	}
+	parties := strings.Split(v, ",")
+	if len(parties) > maxDependancesCompose {
+		return "!"
+	}
+	vus := map[string]bool{}
+	noms := make([]string, 0, len(parties))
+	for _, p := range parties {
+		nom, _, _ := strings.Cut(strings.TrimSpace(p), ":")
+		if !nomCompose(nom) {
+			return "!"
+		}
+		if !vus[nom] {
+			vus[nom] = true
+			noms = append(noms, nom)
+		}
+	}
+	slices.Sort(noms)
+	return strings.Join(noms, ",")
 }

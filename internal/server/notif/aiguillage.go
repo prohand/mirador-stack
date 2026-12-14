@@ -41,6 +41,10 @@ type Options struct {
 	// Changement : dernier changement de la machine dans l'heure qui
 	// précède le début de l'alerte (SPEC § 47), texte court ; nil : aucun.
 	Changement func(ctx context.Context, machine string, avant time.Time) (quand time.Time, texte string, ok bool)
+	// Conteneurs : conteneurs vus par les agents, pour réunir les
+	// conteneurs en boucle d'une même panne (SPEC § 220) ; nil : une
+	// alerte par conteneur.
+	Conteneurs ChercheurConteneurs
 }
 
 type suivi struct {
@@ -78,6 +82,10 @@ type Aiguilleur struct {
 	deplacees map[uint64]string
 	sitesBas  map[string]SiteInjoignable // sites injoignables au dernier tour
 	prep      *Actives                   // alertes actives rangées pour la sourdine (une fois par tour)
+	// Conteneurs en boucle d'une même panne (SPEC § 220) : graphe relu
+	// chaque minute, décisions refaites à chaque tour.
+	graphe *grapheConteneurs
+	reg    *regroupement
 }
 
 // Nouveau crée l'aiguillage. Les alertes déjà actives (redémarrage) sont
@@ -198,8 +206,10 @@ func (g *Aiguilleur) recharger(ctx context.Context, force bool) error {
 	if err != nil {
 		return err
 	}
+	graphe := g.chargerGraphe(ctx)
 	g.mu.Lock()
 	g.reglages, g.sourdine, g.acquis, g.gens, g.chargeLe = r, s, ac, gens, t
+	g.graphe = graphe
 	g.mu.Unlock()
 	return nil
 }
@@ -234,7 +244,8 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	}
 	t := g.opt.Maintenant()
 	var actives []alertes.Alerte
-	for _, a := range g.opt.EnCours() {
+	tous := g.opt.EnCours()
+	for _, a := range tous {
 		if a.Etat == alertes.Active {
 			actives = append(actives, a)
 		}
@@ -250,6 +261,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	// un seul groupe, donc un seul message.
 	g.sitesBas = g.sourdine.sitesInjoignables(actives)
 	g.prep = g.sourdine.Preparer(actives) // une fois par tour (SPEC § 141)
+	g.reg = g.graphe.regrouper(tous)      // conteneurs en boucle d'une même panne (SPEC § 220)
 	g.regrouperSites(g.sitesBas, t)
 	enSourd := map[uint64]string{}
 	var messages []*Message
@@ -273,6 +285,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 
 	for _, m := range messages {
 		g.ajouterExtraits(ctx, m, &r, t)
+		g.ajouterLignesCause(ctx, m, &r, t)
 		g.ajouterChangements(ctx, m, i18n.Lire(r.Langue))
 		if r.Mode == Ombre {
 			noterOmbre(ctx, g.opt.DB, m, &r, g.opt.Journal)
@@ -301,9 +314,16 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 			}
 			continue
 		}
-		if raison := g.sourdine.RaisonAvec(&s.a, g.prep, t); raison != "" {
+		raison := g.sourdine.RaisonAvec(&s.a, g.prep, t)
+		if raison == "" {
+			raison = g.reg.raison(h) // conteneur impacté par une autre panne (SPEC § 220)
+		}
+		if raison != "" {
 			enSourd[h] = raison
 			continue
+		}
+		if g.reg.enAttente(h) && t.Sub(debutActif(&s.a)) < RetenueRacine {
+			continue // la cause est en panne, son alerte va partir : on attend un peu
 		}
 		if g.retenue(gr, s, t) {
 			continue // tout le site va peut-être tomber : on attend un peu
@@ -380,6 +400,14 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 		}
 	}
 	m.Dependantes = g.dependantes(m.Actives, actives, t)
+	for _, a := range m.Actives { // cause racine de conteneurs en boucle (SPEC § 220)
+		if rr := g.reg.causeDe(a.Etiquettes.Hash()); rr != nil {
+			if m.Causes == nil {
+				m.Causes = map[uint64]Cause{}
+			}
+			m.Causes[a.Etiquettes.Hash()] = rr.cause(i18n.Lire(g.reglages.Langue))
+		}
+	}
 	g.reglages.sansSonLaNuit(m, t) // heures calmes (revue du 29/11)
 	return m
 }

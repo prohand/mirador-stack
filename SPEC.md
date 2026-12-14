@@ -15109,3 +15109,113 @@ anglais, `quantileSeaux` contre Prometheus, mesures
 (`MIRADOR_MESURE=1`). Script : essayé dans un conteneur de test (droits
 posés, lien piège vers `/etc/shadow` refusé, fichier recréé lisible,
 `/var/lib/docker` refusé, tout retiré ensuite).
+
+## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
+
+Incident du 14/12 (hôte « mail », mailcow) : la LAPI CrowdSec distante ne
+répondait plus ; `crowdsec` plantait au démarrage (« while initializing
+LAPIClient … i/o timeout ») et redémarrait en boucle (15 fois), son bouncer
+aussi (10 fois). Résultat : 2 alertes « conteneur en boucle » séparées, et
+rien ne montrait la vraie cause. Demande : une panne = une alerte, sur la
+cause racine, avec les conteneurs impactés, la dernière ligne d'erreur, et
+jamais d'alerte perdue. Choix laissés à mon avis (« fais comme il te semble
+le mieux ») : format ci-dessous, impactées visibles mais non envoyées,
+impactées tues aussi si la cause est en silence, regroupement activé par
+défaut.
+
+### 220.1 Avant
+- Règle `DockerConteneurEnBoucle` (modèle Docker) :
+  `increase(node_docker_container_restart_count[30m]) > 3` (seuil
+  réglable) : une alerte par conteneur, sans lien entre elles.
+- Les dépendances de la sourdine (§ 4.7) ne marchent qu'entre machines.
+
+### 220.2 Dépendances connues
+- **Compose** : l'agent envoie, par conteneur Compose,
+  `node_docker_container_compose_info{name, project, service, depends_on}`
+  (label `com.docker.compose.depends_on`, services triés, 20 au plus ;
+  `!` si le label est illisible). Une série de plus par conteneur.
+- **À la main** : *Alertes › Silences et dépendances › Dépendances des
+  conteneurs*, un texte, une règle par ligne (réglage
+  `dependances_conteneurs`, audité, code 2FA ou mode administration) :
+  ```text
+  regroupement: oui
+  mail/cs-firewall-bouncer -> mail/crowdsec
+  mail/crowdsec -> sonde:LAPI CrowdSec
+  ```
+  Conteneur : nom complet ou service Compose ; cible : `machine/conteneur`,
+  `conteneur` (même machine) ou `sonde:NOM` (une sonde de la page Sondes ;
+  une API qui répond 401 quand tout va bien : code attendu 401, déjà
+  possible). À l'enregistrement, chaque nom doit exister (machine connue,
+  conteneur vu sur elle dans les 2 derniers jours, sonde connue) ; refus
+  avec le numéro de ligne, texte saisi réaffiché.
+
+### 220.3 Regroupement (aiguillage des notifications, chaque tour de 5 s)
+- Panne : conteneur dont l'alerte « en boucle » est active ; sonde dont
+  `SondeEnEchec` est en attente ou active.
+- Pour chaque conteneur en boucle : on suit ses dépendances en panne
+  jusqu'à la **cause racine** (panne dont aucune dépendance n'est en
+  panne). S'il n'est pas lui-même la cause :
+  - son alerte reste dans la liste, marquée « impactée par … », **sans
+    notification** (raison de sourdine) ;
+  - l'alerte de la cause dit « LAPI CrowdSec injoignable → crowdsec et
+    cs-firewall-bouncer en boucle » (ou « crowdsec en boucle →
+    cs-firewall-bouncer en boucle aussi »), dans le message, le modèle de
+    message (`.Cause`, `.CauseLigne`) et la page de l'alerte
+    (« Conteneurs impactés ») ;
+  - avec la dernière ligne « fatal » ou « error » (la plus récente des
+    deux, dernière heure) du conteneur racine (pour une sonde : le
+    conteneur qui en dépend directement), une ligne, 160 caractères,
+    déjà masquée par l'agent ; coupée avec les extraits de logs
+    (`sans_extraits_logs`).
+- **Jamais d'alerte perdue** : le conteneur garde sa propre alerte si
+  une dépendance (de lui ou des pannes suivies) est inconnue (conteneur
+  disparu, service Compose introuvable, sonde supprimée), si le label est
+  illisible, si les dépendances tournent en rond, si la liste des
+  conteneurs n'a pas pu être lue, ou avec `regroupement: non`.
+- La cause doit avoir une alerte en cours : une sonde encore « en
+  attente » (sa minute de confirmation) retient les conteneurs impactés
+  **3 min au plus** ; ensuite, chacun a sa propre alerte.
+- Cause en silence ou en maintenance : les impactés restent tus (même
+  panne) ; la cause revenue à la normale : les conteneurs encore en boucle
+  redeviennent leur propre cause (alerte envoyée).
+- Fenêtre de temps : celle de la règle (30 min) : deux conteneurs liés en
+  boucle en même temps sont dans la même panne.
+
+### 220.4 Choix et coût (mesurés le 14/12)
+| Quoi | Mesure | Remarque |
+|---|---|---|
+| Agent | une série de plus par conteneur Compose ; lecture d'un label déjà reçu | rien d'autre (aucune requête en plus au proxy Docker) |
+| Serveur, lecture des conteneurs | 2 lectures PromQL d'une fenêtre de 10 min, une fois par minute | quelques ms |
+| Serveur, graphe (2 000 conteneurs, 100 machines) | 2,9 ms, 2,8 Mo passagers, une fois par minute | |
+| Serveur, un tour (200 conteneurs en boucle, chaînes de 2, une sonde) | 0,78 ms, 171 Ko passagers, toutes les 5 s | 0,016 % d'un cœur |
+| Message | 2 recherches de logs (« fatal », « error ») par cause envoyée | bornées à 3 s comme les extraits (§ 41) |
+
+Écarté : une règle PromQL qui joindrait les dépendances (illisible, et une
+sonde n'a pas la même machine) ; une inhibition par conteneur à poser à la
+main (on perd la cause dans le message).
+
+### 220.5 Menaces
+- Texte des dépendances : 16 Kio, 200 lignes, noms bornés et filtrés
+  (machine sans espace ni `/`, conteneur `[A-Za-z0-9._-]`, sonde sans
+  caractère de contrôle) ; administrateur, CSRF, code 2FA, audit.
+- Un agent compromis peut envoyer un faux `depends_on` : au pire, une
+  alerte d'un de ses conteneurs est tue tant qu'un autre de **ses**
+  conteneurs (ou une sonde) est en panne et porte l'alerte ; jamais une
+  alerte d'une autre machine (les noms Compose sont cherchés sur la même
+  machine), et l'alerte reste visible dans la liste.
+- La ligne d'erreur vient des logs déjà masqués par l'agent ; nettoyée
+  (une ligne, sans caractère de contrôle), échappée selon le canal.
+- Aucune adresse réelle dans le code ni les tests (`lapi.example.org`).
+
+### 220.6 Tests
+`TestIncidentLAPI` (a : LAPI en panne + 2 conteneurs → une alerte sur la
+sonde, texte, ligne « fatal », impactées marquées, rien plus tard),
+`TestIncidentLAPIAttenteSonde` (sonde pas encore confirmée : retenue,
+puis une seule alerte ; sonde jamais confirmée : 2 alertes après 3 min),
+`TestCrowdsecSeul` (b : Compose et à la main), `TestConteneursSansLien`
+(c), `TestDependanceIllisible` (d : label illisible, service introuvable,
+conteneur inconnu, sonde supprimée, conteneurs illisibles, regroupement
+coupé, boucle de dépendances), format, base et audit, page
+(`TestDependancesConteneurs` : refus des noms inconnus, code 2FA, texte
+gardé), agent (`TestDependancesCompose`), `BenchmarkRegrouper`. Contrôle :
+les tests a et b échouent si le regroupement est coupé.

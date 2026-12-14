@@ -51,6 +51,9 @@ type Message struct {
 	// Changements : « 12 min avant : 14 paquets mis à jour » par alerte
 	// (SPEC § 47), rempli juste avant l'envoi.
 	Changements map[uint64]string
+	// Causes : cause racine de conteneurs en boucle portée par l'alerte
+	// (SPEC § 220), par empreinte des étiquettes.
+	Causes map[uint64]Cause
 }
 
 // Nb : nombre d'alertes dans le message.
@@ -278,6 +281,13 @@ func Texte(m *Message, o Mise) string {
 		}
 		if ch := m.Changements[a.Etiquettes.Hash()]; ch != "" {
 			b.WriteString(e("🔧 "+ch) + "\n")
+		}
+		if c := m.Causes[a.Etiquettes.Hash()]; c.Texte != "" { // SPEC § 220
+			b.WriteString(e("🔗 "+c.Texte) + "\n")
+			if c.Ligne != "" {
+				b.WriteString(e(i18n.Tf(l, "📄 Dernière erreur de %s :", c.Conteneur)) + "\n")
+				b.WriteString(blocLogs([]string{c.Ligne}, o))
+			}
 		}
 		if lignes := m.Extraits[a.Etiquettes.Hash()]; len(lignes) > 0 {
 			b.WriteString(e(i18n.T(l, "📄 Derniers logs :")) + "\n")

@@ -20,10 +20,11 @@ import (
 // ressortir dans les métriques.
 var reponsesDocker = map[string]string{
 	"/containers/json": `[
-	  {"Id":"aaaaaaaaaaaaaaaa","Names":["/web"],"State":"running","Labels":{"com.docker.compose.project":"site"},
+	  {"Id":"aaaaaaaaaaaaaaaa","Names":["/web"],"State":"running","Labels":{"com.docker.compose.project":"site",
+	   "com.docker.compose.service":"web","com.docker.compose.depends_on":"base:service_started:false,cache:service_healthy:true"},
 	   "Ports":[{"IP":"0.0.0.0","PrivatePort":8443,"PublicPort":443,"Type":"tcp"},{"IP":"::","PrivatePort":8443,"PublicPort":443,"Type":"tcp"},{"PrivatePort":9000,"Type":"tcp"}]},
 	  {"Id":"bbbbbbbbbbbbbbbb","Names":["/sauvegarde"],"State":"exited","Labels":{}},
-	  {"Id":"cccccccccccccccc","Names":["/base"],"State":"exited","Labels":{"com.docker.compose.project":"site"}},
+	  {"Id":"cccccccccccccccc","Names":["/base"],"State":"exited","Labels":{"com.docker.compose.project":"site","com.docker.compose.service":"base"}},
 	  {"Id":"dddddddddddddddd","Names":["/hote"],"State":"running","Labels":{}},
 	  {"Id":"eeeeeeeeeeeeeeee","Names":["/isole"],"State":"running","Labels":{}},
 	  {"Id":"ffffffffffffffff","Names":["/partage"],"State":"running","Labels":{}}
@@ -106,6 +107,9 @@ func TestDocker(t *testing.T) {
 		// Les conteneurs « host » et « none » sont bien relevés (CPU).
 		"node_docker_container_cpu_seconds_total|name=hote|project=":  1,
 		"node_docker_container_cpu_seconds_total|name=isole|project=": 1,
+		// Service Compose et dépendances triées (SPEC § 220).
+		"node_docker_container_compose_info|name=web|project=site|service=web|depends_on=base,cache": 1,
+		"node_docker_container_compose_info|name=base|project=site|service=base|depends_on=":         1,
 		// Conteneur ponctuel arrêté (sauvegarde) : tâche planifiée (SPEC § 80).
 		"mirador_tache_code|source=docker|tache=sauvegarde":                  2,
 		"mirador_tache_fin_timestamp_seconds|source=docker|tache=sauvegarde": 1795144320,
@@ -204,5 +208,22 @@ func TestPodman(t *testing.T) {
 	_ = collecter(t, d)
 	if versions != 1 {
 		t.Errorf("/version lu %d fois (1 attendu par heure)", versions)
+	}
+}
+
+// TestDependancesCompose : label « depends_on » de Compose (SPEC § 220).
+func TestDependancesCompose(t *testing.T) {
+	cas := map[string]string{
+		"":                               "",
+		"crowdsec:service_started:false": "crowdsec",
+		"redis:service_healthy:true,db:x:y,redis": "db,redis",
+		"ma base:service_started:false":           "!", // nom invalide : illisible
+		"a,,b":                                    "!",
+		strings.Repeat("s,", 21) + "s":            "!", // trop de dépendances
+	}
+	for v, attendu := range cas {
+		if r := dependancesCompose(v); r != attendu {
+			t.Errorf("%q : %q, attendu %q", v, r, attendu)
+		}
 	}
 }
