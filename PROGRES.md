@@ -3585,6 +3585,13 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   boucle d'une même panne : une seule alerte, sur la cause (SPEC § 220).
   Schéma : plus de switch non géré inventé (SPEC § 218). Serveur et
   agents à mettre à jour.
+- **0.10.0** (14/12) : **Trafic web** rangé en trois pages (Trafic,
+  Sources, Réglages, SPEC § 219.15) ; onglet **Requêtes HTTP** en direct
+  avec filtres (§ 219.16) ; huit améliorations (§ 219.17) : filtres sans
+  rechargement et repliables sur téléphone, filtre par pays, p95 par
+  site, « Créer une alerte » depuis un filtre, commandes nft / iptables
+  et ajout à la liste de blocage, erreurs 5xx gardées 24 h (option),
+  descriptions d'alertes plus claires. Serveur et agents à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
