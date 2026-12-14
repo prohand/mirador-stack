@@ -189,6 +189,33 @@ func (a *Agent) ReleveWeb(actif bool) *protocole.DirectWeb {
 	return nil
 }
 
+// heuresWeb : collecteur qui garde les classements horaires du trafic web
+// (SPEC § 219, lot 3).
+type heuresWeb interface {
+	HeuresFinies() []protocole.TraficWebHeure
+	HeuresRecues(n int)
+}
+
+// HeuresWeb : classements horaires du trafic web à envoyer au serveur.
+func (a *Agent) HeuresWeb() []protocole.TraficWebHeure {
+	for _, c := range a.collecteurs {
+		if h, ok := c.(heuresWeb); ok {
+			return h.HeuresFinies()
+		}
+	}
+	return nil
+}
+
+// HeuresWebRecues : les n premières heures sont arrivées (ou refusées).
+func (a *Agent) HeuresWebRecues(n int) {
+	for _, c := range a.collecteurs {
+		if h, ok := c.(heuresWeb); ok {
+			h.HeuresRecues(n)
+			return
+		}
+	}
+}
+
 // tacheFond : collecteur qui lit en continu entre deux relevés (journaux
 // d'accès du trafic web, SPEC § 219) ; arrêté avec la collecte.
 type tacheFond interface{ Tourner(context.Context) }

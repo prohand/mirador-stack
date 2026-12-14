@@ -121,6 +121,12 @@ type Lien struct {
 	// Web : trafic web de la seconde (nil : rien à relever) ; actif faux :
 	// fin de la capture.
 	Web func(actif bool) *protocole.DirectWeb
+	// HeuresWeb, HeuresWebRecues : classements horaires du trafic web à
+	// envoyer après un battement (SPEC § 219, lot 3) ; nil : rien.
+	HeuresWeb       func() []protocole.TraficWebHeure
+	HeuresWebRecues func(n int)
+	// sansHeuresWeb : le serveur ne connaît pas les classements horaires.
+	sansHeuresWeb atomic.Bool
 	// Direct : releveur du direct (mirador-collector : processus lus chez son
 	// compagnon) ; nil : direct.Nouveau().
 	Direct *direct.Releveur
@@ -333,6 +339,7 @@ func (l *Lien) battre(ctx context.Context) error {
 	l.unSucces.Do(func() { close(l.confirme) })
 	// Liaison revenue : coupures d'envoi signalées (SPEC § 195).
 	l.envoyerCoupures(ctx)
+	l.envoyerHeuresWeb(ctx)
 	return nil
 }
 

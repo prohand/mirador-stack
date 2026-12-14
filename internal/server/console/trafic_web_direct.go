@@ -8,11 +8,9 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"slices"
 	"sort"
-	"strings"
 	"time"
 
 	"mirador-stack/internal/protocole"
@@ -279,19 +277,6 @@ func (k *cumulTW) drapeau(client string) string {
 	return p
 }
 
-// adresseClientTW : adresse à chercher dans la GeoIP (« 192.0.2.x » →
-// 192.0.2.0 ; « 2001:db8:1::/48 » → 2001:db8:1::).
-func adresseClientTW(client string) (netip.Addr, bool) {
-	if strings.HasSuffix(client, ".x") {
-		client = strings.TrimSuffix(client, "x") + "0"
-	}
-	if p, err := netip.ParsePrefix(client); err == nil {
-		return p.Addr(), true
-	}
-	a, err := netip.ParseAddr(client)
-	return a, err == nil
-}
-
 // finir : quantiles, sites triés, classements des 10 dernières secondes.
 func (k *cumulTW) finir(p *pointTW, avecRangs bool) {
 	p.P50, p.P95 = quantilesTW(p.seaux)
@@ -444,7 +429,7 @@ func (c *Console) paysTW(ctx context.Context) func(string) string {
 		return nil
 	}
 	return func(client string) string {
-		a, ok := adresseClientTW(client)
+		a, ok := protocole.AdresseClient(client)
 		if !ok || a.IsPrivate() || a.IsLoopback() {
 			return ""
 		}

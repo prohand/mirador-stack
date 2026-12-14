@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/trafic"
+	"mirador-stack/internal/server/traficweb"
 )
 
 // purgerTables : ménage par âge des petites tables qui n'en avaient pas
@@ -54,6 +55,10 @@ func purgerTables(ctx context.Context, db *sql.DB, t time.Time, hist, donnees ti
 		// réglages ; le détail est aussi taillé à chaque heure reçue).
 		{`DELETE FROM trafic_minute WHERE debut < ?`, []any{t.Add(-trafic.GardeMinutes).Unix()}},
 		{`DELETE FROM trafic_heure WHERE heure < ?`, []any{t.Add(-trafic.GardeHeures).Unix()}},
+		// Trafic web, classements horaires (SPEC § 219, lot 3) : 30 j.
+		// Classements du trafic web : effacés avec leur ligne « site-heure ».
+		{`DELETE FROM trafic_web_heure_site WHERE heure < ?`, []any{t.Add(-traficweb.GardeHeures).Unix()}},
+		{`DELETE FROM trafic_web_jour WHERE jour < ?`, []any{t.Add(-traficweb.GardeHeures - 24*time.Hour).Unix()}},
 	}
 	var total int64
 	for _, r := range requetes {

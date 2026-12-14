@@ -122,21 +122,6 @@ func TestQuantilesTW(t *testing.T) {
 	}
 }
 
-func TestAdresseClientTW(t *testing.T) {
-	for _, c := range []struct{ entree, attendu string }{
-		{"192.0.2.10", "192.0.2.10"}, {"192.0.2.x", "192.0.2.0"}, {"2001:db8:1::/48", "2001:db8:1::"}, {"2001:db8::1", "2001:db8::1"},
-	} {
-		if a, ok := adresseClientTW(c.entree); !ok || a.String() != c.attendu {
-			t.Errorf("%q → %v %v", c.entree, a, ok)
-		}
-	}
-	for _, x := range []string{"", "x", "<b>", "192.0.2"} {
-		if _, ok := adresseClientTW(x); ok {
-			t.Errorf("%q accepté", x)
-		}
-	}
-}
-
 func TestSelectionDirectTW(t *testing.T) {
 	ms := []flotte.InfoMachine{
 		{ID: 1, Nom: "vps", Statut: "approuvee", Type: "agent", Version: "1", Capacites: "surveillance,direct,web"},

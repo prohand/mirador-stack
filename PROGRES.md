@@ -2505,6 +2505,22 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.13 : **Trafic web, lot 3 : classements horaires et
+  alertes** (14/12). Carte « Classements » de la page (chemins,
+  clients avec pays et ⚠, pays, logiciels, codes ; dernière heure
+  complète, 24 h, 7 jours), gardés 30 jours ; bouton « Masquer aussi
+  l'historique » ; 5 alertes (groupe « web ») : TraficWebErreurs,
+  TraficWebLent, TraficWebSilence, TraficWebScan, JournalAccesIllisible.
+  Mesures : agent **0,44 µs par requête** (0,61 µs au pire cas ;
+  3,0 µs dans une première version), **2,5 Mio** au pire cas (50 sites,
+  file pleine ; 8,9 Mio avec une file de 120 envois) ; envoi ≈ 22 Ko par
+  heure et par 10 sites ; serveur **2,6 Ko par site et par heure** en
+  base (≈ 1,9 Mo par site sur 30 jours ; 9,7 Ko dans une première
+  version), page 7 j **27 ms** (0,62 s sans le cumul par jour), 24 h
+  63 ms (10 machines × 5 sites). À essayer après la mise à jour du
+  serveur et des agents : attendre une heure pleine, ouvrir Trafic web,
+  période « 1 h », me dire si la carte « Classements » se remplit ; dans
+  Alertes › Règles, le groupe « web » a 5 règles.
 - SPEC § 219.12 : **Trafic web, lot 2 : direct et défilé** (14/12).
   Page Trafic web, période « ● En direct » : chiffres et barres par
   seconde, sites, classements des 10 dernières secondes (chemins,
@@ -2544,8 +2560,8 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
      (adresses masquées si tu veux).
   Mesures : agent 0,65 µs par ligne texte, 5 à 6 µs en JSON, ≈ 1,1 Mio ;
   page 7 j 1,0 s la première fois (10 machines × 5 sites), puis 4 ms.
-  Lots suivants : 2 direct et défilé (fait le 14/12, ci-dessus), 3
-  classements horaires et alertes, 4 formats personnalisés.
+  Lots suivants : 2 direct et défilé et 3 classements horaires et
+  alertes (faits le 14/12, ci-dessus), 4 formats personnalisés.
   **Cas Pangolin (proxy, 13/12, essai reporté par l'utilisateur)** :
   Traefik en Docker, volume `/opt/pangolin/config/traefik/logs` →
   `/var/log/traefik`, `access.log` en 0644, rotation chaque nuit

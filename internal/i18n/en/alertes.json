@@ -1106,5 +1106,20 @@
   "seulement sur le même :": "only on the same:",
   "taire": "mute",
   "toutes les autres alertes": "all other alerts",
-  "étiquette égale %q : lettres, chiffres et _": "equal label %q: letters, digits and _"
+  "étiquette égale %q : lettres, chiffres et _": "equal label %q: letters, digits and _",
+  "95 % des requêtes répondent en moins de cette durée ; seuil : 800 ms pendant 10 min (au moins 10 requêtes par minute). Seulement si le journal d'accès donne la durée.": "95 % of requests answer within this time; threshold: 800 ms for 10 min (at least 10 requests per minute). Only if the access log gives the duration.",
+  "Balayage d'un site web": "Website scan",
+  "Balayage possible vers %s : %s réponses 4xx en 5 min pour %s": "Possible scan of %s: %s 4xx responses in 5 min for %s",
+  "Hier à la même heure : %s requêtes en 15 min. Le site, le proxy ou le DNS est peut-être en panne, ou le journal d'accès n'est plus écrit (rotation, conteneur recréé).": "Yesterday at the same time: %s requests in 15 min. The site, the proxy or the DNS may be down, or the access log is no longer written (rotation, container recreated).",
+  "Journal d'accès illisible": "Unreadable access log",
+  "Journal d'accès illisible sur %s : %s": "Unreadable access log on %s: %s",
+  "Le site %s (%s) est lent : p95 à %s": "Site %s (%s) is slow: p95 at %s",
+  "Le site %s (%s) ne reçoit plus de requêtes depuis 15 min": "Site %s (%s) has received no requests for 15 min",
+  "Le site %s (%s) répond %s %% d'erreurs 5xx": "Site %s (%s) answers %s %% 5xx errors",
+  "Plus de 10 % des lignes ne sont pas reconnues depuis 30 min : format personnalisé ? Voir la carte « Sources trouvées » de la page Trafic web (« Ne plus lire » pour arrêter).": "More than 10 % of the lines have not been recognised for 30 min: custom format? See the “Sources found” card on the Web traffic page (“Stop reading” to stop).",
+  "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir la page Trafic web (en direct, « Erreurs seulement ») et les logs de l'application derrière le proxy.": "More than 5 % 5xx responses for 5 min (at least 1 request per second). See the Web traffic page (live, “Errors only”) and the logs of the application behind the proxy.",
+  "Site web : trop d'erreurs 5xx": "Website: too many 5xx errors",
+  "Site web lent": "Slow website",
+  "Site web silencieux": "Silent website",
+  "Une seule adresse reçoit beaucoup de réponses 4xx (pages inexistantes, accès refusés) : souvent un robot qui cherche des failles. Adresse « - » : non gardée (réglage du trafic web).": "A single address gets many 4xx responses (missing pages, denied access): often a bot looking for flaws. Address “-”: not kept (web traffic setting)."
 }

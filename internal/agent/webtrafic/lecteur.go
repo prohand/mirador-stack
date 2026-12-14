@@ -16,6 +16,7 @@ import (
 	"mirador-stack/internal/agent/dockerlogs"
 	"mirador-stack/internal/agent/journal"
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/protocole"
 )
 
 // Lecteur : trouve les journaux d'accès de la machine, les lit et compte
@@ -41,6 +42,7 @@ type Lecteur struct {
 	docker   *dockerlogs.Suiveur
 
 	direct captureDirect // trafic web en direct (lot 2), seulement page ouverte
+	cls    *Classements  // classements horaires et 4xx par adresse (lot 3)
 }
 
 // Options du lecteur.
@@ -96,7 +98,7 @@ func Nouveau(opt Options) *Lecteur {
 	if opt.Journal == nil {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
-	l := &Lecteur{opt: opt, cpt: NouveauxCompteurs(), ignorer: map[string]bool{},
+	l := &Lecteur{opt: opt, cpt: NouveauxCompteurs(), cls: NouveauxClassements(), ignorer: map[string]bool{},
 		sources: map[string]*source{}, fichiers: map[string]*suiviFichier{}, serveurs: map[string]string{}}
 	for _, id := range opt.Ignorer {
 		l.ignorer[id] = true
@@ -251,7 +253,13 @@ func (l *Lecteur) traiter(s *source, ligne string, fichierAcces bool) {
 	}
 	serveur := s.serveur
 	s.mu.Unlock()
-	l.cpt.Ajouter(&r, serveur)
+	site := l.cpt.Ajouter(&r, serveur)
+	if !l.opt.SansDetail { // classements horaires (lot 3) : coupés avec le détail
+		l.cls.Ajouter(&r, site, serveur, &l.opt)
+	}
+	if !r.TCP && r.Code >= 400 && r.Code < 500 {
+		l.cls.Noter4xx(r.IP) // alerte TraficWebScan (adresse en mémoire seulement)
+	}
 	if l.direct.actif.Load() { // une page Trafic web regarde (lot 2)
 		l.direct.ajouter(&r, serveur, &l.opt, time.Now())
 	}
@@ -359,6 +367,7 @@ func (l *Lecteur) Journal(e *journal.Entree) {
 // mirador_web_source_lignes_total{source, resultat}.
 func (l *Lecteur) Collecter(b *metrics.Batch) error {
 	l.cpt.Collecter(b)
+	l.cls.CollecterScan(b, l.opt.Adresses)
 	l.mu.Lock()
 	srcs := make([]*source, 0, len(l.sources))
 	for _, s := range l.sources {
@@ -395,6 +404,18 @@ func (l *Lecteur) Collecter(b *metrics.Batch) error {
 	}
 	return nil
 }
+
+// HeuresFinies : classements des heures finies à envoyer au serveur (rien
+// si le détail est coupé).
+func (l *Lecteur) HeuresFinies() []protocole.TraficWebHeure {
+	if l.opt.SansDetail {
+		return nil
+	}
+	return l.cls.Finies(l.opt.Adresses == AdressesAucune)
+}
+
+// HeuresRecues : les n premières heures sont arrivées (ou refusées).
+func (l *Lecteur) HeuresRecues(n int) { l.cls.Recues(n) }
 
 // Compteurs : compteurs des sites (tests, mesures).
 func (l *Lecteur) Compteurs() *Compteurs { return l.cpt }

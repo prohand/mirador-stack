@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lots 3 et 4 à venir]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 à venir]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -15198,6 +15198,113 @@ chemins, adresses, familles de logiciels, pire cas de taille), hub
 console (`TestSecondeTW`, `TestQuantilesTW`, `TestSelectionDirectTW`,
 `TestTraficWebDirect` : page, flux, filtre, réglage, anglais), mesures
 (`BenchmarkCaptureDirect`, `BenchmarkSecondeTW`, `TestMesureHubWebTW`).
+
+### 219.13 Lot 3 fait (14/12) : classements horaires et alertes
+
+**Ce que voit l'utilisateur** : page Trafic web, carte **« Classements »**
+sous le tableau des sites (périodes 15 min à 7 j, pas en direct) :
+chemins, clients (drapeau si la GeoIP est active, ⚠ pour une adresse qui
+n'a reçu que des 4xx), pays, logiciels, codes ; 10 lignes chacun. 15 min
+et 1 h : la **dernière heure complète** (le titre le dit) ; 24 h : les
+24 dernières heures complètes ; 7 j : **7 derniers jours, aujourd'hui
+compris**. Filtres Machine, Serveur, Site appliqués (rangés par site,
+cette fois). Phrase sous la carte : sur plusieurs heures, les nombres
+sont des **minimums** (une heure où une entrée n'était pas dans les 20
+premières ne compte pas). Carte absente si « Chemins, adresses et
+défilé » est décoché. 5 alertes nouvelles (groupe « web », Alertes ›
+Règles, modifiables).
+
+**Comment** :
+- l'agent tient, pour l'heure en cours et par site, 4 listes
+  « Space-Saving » (algorithme à mémoire fixe : 100 chemins, 100
+  clients, 50 logiciels, 30 codes ; une entrée fréquente ne peut pas
+  être perdue, les comptes sont au plus surestimés de la plus petite
+  entrée remplacée) ; rangées en tas (la plus petite en tête) ;
+- l'heure finie part au serveur **après un battement réussi** (comme les
+  coupures, § 195), en envois de 10 sites (`POST /api/agent/v1/web/heures`,
+  JSON, 128 Kio au plus) : 20 chemins, **50 clients** (le serveur en
+  garde 20 ; les 50 servent au calcul des pays), 20 logiciels, 20 codes ;
+  6 envois au plus par battement ;
+- file d'attente bornée à **24 envois** (24 h pour 10 sites, 5 h pour
+  50) : serveur injoignable plus longtemps → les plus vieux sont
+  perdus ; 404 (serveur ancien) → plus d'envoi jusqu'au redémarrage ;
+  400 / 413 → cet envoi est oublié ;
+- le serveur vérifie (bornes, textes nettoyés, clients = adresses ou
+  blocs), ramène l'heure à son horloge si celle de l'agent est décalée,
+  refuse une heure pas finie ou de plus de 26 h ; module décoché,
+  machine exclue ou détail coupé → **rien n'est gardé** (204, l'agent
+  oublie) ; puis calcule les **pays** (GeoIP active, adresses privées
+  écartées) et range dans SQLite (migration 0059), **30 jours** ;
+- rangement : une ligne par site et par heure (requêtes comptées) ; les
+  classements s'y rattachent par son identifiant (table sans rowid) ;
+  plus un **cumul par jour** (minuit du fuseau de l'interface) tenu à
+  jour à chaque heure reçue : la période 7 j le lit (7 lignes par entrée
+  au lieu de 168). Une heure renvoyée (réponse perdue) remplace
+  l'ancienne, cumul compris ;
+- adresses (§ 219.10) : « masquées » → l'agent envoie `192.0.2.x` /
+  `/48` ; « non gardées » → l'agent envoie les blocs masqués **pour les
+  pays seulement** (`pays_seulement`), le serveur ne les garde pas (et
+  ne garde aucune adresse si son réglage dit « non gardées », même d'un
+  agent pas encore à jour de sa configuration) ;
+- **« Masquer aussi l'historique »** (carte « Chemins, adresses et
+  défilé », administrateur, case de confirmation, audit
+  `masquer_historique_trafic_web`) : montré si les adresses sont
+  masquées ou non gardées ; met les adresses déjà gardées au réglage
+  (masquées, deux adresses du même bloc additionnées ; ou effacées),
+  heures et cumuls ;
+- « Effacer les données du trafic web » efface aussi les classements ;
+  machine supprimée → ses classements partent avec elle.
+
+**Alertes** (règles ordinaires, posées une fois, modifiables ; séries
+envoyées seulement si le module est coché, donc rien quand il est
+décoché, § 219.8) :
+| Règle | Gravité | Condition |
+|---|---|---|
+| `TraficWebErreurs` | avertissement | plus de 5 % de 5xx sur 5 min, au moins 1 req/s (mode TCP exclu), pendant 5 min |
+| `TraficWebLent` | avertissement | p95 > 800 ms sur 10 min, au moins 10 req/min, pendant 10 min (si le journal donne la durée) |
+| `TraficWebSilence` | avertissement | aucune requête en 15 min alors qu'il y en avait plus de 15 sur le même quart d'heure la veille ; seulement si l'agent envoie encore l'état de ses sources (agent arrêté : `AgentMuet`) ; « autres » et « sans nom » exclus |
+| `TraficWebScan` | info | une adresse a reçu plus de 200 réponses 4xx en 5 min (mesuré par l'agent : `mirador_web_4xx_adresse_max`, adresse selon le réglage, « - » si non gardée) |
+| `JournalAccesIllisible` | info | plus de 10 % de lignes non reconnues pendant 30 min |
+
+**Choix et coût** :
+| Choix | Pourquoi | Coût mesuré (14/12) |
+|---|---|---|
+| Space-Saving en tas | mémoire fixe quel que soit le trafic ; pas de parcours des 100 entrées (première version : 3,0 µs par requête au pire cas) | **0,44 µs par requête** (trafic ordinaire), **0,61 µs** au pire cas (chemins et adresses tous différents) |
+| Cache des familles de logiciels (512) | reconnaître un User-Agent coûtait 0,5 µs ; les mêmes reviennent | ≈ 100 Ko au plus |
+| File de 24 envois | 120 envois prenaient 8,9 Mio au pire cas | agent, pire cas (50 sites, listes pleines, file pleine) : **2,5 Mio** |
+| Envoi après le battement | pas de nouvelle connexion ni de minuterie | un envoi de 10 sites : ≈ 22 Ko (pire cas calculé 84 Ko, limite 128 Kio) |
+| SQLite, pas la base des métriques | des milliers de chemins et d'adresses feraient des milliers de séries | **2,6 Ko par site et par heure** (9,7 Ko dans une première version avec le nom du site dans chaque ligne) → ≈ 1,9 Mo par site sur 30 jours |
+| Cumul par jour | 7 j lus en 0,62 s heure par heure (10 machines × 5 sites) | 7 j : **27 ms** ; 24 h (par heures) : 63 ms ; un envoi rangé : 5,3 ms |
+| Pays calculés à la réception | la base GeoIP est sur le serveur ; l'agent n'en a pas | 50 recherches par site et par heure |
+
+**Menaces** :
+- Contenu venu d'Internet (chemins, User-Agent) : nettoyé par l'agent puis
+  par `Valider` (une ligne, sans caractère de contrôle, borné) ; clients
+  acceptés seulement s'ils sont des adresses ou des blocs ; affiché par
+  le gabarit (échappé), jamais en HTML ; rien de ce contenu dans le
+  journal du serveur.
+- Vie privée : rien n'est envoyé si le détail est coupé ; adresses
+  masquées ou non gardées **avant l'envoi** ; le serveur applique aussi
+  son réglage ; 30 jours puis effacé ; « Masquer aussi l'historique » et
+  « Effacer » pour le passé ; User-Agent réduit à une famille.
+- Agent menteur : bornes à la réception (10 sites, 20/50/20/20 entrées,
+  128 Kio, heure finie de moins de 26 h) ; un agent ne peut écrire que
+  pour sa machine (token) ; une heure renvoyée remplace, elle ne
+  s'ajoute pas.
+- Charge : 6 envois par battement au plus, après un battement réussi ;
+  débit limité par l'accueil commun des agents.
+
+**Tests** : protocole (`TestTraficWebHeureValider`, `TestAdresseClient`,
+`TestMasquerClient`), agent (`TestListeSpaceSaving`,
+`TestClassementsHeure`, `TestClassementsAdresses`,
+`TestClassementsDecoupeEtFile`, `TestScan4xx`), envoi
+(`TestEnvoyerHeuresWeb` : 503, 204, 6 par battement, 400, 404), base
+(`TestEnregistrerLireHeures`, `TestPaysSeulement`,
+`TestMasquerEffacerHeures`, `TestCumulJour`, `TestHeuresMachineSupprimee`),
+réception (`TestRecevoirHeuresWeb`), page (`TestTraficWebClassements`),
+règles (`TestReglesTraficWeb` : chaque règle ne voit que le site en
+défaut), mesures (`BenchmarkClassements*`, `BenchmarkLireHeures7j`,
+`BenchmarkLireJours7j`, `BenchmarkEnregistrerHeure`).
 
 ## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
 

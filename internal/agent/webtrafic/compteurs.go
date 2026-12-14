@@ -105,8 +105,9 @@ func siteDe(r *Requete) string {
 	return SiteSansNom
 }
 
-// Ajouter compte une requête.
-func (c *Compteurs) Ajouter(r *Requete, serveur string) {
+// Ajouter compte une requête ; renvoie le nom sous lequel le site est
+// compté (« autres » au-delà de 50 sites ou pour un nom jamais servi).
+func (c *Compteurs) Ajouter(r *Requete, serveur string) string {
 	nom := siteDe(r)
 	cl := classeDe(r)
 	c.mu.Lock()
@@ -126,6 +127,7 @@ func (c *Compteurs) Ajouter(r *Requete, serveur string) {
 		s.nbDuree++
 	}
 	s.derniere = c.maintenant()
+	return s.cleSite
 }
 
 // site : compteurs du site. Un nom n'est gardé que s'il a été servi (code

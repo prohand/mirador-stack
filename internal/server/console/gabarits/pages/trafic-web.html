@@ -71,6 +71,10 @@
 {{if $d.SitesCaches}}<p class="sous">{{tf "%d lignes de plus, moins chargées, non montrées." $d.SitesCaches}}</p>{{end}}
 <p class="sous">{{t "Site = nom demandé (Host) ; sans nom : l'entrée du serveur (routeur Traefik, frontend HAProxy). Cliquer un site filtre toute la page."}}</p></section>
 {{end}}{{/* Direct, Vide */}}
+{{if not $d.Direct}}{{with $d.Classements}}<section class="carte" id="classements"><h2>{{t "Classements"}} <span class="sous">· {{.Titre}}</span></h2>
+{{with .Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{else}}{{if .Vide}}<p class="vide">{{t "Aucun classement reçu pour ces heures : les agents envoient ceux d'une heure une fois finie."}}</p>
+{{else}}<div class="tw-grille twd-grille">{{range .Listes}}<div><h3>{{.Titre}}</h3><ol class="twd-rang">{{range .Entrees}}<li><span class="twd-nom{{if .Scan}} tw-att{{end}}" title="{{.Nom}}">{{with .Drapeau}}{{.}} {{end}}{{.Nom}}{{if .Scan}} ⚠{{end}}</span><span class="twd-n">{{.N}}</span></li>{{else}}<li class="doux">—</li>{{end}}</ol>{{with .Remarque}}<p class="sous">{{.}}</p>{{end}}</div>{{end}}</div>
+<p class="sous">{{t "Chaque agent envoie, pour chaque heure, les 20 premiers de chaque liste par site. Sur plusieurs heures, les nombres sont des minimums : une heure où une entrée n'était pas dans les 20 premières ne compte pas."}}</p>{{end}}{{end}}</section>{{end}}{{end}}
 <section class="carte" id="sources"><h2>{{t "Sources trouvées"}}</h2>
 {{if not $d.Sources}}<p class="vide">{{t "Aucune source pour l'instant."}}</p>{{end}}
 {{range $m := $d.Sources}}<div class="tw-machine"><header class="tw-tete"><h3><a href="{{$m.Lien}}">{{$m.Nom}}</a>{{if $m.Exclue}} <span class="pastille">{{t "exclue : rien n'est lu"}}</span>{{end}}{{if $m.AgentAncien}} <span class="pastille attention">{{t "agent à mettre à jour"}}</span>{{end}}</h3>
@@ -87,14 +91,19 @@
 <section class="carte"><h2>{{t "Ce qui est gardé"}}</h2><ul>
 <li>{{t "Chaque minute, par site : requêtes par famille de codes, temps de réponse (seaux de durée), volumes reçu et envoyé."}}</li>
 <li>{{t "50 sites par machine au plus ; un nom jamais servi (réponse 4xx ou 5xx) va dans « autres »."}}</li>
-<li>{{t "Lignes brutes, chemins et adresses : jamais gardés. Chemins, adresses et lignes sont montrés seulement en direct, page ouverte, si le réglage le permet."}}</li>
-<li>{{t "Même durée de conservation que les autres métriques."}}</li></ul></section>
+<li>{{t "Chaque heure, par site, si le réglage le permet : les 20 chemins, clients, pays, logiciels et codes les plus vus, gardés 30 jours."}}</li>
+<li>{{t "Lignes brutes : jamais gardées. Le défilé est montré seulement en direct, page ouverte."}}</li>
+<li>{{t "Compteurs : même durée de conservation que les autres métriques."}}</li></ul></section>
 {{if $admin}}<section class="carte" id="detail"><h2>{{t "Chemins, adresses et défilé"}}</h2>
 <form method="post" action="/web-traffic/detail" class="twd-reglages"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}">
-<label class="case"><input type="checkbox" name="detail" value="1"{{if not $d.SansDetail}} checked{{end}}><span>{{t "Lire les chemins, les adresses des clients et montrer le défilé (direct seulement, jamais gardés)"}}</span></label>
+<label class="case"><input type="checkbox" name="detail" value="1"{{if not $d.SansDetail}} checked{{end}}><span>{{t "Lire les chemins et les adresses des clients : défilé en direct et classements horaires (gardés 30 jours)"}}</span></label>
 <label><span>{{t "Adresses des clients"}}</span><select name="adresses">{{range $d.ChoixAdresses}}<option value="{{index . 0}}"{{if eq (index . 0) $d.Adresses}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
 <button class="secondaire">{{t "Enregistrer"}}</button></form>
-<p class="sous">{{t "Appliqué par les agents : une adresse masquée ou non gardée ne quitte jamais la machine."}}</p></section>{{end}}
+<p class="sous">{{t "Appliqué par les agents : une adresse masquée ou non gardée ne quitte jamais la machine."}}</p>
+{{if $d.Adresses}}<form method="post" action="/web-traffic/mask-history"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="{{$d.Retour}}">
+<p class="sous">{{t "Les classements déjà gardés suivent le réglage seulement pour les heures à venir. Pour les mettre au réglage tout de suite :"}}</p>
+<label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : masquer ou effacer les adresses déjà gardées"}}</span></label>
+<button class="secondaire">{{t "Masquer aussi l'historique"}}</button></form>{{end}}</section>{{end}}
 {{if $admin}}<section class="carte"><h2>{{t "Effacer"}}</h2>
 <p>{{t "Supprime tout de suite l'historique du trafic web (les autres métriques sont gardées). La lecture continue si le module reste coché."}}</p>
 <form method="post" action="/web-traffic/erase"><input type="hidden" name="csrf" value="{{$csrf}}">

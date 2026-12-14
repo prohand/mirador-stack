@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"mirador-stack/internal/server/direct"
 	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -51,6 +52,13 @@ type Options struct {
 	// relèvent alors LLDP, CDP et la table des MAC de leurs équipements
 	// SNMP (SPEC § 214.6). nil : jamais.
 	Topologie func() bool
+	// Pays : recherche du pays d'une adresse (classements horaires du
+	// trafic web, SPEC § 219 lot 3) ; renvoie nil si la GeoIP est coupée.
+	// nil : jamais de pays.
+	Pays func() func(netip.Addr) string
+	// Fuseau : fuseau de l'interface (jours des cumuls du trafic web) ;
+	// nil : celui de la machine.
+	Fuseau func() *time.Location
 }
 
 // Flotte : points d'entrée des machines (hors métriques et logs).
@@ -107,6 +115,7 @@ func (f *Flotte) Routes(m *http.ServeMux) {
 	m.HandleFunc("POST "+protocole.CheminDirect, f.recevoirDirect)
 	m.HandleFunc("POST "+protocole.CheminEvenement, f.recevoirEvenement)
 	m.HandleFunc("POST "+protocole.CheminCoupures, f.recevoirCoupures)
+	m.HandleFunc("POST "+protocole.CheminTraficWebHeure, f.recevoirHeuresWeb)
 	m.HandleFunc("POST "+protocole.CheminToken, f.renouvelerToken)
 }
 

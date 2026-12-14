@@ -15,6 +15,7 @@ import (
 	"mirador-stack/internal/server/charge"
 	"mirador-stack/internal/server/direct"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -242,7 +243,16 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Direct: hubDirect, ReveilAlertes: s.alertes.Reveiller,
 		// Topologie SNMP relevée seulement si le schéma réseau est actif
 		// (SPEC § 214.5) ; la console est créée plus bas.
-		Topologie: func() bool { return s.console != nil && s.console.SchemaActif() }})
+		Topologie: func() bool { return s.console != nil && s.console.SchemaActif() },
+		// Pays des clients des classements horaires du trafic web (SPEC
+		// § 219, lot 3) : seulement si la GeoIP est activée.
+		Pays: func() func(netip.Addr) string {
+			if s.console == nil || !s.console.GeoIPActive() {
+				return nil
+			}
+			return s.geo.Pays
+		},
+		Fuseau: console.Fuseau})
 	s.planif = &sauvegarde.Planificateur{Cle: cle, Version: version.Version, Journal: journal.With("composant", "sauvegarde"),
 		Sources: sauvegarde.Sources{DB: s.db, Dossier: cfg.Donnees, FichierDemarrage: cfg.Fichier,
 			Metriques: s.met, Logs: segmentsLogs{s.jx}}}

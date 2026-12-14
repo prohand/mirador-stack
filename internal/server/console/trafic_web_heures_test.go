@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"mirador-stack/internal/protocole"
+	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/traficweb"
+)
+
+// Classements horaires (SPEC § 219, lot 3) : carte de la page, « Masquer
+// aussi l'historique », effacement.
+func TestTraficWebClassements(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "vps", "web1")
+	b.metriquesSimulees(t, seriesTraficWebTest())
+	ctx := context.Background()
+	idVps, _ := flotte.IDMachine(ctx, b.c.db, "vps")
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+		t.Fatalf("modules : %d", code)
+	}
+	// Les deux dernières heures complètes (le test peut tomber sur un
+	// changement d'heure).
+	fin := b.h.maintenant().Truncate(time.Hour)
+	for _, h := range []time.Time{fin.Add(-time.Hour), fin.Add(-2 * time.Hour)} {
+		if err := traficweb.EnregistrerHeure(ctx, b.c.db, idVps, &protocole.TraficWebHeure{Heure: h.Unix(), Sites: []protocole.TraficWebHeureSite{{
+			Site: "cloud.exemple.fr", Serveur: "traefik", Requetes: 100,
+			Chemins:   []protocole.DirectCompte{{Nom: "/index.php", N: 90}, {Nom: "/wp-login.php", N: 10, E4xx: 10}},
+			Clients:   []protocole.DirectCompte{{Nom: "198.51.100.7", N: 90}, {Nom: "203.0.113.66", N: 10, E4xx: 10}},
+			Logiciels: []protocole.DirectCompte{{Nom: "Firefox", N: 90}, {Nom: "robot zgrab", N: 10, E4xx: 10}},
+			Codes:     []protocole.DirectCompte{{Nom: "200", N: 90}, {Nom: "404", N: 10, E4xx: 10}},
+		}}}, nil, fuseau.Load()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, corps, _ := b.get(cl, "/web-traffic?periode=1h")
+	for _, a := range []string{`id="classements"`, "dernière heure complète", "/wp-login.php", "198.51.100.7", "203.0.113.66 ⚠", "robot zgrab",
+		"Pays : activer la GeoIP", "Masquer aussi l&#39;historique"} {
+		if a == "Masquer aussi l&#39;historique" {
+			// Réglage « entières » : bouton absent.
+			if strings.Contains(corps, a) || strings.Contains(corps, "mask-history") {
+				t.Error("bouton Masquer montré avec des adresses entières")
+			}
+			continue
+		}
+		if !strings.Contains(corps, a) {
+			t.Errorf("page : %q absent", a)
+		}
+	}
+	// 24 h : les deux heures additionnées.
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=24h"); !strings.Contains(corps, "/index.php</span><span class=\"twd-n\">180") {
+		t.Error("24 h : chemins non additionnés")
+	}
+	// 7 j : cumuls par jour, mêmes nombres.
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=7j"); !strings.Contains(corps, "/index.php</span><span class=\"twd-n\">180") ||
+		!strings.Contains(corps, "7 derniers jours") {
+		t.Error("7 j : cumuls par jour")
+	}
+	// Filtre sur une autre machine : rien.
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h&machine=web1"); !strings.Contains(corps, "Aucun classement reçu") {
+		t.Error("filtre machine : classements d'une autre machine")
+	}
+
+	// Adresses masquées : bouton montré ; sans confirmation, refusé.
+	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "detail": {"1"}, "adresses": {traficweb.AdressesMasquees}}
+	if code, _, _ := b.post(cl, "/web-traffic/detail", v); code != http.StatusSeeOther {
+		t.Fatalf("réglage : %d", code)
+	}
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); !strings.Contains(corps, "mask-history") {
+		t.Fatal("bouton Masquer absent")
+	}
+	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "retour": {"/web-traffic?periode=1h"}}
+	// Refus : retour sans l'ancre (message en haut de la page).
+	if _, _, h := b.post(cl, "/web-traffic/mask-history", v); h.Get("Location") != "/web-traffic?periode=1h" {
+		t.Errorf("retour : %s", h.Get("Location"))
+	}
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); !strings.Contains(corps, "198.51.100.7") {
+		t.Error("masqué sans confirmation")
+	}
+	v.Set("confirmer", "1")
+	v.Set("csrf", b.csrf(cl, "/web-traffic"))
+	if _, _, h := b.post(cl, "/web-traffic/mask-history", v); h.Get("Location") != "/web-traffic?periode=1h#detail" {
+		t.Errorf("retour : %s", h.Get("Location"))
+	}
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); strings.Contains(corps, "198.51.100.7") || !strings.Contains(corps, "198.51.100.x") {
+		t.Error("historique non masqué")
+	}
+	var n int
+	_ = b.c.db.QueryRow(`SELECT COUNT(*) FROM audit WHERE action = 'masquer_historique_trafic_web'`).Scan(&n)
+	if n != 1 {
+		t.Errorf("audit : %d", n)
+	}
+
+	// Détail coupé : plus de carte.
+	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "adresses": {traficweb.AdressesMasquees}}
+	b.post(cl, "/web-traffic/detail", v)
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h"); strings.Contains(corps, `id="classements"`) {
+		t.Error("détail coupé : classements montrés")
+	}
+
+	// Effacer : classements effacés aussi.
+	v = url.Values{"csrf": {b.csrf(cl, "/web-traffic")}, "confirmer": {"1"}}
+	b.post(cl, "/web-traffic/erase", v)
+	_ = b.c.db.QueryRow(`SELECT (SELECT COUNT(*) FROM trafic_web_heure) + (SELECT COUNT(*) FROM trafic_web_heure_site)`).Scan(&n)
+	if n != 0 {
+		t.Errorf("effacer : %d lignes de classements restent", n)
+	}
+}

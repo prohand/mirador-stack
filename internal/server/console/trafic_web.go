@@ -148,6 +148,7 @@ type donneesTW struct {
 	Erreur              string
 	Retour              string // adresse de la page (retour des formulaires)
 	Direct              *donneesDirectTW
+	Classements         *classementsTW // lot 3 : classements horaires
 	// Réglage « Chemins, adresses et défilé » (carte des administrateurs).
 	SansDetail    bool
 	Adresses      string // "", masquees, aucune
@@ -161,6 +162,7 @@ func (c *Console) routesTraficWeb() {
 	c.mux.HandleFunc("POST /web-traffic/erase", c.admin(c.postEffacerTW))
 	c.mux.HandleFunc("GET /web-traffic/live", c.lecture(c.fluxDirectTW))
 	c.mux.HandleFunc("POST /web-traffic/detail", c.admin(c.postDetailTW))
+	c.mux.HandleFunc("POST /web-traffic/mask-history", c.admin(c.postMasquerTW))
 }
 
 // traficWebActif : module « Trafic web » coché (Réglages › Interface ›
@@ -249,6 +251,9 @@ func (c *Console) donneesTraficWeb(q *req) donneesTW {
 		return d
 	}
 	lignes := rangerSitesTW(m.sites, m.octets, m.seaux)
+	// Classements horaires (gardés 30 jours : montrés même sans compteurs
+	// récents).
+	d.Classements = c.classementsHeuresTW(q, &d, p)
 	if len(lignes) == 0 {
 		d.Vide = true
 		return d
@@ -1187,10 +1192,16 @@ func (c *Console) postEffacerTW(q *req) {
 	switch {
 	case q.r.PostFormValue("confirmer") != "1":
 		err = errors.New(q.T("cocher la case de confirmation pour effacer"))
-	case c.opt.Metriques == nil:
-		err = errors.New(q.T("métriques indisponibles"))
 	default:
-		err = c.opt.Metriques.Effacer(q.r.Context(), labels.MustNewMatcher(labels.MatchRegexp, labels.MetricName, "mirador_web_.*"))
+		// Classements horaires d'abord (SPEC § 219, lot 3) : dans la base
+		// de l'interface, toujours là.
+		err = traficweb.EffacerHeures(q.r.Context(), c.db)
+		if err == nil && c.opt.Metriques == nil {
+			err = errors.New(q.T("métriques indisponibles"))
+		}
+		if err == nil {
+			err = c.opt.Metriques.Effacer(q.r.Context(), labels.MustNewMatcher(labels.MatchRegexp, labels.MetricName, "mirador_web_.*"))
+		}
 		if err == nil {
 			err = Auditer(q.r.Context(), c.db, q.qui(), "effacer_trafic_web", "mirador_web_*", "", "", q.ip.String(), q.t)
 		}
