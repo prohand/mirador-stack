@@ -3527,6 +3527,15 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   leur site, VM sous leur hôte, un seul débit par port, accès Internet
   direct, ponts internes ignorés, OPNsense (Telegraf) en routeur, LAG et
   table des MAC UniFi (SPEC § 217). Serveur et collecteur à mettre à jour.
+- **0.9.0** (14/12) : **Trafic web** (SPEC § 219, module à activer,
+  décoché par défaut) : journaux d'accès de nginx, Apache, Traefik,
+  Caddy, HAProxy, Nginx Proxy Manager lus par l'agent ; compteurs par
+  minute, page historique, direct et défilé, classements horaires
+  (30 jours), 5 alertes, formats personnalisés, repli sur les pages de
+  métriques, aide « à compléter » ; script `--trafic-web`. Conteneurs en
+  boucle d'une même panne : une seule alerte, sur la cause (SPEC § 220).
+  Schéma : plus de switch non géré inventé (SPEC § 218). Serveur et
+  agents à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
