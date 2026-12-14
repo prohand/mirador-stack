@@ -3415,7 +3415,18 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .rq-c.rq-4 { background: var(--attention-fond); color: var(--attention); } .rq-c.rq-5 { background: var(--erreur-fond); color: var(--erreur); }
 .rq-c.rq-1 { background: var(--survol); color: var(--doux); }
 .rq-lent { color: var(--attention); font-weight: 600; }
+/* Filtres repliables (téléphone, SPEC § 219.17) : sur ordinateur, le
+   bouton « Filtres (n) » est caché et la barre toujours ouverte. */
+.rq-plier > summary { display: none; list-style: none; margin-bottom: 10px; }
+.rq-plier > summary::-webkit-details-marker { display: none; }
+.rq-tab td .rq-pays { text-decoration: none; margin-right: 4px; }
+.rq-taux { margin: 0 0 10px; }
+.rq-bloquer { padding: 10px 18px; margin-bottom: 10px; }
+.rq-bloquer > summary { cursor: pointer; }
+.rq-bloquer .rq-cmd { margin-top: 10px; }
+.rq-bloquer pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; font-size: 12px; }
 @media (max-width: 700px) {
+  .rq-plier > summary { display: inline-flex; }
   .rq-barre input[type=text] { width: 100%; }
   .rq-barre label { flex: 1 1 140px; }
   .rq-champ .segment a { padding: 5px 9px; }

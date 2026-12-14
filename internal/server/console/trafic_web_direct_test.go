@@ -61,6 +61,17 @@ func TestSecondeTW(t *testing.T) {
 	if len(p.Sites) != 2 || p.Sites[0].Site != "a.example.org" || p.Sites[0].E5 != 1 || p.Sites[1].Machine != "web1" { // à égalité : par nom
 		t.Errorf("sites : %+v", p.Sites)
 	}
+	// Seaux de durée par site (p95 par site, SPEC § 219.17) : même total
+	// que ses requêtes mesurées.
+	for _, x := range p.Sites {
+		n := 0
+		for _, v := range x.Sx {
+			n += v
+		}
+		if n == 0 || n > x.N {
+			t.Errorf("seaux du site %s : %v (%d requêtes)", x.Site, x.Sx, x.N)
+		}
+	}
 	r := p.Rangs
 	if r == nil || len(r.Clients) != 2 || r.Clients[0].Nom != "192.0.2.10" || r.Clients[0].N != 16 || r.Clients[0].Q4 ||
 		!r.Clients[1].Q4 || r.Clients[1].Pays != "🇳🇱" || r.Logiciels[0].N != 16 {

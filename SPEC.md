@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14) ; pages rangées le 14/12, à valider (§ 219.15) ; page Requêtes HTTP le 14/12, à valider (§ 219.16)]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14) ; pages rangées le 14/12, à valider (§ 219.15) ; page Requêtes HTTP le 14/12, à valider (§ 219.16) ; huit améliorations le 14/12, à valider (§ 219.17)]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -15552,6 +15552,120 @@ exacts ou estimés, 400 lignes par message), `TestTraficWebRequetes`
 gardées, anglais), `TestTraficWebDirect` (plus de défilé). Captures
 navigateur (bureau et téléphone) : pas de débordement, pas d'erreur,
 pause et export essayés.
+
+### 219.17 Huit améliorations du trafic web (demande du 14/12 : « Fais tout »)
+
+Proposées après la page « Requêtes HTTP » (§ 219.16) ; l'utilisateur a
+répondu « Fais tout » (sans maquette ; nftables et iptables pour le
+point 6).
+
+| # | Quoi | Où |
+|---|------|----|
+| 1 | Boutons en haut d'une alerte web (TraficWebErreurs, Lent, Silence, Scan, JournalAccesIllisible) vers la page Requêtes HTTP déjà filtrée (machine, site, codes, lenteur, adresse) ou la page Trafic / Sources | page d'une alerte |
+| 2 | Barre des filtres repliée sur téléphone (bouton « Filtres (n) ») ; toujours ouverte sur ordinateur | Requêtes HTTP |
+| 3 | Filtre **Pays** (deux lettres) ; clic sur un drapeau du tableau | Requêtes HTTP (GeoIP active) |
+| 4 | Changer un filtre **ne recharge pas la page** : barre remplacée, lignes à l'écran qui passent le nouveau filtre gardées, flux rouvert | Requêtes HTTP |
+| 5 | Colonne **p95** par site en direct (orange au-delà de 0,8 s) | Trafic, direct |
+| 6 | Carte **Bloquer** (filtre client = une adresse entière) : commandes nftables et iptables à copier ; bouton « Ajouter à la liste de blocage (7 jours) » | Requêtes HTTP, Flux bloqués |
+| 7 | **Garder les erreurs 5xx 24 h** (réglage coupé par défaut) ; vue « Erreurs 5xx (24 h) » | Réglages › Trafic web, Requêtes HTTP |
+| 8 | **Créer une alerte** d'après le filtre : formulaire complet pré-rempli, rien d'enregistré avant « Enregistrer » | Requêtes HTTP → Règles |
+
+**Choix et coûts**
+
+- *Pays* : filtré par le serveur seul (l'agent n'a pas la base GeoIP) ;
+  pays en cache par flux (2 000 adresses, comme la page Trafic). Avec un
+  pays, le compte « req/s » est exact si toutes les lignes de la seconde
+  sont là, estimé (« ≈ ») sinon. Coût : une recherche GeoIP par adresse
+  nouvelle.
+- *Sans recharger* : `fetch` de la même page, remplacement de la barre,
+  des puces et des onglets ; le filtre du navigateur reprend celui du
+  serveur (`FiltreDirect.Accepte`, plus machine et pays) ; sur échec ou
+  session finie, chargement normal. Aucune nouvelle route côté serveur.
+  Le début du nouveau flux (10 dernières secondes) est fusionné sans
+  doublon.
+- *p95 par site* : les 9 seaux de durée déjà reçus, gardés par site dans
+  le message de la seconde (`sx`, 9 entiers par site, 50 sites au plus :
+  moins de 2 Ko par seconde) ; calcul dans le navigateur.
+- *Bloquer* : mirador ne touche à aucun pare-feu (§ 136). nftables : une
+  table à part `inet mirador_manuel` (ensembles v4/v6 avec durée,
+  chaînes `input` et `forward` en priorité -10 : passe avant Docker),
+  préparée une fois, puis `add element … timeout 7d`. iptables : `INPUT`
+  et `DOCKER-USER` (ip6tables en IPv6), sans durée. Les deux sont perdus
+  au redémarrage (dit sur la carte) ; « Débloquer » donne la commande
+  inverse. Adresse relue par `netip` avant d'être écrite : aucun
+  caractère de shell possible.
+- *Liste de blocage* : `Ajouts` dans le réglage existant (500 au plus,
+  7 jours chacun, compte qui l'a ajouté), ajoutés à la liste publiée
+  sauf adresse « jamais bloquée » ; liste et « Retirer » dans la carte
+  Liste de blocage (Flux bloqués › Mon réseau). Refusé : adresse locale,
+  protégée, ou celle de l'administrateur qui clique. Coût : rien de
+  plus que la liste (recalculée toutes les 10 min, oubliée à l'ajout).
+- *Erreurs 5xx 24 h* : l'en-tête des capacités est plein (100
+  caractères), pas de nouvelle capacité. L'agent **demande** au serveur
+  (envoi vide, toutes les 10 min) s'il doit garder les 5xx ; la réponse
+  (`X-Mirador-Web-Erreurs: 1|0`) décide. Coupé : l'agent ne garde rien
+  en mémoire. Coché : après chaque battement (1 min), les 5xx vues
+  depuis l'envoi d'avant partent (`POST /api/agent/v1/web/erreurs`),
+  200 au plus (les premières de la série), le reste compté « non
+  gardé ». Mêmes protections que le direct (chemin sans paramètres,
+  identifiants remplacés, masquage des logs, adresse selon le réglage).
+  Serveur : table SQLite `trafic_web_erreur` (migration 0060), 5 000
+  lignes par machine sur 24 h au plus, au-delà comptées par heure ;
+  lignes de plus de 24 h effacées à chaque envoi et par la purge.
+  Un serveur ancien répond 404 : l'agent n'envoie plus rien jusqu'à son
+  redémarrage.
+- *Créer une alerte* : seuls machine, site, codes et lenteur sont dans
+  les métriques ; les autres filtres ne sont pas repris (astérisque et
+  info-bulle). Lenteur : `histogram_quantile(0.95, …) > seuil` sur
+  10 min ; sinon requêtes par minute (moyenne 5 min) au-dessus de 30
+  (codes) ou 600 (tout). Valeurs échappées (`echapperPromQL`).
+- *Boutons des alertes* : d'après le nom de la règle et ses étiquettes
+  (machine, site, adresse), aucune requête de plus. Les descriptions de
+  TraficWebErreurs et JournalAccesIllisible renvoient maintenant à ces
+  pages ; une installation existante garde l'ancienne description (les
+  règles par défaut ne sont posées qu'une fois ; anciennes traductions
+  gardées) mais a les boutons.
+
+**Mesures** (PROGRES.md) : agent 0,96 µs et 502 o par 5xx gardée, 200
+lignes en attente au plus (~60 Ko) ; serveur ~195 o par ligne en base
+(5 000 par machine : ~1 Mo), lecture de la vue 24 h au pire (50 000
+lignes parcourues) 62 ms ; réseau : une question de ~150 o toutes les
+10 min par agent quand le réglage est coupé.
+
+**Modèle de menaces**
+
+- 5xx gardées : chemins et adresses sur le serveur pendant 24 h →
+  coupé par défaut ; décocher efface tout de suite ; suit « Adresses des
+  clients » (y compris « Masquer aussi l'historique ») et « Effacer les
+  données du trafic web » ; jamais si le détail est coupé, si la machine
+  est exclue ou le module coupé (le serveur refuse et répond « 0 »).
+- Agent fautif ou volé : corps borné (128 Kio, 200 lignes), codes 500 à
+  599 seulement, textes nettoyés, heures hors des 24 h ignorées, 5 000
+  lignes par machine ; aucun contenu dans le journal du serveur.
+- Vue 24 h : périmètre du compte respecté (machines permises, lignes et
+  comptes « non gardées »), texte échappé par les gabarits.
+- Ajout à la liste de blocage : administrateur, jeton CSRF, audité
+  (`blocage_ajout`, `blocage_retrait`) ; adresses protégées refusées ;
+  retour seulement vers `/web-traffic/requests…`.
+- Créer une alerte : rien n'est enregistré par le lien (GET) ; règle
+  validée comme une règle saisie.
+- Sans recharger : la page est demandée au même serveur avec la
+  session ; rien n'est lu comme du HTML hors de la page elle-même
+  (lignes des journaux toujours en `textContent`).
+
+**Tests** : `TestValiderTraficWebErreurs` (protocole), `TestErreurs5xx`
+(agent : rien sans demande, seulement les 5xx, borne, coupure, détail
+coupé), `TestEnvoyerErreursWeb` (question toutes les 10 min, envoi,
+« 0 », serveur ancien), `TestRecevoirErreursWeb` (réglage, module,
+adresses « aucune », refus), `TestErreurs24h` (borne, périmètre,
+24 h, masquage, effacement), `TestLecteurRQPays`, `TestRegleDepuisRQ`
+(expressions valides, valeur hostile échappée), `TestLiensAlerteWeb`,
+`TestRequetesHTTPAmeliorations` (carte Bloquer v4/v6, règle
+pré-remplie non enregistrée, ajout/refus/retrait dans la liste, vue
+24 h, réglage décoché = effacé), `TestSecondeTW` (seaux par site).
+Captures navigateur (bureau, téléphone) : filtre sans rechargement
+(lignes gardées, adresse mise à jour), barre repliée, carte Bloquer,
+vue 24 h, règle pré-remplie, p95 par site ; pas de débordement.
 
 ## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
 

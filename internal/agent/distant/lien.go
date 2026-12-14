@@ -133,6 +133,15 @@ type Lien struct {
 	HeuresWebRecues func(n int)
 	// sansHeuresWeb : le serveur ne connaît pas les classements horaires.
 	sansHeuresWeb atomic.Bool
+	// ErreursWeb, GarderErreursWeb : 5xx gardées 24 h par le serveur (SPEC
+	// § 219.17) : à envoyer ; réponse du serveur (garder ou non).
+	ErreursWeb       func() protocole.TraficWebErreurs
+	GarderErreursWeb func(oui bool)
+	// sansErreursWeb : le serveur ne connaît pas les 5xx gardées ;
+	// erreursWeb : le serveur les garde ; questionErreurs : prochaine
+	// question au serveur (Unix, secondes).
+	sansErreursWeb, erreursWeb atomic.Bool
+	questionErreurs            atomic.Int64
 	// Direct : releveur du direct (mirador-collector : processus lus chez son
 	// compagnon) ; nil : direct.Nouveau().
 	Direct *direct.Releveur
@@ -346,6 +355,7 @@ func (l *Lien) battre(ctx context.Context) error {
 	// Liaison revenue : coupures d'envoi signalées (SPEC § 195).
 	l.envoyerCoupures(ctx)
 	l.envoyerHeuresWeb(ctx)
+	l.envoyerErreursWeb(ctx)
 	return nil
 }
 

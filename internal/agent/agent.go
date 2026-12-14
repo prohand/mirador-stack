@@ -233,6 +233,32 @@ func (a *Agent) HeuresWebRecues(n int) {
 	}
 }
 
+// erreursWeb : collecteur qui garde les 5xx pour le serveur (SPEC § 219.17).
+type erreursWeb interface {
+	GarderErreurs(oui bool)
+	Erreurs5xx() protocole.TraficWebErreurs
+}
+
+// ErreursWeb : 5xx à envoyer au serveur (vide sans trafic web).
+func (a *Agent) ErreursWeb() protocole.TraficWebErreurs {
+	for _, c := range a.collecteurs {
+		if e, ok := c.(erreursWeb); ok {
+			return e.Erreurs5xx()
+		}
+	}
+	return protocole.TraficWebErreurs{}
+}
+
+// GarderErreursWeb : réponse du serveur (garder les 5xx ou non).
+func (a *Agent) GarderErreursWeb(oui bool) {
+	for _, c := range a.collecteurs {
+		if e, ok := c.(erreursWeb); ok {
+			e.GarderErreurs(oui)
+			return
+		}
+	}
+}
+
 // tacheFond : collecteur qui lit en continu entre deux relevés (journaux
 // d'accès du trafic web, SPEC § 219) ; arrêté avec la collecte.
 type tacheFond interface{ Tourner(context.Context) }

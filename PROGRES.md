@@ -2505,6 +2505,26 @@ Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 - serveur : une requête indexée de plus par demande d'enrôlement.
 
 **À valider par l'utilisateur**
+- SPEC § 219.17 : **huit améliorations du trafic web** (14/12, « Fais
+  tout ») : boutons « Voir les requêtes… » en haut des alertes web ;
+  filtres repliés sur téléphone ; filtre **Pays** (GeoIP) et clic sur
+  un drapeau ; filtrer **sans recharger** la page (lignes gardées) ;
+  **p95 par site** en direct ; carte **Bloquer** une adresse (commandes
+  nftables et iptables à copier, jamais lancées par mirador) et ajout à
+  la **liste de blocage** pour 7 jours ; **Garder les erreurs 5xx 24 h**
+  (Réglages › Trafic web, **coupé par défaut**, vue « Erreurs 5xx
+  (24 h) ») ; **Créer une alerte** d'après le filtre (formulaire
+  pré-rempli). Mesures : agent 0,96 µs par 5xx gardée, 60 Ko au plus en
+  attente, une petite question au serveur toutes les 10 min quand le
+  réglage est coupé ; serveur ~195 o par 5xx en base (1 Mo au plus par
+  machine), vue 24 h lue en 62 ms au pire ; p95 par site : < 2 Ko/s de
+  plus page ouverte ; filtrer sans recharger : une page demandée par
+  changement. Migration 0060 (deux tables). Il faut le nouvel agent pour
+  les 5xx gardées (un ancien agent marche, sans elles). À essayer :
+  ouvrir une alerte « TraficWebErreurs » ; sur Requêtes HTTP, cliquer
+  une adresse puis « Bloquer » ; cocher « Garder les erreurs 5xx 24 h »
+  et regarder la vue le lendemain ; « Créer une alerte » sur un filtre
+  site + 5xx.
 - SPEC § 219.16 : **Trafic web › Requêtes HTTP** (14/12, demande « voir
   toutes les requêtes en temps réel avec filtre »). Nouvel onglet entre
   Trafic et Sources : requêtes une à une en direct, filtres (machine,

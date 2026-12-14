@@ -11,29 +11,67 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 {{if $d.SansDetail}}<section class="carte"><p class="message">{{t "Chemins, adresses et requêtes coupés (réglage « Chemins, adresses et requêtes ») : les agents n'envoient pas les requêtes une à une."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p></section>
 {{else}}{{with $d.Direct}}
 <div class="rq" data-rq="{{.Flux}}" data-max="{{.DureeMax}}" data-rq-filtre="{{if not $d.Filtre.Vide}}1{{end}}">
-{{if .Flux}}<div class="bpd-bandeau direct" role="status"><span class="bpd-etat-l"><span class="point-direct" aria-hidden="true"></span><strong data-rq-titre>{{t "En direct"}}</strong><span data-rq-etat> · {{len .Machines}} {{accord (len .Machines) "machine(s) suivie(s)"}} · {{t "s'arrête dans"}} {{.Reste}}</span></span>
+{{if $d.Erreurs24h}}<p class="segment rq-vues"><a href="{{$d.LienDirect}}"{{if not $d.Vue24h}} class="actif" aria-current="page"{{end}}>{{t "En direct"}}</a><a href="{{$d.Lien24h}}"{{if $d.Vue24h}} class="actif" aria-current="page"{{end}}>{{t "Erreurs 5xx (24 h)"}}</a></p>{{end}}
+{{if $d.Vue24h}}
+{{else if .Flux}}<div class="bpd-bandeau direct" role="status"><span class="bpd-etat-l"><span class="point-direct" aria-hidden="true"></span><strong data-rq-titre>{{t "En direct"}}</strong><span data-rq-etat> · {{len .Machines}} {{accord (len .Machines) "machine(s) suivie(s)"}} · {{t "s'arrête dans"}} {{.Reste}}</span></span>
 <span class="actions"><button type="button" class="secondaire" data-rq-pause>{{t "Pause"}}</button><button type="button" class="secondaire" data-rq-reprendre hidden>{{t "Reprendre"}}</button><button type="button" class="secondaire" data-rq-vider>{{t "Vider l'écran"}}</button><button type="button" class="secondaire" data-rq-csv>{{t "Exporter (CSV)"}}</button></span></div>
 {{else}}<section class="carte"><p class="vide">{{t "Aucune machine à suivre en direct : il faut un agent à jour avec un journal d'accès suivi."}} <a href="{{$d.Onglet.LienSources}}">{{t "Voir les sources"}} ›</a></p></section>{{end}}
-{{with .Anciens}}<p class="sous">{{t "Pas de direct (agent à mettre à jour) :"}} {{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}.</p>{{end}}
-{{if .Trop}}<p class="sous">{{tf "%d machines de plus non suivies (20 au plus) : choisir une machine dans le filtre." .Trop}}</p>{{end}}
+{{if not $d.Vue24h}}{{with .Anciens}}<p class="sous">{{t "Pas de direct (agent à mettre à jour) :"}} {{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}.</p>{{end}}
+{{if .Trop}}<p class="sous">{{tf "%d machines de plus non suivies (20 au plus) : choisir une machine dans le filtre." .Trop}}</p>{{end}}{{end}}
 
-<form method="get" action="/web-traffic/requests" class="carte rq-barre">
+<div data-rq-filtres>
+<details class="rq-plier" data-rq-plier open><summary class="bouton secondaire">{{t "Filtres"}}{{with $d.Puces}} ({{len .}}){{end}}</summary>
+<form method="get" action="/web-traffic/requests" class="carte rq-barre" data-rq-barre>
+{{if $d.Vue24h}}<input type="hidden" name="vue" value="24h">{{end}}
 <label><span>{{t "Machine"}}</span><select name="machine" data-envoyer><option value="">{{t "Toutes"}}</option>{{range $d.Machines}}<option value="{{.}}"{{if eq . $d.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label><span>{{t "Site"}}</span><input type="text" name="site" value="{{$d.Filtre.Site}}" list="rq-sites" autocomplete="off" placeholder="{{t "nom exact"}}"><datalist id="rq-sites" data-rq-sites></datalist></label>
 <div class="rq-champ"><span>{{t "Codes"}}</span><span class="segment">{{range $d.Codes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Nom}}</a>{{end}}</span>{{with $d.Filtre.Code}}<input type="hidden" name="codes" value="{{.}}">{{end}}</div>
 <label><span>{{t "Méthode"}}</span><select name="methode" data-envoyer><option value="">{{t "Toutes"}}</option>{{range $d.Methodes}}<option{{if eq . $d.Filtre.Methode}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label><span>{{t "Chemin contient"}}</span><input type="text" name="chemin" value="{{$d.Filtre.Chemin}}" placeholder="{{t "/wp-login, /api…"}}"></label>
 {{if not $d.SansClient}}<label><span>{{t "Client"}}</span><input type="text" name="client" value="{{$d.Filtre.Client}}" placeholder="{{t "IP ou début : 203.0.113."}}"></label>{{end}}
+{{if $d.GeoIP}}<label><span>{{t "Pays"}}</span><input type="text" class="rq-court" name="pays" value="{{$d.Pays}}" maxlength="2" autocomplete="off" placeholder="{{t "FR"}}" title="{{t "Code du pays en deux lettres (FR, DE, US…)"}}"></label>{{end}}
 <label><span>{{t "Logiciel"}}</span><select name="logiciel" data-envoyer><option value="">{{t "Tous"}}</option>{{range $d.Logiciels}}<option value="{{index . 0}}"{{if eq (index . 0) $d.Filtre.Logiciel}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
 <label><span>{{t "Plus lent que (ms)"}}</span><input type="number" class="rq-court" name="lent" min="1" max="3600000" value="{{if $d.Filtre.LentMs}}{{$d.Filtre.LentMs}}{{end}}" placeholder="800"></label>
-<span class="rq-boutons"><button>{{t "Filtrer"}}</button>{{if $d.Puces}}<a class="bouton secondaire" href="{{$d.LienVider}}">{{t "Tout effacer"}}</a>{{end}}</span>
-</form>
-<p class="rq-puces">{{if $d.Puces}}{{t "Filtres :"}} {{range $d.Puces}}<span class="rq-puce">{{.Nom}} <b>{{.Valeur}}</b><a href="{{.Retirer}}" aria-label="{{t "retirer"}}" title="{{t "retirer"}}">✕</a></span> {{end}}{{if $.D.Direct.Flux}} · {{end}}{{end}}<span data-rq-taux>{{if .Flux}}{{t "en attente du premier relevé"}}{{end}}</span></p>
+<span class="rq-boutons"><button>{{t "Filtrer"}}</button>{{if $d.Puces}}<a class="bouton secondaire" href="{{$d.LienVider}}" data-rq-lien>{{t "Tout effacer"}}</a>{{end}}</span>
+</form></details>
+{{if or $d.Puces $d.LienAlerte}}<p class="rq-puces">{{if $d.Puces}}{{t "Filtres :"}} {{range $d.Puces}}<span class="rq-puce">{{.Nom}} <b>{{.Valeur}}</b><a href="{{.Retirer}}" data-rq-lien aria-label="{{t "retirer"}}" title="{{t "retirer"}}">✕</a></span> {{end}}{{end}}
+{{with $d.LienAlerte}}<a class="bouton secondaire petit" href="{{.}}" title="{{if $d.Partielle}}{{t "La règle garde la machine, le site, les codes et la lenteur : les autres filtres ne sont pas dans les métriques."}}{{else}}{{t "Prépare une règle d'alerte d'après ce filtre (rien n'est enregistré avant « Enregistrer »)."}}{{end}}">{{t "Créer une alerte"}}{{if $d.Partielle}}*{{end}}</a>{{end}}</p>{{end}}
+{{with $d.Bloquer}}<details class="carte rq-bloquer"><summary><b>{{t "Bloquer"}} {{.IP}}</b> <small class="doux">{{t "commandes à copier, ou liste de blocage"}}</small></summary>
+<p class="aide"><small>{{t "mirador ne touche à aucun pare-feu : copier la commande et la lancer vous-même sur la machine du site (ou sur le pare-feu devant)."}}</small></p>
+<div class="rq-cmd"><b>nftables</b> <small class="doux">{{t "blocage de 7 jours, perdu au redémarrage"}}</small>
+<pre id="rq-nft">{{.Nft}}</pre><button type="button" class="secondaire petit" data-copier="#rq-nft">{{t "Copier"}}</button>
+<details><summary>{{t "Une seule fois par machine : créer la table « mirador_manuel »"}}</summary><pre id="rq-nft-prep">{{.NftPrep}}</pre><button type="button" class="secondaire petit" data-copier="#rq-nft-prep">{{t "Copier"}}</button></details>
+<details><summary>{{t "Débloquer"}}</summary><pre>{{.NftR}}</pre></details></div>
+<div class="rq-cmd"><b>iptables</b> <small class="doux">{{t "sans durée, perdu au redémarrage"}}</small>
+<pre id="rq-ipt">{{.Ipt}}</pre><button type="button" class="secondaire petit" data-copier="#rq-ipt">{{t "Copier"}}</button>
+<details><summary>{{t "Débloquer"}}</summary><pre>{{.IptR}}</pre></details></div>
+{{if .Liste}}<div class="rq-cmd"><b>{{t "Liste de blocage"}}</b> <small class="doux">{{t "lue par OPNsense et vos VPS"}}</small>
+{{if .Deja}}<p>{{t "Déjà ajoutée (7 jours)."}} <a href="/blocked-flows?vue=reseau#blocage">{{t "Voir la liste"}} ›</a></p>
+{{else if .Protegee}}<p class="doux">{{.Protegee}}</p>
+{{else if $.Admin}}<form method="post" action="/blocked-flows/block">{{template "csrf" $.CSRF}}<input type="hidden" name="ip" value="{{.IP}}"><input type="hidden" name="retour" value="{{.Retour}}"><button name="action" value="ajouter" class="secondaire petit">{{t "Ajouter à la liste de blocage (7 jours)"}}</button></form>{{end}}</div>
+{{else}}<p class="aide"><small>{{t "Liste de blocage désactivée :"}} <a href="/blocked-flows?vue=reseau#blocage">{{t "Flux bloqués › Mon réseau"}}</a>.</small></p>{{end}}
+</details>{{end}}
+</div>
+{{if $d.Vue24h}}
+<p class="sous">{{if $d.Erreurs}}{{len $d.Erreurs}} {{accord (len $d.Erreurs) "erreur(s) 5xx"}}{{if $d.ErreursMax}} {{t "(les 500 plus récentes ; un filtre plus précis montre les autres)"}}{{end}}{{else}}{{t "Aucune erreur 5xx gardée pour ce filtre sur les dernières 24 h."}}{{end}}{{if $d.Perdues}} · {{tf "%d autres non gardées (5 000 par machine au plus sur 24 h, 200 par envoi)" $d.Perdues}}{{end}}</p>
+{{with $d.Erreurs}}<section class="carte rq-carte"><div class="defile rq-defile"><table class="rq-tab{{if $d.Machine}} rq-une-machine{{end}}" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri>
+<thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
+<tbody>{{range .}}<tr class="rq-err"><td class="rq-h">{{.Heure}}</td><td class="rq-col-m"><a class="rq-f" href="{{.LienMachine}}">{{.Machine}}</a></td><td><a class="rq-f" href="{{.LienSite}}">{{.Site}}</a></td>
+<td class="tw-tel-cache">{{if .LienMethode}}<a class="rq-f" href="{{.LienMethode}}">{{.Methode}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="rq-ch" title="{{.Chemin}}">{{if .LienChemin}}<a class="rq-f" href="{{.LienChemin}}">{{.Chemin}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="n"><a class="rq-c rq-5" href="{{.LienCode}}">{{.Code}}</a></td><td class="n{{if .Lente}} rq-lent{{end}}">{{.Duree}}</td><td class="n doux tw-tel-cache">{{.Taille}}</td>
+{{if not $d.SansClient}}<td class="tw-tel-cache">{{if .LienPays}}<a class="rq-pays" href="{{.LienPays}}" title="{{.PaysCode}}">{{.Pays}}</a>{{end}}{{if .LienClient}}<a class="rq-f" href="{{.LienClient}}">{{.Client}}</a>{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
+<td class="tw-tel-cache">{{if .LienLog}}<a class="rq-f" href="{{.LienLog}}">{{.Logiciel}}</a>{{else}}<span class="doux">—</span>{{end}}</td></tr>
+{{end}}</tbody></table></div></section>{{end}}
+<p class="sous">{{t "Erreurs 5xx gardées 24 h (réglage « Garder les erreurs 5xx 24 h »), la plus récente en haut. Cliquer une valeur l'ajoute aux filtres."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p>
+{{else}}
+<p class="sous rq-taux" data-rq-taux>{{if .Flux}}{{t "en attente du premier relevé"}}{{end}}</p>
 {{if .Flux}}<p class="message attention" data-rq-ech hidden>{{t "Trafic élevé : toutes les requêtes ne sont pas montrées (200 par seconde et par machine au plus, tirées au hasard). Un filtre plus précis les montre toutes."}}</p>
 <section class="carte rq-carte"><div class="defile rq-defile"><table class="rq-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri data-rq-tab{{if not $d.SansClient}} data-rq-client{{end}}>
 <thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
 <tbody data-rq-lignes><tr class="rq-attente"><td colspan="10" class="doux">{{t "en attente des premières requêtes…"}}</td></tr></tbody></table></div></section>
 <p class="sous">{{t "Les 1 000 dernières requêtes restent à l'écran, la plus récente en haut. Cliquer une valeur (machine, site, méthode, chemin, code, client, logiciel) l'ajoute aux filtres. Chemins sans paramètres, identifiants remplacés par « … », valeurs sensibles masquées par l'agent. Rien n'est gardé."}}</p>{{end}}
+{{end}}{{/* Vue24h */}}
 </div>
 {{end}}{{end}}{{/* Direct, SansDetail */}}
 {{end}}{{/* Desactive */}}

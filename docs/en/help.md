@@ -705,6 +705,22 @@ Containers: nothing to do if the access log goes to standard output.
 - Stops by itself after 15 min or 30 s after leaving the page. Nothing
   is kept. Paths without parameters, identifiers replaced with “…”,
   addresses according to the setting (Settings › Web traffic).
+- Changing a filter does not reload the page: lines on screen that match
+  stay. On a phone, the bar is folded: **Filters (n)** button.
+- **Country** (when GeoIP is on): two-letter code (`FR`), or click a
+  flag.
+- **Block** (client filter = one full address): nftables and iptables
+  commands to copy and run yourself (mirador touches no firewall), or
+  **Add to the blocklist (7 days)** when the list is published (Blocked
+  flows › My network, where it can be removed).
+- **Create an alert**: opens a prefilled rule (machine, site, codes,
+  slowness); set the threshold, test, then save.
+- **5xx errors (24 h)**: when “Keep 5xx errors for 24 h” is checked
+  (Settings › Web traffic, off by default), 5xx responses are kept one
+  by one for 24 h (5,000 per machine at most) and can be filtered the
+  same way. Unchecking erases them at once.
+- From a web alert (errors, slowness, scan), a button opens this page
+  already filtered.
 
 ### Completing a log
 

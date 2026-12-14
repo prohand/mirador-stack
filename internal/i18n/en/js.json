@@ -211,5 +211,8 @@
   "en attente des premières requêtes…": "waiting for the first requests…",
   "req/s": "req/s",
   "s'arrête dans %s": "stops in %s",
-  "écran vidé : les nouvelles requêtes s'affichent ici": "screen cleared: new requests show up here"
+  "écran vidé : les nouvelles requêtes s'affichent ici": "screen cleared: new requests show up here",
+  "Filtrer sur ce pays (%s)": "Filter on this country (%s)",
+  "aucune ligne à l'écran pour ce filtre : les nouvelles requêtes s'affichent ici": "no line on screen for this filter: new requests show up here",
+  "en attente du premier relevé": "waiting for the first reading"
 }

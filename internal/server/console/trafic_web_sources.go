@@ -230,6 +230,7 @@ func (c *Console) pageSourcesTW(q *req) {
 type donneesReglagesTW struct {
 	Actif         bool
 	SansDetail    bool
+	Erreurs24h    bool
 	Adresses      string
 	ChoixAdresses [][2]string
 }
@@ -241,7 +242,7 @@ func (c *Console) pageReglagesTW(q *req) {
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
-	d := donneesReglagesTW{Actif: c.traficWebActif(), SansDetail: reg.SansDetail, Adresses: reg.Adresses,
+	d := donneesReglagesTW{Actif: c.traficWebActif(), SansDetail: reg.SansDetail, Erreurs24h: reg.Erreurs24h, Adresses: reg.Adresses,
 		ChoixAdresses: choixAdressesTW(q)}
 	c.rendre(q, "reglages-trafic-web", "Trafic web", "reglages", d)
 }

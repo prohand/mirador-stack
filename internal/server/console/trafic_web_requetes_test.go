@@ -59,11 +59,15 @@ func TestLecteurRQ(t *testing.T) {
 		t.Fatalf("bornes : %d lignes, %v", len(s.Lignes), s.Ech)
 	}
 	// Liens des filtres : un ajouté, un retiré, le reste gardé.
-	if l := lienRQ("vps", f, "site", "a b"); l != "/web-traffic/requests?codes=err&machine=vps&site=a+b" {
+	if l := (etatRQ{machine: "vps", f: f}).lien("site", "a b"); l != "/web-traffic/requests?codes=err&machine=vps&site=a+b" {
 		t.Errorf("lien : %s", l)
 	}
-	if l := lienRQ("", f, "codes", ""); l != "/web-traffic/requests" {
+	if l := (etatRQ{f: f}).lien("codes", ""); l != "/web-traffic/requests" {
 		t.Errorf("lien sans filtre : %s", l)
+	}
+	// Pays et vue 24 h gardés dans les liens (SPEC § 219.17).
+	if l := (etatRQ{pays: "FR", vue24h: true, f: f}).lien("codes", ""); l != "/web-traffic/requests?pays=FR&vue=24h" {
+		t.Errorf("lien pays : %s", l)
 	}
 }
 

@@ -7,9 +7,10 @@ comme prévu au § 219.8. */}}
 <section class="carte" id="detail"><h2>{{t "Chemins, adresses et requêtes"}}</h2>
 {{if $admin}}<form method="post" action="/web-traffic/detail" class="twd-reglages"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="/settings/web-traffic">
 <label class="case"><input type="checkbox" name="detail" value="1"{{if not $d.SansDetail}} checked{{end}}><span>{{t "Lire les chemins et les adresses des clients : page Requêtes en direct et classements horaires (gardés 30 jours)"}}</span></label>
+<label class="case"><input type="checkbox" name="erreurs_24h" value="1"{{if $d.Erreurs24h}} checked{{end}}><span>{{t "Garder les erreurs 5xx 24 h, une par une (chemin, adresse, logiciel) : page Requêtes HTTP, « Erreurs 5xx (24 h) ». Décoché : effacées tout de suite."}}</span></label>
 <label><span>{{t "Adresses des clients"}}</span><select name="adresses">{{range $d.ChoixAdresses}}<option value="{{index . 0}}"{{if eq (index . 0) $d.Adresses}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
 <button class="secondaire">{{t "Enregistrer"}}</button></form>
-{{else}}<p>{{if $d.SansDetail}}{{t "Chemins, adresses et requêtes : coupés."}}{{else}}{{t "Chemins, adresses et requêtes : lus."}}{{end}} {{t "Adresses des clients"}} : {{range $d.ChoixAdresses}}{{if eq (index . 0) $d.Adresses}}{{index . 1}}{{end}}{{end}}.</p>{{end}}
+{{else}}<p>{{if $d.SansDetail}}{{t "Chemins, adresses et requêtes : coupés."}}{{else}}{{t "Chemins, adresses et requêtes : lus."}}{{end}} {{if $d.Erreurs24h}}{{t "Erreurs 5xx gardées 24 h."}}{{end}} {{t "Adresses des clients"}} : {{range $d.ChoixAdresses}}{{if eq (index . 0) $d.Adresses}}{{index . 1}}{{end}}{{end}}.</p>{{end}}
 <p class="sous">{{t "Appliqué par les agents : une adresse masquée ou non gardée ne quitte jamais la machine."}}</p>
 {{if and $admin $d.Adresses}}<form method="post" action="/web-traffic/mask-history"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="retour" value="/settings/web-traffic">
 <p class="sous">{{t "Les classements déjà gardés suivent le réglage seulement pour les heures à venir. Pour les mettre au réglage tout de suite :"}}</p>
@@ -19,7 +20,7 @@ comme prévu au § 219.8. */}}
 <li>{{t "Chaque minute, par site : requêtes par famille de codes, temps de réponse (seaux de durée), volumes reçu et envoyé."}}</li>
 <li>{{t "50 sites par machine au plus ; un nom jamais servi (réponse 4xx ou 5xx) va dans « autres »."}}</li>
 <li>{{t "Chaque heure, par site, si le réglage le permet : les 20 chemins, clients, pays, logiciels et codes les plus vus, gardés 30 jours."}}</li>
-<li>{{t "Lignes brutes : jamais gardées. Les requêtes une à une sont montrées seulement en direct, page ouverte."}}</li>
+<li>{{t "Lignes brutes : jamais gardées. Les requêtes une à une sont montrées seulement en direct, page ouverte."}}{{if $d.Erreurs24h}} {{t "Sauf les erreurs 5xx (réglage coché) : 24 h, 5 000 par machine au plus."}}{{end}}</li>
 <li>{{t "Compteurs : même durée de conservation que les autres métriques."}}</li></ul></section>
 </div>
 <div class="tw-grille">

@@ -102,21 +102,41 @@
     kpi("env", debit(env / s));
     sites(der, s);
   }
+  // p95 d'après les seaux de durée (mêmes bornes que protocole.DirectWebBornes,
+  // le dernier va au-delà) : interpolation dans le seau, comme
+  // histogram_quantile ; au-delà de 2,5 s : 2,5 s. -1 : aucune durée.
+  var BORNES = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5];
+  function p95Seaux(sx) {
+    var n = 0, i;
+    for (i = 0; i < sx.length; i++) { n += sx[i]; }
+    if (!n) { return -1; }
+    var rang = 0.95 * n, cumul = 0;
+    for (i = 0; i < sx.length; i++) {
+      if (cumul + sx[i] >= rang) {
+        if (i >= BORNES.length) { return BORNES[BORNES.length - 1]; }
+        var bas = i ? BORNES[i - 1] : 0;
+        return bas + (BORNES[i] - bas) * (rang - cumul) / sx[i];
+      }
+      cumul += sx[i];
+    }
+    return BORNES[BORNES.length - 1];
+  }
   function sites(der, s) {
     if (!corpsSites) { return; }
     var parCle = {}, l = [];
     der.forEach(function (p) {
       (p.sites || []).forEach(function (x) {
         var k = x.site + "\u0000" + x.serveur + "\u0000" + x.machine;
-        if (!parCle[k]) { parCle[k] = { site: x.site, serveur: x.serveur, machine: x.machine, n: 0, e5: 0 }; l.push(parCle[k]); }
+        if (!parCle[k]) { parCle[k] = { site: x.site, serveur: x.serveur, machine: x.machine, n: 0, e5: 0, sx: [0, 0, 0, 0, 0, 0, 0, 0, 0] }; l.push(parCle[k]); }
         parCle[k].n += x.n; parCle[k].e5 += x.e5;
+        (x.sx || []).forEach(function (v, i) { parCle[k].sx[i] += v; });
       });
     });
     l.sort(function (a, b) { return b.n - a.n || (a.site < b.site ? -1 : 1); });
     corpsSites.textContent = "";
     if (!l.length) {
       var tr0 = document.createElement("tr");
-      cellule(tr0, T("aucune requête"), "doux").colSpan = 3;
+      cellule(tr0, T("aucune requête"), "doux").colSpan = 4;
       corpsSites.appendChild(tr0);
       return;
     }
@@ -128,6 +148,8 @@
       td.appendChild(b); td.appendChild(sm);
       cellule(tr, nombre(x.n / s, x.n / s >= 10 ? 0 : 1), "n");
       cellule(tr, x.n && x.e5 ? nombre(100 * x.e5 / x.n, 0) + " %" : "—", "n" + (x.n && x.e5 / x.n > 0.05 ? " tw-rouge" : ""));
+      var p = p95Seaux(x.sx);
+      cellule(tr, ms(p), "n" + (p >= 0.8 ? " tw-att" : ""));
       corpsSites.appendChild(tr);
     });
   }

@@ -32,7 +32,7 @@
 <span class="tw-echelle" data-twd-echelle></span><svg class="tw-courbe twd-courbe" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="{{t "Requêtes par seconde"}}" data-twd-courbe></svg></section>
 <div class="tw-grille twd-grille">
 <section class="carte"><h2>{{t "Sites"}} <span class="sous">· {{t "10 dernières secondes"}}</span></h2>
-<div class="defile"><table class="tw-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Site"}}</th><th class="n">{{t "req/s"}}</th><th class="n">{{t "5xx"}}</th></tr></thead><tbody data-twd-sites><tr><td colspan="3" class="doux">—</td></tr></tbody></table></div></section>
+<div class="defile"><table class="tw-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Site"}}</th><th class="n">{{t "req/s"}}</th><th class="n">{{t "5xx"}}</th><th class="n">{{t "p95"}}</th></tr></thead><tbody data-twd-sites><tr><td colspan="4" class="doux">—</td></tr></tbody></table></div></section>
 <section class="carte"><h2>{{t "Logiciels"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="logiciels"></ol></section>
 {{if not $d.SansDetail}}<section class="carte"><h2>{{t "Chemins"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="chemins"></ol></section>
 {{if ne $d.Adresses "aucune"}}<section class="carte"><h2>{{t "Clients"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="clients"></ol>

@@ -162,6 +162,9 @@ type siteFluxTW struct {
 	Machine string `json:"machine"`
 	N       int    `json:"n"`
 	E5      int    `json:"e5"`
+	// Sx : durées de la seconde par seau (bornes protocole.DirectWebBornes) :
+	// la page en tire le p95 du site sur 10 s (SPEC § 219.17).
+	Sx [protocole.DirectWebNbSeaux]int `json:"sx"`
 }
 
 // ligneFluxTW : une requête (page Requêtes).
@@ -235,6 +238,7 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 		x.E5 += s.Classes[3]
 		for i, n := range s.Seaux {
 			p.seaux[i] += n
+			x.Sx[i] += n
 		}
 		p.Env += s.Envoye
 	}
@@ -509,10 +513,17 @@ func (c *Console) fluxDirectTW(q *req) {
 func (c *Console) postDetailTW(q *req) {
 	detail := q.r.PostFormValue("detail") == "1"
 	adresses := q.r.PostFormValue("adresses")
+	// Erreurs 5xx gardées 24 h (SPEC § 219.17) : seulement avec le détail ;
+	// décoché, ce qui était gardé est effacé tout de suite.
+	erreurs := detail && q.r.PostFormValue("erreurs_24h") == "1"
 	err := c.ecrireReglagesTW(q, func(r *traficweb.Reglages) error {
 		r.SansDetail = !detail
 		r.Adresses = adresses
+		r.Erreurs24h = erreurs
 		return nil
 	})
+	if err == nil && !erreurs {
+		err = traficweb.EffacerErreurs(q.r.Context(), c.db)
+	}
 	c.retour(q, retourTW(q), err, q.T("réglages du détail enregistrés ; les agents les appliquent en quelques secondes"))
 }

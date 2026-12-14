@@ -717,6 +717,24 @@ récente en haut (les 1 000 dernières restent à l'écran).
 - Arrêt tout seul après 15 min ou 30 s après avoir quitté la page. Rien
   n'est gardé. Chemins sans paramètres, identifiants remplacés par
   « … », adresses selon le réglage (Réglages › Trafic web).
+- Changer un filtre ne recharge pas la page : les lignes à l'écran qui
+  y passent restent. Sur téléphone, la barre est repliée : bouton
+  **Filtres (n)**.
+- **Pays** (si la GeoIP est active) : code en deux lettres (`FR`), ou
+  clic sur un drapeau.
+- **Bloquer** (filtre client = une adresse entière) : commandes
+  nftables et iptables à copier et lancer vous-même (mirador ne touche
+  à aucun pare-feu), ou **Ajouter à la liste de blocage (7 jours)** si
+  la liste est publiée (Flux bloqués › Mon réseau, où l'on peut la
+  retirer).
+- **Créer une alerte** : ouvre une règle pré-remplie (machine, site,
+  codes, lenteur) ; régler le seuil, tester, puis enregistrer.
+- **Erreurs 5xx (24 h)** : si la case « Garder les erreurs 5xx 24 h »
+  est cochée (Réglages › Trafic web, coupée par défaut), les réponses
+  5xx sont gardées une par une pendant 24 h (5 000 par machine au plus)
+  et se filtrent de même. Décocher les efface tout de suite.
+- Depuis une alerte web (erreurs, lenteur, balayage), un bouton ouvre
+  cette page déjà filtrée.
 
 ### Compléter un journal
 

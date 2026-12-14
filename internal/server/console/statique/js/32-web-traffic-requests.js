@@ -10,7 +10,11 @@
 //   - Pause : l'écran se fige, les requêtes continuent d'arriver et
 //     s'affichent à la reprise (1 000 au plus) ;
 //   - Vider l'écran ; Exporter (CSV) : les lignes gardées ;
-//   - cliquer une valeur l'ajoute aux filtres (lien vers la même page) ;
+//   - cliquer une valeur l'ajoute aux filtres ; changer un filtre ne
+//     recharge pas la page (SPEC § 219.17) : la barre est remplacée, les
+//     lignes à l'écran qui passent le nouveau filtre restent, le flux est
+//     rouvert avec le nouveau filtre ;
+//   - sur téléphone, la barre des filtres est repliée (« Filtres (n) ») ;
 //   - arrêt 30 s après que la page est cachée, coupure du serveur à 15 min.
 // Tout ce qui vient des journaux est posé avec textContent : rien n'est lu
 // comme du HTML.
@@ -32,6 +36,7 @@
   var secondes = []; // [vues, n, approx] des 10 dernières secondes
   var sitesVus = {}, nbSites = 0;
   var src = null, ouvertLe = 0, arret = "", cacheLe = 0, nbMachines = 0, enPause = false;
+  var refaire = false, demande = 0; // filtre changé : fusionner le début du nouveau flux
 
   var EN = document.documentElement.lang === "en";
   function nombre(v, d) { return v.toLocaleString(EN ? "en-US" : "fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d }); }
@@ -53,6 +58,63 @@
     if (s === "-") { return T("sans nom"); }
     if (s === "autres") { return T("autres"); }
     return s;
+  }
+
+  // --- Filtre côté navigateur : le même que celui du serveur
+  // (protocole.FiltreDirect.Accepte, plus la machine et le pays), pour
+  // garder à l'écran les lignes qui passent le nouveau filtre. ---
+  function lireFiltre(search) {
+    var p = new URLSearchParams(search), f = {};
+    ["machine", "site", "codes", "methode", "chemin", "client", "logiciel", "pays"].forEach(function (k) { f[k] = (p.get(k) || "").trim(); });
+    f.methode = f.methode.toUpperCase();
+    f.codes = f.codes.toLowerCase();
+    f.pays = f.pays.toUpperCase();
+    f.lent = parseInt(p.get("lent"), 10) || 0;
+    return f;
+  }
+  var NAV = { Firefox: 1, Chrome: 1, Safari: 1, Edge: 1, Opera: 1 };
+  function navigateur(l) { return NAV[(l || "").split(" ")[0]] === 1; }
+  function codeOk(f, c) {
+    if (f === "err") { return c >= 400 && c <= 599; }
+    if (/^[1-5]xx$/.test(f)) { return Math.floor(c / 100) === parseInt(f.charAt(0), 10); }
+    return String(c) === f;
+  }
+  function logicielOk(f, l) {
+    var robot = l.indexOf("robot") === 0;
+    if (f === "navigateurs") { return navigateur(l); }
+    if (f === "robots") { return robot; }
+    if (f === "outils") { return !robot && !navigateur(l) && l !== "" && l !== "-" && l !== "autre"; }
+    return l === f;
+  }
+  // codeDrapeau : « 🇫🇷 » → « FR » ("" si ce n'est pas un drapeau).
+  function codeDrapeau(p) {
+    var cs = Array.from(p || "");
+    if (cs.length !== 2) { return ""; }
+    var out = "";
+    for (var i = 0; i < 2; i++) {
+      var n = cs[i].codePointAt(0) - 0x1F1E6;
+      if (n < 0 || n > 25) { return ""; }
+      out += String.fromCharCode(65 + n);
+    }
+    return out;
+  }
+  function accepte(f, x) {
+    if (f.machine && x.m !== f.machine) { return false; }
+    if (f.site && x.s !== f.site) { return false; }
+    if (f.methode && x.me !== f.methode) { return false; }
+    if (f.codes && !codeOk(f.codes, x.c || 0)) { return false; }
+    if (f.chemin && (x.ch || "").toLowerCase().indexOf(f.chemin.toLowerCase()) < 0) { return false; }
+    if (f.client) {
+      var d = f.client, etoile = d.slice(-1) === "*", cl = x.cl || "";
+      if (etoile) { d = d.slice(0, -1); }
+      if (etoile || /[.:]$/.test(d)) {
+        if (cl.indexOf(d) !== 0) { return false; }
+      } else if (cl !== d) { return false; }
+    }
+    if (f.logiciel && !logicielOk(f.logiciel, x.l || "")) { return false; }
+    if (f.lent && (x.d < 0 || x.d * 1000 < f.lent)) { return false; }
+    if (f.pays && codeDrapeau(x.p) !== f.pays) { return false; }
+    return true;
   }
 
   // Lien « ajouter ce filtre » : la page avec ce paramètre en plus.
@@ -110,7 +172,18 @@
     cellule(tr, taille(x.o), "n doux tw-tel-cache");
     if (avecClient) {
       var cl = celluleFiltre(tr, x.cl || "", "client", x.cl, "tw-tel-cache");
-      if (x.p && x.cl) { cl.insertBefore(document.createTextNode(x.p + " "), cl.firstChild); }
+      var pays = codeDrapeau(x.p);
+      if (pays && x.cl) {
+        // Drapeau : filtre sur le pays (GeoIP du serveur).
+        var ap = document.createElement("a");
+        ap.className = "rq-pays";
+        ap.href = lienFiltre("pays", pays);
+        ap.textContent = x.p;
+        ap.title = mettre(T("Filtrer sur ce pays (%s)"), pays);
+        cl.insertBefore(ap, cl.firstChild);
+      } else if (x.p && x.cl) {
+        cl.insertBefore(document.createTextNode(x.p + " "), cl.firstChild);
+      }
     }
     celluleFiltre(tr, x.l || "", "logiciel", x.l && x.l !== "-" ? x.l : "", "tw-tel-cache");
     return tr;
@@ -127,14 +200,18 @@
     corps.insertBefore(frag, corps.firstChild);
     while (corps.children.length > MAXL) { corps.removeChild(corps.lastChild); }
   }
+  function optionSite(s) {
+    if (!listeSites) { return; }
+    var o = document.createElement("option");
+    o.value = s;
+    listeSites.appendChild(o);
+  }
   function garder(ls) {
     ls.forEach(function (x) {
       gardees.push(x);
-      if (listeSites && x.s && x.s !== "-" && x.s !== "autres" && !sitesVus[x.s] && nbSites < 200) {
+      if (x.s && x.s !== "-" && x.s !== "autres" && !sitesVus[x.s] && nbSites < 200) {
         sitesVus[x.s] = true; nbSites++;
-        var o = document.createElement("option");
-        o.value = x.s;
-        listeSites.appendChild(o);
+        optionSite(x.s);
       }
     });
     if (gardees.length > MAXL) { gardees = gardees.slice(gardees.length - MAXL); }
@@ -159,6 +236,89 @@
     td.colSpan = 10;
     corps.appendChild(tr);
   }
+
+  function cle(x) { return x.t + "|" + x.m + "|" + x.s + "|" + x.ch + "|" + x.cl + "|" + x.c; }
+  // redessiner : tout le tableau d'après les lignes gardées.
+  function redessiner() {
+    if (!corps) { return; }
+    corps.textContent = "";
+    if (!gardees.length) { videEcran(T("aucune ligne à l'écran pour ce filtre : les nouvelles requêtes s'affichent ici")); return; }
+    montrer(gardees.slice());
+  }
+
+  // --- Changer de filtre sans recharger la page (SPEC § 219.17). ---
+  function appliquer(href) {
+    if (!window.fetch || !window.DOMParser || !window.history || !history.replaceState) { window.location.href = href; return; }
+    var n = ++demande;
+    fetch(href, { credentials: "same-origin", headers: { Accept: "text/html" } }).then(function (r) {
+      if (!r.ok || r.redirected) { throw new Error("page"); }
+      return r.text();
+    }).then(function (html) {
+      if (n !== demande) { return; } // un autre filtre a été demandé depuis
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var nb = doc.querySelector("[data-rq]"), nf = doc.querySelector("[data-rq-filtres]"), af = bloc.querySelector("[data-rq-filtres]");
+      var nu = nb ? nb.getAttribute("data-rq") : "";
+      if (!nf || !af || !nu) { window.location.href = href; return; } // plus de direct : page entière
+      var pl = af.querySelector("[data-rq-plier]"), ouvert = pl ? pl.open : true;
+      var nouv = document.importNode(nf, true);
+      af.parentNode.replaceChild(nouv, af);
+      pl = nouv.querySelector("[data-rq-plier]");
+      if (pl) { pl.open = ouvert; }
+      var no = doc.querySelector(".onglets"), ao = document.querySelector(".onglets");
+      if (no && ao) { ao.parentNode.replaceChild(document.importNode(no, true), ao); }
+      // Adresse propre (celle que le serveur a relue) : onglet actif.
+      var actif = no && no.querySelector("a.actif");
+      var propre = actif ? actif.getAttribute("href") : href;
+      history.replaceState(null, "", propre);
+      url = nu;
+      bloc.setAttribute("data-rq", nu);
+      filtre = nb.getAttribute("data-rq-filtre") === "1";
+      bloc.setAttribute("data-rq-filtre", filtre ? "1" : "");
+      // Sites déjà vus : de nouveau proposés dans la nouvelle barre.
+      listeSites = bloc.querySelector("[data-rq-sites]");
+      Object.keys(sitesVus).forEach(optionSite);
+      // Lignes à l'écran : seules celles qui passent le nouveau filtre.
+      var f = lireFiltre(propre.indexOf("?") >= 0 ? propre.slice(propre.indexOf("?") + 1) : "");
+      gardees = gardees.filter(function (x) { return accepte(f, x); });
+      attente = attente.filter(function (x) { return accepte(f, x); });
+      secondes = [];
+      if (taux) { taux.textContent = T("en attente du premier relevé"); }
+      if (avisEch) { avisEch.hidden = true; }
+      redessiner();
+      if (src) { src.close(); src = null; }
+      arret = "";
+      refaire = true;
+      ouvrir();
+      bPause.hidden = enPause; bReprendre.hidden = !enPause;
+    }).catch(function () { if (n === demande) { window.location.href = href; } });
+  }
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { return; }
+    var a = e.target.closest && e.target.closest("a.rq-f, a.rq-c, a.rq-pays, a[data-rq-lien], .rq-barre .segment a");
+    if (!a || !bloc.contains(a)) { return; }
+    e.preventDefault();
+    appliquer(a.getAttribute("href"));
+  });
+  document.addEventListener("submit", function (e) {
+    var fo = e.target;
+    if (e.defaultPrevented || !fo.matches || !fo.matches("[data-rq-barre]")) { return; }
+    e.preventDefault();
+    var p = new URLSearchParams();
+    new FormData(fo).forEach(function (v, k) {
+      v = String(v).trim();
+      if (v) { p.append(k, v); }
+    });
+    var q = p.toString();
+    appliquer(fo.getAttribute("action") + (q ? "?" + q : ""));
+  });
+  // Téléphone : barre des filtres repliée ; ordinateur : toujours ouverte.
+  var etroit = window.matchMedia ? window.matchMedia("(max-width: 700px)") : null;
+  function plier() {
+    var pl = bloc.querySelector("[data-rq-plier]");
+    if (pl && etroit) { pl.open = !etroit.matches; }
+  }
+  plier();
+  if (etroit && etroit.addEventListener) { etroit.addEventListener("change", plier); }
 
   // Requêtes par seconde qui passent le filtre (10 dernières secondes).
   function compter(p) {
@@ -222,9 +382,24 @@
       nbMachines = (d.machines || []).length;
       if (tab) { tab.classList.toggle("rq-une-machine", nbMachines < 2); }
       // Reprise après une coupure : les lignes déjà à l'écran restent ;
-      // seules les plus récentes que la dernière sont ajoutées.
-      var der = gardees.length ? gardees[gardees.length - 1].t : 0;
-      var ls = (d.lignes || []).filter(function (x) { return x.t > der; });
+      // seules les plus récentes que la dernière sont ajoutées. Après un
+      // changement de filtre : les 10 dernières secondes sont fusionnées
+      // (sans doublon) avec ce qui reste à l'écran.
+      var der = gardees.length ? gardees[gardees.length - 1].t : 0, ls;
+      if (refaire) {
+        refaire = false;
+        var vu = {};
+        gardees.forEach(function (x) { vu[cle(x)] = 1; });
+        ls = (d.lignes || []).filter(function (x) { return !vu[cle(x)]; });
+        if (ls.length && !enPause) {
+          garder(ls);
+          gardees.sort(function (a, b) { return a.t - b.t; });
+          redessiner();
+          ls = [];
+        }
+      } else {
+        ls = (d.lignes || []).filter(function (x) { return x.t > der; });
+      }
       if (!gardees.length && !ls.length) { videEcran(T("en attente des premières requêtes…")); }
       recevoir(ls);
       texteEtat();

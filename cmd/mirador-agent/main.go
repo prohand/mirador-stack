@@ -232,7 +232,8 @@ func lancerAvec(ctx context.Context, args []string, sortie, erreurs io.Writer) i
 			// Coupures d'envoi signalées au retour de la liaison (SPEC § 195).
 			Coupures: a.Coupures(),
 			// Trafic web en direct (SPEC § 219, lot 2).
-			Web: a.ReleveWeb, FiltreWeb: a.FiltreWeb, HeuresWeb: a.HeuresWeb, HeuresWebRecues: a.HeuresWebRecues}
+			Web: a.ReleveWeb, FiltreWeb: a.FiltreWeb, HeuresWeb: a.HeuresWeb, HeuresWebRecues: a.HeuresWebRecues,
+			ErreursWeb: a.ErreursWeb, GarderErreursWeb: a.GarderErreursWeb}
 		go lien.Tourner(ctxCollecte)
 		// Connexions SSH réussies (demande du 27/11) : seulement envoyées,
 		// pas de relevé immédiat.

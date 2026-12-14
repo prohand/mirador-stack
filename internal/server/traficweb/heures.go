@@ -258,6 +258,10 @@ func MasquerClients(ctx context.Context, db *sql.DB, mode string) (int64, error)
 		if _, err := db.ExecContext(ctx, `DELETE FROM trafic_web_jour WHERE liste = ?`, ListeClients); err != nil {
 			return 0, err
 		}
+		// Erreurs 5xx gardées 24 h (SPEC § 219.17) : adresses retirées.
+		if _, err := db.ExecContext(ctx, `UPDATE trafic_web_erreur SET client = '' WHERE client != ''`); err != nil {
+			return 0, err
+		}
 		res, err := db.ExecContext(ctx, `DELETE FROM trafic_web_heure WHERE liste = ?`, ListeClients)
 		if err != nil {
 			return 0, err
@@ -274,8 +278,8 @@ func MasquerClients(ctx context.Context, db *sql.DB, mode string) (int64, error)
 	defer func() { _ = tx.Rollback() }()
 	// Correspondance ancienne → nouvelle adresse (vide : pas une adresse,
 	// effacée), calculée ici, appliquée en une passe par table.
-	rows, err := tx.QueryContext(ctx, `SELECT nom FROM trafic_web_heure WHERE liste = ? UNION SELECT nom FROM trafic_web_jour WHERE liste = ?`,
-		ListeClients, ListeClients)
+	rows, err := tx.QueryContext(ctx, `SELECT nom FROM trafic_web_heure WHERE liste = ? UNION SELECT nom FROM trafic_web_jour WHERE liste = ?
+		UNION SELECT client FROM trafic_web_erreur WHERE client != ''`, ListeClients, ListeClients)
 	if err != nil {
 		return 0, err
 	}
@@ -323,6 +327,11 @@ func MasquerClients(ctx context.Context, db *sql.DB, mode string) (int64, error)
 			return 0, err
 		}
 	}
+	// Erreurs 5xx gardées 24 h (SPEC § 219.17) : masquées de même.
+	if _, err := tx.ExecContext(ctx, `UPDATE trafic_web_erreur SET client = (SELECT nouveau FROM temp.trafic_web_masque WHERE ancien = client)
+		WHERE client IN (SELECT ancien FROM temp.trafic_web_masque)`); err != nil {
+		return 0, err
+	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM trafic_web_heure WHERE liste = ? AND nom IN (SELECT ancien FROM temp.trafic_web_masque)`, ListeClients)
 	if err != nil {
 		return 0, err
@@ -335,9 +344,11 @@ func MasquerClients(ctx context.Context, db *sql.DB, mode string) (int64, error)
 	return total, tx.Commit()
 }
 
-// EffacerHeures : « Effacer les données du trafic web ».
+// EffacerHeures : « Effacer les données du trafic web » (5xx gardées 24 h
+// comprises, SPEC § 219.17).
 func EffacerHeures(ctx context.Context, db *sql.DB) error {
-	for _, q := range []string{`DELETE FROM trafic_web_heure`, `DELETE FROM trafic_web_heure_site`, `DELETE FROM trafic_web_jour`} {
+	for _, q := range []string{`DELETE FROM trafic_web_heure`, `DELETE FROM trafic_web_heure_site`, `DELETE FROM trafic_web_jour`,
+		`DELETE FROM trafic_web_erreur`, `DELETE FROM trafic_web_erreur_perdues`} {
 		if _, err := db.ExecContext(ctx, q); err != nil {
 			return err
 		}

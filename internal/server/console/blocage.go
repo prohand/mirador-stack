@@ -46,7 +46,23 @@ type ReglageBlocage struct {
 	Jours       int    `json:"jours"`         // période (1 à 7 : adresses gardées 7 jours)
 	Exclus      string `json:"exclus"`        // adresses ou préfixes jamais bloqués (un par ligne)
 	Jeton       string `json:"jeton"`         // empreinte SHA-256 (hex) ; vide : pas encore créé
+	// Ajouts : adresses ajoutées à la main (page Trafic web › Requêtes HTTP,
+	// SPEC § 219.17), 7 jours chacune, 500 au plus.
+	Ajouts []AjoutBlocage `json:"ajouts,omitempty"`
 }
+
+// AjoutBlocage : une adresse ajoutée à la main à la liste de blocage.
+type AjoutBlocage struct {
+	IP    string `json:"ip"`
+	Jusqu int64  `json:"jusqu"` // fin (Unix)
+	Par   string `json:"par"`   // compte qui l'a ajoutée
+}
+
+// Ajouts à la main : durée et nombre.
+const (
+	dureeAjoutBlocage = 7 * 24 * time.Hour
+	maxAjoutsBlocage  = 500
+)
 
 func blocageDefaut() ReglageBlocage {
 	return ReglageBlocage{MinPareFeux: 2, MinBlocages: 500, Jours: 7}
@@ -62,6 +78,15 @@ func (r ReglageBlocage) valider() error {
 	}
 	if r.Jours < 1 || r.Jours > 7 {
 		errs = append(errs, errors.New("période : 1 à 7 jours (adresses gardées 7 jours)"))
+	}
+	if len(r.Ajouts) > maxAjoutsBlocage {
+		errs = append(errs, errors.New("adresses ajoutées à la main : 500 au plus"))
+	}
+	for _, a := range r.Ajouts {
+		if _, err := netip.ParseAddr(a.IP); err != nil || len(a.Par) > 200 {
+			errs = append(errs, errors.New("adresse ajoutée illisible"))
+			break
+		}
 	}
 	if len(r.Exclus) > 4096 {
 		errs = append(errs, errors.New("adresses jamais bloquées : 4 Kio au plus"))
@@ -145,23 +170,39 @@ func (c *Console) listeBlocage(ctx context.Context, r ReglageBlocage, t time.Tim
 }
 
 func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.Time) ([]string, int) {
-	if c.opt.Flux == nil || c.opt.Flux.Entrants == nil {
-		return nil, 0
+	var noms []string
+	// Ajouts à la main encore valables (SPEC § 219.17), en premier.
+	for _, a := range r.Ajouts {
+		if a.Jusqu > t.Unix() {
+			noms = append(noms, a.IP)
+		}
 	}
-	cs, err := c.opt.Flux.Entrants.Insistantes(ctx, t.Add(-time.Duration(r.Jours)*24*time.Hour), t, r.MinPareFeux, r.MinBlocages, maxBlocage+500)
-	if err != nil {
-		c.journal.Warn("liste de blocage", "erreur", err)
+	if c.opt.Flux != nil && c.opt.Flux.Entrants != nil {
+		cs, err := c.opt.Flux.Entrants.Insistantes(ctx, t.Add(-time.Duration(r.Jours)*24*time.Hour), t, r.MinPareFeux, r.MinBlocages, maxBlocage+500)
+		if err != nil {
+			c.journal.Warn("liste de blocage", "erreur", err)
+		}
+		for _, x := range cs {
+			noms = append(noms, x.Nom)
+		}
+	}
+	if len(noms) == 0 {
 		return nil, 0
 	}
 	garde := c.jamaisBloquees(ctx, r, t)
 	var out []string
+	vues := map[netip.Addr]bool{}
 	ecartees := 0
-	for _, x := range cs {
-		a, err := netip.ParseAddr(x.Nom)
+	for _, nom := range noms {
+		a, err := netip.ParseAddr(nom)
 		if err != nil {
 			continue
 		}
 		a = a.Unmap()
+		if vues[a] {
+			continue
+		}
+		vues[a] = true
 		if garde(a) {
 			ecartees++
 			continue
@@ -260,6 +301,13 @@ type vueBlocage struct {
 	R            ReglageBlocage
 	Nb, Ecartees int
 	Base         string // https://hôte de l'interface
+	Ajouts       []ajoutVu
+}
+
+// ajoutVu : une adresse ajoutée à la main, pour la carte.
+type ajoutVu struct {
+	IP, Par string
+	Jusqu   int64
 }
 
 func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
@@ -271,6 +319,11 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	if r.Actif {
 		l, ec := c.listeBlocage(q.r.Context(), r, q.t)
 		v.Nb, v.Ecartees = len(l), ec
+	}
+	for _, a := range r.Ajouts {
+		if a.Jusqu > q.t.Unix() {
+			v.Ajouts = append(v.Ajouts, ajoutVu{IP: a.IP, Par: a.Par, Jusqu: a.Jusqu})
+		}
 	}
 	d.Blocage = v
 }
@@ -329,7 +382,70 @@ func (c *Console) postBlocage(q *req) {
 		}
 		base := "https://" + q.r.Host
 		c.rendre(q, "blocage-jeton", "Liste de blocage", "tableaux", donneesJetonBlocage{URL: base + "/blocklist/" + jeton + ".txt", Script: base + "/blocklist/install.sh"})
+	case "ajouter":
+		// Depuis Trafic web › Requêtes HTTP (SPEC § 219.17) : retour sur la
+		// page d'où l'on vient.
+		if x := q.r.PostFormValue("retour"); strings.HasPrefix(x, "/web-traffic/requests") && !strings.ContainsAny(x, "\\\r\n") {
+			vers = x
+		}
+		if !r.Actif {
+			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Mon réseau)"), "")
+			return
+		}
+		a, err := c.adresseAjoutable(q, r, q.r.PostFormValue("ip"))
+		if err == nil {
+			r.Ajouts = ajouterBlocage(r.Ajouts, a.String(), q.qui(), q.t)
+			err = c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
+		}
+		c.retour(q, vers, err, "adresse ajoutée à la liste de blocage pour 7 jours (lue par OPNsense et les VPS à leur prochain passage)")
+	case "retirer":
+		ip := strings.TrimSpace(q.r.PostFormValue("ip"))
+		garde := r.Ajouts[:0:0]
+		for _, a := range r.Ajouts {
+			if a.IP != ip && a.Jusqu > q.t.Unix() {
+				garde = append(garde, a)
+			}
+		}
+		r.Ajouts = garde
+		err := c.ecrireBlocage(ctx, r, q.qui(), "blocage_retrait", q.ip.String(), q.t)
+		c.retour(q, vers, err, "adresse retirée de la liste de blocage")
 	default:
 		c.retour(q, vers, errors.New("action inconnue"), "")
 	}
+}
+
+// adresseAjoutable : adresse entière, publique, ni protégée ni celle de
+// l'administrateur qui clique.
+func (c *Console) adresseAjoutable(q *req, r ReglageBlocage, texte string) (netip.Addr, error) {
+	a, err := netip.ParseAddr(strings.TrimSpace(texte))
+	if err != nil || a.Zone() != "" {
+		return netip.Addr{}, errors.New("adresse IP entière attendue")
+	}
+	a = a.Unmap()
+	if !a.IsGlobalUnicast() || flotte.AdresseLocale(a) {
+		return netip.Addr{}, errors.New("adresse locale : jamais bloquée")
+	}
+	if q.ip.IsValid() && q.ip.Unmap() == a {
+		return netip.Addr{}, errors.New("c'est votre adresse : jamais bloquée")
+	}
+	if c.jamaisBloquees(q.r.Context(), r, q.t)(a) {
+		return netip.Addr{}, errors.New("adresse protégée (machine, adresse autorisée, SSH connue ou « jamais bloquées ») : jamais bloquée")
+	}
+	return a, nil
+}
+
+// ajouterBlocage : ajoute (ou prolonge) une adresse ; les ajouts finis
+// partent, les plus anciens aussi au-delà de 500.
+func ajouterBlocage(l []AjoutBlocage, ip, qui string, t time.Time) []AjoutBlocage {
+	out := []AjoutBlocage{}
+	for _, a := range l {
+		if a.IP != ip && a.Jusqu > t.Unix() {
+			out = append(out, a)
+		}
+	}
+	out = append(out, AjoutBlocage{IP: ip, Jusqu: t.Add(dureeAjoutBlocage).Unix(), Par: qui})
+	if len(out) > maxAjoutsBlocage {
+		out = out[len(out)-maxAjoutsBlocage:]
+	}
+	return out
 }
