@@ -3597,7 +3597,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   (toutes les 30 s, onglet visible, sans prolonger la session) ;
   changement de page en fondu court, menu immobile ; en-tête
   `Server-Timing` pour mesurer le temps du serveur. Mesuré : 0,1 ms et
-  410 octets par relecture. Serveur seul à mettre à jour.
+  410 octets par relecture. Règles plus légères (SPEC § 222) : règles à
+  longue fenêtre et longue attente évaluées au plus toutes les 5 min
+  (banc : 0,51 → 0,37 % d'un cœur) ; bloc « Règles les plus coûteuses »
+  sur la page Règles. Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
@@ -3733,23 +3736,18 @@ sommaire de la page).
 
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
-**Pistes d'optimisation (15/12, mesurées, rien de changé, à valider)**
-- Serveur, charge simulée 50 agents (3 min) : réception seule 0,6 %
-  d'un cœur, RSS max 201 Mo ; avec un navigateur actif 5,0 %, RSS max
-  204 Mo (courbes 38 % du CPU, ramasse-miettes 24 %).
-- Règles (banc 50 machines, 120 règles, réparé : « AgentMuet en double ») :
-  0,51 % d'un cœur, 50 Mo alloués par tour. Trois règles à longue fenêtre
-  évaluées chaque minute font 41 % du tour : CollecteCertificatsMuette
-  (`[7d]`, 52 ms), DisqueSaturationPrevue (`[12h]`, 23 ms),
-  SecteursRealloues (`[24h]`, 15 ms). Piste : les évaluer toutes les
-  5 min (elles attendent déjà 1 h) → environ −23 % du coût des règles.
-- Piste : temps de calcul de chaque règle sur la page Règles (déjà
-  mesuré par le moteur, jamais affiché) pour viser les vraies règles
-  lourdes du VPS.
-- Agent (21 Mio, 0,08 %) et collecteur (10 à 31 Mio) : sous les
-  objectifs, chemins chauds sans allocation ; rien d'utile à gagner.
+**Optimisations (15/12)** : VPS mesuré par l'utilisateur : 5,6 % d'un
+cœur (ramasse-miettes 2,5 %, règles 2,2 %, logs 0,9 %, mesures 0,6 %,
+fond 0,3 %). Fait : SPEC § 222 (règles). Agent (21 Mio, 0,08 %) et
+collecteur (10 à 31 Mio) : sous les objectifs, rien d'utile à gagner.
+Serveur seul (charge simulée, 3 min) : réception 0,6 % d'un cœur, RSS
+max 201 Mo.
 
 **À valider par l'utilisateur**
+- SPEC § 222 (après la mise à jour) : au bout d'une heure, Santé de
+  mirador › Temps de calcul : « règles d'alerte » et « ramasse-miettes »
+  doivent baisser (2,2 % et 2,5 % le 15/12). Page Règles › « Règles les
+  plus coûteuses » : me copier les 5 premières lignes.
 - SPEC § 221 (après la mise à jour du serveur) : laisser une page
   ouverte, la pastille du menu (ex. Alertes) doit changer en 30 s au
   plus sans recharger ; changer de page : fondu court, menu immobile.

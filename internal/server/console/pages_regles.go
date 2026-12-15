@@ -91,6 +91,8 @@ type donneesRegles struct {
 	// Couvertes : règles importées remplacées par un modèle (SPEC § 27).
 	Couvertes   []regleCouverte
 	NbCouvertes int
+	// Cout : règles les plus coûteuses (SPEC § 222).
+	Cout blocCoutRegles
 }
 
 func (c *Console) pageRegles(q *req) {
@@ -99,8 +101,10 @@ func (c *Console) pageRegles(q *req) {
 		c.flash(q, "", err.Error())
 	}
 	sante := map[string]alertes.SanteRegle{}
+	var etats []alertes.SanteRegle
 	if c.opt.Alertes != nil {
-		for _, s := range c.opt.Alertes.Sante() {
+		etats = c.opt.Alertes.Sante()
+		for _, s := range etats {
 			sante[s.Nom] = s
 		}
 	}
@@ -155,6 +159,13 @@ func (c *Console) pageRegles(q *req) {
 		}
 		d.Montrees++
 	}
+	// Coût des règles (SPEC § 222) : rythme défini de chaque règle, pour
+	// signaler celles que le moteur évalue moins souvent.
+	definis := make(map[string]time.Duration, len(rs))
+	for _, r := range rs {
+		definis[r.Nom] = time.Duration(r.Intervalle)
+	}
+	d.Cout = coutRegles(q.l, etats, definis)
 	sort.Strings(noms)
 	for _, n := range noms {
 		g := groupes[n]

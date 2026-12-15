@@ -262,7 +262,7 @@ func TestBancAlertes(t *testing.T) {
 	for _, s := range sante {
 		for _, r := range m.regles {
 			if r.def.Nom == s.Nom {
-				parMinute += s.Duree * time.Duration(time.Minute/time.Duration(r.def.Intervalle))
+				parMinute += s.Duree * time.Minute / r.intervalle
 			}
 		}
 	}

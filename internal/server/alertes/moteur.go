@@ -128,8 +128,11 @@ type etatRegle struct {
 	resume   *template.Template
 	descr    *template.Template
 	decalage time.Duration // étale les évaluations dans l'intervalle
-	prochain time.Time
-	alertes  map[uint64]*Alerte
+	// intervalle : rythme réel d'évaluation, celui de la règle sauf pour les
+	// règles à longue fenêtre et longue attente (intervalleEffectif).
+	intervalle time.Duration
+	prochain   time.Time
+	alertes    map[uint64]*Alerte
 	// sauf : machines (étiquette instance), « groupe:X » et « site:X »
 	// exclus de la règle (SPEC § 202) ; avecCibles : un groupe ou un site.
 	sauf       map[string]bool
@@ -138,6 +141,7 @@ type etatRegle struct {
 	// Santé (affichée par la commande regles, métriques internes).
 	derniere     time.Time
 	duree        time.Duration
+	tempsTotal   time.Duration // somme des évaluations depuis le chargement (coût moyen, SPEC § 222)
 	resultats    int
 	erreur       string
 	nbErreurs    uint64
@@ -146,10 +150,14 @@ type etatRegle struct {
 
 // SanteRegle : état d'évaluation d'une règle.
 type SanteRegle struct {
-	Nom, Groupe, Erreur  string
-	Active               bool
-	Derniere             time.Time
-	Duree                time.Duration
+	Nom, Groupe, Erreur string
+	Active              bool
+	Derniere            time.Time
+	Duree               time.Duration // temps de la dernière évaluation
+	// Intervalle : rythme réel d'évaluation (plus long que celui de la règle
+	// pour une règle à longue fenêtre, SPEC § 222).
+	Intervalle           time.Duration
+	TempsTotal           time.Duration // somme des évaluations (moyenne = TempsTotal / Evaluations)
 	Resultats            int
 	Evaluations, Erreurs uint64
 	EnAlerte, EnAttente  int
@@ -294,8 +302,9 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 		}
 		r.resume, _ = compilerModele(d.Resume)
 		r.descr, _ = compilerModele(d.Description)
-		r.decalage = decalage(d.Nom, time.Duration(d.Intervalle))
-		r.prochain = prochaine(maintenant, time.Duration(d.Intervalle), r.decalage)
+		r.intervalle = intervalleEffectif(d, e)
+		r.decalage = decalage(d.Nom, r.intervalle)
+		r.prochain = prochaine(maintenant, r.intervalle, r.decalage)
 		// Gravité ou étiquettes changées : les alertes en cours gardent les
 		// leurs jusqu'à leur fin (pas de fausse fin + nouveau début).
 	}
@@ -321,6 +330,50 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 	m.envoyer(evs)
 	m.opt.Journal.Info("règles d'alerte chargées", "actives", len(vues), "total", len(defs))
 	return nil
+}
+
+// --- Règles à longue fenêtre évaluées moins souvent (SPEC § 222) -------------
+// Mesure du VPS (15/12) : règles d'alerte 2,2 % d'un cœur, ramasse-miettes
+// 2,5 %. Sur le banc, trois règles relues chaque minute sur 12 h à 7 jours
+// de données font 41 % du temps des règles (et de la mémoire allouée).
+// Une telle règle qui attend déjà longtemps avant d'alerter (« pendant »)
+// ne gagne rien à être relue chaque minute : elle l'est au plus toutes les
+// 5 min, et jamais plus lentement qu'un sixième de son attente (retard
+// ajouté ≤ ~17 % de l'attente déjà prévue). Les règles rapides à longue
+// fenêtre (machine muette avec lag(…[1d]), pic comparé à la moyenne de 7 j
+// sans attente) ne sont pas touchées : leur attente est courte.
+const (
+	fenetreLongue     = 6 * time.Hour    // fenêtre lue à partir de laquelle on allonge
+	attenteLongueMin  = 15 * time.Minute // attente minimale de la règle pour allonger
+	intervalleLongMax = 5 * time.Minute  // rythme le plus lent imposé
+)
+
+// intervalleEffectif : rythme d'évaluation d'une règle (voir ci-dessus).
+// Un intervalle choisi plus long par l'utilisateur est gardé.
+func intervalleEffectif(d Regle, e parser.Expr) time.Duration {
+	iv := time.Duration(d.Intervalle)
+	pour := time.Duration(d.Pour)
+	if pour < attenteLongueMin || plusGrandeFenetre(e) < fenetreLongue {
+		return iv
+	}
+	cible := min(intervalleLongMax, (pour / 6).Truncate(30*time.Second))
+	return max(iv, cible)
+}
+
+// plusGrandeFenetre : plus longue fenêtre lue par l'expression ([7d],
+// sous-requêtes ; le décalage « offset » ne compte pas).
+func plusGrandeFenetre(e parser.Expr) time.Duration {
+	var plus time.Duration
+	parser.Inspect(e, func(n parser.Node, _ []parser.Node) error {
+		switch x := n.(type) {
+		case *parser.MatrixSelector:
+			plus = max(plus, x.Range)
+		case *parser.SubqueryExpr:
+			plus = max(plus, x.Range)
+		}
+		return nil
+	})
+	return plus
 }
 
 // decalage : position fixe de la règle dans son intervalle (d'après son nom),
@@ -492,7 +545,7 @@ func (m *Moteur) ProchainControle(regle string) (time.Time, time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if r, ok := m.regles[regle]; ok {
-		return r.prochain, time.Duration(r.def.Intervalle)
+		return r.prochain, r.intervalle
 	}
 	return time.Time{}, 0
 }
@@ -524,7 +577,7 @@ func (m *Moteur) EvaluerDues(ctx context.Context, t time.Time) {
 	var dues []due
 	for _, r := range m.regles {
 		if !r.prochain.After(t) {
-			dues = append(dues, due{r, r.def.Nom, r.prochain, time.Duration(r.def.Intervalle)})
+			dues = append(dues, due{r, r.def.Nom, r.prochain, r.intervalle})
 		}
 	}
 	m.mu.Unlock()
@@ -540,7 +593,7 @@ func (m *Moteur) EvaluerDues(ctx context.Context, t time.Time) {
 		evs = append(evs, e...)
 		toutesOK = toutesOK && ok
 		m.mu.Lock()
-		r.prochain = prochaine(t, time.Duration(r.def.Intervalle), r.decalage)
+		r.prochain = prochaine(t, d.intervalle, r.decalage)
 		m.mu.Unlock()
 	}
 	if len(dues) > 0 && toutesOK {
@@ -631,6 +684,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r.derniere, r.duree = ts, duree
+	r.tempsTotal += duree
 	r.nbEvaluation++
 	m.cumul += duree
 	if err != nil {
@@ -962,7 +1016,7 @@ func (m *Moteur) Sante() []SanteRegle {
 	out := make([]SanteRegle, 0, len(m.regles))
 	for _, r := range m.regles {
 		s := SanteRegle{Nom: r.def.Nom, Groupe: r.def.Groupe, Active: true, Erreur: r.erreur, Derniere: r.derniere,
-			Duree: r.duree, Resultats: r.resultats, Evaluations: r.nbEvaluation, Erreurs: r.nbErreurs}
+			Duree: r.duree, Intervalle: r.intervalle, TempsTotal: r.tempsTotal, Resultats: r.resultats, Evaluations: r.nbEvaluation, Erreurs: r.nbErreurs}
 		for _, a := range r.alertes {
 			if a.Etat == Active {
 				s.EnAlerte++

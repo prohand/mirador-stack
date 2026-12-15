@@ -15860,3 +15860,76 @@ page, en-têtes, `data-cle-bas`, session non prolongée),
 Essai dans Chromium : pastille créée, changée, retirée après 30 s ;
 aucune lecture onglet caché ; lecture au retour ; arrêt après 401 ;
 fondu actif ; aucune erreur de script.
+
+## 222. Règles d'alerte plus légères, coût de chaque règle (demande du 15/12) **[Fait le 15/12, à valider]**
+
+Mesure du VPS (carte « Temps de calcul », 15/12) : **5,6 % d'un cœur**
+(objectif 5 %), dont ramasse-miettes 2,5 %, règles d'alerte 2,2 %,
+réception des logs 0,9 %, des mesures 0,6 %, tâches de fond 0,3 %,
+interface 0,0 %. Les règles pèsent deux fois : leur calcul, et la mémoire
+qu'elles allouent (50 Mo par tour sur le banc), que le ramasse-miettes
+nettoie ensuite.
+
+### 222.1 Banc (50 machines, 120 règles : les 72 importées + celles de mirador)
+- Réparé : il échouait depuis l'ajout d'AgentMuet aux règles de mirador
+  (« règle en double »).
+- Avant : 0,51 % d'un cœur. Trois règles à longue fenêtre font 41 % du
+  tour : CollecteCertificatsMuette (`[7d]`, 52 ms, chaque minute),
+  DisqueSaturationPrevue (`[12h]`, 23 ms, toutes les 30 s),
+  SecteursRealloues (`[24h]`, 15 ms).
+
+### 222.2 Règles à longue fenêtre évaluées moins souvent
+- Une règle qui lit **6 h ou plus** de données **et** attend **15 min ou
+  plus** avant d'alerter (« pendant ») est évaluée au plus toutes les
+  **5 min**, et jamais plus lentement qu'un sixième de son attente
+  (attente 15 min : 2 min 30 s). Retard ajouté : au plus ~17 % de
+  l'attente déjà prévue (1 h → 5 min de plus au pire).
+- Pas touchées : les règles rapides à longue fenêtre (machine muette
+  `lag(…[1d])`, pic comparé à la moyenne de 7 j sans attente), les
+  fenêtres courtes, et un intervalle choisi plus long.
+- Sur les règles du banc : 2 règles changent (CollecteCertificatsMuette
+  1 min → 5 min, DisqueSaturationPrevue 30 s → 5 min).
+- Le compte à rebours « prochain contrôle » de la page Alertes suit le
+  rythme réel.
+
+### 222.3 Coût de chaque règle (page Règles)
+- Bloc « Règles les plus coûteuses » (replié) : les 10 plus lourdes,
+  temps moyen d'une évaluation, rythme réel (pastille « allongé »), part
+  d'un cœur estimée et part du total des règles. Le moteur mesurait déjà
+  chaque évaluation ; il garde en plus leur somme (un nombre par règle).
+- But : viser les vraies règles lourdes du VPS (2,2 % contre 0,5 % sur
+  le banc : plus de séries ou des règles différentes).
+
+### 222.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Rythme allongé d'office plutôt que règle par règle | aucune règle à modifier ; seules les règles qui attendent déjà longtemps sont touchées |
+| Seuils 6 h / 15 min / 5 min / un sixième | 6 h : en dessous, les fenêtres servent à des réactions rapides ; un sixième : retard négligeable devant l'attente |
+| Écarté : `GOGC` plus haut | la mémoire propre est déjà près de `GOMEMLIMIT` (205 sur 230 Mio) : le ramasse-miettes repasserait aussi souvent |
+| Écarté : cache des résultats entre règles | les expressions diffèrent ; gain incertain pour plus de mémoire |
+
+### 222.5 Coût (mesuré, `BANC_ALERTES=1`)
+| | Avant | Après |
+|---|---|---|
+| Règles, banc 50 machines | 0,51 % d'un cœur | **0,37 %** (−28 %) |
+| Calcul par minute | 305 ms | 214 à 224 ms |
+| Mémoire | — | un nombre de plus par règle |
+| Page Règles | — | lecture de l'état du moteur, déjà en mémoire |
+
+Chez l'utilisateur, attendu : baisse des règles et du ramasse-miettes du
+même ordre si les mêmes règles dominent ; le bloc le dira.
+
+### 222.6 Menaces
+- Rien de nouveau exposé : temps de calcul des règles, aux comptes qui
+  voient déjà la page Règles (pas aux comptes limités à un site).
+- Une alerte à longue attente peut partir jusqu'à 5 min plus tard (borné
+  à un sixième de son attente) ; les alertes rapides ne changent pas.
+
+### 222.7 Tests
+`TestIntervalleEffectif` (10 cas : 7 j, 12 h, attente 15 min, intervalle
+choisi gardé, `lag(…[1d])`, pic sans attente, fenêtre courte,
+sous-requêtes, offset), `TestIntervalleEffectifReglesReelles` (règles
+importées et de mirador : AgentMuet et `lag(` jamais ralenties),
+`TestCoutRegles` (calcul, tri, parts, anglais, petites valeurs),
+`TestClesTraduites`, `TestBancAlertes`. Page vue dans Chromium : bloc
+affiché, aucune erreur de script.

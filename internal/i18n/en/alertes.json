@@ -1123,5 +1123,14 @@
   "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir les requêtes en erreur (bouton en haut de l'alerte, page Trafic web › Requêtes HTTP) et les logs de l'application derrière le proxy.": "More than 5% of 5xx responses for 5 min (at least 1 request per second). See the failing requests (button at the top of the alert, Web traffic › HTTP requests page) and the logs of the application behind the proxy.",
   "Plus de 10 % des lignes ne sont pas reconnues depuis 30 min : format personnalisé ? Voir la page Trafic web › Sources, carte « À corriger » (« Ne plus lire » pour arrêter).": "More than 10% of lines are not recognised for 30 min: custom format? See the Web traffic › Sources page, “To fix” card (“Stop reading” to stop).",
   "Plus de 10 % des lignes ne sont pas reconnues depuis 30 min : format personnalisé ? Voir la carte « Sources trouvées » de la page Trafic web (« Ne plus lire » pour arrêter).": "More than 10 % of the lines have not been recognised for 30 min: custom format? See the “Sources found” card on the Web traffic page (“Stop reading” to stop).",
-  "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir la page Trafic web (en direct, « Erreurs seulement ») et les logs de l'application derrière le proxy.": "More than 5 % 5xx responses for 5 min (at least 1 request per second). See the Web traffic page (live, “Errors only”) and the logs of the application behind the proxy."
+  "Plus de 5 % de réponses 5xx pendant 5 min (au moins 1 requête par seconde). Voir la page Trafic web (en direct, « Erreurs seulement ») et les logs de l'application derrière le proxy.": "More than 5 % 5xx responses for 5 min (at least 1 request per second). See the Web traffic page (live, “Errors only”) and the logs of the application behind the proxy.",
+  "Règles les plus coûteuses": "Most expensive rules",
+  "toutes les règles : %s d'un cœur (estimé)": "all rules: %s of one core (estimated)",
+  "Temps moyen d'une évaluation multiplié par le nombre d'évaluations par minute. Pour alléger une règle : un rythme plus lent, une fenêtre plus courte, ou moins de séries lues.": "Average time of one evaluation multiplied by the number of evaluations per minute. To lighten a rule: a slower pace, a shorter window, or fewer series read.",
+  "Par évaluation": "Per evaluation",
+  "Rythme": "Pace",
+  "Part d'un cœur": "Share of one core",
+  "Part des règles": "Share of rules",
+  "allongé": "lengthened",
+  "Fenêtre longue et longue attente : évaluée moins souvent d'office, sans retard notable": "Long window and long wait: evaluated less often automatically, without noticeable delay"
 }
