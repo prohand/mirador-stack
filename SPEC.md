@@ -15933,3 +15933,55 @@ importées et de mirador : AgentMuet et `lag(` jamais ralenties),
 `TestCoutRegles` (calcul, tri, parts, anglais, petites valeurs),
 `TestClesTraduites`, `TestBancAlertes`. Page vue dans Chromium : bloc
 affiché, aucune erreur de script.
+
+## 223. « Site web silencieux » sur un site peu visité (retour du 15/12) **[Fait le 15/12, à valider]**
+
+Retour (capture Telegram du 15/12) : « Site web silencieux » pour
+Pulseheberg-paris (proxy) à 17:39 puis 18:34, résolu 15 min et 5 min
+après. « Hier à la même heure : 21.72 requêtes en 15 min ».
+
+### 223.1 Cause
+- La règle (§ 219.13) comparait seulement le **même quart d'heure
+  d'hier** (> 15 requêtes) aux 15 dernières minutes (aucune), sans
+  attente. Un site peu visité reçoit ses requêtes en rafales (une visite
+  = la page et ses fichiers) : 15 min sans rien est normal pour lui, et
+  la rafale suivante fermait l'alerte.
+- « 21.72 » : `increase` extrapole ; le texte n'arrondissait pas.
+
+### 223.2 Ce qui est fait
+- Alerte seulement si, **hier, d'une heure avant à une heure après,
+  aucun quart d'heure n'était vide** (trafic continu : un silence est
+  alors anormal) : `min_over_time(…[2h:15m] offset 23h) > 0.5`.
+- **Attente de 15 min** avant d'alerter : silence de 30 min au moins ;
+  résumé « depuis 30 min ».
+- Une seule requête suffit à dire « pas muet » (`> 0.5` au lieu de
+  `>= 1` : une requête extrapolée peut valoir 0,9).
+- Nombre arrondi (« 22 requêtes »), texte anglais au catalogue.
+- Règle déjà en base : expression, attente et textes corrigés au
+  démarrage **s'ils n'ont pas été modifiés** (corrections.go, nouvelle
+  table `correctionsTextes` : textes changés seulement si l'expression
+  est bien la nouvelle).
+
+### 223.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| Trafic continu hier (±1 h) | distingue un site toujours visité (silence = panne) d'un site en rafales ; suit les heures creuses (la nuit, souvent des quarts d'heure vides : pas d'alerte) |
+| Attente 15 min | une coupure courte ou un creux ne notifie plus ; une vraie panne du site est vue plus tôt par les sondes HTTP |
+| Écarté : seuil plus haut (> 60) | un site très visité mais en rafales sonnerait encore ; un site régulier peu visité ne serait plus surveillé |
+| Écarté : comparer au même jour de la semaine passée | une seule semaine de données suffirait à rendre la règle aveugle après une installation |
+
+### 223.4 Coût
+8 calculs de 15 min de plus par site toutes les 5 min (sous-requête de
+2 h) : quelques séries par site, négligeable devant les règles du
+§ 222. Règle non allongée (fenêtre de 2 h < 6 h).
+
+### 223.5 Menaces
+Aucune nouvelle entrée ; une vraie panne d'un site toujours visité est
+signalée 15 min plus tard qu'avant.
+
+### 223.6 Tests
+`TestReglesTraficWeb` (site en rafales, 25 requêtes toutes les 50 min :
+l'ancienne règle sonnait, la nouvelle non ; site muet depuis 40 min
+toujours vu), `TestCorrectionTraficWebSilence` (règle de la 0.9.0
+corrigée une fois ; description de l'utilisateur gardée ; expression de
+l'utilisateur gardée avec ses textes ; « 22 requêtes »).

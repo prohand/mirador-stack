@@ -246,3 +246,72 @@ func TestCorrectionProxmoxDoublons(t *testing.T) {
 		}
 	}
 }
+
+// TraficWebSilence (retour du 15/12, SPEC § 223) : règle de la 0.9.0
+// corrigée au démarrage (expression, attente de 15 min, textes) ; un texte
+// ou une expression modifiés par l'utilisateur ne sont pas touchés.
+func TestCorrectionTraficWebSilence(t *testing.T) {
+	ctx := context.Background()
+	db := baseTest(t)
+	maintenant := time.Now()
+	r := func(nom, expr, descr string) Regle {
+		return Regle{Nom: nom, Groupe: "web", Intervalle: Duree(5 * time.Minute), Expr: expr, Gravite: Avertissement,
+			Active: true, Resume: resumeTraficWebSilence090, Description: descr}
+	}
+	if _, err := Enregistrer(ctx, db, []Regle{
+		r("TraficWebSilence", exprTraficWebSilence090, descrTraficWebSilence090),
+	}, "test", maintenant); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := CorrigerRegles(ctx, db, maintenant); err != nil || n != 1 {
+		t.Fatalf("1re fois : %d, %v", n, err)
+	}
+	if n, err := CorrigerRegles(ctx, db, maintenant); err != nil || n != 0 {
+		t.Fatalf("2e fois : %d, %v", n, err)
+	}
+	regles, _ := ListerRegles(ctx, db)
+	x := regles[0]
+	if x.Expr != exprTraficWebSilence || x.Pour != Duree(15*time.Minute) || x.Resume != resumeTraficWebSilence ||
+		x.Description != descrTraficWebSilence || !strings.Contains(x.Note, "15/12") {
+		t.Fatalf("règle corrigée : %+v", x)
+	}
+	if _, err := x.Valider(); err != nil {
+		t.Fatal(err)
+	}
+	// Nombre de requêtes arrondi (avant : « 21.72 requêtes »).
+	tp, err := compilerModele(x.Description)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if txt := remplir(tp, x.Description, map[string]string{"site": "s"}, 21.72); !strings.HasPrefix(txt, "Hier à la même heure : 22 requêtes en 15 min") {
+		t.Errorf("description : %q", txt)
+	}
+
+	// Description changée par l'utilisateur : gardée ; expression et
+	// attente corrigées quand même.
+	db2 := baseTest(t)
+	if _, err := Enregistrer(ctx, db2, []Regle{r("TraficWebSilence", exprTraficWebSilence090, "ma description")}, "test", maintenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CorrigerRegles(ctx, db2, maintenant); err != nil {
+		t.Fatal(err)
+	}
+	regles, _ = ListerRegles(ctx, db2)
+	if y := regles[0]; y.Description != "ma description" || y.Expr != exprTraficWebSilence || y.Resume != resumeTraficWebSilence {
+		t.Errorf("description de l'utilisateur : %+v", y)
+	}
+	// Expression changée par l'utilisateur : rien d'autre que les textes
+	// d'origine ne bouge (pas d'attente ajoutée).
+	db3 := baseTest(t)
+	perso := strings.Replace(exprTraficWebSilence090, "> 15", "> 50", 1)
+	if _, err := Enregistrer(ctx, db3, []Regle{r("TraficWebSilence", perso, descrTraficWebSilence090)}, "test", maintenant); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CorrigerRegles(ctx, db3, maintenant); err != nil {
+		t.Fatal(err)
+	}
+	regles, _ = ListerRegles(ctx, db3)
+	if z := regles[0]; z.Expr != perso || z.Pour != 0 || z.Resume != resumeTraficWebSilence090 || z.Description != descrTraficWebSilence090 {
+		t.Errorf("expression de l'utilisateur : %+v", z)
+	}
+}

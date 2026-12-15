@@ -1132,5 +1132,8 @@
   "Part d'un cœur": "Share of one core",
   "Part des règles": "Share of rules",
   "allongé": "lengthened",
-  "Fenêtre longue et longue attente : évaluée moins souvent d'office, sans retard notable": "Long window and long wait: evaluated less often automatically, without noticeable delay"
+  "Fenêtre longue et longue attente : évaluée moins souvent d'office, sans retard notable": "Long window and long wait: evaluated less often automatically, without noticeable delay",
+  "Le site %s (%s) ne reçoit plus de requêtes depuis 30 min": "Site %s (%s) has received no requests for 30 min",
+  "Hier à la même heure : %s requêtes en 15 min, sans quart d'heure vide d'une heure avant à une heure après. Le site, le proxy ou le DNS est peut-être en panne, ou le journal d'accès n'est plus écrit (rotation, conteneur recréé).": "Yesterday at the same time: %s requests in 15 min, with no empty quarter of an hour from one hour before to one hour after. The site, the proxy or the DNS may be down, or the access log is no longer written (rotation, container recreated).",
+  "règle corrigée par mirador (retour du 15/12) : plus d'alerte pour un site peu visité ; silence de 30 min, seulement si le trafic d'hier était continu": "rule corrected by mirador (feedback of 15/12): no more alerts for a low-traffic site; 30 min of silence, only if yesterday's traffic was continuous"
 }

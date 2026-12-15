@@ -489,17 +489,22 @@ func ReglesMirador() []Regle {
 			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) est lent : p95 à {{ $value | humanizeDuration }}",
 			Description: "95 % des requêtes répondent en moins de cette durée ; seuil : 800 ms pendant 10 min (au moins " +
 				"10 requêtes par minute). Seulement si le journal d'accès donne la durée."}),
-		// Silence : comparé au même quart d'heure de la veille ; seulement si
-		// l'agent envoie encore l'état de ses sources (agent arrêté : autre
-		// alerte ; machine exclue ou module décoché : rien).
+		// Silence : comparé à la veille ; seulement si l'agent envoie encore
+		// l'état de ses sources (agent arrêté : autre alerte ; machine exclue
+		// ou module décoché : rien).
+		// Retour du 15/12 (SPEC § 223) : un site peu visité (~22 requêtes par
+		// quart d'heure, en rafales) sonnait puis se résolvait 5 min après.
+		// Maintenant : seulement si hier, d'une heure avant à une heure
+		// après, aucun quart d'heure n'était vide (trafic continu : un
+		// silence est alors anormal), et après 15 min d'attente (silence de
+		// 30 min au moins). Une seule requête suffit à dire « pas muet »
+		// (> 0,5 : increase extrapole, 1 requête peut donner 0,9).
 		m(Regle{Nom: "TraficWebSilence", Groupe: "web", Intervalle: Duree(5 * time.Minute),
-			Expr: `(sum by (instance, site, serveur) (increase(mirador_web_requetes_total{site!~"autres|-"}[15m] offset 1d)) > 15` +
-				` unless on (instance, site, serveur) sum by (instance, site, serveur) (increase(mirador_web_requetes_total[15m])) >= 1)` +
-				` and on (instance) max by (instance) (mirador_web_source_info)`,
-			Gravite: Avertissement,
-			Resume:  "Le site {{ $labels.site }} ({{ $labels.instance }}) ne reçoit plus de requêtes depuis 15 min",
-			Description: "Hier à la même heure : {{ $value | humanize }} requêtes en 15 min. Le site, le proxy ou le DNS " +
-				"est peut-être en panne, ou le journal d'accès n'est plus écrit (rotation, conteneur recréé)."}),
+			Expr:        exprTraficWebSilence,
+			Pour:        Duree(15 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      resumeTraficWebSilence,
+			Description: descrTraficWebSilence}),
 		m(Regle{Nom: "TraficWebScan", Groupe: "web",
 			Expr:    `max by (instance, adresse) (mirador_web_4xx_adresse_max) > 200`,
 			Gravite: Info,
@@ -600,3 +605,35 @@ func PoserRegles(ctx context.Context, db *sql.DB, maintenant time.Time, fournies
 		cleDefautsPoses, string(brut), maintenant.Unix())
 	return n, err
 }
+
+// Trafic web, silence (SPEC § 219.13, revu le 15/12, SPEC § 223) : comparé
+// à la veille ; seulement si l'agent envoie encore l'état de ses sources
+// (agent arrêté : autre alerte ; machine exclue ou module décoché : rien).
+// Retour du 15/12 : un site peu visité (~22 requêtes par quart d'heure, en
+// rafales) sonnait puis se résolvait 5 min après. Maintenant : seulement si
+// hier, d'une heure avant à une heure après, aucun quart d'heure n'était
+// vide (trafic continu : un silence est alors anormal), et après 15 min
+// d'attente (silence de 30 min au moins). Une seule requête suffit à dire
+// « pas muet » (> 0,5 : increase extrapole, 1 requête peut donner 0,9).
+const exprTraficWebSilence = `(sum by (instance, site, serveur) (increase(mirador_web_requetes_total{site!~"autres|-"}[15m] offset 1d)) > 15` +
+	` unless on (instance, site, serveur) sum by (instance, site, serveur) (increase(mirador_web_requetes_total[15m])) > 0.5)` +
+	` and on (instance, site, serveur) min_over_time((sum by (instance, site, serveur) ` +
+	`(increase(mirador_web_requetes_total{site!~"autres|-"}[15m])))[2h:15m] offset 23h) > 0.5` +
+	` and on (instance) max by (instance) (mirador_web_source_info)`
+
+const resumeTraficWebSilence = "Le site {{ $labels.site }} ({{ $labels.instance }}) ne reçoit plus de requêtes depuis 30 min"
+
+const descrTraficWebSilence = "Hier à la même heure : {{ $value | printf \"%.0f\" }} requêtes en 15 min, sans quart d'heure vide " +
+	"d'une heure avant à une heure après. Le site, le proxy ou le DNS est peut-être en panne, ou le " +
+	"journal d'accès n'est plus écrit (rotation, conteneur recréé)."
+
+// Textes et expression posés par la 0.9.0 (corrigés au démarrage s'ils
+// n'ont pas été modifiés, corrections.go).
+const (
+	exprTraficWebSilence090 = `(sum by (instance, site, serveur) (increase(mirador_web_requetes_total{site!~"autres|-"}[15m] offset 1d)) > 15` +
+		` unless on (instance, site, serveur) sum by (instance, site, serveur) (increase(mirador_web_requetes_total[15m])) >= 1)` +
+		` and on (instance) max by (instance) (mirador_web_source_info)`
+	resumeTraficWebSilence090 = "Le site {{ $labels.site }} ({{ $labels.instance }}) ne reçoit plus de requêtes depuis 15 min"
+	descrTraficWebSilence090  = "Hier à la même heure : {{ $value | humanize }} requêtes en 15 min. Le site, le proxy ou le DNS " +
+		"est peut-être en panne, ou le journal d'accès n'est plus écrit (rotation, conteneur recréé)."
+)

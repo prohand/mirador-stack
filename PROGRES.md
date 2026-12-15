@@ -3600,7 +3600,8 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   410 octets par relecture. Règles plus légères (SPEC § 222) : règles à
   longue fenêtre et longue attente évaluées au plus toutes les 5 min
   (banc : 0,51 → 0,37 % d'un cœur) ; bloc « Règles les plus coûteuses »
-  sur la page Règles. Serveur seul à mettre à jour.
+  sur la page Règles. « Site web silencieux » corrigé pour les sites peu
+  visités (SPEC § 223). Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
@@ -3744,6 +3745,10 @@ Serveur seul (charge simulée, 3 min) : réception 0,6 % d'un cœur, RSS
 max 201 Mo.
 
 **À valider par l'utilisateur**
+- SPEC § 223 (après la mise à jour) : plus d'alerte « Site web
+  silencieux » pour Pulseheberg-paris tant que son trafic est en
+  rafales ; page Règles › TraficWebSilence : note « règle corrigée par
+  mirador (retour du 15/12) », attente 15 min.
 - SPEC § 222 (après la mise à jour) : au bout d'une heure, Santé de
   mirador › Temps de calcul : « règles d'alerte » et « ramasse-miettes »
   doivent baisser (2,2 % et 2,5 % le 15/12). Page Règles › « Règles les
