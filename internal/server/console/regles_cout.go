@@ -51,7 +51,8 @@ func coutRegles(l i18n.Langue, sante []alertes.SanteRegle, intervalles map[strin
 		if s.Evaluations == 0 || s.Intervalle <= 0 {
 			continue
 		}
-		moy := s.TempsTotal / time.Duration(s.Evaluations)
+		// En flottant : Evaluations est un uint64 (pas de conversion vers int64, gosec G115).
+		moy := time.Duration(float64(s.TempsTotal) / float64(s.Evaluations))
 		parMin := time.Duration(float64(moy) * float64(time.Minute) / float64(s.Intervalle))
 		total += parMin
 		lignes = append(lignes, regleCouteuse{Nom: s.Nom, Moyenne: i18n.Valeur(l, millisecondes(moy)),
