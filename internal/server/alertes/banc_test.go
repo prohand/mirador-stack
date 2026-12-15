@@ -162,7 +162,20 @@ func reglesBanc(t testing.TB) []Regle {
 		}
 		tout = append(tout, rap.Regles...)
 	}
-	return append(tout, ReglesMirador()...)
+	// Règles propres à mirador : celles qui ont le nom d'une règle importée
+	// (ex. AgentMuet, ajoutée depuis aux règles de mirador) ne sont pas
+	// ajoutées une 2e fois (avant : « règle AgentMuet en double », banc
+	// et BenchmarkEvaluerTout en échec).
+	vus := map[string]bool{}
+	for _, r := range tout {
+		vus[r.Nom] = true
+	}
+	for _, r := range ReglesMirador() {
+		if !vus[r.Nom] {
+			tout = append(tout, r)
+		}
+	}
+	return tout
 }
 
 func moteurBanc(t testing.TB, machines int) (*Moteur, time.Time, int, int) {

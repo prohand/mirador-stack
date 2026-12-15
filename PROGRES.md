@@ -3733,6 +3733,22 @@ sommaire de la page).
 
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
+**Pistes d'optimisation (15/12, mesurées, rien de changé, à valider)**
+- Serveur, charge simulée 50 agents (3 min) : réception seule 0,6 %
+  d'un cœur, RSS max 201 Mo ; avec un navigateur actif 5,0 %, RSS max
+  204 Mo (courbes 38 % du CPU, ramasse-miettes 24 %).
+- Règles (banc 50 machines, 120 règles, réparé : « AgentMuet en double ») :
+  0,51 % d'un cœur, 50 Mo alloués par tour. Trois règles à longue fenêtre
+  évaluées chaque minute font 41 % du tour : CollecteCertificatsMuette
+  (`[7d]`, 52 ms), DisqueSaturationPrevue (`[12h]`, 23 ms),
+  SecteursRealloues (`[24h]`, 15 ms). Piste : les évaluer toutes les
+  5 min (elles attendent déjà 1 h) → environ −23 % du coût des règles.
+- Piste : temps de calcul de chaque règle sur la page Règles (déjà
+  mesuré par le moteur, jamais affiché) pour viser les vraies règles
+  lourdes du VPS.
+- Agent (21 Mio, 0,08 %) et collecteur (10 à 31 Mio) : sous les
+  objectifs, chemins chauds sans allocation ; rien d'utile à gagner.
+
 **À valider par l'utilisateur**
 - SPEC § 221 (après la mise à jour du serveur) : laisser une page
   ouverte, la pastille du menu (ex. Alertes) doit changer en 30 s au
