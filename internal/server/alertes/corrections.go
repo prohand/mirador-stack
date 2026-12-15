@@ -56,6 +56,12 @@ var correctionsExpr = map[string]correction{
 		nouvelle: `max by (instance, id, type) (mirador_pve_invite_memoire_octets{type="lxc"}) / max by (instance, id, type) (mirador_pve_invite_memoire_max_octets{type="lxc"}) * on (instance, id) group_left (nom) ` + infoInviteUnique + ` > 0.95`,
 		note:     noteDoublons,
 	},
+	// TraficWebSilence (retour du 15/12, SPEC § 223) : un site peu visité,
+	// en rafales, sonnait puis se résolvait 5 min après.
+	exprTraficWebSilence090: {
+		nouvelle: exprTraficWebSilence,
+		note:     noteTraficWebSilence,
+	},
 	exprDisqueLent0636: {
 		nouvelle: exprDisqueLent,
 		note:     "expression corrigée par mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition",
@@ -101,6 +107,21 @@ var correctionsPour = map[string]struct {
 	// (retour arrière) dure, lui, jusqu'à la version suivante.
 	"mirador_machine_maj_echec == 1": {Duree(30 * time.Minute),
 		"durée « pendant » ajoutée par mirador (SPEC § 61) : une vérification ratée une fois ne fait plus d'alerte"},
+	// TraficWebSilence (SPEC § 223) : clé = expression déjà corrigée
+	// (correctionsExpr passe avant) ; note déjà posée avec l'expression.
+	normaliserExpr(exprTraficWebSilence): {Duree(15 * time.Minute), ""},
+}
+
+// noteTraficWebSilence : note de la correction du 15/12 (SPEC § 223).
+const noteTraficWebSilence = "règle corrigée par mirador (retour du 15/12) : plus d'alerte pour un site peu visité ; " +
+	"silence de 30 min, seulement si le trafic d'hier était continu"
+
+// correctionsTextes : résumé et description d'une règle de mirador
+// réécrits (SPEC § 223), seulement si la règle a l'expression corrigée
+// (une expression de l'utilisateur garde ses textes) ; chacun n'est
+// remplacé que s'il est encore celui d'origine.
+var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant, descr string }{
+	"TraficWebSilence": {exprTraficWebSilence, resumeTraficWebSilence090, resumeTraficWebSilence, descrTraficWebSilence090, descrTraficWebSilence},
 }
 
 // normaliserExpr : espaces et retours à la ligne réduits à un espace.
@@ -140,8 +161,18 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 		}
 		if c, ok := correctionsPour[normaliserExpr(r.Expr)]; ok && r.Pour == 0 {
 			r.Pour = c.pour
-			ajouterNote(&r, c.note)
+			if c.note != "" {
+				ajouterNote(&r, c.note)
+			}
 			corrigee = true
+		}
+		if c, ok := correctionsTextes[r.Nom]; ok && normaliserExpr(r.Expr) == normaliserExpr(c.expr) {
+			if r.Resume == c.resumeAvant {
+				r.Resume, corrigee = c.resume, true
+			}
+			if r.Description == c.descrAvant {
+				r.Description, corrigee = c.descr, true
+			}
 		}
 		if corrigee {
 			aCorriger = append(aCorriger, r)

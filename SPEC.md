@@ -15776,3 +15776,212 @@ coupé, boucle de dépendances), format, base et audit, page
 (`TestDependancesConteneurs` : refus des noms inconnus, code 2FA, texte
 gardé), agent (`TestDependancesCompose`), `BenchmarkRegrouper`. Contrôle :
 les tests a et b échouent si le regroupement est coupé.
+
+## 221. Interface plus fluide, compteurs du menu à jour (demande du 15/12) **[Fait le 15/12, à valider]**
+
+Demande : « optimiser des choses pour rendre plus rapide / fluide
+mirador » ; « le menu de gauche ne se rafraîchit pas automatiquement
+quand les valeurs ont changé ».
+
+### 221.1 Mesures avant (serveur de démo, 50 machines, Chromium)
+- **Serveur** (`TestMesureInterface`, liste étendue à 21 pages) : 2 à
+  8 ms par page (médiane), tableau de bord ~40 ms (courbes calculées
+  dans la page, § 200), courbe seule 10 à 20 ms.
+- **Navigateur** : page affichée en 30 à 65 ms (DOMContentLoaded),
+  ~13 ms de script, aucun saut de mise en page (CLS = 0 sur 18 pages,
+  ordinateur et téléphone, menu replié ou non).
+- **Préchargement au survol** (§ 182) : marche (`navigational-prefetch`,
+  page reçue en 2 ms au clic).
+- Conclusion : le serveur et les scripts ne sont pas le frein. Ce qui
+  manquait : des compteurs du menu figés, et un changement de page sec.
+
+### 221.2 Cause du menu figé
+Les compteurs du menu (Machines, Conteneurs, Tâches, Sondes, Alertes,
+Santé de mirador) n'étaient calculés qu'à l'affichage de la page. Seuls
+trois blocs se rechargent en fond (vue d'ensemble, alertes, bande
+passante) et jamais le menu : une page ouverte gardait ses chiffres.
+
+### 221.3 Ce qui est fait
+- **Compteurs à jour** : `GET /fragments/menu` rend un petit JSON
+  (`{"alertes":{"n":2},"sante":{"n":1,"classe":"attention","aide":"…"},…}`).
+  Mêmes calculs que la page (fonction `remplirCompteurs` partagée, puis
+  `lienDe`). Le script (`js/03-auto-refresh.js`) le relit :
+  - toutes les 30 s si l'onglet est visible ;
+  - tout de suite au retour sur l'onglet (si la dernière lecture date de
+    plus de 30 s) ;
+  - après un bloc rechargé en fond (10 s d'écart au moins).
+  Il crée, change ou retire les pastilles du menu de gauche et de la
+  barre du bas du téléphone (attribut `data-cle-bas`), et la pastille de
+  l'icône de l'application installée (`push.js`). Rien pendant
+  « Modifier le menu ».
+- **Changement de page en fondu** (CSS seule, `@view-transition`) :
+  fondu de 120 ms du contenu, menu de gauche et barre du bas immobiles.
+  Chrome, Edge, Safari 18.2 et plus ; ailleurs, rien ne change. Coupé si
+  le système demande moins d'animations, et à l'impression.
+- **Mesure chez soi** : en-tête `Server-Timing: page;desc="calcul";dur=…`
+  sur chaque page (outils du navigateur › Réseau › Minutage). Sépare le
+  temps du serveur de celui du réseau ou du proxy (Pangolin).
+
+### 221.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| JSON relu toutes les 30 s | ~0,1 ms par lecture, 410 octets ; même rythme que la page Alertes |
+| Pas de flux poussé (SSE) | une connexion ouverte par onglet pour 6 chiffres : plus de mémoire serveur pour rien |
+| Ne compte pas comme une activité | sinon un onglet oublié garderait la session ouverte pour toujours ; après l'inactivité réglée, réponse 401 et le script s'arrête |
+| Fondu CSS plutôt qu'une navigation en script | aucun code à maintenir, rien à charger, les liens restent des liens |
+| Écarté : mise à jour fine des blocs (« morphing ») | entre en conflit avec le tri et les filtres faits par le script (lignes déplacées) |
+| Écarté : pré-rendu des pages | exécute les scripts de pages jamais vues (heure de dernière visite des alertes, requêtes de courbes) |
+| Écarté : cache « retour arrière » du navigateur | demande de retirer `no-store` des pages : une page lue après déconnexion resterait visible ; on garde la sécurité |
+
+### 221.5 Coût (mesuré)
+| | Valeur |
+|---|---|
+| `/fragments/menu` | **0,10 ms** par lecture (requête HTTPS complète du banc), 14 Ko alloués, 410 octets envoyés (`TestCoutCompteursMenu`, MIRADOR_MESURE=1) |
+| Par onglet visible | 2 lectures par minute ; 10 onglets ouverts : ~0,002 % d'un cœur |
+| Onglet caché | 0 requête |
+| Fondu | 0 octet, 0 requête ; 120 ms d'animation |
+| Server-Timing | une ligne d'en-tête (~35 octets) par page |
+| Mémoire serveur | rien de gardé |
+
+### 221.6 Menaces
+| Menace | Réponse |
+|---|---|
+| Session gardée ouverte par les relectures | `/fragments/menu` ne met pas à jour l'heure d'activité (`protegerP`) ; testé : session finie à 40 min avec relectures, 30 min d'inactivité réglées |
+| Compte limité à un site ou à un groupe | seulement le compteur « alertes » de son périmètre (même filtre que la page) |
+| Fuite par Server-Timing | une durée seulement, pages connectées seulement |
+| Contenu injecté par le JSON | `textContent`, `className` et `title` seulement, jamais de HTML |
+
+### 221.7 Tests
+`TestCompteursMenu` (compteur changé sans recharger, mêmes valeurs que la
+page, en-têtes, `data-cle-bas`, session non prolongée),
+`TestCompteursMenuPageProlonge` (contrôle : une vraie page prolonge),
+`TestComptePerimetre` (compte limité : alertes seulement),
+`TestServerTimingPage`, `TestTransitionPages`, `TestCoutCompteursMenu`.
+Essai dans Chromium : pastille créée, changée, retirée après 30 s ;
+aucune lecture onglet caché ; lecture au retour ; arrêt après 401 ;
+fondu actif ; aucune erreur de script.
+
+## 222. Règles d'alerte plus légères, coût de chaque règle (demande du 15/12) **[Fait le 15/12, à valider]**
+
+Mesure du VPS (carte « Temps de calcul », 15/12) : **5,6 % d'un cœur**
+(objectif 5 %), dont ramasse-miettes 2,5 %, règles d'alerte 2,2 %,
+réception des logs 0,9 %, des mesures 0,6 %, tâches de fond 0,3 %,
+interface 0,0 %. Les règles pèsent deux fois : leur calcul, et la mémoire
+qu'elles allouent (50 Mo par tour sur le banc), que le ramasse-miettes
+nettoie ensuite.
+
+### 222.1 Banc (50 machines, 120 règles : les 72 importées + celles de mirador)
+- Réparé : il échouait depuis l'ajout d'AgentMuet aux règles de mirador
+  (« règle en double »).
+- Avant : 0,51 % d'un cœur. Trois règles à longue fenêtre font 41 % du
+  tour : CollecteCertificatsMuette (`[7d]`, 52 ms, chaque minute),
+  DisqueSaturationPrevue (`[12h]`, 23 ms, toutes les 30 s),
+  SecteursRealloues (`[24h]`, 15 ms).
+
+### 222.2 Règles à longue fenêtre évaluées moins souvent
+- Une règle qui lit **6 h ou plus** de données **et** attend **15 min ou
+  plus** avant d'alerter (« pendant ») est évaluée au plus toutes les
+  **5 min**, et jamais plus lentement qu'un sixième de son attente
+  (attente 15 min : 2 min 30 s). Retard ajouté : au plus ~17 % de
+  l'attente déjà prévue (1 h → 5 min de plus au pire).
+- Pas touchées : les règles rapides à longue fenêtre (machine muette
+  `lag(…[1d])`, pic comparé à la moyenne de 7 j sans attente), les
+  fenêtres courtes, et un intervalle choisi plus long.
+- Sur les règles du banc : 2 règles changent (CollecteCertificatsMuette
+  1 min → 5 min, DisqueSaturationPrevue 30 s → 5 min).
+- Le compte à rebours « prochain contrôle » de la page Alertes suit le
+  rythme réel.
+
+### 222.3 Coût de chaque règle (page Règles)
+- Bloc « Règles les plus coûteuses » (replié) : les 10 plus lourdes,
+  temps moyen d'une évaluation, rythme réel (pastille « allongé »), part
+  d'un cœur estimée et part du total des règles. Le moteur mesurait déjà
+  chaque évaluation ; il garde en plus leur somme (un nombre par règle).
+- But : viser les vraies règles lourdes du VPS (2,2 % contre 0,5 % sur
+  le banc : plus de séries ou des règles différentes).
+
+### 222.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Rythme allongé d'office plutôt que règle par règle | aucune règle à modifier ; seules les règles qui attendent déjà longtemps sont touchées |
+| Seuils 6 h / 15 min / 5 min / un sixième | 6 h : en dessous, les fenêtres servent à des réactions rapides ; un sixième : retard négligeable devant l'attente |
+| Écarté : `GOGC` plus haut | la mémoire propre est déjà près de `GOMEMLIMIT` (205 sur 230 Mio) : le ramasse-miettes repasserait aussi souvent |
+| Écarté : cache des résultats entre règles | les expressions diffèrent ; gain incertain pour plus de mémoire |
+
+### 222.5 Coût (mesuré, `BANC_ALERTES=1`)
+| | Avant | Après |
+|---|---|---|
+| Règles, banc 50 machines | 0,51 % d'un cœur | **0,37 %** (−28 %) |
+| Calcul par minute | 305 ms | 214 à 224 ms |
+| Mémoire | — | un nombre de plus par règle |
+| Page Règles | — | lecture de l'état du moteur, déjà en mémoire |
+
+Chez l'utilisateur, attendu : baisse des règles et du ramasse-miettes du
+même ordre si les mêmes règles dominent ; le bloc le dira.
+
+### 222.6 Menaces
+- Rien de nouveau exposé : temps de calcul des règles, aux comptes qui
+  voient déjà la page Règles (pas aux comptes limités à un site).
+- Une alerte à longue attente peut partir jusqu'à 5 min plus tard (borné
+  à un sixième de son attente) ; les alertes rapides ne changent pas.
+
+### 222.7 Tests
+`TestIntervalleEffectif` (10 cas : 7 j, 12 h, attente 15 min, intervalle
+choisi gardé, `lag(…[1d])`, pic sans attente, fenêtre courte,
+sous-requêtes, offset), `TestIntervalleEffectifReglesReelles` (règles
+importées et de mirador : AgentMuet et `lag(` jamais ralenties),
+`TestCoutRegles` (calcul, tri, parts, anglais, petites valeurs),
+`TestClesTraduites`, `TestBancAlertes`. Page vue dans Chromium : bloc
+affiché, aucune erreur de script.
+
+## 223. « Site web silencieux » sur un site peu visité (retour du 15/12) **[Fait le 15/12, à valider]**
+
+Retour (capture Telegram du 15/12) : « Site web silencieux » pour
+Pulseheberg-paris (proxy) à 17:39 puis 18:34, résolu 15 min et 5 min
+après. « Hier à la même heure : 21.72 requêtes en 15 min ».
+
+### 223.1 Cause
+- La règle (§ 219.13) comparait seulement le **même quart d'heure
+  d'hier** (> 15 requêtes) aux 15 dernières minutes (aucune), sans
+  attente. Un site peu visité reçoit ses requêtes en rafales (une visite
+  = la page et ses fichiers) : 15 min sans rien est normal pour lui, et
+  la rafale suivante fermait l'alerte.
+- « 21.72 » : `increase` extrapole ; le texte n'arrondissait pas.
+
+### 223.2 Ce qui est fait
+- Alerte seulement si, **hier, d'une heure avant à une heure après,
+  aucun quart d'heure n'était vide** (trafic continu : un silence est
+  alors anormal) : `min_over_time(…[2h:15m] offset 23h) > 0.5`.
+- **Attente de 15 min** avant d'alerter : silence de 30 min au moins ;
+  résumé « depuis 30 min ».
+- Une seule requête suffit à dire « pas muet » (`> 0.5` au lieu de
+  `>= 1` : une requête extrapolée peut valoir 0,9).
+- Nombre arrondi (« 22 requêtes »), texte anglais au catalogue.
+- Règle déjà en base : expression, attente et textes corrigés au
+  démarrage **s'ils n'ont pas été modifiés** (corrections.go, nouvelle
+  table `correctionsTextes` : textes changés seulement si l'expression
+  est bien la nouvelle).
+
+### 223.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| Trafic continu hier (±1 h) | distingue un site toujours visité (silence = panne) d'un site en rafales ; suit les heures creuses (la nuit, souvent des quarts d'heure vides : pas d'alerte) |
+| Attente 15 min | une coupure courte ou un creux ne notifie plus ; une vraie panne du site est vue plus tôt par les sondes HTTP |
+| Écarté : seuil plus haut (> 60) | un site très visité mais en rafales sonnerait encore ; un site régulier peu visité ne serait plus surveillé |
+| Écarté : comparer au même jour de la semaine passée | une seule semaine de données suffirait à rendre la règle aveugle après une installation |
+
+### 223.4 Coût
+8 calculs de 15 min de plus par site toutes les 5 min (sous-requête de
+2 h) : quelques séries par site, négligeable devant les règles du
+§ 222. Règle non allongée (fenêtre de 2 h < 6 h).
+
+### 223.5 Menaces
+Aucune nouvelle entrée ; une vraie panne d'un site toujours visité est
+signalée 15 min plus tard qu'avant.
+
+### 223.6 Tests
+`TestReglesTraficWeb` (site en rafales, 25 requêtes toutes les 50 min :
+l'ancienne règle sonnait, la nouvelle non ; site muet depuis 40 min
+toujours vu), `TestCorrectionTraficWebSilence` (règle de la 0.9.0
+corrigée une fois ; description de l'utilisateur gardée ; expression de
+l'utilisateur gardée avec ses textes ; « 22 requêtes »).

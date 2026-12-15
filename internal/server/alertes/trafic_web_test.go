@@ -74,6 +74,20 @@ func TestReglesTraficWeb(t *testing.T) {
 	req("petit.example.org", "5xx", 0.05, time.Time{})
 	// muet : actif hier, plus rien depuis 40 min.
 	req("muet.example.org", "2xx", 1, maintenant.Add(-40*time.Minute))
+	// rafale : site peu visité, 25 requêtes d'un coup toutes les 50 min
+	// (retour du 15/12, Pulseheberg-paris : 21,72 requêtes hier au même
+	// quart d'heure, puis 15 min sans rien). Une rafale hier 5 min avant
+	// l'heure, la dernière aujourd'hui il y a 45 min : l'ancienne règle
+	// sonnait, la nouvelle non (des quarts d'heure vides hier aussi).
+	premiere := maintenant.Add(-time.Minute - 24*time.Hour - 5*time.Minute)
+	ecrirePoints(t, donnees, labels.FromStrings("__name__", "mirador_web_requetes_total", "instance", "web1", "site", "rafale.example.org", "serveur", "nginx", "classe", "2xx"),
+		debut, maintenant, pas, func(x time.Time) float64 {
+			n := x.Sub(premiere) / (50 * time.Minute)
+			if x.Before(premiere) {
+				n-- // division vers zéro : rafale précédente
+			}
+			return 25 * float64(100+n)
+		})
 	// autres : jamais en silence.
 	req("autres", "2xx", 1, maintenant.Add(-40*time.Minute))
 	// Durées : ok rapide (tout ≤ 0,1 s), lent (tout entre 1 et 2,5 s).

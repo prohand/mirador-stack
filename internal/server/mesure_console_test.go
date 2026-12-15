@@ -98,7 +98,7 @@ func TestMesureInterface(t *testing.T) {
 
 	_, corps, _ = n.faire(http.MethodGet, "/dashboards/serveurs-linux?periode=6h", nil)
 	courbes := regexp.MustCompile(`data-courbe="([^"]+)"`).FindAllStringSubmatch(corps, -1)
-	pages := []string{"/", "/machines", "/machines/vm-07", "/dashboards/serveurs-linux", "/dashboards/serveurs-linux?periode=7d", "/alerts", "/rules", "/logs?periode=24h"}
+	pages := []string{"/", "/machines", "/machines/vm-07", "/dashboards/serveurs-linux", "/dashboards/serveurs-linux?periode=7d", "/alerts", "/rules", "/logs?periode=24h", "/containers", "/tasks", "/applications", "/items", "/probes", "/mirador-health", "/settings", "/network-map", "/bandwidth", "/audit", "/users", "/security", "/fragments/menu"}
 	for _, c := range courbes[:3] {
 		pages = append(pages, strings.ReplaceAll(c[1], "&amp;", "&"))
 	}

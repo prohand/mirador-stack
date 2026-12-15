@@ -3592,6 +3592,16 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   site, « Créer une alerte » depuis un filtre, commandes nft / iptables
   et ajout à la liste de blocage, erreurs 5xx gardées 24 h (option),
   descriptions d'alertes plus claires. Serveur et agents à mettre à jour.
+- **0.10.1** (15/12) : interface plus fluide (SPEC § 221) : compteurs du
+  menu de gauche et de la barre du bas mis à jour sans recharger la page
+  (toutes les 30 s, onglet visible, sans prolonger la session) ;
+  changement de page en fondu court, menu immobile ; en-tête
+  `Server-Timing` pour mesurer le temps du serveur. Mesuré : 0,1 ms et
+  410 octets par relecture. Règles plus légères (SPEC § 222) : règles à
+  longue fenêtre et longue attente évaluées au plus toutes les 5 min
+  (banc : 0,51 → 0,37 % d'un cœur) ; bloc « Règles les plus coûteuses »
+  sur la page Règles. « Site web silencieux » corrigé pour les sites peu
+  visités (SPEC § 223). Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
@@ -3727,7 +3737,29 @@ sommaire de la page).
 
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
+**Optimisations (15/12)** : VPS mesuré par l'utilisateur : 5,6 % d'un
+cœur (ramasse-miettes 2,5 %, règles 2,2 %, logs 0,9 %, mesures 0,6 %,
+fond 0,3 %). Fait : SPEC § 222 (règles). Agent (21 Mio, 0,08 %) et
+collecteur (10 à 31 Mio) : sous les objectifs, rien d'utile à gagner.
+Serveur seul (charge simulée, 3 min) : réception 0,6 % d'un cœur, RSS
+max 201 Mo.
+
 **À valider par l'utilisateur**
+- SPEC § 223 (après la mise à jour) : plus d'alerte « Site web
+  silencieux » pour Pulseheberg-paris tant que son trafic est en
+  rafales ; page Règles › TraficWebSilence : note « règle corrigée par
+  mirador (retour du 15/12) », attente 15 min.
+- SPEC § 222 (après la mise à jour) : au bout d'une heure, Santé de
+  mirador › Temps de calcul : « règles d'alerte » et « ramasse-miettes »
+  doivent baisser (2,2 % et 2,5 % le 15/12). Page Règles › « Règles les
+  plus coûteuses » : me copier les 5 premières lignes.
+- SPEC § 221 (après la mise à jour du serveur) : laisser une page
+  ouverte, la pastille du menu (ex. Alertes) doit changer en 30 s au
+  plus sans recharger ; changer de page : fondu court, menu immobile.
+  Si une page paraît lente : outils du navigateur (F12) › Réseau ›
+  cliquer la page › Minutage : la ligne « calcul » est le temps du
+  serveur, le reste est le réseau ou le proxy. Me dire quelles pages
+  et les deux chiffres.
 - SPEC § 209 à 211 (retours du 12/12, après la mise à jour du serveur) :
   noms proposés « SSH - machine » (port si non standard) ; « Dernier
   essai » et « Prochain vers » sous l'état des sondes ; page Sondes

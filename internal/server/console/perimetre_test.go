@@ -118,6 +118,12 @@ func TestComptePerimetre(t *testing.T) {
 	if code, _, _ := b.get(cl, "/alerts/"+strconv.FormatInt(ids["web2"], 10)); code != http.StatusNotFound {
 		t.Errorf("alerte hors périmètre : %d", code)
 	}
+	// Compteurs du menu relus en fond (SPEC § 221) : seulement les alertes,
+	// aucun compteur du parc.
+	if resp, cs := b.getAvec(cl, cheminCompteursMenu, "X-Requested-With", "mirador"); resp.StatusCode != http.StatusOK ||
+		!strings.Contains(string(cs), `"alertes"`) || strings.Contains(string(cs), `"sante"`) || strings.Contains(string(cs), `"machines"`) {
+		t.Errorf("compteurs du menu d'un compte limité : %d %s", resp.StatusCode, cs)
+	}
 	// Logs : export (même chemin que la page et le direct).
 	_, txt, _ := b.get(cl, "/logs/export?format=txt&periode=1h")
 	if !strings.Contains(txt, "ligne de web1") || !strings.Contains(txt, "ligne de db1") || strings.Contains(txt, "ligne de web2") {
