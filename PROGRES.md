@@ -3592,6 +3592,12 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   site, « Créer une alerte » depuis un filtre, commandes nft / iptables
   et ajout à la liste de blocage, erreurs 5xx gardées 24 h (option),
   descriptions d'alertes plus claires. Serveur et agents à mettre à jour.
+- **0.10.1** (15/12) : interface plus fluide (SPEC § 221) : compteurs du
+  menu de gauche et de la barre du bas mis à jour sans recharger la page
+  (toutes les 30 s, onglet visible, sans prolonger la session) ;
+  changement de page en fondu court, menu immobile ; en-tête
+  `Server-Timing` pour mesurer le temps du serveur. Mesuré : 0,1 ms et
+  410 octets par relecture. Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
@@ -3728,6 +3734,13 @@ sommaire de la page).
 **Validé le 08/12** : SPEC § 157, 158 étape 1 (IPAM), 159, 160, 161, 162 ; 0.6.49 en service (console de nouveau accessible).
 
 **À valider par l'utilisateur**
+- SPEC § 221 (après la mise à jour du serveur) : laisser une page
+  ouverte, la pastille du menu (ex. Alertes) doit changer en 30 s au
+  plus sans recharger ; changer de page : fondu court, menu immobile.
+  Si une page paraît lente : outils du navigateur (F12) › Réseau ›
+  cliquer la page › Minutage : la ligne « calcul » est le temps du
+  serveur, le reste est le réseau ou le proxy. Me dire quelles pages
+  et les deux chiffres.
 - SPEC § 209 à 211 (retours du 12/12, après la mise à jour du serveur) :
   noms proposés « SSH - machine » (port si non standard) ; « Dernier
   essai » et « Prochain vers » sous l'état des sondes ; page Sondes

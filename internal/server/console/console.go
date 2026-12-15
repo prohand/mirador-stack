@@ -449,6 +449,9 @@ type req struct {
 	ip netip.Addr
 	t  time.Time
 	l  i18n.Langue // langue de l'interface (SPEC § 159)
+	// debut : heure réelle d'arrivée de la requête (en-tête Server-Timing
+	// des pages, SPEC § 221) ; t peut être une horloge simulée en essai.
+	debut time.Time
 }
 
 // qui : nom noté dans l'audit.
@@ -481,7 +484,7 @@ func (c *Console) proteger(role string, f gestionnaire) http.HandlerFunc {
 func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		t := c.maintenant()
-		q := &req{w: w, r: r, ip: web.AdresseClient(r), t: t}
+		q := &req{w: w, r: r, ip: web.AdresseClient(r), t: t, debut: time.Now()}
 		ck, _ := r.Cookie(auth.NomCookie)
 		if ck != nil {
 			q.s = c.sessions.Lire(ck.Value)
@@ -571,8 +574,12 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 				return
 			}
 		}
-		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.Vue = t })
-		c.toucherConfiance(r.Context(), q.s, t)
+		// Requête de fond (compteurs du menu, SPEC § 221) : pas une activité,
+		// la session expire toujours après l'inactivité réglée.
+		if r.URL.Path != cheminCompteursMenu {
+			c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) { s.Vue = t })
+			c.toucherConfiance(r.Context(), q.s, t)
+		}
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
 			q.r = r.WithContext(avecMemoMachines(r.Context()))
 		}

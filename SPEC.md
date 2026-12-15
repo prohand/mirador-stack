@@ -15776,3 +15776,87 @@ coupé, boucle de dépendances), format, base et audit, page
 (`TestDependancesConteneurs` : refus des noms inconnus, code 2FA, texte
 gardé), agent (`TestDependancesCompose`), `BenchmarkRegrouper`. Contrôle :
 les tests a et b échouent si le regroupement est coupé.
+
+## 221. Interface plus fluide, compteurs du menu à jour (demande du 15/12) **[Fait le 15/12, à valider]**
+
+Demande : « optimiser des choses pour rendre plus rapide / fluide
+mirador » ; « le menu de gauche ne se rafraîchit pas automatiquement
+quand les valeurs ont changé ».
+
+### 221.1 Mesures avant (serveur de démo, 50 machines, Chromium)
+- **Serveur** (`TestMesureInterface`, liste étendue à 21 pages) : 2 à
+  8 ms par page (médiane), tableau de bord ~40 ms (courbes calculées
+  dans la page, § 200), courbe seule 10 à 20 ms.
+- **Navigateur** : page affichée en 30 à 65 ms (DOMContentLoaded),
+  ~13 ms de script, aucun saut de mise en page (CLS = 0 sur 18 pages,
+  ordinateur et téléphone, menu replié ou non).
+- **Préchargement au survol** (§ 182) : marche (`navigational-prefetch`,
+  page reçue en 2 ms au clic).
+- Conclusion : le serveur et les scripts ne sont pas le frein. Ce qui
+  manquait : des compteurs du menu figés, et un changement de page sec.
+
+### 221.2 Cause du menu figé
+Les compteurs du menu (Machines, Conteneurs, Tâches, Sondes, Alertes,
+Santé de mirador) n'étaient calculés qu'à l'affichage de la page. Seuls
+trois blocs se rechargent en fond (vue d'ensemble, alertes, bande
+passante) et jamais le menu : une page ouverte gardait ses chiffres.
+
+### 221.3 Ce qui est fait
+- **Compteurs à jour** : `GET /fragments/menu` rend un petit JSON
+  (`{"alertes":{"n":2},"sante":{"n":1,"classe":"attention","aide":"…"},…}`).
+  Mêmes calculs que la page (fonction `remplirCompteurs` partagée, puis
+  `lienDe`). Le script (`js/03-auto-refresh.js`) le relit :
+  - toutes les 30 s si l'onglet est visible ;
+  - tout de suite au retour sur l'onglet (si la dernière lecture date de
+    plus de 30 s) ;
+  - après un bloc rechargé en fond (10 s d'écart au moins).
+  Il crée, change ou retire les pastilles du menu de gauche et de la
+  barre du bas du téléphone (attribut `data-cle-bas`), et la pastille de
+  l'icône de l'application installée (`push.js`). Rien pendant
+  « Modifier le menu ».
+- **Changement de page en fondu** (CSS seule, `@view-transition`) :
+  fondu de 120 ms du contenu, menu de gauche et barre du bas immobiles.
+  Chrome, Edge, Safari 18.2 et plus ; ailleurs, rien ne change. Coupé si
+  le système demande moins d'animations, et à l'impression.
+- **Mesure chez soi** : en-tête `Server-Timing: page;desc="calcul";dur=…`
+  sur chaque page (outils du navigateur › Réseau › Minutage). Sépare le
+  temps du serveur de celui du réseau ou du proxy (Pangolin).
+
+### 221.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| JSON relu toutes les 30 s | ~0,1 ms par lecture, 410 octets ; même rythme que la page Alertes |
+| Pas de flux poussé (SSE) | une connexion ouverte par onglet pour 6 chiffres : plus de mémoire serveur pour rien |
+| Ne compte pas comme une activité | sinon un onglet oublié garderait la session ouverte pour toujours ; après l'inactivité réglée, réponse 401 et le script s'arrête |
+| Fondu CSS plutôt qu'une navigation en script | aucun code à maintenir, rien à charger, les liens restent des liens |
+| Écarté : mise à jour fine des blocs (« morphing ») | entre en conflit avec le tri et les filtres faits par le script (lignes déplacées) |
+| Écarté : pré-rendu des pages | exécute les scripts de pages jamais vues (heure de dernière visite des alertes, requêtes de courbes) |
+| Écarté : cache « retour arrière » du navigateur | demande de retirer `no-store` des pages : une page lue après déconnexion resterait visible ; on garde la sécurité |
+
+### 221.5 Coût (mesuré)
+| | Valeur |
+|---|---|
+| `/fragments/menu` | **0,10 ms** par lecture (requête HTTPS complète du banc), 14 Ko alloués, 410 octets envoyés (`TestCoutCompteursMenu`, MIRADOR_MESURE=1) |
+| Par onglet visible | 2 lectures par minute ; 10 onglets ouverts : ~0,002 % d'un cœur |
+| Onglet caché | 0 requête |
+| Fondu | 0 octet, 0 requête ; 120 ms d'animation |
+| Server-Timing | une ligne d'en-tête (~35 octets) par page |
+| Mémoire serveur | rien de gardé |
+
+### 221.6 Menaces
+| Menace | Réponse |
+|---|---|
+| Session gardée ouverte par les relectures | `/fragments/menu` ne met pas à jour l'heure d'activité (`protegerP`) ; testé : session finie à 40 min avec relectures, 30 min d'inactivité réglées |
+| Compte limité à un site ou à un groupe | seulement le compteur « alertes » de son périmètre (même filtre que la page) |
+| Fuite par Server-Timing | une durée seulement, pages connectées seulement |
+| Contenu injecté par le JSON | `textContent`, `className` et `title` seulement, jamais de HTML |
+
+### 221.7 Tests
+`TestCompteursMenu` (compteur changé sans recharger, mêmes valeurs que la
+page, en-têtes, `data-cle-bas`, session non prolongée),
+`TestCompteursMenuPageProlonge` (contrôle : une vraie page prolonge),
+`TestComptePerimetre` (compte limité : alertes seulement),
+`TestServerTimingPage`, `TestTransitionPages`, `TestCoutCompteursMenu`.
+Essai dans Chromium : pastille créée, changée, retirée après 30 s ;
+aucune lecture onglet caché ; lecture au retour ; arrêt après 401 ;
+fondu actif ; aucune erreur de script.

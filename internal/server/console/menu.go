@@ -211,7 +211,7 @@ func fmtOrdre(o, t int) string { return "o-" + strconv.Itoa(o) + " t-" + strconv
 
 // lienDe : lien du menu avec son compteur.
 func (p *Page) lienDe(e entreeMenu) lienMenu {
-	l := lienMenu{Href: e.Href, Icone: e.Icone, Libelle: e.Libelle, Court: e.Libelle, Actif: p.Menu == e.Cle}
+	l := lienMenu{Href: e.Href, Icone: e.Icone, Libelle: e.Libelle, Cle: e.Cle, Court: e.Libelle, Actif: p.Menu == e.Cle}
 	if e.Court != "" {
 		l.Court = e.Court
 	}
@@ -230,6 +230,49 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 		l.Compteur, l.ClasseCompteur, l.AideCompteur = p.NbSante, "attention", "Services de mirador à regarder"
 	}
 	return l
+}
+
+// --- Compteurs du menu à jour (SPEC § 221) -----------------------------------
+// Avant : les compteurs du menu (alertes, machines, conteneurs, sondes,
+// tâches, santé) n'étaient calculés qu'à l'affichage de la page ; une page
+// restée ouverte gardait des chiffres périmés. Le script redemande ce petit
+// JSON toutes les 30 s (onglet visible seulement) et met à jour les pastilles
+// du menu de gauche et de la barre du bas, sans recharger la page.
+
+// cheminCompteursMenu : adresse lue par le script (03-auto-refresh.js).
+// Requête de fond : elle ne compte pas comme une activité (voir protegerP),
+// sinon un onglet oublié garderait la session ouverte pour toujours.
+const cheminCompteursMenu = "/fragments/menu"
+
+// clesCompteurs : entrées du menu qui portent un compteur (voir lienDe).
+var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "alertes", "sante"}
+
+// compteurMenu : une pastille. N = 0 : pas de pastille.
+type compteurMenu struct {
+	N      int    `json:"n"`
+	Classe string `json:"classe,omitempty"` // vide (rouge) ou « attention » (orange)
+	Aide   string `json:"aide,omitempty"`   // bulle d'aide, déjà traduite
+}
+
+// compteursMenu : GET /fragments/menu → {"alertes":{"n":2,"classe":""},…}.
+// Mêmes calculs que la page (remplirCompteurs, lienDe). Compte limité :
+// seulement « alertes » (les autres entrées ne sont pas dans son menu).
+func (c *Console) compteursMenu(q *req) {
+	var p Page
+	c.remplirCompteurs(q, &p)
+	out := make(map[string]compteurMenu, len(clesCompteurs))
+	for _, cle := range clesCompteurs {
+		if p.Limite && cle != "alertes" {
+			continue // compte limité : aucun compteur du parc (remplirCompteurs)
+		}
+		e, _ := entreeParCle(cle)
+		l := p.lienDe(e)
+		out[cle] = compteurMenu{N: l.Compteur, Classe: l.ClasseCompteur, Aide: q.T(l.AideCompteur)}
+	}
+	h := q.w.Header()
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(q.w).Encode(out)
 }
 
 // demandeMenu : envoi du mode édition (mirador.js).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/03-auto-refresh.js : blocs rechargés en fond (data-rafraichir), « Vérifier maintenant », compte à rebours de la page Alertes.
+// ===== js/03-auto-refresh.js : blocs rechargés en fond (data-rafraichir), compteurs du menu à jour, « Vérifier maintenant », compte à rebours de la page Alertes.
 // Partie de mirador.js : collée à la suite des autres au démarrage du
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
@@ -110,6 +110,72 @@
   // « Vérifier maintenant » sur la page Alertes, SPEC § 184).
   document.addEventListener("mirador:rafraichir", function () {
     zones.forEach(function (z) { recharger(z); });
+  });
+})();
+
+// Compteurs du menu à jour (SPEC § 221) : avant, les pastilles du menu de
+// gauche (et de la barre du bas du téléphone) ne changeaient qu'au
+// changement de page. Le petit JSON /fragments/menu est redemandé toutes
+// les 30 s si l'onglet est visible, tout de suite au retour sur l'onglet
+// (s'il date de plus de 30 s) et après un bloc rechargé (10 s d'écart au
+// moins). Ces requêtes ne prolongent pas la session (côté serveur) : après
+// l'inactivité réglée, le serveur répond 401 et le script s'arrête.
+(function () {
+  var nav = document.querySelector("nav[data-menu-principal]");
+  if (!nav || !window.fetch) { return; }
+  var INTERVALLE = 30000, ECART_MIN = 10000;
+  var dernier = Date.now(), enCours = false, fini = false;
+  // pastille : met une pastille à jour dans un lien (la crée ou l'enlève).
+  // Côté gauche : <span class="compteur">, barre du bas : <b class="compteur">.
+  function pastille(a, c, balise) {
+    var el = a.querySelector(".compteur");
+    if (!c || !c.n) { if (el) { el.remove(); } return; }
+    if (!el) {
+      el = document.createElement(balise);
+      var avant = a.querySelector(balise === "b" ? "span" : ".txt");
+      if (avant) { avant.insertAdjacentElement("afterend", el); } else { a.appendChild(el); }
+    }
+    var texte = String(c.n), classe = "compteur" + (c.classe ? " " + c.classe : "");
+    if (el.textContent !== texte) { el.textContent = texte; }
+    if (el.className !== classe) { el.className = classe; }
+    if (balise === "span") { if (c.aide) { el.title = c.aide; } else { el.removeAttribute("title"); } }
+  }
+  function appliquer(cs) {
+    // Menu en cours de modification (« Modifier le menu ») : on n'y touche pas.
+    if (nav.querySelector("[data-oeil]")) { return; }
+    Object.keys(cs).forEach(function (cle) {
+      var sel = CSS.escape ? CSS.escape(cle) : cle;
+      nav.querySelectorAll('a[data-cle="' + sel + '"]').forEach(function (a) { pastille(a, cs[cle], "span"); });
+      document.querySelectorAll('.nav-bas a[data-cle-bas="' + sel + '"]').forEach(function (a) { pastille(a, cs[cle], "b"); });
+    });
+    // Pastille de l'icône de l'application installée (push.js) et nombre
+    // d'alertes du <body>.
+    if (cs.alertes) {
+      document.body.setAttribute("data-nb-alertes", String(cs.alertes.n));
+      document.dispatchEvent(new Event("mirador:compteurs"));
+    }
+  }
+  function lire() {
+    if (enCours || fini || document.hidden) { return; }
+    enCours = true;
+    dernier = Date.now();
+    fetch("/fragments/menu", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store" })
+      .then(function (r) {
+        // Session finie (inactivité) : plus rien ; la page reste telle
+        // quelle, la prochaine action mène à la connexion.
+        if (r.status === 401 || r.status === 403) { fini = true; return null; }
+        return r.ok ? r.json() : null;
+      })
+      .then(function (cs) { if (cs) { appliquer(cs); } })
+      .catch(function () {})
+      .finally(function () { enCours = false; });
+  }
+  setInterval(function () { if (Date.now() - dernier >= INTERVALLE - 1000) { lire(); } }, INTERVALLE);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && Date.now() - dernier >= INTERVALLE) { lire(); }
+  });
+  document.addEventListener("mirador:fragment", function () {
+    if (Date.now() - dernier >= ECART_MIN) { lire(); }
   });
 })();
 

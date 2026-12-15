@@ -3434,3 +3434,21 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 }
 .twd-reglages { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; }
 .twd-reglages label:not(.case) { display: flex; flex-direction: column; font-size: 13px; color: var(--doux); gap: 4px; }
+
+/* ====================================================================================
+   Changement de page plus doux (SPEC § 221) : fondu court du contenu, menu immobile.
+   CSS seule (« view transitions » entre pages du même site) : Chrome, Edge,
+   Safari 18.2 et plus ; les autres navigateurs changent de page comme avant.
+   Aucun script, aucune requête. Coupé si le système demande moins d'animations.
+   ==================================================================================== */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 120ms; }
+/* Menu de gauche (grand écran) et barre du bas (téléphone) : pas de fondu,
+   la nouvelle image (élément actif, compteurs) s'affiche tout de suite. */
+@media (min-width: 641px) { .appli:not(.menu-haut) .barre { view-transition-name: barre; } }
+@media (max-width: 640px) { .nav-bas { view-transition-name: nav-bas; } }
+::view-transition-group(barre), ::view-transition-group(nav-bas),
+::view-transition-new(barre), ::view-transition-new(nav-bas) { animation: none; }
+::view-transition-old(barre), ::view-transition-old(nav-bas) { display: none; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+@media print { @view-transition { navigation: none; } }

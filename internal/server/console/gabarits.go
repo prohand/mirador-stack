@@ -872,6 +872,7 @@ func (g *gabarits) relais(w http.ResponseWriter, vers string) {
 // lienMenu : une entrée du menu latéral.
 type lienMenu struct {
 	Href, Icone, Libelle string
+	Cle                  string // clé de l'entrée (compteurs mis à jour par le script, SPEC § 221)
 	Court                string // libellé de la barre du bas (téléphone)
 	Actif                bool
 	Compteur             int
@@ -1032,9 +1033,34 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if p.Disposition == "" {
 		p.Disposition = "gauche"
 	}
+	c.remplirCompteurs(q, &p)
+	p.Fil = c.filAriane(q, p.Limite)
+	if p.Limite {
+		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
+		// fonctionnement du serveur : rien hors de son périmètre.
+		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer = nil, false, false, false, false
+	}
+	construireMenu(&p, q.u)
+	p.ClassesAccueil = classesAccueil(q.u)
+	// Temps de calcul de la page côté serveur (SPEC § 221), lisible dans les
+	// outils du navigateur (Réseau › Minutage) : sépare la lenteur du
+	// serveur de celle du réseau ou du proxy. Seulement la durée, rien
+	// d'autre ; la mise en forme (gabarit) suit et n'y est pas comptée.
+	if !q.debut.IsZero() {
+		q.w.Header().Set("Server-Timing", "page;desc=\"calcul\";dur="+strconv.FormatFloat(float64(time.Since(q.debut).Microseconds())/1000, 'f', 1, 64))
+	}
+	c.gab(q.l).executer(q.w, code, nom, p)
+}
+
+// remplirCompteurs : compteurs du menu (alertes, machines à valider,
+// conteneurs, sondes, tâches, santé de mirador). Servi aussi par
+// /fragments/menu, qui les remet à jour sans recharger la page (menu.go) :
+// une seule fonction, pour que la page et la mise à jour disent la même chose.
+// Compte limité à un site ou à un groupe (SPEC § 176) : seulement les
+// alertes de son périmètre, aucun compteur du parc.
+func (c *Console) remplirCompteurs(q *req, p *Page) {
 	perim := perimetreDe(q.r.Context())
 	p.Limite = perim != nil
-	p.Fil = c.filAriane(q, p.Limite)
 	if c.opt.Alertes != nil {
 		as := c.opt.Alertes.EnCours()
 		// Prises en charge lues en base seulement s'il y a une alerte
@@ -1049,12 +1075,6 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 		p.NbAlertes, p.ClasseAlertes = compteurAlertes(as, perim.voit, prises)
 	}
 	if p.Limite {
-		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de
-		// fonctionnement du serveur : rien hors de son périmètre.
-		p.AConfirmer, p.ModeOmbre, p.Olvid, p.Ipam, p.Explorer = nil, false, false, false, false
-		construireMenu(&p, q.u)
-		p.ClassesAccueil = classesAccueil(q.u)
-		c.gab(q.l).executer(q.w, code, nom, p)
 		return
 	}
 	if c.lecteur != nil {
@@ -1064,9 +1084,6 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 		p.NbTaches = c.nbTachesEnProbleme(q.r.Context(), q.t)
 	}
 	p.NbSante = c.nbSante()
-	construireMenu(&p, q.u)
-	p.ClassesAccueil = classesAccueil(q.u)
-	c.gab(q.l).executer(q.w, code, nom, p)
 }
 
 // drapeau : emoji du drapeau d'un code pays (2 lettres), vide sinon.

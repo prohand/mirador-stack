@@ -18,6 +18,10 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
     (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () { /* pas installée : rien */ });
   }
   pastille(parseInt(document.body.getAttribute("data-nb-alertes"), 10));
+  // Compteurs du menu relus en fond (mirador.js, SPEC § 221).
+  document.addEventListener("mirador:compteurs", function () {
+    pastille(parseInt(document.body.getAttribute("data-nb-alertes"), 10));
+  });
   document.addEventListener("mirador:fragment", function () {
     var z = document.querySelector("body [data-nb-alertes]"); // le fragment, pas le <body>
     if (z) { pastille(parseInt(z.getAttribute("data-nb-alertes"), 10)); }
