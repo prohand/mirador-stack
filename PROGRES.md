@@ -3563,6 +3563,32 @@ formulaire de suppression (métriques cochées, logs « cacher » d'office).
 Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
 retour arrière, filtres dans l'adresse, raccourcis, captures.
 
+## IPv6 globale d'une machine du LAN (SPEC § 229) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur **et agent**
+(assistant root : lecture d'ip6tables) à mettre à jour ; migration 0061.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Page IPAM (`Charger`, 2 200 adresses) | 7,9 ms, 4,48 Mo | 8,5 ms, 4,80 Mo | < 50 ms ✅ |
+| Page d'un /64 IPv6 globale (50 machines) | — | 0,82 ms | ✅ |
+| Bloc IPv6 de la page machine | — | 3 requêtes instantanées + 1 SQL (19 µs sur banc) | ✅ |
+| Assistant root | iptables + nft | + `ip6tables -S` (quelques ms / 15 min), nft lu une fois | ✅ |
+| Métriques | — | +1 série par machine | ✅ |
+| CSS (compressé) | 64 492 o | 64 595 o | ✅ |
+
+À valider : « IPv6 globale » au lieu de « IP publique » pour les IPv6 du
+LAN, filtre « IPv6 globales du LAN », choix du type de réseau ; bloc
+« IPv6 globale » et pastille « IPv6 joignable ? » sur la page machine.
+
+À tester chez toi (après mise à jour de l'agent de Gladys), sur la
+machine : `sudo ip6tables -S INPUT` ; depuis le téléphone en 4G :
+`nc -6 -zv -w 3 <IPv6 de Gladys> 22`. Coller les sorties dans une
+nouvelle session.
+
+Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
+captures IPAM et page machine (ordinateur, téléphone).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

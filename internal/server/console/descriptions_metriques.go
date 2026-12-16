@@ -97,6 +97,7 @@ var descriptionsMetriques = map[string]string{
 	"node_firewall_log_prefix":                           "pare-feu : préfixe de journalisation trouvé",
 	"node_firewall_manager":                              "pare-feu : posé par ufw ou firewalld",
 	"node_firewall_input_rules":                          "pare-feu : nombre de règles INPUT",
+	"node_firewall6_input_rules":                         "pare-feu IPv6 : nombre de règles INPUT (politique en étiquette)",
 	// Logs vus par l'agent
 	"mirador_logs_ssh_auth_failures_total":     "échecs de connexion SSH",
 	"mirador_logs_kernel_disk_errors_total":    "erreurs disque du noyau",

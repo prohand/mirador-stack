@@ -15,6 +15,7 @@ import (
 // tire les métriques, avec les noms actuels (SPEC.md § 4.2) :
 //
 //	node_firewall_input_policy_drop{tool,policy}, node_firewall_input_rules{tool,policy},
+//	node_firewall6_input_rules{tool,policy} (IPv6, SPEC § 229),
 //	node_firewall_log_rules{tool}, node_firewall_log_rules_unlimited{tool},
 //	node_firewall_log_prefix{prefix}, node_firewall_manager{name}
 //	smartctl_device_smart_status{device}, smartctl_device_temperature{device,temperature_type}
@@ -189,6 +190,10 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 				}
 				b.Add("node_firewall_log_prefix", 1, metrics.L("prefix", p))
 			}
+		}
+		// IPv6 (SPEC § 229) : politique d'INPUT, absente si inconnue.
+		if p6 := pf.IPv6; p6 != nil {
+			b.Add("node_firewall6_input_rules", float64(p6.Regles), metrics.L("tool", p6.Outil), metrics.L("policy", p6.Politique))
 		}
 		if pf.Gestion == "ufw" || pf.Gestion == "firewalld" {
 			b.Add("node_firewall_manager", 1, metrics.L("name", pf.Gestion))

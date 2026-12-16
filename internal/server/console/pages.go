@@ -866,6 +866,7 @@ type donneesMachine struct {
 	Maj           vueMaj                // bloc « Mise à jour » (SPEC § 44)
 	Mirador       *blocMirador          // agent et assistant root (SPEC § 124)
 	PareFeu       *vuePareFeu           // bloc « Pare-feu » (SPEC § 136)
+	IPv6          *vueIPv6              // bloc « IPv6 globale » (SPEC § 229)
 	Paquets       *vuePaquets           // bloc « Paquets à mettre à jour » (SPEC § 42.3)
 	Taches        *donneesTaches        // bloc « Tâches planifiées » (SPEC § 80)
 	PBS           *vuePBS               // bloc « Proxmox Backup Server » (SPEC § 198)
@@ -1110,6 +1111,7 @@ func (c *Console) pageMachine(q *req) {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
 	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
+	d.IPv6 = c.ipv6De(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un
 	// collecteur (NAS Synology en SNMP, contrôleur UniFi), sinon les courbes
 	// Linux de l'agent. Retour du 22/11 : la page d'un équipement montrait

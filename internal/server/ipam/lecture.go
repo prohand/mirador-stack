@@ -52,11 +52,14 @@ type Reseau struct {
 	DHCPDebut, DHCPFin string
 	// Manuel : créé à la main (SPEC § 165) : jamais effacé par le ménage,
 	// supprimable par un administrateur.
-	Manuel    bool
-	Taille    int // adresses utilisables (-1 : IPv6)
-	Utilisees int // vues depuis moins de LibreJours
-	Pct       int
-	Plein     bool
+	Manuel bool
+	// Type (SPEC § 229) : Genre choisi à la main (vide : automatique),
+	// GenreAuto deviné ; GenreEffectif donne celui qui compte.
+	Genre, GenreAuto string
+	Taille           int // adresses utilisables (-1 : IPv6)
+	Utilisees        int // vues depuis moins de LibreJours
+	Pct              int
+	Plein            bool
 	// PremieresLibres : « 192.168.10.63 à .99 » (IPv4 seulement).
 	PremieresLibres     string
 	Inconnues, Conflits int
@@ -165,8 +168,11 @@ func Charger(ctx context.Context, db *sql.DB, reg Reglages, t time.Time) (*Donne
 	if err != nil {
 		return nil, err
 	}
+	v4 := indexV4(as)
 	for i := range rs {
-		occuper(&rs[i], dans(as, rs[i].Prefixe), reg)
+		dedans := dans(as, rs[i].Prefixe)
+		occuper(&rs[i], dedans, reg)
+		rs[i].GenreAuto = deviner(rs[i].Prefixe, dedans, v4)
 	}
 	return &Donnees{reg: reg, t: t, reseaux: rs, adresses: as}, nil
 }
@@ -202,8 +208,9 @@ func (d *Donnees) Sites() []string {
 
 // lireReseaux : sous-réseaux en base, avec leur note.
 func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
-	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, r.manuel, COALESCE(n.note, '')
-		FROM ipam_reseaux r LEFT JOIN ipam_notes n ON n.cle = 'r:' || r.prefixe`)
+	rows, err := db.QueryContext(ctx, `SELECT r.prefixe, r.nom, r.site, r.derniere, r.vlan, r.dhcp_debut, r.dhcp_fin, r.manuel, COALESCE(n.note, ''), COALESCE(g.genre, '')
+		FROM ipam_reseaux r LEFT JOIN ipam_notes n ON n.cle = 'r:' || r.prefixe
+		LEFT JOIN ipam_genres g ON g.prefixe = r.prefixe`)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +220,7 @@ func lireReseaux(ctx context.Context, db *sql.DB) ([]Reseau, error) {
 		var r Reseau
 		var p string
 		var d int64
-		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Manuel, &r.Note); err != nil {
+		if err := rows.Scan(&p, &r.NomTrouve, &r.Site, &d, &r.VLAN, &r.DHCPDebut, &r.DHCPFin, &r.Manuel, &r.Note, &r.Genre); err != nil {
 			return nil, err
 		}
 		pr, err := netip.ParsePrefix(p)
@@ -340,6 +347,14 @@ func LireDetail(ctx context.Context, db *sql.DB, reg Reglages, p netip.Prefix, t
 			return Detail{}, err
 		}
 		occuper(&r, as, reg)
+		// IPv6 globale : les IPv4 des mêmes interfaces, lues à part.
+		v4 := map[cleIface][]netip.Addr{}
+		if !r.Prefixe.Addr().Is4() && !privee(r.Prefixe.Addr()) {
+			if v4, err = compagnonsV4(ctx, db, d, f); err != nil {
+				return Detail{}, err
+			}
+		}
+		r.GenreAuto = deviner(r.Prefixe, as, v4)
 		return Detail{Reseau: r, Adresses: as}, nil
 	}
 	return Detail{}, ErrInconnu

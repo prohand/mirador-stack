@@ -1150,7 +1150,7 @@ l'agent sans droits ne peut pas les lire.
 | Même binaire, option `-collecte-root`, **copie posée par le script d'installation** dans un dossier root (jamais touchée par la mise à jour automatique) | un agent compromis ne peut pas modifier ce que root exécute (réponse 3) | ~8 Mo de disque |
 | Lancé par un **timer systemd toutes les 15 min** (oneshot), puis s'arrête | aucun processus root permanent | quelques ms de CPU toutes les 15 min |
 | Écrit `/run/mirador-agent/root.json` (tmpfs), de façon atomique, droits `0640` | pas d'écriture disque ; l'agent ne lit jamais un fichier à moitié écrit | < 1 Ko |
-| Programmes figés : `/usr/sbin/iptables -S INPUT`, `/usr/sbin/nft list ruleset`, `/usr/sbin/smartctl --scan-open --json` puis `--json --all --nocheck=standby [-d type] /dev/…` | aucune commande ni argument ne vient de la configuration ; nom de disque et type vérifiés par expression régulière | — |
+| Programmes figés : `/usr/sbin/iptables -S INPUT`, `/usr/sbin/ip6tables -S` (IPv6, § 229), `/usr/sbin/nft list ruleset`, `/usr/sbin/smartctl --scan-open --json` puis `--json --all --nocheck=standby [-d type] /dev/…` | aucune commande ni argument ne vient de la configuration ; nom de disque et type vérifiés par expression régulière | — |
 | Programme refusé s'il n'appartient pas à root ou s'il est modifiable par un autre | défense en profondeur avant de lancer quoi que ce soit en root | un `stat` |
 | SMART relu toutes les **30 min** (mesure précédente reprise entre-temps) ; disques en veille **non réveillés** | moins d'usure (idée de Nyx) ; les règles SMART ont des durées de 5 à 20 min | — |
 | Certificats lus en Go (`crypto/x509`), motifs `MIRADOR_CERTIFICATS` (défaut : ceux d'`obs-certs.sh`), dédoublonnage par inode | `/etc/letsencrypt/live` et `/etc/pve` réservés à root ; plus d'`openssl` | — |
@@ -16446,3 +16446,116 @@ nouveau venu du même nom visible, après redémarrage), `TestEffacer`
 (lignes en mémoire et sur disque, sans le masque, place rendue, pas de
 `.tmp` restant), `TestSupprimerMachine228` (formulaire, choix d'office,
 message, logs cachés) ; `TestMesureEffacer` (à la main).
+
+## 229. IPv6 globale d'une machine du LAN (demande du 16/12)
+
+Constat (capture du téléphone) : dans l'IPAM, « Toutes les adresses »,
+les IPv6 `2a01:…` de machines du LAN (Gladys, `ens18`) portaient
+l'étiquette « IP publique », comme un VPS. Techniquement vrai (pas de NAT
+en IPv6), mais trompeur : la machine est sur le réseau local, derrière la
+box. Choix de l'utilisateur : les trois parties proposées **et**
+l'avertissement de sécurité.
+
+### 229.1 Type d'un sous-réseau (automatique ou choisi)
+- Quatre valeurs : **LAN**, **DMZ**, **Internet**, inconnu.
+- Devinette (paquet `ipam`, `genre.go`) :
+  - IPv4 privée → LAN ; IPv4 publique → Internet ;
+  - IPv6 locale (`fc00::/7`) → LAN ;
+  - IPv6 globale : pour chaque machine du parc qui y a une adresse, ses
+    IPv4 **sur la même interface** : privée → une voix LAN, publique →
+    une voix Internet (VPS). Majorité ; égalité → Internet (le plus
+    prudent) ; aucune machine → inconnu (affiché comme avant).
+- Choix à la main (administrateur, page du sous-réseau, « Type de
+  réseau : Automatique (détecté : LAN) / LAN / DMZ / Internet ») : table
+  `ipam_genres` (migration 0061), à part de `ipam_reseaux` pour que le
+  choix reste si le ménage efface le sous-réseau et qu'il revient. Audité
+  (`ipam_reseau_type`, avant → après), dans la même transaction.
+
+### 229.2 Libellés et filtres
+- Chaque adresse a une « exposition » : privée, **globale** (adresse
+  publique dans un sous-réseau LAN), publique (VPS, DMZ, Internet,
+  réseau inconnu, hors sous-réseau).
+- « Toutes les adresses », colonne Réseau : « **IPv6 globale** » (« IP
+  publique (LAN) » pour une IPv4), pastille à contour seul, infobulle
+  « joignable depuis Internet si le pare-feu le permet » ; « IP publique »
+  gardé pour les vraies publiques.
+- Filtre Type : Privées / **IPv6 globales du LAN** / Publiques. Carte
+  « Adresses publiques » : les publiques seules.
+- Liste des sous-réseaux : pastille du type pour les préfixes publics
+  (`LAN` à contour, `DMZ`, `Internet`). Page d'un sous-réseau :
+  « type : LAN (détecté) » dans le sous-titre.
+- Au passage : le fil « IPAM › » était en double sur la page d'un
+  sous-réseau (fil commun du § 227 + ancien fil de la page) : l'ancien
+  est retiré.
+
+### 229.3 Avertissement sur la page de la machine
+- Bloc « **IPv6 globale** » (onglet Réglages, avant le Pare-feu) quand une
+  interface a une IPv6 globale **et** une IPv4 privée (même devinette ;
+  un type choisi dans l'IPAM l'emporte : LAN → affiché, DMZ / Internet →
+  pas affiché, l'exposition y est voulue ou déjà connue).
+- Trois cases : adresse(s), ports ouverts (en écoute sur toutes les
+  adresses `*` ou sur l'IPv6 globale), pare-feu IPv6.
+- États : « protégée » (IPv6 en DROP/REJECT), « **joignable depuis
+  Internet ?** » (pare-feu IPv6 qui laisse tout passer et des ports
+  ouverts : bloc rouge + pastille « IPv6 joignable ? » dans l'en-tête de
+  la page), « aucun port ouvert », « pare-feu IPv6 inconnu » (assistant
+  ancien : commande `sudo ip6tables -S INPUT` à lancer).
+- À vérifier (texte à copier, mirador ne touche à rien) : pare-feu IPv6
+  de la box ; essai depuis l'extérieur `nc -6 -zv -w 3 <ip> <port>` ;
+  bloquer par défaut en IPv6 (ufw : `IPV6=yes` ; iptables seul :
+  reprendre les règles dans ip6tables en gardant SSH).
+- Limite connue : un port en écoute sur `*` peut n'écouter qu'en IPv4
+  (`0.0.0.0`) ; l'agent ne fait pas la différence (étiquette unique
+  « * »). D'où le « ? » du titre : à vérifier par l'essai `nc -6`.
+
+### 229.4 Pare-feu IPv6 lu par l'assistant root
+Trouvé en préparant l'avertissement : l'assistant root ne lisait que
+`iptables -S` (IPv4). Piège classique : iptables bloque, ip6tables laisse
+tout passer.
+- Nouveau programme figé : `/usr/sbin/ip6tables -S` (mêmes garde-fous :
+  chemin figé, propriétaire root vérifié, délai, sortie bornée).
+- Si ip6tables ne bloque pas : `nft list ruleset` (lu **une seule fois**
+  pour IPv4 et IPv6), chaînes `hook input … policy drop` des tables
+  `inet` ou `ip6` seulement (une table `ip` ne voit pas IPv6).
+- Un outil présent mais illisible → politique inconnue (pas de faux
+  « ouvert »).
+- Nouvelle métrique `node_firewall6_input_rules{tool,policy}` (une série
+  par machine), absente si inconnue. Agent à mettre à jour pour en
+  profiter ; avant : bloc « pare-feu IPv6 inconnu ».
+
+### 229.5 Coût (mesuré)
+| Mesure | Avant | Après |
+|---|---|---|
+| Page IPAM, `Charger` (2 200 adresses, banc) | 7,9 ms · 4,48 Mo · 24 829 allocations | 8,5 ms · 4,80 Mo · 26 350 allocations (+6 %) |
+| Page d'un /24 (`LireDetail`) | 0,31 ms · 112 Ko | 0,31 ms · 120 Ko |
+| Page d'un /64 IPv6 globale (50 machines, requête de plus) | — | 0,82 ms · 129 Ko |
+| Bloc IPv6 de la page machine (3 requêtes instantanées + 1 SQL) | — | 19 µs sur banc simulé ; quelques séries par machine en réel |
+| Assistant root | `iptables -S` + `nft` | + `ip6tables -S` toutes les 15 min (quelques ms, même ordre qu'iptables) ; nft pas relu |
+| Base | — | table `ipam_genres` : une ligne par choix |
+| Métriques | — | +1 série par machine |
+| CSS compressé | 64 492 o | 64 595 o |
+
+### 229.6 Menaces
+- Type de réseau : administrateur seulement (route `admin`, CSRF),
+  valeur dans une liste fermée, préfixe canonique exigé ; audité.
+- Un mauvais type choisi ne cache rien de grave : il change un libellé ;
+  l'avertissement de la page machine suit le type (DMZ / Internet : pas
+  de bloc). Rappelé dans l'aide du formulaire.
+- Assistant root : un programme de plus lancé en root, chemin et
+  arguments figés dans le code, rien ne vient de la configuration ;
+  sortie lue seulement (politique et nombre de règles).
+- Le bloc donne des commandes **à lancer par l'utilisateur** ; aucune
+  commande n'est lancée à distance, rien n'est modifié sur la machine.
+- Fuite : les adresses et ports affichés sont déjà visibles ailleurs
+  (IPAM, sondes proposées) pour les mêmes comptes.
+
+### 229.7 Tests
+`TestGenreReseau` (devinette des 6 cas, page du sous-réseau identique,
+choix DMZ puis retour en automatique, valeur refusée),
+`TestDevinerEgalite`, `TestIpamIPv6Globale` (libellés, filtres, carte,
+pastille LAN, formulaire, audit, compte en lecture refusé),
+`TestPareFeuIPv6` (ip6tables, oubli d'ip6tables, nft `inet`, nft `ip`
+seul, aucun outil, illisible, nft lu une fois), `TestRacine` (métrique),
+`TestGlobalesLAN`, `TestEtatIPv6`, `TestBlocIPv6` (bloc, ports `*` et
+IPv6, pastille d'en-tête, rien sans IPv6 globale) ;
+`BenchmarkDetailIPv6Globale`.

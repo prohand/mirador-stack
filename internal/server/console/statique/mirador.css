@@ -3123,7 +3123,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .kpis.kpis-serres { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .kpi-valeur.attention { color: #B45309; }
 .kpi-valeur.erreur { color: var(--erreur, #E5484D); }
-.ipam-fil { margin: 0 0 4px; font-size: 13px; color: var(--pale); }
 .ipam-occ { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .ipam-occ .jauge { flex: 1; margin: 0; height: 6px; }
 .ipam-occ .jauge i { height: 6px; }
@@ -3136,6 +3135,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .ipam-nom > summary::-webkit-details-marker { display: none; }
 .ipam-nom[open] { display: block; margin-top: 4px; }
 .ipam-note-reseau { margin-bottom: 16px; flex-wrap: wrap; gap: 10px; align-items: end; }
+/* Type de sous-réseau (SPEC § 229) : formulaire sous la note ; « IPv6
+   globale » d'un LAN plus discrète que « IP publique » (contour seul). */
+.ipam-genre { margin: -6px 0 16px; flex-wrap: wrap; gap: 10px; align-items: end; }
+.pastille.globale { background: transparent; box-shadow: inset 0 0 0 1px var(--bord); font-weight: 500; }
 .ipam-adresses tr.ipam-libre td { opacity: .55; }
 .ipam-libres { columns: 3 220px; margin: 0; padding-left: 18px; }
 /* Plan : une case par adresse (32 par ligne, 64 pour un /23 et plus grand). */

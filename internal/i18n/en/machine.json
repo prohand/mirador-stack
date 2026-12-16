@@ -779,5 +779,6 @@
   "ni l'un ni l'autre": "neither",
   "non chiffré": "not encrypted",
   "sans authentification": "no authentication",
-  "SNMP v3": "SNMP v3"
+  "SNMP v3": "SNMP v3",
+  "pare-feu IPv6 : nombre de règles INPUT (politique en étiquette)": "IPv6 firewall: number of INPUT rules (policy as a label)"
 }

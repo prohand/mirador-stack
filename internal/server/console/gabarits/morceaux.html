@@ -442,6 +442,21 @@
 <div class="pf-boutons">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button><small class="aide">{{t "mirador ne modifie jamais le pare-feu de la machine."}}</small></div>
 </form>{{end}}
 </section>{{end}}
+{{/* Bloc « IPv6 globale » de la page d'une machine (SPEC § 229). */}}
+{{define "bloc-ipv6"}}<section class="carte bloc-parefeu bloc-ipv6" id="ipv6">
+<div class="pf-tete"><h2>{{t "IPv6 globale"}}</h2><span class="pastille {{.Classe}}">{{t .Etat}}</span></div>
+<p class="sous">{{t "Adresse publique d'une machine du réseau local. Pas de NAT en IPv6 : elle est joignable depuis Internet si la box et le pare-feu de la machine laissent passer."}}</p>
+<div class="pf-etat">
+<div><small>{{accord (len .Adresses) "Adresse(s)"}}</small><b>{{range $i, $a := .Adresses}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</b><em>{{t "interface qui a aussi une IPv4 privée, ou réseau de type LAN dans l'IPAM"}}</em></div>
+<div><small>{{t "Ports ouverts"}}</small><b>{{if .Ports}}{{range $i, $p := .Ports}}{{if $i}}, {{end}}{{$p}}{{end}}{{else}}{{t "aucun"}}{{end}}</b><em>{{t "en écoute sur toutes les adresses ou sur l'IPv6 globale"}}</em></div>
+<div><small>{{t "Pare-feu IPv6 (assistant root)"}}</small><b>{{if .Connu}}{{.Outil}}{{else}}{{t "inconnu"}}{{end}}</b><em>{{if .Connu}}{{if eq .Outil "aucun"}}{{t "aucun outil de pare-feu"}}{{else}}{{tf "INPUT en %s" .Politique}}{{end}}{{else}}{{t "assistant root à mettre à jour, ou lecture du pare-feu désactivée"}}{{end}}</em></div>
+</div>
+{{if .Ouverte}}<div class="pf-conseil erreur"><b>{{t "Le pare-feu IPv6 de la machine laisse tout passer."}}</b> {{t "Seul le pare-feu de la box protège alors ces ports. À vérifier :"}}
+<ol><li>{{t "le pare-feu IPv6 de la box (souvent « bloquer les connexions entrantes ») ;"}}</li>
+<li>{{t "depuis une connexion extérieure (téléphone en 4G, autre réseau), avec IPv6 :"}}<pre>{{.Essai}}</pre><small class="aide">{{t "« succeeded » ou « open » : le port est joignable depuis Internet."}}</small></li>
+<li>{{t "bloquer par défaut en IPv6 sur la machine : avec ufw, IPV6=yes dans /etc/default/ufw puis « ufw reload » ; avec iptables seul, reprendre les règles d'iptables dans ip6tables (en gardant l'accès SSH), puis netfilter-persistent save. mirador ne modifie jamais le pare-feu."}}</li></ol></div>
+{{else if .Inconnue}}<div class="pf-conseil attention"><b>{{t "Pare-feu IPv6 pas encore relevé."}}</b> {{t "À lancer sur la machine (« -P INPUT ACCEPT » : tout passe en IPv6) :"}}<pre>sudo ip6tables -S INPUT</pre></div>{{end}}
+</section>{{end}}
 {{define "pf-commandes"}}{{range $i, $c := .}}{{if eq $i 0}}<p class="pf-outil"><b>{{$c.Outil}}</b>{{if $c.Detecte}} <span class="pastille">{{t "détecté"}}</span>{{end}}</p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}
 <details class="pf-autres"><summary>{{t "Autres pare-feu"}}</summary>{{range $i, $c := .}}{{if $i}}<p class="pf-outil"><b>{{$c.Outil}}</b></p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}</details>{{end}}
 {{/* Page Bande passante (15 min, 1 h, 24 h, 7 j) : cartes et classements ; partagé avec son fragment (15 min : rechargé toutes les 30 s). */}}

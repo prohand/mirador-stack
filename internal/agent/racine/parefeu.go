@@ -21,6 +21,25 @@ type PareFeu struct {
 	// Journal : règles qui journalisent les paquets (SPEC § 136) ; nil :
 	// assistant trop ancien pour le dire.
 	Journal *JournalPareFeu `json:"journal,omitempty"`
+	// IPv6 : politique d'INPUT pour IPv6 (ip6tables, ou nftables en table
+	// « inet » / « ip6 ») ; nil : inconnue (assistant ancien, ou lecture
+	// impossible). Demande du 16/12 (SPEC § 229) : une machine du LAN peut
+	// bloquer en IPv4 et tout laisser passer en IPv6 (ip6tables oublié),
+	// alors que son IPv6 globale est joignable depuis Internet si la box
+	// laisse passer.
+	IPv6 *PolitiqueIP `json:"ipv6,omitempty"`
+}
+
+// PolitiqueIP : outil, politique et nombre de règles d'INPUT (une famille).
+type PolitiqueIP struct {
+	Outil     string `json:"outil"`     // ip6tables, nftables, aucun
+	Politique string `json:"politique"` // DROP, REJECT, ACCEPT, AUCUNE
+	Regles    int    `json:"regles"`
+}
+
+// Restrictif dit si la politique bloque par défaut.
+func (p *PolitiqueIP) Restrictif() bool {
+	return p.Politique == "DROP" || p.Politique == "REJECT"
 }
 
 // JournalPareFeu : règles de journalisation trouvées (LOG, NFLOG, log).
@@ -45,6 +64,18 @@ func (p *PareFeu) Restrictif() bool {
 // natif si iptables n'a rien donné de restrictif.
 func lirePareFeu(prog programmes) (*PareFeu, error) {
 	pf := &PareFeu{Outil: "aucun", Politique: "AUCUNE", Journal: &JournalPareFeu{}}
+	// nft list ruleset lu une fois au plus (IPv4 et IPv6).
+	var rs []byte
+	var errNft error
+	nftLu := false
+	nft := func() ([]byte, error) {
+		if !nftLu {
+			rs, errNft = prog.nftRuleset()
+			nftLu = true
+		}
+		return rs, errNft
+	}
+	defer func() { pf.IPv6 = lireIPv6(prog, nft) }()
 	sortie, errIpt := prog.iptablesInput()
 	if errIpt == nil {
 		if pol, n, ok := analyserIptables(sortie); ok {
@@ -55,7 +86,7 @@ func lirePareFeu(prog programmes) (*PareFeu, error) {
 	// nftables natif : lu si iptables n'a rien donné de restrictif, ou pour
 	// trouver une journalisation qu'iptables ne montre pas.
 	if !pf.Restrictif() || pf.Journal.Regles == 0 {
-		if rs, err := prog.nftRuleset(); err == nil {
+		if rs, err := nft(); err == nil {
 			if n, drop := analyserNft(rs); drop && !pf.Restrictif() {
 				pf.Outil, pf.Politique, pf.Regles = "nftables", "DROP", n
 			}
@@ -69,6 +100,31 @@ func lirePareFeu(prog programmes) (*PareFeu, error) {
 		}
 	}
 	return pf, nil
+}
+
+// lireIPv6 : ip6tables d'abord, puis nftables natif (tables « inet » et
+// « ip6 ») si ip6tables n'a rien donné de restrictif. nil : on ne sait pas.
+func lireIPv6(prog programmes, nft func() ([]byte, error)) *PolitiqueIP {
+	p := &PolitiqueIP{Outil: "aucun", Politique: "AUCUNE"}
+	sortie, errIpt := prog.ip6tablesInput()
+	if errIpt == nil {
+		if pol, n, ok := analyserIptables(sortie); ok {
+			p.Outil, p.Politique, p.Regles = "ip6tables", pol, n
+		}
+	}
+	if p.Restrictif() {
+		return p
+	}
+	rs, err := nft()
+	switch {
+	case err == nil:
+		if n, drop := analyserNft6(rs); drop {
+			p.Outil, p.Politique, p.Regles = "nftables", "DROP", n
+		}
+	case errIpt != nil && !(errors.Is(errIpt, errAbsent) && errors.Is(err, errAbsent)):
+		return nil // un outil présent mais illisible : inconnu
+	}
+	return p
 }
 
 var (
@@ -156,6 +212,27 @@ func analyserIptables(sortie []byte) (politique string, regles int, ok bool) {
 		}
 	}
 	return politique, regles, ok
+}
+
+// reTableFamille : « table inet filter { », « table ip6 x { ».
+var reTableFamille = regexp.MustCompile(`^table\s+(\S+)\s`)
+
+// analyserNft6 : comme analyserNft, mais seulement dans les tables qui
+// voient IPv6 (« inet », « ip6 »).
+func analyserNft6(ruleset []byte) (regles int, drop bool) {
+	var garde []byte
+	dedans := false
+	sc := bufio.NewScanner(bytes.NewReader(ruleset))
+	for sc.Scan() {
+		ligne := sc.Text()
+		if m := reTableFamille.FindStringSubmatch(strings.TrimSpace(ligne) + " "); m != nil && !strings.HasPrefix(ligne, "\t") {
+			dedans = m[1] == "inet" || m[1] == "ip6"
+		}
+		if dedans {
+			garde = append(append(garde, ligne...), '\n')
+		}
+	}
+	return analyserNft(garde)
 }
 
 var reHookInputDrop = regexp.MustCompile(`(?i)hook\s+input\b.*\bpolicy\s+drop`)
