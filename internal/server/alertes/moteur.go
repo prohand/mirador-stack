@@ -126,14 +126,14 @@ const SilenceMin = 90 * time.Second
 
 // etatRegle : une règle chargée et son état d'évaluation.
 type etatRegle struct {
-	def      Regle
-	expr     parser.Expr
-	resume   *template.Template
-	descr    *template.Template
-	ouiNon   bool          // ExprOuiNon(def.Expr), calculé à la compilation
+	def    Regle
+	expr   parser.Expr
+	resume *template.Template
+	descr  *template.Template
+	ouiNon bool // ExprOuiNon(def.Expr), calculé à la compilation
 	// retour : expression de retour (marge de retour, SPEC § 224.11),
 	// vide sans marge.
-	retour string
+	retour   string
 	decalage time.Duration // étale les évaluations dans l'intervalle
 	// intervalle : rythme réel d'évaluation, celui de la règle sauf pour les
 	// règles à longue fenêtre et longue attente (intervalleEffectif).

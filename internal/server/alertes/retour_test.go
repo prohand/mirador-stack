@@ -15,9 +15,9 @@ import (
 // modificateurs de correspondance gardés, refus sans comparaison.
 func TestExprRetour(t *testing.T) {
 	for expr, attendu := range map[string]string{
-		`cpu > 90`:              `cpu > (90) - 5`,
-		`libre < 10`:            `libre < (10) + 5`,
-		`(cpu >= 90) and up`:    `(cpu >= (90) - 5) and up`,
+		`cpu > 90`:           `cpu > (90) - 5`,
+		`libre < 10`:         `libre < (10) + 5`,
+		`(cpu >= 90) and up`: `(cpu >= (90) - 5) and up`,
 		`a > on (instance) group_left () max by (instance) (p)`: `a > on (instance) group_left () (max by (instance) (p)) - 5`,
 	} {
 		v, err := ExprRetour(expr, 5)
