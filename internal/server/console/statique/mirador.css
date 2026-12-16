@@ -608,7 +608,7 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 .barre-haut > .bandeau.admin-ferme { color: var(--doux); }
 .barre-haut .etat-ombre { margin: 0 0 0 auto; }
 .etat-ombre { display: flex; justify-content: flex-end; }
-.etat-ombre a { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; text-decoration: none; background: var(--attention-fond); color: var(--attention); }
+.etat-ombre a { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; text-decoration: none; background: var(--attention-fond); color: var(--attention); }
 .etat-ombre a::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
 /* --- Journal d'audit (SPEC § 28) ------------------------------------------- */

@@ -165,7 +165,7 @@ type etiquette struct{ Nom, Valeur, Libelle string }
 // gardent leur nom brut.
 var libellesEtiquettes = map[string]string{
 	"alertname": "Règle", "instance": "Machine", "host": "Machine", "severity": "Gravité",
-	"job": "Source", "site": "Site", "env": "Environnement", "sonde": "Sonde", "cible": "Cible",
+	"job": "Collecte", "source": "Source", "site": "Site", "env": "Environnement", "sonde": "Sonde", "cible": "Cible",
 	"unit": "Service systemd", "name": "Conteneur", "container": "Conteneur", "mountpoint": "Point de montage",
 	"device": "Périphérique", "service": "Application", "mesure": "Mesure", "via": "Collecté par",
 	"adresse": "Adresse", "id": "Identifiant", "nom": "Nom", "type": "Type", "tache": "Tâche",

@@ -15985,3 +15985,166 @@ l'ancienne règle sonnait, la nouvelle non ; site muet depuis 40 min
 toujours vu), `TestCorrectionTraficWebSilence` (règle de la 0.9.0
 corrigée une fois ; description de l'utilisateur gardée ; expression de
 l'utilisateur gardée avec ses textes ; « 22 requêtes »).
+
+## 224. Design général et alertes : seize améliorations (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Demande : « Quelles améliorations au design en général ? aux alertes ? »,
+puis « Fais tout ». Plus : « “prochain contrôle dans 24 s” ajoute du
+bruit sous chaque ligne : ne l'afficher qu'au survol ? Quid du mobile ? »
+
+### 224.1 Une seule barre en haut
+- Mode administration, « administration fermée » et **Mode ombre**
+  réunis dans une barre fine en haut de page (avant : deux bandeaux et
+  une pastille dans le contenu, la page descendait de 60 à 90 px).
+- Téléphone : « Mode ombre » seul (le « : aucune notification » est
+  caché), pastille sur une ligne.
+
+### 224.2 Vue d'ensemble sans doublon
+- Machines muettes déjà dans le bandeau rouge : plus répétées en tête
+  de « À regarder ». Même chose pour la ligne promue en bandeau.
+
+### 224.3 Cases du haut
+- « Machines » en rouge s'il y a des muettes ; « Alertes » rouge
+  (critique) ou orange (avertissement) ; texte du bas coloré.
+- Certificat : nom du fichier seulement (« Le plus proche :
+  fullchain.pem »), chemin complet au survol, coupé proprement.
+- « Nouvelles depuis votre dernière visite » : « Nouvelles » au téléphone.
+
+### 224.4 Boutons uniformes
+Réglages › Notifications : tous les boutons des canaux ont la même
+forme (secondaire, petit).
+
+### 224.5 Page Alertes : colonnes et « Prochain contrôle »
+- Colonnes de même largeur d'une machine à l'autre (tableau à largeurs
+  fixes, plus étroit entre 900 et 1 279 px).
+- **« Prochain contrôle dans 24 s »** (réponse à la question) :
+  - ordinateur : caché, visible au **survol de la ligne** ou quand la
+    ligne a le focus clavier ; la place est gardée (rien ne bouge) ;
+  - **téléphone** (pas de survol) : jamais dans la liste ; il est sur
+    la page de l'alerte, ligne « Prochain contrôle : dans 24 s (règle
+    évaluée toutes les 1 min) ».
+
+### 224.6 Compteurs au téléphone
+Les 4 cases (critiques, avertissements, infos, nouvelles) deviennent
+des pastilles sur une ou deux lignes (avant : tout le premier écran).
+
+### 224.7 Page Règles
+- Groupes en alerte ou en erreur d'abord, puis les groupes à soi (par
+  titre), puis ceux des modèles, avec une pastille « modèle ».
+- Noms lisibles : « modele_linux » → « Linux » (titre du modèle).
+- Groupes repliés serrés (une ligne chacun).
+
+### 224.8 Réglages en deux niveaux
+12 onglets sur une ligne → 4 groupes (Alertes et envois, Données,
+Serveur et accès, Inventaire), puis les pages du groupe ouvert.
+
+### 224.9 Raison d'une sonde en échec
+- Message et page de l'alerte : « 🔎 Raison : délai dépassé » (dernière
+  erreur lue dans `mirador_sonde_erreur`) au lieu de « voir la page
+  Sondes ». Résumé : « Sonde X en échec (cible) ».
+- Règle déjà en base : texte corrigé au démarrage s'il n'a pas été
+  modifié (corrections.go).
+
+### 224.10 Page d'une alerte
+- Actions (Acquitter, Silence, Graphique) sous le titre.
+- Étiquettes en clair (« Machine », « Point de montage », « Collecte »,
+  « Source »…), noms bruts repliés dessous.
+- Règle oui/non (`up == 0`…) : plus de « valeur 0 / 0 / 0 » ni de
+  courbe plate ; une frise « En alerte sur 24 h » (barres cliquables).
+  Messages : « depuis 10:12 (5 min) » sans « valeur 0 ».
+- Lignes « Résumé » et « Description » cachées si vides.
+
+### 224.11 Marge de retour (hystérésis)
+- Nouveau champ de règle `marge_retour` : une alerte ouverte ne se
+  ferme que si la valeur repasse le seuil **de cette marge** (CPU > 90,
+  marge 5 : fin sous 85). Fini les « début / fin / début » quand la
+  valeur oscille autour du seuil.
+- Calcul : une 2e expression (`> (90) - 5`), lue **seulement quand la
+  règle a des alertes ouvertes**. Refusée sur une règle sans
+  comparaison `>`, `>=`, `<`, `<=` (message clair).
+- Mise sur 16 règles des modèles (CPU 5, mémoire 3, disque 2, inodes 2,
+  Docker mémoire 3, températures 3, mémoire engagée Windows 3, disque
+  saturé 5). Champ « Marge de retour » dans le formulaire d'une règle.
+
+### 224.12 Alerte instable
+- 3 ouvertures en 1 h : le message le dit une fois (« Instable : ouverte
+  3 fois en 1 h… »). Ensuite ses fermetures et réouvertures sont tues ;
+  la fin n'est annoncée qu'après 30 min de calme (« Était instable »).
+- En mémoire seulement (quelques octets par alerte ouverte dans
+  l'heure) ; un redémarrage remet le compte à zéro.
+
+### 224.13 Condensé quotidien des infos
+- Case « Infos réunies en un message par jour, à 08:00 » (Réglages ›
+  Notifications, **décochée par défaut**). Cochée : les alertes « info »
+  ne partent plus une par une ; un message par jour les liste (24 h, en
+  cours d'abord). Page de l'alerte : « Sourdine : gardée pour le
+  condensé quotidien ».
+- Juste activé : premier condensé le lendemain (pas d'envoi surprise).
+  Jour du dernier envoi noté en base (pas de doublon au redémarrage).
+
+### 224.14 Boutons Telegram
+- Sous chaque alerte : **✔ Acquitter**, **🔕 Silence 1 h**, **↗ Ouvrir**
+  (page de l'alerte, si l'adresse de l'interface est réglée).
+- « Silence 1 h » : mêmes droits que « Acquitter » (option « boutons »
+  cochée, liste des personnes autorisées), mêmes limites de débit.
+  Silence sur la règle et la machine (et le disque, conteneur… comme
+  le bouton « Silence » de la page), audité « telegram:ID ».
+- Adresse refusée par Telegram (ex. IP privée) : message renvoyé sans
+  le bouton lien, l'alerte n'est jamais perdue.
+
+### 224.15 Messages plus utiles
+- Début et fin : « 🔂 Déjà vue 2 fois ces 7 derniers jours » (même règle,
+  même machine).
+- Fin d'une règle « au-dessus d'un seuil » : « · pic 97.5 » (valeur la
+  plus haute pendant l'alerte, déjà gardée en base).
+
+### 224.16 Silences longs signalés
+- Silence de plus de 7 jours en cours : ligne bleue dans « À regarder »
+  (« 1 silence de plus de 7 jours · le plus long : 30 jours ») et
+  pastille « long : 30 j » sur la page Silences.
+
+### 224.17 Choix
+| Choix | Pourquoi |
+|---|---|
+| Compte à rebours au survol, absent au téléphone | il change toutes les secondes sous chaque ligne ; utile seulement quand on regarde une alerte précise |
+| Marge par règle, 0 par défaut hors modèles | une marge n'a de sens qu'avec un seuil ; les règles de l'utilisateur ne changent pas sans lui |
+| Marge par 2e requête, pas par mémoire de la valeur | même langage que la règle, visible et testable ; coût nul sans alerte ouverte |
+| Instable : seuil fixe (3 en 1 h, 30 min de calme) | assez pour couper le bruit, assez court pour ne pas cacher une vraie panne longue (elle reste ouverte et rappelée) |
+| Condensé décoché par défaut | ne change rien à ce qui part aujourd'hui |
+| Silence Telegram fixé à 1 h | sous le seuil (24 h) où l'interface demande le code 2FA ; plus long : depuis l'interface |
+| Écarté : silence au choix (1 h, 4 h, 1 j) dans Telegram | plus de boutons, plus de risques ; 1 h suffit pour finir une intervention |
+| Comptage « déjà vue » par l'index `active_le` | une requête bornée à 7 jours, pas de table en plus |
+
+### 224.18 Coût
+- Moteur : banc `BenchmarkEvaluerTout` 57 ms avant, 56 à 58 ms après
+  (écart dans le bruit). 2e requête de marge seulement si une règle à
+  marge a des alertes ouvertes.
+- Notifications : une requête indexée par alerte nouvelle ou finie
+  (3 au plus par message) ; condensé : une lecture par jour.
+- Vue d'ensemble : une requête de plus (silences en cours, table
+  minuscule).
+- Mémoire : heures de début de la dernière heure (instables), quelques
+  octets par alerte.
+- Rien de neuf sur disque sauf une ligne `notif.condense.dernier`.
+
+### 224.19 Menaces
+- **Bouton « Silence 1 h »** : peut taire une alerte depuis Telegram.
+  Mêmes gardes que « Acquitter » : groupe vérifié par son numéro,
+  personnes autorisées, 20 clics par minute, durée fixe d'une heure,
+  audit. Un membre du groupe non autorisé reçoit un refus.
+- **Bouton « Ouvrir »** : lien vers l'adresse de l'interface déjà
+  écrite dans les messages ; aucune donnée en plus.
+- Condensé, instables, marge : aucune entrée nouvelle. Une marge trop
+  grande garde une alerte ouverte plus longtemps : bornée (1e9) et
+  refusée sur une règle sans comparaison.
+- Silences longs : rendent visible ce qui pouvait cacher une panne.
+
+### 224.20 Tests
+`TestExprRetour`, `TestMargeRetourMoteur`, `TestExprAuDessus`,
+`TestMargesRetourFournies`, `TestFormulaireMargeRetour`,
+`TestAlerteInstable`, `TestCondenseInfos`, `TestAcquittementTelegram`
+(boutons silence et lien, clic « sil: »), `TestBoutonLienRefuse`,
+`TestFinEnrichie`, `TestSilencesLongs`, `TestRaisonDansLeMessage`,
+`TestMessageSansValeur`, `TestResumeSondeEnEchec`, `TestRaisonAlerteLue`,
+`TestGroupesLisibles`, `TestPageAlerte224` ; captures de la démo
+(ordinateur et téléphone).
