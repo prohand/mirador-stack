@@ -16233,8 +16233,14 @@ Liste proposée après les ombres (§ 225), « Fais tout ».
     bouton est posé à côté du lien, pas dedans (un bouton dans un lien
     n'est pas permis), et placé sur son bord droit par le script ; caché
     en mode édition et dans le menu réduit aux icônes.
+14. **Bouton « replier le menu »** (demande du 16/12) : rond, à cheval
+    sur le bord entre le menu sombre et la page, à hauteur du logo ; il
+    suit le bord quand le menu se replie. Placé par rapport à l'écran
+    (le menu fait défiler son contenu et couperait un bouton qui
+    dépasse). Ordinateur et tablette, menu à gauche ; téléphone inchangé.
 
 ### 226.2 Coût
+- Bouton « replier » : CSS seulement (+1 Ko non compressé).
 - Flèche de Machines : +45 lignes de JS, +1 Ko de CSS (non compressé).
 - CSS : 307 231 → 315 065 octets (61 025 → 63 062 compressé, +2 Ko ;
   dont 60 règles d'ordre pour le 3ᵉ groupe du menu).

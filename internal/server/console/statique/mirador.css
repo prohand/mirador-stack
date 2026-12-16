@@ -3653,3 +3653,25 @@ nav.edition .groupe-bascule .icone { display: none; }
 .appli.ouvert .barre nav.plie-sous:not(.edition) > a.sous-entree:not(.actif):not(:has(.compteur)) { display: none; }
 .appli.ouvert .barre nav a.a-sous { padding-right: 44px; }
 @media (prefers-reduced-motion: reduce) { .deplier-sous .icone { transition: none; } }
+
+/* ---- SPEC § 226.14 : bouton « replier » à cheval sur le bord du menu ---- */
+/* Rond, posé sur la limite entre le menu (sombre) et la page (claire), à
+   hauteur du logo. Placé par rapport à l'écran (position fixed) : le menu
+   fait défiler son contenu et couperait un bouton qui dépasse. Ordinateur
+   et tablette, menu à gauche seulement ; le téléphone ne change pas. */
+@media (min-width: 641px) {
+  .appli.menu-gauche .replier, .appli.menu-gauche.replie .replier {
+    position: fixed; top: 20px; left: 226px; z-index: 30; margin: 0;
+    width: 28px; height: 28px; min-height: 0; border-radius: 50%;
+    background: var(--carte); color: var(--doux); border: 1px solid var(--bord);
+    box-shadow: var(--relief-2); transition: left .2s, color .15s, transform .15s;
+  }
+  .appli.menu-gauche.replie .replier { left: 62px; }
+  .appli.menu-gauche .replier .icone { width: 14px; height: 14px; }
+  .appli.menu-gauche .replier:hover { color: var(--accent); background: var(--carte); transform: scale(1.08); }
+  .appli.menu-gauche .replier:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Menu replié : le logo reste seul en haut (le bouton n'y est plus). */
+  .appli.menu-gauche.replie .barre-tete { padding-bottom: 14px; }
+}
+@media (min-width: 641px) and (prefers-reduced-motion: reduce) { .appli.menu-gauche .replier { transition: none; } }
+@media print { .replier { display: none !important; } }
