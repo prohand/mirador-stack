@@ -3759,6 +3759,9 @@ Serveur seul (charge simulée, 3 min) : réception 0,6 % d'un cœur, RSS
 max 201 Mo.
 
 **À valider par l'utilisateur**
+- SPEC § 225 (après la mise à jour du serveur) : ombres légères sur les cartes,
+  cases, boutons et menus ; thème sombre inchangé à l'œil (bords et fin reflet).
+  CSS +0,6 Ko compressé.
 - SPEC § 224 (après la mise à jour du serveur) : barre du haut unique ;
   page Alertes (compte à rebours au survol, rien au téléphone) ;
   Réglages en 4 groupes ; page d'une alerte. Telegram : boutons

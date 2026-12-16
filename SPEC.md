@@ -16148,3 +16148,32 @@ Serveur et accès, Inventaire), puis les pages du groupe ouvert.
 `TestMessageSansValeur`, `TestResumeSondeEnEchec`, `TestRaisonAlerteLue`,
 `TestGroupesLisibles`, `TestPageAlerte224` ; captures de la démo
 (ordinateur et téléphone).
+
+## 225. Ombres légères (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Maquette (3 intensités : aucune, légère, marquée) ; choix de
+l'utilisateur : **légère**.
+
+### 225.1 Ce qui est fait
+- Trois niveaux en variables CSS (`--relief-1` à `--relief-3`) :
+  - 1, posé : cartes, cases de la vue d'ensemble, bandeau, tuiles des
+    alertes, boutons pleins et secondaires ;
+  - 2, survolé : case ou tuile sous la souris (la case monte de 1 px ;
+    rien au téléphone, rien avec « réduire les animations ») ;
+  - 3, flottant : menus ouverts, « Aller à… », fenêtre du code 2FA,
+    barre d'actions en masse.
+- Barre du haut et menu de gauche : un léger relief.
+- Bord des cartes plus doux en clair (`--bord-carte` #F0F0F3) : l'ombre
+  fait le contour.
+- Thème sombre : une ombre ne se voit pas sur fond noir ; les cartes
+  gardent leur bord, avec un fin reflet clair en haut.
+- Boutons sans fond (liens, onglets, icônes, tri) : restent à plat.
+- Impression : pas d'ombre.
+
+### 225.2 Coût
+CSS : 305 168 → 307 231 octets (60 480 → 61 037 compressé, +0,6 Ko).
+Rien côté serveur. Ombres dessinées par le navigateur (pas de flou
+d'arrière-plan, pas d'animation continue).
+
+### 225.3 Menaces
+Aucune (feuille de style seulement).
