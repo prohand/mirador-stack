@@ -3637,3 +3637,19 @@ nav.edition .groupe-bascule .icone { display: none; }
   [data-densite="compacte"] .groupe { padding-top: 6px; }
 }
 .carte > p.vide.ok:only-child { margin: 0; }
+
+/* ---- SPEC § 226.13 : sous-entrées de Machines repliables ---- */
+.barre nav { position: relative; }
+.barre nav a.a-sous { padding-right: 36px; }
+.deplier-sous { all: unset; box-sizing: border-box; position: absolute; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--menu-pale); cursor: pointer; z-index: 1; }
+.deplier-sous[hidden] { display: none; }
+.deplier-sous:hover { color: var(--menu-texte); background: var(--menu-actif); }
+.deplier-sous:focus-visible { outline: 2px solid var(--accent); }
+.deplier-sous .icone { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform .15s; }
+.deplier-sous[aria-expanded="false"] .icone { transform: rotate(180deg); }
+/* Repliées : restent visibles la page en cours et celles qui ont un
+   compteur (ex. « 2 » conteneurs en problème) : rien d'important caché. */
+.appli:not(.replie) .barre nav.plie-sous:not(.edition) > a.sous-entree:not(.actif):not(:has(.compteur)),
+.appli.ouvert .barre nav.plie-sous:not(.edition) > a.sous-entree:not(.actif):not(:has(.compteur)) { display: none; }
+.appli.ouvert .barre nav a.a-sous { padding-right: 44px; }
+@media (prefers-reduced-motion: reduce) { .deplier-sous .icone { transition: none; } }

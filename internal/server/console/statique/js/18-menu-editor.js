@@ -187,3 +187,52 @@
     appliquer(plies);
   });
 })();
+
+// Sous-entrées de Machines repliables (SPEC § 226.13) : une flèche à droite
+// de « Machines » cache ou montre Conteneurs, Tâches et Applications. Le
+// bouton est posé à côté du lien (pas dedans : un bouton dans un lien n'est
+// pas permis) et placé par-dessus son bord droit ; l'entrée de la page en
+// cours et celles qui ont un compteur restent visibles. Choix gardé dans le navigateur ; dépliées par défaut.
+(function () {
+  var nav = document.querySelector("[data-menu-principal]");
+  var lien = nav && nav.querySelector('a[data-cle="machines"]');
+  if (!lien || !nav.querySelector("a.sous-entree")) { return; }
+  var appli = document.getElementById("appli");
+  var cle = "mirador-menu-sous";
+  var plie = false;
+  try { plie = window.localStorage.getItem(cle) === "1"; } catch (e) { /* stockage refusé */ }
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "deplier-sous";
+  b.title = T("Afficher ou masquer Conteneurs, Tâches et Applications");
+  b.setAttribute("aria-label", b.title);
+  b.innerHTML = '<svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>';
+  lien.classList.add("a-sous");
+  nav.appendChild(b);
+  // Place le bouton sur le bord droit du lien ; caché si le lien l'est
+  // (groupe replié, entrée masquée, menu réduit aux icônes, édition).
+  function placer() {
+    var cache = !lien.offsetParent || nav.classList.contains("edition") || (appli && appli.classList.contains("replie") && !appli.classList.contains("ouvert"));
+    b.hidden = cache;
+    if (cache) { return; }
+    b.style.top = (lien.offsetTop + (lien.offsetHeight - 28) / 2) + "px";
+    b.style.left = (lien.offsetLeft + lien.offsetWidth - 30) + "px";
+  }
+  function appliquer() {
+    nav.classList.toggle("plie-sous", plie);
+    b.setAttribute("aria-expanded", plie ? "false" : "true");
+    placer();
+  }
+  b.addEventListener("click", function () {
+    plie = !plie;
+    try { window.localStorage.setItem(cle, plie ? "1" : "0"); } catch (e) { /* stockage refusé */ }
+    appliquer();
+  });
+  // Tout changement de taille du menu (groupe replié, menu ouvert au
+  // téléphone, fenêtre redimensionnée, édition) replace le bouton.
+  if (window.ResizeObserver) { new ResizeObserver(placer).observe(nav); }
+  window.addEventListener("resize", placer);
+  new MutationObserver(placer).observe(nav, { attributes: true, attributeFilter: ["class"] });
+  if (appli) { new MutationObserver(placer).observe(appli, { attributes: true, attributeFilter: ["class"] }); }
+  appliquer();
+})();

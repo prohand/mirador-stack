@@ -16225,7 +16225,17 @@ Liste proposée après les ombres (§ 225), « Fais tout ».
     resserrés ; rien au téléphone). Réglage du serveur, pour tous les
     comptes (pas de colonne en plus dans la base des comptes).
 
+13. **Flèche sur « Machines »** (demande du 16/12, après livraison) :
+    une flèche à droite du lien replie Conteneurs, Tâches et
+    Applications (choix gardé dans le navigateur, dépliées par défaut).
+    Restent visibles la page en cours et les sous-entrées qui ont un
+    compteur (ex. conteneurs en problème) : rien d'important caché. Le
+    bouton est posé à côté du lien, pas dedans (un bouton dans un lien
+    n'est pas permis), et placé sur son bord droit par le script ; caché
+    en mode édition et dans le menu réduit aux icônes.
+
 ### 226.2 Coût
+- Flèche de Machines : +45 lignes de JS, +1 Ko de CSS (non compressé).
 - CSS : 307 231 → 315 065 octets (61 025 → 63 062 compressé, +2 Ko ;
   dont 60 règles d'ordre pour le 3ᵉ groupe du menu).
 - JS : +35 lignes (repli des groupes) ; une lecture de variable CSS par
