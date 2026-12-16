@@ -45,6 +45,10 @@ type Options struct {
 	// conteneurs en boucle d'une même panne (SPEC § 220) ; nil : une
 	// alerte par conteneur.
 	Conteneurs ChercheurConteneurs
+	// Raison : raison précise d'une alerte, connue ailleurs que dans ses
+	// étiquettes (sonde en échec : « délai dépassé », SPEC § 224.9) ; texte
+	// court ou vide. nil : aucune.
+	Raison func(ctx context.Context, a *alertes.Alerte) string
 }
 
 type suivi struct {
@@ -287,6 +291,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 		g.ajouterExtraits(ctx, m, &r, t)
 		g.ajouterLignesCause(ctx, m, &r, t)
 		g.ajouterChangements(ctx, m, i18n.Lire(r.Langue))
+		g.ajouterRaisons(ctx, m)
 		if r.Mode == Ombre {
 			noterOmbre(ctx, g.opt.DB, m, &r, g.opt.Journal)
 			continue

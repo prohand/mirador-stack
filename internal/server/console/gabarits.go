@@ -361,6 +361,11 @@ func fonctionsFR() template.FuncMap {
 		"depuisS": func(s int64) string { return depuis(s * 1000) },
 		// sansIlYA : « il y a 5 min » → « 5 min » (colonne dont le titre le dit déjà).
 		"sansIlYA": func(s string) string { return strings.TrimPrefix(s, "il y a ") },
+		// nomFichier : dernier morceau d'un chemin (« /etc/ssl/a/b.crt » →
+		// « b.crt »), pour une tuile étroite (SPEC § 224.3) ; le chemin
+		// complet reste dans l'infobulle.
+		"nomFichier":     nomFichier,
+		"groupeDeModele": groupeDeModele,
 		// valeur : valeur déjà mise en forme par le code (« 3 j », « 1,2 Go »),
 		// écrite à l'anglaise si la page est en anglais (SPEC § 159).
 		"valeur": func(s string) string { return s },
@@ -459,6 +464,7 @@ func fonctionsFR() template.FuncMap {
 			return out
 		},
 		"pagesLieesReglages": func() []sectionReglages { return pagesLieesReglages },
+		"ongletsReglages":    ongletsReglagesDe,
 		// accord : « alerte(s) » → « alerte » ou « alertes » selon le nombre.
 		"accord": accorder,
 		// masque : bloc de la vue d'ensemble caché sur ordinateur et sur
@@ -892,23 +898,66 @@ type sectionReglages struct {
 	Cle, Titre, Href, Aide string
 	Icone, Teinte          string // carte de la page d'accueil des réglages (SPEC § 38)
 	Ou                     string // pages liées : où la page se trouve dans le menu
+	// Groupe : rangée du haut des onglets (SPEC § 224.8) : 12 onglets sur
+	// deux lignes devenaient illisibles ; 4 groupes, puis les pages du
+	// groupe ouvert.
+	Groupe string
+}
+
+// groupesReglages : ordre et titre des groupes d'onglets des réglages.
+var groupesReglages = []string{"Alertes et envois", "Données", "Serveur et accès", "Inventaire"}
+
+// ongletsReglages : groupes (avec le lien de leur première page) et pages
+// du groupe de la page ouverte.
+type ongletsReglagesVue struct {
+	Groupes []sectionReglages // Titre = groupe ; Cle = « actif » pour le groupe ouvert
+	Pages   []sectionReglages
+}
+
+func ongletsReglagesDe(actif string, olvid bool) ongletsReglagesVue {
+	var v ongletsReglagesVue
+	groupeActif := ""
+	for _, x := range sectionsReglages {
+		if x.Cle == actif {
+			groupeActif = x.Groupe
+		}
+	}
+	for _, g := range groupesReglages {
+		premier := ""
+		for _, x := range sectionsReglages {
+			if x.Groupe == g && (x.Cle != "olvid" || olvid) {
+				if premier == "" {
+					premier = x.Href
+				}
+				if g == groupeActif {
+					v.Pages = append(v.Pages, x)
+				}
+			}
+		}
+		e := sectionReglages{Titre: g, Href: premier}
+		if g == groupeActif {
+			e.Cle = "actif"
+		}
+		v.Groupes = append(v.Groupes, e)
+	}
+	return v
 }
 
 // sectionsReglages : pages rangées sous /settings (onglets).
 var sectionsReglages = []sectionReglages{
-	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat"},
-	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts"},
-	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation"},
-	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegardes", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate"},
-	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)"},
-	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement"},
-	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique"},
-	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche"},
-	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)"},
-	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, effacement des données"},
-	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes"},
-	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, modules affichés, adresses, debug"},
-	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés"},
+	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat", Groupe: "Alertes et envois"},
+	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts", Groupe: "Alertes et envois"},
+	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation", Groupe: "Données"},
+	{Cle: "sauvegardes", Icone: "sauvegarde", Teinte: "vert", Titre: "Sauvegardes", Href: "/settings/backups", Aide: "Fréquence, destinations, rétention, sauvegarde immédiate", Groupe: "Données"},
+	{Cle: "serveur", Icone: "telechargement", Teinte: "bleu", Titre: "Mise à jour du serveur", Href: "/settings/server", Aide: "Version installée, dernière version publiée, mise à jour en un clic (image signée, retour automatique)", Groupe: "Serveur et accès"},
+	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur et accès"},
+	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},
+	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche", Groupe: "Inventaire"},
+	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)", Groupe: "Inventaire"},
+	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, effacement des données", Groupe: "Inventaire"},
+	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes", Groupe: "Serveur et accès"},
+	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, modules affichés, adresses, debug", Groupe: "Serveur et accès"},
+	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés", Groupe: "Données"},
 }
 
 // pagesLieesReglages : réglages rangés ailleurs dans le menu (à leur place
@@ -1295,4 +1344,13 @@ func rangClasseCompteur(c string) int {
 		return 1
 	}
 	return 2
+}
+
+// nomFichier : dernier morceau d'un chemin de fichier ; un nom sans « / »
+// (domaine, sonde) reste tel quel.
+func nomFichier(s string) string {
+	if i := strings.LastIndexByte(s, '/'); i >= 0 && i < len(s)-1 {
+		return s[i+1:]
+	}
+	return s
 }

@@ -54,6 +54,9 @@ type Message struct {
 	// Causes : cause racine de conteneurs en boucle portée par l'alerte
 	// (SPEC § 220), par empreinte des étiquettes.
 	Causes map[uint64]Cause
+	// Raisons : raison précise par alerte (sonde : « délai dépassé »,
+	// SPEC § 224.9), remplie juste avant l'envoi.
+	Raisons map[uint64]string
 }
 
 // Nb : nombre d'alertes dans le message.
@@ -279,6 +282,9 @@ func Texte(m *Message, o Mise) string {
 		if a.AvecProcedure && a.ID > 0 && o.Lien != "" {
 			b.WriteString(e(i18n.T(l, "📝 Procédure : voir l'alerte")) + "\n")
 		}
+		if r := m.Raisons[a.Etiquettes.Hash()]; r != "" { // SPEC § 224.9
+			b.WriteString(e("🔎 "+i18n.Tf(l, "Raison : %s", r)) + "\n")
+		}
 		if ch := m.Changements[a.Etiquettes.Hash()]; ch != "" {
 			b.WriteString(e("🔧 "+ch) + "\n")
 		}
@@ -297,8 +303,13 @@ func Texte(m *Message, o Mise) string {
 		if machine == "" {
 			machine = "-"
 		}
-		fmt.Fprintf(&b, "%s · %s\n", code(machine), e(i18n.Tf(l, "depuis %s (%s) · valeur %s",
-			dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)), valeur(a.Valeur))))
+		if a.SansValeur { // règle oui/non : « valeur 0 » ne dit rien (SPEC § 224.10)
+			fmt.Fprintf(&b, "%s · %s\n", code(machine), e(i18n.Tf(l, "depuis %s (%s)",
+				dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)))))
+		} else {
+			fmt.Fprintf(&b, "%s · %s\n", code(machine), e(i18n.Tf(l, "depuis %s (%s) · valeur %s",
+				dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)), valeur(a.Valeur))))
+		}
 		if a.AcquitteePar != "" {
 			fmt.Fprintf(&b, "✔ %s\n", e(i18n.Tf(l, "acquittée par %s", a.AcquitteePar)))
 		}

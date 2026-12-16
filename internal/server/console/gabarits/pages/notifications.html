@@ -19,7 +19,7 @@
 {{$e := index $.D.EtatPar "telegram"}}{{$actif := $c.Telegram.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-telegram">
 <div class="canal-tete"><span class="puce bleu"><svg class="icone"><use href="#i-envoi"></use></svg></span><h3>Telegram</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "telegram" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{if $c.Telegram.Acquitter}}{{t "Bouton « Acquitter » sous les alertes"}}{{else}}{{tf "Groupe %s" $c.Telegram.Chat}}{{end}}{{else}}{{t "Le plus simple pour commencer : un bot et un groupe."}}{{end}}</p></div>
-<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
+<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton secondaire petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="tg_actif" value="1" {{if $c.Telegram.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <label>{{t "Jeton du bot"}} {{if $c.Telegram.Jeton}}<small>{{t "(enregistré)"}}</small>{{end}} {{template "secret" "tg_jeton"}}</label>
 <label>{{t "Groupe (identifiant numérique -100… ou @nom)"}} <input name="tg_chat" value="{{$c.Telegram.Chat}}" maxlength="40"></label>
@@ -31,7 +31,7 @@
 {{$e := index $.D.EtatPar "application"}}{{$actif := $c.Application.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-application">
 <div class="canal-tete"><span class="puce violet"><svg class="icone"><use href="#i-telephone"></use></svg></span><h3>{{t "Application (push)"}}</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "application" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{$.D.AppareilsPush}} {{accord $.D.AppareilsPush "appareil(s) abonné(s)"}}{{if $c.Application.Copie}} · {{t "reçoivent aussi les alertes"}}{{end}}{{else}}{{t "Notifications sur téléphone ou navigateur, sans compte tiers."}}{{end}}</p></div>
-<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
+<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton secondaire petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="app_actif" value="1" {{if $c.Application.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <label class="case"><input type="checkbox" name="app_copie" value="1" {{if $c.Application.Copie}}checked{{end}}> {{t "Recevoir aussi les alertes en notification sur les appareils, en plus"}} {{if and $c.Principal (ne $c.Principal "application")}}{{tf "de %s" (majuscule $c.Principal)}}{{else}}{{t "du canal principal"}}{{end}}</label>
 <p>{{.D.AppareilsPush}} {{accord .D.AppareilsPush "appareil(s) abonné(s)"}}. {{t "Chacun active les notifications sur son téléphone ou son navigateur dans"}} <a href="/account#push">{{t "Mon compte"}}</a>.</p>
@@ -42,7 +42,7 @@
 {{$e := index $.D.EtatPar "email"}}{{$actif := $c.Email.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-email">
 <div class="canal-tete"><span class="puce bleu"><svg class="icone"><use href="#i-courrier"></use></svg></span><h3>{{t "E-mail"}}</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "email" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{t "Vers"}} {{range $i, $e := $c.Email.A}}{{if $i}}, {{end}}{{$e}}{{end}}{{else}}{{t "Serveur SMTP à renseigner."}}{{end}}</p></div>
-<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
+<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton secondaire petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="mail_actif" value="1" {{if $c.Email.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <div class="ligne"><label>{{t "Serveur SMTP (hôte:port)"}} <input name="mail_serveur" value="{{$c.Email.Serveur}}" maxlength="200"></label>
 <label>{{t "Sécurité"}} <select name="mail_securite"><option {{if egal $c.Email.Securite "starttls"}}selected{{end}}>{{"starttls"}}</option><option {{if egal $c.Email.Securite "tls"}}selected{{end}}>{{"tls"}}</option></select></label></div>
@@ -55,7 +55,7 @@
 {{$e := index $.D.EtatPar "ntfy"}}{{$actif := $c.Ntfy.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-ntfy">
 <div class="canal-tete"><span class="puce bleu"><svg class="icone"><use href="#i-eclair"></use></svg></span><h3>ntfy</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "ntfy" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{t "Sujet ntfy configuré"}}{{else}}{{t "Bon candidat pour le canal de secours."}}{{end}}</p></div>
-<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
+<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton secondaire petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="ntfy_actif" value="1" {{if $c.Ntfy.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <label>{{t "Adresse du sujet"}} <input name="ntfy_url" value="{{$c.Ntfy.URL}}" placeholder="{{t "https://ntfy.sh/mon-sujet"}}" maxlength="300"></label>
 <label>{{t "Jeton (facultatif)"}} {{template "secret" "ntfy_jeton"}}</label>
@@ -65,7 +65,7 @@
 {{$e := index $.D.EtatPar "webhook"}}{{$actif := $c.Webhook.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-webhook">
 <div class="canal-tete"><span class="puce violet"><svg class="icone"><use href="#i-envoi"></use></svg></span><h3>{{t "Webhook"}}</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "webhook" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{range $.D.FormatsWebhook}}{{if eq (index . 0) $c.Webhook.Format}}{{t (index . 1)}}{{end}}{{end}}{{if $c.Webhook.ReseauPrive}} · {{t "réseau local"}}{{end}}{{else}}{{t "Home Assistant, Discord, Gotify, Matrix, Slack, Mattermost, Teams, Pushover…"}}{{end}}</p></div>
-<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
+<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton secondaire petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="wh_actif" value="1" {{if $c.Webhook.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <label>{{t "Adresse (secrète)"}} {{if $c.Webhook.URL}}<small>{{t "(enregistrée)"}}</small>{{end}} <input type="password" name="wh_url" autocomplete="new-password" placeholder="{{if $c.Webhook.URL}}{{t "(inchangée)"}}{{else}}{{"https://ha.lan:8123/api/webhook/mirador-…"}}{{end}}" maxlength="1000"></label>
 <div class="ligne"><label>{{t "Format"}} <select name="wh_format">{{range $.D.FormatsWebhook}}<option value="{{index . 0}}"{{if eq (index . 0) $c.Webhook.Format}} selected{{end}}>{{t (index . 1)}}</option>{{end}}</select></label>
@@ -85,7 +85,7 @@
 {{$e := index $.D.EtatPar "olvid"}}{{$actif := $c.Olvid.Actif}}{{/* Module Olvid masqué et canal inactif : caché à l'écran mais gardé dans le formulaire (les valeurs enregistrées ne sont pas effacées), SPEC § 167. */}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-olvid"{{if and (not $actif) (not ($.Module "olvid"))}} hidden{{end}}>
 <div class="canal-tete"><span class="puce vert"><svg class="icone"><use href="#i-cle"></use></svg></span><h3>Olvid</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "olvid" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{tf "Discussion n° %d" $c.Olvid.Discussion}}{{else}}{{t "Messagerie chiffrée ; daemon à installer (assistant)."}}{{end}}</p></div>
-<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
+<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton secondaire petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="olvid_actif" value="1" {{if $c.Olvid.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <label>{{t "Adresse du daemon (réseau Docker interne)"}} <input name="olvid_adresse" value="{{$c.Olvid.Adresse}}" placeholder="172.30.0.21:50051" maxlength="100"></label>
 <label>{{t "Clé client du bot"}} {{if $c.Olvid.Cle}}<small>{{t "(enregistrée)"}}</small>{{end}} {{template "secret" "olvid_cle"}}</label>
@@ -98,7 +98,7 @@
 {{$e := index $.D.EtatPar "heartbeat"}}{{$actif := $c.Heartbeat.Actif}}<section class="canal{{if not $actif}} inactif{{end}}" id="canal-heartbeat">
 <div class="canal-tete"><span class="puce vert"><svg class="icone"><use href="#i-activite"></use></svg></span><h3>{{t "Heartbeat"}}</h3>{{template "etat-canal" (dict "Actif" $actif "E" $e "Nom" "heartbeat" "C" $c)}}
 <p class="doux canal-desc">{{if $actif}}{{with $c.Heartbeat}}{{.NomService}} · {{tf "toutes les %s" .Intervalle}}{{end}}{{if $.D.HbErr}} · <span class="erreur-texte">{{t $.D.HbErr}}</span>{{else if not $.D.HbOK.IsZero}} · {{t "dernier envoi"}} {{depuisS $.D.HbOK.Unix}}{{end}}{{else}}{{t "Un service externe vous prévient si mirador s'arrête."}}{{end}}</p></div>
-<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton {{if $actif}}secondaire {{end}}petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
+<details class="reglage-canal"{{if and $actif $e.EnPanne}} open{{end}}><summary class="bouton secondaire petit">{{if $actif}}{{t "Régler ▾"}}{{else}}{{t "Configurer ▾"}}{{end}}</summary><div class="pile">
 <label class="case"><input type="checkbox" name="hb_actif" value="1" {{if $c.Heartbeat.Actif}}checked{{end}}> {{t "Actif"}}</label>
 <label>{{t "Service"}} <select name="hb_service">{{$s := $c.Heartbeat.Service}}{{range .D.ServicesHB}}<option value="{{.Code}}" {{if or (egal .Code $s) (and (egal .Code "autre") (egal $s ""))}}selected{{end}}>{{t .Nom}}</option>{{end}}</select></label>
 <label>{{t "Adresse (secrète)"}} {{if $c.Heartbeat.URL}}<small>{{t "(enregistrée)"}}</small>{{end}} {{template "secret" "hb_url"}}</label>

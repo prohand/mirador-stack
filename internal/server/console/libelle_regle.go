@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/modeles"
 )
 
 // libelleRegle : libellé lisible d'une règle (SPEC § 73), calculé par le
@@ -51,12 +52,32 @@ func partieExport(p string) string {
 }
 
 // groupeRegle : titre d'un groupe de règles (« hote » → « Hôte »).
+//
+// Groupe d'un modèle (« modele_linux », SPEC § 224.7) : titre du modèle
+// (« Linux ») ; la page ajoute la pastille « modèle ». Avant :
+// « Modele_linux », nom technique. Noms sans accent des règles importées
+// (« hebergement ») : accentués.
 func groupeRegle(g string) string {
-	if l, ok := map[string]string{"hote": "Hôte", "materiel": "Matériel", "taches": "Tâches planifiées", "modeles": "Modèles", "services": "Applications", "mirador": "mirador"}[g]; ok {
+	if l, ok := map[string]string{"hote": "Hôte", "materiel": "Matériel", "taches": "Tâches planifiées", "modeles": "Modèles",
+		"services": "Applications", "mirador": "mirador", "hebergement": "Hébergement", "securite": "Sécurité",
+		"equipements": "Équipements", "reseau": "Réseau", "systeme": "Système", "disques": "Disques", "sondes": "Sondes",
+		"web": "Web", "collecteurs": "Collecteurs", "postes": "Postes", "charge": "Charge"}[g]; ok {
 		return l
+	}
+	if nom, ok := strings.CutPrefix(g, "modele_"); ok && nom != "" {
+		if m := modeles.Trouver(nom); m != nil {
+			return m.Titre
+		}
+		if m := modeles.Trouver(strings.ReplaceAll(nom, "_", "-")); m != nil {
+			return m.Titre
+		}
+		return majusculeDebut(strings.ReplaceAll(nom, "_", " "))
 	}
 	return majusculeDebut(g)
 }
+
+// groupeDeModele : groupe de règles posé par un modèle (pastille « modèle »).
+func groupeDeModele(g string) bool { return strings.HasPrefix(g, "modele_") }
 
 // dureeFr : durée au format Prometheus (« 1h30m », « 3d », « 1w ») en
 // français (« 1 h 30 min », « 3 j », « 1 sem. »). Texte inconnu : inchangé.

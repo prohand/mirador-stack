@@ -189,9 +189,14 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		PanneStockage: s.panneStockage}); err != nil {
 		return echec(fmt.Errorf("canaux de notification : %w", err))
 	}
+	lecteurRaison := alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "raisons"))
 	if s.aiguille, err = notif.Nouveau(ctx, notif.Options{DB: s.db, EnCours: s.alertes.EnCours,
 		Envoyeur: s.postier, Journal: journal.With("composant", "notifications"), Logs: chercheurExtraits(s.jx),
-		Changement: s.dernierChangement, Conteneurs: s.chercheurConteneurs()}); err != nil {
+		Changement: s.dernierChangement, Conteneurs: s.chercheurConteneurs(),
+		// Raison précise d'une sonde en échec (SPEC § 224.9).
+		Raison: func(ctx context.Context, a *alertes.Alerte) string {
+			return lecteurRaison.RaisonAlerte(ctx, a, time.Now())
+		}}); err != nil {
 		return echec(fmt.Errorf("notifications : %w", err))
 	}
 	s.alertes.DefinirRecepteur(s.aiguille)

@@ -171,3 +171,23 @@ func (g *Aiguilleur) ajouterChangements(ctx context.Context, m *Message, l i18n.
 		m.Changements[a.Etiquettes.Hash()] = avant + deuxPoints(l) + i18n.Message(l, texte)
 	}
 }
+
+// ajouterRaisons (hors verrou) : raison précise des alertes en cours du
+// message (SPEC § 224.9), nouvelles ou rappelées : 3 au plus, chacune
+// bornée par la fonction fournie (lecture d'une série en mémoire).
+func (g *Aiguilleur) ajouterRaisons(ctx context.Context, m *Message) {
+	if g.opt.Raison == nil || m.Site != "" {
+		return
+	}
+	for i := 0; i < len(m.Actives) && i < extraitAlertesMax; i++ {
+		a := &m.Actives[i]
+		texte := nettoyerLigne(g.opt.Raison(ctx, a))
+		if texte == "" {
+			continue
+		}
+		if m.Raisons == nil {
+			m.Raisons = map[uint64]string{}
+		}
+		m.Raisons[a.Etiquettes.Hash()] = texte
+	}
+}

@@ -171,3 +171,38 @@ func metriquesLues(e parser.Expr) []string {
 	})
 	return out
 }
+
+// ExprOuiNon : règle dont la valeur ne dit rien : sans comparaison
+// (absent(), « unless », « or » de plusieurs conditions), ou comparée par
+// == à un nombre (« … == 1 », « up == 0 » : la valeur est toujours ce
+// nombre), ou à time() (la valeur est une date d'échéance). « != 0 » garde
+// sa valeur (code de sortie d'une tâche). SPEC § 192 ;
+// sans valeur dans les messages : SPEC § 224.10.
+func ExprOuiNon(expr string) bool {
+	e, err := AnalyserExpr(expr)
+	if err != nil {
+		return false // illisible : on montre la valeur plutôt que rien
+	}
+	for {
+		switch x := e.(type) {
+		case *parser.ParenExpr:
+			e = x.Expr
+			continue
+		case *parser.BinaryExpr:
+			if x.Op == parser.LAND || x.Op == parser.LUNLESS {
+				e = x.LHS
+				continue
+			}
+			if x.Op.IsComparisonOperator() {
+				// « échéance < time() » : la valeur est une date (1,8 G
+				// secondes), pas une mesure.
+				if f, ok := x.RHS.(*parser.Call); ok && f.Func.Name == "time" {
+					return true
+				}
+				_, nombre := x.RHS.(*parser.NumberLiteral)
+				return nombre && x.Op == parser.EQLC
+			}
+		}
+		return true // pas de comparaison : la règle dit seulement oui ou non
+	}
+}

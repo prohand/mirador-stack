@@ -102,6 +102,7 @@ type AlerteModele struct {
 	Lien        string // page de l'alerte (adresse de l'interface réglée)
 	Logs        string // dernières lignes de logs (SPEC § 41)
 	Changement  string // « 12 min avant : … » (SPEC § 47)
+	Raison      string // sonde en échec : « délai dépassé » (SPEC § 224.9)
 	Cause       string // conteneurs en boucle : « LAPI injoignable → crowdsec en boucle » (SPEC § 220)
 	CauseLigne  string // dernière ligne « fatal » / « error » du conteneur racine
 	Acquittee   string // acquittée par…
@@ -140,7 +141,7 @@ func donneesModele(m *Message, o Mise) DonneesModele {
 		// jamais traduit.
 		x := AlerteModele{Icone: pastille(a.Gravite), Titre: libelleL(o.Langue, a.Regle), Regle: a.Regle, Machine: a.Machine(),
 			Gravite: a.Gravite, Resume: a.Resume, Description: a.Description, Valeur: valeur(a.Valeur),
-			Acquittee: a.AcquitteePar, Resolue: resolue, Changement: m.Changements[a.Etiquettes.Hash()],
+			Acquittee: a.AcquitteePar, Resolue: resolue, Changement: m.Changements[a.Etiquettes.Hash()], Raison: m.Raisons[a.Etiquettes.Hash()],
 			Logs:  strings.Join(m.Extraits[a.Etiquettes.Hash()], "\n"),
 			Cause: m.Causes[a.Etiquettes.Hash()].Texte, CauseLigne: m.Causes[a.Etiquettes.Hash()].Ligne}
 		if d := debutActif(&a); !d.IsZero() {

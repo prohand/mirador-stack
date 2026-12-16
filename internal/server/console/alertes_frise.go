@@ -198,3 +198,66 @@ func joursFr(s string) string {
 	}
 	return s
 }
+
+// clesMemeAlerte : étiquettes qui distinguent deux alertes d'une même règle
+// sur une même machine (une sonde, un disque, un conteneur…).
+var clesMemeAlerte = []string{"sonde", "name", "mountpoint", "device", "service", "unit", "mesure", "id"}
+
+// friseAlerte : frise des 24 h avant fin pour une règle oui/non (SPEC §
+// 224.10) : quand la même alerte (même règle, même machine, même sonde…)
+// était ouverte. Remplace la courbe 0/1, qui ne disait rien de plus.
+// Coût : une requête SQL de 50 lignes au plus, à l'affichage seulement.
+func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Alerte, fin time.Time) donneesFrise {
+	const duree, pas = 24 * time.Hour, 3 * time.Hour
+	d := donneesFrise{Periode: "24h"}
+	loc := fuseau.Load()
+	debut := fin.Add(-duree)
+	for g := debut; g.Before(fin); g = g.Add(pas) {
+		d.Graduations = append(d.Graduations, g.In(loc).Format("15:04"))
+		d.Grille = append(d.Grille, float64(g.Sub(debut))*1000/float64(duree))
+	}
+	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machine: a.Machine(), Activees: true, Limite: 50})
+	if err != nil {
+		return d
+	}
+	ligne := ligneFrise{Machine: a.Machine()}
+	echelle := 1000 / float64(duree)
+	for _, x := range as {
+		if !memeAlerte(a, &x) {
+			continue
+		}
+		de, f := x.ActiveLe, x.Fin
+		if f.IsZero() || f.After(fin) {
+			f = fin
+		}
+		if !f.After(debut) || !de.Before(fin) {
+			continue // hors des 24 h
+		}
+		if de.Before(debut) {
+			de = debut
+		}
+		px, w := float64(de.Sub(debut))*echelle, float64(f.Sub(de))*echelle
+		if w < largeurMinBarre {
+			w = largeurMinBarre
+		}
+		if px+w > 1000 {
+			px = 1000 - w
+		}
+		ligne.Nb++
+		ligne.Barres = append(ligne.Barres, barreFrise{ID: x.ID, X: px, L: w, Classe: x.Gravite,
+			Titre: x.ActiveLe.In(loc).Format("02/01 15:04") + ", " + i18n.Valeur(lg, dureeLisible(f.Sub(x.ActiveLe)))})
+	}
+	d.Total = ligne.Nb
+	d.Lignes = []ligneFrise{ligne}
+	return d
+}
+
+// memeAlerte : même alerte au sens des étiquettes qui la distinguent.
+func memeAlerte(a, b *alertes.Alerte) bool {
+	for _, k := range clesMemeAlerte {
+		if a.Etiquettes.Get(k) != b.Etiquettes.Get(k) {
+			return false
+		}
+	}
+	return true
+}

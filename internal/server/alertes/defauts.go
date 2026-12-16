@@ -191,12 +191,11 @@ func ReglesMirador() []Regle {
 		// Sondes de services (SPEC § 48) : HTTP, TCP, ping, DNS, depuis le
 		// collecteur ou le serveur. Deux essais ratés de suite (1 min).
 		m(Regle{Nom: "SondeEnEchec", Groupe: "sondes", Intervalle: Duree(30 * time.Second),
-			Expr:    `max by (instance, sonde, type, cible) (mirador_sonde_succes) == 0`,
-			Pour:    Duree(time.Minute),
-			Gravite: Critique,
-			Resume:  "Sonde {{ $labels.sonde }} en échec ({{ $labels.cible }})",
-			Description: "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…). " +
-				"La raison est sur la page Sondes. Faite depuis {{ $labels.instance }}."}),
+			Expr:        ExprSondeEnEchec,
+			Pour:        Duree(time.Minute),
+			Gravite:     Critique,
+			Resume:      resumeSondeEnEchec,
+			Description: descrSondeEnEchec}),
 		m(Regle{Nom: "SondeLente", Groupe: "sondes",
 			Expr:        `max by (instance, sonde, type, cible) (mirador_sonde_lente) == 1`,
 			Pour:        Duree(5 * time.Minute),

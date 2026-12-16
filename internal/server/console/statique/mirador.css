@@ -346,6 +346,7 @@ a.bouton.secondaire { background: var(--carte); color: var(--texte); border-colo
 .kpi-valeur.moyen { font-size: 22px; margin-top: 18px; }
 .kpi-bas { color: var(--doux); font-size: 13px; margin-top: 4px; }
 .kpi-bas.rouge { color: var(--erreur); } .kpi-bas.vert { color: var(--ok); }
+.kpi-bas.coupe { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jauge.violette { margin-top: 10px; } .jauge.violette i { background: #6941C6; }
 :root[data-theme="sombre"] .kpi { box-shadow: none; border-color: var(--bord); }
 :root[data-theme="sombre"] .puce.bleu { background: #1E2A4A; color: #8FB0FF; } :root[data-theme="sombre"] .puce.rouge { background: #3A1A1A; color: #F87171; }
@@ -597,7 +598,16 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 @media (max-width: 640px) { .bascule-aides { display: none; } .appli.ouvert .bascule-aides { display: grid; width: 100%; } }
 
 /* --- Mode ombre : pastille discrète en haut de la page ----------------------- */
-.etat-ombre { display: flex; justify-content: flex-end; margin: -10px 0 8px; }
+/* Barre d'état unique (SPEC § 224.1) : mode administration à gauche, mode
+   ombre à droite, sur une ligne fine (avant : bandeau vert + pastille sous
+   le titre, deux lignes avant le contenu). */
+.barre-haut { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; min-height: 34px; padding: 4px 36px; font-size: 12.5px; border-bottom: 1px solid var(--bord-doux); background: var(--carte); }
+.barre-haut > .bandeau { padding: 0; background: none; min-width: 0; }
+.barre-haut > .bandeau.admin { color: var(--texte); }
+.barre-haut > .bandeau.admin > .icone { color: var(--ok); }
+.barre-haut > .bandeau.admin-ferme { color: var(--doux); }
+.barre-haut .etat-ombre { margin: 0 0 0 auto; }
+.etat-ombre { display: flex; justify-content: flex-end; }
 .etat-ombre a { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; text-decoration: none; background: var(--attention-fond); color: var(--attention); }
 .etat-ombre a::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
@@ -1039,7 +1049,9 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   .bandeau { padding: 8px 16px; }
   .bandeau.admin { flex-wrap: nowrap; }
   .bandeau.admin form { margin-left: auto; }
-  .etat-ombre { margin: -6px 0 10px; }
+  .barre-haut { padding: 4px 16px; flex-wrap: nowrap; }
+  .barre-haut > .bandeau.admin { flex-wrap: nowrap; }
+  .barre-haut > .bandeau.admin form { margin-left: 6px; }
   main { padding: 16px max(16px, env(safe-area-inset-right)) 18px max(16px, env(safe-area-inset-left)); }
   h1 { font-size: 1.25rem; }
   /* Rien ne dépasse de l'écran : mots longs coupés, blocs de code défilants. */
@@ -1389,6 +1401,21 @@ table.changements td:last-child { overflow-wrap: anywhere; }
 .onglets-machine .pastille { margin-left: 4px; padding: 0 7px; font-size: 11px; }
 /* Page Sondes en couleurs (retour du 19/11, SPEC § 70). */
 .resume-alertes .tuile.bon { border-left: 4px solid var(--ok); }
+/* Téléphone (SPEC § 224.6) : les compteurs prenaient tout le premier écran
+   (4 cases de 100 px) ; une ligne de pastilles « 2 Critiques », qui
+   gardent leur couleur et leur lien (filtre par gravité). */
+@media (max-width: 640px) {
+  .resume-alertes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .resume-alertes .tuile { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 11px; border-radius: 999px; border-left-width: 1px; }
+  .resume-alertes .tuile b { order: -1; display: inline; font-size: 15px; margin: 0; }
+  .resume-alertes .tuile small { color: var(--doux); font-size: 12.5px; }
+  .resume-alertes .tuile.critique, .resume-alertes .tuile.avert, .resume-alertes .tuile.info, .resume-alertes .tuile.bon { border-left: 1px solid var(--bord-doux); }
+  .resume-alertes .tuile::before { content: ""; order: -2; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--pale); }
+  .resume-alertes .tuile.critique::before { background: var(--erreur); }
+  .resume-alertes .tuile.avert::before { background: var(--attention-trait); }
+  .resume-alertes .tuile.info::before { background: var(--info); }
+  .resume-alertes .tuile.bon::before { background: var(--ok); }
+}
 .type-sonde { display: inline-flex; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .type-http { background: var(--info-fond); color: var(--info); }
 .type-tcp { background: rgba(105, 65, 198, .12); color: #7F56D9; }
@@ -3150,6 +3177,35 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 /* « Vérifier maintenant » et prochain contrôle sur la page Alertes (SPEC § 184). */
 .message.attention { border-color: var(--attention-trait); color: var(--attention); background: var(--attention-fond); }
 .table-alertes .prochain-controle { display: block; font-size: 11px; color: var(--doux); white-space: nowrap; margin-top: 2px; }
+/* SPEC § 224.5 : le compte à rebours sous chaque ligne faisait du bruit.
+   Ordinateur : visible au survol de la ligne ou au clavier (la place est
+   gardée : rien ne bouge). Écran tactile (pas de survol) : masqué ici, il
+   est sur la page de l'alerte (ligne « Prochain contrôle »). */
+@media (hover: hover) {
+  .table-alertes .prochain-controle { visibility: hidden; }
+  .table-alertes tr:hover .prochain-controle, .table-alertes tr:focus-within .prochain-controle { visibility: visible; }
+}
+@media (hover: none) { .table-alertes .prochain-controle { display: none; } }
+/* Colonnes alignées d'une machine à l'autre (SPEC § 224.5) : largeurs fixes,
+   au lieu de largeurs calculées pour chaque tableau selon son contenu. */
+@media (min-width: 900px) {
+  .groupe-alertes .table-alertes { table-layout: fixed; width: 100%; }
+  .groupe-alertes .table-alertes th:nth-child(1) { width: 130px; }
+  .groupe-alertes .table-alertes th:nth-child(3) { width: 150px; }
+  .groupe-alertes .table-alertes th:nth-child(4) { width: 150px; }
+  .groupe-alertes .table-alertes th:nth-child(5) { width: 360px; }
+  .groupe-alertes .table-alertes td:nth-child(2) { overflow-wrap: anywhere; }
+}
+@media (min-width: 900px) and (max-width: 1279px) {
+  .groupe-alertes .table-alertes th:nth-child(5) { width: 250px; }
+}
+/* Page d'une alerte (SPEC § 224.10) : actions sous le titre ; étiquettes
+   brutes repliées ; frise d'une seule ligne pour une règle oui/non. */
+.actions-tete-alerte { margin: 0 0 14px; }
+.actions-tete-alerte .actions-alerte { justify-content: flex-start; }
+details.etiquettes-brutes { margin: 8px 0 4px; font-size: 13px; }
+details.etiquettes-brutes summary { cursor: pointer; color: var(--doux); }
+.frise-une .frise-ligne { grid-template-columns: 1fr; border-bottom: 0; }
 
 /* Fil d'Ariane des pages de détail (SPEC § 193) : petit, au-dessus du titre. */
 .fil-ariane { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13px; color: var(--doux); }
@@ -3163,6 +3219,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .filtres-regles { margin-bottom: 8px; flex-wrap: wrap; }
 .filtres-regles input[type="search"] { flex: 1 1 260px; max-width: 420px; }
 .groupe-regles > summary .pastille { margin-left: 4px; }
+/* Groupes repliés (SPEC § 224.7) : une ligne serrée chacun, comme une
+   liste, au lieu de grandes cartes de 60 px. */
+details.groupe-regles:not([open]) { padding: 10px 16px; margin-bottom: 6px; }
+details.groupe-regles:not([open]) > summary strong { font-weight: 600; }
 .liste-regles tr.desactivee td:first-child > a:first-child { color: var(--pale); }
 .liste-regles td:last-child form.enligne { margin-right: 4px; }
 .cases-sauf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 4px 14px; }
@@ -3452,3 +3512,14 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 ::view-transition-old(barre), ::view-transition-old(nav-bas) { display: none; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 @media print { @view-transition { navigation: none; } }
+
+/* Onglets des réglages en deux niveaux (SPEC § 224.8) : rangée des groupes,
+   discrète (texte souligné pour le groupe ouvert), puis les onglets du
+   groupe. Sur téléphone, chaque rangée défile en largeur comme les onglets. */
+.onglets-reglages { margin: 0 0 16px; }
+.onglets-reglages .onglets { margin-bottom: 0; }
+.groupes-reglages { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; font-size: 13px; }
+.groupes-reglages a { color: var(--doux); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
+.groupes-reglages a:hover, .groupes-reglages a:focus-visible { color: var(--texte); }
+.groupes-reglages a.actif { color: var(--titres); font-weight: 600; border-bottom-color: var(--accent); }
+@media (max-width: 640px) { .groupes-reglages { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; } }

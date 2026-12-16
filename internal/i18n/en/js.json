@@ -214,5 +214,6 @@
   "écran vidé : les nouvelles requêtes s'affichent ici": "screen cleared: new requests show up here",
   "Filtrer sur ce pays (%s)": "Filter on this country (%s)",
   "aucune ligne à l'écran pour ce filtre : les nouvelles requêtes s'affichent ici": "no line on screen for this filter: new requests show up here",
-  "en attente du premier relevé": "waiting for the first reading"
+  "en attente du premier relevé": "waiting for the first reading",
+  "dans %s": "in %s"
 }

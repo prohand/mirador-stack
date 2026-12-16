@@ -57,6 +57,9 @@ type Alerte struct {
 	// AvecProcedure : la règle a un « Que faire » (montré sur la page de
 	// l'alerte, signalé d'une ligne dans le message). Non stocké.
 	AvecProcedure bool
+	// SansValeur : règle oui/non (ExprOuiNon) : sa valeur (0 ou 1) n'est
+	// pas écrite dans les messages (SPEC § 224.10). Non stocké.
+	SansValeur bool
 
 	vueLe   time.Time // dernière évaluation où la condition était vraie
 	aEcrire bool      // état changé depuis la dernière écriture en base
@@ -127,6 +130,7 @@ type etatRegle struct {
 	expr     parser.Expr
 	resume   *template.Template
 	descr    *template.Template
+	ouiNon   bool          // ExprOuiNon(def.Expr), calculé à la compilation
 	decalage time.Duration // étale les évaluations dans l'intervalle
 	// intervalle : rythme réel d'évaluation, celui de la règle sauf pour les
 	// règles à longue fenêtre et longue attente (intervalleEffectif).
@@ -302,6 +306,7 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 		}
 		r.resume, _ = compilerModele(d.Resume)
 		r.descr, _ = compilerModele(d.Description)
+		r.ouiNon = ExprOuiNon(d.Expr)
 		r.intervalle = intervalleEffectif(d, e)
 		r.decalage = decalage(d.Nom, r.intervalle)
 		r.prochain = prochaine(maintenant, r.intervalle, r.decalage)
@@ -861,6 +866,7 @@ func (m *Moteur) textes(r *etatRegle, a *Alerte) {
 	a.Resume = remplir(r.resume, r.def.Resume, mp, a.Valeur)
 	a.Description = remplir(r.descr, r.def.Description, mp, a.Valeur)
 	a.AvecProcedure = r.def.Procedure != ""
+	a.SansValeur = r.ouiNon
 }
 
 // resoudre (sous verrou) : fin d'une alerte active.

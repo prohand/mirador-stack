@@ -191,6 +191,8 @@ func (c *Console) etatVerification(q *req) {
 type prochainControle struct {
 	Dans, Tous int    // secondes restantes, intervalle de la règle (secondes)
 	Texte      string // texte affiché avant le script (« dans 42 s »)
+	// Intervalle : rythme réel de la règle (page d'une alerte, SPEC § 224.5).
+	Intervalle time.Duration
 }
 
 // prochainDe : nil si le moteur ne connaît pas la règle.
@@ -203,7 +205,7 @@ func (c *Console) prochainDe(regle string, t time.Time) *prochainControle {
 		return nil
 	}
 	dans := max(0, int(p.Sub(t).Round(time.Second)/time.Second))
-	return &prochainControle{Dans: dans, Tous: int(iv / time.Second), Texte: texteDans(dans)}
+	return &prochainControle{Dans: dans, Tous: int(iv / time.Second), Texte: texteDans(dans), Intervalle: iv}
 }
 
 // texteDans : « 42 s », « 2 min 05 s », « 1 h 00 » (même forme que le script).
