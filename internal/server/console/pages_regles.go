@@ -502,6 +502,14 @@ func regleDuFormulaire(q *req) (alertes.Regle, error) {
 	if err := errors.Join(e1, e2, e3, e4); err != nil {
 		return r, errors.New("durées illisibles (ex. 30s, 5m, 1h)")
 	}
+	// Marge de retour (SPEC § 224.11) : vide = sans marge ; virgule acceptée.
+	if m := strings.Replace(f("marge_retour"), ",", ".", 1); m != "" {
+		v, err := strconv.ParseFloat(m, 64)
+		if err != nil {
+			return r, errors.New("marge de retour illisible (ex. 5 ou 2.5)")
+		}
+		r.MargeRetour = v
+	}
 	for _, l := range strings.Split(f("etiquettes"), "\n") {
 		if l = strings.TrimSpace(l); l == "" {
 			continue

@@ -25,5 +25,10 @@
   "Raison : %s": "Reason: %s",
   "Raison": "Reason",
   "Sonde %s en échec": "Probe %s failed",
-  "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…) : la raison exacte est donnée dans le message et sur la page de l'alerte. Faite depuis %s.": "The check no longer passes (no response, wrong code, expected content missing…): the exact reason is given in the message and on the alert page. Run from %s."
+  "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…) : la raison exacte est donnée dans le message et sur la page de l'alerte. Faite depuis %s.": "The check no longer passes (no response, wrong code, expected content missing…): the exact reason is given in the message and on the alert page. Run from %s.",
+  "Marge de retour": "Recovery margin",
+  "Une alerte ouverte ne se ferme que si la valeur repasse le seuil de cette marge (ex. alerte au-dessus de 90, marge 5 : fin sous 85). Vide = sans marge.": "An open alert only closes once the value goes back past the threshold by this margin (e.g. alert above 90, margin 5: ends below 85). Empty = no margin.",
+  "marge de retour illisible (ex. 5 ou 2.5)": "unreadable recovery margin (e.g. 5 or 2.5)",
+  "marge de retour %g hors bornes (0 à %g)": "recovery margin %g out of range (0 to %g)",
+  "marge de retour impossible : la condition doit être une comparaison « > », « >= », « < » ou « <= » (sans « bool »)": "recovery margin impossible: the condition must be a “>”, “>=”, “<” or “<=” comparison (without “bool”)"
 }

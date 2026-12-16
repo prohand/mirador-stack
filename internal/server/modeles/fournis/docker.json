@@ -29,6 +29,7 @@
  "regles": [
   {
    "nom": "DockerConteneurMemoireSaturee",
+   "marge_retour": 3,
    "remplace": "ConteneurMemoireSaturee",
    "pour": "10m",
    "gravite": "warning",

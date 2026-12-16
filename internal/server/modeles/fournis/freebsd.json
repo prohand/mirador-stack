@@ -57,6 +57,7 @@
  "regles": [
   {
    "nom": "FreeBSDCpuEleve",
+   "marge_retour": 5,
    "remplace": "CpuEleve",
    "pour": "1m",
    "gravite": "warning",
@@ -73,6 +74,7 @@
   },
   {
    "nom": "FreeBSDMemoireFaible",
+   "marge_retour": 3,
    "remplace": "MemoireFaible",
    "pour": "10m",
    "gravite": "warning",
@@ -81,6 +83,7 @@
   },
   {
    "nom": "FreeBSDDisqueFaible",
+   "marge_retour": 2,
    "remplace": "DisqueFaible",
    "pour": "5m",
    "gravite": "warning",
@@ -89,6 +92,7 @@
   },
   {
    "nom": "FreeBSDInodesFaibles",
+   "marge_retour": 2,
    "remplace": "InodesFaibles",
    "pour": "15m",
    "gravite": "warning",

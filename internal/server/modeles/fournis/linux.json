@@ -94,6 +94,7 @@
  "regles": [
   {
    "nom": "LinuxCpuEleve",
+   "marge_retour": 5,
    "remplace": "CpuEleve",
    "pour": "1m",
    "gravite": "warning",
@@ -110,6 +111,7 @@
   },
   {
    "nom": "LinuxMemoireFaible",
+   "marge_retour": 3,
    "remplace": "MemoireFaible",
    "pour": "10m",
    "gravite": "warning",
@@ -118,6 +120,7 @@
   },
   {
    "nom": "LinuxDisqueFaible",
+   "marge_retour": 2,
    "remplace": "DisqueFaible",
    "pour": "5m",
    "gravite": "warning",
@@ -126,6 +129,7 @@
   },
   {
    "nom": "LinuxInodesFaibles",
+   "marge_retour": 2,
    "remplace": "InodesFaibles",
    "pour": "15m",
    "gravite": "warning",
@@ -175,6 +179,7 @@
   },
   {
    "nom": "LinuxIoDisqueSature",
+   "marge_retour": 5,
    "remplace": "IoDisqueSature",
    "pour": "15m",
    "gravite": "warning",

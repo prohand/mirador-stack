@@ -161,6 +161,7 @@
 <div class="ligne"><label>{{t "Évaluée toutes les"}} <input name="intervalle" value="{{.D.R.Intervalle}}" maxlength="10" size="6"></label>
 <label>{{t "Pendant au moins"}} <input name="pour" value="{{.D.R.Pour}}" maxlength="10" size="6"></label>
 <label>{{t "Garder active encore"}} <input name="garder" value="{{.D.R.Garder}}" maxlength="10" size="6"></label>
+<label title="{{t "Une alerte ouverte ne se ferme que si la valeur repasse le seuil de cette marge (ex. alerte au-dessus de 90, marge 5 : fin sous 85). Vide = sans marge."}}">{{t "Marge de retour"}} <input name="marge_retour" value="{{if .D.R.MargeRetour}}{{.D.R.MargeRetour}}{{end}}" inputmode="decimal" maxlength="12" size="6" placeholder="{{t "aucune"}}"></label>
 <label>{{t "Gravité"}} <select name="gravite">{{$g := .D.R.Gravite}}<option value="critical" {{if egal $g "critical"}}selected{{end}}>{{t "Critique"}}</option><option value="warning" {{if egal $g "warning"}}selected{{end}}>{{t "Avertissement"}}</option><option value="info" {{if egal $g "info"}}selected{{end}}>{{t "Info"}}</option></select></label></div>
 <fieldset class="bloc-absence"><legend>{{t "Si les données disparaissent"}}</legend>
 <p class="aide">{{t "La machine de l'alerte (étiquette"}} <code>instance</code>{{t ") n'envoie plus rien : machine éteinte, lien coupé, agent ou collecteur arrêté."}}</p>

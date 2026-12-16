@@ -50,6 +50,7 @@
  "regles": [
   {
    "nom": "WindowsCpuEleve",
+   "marge_retour": 5,
    "remplace": "CpuEleve",
    "pour": "1m",
    "gravite": "warning",
@@ -58,6 +59,7 @@
   },
   {
    "nom": "WindowsMemoireFaible",
+   "marge_retour": 3,
    "remplace": "MemoireFaible",
    "pour": "10m",
    "gravite": "warning",
@@ -66,6 +68,7 @@
   },
   {
    "nom": "WindowsMemoireEngagee",
+   "marge_retour": 3,
    "pour": "15m",
    "gravite": "warning",
    "expr": "windows_memory_commit_bytes / windows_memory_commit_limit_bytes * 100 > $engagee_pct",
@@ -73,6 +76,7 @@
   },
   {
    "nom": "WindowsDisqueFaible",
+   "marge_retour": 2,
    "remplace": "DisqueFaible",
    "pour": "5m",
    "gravite": "warning",

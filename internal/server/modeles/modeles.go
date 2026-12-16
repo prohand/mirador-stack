@@ -96,6 +96,10 @@ type RegleModele struct {
 	// Etiquettes : ajoutées à l'alerte (ex. via=collecteur, pour la
 	// sourdine quand le collecteur est muet).
 	Etiquettes map[string]string `json:"etiquettes,omitempty"`
+	// MargeRetour : seuil de retour (SPEC § 224.11), dans l'unité du
+	// paramètre : l'alerte ne se ferme qu'une fois la valeur revenue de
+	// cette marge de l'autre côté du seuil. 0 = sans marge.
+	MargeRetour float64 `json:"marge_retour,omitempty"`
 }
 
 var (
@@ -236,7 +240,7 @@ func (m *Modele) RegleAlerte(r RegleModele) alertes.Regle {
 	}
 	return alertes.Regle{Nom: r.Nom, Groupe: "modele_" + strings.ReplaceAll(m.Nom, "-", "_"), Intervalle: intervalle,
 		Expr: m.ExprRegle(r), Pour: pour, Gravite: r.Gravite, Resume: r.Resume, Description: r.Description, Etiquettes: r.Etiquettes,
-		Active: true, Origine: "modele:" + m.Nom,
+		Active: true, Origine: "modele:" + m.Nom, MargeRetour: r.MargeRetour,
 		Note: "Modèle « " + m.Titre + " » : seuils réglables par groupe et par machine (page de la machine)"}
 }
 

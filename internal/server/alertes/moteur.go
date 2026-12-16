@@ -131,6 +131,9 @@ type etatRegle struct {
 	resume   *template.Template
 	descr    *template.Template
 	ouiNon   bool          // ExprOuiNon(def.Expr), calculé à la compilation
+	// retour : expression de retour (marge de retour, SPEC § 224.11),
+	// vide sans marge.
+	retour string
 	decalage time.Duration // étale les évaluations dans l'intervalle
 	// intervalle : rythme réel d'évaluation, celui de la règle sauf pour les
 	// règles à longue fenêtre et longue attente (intervalleEffectif).
@@ -307,6 +310,10 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 		r.resume, _ = compilerModele(d.Resume)
 		r.descr, _ = compilerModele(d.Description)
 		r.ouiNon = ExprOuiNon(d.Expr)
+		r.retour = ""
+		if d.MargeRetour > 0 {
+			r.retour, _ = ExprRetour(d.Expr, d.MargeRetour) // validée à l'enregistrement
+		}
 		r.intervalle = intervalleEffectif(d, e)
 		r.decalage = decalage(d.Nom, r.intervalle)
 		r.prochain = prochaine(maintenant, r.intervalle, r.decalage)
@@ -676,8 +683,20 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	// Recharger peut remplacer r.def et r.expr pendant ce temps.
 	m.mu.Lock()
 	def, expr, sauf, cibles := r.def, r.expr, r.sauf, m.cibles
+	exprRetour := ""
+	if r.retour != "" && r.aDesActives() {
+		exprRetour = r.retour
+	}
 	m.mu.Unlock()
 	res, err := m.requete(ctx, m.exprEvaluee(&def), ts)
+	// Marge de retour (SPEC § 224.11) : séries encore au-delà du seuil de
+	// retour ; elles gardent ouvertes leurs alertes déjà actives.
+	var resRetour []resultat
+	if err == nil && exprRetour != "" {
+		dr := def
+		dr.Expr = exprRetour
+		resRetour, err = m.requete(ctx, m.exprEvaluee(&dr), ts)
+	}
 	// « Ouvrir » (SPEC § 46) : machines qui avaient des données pour cette
 	// règle peu avant. Requête faite seulement pour ces règles (rares).
 	var recentes []string
@@ -746,6 +765,20 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		if a.Etat == Active {
 			m.textes(r, a)
 		}
+	}
+	for _, x := range resRetour {
+		etq := etiquettesAlerte(x.etq, &r.def)
+		h := etq.Hash()
+		a := r.alertes[h]
+		if vues[h] || a == nil || a.Etat != Active || exclue(etq.Get("instance"), sauf, cibles) || m.retiree(etq) {
+			continue
+		}
+		vues[h] = true // pas encore revenue sous le seuil de retour
+		a.Valeur, a.vueLe, a.AbsenteDepuis = x.valeur, ts, time.Time{}
+		if x.valeur > a.ValeurMax || math.IsNaN(a.ValeurMax) {
+			a.ValeurMax = x.valeur
+		}
+		m.textes(r, a)
 	}
 	for h, a := range r.alertes {
 		if vues[h] {
@@ -1070,4 +1103,14 @@ func (m *Moteur) exprEvaluee(r *Regle) string {
 	}
 	serie := `mirador_machine_regle_remplacee{regle="` + r.Nom + `"}`
 	return "((" + r.Expr + ") unless on (instance) " + serie + ") unless on (instance) group(" + serie + ")"
+}
+
+// aDesActives (sous verrou) : la règle a au moins une alerte active.
+func (r *etatRegle) aDesActives() bool {
+	for _, a := range r.alertes {
+		if a.Etat == Active {
+			return true
+		}
+	}
+	return false
 }
