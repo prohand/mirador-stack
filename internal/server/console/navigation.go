@@ -76,8 +76,14 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 	case "tasks":
 		fil = []lienFil{l("Machines", "/machines"), l("Tâches planifiées", "/tasks")}
 	case "rules":
-		if s[1] == "edit" { // Nouvelle règle et Modifications : onglets de Règles
+		switch s[1] {
+		case "edit": // une règle (sans onglets : SPEC § 227.2)
 			fil = []lienFil{l("Règles", "/rules")}
+		case "except": // machines exclues : Règles › la règle
+			fil = []lienFil{l("Règles", "/rules")}
+			if len(s) >= 3 {
+				fil = append(fil, lienFil{q.T(libelleRegle(s[2])), "/rules/edit/" + url.PathEscape(s[2])})
+			}
 		}
 	case "dashboards":
 		fil = []lienFil{l("Tableaux", "/dashboards")}

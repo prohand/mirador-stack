@@ -561,8 +561,9 @@ func NomsAnciens(ctx context.Context, db *sql.DB) (map[string]string, error) {
 	return out, rows.Err()
 }
 
-// Supprimer efface une machine et ses tokens (l'historique des métriques
-// est effacé à part, sur demande ; les logs partent avec la rétention).
+// Supprimer efface une machine, ses tokens et tout ce qui est rangé sous
+// son numéro ou son nom (SPEC § 228). L'historique des métriques et les
+// logs sont traités à part, au choix de l'administrateur (console).
 func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.Time) error {
 	return changer(ctx, db, nom, qui, "supprimer_machine", "", maintenant, func(tx *sql.Tx, id int64) error {
 		// Sondes faites depuis ce collecteur : refus (relecture du 21/11 :
@@ -585,8 +586,44 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 		if _, err := tx.ExecContext(ctx, `DELETE FROM machines WHERE id = ?`, id); err != nil {
 			return err
 		}
-		return oublierRestes(ctx, tx, id)
+		if err := oublierRestes(ctx, tx, id); err != nil {
+			return err
+		}
+		return oublierParNom(ctx, tx, nom)
 	})
+}
+
+// oublierParNom : ce qui est rangé sous le NOM de la machine (pas son
+// numéro), dans la même transaction que la suppression (SPEC § 228.1) :
+//   - tâches planifiées lues par l'agent et leurs exécutions (une tâche
+//     « ping », créée à la main, est gardée mais détachée de la machine) ;
+//   - adresses SSH vues et adresses SSH « connues » propres à la machine
+//     (celles valables pour toutes les machines restent) ;
+//   - historique des changements (paquets, noyau, redémarrages…) et son
+//     état de comparaison (clés « type|machine|… »).
+//
+// Avant, ces lignes restaient : une nouvelle machine du même nom en
+// héritait (anciennes tâches « en retard », anciennes adresses SSH).
+func oublierParNom(ctx context.Context, tx *sql.Tx, nom string) error {
+	for _, r := range []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM taches_executions WHERE cle IN (SELECT cle FROM taches WHERE machine = ? AND source != 'ping')`, []any{nom}},
+		{`DELETE FROM taches WHERE machine = ? AND source != 'ping'`, []any{nom}},
+		{`UPDATE taches SET machine = '' WHERE machine = ? AND source = 'ping'`, []any{nom}},
+		{`DELETE FROM ssh_adresses WHERE machine = ?`, []any{nom}},
+		{`DELETE FROM ssh_connues WHERE machine = ?`, []any{nom}},
+		{`DELETE FROM changements WHERE machine = ?`, []any{nom}},
+		// Clé « type|machine » ou « type|machine|… » : le 2e morceau seul.
+		{`DELETE FROM changements_etat WHERE substr(cle, instr(cle, '|') + 1) = ?
+			OR substr(cle, instr(cle, '|') + 1, length(?) + 1) = ? || '|'`, []any{nom, nom, nom}},
+	} {
+		if _, err := tx.ExecContext(ctx, r.sql, r.args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // idNeuf : numéro d'une nouvelle machine, jamais déjà donné (migration

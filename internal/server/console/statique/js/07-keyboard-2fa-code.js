@@ -6,7 +6,10 @@
 // Raccourcis clavier (SPEC § 182, revue de l'interface, A9) :
 //   « ⌘ K » affiché sur Mac (Ctrl+K y marche aussi) ;
 //   « / » : aller au premier champ de filtre visible de la page ;
-//   « ? » : liste des raccourcis.
+//   « ? » : liste des raccourcis ;
+//   « g » puis « v », « m », « a », « l » : Vue d'ensemble, Machines,
+//   Alertes, Logs (SPEC § 227.8 ; seulement si la page est au menu) ;
+//   « j » / « k » : machine suivante / précédente sur sa fiche (§ 227.7).
 // Jamais pendant une saisie (champ, liste, zone de texte) ni avec Ctrl, Alt
 // ou ⌘, pour ne pas gêner la frappe ni les raccourcis du navigateur.
 (function () {
@@ -28,6 +31,7 @@
     }
     return null;
   }
+  var attenteG = 0, ALLER = { v: "/", m: "/machines", a: "/alerts", l: "/logs" };
   var boite = null;
   function aide() {
     if (!boite) {
@@ -40,6 +44,11 @@
       [[mac ? "⌘ K" : "Ctrl K", T("Aller à une machine, un tableau ou une page")],
        ["/", T("Aller au champ de filtre de la page")],
        ["?", T("Afficher cette liste")],
+       ["g v", T("Aller à la vue d'ensemble")],
+       ["g m", T("Aller aux machines")],
+       ["g a", T("Aller aux alertes")],
+       ["g l", T("Aller aux logs")],
+       ["j / k", T("Machine suivante / précédente (sur sa fiche)")],
        [T("Échap"), T("Fermer une boîte ou un panneau")]].forEach(function (r) {
         var dt = document.createElement("dt"), k = document.createElement("kbd"), dd = document.createElement("dd");
         k.textContent = r[0]; dt.appendChild(k); dd.textContent = r[1];
@@ -64,6 +73,17 @@
     } else if (e.key === "?") {
       e.preventDefault();
       aide();
+    } else if (attenteG && Date.now() - attenteG < 1500 && ALLER[e.key]) {
+      // « g » puis une lettre : la page n'est ouverte que si elle est au
+      // menu (droits du compte, module activé).
+      attenteG = 0;
+      var lien = document.querySelector('.barre nav a[href="' + ALLER[e.key] + '"]');
+      if (lien) { e.preventDefault(); window.location.href = lien.href; }
+    } else if (e.key === "g") {
+      attenteG = Date.now();
+    } else if (e.key === "j" || e.key === "k") {
+      var v = document.querySelector('main .voisines a[rel="' + (e.key === "j" ? "next" : "prev") + '"]');
+      if (v) { e.preventDefault(); window.location.href = v.href; }
     }
   });
 })();

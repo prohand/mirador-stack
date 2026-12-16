@@ -3666,3 +3666,48 @@ nav.edition .groupe-bascule .icone { display: none; }
 .replier:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .replier .fleche { transition: none; } }
 @media (pointer: coarse) { .replier { width: 44px; height: 44px; } } /* cible au doigt (règle plus haut) */
+
+/* ---- SPEC § 227 : navigation et cohérence ---- */
+/* Fiche sonde / conteneur / application : liens vers d'autres pages, en
+   simples liens (avant : en forme d'onglets, alors qu'ils quittaient la page). */
+.liens-fiche { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 18px; font-size: 13.5px; }
+.liens-fiche a { text-decoration: none; font-weight: 500; }
+.liens-fiche a:hover { text-decoration: underline; }
+/* Retour arrière sans saut (SPEC § 227.4) : la carte « En ce moment »
+   grandissait de ~450 px au premier relevé (courbes en direct + 10
+   processus), ce qui décalait la position rendue par le navigateur.
+   Leur place est gardée dès le chargement, tant que le direct n'est pas
+   arrêté (en cas d'échec, la place est rendue). */
+.ecm-graphe.vide { visibility: hidden; }
+.direct.arrete .ecm-graphe.vide { display: none; }
+.direct[data-direct]:not(.arrete) .ecm-proc[open] .defile { min-height: 304px; }
+/* Machine précédente / suivante sur la fiche (SPEC § 227.7). */
+.voisines { display: inline-flex; gap: 4px; margin-left: 8px; }
+.voisines .bouton { min-width: 36px; padding: 0 10px; justify-content: center; font-size: 18px; line-height: 1; }
+.voisines .inactif { opacity: .4; cursor: default; }
+.titre-machine .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* En-tête commun des fiches (SPEC § 227.9) : machine, sonde, conteneur,
+   application, alerte : « .titre-page » partout (nom + état, petite ligne
+   grise dessous, actions). */
+.titre-page .titre-ligne { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.titre-page.fiche-tete { margin-bottom: 12px; }
+.titre-alerte { margin-bottom: 14px; }
+.titre-alerte .actions { margin-left: 0; flex-basis: 100%; }
+.titre-page .actions-tete-alerte { margin: 0; }
+/* Un seul style par niveau (SPEC § 227.10) : la barre d'onglets d'une
+   page a la forme « pastilles » (.onglets) ; un choix à l'intérieur de la
+   page (vue, période, page d'un groupe de réglages) a la forme « segment ».
+   Les onglets soulignés (groupes de Réglages, vues des Logs) disparaissent. */
+.groupes-reglages { gap: 2px; margin: 0 0 10px; font-size: inherit; }
+.groupes-reglages a { padding: 6px 14px; border-bottom: 0; color: var(--doux); }
+.groupes-reglages a.actif { color: var(--texte); border-bottom: 0; }
+.pages-reglages { flex-wrap: wrap; max-width: 100%; }
+@media (max-width: 640px) { .pages-reglages { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; } }
+.logs-onglets { display: inline-flex; gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: var(--survol); max-width: 100%; overflow-x: auto; }
+.logs-onglets a { padding: 5px 12px; font-size: 13px; border: 0; border-radius: 8px; margin: 0; white-space: nowrap; }
+.logs-onglets a.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.periode-dispo { margin: 0 0 18px; }
+/* Suppression d'une machine (SPEC § 228) : choix pour ses logs. */
+.choix-logs { border: 0; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
+.choix-logs legend { font-weight: 600; font-size: 13px; padding: 0; margin-bottom: 2px; }
+form.pile > p.aide { margin: 0; }

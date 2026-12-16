@@ -34,7 +34,7 @@
 <tr><th>{{t "Clé(s) de signature"}}</th><td>{{range $i, $k := .Cles}}{{if $i}} · {{end}}<code>{{$k}}</code>{{end}} <small class="doux">{{t "(empreintes : comparer avec Mises à jour des agents)"}}</small></td></tr>
 <tr><th>{{t "Attente du démarrage"}}</th><td>{{tf "%s avant le retour automatique" (t .Delai)}}</td></tr>
 <tr><th>{{t "Version notée par le service"}}</th><td>{{if .Installee}}{{.Installee}}{{else}}—{{end}}</td></tr>
-<tr><th>mirador-maj-serveur</th><td>{{.Version}} · {{t "contrôlé"}} {{depuisS .Le}}</td></tr>
+<tr><th>mirador-maj-serveur</th><td>{{.Version}} · {{t "contrôlé"}} {{quandS .Le}}</td></tr>
 </tbody></table></div>
 {{if .Problemes}}<ul class="message erreur">{{range .Problemes}}<li>{{t .}}</li>{{end}}</ul>{{end}}
 {{else}}<p class="vide">{{t "Pas encore de réglages reçus du service : sur le VPS,"}} <code>sudo mirador-maj-serveur verifier -config /etc/mirador-maj-serveur.conf</code>.</p>{{end}}

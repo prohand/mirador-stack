@@ -121,6 +121,13 @@ type Moteur struct {
 	vus map[string]map[string]int64
 	// heuresVues : tampon de oublierValeurs (évite une allocation).
 	heuresVues []int64
+
+	// masques : machines dont les logs sont cachés (machine supprimée,
+	// SPEC § 228) : nom → lignes cachées jusqu'à cet instant (ms), gardé
+	// dans masques.json ; oublié quand la rétention a tout effacé.
+	masques map[string]int64
+	// Effaces : lignes retirées par la réécriture des segments (Effacer).
+	Effaces atomic.Uint64
 }
 
 // ChampsListes : champs dont les valeurs vues sont gardées pour les listes.
@@ -246,6 +253,7 @@ func Ouvrir(opt Options) (*Moteur, error) {
 	if err := m.relire(); err != nil {
 		return nil, err
 	}
+	m.chargerMasques()
 	m.fin.Add(1)
 	go m.boucle()
 	return m, nil
@@ -523,14 +531,10 @@ func (m *Moteur) lignesEnCours() []stockage.Ligne {
 	return out
 }
 
-// viderPartition écrit le bloc en cours d'une partition (m.mu tenu).
-func (m *Moteur) viderPartition(p int) error {
-	if len(m.enCours[p].lignes) == 0 {
-		return nil
-	}
-	// Le tampon n'est vidé qu'après l'écriture réussie (revue du 29/11, S1) :
-	// avant, un disque plein perdait des lignes déjà acquittées.
-	lignes := m.enCours[p].lignes
+// encoderBloc : bloc complet (en-tête et données compressées) des lignes,
+// prêt à écrire, avec sa période. Sert à l'écriture courante et à la
+// réécriture d'un segment (effacement des logs d'une machine, SPEC § 228).
+func (m *Moteur) encoderBloc(lignes []stockage.Ligne) (b []byte, tmin, tmax int64) {
 	e := &entete{tmin: lignes[0].T, tmax: lignes[0].T, lignes: len(lignes), index: map[string][]string{}}
 	valeurs := map[string]map[string]struct{}{}
 	motsBloc := map[string]struct{}{}
@@ -581,18 +585,30 @@ func (m *Moteur) viderPartition(p int) error {
 	e.brut, e.compresse = len(brut), len(donnees)
 	e.crcDonnees = crc32.Checksum(donnees, crc)
 	tete := encoderEntete(e)
+	return append(tete, donnees...), e.tmin, e.tmax
+}
+
+// viderPartition écrit le bloc en cours d'une partition (m.mu tenu).
+func (m *Moteur) viderPartition(p int) error {
+	if len(m.enCours[p].lignes) == 0 {
+		return nil
+	}
+	// Le tampon n'est vidé qu'après l'écriture réussie (revue du 29/11, S1) :
+	// avant, un disque plein perdait des lignes déjà acquittées.
+	lignes := m.enCours[p].lignes
+	bloc1, tmin, tmax := m.encoderBloc(lignes)
 
 	f, err := m.fichierCourant()
 	if err != nil {
 		return m.echecEcriture(err)
 	}
 	// Une seule écriture : en-tête et données ensemble.
-	if _, err := ecrireBloc(f.f, append(tete, donnees...)); err != nil {
+	if _, err := ecrireBloc(f.f, bloc1); err != nil {
 		m.effacerEcriture(f)
 		return m.echecEcriture(err)
 	}
-	f.ajouterBloc(bloc{pos: f.taille, tmin: e.tmin, tmax: e.tmax})
-	f.taille += int64(len(tete) + len(donnees))
+	f.ajouterBloc(bloc{pos: f.taille, tmin: tmin, tmax: tmax})
+	f.taille += int64(len(bloc1))
 	m.enCours[p] = tampon{}
 	m.Blocs.Add(1)
 	m.Sante.Reussite(m.opt.Maintenant())
@@ -771,9 +787,15 @@ func (m *Moteur) Segments() ([]Segment, error) {
 	if err := m.viderVerrou(); err != nil {
 		return nil, err
 	}
-	out := make([]Segment, 0, len(m.fichiers))
+	out := make([]Segment, 0, len(m.fichiers)+1)
 	for _, f := range m.fichiers {
 		out = append(out, Segment{Nom: filepath.Base(f.chemin), Chemin: f.chemin, Taille: f.taille})
+	}
+	// Logs cachés (SPEC § 228) : sauvegardés avec les segments, sinon une
+	// restauration les ferait réapparaître.
+	chemin := filepath.Join(m.opt.Dossier, fichierMasques)
+	if info, err := os.Stat(chemin); err == nil && info.Mode().IsRegular() {
+		out = append(out, Segment{Nom: fichierMasques, Chemin: chemin, Taille: info.Size()})
 	}
 	return out, nil
 }

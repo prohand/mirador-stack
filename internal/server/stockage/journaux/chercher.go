@@ -82,6 +82,7 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 
 	filtre := nouveauFiltre(r)
 	candidats, enCours := m.candidats(r)
+	filtre.masques = m.copieMasques()
 	// Le bloc pas encore écrit est cherché aussi (logs des 30 dernières secondes).
 	for i := range enCours {
 		if filtre.garde(&enCours[i]) {
@@ -233,6 +234,7 @@ type filtre struct {
 	r        Requete
 	mots     []string
 	contient string
+	masques  map[string]int64 // machine → lignes cachées jusqu'à (ms), SPEC § 228
 }
 
 func nouveauFiltre(r Requete) *filtre {
@@ -270,6 +272,9 @@ func (f *filtre) blocPossible(e *entete) bool {
 func (f *filtre) garde(l *stockage.Ligne) bool {
 	if l.T < f.r.Debut || l.T > f.r.Fin {
 		return false
+	}
+	if jusqu, ok := f.masques[l.Champs["host"]]; ok && l.T <= jusqu {
+		return false // machine supprimée, logs cachés
 	}
 	for nom, v := range f.r.Champs {
 		if x := l.Champs[nom]; x != v && !slices.Contains(f.r.Variantes[nom], x) {

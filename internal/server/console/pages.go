@@ -884,9 +884,12 @@ type donneesMachine struct {
 	TraficWeb     *vueTraficWebMachine // bloc « Trafic web » (SPEC § 219.8), module coché
 	// Direct (SPEC § 97) : "ok" (bloc « En direct »), "ancien" (agent trop
 	// ancien : le bloc le dit), "" (pas de direct : collecteur, serveur sans direct).
-	Direct    string
-	Modeles   vueModeles // bloc « Modèles » (SPEC § 24)
-	Ingestion string     // adresse d'ingestion (commande de réinstallation)
+	Direct string
+	// Machines voisines (SPEC § 227.7) : précédente et suivante dans la
+	// liste des machines approuvées (ordre des noms), "" au bout.
+	Precedente, Suivante string
+	Modeles              vueModeles // bloc « Modèles » (SPEC § 24)
+	Ingestion            string     // adresse d'ingestion (commande de réinstallation)
 	// Collecteur (SPEC § 23.13) : équipements relevés et machines qu'on peut
 	// lui rattacher ; pour un équipement : le collecteur qui le relève.
 	Collecteur  bool
@@ -994,6 +997,31 @@ func (c *Console) machine(q *req) (flotte.InfoMachine, bool) {
 	return flotte.InfoMachine{}, false
 }
 
+// machinesVoisines : machines approuvées juste avant et juste après nom
+// (liste déjà triée par nom, limitée au périmètre du compte), pour aller
+// de fiche en fiche sans repasser par la liste (SPEC § 227.7).
+func machinesVoisines(ms []flotte.InfoMachine, nom string) (avant, apres string) {
+	vu := false
+	for _, m := range ms {
+		if m.Statut != "approuvee" {
+			continue
+		}
+		if m.Nom == nom {
+			vu = true
+			continue
+		}
+		if !vu {
+			avant = m.Nom
+		} else {
+			return avant, m.Nom
+		}
+	}
+	if !vu { // machine en attente ou refusée : pas de voisines
+		return "", ""
+	}
+	return avant, ""
+}
+
 func (c *Console) pageMachine(q *req) {
 	m, ok := c.machine(q)
 	if !ok {
@@ -1004,6 +1032,9 @@ func (c *Console) pageMachine(q *req) {
 	d := donneesMachine{Listes: c.lireListes(q.r.Context()), M: vueMachine{InfoMachine: m, Muette: q.t.Sub(time.Unix(m.VuLe, 0)) > delaiMuette},
 		Periodes: periodesProposees}
 	d.HoteIngestion = hoteReglage(lireInterface(ctx, c.db).Ingestion)
+	if ms, err := c.machines(ctx); err == nil {
+		d.Precedente, d.Suivante = machinesVoisines(ms, m.Nom)
+	}
 	d.M.AutreAdresse = autreAdresse(m.AdresseVue, d.HoteIngestion)
 	d.Alertes, d.Attente = separerAttente(c.alertesEnCours(m.Nom))
 	d.Alertes, d.Prises = separerPrises(d.Alertes)
@@ -1493,13 +1524,7 @@ func (c *Console) postMachine(q *req) {
 			ok = fmt.Sprintf("%s rattaché : le collecteur reçoit sa nouvelle liste tout de suite", eq)
 		}
 	case "supprimer":
-		err = flotte.Supprimer(ctx, c.db, nom, q.qui(), q.t)
-		if err == nil && f("historique") != "" && c.opt.Metriques != nil {
-			err = c.opt.Metriques.Effacer(ctx, labels.MustNewMatcher(labels.MatchEqual, "instance", nom))
-			ok = "machine et historique des métriques supprimés (les logs partent avec leur rétention)"
-		} else if err == nil {
-			ok = "machine supprimée (historique gardé)"
-		}
+		ok, err = c.supprimerMachine(ctx, q, nom, f("historique") != "", f("logs"))
 		vers = "/machines"
 	default:
 		err = errors.New("action inconnue")
@@ -1521,6 +1546,62 @@ func (c *Console) postMachine(q *req) {
 		c.oublierRetirees() // et ses données ne sont plus lues (SPEC § 160)
 	}
 	c.retour(q, vers, err, ok)
+}
+
+// supprimerMachine : la machine et ce qui est rangé sous son numéro ou son
+// nom (flotte.Supprimer, SPEC § 228), puis, au choix : son historique de
+// métriques, et ses logs (« garder », « cacher » tout de suite, ou
+// « effacer » du disque en fond). Ses anciens noms sont visés aussi : ses
+// logs et courbes d'avant un renommage lui appartiennent.
+func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metriques bool, logs string) (string, error) {
+	noms := []string{nom}
+	if id, err := flotte.IDMachine(ctx, c.db, nom); err == nil {
+		anciens, _ := flotte.AnciensNoms(ctx, c.db, id)
+		noms = append(noms, anciens...)
+	}
+	if err := flotte.Supprimer(ctx, c.db, nom, q.qui(), q.t); err != nil {
+		return "", err
+	}
+	var faits []string
+	if metriques && c.opt.Metriques != nil {
+		motif := make([]string, len(noms))
+		for i, n := range noms {
+			motif[i] = regexp.QuoteMeta(n)
+		}
+		if err := c.opt.Metriques.Effacer(ctx, labels.MustNewMatcher(labels.MatchRegexp, "instance", strings.Join(motif, "|"))); err != nil {
+			return "", err
+		}
+		faits = append(faits, "métriques effacées")
+	}
+	if c.opt.Logs != nil {
+		for _, n := range noms {
+			var err error
+			switch logs {
+			case "effacer":
+				err = c.opt.Logs.Effacer(n, q.t)
+			case "garder":
+			default: // « cacher » (choix proposé d'office)
+				err = c.opt.Logs.Masquer(n, q.t)
+			}
+			if err != nil {
+				return "", err
+			}
+		}
+		switch logs {
+		case "effacer":
+			faits = append(faits, "logs cachés, effacement du disque en cours")
+		case "garder":
+			faits = append(faits, "logs gardés jusqu'à la fin de leur conservation")
+		default:
+			faits = append(faits, "logs cachés")
+		}
+	}
+	if len(faits) == 0 {
+		return "machine supprimée", nil
+	}
+	// Modèle traduit (« machine supprimée : %s ») ; la valeur, jointe ici,
+	// est elle-même une phrase du catalogue (6 combinaisons possibles).
+	return fmt.Sprintf("machine supprimée : %s", strings.Join(faits, ", ")), nil
 }
 
 // --- Mises à jour des agents --------------------------------------------------------

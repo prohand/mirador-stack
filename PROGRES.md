@@ -3542,6 +3542,27 @@ Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
 Tests : `go test ./internal/...` passent ; `make verif` OK ; captures
 ordinateur, téléphone, sombre et compact.
 
+## Navigation, cohérence et suppression d'une machine (SPEC § 227, § 228) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Retour arrière sur la fiche machine (défilé à 1 200 px) | 1 649 px | 1 204 px | pas de saut ✅ |
+| CSS (compressé) | 63 549 o | 64 480 o | +0,9 Ko, mis en cache ✅ |
+| JS | — | +70 lignes (filtres dans l'adresse, raccourcis) | ✅ |
+| Règles / Logs (transfert, analyse) | 14 / 15–19 Ko, 31–55 ms | inchangé | chargement à la demande inutile ✅ |
+| Effacer les logs d'une machine, 1 jour (1,4 M lignes) | — | 2,4 s, 2,2 s CPU, en fond | une fois, sans bloquer ✅ |
+| Cacher les logs | — | une entrée par machine | ✅ |
+| Serveur (RAM, requêtes) | — | rien en plus | ✅ |
+
+À valider : liens « Voir aussi », titres alignés, ‹ › et touches J/K,
+« g » + lettre, onglets en pastilles / segments, dates au survol ;
+formulaire de suppression (métriques cochées, logs « cacher » d'office).
+
+Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
+retour arrière, filtres dans l'adresse, raccourcis, captures.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

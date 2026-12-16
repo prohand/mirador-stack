@@ -75,7 +75,7 @@ var entreesMenu = []entreeMenu{
 	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 2, Fixe: true},
 	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 2, Admin: true},
 	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 2, Admin: true, Fixe: true},
-	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Audit", Groupe: 2},
+	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Journal d'audit", Court: "Audit", Groupe: 2},
 }
 
 // basDefaut : raccourcis de la barre du bas du téléphone.

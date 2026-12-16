@@ -216,5 +216,10 @@
   "aucune ligne à l'écran pour ce filtre : les nouvelles requêtes s'affichent ici": "no line on screen for this filter: new requests show up here",
   "en attente du premier relevé": "waiting for the first reading",
   "dans %s": "in %s",
-  "Afficher ou masquer Conteneurs, Tâches et Applications": "Show or hide Containers, Tasks and Applications"
+  "Afficher ou masquer Conteneurs, Tâches et Applications": "Show or hide Containers, Tasks and Applications",
+  "Aller à la vue d'ensemble": "Go to the overview",
+  "Aller aux machines": "Go to machines",
+  "Aller aux alertes": "Go to alerts",
+  "Aller aux logs": "Go to logs",
+  "Machine suivante / précédente (sur sa fiche)": "Next / previous machine (on its page)"
 }

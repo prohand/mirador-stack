@@ -65,7 +65,7 @@
 <h2>{{t "Passkeys"}}</h2>
 <p>{{t "Une passkey (empreinte, visage, code de l'appareil, clé de sécurité ou gestionnaire de mots de passe) remplace le code 2FA à la connexion, après le mot de passe. Elle ne marche que sur ce site : une fausse page ne peut pas s'en servir."}}</p>
 {{if .D.Passkeys}}<div class="defile"><table><thead><tr><th>{{t "Nom"}}</th><th>{{t "Domaine"}}</th><th>{{t "Créée"}}</th><th>{{t "Dernier usage"}}</th><th></th></tr></thead><tbody>
-{{range .D.Passkeys}}<tr><td>{{.Nom}}</td><td><code>{{.Domaine}}</code></td><td>{{dateS .CreeLe}}</td><td>{{if .UtiliseLe}}{{depuisS .UtiliseLe}}{{else}}{{t "Jamais"}}{{end}}</td>
+{{range .D.Passkeys}}<tr><td>{{.Nom}}</td><td><code>{{.Domaine}}</code></td><td>{{dateS .CreeLe}}</td><td>{{if .UtiliseLe}}{{quandS .UtiliseLe}}{{else}}{{t "Jamais"}}{{end}}</td>
 <td><form method="post" action="/account/passkey/delete" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}">{{template "code2fa-toujours"}}<button class="danger petit" data-confirmer="{{tf `Supprimer la passkey « %s » ?` .Nom}}">{{t "Supprimer"}}</button></form></td></tr>{{end}}
 </tbody></table></div>{{else}}{{template "vide" (t "Aucune passkey enregistrée.")}}{{end}}
 {{if not .D.PasskeyPossible}}

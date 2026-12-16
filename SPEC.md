@@ -16263,3 +16263,186 @@ Liste proposée après les ombres (§ 225), « Fais tout ».
 va bien »), `TestDensite226` (enregistrement, page, valeur refusée),
 `TestConstruireMenu` (groupe Réseau, Configuration à 61, sous-entrées,
 groupe vide sans titre), `TestFilAriane` mis à jour.
+
+## 227. Navigation et cohérence (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Audit de 110 pages de la démo, puis « Fais tout », dans l'ordre demandé :
+incohérences 1, 2 et 7, navigation 1 et 2, puis le reste.
+
+### 227.1 Liens en forme d'onglets (fiches sonde, conteneur, application)
+« Page Sondes », « Disponibilité », « Logs du conteneur »… quittaient la
+page mais avaient l'air d'onglets. Ce sont maintenant des liens simples :
+« Voir aussi : Page Sondes › · Disponibilité › · … ».
+
+### 227.2 Double navigation sur les pages de détail
+Page d'une alerte, d'une règle, des machines exclues d'une règle : la
+barre d'onglets du parent (aucun onglet actif) est retirée ; le fil
+d'Ariane suffit. « Machines exclues » a maintenant le fil
+« Règles › <règle> ».
+
+### 227.3 Noms alignés (menu, titre de la page, onglet du navigateur)
+Règle : **onglet du navigateur = titre de la page** ; le menu donne ce
+titre ou son début.
+- « Sourdine » → « Silences et maintenances » ; « Sécurité » → « Sécurité
+  de l'interface » (onglet du navigateur).
+- Menu « Audit » → « Journal d'audit » (« Audit » reste sur la barre du
+  téléphone).
+- Onglet « Modèles » (Machines) → « Modèles de surveillance ».
+- Pages de Réglages : « … · Réglages » dans l'onglet du navigateur
+  (« IPAM · Réglages » ne se confond plus avec la page IPAM) ; Réglages ›
+  Trafic web a le titre « Trafic web » comme ses voisines.
+
+### 227.4 Retour arrière sans saut (fiche machine)
+Mesure : défilé à 1 200 px, autre page, retour → 1 649 px. Cause : la
+carte « En ce moment » grandissait de ~450 px au premier relevé en direct
+(courbes de 2 min + 10 processus). Leur place est gardée dès le
+chargement (rendue si le direct s'arrête). Après : 1 200 → 1 204 px.
+
+### 227.5 Filtres dans l'adresse
+Le texte des champs « Filtrer » qui agissent sans recharger (tableaux,
+parc, alertes en cours) est écrit dans l'adresse (`?filtre=…`,
+`?filtre2=…` pour le 2ᵉ champ) par `history.replaceState` (pas d'entrée
+d'historique par lettre). Lien copié = page déjà filtrée ; retour et
+rechargement gardent le filtre. Les recherches envoyées au serveur
+(Machines, Règles, Logs, historique des alertes) y étaient déjà.
+
+### 227.6 Transitions entre pages
+Déjà en place (§ 221 : fondu de 120 ms, menu immobile). Rien ajouté.
+
+### 227.7 Machine précédente / suivante
+Fiche d'une machine : boutons ‹ › (ordre des noms, machines approuvées du
+périmètre du compte), touches **J** (suivante) et **K** (précédente).
+
+### 227.8 Raccourcis « aller à »
+**g** puis **v**, **m**, **a**, **l** : Vue d'ensemble, Machines,
+Alertes, Logs (seulement si la page est au menu du compte). Listés dans
+« ? ».
+
+### 227.9 En-têtes de fiche unifiés
+Machine, sonde, conteneur, application, alerte : même bloc
+`.titre-page` (nom + état, petite ligne grise dessous, actions). Le genre
+(« Sonde HTTP ») passe de pastille en majuscules à la ligne grise, comme
+« site · type » d'une machine.
+
+### 227.10 Un seul style par niveau d'onglets
+Barre d'onglets d'une page : forme « pastilles » ; choix à l'intérieur
+(vue, période, page d'un groupe de réglages) : forme « segment ». Les
+onglets soulignés (groupes de Réglages, vues des Logs) disparaissent.
+
+### 227.11 Choix de période et boutons de recherche
+- Disponibilité : période en « segment » (comme Bande passante et la fiche
+  machine). Logs : la période reste une liste, car elle fait partie du
+  formulaire de recherche.
+- « Filtrer » : même bouton secondaire partout (4 pages l'avaient en
+  bouton principal). « Chercher » reste là où on cherche dans toutes les
+  données (Logs, IPAM).
+
+### 227.12 Dates
+- Dates complètes sans secondes (« 16/12/2026 21:56 ») ; les secondes
+  restent où elles comptent (lignes de logs, direct, exports).
+- « il y a 3 min » : dans une balise `<time>` avec la date complète au
+  survol (33 endroits).
+
+### 227.13 Non fait, avec la raison
+- **Pages lourdes chargées à la demande** : mesuré, pas utile. Règles
+  14 Ko et Logs 15–19 Ko transférés (compressés), 31–55 ms d'analyse dans
+  le navigateur. Le gain serait invisible ; le coût (code, requêtes en
+  plus) réel.
+
+### 227.14 Coût
+- JS : +1 partie (`33-filters-in-url.js`, ~50 lignes), +20 lignes de
+  raccourcis ; aucune requête en plus.
+- CSS : 63 549 → 64 480 octets compressés (+0,9 Ko, mis en cache).
+- Serveur : la fiche machine relit la liste des machines déjà en mémoire
+  (mémo de la requête) pour trouver ses voisines ; rien d'autre.
+
+### 227.15 Menaces
+- Filtre dans l'adresse : texte posé dans un champ (`value`), jamais
+  interprété comme HTML ; borné à 63 caractères.
+- Voisines : calculées dans le périmètre du compte (§ 176) : un compte
+  limité ne voit pas le nom d'une machine hors de son site ou groupe.
+- Raccourcis : seulement vers des liens déjà au menu du compte ; aucun
+  pendant une saisie.
+- `<time title>` : textes échappés.
+
+### 227.16 Tests
+`TestNavigation227` (voisines, titres alignés, menu), `TestQuand227`
+(dates sans secondes, `<time>`), `TestFilAriane` (« Règles › règle » pour
+les machines exclues), `TestPageAlerte224` mis à jour,
+`TestScriptMiradorParties`. Démo : retour arrière, J/K, « g a »,
+`/items?filtre=pve` (65 → 9 lignes, gardé au rechargement).
+
+## 228. Suppression d'une machine : tout nettoyer (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Question : « Quand on supprime une machine, tout est bien supprimé ?
+Logs ? Métriques ? » Réponse : non ; « fais les quatre, laisse le choix
+pour les logs ».
+
+### 228.1 Ce qui part maintenant, dans la même transaction
+En plus de la machine, ses tokens, sa configuration, ses modèles et
+seuils, ses pannes et coupures (§ 181) :
+- tâches planifiées lues par l'agent et leur historique d'exécutions
+  (une tâche « ping », créée à la main, est gardée, détachée de la
+  machine) ;
+- adresses SSH vues, adresses SSH « connues » propres à la machine (pas
+  celles valables pour toutes) ;
+- historique des changements et son état de comparaison.
+
+Avant, ces lignes restaient : une nouvelle machine du même nom en
+héritait.
+
+### 228.2 Formulaire
+- Dit avant de cliquer ce qui est effacé et ce qui est gardé (alertes
+  passées, journal d'audit).
+- « Effacer aussi l'historique des métriques (courbes) » : **cochée
+  d'office**.
+- « Ses logs » : **Cacher tout de suite** (d'office) / Effacer du disque
+  (en fond) / Garder. Les anciens noms de la machine (renommage) sont
+  visés aussi, pour les logs comme pour les métriques.
+- Message de retour précis (« Machine supprimée : métriques effacées,
+  logs cachés »).
+
+### 228.3 Logs : cacher ou effacer (moteur `journaux`)
+- **Cacher** : machine → instant de la suppression, gardé en mémoire et
+  dans `masques.json`. Toute recherche (page Logs, export, direct,
+  fiches) ignore ses lignes d'avant ; une nouvelle machine du même nom
+  est visible. Le masque est oublié quand la rétention a tout effacé.
+- **Effacer** : cacher, puis réécriture en fond des segments qui
+  contiennent ces lignes : bloc sans la machine (d'après son en-tête) ou
+  sans ligne visée → copié tel quel ; sinon recompressé sans elles.
+  Écrit à côté (`.tmp`), synchronisé, puis remplace l'ancien d'un coup
+  (`rename`), sous verrou, seulement si le segment n'a pas bougé. Un arrêt
+  au milieu laisse l'ancien fichier entier, le masque reste. Pause de
+  50 ms entre deux segments.
+
+### 228.4 Coût (mesuré)
+- Cacher : une entrée par machine supprimée, une recherche de table par
+  ligne lue (seulement s'il y a des masques).
+- Effacer : une journée du parc réel (1,4 M lignes, 25 machines) réécrite
+  en 2,4 s (2,2 s de CPU, un cœur) ; 30 jours ≈ 70 s, une seule fois, en
+  fond. Disque : un segment en double au plus pendant sa réécriture.
+- Base : 7 requêtes de plus dans la transaction de suppression.
+
+### 228.5 Menaces
+- Suppression : toujours administrateur + code 2FA (ou mode
+  administration) ; journalisée (audit).
+- Masque : nom de machine posé dans un fichier JSON du dossier des logs
+  (droits 0600), lu au démarrage ; illisible → ignoré, rien n'est caché
+  à tort (les logs restent visibles, pas perdus).
+- Réécriture : jamais de fichier à moitié écrit à la place d'un segment
+  (fichier à côté + `rename`) ; un segment modifié pendant ce temps est
+  laissé (lignes restées cachées).
+- Ce qui n'est pas effacé : le journal d'audit et les alertes passées
+  (trace de ce qui s'est passé, voulue).
+- Sauvegarde : `masques.json` est sauvegardé avec les segments (une
+  restauration ne fait pas réapparaître des logs cachés). Une sauvegarde
+  lancée pendant un effacement peut échouer (segment raccourci entre la
+  liste et la copie) : elle est refaite à l'heure suivante prévue.
+
+### 228.6 Tests
+`TestSupprimerParNom` (tâches, ping gardé, SSH, changements, autre
+machine « web10 » intacte), `TestMasquer` (caché, autre machine visible,
+nouveau venu du même nom visible, après redémarrage), `TestEffacer`
+(lignes en mémoire et sur disque, sans le masque, place rendue, pas de
+`.tmp` restant), `TestSupprimerMachine228` (formulaire, choix d'office,
+message, logs cachés) ; `TestMesureEffacer` (à la main).

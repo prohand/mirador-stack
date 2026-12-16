@@ -34,7 +34,7 @@ func TestPageAlerte224(t *testing.T) {
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(c, inserer("MachineEteinte"))
-	for _, attendu := range []string{`<div class="actions-tete-alerte">`, `<th title="instance">Machine</th>`,
+	for _, attendu := range []string{`<div class="actions actions-tete-alerte">`, `<th title="instance">Machine</th>`,
 		`<details class="etiquettes-brutes">`, `<th>alertname</th>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("alerte oui/non : %q absent", attendu)

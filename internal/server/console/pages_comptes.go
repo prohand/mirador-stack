@@ -508,7 +508,7 @@ func (c *Console) pageSecurite(q *req) {
 			c.flash(q, "", q.T(err.Error()))
 		}
 	}
-	c.rendre(q, "securite", "Sécurité", "securite", d)
+	c.rendre(q, "securite", "Sécurité de l'interface", "securite", d)
 }
 
 // postSSHConnues : ajouter ou retirer une adresse SSH connue (retour du

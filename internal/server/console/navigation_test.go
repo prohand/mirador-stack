@@ -39,6 +39,7 @@ func TestFilAriane(t *testing.T) {
 		"/deliveries/9":                     "Alertes=/alerts › Envois=/deliveries",
 		"/containers/vm%20docker/appli":     "Machines=/machines › Conteneurs=/containers › vm docker=/machines/vm%20docker",
 		"/rules/edit/AgentMuet":             "Règles=/rules",
+		"/rules/except/AgentMuet":           "Règles=/rules › Agent muet=/rules/edit/AgentMuet",
 		"/tasks/error":                      "Machines=/machines › Tâches planifiées=/tasks",
 		"/templates/new":                    "Machines=/machines › Modèles de surveillance=/templates",
 		"/settings/server":                  "Réglages=/settings",

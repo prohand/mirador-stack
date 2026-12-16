@@ -508,7 +508,7 @@ func (c *Console) pageSourdine(q *req) {
 	if err := errors.Join(e[:]...); err != nil {
 		c.flash(q, "", err.Error())
 	}
-	c.rendre(q, "sourdine", "Sourdine", "alertes", d)
+	c.rendre(q, "sourdine", "Silences et maintenances", "alertes", d)
 }
 
 // ligneMaintenance : une maintenance avec son texte et sa prochaine fenêtre

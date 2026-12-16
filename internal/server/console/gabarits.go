@@ -293,7 +293,7 @@ func fonctionsFR() template.FuncMap {
 			if s <= 0 {
 				return "—"
 			}
-			return time.Unix(s, 0).In(fuseau.Load()).Format("02/01/2006 15:04:05")
+			return time.Unix(s, 0).In(fuseau.Load()).Format(formatDate)
 		},
 		// heureLog : « 23:52 » aujourd'hui, sinon « 14/11 23:52 » (page Logs).
 		// coupeURL : adresse avec des points de coupure (<wbr>) après « / », « . »,
@@ -333,12 +333,7 @@ func fonctionsFR() template.FuncMap {
 			}
 			return t.Format("02/01 15:04")
 		},
-		"dateMs": func(ms int64) string {
-			if ms <= 0 {
-				return "—"
-			}
-			return time.UnixMilli(ms).In(fuseau.Load()).Format("02/01/2006 15:04:05")
-		},
+		"dateMs": dateMsFR,
 		// fuseauNom : nom IANA du fuseau de l'interface (« Europe/Paris »),
 		// posé sur <body data-fuseau> : les courbes (graphes.js) affichent
 		// leurs heures dans ce fuseau, comme les tableaux et les logs, et non
@@ -356,9 +351,13 @@ func fonctionsFR() template.FuncMap {
 			if t.IsZero() {
 				return "—"
 			}
-			return t.In(fuseau.Load()).Format("02/01/2006 15:04:05")
+			return t.In(fuseau.Load()).Format(formatDate)
 		},
 		"depuisS": func(s int64) string { return depuis(s * 1000) },
+		// quandS / quandMs : « il y a … » avec la date complète au survol
+		// (SPEC § 227.12) ; réécrites par langue dans langue_gabarits.go.
+		"quandS":  func(s int64) template.HTML { return quand(s*1000, depuis(s*1000), dateMsFR(s*1000)) },
+		"quandMs": func(ms int64) template.HTML { return quand(ms, depuis(ms), dateMsFR(ms)) },
 		// sansIlYA : « il y a 5 min » → « 5 min » (colonne dont le titre le dit déjà).
 		"sansIlYA": func(s string) string { return strings.TrimPrefix(s, "il y a ") },
 		// nomFichier : dernier morceau d'un chemin (« /etc/ssl/a/b.crt » →
@@ -551,6 +550,32 @@ func fonctionsFR() template.FuncMap {
 }
 
 // depuis : « il y a 3 min ».
+// dateMsFR : horodatage en millisecondes → « 16/12/2026 21:56 ».
+func dateMsFR(ms int64) string {
+	if ms <= 0 {
+		return "—"
+	}
+	return time.UnixMilli(ms).In(fuseau.Load()).Format(formatDate)
+}
+
+// formatDate : date complète affichée (SPEC § 227.12), sans secondes :
+// elles ne servaient à rien sur une date de création, d'expiration ou de
+// fin. Les secondes restent là où elles comptent (lignes de logs, flux en
+// direct, exports CSV).
+const formatDate = "02/01/2006 15:04"
+
+// quand : « il y a 5 min » dans une balise <time> qui donne la date
+// complète au survol (title) et en clair pour les outils (datetime).
+// rel et complet sont déjà écrits dans la langue de la page.
+func quand(ms int64, rel, complet string) template.HTML {
+	if ms <= 0 {
+		return template.HTML(template.HTMLEscapeString(rel)) // #nosec G203 -- texte échappé
+	}
+	iso := time.UnixMilli(ms).UTC().Format(time.RFC3339)
+	return template.HTML(`<time datetime="` + iso + `" title="` + template.HTMLEscapeString(complet) + `">` + // #nosec G203 -- textes échappés
+		template.HTMLEscapeString(rel) + `</time>`)
+}
+
 func depuis(ms int64) string {
 	if ms <= 0 {
 		return "jamais"
@@ -1042,6 +1067,12 @@ func estPrecharge(r *http.Request) bool {
 func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	p := Page{Titre: q.T(titre), Menu: menu, Utilisateur: q.u.Nom, Admin: q.admin(), CSRF: q.s.CSRF,
 		Version: c.opt.Version, D: d}
+	// Onglet du navigateur (SPEC § 227.3) : les pages de Réglages
+	// portent « · Réglages », pour ne pas confondre « IPAM » (réglages)
+	// avec la page IPAM, ou « Trafic web » avec la page Trafic web.
+	if menu == "reglages" && titre != "Réglages" {
+		p.Titre += " · " + q.T("Réglages")
+	}
 	// Un préchargement ne prend pas le message « flash » : la page
 	// préchargée peut ne jamais être affichée.
 	if !estPrecharge(q.r) {

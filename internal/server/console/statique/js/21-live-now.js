@@ -151,6 +151,7 @@
       }
     });
     c.boite.hidden = false;
+    c.boite.classList.remove("vide"); // place gardée jusque-là (SPEC § 227.4)
   }
   function cellule(tr, texte, classe) {
     var td = document.createElement("td");
