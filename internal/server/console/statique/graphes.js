@@ -20,8 +20,14 @@ var mettre = function (t) {
   var comparerTout = false;
   try { comparerTout = window.localStorage.getItem(cleComparer) === "1"; } catch (e) { /* stockage refusé */ }
   if (typeof uPlot === "undefined") { return; }
-  var palette = ["#1f6feb", "#e16f24", "#1a7f37", "#cf222e", "#8250df", "#9a6700", "#0598bc", "#bf3989",
-    "#57606a", "#2da44e", "#d4a72c", "#a475f9"];
+  // Couleurs des courbes (SPEC § 226.11) : lues dans le CSS (--serie-1 à
+  // --serie-8, éclaircies en thème sombre) ; celles-ci servent de secours.
+  var palette = ["#3E63DD", "#E5832B", "#12A594", "#8E4EC6", "#D6409F", "#46A758", "#978365", "#0588F0"];
+  function couleurSerie(i) {
+    var n = i % palette.length;
+    var c = getComputedStyle(document.documentElement).getPropertyValue("--serie-" + (n + 1)).trim();
+    return /^#[0-9a-fA-F]{6}$/.test(c) ? c : palette[n]; // hexadécimal : « c + "55" » ajoute la transparence
+  }
 
   // Interface en anglais (SPEC § 159) : point décimal, unités anglaises
   // (Kio → KiB, j → d), dates en anglais.
@@ -518,7 +524,7 @@ var mettre = function (t) {
         // la légende montre la valeur propre de chaque courbe.
         var empile = !!d.empile && d.series.length > 1, cumul = null, bandes = [];
         d.series.forEach(function (s, i) {
-          var c = palette[i % palette.length], v = s.v;
+          var c = couleurSerie(i), v = s.v;
           if (empile) {
             cumul = v.map(function (x, k) {
               var bas = cumul ? cumul[k] : 0;

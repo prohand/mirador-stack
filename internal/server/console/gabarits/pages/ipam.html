@@ -44,7 +44,7 @@
 <div class="grille ipam-bas">
 <section class="carte"><h2>{{t "À regarder"}}</h2>
 {{if $d.Signaux}}<ul class="ipam-signaux">{{range $d.Signaux}}<li><span class="pastille {{.Classe}}">{{t .Etiquette}}</span> {{if .Lien}}<a href="{{.Lien}}">{{.Texte}}</a>{{else}}{{.Texte}}{{end}}</li>{{end}}</ul>
-{{else}}<p class="vide">{{t "Rien à signaler : pas de conflit, pas de sous-réseau presque plein, pas d'appareil qui a changé d'adresse cette semaine."}}</p>{{end}}</section>
+{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Rien à signaler : pas de conflit, pas de sous-réseau presque plein, pas d'appareil qui a changé d'adresse cette semaine."}}</p>{{end}}</section>
 <section class="carte"><div class="entete-carte"><h2>{{t "Sources"}} <small class="doux">{{if $d.EtatDepuis}}{{tf "dernier relevé %s" $d.EtatDepuis}}{{else}}{{t "pas encore de relevé"}}{{end}}</small></h2>{{if .Admin}}<a class="bouton secondaire petit" href="/settings/ipam">{{t "Régler"}}</a>{{end}}</div><ul class="ipam-signaux">
 {{range $d.Sources}}<li><span class="pastille {{.Classe}}">{{.Etiquette}}</span> {{.Texte}}{{if .Detail}} <small class="doux">{{.Detail}}</small>{{end}}</li>{{end}}
 {{if $d.Etat.Erreur}}<li><span class="pastille erreur">{{t "erreur"}}</span> {{t $d.Etat.Erreur}}</li>{{end}}

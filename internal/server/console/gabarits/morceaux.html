@@ -49,13 +49,13 @@
 <tbody>{{range $i, $a := .}}<tr data-rang="{{$i}}" data-gravite="{{if egal .Gravite "critical"}}3{{else if egal .Gravite "warning"}}2{{else}}1{{end}}" data-regle="{{nomAlerte .Regle}}" data-machine="{{.Machine}}" data-depuis="{{.Depuis}}" data-texte="{{nomAlerte .Regle}} {{.Regle}} {{.Machine}} {{.Resume}}"><td>{{template "gravite" .Gravite}}</td><td><a href="/alerts/{{.ID}}" title="{{tf `Règle %s` .Regle}}">{{nomAlerte .Regle}}</a></td>
 <td>{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}</td><td>{{message .Resume}}</td><td class="sans-coupure">{{depuisMs .Depuis}}</td>
 <td>{{if .Absente}}<span class="pastille attention" title="{{t "La machine n'envoie plus rien : l'alerte reste ouverte jusqu'au retour des données"}}">{{tf "Données absentes depuis %s" (valeur .Absente)}}</span>{{end}}{{if egal .Etat "en_attente"}}<span class="pastille">{{t "En attente"}}</span>{{end}}{{if .Acquittee}}<span class="pastille ok">{{t "Acquittée"}}</span>{{end}}{{if .Sourdine}}<span class="pastille info">{{tf "Sourdine : %s" (t .Sourdine)}}</span>{{end}}</td></tr>{{end}}</tbody>
-</table></div><p class="vide" data-alertes-vide hidden>{{t "Aucune alerte ne correspond aux filtres."}}</p></div>{{else}}<p class="vide">{{t "Aucune alerte en cours."}}</p>{{end}}{{end}}
+</table></div><p class="vide" data-alertes-vide hidden>{{t "Aucune alerte ne correspond aux filtres."}}</p></div>{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune alerte en cours."}}</p>{{end}}{{end}}
 {{define "corps-accueil"}}
 <div class="titre-page">
   <div><h1>{{t "Vue d'ensemble"}}</h1>
   {{/* Sous-titre : ce que le bandeau ne dit pas (retour du 22/11 : « doublon »). */}}<p>{{with .D.R.NbSites}}{{.}} {{accord . "site(s)"}} · {{end}}{{t "mise à jour chaque minute"}}</p></div>
-  {{if .D.Nouveautes}}<span class="pastille attention" title="{{t "Éléments détectés par les agents, à valider sur la page de chaque machine"}}">{{tf "%d à valider" .D.Nouveautes}}</span>{{end}}
-  <div class="actions">{{if .D.EnAttente}}<a class="bouton secondaire" href="/machines">{{tf "%d en attente d'approbation" .D.EnAttente}}</a>{{end}}{{if .Admin}}<a class="bouton" href="/machines/add">{{t "+ Ajouter une machine"}}</a>{{end}}{{if ne .D.Vue "ruche"}}<button type="button" class="secondaire" data-modifier-accueil title="{{t "Déplacer ou masquer les cartes de cette page"}}">{{t "Modifier la vue"}}</button>{{end}}</div>
+  {{/* Pastille « à valider » et bouton « en attente » retirés (SPEC § 226.1) : « À regarder » les liste déjà. */}}
+  <div class="actions">{{if .Admin}}<a class="bouton" href="/machines/add">{{t "+ Ajouter une machine"}}</a>{{end}}{{if ne .D.Vue "ruche"}}<button type="button" class="secondaire" data-modifier-accueil title="{{t "Déplacer ou masquer les cartes de cette page"}}">{{t "Modifier la vue"}}</button>{{end}}</div>
 </div>
 <p class="onglets onglets-accueil"><a {{if ne .D.Vue "ruche"}}class="actif" aria-current="page"{{end}} href="/?vue=resume" data-vue-accueil="resume">{{t "Résumé"}}</a><a {{if eq .D.Vue "ruche"}}class="actif" aria-current="page"{{end}} href="/?vue=ruche" data-vue-accueil="ruche">{{t "Ruche"}}</a></p>
 {{if eq .D.Vue "ruche"}}{{template "ruche" .D.Ruche}}{{else}}
@@ -64,7 +64,7 @@
 <div class="kpis {{index $.ClassesAccueil "tuiles"}}" data-bloc="tuiles" data-titre="{{t "Tuiles du haut"}}">
   {{/* Couleur des tuiles cohérente (SPEC § 224.3) : bord rouge dès qu'il y a un problème, comme Sondes et Certificats. */}}<a class="kpi {{index $.ClassesAccueil "machines"}}{{if .D.Muettes}} kpi-erreur{{end}}" data-bloc="machines" data-titre="{{t "Machines"}}" href="/machines"><div class="kpi-tete"><span class="puce bleu"><svg class="icone"><use href="#i-machines"></use></svg></span>{{t "Machines"}}</div>
     <div class="kpi-valeur">{{sub .D.Machines .D.Muettes}}<span> / {{.D.Machines}}</span></div>
-    <div class="kpi-bas {{if .D.Muettes}}rouge{{else}}vert{{end}}">{{if .D.Muettes}}{{tf "%d muette(s) depuis plus de 5 min" .D.Muettes}}{{else}}{{t "Toutes répondent"}}{{end}}</div></a>
+    <div class="kpi-bas {{if .D.Muettes}}rouge{{else}}vert{{end}}">{{if .D.Muettes}}<span title="{{t "Aucune donnée reçue depuis plus de 5 min"}}">{{tf "%d muette(s)" .D.Muettes}}</span>{{else}}{{t "Toutes répondent"}}{{end}}</div></a>
   <a class="kpi {{index $.ClassesAccueil "alertes"}}{{if .D.Critiques}} kpi-erreur{{else if .D.Avertissements}} kpi-attention{{end}}" data-bloc="alertes" data-titre="{{t "Alertes"}}" href="/alerts"><div class="kpi-tete"><span class="puce rouge"><svg class="icone"><use href="#i-alertes"></use></svg></span>{{t "Alertes"}}</div>
     <div class="kpi-valeur">{{.D.Actives}}</div>
     <div class="kpi-bas{{if .D.Critiques}} rouge{{end}}">{{.D.Critiques}} {{accord .D.Critiques "critique(s)"}} · {{.D.Avertissements}} {{accord .D.Avertissements "avertissement(s)"}}</div></a>
@@ -74,8 +74,8 @@
   {{with .D.R.Cert}}<a class="kpi {{index $.ClassesAccueil "certificats"}}{{if eq .Classe "erreur"}} kpi-erreur{{else if eq .Classe "attention"}} kpi-attention{{end}}" data-bloc="certificats" data-titre="{{t "Certificats"}}" href="{{or .Lien "/probes"}}"><div class="kpi-tete"><span class="puce vert"><svg class="icone"><use href="#i-cadenas"></use></svg></span>{{t "Certificats"}}</div>
     {{if .Connu}}<div class="kpi-valeur">{{.Jours}}<span> {{t "j"}}</span></div><div class="kpi-bas coupe" title="{{.Nom}}">{{tf "Le plus proche : %s" (nomFichier .Nom)}}</div>{{else}}<div class="kpi-valeur moyen">—</div><div class="kpi-bas">{{t "Aucun certificat suivi"}}</div>{{end}}</a>{{end}}
   <a class="kpi {{index $.ClassesAccueil "stockage"}}" data-bloc="stockage" data-titre="{{t "Stockage"}}" href="/settings/retention"><div class="kpi-tete"><span class="puce violet"><svg class="icone"><use href="#i-stockage"></use></svg></span>{{t "Stockage"}}</div>
-    <div class="kpi-valeur">{{enGo (somme .D.Metriques .D.Logs)}}<span> {{t "Go"}}{{if .D.Plafond}} / {{enGoEntier .D.Plafond}}{{end}}</span></div>
-    {{if .D.Plafond}}<div class="jauge violette"><i class="largeur-{{.D.PctStockage}}"></i></div>{{end}}</a>
+    {{/* Rien d'écrit encore : un texte plutôt que « 0,0 Go » et une jauge vide (SPEC § 226.4). */}}{{$o := somme .D.Metriques .D.Logs}}{{if and $o (lt $o 107374182)}}<div class="kpi-valeur moyen">{{taille $o}}{{if .D.Plafond}}<span> / {{enGoEntier .D.Plafond}} {{t "Go"}}</span>{{end}}</div><div class="kpi-bas">{{t "Début de la collecte"}}</div>{{else if $o}}<div class="kpi-valeur">{{enGo (somme .D.Metriques .D.Logs)}}<span> {{t "Go"}}{{if .D.Plafond}} / {{enGoEntier .D.Plafond}}{{end}}</span></div>
+    {{if .D.Plafond}}<div class="jauge violette"><i class="largeur-{{.D.PctStockage}}"></i></div>{{end}}{{else}}<div class="kpi-valeur moyen">—</div><div class="kpi-bas">{{t "Pas encore de données"}}</div>{{end}}</a>
 </div>
 <div class="{{index $.ClassesAccueil "sites"}}" data-bloc="sites" data-titre="{{t "Sites injoignables"}}">{{template "sites-injoignables" .D.Sites}}</div>
 <div class="{{index $.ClassesAccueil "alertes-cours"}}" data-bloc="alertes-cours" data-titre="{{t "Alertes en cours"}}">{{if .D.Alertes}}<section class="carte"><h2>{{t "Alertes en cours"}}</h2>{{template "liste-alertes" .D.Alertes}}</section>{{end}}</div>
@@ -83,8 +83,8 @@
 <div class="{{index $.ClassesAccueil "masquees"}}" data-bloc="masquees" data-titre="{{t "Alertes masquées"}}">{{template "liste-masquees" .D.Masquees}}</div>
 <div class="{{index $.ClassesAccueil "attente"}}" data-bloc="attente" data-titre="{{t "En attente"}}">{{template "liste-attente" .D.Attente}}</div>
 <section class="carte bloc-moitie {{index $.ClassesAccueil "regarder"}}" data-bloc="regarder" data-titre="{{t "À regarder"}}"><div class="entete-carte"><h2>{{t "À regarder"}}</h2>{{with .D.R.Regarder}}<span class="pastille">{{len .}}</span>{{end}}</div>
-{{if .D.R.Regarder}}<div class="liste-regarder">{{range .D.R.Regarder}}<div class="l {{.Classe}}"><span class="puce {{.Puce}}" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><span class="e"><b>{{t .Titre}}</b>{{if .Texte}}<small>{{t .Texte}}</small>{{end}}</span>{{if .Lien}}<a class="pastille" href="{{.Lien}}">{{t .Action}}</a>{{end}}</div>{{end}}</div>
-{{else}}<p class="vide">{{t "Rien à signaler."}}</p>{{end}}</section>
+{{if .D.R.Regarder}}<div class="liste-regarder">{{range .D.R.Regarder}}{{/* Ligne entière cliquable, sans trait ni bouton « Voir » (SPEC § 226.3) ; l'action reste dans l'infobulle. */}}{{if .Lien}}<a class="l {{.Classe}}" href="{{.Lien}}" title="{{t .Action}}">{{else}}<div class="l {{.Classe}}">{{end}}<span class="puce {{.Puce}}" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><span class="e"><b>{{t .Titre}}</b>{{if .Texte}}<small>{{t .Texte}}</small>{{end}}</span>{{if .Lien}}<span class="fleche" aria-hidden="true">›</span></a>{{else}}</div>{{end}}{{end}}</div>
+{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Rien à signaler."}}</p>{{end}}</section>
 <section class="carte bloc-moitie {{index $.ClassesAccueil "apercu"}}" data-bloc="apercu" data-titre="{{t "Le parc d'un coup d'œil"}}"><div class="entete-carte"><h2>{{t "Le parc d'un coup d'œil"}}</h2><a href="/machines">{{t "Toutes les machines →"}}</a></div>
 {{if .D.R.ApercuCompact}}{{range .D.R.Apercu}}<div class="apercu-ligne"><a class="t" href="{{.Lien}}"><b>{{if .Titre}}{{.Titre}}{{else}}{{t "sans site"}}{{end}}</b> <small class="doux">· {{.Total}}</small></a>
 <div class="b"><span class="barre-etat"><i class="erreur largeur-{{.PctErreur}}"></i><i class="attention largeur-{{.PctAttention}}"></i><i class="ok largeur-{{.PctOk}}"></i></span>
@@ -294,7 +294,7 @@
 <td>{{if .Courbe}}{{.Courbe}}{{else}}<span class="pale">—</span>{{end}}</td><td class="nombre">{{depuisMs .Depuis}}{{with .Prochain}}<small class="prochain-controle" data-prochain="{{.Dans}}" data-tous="{{.Tous}}" title="{{t "Prochaine évaluation de la règle sur les dernières données reçues"}}">{{tf "prochain contrôle dans %s" .Texte}}</small>{{end}}</td>
 <td>{{template "action-alerte" (dict "Admin" $.Admin "CSRF" $.CSRF "A" . "V" .Verif "Retour" $v.Retour)}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}
-{{else}}<section class="carte"><p class="vide">{{t "Aucune alerte en cours."}}</p></section>{{end}}
+{{else}}<section class="carte"><p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune alerte en cours."}}</p></section>{{end}}
 {{template "liste-prises" (dict "L" $v.Prises "Admin" $.Admin "CSRF" $.CSRF "Retour" $v.Retour)}}
 {{template "liste-masquees" $v.Masquees}}
 {{template "liste-attente" $v.Attente}}

@@ -3528,6 +3528,20 @@ Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
 Tests : `go test ./internal/...` et `-race` (notif, alertes, modeles,
 console) passent ; `make verif` OK ; captures ordinateur et téléphone.
 
+## Design : douze retouches (SPEC § 226) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| CSS (compressé) | 61 025 o | 63 062 o | +2 Ko, mis en cache ✅ |
+| JS | — | +35 lignes (repli du menu) | ✅ |
+| Serveur (RAM, CPU, requêtes) | — | rien en plus (un champ de réglage) | ✅ |
+| Menu à 1366×768 | défilait | tient (Réseau et Configuration repliés) | ✅ |
+
+Tests : `go test ./internal/...` passent ; `make verif` OK ; captures
+ordinateur, téléphone, sombre et compact.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
@@ -3759,6 +3773,11 @@ Serveur seul (charge simulée, 3 min) : réception 0,6 % d'un cœur, RSS
 max 201 Mo.
 
 **À valider par l'utilisateur**
+- SPEC § 226 (après la mise à jour du serveur) : vue d'ensemble sans
+  doublons, « À regarder » cliquable, « Tout va bien », menu avec groupe
+  Réseau repliable (clic sur le titre) et sous-entrées de Machines,
+  « Vérifier maintenant » en haut de la page d'une alerte, couleurs des
+  courbes, densité compacte dans Réglages › Interface › Apparence.
 - SPEC § 225 (après la mise à jour du serveur) : ombres légères sur les cartes,
   cases, boutons et menus ; thème sombre inchangé à l'œil (bords et fin reflet).
   CSS +0,6 Ko compressé.

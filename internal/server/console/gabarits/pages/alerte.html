@@ -2,11 +2,12 @@
 {{$a := .D.A}}
 <h1>{{template "gravite" $a.Gravite}} {{t (nomAlerte $a.Regle)}} {{if .D.Machine}}— <a href="{{lienMachine .D.Machine}}">{{.D.Machine}}</a>{{end}}</h1>
 {{template "onglets-alertes" ""}}
-{{/* Actions tout de suite sous le titre (SPEC § 224.10) : avant, il fallait descendre sous la courbe. Les formulaires détaillés (commentaire, autre durée) restent en bas. */}}{{if and .Admin .D.EnCours}}<div class="actions-tete-alerte">{{template "action-alerte" (dict "Admin" .Admin "CSRF" .CSRF "A" (dict "ID" $a.ID "Acquittee" (ne $a.AcquitteePar "")) "Retour" (printf "/alerts/%d" $a.ID))}}</div>{{end}}
+{{/* Actions tout de suite sous le titre (SPEC § 224.10) : avant, il fallait descendre sous la courbe. Les formulaires détaillés (commentaire, autre durée) restent en bas. */}}{{if and .Admin .D.EnCours}}<div class="actions-tete-alerte">{{template "action-alerte" (dict "Admin" .Admin "CSRF" .CSRF "A" (dict "ID" $a.ID "Acquittee" (ne $a.AcquitteePar "")) "Retour" (printf "/alerts/%d" $a.ID))}}{{/* « Vérifier maintenant » rejoint la barre d'actions (SPEC § 226.10) : avant, une carte entière pour un bouton. Le texte d'aide passe dans l'infobulle du bouton. */}}{{if .D.Verif}}{{template "bouton-verifier" (dict "V" .D.Verif "Retour" (printf "/alerts/%d" .D.A.ID) "Texte" (t "Vérifier maintenant") "CSRF" .CSRF)}}{{end}}</div>{{end}}
+{{if and .Admin .D.Verif}}{{with .D.Resultat}}{{template "resultat-verif" .}}{{end}}{{end}}
 {{if and .Admin .D.SSHConnue}}<form method="post" class="ligne ssh-connue">{{template "csrf" .CSRF}}<span>{{t "Connexion depuis"}} <code>{{.D.A.Etiquettes.Get "adresse"}}</code>{{t " : c'est vous ?"}}</span><input type="hidden" name="action" value="ssh_connue">{{template "code2fa"}}<button name="portee" value="toutes" class="secondaire petit">{{t "C'est moi : toutes les machines"}}</button>{{with .D.Machine}}<button name="portee" value="machine" class="secondaire petit">{{tf "Seulement sur %s" .}}</button>{{end}}</form>{{end}}
 {{with .D.LiensWeb}}<p class="liens-web">{{range .}}<a class="bouton secondaire petit" href="{{index . 1}}">{{index . 0}} ›</a> {{end}}</p>{{end}}
 {{with .D.Procedure}}<details class="que-faire"><summary>📝 {{t "Que faire ?"}}</summary><div class="texte-procedure">{{.}}</div>{{with $.D.LienRegle}}<small class="aide"><a href="{{.}}">{{t "Modifier dans la règle"}}</a></small>{{end}}</details>{{end}}
-{{if or .D.Cause .D.VuToutDeSuite .D.ChangementsAvant (and .Admin .D.Verif)}}<div class="grille">
+{{if or .D.Cause .D.VuToutDeSuite .D.ChangementsAvant}}<div class="grille">
 {{if .D.Cause}}<section class="carte cause-probable"><h2>{{t "Cause probable"}}</h2><p class="sous">{{tf "Processus qui prenaient le plus de %s vers %s (relevé de l'agent, chaque minute) :" (t .D.CauseQuoi) (heureCourte .D.CauseLe)}}</p>
 <ol>{{range .D.Cause}}<li><b>{{.Nom}}</b>{{with .Groupe}} <small class="doux">{{.}}</small>{{end}} — {{.Valeur}}</li>{{end}}</ol></section>{{end}}
 {{if .D.VuToutDeSuite}}<section class="carte"><h2>{{t "Vu tout de suite"}}</h2><p class="sous">{{t "Signalé par l'agent dès que c'est arrivé (sans attendre le relevé suivant)."}}</p>
@@ -15,12 +16,8 @@
 <div class="defile"><table data-cartes data-sans-filtre class="changements"><thead><tr><th>{{t "Quand"}}</th><th>{{t "Type"}}</th><th>{{t "Détail"}}</th></tr></thead><tbody>
 {{range .}}<tr><td class="sans-coupure" title="{{date .Le}} · {{.Source}}">{{.Ecart}}</td><td class="sans-coupure"><span class="pastille{{if .Classe}} {{.Classe}}{{end}}">{{t .Titre}}</span>{{if gt .Nombre 1}} <small class="doux">×{{.Nombre}}</small>{{end}}</td><td>{{if .DetailCourt}}<details class="detail-long"><summary>{{.DetailCourt}}</summary>{{.Detail}}</details>{{else}}{{.Detail}}{{end}}</td></tr>{{end}}
 </tbody></table></div>{{with $.D.Machine}}<small class="aide"><a href="{{lienMachine .}}#changements">{{t "Tous les changements de la machine"}}</a></small>{{end}}</section>{{end}}
-{{if and .Admin .D.Verif}}<section class="carte verifier-alerte"><h2>{{t "Vérifier maintenant"}}</h2>
-{{with .D.Resultat}}{{template "resultat-verif" .}}{{end}}
-{{if .D.EnCours}}<p class="sous">{{tf "Réparé sur la machine ? L'agent de %s relit tout de suite ses services, puis l'assistant root son pare-feu, SMART et certificats. Rien n'est lancé sur la machine. L'alerte se ferme toute seule si c'est réparé." .D.Verif.Machine}}</p>
-<p>{{template "bouton-verifier" (dict "V" .D.Verif "Retour" (printf "/alerts/%d" .D.A.ID) "Texte" (t "Vérifier maintenant") "CSRF" .CSRF)}} <small class="aide">{{t "Une fois par minute au plus."}}</small></p>{{end}}</section>{{end}}
 </div>{{end}}
-<div class="grille">
+{{/* État puis Étiquettes l'une sous l'autre (SPEC § 226.10) : côte à côte, leurs hauteurs très inégales laissaient un grand vide. */}}<div class="pile-cartes">
 <section class="carte"><h2>{{t "État"}}</h2><table>
 <tr><th>{{t "Numéro"}}</th><td>{{$a.ID}}{{with .D.Incident}}{{t " · fait partie de l'"}}<a href="/incidents/{{.ID}}">{{tf "incident %d : %s" .ID .Titre}}</a>{{end}}</td></tr>
 <tr><th>{{t "État"}}</th><td>{{t (etatAlerte $a.Etat)}}{{if .D.Absente}} <span class="pastille attention">{{tf "Données absentes depuis %s" .D.Absente}}</span>{{end}}{{if .D.Sourdine}} <span class="pastille info">{{tf "Sourdine : %s" (t .D.Sourdine)}}</span>{{end}}</td></tr>

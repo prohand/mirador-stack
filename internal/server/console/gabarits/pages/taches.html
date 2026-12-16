@@ -31,7 +31,7 @@ curl -fsS -m 10 "{{.URL}}/code/$code?duree=$(( $(date +%s) - debut ))"</pre>
 {{if $d.Groupes}}<div class="defile"><table data-cartes class="table-taches"><thead><tr><th>{{t "Tâche"}}</th><th>{{t "Attendue"}}</th><th>{{t "Dernière fin"}}</th><th>{{t "Prochaine"}}</th><th>{{t "État"}}</th><th class="nombre">{{t "Durée"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
 {{range $d.Groupes}}<tr class="groupe-taches"><td colspan="7" data-label="">{{if .Machine}}<a href="/machines/{{.Machine}}#taches">{{.Machine}}</a>{{else}}{{t "Sans machine (signal curl)"}}{{end}} <small class="doux">{{len .Lignes}} {{accord (len .Lignes) "tâche(s)"}}{{if .NbProbleme}} · <span class="texte-erreur">{{tf "%d en problème" .NbProbleme}}</span>{{end}}</small></td></tr>
 {{range .Lignes}}{{template "ligne-tache-suivie" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}{{end}}
-</tbody></table></div>{{else if $d.Probleme}}<p class="vide">{{t "Aucune tâche en problème."}} <a href="/tasks">{{t "Voir toutes les tâches"}}</a></p>{{else}}<p class="vide">{{t "Aucune tâche suivie. Choisir parmi les tâches détectées ci-dessous, ou en ajouter une à signaler."}}</p>{{end}}
+</tbody></table></div>{{else if $d.Probleme}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune tâche en problème."}} <a href="/tasks">{{t "Voir toutes les tâches"}}</a></p>{{else}}<p class="vide">{{t "Aucune tâche suivie. Choisir parmi les tâches détectées ci-dessous, ou en ajouter une à signaler."}}</p>{{end}}
 </section>
 
 <section class="carte"><h2>{{t "Détectées sur les machines"}} ({{len $d.Detectees}})</h2>

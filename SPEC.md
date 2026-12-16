@@ -16177,3 +16177,72 @@ d'arrière-plan, pas d'animation continue).
 
 ### 225.3 Menaces
 Aucune (feuille de style seulement).
+
+## 226. Design : douze retouches (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Liste proposée après les ombres (§ 225), « Fais tout ».
+
+### 226.1 Ce qui est fait
+1. **En-tête de la vue d'ensemble** : pastille « N à valider » et bouton
+   « N en attente d'approbation » retirés (déjà dans « À regarder »).
+   Restent « + Ajouter une machine » et « Modifier la vue ».
+2. **Tuile Machines** : « 2 muettes » (le « depuis plus de 5 min » passe
+   dans l'infobulle) ; les tuiles gardent la même hauteur.
+3. **« À regarder »** : plus de trait de couleur ni de pastille « Voir » ;
+   l'icône colorée donne la gravité, toute la ligne est un lien (flèche ›,
+   survol, focus clavier).
+4. **Tuile Stockage** : rien d'écrit → « — / Pas encore de données » ;
+   moins de 0,1 Go → taille en Mo et « Début de la collecte » (plus de
+   « 0,0 Go » ni de jauge vide).
+5. **Chiffres à largeur fixe** (`tabular-nums`) : tuiles, compte à
+   rebours, tableaux, pastilles, heures : plus de texte qui saute.
+6. **Canaux inactifs** (Réglages › Notifications) : titre en couleur
+   normale ; seule l'icône passe en gris ; la pastille « Inactif » suffit.
+7. **États vides positifs** : coche verte + « Tout va bien · … » au lieu
+   d'un italique gris (alertes en cours, À regarder, tâches en problème,
+   coupures, IPAM, incident, mise à jour du serveur). Les autres états
+   vides (« Aucune machine… ») ne changent pas.
+8. **Menu** : nouveau groupe **Réseau** (Bande passante, Trafic web,
+   IPAM, Schéma réseau) ; Conteneurs, Tâches et Applications en
+   sous-entrées de Machines (retrait, plus serrées). Un clic sur le titre
+   d'un groupe le replie (gardé dans le navigateur) ; l'entrée de la page
+   en cours reste visible. Défaut : Réseau replié ; sur un écran bas
+   (< 860 px, ordinateur) Configuration aussi. Groupe vide (modules
+   masqués) : pas de titre. Ordre personnalisé (§ 79) inchangé : les
+   classes d'ordre vont de 0 à 89 (3 groupes de 30).
+9. **Fil d'Ariane** : suit le menu ; « Machines › Conteneurs › machine »,
+   « Machines › Tâches planifiées », « Machines › Applications ».
+10. **Page d'une alerte** : « Vérifier maintenant » dans la barre
+    d'actions du haut (son aide dans l'infobulle), résultat juste
+    dessous ; « État » et « Étiquettes » l'une sous l'autre, libellés à
+    largeur fixe (plus de grand vide).
+11. **Graphiques** : piste des frises et jauges plus visible (`--piste`) ;
+    palette des courbes alignée sur le site (bleu de l'interface en
+    premier, pas de rouge, réservé aux erreurs), éclaircie en sombre ;
+    `graphes.js` la lit dans le CSS (`--serie-1` à `--serie-8`).
+12. **Densité** : Réglages › Interface › Apparence : « Confortable »
+    (défaut) ou « Compacte » (marges, cartes, lignes de tableau et menu
+    resserrés ; rien au téléphone). Réglage du serveur, pour tous les
+    comptes (pas de colonne en plus dans la base des comptes).
+
+### 226.2 Coût
+- CSS : 307 231 → 315 065 octets (61 025 → 63 062 compressé, +2 Ko ;
+  dont 60 règles d'ordre pour le 3ᵉ groupe du menu).
+- JS : +35 lignes (repli des groupes) ; une lecture de variable CSS par
+  courbe dessinée.
+- Serveur : un champ `densite` dans le réglage « interface » ; rien en
+  mémoire, aucune requête en plus.
+
+### 226.3 Menaces
+- Densité : valeur contrôlée (vide ou « compacte »), réservée aux
+  administrateurs comme le reste de Réglages › Interface ; écrite dans
+  un attribut HTML échappé.
+- Repli du menu : choix gardé dans le navigateur (`localStorage`), lu
+  comme une liste ; une valeur abîmée revient au défaut.
+- Aucune nouvelle route, aucun accès en plus.
+
+### 226.4 Tests
+`TestAccueil226` (en-tête, tuiles, « À regarder », stockage vide, « Tout
+va bien »), `TestDensite226` (enregistrement, page, valeur refusée),
+`TestConstruireMenu` (groupe Réseau, Configuration à 61, sous-entrées,
+groupe vide sans titre), `TestFilAriane` mis à jour.

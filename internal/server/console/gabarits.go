@@ -995,6 +995,7 @@ type Page struct {
 	Chemin            string // page affichée (retour après le choix du thème sans JavaScript)
 	Disposition       string // gauche ou haut (réglage « Interface »)
 	Replie            bool   // menu replié par défaut
+	Densite           string // « compacte » ou vide (Réglages › Interface, SPEC § 226.12)
 	NbAlertes         int    // alertes actives (compteur du menu)
 	ClasseAlertes     string // couleur du compteur : la plus grave ("" rouge, attention, info) — SPEC § 208
 	NbAValider        int    // machines avec des éléments « à valider » (compteur du menu)
@@ -1070,6 +1071,7 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	if r := c.interfaceCourante.Load(); r != nil {
 		p.ThemeChoix = r.Theme
 		p.Disposition, p.Replie = r.Menu, r.MenuReplie
+		p.Densite = r.Densite
 		p.Explorer = r.Explorer
 	}
 	if auth.ThemesUtilisateur[q.u.Theme] {

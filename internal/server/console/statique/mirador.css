@@ -169,7 +169,7 @@ main { width: 100%; max-width: 1400px; margin: 0 auto; padding: 28px 36px; }
 .chiffre small { color: var(--pale); font-size: 13px; }
 a.chiffre:hover { border-color: var(--accent); }
 .chiffre.erreur b { color: var(--erreur); } .chiffre.attention b { color: var(--attention); } .chiffre.ok b { color: var(--ok); }
-.jauge { height: 4px; border-radius: 999px; background: var(--bord-doux); margin-top: 6px; overflow: hidden; }
+.jauge { height: 4px; border-radius: 999px; background: var(--piste); margin-top: 6px; overflow: hidden; }
 .jauge i { display: block; height: 4px; border-radius: 999px; background: var(--accent); }
 .titre-page { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
 .titre-page h1 { margin: 0; }
@@ -698,8 +698,8 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
 .frise-graduations { display: grid; font-size: 12px; color: var(--pale); }
 .frise-graduations.g8 { grid-template-columns: repeat(8, 1fr); }
 .frise-graduations.g7 { grid-template-columns: repeat(7, 1fr); }
-.frise-barres { display: block; width: 100%; height: 16px; background: var(--survol); border-radius: 4px; }
-.frise-barres .grille { stroke: var(--bord); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.frise-barres { display: block; width: 100%; height: 16px; background: var(--piste); border-radius: 4px; }
+.frise-barres .grille { stroke: var(--piste-trait); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .frise-barres rect { fill: var(--info); }
 .frise-barres rect.g-critical { fill: var(--erreur); }
 .frise-barres rect.g-warning { fill: var(--attention-trait); }
@@ -1200,7 +1200,8 @@ tr.sous-ligne td:first-child { padding-left: 26px; }
 .canal-tete { display: flex; align-items: center; gap: 10px; }
 .canal-tete h3 { margin: 0; font-size: 16px; flex: 1; }
 .canal > .doux { margin: 0; }
-.canal.inactif .canal-tete h3, .canal.inactif > .doux { opacity: .7; }
+/* Canal inactif : titre lisible, la pastille « Inactif » suffit (SPEC § 226.6). */
+.canal.inactif .canal-tete .puce { filter: grayscale(1); opacity: .6; }
 .reglage-canal > summary { list-style: none; display: inline-flex; width: auto; }
 .reglage-canal > summary::-webkit-details-marker { display: none; }
 .reglage-canal[open] > summary { margin-bottom: 10px; }
@@ -1477,8 +1478,8 @@ table.en-cartes .pile-sonde { align-items: flex-end; }
        pour le téléphone (t-N), entrées masquées (cache-o / cache-t). En mode
        édition (mirador.js), les entrées sont rangées dans le document et tout
        est visible. ------------------------------------------------------------ */
-@media (min-width: 641px) { .barre nav > .o-0 { order: 0; } .barre nav > .o-1 { order: 1; } .barre nav > .o-2 { order: 2; } .barre nav > .o-3 { order: 3; } .barre nav > .o-4 { order: 4; } .barre nav > .o-5 { order: 5; } .barre nav > .o-6 { order: 6; } .barre nav > .o-7 { order: 7; } .barre nav > .o-8 { order: 8; } .barre nav > .o-9 { order: 9; } .barre nav > .o-10 { order: 10; } .barre nav > .o-11 { order: 11; } .barre nav > .o-12 { order: 12; } .barre nav > .o-13 { order: 13; } .barre nav > .o-14 { order: 14; } .barre nav > .o-15 { order: 15; } .barre nav > .o-16 { order: 16; } .barre nav > .o-17 { order: 17; } .barre nav > .o-18 { order: 18; } .barre nav > .o-19 { order: 19; } .barre nav > .o-20 { order: 20; } .barre nav > .o-21 { order: 21; } .barre nav > .o-22 { order: 22; } .barre nav > .o-23 { order: 23; } .barre nav > .o-24 { order: 24; } .barre nav > .o-25 { order: 25; } .barre nav > .o-26 { order: 26; } .barre nav > .o-27 { order: 27; } .barre nav > .o-28 { order: 28; } .barre nav > .o-29 { order: 29; } .barre nav > .o-30 { order: 30; } .barre nav > .o-31 { order: 31; } .barre nav > .o-32 { order: 32; } .barre nav > .o-33 { order: 33; } .barre nav > .o-34 { order: 34; } .barre nav > .o-35 { order: 35; } .barre nav > .o-36 { order: 36; } .barre nav > .o-37 { order: 37; } .barre nav > .o-38 { order: 38; } .barre nav > .o-39 { order: 39; } .barre nav > .o-40 { order: 40; } .barre nav > .o-41 { order: 41; } .barre nav > .o-42 { order: 42; } .barre nav > .o-43 { order: 43; } .barre nav > .o-44 { order: 44; } .barre nav > .o-45 { order: 45; } .barre nav > .o-46 { order: 46; } .barre nav > .o-47 { order: 47; } .barre nav > .o-48 { order: 48; } .barre nav > .o-49 { order: 49; } .barre nav > .o-50 { order: 50; } .barre nav > .o-51 { order: 51; } .barre nav > .o-52 { order: 52; } .barre nav > .o-53 { order: 53; } .barre nav > .o-54 { order: 54; } .barre nav > .o-55 { order: 55; } .barre nav > .o-56 { order: 56; } .barre nav > .o-57 { order: 57; } .barre nav > .o-58 { order: 58; } .barre nav > .o-59 { order: 59; } .barre nav > .cache-o { display: none; } }
-@media (max-width: 640px) { .barre nav > .t-0 { order: 0; } .barre nav > .t-1 { order: 1; } .barre nav > .t-2 { order: 2; } .barre nav > .t-3 { order: 3; } .barre nav > .t-4 { order: 4; } .barre nav > .t-5 { order: 5; } .barre nav > .t-6 { order: 6; } .barre nav > .t-7 { order: 7; } .barre nav > .t-8 { order: 8; } .barre nav > .t-9 { order: 9; } .barre nav > .t-10 { order: 10; } .barre nav > .t-11 { order: 11; } .barre nav > .t-12 { order: 12; } .barre nav > .t-13 { order: 13; } .barre nav > .t-14 { order: 14; } .barre nav > .t-15 { order: 15; } .barre nav > .t-16 { order: 16; } .barre nav > .t-17 { order: 17; } .barre nav > .t-18 { order: 18; } .barre nav > .t-19 { order: 19; } .barre nav > .t-20 { order: 20; } .barre nav > .t-21 { order: 21; } .barre nav > .t-22 { order: 22; } .barre nav > .t-23 { order: 23; } .barre nav > .t-24 { order: 24; } .barre nav > .t-25 { order: 25; } .barre nav > .t-26 { order: 26; } .barre nav > .t-27 { order: 27; } .barre nav > .t-28 { order: 28; } .barre nav > .t-29 { order: 29; } .barre nav > .t-30 { order: 30; } .barre nav > .t-31 { order: 31; } .barre nav > .t-32 { order: 32; } .barre nav > .t-33 { order: 33; } .barre nav > .t-34 { order: 34; } .barre nav > .t-35 { order: 35; } .barre nav > .t-36 { order: 36; } .barre nav > .t-37 { order: 37; } .barre nav > .t-38 { order: 38; } .barre nav > .t-39 { order: 39; } .barre nav > .t-40 { order: 40; } .barre nav > .t-41 { order: 41; } .barre nav > .t-42 { order: 42; } .barre nav > .t-43 { order: 43; } .barre nav > .t-44 { order: 44; } .barre nav > .t-45 { order: 45; } .barre nav > .t-46 { order: 46; } .barre nav > .t-47 { order: 47; } .barre nav > .t-48 { order: 48; } .barre nav > .t-49 { order: 49; } .barre nav > .t-50 { order: 50; } .barre nav > .t-51 { order: 51; } .barre nav > .t-52 { order: 52; } .barre nav > .t-53 { order: 53; } .barre nav > .t-54 { order: 54; } .barre nav > .t-55 { order: 55; } .barre nav > .t-56 { order: 56; } .barre nav > .t-57 { order: 57; } .barre nav > .t-58 { order: 58; } .barre nav > .t-59 { order: 59; } .barre nav > .cache-t { display: none; } }
+@media (min-width: 641px) { .barre nav > .o-0 { order: 0; } .barre nav > .o-1 { order: 1; } .barre nav > .o-2 { order: 2; } .barre nav > .o-3 { order: 3; } .barre nav > .o-4 { order: 4; } .barre nav > .o-5 { order: 5; } .barre nav > .o-6 { order: 6; } .barre nav > .o-7 { order: 7; } .barre nav > .o-8 { order: 8; } .barre nav > .o-9 { order: 9; } .barre nav > .o-10 { order: 10; } .barre nav > .o-11 { order: 11; } .barre nav > .o-12 { order: 12; } .barre nav > .o-13 { order: 13; } .barre nav > .o-14 { order: 14; } .barre nav > .o-15 { order: 15; } .barre nav > .o-16 { order: 16; } .barre nav > .o-17 { order: 17; } .barre nav > .o-18 { order: 18; } .barre nav > .o-19 { order: 19; } .barre nav > .o-20 { order: 20; } .barre nav > .o-21 { order: 21; } .barre nav > .o-22 { order: 22; } .barre nav > .o-23 { order: 23; } .barre nav > .o-24 { order: 24; } .barre nav > .o-25 { order: 25; } .barre nav > .o-26 { order: 26; } .barre nav > .o-27 { order: 27; } .barre nav > .o-28 { order: 28; } .barre nav > .o-29 { order: 29; } .barre nav > .o-30 { order: 30; } .barre nav > .o-31 { order: 31; } .barre nav > .o-32 { order: 32; } .barre nav > .o-33 { order: 33; } .barre nav > .o-34 { order: 34; } .barre nav > .o-35 { order: 35; } .barre nav > .o-36 { order: 36; } .barre nav > .o-37 { order: 37; } .barre nav > .o-38 { order: 38; } .barre nav > .o-39 { order: 39; } .barre nav > .o-40 { order: 40; } .barre nav > .o-41 { order: 41; } .barre nav > .o-42 { order: 42; } .barre nav > .o-43 { order: 43; } .barre nav > .o-44 { order: 44; } .barre nav > .o-45 { order: 45; } .barre nav > .o-46 { order: 46; } .barre nav > .o-47 { order: 47; } .barre nav > .o-48 { order: 48; } .barre nav > .o-49 { order: 49; } .barre nav > .o-50 { order: 50; } .barre nav > .o-51 { order: 51; } .barre nav > .o-52 { order: 52; } .barre nav > .o-53 { order: 53; } .barre nav > .o-54 { order: 54; } .barre nav > .o-55 { order: 55; } .barre nav > .o-56 { order: 56; } .barre nav > .o-57 { order: 57; } .barre nav > .o-58 { order: 58; } .barre nav > .o-59 { order: 59; } .barre nav > .o-60 { order: 60; } .barre nav > .o-61 { order: 61; } .barre nav > .o-62 { order: 62; } .barre nav > .o-63 { order: 63; } .barre nav > .o-64 { order: 64; } .barre nav > .o-65 { order: 65; } .barre nav > .o-66 { order: 66; } .barre nav > .o-67 { order: 67; } .barre nav > .o-68 { order: 68; } .barre nav > .o-69 { order: 69; } .barre nav > .o-70 { order: 70; } .barre nav > .o-71 { order: 71; } .barre nav > .o-72 { order: 72; } .barre nav > .o-73 { order: 73; } .barre nav > .o-74 { order: 74; } .barre nav > .o-75 { order: 75; } .barre nav > .o-76 { order: 76; } .barre nav > .o-77 { order: 77; } .barre nav > .o-78 { order: 78; } .barre nav > .o-79 { order: 79; } .barre nav > .o-80 { order: 80; } .barre nav > .o-81 { order: 81; } .barre nav > .o-82 { order: 82; } .barre nav > .o-83 { order: 83; } .barre nav > .o-84 { order: 84; } .barre nav > .o-85 { order: 85; } .barre nav > .o-86 { order: 86; } .barre nav > .o-87 { order: 87; } .barre nav > .o-88 { order: 88; } .barre nav > .o-89 { order: 89; } .barre nav > .cache-o { display: none; } }
+@media (max-width: 640px) { .barre nav > .t-0 { order: 0; } .barre nav > .t-1 { order: 1; } .barre nav > .t-2 { order: 2; } .barre nav > .t-3 { order: 3; } .barre nav > .t-4 { order: 4; } .barre nav > .t-5 { order: 5; } .barre nav > .t-6 { order: 6; } .barre nav > .t-7 { order: 7; } .barre nav > .t-8 { order: 8; } .barre nav > .t-9 { order: 9; } .barre nav > .t-10 { order: 10; } .barre nav > .t-11 { order: 11; } .barre nav > .t-12 { order: 12; } .barre nav > .t-13 { order: 13; } .barre nav > .t-14 { order: 14; } .barre nav > .t-15 { order: 15; } .barre nav > .t-16 { order: 16; } .barre nav > .t-17 { order: 17; } .barre nav > .t-18 { order: 18; } .barre nav > .t-19 { order: 19; } .barre nav > .t-20 { order: 20; } .barre nav > .t-21 { order: 21; } .barre nav > .t-22 { order: 22; } .barre nav > .t-23 { order: 23; } .barre nav > .t-24 { order: 24; } .barre nav > .t-25 { order: 25; } .barre nav > .t-26 { order: 26; } .barre nav > .t-27 { order: 27; } .barre nav > .t-28 { order: 28; } .barre nav > .t-29 { order: 29; } .barre nav > .t-30 { order: 30; } .barre nav > .t-31 { order: 31; } .barre nav > .t-32 { order: 32; } .barre nav > .t-33 { order: 33; } .barre nav > .t-34 { order: 34; } .barre nav > .t-35 { order: 35; } .barre nav > .t-36 { order: 36; } .barre nav > .t-37 { order: 37; } .barre nav > .t-38 { order: 38; } .barre nav > .t-39 { order: 39; } .barre nav > .t-40 { order: 40; } .barre nav > .t-41 { order: 41; } .barre nav > .t-42 { order: 42; } .barre nav > .t-43 { order: 43; } .barre nav > .t-44 { order: 44; } .barre nav > .t-45 { order: 45; } .barre nav > .t-46 { order: 46; } .barre nav > .t-47 { order: 47; } .barre nav > .t-48 { order: 48; } .barre nav > .t-49 { order: 49; } .barre nav > .t-50 { order: 50; } .barre nav > .t-51 { order: 51; } .barre nav > .t-52 { order: 52; } .barre nav > .t-53 { order: 53; } .barre nav > .t-54 { order: 54; } .barre nav > .t-55 { order: 55; } .barre nav > .t-56 { order: 56; } .barre nav > .t-57 { order: 57; } .barre nav > .t-58 { order: 58; } .barre nav > .t-59 { order: 59; } .barre nav > .t-60 { order: 60; } .barre nav > .t-61 { order: 61; } .barre nav > .t-62 { order: 62; } .barre nav > .t-63 { order: 63; } .barre nav > .t-64 { order: 64; } .barre nav > .t-65 { order: 65; } .barre nav > .t-66 { order: 66; } .barre nav > .t-67 { order: 67; } .barre nav > .t-68 { order: 68; } .barre nav > .t-69 { order: 69; } .barre nav > .t-70 { order: 70; } .barre nav > .t-71 { order: 71; } .barre nav > .t-72 { order: 72; } .barre nav > .t-73 { order: 73; } .barre nav > .t-74 { order: 74; } .barre nav > .t-75 { order: 75; } .barre nav > .t-76 { order: 76; } .barre nav > .t-77 { order: 77; } .barre nav > .t-78 { order: 78; } .barre nav > .t-79 { order: 79; } .barre nav > .t-80 { order: 80; } .barre nav > .t-81 { order: 81; } .barre nav > .t-82 { order: 82; } .barre nav > .t-83 { order: 83; } .barre nav > .t-84 { order: 84; } .barre nav > .t-85 { order: 85; } .barre nav > .t-86 { order: 86; } .barre nav > .t-87 { order: 87; } .barre nav > .t-88 { order: 88; } .barre nav > .t-89 { order: 89; } .barre nav > .cache-t { display: none; } }
 .barre nav.edition > * { order: 0 !important; }
 .barre nav.edition > a { display: flex !important; cursor: grab; outline: 1px dashed var(--menu-bord); outline-offset: -1px; margin: 1px 0; }
 .barre nav.edition > a.masque { opacity: .45; } .barre nav.edition > a.masque .txt { text-decoration: line-through; }
@@ -1923,7 +1924,6 @@ details.ecm-proc summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .canaux-liste .canal > details.reglage-canal { grid-column: 1 / -1; grid-row: 2; }
 .canaux-liste .canal > details.reglage-canal > summary { position: absolute; top: 14px; right: 0; width: 112px; justify-content: center; }
 .canaux-liste .canal > details.reglage-canal[open] > div { margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--survol); }
-.canaux-liste .canal.inactif .canal-tete h3 { color: var(--doux); }
 .table-routage select { min-height: 36px; }
 @media (max-width: 640px) {
   .canaux-liste .canal { grid-template-columns: minmax(0, 1fr) 104px; }
@@ -2209,9 +2209,13 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .liste-regarder { display: flex; flex-direction: column; border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
 .liste-regarder .l { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--bord); font-size: 14px; }
 .liste-regarder .l:last-child { border-bottom: 0; }
-.liste-regarder .l.erreur { box-shadow: inset 3px 0 0 var(--erreur); }
-.liste-regarder .l.attention { box-shadow: inset 3px 0 0 var(--attention-trait); }
-.liste-regarder .l.info { box-shadow: inset 3px 0 0 var(--accent); }
+/* Lignes allégées (SPEC § 226.3) : plus de trait de couleur ni de bouton « Voir » ;
+   l'icône colorée donne la gravité, toute la ligne est un lien. */
+.liste-regarder a.l { color: inherit; text-decoration: none; }
+.liste-regarder a.l:hover { background: var(--survol); }
+.liste-regarder a.l:hover b { color: var(--accent); }
+.liste-regarder a.l:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.liste-regarder .fleche { color: var(--pale); font-size: 18px; line-height: 1; }
 .liste-regarder .l .e { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .liste-regarder .l .e small { display: block; color: var(--pale); font-size: 12.5px; }
 .liste-regarder .puce, .pied-accueil .puce { width: 30px; height: 30px; border-radius: 8px; }
@@ -3212,7 +3216,13 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 }
 /* Page d'une alerte (SPEC § 224.10) : actions sous le titre ; étiquettes
    brutes repliées ; frise d'une seule ligne pour une règle oui/non. */
-.actions-tete-alerte { margin: 0 0 14px; }
+.actions-tete-alerte { margin: 0 0 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.actions-tete-alerte form.enligne { margin: 0; }
+.pile-cartes { display: flex; flex-direction: column; gap: 18px; margin-bottom: 18px; }
+.pile-cartes > .carte { margin: 0; }
+/* Une colonne : libellés à largeur fixe, valeurs juste à côté (pas au milieu de la carte). */
+.pile-cartes > .carte > table th { width: 220px; }
+@media (max-width: 640px) { .pile-cartes > .carte > table th { width: 40%; } }
 .actions-tete-alerte .actions-alerte { justify-content: flex-start; }
 details.etiquettes-brutes { margin: 8px 0 4px; font-size: 13px; }
 details.etiquettes-brutes summary { cursor: pointer; color: var(--doux); }
@@ -3549,3 +3559,81 @@ button.collecte-x, .segment button, .barre-ct .segment button, .replier { box-sh
 }
 @media (prefers-reduced-motion: reduce) { .kpi { transition: none; } .kpi:hover { transform: none; } }
 @media print { .carte, .kpi, .bandeau-accueil, .resume-alertes .tuile, .barre-haut { box-shadow: none !important; } }
+
+/* ---- SPEC § 226 : lisibilité ---- */
+/* Chiffres à largeur fixe : compte à rebours, heures et compteurs ne font plus
+   sauter le texte à chaque rafraîchissement (226.5). */
+.kpi-valeur, .prochain-controle, td, .pastille, time, .sans-coupure, .entete-carte .pastille,
+.barre-haut .etat-ombre, .resume-alertes .tuile b { font-variant-numeric: tabular-nums; }
+/* États vides « bonne nouvelle » : coche verte, pas d'italique gris (226.7). */
+.vide.ok { display: flex; align-items: center; gap: 8px; color: var(--texte); font-style: normal; }
+.vide.ok .icone { width: 18px; height: 18px; flex: none; color: var(--ok); }
+.vide.ok b { color: var(--ok); font-weight: 650; }
+
+/* ---- SPEC § 226.8 : menu regroupé ---- */
+/* Titre de groupe cliquable : replie ses entrées (l'entrée active reste). */
+.groupe { padding: 10px 4px 4px; }
+.groupe-bascule { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; border-radius: 6px; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.groupe-bascule:hover { color: var(--menu-texte); }
+.groupe-bascule:focus-visible { outline: 2px solid var(--accent); }
+.groupe-bascule .icone { width: 12px; height: 12px; margin-left: auto; transform: rotate(-90deg); transition: transform .15s; }
+.groupe-bascule[aria-expanded="false"] .icone { transform: rotate(180deg); }
+/* Menu réduit aux icônes : pas de titre de groupe, donc pas de repli. */
+.appli:not(.replie) .barre nav.plie-g-0:not(.edition) > .g-0:not(.groupe):not(.actif),
+.appli:not(.replie) .barre nav.plie-g-1:not(.edition) > .g-1:not(.groupe):not(.actif),
+.appli:not(.replie) .barre nav.plie-g-2:not(.edition) > .g-2:not(.groupe):not(.actif) { display: none; }
+nav.edition .groupe-bascule { cursor: default; }
+nav.edition .groupe-bascule .icone { display: none; }
+/* Conteneurs, Tâches, Applications : sous « Machines », en retrait et plus serrés. */
+.barre nav a.sous-entree { padding-top: 5px; padding-bottom: 5px; padding-left: 26px; font-size: 13.5px; }
+/* Écran bas (1366×768) : entrées un peu plus serrées pour que le menu tienne. */
+@media (max-height: 860px) and (min-width: 641px) {
+  .barre nav a { padding-top: 6px; padding-bottom: 6px; }
+  .barre nav a.sous-entree { padding-top: 3px; padding-bottom: 3px; }
+  .groupe { padding-top: 6px; }
+}
+.barre nav a.sous-entree .icone { width: 15px; height: 15px; }
+.appli.replie .barre nav a.sous-entree { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .groupe-bascule .icone { transition: none; } }
+
+/* ---- SPEC § 226.11 : graphiques ---- */
+/* Piste des frises et jauges : un gris visible (avant : --survol, presque
+   blanc, la partie vide se confondait avec la carte). Palette des courbes
+   alignée sur les couleurs du site (bleu de l'interface en premier, pas de
+   rouge, réservé aux erreurs) et éclaircie en thème sombre ; lue par
+   graphes.js (--serie-1 à --serie-8). */
+:root {
+  --piste: #E4E4EA; --piste-trait: #CFCFD7;
+  --serie-1: #3E63DD; --serie-2: #E5832B; --serie-3: #12A594; --serie-4: #8E4EC6;
+  --serie-5: #D6409F; --serie-6: #46A758; --serie-7: #978365; --serie-8: #0588F0;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) {
+  --piste: #2A2B32; --piste-trait: #3A3B44;
+  --serie-1: #7C9BFF; --serie-2: #F5A35C; --serie-3: #3DD6C3; --serie-4: #B58BEA;
+  --serie-5: #EE7AC6; --serie-6: #6ACB7A; --serie-7: #BFAE8E; --serie-8: #5EB1FF;
+} }
+:root[data-theme="sombre"] {
+  --piste: #2A2B32; --piste-trait: #3A3B44;
+  --serie-1: #7C9BFF; --serie-2: #F5A35C; --serie-3: #3DD6C3; --serie-4: #B58BEA;
+  --serie-5: #EE7AC6; --serie-6: #6ACB7A; --serie-7: #BFAE8E; --serie-8: #5EB1FF;
+}
+
+/* ---- SPEC § 226.12 : densité compacte (Réglages › Interface) ---- */
+/* Marges, cartes et lignes de tableau resserrées : environ un tiers de
+   lignes en plus à l'écran. Rien ne change sur téléphone (cibles au doigt). */
+@media (min-width: 641px) {
+  [data-densite="compacte"] main { padding: 18px 24px; }
+  [data-densite="compacte"] .carte { padding: 12px 14px; margin-bottom: 12px; }
+  [data-densite="compacte"] .grille, [data-densite="compacte"] .pile-cartes { gap: 12px; margin-bottom: 12px; }
+  [data-densite="compacte"] th, [data-densite="compacte"] td { padding: 5px 10px; }
+  [data-densite="compacte"] .titre-page { margin-bottom: 12px; }
+  [data-densite="compacte"] .kpis { gap: 12px; margin-bottom: 14px; }
+  [data-densite="compacte"] .kpi { padding: 12px 14px; }
+  [data-densite="compacte"] .kpi-valeur { font-size: 24px; margin-top: 8px; }
+  [data-densite="compacte"] .kpi-valeur.moyen { font-size: 18px; margin-top: 10px; }
+  [data-densite="compacte"] .liste-regarder .l { padding: 6px 12px; }
+  [data-densite="compacte"] .barre nav a { padding-top: 6px; padding-bottom: 6px; }
+  [data-densite="compacte"] .barre nav a.sous-entree { padding-top: 3px; padding-bottom: 3px; }
+  [data-densite="compacte"] .groupe { padding-top: 6px; }
+}
+.carte > p.vide.ok:only-child { margin: 0; }

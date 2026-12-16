@@ -50,5 +50,15 @@
   "le plus long : %d jours · un silence oublié cache des pannes": "longest: %d days · a forgotten silence hides failures",
   "Déjà vue 1 fois ces 7 derniers jours": "Already seen once in the last 7 days",
   "Déjà vue %d fois ces 7 derniers jours": "Already seen %d times in the last 7 days",
-  "pic %s": "peak %s"
+  "pic %s": "peak %s",
+  "Aucune donnée reçue depuis plus de 5 min": "No data received for more than 5 min",
+  "%d muette(s)": "%d silent",
+  "Pas encore de données": "No data yet",
+  "Replier ou déplier ce groupe": "Collapse or expand this group",
+  "Densité": "Density",
+  "Confortable": "Comfortable",
+  "Compacte": "Compact",
+  "compacte : marges et lignes resserrées, plus de lignes à l'écran ; pour tous les comptes": "compact: tighter margins and rows, more lines on screen; for all accounts",
+  "densité : confortable ou compacte": "density: comfortable or compact",
+  "Début de la collecte": "Collection just started"
 }

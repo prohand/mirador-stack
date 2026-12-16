@@ -22,9 +22,13 @@ import (
 // entreeMenu : une entrée possible du menu.
 type entreeMenu struct {
 	Cle, Href, Icone, Libelle string
-	Groupe                    int  // 0 Supervision, 1 Configuration
-	Admin                     bool // seulement pour un admin
-	Fixe                      bool // ne peut pas être masquée (pour ne jamais se bloquer)
+	Groupe                    int // 0 Supervision, 1 Réseau, 2 Configuration
+	// Sous : entrée rattachée à celle du dessus (Conteneurs, Tâches,
+	// Applications sous Machines), affichée en retrait et plus serrée
+	// (SPEC § 226.8).
+	Sous  bool
+	Admin bool // seulement pour un admin
+	Fixe  bool // ne peut pas être masquée (pour ne jamais se bloquer)
 	// Court : libellé de la barre du bas du téléphone, si le libellé est
 	// trop long pour y tenir sur une ligne (retour du 20/11).
 	Court string
@@ -34,15 +38,17 @@ type entreeMenu struct {
 	Option string
 }
 
-var groupesMenu = []string{"Supervision", "Configuration"}
+// groupesMenu : titres des groupes. « Réseau » (SPEC § 226.8) rassemble les
+// pages réseau ; il se replie d'un clic sur son titre (18-menu-editor.js).
+var groupesMenu = []string{"Supervision", "Réseau", "Configuration"}
 
 // entreesMenu : ordre par défaut.
 var entreesMenu = []entreeMenu{
 	{Cle: "accueil", Href: "/", Icone: "ensemble", Libelle: "Vue d'ensemble", Court: "Accueil"},
 	{Cle: "machines", Href: "/machines", Icone: "machines", Libelle: "Machines"},
-	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker"},
-	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches"},
-	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications"},
+	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Sous: true},
+	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Sous: true},
+	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Sous: true},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
@@ -51,25 +57,25 @@ var entreesMenu = []entreeMenu{
 	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
-	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante"},
+	{Cle: "bande-passante", Href: "/bandwidth", Icone: "vitesse", Libelle: "Bande passante", Court: "Débits", Option: "bande_passante", Groupe: 1},
 	// Trafic web (demande du 13/12, SPEC § 219) : après Bande passante,
 	// module « à activer » (décoché par défaut).
-	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web"},
+	{Cle: "trafic-web", Href: "/web-traffic", Icone: "web", Libelle: "Trafic web", Court: "Web", Option: "trafic_web", Groupe: 1},
 	// Adresses IP (IPAM, demande du 08/12, SPEC § 158) : après Bande
 	// passante, seulement si activé.
-	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam"},
+	{Cle: "ipam", Href: "/ipam", Icone: "reseau", Libelle: "IPAM", Court: "IPAM", Option: "ipam", Groupe: 1},
 	// Schéma réseau (demande du 12/12, SPEC § 214) : après IPAM, module
 	// masquable (affiché d'office).
-	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema"},
+	{Cle: "schema", Href: "/network-map", Icone: "schema", Libelle: "Schéma réseau", Court: "Schéma", Option: "schema", Groupe: 1},
 	// Explorer (demande du 04/12, SPEC § 149) : admin, et seulement si activé.
 	{Cle: "explorer", Href: "/explorer", Icone: "loupe", Libelle: "Explorer", Admin: true, Option: "explorer"},
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
-	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 1},
-	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 1, Fixe: true},
-	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 1, Admin: true},
-	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 1, Admin: true, Fixe: true},
-	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Audit", Groupe: 1},
+	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 2},
+	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 2, Fixe: true},
+	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 2, Admin: true},
+	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 2, Admin: true, Fixe: true},
+	{Cle: "audit", Href: "/audit", Icone: "audit", Libelle: "Audit", Groupe: 2},
 }
 
 // basDefaut : raccourcis de la barre du bas du téléphone.
@@ -149,18 +155,26 @@ type elementMenu struct {
 func construireMenu(p *Page, u auth.Utilisateur) {
 	pref := lirePrefMenu(u.Menu)
 	ro, rt := pref.Ordi.rangs(), pref.Tel.rangs()
-	// Rang dans le groupe → classe d'ordre : groupe 0 de 1 à 29, groupe 1 de 31 à 59.
+	// Rang dans le groupe → classe d'ordre : groupe 0 de 1 à 29, groupe 1 de
+	// 31 à 59, groupe 2 de 61 à 89. Classe g-N : groupe de l'entrée (repli).
 	for g, titre := range groupesMenu {
-		p.MenuElements = append(p.MenuElements, elementMenu{Titre: titre, Classe: fmtOrdre(g*30, g*30)})
 		var dansGroupe []entreeMenu
 		for _, e := range entreesMenu {
 			if e.Groupe == g && (!e.Admin || p.Admin) && p.optionActive(e.Option) && p.permis(e.Cle) {
 				dansGroupe = append(dansGroupe, e)
 			}
 		}
+		if len(dansGroupe) == 0 {
+			continue // groupe vide (modules réseau masqués, compte limité) : pas de titre seul
+		}
+		gc := " g-" + strconv.Itoa(g)
+		p.MenuElements = append(p.MenuElements, elementMenu{Titre: titre, Classe: fmtOrdre(g*30, g*30) + gc, Cle: "g-" + strconv.Itoa(g)})
 		po, pt := positions(dansGroupe, ro), positions(dansGroupe, rt)
 		for _, e := range dansGroupe {
-			cl := fmtOrdre(g*30+1+po[e.Cle], g*30+1+pt[e.Cle])
+			cl := fmtOrdre(g*30+1+po[e.Cle], g*30+1+pt[e.Cle]) + gc
+			if e.Sous {
+				cl += " sous-entree"
+			}
 			if !e.Fixe && pref.Ordi.cache(e.Cle) {
 				cl += " cache-o"
 			}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{langue}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}>
+<html lang="{{langue}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if eq .Densite "compacte"}} data-densite="compacte"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,7 +25,7 @@
     </div>
     <button type="button" class="aller" data-aller title="{{t "Aller à une machine, un tableau ou une page (Ctrl+K)"}}"><svg class="icone"><use href="#i-loupe"></use></svg><span>{{t "Aller à…"}}</span><kbd>{{t "Ctrl K"}}</kbd></button>
     <nav aria-label="{{t "Menu principal"}}" data-menu-principal>
-      {{range .MenuElements}}{{if .Titre}}<div class="groupe {{.Classe}}">{{t .Titre}}</div>{{else}}{{template "lien-menu-el" .}}{{end}}{{end}}
+      {{range .MenuElements}}{{if .Titre}}<div class="groupe {{.Classe}}" data-groupe="{{.Cle}}"><button type="button" class="groupe-bascule" aria-expanded="true" title="{{t "Replier ou déplier ce groupe"}}">{{t .Titre}}<svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg></button></div>{{else}}{{template "lien-menu-el" .}}{{end}}{{end}}
     </nav>
     <button type="button" class="modifier-menu" data-modifier-menu title="{{t "Changer l'ordre du menu, masquer des entrées"}}"><svg class="icone"><use href="#i-menu"></use></svg><span class="txt">{{t "Modifier le menu"}}</span></button>
     <div class="barre-pied">

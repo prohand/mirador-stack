@@ -152,3 +152,38 @@
   nav.addEventListener("dragend", function () { if (glisse) { glisse.classList.remove("glisse"); glisse = null; } });
 })();
 
+
+// Groupes repliables (SPEC § 226.8) : un clic sur le titre d'un groupe
+// (Supervision, Réseau, Configuration) cache ses entrées ; l'entrée de la
+// page en cours reste visible. Choix gardé dans le navigateur ; « Réseau »
+// est replié d'office pour que le menu tienne sans défiler.
+(function () {
+  var nav = document.querySelector("[data-menu-principal]");
+  if (!nav) { return; }
+  var cle = "mirador-menu-plies";
+  // Défaut : Réseau replié ; sur un écran bas (portable 1366×768),
+  // Configuration aussi (l'entrée de la page en cours reste visible).
+  var defaut = window.innerHeight < 860 && window.innerWidth > 640 ? ["g-1", "g-2"] : ["g-1"];
+  function lire() {
+    try { var v = window.localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; }
+  }
+  function appliquer(plies) {
+    Array.prototype.forEach.call(nav.querySelectorAll("[data-groupe]"), function (g) {
+      var id = g.getAttribute("data-groupe"), plie = plies.indexOf(id) >= 0;
+      nav.classList.toggle("plie-" + id, plie);
+      var b = g.querySelector("button");
+      if (b) { b.setAttribute("aria-expanded", plie ? "false" : "true"); }
+    });
+  }
+  var plies = lire();
+  if (!Array.isArray(plies)) { plies = defaut.slice(); }
+  appliquer(plies);
+  nav.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".groupe-bascule");
+    if (!b || nav.classList.contains("edition")) { return; }
+    var id = b.parentNode.getAttribute("data-groupe"), i = plies.indexOf(id);
+    if (i >= 0) { plies.splice(i, 1); } else { plies.push(id); }
+    try { window.localStorage.setItem(cle, JSON.stringify(plies)); } catch (x) { /* stockage refusé */ }
+    appliquer(plies);
+  });
+})();

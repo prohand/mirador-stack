@@ -1044,6 +1044,9 @@ type ReglagesInterface struct {
 	PaysCarte   string `json:"pays_carte"`   // pays des pare-feu : arrivée des traits de la carte des flux bloqués
 	Menu        string `json:"menu"`         // gauche (défaut) ou haut
 	MenuReplie  bool   `json:"menu_replie"`  // menu latéral replié par défaut
+	// Densite : « » (confortable, défaut) ou « compacte » : marges et
+	// lignes de tableau resserrées, plus de lignes à l'écran (SPEC § 226.12).
+	Densite string `json:"densite,omitempty"`
 	// Ingestion : adresse publique d'ingestion (https://hôte[:port]) que les
 	// agents utilisent ; sert à afficher la commande d'installation complète.
 	Ingestion string `json:"ingestion,omitempty"`
@@ -1097,6 +1100,9 @@ func (r ReglagesInterface) valider() error {
 	if r.Menu != "gauche" && r.Menu != "haut" {
 		return errors.New("menu : gauche ou haut")
 	}
+	if r.Densite != "" && r.Densite != "compacte" {
+		return errors.New("densité : confortable ou compacte")
+	}
 	if _, ok := nomsPays[r.PaysCarte]; !ok && r.PaysCarte != "" {
 		return errors.New("pays des pare-feu : code à 2 lettres (ex. FR)")
 	}
@@ -1104,6 +1110,16 @@ func (r ReglagesInterface) valider() error {
 		return errors.New("adresse d'ingestion : https://hôte ou https://hôte:port attendu (sans chemin)")
 	}
 	return nil
+}
+
+// densiteDe : valeur du formulaire → valeur gardée (« confortable » = défaut,
+// écrit vide ; une valeur inconnue est gardée telle quelle pour que valider
+// la refuse).
+func densiteDe(v string) string {
+	if v == "confortable" {
+		return ""
+	}
+	return v
 }
 
 func lireInterface(ctx context.Context, db *sql.DB) ReglagesInterface {
@@ -1269,6 +1285,7 @@ func (c *Console) postInterface(q *req) {
 		}
 	case "apparence":
 		r.Theme, r.Menu, r.MenuReplie = f.texte("theme"), f.texte("menu"), f.coche("menu_replie")
+		r.Densite = densiteDe(f.texte("densite"))
 	case "explorer":
 		r.Explorer = f.coche("explorer")
 	case "geoip_auto":
