@@ -3514,6 +3514,20 @@ après installation** (CPU du serveur sur le VPS).
 - Chez l'utilisateur : l'adresse LAN de fw est déjà nommée « Fw » dans
   l'IPAM : rien d'autre à faire que mettre à jour serveur et collecteur.
 
+## Design général et alertes : seize améliorations (SPEC § 224) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Moteur, banc `BenchmarkEvaluerTout` | 55 à 59 ms par tour | 55 à 58 ms | pas de hausse ✅ |
+| Requêtes en plus | — | marge : seulement si alerte ouverte ; « déjà vue » : 1 par alerte nouvelle ou finie (3 max) ; condensé : 1 par jour ; vue d'ensemble : 1 (silences) | négligeable ✅ |
+| Mémoire en plus | — | heures de début de la dernière heure par alerte (instables) | quelques Ko ✅ |
+| Disque en plus | — | une ligne `notif.condense.dernier` | ✅ |
+
+Tests : `go test ./internal/...` et `-race` (notif, alertes, modeles,
+console) passent ; `make verif` OK ; captures ordinateur et téléphone.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
@@ -3745,6 +3759,14 @@ Serveur seul (charge simulée, 3 min) : réception 0,6 % d'un cœur, RSS
 max 201 Mo.
 
 **À valider par l'utilisateur**
+- SPEC § 224 (après la mise à jour du serveur) : barre du haut unique ;
+  page Alertes (compte à rebours au survol, rien au téléphone) ;
+  Réglages en 4 groupes ; page d'une alerte. Telegram : boutons
+  « Silence 1 h » et « Ouvrir » sous une alerte (si « Ouvrir » manque :
+  l'adresse de l'interface n'est pas réglée ou Telegram la refuse).
+  Facultatif : cocher « Infos réunies en un message par jour ». Une
+  règle CPU qui oscille autour de 90 % ne doit plus envoyer
+  « début / fin » en boucle (marge de 5).
 - SPEC § 223 (après la mise à jour) : plus d'alerte « Site web
   silencieux » pour Pulseheberg-paris tant que son trafic est en
   rafales ; page Règles › TraficWebSilence : note « règle corrigée par
