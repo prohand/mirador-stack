@@ -16233,17 +16233,15 @@ Liste proposée après les ombres (§ 225), « Fais tout ».
     bouton est posé à côté du lien, pas dedans (un bouton dans un lien
     n'est pas permis), et placé sur son bord droit par le script ; caché
     en mode édition et dans le menu réduit aux icônes.
-14. **Bouton « replier le menu »** (demande du 16/12) : petit rond de la
-    couleur du menu, à cheval sur le bord entre le menu et la page,
-    juste sous la barre blanche du haut, entre le logo et « Aller à… »
-    (à hauteur du logo il coupait cette barre ; à hauteur de « Aller
-    à… », trop bas, retours du 16/12) ; bleu au survol ; il
-    suit le bord quand le menu se replie. Placé par rapport à l'écran
-    (le menu fait défiler son contenu et couperait un bouton qui
-    dépasse). Ordinateur et tablette, menu à gauche ; téléphone inchangé.
+14. **Bouton « replier le menu »** (demande du 16/12) : reste à sa place,
+    à côté du logo. Icône « panneau latéral » (cadre + colonne + petite
+    flèche) au lieu d'une flèche seule dans un carré ; sans cadre, fond
+    au survol ; menu replié : seule la petite flèche se retourne. Essai
+    abandonné à la demande de l'utilisateur : rond à cheval sur le bord
+    du menu (coupait la barre du haut, puis trop bas).
 
 ### 226.2 Coût
-- Bouton « replier » : CSS seulement (+1 Ko non compressé).
+- Bouton « replier » : quelques lignes de CSS, icône dessinée dans la page.
 - Flèche de Machines : +45 lignes de JS, +1 Ko de CSS (non compressé).
 - CSS : 307 231 → 315 065 octets (61 025 → 63 062 compressé, +2 Ko ;
   dont 60 règles d'ordre pour le 3ᵉ groupe du menu).

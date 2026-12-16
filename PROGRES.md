@@ -3777,7 +3777,7 @@ max 201 Mo.
   doublons, « À regarder » cliquable, « Tout va bien », menu avec groupe
   Réseau repliable (clic sur le titre) et sous-entrées de Machines
   repliables (flèche à droite de « Machines »), bouton « replier le
-  menu » rond à cheval sur le bord du menu,
+  menu » avec une icône « panneau latéral »,
   « Vérifier maintenant » en haut de la page d'une alerte, couleurs des
   courbes, densité compacte dans Réglages › Interface › Apparence.
 - SPEC § 225 (après la mise à jour du serveur) : ombres légères sur les cartes,
