@@ -60,6 +60,9 @@ type Message struct {
 	// Instables : alertes ouvertes et fermées en boucle → nombre de débuts
 	// dans l'heure (SPEC § 224.12), dit une fois.
 	Instables map[uint64]int
+	// Fois : nombre d'autres passages en alerte de la même alerte (règle et
+	// machine) ces 7 derniers jours (SPEC § 224.15).
+	Fois map[uint64]int
 }
 
 // Nb : nombre d'alertes dans le message.
@@ -289,6 +292,9 @@ func Texte(m *Message, o Mise) string {
 			b.WriteString(e("〰️ "+i18n.Tf(l, "Instable : ouverte %d fois en 1 h. Ses prochaines fermetures et réouvertures sont tues ; sa fin sera annoncée après %s de calme.",
 				n, dureeL(l, InstableCalme))) + "\n")
 		}
+		if n := m.Fois[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.15
+			b.WriteString(e("🔂 "+dejaVue(l, n)) + "\n")
+		}
 		if r := m.Raisons[a.Etiquettes.Hash()]; r != "" { // SPEC § 224.9
 			b.WriteString(e("🔎 "+i18n.Tf(l, "Raison : %s", r)) + "\n")
 		}
@@ -338,7 +344,14 @@ func Texte(m *Message, o Mise) string {
 		if !a.ActiveLe.IsZero() {
 			duree = " (" + i18n.Tf(l, "durée %s", dureeL(l, a.Fin.Sub(a.ActiveLe))) + ")"
 		}
-		fmt.Fprintf(&b, "%s · %s%s\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree)
+		pic := ""
+		if a.AuDessus && !a.SansValeur && a.ValeurMax > a.ValeurDebut { // pire moment (SPEC § 224.15)
+			pic = " · " + i18n.Tf(l, "pic %s", valeur(a.ValeurMax))
+		}
+		fmt.Fprintf(&b, "%s · %s%s%s\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree, e(pic))
+		if n := m.Fois[a.Etiquettes.Hash()]; n > 0 {
+			b.WriteString(e("🔂 "+dejaVue(l, n)) + "\n")
+		}
 		if n := m.Instables[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.12
 			b.WriteString(e("〰️ "+i18n.Tf(l, "Était instable (%d ouvertures en 1 h), calme depuis %s.", n, dureeL(l, InstableCalme))) + "\n")
 		}
@@ -499,4 +512,12 @@ func avantBaliseOuverte(s string) string {
 		s = s[:pile[0].pos]
 	}
 	return s
+}
+
+// dejaVue : « déjà vue 1 fois ces 7 derniers jours ».
+func dejaVue(l i18n.Langue, n int) string {
+	if n == 1 {
+		return i18n.T(l, "Déjà vue 1 fois ces 7 derniers jours")
+	}
+	return i18n.Tf(l, "Déjà vue %d fois ces 7 derniers jours", n)
 }

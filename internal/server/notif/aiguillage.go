@@ -318,6 +318,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 		g.ajouterLignesCause(ctx, m, &r, t)
 		g.ajouterChangements(ctx, m, i18n.Lire(r.Langue))
 		g.ajouterRaisons(ctx, m)
+		g.ajouterRecurrences(ctx, m, t)
 		if r.Mode == Ombre {
 			noterOmbre(ctx, g.opt.DB, m, &r, g.opt.Journal)
 			continue

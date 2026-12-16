@@ -78,3 +78,17 @@ func TestMargeRetourMoteur(t *testing.T) {
 		}
 	}
 }
+
+func TestExprAuDessus(t *testing.T) {
+	for expr, attendu := range map[string]bool{
+		`cpu > 90`:                           true,
+		`(disque >= 0.9) and on(instance) x`: true,
+		`libre < 10`:                         false,
+		`up == 0`:                            false,
+		`cpu > bool 90`:                      false,
+	} {
+		if ExprAuDessus(expr) != attendu {
+			t.Errorf("%s : %v attendu", expr, attendu)
+		}
+	}
+}

@@ -371,7 +371,9 @@ func TestAcquittementTelegram(t *testing.T) {
 	          {"update_id": 11, "callback_query": {"id": "c2", "data": "ack:4", "from": {"id": 42},
 	            "message": {"message_id": 8, "chat": {"id": -999}}}},
 	          {"update_id": 12, "callback_query": {"id": "c3", "data": "ack:4", "from": {"id": 666},
-	            "message": {"message_id": 8, "chat": {"id": -1001234}}}}]`
+	            "message": {"message_id": 8, "chat": {"id": -1001234}}}},
+	          {"update_id": 13, "callback_query": {"id": "c4", "data": "sil:4", "from": {"id": 42},
+	            "message": {"message_id": 9, "chat": {"id": -1001234}}}}]`
 	lus := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -388,8 +390,8 @@ func TestAcquittementTelegram(t *testing.T) {
 				_, _ = io.WriteString(w, `{"ok":true,"result":`+majs+`}`)
 				return
 			}
-			if corps["offset"].(float64) != 13 {
-				t.Errorf("offset %v, 13 attendu", corps["offset"])
+			if corps["offset"].(float64) != 14 {
+				t.Errorf("offset %v, 14 attendu", corps["offset"])
 			}
 		case strings.HasSuffix(r.URL.Path, "/answerCallbackQuery"):
 			reponses = append(reponses, corps["text"].(string))
@@ -407,6 +409,7 @@ func TestAcquittementTelegram(t *testing.T) {
 	r.Mode = Actif
 	r.Canaux.ReseauPrive = true // serveur de test sur 127.0.0.1
 	r.Canaux.Telegram = &Telegram{Actif: true, Jeton: jetonTest, Chat: "-1001234", Acquitter: true, Acquitteurs: []int64{42}}
+	r.Lien = "https://mirador.exemple"
 	horloge := time.Now()
 	if err := EcrireReglages(ctx, db, r, cleTest, "test", horloge); err != nil {
 		t.Fatal(err)
@@ -427,8 +430,10 @@ func TestAcquittementTelegram(t *testing.T) {
 	mu.Lock()
 	clavier, _ := json.Marshal(envoye["reply_markup"])
 	mu.Unlock()
-	if !strings.Contains(string(clavier), `"callback_data":"ack:3"`) {
-		t.Fatalf("bouton absent : %s", clavier)
+	for _, attendu := range []string{`"callback_data":"ack:3"`, `"callback_data":"sil:3"`, `"url":"https://mirador.exemple/alerts/3"`} {
+		if !strings.Contains(string(clavier), attendu) {
+			t.Fatalf("bouton %s absent : %s", attendu, clavier)
+		}
 	}
 	// Clics : 3 acquittée par la personne autorisée ; 4 venue d'un autre
 	// groupe (ignorée) ou d'une personne non autorisée (refusée).
@@ -441,9 +446,19 @@ func TestAcquittementTelegram(t *testing.T) {
 	_ = db.QueryRow(`SELECT acquittee_le FROM alertes WHERE id = 4`).Scan(&ack4)
 	mu.Lock()
 	defer mu.Unlock()
-	if par != "telegram:42 (@moi)" || ack4 != 0 || retires != 1 || len(reponses) != 2 ||
-		!strings.Contains(reponses[0], "n° 3 prise en charge pour 4 h") || !strings.Contains(reponses[1], "pas autorisé") {
+	if par != "telegram:42 (@moi)" || ack4 != 0 || retires != 2 || len(reponses) != 3 ||
+		!strings.Contains(reponses[0], "n° 3 prise en charge pour 4 h") || !strings.Contains(reponses[1], "pas autorisé") ||
+		!strings.Contains(reponses[2], "Silence posé pour 1 h sur l'alerte n° 4") {
 		t.Fatalf("acquittements : par=%q ack4=%d retirés=%d réponses=%v", par, ack4, retires, reponses)
+	}
+	// « Silence 1 h » (SPEC § 224.14) : silence d'une heure sur l'alerte 4.
+	var sel, auteur string
+	var debut, fin int64
+	if err := db.QueryRow(`SELECT selecteur, auteur, debut, fin FROM silences`).Scan(&sel, &auteur, &debut, &fin); err != nil {
+		t.Fatal(err)
+	}
+	if sel != `{alertname="X"}` || auteur != "telegram:42" || time.Duration(fin-debut)*time.Millisecond != time.Hour {
+		t.Errorf("silence : %s par %s, %v", sel, auteur, time.Duration(fin-debut)*time.Millisecond)
 	}
 	// Bouton demandé sans identifiant numérique du groupe : refusé.
 	r.Canaux.Telegram.Chat = "@mongroupe"

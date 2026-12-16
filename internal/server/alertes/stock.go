@@ -368,3 +368,13 @@ func LireAlerte(ctx context.Context, db *sql.DB, id int64) (Alerte, error) {
 	}
 	return as[0], nil
 }
+
+// CompterRecentes : passages en alerte de la règle sur la machine depuis
+// « depuis », sauf l'alerte « sauf » (SPEC § 224.15). Lit par l'index
+// alertes_active_le : coût borné par les alertes de la période.
+func CompterRecentes(ctx context.Context, db *sql.DB, regle, machine string, depuis time.Time, sauf int64) (int, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM alertes WHERE active_le > ? AND regle = ? AND id != ? AND `+exprMachine+` = ?`,
+		depuis.UnixMilli(), regle, sauf, machine).Scan(&n)
+	return n, err
+}

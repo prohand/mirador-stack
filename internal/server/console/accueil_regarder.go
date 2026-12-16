@@ -7,6 +7,7 @@ import (
 	"math"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/notif"
 	"net/url"
 	"sort"
 	"strings"
@@ -183,6 +184,21 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 	if d.EnAttente > 0 {
 		add(aRegarder{Classe: "info", Icone: "machines", Puce: "bleu", Court: tr("machine en attente"), Titre: trf("%d machine(s) en attente d'approbation", d.EnAttente),
 			Texte: tr("elles n'envoient rien tant qu'elles ne sont pas approuvées"), Lien: "/machines#attente", Action: tr("Examiner")})
+	}
+	// Silences de plus de 7 jours en cours (SPEC § 224.16) : un silence
+	// oublié cache des pannes.
+	if ss, err := notif.ListerSilences(ctx, c.db, false, t); err == nil {
+		n, plusLong := 0, 0
+		for _, s := range ss {
+			if s.Long() && !t.Before(s.Debut) {
+				n++
+				plusLong = max(plusLong, s.Jours())
+			}
+		}
+		if n > 0 {
+			add(aRegarder{Classe: "info", Icone: "horloge", Puce: "bleu", Court: tr("silence long"), Titre: trf("%d silence(s) de plus de 7 jours", n),
+				Texte: trf("le plus long : %d jours · un silence oublié cache des pannes", plusLong), Lien: "/mute", Action: tr("Voir")})
+		}
 	}
 	if len(d.Canaux) == 0 {
 		add(aRegarder{Classe: "info", Icone: "courrier", Puce: "bleu", Court: tr("aucun canal"), Titre: tr("Aucun canal de notification"),

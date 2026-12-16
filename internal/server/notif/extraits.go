@@ -191,3 +191,35 @@ func (g *Aiguilleur) ajouterRaisons(ctx context.Context, m *Message) {
 		m.Raisons[a.Etiquettes.Hash()] = texte
 	}
 }
+
+// ajouterRecurrences (hors verrou) : combien de fois la même alerte (même
+// règle, même machine) est passée en alerte ces 7 derniers jours, pour
+// les nouvelles et les fins du message (SPEC § 224.15). 3 alertes de
+// chaque sorte au plus ; une requête par alerte (index sur active_le).
+func (g *Aiguilleur) ajouterRecurrences(ctx context.Context, m *Message, t time.Time) {
+	if g.opt.DB == nil || m.Site != "" {
+		return
+	}
+	compter := func(a *alertes.Alerte) {
+		if a.Machine() == "" {
+			return
+		}
+		n, err := alertes.CompterRecentes(ctx, g.opt.DB, a.Regle, a.Machine(), t.Add(-7*24*time.Hour), a.ID)
+		if err != nil {
+			return
+		}
+		if n == 0 {
+			return
+		}
+		if m.Fois == nil {
+			m.Fois = map[uint64]int{}
+		}
+		m.Fois[a.Etiquettes.Hash()] = n
+	}
+	for i := 0; i < m.Nouvelles && i < len(m.Actives) && i < extraitAlertesMax; i++ {
+		compter(&m.Actives[i])
+	}
+	for i := 0; i < len(m.Resolues) && i < extraitAlertesMax; i++ {
+		compter(&m.Resolues[i])
+	}
+}

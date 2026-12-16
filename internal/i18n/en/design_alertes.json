@@ -41,5 +41,14 @@
   "finie, durée %s": "ended, lasted %s",
   "condensé des infos : %w": "info digest: %w",
   "Instable : ouverte %d fois en 1 h. Ses prochaines fermetures et réouvertures sont tues ; sa fin sera annoncée après %s de calme.": "Flapping: opened %d times in 1 h. Its next closings and reopenings are muted; its end will be announced after %s of calm.",
-  "Était instable (%d ouvertures en 1 h), calme depuis %s.": "Was flapping (%d openings in 1 h), calm for %s."
+  "Était instable (%d ouvertures en 1 h), calme depuis %s.": "Was flapping (%d openings in 1 h), calm for %s.",
+  "Silence posé pour 1 h sur l'alerte n° %d.": "Alert no. %d silenced for 1 h.",
+  "Un silence oublié cache des pannes : vérifier qu'il sert encore.": "A forgotten silence hides failures: check it is still needed.",
+  "long : %d j": "long: %d d",
+  "silence long": "long silence",
+  "%d silence(s) de plus de 7 jours": "%d silence(s) longer than 7 days",
+  "le plus long : %d jours · un silence oublié cache des pannes": "longest: %d days · a forgotten silence hides failures",
+  "Déjà vue 1 fois ces 7 derniers jours": "Already seen once in the last 7 days",
+  "Déjà vue %d fois ces 7 derniers jours": "Already seen %d times in the last 7 days",
+  "pic %s": "peak %s"
 }

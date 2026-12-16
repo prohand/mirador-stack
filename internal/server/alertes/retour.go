@@ -73,3 +73,27 @@ func ExprRetour(expr string, marge float64) (string, error) {
 		return "", ErrSansComparaison
 	}
 }
+
+// ExprAuDessus : la condition est « valeur au-dessus d'un seuil » (« > »
+// ou « >= », éventuellement suivie de « and » / « unless ») : plus la
+// valeur monte, pire c'est (SPEC § 224.15).
+func ExprAuDessus(expr string) bool {
+	e, err := AnalyserExpr(expr)
+	if err != nil {
+		return false
+	}
+	for {
+		switch x := e.(type) {
+		case *parser.ParenExpr:
+			e = x.Expr
+			continue
+		case *parser.BinaryExpr:
+			if x.Op == parser.LAND || x.Op == parser.LUNLESS {
+				e = x.LHS
+				continue
+			}
+			return !x.ReturnBool && (x.Op == parser.GTR || x.Op == parser.GTE)
+		}
+		return false
+	}
+}

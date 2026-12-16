@@ -60,6 +60,10 @@ type Alerte struct {
 	// SansValeur : règle oui/non (ExprOuiNon) : sa valeur (0 ou 1) n'est
 	// pas écrite dans les messages (SPEC § 224.10). Non stocké.
 	SansValeur bool
+	// AuDessus : la condition est « au-dessus d'un seuil » (« > », « >= ») :
+	// ValeurMax est alors le pire moment, écrit dans le message de fin
+	// (SPEC § 224.15). Non stocké.
+	AuDessus bool
 
 	vueLe   time.Time // dernière évaluation où la condition était vraie
 	aEcrire bool      // état changé depuis la dernière écriture en base
@@ -131,6 +135,7 @@ type etatRegle struct {
 	resume *template.Template
 	descr  *template.Template
 	ouiNon bool // ExprOuiNon(def.Expr), calculé à la compilation
+	dessus bool // ExprAuDessus(def.Expr)
 	// retour : expression de retour (marge de retour, SPEC § 224.11),
 	// vide sans marge.
 	retour   string
@@ -310,6 +315,7 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 		r.resume, _ = compilerModele(d.Resume)
 		r.descr, _ = compilerModele(d.Description)
 		r.ouiNon = ExprOuiNon(d.Expr)
+		r.dessus = ExprAuDessus(d.Expr)
 		r.retour = ""
 		if d.MargeRetour > 0 {
 			r.retour, _ = ExprRetour(d.Expr, d.MargeRetour) // validée à l'enregistrement
@@ -900,6 +906,7 @@ func (m *Moteur) textes(r *etatRegle, a *Alerte) {
 	a.Description = remplir(r.descr, r.def.Description, mp, a.Valeur)
 	a.AvecProcedure = r.def.Procedure != ""
 	a.SansValeur = r.ouiNon
+	a.AuDessus = r.dessus
 }
 
 // resoudre (sous verrou) : fin d'une alerte active.

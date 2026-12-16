@@ -341,16 +341,7 @@ func (c *Console) pageAlerte(q *req) {
 }
 
 // selecteurSilence : règle + machine (ou toutes les étiquettes utiles).
-func selecteurSilence(a *alertes.Alerte) string {
-	parts := []string{`alertname="` + echapperPromQL(a.Regle) + `"`}
-	// mesure : « Inhabituel » vise une seule mesure (réseau, CPU…), SPEC § 215.
-	for _, n := range []string{"instance", "host", "mountpoint", "name", "device", "mesure"} {
-		if v := a.Etiquettes.Get(n); v != "" {
-			parts = append(parts, n+`="`+echapperPromQL(v)+`"`)
-		}
-	}
-	return "{" + strings.Join(parts, ",") + "}"
-}
+func selecteurSilence(a *alertes.Alerte) string { return notif.SelecteurAlerte(a) }
 
 // echapperPromQL : valeur dans une chaîne PromQL entre guillemets.
 func echapperPromQL(s string) string {
