@@ -3656,14 +3656,15 @@ nav.edition .groupe-bascule .icone { display: none; }
 
 /* ---- SPEC § 226.14 : bouton « replier » à cheval sur le bord du menu ---- */
 /* Petit rond de la couleur du menu, qui dépasse sur la page comme une
-   languette, à hauteur de « Aller à… » (plus haut, il coupait la barre
-   blanche du haut et sa ligne). Bleu au survol. Placé par rapport à
+   languette, juste sous la barre blanche du haut (dessus, il la coupait ;
+   à hauteur de « Aller à… », trop bas) : entre le logo et « Aller à… »
+   côté menu. Bleu au survol. Placé par rapport à
    l'écran (position fixed) : le menu fait défiler son contenu et couperait
    un bouton qui dépasse. Ordinateur et tablette, menu à gauche seulement ;
    le téléphone ne change pas. */
 @media (min-width: 641px) {
   .appli.menu-gauche .replier, .appli.menu-gauche.replie .replier {
-    position: fixed; top: 75px; left: 228px; z-index: 30; margin: 0;
+    position: fixed; top: 42px; left: 228px; z-index: 30; margin: 0;
     width: 24px; height: 24px; min-height: 0; border-radius: 50%;
     background: var(--menu); color: var(--menu-doux); border: 1px solid var(--menu-bord);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: left .2s, color .15s, background .15s;

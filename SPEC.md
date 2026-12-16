@@ -16234,9 +16234,10 @@ Liste proposée après les ombres (§ 225), « Fais tout ».
     n'est pas permis), et placé sur son bord droit par le script ; caché
     en mode édition et dans le menu réduit aux icônes.
 14. **Bouton « replier le menu »** (demande du 16/12) : petit rond de la
-    couleur du menu, à cheval sur le bord entre le menu et la page, à
-    hauteur de « Aller à… » (à hauteur du logo, il coupait la barre
-    blanche du haut : retour « ça rend pas ouf ») ; bleu au survol ; il
+    couleur du menu, à cheval sur le bord entre le menu et la page,
+    juste sous la barre blanche du haut, entre le logo et « Aller à… »
+    (à hauteur du logo il coupait cette barre ; à hauteur de « Aller
+    à… », trop bas, retours du 16/12) ; bleu au survol ; il
     suit le bord quand le menu se replie. Placé par rapport à l'écran
     (le menu fait défiler son contenu et couperait un bouton qui
     dépasse). Ordinateur et tablette, menu à gauche ; téléphone inchangé.
