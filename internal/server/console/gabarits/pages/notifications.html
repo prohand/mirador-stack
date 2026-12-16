@@ -134,6 +134,9 @@
 {{$hc := $r.HeuresCalmes}}<div class="heures-calmes" id="heures-calmes"><label class="case"><input type="checkbox" name="calme_actif" value="1"{{if and $hc $hc.Actif}} checked{{end}}> {{t "Heures calmes : avertissements et infos sans son"}}</label>
 <span class="plage">{{t "de"}} <input type="time" name="calme_debut" value="{{if $hc}}{{$hc.Debut}}{{else}}22:00{{end}}" aria-label="{{t "Début des heures calmes"}}" required> {{t "à"}} <input type="time" name="calme_fin" value="{{if $hc}}{{$hc.Fin}}{{else}}07:00{{end}}" aria-label="{{t "Fin des heures calmes"}}" required></span>
 <small class="aide">{{t "Heure du fuseau des messages. Les alertes critiques sonnent toujours ; rien n'est retardé, seul le son est coupé."}}</small></div>
+{{$cd := $r.Condense}}<div class="heures-calmes" id="condense"><label class="case"><input type="checkbox" name="condense_actif" value="1"{{if and $cd $cd.Actif}} checked{{end}}> {{t "Infos réunies en un message par jour"}}</label>
+<span class="plage">{{t "à"}} <input type="time" name="condense_heure" value="{{if $cd}}{{$cd.Heure}}{{else}}08:00{{end}}" aria-label="{{t "Heure du condensé des infos"}}" required></span>
+<small class="aide">{{t "Les alertes de gravité « info » (mises à jour, redémarrage demandé…) ne partent plus une par une : un seul message chaque jour les liste (24 dernières heures). Avertissements et critiques partent toujours tout de suite."}}</small></div>
 </section>
 {{if .Admin}}<div class="barre-enregistrer"><span class="doux" data-barre-etat>{{t "Aucun changement"}}</span>
 <button name="action" value="defaut" class="lien-discret" formnovalidate data-confirmer="{{t "Rétablir les valeurs par défaut (les canaux décrits sont gardés) ?"}}">{{t "Rétablir les valeurs par défaut"}}</button>

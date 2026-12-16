@@ -409,6 +409,9 @@ func (c *Console) postNotifications(q *req) {
 				r.HeuresCalmes = &notif.HeuresCalmes{Actif: f.coche("calme_actif"),
 					Debut: f.texte("calme_debut"), Fin: f.texte("calme_fin")}
 			}
+			if f.present("condense_heure") { // condensé quotidien des infos (SPEC § 224.13)
+				r.Condense = &notif.Condense{Actif: f.coche("condense_actif"), Heure: f.texte("condense_heure")}
+			}
 			for _, g := range []string{alertes.Critique, alertes.Avertissement, alertes.Info} {
 				r.Routes[g] = notif.Route{Attente: f.duree("attente_"+g, &errs), Intervalle: f.duree("intervalle_"+g, &errs),
 					Rappel: f.duree("rappel_"+g, &errs), Son: f.coche("son_" + g), Escalade: f.duree("escalade_"+g, &errs)}

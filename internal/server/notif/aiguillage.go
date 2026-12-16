@@ -55,6 +55,10 @@ type suivi struct {
 	a        alertes.Alerte
 	notifiee bool // son début a été envoyé
 	resolue  bool
+	// instable : nombre de débuts dans l'heure quand l'alerte est devenue
+	// instable (SPEC § 224.12), 0 sinon ; annoncee : le message l'a dit.
+	instable int
+	annoncee bool
 }
 
 type groupe struct {
@@ -90,6 +94,9 @@ type Aiguilleur struct {
 	// chaque minute, décisions refaites à chaque tour.
 	graphe *grapheConteneurs
 	reg    *regroupement
+	// debuts : heures des débuts de la dernière heure par alerte, pour
+	// repérer les alertes instables (instable.go, SPEC § 224.12).
+	debuts map[uint64][]time.Time
 }
 
 // Nouveau crée l'aiguillage. Les alertes déjà actives (redémarrage) sont
@@ -146,8 +153,16 @@ func (g *Aiguilleur) Recevoir(evs []alertes.Evenement) {
 		}
 		switch {
 		case e.Type == "debut":
+			n := g.noterDebut(h, t)
 			if s == nil || s.resolue { // nouvelle (ou revenue avant l'envoi de sa fin)
-				gr.alertes[h] = &suivi{a: e.Alerte, notifiee: s != nil && s.notifiee}
+				ns := &suivi{a: e.Alerte, notifiee: s != nil && s.notifiee}
+				if s != nil {
+					ns.instable, ns.annoncee = s.instable, s.annoncee
+				}
+				gr.alertes[h], s = ns, ns
+			}
+			if n >= InstableNombre && s.instable == 0 { // SPEC § 224.12
+				s.instable = n
 			}
 		case s != nil:
 			s.a, s.resolue = e.Alerte, true
@@ -267,6 +282,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	g.prep = g.sourdine.Preparer(actives) // une fois par tour (SPEC § 141)
 	g.reg = g.graphe.regrouper(tous)      // conteneurs en boucle d'une même panne (SPEC § 220)
 	g.regrouperSites(g.sitesBas, t)
+	g.purgerDebuts(t)
 	enSourd := map[uint64]string{}
 	var messages []*Message
 	cles := make([]string, 0, len(g.groupes))
@@ -286,6 +302,16 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	g.enSourd = enSourd
 	r := g.reglages
 	g.mu.Unlock()
+
+	if m, err := g.condense(ctx, &r, t); err != nil { // SPEC § 224.13
+		g.opt.Journal.Error("notifications : condensé des infos", "erreur", err)
+	} else if m != nil {
+		if r.Mode == Ombre {
+			noterOmbre(ctx, g.opt.DB, m, &r, g.opt.Journal)
+		} else {
+			g.opt.Envoyeur.Envoyer(ctx, m, &r)
+		}
+	}
 
 	for _, m := range messages {
 		g.ajouterExtraits(ctx, m, &r, t)
@@ -310,6 +336,9 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 			s.a = a
 		}
 		if s.resolue {
+			if s.instable > 0 && s.notifiee && !g.enCalme(h, t) {
+				continue // instable : sa fin attend le calme (SPEC § 224.12)
+			}
 			if s.notifiee {
 				resolues = append(resolues, s.a)
 			} else {
@@ -320,6 +349,9 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 			continue
 		}
 		raison := g.sourdine.RaisonAvec(&s.a, g.prep, t)
+		if raison == "" && !s.notifiee && s.a.Gravite == alertes.Info && g.reglages.condenseActif() {
+			raison = RaisonCondense // SPEC § 224.13 : partira dans le condensé du jour
+		}
 		if raison == "" {
 			raison = g.reg.raison(h) // conteneur impacté par une autre panne (SPEC § 220)
 		}
@@ -395,6 +427,15 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 		return nil
 	}
 	gr.dernierEnvoi = t
+	for h, s := range gr.alertes { // instables : le dire une fois (SPEC § 224.12)
+		if s.instable > 0 && (!s.annoncee || s.resolue) && dansMessage(m, h) {
+			if m.Instables == nil {
+				m.Instables = map[uint64]int{}
+			}
+			m.Instables[h] = s.instable
+			s.annoncee = true
+		}
+	}
 	for h, s := range gr.alertes {
 		if s.resolue {
 			delete(gr.alertes, h)

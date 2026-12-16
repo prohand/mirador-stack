@@ -30,5 +30,16 @@
   "Une alerte ouverte ne se ferme que si la valeur repasse le seuil de cette marge (ex. alerte au-dessus de 90, marge 5 : fin sous 85). Vide = sans marge.": "An open alert only closes once the value goes back past the threshold by this margin (e.g. alert above 90, margin 5: ends below 85). Empty = no margin.",
   "marge de retour illisible (ex. 5 ou 2.5)": "unreadable recovery margin (e.g. 5 or 2.5)",
   "marge de retour %g hors bornes (0 à %g)": "recovery margin %g out of range (0 to %g)",
-  "marge de retour impossible : la condition doit être une comparaison « > », « >= », « < » ou « <= » (sans « bool »)": "recovery margin impossible: the condition must be a “>”, “>=”, “<” or “<=” comparison (without “bool”)"
+  "marge de retour impossible : la condition doit être une comparaison « > », « >= », « < » ou « <= » (sans « bool »)": "recovery margin impossible: the condition must be a “>”, “>=”, “<” or “<=” comparison (without “bool”)",
+  "Infos réunies en un message par jour": "Info alerts gathered in one message a day",
+  "Heure du condensé des infos": "Time of the daily info digest",
+  "Les alertes de gravité « info » (mises à jour, redémarrage demandé…) ne partent plus une par une : un seul message chaque jour les liste (24 dernières heures). Avertissements et critiques partent toujours tout de suite.": "“Info” alerts (updates, reboot required…) are no longer sent one by one: a single daily message lists them (last 24 hours). Warnings and critical alerts are still sent right away.",
+  "gardée pour le condensé quotidien des infos": "kept for the daily info digest",
+  "Condensé des infos : 1 alerte sur 24 h": "Info digest: 1 alert in 24 h",
+  "Condensé des infos : %d alertes sur 24 h": "Info digest: %d alerts in 24 h",
+  "en cours depuis %s": "ongoing since %s",
+  "finie, durée %s": "ended, lasted %s",
+  "condensé des infos : %w": "info digest: %w",
+  "Instable : ouverte %d fois en 1 h. Ses prochaines fermetures et réouvertures sont tues ; sa fin sera annoncée après %s de calme.": "Flapping: opened %d times in 1 h. Its next closings and reopenings are muted; its end will be announced after %s of calm.",
+  "Était instable (%d ouvertures en 1 h), calme depuis %s.": "Was flapping (%d openings in 1 h), calm for %s."
 }

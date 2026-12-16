@@ -57,6 +57,9 @@ type Message struct {
 	// Raisons : raison précise par alerte (sonde : « délai dépassé »,
 	// SPEC § 224.9), remplie juste avant l'envoi.
 	Raisons map[uint64]string
+	// Instables : alertes ouvertes et fermées en boucle → nombre de débuts
+	// dans l'heure (SPEC § 224.12), dit une fois.
+	Instables map[uint64]int
 }
 
 // Nb : nombre d'alertes dans le message.
@@ -282,6 +285,10 @@ func Texte(m *Message, o Mise) string {
 		if a.AvecProcedure && a.ID > 0 && o.Lien != "" {
 			b.WriteString(e(i18n.T(l, "📝 Procédure : voir l'alerte")) + "\n")
 		}
+		if n := m.Instables[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.12
+			b.WriteString(e("〰️ "+i18n.Tf(l, "Instable : ouverte %d fois en 1 h. Ses prochaines fermetures et réouvertures sont tues ; sa fin sera annoncée après %s de calme.",
+				n, dureeL(l, InstableCalme))) + "\n")
+		}
 		if r := m.Raisons[a.Etiquettes.Hash()]; r != "" { // SPEC § 224.9
 			b.WriteString(e("🔎 "+i18n.Tf(l, "Raison : %s", r)) + "\n")
 		}
@@ -331,7 +338,11 @@ func Texte(m *Message, o Mise) string {
 		if !a.ActiveLe.IsZero() {
 			duree = " (" + i18n.Tf(l, "durée %s", dureeL(l, a.Fin.Sub(a.ActiveLe))) + ")"
 		}
-		fmt.Fprintf(&b, "%s · %s%s\n\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree)
+		fmt.Fprintf(&b, "%s · %s%s\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree)
+		if n := m.Instables[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.12
+			b.WriteString(e("〰️ "+i18n.Tf(l, "Était instable (%d ouvertures en 1 h), calme depuis %s.", n, dureeL(l, InstableCalme))) + "\n")
+		}
+		b.WriteString("\n")
 	}
 	if m.Dependantes > 0 {
 		fmt.Fprintf(&b, "%s\n", e(accordL(l, m.Dependantes,
