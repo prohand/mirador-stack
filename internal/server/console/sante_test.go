@@ -269,3 +269,44 @@ func TestSanteSondesDuServeurSurCollecteur(t *testing.T) {
 		t.Errorf("sondes sur le collecteur : %+v", l)
 	}
 }
+
+// Vu le 17/12 : « 5,2 % sur 1 h » 18 min après une mise à jour (la fenêtre
+// de 1 h mêlait l'ancien programme et le démarrage), pour 4 % sur 15 min.
+// Serveur en marche depuis moins d'une heure : jugé sur 15 min ; moins de
+// 20 min : pas jugé du tout.
+func TestSanteTempsDeCalculApresDemarrage(t *testing.T) {
+	const dernier = 25 * 120 // 25 h de points toutes les 30 s
+	cas := []struct {
+		nom      string
+		enMarche time.Duration
+		etat     string
+		note     bool
+	}{
+		{"en marche depuis 18 min", 18 * time.Minute, "ok", true},
+		{"en marche depuis 40 min", 40 * time.Minute, "ok", false},
+		{"en marche depuis 2 h", 2 * time.Hour, "attention", false},
+	}
+	for _, x := range cas {
+		t.Run(x.nom, func(t *testing.T) {
+			b := nouveauBanc(t)
+			b.c.opt.Debut = b.h.maintenant().Add(-x.enMarche)
+			// 8 % de 1 h à 15 min avant la fin (démarrage), 4 % ensuite.
+			cumul := func(k int) float64 {
+				if d := dernier - 30; k > d {
+					return float64(d)*30*0.08 + float64(k-d)*30*0.04
+				}
+				return float64(k) * 30 * 0.08
+			}
+			b.metriquesSimulees(t, []serieTest{
+				{[]string{"__name__", "mirador_serveur_cpu_secondes_total", "instance", "mirador-server", "job", "mirador"}, cumul},
+			})
+			l, ok := b.c.ligneCalcul(t.Context(), b.h.maintenant())
+			if !ok || l.Etat != x.etat {
+				t.Fatalf("état %q attendu : %+v", x.etat, l)
+			}
+			if got := strings.Contains(l.Sous, "démarrage récent"); got != x.note {
+				t.Errorf("note de démarrage : %q", l.Sous)
+			}
+		})
+	}
+}

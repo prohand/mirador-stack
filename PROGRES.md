@@ -3699,6 +3699,15 @@ jusqu'à l'épinglage de la nouvelle empreinte).
 Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 `make verif` OK.
 
+## Retours du 17/12 : prochain contrôle, temps de calcul (SPEC § 231) **[À valider]**
+
+- « Prochain contrôle dans 13 s » après « Vérifier » : le prochain
+  contrôle est repoussé d'au moins une demi-période après le réveil.
+- « 5,2 % sur 1 h » 18 min après une mise à jour : jugé sur 15 min la
+  première heure, pas jugé les 20 premières minutes.
+- Mesure : moins de calcul (une évaluation de règle et 1 à 2 requêtes
+  évitées) ; rien à mesurer de plus sur le VPS.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

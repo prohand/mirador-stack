@@ -16899,3 +16899,42 @@ Tests : `TestEpingle`, `TestSeau`, `TestLireListeBornee`, `TestRolesWeb`,
 `BenchmarkExpositionSeule`, `BenchmarkDebordEcrire` ; suites existantes
 (renommer, supprimer, transactions, clients du collecteur) inchangées et
 vertes.
+
+## 231. Deux retours du 17/12 : « prochain contrôle dans 13 s », temps de calcul après mise à jour **[À valider]**
+
+### 231.1 « Prochain contrôle dans 13 s » juste après « Vérifier »
+
+- Cause : « Vérifier » (§ 184) réveille le moteur, qui évalue toutes les
+  règles tout de suite, **sans déplacer leur prochain contrôle**. La liste
+  rechargée affichait donc l'échéance déjà prévue (« dans 13 s »), et la
+  règle était relue pour rien 13 s plus tard.
+- Correction : après un réveil, le prochain contrôle de chaque règle est
+  repoussé à son échéance suivante **au moins une demi-période plus
+  tard**, sur sa grille habituelle (décalage gardé : règles toujours
+  étalées, compte à rebours du navigateur toujours juste). Règle d'1 min :
+  « prochain contrôle dans 30 s à 1 min 30 » après le clic.
+- Une évaluation au réveil sans erreur compte aussi pour le heartbeat
+  (`DerniereEvaluationOK`) : des clics rapprochés ne le font plus
+  attendre.
+- Coût : une évaluation en moins par règle et par clic ; une boucle sur
+  les règles sous verrou (quelques µs).
+
+### 231.2 « Temps de calcul : 5,2 % sur 1 h » 18 min après une mise à jour
+
+- Cause : la fenêtre de 1 h (§ 157) mêlait l'ancien programme et tout le
+  calcul du démarrage (compteur repris à zéro, relecture de la base). Sur
+  15 min hors interface : 4,0 %, sous l'objectif.
+- Correction : serveur en marche depuis moins d'1 h → jugé sur les 15 min ;
+  moins de 20 min → pas jugé (« démarrage récent : objectif jugé après
+  20 min »), le démarrage étant encore dans ces 15 min. Chiffres affichés
+  inchangés.
+- Coût : une à deux requêtes de métriques en moins pendant la première
+  heure.
+
+### Modèle de menaces
+
+Rien de nouveau : pas d'entrée ajoutée. Le réveil reste limité (5 s au
+plus entre deux évaluations, une demande par minute et par machine).
+
+Tests : `TestReveilRepousseProchainControle`,
+`TestSanteTempsDeCalculApresDemarrage` ; suites existantes vertes.

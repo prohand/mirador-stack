@@ -542,7 +542,23 @@ func (m *Moteur) evaluerAuReveil(ctx context.Context, t time.Time) {
 	}
 	m.reveilleLe = t
 	m.mu.Unlock()
-	m.EvaluerTout(ctx, t)
+	_, toutesOK := m.evaluerToutes(ctx, t)
+	// Règles évaluées à l'instant : leur prochain contrôle à leur rythme est
+	// repoussé d'au moins une demi-période. Sinon la page Alertes, rechargée
+	// après « Vérifier », annonçait « prochain contrôle dans 13 s » juste
+	// après le contrôle, et la règle était relue pour rien (bogue du 17/12).
+	// On reste sur la grille de la règle (décalage gardé) : le compte à
+	// rebours du navigateur reste juste, les règles restent étalées.
+	m.mu.Lock()
+	for _, r := range m.regles {
+		if p := prochaine(t.Add(r.intervalle/2), r.intervalle, r.decalage); p.After(r.prochain) {
+			r.prochain = p
+		}
+	}
+	if toutesOK {
+		m.derniereOK = t // évaluation complète : compte pour le heartbeat
+	}
+	m.mu.Unlock()
 }
 
 // EvalueLe : fin de la dernière évaluation de toutes les règles (réveil),
@@ -625,6 +641,13 @@ func (m *Moteur) EvaluerDues(ctx context.Context, t time.Time) {
 
 // EvaluerTout évalue toutes les règles à l'instant t (tests, commande « essai »).
 func (m *Moteur) EvaluerTout(ctx context.Context, t time.Time) []Evenement {
+	evs, _ := m.evaluerToutes(ctx, t)
+	return evs
+}
+
+// evaluerToutes : comme EvaluerTout, et dit si toutes les règles ont été
+// évaluées sans erreur de stockage.
+func (m *Moteur) evaluerToutes(ctx context.Context, t time.Time) ([]Evenement, bool) {
 	m.mu.Lock()
 	type une struct {
 		r   *etatRegle
@@ -637,14 +660,16 @@ func (m *Moteur) EvaluerTout(ctx context.Context, t time.Time) []Evenement {
 	m.mu.Unlock()
 	sort.Slice(toutes, func(i, j int) bool { return toutes[i].nom < toutes[j].nom })
 	var evs []Evenement
+	toutesOK := true
 	for _, x := range toutes {
-		e, _ := m.evaluer(ctx, x.r, t)
+		e, ok := m.evaluer(ctx, x.r, t)
 		evs = append(evs, e...)
+		toutesOK = toutesOK && ok
 	}
 	m.ecrire(ctx)
 	m.envoyer(evs)
 	m.evalueLe.Store(m.opt.Maintenant().UnixNano())
-	return evs
+	return evs, toutesOK
 }
 
 // resultat : une série renvoyée par l'expression.
