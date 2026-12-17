@@ -54,6 +54,11 @@ var entreesMenu = []entreeMenu{
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
 	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},
+	// Écran mural (retour du 17/12) : son seul lien était dans le bloc
+	// « Machines » de la vue d'ensemble, masqué par défaut depuis le 22/11 ;
+	// la page était devenue introuvable. Nouvelle clé : un menu déjà
+	// réordonné la reçoit à la suite de ses entrées, visible.
+	{Cle: "mur", Href: "/wall", Icone: "mur", Libelle: "Écran mural", Court: "Mural"},
 	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.

@@ -3877,6 +3877,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   fermé » de la barre du haut : fond gris en trop (règle CSS plus tardive
   qui l'emportait), il est maintenant une ligne de texte comme le mode
   ouvert. CSS seul ; serveur seul à mettre à jour.
+- **Correctif (17/12)** : **Écran mural** remis dans le menu (sous
+  Tableaux, « Mural » dans la barre du bas). Son seul lien était dans le
+  bloc « Machines » de la vue d'ensemble, masqué par défaut depuis le
+  22/11. Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
