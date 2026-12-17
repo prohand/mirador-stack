@@ -3896,6 +3896,11 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   site, boutons en haut), tous les sites rangés en blocs par site, texte
   des alertes dans les tuiles. Corrigé : barre pleine pour une mesure
   absente (mur et page Machines). Site : + 0,4 ms par page.
+- **Page « Sauvegardes » (17/12, SPEC § 236, proposition à valider, rien
+  de codé)** : vue unique de toutes les sauvegardes (Proxmox, PBS,
+  timers, Docker, signal curl, fichiers, Windows), par site, couverture,
+  stockage. Compatibilité : reconnaissance par nom d'outil, format
+  Healthchecks.io, journal Windows. Maquette faite sur la démo.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

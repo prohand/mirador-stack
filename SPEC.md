@@ -17452,3 +17452,133 @@ dans la liste des sites connus (sinon ignoré), et le gabarit l'échappe.
 Tests : `TestEcranMuralMuette`, `TestEcranMuralParSite`,
 `TestEcranMuralAlertesTuiles`, `TestBarreInfinie`, `TestComparerNaturel`,
 `TestGourmandsChaleurMur`, `TestMurPrisesEnCharge`, `TestMenuEcranMural`.
+
+## 236. Page « Sauvegardes » : toutes les sauvegardes, quelle que soit la source (demande du 17/12) **[Proposition, à valider — rien n'est codé]**
+
+Demande : « un menu sauvegarde pour gérer toutes les sauvegardes peu
+importe les sources », « compatible avec le maximum d'outils ». Réponses
+de l'utilisateur : page dédiée (« fais le mieux ») ; questions 3 et 4
+laissées à ma recommandation (ci-dessous).
+
+### 236.1 Ce qui existe déjà (rien à refaire)
+
+- Tâches planifiées (`/tasks`, § 80) : timers systemd, conteneurs Docker
+  ponctuels, sauvegardes Proxmox VE (§ 89, § 201) et Proxmox Backup
+  Server (§ 95), signal par appel `/ping/<jeton>` ; historique des 60
+  dernières exécutions ; règles TacheEnEchec, TacheEnRetard,
+  SauvegardeProxmoxEnEchec, TacheAnormale, VMSansSauvegarde.
+- Datastores PBS (`mirador_pbs_*`) : remplissage, vérification.
+- Contrôle de fichiers et dossiers de sauvegarde (modèle
+  `sauvegarde.json` : fichier introuvable, trop ancien, trop petit,
+  dossier absent ou vide).
+- Sauvegarde du serveur mirador lui-même (Réglages › Sauvegardes).
+
+Le manque : tout est éparpillé (tâches, éléments, réglages), rien ne dit
+« telle sauvegarde est une sauvegarde », et aucune vue ne répond à
+« est-ce que tout est sauvegardé, partout ? ».
+
+### 236.2 Recommandations (questions 3 et 4)
+
+- **Q3, garder aussi dans « Tâches planifiées » : oui.** La page
+  Sauvegardes est une **vue** : elle lit les mêmes tâches, sans copie.
+  Les réglages (fréquence, marge, gravité, « ne pas surveiller ») restent
+  à un seul endroit ; le bouton « Modifier » de la page Sauvegardes ouvre
+  le même formulaire. Retirer les sauvegardes de Tâches planifiées
+  casserait les habitudes et ferait deux listes à tenir.
+- **Q4, résumé par site : oui**, dès 2 sites, sites en problème d'abord
+  (même ordre que l'écran mural, § 235.8). Un seul site : pas de résumé.
+
+### 236.3 Page `/backups` (menu « Sauvegardes », sous Supervision)
+
+Maquette : captures envoyées le 17/12 (écran large et téléphone, faites
+sur la démo, données fictives ; pas gardées dans le dépôt). Pastille rouge sur l'entrée du menu = nombre en problème.
+
+- **Tuiles** : suivies · réussies (24 h) · en échec · en retard · sans
+  sauvegarde (couverture) · dernière copie du serveur mirador.
+- **Par site** (236.2).
+- **Liste unique**, groupée par site : nom, machine, destination ; outil
+  (pastille : Proxmox VE, PBS, restic, borg, Hyper Backup, Veeam,
+  Windows Server Backup, Fichier…) ; dernière (âge, durée, fichiers) ;
+  taille ; prochaine ; état + frise des 7 dernières. Filtres : toutes,
+  en problème. Recherche par nom, machine, outil.
+- **Couverture** : VM Proxmox sans sauvegarde (existe, § VMSansSauvegarde)
+  **et** machines sans aucune sauvegarde connue (nouveau). « Ne pas
+  surveiller » pour celles qui n'en ont pas besoin. Désactivable.
+- **Stockage** : datastores PBS (rempli, plein dans N jours, dernière
+  vérification) et disques/dossiers de destination déjà suivis.
+- **Serveur mirador** : lien vers Réglages › Sauvegardes (inchangé).
+- **Ajouter une sauvegarde** : guide par outil (236.4), avec l'adresse
+  de signal prête à copier.
+
+« Gérer » veut dire : voir, suivre, régler l'attente, mettre en silence,
+exclure, lancer la sauvegarde **du serveur mirador**. **Jamais** lancer
+ni restaurer une sauvegarde sur une machine (aucune commande à distance,
+CLAUDE.md).
+
+### 236.4 Compatibilité : le plus d'outils possible
+
+Trois portes d'entrée, par ordre de préférence :
+
+1. **Lu par l'agent, sans réglage** (existe) : Proxmox VE, PBS, timers
+   systemd, conteneurs Docker ponctuels. **Nouveau** : reconnaître une
+   sauvegarde d'après le nom du timer, de l'unité ou de l'image :
+   restic, resticprofile, autorestic, borg, borgmatic, kopia, rclone,
+   rsync, rsnapshot, duplicati, duplicity, bacula, bareos, urbackup,
+   zrepl, sanoid/syncoid, pgbackrest, pg_dump, mysqldump, mariabackup.
+   C'est une simple liste de mots, modifiable ; l'utilisateur peut
+   cocher ou décocher « c'est une sauvegarde » sur toute tâche.
+2. **Signal (curl)** (existe) — **nouveau** : accepter aussi le format
+   Healthchecks.io (`/ping/<jeton>/start`, `/fail`, `/<code>`), qu'un
+   grand nombre d'outils savent appeler d'eux-mêmes : borgmatic,
+   resticprofile, autorestic, Duplicati, Proxmox (notification webhook),
+   Synology DSM (notification webhook), TrueNAS, scripts cron. Nouveaux
+   paramètres facultatifs `octets=` et `fichiers=` pour afficher la
+   taille.
+3. **Fichier ou dossier** (existe) : pour tout outil qui écrit un
+   fichier (Veeam vers un partage, dumps de bases, exports de NAS).
+
+**Windows** (nouveau) : Windows Server Backup et Veeam Agent écrivent
+dans le journal d'événements ; l'agent le lit déjà (§ 168). Il suffit de
+reconnaître leurs événements de fin (réussite, échec). Numéros
+d'événements **à confirmer** sur une vraie machine (commande à donner à
+l'utilisateur, il colle la sortie).
+
+Écartés : lecture des courriels de rapport (il faudrait un port ouvert
+ou un accès à une boîte mail) ; API Veeam Backup & Replication (plus
+tard, par le collecteur, si besoin).
+
+### 236.5 Coût
+
+- Rien de neuf à collecter pour les sources existantes : la page lit
+  les tables `taches` / `taches_executions` et les séries déjà gardées,
+  au moment où on l'ouvre (comme `/tasks`, ≈ 5 à 10 ms estimés pour
+  100 sauvegardes, à mesurer).
+- Base : une colonne « est une sauvegarde » (1 octet par tâche) et
+  deux nombres facultatifs par exécution (taille, fichiers) :
+  négligeable avec 60 exécutions gardées par tâche.
+- Agent : une liste de mots comparée aux noms des unités déjà lues ;
+  Windows : un filtre en plus sur les événements déjà lus. Pas de
+  lecture disque ni de processus en plus.
+
+### 236.6 Menaces
+
+- Adresse de signal : inchangée côté sécurité (jeton aléatoire gardé
+  haché, limite d'appels). Les nouveaux chemins (`/start`, `/fail`,
+  `/<code>`) passent par la même vérification ; `octets` et `fichiers`
+  sont des nombres bornés, refusés sinon.
+- Quelqu'un qui a le jeton peut faire croire à une sauvegarde réussie :
+  déjà le cas aujourd'hui ; le contrôle « fichier trop petit / trop
+  ancien » et la frise des durées (TacheAnormale) le limitent.
+- Journal Windows : lecture seule, journaux déjà lus (System,
+  Application), pas le journal Security.
+- Aucune action sur les machines : ni lancement, ni restauration.
+- Couverture : liste des machines sans sauvegarde = information
+  sensible ; page réservée aux comptes connectés, comme `/tasks`.
+
+### 236.7 Découpage proposé (une fois validé)
+
+1. Page `/backups` en lecture seule à partir de l'existant + menu.
+2. Case « c'est une sauvegarde » + reconnaissance par nom.
+3. Format Healthchecks.io + `octets` / `fichiers`.
+4. Couverture des machines.
+5. Windows Server Backup / Veeam Agent (après essai réel).
