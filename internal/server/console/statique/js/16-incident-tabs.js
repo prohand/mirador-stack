@@ -93,7 +93,11 @@
     return p ? p.getAttribute("data-panneau-onglet") : "";
   }
   function depuisAdresse() {
-    var ancre = decodeURIComponent(window.location.hash.slice(1));
+    // Ancre mal encodée (« #100% ») : decodeURIComponent lève une erreur,
+    // qui arrêtait tout le script (parties 17 à 34 comprises). On garde
+    // alors l'ancre telle quelle (revue du 17/12).
+    var ancre = window.location.hash.slice(1);
+    try { ancre = decodeURIComponent(ancre); } catch (e) { /* ancre gardée brute */ }
     var nom = ongletDe(ancre);
     if (nom) {
       montrer(nom, false);

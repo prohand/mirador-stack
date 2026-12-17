@@ -924,10 +924,23 @@ func resumeCarte(k carteSante) string {
 // objectifCPU : objectif du serveur (PROGRES, étape 3) : moins de 5 % d'un cœur.
 const objectifCPU = 5.0
 
+// demarrageCPU : après un démarrage, l'objectif n'est pas jugé tant que
+// les 15 min regardées contiennent encore le calcul du démarrage.
+const demarrageCPU = 20 * time.Minute
+
 // alerteCPU : début de l'alerte « au-dessus de l'objectif » (suivi du
 // pourcentage et d'une parenthèse fermante). Traduit à part : le « % d' »
 // du texte ne peut pas servir de modèle au catalogue.
 const alerteCPU = "au-dessus de l'objectif de 5 % d'un cœur sur 1 h, hors interface ("
+
+// alerteCPU15 : même alerte, jugée sur 15 min (serveur en marche depuis
+// moins de fenetreCPU1h).
+const alerteCPU15 = "au-dessus de l'objectif de 5 % d'un cœur sur 15 min, hors interface ("
+
+// fenetreCPU1h : marche minimale pour juger sur 1 h. 1 h 05 et non 1 h :
+// la fenêtre ne doit plus contenir les premières minutes du démarrage
+// (même marge que demarrageCPU pour les 15 min).
+const fenetreCPU1h = time.Hour + 5*time.Minute
 
 // nomsParties : libellés des parties comptées (charge).
 var nomsParties = map[string]string{"mesures": "réception des mesures", "logs": "réception des logs",
@@ -971,13 +984,29 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	// passer la carte en « à regarder » pour rien. Sur 1 h, une pointe
 	// isolée ne suffit plus ; une hausse qui dure, si. Moins d'une heure de
 	// données (démarrage) : les 15 min servent.
+	// Serveur redémarré depuis moins d'une heure (mise à jour) : la fenêtre
+	// de 1 h mêle l'ancien programme et tout le calcul du démarrage
+	// (compteur repris à zéro, relecture de la base) : vu le 17/12, 5,2 %
+	// « sur 1 h » 18 min après une mise à jour, pour 4,0 % sur 15 min. On
+	// juge alors sur les 15 min, et pas du tout pendant les premières
+	// minutes (le démarrage est encore dans ces 15 min).
 	hors := max(0, total-interfaceV)
-	if t1, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_secondes_total{job="mirador"}[1h])`, t); ok {
-		i1, _ := c.une(ctx, `100 * rate(mirador_serveur_temps_secondes_total{job="mirador", partie="interface"}[1h])`, t)
-		hors = max(0, t1-i1)
+	enMarche := time.Duration(1 << 62) // inconnu (tests) : comme un serveur en marche depuis longtemps
+	if !c.opt.Debut.IsZero() {
+		enMarche = t.Sub(c.opt.Debut)
 	}
-	if hors >= objectifCPU {
-		l.Etat, l.Alerte = "attention", alerteCPU+pct(hors)+")"
+	debutAlerte := alerteCPU15
+	if enMarche >= fenetreCPU1h {
+		debutAlerte = alerteCPU
+		if t1, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_secondes_total{job="mirador"}[1h])`, t); ok {
+			i1, _ := c.une(ctx, `100 * rate(mirador_serveur_temps_secondes_total{job="mirador", partie="interface"}[1h])`, t)
+			hors = max(0, t1-i1)
+		}
+	}
+	if enMarche < demarrageCPU {
+		l.Sous += " · démarrage récent : objectif jugé après " + dureeLisible(demarrageCPU)
+	} else if hors >= objectifCPU {
+		l.Etat, l.Alerte = "attention", debutAlerte+pct(hors)+")"
 	}
 	if v, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_gc_secondes_total{job="mirador"}[15m])`, t); ok {
 		parts = append(parts, part{"ramasse-miettes", v})
@@ -1023,8 +1052,10 @@ func texteSante(l i18n.Langue, s string) string {
 	if v := i18n.Message(l, s); v != s {
 		return accorderTexteL(l, v)
 	}
-	if strings.HasPrefix(s, alerteCPU) {
-		return i18n.T(l, alerteCPU) + i18n.Valeur(l, strings.TrimPrefix(s, alerteCPU))
+	for _, debut := range []string{alerteCPU, alerteCPU15} {
+		if strings.HasPrefix(s, debut) {
+			return i18n.T(l, debut) + i18n.Valeur(l, strings.TrimPrefix(s, debut))
+		}
 	}
 	p := strings.Split(s, " · ")
 	if len(p) == 1 {

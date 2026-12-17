@@ -81,3 +81,37 @@ func TestAlerteInstable(t *testing.T) {
 		t.Fatalf("après le calme :\n%s", textes(ms))
 	}
 }
+
+// Revue du 17/12 (SPEC § 232) : une alerte instable finie attend le calme
+// avant d'annoncer sa fin. Une autre alerte du même groupe qui part entre-
+// temps ne doit pas l'effacer : sa fin part une fois le calme revenu.
+func TestFinInstableGardeeSiAutreAlerteDuGroupePart(t *testing.T) {
+	b := nouveauBanc(t)
+	var id int64 = 100
+	var a alertes.Alerte
+	for i := range 3 { // trois débuts en peu de temps : instable
+		id++
+		a = alerte(id, "LienCoupe", alertes.Critique, "routeur", b.horloge, "iface", "eth0")
+		b.debut(a)
+		b.avancer(6 * time.Minute)
+		if i < 2 {
+			b.fin(a)
+			b.avancer(6 * time.Minute)
+		}
+	}
+	b.fin(a) // fin retenue : attend le calme
+	b.avancer(time.Minute)
+	b.debut(alerte(999, "LienCoupe", alertes.Critique, "routeur", b.horloge, "iface", "eth1"))
+	b.avancer(6 * time.Minute) // le message d'eth1 part
+	n := 0
+	for _, m := range b.avancer(40 * time.Minute) {
+		for _, r := range m.Resolues {
+			if r.ID == a.ID {
+				n++
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("fin de l'alerte instable annoncée %d fois, attendu 1", n)
+	}
+}

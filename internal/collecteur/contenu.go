@@ -42,18 +42,51 @@ import (
 const DelaiContenu = time.Hour
 
 // motifSonde : ce que la sonde cherche dans la réponse.
+//
+// Question (sonde DNS avec adresse attendue) : revue du 17/12. Le nom
+// demandé fait partie de la question posée à l'oracle (« ce nom donne-t-il
+// cette adresse ? ») : avant, un serveur compromis changeait seulement la
+// Question à chaque configuration, sans délai. omitempty : un fichier
+// d'état écrit avant reste lisible (voir memeMotif).
 type motifSonde struct {
 	Contenu    string `json:"contenu,omitempty"`
 	ChampJSON  string `json:"champ_json,omitempty"`
 	ValeurJSON string `json:"valeur_json,omitempty"`
+	Question   string `json:"question,omitempty"`
 }
 
 func motifDe(s essais.Sonde) motifSonde {
-	return motifSonde{Contenu: s.Contenu, ChampJSON: s.ChampJSON, ValeurJSON: s.ValeurJSON}
+	m := motifSonde{Contenu: s.Contenu, ChampJSON: s.ChampJSON, ValeurJSON: s.ValeurJSON}
+	if m != (motifSonde{}) {
+		// Le nom demandé ne compte que pour une sonde qui regarde la
+		// réponse : une sonde DNS sans adresse attendue n'est pas gardée.
+		m.Question = s.Question
+	}
+	return m
 }
 
 // avecMotif : la sonde regarde-t-elle le contenu de la réponse ?
 func avecMotif(s essais.Sonde) bool { return motifDe(s) != motifSonde{} }
+
+// memeMotif : ancien (gardé sur disque) et nouveau sont-ils le même motif ?
+// Un état écrit avant la revue du 17/12 n'a pas de Question : ce motif-là
+// est repris tel quel une fois (pas compté comme un changement), puis la
+// Question est enregistrée.
+func memeMotif(ancien, nouveau motifSonde) bool {
+	if ancien.Question == "" {
+		nouveau.Question = ""
+	}
+	return ancien == nouveau
+}
+
+// remettreMotif : la sonde garde le motif m (ancien, ou celui de la
+// première de deux sondes en double).
+func remettreMotif(s *essais.Sonde, m motifSonde) {
+	s.Contenu, s.ChampJSON, s.ValeurJSON = m.Contenu, m.ChampJSON, m.ValeurJSON
+	if m.Question != "" {
+		s.Question = m.Question
+	}
+}
 
 // etatContenu : motifs acceptés et date du dernier changement accepté.
 type etatContenu struct {
@@ -107,21 +140,24 @@ func filtrerContenu(recues []essais.Sonde, etat etatContenu, maintenant time.Tim
 		cle := cleContenu(s)
 		if m, deja := nouvel.Valeurs[cle]; deja {
 			// Même sonde en double : la première décide (pas de question en plus).
-			eff[i].Contenu, eff[i].ChampJSON, eff[i].ValeurJSON = m.Contenu, m.ChampJSON, m.ValeurJSON
+			remettreMotif(&eff[i], m)
 			continue
 		}
 		ancien, connu := etat.Valeurs[cle]
 		switch {
-		case connu && ancien == motifDe(s):
+		case connu && memeMotif(ancien, motifDe(s)):
 			// rien de changé
 		case permis:
 			// Changement accepté : il compte pour toute l'heure qui suit.
 			nouvel.Le = maintenant.Unix()
 			permis = premier
-		case connu:
-			eff[i].Contenu, eff[i].ChampJSON, eff[i].ValeurJSON = ancien.Contenu, ancien.ChampJSON, ancien.ValeurJSON
+		case connu && (ancien.Question != "" || motifDe(s).Question == ""):
+			remettreMotif(&eff[i], ancien)
 			enAttente = true
 		default:
+			// Sonde nouvelle, ou sonde DNS changée dont l'ancien motif (état
+			// écrit avant la revue du 17/12) n'a pas de Question : l'ancien
+			// motif ne peut pas être remis en entier, elle attend.
 			actifs[i] = false // sonde nouvelle : elle attend
 			enAttente = true
 			continue

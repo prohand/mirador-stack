@@ -71,6 +71,9 @@ type Agent struct {
 		heures  heuresWeb
 		erreurs erreursWeb
 	}
+	// nonSauves : lots retirés de la mémoire par Sauver sans être écrits
+	// sur disque (écriture refusée) : perdus, comptés par Bilan.
+	nonSauves int
 }
 
 // Nouveau prépare l'agent (rien ne tourne encore).
@@ -550,9 +553,9 @@ func (a *Agent) Vider(delai time.Duration) {
 // renvoyé au démarrage suivant, en double). Ce qui reste en mémoire va sur
 // le tampon disque (s'il est activé) et partira au prochain démarrage.
 func (a *Agent) Sauver() {
-	a.file.Sauver()
+	a.nonSauves += a.file.Sauver()
 	if a.logs != nil {
-		a.logs.file.Sauver()
+		a.nonSauves += a.logs.file.Sauver()
 	}
 }
 
@@ -572,7 +575,9 @@ func (a *Agent) AttendreFinEnvoi(delai time.Duration) bool {
 // BilanArret : ce qui reste après Sauver (revue du 29/11, A7).
 type BilanArret struct {
 	DisqueMetriques, DisqueLogs int // lots gardés sur disque (partiront au prochain démarrage)
-	Perdus                      int // lots restés en mémoire (sans tampon disque) : perdus
+	// Perdus : lots restés en mémoire (sans tampon disque), plus ceux que
+	// Sauver n'a pas pu écrire sur disque (revue du 17/12) : perdus.
+	Perdus int
 }
 
 // Bilan : lots gardés sur disque et lots perdus, à l'arrêt (après Sauver).
@@ -580,6 +585,7 @@ func (a *Agent) Bilan() BilanArret {
 	var b BilanArret
 	b.DisqueMetriques = a.file.LotsDisque()
 	b.Perdus, _, _ = a.file.Etat()
+	b.Perdus += a.nonSauves
 	if a.logs != nil {
 		b.DisqueLogs = a.logs.file.LotsDisque()
 		l, _, _ := a.logs.file.Etat()

@@ -223,23 +223,43 @@ func (h *Hote) finir(etat, message string) error {
 }
 
 // VersionInstallee : version notée par ce service après la dernière mise à
-// jour réussie ; à défaut, MIRADOR_VERSION du .env (posé à l'installation).
-// Jamais celle que dit le serveur : un serveur piraté ne doit pas pouvoir
-// faire croire à une version plus récente pour obtenir un retour arrière.
+// jour réussie, ou MIRADOR_VERSION du .env (posé à l'installation et à
+// chaque mise à jour) si elle est plus récente. Jamais celle que dit le
+// serveur : un serveur piraté ne doit pas pouvoir faire croire à une
+// version plus récente pour obtenir un retour arrière.
+// La plus récente des deux : si le fichier n'a pas pu être écrit après une
+// mise à jour (disque plein), il gardait l'ancienne version et un retour
+// arrière vers une version intermédiaire était accepté (revue du 17/12,
+// SPEC § 232).
 func (h *Hote) VersionInstallee() (string, error) {
+	notee := ""
 	if b, err := os.ReadFile(filepath.Join(h.R.DossierSauvegardes, fichierVersion)); err == nil { // #nosec G304 -- dossier du service (root)
-		v := strings.TrimSpace(string(b))
-		return v, ValiderVersion(v)
+		notee = strings.TrimSpace(string(b))
+		if err := ValiderVersion(notee); err != nil {
+			return notee, err
+		}
 	}
 	env, err := lireEnv(filepath.Join(h.R.DossierCompose, fichierEnv))
 	if err != nil {
+		if notee != "" {
+			return notee, nil
+		}
 		return "", err
 	}
 	v := valeurEnv(env, "MIRADOR_VERSION")
-	if v == "" {
-		return "", errors.New("version installée inconnue : MIRADOR_VERSION absent du .env du compose")
+	if v == "" || ValiderVersion(v) != nil {
+		if notee != "" {
+			return notee, nil
+		}
+		if v == "" {
+			return "", errors.New("version installée inconnue : MIRADOR_VERSION absent du .env du compose")
+		}
+		return v, ValiderVersion(v)
 	}
-	return v, ValiderVersion(v)
+	if notee != "" && Comparer(notee, v) >= 0 {
+		return notee, nil
+	}
+	return v, nil
 }
 
 // EcrireInfo écrit les réglages du service et les problèmes trouvés dans
@@ -329,7 +349,11 @@ func (h *Hote) Appliquer(ctx context.Context) error {
 		return h.finir(EtatEchec, "écriture du .env impossible, serveur relancé sans changement : "+err.Error())
 	}
 	if _, err := h.Docker.Lancer(ctx, "compose", "up", "-d", h.R.Service); err == nil && h.attendre(ctx, d.Version, debut) {
-		_ = EcrireFichier(h.R.DossierSauvegardes, fichierVersion, []byte(d.Version+"\n"), 0o600)
+		if err := EcrireFichier(h.R.DossierSauvegardes, fichierVersion, []byte(d.Version+"\n"), 0o600); err != nil {
+			// Le .env porte déjà la nouvelle version : VersionInstallee la
+			// lit aussi, aucun retour arrière n'est possible ; on le dit.
+			h.noter("version installée non notée (%v) : le .env sert de référence", err)
+		}
 		h.ranger()
 		h.rangerImages(ctx, ref, d.Version, valeurEnv(envAvant, "MIRADOR_IMAGE"), avant)
 		return h.finir(EtatOK, fmt.Sprintf("version %s en service (avant : %s)", d.Version, avant))

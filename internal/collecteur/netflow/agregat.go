@@ -81,7 +81,7 @@ type Agregat struct {
 
 	mu       sync.Mutex
 	debut    int64               // début de la minute en cours (0 : rien encore)
-	close    int64               // début de la dernière minute close (0 : aucune)
+	close    int64               // début de la plus récente minute close (0 : aucune)
 	fenetres map[string]*fenetre // par exportateur (nom de l'équipement)
 	entrees  int                 // entrées de la minute en cours
 
@@ -118,21 +118,22 @@ func (a *Agregat) Ajouter(nom string, flux []Flux, t time.Time) []protocole.Traf
 	m := minute(t)
 	switch {
 	case a.debut == 0:
-		a.debut = m
-		// Revue du 16/12, SPEC § 230.3 : jamais une minute déjà close. Un
-		// paquet reçu juste avant la bascule (heure lue avant Clore) ou
-		// une horloge qui recule rouvrait la minute close : un second
-		// résumé pour (exportateur, début) partait, et le serveur le met À
-		// LA PLACE du premier (la minute close était perdue). Il va dans
-		// la minute suivante.
-		if a.close > 0 && a.debut <= a.close {
-			a.debut = a.close + protocole.DureeFenetreTrafic
-		}
+		a.ouvrir(m)
 	case m > a.debut:
 		clos = a.clore()
-		a.debut = m
+		a.ouvrir(m)
+	case m < a.debut-protocole.DureeFenetreTrafic:
+		// Revue du 17/12 : horloge revenue en arrière de plus d'une minute
+		// (corrigée par NTP). Avant, tous les paquets allaient dans la
+		// minute en cours pendant tout le recul (une heure de trafic dans
+		// une seule minute, et aucun résumé pendant ce temps). La minute en
+		// cours est close (elle ne reçoit plus rien), et le compte repart
+		// de la minute de l'heure du paquet.
+		clos = a.clore()
+		a.ouvrir(m)
 	}
-	// Heure qui recule (horloge corrigée) : rangé dans la minute en cours.
+	// Heure qui recule d'une minute au plus (paquet lu juste avant le
+	// changement de minute) : rangé dans la minute en cours.
 	f := a.fenetres[nom]
 	if f == nil {
 		if a.fenetres == nil {
@@ -145,6 +146,25 @@ func (a *Agregat) Ajouter(nom string, flux []Flux, t time.Time) []protocole.Traf
 		a.ajouterFlux(f, &flux[i])
 	}
 	return clos
+}
+
+// ouvrir : nouvelle minute en cours, celle qui commence à m.
+//
+// Revue du 16/12, SPEC § 230.3 : jamais la dernière minute close. Un
+// paquet reçu juste avant la bascule (heure lue avant Clore) rouvrait la
+// minute close : un second résumé pour (exportateur, début) partait, et le
+// serveur le met À LA PLACE du premier (la minute close était perdue). Il
+// va dans la minute suivante.
+//
+// Revue du 17/12 : une minute plus ancienne que la plus récente minute
+// close vient d'une horloge revenue en arrière : le compte repart de m
+// (avant, le paquet allait dans la minute qui suit la dernière close, et
+// le trafic de tout le recul s'y ajoutait).
+func (a *Agregat) ouvrir(m int64) {
+	a.debut = m
+	if a.close > 0 && m == a.close {
+		a.debut = a.close + protocole.DureeFenetreTrafic
+	}
 }
 
 // Clore : résumés des minutes finies à t (appelée régulièrement, pour
@@ -273,7 +293,10 @@ func (a *Agregat) clore() []protocole.TraficResume {
 	}
 	a.Suivies.Store(int64(a.entrees))
 	a.fenetres, a.entrees = nil, 0
-	a.close = a.debut
+	// Plus grande minute close (revue du 17/12 : après un recul de
+	// l'horloge, les minutes closes suivantes sont plus anciennes ; la
+	// plus récente reste celle à ne jamais rouvrir).
+	a.close = max(a.close, a.debut)
 	return out
 }
 

@@ -240,17 +240,39 @@ func (c *Console) postMotDePasse(q *req) {
 
 // garderSession : après un changement qui ferme les sessions du compte
 // (generation + 1), la session courante continue avec un nouvel identifiant.
+// Appareil de confiance (SPEC § 78) : il le reste (revue du 17/12 : avant,
+// le nouveau cookie était un cookie de session, et la base gardait
+// l'ancienne empreinte et l'ancienne génération ; « Rester connecté » était
+// perdu à la fermeture du navigateur ou au redémarrage du serveur).
 func (c *Console) garderSession(q *req) error {
+	ctx := q.r.Context()
 	c.oublierComptes()
-	u, err := auth.LireUtilisateurID(q.r.Context(), c.db, q.u.ID)
+	u, err := auth.LireUtilisateurID(ctx, c.db, q.u.ID)
 	if err != nil {
 		return err
 	}
-	c.fermerSessionsCompte(q.r.Context(), u.ID, q.s.Empreinte)
-	id := c.sessions.Renouveler(q.s.Empreinte, q.t, func(s *auth.Session) { s.Generation = u.Generation; s.SecretPropose = "" })
+	ancienne, confiance := q.s.Empreinte, q.s.Confiance
+	c.fermerSessionsCompte(ctx, u.ID, ancienne)
+	// Confiance remise plus bas (noterConfiance), sous le nouvel identifiant.
+	id := c.sessions.Renouveler(ancienne, q.t, func(s *auth.Session) {
+		s.Generation = u.Generation
+		s.SecretPropose = ""
+		s.Confiance = false
+	})
+	if confiance {
+		// L'ancienne ligne ne sert plus (empreinte et génération périmées).
+		_ = auth.OublierConfiance(ctx, c.db, ancienne)
+	}
 	q.s = c.sessions.Lire(id)
 	if q.s == nil {
 		return errors.New("session perdue")
+	}
+	// Nouvelle ligne (nouvelle empreinte, génération du compte relue) et
+	// cookie daté ; si la base refuse, ou si le réglage interdit désormais
+	// les appareils de confiance : cookie de session ordinaire.
+	if confiance && !c.securite.Load().SansConfiance && c.noterConfiance(q.w, q.r, id, u.ID, u.Generation, q.ip.String(), q.t) {
+		q.s = c.sessions.Lire(id)
+		return nil
 	}
 	auth.PoserCookie(q.w, id)
 	return nil

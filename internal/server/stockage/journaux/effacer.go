@@ -188,6 +188,27 @@ func blocsVises(src io.ReaderAt, blocs []bloc, host string, jusqu int64) bool {
 // errChange : segment modifié pendant la réécriture (écrit, purgé) : laissé.
 var errChange = errors.New("segment modifié pendant la réécriture")
 
+// errArret : serveur arrêté pendant l'attente du remplacement.
+var errArret = errors.New("arrêt du serveur")
+
+// prendreRemplace prend muRemplace en écriture sans bloquer les recherches.
+// Un Lock() en attente (sauvegarde en cours, qui garde le verrou en lecture
+// pendant toute sa copie, jusqu'à 2 h) bloquait tout nouveau RLock : la
+// page Logs et les extraits de logs des alertes restaient figés jusqu'à la
+// fin de la sauvegarde (revue du 17/12, SPEC § 232). TryLock, lui, ne fait
+// pas attendre les lecteurs : on réessaie toutes les 200 ms. Faux si le
+// serveur s'arrête pendant l'attente.
+func (m *Moteur) prendreRemplace() bool {
+	for !m.muRemplace.TryLock() {
+		select {
+		case <-m.arret:
+			return false
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	return true
+}
+
 // reecrireFichier : copie du segment sans les lignes visées, puis
 // remplacement. Rend le nombre de lignes retirées (0 : fichier inchangé).
 func (m *Moteur) reecrireFichier(f *fichier, host string, jusqu int64) (int, error) {
@@ -280,7 +301,9 @@ func (m *Moteur) reecrireFichier(f *fichier, host string, jusqu int64) (int, err
 	// Remplacement sous verrou : seulement si le segment n'a pas bougé
 	// (pas rouvert en écriture, pas grandi, pas purgé). muRemplace : pas
 	// pendant une sauvegarde ni pendant qu'une recherche ouvre ses fichiers.
-	m.muRemplace.Lock()
+	if !m.prendreRemplace() {
+		return 0, errArret
+	}
 	defer m.muRemplace.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()

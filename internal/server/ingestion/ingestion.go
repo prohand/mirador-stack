@@ -77,8 +77,9 @@ type Options struct {
 
 	// Flux : flux bloqués (SPEC § 135) lus dans les lignes reçues, avant
 	// écriture ; renvoie les lignes à ranger (les comptages du collecteur
-	// ne sont pas rangés). nil : rien.
-	Flux func(collecteur bool, lignes []stockage.Ligne) []stockage.Ligne
+	// ne sont pas rangés). Les flux ne sont comptés qu'à l'appel de compter,
+	// après une écriture réussie (un lot refusé sera renvoyé). nil : rien.
+	Flux func(collecteur bool, lignes []stockage.Ligne) (garder []stockage.Ligne, compter func())
 }
 
 func (o *Options) completer() {
@@ -919,19 +920,21 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 		}
 		etiqueterLigne(m, eqs, l.Champs)
 	}
+	compterFlux := func() {}
 	if g.opt.Flux != nil {
-		lignes = g.opt.Flux(m.Type == "collecteur", lignes)
+		lignes, compterFlux = g.opt.Flux(m.Type == "collecteur", lignes)
 	}
 	if len(lignes) > 0 {
 		if err := g.opt.Logs.Ecrire(r.Context(), lignes); err != nil {
 			g.opt.Journal.Error("écriture des logs", "machine", m.Nom, "erreur", err)
 			g.refuser(w, http.StatusServiceUnavailable, "stockage indisponible", 10)
-			return
+			return // flux pas comptés : l'agent renverra le lot
 		}
 		if g.opt.ApresLignes != nil {
 			g.opt.ApresLignes(lignes)
 		}
 	}
+	compterFlux()
 	g.Compteurs.Lignes.Add(uint64(len(lignes)))
 	g.compterLignes(lignes)
 	w.WriteHeader(http.StatusNoContent)

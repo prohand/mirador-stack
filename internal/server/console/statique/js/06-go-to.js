@@ -10,6 +10,9 @@
 // inséré comme TEXTE. Flèches et Entrée pour choisir.
 (function () {
   var boite = null, champ = null, liste = null, tout = null, choix = 0;
+  // echec : la dernière lecture de /data/goto a échoué (message affiché ;
+  // tout reste null pour relire la liste à l'ouverture suivante).
+  var echec = false;
   var cleRecents = "mirador-recents", cleFavoris = "mirador-favoris";
   function lire(cle) {
     try { var v = JSON.parse(window.localStorage.getItem(cle) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -142,7 +145,7 @@
     if (!liste.querySelector("a.aller-lien")) {
       var vide = document.createElement("li");
       vide.className = "vide";
-      vide.textContent = tout ? T("Rien ne correspond.") : T("Chargement…");
+      vide.textContent = tout ? T("Rien ne correspond.") : (echec ? T("Recherche indisponible") : T("Chargement…"));
       liste.appendChild(vide);
     }
     marquer();
@@ -153,17 +156,24 @@
     if (boite.open) { return; }
     champ.value = "";
     choix = 0;
+    echec = false;
     boite.showModal();
     afficher();
     if (tout) { return; }
     fetch("/data/goto", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
-      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (r) {
+        if (!r.ok) { throw new Error("goto " + r.status); }
+        return r.json();
+      })
       .then(function (d) {
         // Liens internes seulement (jamais une adresse complète).
         tout = (d || []).filter(function (x) { return interne(x.lien); });
         afficher();
       })
-      .catch(function () { tout = []; afficher(); });
+      // Échec (réseau, session expirée…) : avant, tout = [] et la liste
+      // restait vide jusqu'au rechargement de la page. Maintenant tout
+      // revient à null : nouvel essai à la prochaine ouverture (revue du 17/12).
+      .catch(function () { tout = null; echec = true; afficher(); });
   }
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) { e.preventDefault(); ouvrir(); }

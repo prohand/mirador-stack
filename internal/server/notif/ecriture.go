@@ -325,21 +325,22 @@ func expirerAcquittements(ctx context.Context, db *sql.DB, t time.Time) ([]int64
 }
 
 // acquittees : alertes en cours acquittées (numéros).
-func acquittees(ctx context.Context, db *sql.DB) (map[int64]bool, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id FROM alertes WHERE etat != 'resolue' AND acquittee_le > 0`) // les expirées sont levées avant
+func acquittees(ctx context.Context, db *sql.DB) (map[int64]bool, map[int64]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, acquittee_par FROM alertes WHERE etat != 'resolue' AND acquittee_le > 0`) // les expirées sont levées avant
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
-	out := map[int64]bool{}
+	out, par := map[int64]bool{}, map[int64]string{}
 	for rows.Next() {
 		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
+		var qui string
+		if err := rows.Scan(&id, &qui); err != nil {
+			return nil, nil, err
 		}
-		out[id] = true
+		out[id], par[id] = true, qui
 	}
-	return out, rows.Err()
+	return out, par, rows.Err()
 }
 
 const cleDefautsPoses = "notif.defauts_poses"

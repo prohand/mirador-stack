@@ -286,3 +286,21 @@ func FuzzLecture(f *testing.F) {
 		_, _ = lireArchive(bytes.NewReader(x), cle, dir, 1<<20)
 	})
 }
+
+// Revue du 17/12 (SPEC § 232) : la copie d'une sauvegarde s'arrête dès
+// l'arrêt du serveur (contexte annulé) au lieu de retenir sa fermeture.
+func TestCopieInterrompueALArret(t *testing.T) {
+	a, err := nouvelleArchive(io.Discard, cle, Manifeste{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, annuler := context.WithCancel(context.Background())
+	a.ctx = c
+	if err := a.ajouter("logs/a.seg", 4, strings.NewReader("abcd"), t0); err != nil {
+		t.Fatalf("copie avant l'arrêt : %v", err)
+	}
+	annuler()
+	if err := a.ajouter("logs/b.seg", 4, strings.NewReader("abcd"), t0); !errors.Is(err, context.Canceled) {
+		t.Fatalf("copie après l'arrêt : %v, attendu context.Canceled", err)
+	}
+}

@@ -67,3 +67,38 @@ func BenchmarkProchainControle(b *testing.B) {
 		m.ProchainControle("Docker")
 	}
 }
+
+// Bogue du 17/12 : après « Vérifier », la page annonçait « prochain
+// contrôle dans 13 s ». Une règle évaluée au réveil voit son prochain
+// contrôle repoussé d'au moins une demi-période, sur sa grille.
+func TestReveilRepousseProchainControle(t *testing.T) {
+	ctx := context.Background()
+	db := baseTest(t)
+	if _, err := Enregistrer(ctx, db, []Regle{
+		{Nom: "Docker", Expr: `x > 1`, Intervalle: Duree(time.Minute), Gravite: Critique, Active: true},
+	}, "test", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	m, err := Nouveau(ctx, Options{DB: db, Donnees: tsdbTest(t), Maintenant: time.Now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.mu.Lock()
+	r := m.regles["Docker"]
+	dec := r.decalage
+	// Échéance à la grille dans 13 s : instant du réveil choisi pour.
+	m.mu.Unlock()
+	avant, _ := m.ProchainControle("Docker")
+	reveil := avant.Add(-13 * time.Second)
+	m.evaluerAuReveil(ctx, reveil)
+	apres, iv := m.ProchainControle("Docker")
+	if apres.Sub(reveil) < iv/2 || apres.Sub(reveil) > iv*3/2 {
+		t.Errorf("prochain contrôle %v après le réveil, attendu entre %v et %v", apres.Sub(reveil), iv/2, iv*3/2)
+	}
+	if apres != prochaine(apres.Add(-time.Nanosecond), iv, dec) {
+		t.Errorf("prochain contrôle hors de la grille de la règle : %v", apres)
+	}
+	if m.DerniereEvaluationOK() != reveil {
+		t.Error("évaluation au réveil non comptée pour le heartbeat")
+	}
+}

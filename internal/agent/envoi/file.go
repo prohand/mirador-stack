@@ -103,32 +103,44 @@ func (f *File) suspendreDisque(oui bool) {
 
 // versDisque écrit un lot sur disque, ou le jette (compté) sans tampon
 // disque, s'il est suspendu ou si l'écriture échoue. Si c'est le lot en
-// cours d'envoi, son numéro de fichier est retenu. Verrou pris.
-func (f *File) versDisque(l lotMem) {
+// cours d'envoi, son numéro de fichier est retenu. Renvoie vrai si le lot
+// est bien sur disque. Verrou pris.
+func (f *File) versDisque(l lotMem) bool {
 	if f.disque == nil || f.disqueSuspendu {
 		f.jetes++
-		return
+		return false
 	}
 	num, n, err := f.disque.ecrire(l.b, l.quand)
 	f.jetes += n
 	if err == nil && memeLot(l.b, f.vol.b) && !f.vol.disque {
 		f.vol.disque, f.vol.num = true, num
 	}
+	return err == nil
 }
 
 // Sauver : à l'arrêt de l'agent, les lots encore en mémoire (serveur
 // injoignable) vont sur disque ; ils partiront au prochain démarrage.
 // À appeler une fois l'expéditeur arrêté.
-func (f *File) Sauver() {
+//
+// Renvoie le nombre de lots retirés de la mémoire sans être écrits
+// (écriture refusée : disque plein, carte SD en lecture seule…) : ils sont
+// perdus (revue du 17/12 : avant, ils n'étaient comptés nulle part dans le
+// bilan d'arrêt). Sans tampon disque (ou suspendu), rien n'est retiré :
+// les lots restent comptés par Etat, et Sauver renvoie 0.
+func (f *File) Sauver() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.disque == nil || f.disqueSuspendu {
-		return
+		return 0
 	}
+	perdus := 0
 	for _, l := range f.lots {
-		f.versDisque(l)
+		if !f.versDisque(l) {
+			perdus++
+		}
 	}
 	f.lots, f.taille = nil, 0
+	return perdus
 }
 
 // QuotaDisque : taille permise du tampon disque (0 sans tampon disque),
@@ -233,7 +245,9 @@ func (f *File) Premier() []byte {
 	f.purger()
 	f.vol = enVol{}
 	if f.disque != nil {
-		if b, n := f.disque.premier(); b != nil {
+		b, n, jetes := f.disque.premier()
+		f.jetes += jetes // lots vides ou disparus (revue du 17/12)
+		if b != nil {
 			f.vol = enVol{b: b, disque: true, num: n}
 			return b
 		}
@@ -259,7 +273,9 @@ func (f *File) Dernier() []byte {
 		return f.lots[n-1].b
 	}
 	if f.disque != nil {
-		if b, n := f.disque.dernier(); b != nil {
+		b, n, jetes := f.disque.dernier()
+		f.jetes += jetes // lots vides ou disparus (revue du 17/12)
+		if b != nil {
 			f.vol = enVol{b: b, disque: true, num: n}
 			return b
 		}

@@ -38,8 +38,11 @@ type Lecteur struct {
 	mu       sync.Mutex
 	sources  map[string]*source
 	fichiers map[string]*suiviFichier // id de source → suivi
-	serveurs map[string]string        // nom de conteneur suivi → serveur
-	docker   *dockerlogs.Suiveur
+	// vusDocker : nom de conteneur suivi → dernier passage du suiveur
+	// Docker (Garder). Sert à oublier les conteneurs disparus (voir
+	// oublierConteneurs).
+	vusDocker map[string]time.Time
+	docker    *dockerlogs.Suiveur
 
 	direct captureDirect // trafic web en direct (lot 2), seulement page ouverte
 	cls    *Classements  // classements horaires et 4xx par adresse (lot 3)
@@ -83,6 +86,10 @@ const (
 	maxSources       = 60
 	periodeRecherche = 30 * time.Second
 	periodeLecture   = time.Second
+	// oubliDocker : un conteneur absent de la liste Docker et que le
+	// suiveur n'a plus vu depuis ce délai est oublié (deux passes du
+	// suiveur : un conteneur qui vient d'apparaître n'est pas retiré).
+	oubliDocker = 2 * periodeRecherche
 )
 
 // Genres de source (début de l'identifiant).
@@ -112,7 +119,7 @@ func Nouveau(opt Options) *Lecteur {
 		opt.Journal = slog.New(slog.DiscardHandler)
 	}
 	l := &Lecteur{opt: opt, cpt: NouveauxCompteurs(), cls: NouveauxClassements(), ignorer: map[string]bool{},
-		sources: map[string]*source{}, fichiers: map[string]*suiviFichier{}, serveurs: map[string]string{}}
+		sources: map[string]*source{}, fichiers: map[string]*suiviFichier{}, vusDocker: map[string]time.Time{}}
 	for _, id := range opt.Ignorer {
 		l.ignorer[id] = true
 	}
@@ -174,12 +181,17 @@ func (l *Lecteur) Tourner(ctx context.Context) {
 // rechercher : fichiers de l'hôte et des volumes des conteneurs.
 func (l *Lecteur) rechercher(ctx context.Context) {
 	trouves := fichiersHote(l.opt.Racine)
+	// enMarche : noms des conteneurs en marche (nil : liste inconnue, rien
+	// n'est oublié).
+	var enMarche map[string]bool
 	if l.docker != nil {
 		ctxL, annuler := context.WithTimeout(ctx, 10*time.Second)
 		cs, err := l.docker.Lister(ctxL)
 		annuler()
 		if err == nil {
+			enMarche = make(map[string]bool, len(cs))
 			for _, c := range cs {
+				enMarche[c.Nom] = true
 				for chemin, sv := range fichiersConteneur(l.opt.Racine, c) {
 					if _, deja := trouves[chemin]; !deja {
 						trouves[chemin] = sv
@@ -215,6 +227,27 @@ func (l *Lecteur) rechercher(ctx context.Context) {
 			delete(l.fichiers, id)
 			delete(l.sources, id)
 		}
+	}
+	if enMarche != nil {
+		l.oublierConteneurs(enMarche, time.Now())
+	}
+}
+
+// oublierConteneurs : retire les sources « docker:<nom> » des conteneurs
+// qui ne tournent plus (absents de enMarche et plus vus par le suiveur
+// depuis oubliDocker). Verrou pris.
+//
+// Revue du 17/12 : avant, une source par nom de conteneur restait pour
+// toujours. Des conteneurs renommés à chaque déploiement remplissaient les
+// 60 places (maxSources) : plus aucune source nouvelle n'était lue, et la
+// liste des noms grossissait sans fin.
+func (l *Lecteur) oublierConteneurs(enMarche map[string]bool, maintenant time.Time) {
+	for nom, vu := range l.vusDocker {
+		if enMarche[nom] || maintenant.Sub(vu) < oubliDocker {
+			continue
+		}
+		delete(l.vusDocker, nom)
+		delete(l.sources, genreDocker+":"+nom)
 	}
 }
 
@@ -347,7 +380,7 @@ func (l *Lecteur) garderConteneur(image, nom string) bool {
 	if l.sourceVerrou(id, sv, genreDocker) == nil {
 		return false
 	}
-	l.serveurs[nom] = sv
+	l.vusDocker[nom] = time.Now()
 	return true
 }
 

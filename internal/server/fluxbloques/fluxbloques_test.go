@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -387,4 +388,24 @@ func TestMesureBaseGrandParc(t *testing.T) {
 	_ = m.opt.DB.QueryRow(`PRAGMA page_count`).Scan(&pages)
 	_ = m.opt.DB.QueryRow(`PRAGMA page_size`).Scan(&taille)
 	t.Logf("%d pare-feu, 1 h : lignes %v, base %d Ko", nb, lignes, pages*taille/1024)
+}
+
+// Revue du 17/12 (SPEC § 232) : les flux d'un lot ne sont comptés qu'après
+// son écriture (compter) ; un lot refusé puis renvoyé n'est pas compté deux fois.
+func TestTrierCompteApresEcriture(t *testing.T) {
+	h := &horloge{time.Date(2026, 11, 26, 19, 20, 0, 0, time.UTC)}
+	e, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
+	so, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
+	x := NouveauFlux(e, so)
+	lot := []stockage.Ligne{{T: h.t.UnixMilli(), Msg: "DROP_IN: IN=eth0 OUT= SRC=45.0.0.2 PROTO=TCP DPT=22", Champs: map[string]string{"host": "vps"}}}
+	_, compter := x.Trier(false, slices.Clone(lot)) // écriture en échec : compter jamais appelé
+	_ = compter
+	if n := x.Entrants.Recus(); n != 0 {
+		t.Fatalf("compté avant l'écriture : %d", n)
+	}
+	_, compter = x.Trier(false, slices.Clone(lot)) // nouvel essai, écrit
+	compter()
+	if n := x.Entrants.Recus(); n != 1 {
+		t.Fatalf("après écriture : %d compté(s), attendu 1", n)
+	}
 }

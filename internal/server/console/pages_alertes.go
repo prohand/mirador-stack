@@ -245,7 +245,10 @@ func (c *Console) pageAlerte(q *req) {
 	if c.traficWebActif() {
 		d.LiensWeb = liensAlerteWeb(q, a.Regle, a.Etiquettes)
 	}
-	if inc := c.incidentPar(q.r.Context(), a.ID, q.t); inc != nil && len(inc.Alertes) > 1 {
+	// Compte limité (SPEC § 176) : l'incident seulement si toutes ses
+	// alertes sont dans le périmètre (revue du 17/12 : son titre nommait une
+	// machine, une sonde ou un service hors périmètre).
+	if inc := c.incidentPar(q.r.Context(), a.ID, q.t); inc != nil && len(inc.Alertes) > 1 && perimetreDe(q.r.Context()).voitIncident(inc) {
 		inc.traduire(q.l)
 		d.Incident = inc
 	}

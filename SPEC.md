@@ -16899,3 +16899,208 @@ Tests : `TestEpingle`, `TestSeau`, `TestLireListeBornee`, `TestRolesWeb`,
 `BenchmarkExpositionSeule`, `BenchmarkDebordEcrire` ; suites existantes
 (renommer, supprimer, transactions, clients du collecteur) inchangées et
 vertes.
+
+## 231. Deux retours du 17/12 : « prochain contrôle dans 13 s », temps de calcul après mise à jour **[À valider]**
+
+### 231.1 « Prochain contrôle dans 13 s » juste après « Vérifier »
+
+- Cause : « Vérifier » (§ 184) réveille le moteur, qui évalue toutes les
+  règles tout de suite, **sans déplacer leur prochain contrôle**. La liste
+  rechargée affichait donc l'échéance déjà prévue (« dans 13 s »), et la
+  règle était relue pour rien 13 s plus tard.
+- Correction : après un réveil, le prochain contrôle de chaque règle est
+  repoussé à son échéance suivante **au moins une demi-période plus
+  tard**, sur sa grille habituelle (décalage gardé : règles toujours
+  étalées, compte à rebours du navigateur toujours juste). Règle d'1 min :
+  « prochain contrôle dans 30 s à 1 min 30 » après le clic.
+- Une évaluation au réveil sans erreur compte aussi pour le heartbeat
+  (`DerniereEvaluationOK`) : des clics rapprochés ne le font plus
+  attendre.
+- Coût : une évaluation en moins par règle et par clic ; une boucle sur
+  les règles sous verrou (quelques µs).
+
+### 231.2 « Temps de calcul : 5,2 % sur 1 h » 18 min après une mise à jour
+
+- Cause : la fenêtre de 1 h (§ 157) mêlait l'ancien programme et tout le
+  calcul du démarrage (compteur repris à zéro, relecture de la base). Sur
+  15 min hors interface : 4,0 %, sous l'objectif.
+- Correction : serveur en marche depuis moins d'1 h → jugé sur les 15 min ;
+  moins de 20 min → pas jugé (« démarrage récent : objectif jugé après
+  20 min »), le démarrage étant encore dans ces 15 min. Chiffres affichés
+  inchangés.
+- Relecture du 17/12 : la fenêtre de 1 h ne sert qu'après **1 h 05** de
+  marche (même marge de 5 min), et l'alerte dit « sur 15 min » quand
+  c'est cette fenêtre qui juge (elle disait toujours « sur 1 h »).
+- Coût : une à deux requêtes de métriques en moins pendant la première
+  heure.
+
+### Modèle de menaces
+
+Rien de nouveau : pas d'entrée ajoutée. Le réveil reste limité (5 s au
+plus entre deux évaluations, une demande par minute et par machine).
+
+Tests : `TestReveilRepousseProchainControle`,
+`TestSanteTempsDeCalculApresDemarrage` ; suites existantes vertes.
+
+## 232. Revue des bugs du 17/12 (toutes les parties) **[À valider]**
+
+Relecture complète en six parties (agent, collecteur, alertes et
+notifications, interface Go, interface JS, reste du serveur), sans
+reprendre le § 230. Chaque bug est vérifié avant d'être corrigé ; chaque
+correction a son test (qui échouait avant). Aucun critique.
+
+### 232.1 Alertes et notifications
+
+1. **Fin d'une alerte instable perdue** (moyen à grave). Sa fin attend
+   30 min de calme (§ 224.12) ; si une autre alerte du même groupe partait
+   entre-temps, elle était effacée du groupe et sa fin ne partait jamais.
+   Seules les fins dites par le message sont désormais retirées.
+   `TestFinInstableGardeeSiAutreAlerteDuGroupePart`.
+2. **Gravité ou étiquettes d'une règle changées : fausse fin** (moyen).
+   L'empreinte de l'alerte changeait : fin, puis nouvelle alerte qui
+   attendait toute la durée « pour », prise en charge perdue. Les alertes
+   en cours gardent leurs étiquettes jusqu'à leur fin (table d'alias
+   « nouvelle empreinte → alerte en cours », refaite à chaque rechargement
+   et au démarrage). `TestGraviteChangeeGardeAlerteEnCours`.
+3. **Redémarrage du serveur** (moyen). Une alerte devenue active pendant
+   l'attente de regroupement était marquée « envoyée » ; la fin d'une
+   alerte en attente de l'intervalle du groupe était oubliée. Au
+   démarrage, l'historique des envois (dernier envoi de chaque groupe)
+   dit ce qui est parti, pour les alertes des 30 dernières minutes
+   seulement (au-delà, l'historique a pu être purgé : supposée annoncée,
+   jamais de doublon). `TestRedemarrageEnvoisEnAttente`.
+4. **« Acquittée par » figé** (petit). Le nom n'était lu qu'au démarrage
+   du moteur : un rappel après la fin d'une prise en charge le disait
+   encore, sans bouton « Acquitter ». Relu en base avec les prises en
+   charge. `TestRappelApresPriseEnChargeSansAcquitteePar`.
+5. **Règle retirée pendant son évaluation** (petit, rare) : l'alerte
+   ajoutée restait orpheline (jamais écrite ni fermée, rappels sans fin).
+   Résultat ignoré si la règle n'est plus chargée.
+6. **« Ouvrir si données absentes »** (petit) : une erreur de la requête
+   des machines récentes était tue. Traitée comme celle de la requête
+   principale (journal, santé de la règle).
+
+Coût : une boucle sur les alertes de la règle à chaque rechargement des
+règles ; au démarrage, une lecture groupée de l'historique des envois et
+des alertes des 30 dernières minutes.
+
+### 232.2 Serveur
+
+1. **Recherche de logs bloquée pendant une sauvegarde** (moyen). Un
+   effacement de logs (machine supprimée) qui attendait la fin de la
+   sauvegarde bloquait toute nouvelle recherche (verrou en écriture en
+   attente) : page Logs figée, extraits de logs des alertes retardés,
+   jusqu'à 2 h. L'effacement réessaie toutes les 200 ms sans faire
+   attendre les recherches. `TestRechercheLibrePendantSauvegardeEtEffacement`.
+2. **Modèles personnels non chargés** (moyen) : au démarrage, leurs règles
+   étaient supprimées sans prévenir (définition illisible, validation plus
+   stricte). Un modèle présent en base garde ses règles ; liste illisible :
+   rien n'est supprimé. `TestSynchroniserGardeReglesModelePersoNonCharge`.
+3. **Sauvegarde et arrêt** (petit à moyen) : la copie ignorait l'arrêt du
+   serveur ; Docker le tuait au bout de 30 s et le bloc de logs en mémoire
+   était perdu. La copie s'arrête dès l'arrêt (contexte vérifié à chaque
+   lecture de 32 Kio). `TestCopieInterrompueALArret`.
+4. **Flux bloqués recomptés** (petit à moyen) : comptés avant l'écriture
+   des logs ; un lot refusé (503) puis renvoyé l'était deux fois. Comptés
+   après l'écriture. `TestTrierCompteApresEcriture`.
+5. **Version installée** (petit, sécurité) : si le fichier n'était pas
+   réécrit après une mise à jour, l'ancienne version restait la
+   référence et un retour arrière vers une version intermédiaire était
+   accepté. La plus récente du fichier et du .env sert ; l'échec
+   d'écriture est noté. `TestVersionInstalleeLaPlusRecente`.
+
+### 232.3 Interface (Go)
+
+1. **NetFlow d'un collecteur sans code 2FA** (moyen, sécurité) : les
+   quatre actions NetFlow manquaient dans la liste des actions à 2FA.
+   Ajoutées. `TestNetFlowDemandeCode2FA`.
+2. **Direct coupé pour la connexion unique** (moyen) : les flux en direct
+   exigeaient une 2FA, coupant après ~10 s les comptes lecture en
+   connexion unique (§ 177). Une seule règle (`sessionPermise`) pour les
+   pages et les flux. `TestFluxSessionConnexionUniqueSansDeuxFA`.
+3. **Cache des requêtes à une heure passée** (moyen) : la « cause
+   probable » d'une ancienne alerte pouvait montrer les processus d'une
+   autre heure. L'heure entre dans la clé au-delà d'1 min dans le passé ;
+   expiration sur l'horloge réelle. `TestCacheInstantHeurePassee`.
+4. **« Rester connecté » perdu après un changement de mot de passe ou de
+   2FA** (petit) : la confiance est recréée sous le nouvel identifiant,
+   l'ancienne ligne oubliée. `TestConfianceGardeeApresMotDePasse`.
+5. **Incident hors périmètre** (petit, fuite d'information) : un compte
+   limité voyait le titre d'un incident nommant une machine hors de son
+   périmètre. Montré seulement si toutes ses alertes y sont.
+   `TestIncidentHorsPerimetre`.
+6. **Téléchargement tronqué** (petit) : sauvegarde ou MSI coupés au bout
+   de 60 s. Le délai d'écriture est repoussé d'une minute avant chaque
+   morceau (un client qui ne lit plus reste coupé). `TestEnvoyerFichierClientLent`.
+7. **Temps de calcul** (relecture du § 231) : voir § 231.2.
+
+### 232.4 Interface (JS)
+
+1. **Filtre remis dans le mauvais champ** (moyen) : le paramètre
+   d'adresse portait le rang du champ (`ft`, `ft2`) ; quand le bloc
+   « Alertes en cours » apparaissait, le filtre du parc passait dans le
+   sien et cachait les alertes. Noms stables (`fparc`, `falertes`,
+   `ft-<tableau>`) ; les anciens liens `?ft=` sont relus une fois.
+2. **Tri du parc écrasé** par le tri d'un autre tableau : écouteur limité
+   au parc.
+3. **« Tout cocher » cochait les lignes cachées par le filtre** : action
+   de masse sur des machines invisibles. Seules les lignes visibles ; un
+   filtrage décoche ce qu'il cache.
+4. **Ancre mal encodée** (`#100%`) : erreur qui arrêtait les parties 17
+   à 34 du script. Décodage protégé.
+5. **Éditeur de panneau** : une réponse lente à une ancienne saisie
+   remplaçait la vérification de la nouvelle. Numéro de demande.
+6. **« Aller à »** : après un échec de chargement, la liste restait vide
+   jusqu'au rechargement de la page. Nouvel essai à l'ouverture suivante.
+
+Vérifié dans Chromium (Playwright) : 10 des 11 vérifications échouaient
+sur l'ancien code, toutes passent sur le nouveau.
+
+### 232.5 Agent et collecteur
+
+1. **Trafic web : sources Docker jamais oubliées** (moyen). Avec des
+   conteneurs renommés à chaque déploiement, les 60 places se
+   remplissaient et plus rien de nouveau n'était lu. À chaque recherche
+   (30 s), une source est oubliée si son conteneur n'est plus dans la
+   liste Docker et n'a pas été vu depuis 1 min. `TestConteneursDisparusOublies`.
+2. **Repli sur les métriques : « autres » qui baisse** (petit) : quand le
+   classement des 50 sites changeait, le compteur « autres » baissait
+   (fausse remise à zéro côté serveur). Un site nommé une fois le reste.
+   `TestRepliAutresMonotone`.
+3. **Tampon disque : lot effacé sur une erreur de lecture passagère**
+   (petit) : seul un lot vide ou disparu est retiré (et compté dans
+   « jetés ») ; sinon il est relu plus tard. `TestDebordLecturePassagere`.
+4. **Arrêt : lots non écrits sur disque non comptés** (petit) : ajoutés à
+   « perdus » dans le bilan d'arrêt. `TestBilanSauverEchec`.
+5. **Envoi NetFlow : redirections suivies** (moyen, sécurité) : le token
+   du collecteur pouvait partir en clair vers une adresse http. Plus de
+   redirection, comme les autres envois. `TestEnvoiNetflowSansRedirection`.
+6. **Sondes DNS : limite d'un changement par heure contournée** (petit à
+   moyen, sécurité) en changeant seulement le nom demandé. Il fait partie
+   du motif gardé ; ancien fichier d'état relu sans compter de changement.
+   `TestQuestionDNSCompte`.
+7. **NetFlow : horloge qui recule** (petit) : tout le trafic du recul
+   s'additionnait dans une seule minute. Un retard de plus d'une minute
+   clôt la minute en cours et repart de l'heure du paquet ; la dernière
+   minute close n'est jamais rouverte. `TestHorlogeQuiRecule`
+   (`TestMinuteCloseGardee` adapté : il imposait l'ancien comportement).
+
+Coût : agent, une table de 60 noms au plus et un parcours toutes les 30 s
+(liste Docker déjà lue), une table de 50 noms par page de métriques ;
+collecteur, une comparaison par paquet NetFlow. Rien de mesurable sur le
+VPS.
+
+### Modèle de menaces
+
+- Session volée : NetFlow d'un collecteur ne change plus sans code 2FA.
+- Serveur ou proxy qui redirige : le token du collecteur ne suit plus.
+- Serveur compromis : une question DNS par heure au plus.
+- Compte limité : plus de nom de machine hors périmètre dans un incident.
+- Retour arrière de version : la version installée ne peut plus rester
+  plus ancienne que la vraie.
+- Téléchargement : un client qui ne lit plus est coupé au bout d'une minute.
+
+Non corrigé, noté : `TestSauvegardeRestauration` (paquet server) a
+échoué une fois sous forte charge chez un relecteur, sur une version
+sans la correction de la sauvegarde ; il passe 5 fois sur 5 seul. À
+surveiller.
