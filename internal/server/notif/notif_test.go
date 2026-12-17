@@ -5,6 +5,7 @@ package notif
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -412,8 +413,13 @@ func TestRecurrenceRythmes(t *testing.T) {
 func TestRedemarrageEtFinJamaisAnnoncee(t *testing.T) {
 	b := nouveauBanc(t)
 	t0 := b.horloge
-	a := alerte(1, "CpuEleve", alertes.Avertissement, "pc1", t0)
+	a := alerte(1, "CpuEleve", alertes.Avertissement, "pc1", t0.Add(-10*time.Minute))
 	b.actives = []alertes.Alerte{a}
+	// Son début a été envoyé avant l'arrêt (historique des envois).
+	if err := NoterEnvoi(context.Background(), b.db, Envoi{Le: t0.Add(-9 * time.Minute), Canal: "telegram",
+		Groupe: cleGroupe(&a, b.g.reglages.GrouperPar), Type: TypeAlerte, Statut: "ok"}); err != nil {
+		t.Fatal(err)
+	}
 	// Redémarrage : l'alerte en cours n'est pas renvoyée.
 	g, err := Nouveau(context.Background(), Options{DB: b.db, Envoyeur: b.env,
 		EnCours: func() []alertes.Alerte { return b.actives }, Maintenant: func() time.Time { return b.horloge }})
@@ -592,5 +598,88 @@ func TestSourdineTempete(t *testing.T) {
 	}
 	if r := s.Raison(&actives[0], actives, b.horloge); r != "" {
 		t.Errorf("une machine muette ne se tait pas elle-même : %q", r)
+	}
+}
+
+// Revue du 17/12 (SPEC § 232) : redémarrage du serveur pendant l'attente
+// d'un envoi. Une alerte devenue active juste avant, jamais annoncée,
+// part au démarrage ; la fin d'une alerte annoncée, en attente de
+// l'intervalle du groupe, part aussi. Une alerte annoncée n'est pas renvoyée.
+func TestRedemarrageEnvoisEnAttente(t *testing.T) {
+	ctx := context.Background()
+	b := nouveauBanc(t)
+	t0 := b.horloge
+	nouvelle := alerte(1, "CpuEleve", alertes.Avertissement, "pc1", t0.Add(-20*time.Second))
+	finie := alerte(2, "DisquePlein", alertes.Critique, "pc2", t0.Add(-15*time.Minute))
+	finie.Etat, finie.Fin = alertes.Resolue, t0.Add(-2*time.Minute)
+	if _, err := b.db.Exec(`INSERT INTO alertes(id, regle, etiquettes, gravite, etat, debut, active_le, fin, resume)
+		VALUES (2, 'DisquePlein', ?, 'critical', 'resolue', ?, ?, ?, 'x')`, etiquettesEnJSON(t, finie),
+		finie.Debut.UnixMilli(), finie.ActiveLe.UnixMilli(), finie.Fin.UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	// Début de « DisquePlein » annoncé, pas sa fin ; « CpuEleve » jamais annoncée.
+	if err := NoterEnvoi(ctx, b.db, Envoi{Le: t0.Add(-14 * time.Minute), Canal: "telegram",
+		Groupe: cleGroupe(&finie, b.g.reglages.GrouperPar), Type: TypeAlerte, Statut: "ok"}); err != nil {
+		t.Fatal(err)
+	}
+	b.actives = []alertes.Alerte{nouvelle}
+	g, err := Nouveau(ctx, Options{DB: b.db, Envoyeur: b.env,
+		EnCours: func() []alertes.Alerte { return b.actives }, Maintenant: func() time.Time { return b.horloge }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.g = g
+	var debut, fin int
+	for _, m := range b.avancer(10 * time.Minute) {
+		for _, a := range m.Actives {
+			if a.ID == 1 {
+				debut++
+			}
+		}
+		for _, a := range m.Resolues {
+			if a.ID == 2 {
+				fin++
+			}
+		}
+	}
+	if debut != 1 || fin != 1 {
+		t.Fatalf("après redémarrage : début de CpuEleve %d fois, fin de DisquePlein %d fois (attendu 1 et 1)", debut, fin)
+	}
+}
+
+func etiquettesEnJSON(t *testing.T, a alertes.Alerte) string {
+	t.Helper()
+	b, err := json.Marshal(a.Etiquettes.Map())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// Revue du 17/12 (SPEC § 232) : la copie du moteur garde « acquittée par »
+// lu au démarrage. Le rappel envoyé à la fin de la prise en charge ne doit
+// plus le dire (et garde donc son bouton « Acquitter »).
+func TestRappelApresPriseEnChargeSansAcquitteePar(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	a := alerte(5, "CpuEleve", alertes.Critique, "pc1", b.horloge)
+	b.debut(a)
+	if m := b.avancer(time.Minute); len(m) != 1 {
+		t.Fatalf("premier envoi : %+v", m)
+	}
+	if _, err := b.db.Exec(`INSERT INTO alertes(id, regle, etiquettes, gravite, etat, debut) VALUES (5, 'CpuEleve', '{}', 'critical', 'active', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := Acquitter(ctx, b.db, 5, "moi", "", b.horloge.Add(30*time.Minute), b.horloge); err != nil {
+		t.Fatal(err)
+	}
+	b.actives[0].AcquitteePar = "moi" // copie du moteur après un redémarrage, jamais remise à jour
+	b.avancer(20 * time.Minute)
+	m := b.avancer(11 * time.Minute)
+	if len(m) != 1 || m[0].Type != TypeRappel || len(m[0].Actives) != 1 {
+		t.Fatalf("rappel attendu : %+v", m)
+	}
+	if qui := m[0].Actives[0].AcquitteePar; qui != "" {
+		t.Errorf("rappel après la prise en charge : « acquittée par %s »", qui)
 	}
 }

@@ -77,6 +77,11 @@ type Aiguilleur struct {
 	reglages Reglages
 	sourdine *Sourdine
 	acquis   map[int64]bool
+	// acquisPar : qui a pris en charge (relu en base à chaque rechargement).
+	// La copie du moteur n'est lue qu'au démarrage : un rappel après la fin
+	// d'une prise en charge disait encore « acquittée par … », sans bouton
+	// « Acquitter » (revue du 17/12, SPEC § 232).
+	acquisPar map[int64]string
 	// aRappeler : alertes dont la prise en charge vient d'expirer (rappel
 	// au prochain tour, sans attendre l'intervalle des rappels).
 	aRappeler map[int64]bool
@@ -125,15 +130,86 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 	// sourdine (revue du 16/12, SPEC § 230.2 ; avant, le redémarrage la
 	// marquait envoyée et elle ne partait jamais).
 	prep := g.sourdine.Preparer(actives)
+	// Dernier envoi de chaque groupe (historique) : une alerte devenue
+	// active juste avant l'arrêt, encore dans l'attente de regroupement, n'a
+	// jamais été annoncée ; une alerte finie dont le message attendait
+	// l'intervalle du groupe non plus (revue du 17/12, SPEC § 232).
+	envois, errEnvois := derniersEnvois(ctx, opt.DB)
+	if errEnvois != nil {
+		opt.Journal.Warn("historique des envois illisible : alertes en cours supposées annoncées", "erreur", errEnvois)
+	}
 	for _, a := range actives {
 		gr := g.groupeDe(a, t)
 		envoyee := g.sourdine.RaisonAvec(&a, prep, t) == ""
+		if envoyee && envois != nil && t.Sub(a.ActiveLe) < fenetreReprise && envois[gr.cle].Before(a.ActiveLe) {
+			envoyee = false // pas encore annoncée à l'arrêt : partira
+		}
 		gr.alertes[a.Etiquettes.Hash()] = &suivi{a: a, notifiee: envoyee}
 		if envoyee {
 			gr.dernierEnvoi = t
 		}
 	}
+	if envois != nil {
+		g.reprendreFins(ctx, envois, t)
+	}
 	return g, nil
+}
+
+// fenetreReprise : au démarrage, seules les alertes de ce dernier moment
+// sont regardées dans l'historique des envois. Au-delà, l'historique a pu
+// être purgé : l'alerte est supposée annoncée (jamais de doublon).
+const fenetreReprise = 30 * time.Minute
+
+// derniersEnvois : heure du dernier envoi (tous canaux, mode ombre
+// compris) de chaque groupe. nil, nil sans base (tests).
+func derniersEnvois(ctx context.Context, db *sql.DB) (map[string]time.Time, error) {
+	if db == nil {
+		return nil, nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT groupe, MAX(le) FROM envois GROUP BY groupe`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var groupe string
+		var le int64
+		if err := rows.Scan(&groupe, &le); err != nil {
+			return nil, err
+		}
+		out[groupe] = time.UnixMilli(le)
+	}
+	return out, rows.Err()
+}
+
+// reprendreFins (au démarrage) : alertes finies depuis peu dont le début a
+// été annoncé mais pas la fin (aucun envoi du groupe depuis) : leur fin
+// partira au tour suivant, à l'intervalle du groupe.
+func (g *Aiguilleur) reprendreFins(ctx context.Context, envois map[string]time.Time, t time.Time) {
+	recentes, err := alertes.HistoriquePeriode(ctx, g.opt.DB, t.Add(-fenetreReprise), t, 500)
+	if err != nil {
+		g.opt.Journal.Warn("fins d'alertes en attente à l'arrêt non relues", "erreur", err)
+		return
+	}
+	for _, a := range recentes {
+		if a.Etat != alertes.Resolue || a.Fin.IsZero() || t.Sub(a.Fin) >= fenetreReprise {
+			continue
+		}
+		gr := g.groupeDe(a, t)
+		d := envois[gr.cle]
+		if d.Before(a.ActiveLe) || !d.Before(a.Fin) {
+			continue // début jamais annoncé, ou fin déjà dite
+		}
+		h := a.Etiquettes.Hash()
+		if _, ok := gr.alertes[h]; ok {
+			continue // revenue depuis : suivie comme en cours
+		}
+		gr.alertes[h] = &suivi{a: a, notifiee: true, resolue: true}
+		if d.After(gr.dernierEnvoi) {
+			gr.dernierEnvoi = d
+		}
+	}
 }
 
 // Recevoir : appelé par le moteur après chaque évaluation. Les alertes sont
@@ -232,13 +308,13 @@ func (g *Aiguilleur) recharger(ctx context.Context, force bool) error {
 		}
 		g.mu.Unlock()
 	}
-	ac, err := acquittees(ctx, g.opt.DB)
+	ac, acPar, err := acquittees(ctx, g.opt.DB)
 	if err != nil {
 		return err
 	}
 	graphe := g.chargerGraphe(ctx)
 	g.mu.Lock()
-	g.reglages, g.sourdine, g.acquis, g.gens, g.chargeLe = r, s, ac, gens, t
+	g.reglages, g.sourdine, g.acquis, g.acquisPar, g.gens, g.chargeLe = r, s, ac, acPar, gens, t
 	g.graphe = graphe
 	g.mu.Unlock()
 	return nil
@@ -346,6 +422,7 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 	for h, s := range gr.alertes {
 		if a, ok := parEmpreinte[h]; ok && !s.resolue {
 			s.a = a
+			s.a.AcquitteePar = g.acquisPar[a.ID] // état en base, pas la copie du moteur
 		}
 		if s.resolue {
 			if s.instable > 0 && s.notifiee && !g.enCalme(h, t) {
