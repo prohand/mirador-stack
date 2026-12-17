@@ -199,6 +199,7 @@ toutes les sessions (elles sont en mémoire).
 | Tableaux | Serveurs Linux, Proxmox, OPNsense, Synology, UniFi, Certificats (convertis des tableaux Grafana), et ceux créés ici ; tous modifiables (§ 9) |
 | Réglages | notifications, (Olvid), conservation, sauvegardes, sites / types / groupes de configuration, interface (GéoIP : téléchargement à la demande, effacée si décochée), export / import ; mêmes noms et même ordre dans les onglets et les cartes. En bas, « Ailleurs dans mirador » : les réglages rangés avec ce qu'ils concernent (configuration et mises à jour des agents dans Machines, silences dans Alertes, utilisateurs, sécurité, audit) |
 | Configuration des agents | onglet de Machines : par défaut → groupe → machine |
+| Mises à jour système | onglet de Machines : paquets en attente (apt, dnf, zypper), relevés par les agents ; vue par machine ou par paquet, « En attente depuis », commande à copier (mirador n'installe rien) ; pastille orange = machines avec des mises à jour de sécurité (SPEC § 233) |
 | Utilisateurs, Sécurité, Audit | comptes, sessions, verrouillage, liste d'adresses, journal d'audit |
 
 **Choisir des machines** (SPEC § 216) : partout le même sélecteur

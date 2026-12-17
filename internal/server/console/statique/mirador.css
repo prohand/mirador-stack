@@ -3714,3 +3714,14 @@ nav.edition .groupe-bascule .icone { display: none; }
 .choix-logs { border: 0; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
 .choix-logs legend { font-weight: 600; font-size: 13px; padding: 0; margin-bottom: 2px; }
 form.pile > p.aide { margin: 0; }
+/* Onglet « Mises à jour système » (SPEC § 233) : ligne ouverte, détail,
+   commande à copier, attente longue (sécurité de plus de 7 jours). */
+.majsys-espace { flex: 1; }
+table.table-majsys > tbody > tr.majsys-ouverte > td { background: var(--attention-fond); }
+table.table-majsys > tbody > tr.majsys-ouverte:not(.majsys-suite) > td { border-bottom: 0; }
+table.table-majsys > tbody > tr.majsys-suite > td { padding: 2px 12px 16px; }
+.majsys-detail { background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 10px 14px; }
+.majsys-detail table { font-size: 13px; }
+.majsys-cmd { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bord-doux); font-size: 13px; }
+.majsys-cmd code { background: var(--survol); padding: 4px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.majsys-long { color: var(--attention); font-weight: 600; }

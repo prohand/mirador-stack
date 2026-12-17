@@ -80,6 +80,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /machines/{nom}/verify", c.admin(c.etatVerification)) // SPEC § 184
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
+	m.HandleFunc("GET /system-updates", c.lecture(c.pageMajSysteme)) // paquets du parc (SPEC § 233)
 	m.HandleFunc("POST /updates", c.admin(c.postMisesAJour))
 	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
 	m.HandleFunc("GET /dashboards", c.lecture(c.pageTableaux))
@@ -2219,7 +2220,7 @@ func (c *Console) donneesAller(q *req) {
 	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
 	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
 	// (« IPAM » existe en page et en réglage).
-	out = append(out, destination{"Mises à jour des agents", "Page", "/updates"},
+	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Mises à jour des agents", "Page", "/updates"},
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
 		destination{"Journal d'audit", "Page", "/audit"}, destination{"Écran mural", "Page", "/wall"},

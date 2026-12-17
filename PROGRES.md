@@ -3721,6 +3721,37 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   d'éléments, une lecture de l'historique au démarrage). À vérifier sur
   le VPS après déploiement : carte « Temps de calcul » inchangée.
 
+## Onglet « Mises à jour système » sous Machines (SPEC § 233) **[À valider]**
+
+- Nouvel onglet entre « Machines » et « Mises à jour des agents », pastille
+  orange = machines avec des mises à jour de sécurité. Maquettes validées
+  le 17/12 (par machine, par paquet, téléphone).
+- « En attente depuis » : dates gardées par le serveur (tour toutes les
+  10 min ; au premier démarrage, tirées des 7 jours d'historique,
+  « 7 j ou plus » au-delà).
+- Lecture seule : rien n'est envoyé aux agents, la commande est à copier.
+- Bug trouvé par la mesure et corrigé avant livraison : plus de 2 000
+  paquets en tout (ex. 50 machines × 50 paquets) → lecture refusée. Lu
+  par lots de 10 machines.
+- Mesure (50 machines × 50 paquets) : tour 8,4 ms toutes les 10 min
+  (**0,0014 % d'un cœur**), 120 Kio en base, page 12 à 19 ms (Machines :
+  13 ms). 300 machines : 63 ms par tour (0,01 %). Objectif serveur
+  (< 256 Mio, < 5 %) : tenu.
+- Tests : suite complète verte (`go vet`, `go test ./...`).
+
+À vérifier chez toi après la mise à jour :
+1. Machines › **Mises à jour système** : l'onglet, sa pastille, les
+   quatre cases.
+2. Juste après la mise à jour, les dates viennent de l'historique :
+   « 7 j ou plus » pour ce qui attend depuis longtemps (normal).
+3. « Voir les paquets » sur une machine, puis « Copier » : la commande
+   (apt, ou dnf / zypper sur une machine RPM).
+4. Vue **Par paquet** : un paquet ouvert, « Copier les noms des machines ».
+5. Sur téléphone : les cartes de la liste ouverte.
+6. Une machine Rocky / openSUSE éventuelle : la commande proposée doit
+   être `dnf` / `zypper` (deviné d'après les versions : dis-moi si c'est
+   faux).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

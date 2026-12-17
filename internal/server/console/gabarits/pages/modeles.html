@@ -1,6 +1,6 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>{{t "Modèles de surveillance"}}</h1>
-{{template "onglets-machines" "modeles"}}
+{{template "onglets-machines" (dict "Actif" "modeles" "N" $.NbMajSecurite)}}
 <p>{{t "Un modèle dit « cette machine est une machine Linux (ou Docker, Proxmox…), donc on y surveille ceci, avec ces alertes et ces seuils ». Cocher ici les modèles de chaque groupe (toutes ses machines les reçoivent), ou sur la page d'une machine. Quand un modèle a une règle équivalente à une règle importée, celle-ci se tait pour les machines qui portent le modèle."}}</p>
 
 <section class="carte">

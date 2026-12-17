@@ -40,6 +40,7 @@ import (
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/motifs"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/paquets"
 	"mirador-stack/internal/server/sauvegarde"
 	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/journaux"
@@ -307,7 +308,10 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				Journal: journal.With("composant", "ipam"), Signaler: s.postier.Signaler, Langue: s.postier.Langue}).Boucle,
 			// Expiration des noms de domaine (demande du 27/11).
 			(&domaines.Suivi{DB: s.db, Journal: journal.With("composant", "domaines"),
-				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }}).Boucle}
+				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }}).Boucle,
+			// Paquets en attente : « En attente depuis » (SPEC § 233).
+			(&paquets.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets")),
+				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle}
 		fini := make(chan struct{}, len(taches))
 		for _, f := range taches {
 			go func() { f(fond); fini <- struct{}{} }()
