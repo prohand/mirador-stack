@@ -215,6 +215,14 @@
     var rang = Array.prototype.indexOf.call(bloc.querySelectorAll("table"), table);
     return nom + (rang > 0 ? "." + rang : "");
   }
+  // nomAdresse : nom de tableau réduit à des lettres simples, chiffres,
+  // points et tirets (« #sondes » → « sondes », « Sans site.1 » →
+  // « sans-site.1 »), pour un paramètre d'adresse lisible.
+  function nomAdresse(nom) {
+    var t = String(nom).toLowerCase();
+    if (t.normalize) { t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+    return t.replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  }
   function preparer(table, n) {
     if (table.getAttribute("data-trie") || exclu(table)) { return; }
     table.setAttribute("data-trie", "1");
@@ -247,6 +255,9 @@
       champ.setAttribute("aria-label", T("Filtrer ce tableau"));
       champ.maxLength = 63;
       champ.className = "filtre-tableau";
+      // Nom stable du champ dans l'adresse (?ft-…, 33-filters-in-url.js) :
+      // tiré du nom du tableau, pas de son rang dans la page (revue du 17/12).
+      champ.setAttribute("data-nom-filtre", nomAdresse(nomTableau(table, n)) || String(n));
       var avant = table.closest(".defile") || table;
       avant.parentNode.insertBefore(champ, avant);
       champ.addEventListener("input", function () {

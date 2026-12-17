@@ -42,10 +42,15 @@
 
 // Machines, actions de masse (SPEC § 141) : compte des machines cochées,
 // case « tout cocher » d'un bloc. Sans JavaScript, la barre marche aussi.
+// Lignes cachées par « Filtrer ce tableau » (tr hidden, 08-table-sort.js) :
+// jamais cochées par « tout cocher », et décochées quand le filtre les
+// cache. Avant, « tout cocher » prenait aussi les machines invisibles et
+// l'action de masse partait sur elles (revue du 17/12).
 (function () {
   var barre = document.querySelector('[data-barre-masse]');
   if (!barre) return;
   var nombre = barre.querySelector('[data-masse-nombre]');
+  function cachee(c) { var tr = c.closest('tr'); return !!(tr && tr.hidden); }
   function compter() {
     var n = document.querySelectorAll('input[data-masse]:checked').length;
     nombre.textContent = n ? mettre(n > 1 ? T("%d machines cochées") : T("%d machine cochée"), n) : T("Cocher des machines (présentation « Tableau »)");
@@ -55,9 +60,20 @@
     var t = e.target;
     if (t.matches && t.matches('input[data-masse-tout]')) {
       var table = t.closest('table');
-      table.querySelectorAll('input[data-masse]').forEach(function (c) { c.checked = t.checked; });
+      table.querySelectorAll('input[data-masse]').forEach(function (c) { c.checked = t.checked && !cachee(c); });
     }
     if (t.matches && t.matches('input[data-masse], input[data-masse-tout]')) compter();
+  });
+  // Après chaque filtrage (l'écouteur du champ, posé par 08, passe avant
+  // celui-ci qui est sur le document) : les lignes devenues cachées sont
+  // décochées, le compte suit.
+  document.addEventListener('input', function (e) {
+    if (!e.target.matches || !e.target.matches('input.filtre-tableau')) return;
+    var change = false;
+    document.querySelectorAll('input[data-masse]:checked').forEach(function (c) {
+      if (cachee(c)) { c.checked = false; change = true; }
+    });
+    if (change) compter();
   });
   compter();
 })();

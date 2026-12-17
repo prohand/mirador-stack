@@ -95,14 +95,21 @@ document.addEventListener("change", function (e) {
     valeurs.forEach(function (v) { var x = el("option", "", v); x.value = v; select.appendChild(x); });
   }
   var minuteurs = {};
+  // numeros : numéro de la dernière demande, par ligne de requête. Seule la
+  // réponse à la plus récente compte : une réponse lente à une ancienne
+  // saisie n'écrase plus le résultat de la nouvelle (même méthode que
+  // 29-mute-forms.js et 30-machine-picker.js ; revue du 17/12).
+  var numeros = {};
   function verifier(ta) {
     var i = ta.getAttribute("data-ligne");
     var aide = document.querySelector('[data-aide="' + i + '"]');
     if (!aide) { return; }
+    var n = numeros[i] = (numeros[i] || 0) + 1;
     var expr = ta.value.trim();
     if (!expr) { aide.textContent = ""; return; }
     var champUnite = ta.form && ta.form.elements.unite;
     poster(ta.getAttribute("data-verifier"), { expr: expr, unite: champUnite ? champUnite.value : "" }).then(function (r) {
+      if (n !== numeros[i]) { return; } // réponse dépassée
       aide.textContent = "";
       if (!r.ok) {
         aide.appendChild(el("p", "erreur-texte", "✕ " + (r.erreur || T("requête refusée"))));
@@ -133,7 +140,7 @@ document.addEventListener("change", function (e) {
         u.appendChild(bu);
         aide.appendChild(u);
       }
-    }).catch(function () { aide.textContent = T("Vérification impossible (connexion ?)"); });
+    }).catch(function () { if (n === numeros[i]) { aide.textContent = T("Vérification impossible (connexion ?)"); } });
   }
   document.querySelectorAll("textarea[data-verifier]").forEach(function (ta) {
     var i = ta.getAttribute("data-ligne");

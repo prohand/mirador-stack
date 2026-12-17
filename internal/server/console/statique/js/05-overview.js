@@ -151,7 +151,10 @@ function miradorMenuTri(table, valeur, choisir) {
     appliquer();
   });
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("th[data-tri] button");
+    // Seulement les titres du tableau du parc : 08-table-sort.js pose aussi
+    // data-tri sur les autres tableaux (et « Alertes en cours » a les siens) ;
+    // sans [data-parc], un clic ailleurs écrasait le tri retenu du parc.
+    var b = e.target.closest && e.target.closest("[data-parc] th[data-tri] button");
     if (!b) { return; }
     var col = b.parentNode.getAttribute("data-tri"), tri = lire(cleTri, "").split(":");
     // 1er clic : du plus grand au plus petit (noms : A → Z) ; 2e : l'inverse ; 3e : ordre du serveur.
