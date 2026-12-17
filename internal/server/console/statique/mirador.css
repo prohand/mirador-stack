@@ -2082,6 +2082,11 @@ tr[id^="sonde-"]:target td { background: var(--accent-fond); }
 .bandeau.admin-ferme[hidden] { display: none; }
 .bandeau.admin[hidden] { display: none; }
 @media (max-width: 640px) { .bandeau.admin-ferme { flex-wrap: nowrap; } .bandeau.admin-ferme form { margin-left: auto; } }
+/* Dans la barre d'état (SPEC § 224.1), le bandeau « fermé » reste une simple
+   ligne de texte, comme le mode ouvert : pas de fond gris ni de marge. Cette
+   règle doit rester APRÈS celle du dessus (même poids CSS, la dernière gagne). */
+.barre-haut > .bandeau.admin-ferme { background: none; padding: 0; flex-wrap: nowrap; }
+.barre-haut > .bandeau.admin-ferme form { margin-left: 6px; }
 
 /* Relecture du 21/11 : histogramme des logs zoomable au doigt (le défilement
    vertical reste possible) ; « Rétablir les valeurs par défaut » assez grand
