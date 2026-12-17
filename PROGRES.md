@@ -3873,6 +3873,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   palette vive, case « Coloration », message JSON mis en forme dans le
   détail, mode direct coloré ; mêmes couleurs dans Trafic web ›
   Requêtes. Serveur seul à mettre à jour.
+- **0.14.0** (17/12, PR #182) : bandeau du mode administration,
+  **écran mural** dans le menu et amélioré (§ 235), page
+  **Sauvegardes** (§ 236). Détail des trois points ci-dessous. Serveur
+  et agents Windows à mettre à jour.
 - **Correctif (17/12, après 0.13.0)** : bandeau « Mode administration
   fermé » de la barre du haut : fond gris en trop (règle CSS plus tardive
   qui l'emportait), il est maintenant une ligne de texte comme le mode
