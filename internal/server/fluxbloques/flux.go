@@ -132,7 +132,23 @@ func (x *Flux) Reglage(machine string) Reglage {
 //   - Une ligne de comptage envoyée par un agent reste un log ordinaire
 //     (seul un collecteur peut annoncer N blocages).
 func (x *Flux) Lignes(collecteur bool, lignes []stockage.Ligne) []stockage.Ligne {
-	garder := lignes[:0]
+	garder, compter := x.Trier(collecteur, lignes)
+	compter()
+	return garder
+}
+
+// Trier : comme Lignes, mais les flux lus ne sont comptés qu'à l'appel de
+// compter, une fois les lignes gardées bien écrites. Avant, un lot refusé
+// (stockage des logs en échec, réponse 503) était compté, puis recompté à
+// chaque nouvel essai de l'agent (revue du 17/12, SPEC § 232).
+func (x *Flux) Trier(collecteur bool, lignes []stockage.Ligne) (garder []stockage.Ligne, compter func()) {
+	type lu struct {
+		hote string
+		f    protocole.FluxBloque
+		t    time.Time
+	}
+	var lus []lu
+	garder = lignes[:0]
 	for _, l := range lignes {
 		comptage := collecteur && l.Champs["ident"] == protocole.IdentFlux
 		hote := l.Champs["host"]
@@ -141,7 +157,7 @@ func (x *Flux) Lignes(collecteur bool, lignes []stockage.Ligne) []stockage.Ligne
 			strings.Contains(l.Msg, "OUT=") && r.prefixeOK(l.Msg))
 		if pareFeu && r.Lecture != LectureNon {
 			if f, ok := protocole.LireFluxBloque(l.Msg, comptage); ok && r.accepte(f.Sens) {
-				x.Sens(f.Sens).Recevoir(hote, f, time.UnixMilli(l.T))
+				lus = append(lus, lu{hote, f, time.UnixMilli(l.T)})
 			}
 		}
 		if comptage || (pareFeu && !r.GarderLignes) {
@@ -149,7 +165,11 @@ func (x *Flux) Lignes(collecteur bool, lignes []stockage.Ligne) []stockage.Ligne
 		}
 		garder = append(garder, l)
 	}
-	return garder
+	return garder, func() {
+		for _, x2 := range lus {
+			x.Sens(x2.f.Sens).Recevoir(x2.hote, x2.f, x2.t)
+		}
+	}
 }
 
 // Boucle : écriture et nettoyage des deux magasins.

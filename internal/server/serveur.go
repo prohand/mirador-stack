@@ -239,7 +239,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				s.alertes.Reveiller()
 			}
 		},
-		Flux: s.flux.Lignes})
+		Flux: s.flux.Trier})
 	magTrafic := &trafic.Magasin{DB: s.db}
 	s.trafic = &trafic.Recepteur{Ingestion: s.ing, Magasin: magTrafic, Journal: journal.With("composant", "trafic")}
 	hubDirect := direct.Nouveau() // direct des pages des machines (SPEC § 97)

@@ -127,6 +127,7 @@ func Sauvegarder(ctx context.Context, src Sources, opt Options) (string, *Manife
 	if err != nil {
 		return "", nil, err
 	}
+	a.ctx = ctx
 	if err := a.ajouterFichier("base/mirador.db", copieBase); err != nil {
 		return "", nil, err
 	}
@@ -143,6 +144,9 @@ func Sauvegarder(ctx context.Context, src Sources, opt Options) (string, *Manife
 		}
 	}
 	if a.man.Metriques {
+		if err := ctx.Err(); err != nil {
+			return "", nil, err
+		}
 		d := filepath.Join(travail, "metriques")
 		if err := src.Metriques.Instantane(d); err != nil {
 			return "", nil, fmt.Errorf("instantané des métriques : %w", err)

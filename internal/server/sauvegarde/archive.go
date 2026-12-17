@@ -4,6 +4,7 @@ package sauvegarde
 
 import (
 	"archive/tar"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -60,6 +61,25 @@ type ecrivainArchive struct {
 	zst     *zstd.Encoder
 	tw      *tar.Writer
 	man     Manifeste
+	// ctx : copie interrompue à l'arrêt du serveur (nil : jamais). Sans
+	// lui, un arrêt pendant une grosse sauvegarde attendait la fin de la
+	// copie, Docker tuait le serveur au bout de 30 s et le bloc de logs en
+	// mémoire était perdu (revue du 17/12, SPEC § 232).
+	ctx context.Context
+}
+
+// lecteurCtx : lecteur qui s'arrête dès que ctx est annulé (vérifié à
+// chaque lecture, soit tous les 32 Kio avec io.Copy : coût négligeable).
+type lecteurCtx struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (l lecteurCtx) Read(p []byte) (int, error) {
+	if err := l.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return l.r.Read(p)
 }
 
 func nouvelleArchive(w io.Writer, cle []byte, man Manifeste) (*ecrivainArchive, error) {
@@ -81,6 +101,9 @@ func (a *ecrivainArchive) ajouter(nom string, taille int64, r io.Reader, modif t
 		return err
 	}
 	h := sha256.New()
+	if a.ctx != nil {
+		r = lecteurCtx{a.ctx, r}
+	}
 	n, err := io.Copy(a.tw, io.TeeReader(io.LimitReader(r, taille), h))
 	if err != nil {
 		return err

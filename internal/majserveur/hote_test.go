@@ -417,3 +417,27 @@ func TestAppliquerRangeImages(t *testing.T) {
 		t.Errorf("image utilisée supprimée : %d image(s)", len(b2.d.images))
 	}
 }
+
+// Revue du 17/12 (SPEC § 232) : fichier « version installée » resté à une
+// ancienne version (écriture en échec après une mise à jour) : la version
+// du .env, plus récente, l'emporte ; aucun retour arrière possible.
+func TestVersionInstalleeLaPlusRecente(t *testing.T) {
+	b := nouveauBanc(t)
+	ecrire := func(env, notee string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(b.h.R.DossierCompose, ".env"), []byte("MIRADOR_VERSION="+env+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(b.h.R.DossierSauvegardes, fichierVersion), []byte(notee+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ecrire("1.6.0", "1.4.0") // fichier non réécrit après la mise à jour
+	if v, err := b.h.VersionInstallee(); err != nil || v != "1.6.0" {
+		t.Errorf("version : %q, %v ; attendu 1.6.0", v, err)
+	}
+	ecrire("1.4.0", "1.6.0") // .env remis à la main plus bas : le fichier garde la plus récente
+	if v, err := b.h.VersionInstallee(); err != nil || v != "1.6.0" {
+		t.Errorf("version : %q, %v ; attendu 1.6.0", v, err)
+	}
+}
