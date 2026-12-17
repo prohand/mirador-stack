@@ -16928,6 +16928,9 @@ vertes.
   moins de 20 min → pas jugé (« démarrage récent : objectif jugé après
   20 min »), le démarrage étant encore dans ces 15 min. Chiffres affichés
   inchangés.
+- Relecture du 17/12 : la fenêtre de 1 h ne sert qu'après **1 h 05** de
+  marche (même marge de 5 min), et l'alerte dit « sur 15 min » quand
+  c'est cette fenêtre qui juge (elle disait toujours « sur 1 h »).
 - Coût : une à deux requêtes de métriques en moins pendant la première
   heure.
 

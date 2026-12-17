@@ -492,6 +492,7 @@
   "assistant root à mettre à jour": "root helper to update",
   "au total": "in total",
   "au-dessus de l'objectif de 5 % d'un cœur sur 1 h, hors interface (": "above the goal of 5 % of one core over 1 h, excluding the interface (",
+  "au-dessus de l'objectif de 5 % d'un cœur sur 15 min, hors interface (": "above the goal of 5 % of one core over 15 min, excluding the interface (",
   "aucun": "none",
   "aucun canal : les alertes ne partent nulle part": "no channel: alerts go nowhere",
   "aucun certificat demandé (syslog TLS des collecteurs)": "no certificate requested (collector TLS syslog)",

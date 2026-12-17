@@ -284,6 +284,7 @@ func TestSanteTempsDeCalculApresDemarrage(t *testing.T) {
 	}{
 		{"en marche depuis 18 min", 18 * time.Minute, "ok", true},
 		{"en marche depuis 40 min", 40 * time.Minute, "ok", false},
+		{"en marche depuis 1 h 02 : encore sur 15 min", 62 * time.Minute, "ok", false},
 		{"en marche depuis 2 h", 2 * time.Hour, "attention", false},
 	}
 	for _, x := range cas {
@@ -303,6 +304,9 @@ func TestSanteTempsDeCalculApresDemarrage(t *testing.T) {
 			l, ok := b.c.ligneCalcul(t.Context(), b.h.maintenant())
 			if !ok || l.Etat != x.etat {
 				t.Fatalf("état %q attendu : %+v", x.etat, l)
+			}
+			if x.etat == "attention" && !strings.Contains(l.Alerte, "sur 1 h") {
+				t.Errorf("alerte : %q", l.Alerte)
 			}
 			if got := strings.Contains(l.Sous, "démarrage récent"); got != x.note {
 				t.Errorf("note de démarrage : %q", l.Sous)

@@ -933,6 +933,15 @@ const demarrageCPU = 20 * time.Minute
 // du texte ne peut pas servir de modèle au catalogue.
 const alerteCPU = "au-dessus de l'objectif de 5 % d'un cœur sur 1 h, hors interface ("
 
+// alerteCPU15 : même alerte, jugée sur 15 min (serveur en marche depuis
+// moins de fenetreCPU1h).
+const alerteCPU15 = "au-dessus de l'objectif de 5 % d'un cœur sur 15 min, hors interface ("
+
+// fenetreCPU1h : marche minimale pour juger sur 1 h. 1 h 05 et non 1 h :
+// la fenêtre ne doit plus contenir les premières minutes du démarrage
+// (même marge que demarrageCPU pour les 15 min).
+const fenetreCPU1h = time.Hour + 5*time.Minute
+
 // nomsParties : libellés des parties comptées (charge).
 var nomsParties = map[string]string{"mesures": "réception des mesures", "logs": "réception des logs",
 	"alertes": "règles d'alerte", "interface": "interface", "fond": "tâches de fond"}
@@ -986,7 +995,9 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	if !c.opt.Debut.IsZero() {
 		enMarche = t.Sub(c.opt.Debut)
 	}
-	if enMarche >= time.Hour {
+	debutAlerte := alerteCPU15
+	if enMarche >= fenetreCPU1h {
+		debutAlerte = alerteCPU
 		if t1, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_secondes_total{job="mirador"}[1h])`, t); ok {
 			i1, _ := c.une(ctx, `100 * rate(mirador_serveur_temps_secondes_total{job="mirador", partie="interface"}[1h])`, t)
 			hors = max(0, t1-i1)
@@ -995,7 +1006,7 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	if enMarche < demarrageCPU {
 		l.Sous += " · démarrage récent : objectif jugé après " + dureeLisible(demarrageCPU)
 	} else if hors >= objectifCPU {
-		l.Etat, l.Alerte = "attention", alerteCPU+pct(hors)+")"
+		l.Etat, l.Alerte = "attention", debutAlerte+pct(hors)+")"
 	}
 	if v, ok := c.une(ctx, `100 * rate(mirador_serveur_cpu_gc_secondes_total{job="mirador"}[15m])`, t); ok {
 		parts = append(parts, part{"ramasse-miettes", v})
@@ -1041,8 +1052,10 @@ func texteSante(l i18n.Langue, s string) string {
 	if v := i18n.Message(l, s); v != s {
 		return accorderTexteL(l, v)
 	}
-	if strings.HasPrefix(s, alerteCPU) {
-		return i18n.T(l, alerteCPU) + i18n.Valeur(l, strings.TrimPrefix(s, alerteCPU))
+	for _, debut := range []string{alerteCPU, alerteCPU15} {
+		if strings.HasPrefix(s, debut) {
+			return i18n.T(l, debut) + i18n.Valeur(l, strings.TrimPrefix(s, debut))
+		}
 	}
 	p := strings.Split(s, " · ")
 	if len(p) == 1 {
