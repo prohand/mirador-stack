@@ -17213,3 +17213,81 @@ Tests : `TestTour`, `TestTourListeIllisible`, `TestRattrapageBorne`,
 `TestLots`, `TestTourGrandParc`, `TestPaquetsAttenteRenommerSupprimer`,
 `TestPageMajSysteme`, `TestPageMajSystemeGrandParc`,
 `TestCommandesMajSysteme`, `TestTexteAttente`.
+
+## 234. Coloration des logs (demande du 17/12) **[À valider]**
+
+Demande : de la coloration dans les logs. Maquettes du 17/12 : palette
+« discrète » (A) ou « vive » (B). Choix de l'utilisateur : **B**, et plus
+de message entier en rouge sur les lignes d'erreur (la barre rouge et le
+fond rosé suffisent).
+
+### 234.1 Ce qui est coloré
+
+Côté serveur (`internal/server/console/logs_couleurs.go`), une seule
+expression : les motifs essayés ensemble, le premier trouvé gagne.
+
+| Genre (classe `logs-…`) | Exemples |
+|---|---|
+| `ip` (violet) | `192.0.2.7`, `10.0.0.0/24`, `:443`, IPv6 vérifiée, adresse MAC |
+| `num` (ambre) | `51022`, `12ms`, `2.1 KiB`, `85 %`, `0x1f` ; pas dans `ssh2`, `1.2.3`, `x86_64`, `1/5` |
+| `str` (vert) | `"texte entre guillemets"` |
+| `cle` (bleu) | `level=`, `"status":`, `client: ` |
+| `pale` (gris, italique) | dates, UUID, `[1234]` (PID), suites hexadécimales longues |
+| `chemin` (cyan souligné) | `/var/log/x`, `http://…` (aussi entre guillemets) |
+| `meth` (magenta gras) | `GET`, `POST`… |
+| `c2` / `c4` / `c5` (pastilles verte / orange / rouge) | code HTTP après une requête (`"GET / HTTP/1.1" 200`), après `GET /chemin`, ou valeur de `status`, `code`, `status_code`… |
+| `err` (pastille rouge) | `error`, `failed`, `refused`, `timeout`, `panic`… ; `level=error`, `"level":"error"`, `error:` |
+| `avert` (pastille orange) | `warn`, `warning`, `retrying`, `deprecated`… |
+| `ok` (vert gras) | `Accepted`, `started`, `connected`, `healthy`… |
+
+- Formats reconnus sans réglage : syslog, journal d'accès nginx /
+  Apache, clé=valeur (Traefik, Go), JSON, messages libres.
+- Le mot cherché reste surligné (`<mark>`, pas recoloré).
+- Message JSON (objet ou tableau, 16 Kio au plus) : dans le détail d'une
+  ligne, bloc « Message JSON, mis en forme » (indenté, coloré).
+- Case « Coloration » à côté de « Replier les lignes semblables » : on
+  la décoche pour revenir au texte brut ; gardée dans le navigateur
+  (`localStorage`).
+- Mode direct : les morceaux arrivent avec chaque ligne (`segs`) ; le
+  navigateur pose les mêmes `<span>`.
+- Thème sombre : mêmes genres, couleurs claires (variables `--lg-*`).
+
+Pourquoi côté serveur : un seul code (page et direct), aucun JavaScript
+de plus à télécharger, pas de calcul sur le téléphone.
+
+### 234.2 Coût (mesuré, `MESURE_COLORATION=1`)
+
+| Mesure | Résultat |
+|---|---|
+| 500 lignes variées (55 Kio) | **30 ms** par page, 61 µs par ligne |
+| Page par défaut (300 lignes) | ≈ 18 ms de plus, une fois à l'ouverture |
+| Mode direct (200 lignes au plus par envoi) | ≈ 12 ms au pire par envoi |
+| JSON mis en forme (100 lignes JSON) | 10 ms |
+| Mémoire allouée | 2,5 Mio par page de 500 lignes, libérés aussitôt ; rien de gardé |
+| Taille de la page | + ≈ 30 octets par morceau coloré (balise `<span>`) |
+
+- Calcul à la demande seulement (page ouverte, direct regardé) : rien en
+  tâche de fond. Objectif serveur (< 256 Mio, < 5 % d'un cœur) : tenu.
+- Première version mesurée à 45 ms : la liste des mots (erreur,
+  avertissement, succès) dans l'expression coûtait cher. Remplacée par
+  « un mot entier » + une table : 30 ms.
+- Bornes : message de plus de 4 000 octets laissé sans couleur ; JSON
+  mis en forme jusqu'à 16 Kio.
+
+### 234.3 Modèle de menaces
+
+- Le contenu d'un log vient des machines (donc de n'importe qui) :
+  - page : texte toujours échappé par `html/template`, la coloration ne
+    fait que couper le texte en morceaux et ajouter des `<span>` ;
+  - direct : `textContent` seulement ; la classe n'est posée que si le
+    genre est fait de lettres et chiffres (`/^[a-z0-9]+$/`).
+- Pas de lien cliquable : un chemin ou une URL est seulement coloré,
+  jamais transformé en lien (pas de redirection piégée).
+- Expressions Go (RE2) : temps linéaire, pas de retour en arrière
+  explosif ; message long borné (4 000 octets), JSON borné (16 Kio).
+- Le texte n'est jamais modifié : copier une ligne donne le message
+  d'origine.
+
+Tests : `TestColorerFormats`, `TestColorerTexteQuelconque`,
+`TestJSONJoli`, `TestPageLogsColoration`, `TestColorer`,
+`TestInterfaceDeBoutEnBout` (échappement).

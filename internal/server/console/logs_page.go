@@ -188,7 +188,8 @@ type ligneVue struct {
 	Segments                           []segment
 	Repetitions                        int
 	Champs                             []champVue
-	JSON                               string // « Copier en JSON »
+	JSON                               string    // « Copier en JSON »
+	JSONJoli                           []segment // message JSON mis en forme et coloré (détail)
 	LienAutour                         string
 	Cible                              bool // ligne visée par « Voir autour »
 	// Lignes semblables qui se suivent (SPEC § 77) : la première porte le
@@ -400,6 +401,7 @@ func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t
 			}
 			x.Champs = append(x.Champs, cv)
 		}
+		x.JSONJoli = jsonJoli(l.Msg)
 		if b, err := json.Marshal(map[string]any{"heure": tl.Format(time.RFC3339), "message": l.Msg, "champs": l.Champs}); err == nil {
 			x.JSON = string(b)
 		}
