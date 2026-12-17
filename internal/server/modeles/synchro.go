@@ -5,6 +5,7 @@ package modeles
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 	"time"
 
@@ -63,13 +64,24 @@ func Synchroniser(ctx context.Context, db *sql.DB, qui string, maintenant time.T
 	if err != nil {
 		return n, err
 	}
+	// Modèles personnels lus en base, chargés ou non : un modèle laissé de
+	// côté au démarrage (lecture en échec, validation plus stricte d'une
+	// nouvelle version) perdait sinon toutes ses règles sans prévenir
+	// (revue du 17/12, SPEC § 232). Liste illisible : rien n'est supprimé.
+	perso, err := nomsPerso(ctx, db)
+	if err != nil {
+		return n, fmt.Errorf("modèles personnels : %w", err)
+	}
 	for _, r := range existantes {
 		modele, ok := strings.CutPrefix(r.Origine, "modele:")
 		if !ok || voulues[r.Nom] {
 			continue
 		}
-		if m := Trouver(modele); m != nil && m.Perso {
+		if perso[modele] {
 			continue // modèle personnel : ses règles suivent son enregistrement
+		}
+		if m := Trouver(modele); m != nil && m.Perso {
+			continue
 		}
 		if err := alertes.Supprimer(ctx, db, r.Nom, qui, maintenant); err != nil {
 			return n, err
@@ -77,4 +89,22 @@ func Synchroniser(ctx context.Context, db *sql.DB, qui string, maintenant time.T
 		n++
 	}
 	return n, nil
+}
+
+// nomsPerso : noms des modèles personnels enregistrés (table modeles_perso).
+func nomsPerso(ctx context.Context, db *sql.DB) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT nom FROM modeles_perso`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var nom string
+		if err := rows.Scan(&nom); err != nil {
+			return nil, err
+		}
+		out[nom] = true
+	}
+	return out, rows.Err()
 }

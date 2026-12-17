@@ -177,3 +177,34 @@ func TestEffacerHeureEnCours(t *testing.T) {
 		}
 	}
 }
+
+// Revue du 17/12 (SPEC § 232) : un effacement qui attend la fin d'une
+// sauvegarde ne bloque plus les recherches (page Logs, extraits de logs
+// des alertes) ; il se fait une fois la sauvegarde finie.
+func TestRechercheLibrePendantSauvegardeEtEffacement(t *testing.T) {
+	h := nouvelleHorloge(t0.Add(3 * time.Hour))
+	m := ouvrir(t, t.TempDir(), h, 8<<10)
+	remplir(t, m, 2000)
+	_, liberer, err := m.Segments() // sauvegarde en cours
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Effacer("nas", t0.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond) // l'effacement attend la sauvegarde
+	fini := make(chan struct{})
+	go func() {
+		d, f := periode(2 * time.Hour)
+		_, _ = m.Chercher(ctx, Requete{Debut: d, Fin: f, Limite: 10}, lim)
+		close(fini)
+	}()
+	select {
+	case <-fini:
+	case <-time.After(2 * time.Second):
+		t.Error("recherche bloquée tant que la sauvegarde copie")
+	}
+	liberer()
+	<-fini
+	_ = m.Fermer()
+}

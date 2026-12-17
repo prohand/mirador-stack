@@ -97,3 +97,35 @@ func TestSynchroniserModelePerso(t *testing.T) {
 		t.Errorf("deuxième synchronisation : %d changement(s), %v", n, err)
 	}
 }
+
+// Revue du 17/12 (SPEC § 232) : un modèle personnel laissé de côté au
+// démarrage (définition illisible, validation plus stricte) garde ses
+// règles d'alerte ; avant, Synchroniser les supprimait sans prévenir.
+func TestSynchroniserGardeReglesModelePersoNonCharge(t *testing.T) {
+	ctx := context.Background()
+	db := basePerso(t)
+	m, err := DecoderModele([]byte(appliJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := EnregistrerPerso(ctx, db, m, "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	avant := len(reglesDe(t, db, "modele:mon-appli"))
+	if avant == 0 {
+		t.Fatal("aucune règle posée par le modèle")
+	}
+	if _, err := db.Exec(`UPDATE modeles_perso SET definition = '{abîmé' WHERE nom = 'mon-appli'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := ChargerPerso(ctx, db); err == nil {
+		t.Fatal("définition abîmée acceptée")
+	}
+	t.Cleanup(func() { _ = ChargerPerso(context.Background(), db) })
+	if _, err := Synchroniser(ctx, db, "mirador", t0.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if apres := len(reglesDe(t, db, "modele:mon-appli")); apres != avant {
+		t.Errorf("règles du modèle personnel : %d avant, %d après", avant, apres)
+	}
+}
