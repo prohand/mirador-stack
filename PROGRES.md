@@ -3869,6 +3869,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   Machines (SPEC § 233) : paquets en attente par machine ou par paquet,
   « En attente depuis », commande à copier, pastille des mises à jour de
   sécurité. Serveur seul à mettre à jour.
+- **0.13.0** (17/12, PR #181) : **coloration des logs** (SPEC § 234) :
+  palette vive, case « Coloration », message JSON mis en forme dans le
+  détail, mode direct coloré ; mêmes couleurs dans Trafic web ›
+  Requêtes. Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
