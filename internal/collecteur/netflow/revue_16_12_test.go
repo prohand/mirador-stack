@@ -23,10 +23,22 @@ func TestMinuteCloseGardee(t *testing.T) {
 		t.Fatalf("première minute : %+v", premiere)
 	}
 	a.Ajouter("fw", f, t0.Add(20*time.Second)) // heure lue avant la clôture
-	a.Ajouter("fw", f, t0.Add(-time.Hour))     // horloge qui recule
 	suite := a.Clore(t0.Add(2 * time.Minute))
 	if len(suite) != 1 || suite[0].Debut != minute(t0)+protocole.DureeFenetreTrafic {
 		t.Fatalf("minute close rouverte : %+v", suite)
+	}
+	// Revue du 17/12 : une horloge qui recule de plus d'une minute ne va
+	// plus dans la minute qui suit la dernière close (tout le trafic du
+	// recul s'y ajoutait) : le compte repart de l'heure du paquet (voir
+	// TestHorlogeQuiRecule). La plus récente minute close (t0 + 1 min)
+	// n'est jamais rouverte.
+	a.Ajouter("fw", f, t0.Add(-time.Hour))
+	if r := a.Clore(t0.Add(-time.Hour + time.Minute)); len(r) != 1 || r[0].Debut != minute(t0.Add(-time.Hour)) {
+		t.Fatalf("horloge qui recule : %+v", r)
+	}
+	a.Ajouter("fw", f, t0.Add(time.Minute+30*time.Second)) // heure revenue : minute close
+	if r := a.Clore(t0.Add(3 * time.Minute)); len(r) != 1 || r[0].Debut != minute(t0)+2*protocole.DureeFenetreTrafic {
+		t.Fatalf("minute close rouverte après le recul : %+v", r)
 	}
 	// Marche normale ensuite : minute de l'heure du paquet.
 	a.Ajouter("fw", f, t0.Add(5*time.Minute))

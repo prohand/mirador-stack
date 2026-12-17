@@ -157,6 +157,15 @@ func (e *Expediteur) essaiFini(r protocole.TraficResume, envoye bool) {
 // retirer : enlève le résumé envoyé (s'il est toujours en file).
 func (e *Expediteur) retirer(r protocole.TraficResume) { e.essaiFini(r, true) }
 
+// clientServeur : client HTTP par défaut vers mirador-server. Revue du
+// 17/12 : sans CheckRedirect, une redirection (vers http:// sur le même
+// hôte, par exemple) était suivie avec l'en-tête Authorization : le token
+// du collecteur pouvait partir en clair. Comme les autres envois
+// (envoi.SansRedirection), la réponse 3xx est gardée telle quelle.
+func clientServeur() *http.Client {
+	return &http.Client{Timeout: delaiRequete, Transport: envoi.TransportServeur(), CheckRedirect: envoi.SansRedirection}
+}
+
 // Tourner envoie jusqu'à l'arrêt de ctx.
 func (e *Expediteur) Tourner(ctx context.Context) {
 	e.mu.Lock()
@@ -164,7 +173,7 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 	signal := e.signal
 	e.mu.Unlock()
 	if e.Client == nil {
-		e.Client = &http.Client{Timeout: delaiRequete, Transport: envoi.TransportServeur()}
+		e.Client = clientServeur()
 	}
 	if e.Journal == nil {
 		e.Journal = slog.Default()

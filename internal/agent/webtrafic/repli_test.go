@@ -50,7 +50,7 @@ func lirePageTexte(t *testing.T, page, serveur string) (string, []siteRepli) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(page)) }))
 	defer srv.Close()
 	u, _ := url.Parse(srv.URL + "/metrics")
-	return lirePage(context.Background(), clientRepli(), u, serveur)
+	return lirePage(context.Background(), clientRepli(), u, serveur, nil)
 }
 
 func TestRepliTraefik(t *testing.T) {
@@ -128,16 +128,16 @@ func TestRepliRefus(t *testing.T) {
 	}))
 	defer srv.Close()
 	u, _ := url.Parse(srv.URL + "/metrics")
-	if etat, _ := lirePage(context.Background(), clientRepli(), u, "traefik"); etat != RepliInjoignable {
+	if etat, _ := lirePage(context.Background(), clientRepli(), u, "traefik", nil); etat != RepliInjoignable {
 		t.Errorf("redirection : %s", etat)
 	}
 	u, _ = url.Parse(srv.URL + "/gros")
-	if etat, _ := lirePage(context.Background(), clientRepli(), u, "traefik"); etat != RepliTropGrand {
+	if etat, _ := lirePage(context.Background(), clientRepli(), u, "traefik", nil); etat != RepliTropGrand {
 		t.Errorf("page géante : %s", etat)
 	}
 	// Adresse publique : refusée à la connexion, sans rien envoyer.
 	u, _ = url.Parse("http://203.0.113.1:9/metrics")
-	if etat, _ := lirePage(context.Background(), clientRepli(), u, "traefik"); etat != RepliInjoignable {
+	if etat, _ := lirePage(context.Background(), clientRepli(), u, "traefik", nil); etat != RepliInjoignable {
 		t.Errorf("adresse publique : %s", etat)
 	}
 	if err := controleRepli("tcp", "203.0.113.1:80", nil); err == nil {
@@ -224,7 +224,7 @@ func BenchmarkRepliTraefik(b *testing.B) {
 	b.SetBytes(int64(len(page)))
 	b.ReportAllocs()
 	for b.Loop() {
-		if s, err := lireMetriquesWeb(strings.NewReader(page), "traefik"); err != nil || len(s) != MaxSites+1 {
+		if s, err := lireMetriquesWeb(strings.NewReader(page), "traefik", nil); err != nil || len(s) != MaxSites+1 {
 			b.Fatal(err, len(s))
 		}
 	}

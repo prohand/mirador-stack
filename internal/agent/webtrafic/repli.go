@@ -65,6 +65,10 @@ type etatRepli struct {
 	u     *url.URL
 	etat  string
 	sites []siteRepli // trafic lu (vide hors état « lu »)
+	// nommes : sites publiés sous leur nom (50 au plus), figés d'une
+	// lecture à l'autre (voir finirSites). Lu et écrit seulement par la
+	// boucle des replis (tournerReplis) : pas de verrou.
+	nommes map[string]bool
 }
 
 // siteRepli : compteurs d'un site tirés de la page (cumulés par le serveur
@@ -128,7 +132,10 @@ func (l *Lecteur) lireReplis(ctx context.Context, client *http.Client) {
 			l.majRepli(r, RepliInutile, nil)
 			continue
 		}
-		etat, sites := lirePage(ctx, client, r.u, r.cfg.Serveur)
+		if r.nommes == nil {
+			r.nommes = map[string]bool{}
+		}
+		etat, sites := lirePage(ctx, client, r.u, r.cfg.Serveur, r.nommes)
 		if etat != RepliLu {
 			l.opt.Journal.Debug("trafic web : page de métriques non lue", "adresse", r.u.Redacted(), "etat", etat)
 		}
@@ -164,8 +171,9 @@ func (l *Lecteur) journalLu(serveur string) bool {
 	return false
 }
 
-// lirePage : GET borné puis lecture selon le serveur.
-func lirePage(ctx context.Context, client *http.Client, u *url.URL, serveur string) (string, []siteRepli) {
+// lirePage : GET borné puis lecture selon le serveur. nommes : sites
+// publiés sous leur nom (voir finirSites ; nil : aucun encore).
+func lirePage(ctx context.Context, client *http.Client, u *url.URL, serveur string, nommes map[string]bool) (string, []siteRepli) {
 	ctx, fin := context.WithTimeout(ctx, delaiRepli)
 	defer fin()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
@@ -187,7 +195,7 @@ func lirePage(ctx context.Context, client *http.Client, u *url.URL, serveur stri
 	case "nginx":
 		sites, err = lireStubStatus(corps)
 	default:
-		sites, err = lireMetriquesWeb(corps, serveur)
+		sites, err = lireMetriquesWeb(corps, serveur, nommes)
 	}
 	switch {
 	case corps.depasse:
@@ -360,8 +368,9 @@ type accumul struct {
 // pris (les routeurs demandent addRoutersLabels).
 var niveauxTraefik = []string{"router", "service", "entrypoint"}
 
-// lireMetriquesWeb : page Prometheus de Traefik ou de Caddy.
-func lireMetriquesWeb(r io.Reader, serveur string) ([]siteRepli, error) {
+// lireMetriquesWeb : page Prometheus de Traefik ou de Caddy. nommes :
+// voir finirSites.
+func lireMetriquesWeb(r io.Reader, serveur string, nommes map[string]bool) ([]siteRepli, error) {
 	prefixe := "traefik_"
 	if serveur == "caddy" {
 		prefixe = "caddy_http_"
@@ -421,7 +430,7 @@ func lireMetriquesWeb(r io.Reader, serveur string) ([]siteRepli, error) {
 			}
 		}
 	}
-	return finirSites(gardes), nil
+	return finirSites(gardes, nommes), nil
 }
 
 // mesuresGardees : séries lues (fin du nom, après traefik_<niveau>_ ou
@@ -510,7 +519,19 @@ func total(a *accumul) float64 {
 
 // finirSites : seaux ramenés aux nôtres, 50 sites au plus (le reste dans
 // « autres »), tri par nom.
-func finirSites(gardes map[string]*accumul) []siteRepli {
+//
+// nommes : sites déjà publiés sous leur nom, gardés d'une lecture à
+// l'autre (complété ici ; nil : aucun, rien n'est retenu). Revue du 17/12 :
+// avant, les 50 premiers étaient choisis à chaque lecture d'après leur
+// trafic ; quand le classement changeait, un site passait de « autres » à
+// son nom (ou l'inverse) et le compteur « autres » baissait : le serveur y
+// voyait une remise à zéro (fausse pointe de trafic). Maintenant, un site
+// nommé une fois le reste ; un site nouveau prend une place libre (les
+// plus gros d'abord), sinon il va dans « autres », pour toujours.
+func finirSites(gardes map[string]*accumul, nommes map[string]bool) []siteRepli {
+	if nommes == nil {
+		nommes = map[string]bool{}
+	}
 	liste := make([]*accumul, 0, len(gardes))
 	for _, a := range gardes {
 		if a.avecDuree {
@@ -524,10 +545,17 @@ func finirSites(gardes map[string]*accumul) []siteRepli {
 		}
 		return liste[i].site < liste[j].site
 	})
+	// Places libres : données aux sites nouveaux, les plus gros d'abord.
+	for _, a := range liste {
+		if len(nommes) >= MaxSites {
+			break
+		}
+		nommes[a.site] = true
+	}
 	out := make([]siteRepli, 0, min(len(liste), MaxSites+1))
 	var autres *siteRepli
-	for i, a := range liste {
-		if i < MaxSites {
+	for _, a := range liste {
+		if nommes[a.site] {
 			out = append(out, a.siteRepli)
 			continue
 		}

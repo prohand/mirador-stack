@@ -5,6 +5,7 @@ package envoi
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"mirador-stack/internal/atomique"
 	"os"
@@ -39,6 +40,11 @@ type Debord struct {
 	// lecture seule…).
 	erreurs       uint64
 	derniereAlarm time.Time
+	// alarmeLecture : dernière ligne de journal pour une erreur de lecture
+	// passagère (au plus une par heure).
+	alarmeLecture time.Time
+	// lire : lecture d'un lot (nil : os.ReadFile ; remplacée dans les tests).
+	lire func(string) ([]byte, error)
 }
 
 // fichierLot : un lot sur disque. quand : heure de sa mise en file (ms
@@ -154,31 +160,72 @@ func (d *Debord) signalerErreur(err error) {
 		"dossier", d.Dossier, "erreurs", d.erreurs, "erreur", err)
 }
 
-// premier : le plus ancien lot du disque et son numéro (nil : aucun). Un
-// fichier illisible est jeté et le suivant est essayé.
-func (d *Debord) premier() ([]byte, uint64) {
-	for len(d.fichiers) > 0 {
-		n := d.fichiers[0].num
-		b, err := os.ReadFile(d.chemin(n))
-		if err == nil && len(b) > 0 {
-			return b, n
-		}
-		d.retirerPremier()
+// lireLot : contenu du lot n. perdu : le lot est vide ou n'existe plus
+// (à retirer de la liste). nil sans perdu : erreur passagère (trop de
+// fichiers ouverts, disque occupé…) : le lot est gardé et sera relu plus
+// tard.
+//
+// Revue du 17/12 : avant, toute erreur de lecture supprimait le lot (un
+// manque passager de descripteurs de fichiers effaçait des lots sains).
+func (d *Debord) lireLot(n uint64) (b []byte, perdu bool) {
+	lire := d.lire
+	if lire == nil {
+		lire = os.ReadFile
 	}
-	return nil, 0
+	b, err := lire(d.chemin(n))
+	switch {
+	case err == nil && len(b) > 0:
+		return b, false
+	case err == nil || errors.Is(err, fs.ErrNotExist):
+		return nil, true // vide (abîmé) ou disparu : rien à envoyer
+	}
+	if d.alarmeLecture.IsZero() || time.Since(d.alarmeLecture) >= rythmeAlarmeDisque {
+		d.alarmeLecture = time.Now()
+		j := d.Journal
+		if j == nil {
+			j = slog.Default()
+		}
+		j.Warn("tampon disque : lot illisible pour l'instant, gardé et relu plus tard (message répété au plus une fois par heure)",
+			"dossier", d.Dossier, "erreur", err)
+	}
+	return nil, false
 }
 
-// dernier : le lot le plus récent du disque et son numéro (nil : aucun).
-func (d *Debord) dernier() ([]byte, uint64) {
+// premier : le plus ancien lot du disque et son numéro (nil : aucun, ou
+// lecture impossible pour l'instant). Un lot vide ou disparu est retiré
+// (compté dans jetes) et le suivant est essayé.
+func (d *Debord) premier() (b []byte, num, jetes uint64) {
 	for len(d.fichiers) > 0 {
-		n := d.fichiers[len(d.fichiers)-1].num
-		b, err := os.ReadFile(d.chemin(n))
-		if err == nil && len(b) > 0 {
-			return b, n
+		n := d.fichiers[0].num
+		lot, perdu := d.lireLot(n)
+		if lot != nil {
+			return lot, n, jetes
+		}
+		if !perdu {
+			return nil, 0, jetes // erreur passagère : gardé, réessayé plus tard
 		}
 		d.retirerNum(n)
+		jetes++
 	}
-	return nil, 0
+	return nil, 0, jetes
+}
+
+// dernier : le lot le plus récent du disque et son numéro (nil : aucun,
+// ou lecture impossible pour l'instant). Mêmes règles que premier.
+func (d *Debord) dernier() (b []byte, num, jetes uint64) {
+	for len(d.fichiers) > 0 {
+		n := d.fichiers[len(d.fichiers)-1].num
+		lot, perdu := d.lireLot(n)
+		if lot != nil {
+			return lot, n, jetes
+		}
+		if !perdu {
+			return nil, 0, jetes
+		}
+		d.retirerNum(n)
+		jetes++
+	}
+	return nil, 0, jetes
 }
 
 func (d *Debord) retirerPremier() {
