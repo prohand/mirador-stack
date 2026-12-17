@@ -71,7 +71,10 @@ type Options struct {
 	Postier        *notif.Postier
 	Metriques      *metriques.Moteur
 	Logs           *journaux.Moteur
-	Ingestion      *ingestion.Ingestion
+	// OublierChangements : le suivi des changements relit son état après
+	// la suppression d'une machine (SPEC § 230.2). Nil : rien.
+	OublierChangements func()
+	Ingestion          *ingestion.Ingestion
 	// Direct : relevés « en direct » des machines (SPEC § 97) ; nil : pas de direct.
 	Direct *direct.Hub
 	Motifs *motifs.Registre  // motifs des logs : « vu la 1re fois », « nouveau » (SPEC § 52)

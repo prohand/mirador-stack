@@ -68,12 +68,23 @@ func TestRecevoirErreursWeb(t *testing.T) {
 	if err != nil || len(ls) != 1 || perdues != 3 || ls[0].Machine != "web1" || ls[0].Client != "198.51.100.7" || ls[0].Code != 502 {
 		t.Fatalf("lues : %+v, %d, %v", ls, perdues, err)
 	}
+	// Adresses « masquées » côté serveur, agent pas encore à jour : masquées
+	// à la réception (SPEC § 230.2).
+	r.Adresses = traficweb.AdressesMasquees
+	ecrire(r)
+	envoyer(protocole.TraficWebErreurs{Lignes: []protocole.DirectLigne{ligne(-30*time.Second, "203.0.113.9")}})
+	ls, _, _ = traficweb.ListerErreurs(ctx, b.db, 0, "", t0, 10, nil, nil)
+	for _, l := range ls {
+		if l.Client == "203.0.113.9" {
+			t.Fatalf("adresse entière gardée en mode masqué : %+v", ls)
+		}
+	}
 	// Adresses « aucune » : retirées à la réception.
 	r.Adresses = traficweb.AdressesAucune
 	ecrire(r)
 	envoyer(un)
 	ls, _, _ = traficweb.ListerErreurs(ctx, b.db, 0, "", t0, 10, nil, nil)
-	if len(ls) != 2 || ls[0].Client != "" && ls[1].Client != "" {
+	if len(ls) != 3 || ls[0].Client != "" && ls[1].Client != "" {
 		t.Fatalf("sans adresses : %+v", ls)
 	}
 	// Refus : code pas 5xx, trop de lignes, sans token.

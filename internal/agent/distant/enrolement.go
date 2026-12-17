@@ -48,12 +48,15 @@ type Enrolement struct {
 }
 
 // NouveauClient : client HTTPS des échanges avec le serveur (TLS 1.2 minimum,
-// autorités du système, proxy de l'environnement).
+// autorités du système, proxy de l'environnement, pas de redirection).
 func NouveauClient() *http.Client {
 	return &http.Client{
 		Timeout: 5 * time.Minute, // un binaire de mise à jour peut être long à venir
 		// Connexions HTTP/2 vérifiées (ping) : voir envoi.TransportServeur.
 		Transport: envoi.TransportServeur(),
+		// Jamais de redirection suivie : le jeton d'enrôlement et le token
+		// ne partent que vers l'adresse réglée (revue du 16/12, SPEC § 230).
+		CheckRedirect: envoi.SansRedirection,
 	}
 }
 

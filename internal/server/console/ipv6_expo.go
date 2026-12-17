@@ -108,12 +108,11 @@ func (c *Console) ipv6De(ctx context.Context, m flotte.InfoMachine, relevePar st
 	if len(v.Adresses) == 0 {
 		return nil
 	}
-	if e, err := c.instant(ctx, `max by (port, adresse) (last_over_time(mirador_port_ecoute{`+inst+`}[15m]))`, t); err == nil {
+	if e, err := c.instant(ctx, `max by (port, adresse, ipv6) (last_over_time(mirador_port_ecoute{`+inst+`}[15m]))`, t); err == nil {
 		var ports []int
 		for _, x := range e {
-			a := x.Etiquettes.Get("adresse")
 			p, err := strconv.Atoi(x.Etiquettes.Get("port"))
-			if err == nil && (a == "*" || slices.Contains(v.Adresses, a)) && !slices.Contains(ports, p) {
+			if err == nil && joignableIPv6(x.Etiquettes.Get("adresse"), x.Etiquettes.Get("ipv6"), v.Adresses) && !slices.Contains(ports, p) {
 				ports = append(ports, p)
 			}
 		}
@@ -134,10 +133,28 @@ func (c *Console) ipv6De(ctx context.Context, m flotte.InfoMachine, relevePar st
 	return v
 }
 
+// joignableIPv6 : une écoute (étiquettes adresse et ipv6 de
+// mirador_port_ecoute) répond-elle sur une IPv6 globale de la machine ?
+//
+// Revue du 16/12, SPEC § 230 : seulement « * », « :: », « [::] » ou une
+// des IPv6 globales. Pas « 0.0.0.0 » (IPv4 seulement), ni « * » marqué
+// ipv6="non" par l'agent (vu seulement en 0.0.0.0 ; un agent plus ancien
+// n'envoie pas l'étiquette : « * » reste compté, comme avant).
+func joignableIPv6(adresse, ipv6 string, globales []string) bool {
+	switch adresse {
+	case "*":
+		return ipv6 != "non"
+	case "::", "[::]":
+		return true
+	}
+	return slices.Contains(globales, adresse)
+}
+
 // genresChoisis : types de sous-réseau choisis à la main dans l'IPAM.
 func (c *Console) genresChoisis(ctx context.Context) map[netip.Prefix]string {
 	out := map[netip.Prefix]string{}
-	rows, err := c.db.QueryContext(ctx, `SELECT prefixe, genre FROM ipam_genres`)
+	// Seulement les sous-réseaux encore connus de l'IPAM (revue du 16/12).
+	rows, err := c.db.QueryContext(ctx, `SELECT g.prefixe, g.genre FROM ipam_genres g JOIN ipam_reseaux r ON r.prefixe = g.prefixe`)
 	if err != nil {
 		return out
 	}

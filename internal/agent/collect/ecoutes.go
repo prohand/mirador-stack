@@ -25,7 +25,7 @@ import (
 // pour proposer des sondes dans l'interface (ping, HTTPS, HTTP, TCP) :
 //
 //		mirador_adresse_info{interface, adresse}       = 1
-//		mirador_port_ecoute{port, adresse, protocole}  = 1
+//		mirador_port_ecoute{port, adresse, protocole[, ipv6="non"]} = 1
 //
 //	  - Adresses IP (IPAM, SPEC § 158) : si l'IPAM est activé dans
 //	    l'interface (IPAM vrai), deux étiquettes de plus : « prefixe »
@@ -36,7 +36,14 @@ import (
 //	  - Ports : lus dans /proc/net/tcp et tcp6 (lisibles par tous, aucun
 //	    programme lancé). Un port qui n'écoute que sur 127.0.0.1 / ::1 n'est
 //	    pas envoyé (personne d'autre ne peut l'essayer). adresse = « * »
-//	    (toutes les adresses) ou l'adresse précise.
+//	    (toutes les adresses) ou l'adresse précise. « * » vu seulement en
+//	    0.0.0.0 (aucune écoute IPv6 sur ce port) : étiquette ipv6="non" en
+//	    plus (revue du 16/12, SPEC § 230 : le serveur ne l'annonce plus
+//	    joignable en IPv6). Une étiquette en plus plutôt qu'une autre valeur
+//	    d'adresse : un serveur plus ancien l'ignore, et la valeur « * »
+//	    reste celle qu'il connaît (sondes proposées, alerte « port
+//	    nouveau » par instance, port, adresse : pas d'alerte en masse à la
+//	    mise à jour des agents).
 //	  - Protocole : chaque port nouveau est essayé UNE fois, en local, par
 //	    une tâche à part (la collecte n'attend pas) :
 //	    1. connexion, 0,5 s d'attente : le service parle le premier
@@ -92,9 +99,10 @@ func AdressesLocales(proc string) []AdresseIP {
 }
 
 type portEcoute struct {
-	port    uint16
-	adresse string // « * » ou adresse précise
-	essai   string // adresse:port à essayer
+	port     uint16
+	adresse  string // « * » ou adresse précise
+	essai    string // adresse:port à essayer
+	ipv4Seul bool   // « * » vu seulement en 0.0.0.0 : pas joignable en IPv6
 }
 
 func (p portEcoute) cle() string { return p.essai }
@@ -153,10 +161,16 @@ func (e *Ecoutes) Collecter(b *metrics.Batch) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, p := range e.ports {
-		if proto := e.protocole[p.cle()]; proto != "" {
-			b.Add("mirador_port_ecoute", 1, metrics.L("port", strconv.Itoa(int(p.port))),
-				metrics.L("adresse", p.adresse), metrics.L("protocole", proto))
+		proto := e.protocole[p.cle()]
+		if proto == "" {
+			continue
 		}
+		l := [4]metrics.Label{metrics.L("port", strconv.Itoa(int(p.port))), metrics.L("adresse", p.adresse), metrics.L("protocole", proto)}
+		n := 3
+		if p.ipv4Seul {
+			l[3], n = metrics.L("ipv6", "non"), 4
+		}
+		b.Add("mirador_port_ecoute", 1, l[:n]...)
 	}
 	return err
 }
@@ -237,10 +251,14 @@ func lirePortsEcoute(proc string) ([]portEcoute, error) {
 	for port, ips := range parPort {
 		tous := false
 		v4 := false
+		v6 := false // écoute IPv6 (« :: » ou adresse IPv6 hors boucle locale et lien local)
 		for _, ip := range ips {
 			if ip.IsUnspecified() {
 				tous = true
 				v4 = v4 || ip.Is4()
+			}
+			if ip.Is6() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() {
+				v6 = true
 			}
 		}
 		if tous {
@@ -248,7 +266,10 @@ func lirePortsEcoute(proc string) ([]portEcoute, error) {
 			if v4 {
 				essai = "127.0.0.1"
 			}
-			out = append(out, portEcoute{port: port, adresse: "*", essai: essai + ":" + strconv.Itoa(int(port))})
+			// Revue du 16/12, SPEC § 230 : « 0.0.0.0 » seul n'écoute qu'en
+			// IPv4 ; « :: » (Linux : IPv4 et IPv6 par défaut) ou une
+			// adresse IPv6 précise du même port, oui.
+			out = append(out, portEcoute{port: port, adresse: "*", essai: essai + ":" + strconv.Itoa(int(port)), ipv4Seul: !v6})
 			continue
 		}
 		vu := map[netip.Addr]bool{}

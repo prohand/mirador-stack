@@ -63,6 +63,10 @@ func TestBlocIPv6(t *testing.T) {
 		{r("gladys", "mirador_port_ecoute", "port", "22", "adresse", "*", "protocole", "ssh"), constante(1)},
 		{r("gladys", "mirador_port_ecoute", "port", "8080", "adresse", "192.168.1.3", "protocole", "http"), constante(1)},
 		{r("gladys", "mirador_port_ecoute", "port", "443", "adresse", "2a01:db8:d6f:7842::3", "protocole", "https"), constante(1)},
+		// Revue du 16/12, SPEC § 230 : écoutes en IPv4 seulement, pas
+		// comptées (« * » marqué ipv6="non" par l'agent, ou « 0.0.0.0 »).
+		{r("gladys", "mirador_port_ecoute", "port", "3306", "adresse", "*", "protocole", "tcp", "ipv6", "non"), constante(1)},
+		{r("gladys", "mirador_port_ecoute", "port", "5432", "adresse", "0.0.0.0", "protocole", "tcp"), constante(1)},
 		{r("gladys", "node_firewall_input_rules", "tool", "iptables", "policy", "DROP"), constante(4)},
 		{r("gladys", "node_firewall6_input_rules", "tool", "ip6tables", "policy", "ACCEPT"), constante(0)},
 		{r("nas", "mirador_adresse_info", "interface", "eth0", "adresse", "192.168.1.4"), constante(1)},
@@ -90,5 +94,29 @@ func TestBlocIPv6(t *testing.T) {
 	}
 	if _, c, _ := b.get(cl, "/machines/nas"); strings.Contains(c, `id="ipv6"`) {
 		t.Error("bloc IPv6 sans IPv6 globale")
+	}
+}
+
+// Revue du 16/12, SPEC § 230 : un port n'est dit joignable en IPv6 que
+// sur « * » (sauf ipv6="non"), « :: », « [::] » ou une IPv6 globale ;
+// jamais sur « 0.0.0.0 ».
+func TestJoignableIPv6(t *testing.T) {
+	globales := []string{"2001:db8::3"}
+	for _, c := range []struct {
+		adresse, ipv6 string
+		oui           bool
+	}{
+		{"*", "", true}, // agent ancien : comme avant
+		{"*", "non", false},
+		{"::", "", true},
+		{"[::]", "", true},
+		{"2001:db8::3", "", true},
+		{"0.0.0.0", "", false},
+		{"192.0.2.3", "", false},
+		{"2001:db8::9", "", false}, // pas une IPv6 globale de LAN de la machine
+	} {
+		if got := joignableIPv6(c.adresse, c.ipv6, globales); got != c.oui {
+			t.Errorf("%s ipv6=%q : %v, attendu %v", c.adresse, c.ipv6, got, c.oui)
+		}
 	}
 }

@@ -16641,3 +16641,87 @@ Tests : `TestEffacementsSimultanes`, `TestSegmentsFigesPendantSauvegarde`,
 `TestMemeProprietaire`, faux docker qui refuse `cp` sans `-a`,
 `TestSitesRenommerReferences`. Vérifiés en échec sans leur correctif :
 effacements simultanés, heure en cours, alerte retenue.
+
+### 230.2 Lot 2 : bugs moyens
+Serveur :
+1. **Suppression d'une machine** (`flotte.Supprimer`, suite du § 228) :
+   - maintenances `machine:NOM` et dépendances (parent ou enfant)
+     retirées ; sondes rattachées gardées mais détachées (réglage de
+     l'utilisateur, comme les tâches « ping ») ;
+   - tâches, adresses SSH, changements rangés sous un **ancien nom**
+     (renommage) retirés aussi ;
+   - suivi des changements : son état en mémoire est relu
+     (`Detecteur.Relire`) ; avant, une nouvelle machine du même nom
+     héritait de l'ancien état (faux « redémarrage », paquets « nouveaux ») ;
+   - si l'effacement des métriques ou des logs échoue **après** la
+     suppression, les caches sont vidés quand même (token, équipements,
+     alertes) ; avant, le token restait accepté en cache.
+2. **IPAM** : supprimer un sous-réseau retire aussi son type choisi à la
+   main ; un type n'est accepté que pour un sous-réseau connu de l'IPAM ;
+   la page machine ne lit que les types de sous-réseaux encore connus.
+3. **Redémarrage du serveur** : une alerte en cours mais en sourdine
+   (maintenance, silence, dépendance) n'avait jamais été envoyée ; elle
+   était marquée « envoyée » et ne partait plus. Elle reste « à
+   annoncer » et part à la fin de la sourdine.
+4. **Trafic web, réglage « adresses masquées »** : appliqué aussi par le
+   serveur (classements horaires et erreurs 5xx). L'agent pas encore à
+   jour de son réglage (jusqu'à 1 h) envoyait des adresses entières,
+   gardées telles quelles. Deux adresses du même bloc sont fusionnées
+   (comptes additionnés).
+
+Agent :
+5. **Checks** : le moteur tourne avec le contexte de l'agent
+   (`Tourner(ctx)`, tâche de fond comme les autres) ; avant, un
+   `context.Background()` jamais arrêté (redémarrage du service Windows).
+6. **Logs Docker** : l'anti-doublon compare au point de reprise pris à
+   l'ouverture du flux (avant : à la dernière ligne lue, des lignes de
+   même heure ou un peu plus vieilles sur stderr étaient jetées) ; un
+   conteneur nouveau est lu depuis son démarrage ou la passe précédente
+   (la plus récente) ; premier passage : depuis maintenant.
+7. **Redirections refusées** (`envoi`, `distant`) : une réponse 3xx est une
+   erreur ; le token ne part jamais vers une autre adresse.
+8. **« Contient » (checks et sondes à motif)** : un seul texte nouveau ou
+   changé accepté par heure, dans l'ordre de la liste. Avant, tous les
+   textes changés passaient d'un coup à la fin du délai : un serveur
+   compromis pouvait poser une question par check et par heure. Exception :
+   première fois sur la machine (installation). Même règle dans le
+   collecteur. **À valider** : ajouter plusieurs motifs prend une heure
+   par motif.
+9. **Ports en écoute** : un port vu seulement en `0.0.0.0` porte
+   l'étiquette `ipv6="non"` ; `*` gardé (un serveur plus ancien l'ignore,
+   pas d'alerte « port nouveau » en masse). Le serveur (`joignableIPv6`)
+   ne compte plus ces ports comme joignables en IPv6 (bloc IPv6 du
+   § 229). Pendant 15 min après la mise à jour d'un agent, l'ancienne
+   série peut encore compter.
+
+Collecteur :
+10. **IPMI** : niveau de droits demandé « User » (lecture seule ; la
+    bibliothèque demandait « Administrator ») ; connexion fermée si
+    l'ouverture échoue (socket et session laissées avant).
+11. **vSphere** : un Login seulement si la session est perdue
+    (« NotAuthenticated ») ; vue disparue : seule la vue est recréée ;
+    erreur réseau : tout est gardé ; identifiants refusés : Logout. Avant,
+    chaque erreur ouvrait une session de plus sur le vCenter (5 Login
+    pour 5 erreurs dans le test, 1 maintenant).
+
+Coût : négligeable (une comparaison de plus par ligne de log Docker, une
+étiquette de plus sur au plus 64 ports toutes les 5 min, une table des
+alertes du message ; IPAM et suppression : quelques requêtes de plus, une
+fois). Moins de sessions ouvertes sur le vCenter.
+
+Menaces : redirections refusées (token jamais envoyé ailleurs) ; IPMI en
+lecture seule ; « contient » plus strict (moins d'informations lisibles
+par un serveur compromis) ; trafic web : le réglage de l'administrateur
+s'applique même si l'agent est en retard.
+
+Tests : `TestSupprimerReferences`, `TestRelireApresSuppression`,
+`TestRedemarrageSourdine`, `TestComptesSelon`, erreurs 5xx masquées,
+type IPAM retiré / refusé, `TestChecksArretesAvecAgent`,
+`TestConteneurNouveauDepuisDemarrage`, `TestLignesMemeHeureGardees`,
+`TestEnvoiSansRedirection`, `TestEnrolementSansRedirection`,
+`TestIPMINiveauUser`, `TestIPMIFermeeSiConnexionEchoue`,
+`TestSessionsPasAccumulees`, `TestContientUnChangementParHeure`,
+`TestContenuUnChangementParHeure`, `TestEcouteIPv4SeuleMarquee`,
+`TestJoignableIPv6`, `TestBlocIPv6`. Vérifiés en échec sans leur
+correctif : relecture du suivi des changements, redémarrage en sourdine,
+et tous ceux de l'agent et du collecteur.

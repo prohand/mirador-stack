@@ -71,6 +71,8 @@ func TestIpamIPv6Globale(t *testing.T) {
 	csrf = trouver(t, reCSRF, page)
 	b.post(cl, "/ipam/reseau", url.Values{"csrf": {csrf}, "action": {"genre"}, "prefixe": {p6.String()}, "genre": {"wan"}})
 	b.post(cl, "/ipam/reseau", url.Values{"csrf": {csrf}, "action": {"genre"}, "prefixe": {"2a01:db8:d6f:7842::1/64"}, "genre": {"dmz"}})
+	// Sous-réseau inconnu de l'IPAM : refusé (SPEC § 230.2).
+	b.post(cl, "/ipam/reseau", url.Values{"csrf": {csrf}, "action": {"genre"}, "prefixe": {"198.51.100.0/24"}, "genre": {"dmz"}})
 	if b.nbAudit("ipam_reseau_type") != 0 {
 		t.Error("valeur ou préfixe faux accepté")
 	}

@@ -107,11 +107,16 @@ func TestReseauManuel(t *testing.T) {
 	if err := supprimer("192.168.10.0/24"); !errors.Is(err, ErrPasManuel) {
 		t.Errorf("sous-réseau trouvé supprimé : %v", err)
 	}
+	// Type choisi à la main : retiré avec le sous-réseau (SPEC § 230.2).
+	if _, err := db.Exec(`INSERT INTO ipam_genres(prefixe, genre, par, le) VALUES ('192.168.40.0/24', 'dmz', 'admin', 1)`); err != nil {
+		t.Fatal(err)
+	}
 	if err := supprimer("192.168.40.0/24"); err != nil {
 		t.Fatal(err)
 	}
 	var n int
-	_ = db.QueryRow(`SELECT (SELECT COUNT(*) FROM ipam_reseaux WHERE prefixe = '192.168.40.0/24') + (SELECT COUNT(*) FROM ipam_notes WHERE cle = 'r:192.168.40.0/24')`).Scan(&n)
+	_ = db.QueryRow(`SELECT (SELECT COUNT(*) FROM ipam_reseaux WHERE prefixe = '192.168.40.0/24') + (SELECT COUNT(*) FROM ipam_notes WHERE cle = 'r:192.168.40.0/24')
+		+ (SELECT COUNT(*) FROM ipam_genres WHERE prefixe = '192.168.40.0/24')`).Scan(&n)
 	if n != 0 {
 		t.Errorf("restes après suppression : %d", n)
 	}

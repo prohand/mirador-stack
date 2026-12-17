@@ -9,7 +9,10 @@
 //     chacun, petit tampon) ;
 //   - un flux coupé (redémarrage du conteneur, coupure du proxy) est rouvert
 //     à partir de la dernière ligne reçue, sans doublon ;
-//   - au premier passage, on part de « maintenant » : pas de relecture du passé.
+//   - au premier passage, on part de « maintenant » : pas de relecture du passé ;
+//   - un conteneur apparu ensuite est lu depuis son démarrage (ou depuis la
+//     passe précédente, si elle est plus récente) : ses premières lignes ne
+//     sont pas perdues (revue du 16/12, SPEC § 230).
 //
 // Rien n'est écrit sur le disque. Seules des requêtes GET sont envoyées.
 package dockerlogs
@@ -52,6 +55,7 @@ type Suiveur struct {
 	mu     sync.Mutex
 	actifs map[string]context.CancelFunc // id → arrêt du flux
 	depuis map[string]time.Time          // id → heure de la dernière ligne lue
+	passe  time.Time                     // début de la passe précédente réussie (zéro : aucune)
 }
 
 // NewSuiveur crée le suiveur. adresse : comme le collecteur Docker
@@ -106,6 +110,7 @@ func (s *Suiveur) Tourner(ctx context.Context) {
 // synchroniser ouvre un flux pour chaque nouveau conteneur et ferme ceux des
 // conteneurs disparus.
 func (s *Suiveur) synchroniser(ctx context.Context) error {
+	debut := s.maintenant()
 	ctxListe, annuler := context.WithTimeout(ctx, 10*time.Second)
 	defer annuler()
 	liste, err := s.Lister(ctxListe)
@@ -115,6 +120,8 @@ func (s *Suiveur) synchroniser(ctx context.Context) error {
 	vus := make(map[string]bool, len(liste))
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	precedente := s.passe
+	s.passe = debut
 	for _, c := range liste {
 		nom := c.Nom
 		if s.Garder != nil && !s.Garder(c.Image, nom) {
@@ -124,12 +131,24 @@ func (s *Suiveur) synchroniser(ctx context.Context) error {
 		if _, actif := s.actifs[c.ID]; actif {
 			continue
 		}
+		nouveau := false
 		if _, connu := s.depuis[c.ID]; !connu {
-			s.depuis[c.ID] = s.maintenant() // pas de relecture du passé
+			if precedente.IsZero() {
+				s.depuis[c.ID] = debut // premier passage : pas de relecture du passé
+			} else {
+				// Conteneur apparu depuis la passe précédente (revue du 16/12,
+				// SPEC § 230) : avant, il partait de « maintenant » et ses
+				// premières lignes (jusqu'à 30 s) étaient perdues. Il part de
+				// la passe précédente ; suivre avance au démarrage du
+				// conteneur s'il est plus récent (pas de relecture d'une
+				// exécution précédente du même conteneur).
+				s.depuis[c.ID] = precedente
+				nouveau = true
+			}
 		}
 		ctxFlux, arret := context.WithCancel(ctx)
 		s.actifs[c.ID] = arret
-		go s.suivre(ctxFlux, c.ID, nom)
+		go s.suivre(ctxFlux, c.ID, nom, nouveau)
 	}
 	for id, arret := range s.actifs {
 		if !vus[id] {
@@ -214,8 +233,9 @@ func (s *Suiveur) toutArreter() {
 	}
 }
 
-// suivre lit le flux d'un conteneur et le rouvre s'il se coupe.
-func (s *Suiveur) suivre(ctx context.Context, id, nom string) {
+// suivre lit le flux d'un conteneur et le rouvre s'il se coupe. nouveau :
+// conteneur apparu depuis la passe précédente (lu depuis son démarrage).
+func (s *Suiveur) suivre(ctx context.Context, id, nom string, nouveau bool) {
 	defer func() {
 		s.mu.Lock()
 		if arret := s.actifs[id]; arret != nil && ctx.Err() == nil {
@@ -230,12 +250,24 @@ func (s *Suiveur) suivre(ctx context.Context, id, nom string) {
 		Config struct {
 			Tty bool `json:"Tty"`
 		} `json:"Config"`
+		State struct {
+			StartedAt string `json:"StartedAt"` // lu à part : illisible, ignoré
+		} `json:"State"`
 	}
 	ctxDet, annuler := context.WithTimeout(ctx, 10*time.Second)
 	err := s.get(ctxDet, "/containers/"+id+"/json", &detail)
 	annuler()
 	if err != nil {
 		return
+	}
+	if nouveau {
+		// Départ = le plus récent de la passe précédente et du démarrage.
+		s.mu.Lock()
+		demarre, err := time.Parse(time.RFC3339Nano, detail.State.StartedAt)
+		if d, ok := s.depuis[id]; ok && err == nil && demarre.After(d) {
+			s.depuis[id] = demarre
+		}
+		s.mu.Unlock()
 	}
 	if err := s.lireFlux(ctx, id, nom, detail.Config.Tty); err != nil && ctx.Err() == nil {
 		s.journal.Debug("flux de logs coupé", "conteneur", nom, "erreur", err)
@@ -271,13 +303,19 @@ func (s *Suiveur) lireFlux(ctx context.Context, id, nom string, tty bool) error 
 		if !ok {
 			return
 		}
-		// Une ligne déjà vue (reprise après coupure) n'est pas renvoyée.
-		s.mu.Lock()
-		if !t.After(s.depuis[id]) {
-			s.mu.Unlock()
+		// Une ligne déjà vue (reprise après coupure : Docker renvoie aussi la
+		// ligne de l'heure « since ») n'est pas renvoyée. Revue du 16/12,
+		// SPEC § 230 : la comparaison se fait avec le point de reprise
+		// (depuis), pas avec la dernière ligne lue : sinon une ligne de
+		// stderr un peu plus ancienne que la ligne de stdout d'avant, ou
+		// deux lignes à la même heure, étaient jetées en cours de lecture.
+		if !t.After(depuis) {
 			return
 		}
-		s.depuis[id] = t
+		s.mu.Lock()
+		if t.After(s.depuis[id]) {
+			s.depuis[id] = t // reprise à la ligne la plus récente
+		}
 		s.mu.Unlock()
 		s.traiter(t, msg, nom, flux)
 	}

@@ -3617,6 +3617,33 @@ ls -ln /var/lib/mirador/` → les fichiers `mirador.db*` doivent être à
 Tests : `go test ./internal/...` passent ; `-race` sur logs, journaux,
 notif ; `make verif` OK.
 
+## Revue des bugs du 16/12, lot 2 : bugs moyens (SPEC § 230.2) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+collecteur à mettre à jour ; pas de migration.
+
+- Supprimer une machine : maintenances, dépendances, anciens noms, état
+  du suivi des changements ; caches vidés même si le ménage échoue.
+- IPAM : type de réseau retiré avec le sous-réseau.
+- Alerte en sourdine au redémarrage du serveur : plus perdue.
+- Trafic web : « adresses masquées » appliqué aussi par le serveur.
+- Agent : checks arrêtés proprement, logs Docker sans trous, aucune
+  redirection suivie, un motif « contient » par heure, ports `0.0.0.0`
+  marqués IPv4 seulement.
+- Collecteur : IPMI en lecture seule, vSphere sans sessions en trop.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Logs Docker | — | une comparaison de plus par ligne | ✅ |
+| Ports en écoute | — | une étiquette de plus sur ≤ 64 ports / 5 min | ✅ |
+| vCenter, 5 erreurs de suite | 5 sessions ouvertes | 1 | ✅ |
+
+À valider : ajouter plusieurs motifs « contient » prend maintenant une
+heure par motif (sauf à l'installation de l'agent).
+
+Tests : `go test ./internal/...` passent ; `-race` sur les paquets
+touchés ; `make verif` OK.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

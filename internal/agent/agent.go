@@ -260,7 +260,8 @@ func (a *Agent) GarderErreursWeb(oui bool) {
 }
 
 // tacheFond : collecteur qui lit en continu entre deux relevés (journaux
-// d'accès du trafic web, SPEC § 219) ; arrêté avec la collecte.
+// d'accès du trafic web, SPEC § 219 ; checks, revue du 16/12, SPEC § 230) ;
+// arrêté avec la collecte.
 type tacheFond interface{ Tourner(context.Context) }
 
 // Tourner collecte jusqu'à l'arrêt du contexte.

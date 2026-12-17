@@ -583,14 +583,96 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 				}
 			}
 		}
+		// Anciens noms lus AVANT la suppression (la cascade les efface) : les
+		// tâches, adresses SSH et changements rangés sous un ancien nom
+		// partent aussi (revue du 16/12, SPEC § 230.2).
+		noms, err := nomsAnciensDe(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM machines WHERE id = ?`, id); err != nil {
 			return err
 		}
 		if err := oublierRestes(ctx, tx, id); err != nil {
 			return err
 		}
-		return oublierParNom(ctx, tx, nom)
+		if err := oublierReferences(ctx, tx, nom); err != nil {
+			return err
+		}
+		for _, n := range append(noms, nom) {
+			if err := oublierParNom(ctx, tx, n); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
+}
+
+// nomsAnciensDe : anciens noms de la machine (renommages).
+func nomsAnciensDe(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT nom FROM noms_anciens WHERE machine_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// oublierReferences : pendant de renommerReferences pour une suppression
+// (revue du 16/12, SPEC § 230.2). Maintenances « machine:NOM » et
+// dépendances où la machine est parent ou enfant : retirées (sinon une
+// nouvelle machine du même nom en hériterait). Sondes rattachées à la
+// machine : gardées mais détachées (réglage de l'utilisateur, comme les
+// tâches « ping »).
+func oublierReferences(ctx context.Context, tx *sql.Tx, nom string) error {
+	for _, r := range []struct{ sql, arg string }{
+		{`DELETE FROM maintenances WHERE cible = ?`, "machine:" + nom},
+		{`DELETE FROM dependances WHERE parent = ?`, nom},
+		{`DELETE FROM dependances WHERE enfant = ?`, "machine:" + nom},
+	} {
+		if _, err := tx.ExecContext(ctx, r.sql, r.arg); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO generations(nom, valeur) VALUES ('sourdine', 1)
+		ON CONFLICT(nom) DO UPDATE SET valeur = valeur + 1`); err != nil {
+		return err
+	}
+	var v string
+	err := tx.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleSondes).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var sondes []essais.Sonde
+	if json.Unmarshal([]byte(v), &sondes) != nil {
+		return nil // réglage illisible : laissé tel quel (signalé ailleurs)
+	}
+	change := false
+	for i := range sondes {
+		if sondes[i].Machine == nom {
+			sondes[i].Machine, change = "", true
+		}
+	}
+	if !change {
+		return nil
+	}
+	brut, err := json.Marshal(sondes)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE reglages SET valeur = ? WHERE cle = ?`, string(brut), cleSondes)
+	return err
 }
 
 // oublierParNom : ce qui est rangé sous le NOM de la machine (pas son

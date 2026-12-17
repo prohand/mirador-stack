@@ -1263,6 +1263,7 @@ func (c *Console) postMachine(q *req) {
 	f := q.r.PostFormValue
 	ok := "fait"
 	var err error
+	supprimee := false // machine effacée de la base (action « supprimer »)
 	// Actions sensibles (brief) : code 2FA.
 	// « surveillance » change la configuration de l'agent : même règle que la
 	// page « Configuration des agents » (revue de sécurité du 11/11).
@@ -1526,12 +1527,15 @@ func (c *Console) postMachine(q *req) {
 			ok = fmt.Sprintf("%s rattaché : le collecteur reçoit sa nouvelle liste tout de suite", eq)
 		}
 	case "supprimer":
-		ok, err = c.supprimerMachine(ctx, q, nom, f("historique") != "", f("logs"))
+		ok, supprimee, err = c.supprimerMachine(ctx, q, nom, f("historique") != "", f("logs"))
 		vers = "/machines"
 	default:
 		err = errors.New("action inconnue")
 	}
-	if err == nil && c.opt.Ingestion != nil {
+	// supprimee : la machine est partie même si le ménage des métriques ou
+	// des logs a échoué ensuite ; les caches sont vidés quand même (revue
+	// du 16/12, SPEC § 230.2 : avant, son token restait accepté en cache).
+	if (err == nil || supprimee) && c.opt.Ingestion != nil {
 		c.opt.Ingestion.Auth().Oublier() // effet immédiat sur les tokens
 		// Liste des équipements par collecteur relue aussi après un
 		// détachement ou une suppression (relecture du 21/11 : seul le
@@ -1543,9 +1547,12 @@ func (c *Console) postMachine(q *req) {
 	// Machine supprimée ou renommée (retour du 08/12, SPEC § 156) : ses
 	// alertes (ancien nom) se ferment tout de suite, avant le retour à la
 	// page. « approuver » peut aussi renommer.
-	if err == nil && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
+	if (err == nil || supprimee) && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
 		c.opt.Alertes.MachinesChangees(ctx)
 		c.oublierRetirees() // et ses données ne sont plus lues (SPEC § 160)
+	}
+	if supprimee && c.opt.OublierChangements != nil {
+		c.opt.OublierChangements()
 	}
 	c.retour(q, vers, err, ok)
 }
@@ -1555,14 +1562,17 @@ func (c *Console) postMachine(q *req) {
 // métriques, et ses logs (« garder », « cacher » tout de suite, ou
 // « effacer » du disque en fond). Ses anciens noms sont visés aussi : ses
 // logs et courbes d'avant un renommage lui appartiennent.
-func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metriques bool, logs string) (string, error) {
+//
+// supprimee : vrai dès que la machine est effacée de la base, même si la
+// suite (métriques, logs) échoue : l'appelant vide alors ses caches.
+func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metriques bool, logs string) (ok string, supprimee bool, err error) {
 	noms := []string{nom}
 	if id, err := flotte.IDMachine(ctx, c.db, nom); err == nil {
 		anciens, _ := flotte.AnciensNoms(ctx, c.db, id)
 		noms = append(noms, anciens...)
 	}
 	if err := flotte.Supprimer(ctx, c.db, nom, q.qui(), q.t); err != nil {
-		return "", err
+		return "", false, err
 	}
 	var faits []string
 	if metriques && c.opt.Metriques != nil {
@@ -1571,7 +1581,7 @@ func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metr
 			motif[i] = regexp.QuoteMeta(n)
 		}
 		if err := c.opt.Metriques.Effacer(ctx, labels.MustNewMatcher(labels.MatchRegexp, "instance", strings.Join(motif, "|"))); err != nil {
-			return "", err
+			return "", true, err
 		}
 		faits = append(faits, "métriques effacées")
 	}
@@ -1586,7 +1596,7 @@ func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metr
 				err = c.opt.Logs.Masquer(n, q.t)
 			}
 			if err != nil {
-				return "", err
+				return "", true, err
 			}
 		}
 		switch logs {
@@ -1599,11 +1609,11 @@ func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metr
 		}
 	}
 	if len(faits) == 0 {
-		return "machine supprimée", nil
+		return "machine supprimée", true, nil
 	}
 	// Modèle traduit (« machine supprimée : %s ») ; la valeur, jointe ici,
 	// est elle-même une phrase du catalogue (6 combinaisons possibles).
-	return fmt.Sprintf("machine supprimée : %s", strings.Join(faits, ", ")), nil
+	return fmt.Sprintf("machine supprimée : %s", strings.Join(faits, ", ")), true, nil
 }
 
 // --- Mises à jour des agents --------------------------------------------------------

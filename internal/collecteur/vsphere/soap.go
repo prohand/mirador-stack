@@ -52,6 +52,7 @@ var (
 	errReponse      = errors.New("vSphere : réponse illisible ou trop grande")
 	errSecret       = errors.New("mot de passe vSphere non déchiffré par le serveur")
 	errSession      = errors.New("vSphere : session fermée par l'hôte")
+	errVue          = errors.New("vSphere : vue des objets disparue")
 )
 
 // moref : référence d'objet géré (<x type="VirtualMachine">vm-12</x>).
@@ -80,6 +81,7 @@ type client struct {
 	http      *http.Client
 	empreinte string // certificat vu à la dernière connexion
 	cookie    string // vmware_soap_session
+	connecte  bool   // Login réussi : une session est ouverte sur l'hôte
 	svc       *service
 	vue       string // ContainerView créée (gardée avec la session)
 }
@@ -208,10 +210,15 @@ func (c *client) appel(ctx context.Context, corps string, v any) error {
 			return errIdentifiants
 		case "NoPermission", "NotSupported":
 			return errDroits
-		case "NotAuthenticated", "ManagedObjectNotFound":
-			// Session fermée par l'hôte, ou vue disparue avec elle : la
-			// lecture reprend avec une nouvelle session.
+		case "NotAuthenticated":
+			// Session fermée par l'hôte : la lecture reprend avec une
+			// nouvelle session.
 			return errSession
+		case "ManagedObjectNotFound":
+			// Vue disparue, session encore ouverte : seule la vue est
+			// recréée (revue du 16/12, SPEC § 230 : un nouveau Login
+			// laissait l'ancienne session ouverte sur l'hôte).
+			return errVue
 		}
 		return fmt.Errorf("vSphere : %s", court(f.Message))
 	}
@@ -251,6 +258,12 @@ func court(s string) string {
 }
 
 // ouvrir : service, Login et vue des objets, si pas déjà faits.
+//
+// Revue du 16/12, SPEC § 230 : un Login n'est refait que si la session est
+// perdue (connecte faux). Avant, une vue manquante (erreur réseau pendant
+// une lecture, création de la vue refusée…) relançait un Login sans
+// Logout : les sessions s'accumulaient sur vCenter jusqu'à leur expiration
+// (30 min par défaut), au risque d'atteindre sa limite de sessions.
 func (c *client) ouvrir(ctx context.Context) error {
 	if c.svc == nil {
 		var r struct {
@@ -264,7 +277,7 @@ func (c *client) ouvrir(ctx context.Context) error {
 		}
 		c.svc = &r.Service
 	}
-	if c.cookie == "" || c.vue == "" {
+	if !c.connecte {
 		if strings.HasPrefix(c.cfg.MotDePasse, config.PrefixeSecretChiffre) {
 			return errSecret
 		}
@@ -275,10 +288,13 @@ func (c *client) ouvrir(ctx context.Context) error {
 			c.cookie = ""
 			return err
 		}
+		c.connecte = true
+	}
+	if c.vue == "" {
 		var r struct {
 			Vue moref `xml:"returnval"`
 		}
-		err = c.appel(ctx, `<CreateContainerView><_this type="ViewManager">`+echapper(c.svc.ViewManager.Valeur)+`</_this>`+
+		err := c.appel(ctx, `<CreateContainerView><_this type="ViewManager">`+echapper(c.svc.ViewManager.Valeur)+`</_this>`+
 			`<container type="Folder">`+echapper(c.svc.RootFolder.Valeur)+`</container>`+
 			`<type>VirtualMachine</type><type>HostSystem</type><type>Datastore</type><recursive>true</recursive></CreateContainerView>`, &r)
 		if err != nil {
@@ -411,11 +427,17 @@ func (c *client) lireObjets(ctx context.Context) ([]objet, error) {
 
 // fermer : Logout (la session ne reste pas ouverte sur l'hôte).
 func (c *client) fermer() {
-	if c.cookie != "" && c.svc != nil {
+	c.deconnecter()
+	c.http.CloseIdleConnections()
+}
+
+// deconnecter : Logout de la session ouverte (au mieux, 5 s au plus), puis
+// session oubliée.
+func (c *client) deconnecter() {
+	if c.connecte && c.svc != nil {
 		ctx, fin := context.WithTimeout(context.Background(), 5*time.Second)
 		_ = c.appel(ctx, `<Logout><_this type="SessionManager">`+echapper(c.svc.SessionManager.Valeur)+`</_this></Logout>`, nil)
 		fin()
 	}
-	c.cookie, c.vue = "", ""
-	c.http.CloseIdleConnections()
+	c.cookie, c.vue, c.connecte = "", "", false
 }

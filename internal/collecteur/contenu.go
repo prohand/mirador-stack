@@ -76,44 +76,61 @@ func FichierContenu(fichierConfigDistante string) string {
 // filtrerContenu : sondes à faire. eff a la longueur de recues ; actifs[i]
 // faux : sonde mise de côté. revoir : heure où un changement en attente
 // pourra être accepté (zéro : rien en attente).
+//
+// Revue du 16/12, SPEC § 230 : chaque motif nouveau ou changé compte pour
+// un changement. Avant, tous les motifs changés dans la même configuration
+// passaient d'un coup à la fin du délai : un serveur compromis pouvait
+// poser jusqu'à 1 000 questions par heure (une par sonde) au lieu d'une.
+// Maintenant, un seul motif nouveau ou changé est accepté par heure, dans
+// l'ordre de la liste ; les autres attendent leur tour (l'ancien motif
+// reste en service, une sonde nouvelle attend). Seule exception : la toute
+// première fois (aucun changement encore accepté sur ce collecteur), tout
+// est accepté d'un coup (installation). Même règle que l'agent
+// (internal/agent/checks/contient.go).
 func filtrerContenu(recues []essais.Sonde, etat etatContenu, maintenant time.Time) (eff []essais.Sonde, actifs []bool, nouvel etatContenu, revoir time.Time) {
 	eff = append([]essais.Sonde(nil), recues...)
 	actifs = make([]bool, len(recues))
-	courants := map[string]motifSonde{}
-	change := false
-	for i, s := range recues {
+	for i := range actifs {
 		actifs[i] = true
-		if !avecMotif(s) {
-			continue
-		}
-		courants[cleContenu(s)] = motifDe(s)
-		ancien, connu := etat.Valeurs[cleContenu(s)]
-		change = change || !connu || ancien != motifDe(s)
 	}
+	premier := etat.Le == 0
 	// Horloge revenue en arrière (date future) : délai compté comme passé.
 	ecart := maintenant.Sub(time.Unix(etat.Le, 0))
-	if !change || ecart >= DelaiContenu || ecart < 0 {
-		nouvel = etatContenu{Le: etat.Le, Valeurs: courants}
-		if change {
-			nouvel.Le = maintenant.Unix()
-		}
-		return eff, actifs, nouvel, time.Time{}
-	}
-	// Changement trop tôt : motifs déjà acceptés gardés, nouveaux mis de côté.
+	permis := premier || ecart >= DelaiContenu || ecart < 0 // un changement peut passer
 	nouvel = etatContenu{Le: etat.Le, Valeurs: map[string]motifSonde{}}
+	enAttente := false
 	for i, s := range recues {
 		if !avecMotif(s) {
 			continue
 		}
-		ancien, connu := etat.Valeurs[cleContenu(s)]
-		if !connu {
-			actifs[i] = false // sonde nouvelle : elle attend
+		cle := cleContenu(s)
+		if m, deja := nouvel.Valeurs[cle]; deja {
+			// Même sonde en double : la première décide (pas de question en plus).
+			eff[i].Contenu, eff[i].ChampJSON, eff[i].ValeurJSON = m.Contenu, m.ChampJSON, m.ValeurJSON
 			continue
 		}
-		eff[i].Contenu, eff[i].ChampJSON, eff[i].ValeurJSON = ancien.Contenu, ancien.ChampJSON, ancien.ValeurJSON
-		nouvel.Valeurs[cleContenu(s)] = ancien
+		ancien, connu := etat.Valeurs[cle]
+		switch {
+		case connu && ancien == motifDe(s):
+			// rien de changé
+		case permis:
+			// Changement accepté : il compte pour toute l'heure qui suit.
+			nouvel.Le = maintenant.Unix()
+			permis = premier
+		case connu:
+			eff[i].Contenu, eff[i].ChampJSON, eff[i].ValeurJSON = ancien.Contenu, ancien.ChampJSON, ancien.ValeurJSON
+			enAttente = true
+		default:
+			actifs[i] = false // sonde nouvelle : elle attend
+			enAttente = true
+			continue
+		}
+		nouvel.Valeurs[cle] = motifDe(eff[i])
 	}
-	return eff, actifs, nouvel, time.Unix(etat.Le, 0).Add(DelaiContenu)
+	if enAttente {
+		revoir = time.Unix(nouvel.Le, 0).Add(DelaiContenu)
+	}
+	return eff, actifs, nouvel, revoir
 }
 
 // lireEtatContenu : état gardé (vide s'il manque ou s'il est illisible).

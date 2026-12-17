@@ -114,13 +114,24 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 		return nil, err
 	}
 	t := opt.Maintenant()
+	var actives []alertes.Alerte
 	for _, a := range opt.EnCours() {
-		if a.Etat != alertes.Active {
-			continue
+		if a.Etat == alertes.Active {
+			actives = append(actives, a)
 		}
+	}
+	// Une alerte en sourdine (maintenance, silence, dépendance…) n'a pas
+	// été envoyée : elle reste « à annoncer » et partira à la fin de la
+	// sourdine (revue du 16/12, SPEC § 230.2 ; avant, le redémarrage la
+	// marquait envoyée et elle ne partait jamais).
+	prep := g.sourdine.Preparer(actives)
+	for _, a := range actives {
 		gr := g.groupeDe(a, t)
-		gr.alertes[a.Etiquettes.Hash()] = &suivi{a: a, notifiee: true}
-		gr.dernierEnvoi = t
+		envoyee := g.sourdine.RaisonAvec(&a, prep, t) == ""
+		gr.alertes[a.Etiquettes.Hash()] = &suivi{a: a, notifiee: envoyee}
+		if envoyee {
+			gr.dernierEnvoi = t
+		}
 	}
 	return g, nil
 }

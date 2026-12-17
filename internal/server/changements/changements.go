@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"mirador-stack/internal/server/alertes"
@@ -58,7 +59,16 @@ type Detecteur struct {
 	etat     map[string]string // cle → valeur (copie de changements_etat)
 	charge   bool
 	purgeeLe time.Time
+	// relire : une machine a été supprimée (sa part de changements_etat
+	// est effacée en base) ; l'état en mémoire est relu au prochain tour.
+	// Sinon une nouvelle machine du même nom héritait de l'ancien état
+	// (paquets « ajoutés » en masse). Revue du 16/12, SPEC § 230.2.
+	relire atomic.Bool
 }
+
+// Relire : l'état sera relu de la base au prochain tour (appelé après la
+// suppression d'une machine ; sans verrou, le tour garde la main).
+func (d *Detecteur) Relire() { d.relire.Store(true) }
 
 // Boucle : un tour par minute jusqu'à l'arrêt.
 func (d *Detecteur) Boucle(ctx context.Context) {
@@ -87,6 +97,9 @@ type nouveau struct {
 
 // Tour : une comparaison à l'instant t.
 func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
+	if d.relire.Swap(false) {
+		d.charge = false
+	}
 	if !d.charge {
 		if err := d.charger(ctx); err != nil {
 			return err

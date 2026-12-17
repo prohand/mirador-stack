@@ -103,7 +103,12 @@ func SupprimerReseau(ctx context.Context, tx *sql.Tx, p netip.Prefix) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrPasManuel
 	}
-	_, err = tx.ExecContext(ctx, `DELETE FROM ipam_notes WHERE cle = ?`, "r:"+p.String())
+	if _, err = tx.ExecContext(ctx, `DELETE FROM ipam_notes WHERE cle = ?`, "r:"+p.String()); err != nil {
+		return err
+	}
+	// Type choisi à la main : retiré aussi (revue du 16/12, SPEC § 230.2 ;
+	// sinon un sous-réseau recréé plus tard en héritait).
+	_, err = tx.ExecContext(ctx, `DELETE FROM ipam_genres WHERE prefixe = ?`, p.String())
 	return err
 }
 

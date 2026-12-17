@@ -94,10 +94,18 @@ func NewExpediteur(file *File, opt Options) *Expediteur {
 		opt.Journal = slog.Default()
 	}
 	if opt.Client == nil {
-		opt.Client = &http.Client{Timeout: opt.Delai, Transport: TransportServeur()}
+		opt.Client = &http.Client{Timeout: opt.Delai, Transport: TransportServeur(), CheckRedirect: SansRedirection}
 	}
 	return &Expediteur{opt: opt, file: file, fini: make(chan struct{})}
 }
+
+// SansRedirection : les clients HTTP vers mirador-server ne suivent jamais
+// une redirection (la réponse 3xx est rendue telle quelle, vue comme une
+// erreur). Revue du 16/12, SPEC § 230 : sinon le token (en-tête
+// Authorization, gardé par Go si l'hôte ne change pas, même en http://) ou
+// le jeton d'enrôlement (corps renvoyé par une 307/308) pouvaient partir
+// vers une autre adresse.
+func SansRedirection(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // Attendre : attend (au plus delai) la fin de Tourner après l'arrêt de son
 // contexte. Vrai si elle est finie (ou n'a jamais été lancée).

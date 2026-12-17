@@ -14,6 +14,7 @@ package checks
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"mirador-stack/internal/agent/config"
@@ -42,9 +43,9 @@ type Moteur struct {
 	actifs []bool
 	revoir time.Time
 
-	demarre sync.Once
-	mu      sync.Mutex
-	res     map[int]resultat
+	lance atomic.Bool // tâche de fond déjà lancée (Tourner)
+	mu    sync.Mutex
+	res   map[int]resultat
 
 	// Remplaçables dans les tests.
 	periode, periodeDossier time.Duration
@@ -74,11 +75,22 @@ func NouveauAvec(checks []config.Check, proc string, o Options) *Moteur {
 func (m *Moteur) Nom() string { return "checks" }
 func (m *Moteur) Lent() bool  { return false }
 
-// Collecter : derniers résultats (le premier appel lance la tâche de fond,
-// qui vit autant que l'agent : il redémarre à chaque changement de
-// configuration).
+// Tourner : tâche de fond des checks, arrêtée avec le contexte de l'agent
+// (lancée par agent.Tourner, comme les autres tâches de fond).
+//
+// Revue du 16/12, SPEC § 230 : la tâche était lancée par le premier
+// Collecter avec context.Background(), donc jamais arrêtée. Sous Windows,
+// le service relance l'agent dans le même processus : les anciens checks
+// continuaient en double à chaque redémarrage (configuration reçue).
+func (m *Moteur) Tourner(ctx context.Context) {
+	if !m.lance.CompareAndSwap(false, true) {
+		return // déjà lancée : une seule boucle par moteur
+	}
+	m.tourner(ctx)
+}
+
+// Collecter : derniers résultats (faits par la tâche de fond, Tourner).
 func (m *Moteur) Collecter(b *metrics.Batch) error {
-	m.demarre.Do(func() { go m.tourner(context.Background()) })
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, c := range m.checks {

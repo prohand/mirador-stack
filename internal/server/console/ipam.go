@@ -912,6 +912,14 @@ func (c *Console) postIpamGenre(q *req, f champs) {
 		c.retour(q, retour, ipam.ErrGenre, "")
 		return
 	}
+	// Sous-réseau inconnu de l'IPAM : refusé (revue du 16/12, SPEC § 230.2 :
+	// sinon une ligne sans page restait en base et s'appliquait plus tard).
+	var connu int
+	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_reseaux WHERE prefixe = ?`, p.String()).Scan(&connu)
+	if connu == 0 && genre != "" {
+		c.retour(q, "/ipam", errors.New("sous-réseau inconnu de l'IPAM"), "")
+		return
+	}
 	var avant string
 	_ = c.db.QueryRowContext(ctx, `SELECT genre FROM ipam_genres WHERE prefixe = ?`, p.String()).Scan(&avant)
 	if avant == genre {
