@@ -452,8 +452,16 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 	for i := range m.Actives {
 		envoyees[m.Actives[i].Etiquettes.Hash()] = true
 	}
+	// Fins annoncées par ce message. Une alerte instable finie dont la fin
+	// attend le calme n'y est pas : elle reste suivie, sinon sa fin ne
+	// partait jamais si une autre alerte du groupe partait avant (revue du
+	// 17/12, SPEC § 232).
+	finies := make(map[uint64]bool, len(m.Resolues))
+	for i := range m.Resolues {
+		finies[m.Resolues[i].Etiquettes.Hash()] = true
+	}
 	for h, s := range gr.alertes {
-		if s.resolue {
+		if s.resolue && finies[h] {
 			delete(gr.alertes, h)
 			delete(g.deplacees, h)
 			g.oublier(s.a.ID)

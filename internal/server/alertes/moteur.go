@@ -67,6 +67,10 @@ type Alerte struct {
 
 	vueLe   time.Time // dernière évaluation où la condition était vraie
 	aEcrire bool      // état changé depuis la dernière écriture en base
+	// serie : étiquettes de la série, sans celles de la règle. Sert à
+	// retrouver l'alerte en cours quand la gravité ou les étiquettes de la
+	// règle changent (alias de etatRegle).
+	serie labels.Labels
 }
 
 // Machine : nom de l'équipement (instance, sinon host, sinon src_ip), comme
@@ -145,6 +149,11 @@ type etatRegle struct {
 	intervalle time.Duration
 	prochain   time.Time
 	alertes    map[uint64]*Alerte
+	// alias : empreinte calculée avec la règle actuelle → empreinte d'une
+	// alerte en cours ouverte avant un changement de gravité ou
+	// d'étiquettes. Elle garde les siennes jusqu'à sa fin, sans fausse fin
+	// ni nouveau début (revue du 17/12, SPEC § 232).
+	alias map[uint64]uint64
 	// sauf : machines (étiquette instance), « groupe:X » et « site:X »
 	// exclus de la règle (SPEC § 202) ; avecCibles : un groupe ou un site.
 	sauf       map[string]bool
@@ -325,6 +334,7 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 		r.prochain = prochaine(maintenant, r.intervalle, r.decalage)
 		// Gravité ou étiquettes changées : les alertes en cours gardent les
 		// leurs jusqu'à leur fin (pas de fausse fin + nouveau début).
+		r.recalerAlias()
 	}
 	for nom, r := range m.regles {
 		if vues[nom] {
@@ -444,7 +454,11 @@ func (m *Moteur) restaurer(ctx context.Context) error {
 			orphelines = append(orphelines, &a)
 			continue
 		}
+		a.serie = serieDe(a.Etiquettes, &r.def)
 		r.alertes[a.Etiquettes.Hash()] = &a
+	}
+	for _, r := range m.regles {
+		r.recalerAlias() // règle changée pendant l'arrêt
 	}
 	if err := rows.Err(); err != nil {
 		return err
@@ -732,12 +746,22 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	// règle peu avant. Requête faite seulement pour ces règles (rares).
 	var recentes []string
 	if err == nil && def.Absence == AbsenceOuvrir && m.opt.DerniereDonnee != nil {
-		recentes = m.machinesRecentes(ctx, &def, expr, ts)
+		// Erreur (délai, limite de points) : traitée comme celle de la
+		// requête principale (journal, santé de la règle, état gardé). Avant,
+		// elle était tue et aucune alerte « données absentes » ne s'ouvrait.
+		recentes, err = m.machinesRecentes(ctx, &def, expr, ts)
 	}
 	duree := time.Since(t0)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.regles[def.Nom] != r {
+		// Règle retirée pendant la requête (Recharger appelé par la page des
+		// exclusions, en parallèle de la boucle) : ses alertes sont déjà
+		// fermées ; en ajouter une ici la laissait orpheline, jamais écrite
+		// ni fermée (revue du 17/12, SPEC § 232).
+		return nil, true
+	}
 	r.derniere, r.duree = ts, duree
 	r.tempsTotal += duree
 	r.nbEvaluation++
@@ -771,7 +795,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 			// supprimée / renommée (AgentMuet lit 24 h) : ignorée.
 			continue
 		}
-		h := etq.Hash()
+		h := r.cle(etq.Hash())
 		if vues[h] {
 			continue // deux séries donnent les mêmes étiquettes : une seule alerte
 		}
@@ -779,7 +803,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		a := r.alertes[h]
 		if a == nil {
 			a = &Alerte{Regle: r.def.Nom, Etiquettes: etq, Gravite: r.def.Gravite, Etat: EnAttente,
-				Debut: ts, ValeurMax: x.valeur, aEcrire: true}
+				Debut: ts, ValeurMax: x.valeur, aEcrire: true, serie: serieDe(etq, &r.def)}
 			r.alertes[h] = a
 		}
 		a.Valeur, a.vueLe, a.AbsenteDepuis = x.valeur, ts, time.Time{}
@@ -799,7 +823,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	}
 	for _, x := range resRetour {
 		etq := etiquettesAlerte(x.etq, &r.def)
-		h := etq.Hash()
+		h := r.cle(etq.Hash())
 		a := r.alertes[h]
 		if vues[h] || a == nil || a.Etat != Active || exclue(etq.Get("instance"), sauf, cibles) || m.retiree(etq) {
 			continue
@@ -852,7 +876,7 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 			etq := etiquettesAlerte(labels.FromStrings("instance", inst), &r.def)
 			a := &Alerte{Regle: r.def.Nom, Etiquettes: etq, Gravite: r.def.Gravite, Etat: Active,
 				Debut: derniere, ActiveLe: ts, Valeur: 0, ValeurDebut: 0, ValeurMax: 0,
-				AbsenteDepuis: derniere, vueLe: ts, aEcrire: true,
+				AbsenteDepuis: derniere, vueLe: ts, aEcrire: true, serie: serieDe(etq, &r.def),
 				Resume: inst + " : données absentes (règle " + r.def.Nom + ")"}
 			r.alertes[etq.Hash()] = a
 			evs = append(evs, Evenement{Type: "debut", Alerte: *a})
@@ -889,10 +913,10 @@ func (r *etatRegle) instanceEnAlerte(instance string) bool {
 // règle pendant le délai d'absence + 30 min avant ts. Une alerte « données
 // absentes » n'est ouverte que pour elles : une machine qui n'a jamais eu
 // ces métriques n'est pas concernée.
-func (m *Moteur) machinesRecentes(ctx context.Context, def *Regle, e parser.Expr, ts time.Time) []string {
+func (m *Moteur) machinesRecentes(ctx context.Context, def *Regle, e parser.Expr, ts time.Time) ([]string, error) {
 	noms := metriquesLues(e)
 	if len(noms) == 0 {
-		return nil
+		return nil, nil
 	}
 	for i, n := range noms {
 		noms[i] = regexp.QuoteMeta(n)
@@ -901,7 +925,7 @@ func (m *Moteur) machinesRecentes(ctx context.Context, def *Regle, e parser.Expr
 	expr := fmt.Sprintf(`group by (instance) (present_over_time({__name__=~%q}[%s]))`, strings.Join(noms, "|"), fenetre)
 	res, err := m.requete(ctx, expr, ts)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("machines ayant des données : %w", err)
 	}
 	out := make([]string, 0, len(res))
 	for _, x := range res {
@@ -909,7 +933,47 @@ func (m *Moteur) machinesRecentes(ctx context.Context, def *Regle, e parser.Expr
 			out = append(out, v)
 		}
 	}
-	return out
+	return out, nil
+}
+
+// serieDe : étiquettes de la série d'une alerte (sans alertname, severity
+// ni les étiquettes de la règle r). Une étiquette de la série masquée par
+// une étiquette de la règle est perdue : sans effet sur l'empreinte, la
+// règle la remet.
+func serieDe(etq labels.Labels, r *Regle) labels.Labels {
+	b := labels.NewBuilder(etq)
+	b.Del("alertname", "severity")
+	for k := range r.Etiquettes {
+		b.Del(k)
+	}
+	return b.Labels()
+}
+
+// cle (sous verrou) : clé de r.alertes pour une empreinte calculée avec la
+// règle actuelle (l'alerte d'avant un changement de la règle, s'il y en a une).
+func (r *etatRegle) cle(h uint64) uint64 {
+	if _, ok := r.alertes[h]; !ok {
+		if ancienne, ok := r.alias[h]; ok {
+			if _, ok := r.alertes[ancienne]; ok {
+				return ancienne
+			}
+		}
+	}
+	return h
+}
+
+// recalerAlias (sous verrou) : alias des alertes en cours dont les
+// étiquettes ne sont plus celles que donnerait la règle actuelle.
+func (r *etatRegle) recalerAlias() {
+	r.alias = nil
+	for h, a := range r.alertes {
+		if nh := etiquettesAlerte(a.serie, &r.def).Hash(); nh != h {
+			if r.alias == nil {
+				r.alias = map[uint64]uint64{}
+			}
+			r.alias[nh] = h
+		}
+	}
 }
 
 // etiquettesAlerte : étiquettes de la série sans __name__, + celles de la
