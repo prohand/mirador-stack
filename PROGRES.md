@@ -3708,6 +3708,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesure : moins de calcul (une évaluation de règle et 1 à 2 requêtes
   évitées) ; rien à mesurer de plus sur le VPS.
 
+## Revue des bugs du 17/12, toutes les parties (SPEC § 232) **[À valider]**
+
+- Relecture complète en six parties ; 30 bugs corrigés (+ la retouche du § 231), aucun critique.
+- Les plus importants : fin d'alerte instable perdue, fausse fin au
+  changement de gravité d'une règle, recherche de logs bloquée pendant
+  une sauvegarde, règles de modèles personnels supprimées, NetFlow sans
+  2FA, token NetFlow qui suivait les redirections, direct coupé en
+  connexion unique.
+- Chaque correction a son test ; toute la suite passe (`go vet`, `go test`).
+- Mesure : pas de coût mesurable (boucles sur quelques dizaines
+  d'éléments, une lecture de l'historique au démarrage). À vérifier sur
+  le VPS après déploiement : carte « Temps de calcul » inchangée.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
