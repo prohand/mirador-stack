@@ -67,6 +67,21 @@ func (p *perimetreReq) voit(machine string) bool {
 	return p == nil || p.machines[machine]
 }
 
+// voitIncident : toutes les alertes de l'incident touchent une machine du
+// périmètre (une alerte sans machine, sonde ou service seuls, n'en fait
+// pas partie). Toujours vrai sans périmètre.
+func (p *perimetreReq) voitIncident(inc *incident) bool {
+	if p == nil {
+		return true
+	}
+	for _, a := range inc.Alertes {
+		if a.Machine == "" || !p.voit(a.Machine) {
+			return false
+		}
+	}
+	return true
+}
+
 // cle : préfixe des caches partagés entre comptes (résultat différent selon
 // le périmètre) ; vide sans périmètre.
 func (p *perimetreReq) cle() string {

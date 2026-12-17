@@ -38,7 +38,8 @@ func (c *Console) gardeFlux(q *req) func() bool {
 }
 
 // fluxValable : même règle que proteger (session en mémoire, non expirée,
-// compte actif de même génération, 2FA présente).
+// compte actif de même génération, 2FA présente ou connexion unique d'un
+// compte lecture lié : sessionPermise, commune aux deux).
 func (c *Console) fluxValable(q *req) bool {
 	t := c.maintenant()
 	s := c.sessions.LireEmpreinte(q.s.Empreinte)
@@ -46,5 +47,5 @@ func (c *Console) fluxValable(q *req) bool {
 		return false
 	}
 	u, err := c.compte(q.r.Context(), s.UtilisateurID, t)
-	return err == nil && !u.Desactive && u.Generation == s.Generation && u.TOTP != ""
+	return err == nil && sessionPermise(s, u)
 }

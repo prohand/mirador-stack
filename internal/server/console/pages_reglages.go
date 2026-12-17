@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"maps"
 	"mirador-stack/internal/server/ingestion"
@@ -767,7 +768,35 @@ func (c *Console) telechargerSauvegarde(q *req) {
 	q.w.Header().Set("Content-Disposition", `attachment; filename="`+nom+`"`)
 	q.w.Header().Set("Cache-Control", "no-store")
 	q.w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(q.w, q.r, nom, info.ModTime(), f)
+	envoyerFichier(q.w, q.r, nom, info.ModTime(), f)
+}
+
+// delaiMorceau : temps laissé au navigateur pour recevoir chaque morceau
+// (32 Kio au plus) d'un gros téléchargement.
+const delaiMorceau = time.Minute
+
+// envoyerFichier : http.ServeContent pour un gros fichier (sauvegarde, MSI).
+// Le serveur coupe toute réponse après 60 s (délai d'écriture, contre les
+// clients lents) : une sauvegarde de plusieurs Go sur une liaison lente
+// arrivait tronquée (revue du 17/12). Ici, le délai est renouvelé avant
+// chaque morceau, comme les flux en direct : un client qui lit, même
+// lentement, reçoit tout ; un client qui ne lit plus est coupé au bout
+// d'une minute (pas de connexion retenue sans fin).
+func envoyerFichier(w http.ResponseWriter, r *http.Request, nom string, modif time.Time, f io.ReadSeeker) {
+	http.ServeContent(ecrivainPatient{ResponseWriter: w, rc: http.NewResponseController(w)}, r, nom, modif, f)
+}
+
+// ecrivainPatient : renouvelle le délai d'écriture avant chaque morceau.
+// Il n'expose que Header, Write et WriteHeader : io.Copy passe donc bien
+// par Write, morceau par morceau.
+type ecrivainPatient struct {
+	http.ResponseWriter
+	rc *http.ResponseController
+}
+
+func (e ecrivainPatient) Write(p []byte) (int, error) {
+	_ = e.rc.SetWriteDeadline(time.Now().Add(delaiMorceau))
+	return e.ResponseWriter.Write(p)
 }
 
 func (c *Console) postSauvegardes(q *req) {

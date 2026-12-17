@@ -817,7 +817,7 @@ func (c *Console) telechargerMSI(q *req) {
 	q.w.Header().Set("Content-Type", "application/x-msi")
 	q.w.Header().Set("Content-Disposition", `attachment; filename="mirador-agent-windows-amd64.msi"`)
 	q.w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(q.w, q.r, "", info.ModTime(), fd)
+	envoyerFichier(q.w, q.r, "", info.ModTime(), fd) // délai renouvelé : client lent
 }
 
 // definirEtiquettes : site et type pris dans les listes (Réglages › Sites et
@@ -1271,6 +1271,9 @@ var actionsMachine2FA = map[string]bool{"token": true, "revoquer": true, "suppri
 	"maj_forcer": true,
 	// Syslog et certificat d'un collecteur (SPEC § 23.14).
 	"syslog": true, "syslog_retirer": true, "certificat_renouveler": true,
+	// NetFlow d'un collecteur (SPEC § 146) : écoute et pare-feu autorisés à
+	// envoyer, comme le syslog (oubliés jusqu'ici : modifiables sans code).
+	"netflow": true, "netflow_retirer": true, "exportateur_ajouter": true, "exportateur_retirer": true,
 	// SNMP et sondes d'un collecteur (SPEC § 23.15).
 	"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
 	"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,

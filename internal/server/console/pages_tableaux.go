@@ -55,10 +55,21 @@ func (c *Console) instant(ctx context.Context, expr string, t time.Time) ([]aler
 	// Compte limité (SPEC § 176) : son résultat (filtré) n'est jamais servi à
 	// un autre compte, ni l'inverse.
 	cle := perimetreDe(ctx).cle() + expr
+	// Heure passée (cause probable d'une alerte d'hier, SPEC § 98) : l'heure
+	// fait partie de la clé, sinon le résultat de « maintenant » était servi
+	// pour une autre heure, et l'inverse (revue du 17/12). Près de
+	// maintenant (moins d'une minute), la clé reste l'expression seule :
+	// deux pages ouvertes à quelques secondes d'écart partagent le calcul.
+	maintenant := c.maintenant()
+	if t.Before(maintenant.Add(-time.Minute)) {
+		cle += "\x00@" + strconv.FormatInt(t.Unix(), 10)
+	}
 	c.cache.mu.Lock()
 	e, ok := c.cache.tout[cle]
 	c.cache.mu.Unlock()
-	if ok && t.Before(e.expire) {
+	// Expiration sur l'horloge réelle, pas sur t (une heure passée donnait
+	// une entrée déjà expirée, ou valable bien trop longtemps).
+	if ok && maintenant.Before(e.expire) {
 		return e.ech, e.err
 	}
 	ech, err := c.lecteur.Instant(ctx, expr, t)
@@ -72,7 +83,7 @@ func (c *Console) instant(ctx context.Context, expr string, t time.Time) ([]aler
 	if len(c.cache.tout) >= cacheRequetesMax {
 		c.cache.tout = map[string]entreeRequete{}
 	}
-	c.cache.tout[cle] = entreeRequete{ech: ech, err: err, expire: t.Add(dureeCacheRequete)}
+	c.cache.tout[cle] = entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete)}
 	c.cache.mu.Unlock()
 	return ech, err
 }

@@ -264,7 +264,14 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	return c, nil
 }
 
-func (c *Console) maintenant() time.Time { return c.opt.Maintenant() }
+// maintenant : horloge de la console ; sans horloge (console construite à
+// la main dans un test), l'heure réelle.
+func (c *Console) maintenant() time.Time {
+	if c.opt.Maintenant == nil {
+		return time.Now()
+	}
+	return c.opt.Maintenant()
+}
 
 // preparerPremierAdmin : aucun compte par défaut (brief). Tant qu'aucun
 // compte n'existe, un jeton aléatoire, valable jusqu'au prochain démarrage,
@@ -469,6 +476,24 @@ func (c *Console) lecture(f gestionnaire) http.HandlerFunc {
 	return c.protegerP(auth.RoleLecture, false, f)
 }
 
+// sessionPermise : le compte permet-il encore cette session ? Règle unique
+// des pages (protegerP) et des flux en direct (fluxValable) : avant, les
+// flux exigeaient toujours une 2FA et coupaient au bout de 10 s la session
+// de connexion unique d'un compte lecture sans 2FA, que les pages acceptent
+// (revue du 17/12).
+func sessionPermise(s *auth.Session, u auth.Utilisateur) bool {
+	// Session ouverte par la connexion unique sans la 2FA de mirador
+	// (SPEC § 177) : seulement pour un compte lecture encore lié (lien
+	// retiré ou compte passé admin = session fermée), que le compte ait
+	// une 2FA ou non. Revue du 10/12 (SPEC § 181) : avant, un compte
+	// promu admin qui avait une 2FA gardait cette session, sans avoir
+	// donné de code.
+	oidcRefuse := s.ParOIDC && (u.SujetOIDC == "" || u.Role != auth.RoleLecture)
+	// Sans 2FA créée : seulement une telle session de connexion unique.
+	sansDeuxFA := u.TOTP == "" && !s.ParOIDC
+	return !u.Desactive && u.Generation == s.Generation && !sansDeuxFA && !oidcRefuse
+}
+
 // limite : page de lecture ouverte aussi aux comptes limités à un site ou à
 // un groupe (SPEC § 176). Elle ne doit lire les machines, métriques, logs et
 // alertes que par les points de passage filtrés (voir perimetre.go).
@@ -513,16 +538,7 @@ func (c *Console) protegerP(role string, ouvertLimite bool, f gestionnaire) http
 			return
 		}
 		u, err := c.compte(r.Context(), q.s.UtilisateurID, t)
-		// Session ouverte par la connexion unique sans la 2FA de mirador
-		// (SPEC § 177) : seulement pour un compte lecture encore lié (lien
-		// retiré ou compte passé admin = session fermée), que le compte ait
-		// une 2FA ou non. Revue du 10/12 (SPEC § 181) : avant, un compte
-		// promu admin qui avait une 2FA gardait cette session, sans avoir
-		// donné de code.
-		oidcRefuse := q.s.ParOIDC && (u.SujetOIDC == "" || u.Role != auth.RoleLecture)
-		// Sans 2FA créée : seulement une telle session de connexion unique.
-		sansDeuxFA := u.TOTP == "" && !q.s.ParOIDC
-		if err != nil || u.Desactive || u.Generation != q.s.Generation || sansDeuxFA || oidcRefuse {
+		if err != nil || !sessionPermise(q.s, u) {
 			c.sessions.Supprimer(q.s.Empreinte)
 			c.versConnexion(w, r)
 			return
