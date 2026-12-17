@@ -3917,6 +3917,14 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   « Réussies (24 h) » corrigé. Coût : + 1 requête PromQL par page, agent
   inchangé. Serveur, agents Linux des PBS et agents Windows à mettre à
   jour.
+- **Sauvegardes, améliorations du 17/12 (SPEC § 236.10, à valider)** :
+  vérification et nettoyage PBS rangés dans Stockage (plus proposés comme
+  sauvegardes) ; section « Dernière copie par VM ou machine » (groupes
+  PBS + vzdump : quand, où, combien de copies) ; rapport de la semaine
+  des sauvegardes, désactivable (case sur la page, jour, heure, coupé avec
+  le module). Mesure 1 000 VM × 2 datastores : page 62 ms (dont 54 ms la
+  nouvelle section), 114 Kio ; rapport 54 ms une fois par semaine ; agent
+  inchangé. Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

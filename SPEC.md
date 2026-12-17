@@ -17688,3 +17688,62 @@ séries) par ouverture de la page et de la fiche d'un PBS ; agent : une
 lecture de plus du même fichier `datastore.cfg` (≤ 256 Kio) toutes les
 15 min. Menaces : rien de nouveau (clé de configuration posée par le
 serveur seul, jamais saisie ; lecture seule d'un fichier déjà lu).
+
+### 236.10 Améliorations choisies le 17/12 **[Fait, à valider]**
+
+Trois idées retenues par l'utilisateur (« Vérif. et GC PBS rangés,
+Dernière copie par VM, Rapport hebdo »), publiées ensemble.
+
+- **Vérification et nettoyage PBS rangés dans Stockage.** Les tâches
+  `verificationjob`, `verify`, `garbage_collection`, `prunejob`, `prune`
+  d'un PBS ne sont plus proposées comme sauvegardes (ce sont de
+  l'entretien). Deux colonnes dans « Stockage des sauvegardes » :
+  « Vérification » et « Nettoyage » (dernière exécution de chaque
+  datastore : OK ou en échec, et quand ; « — » si aucune). Le datastore est
+  le début de l'identifiant de la tâche (`principal:v-1` → `principal`).
+- **Dernière copie par VM ou machine** (section `#copies`). Une ligne par
+  VM (`vm/100`), conteneur (`ct/105`) ou machine (`host/nas`) : dernière
+  copie complète, où (« pbs1 / principal », « nfs (pve1) »), nombre
+  d'endroits, état. Sources, déjà là : groupes des datastores PBS (une
+  copie par datastore ; nom = commentaire du groupe, sinon nom de
+  l'invité Proxmox s'il est unique dans le parc) et VM des sauvegardes
+  Proxmox VE (vzdump). Une sauvegarde vzdump ne compte comme copie que si
+  la VM n'a aucun groupe PBS suivi (sinon elle va presque toujours vers ce
+  PBS : la date du groupe fait foi ; mirador ne connaît pas le type des
+  stockages Proxmox). États : dernier essai en échec, aucune copie
+  complète, en retard (> 36 h), ancienne (> 8 jours, sans doute une VM
+  supprimée), OK. Problèmes d'abord, puis ordre naturel des noms. La
+  recherche de la page et l'onglet « en problème » s'appliquent ; le site
+  non (une VM n'en a pas). 300 lignes au plus, la recherche réduit.
+- **Rapport de la semaine des sauvegardes**, **désactivable** (demande du
+  17/12) : carte « Rapport de la semaine » de la page Sauvegardes, case
+  « Envoyer le rapport », jour, heure (lundi 8 h 30 d'office, après le
+  résumé de 8 h), « Envoyer maintenant ». Coupé aussi quand le module
+  Sauvegardes est décoché. Un message d'information (canaux de l'info,
+  sans son, mode ombre respecté) : nombre de sauvegardes et réussies sur
+  24 h, puis seulement ce qui pose question (en échec, en retard, durée
+  ou taille inhabituelle, VM sans copie récente, VM et machines sans
+  sauvegarde, datastores presque pleins, pleins bientôt ou dont la
+  vérification ou le nettoyage a échoué, base du serveur non sauvegardée
+  ou en retard), 3 noms par ligne puis « … » ; « Rien à signaler » sinon ;
+  lien vers `/backups`. Même mécanique que le résumé de la semaine (un
+  envoi par jour réglé, noté avant l'envoi : un échec n'est pas répété
+  chaque minute ; un serveur redémarré après l'heure l'envoie à son
+  retour). Réglage à part (`sauvegardes.rapport`), audité.
+
+Coût : page Sauvegardes, 2 requêtes instantanées de plus (groupes PBS,
+noms des invités). Mesure (`TestMesureSauvegardes`, 1 000 VM dans 2
+datastores, 2 000 groupes) : page 62 ms (avant : quelques ms), dont
+54 ms pour cette section, presque tout dans la lecture de la base de
+séries ; 114 Kio (300 lignes) ; recherche « vm-512 » : 24 Kio. Pour un
+parc de quelques dizaines de VM : quelques ms. Mémoire : passagère (une
+ligne par VM le temps de la page). Si un jour c'est trop lent : garder la
+liste 1 min en cache, comme les autres pages lourdes. Rapport : une lecture de la page par semaine, une
+requête SQL par minute (jour du dernier envoi) seulement le jour réglé
+après l'heure. Rien de nouveau côté agent.
+
+Menaces : le rapport part sur les canaux déjà réglés (même confiance que
+le résumé de la semaine) ; il cite des noms de VM et de machines, comme
+les alertes. Réglage modifiable par un administrateur seulement (jeton
+CSRF, sans secret, pas de code 2FA, comme le résumé). Pas de nouvelle
+entrée réseau ni de nouvelle donnée stockée hormis le réglage.

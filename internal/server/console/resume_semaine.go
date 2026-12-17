@@ -97,7 +97,16 @@ func (c *Console) tourResume(ctx context.Context, t time.Time) {
 	if c.informer == nil {
 		return
 	}
-	r := c.lireResume(ctx)
+	if c.moment(ctx, t, c.lireResume(ctx), cleResumeDernier, "résumé de la semaine") {
+		c.informer(ctx, "resume-semaine", c.texteResume(ctx, t))
+	}
+}
+
+// moment : est-ce le moment d'un envoi hebdomadaire (jour réglé, heure
+// passée, pas encore envoyé ce jour-là) ? Si oui, le jour est noté avant
+// l'envoi : un envoi raté n'est pas répété toutes les minutes. Sert au
+// résumé de la semaine et au rapport des sauvegardes (SPEC § 236.10).
+func (c *Console) moment(ctx context.Context, t time.Time, r ReglageResume, cleDernier, quoi string) bool {
 	l := t.In(fuseau.Load())
 	jour := int(l.Weekday())
 	if jour == 0 {
@@ -105,21 +114,20 @@ func (c *Console) tourResume(ctx context.Context, t time.Time) {
 	}
 	h, m, _ := heureMinute(r.Heure)
 	if !r.Actif || jour != r.Jour || l.Hour()*60+l.Minute() < h*60+m {
-		return
+		return false
 	}
 	aujourdhui := l.Format("2006-01-02")
 	var dernier string
-	_ = c.db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleResumeDernier).Scan(&dernier)
+	_ = c.db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleDernier).Scan(&dernier)
 	if dernier == aujourdhui {
-		return
+		return false
 	}
-	// Noté avant l'envoi : un envoi raté n'est pas répété toutes les minutes.
 	if _, err := c.db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, 'mirador')
-		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleResumeDernier, aujourdhui, t.Unix()); err != nil {
-		c.journal.Error("résumé de la semaine", "erreur", err)
-		return
+		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le`, cleDernier, aujourdhui, t.Unix()); err != nil {
+		c.journal.Error(quoi, "erreur", err)
+		return false
 	}
-	c.informer(ctx, "resume-semaine", c.texteResume(ctx, t))
+	return true
 }
 
 // accorderL : accorder dans une langue (en anglais : texte traduit, puis

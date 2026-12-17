@@ -21,7 +21,11 @@ func TestReconnue(t *testing.T) {
 		{"pve", "vzdump", "Proxmox VE", true},
 		{"pve", "vzdump 101", "Proxmox VE", true},
 		{"pve", "qmstart 101", "", false},
-		{"pbs", "garbage_collection principal", "Proxmox Backup Server", true},
+		{"pbs", "garbage_collection principal", "", false}, // entretien : rangé dans Stockage
+		{"pbs", "verificationjob store1:v-1a2b", "", false},
+		{"pbs", "prunejob store1:p-1", "", false},
+		{"pbs", "backup store1:vm/100", "Proxmox Backup Server", true},
+		{"pbs", "syncjob distant:store1:s-1", "Proxmox Backup Server", true}, // copie vers un autre PBS
 		{"systemd", "restic-backup.timer", "restic", true},
 		{"systemd", "resticprofile-backup@maison.timer", "resticprofile", true},
 		{"systemd", "borgmatic.timer", "borgmatic", true},
@@ -130,5 +134,23 @@ func TestSignalTaille(t *testing.T) {
 	ts, _ = Lister(ctx, db)
 	if _, ok := ts[0].Releve.Taille(); ok || ts[0].Releve.AvecFich {
 		t.Errorf("taille gardée à tort : %+v", ts[0].Releve)
+	}
+}
+
+// Entretien d'un datastore PBS : genre et datastore lus dans le nom.
+func TestMaintenancePBS(t *testing.T) {
+	for nom, attendu := range map[string][2]string{
+		"garbage_collection store1":     {EntretienGC, "store1"},
+		"verificationjob store1:v-1a2b": {EntretienVerif, "store1"},
+		"verify s3-offsite":             {EntretienVerif, "s3-offsite"},
+		"prunejob local:p-9":            {EntretienElagage, "local"},
+	} {
+		g, ds, ok := MaintenancePBS(nom)
+		if !ok || g != attendu[0] || ds != attendu[1] {
+			t.Errorf("%s : %q %q %v", nom, g, ds, ok)
+		}
+	}
+	if _, _, ok := MaintenancePBS("backup store1:vm/100"); ok {
+		t.Error("backup pris pour de l'entretien")
 	}
 }
