@@ -3840,6 +3840,11 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   (banc : 0,51 → 0,37 % d'un cœur) ; bloc « Règles les plus coûteuses »
   sur la page Règles. « Site web silencieux » corrigé pour les sites peu
   visités (SPEC § 223). Serveur seul à mettre à jour.
+- (0.11.0 et 0.11.1, 16 et 17/12 : voir les notes des Releases GitHub.)
+- **0.12.0** (17/12, PR #180) : onglet **Mises à jour système** sous
+  Machines (SPEC § 233) : paquets en attente par machine ou par paquet,
+  « En attente depuis », commande à copier, pastille des mises à jour de
+  sécurité. Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
