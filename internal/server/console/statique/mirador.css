@@ -859,6 +859,26 @@ html.mur-tres-dense body.ecran-mural { font-size: clamp(12px, .78vw, 26px); padd
 html.mur-tres-dense .mur-compteur b { font-size: 2.2em; }
 html.mur-tres-dense .mur-saines { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: .4em; }
 html.mur-tres-dense .mur-saines .mur-nom { font-size: .9em; }
+/* Grand parc (SPEC § 235.7). Étape 3 : les étiquettes des machines sans
+   souci qui dépassent sont cachées (« … N de plus », ecran-mural.js) ; s'il
+   n'en tient aucune : un seul compteur à leur place. */
+.mur-saines-resume { display: none; margin: 0; font-size: 1.1em; color: var(--doux); }
+.mur-saines-resume b { color: var(--ok); font-size: 1.3em; }
+html.mur-resume .mur-saines { display: none; }
+html.mur-resume .mur-saines-resume { display: block; }
+/* Étape 4 : beaucoup de machines à regarder : petites tuiles (nom et état). */
+html.mur-regarder-dense .mur-a-regarder { grid-template-columns: repeat(auto-fill, minmax(10em, 1fr)); gap: .5em; }
+html.mur-regarder-dense .mur-a-regarder .mur-machine { padding: .35em .7em; gap: 0; }
+html.mur-regarder-dense .mur-a-regarder .mur-machine > :not(.mur-nom):not(.mur-etat) { display: none; }
+html.mur-regarder-dense .mur-a-regarder .mur-nom { font-size: 1em; }
+html.mur-regarder-dense .mur-a-regarder .mur-etat { font-size: .75em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Étape 5 : encore trop : le nom seul. */
+html.mur-regarder-serre .mur-a-regarder { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: .4em; }
+html.mur-regarder-serre .mur-a-regarder .mur-etat { display: none; }
+/* Dernier recours : les tuiles qui dépassent sont cachées, « … N de plus ». */
+.mur-machine[hidden] { display: none; }
+.mur-reste { margin: -.3em 0 .7em; font-size: 1em; color: var(--erreur); font-weight: 600; }
+.mur-reste-saines { margin: .5em 0 0; color: var(--doux); font-weight: 500; }
 /* Âge de la dernière mise à jour (recharge-page.js, SPEC § 182) : orange au-delà de 2 min. */
 .maj-age:not(:empty)::before { content: " · "; }
 .maj-age.vieux { color: var(--attention); font-weight: 600; }

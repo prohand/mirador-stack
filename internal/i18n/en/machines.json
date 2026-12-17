@@ -368,6 +368,7 @@
   "Jamais vue": "Never seen",
   "certificat le plus proche": "nearest certificate",
   "sondes OK": "probes OK",
+  "%s sans souci": "%s with no issue",
   "au plus %d machines par action": "at most %d machines per action",
   "machine %q inconnue ou pas approuvée": "machine %q unknown or not approved",
   "aucune machine cochée": "no machine selected",

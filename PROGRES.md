@@ -3888,6 +3888,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   besoin), bouton Plein écran. Mesuré : page 5,0 → 8,1 Ko toutes les
   30 s, temps de calcul inchangé (≈ 6 ms), aucune requête de plus.
   Serveur seul à mettre à jour.
+  Grand parc essayé (§ 235.7) : 158 et 408 machines, saines puis toutes
+  muettes, en 1920 et 1280 : jamais de défilement (étiquettes, puis
+  « … N de plus »), tri naturel des noms ; page 31 Ko / 11 ms pour 158
+  machines, 75 Ko / 16 ms pour 408.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

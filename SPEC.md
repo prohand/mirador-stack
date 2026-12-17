@@ -17363,6 +17363,37 @@ rangée dans Machines.
   la page y est déjà) ; curseur caché après 3 s sans bouger la souris.
 - Sans JavaScript : la page reste lisible et défile.
 
+### 235.7 Grand parc (question du 17/12 : « avec beaucoup de machines ? »)
+
+Essayé sur la démo avec 158 et 408 machines, toutes saines puis toutes
+muettes (pire cas, avec 7 alertes en cours), en 1920 × 1080 et 1280 × 800 :
+la page ne défile jamais.
+
+- Noms dans l'ordre **naturel** sur le mur : srv-9 avant srv-10 et
+  srv-100 (avant : srv-10, srv-100, srv-101… srv-11).
+- Serrage par étapes (`ecran-mural.js`), arrêté dès que tout tient :
+  1. machines sans souci réduites à leur nom ;
+  2. tout un peu plus petit ;
+  3. étiquettes sans souci qui dépassent cachées, « … 252 de plus (406
+     en tout) » ; s'il n'en tient aucune : « 406 machines sans souci » ;
+  4. machines à regarder en petites tuiles (nom et état) ;
+  5. machines à regarder réduites à leur nom ;
+  6. tuiles à regarder qui dépassent cachées, « … 342 de plus (408 en
+     tout) » en rouge.
+- Les compteurs, le bandeau et les alertes en cours (8 au plus) restent
+  toujours en entier : ce sont eux qu'on lit de loin.
+- Calcul dans le navigateur : 25 à 47 ms toutes les 30 s (recherche par
+  moitiés : une dizaine de mises en page, pas une par machine).
+
+| Machines | Page HTML | Calcul serveur |
+|---|---|---|
+| 20 | 8,1 Ko | 6 ms |
+| 158 | 31 Ko | 11 ms |
+| 408 | 75 Ko | 16 ms |
+
+Environ 180 octets par machine, toutes les 30 s par écran : 2,5 Ko/s pour
+408 machines, sans souci pour le réseau ni le serveur.
+
 ### 235.5 Coût (mesuré sur la démo, 20 machines, 41 sondes)
 
 | Mesure | Avant | Après |
@@ -17381,5 +17412,5 @@ d'ensemble, aucun formulaire. Le script n'envoie rien et ne lit que la
 page (CSP `script-src 'self'`, pas de script en ligne). Conseil
 inchangé : un compte en **lecture seule** pour l'écran au mur.
 
-Tests : `TestEcranMuralMuette`, `TestGourmandsChaleurMur`,
-`TestMurPrisesEnCharge`, `TestMenuEcranMural`.
+Tests : `TestEcranMuralMuette`, `TestComparerNaturel`,
+`TestGourmandsChaleurMur`, `TestMurPrisesEnCharge`, `TestMenuEcranMural`.

@@ -2,10 +2,9 @@
 // ecran-mural.js : confort de l'écran mural (/wall), SPEC § 235.
 //
 //  - Tout tient à l'écran, sans défiler (un écran au mur n'a pas de souris
-//    pour descendre) : si la page dépasse, les machines sans souci sont
-//    réduites à leur nom (classe « mur-dense » sur <html>), puis, si ça
-//    dépasse encore, tout est un peu plus petit (« mur-tres-dense »). Les
-//    machines à regarder gardent leur grande tuile. Recalculé après chaque
+//    pour descendre) : la page est serrée par étapes (classes sur <html>,
+//    voir « etapes » plus bas), les machines sans souci d'abord, celles à
+//    regarder en dernier (SPEC § 235.4, § 235.7). Recalculé après chaque
 //    rechargement en fond (événement « mirador:recharge » de
 //    recharge-page.js) et quand la fenêtre change de taille.
 //    Petit écran (téléphone) : rien n'est serré, on peut défiler.
@@ -21,11 +20,56 @@
   // trop : la page dépasse la hauteur de la fenêtre.
   function trop() { return racine.scrollHeight > window.innerHeight + 1; }
 
+  // Étapes de serrage, dans l'ordre : on s'arrête dès que tout tient.
+  //  1. mur-dense : machines sans souci réduites à leur nom ;
+  //  2. mur-tres-dense : tout un peu plus petit ;
+  //  3. étiquettes sans souci qui dépassent cachées, « … N de plus » ;
+  //     s'il n'en tient aucune : mur-resume, « N machines sans souci » ;
+  //  4. mur-regarder-dense : machines à regarder en petites tuiles (nom, état) ;
+  //  5. mur-regarder-serre : machines à regarder réduites à leur nom ;
+  //  6. tuiles à regarder qui dépassent cachées, « … N de plus ».
+  function etape(classe) { if (trop()) { racine.classList.add(classe); } }
+
+  // tronquer : garde autant de tuiles que possible (les premières), cache
+  // les autres et l'écrit dans texte (« … N de plus (M en tout) »).
+  // Recherche par moitiés : peu de calculs de mise en page, même avec des
+  // centaines de machines. Renvoie le nombre de tuiles gardées.
+  function tronquer(tuiles, texte) {
+    if (!trop() || !texte || !tuiles.length) { return tuiles.length; }
+    texte.hidden = false;
+    function garder(n) {
+      for (var j = 0; j < tuiles.length; j++) { tuiles[j].hidden = j >= n; }
+      texte.textContent = texte.getAttribute("data-txt").replace("%d", String(tuiles.length - n)).replace("%d", String(tuiles.length));
+    }
+    var bas = 0, haut = tuiles.length - 1;
+    while (bas < haut) {
+      var milieu = Math.ceil((bas + haut) / 2);
+      garder(milieu);
+      if (trop()) { haut = milieu - 1; } else { bas = milieu; }
+    }
+    garder(bas);
+    return bas;
+  }
+
   function ajuster() {
-    racine.classList.remove("mur-dense", "mur-tres-dense");
+    racine.classList.remove("mur-dense", "mur-tres-dense", "mur-resume", "mur-regarder-dense", "mur-regarder-serre");
+    var regarder = document.querySelectorAll(".mur-a-regarder .mur-machine");
+    var saines = document.querySelectorAll(".mur-saines .mur-machine");
+    var resteRegarder = document.querySelector("[data-mur-reste]");
+    var resteSaines = document.querySelector("[data-mur-reste-saines]");
+    [regarder, saines].forEach(function (l) { for (var i = 0; i < l.length; i++) { l[i].hidden = false; } });
+    if (resteRegarder) { resteRegarder.hidden = true; }
+    if (resteSaines) { resteSaines.hidden = true; }
     if (window.innerWidth <= 700) { return; }
-    if (trop()) { racine.classList.add("mur-dense"); }
-    if (trop()) { racine.classList.add("mur-tres-dense"); }
+    etape("mur-dense");
+    etape("mur-tres-dense");
+    if (tronquer(saines, resteSaines) === 0 && saines.length) {
+      if (resteSaines) { resteSaines.hidden = true; }
+      racine.classList.add("mur-resume");
+    }
+    etape("mur-regarder-dense");
+    etape("mur-regarder-serre");
+    tronquer(regarder, resteRegarder);
   }
 
   // Plein écran : bouton visible seulement s'il sert à quelque chose.

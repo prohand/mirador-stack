@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}
-{{/* Écran mural (SPEC § 31, § 37.3, § 235). Lisible de loin : tailles en « em » sur une base qui suit la largeur de l'écran ; ecran-mural.js serre les tuiles si tout ne tient pas sans défiler. */}}
+{{/* Écran mural (SPEC § 31, § 37.3, § 235). Lisible de loin : tailles en « em » sur une base qui suit la largeur de l'écran ; ecran-mural.js serre la page par étapes si tout ne tient pas sans défiler (SPEC § 235.4, § 235.7). */}}
 <header class="mur-tete"><span class="mur-logo">mirador</span><span class="mur-heure"><b>{{$d.Heure}}</b> {{$d.Jour}}</span>
 <span class="mur-outils"><button type="button" class="mur-bouton" data-plein-ecran hidden>{{t "Plein écran"}}</button><a class="mur-sortir" href="/">{{t "Quitter l'écran mural"}}</a></span></header>
 {{/* Compteurs : « muettes » rangé dans la case Machines ; Sondes et Certificats comme sur la vue d'ensemble (SPEC § 235.2). */}}
@@ -22,7 +22,10 @@
 {{if gt (len $d.Prises) 6}}<p class="mur-plus">{{tf "… %d de plus (%d en tout)" (sub (len $d.Prises) 6) (len $d.Prises)}}</p>{{end}}</section>{{end}}
 {{/* Tuiles en deux grilles : machines à regarder (grandes tuiles), puis les autres, réduites à leur nom quand l'écran est plein (mur-dense). */}}
 <section class="mur-machines mur-a-regarder">{{range $d.Parc}}{{if .ARegarderMur}}{{template "mur-tuile" .}}{{end}}{{end}}</section>
+<p class="mur-reste" data-mur-reste data-txt="{{t "… %d de plus (%d en tout)"}}" hidden></p>
 <section class="mur-machines mur-saines">{{range $d.Parc}}{{if not .ARegarderMur}}{{template "mur-tuile" .}}{{end}}{{end}}</section>
+<p class="mur-reste mur-reste-saines" data-mur-reste-saines data-txt="{{t "… %d de plus (%d en tout)"}}" hidden></p>
+{{if $d.NbSaines}}<p class="mur-saines-resume"><b>{{$d.NbSaines}}</b> {{tf "%s sans souci" (accord $d.NbSaines "machine(s)")}}</p>{{end}}
 <p class="mur-pied">{{t "Rechargé toutes les 30 secondes"}} · {{.Utilisateur}}<span class="maj-age" data-maj-age data-txt-age="{{t "mis à jour il y a %s"}}" data-txt-erreur="{{t "serveur injoignable : nouvel essai bientôt"}}" data-txt-session="{{t "session expirée : se reconnecter"}}"></span></p>
 {{end}}
 {{/* Une jauge de tuile : nom, barre colorée (vert, orange dès 70 %, rouge dès 85 %), valeur. Pas de valeur : barre vide et « — ». */}}
