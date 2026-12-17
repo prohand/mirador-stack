@@ -17363,6 +17363,24 @@ rangée dans Machines.
   la page y est déjà) ; curseur caché après 3 s sans bouger la souris.
 - Sans JavaScript : la page reste lisible et défile.
 
+### 235.5 Coût (mesuré sur la démo, 20 machines, 41 sondes)
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Page HTML (toutes les 30 s par écran) | 5,0 Ko | 8,1 Ko (jauges) |
+| Temps de calcul de la page | 5,7 ms | 6,0 ms (écart dans le bruit) |
+| Requêtes de plus côté serveur | — | aucune (mêmes données que la vue d'ensemble) |
+| Navigateur | — | 1 script de 3 Ko ; 2 mesures de hauteur toutes les 30 s |
+
+Objectifs serveur inchangés (rien en tâche de fond).
+
+### 235.6 Menaces
+
+Rien de nouveau : page en lecture seule, même droit que la vue
+d'ensemble, aucun formulaire. Le script n'envoie rien et ne lit que la
+page (CSP `script-src 'self'`, pas de script en ligne). Conseil
+inchangé : un compte en **lecture seule** pour l'écran au mur.
+
 ### 235.7 Grand parc (question du 17/12 : « avec beaucoup de machines ? »)
 
 Essayé sur la démo avec 158 et 408 machines, toutes saines puis toutes
@@ -17393,24 +17411,6 @@ la page ne défile jamais.
 
 Environ 180 octets par machine, toutes les 30 s par écran : 2,5 Ko/s pour
 408 machines, sans souci pour le réseau ni le serveur.
-
-### 235.5 Coût (mesuré sur la démo, 20 machines, 41 sondes)
-
-| Mesure | Avant | Après |
-|---|---|---|
-| Page HTML (toutes les 30 s par écran) | 5,0 Ko | 8,1 Ko (jauges) |
-| Temps de calcul de la page | 5,7 ms | 6,0 ms (écart dans le bruit) |
-| Requêtes de plus côté serveur | — | aucune (mêmes données que la vue d'ensemble) |
-| Navigateur | — | 1 script de 3 Ko ; 2 mesures de hauteur toutes les 30 s |
-
-Objectifs serveur inchangés (rien en tâche de fond).
-
-### 235.6 Menaces
-
-Rien de nouveau : page en lecture seule, même droit que la vue
-d'ensemble, aucun formulaire. Le script n'envoie rien et ne lit que la
-page (CSP `script-src 'self'`, pas de script en ligne). Conseil
-inchangé : un compte en **lecture seule** pour l'écran au mur.
 
 Tests : `TestEcranMuralMuette`, `TestComparerNaturel`,
 `TestGourmandsChaleurMur`, `TestMurPrisesEnCharge`, `TestMenuEcranMural`.
