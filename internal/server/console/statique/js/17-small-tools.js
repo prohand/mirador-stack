@@ -80,3 +80,23 @@ document.addEventListener("change", function (ev) {
   });
 })();
 
+
+// Logs : coloration des messages (SPEC § 234). La case « Coloration »
+// (retenue par ce navigateur) la coupe sur tous les tableaux de logs de la
+// page, mode direct compris ; sans JavaScript, les couleurs restent.
+(function () {
+  var cle = "mirador-logs-couleurs", caseC = document.querySelector("[data-coloration-logs]"), couleurs = true;
+  try { couleurs = window.localStorage.getItem(cle) !== "0"; } catch (e) { /* stockage refusé */ }
+  function appliquer() {
+    document.querySelectorAll("[data-logs-table]").forEach(function (t) { t.classList.toggle("sans-couleurs", !couleurs); });
+  }
+  appliquer();
+  if (caseC) {
+    caseC.checked = couleurs;
+    caseC.addEventListener("change", function () {
+      couleurs = caseC.checked;
+      appliquer();
+      try { window.localStorage.setItem(cle, couleurs ? "1" : "0"); } catch (e) { /* rien */ }
+    });
+  }
+})();

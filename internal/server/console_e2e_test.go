@@ -288,7 +288,8 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, corps, _ = n.faire(http.MethodGet, "/logs?host=vm-test&periode=1h", nil)
-	if code != 200 || strings.Contains(corps, "<script>alert") || !strings.Contains(corps, "&lt;script&gt;alert(1)&lt;/script&gt;") {
+	if code != 200 || strings.Contains(corps, "<script>alert") || // « alert » est coloré (mot d'erreur, SPEC § 234) : balises autour, texte échappé.
+		!strings.Contains(corps, `&lt;script&gt;<span class="logs-err">alert</span>(<span class="logs-num">1</span>)&lt;/script&gt;`) {
 		t.Errorf("logs : %d ; le contenu doit être échappé", code)
 	}
 	if !strings.Contains(corps, "× 2") {

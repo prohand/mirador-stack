@@ -38,6 +38,23 @@ type ligneDirect struct {
 	Origine string `json:"origine"`
 	Classe  string `json:"classe"`
 	Msg     string `json:"msg"`
+	// Morceaux colorés ([texte, genre]) ; absent : message sans couleur.
+	// Le navigateur les pose avec textContent, comme le message.
+	Segs [][2]string `json:"segs,omitempty"`
+}
+
+// segmentsDirect : morceaux colorés d'un message pour le mode direct (nil
+// si rien n'est coloré : le message seul suffit).
+func segmentsDirect(msg string) [][2]string {
+	segs := colorer([]segment{{Texte: msg}})
+	if len(segs) == 1 && segs[0].Genre == "" {
+		return nil
+	}
+	out := make([][2]string, len(segs))
+	for i, s := range segs {
+		out[i] = [2]string{s.Texte, s.Genre}
+	}
+	return out
 }
 
 type reponseDirect struct {
@@ -103,7 +120,7 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 			o = l.Champs["container"]
 		}
 		out.Lignes = append(out.Lignes, ligneDirect{T: l.T, Heure: time.UnixMilli(l.T).In(loc).Format("15:04:05"), Host: host,
-			Job: l.Champs["job"], Niveau: l.Champs["level"], Origine: o, Classe: classeNiveau(l.Champs["level"]), Msg: l.Msg})
+			Job: l.Champs["job"], Niveau: l.Champs["level"], Origine: o, Classe: classeNiveau(l.Champs["level"]), Msg: l.Msg, Segs: segmentsDirect(l.Msg)})
 		if l.T > out.Fin {
 			out.Fin = l.T
 		}

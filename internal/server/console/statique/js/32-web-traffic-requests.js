@@ -153,7 +153,7 @@
     h.appendChild(sm);
     celluleFiltre(tr, x.m, "machine", x.m, "rq-col-m");
     celluleFiltre(tr, nomSite(x.s), "site", x.s);
-    celluleFiltre(tr, x.me || "", "methode", x.me, "tw-tel-cache");
+    celluleFiltre(tr, x.me || "", "methode", x.me, "tw-tel-cache rq-me");
     var ch = celluleFiltre(tr, x.ch || "", "chemin", x.ch, "rq-ch");
     if (x.ch) { ch.title = x.ch; }
     var code = cellule(tr, null, "n");
@@ -171,7 +171,7 @@
     cellule(tr, ms(x.d), "n" + (x.d >= 1 ? " rq-lent" : ""));
     cellule(tr, taille(x.o), "n doux tw-tel-cache");
     if (avecClient) {
-      var cl = celluleFiltre(tr, x.cl || "", "client", x.cl, "tw-tel-cache");
+      var cl = celluleFiltre(tr, x.cl || "", "client", x.cl, "tw-tel-cache rq-cl");
       var pays = codeDrapeau(x.p);
       if (pays && x.cl) {
         // Drapeau : filtre sur le pays (GeoIP du serveur).

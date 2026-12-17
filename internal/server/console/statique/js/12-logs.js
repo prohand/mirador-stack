@@ -123,7 +123,16 @@
       var niv = cellule(tr, "", "logs-niveau");
       var libelle = l.classe === "err" ? T("Erreur") : l.classe === "warn" ? T("Avert.") : "";
       if (libelle) { var s = document.createElement("span"); s.className = "logs-niv " + l.classe; s.textContent = libelle; s.title = mettre(T("Niveau : %s"), l.niveau || ""); niv.appendChild(s); }
-      cellule(tr, l.msg, "logs-msg");
+      var msg = cellule(tr, l.segs ? "" : l.msg, "logs-msg");
+      // Morceaux colorés (SPEC § 234) : texte posé avec textContent, genre
+      // limité à des lettres et chiffres (classe logs-<genre>).
+      (l.segs || []).forEach(function (s) {
+        if (!s[1] || !/^[a-z0-9]+$/.test(s[1])) { msg.appendChild(document.createTextNode(s[0])); return; }
+        var sp = document.createElement("span");
+        sp.className = "logs-" + s[1];
+        sp.textContent = s[0];
+        msg.appendChild(sp);
+      });
       corps.insertBefore(tr, avant);
       avant = tr;
     });

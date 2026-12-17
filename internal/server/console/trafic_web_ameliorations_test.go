@@ -217,7 +217,9 @@ func TestRequetesHTTPAmeliorations(t *testing.T) {
 	}
 	_, corps, _ = b.get(cl, "/web-traffic/requests?vue=24h")
 	for _, a := range []string{"Erreurs 5xx (24 h)", "2 erreurs 5xx", "4 autres non gardées", "/api/&lt;x&gt;", "1,50 s",
-		`href="/web-traffic/requests?site=b.example.org&amp;vue=24h"`, `name="vue" value="24h"`} {
+		`href="/web-traffic/requests?site=b.example.org&amp;vue=24h"`, `name="vue" value="24h"`,
+		// Couleurs des logs (SPEC § 234.4) : méthode et client repérés.
+		`<td class="tw-tel-cache rq-me">`, `<td class="tw-tel-cache rq-cl">`} {
 		if !strings.Contains(corps, a) {
 			t.Errorf("vue 24 h : %q absent", a)
 		}

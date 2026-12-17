@@ -705,6 +705,17 @@ func TestDemoInterface(t *testing.T) {
 		lignes = append(lignes, stockage.Ligne{T: now.Add(-time.Duration(4-k) * time.Minute).UnixMilli(), Msg: msg,
 			Champs: map[string]string{"host": "vm-docker", "job": "docker", "container": "appli"}})
 	}
+	// Formats courants, pour voir la coloration des logs (SPEC § 234).
+	for k, l := range []struct{ host, cont, msg string }{
+		{"vps-web", "nginx", `198.51.100.23 - - [17/Dec/2026:11:21:52 +0100] "GET /nextcloud/index.php/apps/files HTTP/2.0" 200 5124 "-" "Mozilla/5.0 (X11; Linux x86_64)" 0.182s`},
+		{"vps-web", "nginx", `203.0.113.9 - - [17/Dec/2026:11:21:50 +0100] "POST /wp-login.php HTTP/1.1" 404 153 "-" "curl/8.5.0"`},
+		{"vm-docker", "traefik", `time="2026-12-17T10:21:46Z" level=warn msg="retrying request" attempt=2 backoff=1.5s service=api@docker url=http://10.0.0.12:8080/health`},
+		{"vm-docker", "appli", `{"time":"2026-12-17T10:21:44Z","level":"error","msg":"database connection refused","db":"postgres:5432","attempt":3,"status":503,"request_id":"7f3c9a2e-1b4d-4e8a-9c61-2f0d5e8b7a14"}`},
+		{"vm-docker", "appli", `{"time":"2026-12-17T10:21:40Z","level":"info","msg":"requête traitée","method":"GET","path":"/api/v1/items","status":200,"duration_ms":12}`},
+	} {
+		lignes = append(lignes, stockage.Ligne{T: now.Add(-time.Duration(10+k) * time.Minute).UnixMilli(), Msg: l.msg,
+			Champs: map[string]string{"host": l.host, "job": "docker", "container": l.cont}})
+	}
 	_ = s.jx.Ecrire(ctx, lignes)
 	// Logs en direct (SPEC § 99) : une ligne toutes les 3 s, comme un agent.
 	go func() {

@@ -3752,6 +3752,30 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
    être `dnf` / `zypper` (deviné d'après les versions : dis-moi si c'est
    faux).
 
+## Coloration des logs (SPEC § 234) **[À valider]**
+
+- Palette « vive » (B) choisie sur maquette le 17/12 : adresses, nombres,
+  textes, clés, dates, chemins, méthodes, codes HTTP en pastilles, mots
+  d'erreur / d'avertissement / de succès. Plus de message entier en rouge.
+- Case « Coloration » pour revenir au texte brut ; message JSON mis en
+  forme dans le détail d'une ligne ; mode direct coloré aussi.
+- Trafic web › Requêtes : méthode, chemin et client aux mêmes couleurs
+  (CSS seulement, aucun coût serveur).
+- Mesure : 61 µs par ligne (500 lignes : 30 ms, une fois à l'ouverture ;
+  direct : 12 ms au pire par envoi), 2,5 Mio alloués et libérés.
+  Objectif serveur (< 256 Mio, < 5 % d'un cœur) : tenu.
+- Tests : suite complète verte (`go vet`, `go test ./...`, `make verif`).
+
+À vérifier chez toi après la mise à jour :
+1. Logs : une ligne nginx, une ligne Traefik, une ligne JSON → couleurs
+   comme sur la maquette B.
+2. Ouvrir une ligne JSON : bloc « Message JSON, mis en forme ».
+3. Décocher « Coloration » : texte brut ; recharger la page : le choix
+   est gardé.
+4. Mode Direct : les nouvelles lignes arrivent colorées.
+5. Trafic web › Requêtes : méthode, chemin et client en couleur.
+6. Si un format est mal coloré, colle-moi la ligne (sans secret).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
@@ -3845,6 +3869,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   Machines (SPEC § 233) : paquets en attente par machine ou par paquet,
   « En attente depuis », commande à copier, pastille des mises à jour de
   sécurité. Serveur seul à mettre à jour.
+- **0.13.0** (17/12, PR #181) : **coloration des logs** (SPEC § 234) :
+  palette vive, case « Coloration », message JSON mis en forme dans le
+  détail, mode direct coloré ; mêmes couleurs dans Trafic web ›
+  Requêtes. Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

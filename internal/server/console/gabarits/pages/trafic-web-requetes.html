@@ -57,10 +57,10 @@ la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 {{with $d.Erreurs}}<section class="carte rq-carte"><div class="defile rq-defile"><table class="rq-tab{{if $d.Machine}} rq-une-machine{{end}}" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri>
 <thead><tr><th>{{t "Heure"}}</th><th class="rq-col-m">{{t "Machine"}}</th><th>{{t "Site"}}</th><th class="tw-tel-cache">{{t "Méthode"}}</th><th>{{t "Chemin"}}</th><th class="n">{{t "Code"}}</th><th class="n">{{t "Durée"}}</th><th class="n tw-tel-cache">{{t "Taille"}}</th>{{if not $d.SansClient}}<th class="tw-tel-cache">{{t "Client"}}</th>{{end}}<th class="tw-tel-cache">{{t "Logiciel"}}</th></tr></thead>
 <tbody>{{range .}}<tr class="rq-err"><td class="rq-h">{{.Heure}}</td><td class="rq-col-m"><a class="rq-f" href="{{.LienMachine}}">{{.Machine}}</a></td><td><a class="rq-f" href="{{.LienSite}}">{{.Site}}</a></td>
-<td class="tw-tel-cache">{{if .LienMethode}}<a class="rq-f" href="{{.LienMethode}}">{{.Methode}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="tw-tel-cache rq-me">{{if .LienMethode}}<a class="rq-f" href="{{.LienMethode}}">{{.Methode}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="rq-ch" title="{{.Chemin}}">{{if .LienChemin}}<a class="rq-f" href="{{.LienChemin}}">{{.Chemin}}</a>{{else}}<span class="doux">—</span>{{end}}</td>
 <td class="n"><a class="rq-c rq-5" href="{{.LienCode}}">{{.Code}}</a></td><td class="n{{if .Lente}} rq-lent{{end}}">{{.Duree}}</td><td class="n doux tw-tel-cache">{{.Taille}}</td>
-{{if not $d.SansClient}}<td class="tw-tel-cache">{{if .LienPays}}<a class="rq-pays" href="{{.LienPays}}" title="{{.PaysCode}}">{{.Pays}}</a>{{end}}{{if .LienClient}}<a class="rq-f" href="{{.LienClient}}">{{.Client}}</a>{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
+{{if not $d.SansClient}}<td class="tw-tel-cache rq-cl">{{if .LienPays}}<a class="rq-pays" href="{{.LienPays}}" title="{{.PaysCode}}">{{.Pays}}</a>{{end}}{{if .LienClient}}<a class="rq-f" href="{{.LienClient}}">{{.Client}}</a>{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td class="tw-tel-cache">{{if .LienLog}}<a class="rq-f" href="{{.LienLog}}">{{.Logiciel}}</a>{{else}}<span class="doux">—</span>{{end}}</td></tr>
 {{end}}</tbody></table></div></section>{{end}}
 <p class="sous">{{t "Erreurs 5xx gardées 24 h (réglage « Garder les erreurs 5xx 24 h »), la plus récente en haut. Cliquer une valeur l'ajoute aux filtres."}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a></p>

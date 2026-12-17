@@ -834,5 +834,7 @@
   "baux": "leases",
   "clients": "clients",
   "Changer les filtres ci-dessous puis Chercher : la recherche affichée remplace celle enregistrée.": "Change the filters below then Search: the displayed search replaces the saved one.",
-  "recherche modifiée": "search updated"
+  "recherche modifiée": "search updated",
+  "Coloration": "Colors",
+  "Message JSON, mis en forme": "JSON message, formatted"
 }
