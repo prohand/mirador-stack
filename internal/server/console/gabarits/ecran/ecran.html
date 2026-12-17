@@ -1,20 +1,37 @@
 {{define "contenu"}}{{$d := .D}}
-<header class="mur-tete"><span class="mur-logo">mirador</span><span class="mur-heure"><b>{{$d.Heure}}</b> {{$d.Jour}}</span><a class="mur-sortir" href="/">{{t "Quitter l'écran mural"}}</a></header>
+{{/* Écran mural (SPEC § 31, § 37.3, § 235). Lisible de loin : tailles en « em » sur une base qui suit la largeur de l'écran ; ecran-mural.js serre les tuiles si tout ne tient pas sans défiler. */}}
+<header class="mur-tete"><span class="mur-logo">mirador</span><span class="mur-heure"><b>{{$d.Heure}}</b> {{$d.Jour}}</span>
+<span class="mur-outils"><button type="button" class="mur-bouton" data-plein-ecran hidden>{{t "Plein écran"}}</button><a class="mur-sortir" href="/">{{t "Quitter l'écran mural"}}</a></span></header>
+{{/* Compteurs : « muettes » rangé dans la case Machines ; Sondes et Certificats comme sur la vue d'ensemble (SPEC § 235.2). */}}
 <section class="mur-compteurs">
 <div class="mur-compteur{{if $d.Critiques}} erreur{{end}}"><b>{{$d.Critiques}}</b><span>{{accord $d.Critiques "critique(s)"}}</span></div>
 <div class="mur-compteur{{if $d.Avertissements}} attention{{end}}"><b>{{$d.Avertissements}}</b><span>{{accord $d.Avertissements "avertissement(s)"}}</span></div>
-<div class="mur-compteur{{if $d.Muettes}} attention{{end}}"><b>{{$d.Muettes}}</b><span>{{accord $d.Muettes "muette(s)"}}</span></div>
-<div class="mur-compteur {{if and $d.Machines (eq $d.Muettes $d.Machines)}}erreur{{else if $d.Muettes}}attention{{else}}ok{{end}}"><b>{{sub $d.Machines $d.Muettes}}<small> / {{$d.Machines}}</small></b><span>{{t "en ligne"}}</span></div>
+<div class="mur-compteur {{if and $d.Machines (eq $d.Muettes $d.Machines)}}erreur{{else if $d.Muettes}}attention{{else}}ok{{end}}"><b>{{sub $d.Machines $d.Muettes}}<small> / {{$d.Machines}}</small></b><span>{{t "en ligne"}}</span>{{if $d.Muettes}}<i>{{$d.Muettes}} {{accord $d.Muettes "muette(s)"}}</i>{{end}}</div>
+{{with $d.R.Sondes}}{{if .Total}}<div class="mur-compteur {{if lt .OK .Total}}erreur{{else}}ok{{end}}"><b>{{.OK}}<small> / {{.Total}}</small></b><span>{{t "sondes OK"}}</span>{{if lt .OK .Total}}<i>{{.Echecs}}</i>{{end}}</div>{{end}}{{end}}
+{{with $d.R.Cert}}{{if .Connu}}<div class="mur-compteur {{.Classe}}"><b>{{.Jours}}<small> {{t "j"}}</small></b><span>{{t "certificat le plus proche"}}</span><i>{{nomFichier .Nom}}</i></div>{{end}}{{end}}
 </section>
+{{/* État général : le même bandeau que la vue d'ensemble (avant : « Tout va bien » même avec des machines muettes). */}}
+{{if $d.Sites}}<section class="mur-general erreur"><b>{{tf "%d site(s) injoignable(s)" (len $d.Sites)}}</b><span>{{range $i, $s := $d.Sites}}{{if $i}}, {{end}}{{$s.Site}}{{end}}</span></section>
+{{else if and $d.R.Bandeau.Titre (ne $d.R.Bandeau.Classe "ok")}}<section class="mur-general {{$d.R.Bandeau.Classe}}"><b>{{$d.R.Bandeau.Titre}}</b><span>{{$d.R.Bandeau.Texte}}</span></section>
+{{else if $d.Alertes}}{{/* Pas de bandeau calculé : la liste des alertes suffit. */}}
+{{else if $d.Prises}}<section class="mur-general ok"><b>{{t "Rien à traiter"}}</b><span>{{tf "aucune nouvelle alerte · %d prise(s) en charge ci-dessous" (len $d.Prises)}}</span></section>
+{{else}}<section class="mur-general ok"><b>{{t "Tout va bien"}}</b><span>{{t "aucune alerte en cours"}}</span></section>{{end}}
 {{if $d.Alertes}}<section class="mur-alertes"><h2>{{t "Alertes en cours"}}</h2><ul>{{range $i, $a := $d.Alertes}}{{if lt $i 8}}<li class="g-{{$a.Gravite}}"><b>{{$a.Machine}}</b> {{if $a.Resume}}{{message $a.Resume}}{{else}}{{nomAlerte $a.Regle}}{{end}} <small>{{tf "depuis %s" (sansIlYA (depuisMs $a.Depuis))}}</small></li>{{end}}{{end}}</ul>
-{{if gt (len $d.Alertes) 8}}<p class="mur-plus">{{tf "… %d de plus (%d en tout)" (sub (len $d.Alertes) 8) (len $d.Alertes)}}</p>{{end}}</section>
-{{else if $d.Prises}}<section class="mur-calme"><b>{{t "Rien à traiter"}}</b><span>{{tf "aucune nouvelle alerte · %d prise(s) en charge ci-dessous" (len $d.Prises)}}</span></section>
-{{else}}<section class="mur-calme"><b>{{t "Tout va bien"}}</b><span>{{t "aucune alerte en cours"}}</span></section>{{end}}
+{{if gt (len $d.Alertes) 8}}<p class="mur-plus">{{tf "… %d de plus (%d en tout)" (sub (len $d.Alertes) 8) (len $d.Alertes)}}</p>{{end}}</section>{{end}}
 {{if $d.Prises}}<section class="mur-prises"><h2>{{tf "Prises en charge (%d)" (len $d.Prises)}} <small>{{t "acquittées : pas de rappel pour l'instant, mais pas réglées"}}</small></h2><ul>{{range $i, $a := $d.Prises}}{{if lt $i 6}}<li class="g-{{$a.Gravite}}"><b>{{$a.Machine}}</b> {{if $a.Resume}}{{message $a.Resume}}{{else}}{{nomAlerte $a.Regle}}{{end}} <small>{{tf "par %s" $a.AcquitteePar}} · {{if $a.AcquitteeJusqua}}{{tf "jusqu'au %s" $a.AcquitteeJusqua}}{{else}}{{t "jusqu'à la fin"}}{{end}} · {{tf "depuis %s" (sansIlYA (depuisMs $a.Depuis))}}</small></li>{{end}}{{end}}</ul>
 {{if gt (len $d.Prises) 6}}<p class="mur-plus">{{tf "… %d de plus (%d en tout)" (sub (len $d.Prises) 6) (len $d.Prises)}}</p>{{end}}</section>{{end}}
-<section class="mur-machines">{{range $d.Parc}}<div class="mur-machine etat-{{if .Muette}}muette{{else}}{{.ClasseEtat}}{{end}}">
-<b>{{.Nom}}</b><span class="mur-etat">{{t .Etat}}{{if .Alertes}} · {{.Alertes}} {{accord .Alertes "alerte(s)"}}{{end}}</span>
-<span class="mur-mesures">CPU {{.CPU}} · {{t "Mém."}} {{.Memoire}} · {{t "Disque"}} {{.Disque}}</span>{{if .PleinDans}}<span class="plein-dans{{if .PleinUrgent}} plein-urgent{{end}}">{{t .PleinDans}}</span>{{end}}
-</div>{{end}}</section>
+{{/* Tuiles en deux grilles : machines à regarder (grandes tuiles), puis les autres, réduites à leur nom quand l'écran est plein (mur-dense). */}}
+<section class="mur-machines mur-a-regarder">{{range $d.Parc}}{{if .ARegarderMur}}{{template "mur-tuile" .}}{{end}}{{end}}</section>
+<section class="mur-machines mur-saines">{{range $d.Parc}}{{if not .ARegarderMur}}{{template "mur-tuile" .}}{{end}}{{end}}</section>
 <p class="mur-pied">{{t "Rechargé toutes les 30 secondes"}} · {{.Utilisateur}}<span class="maj-age" data-maj-age data-txt-age="{{t "mis à jour il y a %s"}}" data-txt-erreur="{{t "serveur injoignable : nouvel essai bientôt"}}" data-txt-session="{{t "session expirée : se reconnecter"}}"></span></p>
 {{end}}
+{{/* Une jauge de tuile : nom, barre colorée (vert, orange dès 70 %, rouge dès 85 %), valeur. Pas de valeur : barre vide et « — ». */}}
+{{define "mur-jauge"}}<span class="mur-jauge {{.C}}"><span class="n">{{.N}}</span><span class="b"><i class="largeur-{{.P}}"></i></span><span class="v">{{.V}}</span></span>{{end}}
+{{/* Tuile d'une machine. Muette : depuis quand, sans les dernières mesures (périmées). Mesures en jauges ; aucune mesure (équipement suivi par ping) : pas de ligne vide. */}}
+{{define "mur-tuile"}}<div class="mur-machine etat-{{if .Muette}}muette{{else}}{{.ClasseEtat}}{{end}}">
+<b class="mur-nom">{{.Nom}}</b>{{if or .Site .Env}}<span class="mur-lieu">{{.Site}}{{if and .Site .Env}} · {{end}}{{.Env}}</span>{{end}}
+{{if .Muette}}<span class="mur-etat">{{if .VuLe}}{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}{{else}}{{t "Jamais vue"}}{{end}}</span>
+{{else}}<span class="mur-etat">{{t .Etat}}{{if .Alertes}} · {{.Alertes}} {{accord .Alertes "alerte(s)"}}{{end}}</span>
+{{if or (ge .PctCPU 0) (ge .PctMemoire 0) (ge .PctDisque 0)}}<span class="mur-jauges">{{template "mur-jauge" (dict "N" "CPU" "P" .PctCPU "C" .ClasseCPU "V" .CPU)}}{{template "mur-jauge" (dict "N" (t "Mém.") "P" .PctMemoire "C" .ClasseMemoire "V" .Memoire)}}{{template "mur-jauge" (dict "N" (t "Disque") "P" .PctDisque "C" .ClasseDisque "V" .Disque)}}</span>{{end}}{{end}}
+{{if .PleinDans}}<span class="plein-dans{{if .PleinUrgent}} plein-urgent{{end}}">{{t .PleinDans}}</span>{{end}}
+</div>{{end}}

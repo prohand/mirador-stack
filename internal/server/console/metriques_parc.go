@@ -249,6 +249,12 @@ func (c *Console) pageMur(q *req) {
 			Jour: strings.TrimSpace(libelleJourCourt(q.l, q.t))}})
 }
 
+// ARegarderMur : machine montrée en grande tuile, en tête de l'écran mural
+// (SPEC § 235.3) : muette, en alerte, ou disque plein bientôt.
+func (l ligneParc) ARegarderMur() bool {
+	return l.Muette || l.ClasseEtat != "ok" || l.PleinUrgent || l.DisquePlein
+}
+
 type donneesMur struct {
 	donneesAccueil
 	Heure, Jour string

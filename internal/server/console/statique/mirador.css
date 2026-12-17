@@ -782,38 +782,91 @@ body.avec-plein-ecran::before { content: ""; position: fixed; inset: 0; z-index:
 @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .ch-0 { background: #1C2442; } :root:not([data-theme="clair"]) .ch-1 { background: #26357A; } }
 .legende-chaleur { margin: 8px 0 0; font-size: 12px; color: var(--pale); }
 .legende-chaleur span { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin: 0 2px 0 8px; }
-/* Écran mural (SPEC § 31) : sans menu, grands caractères, thème sombre. */
-body.ecran-mural { background: var(--fond); color: var(--texte); padding: 24px 32px; margin: 0; min-height: 100vh; box-sizing: border-box; }
-.mur-tete { display: flex; align-items: baseline; gap: 24px; margin-bottom: 20px; }
-.mur-logo { font-size: 22px; font-weight: 600; }
-.mur-heure { font-size: 18px; color: var(--doux); } .mur-heure b { font-size: 34px; color: var(--texte); margin-right: 6px; }
-.mur-sortir { margin-left: auto; font-size: 13px; color: var(--pale); }
-.mur-compteurs { display: grid; gap: 16px; grid-template-columns: repeat(4, 1fr); margin-bottom: 20px; }
-.mur-compteur { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 16px 20px; }
-.mur-compteur b { display: block; font-size: 54px; line-height: 1.1; }
-.mur-compteur span { font-size: 18px; color: var(--doux); }
+/* Écran mural (SPEC § 31, § 37.3, § 235) : sans menu, thème sombre, lisible
+   de loin. Tailles en « em » sur une base qui suit la largeur de l'écran
+   (14 px sur un portable, 18 px en 1920, 30 px au plus en 4K). Les classes
+   mur-dense et mur-tres-dense (posées sur <html> par ecran-mural.js) serrent
+   la page pour qu'elle tienne sans défiler. */
+body.ecran-mural { background: var(--fond); color: var(--texte); margin: 0; min-height: 100vh; box-sizing: border-box;
+  font-size: clamp(14px, .95vw, 30px); padding: 1.2em 1.6em; }
+html.mur-sans-curseur, html.mur-sans-curseur * { cursor: none !important; }
+.mur-tete { display: flex; align-items: baseline; gap: 1.2em; margin-bottom: 1em; }
+.mur-logo { font-size: 1.25em; font-weight: 600; }
+.mur-heure { font-size: 1.05em; color: var(--doux); } .mur-heure b { font-size: 1.9em; color: var(--texte); margin-right: .3em; font-variant-numeric: tabular-nums; }
+.mur-outils { margin-left: auto; display: flex; align-items: baseline; gap: 1em; font-size: .75em; }
+.mur-sortir { color: var(--pale); }
+.mur-bouton { font: inherit; color: var(--doux); background: none; border: 1px solid var(--bord); border-radius: 999px; padding: .2em .9em; cursor: pointer; }
+.mur-bouton:hover { color: var(--texte); border-color: var(--pale); }
+/* Compteurs : 4 ou 5 cases selon les sondes et les certificats. */
+.mur-compteurs { display: grid; gap: .9em; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); margin-bottom: 1em; }
+.mur-compteur { background: var(--carte); border: 1px solid var(--bord); border-radius: .8em; padding: .7em 1.1em; min-width: 0; }
+.mur-compteur b { display: block; font-size: 2.8em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mur-compteur b small { font-size: .5em; color: var(--doux); font-weight: 500; }
+.mur-compteur span { font-size: 1em; color: var(--doux); }
+.mur-compteur i { display: block; font-style: normal; font-size: .8em; color: var(--pale); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mur-compteur.erreur b { color: var(--erreur); } .mur-compteur.attention b { color: var(--attention); } .mur-compteur.ok b { color: var(--ok); }
-.mur-alertes, .mur-calme { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; }
-.mur-alertes h2 { margin: 0 0 8px; font-size: 18px; color: var(--doux); }
-.mur-alertes ul { list-style: none; margin: 0; padding: 0; }
-.mur-alertes li { font-size: 22px; padding: 8px 0 8px 14px; border-left: 5px solid var(--info); margin-bottom: 6px; overflow-wrap: anywhere; }
-.mur-alertes li.g-critical { border-color: var(--erreur); } .mur-alertes li.g-warning { border-color: var(--attention-trait); }
-.mur-alertes li small { color: var(--pale); font-size: 15px; margin-left: 8px; }
-.mur-calme { display: flex; align-items: baseline; gap: 14px; } .mur-calme b { font-size: 30px; color: var(--ok); } .mur-calme span { font-size: 18px; color: var(--doux); }
-.mur-machines { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.mur-machine { background: var(--carte); border: 1px solid var(--bord); border-left: 6px solid var(--ok); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
-.mur-machine b { font-size: 20px; } .mur-etat { font-size: 15px; color: var(--doux); } .mur-mesures { font-size: 14px; color: var(--pale); }
-.mur-machine .plein-dans { align-self: flex-start; margin: 2px 0 0; }
-.mur-machine.etat-erreur { border-left-color: var(--erreur); } .mur-machine.etat-attention { border-left-color: var(--attention-trait); }
-.mur-machine.etat-muette { border-left-color: var(--erreur); opacity: .8; } /* rouge, comme l'accueil */
-.mur-compteur b small { font-size: 28px; color: var(--doux); font-weight: 500; }
-.mur-pied { margin-top: 18px; font-size: 12px; color: var(--pale); }
+.mur-compteur.erreur i { color: var(--erreur); } .mur-compteur.attention i { color: var(--attention); }
+/* État général : même bandeau que la vue d'ensemble, en couleur. */
+.mur-general { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3em .8em; border-radius: .8em; padding: .8em 1.1em; margin-bottom: 1em;
+  background: var(--ok-fond); border: 1px solid transparent; }
+.mur-general b { font-size: 1.6em; color: var(--ok); }
+.mur-general span { font-size: 1em; color: var(--doux); overflow-wrap: anywhere; }
+.mur-general.attention { background: var(--attention-fond); } .mur-general.attention b { color: var(--attention); }
+.mur-general.erreur { background: var(--erreur-fond); } .mur-general.erreur b { color: var(--erreur); }
+/* Alertes en cours, puis prises en charge (plus discrètes, SPEC § 37.3). */
+.mur-alertes, .mur-prises { background: var(--carte); border: 1px solid var(--bord); border-radius: .8em; padding: .8em 1.1em; margin-bottom: 1em; }
+.mur-alertes h2, .mur-prises h2 { margin: 0 0 .4em; font-size: 1em; color: var(--doux); }
+.mur-alertes ul, .mur-prises ul { list-style: none; margin: 0; padding: 0; }
+.mur-alertes li { font-size: 1.25em; padding: .3em 0 .3em .6em; border-left: .25em solid var(--info); margin-bottom: .3em; overflow-wrap: anywhere; }
+.mur-alertes li small, .mur-prises li small { color: var(--pale); font-size: .7em; margin-left: .5em; }
+.mur-alertes li.g-critical, .mur-prises li.g-critical { border-left-color: var(--erreur); }
+.mur-alertes li.g-warning, .mur-prises li.g-warning { border-left-color: var(--attention-trait); }
+.mur-prises { border-style: dashed; opacity: .85; }
+.mur-prises h2 small { font-weight: 400; color: var(--pale); font-size: .8em; margin-left: .4em; }
+.mur-prises li { font-size: 1em; padding: .25em 0 .25em .6em; border-left: .2em dotted var(--info); margin-bottom: .2em; color: var(--doux); }
+.mur-plus { margin: .3em 0 0; color: var(--pale); font-size: .85em; }
+/* Tuiles des machines : à regarder d'abord, puis les autres. */
+.mur-machines { display: grid; gap: .7em; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); }
+.mur-machines:empty { display: none; }
+.mur-a-regarder:not(:empty) { margin-bottom: .7em; }
+/* Machines sans souci : « En ligne » ne dit rien de plus que la bordure verte. */
+.mur-saines .mur-etat { display: none; }
+.mur-machine { background: var(--carte); border: 1px solid var(--bord); border-left: .35em solid var(--ok); border-radius: .7em; padding: .6em .9em; display: flex; flex-direction: column; gap: .2em; min-width: 0; }
+.mur-machine.etat-erreur, .mur-machine.etat-muette { border-left-color: var(--erreur); }
+.mur-machine.etat-attention { border-left-color: var(--attention-trait); }
+.mur-machine.etat-muette { background: var(--erreur-fond); }
+.mur-nom { font-size: 1.15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mur-lieu { font-size: .75em; color: var(--pale); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mur-etat { font-size: .85em; color: var(--doux); }
+.mur-machine.etat-muette .mur-etat, .mur-machine.etat-erreur .mur-etat { color: var(--erreur); }
+.mur-machine.etat-attention .mur-etat { color: var(--attention); }
+.mur-jauges { display: grid; gap: .2em; margin-top: .2em; }
+.mur-jauge { display: grid; grid-template-columns: 3.4em 1fr 3.2em; align-items: center; gap: .5em; font-size: .75em; color: var(--pale); }
+.mur-jauge .b { height: .45em; border-radius: 999px; background: var(--piste, var(--bord)); overflow: hidden; }
+.mur-jauge .b i { display: block; height: 100%; border-radius: 999px; background: var(--ok); }
+.mur-jauge.attention .b i { background: var(--attention); } .mur-jauge.erreur .b i { background: var(--erreur); }
+.mur-jauge .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--doux); }
+.mur-jauge.attention .v { color: var(--attention); } .mur-jauge.erreur .v { color: var(--erreur); }
+.mur-machine .plein-dans { align-self: flex-start; margin: .2em 0 0; font-size: .75em; }
+.mur-pied { margin-top: 1em; font-size: .7em; color: var(--pale); }
+/* Écran plein : les machines sans souci deviennent une étiquette (nom seul). */
+html.mur-dense .mur-saines { grid-template-columns: repeat(auto-fill, minmax(10em, 1fr)); gap: .5em; }
+html.mur-dense .mur-saines .mur-machine { padding: .35em .7em; }
+html.mur-dense .mur-saines .mur-machine > :not(.mur-nom) { display: none; }
+html.mur-dense .mur-saines .mur-nom { font-size: 1em; }
+/* Encore trop : tout un peu plus petit. */
+html.mur-tres-dense body.ecran-mural { font-size: clamp(12px, .78vw, 26px); padding: .8em 1.2em; }
+html.mur-tres-dense .mur-compteur b { font-size: 2.2em; }
+html.mur-tres-dense .mur-saines { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: .4em; }
+html.mur-tres-dense .mur-saines .mur-nom { font-size: .9em; }
 /* Âge de la dernière mise à jour (recharge-page.js, SPEC § 182) : orange au-delà de 2 min. */
 .maj-age:not(:empty)::before { content: " · "; }
 .maj-age.vieux { color: var(--attention); font-weight: 600; }
 .maj-session { position: relative; z-index: 5; margin: 0 0 14px; font-weight: 600; }
 .maj-session a { color: inherit; }
-@media (max-width: 700px) { .mur-compteurs { grid-template-columns: repeat(2, 1fr); } body.ecran-mural { padding: 16px; } }
+@media (max-width: 700px) { .mur-compteurs { grid-template-columns: repeat(2, 1fr); } body.ecran-mural { padding: 16px; font-size: 14px; } .mur-outils .mur-bouton { display: none; }
+  .mur-tete { flex-wrap: wrap; gap: .4em 1em; } .mur-heure, .mur-sortir { white-space: nowrap; }
+  .mur-machines { grid-template-columns: repeat(auto-fill, minmax(10em, 1fr)); } }
 /* Avancement de la création d'un certificat (SPEC § 32). */
 .avancement { list-style: none; margin: 8px 0 12px; padding: 0; }
 .avancement li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; position: relative; }
@@ -1201,15 +1254,6 @@ tr.sous-ligne td:first-child { padding-left: 26px; }
 .recherche-machines { display: flex; gap: 6px; align-items: center; }
 .filtres-machines .segment { flex-wrap: wrap; }
 .filtres-machines .segment a { white-space: nowrap; }
-/* Écran mural : rappel des alertes prises en charge (acquittées), plus discret
-   que les alertes à traiter (SPEC § 37). */
-.mur-prises { background: var(--carte); border: 1px dashed var(--bord); border-radius: 14px; padding: 12px 20px; margin-bottom: 20px; opacity: .85; }
-.mur-prises h2 { margin: 0 0 6px; font-size: 16px; color: var(--doux); }
-.mur-prises h2 small { font-weight: 400; color: var(--pale); font-size: 13px; margin-left: 6px; }
-.mur-prises ul { list-style: none; margin: 0; padding: 0; }
-.mur-prises li { font-size: 17px; padding: 5px 0 5px 12px; border-left: 4px dotted var(--info); margin-bottom: 4px; color: var(--doux); }
-.mur-prises li.g-critical { border-left-color: var(--erreur); } .mur-prises li.g-warning { border-left-color: var(--attention-trait); }
-.mur-prises li small { color: var(--pale); font-size: 13px; margin-left: 8px; }
 .chaleur-pied { margin: 6px 0 0; }
 .chaleur-pied:not(:has(button:not([hidden]), small)) { display: none; }
 

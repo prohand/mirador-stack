@@ -17301,3 +17301,85 @@ posé par `textContent` en direct, échappé par le gabarit sur 24 h).
 Tests : `TestColorerFormats`, `TestColorerTexteQuelconque`,
 `TestJSONJoli`, `TestPageLogsColoration`, `TestColorer`,
 `TestInterfaceDeBoutEnBout` (échappement).
+
+## 235. Écran mural amélioré (demande du 17/12) **[À valider]**
+
+Demande : « améliorer la vue écran mural ». Défauts relevés sur la
+version du 16/11 (§ 31, § 37.3), captures de la démo à l'appui :
+
+- « Tout va bien » en vert alors que 2 machines étaient muettes ;
+- une machine muette affichait ses dernières mesures (périmées) ;
+- « CPU — · Mém. — · Disque — » sur chaque équipement sans mesure ;
+- chiffres en petit texte gris, illisibles de loin ;
+- la page défilait dès 20 machines sur un écran 1280 × 800 : sur un écran
+  au mur, ce qui est en bas n'est jamais vu ;
+- ni sondes ni certificats, alors que la vue d'ensemble les montre.
+
+Le lien vers la page avait aussi disparu (bloc « Machines » de la vue
+d'ensemble masqué par défaut depuis le 22/11) : entrée « Écran mural »
+ajoutée au menu, sous Tableaux (correctif du 17/12).
+
+### 235.1 État général : le même que la vue d'ensemble
+
+- Bandeau coloré (vert, orange, rouge) repris de la vue d'ensemble :
+  « 2 machines ne répondent plus · nas-backup · vm-docker », « 1
+  avertissement en cours », etc. Plus jamais « Tout va bien » quand la
+  vue d'ensemble dit autre chose.
+- Sites injoignables : « N sites injoignables » avec leurs noms.
+- Calme : « Tout va bien », ou « Rien à traiter » s'il reste des alertes
+  prises en charge (§ 37.3, inchangé).
+
+### 235.2 Compteurs
+
+Critiques · Avertissements · Machines (« 18 / 20 en ligne », « 2
+muettes » dessous) · **Sondes** (« 40 / 41 sondes OK », celle en échec
+dessous) · **Certificat le plus proche** (jours, nom du fichier). Sondes
+et certificats seulement s'il y en a. La case « muettes » à part est
+rangée dans Machines.
+
+### 235.3 Tuiles des machines
+
+- Deux grilles : d'abord les machines **à regarder** (muette, en alerte,
+  disque plein dans moins de 7 jours ou déjà plein), puis les autres.
+- Muette : « Muette depuis 6 min » en rouge, fond rosé, **sans** les
+  dernières mesures.
+- Mesures en **jauges** colorées (vert, orange dès 70 %, rouge dès 85 %)
+  avec la valeur ; aucune ligne de mesure pour un équipement qui n'en a
+  pas (suivi par ping ou SNMP seul).
+- Site et type sous le nom ; « En ligne » retiré des tuiles saines (la
+  bordure verte le dit).
+
+### 235.4 Tout tient à l'écran
+
+- Tailles relatives à la largeur de l'écran : base de 14 px (portable) à
+  18 px (1920) et 30 px au plus (4K).
+- `ecran-mural.js` (3 Ko, 1,3 Ko compressé) : si la page dépasse la
+  hauteur de l'écran, les machines saines deviennent une étiquette (nom
+  seul) ; si ça dépasse encore, tout est un peu plus petit. Les machines
+  à regarder gardent leur grande tuile. Recalculé après chaque
+  rechargement en fond et à chaque changement de taille. Téléphone
+  (≤ 700 px) : rien n'est serré, la page défile (2 tuiles par ligne).
+- Bouton **Plein écran** (caché si le navigateur ne le permet pas ou si
+  la page y est déjà) ; curseur caché après 3 s sans bouger la souris.
+- Sans JavaScript : la page reste lisible et défile.
+
+### 235.5 Coût (mesuré sur la démo, 20 machines, 41 sondes)
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Page HTML (toutes les 30 s par écran) | 5,0 Ko | 8,1 Ko (jauges) |
+| Temps de calcul de la page | 5,7 ms | 6,0 ms (écart dans le bruit) |
+| Requêtes de plus côté serveur | — | aucune (mêmes données que la vue d'ensemble) |
+| Navigateur | — | 1 script de 3 Ko ; 2 mesures de hauteur toutes les 30 s |
+
+Objectifs serveur inchangés (rien en tâche de fond).
+
+### 235.6 Menaces
+
+Rien de nouveau : page en lecture seule, même droit que la vue
+d'ensemble, aucun formulaire. Le script n'envoie rien et ne lit que la
+page (CSP `script-src 'self'`, pas de script en ligne). Conseil
+inchangé : un compte en **lecture seule** pour l'écran au mur.
+
+Tests : `TestEcranMuralMuette`, `TestGourmandsChaleurMur`,
+`TestMurPrisesEnCharge`, `TestMenuEcranMural`.

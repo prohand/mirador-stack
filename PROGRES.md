@@ -3881,6 +3881,13 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   Tableaux, « Mural » dans la barre du bas). Son seul lien était dans le
   bloc « Machines » de la vue d'ensemble, masqué par défaut depuis le
   22/11. Serveur seul à mettre à jour.
+- **Écran mural amélioré (17/12, SPEC § 235, à valider)** : même bandeau
+  que la vue d'ensemble (plus de « Tout va bien » avec des muettes),
+  cases Sondes et Certificat, machines à regarder en tête, muettes sans
+  mesures périmées, jauges, page qui tient à l'écran (étiquettes si
+  besoin), bouton Plein écran. Mesuré : page 5,0 → 8,1 Ko toutes les
+  30 s, temps de calcul inchangé (≈ 6 ms), aucune requête de plus.
+  Serveur seul à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).
