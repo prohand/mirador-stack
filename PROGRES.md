@@ -3892,6 +3892,10 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   muettes, en 1920 et 1280 : jamais de défilement (étiquettes, puis
   « … N de plus »), tri naturel des noms ; page 31 Ko / 11 ms pour 158
   machines, 75 Ko / 16 ms pour 408.
+  Par site et alertes (§ 235.8, § 235.9) : `/wall?site=…` (un écran par
+  site, boutons en haut), tous les sites rangés en blocs par site, texte
+  des alertes dans les tuiles. Corrigé : barre pleine pour une mesure
+  absente (mur et page Machines). Site : + 0,4 ms par page.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

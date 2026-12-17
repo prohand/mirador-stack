@@ -313,17 +313,25 @@ func (c *Console) donneesAccueil(q *req) donneesAccueil {
 	for _, l := range d.Parc {
 		d.Nouveautes += l.Nouveautes
 	}
-	majEchec := map[string]string{}
 	if ms, err := c.machines(ctx); err == nil {
 		d.Chaleur = chaleurEnLangue(q.l, c.chaleurParc(ctx, ms, q.t))
+	}
+	d.R = c.regarderAccueilL(ctx, q.l, &d, c.majEchecs(ctx), q.t)
+	return d
+}
+
+// majEchecs : machines dont la dernière mise à jour de l'agent a échoué
+// (nom → raison).
+func (c *Console) majEchecs(ctx context.Context) map[string]string {
+	majEchec := map[string]string{}
+	if ms, err := c.machines(ctx); err == nil {
 		for _, m := range ms {
 			if m.Statut == "approuvee" && m.MajEchec != "" {
 				majEchec[m.Nom] = m.MajEchec
 			}
 		}
 	}
-	d.R = c.regarderAccueilL(ctx, q.l, &d, majEchec, q.t)
-	return d
+	return majEchec
 }
 
 // alertesEnCours : alertes en attente ou actives (machine = filtre).
@@ -1977,7 +1985,9 @@ type ligneParc struct {
 // (vert sous 70 %, orange de 70 à 85 %, rouge au-dessus).
 func barre(m map[string]float64, nom string) (int, string) {
 	v, ok := m[nom]
-	if !ok || math.IsNaN(v) {
+	// Infini (division par zéro côté calcul) : pas de valeur, comme le
+	// texte « — » à côté (avant : barre pleine, SPEC § 235.9).
+	if !ok || math.IsNaN(v) || math.IsInf(v, 0) {
 		return -1, ""
 	}
 	p := int(math.Round(math.Max(0, math.Min(100, v))))

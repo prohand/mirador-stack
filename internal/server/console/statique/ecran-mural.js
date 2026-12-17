@@ -24,7 +24,9 @@
   //  1. mur-dense : machines sans souci réduites à leur nom ;
   //  2. mur-tres-dense : tout un peu plus petit ;
   //  3. étiquettes sans souci qui dépassent cachées, « … N de plus » ;
-  //     s'il n'en tient aucune : mur-resume, « N machines sans souci » ;
+  //     s'il n'en tient aucune : mur-resume, « N machines sans souci ».
+  //     Page rangée par site : mur-resume directement (le titre de chaque
+  //     site dit combien il a de machines) ;
   //  4. mur-regarder-dense : machines à regarder en petites tuiles (nom, état) ;
   //  5. mur-regarder-serre : machines à regarder réduites à leur nom ;
   //  6. tuiles à regarder qui dépassent cachées, « … N de plus ».
@@ -63,7 +65,11 @@
     if (window.innerWidth <= 700) { return; }
     etape("mur-dense");
     etape("mur-tres-dense");
-    if (tronquer(saines, resteSaines) === 0 && saines.length) {
+    if (document.querySelector("[data-mur-groupes]")) {
+      // Par site : le titre de chaque bloc compte déjà ses machines ; pas
+      // d'étiquettes coupées au milieu d'un site, on passe au résumé.
+      etape("mur-resume");
+    } else if (tronquer(saines, resteSaines) === 0 && saines.length) {
       if (resteSaines) { resteSaines.hidden = true; }
       racine.classList.add("mur-resume");
     }

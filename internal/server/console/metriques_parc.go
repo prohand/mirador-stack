@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -241,88 +240,6 @@ func ordonnerChaleur(v *vueChaleur) {
 
 // pageMur : vue d'ensemble pour un écran au mur (sans menu, grands
 // caractères, thème sombre, rechargée toute seule toutes les 30 s).
-func (c *Console) pageMur(q *req) {
-	d := c.donneesAccueil(q)
-	// Copie triée pour le mur : même ordre de gravité que la vue d'ensemble,
-	// noms dans l'ordre naturel (srv-9 avant srv-10, SPEC § 235.7).
-	d.Parc = append([]ligneParc(nil), d.Parc...)
-	sort.SliceStable(d.Parc, func(i, j int) bool {
-		if d.Parc[i].rang != d.Parc[j].rang {
-			return d.Parc[i].rang < d.Parc[j].rang
-		}
-		return comparerNaturel(d.Parc[i].Nom, d.Parc[j].Nom) < 0
-	})
-	m := donneesMur{donneesAccueil: d, Heure: q.t.In(fuseau.Load()).Format("15:04"),
-		Jour: strings.TrimSpace(libelleJourCourt(q.l, q.t))}
-	for _, l := range d.Parc {
-		if !l.ARegarderMur() {
-			m.NbSaines++
-		}
-	}
-	q.w.Header().Set("Cache-Control", "no-store")
-	c.gab(q.l).executer(q.w, http.StatusOK, "ecran", Page{Titre: q.T("Écran mural"), Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
-		Version: c.opt.Version, D: m})
-}
-
-// ARegarderMur : machine montrée en grande tuile, en tête de l'écran mural
-// (SPEC § 235.3) : muette, en alerte, ou disque plein bientôt.
-func (l ligneParc) ARegarderMur() bool {
-	return l.Muette || l.ClasseEtat != "ok" || l.PleinUrgent || l.DisquePlein
-}
-
-type donneesMur struct {
-	donneesAccueil
-	Heure, Jour string
-	NbSaines    int // machines sans souci (compteur montré quand elles ne tiennent plus)
-}
-
-// comparerNaturel : ordre « naturel » de deux noms, sans tenir compte des
-// majuscules : les suites de chiffres sont comparées comme des nombres
-// (« srv-9 » < « srv-10 » < « srv-100 »). Résultat -1, 0 ou 1.
-func comparerNaturel(a, b string) int {
-	a, b = strings.ToLower(a), strings.ToLower(b)
-	for a != "" && b != "" {
-		if chiffre(a[0]) && chiffre(b[0]) {
-			na, nb := longueurChiffres(a), longueurChiffres(b)
-			// Zéros de tête ignorés pour la valeur : « 007 » = « 7 ».
-			va, vb := strings.TrimLeft(a[:na], "0"), strings.TrimLeft(b[:nb], "0")
-			if len(va) != len(vb) {
-				return comparerEntiers(len(va), len(vb))
-			}
-			if r := strings.Compare(va, vb); r != 0 {
-				return r
-			}
-			a, b = a[na:], b[nb:]
-			continue
-		}
-		if a[0] != b[0] {
-			return comparerEntiers(int(a[0]), int(b[0]))
-		}
-		a, b = a[1:], b[1:]
-	}
-	return comparerEntiers(len(a), len(b))
-}
-
-func chiffre(c byte) bool { return c >= '0' && c <= '9' }
-
-func longueurChiffres(s string) int {
-	n := 0
-	for n < len(s) && chiffre(s[n]) {
-		n++
-	}
-	return n
-}
-
-func comparerEntiers(a, b int) int {
-	switch {
-	case a < b:
-		return -1
-	case a > b:
-		return 1
-	}
-	return 0
-}
-
 // libelleJourCourt : « dimanche 15/11 » (anglais : « Sunday 15/11 »).
 func libelleJourCourt(l i18n.Langue, t time.Time) string {
 	t = t.In(fuseau.Load())

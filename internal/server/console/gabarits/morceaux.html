@@ -11,7 +11,7 @@
 <div class="h"><span class="point {{.Point}}" aria-hidden="true"></span><a class="nom" href="{{lienMachine .Nom}}">{{.Nom}}</a><span class="puce gris" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span></div>
 {{with .SousL langue}}<small class="sous">{{.}}</small>{{end}}
 {{with .M}}{{if ge .PctCPU 0}}<div class="jauges-tuile">
-<span>CPU</span><div class="jauge {{.ClasseCPU}}"><i class="largeur-{{.PctCPU}}"></i></div><span>{{.CPU}}</span>
+<span>CPU</span><div class="jauge {{.ClasseCPU}}">{{if ge .PctCPU 0}}<i class="largeur-{{.PctCPU}}"></i>{{end}}</div><span>{{.CPU}}</span>
 {{if ge .PctMemoire 0}}<span>{{t "Mém."}}</span><div class="jauge {{.ClasseMemoire}}"><i class="largeur-{{.PctMemoire}}"></i></div><span>{{.Memoire}}</span>{{end}}
 {{if ge .PctDisque 0}}<span>{{t "Disque"}}</span><div class="jauge {{.ClasseDisque}}"><i class="largeur-{{.PctDisque}}"></i></div><span>{{.Disque}}</span>{{end}}
 </div>{{end}}{{end}}

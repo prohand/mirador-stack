@@ -869,13 +869,36 @@ html.mur-resume .mur-saines-resume { display: block; }
 /* Étape 4 : beaucoup de machines à regarder : petites tuiles (nom et état). */
 html.mur-regarder-dense .mur-a-regarder { grid-template-columns: repeat(auto-fill, minmax(10em, 1fr)); gap: .5em; }
 html.mur-regarder-dense .mur-a-regarder .mur-machine { padding: .35em .7em; gap: 0; }
-html.mur-regarder-dense .mur-a-regarder .mur-machine > :not(.mur-nom):not(.mur-etat) { display: none; }
+html.mur-regarder-dense .mur-a-regarder .mur-machine > :not(.mur-nom):not(.mur-etat):not(.mur-alertes-tuile) { display: none; }
 html.mur-regarder-dense .mur-a-regarder .mur-nom { font-size: 1em; }
 html.mur-regarder-dense .mur-a-regarder .mur-etat { font-size: .75em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Étape 5 : encore trop : le nom seul. */
 html.mur-regarder-serre .mur-a-regarder { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: .4em; }
 html.mur-regarder-serre .mur-a-regarder .mur-etat { display: none; }
 /* Dernier recours : les tuiles qui dépassent sont cachées, « … N de plus ». */
+/* Choix du site et blocs par site (SPEC § 235.8). */
+.mur-titre-site { font-size: 1.6em; font-weight: 700; }
+.mur-choix-site { display: flex; flex-wrap: wrap; gap: .3em; }
+.mur-choix-site a { color: var(--doux); text-decoration: none; padding: .2em .7em; border-radius: 999px; border: 1px solid var(--bord); }
+.mur-choix-site a:hover { color: var(--texte); border-color: var(--pale); }
+.mur-choix-site a.actif { color: var(--texte); background: var(--carte); border-color: var(--pale); font-weight: 600; }
+.mur-groupe { margin-bottom: .9em; }
+.mur-site { display: flex; align-items: baseline; gap: .7em; margin: 0 0 .45em; font-size: 1.1em; font-weight: 400; color: var(--doux); }
+.mur-site b { color: var(--texte); font-size: 1.15em; }
+.mur-site-etat { font-size: .8em; padding: .1em .7em; border-radius: 999px; background: var(--ok-fond); color: var(--ok); font-weight: 600; }
+.mur-groupe.attention .mur-site-etat { background: var(--attention-fond); color: var(--attention); }
+.mur-groupe.erreur .mur-site-etat { background: var(--erreur-fond); color: var(--erreur); }
+.mur-groupe .mur-a-regarder:not(:empty) { margin-bottom: .5em; }
+html.mur-resume .mur-groupe .mur-site { margin-bottom: .2em; }
+/* Alertes dans la tuile de leur machine (SPEC § 235.9). */
+.mur-alertes-tuile { list-style: none; margin: .15em 0 .1em; padding: 0; display: grid; gap: .15em; }
+.mur-alertes-tuile li { font-size: .85em; line-height: 1.3; padding-left: .5em; border-left: .2em solid var(--info); overflow-wrap: anywhere; }
+.mur-alertes-tuile li.g-critical { border-left-color: var(--erreur); color: var(--erreur); }
+.mur-alertes-tuile li.g-warning { border-left-color: var(--attention-trait); color: var(--attention); }
+.mur-alertes-tuile li.mur-alertes-plus { border: 0; padding: 0; color: var(--pale); font-size: .75em; }
+html.mur-regarder-dense .mur-alertes-tuile li { font-size: .7em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.mur-regarder-dense .mur-alertes-tuile li:not(:first-child) { display: none; }
+html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { display: none; }
 .mur-machine[hidden] { display: none; }
 .mur-reste { margin: -.3em 0 .7em; font-size: 1em; color: var(--erreur); font-weight: 600; }
 .mur-reste-saines { margin: .5em 0 0; color: var(--doux); font-weight: 500; }

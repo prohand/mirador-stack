@@ -17412,5 +17412,43 @@ la page ne défile jamais.
 Environ 180 octets par machine, toutes les 30 s par écran : 2,5 Ko/s pour
 408 machines, sans souci pour le réseau ni le serveur.
 
-Tests : `TestEcranMuralMuette`, `TestComparerNaturel`,
+### 235.8 Par site (demande du 17/12, choix « les deux »)
+
+- **Un écran par site** : boutons « Tous les sites · bureau · Lille ·
+  maison… » en haut à droite (dès 2 sites), adresse `/wall?site=Paris` à
+  mettre en favori sur l'écran du site. Nom du site en grand à côté de
+  l'heure. Compteurs, bandeau (recalculé sur le site), alertes, prises en
+  charge et machines de ce site seulement. Site inconnu : tous les sites.
+  Sondes et certificat restent ceux de tout le parc (ils ne sont pas
+  rattachés à un site).
+- **Tous les sites** (au moins 2) : un bloc par site, titre « Paris · 3
+  machines · tout va bien » (vert) ou « 2 à regarder » (orange, rouge si
+  une machine est muette ou critique). Les sites qui ont un souci d'abord,
+  puis par nom ; « sans site » en dernier.
+- Serrage : quand les machines sans souci ne tiennent plus, elles
+  laissent la place au titre de leur site (qui dit déjà combien il en a),
+  au lieu d'étiquettes coupées au milieu d'un site.
+
+### 235.9 Alertes dans les tuiles (demande du 17/12)
+
+- Chaque machine montre le texte de ses alertes dans sa tuile (3 au plus,
+  « + N autres »), en rouge (critique) ou orange (avertissement).
+- La liste du haut ne garde que les alertes sans tuile sur la page
+  (serveur mirador, applications, autre site) : « Autres alertes en
+  cours ». Plus de doublon.
+- Bandeau « N alertes critiques » : il renvoyait à « la liste plus bas »
+  (vue d'ensemble) ; sur le mur il nomme les machines concernées.
+- Petites tuiles (écran plein) : la première alerte reste, sur une ligne.
+- Corrigé au passage : une mesure absente dessinait une **barre pleine**
+  à côté de « — » (classe `largeur--1` inconnue), sur le mur et dans les
+  tuiles de la page Machines ; une valeur infinie aussi. Plus de barre
+  sans valeur.
+
+Coût mesuré (démo, 20 machines) : page d'un site 6,8 ms contre 6,5 ms
+pour tous les sites (bandeau calculé une 2ᵉ fois) ; rien de plus en tâche
+de fond. Menaces : rien de nouveau ; `site` n'est utilisé que s'il est
+dans la liste des sites connus (sinon ignoré), et le gabarit l'échappe.
+
+Tests : `TestEcranMuralMuette`, `TestEcranMuralParSite`,
+`TestEcranMuralAlertesTuiles`, `TestBarreInfinie`, `TestComparerNaturel`,
 `TestGourmandsChaleurMur`, `TestMurPrisesEnCharge`, `TestMenuEcranMural`.
