@@ -3509,6 +3509,11 @@ pre.tw-code { font-size: 12px; margin: 6px 0; white-space: pre; overflow-x: auto
 .rq-tab td { padding: 4px 8px; border-bottom: 1px solid var(--bord); white-space: nowrap; }
 .rq-tab .n { text-align: right; }
 .rq-tab td.rq-ch { font-family: var(--mono, monospace); max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+/* Mêmes couleurs que les logs (palette « vive », SPEC § 234.4) : méthode,
+   chemin, adresse du client. Les liens « filtrer » gardent leurs pointillés. */
+.rq-tab td.rq-me a.rq-f { color: var(--lg-ip); font-weight: 700; }
+.rq-tab td.rq-ch a.rq-f { color: var(--lg-chemin); }
+.rq-tab td.rq-cl a.rq-f { color: var(--lg-ip); }
 .rq-champ { max-width: 100%; }
 .rq-champ .segment { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .rq-champ .segment a { white-space: nowrap; }

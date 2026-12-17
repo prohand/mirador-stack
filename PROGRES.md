@@ -3759,6 +3759,8 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   d'erreur / d'avertissement / de succès. Plus de message entier en rouge.
 - Case « Coloration » pour revenir au texte brut ; message JSON mis en
   forme dans le détail d'une ligne ; mode direct coloré aussi.
+- Trafic web › Requêtes : méthode, chemin et client aux mêmes couleurs
+  (CSS seulement, aucun coût serveur).
 - Mesure : 61 µs par ligne (500 lignes : 30 ms, une fois à l'ouverture ;
   direct : 12 ms au pire par envoi), 2,5 Mio alloués et libérés.
   Objectif serveur (< 256 Mio, < 5 % d'un cœur) : tenu.
@@ -3771,7 +3773,8 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 3. Décocher « Coloration » : texte brut ; recharger la page : le choix
    est gardé.
 4. Mode Direct : les nouvelles lignes arrivent colorées.
-5. Si un format est mal coloré, colle-moi la ligne (sans secret).
+5. Trafic web › Requêtes : méthode, chemin et client en couleur.
+6. Si un format est mal coloré, colle-moi la ligne (sans secret).
 
 ## Prochaine étape
 

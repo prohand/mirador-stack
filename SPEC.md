@@ -17288,6 +17288,16 @@ de plus à télécharger, pas de calcul sur le téléphone.
 - Le texte n'est jamais modifié : copier une ligne donne le message
   d'origine.
 
+### 234.4 Trafic web › Requêtes (demande du 17/12)
+
+Le tableau des requêtes est déjà découpé en colonnes par l'agent : pas de
+texte à analyser. Mêmes couleurs que les logs, par CSS seulement :
+méthode (magenta gras), chemin (cyan), adresse du client (violet). Les
+codes (pastilles 2xx à 5xx), la durée lente (orange) et le fond des 5xx
+existaient déjà. Les liens « filtrer » gardent leurs pointillés. Coût :
+aucun côté serveur ; rien de nouveau dans le modèle de menaces (texte
+posé par `textContent` en direct, échappé par le gabarit sur 24 h).
+
 Tests : `TestColorerFormats`, `TestColorerTexteQuelconque`,
 `TestJSONJoli`, `TestPageLogsColoration`, `TestColorer`,
 `TestInterfaceDeBoutEnBout` (échappement).
