@@ -210,7 +210,7 @@ func (a *Agent) FiltreWeb(f *protocole.FiltreDirect) {
 // (SPEC § 219, lot 3).
 type heuresWeb interface {
 	HeuresFinies() []protocole.TraficWebHeure
-	HeuresRecues(n int)
+	HeuresRecues(h []protocole.TraficWebHeure)
 }
 
 // HeuresWeb : classements horaires du trafic web à envoyer au serveur.
@@ -223,11 +223,12 @@ func (a *Agent) HeuresWeb() []protocole.TraficWebHeure {
 	return nil
 }
 
-// HeuresWebRecues : les n premières heures sont arrivées (ou refusées).
-func (a *Agent) HeuresWebRecues(n int) {
+// HeuresWebRecues : ces heures (rendues par HeuresWeb) sont arrivées (ou
+// refusées) : oubliées (retrait par identité, revue du 16/12).
+func (a *Agent) HeuresWebRecues(recues []protocole.TraficWebHeure) {
 	for _, c := range a.collecteurs {
 		if h, ok := c.(heuresWeb); ok {
-			h.HeuresRecues(n)
+			h.HeuresRecues(recues)
 			return
 		}
 	}
@@ -464,7 +465,11 @@ func (a *Agent) ajouterInternes() {
 	if g := collect.Conteneur(); g != "" {
 		b.Add("mirador_agent_conteneur", 1, mm.L("genre", g))
 	}
-	b.Add("mirador_agent_resident_memory_bytes", a.interne.rss())
+	// Revue du 16/12, SPEC § 230.3 : mémoire illisible (FreeBSD sans
+	// /proc) : pas de point, plutôt qu'une valeur 0 fausse.
+	if rss, ok := a.interne.rss(); ok {
+		b.Add("mirador_agent_resident_memory_bytes", rss)
+	}
 	// Envoi allégé et tampon disque (SPEC § 100).
 	if a.allegeur != nil {
 		b.Add("mirador_agent_points_economises_total", float64(a.allegeur.Economises))

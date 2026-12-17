@@ -333,6 +333,16 @@ func HistoriquePeriode(ctx context.Context, db *sql.DB, debut, fin time.Time, li
 	return lireAlertes(ctx, db, q, fin.UnixMilli(), debut.UnixMilli(), limite)
 }
 
+// InfosPeriode : comme HistoriquePeriode, seulement les alertes « info »
+// (condensé du jour). La limite ne compte que les infos (revue du 16/12,
+// SPEC § 230.3 : un jour chargé en avertissements les faisait sortir).
+func InfosPeriode(ctx context.Context, db *sql.DB, debut, fin time.Time, limite int) ([]Alerte, error) {
+	q := `SELECT * FROM (SELECT id, regle, etiquettes, gravite, etat, debut, active_le, fin, valeur_debut, valeur_max, valeur, resume,
+		acquittee_le, acquittee_par, commentaire, description, acquittee_jusqua FROM alertes
+		WHERE gravite = ? AND active_le > 0 AND active_le < ? AND (fin = 0 OR fin > ?) ORDER BY active_le DESC LIMIT ?) ORDER BY active_le`
+	return lireAlertes(ctx, db, q, Info, fin.UnixMilli(), debut.UnixMilli(), limite)
+}
+
 func lireAlertes(ctx context.Context, db *sql.DB, q string, args ...any) ([]Alerte, error) {
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {

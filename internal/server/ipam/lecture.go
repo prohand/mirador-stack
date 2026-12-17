@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/binary"
 	"errors"
 	"net/netip"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -287,24 +289,60 @@ func occuper(r *Reseau, as []Adresse, reg Reglages) {
 // si tout est pris. IPv4 seulement (taille connue).
 func premieresLibres(p netip.Prefix, prises map[netip.Addr]bool) string {
 	p = p.Masked()
-	premiere, derniere := p.Addr(), dernierePrefixe(p)
-	if p.Bits() <= 30 { // sans réseau ni diffusion
-		premiere, derniere = premiere.Next(), derniere.Prev()
+	if !p.Addr().Is4() {
+		return ""
 	}
-	for a := premiere; a.IsValid() && a.Compare(derniere) <= 0; a = a.Next() {
-		if prises[a] {
+	premiere, derniere := v4(p.Addr()), v4(dernierePrefixe(p))
+	if p.Bits() <= 30 { // sans réseau ni diffusion
+		premiere, derniere = premiere+1, derniere-1
+	}
+	// Calcul sur les adresses prises (triées), pas adresse par adresse :
+	// un /8 presque vide faisait 16 millions de tours de boucle à chaque
+	// lecture de la page (revue du 16/12, SPEC § 230.3).
+	ps := make([]uint32, 0, len(prises))
+	for a := range prises {
+		if a.Is4() {
+			if x := v4(a); x >= premiere && x <= derniere {
+				ps = append(ps, x)
+			}
+		}
+	}
+	slices.Sort(ps)
+	a := premiere
+	for _, x := range ps {
+		if x < a {
 			continue
 		}
-		fin := a
-		for b := a.Next(); b.IsValid() && b.Compare(derniere) <= 0 && !prises[b]; b = b.Next() {
-			fin = b
+		if x > a {
+			return plageLibre(a, x-1) // [a, x-1] libre
 		}
-		if fin == a {
-			return a.String()
+		if a == derniere {
+			return "" // tout pris jusqu'au bout
 		}
-		return a.String() + " à " + finCourte(a, fin)
+		a = x + 1
 	}
-	return ""
+	return plageLibre(a, derniere) // a ≤ derniere ici (sinon retour plus haut)
+}
+
+// plageLibre : « a » ou « a à .b ».
+func plageLibre(a, fin uint32) string {
+	da, df := depuisV4(a), depuisV4(fin)
+	if a == fin {
+		return da.String()
+	}
+	return da.String() + " à " + finCourte(da, df)
+}
+
+// v4 / depuisV4 : adresse IPv4 en nombre et retour.
+func v4(a netip.Addr) uint32 {
+	b := a.As4()
+	return binary.BigEndian.Uint32(b[:])
+}
+
+func depuisV4(x uint32) netip.Addr {
+	var b [4]byte
+	binary.BigEndian.PutUint32(b[:], x)
+	return netip.AddrFrom4(b)
 }
 
 // finCourte : « .99 » quand les trois premiers octets sont les mêmes.

@@ -50,7 +50,14 @@ type Base struct {
 	Adresse string
 	Client  *http.Client
 
-	mu      sync.Mutex
+	mu sync.Mutex
+	// muCharge : un seul chargement du fichier à la fois, SANS tenir mu
+	// (lire le CSV prend du temps ; les appels qui ne demandent qu'un pays
+	// ou l'état n'attendent plus). Revue du 16/12, SPEC § 230.3.
+	muCharge sync.Mutex
+	// gen : augmenté quand le fichier change (supprimé, remplacé) ; une
+	// table lue avant ce changement n'est pas gardée.
+	gen     uint64
 	table   *table
 	vueLe   time.Time
 	erreur  string
@@ -100,6 +107,7 @@ func (b *Base) Essais() (dernier time.Time, demande bool) {
 func (b *Base) Supprimer() {
 	b.mu.Lock()
 	b.table = nil
+	b.gen++
 	b.mu.Unlock()
 	err := os.Remove(b.chemin())
 	if err == nil {
@@ -150,19 +158,32 @@ func (b *Base) Pays(ip netip.Addr) string {
 
 func (b *Base) charger() *table {
 	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.vueLe = time.Now()
-	if b.table != nil {
-		return b.table
+	t := b.table
+	b.mu.Unlock()
+	if t != nil {
+		return t
+	}
+	b.muCharge.Lock()
+	defer b.muCharge.Unlock()
+	b.mu.Lock()
+	t, gen := b.table, b.gen
+	b.mu.Unlock()
+	if t != nil {
+		return t // chargée pendant l'attente
 	}
 	t, err := lire(b.chemin())
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
 			b.erreur = err.Error()
 		}
 		return nil
 	}
-	b.table = t
+	if b.gen == gen {
+		b.table = t
+	}
 	return t
 }
 
@@ -272,6 +293,7 @@ func (b *Base) Tour(ctx context.Context, t time.Time, actif bool) {
 		// Case décochée : base effacée du disque et de la mémoire (les pays ne
 		// sont plus affichés). Recochée : retéléchargée dans la minute.
 		b.table, b.erreur = nil, ""
+		b.gen++
 		b.mu.Unlock()
 		b.Supprimer()
 		return
@@ -321,13 +343,18 @@ func (b *Base) mettreAJour(ctx context.Context, t time.Time, force bool) error {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	}
 	var dernier error
-	for _, mois := range []time.Time{t.UTC(), t.UTC().AddDate(0, -1, 0)} {
+	// Mois précédent par time.Date(…, 1) : AddDate(0, -1, 0) un 31 mars
+	// donnait le 3 mars (pas de 31 février), soit le même mois (revue du
+	// 16/12, SPEC § 230.3).
+	u := t.UTC()
+	for _, mois := range []time.Time{u, time.Date(u.Year(), u.Month()-1, 1, 0, 0, 0, 0, time.UTC)} {
 		if err := b.telecharger(ctx, client, fmt.Sprintf(modele, mois.Format("2006-01"))); err != nil {
 			dernier = err
 			continue
 		}
 		b.mu.Lock()
 		b.table, b.erreur = nil, "" // relue au prochain usage
+		b.gen++
 		b.mu.Unlock()
 		b.Journal.Info("GéoIP : base mise à jour", "mois", mois.Format("2006-01"))
 		return nil

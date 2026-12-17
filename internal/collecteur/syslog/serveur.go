@@ -304,16 +304,43 @@ func (s *Serveur) servir(ctx context.Context, c *tls.Conn, machine string, ip ne
 	var tampon []byte
 	for {
 		_ = c.SetReadDeadline(time.Now().Add(DelaiInactivite))
-		trame, err := LireTrameDans(r, tampon)
+		trame, vides, err := lireTrameVides(r, tampon)
 		tampon = trame[:0]
+		if vides > 0 {
+			s.compterVides(machine, ip, vides)
+		}
 		if err != nil {
 			if errors.Is(err, ErrTrame) {
 				s.refus[RefusTrame].Add(1)
 			}
 			return
 		}
-		s.recevoir(machine, ip, trame)
+		if len(trame) > 0 {
+			s.recevoir(machine, ip, trame)
+		}
 	}
+}
+
+// compterVides : n lignes vides reçues prennent chacune un jeton du débit
+// de l'émetteur, comme un message (revue du 16/12, SPEC § 230.3). Ni
+// envoyées ni comptées en refus : ce ne sont pas des messages.
+func (s *Serveur) compterVides(machine string, ip netip.Addr, n int) {
+	maintenant := s.opt.Maintenant()
+	for range n {
+		if !s.prendreDebit(machine, ip, maintenant) {
+			return // seau vide : inutile d'insister
+		}
+	}
+}
+
+// prendreDebit : un jeton du débit de l'émetteur : celui de son adresse
+// s'il est déclaré par une plage (un hôte bavard ne mange plus le débit des
+// autres hôtes de la plage), puis celui de l'équipement.
+func (s *Serveur) prendreDebit(machine string, ip netip.Addr, maintenant time.Time) bool {
+	if s.plage(machine) && !s.prendreSource(ip, maintenant) {
+		return false
+	}
+	return s.seau(machine).prendre(maintenant)
 }
 
 // recevoir : un message lu (débit, filterlog, format, heure). ip : adresse
@@ -322,6 +349,13 @@ func (s *Serveur) recevoir(machine string, ip netip.Addr, trame []byte) {
 	maintenant := s.opt.Maintenant()
 	m, ok := Analyser(trame)
 	if !ok {
+		// Revue du 16/12, SPEC § 230.3 : une ligne refusée prend aussi un
+		// jeton du débit (avant : gratuite, un flot de lignes illisibles
+		// échappait à la limite). Au-delà du débit, comptée en « debit ».
+		if !s.prendreDebit(machine, ip, maintenant) {
+			s.refus[RefusDebit].Add(1)
+			return
+		}
 		s.refus[RefusFormat].Add(1)
 		return
 	}
@@ -344,13 +378,8 @@ func (s *Serveur) recevoir(machine string, ip netip.Addr, trame []byte) {
 			return
 		}
 	}
-	// Plage : seau de l'adresse d'abord (un hôte bavard ne mange plus le
-	// débit des autres hôtes de la plage), puis celui de l'équipement.
-	if s.plage(machine) && !s.prendreSource(ip, maintenant) {
-		s.refus[RefusDebit].Add(1)
-		return
-	}
-	if !s.seau(machine).prendre(maintenant) {
+	// Plage : seau de l'adresse d'abord, puis celui de l'équipement.
+	if !s.prendreDebit(machine, ip, maintenant) {
 		s.refus[RefusDebit].Add(1)
 		return
 	}

@@ -161,7 +161,7 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 				continue
 			}
 		}
-		err := e.envoyer(ctx, lot)
+		libre, err := e.envoyerSuivi(ctx, lot)
 		if ctx.Err() == nil {
 			// Un lot refusé pour toujours (400, 413) : le serveur a répondu,
 			// la liaison marche.
@@ -180,7 +180,7 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 		case err == nil:
 			e.Envoyes.Add(1)
 			e.OctetsEnvoy.Add(uint64(len(lot)))
-			e.file.Retirer(lot)
+			e.file.retirer(lot, libre)
 			attente = e.opt.AttenteMin
 			recentDabord = false
 			lots, _, _ := e.file.Etat()
@@ -201,7 +201,7 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 		case errors.Is(err, erreurDefinitive):
 			// Format refusé : le garder bloquerait toute la file.
 			e.Rejetes.Add(1)
-			e.file.Retirer(lot)
+			e.file.retirer(lot, libre)
 			e.opt.Journal.Error("lot rejeté par le serveur, abandonné", "url", e.opt.URL, "erreur", err)
 			continue
 		case ctx.Err() != nil:
@@ -234,13 +234,50 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 	}
 }
 
+// corpsSuivi : corps d'une requête qui dit quand le transport HTTP l'a
+// fermé (il a fini de le lire). Revue du 16/12, SPEC § 230.3 : le transport
+// peut le lire encore après la réponse (http.Client.Do : « the Body may be
+// closed asynchronously after Do returns ») ; le tampon du lot n'est
+// réutilisé qu'après.
+type corpsSuivi struct {
+	*bytes.Reader
+	ouverts *atomic.Int32
+	une     sync.Once
+}
+
+func (c *corpsSuivi) Close() error {
+	c.une.Do(func() { c.ouverts.Add(-1) })
+	return nil
+}
+
 // envoyer fait une requête POST avec le lot.
 func (e *Expediteur) envoyer(ctx context.Context, lot []byte) error {
+	_, err := e.envoyerSuivi(ctx, lot)
+	return err
+}
+
+// envoyerSuivi : comme envoyer ; libre : le transport a fermé tous les
+// corps de la requête (le premier, et ceux d'un nouvel essai par GetBody),
+// le tampon du lot peut être réutilisé.
+func (e *Expediteur) envoyerSuivi(ctx context.Context, lot []byte) (libre bool, err error) {
+	var ouverts atomic.Int32
+	defer func() { libre = ouverts.Load() == 0 }()
+	corps := func() (io.ReadCloser, error) {
+		ouverts.Add(1)
+		return &corpsSuivi{Reader: bytes.NewReader(lot), ouverts: &ouverts}, nil
+	}
 	ctx, annuler := context.WithTimeout(ctx, e.opt.Delai)
 	defer annuler()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.opt.URL, bytes.NewReader(lot))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.opt.URL, nil)
 	if err != nil {
-		return err
+		return false, err
+	}
+	// Corps suivi : longueur et nouvel essai (GetBody) donnés à la main,
+	// comme http.NewRequest le fait pour un bytes.Reader.
+	if len(lot) > 0 {
+		req.Body, _ = corps()
+		req.GetBody = corps
+		req.ContentLength = int64(len(lot))
 	}
 	req.Header.Set("Authorization", "Bearer "+e.opt.Token)
 	req.Header.Set("User-Agent", "mirador-agent/"+version.Version)
@@ -251,7 +288,7 @@ func (e *Expediteur) envoyer(ctx context.Context, lot []byte) error {
 	}
 	resp, err := e.opt.Client.Do(req)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer resp.Body.Close()
 	e.opt.Refus.Noter(resp.StatusCode)
@@ -262,17 +299,17 @@ func (e *Expediteur) envoyer(ctx context.Context, lot []byte) error {
 
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
-		return nil
+		return false, nil
 	case resp.StatusCode == http.StatusBadRequest, resp.StatusCode == http.StatusRequestEntityTooLarge:
 		// Lot invalide ou trop gros : le renvoyer ne changerait rien.
-		return fmt.Errorf("%w : HTTP %d : %s", erreurDefinitive, resp.StatusCode, bytes.TrimSpace(extrait))
+		return false, fmt.Errorf("%w : HTTP %d : %s", erreurDefinitive, resp.StatusCode, bytes.TrimSpace(extrait))
 	default:
 		// 401/403 (token refusé), 409 (horloge), 429 (limite ou quota), 5xx :
 		// on réessaie plus tard, au plus tôt après « Retry-After ».
 		var err error = &ErreurHTTP{Code: resp.StatusCode, Texte: string(bytes.TrimSpace(extrait))}
 		if s, e := strconv.Atoi(resp.Header.Get("Retry-After")); e == nil && s > 0 {
-			return &erreurPlusTard{err: err, apres: min(time.Duration(s)*time.Second, 10*time.Minute)}
+			return false, &erreurPlusTard{err: err, apres: min(time.Duration(s)*time.Second, 10*time.Minute)}
 		}
-		return err
+		return false, err
 	}
 }

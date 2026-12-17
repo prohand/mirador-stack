@@ -866,7 +866,15 @@ func (c *Console) postIpamReseau(q *req) {
 		c.postIpamGenre(q, f)
 		return
 	}
-	n, err := ipam.LireNouveauReseau(f.texte("prefixe"), f.texte("nom"), f.texte("vlan"), f.texte("site"))
+	// Champs « reseau_* » du formulaire (gardés après un refus, SPEC
+	// § 230.3) ; les anciens noms restent lus.
+	champ := func(nom string) string {
+		if v := f.texte("reseau_" + nom); v != "" {
+			return v
+		}
+		return f.texte(nom)
+	}
+	n, err := ipam.LireNouveauReseau(champ("prefixe"), champ("nom"), champ("vlan"), champ("site"))
 	if err != nil {
 		c.retour(q, "/ipam#ajout-reseau", err, "")
 		return

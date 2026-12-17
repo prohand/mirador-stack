@@ -3644,6 +3644,35 @@ heure par motif (sauf à l'installation de l'agent).
 Tests : `go test ./internal/...` passent ; `-race` sur les paquets
 touchés ; `make verif` OK.
 
+## Revue des bugs du 16/12, lot 3 : petits bugs (SPEC § 230.3) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+collecteur à mettre à jour ; pas de migration.
+
+- Serveur : file des notifications, condensé des infos, IPAM (adresses
+  libres, réseau public gardé, lien « publiques », saisie gardée), GéoIP
+  (mois précédent, chargement hors verrou), import d'une version d'agent
+  (base d'abord), ping « sans droits » seulement pour un vrai refus,
+  raison d'échec des sondes sans port local.
+- Agent : rotation des logs FreeBSD sans perte, position des logs
+  réessayée après un échec, journaux Windows (erreur en cours de tour,
+  textes longs), mémoire FreeBSD illisible non envoyée, tampon d'envoi
+  réutilisé seulement une fois libre, accusés de réception par identité.
+- Collecteur : minute NetFlow close gardée, file NetFlow par exportateur,
+  lignes syslog vides ou refusées comptées dans le débit, arrêt propre.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| IPAM, premières libres d'un /8 presque vide | 310 ms | 1 µs | ✅ |
+| Syslog, ligne ordinaire | ~424 ns, 68 o, 2 allocs | ~453 ns (bruit), mêmes allocs | ✅ |
+| NetFlow, panne du serveur, 8 exportateurs | ~250 Kio | ≤ ~2 Mio | ✅ (collecteur ≤ 120 Mio) |
+| Agent, envoi | — | ~3 petites allocs de plus / requête (1 / 10 s) | ✅ |
+| Agent, position des logs | 0 fsync | 2 fsync au plus / 5 min | ✅ |
+| Arrêt du collecteur | immédiat | ≤ 5 s d'attente | ✅ |
+
+Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
+`make verif` OK. Tests Windows et FreeBSD compilés seulement.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

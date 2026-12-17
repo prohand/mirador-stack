@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -29,10 +31,15 @@ func (f *fileHeures) finies() []protocole.TraficWebHeure {
 	return append([]protocole.TraficWebHeure(nil), f.l...)
 }
 
-func (f *fileHeures) recues(n int) {
+// recues : retrait par identité (l'envoi lui-même), comme l'agent.
+func (f *fileHeures) recues(envoyees []protocole.TraficWebHeure) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.l = f.l[min(n, len(f.l)):]
+	f.l = slices.DeleteFunc(f.l, func(h protocole.TraficWebHeure) bool {
+		return slices.ContainsFunc(envoyees, func(e protocole.TraficWebHeure) bool {
+			return reflect.DeepEqual(e, h)
+		})
+	})
 }
 
 func TestEnvoyerHeuresWeb(t *testing.T) {

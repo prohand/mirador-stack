@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mirador-stack/internal/atomique"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -74,13 +75,15 @@ func Publier(ctx context.Context, db *sql.DB, dossier string, m *protocole.Manif
 		return err
 	}
 	chemin := filepath.Join(dossier, nomBinaire(m.ProduitEffectif(), m.Version, m.Architecture))
-	tmp := chemin + ".tmp"
-	if err := os.WriteFile(tmp, binaire, 0o600); err != nil {
+	// Ordre (revue du 16/12, SPEC § 230.3) : fichier temporaire écrit et
+	// synchronisé, puis la base, puis le renommage. Avant, le binaire était
+	// remplacé d'abord : si la base échouait ensuite (republication d'une
+	// version), le fichier ne correspondait plus à l'empreinte enregistrée.
+	tmp, err := ecrireTemporaire(dossier, filepath.Base(chemin), binaire)
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, chemin); err != nil {
-		return err
-	}
+	defer os.Remove(tmp) //nolint:errcheck // déjà renommé si tout va bien
 	retour := 0
 	if m.RetourAutorise {
 		retour = 1
@@ -103,7 +106,38 @@ func Publier(ctx context.Context, db *sql.DB, dossier string, m *protocole.Manif
 	if err := audit(ctx, tx, maintenant.Unix(), qui, "version_publiee", objet, "", m.SHA256, ""); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, chemin); err != nil {
+		return err
+	}
+	atomique.SyncDossier(dossier)
+	return nil
+}
+
+// ecrireTemporaire : fichier temporaire unique du dossier, écrit et
+// synchronisé sur le disque ; renvoie son chemin.
+func ecrireTemporaire(dossier, nom string, contenu []byte) (string, error) {
+	f, err := os.CreateTemp(dossier, "."+nom+".tmp-*")
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(contenu)
+	if err == nil {
+		err = f.Chmod(0o600)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if errClose := f.Close(); err == nil {
+		err = errClose
+	}
+	if err != nil {
+		_ = os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // DefinirCible assigne une version (machine = 0 : toutes les machines sans

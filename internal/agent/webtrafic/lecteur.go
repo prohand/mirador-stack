@@ -451,8 +451,9 @@ func (l *Lecteur) HeuresFinies() []protocole.TraficWebHeure {
 	return l.cls.Finies(l.opt.Adresses == AdressesAucune)
 }
 
-// HeuresRecues : les n premières heures sont arrivées (ou refusées).
-func (l *Lecteur) HeuresRecues(n int) { l.cls.Recues(n) }
+// HeuresRecues : ces heures (rendues par HeuresFinies) sont arrivées (ou
+// refusées) : oubliées (retrait par identité, revue du 16/12).
+func (l *Lecteur) HeuresRecues(h []protocole.TraficWebHeure) { l.cls.Recues(h) }
 
 // Compteurs : compteurs des sites (tests, mesures).
 func (l *Lecteur) Compteurs() *Compteurs { return l.cpt }

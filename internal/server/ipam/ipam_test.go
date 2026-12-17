@@ -286,6 +286,28 @@ func TestPremieresLibres(t *testing.T) {
 	if got := premieresLibres(p, prises); got != "172.16.5.14" {
 		t.Errorf("une seule libre : %q", got)
 	}
+	// Plages (SPEC § 230.3 : calcul sur les adresses prises).
+	for _, c := range []struct {
+		p       string
+		prises  []string
+		attendu string
+	}{
+		{"192.168.10.0/24", []string{"192.168.10.1", "192.168.10.2", "192.168.10.100"}, "192.168.10.3 à .99"},
+		{"192.168.10.0/24", nil, "192.168.10.1 à .254"},
+		{"192.168.10.0/24", []string{"192.168.10.254", "192.168.10.0", "10.0.0.1"}, "192.168.10.1 à .253"},
+		{"10.0.0.0/8", []string{"10.0.0.1"}, "10.0.0.2 à 10.255.255.254"},
+		{"10.0.0.0/31", []string{"10.0.0.0"}, "10.0.0.1"},
+		{"10.0.0.5/32", nil, "10.0.0.5"},
+		{"10.0.0.5/32", []string{"10.0.0.5"}, ""},
+	} {
+		m := map[netip.Addr]bool{}
+		for _, a := range c.prises {
+			m[netip.MustParseAddr(a)] = true
+		}
+		if got := premieresLibres(netip.MustParsePrefix(c.p), m); got != c.attendu {
+			t.Errorf("%s %v : %q, attendu %q", c.p, c.prises, got, c.attendu)
+		}
+	}
 	if taille(netip.MustParsePrefix("10.0.0.0/31")) != 2 || taille(p) != 14 {
 		t.Error("taille")
 	}

@@ -11,7 +11,6 @@ import (
 	"math"
 	"math/big"
 	"net"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/gosnmp/gosnmp"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
 )
@@ -399,9 +399,6 @@ func OuvrirReseau(c config.CibleSNMP) (Source, func(), error) {
 // controleLAN : contrôle de l'adresse jointe (remplaçable dans les tests).
 var controleLAN = config.ControleLAN
 
-// reAdresse : adresse IP avec port (« 10.0.0.3:42635 », « [fe80::1]:161 »).
-var reAdresse = regexp.MustCompile(`\[[0-9A-Fa-f:.]+\]:\d+|\d{1,3}(\.\d{1,3}){3}:\d+`)
-
 // sansAdresses : texte d'erreur sans les adresses (pour reconnaître la même
-// panne d'un essai à l'autre).
-func sansAdresses(s string) string { return reAdresse.ReplaceAllString(s, "…") }
+// panne d'un essai à l'autre). Commun au collecteur (revue du 16/12).
+var sansAdresses = adresses.SansAdresses

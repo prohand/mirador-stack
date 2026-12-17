@@ -84,15 +84,9 @@ func (g *Aiguilleur) condense(ctx context.Context, r *Reglages, t time.Time) (*M
 	if dernier == "" {
 		return nil, nil // tout juste activé : premier condensé demain, pas tout de suite
 	}
-	toutes, err := alertes.HistoriquePeriode(ctx, g.opt.DB, t.Add(-24*time.Hour), t, 200)
+	infos, err := alertes.InfosPeriode(ctx, g.opt.DB, t.Add(-24*time.Hour), t, 200)
 	if err != nil {
 		return nil, err
-	}
-	var infos []alertes.Alerte
-	for _, a := range toutes {
-		if a.Gravite == alertes.Info {
-			infos = append(infos, a)
-		}
 	}
 	if len(infos) == 0 {
 		return nil, nil // rien à dire : pas de message

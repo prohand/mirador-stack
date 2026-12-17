@@ -16725,3 +16725,109 @@ type IPAM retiré / refusé, `TestChecksArretesAvecAgent`,
 `TestJoignableIPv6`, `TestBlocIPv6`. Vérifiés en échec sans leur
 correctif : relecture du suivi des changements, redémarrage en sourdine,
 et tous ceux de l'agent et du collecteur.
+
+
+### 230.3 Lot 3 : petits bugs
+Serveur :
+1. **File des notifications** : vidée seulement si un canal qui la sert
+   marche (principal, secours, ou tous si une gravité part partout).
+   Avant, un canal hors de l'ordre d'envoi suffisait : chaque minute,
+   des envois voués à l'échec étaient retentés et notés.
+2. **Condensé des infos** : la limite de 200 ne compte plus que les infos
+   (`InfosPeriode`, filtre `gravite = 'info'` en SQL) ; un jour chargé en
+   avertissements les faisait sortir du condensé.
+3. **IPAM** :
+   - premières adresses libres calculées sur les adresses prises (triées),
+     pas adresse par adresse : un /8 presque vide coûtait 310 ms par
+     lecture de la page, maintenant 1 µs ;
+   - réseau public gardé si une machine du LAN y est : IPv4 privée sur la
+     **même interface**, ou machine sans aucune IPv4 publique. Avant,
+     n'importe quelle IPv4 privée comptait (un VPS avec WireGuard en 10.x
+     faisait garder le réseau de son hébergeur) ;
+   - `rows.Err` lu pour la liste des appareils inconnus ;
+   - le nombre « N adresses publiques » (hors sous-réseau) mène à la même
+     liste (`p=publiques`), plus à toutes les publiques.
+4. **GéoIP** : mois précédent calculé au 1er du mois (un 31 mars donnait
+   mars) ; la base est chargée hors du verrou (un seul chargement à la
+   fois ; une base remplacée pendant la lecture n'est pas gardée).
+   Flux bloqués : pays cherché hors du verrou de réception.
+5. **Import d'une version d'agent** : fichier temporaire unique écrit et
+   synchronisé, puis la base, puis le renommage. Avant, le binaire était
+   remplacé d'abord : si la base refusait, il ne correspondait plus à
+   l'empreinte enregistrée.
+6. **Saisie gardée après un refus** :
+   - « Ajouter un sous-réseau » (IPAM) : préfixe, nom, VLAN et site
+     réaffichés, le formulaire reste ouvert. Champs renommés `reseau_*`
+     (les anciens noms restent lus) pour ne pas remplir d'autres
+     formulaires ;
+   - l'adresse d'un exportateur NetFlow (fiche machine) était relue mais
+     jamais gardée : ajoutée à la liste.
+7. **Ping** (`sondes.PingAdresse`, serveur et collecteur) : « ping
+   impossible sans droits » seulement pour un vrai refus du noyau
+   (EACCES, EPERM). Un manque passager (trop de fichiers ouverts) arrêtait
+   tout le scan ping de l'IPAM avec un message faux.
+8. **Raison d'échec d'une sonde** : adresses avec port retirées
+   (`adresses.SansAdresses`, commun au SNMP et aux sondes du collecteur) ;
+   le port local change à chaque essai et créait une nouvelle série à
+   chaque fois.
+
+Agent :
+9. **Logs FreeBSD, rotation** : le fichier lu reste ouvert ; à la
+   rotation, la fin de l'ancien est lue avant le nouveau. Avant, les
+   lignes écrites entre le dernier passage et la rotation étaient perdues.
+10. **Position de lecture des logs** (Linux, FreeBSD, Windows) : écrite
+    par `atomique.Ecrire` et retenue comme écrite **après** le renommage
+    réussi. Avant, un échec (disque plein) n'était plus jamais réessayé,
+    même à l'arrêt.
+11. **Journaux Windows** : une erreur au milieu d'un tour garde la
+    position déjà lue (doublons avant) ; un texte de plus de 32 Ki
+    caractères est lu (jusqu'à 1 Mi) puis coupé, au lieu d'être vide.
+12. **Mémoire de l'agent (FreeBSD)** : rien n'est envoyé si la lecture
+    échoue (avant : 0 octet, courbe fausse).
+13. **File d'envoi** : le tampon d'un lot n'est réutilisé qu'une fois le
+    corps de la requête fermé par le transport HTTP (il peut encore le
+    lire après une réponse 413 ou 400 rendue tôt). Les files de logs, qui
+    ne réutilisent jamais leurs tampons, n'en gardent plus 4 pour rien.
+14. **Accusés de réception par identité** (classements web, coupures) :
+    les éléments reçus sont retirés par leur heure (et premier site ou
+    fin), plus « les n premiers ». File pleine pendant l'envoi : un
+    élément jamais envoyé pouvait être retiré.
+
+Collecteur :
+15. **NetFlow** : un paquet daté juste avant la clôture d'une minute va
+    dans la minute suivante ; avant, il rouvrait la minute close, et le
+    serveur remplaçait son résumé (minute perdue). File d'envoi : 10
+    résumés par exportateur (80 au plus) ; le résumé en cours d'envoi
+    n'est plus jeté quand elle déborde.
+16. **Syslog** : les lignes vides et les lignes de format refusé prennent
+    un jeton du débit (un émetteur pouvait occuper le collecteur sans
+    limite) ; à l'arrêt, la vidange attend la fin de l'écoute (5 s au
+    plus). Écarté : places de connexion par plage d'adresses, déjà bornées
+    par adresse, équipement et au total (§ 181).
+
+Coût : premières adresses libres de l'IPAM 310 ms → 1 µs pour un /8 presque
+vide ; syslog 424 → 453 ns par ligne ordinaire (dans le bruit de mesure,
+mêmes allocations) ; NetFlow jusqu'à ~2 Mio pendant une panne du serveur
+avec 8 exportateurs (~250 Kio avant) ; agent FreeBSD : un descripteur de
+fichier ouvert ; Windows : jusqu'à 2 Mio un instant pour un très long
+texte ; arrêt du collecteur : jusqu'à 5 s ; position des logs : deux
+fsync au plus toutes les 5 min.
+
+Menaces : un émetteur syslog ne contourne plus le débit avec des lignes
+vides ou refusées ; la saisie gardée ne contient jamais de secret (liste
+fermée de champs) ; le verrou GéoIP n'est plus tenu pendant la lecture du
+disque (pas de blocage des pages).
+
+Tests : `TestFileCanalHorsOrdre`, `TestInfosPeriode`, `TestPremieresLibres`
+(cas ajoutés) et `BenchmarkPremieresLibres8`, `TestReseauxDeMemeInterface`,
+`TestPublierBaseDAbord`, `TestCourtSansPortLocal`, `TestSansAdresses`,
+saisie IPAM gardée, `TestRotationSansLignePerdue`,
+`TestCurseurReessayeApresEchec`, `TestParcourirGardeLaPosition`,
+`TestTexteLongEvenement`, `TestMemoireIllisibleNonEnvoyee`, tests du
+tampon d'envoi, `TestHeuresRecuesParIdentite`,
+`TestCoupuresRecuesParIdentite`, `TestMinuteCloseGardee`,
+`TestFileParExportateurs`, `TestLignesVidesEtRefuseesComptees`,
+`TestLireTrameVides`, `TestSyslogArretAttendEcoute`,
+`TestScannerErreurPassagere`, `TestEchecRepeteSansAdresses`. Tous vérifiés
+en échec sans leur correctif (sauf ceux de Windows et FreeBSD, compilés
+seulement ici).

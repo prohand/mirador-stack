@@ -757,9 +757,15 @@ func (p *Postier) Tour(ctx context.Context) {
 			dus = append(dus, nom)
 		}
 	}
+	// La file n'est vidée que si un canal qui la sert marche : principal ou
+	// secours, ou n'importe lequel si une gravité part par tous les canaux
+	// (revue du 16/12, SPEC § 230.3 : avant, un canal hors de l'ordre
+	// d'envoi suffisait, et chaque tour retentait des envois voués à
+	// l'échec, notés dans l'historique).
 	unMarche := false
-	for _, e := range p.etats {
-		unMarche = unMarche || !e.enPanne
+	for nom, e := range p.etats {
+		sert := len(c.Tous) > 0 || nom == c.Principal || nom == c.Secours
+		unMarche = unMarche || (sert && !e.enPanne)
 	}
 	p.mu.Unlock()
 	sort.Strings(dus)

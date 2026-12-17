@@ -30,12 +30,11 @@ func lireMemoire() (compteursMemoire, bool) {
 	return c, r != 0
 }
 
-// rss : mémoire résidente (« working set ») de l'agent.
-func (i *interne) rss() float64 {
-	if c, ok := lireMemoire(); ok {
-		return float64(c.Ensemble)
-	}
-	return 0
+// rss : mémoire résidente (« working set ») de l'agent ; faux si la
+// lecture échoue (rien n'est alors envoyé, revue du 16/12).
+func (i *interne) rss() (float64, bool) {
+	c, ok := lireMemoire()
+	return float64(c.Ensemble), ok
 }
 
 // consommation : temps CPU (s) et pic de mémoire résidente (octets) de l'agent.

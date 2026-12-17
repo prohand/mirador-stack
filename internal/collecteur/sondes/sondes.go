@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
 )
@@ -120,7 +121,7 @@ type passage struct {
 	envoyer func(*metrics.Batch)
 	journal *slog.Logger
 	mu      sync.Mutex
-	echecs  map[string]string // adresse → dernière erreur ('' : réussie)
+	echecs  map[string]string // adresse → dernière erreur sans adresses ('' : réussie)
 }
 
 // passer : toutes les sondes, 8 à la fois au plus ; rend la main quand
@@ -155,16 +156,22 @@ func (p *passage) passer(ctx context.Context, sondes []config.Sonde) {
 
 // noter : envoie le lot d'une sonde et écrit au journal un échec nouveau
 // (une erreur qui se répète n'est écrite qu'une fois).
+//
+// Revue du 16/12, SPEC § 230.3 : les erreurs sont comparées sans leurs
+// adresses (adresses.SansAdresses, comme le SNMP) : le port local changeait
+// à chaque essai (« read tcp …:51022->… : connection reset »), la même
+// panne était donc réécrite toutes les 5 minutes.
 func (p *passage) noter(s config.Sonde, b *metrics.Batch, err error) {
-	msg := ""
+	msg, forme := "", ""
 	if err != nil {
 		msg = err.Error()
+		forme = adresses.SansAdresses(msg)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.envoyer(b)
-	if msg != p.echecs[s.Adresse] && msg != "" && p.journal != nil {
+	if forme != p.echecs[s.Adresse] && forme != "" && p.journal != nil {
 		p.journal.Warn("sonde de certificat en échec", "adresse", s.Adresse, "erreur", msg)
 	}
-	p.echecs[s.Adresse] = msg
+	p.echecs[s.Adresse] = forme
 }

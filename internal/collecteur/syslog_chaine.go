@@ -47,6 +47,8 @@ type Syslog struct {
 	file     *envoi.File
 	exp      *envoi.Expediteur
 	optEnvoi envoi.Options // gardées pour PartagerRefus
+	// ecouter : l'écoute (nil : serveur.Tourner ; remplacée dans les tests).
+	ecouter func(context.Context) error
 }
 
 // NouveauSyslog prépare le syslog si la configuration le demande (nil
@@ -129,6 +131,10 @@ func urlLogs(brute string) string {
 // reessaiEcoute : attente avant de rouvrir une écoute syslog en échec.
 const reessaiEcoute = 30 * time.Second
 
+// attenteArretEcoute : à l'arrêt, attente au plus de la fin de l'écoute
+// (connexions fermées, dernières lignes posées dans le canal).
+const attenteArretEcoute = 5 * time.Second
+
 // sortie : file d'attente vers le lot (jamais bloquante : pleine, la ligne
 // est perdue et comptée par le serveur syslog).
 func (s *Syslog) sortie(l syslog.Ligne) bool {
@@ -155,10 +161,18 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 	if reessai <= 0 {
 		reessai = reessaiEcoute
 	}
+	ecouter := s.ecouter
+	if ecouter == nil {
+		ecouter = s.serveur.Tourner
+	}
+	// ecouteFinie : fermé quand l'écoute et ses connexions sont arrêtées
+	// (serveur.Tourner attend la fin de ses connexions).
+	ecouteFinie := make(chan struct{})
 	go func() {
+		defer close(ecouteFinie)
 		derniere := ""
 		for {
-			err := s.serveur.Tourner(ctx)
+			err := ecouter(ctx)
 			if ctx.Err() != nil {
 				return
 			}
@@ -189,6 +203,14 @@ func (s *Syslog) Tourner(ctx, ctxEnvoi context.Context) {
 		case <-t.C:
 			s.vider()
 		case <-ctx.Done():
+			// Revue du 16/12, SPEC § 230.3 : attendre l'arrêt de l'écoute
+			// (au plus attenteArretEcoute) avant la vidange finale. Avant,
+			// une connexion qui finissait sa ligne la posait dans le canal
+			// APRÈS la vidange : perdue.
+			select {
+			case <-ecouteFinie:
+			case <-time.After(attenteArretEcoute):
+			}
 			// Lignes encore dans la file : mises dans le dernier lot
 			// (relecture du 21/11 : jusqu'à 1 000 perdues à l'arrêt).
 			for {

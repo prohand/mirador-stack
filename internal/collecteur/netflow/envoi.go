@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/envoi"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/version"
@@ -23,10 +24,11 @@ import (
 // Envoi des résumés au serveur (POST JSON sur protocole.CheminTrafic, token
 // du collecteur), dans l'ordre, un à la fois.
 //
-// Petite file en mémoire (MaxFile résumés, ~25 Kio chacun au pire) : un
-// serveur injoignable pendant 10 minutes ne fait rien perdre ; au-delà, le
-// plus ancien est jeté et compté. Pas de tampon disque : une minute de
-// bande passante perdue n'empêche rien d'autre de fonctionner.
+// Petite file en mémoire (MaxFile résumés par exportateur, ~25 Kio chacun
+// au pire) : un serveur injoignable pendant 10 minutes ne fait rien
+// perdre ; au-delà, le plus ancien est jeté et compté (jamais celui en
+// cours d'envoi). Pas de tampon disque : une minute de bande passante
+// perdue n'empêche rien d'autre de fonctionner.
 //
 //   - 2xx : envoyé ;
 //   - 401, 403 (token refusé), 408, 409 (horloge), 429 (limite) : gardé et
@@ -37,11 +39,15 @@ import (
 
 // Bornes de l'envoi.
 const (
+	// MaxFile : résumés gardés par exportateur (un par minute : 10 min).
 	MaxFile       = 10
 	delaiRequete  = 15 * time.Second
 	attenteMin    = 5 * time.Second
 	attenteMax    = 2 * time.Minute
 	rythmeMessage = time.Hour // au plus un message de refus par heure
+	// maxExportateurs : borne de la file (MaxFile × 8 = 80 résumés, 2 Mio
+	// au pire), même avec une liste d'exportateurs anormale.
+	maxExportateurs = config.MaxExportateurs
 )
 
 // Expediteur : file et envoi des résumés.
@@ -54,9 +60,14 @@ type Expediteur struct {
 	Journal *slog.Logger
 	// AttenteMin : attente après un échec (0 : 5 s), doublée jusqu'à 2 min.
 	AttenteMin time.Duration
+	// Exportateurs : pare-feux suivis (0 : 1). Revue du 16/12, SPEC
+	// § 230.3 : la file garde MaxFile résumés PAR exportateur ; avant, 10 au
+	// total, soit 10 / n minutes de panne avant les premières pertes.
+	Exportateurs int
 
 	mu      sync.Mutex
 	file    []protocole.TraficResume
+	envol   *protocole.TraficResume // résumé en cours d'envoi (nil : aucun)
 	signal  chan struct{}
 	dernier time.Time // dernier message de refus au journal
 
@@ -72,14 +83,29 @@ func (e *Expediteur) init() {
 	}
 }
 
+// tailleFile : résumés gardés au plus (MaxFile par exportateur, borné).
+func (e *Expediteur) tailleFile() int {
+	return MaxFile * min(max(e.Exportateurs, 1), maxExportateurs)
+}
+
+// memeResume : même minute du même exportateur (identité d'un résumé).
+func memeResume(a, b *protocole.TraficResume) bool {
+	return a.Debut == b.Debut && a.Exportateur == b.Exportateur
+}
+
 // Ajouter met un résumé en file (jamais bloquant). File pleine : le plus
-// ancien est jeté.
+// ancien est jeté, sauf s'il est en cours d'envoi (revue du 16/12, SPEC
+// § 230.3 : il était jeté, compté perdu, puis envoyé quand même ; c'est le
+// suivant qui part maintenant).
 func (e *Expediteur) Ajouter(r protocole.TraficResume) {
 	e.mu.Lock()
 	e.init()
-	if len(e.file) >= MaxFile {
-		copy(e.file, e.file[1:])
-		e.file = e.file[:len(e.file)-1]
+	if len(e.file) >= e.tailleFile() {
+		i := 0
+		if e.envol != nil && len(e.file) > 1 && memeResume(&e.file[0], e.envol) {
+			i = 1
+		}
+		e.file = append(e.file[:i], e.file[i+1:]...)
 		e.Perdus.Add(1)
 	}
 	e.file = append(e.file, r)
@@ -98,23 +124,38 @@ func (e *Expediteur) EnFile() int {
 	return len(e.file)
 }
 
+// premier : le plus ancien résumé, noté « en cours d'envoi ».
 func (e *Expediteur) premier() (protocole.TraficResume, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.file) == 0 {
+		e.envol = nil
 		return protocole.TraficResume{}, false
 	}
-	return e.file[0], true
+	r := e.file[0]
+	e.envol = &r
+	return r, true
 }
 
-// retirer : enlève le premier résumé (s'il est toujours celui envoyé).
-func (e *Expediteur) retirer(r protocole.TraficResume) {
+// essaiFini : l'envoi de r est fini ; envoye : il est retiré de la file
+// (là où il est, par identité).
+func (e *Expediteur) essaiFini(r protocole.TraficResume, envoye bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if len(e.file) > 0 && e.file[0].Debut == r.Debut && e.file[0].Exportateur == r.Exportateur {
-		e.file = e.file[1:]
+	e.envol = nil
+	if !envoye {
+		return
+	}
+	for i := range e.file {
+		if memeResume(&e.file[i], &r) {
+			e.file = append(e.file[:i], e.file[i+1:]...)
+			return
+		}
 	}
 }
+
+// retirer : enlève le résumé envoyé (s'il est toujours en file).
+func (e *Expediteur) retirer(r protocole.TraficResume) { e.essaiFini(r, true) }
 
 // Tourner envoie jusqu'à l'arrêt de ctx.
 func (e *Expediteur) Tourner(ctx context.Context) {
@@ -145,6 +186,9 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 			}
 		}
 		garder, apres, err := e.envoyer(ctx, r)
+		if err != nil && garder {
+			e.essaiFini(r, false) // gardé pour un nouvel essai
+		}
 		if renouv.Noter(e.Client, err) {
 			e.Journal.Info("netflow : serveur sans réponse, connexion renouvelée")
 		}

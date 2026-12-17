@@ -114,7 +114,7 @@ func NewLecteur(opt Options) *Lecteur {
 		opt.Journal = slog.Default()
 	}
 	l := &Lecteur{opt: opt, positions: curseurEvenements{}, fournisseurs: map[string]uintptr{},
-		tampon: make([]byte, 4096), texte: make([]uint16, 2048)}
+		tampon: make([]byte, 4096), texte: make([]uint16, texteGarde)}
 	if brut, err := os.ReadFile(opt.FichierCurseur); err == nil { // #nosec G304 -- chemin de la configuration
 		c := strings.TrimSpace(string(brut))
 		l.positions = lireCurseurEvenements(c)
@@ -204,23 +204,21 @@ func (l *Lecteur) lireCanal(canal string, traiter func(*Entree)) error {
 	}
 	defer fermer(requete)
 	var poignees [evenementsParAppel]uintptr
-	lus := 0
-	for lus < maxParTour {
+	dernier, lus, err := parcourir(dernier, maxParTour, func() (int, uint64, bool, error) {
 		var rendus uint32
 		r, _, err := procEvtNext.Call(requete, evenementsParAppel, uintptr(unsafe.Pointer(&poignees[0])), 0, 0, uintptr(unsafe.Pointer(&rendus)))
 		if r == 0 {
 			if errors.Is(err, erreurPlusDElements) {
-				break
+				return 0, 0, true, nil
 			}
-			return err
+			return 0, 0, false, err
 		}
+		var plusGrand uint64
 		for _, h := range poignees[:rendus] {
 			var e Entree
 			numero, ok := l.rendre(h, canal, &e)
 			fermer(h)
-			if numero > dernier {
-				dernier = numero
-			}
+			plusGrand = max(plusGrand, numero)
 			if !ok {
 				l.Illisibles.Add(1)
 				continue
@@ -228,16 +226,18 @@ func (l *Lecteur) lireCanal(canal string, traiter func(*Entree)) error {
 			l.Lignes.Add(1)
 			traiter(&e)
 		}
-		lus += int(rendus)
-	}
-	if lus == 0 {
+		return int(rendus), plusGrand, false, nil
+	})
+	if lus == 0 && err == nil {
 		// Journal vidé (numéros repartis de 1) : on se recale sur la fin.
 		if n, err := l.dernierNumero(canal); err == nil && n < dernier {
 			dernier = n
 		}
 	}
+	// Revue du 16/12, SPEC § 230.3 : position retenue AVANT de rendre
+	// l'erreur : les événements déjà transmis ne sont pas relus.
 	l.fixer(canal, dernier)
-	return nil
+	return err
 }
 
 // dernierNumero : numéro du dernier événement d'un journal (0 s'il est vide).
@@ -364,12 +364,19 @@ func (l *Lecteur) message(fournisseur string, h uintptr) string {
 		r, _, err := procEvtFormatMessage.Call(meta, h, 0, 0, 0, evtFormatMessageEvent,
 			uintptr(len(l.texte)), uintptr(unsafe.Pointer(&l.texte[0])), uintptr(unsafe.Pointer(&utilise)))
 		if r != 0 || errors.Is(err, erreurValeurNonResolue) || errors.Is(err, erreurParametreNonResolu) || errors.Is(err, erreurPlusDeMessages) {
-			return windows.UTF16ToString(l.texte[:min(int(utilise), len(l.texte))])
+			texte := windows.UTF16ToString(texteLu(l.texte, utilise))
+			if len(l.texte) > texteGarde {
+				l.texte = make([]uint16, texteGarde) // tampon d'un très long texte : rendu
+			}
+			return texte
 		}
-		if !errors.Is(err, erreurTamponTropPetit) || utilise > tailleMaxMessage*2 {
+		// Revue du 16/12, SPEC § 230.3 : un texte trop long est lu puis
+		// coupé (tailleTexte), plus rendu vide.
+		n, ok := tailleTexte(utilise)
+		if !errors.Is(err, erreurTamponTropPetit) || !ok {
 			return ""
 		}
-		l.texte = make([]uint16, utilise)
+		l.texte = make([]uint16, n)
 	}
 	return ""
 }
@@ -413,14 +420,16 @@ func (l *Lecteur) EnregistrerCurseur(force bool) {
 		l.mu.Unlock()
 		return
 	}
-	l.curseurEcrit, l.ecritLe = c, time.Now()
+	// Prochain essai dans 5 min (ou à l'arrêt) même si celui-ci échoue.
+	l.ecritLe = time.Now()
 	l.mu.Unlock()
-	tmp := l.opt.FichierCurseur + ".tmp"
-	if err := os.WriteFile(tmp, []byte(c+"\n"), 0o600); err != nil {
+	if err := ecrireCurseur(l.opt.FichierCurseur, c); err != nil {
 		l.opt.Journal.Warn("position des journaux d'événements non enregistrée", "erreur", err)
 		return
 	}
-	if err := os.Rename(tmp, l.opt.FichierCurseur); err != nil {
-		l.opt.Journal.Warn("position des journaux d'événements non enregistrée", "erreur", err)
-	}
+	// Revue du 16/12, SPEC § 230.3 : retenues comme écrites seulement
+	// après le renommage réussi (voir ecrireCurseur).
+	l.mu.Lock()
+	l.curseurEcrit = c
+	l.mu.Unlock()
 }

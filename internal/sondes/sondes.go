@@ -286,6 +286,10 @@ func court(err error) string {
 		return "réponse HTTP mal formée"
 	}
 	m = reCitation.ReplaceAllString(m, `"…"`)
+	// Revue du 16/12, SPEC § 230.3 : adresses avec port retirées ; le port
+	// local change à chaque essai (« read tcp 10.0.0.3:42635->… ») et
+	// faisait une nouvelle raison (donc une nouvelle série) à chaque fois.
+	m = adresses.SansAdresses(m)
 	return raccourcir(m, 160)
 }
 

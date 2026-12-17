@@ -27,15 +27,15 @@
 <td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>{{end}}
 {{else}}<p class="vide">{{t "Aucun sous-réseau pour l'instant. Ils apparaissent quand les agents envoient le préfixe de leurs adresses (agent à jour, IPAM activé) : premier relevé dans les 5 minutes."}}</p>{{end}}
-{{if $d.Publiques}}<p><a href="/ipam/subnet?p=toutes&amp;type=publiques">{{tf "%d adresse(s) publique(s)" $d.Publiques}}</a> <small class="doux">{{t "(VPS et machines chez un hébergeur : pas un sous-réseau du parc)"}}</small></p>{{end}}
+{{if $d.Publiques}}<p><a href="/ipam/subnet?p=publiques">{{tf "%d adresse(s) publique(s)" $d.Publiques}}</a> <small class="doux">{{t "(VPS et machines chez un hébergeur : pas un sous-réseau du parc)"}}</small></p>{{end}}
 {{if $d.Hors}}<p><a href="/ipam/subnet?p=autres">{{tf "%d adresse(s) privée(s) dans aucun sous-réseau connu" $d.Hors}}</a> <small class="doux">{{t "(appareils d'un réseau sans agent, agents pas encore à jour)"}}</small></p>{{end}}
-{{if .Admin}}<details class="collecte-form" id="ajout-reseau"><summary>{{t "+ Ajouter un sous-réseau (VLAN) pas trouvé"}}</summary>
+{{if .Admin}}<details class="collecte-form" id="ajout-reseau"{{if index .Saisie "reseau_prefixe"}} open{{end}}><summary>{{t "+ Ajouter un sous-réseau (VLAN) pas trouvé"}}</summary>
 <form method="post" action="/ipam/reseau" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="creer">
 <div class="ligne">
-<label>{{t "Sous-réseau"}} <input name="prefixe" required size="20" spellcheck="false" placeholder="{{"192.168.40.0/24"}}"></label>
-<label>{{t "Nom"}} <input name="nom" size="24" maxlength="200" placeholder="{{t "ex. VLAN caméras"}}"></label>
-<label>VLAN <input name="vlan" type="number" min="1" max="4094" size="5"></label>
-<label>{{t "Site"}} <input name="site" size="14" maxlength="64" list="ipam-sites"></label>{{if $d.Sites}}<datalist id="ipam-sites">{{range $d.Sites}}<option value="{{.}}">{{end}}</datalist>{{end}}
+<label>{{t "Sous-réseau"}} <input name="reseau_prefixe" required size="20" spellcheck="false" placeholder="{{"192.168.40.0/24"}}" value="{{index .Saisie "reseau_prefixe"}}"></label>
+<label>{{t "Nom"}} <input name="reseau_nom" size="24" maxlength="200" placeholder="{{t "ex. VLAN caméras"}}" value="{{index .Saisie "reseau_nom"}}"></label>
+<label>VLAN <input name="reseau_vlan" type="number" min="1" max="4094" size="5" value="{{index .Saisie "reseau_vlan"}}"></label>
+<label>{{t "Site"}} <input name="reseau_site" size="14" maxlength="64" list="ipam-sites" value="{{index .Saisie "reseau_site"}}"></label>{{if $d.Sites}}<datalist id="ipam-sites">{{range $d.Sites}}<option value="{{.}}">{{end}}</datalist>{{end}}
 </div>
 <div class="ligne"><button>{{t "Ajouter"}}</button></div>
 <small class="aide">{{t "Pour un réseau qu'aucune source ne trouve (pas d'agent, pas d'étendue DHCP). Gardé même sans adresse vue ; il peut être coché pour le scan ping. Supprimable depuis sa page."}}</small>

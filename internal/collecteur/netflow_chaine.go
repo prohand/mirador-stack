@@ -51,8 +51,9 @@ func NouveauNetFlow(cfg config.Agent, token string, journal *slog.Logger) (*NetF
 		exps = append(exps, e)
 	}
 	n := &NetFlow{journal: journal}
+	// File : 10 résumés par exportateur (revue du 16/12, SPEC § 230.3).
 	n.exp = &netflow.Expediteur{URL: cfg.Serveur + protocole.CheminTrafic, Token: token,
-		Entetes: cfg.EntetesMachine(map[string]string{}), Journal: journal}
+		Entetes: cfg.EntetesMachine(map[string]string{}), Journal: journal, Exportateurs: len(exps)}
 	var err error
 	n.serveur, err = netflow.Nouveau(netflow.Options{Ecoute: nc.Ecoute, Exportateurs: exps, Sortie: n.exp.Ajouter, Journal: journal})
 	if err != nil {

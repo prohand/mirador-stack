@@ -90,7 +90,7 @@ func TestClassementsHeure(t *testing.T) {
 		t.Fatalf("codes, logiciels : %+v %+v", a.Codes, a.Logiciels)
 	}
 	// Reçue : oubliée.
-	c.Recues(1)
+	c.Recues(f)
 	if f := c.Finies(false); len(f) != 0 {
 		t.Fatalf("pas oubliée : %+v", f)
 	}

@@ -149,3 +149,15 @@ func TestControle(t *testing.T) {
 	}
 	_ = c.Close()
 }
+
+// Revue du 16/12 (SPEC § 230.3).
+func TestSansAdresses(t *testing.T) {
+	a := SansAdresses("read tcp 192.0.2.3:42635->192.0.2.9:443: read: connection reset by peer")
+	b := SansAdresses("read tcp 192.0.2.3:51022->192.0.2.9:443: read: connection reset by peer")
+	if a != b || a != "read tcp …->…: read: connection reset by peer" {
+		t.Errorf("%q / %q", a, b)
+	}
+	if s := SansAdresses("dial udp [2001:db8::1]:161: refusé"); s != "dial udp …: refusé" {
+		t.Errorf("IPv6 : %q", s)
+	}
+}

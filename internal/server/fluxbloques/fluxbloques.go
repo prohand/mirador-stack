@@ -260,9 +260,12 @@ func (m *Magasin) Recevoir(pf string, f protocole.FluxBloque, t time.Time) {
 	if f.Source.IsValid() {
 		source = f.Source.String()
 	}
+	// Pays cherché HORS du verrou : la première recherche peut charger la
+	// base GéoIP (plusieurs secondes) ; avant, toute la réception des flux
+	// attendait (revue du 16/12, SPEC § 230.3).
+	pays := m.paysDe(f.IP)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	pays := m.paysDe(f.IP)
 	m.recus += uint64(f.N) // #nosec G115 -- N ≥ 1
 	min := t.Unix() / 60 * 60
 	i := (min / 60) % 60
@@ -295,19 +298,25 @@ func (m *Magasin) Recevoir(pf string, f protocole.FluxBloque, t time.Time) {
 	m.signal = make(chan struct{})
 }
 
-// paysDe : GéoIP avec un petit cache (sous m.mu).
+// paysDe : GéoIP avec un petit cache. Appelée sans m.mu : le cache est lu
+// et écrit sous m.mu, la recherche elle-même se fait hors verrou.
 func (m *Magasin) paysDe(ip netip.Addr) string {
 	if m.opt.Pays == nil {
 		return ""
 	}
-	if p, ok := m.pays[ip]; ok {
+	m.mu.Lock()
+	p, ok := m.pays[ip]
+	m.mu.Unlock()
+	if ok {
 		return p
 	}
+	p = m.opt.Pays(ip)
+	m.mu.Lock()
 	if len(m.pays) >= maxCachePays {
 		m.pays = map[netip.Addr]string{}
 	}
-	p := m.opt.Pays(ip)
 	m.pays[ip] = p
+	m.mu.Unlock()
 	return p
 }
 

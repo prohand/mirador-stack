@@ -739,7 +739,12 @@ func (c *Console) retour(q *req, vers string, err error, ok string) {
 
 // champsGardes : grands champs de texte réaffichés après un refus (jamais
 // un secret ni un code).
-var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom", "emetteur_adresse", "dep_conteneurs"}
+// Revue du 16/12 (SPEC § 230.3) : « exportateur_adresse » (relu par la page
+// machine mais oublié ici) et le formulaire « Ajouter un sous-réseau » de
+// l'IPAM (noms propres « reseau_* », pour ne pas se mêler aux autres
+// formulaires).
+var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom", "emetteur_adresse", "exportateur_adresse", "dep_conteneurs",
+	"reseau_prefixe", "reseau_nom", "reseau_vlan", "reseau_site"}
 
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {

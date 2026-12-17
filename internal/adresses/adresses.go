@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"regexp"
 	"syscall"
 )
 
@@ -169,3 +170,14 @@ func Controle(refuser func(net.IP) bool, quoi string) func(network, address stri
 		return nil
 	}
 }
+
+// reAvecPort : adresse IP avec port (« 10.0.0.3:42635 », « [fe80::1]:161 »).
+var reAvecPort = regexp.MustCompile(`\[[0-9A-Fa-f:.]+\]:\d+|\d{1,3}(\.\d{1,3}){3}:\d+`)
+
+// SansAdresses : texte d'erreur sans les adresses avec port, remplacées
+// par « … ». Le port local change à chaque essai (« read tcp
+// 10.0.0.3:42635->10.0.0.9:443 ») : sans lui, la même panne garde le même
+// texte d'un essai à l'autre (une seule ligne au journal, une seule
+// série). Repris du SNMP du collecteur, commun depuis la revue du 16/12
+// (SPEC § 230.3) : sondes du serveur et du collecteur, SNMP.
+func SansAdresses(s string) string { return reAvecPort.ReplaceAllString(s, "…") }

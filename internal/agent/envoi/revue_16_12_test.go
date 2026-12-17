@@ -10,6 +10,9 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
+
+	"mirador-stack/internal/protocole"
 )
 
 // Revue du 16/12, SPEC § 230 : le client par défaut ne suit pas les
@@ -34,5 +37,29 @@ func TestEnvoiSansRedirection(t *testing.T) {
 	}
 	if n := ailleurs.Load(); n != 0 {
 		t.Errorf("%d requête(s) suivie(s) vers l'autre adresse", n)
+	}
+}
+
+// Revue du 16/12, SPEC § 230.3 : acquittement par identité. File pleine
+// (MaxCoupures) ; une coupure finit pendant l'envoi et pousse la plus
+// vieille dehors : après l'accusé de réception, la nouvelle reste.
+func TestCoupuresRecuesParIdentite(t *testing.T) {
+	h := &horlogeTest{t: time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)}
+	c := &Coupures{Horloge: h.maintenant}
+	coupure := func() {
+		c.Noter(context.DeadlineExceeded)
+		h.avancer(2 * time.Minute)
+		c.Noter(nil)
+		h.avancer(time.Minute)
+	}
+	for range protocole.MaxCoupures {
+		coupure()
+	}
+	envoyees := c.Finies()
+	coupure() // pendant l'envoi
+	c.Recues(envoyees)
+	reste := c.Finies()
+	if len(reste) != 1 || reste[0].Debut <= envoyees[len(envoyees)-1].Debut {
+		t.Fatalf("après l'accusé : %+v (attendu la seule coupure nouvelle)", reste)
 	}
 }

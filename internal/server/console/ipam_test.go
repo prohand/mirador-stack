@@ -128,7 +128,8 @@ func TestIpamInterface(t *testing.T) {
 		t.Fatalf("activé : %d", code)
 	}
 	for _, attendu := range []string{"<h1>IPAM</h1>", `href="/ipam"`, "192.168.10.0/24", "eth0 de pve1",
-		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=toutes&amp;type=publiques"`} {
+		"1 conflit", "1 adresse publique", `href="/ipam/subnet?p=toutes&amp;type=publiques"`,
+		`href="/ipam/subnet?p=publiques"` /* nombre hors sous-réseau = même liste (SPEC § 230.3) */} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
@@ -324,6 +325,17 @@ func TestIpamReseauManuel(t *testing.T) {
 	b.post(cl, "/ipam/reseau", creer)
 	if b.nbAudit("ipam_reseau_cree") != 1 {
 		t.Error("double ou réseau faux accepté")
+	}
+	// Refus avec les noms du formulaire : saisie réaffichée, formulaire
+	// ouvert (SPEC § 230.3).
+	b.post(cl, "/ipam/reseau", url.Values{"csrf": {csrf}, "action": {"creer"}, "reseau_prefixe": {"192.168.42.1/24"},
+		"reseau_nom": {"VLAN imprimantes"}, "reseau_vlan": {"42"}})
+	if _, c, _ := b.get(cl, "/ipam"); !strings.Contains(c, `id="ajout-reseau" open`) || !strings.Contains(c, `value="VLAN imprimantes"`) ||
+		!strings.Contains(c, `value="192.168.42.1/24"`) {
+		t.Error("saisie du sous-réseau refusé perdue")
+	}
+	if _, c, _ := b.get(cl, "/ipam"); strings.Contains(c, `value="VLAN imprimantes"`) {
+		t.Error("saisie réaffichée deux fois")
 	}
 	// Sous-réseau trouvé : pas de bouton, suppression refusée.
 	if _, c, _ := b.get(cl, "/ipam/subnet?p=192.168.10.0/24"); strings.Contains(c, `value="supprimer"`) {

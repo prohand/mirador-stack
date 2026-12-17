@@ -129,8 +129,10 @@ type Lien struct {
 	directFiltre atomic.Pointer[protocole.FiltreDirect]
 	// HeuresWeb, HeuresWebRecues : classements horaires du trafic web à
 	// envoyer après un battement (SPEC § 219, lot 3) ; nil : rien.
+	// HeuresWebRecues reçoit les envois arrivés (ou refusés) eux-mêmes,
+	// retirés par identité (revue du 16/12, SPEC § 230.3).
 	HeuresWeb       func() []protocole.TraficWebHeure
-	HeuresWebRecues func(n int)
+	HeuresWebRecues func([]protocole.TraficWebHeure)
 	// sansHeuresWeb : le serveur ne connaît pas les classements horaires.
 	sansHeuresWeb atomic.Bool
 	// ErreursWeb, GarderErreursWeb : 5xx gardées 24 h par le serveur (SPEC

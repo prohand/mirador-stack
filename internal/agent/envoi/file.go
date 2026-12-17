@@ -49,6 +49,10 @@ type File struct {
 	jetes  uint64 // lots jetés depuis le démarrage (place, disque refusé)
 	signal chan struct{}
 	libres [][]byte // tampons rendus après envoi, réutilisés par Prendre
+	// preneur : Prendre a déjà été appelée. Seule une file dont on prend
+	// des tampons en garde (métriques) : les files de logs n'en prennent
+	// jamais, garder les leurs ne servirait à rien (revue du 16/12).
+	preneur bool
 	// Tampon disque (SPEC § 100) : nil = désactivé.
 	disque *Debord
 	// disqueSuspendu : token refusé depuis longtemps (revue du 29/11, A6) :
@@ -271,8 +275,20 @@ func memeLot(a, b []byte) bool {
 // Retirer enlève le lot rendu par Premier ou Dernier après son envoi, où
 // qu'il soit maintenant : en mémoire, sur disque (même s'il y a été déplacé
 // pendant l'envoi), ou nulle part s'il a été jeté entre-temps pour faire de
-// la place (relecture du 21/11 : on n'enlève jamais un autre lot).
-func (f *File) Retirer(lot []byte) {
+// la place (relecture du 21/11 : on n'enlève jamais un autre lot). Son
+// tampon n'est pas réutilisé (voir retirer).
+func (f *File) Retirer(lot []byte) { f.retirer(lot, false) }
+
+// retirer : comme Retirer ; libre : plus personne ne lit le tampon du lot,
+// il peut être réutilisé par Prendre.
+//
+// Revue du 16/12, SPEC § 230.3 : le tampon était toujours rendu à Prendre
+// après l'envoi. Or le transport HTTP peut encore lire le corps d'une
+// requête après la réponse (réponse avant la fin de l'envoi : 413, 400…,
+// voir http.Client.Do) : l'encodeur pouvait réécrire un tampon encore en
+// cours d'envoi. L'expéditeur ne le dit libre qu'une fois le corps fermé
+// par le transport ; et seule une file dont on prend des tampons les garde.
+func (f *File) retirer(lot []byte, libre bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(lot) == 0 {
@@ -293,7 +309,9 @@ func (f *File) Retirer(lot []byte) {
 			continue
 		}
 		f.taille -= len(lot)
-		f.recycler(lot)
+		if libre {
+			f.recycler(lot)
+		}
 		copy(f.lots[i:], f.lots[i+1:])
 		f.lots[len(f.lots)-1] = lotMem{}
 		f.lots = f.lots[:len(f.lots)-1]
@@ -316,6 +334,7 @@ func (f *File) Etat() (lots, octets int, jetes uint64) {
 func (f *File) Prendre() []byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.preneur = true
 	if n := len(f.libres); n > 0 {
 		b := f.libres[n-1]
 		f.libres = f.libres[:n-1]
@@ -324,9 +343,10 @@ func (f *File) Prendre() []byte {
 	return nil
 }
 
-// recycler garde au plus 4 tampons libres. Appelé avec le verrou pris.
+// recycler garde au plus 4 tampons libres, pour une file dont on prend
+// des tampons (Prendre). Appelé avec le verrou pris.
 func (f *File) recycler(b []byte) {
-	if len(f.libres) < 4 {
+	if f.preneur && len(f.libres) < 4 {
 		f.libres = append(f.libres, b[:0])
 	}
 }

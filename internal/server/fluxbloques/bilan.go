@@ -142,9 +142,7 @@ func (m *Magasin) paysCache(ip string) string {
 	if err != nil {
 		return ""
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.paysDe(a)
+	return m.paysDe(a) // prend m.mu elle-même (recherche hors verrou)
 }
 
 // Bilan calcule ce que montre la page pour [debut, fin), en nbBarres tranches.
