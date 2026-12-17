@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 )
 
@@ -153,14 +155,19 @@ const (
 // Masqueur applique les règles choisies.
 type Masqueur struct {
 	regles []modele
+	// mu : Masquer peut être appelé par plusieurs goroutines (revue du
+	// 17/12 : le trafic web le partage entre ses sources, lues chacune
+	// dans sa goroutine ; tampon et paires étaient écrasés par l'autre,
+	// une règle pouvait ne pas se reconnaître et un jeton partir en
+	// clair). Coût : un verrou libre par ligne (~20 ns).
+	mu sync.Mutex
 	// tampon : copie en minuscules de la ligne, réutilisée d'une ligne à
-	// l'autre (évite une allocation par ligne). Masquer n'est appelé que
-	// par une goroutine à la fois (sous le verrou du traitement).
+	// l'autre (évite une allocation par ligne), protégée par mu.
 	tampon []byte
 	// paires : empreinte de la ligne en minuscules (voir empreinte).
 	paires empreinte
 	// Masquees compte les lignes modifiées (métrique interne).
-	Masquees uint64
+	Masquees atomic.Uint64
 }
 
 // NewMasqueur crée un masqueur à partir des noms de modèles et des
@@ -201,6 +208,8 @@ func (m *Masqueur) Masquer(ligne string) string {
 	if len(ligne) > tailleMaxLigneMasquee {
 		ligne = ligne[:tailleMaxLigneMasquee]
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	var minuscule []byte // calculée seulement si besoin
 	avant := ligne
 	for i := range m.regles {
@@ -233,7 +242,7 @@ func (m *Masqueur) Masquer(ligne string) string {
 		}
 	}
 	if ligne != avant {
-		m.Masquees++
+		m.Masquees.Add(1)
 	}
 	return ligne
 }

@@ -81,6 +81,9 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 	defer annuler()
 
 	filtre := nouveauFiltre(r)
+	// Index lu et fichiers ouverts sans remplacement possible entre les
+	// deux (effacement, revue du 17/12 : faux « blocs abîmés »).
+	m.muRemplace.RLock()
 	candidats, enCours := m.candidats(r)
 	filtre.masques = m.copieMasques()
 	// Le bloc pas encore écrit est cherché aussi (logs des 30 dernières secondes).
@@ -96,17 +99,24 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 			_ = f.Close()
 		}
 	}()
-	for _, c := range candidats {
-		if _, ok := fds[c.chemin]; !ok {
-			f, err := os.Open(c.chemin) // #nosec G304 -- chemin de l'index
-			if err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					continue // purgé entre-temps
+	err := func() error {
+		defer m.muRemplace.RUnlock()
+		for _, c := range candidats {
+			if _, ok := fds[c.chemin]; !ok {
+				f, err := os.Open(c.chemin) // #nosec G304 -- chemin de l'index
+				if err != nil {
+					if errors.Is(err, os.ErrNotExist) {
+						continue // purgé entre-temps
+					}
+					return err
 				}
-				return res, err
+				fds[c.chemin] = f
 			}
-			fds[c.chemin] = f
 		}
+		return nil
+	}()
+	if err != nil {
+		return res, err
 	}
 
 	pas := max(1, lim.Travailleurs) * 2

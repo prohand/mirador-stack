@@ -9,6 +9,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/auth"
+	"mirador-stack/internal/server/notif"
 )
 
 // Renommer un site, un type ou un groupe (SPEC § 107) : tout ce qui porte
@@ -19,14 +23,17 @@ import (
 // sens sans qu'on le voie).
 
 type impactRenommage struct {
-	Machines     int
-	Jetons       int // jetons d'enrôlement pas encore utilisés
-	Maintenances int
-	Config       bool // réglages d'agent du groupe
-	Modeles      int  // modèles attribués au groupe
-	Regles       []string
-	Tableaux     []string
-	Motif        string // ce qui a été cherché (site="maison")
+	Machines      int
+	Jetons        int // jetons d'enrôlement pas encore utilisés
+	Maintenances  int
+	Config        bool // réglages d'agent du groupe
+	Modeles       int  // modèles attribués au groupe
+	Comptes       int  // comptes « lecture » limités à ce site / groupe
+	Exclusions    int  // règles qui excluent ce site / groupe
+	Destinataires int  // destinataires des notifications de ce site / groupe
+	Regles        []string
+	Tableaux      []string
+	Motif         string // ce qui a été cherché (site="maison")
 }
 
 // requêtes par liste : écrites en entier (pas de nom de colonne assemblé).
@@ -79,6 +86,10 @@ func (c *Console) impact(ctx context.Context, liste listeMachines, ancien string
 	_ = c.db.QueryRowContext(ctx, compteJetons[liste.Cle], ancien).Scan(&im.Jetons)
 	if liste.Cle != "types" {
 		_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM maintenances WHERE cible = ?`, liste.Un+":"+ancien).Scan(&im.Maintenances)
+		perims, _ := perimetresAvec(ctx, c.db, liste.Un, ancien)
+		im.Comptes = len(perims)
+		im.Exclusions = alertes.CompterCibleSauf(ctx, c.db, liste.Un+":"+ancien)
+		im.Destinataires = notif.CompterCibleDestinataires(ctx, c.db, liste.Un+":"+ancien)
 	}
 	if liste.Cle == "groupes" {
 		var n int
@@ -171,6 +182,19 @@ func renommerDans(ctx context.Context, tx *sql.Tx, liste listeMachines, ancien, 
 		if _, err := tx.ExecContext(ctx, `UPDATE maintenances SET cible = ? WHERE cible = ?`, liste.Un+":"+nouveau, liste.Un+":"+ancien); err != nil {
 			return 0, err
 		}
+		// Revue du 16/12 (SPEC § 230) : périmètres des comptes, exclusions
+		// des règles et destinataires suivent aussi. Sinon un compte limité
+		// au site ne voit plus rien, une machine exclue redevient surveillée
+		// et les destinataires du site ne sont plus prévenus.
+		if err := renommerPerimetres(ctx, tx, liste.Un, ancien, nouveau); err != nil {
+			return 0, err
+		}
+		if _, err := alertes.RenommerCibleSauf(ctx, tx, liste.Un+":"+ancien, liste.Un+":"+nouveau); err != nil {
+			return 0, err
+		}
+		if _, err := notif.RenommerCibleDestinataires(ctx, tx, liste.Un+":"+ancien, liste.Un+":"+nouveau); err != nil {
+			return 0, err
+		}
 	}
 	if liste.Cle == "groupes" {
 		// Fusion : les réglages et modèles du groupe gardé l'emportent ;
@@ -190,4 +214,54 @@ func renommerDans(ctx context.Context, tx *sql.Tx, liste listeMachines, ancien, 
 		}
 	}
 	return int(n), nil
+}
+
+// requeteur : *sql.DB ou *sql.Tx.
+type requeteur interface {
+	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
+}
+
+// perimetresAvec : comptes dont le périmètre (« site:a,b ») contient la
+// valeur, avec leur périmètre lu.
+func perimetresAvec(ctx context.Context, db requeteur, sorte, valeur string) (map[string]auth.Perimetre, error) {
+	rows, err := db.QueryContext(ctx, `SELECT nom, perimetre FROM utilisateurs WHERE perimetre LIKE ?`, sorte+":%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]auth.Perimetre{}
+	for rows.Next() {
+		var nom, texte string
+		if err := rows.Scan(&nom, &texte); err != nil {
+			return nil, err
+		}
+		if p, err := auth.LirePerimetre(texte); err == nil && p.Sorte == sorte && slices.Contains(p.Valeurs, valeur) {
+			out[nom] = p
+		}
+	}
+	return out, rows.Err()
+}
+
+// renommerPerimetres : la valeur renommée est remplacée dans les
+// périmètres (fusion : doublon retiré par LirePerimetre).
+func renommerPerimetres(ctx context.Context, tx *sql.Tx, sorte, ancien, nouveau string) error {
+	perims, err := perimetresAvec(ctx, tx, sorte, ancien)
+	if err != nil {
+		return err
+	}
+	for nom, p := range perims {
+		for i, v := range p.Valeurs {
+			if v == ancien {
+				p.Valeurs[i] = nouveau
+			}
+		}
+		np, err := auth.LirePerimetre(sorte + ":" + strings.Join(p.Valeurs, ","))
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE utilisateurs SET perimetre = ? WHERE nom = ?`, np.Texte(), nom); err != nil {
+			return err
+		}
+	}
+	return nil
 }

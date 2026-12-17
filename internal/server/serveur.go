@@ -496,14 +496,14 @@ func repondreJSON(w http.ResponseWriter, code int, v any) {
 // segmentsLogs adapte le moteur de logs au paquet sauvegarde.
 type segmentsLogs struct{ m *journaux.Moteur }
 
-func (a segmentsLogs) Segments() ([]sauvegarde.Segment, error) {
-	segs, err := a.m.Segments()
+func (a segmentsLogs) Segments() ([]sauvegarde.Segment, func(), error) {
+	segs, liberer, err := a.m.Segments()
 	if err != nil {
-		return nil, err
+		return nil, liberer, err
 	}
 	out := make([]sauvegarde.Segment, len(segs))
 	for i, x := range segs {
-		out[i] = sauvegarde.Segment{Nom: x.Nom, Chemin: x.Chemin, Taille: x.Taille}
+		out[i] = sauvegarde.Segment{Nom: x.Nom, Chemin: x.Chemin, Taille: x.Taille, Contenu: x.Contenu}
 	}
-	return out, nil
+	return out, liberer, nil
 }

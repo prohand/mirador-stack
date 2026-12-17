@@ -51,7 +51,9 @@ func TestMasquer(t *testing.T) {
 	if n := compterMachine(t, m, "nas"); n != 1 {
 		t.Errorf("ligne d'après la suppression : %d trouvée(s), 1 attendue", n)
 	}
-	if segs, _ := m.Segments(); len(segs) == 0 || segs[len(segs)-1].Nom != fichierMasques {
+	segs, lib, _ := m.Segments()
+	lib()
+	if len(segs) == 0 || segs[len(segs)-1].Nom != fichierMasques || len(segs[len(segs)-1].Contenu) == 0 {
 		t.Error("masques.json absent de la liste sauvegardée")
 	}
 	if err := m.Fermer(); err != nil {

@@ -22,6 +22,8 @@
 package journaux
 
 import (
+	"mirador-stack/internal/atomique"
+
 	"bufio"
 	"context"
 	"errors"
@@ -90,10 +92,19 @@ type Moteur struct {
 	enc *zstd.Encoder
 	dec *zstd.Decoder
 
-	mu       sync.Mutex
-	reglages Reglages
-	fichiers []*fichier // triés par heure
-	enCours  []tampon   // un par partition
+	mu sync.Mutex
+	// muEffacer : un seul effacement à la fois (revue du 17/12 : deux
+	// réécritures en même temps écrivaient le même fichier temporaire et
+	// mélangeaient les segments). muRemplace : pris en écriture pour
+	// remplacer un segment réécrit, en lecture par la sauvegarde et par la
+	// recherche le temps d'ouvrir leurs fichiers (positions et tailles
+	// lues dans l'index valables pour le fichier ouvert). Ordre : muEffacer,
+	// puis muRemplace, puis mu.
+	muEffacer  sync.Mutex
+	muRemplace sync.RWMutex
+	reglages   Reglages
+	fichiers   []*fichier // triés par heure
+	enCours    []tampon   // un par partition
 
 	arret chan struct{}
 	// arrivees : fermé (puis remplacé) à chaque écriture de lignes : réveille
@@ -266,6 +277,11 @@ func Ouvrir(opt Options) (*Moteur, error) {
 // serveur. Il est compté (BlocsAbimes), journalisé et renommé
 // « ….seg.abime » (à examiner à la main), et le serveur démarre.
 func (m *Moteur) relire() error {
+	// Restes d'un arrêt au milieu d'un effacement ou de l'écriture des
+	// masques (revue du 17/12 : jamais retirés, place perdue).
+	if n := atomique.Nettoyer(m.opt.Dossier); n > 0 {
+		m.opt.Journal.Info("fichiers temporaires de logs retirés", "nombre", n)
+	}
 	entrees, err := os.ReadDir(m.opt.Dossier)
 	if err != nil {
 		return err
@@ -777,27 +793,36 @@ func (m *Moteur) Regler(r Reglages) error {
 type Segment struct {
 	Nom, Chemin string
 	Taille      int64
+	// Contenu : fichier lu en mémoire (masques.json, quelques octets) ;
+	// nil : lire Chemin.
+	Contenu []byte
 }
 
 // Segments écrit le bloc en cours puis renvoie la liste figée des fichiers.
-// Sert à la sauvegarde.
-func (m *Moteur) Segments() ([]Segment, error) {
+// Sert à la sauvegarde. Tant que liberer n'est pas appelé, aucun segment
+// n'est remplacé par un effacement (SPEC § 228) : les tailles restent
+// justes pendant la copie (revue du 17/12 : la sauvegarde échouait).
+func (m *Moteur) Segments() (segs []Segment, liberer func(), err error) {
+	m.muRemplace.RLock()
+	liberer = sync.OnceFunc(m.muRemplace.RUnlock)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.viderVerrou(); err != nil {
-		return nil, err
+		liberer()
+		return nil, func() {}, err
 	}
 	out := make([]Segment, 0, len(m.fichiers)+1)
 	for _, f := range m.fichiers {
 		out = append(out, Segment{Nom: filepath.Base(f.chemin), Chemin: f.chemin, Taille: f.taille})
 	}
 	// Logs cachés (SPEC § 228) : sauvegardés avec les segments, sinon une
-	// restauration les ferait réapparaître.
+	// restauration les ferait réapparaître. Lu ici (sous m.mu, qui garde
+	// aussi son écriture) : la copie ne peut pas tomber entre deux versions.
 	chemin := filepath.Join(m.opt.Dossier, fichierMasques)
-	if info, err := os.Stat(chemin); err == nil && info.Mode().IsRegular() {
-		out = append(out, Segment{Nom: fichierMasques, Chemin: chemin, Taille: info.Size()})
+	if b, err := os.ReadFile(chemin); err == nil { // #nosec G304 -- fichier du moteur
+		out = append(out, Segment{Nom: fichierMasques, Chemin: chemin, Taille: int64(len(b)), Contenu: b})
 	}
-	return out, nil
+	return out, liberer, nil
 }
 
 // Taille renvoie l'espace disque occupé (octets).

@@ -31,7 +31,7 @@ func nouvelleHorloge(t time.Time) *horloge {
 func (h *horloge) regler(t time.Time)    { h.ns.Store(t.UnixNano()) }
 func (h *horloge) maintenant() time.Time { return time.Unix(0, h.ns.Load()).UTC() }
 
-func ouvrir(t *testing.T, dossier string, h *horloge, taille int) *Moteur {
+func ouvrir(t testing.TB, dossier string, h *horloge, taille int) *Moteur {
 	t.Helper()
 	m, err := Ouvrir(Options{Dossier: dossier, Maintenant: h.maintenant, TailleBloc: taille})
 	if err != nil {
@@ -46,7 +46,7 @@ func ligne(d time.Duration, host, level, msg string) stockage.Ligne {
 }
 
 // remplir : n lignes réparties sur 2 machines, une erreur toutes les 100.
-func remplir(t *testing.T, m *Moteur, n int) {
+func remplir(t testing.TB, m *Moteur, n int) {
 	t.Helper()
 	var lot []stockage.Ligne
 	for i := 0; i < n; i++ {

@@ -726,5 +726,8 @@
   "cette adresse est déjà connue pour cette machine": "this address is already known for this machine",
   "500 adresses connues au plus (déjà %d)": "500 known addresses at most (already %d)",
   "adresse connue introuvable": "known address not found",
-  "adresse connue modifiée : %s": "known address updated: %s"
+  "adresse connue modifiée : %s": "known address updated: %s",
+  "%d compte(s) limité(s) à ce %s suivent": "%d account(s) limited to this %s will follow",
+  "%d règle(s) qui excluent ce %s suivent": "%d rule(s) excluding this %s will follow",
+  "%d destinataire(s) des notifications suivent": "%d notification recipient(s) will follow"
 }

@@ -5,24 +5,27 @@
 
 // Filtres dans l'adresse (SPEC § 227.5) : ce qui est tapé dans un champ
 // « Filtrer » qui agit sans recharger la page (tableaux, parc, alertes en
-// cours) est écrit dans l'adresse (?filtre=…, ?filtre2=… pour le 2e champ
-// de la page…). Effets : le retour arrière retrouve le filtre, un lien
+// cours) est écrit dans l'adresse (?ft=…, ?ft2=… pour le 2e champ de la
+// page…). Pas « filtre » : ce nom est lu par le serveur sur certaines pages
+// (tâches, sondes…), qui auraient filtré la page entière (revue du 16/12). Effets : le retour arrière retrouve le filtre, un lien
 // copié l'ouvre déjà filtré, un rechargement le garde. Les champs de
 // recherche envoyés au serveur (Machines, Règles, Logs…) y étaient déjà.
 // history.replaceState : pas d'entrée d'historique en plus par lettre.
 (function () {
   if (!window.history || !history.replaceState || !window.URLSearchParams) { return; }
-  var CHAMPS = "main input.filtre-tableau, main input[data-filtre-parc], main input[data-filtre-alertes]";
-  function nom(i) { return i === 0 ? "filtre" : "filtre" + (i + 1); }
+  var CHAMPS = CHAMPS_FILTRE;
+  function nom(i) { return i === 0 ? "ft" : "ft" + (i + 1); }
   function champs() { return Array.prototype.slice.call(document.querySelectorAll(CHAMPS)); }
   // Valeurs de l'adresse posées dans les champs (sans écraser une saisie
   // en cours), puis l'événement « input » rejoue le filtre.
   function poser() {
     var p = new URLSearchParams(window.location.search);
     champs().forEach(function (c, i) {
-      var v = p.get(nom(i));
+      var v = (p.get(nom(i)) || "").slice(0, 63);
+      // Comparaison sur la valeur coupée : sinon un texte long relancerait
+      // le filtre à chaque bloc rechargé.
       if (!v || c.value === v || document.activeElement === c) { return; }
-      c.value = v.slice(0, 63);
+      c.value = v;
       c.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }

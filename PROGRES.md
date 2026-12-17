@@ -3589,6 +3589,34 @@ nouvelle session.
 Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
 captures IPAM et page machine (ordinateur, téléphone).
 
+## Revue des bugs du 16/12, lot 1 : bugs graves (SPEC § 230.1) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+`mirador-maj-serveur` à mettre à jour ; pas de migration.
+
+- Effacement des logs : un à la fois, segment de l'heure en cours traité,
+  sauvegarde jamais coupée par un remplacement, écriture atomique.
+- Agent : masquage des logs sans course entre lecteurs.
+- Notifications : une alerte retenue n'est plus perdue.
+- Retour en arrière de la mise à jour : la base reste au serveur
+  (`docker cp -a`).
+- Filtre de tableau dans l'adresse : `?ft=` (plus de conflit).
+- Renommer un site / groupe : périmètres, exclusions et destinataires
+  suivent.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Passe d'effacement, machine absente (20 000 lignes) | 1,19 ms · 755 Ko | 0,61 ms · 435 Ko | ✅ |
+| Masqueur de l'agent | — | un verrou par ligne masquée | ✅ (négligeable) |
+| Sauvegarde | — | `masques.json` gardé en mémoire pendant la copie (quelques Ko) | ✅ |
+
+À tester chez toi après mise à jour (VPS) : `docker exec mirador-server
+ls -ln /var/lib/mirador/` → les fichiers `mirador.db*` doivent être à
+`65532`. Coller la sortie dans une nouvelle session.
+
+Tests : `go test ./internal/...` passent ; `-race` sur logs, journaux,
+notif ; `make verif` OK.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

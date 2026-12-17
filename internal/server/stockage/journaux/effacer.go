@@ -3,6 +3,8 @@
 package journaux
 
 import (
+	"mirador-stack/internal/atomique"
+
 	"encoding/json"
 	"errors"
 	"hash/crc32"
@@ -62,11 +64,9 @@ func (m *Moteur) ecrireMasques() error {
 	if err != nil {
 		return err
 	}
-	chemin := filepath.Join(m.opt.Dossier, fichierMasques)
-	if err := os.WriteFile(chemin+".tmp", b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(chemin+".tmp", chemin)
+	// Écriture sûre (revue du 17/12) : après une coupure, l'ancienne liste
+	// ou la nouvelle, jamais un fichier vide (logs cachés qui reviennent).
+	return atomique.Ecrire(filepath.Join(m.opt.Dossier, fichierMasques), b, 0o600)
 }
 
 // copieMasques : copie pour une recherche (nil s'il n'y en a pas).
@@ -109,8 +109,12 @@ func (m *Moteur) Effacer(host string, jusqu time.Time) error {
 }
 
 // reecrire retire les lignes de host (T ≤ jusqu) de tous les segments.
+//
+// Un effacement à la fois (muEffacer) : les suivants attendent leur tour.
 func (m *Moteur) reecrire(host string, jusqu int64) {
 	defer m.fin.Done()
+	m.muEffacer.Lock()
+	defer m.muEffacer.Unlock()
 	// Lignes encore en mémoire : retirées ; le reste est écrit et le
 	// segment courant fermé, pour pouvoir le réécrire lui aussi.
 	var lignes, segments int
@@ -127,6 +131,16 @@ func (m *Moteur) reecrire(host string, jusqu int64) {
 	}
 	_ = m.viderVerrou()
 	m.fermerCourant()
+	// Segment de l'heure en cours : plus jamais rouvert en écriture, la
+	// suite va dans « …-2.seg ». Sans cela, la prochaine écriture (30 s au
+	// plus) le rouvrait avant son tour et il n'était jamais réécrit
+	// (revue du 17/12).
+	heure := m.opt.Maintenant().UTC().Truncate(time.Hour).Unix()
+	for _, f := range m.fichiers {
+		if f.heure == heure {
+			f.abandonne = true
+		}
+	}
 	liste := slices.Clone(m.fichiers)
 	m.mu.Unlock()
 
@@ -155,6 +169,22 @@ func (m *Moteur) reecrire(host string, jusqu int64) {
 	m.opt.Journal.Info("logs d'une machine supprimée effacés", "machine", host, "lignes", lignes, "segments", segments)
 }
 
+// blocsVises : un bloc au moins peut contenir des lignes de host d'avant
+// jusqu (en-tête illisible : oui, la copie dira ce qu'il en est).
+func blocsVises(src io.ReaderAt, blocs []bloc, host string, jusqu int64) bool {
+	for _, b := range blocs {
+		e, err := lireEntete(io.NewSectionReader(src, b.pos, maxEntete+16))
+		if err != nil {
+			return true
+		}
+		vals, connu := e.index["host"]
+		if e.tmin <= jusqu && (!connu || vals == nil || slices.Contains(vals, host)) {
+			return true
+		}
+	}
+	return false
+}
+
 // errChange : segment modifié pendant la réécriture (écrit, purgé) : laissé.
 var errChange = errors.New("segment modifié pendant la réécriture")
 
@@ -172,11 +202,18 @@ func (m *Moteur) reecrireFichier(f *fichier, host string, jusqu int64) (int, err
 		return 0, err
 	}
 	defer src.Close()
-	tmp := f.chemin + ".tmp"
-	dst, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) // #nosec G304 -- chemin de l'index
+	// Rien à retirer d'après les en-têtes : pas de copie (revue du 17/12 :
+	// chaque segment des 30 jours était recopié en entier puis jeté).
+	if !blocsVises(src, blocs, host, jusqu) {
+		return 0, nil
+	}
+	// Nom temporaire reconnu par atomique.Nettoyer (retiré au démarrage
+	// après un arrêt au milieu).
+	dst, err := os.CreateTemp(filepath.Dir(f.chemin), "."+filepath.Base(f.chemin)+".tmp-*")
 	if err != nil {
 		return 0, err
 	}
+	tmp := dst.Name()
 	garder := false
 	defer func() {
 		_ = dst.Close()
@@ -241,7 +278,10 @@ func (m *Moteur) reecrireFichier(f *fichier, host string, jusqu int64) (int, err
 		return 0, err
 	}
 	// Remplacement sous verrou : seulement si le segment n'a pas bougé
-	// (pas rouvert en écriture, pas grandi, pas purgé).
+	// (pas rouvert en écriture, pas grandi, pas purgé). muRemplace : pas
+	// pendant une sauvegarde ni pendant qu'une recherche ouvre ses fichiers.
+	m.muRemplace.Lock()
+	defer m.muRemplace.Unlock()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	i := slices.Index(m.fichiers, f)
@@ -252,6 +292,7 @@ func (m *Moteur) reecrireFichier(f *fichier, host string, jusqu int64) (int, err
 		return 0, err
 	}
 	garder = true
+	atomique.SyncDossier(filepath.Dir(f.chemin))
 	nf := &fichier{heure: f.heure, chemin: f.chemin, abandonne: f.abandonne}
 	if err := m.indexer(nf); err != nil {
 		return 0, err

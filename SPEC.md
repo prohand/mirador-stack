@@ -16559,3 +16559,85 @@ seul, aucun outil, illisible, nft lu une fois), `TestRacine` (métrique),
 `TestGlobalesLAN`, `TestEtatIPv6`, `TestBlocIPv6` (bloc, ports `*` et
 IPv6, pastille d'en-tête, rien sans IPv6 globale) ;
 `BenchmarkDetailIPv6Globale`.
+
+## 230. Revue des bugs du 16/12 (serveur, collecteur, agent)
+
+Demande : « Recherche des bugs sur le serveur / collecteur / agent,
+regarde aussi pour améliorer le code », puis « Fais tout ». Revue en
+lecture (5 relectures + staticcheck), chaque point vérifié dans le code
+avant correction. Quatre lots, un commit chacun.
+
+### 230.1 Lot 1 : bugs graves
+1. **Effacement des logs d'une machine** (`stockage/journaux/effacer.go`).
+   - Deux effacements en même temps (suppression de deux machines)
+     réécrivaient le même segment : le second écrasait le premier, ou
+     mélangeait les blocs. → un effacement à la fois (`muEffacer`), les
+     suivants attendent leur tour.
+   - Segment de l'heure en cours : rouvert par les écritures pendant la
+     réécriture, il était laissé tel quel (« segment modifié »). → il est
+     clos (`abandonne`), les nouvelles lignes vont dans un segment neuf
+     (`…-2.seg`), l'ancien est réécrit.
+   - Sauvegarde pendant un effacement : un segment pouvait être remplacé
+     pendant sa copie. → `Segments()` fige la liste (verrou en lecture
+     `muRemplace`, rendu par `liberer()` à la fin de la copie) ; le
+     remplacement attend. `masques.json` est lu en mémoire sous verrou.
+   - Fichier temporaire unique (`os.CreateTemp`), renommage atomique +
+     `fsync` du dossier (`internal/atomique`) ; temporaires orphelins
+     retirés à l'ouverture.
+   - Plus rapide : un segment sans ligne de la machine est reconnu aux
+     seuls en-têtes de blocs (pas de décompression).
+2. **Masquage des logs dans l'agent** (`agent/logs/masque.go`) : le même
+   masqueur servait à plusieurs lecteurs (journal, fichiers, Docker) sans
+   verrou → course sur ses tampons (lignes mélangées, plantage possible).
+   → verrou dans `Masquer`, compteur atomique.
+3. **Alerte retenue marquée « annoncée »** (`notif/aiguillage.go`) : une
+   alerte retenue (sa cause est en panne, ou tout le site va peut-être
+   tomber) était notée « envoyée » quand une autre alerte du même groupe
+   partait. Elle ne partait alors jamais. → seules les alertes du message
+   sont marquées.
+4. **Retour en arrière de la mise à jour du serveur**
+   (`majserveur/hote.go`) : `docker cp` sans `-a` remettait la base en
+   root dans le conteneur ; le serveur (utilisateur 65532) ne pouvait
+   plus l'écrire. → `docker cp -a` dans les deux sens ; les `-wal`/`-shm`
+   créés vides prennent le propriétaire de la base (`Lchown`, sans suivre
+   de lien).
+5. **Filtre de tableau dans l'adresse** (`js/33-filters-in-url.js`) : il
+   s'écrivait `?filtre=`, nom déjà lu par le serveur (tâches, sondes,
+   machines). Recharger la page filtrait alors toute la page. → `?ft=`,
+   `?ft2=` ; sélecteur commun (`CHAMPS_FILTRE`, `01-base.js`) ;
+   comparaison sur la valeur coupée à 63 caractères.
+6. **Renommer / fusionner un site ou un groupe** (`console/sites_renommer.go`) :
+   les périmètres des comptes (« site:a,b »), les exclusions des règles
+   (« site:X » dans `alertes.sauf`) et les destinataires des
+   notifications gardaient l'ancien nom. Un compte limité ne voyait plus
+   rien, une machine exclue redevenait surveillée, les destinataires du
+   site n'étaient plus prévenus. → mis à jour dans la même transaction,
+   doublons retirés en cas de fusion ; affiché dans « ce qui suit » avant
+   de valider. Destinataires : JSON relu tel quel, seul `cible` change
+   (les secrets des canaux ne sont pas touchés).
+
+Coût mesuré :
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Passe d'effacement, machine absente (20 000 lignes, `BenchmarkEffacerAbsente`) | 1,19 ms · 755 Ko | 0,61 ms · 435 Ko |
+| Sauvegarde | lit `masques.json` sur le disque | le garde en mémoire pendant la copie (quelques Ko) |
+| Masqueur de l'agent | — | un verrou par ligne masquée (pas de contention mesurable : 3 lecteurs) |
+| Aiguillage | — | une table des alertes du message par envoi (quelques entrées) |
+
+Menaces :
+- `docker cp -a` : la copie garde l'uid du conteneur sur le VPS, dans le
+  dossier des sauvegardes (root, 0700). Les fichiers sont toujours
+  vérifiés ordinaires (pas de lien) avant d'être rendus ; `Lchown` ne
+  suit pas les liens.
+- Renommage : administrateur seulement (CSRF, audit existant) ; le
+  périmètre est relu par `LirePerimetre` (forme stricte) avant écriture.
+- Effacement : ne mélange plus deux machines ; une coupure pendant la
+  réécriture laisse l'ancien segment intact (renommage atomique).
+
+Tests : `TestEffacementsSimultanes`, `TestSegmentsFigesPendantSauvegarde`,
+`TestTemporairesRetires`, `TestEffacerHeureEnCours`, `TestEcrire` (atomique),
+`TestMasquerConcurrent` (`-race`), `TestRetenueNonMarqueeAnnoncee`,
+`TestMemeProprietaire`, faux docker qui refuse `cp` sans `-a`,
+`TestSitesRenommerReferences`. Vérifiés en échec sans leur correctif :
+effacements simultanés, heure en cours, alerte retenue.

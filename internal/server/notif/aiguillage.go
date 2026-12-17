@@ -437,12 +437,19 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 			s.annoncee = true
 		}
 	}
+	envoyees := make(map[uint64]bool, len(m.Actives))
+	for i := range m.Actives {
+		envoyees[m.Actives[i].Etiquettes.Hash()] = true
+	}
 	for h, s := range gr.alertes {
 		if s.resolue {
 			delete(gr.alertes, h)
 			delete(g.deplacees, h)
 			g.oublier(s.a.ID)
-		} else if _, sourd := enSourd[h]; !sourd {
+		} else if envoyees[h] {
+			// Seules les alertes du message sont « annoncées » : une alerte
+			// retenue (cause en panne, site qui tombe) ou en sourdine
+			// partira plus tard (revue du 16/12, SPEC § 230).
 			s.notifiee = true
 		}
 	}

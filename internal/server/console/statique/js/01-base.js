@@ -9,6 +9,9 @@
 "use strict";
 // T : texte traduit quand l'interface est en anglais (SPEC § 159) ; le
 // français sert de clé (i18n-en.js, chargé avant ce script).
+// Champs « Filtrer » qui agissent sans recharger la page (tableaux, parc,
+// alertes en cours) : un seul sélecteur pour 07 (touche /) et 33 (adresse).
+var CHAMPS_FILTRE = "main input.filtre-tableau, main input[data-filtre-parc], main input[data-filtre-alertes]";
 var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
 // mettre : les valeurs à la place des %s / %d d'un texte traduit, dans
 // l'ordre : mettre(texte traduit, 3, "web") pour « %d sur %s » → « 3 sur web ».

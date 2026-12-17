@@ -25,7 +25,7 @@
     return c && (c.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(c.tagName));
   }
   function champFiltre() {
-    var liste = document.querySelectorAll('main input[type="search"], main input.filtre-tableau, main input[data-filtre-parc], main input[data-filtre-alertes]');
+    var liste = document.querySelectorAll('main input[type="search"], ' + CHAMPS_FILTRE);
     for (var i = 0; i < liste.length; i++) {
       if (liste[i].offsetParent !== null && !liste[i].disabled) { return liste[i]; }
     }

@@ -121,9 +121,11 @@ func (fauxMetriques) Instantane(d string) error {
 
 type fauxLogs struct{ chemin string }
 
-func (f fauxLogs) Segments() ([]Segment, error) {
-	// Taille figée plus petite que le fichier : seule cette partie est copiée.
-	return []Segment{{Nom: "2026111003.seg", Chemin: f.chemin, Taille: 5}}, nil
+func (f fauxLogs) Segments() ([]Segment, func(), error) {
+	// Taille figée plus petite que le fichier : seule cette partie est
+	// copiée ; masques.json donné en mémoire.
+	return []Segment{{Nom: "2026111003.seg", Chemin: f.chemin, Taille: 5},
+		{Nom: "masques.json", Taille: 2, Contenu: []byte("{}")}}, func() {}, nil
 }
 
 func preparer(t *testing.T) Sources {
@@ -156,7 +158,7 @@ func TestSauvegarderRestaurer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(chemin) != "mirador-20261110-031700.sauvegarde" || man.Schema != base.VersionAttendue() || len(man.Fichiers) != 5 {
+	if filepath.Base(chemin) != "mirador-20261110-031700.sauvegarde" || man.Schema != base.VersionAttendue() || len(man.Fichiers) != 6 { // + logs/masques.json
 		t.Fatalf("%s %+v", chemin, man)
 	}
 	if info, _ := os.Stat(chemin); info.Mode().Perm() != 0o600 {
