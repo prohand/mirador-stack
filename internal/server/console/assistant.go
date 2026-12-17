@@ -60,9 +60,14 @@ var modulesAffiches = []moduleAffiche{
 	{Cle: "snmp", Titre: "SNMP", Aide: "NAS (Synology…), imprimantes, commutateurs relevés par un collecteur"},
 	{Cle: "unifi", Titre: "UniFi", Aide: "contrôleur Ubiquiti relevé par un collecteur"},
 	{Cle: "leazone", Titre: "Leazone (DHCP)", Aide: "serveur DNS/DHCP Leazone relevé par un collecteur"},
+	{Cle: cleModuleSauvegardes, Titre: "Sauvegardes", Aide: "page Sauvegardes : toutes les sauvegardes, quelle que soit la source, et les machines qui n'en ont pas ; décoché, la page et son compteur sont coupés et les agents Windows ne lisent plus les journaux de Windows Server Backup et de Veeam", Defaut: true},
 	{Cle: "olvid", Titre: "Olvid", Aide: "messagerie chiffrée pour les notifications"},
 	{Cle: traficweb.CleModule, Titre: "Trafic web", Aide: "page Trafic web : requêtes, erreurs et temps de réponse de nginx, Traefik, Caddy, Apache, HAProxy et Nginx Proxy Manager ; décoché, les agents ne lisent aucun journal d'accès", AActiver: true},
 }
+
+// cleModuleSauvegardes : module « Sauvegardes » (SPEC § 236.9), coché
+// d'office (la page ne fait que relire des données déjà là).
+const cleModuleSauvegardes = flotte.CleModuleSauvegardes
 
 // ReglagesModules : modules masqués (clé « modules »). Une liste de ce qui
 // est masqué (et non de ce qui est affiché) : un module ajouté par une
@@ -151,8 +156,11 @@ func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adr
 	// configuration (relevé de la topologie, SPEC § 214.5).
 	// Trafic web coché ou décoché : les agents commencent ou arrêtent de
 	// lire les journaux d'accès (SPEC § 219.8).
+	// Sauvegardes coché ou décoché : les agents Windows lisent ou non les
+	// journaux de Windows Server Backup et de Veeam (SPEC § 236.9).
 	if slices.Contains(avant.Caches, "schema") != slices.Contains(r.Caches, "schema") ||
-		slices.Contains(avant.Actifs, traficweb.CleModule) != slices.Contains(r.Actifs, traficweb.CleModule) {
+		slices.Contains(avant.Actifs, traficweb.CleModule) != slices.Contains(r.Actifs, traficweb.CleModule) ||
+		slices.Contains(avant.Caches, cleModuleSauvegardes) != slices.Contains(r.Caches, cleModuleSauvegardes) {
 		flotte.SignalerConfig()
 	}
 	return nil

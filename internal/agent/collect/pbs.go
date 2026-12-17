@@ -12,6 +12,7 @@ import (
 //
 //	mirador_pbs_datastore_octets{datastore,type="total"|"libre"}
 //	mirador_pbs_datastore_groupes{datastore}             groupes trouvés
+//	mirador_pbs_datastore_s3{datastore}                  1 : stockage S3 (place = cache local)
 //	mirador_pbs_datastore_tronque{datastore}             1 : plus de 500 groupes
 //	mirador_pbs_groupe_derniere_timestamp_seconds{datastore,ns,groupe}
 //	mirador_pbs_groupe_instantanes{datastore,ns,groupe}
@@ -28,6 +29,9 @@ func AjouterPBS(b *metrics.Batch, ds []racine.DatastorePBS) {
 			b.Add("mirador_pbs_datastore_octets", float64(d.Libre), l, metrics.L("type", "libre"))
 		}
 		b.Add("mirador_pbs_datastore_groupes", float64(len(d.Groupes)), l)
+		if d.S3 {
+			b.Add("mirador_pbs_datastore_s3", 1, l)
+		}
 		if d.Tronque {
 			b.Add("mirador_pbs_datastore_tronque", 1, l)
 		}

@@ -106,6 +106,9 @@ type ConfigDistante struct {
 	TraficWebAdresses   *string            `json:"trafic_web_adresses,omitempty"`
 	TraficWebFormats    *map[string]string `json:"trafic_web_formats,omitempty"`
 	TraficWebRepli      *[]config.RepliWeb `json:"trafic_web_repli,omitempty"`
+	// Module Sauvegardes décoché (SPEC § 236.9). Envoyé seulement aux
+	// agents Windows qui annoncent la capacité « sauvegardes ».
+	SansSauvegardes *bool `json:"sans_sauvegardes,omitempty"`
 
 	// Proxy sortant choisi dans l'interface (SPEC § 174) : http://hôte:port
 	// ou « direct », sans identifiant. Envoyé seulement aux agents qui
@@ -198,6 +201,7 @@ func Appliquer(base config.Agent, d *ConfigDistante) (config.Agent, error) {
 	affecter(&a.TraficWebAdresses, d.TraficWebAdresses)
 	affecter(&a.TraficWebFormats, d.TraficWebFormats)
 	affecter(&a.TraficWebRepli, d.TraficWebRepli)
+	affecter(&a.SansSauvegardes, d.SansSauvegardes)
 	if d.Proxy != nil && *d.Proxy != "" {
 		u, _, err := config.LireProxy(*d.Proxy)
 		if err != nil {

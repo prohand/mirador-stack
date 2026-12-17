@@ -117,3 +117,30 @@ func TestDatastoresPBSLimites(t *testing.T) {
 		t.Fatalf("plafond : %d groupes, tronqué %v, %v", len(ds[0].Groupes), ds[0].Tronque, err)
 	}
 }
+
+// Datastore sur S3 (PBS 4, retour du 17/12) : ligne « backend … type=s3 »,
+// avant ou après « path » ; les autres sortes de section sont ignorées.
+func TestDatastoresS3(t *testing.T) {
+	cfg := []byte(`datastore: local
+	path /mnt/datastore/local
+	gc-schedule daily
+
+datastore: s3-offsite
+	backend bucket=sauvegardes,client=ovh,type=s3
+	path /mnt/datastore/s3-cache
+
+datastore: next-offsite
+	path /mnt/datastore/next-cache
+	backend type=s3,client=next,bucket=pbs
+
+s3-endpoint: ovh
+	backend type=s3
+`)
+	s3 := datastoresS3(cfg)
+	if !s3["s3-offsite"] || !s3["next-offsite"] || s3["local"] || s3["ovh"] || len(s3) != 2 {
+		t.Fatalf("datastores S3 : %v", s3)
+	}
+	if l := lireConfigDatastores(cfg); len(l) != 3 || l[1][1] != "/mnt/datastore/s3-cache" || l[2][1] != "/mnt/datastore/next-cache" {
+		t.Fatalf("chemins : %v", l)
+	}
+}

@@ -66,5 +66,12 @@
   "sauvegarde(s)": "backup(s)",
   "sauvegarde, machine, outil…": "backup, machine, tool…",
   "trop de machines exclues": "too many excluded machines",
-  "« %s » : adresse à coller dans l'outil": "\"%s\": address to paste into the tool"
+  "« %s » : adresse à coller dans l'outil": "\"%s\": address to paste into the tool",
+  "Le module Sauvegardes est désactivé : la page n'est pas calculée et les agents Windows ne lisent pas les journaux de sauvegarde. Un administrateur peut l'activer dans": "The Backups module is turned off: the page is not computed and Windows agents do not read the backup logs. An administrator can turn it on in",
+  "page Sauvegardes : toutes les sauvegardes, quelle que soit la source, et les machines qui n'en ont pas ; décoché, la page et son compteur sont coupés et les agents Windows ne lisent plus les journaux de Windows Server Backup et de Veeam": "Backups page: every backup, whatever the source, and the machines that have none; unchecked, the page and its counter are turned off and Windows agents no longer read the Windows Server Backup and Veeam logs",
+  "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même": "S3 storage: the space shown is the local cache's, which Proxmox Backup Server empties by itself",
+  "cache S3": "S3 cache",
+  "cache local :": "local cache:",
+  "sans objet (cache vidé par PBS)": "not applicable (cache emptied by PBS)",
+  "dernière réussie": "last successful"
 }

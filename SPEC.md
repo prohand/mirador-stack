@@ -17645,3 +17645,46 @@ Menaces ajoutées : nouveaux paramètres bornés ; `/log` ne dit que
 « jeton connu ou non », comme `/ping` ; série `mirador_tache_sauvegarde`
 réservée (un agent ne peut pas l'envoyer) ; 2FA pour créer une
 sauvegarde et exclure une machine ; retour limité à `/backups`.
+
+### 236.9 Retours du 17/12 (après la 0.14.0) **[Fait, à valider]**
+
+- **Module désactivable**, comme Trafic web : Réglages › Interface ›
+  Modules › « Sauvegardes », coché d'office (la page ne fait que relire
+  des données déjà là). Décoché : entrée de menu masquée, `/backups`
+  répond 404 avec un lien vers les réglages, formulaires refusés, compteur
+  du menu non calculé, bloc « VM et conteneurs sans sauvegarde planifiée »
+  remis dans Tâches planifiées. Les agents Windows reçoivent
+  `sans_sauvegardes: true` et ne lisent plus les journaux de Windows
+  Server Backup et de Veeam (clé envoyée seulement aux agents qui
+  annoncent la capacité `sauvegardes`, nouvelle, Windows seulement ; un
+  agent 0.14.0 continue de les lire). La série
+  `mirador_tache_sauvegarde` reste écrite (une boucle par minute sur les
+  tâches suivies : négligeable).
+- **Bloc « VM sans sauvegarde » retiré de Tâches planifiées** (il est
+  dans Sauvegardes › Couverture). « Surveiller à nouveau » depuis la page
+  Sauvegardes : formulaire envoyé à `/tasks` avec retour sur
+  `/backups#couverture` (corrigé : il partait sur `/backups`, qui ne
+  connaît pas cette action). Texte de la règle VMSansSauvegarde : « Ne pas
+  surveiller » sur l'alerte ou dans Sauvegardes › Couverture.
+- **Datastores PBS sur S3** (PBS 4) : leur chemin n'est qu'un cache
+  local, vidé par PBS ; « plein dans environ 4 jours » en rouge était faux.
+  L'assistant root lit la ligne `backend … type=s3` de `datastore.cfg`
+  (avant ou après `path`) ; l'agent envoie
+  `mirador_pbs_datastore_s3{datastore}=1`. Page Sauvegardes et fiche
+  machine : pastille « cache S3 », « cache local : x / y », jauge sans
+  couleur, pas de prévision. Syntaxe tirée de la documentation de PBS 4,
+  **à confirmer** sur la machine de l'utilisateur
+  (`cat /etc/proxmox-backup/datastore.cfg`). Agents Linux du PBS à mettre
+  à jour.
+- **Tuile « Serveur mirador »** : « il y a 36 s » en gros, « dernière
+  réussie · chaque jour » dessous, chaque mot traduit (avant : un texte
+  composé, à moitié en français en anglais). Sur téléphone : « il y a
+  36 s Serveur mirador ».
+- **Réussies (24 h)** : la dernière exécution compte même si
+  l'historique ne l'a pas encore notée (une seule fois).
+
+Coût : une requête PromQL de plus (`mirador_pbs_datastore_s3`, quelques
+séries) par ouverture de la page et de la fiche d'un PBS ; agent : une
+lecture de plus du même fichier `datastore.cfg` (≤ 256 Kio) toutes les
+15 min. Menaces : rien de nouveau (clé de configuration posée par le
+serveur seul, jamais saisie ; lecture seule d'un fichier déjà lu).

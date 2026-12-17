@@ -168,6 +168,10 @@ type Agent struct {
 	// TraficWebRepli : pages de métriques (Traefik, Caddy, stub_status de
 	// nginx) lues quand aucun journal du même serveur n'est lu.
 	TraficWebRepli []RepliWeb `json:"trafic_web_repli"`
+	// SansSauvegardes : module Sauvegardes décoché sur le serveur (SPEC
+	// § 236.9) : l'agent Windows ne lit pas les journaux de Windows Server
+	// Backup et de Veeam. Posé par le serveur ; défaut non (lus).
+	SansSauvegardes bool `json:"sans_sauvegardes"`
 
 	// Surveillance choisie dans l'interface (SPEC.md § 19) : ce que la machine
 	// envoie ou non. Les trois derniers sont nouveaux et éteints par défaut :

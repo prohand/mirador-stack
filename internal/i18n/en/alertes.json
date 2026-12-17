@@ -117,6 +117,7 @@
   "Aucun incident sur 30 jours.": "No incidents over 30 days.",
   "Aucun silence.": "No silences.",
   "Aucun travail de Datacenter › Sauvegarde ne couvre cette VM ou ce conteneur (ni « tout », ni sa liste, ni son pool). L'ajouter à un travail ; s'il n'a pas à l'être (le PBS lui-même…), « Ne pas surveiller » dans Tâches planifiées.": "No job in Datacenter › Backup covers this VM or container (neither \"all\", nor its list, nor its pool). Add it to a job; if it does not need one (the PBS itself…), \"Do not watch\" in Scheduled tasks.",
+  "Aucun travail de Datacenter › Sauvegarde ne couvre cette VM ou ce conteneur (ni « tout », ni sa liste, ni son pool). L'ajouter à un travail ; s'il n'a pas à l'être (le PBS lui-même…), « Ne pas surveiller » sur cette alerte ou dans Sauvegardes › Couverture.": "No job in Datacenter › Backup covers this VM or container (neither \"all\", nor its list, nor its pool). Add it to a job; if it does not need one (the PBS itself…), \"Do not monitor\" on this alert or in Backups › Coverage.",
   "Aucun événement pour ce filtre.": "No events for this filter.",
   "Aucune alerte": "No alert",
   "Aucune alerte sur la période.": "No alerts in this period.",

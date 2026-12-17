@@ -39,6 +39,7 @@ type datastorePBS struct {
 	Utilise, Total string
 	Pct            int
 	Classe         string // ok, attention, erreur (jauge)
+	S3             bool   // stockage S3 : la place est celle du cache local (retour du 17/12)
 	Groupes        []groupePBSVue
 	NbGroupes      int
 	Tronque        bool
@@ -107,6 +108,8 @@ func (c *Console) pbsDe(ctx context.Context, q *req, machine string) *vuePBS {
 			lireDS(nomDS).NbGroupes = int(e.Valeur)
 		case "mirador_pbs_datastore_tronque":
 			lireDS(nomDS).Tronque = true
+		case "mirador_pbs_datastore_s3":
+			lireDS(nomDS).S3 = true
 		case "mirador_pbs_groupe_derniere_timestamp_seconds":
 			lireG(e).Derniere = time.Unix(int64(e.Valeur), 0)
 		case "mirador_pbs_groupe_instantanes":
@@ -161,6 +164,8 @@ func (c *Console) pbsDe(ctx context.Context, q *req, machine string) *vuePBS {
 			d.Total, d.Utilise = q.V(tailleGrande(t)), q.V(tailleGrande(u))
 			d.Pct = int(math.Round(100 * u / t))
 			switch {
+			case d.S3:
+				d.Classe = "" // cache vidé par PBS : jamais en rouge
 			case d.Pct >= 90:
 				d.Classe = "erreur"
 			case d.Pct >= 80:

@@ -3910,6 +3910,13 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   confirmer**). Mesure démo : page 55 Ko, 5,2 ms ; agent Windows : 2
   lectures de journal / 5 min. Migration 0063. Serveur + agents Windows
   à mettre à jour.
+- **Sauvegardes, retours du 17/12 (SPEC § 236.9, à valider)** : module
+  désactivable (comme Trafic web, agents Windows compris) ; bloc des VM
+  sans sauvegarde retiré de Tâches planifiées ; datastores PBS sur S3
+  (cache) sans « plein dans » ; tuile « Serveur mirador » traduite ;
+  « Réussies (24 h) » corrigé. Coût : + 1 requête PromQL par page, agent
+  inchangé. Serveur, agents Linux des PBS et agents Windows à mettre à
+  jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

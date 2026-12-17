@@ -49,7 +49,7 @@ var entreesMenu = []entreeMenu{
 	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Sous: true},
 	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Sous: true},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Sous: true},
-	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes"},
+	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes", Option: "sauvegardes"},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
@@ -387,7 +387,7 @@ func (p *Page) optionActive(option string) bool {
 		return p.Explorer
 	case "ipam":
 		return p.Ipam
-	case "docker", "bande_passante", "schema", "trafic_web": // modules masquables (SPEC § 167, § 214, § 219)
+	case "docker", "bande_passante", "schema", "trafic_web", "sauvegardes": // modules masquables (SPEC § 167, § 214, § 219, § 236.9)
 		return !p.Caches[option]
 	}
 	return option == ""
