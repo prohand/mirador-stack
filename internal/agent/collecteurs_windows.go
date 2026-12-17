@@ -26,6 +26,9 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	if collect.HyperVPresent() {
 		liste = append(liste, collect.NewHyperV())
 	}
+	// Sauvegardes Windows Server Backup et Veeam Agent, lues dans leur
+	// journal d'événements (SPEC § 236) : rien si l'outil n'est pas installé.
+	liste = append(liste, collect.NewSauvegardesWindows(journal))
 	// Checks des modèles (HTTP, TCP, certificat, fichier…) : ceux qui lisent
 	// /proc (processus) répondent « en erreur » sous Windows.
 	if cfg.ChecksActifs && len(cfg.Checks) > 0 {

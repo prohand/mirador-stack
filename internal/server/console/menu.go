@@ -49,6 +49,7 @@ var entreesMenu = []entreeMenu{
 	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Sous: true},
 	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Sous: true},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Sous: true},
+	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes"},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
@@ -243,6 +244,8 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 		l.Compteur = p.NbSondes
 	case "taches":
 		l.Compteur, l.AideCompteur = p.NbTaches, "Tâches suivies en échec ou en retard"
+	case "sauvegardes":
+		l.Compteur, l.AideCompteur = p.NbSauvegardes, "Sauvegardes en échec, en retard ou inhabituelles"
 	case "alertes":
 		l.Compteur, l.ClasseCompteur = p.NbAlertes, p.ClasseAlertes
 	case "sante":
@@ -264,7 +267,7 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 const cheminCompteursMenu = "/fragments/menu"
 
 // clesCompteurs : entrées du menu qui portent un compteur (voir lienDe).
-var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "alertes", "sante"}
+var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "sauvegardes", "alertes", "sante"}
 
 // compteurMenu : une pastille. N = 0 : pas de pastille.
 type compteurMenu struct {

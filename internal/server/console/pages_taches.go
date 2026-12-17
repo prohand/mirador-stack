@@ -26,6 +26,14 @@ import (
 // adresse /ping/<jeton> appelée par une tâche à la fin de son exécution.
 
 // --- /ping/<jeton>[/echec | /debut | /code/<n>]?duree=<s>&message=… ---------------
+//
+// Compatibilité (SPEC § 236) : les outils qui savent prévenir Healthchecks.io
+// (borgmatic, resticprofile, autorestic, Duplicati…) ou Uptime Kuma (adresse
+// « push ») appellent la même adresse :
+//   - Healthchecks.io : /start, /fail, /log, /<code 0 à 255> ;
+//   - Uptime Kuma : ?status=down (échec), ?msg=… ;
+//   - taille et nombre de fichiers : ?octets= (ou bytes=), ?fichiers= (ou files=) ;
+//   - durée : ?duree= (ou duration=), en secondes.
 
 // limitePing : au plus 60 appels par minute et par adresse (une tâche en
 // boucle ne remplit pas le journal).
@@ -76,34 +84,84 @@ func (c *Console) servirPing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/ping/"), "/"), "/")
-	jeton, debut, code := parts[0], false, 0
-	switch {
-	case len(parts) == 1:
-	case len(parts) == 2 && parts[1] == "echec":
-		code = 1
-	case len(parts) == 2 && parts[1] == "debut":
-		debut = true
-	case len(parts) == 3 && parts[1] == "code":
-		n, err := strconv.Atoi(parts[2])
+	jeton := parts[0]
+	var sig taches.Signal
+	lireCode := func(s string) bool {
+		n, err := strconv.Atoi(s)
 		if err != nil || n < 0 || n > 255 {
 			http.Error(w, "code : 0 à 255", http.StatusBadRequest)
+			return false
+		}
+		sig.Code = n
+		return true
+	}
+	switch {
+	case len(parts) == 1:
+	case len(parts) == 2 && (parts[1] == "echec" || parts[1] == "fail"):
+		sig.Code = 1
+	case len(parts) == 2 && (parts[1] == "debut" || parts[1] == "start"):
+		sig.Debut = true
+	case len(parts) == 2 && parts[1] == "log":
+		// Healthchecks.io : simple message, sans changer l'état de la tâche.
+		// Le jeton est quand même vérifié (pas d'adresse « toujours OK »).
+		if !taches.JetonConnu(r.Context(), c.db, jeton) {
+			c.journal.Warn("ping de tâche : jeton inconnu", "ip", ip)
+			http.Error(w, "jeton inconnu", http.StatusNotFound)
 			return
 		}
-		code = n
+		_, _ = io.WriteString(w, "OK\n")
+		return
+	case len(parts) == 2 && parts[1] != "" && parts[1][0] >= '0' && parts[1][0] <= '9':
+		if !lireCode(parts[1]) {
+			return
+		}
+	case len(parts) == 3 && parts[1] == "code":
+		if !lireCode(parts[2]) {
+			return
+		}
 	default:
 		http.Error(w, "adresse inconnue", http.StatusNotFound)
 		return
 	}
-	var duree time.Duration
-	if s := r.URL.Query().Get("duree"); s != "" {
+	qv := r.URL.Query()
+	premier := func(noms ...string) string {
+		for _, n := range noms {
+			if v := qv.Get(n); v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+	if s := premier("duree", "duration"); s != "" {
 		n, err := strconv.ParseInt(s, 10, 64)
 		if err != nil || n < 0 || n > 7*24*3600 {
 			http.Error(w, "durée : nombre de secondes", http.StatusBadRequest)
 			return
 		}
-		duree = time.Duration(n) * time.Second
+		sig.Duree = time.Duration(n) * time.Second
 	}
-	message := r.URL.Query().Get("message")
+	// Taille (1 Po au plus) et nombre de fichiers (mille milliards au plus).
+	if s := premier("octets", "bytes"); s != "" {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n < 0 || n > 1<<50 {
+			http.Error(w, "octets : nombre entier (0 à 1 Po)", http.StatusBadRequest)
+			return
+		}
+		sig.Octets, sig.AvecOctets = float64(n), true
+	}
+	if s := premier("fichiers", "files"); s != "" {
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil || n < 0 || n > 1e12 {
+			http.Error(w, "fichiers : nombre entier", http.StatusBadRequest)
+			return
+		}
+		sig.Fichiers, sig.AvecFichiers = n, true
+	}
+	// Uptime Kuma : status=down = échec (status=up : réussie).
+	if st := qv.Get("status"); st == "down" && sig.Code == 0 && !sig.Debut {
+		sig.Code = 1
+	}
+	message := premier("message", "msg")
 	if r.Method == http.MethodPost && message == "" {
 		b, _ := io.ReadAll(io.LimitReader(r.Body, 200))
 		message = strings.TrimSpace(string(b))
@@ -114,7 +172,8 @@ func (c *Console) servirPing(w http.ResponseWriter, r *http.Request) {
 		}
 		return x
 	}, message)
-	err := taches.Signaler(r.Context(), c.db, jeton, debut, code, duree, message, t)
+	sig.Message = message
+	err := taches.Signaler(r.Context(), c.db, jeton, sig, t)
 	switch {
 	case errors.Is(err, taches.ErrJetonInconnu):
 		c.journal.Warn("ping de tâche : jeton inconnu", "ip", ip)
@@ -271,6 +330,10 @@ type donneesTaches struct {
 	// Exclus : invités que l'utilisateur a retirés de la surveillance
 	// (« Ne pas surveiller », retour du 25/11).
 	Exclus []alertes.InviteExclu
+	// Gardés pour la page Sauvegardes (SPEC § 236) : historique et tâches
+	// détectées, déjà lus ici (pas de seconde lecture).
+	hist map[string][]taches.Execution
+	det  map[string]*taches.Detectee
 }
 
 type vmSansSauvegarde struct{ Machine, ID, Type, Nom string }
@@ -278,7 +341,7 @@ type vmSansSauvegarde struct{ Machine, ID, Type, Nom string }
 type nouveauPing struct{ Nom, URL string }
 
 var textesSources = map[string]string{"systemd": "Timer systemd", "docker": "Conteneur Docker", "pve": "Sauvegarde Proxmox VE",
-	"pbs": "Proxmox Backup Server", taches.SourcePing: "Signal (curl)"}
+	"pbs": "Proxmox Backup Server", taches.SourcePing: "Signal (curl)", taches.SourceWindows: "Journal Windows"}
 
 // descriptionTache : ce que fait une tâche, en clair, d'après sa source et son
 // nom (tâches Proxmox : « type [identifiant] », lues dans le journal des
@@ -314,6 +377,8 @@ func descriptionTacheL(l i18n.Langue, source, nom string) string {
 		return i18n.T(l, "Conteneur lancé pour une tâche, puis arrêté (code de sortie suivi)")
 	case "systemd":
 		return i18n.Tf(l, "Timer systemd : lance le service %s à heure fixe", strings.TrimSuffix(nom, ".timer"))
+	case taches.SourceWindows: // SPEC § 236
+		return i18n.T(l, "Sauvegarde lue dans le journal d'événements Windows (début, fin, résultat)")
 	}
 	return ""
 }
@@ -406,6 +471,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 		cles = append(cles, k)
 	}
 	hist, _ := taches.Historiques(ctx, c.db, cles, 30)
+	d.hist, d.det = hist, det
 	suivies := map[string]bool{}
 	for _, t := range ts {
 		suivies[t.Cle] = true
@@ -611,6 +677,16 @@ func lireReglagesTache(f url.Values) (taches.Tache, error) {
 		return t, errors.New("marge : nombre d'heures (0 à 168)")
 	}
 	t.Marge = time.Duration(h * float64(time.Hour))
+	// « C'est une sauvegarde » (SPEC § 236) : 0 automatique, 1 oui, -1 non.
+	switch f.Get("sauvegarde") {
+	case "", "0":
+	case "1":
+		t.Sauvegarde = 1
+	case "-1":
+		t.Sauvegarde = -1
+	default:
+		return t, errors.New("sauvegarde : automatique, oui ou non")
+	}
 	return t, nil
 }
 
@@ -696,6 +772,11 @@ func (c *Console) postTaches(q *req) {
 		err = errors.New("action inconnue")
 	}
 	if r := f.Get("retour"); retourVerifierSur(r) && (f.Get("action") == "exclure_vm" || f.Get("action") == "reintegrer_vm") {
+		c.retour(q, r, err, msg)
+		return
+	}
+	// Formulaires de la page Sauvegardes (SPEC § 236) : retour sur elle.
+	if r := f.Get("retour"); retourSauvegardes(r) && f.Get("action") != "creer" && f.Get("action") != "jeton" {
 		c.retour(q, r, err, msg)
 		return
 	}

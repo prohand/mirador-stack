@@ -50,6 +50,8 @@ func (c *Console) routesPages() {
 	m.HandleFunc("GET /tasks", c.lecture(c.pageTaches))            // tâches planifiées (SPEC § 80)
 	m.HandleFunc("GET /tasks/error", c.lecture(c.pageErreurTache)) // « Voir l'erreur » (SPEC § 93)
 	m.HandleFunc("POST /tasks", c.admin(c.postTaches))
+	m.HandleFunc("GET /backups", c.lecture(c.pageVueSauvegardes)) // sauvegardes (SPEC § 236)
+	m.HandleFunc("POST /backups", c.admin(c.postVueSauvegardes))
 	// « Services » renommés « Applications » le 19/11 (SPEC § 65) : les
 	// anciennes adresses mènent aux nouvelles.
 	m.HandleFunc("GET /applications", c.lecture(c.pageServices))

@@ -1,0 +1,787 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/taches"
+)
+
+// Page « Sauvegardes » (SPEC § 236, demande du 17/12) : toutes les
+// sauvegardes, quel que soit l'outil, au même endroit.
+//
+// C'est une vue : elle relit ce que mirador sait déjà, sans rien copier.
+//   - tâches suivies qui sont des sauvegardes (taches.EstSauvegarde) :
+//     Proxmox VE et Backup Server, timers et conteneurs reconnus par leur
+//     nom (restic, borg…), signaux curl, journal Windows ;
+//   - contrôles de fichiers et de dossiers du modèle « Sauvegarde » ;
+//   - sauvegardes détectées mais pas encore suivies (proposées) ;
+//   - couverture : VM Proxmox sans travail de sauvegarde, machines sans
+//     aucune sauvegarde connue ;
+//   - stockage : datastores Proxmox Backup Server ;
+//   - sauvegarde du serveur mirador lui-même.
+// Les réglages d'une tâche restent ceux de « Tâches planifiées » (même
+// formulaire). mirador ne lance ni ne restaure rien sur les machines.
+//
+// Coût à l'ouverture : celui de la page Tâches (requêtes instantanées des
+// séries mirador_tache_*, historique en base), plus trois requêtes
+// instantanées (contrôles de fichiers, datastores PBS, leur pente sur un
+// jour) et la liste des machines.
+
+// Catégories d'une ligne (tuiles, tri, résumé par site).
+const (
+	sauvOK        = "ok"
+	sauvEchec     = "echec"
+	sauvRetard    = "retard"
+	sauvAttention = "attention" // durée ou taille inhabituelle
+	sauvInconnu   = "inconnu"   // jamais vue
+)
+
+// rangSauv : ordre d'affichage (problèmes d'abord).
+var rangSauv = map[string]int{sauvEchec: 0, sauvRetard: 1, sauvAttention: 2, sauvInconnu: 3, sauvOK: 4}
+
+// ligneSauv : une sauvegarde de la liste (tâche suivie ou fichier contrôlé).
+type ligneSauv struct {
+	Nom, Sous      string // nom affiché ; destination, chemin…
+	Machine, Site  string
+	Outil          string // « restic », « Proxmox VE », « Fichier »…
+	Fin            time.Time
+	Detail         string // « durée 12 min · 1 204 fichiers »
+	Taille         string
+	ProchaineTexte string
+	EtatClasse     string // classe de la pastille : ok, erreur, attention, inconnu
+	EtatTexte      string
+	Anomalies      []taches.Anomalie
+	Frise          []caseFriseTache
+	Categorie      string
+	Classe         string      // trait de la ligne : echec, ok
+	Tache          *ligneTache // tâche suivie : réglages, « Voir l'erreur »
+}
+
+// groupeSauv : lignes d'un site.
+type groupeSauv struct {
+	Site       string
+	Lignes     []ligneSauv
+	NbProbleme int
+}
+
+// resumeSiteSauv : une pastille du résumé par site.
+type resumeSiteSauv struct {
+	Site                         string
+	Nb, NbEchec, NbRetard, NbAtt int
+	Classe                       string // er, at, ok (puces-tache)
+	Lien                         string // la page filtrée sur ce site
+	Actif                        bool
+}
+
+// stockageSauv : un datastore Proxmox Backup Server.
+type stockageSauv struct {
+	Machine, Nom    string
+	Utilise, Total  string
+	Pct             int
+	Classe          string
+	PleinDans       string // « environ 140 jours » ; vide : ne se remplit pas
+	PleinBientot    bool   // moins de 30 jours
+	GroupesEnRetard int
+}
+
+// proposeeSauv : sauvegarde détectée sur une machine, pas encore suivie.
+type proposeeSauv struct {
+	tacheDetectee
+	Outil string
+}
+
+// machineSansSauv : machine avec agent sans aucune sauvegarde connue.
+type machineSansSauv struct{ Nom, Site, Motif string }
+
+type vueSauvegardes struct {
+	Lignes                               []ligneSauv // après filtres
+	NbSuivies, NbReussies24              int
+	NbEchec, NbRetard, NbAttention, NbOK int
+	NbSans                               int // VM et machines sans sauvegarde
+	Serveur                              ligneSante
+	Sites                                []resumeSiteSauv
+	Groupes                              []groupeSauv
+	Proposees                            []proposeeSauv
+	SansSauvegarde                       []vmSansSauvegarde
+	Exclus                               []alertes.InviteExclu
+	// Couverture des machines (SPEC § 236, partie 4).
+	Couverture       bool
+	MachinesSans     []machineSansSauv
+	MachinesExclues  []machineSansSauv
+	Stockages        []stockageSauv
+	Probleme         bool
+	Q, Site          string
+	ChoixSites       []string
+	Mots, MotsDefaut string
+	Base             string
+	Ajout            bool
+	Nouveau          *nouveauPing
+	Machines         []string
+	// Liens des onglets (filtres gardés).
+	LienToutes, LienProbleme, LienTousSites string
+	NbProbleme                              int // lignes hors OK (onglet)
+}
+
+// --- Réglage de la couverture -------------------------------------------------
+
+// cleCouverture : réglage { "actif": bool, "exclus": { machine: motif } }.
+const cleCouverture = "sauvegardes_couverture"
+
+type reglageCouverture struct {
+	Actif  bool              `json:"actif"`
+	Exclus map[string]string `json:"exclus,omitempty"`
+}
+
+// lireCouverture : active par défaut (simple information, sans alerte).
+func (c *Console) lireCouverture(ctx context.Context) reglageCouverture {
+	r := reglageCouverture{Actif: true}
+	var brut string
+	if c.db.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleCouverture).Scan(&brut) == nil {
+		_ = json.Unmarshal([]byte(brut), &r)
+	}
+	if r.Exclus == nil {
+		r.Exclus = map[string]string{}
+	}
+	return r
+}
+
+func (c *Console) ecrireCouverture(ctx context.Context, r reglageCouverture, qui string, t time.Time) error {
+	if len(r.Exclus) > 5000 {
+		return errors.New("trop de machines exclues")
+	}
+	b, _ := json.Marshal(r)
+	_, err := c.db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
+		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
+		cleCouverture, string(b), t.Unix(), qui)
+	return err
+}
+
+// --- Calcul ------------------------------------------------------------------
+
+// categorieSauv : catégorie d'une tâche suivie.
+func categorieSauv(l ligneTache, maintenant time.Time) string {
+	switch {
+	case !l.Etat.Echeance.IsZero() && maintenant.After(l.Etat.Echeance):
+		return sauvRetard
+	case l.T.Releve.Fin.IsZero():
+		return sauvInconnu
+	case l.T.Releve.Code != 0:
+		return sauvEchec
+	case len(l.Etat.Anomalies) > 0:
+		return sauvAttention
+	}
+	return sauvOK
+}
+
+// outilTache : outil affiché d'une tâche (reconnu, sinon la source).
+func outilTache(l i18n.Langue, t taches.Tache, mots []string) string {
+	if o, ok := taches.Reconnue(t.Source, t.Nom, mots); ok && o != "" {
+		return o
+	}
+	if t.Libelle != "" {
+		if o, ok := taches.OutilDe(t.Libelle, mots); ok && o != "" {
+			return o
+		}
+	}
+	return i18n.T(l, textesSources[t.Source])
+}
+
+// ligneDeTache : ligne de la page pour une tâche suivie.
+func ligneDeTache(q *req, l ligneTache, site string, mots []string) ligneSauv {
+	x := ligneSauv{Nom: l.T.Affiche(), Machine: l.T.Machine, Site: site, Outil: outilTache(q.l, l.T, mots), Fin: l.Fin,
+		ProchaineTexte: l.ProchaineTexte, EtatClasse: l.Etat.Classe, EtatTexte: l.Etat.Texte, Anomalies: l.Etat.Anomalies,
+		Categorie: categorieSauv(l, q.t), Classe: l.Classe}
+	lt := l
+	x.Tache = &lt
+	if len(l.Frise) > 10 {
+		x.Frise = l.Frise[len(l.Frise)-10:]
+	} else {
+		x.Frise = l.Frise
+	}
+	r := l.T.Releve
+	var sous []string
+	if r.Stockage != "" {
+		sous = append(sous, q.T("vers")+" "+r.Stockage)
+	}
+	if n := len(r.VMs); n > 0 {
+		sous = append(sous, strconv.Itoa(n)+" VM/CT")
+	}
+	x.Sous = strings.Join(sous, " · ")
+	var det []string
+	if l.Duree != "" {
+		det = append(det, q.Tf("durée %s", l.Duree))
+	}
+	if r.AvecFich {
+		det = append(det, q.Tf("%s fichiers", nombreLisible(int(min(r.Fichiers, math.MaxInt32)))))
+	}
+	x.Detail = strings.Join(det, " · ")
+	if o, ok := r.Taille(); ok {
+		x.Taille = q.V(tailleGrande(o))
+	}
+	return x
+}
+
+// fichiersSauv : contrôles de fichiers et de dossiers du modèle
+// « Sauvegarde » (lus par l'agent toutes les 15 min). État : les alertes
+// en cours sur ce fichier (SauvegardeAncienne, SauvegardeTropPetite…).
+func (c *Console) fichiersSauv(ctx context.Context, q *req, sites map[string]string) []ligneSauv {
+	ech, err := c.instant(ctx, `{__name__=~"mirador_check_(ok|fichier_age_secondes|fichier_taille_octets|dossier_taille_octets|dossier_fichiers)", modele="sauvegarde"}`, q.t)
+	if err != nil || len(ech) == 0 {
+		return nil
+	}
+	type cle struct{ machine, typ, cible string }
+	type val struct {
+		ok, vu       bool
+		age, taille  float64
+		avecAge      bool
+		avecTaille   bool
+		fichiers     float64
+		avecFichiers bool
+	}
+	vals := map[cle]*val{}
+	for _, e := range ech {
+		k := cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("type"), e.Etiquettes.Get("cible")}
+		if k.machine == "" || k.cible == "" || math.IsNaN(e.Valeur) {
+			continue
+		}
+		v := vals[k]
+		if v == nil {
+			if len(vals) >= 1000 {
+				continue
+			}
+			v = &val{}
+			vals[k] = v
+		}
+		switch e.Etiquettes.Get("__name__") {
+		case "mirador_check_ok":
+			v.ok, v.vu = e.Valeur == 1, true
+		case "mirador_check_fichier_age_secondes":
+			v.age, v.avecAge = e.Valeur, true
+		case "mirador_check_fichier_taille_octets", "mirador_check_dossier_taille_octets":
+			v.taille, v.avecTaille = e.Valeur, true
+		case "mirador_check_dossier_fichiers":
+			v.fichiers, v.avecFichiers = e.Valeur, true
+		}
+	}
+	// Alertes en cours sur ces fichiers.
+	alertesDe := map[cle]string{}
+	graves := map[cle]bool{}
+	if c.opt.Alertes != nil {
+		for _, a := range c.opt.Alertes.EnCours() {
+			if a.Etiquettes.Get("modele") != "sauvegarde" {
+				continue
+			}
+			k := cle{a.Etiquettes.Get("instance"), a.Etiquettes.Get("type"), a.Etiquettes.Get("cible")}
+			if k.typ == "" { // règle sans l'étiquette type : fichier ou dossier
+				for _, t := range []string{"fichier", "dossier"} {
+					if vals[cle{k.machine, t, k.cible}] != nil {
+						k.typ = t
+					}
+				}
+			}
+			if _, deja := alertesDe[k]; !deja {
+				alertesDe[k] = q.T(libelleRegle(a.Regle))
+			}
+			if a.Gravite == "critical" {
+				graves[k] = true
+			}
+		}
+	}
+	var out []ligneSauv
+	for k, v := range vals {
+		x := ligneSauv{Nom: k.cible, Machine: k.machine, Site: sites[k.machine], Outil: q.T("Fichier"),
+			Categorie: sauvOK, EtatClasse: "ok", EtatTexte: "OK", Classe: "ok"}
+		if k.typ == "dossier" {
+			x.Outil = q.T("Dossier")
+		}
+		if v.avecAge {
+			x.Fin = q.t.Add(-time.Duration(v.age) * time.Second)
+		}
+		if v.avecTaille {
+			x.Taille = q.V(tailleGrande(v.taille))
+		}
+		if v.avecFichiers {
+			x.Detail = q.Tf("%s fichiers", nombreLisible(int(min(v.fichiers, math.MaxInt32))))
+		}
+		switch a, ok := alertesDe[k]; {
+		case ok:
+			x.EtatTexte, x.EtatClasse, x.Classe = a, "attention", "echec"
+			x.Categorie = sauvAttention
+			if graves[k] {
+				x.EtatClasse, x.Categorie = "erreur", sauvEchec
+			}
+			if strings.Contains(a, "ncienne") || strings.Contains(strings.ToLower(a), "old") {
+				x.Categorie = sauvRetard
+			}
+		case v.vu && !v.ok:
+			x.EtatTexte, x.EtatClasse, x.Categorie, x.Classe = q.T("Introuvable"), "erreur", sauvEchec, "echec"
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
+// stockagesSauv : datastores des Proxmox Backup Server (place, et date à
+// laquelle ils seront pleins au rythme du dernier jour).
+func (c *Console) stockagesSauv(ctx context.Context, q *req) []stockageSauv {
+	ech, err := c.instant(ctx, `mirador_pbs_datastore_octets`, q.t)
+	if err != nil || len(ech) == 0 {
+		return nil
+	}
+	type cle struct{ m, ds string }
+	total, libre := map[cle]float64{}, map[cle]float64{}
+	for _, e := range ech {
+		k := cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}
+		if k.m == "" || k.ds == "" || math.IsNaN(e.Valeur) {
+			continue
+		}
+		if e.Etiquettes.Get("type") == "total" {
+			total[k] = e.Valeur
+		} else {
+			libre[k] = e.Valeur
+		}
+	}
+	pente := map[cle]float64{} // octets libres par seconde (négatif : se remplit)
+	if ech, err := c.instant(ctx, `deriv(mirador_pbs_datastore_octets{type="libre"}[1d])`, q.t); err == nil {
+		for _, e := range ech {
+			pente[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}] = e.Valeur
+		}
+	}
+	retards := map[cle]int{}
+	if ech, err := c.instant(ctx, `mirador_pbs_groupe_derniere_timestamp_seconds`, q.t); err == nil {
+		for _, e := range ech {
+			if age := q.t.Sub(time.Unix(int64(e.Valeur), 0)); age > pbsRetard && age <= pbsAbandonne {
+				retards[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}]++
+			}
+		}
+	}
+	var out []stockageSauv
+	for k, t := range total {
+		if t <= 0 {
+			continue
+		}
+		u := t - libre[k]
+		s := stockageSauv{Machine: k.m, Nom: k.ds, Total: q.V(tailleGrande(t)), Utilise: q.V(tailleGrande(u)),
+			Pct: int(math.Round(100 * u / t)), GroupesEnRetard: retards[k]}
+		switch {
+		case s.Pct >= 90:
+			s.Classe = "erreur"
+		case s.Pct >= 80:
+			s.Classe = "attention"
+		default:
+			s.Classe = "ok"
+		}
+		if p := pente[k]; p < 0 && !math.IsNaN(p) && !math.IsInf(p, 0) {
+			jours := libre[k] / -p / 86400
+			if jours < 3650 {
+				s.PleinDans = q.Tf("environ %d jours", int(math.Max(1, math.Round(jours))))
+				s.PleinBientot = jours < 30
+			}
+		}
+		out = append(out, s)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Machine != out[j].Machine {
+			return comparerNaturel(out[i].Machine, out[j].Machine) < 0
+		}
+		return out[i].Nom < out[j].Nom
+	})
+	return out
+}
+
+// couvertes : machines qui ont au moins une sauvegarde connue :
+//   - une sauvegarde (suivie ou détectée) ou un fichier de sauvegarde sur
+//     la machine (le serveur Proxmox lui-même, le NAS…) ;
+//   - une VM du même nom dans une sauvegarde Proxmox VE (le nom de la VM est
+//     souvent celui de la machine : « web1 » ou « web1.exemple.lan »).
+func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []string) map[string]bool {
+	out := map[string]bool{}
+	ajouterNom := func(n string) {
+		n = strings.ToLower(strings.TrimSpace(n))
+		if n == "" {
+			return
+		}
+		out[n] = true
+		if court, _, ok := strings.Cut(n, "."); ok {
+			out[court] = true
+		}
+	}
+	for _, l := range lignes {
+		ajouterNom(l.Machine)
+		if l.Tache != nil {
+			for _, v := range l.Tache.T.Releve.VMs {
+				ajouterNom(v.Nom)
+			}
+		}
+	}
+	for _, d := range det {
+		if _, ok := taches.Reconnue(d.Source, d.Nom, mots); ok {
+			ajouterNom(d.Machine)
+			for _, v := range d.Releve.VMs {
+				ajouterNom(v.Nom)
+			}
+		}
+	}
+	return out
+}
+
+// estCouverte : la machine (ou son nom court) est-elle dans cv ?
+func estCouverte(cv map[string]bool, nom string) bool {
+	n := strings.ToLower(nom)
+	if cv[n] {
+		return true
+	}
+	court, _, _ := strings.Cut(n, ".")
+	return cv[court]
+}
+
+// donneesVueSauvegardes : tout le contenu de la page.
+func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
+	ctx := q.r.Context()
+	dt := c.donneesTaches(q, "")
+	mots := taches.LireMots(ctx, c.db)
+	d := vueSauvegardes{Base: dt.Base, SansSauvegarde: dt.SansSauvegarde, Exclus: dt.Exclus, Machines: dt.Machines,
+		Mots: strings.Join(mots, "\n"), MotsDefaut: strings.Join(taches.MotsDefaut(), "\n")}
+	parc, _ := c.parcChoix(ctx)
+	// Toutes les sauvegardes, avant filtres.
+	var toutes []ligneSauv
+	for _, l := range dt.Suivies {
+		if taches.EstSauvegarde(l.T, mots) {
+			toutes = append(toutes, ligneDeTache(q, l, parc.site[l.T.Machine], mots))
+			d.NbReussies24 += reussies24(dt.hist[l.T.Cle], q.t)
+		}
+	}
+	toutes = append(toutes, c.fichiersSauv(ctx, q, parc.site)...)
+	for _, x := range append(append([]tacheDetectee{}, dt.Detectees...), dt.DuSysteme...) {
+		if o, ok := taches.Reconnue(x.Source, x.Nom, mots); ok && !x.Systeme {
+			if o == "" {
+				o = x.SourceTexte
+			}
+			d.Proposees = append(d.Proposees, proposeeSauv{tacheDetectee: x, Outil: o})
+		}
+	}
+	// Couverture des machines : machines avec agent, sans aucune sauvegarde.
+	cv := c.lireCouverture(ctx)
+	d.Couverture = cv.Actif
+	if cv.Actif {
+		ok := couvertes(toutes, dt.det, mots)
+		if rows, err := c.db.QueryContext(ctx, `SELECT nom, site FROM machines WHERE statut = 'approuvee' AND type = 'agent'`); err == nil {
+			for rows.Next() {
+				var m machineSansSauv
+				if rows.Scan(&m.Nom, &m.Site) != nil || estCouverte(ok, m.Nom) {
+					continue
+				}
+				if motif, exclue := cv.Exclus[m.Nom]; exclue {
+					m.Motif = motif
+					d.MachinesExclues = append(d.MachinesExclues, m)
+				} else {
+					d.MachinesSans = append(d.MachinesSans, m)
+				}
+			}
+			c.lectureIncomplete(rows.Err(), "donneesVueSauvegardes")
+			_ = rows.Close()
+		}
+		for _, l := range [][]machineSansSauv{d.MachinesSans, d.MachinesExclues} {
+			sort.Slice(l, func(i, j int) bool { return comparerNaturel(l[i].Nom, l[j].Nom) < 0 })
+		}
+	}
+	d.NbSans = len(d.SansSauvegarde) + len(d.MachinesSans)
+	d.Stockages = c.stockagesSauv(ctx, q)
+	d.Serveur = c.ligneSauvegarde(ctx, q.t)
+	// Compteurs et résumé par site (avant filtres).
+	parSite := map[string]*resumeSiteSauv{}
+	for _, l := range toutes {
+		if l.Tache != nil {
+			d.NbSuivies++
+		}
+		switch l.Categorie {
+		case sauvEchec:
+			d.NbEchec++
+		case sauvRetard:
+			d.NbRetard++
+		case sauvAttention:
+			d.NbAttention++
+		case sauvOK:
+			d.NbOK++
+		}
+		r := parSite[l.Site]
+		if r == nil {
+			r = &resumeSiteSauv{Site: l.Site}
+			parSite[l.Site] = r
+		}
+		r.Nb++
+		switch l.Categorie {
+		case sauvEchec:
+			r.NbEchec++
+		case sauvRetard:
+			r.NbRetard++
+		case sauvAttention:
+			r.NbAtt++
+		}
+	}
+	for _, r := range parSite {
+		switch {
+		case r.NbEchec > 0:
+			r.Classe = "er"
+		case r.NbRetard+r.NbAtt > 0:
+			r.Classe = "at"
+		default:
+			r.Classe = "ok"
+		}
+		d.Sites = append(d.Sites, *r)
+		if r.Site != "" {
+			d.ChoixSites = append(d.ChoixSites, r.Site)
+		}
+	}
+	sort.Slice(d.Sites, func(i, j int) bool {
+		a, b := d.Sites[i], d.Sites[j]
+		if (a.Site == "") != (b.Site == "") {
+			return b.Site == ""
+		}
+		if ra, rb := rangClasseSite(a.Classe), rangClasseSite(b.Classe); ra != rb {
+			return ra < rb
+		}
+		return comparerNaturel(a.Site, b.Site) < 0
+	})
+	sort.Slice(d.ChoixSites, func(i, j int) bool { return comparerNaturel(d.ChoixSites[i], d.ChoixSites[j]) < 0 })
+	if len(d.Sites) < 2 {
+		d.Sites = nil // un seul site : pas de résumé (SPEC § 236.2)
+	}
+	// Filtres : problème, site, recherche.
+	v := q.r.URL.Query()
+	d.Probleme = v.Get("filtre") == "probleme"
+	d.Q = couperUTF8(strings.TrimSpace(v.Get("q")), 100)
+	if s := v.Get("site"); s != "" && contient(d.ChoixSites, s) {
+		d.Site = s
+	}
+	qmin := strings.ToLower(d.Q)
+	for _, l := range toutes {
+		if d.Probleme && l.Categorie == sauvOK {
+			continue
+		}
+		if d.Site != "" && l.Site != d.Site {
+			continue
+		}
+		if qmin != "" && !strings.Contains(strings.ToLower(l.Nom+" "+l.Machine+" "+l.Outil+" "+l.Sous), qmin) {
+			continue
+		}
+		d.Lignes = append(d.Lignes, l)
+	}
+	sort.SliceStable(d.Lignes, func(i, j int) bool {
+		a, b := d.Lignes[i], d.Lignes[j]
+		if rangSauv[a.Categorie] != rangSauv[b.Categorie] {
+			return rangSauv[a.Categorie] < rangSauv[b.Categorie]
+		}
+		if a.Machine != b.Machine {
+			return comparerNaturel(a.Machine, b.Machine) < 0
+		}
+		return comparerNaturel(a.Nom, b.Nom) < 0
+	})
+	d.Groupes = grouperSauv(d.Lignes, d.Sites != nil && d.Site == "")
+	d.NbProbleme = d.NbEchec + d.NbRetard + d.NbAttention
+	d.LienToutes, d.LienProbleme = lienSauvegardes(false, d.Site, d.Q), lienSauvegardes(true, d.Site, d.Q)
+	d.LienTousSites = lienSauvegardes(d.Probleme, "", d.Q)
+	for i := range d.Sites {
+		d.Sites[i].Lien = lienSauvegardes(d.Probleme, d.Sites[i].Site, d.Q)
+		d.Sites[i].Actif = d.Site != "" && d.Sites[i].Site == d.Site
+	}
+	return d
+}
+
+// rangClasseSite : sites en échec, puis à regarder, puis à jour.
+func rangClasseSite(c string) int {
+	switch c {
+	case "er":
+		return 0
+	case "at":
+		return 1
+	}
+	return 2
+}
+
+// reussies24 : exécutions réussies terminées dans les dernières 24 h.
+func reussies24(hist []taches.Execution, maintenant time.Time) int {
+	n := 0
+	for _, e := range hist {
+		if e.Code == 0 && maintenant.Sub(e.Fin) <= 24*time.Hour && !e.Fin.After(maintenant) {
+			n++
+		}
+	}
+	return n
+}
+
+// grouperSauv : un groupe par site (sites en problème d'abord), ou un seul
+// groupe sans titre.
+func grouperSauv(lignes []ligneSauv, parSite bool) []groupeSauv {
+	if len(lignes) == 0 {
+		return nil
+	}
+	if !parSite {
+		g := groupeSauv{Lignes: lignes}
+		for _, l := range lignes {
+			if l.Categorie != sauvOK {
+				g.NbProbleme++
+			}
+		}
+		return []groupeSauv{g}
+	}
+	idx := map[string]int{}
+	var out []groupeSauv
+	for _, l := range lignes {
+		i, ok := idx[l.Site]
+		if !ok {
+			i = len(out)
+			idx[l.Site] = i
+			out = append(out, groupeSauv{Site: l.Site})
+		}
+		out[i].Lignes = append(out[i].Lignes, l)
+		if l.Categorie != sauvOK {
+			out[i].NbProbleme++
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.Site == "") != (b.Site == "") {
+			return b.Site == ""
+		}
+		if (a.NbProbleme > 0) != (b.NbProbleme > 0) {
+			return a.NbProbleme > 0
+		}
+		return comparerNaturel(a.Site, b.Site) < 0
+	})
+	return out
+}
+
+// nbSauvegardesEnProbleme : compteur du menu (sauvegardes suivies en échec,
+// en retard ou inhabituelles), d'après les séries écrites chaque minute.
+func (c *Console) nbSauvegardesEnProbleme(ctx context.Context, t time.Time) int {
+	if c.lecteur == nil {
+		return 0
+	}
+	ech, err := c.instant(ctx, `count(((mirador_tache_echeance_timestamp_seconds < time())
+		or on (instance, source, tache) (mirador_tache_suivie and on (instance, source, tache) mirador_tache_code != 0)
+		or on (instance, source, tache) max by (instance, source, tache) (mirador_tache_anomalie))
+		and on (instance, source, tache) mirador_tache_sauvegarde) or vector(0)`, t)
+	if err != nil || len(ech) == 0 || math.IsNaN(ech[0].Valeur) {
+		return 0
+	}
+	return int(ech[0].Valeur)
+}
+
+// --- Pages ---------------------------------------------------------------------
+
+func (c *Console) pageVueSauvegardes(q *req) {
+	d := c.donneesVueSauvegardes(q)
+	d.Ajout = q.r.URL.Query().Get("ajout") == "1"
+	c.rendre(q, "sauvegardes-vue", "Sauvegardes", "sauvegardes", d)
+}
+
+// retourSauvegardes : adresse de retour vers cette page (formulaires des
+// tâches envoyés à /tasks).
+func retourSauvegardes(r string) bool {
+	if r != "/backups" && !strings.HasPrefix(r, "/backups?") && !strings.HasPrefix(r, "/backups#") {
+		return false
+	}
+	return !strings.ContainsAny(r, "\\\r\n") && !strings.Contains(r, "//") && len(r) < 300
+}
+
+// postVueSauvegardes : actions propres à la page. Les réglages d'une tâche
+// passent par /tasks (même formulaire, retour ici).
+//   - creer : nouvelle sauvegarde signalée par curl (code 2FA, comme /tasks) ;
+//   - mots : liste des mots qui désignent une sauvegarde ;
+//   - couverture : activer ou non la liste des machines sans sauvegarde ;
+//   - exclure_machine / reintegrer_machine : « Ne pas surveiller ».
+func (c *Console) postVueSauvegardes(q *req) {
+	ctx := q.r.Context()
+	f := q.r.PostForm
+	var err error
+	msg := ""
+	switch f.Get("action") {
+	case "creer":
+		if err = c.verifierCode(q); err != nil {
+			break
+		}
+		var t taches.Tache
+		if t, err = lireReglagesTache(f); err == nil {
+			t.Machine, t.Sauvegarde = f.Get("machine"), 1
+			var jeton string
+			if jeton, err = taches.CreerPing(ctx, c.db, t, q.t); err == nil {
+				_ = Auditer(ctx, c.db, q.qui(), "tache_creee", t.Nom, "", "", q.ip.String(), q.t)
+				d := c.donneesVueSauvegardes(q)
+				d.Nouveau = &nouveauPing{Nom: t.Nom, URL: d.Base + "/ping/" + jeton}
+				d.Ajout = true
+				c.rendre(q, "sauvegardes-vue", "Sauvegardes", "sauvegardes", d)
+				return
+			}
+		}
+		if err != nil {
+			c.retour(q, "/backups?ajout=1#ajouter", err, "")
+			return
+		}
+	case "mots":
+		if err = taches.EcrireMots(ctx, c.db, f.Get("mots"), q.qui(), q.t); err == nil {
+			msg = "liste des mots enregistrée"
+			_ = Auditer(ctx, c.db, q.qui(), "sauvegardes_mots", "", "", "", q.ip.String(), q.t)
+		}
+	case "couverture":
+		cv := c.lireCouverture(ctx)
+		cv.Actif = f.Get("actif") == "1"
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = "réglage enregistré"
+		}
+	case "exclure_machine":
+		if err = c.verifierCode(q); err != nil {
+			break
+		}
+		m := strings.TrimSpace(f.Get("machine"))
+		if m == "" || len(m) > 200 {
+			err = errors.New("machine inconnue")
+			break
+		}
+		cv := c.lireCouverture(ctx)
+		cv.Exclus[m] = couperUTF8(strings.TrimSpace(f.Get("motif")), 200)
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = m + " : plus signalée sans sauvegarde"
+			_ = Auditer(ctx, c.db, q.qui(), "sauvegarde_exclure", m, "", "", q.ip.String(), q.t)
+		}
+	case "reintegrer_machine":
+		cv := c.lireCouverture(ctx)
+		delete(cv.Exclus, f.Get("machine"))
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = f.Get("machine") + " : de nouveau surveillée"
+		}
+	default:
+		err = errors.New("action inconnue")
+	}
+	c.retour(q, "/backups", err, msg)
+}
+
+// lienSauvegardes : adresse de la page avec un filtre changé (gabarit).
+func lienSauvegardes(probleme bool, site, q string) string {
+	v := url.Values{}
+	if probleme {
+		v.Set("filtre", "probleme")
+	}
+	if site != "" {
+		v.Set("site", site)
+	}
+	if q != "" {
+		v.Set("q", q)
+	}
+	if len(v) == 0 {
+		return "/backups"
+	}
+	return "/backups?" + v.Encode()
+}

@@ -652,6 +652,14 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 .resume-alertes .tuile { padding: 14px 16px; border-radius: var(--rayon, 12px); background: var(--carte); border: 1px solid var(--bord-doux); text-decoration: none; color: inherit; }
 .resume-alertes .tuile small { color: var(--pale); }
 .resume-alertes .tuile b { display: block; font-size: 28px; line-height: 1.1; margin-top: 4px; color: var(--titres); }
+/* Page Sauvegardes (SPEC § 236) : case « Serveur mirador » en texte, pas en chiffre. */
+.resume-alertes .tuile b.tuile-texte { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.mots-sauvegarde textarea { font-family: var(--mono, monospace); max-width: 100%; }
+.guide-sauvegardes dt { font-weight: 600; margin-top: 14px; }
+.guide-sauvegardes dd { margin: 4px 0 0; }
+.guide-sauvegardes pre { white-space: pre-wrap; word-break: break-all; }
+.sites-sauvegardes a { color: inherit; text-decoration: none; }
+.sites-sauvegardes .actif { outline: 2px solid currentColor; }
 .resume-alertes .tuile.critique { border-left: 4px solid var(--erreur); }
 /* Traits « avertissement » en jaune ambré (--attention-trait, retour du 20/11 :
    le brun du texte paraissait rouge) ; le texte garde --attention (contraste). */
@@ -1821,7 +1829,7 @@ table.en-cartes .frise-tache { justify-content: flex-end; }
 .texte-ok { color: #18794E; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .texte-ok { color: #4CC38A; } }
 :root[data-theme="sombre"] .texte-ok { color: #4CC38A; }
-.vm-oubliees ul.puces-tache { list-style: none; padding: 0; margin: 6px 0 0; }
+.vm-oubliees ul.puces-tache, #couverture ul.puces-tache { list-style: none; padding: 0; margin: 6px 0 0; }
 
 /* Alertes sur téléphone (retour du 20/11) :
    - graduations de l'historique : une heure sur deux, sans retour à la ligne

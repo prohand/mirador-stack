@@ -17453,7 +17453,7 @@ Tests : `TestEcranMuralMuette`, `TestEcranMuralParSite`,
 `TestEcranMuralAlertesTuiles`, `TestBarreInfinie`, `TestComparerNaturel`,
 `TestGourmandsChaleurMur`, `TestMurPrisesEnCharge`, `TestMenuEcranMural`.
 
-## 236. Page « Sauvegardes » : toutes les sauvegardes, quelle que soit la source (demande du 17/12) **[Proposition, à valider — rien n'est codé]**
+## 236. Page « Sauvegardes » : toutes les sauvegardes, quelle que soit la source (demande du 17/12) **[Fait le 17/12, à valider — détail en 236.8]**
 
 Demande : « un menu sauvegarde pour gérer toutes les sauvegardes peu
 importe les sources », « compatible avec le maximum d'outils ». Réponses
@@ -17569,8 +17569,10 @@ tard, par le collecteur, si besoin).
 - Quelqu'un qui a le jeton peut faire croire à une sauvegarde réussie :
   déjà le cas aujourd'hui ; le contrôle « fichier trop petit / trop
   ancien » et la frise des durées (TacheAnormale) le limitent.
-- Journal Windows : lecture seule, journaux déjà lus (System,
-  Application), pas le journal Security.
+- Journal Windows : lecture seule, deux journaux en plus
+  (« Microsoft-Windows-Backup » et « Veeam Agent »), jamais le journal
+  Security. Si le compte du service n'a pas le droit de les lire,
+  l'agent l'écrit une fois dans son journal et continue (236.8).
 - Aucune action sur les machines : ni lancement, ni restauration.
 - Couverture : liste des machines sans sauvegarde = information
   sensible ; page réservée aux comptes connectés, comme `/tasks`.
@@ -17582,3 +17584,64 @@ tard, par le collecteur, si besoin).
 3. Format Healthchecks.io + `octets` / `fichiers`.
 4. Couverture des machines.
 5. Windows Server Backup / Veeam Agent (après essai réel).
+
+### 236.8 Ce qui est fait (17/12, « fais tout »)
+
+Les 5 parties sont codées et testées (tests unitaires + démo). Rien
+n'est installé chez l'utilisateur.
+
+1. **Page `/backups`** (menu « Sauvegardes », pastille = nombre en
+   problème). Tuiles : suivies, réussies 24 h, en échec, en retard,
+   inhabituelles, sans sauvegarde, serveur mirador. Liste unique (outil,
+   dernière, taille, prochaine, état + frise), filtres « Toutes / En
+   problème », recherche, `?site=`. Résumé par site dès 2 sites.
+   Sections : détectées pas encore suivies (« Suivre »), couverture,
+   stockage (datastores PBS : rempli, « plein dans environ N jours »
+   d'après la pente du libre sur 1 jour, groupes en retard), mots.
+   « Modifier » ouvre le même formulaire que `/tasks` (rien de copié) ;
+   retour sur `/backups` (seuls `/backups…` acceptés comme retour).
+   Les fichiers contrôlés avec le modèle « Sauvegarde » (page Éléments)
+   apparaissent aussi, état pris dans les alertes actives.
+2. **« C'est une sauvegarde »** : colonne `taches.sauvegarde`
+   (0 = automatique, 1 = oui, -1 = non ; 0 par défaut pour que les tâches
+   existantes restent en automatique). Automatique : vzdump (PVE), tout
+   PBS, tout Windows, sinon les mots (restic, borg, kopia, rclone, rsync,
+   duplicati, pg_dump, mysqldump… plus « backup » et « sauvegarde »).
+   Un mot précis gagne sur un mot général (« sauvegarde-restic » →
+   restic). Liste modifiable sur la page (100 mots au plus, 2 à 40
+   caractères ; vide = liste d'origine), réglage `sauvegardes_mots`. Le
+   serveur écrit `mirador_tache_sauvegarde` (série réservée) pour le
+   compteur du menu.
+3. **Format Healthchecks.io / Uptime Kuma** sur `/ping/<jeton>` :
+   `/start`, `/fail`, `/<code>`, `/log` (vérifie le jeton, ne change
+   rien), `?status=down`, `msg=`, `duration=`. Taille : `octets=`
+   (ou `bytes=`, 0 à 2⁵⁰) et `fichiers=` (ou `files=`, 0 à 10¹²) ; autre
+   valeur → 400. Taille gardée par exécution (colonnes `octets`,
+   `fichiers`, -1 = non donnée) ; nouvelle anomalie « taille en baisse »
+   (moins de la moitié de la dernière réussie, si elle faisait au moins
+   100 Mo). Guide par outil dans « Ajouter une sauvegarde ».
+4. **Couverture** : une machine approuvée est couverte si elle a une
+   sauvegarde à elle, un fichier « Sauvegarde » contrôlé, ou si son nom
+   (ou nom court) est celui d'une VM dans une sauvegarde Proxmox.
+   « Ne pas surveiller » (2FA, motif facultatif), « Réintégrer »,
+   bouton pour tout couper. Réglage `sauvegardes_couverture`. Simple
+   information : pas de nouvelle alerte.
+5. **Windows** (agent) : collecteur lent `sauvegardes-windows`, relit au
+   plus toutes les 5 min les 20 derniers événements utiles de chaque
+   journal. Windows Server Backup : journal `Microsoft-Windows-Backup`,
+   1 = début, 4 = fin réussie, tout événement erreur/critique = échec.
+   Veeam Agent : journal `Veeam Agent`, 110 = début, 190 = fin, niveau
+   erreur = échec. **Numéros à confirmer** sur une vraie machine. Journal
+   absent = outil pas installé (rien d'affiché). Tâches de source
+   « windows » (« Journal Windows »).
+
+Coût mesuré (démo, 17 machines, 4 sauvegardes, 1 datastore) : page
+55 Ko, 5,2 ms (serveur + réseau local, moyenne de 20). Requêtes : celles
+de `/tasks` + 3 PromQL (fichiers, alertes, datastores). Ping : < 1 ms.
+Agent Windows : 2 lectures de journal toutes les 5 min, 20 événements au
+plus, rien gardé sauf 3 dates par outil.
+
+Menaces ajoutées : nouveaux paramètres bornés ; `/log` ne dit que
+« jeton connu ou non », comme `/ping` ; série `mirador_tache_sauvegarde`
+réservée (un agent ne peut pas l'envoyer) ; 2FA pour créer une
+sauvegarde et exclure une machine ; retour limité à `/backups`.

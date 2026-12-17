@@ -105,6 +105,9 @@ func (n *Noteur) Noter(ctx context.Context, db *sql.DB, cle string, r Releve) er
 		}
 		total += v.Octets
 	}
+	if len(r.VMs) == 0 && r.AvecOctets { // signal curl avec octets= (SPEC § 236)
+		total = r.Octets
+	}
 	brut := ""
 	if len(vms) > 0 {
 		b, _ := json.Marshal(vms)
@@ -255,6 +258,19 @@ func Anomalies(r Releve, hist []Execution, maintenant time.Time) []Anomalie {
 				baisses = append(baisses, nom+" : "+TailleTexte(avant)+" → "+TailleTexte(v.Octets))
 			}
 			break // comparée à la dernière sauvegarde réussie de cette VM
+		}
+	}
+	// Sauvegarde sans détail par VM (signal curl avec octets=, SPEC § 236) :
+	// total comparé à celui de la dernière exécution réussie.
+	if len(r.VMs) == 0 && r.AvecOctets && r.Code == 0 {
+		for _, e := range hist {
+			if !e.Fin.Before(r.Fin) || e.Code != 0 {
+				continue
+			}
+			if e.Octets >= tailleMinSuivi && r.Octets < e.Octets*baisseTaille {
+				baisses = append(baisses, TailleTexte(e.Octets)+" → "+TailleTexte(r.Octets))
+			}
+			break
 		}
 	}
 	if len(baisses) > 0 {
