@@ -446,16 +446,38 @@ func Renommer(ctx context.Context, db *sql.DB, nom, nouveau, qui string, mainten
 // les alertes). Dépendances aussi (revue du 27/11) : après le renommage
 // du routeur, ses machines dépendantes n'étaient plus tues à sa panne.
 func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
-	for _, r := range []struct{ sql, nouveau, ancien string }{
-		{`UPDATE maintenances SET cible = ? WHERE cible = ?`, "machine:" + nouveau, "machine:" + ancien},
-		{`UPDATE dependances SET parent = ? WHERE parent = ?`, nouveau, ancien},
-		{`UPDATE dependances SET enfant = ? WHERE enfant = ?`, "machine:" + nouveau, "machine:" + ancien},
-	} {
-		if _, err := tx.ExecContext(ctx, r.sql, r.nouveau, r.ancien); err != nil {
+	for _, r := range referencesMachine {
+		if _, err := tx.ExecContext(ctx, r.renommer, r.prefixe+nouveau, r.prefixe+ancien); err != nil {
 			return err
 		}
 	}
-	// Sourdine relue tout de suite (même compteur que notif.ecrire).
+	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
+		change := false
+		if s.Depuis == ancien {
+			s.Depuis, change = nouveau, true
+		}
+		if s.Machine == ancien {
+			s.Machine, change = nouveau, true
+		}
+		return change
+	})
+}
+
+// referencesMachine : réglages qui désignent une machine par son nom, en
+// UNE liste pour le renommage et la suppression (revue du 16/12, SPEC
+// § 230.4 : les deux listes séparées avaient divergé). Requêtes écrites en
+// entier (pas de nom de table assemblé).
+var referencesMachine = []struct{ prefixe, renommer, oublier string }{
+	{"machine:", `UPDATE maintenances SET cible = ? WHERE cible = ?`, `DELETE FROM maintenances WHERE cible = ?`},
+	{"", `UPDATE dependances SET parent = ? WHERE parent = ?`, `DELETE FROM dependances WHERE parent = ?`},
+	{"machine:", `UPDATE dependances SET enfant = ? WHERE enfant = ?`, `DELETE FROM dependances WHERE enfant = ?`},
+}
+
+// sourdineEtSondes : la sourdine est relue tout de suite (même compteur que
+// notif.ecrire) ; les sondes sont changées par f (vrai : modifiée) et
+// réécrites si besoin. Réglage des sondes illisible : laissé tel quel
+// (signalé ailleurs).
+func sourdineEtSondes(ctx context.Context, tx *sql.Tx, f func(*essais.Sonde) bool) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO generations(nom, valeur) VALUES ('sourdine', 1)
 		ON CONFLICT(nom) DO UPDATE SET valeur = valeur + 1`); err != nil {
 		return err
@@ -469,17 +491,12 @@ func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string)
 		return err
 	}
 	var sondes []essais.Sonde
-	if err := json.Unmarshal([]byte(v), &sondes); err != nil {
-		return nil // réglage illisible : laissé tel quel (signalé ailleurs)
+	if json.Unmarshal([]byte(v), &sondes) != nil {
+		return nil
 	}
 	change := false
 	for i := range sondes {
-		if sondes[i].Depuis == ancien {
-			sondes[i].Depuis, change = nouveau, true
-		}
-		if sondes[i].Machine == ancien {
-			sondes[i].Machine, change = nouveau, true
-		}
+		change = f(&sondes[i]) || change
 	}
 	if !change {
 		return nil
@@ -633,46 +650,18 @@ func nomsAnciensDe(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) 
 // machine : gardées mais détachées (réglage de l'utilisateur, comme les
 // tâches « ping »).
 func oublierReferences(ctx context.Context, tx *sql.Tx, nom string) error {
-	for _, r := range []struct{ sql, arg string }{
-		{`DELETE FROM maintenances WHERE cible = ?`, "machine:" + nom},
-		{`DELETE FROM dependances WHERE parent = ?`, nom},
-		{`DELETE FROM dependances WHERE enfant = ?`, "machine:" + nom},
-	} {
-		if _, err := tx.ExecContext(ctx, r.sql, r.arg); err != nil {
+	for _, r := range referencesMachine {
+		if _, err := tx.ExecContext(ctx, r.oublier, r.prefixe+nom); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO generations(nom, valeur) VALUES ('sourdine', 1)
-		ON CONFLICT(nom) DO UPDATE SET valeur = valeur + 1`); err != nil {
-		return err
-	}
-	var v string
-	err := tx.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleSondes).Scan(&v)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	var sondes []essais.Sonde
-	if json.Unmarshal([]byte(v), &sondes) != nil {
-		return nil // réglage illisible : laissé tel quel (signalé ailleurs)
-	}
-	change := false
-	for i := range sondes {
-		if sondes[i].Machine == nom {
-			sondes[i].Machine, change = "", true
+	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
+		if s.Machine != nom {
+			return false
 		}
-	}
-	if !change {
-		return nil
-	}
-	brut, err := json.Marshal(sondes)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `UPDATE reglages SET valeur = ? WHERE cle = ?`, string(brut), cleSondes)
-	return err
+		s.Machine = ""
+		return true
+	})
 }
 
 // oublierParNom : ce qui est rangé sous le NOM de la machine (pas son

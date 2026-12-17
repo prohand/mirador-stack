@@ -891,7 +891,7 @@ func (m *Moteur) machinesRecentes(ctx context.Context, def *Regle, e parser.Expr
 // règle, + alertname et severity (comme vmalert).
 func etiquettesAlerte(serie labels.Labels, r *Regle) labels.Labels {
 	b := labels.NewBuilder(serie)
-	b.Del(labels.MetricName)
+	b.Del(string(model.MetricNameLabel))
 	for k, v := range r.Etiquettes {
 		b.Set(k, v)
 	}

@@ -226,11 +226,6 @@ func (p *parcours) lireDossier(dossier, nom string, out []string) []string {
 // pas sous /etc).
 var dossierAutorise = config.DossierDistantAutorise
 
-// fichierDistantSur : pour un fichier trouvé par un motif venu du serveur, le
-// nom ne doit pas ressembler à une clé privée, et le fichier réel (liens
-// suivis) doit rester dans un dossier autorisé, sous un nom autorisé.
-func fichierDistantSur(f string) bool { return raisonDistant(f) == "" }
-
 // raisonDistant : ” si le fichier peut être lu, sinon la raison du refus
 // (« cle » : nom de clé privée ; « hors_dossier » : lien dont la cible sort
 // des dossiers autorisés, ou lien cassé).

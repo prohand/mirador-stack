@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -74,15 +75,9 @@ func (c *Console) lireListes(ctx context.Context) ListesMachines {
 // la transaction : la base n'a qu'une connexion).
 func (c *Console) ecrireListes(ctx context.Context, l ListesMachines, q *req) error {
 	avant := c.lireListes(ctx)
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-	if err := ecrireListesAvec(ctx, tx, avant, l, q); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return c.dansTx(ctx, func(tx *sql.Tx) error {
+		return ecrireListesAvec(ctx, tx, avant, l, q)
+	})
 }
 
 // ecrireListesAvec : réglage trié et ligne d'audit, dans la transaction x.

@@ -108,11 +108,11 @@ func TestActionsProtegees(t *testing.T) {
 		m, _ := notif.ListerMaintenances(ctx, b.db)
 		return len(m)
 	}
-	csrf := b.csrf(c, "/account")
+	b.csrf(c, "/account")
 
 	// Mode administration fermé, aucun code : tout est refusé.
 	b.quitterModeAdmin(c)
-	csrf = b.csrf(c, "/account")
+	csrf := b.csrf(c, "/account")
 	b.post(c, "/settings/interface", url.Values{"csrf": {csrf}, "action": {"adresse"}, "ingestion": {"https://attaquant.example"}})
 	if ingestion() != "" {
 		t.Errorf("adresse d'ingestion changée sans code : %q", ingestion())

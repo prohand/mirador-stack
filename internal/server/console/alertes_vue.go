@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
 
@@ -361,7 +362,7 @@ func compatible(serie, alerte labels.Labels) int {
 	n := 0
 	ok := true
 	serie.Range(func(l labels.Label) {
-		if l.Name == labels.MetricName {
+		if l.Name == string(model.MetricNameLabel) {
 			return
 		}
 		if v := alerte.Get(l.Name); v != "" {

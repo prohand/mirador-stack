@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mirador-stack/internal/collecteur/debit"
 	"net"
 	"net/netip"
 	"sync"
@@ -422,19 +423,21 @@ func (s *Serveur) Etat() Etat {
 
 // --- Débit par équipement (seau à jetons) ------------------------------------
 
+// seau : seau à jetons commun (paquet debit) avec son verrou (partagé
+// entre les connexions).
 type seau struct {
-	mu            sync.Mutex
-	jetons        float64
-	debit, rafale float64
-	dernier       time.Time
+	mu sync.Mutex
+	b  debit.Seau
 }
+
+func nouveauSeau(debitS, rafale float64) *seau { return &seau{b: debit.Nouveau(debitS, rafale)} }
 
 func (s *Serveur) seau(machine string) *seau {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b, ok := s.seaux[machine]
 	if !ok {
-		b = &seau{jetons: s.opt.Rafale, debit: s.opt.Debit, rafale: s.opt.Rafale}
+		b = nouveauSeau(s.opt.Debit, s.opt.Rafale)
 		s.seaux[machine] = b
 	}
 	return b
@@ -471,7 +474,7 @@ func (s *Serveur) prendreParIP(carte map[netip.Addr]*seau, ip netip.Addr, debit,
 		if len(carte) >= maxSeauxIP {
 			for a, x := range carte {
 				x.mu.Lock()
-				muet := maintenant.Sub(x.dernier) > oubliSeauIP
+				muet := maintenant.Sub(x.b.Dernier()) > oubliSeauIP
 				x.mu.Unlock()
 				if muet { // seau plein de nouveau : l'oublier ne change rien
 					delete(carte, a)
@@ -482,7 +485,7 @@ func (s *Serveur) prendreParIP(carte map[netip.Addr]*seau, ip netip.Addr, debit,
 			s.mu.Unlock()
 			return false
 		}
-		b = &seau{jetons: rafale, debit: debit, rafale: rafale}
+		b = nouveauSeau(debit, rafale)
 		carte[ip] = b
 	}
 	s.mu.Unlock()
@@ -517,13 +520,5 @@ func (s *Serveur) ident(machine, app string, maintenant time.Time) string {
 func (b *seau) prendre(maintenant time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if !b.dernier.IsZero() {
-		b.jetons = min(b.rafale, b.jetons+maintenant.Sub(b.dernier).Seconds()*b.debit)
-	}
-	b.dernier = maintenant
-	if b.jetons < 1 {
-		return false
-	}
-	b.jetons--
-	return true
+	return b.b.Prendre(maintenant)
 }

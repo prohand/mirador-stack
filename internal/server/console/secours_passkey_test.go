@@ -189,7 +189,7 @@ func TestPasskeys(t *testing.T) {
 	_, etape, _ = b.sous(c2, http.MethodGet, "/login/code", nil)
 	// Défi rejoué : la page précédente ne vaut plus rien.
 	ancien := trouver(t, reDefi, etape)
-	_, etape, _ = b.sous(c2, http.MethodGet, "/login/code", nil)
+	b.sous(c2, http.MethodGet, "/login/code", nil)
 	if code, _ := envoyer(c2, jeton, cle, ancien); code != http.StatusUnauthorized {
 		t.Fatalf("ancien défi accepté : %d", code)
 	}
@@ -263,7 +263,7 @@ func TestPasskeys(t *testing.T) {
 	}
 
 	// Supprimer : code 2FA demandé.
-	_, page, _ = b.sous(cd, http.MethodGet, "/account", nil)
+	b.sous(cd, http.MethodGet, "/account", nil)
 	id := url.Values{"csrf": {csrf}, "id": {"1"}, "code": {b.code(secret)}}
 	b.sous(cd, http.MethodPost, "/account/passkey/delete", id)
 	if liste, _ = auth.ListerPasskeys(context.Background(), b.db, u.ID); len(liste) != 0 {

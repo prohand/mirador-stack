@@ -1354,16 +1354,10 @@ func (c *Console) alignerFuseauMessages(ctx context.Context, fuseau, langue, qui
 func (c *Console) enregistrerInterface(ctx context.Context, avant, r ReglagesInterface, qui, adresse string, t time.Time) error {
 	b, _ := json.Marshal(r)
 	a, _ := json.Marshal(avant)
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	if err = errors.Join(ecrireReglage(ctx, tx, "interface", string(b), qui, t),
-		Auditer(ctx, tx, qui, "reglages_interface", "interface", string(a), string(b), adresse, t)); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	if err = tx.Commit(); err != nil {
+	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
+		return errors.Join(ecrireReglage(ctx, tx, "interface", string(b), qui, t),
+			Auditer(ctx, tx, qui, "reglages_interface", "interface", string(a), string(b), adresse, t))
+	}); err != nil {
 		return err
 	}
 	c.appliquerInterface(ctx, t)

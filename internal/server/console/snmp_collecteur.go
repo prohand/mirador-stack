@@ -202,9 +202,7 @@ func (c *Console) postSNMP(q *req, m flotte.InfoMachine, action string) (string,
 	case "unifi":
 		u := config.UniFi{Machine: f("machine"), Adresse: strings.TrimRight(f("adresse"), "/"), Utilisateur: f("utilisateur"),
 			Empreinte: strings.ToLower(strings.ReplaceAll(f("empreinte"), ":", ""))}
-		for _, site := range strings.FieldsFunc(f("sites"), func(r rune) bool { return r == ',' || r == ' ' }) {
-			u.Sites = append(u.Sites, site)
-		}
+		u.Sites = append(u.Sites, strings.FieldsFunc(f("sites"), func(r rune) bool { return r == ',' || r == ' ' })...)
 		if v := f("intervalle"); v != "" {
 			d, err := time.ParseDuration(v)
 			if err != nil {

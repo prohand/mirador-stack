@@ -101,7 +101,7 @@ func (c *Console) sondesMachineL(ctx context.Context, m flotte.InfoMachine, rele
 	// Collecteurs : ceux du site d'abord.
 	cs, _ := flotte.CollecteursSites(ctx, c.db)
 	for _, x := range cs {
-		lib := x.Nom
+		var lib string
 		if x.Site != "" {
 			lib = i18n.Tf(l, "site « %s » · collecteur %s", x.Site, x.Nom)
 		} else {

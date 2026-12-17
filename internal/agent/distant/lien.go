@@ -11,10 +11,10 @@ import (
 	"io"
 	"log/slog"
 	"math/rand/v2"
+	"mirador-stack/internal/atomique"
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
@@ -587,24 +587,14 @@ func (l *Lien) appliquer(d *ConfigDistante) bool {
 // modifiée (relance sur place, sans passer par systemd).
 const RaisonConfiguration = "configuration modifiée"
 
-// EnregistrerConfig garde le document reçu (0600, écriture atomique).
+// EnregistrerConfig garde le document reçu (0600, écriture atomique avec
+// fsync : paquet atomique, revue du 16/12).
 func EnregistrerConfig(chemin string, d *ConfigDistante) error {
 	brut, err := json.Marshal(d)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(chemin), ".config-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(brut); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), chemin)
+	return atomique.Ecrire(chemin, brut, 0o600)
 }
 
 // ConfigAuDemarrage : configuration locale complétée par la dernière

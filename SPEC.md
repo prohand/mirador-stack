@@ -16831,3 +16831,71 @@ tampon d'envoi, `TestHeuresRecuesParIdentite`,
 `TestScannerErreurPassagere`, `TestEchecRepeteSansAdresses`. Tous vérifiés
 en échec sans leur correctif (sauf ceux de Windows et FreeBSD, compilés
 seulement ici).
+
+### 230.4 Améliorations du code
+
+Sans changement visible, sauf le point 4 (certificats Redfish et vSphere).
+
+1. **Écriture atomique commune** (`atomique.Ecrire` : fichier temporaire
+   unique, fsync, renommage, fsync du dossier) : progression des
+   métriques, position des logs, token, configuration distante, état de
+   la mise à jour de l'agent, état des motifs « contient » (agent et
+   collecteur), lots du tampon disque. Plusieurs copies n'avaient pas de
+   fsync : fichier vide possible après une coupure de courant. Le tampon
+   disque retire au démarrage les temporaires laissés par un arrêt
+   brutal.
+2. **Une seule liste des références à une machine** (`flotte`), servie au
+   renommage **et** à la suppression (les deux listes avaient divergé).
+3. **Console** : `dansTx` pour l'enchaînement « transaction → action +
+   audit → validation ou annulation » (8 pages) ; table des actions de la
+   fiche machine qui demandent le code 2FA sortie de `postMachine`
+   (`actionsMachine2FA`).
+4. **Collecteur, épinglage TLS** (paquet `epingle`) : une fonction au lieu
+   de 5 copies (UniFi, Leazone, exporteurs, Redfish, vSphere). Redfish et
+   vSphere sans empreinte réglée : certificat fait maison toujours accepté
+   et relevé, mais **le premier vu est retenu** tant que le lecteur vit ;
+   un autre certificat ensuite est refusé (motif « empreinte ») avant
+   l'envoi du mot de passe. Un certificat renouvelé : épingler la nouvelle
+   empreinte ou redémarrer le collecteur.
+5. **Collecteur, débit** : un seul seau à jetons (paquet `debit`) pour
+   syslog et NetFlow. Leazone lit ses listes par `jsonborne` (éléments
+   au-delà de la borne lus puis jetés sans être décodés, comme UniFi).
+6. **IPAM** : sous-réseau de chaque adresse calculé une fois dans
+   `Charger` (table adresse → sous-réseau) ; avant, adresses × sous-réseaux
+   comparaisons à chaque affichage de la liste.
+7. **Agent** : partie commune du relevé normal et du relevé urgent
+   (`mettreEnFile`) ; rôles du trafic web trouvés une fois à la création
+   (avant : cherchés parmi tous les collecteurs à chaque appel, chaque
+   seconde en direct) ; variable qui en masquait une autre renommée
+   (`lien_direct.go`) ; code mort retiré (`fichierDistantSur`, champ
+   `suffixes`).
+8. **staticcheck** : fonctions dépréciées remplacées
+   (`labels.MetricName` → `model.MetricNameLabel`, `ecdsa` X/Y →
+   `ParseUncompressedPublicKey` / `Bytes`), valeurs jamais lues, `append`
+   simplifiés, code mort (`erreurf`), caractère invisible écrit en
+   échappement. Écartés exprès : majuscule de « Olvid » et « Leazone »
+   dans les erreurs (noms propres, clés de traduction), tags protobuf des
+   tests écrits `n<<3 | 0` pour la lisibilité, code propre à un système
+   (FreeBSD, Windows) vu inutilisé sur les autres.
+
+Non fait : découper `postMachine` (console/pages.go) par famille
+d'actions et regrouper les boucles « écoute + réessai » du collecteur ;
+gain faible pour un risque réel de régression, à reprendre seul.
+
+Coût mesuré :
+
+| Mesure | Avant | Après |
+|---|---|---|
+| IPAM, exposition et sous-réseau de 2 200 adresses (31 sous-réseaux) | 0,96 ms | 0,23 ms |
+| IPAM, `Charger` (même parc) | ~4,8 Mo alloués | ~5,1 Mo (table de plus) |
+| Agent, un lot mis sur disque (64 Kio) | 0,03 ms | 0,42 ms (fsync), un lot / 10 s pendant une panne |
+| Syslog, NetFlow | — | inchangé (même calcul) |
+
+Menaces : le mot de passe d'une carte de gestion ou d'un vCenter ne part
+plus vers une autre machine qui prendrait son adresse sur le LAN après la
+première connexion ; fichiers d'état jamais vides après une coupure.
+
+Tests : `TestEpingle`, `TestSeau`, `TestLireListeBornee`, `TestRolesWeb`,
+`BenchmarkExpositionSeule`, `BenchmarkDebordEcrire` ; suites existantes
+(renommer, supprimer, transactions, clients du collecteur) inchangées et
+vertes.

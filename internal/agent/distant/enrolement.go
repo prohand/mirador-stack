@@ -11,9 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mirador-stack/internal/atomique"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -157,21 +157,8 @@ func identifiantDemande(chemin string) (string, error) {
 
 var formatIdentifiant = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// ecrireToken enregistre le token définitif (0600, écriture atomique).
+// ecrireToken enregistre le token définitif (0600, écriture atomique avec
+// fsync : paquet atomique, revue du 16/12).
 func ecrireToken(chemin, token string) error {
-	tmp, err := os.CreateTemp(filepath.Dir(chemin), ".token-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(0o600); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if _, err := tmp.WriteString(token + "\n"); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), chemin)
+	return atomique.Ecrire(chemin, []byte(token+"\n"), 0o600)
 }

@@ -251,10 +251,9 @@ func lireStubStatus(r io.Reader) ([]siteRepli, error) {
 
 // serieProm : une ligne « nom{étiquettes} valeur ».
 type serieProm struct {
-	nom      string
-	etiq     map[string]string
-	valeur   float64
-	suffixes string // _bucket, _sum, _count ou ""
+	nom    string
+	etiq   map[string]string
+	valeur float64
 }
 
 // lireLigneProm : découpe une ligne ; ok = false pour un commentaire ou

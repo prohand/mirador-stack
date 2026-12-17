@@ -61,6 +61,16 @@ type Agent struct {
 	coupures *envoi.Coupures
 	// saut : saut de l'horloge du système entre deux relevés (A4).
 	saut sautHorloge
+	// web : rôles du collecteur du trafic web, trouvés une fois dans
+	// NouveauAvec (revue du 16/12, SPEC § 230.4 : avant, cherchés parmi
+	// tous les collecteurs à chaque appel, chaque seconde en direct).
+	// nil : pas de trafic web sur cette machine.
+	web struct {
+		direct  directWeb
+		filtre  filtreWeb
+		heures  heuresWeb
+		erreurs erreursWeb
+	}
 }
 
 // Nouveau prépare l'agent (rien ne tourne encore).
@@ -113,6 +123,19 @@ func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Optio
 	for _, c := range opt.Collecteurs {
 		if e, ok := c.(ecouteJournal); ok && a.logs != nil {
 			a.logs.ecoute = e.Journal
+		}
+		// Rôles du trafic web : le premier collecteur qui les tient.
+		if d, ok := c.(directWeb); ok && a.web.direct == nil {
+			a.web.direct = d
+		}
+		if d, ok := c.(filtreWeb); ok && a.web.filtre == nil {
+			a.web.filtre = d
+		}
+		if h, ok := c.(heuresWeb); ok && a.web.heures == nil {
+			a.web.heures = h
+		}
+		if e, ok := c.(erreursWeb); ok && a.web.erreurs == nil {
+			a.web.erreurs = e
 		}
 	}
 	a.exp = envoi.NewExpediteur(a.file, envoi.Options{
@@ -181,12 +204,10 @@ type directWeb interface {
 // lecture du trafic web sur cette machine, ou première seconde). actif
 // faux : la capture s'arrête.
 func (a *Agent) ReleveWeb(actif bool) *protocole.DirectWeb {
-	for _, c := range a.collecteurs {
-		if d, ok := c.(directWeb); ok {
-			return d.ReleverDirect(actif)
-		}
+	if a.web.direct == nil {
+		return nil
 	}
-	return nil
+	return a.web.direct.ReleverDirect(actif)
 }
 
 // filtreWeb : collecteur qui sait filtrer les lignes du direct (page
@@ -198,11 +219,8 @@ type filtreWeb interface {
 // FiltreWeb : filtre de la page Requêtes pour les secondes suivantes (nil :
 // pas de page Requêtes).
 func (a *Agent) FiltreWeb(f *protocole.FiltreDirect) {
-	for _, c := range a.collecteurs {
-		if d, ok := c.(filtreWeb); ok {
-			d.FiltrerDirect(f)
-			return
-		}
+	if a.web.filtre != nil {
+		a.web.filtre.FiltrerDirect(f)
 	}
 }
 
@@ -215,22 +233,17 @@ type heuresWeb interface {
 
 // HeuresWeb : classements horaires du trafic web à envoyer au serveur.
 func (a *Agent) HeuresWeb() []protocole.TraficWebHeure {
-	for _, c := range a.collecteurs {
-		if h, ok := c.(heuresWeb); ok {
-			return h.HeuresFinies()
-		}
+	if a.web.heures == nil {
+		return nil
 	}
-	return nil
+	return a.web.heures.HeuresFinies()
 }
 
 // HeuresWebRecues : ces heures (rendues par HeuresWeb) sont arrivées (ou
 // refusées) : oubliées (retrait par identité, revue du 16/12).
 func (a *Agent) HeuresWebRecues(recues []protocole.TraficWebHeure) {
-	for _, c := range a.collecteurs {
-		if h, ok := c.(heuresWeb); ok {
-			h.HeuresRecues(recues)
-			return
-		}
+	if a.web.heures != nil {
+		a.web.heures.HeuresRecues(recues)
 	}
 }
 
@@ -242,21 +255,16 @@ type erreursWeb interface {
 
 // ErreursWeb : 5xx à envoyer au serveur (vide sans trafic web).
 func (a *Agent) ErreursWeb() protocole.TraficWebErreurs {
-	for _, c := range a.collecteurs {
-		if e, ok := c.(erreursWeb); ok {
-			return e.Erreurs5xx()
-		}
+	if a.web.erreurs == nil {
+		return protocole.TraficWebErreurs{}
 	}
-	return protocole.TraficWebErreurs{}
+	return a.web.erreurs.Erreurs5xx()
 }
 
 // GarderErreursWeb : réponse du serveur (garder les 5xx ou non).
 func (a *Agent) GarderErreursWeb(oui bool) {
-	for _, c := range a.collecteurs {
-		if e, ok := c.(erreursWeb); ok {
-			e.GarderErreurs(oui)
-			return
-		}
+	if a.web.erreurs != nil {
+		a.web.erreurs.GarderErreurs(oui)
 	}
 }
 
@@ -385,13 +393,7 @@ func (a *Agent) VerifierMaintenant() {
 // Cycle fait une collecte complète et met le lot dans la file d'envoi.
 func (a *Agent) Cycle(maintenant time.Time, avecLents bool) {
 	a.Remplir(maintenant, avecLents)
-	if a.allegeur != nil {
-		a.allegeur.Filtrer(a.lot)
-	}
-	donnees := a.enc.Encode(a.file.Prendre(), a.lot)
-	if !a.file.Ajouter(donnees) {
-		a.journal.Warn("lot trop gros pour le tampon, abandonné", "octets", len(donnees))
-	}
+	a.mettreEnFile()
 }
 
 // cycleUrgent : relevé après une panne vue (SPEC § 98) : collecteurs
@@ -402,6 +404,12 @@ func (a *Agent) cycleUrgent(maintenant time.Time) {
 	a.remplir(maintenant, func(c collect.Collecteur) bool {
 		return !c.Lent() || c.Nom() == "systemd" || (docker && c.Nom() == "docker")
 	})
+	a.mettreEnFile()
+}
+
+// mettreEnFile : lot allégé, encodé puis mis dans la file d'envoi. Commun
+// au relevé normal et au relevé urgent (revue du 16/12, SPEC § 230.4).
+func (a *Agent) mettreEnFile() {
 	if a.allegeur != nil {
 		a.allegeur.Filtrer(a.lot)
 	}

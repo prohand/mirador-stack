@@ -3673,6 +3673,32 @@ collecteur à mettre à jour ; pas de migration.
 Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 `make verif` OK. Tests Windows et FreeBSD compilés seulement.
 
+## Revue des bugs du 16/12, lot 4 : améliorations du code (SPEC § 230.4) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+collecteur à mettre à jour ; pas de migration.
+
+- Écriture atomique commune (avec fsync) partout ; une seule liste des
+  références à une machine ; `dansTx` dans la console.
+- Collecteur : épinglage TLS commun ; Redfish et vSphere retiennent le
+  premier certificat vu ; seau à jetons commun ; Leazone par `jsonborne`.
+- IPAM : sous-réseau de chaque adresse calculé une fois.
+- Agent : relevé commun, rôles du trafic web trouvés une fois, code mort.
+- staticcheck : dépréciations et remarques corrigées (écarts justifiés).
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| IPAM, exposition de 2 200 adresses | 0,96 ms | 0,23 ms | ✅ |
+| IPAM, `Charger` | ~4,8 Mo alloués | ~5,1 Mo | ✅ |
+| Agent, lot mis sur disque | 0,03 ms | 0,42 ms (1 / 10 s en panne) | ✅ |
+
+À valider : un certificat de carte de gestion ou de vCenter changé sans
+empreinte réglée est refusé jusqu'au redémarrage du collecteur (ou
+jusqu'à l'épinglage de la nouvelle empreinte).
+
+Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
+`make verif` OK.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

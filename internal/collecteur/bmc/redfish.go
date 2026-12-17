@@ -4,11 +4,7 @@ package bmc
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -17,6 +13,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/collecteur/epingle"
 )
 
 // Redfish : API HTTPS des cartes récentes. Une lecture : 6 à 12 GET
@@ -36,33 +33,20 @@ var controleLAN = config.ControleLAN
 
 // redfish : lecteur Redfish.
 type redfish struct {
-	cfg       config.Bmc
-	http      *http.Client
-	empreinte string // certificat vu à la dernière connexion
+	cfg     config.Bmc
+	http    *http.Client
+	epingle *epingle.Epingle // empreinte réglée, ou premier certificat vu gardé
 }
 
 // NouveauRedfish : TLS 1.2 au moins ; certificat épinglé si une empreinte
-// est réglée, sinon non vérifié (certificat fait maison des cartes) mais
-// relevé pour pouvoir l'épingler ; pas de proxy ni de redirection ;
+// est réglée, sinon certificat fait maison des cartes accepté, relevé pour
+// pouvoir l'épingler, et le premier vu gardé tant que le lecteur vit
+// (revue du 16/12 : le mot de passe ne part pas vers une autre machine) ; pas de proxy ni de redirection ;
 // adresse du LAN seulement.
 func NouveauRedfish(cfg config.Bmc) Lecteur {
 	r := &redfish{cfg: cfg}
-	attendue := cfg.Empreinte
-	// #nosec G402 -- vérification remplacée par l'empreinte épinglée, ou
-	// certificat fait maison accepté sur le LAN (choix affiché dans
-	// l'interface, empreinte relevée pour l'épingler).
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true,
-		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errors.New("aucun certificat")
-			}
-			h := sha256.Sum256(cs.PeerCertificates[0].Raw)
-			r.empreinte = hex.EncodeToString(h[:])
-			if attendue != "" && r.empreinte != attendue {
-				return errEmpreinte
-			}
-			return nil
-		}}
+	r.epingle = epingle.Nouvelle(cfg.Empreinte, true, errEmpreinte)
+	tlsCfg := r.epingle.TLS()
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: controleLAN}
 	r.http = &http.Client{Timeout: 30 * time.Second,
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: tlsCfg,
@@ -151,7 +135,7 @@ func (r *redfish) Lire(ctx context.Context) (*Releve, error) {
 		return nil, errSecret
 	}
 	systemes, err := r.membres(ctx, "/redfish/v1/Systems")
-	rel.Empreinte = r.empreinte
+	rel.Empreinte = r.epingle.Vue()
 	if err != nil {
 		return rel, err
 	}

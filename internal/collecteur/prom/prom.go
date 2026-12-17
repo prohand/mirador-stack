@@ -13,10 +13,7 @@ package prom
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -32,6 +29,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/agent/metrics"
+	"mirador-stack/internal/collecteur/epingle"
 )
 
 // tailleMax : page lue au plus (un exporteur de 2 000 séries fait ~200 Kio).
@@ -60,23 +58,7 @@ type Lecteur struct {
 // Nouveau prépare la lecture : TLS 1.2 au moins, certificat vérifié ou
 // épinglé, pas de proxy ni de redirection, adresse du LAN seulement.
 func Nouveau(cfg config.Exporteur) *Lecteur {
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
-	if cfg.Empreinte != "" {
-		attendue := cfg.Empreinte
-		// #nosec G402 -- vérification remplacée par l'empreinte épinglée
-		// (VerifyConnection, à chaque connexion) : plus stricte qu'une CA.
-		tlsCfg.InsecureSkipVerify = true
-		tlsCfg.VerifyConnection = func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errors.New("aucun certificat")
-			}
-			h := sha256.Sum256(cs.PeerCertificates[0].Raw)
-			if hex.EncodeToString(h[:]) != attendue {
-				return errEmpreinte
-			}
-			return nil
-		}
-	}
+	tlsCfg := epingle.Nouvelle(cfg.Empreinte, false, errEmpreinte).TLS()
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: controleLAN}
 	l := &Lecteur{cfg: cfg, http: &http.Client{Timeout: 20 * time.Second,
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: tlsCfg,

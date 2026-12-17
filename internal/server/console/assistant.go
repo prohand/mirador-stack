@@ -140,16 +140,10 @@ func (c *Console) ecrireModules(ctx context.Context, r ReglagesModules, qui, adr
 	r.Actifs = slices.Compact(slices.DeleteFunc(r.Actifs, func(c string) bool { return !moduleAActiver(c) }))
 	b, _ := json.Marshal(r)
 	a, _ := json.Marshal(avant)
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	if err = errors.Join(ecrireReglage(ctx, tx, cleModules, string(b), qui, t),
-		Auditer(ctx, tx, qui, "reglages_modules", cleModules, string(a), string(b), adresse, t)); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	if err = tx.Commit(); err != nil {
+	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
+		return errors.Join(ecrireReglage(ctx, tx, cleModules, string(b), qui, t),
+			Auditer(ctx, tx, qui, "reglages_modules", cleModules, string(a), string(b), adresse, t))
+	}); err != nil {
 		return err
 	}
 	c.appliquerModules(ctx)
@@ -366,16 +360,10 @@ func (c *Console) activerIpam(q *req, actif bool) error {
 	r.Actif = actif
 	b, _ := json.Marshal(r)
 	a, _ := json.Marshal(avant)
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	if err = errors.Join(ecrireReglage(ctx, tx, ipam.Cle, string(b), q.qui(), q.t),
-		Auditer(ctx, tx, q.qui(), "reglages_ipam", ipam.Cle, string(a), string(b), q.ip.String(), q.t)); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	if err = tx.Commit(); err != nil {
+	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
+		return errors.Join(ecrireReglage(ctx, tx, ipam.Cle, string(b), q.qui(), q.t),
+			Auditer(ctx, tx, q.qui(), "reglages_ipam", ipam.Cle, string(a), string(b), q.ip.String(), q.t))
+	}); err != nil {
 		return err
 	}
 	c.retenirIpam(actif)

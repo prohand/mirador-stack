@@ -5,9 +5,6 @@ package vsphere
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -18,6 +15,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/collecteur/epingle"
 )
 
 // Client SOAP minimal de l'API vSphere (vim25), écrit à la main avec
@@ -77,37 +75,24 @@ type service struct {
 
 // client : connexion à un hôte, gardée entre deux lectures.
 type client struct {
-	cfg       config.VSphere
-	http      *http.Client
-	empreinte string // certificat vu à la dernière connexion
-	cookie    string // vmware_soap_session
-	connecte  bool   // Login réussi : une session est ouverte sur l'hôte
-	svc       *service
-	vue       string // ContainerView créée (gardée avec la session)
+	cfg      config.VSphere
+	http     *http.Client
+	epingle  *epingle.Epingle // empreinte réglée, ou premier certificat vu gardé
+	cookie   string           // vmware_soap_session
+	connecte bool             // Login réussi : une session est ouverte sur l'hôte
+	svc      *service
+	vue      string // ContainerView créée (gardée avec la session)
 }
 
 // nouveauClient : TLS 1.2 au moins ; certificat épinglé si une empreinte
-// est réglée, sinon non vérifié (certificat fait maison d'ESXi) mais
-// relevé pour pouvoir l'épingler ; pas de proxy ni de redirection ;
+// est réglée, sinon certificat fait maison d'ESXi accepté, relevé pour
+// pouvoir l'épingler, et le premier vu gardé tant que le client vit
+// (revue du 16/12) ; pas de proxy ni de redirection ;
 // adresse du LAN seulement. Mêmes règles que les cartes de gestion.
 func nouveauClient(cfg config.VSphere) *client {
 	c := &client{cfg: cfg}
-	attendue := cfg.Empreinte
-	// #nosec G402 -- vérification remplacée par l'empreinte épinglée, ou
-	// certificat fait maison accepté sur le LAN (choix affiché dans
-	// l'interface, empreinte relevée pour l'épingler).
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true,
-		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errors.New("aucun certificat")
-			}
-			h := sha256.Sum256(cs.PeerCertificates[0].Raw)
-			c.empreinte = hex.EncodeToString(h[:])
-			if attendue != "" && c.empreinte != attendue {
-				return errEmpreinte
-			}
-			return nil
-		}}
+	c.epingle = epingle.Nouvelle(cfg.Empreinte, true, errEmpreinte)
+	tlsCfg := c.epingle.TLS()
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: controleLAN}
 	c.http = &http.Client{Timeout: 40 * time.Second,
 		Transport: &http.Transport{Proxy: nil, DialContext: d.DialContext, TLSClientConfig: tlsCfg,

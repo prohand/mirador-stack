@@ -157,6 +157,12 @@ type Donnees struct {
 	t        time.Time
 	reseaux  []Reseau  // occupation calculée, triés
 	adresses []Adresse // triées
+	// reseauDe : pour chaque adresse lue, indice dans reseaux de son
+	// sous-réseau le plus précis. Calculé une fois dans Charger (revue du
+	// 16/12, SPEC § 230.4) : la liste de toutes les adresses demandait
+	// ReseauDe pour chacune, soit adresses × sous-réseaux comparaisons.
+	// -1 : adresse dans aucun sous-réseau.
+	reseauDe map[netip.Addr]int
 }
 
 // Charger : lit tout (une requête pour les sous-réseaux, une pour les
@@ -171,12 +177,23 @@ func Charger(ctx context.Context, db *sql.DB, reg Reglages, t time.Time) (*Donne
 		return nil, err
 	}
 	v4 := indexV4(as)
+	parIP := map[netip.Addr]int{}
 	for i := range rs {
 		dedans := dans(as, rs[i].Prefixe)
 		occuper(&rs[i], dedans, reg)
 		rs[i].GenreAuto = deviner(rs[i].Prefixe, dedans, v4)
+		for _, a := range dedans {
+			if j, ok := parIP[a.IP]; !ok || rs[i].Prefixe.Bits() > rs[j].Prefixe.Bits() {
+				parIP[a.IP] = i
+			}
+		}
 	}
-	return &Donnees{reg: reg, t: t, reseaux: rs, adresses: as}, nil
+	for _, a := range as {
+		if _, ok := parIP[a.IP]; !ok {
+			parIP[a.IP] = -1 // dans aucun sous-réseau
+		}
+	}
+	return &Donnees{reg: reg, t: t, reseaux: rs, adresses: as, reseauDe: parIP}, nil
 }
 
 // Reseaux : sous-réseaux (filtrés par site si site n'est pas vide).
@@ -410,6 +427,13 @@ func (d *Donnees) Toutes() []Adresse { return d.adresses }
 
 // ReseauDe : le plus petit sous-réseau connu qui contient ip.
 func (d *Donnees) ReseauDe(ip netip.Addr) (Reseau, bool) {
+	if i, ok := d.reseauDe[ip]; ok {
+		if i < 0 {
+			return Reseau{}, false
+		}
+		return d.reseaux[i], true
+	}
+	// Adresse qui n'a pas été lue : recherche dans la liste.
 	var trouve Reseau
 	ok := false
 	for _, r := range d.reseaux {
@@ -430,14 +454,7 @@ func (d *Donnees) horsReseau(publiques bool) []Adresse {
 		if privee(a.IP) == publiques {
 			continue
 		}
-		dedans := false
-		for _, r := range d.reseaux {
-			if r.Prefixe.Contains(a.IP) {
-				dedans = true
-				break
-			}
-		}
-		if !dedans {
+		if _, dedans := d.ReseauDe(a.IP); !dedans {
 			out = append(out, a)
 		}
 	}

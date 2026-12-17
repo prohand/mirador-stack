@@ -198,8 +198,10 @@ func cleCOSE(m map[any]any) ([]byte, int, error) {
 		if crv != 1 || !okx || !oky {
 			return nil, 0, refus("clé ES256 mal formée")
 		}
-		k := &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
-		if _, err := k.ECDH(); err != nil { // refuse un point hors de la courbe
+		// Point non compressé (0x04 ‖ X ‖ Y) ; la lecture refuse un point
+		// hors de la courbe (remplace X/Y, dépréciés : SPEC § 230.4).
+		k, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), append(append([]byte{4}, x...), y...))
+		if err != nil {
 			return nil, 0, refus("clé ES256 hors de la courbe")
 		}
 		pub = k

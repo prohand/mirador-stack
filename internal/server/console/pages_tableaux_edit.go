@@ -603,7 +603,7 @@ func (c *Console) aideRequetes(q *req, d *donneesPanneau) {
 func (d *donneesPanneau) remplir(p Panneau) {
 	d.P = p
 	for _, r := range p.Requetes {
-		d.Requetes = append(d.Requetes, ligneRequete{r.ID, r.Expr, r.Legende})
+		d.Requetes = append(d.Requetes, ligneRequete(r))
 	}
 	for len(d.Requetes) < len(p.Requetes)+2 && len(d.Requetes) < 12 {
 		d.Requetes = append(d.Requetes, ligneRequete{})

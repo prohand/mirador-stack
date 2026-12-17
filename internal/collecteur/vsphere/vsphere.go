@@ -280,11 +280,11 @@ func (c *client) Lire(ctx context.Context) (*Releve, error) {
 		if errors.Is(err, errIdentifiants) && c.connecte {
 			c.deconnecter()
 		}
-		return &Releve{Empreinte: c.empreinte}, err
+		return &Releve{Empreinte: c.epingle.Vue()}, err
 	}
 	r := analyser(objets)
 	r.Produit, r.API = c.svc.About.FullName, c.svc.About.APIType
-	r.Empreinte = c.empreinte
+	r.Empreinte = c.epingle.Vue()
 	return r, nil
 }
 

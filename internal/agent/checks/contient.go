@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"maps"
+	"mirador-stack/internal/atomique"
 	"os"
 	"path/filepath"
 	"time"
@@ -134,25 +135,13 @@ func lireEtatContient(chemin string) etatContient {
 	return e
 }
 
-// ecrireEtatContient : écriture atomique (0600).
+// ecrireEtatContient : écriture atomique avec fsync (0600, paquet atomique).
 func ecrireEtatContient(chemin string, e etatContient) error {
 	b, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(chemin), ".checks-contient-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), chemin)
+	return atomique.Ecrire(chemin, b, 0o600)
 }
 
 // appliquerContient : liste effective du moteur (au démarrage, puis à

@@ -29,8 +29,6 @@ func BenchmarkAnalyserFilterlog(b *testing.B) {
 }
 
 func BenchmarkLireTrame(b *testing.B) {
-	un := []byte("280 <134>1 2026-11-27T10:00:00.123456+01:00 opnsense.lan filterlog 12345 - [meta sequenceId=\"1\"] " + lignePerfFilterlog)
-	un = append([]byte{}, un...)
 	var flux bytes.Buffer
 	for i := 0; i < 1000; i++ {
 		flux.WriteString("<134>Nov 27 10:00:00 filterlog[123]: " + lignePerfFilterlog + "\n")

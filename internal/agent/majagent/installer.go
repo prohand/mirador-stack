@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mirador-stack/internal/atomique"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -312,14 +313,12 @@ func (i *Installateur) oublierTelechargements() {
 	}
 }
 
+// ecrireJSON : écriture atomique avec fsync (paquet atomique, revue du
+// 16/12 ; avant, sans fsync).
 func (i *Installateur) ecrireJSON(nom string, v any) error {
 	brut, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(i.Dossier, nom+".tmp")
-	if err := os.WriteFile(tmp, brut, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(i.Dossier, nom))
+	return atomique.Ecrire(filepath.Join(i.Dossier, nom), brut, 0o600)
 }

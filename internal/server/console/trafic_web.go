@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"html/template"
@@ -17,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 
 	"mirador-stack/internal/agent/config"
@@ -1152,16 +1154,10 @@ func (c *Console) ecrireReglagesTW(q *req, modifier func(*traficweb.Reglages) er
 	if apres == avant {
 		return nil
 	}
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	if err = errors.Join(ecrireReglage(ctx, tx, traficweb.Cle, apres, q.qui(), q.t),
-		Auditer(ctx, tx, q.qui(), "reglages_trafic_web", traficweb.Cle, avant, apres, q.ip.String(), q.t)); err != nil {
-		_ = tx.Rollback()
-		return err
-	}
-	if err = tx.Commit(); err != nil {
+	if err := c.dansTx(ctx, func(tx *sql.Tx) error {
+		return errors.Join(ecrireReglage(ctx, tx, traficweb.Cle, apres, q.qui(), q.t),
+			Auditer(ctx, tx, q.qui(), "reglages_trafic_web", traficweb.Cle, avant, apres, q.ip.String(), q.t))
+	}); err != nil {
 		return err
 	}
 	flotte.SignalerConfig()
@@ -1248,7 +1244,7 @@ func (c *Console) postEffacerTW(q *req) {
 			err = errors.New(q.T("métriques indisponibles"))
 		}
 		if err == nil {
-			err = c.opt.Metriques.Effacer(q.r.Context(), labels.MustNewMatcher(labels.MatchRegexp, labels.MetricName, "mirador_web_.*"))
+			err = c.opt.Metriques.Effacer(q.r.Context(), labels.MustNewMatcher(labels.MatchRegexp, string(model.MetricNameLabel), "mirador_web_.*"))
 		}
 		if err == nil {
 			err = Auditer(q.r.Context(), c.db, q.qui(), "effacer_trafic_web", "mirador_web_*", "", "", q.ip.String(), q.t)

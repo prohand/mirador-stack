@@ -1254,6 +1254,35 @@ func retourVerifierSur(r string) bool {
 	return !strings.ContainsAny(r, "\\\r\n") && !strings.Contains(r, "//") && len(r) < 300
 }
 
+// actionsMachine2FA : actions de la page machine qui demandent le code 2FA
+// (brief). Table du paquet, lue seulement (revue du 16/12, SPEC § 230.4 :
+// elle était recréée à chaque requête).
+// « surveillance » change la configuration de l'agent : même règle que la
+// page « Configuration des agents » (revue de sécurité du 11/11).
+var actionsMachine2FA = map[string]bool{"token": true, "revoquer": true, "supprimer": true, "refuser": true, "ips": true, "cible": true,
+	"surveillance": true, "empreinte": true, "ips_ajouter": true,
+	// Pare-feu (SPEC § 136) : couper la lecture masquerait des attaques.
+	"parefeu": true,
+	// Modèles : changent la configuration de l'agent et les alertes.
+	"modeles": true,
+	// Équipements d'un collecteur : changent ce qu'il a le droit d'envoyer.
+	"rattacher": true, "detacher": true,
+	// Mise à jour forcée (SPEC § 44) : installe la version assignée hors fenêtre.
+	"maj_forcer": true,
+	// Syslog et certificat d'un collecteur (SPEC § 23.14).
+	"syslog": true, "syslog_retirer": true, "certificat_renouveler": true,
+	// SNMP et sondes d'un collecteur (SPEC § 23.15).
+	"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
+	"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,
+	// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
+	"leazone": true, "leazone_retirer": true,
+	// Exporteurs Prometheus d'un collecteur (SPEC § 178).
+	"prom": true, "prom_retirer": true,
+	// Cartes de gestion d'un collecteur (SPEC § 199).
+	"bmc": true, "bmc_retirer": true, "bmc_epingler": true,
+	// Hôtes VMware d'un collecteur (SPEC § 214.8).
+	"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true}
+
 // postMachine : toutes les actions sur une machine.
 func (c *Console) postMachine(q *req) {
 	ctx := q.r.Context()
@@ -1264,33 +1293,7 @@ func (c *Console) postMachine(q *req) {
 	ok := "fait"
 	var err error
 	supprimee := false // machine effacée de la base (action « supprimer »)
-	// Actions sensibles (brief) : code 2FA.
-	// « surveillance » change la configuration de l'agent : même règle que la
-	// page « Configuration des agents » (revue de sécurité du 11/11).
-	sensible := map[string]bool{"token": true, "revoquer": true, "supprimer": true, "refuser": true, "ips": true, "cible": true,
-		"surveillance": true, "empreinte": true, "ips_ajouter": true,
-		// Pare-feu (SPEC § 136) : couper la lecture masquerait des attaques.
-		"parefeu": true,
-		// Modèles : changent la configuration de l'agent et les alertes.
-		"modeles": true,
-		// Équipements d'un collecteur : changent ce qu'il a le droit d'envoyer.
-		"rattacher": true, "detacher": true,
-		// Mise à jour forcée (SPEC § 44) : installe la version assignée hors fenêtre.
-		"maj_forcer": true,
-		// Syslog et certificat d'un collecteur (SPEC § 23.14).
-		"syslog": true, "syslog_retirer": true, "certificat_renouveler": true,
-		// SNMP et sondes d'un collecteur (SPEC § 23.15).
-		"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
-		"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,
-		// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
-		"leazone": true, "leazone_retirer": true,
-		// Exporteurs Prometheus d'un collecteur (SPEC § 178).
-		"prom": true, "prom_retirer": true,
-		// Cartes de gestion d'un collecteur (SPEC § 199).
-		"bmc": true, "bmc_retirer": true, "bmc_epingler": true,
-		// Hôtes VMware d'un collecteur (SPEC § 214.8).
-		"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true}
-	if sensible[action] {
+	if actionsMachine2FA[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
 			return

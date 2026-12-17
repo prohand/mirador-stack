@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 
+	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql"
 	"github.com/prometheus/prometheus/promql/parser"
@@ -162,7 +163,7 @@ func metriquesLues(e parser.Expr) []string {
 			return nil
 		}
 		for _, m := range vs.LabelMatchers {
-			if m.Name == labels.MetricName && (m.Type == labels.MatchEqual || m.Type == labels.MatchRegexp) && !vus[m.Value] {
+			if m.Name == string(model.MetricNameLabel) && (m.Type == labels.MatchEqual || m.Type == labels.MatchRegexp) && !vus[m.Value] {
 				vus[m.Value] = true
 				out = append(out, m.Value)
 			}

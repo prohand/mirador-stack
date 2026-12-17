@@ -19,6 +19,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 
 	"mirador-stack/internal/server/stockage"
@@ -99,7 +100,7 @@ func (s *Serveur) adminMetriques(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	filtres := []*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, labels.MetricName, nom)}
+	filtres := []*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, string(model.MetricNameLabel), nom)}
 	if machine != "" {
 		filtres = append(filtres, labels.MustNewMatcher(labels.MatchEqual, "instance", machine))
 	}
@@ -130,7 +131,7 @@ func (s *Serveur) adminMetriques(w http.ResponseWriter, r *http.Request) {
 func etiquettes(ls []stockage.Label) string {
 	var morceaux []string
 	for _, l := range ls {
-		if l.Nom != labels.MetricName {
+		if l.Nom != string(model.MetricNameLabel) {
 			morceaux = append(morceaux, fmt.Sprintf("%s=%q", l.Nom, l.Valeur))
 		}
 	}

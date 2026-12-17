@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mirador-stack/internal/collecteur/debit"
 	"net"
 	"net/netip"
 	"sync"
@@ -73,7 +74,7 @@ type Options struct {
 type exportateur struct {
 	nom     string
 	dec     *Decodeur
-	seau    seau
+	seau    debit.Seau // débit de l'exportateur (une seule goroutine : la boucle de lecture)
 	paquets atomic.Uint64
 	flux    atomic.Uint64
 	modeles atomic.Int64
@@ -124,7 +125,7 @@ func Nouveau(opt Options) (*Serveur, error) {
 			return nil, fmt.Errorf("netflow : exportateur %q invalide", e.Adresse)
 		}
 		s.exportateurs[ip.Unmap()] = &exportateur{nom: e.Machine, dec: NouveauDecodeur(),
-			seau: seau{jetons: opt.Rafale, debit: opt.Debit, rafale: opt.Rafale}}
+			seau: debit.Nouveau(opt.Debit, opt.Rafale)}
 	}
 	return s, nil
 }
@@ -213,7 +214,7 @@ func (s *Serveur) recevoir(ip netip.Addr, p []byte, flux []Flux) []Flux {
 		return flux
 	}
 	maintenant := s.opt.Maintenant()
-	if !e.seau.prendre(maintenant) {
+	if !e.seau.Prendre(maintenant) {
 		s.refus[2].Add(1)
 		return flux
 	}
@@ -273,25 +274,4 @@ func (s *Serveur) Etat() Etat {
 		e.Ignores[m] = s.agregat.Ignores[i].Load()
 	}
 	return e
-}
-
-// --- Débit par exportateur (seau à jetons, comme le syslog) -----------------
-
-type seau struct {
-	jetons        float64
-	debit, rafale float64
-	dernier       time.Time
-}
-
-// prendre : un jeton (une seule goroutine : la boucle de lecture).
-func (b *seau) prendre(maintenant time.Time) bool {
-	if !b.dernier.IsZero() {
-		b.jetons = min(b.rafale, b.jetons+maintenant.Sub(b.dernier).Seconds()*b.debit)
-	}
-	b.dernier = maintenant
-	if b.jetons < 1 {
-		return false
-	}
-	b.jetons--
-	return true
 }

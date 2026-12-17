@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -78,21 +79,15 @@ func (c *Console) ecrireResume(ctx context.Context, r ReglageResume, qui, ip str
 	}
 	avant := c.lireResume(ctx)
 	brut, _ := json.Marshal(r)
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-	if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
-		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
-		cleResume, string(brut), t.Unix(), qui); err != nil {
-		return err
-	}
-	brutAvant, _ := json.Marshal(avant)
-	if err := Auditer(ctx, tx, qui, "resume_semaine", "", string(brutAvant), string(brut), ip, t); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return c.dansTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
+			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
+			cleResume, string(brut), t.Unix(), qui); err != nil {
+			return err
+		}
+		brutAvant, _ := json.Marshal(avant)
+		return Auditer(ctx, tx, qui, "resume_semaine", "", string(brutAvant), string(brut), ip, t)
+	})
 }
 
 // tourResume : appelé chaque minute ; envoie le résumé le jour réglé, à
