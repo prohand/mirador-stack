@@ -1028,6 +1028,7 @@ type Page struct {
 	NbSondes          int    // sondes en échec (compteur du menu, SPEC § 48)
 	NbSante           int    // services de mirador à regarder (SPEC § 121)
 	NbTaches          int    // tâches planifiées en échec ou en retard (SPEC § 80)
+	NbSauvegardes     int    // sauvegardes en échec, en retard ou inhabituelles (SPEC § 236)
 	NbMajSecurite     int    // machines à paquets de sécurité (pastille de l'onglet Mises à jour système, SPEC § 233)
 	// ClassesAccueil : ordre et cartes masquées de la vue d'ensemble (SPEC § 83).
 	ClassesAccueil map[string]string
@@ -1170,6 +1171,7 @@ func (c *Console) remplirCompteurs(q *req, p *Page) {
 		p.NbConteneurs = c.nbConteneursProblemes(q.r.Context(), q.t)
 		p.NbSondes = c.nbSondesEnEchec(q.r.Context(), q.t)
 		p.NbTaches = c.nbTachesEnProbleme(q.r.Context(), q.t)
+		p.NbSauvegardes = c.nbSauvegardesEnProbleme(q.r.Context(), q.t)
 	}
 	p.NbSante = c.nbSante()
 }

@@ -76,20 +76,20 @@ func TestPingEtSeries(t *testing.T) {
 	if e == jeton {
 		t.Fatal("le jeton doit être gardé haché")
 	}
-	if err := Signaler(ctx, db, jeton, false, 0, 3*time.Minute, "", m.Add(time.Hour)); err != nil {
+	if err := Signaler(ctx, db, jeton, Signal{Duree: 3 * time.Minute}, m.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := Signaler(ctx, db, "inconnu-inconnu-inconnu", false, 0, 0, "", m); err != ErrJetonInconnu {
+	if err := Signaler(ctx, db, "inconnu-inconnu-inconnu", Signal{Octets: -1, Fichiers: -1}, m); err != ErrJetonInconnu {
 		t.Fatalf("jeton inconnu : %v", err)
 	}
 	ts, _ := Lister(ctx, db)
 	if len(ts) != 1 || ts[0].Releve.Fin.Unix() != m.Add(time.Hour).Unix() || ts[0].Releve.Debut.Unix() != m.Add(57*time.Minute).Unix() {
 		t.Fatalf("relevé : %+v", ts)
 	}
-	_ = Signaler(ctx, db, jeton, false, 2, 0, "disque plein", m.Add(2*time.Hour))
+	_ = Signaler(ctx, db, jeton, Signal{Code: 2, Message: "disque plein"}, m.Add(2*time.Hour))
 	ts, _ = Lister(ctx, db)
 	series := map[string]float64{}
-	for _, s := range Series(ts, nil) {
+	for _, s := range Series(ts, nil, nil) {
 		series[s.Nom+"|"+s.Etiquettes[1]+"|"+s.Etiquettes[len(s.Etiquettes)-1]] = s.Valeur
 	}
 	if series["mirador_tache_code|nas|Sauvegarde NAS"] != 2 || series["mirador_tache_suivie|nas|critical"] != 1 ||

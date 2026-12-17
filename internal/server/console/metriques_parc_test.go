@@ -100,7 +100,9 @@ func TestGourmandsChaleurMur(t *testing.T) {
 	// Rechargement en fond par script, <meta refresh> seulement sans
 	// JavaScript (SPEC § 182, revue de l'interface du 10/12).
 	for _, attendu := range []string{`<noscript><meta http-equiv="refresh" content="30"></noscript>`, `recharge-page.js?v=`, `data-maj-age`, `data-theme="sombre"`, `class="ecran-mural"`, " / 2</small></b><span>en ligne</span>",
-		"Tout va bien", `<b>web1</b>`, "Quitter l'écran mural"} {
+		// Même bandeau que la vue d'ensemble (SPEC § 235.1) ; tuiles avec jauges.
+		`class="mur-general attention"`, "Aucune sauvegarde réussie du serveur", `<b class="mur-nom">web1</b>`, `class="mur-jauge `,
+		`ecran-mural.js?v=`, `data-plein-ecran hidden`, "Quitter l'écran mural"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("écran mural : %q absent", attendu)
 		}

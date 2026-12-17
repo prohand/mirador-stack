@@ -346,7 +346,11 @@ func TestMurPrisesEnCharge(t *testing.T) {
 		t.Error("« Tout va bien » avec une alerte prise en charge")
 	}
 	// Avec une alerte à traiter : les deux blocs.
-	corps = rendre(donneesAccueil{Prises: prises, Alertes: []resumeAlerte{{Regle: "CpuEleve", Gravite: "critical", Machine: "web1"}}})
+	a := []resumeAlerte{{Regle: "CpuEleve", Gravite: "critical", Machine: "web1"}}
+	w := httptest.NewRecorder()
+	// Machine sans tuile sur la page : l'alerte va dans la liste (SPEC § 235.9).
+	b.c.pages.executer(w, http.StatusOK, "ecran", Page{D: donneesMur{donneesAccueil: donneesAccueil{Prises: prises, Alertes: a}, AutresAlertes: a, Heure: "12:00"}})
+	corps = w.Body.String()
 	if !strings.Contains(corps, "Alertes en cours") || !strings.Contains(corps, "Prises en charge (1)") {
 		t.Error("écran mural : alertes et prises en charge attendues ensemble")
 	}

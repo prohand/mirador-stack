@@ -3873,6 +3873,43 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   palette vive, case « Coloration », message JSON mis en forme dans le
   détail, mode direct coloré ; mêmes couleurs dans Trafic web ›
   Requêtes. Serveur seul à mettre à jour.
+- **0.14.0** (17/12, PR #182) : bandeau du mode administration,
+  **écran mural** dans le menu et amélioré (§ 235), page
+  **Sauvegardes** (§ 236). Détail des trois points ci-dessous. Serveur
+  et agents Windows à mettre à jour.
+- **Correctif (17/12, après 0.13.0)** : bandeau « Mode administration
+  fermé » de la barre du haut : fond gris en trop (règle CSS plus tardive
+  qui l'emportait), il est maintenant une ligne de texte comme le mode
+  ouvert. CSS seul ; serveur seul à mettre à jour.
+- **Correctif (17/12)** : **Écran mural** remis dans le menu (sous
+  Tableaux, « Mural » dans la barre du bas). Son seul lien était dans le
+  bloc « Machines » de la vue d'ensemble, masqué par défaut depuis le
+  22/11. Serveur seul à mettre à jour.
+- **Écran mural amélioré (17/12, SPEC § 235, à valider)** : même bandeau
+  que la vue d'ensemble (plus de « Tout va bien » avec des muettes),
+  cases Sondes et Certificat, machines à regarder en tête, muettes sans
+  mesures périmées, jauges, page qui tient à l'écran (étiquettes si
+  besoin), bouton Plein écran. Mesuré : page 5,0 → 8,1 Ko toutes les
+  30 s, temps de calcul inchangé (≈ 6 ms), aucune requête de plus.
+  Serveur seul à mettre à jour.
+  Grand parc essayé (§ 235.7) : 158 et 408 machines, saines puis toutes
+  muettes, en 1920 et 1280 : jamais de défilement (étiquettes, puis
+  « … N de plus »), tri naturel des noms ; page 31 Ko / 11 ms pour 158
+  machines, 75 Ko / 16 ms pour 408.
+  Par site et alertes (§ 235.8, § 235.9) : `/wall?site=…` (un écran par
+  site, boutons en haut), tous les sites rangés en blocs par site, texte
+  des alertes dans les tuiles. Corrigé : barre pleine pour une mesure
+  absente (mur et page Machines). Site : + 0,4 ms par page.
+- **Page « Sauvegardes » (17/12, SPEC § 236, fait, à valider)** : menu
+  « Sauvegardes » (`/backups`) : toutes les sauvegardes (Proxmox, PBS,
+  timers, Docker, signal curl, fichiers, Windows), par site, couverture
+  des machines, stockage PBS, mots modifiables. Case « c'est une
+  sauvegarde » (auto / oui / non). Signal compatible Healthchecks.io et
+  Uptime Kuma, taille et fichiers. Agent Windows : Windows Server Backup
+  et Veeam Agent lus dans leur journal (**numéros d'événements à
+  confirmer**). Mesure démo : page 55 Ko, 5,2 ms ; agent Windows : 2
+  lectures de journal / 5 min. Migration 0063. Serveur + agents Windows
+  à mettre à jour.
 
 **Installé chez l'utilisateur** : serveur, agents et collecteur en
 **0.7.3** (09/12 au soir, confirmé par l'utilisateur).

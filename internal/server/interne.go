@@ -260,7 +260,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 				}
 			}
 		}
-		for _, se := range taches.Series(ts, anomalies) {
+		for _, se := range taches.Series(ts, anomalies, taches.LireMots(ctx, s.db)) {
 			ajout(se.Nom, se.Valeur, se.Etiquettes...)
 		}
 	}

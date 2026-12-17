@@ -41,8 +41,11 @@ type Tache struct {
 	Periode, Marge time.Duration // Periode 0 : d'après le timer (systemd)
 	Gravite        string        // warning ou critical
 	Libelle        string        // nom affiché (SPEC § 89) ; vide = Nom
-	CreeLe         time.Time
-	Releve         Releve // ping : dernier signal (sinon rempli d'après les métriques)
+	// Sauvegarde (SPEC § 236) : 0 = d'après le nom et la source
+	// (EstSauvegarde), 1 = oui, -1 = non (choix de l'utilisateur).
+	Sauvegarde int
+	CreeLe     time.Time
+	Releve     Releve // ping : dernier signal (sinon rempli d'après les métriques)
 }
 
 // Releve : dernière exécution connue.
@@ -56,6 +59,24 @@ type Releve struct {
 	Erreurs                         []string // lignes « ERROR » (SPEC § 93)
 	// Resume : chiffres des tâches Proxmox Backup Server (SPEC § 95).
 	Resume []InfoReleve
+	// Taille et nombre de fichiers donnés par un signal curl (octets=,
+	// fichiers=, SPEC § 236) ; Avec… = faux : non donnés.
+	Octets               float64
+	Fichiers             int64
+	AvecOctets, AvecFich bool
+}
+
+// Taille : octets écrits par la dernière exécution (VM Proxmox additionnées,
+// ou valeur du signal curl) ; faux : inconnue.
+func (r Releve) Taille() (float64, bool) {
+	if len(r.VMs) > 0 {
+		var o float64
+		for _, v := range r.VMs {
+			o += v.Octets
+		}
+		return o, o > 0
+	}
+	return r.Octets, r.AvecOctets
 }
 
 // InfoReleve : un chiffre du résumé (« Place libérée » : « 1.2 GiB »).
@@ -148,12 +169,20 @@ func dureeLisible(d time.Duration) string {
 	return fmt.Sprintf("%d min", max(1, d/time.Minute))
 }
 
-const colonnes = `id, cle, nom, source, machine, periode, marge, gravite, cree_le, debut, fin, code, message, libelle`
+const colonnes = `id, cle, nom, source, machine, periode, marge, gravite, cree_le, debut, fin, code, message, libelle, sauvegarde, octets, fichiers`
 
 func scanner(sc interface{ Scan(...any) error }) (Tache, error) {
 	var t Tache
-	var per, marge, cree, debut, fin int64
-	err := sc.Scan(&t.ID, &t.Cle, &t.Nom, &t.Source, &t.Machine, &per, &marge, &t.Gravite, &cree, &debut, &fin, &t.Releve.Code, &t.Releve.Message, &t.Libelle)
+	var per, marge, cree, debut, fin, fichiers int64
+	var octets float64
+	err := sc.Scan(&t.ID, &t.Cle, &t.Nom, &t.Source, &t.Machine, &per, &marge, &t.Gravite, &cree, &debut, &fin, &t.Releve.Code, &t.Releve.Message, &t.Libelle,
+		&t.Sauvegarde, &octets, &fichiers)
+	if octets >= 0 {
+		t.Releve.Octets, t.Releve.AvecOctets = octets, true
+	}
+	if fichiers >= 0 {
+		t.Releve.Fichiers, t.Releve.AvecFich = fichiers, true
+	}
 	t.Periode, t.Marge, t.CreeLe = time.Duration(per)*time.Second, time.Duration(marge)*time.Second, time.Unix(cree, 0)
 	if debut > 0 {
 		t.Releve.Debut = time.Unix(debut, 0)
@@ -200,6 +229,9 @@ func Verifier(t Tache) error {
 	if t.Marge < 0 || t.Marge > 7*24*time.Hour {
 		errs = append(errs, errors.New("marge : entre 0 et 7 jours"))
 	}
+	if t.Sauvegarde < -1 || t.Sauvegarde > 1 {
+		errs = append(errs, errors.New("sauvegarde : automatique, oui ou non"))
+	}
 	if t.Gravite != "warning" && t.Gravite != "critical" {
 		errs = append(errs, errors.New("gravité : avertissement ou critique"))
 	}
@@ -214,9 +246,9 @@ func Suivre(ctx context.Context, db *sql.DB, t Tache, maintenant time.Time) erro
 	if err := Verifier(t); err != nil {
 		return err
 	}
-	_, err := db.ExecContext(ctx, `INSERT INTO taches(cle, nom, source, machine, periode, marge, gravite, cree_le, libelle) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	_, err := db.ExecContext(ctx, `INSERT INTO taches(cle, nom, source, machine, periode, marge, gravite, cree_le, libelle, sauvegarde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		CleAgent(t.Machine, t.Source, t.Nom), t.Nom, t.Source, t.Machine, int64(t.Periode/time.Second), int64(t.Marge/time.Second), t.Gravite, maintenant.Unix(),
-		strings.TrimSpace(t.Libelle))
+		strings.TrimSpace(t.Libelle), t.Sauvegarde)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return errors.New("tâche déjà suivie")
 	}
@@ -235,9 +267,9 @@ func CreerPing(ctx context.Context, db *sql.DB, t Tache, maintenant time.Time) (
 		return "", err
 	}
 	jeton := base64.RawURLEncoding.EncodeToString(b)
-	_, err := db.ExecContext(ctx, `INSERT INTO taches(cle, nom, source, machine, periode, marge, gravite, jeton, cree_le)
-		VALUES ('ping|' || hex(randomblob(8)), ?, 'ping', ?, ?, ?, ?, ?, ?)`,
-		strings.TrimSpace(t.Nom), t.Machine, int64(t.Periode/time.Second), int64(t.Marge/time.Second), t.Gravite, empreinte(jeton), maintenant.Unix())
+	_, err := db.ExecContext(ctx, `INSERT INTO taches(cle, nom, source, machine, periode, marge, gravite, jeton, cree_le, sauvegarde)
+		VALUES ('ping|' || hex(randomblob(8)), ?, 'ping', ?, ?, ?, ?, ?, ?, ?)`,
+		strings.TrimSpace(t.Nom), t.Machine, int64(t.Periode/time.Second), int64(t.Marge/time.Second), t.Gravite, empreinte(jeton), maintenant.Unix(), t.Sauvegarde)
 	return jeton, err
 }
 
@@ -259,15 +291,15 @@ func NouveauJeton(ctx context.Context, db *sql.DB, id int64) (string, error) {
 }
 
 // Modifier : nom (ping seulement), nom affiché (tâches des agents),
-// fréquence, marge, gravité.
+// fréquence, marge, gravité, « c'est une sauvegarde » (SPEC § 236).
 func Modifier(ctx context.Context, db *sql.DB, t Tache) error {
 	if err := Verifier(t); err != nil {
 		return err
 	}
 	lib := strings.TrimSpace(t.Libelle)
 	_, err := db.ExecContext(ctx, `UPDATE taches SET nom = CASE WHEN source = 'ping' THEN ? ELSE nom END,
-		libelle = CASE WHEN source = 'ping' THEN '' ELSE ? END, periode = ?, marge = ?, gravite = ? WHERE id = ?`,
-		strings.TrimSpace(t.Nom), lib, int64(t.Periode/time.Second), int64(t.Marge/time.Second), t.Gravite, t.ID)
+		libelle = CASE WHEN source = 'ping' THEN '' ELSE ? END, periode = ?, marge = ?, gravite = ?, sauvegarde = ? WHERE id = ?`,
+		strings.TrimSpace(t.Nom), lib, int64(t.Periode/time.Second), int64(t.Marge/time.Second), t.Gravite, t.Sauvegarde, t.ID)
 	return err
 }
 
@@ -282,27 +314,57 @@ func empreinte(jeton string) string {
 	return hex.EncodeToString(e[:])
 }
 
+// JetonConnu : une tâche « ping » a-t-elle ce jeton ? (/log de
+// Healthchecks.io, SPEC § 236 : rien n'est noté.)
+func JetonConnu(ctx context.Context, db *sql.DB, jeton string) bool {
+	if len(jeton) < 16 || len(jeton) > 64 {
+		return false
+	}
+	var n int
+	return db.QueryRowContext(ctx, `SELECT count(*) FROM taches WHERE jeton = ? AND source = 'ping'`, empreinte(jeton)).Scan(&n) == nil && n > 0
+}
+
 // ErrJetonInconnu : aucun ping avec ce jeton.
 var ErrJetonInconnu = errors.New("jeton inconnu")
 
+// Signal : ce qu'un appel à /ping/<jeton> annonce.
+type Signal struct {
+	Debut   bool          // début seulement : noté, la fin reste attendue
+	Code    int           // 0 = réussie
+	Duree   time.Duration // 0 : inconnue
+	Message string
+	// Taille et nombre de fichiers (SPEC § 236), gardés si Avec… est vrai.
+	Octets                   float64
+	Fichiers                 int64
+	AvecOctets, AvecFichiers bool
+}
+
 // Signaler : une tâche « ping » annonce sa fin (code 0 = réussie) ou son
-// début (debut = true : seulement noté, la fin reste attendue).
-func Signaler(ctx context.Context, db *sql.DB, jeton string, debut bool, code int, duree time.Duration, message string, maintenant time.Time) error {
+// début (s.Debut : seulement noté, la fin reste attendue).
+func Signaler(ctx context.Context, db *sql.DB, jeton string, s Signal, maintenant time.Time) error {
 	if len(jeton) < 16 || len(jeton) > 64 {
 		return ErrJetonInconnu
 	}
+	message := s.Message
 	if len(message) > 200 { // coupé sans casser un caractère accentué
 		message = strings.ToValidUTF8(message[:200], "")
 	}
 	var r sql.Result
 	var err error
-	if debut {
+	if s.Debut {
 		r, err = db.ExecContext(ctx, `UPDATE taches SET debut = ? WHERE jeton = ? AND source = 'ping'`, maintenant.Unix(), empreinte(jeton))
 	} else {
-		d := maintenant.Add(-duree).Unix()
+		d := maintenant.Add(-s.Duree).Unix()
+		octets, fichiers := float64(-1), int64(-1) // -1 : non donnés
+		if s.AvecOctets {
+			octets = s.Octets
+		}
+		if s.AvecFichiers {
+			fichiers = s.Fichiers
+		}
 		r, err = db.ExecContext(ctx, `UPDATE taches SET debut = CASE WHEN ? > 0 THEN ? WHEN debut > fin THEN debut ELSE ? END,
-			fin = ?, code = ?, message = ? WHERE jeton = ? AND source = 'ping'`,
-			int64(duree), d, maintenant.Unix(), maintenant.Unix(), code, message, empreinte(jeton))
+			fin = ?, code = ?, message = ?, octets = ?, fichiers = ? WHERE jeton = ? AND source = 'ping'`,
+			int64(s.Duree), d, maintenant.Unix(), maintenant.Unix(), s.Code, message, octets, fichiers, empreinte(jeton))
 	}
 	if err != nil {
 		return err

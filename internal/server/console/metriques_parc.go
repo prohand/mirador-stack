@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -241,19 +240,6 @@ func ordonnerChaleur(v *vueChaleur) {
 
 // pageMur : vue d'ensemble pour un écran au mur (sans menu, grands
 // caractères, thème sombre, rechargée toute seule toutes les 30 s).
-func (c *Console) pageMur(q *req) {
-	d := c.donneesAccueil(q)
-	q.w.Header().Set("Cache-Control", "no-store")
-	c.gab(q.l).executer(q.w, http.StatusOK, "ecran", Page{Titre: q.T("Écran mural"), Utilisateur: q.u.Nom, CSRF: q.s.CSRF,
-		Version: c.opt.Version, D: donneesMur{donneesAccueil: d, Heure: q.t.In(fuseau.Load()).Format("15:04"),
-			Jour: strings.TrimSpace(libelleJourCourt(q.l, q.t))}})
-}
-
-type donneesMur struct {
-	donneesAccueil
-	Heure, Jour string
-}
-
 // libelleJourCourt : « dimanche 15/11 » (anglais : « Sunday 15/11 »).
 func libelleJourCourt(l i18n.Langue, t time.Time) string {
 	t = t.In(fuseau.Load())

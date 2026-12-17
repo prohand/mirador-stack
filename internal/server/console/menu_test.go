@@ -195,3 +195,17 @@ func TestLibellesCourtsBarreDuBas(t *testing.T) {
 		t.Error("le menu complet doit garder « Vue d'ensemble »")
 	}
 }
+
+// Écran mural (retour du 17/12) : une entrée du menu, car son ancien lien
+// était dans le bloc « Machines » de la vue d'ensemble, masqué par défaut.
+func TestMenuEcranMural(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, corps, _ := b.get(c, "/")
+	if !strings.Contains(corps, `href="/wall" title="Écran mural"`) || !strings.Contains(corps, `data-cle="mur"`) {
+		t.Error("entrée « Écran mural » absente du menu")
+	}
+	if code, _, _ := b.get(c, "/wall"); code != http.StatusOK {
+		t.Errorf("/wall : %d", code)
+	}
+}

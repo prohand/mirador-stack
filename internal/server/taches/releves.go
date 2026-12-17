@@ -184,8 +184,10 @@ const InstanceServeur = "mirador-server"
 //   - mirador_tache_echeance_timestamp_seconds{…} : au-delà, en retard ;
 //   - pour un ping : ses propres mirador_tache_fin / _code / _debut ;
 //   - mirador_tache_anomalie{…,quoi} = 1 : durée anormale, taille en baisse
-//     (SPEC § 95, règle TacheAnormale ; anomalies : clé → liste).
-func Series(ts []Tache, anomalies map[string][]Anomalie) []SerieInterne {
+//     (SPEC § 95, règle TacheAnormale ; anomalies : clé → liste) ;
+//   - mirador_tache_sauvegarde{instance,source,tache} = 1 : la tâche est une
+//     sauvegarde (SPEC § 236, compteur du menu « Sauvegardes »).
+func Series(ts []Tache, anomalies map[string][]Anomalie, mots []string) []SerieInterne {
 	var out []SerieInterne
 	for _, t := range ts {
 		inst := t.Machine
@@ -194,6 +196,9 @@ func Series(ts []Tache, anomalies map[string][]Anomalie) []SerieInterne {
 		}
 		et := []string{"instance", inst, "source", t.Source, "tache", t.Nom, "gravite", t.Gravite}
 		out = append(out, SerieInterne{Nom: "mirador_tache_suivie", Valeur: 1, Etiquettes: et})
+		if EstSauvegarde(t, mots) {
+			out = append(out, SerieInterne{Nom: "mirador_tache_sauvegarde", Valeur: 1, Etiquettes: et[:6]})
+		}
 		if e := Echeance(t, t.Releve); !e.IsZero() {
 			out = append(out, SerieInterne{Nom: "mirador_tache_echeance_timestamp_seconds", Valeur: float64(e.Unix()), Etiquettes: et})
 		}

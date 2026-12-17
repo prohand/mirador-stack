@@ -49,11 +49,17 @@ var entreesMenu = []entreeMenu{
 	{Cle: "conteneurs", Href: "/containers", Icone: "conteneur", Libelle: "Conteneurs", Option: "docker", Sous: true},
 	{Cle: "taches", Href: "/tasks", Icone: "calendrier", Libelle: "Tâches planifiées", Court: "Tâches", Sous: true},
 	{Cle: "services", Href: "/applications", Icone: "activite", Libelle: "Applications", Sous: true},
+	{Cle: "sauvegardes", Href: "/backups", Icone: "sauvegarde", Libelle: "Sauvegardes"},
 	{Cle: "elements", Href: "/items", Icone: "base", Libelle: "Éléments"},
 	{Cle: "sondes", Href: "/probes", Icone: "globe", Libelle: "Sondes"},
 	{Cle: "alertes", Href: "/alerts", Icone: "alertes", Libelle: "Alertes"},
 	{Cle: "logs", Href: "/logs", Icone: "logs", Libelle: "Logs"},
 	{Cle: "tableaux", Href: "/dashboards", Icone: "tableaux", Libelle: "Tableaux"},
+	// Écran mural (retour du 17/12) : son seul lien était dans le bloc
+	// « Machines » de la vue d'ensemble, masqué par défaut depuis le 22/11 ;
+	// la page était devenue introuvable. Nouvelle clé : un menu déjà
+	// réordonné la reçoit à la suite de ses entrées, visible.
+	{Cle: "mur", Href: "/wall", Icone: "mur", Libelle: "Écran mural", Court: "Mural"},
 	// Bande passante (demande du 30/11) : à côté de Flux bloqués, qui se
 	// trouve sous Tableaux (et Logs). Nouvelle clé : un menu déjà réordonné
 	// la reçoit à la suite de ses entrées (ordre par défaut), visible.
@@ -238,6 +244,8 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 		l.Compteur = p.NbSondes
 	case "taches":
 		l.Compteur, l.AideCompteur = p.NbTaches, "Tâches suivies en échec ou en retard"
+	case "sauvegardes":
+		l.Compteur, l.AideCompteur = p.NbSauvegardes, "Sauvegardes en échec, en retard ou inhabituelles"
 	case "alertes":
 		l.Compteur, l.ClasseCompteur = p.NbAlertes, p.ClasseAlertes
 	case "sante":
@@ -259,7 +267,7 @@ func (p *Page) lienDe(e entreeMenu) lienMenu {
 const cheminCompteursMenu = "/fragments/menu"
 
 // clesCompteurs : entrées du menu qui portent un compteur (voir lienDe).
-var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "alertes", "sante"}
+var clesCompteurs = []string{"machines", "conteneurs", "sondes", "taches", "sauvegardes", "alertes", "sante"}
 
 // compteurMenu : une pastille. N = 0 : pas de pastille.
 type compteurMenu struct {

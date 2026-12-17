@@ -17301,3 +17301,347 @@ posé par `textContent` en direct, échappé par le gabarit sur 24 h).
 Tests : `TestColorerFormats`, `TestColorerTexteQuelconque`,
 `TestJSONJoli`, `TestPageLogsColoration`, `TestColorer`,
 `TestInterfaceDeBoutEnBout` (échappement).
+
+## 235. Écran mural amélioré (demande du 17/12) **[À valider]**
+
+Demande : « améliorer la vue écran mural ». Défauts relevés sur la
+version du 16/11 (§ 31, § 37.3), captures de la démo à l'appui :
+
+- « Tout va bien » en vert alors que 2 machines étaient muettes ;
+- une machine muette affichait ses dernières mesures (périmées) ;
+- « CPU — · Mém. — · Disque — » sur chaque équipement sans mesure ;
+- chiffres en petit texte gris, illisibles de loin ;
+- la page défilait dès 20 machines sur un écran 1280 × 800 : sur un écran
+  au mur, ce qui est en bas n'est jamais vu ;
+- ni sondes ni certificats, alors que la vue d'ensemble les montre.
+
+Le lien vers la page avait aussi disparu (bloc « Machines » de la vue
+d'ensemble masqué par défaut depuis le 22/11) : entrée « Écran mural »
+ajoutée au menu, sous Tableaux (correctif du 17/12).
+
+### 235.1 État général : le même que la vue d'ensemble
+
+- Bandeau coloré (vert, orange, rouge) repris de la vue d'ensemble :
+  « 2 machines ne répondent plus · nas-backup · vm-docker », « 1
+  avertissement en cours », etc. Plus jamais « Tout va bien » quand la
+  vue d'ensemble dit autre chose.
+- Sites injoignables : « N sites injoignables » avec leurs noms.
+- Calme : « Tout va bien », ou « Rien à traiter » s'il reste des alertes
+  prises en charge (§ 37.3, inchangé).
+
+### 235.2 Compteurs
+
+Critiques · Avertissements · Machines (« 18 / 20 en ligne », « 2
+muettes » dessous) · **Sondes** (« 40 / 41 sondes OK », celle en échec
+dessous) · **Certificat le plus proche** (jours, nom du fichier). Sondes
+et certificats seulement s'il y en a. La case « muettes » à part est
+rangée dans Machines.
+
+### 235.3 Tuiles des machines
+
+- Deux grilles : d'abord les machines **à regarder** (muette, en alerte,
+  disque plein dans moins de 7 jours ou déjà plein), puis les autres.
+- Muette : « Muette depuis 6 min » en rouge, fond rosé, **sans** les
+  dernières mesures.
+- Mesures en **jauges** colorées (vert, orange dès 70 %, rouge dès 85 %)
+  avec la valeur ; aucune ligne de mesure pour un équipement qui n'en a
+  pas (suivi par ping ou SNMP seul).
+- Site et type sous le nom ; « En ligne » retiré des tuiles saines (la
+  bordure verte le dit).
+
+### 235.4 Tout tient à l'écran
+
+- Tailles relatives à la largeur de l'écran : base de 14 px (portable) à
+  18 px (1920) et 30 px au plus (4K).
+- `ecran-mural.js` (3 Ko, 1,3 Ko compressé) : si la page dépasse la
+  hauteur de l'écran, les machines saines deviennent une étiquette (nom
+  seul) ; si ça dépasse encore, tout est un peu plus petit. Les machines
+  à regarder gardent leur grande tuile. Recalculé après chaque
+  rechargement en fond et à chaque changement de taille. Téléphone
+  (≤ 700 px) : rien n'est serré, la page défile (2 tuiles par ligne).
+- Bouton **Plein écran** (caché si le navigateur ne le permet pas ou si
+  la page y est déjà) ; curseur caché après 3 s sans bouger la souris.
+- Sans JavaScript : la page reste lisible et défile.
+
+### 235.5 Coût (mesuré sur la démo, 20 machines, 41 sondes)
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Page HTML (toutes les 30 s par écran) | 5,0 Ko | 8,1 Ko (jauges) |
+| Temps de calcul de la page | 5,7 ms | 6,0 ms (écart dans le bruit) |
+| Requêtes de plus côté serveur | — | aucune (mêmes données que la vue d'ensemble) |
+| Navigateur | — | 1 script de 3 Ko ; 2 mesures de hauteur toutes les 30 s |
+
+Objectifs serveur inchangés (rien en tâche de fond).
+
+### 235.6 Menaces
+
+Rien de nouveau : page en lecture seule, même droit que la vue
+d'ensemble, aucun formulaire. Le script n'envoie rien et ne lit que la
+page (CSP `script-src 'self'`, pas de script en ligne). Conseil
+inchangé : un compte en **lecture seule** pour l'écran au mur.
+
+### 235.7 Grand parc (question du 17/12 : « avec beaucoup de machines ? »)
+
+Essayé sur la démo avec 158 et 408 machines, toutes saines puis toutes
+muettes (pire cas, avec 7 alertes en cours), en 1920 × 1080 et 1280 × 800 :
+la page ne défile jamais.
+
+- Noms dans l'ordre **naturel** sur le mur : srv-9 avant srv-10 et
+  srv-100 (avant : srv-10, srv-100, srv-101… srv-11).
+- Serrage par étapes (`ecran-mural.js`), arrêté dès que tout tient :
+  1. machines sans souci réduites à leur nom ;
+  2. tout un peu plus petit ;
+  3. étiquettes sans souci qui dépassent cachées, « … 252 de plus (406
+     en tout) » ; s'il n'en tient aucune : « 406 machines sans souci » ;
+  4. machines à regarder en petites tuiles (nom et état) ;
+  5. machines à regarder réduites à leur nom ;
+  6. tuiles à regarder qui dépassent cachées, « … 342 de plus (408 en
+     tout) » en rouge.
+- Les compteurs, le bandeau et les alertes en cours (8 au plus) restent
+  toujours en entier : ce sont eux qu'on lit de loin.
+- Calcul dans le navigateur : 25 à 47 ms toutes les 30 s (recherche par
+  moitiés : une dizaine de mises en page, pas une par machine).
+
+| Machines | Page HTML | Calcul serveur |
+|---|---|---|
+| 20 | 8,1 Ko | 6 ms |
+| 158 | 31 Ko | 11 ms |
+| 408 | 75 Ko | 16 ms |
+
+Environ 180 octets par machine, toutes les 30 s par écran : 2,5 Ko/s pour
+408 machines, sans souci pour le réseau ni le serveur.
+
+### 235.8 Par site (demande du 17/12, choix « les deux »)
+
+- **Un écran par site** : boutons « Tous les sites · bureau · Lille ·
+  maison… » en haut à droite (dès 2 sites), adresse `/wall?site=Paris` à
+  mettre en favori sur l'écran du site. Nom du site en grand à côté de
+  l'heure. Compteurs, bandeau (recalculé sur le site), alertes, prises en
+  charge et machines de ce site seulement. Site inconnu : tous les sites.
+  Sondes et certificat restent ceux de tout le parc (ils ne sont pas
+  rattachés à un site).
+- **Tous les sites** (au moins 2) : un bloc par site, titre « Paris · 3
+  machines · tout va bien » (vert) ou « 2 à regarder » (orange, rouge si
+  une machine est muette ou critique). Les sites qui ont un souci d'abord,
+  puis par nom ; « sans site » en dernier.
+- Serrage : quand les machines sans souci ne tiennent plus, elles
+  laissent la place au titre de leur site (qui dit déjà combien il en a),
+  au lieu d'étiquettes coupées au milieu d'un site.
+
+### 235.9 Alertes dans les tuiles (demande du 17/12)
+
+- Chaque machine montre le texte de ses alertes dans sa tuile (3 au plus,
+  « + N autres »), en rouge (critique) ou orange (avertissement).
+- La liste du haut ne garde que les alertes sans tuile sur la page
+  (serveur mirador, applications, autre site) : « Autres alertes en
+  cours ». Plus de doublon.
+- Bandeau « N alertes critiques » : il renvoyait à « la liste plus bas »
+  (vue d'ensemble) ; sur le mur il nomme les machines concernées.
+- Petites tuiles (écran plein) : la première alerte reste, sur une ligne.
+- Corrigé au passage : une mesure absente dessinait une **barre pleine**
+  à côté de « — » (classe `largeur--1` inconnue), sur le mur et dans les
+  tuiles de la page Machines ; une valeur infinie aussi. Plus de barre
+  sans valeur.
+
+Coût mesuré (démo, 20 machines) : page d'un site 6,8 ms contre 6,5 ms
+pour tous les sites (bandeau calculé une 2ᵉ fois) ; rien de plus en tâche
+de fond. Menaces : rien de nouveau ; `site` n'est utilisé que s'il est
+dans la liste des sites connus (sinon ignoré), et le gabarit l'échappe.
+
+Tests : `TestEcranMuralMuette`, `TestEcranMuralParSite`,
+`TestEcranMuralAlertesTuiles`, `TestBarreInfinie`, `TestComparerNaturel`,
+`TestGourmandsChaleurMur`, `TestMurPrisesEnCharge`, `TestMenuEcranMural`.
+
+## 236. Page « Sauvegardes » : toutes les sauvegardes, quelle que soit la source (demande du 17/12) **[Fait le 17/12, à valider — détail en 236.8]**
+
+Demande : « un menu sauvegarde pour gérer toutes les sauvegardes peu
+importe les sources », « compatible avec le maximum d'outils ». Réponses
+de l'utilisateur : page dédiée (« fais le mieux ») ; questions 3 et 4
+laissées à ma recommandation (ci-dessous).
+
+### 236.1 Ce qui existe déjà (rien à refaire)
+
+- Tâches planifiées (`/tasks`, § 80) : timers systemd, conteneurs Docker
+  ponctuels, sauvegardes Proxmox VE (§ 89, § 201) et Proxmox Backup
+  Server (§ 95), signal par appel `/ping/<jeton>` ; historique des 60
+  dernières exécutions ; règles TacheEnEchec, TacheEnRetard,
+  SauvegardeProxmoxEnEchec, TacheAnormale, VMSansSauvegarde.
+- Datastores PBS (`mirador_pbs_*`) : remplissage, vérification.
+- Contrôle de fichiers et dossiers de sauvegarde (modèle
+  `sauvegarde.json` : fichier introuvable, trop ancien, trop petit,
+  dossier absent ou vide).
+- Sauvegarde du serveur mirador lui-même (Réglages › Sauvegardes).
+
+Le manque : tout est éparpillé (tâches, éléments, réglages), rien ne dit
+« telle sauvegarde est une sauvegarde », et aucune vue ne répond à
+« est-ce que tout est sauvegardé, partout ? ».
+
+### 236.2 Recommandations (questions 3 et 4)
+
+- **Q3, garder aussi dans « Tâches planifiées » : oui.** La page
+  Sauvegardes est une **vue** : elle lit les mêmes tâches, sans copie.
+  Les réglages (fréquence, marge, gravité, « ne pas surveiller ») restent
+  à un seul endroit ; le bouton « Modifier » de la page Sauvegardes ouvre
+  le même formulaire. Retirer les sauvegardes de Tâches planifiées
+  casserait les habitudes et ferait deux listes à tenir.
+- **Q4, résumé par site : oui**, dès 2 sites, sites en problème d'abord
+  (même ordre que l'écran mural, § 235.8). Un seul site : pas de résumé.
+
+### 236.3 Page `/backups` (menu « Sauvegardes », sous Supervision)
+
+Maquette : captures envoyées le 17/12 (écran large et téléphone, faites
+sur la démo, données fictives ; pas gardées dans le dépôt). Pastille rouge sur l'entrée du menu = nombre en problème.
+
+- **Tuiles** : suivies · réussies (24 h) · en échec · en retard · sans
+  sauvegarde (couverture) · dernière copie du serveur mirador.
+- **Par site** (236.2).
+- **Liste unique**, groupée par site : nom, machine, destination ; outil
+  (pastille : Proxmox VE, PBS, restic, borg, Hyper Backup, Veeam,
+  Windows Server Backup, Fichier…) ; dernière (âge, durée, fichiers) ;
+  taille ; prochaine ; état + frise des 7 dernières. Filtres : toutes,
+  en problème. Recherche par nom, machine, outil.
+- **Couverture** : VM Proxmox sans sauvegarde (existe, § VMSansSauvegarde)
+  **et** machines sans aucune sauvegarde connue (nouveau). « Ne pas
+  surveiller » pour celles qui n'en ont pas besoin. Désactivable.
+- **Stockage** : datastores PBS (rempli, plein dans N jours, dernière
+  vérification) et disques/dossiers de destination déjà suivis.
+- **Serveur mirador** : lien vers Réglages › Sauvegardes (inchangé).
+- **Ajouter une sauvegarde** : guide par outil (236.4), avec l'adresse
+  de signal prête à copier.
+
+« Gérer » veut dire : voir, suivre, régler l'attente, mettre en silence,
+exclure, lancer la sauvegarde **du serveur mirador**. **Jamais** lancer
+ni restaurer une sauvegarde sur une machine (aucune commande à distance,
+CLAUDE.md).
+
+### 236.4 Compatibilité : le plus d'outils possible
+
+Trois portes d'entrée, par ordre de préférence :
+
+1. **Lu par l'agent, sans réglage** (existe) : Proxmox VE, PBS, timers
+   systemd, conteneurs Docker ponctuels. **Nouveau** : reconnaître une
+   sauvegarde d'après le nom du timer, de l'unité ou de l'image :
+   restic, resticprofile, autorestic, borg, borgmatic, kopia, rclone,
+   rsync, rsnapshot, duplicati, duplicity, bacula, bareos, urbackup,
+   zrepl, sanoid/syncoid, pgbackrest, pg_dump, mysqldump, mariabackup.
+   C'est une simple liste de mots, modifiable ; l'utilisateur peut
+   cocher ou décocher « c'est une sauvegarde » sur toute tâche.
+2. **Signal (curl)** (existe) — **nouveau** : accepter aussi le format
+   Healthchecks.io (`/ping/<jeton>/start`, `/fail`, `/<code>`), qu'un
+   grand nombre d'outils savent appeler d'eux-mêmes : borgmatic,
+   resticprofile, autorestic, Duplicati, Proxmox (notification webhook),
+   Synology DSM (notification webhook), TrueNAS, scripts cron. Nouveaux
+   paramètres facultatifs `octets=` et `fichiers=` pour afficher la
+   taille.
+3. **Fichier ou dossier** (existe) : pour tout outil qui écrit un
+   fichier (Veeam vers un partage, dumps de bases, exports de NAS).
+
+**Windows** (nouveau) : Windows Server Backup et Veeam Agent écrivent
+dans le journal d'événements ; l'agent le lit déjà (§ 168). Il suffit de
+reconnaître leurs événements de fin (réussite, échec). Numéros
+d'événements **à confirmer** sur une vraie machine (commande à donner à
+l'utilisateur, il colle la sortie).
+
+Écartés : lecture des courriels de rapport (il faudrait un port ouvert
+ou un accès à une boîte mail) ; API Veeam Backup & Replication (plus
+tard, par le collecteur, si besoin).
+
+### 236.5 Coût
+
+- Rien de neuf à collecter pour les sources existantes : la page lit
+  les tables `taches` / `taches_executions` et les séries déjà gardées,
+  au moment où on l'ouvre (comme `/tasks`, ≈ 5 à 10 ms estimés pour
+  100 sauvegardes, à mesurer).
+- Base : une colonne « est une sauvegarde » (1 octet par tâche) et
+  deux nombres facultatifs par exécution (taille, fichiers) :
+  négligeable avec 60 exécutions gardées par tâche.
+- Agent : une liste de mots comparée aux noms des unités déjà lues ;
+  Windows : un filtre en plus sur les événements déjà lus. Pas de
+  lecture disque ni de processus en plus.
+
+### 236.6 Menaces
+
+- Adresse de signal : inchangée côté sécurité (jeton aléatoire gardé
+  haché, limite d'appels). Les nouveaux chemins (`/start`, `/fail`,
+  `/<code>`) passent par la même vérification ; `octets` et `fichiers`
+  sont des nombres bornés, refusés sinon.
+- Quelqu'un qui a le jeton peut faire croire à une sauvegarde réussie :
+  déjà le cas aujourd'hui ; le contrôle « fichier trop petit / trop
+  ancien » et la frise des durées (TacheAnormale) le limitent.
+- Journal Windows : lecture seule, deux journaux en plus
+  (« Microsoft-Windows-Backup » et « Veeam Agent »), jamais le journal
+  Security. Si le compte du service n'a pas le droit de les lire,
+  l'agent l'écrit une fois dans son journal et continue (236.8).
+- Aucune action sur les machines : ni lancement, ni restauration.
+- Couverture : liste des machines sans sauvegarde = information
+  sensible ; page réservée aux comptes connectés, comme `/tasks`.
+
+### 236.7 Découpage proposé (une fois validé)
+
+1. Page `/backups` en lecture seule à partir de l'existant + menu.
+2. Case « c'est une sauvegarde » + reconnaissance par nom.
+3. Format Healthchecks.io + `octets` / `fichiers`.
+4. Couverture des machines.
+5. Windows Server Backup / Veeam Agent (après essai réel).
+
+### 236.8 Ce qui est fait (17/12, « fais tout »)
+
+Les 5 parties sont codées et testées (tests unitaires + démo). Rien
+n'est installé chez l'utilisateur.
+
+1. **Page `/backups`** (menu « Sauvegardes », pastille = nombre en
+   problème). Tuiles : suivies, réussies 24 h, en échec, en retard,
+   inhabituelles, sans sauvegarde, serveur mirador. Liste unique (outil,
+   dernière, taille, prochaine, état + frise), filtres « Toutes / En
+   problème », recherche, `?site=`. Résumé par site dès 2 sites.
+   Sections : détectées pas encore suivies (« Suivre »), couverture,
+   stockage (datastores PBS : rempli, « plein dans environ N jours »
+   d'après la pente du libre sur 1 jour, groupes en retard), mots.
+   « Modifier » ouvre le même formulaire que `/tasks` (rien de copié) ;
+   retour sur `/backups` (seuls `/backups…` acceptés comme retour).
+   Les fichiers contrôlés avec le modèle « Sauvegarde » (page Éléments)
+   apparaissent aussi, état pris dans les alertes actives.
+2. **« C'est une sauvegarde »** : colonne `taches.sauvegarde`
+   (0 = automatique, 1 = oui, -1 = non ; 0 par défaut pour que les tâches
+   existantes restent en automatique). Automatique : vzdump (PVE), tout
+   PBS, tout Windows, sinon les mots (restic, borg, kopia, rclone, rsync,
+   duplicati, pg_dump, mysqldump… plus « backup » et « sauvegarde »).
+   Un mot précis gagne sur un mot général (« sauvegarde-restic » →
+   restic). Liste modifiable sur la page (100 mots au plus, 2 à 40
+   caractères ; vide = liste d'origine), réglage `sauvegardes_mots`. Le
+   serveur écrit `mirador_tache_sauvegarde` (série réservée) pour le
+   compteur du menu.
+3. **Format Healthchecks.io / Uptime Kuma** sur `/ping/<jeton>` :
+   `/start`, `/fail`, `/<code>`, `/log` (vérifie le jeton, ne change
+   rien), `?status=down`, `msg=`, `duration=`. Taille : `octets=`
+   (ou `bytes=`, 0 à 2⁵⁰) et `fichiers=` (ou `files=`, 0 à 10¹²) ; autre
+   valeur → 400. Taille gardée par exécution (colonnes `octets`,
+   `fichiers`, -1 = non donnée) ; nouvelle anomalie « taille en baisse »
+   (moins de la moitié de la dernière réussie, si elle faisait au moins
+   100 Mo). Guide par outil dans « Ajouter une sauvegarde ».
+4. **Couverture** : une machine approuvée est couverte si elle a une
+   sauvegarde à elle, un fichier « Sauvegarde » contrôlé, ou si son nom
+   (ou nom court) est celui d'une VM dans une sauvegarde Proxmox.
+   « Ne pas surveiller » (2FA, motif facultatif), « Réintégrer »,
+   bouton pour tout couper. Réglage `sauvegardes_couverture`. Simple
+   information : pas de nouvelle alerte.
+5. **Windows** (agent) : collecteur lent `sauvegardes-windows`, relit au
+   plus toutes les 5 min les 20 derniers événements utiles de chaque
+   journal. Windows Server Backup : journal `Microsoft-Windows-Backup`,
+   1 = début, 4 = fin réussie, tout événement erreur/critique = échec.
+   Veeam Agent : journal `Veeam Agent`, 110 = début, 190 = fin, niveau
+   erreur = échec. **Numéros à confirmer** sur une vraie machine. Journal
+   absent = outil pas installé (rien d'affiché). Tâches de source
+   « windows » (« Journal Windows »).
+
+Coût mesuré (démo, 17 machines, 4 sauvegardes, 1 datastore) : page
+55 Ko, 5,2 ms (serveur + réseau local, moyenne de 20). Requêtes : celles
+de `/tasks` + 3 PromQL (fichiers, alertes, datastores). Ping : < 1 ms.
+Agent Windows : 2 lectures de journal toutes les 5 min, 20 événements au
+plus, rien gardé sauf 3 dates par outil.
+
+Menaces ajoutées : nouveaux paramètres bornés ; `/log` ne dit que
+« jeton connu ou non », comme `/ping` ; série `mirador_tache_sauvegarde`
+réservée (un agent ne peut pas l'envoyer) ; 2FA pour créer une
+sauvegarde et exclure une machine ; retour limité à `/backups`.

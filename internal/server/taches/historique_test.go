@@ -104,7 +104,7 @@ func TestAnomalies(t *testing.T) {
 	// Série pour la règle TacheAnormale.
 	ts := []Tache{{Cle: "pve1|pve|vzdump", Machine: "pve1", Source: "pve", Nom: "vzdump", Gravite: "warning"}}
 	trouve := false
-	for _, s := range Series(ts, map[string][]Anomalie{"pve1|pve|vzdump": {{Court: "Durée anormale"}}}) {
+	for _, s := range Series(ts, map[string][]Anomalie{"pve1|pve|vzdump": {{Court: "Durée anormale"}}}, nil) {
 		if s.Nom == "mirador_tache_anomalie" && strings.Join(s.Etiquettes, ",") == "instance,pve1,source,pve,tache,vzdump,quoi,Durée anormale" {
 			trouve = true
 		}

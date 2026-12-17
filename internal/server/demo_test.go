@@ -170,8 +170,19 @@ func TestDemoInterface(t *testing.T) {
 		if m == "srv-test" { // disque qui se remplit : « plein dans 12 j »
 			mk("node_filesystem_avail_bytes", func(k int) float64 { return (15 - 0.05*float64(k)/120) * (1 << 30) }, "mountpoint", "/var", "fstype", "ext4", "device", "/dev/sda2")
 			mk("node_filesystem_size_bytes", func(int) float64 { return 100 << 30 }, "mountpoint", "/var", "fstype", "ext4", "device", "/dev/sda2")
+			// Fichier de sauvegarde contrôlé (modèle « Sauvegarde », page Sauvegardes, SPEC § 236).
+			for _, x := range []struct {
+				nom string
+				v   float64
+			}{{"mirador_check_ok", 1}, {"mirador_check_fichier_age_secondes", 5 * 3600}, {"mirador_check_fichier_taille_octets", 840 << 20}} {
+				v := x.v
+				mk(x.nom, func(int) float64 { return v }, "modele", "sauvegarde", "type", "fichier", "nom", "base-clients", "cible", "/srv/sauvegardes/clients-*.sql.gz")
+			}
 		}
 		if m == "nas-backup" { // Proxmox Backup Server : nettoyage, vérification (SPEC § 95)
+			// Datastore qui se remplit lentement (page Sauvegardes › Stockage, SPEC § 236).
+			mk("mirador_pbs_datastore_octets", func(int) float64 { return 4 << 40 }, "datastore", "store1", "type", "total")
+			mk("mirador_pbs_datastore_octets", func(k int) float64 { return 1.6*(1<<40) - float64(k)*(40<<20) }, "datastore", "store1", "type", "libre")
 			for _, x := range []struct {
 				nom  string
 				il   time.Duration
