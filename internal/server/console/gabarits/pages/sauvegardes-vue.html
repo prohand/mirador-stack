@@ -1,4 +1,5 @@
-{{define "contenu"}}{{$d := .D}}
+{{define "contenu"}}{{$d := .D}}{{if $d.Desactive}}<div class="titre-page"><h1>{{t "Sauvegardes"}}</h1></div>
+<section class="carte"><p class="message">{{t "Le module Sauvegardes est désactivé : la page n'est pas calculée et les agents Windows ne lisent pas les journaux de sauvegarde. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>{{else}}
 <div class="titre-page"><h1>{{t "Sauvegardes"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/backups?ajout=1#ajouter">+ {{t "Ajouter une sauvegarde"}}</a></div>{{end}}</div>
 <p class="sous">{{t "Toutes les sauvegardes, quel que soit l'outil : Proxmox VE et Backup Server, restic, borg, scripts, NAS, Windows… mirador les lit ou les reçoit ; il ne lance ni ne restaure rien sur les machines. Les réglages de chacune sont ceux de « Tâches planifiées »."}}</p>
 
@@ -11,7 +12,7 @@
 <a class="tuile{{if $d.NbRetard}} avert{{end}}" href="/backups?filtre=probleme"><small>{{t "En retard"}}</small><b>{{$d.NbRetard}}</b></a>
 {{if $d.NbAttention}}<a class="tuile avert" href="/backups?filtre=probleme"><small title="{{t "Durée ou taille inhabituelle"}}">{{t "Inhabituelles"}}</small><b>{{$d.NbAttention}}</b></a>{{end}}
 <a class="tuile{{if $d.NbSans}} avert{{end}}" href="#couverture"><small title="{{t "VM et machines sans aucune sauvegarde connue"}}">{{t "Sans sauvegarde"}}</small><b>{{$d.NbSans}}</b></a>
-{{with $d.Serveur}}<a class="tuile {{if eq .Etat "ok"}}bon{{else if eq .Etat "erreur"}}critique{{else}}avert{{end}}" href="/settings/backups"><small>{{t "Serveur mirador"}}</small><b class="tuile-texte">{{if .Alerte}}{{t .Alerte}}{{else}}{{t .Sous}}{{end}}</b></a>{{end}}
+{{with $d.Serveur}}<a class="tuile {{if eq .Etat "ok"}}bon{{else if eq .Etat "erreur"}}critique{{else}}avert{{end}}" href="/settings/backups"><small>{{t "Serveur mirador"}}</small><b class="tuile-quand">{{with $d.ServeurQuand}}{{.}}{{else}}{{t "aucune"}}{{end}}</b><small class="tuile-note">{{range $i, $m := $d.ServeurNote}}{{if $i}} · {{end}}{{t $m}}{{end}}</small></a>{{end}}
 </div>
 
 {{with $d.Sites}}<section class="carte"><h2>{{t "Par site"}}</h2>
@@ -48,7 +49,7 @@
 <ul class="puces-tache">{{range $d.SansSauvegarde}}<li class="puce-info er"><b>{{.ID}}</b>{{with .Nom}} {{.}}{{end}}{{if eq .Type "lxc"}} ({{t "CT"}}){{end}} · <a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{if $.Admin}} <details class="exclure-vm enligne"><summary class="pastille">{{t "Ne pas surveiller"}}</summary>
 <form method="post" action="/tasks" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="retour" value="/backups#couverture"><input type="hidden" name="action" value="exclure_vm"><input type="hidden" name="machine" value="{{.Machine}}"><input type="hidden" name="vm" value="{{.ID}}"><input type="hidden" name="nom" value="{{.Nom}}">
 <label>{{t "Motif (facultatif)"}} <input name="motif" maxlength="200" placeholder="{{t "c'est le PBS lui-même"}}"></label><button class="secondaire petit" data-code>{{t "Ne plus signaler cette VM"}}</button></form></details>{{end}}</li>{{end}}</ul>{{end}}
-{{with $d.Exclus}}<details class="vm-exclues"><summary><small class="doux">{{len .}} {{accord (len .) "VM exclue(s)"}} · {{t "voir"}}</small></summary>{{template "liste-vm-exclues" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}</details>{{end}}
+{{with $d.Exclus}}<details class="vm-exclues"><summary><small class="doux">{{len .}} {{accord (len .) "VM exclue(s)"}} · {{t "voir"}}</small></summary>{{template "liste-vm-exclues" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF "Retour" "/backups#couverture")}}</details>{{end}}
 {{if $d.Couverture}}{{if $d.MachinesSans}}<h3>{{t "Machines sans aucune sauvegarde connue"}} ({{len $d.MachinesSans}})</h3>
 <p class="sous">{{t "Ni sauvegarde sur la machine, ni fichier de sauvegarde contrôlé, ni VM du même nom dans une sauvegarde Proxmox. « Ne pas surveiller » pour celles qui n'en ont pas besoin (simple information : pas d'alerte)."}}</p>
 <ul class="puces-tache">{{range $d.MachinesSans}}<li class="puce-info at"><a href="{{lienMachine .Nom}}">{{.Nom}}</a>{{with .Site}} · {{.}}{{end}}{{if $.Admin}} <details class="exclure-vm enligne"><summary class="pastille">{{t "Ne pas surveiller"}}</summary>
@@ -59,18 +60,39 @@
 {{else}}<p class="sous">{{t "Recherche des machines sans sauvegarde désactivée."}}</p>{{end}}
 </section>
 
+{{if $d.NbCopiesVM}}<section class="carte" id="copies"><h2>{{t "Dernière copie par VM ou machine"}} ({{$d.NbCopiesVM}})</h2>
+<p class="sous">{{t "Lu dans les groupes des datastores Proxmox Backup Server et dans les sauvegardes Proxmox VE. « Copies » : nombre d'endroits qui en gardent une."}}{{if $d.NbCopiesPb}} <span class="texte-erreur">{{$d.NbCopiesPb}} {{t "à regarder"}}</span>{{end}}</p>
+{{if $d.Copies}}<div class="defile"><table data-cartes><thead><tr><th>{{t "VM ou machine"}}</th><th>{{t "Dernière copie"}}</th><th>{{t "Où"}}</th><th class="nombre">{{t "Copies"}}</th><th>{{t "État"}}</th></tr></thead><tbody>
+{{range $d.Copies}}<tr><td><strong>{{.Groupe}}</strong>{{with .Nom}} {{.}}{{end}}</td>
+<td class="sans-coupure">{{if .Derniere.IsZero}}<span class="doux">{{t "jamais"}}</span>{{else}}{{quandS .Derniere.Unix}}{{end}}{{if not .EchecLe.IsZero}}<br><small class="texte-erreur">{{t "échec"}} {{quandS .EchecLe.Unix}}</small>{{end}}</td>
+<td>{{range $i, $o := .Ou}}{{if $i}}<br>{{end}}<small>{{$o}}</small>{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="nombre">{{.NbCopies}}</td>
+<td><span class="pastille{{with .Classe}} {{.}}{{end}}">{{t .Etat}}</span></td></tr>{{end}}
+</tbody></table></div>{{if $d.CopiesTronque}}<p class="sous">{{tf "Les %d premières lignes : la recherche réduit la liste." (len $d.Copies)}}</p>{{end}}
+{{else}}<p class="vide">{{t "Aucune VM ne correspond."}}</p>{{end}}</section>{{end}}
+
 {{if $d.Stockages}}<section class="carte"><h2>{{t "Stockage des sauvegardes"}}</h2>
-<div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
-{{range $d.Stockages}}<tr><td><strong>{{.Machine}} / {{.Nom}}</strong><br><small class="doux">{{"Proxmox Backup Server"}}</small></td>
-<td><span class="pastille {{.Classe}}">{{.Pct}} %</span> <small class="doux">{{.Utilise}} / {{.Total}}</small></td>
-<td>{{if .PleinDans}}<span{{if .PleinBientot}} class="texte-erreur"{{end}}>{{.PleinDans}}</span>{{else}}<span class="doux">{{t "ne se remplit pas"}}</span>{{end}}</td>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th title="{{t "Dernière vérification des sauvegardes du datastore"}}">{{t "Vérification"}}</th><th title="{{t "Dernier nettoyage du datastore (garbage collection)"}}">{{t "Nettoyage"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
+{{range $d.Stockages}}<tr><td><strong>{{.Machine}} / {{.Nom}}</strong>{{if .S3}} <span class="pastille" title="{{t "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même"}}">{{t "cache S3"}}</span>{{end}}<br><small class="doux">{{"Proxmox Backup Server"}}</small></td>
+<td><span class="pastille{{with .Classe}} {{.}}{{end}}">{{.Pct}} %</span> <small class="doux">{{if .S3}}{{t "cache local :"}} {{end}}{{.Utilise}} / {{.Total}}</small></td>
+<td>{{if .S3}}<span class="doux">{{t "sans objet (cache vidé par PBS)"}}</span>{{else if .PleinDans}}<span{{if .PleinBientot}} class="texte-erreur"{{end}}>{{.PleinDans}}</span>{{else}}<span class="doux">{{t "ne se remplit pas"}}</span>{{end}}</td>
+<td>{{template "entretien-sauvegarde" .Verif}}</td>
+<td>{{template "entretien-sauvegarde" .GC}}</td>
 <td>{{if .GroupesEnRetard}}<a href="{{lienMachine .Machine}}">{{.GroupesEnRetard}}</a>{{else}}<span class="doux">0</span>{{end}}</td></tr>{{end}}
 </tbody></table></div></section>{{end}}
+
+<section class="carte" id="rapport"><div class="entete-carte"><h2>{{t "Rapport de la semaine"}}</h2>{{if $d.Rapport.Actif}}<span class="pastille ok">{{tf "chaque %s à %s" (t $d.Rapport.NomJour) $d.Rapport.Heure}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
+<p class="sous">{{t "Un message par semaine sur les canaux de l'info, sans son : sauvegardes en échec ou en retard, VM sans copie récente, VM et machines sans sauvegarde, stockage à regarder, base du serveur. « Rien à signaler » quand tout va bien."}}</p>
+{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}
+<label class="case"><input type="checkbox" name="actif" value="1"{{if $d.Rapport.Actif}} checked{{end}}> {{t "Envoyer le rapport"}}</label>
+<label>{{t "Jour"}} <select name="jour">{{range $i, $j := $d.Jours}}{{if $i}}<option value="{{$i}}"{{if eq $i $d.Rapport.Jour}} selected{{end}}>{{t $j}}</option>{{end}}{{end}}</select></label>
+<label>{{t "Heure"}} <input type="time" name="heure" value="{{$d.Rapport.Heure}}" required></label>
+<button class="secondaire petit" name="action" value="rapport">{{t "Enregistrer"}}</button><button class="secondaire petit" name="action" value="rapport-essai" formnovalidate>{{t "Envoyer maintenant"}}</button></form>{{end}}</section>
 
 {{if .Admin}}<details class="carte mots-sauvegarde"><summary><strong>{{t "Mots qui désignent une sauvegarde"}}</strong></summary>
 <p class="sous">{{t "Un timer, un conteneur ou un signal dont le nom contient un de ces mots est une sauvegarde. Un par ligne. Vider la liste rétablit celle d'origine. Sur chaque tâche, « Modifier » › Sauvegarde : oui ou non force le choix."}}</p>
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="mots"><textarea name="mots" rows="8" cols="40" spellcheck="false">{{$d.Mots}}</textarea><button>{{t "Enregistrer"}}</button></form></details>{{end}}
-{{end}}
+{{end}}{{end}}
 
 {{define "ligne-sauvegarde"}}{{$a := .Admin}}{{$c := .CSRF}}{{with .L}}<tr class="ligne-sonde {{.Classe}}"><td><strong>{{.Nom}}</strong><br><small class="doux">{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "sans machine"}}{{end}}{{with .Sous}} · {{.}}{{end}}</small>{{with .Tache}}{{template "vms-tache" .T.Releve.VMs}}{{end}}</td>
 <td><span class="pastille info">{{.Outil}}</span></td>
@@ -110,3 +132,5 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 <dt>{{t "NAS, Hyper Backup, Veeam vers un partage, exports"}}</dt><dd>{{t "Quand l'outil n'a pas de commande à lancer après la sauvegarde : contrôler le fichier ou le dossier de destination (date, taille) avec le modèle « Sauvegarde » sur la machine qui le reçoit (page Éléments)."}}</dd>
 <dt>{{t "Autres outils"}}</dt><dd>{{t "Tout outil qui sait prévenir Healthchecks.io ou Uptime Kuma (adresse « push ») marche avec cette adresse : /start au début, /fail ou /<code> en cas d'échec, ?status=down et ?msg= acceptés."}}</dd>
 </dl></section>{{end}}
+
+{{define "entretien-sauvegarde"}}{{with .}}<span class="pastille {{if .OK}}ok{{else}}erreur{{end}}">{{if .OK}}{{t "OK"}}{{else}}{{t "en échec"}}{{end}}</span> <small class="doux">{{quandS .Fin.Unix}}</small>{{else}}<span class="doux">—</span>{{end}}{{end}}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/http"
 	"net/url"
 	"sort"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/sauvegarde"
 	"mirador-stack/internal/server/taches"
 )
 
@@ -93,7 +95,17 @@ type stockageSauv struct {
 	Classe          string
 	PleinDans       string // « environ 140 jours » ; vide : ne se remplit pas
 	PleinBientot    bool   // moins de 30 jours
+	S3              bool   // stockage S3 : place du cache local, sans prévision (retour du 17/12)
 	GroupesEnRetard int
+	// Dernière vérification et dernier nettoyage (garbage collection) du
+	// datastore, lus dans les tâches PBS (retour du 17/12) ; nil : aucun.
+	Verif, GC *entretienSauv
+}
+
+// entretienSauv : dernière tâche d'entretien d'un datastore.
+type entretienSauv struct {
+	Fin time.Time
+	OK  bool
 }
 
 // proposeeSauv : sauvegarde détectée sur une machine, pas encore suivie.
@@ -106,21 +118,35 @@ type proposeeSauv struct {
 type machineSansSauv struct{ Nom, Site, Motif string }
 
 type vueSauvegardes struct {
+	Desactive                            bool        // module Sauvegardes décoché (SPEC § 236.9)
 	Lignes                               []ligneSauv // après filtres
 	NbSuivies, NbReussies24              int
 	NbEchec, NbRetard, NbAttention, NbOK int
 	NbSans                               int // VM et machines sans sauvegarde
 	Serveur                              ligneSante
-	Sites                                []resumeSiteSauv
-	Groupes                              []groupeSauv
-	Proposees                            []proposeeSauv
-	SansSauvegarde                       []vmSansSauvegarde
-	Exclus                               []alertes.InviteExclu
+	// Tuile « Serveur mirador » : âge de la dernière copie réussie (« il y
+	// a 36 s ») et mots fixes, traduits un par un (un texte composé
+	// « … il y a 36 s · chaque jour » restait à moitié en français).
+	ServeurQuand   string
+	ServeurNote    []string
+	Sites          []resumeSiteSauv
+	Groupes        []groupeSauv
+	Proposees      []proposeeSauv
+	SansSauvegarde []vmSansSauvegarde
+	Exclus         []alertes.InviteExclu
 	// Couverture des machines (SPEC § 236, partie 4).
-	Couverture       bool
-	MachinesSans     []machineSansSauv
-	MachinesExclues  []machineSansSauv
-	Stockages        []stockageSauv
+	Couverture      bool
+	MachinesSans    []machineSansSauv
+	MachinesExclues []machineSansSauv
+	Stockages       []stockageSauv
+	// Dernière copie par VM ou machine (SPEC § 236.10), après recherche.
+	Copies        []copieVM
+	NbCopiesVM    int  // avant recherche et limite
+	NbCopiesPb    int  // lignes hors OK (avant recherche)
+	CopiesTronque bool // plus de maxCopiesVue lignes
+	// Rapport de la semaine (SPEC § 236.10) : jour, heure, marche/arrêt.
+	Rapport          ReglageResume
+	Jours            []string
 	Probleme         bool
 	Q, Site          string
 	ChoixSites       []string
@@ -335,7 +361,7 @@ func (c *Console) fichiersSauv(ctx context.Context, q *req, sites map[string]str
 
 // stockagesSauv : datastores des Proxmox Backup Server (place, et date à
 // laquelle ils seront pleins au rythme du dernier jour).
-func (c *Console) stockagesSauv(ctx context.Context, q *req) []stockageSauv {
+func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*taches.Detectee) []stockageSauv {
 	ech, err := c.instant(ctx, `mirador_pbs_datastore_octets`, q.t)
 	if err != nil || len(ech) == 0 {
 		return nil
@@ -359,12 +385,35 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req) []stockageSauv {
 			pente[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}] = e.Valeur
 		}
 	}
+	// Datastores sur S3 (PBS 4) : la place lue est celle du cache local, que
+	// PBS vide lui-même ; « plein dans N jours » n'y a pas de sens.
+	s3 := map[cle]bool{}
+	if ech, err := c.instant(ctx, `mirador_pbs_datastore_s3`, q.t); err == nil {
+		for _, e := range ech {
+			s3[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}] = true
+		}
+	}
 	retards := map[cle]int{}
 	if ech, err := c.instant(ctx, `mirador_pbs_groupe_derniere_timestamp_seconds`, q.t); err == nil {
 		for _, e := range ech {
 			if age := q.t.Sub(time.Unix(int64(e.Valeur), 0)); age > pbsRetard && age <= pbsAbandonne {
 				retards[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}]++
 			}
+		}
+	}
+	// Entretien : la plus récente de chaque genre, par datastore.
+	entretien := map[cle]map[string]*entretienSauv{}
+	for _, x := range det {
+		genre, ds, ok := taches.MaintenancePBS(x.Nom)
+		if x.Source != "pbs" || !ok || x.Releve.Fin.IsZero() {
+			continue
+		}
+		k := cle{x.Machine, ds}
+		if entretien[k] == nil {
+			entretien[k] = map[string]*entretienSauv{}
+		}
+		if e := entretien[k][genre]; e == nil || x.Releve.Fin.After(e.Fin) {
+			entretien[k][genre] = &entretienSauv{Fin: x.Releve.Fin, OK: x.Releve.Code == 0}
 		}
 	}
 	var out []stockageSauv
@@ -374,8 +423,11 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req) []stockageSauv {
 		}
 		u := t - libre[k]
 		s := stockageSauv{Machine: k.m, Nom: k.ds, Total: q.V(tailleGrande(t)), Utilise: q.V(tailleGrande(u)),
-			Pct: int(math.Round(100 * u / t)), GroupesEnRetard: retards[k]}
+			Pct: int(math.Round(100 * u / t)), GroupesEnRetard: retards[k], S3: s3[k],
+			Verif: entretien[k][taches.EntretienVerif], GC: entretien[k][taches.EntretienGC]}
 		switch {
+		case s.S3:
+			s.Classe = "" // cache : jamais en rouge
 		case s.Pct >= 90:
 			s.Classe = "erreur"
 		case s.Pct >= 80:
@@ -383,7 +435,7 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req) []stockageSauv {
 		default:
 			s.Classe = "ok"
 		}
-		if p := pente[k]; p < 0 && !math.IsNaN(p) && !math.IsInf(p, 0) {
+		if p := pente[k]; !s.S3 && p < 0 && !math.IsNaN(p) && !math.IsInf(p, 0) {
 			jours := libre[k] / -p / 86400
 			if jours < 3650 {
 				s.PleinDans = q.Tf("environ %d jours", int(math.Max(1, math.Round(jours))))
@@ -460,7 +512,7 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 	for _, l := range dt.Suivies {
 		if taches.EstSauvegarde(l.T, mots) {
 			toutes = append(toutes, ligneDeTache(q, l, parc.site[l.T.Machine], mots))
-			d.NbReussies24 += reussies24(dt.hist[l.T.Cle], q.t)
+			d.NbReussies24 += reussies24(avecDerniere(dt.hist[l.T.Cle], l.T.Releve), q.t)
 		}
 	}
 	toutes = append(toutes, c.fichiersSauv(ctx, q, parc.site)...)
@@ -498,8 +550,11 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 		}
 	}
 	d.NbSans = len(d.SansSauvegarde) + len(d.MachinesSans)
-	d.Stockages = c.stockagesSauv(ctx, q)
+	d.Stockages = c.stockagesSauv(ctx, q, dt.det)
+	d.Rapport, d.Jours = c.lireRapportSauv(ctx), joursResume
+	copies := c.copiesSauv(ctx, q, dt.det)
 	d.Serveur = c.ligneSauvegarde(ctx, q.t)
+	d.ServeurQuand, d.ServeurNote = c.tuileServeur(ctx, q)
 	// Compteurs et résumé par site (avant filtres).
 	parSite := map[string]*resumeSiteSauv{}
 	for _, l := range toutes {
@@ -590,6 +645,25 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 		return comparerNaturel(a.Nom, b.Nom) < 0
 	})
 	d.Groupes = grouperSauv(d.Lignes, d.Sites != nil && d.Site == "")
+	// Dernière copie par VM : même recherche, « problème » garde les
+	// lignes hors OK. Le site ne s'applique pas (une VM n'en a pas).
+	d.NbCopiesVM = len(copies)
+	for _, l := range copies {
+		if l.Classe != "ok" {
+			d.NbCopiesPb++
+		}
+		if d.Probleme && l.Classe == "ok" {
+			continue
+		}
+		if qmin != "" && !strings.Contains(strings.ToLower(l.Groupe+" "+l.Nom+" "+strings.Join(l.Ou, " ")), qmin) {
+			continue
+		}
+		if len(d.Copies) == maxCopiesVue {
+			d.CopiesTronque = true
+			break
+		}
+		d.Copies = append(d.Copies, l)
+	}
 	d.NbProbleme = d.NbEchec + d.NbRetard + d.NbAttention
 	d.LienToutes, d.LienProbleme = lienSauvegardes(false, d.Site, d.Q), lienSauvegardes(true, d.Site, d.Q)
 	d.LienTousSites = lienSauvegardes(d.Probleme, "", d.Q)
@@ -609,6 +683,42 @@ func rangClasseSite(c string) int {
 		return 1
 	}
 	return 2
+}
+
+// tuileServeur : texte de la tuile « Serveur mirador ».
+func (c *Console) tuileServeur(ctx context.Context, q *req) (quand string, note []string) {
+	r, _ := sauvegarde.LireReglages(ctx, c.db)
+	der, trouvee, _ := sauvegarde.DerniereReussie(ctx, c.db)
+	if !trouvee {
+		return "", []string{"la base du serveur n'est pas sauvegardée"}
+	}
+	age := q.t.Sub(time.Unix(der.Fin, 0))
+	quand = q.Tf("il y a %s", q.V(dureeLisible(age)))
+	note = []string{"dernière réussie"}
+	switch {
+	case !r.Actif:
+		note = append(note, "sauvegarde quotidienne désactivée")
+	case age > 48*time.Hour:
+		note = append(note, "en retard")
+	default:
+		note = append(note, "chaque jour")
+	}
+	return quand, note
+}
+
+// avecDerniere : l'historique, plus la dernière exécution relevée si elle
+// n'y est pas encore (notée au plus une minute après, ou tâche suivie depuis
+// peu).
+func avecDerniere(hist []taches.Execution, r taches.Releve) []taches.Execution {
+	if r.Fin.IsZero() {
+		return hist
+	}
+	for _, e := range hist {
+		if e.Fin.Unix() == r.Fin.Unix() {
+			return hist
+		}
+	}
+	return append(append([]taches.Execution(nil), hist...), taches.Execution{Fin: r.Fin, Code: r.Code})
 }
 
 // reussies24 : exécutions réussies terminées dans les dernières 24 h.
@@ -667,7 +777,7 @@ func grouperSauv(lignes []ligneSauv, parSite bool) []groupeSauv {
 // nbSauvegardesEnProbleme : compteur du menu (sauvegardes suivies en échec,
 // en retard ou inhabituelles), d'après les séries écrites chaque minute.
 func (c *Console) nbSauvegardesEnProbleme(ctx context.Context, t time.Time) int {
-	if c.lecteur == nil {
+	if c.lecteur == nil || !c.sauvegardesActif() {
 		return 0
 	}
 	ech, err := c.instant(ctx, `count(((mirador_tache_echeance_timestamp_seconds < time())
@@ -682,7 +792,17 @@ func (c *Console) nbSauvegardesEnProbleme(ctx context.Context, t time.Time) int 
 
 // --- Pages ---------------------------------------------------------------------
 
+// sauvegardesActif : module « Sauvegardes » coché (Réglages › Interface ›
+// Modules, SPEC § 236.9).
+func (c *Console) sauvegardesActif() bool { return !c.modulesCaches()[cleModuleSauvegardes] }
+
 func (c *Console) pageVueSauvegardes(q *req) {
+	// Module décoché : la page n'existe plus (404) et rien n'est calculé
+	// (demande du 17/12 : « désactivable comme le trafic »).
+	if !c.sauvegardesActif() {
+		c.rendreCode(q, http.StatusNotFound, "sauvegardes-vue", "Sauvegardes", "sauvegardes", vueSauvegardes{Desactive: true})
+		return
+	}
 	d := c.donneesVueSauvegardes(q)
 	d.Ajout = q.r.URL.Query().Get("ajout") == "1"
 	c.rendre(q, "sauvegardes-vue", "Sauvegardes", "sauvegardes", d)
@@ -704,6 +824,10 @@ func retourSauvegardes(r string) bool {
 //   - couverture : activer ou non la liste des machines sans sauvegarde ;
 //   - exclure_machine / reintegrer_machine : « Ne pas surveiller ».
 func (c *Console) postVueSauvegardes(q *req) {
+	if !c.sauvegardesActif() {
+		http.NotFound(q.w, q.r)
+		return
+	}
 	ctx := q.r.Context()
 	f := q.r.PostForm
 	var err error
@@ -762,6 +886,29 @@ func (c *Console) postVueSauvegardes(q *req) {
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = f.Get("machine") + " : de nouveau surveillée"
 		}
+	case "rapport":
+		// Rapport de la semaine (SPEC § 236.10) : réglage sans secret.
+		j, _ := strconv.Atoi(f.Get("jour"))
+		r := ReglageResume{Actif: f.Get("actif") == "1", Jour: j, Heure: f.Get("heure")}
+		if err = c.ecrireRapportSauv(ctx, r, q.qui(), q.ip.String(), q.t); err == nil {
+			msg = "rapport des sauvegardes désactivé"
+			if r.Actif {
+				msg = "rapport des sauvegardes : chaque " + r.NomJour() + " à " + r.Heure
+			}
+		}
+		c.retour(q, "/backups#rapport", err, msg)
+		return
+	case "rapport-essai":
+		switch {
+		case c.informer == nil:
+			err = errors.New("service de notification absent")
+		case !c.informer(ctx, groupeRapportSauv, c.texteRapportSauv(ctx, q.t)):
+			err = errors.New("rapport non envoyé : aucun canal n'a répondu (voir l'historique des envois)")
+		default:
+			msg = "rapport envoyé (en mode ombre : noté dans l'historique des envois seulement)"
+		}
+		c.retour(q, "/backups#rapport", err, msg)
+		return
 	default:
 		err = errors.New("action inconnue")
 	}

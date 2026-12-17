@@ -50,7 +50,7 @@ func TestAssistantEtModules(t *testing.T) {
 	if rn, err := notif.LireReglages(ctx, b.db); err != nil || rn.Fuseau != "America/New_York" || rn.Langue != "en" {
 		t.Errorf("notifications non alignées : %q %q (%v)", rn.Fuseau, rn.Langue, err)
 	}
-	if m := lireModules(ctx, b.db); strings.Join(m.Caches, ",") != "bande_passante,docker" {
+	if m := lireModules(ctx, b.db); strings.Join(m.Caches, ",") != "bande_passante,docker,sauvegardes" {
 		t.Errorf("modules masqués : %v", m.Caches)
 	}
 	if !modeles.LireAuto(ctx, b.db) {
@@ -60,7 +60,7 @@ func TestAssistantEtModules(t *testing.T) {
 		t.Error("IPAM non activé")
 	}
 	_, accueil, _ := b.get(c, "/")
-	if strings.Contains(accueil, `href="/containers"`) || strings.Contains(accueil, `href="/bandwidth"`) {
+	if strings.Contains(accueil, `href="/containers"`) || strings.Contains(accueil, `href="/bandwidth"`) || strings.Contains(accueil, `href="/backups"`) {
 		t.Error("modules masqués encore dans le menu")
 	}
 	if !strings.Contains(accueil, `href="/ipam"`) {
@@ -69,17 +69,18 @@ func TestAssistantEtModules(t *testing.T) {
 	if !strings.Contains(accueil, "Overview") {
 		t.Error("langue du compte : la page n'est pas en anglais")
 	}
-	// Réglages › Interface : Docker revient, le reste ne change pas.
+	// Réglages › Interface : Docker et Sauvegardes reviennent, le reste ne
+	// change pas.
 	v = url.Values{"csrf": {b.csrf(c, "/settings/interface")}, "module_docker": {"1"}, "module_snmp": {"1"}, "module_unifi": {"1"},
-		"module_leazone": {"1"}, "module_olvid": {"1"}, "module_schema": {"1"}}
+		"module_leazone": {"1"}, "module_olvid": {"1"}, "module_schema": {"1"}, "module_sauvegardes": {"1"}}
 	if code, _, _ := b.post(c, "/settings/interface/modules", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 	if m := lireModules(ctx, b.db); strings.Join(m.Caches, ",") != "bande_passante" {
 		t.Errorf("modules masqués après Réglages : %v", m.Caches)
 	}
-	if _, accueil, _ := b.get(c, "/"); !strings.Contains(accueil, `href="/containers"`) {
-		t.Error("Docker recoché mais Conteneurs absent du menu")
+	if _, accueil, _ := b.get(c, "/"); !strings.Contains(accueil, `href="/containers"`) || !strings.Contains(accueil, `href="/backups"`) {
+		t.Error("Docker et Sauvegardes recochés mais absents du menu")
 	}
 	// Revue du 09/12 (F1) : assistant rejoué, mode administration fermé et
 	// sans code : couper les modèles automatiques est refusé (comme dans

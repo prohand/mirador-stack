@@ -49,6 +49,10 @@ type DatastorePBS struct {
 	Libre   uint64      `json:"libre,omitempty"` // disponibles
 	Groupes []GroupePBS `json:"groupes,omitempty"`
 	Tronque bool        `json:"tronque,omitempty"` // plus de MaxGroupesPBS groupes
+	// S3 : datastore sur un stockage S3 (PBS 4, ligne « backend … type=s3 ») :
+	// le chemin n'est qu'un cache local, que PBS vide lui-même (retour du
+	// 17/12 : « plein dans 4 jours » trompeur).
+	S3 bool `json:"s3,omitempty"`
 }
 
 // GroupePBS : un groupe de sauvegarde.
@@ -84,6 +88,35 @@ func lireConfigDatastores(b []byte) [][2]string {
 	return out
 }
 
+// datastoresS3 : datastores dont le stockage est un S3 (« backend
+// type=s3,client=…,bucket=… » dans leur section, avant ou après « path »).
+func datastoresS3(b []byte) map[string]bool {
+	out := map[string]bool{}
+	sc := bufio.NewScanner(bytes.NewReader(b))
+	nom := ""
+	for sc.Scan() {
+		l := sc.Text()
+		if l != "" && l[0] != ' ' && l[0] != '\t' {
+			// Nouvelle section : « datastore: nom », ou une autre sorte.
+			nom = ""
+			if strings.HasPrefix(l, "datastore:") {
+				nom = strings.TrimSpace(strings.TrimPrefix(l, "datastore:"))
+			}
+			continue
+		}
+		champs := strings.Fields(l)
+		if nom == "" || len(champs) < 2 || champs[0] != "backend" {
+			continue
+		}
+		for _, v := range strings.Split(champs[1], ",") {
+			if strings.TrimSpace(v) == "type=s3" {
+				out[nom] = true
+			}
+		}
+	}
+	return out
+}
+
 // texteSur : texte court, UTF-8, sans caractère de contrôle.
 func texteSur(s string, max int) bool {
 	if s == "" || len(s) > max || !utf8.ValidString(s) {
@@ -108,11 +141,12 @@ func lireDatastoresPBS() ([]DatastorePBS, error) {
 	}
 	var out []DatastorePBS
 	reste := MaxGroupesPBS
+	s3 := datastoresS3(b)
 	for _, d := range lireConfigDatastores(b) {
 		if len(out) >= MaxDatastoresPBS {
 			break
 		}
-		ds := DatastorePBS{Nom: d[0]}
+		ds := DatastorePBS{Nom: d[0], S3: s3[d[0]]}
 		ds.Total, ds.Libre = placeDossier(d[1])
 		ds.Groupes, ds.Tronque = groupesPBS(d[1], "", 0, &reste)
 		out = append(out, ds)

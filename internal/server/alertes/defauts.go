@@ -310,7 +310,7 @@ func ReglesMirador() []Regle {
 			Pour:        Duree(2 * time.Hour),
 			Gravite:     Avertissement,
 			Resume:      "{{ $labels.id }} {{ $labels.nom }} n'est dans aucune sauvegarde planifiée ({{ $labels.instance }})",
-			Description: "Aucun travail de Datacenter › Sauvegarde ne couvre cette VM ou ce conteneur (ni « tout », ni sa liste, ni son pool). L'ajouter à un travail ; s'il n'a pas à l'être (le PBS lui-même…), « Ne pas surveiller » dans Tâches planifiées."}),
+			Description: "Aucun travail de Datacenter › Sauvegarde ne couvre cette VM ou ce conteneur (ni « tout », ni sa liste, ni son pool). L'ajouter à un travail ; s'il n'a pas à l'être (le PBS lui-même…), « Ne pas surveiller » sur cette alerte ou dans Sauvegardes › Couverture."}),
 		// Machine muette (SPEC § 167) : posée pour toute installation (avant,
 		// seulement par l'import des règles de l'ancienne stack). Même
 		// expression que la règle importée corrigée (SPEC § 45) : alerte en

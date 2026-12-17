@@ -161,6 +161,11 @@ const CapaciteProxy = "proxy"
 // Nom court : l'en-tête des capacités reste sous 100 caractères.
 const CapaciteTraficWeb = "web"
 
+// CapaciteSauvegardes : l'agent Windows connaît le réglage
+// « sans_sauvegardes » (SPEC § 236.9) : ne pas lire les journaux de Windows
+// Server Backup et de Veeam (module Sauvegardes décoché).
+const CapaciteSauvegardes = "sauvegardes"
+
 // Capacites : ce que cet agent annonce (en-tête X-Mirador-Capacites).
 // Rester sous 100 caractères : un serveur d'avant la 0.7.2 ignore un en-tête
 // plus long (il le croirait d'un très ancien agent).
@@ -170,12 +175,15 @@ const Capacites = CapaciteSurveillance + "," + CapaciteElements + "," + Capacite
 // ni IPAM, ni relevé en direct, ni retrait d'éléments, ni réessai de mise
 // à jour (pas de mise à jour automatique) : le serveur ne lui envoie pas
 // ces réglages.
-const CapacitesWindows = CapaciteSurveillance + "," + CapaciteChecks + "," + CapaciteVerifier + "," + CapaciteProxy
+const CapacitesWindows = capacitesCommunes + "," + CapaciteSauvegardes
 
-// CapacitesFreeBSD : celles de l'agent FreeBSD (SPEC § 175), les mêmes que
-// sous Windows (pas de mise à jour automatique : seuls des binaires Linux
-// sont signés et publiés).
-const CapacitesFreeBSD = CapacitesWindows
+// capacitesCommunes : socle de l'agent Windows et de l'agent FreeBSD.
+const capacitesCommunes = CapaciteSurveillance + "," + CapaciteChecks + "," + CapaciteVerifier + "," + CapaciteProxy
+
+// CapacitesFreeBSD : celles de l'agent FreeBSD (SPEC § 175), le socle de
+// l'agent Windows (pas de mise à jour automatique : seuls des binaires Linux
+// sont signés et publiés ; pas de journal de sauvegarde Windows).
+const CapacitesFreeBSD = capacitesCommunes
 
 // DemandeEnrolement : envoyée avec un jeton d'enrôlement à usage unique,
 // généré dans l'interface (SPEC.md, « Enrôlement des machines »).

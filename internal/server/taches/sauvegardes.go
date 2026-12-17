@@ -150,6 +150,11 @@ func Reconnue(source, nom string, mots []string) (outil string, ok bool) {
 		}
 		return "", false
 	case "pbs":
+		// Vérification, nettoyage, élagage : l'entretien d'un datastore, pas
+		// une sauvegarde (rangés dans « Stockage », retour du 17/12).
+		if _, _, ok := MaintenancePBS(nom); ok {
+			return "", false
+		}
 		return "Proxmox Backup Server", true
 	case SourceWindows:
 		if o, ok := OutilDe(nom, mots); ok && o != "" {
@@ -158,6 +163,32 @@ func Reconnue(source, nom string, mots []string) (outil string, ok bool) {
 		return "", true // seules des sauvegardes sont lues dans le journal
 	}
 	return OutilDe(nom, mots)
+}
+
+// Genres d'entretien d'un datastore PBS.
+const (
+	EntretienVerif   = "verif"   // verify, verificationjob
+	EntretienGC      = "gc"      // garbage_collection
+	EntretienElagage = "elagage" // prune, prunejob
+)
+
+// MaintenancePBS : tâche d'entretien d'un datastore Proxmox Backup Server
+// (« garbage_collection store1 », « verificationjob store1:v-1a2b »,
+// « prunejob store1:p-… »), avec le datastore lu dans l'identifiant.
+func MaintenancePBS(nom string) (genre, datastore string, ok bool) {
+	typ, id, _ := strings.Cut(nom, " ")
+	switch typ {
+	case "verify", "verificationjob":
+		genre = EntretienVerif
+	case "garbage_collection":
+		genre = EntretienGC
+	case "prune", "prunejob":
+		genre = EntretienElagage
+	default:
+		return "", "", false
+	}
+	datastore, _, _ = strings.Cut(id, ":")
+	return genre, datastore, true
 }
 
 // EstSauvegarde : choix de l'utilisateur, sinon Reconnue. Le nom affiché

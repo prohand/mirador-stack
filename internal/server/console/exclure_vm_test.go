@@ -13,8 +13,9 @@ import (
 )
 
 // « Ne pas surveiller » une VM sans sauvegarde planifiée (retour du 25/11) :
-// depuis la page de l'alerte et depuis Tâches planifiées, puis retour en
-// arrière.
+// depuis la page de l'alerte et depuis la page Sauvegardes (le bloc a quitté
+// Tâches planifiées le 17/12, sauf module Sauvegardes décoché), puis retour
+// en arrière.
 func TestExclureVM(t *testing.T) {
 	b := nouveauBanc(t)
 	vm := func(id, nom string) []string {
@@ -32,9 +33,12 @@ func TestExclureVM(t *testing.T) {
 	page := "/alerts/" + strconv.FormatInt(idAlerte, 10)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 
-	_, corps, _ := b.get(cl, "/tasks")
+	_, corps, _ := b.get(cl, "/backups")
 	if strings.Count(corps, `value="exclure_vm"`) != 2 {
-		t.Fatalf("boutons « Ne pas surveiller » sur Tâches : %d", strings.Count(corps, `value="exclure_vm"`))
+		t.Fatalf("boutons « Ne pas surveiller » sur Sauvegardes : %d", strings.Count(corps, `value="exclure_vm"`))
+	}
+	if _, corps, _ = b.get(cl, "/tasks"); strings.Contains(corps, `value="exclure_vm"`) {
+		t.Fatal("bloc des VM sans sauvegarde encore dans Tâches planifiées")
 	}
 	_, corps, _ = b.get(cl, page)
 	if !strings.Contains(corps, `id="exclure-vm"`) || !strings.Contains(corps, `name="retour" value="`+page+`"`) {
@@ -55,14 +59,19 @@ func TestExclureVM(t *testing.T) {
 	if !strings.Contains(corps, "plus surveillée") {
 		t.Error("message après l'exclusion absent")
 	}
-	_, corps, _ = b.get(cl, "/tasks")
+	_, corps, _ = b.get(cl, "/backups")
 	if strings.Count(corps, `value="exclure_vm"`) != 1 || !strings.Contains(corps, "1 VM exclue · voir") || !strings.Contains(corps, "« c&#39;est le PBS »") {
-		t.Error("Tâches : VM exclue encore proposée ou liste des exclues absente")
+		t.Error("Sauvegardes : VM exclue encore proposée ou liste des exclues absente")
+	}
+	// « Surveiller à nouveau » depuis Sauvegardes : envoyé à /tasks, retour
+	// sur Sauvegardes.
+	if !strings.Contains(corps, `action="/tasks" class="enligne"`) || !strings.Contains(corps, `name="retour" value="/backups#couverture"`) {
+		t.Error("Sauvegardes : « Surveiller à nouveau » sans adresse ou sans retour")
 	}
 
 	// Retour en arrière.
-	_, _, h = b.post(cl, "/tasks", url.Values{"csrf": {csrf}, "action": {"reintegrer_vm"}, "machine": {"proxmox"}, "vm": {"200"}})
-	if h.Get("Location") != "/tasks" && !strings.HasPrefix(h.Get("Location"), "/tasks?") {
+	_, _, h = b.post(cl, "/tasks", url.Values{"csrf": {csrf}, "action": {"reintegrer_vm"}, "machine": {"proxmox"}, "vm": {"200"}, "retour": {"/backups#couverture"}})
+	if !strings.HasPrefix(h.Get("Location"), "/backups") {
 		t.Errorf("retour : %q", h.Get("Location"))
 	}
 	if l, _ := alertes.LireInvitesExclus(t.Context(), b.c.db); len(l) != 0 {

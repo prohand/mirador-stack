@@ -73,6 +73,10 @@ var clesIpamDhcp = map[string]bool{"ipam_dhcp": true}
 var clesTraficWeb = map[string]bool{"trafic_web": true, "trafic_web_ignorer": true,
 	"trafic_web_sans_detail": true, "trafic_web_adresses": true, "trafic_web_formats": true, "trafic_web_repli": true}
 
+// clesSauvegardes : module Sauvegardes décoché (SPEC § 236.9), envoyé
+// seulement aux agents Windows qui annoncent la capacité « sauvegardes ».
+var clesSauvegardes = map[string]bool{"sans_sauvegardes": true}
+
 // clesProxy : proxy sortant (SPEC § 174), envoyé seulement aux agents qui
 // annoncent la capacité « proxy ».
 var clesProxy = map[string]bool{"proxy": true}
@@ -152,6 +156,11 @@ func clesInconnues(capacites string) map[string]bool {
 	}
 	if !ACapacite(capacites, protocole.CapaciteProxy) {
 		for k := range clesProxy {
+			out[k] = true
+		}
+	}
+	if !ACapacite(capacites, protocole.CapaciteSauvegardes) {
+		for k := range clesSauvegardes {
 			out[k] = true
 		}
 	}

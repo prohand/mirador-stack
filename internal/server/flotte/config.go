@@ -208,6 +208,13 @@ func ConfigMachine(ctx context.Context, db *sql.DB, machine int64) (doc []byte, 
 			}
 		}
 	}
+	// Module Sauvegardes décoché (SPEC § 236.9) : posé ici seulement, jamais
+	// saisi à la main ; l'agent Windows ne lit plus les journaux de Windows
+	// Server Backup et de Veeam.
+	delete(fusion, "sans_sauvegardes")
+	if typeMachine != "collecteur" && SauvegardesCoupees(ctx, db) {
+		fusion["sans_sauvegardes"] = json.RawMessage("true")
+	}
 	// Collecteur (SPEC § 23.13) : la liste de ses équipements est posée par
 	// le serveur (rattachements de l'interface), jamais saisie à la main.
 	if typeMachine == "collecteur" {

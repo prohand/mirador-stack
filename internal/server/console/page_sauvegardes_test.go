@@ -54,6 +54,29 @@ func TestPageSauvegardes(t *testing.T) {
 		// Datastore PBS.
 		{et("mirador_pbs_datastore_octets", "instance", "pbs1", "datastore", "principal", "type", "total"), constante(1 << 40)},
 		{et("mirador_pbs_datastore_octets", "instance", "pbs1", "datastore", "principal", "type", "libre"), constante(400 << 30)},
+		// Datastore sur S3 : le cache local se remplit (1 Mo de moins toutes
+		// les 30 s) ; pas de « plein dans » (retour du 17/12).
+		{et("mirador_pbs_datastore_octets", "instance", "pbs1", "datastore", "s3-offsite", "type", "total"), constante(16 << 30)},
+		{et("mirador_pbs_datastore_octets", "instance", "pbs1", "datastore", "s3-offsite", "type", "libre"), func(k int) float64 { return float64(10<<30) - float64(k)*(1<<20) }},
+		{et("mirador_pbs_datastore_s3", "instance", "pbs1", "datastore", "s3-offsite"), constante(1)},
+		// Entretien du datastore principal : nettoyage réussi, vérification
+		// en échec ; rangés dans Stockage, jamais proposés comme sauvegardes.
+		{et("mirador_tache_fin_timestamp_seconds", "instance", "pbs1", "source", "pbs", "tache", "garbage_collection principal"), constante(fin)},
+		{et("mirador_tache_code", "instance", "pbs1", "source", "pbs", "tache", "garbage_collection principal"), constante(0)},
+		{et("mirador_tache_fin_timestamp_seconds", "instance", "pbs1", "source", "pbs", "tache", "verificationjob principal:v-1"), constante(fin)},
+		{et("mirador_tache_code", "instance", "pbs1", "source", "pbs", "tache", "verificationjob principal:v-1"), constante(1)},
+		// Groupes PBS (dernière copie par VM, SPEC § 236.10) : vm/101 dans
+		// deux datastores, ct/105 en retard (2 jours), host/nas à jour.
+		{et("mirador_pbs_groupe_derniere_timestamp_seconds", "instance", "pbs1", "datastore", "principal", "groupe", "vm/101"), constante(fin)},
+		{et("mirador_pbs_groupe_instantanes", "instance", "pbs1", "datastore", "principal", "groupe", "vm/101"), constante(7)},
+		{et("mirador_pbs_groupe_info", "instance", "pbs1", "datastore", "principal", "groupe", "vm/101", "notes", "base"), constante(1)},
+		{et("mirador_pbs_groupe_derniere_timestamp_seconds", "instance", "pbs1", "datastore", "s3-offsite", "groupe", "vm/101"), constante(fin - 3600)},
+		{et("mirador_pbs_groupe_derniere_timestamp_seconds", "instance", "pbs1", "datastore", "principal", "groupe", "ct/105"), constante(float64(m.Add(-48 * time.Hour).Unix()))},
+		{et("mirador_pve_invite_info", "instance", "pve1", "id", "105", "type", "lxc", "nom", "dns", "noeud", "pve1"), constante(1)},
+		{et("mirador_pbs_groupe_derniere_timestamp_seconds", "instance", "pbs1", "datastore", "principal", "groupe", "host/nas"), constante(fin)},
+		// Le même, sans la série s3 (agent plus ancien) : prévision gardée.
+		{et("mirador_pbs_datastore_octets", "instance", "pbs1", "datastore", "local2", "type", "total"), constante(16 << 30)},
+		{et("mirador_pbs_datastore_octets", "instance", "pbs1", "datastore", "local2", "type", "libre"), func(k int) float64 { return float64(10<<30) - float64(k)*(1<<20) }},
 	})
 	ctx := context.Background()
 	if err := taches.Suivre(ctx, b.db, taches.Tache{Source: "pve", Machine: "pve1", Nom: "vzdump", Marge: time.Hour, Gravite: "critical"}, m.Add(-48*time.Hour)); err != nil {
@@ -77,10 +100,25 @@ func TestPageSauvegardes(t *testing.T) {
 		"Veeam Agent", ">Veeam<", // journal Windows
 		"Machines sans aucune sauvegarde connue", "srv-07", // couverture
 		"pbs1 / principal", "61 %", // stockage
+		"pbs1 / s3-offsite</strong> <span class=\"pastille\"", "cache S3", "cache local :", "sans objet (cache vidé par PBS)",
 		"Par site", "Paris", "Lyon", "1 en échec",
 	} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("page : %q absent", attendu)
+		}
+	}
+	// Prévision « plein dans » : pour local2 seulement, pas pour le cache S3.
+	if n := strings.Count(page, `<span class="texte-erreur">environ `); n != 1 {
+		t.Errorf("prévisions de remplissage : %d, attendu 1 (local2)", n)
+	}
+	// Ligne « principal » : vérification en échec, nettoyage OK.
+	if i := strings.Index(page, "<strong>pbs1 / principal"); i < 0 || !strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille erreur">en échec</span>`) ||
+		!strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille ok">OK</span>`) {
+		t.Error("stockage : vérification et nettoyage absents de la ligne du datastore")
+	}
+	for _, absent := range []string{"garbage_collection", "verificationjob"} {
+		if strings.Contains(page, absent) {
+			t.Errorf("entretien PBS proposé comme sauvegarde : %q", absent)
 		}
 	}
 	for _, absent := range []string{"certbot.timer", ">switch<"} {
@@ -98,6 +136,42 @@ func TestPageSauvegardes(t *testing.T) {
 				t.Errorf("couverture : %s signalée à tort", n)
 			}
 		}
+	}
+	// Dernière copie par VM ou machine : problèmes d'abord (web2 en échec
+	// via vzdump, ct/105 en retard), puis vm/101 avec deux copies.
+	if i := strings.Index(page, `id="copies"`); i < 0 {
+		t.Error("section « Dernière copie par VM ou machine » absente")
+	} else {
+		bloc := page[i:]
+		bloc = bloc[:strings.Index(bloc, "</section>")]
+		w, d, v := strings.Index(bloc, "vm/102</strong> web2"), strings.Index(bloc, "ct/105</strong> dns"), strings.Index(bloc, "vm/101</strong> base")
+		if w < 0 || d < 0 || v < 0 || !(w < d && d < v) {
+			t.Errorf("copies : ordre ou noms faux (%d %d %d)", w, d, v)
+		}
+		for _, attendu := range []string{"dernier essai en échec", "en retard", "pbs1 / principal", "pbs1 / s3-offsite", `<td class="nombre">2</td>`, "host/nas</strong> nas", "Dernière copie par VM ou machine (4)", "2 à regarder"} {
+			if !strings.Contains(bloc, attendu) {
+				t.Errorf("copies : %q absent", attendu)
+			}
+		}
+	}
+	// Recherche : ne garde que la VM cherchée.
+	if _, p, _ := b.get(c, "/backups?q=dns"); strings.Contains(p, "vm/101</strong>") || !strings.Contains(p, "ct/105</strong>") {
+		t.Error("copies : recherche")
+	}
+	// Rapport de la semaine (SPEC § 236.10) : contenu.
+	txt := b.c.texteRapportSauv(ctx, m)
+	for _, attendu := range []string{"💾 mirador · sauvegardes, semaine du", "❌ En échec : 1 (pve1 · vzdump)",
+		"🖥️ VM ou machines sans copie récente : 2 (vm/102 web2, ct/105 dns)", "🚫 Sans aucune sauvegarde : 1 (srv-07)",
+		"📦 Stockage à regarder :", "vérification en échec", "🗄️ Base du serveur mirador : la base du serveur n'est pas sauvegardée"} {
+		if !strings.Contains(txt, attendu) {
+			t.Errorf("rapport : %q absent\n%s", attendu, txt)
+		}
+	}
+	if strings.Contains(txt, "Rien à signaler") {
+		t.Errorf("rapport : « rien à signaler » malgré les échecs\n%s", txt)
+	}
+	if !strings.Contains(page, `id="rapport"`) || !strings.Contains(page, "chaque lundi à 08:30") {
+		t.Error("rapport : réglage absent de la page")
 	}
 	// Filtre « en problème » : l'échec reste, le fichier OK disparaît.
 	_, page, _ = b.get(c, "/backups?filtre=probleme")
@@ -150,6 +224,48 @@ func TestPageSauvegardes(t *testing.T) {
 	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"couverture"}, "actif": {"0"}})
 	if _, page, _ = b.get(c, "/backups"); !strings.Contains(page, "Recherche des machines sans sauvegarde désactivée") {
 		t.Error("couverture : désactivation ignorée")
+	}
+	// Rapport : envoi le jour réglé, une seule fois ; désactivable ; coupé
+	// avec le module.
+	var envois []string
+	b.c.informer = func(_ context.Context, groupe, texte string) bool { envois = append(envois, groupe); return true }
+	lm := m.In(fuseau.Load())
+	jour := int(lm.Weekday())
+	if jour == 0 {
+		jour = 7
+	}
+	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"rapport"}, "actif": {"1"}, "jour": {strconv.Itoa(jour)}, "heure": {"00:00"}})
+	if r := b.c.lireRapportSauv(ctx); !r.Actif || r.Jour != jour || r.Heure != "00:00" {
+		t.Fatalf("rapport : réglage non enregistré : %+v", r)
+	}
+	b.c.tourRapportSauv(ctx, m)
+	b.c.tourRapportSauv(ctx, m.Add(time.Minute))
+	if len(envois) != 1 || envois[0] != groupeRapportSauv {
+		t.Fatalf("rapport : envois %v, attendu 1", envois)
+	}
+	_, _ = b.db.Exec(`DELETE FROM reglages WHERE cle = ?`, cleRapportSauvDernier)
+	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"rapport"}, "jour": {strconv.Itoa(jour)}, "heure": {"00:00"}}) // case décochée
+	if b.c.lireRapportSauv(ctx).Actif {
+		t.Fatal("rapport : désactivation ignorée")
+	}
+	b.c.tourRapportSauv(ctx, m)
+	if len(envois) != 1 {
+		t.Fatalf("rapport désactivé envoyé : %v", envois)
+	}
+	if _, page, _ = b.get(c, "/backups"); !strings.Contains(page, `<span class="pastille">désactivé</span>`) {
+		t.Error("rapport : « désactivé » absent de la page")
+	}
+	_ = b.c.ecrireRapportSauv(ctx, ReglageResume{Actif: true, Jour: jour, Heure: "00:00"}, "test", "", m)
+	_ = b.c.ecrireModules(ctx, ReglagesModules{Caches: []string{cleModuleSauvegardes}}, "test", "", m)
+	b.c.tourRapportSauv(ctx, m)
+	if len(envois) != 1 {
+		t.Fatalf("rapport envoyé module coupé : %v", envois)
+	}
+	_ = b.c.ecrireModules(ctx, ReglagesModules{}, "test", "", m)
+	// Envoyer maintenant.
+	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"rapport-essai"}})
+	if len(envois) != 2 {
+		t.Fatalf("rapport : « Envoyer maintenant » ignoré : %v", envois)
 	}
 	// Liste des mots : « copie » ajouté, la tâche « copie-nuit » devient une sauvegarde.
 	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"mots"}, "mots": {"copie\nrestic"}})
@@ -212,5 +328,72 @@ func TestPingCompatible(t *testing.T) {
 	// La page montre la taille et le nombre de fichiers du dernier signal.
 	if _, page, _ := b.get(c, "/backups"); !strings.Contains(page, "10 octets") || !strings.Contains(page, "3 fichiers") {
 		t.Errorf("taille ou fichiers absents :\n%s", extrait(page, "Copie NAS"))
+	}
+}
+
+// Module Sauvegardes (SPEC § 236.9) : décoché, plus de page (404 avec le
+// lien vers les réglages), ni d'entrée de menu, ni de formulaire ; les VM
+// sans sauvegarde reviennent dans Tâches planifiées.
+func TestModuleSauvegardes(t *testing.T) {
+	b := nouveauBanc(t)
+	b.metriquesSimulees(t, []serieTest{{[]string{"__name__", "mirador_pve_invite_sans_sauvegarde", "instance", "proxmox", "id", "200", "type", "qemu", "nom", "pbs"}, constante(1)}})
+	b.machinesApprouvees(t, "proxmox")
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	modules := func(sauvegardes bool) {
+		t.Helper()
+		v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_docker": {"1"}, "module_schema": {"1"}}
+		if sauvegardes {
+			v.Set("module_sauvegardes", "1")
+		}
+		if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+			t.Fatalf("modules : %d", code)
+		}
+	}
+	// Coché d'office.
+	if code, corps, _ := b.get(cl, "/backups"); code != http.StatusOK || !strings.Contains(corps, `href="/backups"`) {
+		t.Fatalf("module coché d'office : %d", code)
+	}
+	if _, corps, _ := b.get(cl, "/tasks"); strings.Contains(corps, "VM et conteneurs sans sauvegarde planifiée") {
+		t.Error("module coché : bloc des VM encore dans Tâches planifiées")
+	}
+
+	modules(false)
+	code, corps, _ := b.get(cl, "/backups")
+	if code != http.StatusNotFound || !strings.Contains(corps, "Le module Sauvegardes est désactivé") || !strings.Contains(corps, `href="/settings/interface#modules"`) {
+		t.Fatalf("module décoché : %d", code)
+	}
+	if strings.Contains(corps, `href="/backups"`) {
+		t.Error("module décoché : entrée encore dans le menu")
+	}
+	if code, _, _ := b.post(cl, "/backups", url.Values{"csrf": {b.csrf(cl, "/tasks")}, "action": {"couverture"}, "actif": {"0"}}); code != http.StatusNotFound {
+		t.Errorf("module décoché : formulaire %d", code)
+	}
+	if _, corps, _ := b.get(cl, "/tasks"); !strings.Contains(corps, "VM et conteneurs sans sauvegarde planifiée") || !strings.Contains(corps, `value="exclure_vm"`) {
+		t.Error("module décoché : bloc des VM absent de Tâches planifiées")
+	}
+	if b.c.nbSauvegardesEnProbleme(t.Context(), time.Now()) != 0 {
+		t.Error("module décoché : compteur calculé")
+	}
+
+	modules(true)
+	if code, _, _ := b.get(cl, "/backups"); code != http.StatusOK {
+		t.Errorf("module recoché : %d", code)
+	}
+}
+
+// Réussies sur 24 h : la dernière exécution compte même si l'historique ne
+// l'a pas encore notée, et une seule fois.
+func TestAvecDerniere(t *testing.T) {
+	m := time.Unix(1_000_000, 0)
+	hist := []taches.Execution{{Fin: m.Add(-26 * time.Hour)}}
+	if n := reussies24(avecDerniere(hist, taches.Releve{Fin: m.Add(-2 * time.Hour)}), m); n != 1 {
+		t.Errorf("dernière absente de l'historique : %d", n)
+	}
+	hist = append(hist, taches.Execution{Fin: m.Add(-2 * time.Hour)})
+	if n := reussies24(avecDerniere(hist, taches.Releve{Fin: m.Add(-2 * time.Hour)}), m); n != 1 {
+		t.Errorf("dernière déjà notée : %d", n)
+	}
+	if n := reussies24(avecDerniere(nil, taches.Releve{Fin: m.Add(-time.Hour), Code: 1}), m); n != 0 {
+		t.Errorf("dernière en échec : %d", n)
 	}
 }
