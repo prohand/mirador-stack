@@ -18,6 +18,8 @@ type programmes interface {
 	// iptablesInput : « iptables -S » (toutes les chaînes de la table
 	// filter : politique d'INPUT et règles de journalisation).
 	iptablesInput() ([]byte, error)
+	// ip6tablesInput : « ip6tables -S » (même chose pour IPv6, SPEC § 229).
+	ip6tablesInput() ([]byte, error)
 	// nftRuleset : « nft list ruleset ».
 	nftRuleset() ([]byte, error)
 	// smartScan : « smartctl --scan-open --json ».
@@ -28,9 +30,10 @@ type programmes interface {
 
 // Chemins figés (Debian / Ubuntu).
 const (
-	cheminIptables = "/usr/sbin/iptables"
-	cheminNft      = "/usr/sbin/nft"
-	cheminSmartctl = "/usr/sbin/smartctl"
+	cheminIptables  = "/usr/sbin/iptables"
+	cheminIp6tables = "/usr/sbin/ip6tables"
+	cheminNft       = "/usr/sbin/nft"
+	cheminSmartctl  = "/usr/sbin/smartctl"
 )
 
 var errAbsent = errors.New("programme absent")
@@ -43,6 +46,10 @@ func programmesReels() programmes { return programmesSysteme{delai: time.Minute}
 
 func (p programmesSysteme) iptablesInput() ([]byte, error) {
 	return p.lancer(cheminIptables, "-S")
+}
+
+func (p programmesSysteme) ip6tablesInput() ([]byte, error) {
+	return p.lancer(cheminIp6tables, "-S")
 }
 
 func (p programmesSysteme) nftRuleset() ([]byte, error) {

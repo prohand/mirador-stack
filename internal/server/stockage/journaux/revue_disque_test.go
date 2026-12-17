@@ -211,7 +211,8 @@ func TestRevueSegmentAbandonne(t *testing.T) {
 	if err := m.Vider(); err != nil {
 		t.Fatal(err)
 	}
-	segs, err := m.Segments()
+	segs, lib, err := m.Segments()
+	lib()
 	if err != nil || len(segs) != 2 || segs[0].Nom != "2026110912.seg" || segs[1].Nom != "2026110912-2.seg" {
 		t.Fatalf("segments : %+v %v", segs, err)
 	}
@@ -234,7 +235,9 @@ func TestRevueSegmentAbandonne(t *testing.T) {
 	if err := m.Vider(); err != nil {
 		t.Fatal(err)
 	}
-	if segs, _ := m.Segments(); len(segs) != 2 {
+	segs, lib, _ = m.Segments()
+	lib()
+	if len(segs) != 2 {
 		t.Fatalf("un nouveau segment créé au lieu de continuer « -2 » : %+v", segs)
 	}
 	if !m.PlusAncien().Equal(t0) {

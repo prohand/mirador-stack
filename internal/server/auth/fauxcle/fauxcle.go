@@ -99,9 +99,11 @@ func (c *Cle) cose() []byte {
 		e := big.NewInt(int64(k.E)).Bytes()
 		return table(entier(1), entier(3), entier(3), entier(-257), entier(-1), octets(k.N.Bytes()), entier(-2), octets(e))
 	case *ecdsa.PublicKey:
-		x, y := make([]byte, 32), make([]byte, 32)
-		k.X.FillBytes(x)
-		k.Y.FillBytes(y)
+		b, err := k.Bytes() // 0x04 ‖ X ‖ Y (X/Y dépréciés)
+		if err != nil || len(b) != 65 {
+			return nil
+		}
+		x, y := b[1:33], b[33:]
 		return table(entier(1), entier(2), entier(3), entier(-7), entier(-1), entier(1), entier(-2), octets(x), entier(-3), octets(y))
 	}
 	return nil

@@ -7,6 +7,7 @@ import (
 	"math"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/notif"
 	"net/url"
 	"sort"
 	"strings"
@@ -184,6 +185,21 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		add(aRegarder{Classe: "info", Icone: "machines", Puce: "bleu", Court: tr("machine en attente"), Titre: trf("%d machine(s) en attente d'approbation", d.EnAttente),
 			Texte: tr("elles n'envoient rien tant qu'elles ne sont pas approuvées"), Lien: "/machines#attente", Action: tr("Examiner")})
 	}
+	// Silences de plus de 7 jours en cours (SPEC § 224.16) : un silence
+	// oublié cache des pannes.
+	if ss, err := notif.ListerSilences(ctx, c.db, false, t); err == nil {
+		n, plusLong := 0, 0
+		for _, s := range ss {
+			if s.Long() && !t.Before(s.Debut) {
+				n++
+				plusLong = max(plusLong, s.Jours())
+			}
+		}
+		if n > 0 {
+			add(aRegarder{Classe: "info", Icone: "horloge", Puce: "bleu", Court: tr("silence long"), Titre: trf("%d silence(s) de plus de 7 jours", n),
+				Texte: trf("le plus long : %d jours · un silence oublié cache des pannes", plusLong), Lien: "/mute", Action: tr("Voir")})
+		}
+	}
 	if len(d.Canaux) == 0 {
 		add(aRegarder{Classe: "info", Icone: "courrier", Puce: "bleu", Court: tr("aucun canal"), Titre: tr("Aucun canal de notification"),
 			Texte: tr("les alertes ne partent nulle part"), Lien: "/settings/notifications", Action: tr("Configurer")})
@@ -200,12 +216,16 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		}
 		r.Bandeau = bandeauAccueil{Classe: "erreur", Titre: titre,
 			Texte: noms(muettes) + modeOmbreL(lg, d.Mode), Lien: "/machines?filtre=problemes", Action: tr("Voir les machines")}
+		// Pas trois fois la même chose (SPEC § 224.2) : le bandeau le dit,
+		// la ligne « N machines muettes » quitte « À regarder ».
+		r.Regarder = sansPremierSi(r.Regarder, "machines")
 	case d.Critiques > 0:
 		r.Bandeau = bandeauAccueil{Classe: "erreur", Titre: trf("%d alerte(s) critique(s) en cours", d.Critiques),
 			Texte: tr("voir la liste des alertes en cours plus bas") + modeOmbreL(lg, d.Mode), Lien: "/alerts", Action: tr("Voir les alertes")}
 	case len(r.Regarder) > 0 && r.Regarder[0].Classe == "erreur":
 		x := r.Regarder[0]
 		r.Bandeau = bandeauAccueil{Classe: "attention", Titre: x.Titre, Texte: x.Texte, Lien: x.Lien, Action: x.Action}
+		r.Regarder = r.Regarder[1:] // déjà dans le bandeau (SPEC § 224.2)
 	// Retour du 25/11 (SPEC § 127) : « Tout va bien » s'affichait avec des
 	// avertissements en cours ou des pastilles orange ou rouges.
 	case d.Avertissements > 0:
@@ -295,6 +315,15 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		r.ChaleurCPU = &h
 	}
 	return r
+}
+
+// sansPremierSi : retire la première ligne de « À regarder » si son icône
+// est celle donnée (la ligne reprise par le bandeau du haut).
+func sansPremierSi(l []aRegarder, icone string) []aRegarder {
+	if len(l) > 0 && l[0].Icone == icone {
+		return l[1:]
+	}
+	return l
 }
 
 // resumeAvertissementsL : « Service en échec (vps-web) · Disque bientôt

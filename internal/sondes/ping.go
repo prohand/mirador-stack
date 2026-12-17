@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"syscall"
 	"time"
 
 	"golang.org/x/net/icmp"
@@ -50,7 +51,14 @@ func PingAdresse(ctx context.Context, ip net.IP) error {
 	}
 	c, err := icmp.ListenPacket(reseau, ecoute)
 	if err != nil {
-		return fmt.Errorf("%w : %w", ErrPingSansDroits, err)
+		// Revue du 16/12, SPEC § 230.3 : « sans droits » seulement pour un
+		// vrai refus du noyau (EACCES, EPERM). Un manque passager (trop de
+		// fichiers ouverts, mémoire) n'arrête plus le scan ping de l'IPAM
+		// avec un message faux sur les droits.
+		if errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM) {
+			return fmt.Errorf("%w : %w", ErrPingSansDroits, err)
+		}
+		return fmt.Errorf("ping : ouverture du socket : %w", err)
 	}
 	defer c.Close()
 	fin, ok := ctx.Deadline()

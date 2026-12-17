@@ -143,9 +143,11 @@ func (l *Lien) boucleDirect(ctx context.Context) {
 		}
 		echecs = 0
 		reste, err := strconv.Atoi(resp.Header.Get(protocole.EnteteDirect))
-		reseau, web := protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
-		l.directReseau.Store(reseau)
-		l.directWeb.Store(web)
+		// modeReseau : nom distinct de la fonction « reseau » du début
+		// (revue du 16/12 : l'une masquait l'autre dans la boucle).
+		modeReseau, modeWeb := protocole.LireModeDirect(resp.Header.Get(protocole.EnteteDirectMode))
+		l.directReseau.Store(modeReseau)
+		l.directWeb.Store(modeWeb)
 		l.directFiltre.Store(filtreRequetes(resp.Header))
 		if err != nil || reste <= 0 {
 			l.Journal.Debug("direct : fin")

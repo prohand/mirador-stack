@@ -5,7 +5,6 @@ package journaux
 import (
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"hash/crc32"
 	"hash/fnv"
 	"io"
@@ -337,5 +336,3 @@ func peutContenir(k int, b []byte, mot string) bool {
 	}
 	return true
 }
-
-func erreurf(format string, a ...any) error { return fmt.Errorf("journaux : "+format, a...) }

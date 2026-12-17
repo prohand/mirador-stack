@@ -44,9 +44,11 @@ func TestFiltrerContient(t *testing.T) {
 		{"check nouveau trop tôt : il attend", []config.Check{a, b},
 			etatContient{Le: t0.Unix(), Valeurs: map[string]string{cleContient(a): "x"}}, t0.Add(59 * time.Minute),
 			[]bool{true, false}, []string{"x", "y"}, t0.Unix(), true},
-		{"après une heure : accepté", []config.Check{checkHTTPContient("a", "z"), b},
+		// Revue du 16/12, SPEC § 230 : un seul changement par heure, le
+		// premier de la liste ; le check nouveau attend l'heure suivante.
+		{"après une heure : un changement accepté", []config.Check{checkHTTPContient("a", "z"), b},
 			etatContient{Le: t0.Unix(), Valeurs: map[string]string{cleContient(a): "x"}}, t0.Add(time.Hour),
-			[]bool{true, true}, []string{"z", "y"}, t0.Add(time.Hour).Unix(), false},
+			[]bool{true, false}, []string{"z", "y"}, t0.Add(time.Hour).Unix(), true},
 		{"cible changée = changement", []config.Check{{Type: "http", Nom: "a", Cible: "http://169.254.169.254/", Contient: "x"}},
 			etatContient{Le: t0.Unix(), Valeurs: map[string]string{cleContient(a): "x"}}, t0.Add(time.Minute),
 			[]bool{false}, []string{"x"}, t0.Unix(), true},

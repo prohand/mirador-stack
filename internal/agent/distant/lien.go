@@ -11,10 +11,10 @@ import (
 	"io"
 	"log/slog"
 	"math/rand/v2"
+	"mirador-stack/internal/atomique"
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"reflect"
 	"runtime"
 	"strings"
@@ -129,8 +129,10 @@ type Lien struct {
 	directFiltre atomic.Pointer[protocole.FiltreDirect]
 	// HeuresWeb, HeuresWebRecues : classements horaires du trafic web à
 	// envoyer après un battement (SPEC § 219, lot 3) ; nil : rien.
+	// HeuresWebRecues reçoit les envois arrivés (ou refusés) eux-mêmes,
+	// retirés par identité (revue du 16/12, SPEC § 230.3).
 	HeuresWeb       func() []protocole.TraficWebHeure
-	HeuresWebRecues func(n int)
+	HeuresWebRecues func([]protocole.TraficWebHeure)
 	// sansHeuresWeb : le serveur ne connaît pas les classements horaires.
 	sansHeuresWeb atomic.Bool
 	// ErreursWeb, GarderErreursWeb : 5xx gardées 24 h par le serveur (SPEC
@@ -585,24 +587,14 @@ func (l *Lien) appliquer(d *ConfigDistante) bool {
 // modifiée (relance sur place, sans passer par systemd).
 const RaisonConfiguration = "configuration modifiée"
 
-// EnregistrerConfig garde le document reçu (0600, écriture atomique).
+// EnregistrerConfig garde le document reçu (0600, écriture atomique avec
+// fsync : paquet atomique, revue du 16/12).
 func EnregistrerConfig(chemin string, d *ConfigDistante) error {
 	brut, err := json.Marshal(d)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(chemin), ".config-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(brut); err != nil {
-		return errors.Join(err, tmp.Close())
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), chemin)
+	return atomique.Ecrire(chemin, brut, 0o600)
 }
 
 // ConfigAuDemarrage : configuration locale complétée par la dernière

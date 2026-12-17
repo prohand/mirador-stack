@@ -78,6 +78,26 @@ type ligneReseauIpam struct {
 	DHCP string // « 192.168.10.100 à 192.168.10.199 »
 	// Manuel : créé à la main (SPEC § 165), supprimable.
 	Manuel bool
+	// Type (SPEC § 229) : Genre (lan, dmz, internet ; vide : inconnu),
+	// GenreTexte (« LAN »…), Choisi : à la main ; GenreAuto : deviné
+	// (formulaire). Globale : préfixe public (2a01:…), le type y compte.
+	Genre, GenreTexte, GenreAuto string
+	Choisi, Globale              bool
+}
+
+// genresIpam : libellés des types de sous-réseau (SPEC § 229).
+var genresIpam = []struct{ Cle, Texte string }{
+	{ipam.GenreLAN, "LAN"}, {ipam.GenreDMZ, "DMZ"}, {ipam.GenreInternet, "Internet"},
+}
+
+// texteGenre : « LAN », « DMZ », « Internet », « inconnu ».
+func texteGenre(lg i18n.Langue, g string) string {
+	for _, x := range genresIpam {
+		if x.Cle == g {
+			return i18n.T(lg, x.Texte)
+		}
+	}
+	return i18n.T(lg, "inconnu")
 }
 
 type ligneAdresseIpam struct {
@@ -89,7 +109,9 @@ type ligneAdresseIpam struct {
 	Conflit, Inconnue, Libre bool
 	// Reseau : sous-réseau de l'adresse (liste « Toutes les adresses »).
 	Reseau, ReseauLien string
-	Publique           bool // adresse publique (étiquette dans la colonne Réseau)
+	// Expo : privee, globale (IP publique d'un sous-réseau LAN : « IPv6
+	// globale »), publique (« IP publique ») ; SPEC § 229. Colonne Réseau.
+	Expo, ExpoTexte string
 	// MachineConnue : la machine existe encore dans le parc (lien vers sa
 	// fiche) ; sinon son nom seul, « (absente) ». SPEC § 182 (revue de
 	// l'interface du 10/12) : liens morts vers nvr, proxy, pihole…
@@ -207,7 +229,8 @@ func (c *Console) pageIpam(q *req) {
 	d.Sources = c.sourcesIpam(q, reg, d.Etat)
 	d.Hors, d.Publiques = len(donnees.HorsReseau()), len(donnees.Publiques())
 	for _, a := range donnees.Toutes() {
-		if !ipam.Privee(a.IP) {
+		// IPv6 globales du LAN à part (SPEC § 229) : pas « publiques ».
+		if donnees.Exposition(a.IP) == ipam.ExpoPublique {
 			d.ToutesPubliques++
 		}
 	}
@@ -349,7 +372,9 @@ func (c *Console) sourcesIpam(q *req, reg ipam.Reglages, e ipam.Etat) []sourceIp
 func ligneReseau(lg i18n.Langue, r ipam.Reseau) ligneReseauIpam {
 	l := ligneReseauIpam{Prefixe: r.Prefixe.String(), Lien: "/ipam/subnet?p=" + url.QueryEscape(r.Prefixe.String()),
 		Nom: r.Nom, Site: r.Site, IPv6: r.Taille < 0, Pct: r.Pct, Libres: strings.Replace(r.PremieresLibres, " à ", i18n.T(lg, " à "), 1),
-		Inconnues: r.Inconnues, Conflits: r.Conflits, VLAN: r.VLAN, Manuel: r.Manuel}
+		Inconnues: r.Inconnues, Conflits: r.Conflits, VLAN: r.VLAN, Manuel: r.Manuel,
+		Genre: r.GenreEffectif(), GenreTexte: texteGenre(lg, r.GenreEffectif()), GenreAuto: texteGenre(lg, r.GenreAuto),
+		Choisi: r.Genre != "", Globale: !ipam.Privee(r.Prefixe.Addr())}
 	if r.DHCPDebut != "" {
 		l.DHCP = r.DHCPDebut + i18n.T(lg, " à ") + r.DHCPFin
 	}
@@ -434,6 +459,8 @@ type donneesIpamReseau struct {
 	ChoixSources       []choixIpam
 	ChoixTypes         []choixIpam
 	ChoixVLAN          []choixIpam
+	// ChoixGenres : type du sous-réseau (SPEC § 229), formulaire admin.
+	ChoixGenres []choixIpam
 }
 
 // sourcesFiltre : filtre « Vue par » de la liste de toutes les adresses.
@@ -470,7 +497,7 @@ func (c *Console) pageIpamReseau(q *req) {
 		donneesToutes = donnees
 		d.Toutes, d.Autres, d.Prefixe, d.Nom = true, true, "toutes", q.T("Toutes les adresses")
 		d.Source, d.VLAN, d.Type = u.Get("src"), u.Get("vlan"), u.Get("type")
-		for _, x := range []choixIpam{{Valeur: "privees", Nom: q.T("Privées")}, {Valeur: "publiques", Nom: q.T("Publiques")}} {
+		for _, x := range []choixIpam{{Valeur: "privees", Nom: q.T("Privées")}, {Valeur: "globales", Nom: q.T("IPv6 globales du LAN")}, {Valeur: "publiques", Nom: q.T("Publiques")}} {
 			x.Coche = x.Valeur == d.Type
 			d.ChoixTypes = append(d.ChoixTypes, x)
 		}
@@ -525,6 +552,9 @@ func (c *Console) pageIpamReseau(q *req) {
 		d.Prefixe, d.Nom, d.NomTrouve, d.Note, d.Site = p.String(), det.Nom, det.NomTrouve, det.Note, det.Site
 		d.IPv6, d.Reseau = !p.Addr().Is4(), ligneReseau(q.l, det.Reseau)
 		d.Cellules, d.SansPlan = plan(q.l, p, as)
+		for _, g := range genresIpam {
+			d.ChoixGenres = append(d.ChoixGenres, choixIpam{Valeur: g.Cle, Nom: q.T(g.Texte), Coche: g.Cle == det.Genre})
+		}
 	}
 	base := url.Values{"p": {d.Prefixe}}
 	if d.Source != "" {
@@ -592,7 +622,15 @@ func (c *Console) pageIpamReseau(q *req) {
 				// page du sous-réseau (avant ancresUniques).
 				l.Reseau, l.ReseauLien = r.Prefixe.String(), "/ipam/subnet?p="+url.QueryEscape(r.Prefixe.String())+"#"+l.Ancre
 			}
-			l.Publique = !ipam.Privee(a.IP)
+			l.Expo = donneesToutes.Exposition(a.IP)
+			switch {
+			case l.Expo == ipam.ExpoGlobale && a.IP.Is6():
+				l.ExpoTexte = q.T("IPv6 globale")
+			case l.Expo == ipam.ExpoGlobale:
+				l.ExpoTexte = q.T("IP publique (LAN)")
+			case l.Expo == ipam.ExpoPublique:
+				l.ExpoTexte = q.T("IP publique")
+			}
 		}
 		d.Lignes = append(d.Lignes, l)
 	}
@@ -608,11 +646,12 @@ func (c *Console) pageIpamReseau(q *req) {
 	c.rendre(q, "ipam-reseau", premierNonVide(d.Nom, d.Prefixe), "ipam", d)
 }
 
-// garderToutes : filtres « source », « VLAN » et « type » (privées /
-// publiques) de la liste de toutes les adresses (valeurs inconnues : pas de
-// filtre).
+// garderToutes : filtres « source », « VLAN » et « type » (privées,
+// IPv6 globales du LAN, publiques : SPEC § 229) de la liste de toutes les
+// adresses (valeurs inconnues : pas de filtre).
 func garderToutes(a ipam.Adresse, source, vlan, typ string, d *ipam.Donnees) bool {
-	if (typ == "publiques" && ipam.Privee(a.IP)) || (typ == "privees" && !ipam.Privee(a.IP)) {
+	types := map[string]string{"privees": ipam.ExpoPrivee, "globales": ipam.ExpoGlobale, "publiques": ipam.ExpoPublique}
+	if e, ok := types[typ]; ok && d.Exposition(a.IP) != e {
 		return false
 	}
 	for _, s := range sourcesFiltre {
@@ -823,7 +862,19 @@ func (c *Console) postIpamReseau(q *req) {
 		c.retour(q, "/ipam", nil, "sous-réseau supprimé")
 		return
 	}
-	n, err := ipam.LireNouveauReseau(f.texte("prefixe"), f.texte("nom"), f.texte("vlan"), f.texte("site"))
+	if f.texte("action") == "genre" {
+		c.postIpamGenre(q, f)
+		return
+	}
+	// Champs « reseau_* » du formulaire (gardés après un refus, SPEC
+	// § 230.3) ; les anciens noms restent lus.
+	champ := func(nom string) string {
+		if v := f.texte("reseau_" + nom); v != "" {
+			return v
+		}
+		return f.texte(nom)
+	}
+	n, err := ipam.LireNouveauReseau(champ("prefixe"), champ("nom"), champ("vlan"), champ("site"))
 	if err != nil {
 		c.retour(q, "/ipam#ajout-reseau", err, "")
 		return
@@ -852,6 +903,52 @@ func (c *Console) postIpamReseau(q *req) {
 		return
 	}
 	c.retour(q, "/ipam/subnet?p="+url.QueryEscape(n.Prefixe.String()), nil, "sous-réseau créé")
+}
+
+// postIpamGenre : type d'un sous-réseau choisi à la main (SPEC § 229) ;
+// vide : automatique. Audit dans la même transaction.
+func (c *Console) postIpamGenre(q *req, f champs) {
+	ctx := q.r.Context()
+	p, err := netip.ParsePrefix(f.texte("prefixe"))
+	if err != nil || p != p.Masked() {
+		c.retour(q, "/ipam", errors.New("sous-réseau attendu"), "")
+		return
+	}
+	retour := "/ipam/subnet?p=" + url.QueryEscape(p.String())
+	genre := f.texte("genre")
+	if !ipam.GenreValide(genre) {
+		c.retour(q, retour, ipam.ErrGenre, "")
+		return
+	}
+	// Sous-réseau inconnu de l'IPAM : refusé (revue du 16/12, SPEC § 230.2 :
+	// sinon une ligne sans page restait en base et s'appliquait plus tard).
+	var connu int
+	_ = c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ipam_reseaux WHERE prefixe = ?`, p.String()).Scan(&connu)
+	if connu == 0 && genre != "" {
+		c.retour(q, "/ipam", errors.New("sous-réseau inconnu de l'IPAM"), "")
+		return
+	}
+	var avant string
+	_ = c.db.QueryRowContext(ctx, `SELECT genre FROM ipam_genres WHERE prefixe = ?`, p.String()).Scan(&avant)
+	if avant == genre {
+		c.retour(q, retour, nil, "type inchangé")
+		return
+	}
+	tx, err := c.db.BeginTx(ctx, nil)
+	if err == nil {
+		err = errors.Join(ipam.EcrireGenre(ctx, tx, p, genre, q.qui(), q.t),
+			Auditer(ctx, tx, q.qui(), "ipam_reseau_type", p.String(), avant, genre, q.ip.String(), q.t))
+		if err == nil {
+			err = tx.Commit()
+		} else {
+			_ = tx.Rollback()
+		}
+	}
+	if err != nil {
+		c.retour(q, retour, err, "")
+		return
+	}
+	c.retour(q, retour, nil, "type enregistré")
 }
 
 // --- Réglages ---------------------------------------------------------------------------

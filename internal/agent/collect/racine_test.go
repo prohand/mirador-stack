@@ -20,7 +20,8 @@ func TestRacine(t *testing.T) {
 	res := &racine.Resultat{
 		Version:    "test",
 		Horodatage: t0,
-		PareFeu:    &racine.PareFeu{Outil: "iptables", Politique: "DROP", Regles: 3},
+		PareFeu: &racine.PareFeu{Outil: "iptables", Politique: "DROP", Regles: 3,
+			IPv6: &racine.PolitiqueIP{Outil: "ip6tables", Politique: "ACCEPT"}},
 		Smart: []racine.Disque{{Nom: "sda", SanteOK: &vrai, Temperature: &temp, HeuresMarche: &heures,
 			ReserveNVMe: &reserve, Attributs: map[string]int64{"Reallocated_Sector_Ct": 8}}},
 		Certificats: &racine.Certificats{Trouves: 1, Erreurs: 1, Liste: []racine.Certificat{
@@ -35,6 +36,7 @@ func TestRacine(t *testing.T) {
 	verifier(t, p, map[string]float64{
 		"node_firewall_input_policy_drop|tool=iptables|policy=DROP":                                                      1,
 		"node_firewall_input_rules|tool=iptables|policy=DROP":                                                            3,
+		"node_firewall6_input_rules|tool=ip6tables|policy=ACCEPT":                                                        0,
 		"smartctl_device_smart_status|device=sda":                                                                        1,
 		"smartctl_device_temperature|device=sda|temperature_type=current":                                                38,
 		"smartctl_device_power_on_seconds|device=sda":                                                                    41000 * 3600,

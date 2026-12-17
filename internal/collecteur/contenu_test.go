@@ -43,10 +43,11 @@ func TestGardeContenuDelai(t *testing.T) {
 	if len(eff) != 2 {
 		t.Fatalf("sonde DNS nouvelle non mise de côté : %+v", eff)
 	}
-	// Une heure après le changement accepté : tout passe, puis le délai
-	// repart.
+	// Une heure après le changement accepté : un seul motif passe (le
+	// premier de la liste), les autres attendent leur tour (revue du 16/12,
+	// SPEC § 230 : chaque motif compte).
 	eff, revoir = g.appliquer([]essais.Sonde{page2, simple, json, dns}, h.Add(61*time.Minute))
-	if len(eff) != 4 || eff[0].Contenu != "secret=b" || !revoir.IsZero() {
+	if len(eff) != 2 || eff[0].Contenu != "secret=b" || !revoir.Equal(h.Add(121*time.Minute)) {
 		t.Fatalf("après une heure : %+v %v", eff, revoir)
 	}
 	page3 := page2
@@ -55,10 +56,19 @@ func TestGardeContenuDelai(t *testing.T) {
 	if eff[0].Contenu != "secret=b" {
 		t.Fatalf("deuxième changement trop tôt accepté : %q", eff[0].Contenu)
 	}
+	// Heure suivante : la sonde JSON ; puis la sonde DNS.
+	eff, revoir = g.appliquer([]essais.Sonde{page2, simple, json, dns}, h.Add(122*time.Minute))
+	if len(eff) != 3 || eff[2].Nom != "api" || !revoir.Equal(h.Add(182*time.Minute)) {
+		t.Fatalf("deuxième heure : %+v %v", eff, revoir)
+	}
+	eff, revoir = g.appliquer([]essais.Sonde{page2, simple, json, dns}, h.Add(183*time.Minute))
+	if len(eff) != 4 || !revoir.IsZero() {
+		t.Fatalf("troisième heure : %+v %v", eff, revoir)
+	}
 	// Valeur JSON changée : c'est aussi un changement de motif.
 	json2 := json
 	json2.ValeurJSON = "x"
-	eff, _ = g.appliquer([]essais.Sonde{page2, simple, json2, dns}, h.Add(80*time.Minute))
+	eff, _ = g.appliquer([]essais.Sonde{page2, simple, json2, dns}, h.Add(190*time.Minute))
 	if eff[2].Nom != "api" || eff[2].ValeurJSON != "" {
 		t.Fatalf("valeur JSON changée trop tôt : %+v", eff[2])
 	}

@@ -37,8 +37,8 @@ func TestPageSondes(t *testing.T) {
 		champs.Set("csrf", b.csrf(cl, "/probes"))
 		champs.Set("action", "ajouter")
 		champs.Set("code", b.code(secret))
-		_, corps, _ := b.post(cl, "/probes", champs)
-		_, corps, _ = b.get(cl, "/probes")
+		b.post(cl, "/probes", champs)
+		_, corps, _ := b.get(cl, "/probes")
 		return corps
 	}
 	ajouter(url.Values{"nom": {"Nextcloud"}, "type": {"http"}, "cible": {"https://cloud.exemple.fr/status.php"}, "depuis": {"serveur"},

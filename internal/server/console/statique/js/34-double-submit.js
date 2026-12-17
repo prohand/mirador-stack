@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ===== js/33-double-submit.js : double envoi évité (doit rester la dernière partie).
+// ===== js/34-double-submit.js : double envoi évité (doit rester la dernière partie).
 // Partie de mirador.js : collée à la suite des autres au démarrage du
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 

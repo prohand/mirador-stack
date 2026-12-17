@@ -54,6 +54,15 @@ type Message struct {
 	// Causes : cause racine de conteneurs en boucle portée par l'alerte
 	// (SPEC § 220), par empreinte des étiquettes.
 	Causes map[uint64]Cause
+	// Raisons : raison précise par alerte (sonde : « délai dépassé »,
+	// SPEC § 224.9), remplie juste avant l'envoi.
+	Raisons map[uint64]string
+	// Instables : alertes ouvertes et fermées en boucle → nombre de débuts
+	// dans l'heure (SPEC § 224.12), dit une fois.
+	Instables map[uint64]int
+	// Fois : nombre d'autres passages en alerte de la même alerte (règle et
+	// machine) ces 7 derniers jours (SPEC § 224.15).
+	Fois map[uint64]int
 }
 
 // Nb : nombre d'alertes dans le message.
@@ -279,6 +288,16 @@ func Texte(m *Message, o Mise) string {
 		if a.AvecProcedure && a.ID > 0 && o.Lien != "" {
 			b.WriteString(e(i18n.T(l, "📝 Procédure : voir l'alerte")) + "\n")
 		}
+		if n := m.Instables[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.12
+			b.WriteString(e("〰️ "+i18n.Tf(l, "Instable : ouverte %d fois en 1 h. Ses prochaines fermetures et réouvertures sont tues ; sa fin sera annoncée après %s de calme.",
+				n, dureeL(l, InstableCalme))) + "\n")
+		}
+		if n := m.Fois[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.15
+			b.WriteString(e("🔂 "+dejaVue(l, n)) + "\n")
+		}
+		if r := m.Raisons[a.Etiquettes.Hash()]; r != "" { // SPEC § 224.9
+			b.WriteString(e("🔎 "+i18n.Tf(l, "Raison : %s", r)) + "\n")
+		}
 		if ch := m.Changements[a.Etiquettes.Hash()]; ch != "" {
 			b.WriteString(e("🔧 "+ch) + "\n")
 		}
@@ -297,8 +316,13 @@ func Texte(m *Message, o Mise) string {
 		if machine == "" {
 			machine = "-"
 		}
-		fmt.Fprintf(&b, "%s · %s\n", code(machine), e(i18n.Tf(l, "depuis %s (%s) · valeur %s",
-			dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)), valeur(a.Valeur))))
+		if a.SansValeur { // règle oui/non : « valeur 0 » ne dit rien (SPEC § 224.10)
+			fmt.Fprintf(&b, "%s · %s\n", code(machine), e(i18n.Tf(l, "depuis %s (%s)",
+				dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)))))
+		} else {
+			fmt.Fprintf(&b, "%s · %s\n", code(machine), e(i18n.Tf(l, "depuis %s (%s) · valeur %s",
+				dateCourte(l, depuis.In(o.Fuseau)), dureeL(l, m.Le.Sub(depuis)), valeur(a.Valeur))))
+		}
 		if a.AcquitteePar != "" {
 			fmt.Fprintf(&b, "✔ %s\n", e(i18n.Tf(l, "acquittée par %s", a.AcquitteePar)))
 		}
@@ -320,7 +344,18 @@ func Texte(m *Message, o Mise) string {
 		if !a.ActiveLe.IsZero() {
 			duree = " (" + i18n.Tf(l, "durée %s", dureeL(l, a.Fin.Sub(a.ActiveLe))) + ")"
 		}
-		fmt.Fprintf(&b, "%s · %s%s\n\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree)
+		pic := ""
+		if a.AuDessus && !a.SansValeur && a.ValeurMax > a.ValeurDebut { // pire moment (SPEC § 224.15)
+			pic = " · " + i18n.Tf(l, "pic %s", valeur(a.ValeurMax))
+		}
+		fmt.Fprintf(&b, "%s · %s%s%s\n", code(machine), i18n.Tf(l, "fin %s", dateCourte(l, a.Fin.In(o.Fuseau))), duree, e(pic))
+		if n := m.Fois[a.Etiquettes.Hash()]; n > 0 {
+			b.WriteString(e("🔂 "+dejaVue(l, n)) + "\n")
+		}
+		if n := m.Instables[a.Etiquettes.Hash()]; n > 0 { // SPEC § 224.12
+			b.WriteString(e("〰️ "+i18n.Tf(l, "Était instable (%d ouvertures en 1 h), calme depuis %s.", n, dureeL(l, InstableCalme))) + "\n")
+		}
+		b.WriteString("\n")
 	}
 	if m.Dependantes > 0 {
 		fmt.Fprintf(&b, "%s\n", e(accordL(l, m.Dependantes,
@@ -477,4 +512,12 @@ func avantBaliseOuverte(s string) string {
 		s = s[:pile[0].pos]
 	}
 	return s
+}
+
+// dejaVue : « déjà vue 1 fois ces 7 derniers jours ».
+func dejaVue(l i18n.Langue, n int) string {
+	if n == 1 {
+		return i18n.T(l, "Déjà vue 1 fois ces 7 derniers jours")
+	}
+	return i18n.Tf(l, "Déjà vue %d fois ces 7 derniers jours", n)
 }

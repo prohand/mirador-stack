@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"syscall"
 	"time"
 
 	"mirador-stack/internal/agent/config"
@@ -33,6 +34,19 @@ const (
 // pinger : un écho vers une adresse (remplacé dans les tests : le socket
 // « ping » n'est pas permis partout).
 var pinger = essais.PingAdresse
+
+// sansDroits : le noyau refuse le socket « ping » (EACCES, EPERM :
+// réglage net.ipv4.ping_group_range) ; aucun ping ne passera.
+//
+// Revue du 16/12, SPEC § 230.3 : essais.PingAdresse marquait
+// ErrPingSansDroits TOUTE erreur d'ouverture du socket ; un manque passager
+// (trop de fichiers ouverts, mémoire) arrêtait le scan entier avec un
+// message faux sur les droits. PingAdresse ne la marque plus que pour
+// EACCES/EPERM (vérifié ici aussi) ; une autre erreur ne compte que pour
+// son adresse.
+func sansDroits(err error) bool {
+	return errors.Is(err, essais.ErrPingSansDroits) && (errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM))
+}
 
 // Scanner : pingue chaque adresse (Simultanes à la fois, Attente chacune)
 // et renvoie celles qui répondent, dans l'ordre de la liste. Socket « ping »
@@ -59,7 +73,7 @@ func Scanner(ctx context.Context, adresses []netip.Addr) ([]netip.Addr, error) {
 					repond[i] = true // une case par adresse : pas de partage
 					continue
 				}
-				if errors.Is(err, essais.ErrPingSansDroits) {
+				if sansDroits(err) {
 					mu.Lock()
 					echecPP = err
 					mu.Unlock()

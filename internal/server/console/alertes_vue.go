@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
 
@@ -361,7 +362,7 @@ func compatible(serie, alerte labels.Labels) int {
 	n := 0
 	ok := true
 	serie.Range(func(l labels.Label) {
-		if l.Name == labels.MetricName {
+		if l.Name == string(model.MetricNameLabel) {
 			return
 		}
 		if v := alerte.Get(l.Name); v != "" {
@@ -429,39 +430,9 @@ func (c *Console) courbeAlerteJSON(ctx context.Context, expr, nom string, alerte
 }
 
 // uniteDeRegle : unité devinée d'après le nom de la métrique suivie.
-// regleOuiNon : règle dont la valeur ne dit rien : sans comparaison
-// (absent(), « unless », « or » de plusieurs conditions), ou comparée par
-// == à un nombre (« … == 1 », « up == 0 » : la valeur est toujours ce
-// nombre), ou à time() (la valeur est une date d'échéance). « != 0 » garde
-// sa valeur (code de sortie d'une tâche). SPEC § 192.
-func regleOuiNon(expr string) bool {
-	e, err := alertes.AnalyserExpr(expr)
-	if err != nil {
-		return false // illisible : on montre la valeur plutôt que rien
-	}
-	for {
-		switch x := e.(type) {
-		case *parser.ParenExpr:
-			e = x.Expr
-			continue
-		case *parser.BinaryExpr:
-			if x.Op == parser.LAND || x.Op == parser.LUNLESS {
-				e = x.LHS
-				continue
-			}
-			if x.Op.IsComparisonOperator() {
-				// « échéance < time() » : la valeur est une date (1,8 G
-				// secondes), pas une mesure.
-				if f, ok := x.RHS.(*parser.Call); ok && f.Func.Name == "time" {
-					return true
-				}
-				_, nombre := x.RHS.(*parser.NumberLiteral)
-				return nombre && x.Op == parser.EQLC
-			}
-		}
-		return true // pas de comparaison : la règle dit seulement oui ou non
-	}
-}
+// regleOuiNon : voir alertes.ExprOuiNon (déplacée le 16/12 : le moteur
+// s'en sert aussi pour les messages, SPEC § 224.10).
+func regleOuiNon(expr string) bool { return alertes.ExprOuiNon(expr) }
 
 // Unité de la valeur d'une alerte, pour l'historique (SPEC § 192). Une
 // règle de modèle compare sa valeur à un paramètre du modèle

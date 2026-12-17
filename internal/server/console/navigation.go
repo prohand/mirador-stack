@@ -63,19 +63,27 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 	case "deliveries":
 		fil = []lienFil{l("Alertes", "/alerts"), l("Envois", "/deliveries")}
 	case "containers":
-		fil = []lienFil{l("Conteneurs", "/containers")}
+		// Conteneurs, Applications, Tâches : rangées sous Machines dans le
+		// menu (SPEC § 226.8), le fil suit le même ordre (226.9).
+		fil = []lienFil{l("Machines", "/machines"), l("Conteneurs", "/containers")}
 		if len(s) >= 3 {
 			fil = append(fil, machine(s[1])) // la machine du conteneur
 		}
 	case "applications":
-		fil = []lienFil{l("Applications", "/applications")}
+		fil = []lienFil{l("Machines", "/machines"), l("Applications", "/applications")}
 	case "probes":
 		fil = []lienFil{l("Sondes", "/probes")}
 	case "tasks":
-		fil = []lienFil{l("Tâches planifiées", "/tasks")}
+		fil = []lienFil{l("Machines", "/machines"), l("Tâches planifiées", "/tasks")}
 	case "rules":
-		if s[1] == "edit" { // Nouvelle règle et Modifications : onglets de Règles
+		switch s[1] {
+		case "edit": // une règle (sans onglets : SPEC § 227.2)
 			fil = []lienFil{l("Règles", "/rules")}
+		case "except": // machines exclues : Règles › la règle
+			fil = []lienFil{l("Règles", "/rules")}
+			if len(s) >= 3 {
+				fil = append(fil, lienFil{q.T(libelleRegle(s[2])), "/rules/edit/" + url.PathEscape(s[2])})
+			}
 		}
 	case "dashboards":
 		fil = []lienFil{l("Tableaux", "/dashboards")}

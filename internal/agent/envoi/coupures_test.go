@@ -68,7 +68,7 @@ func TestCoupures(t *testing.T) {
 		h.avancer(2 * time.Minute)
 		c.Noter(nil)
 	}
-	c.Recues(1)
+	c.Recues(c.Finies()[:1])
 	if n := len(c.Finies()); n != 3 {
 		t.Errorf("%d coupures après Recues(1), 3 attendues", n)
 	}
@@ -84,7 +84,7 @@ func TestCoupures(t *testing.T) {
 	// Coupures nil : sans effet.
 	var rien *Coupures
 	rien.Noter(errors.New("x"))
-	rien.Recues(3)
+	rien.Recues(nil)
 	if rien.Finies() != nil {
 		t.Error("nil")
 	}
@@ -155,8 +155,10 @@ func TestExpediteurNoteCoupures(t *testing.T) {
 	f.Ajouter([]byte("lot invalide"))
 	attendre(t, func() bool { return e.Rejetes.Load() == 1 })
 	h.avancer(10 * time.Minute)
-	f.Ajouter([]byte("lot"))
+	// Réponse changée AVANT l'ajout (sinon, machine chargée, le lot
+	// pouvait partir encore en 400 et être rejeté : test instable).
 	reponse.Store(http.StatusNoContent)
+	f.Ajouter([]byte("lot"))
 	attendre(t, func() bool { return e.Envoyes.Load() == 2 })
 	if n := len(c.Finies()); n != 1 {
 		t.Errorf("lot rejeté compté comme coupure : %d", n)

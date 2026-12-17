@@ -1254,9 +1254,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		d.Puces = append(d.Puces, puce(xf, yy, lf, accorderTexteL(q.l, q.Tf("%d client(s) Wi-Fi", n)), "", "wifi", e.lien("p:"+a.cle, "")))
 		yy += pasPuce
 	}
-	for _, l := range tronc(nx+14, y+hNoeud, ys, hPuce, classesTronc) {
-		d.Liens = append(d.Liens, l)
-	}
+	d.Liens = append(d.Liens, tronc(nx+14, y+hNoeud, ys, hPuce, classesTronc)...)
 	if len(enfants) == 0 {
 		return yy
 	}
@@ -1280,9 +1278,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	for i := range xs {
 		xs[i] += decal
 	}
-	for _, li := range bus(xd, y+hNoeud, yEnf-14, yEnf, xs, func(i int) string { return classeLien(enfants[i].lien) }) {
-		d.Liens = append(d.Liens, li)
-	}
+	d.Liens = append(d.Liens, bus(xd, y+hNoeud, yEnf-14, yEnf, xs, func(i int) string { return classeLien(enfants[i].lien) })...)
 	bas := yEnf
 	cx = x + decal
 	for i, en := range enfants {

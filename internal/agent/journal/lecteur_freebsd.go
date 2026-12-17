@@ -61,6 +61,7 @@ func NewLecteur(opt Options) *Lecteur {
 func (l *Lecteur) Tourner(ctx context.Context, traiter func(*Entree)) {
 	depuisFin := l.curseur == ""
 	debut := time.Now()
+	defer l.suivi.fermer()
 	signale := false
 	for ctx.Err() == nil {
 		if err := l.passage(depuisFin, debut, traiter); err != nil {
@@ -81,21 +82,18 @@ func (l *Lecteur) Tourner(ctx context.Context, traiter func(*Entree)) {
 	l.EnregistrerCurseur(true)
 }
 
-func (l *Lecteur) passage(depuisFin bool, debut time.Time, traiter func(*Entree)) error {
-	f, err := os.Open(l.suivi.chemin)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	var inode uint64
+// inodeFichier : numéro d'inode d'un fichier ouvert (0 si inconnu).
+func inodeFichier(info os.FileInfo) uint64 {
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		inode = st.Ino
+		return st.Ino
 	}
-	lignes, err := l.suivi.lire(f, inode, info.Size(), depuisFin)
+	return 0
+}
+
+func (l *Lecteur) passage(depuisFin bool, debut time.Time, traiter func(*Entree)) error {
+	// Fichier gardé ouvert d'un passage à l'autre : à la rotation, la fin
+	// de l'ancien est lue avant le nouveau (revue du 16/12, voir passer).
+	lignes, err := l.suivi.passer(inodeFichier, depuisFin)
 	if err != nil {
 		return err
 	}
@@ -132,14 +130,16 @@ func (l *Lecteur) EnregistrerCurseur(force bool) {
 		l.mu.Unlock()
 		return
 	}
-	l.curseurEcrit, l.ecritLe = c, time.Now()
+	// Prochain essai dans 5 min (ou à l'arrêt) même si celui-ci échoue.
+	l.ecritLe = time.Now()
 	l.mu.Unlock()
-	tmp := l.opt.FichierCurseur + ".tmp"
-	if err := os.WriteFile(tmp, []byte(c+"\n"), 0o600); err != nil {
+	if err := ecrireCurseur(l.opt.FichierCurseur, c); err != nil {
 		l.opt.Journal.Warn("position du syslog non enregistrée", "erreur", err)
 		return
 	}
-	if err := os.Rename(tmp, l.opt.FichierCurseur); err != nil {
-		l.opt.Journal.Warn("position du syslog non enregistrée", "erreur", err)
-	}
+	// Revue du 16/12, SPEC § 230.3 : retenue comme écrite seulement après
+	// le renommage réussi (voir ecrireCurseur).
+	l.mu.Lock()
+	l.curseurEcrit = c
+	l.mu.Unlock()
 }

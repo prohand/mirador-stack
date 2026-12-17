@@ -152,3 +152,87 @@
   nav.addEventListener("dragend", function () { if (glisse) { glisse.classList.remove("glisse"); glisse = null; } });
 })();
 
+
+// Groupes repliables (SPEC § 226.8) : un clic sur le titre d'un groupe
+// (Supervision, Réseau, Configuration) cache ses entrées ; l'entrée de la
+// page en cours reste visible. Choix gardé dans le navigateur ; « Réseau »
+// est replié d'office pour que le menu tienne sans défiler.
+(function () {
+  var nav = document.querySelector("[data-menu-principal]");
+  if (!nav) { return; }
+  var cle = "mirador-menu-plies";
+  // Défaut : Réseau replié ; sur un écran bas (portable 1366×768),
+  // Configuration aussi (l'entrée de la page en cours reste visible).
+  var defaut = window.innerHeight < 860 && window.innerWidth > 640 ? ["g-1", "g-2"] : ["g-1"];
+  function lire() {
+    try { var v = window.localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; }
+  }
+  function appliquer(plies) {
+    Array.prototype.forEach.call(nav.querySelectorAll("[data-groupe]"), function (g) {
+      var id = g.getAttribute("data-groupe"), plie = plies.indexOf(id) >= 0;
+      nav.classList.toggle("plie-" + id, plie);
+      var b = g.querySelector("button");
+      if (b) { b.setAttribute("aria-expanded", plie ? "false" : "true"); }
+    });
+  }
+  var plies = lire();
+  if (!Array.isArray(plies)) { plies = defaut.slice(); }
+  appliquer(plies);
+  nav.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".groupe-bascule");
+    if (!b || nav.classList.contains("edition")) { return; }
+    var id = b.parentNode.getAttribute("data-groupe"), i = plies.indexOf(id);
+    if (i >= 0) { plies.splice(i, 1); } else { plies.push(id); }
+    try { window.localStorage.setItem(cle, JSON.stringify(plies)); } catch (x) { /* stockage refusé */ }
+    appliquer(plies);
+  });
+})();
+
+// Sous-entrées de Machines repliables (SPEC § 226.13) : une flèche à droite
+// de « Machines » cache ou montre Conteneurs, Tâches et Applications. Le
+// bouton est posé à côté du lien (pas dedans : un bouton dans un lien n'est
+// pas permis) et placé par-dessus son bord droit ; l'entrée de la page en
+// cours et celles qui ont un compteur restent visibles. Choix gardé dans le navigateur ; dépliées par défaut.
+(function () {
+  var nav = document.querySelector("[data-menu-principal]");
+  var lien = nav && nav.querySelector('a[data-cle="machines"]');
+  if (!lien || !nav.querySelector("a.sous-entree")) { return; }
+  var appli = document.getElementById("appli");
+  var cle = "mirador-menu-sous";
+  var plie = false;
+  try { plie = window.localStorage.getItem(cle) === "1"; } catch (e) { /* stockage refusé */ }
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "deplier-sous";
+  b.title = T("Afficher ou masquer Conteneurs, Tâches et Applications");
+  b.setAttribute("aria-label", b.title);
+  b.innerHTML = '<svg class="icone" aria-hidden="true"><use href="#i-chevron"></use></svg>';
+  lien.classList.add("a-sous");
+  nav.appendChild(b);
+  // Place le bouton sur le bord droit du lien ; caché si le lien l'est
+  // (groupe replié, entrée masquée, menu réduit aux icônes, édition).
+  function placer() {
+    var cache = !lien.offsetParent || nav.classList.contains("edition") || (appli && appli.classList.contains("replie") && !appli.classList.contains("ouvert"));
+    b.hidden = cache;
+    if (cache) { return; }
+    b.style.top = (lien.offsetTop + (lien.offsetHeight - 28) / 2) + "px";
+    b.style.left = (lien.offsetLeft + lien.offsetWidth - 30) + "px";
+  }
+  function appliquer() {
+    nav.classList.toggle("plie-sous", plie);
+    b.setAttribute("aria-expanded", plie ? "false" : "true");
+    placer();
+  }
+  b.addEventListener("click", function () {
+    plie = !plie;
+    try { window.localStorage.setItem(cle, plie ? "1" : "0"); } catch (e) { /* stockage refusé */ }
+    appliquer();
+  });
+  // Tout changement de taille du menu (groupe replié, menu ouvert au
+  // téléphone, fenêtre redimensionnée, édition) replace le bouton.
+  if (window.ResizeObserver) { new ResizeObserver(placer).observe(nav); }
+  window.addEventListener("resize", placer);
+  new MutationObserver(placer).observe(nav, { attributes: true, attributeFilter: ["class"] });
+  if (appli) { new MutationObserver(placer).observe(appli, { attributes: true, attributeFilter: ["class"] }); }
+  appliquer();
+})();

@@ -25,7 +25,7 @@ func TestProchainControleEtReveil(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, iv := m.ProchainControle("Docker")
-	if iv != 15*time.Second || p.IsZero() || p.Sub(time.Now()) > 15*time.Second {
+	if iv != 15*time.Second || p.IsZero() || time.Until(p) > 15*time.Second {
 		t.Errorf("prochain contrôle : %v (intervalle %v)", p, iv)
 	}
 	if p, iv := m.ProchainControle("Inconnue"); !p.IsZero() || iv != 0 {

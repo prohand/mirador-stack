@@ -508,15 +508,35 @@ type reseauTrouve struct {
 // (« ens18 de ansible », demande du 13/12) ; le schéma et l'IPAM montrent
 // alors le préfixe, et un nom vient d'une étendue DHCP ou d'une note.
 func reseauxDe(vues []vue) []reseauTrouve {
-	locales := map[string]bool{} // machines qui ont une adresse privée
+	// Machine « du réseau local » pour ce préfixe (revue du 16/12, SPEC
+	// § 230.3) : une IPv4 privée sur la MÊME interface, ou aucune IPv4
+	// publique du tout (machine derrière la box). Avant, n'importe quelle
+	// IPv4 privée comptait : un VPS avec un tunnel (wg0 en 10.x) faisait
+	// garder le réseau public de son hébergeur. Les ponts Docker et LXD
+	// sont déjà écartés à la lecture (interfacesVirtuelles).
+	type cleIf struct{ machine, iface string }
+	privees, publiques4 := map[cleIf]bool{}, map[string]bool{}
 	for _, v := range vues {
-		if v.source == SourceAgent && privee(v.ip) {
-			locales[v.machine] = true
+		if v.source != SourceAgent || !v.ip.Unmap().Is4() {
+			continue
 		}
+		if privee(v.ip) {
+			privees[cleIf{v.machine, v.iface}] = true
+		} else {
+			publiques4[v.machine] = true
+		}
+	}
+	avecPrivee := map[string]bool{}
+	for c := range privees {
+		avecPrivee[c.machine] = true
+	}
+	locale := func(v vue) bool {
+		return privees[cleIf{v.machine, v.iface}] || (avecPrivee[v.machine] && !publiques4[v.machine])
 	}
 	type acc struct {
 		machines map[string]bool
 		site     string
+		locale   bool // une machine du réseau local y est (voir locale)
 	}
 	par := map[netip.Prefix]*acc{}
 	for _, v := range vues {
@@ -533,29 +553,20 @@ func reseauxDe(vues []vue) []reseauTrouve {
 			par[p] = a
 		}
 		a.machines[v.machine] = true
+		a.locale = a.locale || locale(v)
 		if a.site == "" {
 			a.site = v.site
 		}
 	}
 	var out []reseauTrouve
 	for p, a := range par {
-		if !privee(p.Addr()) && len(a.machines) < 2 && !unLocal(a.machines, locales) {
+		if !privee(p.Addr()) && len(a.machines) < 2 && !a.locale {
 			continue
 		}
 		out = append(out, reseauTrouve{p: p, site: a.site})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].p.String() < out[j].p.String() })
 	return out
-}
-
-// unLocal : l'une des machines a-t-elle une adresse privée ?
-func unLocal(machines map[string]bool, locales map[string]bool) bool {
-	for m := range machines {
-		if locales[m] {
-			return true
-		}
-	}
-	return false
 }
 
 // virtuelle : nom d'un pont interne (Docker, LXD…), voir interfacesVirtuelles.

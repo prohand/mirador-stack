@@ -57,6 +57,9 @@ type Reglages struct {
 	// Destinataires : prévenus en plus pour les alertes d'un site ou d'un
 	// groupe (SPEC § 205).
 	Destinataires []Destinataire `json:"destinataires,omitempty"`
+	// Condense : alertes « info » réunies en un message par jour (SPEC
+	// § 224.13). Absent = désactivé.
+	Condense *Condense `json:"condense,omitempty"`
 }
 
 // ReglagesDefaut : repris d'alertmanager.yml (SPEC § 4.7) ; mode ombre tant
@@ -138,6 +141,11 @@ func (r *Reglages) Valider() error {
 	errs = append(errs, r.Canaux.Valider(r.Mode == Actif || r.Canaux.Secours != ""))
 	if r.HeuresCalmes != nil {
 		if err := r.HeuresCalmes.Valider(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if r.Condense != nil {
+		if err := r.Condense.Valider(); err != nil {
 			errs = append(errs, err)
 		}
 	}

@@ -7,7 +7,7 @@
 <label>{{t "Recherche"}} <input name="q" value="{{$d.F.Recherche}}" maxlength="100" size="22" placeholder="{{t "machine, règle, modèle…"}}"></label>
 <label class="case"><input type="checkbox" name="auto" value="1"{{if $d.F.Auto}} checked{{end}}> {{t "Montrer les actions automatiques"}}</label>
 <label class="case"><input type="checkbox" name="sensibles" value="1"{{if $d.F.Sensibles}} checked{{end}}> {{t "Sensibles seulement"}}</label>
-<button>{{t "Filtrer"}}</button>
+<button class="secondaire">{{t "Filtrer"}}</button>
 </form></section>
 {{if $d.Lignes}}<div class="defile"><table class="table-audit" data-cartes><thead><tr><th>{{t "Heure"}}</th><th>{{t "Catégorie"}}</th><th>{{t "Ce qui a été fait"}}</th><th>{{t "Qui"}}</th><th></th></tr></thead><tbody>
 {{range $d.Lignes}}{{if .Jour}}<tr class="jour-audit"><th colspan="5">{{.Jour}}</th></tr>{{end}}

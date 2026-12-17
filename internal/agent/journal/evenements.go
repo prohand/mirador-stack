@@ -104,3 +104,63 @@ func messageEvenement(id uint16, texte string) string {
 	}
 	return m
 }
+
+// Texte d'un événement (EvtFormatMessage, en caractères UTF-16).
+const (
+	// texteGarde : taille du tampon gardé entre deux événements.
+	texteGarde = 2048
+	// texteMaxEvenement : au-delà, le texte n'est pas lu (2 Mio de tampon
+	// pendant un instant au plus).
+	texteMaxEvenement = 1 << 20
+)
+
+// tailleTexte : tampon à prévoir quand EvtFormatMessage répond « tampon
+// trop petit » pour un texte de utilise caractères UTF-16 ; faux s'il ne
+// faut pas le lire.
+//
+// Revue du 16/12, SPEC § 230.3 : un texte de plus de 32 Ki caractères
+// (tailleMaxMessage × 2) était rendu VIDE. Windows ne remplit pas un
+// tampon trop petit : il est donc lu en entier (jusqu'à 1 Mi caractères),
+// puis coupé (voir texteLu et messageEvenement).
+func tailleTexte(utilise uint32) (int, bool) {
+	if utilise == 0 || utilise > texteMaxEvenement {
+		return 0, false
+	}
+	return int(utilise), true
+}
+
+// texteLu : la partie du tampon à convertir en texte (utilise caractères
+// écrits par Windows), coupée à tailleMaxMessage caractères : le message
+// envoyé en garde au plus tailleMaxMessage octets.
+func texteLu(tampon []uint16, utilise uint32) []uint16 {
+	return tampon[:min(int(utilise), len(tampon), tailleMaxMessage)]
+}
+
+// lotEvenements : un appel à EvtNext. rendus : événements du lot (déjà
+// transmis ou comptés illisibles) ; numero : le plus grand numéro vu ;
+// fini : plus d'événement à lire.
+type lotEvenements func() (rendus int, numero uint64, fini bool, err error)
+
+// parcourir lit des lots jusqu'à la fin ou maxi événements. Rend le plus
+// grand numéro vu (dernier au moins), le nombre d'événements lus et
+// l'erreur d'un lot.
+//
+// Revue du 16/12, SPEC § 230.3 : même en cas d'erreur, le numéro des
+// événements déjà transmis est rendu ; l'appelant le retient (fixer) AVANT
+// de rendre l'erreur. Avant, une erreur au milieu du tour faisait relire
+// au tour suivant tout ce qui avait déjà été envoyé (doublons).
+func parcourir(dernier uint64, maxi int, lot lotEvenements) (uint64, int, error) {
+	lus := 0
+	for lus < maxi {
+		n, numero, fini, err := lot()
+		dernier = max(dernier, numero)
+		lus += n
+		if err != nil {
+			return dernier, lus, err
+		}
+		if fini || n == 0 {
+			break
+		}
+	}
+	return dernier, lus, nil
+}

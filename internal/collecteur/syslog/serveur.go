@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mirador-stack/internal/collecteur/debit"
 	"net"
 	"net/netip"
 	"sync"
@@ -304,16 +305,43 @@ func (s *Serveur) servir(ctx context.Context, c *tls.Conn, machine string, ip ne
 	var tampon []byte
 	for {
 		_ = c.SetReadDeadline(time.Now().Add(DelaiInactivite))
-		trame, err := LireTrameDans(r, tampon)
+		trame, vides, err := lireTrameVides(r, tampon)
 		tampon = trame[:0]
+		if vides > 0 {
+			s.compterVides(machine, ip, vides)
+		}
 		if err != nil {
 			if errors.Is(err, ErrTrame) {
 				s.refus[RefusTrame].Add(1)
 			}
 			return
 		}
-		s.recevoir(machine, ip, trame)
+		if len(trame) > 0 {
+			s.recevoir(machine, ip, trame)
+		}
 	}
+}
+
+// compterVides : n lignes vides reçues prennent chacune un jeton du débit
+// de l'émetteur, comme un message (revue du 16/12, SPEC § 230.3). Ni
+// envoyées ni comptées en refus : ce ne sont pas des messages.
+func (s *Serveur) compterVides(machine string, ip netip.Addr, n int) {
+	maintenant := s.opt.Maintenant()
+	for range n {
+		if !s.prendreDebit(machine, ip, maintenant) {
+			return // seau vide : inutile d'insister
+		}
+	}
+}
+
+// prendreDebit : un jeton du débit de l'émetteur : celui de son adresse
+// s'il est déclaré par une plage (un hôte bavard ne mange plus le débit des
+// autres hôtes de la plage), puis celui de l'équipement.
+func (s *Serveur) prendreDebit(machine string, ip netip.Addr, maintenant time.Time) bool {
+	if s.plage(machine) && !s.prendreSource(ip, maintenant) {
+		return false
+	}
+	return s.seau(machine).prendre(maintenant)
 }
 
 // recevoir : un message lu (débit, filterlog, format, heure). ip : adresse
@@ -322,6 +350,13 @@ func (s *Serveur) recevoir(machine string, ip netip.Addr, trame []byte) {
 	maintenant := s.opt.Maintenant()
 	m, ok := Analyser(trame)
 	if !ok {
+		// Revue du 16/12, SPEC § 230.3 : une ligne refusée prend aussi un
+		// jeton du débit (avant : gratuite, un flot de lignes illisibles
+		// échappait à la limite). Au-delà du débit, comptée en « debit ».
+		if !s.prendreDebit(machine, ip, maintenant) {
+			s.refus[RefusDebit].Add(1)
+			return
+		}
 		s.refus[RefusFormat].Add(1)
 		return
 	}
@@ -344,13 +379,8 @@ func (s *Serveur) recevoir(machine string, ip netip.Addr, trame []byte) {
 			return
 		}
 	}
-	// Plage : seau de l'adresse d'abord (un hôte bavard ne mange plus le
-	// débit des autres hôtes de la plage), puis celui de l'équipement.
-	if s.plage(machine) && !s.prendreSource(ip, maintenant) {
-		s.refus[RefusDebit].Add(1)
-		return
-	}
-	if !s.seau(machine).prendre(maintenant) {
+	// Plage : seau de l'adresse d'abord, puis celui de l'équipement.
+	if !s.prendreDebit(machine, ip, maintenant) {
 		s.refus[RefusDebit].Add(1)
 		return
 	}
@@ -393,19 +423,21 @@ func (s *Serveur) Etat() Etat {
 
 // --- Débit par équipement (seau à jetons) ------------------------------------
 
+// seau : seau à jetons commun (paquet debit) avec son verrou (partagé
+// entre les connexions).
 type seau struct {
-	mu            sync.Mutex
-	jetons        float64
-	debit, rafale float64
-	dernier       time.Time
+	mu sync.Mutex
+	b  debit.Seau
 }
+
+func nouveauSeau(debitS, rafale float64) *seau { return &seau{b: debit.Nouveau(debitS, rafale)} }
 
 func (s *Serveur) seau(machine string) *seau {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b, ok := s.seaux[machine]
 	if !ok {
-		b = &seau{jetons: s.opt.Rafale, debit: s.opt.Debit, rafale: s.opt.Rafale}
+		b = nouveauSeau(s.opt.Debit, s.opt.Rafale)
 		s.seaux[machine] = b
 	}
 	return b
@@ -442,7 +474,7 @@ func (s *Serveur) prendreParIP(carte map[netip.Addr]*seau, ip netip.Addr, debit,
 		if len(carte) >= maxSeauxIP {
 			for a, x := range carte {
 				x.mu.Lock()
-				muet := maintenant.Sub(x.dernier) > oubliSeauIP
+				muet := maintenant.Sub(x.b.Dernier()) > oubliSeauIP
 				x.mu.Unlock()
 				if muet { // seau plein de nouveau : l'oublier ne change rien
 					delete(carte, a)
@@ -453,7 +485,7 @@ func (s *Serveur) prendreParIP(carte map[netip.Addr]*seau, ip netip.Addr, debit,
 			s.mu.Unlock()
 			return false
 		}
-		b = &seau{jetons: rafale, debit: debit, rafale: rafale}
+		b = nouveauSeau(debit, rafale)
 		carte[ip] = b
 	}
 	s.mu.Unlock()
@@ -488,13 +520,5 @@ func (s *Serveur) ident(machine, app string, maintenant time.Time) string {
 func (b *seau) prendre(maintenant time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if !b.dernier.IsZero() {
-		b.jetons = min(b.rafale, b.jetons+maintenant.Sub(b.dernier).Seconds()*b.debit)
-	}
-	b.dernier = maintenant
-	if b.jetons < 1 {
-		return false
-	}
-	b.jetons--
-	return true
+	return b.b.Prendre(maintenant)
 }

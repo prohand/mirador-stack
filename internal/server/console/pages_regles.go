@@ -166,10 +166,22 @@ func (c *Console) pageRegles(q *req) {
 		definis[r.Nom] = time.Duration(r.Intervalle)
 	}
 	d.Cout = coutRegles(q.l, etats, definis)
-	sort.Strings(noms)
+	// Ordre (SPEC § 224.7) : groupes en alerte ou en erreur d'abord, puis
+	// les groupes de règles par leur titre affiché, puis ceux des modèles.
+	probleme := func(g *groupeRegles) bool { return g.EnAlerte > 0 || g.Erreurs > 0 }
+	sort.SliceStable(noms, func(i, j int) bool {
+		a, b := groupes[noms[i]], groupes[noms[j]]
+		if probleme(a) != probleme(b) {
+			return probleme(a)
+		}
+		if groupeDeModele(a.Nom) != groupeDeModele(b.Nom) {
+			return !groupeDeModele(a.Nom)
+		}
+		return strings.ToLower(q.T(groupeRegle(a.Nom))) < strings.ToLower(q.T(groupeRegle(b.Nom)))
+	})
 	for _, n := range noms {
 		g := groupes[n]
-		g.Ouvert = g.EnAlerte > 0 || g.Erreurs > 0 || d.Q != "" || d.F != ""
+		g.Ouvert = probleme(g) || d.Q != "" || d.F != ""
 		d.Groupes = append(d.Groupes, *g)
 	}
 	if c.lecteur != nil {
@@ -489,6 +501,14 @@ func regleDuFormulaire(q *req) (alertes.Regle, error) {
 	}
 	if err := errors.Join(e1, e2, e3, e4); err != nil {
 		return r, errors.New("durées illisibles (ex. 30s, 5m, 1h)")
+	}
+	// Marge de retour (SPEC § 224.11) : vide = sans marge ; virgule acceptée.
+	if m := strings.Replace(f("marge_retour"), ",", ".", 1); m != "" {
+		v, err := strconv.ParseFloat(m, 64)
+		if err != nil {
+			return r, errors.New("marge de retour illisible (ex. 5 ou 2.5)")
+		}
+		r.MargeRetour = v
 	}
 	for _, l := range strings.Split(f("etiquettes"), "\n") {
 		if l = strings.TrimSpace(l); l == "" {

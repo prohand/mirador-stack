@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mirador-stack/internal/atomique"
 	"os"
 	"path/filepath"
 	"sort"
@@ -69,6 +70,9 @@ func OuvrirDebord(dossier string, quota int64, maxLot int) (*Debord, error) {
 		return nil, err
 	}
 	d := &Debord{Dossier: dossier, Max: quota}
+	// Temporaires d'atomique.Ecrire laissés par un arrêt brutal (revue du
+	// 16/12) ; les anciens « .tmp » sont retirés plus bas.
+	atomique.Nettoyer(dossier)
 	entrees, err := os.ReadDir(dossier)
 	if err != nil {
 		return nil, err
@@ -119,14 +123,9 @@ func (d *Debord) ecrire(lot []byte, quand int64) (num, jetes uint64, err error) 
 	}
 	n := d.suivant
 	d.suivant++
-	tmp := d.chemin(n) + ".tmp"
-	if err := os.WriteFile(tmp, lot, 0o600); err != nil {
-		_ = os.Remove(tmp)
-		d.signalerErreur(err)
-		return 0, jetes + 1, err
-	}
-	if err := os.Rename(tmp, d.chemin(n)); err != nil {
-		_ = os.Remove(tmp)
+	// Écriture atomique avec fsync (revue du 16/12, SPEC § 230.4 : avant,
+	// sans fsync, un lot pouvait rester vide après une coupure de courant).
+	if err := atomique.Ecrire(d.chemin(n), lot, 0o600); err != nil {
 		d.signalerErreur(err)
 		return 0, jetes + 1, err
 	}

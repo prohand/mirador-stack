@@ -61,7 +61,7 @@ func TestCompagnonEtLecteur(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 
 	cpu, mem, ok := l.Minute()
-	if !ok || len(mem) != 2 || cpu != nil && len(cpu) > NbMinute {
+	if !ok || len(mem) != 2 || len(cpu) > NbMinute {
 		t.Fatalf("relevé minute : %v %v %v", cpu, mem, ok)
 	}
 	if mem[0].Memoire <= 0 || mem[0].Nom == "" {

@@ -601,3 +601,16 @@ func ListerDependances(ctx context.Context, db *sql.DB) ([]Dependance, error) {
 	}
 	return out, rows.Err()
 }
+
+// SilenceLong : au-delà, un silence est signalé (page Silences, « À
+// regarder » de la vue d'ensemble) : un silence oublié cache des pannes
+// sans que personne ne s'en rende compte (SPEC § 224.16).
+const SilenceLong = 7 * 24 * time.Hour
+
+// Long : silence de plus de 7 jours.
+func (s Silence) Long() bool { return s.Fin.Sub(s.Debut) > SilenceLong }
+
+// Jours : durée totale du silence en jours (arrondie au jour supérieur).
+func (s Silence) Jours() int {
+	return int((s.Fin.Sub(s.Debut) + 24*time.Hour - 1) / (24 * time.Hour))
+}

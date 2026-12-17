@@ -105,6 +105,13 @@ type Regle struct {
 	// (ouvrir une alerte « données absentes » au bout d'AbsenceApres).
 	Absence      string `json:"absence,omitempty" yaml:"absence,omitempty"`
 	AbsenceApres Duree  `json:"absence_apres,omitempty" yaml:"absence_apres,omitempty"` // « ouvrir » : 10 min par défaut
+	// MargeRetour : seuil de retour (hystérésis, SPEC § 224.11). Une alerte
+	// active ne se ferme que quand la valeur repasse le seuil de cette
+	// marge (alerte au-dessus de 90, marge 5 : fin sous 85 ; alerte
+	// en dessous de 10, marge 2 : fin au-dessus de 12). 0 = sans marge.
+	// Seulement pour une règle dont la condition est une comparaison
+	// « > », « >= », « < » ou « <= » (voir ExprRetour).
+	MargeRetour float64 `json:"marge_retour,omitempty" yaml:"marge_retour,omitempty"`
 }
 
 // Actions possibles si les données disparaissent (SPEC § 46).
@@ -215,6 +222,15 @@ func (r *Regle) Valider() (parser.Expr, error) {
 	} else if f := fenetreMax(e); time.Duration(f)*time.Millisecond > FenetreMax {
 		errs = append(errs, fmt.Errorf("l'expression lit %s en arrière, au-delà des 7 jours gardés en brut",
 			Duree(time.Duration(f)*time.Millisecond)))
+	}
+	if r.MargeRetour != 0 {
+		if !(r.MargeRetour > 0 && r.MargeRetour <= MargeRetourMax) { // NaN refusé aussi
+			errs = append(errs, fmt.Errorf("marge de retour %g hors bornes (0 à %g)", r.MargeRetour, float64(MargeRetourMax)))
+		} else if err == nil {
+			if _, err := ExprRetour(r.Expr, r.MargeRetour); err != nil {
+				errs = append(errs, err)
+			}
+		}
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, fmt.Errorf("règle %s : %w", r.Nom, err)

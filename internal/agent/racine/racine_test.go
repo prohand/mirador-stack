@@ -24,15 +24,22 @@ import (
 
 // progFactices : sorties d'exemple des programmes (aucun n'est lancé).
 type progFactices struct {
-	ipt, nft, scan []byte
-	errIpt, errNft error
-	disques        map[string][]byte
-	appelsSmart    int
+	ipt, ipt6, nft, scan    []byte
+	errIpt, errIpt6, errNft error
+	appelsNft               int
+	disques                 map[string][]byte
+	appelsSmart             int
 }
 
 func (p *progFactices) iptablesInput() ([]byte, error) { return p.ipt, p.errIpt }
-func (p *progFactices) nftRuleset() ([]byte, error)    { return p.nft, p.errNft }
-func (p *progFactices) smartScan() ([]byte, error)     { return p.scan, nil }
+func (p *progFactices) ip6tablesInput() ([]byte, error) {
+	if p.ipt6 == nil && p.errIpt6 == nil {
+		return nil, errAbsent // cas d'avant le § 229 : pas d'ip6tables
+	}
+	return p.ipt6, p.errIpt6
+}
+func (p *progFactices) nftRuleset() ([]byte, error) { p.appelsNft++; return p.nft, p.errNft }
+func (p *progFactices) smartScan() ([]byte, error)  { return p.scan, nil }
 func (p *progFactices) smartDisque(d, _ string) ([]byte, error) {
 	p.appelsSmart++
 	return p.disques[d], nil

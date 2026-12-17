@@ -9,9 +9,6 @@ package unifi
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +21,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/collecteur/epingle"
 	"mirador-stack/internal/collecteur/jsonborne"
 )
 
@@ -58,28 +56,13 @@ type cacheConnus struct {
 // errSession : le contrôleur refuse la session (expirée) : se reconnecter.
 var errSession = errors.New("contrôleur UniFi : session refusée")
 
+// errEmpreinte : certificat différent de l'empreinte épinglée.
+var errEmpreinte = errors.New("certificat du contrôleur différent de l'empreinte épinglée")
+
 // Nouveau prépare le client : certificat vérifié, ou épinglé par son
 // empreinte (certificat fait maison) ; pas de proxy, pas de redirection.
 func Nouveau(cfg config.UniFi) *Client {
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
-	if cfg.Empreinte != "" {
-		attendue := cfg.Empreinte
-		// #nosec G402 -- vérification remplacée par l'empreinte épinglée
-		// (VerifyConnection ci-dessous) : plus stricte qu'une CA.
-		tlsCfg.InsecureSkipVerify = true
-		// VerifyConnection : appelée à chaque connexion, y compris une
-		// session TLS reprise (VerifyPeerCertificate ne l'est pas).
-		tlsCfg.VerifyConnection = func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errors.New("aucun certificat")
-			}
-			h := sha256.Sum256(cs.PeerCertificates[0].Raw)
-			if hex.EncodeToString(h[:]) != attendue {
-				return errors.New("certificat du contrôleur différent de l'empreinte épinglée")
-			}
-			return nil
-		}
-	}
+	tlsCfg := epingle.Nouvelle(cfg.Empreinte, false, errEmpreinte).TLS()
 	jar, _ := cookiejar.New(nil)
 	// Adresse réellement jointe : du LAN seulement, même donnée par un nom
 	// (revue du 28/11).

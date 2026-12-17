@@ -10,6 +10,7 @@
 package sauvegarde
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -35,11 +36,13 @@ type Instantane interface {
 type Segment struct {
 	Nom, Chemin string
 	Taille      int64
+	Contenu     []byte // déjà lu (petit fichier) ; nil : lire Chemin
 }
 
 // Segments : liste figée des segments de logs (bloc en cours écrit avant).
+// Aucun segment n'est remplacé avant l'appel de liberer (fin de la copie).
 type Segments interface {
-	Segments() ([]Segment, error)
+	Segments() (segs []Segment, liberer func(), err error)
 }
 
 // Sources : ce qui est sauvegardé.
@@ -149,15 +152,17 @@ func Sauvegarder(ctx context.Context, src Sources, opt Options) (string, *Manife
 		}
 	}
 	if a.man.Logs {
-		segs, err := src.Logs.Segments()
+		segs, liberer, err := src.Logs.Segments()
 		if err != nil {
 			return "", nil, err
 		}
 		for _, s := range segs {
 			if err := ajouterSegment(a, s); err != nil {
+				liberer()
 				return "", nil, err
 			}
 		}
+		liberer()
 	}
 	if err := a.fermer(); err != nil {
 		return "", nil, err
@@ -190,6 +195,9 @@ func nettoyer(donnees, archives string) {
 }
 
 func ajouterSegment(a *ecrivainArchive, s Segment) error {
+	if s.Contenu != nil {
+		return a.ajouter("logs/"+s.Nom, int64(len(s.Contenu)), bytes.NewReader(s.Contenu), time.Now())
+	}
 	f, err := os.Open(s.Chemin) // #nosec G304 -- segment listé par le moteur de logs
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

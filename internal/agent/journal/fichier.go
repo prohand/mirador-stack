@@ -30,6 +30,11 @@ type suiviFichier struct {
 	inode  uint64
 	pos    int64
 	tampon []byte
+	// ouvert : fichier lu, gardé ouvert d'un passage à l'autre. Après une
+	// rotation (newsyslog renomme le fichier, en crée un neuf, puis
+	// compresse l'ancien), il désigne toujours l'ancien fichier : sa fin
+	// peut encore être lue (voir passer).
+	ouvert *os.File
 }
 
 // tailleMaxPassage : octets lus au plus par passage (protection mémoire).
@@ -53,6 +58,54 @@ func (s *suiviFichier) reprendre(c string) bool {
 	}
 	s.inode, s.pos = ino, pos
 	return true
+}
+
+// passer : un passage de lecture (toutes les 2 s). inodeDe donne le
+// numéro d'inode d'un fichier ouvert (propre au système) ; depuisFin :
+// premier passage sans position, on part de la fin.
+//
+// Revue du 16/12, SPEC § 230.3 : à la rotation, les lignes écrites dans
+// l'ancien fichier depuis le dernier passage (et jusqu'à ce que syslogd
+// rouvre le nouveau) étaient perdues : le nouveau fichier était lu depuis
+// le début, l'ancien oublié. Le fichier reste maintenant ouvert ; quand le
+// chemin désigne un autre fichier, la fin de l'ancien est lue d'abord (1 Mio
+// au plus par passage), puis il est fermé et le nouveau est lu depuis son
+// début. Coût : un descripteur de fichier gardé ouvert.
+func (s *suiviFichier) passer(inodeDe func(os.FileInfo) uint64, depuisFin bool) ([][]byte, error) {
+	f, err := os.Open(s.chemin)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	ino := inodeDe(info)
+	if s.ouvert != nil && ino != s.inode && !depuisFin {
+		// Rotation : la fin de l'ancien fichier d'abord.
+		if ancien, err := s.ouvert.Stat(); err == nil && inodeDe(ancien) == s.inode && ancien.Size() > s.pos {
+			lignes, err := s.lire(s.ouvert, s.inode, ancien.Size(), false)
+			if len(lignes) > 0 || err != nil {
+				_ = f.Close()
+				return lignes, err
+			}
+		}
+		// Ancien fichier lu jusqu'au bout (une ligne inachevée y reste).
+	}
+	if s.ouvert != nil {
+		_ = s.ouvert.Close()
+	}
+	s.ouvert = f
+	return s.lire(f, ino, info.Size(), depuisFin)
+}
+
+// fermer : ferme le fichier gardé ouvert (arrêt du lecteur).
+func (s *suiviFichier) fermer() {
+	if s.ouvert != nil {
+		_ = s.ouvert.Close()
+		s.ouvert = nil
+	}
 }
 
 // lire renvoie les lignes complètes ajoutées depuis la dernière position.

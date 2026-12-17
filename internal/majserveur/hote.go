@@ -402,11 +402,13 @@ func (h *Hote) copierBase(ctx context.Context, avant string, t time.Time) (strin
 		return "", err
 	}
 	nom := filepath.Base(h.R.FichierBase)
-	if _, err := h.Docker.Lancer(ctx, "cp", h.R.Conteneur+":"+h.R.FichierBase, filepath.Join(dest, nom)); err != nil {
+	// -a : la copie garde le propriétaire du conteneur (utilisateur du
+	// serveur), pour le lui rendre tel quel (revue du 16/12, SPEC § 230).
+	if _, err := h.Docker.Lancer(ctx, "cp", "-a", h.R.Conteneur+":"+h.R.FichierBase, filepath.Join(dest, nom)); err != nil {
 		return "", err
 	}
 	for _, suf := range []string{"-wal", "-shm"} {
-		_, _ = h.Docker.Lancer(ctx, "cp", h.R.Conteneur+":"+h.R.FichierBase+suf, filepath.Join(dest, nom+suf))
+		_, _ = h.Docker.Lancer(ctx, "cp", "-a", h.R.Conteneur+":"+h.R.FichierBase+suf, filepath.Join(dest, nom+suf))
 	}
 	// docker cp recopie un lien symbolique tel quel (revue du 28/11) : un
 	// conteneur piraté pourrait remplacer sa base par un lien vers un
@@ -470,8 +472,41 @@ func (h *Hote) remettreBase(ctx context.Context, copie string) error {
 			return err
 		}
 	}
+	// Sans -a, docker cp crée les fichiers en root dans le conteneur : le
+	// serveur (non root) ne pourrait plus écrire sa base (revue du 16/12).
+	// -a garde le propriétaire de la copie ; les -wal/-shm créés vides
+	// ci-dessus prennent celui du fichier principal.
+	if err := memeProprietaire(filepath.Join(copie, nom), filepath.Join(copie, nom+"-wal"), filepath.Join(copie, nom+"-shm")); err != nil {
+		return err
+	}
 	for _, suf := range []string{"", "-wal", "-shm"} {
-		if _, err := h.Docker.Lancer(ctx, "cp", filepath.Join(copie, nom+suf), h.R.Conteneur+":"+h.R.FichierBase+suf); err != nil {
+		if _, err := h.Docker.Lancer(ctx, "cp", "-a", filepath.Join(copie, nom+suf), h.R.Conteneur+":"+h.R.FichierBase+suf); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// memeProprietaire : donne aux fichiers le propriétaire de ref (sans suivre
+// de lien : fichiers ordinaires déjà vérifiés par fichierOrdinaire).
+func memeProprietaire(ref string, fichiers ...string) error {
+	fi, err := os.Lstat(ref)
+	if err != nil {
+		return err
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil
+	}
+	for _, f := range fichiers {
+		fj, err := os.Lstat(f)
+		if err != nil {
+			return err
+		}
+		if sj, ok := fj.Sys().(*syscall.Stat_t); ok && sj.Uid == st.Uid && sj.Gid == st.Gid {
+			continue
+		}
+		if err := os.Lchown(f, int(st.Uid), int(st.Gid)); err != nil {
 			return err
 		}
 	}

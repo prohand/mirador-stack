@@ -757,9 +757,15 @@ func (p *Postier) Tour(ctx context.Context) {
 			dus = append(dus, nom)
 		}
 	}
+	// La file n'est vidée que si un canal qui la sert marche : principal ou
+	// secours, ou n'importe lequel si une gravité part par tous les canaux
+	// (revue du 16/12, SPEC § 230.3 : avant, un canal hors de l'ordre
+	// d'envoi suffisait, et chaque tour retentait des envois voués à
+	// l'échec, notés dans l'historique).
 	unMarche := false
-	for _, e := range p.etats {
-		unMarche = unMarche || !e.enPanne
+	for nom, e := range p.etats {
+		sert := len(c.Tous) > 0 || nom == c.Principal || nom == c.Secours
+		unMarche = unMarche || (sert && !e.enPanne)
 	}
 	p.mu.Unlock()
 	sort.Strings(dus)
@@ -837,7 +843,11 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 			continue
 		}
 		var id int64
-		if _, err := fmt.Sscanf(cb.Data, "ack:%d", &id); err != nil || id <= 0 {
+		action, num, _ := strings.Cut(cb.Data, ":")
+		if action != "ack" && action != "sil" {
+			continue
+		}
+		if id, err = strconv.ParseInt(num, 10, 64); err != nil || id <= 0 {
 			continue
 		}
 		if !p.compterClic(t) {
@@ -849,6 +859,15 @@ func (p *Postier) lireClics(ctx context.Context, t time.Time) {
 			qui += " (@" + cb.De.Username + ")"
 		}
 		maintenant := p.opt.Maintenant()
+		if action == "sil" { // « Silence 1 h » (SPEC § 224.14)
+			if err := silencerAlerte(ctx, p.opt.DB, id, qui, maintenant); err != nil {
+				tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Alerte déjà finie ou inconnue."), 0, 0, false)
+				continue
+			}
+			p.opt.Journal.Info("silence posé depuis Telegram", "alerte", id, "qui", qui)
+			tg.repondreClic(ctxL, cb.ID, i18n.Tf(l, "Silence posé pour 1 h sur l'alerte n° %d.", id), cb.Message.Chat.ID, cb.Message.ID, true)
+			continue
+		}
 		if err := Acquitter(ctx, p.opt.DB, id, qui, "depuis Telegram", maintenant.Add(DureeAcquittement), maintenant); err != nil {
 			tg.repondreClic(ctxL, cb.ID, i18n.T(l, "Alerte déjà finie ou inconnue."), 0, 0, false)
 			continue

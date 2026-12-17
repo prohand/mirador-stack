@@ -31,6 +31,7 @@
  "regles": [
   {
    "nom": "PhysiqueTemperatureElevee",
+   "marge_retour": 3,
    "remplace": "TemperatureElevee",
    "pour": "10m",
    "gravite": "warning",
@@ -39,6 +40,7 @@
   },
   {
    "nom": "PhysiqueDisqueChaud",
+   "marge_retour": 3,
    "remplace": "DisqueChaud",
    "pour": "20m",
    "gravite": "warning",

@@ -265,7 +265,7 @@ func sansLiensMarkdown(s string) string { return strings.ReplaceAll(s, "](", "]\
 // sansMentions : une espace sans largeur après chaque « @ » : « @channel »,
 // « @all », « @here » (Mattermost), « @room » (Matrix) ou « @nom » ne
 // mentionnent plus personne ; le texte affiché ne change pas.
-func sansMentions(s string) string { return strings.ReplaceAll(s, "@", "@​") }
+func sansMentions(s string) string { return strings.ReplaceAll(s, "@", "@\u200b") }
 
 // titreCourt : « mirador : CPU élevé pve1 », « mirador : résolu CPU élevé »
 // (ou le titre du modèle de l'administrateur).

@@ -7,16 +7,19 @@ package agent
 import "syscall"
 
 // rss lit la mémoire résidente dans /proc/self/statm (2e champ, en pages).
-func (i *interne) rss() float64 {
+// Faux si la lecture échoue (FreeBSD sans procfs Linux, fichier
+// illisible) : revue du 16/12, SPEC § 230.3, rien n'est alors envoyé (avant :
+// une mémoire de 0 octet, fausse, sur les graphiques).
+func (i *interne) rss() (float64, bool) {
 	fd, err := syscall.Open(i.statm, syscall.O_RDONLY|syscall.O_CLOEXEC, 0)
 	if err != nil {
-		return 0
+		return 0, false
 	}
 	defer syscall.Close(fd)
 	buf := i.lect[:cap(i.lect)]
 	n, err := syscall.Read(fd, buf)
 	if err != nil || n <= 0 {
-		return 0
+		return 0, false
 	}
 	buf = buf[:n]
 	// Saute le premier champ (taille totale).
@@ -26,10 +29,15 @@ func (i *interne) rss() float64 {
 	}
 	j++
 	var pages float64
+	chiffres := 0
 	for ; j < len(buf) && buf[j] >= '0' && buf[j] <= '9'; j++ {
 		pages = pages*10 + float64(buf[j]-'0')
+		chiffres++
 	}
-	return pages * i.page
+	if chiffres == 0 {
+		return 0, false // contenu inattendu
+	}
+	return pages * i.page, true
 }
 
 // consommation : temps CPU (s) et pic de mémoire résidente (octets) de l'agent.

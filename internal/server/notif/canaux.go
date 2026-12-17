@@ -746,19 +746,67 @@ func boutons(m *Message, l i18n.Langue) []map[string]string {
 	return ligne
 }
 
+// clavierTelegram : une ligne de boutons par alerte (SPEC § 224.14) :
+// « Acquitter » et « Silence 1 h » si les boutons sont permis, « Ouvrir »
+// (lien vers la page de l'alerte) si l'adresse de l'interface est connue.
+// avecLiens faux : sans les boutons lien (Telegram refuse certaines
+// adresses, ex. une IP privée).
+func clavierTelegram(m *Message, l i18n.Langue, acquitter bool, lien string, avecLiens bool) [][]map[string]string {
+	lien = strings.TrimRight(lien, "/")
+	avecLiens = avecLiens && (strings.HasPrefix(lien, "https://") || strings.HasPrefix(lien, "http://"))
+	if !acquitter && !avecLiens {
+		return nil
+	}
+	acq := boutons(m, l)
+	var clavier [][]map[string]string
+	for _, b := range acq {
+		var id int64
+		if _, err := fmt.Sscanf(b["callback_data"], "ack:%d", &id); err != nil {
+			continue
+		}
+		var ligne []map[string]string
+		if acquitter {
+			sil := "🔕 " + i18n.T(l, "Silence 1 h")
+			if len(m.Actives) > 1 {
+				sil = "🔕 1 h"
+			}
+			ligne = append(ligne, b, map[string]string{"text": sil, "callback_data": fmt.Sprintf("sil:%d", id)})
+		}
+		if avecLiens {
+			ouvrir := "↗ " + i18n.T(l, "Ouvrir")
+			if !acquitter {
+				ouvrir = "↗ " + strings.TrimPrefix(b["text"], "✔ ")
+			}
+			ligne = append(ligne, map[string]string{"text": ouvrir, "url": fmt.Sprintf("%s/alerts/%d", lien, id)})
+		}
+		clavier = append(clavier, ligne)
+	}
+	return clavier
+}
+
+// boutonLienRefuse : Telegram refuse l'adresse d'un bouton lien.
+func boutonLienRefuse(err error) bool {
+	var e *erreurTelegram
+	return errors.As(err, &e) && e.code == http.StatusBadRequest && strings.Contains(strings.ToUpper(e.description), "BUTTON_URL")
+}
+
 func (t *telegram) Envoyer(ctx context.Context, m *Message, o Mise) error {
 	o.HTML, o.Max = true, 4000 // limite Telegram : 4 096 caractères
 	corps := map[string]any{"chat_id": t.chat, "text": Texte(m, o), "parse_mode": "HTML",
 		"disable_notification": !m.Son, "link_preview_options": map[string]bool{"is_disabled": true}}
-	if b := boutons(m, o.Langue); t.acquitter && len(b) > 0 {
-		// Un bouton par ligne : lisible sur téléphone.
-		clavier := make([][]map[string]string, len(b))
-		for i := range b {
-			clavier[i] = b[i : i+1]
-		}
-		corps["reply_markup"] = map[string]any{"inline_keyboard": clavier}
+	if c := clavierTelegram(m, o.Langue, t.acquitter, o.Lien, true); len(c) > 0 {
+		corps["reply_markup"] = map[string]any{"inline_keyboard": c}
 	}
 	err := t.appel(ctx, "sendMessage", corps, nil)
+	if boutonLienRefuse(err) {
+		// Adresse refusée par Telegram (ex. IP privée) : renvoyé sans les
+		// boutons lien plutôt que de perdre l'alerte (SPEC § 224.14).
+		delete(corps, "reply_markup")
+		if c := clavierTelegram(m, o.Langue, t.acquitter, o.Lien, false); len(c) > 0 {
+			corps["reply_markup"] = map[string]any{"inline_keyboard": c}
+		}
+		err = t.appel(ctx, "sendMessage", corps, nil)
+	}
 	if miseEnFormeRefusee(err) {
 		// HTML refusé (revue du 28/11, B6) : renvoyé une fois en texte brut,
 		// sans parse_mode, plutôt que de perdre l'alerte.

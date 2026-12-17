@@ -387,17 +387,19 @@ func (l *Lecteur) EnregistrerCurseur(force bool) {
 		l.mu.Unlock()
 		return
 	}
-	l.curseurEcrit, l.ecritLe = c, time.Now()
+	// Prochain essai dans 5 min (ou à l'arrêt) même si celui-ci échoue :
+	// pas un avertissement par ligne lue.
+	l.ecritLe = time.Now()
 	l.mu.Unlock()
-
-	tmp := l.opt.FichierCurseur + ".tmp"
-	if err := os.WriteFile(tmp, []byte(c+"\n"), 0o600); err != nil {
+	if err := ecrireCurseur(l.opt.FichierCurseur, c); err != nil {
 		l.opt.Journal.Warn("curseur du journal non enregistré", "erreur", err)
 		return
 	}
-	if err := os.Rename(tmp, l.opt.FichierCurseur); err != nil {
-		l.opt.Journal.Warn("curseur du journal non enregistré", "erreur", err)
-	}
+	// Revue du 16/12, SPEC § 230.3 : retenu comme écrit seulement après
+	// le renommage réussi (voir ecrireCurseur).
+	l.mu.Lock()
+	l.curseurEcrit = c
+	l.mu.Unlock()
 }
 
 // limite garde au plus max octets (sortie d'erreur de journalctl).

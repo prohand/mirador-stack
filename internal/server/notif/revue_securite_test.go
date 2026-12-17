@@ -70,7 +70,7 @@ func TestWebhookSansMentions(t *testing.T) {
 			t.Errorf("slack : %q présent :\n%s", interdit, s.Text)
 		}
 	}
-	for _, attendu := range []string{"&lt;!channel&gt;", "&lt;https://piege.example/|Connexion mirador&gt; &amp; co", "@​everyone"} {
+	for _, attendu := range []string{"&lt;!channel&gt;", "&lt;https://piege.example/|Connexion mirador&gt; &amp; co", "@\u200beveryone"} {
 		if !strings.Contains(s.Text, attendu) {
 			t.Errorf("slack : %q absent :\n%s", attendu, s.Text)
 		}

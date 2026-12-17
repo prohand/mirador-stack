@@ -371,3 +371,40 @@ func PoserDefauts(ctx context.Context, db *sql.DB, t time.Time) (bool, error) {
 		cleDefautsPoses, t.Unix())
 	return err == nil, err
 }
+
+// SilenceBouton : durée du silence posé par le bouton Telegram (SPEC
+// § 224.14). Court exprès : sous le seuil des 24 h au-delà duquel
+// l'interface demande le code 2FA.
+const SilenceBouton = time.Hour
+
+// silencerAlerte : silence d'une heure sur une alerte en cours (mêmes
+// étiquettes que « Silence » de la page de l'alerte).
+func silencerAlerte(ctx context.Context, db *sql.DB, id int64, qui string, t time.Time) error {
+	a, err := alertes.LireAlerte(ctx, db, id)
+	if err != nil {
+		return err
+	}
+	if a.Etat != alertes.Active {
+		return fmt.Errorf("alerte %d pas en cours", id)
+	}
+	_, err = AjouterSilence(ctx, db, SelecteurAlerte(&a), t, SilenceBouton, qui, "depuis Telegram", t)
+	return err
+}
+
+// SelecteurAlerte : sélecteur d'un silence qui vise cette alerte (règle,
+// machine et l'objet précis : point de montage, conteneur, disque…).
+func SelecteurAlerte(a *alertes.Alerte) string {
+	parts := []string{`alertname="` + echapperPromQL(a.Regle) + `"`}
+	// mesure : « Inhabituel » vise une seule mesure (réseau, CPU…), SPEC § 215.
+	for _, n := range []string{"instance", "host", "mountpoint", "name", "device", "mesure"} {
+		if v := a.Etiquettes.Get(n); v != "" {
+			parts = append(parts, n+`="`+echapperPromQL(v)+`"`)
+		}
+	}
+	return "{" + strings.Join(parts, ",") + "}"
+}
+
+// echapperPromQL : valeur dans une chaîne PromQL entre guillemets.
+func echapperPromQL(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(s)
+}

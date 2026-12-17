@@ -1150,7 +1150,7 @@ l'agent sans droits ne peut pas les lire.
 | Même binaire, option `-collecte-root`, **copie posée par le script d'installation** dans un dossier root (jamais touchée par la mise à jour automatique) | un agent compromis ne peut pas modifier ce que root exécute (réponse 3) | ~8 Mo de disque |
 | Lancé par un **timer systemd toutes les 15 min** (oneshot), puis s'arrête | aucun processus root permanent | quelques ms de CPU toutes les 15 min |
 | Écrit `/run/mirador-agent/root.json` (tmpfs), de façon atomique, droits `0640` | pas d'écriture disque ; l'agent ne lit jamais un fichier à moitié écrit | < 1 Ko |
-| Programmes figés : `/usr/sbin/iptables -S INPUT`, `/usr/sbin/nft list ruleset`, `/usr/sbin/smartctl --scan-open --json` puis `--json --all --nocheck=standby [-d type] /dev/…` | aucune commande ni argument ne vient de la configuration ; nom de disque et type vérifiés par expression régulière | — |
+| Programmes figés : `/usr/sbin/iptables -S INPUT`, `/usr/sbin/ip6tables -S` (IPv6, § 229), `/usr/sbin/nft list ruleset`, `/usr/sbin/smartctl --scan-open --json` puis `--json --all --nocheck=standby [-d type] /dev/…` | aucune commande ni argument ne vient de la configuration ; nom de disque et type vérifiés par expression régulière | — |
 | Programme refusé s'il n'appartient pas à root ou s'il est modifiable par un autre | défense en profondeur avant de lancer quoi que ce soit en root | un `stat` |
 | SMART relu toutes les **30 min** (mesure précédente reprise entre-temps) ; disques en veille **non réveillés** | moins d'usure (idée de Nyx) ; les règles SMART ont des durées de 5 à 20 min | — |
 | Certificats lus en Go (`crypto/x509`), motifs `MIRADOR_CERTIFICATS` (défaut : ceux d'`obs-certs.sh`), dédoublonnage par inode | `/etc/letsencrypt/live` et `/etc/pve` réservés à root ; plus d'`openssl` | — |
@@ -15985,3 +15985,917 @@ l'ancienne règle sonnait, la nouvelle non ; site muet depuis 40 min
 toujours vu), `TestCorrectionTraficWebSilence` (règle de la 0.9.0
 corrigée une fois ; description de l'utilisateur gardée ; expression de
 l'utilisateur gardée avec ses textes ; « 22 requêtes »).
+
+## 224. Design général et alertes : seize améliorations (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Demande : « Quelles améliorations au design en général ? aux alertes ? »,
+puis « Fais tout ». Plus : « “prochain contrôle dans 24 s” ajoute du
+bruit sous chaque ligne : ne l'afficher qu'au survol ? Quid du mobile ? »
+
+### 224.1 Une seule barre en haut
+- Mode administration, « administration fermée » et **Mode ombre**
+  réunis dans une barre fine en haut de page (avant : deux bandeaux et
+  une pastille dans le contenu, la page descendait de 60 à 90 px).
+- Téléphone : « Mode ombre » seul (le « : aucune notification » est
+  caché), pastille sur une ligne.
+
+### 224.2 Vue d'ensemble sans doublon
+- Machines muettes déjà dans le bandeau rouge : plus répétées en tête
+  de « À regarder ». Même chose pour la ligne promue en bandeau.
+
+### 224.3 Cases du haut
+- « Machines » en rouge s'il y a des muettes ; « Alertes » rouge
+  (critique) ou orange (avertissement) ; texte du bas coloré.
+- Certificat : nom du fichier seulement (« Le plus proche :
+  fullchain.pem »), chemin complet au survol, coupé proprement.
+- « Nouvelles depuis votre dernière visite » : « Nouvelles » au téléphone.
+
+### 224.4 Boutons uniformes
+Réglages › Notifications : tous les boutons des canaux ont la même
+forme (secondaire, petit).
+
+### 224.5 Page Alertes : colonnes et « Prochain contrôle »
+- Colonnes de même largeur d'une machine à l'autre (tableau à largeurs
+  fixes, plus étroit entre 900 et 1 279 px).
+- **« Prochain contrôle dans 24 s »** (réponse à la question) :
+  - ordinateur : caché, visible au **survol de la ligne** ou quand la
+    ligne a le focus clavier ; la place est gardée (rien ne bouge) ;
+  - **téléphone** (pas de survol) : jamais dans la liste ; il est sur
+    la page de l'alerte, ligne « Prochain contrôle : dans 24 s (règle
+    évaluée toutes les 1 min) ».
+
+### 224.6 Compteurs au téléphone
+Les 4 cases (critiques, avertissements, infos, nouvelles) deviennent
+des pastilles sur une ou deux lignes (avant : tout le premier écran).
+
+### 224.7 Page Règles
+- Groupes en alerte ou en erreur d'abord, puis les groupes à soi (par
+  titre), puis ceux des modèles, avec une pastille « modèle ».
+- Noms lisibles : « modele_linux » → « Linux » (titre du modèle).
+- Groupes repliés serrés (une ligne chacun).
+
+### 224.8 Réglages en deux niveaux
+12 onglets sur une ligne → 4 groupes (Alertes et envois, Données,
+Serveur et accès, Inventaire), puis les pages du groupe ouvert.
+
+### 224.9 Raison d'une sonde en échec
+- Message et page de l'alerte : « 🔎 Raison : délai dépassé » (dernière
+  erreur lue dans `mirador_sonde_erreur`) au lieu de « voir la page
+  Sondes ». Résumé : « Sonde X en échec (cible) ».
+- Règle déjà en base : texte corrigé au démarrage s'il n'a pas été
+  modifié (corrections.go).
+
+### 224.10 Page d'une alerte
+- Actions (Acquitter, Silence, Graphique) sous le titre.
+- Étiquettes en clair (« Machine », « Point de montage », « Collecte »,
+  « Source »…), noms bruts repliés dessous.
+- Règle oui/non (`up == 0`…) : plus de « valeur 0 / 0 / 0 » ni de
+  courbe plate ; une frise « En alerte sur 24 h » (barres cliquables).
+  Messages : « depuis 10:12 (5 min) » sans « valeur 0 ».
+- Lignes « Résumé » et « Description » cachées si vides.
+
+### 224.11 Marge de retour (hystérésis)
+- Nouveau champ de règle `marge_retour` : une alerte ouverte ne se
+  ferme que si la valeur repasse le seuil **de cette marge** (CPU > 90,
+  marge 5 : fin sous 85). Fini les « début / fin / début » quand la
+  valeur oscille autour du seuil.
+- Calcul : une 2e expression (`> (90) - 5`), lue **seulement quand la
+  règle a des alertes ouvertes**. Refusée sur une règle sans
+  comparaison `>`, `>=`, `<`, `<=` (message clair).
+- Mise sur 16 règles des modèles (CPU 5, mémoire 3, disque 2, inodes 2,
+  Docker mémoire 3, températures 3, mémoire engagée Windows 3, disque
+  saturé 5). Champ « Marge de retour » dans le formulaire d'une règle.
+
+### 224.12 Alerte instable
+- 3 ouvertures en 1 h : le message le dit une fois (« Instable : ouverte
+  3 fois en 1 h… »). Ensuite ses fermetures et réouvertures sont tues ;
+  la fin n'est annoncée qu'après 30 min de calme (« Était instable »).
+- En mémoire seulement (quelques octets par alerte ouverte dans
+  l'heure) ; un redémarrage remet le compte à zéro.
+
+### 224.13 Condensé quotidien des infos
+- Case « Infos réunies en un message par jour, à 08:00 » (Réglages ›
+  Notifications, **décochée par défaut**). Cochée : les alertes « info »
+  ne partent plus une par une ; un message par jour les liste (24 h, en
+  cours d'abord). Page de l'alerte : « Sourdine : gardée pour le
+  condensé quotidien ».
+- Juste activé : premier condensé le lendemain (pas d'envoi surprise).
+  Jour du dernier envoi noté en base (pas de doublon au redémarrage).
+
+### 224.14 Boutons Telegram
+- Sous chaque alerte : **✔ Acquitter**, **🔕 Silence 1 h**, **↗ Ouvrir**
+  (page de l'alerte, si l'adresse de l'interface est réglée).
+- « Silence 1 h » : mêmes droits que « Acquitter » (option « boutons »
+  cochée, liste des personnes autorisées), mêmes limites de débit.
+  Silence sur la règle et la machine (et le disque, conteneur… comme
+  le bouton « Silence » de la page), audité « telegram:ID ».
+- Adresse refusée par Telegram (ex. IP privée) : message renvoyé sans
+  le bouton lien, l'alerte n'est jamais perdue.
+
+### 224.15 Messages plus utiles
+- Début et fin : « 🔂 Déjà vue 2 fois ces 7 derniers jours » (même règle,
+  même machine).
+- Fin d'une règle « au-dessus d'un seuil » : « · pic 97.5 » (valeur la
+  plus haute pendant l'alerte, déjà gardée en base).
+
+### 224.16 Silences longs signalés
+- Silence de plus de 7 jours en cours : ligne bleue dans « À regarder »
+  (« 1 silence de plus de 7 jours · le plus long : 30 jours ») et
+  pastille « long : 30 j » sur la page Silences.
+
+### 224.17 Choix
+| Choix | Pourquoi |
+|---|---|
+| Compte à rebours au survol, absent au téléphone | il change toutes les secondes sous chaque ligne ; utile seulement quand on regarde une alerte précise |
+| Marge par règle, 0 par défaut hors modèles | une marge n'a de sens qu'avec un seuil ; les règles de l'utilisateur ne changent pas sans lui |
+| Marge par 2e requête, pas par mémoire de la valeur | même langage que la règle, visible et testable ; coût nul sans alerte ouverte |
+| Instable : seuil fixe (3 en 1 h, 30 min de calme) | assez pour couper le bruit, assez court pour ne pas cacher une vraie panne longue (elle reste ouverte et rappelée) |
+| Condensé décoché par défaut | ne change rien à ce qui part aujourd'hui |
+| Silence Telegram fixé à 1 h | sous le seuil (24 h) où l'interface demande le code 2FA ; plus long : depuis l'interface |
+| Écarté : silence au choix (1 h, 4 h, 1 j) dans Telegram | plus de boutons, plus de risques ; 1 h suffit pour finir une intervention |
+| Comptage « déjà vue » par l'index `active_le` | une requête bornée à 7 jours, pas de table en plus |
+
+### 224.18 Coût
+- Moteur : banc `BenchmarkEvaluerTout` 57 ms avant, 56 à 58 ms après
+  (écart dans le bruit). 2e requête de marge seulement si une règle à
+  marge a des alertes ouvertes.
+- Notifications : une requête indexée par alerte nouvelle ou finie
+  (3 au plus par message) ; condensé : une lecture par jour.
+- Vue d'ensemble : une requête de plus (silences en cours, table
+  minuscule).
+- Mémoire : heures de début de la dernière heure (instables), quelques
+  octets par alerte.
+- Rien de neuf sur disque sauf une ligne `notif.condense.dernier`.
+
+### 224.19 Menaces
+- **Bouton « Silence 1 h »** : peut taire une alerte depuis Telegram.
+  Mêmes gardes que « Acquitter » : groupe vérifié par son numéro,
+  personnes autorisées, 20 clics par minute, durée fixe d'une heure,
+  audit. Un membre du groupe non autorisé reçoit un refus.
+- **Bouton « Ouvrir »** : lien vers l'adresse de l'interface déjà
+  écrite dans les messages ; aucune donnée en plus.
+- Condensé, instables, marge : aucune entrée nouvelle. Une marge trop
+  grande garde une alerte ouverte plus longtemps : bornée (1e9) et
+  refusée sur une règle sans comparaison.
+- Silences longs : rendent visible ce qui pouvait cacher une panne.
+
+### 224.20 Tests
+`TestExprRetour`, `TestMargeRetourMoteur`, `TestExprAuDessus`,
+`TestMargesRetourFournies`, `TestFormulaireMargeRetour`,
+`TestAlerteInstable`, `TestCondenseInfos`, `TestAcquittementTelegram`
+(boutons silence et lien, clic « sil: »), `TestBoutonLienRefuse`,
+`TestFinEnrichie`, `TestSilencesLongs`, `TestRaisonDansLeMessage`,
+`TestMessageSansValeur`, `TestResumeSondeEnEchec`, `TestRaisonAlerteLue`,
+`TestGroupesLisibles`, `TestPageAlerte224` ; captures de la démo
+(ordinateur et téléphone).
+
+## 225. Ombres légères (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Maquette (3 intensités : aucune, légère, marquée) ; choix de
+l'utilisateur : **légère**.
+
+### 225.1 Ce qui est fait
+- Trois niveaux en variables CSS (`--relief-1` à `--relief-3`) :
+  - 1, posé : cartes, cases de la vue d'ensemble, bandeau, tuiles des
+    alertes, boutons pleins et secondaires ;
+  - 2, survolé : case ou tuile sous la souris (la case monte de 1 px ;
+    rien au téléphone, rien avec « réduire les animations ») ;
+  - 3, flottant : menus ouverts, « Aller à… », fenêtre du code 2FA,
+    barre d'actions en masse.
+- Barre du haut et menu de gauche : un léger relief.
+- Bord des cartes plus doux en clair (`--bord-carte` #F0F0F3) : l'ombre
+  fait le contour.
+- Thème sombre : une ombre ne se voit pas sur fond noir ; les cartes
+  gardent leur bord, avec un fin reflet clair en haut.
+- Boutons sans fond (liens, onglets, icônes, tri) : restent à plat.
+- Impression : pas d'ombre.
+
+### 225.2 Coût
+CSS : 305 168 → 307 231 octets (60 480 → 61 037 compressé, +0,6 Ko).
+Rien côté serveur. Ombres dessinées par le navigateur (pas de flou
+d'arrière-plan, pas d'animation continue).
+
+### 225.3 Menaces
+Aucune (feuille de style seulement).
+
+## 226. Design : douze retouches (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Liste proposée après les ombres (§ 225), « Fais tout ».
+
+### 226.1 Ce qui est fait
+1. **En-tête de la vue d'ensemble** : pastille « N à valider » et bouton
+   « N en attente d'approbation » retirés (déjà dans « À regarder »).
+   Restent « + Ajouter une machine » et « Modifier la vue ».
+2. **Tuile Machines** : « 2 muettes » (le « depuis plus de 5 min » passe
+   dans l'infobulle) ; les tuiles gardent la même hauteur.
+3. **« À regarder »** : plus de trait de couleur ni de pastille « Voir » ;
+   l'icône colorée donne la gravité, toute la ligne est un lien (flèche ›,
+   survol, focus clavier).
+4. **Tuile Stockage** : rien d'écrit → « — / Pas encore de données » ;
+   moins de 0,1 Go → taille en Mo et « Début de la collecte » (plus de
+   « 0,0 Go » ni de jauge vide).
+5. **Chiffres à largeur fixe** (`tabular-nums`) : tuiles, compte à
+   rebours, tableaux, pastilles, heures : plus de texte qui saute.
+6. **Canaux inactifs** (Réglages › Notifications) : titre en couleur
+   normale ; seule l'icône passe en gris ; la pastille « Inactif » suffit.
+7. **États vides positifs** : coche verte + « Tout va bien · … » au lieu
+   d'un italique gris (alertes en cours, À regarder, tâches en problème,
+   coupures, IPAM, incident, mise à jour du serveur). Les autres états
+   vides (« Aucune machine… ») ne changent pas.
+8. **Menu** : nouveau groupe **Réseau** (Bande passante, Trafic web,
+   IPAM, Schéma réseau) ; Conteneurs, Tâches et Applications en
+   sous-entrées de Machines (retrait, plus serrées). Un clic sur le titre
+   d'un groupe le replie (gardé dans le navigateur) ; l'entrée de la page
+   en cours reste visible. Défaut : Réseau replié ; sur un écran bas
+   (< 860 px, ordinateur) Configuration aussi. Groupe vide (modules
+   masqués) : pas de titre. Ordre personnalisé (§ 79) inchangé : les
+   classes d'ordre vont de 0 à 89 (3 groupes de 30).
+9. **Fil d'Ariane** : suit le menu ; « Machines › Conteneurs › machine »,
+   « Machines › Tâches planifiées », « Machines › Applications ».
+10. **Page d'une alerte** : « Vérifier maintenant » dans la barre
+    d'actions du haut (son aide dans l'infobulle), résultat juste
+    dessous ; « État » et « Étiquettes » l'une sous l'autre, libellés à
+    largeur fixe (plus de grand vide).
+11. **Graphiques** : piste des frises et jauges plus visible (`--piste`) ;
+    palette des courbes alignée sur le site (bleu de l'interface en
+    premier, pas de rouge, réservé aux erreurs), éclaircie en sombre ;
+    `graphes.js` la lit dans le CSS (`--serie-1` à `--serie-8`).
+12. **Densité** : Réglages › Interface › Apparence : « Confortable »
+    (défaut) ou « Compacte » (marges, cartes, lignes de tableau et menu
+    resserrés ; rien au téléphone). Réglage du serveur, pour tous les
+    comptes (pas de colonne en plus dans la base des comptes).
+
+13. **Flèche sur « Machines »** (demande du 16/12, après livraison) :
+    une flèche à droite du lien replie Conteneurs, Tâches et
+    Applications (choix gardé dans le navigateur, dépliées par défaut).
+    Restent visibles la page en cours et les sous-entrées qui ont un
+    compteur (ex. conteneurs en problème) : rien d'important caché. Le
+    bouton est posé à côté du lien, pas dedans (un bouton dans un lien
+    n'est pas permis), et placé sur son bord droit par le script ; caché
+    en mode édition et dans le menu réduit aux icônes.
+14. **Bouton « replier le menu »** (demande du 16/12) : reste à sa place,
+    à côté du logo. Icône « panneau latéral » (cadre + colonne + petite
+    flèche) au lieu d'une flèche seule dans un carré ; sans cadre, fond
+    au survol ; menu replié : seule la petite flèche se retourne. Essai
+    abandonné à la demande de l'utilisateur : rond à cheval sur le bord
+    du menu (coupait la barre du haut, puis trop bas).
+
+### 226.2 Coût
+- Bouton « replier » : quelques lignes de CSS, icône dessinée dans la page.
+- Flèche de Machines : +45 lignes de JS, +1 Ko de CSS (non compressé).
+- CSS : 307 231 → 315 065 octets (61 025 → 63 062 compressé, +2 Ko ;
+  dont 60 règles d'ordre pour le 3ᵉ groupe du menu).
+- JS : +35 lignes (repli des groupes) ; une lecture de variable CSS par
+  courbe dessinée.
+- Serveur : un champ `densite` dans le réglage « interface » ; rien en
+  mémoire, aucune requête en plus.
+
+### 226.3 Menaces
+- Densité : valeur contrôlée (vide ou « compacte »), réservée aux
+  administrateurs comme le reste de Réglages › Interface ; écrite dans
+  un attribut HTML échappé.
+- Repli du menu : choix gardé dans le navigateur (`localStorage`), lu
+  comme une liste ; une valeur abîmée revient au défaut.
+- Aucune nouvelle route, aucun accès en plus.
+
+### 226.4 Tests
+`TestAccueil226` (en-tête, tuiles, « À regarder », stockage vide, « Tout
+va bien »), `TestDensite226` (enregistrement, page, valeur refusée),
+`TestConstruireMenu` (groupe Réseau, Configuration à 61, sous-entrées,
+groupe vide sans titre), `TestFilAriane` mis à jour.
+
+## 227. Navigation et cohérence (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Audit de 110 pages de la démo, puis « Fais tout », dans l'ordre demandé :
+incohérences 1, 2 et 7, navigation 1 et 2, puis le reste.
+
+### 227.1 Liens en forme d'onglets (fiches sonde, conteneur, application)
+« Page Sondes », « Disponibilité », « Logs du conteneur »… quittaient la
+page mais avaient l'air d'onglets. Ce sont maintenant des liens simples :
+« Voir aussi : Page Sondes › · Disponibilité › · … ».
+
+### 227.2 Double navigation sur les pages de détail
+Page d'une alerte, d'une règle, des machines exclues d'une règle : la
+barre d'onglets du parent (aucun onglet actif) est retirée ; le fil
+d'Ariane suffit. « Machines exclues » a maintenant le fil
+« Règles › <règle> ».
+
+### 227.3 Noms alignés (menu, titre de la page, onglet du navigateur)
+Règle : **onglet du navigateur = titre de la page** ; le menu donne ce
+titre ou son début.
+- « Sourdine » → « Silences et maintenances » ; « Sécurité » → « Sécurité
+  de l'interface » (onglet du navigateur).
+- Menu « Audit » → « Journal d'audit » (« Audit » reste sur la barre du
+  téléphone).
+- Onglet « Modèles » (Machines) → « Modèles de surveillance ».
+- Pages de Réglages : « … · Réglages » dans l'onglet du navigateur
+  (« IPAM · Réglages » ne se confond plus avec la page IPAM) ; Réglages ›
+  Trafic web a le titre « Trafic web » comme ses voisines.
+
+### 227.4 Retour arrière sans saut (fiche machine)
+Mesure : défilé à 1 200 px, autre page, retour → 1 649 px. Cause : la
+carte « En ce moment » grandissait de ~450 px au premier relevé en direct
+(courbes de 2 min + 10 processus). Leur place est gardée dès le
+chargement (rendue si le direct s'arrête). Après : 1 200 → 1 204 px.
+
+### 227.5 Filtres dans l'adresse
+Le texte des champs « Filtrer » qui agissent sans recharger (tableaux,
+parc, alertes en cours) est écrit dans l'adresse (`?filtre=…`,
+`?filtre2=…` pour le 2ᵉ champ) par `history.replaceState` (pas d'entrée
+d'historique par lettre). Lien copié = page déjà filtrée ; retour et
+rechargement gardent le filtre. Les recherches envoyées au serveur
+(Machines, Règles, Logs, historique des alertes) y étaient déjà.
+
+### 227.6 Transitions entre pages
+Déjà en place (§ 221 : fondu de 120 ms, menu immobile). Rien ajouté.
+
+### 227.7 Machine précédente / suivante
+Fiche d'une machine : boutons ‹ › (ordre des noms, machines approuvées du
+périmètre du compte), touches **J** (suivante) et **K** (précédente).
+
+### 227.8 Raccourcis « aller à »
+**g** puis **v**, **m**, **a**, **l** : Vue d'ensemble, Machines,
+Alertes, Logs (seulement si la page est au menu du compte). Listés dans
+« ? ».
+
+### 227.9 En-têtes de fiche unifiés
+Machine, sonde, conteneur, application, alerte : même bloc
+`.titre-page` (nom + état, petite ligne grise dessous, actions). Le genre
+(« Sonde HTTP ») passe de pastille en majuscules à la ligne grise, comme
+« site · type » d'une machine.
+
+### 227.10 Un seul style par niveau d'onglets
+Barre d'onglets d'une page : forme « pastilles » ; choix à l'intérieur
+(vue, période, page d'un groupe de réglages) : forme « segment ». Les
+onglets soulignés (groupes de Réglages, vues des Logs) disparaissent.
+
+### 227.11 Choix de période et boutons de recherche
+- Disponibilité : période en « segment » (comme Bande passante et la fiche
+  machine). Logs : la période reste une liste, car elle fait partie du
+  formulaire de recherche.
+- « Filtrer » : même bouton secondaire partout (4 pages l'avaient en
+  bouton principal). « Chercher » reste là où on cherche dans toutes les
+  données (Logs, IPAM).
+
+### 227.12 Dates
+- Dates complètes sans secondes (« 16/12/2026 21:56 ») ; les secondes
+  restent où elles comptent (lignes de logs, direct, exports).
+- « il y a 3 min » : dans une balise `<time>` avec la date complète au
+  survol (33 endroits).
+
+### 227.13 Non fait, avec la raison
+- **Pages lourdes chargées à la demande** : mesuré, pas utile. Règles
+  14 Ko et Logs 15–19 Ko transférés (compressés), 31–55 ms d'analyse dans
+  le navigateur. Le gain serait invisible ; le coût (code, requêtes en
+  plus) réel.
+
+### 227.14 Coût
+- JS : +1 partie (`33-filters-in-url.js`, ~50 lignes), +20 lignes de
+  raccourcis ; aucune requête en plus.
+- CSS : 63 549 → 64 480 octets compressés (+0,9 Ko, mis en cache).
+- Serveur : la fiche machine relit la liste des machines déjà en mémoire
+  (mémo de la requête) pour trouver ses voisines ; rien d'autre.
+
+### 227.15 Menaces
+- Filtre dans l'adresse : texte posé dans un champ (`value`), jamais
+  interprété comme HTML ; borné à 63 caractères.
+- Voisines : calculées dans le périmètre du compte (§ 176) : un compte
+  limité ne voit pas le nom d'une machine hors de son site ou groupe.
+- Raccourcis : seulement vers des liens déjà au menu du compte ; aucun
+  pendant une saisie.
+- `<time title>` : textes échappés.
+
+### 227.16 Tests
+`TestNavigation227` (voisines, titres alignés, menu), `TestQuand227`
+(dates sans secondes, `<time>`), `TestFilAriane` (« Règles › règle » pour
+les machines exclues), `TestPageAlerte224` mis à jour,
+`TestScriptMiradorParties`. Démo : retour arrière, J/K, « g a »,
+`/items?filtre=pve` (65 → 9 lignes, gardé au rechargement).
+
+## 228. Suppression d'une machine : tout nettoyer (demande du 16/12) **[Fait le 16/12, à valider]**
+
+Question : « Quand on supprime une machine, tout est bien supprimé ?
+Logs ? Métriques ? » Réponse : non ; « fais les quatre, laisse le choix
+pour les logs ».
+
+### 228.1 Ce qui part maintenant, dans la même transaction
+En plus de la machine, ses tokens, sa configuration, ses modèles et
+seuils, ses pannes et coupures (§ 181) :
+- tâches planifiées lues par l'agent et leur historique d'exécutions
+  (une tâche « ping », créée à la main, est gardée, détachée de la
+  machine) ;
+- adresses SSH vues, adresses SSH « connues » propres à la machine (pas
+  celles valables pour toutes) ;
+- historique des changements et son état de comparaison.
+
+Avant, ces lignes restaient : une nouvelle machine du même nom en
+héritait.
+
+### 228.2 Formulaire
+- Dit avant de cliquer ce qui est effacé et ce qui est gardé (alertes
+  passées, journal d'audit).
+- « Effacer aussi l'historique des métriques (courbes) » : **cochée
+  d'office**.
+- « Ses logs » : **Cacher tout de suite** (d'office) / Effacer du disque
+  (en fond) / Garder. Les anciens noms de la machine (renommage) sont
+  visés aussi, pour les logs comme pour les métriques.
+- Message de retour précis (« Machine supprimée : métriques effacées,
+  logs cachés »).
+
+### 228.3 Logs : cacher ou effacer (moteur `journaux`)
+- **Cacher** : machine → instant de la suppression, gardé en mémoire et
+  dans `masques.json`. Toute recherche (page Logs, export, direct,
+  fiches) ignore ses lignes d'avant ; une nouvelle machine du même nom
+  est visible. Le masque est oublié quand la rétention a tout effacé.
+- **Effacer** : cacher, puis réécriture en fond des segments qui
+  contiennent ces lignes : bloc sans la machine (d'après son en-tête) ou
+  sans ligne visée → copié tel quel ; sinon recompressé sans elles.
+  Écrit à côté (`.tmp`), synchronisé, puis remplace l'ancien d'un coup
+  (`rename`), sous verrou, seulement si le segment n'a pas bougé. Un arrêt
+  au milieu laisse l'ancien fichier entier, le masque reste. Pause de
+  50 ms entre deux segments.
+
+### 228.4 Coût (mesuré)
+- Cacher : une entrée par machine supprimée, une recherche de table par
+  ligne lue (seulement s'il y a des masques).
+- Effacer : une journée du parc réel (1,4 M lignes, 25 machines) réécrite
+  en 2,4 s (2,2 s de CPU, un cœur) ; 30 jours ≈ 70 s, une seule fois, en
+  fond. Disque : un segment en double au plus pendant sa réécriture.
+- Base : 7 requêtes de plus dans la transaction de suppression.
+
+### 228.5 Menaces
+- Suppression : toujours administrateur + code 2FA (ou mode
+  administration) ; journalisée (audit).
+- Masque : nom de machine posé dans un fichier JSON du dossier des logs
+  (droits 0600), lu au démarrage ; illisible → ignoré, rien n'est caché
+  à tort (les logs restent visibles, pas perdus).
+- Réécriture : jamais de fichier à moitié écrit à la place d'un segment
+  (fichier à côté + `rename`) ; un segment modifié pendant ce temps est
+  laissé (lignes restées cachées).
+- Ce qui n'est pas effacé : le journal d'audit et les alertes passées
+  (trace de ce qui s'est passé, voulue).
+- Sauvegarde : `masques.json` est sauvegardé avec les segments (une
+  restauration ne fait pas réapparaître des logs cachés). Une sauvegarde
+  lancée pendant un effacement peut échouer (segment raccourci entre la
+  liste et la copie) : elle est refaite à l'heure suivante prévue.
+
+### 228.6 Tests
+`TestSupprimerParNom` (tâches, ping gardé, SSH, changements, autre
+machine « web10 » intacte), `TestMasquer` (caché, autre machine visible,
+nouveau venu du même nom visible, après redémarrage), `TestEffacer`
+(lignes en mémoire et sur disque, sans le masque, place rendue, pas de
+`.tmp` restant), `TestSupprimerMachine228` (formulaire, choix d'office,
+message, logs cachés) ; `TestMesureEffacer` (à la main).
+
+## 229. IPv6 globale d'une machine du LAN (demande du 16/12)
+
+Constat (capture du téléphone) : dans l'IPAM, « Toutes les adresses »,
+les IPv6 `2a01:…` de machines du LAN (Gladys, `ens18`) portaient
+l'étiquette « IP publique », comme un VPS. Techniquement vrai (pas de NAT
+en IPv6), mais trompeur : la machine est sur le réseau local, derrière la
+box. Choix de l'utilisateur : les trois parties proposées **et**
+l'avertissement de sécurité.
+
+### 229.1 Type d'un sous-réseau (automatique ou choisi)
+- Quatre valeurs : **LAN**, **DMZ**, **Internet**, inconnu.
+- Devinette (paquet `ipam`, `genre.go`) :
+  - IPv4 privée → LAN ; IPv4 publique → Internet ;
+  - IPv6 locale (`fc00::/7`) → LAN ;
+  - IPv6 globale : pour chaque machine du parc qui y a une adresse, ses
+    IPv4 **sur la même interface** : privée → une voix LAN, publique →
+    une voix Internet (VPS). Majorité ; égalité → Internet (le plus
+    prudent) ; aucune machine → inconnu (affiché comme avant).
+- Choix à la main (administrateur, page du sous-réseau, « Type de
+  réseau : Automatique (détecté : LAN) / LAN / DMZ / Internet ») : table
+  `ipam_genres` (migration 0061), à part de `ipam_reseaux` pour que le
+  choix reste si le ménage efface le sous-réseau et qu'il revient. Audité
+  (`ipam_reseau_type`, avant → après), dans la même transaction.
+
+### 229.2 Libellés et filtres
+- Chaque adresse a une « exposition » : privée, **globale** (adresse
+  publique dans un sous-réseau LAN), publique (VPS, DMZ, Internet,
+  réseau inconnu, hors sous-réseau).
+- « Toutes les adresses », colonne Réseau : « **IPv6 globale** » (« IP
+  publique (LAN) » pour une IPv4), pastille à contour seul, infobulle
+  « joignable depuis Internet si le pare-feu le permet » ; « IP publique »
+  gardé pour les vraies publiques.
+- Filtre Type : Privées / **IPv6 globales du LAN** / Publiques. Carte
+  « Adresses publiques » : les publiques seules.
+- Liste des sous-réseaux : pastille du type pour les préfixes publics
+  (`LAN` à contour, `DMZ`, `Internet`). Page d'un sous-réseau :
+  « type : LAN (détecté) » dans le sous-titre.
+- Au passage : le fil « IPAM › » était en double sur la page d'un
+  sous-réseau (fil commun du § 227 + ancien fil de la page) : l'ancien
+  est retiré.
+
+### 229.3 Avertissement sur la page de la machine
+- Bloc « **IPv6 globale** » (onglet Réglages, avant le Pare-feu) quand une
+  interface a une IPv6 globale **et** une IPv4 privée (même devinette ;
+  un type choisi dans l'IPAM l'emporte : LAN → affiché, DMZ / Internet →
+  pas affiché, l'exposition y est voulue ou déjà connue).
+- Trois cases : adresse(s), ports ouverts (en écoute sur toutes les
+  adresses `*` ou sur l'IPv6 globale), pare-feu IPv6.
+- États : « protégée » (IPv6 en DROP/REJECT), « **joignable depuis
+  Internet ?** » (pare-feu IPv6 qui laisse tout passer et des ports
+  ouverts : bloc rouge + pastille « IPv6 joignable ? » dans l'en-tête de
+  la page), « aucun port ouvert », « pare-feu IPv6 inconnu » (assistant
+  ancien : commande `sudo ip6tables -S INPUT` à lancer).
+- À vérifier (texte à copier, mirador ne touche à rien) : pare-feu IPv6
+  de la box ; essai depuis l'extérieur `nc -6 -zv -w 3 <ip> <port>` ;
+  bloquer par défaut en IPv6 (ufw : `IPV6=yes` ; iptables seul :
+  reprendre les règles dans ip6tables en gardant SSH).
+- Limite connue : un port en écoute sur `*` peut n'écouter qu'en IPv4
+  (`0.0.0.0`) ; l'agent ne fait pas la différence (étiquette unique
+  « * »). D'où le « ? » du titre : à vérifier par l'essai `nc -6`.
+
+### 229.4 Pare-feu IPv6 lu par l'assistant root
+Trouvé en préparant l'avertissement : l'assistant root ne lisait que
+`iptables -S` (IPv4). Piège classique : iptables bloque, ip6tables laisse
+tout passer.
+- Nouveau programme figé : `/usr/sbin/ip6tables -S` (mêmes garde-fous :
+  chemin figé, propriétaire root vérifié, délai, sortie bornée).
+- Si ip6tables ne bloque pas : `nft list ruleset` (lu **une seule fois**
+  pour IPv4 et IPv6), chaînes `hook input … policy drop` des tables
+  `inet` ou `ip6` seulement (une table `ip` ne voit pas IPv6).
+- Un outil présent mais illisible → politique inconnue (pas de faux
+  « ouvert »).
+- Nouvelle métrique `node_firewall6_input_rules{tool,policy}` (une série
+  par machine), absente si inconnue. Agent à mettre à jour pour en
+  profiter ; avant : bloc « pare-feu IPv6 inconnu ».
+
+### 229.5 Coût (mesuré)
+| Mesure | Avant | Après |
+|---|---|---|
+| Page IPAM, `Charger` (2 200 adresses, banc) | 7,9 ms · 4,48 Mo · 24 829 allocations | 8,5 ms · 4,80 Mo · 26 350 allocations (+6 %) |
+| Page d'un /24 (`LireDetail`) | 0,31 ms · 112 Ko | 0,31 ms · 120 Ko |
+| Page d'un /64 IPv6 globale (50 machines, requête de plus) | — | 0,82 ms · 129 Ko |
+| Bloc IPv6 de la page machine (3 requêtes instantanées + 1 SQL) | — | 19 µs sur banc simulé ; quelques séries par machine en réel |
+| Assistant root | `iptables -S` + `nft` | + `ip6tables -S` toutes les 15 min (quelques ms, même ordre qu'iptables) ; nft pas relu |
+| Base | — | table `ipam_genres` : une ligne par choix |
+| Métriques | — | +1 série par machine |
+| CSS compressé | 64 492 o | 64 595 o |
+
+### 229.6 Menaces
+- Type de réseau : administrateur seulement (route `admin`, CSRF),
+  valeur dans une liste fermée, préfixe canonique exigé ; audité.
+- Un mauvais type choisi ne cache rien de grave : il change un libellé ;
+  l'avertissement de la page machine suit le type (DMZ / Internet : pas
+  de bloc). Rappelé dans l'aide du formulaire.
+- Assistant root : un programme de plus lancé en root, chemin et
+  arguments figés dans le code, rien ne vient de la configuration ;
+  sortie lue seulement (politique et nombre de règles).
+- Le bloc donne des commandes **à lancer par l'utilisateur** ; aucune
+  commande n'est lancée à distance, rien n'est modifié sur la machine.
+- Fuite : les adresses et ports affichés sont déjà visibles ailleurs
+  (IPAM, sondes proposées) pour les mêmes comptes.
+
+### 229.7 Tests
+`TestGenreReseau` (devinette des 6 cas, page du sous-réseau identique,
+choix DMZ puis retour en automatique, valeur refusée),
+`TestDevinerEgalite`, `TestIpamIPv6Globale` (libellés, filtres, carte,
+pastille LAN, formulaire, audit, compte en lecture refusé),
+`TestPareFeuIPv6` (ip6tables, oubli d'ip6tables, nft `inet`, nft `ip`
+seul, aucun outil, illisible, nft lu une fois), `TestRacine` (métrique),
+`TestGlobalesLAN`, `TestEtatIPv6`, `TestBlocIPv6` (bloc, ports `*` et
+IPv6, pastille d'en-tête, rien sans IPv6 globale) ;
+`BenchmarkDetailIPv6Globale`.
+
+## 230. Revue des bugs du 16/12 (serveur, collecteur, agent)
+
+Demande : « Recherche des bugs sur le serveur / collecteur / agent,
+regarde aussi pour améliorer le code », puis « Fais tout ». Revue en
+lecture (5 relectures + staticcheck), chaque point vérifié dans le code
+avant correction. Quatre lots, un commit chacun.
+
+### 230.1 Lot 1 : bugs graves
+1. **Effacement des logs d'une machine** (`stockage/journaux/effacer.go`).
+   - Deux effacements en même temps (suppression de deux machines)
+     réécrivaient le même segment : le second écrasait le premier, ou
+     mélangeait les blocs. → un effacement à la fois (`muEffacer`), les
+     suivants attendent leur tour.
+   - Segment de l'heure en cours : rouvert par les écritures pendant la
+     réécriture, il était laissé tel quel (« segment modifié »). → il est
+     clos (`abandonne`), les nouvelles lignes vont dans un segment neuf
+     (`…-2.seg`), l'ancien est réécrit.
+   - Sauvegarde pendant un effacement : un segment pouvait être remplacé
+     pendant sa copie. → `Segments()` fige la liste (verrou en lecture
+     `muRemplace`, rendu par `liberer()` à la fin de la copie) ; le
+     remplacement attend. `masques.json` est lu en mémoire sous verrou.
+   - Fichier temporaire unique (`os.CreateTemp`), renommage atomique +
+     `fsync` du dossier (`internal/atomique`) ; temporaires orphelins
+     retirés à l'ouverture.
+   - Plus rapide : un segment sans ligne de la machine est reconnu aux
+     seuls en-têtes de blocs (pas de décompression).
+2. **Masquage des logs dans l'agent** (`agent/logs/masque.go`) : le même
+   masqueur servait à plusieurs lecteurs (journal, fichiers, Docker) sans
+   verrou → course sur ses tampons (lignes mélangées, plantage possible).
+   → verrou dans `Masquer`, compteur atomique.
+3. **Alerte retenue marquée « annoncée »** (`notif/aiguillage.go`) : une
+   alerte retenue (sa cause est en panne, ou tout le site va peut-être
+   tomber) était notée « envoyée » quand une autre alerte du même groupe
+   partait. Elle ne partait alors jamais. → seules les alertes du message
+   sont marquées.
+4. **Retour en arrière de la mise à jour du serveur**
+   (`majserveur/hote.go`) : `docker cp` sans `-a` remettait la base en
+   root dans le conteneur ; le serveur (utilisateur 65532) ne pouvait
+   plus l'écrire. → `docker cp -a` dans les deux sens ; les `-wal`/`-shm`
+   créés vides prennent le propriétaire de la base (`Lchown`, sans suivre
+   de lien).
+5. **Filtre de tableau dans l'adresse** (`js/33-filters-in-url.js`) : il
+   s'écrivait `?filtre=`, nom déjà lu par le serveur (tâches, sondes,
+   machines). Recharger la page filtrait alors toute la page. → `?ft=`,
+   `?ft2=` ; sélecteur commun (`CHAMPS_FILTRE`, `01-base.js`) ;
+   comparaison sur la valeur coupée à 63 caractères.
+6. **Renommer / fusionner un site ou un groupe** (`console/sites_renommer.go`) :
+   les périmètres des comptes (« site:a,b »), les exclusions des règles
+   (« site:X » dans `alertes.sauf`) et les destinataires des
+   notifications gardaient l'ancien nom. Un compte limité ne voyait plus
+   rien, une machine exclue redevenait surveillée, les destinataires du
+   site n'étaient plus prévenus. → mis à jour dans la même transaction,
+   doublons retirés en cas de fusion ; affiché dans « ce qui suit » avant
+   de valider. Destinataires : JSON relu tel quel, seul `cible` change
+   (les secrets des canaux ne sont pas touchés).
+
+Coût mesuré :
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Passe d'effacement, machine absente (20 000 lignes, `BenchmarkEffacerAbsente`) | 1,19 ms · 755 Ko | 0,61 ms · 435 Ko |
+| Sauvegarde | lit `masques.json` sur le disque | le garde en mémoire pendant la copie (quelques Ko) |
+| Masqueur de l'agent | — | un verrou par ligne masquée (pas de contention mesurable : 3 lecteurs) |
+| Aiguillage | — | une table des alertes du message par envoi (quelques entrées) |
+
+Menaces :
+- `docker cp -a` : la copie garde l'uid du conteneur sur le VPS, dans le
+  dossier des sauvegardes (root, 0700). Les fichiers sont toujours
+  vérifiés ordinaires (pas de lien) avant d'être rendus ; `Lchown` ne
+  suit pas les liens.
+- Renommage : administrateur seulement (CSRF, audit existant) ; le
+  périmètre est relu par `LirePerimetre` (forme stricte) avant écriture.
+- Effacement : ne mélange plus deux machines ; une coupure pendant la
+  réécriture laisse l'ancien segment intact (renommage atomique).
+
+Tests : `TestEffacementsSimultanes`, `TestSegmentsFigesPendantSauvegarde`,
+`TestTemporairesRetires`, `TestEffacerHeureEnCours`, `TestEcrire` (atomique),
+`TestMasquerConcurrent` (`-race`), `TestRetenueNonMarqueeAnnoncee`,
+`TestMemeProprietaire`, faux docker qui refuse `cp` sans `-a`,
+`TestSitesRenommerReferences`. Vérifiés en échec sans leur correctif :
+effacements simultanés, heure en cours, alerte retenue.
+
+### 230.2 Lot 2 : bugs moyens
+Serveur :
+1. **Suppression d'une machine** (`flotte.Supprimer`, suite du § 228) :
+   - maintenances `machine:NOM` et dépendances (parent ou enfant)
+     retirées ; sondes rattachées gardées mais détachées (réglage de
+     l'utilisateur, comme les tâches « ping ») ;
+   - tâches, adresses SSH, changements rangés sous un **ancien nom**
+     (renommage) retirés aussi ;
+   - suivi des changements : son état en mémoire est relu
+     (`Detecteur.Relire`) ; avant, une nouvelle machine du même nom
+     héritait de l'ancien état (faux « redémarrage », paquets « nouveaux ») ;
+   - si l'effacement des métriques ou des logs échoue **après** la
+     suppression, les caches sont vidés quand même (token, équipements,
+     alertes) ; avant, le token restait accepté en cache.
+2. **IPAM** : supprimer un sous-réseau retire aussi son type choisi à la
+   main ; un type n'est accepté que pour un sous-réseau connu de l'IPAM ;
+   la page machine ne lit que les types de sous-réseaux encore connus.
+3. **Redémarrage du serveur** : une alerte en cours mais en sourdine
+   (maintenance, silence, dépendance) n'avait jamais été envoyée ; elle
+   était marquée « envoyée » et ne partait plus. Elle reste « à
+   annoncer » et part à la fin de la sourdine.
+4. **Trafic web, réglage « adresses masquées »** : appliqué aussi par le
+   serveur (classements horaires et erreurs 5xx). L'agent pas encore à
+   jour de son réglage (jusqu'à 1 h) envoyait des adresses entières,
+   gardées telles quelles. Deux adresses du même bloc sont fusionnées
+   (comptes additionnés).
+
+Agent :
+5. **Checks** : le moteur tourne avec le contexte de l'agent
+   (`Tourner(ctx)`, tâche de fond comme les autres) ; avant, un
+   `context.Background()` jamais arrêté (redémarrage du service Windows).
+6. **Logs Docker** : l'anti-doublon compare au point de reprise pris à
+   l'ouverture du flux (avant : à la dernière ligne lue, des lignes de
+   même heure ou un peu plus vieilles sur stderr étaient jetées) ; un
+   conteneur nouveau est lu depuis son démarrage ou la passe précédente
+   (la plus récente) ; premier passage : depuis maintenant.
+7. **Redirections refusées** (`envoi`, `distant`) : une réponse 3xx est une
+   erreur ; le token ne part jamais vers une autre adresse.
+8. **« Contient » (checks et sondes à motif)** : un seul texte nouveau ou
+   changé accepté par heure, dans l'ordre de la liste. Avant, tous les
+   textes changés passaient d'un coup à la fin du délai : un serveur
+   compromis pouvait poser une question par check et par heure. Exception :
+   première fois sur la machine (installation). Même règle dans le
+   collecteur. **À valider** : ajouter plusieurs motifs prend une heure
+   par motif.
+9. **Ports en écoute** : un port vu seulement en `0.0.0.0` porte
+   l'étiquette `ipv6="non"` ; `*` gardé (un serveur plus ancien l'ignore,
+   pas d'alerte « port nouveau » en masse). Le serveur (`joignableIPv6`)
+   ne compte plus ces ports comme joignables en IPv6 (bloc IPv6 du
+   § 229). Pendant 15 min après la mise à jour d'un agent, l'ancienne
+   série peut encore compter.
+
+Collecteur :
+10. **IPMI** : niveau de droits demandé « User » (lecture seule ; la
+    bibliothèque demandait « Administrator ») ; connexion fermée si
+    l'ouverture échoue (socket et session laissées avant).
+11. **vSphere** : un Login seulement si la session est perdue
+    (« NotAuthenticated ») ; vue disparue : seule la vue est recréée ;
+    erreur réseau : tout est gardé ; identifiants refusés : Logout. Avant,
+    chaque erreur ouvrait une session de plus sur le vCenter (5 Login
+    pour 5 erreurs dans le test, 1 maintenant).
+
+Coût : négligeable (une comparaison de plus par ligne de log Docker, une
+étiquette de plus sur au plus 64 ports toutes les 5 min, une table des
+alertes du message ; IPAM et suppression : quelques requêtes de plus, une
+fois). Moins de sessions ouvertes sur le vCenter.
+
+Menaces : redirections refusées (token jamais envoyé ailleurs) ; IPMI en
+lecture seule ; « contient » plus strict (moins d'informations lisibles
+par un serveur compromis) ; trafic web : le réglage de l'administrateur
+s'applique même si l'agent est en retard.
+
+Tests : `TestSupprimerReferences`, `TestRelireApresSuppression`,
+`TestRedemarrageSourdine`, `TestComptesSelon`, erreurs 5xx masquées,
+type IPAM retiré / refusé, `TestChecksArretesAvecAgent`,
+`TestConteneurNouveauDepuisDemarrage`, `TestLignesMemeHeureGardees`,
+`TestEnvoiSansRedirection`, `TestEnrolementSansRedirection`,
+`TestIPMINiveauUser`, `TestIPMIFermeeSiConnexionEchoue`,
+`TestSessionsPasAccumulees`, `TestContientUnChangementParHeure`,
+`TestContenuUnChangementParHeure`, `TestEcouteIPv4SeuleMarquee`,
+`TestJoignableIPv6`, `TestBlocIPv6`. Vérifiés en échec sans leur
+correctif : relecture du suivi des changements, redémarrage en sourdine,
+et tous ceux de l'agent et du collecteur.
+
+
+### 230.3 Lot 3 : petits bugs
+Serveur :
+1. **File des notifications** : vidée seulement si un canal qui la sert
+   marche (principal, secours, ou tous si une gravité part partout).
+   Avant, un canal hors de l'ordre d'envoi suffisait : chaque minute,
+   des envois voués à l'échec étaient retentés et notés.
+2. **Condensé des infos** : la limite de 200 ne compte plus que les infos
+   (`InfosPeriode`, filtre `gravite = 'info'` en SQL) ; un jour chargé en
+   avertissements les faisait sortir du condensé.
+3. **IPAM** :
+   - premières adresses libres calculées sur les adresses prises (triées),
+     pas adresse par adresse : un /8 presque vide coûtait 310 ms par
+     lecture de la page, maintenant 1 µs ;
+   - réseau public gardé si une machine du LAN y est : IPv4 privée sur la
+     **même interface**, ou machine sans aucune IPv4 publique. Avant,
+     n'importe quelle IPv4 privée comptait (un VPS avec WireGuard en 10.x
+     faisait garder le réseau de son hébergeur) ;
+   - `rows.Err` lu pour la liste des appareils inconnus ;
+   - le nombre « N adresses publiques » (hors sous-réseau) mène à la même
+     liste (`p=publiques`), plus à toutes les publiques.
+4. **GéoIP** : mois précédent calculé au 1er du mois (un 31 mars donnait
+   mars) ; la base est chargée hors du verrou (un seul chargement à la
+   fois ; une base remplacée pendant la lecture n'est pas gardée).
+   Flux bloqués : pays cherché hors du verrou de réception.
+5. **Import d'une version d'agent** : fichier temporaire unique écrit et
+   synchronisé, puis la base, puis le renommage. Avant, le binaire était
+   remplacé d'abord : si la base refusait, il ne correspondait plus à
+   l'empreinte enregistrée.
+6. **Saisie gardée après un refus** :
+   - « Ajouter un sous-réseau » (IPAM) : préfixe, nom, VLAN et site
+     réaffichés, le formulaire reste ouvert. Champs renommés `reseau_*`
+     (les anciens noms restent lus) pour ne pas remplir d'autres
+     formulaires ;
+   - l'adresse d'un exportateur NetFlow (fiche machine) était relue mais
+     jamais gardée : ajoutée à la liste.
+7. **Ping** (`sondes.PingAdresse`, serveur et collecteur) : « ping
+   impossible sans droits » seulement pour un vrai refus du noyau
+   (EACCES, EPERM). Un manque passager (trop de fichiers ouverts) arrêtait
+   tout le scan ping de l'IPAM avec un message faux.
+8. **Raison d'échec d'une sonde** : adresses avec port retirées
+   (`adresses.SansAdresses`, commun au SNMP et aux sondes du collecteur) ;
+   le port local change à chaque essai et créait une nouvelle série à
+   chaque fois.
+
+Agent :
+9. **Logs FreeBSD, rotation** : le fichier lu reste ouvert ; à la
+   rotation, la fin de l'ancien est lue avant le nouveau. Avant, les
+   lignes écrites entre le dernier passage et la rotation étaient perdues.
+10. **Position de lecture des logs** (Linux, FreeBSD, Windows) : écrite
+    par `atomique.Ecrire` et retenue comme écrite **après** le renommage
+    réussi. Avant, un échec (disque plein) n'était plus jamais réessayé,
+    même à l'arrêt.
+11. **Journaux Windows** : une erreur au milieu d'un tour garde la
+    position déjà lue (doublons avant) ; un texte de plus de 32 Ki
+    caractères est lu (jusqu'à 1 Mi) puis coupé, au lieu d'être vide.
+12. **Mémoire de l'agent (FreeBSD)** : rien n'est envoyé si la lecture
+    échoue (avant : 0 octet, courbe fausse).
+13. **File d'envoi** : le tampon d'un lot n'est réutilisé qu'une fois le
+    corps de la requête fermé par le transport HTTP (il peut encore le
+    lire après une réponse 413 ou 400 rendue tôt). Les files de logs, qui
+    ne réutilisent jamais leurs tampons, n'en gardent plus 4 pour rien.
+14. **Accusés de réception par identité** (classements web, coupures) :
+    les éléments reçus sont retirés par leur heure (et premier site ou
+    fin), plus « les n premiers ». File pleine pendant l'envoi : un
+    élément jamais envoyé pouvait être retiré.
+
+Collecteur :
+15. **NetFlow** : un paquet daté juste avant la clôture d'une minute va
+    dans la minute suivante ; avant, il rouvrait la minute close, et le
+    serveur remplaçait son résumé (minute perdue). File d'envoi : 10
+    résumés par exportateur (80 au plus) ; le résumé en cours d'envoi
+    n'est plus jeté quand elle déborde.
+16. **Syslog** : les lignes vides et les lignes de format refusé prennent
+    un jeton du débit (un émetteur pouvait occuper le collecteur sans
+    limite) ; à l'arrêt, la vidange attend la fin de l'écoute (5 s au
+    plus). Écarté : places de connexion par plage d'adresses, déjà bornées
+    par adresse, équipement et au total (§ 181).
+
+Coût : premières adresses libres de l'IPAM 310 ms → 1 µs pour un /8 presque
+vide ; syslog 424 → 453 ns par ligne ordinaire (dans le bruit de mesure,
+mêmes allocations) ; NetFlow jusqu'à ~2 Mio pendant une panne du serveur
+avec 8 exportateurs (~250 Kio avant) ; agent FreeBSD : un descripteur de
+fichier ouvert ; Windows : jusqu'à 2 Mio un instant pour un très long
+texte ; arrêt du collecteur : jusqu'à 5 s ; position des logs : deux
+fsync au plus toutes les 5 min.
+
+Menaces : un émetteur syslog ne contourne plus le débit avec des lignes
+vides ou refusées ; la saisie gardée ne contient jamais de secret (liste
+fermée de champs) ; le verrou GéoIP n'est plus tenu pendant la lecture du
+disque (pas de blocage des pages).
+
+Tests : `TestFileCanalHorsOrdre`, `TestInfosPeriode`, `TestPremieresLibres`
+(cas ajoutés) et `BenchmarkPremieresLibres8`, `TestReseauxDeMemeInterface`,
+`TestPublierBaseDAbord`, `TestCourtSansPortLocal`, `TestSansAdresses`,
+saisie IPAM gardée, `TestRotationSansLignePerdue`,
+`TestCurseurReessayeApresEchec`, `TestParcourirGardeLaPosition`,
+`TestTexteLongEvenement`, `TestMemoireIllisibleNonEnvoyee`, tests du
+tampon d'envoi, `TestHeuresRecuesParIdentite`,
+`TestCoupuresRecuesParIdentite`, `TestMinuteCloseGardee`,
+`TestFileParExportateurs`, `TestLignesVidesEtRefuseesComptees`,
+`TestLireTrameVides`, `TestSyslogArretAttendEcoute`,
+`TestScannerErreurPassagere`, `TestEchecRepeteSansAdresses`. Tous vérifiés
+en échec sans leur correctif (sauf ceux de Windows et FreeBSD, compilés
+seulement ici).
+
+### 230.4 Améliorations du code
+
+Sans changement visible, sauf le point 4 (certificats Redfish et vSphere).
+
+1. **Écriture atomique commune** (`atomique.Ecrire` : fichier temporaire
+   unique, fsync, renommage, fsync du dossier) : progression des
+   métriques, position des logs, token, configuration distante, état de
+   la mise à jour de l'agent, état des motifs « contient » (agent et
+   collecteur), lots du tampon disque. Plusieurs copies n'avaient pas de
+   fsync : fichier vide possible après une coupure de courant. Le tampon
+   disque retire au démarrage les temporaires laissés par un arrêt
+   brutal.
+2. **Une seule liste des références à une machine** (`flotte`), servie au
+   renommage **et** à la suppression (les deux listes avaient divergé).
+3. **Console** : `dansTx` pour l'enchaînement « transaction → action +
+   audit → validation ou annulation » (8 pages) ; table des actions de la
+   fiche machine qui demandent le code 2FA sortie de `postMachine`
+   (`actionsMachine2FA`).
+4. **Collecteur, épinglage TLS** (paquet `epingle`) : une fonction au lieu
+   de 5 copies (UniFi, Leazone, exporteurs, Redfish, vSphere). Redfish et
+   vSphere sans empreinte réglée : certificat fait maison toujours accepté
+   et relevé, mais **le premier vu est retenu** tant que le lecteur vit ;
+   un autre certificat ensuite est refusé (motif « empreinte ») avant
+   l'envoi du mot de passe. Un certificat renouvelé : épingler la nouvelle
+   empreinte ou redémarrer le collecteur.
+5. **Collecteur, débit** : un seul seau à jetons (paquet `debit`) pour
+   syslog et NetFlow. Leazone lit ses listes par `jsonborne` (éléments
+   au-delà de la borne lus puis jetés sans être décodés, comme UniFi).
+6. **IPAM** : sous-réseau de chaque adresse calculé une fois dans
+   `Charger` (table adresse → sous-réseau) ; avant, adresses × sous-réseaux
+   comparaisons à chaque affichage de la liste.
+7. **Agent** : partie commune du relevé normal et du relevé urgent
+   (`mettreEnFile`) ; rôles du trafic web trouvés une fois à la création
+   (avant : cherchés parmi tous les collecteurs à chaque appel, chaque
+   seconde en direct) ; variable qui en masquait une autre renommée
+   (`lien_direct.go`) ; code mort retiré (`fichierDistantSur`, champ
+   `suffixes`).
+8. **staticcheck** : fonctions dépréciées remplacées
+   (`labels.MetricName` → `model.MetricNameLabel`, `ecdsa` X/Y →
+   `ParseUncompressedPublicKey` / `Bytes`), valeurs jamais lues, `append`
+   simplifiés, code mort (`erreurf`), caractère invisible écrit en
+   échappement. Écartés exprès : majuscule de « Olvid » et « Leazone »
+   dans les erreurs (noms propres, clés de traduction), tags protobuf des
+   tests écrits `n<<3 | 0` pour la lisibilité, code propre à un système
+   (FreeBSD, Windows) vu inutilisé sur les autres.
+
+Non fait : découper `postMachine` (console/pages.go) par famille
+d'actions et regrouper les boucles « écoute + réessai » du collecteur ;
+gain faible pour un risque réel de régression, à reprendre seul.
+
+Coût mesuré :
+
+| Mesure | Avant | Après |
+|---|---|---|
+| IPAM, exposition et sous-réseau de 2 200 adresses (31 sous-réseaux) | 0,96 ms | 0,23 ms |
+| IPAM, `Charger` (même parc) | ~4,8 Mo alloués | ~5,1 Mo (table de plus) |
+| Agent, un lot mis sur disque (64 Kio) | 0,03 ms | 0,42 ms (fsync), un lot / 10 s pendant une panne |
+| Syslog, NetFlow | — | inchangé (même calcul) |
+
+Menaces : le mot de passe d'une carte de gestion ou d'un vCenter ne part
+plus vers une autre machine qui prendrait son adresse sur le LAN après la
+première connexion ; fichiers d'état jamais vides après une coupure.
+
+Tests : `TestEpingle`, `TestSeau`, `TestLireListeBornee`, `TestRolesWeb`,
+`BenchmarkExpositionSeule`, `BenchmarkDebordEcrire` ; suites existantes
+(renommer, supprimer, transactions, clients du collecteur) inchangées et
+vertes.

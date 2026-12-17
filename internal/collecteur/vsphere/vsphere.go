@@ -253,28 +253,38 @@ func vrai(b bool) float64 {
 }
 
 // Lire : une lecture complète (session ouverte au besoin ; reprise une
-// fois si l'hôte a fermé la session entre deux lectures).
+// fois si l'hôte a fermé la session, ou perdu la vue, entre deux lectures).
+//
+// Revue du 16/12, SPEC § 230 : une session n'est jamais abandonnée sans
+// Logout tant que l'hôte la connaît. Vue disparue : seule la vue est
+// recréée. Autre erreur (réseau, délai) : session et vue gardées pour la
+// lecture suivante. Identifiants refusés sur une session ouverte : Logout,
+// puis nouveau Login à la lecture suivante.
 func (c *client) Lire(ctx context.Context) (*Releve, error) {
 	var objets []objet
 	err := c.ouvrir(ctx)
 	if err == nil {
 		objets, err = c.lireObjets(ctx)
 	}
-	if errors.Is(err, errSession) {
-		c.cookie, c.vue = "", ""
+	if errors.Is(err, errSession) || errors.Is(err, errVue) {
+		if errors.Is(err, errSession) {
+			// Session déjà fermée par l'hôte : rien à fermer.
+			c.cookie, c.connecte = "", false
+		}
+		c.vue = ""
 		if err = c.ouvrir(ctx); err == nil {
 			objets, err = c.lireObjets(ctx)
 		}
 	}
 	if err != nil {
-		if !errors.Is(err, errReponse) {
-			c.vue = "" // la vue est recréée avec la session suivante
+		if errors.Is(err, errIdentifiants) && c.connecte {
+			c.deconnecter()
 		}
-		return &Releve{Empreinte: c.empreinte}, err
+		return &Releve{Empreinte: c.epingle.Vue()}, err
 	}
 	r := analyser(objets)
 	r.Produit, r.API = c.svc.About.FullName, c.svc.About.APIType
-	r.Empreinte = c.empreinte
+	r.Empreinte = c.epingle.Vue()
 	return r, nil
 }
 
@@ -363,7 +373,7 @@ func Motif(err error) string {
 		return "droits"
 	case errors.Is(err, errEmpreinte):
 		return "empreinte"
-	case errors.Is(err, errReponse), errors.Is(err, errSession):
+	case errors.Is(err, errReponse), errors.Is(err, errSession), errors.Is(err, errVue):
 		return "reponse"
 	case errors.As(err, &dns):
 		return "dns"

@@ -15,13 +15,13 @@
 <p><small>{{t "Ancienne adresse encore dans leur agent.conf ? À changer sur chaque machine, ou à ignorer si ce nom est voulu (adresse interne au réseau local)."}} {{template "plus" "agents.md#changer-adresse"}}</small></p></div>{{if $.Admin}}<a class="bouton secondaire" href="/settings/interface#adresse">{{t "Adresse réglée"}}</a>{{end}}</div>{{end}}
 {{if .D.EnAttente}}<details class="bandeau-attente" id="attente"{{if .D.ToutesAttente}} open{{end}}>
 <summary><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-machines"></use></svg></span><span class="t">{{with index .D.EnAttente 0}}<b>{{if eq $.D.TotalAttente 1}}{{tf "%s demande à entrer" .Nom}}{{else}}{{tf "%d machines demandent à entrer" $.D.TotalAttente}}{{end}}</b>
-<small>{{if eq $.D.TotalAttente 1}}{{.IPEnrolement}} · {{depuisS .CreeLe}}{{if .AdresseInconnue}} · {{t "adresse inconnue (indice, rien de bloqué)"}}{{end}}{{if .NomBanal}} · {{t "nom à changer ?"}}{{end}}{{else}}{{tf "la plus ancienne : %s, %s" .Nom (depuisS .CreeLe)}}{{end}}</small>{{end}}</span><span class="bouton">{{t "Examiner"}}{{if $.Admin}} {{t "et approuver"}}{{end}}</span></summary>
+<small>{{if eq $.D.TotalAttente 1}}{{.IPEnrolement}} · {{quandS .CreeLe}}{{if .AdresseInconnue}} · {{t "adresse inconnue (indice, rien de bloqué)"}}{{end}}{{if .NomBanal}} · {{t "nom à changer ?"}}{{end}}{{else}}{{tf "la plus ancienne : %s, %s" .Nom (depuisS .CreeLe)}}{{end}}</small>{{end}}</span><span class="bouton">{{t "Examiner"}}{{if $.Admin}} {{t "et approuver"}}{{end}}</span></summary>
 <div class="defile"><table class="table-attente" data-cartes><thead><tr><th>{{t "Nom"}}</th><th>{{t "Demande"}}</th><th>{{t "Site"}}</th><th>{{t "Type"}}</th><th>{{t "Groupe"}}</th><th title="{{t "Le token de la machine ne marchera que depuis cette adresse"}}">{{t "Limiter à l'adresse"}}</th><th></th></tr></thead><tbody>
 {{range .D.EnAttente}}{{$id := printf "ap-%s" .Nom}}<tr>
 <td>{{if $.Admin}}<input form="{{$id}}" name="nouveau_nom" value="{{.Nom}}" required maxlength="63" size="13" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" aria-label="{{t "Nom de la machine"}}">{{else}}<strong>{{.Nom}}</strong>{{end}}
 <small>{{if .NomDuJeton}}{{t "nom choisi au jeton"}}{{else}}{{t "proposé par la machine"}}{{end}}{{if .ParDeploiement}} · {{t "jeton de déploiement"}}{{end}}</small>
 {{if .NomBanal}}{{$banal := (tf "Nom d'hôte trop courant : une alerte « %s ne répond plus » ne dira pas de quelle machine il s'agit. Le changer avant d'approuver." .Nom)}}<span class="pastille attention" title="{{$banal}}">{{t "Nom à changer ?"}}</span>{{end}}</td>
-<td><code>{{.IPEnrolement}}</code><small>{{depuisS .CreeLe}}</small>
+<td><code>{{.IPEnrolement}}</code><small>{{quandS .CreeLe}}</small>
 {{if .AdresseInconnue}}<span class="pastille attention" title="{{t "Aucune machine approuvée n'a été vue sur ce réseau. Normal pour un nouvel hébergeur ; si vous n'attendiez pas de machine, refusez (jeton peut-être fuité)."}}">{{t "Adresse inconnue"}}</span>{{end}}</td>
 {{if $.Admin}}<td>{{template "choix-liste-form" (dict "Nom" "site" "Actuel" .Site "Valeurs" $.D.Listes.Sites "Form" $id)}}</td>
 <td>{{template "choix-liste-form" (dict "Nom" "env" "Actuel" .Env "Valeurs" $.D.Listes.Types "Form" $id)}}</td>
@@ -73,7 +73,7 @@
 {{if ne $f.Vue "groupe"}}<td>{{if .Groupe}}{{.Groupe}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td>{{if .Version}}{{.Version}}{{else}}<span class="doux">—</span>{{end}}{{if .MajEchec}} <a class="pastille erreur" href="/machines/{{.Nom}}#maj" title="{{t .MajEchec}} — {{t "cliquer pour réessayer"}}">{{t "Mise à jour en échec"}}</a>{{end}}</td>
 <td>{{if .AdresseVue}}<code>{{.AdresseVue}}</code>{{if .AutreAdresse}} <a class="pastille attention" href="#autre-adresse" title="{{t "Différente de l'adresse d'ingestion réglée"}}">{{t "autre adresse"}}</a>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>
-<td>{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{else}}{{depuisS .VuLe}}{{end}}</td>
+<td>{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{else}}{{quandS .VuLe}}{{end}}</td>
 <td>{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance" title="{{t "Éléments trouvés par l'agent, à valider"}}">{{tf "%d à valider" .AValider}}</a>{{end}}</td>
 </tr>{{end}}</tbody></table></div>
 {{if .Caches}}<p class="aide"><small>{{tf "Seules les %d machines à regarder sont listées" (len .Machines)}} · <a href="{{.LienTout}}">{{tf "voir les %d" .Total}}</a></small></p>{{end}}{{end}}

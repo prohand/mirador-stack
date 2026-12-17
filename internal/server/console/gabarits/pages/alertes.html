@@ -27,7 +27,7 @@
   <label>{{t "Règle"}} <input name="regle" value="{{.D.Filtre.Regle}}" maxlength="64"></label>
   <label>{{t "Machine"}} <input name="machine" value="{{.D.Filtre.Machine}}" maxlength="128"></label>
   <label>{{t "Gravité"}} <select name="gravite"><option value="">{{t "Toutes"}}</option>{{$g := .D.Filtre.Gravite}}{{range $x := (liste "critical" "warning" "info")}}<option {{if egal $x $g}}selected{{end}}>{{$x}}</option>{{end}}</select></label>
-  <button>{{t "Filtrer"}}</button>
+  <button class="secondaire">{{t "Filtrer"}}</button>
 </form>
 {{if .D.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Alerte"}}</th><th>{{t "Gravité"}}</th><th>{{t "Machine"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Valeur max"}}</th><th>{{t "Acquittée par"}}</th></tr></thead><tbody>
 {{range .D.Historique}}{{$tr := tf "Règle %s" .Regle}}<tr><td><a href="/alerts/{{.ID}}" title="{{$tr}}"><strong>{{t (nomAlerte .Regle)}}</strong></a> <small class="doux">{{t "n°"}} {{.ID}}</small></td><td>{{template "gravite" .Gravite}}</td><td>{{.Machine}}</td>

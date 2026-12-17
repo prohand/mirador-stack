@@ -157,7 +157,21 @@ func (c *Console) pageAlertes(q *req) {
 	c.rendre(q, "alertes", "Alertes", "alertes", d)
 }
 
-type etiquette struct{ Nom, Valeur string }
+// etiquette : nom brut (alertname…), valeur, et nom en clair (« Règle »),
+// vide si le nom n'est pas connu (SPEC § 224.10).
+type etiquette struct{ Nom, Valeur, Libelle string }
+
+// libellesEtiquettes : noms en clair des étiquettes courantes ; les autres
+// gardent leur nom brut.
+var libellesEtiquettes = map[string]string{
+	"alertname": "Règle", "instance": "Machine", "host": "Machine", "severity": "Gravité",
+	"job": "Collecte", "source": "Source", "site": "Site", "env": "Environnement", "sonde": "Sonde", "cible": "Cible",
+	"unit": "Service systemd", "name": "Conteneur", "container": "Conteneur", "mountpoint": "Point de montage",
+	"device": "Périphérique", "service": "Application", "mesure": "Mesure", "via": "Collecté par",
+	"adresse": "Adresse", "id": "Identifiant", "nom": "Nom", "type": "Type", "tache": "Tâche",
+}
+
+func libelleEtiquette(nom string) string { return libellesEtiquettes[nom] }
 
 type donneesAlerte struct {
 	A         alertes.Alerte
@@ -203,6 +217,18 @@ type donneesAlerte struct {
 	// ExclureVM : alerte « VM sans sauvegarde planifiée » : bouton « Ne pas
 	// surveiller » (retour du 25/11).
 	ExclureVM *vmSansSauvegarde
+	// OuiNon : règle qui dit seulement oui ou non (SPEC § 192) : pas de
+	// valeurs « 0 / 0 / 0 » ni de courbe 0/1, mais une frise des 24 h
+	// (SPEC § 224.10). Unite : unité sûre de la valeur, sinon vide.
+	OuiNon bool
+	Unite  string
+	// Raison : raison précise (sonde en échec : « délai dépassé »), lue
+	// dans les mesures (SPEC § 224.9) ; vide sinon.
+	Raison string
+	Frise  donneesFrise
+	// Prochain : prochain contrôle de la règle, ici en clair (sur la page
+	// Alertes il n'apparaît qu'au survol, et pas sur téléphone).
+	Prochain *prochainControle
 }
 
 type processusCause struct{ Nom, Groupe, Valeur string }
@@ -235,6 +261,7 @@ func (c *Console) pageAlerte(q *req) {
 		for _, r := range rs {
 			if r.Nom == a.Regle {
 				d.Procedure = r.Procedure // « Que faire ? » (demande du 27/11)
+				d.OuiNon, d.Unite = regleOuiNon(r.Expr), uniteHistorique(r.Expr)
 				d.LienRegle = "/rules/edit/" + url.PathEscape(r.Nom)
 				if inst := a.Etiquettes.Get("instance"); inst != "" {
 					d.LienSauf = "/rules/except/" + url.PathEscape(r.Nom) + "?ajouter=" + url.QueryEscape(inst)
@@ -254,13 +281,20 @@ func (c *Console) pageAlerte(q *req) {
 					if d.Machine != "" {
 						an = c.annotationsMachineL(q.r.Context(), d.Machine, fin.Add(-24*time.Hour), fin, q.l)
 					}
-					d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour, an)
-					if d.CourbeJSON == "" { // repli : simple trait
-						d.Courbe = c.courbeAlerteL(q.r.Context(), q.l, r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
+					if d.OuiNon { // frise « en alerte / normal » au lieu d'une courbe 0/1
+						d.Frise = c.friseAlerte(q.r.Context(), q.l, &a, fin)
+					} else {
+						d.CourbeJSON = c.courbeAlerteJSON(q.r.Context(), r.Expr, q.T(libelleRegle(a.Regle)), a.Etiquettes, fin, 24*time.Hour, an)
+						if d.CourbeJSON == "" { // repli : simple trait
+							d.Courbe = c.courbeAlerteL(q.r.Context(), q.l, r.Expr, a.Etiquettes, a.Gravite, fin, 24*time.Hour, 720, 160)
+						}
 					}
 				}
 			}
 		}
+	}
+	if c.lecteur != nil && d.EnCours {
+		d.Raison = c.lecteur.RaisonAlerte(q.r.Context(), &a, q.t)
 	}
 	if c.lecteur != nil { // l'expression de la règle, et son nom (règle supprimée depuis)
 		d.Cause, d.CauseQuoi, d.CauseLe = c.causeProbable(q.r.Context(), d.Machine, exprRegle+" "+a.Regle, a.Debut)
@@ -285,7 +319,12 @@ func (c *Console) pageAlerte(q *req) {
 		}
 		d.Resultat = resultatAlerteL(q.l, d.Verif, d.EnCours, a.Resume)
 	}
-	a.Etiquettes.Range(func(l labels.Label) { d.Etiquettes = append(d.Etiquettes, etiquette{l.Name, l.Value}) })
+	a.Etiquettes.Range(func(l labels.Label) {
+		d.Etiquettes = append(d.Etiquettes, etiquette{Nom: l.Name, Valeur: l.Value, Libelle: libelleEtiquette(l.Name)})
+	})
+	if d.EnCours {
+		d.Prochain = c.prochainDe(a.Regle, q.t)
+	}
 	if a.Regle == "VMSansSauvegarde" && a.Etiquettes.Get("instance") != "" && a.Etiquettes.Get("id") != "" {
 		d.ExclureVM = &vmSansSauvegarde{Machine: a.Etiquettes.Get("instance"), ID: a.Etiquettes.Get("id"),
 			Type: a.Etiquettes.Get("type"), Nom: a.Etiquettes.Get("nom")}
@@ -302,16 +341,7 @@ func (c *Console) pageAlerte(q *req) {
 }
 
 // selecteurSilence : règle + machine (ou toutes les étiquettes utiles).
-func selecteurSilence(a *alertes.Alerte) string {
-	parts := []string{`alertname="` + echapperPromQL(a.Regle) + `"`}
-	// mesure : « Inhabituel » vise une seule mesure (réseau, CPU…), SPEC § 215.
-	for _, n := range []string{"instance", "host", "mountpoint", "name", "device", "mesure"} {
-		if v := a.Etiquettes.Get(n); v != "" {
-			parts = append(parts, n+`="`+echapperPromQL(v)+`"`)
-		}
-	}
-	return "{" + strings.Join(parts, ",") + "}"
-}
+func selecteurSilence(a *alertes.Alerte) string { return notif.SelecteurAlerte(a) }
 
 // echapperPromQL : valeur dans une chaîne PromQL entre guillemets.
 func echapperPromQL(s string) string {
@@ -478,7 +508,7 @@ func (c *Console) pageSourdine(q *req) {
 	if err := errors.Join(e[:]...); err != nil {
 		c.flash(q, "", err.Error())
 	}
-	c.rendre(q, "sourdine", "Sourdine", "alertes", d)
+	c.rendre(q, "sourdine", "Silences et maintenances", "alertes", d)
 }
 
 // ligneMaintenance : une maintenance avec son texte et sa prochaine fenêtre

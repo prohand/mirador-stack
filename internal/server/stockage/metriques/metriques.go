@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"mirador-stack/internal/atomique"
 	"mirador-stack/internal/server/charge"
 	"os"
 	"path/filepath"
@@ -444,26 +445,12 @@ func (m *Moteur) progressionDeLaBase() int64 {
 	return (dernier/pas)*pas + pas
 }
 
-// ecrireProgression : fichier temporaire, fsync, renommage, fsync du
-// dossier (revue du 29/11, S8 : jamais de fichier vide après un arrêt
-// brutal). Une écriture par fenêtre de 5 min.
+// ecrireProgression : écriture atomique (revue du 29/11, S8 : jamais de
+// fichier vide après un arrêt brutal ; revue du 16/12 : paquet commun
+// « atomique »). Une écriture par fenêtre de 5 min.
 func (m *Moteur) ecrireProgression(t int64) error {
-	chemin := m.fichierProgression()
-	tmp := chemin + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600) // #nosec G304 -- chemin fabriqué ici
-	if err != nil {
+	if err := atomique.Ecrire(m.fichierProgression(), []byte(strconv.FormatInt(t, 10)+"\n"), 0o600); err != nil {
 		return err
-	}
-	_, err = f.WriteString(strconv.FormatInt(t, 10) + "\n")
-	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, chemin); err != nil {
-		return err
-	}
-	if d, err := os.Open(filepath.Dir(chemin)); err == nil { // renommage durable
-		_ = d.Sync()
-		_ = d.Close()
 	}
 	m.progression.Store(t)
 	return nil
@@ -533,13 +520,13 @@ func (m *Moteur) agregerFenetre(ctx context.Context, t0, t1 int64) error {
 		return err
 	}
 	defer q.Close()
-	ss := q.Select(ctx, false, nil, labels.MustNewMatcher(labels.MatchRegexp, labels.MetricName, ".+"))
+	ss := q.Select(ctx, false, nil, labels.MustNewMatcher(labels.MatchRegexp, string(model.MetricNameLabel), ".+"))
 	app := m.agrege.Appender(ctx)
 	var it chunkenc.Iterator
 	n := uint64(0)
 	for ss.Next() {
 		s := ss.At()
-		compteur := estCompteur(s.Labels().Get(labels.MetricName))
+		compteur := estCompteur(s.Labels().Get(string(model.MetricNameLabel)))
 		var somme, derniere float64
 		nb := 0
 		it = s.Iterator(it)

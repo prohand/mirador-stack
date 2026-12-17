@@ -117,16 +117,22 @@ func (c *Coupures) Finies() []protocole.Coupure {
 	return out
 }
 
-// Recues : retire les n plus anciennes coupures (reçues par le serveur).
-// Celles notées entre-temps restent.
-func (c *Coupures) Recues(n int) {
+// Recues : retire ces coupures (rendues par Finies, reçues par le
+// serveur). Celles notées entre-temps restent.
+//
+// Revue du 16/12, SPEC § 230.3 : retrait par identité (début et fin), plus
+// « les n plus anciennes » : une coupure finie pendant l'envoi, file pleine
+// (MaxCoupures), poussait la plus vieille dehors ; la nouvelle était alors
+// retirée sans avoir été envoyée.
+func (c *Coupures) Recues(envoyees []protocole.Coupure) {
 	if c == nil {
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	n = min(n, len(c.finies))
-	c.finies = append(c.finies[:0], c.finies[n:]...)
+	c.finies = slices.DeleteFunc(c.finies, func(f protocole.Coupure) bool {
+		return slices.ContainsFunc(envoyees, func(e protocole.Coupure) bool { return e.Debut == f.Debut && e.Fin == f.Fin })
+	})
 }
 
 // ErreurHTTP : réponse HTTP en erreur du serveur (code et début du texte).

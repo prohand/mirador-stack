@@ -215,3 +215,60 @@ func exclue(inst string, sauf map[string]bool, cibles map[string][]string) bool 
 	}
 	return false
 }
+
+// RenommerCibleSauf : un site ou un groupe renommé (ancienne et nouvelle
+// cible « site:X », « groupe:X ») est remplacé dans les exclusions des
+// règles, dans la transaction du renommage (revue du 16/12, SPEC § 230).
+// En cas de fusion, le doublon est retiré. Renvoie le nombre de règles
+// changées ; le moteur relit la liste (compteur « regles »).
+func RenommerCibleSauf(ctx context.Context, tx *sql.Tx, ancienne, nouvelle string) (int, error) {
+	var v string
+	err := tx.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cleSauf).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	m := map[string][]string{}
+	if err := json.Unmarshal([]byte(v), &m); err != nil {
+		return 0, fmt.Errorf("liste des machines exclues abîmée : %w", err)
+	}
+	n := 0
+	for regle, l := range m {
+		i := slices.Index(l, ancienne)
+		if i < 0 {
+			continue
+		}
+		if slices.Contains(l, nouvelle) {
+			l = slices.Delete(l, i, i+1)
+		} else {
+			l[i] = nouvelle
+		}
+		m[regle] = l
+		n++
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	b, _ := json.Marshal(m)
+	if _, err := tx.ExecContext(ctx, `UPDATE reglages SET valeur = ? WHERE cle = ?`, string(b), cleSauf); err != nil {
+		return 0, err
+	}
+	return n, Incrementer(ctx, tx, "regles")
+}
+
+// CompterCibleSauf : règles qui excluent cette cible (« site:X »).
+func CompterCibleSauf(ctx context.Context, db *sql.DB, cible string) int {
+	m, err := LireSauf(ctx, db)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, l := range m {
+		if slices.Contains(l, cible) {
+			n++
+		}
+	}
+	return n
+}

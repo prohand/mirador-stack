@@ -3514,6 +3514,191 @@ après installation** (CPU du serveur sur le VPS).
 - Chez l'utilisateur : l'adresse LAN de fw est déjà nommée « Fw » dans
   l'IPAM : rien d'autre à faire que mettre à jour serveur et collecteur.
 
+## Design général et alertes : seize améliorations (SPEC § 224) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Moteur, banc `BenchmarkEvaluerTout` | 55 à 59 ms par tour | 55 à 58 ms | pas de hausse ✅ |
+| Requêtes en plus | — | marge : seulement si alerte ouverte ; « déjà vue » : 1 par alerte nouvelle ou finie (3 max) ; condensé : 1 par jour ; vue d'ensemble : 1 (silences) | négligeable ✅ |
+| Mémoire en plus | — | heures de début de la dernière heure par alerte (instables) | quelques Ko ✅ |
+| Disque en plus | — | une ligne `notif.condense.dernier` | ✅ |
+
+Tests : `go test ./internal/...` et `-race` (notif, alertes, modeles,
+console) passent ; `make verif` OK ; captures ordinateur et téléphone.
+
+## Design : douze retouches (SPEC § 226) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| CSS (compressé) | 61 025 o | 63 062 o | +2 Ko, mis en cache ✅ |
+| JS | — | +35 lignes (repli du menu) | ✅ |
+| Serveur (RAM, CPU, requêtes) | — | rien en plus (un champ de réglage) | ✅ |
+| Menu à 1366×768 | défilait | tient (Réseau et Configuration repliés) | ✅ |
+
+Tests : `go test ./internal/...` passent ; `make verif` OK ; captures
+ordinateur, téléphone, sombre et compact.
+
+## Navigation, cohérence et suppression d'une machine (SPEC § 227, § 228) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Retour arrière sur la fiche machine (défilé à 1 200 px) | 1 649 px | 1 204 px | pas de saut ✅ |
+| CSS (compressé) | 63 549 o | 64 480 o | +0,9 Ko, mis en cache ✅ |
+| JS | — | +70 lignes (filtres dans l'adresse, raccourcis) | ✅ |
+| Règles / Logs (transfert, analyse) | 14 / 15–19 Ko, 31–55 ms | inchangé | chargement à la demande inutile ✅ |
+| Effacer les logs d'une machine, 1 jour (1,4 M lignes) | — | 2,4 s, 2,2 s CPU, en fond | une fois, sans bloquer ✅ |
+| Cacher les logs | — | une entrée par machine | ✅ |
+| Serveur (RAM, requêtes) | — | rien en plus | ✅ |
+
+À valider : liens « Voir aussi », titres alignés, ‹ › et touches J/K,
+« g » + lettre, onglets en pastilles / segments, dates au survol ;
+formulaire de suppression (métriques cochées, logs « cacher » d'office).
+
+Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
+retour arrière, filtres dans l'adresse, raccourcis, captures.
+
+## IPv6 globale d'une machine du LAN (SPEC § 229) **[À valider]**
+
+Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur **et agent**
+(assistant root : lecture d'ip6tables) à mettre à jour ; migration 0061.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Page IPAM (`Charger`, 2 200 adresses) | 7,9 ms, 4,48 Mo | 8,5 ms, 4,80 Mo | < 50 ms ✅ |
+| Page d'un /64 IPv6 globale (50 machines) | — | 0,82 ms | ✅ |
+| Bloc IPv6 de la page machine | — | 3 requêtes instantanées + 1 SQL (19 µs sur banc) | ✅ |
+| Assistant root | iptables + nft | + `ip6tables -S` (quelques ms / 15 min), nft lu une fois | ✅ |
+| Métriques | — | +1 série par machine | ✅ |
+| CSS (compressé) | 64 492 o | 64 595 o | ✅ |
+
+À valider : « IPv6 globale » au lieu de « IP publique » pour les IPv6 du
+LAN, filtre « IPv6 globales du LAN », choix du type de réseau ; bloc
+« IPv6 globale » et pastille « IPv6 joignable ? » sur la page machine.
+
+À tester chez toi (après mise à jour de l'agent de Gladys), sur la
+machine : `sudo ip6tables -S INPUT` ; depuis le téléphone en 4G :
+`nc -6 -zv -w 3 <IPv6 de Gladys> 22`. Coller les sorties dans une
+nouvelle session.
+
+Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
+captures IPAM et page machine (ordinateur, téléphone).
+
+## Revue des bugs du 16/12, lot 1 : bugs graves (SPEC § 230.1) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+`mirador-maj-serveur` à mettre à jour ; pas de migration.
+
+- Effacement des logs : un à la fois, segment de l'heure en cours traité,
+  sauvegarde jamais coupée par un remplacement, écriture atomique.
+- Agent : masquage des logs sans course entre lecteurs.
+- Notifications : une alerte retenue n'est plus perdue.
+- Retour en arrière de la mise à jour : la base reste au serveur
+  (`docker cp -a`).
+- Filtre de tableau dans l'adresse : `?ft=` (plus de conflit).
+- Renommer un site / groupe : périmètres, exclusions et destinataires
+  suivent.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Passe d'effacement, machine absente (20 000 lignes) | 1,19 ms · 755 Ko | 0,61 ms · 435 Ko | ✅ |
+| Masqueur de l'agent | — | un verrou par ligne masquée | ✅ (négligeable) |
+| Sauvegarde | — | `masques.json` gardé en mémoire pendant la copie (quelques Ko) | ✅ |
+
+À tester chez toi après mise à jour (VPS) : `docker exec mirador-server
+ls -ln /var/lib/mirador/` → les fichiers `mirador.db*` doivent être à
+`65532`. Coller la sortie dans une nouvelle session.
+
+Tests : `go test ./internal/...` passent ; `-race` sur logs, journaux,
+notif ; `make verif` OK.
+
+## Revue des bugs du 16/12, lot 2 : bugs moyens (SPEC § 230.2) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+collecteur à mettre à jour ; pas de migration.
+
+- Supprimer une machine : maintenances, dépendances, anciens noms, état
+  du suivi des changements ; caches vidés même si le ménage échoue.
+- IPAM : type de réseau retiré avec le sous-réseau.
+- Alerte en sourdine au redémarrage du serveur : plus perdue.
+- Trafic web : « adresses masquées » appliqué aussi par le serveur.
+- Agent : checks arrêtés proprement, logs Docker sans trous, aucune
+  redirection suivie, un motif « contient » par heure, ports `0.0.0.0`
+  marqués IPv4 seulement.
+- Collecteur : IPMI en lecture seule, vSphere sans sessions en trop.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| Logs Docker | — | une comparaison de plus par ligne | ✅ |
+| Ports en écoute | — | une étiquette de plus sur ≤ 64 ports / 5 min | ✅ |
+| vCenter, 5 erreurs de suite | 5 sessions ouvertes | 1 | ✅ |
+
+À valider : ajouter plusieurs motifs « contient » prend maintenant une
+heure par motif (sauf à l'installation de l'agent).
+
+Tests : `go test ./internal/...` passent ; `-race` sur les paquets
+touchés ; `make verif` OK.
+
+## Revue des bugs du 16/12, lot 3 : petits bugs (SPEC § 230.3) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+collecteur à mettre à jour ; pas de migration.
+
+- Serveur : file des notifications, condensé des infos, IPAM (adresses
+  libres, réseau public gardé, lien « publiques », saisie gardée), GéoIP
+  (mois précédent, chargement hors verrou), import d'une version d'agent
+  (base d'abord), ping « sans droits » seulement pour un vrai refus,
+  raison d'échec des sondes sans port local.
+- Agent : rotation des logs FreeBSD sans perte, position des logs
+  réessayée après un échec, journaux Windows (erreur en cours de tour,
+  textes longs), mémoire FreeBSD illisible non envoyée, tampon d'envoi
+  réutilisé seulement une fois libre, accusés de réception par identité.
+- Collecteur : minute NetFlow close gardée, file NetFlow par exportateur,
+  lignes syslog vides ou refusées comptées dans le débit, arrêt propre.
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| IPAM, premières libres d'un /8 presque vide | 310 ms | 1 µs | ✅ |
+| Syslog, ligne ordinaire | ~424 ns, 68 o, 2 allocs | ~453 ns (bruit), mêmes allocs | ✅ |
+| NetFlow, panne du serveur, 8 exportateurs | ~250 Kio | ≤ ~2 Mio | ✅ (collecteur ≤ 120 Mio) |
+| Agent, envoi | — | ~3 petites allocs de plus / requête (1 / 10 s) | ✅ |
+| Agent, position des logs | 0 fsync | 2 fsync au plus / 5 min | ✅ |
+| Arrêt du collecteur | immédiat | ≤ 5 s d'attente | ✅ |
+
+Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
+`make verif` OK. Tests Windows et FreeBSD compilés seulement.
+
+## Revue des bugs du 16/12, lot 4 : améliorations du code (SPEC § 230.4) **[À valider]**
+
+Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
+collecteur à mettre à jour ; pas de migration.
+
+- Écriture atomique commune (avec fsync) partout ; une seule liste des
+  références à une machine ; `dansTx` dans la console.
+- Collecteur : épinglage TLS commun ; Redfish et vSphere retiennent le
+  premier certificat vu ; seau à jetons commun ; Leazone par `jsonborne`.
+- IPAM : sous-réseau de chaque adresse calculé une fois.
+- Agent : relevé commun, rôles du trafic web trouvés une fois, code mort.
+- staticcheck : dépréciations et remarques corrigées (écarts justifiés).
+
+| Mesure | Avant | Après | Objectif |
+|---|---|---|---|
+| IPAM, exposition de 2 200 adresses | 0,96 ms | 0,23 ms | ✅ |
+| IPAM, `Charger` | ~4,8 Mo alloués | ~5,1 Mo | ✅ |
+| Agent, lot mis sur disque | 0,03 ms | 0,42 ms (1 / 10 s en panne) | ✅ |
+
+À valider : un certificat de carte de gestion ou de vCenter changé sans
+empreinte réglée est refusé jusqu'au redémarrage du collecteur (ou
+jusqu'à l'épinglage de la nouvelle empreinte).
+
+Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
+`make verif` OK.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
@@ -3745,6 +3930,24 @@ Serveur seul (charge simulée, 3 min) : réception 0,6 % d'un cœur, RSS
 max 201 Mo.
 
 **À valider par l'utilisateur**
+- SPEC § 226 (après la mise à jour du serveur) : vue d'ensemble sans
+  doublons, « À regarder » cliquable, « Tout va bien », menu avec groupe
+  Réseau repliable (clic sur le titre) et sous-entrées de Machines
+  repliables (flèche à droite de « Machines »), bouton « replier le
+  menu » avec une icône « panneau latéral »,
+  « Vérifier maintenant » en haut de la page d'une alerte, couleurs des
+  courbes, densité compacte dans Réglages › Interface › Apparence.
+- SPEC § 225 (après la mise à jour du serveur) : ombres légères sur les cartes,
+  cases, boutons et menus ; thème sombre inchangé à l'œil (bords et fin reflet).
+  CSS +0,6 Ko compressé.
+- SPEC § 224 (après la mise à jour du serveur) : barre du haut unique ;
+  page Alertes (compte à rebours au survol, rien au téléphone) ;
+  Réglages en 4 groupes ; page d'une alerte. Telegram : boutons
+  « Silence 1 h » et « Ouvrir » sous une alerte (si « Ouvrir » manque :
+  l'adresse de l'interface n'est pas réglée ou Telegram la refuse).
+  Facultatif : cocher « Infos réunies en un message par jour ». Une
+  règle CPU qui oscille autour de 90 % ne doit plus envoyer
+  « début / fin » en boucle (marge de 5).
 - SPEC § 223 (après la mise à jour) : plus d'alerte « Site web
   silencieux » pour Pulseheberg-paris tant que son trafic est en
   rafales ; page Règles › TraficWebSilence : note « règle corrigée par

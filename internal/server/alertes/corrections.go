@@ -122,7 +122,21 @@ const noteTraficWebSilence = "règle corrigée par mirador (retour du 15/12) : p
 // remplacé que s'il est encore celui d'origine.
 var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant, descr string }{
 	"TraficWebSilence": {exprTraficWebSilence, resumeTraficWebSilence090, resumeTraficWebSilence, descrTraficWebSilence090, descrTraficWebSilence},
+	"SondeEnEchec":     {ExprSondeEnEchec, resumeSondeEnEchec0712, resumeSondeEnEchec, descrSondeEnEchec0712, descrSondeEnEchec},
 }
+
+// SondeEnEchec (SPEC § 224.9) : « Sonde X en échec (-) » quand la sonde n'a
+// pas de cible à part (le « - » du collecteur) ; la raison est maintenant
+// jointe au message et à la page de l'alerte (mirador_sonde_erreur).
+const (
+	ExprSondeEnEchec       = `max by (instance, sonde, type, cible) (mirador_sonde_succes) == 0`
+	resumeSondeEnEchec0712 = "Sonde {{ $labels.sonde }} en échec ({{ $labels.cible }})"
+	resumeSondeEnEchec     = `Sonde {{ $labels.sonde }} en échec{{ if and $labels.cible (ne $labels.cible "-") }} ({{ $labels.cible }}){{ end }}`
+	descrSondeEnEchec0712  = "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…). " +
+		"La raison est sur la page Sondes. Faite depuis {{ $labels.instance }}."
+	descrSondeEnEchec = "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…) : " +
+		"la raison exacte est donnée dans le message et sur la page de l'alerte. Faite depuis {{ $labels.instance }}."
+)
 
 // normaliserExpr : espaces et retours à la ligne réduits à un espace.
 func normaliserExpr(expr string) string {

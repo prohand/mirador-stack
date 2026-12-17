@@ -1,7 +1,6 @@
 {{define "contenu"}}
 <h1>{{if .D.Nouvelle}}{{t "Nouvelle règle"}}{{else}}{{t (nomAlerte .D.R.Nom)}}{{if not (egal (nomAlerte .D.R.Nom) .D.R.Nom)}} <small class="doux">{{.D.R.Nom}}</small>{{end}}{{end}}</h1>
-{{template "onglets-regles" ""}}
-{{with .D.Test}}<section class="carte"><h2>{{t "Test sur les dernières 24 h"}}</h2>
+{{/* Fil d'Ariane « Règles › » au lieu des onglets sans onglet actif (SPEC § 227.2). */}}{{with .D.Test}}<section class="carte"><h2>{{t "Test sur les dernières 24 h"}}</h2>
 {{if .Erreur}}<p class="message erreur">{{majuscule (t .Erreur)}}</p>{{else}}
 <p>{{.Series}} {{accord .Series "série(s)"}} {{t "ont rempli la condition au moins une fois"}} ({{tf "un point toutes les %s" (duree .Pas)}}). {{if .Declenchements}}<strong>{{len .Declenchements}}</strong> {{t "auraient déclenché une alerte :"}}{{else}}<strong>{{t "Aucune alerte"}}</strong> {{t "n'aurait été envoyée."}}{{end}}</p>
 {{if .Declenchements}}<div class="defile"><table><thead><tr><th>{{t "Série"}}</th><th>{{t "Fois"}}</th><th>{{t "Durée totale"}}</th><th>{{t "Première"}}</th><th>{{t "Dernière"}}</th><th>{{t "Valeur max"}}</th></tr></thead><tbody>

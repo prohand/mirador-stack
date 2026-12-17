@@ -294,8 +294,8 @@ func TestTraficWebPagesRangees(t *testing.T) {
 	if code, corps, _ := b.get(cl, "/web-traffic/sources?machine=%3Cx%3E"); code != http.StatusOK || !strings.Contains(corps, "conteneur traefik") {
 		t.Errorf("filtre inconnu : %d", code)
 	}
-	// Réglages : onglet présent.
-	if _, corps, _ = b.get(cl, "/settings/interface"); !strings.Contains(corps, `href="/settings/web-traffic"`) {
+	// Réglages : onglet présent dans son groupe « Inventaire » (SPEC § 224.8).
+	if _, corps, _ = b.get(cl, "/settings/sites"); !strings.Contains(corps, `href="/settings/web-traffic"`) {
 		t.Error("onglet Réglages › Trafic web absent")
 	}
 

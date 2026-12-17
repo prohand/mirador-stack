@@ -119,7 +119,11 @@ func (d *dockerSimule) Lancer(_ context.Context, args ...string) (string, error)
 			d.utilisees["sha256:"+strings.Repeat("c", 64)] = true
 		}
 	case args[0] == "cp":
-		src, dst := args[1], args[2]
+		if args[1] != "-a" { // revue du 16/12 : sans -a, la base devient root
+			d.t.Errorf("docker cp sans -a : %v", args)
+			return "", errors.New("cp sans -a")
+		}
+		src, dst := args[2], args[3]
 		if c, ok := strings.CutPrefix(src, d.r.Conteneur+":"); ok { // conteneur → hôte
 			if cible, ok := d.liens[c]; ok { // docker cp recopie le lien tel quel
 				return "", os.Symlink(cible, dst)
@@ -237,7 +241,7 @@ func TestAppliquerReussi(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(b.h.R.DossierDemande, NomDemande)); !os.IsNotExist(err) {
 		t.Error("demande pas effacée")
 	}
-	attendu := []string{"pull ghcr.io/prohand/mirador-server@" + empreinteEssai, "compose stop mirador-server", "cp mirador-server:/var/lib/mirador/mirador.db"}
+	attendu := []string{"pull ghcr.io/prohand/mirador-server@" + empreinteEssai, "compose stop mirador-server", "cp -a mirador-server:/var/lib/mirador/mirador.db"}
 	for i, a := range attendu {
 		if i >= len(b.d.appels) || !strings.HasPrefix(b.d.appels[i], a) {
 			t.Fatalf("appels : %q", b.d.appels)

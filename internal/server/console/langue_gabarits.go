@@ -112,6 +112,8 @@ func fonctions(l i18n.Langue) template.FuncMap {
 		}
 	}
 	f["dureeC"] = func(x any) string { return v(dureeCourte(x)) }
+	f["quandS"] = func(x int64) template.HTML { return quand(x*1000, v(depuis(x*1000)), v(dateMsFR(x*1000))) }
+	f["quandMs"] = func(x int64) template.HTML { return quand(x, v(depuis(x)), v(dateMsFR(x))) }
 	f["sansIlYA"] = func(s string) string {
 		return strings.TrimSuffix(strings.TrimPrefix(s, "il y a "), " ago")
 	}

@@ -62,6 +62,11 @@ func (f *Flotte) recevoirHeuresWeb(w http.ResponseWriter, r *http.Request) {
 		for i := range h.Sites {
 			h.Sites[i].PaysSeulement = true // réglage changé depuis l'envoi : rien n'est gardé
 		}
+	} else if reg.Adresses == traficweb.AdressesMasquees {
+		// Agent pas encore à jour du réglage : masquées ici (SPEC § 230.2).
+		for i := range h.Sites {
+			h.Sites[i].Clients = traficweb.ComptesSelon(reg.Adresses, h.Sites[i].Clients)
+		}
 	}
 	var pays func(netip.Addr) string
 	if f.opt.Pays != nil {

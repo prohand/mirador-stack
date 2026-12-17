@@ -22,6 +22,8 @@
 package journaux
 
 import (
+	"mirador-stack/internal/atomique"
+
 	"bufio"
 	"context"
 	"errors"
@@ -90,10 +92,19 @@ type Moteur struct {
 	enc *zstd.Encoder
 	dec *zstd.Decoder
 
-	mu       sync.Mutex
-	reglages Reglages
-	fichiers []*fichier // triés par heure
-	enCours  []tampon   // un par partition
+	mu sync.Mutex
+	// muEffacer : un seul effacement à la fois (revue du 17/12 : deux
+	// réécritures en même temps écrivaient le même fichier temporaire et
+	// mélangeaient les segments). muRemplace : pris en écriture pour
+	// remplacer un segment réécrit, en lecture par la sauvegarde et par la
+	// recherche le temps d'ouvrir leurs fichiers (positions et tailles
+	// lues dans l'index valables pour le fichier ouvert). Ordre : muEffacer,
+	// puis muRemplace, puis mu.
+	muEffacer  sync.Mutex
+	muRemplace sync.RWMutex
+	reglages   Reglages
+	fichiers   []*fichier // triés par heure
+	enCours    []tampon   // un par partition
 
 	arret chan struct{}
 	// arrivees : fermé (puis remplacé) à chaque écriture de lignes : réveille
@@ -121,6 +132,13 @@ type Moteur struct {
 	vus map[string]map[string]int64
 	// heuresVues : tampon de oublierValeurs (évite une allocation).
 	heuresVues []int64
+
+	// masques : machines dont les logs sont cachés (machine supprimée,
+	// SPEC § 228) : nom → lignes cachées jusqu'à cet instant (ms), gardé
+	// dans masques.json ; oublié quand la rétention a tout effacé.
+	masques map[string]int64
+	// Effaces : lignes retirées par la réécriture des segments (Effacer).
+	Effaces atomic.Uint64
 }
 
 // ChampsListes : champs dont les valeurs vues sont gardées pour les listes.
@@ -246,6 +264,7 @@ func Ouvrir(opt Options) (*Moteur, error) {
 	if err := m.relire(); err != nil {
 		return nil, err
 	}
+	m.chargerMasques()
 	m.fin.Add(1)
 	go m.boucle()
 	return m, nil
@@ -258,6 +277,11 @@ func Ouvrir(opt Options) (*Moteur, error) {
 // serveur. Il est compté (BlocsAbimes), journalisé et renommé
 // « ….seg.abime » (à examiner à la main), et le serveur démarre.
 func (m *Moteur) relire() error {
+	// Restes d'un arrêt au milieu d'un effacement ou de l'écriture des
+	// masques (revue du 17/12 : jamais retirés, place perdue).
+	if n := atomique.Nettoyer(m.opt.Dossier); n > 0 {
+		m.opt.Journal.Info("fichiers temporaires de logs retirés", "nombre", n)
+	}
 	entrees, err := os.ReadDir(m.opt.Dossier)
 	if err != nil {
 		return err
@@ -523,14 +547,10 @@ func (m *Moteur) lignesEnCours() []stockage.Ligne {
 	return out
 }
 
-// viderPartition écrit le bloc en cours d'une partition (m.mu tenu).
-func (m *Moteur) viderPartition(p int) error {
-	if len(m.enCours[p].lignes) == 0 {
-		return nil
-	}
-	// Le tampon n'est vidé qu'après l'écriture réussie (revue du 29/11, S1) :
-	// avant, un disque plein perdait des lignes déjà acquittées.
-	lignes := m.enCours[p].lignes
+// encoderBloc : bloc complet (en-tête et données compressées) des lignes,
+// prêt à écrire, avec sa période. Sert à l'écriture courante et à la
+// réécriture d'un segment (effacement des logs d'une machine, SPEC § 228).
+func (m *Moteur) encoderBloc(lignes []stockage.Ligne) (b []byte, tmin, tmax int64) {
 	e := &entete{tmin: lignes[0].T, tmax: lignes[0].T, lignes: len(lignes), index: map[string][]string{}}
 	valeurs := map[string]map[string]struct{}{}
 	motsBloc := map[string]struct{}{}
@@ -581,18 +601,30 @@ func (m *Moteur) viderPartition(p int) error {
 	e.brut, e.compresse = len(brut), len(donnees)
 	e.crcDonnees = crc32.Checksum(donnees, crc)
 	tete := encoderEntete(e)
+	return append(tete, donnees...), e.tmin, e.tmax
+}
+
+// viderPartition écrit le bloc en cours d'une partition (m.mu tenu).
+func (m *Moteur) viderPartition(p int) error {
+	if len(m.enCours[p].lignes) == 0 {
+		return nil
+	}
+	// Le tampon n'est vidé qu'après l'écriture réussie (revue du 29/11, S1) :
+	// avant, un disque plein perdait des lignes déjà acquittées.
+	lignes := m.enCours[p].lignes
+	bloc1, tmin, tmax := m.encoderBloc(lignes)
 
 	f, err := m.fichierCourant()
 	if err != nil {
 		return m.echecEcriture(err)
 	}
 	// Une seule écriture : en-tête et données ensemble.
-	if _, err := ecrireBloc(f.f, append(tete, donnees...)); err != nil {
+	if _, err := ecrireBloc(f.f, bloc1); err != nil {
 		m.effacerEcriture(f)
 		return m.echecEcriture(err)
 	}
-	f.ajouterBloc(bloc{pos: f.taille, tmin: e.tmin, tmax: e.tmax})
-	f.taille += int64(len(tete) + len(donnees))
+	f.ajouterBloc(bloc{pos: f.taille, tmin: tmin, tmax: tmax})
+	f.taille += int64(len(bloc1))
 	m.enCours[p] = tampon{}
 	m.Blocs.Add(1)
 	m.Sante.Reussite(m.opt.Maintenant())
@@ -761,21 +793,36 @@ func (m *Moteur) Regler(r Reglages) error {
 type Segment struct {
 	Nom, Chemin string
 	Taille      int64
+	// Contenu : fichier lu en mémoire (masques.json, quelques octets) ;
+	// nil : lire Chemin.
+	Contenu []byte
 }
 
 // Segments écrit le bloc en cours puis renvoie la liste figée des fichiers.
-// Sert à la sauvegarde.
-func (m *Moteur) Segments() ([]Segment, error) {
+// Sert à la sauvegarde. Tant que liberer n'est pas appelé, aucun segment
+// n'est remplacé par un effacement (SPEC § 228) : les tailles restent
+// justes pendant la copie (revue du 17/12 : la sauvegarde échouait).
+func (m *Moteur) Segments() (segs []Segment, liberer func(), err error) {
+	m.muRemplace.RLock()
+	liberer = sync.OnceFunc(m.muRemplace.RUnlock)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.viderVerrou(); err != nil {
-		return nil, err
+		liberer()
+		return nil, func() {}, err
 	}
-	out := make([]Segment, 0, len(m.fichiers))
+	out := make([]Segment, 0, len(m.fichiers)+1)
 	for _, f := range m.fichiers {
 		out = append(out, Segment{Nom: filepath.Base(f.chemin), Chemin: f.chemin, Taille: f.taille})
 	}
-	return out, nil
+	// Logs cachés (SPEC § 228) : sauvegardés avec les segments, sinon une
+	// restauration les ferait réapparaître. Lu ici (sous m.mu, qui garde
+	// aussi son écriture) : la copie ne peut pas tomber entre deux versions.
+	chemin := filepath.Join(m.opt.Dossier, fichierMasques)
+	if b, err := os.ReadFile(chemin); err == nil { // #nosec G304 -- fichier du moteur
+		out = append(out, Segment{Nom: fichierMasques, Chemin: chemin, Taille: int64(len(b)), Contenu: b})
+	}
+	return out, liberer, nil
 }
 
 // Taille renvoie l'espace disque occupé (octets).

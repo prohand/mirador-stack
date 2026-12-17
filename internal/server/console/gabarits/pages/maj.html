@@ -65,7 +65,7 @@
 {{range $v.Lignes}}<tr class="{{.Etat}}"><td><a class="maj-machine" href="{{lienMachine .Nom}}"><span class="ic"><svg class="icone"><use href="#i-{{if egal .Type "collecteur"}}routeur{{else}}machines{{end}}"></use></svg></span><span><b>{{.Nom}}</b><small>{{if egal .Type "collecteur"}}{{t "collecteur"}}{{else}}{{t "agent"}}{{end}}{{if .Architecture}} · {{.Architecture}}{{end}}{{if .Essai}} · {{t "machine d'essai"}}{{end}}</small></span></a></td>
 <td><span class="ver {{if eq .Etat "ajour"}}ok{{else}}vieux{{end}}">{{.Version}}</span></td>
 <td>{{if eq .Etat "ajour"}}{{if .CiblePropre}}<span class="ver">{{.Cible}}</span> <small class="doux">{{t "propre"}}</small>{{else}}<small class="doux">{{if .Cible}}{{t "celle du parc"}}{{else}}{{t "aucune"}}{{end}}</small>{{end}}{{else}}<span class="ver{{if eq .Etat "echec"}} err{{end}}">{{.Cible}}</span>{{if .CiblePropre}} <small class="doux">{{t "propre"}}</small>{{end}}{{if .MajEchec}}<div class="maj-err">{{.MajEchec}}</div>{{else if eq .Etat "encours"}}<div class="doux"><small>{{t "téléchargement / redémarrage en cours"}}</small></div>{{end}}{{end}}</td>
-<td>{{depuisS .BattementLe}}</td>
+<td>{{quandS .BattementLe}}</td>
 {{if $.Admin}}<td class="sans-coupure">{{if or (eq .Etat "echec") (eq .Etat "retard")}}<form method="post" action="/updates#machines" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="forcer"><input type="hidden" name="machine" value="{{.Nom}}">{{template "code2fa"}}<button class="secondaire petit">{{if eq .Etat "echec"}}{{t "Réessayer"}}{{else}}{{t "Mettre à jour maintenant"}}{{end}}</button></form>{{end}}</td>{{end}}</tr>{{end}}
 </tbody></table></div>{{else}}{{template "vide" (t "Aucune machine dans cet état.")}}{{end}}
 </section>

@@ -13,18 +13,17 @@ package leazone
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/tls"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"time"
 
 	"mirador-stack/internal/agent/config"
+	"mirador-stack/internal/collecteur/epingle"
 	"mirador-stack/internal/collecteur/jsonborne"
 )
 
@@ -61,25 +60,7 @@ type Client struct {
 // épinglé par son empreinte (certificat fait maison) ; pas de proxy, pas de
 // redirection, adresse du LAN seulement.
 func Nouveau(cfg config.Leazone) *Client {
-	tlsCfg := &tls.Config{MinVersion: tls.VersionTLS12}
-	if cfg.Empreinte != "" {
-		attendue := cfg.Empreinte
-		// #nosec G402 -- vérification remplacée par l'empreinte épinglée
-		// (VerifyConnection ci-dessous) : plus stricte qu'une CA.
-		tlsCfg.InsecureSkipVerify = true
-		// VerifyConnection : appelée à chaque connexion, y compris une
-		// session TLS reprise (comme pour UniFi).
-		tlsCfg.VerifyConnection = func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errors.New("aucun certificat")
-			}
-			h := sha256.Sum256(cs.PeerCertificates[0].Raw)
-			if hex.EncodeToString(h[:]) != attendue {
-				return errEmpreinte
-			}
-			return nil
-		}
-	}
+	tlsCfg := epingle.Nouvelle(cfg.Empreinte, false, errEmpreinte).TLS()
 	// Adresse réellement jointe : du LAN seulement, même donnée par un nom.
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: controleLAN}
 	return &Client{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second,
@@ -94,10 +75,10 @@ func (c *Client) Fermer() { c.http.CloseIdleConnections() }
 // errSecret : jeton resté chiffré (le serveur ne l'a pas déchiffré).
 var errSecret = errors.New("jeton Leazone non déchiffré par le serveur")
 
-// lire : GET d'un point de l'API ; la liste lue (« items » ou liste nue)
+// lire : GET d'un point de l'API ; la liste lue (max éléments décodés au plus) (« items » ou liste nue)
 // passe élément par élément dans garder. Le jeton ne part que dans
 // l'en-tête Authorization : il n'apparaît dans aucune erreur.
-func lire[T any](ctx context.Context, c *Client, chemin string, garder func(T)) error {
+func lire[T any](ctx context.Context, c *Client, chemin string, max int, garder func(T)) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.cfg.Adresse+"/api/v1"+chemin, nil)
 	if err != nil {
 		return errors.New("Leazone : adresse invalide")
@@ -124,7 +105,7 @@ func lire[T any](ctx context.Context, c *Client, chemin string, garder func(T)) 
 		taille = tailleMaxVLANs
 	}
 	lim := &io.LimitedReader{R: resp.Body, N: taille + 1}
-	if err := lireListe(json.NewDecoder(lim), garder); err != nil {
+	if err := lireListe(json.NewDecoder(lim), max, garder); err != nil {
 		if lim.N <= 0 {
 			return fmt.Errorf("%w (trop grande)", errReponse)
 		}
@@ -134,14 +115,16 @@ func lire[T any](ctx context.Context, c *Client, chemin string, garder func(T)) 
 }
 
 // lireListe : réponse « {"items": [...]} » (API actuelle) ou liste nue,
-// lue un élément à la fois (la réponse entière n'est jamais gardée).
-func lireListe[T any](dec *json.Decoder, garder func(T)) error {
+// lue un élément à la fois (la réponse entière n'est jamais gardée) ; au
+// plus max éléments décodés, les suivants lus et jetés sans allocation
+// (jsonborne, revue du 16/12 : même lecture que pour UniFi).
+func lireListe[T any](dec *json.Decoder, max int, garder func(T)) error {
 	t, err := dec.Token()
 	if err != nil {
 		return err
 	}
 	if t == json.Delim('[') {
-		return elements(dec, garder)
+		return jsonborne.Elements(dec, max, garder)
 	}
 	if t != json.Delim('{') {
 		return errors.New("objet ou liste attendu")
@@ -168,24 +151,11 @@ func lireListe[T any](dec *json.Decoder, garder func(T)) error {
 		if t != json.Delim('[') {
 			return errors.New("« items » : liste attendue")
 		}
-		if err := elements(dec, garder); err != nil {
+		if err := jsonborne.Elements(dec, max, garder); err != nil {
 			return err
 		}
 	}
 	_, err = dec.Token() // « } »
-	return err
-}
-
-// elements : éléments d'une liste déjà ouverte, jusqu'au « ] ».
-func elements[T any](dec *json.Decoder, garder func(T)) error {
-	for dec.More() {
-		var e T
-		if err := dec.Decode(&e); err != nil {
-			return err
-		}
-		garder(e)
-	}
-	_, err := dec.Token() // « ] »
 	return err
 }
 
@@ -250,7 +220,7 @@ func (l *AdressesVLAN) UnmarshalJSON(b []byte) (err error) {
 // lus.
 func (c *Client) LireVLANs(ctx context.Context) ([]VLAN, error) {
 	var vlans []VLAN
-	err := lire(ctx, c, "/vlans", func(v VLAN) {
+	err := lire(ctx, c, "/vlans", maxVLANs, func(v VLAN) {
 		if len(vlans) < maxVLANs {
 			vlans = append(vlans, v)
 		}
@@ -264,7 +234,7 @@ func (c *Client) LireVLANs(ctx context.Context) ([]VLAN, error) {
 // Lire : étendues puis baux (« bound » et réservations seulement), bornés.
 func (c *Client) Lire(ctx context.Context) ([]Etendue, []Bail, error) {
 	var etendues []Etendue
-	err := lire(ctx, c, "/dhcp/scopes", func(e Etendue) {
+	err := lire(ctx, c, "/dhcp/scopes", maxEtendues, func(e Etendue) {
 		if len(etendues) < maxEtendues {
 			etendues = append(etendues, e)
 		}
@@ -273,7 +243,9 @@ func (c *Client) Lire(ctx context.Context) ([]Etendue, []Bail, error) {
 		return nil, nil, err
 	}
 	var baux []Bail
-	err = lire(ctx, c, "/dhcp/leases", func(b Bail) {
+	// Baux : tous décodés (le tri « bound » / réservation se fait après ;
+	// la taille de la réponse reste bornée).
+	err = lire(ctx, c, "/dhcp/leases", math.MaxInt, func(b Bail) {
 		if len(baux) < maxBaux && (b.Etat == "bound" || b.Reserve) {
 			baux = append(baux, b)
 		}

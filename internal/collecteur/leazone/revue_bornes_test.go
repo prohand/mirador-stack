@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"runtime"
 	"testing"
 
@@ -40,7 +41,7 @@ func TestVLANEnormeBorne(t *testing.T) {
 		runtime.GC()
 		runtime.ReadMemStats(&m0)
 		var vlans []VLAN
-		err := lireListe(json.NewDecoder(bytes.NewReader(corps)), func(v VLAN) { vlans = append(vlans, v) })
+		err := lireListe(json.NewDecoder(bytes.NewReader(corps)), math.MaxInt, func(v VLAN) { vlans = append(vlans, v) })
 		runtime.GC()
 		runtime.ReadMemStats(&m1)
 		garde := m1.HeapAlloc - min(m1.HeapAlloc, m0.HeapAlloc)

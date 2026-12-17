@@ -271,6 +271,7 @@
     return Math.floor(s / 3600) + " h " + ("0" + Math.floor((s % 3600) / 60)).slice(-2);
   }
   var gabarit = T("prochain contrôle dans %s");
+  var court = T("dans %s"); // page d'une alerte : la ligne s'appelle déjà « Prochain contrôle » (SPEC § 224.5)
   function tic() {
     if (document.hidden) { return; }
     var maintenant = Date.now();
@@ -281,7 +282,7 @@
       if (reste < -2000 && tous > 0) { // échéance passée (contrôle fait) : la suivante
         while (reste < 0) { el.miradorEcheance += tous; reste += tous; }
       }
-      el.textContent = reste <= 0 ? T("contrôle en cours…") : gabarit.replace("%s", texte(Math.ceil(reste / 1000)));
+      el.textContent = reste <= 0 ? T("contrôle en cours…") : (el.hasAttribute("data-court") ? court : gabarit).replace("%s", texte(Math.ceil(reste / 1000)));
     });
   }
   tic(); // dès l'affichage, puis chaque seconde et à chaque liste rechargée

@@ -5,10 +5,12 @@ package ipamping
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -72,7 +74,8 @@ func TestScannerSansDroits(t *testing.T) {
 	var appels atomic.Int32
 	fauxPing(t, func(context.Context, net.IP) error {
 		appels.Add(1)
-		return essais.ErrPingSansDroits
+		// Comme essais.PingAdresse : le refus du noyau est enveloppé.
+		return fmt.Errorf("%w : %w", essais.ErrPingSansDroits, syscall.EACCES)
 	})
 	adresses, _ := (&config.PingIPAM{Reseaux: []string{"10.0.0.0/22"}}).Adresses()
 	_, err := Scanner(context.Background(), adresses)
@@ -112,5 +115,28 @@ func TestPingBoucleLocale(t *testing.T) {
 	}
 	if err != nil || len(rep) != 1 {
 		t.Fatalf("ping local : %v %v", rep, err)
+	}
+}
+
+// Revue du 16/12, SPEC § 230.3 : une erreur d'ouverture du socket qui
+// n'est pas un refus du noyau (trop de fichiers ouverts) n'arrête pas le
+// scan : les autres adresses sont pinguées.
+func TestScannerErreurPassagere(t *testing.T) {
+	var appels atomic.Int32
+	fauxPing(t, func(_ context.Context, ip net.IP) error {
+		if appels.Add(1) == 1 {
+			return fmt.Errorf("%w : %w", essais.ErrPingSansDroits, syscall.EMFILE)
+		}
+		return nil
+	})
+	adresses, _ := (&config.PingIPAM{Reseaux: []string{"10.0.0.0/28"}}).Adresses()
+	vues, err := Scanner(context.Background(), adresses)
+	if err != nil || len(vues) != len(adresses)-1 {
+		t.Fatalf("scan arrêté par une erreur passagère : %d vues sur %d, %v", len(vues), len(adresses), err)
+	}
+	for _, e := range []error{syscall.EACCES, syscall.EPERM} {
+		if !sansDroits(fmt.Errorf("%w : %w", essais.ErrPingSansDroits, e)) {
+			t.Errorf("%v : pas vu comme un refus", e)
+		}
 	}
 }

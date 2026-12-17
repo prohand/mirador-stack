@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"maps"
+	"mirador-stack/internal/atomique"
 	"os"
 	"path/filepath"
 	"time"
@@ -69,46 +70,60 @@ func cleContient(c config.Check) string {
 // filtrerContient : checks à faire. eff a la longueur de recus ; actifs[i]
 // faux : check mis de côté. revoir : heure où un changement en attente
 // pourra être accepté (zéro : rien en attente).
+//
+// Revue du 16/12, SPEC § 230 : chaque « contient » nouveau ou changé
+// compte pour un changement. Avant, tous les textes changés dans la même
+// configuration passaient d'un coup à la fin du délai : un serveur
+// compromis pouvait poser 50 questions par heure (une par check) au lieu
+// d'une. Maintenant, un seul texte nouveau ou changé est accepté par
+// heure, dans l'ordre de la liste ; les autres attendent leur tour (l'ancien
+// texte reste en service, un check nouveau attend). Seule exception : la
+// toute première fois (aucun changement encore accepté sur la machine),
+// tout est accepté d'un coup (installation).
 func filtrerContient(recus []config.Check, etat etatContient, maintenant time.Time) (eff []config.Check, actifs []bool, nouvel etatContient, revoir time.Time) {
 	eff = append([]config.Check(nil), recus...)
 	actifs = make([]bool, len(recus))
-	courants := map[string]string{}
-	change := false
-	for i, c := range recus {
+	for i := range actifs {
 		actifs[i] = true
-		if c.Contient == "" {
-			continue
-		}
-		courants[cleContient(c)] = c.Contient
-		change = change || etat.Valeurs[cleContient(c)] != c.Contient
 	}
+	premier := etat.Le == 0
 	// Horloge revenue en arrière (date future) : le délai est compté comme passé.
 	ecart := maintenant.Sub(time.Unix(etat.Le, 0))
-	if !change || ecart >= DelaiContient || ecart < 0 {
-		nouvel = etatContient{Le: etat.Le, Valeurs: courants}
-		if change {
-			nouvel.Le = maintenant.Unix()
-		}
-		return eff, actifs, nouvel, time.Time{}
-	}
-	// Changement trop tôt : textes déjà acceptés gardés, nouveaux mis de côté.
+	permis := premier || ecart >= DelaiContient || ecart < 0 // un changement peut passer
 	nouvel = etatContient{Le: etat.Le, Valeurs: map[string]string{}}
+	enAttente := false
 	for i, c := range recus {
 		if c.Contient == "" {
 			continue
 		}
-		ancien, connu := etat.Valeurs[cleContient(c)]
-		switch {
-		case connu && ancien == c.Contient:
-		case connu:
-			eff[i].Contient = ancien // l'ancien texte reste en service
-		default:
-			actifs[i] = false // check nouveau : il attend
+		cle := cleContient(c)
+		if _, deja := nouvel.Valeurs[cle]; deja {
+			// Même check en double : le premier décide (pas de question en plus).
+			eff[i].Contient = nouvel.Valeurs[cle]
 			continue
 		}
-		nouvel.Valeurs[cleContient(c)] = eff[i].Contient
+		ancien, connu := etat.Valeurs[cle]
+		switch {
+		case connu && ancien == c.Contient:
+			// rien de changé
+		case permis:
+			// Changement accepté : il compte pour toute l'heure qui suit.
+			nouvel.Le = maintenant.Unix()
+			permis = premier
+		case connu:
+			eff[i].Contient = ancien // l'ancien texte reste en service
+			enAttente = true
+		default:
+			actifs[i] = false // check nouveau : il attend
+			enAttente = true
+			continue
+		}
+		nouvel.Valeurs[cle] = eff[i].Contient
 	}
-	return eff, actifs, nouvel, time.Unix(etat.Le, 0).Add(DelaiContient)
+	if enAttente {
+		revoir = time.Unix(nouvel.Le, 0).Add(DelaiContient)
+	}
+	return eff, actifs, nouvel, revoir
 }
 
 // lireEtatContient : état gardé (vide s'il manque ou s'il est illisible).
@@ -120,25 +135,13 @@ func lireEtatContient(chemin string) etatContient {
 	return e
 }
 
-// ecrireEtatContient : écriture atomique (0600).
+// ecrireEtatContient : écriture atomique avec fsync (0600, paquet atomique).
 func ecrireEtatContient(chemin string, e etatContient) error {
 	b, err := json.Marshal(e)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(chemin), ".checks-contient-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), chemin)
+	return atomique.Ecrire(chemin, b, 0o600)
 }
 
 // appliquerContient : liste effective du moteur (au démarrage, puis à

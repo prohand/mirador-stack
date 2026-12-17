@@ -81,6 +81,7 @@ type Agregat struct {
 
 	mu       sync.Mutex
 	debut    int64               // début de la minute en cours (0 : rien encore)
+	close    int64               // début de la dernière minute close (0 : aucune)
 	fenetres map[string]*fenetre // par exportateur (nom de l'équipement)
 	entrees  int                 // entrées de la minute en cours
 
@@ -118,6 +119,15 @@ func (a *Agregat) Ajouter(nom string, flux []Flux, t time.Time) []protocole.Traf
 	switch {
 	case a.debut == 0:
 		a.debut = m
+		// Revue du 16/12, SPEC § 230.3 : jamais une minute déjà close. Un
+		// paquet reçu juste avant la bascule (heure lue avant Clore) ou
+		// une horloge qui recule rouvrait la minute close : un second
+		// résumé pour (exportateur, début) partait, et le serveur le met À
+		// LA PLACE du premier (la minute close était perdue). Il va dans
+		// la minute suivante.
+		if a.close > 0 && a.debut <= a.close {
+			a.debut = a.close + protocole.DureeFenetreTrafic
+		}
 	case m > a.debut:
 		clos = a.clore()
 		a.debut = m
@@ -263,6 +273,7 @@ func (a *Agregat) clore() []protocole.TraficResume {
 	}
 	a.Suivies.Store(int64(a.entrees))
 	a.fenetres, a.entrees = nil, 0
+	a.close = a.debut
 	return out
 }
 

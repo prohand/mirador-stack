@@ -604,6 +604,10 @@ func TestDemoInterface(t *testing.T) {
 			ajout(inst, "mirador_port_ecoute", "port", p[0], "adresse", "*", "protocole", p[1])
 		}
 	}
+	// IPv6 globale d'une machine du LAN (SPEC § 229) : « IPv6 globale » dans
+	// l'IPAM ; pare-feu IPv6 ouvert (ip6tables oublié) : bloc d'alerte.
+	ajout("vm-docker", "mirador_adresse_info", "interface", "vmbr0", "adresse", "2a01:db8:d6f:7842::20", "principale", "1", "prefixe", "64", "mac", "bc:24:11:5a:00:20")
+	ajout("vm-docker", "node_firewall6_input_rules", "tool", "ip6tables", "policy", "ACCEPT")
 	// Adresses IP (SPEC § 158) : d'autres machines du LAN, activé, un relevé.
 	for i, inst := range []string{"pve1", "nas-backup", "fw", "pihole", "imprimante", "ha", "proxy", "nvr"} {
 		ip := fmt.Sprintf("192.168.1.%d", []int{2, 5, 1, 53, 30, 40, 21, 60}[i])

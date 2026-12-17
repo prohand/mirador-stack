@@ -26,7 +26,7 @@ func TestAccueilARegarder(t *testing.T) {
 	_, corps, _ := b.get(c, "/")
 	for _, attendu := range []string{
 		`<div class="bandeau-accueil erreur">`, "<h2>1 machine ne répond plus</h2>",
-		"<b>1 machine muette</b>", "<b>pve1 : mise à jour en échec</b>", "retour à 0.5.0",
+		"<b>pve1 : mise à jour en échec</b>", "retour à 0.5.0",
 		"<b>1 machine en attente d'approbation</b>", "<b>Aucun canal de notification</b>",
 		`<a class="pastille apercu-erreur" href="/machines/nas-backup">`, "<h3>maison",
 		`data-bloc="sondes"`, `data-bloc="certificats"`, "Aucun certificat suivi", `class="pied-accueil`,
@@ -34,6 +34,15 @@ func TestAccueilARegarder(t *testing.T) {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("vue d'ensemble : %q absent", attendu)
 		}
+	}
+	// Pas trois fois la même chose (SPEC § 224.2) : la ligne « machine
+	// muette » de « À regarder » est déjà dans le bandeau.
+	if strings.Contains(corps, "<b>1 machine muette</b>") {
+		t.Error("machine muette à la fois dans le bandeau et dans « À regarder »")
+	}
+	// Tuiles colorées comme Sondes et Certificats (SPEC § 224.3).
+	if !strings.Contains(corps, `kpi-erreur" data-bloc="machines"`) {
+		t.Error("tuile Machines sans bord rouge alors qu'une machine est muette")
 	}
 	// Masqués par défaut (ordinateur et téléphone), encore dans la page.
 	for _, bloc := range []string{`data-parc data-bloc="parc"`, `data-bloc="chaleur"`} {

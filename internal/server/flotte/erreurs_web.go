@@ -62,9 +62,7 @@ func (f *Flotte) recevoirErreursWeb(w http.ResponseWriter, r *http.Request) {
 		if l.T < debut || l.T > fin {
 			continue
 		}
-		if reg.Adresses == traficweb.AdressesAucune {
-			l.Client = ""
-		}
+		l.Client = traficweb.ClientSelon(reg.Adresses, l.Client) // SPEC § 230.2
 		lignes = append(lignes, l)
 	}
 	if len(lignes) > 0 || e.Perdues > 0 {

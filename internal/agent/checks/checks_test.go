@@ -136,7 +136,6 @@ func TestMoteur(t *testing.T) {
 	}
 	b := metrics.NewBatch(16, nil)
 	b.Reset(0)
-	m.demarre.Do(func() {}) // pas de tâche de fond dans le test
 	_ = m.Collecter(b)
 	vus := map[string]float64{}
 	for _, s := range b.Samples {

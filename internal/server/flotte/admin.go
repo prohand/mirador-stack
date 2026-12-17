@@ -446,16 +446,38 @@ func Renommer(ctx context.Context, db *sql.DB, nom, nouveau, qui string, mainten
 // les alertes). Dépendances aussi (revue du 27/11) : après le renommage
 // du routeur, ses machines dépendantes n'étaient plus tues à sa panne.
 func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
-	for _, r := range []struct{ sql, nouveau, ancien string }{
-		{`UPDATE maintenances SET cible = ? WHERE cible = ?`, "machine:" + nouveau, "machine:" + ancien},
-		{`UPDATE dependances SET parent = ? WHERE parent = ?`, nouveau, ancien},
-		{`UPDATE dependances SET enfant = ? WHERE enfant = ?`, "machine:" + nouveau, "machine:" + ancien},
-	} {
-		if _, err := tx.ExecContext(ctx, r.sql, r.nouveau, r.ancien); err != nil {
+	for _, r := range referencesMachine {
+		if _, err := tx.ExecContext(ctx, r.renommer, r.prefixe+nouveau, r.prefixe+ancien); err != nil {
 			return err
 		}
 	}
-	// Sourdine relue tout de suite (même compteur que notif.ecrire).
+	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
+		change := false
+		if s.Depuis == ancien {
+			s.Depuis, change = nouveau, true
+		}
+		if s.Machine == ancien {
+			s.Machine, change = nouveau, true
+		}
+		return change
+	})
+}
+
+// referencesMachine : réglages qui désignent une machine par son nom, en
+// UNE liste pour le renommage et la suppression (revue du 16/12, SPEC
+// § 230.4 : les deux listes séparées avaient divergé). Requêtes écrites en
+// entier (pas de nom de table assemblé).
+var referencesMachine = []struct{ prefixe, renommer, oublier string }{
+	{"machine:", `UPDATE maintenances SET cible = ? WHERE cible = ?`, `DELETE FROM maintenances WHERE cible = ?`},
+	{"", `UPDATE dependances SET parent = ? WHERE parent = ?`, `DELETE FROM dependances WHERE parent = ?`},
+	{"machine:", `UPDATE dependances SET enfant = ? WHERE enfant = ?`, `DELETE FROM dependances WHERE enfant = ?`},
+}
+
+// sourdineEtSondes : la sourdine est relue tout de suite (même compteur que
+// notif.ecrire) ; les sondes sont changées par f (vrai : modifiée) et
+// réécrites si besoin. Réglage des sondes illisible : laissé tel quel
+// (signalé ailleurs).
+func sourdineEtSondes(ctx context.Context, tx *sql.Tx, f func(*essais.Sonde) bool) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO generations(nom, valeur) VALUES ('sourdine', 1)
 		ON CONFLICT(nom) DO UPDATE SET valeur = valeur + 1`); err != nil {
 		return err
@@ -469,17 +491,12 @@ func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string)
 		return err
 	}
 	var sondes []essais.Sonde
-	if err := json.Unmarshal([]byte(v), &sondes); err != nil {
-		return nil // réglage illisible : laissé tel quel (signalé ailleurs)
+	if json.Unmarshal([]byte(v), &sondes) != nil {
+		return nil
 	}
 	change := false
 	for i := range sondes {
-		if sondes[i].Depuis == ancien {
-			sondes[i].Depuis, change = nouveau, true
-		}
-		if sondes[i].Machine == ancien {
-			sondes[i].Machine, change = nouveau, true
-		}
+		change = f(&sondes[i]) || change
 	}
 	if !change {
 		return nil
@@ -561,8 +578,9 @@ func NomsAnciens(ctx context.Context, db *sql.DB) (map[string]string, error) {
 	return out, rows.Err()
 }
 
-// Supprimer efface une machine et ses tokens (l'historique des métriques
-// est effacé à part, sur demande ; les logs partent avec la rétention).
+// Supprimer efface une machine, ses tokens et tout ce qui est rangé sous
+// son numéro ou son nom (SPEC § 228). L'historique des métriques et les
+// logs sont traités à part, au choix de l'administrateur (console).
 func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time.Time) error {
 	return changer(ctx, db, nom, qui, "supprimer_machine", "", maintenant, func(tx *sql.Tx, id int64) error {
 		// Sondes faites depuis ce collecteur : refus (relecture du 21/11 :
@@ -582,11 +600,101 @@ func Supprimer(ctx context.Context, db *sql.DB, nom, qui string, maintenant time
 				}
 			}
 		}
+		// Anciens noms lus AVANT la suppression (la cascade les efface) : les
+		// tâches, adresses SSH et changements rangés sous un ancien nom
+		// partent aussi (revue du 16/12, SPEC § 230.2).
+		noms, err := nomsAnciensDe(ctx, tx, id)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM machines WHERE id = ?`, id); err != nil {
 			return err
 		}
-		return oublierRestes(ctx, tx, id)
+		if err := oublierRestes(ctx, tx, id); err != nil {
+			return err
+		}
+		if err := oublierReferences(ctx, tx, nom); err != nil {
+			return err
+		}
+		for _, n := range append(noms, nom) {
+			if err := oublierParNom(ctx, tx, n); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
+}
+
+// nomsAnciensDe : anciens noms de la machine (renommages).
+func nomsAnciensDe(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT nom FROM noms_anciens WHERE machine_id = ?`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// oublierReferences : pendant de renommerReferences pour une suppression
+// (revue du 16/12, SPEC § 230.2). Maintenances « machine:NOM » et
+// dépendances où la machine est parent ou enfant : retirées (sinon une
+// nouvelle machine du même nom en hériterait). Sondes rattachées à la
+// machine : gardées mais détachées (réglage de l'utilisateur, comme les
+// tâches « ping »).
+func oublierReferences(ctx context.Context, tx *sql.Tx, nom string) error {
+	for _, r := range referencesMachine {
+		if _, err := tx.ExecContext(ctx, r.oublier, r.prefixe+nom); err != nil {
+			return err
+		}
+	}
+	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
+		if s.Machine != nom {
+			return false
+		}
+		s.Machine = ""
+		return true
+	})
+}
+
+// oublierParNom : ce qui est rangé sous le NOM de la machine (pas son
+// numéro), dans la même transaction que la suppression (SPEC § 228.1) :
+//   - tâches planifiées lues par l'agent et leurs exécutions (une tâche
+//     « ping », créée à la main, est gardée mais détachée de la machine) ;
+//   - adresses SSH vues et adresses SSH « connues » propres à la machine
+//     (celles valables pour toutes les machines restent) ;
+//   - historique des changements (paquets, noyau, redémarrages…) et son
+//     état de comparaison (clés « type|machine|… »).
+//
+// Avant, ces lignes restaient : une nouvelle machine du même nom en
+// héritait (anciennes tâches « en retard », anciennes adresses SSH).
+func oublierParNom(ctx context.Context, tx *sql.Tx, nom string) error {
+	for _, r := range []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM taches_executions WHERE cle IN (SELECT cle FROM taches WHERE machine = ? AND source != 'ping')`, []any{nom}},
+		{`DELETE FROM taches WHERE machine = ? AND source != 'ping'`, []any{nom}},
+		{`UPDATE taches SET machine = '' WHERE machine = ? AND source = 'ping'`, []any{nom}},
+		{`DELETE FROM ssh_adresses WHERE machine = ?`, []any{nom}},
+		{`DELETE FROM ssh_connues WHERE machine = ?`, []any{nom}},
+		{`DELETE FROM changements WHERE machine = ?`, []any{nom}},
+		// Clé « type|machine » ou « type|machine|… » : le 2e morceau seul.
+		{`DELETE FROM changements_etat WHERE substr(cle, instr(cle, '|') + 1) = ?
+			OR substr(cle, instr(cle, '|') + 1, length(?) + 1) = ? || '|'`, []any{nom, nom, nom}},
+	} {
+		if _, err := tx.ExecContext(ctx, r.sql, r.args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // idNeuf : numéro d'une nouvelle machine, jamais déjà donné (migration

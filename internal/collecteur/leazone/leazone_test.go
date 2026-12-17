@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -240,10 +241,10 @@ func BenchmarkAnalyse(b *testing.B) {
 	for b.Loop() {
 		var et []Etendue
 		var ba []Bail
-		if err := lireListe(json.NewDecoder(strings.NewReader(string(be))), func(x Etendue) { et = append(et, x) }); err != nil {
+		if err := lireListe(json.NewDecoder(strings.NewReader(string(be))), math.MaxInt, func(x Etendue) { et = append(et, x) }); err != nil {
 			b.Fatal(err)
 		}
-		if err := lireListe(json.NewDecoder(strings.NewReader(string(bl))), func(x Bail) { ba = append(ba, x) }); err != nil {
+		if err := lireListe(json.NewDecoder(strings.NewReader(string(bl))), math.MaxInt, func(x Bail) { ba = append(ba, x) }); err != nil {
 			b.Fatal(err)
 		}
 		lot.Reset(0)
@@ -367,7 +368,7 @@ func BenchmarkVLANs(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		var v []VLAN
-		if err := lireListe(json.NewDecoder(strings.NewReader(string(brut))), func(x VLAN) { v = append(v, x) }); err != nil {
+		if err := lireListe(json.NewDecoder(strings.NewReader(string(brut))), math.MaxInt, func(x VLAN) { v = append(v, x) }); err != nil {
 			b.Fatal(err)
 		}
 		lot.Reset(0)

@@ -866,6 +866,7 @@ type donneesMachine struct {
 	Maj           vueMaj                // bloc « Mise à jour » (SPEC § 44)
 	Mirador       *blocMirador          // agent et assistant root (SPEC § 124)
 	PareFeu       *vuePareFeu           // bloc « Pare-feu » (SPEC § 136)
+	IPv6          *vueIPv6              // bloc « IPv6 globale » (SPEC § 229)
 	Paquets       *vuePaquets           // bloc « Paquets à mettre à jour » (SPEC § 42.3)
 	Taches        *donneesTaches        // bloc « Tâches planifiées » (SPEC § 80)
 	PBS           *vuePBS               // bloc « Proxmox Backup Server » (SPEC § 198)
@@ -884,9 +885,12 @@ type donneesMachine struct {
 	TraficWeb     *vueTraficWebMachine // bloc « Trafic web » (SPEC § 219.8), module coché
 	// Direct (SPEC § 97) : "ok" (bloc « En direct »), "ancien" (agent trop
 	// ancien : le bloc le dit), "" (pas de direct : collecteur, serveur sans direct).
-	Direct    string
-	Modeles   vueModeles // bloc « Modèles » (SPEC § 24)
-	Ingestion string     // adresse d'ingestion (commande de réinstallation)
+	Direct string
+	// Machines voisines (SPEC § 227.7) : précédente et suivante dans la
+	// liste des machines approuvées (ordre des noms), "" au bout.
+	Precedente, Suivante string
+	Modeles              vueModeles // bloc « Modèles » (SPEC § 24)
+	Ingestion            string     // adresse d'ingestion (commande de réinstallation)
 	// Collecteur (SPEC § 23.13) : équipements relevés et machines qu'on peut
 	// lui rattacher ; pour un équipement : le collecteur qui le relève.
 	Collecteur  bool
@@ -994,6 +998,31 @@ func (c *Console) machine(q *req) (flotte.InfoMachine, bool) {
 	return flotte.InfoMachine{}, false
 }
 
+// machinesVoisines : machines approuvées juste avant et juste après nom
+// (liste déjà triée par nom, limitée au périmètre du compte), pour aller
+// de fiche en fiche sans repasser par la liste (SPEC § 227.7).
+func machinesVoisines(ms []flotte.InfoMachine, nom string) (avant, apres string) {
+	vu := false
+	for _, m := range ms {
+		if m.Statut != "approuvee" {
+			continue
+		}
+		if m.Nom == nom {
+			vu = true
+			continue
+		}
+		if !vu {
+			avant = m.Nom
+		} else {
+			return avant, m.Nom
+		}
+	}
+	if !vu { // machine en attente ou refusée : pas de voisines
+		return "", ""
+	}
+	return avant, ""
+}
+
 func (c *Console) pageMachine(q *req) {
 	m, ok := c.machine(q)
 	if !ok {
@@ -1004,6 +1033,9 @@ func (c *Console) pageMachine(q *req) {
 	d := donneesMachine{Listes: c.lireListes(q.r.Context()), M: vueMachine{InfoMachine: m, Muette: q.t.Sub(time.Unix(m.VuLe, 0)) > delaiMuette},
 		Periodes: periodesProposees}
 	d.HoteIngestion = hoteReglage(lireInterface(ctx, c.db).Ingestion)
+	if ms, err := c.machines(ctx); err == nil {
+		d.Precedente, d.Suivante = machinesVoisines(ms, m.Nom)
+	}
 	d.M.AutreAdresse = autreAdresse(m.AdresseVue, d.HoteIngestion)
 	d.Alertes, d.Attente = separerAttente(c.alertesEnCours(m.Nom))
 	d.Alertes, d.Prises = separerPrises(d.Alertes)
@@ -1079,6 +1111,7 @@ func (c *Console) pageMachine(q *req) {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
 	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
+	d.IPv6 = c.ipv6De(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un
 	// collecteur (NAS Synology en SNMP, contrôleur UniFi), sinon les courbes
 	// Linux de l'agent. Retour du 22/11 : la page d'un équipement montrait
@@ -1221,6 +1254,35 @@ func retourVerifierSur(r string) bool {
 	return !strings.ContainsAny(r, "\\\r\n") && !strings.Contains(r, "//") && len(r) < 300
 }
 
+// actionsMachine2FA : actions de la page machine qui demandent le code 2FA
+// (brief). Table du paquet, lue seulement (revue du 16/12, SPEC § 230.4 :
+// elle était recréée à chaque requête).
+// « surveillance » change la configuration de l'agent : même règle que la
+// page « Configuration des agents » (revue de sécurité du 11/11).
+var actionsMachine2FA = map[string]bool{"token": true, "revoquer": true, "supprimer": true, "refuser": true, "ips": true, "cible": true,
+	"surveillance": true, "empreinte": true, "ips_ajouter": true,
+	// Pare-feu (SPEC § 136) : couper la lecture masquerait des attaques.
+	"parefeu": true,
+	// Modèles : changent la configuration de l'agent et les alertes.
+	"modeles": true,
+	// Équipements d'un collecteur : changent ce qu'il a le droit d'envoyer.
+	"rattacher": true, "detacher": true,
+	// Mise à jour forcée (SPEC § 44) : installe la version assignée hors fenêtre.
+	"maj_forcer": true,
+	// Syslog et certificat d'un collecteur (SPEC § 23.14).
+	"syslog": true, "syslog_retirer": true, "certificat_renouveler": true,
+	// SNMP et sondes d'un collecteur (SPEC § 23.15).
+	"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
+	"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,
+	// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
+	"leazone": true, "leazone_retirer": true,
+	// Exporteurs Prometheus d'un collecteur (SPEC § 178).
+	"prom": true, "prom_retirer": true,
+	// Cartes de gestion d'un collecteur (SPEC § 199).
+	"bmc": true, "bmc_retirer": true, "bmc_epingler": true,
+	// Hôtes VMware d'un collecteur (SPEC § 214.8).
+	"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true}
+
 // postMachine : toutes les actions sur une machine.
 func (c *Console) postMachine(q *req) {
 	ctx := q.r.Context()
@@ -1230,33 +1292,8 @@ func (c *Console) postMachine(q *req) {
 	f := q.r.PostFormValue
 	ok := "fait"
 	var err error
-	// Actions sensibles (brief) : code 2FA.
-	// « surveillance » change la configuration de l'agent : même règle que la
-	// page « Configuration des agents » (revue de sécurité du 11/11).
-	sensible := map[string]bool{"token": true, "revoquer": true, "supprimer": true, "refuser": true, "ips": true, "cible": true,
-		"surveillance": true, "empreinte": true, "ips_ajouter": true,
-		// Pare-feu (SPEC § 136) : couper la lecture masquerait des attaques.
-		"parefeu": true,
-		// Modèles : changent la configuration de l'agent et les alertes.
-		"modeles": true,
-		// Équipements d'un collecteur : changent ce qu'il a le droit d'envoyer.
-		"rattacher": true, "detacher": true,
-		// Mise à jour forcée (SPEC § 44) : installe la version assignée hors fenêtre.
-		"maj_forcer": true,
-		// Syslog et certificat d'un collecteur (SPEC § 23.14).
-		"syslog": true, "syslog_retirer": true, "certificat_renouveler": true,
-		// SNMP et sondes d'un collecteur (SPEC § 23.15).
-		"snmp": true, "snmp_retirer": true, "sondes": true, "unifi": true, "unifi_retirer": true,
-		"sonde_ajouter": true, "sonde_retirer": true, "emetteur_ajouter": true, "emetteur_retirer": true,
-		// Leazone (DHCP) d'un collecteur (SPEC § 163) : comme UniFi.
-		"leazone": true, "leazone_retirer": true,
-		// Exporteurs Prometheus d'un collecteur (SPEC § 178).
-		"prom": true, "prom_retirer": true,
-		// Cartes de gestion d'un collecteur (SPEC § 199).
-		"bmc": true, "bmc_retirer": true, "bmc_epingler": true,
-		// Hôtes VMware d'un collecteur (SPEC § 214.8).
-		"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true}
-	if sensible[action] {
+	supprimee := false // machine effacée de la base (action « supprimer »)
+	if actionsMachine2FA[action] {
 		if err = c.verifierCode(q); err != nil {
 			c.retour(q, vers, err, "")
 			return
@@ -1493,18 +1530,15 @@ func (c *Console) postMachine(q *req) {
 			ok = fmt.Sprintf("%s rattaché : le collecteur reçoit sa nouvelle liste tout de suite", eq)
 		}
 	case "supprimer":
-		err = flotte.Supprimer(ctx, c.db, nom, q.qui(), q.t)
-		if err == nil && f("historique") != "" && c.opt.Metriques != nil {
-			err = c.opt.Metriques.Effacer(ctx, labels.MustNewMatcher(labels.MatchEqual, "instance", nom))
-			ok = "machine et historique des métriques supprimés (les logs partent avec leur rétention)"
-		} else if err == nil {
-			ok = "machine supprimée (historique gardé)"
-		}
+		ok, supprimee, err = c.supprimerMachine(ctx, q, nom, f("historique") != "", f("logs"))
 		vers = "/machines"
 	default:
 		err = errors.New("action inconnue")
 	}
-	if err == nil && c.opt.Ingestion != nil {
+	// supprimee : la machine est partie même si le ménage des métriques ou
+	// des logs a échoué ensuite ; les caches sont vidés quand même (revue
+	// du 16/12, SPEC § 230.2 : avant, son token restait accepté en cache).
+	if (err == nil || supprimee) && c.opt.Ingestion != nil {
 		c.opt.Ingestion.Auth().Oublier() // effet immédiat sur les tokens
 		// Liste des équipements par collecteur relue aussi après un
 		// détachement ou une suppression (relecture du 21/11 : seul le
@@ -1516,11 +1550,73 @@ func (c *Console) postMachine(q *req) {
 	// Machine supprimée ou renommée (retour du 08/12, SPEC § 156) : ses
 	// alertes (ancien nom) se ferment tout de suite, avant le retour à la
 	// page. « approuver » peut aussi renommer.
-	if err == nil && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
+	if (err == nil || supprimee) && c.opt.Alertes != nil && (action == "supprimer" || action == "renommer" || action == "approuver") {
 		c.opt.Alertes.MachinesChangees(ctx)
 		c.oublierRetirees() // et ses données ne sont plus lues (SPEC § 160)
 	}
+	if supprimee && c.opt.OublierChangements != nil {
+		c.opt.OublierChangements()
+	}
 	c.retour(q, vers, err, ok)
+}
+
+// supprimerMachine : la machine et ce qui est rangé sous son numéro ou son
+// nom (flotte.Supprimer, SPEC § 228), puis, au choix : son historique de
+// métriques, et ses logs (« garder », « cacher » tout de suite, ou
+// « effacer » du disque en fond). Ses anciens noms sont visés aussi : ses
+// logs et courbes d'avant un renommage lui appartiennent.
+//
+// supprimee : vrai dès que la machine est effacée de la base, même si la
+// suite (métriques, logs) échoue : l'appelant vide alors ses caches.
+func (c *Console) supprimerMachine(ctx context.Context, q *req, nom string, metriques bool, logs string) (ok string, supprimee bool, err error) {
+	noms := []string{nom}
+	if id, err := flotte.IDMachine(ctx, c.db, nom); err == nil {
+		anciens, _ := flotte.AnciensNoms(ctx, c.db, id)
+		noms = append(noms, anciens...)
+	}
+	if err := flotte.Supprimer(ctx, c.db, nom, q.qui(), q.t); err != nil {
+		return "", false, err
+	}
+	var faits []string
+	if metriques && c.opt.Metriques != nil {
+		motif := make([]string, len(noms))
+		for i, n := range noms {
+			motif[i] = regexp.QuoteMeta(n)
+		}
+		if err := c.opt.Metriques.Effacer(ctx, labels.MustNewMatcher(labels.MatchRegexp, "instance", strings.Join(motif, "|"))); err != nil {
+			return "", true, err
+		}
+		faits = append(faits, "métriques effacées")
+	}
+	if c.opt.Logs != nil {
+		for _, n := range noms {
+			var err error
+			switch logs {
+			case "effacer":
+				err = c.opt.Logs.Effacer(n, q.t)
+			case "garder":
+			default: // « cacher » (choix proposé d'office)
+				err = c.opt.Logs.Masquer(n, q.t)
+			}
+			if err != nil {
+				return "", true, err
+			}
+		}
+		switch logs {
+		case "effacer":
+			faits = append(faits, "logs cachés, effacement du disque en cours")
+		case "garder":
+			faits = append(faits, "logs gardés jusqu'à la fin de leur conservation")
+		default:
+			faits = append(faits, "logs cachés")
+		}
+	}
+	if len(faits) == 0 {
+		return "machine supprimée", true, nil
+	}
+	// Modèle traduit (« machine supprimée : %s ») ; la valeur, jointe ici,
+	// est elle-même une phrase du catalogue (6 combinaisons possibles).
+	return fmt.Sprintf("machine supprimée : %s", strings.Join(faits, ", ")), true, nil
 }
 
 // --- Mises à jour des agents --------------------------------------------------------

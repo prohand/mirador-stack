@@ -81,7 +81,11 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 	defer annuler()
 
 	filtre := nouveauFiltre(r)
+	// Index lu et fichiers ouverts sans remplacement possible entre les
+	// deux (effacement, revue du 17/12 : faux « blocs abîmés »).
+	m.muRemplace.RLock()
 	candidats, enCours := m.candidats(r)
+	filtre.masques = m.copieMasques()
 	// Le bloc pas encore écrit est cherché aussi (logs des 30 dernières secondes).
 	for i := range enCours {
 		if filtre.garde(&enCours[i]) {
@@ -95,17 +99,24 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 			_ = f.Close()
 		}
 	}()
-	for _, c := range candidats {
-		if _, ok := fds[c.chemin]; !ok {
-			f, err := os.Open(c.chemin) // #nosec G304 -- chemin de l'index
-			if err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					continue // purgé entre-temps
+	err := func() error {
+		defer m.muRemplace.RUnlock()
+		for _, c := range candidats {
+			if _, ok := fds[c.chemin]; !ok {
+				f, err := os.Open(c.chemin) // #nosec G304 -- chemin de l'index
+				if err != nil {
+					if errors.Is(err, os.ErrNotExist) {
+						continue // purgé entre-temps
+					}
+					return err
 				}
-				return res, err
+				fds[c.chemin] = f
 			}
-			fds[c.chemin] = f
 		}
+		return nil
+	}()
+	if err != nil {
+		return res, err
 	}
 
 	pas := max(1, lim.Travailleurs) * 2
@@ -233,6 +244,7 @@ type filtre struct {
 	r        Requete
 	mots     []string
 	contient string
+	masques  map[string]int64 // machine → lignes cachées jusqu'à (ms), SPEC § 228
 }
 
 func nouveauFiltre(r Requete) *filtre {
@@ -270,6 +282,9 @@ func (f *filtre) blocPossible(e *entete) bool {
 func (f *filtre) garde(l *stockage.Ligne) bool {
 	if l.T < f.r.Debut || l.T > f.r.Fin {
 		return false
+	}
+	if jusqu, ok := f.masques[l.Champs["host"]]; ok && l.T <= jusqu {
+		return false // machine supprimée, logs cachés
 	}
 	for nom, v := range f.r.Champs {
 		if x := l.Champs[nom]; x != v && !slices.Contains(f.r.Variantes[nom], x) {

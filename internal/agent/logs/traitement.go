@@ -311,6 +311,6 @@ func (t *Traitement) Metriques(b *metrics.Batch) {
 		b.Add("mirador_logs_oom_kills_total", float64(n), metrics.L("process", nom))
 	}
 	if t.opt.Masque != nil {
-		b.Add("mirador_logs_masked_total", float64(t.opt.Masque.Masquees))
+		b.Add("mirador_logs_masked_total", float64(t.opt.Masque.Masquees.Load()))
 	}
 }

@@ -46,11 +46,35 @@ func LireTrame(r *bufio.Reader) ([]byte, error) { return LireTrameDans(r, nil) }
 // par message). Le résultat n'est valable que jusqu'au prochain appel.
 func LireTrameDans(r *bufio.Reader, tampon []byte) ([]byte, error) {
 	for {
-		b, err := lireUneTrame(r, tampon[:0])
+		b, _, err := lireTrameVides(r, tampon)
 		if err != nil || len(b) > 0 {
 			return b, err
 		}
-		// Ligne vide (fin de ligne après une trame RFC 5425…) : ignorée.
+	}
+}
+
+// maxVidesSuite : lignes vides sautées au plus avant de rendre la main à
+// l'appelant (qui les compte dans le débit), même sans message.
+const maxVidesSuite = 64
+
+// lireTrameVides : comme LireTrameDans ; vides : lignes vides sautées
+// avant le message. Message vide (len 0, err nil) : maxVidesSuite lignes
+// vides d'affilée, à compter avant de reprendre la lecture.
+//
+// Revue du 16/12, SPEC § 230.3 : les lignes vides étaient sautées ici sans
+// jamais compter dans le seau de débit de l'émetteur ; un flot de fins de
+// ligne passait sans limite. Elles comptent maintenant (Serveur.servir),
+// sauf la fin de ligne qui suit une trame RFC 5425 (lue avec elle).
+func lireTrameVides(r *bufio.Reader, tampon []byte) (b []byte, vides int, err error) {
+	for {
+		b, err = lireUneTrame(r, tampon[:0])
+		if err != nil || len(b) > 0 {
+			return b, vides, err
+		}
+		vides++
+		if vides >= maxVidesSuite {
+			return b, vides, nil
+		}
 	}
 }
 
@@ -81,6 +105,14 @@ func lireUneTrame(r *bufio.Reader, ligne []byte) ([]byte, error) {
 		msg := slices.Grow(ligne, n)[:n]
 		if _, err := io.ReadFull(r, msg); err != nil {
 			return nil, err
+		}
+		// Fin de ligne collée à la trame (« 12 <14>app: un\n », courant) :
+		// lue avec elle si elle est déjà arrivée (jamais d'attente), pour
+		// ne pas compter comme une ligne vide dans le débit.
+		if p, _ := r.Peek(min(2, r.Buffered())); len(p) > 0 && p[0] == '\n' {
+			_, _ = r.Discard(1)
+		} else if len(p) == 2 && p[0] == '\r' && p[1] == '\n' {
+			_, _ = r.Discard(2)
 		}
 		return bytes.TrimRight(msg, "\r\n\x00"), nil
 	}

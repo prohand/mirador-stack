@@ -290,15 +290,37 @@ func (c *Classements) Finies(paysSeulement bool) []protocole.TraficWebHeure {
 	return out
 }
 
-// Recues : les n premières heures de la file sont arrivées (ou refusées) :
-// oubliées.
-func (c *Classements) Recues(n int) {
+// Recues : ces envois (rendus par Finies) sont arrivés (ou refusés) :
+// oubliés.
+//
+// Revue du 16/12, SPEC § 230.3 : retrait par identité (heure et premier
+// site de l'envoi, voir memeEnvoi), plus par position. Pendant l'envoi,
+// une heure qui finit peut pousser la plus vieille hors de la file (24 au
+// plus) : « les n premières » retirait alors un envoi jamais parti.
+func (c *Classements) Recues(envoyees []protocole.TraficWebHeure) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if n > len(c.finies) {
-		n = len(c.finies)
+	pris := make([]bool, len(envoyees))
+	reste := make([]protocole.TraficWebHeure, 0, len(c.finies))
+suivante:
+	for _, f := range c.finies {
+		for i := range envoyees {
+			if !pris[i] && memeEnvoi(f, envoyees[i]) {
+				pris[i] = true
+				continue suivante
+			}
+		}
+		reste = append(reste, f)
 	}
-	c.finies = append([]protocole.TraficWebHeure(nil), c.finies[n:]...)
+	c.finies = reste
+}
+
+// memeEnvoi : a et b sont le même envoi : même heure et même premier site
+// (un site n'est que dans un envoi de son heure). Les copies de Finies
+// diffèrent par PaysSeulement : il n'est pas comparé.
+func memeEnvoi(a, b protocole.TraficWebHeure) bool {
+	return a.Heure == b.Heure && len(a.Sites) > 0 && len(b.Sites) > 0 &&
+		a.Sites[0].Site == b.Sites[0].Site && a.Sites[0].Serveur == b.Sites[0].Serveur
 }
 
 // --- Balayage (4xx par adresse) ------------------------------------------------------

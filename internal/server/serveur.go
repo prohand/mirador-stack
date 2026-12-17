@@ -189,9 +189,14 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		PanneStockage: s.panneStockage}); err != nil {
 		return echec(fmt.Errorf("canaux de notification : %w", err))
 	}
+	lecteurRaison := alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "raisons"))
 	if s.aiguille, err = notif.Nouveau(ctx, notif.Options{DB: s.db, EnCours: s.alertes.EnCours,
 		Envoyeur: s.postier, Journal: journal.With("composant", "notifications"), Logs: chercheurExtraits(s.jx),
-		Changement: s.dernierChangement, Conteneurs: s.chercheurConteneurs()}); err != nil {
+		Changement: s.dernierChangement, Conteneurs: s.chercheurConteneurs(),
+		// Raison précise d'une sonde en échec (SPEC § 224.9).
+		Raison: func(ctx context.Context, a *alertes.Alerte) string {
+			return lecteurRaison.RaisonAlerte(ctx, a, time.Now())
+		}}); err != nil {
 		return echec(fmt.Errorf("notifications : %w", err))
 	}
 	s.alertes.DefinirRecepteur(s.aiguille)
@@ -265,11 +270,13 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			return q, err
 		}), journal.With("composant", "habitudes")),
 		Machines: s.machinesApprouvees, Fuseau: console.Fuseau, Journal: journal.With("composant", "habitudes")}
+	detChangements := &changements.Detecteur{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements")),
+		Journal: journal.With("composant", "changements")}
 	if s.console, err = console.Nouvelle(ctx, console.Options{Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
-		TLSInterne: cfg.TLSActif(), TLS12Fichier: cfg.TLS12}); err != nil {
+		TLSInterne: cfg.TLSActif(), TLS12Fichier: cfg.TLS12, OublierChangements: detChangements.Relire}); err != nil {
 		return echec(fmt.Errorf("interface web : %w", err))
 	}
 	// Certificats du syslog des collecteurs (SPEC § 23.14) : démarche ACME
@@ -292,8 +299,7 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			s.postier.Boucle, (&interne{s: s}).boucle, s.console.Boucle, s.habitudes.Boucle,
 			s.console.BoucleBandePassante, // précalcul par heure de la page Bande passante
 			(&sondeur{s: s}).boucle, s.motifs.Boucle,
-			(&changements.Detecteur{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements")),
-				Journal: journal.With("composant", "changements")}).Boucle,
+			detChangements.Boucle,
 			func(ctx context.Context) { s.geo.Boucle(ctx, s.console.GeoIPActive) }, gestCerts.Tourner, s.flux.Boucle, s.boucleParc,
 			// Adresses IP (IPAM, SPEC § 158) : rien tant qu'il est désactivé.
 			// Étape 2 : alerte « appareil inconnu » par le canal habituel.
@@ -491,14 +497,14 @@ func repondreJSON(w http.ResponseWriter, code int, v any) {
 // segmentsLogs adapte le moteur de logs au paquet sauvegarde.
 type segmentsLogs struct{ m *journaux.Moteur }
 
-func (a segmentsLogs) Segments() ([]sauvegarde.Segment, error) {
-	segs, err := a.m.Segments()
+func (a segmentsLogs) Segments() ([]sauvegarde.Segment, func(), error) {
+	segs, liberer, err := a.m.Segments()
 	if err != nil {
-		return nil, err
+		return nil, liberer, err
 	}
 	out := make([]sauvegarde.Segment, len(segs))
 	for i, x := range segs {
-		out[i] = sauvegarde.Segment{Nom: x.Nom, Chemin: x.Chemin, Taille: x.Taille}
+		out[i] = sauvegarde.Segment{Nom: x.Nom, Chemin: x.Chemin, Taille: x.Taille, Contenu: x.Contenu}
 	}
-	return out, nil
+	return out, liberer, nil
 }

@@ -18,6 +18,6 @@
 <section class="carte"><h2>{{tf "Coupures des 30 derniers jours (%d)" (len .D.Coupures)}}</h2>
 {{if .D.Coupures}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Site"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Durée"}}</th><th>{{t "Machines"}}</th><th></th></tr></thead><tbody>
 {{range .D.Coupures}}<tr><td>{{t .Site}}</td><td>{{date .Debut}}</td><td>{{if .Fin.IsZero}}<strong>{{t "en cours"}}</strong>{{else}}{{date .Fin}}{{end}}</td><td>{{duree (.Duree $.D.Le)}}</td><td>{{joindre .Machines}}</td><td><a href="{{.Lien}}">{{t "Bilan"}}</a></td></tr>{{end}}
-</tbody></table></div>{{else}}<p class="vide">{{t "Aucune coupure de site sur 30 jours."}}</p>{{end}}
+</tbody></table></div>{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune coupure de site sur 30 jours."}}</p>{{end}}
 </section>
 {{end}}

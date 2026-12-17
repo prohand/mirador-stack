@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -96,20 +97,14 @@ func (c *Console) enregistrerEtiquettes(ctx context.Context, q *req, cle string,
 	if err != nil {
 		return err
 	}
-	tx, err := c.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
-	if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
-		ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
-		cleEtiquettes, string(brut), t.Unix(), q.qui()); err != nil {
-		return err
-	}
-	if err := Auditer(ctx, tx, q.qui(), "etiquettes", cle, avant, texteEtiquettesElement(etq), q.ip.String(), t); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return c.dansTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
+			ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur, modifie_le = excluded.modifie_le, modifie_par = excluded.modifie_par`,
+			cleEtiquettes, string(brut), t.Unix(), q.qui()); err != nil {
+			return err
+		}
+		return Auditer(ctx, tx, q.qui(), "etiquettes", cle, avant, texteEtiquettesElement(etq), q.ip.String(), t)
+	})
 }
 
 // postEtiquettes : formulaire des fiches et de la page Éléments.

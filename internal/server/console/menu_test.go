@@ -28,8 +28,27 @@ func TestConstruireMenu(t *testing.T) {
 	if !strings.Contains(classe["elements"], "cache-o") || strings.Contains(classe["reglages"], "cache-o") {
 		t.Fatalf("entrées masquées : éléments %q, réglages %q", classe["elements"], classe["reglages"])
 	}
-	if !strings.Contains(classe["regles"], "o-31") { // second groupe : à partir de 31
-		t.Fatalf("second groupe : %q", classe["regles"])
+	// Groupes (SPEC § 226.8) : Réseau de 31 à 59, Configuration à partir de 61 ;
+	// classe g-N pour le repli, sous-entrées de Machines en retrait.
+	if !strings.Contains(classe["schema"], "o-3") || !strings.Contains(classe["schema"], " g-1") {
+		t.Fatalf("groupe Réseau : %q", classe["schema"])
+	}
+	if !strings.Contains(classe["regles"], "o-61") || !strings.Contains(classe["regles"], " g-2") {
+		t.Fatalf("groupe Configuration : %q", classe["regles"])
+	}
+	if !strings.Contains(classe["taches"], "sous-entree") || strings.Contains(classe["machines"], "sous-entree") {
+		t.Fatalf("sous-entrées : tâches %q, machines %q", classe["taches"], classe["machines"])
+	}
+	if _, ok := classe["g-1"]; !ok {
+		t.Fatal("titre du groupe Réseau absent")
+	}
+	// Groupe sans entrée (modules réseau masqués, IPAM coupé) : pas de titre seul.
+	r := &Page{Admin: true, Caches: map[string]bool{"bande_passante": true, "schema": true, "trafic_web": true}}
+	construireMenu(r, auth.Utilisateur{})
+	for _, e := range r.MenuElements {
+		if e.Cle == "g-1" {
+			t.Fatal("titre « Réseau » sans entrée")
+		}
 	}
 	if len(p.MenuBas) != 2 || p.MenuBas[0].Href != "/alerts" || p.MenuBas[1].Href != "/probes" {
 		t.Fatalf("barre du bas : %+v", p.MenuBas)

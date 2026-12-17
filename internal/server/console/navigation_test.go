@@ -37,9 +37,10 @@ func TestFilAriane(t *testing.T) {
 		"/alerts/12":                        "Alertes=/alerts",
 		"/incidents/3":                      "Alertes=/alerts › Incidents=/incidents",
 		"/deliveries/9":                     "Alertes=/alerts › Envois=/deliveries",
-		"/containers/vm%20docker/appli":     "Conteneurs=/containers › vm docker=/machines/vm%20docker",
+		"/containers/vm%20docker/appli":     "Machines=/machines › Conteneurs=/containers › vm docker=/machines/vm%20docker",
 		"/rules/edit/AgentMuet":             "Règles=/rules",
-		"/tasks/error":                      "Tâches planifiées=/tasks",
+		"/rules/except/AgentMuet":           "Règles=/rules › Agent muet=/rules/edit/AgentMuet",
+		"/tasks/error":                      "Machines=/machines › Tâches planifiées=/tasks",
 		"/templates/new":                    "Machines=/machines › Modèles de surveillance=/templates",
 		"/settings/server":                  "Réglages=/settings",
 		"/settings/notifications/templates": "Réglages=/settings › Notifications=/settings/notifications",
@@ -54,7 +55,7 @@ func TestFilAriane(t *testing.T) {
 	}
 	// Compte limité : seulement ce qu'il peut ouvrir.
 	for chemin, attendu := range map[string]string{
-		"/containers/web1/appli":    "web1=/machines/web1",
+		"/containers/web1/appli":    "Machines=/machines › web1=/machines/web1",
 		"/incidents/3":              "Alertes=/alerts",
 		"/machines/web1/detail/cpu": "Machines=/machines › web1=/machines/web1",
 		"/settings/server":          "",

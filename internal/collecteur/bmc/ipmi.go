@@ -5,6 +5,7 @@ package bmc
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -42,19 +43,14 @@ func (l *ipmiLecteur) Lire(ctx context.Context) (*Releve, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := ipmi.NewClient(ap.Addr().String(), int(ap.Port()), l.cfg.Utilisateur, l.cfg.MotDePasse)
+	c, err := clientIPMI(ap, l.cfg)
 	if err != nil {
 		return nil, errIPMI
 	}
-	c = c.WithInterface(ipmi.InterfaceLanplus).WithTimeout(10 * time.Second)
-	if err := c.Connect(ctx); err != nil {
-		return nil, motifConnexionIPMI(err)
+	if err := connecterIPMI(ctx, c); err != nil {
+		return nil, err
 	}
-	defer func() {
-		fctx, fin := context.WithTimeout(context.Background(), 5*time.Second)
-		_ = c.Close(fctx)
-		fin()
-	}()
+	defer fermerIPMI(c)
 	rel := &Releve{Sante: map[string]int{}}
 	st, err := c.GetChassisStatus(ctx)
 	if err != nil {
@@ -85,6 +81,47 @@ func (l *ipmiLecteur) Lire(ctx context.Context) (*Releve, error) {
 	}
 	ajouterCapteursIPMI(rel, capteurs)
 	return rel, nil
+}
+
+// clientIPMI : client « lanplus » réglé pour la lecture seule.
+//
+// Revue du 16/12, SPEC § 230 : session demandée au niveau « User »
+// (WithMaxPrivilegeLevel). Sans réglage, la bibliothèque demande
+// « Administrator » : avec un compte administrateur de la carte, la
+// session pouvait tout faire. « User » suffit pour les deux lectures
+// (état du châssis, capteurs du dépôt SDR) et refuse toute action.
+func clientIPMI(ap netip.AddrPort, cfg config.Bmc) (*ipmi.Client, error) {
+	c, err := ipmi.NewClient(ap.Addr().String(), int(ap.Port()), cfg.Utilisateur, cfg.MotDePasse)
+	if err != nil {
+		return nil, err
+	}
+	return c.WithInterface(ipmi.InterfaceLanplus).WithTimeout(10 * time.Second).
+		WithMaxPrivilegeLevel(types.PrivilegeLevelUser), nil
+}
+
+// sessionIPMI : ouverture et fermeture d'une session (remplaçable en test).
+type sessionIPMI interface {
+	Connect(ctx context.Context) error
+	Close(ctx context.Context) error
+}
+
+// connecterIPMI : ouvre la session. Revue du 16/12, SPEC § 230 : en cas
+// d'échec, la connexion est fermée quand même (socket UDP ouverte, et
+// session parfois déjà active sur la carte si l'échec vient après, au
+// réglage du niveau de privilège) : avant, chaque échec en laissait une.
+func connecterIPMI(ctx context.Context, c sessionIPMI) error {
+	if err := c.Connect(ctx); err != nil {
+		fermerIPMI(c)
+		return motifConnexionIPMI(err)
+	}
+	return nil
+}
+
+// fermerIPMI : fermeture, 5 s au plus (même si la lecture a été coupée).
+func fermerIPMI(c sessionIPMI) {
+	fctx, fin := context.WithTimeout(context.Background(), 5*time.Second)
+	_ = c.Close(fctx)
+	fin()
 }
 
 // ajouterCapteursIPMI : températures (°C), ventilateurs (tr/min),

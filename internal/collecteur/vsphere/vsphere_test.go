@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -90,6 +91,8 @@ type hoteTest struct {
 	ops     []string
 	expirer bool
 	corps   []string
+	// pannes : réponse imposée une fois à une opération (code, corps).
+	pannes map[string][2]string
 }
 
 func nouvelHote(t *testing.T, mdp string) *hoteTest {
@@ -113,6 +116,15 @@ func nouvelHote(t *testing.T, mdp string) *hoteTest {
 			w.Header().Set("Content-Type", "text/xml")
 			w.WriteHeader(code)
 			_, _ = io.WriteString(w, strings.Replace(enveloppe, "%s", s, 1))
+		}
+		h.mu.Lock()
+		panne, enPanne := h.pannes[op]
+		delete(h.pannes, op)
+		h.mu.Unlock()
+		if enPanne {
+			code, _ := strconv.Atoi(panne[0])
+			repondre(code, panne[1])
+			return
 		}
 		switch op {
 		case "RetrieveServiceContent":

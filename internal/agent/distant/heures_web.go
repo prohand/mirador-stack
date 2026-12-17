@@ -17,7 +17,9 @@ const maxHeuresWebEnvoi = 6
 
 // envoyerHeuresWeb : après un battement réussi, les classements des heures
 // finies du trafic web (SPEC § 219, lot 3) partent au serveur, dans
-// l'ordre, puis sont oubliés.
+// l'ordre, puis sont oubliés. Revue du 16/12, SPEC § 230.3 : chaque envoi
+// est acquitté par lui-même (identité), plus par sa position dans la file,
+// qui peut changer pendant l'envoi (heure finie, plus vieille poussée).
 //   - 204 : reçus ;
 //   - 404 : serveur trop ancien : plus d'envoi jusqu'au prochain démarrage,
 //     la file est vidée ;
@@ -34,7 +36,7 @@ func (l *Lien) envoyerHeuresWeb(ctx context.Context) {
 		}
 		corps, err := json.Marshal(h)
 		if err != nil || len(corps) > protocole.TailleHeureWeb {
-			l.HeuresWebRecues(1) // ne passera jamais : oublié
+			l.HeuresWebRecues(liste[i : i+1]) // ne passera jamais : oublié
 			continue
 		}
 		ctxR, annuler := context.WithTimeout(ctx, 10*time.Second)
@@ -46,14 +48,14 @@ func (l *Lien) envoyerHeuresWeb(ctx context.Context) {
 			l.Journal.Debug("trafic web : classements non envoyés", "erreur", err)
 			return
 		case resp.StatusCode == http.StatusNoContent:
-			l.HeuresWebRecues(1)
+			l.HeuresWebRecues(liste[i : i+1])
 		case resp.StatusCode == http.StatusNotFound:
 			l.sansHeuresWeb.Store(true)
-			l.HeuresWebRecues(len(liste))
+			l.HeuresWebRecues(liste[i:])
 			return
 		case resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusRequestEntityTooLarge:
 			l.Journal.Warn("trafic web : classements refusés par le serveur", "heure", time.Unix(h.Heure, 0).Format(time.DateTime))
-			l.HeuresWebRecues(1)
+			l.HeuresWebRecues(liste[i : i+1])
 		default:
 			l.Journal.Debug("trafic web : classements non envoyés", "statut", resp.StatusCode)
 			return

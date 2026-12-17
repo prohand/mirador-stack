@@ -5,6 +5,7 @@ package ipam
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/netip"
 	"sort"
 	"strconv"
@@ -301,7 +302,9 @@ func nouveauxInconnus(ctx context.Context, tx *sql.Tx, t time.Time) ([]inconnu, 
 		out = append(out, x)
 		cles = append(cles, cle{string(o), x.mac})
 	}
-	if err := rows.Close(); err != nil {
+	// rows.Err : une lecture coupée ne doit pas passer pour une liste
+	// complète (revue du 16/12, SPEC § 230.3).
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, err
 	}
 	for _, c := range cles {
