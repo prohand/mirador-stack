@@ -17104,3 +17104,112 @@ Non corrigé, noté : `TestSauvegardeRestauration` (paquet server) a
 échoué une fois sous forte charge chez un relecteur, sur une version
 sans la correction de la sauvegarde ; il passe 5 fois sur 5 seul. À
 surveiller.
+
+## 233. Onglet « Mises à jour système » sous Machines (demande du 17/12) **[À valider]**
+
+Demande : un onglet sous Machines pour les mises à jour. L'onglet
+« Mises à jour des agents » existait déjà ; ajout d'un onglet pour les
+**paquets du système** en attente. Maquettes validées le 17/12 (par
+machine, par paquet, téléphone), avec la colonne « En attente depuis ».
+
+### 233.1 Ce que fait la page (`/system-updates`)
+
+- Nom : « Mises à jour système » (pas « Paquets », confondu avec les
+  paquets réseau). Pastille orange sur l'onglet : nombre de machines avec
+  des mises à jour de sécurité. La case « Sécurité » de la page Machines
+  y mène, filtrée.
+- Quatre cases : sécurité (machines, paquets, « le plus ancien attend
+  depuis… »), normales (paquets en tout), redémarrage nécessaire, relevés
+  reçus (et machines en échec, avec la raison donnée par l'agent).
+- Vue **Par machine** (par défaut) : filtres Toutes / Sécurité / Normales
+  seulement / Redémarrage / À jour / Relevé en échec ; rangées sécurité
+  d'abord, puis redémarrage, puis nombre de paquets. « Voir les paquets »
+  ouvre la liste de la machine (installée, nouvelle, type, **en attente
+  depuis**), avec la commande à lancer et « Copier ».
+- Vue **Par paquet** : un paquet = un nom + une nouvelle version ; les
+  machines touchées, la plus ancienne attente, la commande
+  `apt install --only-upgrade`, `dnf upgrade` ou `zypper update`, « Copier les noms des
+  machines ». 50 groupes au plus affichés (sécurité d'abord), le reste
+  derrière « tout afficher ».
+- Recherche (machine ou paquet), site, groupe ; filtres gardés dans le
+  lien.
+- Gestionnaire (apt, dnf, zypper) deviné d'après les numéros de version
+  (`.el9`, `.fc40`, `-lp156`…) : l'agent n'envoie pas l'OS avec les
+  paquets. Seule la commande affichée en dépend.
+- Seulement les machines à agent approuvées (collecteurs et équipements :
+  pas de relevé des paquets) ; le périmètre d'un compte limité est
+  respecté (mêmes lectures que les autres pages).
+- Téléphone : tableaux en cartes, y compris la liste ouverte d'une
+  machine et les machines d'un paquet (`data-cartes`).
+
+### 233.2 « En attente depuis » : suivi côté serveur
+
+L'agent n'envoie que l'état présent ; la date d'apparition est donc
+gardée par le serveur (`internal/server/paquets`).
+
+- Deux tables (migration 0062) : `paquets_attente` (machine, paquet,
+  version installée → première fois vu, sécurité, « au moins ») et
+  `paquets_suivis` (machines déjà datées). Clé : machine + paquet +
+  version installée ; une nouvelle version de la même mise à jour ne
+  change pas la date, une mise à jour installée puis une autre, si.
+- Un tour toutes les 10 min (premier tour 1 min après le démarrage) :
+  - nouveaux paquets datés à l'heure du tour ; disparus effacés ;
+    changement « sécurité » mis à jour sans changer la date ;
+  - machine jamais suivie : dates tirées des 7 jours d'historique des
+    métriques (un point toutes les 30 min) ; plus vieux que ça :
+    « 7 j ou plus ». 20 machines au plus datées par tour (grand parc au
+    premier démarrage : le reste aux tours suivants) ;
+  - machine à jour (0 paquet, 0 nouveau, relevé récent) : lignes effacées ;
+    machine muette : lignes gardées ;
+  - machine supprimée ou plus approuvée : lignes effacées. Liste des
+    machines illisible : tour arrêté sans rien effacer.
+- Renommage d'une machine : dates gardées sous le nouveau nom ;
+  suppression : effacées (`referencesMachine`, § 228).
+- Lecture des paquets **par lots de 10 machines** (200 paquets au plus
+  par machine côté agent → 2 000 séries, la limite du lecteur). Trouvé
+  par la mesure : en une seule requête, 50 machines × 50 paquets
+  (2 500 séries) faisaient échouer tout le tour, et la vue Par paquet
+  restait vide. Même découpage pour la vue Par paquet.
+
+### 233.3 Coût (mesuré, `MESURE_PAQUETS=1`)
+
+| Mesure | 50 machines × 50 paquets | 300 × 50 |
+|---|---|---|
+| Tour ordinaire (toutes les 10 min) | 8,4 ms, 3,8 Mio alloués | 63 ms, 23 Mio |
+| CPU moyen | **0,0014 % d'un cœur** | 0,01 % |
+| Rattrapage au premier démarrage (une fois) | 3 tours, 175 ms en tout | 15 tours, ~120 ms chacun |
+| Tables `paquets_*` en base | 120 Kio | 712 Kio |
+| Page Par machine / machine ouverte / Par paquet | 12 / 12 / 19 ms | — |
+| Page Machines (pour comparer) | 13 ms | — |
+
+- Mémoire : rien de gardé entre deux tours (lecture, écriture, fin). Les
+  allocations du rattrapage (≈ 2,5 Mio par machine datée) sont libérées
+  aussitôt. Objectif serveur (< 256 Mio, < 5 % d'un cœur) : inchangé.
+- Disque : quelques lignes écrites quand un paquet apparaît ou disparaît
+  (une transaction par tour, rien si rien n'a changé).
+- Pastille de l'onglet : une requête de plus sur les pages de Machines,
+  en cache 20 s (déjà lue par la page Machines).
+
+### 233.4 Modèle de menaces
+
+- Lecture seule : mirador n'envoie **aucune commande** aux agents et
+  n'installe rien. La commande affichée est à copier et lancer à la main
+  sur la machine.
+- Noms et versions de paquets viennent des machines (donc d'un agent qui
+  pourrait mentir) : échappés par les gabarits HTML ; bornés par l'agent
+  (200 paquets, 128 caractères). La commande d'un paquet n'est proposée
+  que si son nom est un nom de paquet valide (lettres, chiffres, `.+_:~-`),
+  sinon aucune commande n'est affichée pour ce paquet.
+- Sélecteurs PromQL des lots : noms échappés (`regexp.QuoteMeta`, puis
+  chaîne PromQL) : un nom de machine ne peut pas élargir la requête.
+- Machine qui ment sur ses paquets : elle ne fausse que ses propres lignes
+  et le total des cases.
+- Compte limité : ne voit que les machines de son périmètre (lectures
+  filtrées comme ailleurs) ; la pastille compte seulement celles-ci.
+- Base : deux petites tables bornées (machines × 200 lignes), effacées
+  avec la machine.
+
+Tests : `TestTour`, `TestTourListeIllisible`, `TestRattrapageBorne`,
+`TestLots`, `TestTourGrandParc`, `TestPaquetsAttenteRenommerSupprimer`,
+`TestPageMajSysteme`, `TestPageMajSystemeGrandParc`,
+`TestCommandesMajSysteme`, `TestTexteAttente`.

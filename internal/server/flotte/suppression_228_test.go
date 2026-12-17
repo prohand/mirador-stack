@@ -54,3 +54,50 @@ func TestSupprimerParNom(t *testing.T) {
 		}
 	}
 }
+
+// SPEC § 233 : les paquets en attente (et leur date) suivent le nom de la
+// machine quand elle est renommée, et partent avec elle à la suppression.
+func TestPaquetsAttenteRenommerSupprimer(t *testing.T) {
+	b := nouveauBanc(t)
+	for _, nom := range []string{"web1", "web10"} {
+		if _, err := TokenManuel(ctx, b.db, nom, "admin", t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, q := range []string{
+		`INSERT INTO paquets_attente VALUES ('web1', 'openssl', '3.0.15', 1, 100, 0), ('web10', 'openssl', '3.0.15', 1, 100, 0)`,
+		`INSERT INTO paquets_suivis VALUES ('web1', 1), ('web10', 1)`,
+	} {
+		if _, err := b.db.Exec(q); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	compte := func(q string) int {
+		var n int
+		if err := b.db.QueryRow(q).Scan(&n); err != nil {
+			t.Fatal(q, err)
+		}
+		return n
+	}
+	if err := Renommer(ctx, b.db, "web1", "proxy", "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	if n := compte(`SELECT count(*) FROM paquets_attente WHERE machine = 'proxy' AND premier_vu = 100`); n != 1 {
+		t.Errorf("renommage : date gardée sous le nouveau nom (%d)", n)
+	}
+	if n := compte(`SELECT count(*) FROM paquets_suivis WHERE machine = 'proxy'`); n != 1 {
+		t.Errorf("renommage : machine toujours suivie (%d)", n)
+	}
+	if err := Supprimer(ctx, b.db, "proxy", "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	for q, attendu := range map[string]int{
+		`SELECT count(*) FROM paquets_attente`:                         1,
+		`SELECT count(*) FROM paquets_attente WHERE machine = 'web10'`: 1,
+		`SELECT count(*) FROM paquets_suivis`:                          1,
+	} {
+		if n := compte(q); n != attendu {
+			t.Errorf("%s = %d, attendu %d", q, n, attendu)
+		}
+	}
+}

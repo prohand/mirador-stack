@@ -471,6 +471,10 @@ var referencesMachine = []struct{ prefixe, renommer, oublier string }{
 	{"machine:", `UPDATE maintenances SET cible = ? WHERE cible = ?`, `DELETE FROM maintenances WHERE cible = ?`},
 	{"", `UPDATE dependances SET parent = ? WHERE parent = ?`, `DELETE FROM dependances WHERE parent = ?`},
 	{"machine:", `UPDATE dependances SET enfant = ? WHERE enfant = ?`, `DELETE FROM dependances WHERE enfant = ?`},
+	// Paquets en attente et leur date (SPEC § 233) : suivent le nom, pour
+	// garder « En attente depuis » après un renommage.
+	{"", `UPDATE paquets_attente SET machine = ? WHERE machine = ?`, `DELETE FROM paquets_attente WHERE machine = ?`},
+	{"", `UPDATE paquets_suivis SET machine = ? WHERE machine = ?`, `DELETE FROM paquets_suivis WHERE machine = ?`},
 }
 
 // sourdineEtSondes : la sourdine est relue tout de suite (même compteur que

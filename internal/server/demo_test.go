@@ -30,6 +30,7 @@ import (
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
+	"mirador-stack/internal/server/paquets"
 	"mirador-stack/internal/server/secrets"
 	"mirador-stack/internal/server/servicesmetier"
 	"mirador-stack/internal/server/stockage"
@@ -136,6 +137,16 @@ func TestDemoInterface(t *testing.T) {
 			mk("node_systemd_unit_enabled_active", un, "name", svc)
 		}
 		mk("apt_upgrades_pending", func(int) float64 { return float64(3 * i) })
+		// Onglet Mises à jour système (SPEC § 233) : redémarrage, relevé
+		// en échec, nouveau paquet.
+		mk("node_reboot_required", func(int) float64 { return map[bool]float64{true: 1, false: 0}[m == "pve1"] })
+		if m == "nas-backup" {
+			mk("mirador_agent_mises_a_jour_echec", func(int) float64 { return 1 }, "raison", "dpkg verrouillé")
+		}
+		if i == 1 {
+			mk("apt_upgrades_new_pending", func(int) float64 { return 1 })
+			mk("apt_upgrade_package", func(int) float64 { return 1 }, "package", "linux-image-6.1.0-37-amd64", "from", "", "to", "6.1.140-1", "security", "0")
+		}
 		calcule := float64(time.Now().Add(-9 * time.Hour).Unix())
 		mk("apt_upgrades_calcule_le", func(int) float64 { return calcule })
 		// Services, paquets, cœurs (SPEC § 42) : blocs repliables et panneau de détail.
@@ -519,6 +530,11 @@ func TestDemoInterface(t *testing.T) {
 		now.Add(-4*time.Hour).UnixMilli(), now.Add(-4*time.Hour).UnixMilli(), now.Add(-3*time.Hour).UnixMilli())
 	_, _ = s.db.Exec(`INSERT INTO audit(le, qui, action, objet) SELECT ?, 'web:admin', 'config_agent', 'machine:' || id FROM machines WHERE nom = 'pve1'`,
 		now.Add(-2*time.Hour).Unix())
+	// Mises à jour système (SPEC § 233) : dates « en attente depuis ».
+	_ = (&paquets.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), slog.New(slog.DiscardHandler)),
+		Machines: s.machinesApprouveesErr}).Tour(ctx, now)
+	_, _ = s.db.Exec(`UPDATE paquets_attente SET premier_vu = ?, au_moins = 0 WHERE paquet = 'openssl'`, now.Add(-12*24*time.Hour).Unix())
+	_, _ = s.db.Exec(`UPDATE paquets_attente SET premier_vu = ?, au_moins = 0 WHERE paquet = 'curl'`, now.Add(-5*24*time.Hour).Unix())
 	// Sondes (SPEC § 48) : une depuis le serveur (sans réseau ici : en
 	// échec), une depuis le collecteur, et des résultats simulés.
 	_ = flotte.EnregistrerSondes(ctx, s.db, []essais.Sonde{

@@ -1028,6 +1028,7 @@ type Page struct {
 	NbSondes          int    // sondes en échec (compteur du menu, SPEC § 48)
 	NbSante           int    // services de mirador à regarder (SPEC § 121)
 	NbTaches          int    // tâches planifiées en échec ou en retard (SPEC § 80)
+	NbMajSecurite     int    // machines à paquets de sécurité (pastille de l'onglet Mises à jour système, SPEC § 233)
 	// ClassesAccueil : ordre et cartes masquées de la vue d'ensemble (SPEC § 83).
 	ClassesAccueil map[string]string
 	// Menu réorganisable (SPEC § 79) : entrées dans l'ordre par défaut avec
@@ -1116,6 +1117,11 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 		p.Disposition = "gauche"
 	}
 	c.remplirCompteurs(q, &p)
+	// Pastille de l'onglet « Mises à jour système » : pages du groupe
+	// Machines seulement (une requête gardée dans le cache).
+	if menu == "machines" && c.lecteur != nil {
+		p.NbMajSecurite = c.nbMachinesSecurite(q.r.Context(), q.t)
+	}
 	p.Fil = c.filAriane(q, p.Limite)
 	if p.Limite {
 		// Ni compteurs du parc, ni actions à confirmer, ni bandeaux de

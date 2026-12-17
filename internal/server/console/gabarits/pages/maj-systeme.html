@@ -1,0 +1,69 @@
+{{define "contenu"}}{{$d := .D}}
+{{/* Onglet « Mises à jour système » (maquette validée le 17/12, SPEC § 233). */}}
+<div class="titre-page"><div><h1>{{t "Mises à jour système"}}</h1>
+<p>{{$d.Agents}} {{accord $d.Agents "machine(s) à agent"}} · {{t "relevé par les agents, en simulation (rien n'est installé)"}}</p></div></div>
+{{template "onglets-machines" (dict "Actif" "majsys" "N" $.NbMajSecurite)}}
+<p class="sous">{{t "Paquets en attente sur chaque machine, lus par l'agent (apt, dnf ou zypper, en simulation, dès qu'il y a de nouvelles listes et toutes les 6 h au plus tard). mirador n'installe jamais rien : la commande est à lancer sur la machine."}}</p>
+<div class="cases-etat">
+<a class="case-etat{{if $d.MachinesSecurite}} attention{{end}}" href="{{$d.Lien "vue" "" "filtre" "securite"}}"><small>{{t "Mises à jour de sécurité"}}</small><b>{{$d.MachinesSecurite}} <i>{{accord $d.MachinesSecurite "machine(s)"}}</i></b><span class="s">{{if $d.MachinesSecurite}}{{$d.PaquetsSecurite}} {{accord $d.PaquetsSecurite "paquet(s)"}}{{with $d.PlusAncienne}} · {{tf "le plus ancien attend depuis %s" .}}{{end}}{{else}}{{t "aucune"}}{{end}}</span></a>
+<a class="case-etat" href="{{$d.Lien "vue" "" "filtre" "normales"}}"><small>{{t "Mises à jour normales"}}</small><b>{{$d.MachinesNormales}} <i>{{accord $d.MachinesNormales "machine(s)"}}</i></b><span class="s">{{if $d.PaquetsTotal}}{{tf "%d paquet(s) en tout" $d.PaquetsTotal}}{{else}}{{t "tout est à jour"}}{{end}}</span></a>
+<a class="case-etat{{if $d.Redemarrages}} attention{{end}}" href="{{$d.Lien "vue" "" "filtre" "redemarrage"}}"><small>{{t "Redémarrage nécessaire"}}</small><b>{{$d.Redemarrages}}</b><span class="s">{{if $d.Redemarrages}}{{$d.NomsRedemarrages}}{{else}}{{t "aucun"}}{{end}}</span></a>
+<a class="case-etat{{if $d.Echecs}} erreur{{end}}" href="{{$d.Lien "vue" "" "filtre" "echec"}}"><small>{{t "Relevés reçus"}}</small><b>{{$d.Releves}} <i>/ {{$d.Listees}}</i></b><span class="s">{{if $d.Echecs}}{{tf "%d en échec :" $d.Echecs}} {{$d.NomsEchecs}}{{else}}{{t "tous à jour"}}{{end}}</span></a>
+</div>
+
+<form method="get" action="/system-updates" class="filtres-machines">
+<span class="recherche-machines"><input type="search" name="q" value="{{$d.Recherche}}" placeholder="{{t "Chercher une machine ou un paquet…"}}" maxlength="63" aria-label="{{t "Chercher une machine ou un paquet"}}"><button class="secondaire">{{t "Filtrer"}}</button>{{if $d.Recherche}} <a href="{{$d.Lien "q" ""}}">{{t "Effacer"}}</a>{{end}}</span>
+{{if $d.Listes.Sites}}<label class="liste-filtre">{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range $d.Listes.Sites}}<option{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+{{if $d.Listes.Groupes}}<label class="liste-filtre">{{t "Groupe"}} <select name="groupe" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range $d.Listes.Groupes}}<option{{if eq . $d.Groupe}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+{{if $d.Vue}}<input type="hidden" name="vue" value="{{$d.Vue}}">{{end}}{{if $d.Filtre}}<input type="hidden" name="filtre" value="{{$d.Filtre}}">{{end}}
+<span class="majsys-espace"></span>
+<span class="segment" aria-label="{{t "Vue"}}"><a href="{{$d.Lien "vue" ""}}"{{if eq $d.Vue ""}} class="actif" aria-current="page"{{end}}>{{t "Par machine"}}</a><a href="{{$d.Lien "vue" "paquets"}}"{{if eq $d.Vue "paquets"}} class="actif" aria-current="page"{{end}}>{{t "Par paquet"}}</a></span>
+</form>
+
+{{if eq $d.Vue "paquets"}}
+<section class="carte" id="paquets">
+<nav class="filtres-maj" aria-label="{{t "Filtrer par type"}}"><a href="{{$d.Lien}}"{{if eq $d.Filtre ""}} class="actif" aria-current="page"{{end}}>{{t "Tous"}} <b>{{$d.NbGroupes}}</b></a><a href="{{$d.Lien "filtre" "securite"}}"{{if eq $d.Filtre "securite"}} class="actif" aria-current="page"{{end}}>{{t "Sécurité"}} <b>{{$d.NbGroupesSecu}}</b></a><a href="{{$d.Lien "filtre" "normales"}}"{{if eq $d.Filtre "normales"}} class="actif" aria-current="page"{{end}}>{{t "Normaux"}} <b>{{sub $d.NbGroupes $d.NbGroupesSecu}}</b></a></nav>
+{{if $d.Groupes}}<div class="defile"><table class="table-majsys" data-sans-tri><thead><tr><th>{{t "Paquet"}}</th><th>{{t "Nouvelle version"}}</th><th>{{t "Type"}}</th><th>{{t "Machines"}}</th><th>{{t "Attend depuis"}}</th><th></th></tr></thead><tbody>
+{{range $d.Groupes}}<tr id="{{.Ancre}}"{{if .Ouvert}} class="majsys-ouverte"{{end}}><td><strong>{{.Nom}}</strong></td><td><code>{{.Apres}}</code></td>
+<td>{{if .Securite}}<span class="pastille attention">{{t "Sécurité"}}</span>{{else}}<span class="pastille">{{t "Normal"}}</span>{{end}}</td>
+<td><b>{{len .Machines}}</b> <small class="doux">{{.NomsMachines}}</small></td>
+<td>{{if .Depuis}}<span{{if .Long}} class="majsys-long"{{end}}>{{.Depuis}}</span>{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="sans-coupure"><a class="bouton secondaire petit" href="{{.LienOuvrir}}"{{if .Ouvert}} aria-expanded="true"{{end}}>{{if .Ouvert}}{{t "Masquer"}} ▴{{else}}{{t "Machines"}} ▾{{end}}</a></td></tr>
+{{if .Ouvert}}<tr class="majsys-ouverte majsys-suite"><td colspan="6"><div class="majsys-detail">
+<table data-sans-tri data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Version installée"}}</th><th>{{t "Attend depuis"}}</th><th>{{t "Redémarrage"}}</th></tr></thead><tbody>
+{{range .Machines}}<tr><td><a href="{{lienMachine .Nom}}"><strong>{{.Nom}}</strong></a></td><td>{{if .Avant}}<code>{{.Avant}}</code>{{else}}<small class="doux">{{t "pas encore installé"}}</small>{{end}}</td><td>{{if .Depuis}}<span{{if .Long}} class="majsys-long"{{end}}>{{.Depuis}}</span>{{else}}<span class="doux">—</span>{{end}}</td><td>{{if .Redemarrage}}<span class="pastille attention">{{t "Nécessaire"}}</span>{{else}}<span class="doux">—</span>{{end}}</td></tr>{{end}}
+</tbody></table>
+<div class="majsys-cmd">{{if .Commande}}<span class="doux">{{t "À lancer sur chaque machine :"}}</span> <code id="{{.IDCmd}}">{{.Commande}}</code> <button type="button" class="secondaire petit" data-copier="#{{.IDCmd}}">{{t "Copier"}}</button>{{end}}
+<button type="button" class="secondaire petit" data-copier-json="{{.ListeMachines}}">{{t "Copier les noms des machines"}}</button></div>
+</div></td></tr>{{end}}{{end}}
+</tbody></table></div>
+{{if $d.GroupesCaches}}<p><a href="{{$d.Lien "filtre" $d.Filtre "tout" "1"}}#paquets">{{tf "+ %d autres paquets normaux · tout afficher" $d.GroupesCaches}}</a></p>{{end}}
+{{else}}{{template "vide" (t "Aucun paquet en attente.")}}{{end}}
+<p class="aide"><small class="aide">{{t "Un paquet = un nom et une nouvelle version : si deux machines n'attendent pas la même version, deux lignes. Rangés : sécurité d'abord, puis le nombre de machines. « Attend depuis » : première fois que mirador l'a vu (le plus ancien des machines)."}}</small></p>
+</section>
+
+{{else}}
+<section class="carte" id="machines">
+<nav class="filtres-maj" aria-label="{{t "Filtrer par état"}}"><a href="{{$d.Lien}}"{{if eq $d.Filtre ""}} class="actif" aria-current="page"{{end}}>{{t "Toutes"}} <b>{{$d.NbToutes}}</b></a><a href="{{$d.Lien "filtre" "securite"}}"{{if eq $d.Filtre "securite"}} class="actif" aria-current="page"{{end}}>{{t "Sécurité"}} <b>{{$d.NbSecurite}}</b></a><a href="{{$d.Lien "filtre" "normales"}}"{{if eq $d.Filtre "normales"}} class="actif" aria-current="page"{{end}}>{{t "Normales seulement"}} <b>{{$d.NbNormales}}</b></a><a href="{{$d.Lien "filtre" "redemarrage"}}"{{if eq $d.Filtre "redemarrage"}} class="actif" aria-current="page"{{end}}>{{t "Redémarrage"}} <b>{{$d.NbRedemarrage}}</b></a><a href="{{$d.Lien "filtre" "ajour"}}"{{if eq $d.Filtre "ajour"}} class="actif" aria-current="page"{{end}}>{{t "À jour"}} <b>{{$d.NbAJour}}</b></a><a href="{{$d.Lien "filtre" "echec"}}"{{if eq $d.Filtre "echec"}} class="actif" aria-current="page"{{end}}>{{t "Relevé en échec"}} <b>{{$d.NbEchec}}</b></a></nav>
+{{if $d.Lignes}}<div class="defile"><table class="table-majsys" data-sans-tri><thead><tr><th>{{t "Machine"}}</th><th>{{t "Sécurité"}}</th><th>{{t "Normaux"}}</th><th>{{t "Redémarrage"}}</th><th>{{t "Relevé"}}</th><th></th></tr></thead><tbody>
+{{range $d.Lignes}}<tr id="{{.Ancre}}"{{if .Ouverte}} class="majsys-ouverte"{{end}}><td><a href="{{lienMachine .Nom}}"><strong>{{.Nom}}</strong></a><br><small class="doux">{{.Site}}{{if and .Site .Groupe}} · {{end}}{{.Groupe}}</small></td>
+<td>{{if .Securite}}<span class="pastille attention">{{.Securite}}</span>{{else if .Total}}<span class="doux">0</span>{{else if .Releve}}<span class="pastille ok">✓ {{t "À jour"}}</span>{{else}}<span class="doux">—</span>{{end}}</td>
+<td>{{if .Total}}{{.Normaux}}{{else}}<span class="doux">—</span>{{end}}{{if .Nouveau}} <small class="doux" title="{{t "nouveaux paquets que la mise à jour installerait aussi"}}">+{{.Nouveau}}</small>{{end}}</td>
+<td>{{if .Redemarrage}}<span class="pastille attention">{{t "Nécessaire"}}</span>{{else}}<span class="doux">—</span>{{end}}</td>
+<td>{{if .Echec}}<span class="pastille erreur">{{t "Échec"}}</span><div class="maj-err">« {{.Echec}} »{{if .CalculeLe}} · {{tf "chiffres du dernier relevé réussi (%s)" (depuisS .CalculeLe)}}{{end}}</div>{{else if .CalculeLe}}{{quandS .CalculeLe}}{{else}}<span class="doux">—</span>{{end}}</td>
+<td class="sans-coupure">{{if or .Total .Nouveau}}<a class="bouton secondaire petit" href="{{.LienOuvrir}}"{{if .Ouverte}} aria-expanded="true"{{end}}>{{if .Ouverte}}{{t "Masquer"}} ▴{{else}}{{t "Voir les paquets"}} ▾{{end}}</a>{{end}}</td></tr>
+{{if .Ouverte}}<tr class="majsys-ouverte majsys-suite"><td colspan="6"><div class="majsys-detail">
+{{if .Paquets}}<table data-sans-tri data-cartes><thead><tr><th>{{t "Paquet"}}</th><th>{{t "Installée"}}</th><th>{{t "Nouvelle"}}</th><th>{{t "Type"}}</th><th>{{t "En attente depuis"}}</th></tr></thead><tbody>
+{{range .Paquets}}<tr><td><strong>{{.Nom}}</strong></td><td class="doux"><code>{{.Avant}}</code></td><td><code>{{.Apres}}</code></td><td>{{if .Securite}}<span class="pastille attention">{{t "Sécurité"}}</span>{{else}}<span class="pastille">{{t "Normal"}}</span>{{end}}</td><td>{{if .Depuis}}<span{{if .Long}} class="majsys-long"{{end}}>{{.Depuis}}</span>{{else}}<span class="doux">—</span>{{end}}</td></tr>{{end}}
+</tbody></table>{{else}}<p class="vide">{{t "Liste des paquets pas encore reçue (agent ancien, ou calcul en cours sur la machine)."}}</p>{{end}}
+{{if .Tronquee}}<p class="aide"><small class="aide">{{t "Plus de 200 paquets : seuls les 200 premiers sont envoyés par l'agent."}}</small></p>{{end}}
+{{with .Ajouts}}<p class="sous">+ {{len .}} {{accord (len .) "nouveau(x) paquet(s)"}} {{t "que la mise à jour installerait aussi :"}} {{range $i, $p := .}}{{if $i}}, {{end}}<strong>{{$p.Nom}}</strong> {{$p.Apres}}{{end}}.</p>{{end}}
+<div class="majsys-cmd"><span class="doux">{{t "À lancer sur la machine :"}}</span> <code id="{{.IDCmd}}">{{.Commande}}</code> <button type="button" class="secondaire petit" data-copier="#{{.IDCmd}}">{{t "Copier"}}</button>
+<span class="majsys-espace"></span><a href="{{lienMachine .Nom}}#paquets">{{t "Fiche de la machine"}} ›</a></div>
+</div></td></tr>{{end}}{{end}}
+</tbody></table></div>
+{{else}}{{template "vide" (t "Aucune machine dans cet état.")}}{{end}}
+<p class="aide"><small class="aide">{{t "Rangées : sécurité d'abord, puis redémarrage, puis le nombre de paquets. Collecteurs et équipements relevés par un collecteur : non listés."}}{{if $d.SansReleve}} {{tf "%d machine(s) à agent sans relevé des paquets (système non pris en charge, ou agent ancien)." $d.SansReleve}}{{end}}</small></p>
+</section>
+{{end}}
+{{end}}
