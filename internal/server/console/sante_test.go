@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"mirador-stack/internal/i18n"
 	"strings"
 	"testing"
 	"time"
@@ -206,6 +207,43 @@ func TestSanteRamasseMiettes(t *testing.T) {
 				t.Errorf("chiffres : %v, attendu %v", l.Chiffres, veut)
 			}
 		})
+	}
+}
+
+// SPEC § 239 : GOMEMLIMIT trop près de la limite du conteneur (260 Mio sous
+// 300m : le serveur tué le 18/12) → ligne à regarder, valeur conseillée.
+func TestSanteGOMEMLIMITTropHaut(t *testing.T) {
+	const mio = 1 << 20
+	for _, x := range []struct {
+		plafond float64
+		etat    string
+	}{{260 * mio, "attention"}, {230 * mio, "ok"}} {
+		b := nouveauBanc(t)
+		serie := func(nom string, v float64) serieTest {
+			return serieTest{[]string{"__name__", nom, "instance", "mirador-server", "job", "mirador"}, func(int) float64 { return v }}
+		}
+		b.metriquesSimulees(t, []serieTest{
+			serie("mirador_go_tas_vivant_octets", 150*mio),
+			serie("mirador_go_tas_objectif_octets", 225*mio),
+			serie("mirador_go_plafond_octets", x.plafond),
+			serie("mirador_go_gogc_pourcent", 50),
+			serie("mirador_go_limite_conteneur_octets", 300*mio),
+		})
+		l, ok := b.c.ligneRamasseMiettes(t.Context(), b.h.maintenant())
+		if !ok || l.Etat != x.etat {
+			t.Fatalf("plafond %.0f Mio : %+v", x.plafond/mio, l)
+		}
+		if x.etat == "attention" && l.Alerte != alerteGOMEMLIMIT+" 230,0 Mo)" {
+			t.Errorf("alerte : %q", l.Alerte)
+		}
+		if c := l.Chiffres[len(l.Chiffres)-1]; c.Valeur != "300,0 Mo" || c.Legende != "limite du conteneur" {
+			t.Errorf("limite : %+v", c)
+		}
+		if x.etat == "attention" {
+			if en := texteSante(i18n.EN, l.Alerte); !strings.HasPrefix(en, "GOMEMLIMIT too close") {
+				t.Errorf("anglais : %q", en)
+			}
+		}
 	}
 }
 

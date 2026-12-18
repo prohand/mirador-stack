@@ -27,12 +27,11 @@ func ReglesMirador() []Regle {
 	}
 	return []Regle{
 		m(Regle{Nom: "OomKiller", Groupe: "hote", Intervalle: Duree(30 * time.Second),
-			Expr:    `increase(node_vmstat_oom_kill[5m]) > 0`,
-			Gravite: Critique,
-			Resume:  "Le noyau a tué {{ $value | humanize }} processus par manque de mémoire sur {{ $labels.instance }}",
-			Description: "Compteur oom_kill du noyau (/proc/vmstat). Le processus tué est écrit dans le journal " +
-				"(« Out of memory: Killed process »).",
-			Note: "SPEC § 4.6 bis : activée par défaut"}),
+			Expr:        exprOomKiller,
+			Gravite:     Critique,
+			Resume:      resumeOomKiller,
+			Description: descrOomKiller,
+			Note:        "SPEC § 4.6 bis : activée par défaut"}),
 		// Paquets (demande du 12/11) : mises à jour de sécurité qui attendent.
 		// « Pour » de 3 jours : le temps normal de les appliquer.
 		m(Regle{Nom: "MisesAJourSecuriteEnAttente", Groupe: "hote", Intervalle: Duree(5 * time.Minute),

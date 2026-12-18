@@ -51,6 +51,8 @@ services:
       # Plafond souple du ramasse-miettes Go (SPEC § 16.1), sous mem_limit.
       # 230 Mio depuis le 30/11 (mesure du VPS : mémoire propre jusqu'à
       # 212 Mio, le ramasse-miettes tournait sans arrêt sous 200 Mio).
+      # Au moins 64 Mio sous mem_limit (SPEC § 239) : à 260 Mio sous 300m,
+      # le noyau a tué le serveur le 18/12 (fichiers de la base en plus).
       GOMEMLIMIT: 230MiB
       # Ramasse-miettes plus fréquent : −10 Mo mesurés sous charge, CPU
       # inchangé (SPEC § 17.9, réponse du 10/11).

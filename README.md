@@ -104,7 +104,9 @@ size in `.env` (`MIRADOR_MEMOIRE`, `MIRADOR_GOMEMLIMIT`, `MIRADOR_CPUS`):
 | 1,500 | 2.2 GB | 32 % | ~39 GB/day | 4g / 3200MiB / 2 |
 
 The advised sizes keep a margin for the interface, heavy queries and the
-storage compaction every 2 hours (not in these 20-minute runs). Large
+storage compaction every 2 hours (not in these 20-minute runs). Keep at
+least 64 MiB between `mem_limit` and `GOMEMLIMIT`: Go does not count the
+database files loaded in memory, Docker does (the Health page warns). Large
 fleets: put the data volume on an SSD, and size the retention (*Settings ›
 Data retention*) to your disk. Details: `PROGRES.md` (SPEC § 167).
 

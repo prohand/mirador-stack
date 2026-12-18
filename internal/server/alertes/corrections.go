@@ -123,7 +123,19 @@ const noteTraficWebSilence = "règle corrigée par mirador (retour du 15/12) : p
 var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant, descr string }{
 	"TraficWebSilence": {exprTraficWebSilence, resumeTraficWebSilence090, resumeTraficWebSilence, descrTraficWebSilence090, descrTraficWebSilence},
 	"SondeEnEchec":     {ExprSondeEnEchec, resumeSondeEnEchec0712, resumeSondeEnEchec, descrSondeEnEchec0712, descrSondeEnEchec},
+	"OomKiller":        {exprOomKiller, resumeOomKiller0160, resumeOomKiller, descrOomKiller, descrOomKiller},
 }
+
+// OomKiller (SPEC § 239, retour du 18/12) : « 1.315 processus » ; le
+// nombre est maintenant arrondi (fonction entier). La description ne
+// change pas.
+const (
+	exprOomKiller       = `increase(node_vmstat_oom_kill[5m]) > 0`
+	resumeOomKiller0160 = "Le noyau a tué {{ $value | humanize }} processus par manque de mémoire sur {{ $labels.instance }}"
+	resumeOomKiller     = "Le noyau a tué {{ $value | entier }} processus par manque de mémoire sur {{ $labels.instance }}"
+	descrOomKiller      = "Compteur oom_kill du noyau (/proc/vmstat). Le processus tué est écrit dans le journal " +
+		"(« Out of memory: Killed process »)."
+)
 
 // SondeEnEchec (SPEC § 224.9) : « Sonde X en échec (-) » quand la sonde n'a
 // pas de cible à part (le « - » du collecteur) ; la raison est maintenant

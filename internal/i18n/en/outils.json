@@ -844,5 +844,7 @@
   "alloués par minute": "allocated per minute",
   "mémoire vivante": "live memory",
   "marge avant nettoyage": "room before cleanup",
-  "plafond (GOMEMLIMIT)": "cap (GOMEMLIMIT)"
+  "plafond (GOMEMLIMIT)": "cap (GOMEMLIMIT)",
+  "limite du conteneur": "container limit",
+  "GOMEMLIMIT trop près de la limite du conteneur, le noyau peut tuer le serveur (au plus": "GOMEMLIMIT too close to the container limit, the kernel may kill the server (at most"
 }

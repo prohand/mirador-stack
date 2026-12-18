@@ -36,6 +36,12 @@ une trentaine de machines, ce sont les plafonds de toujours.
   seulement sous 1,25 fois la mémoire visée), ~380 Mio
   pour 50 machines, ~8 Go
   pour 1 500. Si `GOMEMLIMIT` est donné au conteneur, mirador le garde.
+- **Garder au moins 64 Mio entre `mem_limit` et `GOMEMLIMIT`** : Go ne
+  compte pas les fichiers de la base de mesures chargés en mémoire (~50 Mio
+  vus), Docker si. Sans cette place, le noyau tue le serveur (vu avec
+  260 Mio sous 300m). Avec 300m : `GOMEMLIMIT` à 230 Mio au plus. La page
+  Santé avertit sinon (ligne « Ramasse-miettes »), et mirador ne règle
+  jamais lui-même son plafond plus haut.
 - Disque (estimation, à vérifier par la mesure) : ~73 Mo par machine avec
   les durées par défaut. 50 machines ≈ 4 Go ; 500 ≈ 37 Go ; 1 500 ≈ 110 Go.
   Relever les plafonds de taille sur la même page.

@@ -35,6 +35,12 @@ about thirty machines, these are the usual limits.
   only below 1.25 times the target memory), ~380 MiB
   for 50 machines, ~8 GB
   for 1,500. If `GOMEMLIMIT` is given to the container, mirador keeps it.
+- **Keep at least 64 MiB between `mem_limit` and `GOMEMLIMIT`**: Go does
+  not count the metrics database files loaded in memory (~50 MiB seen),
+  Docker does. Without this room the kernel kills the server (seen with
+  260 MiB under 300m). With 300m: `GOMEMLIMIT` at most 230 MiB. Otherwise
+  the Health page warns (“Garbage collector” line), and mirador never sets
+  its own cap higher.
 - Disk (estimate, to be checked by measurement): ~73 MB per machine with
   the default durations. 50 machines ≈ 4 GB; 500 ≈ 37 GB; 1,500 ≈ 110 GB.
   Raise the size limits on the same page.

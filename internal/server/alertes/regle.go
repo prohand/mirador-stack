@@ -14,7 +14,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"text/template"
 	"time"
@@ -249,6 +251,7 @@ var fonctionsModele = template.FuncMap{
 	"humanize1024":       humaniser1024,
 	"humanizePercentage": func(v float64) string { return humaniser(v*100) + "%" },
 	"humanizeDuration":   humaniserDuree,
+	"entier":             entier,
 	"toUpper":            strings.ToUpper,
 	"toLower":            strings.ToLower,
 }
@@ -291,6 +294,20 @@ func remplir(t *template.Template, brut string, etiquettes map[string]string, va
 		return brut
 	}
 	return w.b.String()
+}
+
+// entier : nombre arrondi, au moins 1 s'il est positif (SPEC § 239).
+// increase() extrapole sur sa fenêtre : un seul processus tué donnait
+// « Le noyau a tué 1.315 processus » (retour du 18/12).
+func entier(v float64) string {
+	if v != v || math.IsInf(v, 0) {
+		return "?"
+	}
+	r := math.Round(v)
+	if v > 0 && r < 1 {
+		r = 1
+	}
+	return strconv.FormatFloat(r, 'f', 0, 64)
 }
 
 func humaniser(v float64) string {
