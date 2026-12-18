@@ -901,6 +901,50 @@ type invite struct {
 	instantanes          int           // instantanés (ESXi) ou points de contrôle (Hyper-V)
 	ageInstantane        time.Duration // âge du plus ancien (0 : aucun)
 	instantanesConnus    bool          // la plateforme les compte (ESXi, Hyper-V, libvirt, Incus…)
+	macs                 []string      // adresses des cartes réseau (Proxmox, SPEC § 241)
+}
+
+// machinesParMac : machine du parc qui tourne dans chaque invité, trouvée
+// par l'adresse MAC de ses cartes (SPEC § 241). Plus sûr que le nom : la
+// VM « dhcp-dns01 » de Proxmox est la machine « dhcpdns01 ». Une adresse
+// vue sur deux invités (VM clonée, migration en cours) ne relie rien.
+// macParc : adresse MAC → machine du parc (agents, IPAM).
+func machinesParMac(invs []*invite, macParc map[string]string) map[*invite]string {
+	if len(macParc) == 0 {
+		return nil
+	}
+	parMac := map[string]*invite{}
+	doublons := map[string]bool{}
+	for _, inv := range invs {
+		for _, m := range inv.macs {
+			m = macNorm(m)
+			if m == "" {
+				continue
+			}
+			if autre, deja := parMac[m]; deja && autre != inv {
+				doublons[m] = true
+			}
+			parMac[m] = inv
+		}
+	}
+	out := map[*invite]string{}
+	for m, inv := range parMac {
+		machine, ok := macParc[m]
+		if !ok || doublons[m] || machine == inv.hote {
+			continue
+		}
+		if avant, deja := out[inv]; deja && avant != machine {
+			out[inv] = "" // deux machines pour un invité : on ne devine pas
+			continue
+		}
+		out[inv] = machine
+	}
+	for inv, machine := range out {
+		if machine == "" {
+			delete(out, inv)
+		}
+	}
+	return out
 }
 
 // ageMaxInstantane : au-delà, un instantané est signalé (règle
@@ -1198,6 +1242,16 @@ func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 	valeurs(`max by (instance, id) (mirador_pve_invite_coeurs)`, func(i *invite, v float64) { i.coeurs = v })
 	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_max_octets)`, func(i *invite, v float64) { i.memMax = v })
 	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_octets)`, func(i *invite, v float64) { i.mem = v })
+	// Adresses MAC des cartes (assistant root au format 10, SPEC § 241).
+	if ech, err := c.instant(ctx, `max by (instance, id, mac) (mirador_pve_invite_mac)`, q.t); err == nil {
+		for _, x := range ech {
+			if inv := par[cle(x.Etiquettes.Get("instance"), x.Etiquettes.Get("id"))]; inv != nil && len(inv.macs) < 32 {
+				if m := macNorm(x.Etiquettes.Get("mac")); m != "" {
+					inv.macs = append(inv.macs, m)
+				}
+			}
+		}
+	}
 	return out
 }
 
@@ -1226,12 +1280,35 @@ func (c *Console) construireHebergement(ctx context.Context, q *req, site string
 	for _, l := range c.conteneursDuParc(ctx, q.t) {
 		h.cont[l.Machine] = append(h.cont[l.Machine], l)
 	}
-	for _, inv := range c.lireInvites(ctx, q) {
+	invs := c.lireInvites(ctx, q)
+	// Machines du parc par adresse MAC (agents) : une VM nommée autrement
+	// dans l'hyperviseur reste reliée à sa machine (SPEC § 241). Requête
+	// faite seulement s'il y a des adresses d'invités à comparer.
+	var parMac map[*invite]string
+	if slices.ContainsFunc(invs, func(i *invite) bool { return len(i.macs) > 0 }) {
+		macParc := map[string]string{}
+		c.lireEchantillons(ctx, q.t, `max by (instance, mac) (mirador_adresse_info{mac!=""})`, func(e map[string]string, _ float64) {
+			if _, ok := parNom[e["instance"]]; ok {
+				if m := macNorm(e["mac"]); m != "" {
+					macParc[m] = e["instance"]
+				}
+			}
+		})
+		parMac = machinesParMac(invs, macParc)
+	}
+	lieParMac := map[string]bool{} // l'adresse MAC passe avant le nom
+	for _, nom := range parMac {
+		lieParMac[nom] = true
+	}
+	for _, inv := range invs {
 		if _, ok := parNom[inv.hote]; !ok {
 			continue
 		}
-		if k := cleNom(inv.nom); k != "" && !doublons[k] {
-			if nom, ok := parCle[k]; ok && nom != inv.hote {
+		if nom := parMac[inv]; nom != "" && h.invitDe[nom] == nil {
+			inv.machine = nom
+			h.invitDe[nom] = inv
+		} else if k := cleNom(inv.nom); k != "" && !doublons[k] {
+			if nom, ok := parCle[k]; ok && nom != inv.hote && !lieParMac[nom] {
 				inv.machine = nom
 				h.invitDe[nom] = inv
 			}

@@ -342,6 +342,9 @@ aucun exporteur (même règle que les sondes).
   - contrôleur UniFi (bornes, switchs, clients filaires et Wi-Fi).
   - Trait plein : câble vu ; pointillés : déduit (switch non géré quand
     plusieurs appareils sont derrière un même port, VM sans agent).
+  - Les VM Proxmox sont reliées à leur hôte par l'adresse MAC de leurs
+    cartes, même si leur nom dans Proxmox n'est pas celui de la machine
+    (assistant root au format 10 ou plus).
   - VM et conteneurs connus (onglet Hébergement) : rangés sous leur hôte,
     pas sur le port du switch ; le débit du port est celui de l'hôte.
   - **Accès Internet direct** : machines sans switch connu dont la route

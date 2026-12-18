@@ -18036,3 +18036,76 @@ Aucune entrée nouvelle ; texte seul.
 `TestSanteRamasseMiettesPlafondMax` : plafond 230 Mio qui décide, limite
 300 Mio → nouvelle phrase ; 512 Mio → ancienne phrase ; limite inconnue →
 ancienne phrase ; traduction anglaise présente.
+
+## 241. Schéma physique : « switch non géré » inventé devant une VM nommée autrement (retour du 18/12) **[Fait le 18/12, à valider]**
+
+### 241.1 Ce qui s'est passé
+- Capture du schéma (site OUS) : deux « Switch non géré » déduits, sur
+  les ports p2 (`collecteur-…` + `proxmoxbackup`) et p9 (`dhcpdns01` +
+  `proxmox`) du USW-24-G2.
+- Cause : la VM et son hôte sont vus sur le même port. La VM a un agent :
+  sa MAC de VM (`bc:24:11`) ne compte plus comme « adresse virtuelle ».
+  Elle n'est pas non plus reconnue comme invitée de l'hôte, car la liaison
+  se faisait **par le nom** seulement : « dhcp-dns01 » dans Proxmox ≠
+  « dhcpdns01 » annoncé par l'agent. Deux appareils « physiques » sur un
+  port → switch non géré déduit.
+
+### 241.2 Correction : liaison par l'adresse MAC
+- **Assistant root, format 10** : dans `/etc/pve/local/{qemu-server,lxc}/<id>.conf`,
+  lignes `netN` (avant le premier `[instantané]`), seule la valeur au format
+  MAC est gardée : `virtio=BC:24:11:…` (VM), `hwaddr=BC:24:11:…`
+  (conteneur). Minuscules, sans doublon, 32 au plus par invité.
+- **Agent** : nouvelle série `mirador_pve_invite_mac{id,type,mac}` = 1, une
+  par carte (fichier de l'assistant, toutes les 60 s comme les autres).
+- **Serveur** (`machinesParMac`) : MAC de l'invité = MAC d'une machine du
+  parc (agents, IPAM) → cette machine tourne dans l'invité.
+  - Schéma physique : la machine passe sous son hôte (plus de switch
+    inventé) ; une VM **sans agent** est rangée sous son hôte par sa MAC
+    (trait plein, plus « déduit »).
+  - Onglet Hébergement : la VM est reliée à sa machine (elle ne figure plus
+    dans « machines seules »).
+  - La MAC passe avant le nom ; sans MAC (assistant ancien, autre
+    plateforme), la liaison par le nom reste.
+  - Ne relie rien : une MAC vue sur deux invités (VM clonée, migration en
+    cours), un invité dont les cartes mènent à deux machines, la MAC de
+    l'hôte lui-même.
+- `FormatRequis` : 10 sur un nœud Proxmox. L'assistant se met à jour seul
+  si les mises à jour automatiques sont actives (§ 22.5) ; sinon,
+  « assistant root trop ancien » jusqu'à la relance du script
+  d'installation sur le nœud.
+
+### 241.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| MAC lue dans la config Proxmox | seule source sûre : le nom de la VM et le hostname peuvent différer ; aucune commande lancée, fichier déjà lu |
+| Série à part (`mirador_pve_invite_mac`) | ajouter une étiquette à `mirador_pve_invite_info` changerait l'identité de la série (règles et requêtes existantes) |
+| MAC avant le nom | une adresse est unique ; un nom peut se ressembler ou différer d'un tiret |
+| Écarté : comparer les noms sans tiret ni point | deux machines différentes pourraient se confondre (« web-1 » / « web1 ») |
+| Écarté : ranger toute machine à MAC de VM sous la machine Proxmox du même port | devine au lieu de savoir ; faux avec deux hôtes derrière un vrai switch non géré |
+
+### 241.4 Coût
+- Assistant root : 8 µs et 5,4 Kio alloués par fichier de configuration
+  (`BenchmarkLireConfPVE`, 2 cartes), toutes les 15 min : négligeable.
+- Agent : une série par carte réseau d'invité (ex. 20 invités → ~20
+  séries sur le nœud Proxmox), rien de lu en plus.
+- Serveur : une requête de plus (gardée 20 s dans le cache) ;
+  `machinesParMac` : 0,27 ms et 160 Kio pour 500 invités à 2 cartes
+  (`BenchmarkMachinesParMac`). Onglet Hébergement : la requête des MAC des
+  machines n'est faite que si des invités ont des MAC.
+
+### 241.5 Menaces
+- Lecture seule, chemins figés, sans suivre de lien, taille bornée (déjà
+  le cas) ; une valeur hors format MAC est jetée : aucune autre donnée de
+  la ligne (pont, VLAN, pare-feu) n'est gardée.
+- Une MAC n'est pas un secret (déjà envoyée par chaque agent).
+- Un agent compromis sur un nœud Proxmox peut annoncer la MAC d'une autre
+  machine : au pire cette machine est dessinée sous ce nœud (affichage
+  seul, aucune action). Une MAC annoncée par deux nœuds ne relie rien.
+
+### 241.6 Tests
+`TestLireProxmox` (MAC de VM et de conteneur, minuscules, doublon, valeur
+invalide, instantané ignoré), `TestRacine` (série `mirador_pve_invite_mac`),
+`TestSchemaInviteRelieParMac` (cas du 18/12 : sans les MAC un switch non
+géré, avec les MAC aucun, VM avec agent et VM sans agent sous l'hôte,
+onglet Hébergement), `TestMachinesParMac` (MAC en double, deux machines,
+MAC de l'hôte).

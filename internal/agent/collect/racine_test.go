@@ -78,7 +78,7 @@ func TestRacine(t *testing.T) {
 	// assistant au format 2 n'est « à jour » que hors Proxmox.
 	res.Format = 2
 	res.Proxmox = &racine.Proxmox{Noeud: "pve1", Invites: []racine.Invite{
-		{ID: "100", Type: "qemu", Nom: "web-01", Memoire: 8192, Coeurs: 8}, {ID: "101", Type: "lxc"}}}
+		{ID: "100", Type: "qemu", Nom: "web-01", Memoire: 8192, Coeurs: 8, Macs: []string{"bc:24:11:aa:bb:01"}}, {ID: "101", Type: "lxc"}}}
 	if err := racine.Ecrire(chemin, res); err != nil {
 		t.Fatal(err)
 	}
@@ -91,6 +91,7 @@ func TestRacine(t *testing.T) {
 		"mirador_pve_invite_info|id=101|type=lxc|nom=|noeud=pve1":        1,
 		"mirador_pve_invite_memoire_max_octets|id=100|type=qemu":         8192 << 20,
 		"mirador_pve_invite_coeurs|id=100|type=qemu":                     8,
+		"mirador_pve_invite_mac|id=100|type=qemu|mac=bc:24:11:aa:bb:01":  1,
 		"mirador_agent_root_a_jour":                                      0,
 	})
 	horsPVE := NewRacine(chemin)

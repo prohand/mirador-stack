@@ -337,6 +337,9 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
   - UniFi controller (access points, switches, wired and Wi-Fi clients).
   - Solid line: cable seen; dashed: deduced (unmanaged switch when
     several devices are behind one port, VM without an agent).
+  - Proxmox VMs are linked to their host by the MAC address of their
+    network cards, even when their name in Proxmox differs from the
+    machine name (root helper format 10 or later).
   - Known VMs and containers (Hosting tab): placed under their host, not
     on the switch port; the port's throughput is the host's.
   - **Direct Internet access**: machines with no known switch whose
