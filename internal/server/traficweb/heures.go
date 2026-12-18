@@ -178,7 +178,11 @@ type Classement struct {
 
 // ClassementsPeriode : les classements additionnés sur une période.
 type ClassementsPeriode struct {
-	Listes   [nbListes][]Classement
+	Listes [nbListes][]Classement
+	// Pays : tous les pays de la période (MaxPaysCarte au plus), pour la
+	// carte du monde de la page Trafic web (SPEC § 242) ; Listes[ListePays]
+	// n'en garde que les n premiers.
+	Pays     []Classement
 	Requetes int64 // requêtes comptées par les agents sur ces heures
 	Heures   int   // heures reçues
 	// Debut, Fin : première et dernière heure reçues (zéro : rien).
@@ -208,6 +212,9 @@ func LireJours(ctx context.Context, db *sql.DB, debut, fin time.Time, f FiltreHe
 	return lire(ctx, db, `trafic_web_jour AS s`, `s.jour`, debut, fin, f, n)
 }
 
+// MaxPaysCarte : pays lus pour la carte (il y en a moins de 250).
+const MaxPaysCarte = 300
+
 // filtreHeures : machine, site, serveur (colonnes de l'alias s).
 const filtreHeures = `(? = 0 OR s.machine_id = ?) AND (? = '' OR s.site = ?) AND (? = '' OR s.serveur = ?)`
 
@@ -230,7 +237,7 @@ func lire(ctx context.Context, db *sql.DB, source, colonne string, debut, fin ti
 			SELECT liste, nom, sum(n) AS t, sum(e4xx) AS e,
 				row_number() OVER (PARTITION BY liste ORDER BY sum(n) DESC, nom) AS rang
 			FROM `+source+` WHERE `+colonne+` >= ? AND `+colonne+` < ? AND `+filtreHeures+` GROUP BY liste, nom)
-		WHERE rang <= ? ORDER BY liste, rang`, append(args, n)...)
+		WHERE rang <= ? OR (liste = ? AND rang <= ?) ORDER BY liste, rang`, append(args, n, ListePays, MaxPaysCarte)...)
 	if err != nil {
 		return c, err
 	}
@@ -240,6 +247,12 @@ func lire(ctx context.Context, db *sql.DB, source, colonne string, debut, fin ti
 		var x Classement
 		if err := rows.Scan(&liste, &x.Nom, &x.N, &x.E4xx); err != nil {
 			return c, err
+		}
+		if liste == ListePays {
+			c.Pays = append(c.Pays, x)
+			if len(c.Listes[liste]) >= n {
+				continue // la carte les veut tous, le classement n premiers
+			}
 		}
 		if liste >= 0 && liste < nbListes {
 			c.Listes[liste] = append(c.Listes[liste], x)

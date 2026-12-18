@@ -683,7 +683,7 @@ Containers: nothing to do if the access log goes to standard output.
 
 | Page | Content |
 |---|---|
-| **Web traffic › Traffic** | figures, charts, sites, rankings, live view; an orange line when a source needs fixing |
+| **Web traffic › Traffic** | figures, charts, sites, world map of requests by country (GeoIP), rankings, live view; an orange line when a source needs fixing |
 | **Web traffic › HTTP requests** | every request, one by one, live, with filters; pause, CSV export |
 | **Web traffic › Sources** | every log found (one table, those to fix on top), “To fix” cards, machines (exclude), metrics pages |
 | **Settings › Web traffic** | client paths and addresses, what is kept, data erasing |

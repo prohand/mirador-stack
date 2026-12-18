@@ -18109,3 +18109,54 @@ invalide, instantané ignoré), `TestRacine` (série `mirador_pve_invite_mac`),
 géré, avec les MAC aucun, VM avec agent et VM sans agent sous l'hôte,
 onglet Hébergement), `TestMachinesParMac` (MAC en double, deux machines,
 MAC de l'hôte).
+
+## 242. Trafic web : carte du monde des requêtes par pays (demande du 18/12) **[Fait le 18/12, à valider]**
+
+### 242.1 Ce qui est fait
+- Page **Trafic web › Trafic** (périodes 15 min à 7 j, pas « En direct ») :
+  carte « D'où viennent les requêtes » au-dessus des classements.
+- Même fond que la carte des flux bloqués (§ 18.20, § 137 : Natural
+  Earth, projection Equal Earth), dessinée **côté serveur** en SVG : aucun
+  script, aucune ressource externe, CSP inchangée.
+- Couleur de chaque pays : niveau 0 à 5 (échelle logarithmique rapportée
+  au pays le plus actif, `carteFlux` réutilisée), **en bleu** (des
+  visiteurs, pas des menaces) ; thème clair et sombre. Infobulle :
+  « France : 1 000 requêtes ».
+- Données : les pays déjà rangés à la réception des classements horaires
+  (GeoIP du serveur, adresses privées écartées, § 219 lot 3). La lecture
+  SQLite garde maintenant **tous** les pays de la période
+  (`ClassementsPeriode.Pays`, 300 au plus) ; le classement « Pays » reste
+  aux 10 premiers.
+- Pas de carte sans pays reçu (GeoIP coupée : le classement « Pays » dit
+  déjà comment l'activer). Filtres machine, serveur et site suivis.
+- Nombres minimums, comme les classements (chaque agent envoie les 20
+  premiers clients par site et par heure) : dit sous la carte.
+
+### 242.2 Choix
+| Choix | Pourquoi |
+|---|---|
+| Réutiliser le fond et `carteFlux` | déjà embarqué et testé ; rien de plus dans le binaire |
+| Dessin serveur, sans script | même règle que les autres pages ; marche sans JavaScript |
+| Même requête SQL, un `OR` de plus | une seule lecture par ouverture de page (§ 219) |
+| Écarté : points ou arcs animés comme les flux bloqués | demande du JavaScript et du direct ; la carte suffit pour « d'où » |
+| Écarté pour l'instant : fond en fichier statique mis en cache, seuls les pays colorés dans la page | plus léger (voir coût) mais thèmes et CSP à reprendre ; à faire si la page paraît lente |
+
+### 242.3 Coût
+- SQLite : `BenchmarkLireHeures7j` 168 h 774 → 763 ms, 24 h 76 → 83 ms,
+  `BenchmarkLireJours7j` 32,4 → 32,7 ms : dans le bruit (le jeu de test
+  a peu de pays ; au pire 300 lignes de plus).
+- Page : +143 Ko de HTML, **+49 Ko compressés** à chaque ouverture (comme
+  la page des flux bloqués). Rien côté agent.
+
+### 242.4 Menaces
+- Aucune entrée nouvelle ; les pays viennent de la base (codes vérifiés :
+  deux lettres majuscules), noms et chemins du fond embarqués. Échappement
+  des gabarits Go.
+- Aucune adresse sur la carte : seulement des pays, déjà montrés dans le
+  classement aux mêmes comptes.
+
+### 242.5 Tests
+`TestEnregistrerLireHeures` (tous les pays pour la carte, même avec 1 par
+liste), `TestTraficWebCarteMonde` (carte, couleur n5, infobulle, pays sans
+requête, adresse privée écartée, codes invalides), `TestTraficWebClassements`
+(pas de carte sans pays reçu).

@@ -3868,6 +3868,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   l'agent (assistant root au format 10). Les switchs non gérés de p2 et p9
   doivent disparaître dans les 15 min.
 
+## Trafic web : carte du monde des requêtes par pays (SPEC § 242) **[À valider]**
+
+- Carte « D'où viennent les requêtes » sur Trafic web › Trafic (15 min à
+  7 j), en bleu, thème clair et sombre, infobulle par pays.
+- Mêmes données que le classement « Pays » (GeoIP du serveur), tous les
+  pays de la période au lieu des 10 premiers.
+- Mesures : lecture SQLite inchangée (dans le bruit) ; page +49 Ko
+  compressés (comme la carte des flux bloqués). Rien côté agent.
+- Il faut la GeoIP active (Réglages › Interface) ; les pays ne sont rangés
+  qu'à partir de son activation.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

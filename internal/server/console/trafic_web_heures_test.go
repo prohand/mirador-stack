@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"testing"
@@ -56,6 +57,10 @@ func TestTraficWebClassements(t *testing.T) {
 		if !strings.Contains(corps, a) {
 			t.Errorf("page : %q absent", a)
 		}
+	}
+	// Sans pays reçu (GeoIP coupée) : pas de carte du monde.
+	if strings.Contains(corps, `id="carte"`) {
+		t.Error("carte du monde montrée sans aucun pays")
 	}
 	// 24 h : les deux heures additionnées.
 	if _, corps, _ = b.get(cl, "/web-traffic?periode=24h"); !strings.Contains(corps, "/index.php</span><span class=\"twd-n\">180") {
@@ -115,4 +120,59 @@ func TestTraficWebClassements(t *testing.T) {
 	if n != 0 {
 		t.Errorf("effacer : %d lignes de classements restent", n)
 	}
+}
+
+// Carte du monde des requêtes par pays (SPEC § 242) : pays rangés à la
+// réception (GeoIP), couleur selon le nombre, infobulle, rien de privé.
+func TestTraficWebCarteMonde(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "vps", "web1")
+	b.metriquesSimulees(t, seriesTraficWebTest())
+	ctx := context.Background()
+	idVps, _ := flotte.IDMachine(ctx, b.c.db, "vps")
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+		t.Fatalf("modules : %d", code)
+	}
+	pays := func(a netip.Addr) string {
+		switch {
+		case strings.HasPrefix(a.String(), "198.51.100."):
+			return "FR"
+		case strings.HasPrefix(a.String(), "203.0.113."):
+			return "US"
+		}
+		return ""
+	}
+	h := b.h.maintenant().Truncate(time.Hour).Add(-time.Hour)
+	if err := traficweb.EnregistrerHeure(ctx, b.c.db, idVps, &protocole.TraficWebHeure{Heure: h.Unix(), Sites: []protocole.TraficWebHeureSite{{
+		Site: "cloud.exemple.fr", Serveur: "nginx", Requetes: 1010,
+		Clients: []protocole.DirectCompte{{Nom: "198.51.100.7", N: 1000}, {Nom: "203.0.113.66", N: 9}, {Nom: "192.168.1.10", N: 1}},
+	}}}, pays, fuseau.Load()); err != nil {
+		t.Fatal(err)
+	}
+	_, corps, _ := b.get(cl, "/web-traffic?periode=1h")
+	for _, a := range []string{`id="carte"`, "D'où viennent les requêtes", "pays : 2", `class="tw-monde"`,
+		`class="pays n5"><title>France : 1`, "000 requêtes</title>", `class="pays n0"><title>Allemagne : aucune</title>`} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("carte : %q absent", a)
+		}
+	}
+	if !strings.Contains(corps, "États-Unis : 9 requêtes") {
+		t.Error("carte : États-Unis absents")
+	}
+	// Codes invalides et nombres nuls écartés.
+	k := carteTWTest([]traficweb.Classement{{Nom: "FR", N: 3}, {Nom: "??", N: 5}, {Nom: "DE", N: 0}})
+	if k.NbPays != 1 || len(k.Carte) == 0 {
+		t.Errorf("carteTW : %d pays, %d formes", k.NbPays, len(k.Carte))
+	}
+	if k := carteTWTest(nil); k.Carte != nil {
+		t.Error("carteTW sans pays : carte attendue vide")
+	}
+}
+
+func carteTWTest(p []traficweb.Classement) *classementsTW {
+	k := &classementsTW{}
+	carteTW(k, p)
+	return k
 }
