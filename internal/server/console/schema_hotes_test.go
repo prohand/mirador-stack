@@ -5,10 +5,12 @@ package console
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -298,4 +300,124 @@ func TestRelaisUnique(t *testing.T) {
 		relaisUnique([]*appareilPhys{r, sw}) != nil || relaisUnique([]*appareilPhys{pc}) != nil {
 		t.Error("relaisUnique")
 	}
+}
+
+// seriesNomsDifferents : retour du 18/12. La VM 102 s'appelle
+// « dhcp-dns01 » dans Proxmox, mais son agent annonce « dhcpdns01 » ; la VM
+// 103 (sans agent) est nommée « tele » par UniFi et « jellyfin » par
+// Proxmox. Les deux sont vues sur le port 9, avec leur hôte.
+func seriesNomsDifferents(avecMacs bool) []serieTest {
+	s := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	lien := func(nom, mac string) serieTest {
+		return serieTest{s("mirador_unifi_lien_info", "unifi", "name", nom, "mac", mac, "parent_mac", "74:ac:b9:00:00:01", "parent_port", "9", "type", "filaire", "genre", "client"), constante(1000)}
+	}
+	series := []serieTest{
+		{s("mirador_adresse_info", "proxmox", "mac", "a8:a1:59:00:00:01", "adresse", "192.168.35.1", "interface", "vmbr0", "principale", "1"), constante(1)},
+		{s("mirador_adresse_info", "dhcpdns01", "mac", "bc:24:11:00:00:20", "adresse", "192.168.35.53", "interface", "ens18", "principale", "1"), constante(1)},
+		{s("mirador_pve_invite_info", "proxmox", "id", "102", "type", "qemu", "nom", "dhcp-dns01", "noeud", "proxmox"), constante(1)},
+		{s("mirador_pve_invite_info", "proxmox", "id", "103", "type", "qemu", "nom", "jellyfin", "noeud", "proxmox"), constante(1)},
+		{s("unpoller_device_info", "unifi", "name", "USW-24", "mac", "74:ac:b9:00:00:01", "ip", "192.168.35.4", "type", "usw"), constante(1)},
+		lien("proxmox", "a8:a1:59:00:00:01"),
+		lien("dhcpdns01", "bc:24:11:00:00:20"),
+		lien("tele", "bc:24:11:00:00:21"),
+		{s("unpoller_device_port_transmit_bytes_total", "unifi", "name", "USW-24", "port_num", "9"), compteurOctets(70)},
+		{s("unpoller_device_port_receive_bytes_total", "unifi", "name", "USW-24", "port_num", "9"), compteurOctets(8)},
+	}
+	if avecMacs {
+		series = append(series,
+			serieTest{s("mirador_pve_invite_mac", "proxmox", "id", "102", "type", "qemu", "mac", "bc:24:11:00:00:20"), constante(1)},
+			serieTest{s("mirador_pve_invite_mac", "proxmox", "id", "103", "type", "qemu", "mac", "BC:24:11:00:00:21"), constante(1)})
+	}
+	return series
+}
+
+// Retour du 18/12 (SPEC § 241) : une VM nommée autrement dans Proxmox que
+// sa machine faisait inventer un « switch non géré » entre le switch et
+// l'hôte. Avec les adresses MAC des invités, elle passe sous son hôte.
+func TestSchemaInviteRelieParMac(t *testing.T) {
+	for _, avecMacs := range []bool{false, true} {
+		b := nouveauBanc(t)
+		b.machinesApprouvees(t, "proxmox", "dhcpdns01")
+		b.metriquesSimulees(t, seriesNomsDifferents(avecMacs))
+		ms, err := b.c.machines(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := &req{r: httptest.NewRequest(http.MethodGet, "/network-map", nil), t: b.h.maintenant()}
+		p := b.c.construirePhysique(context.Background(), q, "", ms, nil, etatsAlertes{})
+		h, vm := p.parCle["m:proxmox"], p.parCle["m:dhcpdns01"]
+		if !avecMacs {
+			// Assistant root d'avant le format 10 : le défaut constaté.
+			if p.nonGeres != 1 {
+				t.Errorf("sans les MAC : %d switch non géré, attendu 1 (cas d'origine)", p.nonGeres)
+			}
+			continue
+		}
+		if p.nonGeres != 0 {
+			t.Errorf("avec les MAC : %d switch non géré inventé", p.nonGeres)
+		}
+		if h == nil || h.genre != genreHote || h.parent == nil || h.parent.nom != "USW-24" {
+			t.Fatalf("proxmox : pas un hôte sous le switch (%+v)", h)
+		}
+		if vm == nil || vm.parent != h || vm.lien.deduit {
+			t.Errorf("dhcpdns01 : pas rangé sous proxmox (%+v)", vm)
+		}
+		if tele := p.parCle["x:bc:24:11:00:00:21"]; tele == nil || tele.parent != h || tele.lien.deduit {
+			t.Errorf("VM sans agent : pas rangée sous proxmox par sa MAC (%+v)", tele)
+		}
+
+		// Onglet Hébergement : la VM « dhcp-dns01 » est la machine dhcpdns01.
+		hb := b.c.construireHebergement(context.Background(), q, "", ms)
+		if inv := hb.invitDe["dhcpdns01"]; inv == nil || inv.nom != "dhcp-dns01" || inv.machine != "dhcpdns01" {
+			t.Errorf("Hébergement : VM non reliée à sa machine (%+v)", inv)
+		}
+		for _, m := range hb.seules {
+			if m.Nom == "dhcpdns01" {
+				t.Error("Hébergement : dhcpdns01 encore listée seule")
+			}
+		}
+	}
+}
+
+// machinesParMac : une adresse vue sur deux invités (VM clonée, migration)
+// ou un invité dont les cartes mènent à deux machines ne relient rien.
+func TestMachinesParMac(t *testing.T) {
+	a := &invite{hote: "pve1", id: "100", macs: []string{"bc:24:11:00:00:01"}}
+	b := &invite{hote: "pve2", id: "200", macs: []string{"bc:24:11:00:00:02"}}
+	clone := &invite{hote: "pve2", id: "201", macs: []string{"bc:24:11:00:00:02"}}
+	double := &invite{hote: "pve1", id: "101", macs: []string{"bc:24:11:00:00:03", "bc:24:11:00:00:04"}}
+	hote := &invite{hote: "pve1", id: "102", macs: []string{"a8:a1:59:00:00:01"}}
+	parc := map[string]string{
+		"bc:24:11:00:00:01": "web", "bc:24:11:00:00:02": "dns",
+		"bc:24:11:00:00:03": "x", "bc:24:11:00:00:04": "y", "a8:a1:59:00:00:01": "pve1",
+	}
+	got := machinesParMac([]*invite{a, b, clone, double, hote}, parc)
+	if len(got) != 1 || got[a] != "web" {
+		t.Errorf("obtenu %v, attendu seulement 100 → web", got)
+	}
+	if machinesParMac([]*invite{a}, nil) != nil {
+		t.Error("sans MAC du parc : rien attendu")
+	}
+}
+
+// Coût de la liaison par MAC (SPEC § 241) : 500 invités à 2 cartes, 500
+// machines du parc.
+func BenchmarkMachinesParMac(b *testing.B) {
+	var invs []*invite
+	parc := map[string]string{}
+	for i := 0; i < 500; i++ {
+		m1, m2 := sprintfMac(i, 1), sprintfMac(i, 2)
+		invs = append(invs, &invite{hote: "pve", id: strconv.Itoa(100 + i), macs: []string{m1, m2}})
+		parc[m1] = "vm" + strconv.Itoa(i)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		machinesParMac(invs, parc)
+	}
+}
+
+func sprintfMac(i, carte int) string {
+	return fmt.Sprintf("bc:24:11:%02x:%02x:%02x", i>>8, i&0xff, carte)
 }

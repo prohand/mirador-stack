@@ -122,6 +122,10 @@ func TestEnregistrerLireHeures(t *testing.T) {
 	if c.Requetes != 150 || len(c.Listes[ListeCodes]) != 1 {
 		t.Fatalf("site a, 1 par liste : %+v", c)
 	}
+	// Carte du monde (SPEC § 242) : tous les pays, même avec 1 par liste.
+	if len(c.Listes[ListePays]) != 1 || len(c.Pays) != 2 || c.Pays[0].Nom != "FR" || c.Pays[1].Nom != "DE" {
+		t.Fatalf("pays de la carte : liste %+v, carte %+v", c.Listes[ListePays], c.Pays)
+	}
 	c, _ = LireHeures(ctx, db, debut.Add(-24*time.Hour), debut, FiltreHeures{}, 10)
 	if !c.Vide() {
 		t.Fatalf("hier : %+v", c)

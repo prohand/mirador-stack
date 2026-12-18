@@ -33,23 +33,42 @@ const genreHote = "hote"
 type invitesPhys struct {
 	hoteDe  map[string]string // machine du parc invitée → machine hôte
 	hoteNom map[string]string // nom d'un invité sans agent (cleNom) → hôte
+	hoteMac map[string]string // adresse MAC d'un invité sans agent → hôte (SPEC § 241)
 }
 
 // lireInvitesPhys : invités de la vue Hébergement (mêmes requêtes, gardées
-// 20 s dans le cache), reliés aux machines du parc par le nom.
+// 20 s dans le cache), reliés aux machines du parc par l'adresse MAC de
+// leurs cartes (sûr, SPEC § 241), sinon par le nom.
 func (c *Console) lireInvitesPhys(ctx context.Context, q *req, p *physique) invitesPhys {
-	iv := invitesPhys{hoteDe: map[string]string{}, hoteNom: map[string]string{}}
+	iv := invitesPhys{hoteDe: map[string]string{}, hoteNom: map[string]string{}, hoteMac: map[string]string{}}
+	invs := c.lireInvites(ctx, q)
+	parMac := machinesParMac(invs, p.macParc)
 	doublons := map[string]bool{}
-	for _, inv := range c.lireInvites(ctx, q) {
+	macsDoubles := map[string]bool{}
+	for _, inv := range invs {
 		if _, ok := p.machines[inv.hote]; !ok {
 			continue
+		}
+		// Par l'adresse MAC : la machine qui tourne dedans, même nommée
+		// autrement dans l'hyperviseur.
+		if nom := parMac[inv]; nom != "" {
+			iv.hoteDe[nom] = inv.hote
+			continue
+		}
+		// Adresses d'un invité sans agent : l'appareil vu par le switch
+		// (table des MAC, UniFi) passera sous l'hôte.
+		for _, m := range inv.macs {
+			if h, deja := iv.hoteMac[m]; deja && h != inv.hote {
+				macsDoubles[m] = true
+			}
+			iv.hoteMac[m] = inv.hote
 		}
 		k := cleNom(inv.nom)
 		if k == "" {
 			continue
 		}
 		if nom, ok := p.parNom[k]; ok {
-			if nom != inv.hote {
+			if nom != inv.hote && iv.hoteDe[nom] == "" {
 				iv.hoteDe[nom] = inv.hote
 			}
 			continue
@@ -62,6 +81,9 @@ func (c *Console) lireInvitesPhys(ctx context.Context, q *req, p *physique) invi
 	for k := range doublons {
 		delete(iv.hoteNom, k)
 	}
+	for m := range macsDoubles {
+		delete(iv.hoteMac, m)
+	}
 	return iv
 }
 
@@ -69,6 +91,9 @@ func (c *Console) lireInvitesPhys(ctx context.Context, q *req, p *physique) invi
 func (iv invitesPhys) hote(a *appareilPhys) string {
 	if a.machine != "" {
 		return iv.hoteDe[a.machine]
+	}
+	if h := iv.hoteMac[a.mac]; h != "" && a.mac != "" {
+		return h
 	}
 	return iv.hoteNom[cleNom(a.nom)]
 }
@@ -113,7 +138,7 @@ func devenirHote(h *appareilPhys) {
 // le switch où il était vu (port de l'hôte) est rendu à l'hôte s'il n'en a
 // pas, sinon retiré : le port et son débit sont ceux de l'hôte.
 func (p *physique) rangerInvites(iv invitesPhys) {
-	if len(iv.hoteDe) == 0 && len(iv.hoteNom) == 0 {
+	if len(iv.hoteDe) == 0 && len(iv.hoteNom) == 0 && len(iv.hoteMac) == 0 {
 		return
 	}
 	// Ordre stable : appareils dans l'ordre où ils ont été vus.

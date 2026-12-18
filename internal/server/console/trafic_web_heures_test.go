@@ -4,12 +4,15 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/traficweb"
@@ -56,6 +59,10 @@ func TestTraficWebClassements(t *testing.T) {
 		if !strings.Contains(corps, a) {
 			t.Errorf("page : %q absent", a)
 		}
+	}
+	// Sans pays reçu (GeoIP coupée) : pas de carte du monde.
+	if strings.Contains(corps, `id="carte"`) {
+		t.Error("carte du monde montrée sans aucun pays")
 	}
 	// 24 h : les deux heures additionnées.
 	if _, corps, _ = b.get(cl, "/web-traffic?periode=24h"); !strings.Contains(corps, "/index.php</span><span class=\"twd-n\">180") {
@@ -114,5 +121,67 @@ func TestTraficWebClassements(t *testing.T) {
 	_ = b.c.db.QueryRow(`SELECT (SELECT COUNT(*) FROM trafic_web_heure) + (SELECT COUNT(*) FROM trafic_web_heure_site)`).Scan(&n)
 	if n != 0 {
 		t.Errorf("effacer : %d lignes de classements restent", n)
+	}
+}
+
+// Carte du monde des requêtes par pays (SPEC § 242) : pays rangés à la
+// réception (GeoIP), couleur selon le nombre, infobulle, rien de privé.
+func TestTraficWebCarteMonde(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "vps", "web1")
+	b.metriquesSimulees(t, seriesTraficWebTest())
+	ctx := context.Background()
+	idVps, _ := flotte.IDMachine(ctx, b.c.db, "vps")
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+		t.Fatalf("modules : %d", code)
+	}
+	pays := func(a netip.Addr) string {
+		switch {
+		case strings.HasPrefix(a.String(), "198.51.100."):
+			return "FR"
+		case strings.HasPrefix(a.String(), "203.0.113."):
+			return "US"
+		}
+		return ""
+	}
+	h := b.h.maintenant().Truncate(time.Hour).Add(-time.Hour)
+	if err := traficweb.EnregistrerHeure(ctx, b.c.db, idVps, &protocole.TraficWebHeure{Heure: h.Unix(), Sites: []protocole.TraficWebHeureSite{{
+		Site: "cloud.exemple.fr", Serveur: "nginx", Requetes: 1010,
+		Clients: []protocole.DirectCompte{{Nom: "198.51.100.7", N: 1000}, {Nom: "203.0.113.66", N: 9}, {Nom: "192.168.1.10", N: 1}},
+	}}}, pays, fuseau.Load()); err != nil {
+		t.Fatal(err)
+	}
+	_, corps, _ := b.get(cl, "/web-traffic?periode=1h")
+	for _, a := range []string{`id="carte"`, "D'où viennent les requêtes", "pays : 2", `class="tw-monde"`,
+		// Pays colorés, cliquables : requêtes de ce pays (onglet Requêtes HTTP).
+		`<a href="/web-traffic/requests?pays=FR"><path d=`, `class="pays n5"><title>France : 1`, "000 requêtes · clic : ses requêtes en direct</title>",
+		`<a href="/web-traffic/requests?pays=US">`, `class="pays n0"><title>Allemagne : aucune</title>`,
+		// Bulles chiffrées, traits vers vos serveurs (France par défaut : pas
+		// de trait depuis la France), point « vos serveurs ».
+		`<g class="bulle">`, `class="trait"`, `<title>Vos serveurs</title>`} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("carte : %q absent", a)
+		}
+	}
+	if !strings.Contains(corps, "États-Unis : 9 requêtes") || strings.Count(corps, `class="trait"`) != 1 {
+		t.Errorf("carte : États-Unis absents ou %d traits (1 attendu)", strings.Count(corps, `class="trait"`))
+	}
+	// Filtre Machine : gardé dans le lien vers les requêtes.
+	if _, corps, _ = b.get(cl, "/web-traffic?periode=1h&machine=vps"); !strings.Contains(corps, `href="/web-traffic/requests?machine=vps&amp;pays=FR"`) {
+		t.Error("carte : filtre machine absent du lien")
+	}
+	// Codes invalides et nombres nuls écartés ; rien sans pays.
+	k := carteHeuresTW(i18n.FR, []traficweb.Classement{{Nom: "FR", N: 3}, {Nom: "??", N: 5}, {Nom: "DE", N: 0}}, centresPays["FR"])
+	if k == nil || k.NbPays != 1 || len(k.Bulles) != 1 || len(k.Traits) != 0 {
+		t.Errorf("carteHeuresTW : %+v", k)
+	}
+	if carteHeuresTW(i18n.FR, nil, centresPays["FR"]) != nil {
+		t.Error("carteHeuresTW sans pays : nil attendu")
+	}
+	// Anglais : noms des pays traduits.
+	if k := carteHeuresTW(i18n.EN, []traficweb.Classement{{Nom: "DE", N: 3}}, centresPays["FR"]); k == nil || !strings.Contains(fmt.Sprint(k.Pays), "Germany") {
+		t.Error("carteHeuresTW : noms anglais absents")
 	}
 }

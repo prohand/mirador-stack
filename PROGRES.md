@@ -3853,6 +3853,34 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 À vérifier chez toi après la prochaine mise à jour du serveur :
 1. Santé › « Ramasse-miettes » : la phrase parle de `mem_limit`.
 
+## Schéma physique : VM reliée à son hôte par sa MAC (SPEC § 241) **[À valider]**
+
+- Retour du 18/12 : « Switch non géré » inventé sur p2 et p9 du USW-24-G2.
+  Cause : VM nommée autrement dans Proxmox (« dhcp-dns01 ») que sa
+  machine (« dhcpdns01 »), liaison par le nom seulement.
+- Correction : l'assistant root (format 10) lit les MAC des cartes des
+  invités ; l'agent les envoie (`mirador_pve_invite_mac`) ; le serveur
+  relie la VM à sa machine par la MAC (schéma physique et Hébergement).
+- Mesures : assistant 8 µs par configuration (toutes les 15 min) ; serveur
+  0,27 ms pour 500 invités. Objectifs inchangés (coût négligeable).
+- À faire chez l'utilisateur après la mise à jour : sur les nœuds Proxmox
+  sans mise à jour automatique, relancer le script d'installation de
+  l'agent (assistant root au format 10). Les switchs non gérés de p2 et p9
+  doivent disparaître dans les 15 min.
+
+## Trafic web : carte du monde des requêtes par pays, historique et direct (SPEC § 242) **[À valider]**
+
+- Historique (15 min à 7 j) : pays colorés en bleu, bulles et traits des
+  5 premiers vers « vos serveurs », clic sur un pays → ses requêtes en
+  direct (onglet Requêtes HTTP).
+- En direct : carte recolorée chaque seconde (60 dernières secondes),
+  traits animés depuis les pays actifs, liste « Pays · 60 s ».
+- Mesures : lecture SQLite inchangée ; page +49 Ko compressés ; direct
+  +5 % d'un cœur dans le navigateur (mesuré à 2,5 messages/s sans carte
+  graphique), pas de fuite. Rien côté agent.
+- Il faut la GeoIP active (Réglages › Interface) ; point « vos serveurs » :
+  pays de la carte des flux bloqués (même réglage).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

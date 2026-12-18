@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,8 +23,9 @@ import (
 // lire. L'assistant y lit, en lecture seule et sur des chemins FIGÉS :
 //   - /etc/pve/.vmlist : tous les invités du cluster et leur nœud ;
 //   - /etc/pve/local/qemu-server/<id>.conf, /etc/pve/local/lxc/<id>.conf :
-//     nom, mémoire et cœurs configurés (rien d'autre n'est gardé : pas de
-//     mot de passe, pas de clé SSH, pas de ligne « args »).
+//     nom, mémoire, cœurs et adresses MAC des cartes réseau configurés
+//     (rien d'autre n'est gardé : pas de mot de passe, pas de clé SSH, pas
+//     de ligne « args »).
 // La consommation (CPU, mémoire, disques, réseau) est lue par l'agent
 // lui-même dans les cgroups (collect.Proxmox).
 
@@ -37,6 +39,10 @@ type Invite struct {
 	Nom     string `json:"nom,omitempty"`
 	Memoire int64  `json:"memoire_mo,omitempty"` // mémoire configurée (Mio)
 	Coeurs  int    `json:"coeurs,omitempty"`
+	// Macs : adresses des cartes réseau (lignes « netN », minuscules ;
+	// format 10, SPEC § 241). Le schéma physique relie ainsi une VM à son
+	// hôte même si son nom dans Proxmox n'est pas celui de la machine.
+	Macs []string `json:"macs,omitempty"`
 }
 
 // Proxmox : résultat de la lecture.
@@ -54,11 +60,14 @@ const (
 	maxInvitesPVE    = 2000
 	tailleMaxVMList  = 1 << 20
 	tailleMaxConfPVE = 64 << 10
+	maxMacsInvite    = 32 // Proxmox : net0 à net31
 )
 
 var (
 	reNoeudPVE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$`)
 	reNomPVE   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
+	reNetPVE   = regexp.MustCompile(`^net[0-9]{1,2}$`)
+	reMacPVE   = regexp.MustCompile(`^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$`)
 )
 
 // lireProxmox : nil, nil sur une machine sans Proxmox.
@@ -130,6 +139,10 @@ func lireConfPVE(chemin string, inv *Invite) error {
 			continue
 		}
 		val = strings.TrimSpace(val)
+		if reNetPVE.MatchString(cle) {
+			ajouterMacPVE(inv, val)
+			continue
+		}
 		switch cle {
 		case "name", "hostname":
 			if reNomPVE.MatchString(val) {
@@ -156,6 +169,25 @@ func lireConfPVE(chemin string, inv *Invite) error {
 		inv.Coeurs *= sockets
 	}
 	return sc.Err()
+}
+
+// ajouterMacPVE : adresse MAC d'une ligne « netN » de la configuration.
+//   - VM :        net0: virtio=BC:24:11:12:34:56,bridge=vmbr0,firewall=1
+//   - conteneur : net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:12:34:56,ip=dhcp
+//
+// Seule une valeur au format MAC est gardée (rien d'autre de la ligne).
+func ajouterMacPVE(inv *Invite, val string) {
+	for _, champ := range strings.Split(val, ",") {
+		_, v, ok := strings.Cut(champ, "=")
+		if !ok || !reMacPVE.MatchString(v) {
+			continue
+		}
+		mac := strings.ToLower(v)
+		if len(inv.Macs) < maxMacsInvite && !slices.Contains(inv.Macs, mac) {
+			inv.Macs = append(inv.Macs, mac)
+		}
+		return // une carte = une adresse
+	}
 }
 
 // lireBorne : fichier ordinaire, sans suivre de lien, taille bornée (la

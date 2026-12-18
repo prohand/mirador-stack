@@ -31,18 +31,19 @@ import (
 //	6 : lignes « ERROR » du journal des sauvegardes (SPEC § 93) ;
 //	7 : VM sans sauvegarde planifiée, détail des tâches PBS (SPEC § 95) ;
 //	8 : datastores PBS, dernière sauvegarde par groupe (SPEC § 198) ;
-//	9 : invités de libvirt, Incus / LXD et nspawn (SPEC § 214.10).
-const FormatAssistant = 9
+//	9 : invités de libvirt, Incus / LXD et nspawn (SPEC § 214.10) ;
+//	10 : adresses MAC des invités Proxmox (schéma physique, SPEC § 241).
+const FormatAssistant = 10
 
-// FormatRequis : numéro dont l'agent a besoin. Les formats 3 à 7
+// FormatRequis : numéro dont l'agent a besoin. Les formats 3 à 8 et 10
 // n'apportent rien hors Proxmox, le 9 rien sans libvirt, Incus, LXD ni
 // nspawn : pas d'alerte « assistant trop ancien » pour rien.
 func FormatRequis(proxmox, hyperviseurs bool) int {
 	switch {
+	case proxmox:
+		return 10
 	case hyperviseurs:
 		return 9
-	case proxmox:
-		return 7
 	}
 	return 2
 }

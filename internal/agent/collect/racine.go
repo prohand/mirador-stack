@@ -24,6 +24,8 @@ import (
 //	ssl_cert_not_after_timestamp_seconds{path,cn,issuer} (+ not_before)
 //	ssl_certs_found_total, ssl_certs_read_errors_total
 //	mirador_pbs_* (datastores Proxmox Backup Server, voir AjouterPBS)
+//	mirador_pve_invite_info{id,type,nom,noeud}, mirador_pve_invite_mac{id,type,mac}
+//	(invités Proxmox, SPEC § 23.7 et § 241)
 //
 // Le fichier n'est relu que s'il a changé (date de modification). Les valeurs
 // sont renvoyées à chaque passage (60 s) pour que les séries ne disparaissent
@@ -136,6 +138,11 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 			}
 			if inv.Coeurs > 0 {
 				b.Add("mirador_pve_invite_coeurs", float64(inv.Coeurs), l[:]...)
+			}
+			// Adresses MAC des cartes : relient la VM à son hôte sur le
+			// schéma physique, même avec un autre nom (SPEC § 241).
+			for _, mac := range inv.Macs {
+				b.Add("mirador_pve_invite_mac", 1, l[0], l[1], metrics.L("mac", mac))
 			}
 		}
 		// VM et conteneurs qu'aucune sauvegarde planifiée ne couvre (SPEC § 95).

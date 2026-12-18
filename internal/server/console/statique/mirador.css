@@ -3855,3 +3855,54 @@ table.table-majsys > tbody > tr.majsys-suite > td { padding: 2px 12px 16px; }
 .majsys-cmd { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bord-doux); font-size: 13px; }
 .majsys-cmd code { background: var(--survol); padding: 4px 8px; border-radius: 6px; overflow-wrap: anywhere; }
 .majsys-long { color: var(--attention); font-weight: 600; }
+
+/* --- Carte du monde du trafic web (SPEC § 242) : même fond que celle des
+   flux bloqués, en bleu (des visiteurs, pas des menaces) ; historique
+   (bulles, traits fixes) et direct (traits animés, 31-web-traffic-live.js). --- */
+.page-tw {
+  --tw-ocean: #EEF3FA; --tw-grille: #DCE5F2; --tw-contour: #C9D4E5;
+  --tw-n0: #FFFFFF; --tw-n1: #E3ECFB; --tw-n2: #BFD3F6; --tw-n3: #8FB0EE; --tw-n4: #5585DF; --tw-n5: #2E5BC4;
+  --tw-trait: #3B6FD8; --tw-comete: #FFFFFF; --tw-comete-bord: #2E5BC4; --tw-lueur: none;
+  --tw-source: #2E5BC4; --tw-halo: #5585DF; --tw-maison: #0F8A5F;
+  --tw-bulle: rgba(46, 91, 196, .14); --tw-bulle-bord: #2E5BC4; --tw-bulle-texte: #1B3A80;
+}
+:root[data-theme="sombre"] .page-tw {
+  --tw-ocean: #0D1628; --tw-grille: #1A2640; --tw-contour: #0A1020;
+  --tw-n0: #18233A; --tw-n1: #1D3157; --tw-n2: #23417A; --tw-n3: #2C56A0; --tw-n4: #3A6FCC; --tw-n5: #5B8CFF;
+  --tw-trait: #7FA6FF; --tw-comete: #E6EEFF; --tw-comete-bord: #7FA6FF; --tw-lueur: drop-shadow(0 0 3px #4F7FFF);
+  --tw-source: #8FB0FF; --tw-halo: #5B8CFF; --tw-maison: #34D399;
+  --tw-bulle: rgba(91, 140, 255, .22); --tw-bulle-bord: #7FA6FF; --tw-bulle-texte: #E6EEFF;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="clair"]) .page-tw {
+    --tw-ocean: #0D1628; --tw-grille: #1A2640; --tw-contour: #0A1020;
+    --tw-n0: #18233A; --tw-n1: #1D3157; --tw-n2: #23417A; --tw-n3: #2C56A0; --tw-n4: #3A6FCC; --tw-n5: #5B8CFF;
+    --tw-trait: #7FA6FF; --tw-comete: #E6EEFF; --tw-comete-bord: #7FA6FF; --tw-lueur: drop-shadow(0 0 3px #4F7FFF);
+    --tw-source: #8FB0FF; --tw-halo: #5B8CFF; --tw-maison: #34D399;
+    --tw-bulle: rgba(91, 140, 255, .22); --tw-bulle-bord: #7FA6FF; --tw-bulle-texte: #E6EEFF;
+  }
+}
+.page-tw .tw-monde { display: block; width: 100%; height: auto; border-radius: 12px; }
+.page-tw .tw-monde .ocean { fill: var(--tw-ocean); } .page-tw .tw-monde .grille { fill: none; stroke: var(--tw-grille); stroke-width: .6; }
+.page-tw .tw-monde .pays { stroke: var(--tw-contour); stroke-width: .5; transition: fill .6s; } .page-tw .tw-monde .pays:hover { opacity: .8; }
+.page-tw .tw-monde a .pays { cursor: pointer; }
+.page-tw .tw-monde .n0 { fill: var(--tw-n0); } .page-tw .tw-monde .n1 { fill: var(--tw-n1); } .page-tw .tw-monde .n2 { fill: var(--tw-n2); }
+.page-tw .tw-monde .n3 { fill: var(--tw-n3); } .page-tw .tw-monde .n4 { fill: var(--tw-n4); } .page-tw .tw-monde .n5 { fill: var(--tw-n5); }
+.page-tw .tw-monde .trait { fill: none; stroke: var(--tw-trait); stroke-width: 1.4; stroke-linecap: round; opacity: .75; filter: var(--tw-lueur); pointer-events: none; }
+.page-tw .tw-monde .source { fill: var(--tw-source); pointer-events: none; } .page-tw .tw-monde .halo { fill: none; stroke: var(--tw-halo); stroke-width: 2; opacity: .5; pointer-events: none; }
+.page-tw .tw-monde .voyageur { fill: var(--tw-comete); stroke: var(--tw-comete-bord); stroke-width: 2; filter: var(--tw-lueur); pointer-events: none; }
+.page-tw .tw-monde .eteint { opacity: 0; transition: opacity 1.5s; }
+.page-tw .tw-monde .maison { fill: var(--tw-maison); } .page-tw .tw-monde .maison-halo { fill: var(--tw-maison); opacity: .22; pointer-events: none; }
+.page-tw .tw-monde .bulle circle { fill: var(--tw-bulle); stroke: var(--tw-bulle-bord); stroke-width: 1.2; }
+.page-tw .tw-monde .bulle text { fill: var(--tw-bulle-texte); font-size: 11px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.page-tw .tw-monde-cadre { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 14px; align-items: start; }
+.page-tw .tw-top-pays h3 { margin: 0 0 4px; font-size: 13px; }
+.page-tw .tw-top-pays .twd-nom { font-family: inherit; }
+.page-tw .tw-legende-monde { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--pale); margin: 8px 0 0; }
+.page-tw .tw-legende-monde span { display: inline-block; } .page-tw .tw-legende-monde .sep { width: 10px; }
+.page-tw .tw-legende-monde .g1, .page-tw .tw-legende-monde .g5 { width: 22px; height: 8px; border-radius: 4px; }
+.page-tw .tw-legende-monde .g1 { background: var(--tw-n1); border: 1px solid var(--tw-contour); } .page-tw .tw-legende-monde .g5 { background: var(--tw-n5); }
+.page-tw .tw-legende-monde .mai { width: 9px; height: 9px; border-radius: 50%; background: var(--tw-maison); }
+.page-tw .tw-legende-monde .pt { width: 8px; height: 8px; border-radius: 50%; background: var(--tw-source); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tw-halo) 35%, transparent); }
+@media (max-width: 900px) { .page-tw .tw-monde-cadre { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .page-tw .tw-monde .pays, .page-tw .tw-monde .eteint { transition: none; } }

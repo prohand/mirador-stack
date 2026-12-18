@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -43,9 +44,13 @@ func TestLireProxmox(t *testing.T) {
 	}
 	// VM : nom, mémoire, 2 sockets × 4 cœurs ; l'instantané est ignoré ;
 	// les autres clés (mot de passe, args…) ne sont jamais gardées.
-	ecrire("nodes/pve1/qemu-server/100.conf", "boot: order=scsi0\ncores: 4\nsockets: 2\nmemory: 8192\nname: web-01\nargs: -secret x\ncipassword: $5$abc\n\n[avant-maj]\nname: ancien-nom\nmemory: 1024\n")
+	// Cartes réseau : MAC en minuscules, doublon et valeur invalide écartés,
+	// celle de l'instantané ignorée (SPEC § 241).
+	ecrire("nodes/pve1/qemu-server/100.conf", "boot: order=scsi0\ncores: 4\nsockets: 2\nmemory: 8192\nname: web-01\nargs: -secret x\ncipassword: $5$abc\n"+
+		"net0: virtio=BC:24:11:AA:BB:01,bridge=vmbr0,firewall=1\nnet1: e1000=bc:24:11:aa:bb:02,bridge=vmbr1,tag=20\nnet2: virtio=BC:24:11:AA:BB:01,bridge=vmbr2\nnet3: virtio=pas-une-mac,bridge=vmbr0\n"+
+		"\n[avant-maj]\nname: ancien-nom\nmemory: 1024\nnet4: virtio=BC:24:11:AA:BB:99,bridge=vmbr0\n")
 	// LXC : hostname, cœurs.
-	ecrire("nodes/pve1/lxc/101.conf", "arch: amd64\ncores: 2\nhostname: dns-01\nmemory: 512\n")
+	ecrire("nodes/pve1/lxc/101.conf", "arch: amd64\ncores: 2\nhostname: dns-01\nmemory: 512\nnet0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:CC:DD:EE,ip=dhcp,type=veth\n")
 	// VM 102 : nom invalide (non gardé), cœurs par défaut.
 	ecrire("nodes/pve1/qemu-server/102.conf", "name: <script>\nmemory: 2048\n")
 	// VM 103 : fichier remplacé par un lien : jamais suivi.
@@ -62,13 +67,13 @@ func TestLireProxmox(t *testing.T) {
 		t.Fatalf("lecture : %+v", p)
 	}
 	attendu := []Invite{
-		{ID: "100", Type: "qemu", Nom: "web-01", Memoire: 8192, Coeurs: 8},
-		{ID: "101", Type: "lxc", Nom: "dns-01", Memoire: 512, Coeurs: 2},
+		{ID: "100", Type: "qemu", Nom: "web-01", Memoire: 8192, Coeurs: 8, Macs: []string{"bc:24:11:aa:bb:01", "bc:24:11:aa:bb:02"}},
+		{ID: "101", Type: "lxc", Nom: "dns-01", Memoire: 512, Coeurs: 2, Macs: []string{"bc:24:11:cc:dd:ee"}},
 		{ID: "102", Type: "qemu", Memoire: 2048, Coeurs: 1},
 		{ID: "103", Type: "qemu"}, // configuration non lue (lien), invité gardé
 	}
 	for i, a := range attendu {
-		if p.Invites[i] != a {
+		if !reflect.DeepEqual(p.Invites[i], a) {
 			t.Errorf("invité %d : %+v, attendu %+v", i, p.Invites[i], a)
 		}
 	}
@@ -151,5 +156,21 @@ func TestLireDisquesVMRefus(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dossierProc, "7/io"), []byte("read_bytes: 1\nwrite_bytes: 1\n"), 0o000)
 	if _, err := lireDisquesVM(); err == nil || !strings.Contains(err.Error(), "relancer le script") {
 		t.Errorf("refus : %v", err)
+	}
+}
+
+// Coût de la lecture d'une configuration de VM avec ses cartes (SPEC § 241).
+func BenchmarkLireConfPVE(b *testing.B) {
+	c := filepath.Join(b.TempDir(), "100.conf")
+	conf := "boot: order=scsi0\ncores: 4\nmemory: 8192\nname: web-01\n" +
+		"net0: virtio=BC:24:11:AA:BB:01,bridge=vmbr0,firewall=1\nnet1: virtio=BC:24:11:AA:BB:02,bridge=vmbr1,tag=20\n" +
+		"scsi0: local-lvm:vm-100-disk-0,size=32G\nostype: l26\n"
+	if err := os.WriteFile(c, []byte(conf), 0o640); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		var inv Invite
+		_ = lireConfPVE(c, &inv)
 	}
 }

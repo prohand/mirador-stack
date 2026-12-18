@@ -342,6 +342,9 @@ aucun exporteur (même règle que les sondes).
   - contrôleur UniFi (bornes, switchs, clients filaires et Wi-Fi).
   - Trait plein : câble vu ; pointillés : déduit (switch non géré quand
     plusieurs appareils sont derrière un même port, VM sans agent).
+  - Les VM Proxmox sont reliées à leur hôte par l'adresse MAC de leurs
+    cartes, même si leur nom dans Proxmox n'est pas celui de la machine
+    (assistant root au format 10 ou plus).
   - VM et conteneurs connus (onglet Hébergement) : rangés sous leur hôte,
     pas sur le port du switch ; le débit du port est celui de l'hôte.
   - **Accès Internet direct** : machines sans switch connu dont la route
@@ -692,7 +695,7 @@ standard.
 
 | Page | Contenu |
 |---|---|
-| **Trafic web › Trafic** | chiffres, courbes, sites, classements, direct ; une ligne orange si une source est à corriger |
+| **Trafic web › Trafic** | chiffres, courbes, sites, carte du monde des requêtes par pays (GeoIP, clic : requêtes du pays ; en direct : chaque seconde), classements, direct ; une ligne orange si une source est à corriger |
 | **Trafic web › Requêtes HTTP** | chaque requête, une à une, en direct, avec des filtres ; pause, export CSV |
 | **Trafic web › Sources** | tous les journaux trouvés (un tableau, ceux à corriger en haut), cartes « À corriger », machines (exclure), pages de métriques |
 | **Réglages › Trafic web** | chemins et adresses des clients, ce qui est gardé, effacement des données |

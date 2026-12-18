@@ -30,6 +30,13 @@
 <section class="carte"><header class="tw-tete"><h2>{{t "Requêtes par seconde"}} <span class="sous">· {{t "60 dernières secondes"}}</span></h2>
 <span class="tw-leg">{{range .Classes}}<span><i class="tw-c{{index . 0}}"></i>{{index . 1}}</span>{{end}}</span></header>
 <span class="tw-echelle" data-twd-echelle></span><svg class="tw-courbe twd-courbe" viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="{{t "Requêtes par seconde"}}" data-twd-courbe></svg></section>
+{{with .Monde}}<section class="carte tw-carte-monde" aria-label="{{t "Carte du monde"}}"><h2>{{t "D'où viennent les requêtes"}} <span class="sous">· {{t "60 dernières secondes"}} · <span data-twd-nbpays>{{tf "pays : %d" 0}}</span></span></h2>
+<div class="tw-monde-cadre"><svg class="tw-monde" viewBox="0 58 1000 442" role="img" aria-label="{{t "Carte du monde des requêtes par pays, en direct"}}" data-twd-carte data-centres="{{.Centres}}" data-maison="{{index .Maison 0}},{{index .Maison 1}}"><path d="{{.Bord}}" class="ocean"/><path d="{{.Grille}}" class="grille"/>
+{{range .Pays}}<path d="{{.D}}" class="pays n0" data-code="{{.Code}}" data-nom="{{.Nom}}"><title>{{.Nom}}</title></path>{{end}}
+<g data-twd-traits></g>
+<circle cx="{{index .Maison 0}}" cy="{{index .Maison 1}}" r="14" class="maison-halo"/><circle cx="{{index .Maison 0}}" cy="{{index .Maison 1}}" r="5" class="maison"><title>{{t "Vos serveurs"}}</title></circle></svg>
+<div class="tw-top-pays"><h3>{{t "Pays"}} <span class="sous">· 60 s</span></h3><ol class="twd-rang" data-twd-pays><li class="doux">—</li></ol></div></div>
+<p class="tw-legende-monde"><span class="g1"></span>{{t "peu"}}<span class="g5"></span>{{t "beaucoup"}}<span class="sep"></span><span class="pt"></span>{{t "requêtes de la seconde"}}<span class="sep"></span><span class="mai"></span>{{t "vos serveurs"}}<span class="sep"></span>{{t "d'après les 10 clients les plus actifs de chaque machine, chaque seconde"}}</p></section>{{end}}
 <div class="tw-grille twd-grille">
 <section class="carte"><h2>{{t "Sites"}} <span class="sous">· {{t "10 dernières secondes"}}</span></h2>
 <div class="defile"><table class="tw-tab" data-sans-tri data-sans-cartes data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Site"}}</th><th class="n">{{t "req/s"}}</th><th class="n">{{t "5xx"}}</th><th class="n">{{t "p95"}}</th></tr></thead><tbody data-twd-sites><tr><td colspan="4" class="doux">—</td></tr></tbody></table></div></section>
@@ -67,7 +74,14 @@
 {{if $d.SitesCaches}}<p class="sous">{{tf "%d lignes de plus, moins chargées, non montrées." $d.SitesCaches}}</p>{{end}}
 <p class="sous">{{t "Site = nom demandé (Host) ; sans nom : l'entrée du serveur (routeur Traefik, frontend HAProxy). Cliquer un site filtre toute la page."}}</p></section>
 {{end}}{{/* Direct, Vide */}}
-{{if not $d.Direct}}{{with $d.Classements}}<section class="carte" id="classements"><h2>{{t "Classements"}} <span class="sous">· {{.Titre}}</span></h2>
+{{if not $d.Direct}}{{with $d.Classements}}{{$lienPays := .LienPays}}{{with .Monde}}<section class="carte tw-carte-monde" id="carte" aria-label="{{t "Carte du monde"}}"><h2>{{t "D'où viennent les requêtes"}} <span class="sous">· {{$d.Classements.Titre}} · {{tf "pays : %d" .NbPays}}</span></h2>
+<svg class="tw-monde" viewBox="0 58 1000 442" role="img" aria-label="{{t "Carte du monde des requêtes par pays"}}"><path d="{{.Bord}}" class="ocean"/><path d="{{.Grille}}" class="grille"/>
+{{range .Pays}}{{if .N}}<a href="{{$lienPays}}{{.Code}}"><path d="{{.D}}" class="pays n{{.Niveau}}"><title>{{.Nom}}{{t " : "}}{{nombre .N}} {{accord .N "requête(s)"}} · {{t "clic : ses requêtes en direct"}}</title></path></a>{{else}}<path d="{{.D}}" class="pays n0"><title>{{.Nom}}{{t " : "}}{{t "aucune"}}</title></path>{{end}}{{end}}
+{{range .Traits}}<path d="{{.}}" class="trait"/>{{end}}
+{{range .Bulles}}<g class="bulle"><circle cx="{{printf "%.1f" .X}}" cy="{{printf "%.1f" .Y}}" r="{{printf "%.1f" .R}}"><title>{{.Titre}}</title></circle><text x="{{printf "%.1f" .X}}" y="{{printf "%.1f" .Y}}" dy="4">{{.Texte}}</text></g>{{end}}
+<circle cx="{{index .Maison 0}}" cy="{{index .Maison 1}}" r="14" class="maison-halo"/><circle cx="{{index .Maison 0}}" cy="{{index .Maison 1}}" r="5" class="maison"><title>{{t "Vos serveurs"}}</title></circle></svg>
+<p class="tw-legende-monde"><span class="g1"></span>{{t "peu"}}<span class="g5"></span>{{t "beaucoup"}}<span class="sep"></span><span class="mai"></span>{{t "vos serveurs"}}<span class="sep"></span>{{t "clic sur un pays : ses requêtes en direct"}}<span class="sep"></span>{{t "adresses privées non comptées ; nombres minimums, comme les classements"}}</p></section>{{end}}
+<section class="carte" id="classements"><h2>{{t "Classements"}} <span class="sous">· {{.Titre}}</span></h2>
 {{with .Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{else}}{{if .Vide}}<p class="vide">{{t "Aucun classement reçu pour ces heures : les agents envoient ceux d'une heure une fois finie."}}</p>
 {{else}}<div class="tw-grille twd-grille">{{range .Listes}}<div><h3>{{.Titre}}</h3><ol class="twd-rang">{{range .Entrees}}<li><span class="twd-nom{{if .Scan}} tw-att{{end}}" title="{{.Nom}}">{{with .Drapeau}}{{.}} {{end}}{{.Nom}}{{if .Scan}} ⚠{{end}}</span><span class="twd-n">{{.N}}</span></li>{{else}}<li class="doux">—</li>{{end}}</ol>{{with .Remarque}}<p class="sous">{{.}}</p>{{end}}</div>{{end}}</div>
 <p class="sous">{{t "Chaque agent envoie, pour chaque heure, les 20 premiers de chaque liste par site. Sur plusieurs heures, les nombres sont des minimums : une heure où une entrée n'était pas dans les 20 premières ne compte pas."}}</p>{{end}}{{end}}</section>{{end}}{{end}}

@@ -5,6 +5,7 @@ package console
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/server/traficweb"
@@ -34,6 +35,10 @@ type classementsTW struct {
 	Listes []listeClassTW
 	Vide   bool
 	Erreur string
+	// Carte du monde des requêtes par pays (SPEC § 242) ; nil : aucun pays.
+	Monde *carteTWVue
+	// LienPays : page Requêtes HTTP, à compléter par le code du pays.
+	LienPays string
 }
 
 // parListeTW : lignes montrées par classement.
@@ -127,6 +132,11 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 	ajout(q.T("Pays"), traficweb.ListePays, remPays, func(x traficweb.Classement) entreeClassTW {
 		return entreeClassTW{Nom: x.Nom, Drapeau: drapeau(x.Nom)}
 	})
+	k.Monde = carteHeuresTW(q.l, cp.Pays, c.maisonCarte(ctx))
+	k.LienPays = d.Onglet.LienRequetes + "?pays="
+	if strings.Contains(d.Onglet.LienRequetes, "?") {
+		k.LienPays = d.Onglet.LienRequetes + "&pays="
+	}
 	ajout(q.T("Logiciels"), traficweb.ListeLogiciels, "", simple)
 	ajout(q.T("Codes"), traficweb.ListeCodes, "", simple)
 	return k

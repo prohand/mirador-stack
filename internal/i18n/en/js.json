@@ -221,5 +221,8 @@
   "Aller aux machines": "Go to machines",
   "Aller aux alertes": "Go to alerts",
   "Aller aux logs": "Go to logs",
-  "Machine suivante / précédente (sur sa fiche)": "Next / previous machine (on its page)"
+  "Machine suivante / précédente (sur sa fiche)": "Next / previous machine (on its page)",
+  "%s requêtes en 60 s": "%s requests in 60 s",
+  "pays : %d": "countries: %d",
+  "aucune": "none"
 }

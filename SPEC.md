@@ -18036,3 +18036,155 @@ Aucune entrée nouvelle ; texte seul.
 `TestSanteRamasseMiettesPlafondMax` : plafond 230 Mio qui décide, limite
 300 Mio → nouvelle phrase ; 512 Mio → ancienne phrase ; limite inconnue →
 ancienne phrase ; traduction anglaise présente.
+
+## 241. Schéma physique : « switch non géré » inventé devant une VM nommée autrement (retour du 18/12) **[Fait le 18/12, à valider]**
+
+### 241.1 Ce qui s'est passé
+- Capture du schéma (site OUS) : deux « Switch non géré » déduits, sur
+  les ports p2 (`collecteur-…` + `proxmoxbackup`) et p9 (`dhcpdns01` +
+  `proxmox`) du USW-24-G2.
+- Cause : la VM et son hôte sont vus sur le même port. La VM a un agent :
+  sa MAC de VM (`bc:24:11`) ne compte plus comme « adresse virtuelle ».
+  Elle n'est pas non plus reconnue comme invitée de l'hôte, car la liaison
+  se faisait **par le nom** seulement : « dhcp-dns01 » dans Proxmox ≠
+  « dhcpdns01 » annoncé par l'agent. Deux appareils « physiques » sur un
+  port → switch non géré déduit.
+
+### 241.2 Correction : liaison par l'adresse MAC
+- **Assistant root, format 10** : dans `/etc/pve/local/{qemu-server,lxc}/<id>.conf`,
+  lignes `netN` (avant le premier `[instantané]`), seule la valeur au format
+  MAC est gardée : `virtio=BC:24:11:…` (VM), `hwaddr=BC:24:11:…`
+  (conteneur). Minuscules, sans doublon, 32 au plus par invité.
+- **Agent** : nouvelle série `mirador_pve_invite_mac{id,type,mac}` = 1, une
+  par carte (fichier de l'assistant, toutes les 60 s comme les autres).
+- **Serveur** (`machinesParMac`) : MAC de l'invité = MAC d'une machine du
+  parc (agents, IPAM) → cette machine tourne dans l'invité.
+  - Schéma physique : la machine passe sous son hôte (plus de switch
+    inventé) ; une VM **sans agent** est rangée sous son hôte par sa MAC
+    (trait plein, plus « déduit »).
+  - Onglet Hébergement : la VM est reliée à sa machine (elle ne figure plus
+    dans « machines seules »).
+  - La MAC passe avant le nom ; sans MAC (assistant ancien, autre
+    plateforme), la liaison par le nom reste.
+  - Ne relie rien : une MAC vue sur deux invités (VM clonée, migration en
+    cours), un invité dont les cartes mènent à deux machines, la MAC de
+    l'hôte lui-même.
+- `FormatRequis` : 10 sur un nœud Proxmox. L'assistant se met à jour seul
+  si les mises à jour automatiques sont actives (§ 22.5) ; sinon,
+  « assistant root trop ancien » jusqu'à la relance du script
+  d'installation sur le nœud.
+
+### 241.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| MAC lue dans la config Proxmox | seule source sûre : le nom de la VM et le hostname peuvent différer ; aucune commande lancée, fichier déjà lu |
+| Série à part (`mirador_pve_invite_mac`) | ajouter une étiquette à `mirador_pve_invite_info` changerait l'identité de la série (règles et requêtes existantes) |
+| MAC avant le nom | une adresse est unique ; un nom peut se ressembler ou différer d'un tiret |
+| Écarté : comparer les noms sans tiret ni point | deux machines différentes pourraient se confondre (« web-1 » / « web1 ») |
+| Écarté : ranger toute machine à MAC de VM sous la machine Proxmox du même port | devine au lieu de savoir ; faux avec deux hôtes derrière un vrai switch non géré |
+
+### 241.4 Coût
+- Assistant root : 8 µs et 5,4 Kio alloués par fichier de configuration
+  (`BenchmarkLireConfPVE`, 2 cartes), toutes les 15 min : négligeable.
+- Agent : une série par carte réseau d'invité (ex. 20 invités → ~20
+  séries sur le nœud Proxmox), rien de lu en plus.
+- Serveur : une requête de plus (gardée 20 s dans le cache) ;
+  `machinesParMac` : 0,27 ms et 160 Kio pour 500 invités à 2 cartes
+  (`BenchmarkMachinesParMac`). Onglet Hébergement : la requête des MAC des
+  machines n'est faite que si des invités ont des MAC.
+
+### 241.5 Menaces
+- Lecture seule, chemins figés, sans suivre de lien, taille bornée (déjà
+  le cas) ; une valeur hors format MAC est jetée : aucune autre donnée de
+  la ligne (pont, VLAN, pare-feu) n'est gardée.
+- Une MAC n'est pas un secret (déjà envoyée par chaque agent).
+- Un agent compromis sur un nœud Proxmox peut annoncer la MAC d'une autre
+  machine : au pire cette machine est dessinée sous ce nœud (affichage
+  seul, aucune action). Une MAC annoncée par deux nœuds ne relie rien.
+
+### 241.6 Tests
+`TestLireProxmox` (MAC de VM et de conteneur, minuscules, doublon, valeur
+invalide, instantané ignoré), `TestRacine` (série `mirador_pve_invite_mac`),
+`TestSchemaInviteRelieParMac` (cas du 18/12 : sans les MAC un switch non
+géré, avec les MAC aucun, VM avec agent et VM sans agent sous l'hôte,
+onglet Hébergement), `TestMachinesParMac` (MAC en double, deux machines,
+MAC de l'hôte).
+
+## 242. Trafic web : carte du monde des requêtes par pays, historique et direct (demandes du 18/12) **[Fait le 18/12, à valider]**
+
+### 242.1 Historique (périodes 15 min à 7 j)
+- Carte « D'où viennent les requêtes » au-dessus des classements. Même
+  fond que la carte des flux bloqués (§ 18.20, § 137 : Natural Earth,
+  projection Equal Earth), dessinée **côté serveur** en SVG : aucune
+  ressource externe, CSP inchangée.
+- Pays colorés de 0 à 5 (log du nombre rapporté au pays le plus actif,
+  `carteFlux` réutilisée), **en bleu** (des visiteurs, pas des menaces),
+  thèmes clair et sombre ; noms en anglais si l'interface l'est.
+- Les 5 pays les plus actifs : bulle chiffrée et trait vers **« vos
+  serveurs »** (point vert au pays réglé dans Réglages › Interface pour
+  la carte des flux bloqués, France par défaut).
+- **Clic sur un pays** : onglet Requêtes HTTP filtré sur ce pays (filtre
+  Machine gardé), en direct.
+- Données : pays rangés à la réception des classements horaires (GeoIP
+  du serveur, adresses privées écartées, § 219 lot 3). La lecture SQLite
+  garde maintenant **tous** les pays de la période
+  (`ClassementsPeriode.Pays`, 300 au plus) ; le classement « Pays » reste
+  aux 10 premiers. Pas de carte sans pays reçu (GeoIP coupée : le
+  classement « Pays » dit comment l'activer).
+
+### 242.2 En direct
+- Même carte sur la période « ● En direct », recolorée **chaque seconde**
+  d'après les pays des 60 dernières secondes ; liste « Pays · 60 s »
+  (8 premiers, drapeau) à droite ; nombre de pays dans le titre.
+- À chaque seconde, un **trait animé** part des 8 pays les plus actifs de
+  la seconde vers vos serveurs (point dont la taille suit le nombre) ; il
+  s'éteint 6 s après la dernière requête du pays. « Réduire les
+  animations » du système : pas de point mobile.
+- Serveur : chaque message d'une seconde porte `pays` (code ISO →
+  requêtes), tiré des **10 clients les plus actifs de chaque machine**
+  envoyés par l'agent (rien de nouveau côté agent) ; pays de chaque
+  adresse gardé en cache (2 000 adresses, déjà là pour les drapeaux).
+- Montrée seulement si la GeoIP est active, le détail envoyé (réglage
+  « Chemins, adresses et requêtes ») et les adresses pas « aucune ».
+
+### 242.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| Réutiliser le fond, `carteFlux`, les bulles et la forme des traits | déjà embarqués et testés ; rien de plus dans le binaire ; même lecture que la page des flux bloqués |
+| Dessin serveur ; script seulement pour le direct | l'historique marche sans JavaScript ; le direct recolore les formes déjà dans la page (aucun contour envoyé chaque seconde) |
+| Pays du direct d'après les 10 premiers clients de chaque machine | ce que l'agent envoie déjà chaque seconde ; aucun coût de plus sur les machines ; exact tant qu'une machine a moins de 10 clients actifs par seconde |
+| 8 traits par seconde au plus | au-delà la carte devient illisible et le dessin coûte plus |
+| Clic vers Requêtes HTTP en direct | c'est là que le filtre Pays existe (§ 219.17) ; l'historique ne garde pas les requêtes une à une |
+| Écarté : fond en fichier statique mis en cache | le direct doit recolorer chaque pays : il lui faut les contours dans la page ; même poids que la carte des flux bloqués, jugé correct |
+
+### 242.4 Coût
+- SQLite : `BenchmarkLireHeures7j` 168 h 774 → 763 ms, 24 h 76 → 83 ms,
+  `BenchmarkLireJours7j` 32,4 → 32,7 ms : dans le bruit.
+- Page : +143 Ko de HTML, **+49 Ko compressés** à l'ouverture (historique
+  ou direct), comme la page des flux bloqués.
+- Direct, serveur : une recherche GeoIP par adresse nouvelle (cache) ;
+  message de la seconde + ~10 octets par pays.
+- Direct, navigateur (Chromium sans carte graphique, flux simulé à 2,5
+  messages/s, plus que le vrai rythme de 1/s) : script 0,03 s sur 20 s ;
+  dessin total 2,96 s/20 s avec la carte contre 1,90 s sans (**+5 % d'un
+  cœur**, surtout l'animation) ; aucun nœud gardé (1 864 nœuds après
+  ramasse-miettes, comme sans carte). Rien côté agent.
+
+### 242.5 Menaces
+- Aucune entrée nouvelle ; les pays viennent de la base ou de la GeoIP du
+  serveur (codes vérifiés : deux lettres majuscules, côté serveur et
+  côté page). Noms posés par les gabarits Go (échappés) ou avec
+  `textContent` dans le script ; lien du clic construit par le serveur
+  (code ISO seul).
+- Aucune adresse sur la carte : seulement des pays, déjà montrés dans les
+  classements aux mêmes comptes.
+
+### 242.6 Tests
+`TestEnregistrerLireHeures` (tous les pays pour la carte, même avec 1 par
+liste), `TestTraficWebCarteMonde` (couleurs, infobulle, lien vers les
+requêtes avec et sans filtre Machine, bulles, trait, vos serveurs, adresse
+privée et codes invalides écartés, noms anglais), `TestTraficWebClassements`
+(pas de carte sans pays), `TestSecondeTW` (pays de la seconde),
+`TestTraficWebDirect` (pas de carte sans GeoIP ; avec : carte, pays à 0,
+vos serveurs au pays réglé). Rendu vérifié dans Chromium (clair, sombre,
+direct avec flux simulé).

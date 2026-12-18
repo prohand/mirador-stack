@@ -243,5 +243,17 @@
   "erreur(s) 5xx": "5xx error(s)",
   "En direct": "Live",
   "Pays": "Country",
-  "règle préparée d'après le filtre (formulaire complet plus bas) : régler le seuil, tester, puis enregistrer": "rule prepared from the filter (full form below): set the threshold, test, then save"
+  "règle préparée d'après le filtre (formulaire complet plus bas) : régler le seuil, tester, puis enregistrer": "rule prepared from the filter (full form below): set the threshold, test, then save",
+  "D'où viennent les requêtes": "Where requests come from",
+  "Carte du monde des requêtes par pays": "World map of requests by country",
+  "requête(s)": "request(s)",
+  "pays : %d": "countries: %d",
+  "adresses privées non comptées ; nombres minimums, comme les classements": "private addresses not counted; minimum numbers, like the rankings",
+  "clic : ses requêtes en direct": "click: its requests live",
+  "Vos serveurs": "Your servers",
+  "vos serveurs": "your servers",
+  "clic sur un pays : ses requêtes en direct": "click a country: its requests live",
+  "Carte du monde des requêtes par pays, en direct": "Live world map of requests by country",
+  "requêtes de la seconde": "requests this second",
+  "d'après les 10 clients les plus actifs de chaque machine, chaque seconde": "from the 10 busiest clients of each machine, every second"
 }
