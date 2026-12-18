@@ -247,6 +247,42 @@ func TestSanteGOMEMLIMITTropHaut(t *testing.T) {
 	}
 }
 
+// SPEC § 240 : plafond qui décide et déjà au maximum sûr pour la limite du
+// conteneur : la phrase ne doit pas conseiller de le relever seul.
+func TestSanteRamasseMiettesPlafondMax(t *testing.T) {
+	const mio = 1 << 20
+	for _, x := range []struct {
+		limite float64
+		sous   string
+	}{
+		{300 * mio, sousRamassePlafondMax}, // 230 = maximum sûr pour 300
+		{512 * mio, sousRamassePlafond},    // 440 possible : le relever aide
+		{0, sousRamassePlafond},            // limite inconnue
+	} {
+		b := nouveauBanc(t)
+		serie := func(nom string, v float64) serieTest {
+			return serieTest{[]string{"__name__", nom, "instance", "mirador-server", "job", "mirador"}, func(int) float64 { return v }}
+		}
+		series := []serieTest{
+			serie("mirador_go_tas_vivant_octets", 150*mio),
+			serie("mirador_go_tas_objectif_octets", 185*mio), // < 150 × 1,5 : le plafond décide
+			serie("mirador_go_plafond_octets", 230*mio),
+			serie("mirador_go_gogc_pourcent", 50),
+		}
+		if x.limite > 0 {
+			series = append(series, serie("mirador_go_limite_conteneur_octets", x.limite))
+		}
+		b.metriquesSimulees(t, series)
+		l, ok := b.c.ligneRamasseMiettes(t.Context(), b.h.maintenant())
+		if !ok || l.Etat != "ok" || l.Sous != x.sous {
+			t.Errorf("limite %.0f Mio : %+v", x.limite/mio, l)
+		}
+		if en := texteSante(i18n.EN, l.Sous); en == l.Sous {
+			t.Errorf("pas traduit : %q", en)
+		}
+	}
+}
+
 // Décision du 04/12 : l'objectif de 5 % est jugé sans la part « interface »
 // (regarder la page la fait monter) ; le total reste affiché tel quel.
 func TestSanteTempsDeCalculHorsInterface(t *testing.T) {

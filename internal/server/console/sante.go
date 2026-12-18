@@ -1026,6 +1026,9 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 const (
 	sousRamasse        = "nettoyage de la mémoire de Go, sur 15 min : moins il reste de marge avant le nettoyage, plus il passe souvent"
 	sousRamassePlafond = "nettoyage de la mémoire de Go, sur 15 min : le plafond GOMEMLIMIT réduit la marge ; le relever espacerait les passages"
+	// Plafond déjà au maximum sûr pour la limite du conteneur (SPEC § 240) :
+	// conseiller de le relever seul pousserait au même arrêt brutal que le 18/12.
+	sousRamassePlafondMax = "nettoyage de la mémoire de Go, sur 15 min : le plafond GOMEMLIMIT réduit la marge ; il est déjà au plus haut pour la limite du conteneur, le relever demande d'augmenter aussi mem_limit"
 	// alerteGOMEMLIMIT : début de l'alerte, suivi de « 230,0 Mo) » après une espace (SPEC § 239).
 	alerteGOMEMLIMIT = "GOMEMLIMIT trop près de la limite du conteneur, le noyau peut tuer le serveur (au plus"
 )
@@ -1046,8 +1049,12 @@ func (c *Console) ligneRamasseMiettes(ctx context.Context, t time.Time) (ligneSa
 	gogc, _ := c.une(ctx, `mirador_go_gogc_pourcent{job="mirador"}`, t)
 	l := ligneSante{Etat: "ok", Icone: "cpu", Nom: "Ramasse-miettes", Sous: sousRamasse}
 	g := charge.MemoireGo{Vivant: uint64(vivant), Objectif: uint64(objectif), GOGC: uint64(gogc)}
+	limite, _ := c.une(ctx, `mirador_go_limite_conteneur_octets{job="mirador"}`, t)
 	if g.PlafondDecide() {
 		l.Sous = sousRamassePlafond
+		if limite > 0 && plafond >= float64(charge.PlafondConseille(int64(limite))) {
+			l.Sous = sousRamassePlafondMax
+		}
 	}
 	un := func(v float64) string { return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) }
 	if v, ok := c.une(ctx, `60 * rate(mirador_go_nettoyages_total{job="mirador"}[15m])`, t); ok {
@@ -1067,7 +1074,7 @@ func (c *Console) ligneRamasseMiettes(ctx context.Context, t time.Time) (ligneSa
 	// SPEC § 239 : plafond trop près de la limite du conteneur. Go ne compte
 	// pas les fichiers de la base projetés en mémoire (52 Mio le 18/12) :
 	// le conteneur dépasse sa limite et le noyau tue le serveur.
-	if limite, ok := c.une(ctx, `mirador_go_limite_conteneur_octets{job="mirador"}`, t); ok && limite > 0 {
+	if limite > 0 {
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(limite)), "limite du conteneur"})
 		if conseille := charge.PlafondConseille(int64(limite)); plafond > float64(conseille) {
 			l.Etat, l.Alerte = "attention", alerteGOMEMLIMIT+" "+tailleLisible(conseille)+")"
