@@ -33,6 +33,7 @@ var prefixesReserves = []string{
 	"mirador_regles_",                // règles en erreur
 	"mirador_sauvegarde_",            // sauvegardes du serveur
 	"mirador_serveur_",               // charge du serveur
+	"mirador_go_",                    // ramasse-miettes du serveur (SPEC § 237)
 	"mirador_service_",               // état des applications (SPEC § 50)
 	"mirador_ssh_",                   // adresses SSH nouvelles (l'agent envoie mirador_logs_ssh_*)
 }

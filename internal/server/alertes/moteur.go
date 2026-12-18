@@ -370,10 +370,26 @@ func (m *Moteur) Recharger(ctx context.Context) error {
 // ajouté ≤ ~17 % de l'attente déjà prévue). Les règles rapides à longue
 // fenêtre (machine muette avec lag(…[1d]), pic comparé à la moyenne de 7 j
 // sans attente) ne sont pas touchées : leur attente est courte.
+//
+// Suite (SPEC § 237, 18/12) : le ramasse-miettes restait à 2,8 % sur le VPS.
+// Sur le banc, trois règles de services systemd (ServiceSystemdEnEchec,
+// ServiceRedemarreEnBoucle, ServiceAutomatiqueArrete) font 62 % de la
+// mémoire allouée par les règles : elles lisent une série par service et
+// par machine (10 000 sur le banc) toutes les 30 s, alors que l'agent ne
+// renvoie l'état des services que chaque minute (redémarrages et « activé
+// mais arrêté » toutes les 5 min) et qu'elles attendent 5 à 10 min avant
+// d'alerter. Toute règle qui attend 5 min ou plus est donc relue au plus
+// toutes les minutes, et au plus lentement toutes les 2 min (un sixième de
+// son attente entre les deux). Retard ajouté : 30 s à 1 min 30 au pire,
+// sur une attente de 5 min et plus.
 const (
 	fenetreLongue     = 6 * time.Hour    // fenêtre lue à partir de laquelle on allonge
 	attenteLongueMin  = 15 * time.Minute // attente minimale de la règle pour allonger
 	intervalleLongMax = 5 * time.Minute  // rythme le plus lent imposé
+
+	attenteMoyenneMin  = 5 * time.Minute // § 237 : attente à partir de laquelle on allonge
+	intervalleMoyenMin = time.Minute     // rythme des données des agents
+	intervalleMoyenMax = 2 * time.Minute // rythme le plus lent imposé (fenêtre courte)
 )
 
 // intervalleEffectif : rythme d'évaluation d'une règle (voir ci-dessus).
@@ -381,11 +397,14 @@ const (
 func intervalleEffectif(d Regle, e parser.Expr) time.Duration {
 	iv := time.Duration(d.Intervalle)
 	pour := time.Duration(d.Pour)
-	if pour < attenteLongueMin || plusGrandeFenetre(e) < fenetreLongue {
-		return iv
+	if pour < attenteMoyenneMin {
+		return iv // règle rapide : rythme choisi
 	}
-	cible := min(intervalleLongMax, (pour / 6).Truncate(30*time.Second))
-	return max(iv, cible)
+	sixieme := (pour / 6).Truncate(30 * time.Second)
+	if pour >= attenteLongueMin && plusGrandeFenetre(e) >= fenetreLongue {
+		return max(iv, min(intervalleLongMax, sixieme)) // § 222
+	}
+	return max(iv, min(intervalleMoyenMax, max(intervalleMoyenMin, sixieme))) // § 237
 }
 
 // plusGrandeFenetre : plus longue fenêtre lue par l'expression ([7d],

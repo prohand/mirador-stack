@@ -3776,6 +3776,26 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 5. Trafic web › Requêtes : méthode, chemin et client en couleur.
 6. Si un format est mal coloré, colle-moi la ligne (sans secret).
 
+## Temps de calcul : ramasse-miettes mesuré, règles relues moins souvent (SPEC § 237) **[À valider]**
+
+- Vu le 18/12 : 5,5 % sur 1 h hors interface ; ramasse-miettes 2,8 %,
+  devenu la première part. Mémoire propre 212,9 Mio pour un plafond de
+  230 Mio : ~17 Mio de marge, donc des nettoyages très fréquents.
+- Page Santé : nouvelle ligne « Ramasse-miettes » (passages par minute,
+  mémoire allouée par minute, mémoire vivante, marge, plafond) ; elle dit
+  si le plafond `GOMEMLIMIT` réduit la marge.
+- Règles qui attendent 5 min ou plus : relues au plus chaque minute (2 min
+  au plus lent). Retard ajouté : 1 min 30 au pire.
+- Mesure (banc 50 machines) : règles 0,45 → **0,25 %** d'un cœur, mémoire
+  allouée 50 → **28 Mo/min**. RAM : 6 séries de plus.
+- Essai en cours chez l'utilisateur : `GOMEMLIMIT: 260MiB` (18/12).
+- Tests : suite complète verte.
+
+À vérifier chez toi après la mise à jour (attendre 1 h 05) :
+1. Santé › « Temps de calcul » : chiffre « hors interface » sous 5 % ?
+   Me copier la ligne.
+2. Santé › « Ramasse-miettes » : me copier les 5 chiffres et la phrase.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

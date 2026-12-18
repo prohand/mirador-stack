@@ -36,3 +36,26 @@ func TestCompteurs(t *testing.T) {
 		t.Error("noms des parties")
 	}
 }
+
+// SPEC § 237 : état du ramasse-miettes lu, et plafond qui réduit la marge.
+func TestMemoireGo(t *testing.T) {
+	g := LireMemoireGo()
+	if g.Vivant == 0 || g.Objectif == 0 || g.Plafond == 0 || g.Alloue == 0 {
+		t.Fatalf("lecture incomplète : %+v", g)
+	}
+	cas := []struct {
+		nom  string
+		g    MemoireGo
+		veut bool
+	}{
+		{"GOGC 50 seul : objectif = vivant × 1,5", MemoireGo{Vivant: 100, Objectif: 150, GOGC: 50}, false},
+		{"plafond : marge réduite", MemoireGo{Vivant: 100, Objectif: 117, GOGC: 50}, true},
+		{"GOGC éteint (off)", MemoireGo{Vivant: 100, Objectif: 117, GOGC: 0}, false},
+		{"rien lu", MemoireGo{}, false},
+	}
+	for _, c := range cas {
+		if got := c.g.PlafondDecide(); got != c.veut {
+			t.Errorf("%s : %v", c.nom, got)
+		}
+	}
+}

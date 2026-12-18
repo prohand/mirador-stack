@@ -333,6 +333,15 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	// Temps de calcul (charge) : CPU réel, ramasse-miettes, temps par partie.
 	ajout("mirador_serveur_cpu_secondes_total", charge.CPUProcessus().Seconds())
 	ajout("mirador_serveur_cpu_gc_secondes_total", charge.CPUGC().Seconds())
+	// Ramasse-miettes (SPEC § 237) : mémoire vivante, marge avant le
+	// prochain nettoyage, plafond, nombre de passages et mémoire allouée.
+	g := charge.LireMemoireGo()
+	ajout("mirador_go_tas_vivant_octets", float64(g.Vivant))
+	ajout("mirador_go_tas_objectif_octets", float64(g.Objectif))
+	ajout("mirador_go_plafond_octets", float64(g.Plafond))
+	ajout("mirador_go_gogc_pourcent", float64(g.GOGC))
+	ajout("mirador_go_nettoyages_total", float64(g.Passages))
+	ajout("mirador_go_alloue_octets_total", g.Alloue)
 	for p, nom := range charge.Noms {
 		ajout("mirador_serveur_temps_secondes_total", charge.Cumul(charge.Partie(p)).Seconds(), "partie", nom)
 	}

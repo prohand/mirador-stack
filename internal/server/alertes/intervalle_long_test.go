@@ -25,8 +25,14 @@ func TestIntervalleEffectif(t *testing.T) {
 		{`min by (instance) (lag(node_uname_info[1d])) > 60`, time.Minute, 0, time.Minute, "machine muette : rapide"},
 		{`min by (instance) (lag(node_uname_info[1d])) > 60`, time.Minute, 5 * time.Minute, time.Minute, "attente courte"},
 		{`pf_entries > 5 * avg_over_time(pf_entries[7d])`, time.Minute, 0, time.Minute, "pic sans attente"},
-		{`increase(x[1h]) > 5`, time.Minute, time.Hour, time.Minute, "fenêtre courte"},
-		{`max_over_time(x[1h:5m] offset 1d) > 0`, 30 * time.Second, time.Hour, 30 * time.Second, "sous-requête de 1 h, le décalage ne compte pas"},
+		{`increase(x[1h]) > 5`, time.Minute, time.Hour, 2 * time.Minute, "fenêtre courte, attente 1 h : 2 min au plus (§ 237)"},
+		{`max_over_time(x[1h:5m] offset 1d) > 0`, 30 * time.Second, time.Hour, 2 * time.Minute, "sous-requête de 1 h, le décalage ne compte pas : 2 min (§ 237)"},
+		// § 237 : règles qui attendent 5 min ou plus, fenêtre courte.
+		{`node_systemd_unit_state{state="failed"} == 1`, 30 * time.Second, 5 * time.Minute, time.Minute, "attente 5 min : 1 min"},
+		{`increase(node_systemd_service_restart_total[1h]) > 5`, 30 * time.Second, 10 * time.Minute, 90 * time.Second, "attente 10 min : un sixième"},
+		{`node_load1 > 4`, 30 * time.Second, 4 * time.Minute, 30 * time.Second, "attente 4 min : rythme choisi"},
+		{`node_load1 > 4`, 30 * time.Second, 0, 30 * time.Second, "sans attente : rythme choisi"},
+		{`node_load1 > 4`, 5 * time.Minute, 10 * time.Minute, 5 * time.Minute, "intervalle choisi plus long : gardé"},
 		{`max_over_time(x[6h:5m]) > 0`, 30 * time.Second, 30 * time.Minute, 5 * time.Minute, "sous-requête de 6 h"},
 	}
 	for _, c := range cas {
