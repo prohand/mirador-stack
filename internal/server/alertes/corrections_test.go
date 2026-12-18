@@ -315,3 +315,31 @@ func TestCorrectionTraficWebSilence(t *testing.T) {
 		t.Errorf("expression de l'utilisateur : %+v", z)
 	}
 }
+
+// SPEC § 239 : résumé d'OomKiller corrigé s'il n'a pas été changé ; un
+// résumé de l'utilisateur est gardé.
+func TestCorrectionOomKiller(t *testing.T) {
+	ctx := context.Background()
+	maintenant := time.Now()
+	for _, x := range []struct{ resume, attendu string }{
+		{resumeOomKiller0160, resumeOomKiller},
+		{"mon texte", "mon texte"},
+	} {
+		db := baseTest(t)
+		if _, err := Enregistrer(ctx, db, []Regle{{Nom: "OomKiller", Groupe: "hote", Intervalle: Duree(30 * time.Second),
+			Expr: exprOomKiller, Gravite: Critique, Active: true, Resume: x.resume, Description: descrOomKiller}}, "test", maintenant); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := CorrigerRegles(ctx, db, maintenant); err != nil {
+			t.Fatal(err)
+		}
+		regles, _ := ListerRegles(ctx, db)
+		if regles[0].Resume != x.attendu {
+			t.Errorf("résumé : %q, attendu %q", regles[0].Resume, x.attendu)
+		}
+	}
+	tp, _ := compilerModele(resumeOomKiller)
+	if txt := remplir(tp, resumeOomKiller, map[string]string{"instance": "proxybackup"}, 1.315); txt != "Le noyau a tué 1 processus par manque de mémoire sur proxybackup" {
+		t.Errorf("texte : %q", txt)
+	}
+}

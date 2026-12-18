@@ -3818,6 +3818,24 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
    VM ou CT supprimés : 1 ».
 3. fw et nas : « Sauvegarde manuelle », puis « Sauvegardé aujourd'hui ».
 
+## Serveur tué avec GOMEMLIMIT à 260 Mio ; garde-fou (SPEC § 239) **[À valider]**
+
+- 18/12, 13:01 : le noyau a tué mirador-server (Go 257 Mio + fichiers de
+  la base 52 Mio > 300m). L'essai à 260 Mio que j'avais conseillé était
+  trop près de la limite. Retour à 230 Mio par l'utilisateur à 13:28.
+- Garde-fou : la page Santé avertit si `GOMEMLIMIT` laisse moins de
+  64 Mio sous la limite du conteneur (valeur conseillée affichée) ; le
+  plafond calculé par mirador ne la dépasse jamais. Doc mise à jour.
+- Alerte OomKiller : « 1 processus » au lieu de « 1.315 processus ».
+- Coût : une lecture de fichier par minute, une série.
+- Tests : suite complète verte.
+
+À vérifier chez toi après la mise à jour du serveur :
+1. Santé › « Ramasse-miettes » : chiffre « limite du conteneur » à
+   300,0 Mo, ligne non orange avec 230 Mio.
+2. Temps de calcul de la 0.16.0 avec 230 Mio : toujours à me copier
+   (1 h 05 après le démarrage).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

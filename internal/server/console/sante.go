@@ -1026,6 +1026,8 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 const (
 	sousRamasse        = "nettoyage de la mémoire de Go, sur 15 min : moins il reste de marge avant le nettoyage, plus il passe souvent"
 	sousRamassePlafond = "nettoyage de la mémoire de Go, sur 15 min : le plafond GOMEMLIMIT réduit la marge ; le relever espacerait les passages"
+	// alerteGOMEMLIMIT : début de l'alerte, suivi de « 230,0 Mo) » après une espace (SPEC § 239).
+	alerteGOMEMLIMIT = "GOMEMLIMIT trop près de la limite du conteneur, le noyau peut tuer le serveur (au plus"
 )
 
 // ligneRamasseMiettes : pourquoi le ramasse-miettes prend du temps de calcul
@@ -1061,6 +1063,15 @@ func (c *Console) ligneRamasseMiettes(ctx context.Context, t time.Time) (ligneSa
 	// Plafond absent : Go donne la plus grande valeur possible (pas affichée).
 	if plafond > 0 && plafond < 1<<50 {
 		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(plafond)), "plafond (GOMEMLIMIT)"})
+	}
+	// SPEC § 239 : plafond trop près de la limite du conteneur. Go ne compte
+	// pas les fichiers de la base projetés en mémoire (52 Mio le 18/12) :
+	// le conteneur dépasse sa limite et le noyau tue le serveur.
+	if limite, ok := c.une(ctx, `mirador_go_limite_conteneur_octets{job="mirador"}`, t); ok && limite > 0 {
+		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(limite)), "limite du conteneur"})
+		if conseille := charge.PlafondConseille(int64(limite)); plafond > float64(conseille) {
+			l.Etat, l.Alerte = "attention", alerteGOMEMLIMIT+" "+tailleLisible(conseille)+")"
+		}
 	}
 	return l, true
 }
@@ -1099,7 +1110,7 @@ func texteSante(l i18n.Langue, s string) string {
 	if v := i18n.Message(l, s); v != s {
 		return accorderTexteL(l, v)
 	}
-	for _, debut := range []string{alerteCPU, alerteCPU15} {
+	for _, debut := range []string{alerteCPU, alerteCPU15, alerteGOMEMLIMIT} {
 		if strings.HasPrefix(s, debut) {
 			return i18n.T(l, debut) + i18n.Valeur(l, strings.TrimPrefix(s, debut))
 		}

@@ -10,7 +10,10 @@
 package charge
 
 import (
+	"os"
 	"runtime/metrics"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -107,4 +110,46 @@ func (m MemoireGo) PlafondDecide() bool {
 	}
 	selonGOGC := float64(m.Vivant) * (1 + float64(m.GOGC)/100)
 	return float64(m.Objectif) < 0.97*selonGOGC
+}
+
+// --- Limite mémoire du conteneur (SPEC § 239) ---------------------------------
+// Le 18/12, avec GOMEMLIMIT à 260 Mio sous mem_limit 300m, le noyau a tué
+// mirador-server : anon-rss 257 Mio (Go) + file-rss 52 Mio (fichiers de la
+// base de mesures projetés en mémoire) = 309 Mio. GOMEMLIMIT ne compte que
+// la mémoire de Go : il faut laisser de la place sous la limite du
+// conteneur pour le reste.
+
+// MargeConteneur : place à laisser entre GOMEMLIMIT et la limite du
+// conteneur (52 Mio de fichiers mesurés le 18/12, plus une marge).
+const MargeConteneur = 64 << 20
+
+// fichiersLimite : limite mémoire du cgroup, v2 puis v1.
+var fichiersLimite = []string{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"}
+
+// LimiteConteneur : limite mémoire du conteneur (cgroup), en octets ; 0 si
+// aucune (« max », valeur immense, fichier absent hors conteneur).
+func LimiteConteneur() int64 {
+	for _, f := range fichiersLimite {
+		b, err := os.ReadFile(f) // #nosec G304 -- chemins fixes du noyau
+		if err != nil {
+			continue
+		}
+		v, err := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+		if err != nil || v <= 0 || v >= 1<<50 {
+			return 0 // « max » ou pas de limite (v1 : nombre immense)
+		}
+		return v
+	}
+	return 0
+}
+
+// PlafondConseille : GOMEMLIMIT le plus haut sans risque sous la limite
+// du conteneur, arrondi à 10 Mio en dessous ; 0 si pas de limite.
+// 300 Mio → 230 Mio.
+func PlafondConseille(limite int64) int64 {
+	if limite <= 0 {
+		return 0
+	}
+	const pas = 10 << 20
+	return max(pas, (limite-MargeConteneur)/pas*pas)
 }

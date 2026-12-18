@@ -144,6 +144,11 @@ func TestModeles(t *testing.T) {
 		{"{{ $value | humanizeDuration }}", 3725, "1h 2m 5s"},
 		{"{{ $value | humanize }}", 1.5e9, "1.5G"},
 		{"{{ $labels.absente }}x", 0, "x"},
+		// SPEC § 239 : nombre entier (increase extrapole : 1.315 pour un processus).
+		{"{{ $value | entier }}", 1.315, "1"},
+		{"{{ $value | entier }}", 0.4, "1"},
+		{"{{ $value | entier }}", 2.6, "3"},
+		{"{{ $value | entier }}", 0, "0"},
 	}
 	for _, c := range cas {
 		m, err := compilerModele(c.modele)

@@ -342,6 +342,11 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	ajout("mirador_go_gogc_pourcent", float64(g.GOGC))
 	ajout("mirador_go_nettoyages_total", float64(g.Passages))
 	ajout("mirador_go_alloue_octets_total", g.Alloue)
+	// Limite du conteneur (SPEC § 239) : la page Santé avertit si
+	// GOMEMLIMIT laisse trop peu de place sous elle.
+	if l := charge.LimiteConteneur(); l > 0 {
+		ajout("mirador_go_limite_conteneur_octets", float64(l))
+	}
 	for p, nom := range charge.Noms {
 		ajout("mirador_serveur_temps_secondes_total", charge.Cumul(charge.Partie(p)).Seconds(), "partie", nom)
 	}

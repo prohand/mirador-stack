@@ -17927,3 +17927,68 @@ récente gardés, Ignorer / Proposer à nouveau, sauvegarde manuelle, rapport,
 délai dépassé, délai invalide refusé, Retirer), `TestInviteSupprime`,
 `TestClesTraduites`. Page vue dans Chromium : trois sections, aucune
 erreur de script.
+
+## 239. Serveur tué par manque de mémoire avec GOMEMLIMIT à 260 Mio ; « 1.315 processus » (retour du 18/12) **[Fait le 18/12, à valider]**
+
+### 239.1 Ce qui s'est passé
+- Essai conseillé au § 237 : `GOMEMLIMIT` de 230 à 260 Mio, `mem_limit`
+  restant à 300m. Dès 12:34, alerte « conteneur mémoire saturée » (96 à
+  99 % de la limite) pendant 44 min.
+- 13:01:36, noyau : « Memory cgroup out of memory: Killed process
+  (mirador-server) anon-rss:262928kB, file-rss:53300kB ». Go respectait
+  son plafond (257 Mio), mais Docker compte aussi les fichiers de la base
+  de mesures projetés en mémoire (52 Mio) : 309 Mio > 300 Mio. Le conteneur
+  a été relancé. Retour à 230 Mio par l'utilisateur à 13:28.
+- Erreur de conseil : `GOMEMLIMIT` ne compte que la mémoire de Go.
+- Alerte OomKiller : « Le noyau a tué 1.315 processus » : `increase()`
+  extrapole sur sa fenêtre de 5 min, et `humanize` garde les décimales.
+
+### 239.2 Garde-fou
+- Le serveur lit la limite mémoire de son conteneur (cgroup v2
+  `memory.max`, sinon v1 `memory.limit_in_bytes` ; rien si « max » ou hors
+  conteneur) et l'écrit chaque minute (`mirador_go_limite_conteneur_octets`).
+- Plafond conseillé : limite − **64 Mio**, arrondi à 10 Mio en dessous
+  (300 Mio → 230 Mio ; 512 Mio → 440 Mio).
+- `GOMEMLIMIT` donné au conteneur et plus haut que le conseillé : ligne
+  « Ramasse-miettes » de la page Santé **à regarder** (« GOMEMLIMIT trop
+  près de la limite du conteneur, le noyau peut tuer le serveur (au plus
+  230,0 Mo) »), chiffre « limite du conteneur », et avertissement dans le
+  journal au démarrage. La valeur de l'utilisateur est gardée.
+- Plafond réglé par mirador lui-même (sans `GOMEMLIMIT`, selon la taille
+  du parc, § 141) : jamais plus haut que le conseillé.
+- Doc : README, `docs/administration-serveur.md` (et anglais), compose du
+  serveur : « au moins 64 Mio entre mem_limit et GOMEMLIMIT ».
+
+### 239.3 Texte de l'alerte OomKiller
+- Nouvelle fonction de modèle `entier` : arrondi, au moins 1 si la valeur
+  est positive (1.315 → 1 ; 0,4 → 1). Résumé : « Le noyau a tué
+  {{ $value | entier }} processus… ».
+- Règle déjà en base : résumé corrigé au démarrage s'il n'a pas été
+  changé (`correctionsTextes`) ; un résumé de l'utilisateur est gardé.
+
+### 239.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Marge de 64 Mio | 52 Mio de fichiers mesurés le 18/12, plus une marge ; les tailles conseillées du README laissent déjà 70 Mio ou plus |
+| Avertir sans changer la valeur de l'utilisateur | il a pu choisir en connaissance de cause (machine dédiée, autre usage) ; la page dit la valeur sûre |
+| Plafonner la valeur calculée par mirador | c'est son propre réglage : il ne doit jamais faire tuer le serveur |
+| Écarté : arrondir dans l'expression (`round(increase(…))`) | 0,4 arrondi à 0 ferait taire une vraie alerte |
+
+### 239.5 Coût
+Lecture d'un petit fichier du noyau par minute ; une série de plus ; une
+requête de plus à l'affichage de la page Santé. Rien côté agent.
+
+### 239.6 Menaces
+- Lecture seule d'un fichier fixe du noyau (`/sys/fs/cgroup/…`), chemin
+  non modifiable. Préfixe `mirador_go_` déjà réservé au serveur : un agent
+  ne peut pas fausser la limite affichée.
+- Aucune entrée nouvelle ; textes affichés aux comptes qui voient déjà la
+  page Santé.
+
+### 239.7 Tests
+`TestLimiteConteneur` (v2, « max », v1 sans limite, hors conteneur,
+conseillé 300 → 230 et 512 → 440), `TestSanteGOMEMLIMITTropHaut` (260 Mio
+sous 300 : à regarder, « au plus 230,0 Mo », anglais ; 230 Mio : OK),
+`TestModeles` (`entier`), `TestCorrectionOomKiller` (résumé d'origine
+corrigé, celui de l'utilisateur gardé, « 1 processus »). `TestMemoireGo`
+rendu indépendant de l'ordre des tests (nettoyage forcé avant lecture).
