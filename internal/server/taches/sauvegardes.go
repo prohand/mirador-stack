@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -188,7 +189,32 @@ func MaintenancePBS(nom string) (genre, datastore string, ok bool) {
 		return "", "", false
 	}
 	datastore, _, _ = strings.Cut(id, ":")
-	return genre, datastore, true
+	return genre, Desechapper(datastore), true
+}
+
+// Desechapper : « s3\x2doffsite » → « s3-offsite ». PBS écrit l'identifiant
+// des tâches à la manière de systemd (caractère hors lettres et chiffres →
+// \xHH). L'agent ne décodait que « : » (\x3a) : un datastore avec un tiret
+// (s3-offsite, next-offsite) ne retrouvait pas ses tâches de vérification et
+// de nettoyage (retour du 18/12, SPEC § 238). Décodé ici, côté serveur : le
+// nom des tâches déjà suivies ne change pas, et les anciens agents en
+// profitent sans mise à jour.
+func Desechapper(s string) string {
+	if !strings.Contains(s, `\x`) {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+3 < len(s) && s[i+1] == 'x' {
+			if v, err := strconv.ParseUint(s[i+2:i+4], 16, 8); err == nil {
+				b.WriteByte(byte(v))
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // EstSauvegarde : choix de l'utilisateur, sinon Reconnue. Le nom affiché

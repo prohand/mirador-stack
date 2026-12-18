@@ -3796,6 +3796,28 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
    Me copier la ligne.
 2. Santé › « Ramasse-miettes » : me copier les 5 chiffres et la phrase.
 
+## Sauvegardes : S3, CT supprimé, sauvegardes manuelles (SPEC § 238) **[À valider]**
+
+- S3 : Vérification et Nettoyage à « — » car PBS écrit `s3\x2doffsite`
+  (tiret codé) dans l'identifiant des tâches. Décodé côté serveur : pas de
+  mise à jour d'agent. Entretien absent (« aucune vue ») ou ancien
+  (vérification > 35 j, nettoyage > 8 j) signalé, aussi dans le rapport.
+- CT 107 : sauvegarde d'une VM ou d'un CT supprimé masquée d'office (plus
+  dans Proxmox, dernière > 36 h) ; bouton « Ignorer » sur les détectées.
+- fw, nas : bouton « Sauvegarde manuelle » (quoi, rappel tous les N
+  jours), bloc « Sauvegardes manuelles » avec « Sauvegardé aujourd'hui » ;
+  à refaire : dans le rapport de la semaine.
+- Coût : une requête de plus à l'affichage de la page ; agent inchangé.
+- Tests : suite complète verte.
+
+À vérifier chez toi après la mise à jour du serveur :
+1. Stockage : s3-offsite et next-offsite ont un « Nettoyage » OK ; la
+   « Vérification » apparaît après le samedi (ou « aucune vue » si elle
+   n'a jamais tourné).
+2. « backup NasOullins:ct-107 » n'est plus proposée ; phrase « Masquées,
+   VM ou CT supprimés : 1 ».
+3. fw et nas : « Sauvegarde manuelle », puis « Sauvegardé aujourd'hui ».
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

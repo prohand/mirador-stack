@@ -103,10 +103,27 @@ type stockageSauv struct {
 }
 
 // entretienSauv : dernière tâche d'entretien d'un datastore.
+// Absent : aucune tâche de ce genre vue, alors que le serveur PBS en a pour
+// d'autres datastores (assistant root en place) ; Ancien : dernière tâche
+// plus vieille que le seuil du genre (SPEC § 238).
 type entretienSauv struct {
-	Fin time.Time
-	OK  bool
+	Fin    time.Time
+	OK     bool
+	Absent bool
+	Ancien bool
 }
+
+// Seuils d'un entretien trop ancien (SPEC § 238). Vérification : souvent
+// chaque semaine, et PBS revérifie au bout de 30 jours (« outdated-after ») ;
+// au-delà de 35 jours, aucune n'a tourné depuis plus d'un mois. Nettoyage :
+// chaque jour en général, chaque semaine au plus lent.
+const (
+	verifAncienne = 35 * 24 * time.Hour
+	gcAncien      = 8 * 24 * time.Hour
+)
+
+// Probleme : l'entretien demande un coup d'œil (échec, absent, ancien).
+func (e *entretienSauv) Probleme() bool { return e != nil && (!e.OK || e.Absent || e.Ancien) }
 
 // proposeeSauv : sauvegarde détectée sur une machine, pas encore suivie.
 type proposeeSauv struct {
@@ -116,6 +133,19 @@ type proposeeSauv struct {
 
 // machineSansSauv : machine avec agent sans aucune sauvegarde connue.
 type machineSansSauv struct{ Nom, Site, Motif string }
+
+// machineManuelle : machine sauvegardée à la main (SPEC § 238 : export de
+// la configuration d'OPNsense, d'un NAS…), avec un rappel tous les N jours.
+type machineManuelle struct {
+	Nom, Site, Quoi string
+	Jours           int
+	Derniere        time.Time // zéro : jamais notée
+	Echeance        time.Time // zéro : à faire dès maintenant
+	ARefaire        bool
+}
+
+// proposeeIgnoree : sauvegarde détectée que l'utilisateur ne veut pas voir.
+type proposeeIgnoree struct{ Cle, Nom, Machine string }
 
 type vueSauvegardes struct {
 	Desactive                            bool        // module Sauvegardes décoché (SPEC § 236.9)
@@ -127,13 +157,19 @@ type vueSauvegardes struct {
 	// Tuile « Serveur mirador » : âge de la dernière copie réussie (« il y
 	// a 36 s ») et mots fixes, traduits un par un (un texte composé
 	// « … il y a 36 s · chaque jour » restait à moitié en français).
-	ServeurQuand   string
-	ServeurNote    []string
-	Sites          []resumeSiteSauv
-	Groupes        []groupeSauv
-	Proposees      []proposeeSauv
-	SansSauvegarde []vmSansSauvegarde
-	Exclus         []alertes.InviteExclu
+	ServeurQuand string
+	ServeurNote  []string
+	Sites        []resumeSiteSauv
+	Groupes      []groupeSauv
+	Proposees    []proposeeSauv
+	// SPEC § 238 : détectées masquées (VM ou CT supprimé, ou « Ignorer »).
+	NbSupprimees int
+	Ignorees     []proposeeIgnoree
+	// Sauvegardes faites à la main (SPEC § 238).
+	Manuelles           []machineManuelle
+	NbManuellesARefaire int
+	SansSauvegarde      []vmSansSauvegarde
+	Exclus              []alertes.InviteExclu
 	// Couverture des machines (SPEC § 236, partie 4).
 	Couverture      bool
 	MachinesSans    []machineSansSauv
@@ -168,7 +204,25 @@ const cleCouverture = "sauvegardes_couverture"
 type reglageCouverture struct {
 	Actif  bool              `json:"actif"`
 	Exclus map[string]string `json:"exclus,omitempty"`
+	// SPEC § 238 : sauvegardes détectées ignorées (clé machine|source|nom
+	// → nom affiché) et machines sauvegardées à la main.
+	Ignorees  map[string]proposeeIgnoree `json:"ignorees,omitempty"`
+	Manuelles map[string]sauvManuelle    `json:"manuelles,omitempty"`
 }
+
+// sauvManuelle : ce qui est sauvegardé à la main, le rappel, la dernière
+// fois notée (« Sauvegardé aujourd'hui »).
+type sauvManuelle struct {
+	Quoi     string `json:"quoi,omitempty"`
+	Jours    int    `json:"jours"`
+	Derniere int64  `json:"derniere,omitempty"` // unix ; 0 : jamais notée
+}
+
+// Bornes des réglages manuels (SPEC § 238).
+const (
+	maxReglagesCouverture = 5000
+	joursManuelleDefaut   = 90
+)
 
 // lireCouverture : active par défaut (simple information, sans alerte).
 func (c *Console) lireCouverture(ctx context.Context) reglageCouverture {
@@ -180,12 +234,18 @@ func (c *Console) lireCouverture(ctx context.Context) reglageCouverture {
 	if r.Exclus == nil {
 		r.Exclus = map[string]string{}
 	}
+	if r.Ignorees == nil {
+		r.Ignorees = map[string]proposeeIgnoree{}
+	}
+	if r.Manuelles == nil {
+		r.Manuelles = map[string]sauvManuelle{}
+	}
 	return r
 }
 
 func (c *Console) ecrireCouverture(ctx context.Context, r reglageCouverture, qui string, t time.Time) error {
-	if len(r.Exclus) > 5000 {
-		return errors.New("trop de machines exclues")
+	if len(r.Exclus) > maxReglagesCouverture || len(r.Ignorees) > maxReglagesCouverture || len(r.Manuelles) > maxReglagesCouverture {
+		return errors.New("trop de machines ou de sauvegardes réglées")
 	}
 	b, _ := json.Marshal(r)
 	_, err := c.db.ExecContext(ctx, `INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, ?, ?, ?)
@@ -416,6 +476,25 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 			entretien[k][genre] = &entretienSauv{Fin: x.Releve.Fin, OK: x.Releve.Code == 0}
 		}
 	}
+	// Serveurs PBS dont les tâches d'entretien sont lues (au moins une vue) :
+	// sur ceux-là seulement, une tâche manquante est signalée.
+	entretienLu := map[string]bool{}
+	for k := range entretien {
+		entretienLu[k.m] = true
+	}
+	// Entretien absent ou trop ancien (SPEC § 238).
+	completer := func(k cle, genre string, seuil time.Duration) *entretienSauv {
+		e := entretien[k][genre]
+		switch {
+		case e == nil && entretienLu[k.m]:
+			return &entretienSauv{Absent: true}
+		case e != nil && q.t.Sub(e.Fin) > seuil:
+			c := *e
+			c.Ancien = true
+			return &c
+		}
+		return e
+	}
 	var out []stockageSauv
 	for k, t := range total {
 		if t <= 0 {
@@ -424,7 +503,7 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 		u := t - libre[k]
 		s := stockageSauv{Machine: k.m, Nom: k.ds, Total: q.V(tailleGrande(t)), Utilise: q.V(tailleGrande(u)),
 			Pct: int(math.Round(100 * u / t)), GroupesEnRetard: retards[k], S3: s3[k],
-			Verif: entretien[k][taches.EntretienVerif], GC: entretien[k][taches.EntretienGC]}
+			Verif: completer(k, taches.EntretienVerif, verifAncienne), GC: completer(k, taches.EntretienGC, gcAncien)}
 		switch {
 		case s.S3:
 			s.Classe = "" // cache : jamais en rouge
@@ -489,6 +568,64 @@ func couvertes(lignes []ligneSauv, det map[string]*taches.Detectee, mots []strin
 	return out
 }
 
+// invitesConnus : numéros des VM et CT connus de Proxmox VE (inventaire des
+// agents). Vide si aucun Proxmox n'est suivi : rien n'est alors masqué.
+func (c *Console) invitesConnus(ctx context.Context, t time.Time) map[string]bool {
+	ids := map[string]bool{}
+	if ech, err := c.instant(ctx, `max by (id) (mirador_pve_invite_info)`, t); err == nil {
+		for _, e := range ech {
+			ids[e.Etiquettes.Get("id")] = true
+		}
+	}
+	return ids
+}
+
+// inviteSupprime : « backup NasOullins:ct-107 » (tâche PBS) concerne-t-elle
+// une VM ou un CT qui n'existe plus ? Oui si Proxmox est suivi, que ce
+// numéro n'y est plus, et que la dernière sauvegarde date de plus de 36 h
+// (une sauvegarde quotidienne manquée). La condition d'âge protège un PBS
+// qui reçoit aussi les sauvegardes d'un Proxmox non suivi par mirador :
+// ses sauvegardes récentes restent visibles.
+func inviteSupprime(nom string, fin time.Time, ids map[string]bool, t time.Time) bool {
+	typ, id, ok := strings.Cut(nom, " ")
+	if !ok || typ != "backup" || len(ids) == 0 {
+		return false
+	}
+	_, groupe, ok := strings.Cut(taches.Desechapper(id), ":")
+	if !ok {
+		return false
+	}
+	genre, num, ok := strings.Cut(groupe, "-") // « ct-107 » (le / de ct/107 devient -)
+	if !ok {
+		genre, num, ok = strings.Cut(groupe, "/")
+	}
+	if !ok || (genre != "ct" && genre != "vm") || num == "" || strings.Trim(num, "0123456789") != "" {
+		return false
+	}
+	return !ids[num] && (fin.IsZero() || t.Sub(fin) > pbsRetard)
+}
+
+// manuellesVue : machines sauvegardées à la main, à refaire en premier.
+func manuellesVue(cv reglageCouverture, sites map[string]string, t time.Time) []machineManuelle {
+	var out []machineManuelle
+	for nom, m := range cv.Manuelles {
+		x := machineManuelle{Nom: nom, Site: sites[nom], Quoi: m.Quoi, Jours: max(1, m.Jours)}
+		if m.Derniere > 0 {
+			x.Derniere = time.Unix(m.Derniere, 0)
+			x.Echeance = x.Derniere.Add(time.Duration(x.Jours) * 24 * time.Hour)
+		}
+		x.ARefaire = x.Derniere.IsZero() || t.After(x.Echeance)
+		out = append(out, x)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].ARefaire != out[j].ARefaire {
+			return out[i].ARefaire
+		}
+		return comparerNaturel(out[i].Nom, out[j].Nom) < 0
+	})
+	return out
+}
+
 // estCouverte : la machine (ou son nom court) est-elle dans cv ?
 func estCouverte(cv map[string]bool, nom string) bool {
 	n := strings.ToLower(nom)
@@ -516,16 +653,36 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 		}
 	}
 	toutes = append(toutes, c.fichiersSauv(ctx, q, parc.site)...)
+	cv := c.lireCouverture(ctx)
+	invites := c.invitesConnus(ctx, q.t)
 	for _, x := range append(append([]tacheDetectee{}, dt.Detectees...), dt.DuSysteme...) {
 		if o, ok := taches.Reconnue(x.Source, x.Nom, mots); ok && !x.Systeme {
+			// SPEC § 238 : ignorée par l'utilisateur, ou sauvegarde PBS d'une
+			// VM ou d'un CT qui n'existe plus (CT 107 supprimé, retour du 18/12).
+			if _, ignoree := cv.Ignorees[taches.CleAgent(x.Machine, x.Source, x.Nom)]; ignoree {
+				continue
+			}
+			if x.Source == "pbs" && inviteSupprime(x.Nom, x.Fin, invites, q.t) {
+				d.NbSupprimees++
+				continue
+			}
 			if o == "" {
 				o = x.SourceTexte
 			}
 			d.Proposees = append(d.Proposees, proposeeSauv{tacheDetectee: x, Outil: o})
 		}
 	}
+	for _, x := range cv.Ignorees {
+		d.Ignorees = append(d.Ignorees, x)
+	}
+	sort.Slice(d.Ignorees, func(i, j int) bool { return d.Ignorees[i].Cle < d.Ignorees[j].Cle })
+	d.Manuelles = manuellesVue(cv, parc.site, q.t)
+	for _, m := range d.Manuelles {
+		if m.ARefaire {
+			d.NbManuellesARefaire++
+		}
+	}
 	// Couverture des machines : machines avec agent, sans aucune sauvegarde.
-	cv := c.lireCouverture(ctx)
 	d.Couverture = cv.Actif
 	if cv.Actif {
 		ok := couvertes(toutes, dt.det, mots)
@@ -534,6 +691,9 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 				var m machineSansSauv
 				if rows.Scan(&m.Nom, &m.Site) != nil || estCouverte(ok, m.Nom) {
 					continue
+				}
+				if _, manuelle := cv.Manuelles[m.Nom]; manuelle {
+					continue // sauvegardée à la main : rangée à part (SPEC § 238)
 				}
 				if motif, exclue := cv.Exclus[m.Nom]; exclue {
 					m.Motif = motif
@@ -879,6 +1039,76 @@ func (c *Console) postVueSauvegardes(q *req) {
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = m + " : plus signalée sans sauvegarde"
 			_ = Auditer(ctx, c.db, q.qui(), "sauvegarde_exclure", m, "", "", q.ip.String(), q.t)
+		}
+	case "ignorer_proposee":
+		// SPEC § 238 : une sauvegarde détectée qui ne sert plus (VM
+		// supprimée, ancien essai) ; elle ne compte pas, la cacher suffit.
+		if err = c.verifierCode(q); err != nil {
+			break
+		}
+		x := proposeeIgnoree{Nom: couperUTF8(f.Get("nom"), 200), Machine: couperUTF8(f.Get("machine"), 200)}
+		if x.Nom == "" || x.Machine == "" {
+			err = errors.New("sauvegarde inconnue")
+			break
+		}
+		x.Cle = taches.CleAgent(x.Machine, couperUTF8(f.Get("source"), 40), x.Nom)
+		cv := c.lireCouverture(ctx)
+		cv.Ignorees[x.Cle] = x
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = x.Nom + " : ignorée"
+			_ = Auditer(ctx, c.db, q.qui(), "sauvegarde_ignoree", x.Machine+" "+x.Nom, "", "", q.ip.String(), q.t)
+		}
+	case "reprendre_proposee":
+		cv := c.lireCouverture(ctx)
+		delete(cv.Ignorees, f.Get("cle"))
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = "sauvegarde de nouveau proposée"
+		}
+	case "manuelle_machine":
+		// SPEC § 238 : « Sauvegarde manuelle » (fw, nas : export de la
+		// configuration à la main). La machine sort de « sans sauvegarde »
+		// et revient « à refaire » tous les N jours.
+		if err = c.verifierCode(q); err != nil {
+			break
+		}
+		m := strings.TrimSpace(f.Get("machine"))
+		jours, _ := strconv.Atoi(f.Get("jours"))
+		if m == "" || len(m) > 200 {
+			err = errors.New("machine inconnue")
+			break
+		}
+		if jours < 1 || jours > 3650 {
+			err = errors.New("rappel : entre 1 et 3650 jours")
+			break
+		}
+		cv := c.lireCouverture(ctx)
+		ancienne := cv.Manuelles[m]
+		cv.Manuelles[m] = sauvManuelle{Quoi: couperUTF8(strings.TrimSpace(f.Get("quoi")), 200), Jours: jours, Derniere: ancienne.Derniere}
+		if f.Get("faite") == "1" {
+			cv.Manuelles[m] = sauvManuelle{Quoi: cv.Manuelles[m].Quoi, Jours: jours, Derniere: q.t.Unix()}
+		}
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = m + " : sauvegarde manuelle, rappel tous les " + strconv.Itoa(jours) + " jours"
+			_ = Auditer(ctx, c.db, q.qui(), "sauvegarde_manuelle", m, "", "", q.ip.String(), q.t)
+		}
+	case "manuelle_faite":
+		cv := c.lireCouverture(ctx)
+		m := f.Get("machine")
+		x, ok := cv.Manuelles[m]
+		if !ok {
+			err = errors.New("machine inconnue")
+			break
+		}
+		x.Derniere = q.t.Unix()
+		cv.Manuelles[m] = x
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = m + " : sauvegarde notée aujourd'hui"
+		}
+	case "manuelle_retirer":
+		cv := c.lireCouverture(ctx)
+		delete(cv.Manuelles, f.Get("machine"))
+		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
+			msg = f.Get("machine") + " : plus de sauvegarde manuelle"
 		}
 	case "reintegrer_machine":
 		cv := c.lireCouverture(ctx)

@@ -17842,3 +17842,88 @@ attente, intervalle choisi gardé), `TestIntervalleEffectifReglesReelles`
 qui décide ou non, GOGC éteint), `TestSanteRamasseMiettes` (chiffres,
 deux phrases, ligne absente sans séries), `TestClesTraduites`, métriques
 internes écrites (`services_attendus_test.go`).
+
+## 238. Sauvegardes : vérification des datastores S3, CT supprimé, sauvegardes manuelles (retours du 18/12) **[Fait le 18/12, à valider]**
+
+### 238.1 Vérification et nettoyage vides sur les datastores S3
+- Retour : « Stockage des sauvegardes », colonnes Vérification et
+  Nettoyage à « — » pour `next-offsite` et `s3-offsite`, alors que PBS a
+  bien des tâches (vérification le samedi, nettoyage chaque jour à 5 h ;
+  sorties de `verify-job list` et `garbage-collection status` collées par
+  l'utilisateur).
+- Cause : PBS écrit l'identifiant des tâches à la manière de systemd :
+  `garbage_collection:s3\x2doffsite`. L'agent ne décodait que `\x3a`
+  (« : »). Le datastore lu était donc `s3\x2doffsite`, différent de
+  `s3-offsite`. NasOullins (sans tiret) n'était pas touché.
+- Correction côté serveur (`taches.Desechapper`, dans `MaintenancePBS`) :
+  tous les `\xHH` sont décodés. Pas besoin de mettre à jour les agents ;
+  le nom des tâches déjà suivies ne change pas (il sert de clé).
+- Nouveau : **entretien absent ou ancien signalé**. Sur un serveur PBS
+  dont mirador lit les tâches (au moins une vue), un datastore sans
+  vérification ou sans nettoyage affiche « aucune vue » (orange). Une
+  vérification de plus de **35 jours** ou un nettoyage de plus de
+  **8 jours** affiche « ancienne » (orange). Le rapport de la semaine le
+  dit aussi (« aucune vérification vue », « vérification ancienne »…).
+- Seuils : vérification souvent chaque semaine, PBS revérifie après 30 j
+  (« outdated-after ») ; nettoyage chaque jour, chaque semaine au plus
+  lent.
+
+### 238.2 Sauvegarde d'un CT supprimé (CT 107)
+- Retour : « backup NasOullins:ct-107 », échec il y a 23 j, toujours
+  proposée dans « Détectées, pas encore suivies » alors que le CT est
+  supprimé.
+- Masquée d'office si : Proxmox est suivi (inventaire non vide), le
+  numéro (107) n'y est plus, et la dernière sauvegarde a plus de 36 h. La
+  condition d'âge garde visibles les sauvegardes récentes d'un Proxmox que
+  mirador ne suit pas. Une phrase compte les masquées.
+- Bouton « **Ignorer** » sur chaque sauvegarde détectée (code 2FA, comme
+  « Ne pas surveiller ») ; liste des ignorées repliée, avec « Proposer à
+  nouveau ».
+
+### 238.3 Sauvegardes faites à la main (fw, nas)
+- Retour : fw et nas dans « Machines sans aucune sauvegarde connue » ;
+  leur configuration est sauvegardée à la main.
+- Bouton « **Sauvegarde manuelle** » sur ces machines : ce qui est
+  sauvegardé (texte libre), rappel tous les N jours (90 par défaut, 1 à
+  3650), case « faite aujourd'hui ». Code 2FA demandé (la machine sort de
+  la liste des machines sans sauvegarde).
+- Bloc « Sauvegardes manuelles » : dernière fois notée, « à refaire »
+  quand le délai est passé (ou jamais notée), bouton « **Sauvegardé
+  aujourd'hui** », « Modifier », « Retirer ». Les machines à refaire sont
+  dans le rapport de la semaine (« ✋ Sauvegarde manuelle à refaire »).
+- Pas d'alerte : un rappel dans la page et le rapport suffit pour une
+  tâche faite à la main tous les quelques mois.
+
+### 238.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Décodage côté serveur | marche avec les agents déjà installés ; aucun nom de tâche suivie ne change |
+| « aucune vue » seulement si d'autres tâches du même PBS sont lues | sans assistant root, aucune tâche n'est lue : pas de faux signal |
+| CT supprimé : âge > 36 h en plus | un PBS peut recevoir les sauvegardes d'un Proxmox non suivi |
+| Réglages dans `sauvegardes_couverture` (JSON, table `reglages`) | même endroit que « Ne pas surveiller » ; pas de nouvelle table |
+| Écarté : alerte pour une sauvegarde manuelle | rythme de plusieurs mois ; le rapport de la semaine suffit |
+
+### 238.5 Coût
+- Page Sauvegardes : une requête instantanée de plus (inventaire Proxmox,
+  déjà lu par la section des copies), quelques comparaisons. Rapport :
+  idem, une fois par semaine.
+- Base : quelques octets par machine ou sauvegarde réglée (au plus 5 000
+  de chaque).
+- Agent et collecteur : inchangés.
+
+### 238.6 Menaces
+- Formulaires réservés aux administrateurs, jeton CSRF ; « Ignorer » et
+  « Sauvegarde manuelle » demandent le code 2FA (ils réduisent ce qui est
+  surveillé) ; audit `sauvegarde_ignoree`, `sauvegarde_manuelle`.
+- Textes saisis bornés à 200 caractères, échappés par les gabarits.
+- Le décodage `\xHH` ne sert qu'à comparer des noms de datastores ; rien
+  n'est exécuté ni écrit sur disque avec.
+
+### 238.7 Tests
+`TestDesechapper`, `TestMaintenancePBS` (tiret échappé),
+`TestPageSauvegardes` (nettoyage S3 retrouvé, vérification « aucune
+vue »), `TestSauvegardesManuellesEtIgnorees` (CT 107 masqué, CT 105 et VM
+récente gardés, Ignorer / Proposer à nouveau, sauvegarde manuelle, rapport,
+délai dépassé, délai invalide refusé, Retirer), `TestInviteSupprime`,
+`TestClesTraduites`. Page vue dans Chromium : trois sections, aucune
+erreur de script.

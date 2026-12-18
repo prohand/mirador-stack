@@ -93,6 +93,7 @@ func (c *Console) texteRapportSauv(ctx context.Context, t time.Time) string {
 		ligneRapport(l, "⚠️ Durée ou taille inhabituelle :", nomsSauv(d.Lignes, sauvAttention)),
 		ligneRapport(l, "🖥️ VM ou machines sans copie récente :", nomsCopies(d.Copies)),
 		ligneRapport(l, "🚫 Sans aucune sauvegarde :", nomsSans(d)),
+		ligneRapport(l, "✋ Sauvegarde manuelle à refaire :", nomsManuelles(d.Manuelles)),
 		ligneRapport(l, "📦 Stockage à regarder :", nomsStockage(l, d.Stockages)),
 	}
 	tout := true
@@ -175,6 +176,18 @@ func nomsSans(d vueSauvegardes) []string {
 	return out
 }
 
+// nomsManuelles : machines sauvegardées à la main dont le rappel est passé
+// (SPEC § 238).
+func nomsManuelles(ms []machineManuelle) []string {
+	var out []string
+	for _, m := range ms {
+		if m.ARefaire {
+			out = append(out, strings.Trim(m.Nom+" · "+m.Quoi, " ·"))
+		}
+	}
+	return out
+}
+
 // nomsStockage : datastores presque pleins, pleins bientôt, ou dont la
 // vérification ou le nettoyage a échoué.
 func nomsStockage(l i18n.Langue, ss []stockageSauv) []string {
@@ -187,11 +200,23 @@ func nomsStockage(l i18n.Langue, ss []stockageSauv) []string {
 		if s.PleinBientot && s.PleinDans != "" {
 			pb = append(pb, i18n.Tf(l, "plein dans %s", s.PleinDans))
 		}
-		if s.Verif != nil && !s.Verif.OK {
+		switch {
+		case s.Verif == nil:
+		case s.Verif.Absent:
+			pb = append(pb, i18n.T(l, "aucune vérification vue"))
+		case !s.Verif.OK:
 			pb = append(pb, i18n.T(l, "vérification en échec"))
+		case s.Verif.Ancien:
+			pb = append(pb, i18n.T(l, "vérification ancienne"))
 		}
-		if s.GC != nil && !s.GC.OK {
+		switch {
+		case s.GC == nil:
+		case s.GC.Absent:
+			pb = append(pb, i18n.T(l, "aucun nettoyage vu"))
+		case !s.GC.OK:
 			pb = append(pb, i18n.T(l, "nettoyage en échec"))
+		case s.GC.Ancien:
+			pb = append(pb, i18n.T(l, "nettoyage ancien"))
 		}
 		if len(pb) > 0 {
 			out = append(out, s.Machine+" / "+s.Nom+" : "+strings.Join(pb, " · "))
