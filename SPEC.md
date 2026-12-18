@@ -17992,3 +17992,47 @@ sous 300 : à regarder, « au plus 230,0 Mo », anglais ; 230 Mio : OK),
 `TestModeles` (`entier`), `TestCorrectionOomKiller` (résumé d'origine
 corrigé, celui de l'utilisateur gardé, « 1 processus »). `TestMemoireGo`
 rendu indépendant de l'ordre des tests (nettoyage forcé avant lecture).
+
+## 240. Temps de calcul mesuré sur la 0.16.1 ; phrase du ramasse-miettes (retour du 18/12) **[Fait le 18/12, à valider]**
+
+### 240.1 Mesure chez l'utilisateur
+0.16.1, `GOMEMLIMIT` 230 Mio, `GOGC` 50, `mem_limit` 300m, 1 h 10 après
+le démarrage (page Santé) :
+
+| Part | 0.15.0 (18/12 matin) | 0.16.1 | Écart |
+|---|---|---|---|
+| Total | 5,4 % (5,5 % hors interface) | **3,8 %** | −1,6 point |
+| Ramasse-miettes | 2,8 % | 1,4 % | −1,4 |
+| Règles d'alerte | 1,5 % | 0,7 % | −0,8 |
+| Mesures reçues | — | 0,5 % | |
+| Logs | — | 0,5 % | |
+| Tâches de fond | — | 0,2 % | |
+| Interface | — | 0,1 % | |
+| Mémoire propre | 212,9 Mio | 224,7 Mio | +11,8 |
+
+Ligne « Ramasse-miettes » : 3,2 passages par minute, 124 Mo alloués par
+minute, 150 Mo de mémoire vivante, 35,3 Mo de marge, plafond 230 Mo,
+limite du conteneur 300 Mo. **Objectif < 5 % tenu**, sans toucher aux
+réglages mémoire. Les 52 Mio de fichiers de la base laissent juste la
+marge du § 239.
+
+### 240.2 Phrase corrigée
+- Avant : quand le plafond décide, la ligne disait toujours « le relever
+  espacerait les passages ». Avec 230 Mio sous 300m, c'est déjà le
+  maximum sûr (§ 239) : la phrase poussait à refaire l'essai du 18/12.
+- Après : si le plafond est au moins égal au conseillé pour la limite du
+  conteneur, la ligne dit « il est déjà au plus haut pour la limite du
+  conteneur, le relever demande d'augmenter aussi mem_limit ». Sinon
+  (limite plus large, ou inconnue) l'ancienne phrase reste.
+
+### 240.3 Coût
+Aucun : la limite était déjà lue pour le § 239 (même requête, déplacée
+avant le choix de la phrase).
+
+### 240.4 Menaces
+Aucune entrée nouvelle ; texte seul.
+
+### 240.5 Tests
+`TestSanteRamasseMiettesPlafondMax` : plafond 230 Mio qui décide, limite
+300 Mio → nouvelle phrase ; 512 Mio → ancienne phrase ; limite inconnue →
+ancienne phrase ; traduction anglaise présente.

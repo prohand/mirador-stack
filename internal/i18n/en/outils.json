@@ -846,5 +846,6 @@
   "marge avant nettoyage": "room before cleanup",
   "plafond (GOMEMLIMIT)": "cap (GOMEMLIMIT)",
   "limite du conteneur": "container limit",
-  "GOMEMLIMIT trop près de la limite du conteneur, le noyau peut tuer le serveur (au plus": "GOMEMLIMIT too close to the container limit, the kernel may kill the server (at most"
+  "GOMEMLIMIT trop près de la limite du conteneur, le noyau peut tuer le serveur (au plus": "GOMEMLIMIT too close to the container limit, the kernel may kill the server (at most",
+  "nettoyage de la mémoire de Go, sur 15 min : le plafond GOMEMLIMIT réduit la marge ; il est déjà au plus haut pour la limite du conteneur, le relever demande d'augmenter aussi mem_limit": "Go memory cleanup, over 15 min: the GOMEMLIMIT cap shrinks the room left; it is already at the highest safe value for the container limit, raising it also requires raising mem_limit"
 }

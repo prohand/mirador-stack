@@ -3836,6 +3836,23 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 2. Temps de calcul de la 0.16.0 avec 230 Mio : toujours à me copier
    (1 h 05 après le démarrage).
 
+## Temps de calcul mesuré sur la 0.16.1 ; phrase du ramasse-miettes (SPEC § 240) **[À valider]**
+
+- Mesure du 18/12, 1 h 10 après le démarrage de la 0.16.1 (230 Mio,
+  GOGC 50, 300m) : **3,8 %** (objectif < 5 % tenu ; 5,4 % en 0.15.0).
+  Ramasse-miettes 1,4 % (2,8 avant), règles 0,7 % (1,5 avant), mesures
+  0,5 %, logs 0,5 %, fond 0,2 %, interface 0,1 %.
+- Ramasse-miettes : 3,2 passages/min, 124 Mo alloués/min, vivant 150 Mo,
+  marge 35,3 Mo. Mémoire propre 224,7 Mio (212,9 en 0.15.0).
+- Phrase corrigée : avec un plafond déjà au maximum sûr pour la limite du
+  conteneur, la ligne dit « le relever demande d'augmenter aussi
+  mem_limit » au lieu de « le relever espacerait les passages ».
+- Coût : nul. Tests : suite complète verte.
+- Pas de version publiée pour ça : part avec la prochaine.
+
+À vérifier chez toi après la prochaine mise à jour du serveur :
+1. Santé › « Ramasse-miettes » : la phrase parle de `mem_limit`.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
