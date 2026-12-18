@@ -15,6 +15,7 @@ import (
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/certsyslog"
+	"mirador-stack/internal/server/charge"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
@@ -282,6 +283,9 @@ func (c *Console) lignesServeur(ctx context.Context, t time.Time, sondes []essai
 	srv(l)
 
 	if l, ok := c.ligneCalcul(ctx, t); ok {
+		srv(l)
+	}
+	if l, ok := c.ligneRamasseMiettes(ctx, t); ok {
 		srv(l)
 	}
 
@@ -1014,6 +1018,49 @@ func (c *Console) ligneCalcul(ctx context.Context, t time.Time) (ligneSante, boo
 	sort.Slice(parts, func(i, j int) bool { return parts[i].v > parts[j].v })
 	for _, p := range parts {
 		l.Chiffres = append(l.Chiffres, chiffreSante{pct(p.v), p.nom})
+	}
+	return l, true
+}
+
+// Textes de la ligne « Ramasse-miettes » (SPEC § 237).
+const (
+	sousRamasse        = "nettoyage de la mémoire de Go, sur 15 min : moins il reste de marge avant le nettoyage, plus il passe souvent"
+	sousRamassePlafond = "nettoyage de la mémoire de Go, sur 15 min : le plafond GOMEMLIMIT réduit la marge ; le relever espacerait les passages"
+)
+
+// ligneRamasseMiettes : pourquoi le ramasse-miettes prend du temps de calcul
+// (SPEC § 237, 2,8 % d'un cœur vu le 18/12). Son coût dépend de deux
+// choses : la mémoire allouée par minute, et la marge laissée avant chaque
+// nettoyage (objectif du tas moins mémoire vivante). Quand GOMEMLIMIT
+// décide de cette marge, la phrase le dit. Ligne d'information : l'objectif
+// de temps de calcul est jugé par la ligne au-dessus.
+func (c *Console) ligneRamasseMiettes(ctx context.Context, t time.Time) (ligneSante, bool) {
+	vivant, ok := c.une(ctx, `mirador_go_tas_vivant_octets{job="mirador"}`, t)
+	if !ok || vivant <= 0 {
+		return ligneSante{}, false // ancien serveur : séries pas encore écrites
+	}
+	objectif, _ := c.une(ctx, `mirador_go_tas_objectif_octets{job="mirador"}`, t)
+	plafond, _ := c.une(ctx, `mirador_go_plafond_octets{job="mirador"}`, t)
+	gogc, _ := c.une(ctx, `mirador_go_gogc_pourcent{job="mirador"}`, t)
+	l := ligneSante{Etat: "ok", Icone: "cpu", Nom: "Ramasse-miettes", Sous: sousRamasse}
+	g := charge.MemoireGo{Vivant: uint64(vivant), Objectif: uint64(objectif), GOGC: uint64(gogc)}
+	if g.PlafondDecide() {
+		l.Sous = sousRamassePlafond
+	}
+	un := func(v float64) string { return strings.Replace(strconv.FormatFloat(v, 'f', 1, 64), ".", ",", 1) }
+	if v, ok := c.une(ctx, `60 * rate(mirador_go_nettoyages_total{job="mirador"}[15m])`, t); ok {
+		l.Chiffres = append(l.Chiffres, chiffreSante{un(v), "passages par minute"})
+	}
+	if v, ok := c.une(ctx, `60 * rate(mirador_go_alloue_octets_total{job="mirador"}[15m])`, t); ok {
+		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(v)), "alloués par minute"})
+	}
+	l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(vivant)), "mémoire vivante"})
+	if objectif > vivant {
+		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(objectif - vivant)), "marge avant nettoyage"})
+	}
+	// Plafond absent : Go donne la plus grande valeur possible (pas affichée).
+	if plafond > 0 && plafond < 1<<50 {
+		l.Chiffres = append(l.Chiffres, chiffreSante{tailleLisible(int64(plafond)), "plafond (GOMEMLIMIT)"})
 	}
 	return l, true
 }

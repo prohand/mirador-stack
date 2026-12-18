@@ -64,3 +64,47 @@ func CPUGC() time.Duration {
 	}
 	return time.Duration(s[0].Value.Float64() * float64(time.Second))
 }
+
+// MemoireGo : état du ramasse-miettes (SPEC § 237). Le 18/12, il prenait
+// 2,8 % d'un cœur sur le VPS sans qu'on sache pourquoi : ces chiffres disent
+// combien de mémoire reste vivante, quelle marge Go laisse avant le
+// prochain nettoyage, et si c'est le plafond GOMEMLIMIT qui la réduit.
+type MemoireGo struct {
+	Vivant   uint64  // tas vivant après le dernier nettoyage, octets
+	Objectif uint64  // taille du tas qui déclenche le prochain nettoyage, octets
+	Plafond  uint64  // GOMEMLIMIT, octets (très grand si absent)
+	GOGC     uint64  // pourcentage GOGC (100 par défaut)
+	Passages uint64  // nombre de nettoyages depuis le démarrage
+	Alloue   float64 // octets alloués depuis le démarrage
+}
+
+// LireMemoireGo lit l'état du ramasse-miettes (runtime/metrics, sans arrêt
+// du programme ; quelques microsecondes).
+func LireMemoireGo() MemoireGo {
+	s := []metrics.Sample{
+		{Name: "/gc/heap/live:bytes"},
+		{Name: "/gc/heap/goal:bytes"},
+		{Name: "/gc/gomemlimit:bytes"},
+		{Name: "/gc/gogc:percent"},
+		{Name: "/gc/cycles/total:gc-cycles"},
+		{Name: "/gc/heap/allocs:bytes"},
+	}
+	metrics.Read(s)
+	u := func(i int) uint64 {
+		if s[i].Value.Kind() != metrics.KindUint64 {
+			return 0
+		}
+		return s[i].Value.Uint64()
+	}
+	return MemoireGo{Vivant: u(0), Objectif: u(1), Plafond: u(2), GOGC: u(3), Passages: u(4), Alloue: float64(u(5))}
+}
+
+// PlafondDecide : vrai si GOMEMLIMIT réduit la marge (le nettoyage suivant
+// arrive avant ce que GOGC seul permettrait, à 3 % près).
+func (m MemoireGo) PlafondDecide() bool {
+	if m.Vivant == 0 || m.GOGC == 0 {
+		return false
+	}
+	selonGOGC := float64(m.Vivant) * (1 + float64(m.GOGC)/100)
+	return float64(m.Objectif) < 0.97*selonGOGC
+}

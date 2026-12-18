@@ -3776,6 +3776,48 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 5. Trafic web › Requêtes : méthode, chemin et client en couleur.
 6. Si un format est mal coloré, colle-moi la ligne (sans secret).
 
+## Temps de calcul : ramasse-miettes mesuré, règles relues moins souvent (SPEC § 237) **[À valider]**
+
+- Vu le 18/12 : 5,5 % sur 1 h hors interface ; ramasse-miettes 2,8 %,
+  devenu la première part. Mémoire propre 212,9 Mio pour un plafond de
+  230 Mio : ~17 Mio de marge, donc des nettoyages très fréquents.
+- Page Santé : nouvelle ligne « Ramasse-miettes » (passages par minute,
+  mémoire allouée par minute, mémoire vivante, marge, plafond) ; elle dit
+  si le plafond `GOMEMLIMIT` réduit la marge.
+- Règles qui attendent 5 min ou plus : relues au plus chaque minute (2 min
+  au plus lent). Retard ajouté : 1 min 30 au pire.
+- Mesure (banc 50 machines) : règles 0,45 → **0,25 %** d'un cœur, mémoire
+  allouée 50 → **28 Mo/min**. RAM : 6 séries de plus.
+- Essai en cours chez l'utilisateur : `GOMEMLIMIT: 260MiB` (18/12).
+- Tests : suite complète verte.
+
+À vérifier chez toi après la mise à jour (attendre 1 h 05) :
+1. Santé › « Temps de calcul » : chiffre « hors interface » sous 5 % ?
+   Me copier la ligne.
+2. Santé › « Ramasse-miettes » : me copier les 5 chiffres et la phrase.
+
+## Sauvegardes : S3, CT supprimé, sauvegardes manuelles (SPEC § 238) **[À valider]**
+
+- S3 : Vérification et Nettoyage à « — » car PBS écrit `s3\x2doffsite`
+  (tiret codé) dans l'identifiant des tâches. Décodé côté serveur : pas de
+  mise à jour d'agent. Entretien absent (« aucune vue ») ou ancien
+  (vérification > 35 j, nettoyage > 8 j) signalé, aussi dans le rapport.
+- CT 107 : sauvegarde d'une VM ou d'un CT supprimé masquée d'office (plus
+  dans Proxmox, dernière > 36 h) ; bouton « Ignorer » sur les détectées.
+- fw, nas : bouton « Sauvegarde manuelle » (quoi, rappel tous les N
+  jours), bloc « Sauvegardes manuelles » avec « Sauvegardé aujourd'hui » ;
+  à refaire : dans le rapport de la semaine.
+- Coût : une requête de plus à l'affichage de la page ; agent inchangé.
+- Tests : suite complète verte.
+
+À vérifier chez toi après la mise à jour du serveur :
+1. Stockage : s3-offsite et next-offsite ont un « Nettoyage » OK ; la
+   « Vérification » apparaît après le samedi (ou « aucune vue » si elle
+   n'a jamais tourné).
+2. « backup NasOullins:ct-107 » n'est plus proposée ; phrase « Masquées,
+   VM ou CT supprimés : 1 ».
+3. fw et nas : « Sauvegarde manuelle », puis « Sauvegardé aujourd'hui ».
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -17747,3 +17747,183 @@ le résumé de la semaine) ; il cite des noms de VM et de machines, comme
 les alertes. Réglage modifiable par un administrateur seulement (jeton
 CSRF, sans secret, pas de code 2FA, comme le résumé). Pas de nouvelle
 entrée réseau ni de nouvelle donnée stockée hormis le réglage.
+
+## 237. Temps de calcul : ramasse-miettes mesuré, règles lentes relues moins souvent (retour du 18/12) **[Fait le 18/12, à valider]**
+
+Mesure du VPS (carte « Temps de calcul », 18/12, 0.15.0, en marche depuis
+10 h 50) : **5,5 % d'un cœur sur 1 h hors interface** (objectif 5 %).
+Ramasse-miettes 2,8 % (2,5 % le 15/12), règles d'alerte 1,5 % (2,2 %),
+mesures 0,6 %, logs 0,5 % (0,9 %), tâches de fond 0,3 %. Le § 222 a fait
+baisser les règles ; le ramasse-miettes est devenu la première part.
+Mémoire propre : 212,9 Mio pour `GOMEMLIMIT` à 230 Mio.
+
+### 237.1 Cause probable
+- Go nettoie la mémoire quand le tas atteint son « objectif ». Avec
+  `GOGC=50`, l'objectif est la mémoire vivante + 50 % ; mais il ne peut
+  pas dépasser `GOMEMLIMIT`. Avec ~213 Mio utilisés pour 230 Mio de
+  plafond, il ne reste que ~17 Mio de marge : un nettoyage tous les
+  ~17 Mio alloués, chacun parcourant toute la mémoire vivante.
+- Les règles allouent ~48 Mo par tour sur le banc : plusieurs passages
+  du ramasse-miettes par minute rien que pour elles.
+- Le serveur ne publiait ni la mémoire vivante ni le nombre de passages :
+  impossible de le prouver depuis la page. D'où 237.2.
+
+### 237.2 Ramasse-miettes mesuré (page Santé)
+- 6 séries internes de plus, écrites chaque minute (`runtime/metrics`,
+  sans arrêt du programme) : `mirador_go_tas_vivant_octets`,
+  `mirador_go_tas_objectif_octets`, `mirador_go_plafond_octets`,
+  `mirador_go_gogc_pourcent`, `mirador_go_nettoyages_total`,
+  `mirador_go_alloue_octets_total`.
+- Nouvelle ligne « Ramasse-miettes » sous « Temps de calcul » : passages
+  par minute, mémoire allouée par minute (15 min), mémoire vivante, marge
+  avant nettoyage (objectif − vivant), plafond. Quand le plafond réduit
+  la marge (objectif à moins de 97 % de ce que GOGC seul permettrait), la
+  phrase le dit : « le plafond GOMEMLIMIT réduit la marge ; le relever
+  espacerait les passages ».
+- Ligne d'information seulement (pas d'état « à regarder ») : l'objectif
+  reste jugé par la ligne « Temps de calcul ».
+
+### 237.3 Règles qui attendent 5 min ou plus : relues au plus chaque minute
+- Mesure de la mémoire allouée règle par règle sur le banc (nouveau test
+  `TestBancAllocParRegle`, `BANC_ALERTES=1`) : 50 Mo par minute, dont
+  **62 % pour trois règles de services systemd** (ServiceSystemdEnEchec
+  15 Mo/min, ServiceRedemarreEnBoucle 8, ServiceAutomatiqueArrete 7,5).
+  Elles lisent une série par service et par machine (10 000 sur le banc)
+  toutes les 30 s. Le coût est dans PromQL (tables par série), pas dans
+  mirador.
+- Or l'agent n'envoie l'état des services que chaque minute (redémarrages
+  et « activé mais arrêté » toutes les 5 min), et ces règles attendent
+  déjà 5 à 10 min avant d'alerter.
+- Nouveau : une règle qui attend **5 min ou plus** est relue **au plus
+  chaque minute**, et jamais plus lentement que **2 min** (un sixième de
+  son attente entre les deux). Attente 5 min : 1 min ; 10 min : 1 min 30 ;
+  15 min et plus : 2 min. Le § 222 (fenêtre de 6 h et plus, attente de
+  15 min et plus : jusqu'à 5 min) ne change pas.
+- Retard ajouté : 30 s à 1 min 30 au pire, sur une attente d'au moins
+  5 min. Les règles sans attente ou à attente courte (AgentMuet, pics,
+  `lag(`) gardent leur rythme. Un intervalle choisi plus long est gardé.
+- Sur les règles du banc (72 importées + mirador) : 60 règles passent à
+  un rythme plus lent (liste dans `TestIntervalleEffectifReglesReelles`).
+
+### 237.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Mesurer avant de toucher `GOMEMLIMIT` | le plafond est un réglage de l'utilisateur (compose du VPS) ; la ligne dit s'il est en cause |
+| Rythme selon l'attente, pas selon la règle | aucune règle à modifier ; les règles importées et celles de l'utilisateur en profitent |
+| Plancher d'1 min | rythme d'envoi des agents : relire plus souvent revoit les mêmes données |
+| Plafond de 2 min (fenêtres courtes) | retard faible et borné ; le § 222 garde 5 min pour les fenêtres longues |
+| Écarté : modifier PromQL (tables allouées par série) | bibliothèque Prometheus, pas à nous ; gain incertain |
+| Écarté : ne plus stocker les états de service à 0 | casserait la page des services et l'absence « pas de donnée » |
+
+### 237.5 Coût (mesuré)
+| | Avant | Après |
+|---|---|---|
+| Règles, banc 50 machines (`BANC_ALERTES=1`) | 0,45 % d'un cœur | **0,25 %** (−44 %) |
+| Mémoire allouée par les règles | 50,1 Mo/min | **27,6 Mo/min** (−45 %) |
+| Lecture de l'état du ramasse-miettes | — | quelques µs par minute, 6 séries |
+| Page Santé | — | 7 requêtes instantanées de plus (même base, déjà en cache) |
+
+Attendu sur le VPS : règles et ramasse-miettes en baisse ; avec
+`GOMEMLIMIT` à 260 Mio (essai de l'utilisateur, 18/12), marge ~3 fois
+plus grande, donc ~3 fois moins de passages pour la même mémoire allouée.
+
+### 237.6 Menaces
+- Rien de nouveau exposé : chiffres de mémoire du serveur, sur la page
+  Santé déjà réservée aux comptes qui la voient.
+- Préfixe `mirador_go_` réservé au serveur (`reserves.go`) : un agent ou
+  un équipement ne peut pas écrire de fausses valeurs dans ces séries.
+- Une alerte qui attend 5 min ou plus peut partir jusqu'à 1 min 30 plus
+  tard ; les alertes rapides ne changent pas.
+
+### 237.7 Tests
+`TestIntervalleEffectif` (5 cas de plus : attente 4, 5, 10 min, sans
+attente, intervalle choisi gardé), `TestIntervalleEffectifReglesReelles`
+(AgentMuet et `lag(` jamais ralenties), `TestMemoireGo` (lecture, plafond
+qui décide ou non, GOGC éteint), `TestSanteRamasseMiettes` (chiffres,
+deux phrases, ligne absente sans séries), `TestClesTraduites`, métriques
+internes écrites (`services_attendus_test.go`).
+
+## 238. Sauvegardes : vérification des datastores S3, CT supprimé, sauvegardes manuelles (retours du 18/12) **[Fait le 18/12, à valider]**
+
+### 238.1 Vérification et nettoyage vides sur les datastores S3
+- Retour : « Stockage des sauvegardes », colonnes Vérification et
+  Nettoyage à « — » pour `next-offsite` et `s3-offsite`, alors que PBS a
+  bien des tâches (vérification le samedi, nettoyage chaque jour à 5 h ;
+  sorties de `verify-job list` et `garbage-collection status` collées par
+  l'utilisateur).
+- Cause : PBS écrit l'identifiant des tâches à la manière de systemd :
+  `garbage_collection:s3\x2doffsite`. L'agent ne décodait que `\x3a`
+  (« : »). Le datastore lu était donc `s3\x2doffsite`, différent de
+  `s3-offsite`. NasOullins (sans tiret) n'était pas touché.
+- Correction côté serveur (`taches.Desechapper`, dans `MaintenancePBS`) :
+  tous les `\xHH` sont décodés. Pas besoin de mettre à jour les agents ;
+  le nom des tâches déjà suivies ne change pas (il sert de clé).
+- Nouveau : **entretien absent ou ancien signalé**. Sur un serveur PBS
+  dont mirador lit les tâches (au moins une vue), un datastore sans
+  vérification ou sans nettoyage affiche « aucune vue » (orange). Une
+  vérification de plus de **35 jours** ou un nettoyage de plus de
+  **8 jours** affiche « ancienne » (orange). Le rapport de la semaine le
+  dit aussi (« aucune vérification vue », « vérification ancienne »…).
+- Seuils : vérification souvent chaque semaine, PBS revérifie après 30 j
+  (« outdated-after ») ; nettoyage chaque jour, chaque semaine au plus
+  lent.
+
+### 238.2 Sauvegarde d'un CT supprimé (CT 107)
+- Retour : « backup NasOullins:ct-107 », échec il y a 23 j, toujours
+  proposée dans « Détectées, pas encore suivies » alors que le CT est
+  supprimé.
+- Masquée d'office si : Proxmox est suivi (inventaire non vide), le
+  numéro (107) n'y est plus, et la dernière sauvegarde a plus de 36 h. La
+  condition d'âge garde visibles les sauvegardes récentes d'un Proxmox que
+  mirador ne suit pas. Une phrase compte les masquées.
+- Bouton « **Ignorer** » sur chaque sauvegarde détectée (code 2FA, comme
+  « Ne pas surveiller ») ; liste des ignorées repliée, avec « Proposer à
+  nouveau ».
+
+### 238.3 Sauvegardes faites à la main (fw, nas)
+- Retour : fw et nas dans « Machines sans aucune sauvegarde connue » ;
+  leur configuration est sauvegardée à la main.
+- Bouton « **Sauvegarde manuelle** » sur ces machines : ce qui est
+  sauvegardé (texte libre), rappel tous les N jours (90 par défaut, 1 à
+  3650), case « faite aujourd'hui ». Code 2FA demandé (la machine sort de
+  la liste des machines sans sauvegarde).
+- Bloc « Sauvegardes manuelles » : dernière fois notée, « à refaire »
+  quand le délai est passé (ou jamais notée), bouton « **Sauvegardé
+  aujourd'hui** », « Modifier », « Retirer ». Les machines à refaire sont
+  dans le rapport de la semaine (« ✋ Sauvegarde manuelle à refaire »).
+- Pas d'alerte : un rappel dans la page et le rapport suffit pour une
+  tâche faite à la main tous les quelques mois.
+
+### 238.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Décodage côté serveur | marche avec les agents déjà installés ; aucun nom de tâche suivie ne change |
+| « aucune vue » seulement si d'autres tâches du même PBS sont lues | sans assistant root, aucune tâche n'est lue : pas de faux signal |
+| CT supprimé : âge > 36 h en plus | un PBS peut recevoir les sauvegardes d'un Proxmox non suivi |
+| Réglages dans `sauvegardes_couverture` (JSON, table `reglages`) | même endroit que « Ne pas surveiller » ; pas de nouvelle table |
+| Écarté : alerte pour une sauvegarde manuelle | rythme de plusieurs mois ; le rapport de la semaine suffit |
+
+### 238.5 Coût
+- Page Sauvegardes : une requête instantanée de plus (inventaire Proxmox,
+  déjà lu par la section des copies), quelques comparaisons. Rapport :
+  idem, une fois par semaine.
+- Base : quelques octets par machine ou sauvegarde réglée (au plus 5 000
+  de chaque).
+- Agent et collecteur : inchangés.
+
+### 238.6 Menaces
+- Formulaires réservés aux administrateurs, jeton CSRF ; « Ignorer » et
+  « Sauvegarde manuelle » demandent le code 2FA (ils réduisent ce qui est
+  surveillé) ; audit `sauvegarde_ignoree`, `sauvegarde_manuelle`.
+- Textes saisis bornés à 200 caractères, échappés par les gabarits.
+- Le décodage `\xHH` ne sert qu'à comparer des noms de datastores ; rien
+  n'est exécuté ni écrit sur disque avec.
+
+### 238.7 Tests
+`TestDesechapper`, `TestMaintenancePBS` (tiret échappé),
+`TestPageSauvegardes` (nettoyage S3 retrouvé, vérification « aucune
+vue »), `TestSauvegardesManuellesEtIgnorees` (CT 107 masqué, CT 105 et VM
+récente gardés, Ignorer / Proposer à nouveau, sauvegarde manuelle, rapport,
+délai dépassé, délai invalide refusé, Retirer), `TestInviteSupprime`,
+`TestClesTraduites`. Page vue dans Chromium : trois sections, aucune
+erreur de script.

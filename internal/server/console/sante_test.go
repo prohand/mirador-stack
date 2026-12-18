@@ -4,6 +4,7 @@ package console
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -159,6 +160,52 @@ func TestSanteTempsDeCalcul(t *testing.T) {
 	}
 	if c := l.Chiffres[3]; c.Legende != "interface" {
 		t.Errorf("ordre : %+v", l.Chiffres)
+	}
+}
+
+// SPEC § 237 : ligne « Ramasse-miettes » (passages, mémoire allouée,
+// vivante, marge, plafond) ; phrase différente quand GOMEMLIMIT réduit la
+// marge ; absente tant que les séries n'existent pas (ancien serveur).
+func TestSanteRamasseMiettes(t *testing.T) {
+	b := nouveauBanc(t)
+	if _, ok := b.c.ligneRamasseMiettes(t.Context(), b.h.maintenant()); ok {
+		t.Fatal("ligne affichée sans séries")
+	}
+	const mio = 1 << 20
+	serie := func(nom string, f func(k int) float64) serieTest {
+		return serieTest{[]string{"__name__", nom, "instance", "mirador-server", "job", "mirador"}, f}
+	}
+	fixe := func(v float64) func(int) float64 { return func(int) float64 { return v } }
+	for _, x := range []struct {
+		nom      string
+		objectif float64
+		sous     string
+	}{
+		{"plafond qui décide", 217 * mio, sousRamassePlafond},
+		{"GOGC qui décide", 300 * mio, sousRamasse},
+	} {
+		t.Run(x.nom, func(t *testing.T) {
+			b := nouveauBanc(t)
+			b.metriquesSimulees(t, []serieTest{
+				serie("mirador_go_tas_vivant_octets", fixe(200*mio)),
+				serie("mirador_go_tas_objectif_octets", fixe(x.objectif)),
+				serie("mirador_go_plafond_octets", fixe(230*mio)),
+				serie("mirador_go_gogc_pourcent", fixe(50)),
+				// Points toutes les 30 s : 2 passages et 24 Mio par minute.
+				serie("mirador_go_nettoyages_total", func(k int) float64 { return float64(k) }),
+				serie("mirador_go_alloue_octets_total", func(k int) float64 { return float64(k) * 12 * mio }),
+			})
+			l, ok := b.c.ligneRamasseMiettes(t.Context(), b.h.maintenant())
+			if !ok || l.Sous != x.sous || l.Etat != "ok" {
+				t.Fatalf("ligne : %+v", l)
+			}
+			veut := []chiffreSante{{"2,0", "passages par minute"}, {"24,0 Mo", "alloués par minute"},
+				{"200,0 Mo", "mémoire vivante"}, {tailleLisible(int64(x.objectif) - 200*mio), "marge avant nettoyage"},
+				{"230,0 Mo", "plafond (GOMEMLIMIT)"}}
+			if fmt.Sprint(l.Chiffres) != fmt.Sprint(veut) {
+				t.Errorf("chiffres : %v, attendu %v", l.Chiffres, veut)
+			}
+		})
 	}
 }
 

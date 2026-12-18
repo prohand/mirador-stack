@@ -144,6 +144,9 @@ func TestMaintenancePBS(t *testing.T) {
 		"verificationjob store1:v-1a2b": {EntretienVerif, "store1"},
 		"verify s3-offsite":             {EntretienVerif, "s3-offsite"},
 		"prunejob local:p-9":            {EntretienElagage, "local"},
+		// Vu chez l'utilisateur le 18/12 (SPEC § 238) : tiret échappé par PBS.
+		`garbage_collection s3\x2doffsite`:                {EntretienGC, "s3-offsite"},
+		`verificationjob next\x2doffsite:v-1a442c21-7a2c`: {EntretienVerif, "next-offsite"},
 	} {
 		g, ds, ok := MaintenancePBS(nom)
 		if !ok || g != attendu[0] || ds != attendu[1] {
@@ -152,5 +155,17 @@ func TestMaintenancePBS(t *testing.T) {
 	}
 	if _, _, ok := MaintenancePBS("backup store1:vm/100"); ok {
 		t.Error("backup pris pour de l'entretien")
+	}
+}
+
+// SPEC § 238 : échappement à la manière de systemd.
+func TestDesechapper(t *testing.T) {
+	for brut, attendu := range map[string]string{
+		`s3\x2doffsite`: "s3-offsite", "NasOullins": "NasOullins", `a\x3ab`: "a:b",
+		`fin\x2`: `fin\x2`, `\xZZ`: `\xZZ`, "": "",
+	} {
+		if got := Desechapper(brut); got != attendu {
+			t.Errorf("%q : %q, attendu %q", brut, got, attendu)
+		}
 	}
 }

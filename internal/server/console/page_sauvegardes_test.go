@@ -65,6 +65,10 @@ func TestPageSauvegardes(t *testing.T) {
 		{et("mirador_tache_code", "instance", "pbs1", "source", "pbs", "tache", "garbage_collection principal"), constante(0)},
 		{et("mirador_tache_fin_timestamp_seconds", "instance", "pbs1", "source", "pbs", "tache", "verificationjob principal:v-1"), constante(fin)},
 		{et("mirador_tache_code", "instance", "pbs1", "source", "pbs", "tache", "verificationjob principal:v-1"), constante(1)},
+		// Nettoyage de s3-offsite : PBS échappe le tiret (« s3\x2doffsite »,
+		// vu chez l'utilisateur le 18/12, SPEC § 238) ; pas de vérification.
+		{et("mirador_tache_fin_timestamp_seconds", "instance", "pbs1", "source", "pbs", "tache", `garbage_collection s3\x2doffsite`), constante(fin)},
+		{et("mirador_tache_code", "instance", "pbs1", "source", "pbs", "tache", `garbage_collection s3\x2doffsite`), constante(0)},
 		// Groupes PBS (dernière copie par VM, SPEC § 236.10) : vm/101 dans
 		// deux datastores, ct/105 en retard (2 jours), host/nas à jour.
 		{et("mirador_pbs_groupe_derniere_timestamp_seconds", "instance", "pbs1", "datastore", "principal", "groupe", "vm/101"), constante(fin)},
@@ -115,6 +119,12 @@ func TestPageSauvegardes(t *testing.T) {
 	if i := strings.Index(page, "<strong>pbs1 / principal"); i < 0 || !strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille erreur">en échec</span>`) ||
 		!strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille ok">OK</span>`) {
 		t.Error("stockage : vérification et nettoyage absents de la ligne du datastore")
+	}
+	// Ligne « s3-offsite » (SPEC § 238) : nettoyage retrouvé malgré le tiret
+	// échappé, vérification jamais vue signalée.
+	if i := strings.Index(page, "<strong>pbs1 / s3-offsite"); i < 0 || !strings.Contains(page[i:min(len(page), i+1500)], `<span class="pastille ok">OK</span>`) ||
+		!strings.Contains(page[i:min(len(page), i+1500)], `>aucune vue</span>`) {
+		t.Error("stockage S3 : nettoyage non retrouvé ou vérification absente non signalée")
 	}
 	for _, absent := range []string{"garbage_collection", "verificationjob"} {
 		if strings.Contains(page, absent) {

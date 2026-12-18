@@ -70,6 +70,10 @@ func TestServicesAttendusSeulementSiLaMachineRepond(t *testing.T) {
 	for expr, attendu := range map[string]int{
 		`mirador_serveur_cpu_secondes_total`: 1, `mirador_serveur_cpu_gc_secondes_total`: 1,
 		`mirador_serveur_temps_secondes_total`: 5, `mirador_processus_anon_octets > 0`: 1,
+		// Ramasse-miettes (SPEC § 237).
+		`mirador_go_tas_vivant_octets > 0`: 1, `mirador_go_tas_objectif_octets > 0`: 1,
+		`mirador_go_plafond_octets > 0`: 1, `mirador_go_gogc_pourcent`: 1,
+		`mirador_go_nettoyages_total`: 1, `mirador_go_alloue_octets_total > 0`: 1,
 	} {
 		if n := compter(expr); n != attendu {
 			t.Errorf("%s : %d série(s), %d attendue(s)", expr, n, attendu)

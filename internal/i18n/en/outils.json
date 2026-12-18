@@ -836,5 +836,13 @@
   "Changer les filtres ci-dessous puis Chercher : la recherche affichée remplace celle enregistrée.": "Change the filters below then Search: the displayed search replaces the saved one.",
   "recherche modifiée": "search updated",
   "Coloration": "Colors",
-  "Message JSON, mis en forme": "JSON message, formatted"
+  "Message JSON, mis en forme": "JSON message, formatted",
+  "Ramasse-miettes": "Garbage collector",
+  "nettoyage de la mémoire de Go, sur 15 min : moins il reste de marge avant le nettoyage, plus il passe souvent": "Go memory cleanup, over 15 min: the less room left before a cleanup, the more often it runs",
+  "nettoyage de la mémoire de Go, sur 15 min : le plafond GOMEMLIMIT réduit la marge ; le relever espacerait les passages": "Go memory cleanup, over 15 min: the GOMEMLIMIT cap shrinks the room left; raising it would space out the runs",
+  "passages par minute": "runs per minute",
+  "alloués par minute": "allocated per minute",
+  "mémoire vivante": "live memory",
+  "marge avant nettoyage": "room before cleanup",
+  "plafond (GOMEMLIMIT)": "cap (GOMEMLIMIT)"
 }
