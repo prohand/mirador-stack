@@ -248,5 +248,12 @@
   "Carte du monde des requêtes par pays": "World map of requests by country",
   "requête(s)": "request(s)",
   "pays : %d": "countries: %d",
-  "adresses privées non comptées ; nombres minimums, comme les classements": "private addresses not counted; minimum numbers, like the rankings"
+  "adresses privées non comptées ; nombres minimums, comme les classements": "private addresses not counted; minimum numbers, like the rankings",
+  "clic : ses requêtes en direct": "click: its requests live",
+  "Vos serveurs": "Your servers",
+  "vos serveurs": "your servers",
+  "clic sur un pays : ses requêtes en direct": "click a country: its requests live",
+  "Carte du monde des requêtes par pays, en direct": "Live world map of requests by country",
+  "requêtes de la seconde": "requests this second",
+  "d'après les 10 clients les plus actifs de chaque machine, chaque seconde": "from the 10 busiest clients of each machine, every second"
 }

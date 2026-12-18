@@ -5,6 +5,7 @@ package console
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/server/traficweb"
@@ -34,11 +35,10 @@ type classementsTW struct {
 	Listes []listeClassTW
 	Vide   bool
 	Erreur string
-	// Carte du monde des requêtes par pays (SPEC § 242) : même fond que
-	// celle des flux bloqués, dessinée côté serveur, sans script.
-	Carte        []paysVue
-	Bord, Grille string
-	NbPays       int
+	// Carte du monde des requêtes par pays (SPEC § 242) ; nil : aucun pays.
+	Monde *carteTWVue
+	// LienPays : page Requêtes HTTP, à compléter par le code du pays.
+	LienPays string
 }
 
 // parListeTW : lignes montrées par classement.
@@ -132,32 +132,14 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 	ajout(q.T("Pays"), traficweb.ListePays, remPays, func(x traficweb.Classement) entreeClassTW {
 		return entreeClassTW{Nom: x.Nom, Drapeau: drapeau(x.Nom)}
 	})
-	carteTW(k, cp.Pays)
+	k.Monde = carteHeuresTW(q.l, cp.Pays, c.maisonCarte(ctx))
+	k.LienPays = d.Onglet.LienRequetes + "?pays="
+	if strings.Contains(d.Onglet.LienRequetes, "?") {
+		k.LienPays = d.Onglet.LienRequetes + "&pays="
+	}
 	ajout(q.T("Logiciels"), traficweb.ListeLogiciels, "", simple)
 	ajout(q.T("Codes"), traficweb.ListeCodes, "", simple)
 	return k
-}
-
-// carteTW : carte du monde des requêtes par pays (SPEC § 242). Rien sans
-// pays reçu (GeoIP coupée : le classement « Pays » dit comment l'activer).
-func carteTW(k *classementsTW, pays []traficweb.Classement) {
-	par := make(map[string]int, len(pays))
-	for _, x := range pays {
-		if codePaysTW(x.Nom) && x.N > 0 {
-			par[x.Nom] += int(min(x.N, 1<<31-1))
-		}
-	}
-	if len(par) == 0 {
-		return
-	}
-	k.Carte = carteFlux(par)
-	k.Bord, k.Grille = bordCarte, grilleCarte
-	k.NbPays = len(par)
-}
-
-// codePaysTW : code ISO à deux lettres majuscules.
-func codePaysTW(s string) bool {
-	return len(s) == 2 && s[0] >= 'A' && s[0] <= 'Z' && s[1] >= 'A' && s[1] <= 'Z'
 }
 
 // postMasquerTW : « Masquer aussi l'historique » (SPEC § 219.10) : les

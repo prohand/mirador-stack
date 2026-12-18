@@ -18110,53 +18110,81 @@ géré, avec les MAC aucun, VM avec agent et VM sans agent sous l'hôte,
 onglet Hébergement), `TestMachinesParMac` (MAC en double, deux machines,
 MAC de l'hôte).
 
-## 242. Trafic web : carte du monde des requêtes par pays (demande du 18/12) **[Fait le 18/12, à valider]**
+## 242. Trafic web : carte du monde des requêtes par pays, historique et direct (demandes du 18/12) **[Fait le 18/12, à valider]**
 
-### 242.1 Ce qui est fait
-- Page **Trafic web › Trafic** (périodes 15 min à 7 j, pas « En direct ») :
-  carte « D'où viennent les requêtes » au-dessus des classements.
-- Même fond que la carte des flux bloqués (§ 18.20, § 137 : Natural
-  Earth, projection Equal Earth), dessinée **côté serveur** en SVG : aucun
-  script, aucune ressource externe, CSP inchangée.
-- Couleur de chaque pays : niveau 0 à 5 (échelle logarithmique rapportée
-  au pays le plus actif, `carteFlux` réutilisée), **en bleu** (des
-  visiteurs, pas des menaces) ; thème clair et sombre. Infobulle :
-  « France : 1 000 requêtes ».
-- Données : les pays déjà rangés à la réception des classements horaires
-  (GeoIP du serveur, adresses privées écartées, § 219 lot 3). La lecture
-  SQLite garde maintenant **tous** les pays de la période
+### 242.1 Historique (périodes 15 min à 7 j)
+- Carte « D'où viennent les requêtes » au-dessus des classements. Même
+  fond que la carte des flux bloqués (§ 18.20, § 137 : Natural Earth,
+  projection Equal Earth), dessinée **côté serveur** en SVG : aucune
+  ressource externe, CSP inchangée.
+- Pays colorés de 0 à 5 (log du nombre rapporté au pays le plus actif,
+  `carteFlux` réutilisée), **en bleu** (des visiteurs, pas des menaces),
+  thèmes clair et sombre ; noms en anglais si l'interface l'est.
+- Les 5 pays les plus actifs : bulle chiffrée et trait vers **« vos
+  serveurs »** (point vert au pays réglé dans Réglages › Interface pour
+  la carte des flux bloqués, France par défaut).
+- **Clic sur un pays** : onglet Requêtes HTTP filtré sur ce pays (filtre
+  Machine gardé), en direct.
+- Données : pays rangés à la réception des classements horaires (GeoIP
+  du serveur, adresses privées écartées, § 219 lot 3). La lecture SQLite
+  garde maintenant **tous** les pays de la période
   (`ClassementsPeriode.Pays`, 300 au plus) ; le classement « Pays » reste
-  aux 10 premiers.
-- Pas de carte sans pays reçu (GeoIP coupée : le classement « Pays » dit
-  déjà comment l'activer). Filtres machine, serveur et site suivis.
-- Nombres minimums, comme les classements (chaque agent envoie les 20
-  premiers clients par site et par heure) : dit sous la carte.
+  aux 10 premiers. Pas de carte sans pays reçu (GeoIP coupée : le
+  classement « Pays » dit comment l'activer).
 
-### 242.2 Choix
+### 242.2 En direct
+- Même carte sur la période « ● En direct », recolorée **chaque seconde**
+  d'après les pays des 60 dernières secondes ; liste « Pays · 60 s »
+  (8 premiers, drapeau) à droite ; nombre de pays dans le titre.
+- À chaque seconde, un **trait animé** part des 8 pays les plus actifs de
+  la seconde vers vos serveurs (point dont la taille suit le nombre) ; il
+  s'éteint 6 s après la dernière requête du pays. « Réduire les
+  animations » du système : pas de point mobile.
+- Serveur : chaque message d'une seconde porte `pays` (code ISO →
+  requêtes), tiré des **10 clients les plus actifs de chaque machine**
+  envoyés par l'agent (rien de nouveau côté agent) ; pays de chaque
+  adresse gardé en cache (2 000 adresses, déjà là pour les drapeaux).
+- Montrée seulement si la GeoIP est active, le détail envoyé (réglage
+  « Chemins, adresses et requêtes ») et les adresses pas « aucune ».
+
+### 242.3 Choix
 | Choix | Pourquoi |
 |---|---|
-| Réutiliser le fond et `carteFlux` | déjà embarqué et testé ; rien de plus dans le binaire |
-| Dessin serveur, sans script | même règle que les autres pages ; marche sans JavaScript |
-| Même requête SQL, un `OR` de plus | une seule lecture par ouverture de page (§ 219) |
-| Écarté : points ou arcs animés comme les flux bloqués | demande du JavaScript et du direct ; la carte suffit pour « d'où » |
-| Écarté pour l'instant : fond en fichier statique mis en cache, seuls les pays colorés dans la page | plus léger (voir coût) mais thèmes et CSP à reprendre ; à faire si la page paraît lente |
+| Réutiliser le fond, `carteFlux`, les bulles et la forme des traits | déjà embarqués et testés ; rien de plus dans le binaire ; même lecture que la page des flux bloqués |
+| Dessin serveur ; script seulement pour le direct | l'historique marche sans JavaScript ; le direct recolore les formes déjà dans la page (aucun contour envoyé chaque seconde) |
+| Pays du direct d'après les 10 premiers clients de chaque machine | ce que l'agent envoie déjà chaque seconde ; aucun coût de plus sur les machines ; exact tant qu'une machine a moins de 10 clients actifs par seconde |
+| 8 traits par seconde au plus | au-delà la carte devient illisible et le dessin coûte plus |
+| Clic vers Requêtes HTTP en direct | c'est là que le filtre Pays existe (§ 219.17) ; l'historique ne garde pas les requêtes une à une |
+| Écarté : fond en fichier statique mis en cache | le direct doit recolorer chaque pays : il lui faut les contours dans la page ; même poids que la carte des flux bloqués, jugé correct |
 
-### 242.3 Coût
+### 242.4 Coût
 - SQLite : `BenchmarkLireHeures7j` 168 h 774 → 763 ms, 24 h 76 → 83 ms,
-  `BenchmarkLireJours7j` 32,4 → 32,7 ms : dans le bruit (le jeu de test
-  a peu de pays ; au pire 300 lignes de plus).
-- Page : +143 Ko de HTML, **+49 Ko compressés** à chaque ouverture (comme
-  la page des flux bloqués). Rien côté agent.
+  `BenchmarkLireJours7j` 32,4 → 32,7 ms : dans le bruit.
+- Page : +143 Ko de HTML, **+49 Ko compressés** à l'ouverture (historique
+  ou direct), comme la page des flux bloqués.
+- Direct, serveur : une recherche GeoIP par adresse nouvelle (cache) ;
+  message de la seconde + ~10 octets par pays.
+- Direct, navigateur (Chromium sans carte graphique, flux simulé à 2,5
+  messages/s, plus que le vrai rythme de 1/s) : script 0,03 s sur 20 s ;
+  dessin total 2,96 s/20 s avec la carte contre 1,90 s sans (**+5 % d'un
+  cœur**, surtout l'animation) ; aucun nœud gardé (1 864 nœuds après
+  ramasse-miettes, comme sans carte). Rien côté agent.
 
-### 242.4 Menaces
-- Aucune entrée nouvelle ; les pays viennent de la base (codes vérifiés :
-  deux lettres majuscules), noms et chemins du fond embarqués. Échappement
-  des gabarits Go.
-- Aucune adresse sur la carte : seulement des pays, déjà montrés dans le
-  classement aux mêmes comptes.
+### 242.5 Menaces
+- Aucune entrée nouvelle ; les pays viennent de la base ou de la GeoIP du
+  serveur (codes vérifiés : deux lettres majuscules, côté serveur et
+  côté page). Noms posés par les gabarits Go (échappés) ou avec
+  `textContent` dans le script ; lien du clic construit par le serveur
+  (code ISO seul).
+- Aucune adresse sur la carte : seulement des pays, déjà montrés dans les
+  classements aux mêmes comptes.
 
-### 242.5 Tests
+### 242.6 Tests
 `TestEnregistrerLireHeures` (tous les pays pour la carte, même avec 1 par
-liste), `TestTraficWebCarteMonde` (carte, couleur n5, infobulle, pays sans
-requête, adresse privée écartée, codes invalides), `TestTraficWebClassements`
-(pas de carte sans pays reçu).
+liste), `TestTraficWebCarteMonde` (couleurs, infobulle, lien vers les
+requêtes avec et sans filtre Machine, bulles, trait, vos serveurs, adresse
+privée et codes invalides écartés, noms anglais), `TestTraficWebClassements`
+(pas de carte sans pays), `TestSecondeTW` (pays de la seconde),
+`TestTraficWebDirect` (pas de carte sans GeoIP ; avec : carte, pays à 0,
+vos serveurs au pays réglé). Rendu vérifié dans Chromium (clair, sombre,
+direct avec flux simulé).

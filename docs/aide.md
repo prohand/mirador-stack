@@ -695,7 +695,7 @@ standard.
 
 | Page | Contenu |
 |---|---|
-| **Trafic web › Trafic** | chiffres, courbes, sites, carte du monde des requêtes par pays (GeoIP), classements, direct ; une ligne orange si une source est à corriger |
+| **Trafic web › Trafic** | chiffres, courbes, sites, carte du monde des requêtes par pays (GeoIP, clic : requêtes du pays ; en direct : chaque seconde), classements, direct ; une ligne orange si une source est à corriger |
 | **Trafic web › Requêtes HTTP** | chaque requête, une à une, en direct, avec des filtres ; pause, export CSV |
 | **Trafic web › Sources** | tous les journaux trouvés (un tableau, ceux à corriger en haut), cartes « À corriger », machines (exclure), pages de métriques |
 | **Réglages › Trafic web** | chemins et adresses des clients, ce qui est gardé, effacement des données |

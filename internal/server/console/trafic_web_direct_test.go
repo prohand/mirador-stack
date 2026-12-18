@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"runtime"
@@ -17,6 +18,7 @@ import (
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/direct"
 	"mirador-stack/internal/server/flotte"
+	"mirador-stack/internal/server/geoip"
 )
 
 // Trafic web « En direct » (SPEC § 219, lot 2).
@@ -76,6 +78,11 @@ func TestSecondeTW(t *testing.T) {
 	if r == nil || len(r.Clients) != 2 || r.Clients[0].Nom != "192.0.2.10" || r.Clients[0].N != 16 || r.Clients[0].Q4 ||
 		!r.Clients[1].Q4 || r.Clients[1].Pays != "🇳🇱" || r.Logiciels[0].N != 16 {
 		t.Errorf("classements : %+v", r)
+	}
+	// Carte du monde (SPEC § 242) : pays des clients de la seconde (le
+	// client 198.51.100.7, 3 requêtes, aux Pays-Bas ; l'autre sans pays).
+	if len(p.Pays) != 1 || p.Pays["NL"] != 3 {
+		t.Errorf("pays de la seconde : %v", p.Pays)
 	}
 	// Seconde suivante sans relevé neuf : rien de reçu ; les classements
 	// gardent les 10 dernières secondes.
@@ -207,6 +214,29 @@ func TestTraficWebDirect(t *testing.T) {
 	if strings.Contains(corps, "Requêtes par minute") || strings.Contains(corps, "Défilé") {
 		t.Error("page en direct : courbe de l'historique ou défilé montrés")
 	}
+	// GeoIP coupée : pas de carte du monde en direct (SPEC § 242).
+	if strings.Contains(corps, "data-twd-carte") {
+		t.Error("page en direct : carte du monde sans GeoIP")
+	}
+	// GeoIP active : carte, tous les pays à 0, « vos serveurs » au pays réglé.
+	b.c.opt.GeoIP = &geoip.Base{Dossier: t.TempDir()}
+	ri := lireInterface(ctx, b.c.db)
+	ri.GeoIP, ri.PaysCarte = true, "DE"
+	if js, err := json.Marshal(ri); err != nil || ecrireReglage(ctx, b.c.db, "interface", string(js), "test", b.h.maintenant()) != nil {
+		t.Fatal("réglage GeoIP", err)
+	}
+	_, corps, _ = b.get(cl, "/web-traffic?periode=direct")
+	de := centresPays["DE"]
+	for _, a := range []string{"data-twd-carte", `data-code="FR" data-nom="France"`, "data-twd-traits", "data-twd-pays",
+		fmt.Sprintf(`data-maison="%v,%v"`, de[0], de[1])} {
+		if !strings.Contains(corps, a) {
+			t.Errorf("carte du direct : %q absent", a)
+		}
+	}
+	if strings.Contains(corps, `class="pays n1"`) {
+		t.Error("carte du direct : pays colorés avant le premier relevé")
+	}
+	b.c.opt.GeoIP = nil
 	// Carte du réglage : Réglages › Trafic web (SPEC § 219.15).
 	if _, corps, _ = b.get(cl, "/settings/web-traffic"); !strings.Contains(corps, `action="/web-traffic/detail"`) ||
 		!strings.Contains(corps, `name="detail" value="1" checked`) || !strings.Contains(corps, "Adresses des clients") {

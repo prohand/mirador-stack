@@ -108,6 +108,9 @@ type donneesDirectTW struct {
 	LienHistorique  string
 	ChampsDirect    [][2]string
 	SansLignesTexte string
+	// Monde : carte du monde recolorée chaque seconde (SPEC § 242) ; nil :
+	// GeoIP coupée ou adresses non envoyées.
+	Monde *carteTWVue
 }
 
 func (c *Console) vueDirectTW(q *req, d *donneesTW, v url.Values) {
@@ -120,6 +123,9 @@ func (c *Console) vueDirectTW(q *req, d *donneesTW, v url.Values) {
 		FiltreSite: d.Site != "" || d.Serveur != "", LienHistorique: lienTW(v, "periode", "15min")}
 	for _, s := range suivies {
 		x.Machines = append(x.Machines, s.nom)
+	}
+	if x.GeoIP && !d.SansDetail && d.Adresses != traficweb.AdressesAucune {
+		x.Monde = carteDirectTW(q.l, c.maisonCarte(q.r.Context()))
 	}
 	if len(suivies) > 0 && c.opt.Direct != nil {
 		w := url.Values{}
@@ -194,6 +200,9 @@ type pointTW struct {
 	Rangs *rangsTW                        `json:"rangs,omitempty"`
 	SansD bool                            `json:"sd,omitempty"` // un agent n'envoie pas le détail
 	SansA bool                            `json:"sa,omitempty"` // un agent ne garde pas les adresses
+	// Pays : requêtes de la seconde par pays (code ISO), d'après les
+	// clients les plus actifs de chaque machine (carte du monde, SPEC § 242).
+	Pays  map[string]int                  `json:"pays,omitempty"`
 	seaux [protocole.DirectWebNbSeaux]int `json:"-"`
 	sites map[[3]string]*siteFluxTW       `json:"-"`
 	rangs [5][]protocole.DirectCompte     `json:"-"`
@@ -245,6 +254,18 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 	// Classements : toute la machine (l'agent ne les range pas par site).
 	for i, l := range [][]protocole.DirectCompte{w.Chemins, w.Clients, w.Logiciels, w.Methodes, w.Codes} {
 		p.rangs[i] = append(p.rangs[i], l...)
+	}
+	// Carte du monde : pays des clients (GeoIP du serveur, adresses privées
+	// écartées ; le pays de chaque adresse est gardé en cache).
+	if k.pays != nil {
+		for _, c := range w.Clients {
+			if code := codeDrapeau(k.drapeau(c.Nom)); code != "" && c.N > 0 {
+				if p.Pays == nil {
+					p.Pays = map[string]int{}
+				}
+				p.Pays[code] += c.N
+			}
+		}
 	}
 }
 
