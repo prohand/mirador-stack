@@ -1579,6 +1579,11 @@ tr.ligne-sonde.ok > td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
 tr.ligne-sonde.lente > td:first-child { box-shadow: inset 4px 0 0 var(--attention-trait); }
 tr.ligne-sonde.echec > td:first-child { box-shadow: inset 4px 0 0 var(--erreur); }
 tr.ligne-sonde.echec { background: var(--erreur-fond); }
+/* SPEC § 244 : sonde sans nouvelles (trait orange pointillé), en pause (grisée). */
+tr.ligne-sonde.muette > td:first-child { box-shadow: inset 4px 0 0 var(--attention-trait); }
+tr.ligne-sonde.pause > td:not(:last-child) { opacity: .55; }
+.resume-alertes .tuile .nom-plus-lente { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) { .resume-alertes .tuile .nom-plus-lente { display: none; } }
 .dispo-sonde { font-weight: 700; }
 .dispo-sonde.ok { color: var(--ok); } .dispo-sonde.attention { color: var(--attention); } .dispo-sonde.erreur { color: var(--erreur); }
 .jauge-dispo { width: 70px; margin-left: auto; height: 5px; outline: 1px solid var(--bord-champ); outline-offset: -1px; } .jauge-dispo i { height: 5px; }

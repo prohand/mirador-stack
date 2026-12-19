@@ -148,16 +148,18 @@ func (c *Console) elementsDuParc(ctx context.Context, parc []ligneParc, t time.T
 			k := cleSonde(instanceDe(s), s.Nom)
 			e := element{Cle: "s:" + s.Nom, Nom: s.Nom, Sorte: sorteSonde + " " + s.Type, Classe: "mu", Etat: "Pas encore d'essai", Sous: "pas d'essai",
 				Lien: "/probes/" + url.PathEscape(s.Nom)}
-			if v, ok := lues["succes"][k]; ok {
-				ms := strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 0, 64) + " ms"
-				switch {
-				case v.Valeur == 0:
-					e.Classe, e.Etat, e.Sous = "cr", "Échec", "échec"
-				case lues["lente"][k].Valeur == 1:
-					e.Classe, e.Etat, e.Sous = "av", "Lente · "+ms, "lente · "+ms
-				default:
-					e.Classe, e.Etat, e.Sous = "ok", "OK · "+ms, ms
-				}
+			ms := strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 0, 64) + " ms"
+			switch _, _, bilan := etatSondeLue(lues, s); bilan {
+			case bilanPause: // SPEC § 244
+				e.Etat, e.Sous = "En pause", "en pause"
+			case bilanMuette:
+				e.Classe, e.Etat, e.Sous = "av", "Sans nouvelles", "sans nouvelles"
+			case bilanEchec:
+				e.Classe, e.Etat, e.Sous = "cr", "Échec", "échec"
+			case bilanLente:
+				e.Classe, e.Etat, e.Sous = "av", "Lente · "+ms, "lente · "+ms
+			case bilanOK:
+				e.Classe, e.Etat, e.Sous = "ok", "OK · "+ms, ms
 			}
 			if s.Machine != "" { // machine sondée (retour du 20/11 : à montrer en premier)
 				e.Liens = append(e.Liens, lienElement{"sonde la machine", s.Machine, "/machines/" + url.PathEscape(s.Machine)})

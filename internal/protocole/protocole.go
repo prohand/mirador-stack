@@ -103,6 +103,12 @@ const CapaciteReessai = "reessai"
 // refuserait la clé : le serveur la lui retire.
 const CapaciteSondes = "sondes"
 
+// CapaciteSondesInterdit : mirador-collector connaît le « texte interdit »
+// des sondes HTTP (champ contenu_interdit, SPEC § 244). Un collecteur plus
+// ancien refuserait toute sa configuration à cause de ce champ : le serveur
+// le lui retire (la sonde est faite sans ce contrôle ; la page le dit).
+const CapaciteSondesInterdit = "sondes-interdit"
+
 // CapaciteSonder : mirador-collector sait faire tout de suite l'essai d'une
 // sonde demandé dans l'interface (bouton « Vérifier maintenant », SPEC
 // § 108), via EnteteSonde / EnteteSonder. Un collecteur plus ancien n'envoie

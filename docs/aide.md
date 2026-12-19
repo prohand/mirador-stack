@@ -405,17 +405,29 @@ aucun exporteur (même règle que les sondes).
 - **Ce que c'est** : un essai régulier d'un service, comme le ferait un
   utilisateur (SPEC § 48) :
   - *HTTP(S)* : la page répond-elle avec le bon code (200 à 399 par défaut),
-    et contient-elle le texte attendu ;
+    contient-elle le texte attendu, et pas le texte interdit (« Ne doit pas
+    contenir », ex. « maintenance ») ;
   - *TCP* : le port est-il ouvert (SSH, base de données…) ;
-  - *Ping* : la machine répond-elle ;
+  - *Ping* : la machine répond-elle (3 échos par essai : OK si au moins
+    un revient ; la perte est affichée, « perte 33 % » ; temps = aller-retour
+    moyen). Un nom avec une adresse IPv4 et une IPv6 : la seconde est
+    essayée si la première ne répond pas ;
   - *DNS* : le serveur DNS répond-il pour un nom (et avec la bonne adresse).
 - **Faite depuis** :
   - un *collecteur* : services du LAN (Home Assistant, NAS, box…) ;
   - le *serveur mirador* : vue de l'extérieur (Nextcloud, site public…).
     Adresses locales et privées refusées.
-- **Alertes fournies** : *SondeEnEchec* (deux essais ratés de suite),
-  *SondeLente* (plus lente que le seuil pendant 5 min). La raison d'un
-  échec est sur la page Sondes.
+- **Alertes fournies** : *SondeEnEchec* (deux essais ratés de suite, quel
+  que soit le rythme de la sonde), *SondeLente* (plus lente que le seuil
+  pendant 5 min). La raison d'un échec est sur la page Sondes. Une sonde
+  peut être réglée jusqu'à 1 h entre deux essais : son dernier essai reste
+  affiché et suivi par les alertes jusqu'au suivant (SPEC § 244).
+- **Pause** : bouton « ⏸ Pause » sur la fiche de la sonde (travaux) : plus
+  d'essai ni d'alerte, la sonde est gardée ; « ▶ Reprendre » pour la
+  relancer (aussi dans la page Sondes).
+- **Sans nouvelles** : aucun essai reçu depuis deux intervalles et 2 min
+  (collecteur arrêté, coupure réseau) : la sonde n'est plus « OK » ni
+  « en échec » ; voir l'état du collecteur.
 - **Ping depuis un collecteur** : le collecteur, sans droits, pingue grâce
   au réglage `net.ipv4.ping_group_range`, qui doit contenir son groupe.
   Le script d'installation le règle (fichier
@@ -436,7 +448,8 @@ aucun exporteur (même règle que les sondes).
   par machine, fiche de la machine), seul « SSH » est affiché.
 - **Dernier et prochain essai** : sous l'état de chaque sonde, « Dernier
   essai 14:32:05 » et « Prochain vers 14:33:05 » (dernier essai +
-  intervalle) ; « Prochain imminent » si l'heure est passée.
+  intervalle) ; « En retard (prévu vers …) » si l'essai n'est pas arrivé
+  30 s après l'heure prévue (le résultat met quelques secondes à arriver).
 - **Beaucoup de sondes** (1 000 au plus) : au-delà de 30, la page Sondes
   les range par machine (une sonde sans machine : sous l'adresse visée) ;
   les groupes en problème sont ouverts et en tête, les autres repliés
@@ -452,6 +465,8 @@ aucun exporteur (même règle que les sondes).
   les étiquettes ; l'historique des mesures repart sous le nouveau nom.
 - **Collecteur ancien** : il ne connaît pas les sondes ; elles lui sont
   retirées de sa configuration jusqu'à sa mise à jour.
+  Collecteur sans le « texte interdit » : la sonde est faite sans ce
+  contrôle, la page le signale (« texte interdit pas vérifié »).
 - **Depuis la page d'une machine** (bloc *Sondes*, SPEC § 60) :
   - *Activer le ping* : fait depuis le collecteur du site de la machine,
     choisi d'office ; si la machine n'a pas de site, choisir le site (le

@@ -48,11 +48,11 @@ func TestLignes(t *testing.T) {
 
 func TestCalculer(t *testing.T) {
 	l := faux{
-		`max by (instance, name) (node_docker_container_running)`: {e(1, "instance", "docker01", "name", "ha"), e(1, "instance", "docker01", "name", "z2m"), e(0, "instance", "docker01", "name", "vieux")},
-		`max by (instance, name) (node_docker_container_healthy)`: {e(1, "instance", "docker01", "name", "ha"), e(0, "instance", "docker01", "name", "z2m")},
-		`max by (sonde) (mirador_sonde_succes)`:                   {e(1, "sonde", "HA"), e(0, "sonde", "Nextcloud")},
-		`max by (sonde) (mirador_sonde_duree_secondes)`:           {e(0.041, "sonde", "HA")},
-		`max by (sonde) (mirador_sonde_lente)`:                    {e(0, "sonde", "HA")},
+		`max by (instance, name) (node_docker_container_running)`:                                                             {e(1, "instance", "docker01", "name", "ha"), e(1, "instance", "docker01", "name", "z2m"), e(0, "instance", "docker01", "name", "vieux")},
+		`max by (instance, name) (node_docker_container_healthy)`:                                                             {e(1, "instance", "docker01", "name", "ha"), e(0, "instance", "docker01", "name", "z2m")},
+		`max by (sonde) (mirador_sonde_succes) or max by (sonde) (last_over_time(mirador_sonde_succes[65m]))`:                 {e(1, "sonde", "HA"), e(0, "sonde", "Nextcloud")},
+		`max by (sonde) (mirador_sonde_duree_secondes) or max by (sonde) (last_over_time(mirador_sonde_duree_secondes[65m]))`: {e(0.041, "sonde", "HA")},
+		`max by (sonde) (mirador_sonde_lente) or max by (sonde) (last_over_time(mirador_sonde_lente[65m]))`:                   {e(0, "sonde", "HA")},
 	}
 	muet := alertes.Alerte{Regle: "AgentMuet", Etat: alertes.Active, Gravite: alertes.Critique, Etiquettes: labels.FromStrings("instance", "nas")}
 	disque := alertes.Alerte{Regle: "DisquePlein", Etat: alertes.Active, Gravite: alertes.Avertissement, Etiquettes: labels.FromStrings("instance", "pve1")}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/servicesmetier"
@@ -70,11 +71,15 @@ type donneesSondes struct {
 	Lignes                    []ligneSonde
 	EnEssai                   bool // juste après « Vérifier maintenant » (SPEC § 108)
 	Total, OK, Echecs, Lentes int
-	Mediane                   string
-	Depuis                    []string // serveur + collecteurs (formulaire)
-	Toutes                    []string // machines approuvées (« Machine liée »)
-	FiltreSur                 filtreSur
-	Ajout                     ajoutSonde
+	// Muettes : sans nouvelles (SPEC § 244) ; Pauses : en pause.
+	Muettes, Pauses int
+	// PlusLente : la sonde au temps de réponse le plus long (retour du
+	// 19/12, SPEC § 244 ; remplace la médiane, qui mélangeait ping et HTTPS).
+	PlusLente *plusLente
+	Depuis    []string // serveur + collecteurs (formulaire)
+	Toutes    []string // machines approuvées (« Machine liée »)
+	FiltreSur filtreSur
+	Ajout     ajoutSonde
 	// Grand parc (SPEC § 141) : recherche (nom, cible, machine) et « en
 	// problème ». Les compteurs restent ceux de toutes les sondes.
 	Q          string
@@ -118,6 +123,9 @@ type groupeSondes struct {
 	Replie  bool // sans problème : seulement l'en-tête
 }
 
+// plusLente : tuile « La plus lente ».
+type plusLente struct{ Nom, Duree string }
+
 // ajoutSonde : panneau « + Ajouter une sonde » en haut de la page (retour du
 // 19/11, SPEC § 69) : « Depuis une machine » (même bloc que la page machine)
 // ou « À la main ».
@@ -138,22 +146,59 @@ func instanceDe(s essais.Sonde) string {
 	return s.Depuis
 }
 
+// fenetreSondes : dernière valeur d'une sonde lue sur 65 min (retour du
+// 19/12, SPEC § 244). Une sonde peut être réglée jusqu'à 1 h entre deux
+// essais ; avec les 5 min habituelles, une sonde à 10 min était « Pas
+// encore d'essai » la moitié du temps.
+const fenetreSondes = "65m"
+
+// sondesLues : dernières valeurs des sondes, par cleSonde(instance, nom).
+// Seules les séries de la sonde telle qu'elle est réglée comptent (même
+// type, même cible) : une ancienne cible reste lisible 65 min et
+// masquerait l'état actuel. Valeurs en plus de celles des séries :
+//   - « age » : secondes depuis le dernier essai (lag) ;
+//   - « dernier » : heure du dernier essai (secondes Unix) ;
+//   - « erreur » : raison du dernier échec (la série la plus récente :
+//     avant, une raison au hasard si deux erreurs dans les 5 min).
 func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[string]alertes.Echantillon {
 	out := map[string]map[string]alertes.Echantillon{}
 	if c.lecteur == nil {
 		return out
 	}
+	liste, err := flotte.LireSondes(ctx, c.db)
+	if err != nil {
+		return out
+	}
+	// Type et cible actuels de chaque sonde.
+	reglees := make(map[string][2]string, len(liste))
+	for _, s := range liste {
+		reglees[cleSonde(instanceDe(s), s.Nom)] = [2]string{s.Type, s.Cible}
+	}
+	actuelle := func(e alertes.Echantillon) (string, bool) {
+		k := cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))
+		r, ok := reglees[k]
+		// Séries sans type ni cible (anciennes sondes de certificats) : gardées.
+		if !ok || (e.Etiquettes.Get("type") != "" && e.Etiquettes.Get("type") != r[0]) ||
+			(e.Etiquettes.Get("cible") != "" && e.Etiquettes.Get("cible") != r[1]) {
+			return "", false
+		}
+		return k, true
+	}
+	par := `(instance, sonde, type, cible)`
+	derniere := func(nom string) string {
+		return `max by ` + par + ` (last_over_time(` + nom + `[` + fenetreSondes + `]))`
+	}
 	for nom, expr := range map[string]string{
-		"succes": `max by (instance, sonde) (mirador_sonde_succes)`,
-		"duree":  `max by (instance, sonde) (mirador_sonde_duree_secondes)`,
-		"lente":  `max by (instance, sonde) (mirador_sonde_lente)`,
-		"erreur": `max by (instance, sonde, erreur) (mirador_sonde_erreur)`,
-		"code":   `max by (instance, sonde) (mirador_sonde_code_http)`, // HTTP(S) : code reçu (retour du 19/11)
-		// Heure du dernier essai (secondes) : horodatage du point, posé
-		// à la fin de l'essai (collecteur.LotSonde) ; retour du 12/12.
-		"dernier": `max by (instance, sonde) (timestamp(mirador_sonde_succes))`,
+		"succes": derniere("mirador_sonde_succes"),
+		"duree":  derniere("mirador_sonde_duree_secondes"),
+		"lente":  derniere("mirador_sonde_lente"),
+		"code":   derniere("mirador_sonde_code_http"),   // HTTP(S) : code reçu (retour du 19/11)
+		"perte":  derniere("mirador_sonde_perte_ratio"), // ping (SPEC § 244)
+		// Secondes depuis le dernier essai (horodatage du point, posé à la
+		// fin de l'essai : collecteur.LotSonde) ; retour du 12/12.
+		"age": `min by ` + par + ` (lag(mirador_sonde_succes[` + fenetreSondes + `]))`,
 		// Fin du certificat du site (sondes HTTPS, SPEC § 89).
-		"certif": `max by (instance, sonde) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[15m]))`,
+		"certif": derniere("mirador_sonde_certificat_fin_timestamp_seconds"),
 	} {
 		ech, err := c.instant(ctx, expr, t)
 		if err != nil {
@@ -161,9 +206,28 @@ func (c *Console) sondesLues(ctx context.Context, t time.Time) map[string]map[st
 		}
 		m := map[string]alertes.Echantillon{}
 		for _, e := range ech {
-			m[cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))] = e
+			if k, ok := actuelle(e); ok {
+				m[k] = e
+			}
 		}
 		out[nom] = m
+	}
+	dernier := map[string]alertes.Echantillon{}
+	for k, e := range out["age"] {
+		dernier[k] = alertes.Echantillon{Etiquettes: e.Etiquettes, Valeur: float64(t.UnixMilli())/1000 - e.Valeur}
+	}
+	out["dernier"] = dernier
+	// Raison : la série d'erreur la plus récente (plus petit lag).
+	if ech, err := c.instant(ctx, `min by (instance, sonde, type, cible, erreur) (lag(mirador_sonde_erreur[`+fenetreSondes+`]))`, t); err == nil {
+		m := map[string]alertes.Echantillon{}
+		for _, e := range ech {
+			if k, ok := actuelle(e); ok {
+				if d, deja := m[k]; !deja || e.Valeur < d.Valeur {
+					m[k] = e
+				}
+			}
+		}
+		out["erreur"] = m
 	}
 	// Dispo 24 h : moyenne de tous les points tant qu'ils tiennent sous
 	// la limite des requêtes (500 000 points) ; au-delà (retour du 12/12,
@@ -194,16 +258,47 @@ func exprDispo24h(n int) string {
 	return fmt.Sprintf(`avg by (instance, sonde) (avg_over_time(mirador_sonde_succes[24h:%dm]))`, pas)
 }
 
-// nbSondesEnEchec : compteur du menu.
+// nbSondesEnEchec : compteur du menu, comme la tuile « En échec » de la
+// page (SPEC § 244) : dernier essai des 65 dernières minutes, sondes
+// actives et cible actuelle seulement ; une sonde sans nouvelles n'est pas
+// comptée. Une seconde requête seulement s'il y a des échecs.
 func (c *Console) nbSondesEnEchec(ctx context.Context, t time.Time) int {
 	if c.lecteur == nil {
 		return 0
 	}
-	ech, err := c.instant(ctx, `count(max by (instance, sonde) (mirador_sonde_succes) == 0) or vector(0)`, t)
-	if err != nil || len(ech) == 0 || math.IsNaN(ech[0].Valeur) {
+	liste, err := flotte.LireSondes(ctx, c.db)
+	if err != nil || len(liste) == 0 {
 		return 0
 	}
-	return int(ech[0].Valeur)
+	ech, err := c.instant(ctx, `max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`])) == 0`, t)
+	if err != nil || len(ech) == 0 {
+		return 0
+	}
+	actives := make(map[string]essais.Sonde, len(liste))
+	for _, s := range liste {
+		if !s.Pause {
+			actives[cleSonde(instanceDe(s), s.Nom)] = s
+		}
+	}
+	ages := map[string]float64{}
+	if es, err := c.instant(ctx, `min by (instance, sonde) (lag(mirador_sonde_succes[`+fenetreSondes+`]))`, t); err == nil {
+		for _, e := range es {
+			ages[cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))] = e.Valeur
+		}
+	}
+	n := 0
+	for _, e := range ech {
+		k := cleSonde(e.Etiquettes.Get("instance"), e.Etiquettes.Get("sonde"))
+		s, ok := actives[k]
+		if !ok || e.Etiquettes.Get("cible") != s.Cible || e.Etiquettes.Get("type") != s.Type {
+			continue
+		}
+		if a, ok := ages[k]; ok && time.Duration(a*float64(time.Second)) > muetteApres(s) {
+			continue // sans nouvelles : pas un échec
+		}
+		n++
+	}
+	return n
 }
 
 func (c *Console) pageSondes(q *req) {
@@ -270,7 +365,7 @@ func (c *Console) pageSondes(q *req) {
 			}
 		}
 	}
-	var durees []float64
+	plusLongue := -1.0
 	cols := c.collecteursParNom(ctx)
 	for _, s := range liste {
 		k := cleSonde(instanceDe(s), s.Nom)
@@ -287,10 +382,16 @@ func (c *Console) pageSondes(q *req) {
 		l.Verifiable, l.PasVerifiable = essaiPossible(s, cols)
 		l.PasVerifiable = q.T(l.PasVerifiable)
 		l.CibleCourte, l.HTTPS, l.Puces = pucesSondeL(q.l, vue, lues, k, q.t)
+		// Texte interdit sur un collecteur qui ne le connaît pas : retiré de
+		// sa configuration (il la refuserait) ; la page le dit (SPEC § 244).
+		if m, ok := cols[s.Depuis]; ok && s.ContenuInterdit != "" && !flotte.ACapacite(m.Capacites, protocole.CapaciteSondesInterdit) {
+			l.Puces = append(l.Puces, puceTache{q.T("texte interdit pas vérifié : collecteur à mettre à jour"), "at"})
+		}
 		var bilan int
 		l.Etat, l.ClasseEtat, bilan = etatSondeLue(lues, s)
 		l.Etat = q.T(l.Etat) // « Lente · 12 ms », « Échec : … »
 		l.SansDonnee, l.Probleme = bilan == bilanSansEssai, bilan == bilanLente || bilan == bilanEchec
+		l.Probleme = l.Probleme || bilan == bilanMuette
 		switch bilan {
 		case bilanOK:
 			d.OK++
@@ -298,9 +399,16 @@ func (c *Console) pageSondes(q *req) {
 			d.Lentes++
 		case bilanEchec:
 			d.Echecs++
+		case bilanMuette:
+			d.Muettes++
+		case bilanPause:
+			d.Pauses++
 		}
 		if bilan == bilanOK || bilan == bilanLente {
-			durees = append(durees, lues["duree"][k].Valeur*1000)
+			if ms := lues["duree"][k].Valeur * 1000; plusLongue < 0 || ms > plusLongue {
+				plusLongue = ms
+				d.PlusLente = &plusLente{Nom: s.Nom, Duree: strconv.FormatFloat(ms, 'f', 0, 64) + " ms"}
+			}
 		}
 		if l.Probleme {
 			d.NbProbleme++
@@ -310,8 +418,8 @@ func (c *Console) pageSondes(q *req) {
 			d.Caches++
 			continue
 		}
-		l.ClasseLigne = map[int]string{bilanOK: "ok", bilanLente: "lente", bilanEchec: "echec"}[bilan]
-		l.TriEtat = strconv.Itoa(map[int]int{bilanEchec: 0, bilanLente: 1, bilanSansEssai: 2, bilanOK: 3}[bilan])
+		l.ClasseLigne = map[int]string{bilanOK: "ok", bilanLente: "lente", bilanEchec: "echec", bilanMuette: "muette", bilanPause: "pause"}[bilan]
+		l.TriEtat = strconv.Itoa(map[int]int{bilanEchec: 0, bilanMuette: 1, bilanLente: 2, bilanSansEssai: 3, bilanOK: 4, bilanPause: 5}[bilan])
 		if bilan == bilanOK || bilan == bilanLente {
 			l.TriDuree = strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 1, 64)
 		}
@@ -320,8 +428,11 @@ func (c *Console) pageSondes(q *req) {
 		if dernier, prochain, passe := heuresEssai(lues, s, k, q.t); dernier != "" {
 			l.Dernier = q.Tf("Dernier essai %s", dernier)
 			l.Prochain = q.Tf("Prochain vers %s", prochain)
-			if passe { // essai en cours, ou collecteur en retard
-				l.Prochain = q.T("Prochain imminent")
+			switch {
+			case bilan == bilanPause:
+				l.Prochain = ""
+			case passe: // collecteur en retard (marge d'envoi passée)
+				l.Prochain = q.Tf("En retard (prévu vers %s)", prochain)
 			}
 		}
 		if v, ok := lues["dispo"][k]; ok && !math.IsNaN(v.Valeur) {
@@ -354,10 +465,6 @@ func (c *Console) pageSondes(q *req) {
 	}
 	sort.SliceStable(d.Lignes, func(i, j int) bool { return d.Lignes[i].Probleme && !d.Lignes[j].Probleme })
 	d.Total = len(liste)
-	if len(durees) > 0 {
-		sort.Float64s(durees)
-		d.Mediane = strconv.FormatFloat(durees[len(durees)/2], 'f', 0, 64) + " ms"
-	}
 	if q.admin() && d.FiltreSur.Texte == "" {
 		d.Decouverte = c.decouvertes(ctx, q.t)
 	}
@@ -448,9 +555,16 @@ func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
 	return gs
 }
 
+// margeEnvoi : délai normal entre la fin d'un essai et son arrivée au
+// serveur (file d'envoi du collecteur). Avant (retour du 19/12) :
+// « Prochain imminent » dès l'heure prévue passée, souvent affiché alors
+// que tout allait bien.
+const margeEnvoi = 30 * time.Second
+
 // heuresEssai : heure du dernier essai et du prochain (dernier +
 // intervalle de la sonde, comme essais.Tourner), au fuseau de la console.
-// Vides sans essai lu. passe : l'heure prévue est déjà dépassée.
+// Vides sans essai lu. passe : l'heure prévue est dépassée de plus que la
+// marge d'envoi.
 func heuresEssai(lues map[string]map[string]alertes.Echantillon, s essais.Sonde, k string, t time.Time) (dernier, prochain string, passe bool) {
 	e, ok := lues["dernier"][k]
 	if !ok || math.IsNaN(e.Valeur) || e.Valeur <= 0 {
@@ -460,7 +574,7 @@ func heuresEssai(lues map[string]map[string]alertes.Echantillon, s essais.Sonde,
 	intervalle, _ := s.Durees()
 	p := d.Add(intervalle)
 	f := Fuseau()
-	return d.In(f).Format("15:04:05"), p.In(f).Format("15:04:05"), !p.After(t)
+	return d.In(f).Format("15:04:05"), p.In(f).Format("15:04:05"), p.Add(margeEnvoi).Before(t)
 }
 
 // sondeDuFormulaire : sonde lue dans le formulaire d'ajout ou de
@@ -484,7 +598,7 @@ func sondeDuFormulaire(f champs) (essais.Sonde, error) {
 		}
 	}
 	return essais.Sonde{Nom: f.texte("nom"), Type: f.texte("type"), Cible: f.texte("cible"), Depuis: f.texte("depuis"),
-		Intervalle: f.texte("intervalle"), Lente: f.texte("lente"), Code: code, Contenu: f.texte("contenu"),
+		Intervalle: f.texte("intervalle"), Lente: f.texte("lente"), Code: code, Contenu: f.texte("contenu"), ContenuInterdit: f.texte("contenu_interdit"),
 		NonVerifie: f.coche("non_verifie"), Question: f.texte("question"), Machine: f.texte("machine"),
 		ChampJSON: f.texte("champ_json"), ValeurJSON: f.texte("valeur_json"), Certificat: certificat}, nil
 }
@@ -548,16 +662,32 @@ const (
 	bilanOK
 	bilanLente
 	bilanEchec
+	// bilanMuette (SPEC § 244) : plus d'essai reçu depuis deux intervalles
+	// et 2 min (collecteur arrêté, sonde bloquée). Avant : « Pas encore
+	// d'essai » 5 min après le dernier point, comme une sonde neuve.
+	bilanMuette
+	bilanPause // sonde en pause (SPEC § 244)
 )
+
+// muetteApres : sans essai depuis ce temps, la sonde est « sans nouvelles ».
+func muetteApres(s essais.Sonde) time.Duration {
+	iv, _ := s.Durees()
+	return 2*iv + 2*time.Minute
+}
 
 // etatSondeLue : texte et couleur du dernier essai (« OK · 12 ms »,
 // « Échec : délai dépassé »…).
 func etatSondeLue(lues map[string]map[string]alertes.Echantillon, s essais.Sonde) (etat, classe string, bilan int) {
 	k := cleSonde(instanceDe(s), s.Nom)
 	succes, ok := lues["succes"][k]
+	age, aOk := lues["age"][k]
 	switch {
+	case s.Pause:
+		return "En pause", "", bilanPause
 	case !ok:
 		return "Pas encore d'essai", "", bilanSansEssai
+	case aOk && !math.IsNaN(age.Valeur) && time.Duration(age.Valeur*float64(time.Second)) > muetteApres(s):
+		return "Sans nouvelles", "attention", bilanMuette
 	case succes.Valeur == 1:
 		ms := strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 0, 64)
 		if lues["lente"][k].Valeur == 1 {
@@ -662,6 +792,10 @@ func (c *Console) postSondes(q *req) {
 		if _, envoye := q.r.PostForm["machine"]; !envoye {
 			s.Machine = liste[i].Machine // ancien formulaire : machine gardée
 		}
+		s.Pause = liste[i].Pause // la pause se change par son bouton
+		if _, envoye := q.r.PostForm["contenu_interdit"]; !envoye {
+			s.ContenuInterdit = liste[i].ContenuInterdit // formulaire sans le champ
+		}
 		liste[i] = s
 		if err = c.enregistrerSondes(ctx, q, liste); err != nil {
 			c.retour(q, retour+"#modifier", err, "")
@@ -682,6 +816,26 @@ func (c *Console) postSondes(q *req) {
 		}
 		err = c.enregistrerSondes(ctx, q, liste)
 		c.retour(q, "/probes", err, fmt.Sprintf("%d sonde(s) ajoutée(s) : premier essai dans la minute", n))
+	case "pause", "reprendre":
+		// Pause (retour du 19/12, SPEC § 244) : la sonde est gardée mais pas
+		// faite (travaux) ; ses alertes se ferment ; reprise par le même bouton.
+		nom, pause := f.texte("nom"), f.texte("action") == "pause"
+		retour := f.texte("retour")
+		if !strings.HasPrefix(retour, "/probes") || strings.HasPrefix(retour, "//") {
+			retour = "/probes"
+		}
+		i := slices.IndexFunc(liste, func(x essais.Sonde) bool { return x.Nom == nom })
+		if i < 0 {
+			c.retour(q, "/probes", fmt.Errorf("sonde « %s » introuvable", nom), "")
+			return
+		}
+		liste[i].Pause = pause
+		err = c.enregistrerSondes(ctx, q, liste)
+		ok := fmt.Sprintf("sonde « %s » en pause : plus d'essai ni d'alerte jusqu'à la reprise", nom)
+		if !pause {
+			ok = fmt.Sprintf("sonde « %s » reprise : premier essai dans la minute", nom)
+		}
+		c.retour(q, retour, err, ok)
 	case "supprimer":
 		nom := f.texte("nom")
 		garde := liste[:0]
@@ -765,6 +919,9 @@ func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alert
 		if s.Contenu != "" {
 			p = append(p, puceTache{i18n.Tf(l, "contient « %s »", s.Contenu), ""})
 		}
+		if s.ContenuInterdit != "" {
+			p = append(p, puceTache{i18n.Tf(l, "sans « %s »", s.ContenuInterdit), ""})
+		}
 		if s.ChampJSON != "" {
 			if s.ValeurJSON != "" {
 				p = append(p, puceTache{"JSON " + s.ChampJSON + " = « " + s.ValeurJSON + " »", ""})
@@ -795,6 +952,11 @@ func pucesSondeL(l i18n.Langue, s essais.Sonde, lues map[string]map[string]alert
 			q = s.Question + " → " + s.Contenu
 		}
 		p = append(p, puceTache{q, ""})
+	case essais.Ping:
+		// Échos perdus au dernier essai (SPEC § 244).
+		if e, ok := lues["perte"][k]; ok && !math.IsNaN(e.Valeur) && e.Valeur > 0 && !s.Pause {
+			p = append(p, puceTache{i18n.Tf(l, "perte %d %%", int(math.Round(100*e.Valeur))), "at"})
+		}
 	}
 	if iv, lente := s.Durees(); iv != essais.IntervalleDefaut || lente != essais.LenteDefaut {
 		if iv != essais.IntervalleDefaut {
@@ -821,8 +983,8 @@ func (c *Console) enregistrerSondes(ctx context.Context, q *req, liste []essais.
 	return nil
 }
 
-// sondesExistantes : noms des sondes de la page Sondes. nil si la lecture
-// échoue (rien n'est alors filtré).
+// sondesExistantes : noms des sondes actives de la page Sondes (en pause :
+// écartées, SPEC § 244). nil si la lecture échoue (rien n'est alors filtré).
 func (c *Console) sondesExistantes(ctx context.Context) map[string]bool {
 	liste, err := flotte.LireSondes(ctx, c.db)
 	if err != nil {
@@ -830,7 +992,9 @@ func (c *Console) sondesExistantes(ctx context.Context) map[string]bool {
 	}
 	noms := make(map[string]bool, len(liste))
 	for _, s := range liste {
-		noms[s.Nom] = true
+		if !s.Pause {
+			noms[s.Nom] = true
+		}
 	}
 	return noms
 }

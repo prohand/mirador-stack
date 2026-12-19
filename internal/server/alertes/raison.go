@@ -29,17 +29,18 @@ func (l *Lecteur) RaisonAlerte(ctx context.Context, a *Alerte, t time.Time) stri
 	if sonde == "" {
 		return ""
 	}
-	// La plus récente si l'erreur a changé dans les 5 dernières minutes
-	// (deux séries encore visibles) : timestamp() le dit.
-	expr := `max by (erreur) (timestamp(mirador_sonde_erreur{instance=` + strconv.Quote(inst) + `, sonde=` + strconv.Quote(sonde) + `}))`
+	// La plus récente (plus petit lag) si l'erreur a changé. Lue sur 65 min
+	// (SPEC § 244) : une sonde peut être réglée jusqu'à 1 h entre deux
+	// essais ; avant, la raison manquait 5 min après l'essai raté.
+	expr := `min by (erreur) (lag(mirador_sonde_erreur{instance=` + strconv.Quote(inst) + `, sonde=` + strconv.Quote(sonde) + `}[65m]))`
 	es, err := l.Instant(ctx, expr, t)
 	if err != nil {
 		return ""
 	}
-	raison, plusRecent := "", -1.0
+	raison, age := "", -1.0
 	for _, e := range es {
-		if v := e.Etiquettes.Get("erreur"); v != "" && e.Valeur > plusRecent {
-			raison, plusRecent = v, e.Valeur
+		if v := e.Etiquettes.Get("erreur"); v != "" && (age < 0 || e.Valeur < age) {
+			raison, age = v, e.Valeur
 		}
 	}
 	return raison
