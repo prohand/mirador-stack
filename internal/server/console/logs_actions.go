@@ -37,7 +37,11 @@ type ligneDirect struct {
 	Niveau  string `json:"niveau"`
 	Origine string `json:"origine"`
 	Classe  string `json:"classe"`
-	Msg     string `json:"msg"`
+	// Pastille de la source (§ 247) : libellé et classe (src-docker…).
+	Source       string `json:"source,omitempty"`
+	ClasseSource string `json:"classe_source,omitempty"`
+	Flux         string `json:"flux,omitempty"` // « stderr » d'un conteneur
+	Msg          string `json:"msg"`
 	// Morceaux colorés ([texte, genre]) ; absent : message sans couleur.
 	// Le navigateur les pose avec textContent, comme le message.
 	Segs [][2]string `json:"segs,omitempty"`
@@ -115,12 +119,13 @@ func (c *Console) lignesDepuis(ctx context.Context, f filtresLogs, depuis int64,
 			}
 			vus[k] = true
 		}
-		o := l.Champs["unit"]
-		if o == "" {
-			o = l.Champs["container"]
+		x := ligneDirect{T: l.T, Heure: time.UnixMilli(l.T).In(loc).Format("15:04:05"), Host: host,
+			Job: l.Champs["job"], Niveau: l.Champs["level"], Origine: origineLog(l.Champs), Classe: classeNiveau(l.Champs["level"]), Msg: l.Msg, Segs: segmentsDirect(l.Msg)}
+		x.Source, x.ClasseSource = sourceLog(x.Job)
+		if l.Champs["stream"] == "stderr" {
+			x.Flux = "stderr"
 		}
-		out.Lignes = append(out.Lignes, ligneDirect{T: l.T, Heure: time.UnixMilli(l.T).In(loc).Format("15:04:05"), Host: host,
-			Job: l.Champs["job"], Niveau: l.Champs["level"], Origine: o, Classe: classeNiveau(l.Champs["level"]), Msg: l.Msg, Segs: segmentsDirect(l.Msg)})
+		out.Lignes = append(out.Lignes, x)
 		if l.T > out.Fin {
 			out.Fin = l.T
 		}
@@ -148,7 +153,9 @@ func traduireDirect(l i18n.Langue, out *reponseDirect) {
 		return
 	}
 	for i := range out.Lignes {
-		if x := &out.Lignes[i]; x.Host == "mirador" && x.Origine == "mode direct" {
+		x := &out.Lignes[i]
+		x.Source = i18n.T(l, x.Source)
+		if x.Host == "mirador" && x.Origine == "mode direct" {
 			x.Origine, x.Msg = i18n.T(l, x.Origine), i18n.T(l, x.Msg)
 		}
 	}
@@ -323,10 +330,7 @@ func (c *Console) logsExport(q *req) {
 	cw.Comma = ';'
 	_ = cw.Write([]string{q.T("Heure"), q.T("Machine"), q.T("Source"), q.T("Niveau"), q.T("Unité / conteneur"), q.T("Message")})
 	for _, l := range ls {
-		o := l.Champs["unit"]
-		if o == "" {
-			o = l.Champs["container"]
-		}
+		o := origineLog(l.Champs)
 		_ = cw.Write([]string{time.UnixMilli(l.T).In(loc).Format("2006-01-02 15:04:05"), celluleCSV(l.Champs["host"]), celluleCSV(l.Champs["job"]),
 			celluleCSV(l.Champs["level"]), celluleCSV(o), celluleCSV(l.Msg)})
 	}

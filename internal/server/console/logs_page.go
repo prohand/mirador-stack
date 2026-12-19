@@ -185,13 +185,16 @@ type ligneVue struct {
 	T                                  int64
 	Heure, Jour                        string // Jour : séparateur avant cette ligne
 	Host, Job, Niveau, Origine, Classe string
-	Segments                           []segment
-	Repetitions                        int
-	Champs                             []champVue
-	JSON                               string    // « Copier en JSON »
-	JSONJoli                           []segment // message JSON mis en forme et coloré (détail)
-	LienAutour                         string
-	Cible                              bool // ligne visée par « Voir autour »
+	// Source : pastille « Système », « Docker », « Équipements » (§ 247).
+	Source, ClasseSource string
+	Flux                 string // « stderr » d'un conteneur (stdout : rien)
+	Segments             []segment
+	Repetitions          int
+	Champs               []champVue
+	JSON                 string    // « Copier en JSON »
+	JSONJoli             []segment // message JSON mis en forme et coloré (détail)
+	LienAutour           string
+	Cible                bool // ligne visée par « Voir autour »
 	// Lignes semblables qui se suivent (SPEC § 77) : la première porte le
 	// groupe (GroupeN lignes de plus, jusqu'à GroupeJusqua, sur ces
 	// machines) ; les suivantes ont Semblable = numéro du groupe.
@@ -281,9 +284,13 @@ type vueAutour struct {
 }
 
 type donneesLogs struct {
-	Machine      champLog // filtres visibles
-	Niveau       champLog
-	Autres       []champLog // dans « Plus de filtres »
+	Machine champLog // filtres visibles
+	Niveau  champLog
+	// Propre : filtre propre à la source choisie, montré à côté de Machine
+	// (Unité pour Système, Conteneur pour Docker, § 247) ; nil sinon.
+	Propre       *champLog
+	Sources      []ongletSource // Tout · Système · Docker · Équipements
+	Autres       []champLog     // dans « Plus de filtres »
 	Recherche    string
 	Periode      string
 	Periodes     []string
@@ -328,8 +335,8 @@ type donneesLogs struct {
 
 // raccourcisFixes : recherches proposées à tous.
 var raccourcisFixes = []raccourciLogs{
-	{Nom: "Erreurs système (24 h)", Lien: "/logs?level=err%2B&periode=24h"},
-	{Nom: "« error » dans Docker (24 h)", Lien: "/logs?job=docker&q=error&periode=24h"},
+	{Nom: "Erreurs système (24 h)", Lien: "/logs?job=journal&level=err%2B&periode=24h"},
+	{Nom: "Erreurs Docker (24 h)", Lien: "/logs?job=docker&level=err%2B&periode=24h"},
 	{Nom: "Manque de mémoire (7 j)", Lien: "/logs?q=%22out+of+memory%22&periode=7d"},
 	{Nom: "Flux bloqués", Lien: "/blocked-flows"},
 }
@@ -367,10 +374,7 @@ func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t
 	var out []ligneVue
 	jourPrec := ""
 	for _, l := range ls {
-		o := l.Champs["unit"]
-		if o == "" {
-			o = l.Champs["container"]
-		}
+		o := origineLog(l.Champs)
 		if n := len(out); replier && n > 0 && out[n-1].Host == l.Champs["host"] && out[n-1].Origine == o && strings.EqualFold(joindre(out[n-1].Segments), l.Msg) {
 			out[n-1].Repetitions++
 			continue
@@ -378,6 +382,11 @@ func presenter(ls []stockage.Ligne, v url.Values, f filtresLogs, replier bool, t
 		tl := time.UnixMilli(l.T).In(loc)
 		x := ligneVue{T: l.T, Heure: tl.Format("15:04:05"), Host: l.Champs["host"], Job: l.Champs["job"], Niveau: l.Champs["level"],
 			Origine: o, Classe: classeNiveau(l.Champs["level"]), Segments: colorer(surligner(l.Msg, mots, f.Contient)), Repetitions: 1}
+		x.Source, x.ClasseSource = sourceLog(x.Job)
+		x.Source = i18n.T(lg, x.Source)
+		if l.Champs["stream"] == "stderr" {
+			x.Flux = "stderr"
+		}
 		if j := libelleJourL(lg, tl, t); j != jourPrec {
 			x.Jour, jourPrec = j, j
 		}
@@ -567,6 +576,8 @@ func (c *Console) pageLogs(q *req) {
 			d.Machine = cl
 		case "level":
 			d.Niveau = cl
+		case champPropre(v.Get("job")):
+			d.Propre = &cl
 		default:
 			d.Autres = append(d.Autres, cl)
 			if x != "" {
@@ -574,6 +585,11 @@ func (c *Console) pageLogs(q *req) {
 			}
 		}
 	}
+	var vus []string
+	if c.opt.Logs != nil {
+		vus = c.opt.Logs.ValeursVues("job")
+	}
+	d.Sources = ongletsSources(v, vus, q.T)
 	d.Pastilles = pastilles(v, f)
 	traduirePastilles(q.l, d.Pastilles)
 	if len(d.Pastilles) > 0 {

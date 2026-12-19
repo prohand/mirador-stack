@@ -3881,6 +3881,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Il faut la GeoIP active (Réglages › Interface) ; point « vos serveurs » :
   pays de la carte des flux bloqués (même réglage).
 
+## Logs : mieux voir Docker et le système (SPEC § 247) **[À valider]**
+
+- Onglets Tout · Système · Docker · Équipements ; filtre Unité ou
+  Conteneur en évidence selon l'onglet.
+- Pastille de source et programme (ident) sur chaque ligne ; « stderr »
+  des conteneurs ; mode direct et export pareils.
+- Niveau des lignes Docker deviné à la réception (level=error, [warn],
+  ERROR, klog, pino…), règles prudentes ; marche avec les agents actuels.
+- Mesures : 0,5 µs et 100 octets par ligne Docker ; rien sur disque ni
+  côté agent.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

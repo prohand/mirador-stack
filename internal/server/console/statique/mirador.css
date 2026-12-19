@@ -1043,6 +1043,23 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
 .logs-table tr.logs-groupe button { color: var(--doux); text-decoration: none; font-size: 13px; text-align: left; white-space: normal; }
 .logs-table tr.logs-groupe button b { color: var(--texte); }
 .logs-table tr.logs-groupe button[aria-expanded="true"] .fleche { display: inline-block; transform: rotate(90deg); }
+/* Sources des logs (SPEC § 247) : onglets Tout · Système · Docker ·
+   Équipements au-dessus des filtres, et pastille sur chaque ligne. Une
+   teinte par source (point de l'onglet, pastille). */
+:root { --src-systeme: #2563EB; --src-docker: #0E7490; --src-syslog: #7C3AED; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --src-systeme: #93C5FD; --src-docker: #67E8F9; --src-syslog: #C4B5FD; } }
+:root[data-theme="sombre"] { --src-systeme: #93C5FD; --src-docker: #67E8F9; --src-syslog: #C4B5FD; }
+.logs-sources { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.logs-sources a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--bord); background: var(--carte); color: var(--texte); font-size: 14px; text-decoration: none; }
+.logs-sources a.actif { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); font-weight: 600; }
+.logs-src-point { width: 8px; height: 8px; border-radius: 50%; }
+.logs-src-point.src-systeme, .logs-src.src-systeme { --src: var(--src-systeme); }
+.logs-src-point.src-docker, .logs-src.src-docker { --src: var(--src-docker); }
+.logs-src-point.src-syslog, .logs-src.src-syslog { --src: var(--src-syslog); }
+.logs-src-point { background: var(--src, var(--pale)); }
+.logs-sources a.actif .logs-src-point { background: var(--sur-accent); }
+.logs-src { display: inline-block; font-size: 11px; line-height: 1.4; padding: 0 6px; border-radius: 999px; border: 1px solid var(--src, var(--bord)); color: var(--src, var(--pale)); }
+.logs-flux { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--attention-fond); color: var(--attention); }
 .logs-filtres-niveau { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
 .logs-filtres-niveau > span { color: var(--pale); font-size: 13px; margin-right: 2px; }
 .logs-filtres-niveau a { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--bord); background: var(--carte); color: var(--texte); font-size: 13px; text-decoration: none; }

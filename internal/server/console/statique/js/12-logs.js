@@ -118,7 +118,16 @@
       // Machine en gras, origine dessous ; pastille seulement pour
       // avertissement et erreur (même forme que les lignes de la page).
       var qui = cellule(tr, "", "logs-qui"), b = document.createElement("b"), o = document.createElement("small");
-      b.textContent = l.host || ""; o.textContent = l.origine || l.job || "";
+      b.textContent = l.host || "";
+      // Pastille de la source (SPEC § 247) : classe limitée à src-<lettres>.
+      if (l.source) {
+        var src = document.createElement("span");
+        src.className = "logs-src " + (/^src-[a-z]+$/.test(l.classe_source || "") ? l.classe_source : "src-autre");
+        src.textContent = l.source;
+        o.appendChild(src); o.appendChild(document.createTextNode(" "));
+      }
+      o.appendChild(document.createTextNode(l.origine || (l.source ? "" : l.job) || ""));
+      if (l.flux) { var fl = document.createElement("span"); fl.className = "logs-flux"; fl.textContent = l.flux; o.appendChild(document.createTextNode(" ")); o.appendChild(fl); }
       qui.appendChild(b); qui.appendChild(o);
       var niv = cellule(tr, "", "logs-niveau");
       var libelle = l.classe === "err" ? T("Erreur") : l.classe === "warn" ? T("Avert.") : "";

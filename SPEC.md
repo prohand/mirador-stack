@@ -18188,3 +18188,69 @@ privée et codes invalides écartés, noms anglais), `TestTraficWebClassements`
 `TestTraficWebDirect` (pas de carte sans GeoIP ; avec : carte, pays à 0,
 vos serveurs au pays réglé). Rendu vérifié dans Chromium (clair, sombre,
 direct avec flux simulé).
+
+## 247. Logs : mieux voir ceux de Docker et du système (demande du 19/12) **[Fait le 19/12, à valider]**
+
+### 247.1 Constat
+- Le filtre Source (`job`) était caché dans « Plus de filtres » : rien
+  ne séparait d'un coup d'œil le journal système, Docker et le syslog des
+  équipements.
+- Les lignes Docker n'ont **jamais de niveau** (Docker ne donne que
+  stdout / stderr) : une erreur d'un conteneur n'était ni colorée, ni
+  comptée (histogramme, « N erreurs »), ni prise par « Erreurs », ni par
+  la page Incidents.
+- Une ligne du journal sans unité (noyau, sshd hors unité) et une ligne
+  syslog n'affichaient que « journal » ou « syslog » comme origine.
+
+### 247.2 Ce qui change
+- **Onglets de source** au-dessus des filtres : Tout · Système · Docker ·
+  Équipements (ce dernier seulement s'il y a des lignes syslog ; une autre
+  source vue a aussi son onglet, nom brut). Les autres filtres sont
+  gardés ; passer de Système à Docker retire le filtre Unité (et
+  inversement le filtre Conteneur), sinon la page serait vide.
+- Sur l'onglet Système, le filtre **Unité** passe à côté de Machine ; sur
+  l'onglet Docker, le filtre **Conteneur**.
+- **Pastille de source** sur chaque ligne (une couleur par source), puis
+  l'origine : unité, sinon conteneur, sinon **programme** (`ident` :
+  kernel, sshd, programme d'un équipement). Ligne Docker sur stderr :
+  petite marque « stderr ». Pareil en mode direct et dans l'export CSV
+  (colonne origine).
+- **Niveau des lignes Docker deviné à la réception** (serveur,
+  `ingestion/niveau_docker.go`), seulement si la ligne n'a pas de niveau.
+  Règles prudentes, dans l'ordre, sur les 300 premiers octets :
+  1. clé de niveau : `level=error`, `"level":"warn"`, `lvl=`,
+     `"severity":`, `loglevel`, `log.level` ; niveaux numériques de
+     pino / bunyan (30 info, 40 warn, 50 error, 60 fatal) pour `level` ;
+  2. préfixe klog (Kubernetes) : `E1219 10:00:00` ;
+  3. mot de niveau dans les 120 premiers octets : en MAJUSCULES et isolé
+     (`ERROR`, `WARN`, `ERR`/`INF` de zerolog, `FATAL:` de PostgreSQL),
+     entre crochets en toute casse (`[error]` de nginx), ou en tête suivi
+     de « : » (`Error:` de Node, `panic:` de Go).
+  Un « error » en minuscules au milieu d'une phrase ne compte pas
+  (« 0 errors », « connection error, retrying ») : mieux vaut aucun niveau
+  qu'un faux. Noms rangés comme syslog (err, warning, crit, info, debug).
+  Fait côté serveur : marche avec les agents déjà installés ; les lignes
+  reçues avant la mise à jour restent sans niveau.
+- Raccourcis : « Erreurs système (24 h) » = journal système seulement ;
+  « « error » dans Docker » devient « Erreurs Docker (24 h) » (niveau
+  err et plus grave au lieu du mot « error »).
+
+### 247.3 Coût
+- Niveau deviné : **0,5 µs et 100 octets par ligne Docker**
+  (`BenchmarkNiveauDocker`, 4 formats courants). À 1 000 lignes Docker/s,
+  0,05 % d'un cœur. Rien de plus sur disque (le champ `level` existe déjà,
+  index compris).
+- Page : une liste de plus lue en mémoire (sources vues) ; pastilles :
+  quelques octets par ligne affichée. Rien côté agent.
+
+### 247.4 Modèle de menaces
+- Le niveau vient du texte du message, donc du conteneur (parfois d'un
+  visiteur dont la requête est écrite dans le log). Un message peut se
+  faire passer pour une erreur (bruit) ou pour « info » : avant, il
+  n'avait aucun niveau, il n'était donc pas non plus pris par « Erreurs ».
+  Un niveau donné par l'agent n'est jamais remplacé ; le journal et le
+  syslog ne sont pas touchés.
+- Affichage : libellés de source fixes côté serveur, classe CSS choisie
+  dans une liste (le navigateur la revérifie : `src-` + lettres), textes
+  posés avec `textContent` en direct ; gabarit échappé.
+
