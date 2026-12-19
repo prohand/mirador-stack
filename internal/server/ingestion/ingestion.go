@@ -919,6 +919,12 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 			l.T = maintenant.UnixMilli() // un log reste utile : heure de réception
 		}
 		etiqueterLigne(m, eqs, l.Champs)
+		// Docker ne donne pas de niveau : deviné d'après le message (SPEC § 247).
+		if l.Champs["job"] == "docker" && l.Champs["level"] == "" {
+			if n := niveauDocker(l.Msg); n != "" {
+				l.Champs["level"] = n
+			}
+		}
 	}
 	compterFlux := func() {}
 	if g.opt.Flux != nil {
