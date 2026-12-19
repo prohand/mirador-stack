@@ -117,10 +117,12 @@ type Options struct {
 	// (étiquette instance) ; false si la machine est inconnue. Sert à
 	// « si les données disparaissent » (SPEC § 46). nil : rien n'est gardé.
 	DerniereDonnee func(instance string) (time.Time, bool)
-	// Sondes : noms des sondes qui existent (page Sondes). Une série dont
-	// l'étiquette « sonde » n'y est plus est ignorée : l'alerte d'une sonde
-	// supprimée se ferme tout de suite (voir sondes.go). nil : pas de tri.
-	Sondes func(ctx context.Context) (map[string]bool, error)
+	// Sondes : sondes actives (page Sondes), par nom. Une série dont
+	// l'étiquette « sonde » n'y est plus, ou dont l'instance, le type ou la
+	// cible ne sont plus ceux de la sonde, est ignorée : l'alerte d'une
+	// sonde supprimée, en pause ou changée se ferme tout de suite (voir
+	// sondes.go). nil : pas de tri.
+	Sondes func(ctx context.Context) (map[string]SondeConnue, error)
 	// Machines : noms des machines du parc (tous statuts), plus celui du
 	// serveur (« mirador-server »). Une série dont l'étiquette « instance »
 	// n'y est plus est ignorée : les alertes d'une machine supprimée ou
@@ -209,7 +211,7 @@ type Moteur struct {
 	evalueLe atomic.Int64
 	// sondes : sondes qui existent, relues toutes les 10 s et à chaque
 	// changement (SondesChangees). nil : inconnues, rien n'est trié.
-	sondes map[string]bool
+	sondes map[string]SondeConnue
 	// machines : noms du parc, relus toutes les 10 s et à chaque
 	// changement (MachinesChangees). nil : inconnus, rien n'est trié.
 	machines map[string]bool

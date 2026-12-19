@@ -67,15 +67,19 @@ const (
 
 // Sonde : réglage d'un essai.
 type Sonde struct {
-	Nom        string `json:"nom"`                   // nom affiché, unique
-	Type       string `json:"type"`                  // http, tcp, ping, dns
-	Cible      string `json:"cible"`                 // URL, hôte:port, hôte, serveur DNS (hôte[:port])
-	Depuis     string `json:"depuis"`                // « serveur » ou nom du collecteur
-	Intervalle string `json:"intervalle,omitempty"`  // « 60s » par défaut
-	Lente      string `json:"lente,omitempty"`       // au-delà : « lente » (1s par défaut)
-	Code       int    `json:"code,omitempty"`        // HTTP : code attendu (0 = 200 à 399)
-	Contenu    string `json:"contenu,omitempty"`     // HTTP : texte attendu dans la page
-	NonVerifie bool   `json:"non_verifie,omitempty"` // HTTP : certificat non vérifié (LAN fait maison)
+	Nom        string `json:"nom"`                  // nom affiché, unique
+	Type       string `json:"type"`                 // http, tcp, ping, dns
+	Cible      string `json:"cible"`                // URL, hôte:port, hôte, serveur DNS (hôte[:port])
+	Depuis     string `json:"depuis"`               // « serveur » ou nom du collecteur
+	Intervalle string `json:"intervalle,omitempty"` // « 60s » par défaut
+	Lente      string `json:"lente,omitempty"`      // au-delà : « lente » (1s par défaut)
+	Code       int    `json:"code,omitempty"`       // HTTP : code attendu (0 = 200 à 399)
+	Contenu    string `json:"contenu,omitempty"`    // HTTP : texte attendu dans la page
+	// ContenuInterdit (HTTP, retour du 19/12, SPEC § 244) : texte qui ne
+	// doit pas être dans la page (« maintenance », « error »…). Envoyé
+	// seulement aux collecteurs qui le connaissent (CapaciteSondesInterdit).
+	ContenuInterdit string `json:"contenu_interdit,omitempty"`
+	NonVerifie      bool   `json:"non_verifie,omitempty"` // HTTP : certificat non vérifié (LAN fait maison)
 	// HTTP, réponse JSON (SPEC § 81, idée reprise de Checkmate) : champ à
 	// lire (« status », « checks.db.status », « items.0.etat ») et valeur
 	// attendue (vide : le champ doit seulement exister).
@@ -88,6 +92,10 @@ type Sonde struct {
 	// Machine sondée (SPEC § 60) : rangement seulement (page de la
 	// machine, incidents). Jamais envoyé au collecteur.
 	Machine string `json:"machine,omitempty"`
+	// Pause (retour du 19/12, SPEC § 244) : sonde gardée mais pas faite
+	// (travaux). Jamais envoyée au collecteur : le serveur ne lui passe que
+	// les sondes actives.
+	Pause bool `json:"pause,omitempty"`
 }
 
 // reChampJSON : chemin simple, vide permis.
@@ -147,8 +155,8 @@ func (s *Sonde) Valider() error {
 	if len(s.Machine) > 64 || strings.ContainsAny(s.Machine, "\x00\r\n") {
 		errs = append(errs, errors.New("nom de machine invalide"))
 	}
-	if s.Type != HTTP && (s.ChampJSON != "" || s.ValeurJSON != "" || s.Certificat != 0) {
-		errs = append(errs, errors.New("champ JSON et certificat : sondes HTTP seulement"))
+	if s.Type != HTTP && (s.ChampJSON != "" || s.ValeurJSON != "" || s.Certificat != 0 || s.ContenuInterdit != "") {
+		errs = append(errs, errors.New("champ JSON, texte interdit et certificat : sondes HTTP seulement"))
 	}
 	if s.ChampJSON == "" && s.ValeurJSON != "" {
 		errs = append(errs, errors.New("valeur JSON attendue sans champ"))
@@ -167,6 +175,9 @@ func (s *Sonde) Valider() error {
 	}
 	if len(s.Contenu) > tailleMaxContenu {
 		errs = append(errs, errors.New("contenu attendu trop long (200 caractères au plus)"))
+	}
+	if len(s.ContenuInterdit) > tailleMaxContenu {
+		errs = append(errs, errors.New("texte interdit trop long (200 caractères au plus)"))
 	}
 	for _, d := range []struct{ nom, v string }{{"intervalle", s.Intervalle}, {"lente", s.Lente}} {
 		if d.v == "" {
@@ -196,6 +207,12 @@ type Resultat struct {
 	Erreur string // pourquoi l'essai a échoué (court, pour la page et le message)
 	// FinCertificat : fin de validité du certificat du site (HTTPS).
 	FinCertificat time.Time
+	// Ping (SPEC § 244) : échos envoyés et reçus (0 envoyé : pas un ping).
+	Ping MesurePing
+	// EchecsSuite : essais ratés de suite, celui-ci compris (0 s'il a
+	// réussi). Posé par Tourner ; sert à l'alerte SondeEnEchec (deux de
+	// suite, quel que soit le rythme de la sonde, SPEC § 244).
+	EchecsSuite int
 }
 
 // Options : limites de l'exécutant (le serveur refuse les adresses locales).
@@ -223,7 +240,7 @@ func Essayer(ctx context.Context, s Sonde, o Options) Resultat {
 	case TCP:
 		err = essaiTCP(ctx, s.Cible, o)
 	case Ping:
-		err = essaiPing(ctx, s.Cible, o)
+		r.Ping, err = essaiPing(ctx, s.Cible, o)
 	case DNS:
 		err = essaiDNS(ctx, s, o)
 	default:
@@ -235,6 +252,9 @@ func Essayer(ctx context.Context, s Sonde, o Options) Resultat {
 		return r
 	}
 	r.OK = true
+	if s.Type == Ping && r.Ping.Recus > 0 {
+		r.Duree = r.Ping.Moyenne // aller-retour moyen, comme « ping »
+	}
 	return r
 }
 
@@ -367,9 +387,9 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 		_, _ = io.Copy(io.Discard, io.LimitReader(rep.Body, tailleMaxCorps))
 		return r, fmt.Errorf("code %d", rep.StatusCode)
 	}
-	if s.Contenu != "" || s.ChampJSON != "" {
+	if s.Contenu != "" || s.ContenuInterdit != "" || s.ChampJSON != "" {
 		lire := int64(tailleMaxCorps)
-		if s.Contenu == "" {
+		if s.Contenu == "" && s.ContenuInterdit == "" {
 			lire = tailleMaxJSON + 1 // champ JSON seul : 64 Kio (et un octet pour voir le dépassement)
 		}
 		corps, err := io.ReadAll(io.LimitReader(rep.Body, lire))
@@ -378,6 +398,10 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 		}
 		if s.Contenu != "" && !strings.Contains(string(corps), s.Contenu) {
 			return r, errors.New("contenu attendu absent")
+		}
+		if s.ContenuInterdit != "" && strings.Contains(string(corps), s.ContenuInterdit) {
+			// Texte fixe : le motif est déjà dans le réglage de la sonde.
+			return r, errors.New("texte interdit présent dans la page")
 		}
 		if s.ChampJSON != "" {
 			return r, verifierJSON(corps, s.ChampJSON, s.ValeurJSON)
@@ -481,8 +505,15 @@ func essaiDNS(ctx context.Context, s Sonde, o Options) error {
 		return errors.New("aucune adresse")
 	}
 	if s.Contenu != "" {
+		// Adresse attendue comparée une fois lue (retour du 19/12) : avant,
+		// « 2001:DB8::1 » (majuscules, zéros écrits) ne correspondait jamais
+		// à « 2001:db8::1 » reçu.
+		attendue := s.Contenu
+		if a, err := netip.ParseAddr(attendue); err == nil {
+			attendue = a.Unmap().String()
+		}
 		for _, a := range adresses {
-			if a == s.Contenu {
+			if a == attendue {
 				return nil
 			}
 		}
@@ -589,6 +620,8 @@ func Etiquettes(s Sonde) [][2]string {
 //   - mirador_sonde_duree_secondes : durée de l'essai ;
 //   - mirador_sonde_lente : 1 si réussi mais plus lent que le seuil ;
 //   - mirador_sonde_code_http : code HTTP reçu (HTTP seulement) ;
+//   - mirador_sonde_echecs_suite : essais ratés de suite (SPEC § 244) ;
+//   - mirador_sonde_perte_ratio : part des échos perdus (ping, SPEC § 244) ;
 //   - mirador_sonde_certificat_fin_timestamp_seconds : fin du certificat
 //     (HTTPS) ; mirador_sonde_certificat_alerte_jours : si l'alerte
 //     certificat est demandée (SPEC § 81, § 89).
@@ -598,6 +631,10 @@ func Valeurs(s Sonde, r Resultat) map[string]float64 {
 		"mirador_sonde_succes":         bool01(r.OK),
 		"mirador_sonde_duree_secondes": r.Duree.Seconds(),
 		"mirador_sonde_lente":          bool01(r.OK && r.Duree > lente),
+		"mirador_sonde_echecs_suite":   float64(r.EchecsSuite),
+	}
+	if s.Type == Ping && r.Ping.Envoyes > 0 {
+		v["mirador_sonde_perte_ratio"] = r.Ping.Perte()
 	}
 	if s.Type == HTTP && r.Code > 0 {
 		v["mirador_sonde_code_http"] = float64(r.Code)
@@ -650,6 +687,7 @@ var places = make(chan struct{}, EssaisSimultanes)
 func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resultat)) {
 	intervalle, _ := s.Durees()
 	attente := decalage(s.Nom, intervalle)
+	echecs := 0 // essais ratés de suite (alerte SondeEnEchec, SPEC § 244)
 	for {
 		minuterie := time.NewTimer(attente)
 		select {
@@ -670,6 +708,12 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		if !r.OK && ctx.Err() != nil {
 			return // essai coupé par l'arrêt : pas de faux échec (relecture du 21/11)
 		}
+		if r.OK {
+			echecs = 0
+		} else {
+			echecs++
+		}
+		r.EchecsSuite = echecs
 		rendre(s, r)
 		attente = intervalle
 	}

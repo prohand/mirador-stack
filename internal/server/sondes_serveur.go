@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/stockage"
 	essais "mirador-stack/internal/sondes"
@@ -82,7 +83,7 @@ func (x *sondeur) ajuster(ctx context.Context) {
 	}
 	voulues := map[string]essais.Sonde{}
 	for _, s := range liste {
-		if s.Depuis != essais.ServeurLocal {
+		if s.Depuis != essais.ServeurLocal || s.Pause { // en pause : pas faite (SPEC § 244)
 			continue
 		}
 		cle, _ := json.Marshal(s)
@@ -186,16 +187,24 @@ func (s *Serveur) nomsMachines(ctx context.Context) (map[string]bool, error) {
 	return noms, nil
 }
 
-// nomsSondes : noms des sondes qui existent, pour le moteur d'alertes (les
-// alertes d'une sonde supprimée se ferment tout de suite).
-func (s *Serveur) nomsSondes(ctx context.Context) (map[string]bool, error) {
+// nomsSondes : sondes actives, pour le moteur d'alertes. Les alertes
+// d'une sonde supprimée, mise en pause ou changée (cible, type, « faite
+// depuis ») se ferment tout de suite (SPEC § 244).
+func (s *Serveur) nomsSondes(ctx context.Context) (map[string]alertes.SondeConnue, error) {
 	liste, err := flotte.LireSondes(ctx, s.db)
 	if err != nil {
 		return nil, err
 	}
-	noms := make(map[string]bool, len(liste))
+	noms := make(map[string]alertes.SondeConnue, len(liste))
 	for _, x := range liste {
-		noms[x.Nom] = true
+		if x.Pause {
+			continue
+		}
+		inst := x.Depuis
+		if inst == essais.ServeurLocal {
+			inst = InstanceServeur
+		}
+		noms[x.Nom] = alertes.SondeConnue{Instance: inst, Type: x.Type, Cible: x.Cible}
 	}
 	return noms, nil
 }

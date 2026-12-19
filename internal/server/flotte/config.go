@@ -270,6 +270,13 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 				return nil, "", err
 			}
 		}
+		// Collecteur d'avant le texte interdit des sondes (SPEC § 244) : il
+		// refuserait le champ contenu_interdit ; on le retire de ses sondes.
+		if m.Type == "collecteur" && !ACapacite(capacitesDe(r), protocole.CapaciteSondesInterdit) {
+			if doc, etag, err = sansContenuInterdit(doc, etag); err != nil {
+				return nil, "", err
+			}
+		}
 		// Collecteur d'avant le NetFlow (0.6.37, SPEC § 146) : il refuserait
 		// la clé collecteur.netflow, donc toute sa configuration (retour à
 		// une version précédente). On la lui retire ; le reste est appliqué.

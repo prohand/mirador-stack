@@ -446,12 +446,14 @@ func trieesCles[V any](m map[string]V) []string {
 // casesSondes : sondes réussies sur le total, et les noms en échec.
 func (c *Console) casesSondes(ctx context.Context, t time.Time) casesSondes {
 	var s casesSondes
-	ech, err := c.instant(ctx, `max by (sonde) (last_over_time(mirador_sonde_succes[10m]))`, t)
+	// Valeur des 5 dernières minutes d'abord (cible actuelle) ; sinon la
+	// dernière des 65 min (sonde réglée à plus de 5 min, SPEC § 244).
+	ech, err := c.instant(ctx, `max by (sonde) (mirador_sonde_succes) or max by (sonde) (last_over_time(mirador_sonde_succes[`+fenetreSondes+`]))`, t)
 	if err != nil {
 		return s
 	}
-	// Sondes supprimées : leurs séries restent lisibles 10 min ; on ne
-	// compte que les sondes qui existent (retour du 04/12).
+	// Sondes supprimées : leurs séries restent lisibles 65 min ; on ne
+	// compte que les sondes qui existent (retour du 04/12) et actives.
 	existe := c.sondesExistantes(ctx)
 	var echecs []string
 	for _, e := range ech {

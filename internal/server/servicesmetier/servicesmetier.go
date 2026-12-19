@@ -264,9 +264,14 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 		sain = lire(`max by (instance, name) (node_docker_container_healthy)`, parCt)
 	}
 	if besoin[Sonde] {
-		succes = lire(`max by (sonde) (mirador_sonde_succes)`, parSonde)
-		duree = lire(`max by (sonde) (mirador_sonde_duree_secondes)`, parSonde)
-		lente = lire(`max by (sonde) (mirador_sonde_lente)`, parSonde)
+		// Valeur des 5 dernières minutes d'abord ; sinon la dernière des
+		// 65 min (sonde réglée à plus de 5 min entre deux essais, SPEC § 244).
+		derniere := func(nom string) string {
+			return `max by (sonde) (` + nom + `) or max by (sonde) (last_over_time(` + nom + `[65m]))`
+		}
+		succes = lire(derniere("mirador_sonde_succes"), parSonde)
+		duree = lire(derniere("mirador_sonde_duree_secondes"), parSonde)
+		lente = lire(derniere("mirador_sonde_lente"), parSonde)
 	}
 	out := make([]EtatService, 0, len(services))
 	for _, s := range services {
