@@ -320,6 +320,47 @@ func sansSecoursLeazone(doc []byte, etag string) ([]byte, string, error) {
 	return out, `"` + hex.EncodeToString(h[:16]) + `"`, nil
 }
 
+// sansContenuInterdit : retire contenu_interdit des sondes de
+// collecteur.services (collecteur d'avant SPEC § 244). Document sans ce
+// champ : rendu tel quel, avec son ETag.
+func sansContenuInterdit(doc []byte, etag string) ([]byte, string, error) {
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		return nil, "", err
+	}
+	var c map[string]json.RawMessage
+	if brut, ok := m["collecteur"]; !ok || json.Unmarshal(brut, &c) != nil {
+		return doc, etag, nil
+	}
+	var services []map[string]json.RawMessage
+	if brut, ok := c["services"]; !ok || json.Unmarshal(brut, &services) != nil {
+		return doc, etag, nil
+	}
+	change := false
+	for _, s := range services {
+		if _, ok := s["contenu_interdit"]; ok {
+			delete(s, "contenu_interdit")
+			change = true
+		}
+	}
+	if !change {
+		return doc, etag, nil
+	}
+	var err error
+	if c["services"], err = json.Marshal(services); err != nil {
+		return nil, "", err
+	}
+	if m["collecteur"], err = json.Marshal(c); err != nil {
+		return nil, "", err
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return nil, "", err
+	}
+	h := sha256.Sum256(out)
+	return out, `"` + hex.EncodeToString(h[:16]) + `"`, nil
+}
+
 // sansCleCollecteur : retire collecteur.<cle> (réglage qu'un collecteur
 // plus ancien ne connaît pas : il refuserait toute sa configuration) et
 // recalcule l'ETag.

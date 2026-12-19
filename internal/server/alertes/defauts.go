@@ -188,15 +188,15 @@ func ReglesMirador() []Regle {
 				"est coupée pour cette machine.",
 			Note: "SPEC § 24.7"}),
 		// Sondes de services (SPEC § 48) : HTTP, TCP, ping, DNS, depuis le
-		// collecteur ou le serveur. Deux essais ratés de suite (1 min).
+		// collecteur ou le serveur. Deux essais ratés de suite, quel que soit
+		// le rythme de la sonde (SPEC § 244) : compté dans l'expression.
 		m(Regle{Nom: "SondeEnEchec", Groupe: "sondes", Intervalle: Duree(30 * time.Second),
 			Expr:        ExprSondeEnEchec,
-			Pour:        Duree(time.Minute),
 			Gravite:     Critique,
 			Resume:      resumeSondeEnEchec,
 			Description: descrSondeEnEchec}),
 		m(Regle{Nom: "SondeLente", Groupe: "sondes",
-			Expr:        `max by (instance, sonde, type, cible) (mirador_sonde_lente) == 1`,
+			Expr:        ExprSondeLente,
 			Pour:        Duree(5 * time.Minute),
 			Gravite:     Avertissement,
 			Resume:      "Sonde {{ $labels.sonde }} lente depuis 5 min ({{ $labels.cible }})",
@@ -204,8 +204,7 @@ func ReglesMirador() []Regle {
 		// Certificat du site d'une sonde HTTPS (SPEC § 81) : seulement si la
 		// case est cochée sur la sonde (le nombre de jours vient d'elle).
 		m(Regle{Nom: "SondeCertificatBientotExpire", Groupe: "sondes", Intervalle: Duree(15 * time.Minute),
-			Expr: `(max by (instance, sonde, cible) (mirador_sonde_certificat_fin_timestamp_seconds) - time()) / 86400` +
-				` < max by (instance, sonde, cible) (mirador_sonde_certificat_alerte_jours)`,
+			Expr:    ExprSondeCertificat,
 			Pour:    Duree(time.Hour),
 			Gravite: Avertissement,
 			Resume:  "Le certificat de {{ $labels.cible }} expire dans {{ $value | humanize }} jours",

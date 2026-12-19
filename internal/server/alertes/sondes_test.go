@@ -29,11 +29,11 @@ func TestSondeSupprimeeFermeeToutDeSuite(t *testing.T) {
 			t0, t0.Add(3*time.Minute), 30*time.Second, func(time.Time) float64 { return 0 })
 	}
 	var mu sync.Mutex
-	existe := map[string]bool{"Site": true, "Autre": true}
-	sondes := func(context.Context) (map[string]bool, error) {
+	existe := map[string]SondeConnue{"Site": {}, "Autre": {}}
+	sondes := func(context.Context) (map[string]SondeConnue, error) {
 		mu.Lock()
 		defer mu.Unlock()
-		c := map[string]bool{}
+		c := map[string]SondeConnue{}
 		for k, v := range existe {
 			c[k] = v
 		}
@@ -101,7 +101,7 @@ func TestSondesIllisiblesRienFerme(t *testing.T) {
 	panne := errors.New("base indisponible")
 	rec := &recepteurTest{}
 	m, err := Nouveau(ctx, Options{DB: db, Donnees: donnees, Recepteur: rec,
-		Sondes: func(context.Context) (map[string]bool, error) { return nil, panne }})
+		Sondes: func(context.Context) (map[string]SondeConnue, error) { return nil, panne }})
 	if err != nil {
 		t.Fatal(err)
 	}

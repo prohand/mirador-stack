@@ -19,6 +19,16 @@ import (
 //   - sondes changées par un autre chemin : vu en 10 s au plus (Boucle).
 // Coût : une lecture du réglage « sondes » (petit JSON) toutes les 10 s.
 
+// Fenêtre de lecture des sondes (retour du 19/12, SPEC § 244) : une sonde
+// peut être réglée jusqu'à 1 h entre deux essais ; ses règles lisent la
+// dernière valeur des 65 dernières minutes (et non des 5 dernières). Les
+// séries d'une sonde changée (cible, type, « faite depuis ») restent donc
+// lisibles plus longtemps : SondeConnue permet de les écarter.
+
+// SondeConnue : ce qui identifie les séries actuelles d'une sonde. Champ
+// vide : pas vérifié.
+type SondeConnue struct{ Instance, Type, Cible string }
+
 // chargerSondes relit la liste des sondes. Renvoie true si elle a changé.
 // En cas d'erreur, l'ancienne liste est gardée (rien n'est fermé à tort).
 func (m *Moteur) chargerSondes(ctx context.Context) bool {
@@ -31,7 +41,7 @@ func (m *Moteur) chargerSondes(ctx context.Context) bool {
 		return false
 	}
 	if noms == nil {
-		noms = map[string]bool{} // aucune sonde : toutes les séries « sonde » sont orphelines
+		noms = map[string]SondeConnue{} // aucune sonde : toutes les séries « sonde » sont orphelines
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -49,7 +59,21 @@ func (m *Moteur) sondeRetiree(etq labels.Labels) bool {
 		return false
 	}
 	nom := etq.Get("sonde")
-	return nom != "" && !m.sondes[nom]
+	if nom == "" {
+		return false
+	}
+	c, ok := m.sondes[nom]
+	if !ok {
+		return true
+	}
+	// Série d'avant un changement de la sonde : écartée. Étiquette absente
+	// de l'alerte (règle perso qui ne la garde pas) : pas comparée.
+	for _, x := range [][2]string{{"instance", c.Instance}, {"type", c.Type}, {"cible", c.Cible}} {
+		if v := etq.Get(x[0]); x[1] != "" && v != "" && v != x[1] {
+			return true
+		}
+	}
+	return false
 }
 
 // fermerRetirees : fin immédiate des alertes des sondes et des machines qui

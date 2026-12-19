@@ -65,6 +65,10 @@ var correctionsExpr = map[string]correction{
 		nouvelle: exprTraficWebSilence,
 		note:     noteTraficWebSilence,
 	},
+	// Sondes (retour du 19/12, SPEC § 244) : voir ExprSondeEnEchec.
+	ExprSondeEnEchec1912:    {nouvelle: ExprSondeEnEchec, note: noteSondes1912},
+	exprSondeLente1912:      {nouvelle: ExprSondeLente, note: noteSondes1912},
+	exprSondeCertificat1912: {nouvelle: ExprSondeCertificat, note: noteSondes1912},
 	exprDisqueLent0636: {
 		nouvelle: exprDisqueLent,
 		note:     "expression corrigée par mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition",
@@ -113,6 +117,16 @@ var correctionsPour = map[string]struct {
 	// TraficWebSilence (SPEC § 223) : clé = expression déjà corrigée
 	// (correctionsExpr passe avant) ; note déjà posée avec l'expression.
 	normaliserExpr(exprTraficWebSilence): {Duree(15 * time.Minute), ""},
+}
+
+// correctionsPourRemplacee : durée « pendant » d'une règle de mirador
+// changée (expression corrigée → durée d'avant, nouvelle durée). Appliqué
+// seulement si la règle a l'expression corrigée et garde la durée d'avant
+// (pas modifiée par l'utilisateur).
+var correctionsPourRemplacee = map[string]struct{ avant, apres Duree }{
+	// SondeEnEchec (SPEC § 244) : « deux essais ratés de suite » est dans
+	// l'expression ; 1 min de plus retardait l'alerte d'un essai.
+	normaliserExpr(ExprSondeEnEchec): {Duree(time.Minute), 0},
 }
 
 // noteTraficWebSilence : note de la correction du 15/12 (SPEC § 223).
@@ -180,8 +194,37 @@ const (
 // SondeEnEchec (SPEC § 224.9) : « Sonde X en échec (-) » quand la sonde n'a
 // pas de cible à part (le « - » du collecteur) ; la raison est maintenant
 // jointe au message et à la page de l'alerte (mirador_sonde_erreur).
+//
+// Retour du 19/12 (SPEC § 244) : une sonde peut être réglée jusqu'à 1 h
+// entre deux essais, mais les règles lisaient la dernière valeur des 5
+// dernières minutes. Une sonde à 10 min sonnait au premier échec, se
+// résolvait 5 min plus tard (série disparue), puis sonnait de nouveau ; la
+// règle du certificat (« pendant 1 h ») ne sonnait jamais. Maintenant :
+//   - les règles lisent la dernière valeur des 65 dernières minutes ;
+//   - SondeEnEchec suit le nombre d'essais ratés de suite envoyé par la
+//     sonde (mirador_sonde_echecs_suite) : deux de suite, quel que soit le
+//     rythme, sans durée « pendant » ;
+//   - collecteur d'avant ce compteur : aucun succès depuis 100 s (environ
+//     deux essais ratés au rythme d'une minute, comme avant).
+//
+// Les séries d'une sonde changée (ancienne cible) sont écartées par le
+// moteur (SondeConnue).
 const (
-	ExprSondeEnEchec       = `max by (instance, sonde, type, cible) (mirador_sonde_succes) == 0`
+	ExprSondeEnEchec = `max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_echecs_suite[65m])) >= 2` +
+		` or (max by (instance, sonde, type, cible) (max_over_time(mirador_sonde_succes[100s])) == 0` +
+		` unless on (instance, sonde) last_over_time(mirador_sonde_echecs_suite[65m]))`
+	// ExprSondeEnEchec1912 : expression d'avant le 19/12 (corrigée au démarrage).
+	ExprSondeEnEchec1912 = `max by (instance, sonde, type, cible) (mirador_sonde_succes) == 0`
+	ExprSondeLente       = `max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_lente[65m])) == 1`
+	exprSondeLente1912   = `max by (instance, sonde, type, cible) (mirador_sonde_lente) == 1`
+	ExprSondeCertificat  = `(max by (instance, sonde, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[65m])) - time()) / 86400` +
+		` < max by (instance, sonde, cible) (last_over_time(mirador_sonde_certificat_alerte_jours[65m]))`
+	exprSondeCertificat1912 = `(max by (instance, sonde, cible) (mirador_sonde_certificat_fin_timestamp_seconds) - time()) / 86400` +
+		` < max by (instance, sonde, cible) (mirador_sonde_certificat_alerte_jours)`
+	noteSondes1912 = "expression corrigée par mirador (retour du 19/12, SPEC § 244) : sondes réglées à plus de 5 min entre deux essais"
+)
+
+const (
 	resumeSondeEnEchec0712 = "Sonde {{ $labels.sonde }} en échec ({{ $labels.cible }})"
 	resumeSondeEnEchec     = `Sonde {{ $labels.sonde }} en échec{{ if and $labels.cible (ne $labels.cible "-") }} ({{ $labels.cible }}){{ end }}`
 	descrSondeEnEchec0712  = "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…). " +
@@ -223,6 +266,10 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 		if nouvelle, note, ok := corrigerExpr(r.Expr); ok {
 			r.Expr = nouvelle
 			ajouterNote(&r, note)
+			corrigee = true
+		}
+		if c, ok := correctionsPourRemplacee[normaliserExpr(r.Expr)]; ok && r.Pour == c.avant {
+			r.Pour = c.apres
 			corrigee = true
 		}
 		if c, ok := correctionsPour[normaliserExpr(r.Expr)]; ok && r.Pour == 0 {

@@ -75,7 +75,8 @@ func lancer(args []string, sortie, erreurs io.Writer) int {
 	// clé « decouverte » comprise. Cartes de gestion (SPEC § 199) : « bmc ».
 	// SNMP v1/v2c, tous niveaux v3 et topologie (SPEC § 214.6) : « snmp2 ».
 	// Hôtes VMware par l'API vSphere (SPEC § 214.8) : « vsphere ».
-	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteDirect +
+	// Texte interdit des sondes HTTP (SPEC § 244) : « sondes-interdit ».
+	distant.Capacites = protocole.CapaciteCollecteur + "," + protocole.CapaciteSondes + "," + protocole.CapaciteSonder + "," + protocole.CapaciteSondesInterdit + "," + protocole.CapaciteDirect +
 		"," + config.CapaciteNetFlow + "," + config.CapaciteLeazone + "," + config.CapaciteIpamPing +
 		"," + protocole.CapaciteIpamVoisins + "," + config.CapaciteLeazoneSecours + "," + protocole.CapaciteProxy +
 		"," + config.CapaciteExporteurs + "," + config.CapaciteDecouverte + "," + config.CapaciteBmc + "," + config.CapaciteSNMP2 + "," + config.CapaciteVSphere
