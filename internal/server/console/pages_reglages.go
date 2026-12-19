@@ -666,30 +666,6 @@ func heureLocale(utc string, loc *time.Location, t time.Time) string {
 	return time.Date(u.Year(), u.Month(), u.Day(), h.Hour(), h.Minute(), 0, 0, time.UTC).In(loc).Format("15:04")
 }
 
-// heureUTC : heure du fuseau « HH:MM » → UTC (aujourd'hui).
-func heureUTC(local string, loc *time.Location, t time.Time) (string, error) {
-	h, err := time.Parse("15:04", local)
-	if err != nil {
-		return "", errors.New("heure : HH:MM attendu")
-	}
-	l := t.In(loc)
-	return time.Date(l.Year(), l.Month(), l.Day(), h.Hour(), h.Minute(), 0, 0, loc).UTC().Format("15:04"), nil
-}
-
-// prochaineSauvegarde : prochain passage de l'heure UTC après t.
-func prochaineSauvegarde(utc string, t time.Time) time.Time {
-	h, err := time.Parse("15:04", utc)
-	if err != nil {
-		return time.Time{}
-	}
-	u := t.UTC()
-	p := time.Date(u.Year(), u.Month(), u.Day(), h.Hour(), h.Minute(), 0, 0, time.UTC)
-	if !p.After(u) {
-		p = p.Add(24 * time.Hour)
-	}
-	return p
-}
-
 func (c *Console) pageSauvegardes(q *req) {
 	ctx := q.r.Context()
 	r, err := sauvegarde.LireReglages(ctx, c.db)
@@ -713,9 +689,11 @@ func (c *Console) pageSauvegardes(q *req) {
 	}
 	loc := fuseau.Load()
 	d.Fuseau = loc.String()
-	d.HeureLocale = heureLocale(d.R.Heure, loc, q.t)
+	// Heure de la prochaine sauvegarde, dans le fuseau de l'interface
+	// (SPEC § 245 : l'heure est gardée dans son fuseau, plus en UTC).
+	d.HeureLocale = r.Prevue(q.t).In(loc).Format("15:04")
 	if d.R.Actif {
-		d.Prochaine = prochaineSauvegarde(d.R.Heure, q.t)
+		d.Prochaine = r.Prochaine(q.t)
 	}
 	for m := 0; m < 24*60; m += 15 {
 		d.Heures = append(d.Heures, fmt.Sprintf("%02d:%02d", m/60, m%60))
@@ -811,15 +789,13 @@ func (c *Console) postSauvegardes(q *req) {
 			return "", err
 		}
 		var errs []error
-		heure := f.texte("heure")
+		heure, lieu := f.texte("heure"), ""          // « heure » seule : UTC
 		if hl := f.texte("heure_locale"); hl != "" { // page du 21/11 : heure du fuseau
-			h, err := heureUTC(hl, fuseau.Load(), q.t)
-			if err != nil {
-				return "", err
-			}
-			heure = h
+			// Gardée telle quelle avec son fuseau (SPEC § 245) : la
+			// sauvegarde part à la même heure l'été et l'hiver.
+			heure, lieu = hl, fuseau.Load().String()
 		}
-		r := sauvegarde.Reglages{Actif: f.coche("actif"), Heure: heure, Conserver: f.entier("conserver", &errs),
+		r := sauvegarde.Reglages{Actif: f.coche("actif"), Heure: heure, Fuseau: lieu, Conserver: f.entier("conserver", &errs),
 			Metriques: f.coche("metriques"), Logs: f.coche("logs")}
 		if f.texte("action") == "defaut" {
 			r, errs = sauvegarde.ReglagesDefaut(), nil
@@ -861,7 +837,7 @@ type champAgent struct {
 }
 
 var champsAgent = []champAgent{
-	{Nom: "intervalle", Titre: "Intervalle de collecte", Genre: "duree", Aide: "10s à 5m (défaut 30s)"},
+	{Nom: "intervalle", Titre: "Intervalle de collecte", Genre: "duree", Aide: "10s à 1m (défaut 30s)"},
 	{Nom: "intervalle_lent", Titre: "Intervalle des données lentes", Genre: "duree", Aide: "SMART, mises à jour, certificats"},
 	{Nom: "proxmox_disques", Titre: "Disques des VM Proxmox", Genre: "duree", Aide: "nœuds Proxmox : mesure par l'assistant root, 1m à 15m (défaut 5m)"},
 	{Nom: "recuperation", Titre: "Récupération de la configuration", Genre: "duree", Aide: "toutes les 1 à 60 min"},

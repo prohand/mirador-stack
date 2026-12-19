@@ -58,8 +58,54 @@ func verifierDocument(doc []byte) error {
 	base := config.Defaut()
 	base.Nom, base.Site, base.Env = "verification", "site", "env"
 	base.URLMetriques = "https://exemple.invalid/api/agent/v1/metrics"
-	_, err = distant.Appliquer(base, d)
-	return err
+	a, err := distant.Appliquer(base, d)
+	if err != nil {
+		return err
+	}
+	// Revue du 19/12, SPEC § 245 : au-delà de 1 min, les courbes et les
+	// alertes se trompent (l'agent l'accepte encore pour les anciens
+	// réglages, mais envoie toutes les minutes).
+	if a.Intervalle > config.IntervalleMaxUtile {
+		return fmt.Errorf("intervalle de collecte %s : 1 min au plus (au-delà, courbes et alertes faussées)", a.Intervalle)
+	}
+	return nil
+}
+
+// CorrigerIntervalles : ramène à 1 min les intervalles de collecte plus
+// longs déjà enregistrés (revue du 19/12, SPEC § 245 ; l'interface
+// acceptait jusqu'à 5 min). Appelé au démarrage du serveur ; chaque
+// changement a sa ligne d'audit (par « mirador »). Renvoie les portées
+// corrigées.
+func CorrigerIntervalles(ctx context.Context, db *sql.DB, maintenant time.Time) ([]string, error) {
+	lignes, err := db.QueryContext(ctx, `SELECT cle, valeur FROM reglages WHERE cle LIKE ? ORDER BY cle`, prefixeConfig+"%")
+	if err != nil {
+		return nil, err
+	}
+	var portees []string
+	for lignes.Next() {
+		var cle, valeur string
+		if err := lignes.Scan(&cle, &valeur); err != nil {
+			lignes.Close()
+			return nil, err
+		}
+		var d struct {
+			Intervalle *config.Duree `json:"intervalle"`
+		}
+		if json.Unmarshal([]byte(valeur), &d) == nil && d.Intervalle != nil &&
+			time.Duration(*d.Intervalle) > config.IntervalleMaxUtile {
+			portees = append(portees, strings.TrimPrefix(cle, prefixeConfig))
+		}
+	}
+	lignes.Close()
+	if err := lignes.Err(); err != nil {
+		return nil, err
+	}
+	for _, p := range portees {
+		if err := ModifierConfig(ctx, db, p, func(m map[string]any) { m["intervalle"] = "1m" }, "mirador", maintenant); err != nil {
+			return nil, fmt.Errorf("portée %s : %w", p, err)
+		}
+	}
+	return portees, nil
 }
 
 // DefinirConfig enregistre (ou retire, si doc est vide ou « {} ») la

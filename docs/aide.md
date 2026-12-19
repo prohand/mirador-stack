@@ -98,6 +98,10 @@ section de cette page.
   prochaine demande (5 min au plus) ; aucune commande n'est envoyée.
 - « Retirer » arrête l'envoi et donc les alertes liées ; l'historique reste.
   Chaque changement est inscrit dans le journal d'audit.
+- **Intervalle de collecte** : 10 s à 1 min (30 s par défaut). Au-delà,
+  les courbes et les alertes se trompent : un ancien réglage plus long
+  est ramené à 1 min. « Agent muet » attend deux relevés manqués (1 min
+  au moins) avant d'alerter.
 
 <a id="certificats-agent"></a>
 ## Machine : certificats surveillés

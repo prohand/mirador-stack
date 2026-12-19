@@ -25,12 +25,18 @@ import (
 const cleReglages = "sauvegarde"
 
 // Reglages des sauvegardes.
+//
+// Fuseau (revue du 19/12, SPEC § 245) : avant, l'heure choisie était
+// convertie en UTC à l'enregistrement, et la sauvegarde partait une heure
+// plus tôt ou plus tard au changement d'heure. Vide (anciens réglages,
+// défaut) : Heure est en UTC.
 type Reglages struct {
-	Actif     bool   `json:"actif"`     // sauvegarde planifiée chaque jour
-	Heure     string `json:"heure"`     // HH:MM, heure UTC
-	Conserver int    `json:"conserver"` // nombre d'archives gardées dans le dossier local
-	Metriques bool   `json:"metriques"` // inclure les métriques (volumineux)
-	Logs      bool   `json:"logs"`      // inclure les logs (volumineux)
+	Actif     bool   `json:"actif"`            // sauvegarde planifiée chaque jour
+	Heure     string `json:"heure"`            // HH:MM, dans Fuseau (UTC si vide)
+	Fuseau    string `json:"fuseau,omitempty"` // fuseau de Heure (ex. Europe/Paris)
+	Conserver int    `json:"conserver"`        // nombre d'archives gardées dans le dossier local
+	Metriques bool   `json:"metriques"`        // inclure les métriques (volumineux)
+	Logs      bool   `json:"logs"`             // inclure les logs (volumineux)
 	SFTP      *SFTP  `json:"sftp,omitempty"`
 	S3        *S3    `json:"s3,omitempty"`
 }
@@ -46,7 +52,12 @@ var reHeure = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 func (r Reglages) Valider() error {
 	var errs []error
 	if !reHeure.MatchString(r.Heure) {
-		errs = append(errs, fmt.Errorf("heure %q invalide (HH:MM, UTC)", r.Heure))
+		errs = append(errs, fmt.Errorf("heure %q invalide (HH:MM)", r.Heure))
+	}
+	if r.Fuseau != "" {
+		if _, err := time.LoadLocation(r.Fuseau); err != nil {
+			errs = append(errs, fmt.Errorf("fuseau %q inconnu", r.Fuseau))
+		}
 	}
 	if r.Conserver < 1 || r.Conserver > 365 {
 		errs = append(errs, errors.New("conserver : entre 1 et 365 archives"))
@@ -58,6 +69,42 @@ func (r Reglages) Valider() error {
 		errs = append(errs, r.S3.valider())
 	}
 	return errors.Join(errs...)
+}
+
+// Lieu : fuseau de l'heure (UTC si vide ou inconnu).
+func (r Reglages) Lieu() *time.Location {
+	if r.Fuseau != "" {
+		if l, err := time.LoadLocation(r.Fuseau); err == nil {
+			return l
+		}
+	}
+	return time.UTC
+}
+
+// Prevue : heure de la sauvegarde du jour de t (jour pris dans le fuseau
+// des réglages). Heure qui n'existe pas ce jour-là (passage à l'heure
+// d'été) : décalée d'autant, comme le fait time.Date.
+func (r Reglages) Prevue(t time.Time) time.Time {
+	h, err := time.Parse("15:04", r.Heure)
+	if err != nil {
+		return time.Time{}
+	}
+	l := r.Lieu()
+	j := t.In(l)
+	return time.Date(j.Year(), j.Month(), j.Day(), h.Hour(), h.Minute(), 0, 0, l)
+}
+
+// Prochaine : prochaine sauvegarde planifiée après t (zéro : heure illisible).
+func (r Reglages) Prochaine(t time.Time) time.Time {
+	p := r.Prevue(t)
+	if p.IsZero() {
+		return p
+	}
+	if !p.After(t) {
+		j := p.In(r.Lieu())
+		p = time.Date(j.Year(), j.Month(), j.Day()+1, j.Hour(), j.Minute(), 0, 0, r.Lieu())
+	}
+	return p
 }
 
 // LireReglages : réglages en base, ou les défauts.
@@ -245,9 +292,8 @@ func (p *Planificateur) Tour(ctx context.Context) error {
 	}
 	maintenant := p.Maintenant().UTC()
 	if r.Actif {
-		h, _ := time.Parse("15:04", r.Heure)
-		prevue := time.Date(maintenant.Year(), maintenant.Month(), maintenant.Day(), h.Hour(), h.Minute(), 0, 0, time.UTC)
-		if !maintenant.Before(prevue) {
+		prevue := r.Prevue(maintenant)
+		if !prevue.IsZero() && !maintenant.Before(prevue) {
 			var n int
 			if err := db.QueryRowContext(ctx, `SELECT count(*) FROM sauvegardes WHERE origine = 'planifiee' AND demandee_le >= ?`,
 				prevue.Unix()).Scan(&n); err != nil {

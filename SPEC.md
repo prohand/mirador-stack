@@ -18188,3 +18188,107 @@ privée et codes invalides écartés, noms anglais), `TestTraficWebClassements`
 `TestTraficWebDirect` (pas de carte sans GeoIP ; avec : carte, pays à 0,
 vos serveurs au pays réglé). Rendu vérifié dans Chromium (clair, sombre,
 direct avec flux simulé).
+
+## 245. Revue du 19/12 hors sondes : Agent muet, intervalle de collecte, « Ouvrir », redémarrage, sauvegarde, traduction **[Fait le 19/12, à valider]**
+
+Relecture du moteur d'alertes, de l'agent et du collecteur (demande du
+19/12 : « Quel améliorations/bug vois-tu ailleurs ? », puis « Fais tout et
+le mieux possible »). Sept défauts corrigés.
+
+### 245.1 Défauts et corrections
+
+| # | Défaut | Correction |
+|---|---|---|
+| 1 | Le collecteur n'envoyait pas `node_uname_info` : arrêté, il n'était signalé par « Agent muet » qu'après 23 h | `collect.NewUname()` ajouté à ses mesures (une série, uname relu une fois par heure) ; sa fiche gagne aussi le noyau |
+| 2 | Agent « logs seulement » (§ 18.21) : aucun collecteur, donc pas de `node_uname_info` : fausse alerte « Agent muet » pendant 24 h, puis plus aucune alerte rapide | uname tourne toujours, même sans métriques de la machine (2 séries de plus) |
+| 3 | Intervalle de collecte jusqu'à 5 min : « Agent muet » (seuil fixe 60 s) clignotait dès 1 min ; règle CPU des modèles en `rate[1m]` vide ; au-delà de 5 min de silence entre deux envois, les séries disparaissaient des requêtes (5 min en arrière) | voir § 245.2 |
+| 4 | Option « Ouvrir » (§ 46) : la requête annexe lisait toutes les séries des métriques de la règle (nom seul) sur 40 min, assez pour dépasser la limite de points ; son échec faisait tomber toute l'évaluation de la règle ; un nom en expression régulière était échappé (rien trouvé) | chaque sélecteur est repris avec ses filtres (`selecteursLus`), sans échapper ; si la requête annexe échoue, la règle est évaluée quand même (erreur dans sa santé et au journal), seules les alertes « données absentes » attendent le passage suivant |
+| 5 | Au redémarrage, les alertes relues de la base perdaient « Que faire », la valeur oui/non et le sens du seuil jusqu'à la prochaine évaluation vraie (jamais pour une machine muette) | `restaurer` les reprend de la règle (`indicateurs`) |
+| 6 | Heure de la sauvegarde convertie en UTC à l'enregistrement : décalage d'une heure au changement d'heure | heure gardée telle quelle avec le fuseau de l'interface (champ `fuseau` des réglages) ; ancien réglage sans fuseau : UTC comme avant |
+| 7 | Résumé « données absentes » écrit en français en dur ; les notifications en anglais ne traduisaient aucun résumé | clé au catalogue (`%s : données absentes (règle %s)`) ; résumés et descriptions des notifications passent par `i18n.Message`, comme dans l'interface (un texte de l'utilisateur, absent du catalogue, reste tel quel) |
+
+### 245.2 Intervalle de collecte : choix
+
+- **Borne : 1 min** (interface : « 10s à 1m »). Au-delà, rien ne peut
+  marcher sans tout changer : les requêtes regardent 5 min en arrière
+  (lookback) et les fenêtres `rate` des tableaux n'ont plus deux points.
+  - Saisie au-delà de 1 min refusée par le serveur (`verifierDocument`).
+  - Ancien réglage (jusqu'à 5 min) ramené à 1 min au démarrage du serveur
+    (`CorrigerIntervalles`, ligne d'audit par « mirador »).
+  - L'agent garde la borne de 5 min dans sa validation (un ancien fichier
+    local ne l'empêche pas de démarrer) mais envoie au plus toutes les
+    minutes (message au journal).
+- **« Agent muet » adapté au rythme** : l'agent (et le collecteur)
+  annonce `mirador_agent_intervalle_secondes` ; le seuil est de deux
+  relevés, 60 s au moins (`clamp_min(2 * rythme, 60)`). Ancien agent sans
+  ce rythme : 60 s comme avant. Expression en 4 parties (rythme connu,
+  ancien agent, 14 min à 24 h, au-delà de 23 h), mêmes étiquettes : une
+  seule alerte continue. Règle posée avant le 19/12 corrigée au
+  démarrage (expression et description, si elles n'ont pas été changées).
+- **CPU des modèles fournis** : `rate[2m]` (2 à 4 points à 30 s ou 1 min)
+  au lieu de `rate[1m]` (1 seul point à 1 min). Les modèles fournis sont
+  remis à jour seuls au démarrage (§ 27).
+- **SilenceMin** (machine muette pour le moteur) : 90 s → 150 s (deux
+  relevés de 1 min et une marge).
+- Écarté : garder 5 min et adapter toutes les fenêtres (lookback, `rate`
+  des tableaux, `SilenceMin` par machine) : beaucoup de changements, et
+  un gain faible (le relevé coûte déjà peu, § 120).
+
+### 245.3 Écarté après examen
+
+- Réveil du moteur limité aux règles rapides : il ne sert qu'à « Vérifier
+  maintenant » (rare), où l'on attend toutes les règles.
+- Retenir les fins d'alerte pendant les 3 min de démarrage : déjà fait par
+  la machine muette (§ 46) ; le reste suit des données qui sont là.
+- Règle « collecteur muet » à part : inutile, le n° 1 fait passer le
+  collecteur par « Agent muet ».
+
+### 245.4 Coût
+
+- « Agent muet » (`BenchmarkAgentMuet`, 20 machines, 24 h à 30 s) :
+  3,6 ms (§ 45) → **4,7 ms** par évaluation, toutes les 30 s : moins de
+  0,02 % d'un cœur. Mémoire 0,78 → 0,99 Mo passagers.
+- Agent : une série de plus par relevé (rythme) ; en « logs seulement »,
+  3 séries de plus (uname, heure, rythme). Collecteur : 3 séries de plus.
+  Rien de mesurable en CPU ou en RAM.
+- « Ouvrir » : la requête annexe lit autant ou moins de points qu'avant
+  (filtres gardés).
+- Notifications : une recherche au catalogue par résumé (déjà faite pour
+  le libellé).
+- Disque : rien.
+
+### 245.5 Menaces
+
+- Aucune entrée nouvelle. Le rythme annoncé par l'agent ne peut que
+  retarder « Agent muet » de sa propre machine : borné par `clamp_min` à
+  60 s en bas, et en haut par la borne de 1 min appliquée par l'agent ; un
+  agent modifié qui annoncerait plus ne retarde que sa propre alerte, au
+  plus jusqu'à 14 min (3e partie).
+- `CorrigerIntervalles` ne touche que la clé `intervalle` des documents de
+  configuration, avec une ligne d'audit.
+- Fuseau des sauvegardes vérifié (`time.LoadLocation`) ; retour à une
+  version plus ancienne du serveur : les réglages avec `fuseau` seraient
+  refusés (« abîmés ») ; les réenregistrer dans l'interface.
+
+### 245.6 Tests
+
+`TestCollecteursMachine` (uname), `TestLogsSeulement` (uname présent),
+`TestIntervalleAnnonceEtBorne` (agent), `TestIntervalleUneMinuteAuPlus`
+(refus, correction, audit), `TestAgentMuetSelonRythme` (1 min, 30 s, ancien
+agent, relais à 15 min, machine vivante jamais muette),
+`TestCorrectionAgentMuet1912`, `TestOuvrirFiltresEtErreur` (filtres,
+expression régulière, échec de la requête annexe), `TestRestaurerIndicateurs`
+(échoue sans la correction), `TestHeureSauvegarde` et
+`TestPlanificateurFuseau` (03:45 de Paris l'été = 01:45 UTC),
+`TestMessageAnglaisResumeConnu`. `go vet` et `go test ./...` passent.
+
+### 245.7 À faire chez l'utilisateur
+
+- Rien à lancer : au démarrage du nouveau serveur, la règle « Agent muet »
+  et les intervalles trop longs sont corrigés seuls (journal du serveur).
+- Agents et collecteurs : nouvelle version nécessaire pour annoncer leur
+  rythme et envoyer uname en « logs seulement » (mise à jour automatique
+  ou script d'installation).
+- Sauvegardes : réenregistrer l'heure une fois dans Réglages ›
+  Sauvegardes pour qu'elle soit gardée dans le fuseau (sinon UTC comme
+  avant).

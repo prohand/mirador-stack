@@ -21,7 +21,9 @@ The archive is **encrypted** with the server's secrets key
 ## Settings
 
 By default: a backup of the configuration every night at 02:43 (UTC), 14
-archives kept in the volume (`/var/lib/mirador/archives`).
+archives kept in the volume (`/var/lib/mirador/archives`). A time chosen in
+the interface is kept in the interface's time zone: the backup runs at the
+same time in summer and winter (`fuseau` field).
 
 To change this (secrets are given in clear text and encrypted when saved;
 `"***"` keeps the secret already saved):

@@ -246,10 +246,18 @@ func TestLogsSeulement(t *testing.T) {
 	if a.lot.Len() == 0 || a.lot.Len() > 50 { // métriques de l.agent : 2 par collecteur, plus quelques-unes
 		t.Fatalf("%d points", a.lot.Len())
 	}
+	uname := false
 	for _, s := range a.lot.Samples {
-		if !strings.HasPrefix(s.Name, "mirador_") {
+		switch {
+		case s.Name == "node_uname_info":
+			uname = true // AgentMuet (revue du 19/12, SPEC § 245)
+		case s.Name == "node_time_seconds":
+		case !strings.HasPrefix(s.Name, "mirador_"):
 			t.Errorf("métrique de la machine envoyée : %s", s.Name)
 		}
+	}
+	if !uname {
+		t.Error("node_uname_info absent : fausse alerte AgentMuet")
 	}
 	cfg.Metriques = true
 	b := Nouveau(cfg, "x", journalMuet())

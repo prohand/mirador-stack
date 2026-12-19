@@ -162,6 +162,12 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 	} else if n > 0 {
 		journal.Info("règles d'alerte corrigées (SPEC § 45)", "nombre", n)
 	}
+	// Intervalles de collecte au-delà de 1 min (SPEC § 245) : ramenés à 1 min.
+	if p, err := flotte.CorrigerIntervalles(ctx, s.db, time.Now()); err != nil {
+		journal.Warn("correction des intervalles de collecte", "erreur", err)
+	} else if len(p) > 0 {
+		journal.Info("intervalle de collecte ramené à 1 min (au-delà, courbes et alertes faussées)", "portees", strings.Join(p, ", "))
+	}
 	// Modèles personnels (SPEC § 24.11) : chargés avant leurs règles ; un
 	// modèle abîmé est laissé de côté (journal), les autres servent.
 	if err := modeles.ChargerPerso(ctx, s.db); err != nil {

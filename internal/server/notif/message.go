@@ -276,10 +276,12 @@ func Texte(m *Message, o Mise) string {
 		}
 		fmt.Fprintf(&b, "%s %s\n", pastille(a.Gravite), gras(i18n.Message(l, alertes.Libelle(alertes.Libelle(a.Regle)))))
 		if a.Resume != "" {
-			b.WriteString(e(a.Resume) + "\n")
+			// Résumé traduit s'il est au catalogue, comme dans l'interface
+			// (revue du 19/12, SPEC § 245) ; sinon tel quel.
+			b.WriteString(e(i18n.Message(l, a.Resume)) + "\n")
 		}
 		if a.Description != "" {
-			b.WriteString(ital(a.Description) + "\n")
+			b.WriteString(ital(i18n.Message(l, a.Description)) + "\n")
 		}
 		if !a.AbsenteDepuis.IsZero() { // SPEC § 46
 			fmt.Fprintf(&b, "%s\n", e(i18n.Tf(l, "📡 Données absentes depuis %s (%s) : la machine n'envoie plus rien",
@@ -334,7 +336,9 @@ func Texte(m *Message, o Mise) string {
 	for _, a := range m.Resolues {
 		fmt.Fprintf(&b, "✅ %s%s%s\n", gras(i18n.T(l, "Résolu")), dp, e(libelleL(l, a.Regle)))
 		if a.Resume != "" {
-			b.WriteString(e(a.Resume) + "\n")
+			// Résumé traduit s'il est au catalogue, comme dans l'interface
+			// (revue du 19/12, SPEC § 245) ; sinon tel quel.
+			b.WriteString(e(i18n.Message(l, a.Resume)) + "\n")
 		}
 		machine := a.Machine()
 		if machine == "" {
