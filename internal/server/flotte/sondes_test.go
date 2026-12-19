@@ -74,3 +74,42 @@ func TestSondesCollecteur(t *testing.T) {
 		t.Errorf("audit : %d lignes", n)
 	}
 }
+
+// SPEC § 244 : sonde en pause jamais envoyée ; texte interdit retiré pour
+// un collecteur qui ne le connaît pas (il refuserait sa configuration).
+func TestSondesPauseEtTexteInterdit(t *testing.T) {
+	b := nouveauBanc(t)
+	jeton, err := CreerJetonEtiquettes(ctx, b.db, time.Hour, Etiquettes{Nom: "lan", TypeMachine: "collecteur"}, "admin", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.enroler(t, jeton, idA, "lan", "198.51.100.4")
+	if err := Approuver(ctx, b.db, "lan", false, "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	liste := []essais.Sonde{
+		{Nom: "HA", Type: essais.HTTP, Cible: "https://ha.lan:8123/", Depuis: "lan", ContenuInterdit: "maintenance"},
+		{Nom: "NAS", Type: essais.Ping, Cible: "192.168.1.5", Depuis: "lan", Pause: true},
+	}
+	if err := EnregistrerSondes(ctx, b.db, liste, "admin", t0); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := IDMachine(ctx, b.db, "lan")
+	doc, etag, err := ConfigMachine(ctx, b.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(doc), "NAS") || strings.Contains(string(doc), `"pause"`) {
+		t.Fatalf("sonde en pause envoyée : %s", doc)
+	}
+	if !strings.Contains(string(doc), `"contenu_interdit":"maintenance"`) {
+		t.Fatalf("texte interdit absent : %s", doc)
+	}
+	sans, etag2, err := sansContenuInterdit(doc, etag)
+	if err != nil || strings.Contains(string(sans), "contenu_interdit") || !strings.Contains(string(sans), `"HA"`) || etag2 == etag {
+		t.Fatalf("sans texte interdit : %s %v", sans, err)
+	}
+	if meme, etag3, _ := sansContenuInterdit(sans, etag2); string(meme) != string(sans) || etag3 != etag2 {
+		t.Error("document sans le champ : doit être rendu tel quel")
+	}
+}

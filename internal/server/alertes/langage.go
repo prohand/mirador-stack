@@ -173,6 +173,28 @@ func metriquesLues(e parser.Expr) []string {
 	return out
 }
 
+// selecteursLus : sélecteurs de l'expression, avec leurs filtres, sans
+// décalage (offset, @) ; chacun une fois (option « Ouvrir », SPEC § 245).
+func selecteursLus(e parser.Expr) []string {
+	vus := map[string]bool{}
+	var out []string
+	parser.Inspect(e, func(n parser.Node, _ []parser.Node) error {
+		vs, ok := n.(*parser.VectorSelector)
+		if !ok || len(vs.LabelMatchers) == 0 {
+			return nil
+		}
+		// Copie sans décalage ni nom en double (le nom est aussi dans
+		// LabelMatchers : String() l'écrit une fois).
+		c := &parser.VectorSelector{Name: vs.Name, LabelMatchers: vs.LabelMatchers}
+		if t := c.String(); !vus[t] {
+			vus[t] = true
+			out = append(out, t)
+		}
+		return nil
+	})
+	return out
+}
+
 // ExprOuiNon : règle dont la valeur ne dit rien : sans comparaison
 // (absent(), « unless », « or » de plusieurs conditions), ou comparée par
 // == à un nombre (« … == 1 », « up == 0 » : la valeur est toujours ce
