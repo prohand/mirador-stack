@@ -77,15 +77,29 @@ func verifierDocument(doc []byte) error {
 // changement a sa ligne d'audit (par « mirador »). Renvoie les portées
 // corrigées.
 func CorrigerIntervalles(ctx context.Context, db *sql.DB, maintenant time.Time) ([]string, error) {
+	portees, err := porteesTropLentes(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range portees {
+		if err := ModifierConfig(ctx, db, p, func(m map[string]any) { m["intervalle"] = "1m" }, "mirador", maintenant); err != nil {
+			return nil, fmt.Errorf("portée %s : %w", p, err)
+		}
+	}
+	return portees, nil
+}
+
+// porteesTropLentes : portées dont l'intervalle de collecte dépasse 1 min.
+func porteesTropLentes(ctx context.Context, db *sql.DB) ([]string, error) {
 	lignes, err := db.QueryContext(ctx, `SELECT cle, valeur FROM reglages WHERE cle LIKE ? ORDER BY cle`, prefixeConfig+"%")
 	if err != nil {
 		return nil, err
 	}
+	defer lignes.Close()
 	var portees []string
 	for lignes.Next() {
 		var cle, valeur string
 		if err := lignes.Scan(&cle, &valeur); err != nil {
-			lignes.Close()
 			return nil, err
 		}
 		var d struct {
@@ -96,16 +110,7 @@ func CorrigerIntervalles(ctx context.Context, db *sql.DB, maintenant time.Time) 
 			portees = append(portees, strings.TrimPrefix(cle, prefixeConfig))
 		}
 	}
-	lignes.Close()
-	if err := lignes.Err(); err != nil {
-		return nil, err
-	}
-	for _, p := range portees {
-		if err := ModifierConfig(ctx, db, p, func(m map[string]any) { m["intervalle"] = "1m" }, "mirador", maintenant); err != nil {
-			return nil, fmt.Errorf("portée %s : %w", p, err)
-		}
-	}
-	return portees, nil
+	return portees, lignes.Err()
 }
 
 // DefinirConfig enregistre (ou retire, si doc est vide ou « {} ») la
