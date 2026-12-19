@@ -40,9 +40,12 @@ var correctionsExpr = map[string]correction{
 	//   - machine qui répond : 2e partie fausse (dernière réception < 2 min).
 	// Coût : une série par machine, un point par minute ; rien à relire sur 24 h.
 	"min by (instance) (lag(node_uname_info[1d])) > 60": {
-		nouvelle: "min by (instance) (lag(node_uname_info[1d])) > 60\nor on (instance)\nmax by (instance) (time() - " +
-			MetriqueDerniereReception + ") > 82800",
-		note: "expression corrigée par mirador (SPEC § 45) : l'alerte ne se ferme plus seule après 24 h sans données",
+		nouvelle: ExprAgentMuet,
+		note:     "expression corrigée par mirador (SPEC § 45, § 245) : l'alerte ne se ferme plus seule après 24 h sans données, seuil adapté au rythme d'envoi",
+	},
+	normaliserExpr(exprAgentMuet45): {
+		nouvelle: ExprAgentMuet,
+		note:     noteAgentMuet245,
 	},
 	// Revue de sécurité du 28/11 (H1) : règles Proxmox par défaut, côté
 	// « un » du group_left rendu unique (infoInviteUnique). Avant : deux
@@ -130,6 +133,42 @@ var correctionsPourRemplacee = map[string]struct{ avant, apres Duree }{
 const noteTraficWebSilence = "règle corrigée par mirador (retour du 15/12) : plus d'alerte pour un site peu visité ; " +
 	"silence de 30 min, seulement si le trafic d'hier était continu"
 
+// AgentMuet (revue du 19/12, SPEC § 245) : le seuil fixe de 60 s faisait
+// clignoter l'alerte pour un agent réglé à 1 min (lag jusqu'à 60 s + délai
+// d'envoi). Le seuil est maintenant de deux relevés, 60 s au moins, d'après
+// le rythme que l'agent annonce (mirador_agent_intervalle_secondes).
+//   - 1re partie : machine qui annonce son rythme (agents à jour) ;
+//   - 2e partie : ancien agent, sans ce rythme : 60 s comme avant ;
+//   - 3e partie : muette depuis plus de 14 min (recouvre la fin des deux
+//     premières, rythme sorti de la fenêtre de 15 min), jusqu'à 24 h ;
+//   - 4e partie : au-delà de 23 h, heure des dernières métriques tenue par
+//     le serveur (SPEC § 45).
+//
+// Mêmes étiquettes ({instance}) partout : une seule alerte continue. Coût :
+// les deux premières parties ne lisent que 15 min ; la 3e lit 24 h comme
+// avant (mesures : SPEC § 245).
+const (
+	exprAgentMuet45 = "min by (instance) (lag(node_uname_info[1d])) > 60\nor on (instance)\nmax by (instance) (time() - " +
+		MetriqueDerniereReception + ") > 82800"
+	// MetriqueIntervalleAgent : rythme d'envoi annoncé par l'agent (secondes).
+	MetriqueIntervalleAgent = "mirador_agent_intervalle_secondes"
+	ExprAgentMuet           = "min by (instance) (lag(node_uname_info[15m]))\n" +
+		"  > on (instance) clamp_min(2 * max by (instance) (last_over_time(" + MetriqueIntervalleAgent + "[15m])), 60)\n" +
+		"or on (instance)\n" +
+		"min by (instance) (lag(node_uname_info[15m])) > 60\n" +
+		"  unless on (instance) max by (instance) (last_over_time(" + MetriqueIntervalleAgent + "[15m]))\n" +
+		"or on (instance)\n" +
+		"min by (instance) (lag(node_uname_info[1d])) > 840\n" +
+		"or on (instance)\n" +
+		"max by (instance) (time() - " + MetriqueDerniereReception + ") > 82800"
+	noteAgentMuet245 = "expression corrigée par mirador (SPEC § 245) : seuil de deux relevés manqués, d'après le rythme d'envoi de la machine"
+	descrAgentMuet45 = "Aucune donnée depuis plus d'une minute : agent arrêté, machine éteinte ou lien coupé. " +
+		"Les alertes moins graves de la machine sont mises en sourdine pendant ce temps."
+	descrAgentMuet = "Aucune donnée depuis deux relevés (1 minute au moins) : agent arrêté, machine éteinte ou lien coupé. " +
+		"Les alertes moins graves de la machine sont mises en sourdine pendant ce temps."
+	resumeAgentMuet = "{{ $labels.instance }} ne remonte plus de métriques"
+)
+
 // correctionsTextes : résumé et description d'une règle de mirador
 // réécrits (SPEC § 223), seulement si la règle a l'expression corrigée
 // (une expression de l'utilisateur garde ses textes) ; chacun n'est
@@ -138,6 +177,7 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"TraficWebSilence": {exprTraficWebSilence, resumeTraficWebSilence090, resumeTraficWebSilence, descrTraficWebSilence090, descrTraficWebSilence},
 	"SondeEnEchec":     {ExprSondeEnEchec, resumeSondeEnEchec0712, resumeSondeEnEchec, descrSondeEnEchec0712, descrSondeEnEchec},
 	"OomKiller":        {exprOomKiller, resumeOomKiller0160, resumeOomKiller, descrOomKiller, descrOomKiller},
+	"AgentMuet":        {ExprAgentMuet, resumeAgentMuet, resumeAgentMuet, descrAgentMuet45, descrAgentMuet},
 }
 
 // OomKiller (SPEC § 239, retour du 18/12) : « 1.315 processus » ; le

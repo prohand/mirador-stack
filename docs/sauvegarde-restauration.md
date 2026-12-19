@@ -22,7 +22,9 @@ L'archive est **chiffrée** avec la clé des secrets du serveur
 ## Réglages
 
 Par défaut : une sauvegarde de la configuration chaque nuit à 02:43 (UTC), 14
-archives gardées dans le volume (`/var/lib/mirador/archives`).
+archives gardées dans le volume (`/var/lib/mirador/archives`). Une heure
+choisie dans l'interface est gardée dans le fuseau de l'interface : la
+sauvegarde part à la même heure l'été et l'hiver (champ `fuseau`).
 
 Pour changer (les secrets sont donnés en clair et chiffrés à l'enregistrement ;
 `"***"` garde le secret déjà enregistré) :

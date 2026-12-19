@@ -11,7 +11,6 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"math"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -131,8 +130,10 @@ type Options struct {
 }
 
 // SilenceMin : sans aucune donnée depuis ce temps, une machine est muette
-// (deux relevés de 30 s manqués et une marge, comme AgentMuet).
-const SilenceMin = 90 * time.Second
+// (deux relevés manqués au rythme le plus lent, 1 min, et une marge ;
+// revue du 19/12, SPEC § 245 : 90 s avant, trop court pour un agent réglé
+// à 1 min).
+const SilenceMin = 150 * time.Second
 
 // etatRegle : une règle chargée et son état d'évaluation.
 type etatRegle struct {
@@ -476,6 +477,11 @@ func (m *Moteur) restaurer(ctx context.Context) error {
 			continue
 		}
 		a.serie = serieDe(a.Etiquettes, &r.def)
+		// Revue du 19/12, SPEC § 245 : avant, ces indicateurs restaient
+		// faux après un redémarrage jusqu'à la prochaine évaluation vraie
+		// (jamais pour une alerte d'une machine muette) : lien « Que
+		// faire » absent, valeur 0/1 affichée, flèche du seuil fausse.
+		r.indicateurs(&a)
 		r.alertes[a.Etiquettes.Hash()] = &a
 	}
 	for _, r := range m.regles {
@@ -766,11 +772,14 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 	// « Ouvrir » (SPEC § 46) : machines qui avaient des données pour cette
 	// règle peu avant. Requête faite seulement pour ces règles (rares).
 	var recentes []string
+	var errRecentes error
 	if err == nil && def.Absence == AbsenceOuvrir && m.opt.DerniereDonnee != nil {
-		// Erreur (délai, limite de points) : traitée comme celle de la
-		// requête principale (journal, santé de la règle, état gardé). Avant,
-		// elle était tue et aucune alerte « données absentes » ne s'ouvrait.
-		recentes, err = m.machinesRecentes(ctx, &def, expr, ts)
+		// Erreur (délai, limite de points) : écrite au journal et dans la
+		// santé de la règle, mais la règle est évaluée quand même (revue du
+		// 19/12, SPEC § 245 : avant, toute l'évaluation tombait et plus
+		// aucune alerte de la règle ne s'ouvrait ni ne se fermait). Seules
+		// les alertes « données absentes » attendent le passage suivant.
+		recentes, errRecentes = m.machinesRecentes(ctx, &def, expr, ts)
 	}
 	duree := time.Since(t0)
 
@@ -800,8 +809,16 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		var ed promql.ErrQueryTimeout
 		return nil, !errors.As(err, &es) && !errors.As(err, &ed) && !errors.Is(err, context.DeadlineExceeded)
 	}
+	avant := r.erreur
 	r.erreur = ""
 	r.resultats = len(res)
+	if errRecentes != nil {
+		r.nbErreurs++
+		r.erreur = errRecentes.Error()
+		if avant != r.erreur { // journal sans répétition
+			m.opt.Journal.Warn("évaluation d'une règle", "regle", r.def.Nom, "erreur", errRecentes)
+		}
+	}
 
 	var evs []Evenement
 	vues := make(map[uint64]bool, len(res))
@@ -898,6 +915,8 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 			a := &Alerte{Regle: r.def.Nom, Etiquettes: etq, Gravite: r.def.Gravite, Etat: Active,
 				Debut: derniere, ActiveLe: ts, Valeur: 0, ValeurDebut: 0, ValeurMax: 0,
 				AbsenteDepuis: derniere, vueLe: ts, aEcrire: true, serie: serieDe(etq, &r.def),
+				// Traduit à l'affichage (catalogue : « %s : données
+				// absentes (règle %s) », revue du 19/12, SPEC § 245).
 				Resume: inst + " : données absentes (règle " + r.def.Nom + ")"}
 			r.alertes[etq.Hash()] = a
 			evs = append(evs, Evenement{Type: "debut", Alerte: *a})
@@ -934,17 +953,23 @@ func (r *etatRegle) instanceEnAlerte(instance string) bool {
 // règle pendant le délai d'absence + 30 min avant ts. Une alerte « données
 // absentes » n'est ouverte que pour elles : une machine qui n'a jamais eu
 // ces métriques n'est pas concernée.
+//
+// Revue du 19/12, SPEC § 245 : chaque sélecteur de la règle est repris
+// avec ses filtres (avant : le nom seul, donc toutes les séries de la
+// métrique sur 40 min, assez pour dépasser la limite de points), et un
+// nom donné par une expression régulière reste une expression régulière
+// (avant : échappé, il ne trouvait rien).
 func (m *Moteur) machinesRecentes(ctx context.Context, def *Regle, e parser.Expr, ts time.Time) ([]string, error) {
-	noms := metriquesLues(e)
-	if len(noms) == 0 {
+	sels := selecteursLus(e)
+	if len(sels) == 0 {
 		return nil, nil
 	}
-	for i, n := range noms {
-		noms[i] = regexp.QuoteMeta(n)
-	}
 	fenetre := model.Duration(def.apresAbsence() + 30*time.Minute)
-	expr := fmt.Sprintf(`group by (instance) (present_over_time({__name__=~%q}[%s]))`, strings.Join(noms, "|"), fenetre)
-	res, err := m.requete(ctx, expr, ts)
+	parts := make([]string, len(sels))
+	for i, sel := range sels {
+		parts[i] = fmt.Sprintf(`group by (instance) (present_over_time(%s[%s]))`, sel, fenetre)
+	}
+	res, err := m.requete(ctx, strings.Join(parts, " or "), ts)
 	if err != nil {
 		return nil, fmt.Errorf("machines ayant des données : %w", err)
 	}
@@ -1014,6 +1039,13 @@ func (m *Moteur) textes(r *etatRegle, a *Alerte) {
 	mp := a.Etiquettes.Map()
 	a.Resume = remplir(r.resume, r.def.Resume, mp, a.Valeur)
 	a.Description = remplir(r.descr, r.def.Description, mp, a.Valeur)
+	r.indicateurs(a)
+}
+
+// indicateurs : ce que la règle dit de ses alertes (« Que faire », valeur
+// oui/non, seuil au-dessus). Aussi au redémarrage (restaurer), où les
+// textes gardés en base ne sont pas recalculés.
+func (r *etatRegle) indicateurs(a *Alerte) {
 	a.AvecProcedure = r.def.Procedure != ""
 	a.SansValeur = r.ouiNon
 	a.AuDessus = r.dessus

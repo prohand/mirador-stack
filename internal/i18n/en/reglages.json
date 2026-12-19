@@ -352,7 +352,7 @@
   "sauvegarde demandée : faite par le serveur dans la minute (historique ci-dessous)": "backup requested: done by the server within a minute (history below)",
   "réglages des sauvegardes enregistrés": "backup settings saved",
   "Intervalle de collecte": "Collection interval",
-  "10s à 5m (défaut 30s)": "10s to 5m (default 30s)",
+  "10s à 1m (défaut 30s)": "10s to 1m (default 30s)",
   "Intervalle des données lentes": "Slow data interval",
   "SMART, mises à jour, certificats": "SMART, updates, certificates",
   "Disques des VM Proxmox": "Proxmox VM disks",

@@ -315,13 +315,11 @@ func ReglesMirador() []Regle {
 		// 1 à 2 minutes, et toujours ouverte après 24 h sans aucune donnée.
 		// Une base qui a déjà « AgentMuet » (import) la garde telle quelle.
 		m(Regle{Nom: "AgentMuet", Groupe: "hote", Intervalle: Duree(30 * time.Second),
-			Expr: "min by (instance) (lag(node_uname_info[1d])) > 60\nor on (instance)\nmax by (instance) (time() - " +
-				MetriqueDerniereReception + ") > 82800",
-			Gravite: Critique,
-			Resume:  "{{ $labels.instance }} ne remonte plus de métriques",
-			Description: "Aucune donnée depuis plus d'une minute : agent arrêté, machine éteinte ou lien coupé. " +
-				"Les alertes moins graves de la machine sont mises en sourdine pendant ce temps.",
-			Note: "SPEC § 167 : posée par défaut pour toutes les installations"}),
+			Expr:        ExprAgentMuet, // seuil de deux relevés (SPEC § 245)
+			Gravite:     Critique,
+			Resume:      resumeAgentMuet,
+			Description: descrAgentMuet,
+			Note:        "SPEC § 167 : posée par défaut pour toutes les installations"}),
 		m(Regle{Nom: "SauvegardeTropAncienne", Groupe: "mirador",
 			Expr:    `time() - mirador_sauvegarde_derniere_reussie_timestamp_seconds > 26 * 3600`,
 			Pour:    Duree(10 * time.Minute),

@@ -254,6 +254,14 @@ const (
 	defautTypesFSDistant = `^(nfs4?|cifs|smb3|smbfs|fuse\.sshfs|9p|ceph|glusterfs)$`
 )
 
+// IntervalleMaxUtile : rythme d'envoi le plus lent qui garde des courbes et
+// des alertes justes (revue du 19/12, SPEC § 245). Au-delà, les requêtes
+// du serveur (5 min en arrière) perdent la série entre deux envois et les
+// fenêtres rate(…[2m]) n'ont plus deux points. Une valeur plus grande
+// (jusqu'à 5 min, anciens réglages) reste acceptée pour ne rien casser,
+// mais l'agent envoie au rythme de IntervalleMaxUtile.
+const IntervalleMaxUtile = time.Minute
+
 // Bornes des réglages.
 const (
 	intervalleMin   = 10 * time.Second

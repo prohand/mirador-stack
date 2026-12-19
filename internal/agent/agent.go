@@ -91,6 +91,13 @@ type Options struct {
 // NouveauAvec prépare un agent avec ces collecteurs (même boucle de collecte,
 // même file et même envoi que l'agent).
 func NouveauAvec(cfg config.Agent, token string, journal *slog.Logger, opt Options) *Agent {
+	// Rythme plus lent que 1 min (ancien réglage, jusqu'à 5 min) : ramené à
+	// 1 min (revue du 19/12, SPEC § 245 ; voir config.IntervalleMaxUtile).
+	if cfg.Intervalle > config.IntervalleMaxUtile {
+		journal.Warn("intervalle de collecte ramené à 1 min (au-delà, courbes et alertes faussées)",
+			"reglage", cfg.Intervalle.String())
+		cfg.Intervalle = config.IntervalleMaxUtile
+	}
 	common := []mm.Label{
 		mm.L("instance", cfg.Nom),
 		mm.L("job", opt.Job),
@@ -430,10 +437,13 @@ func (a *Agent) Remplir(maintenant time.Time, avecLents bool) *mm.Batch {
 func (a *Agent) remplir(maintenant time.Time, garder func(collect.Collecteur) bool) *mm.Batch {
 	a.lot.Reset(maintenant.UnixMilli())
 	// Métriques désactivées (« logs seulement ») : seules les métriques de
-	// l'agent partent (il reste visible et supervisé).
+	// l'agent partent (il reste visible et supervisé), plus uname : la
+	// règle AgentMuet lit node_uname_info (revue du 19/12, SPEC § 245 ;
+	// avant, fausse alerte « Agent muet » pendant 24 h, puis jamais
+	// d'alerte rapide si l'agent s'arrêtait vraiment).
 	for _, c := range a.collecteurs {
-		if !a.cfg.Metriques {
-			break
+		if !a.cfg.Metriques && c.Nom() != "uname" {
+			continue
 		}
 		if !garder(c) {
 			continue
@@ -472,6 +482,9 @@ func (i *interne) init(proc string) {
 func (a *Agent) ajouterInternes() {
 	b := a.lot
 	b.Add("mirador_agent_info", 1, mm.L("version", version.Version))
+	// Rythme d'envoi (revue du 19/12, SPEC § 245) : la règle AgentMuet
+	// attend deux relevés manqués avant d'alerter (1 min au moins).
+	b.Add("mirador_agent_intervalle_secondes", a.cfg.Intervalle.Seconds())
 	// Conteneur (LXC, Docker…) : matériel de l'hôte ignoré (SPEC § 125).
 	if g := collect.Conteneur(); g != "" {
 		b.Add("mirador_agent_conteneur", 1, mm.L("genre", g))
