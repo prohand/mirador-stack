@@ -133,3 +133,21 @@ func TestDeclencherDebit(t *testing.T) {
 		t.Errorf("%d essais en 2 min (attendu 2)", recus)
 	}
 }
+
+// Texte interdit (SPEC § 244) : même oracle que le contenu attendu, donc
+// même délai d'une heure entre deux changements.
+func TestGardeContenuInterdit(t *testing.T) {
+	g := GardeContenu{Fichier: filepath.Join(t.TempDir(), "sondes-contenu.json")}
+	h := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	page := essais.Sonde{Nom: "page", Type: essais.HTTP, Cible: "http://192.168.1.5/", ContenuInterdit: "secret=a"}
+	if eff, _ := g.appliquer([]essais.Sonde{page}, h); len(eff) != 1 || eff[0].ContenuInterdit != "secret=a" {
+		t.Fatalf("première configuration : %+v", eff)
+	}
+	page.ContenuInterdit = "secret=b"
+	if eff, _ := g.appliquer([]essais.Sonde{page}, h.Add(10*time.Minute)); len(eff) != 1 || eff[0].ContenuInterdit != "secret=a" {
+		t.Fatalf("changement accepté trop tôt : %+v", eff)
+	}
+	if eff, _ := (GardeContenu{SansContenu: true}).appliquer([]essais.Sonde{page}, h); len(eff) != 0 {
+		t.Fatalf("MIRADOR_CHECKS_CONTIENT=non : sonde faite quand même : %+v", eff)
+	}
+}

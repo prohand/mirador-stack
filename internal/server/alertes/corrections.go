@@ -40,9 +40,12 @@ var correctionsExpr = map[string]correction{
 	//   - machine qui répond : 2e partie fausse (dernière réception < 2 min).
 	// Coût : une série par machine, un point par minute ; rien à relire sur 24 h.
 	"min by (instance) (lag(node_uname_info[1d])) > 60": {
-		nouvelle: "min by (instance) (lag(node_uname_info[1d])) > 60\nor on (instance)\nmax by (instance) (time() - " +
-			MetriqueDerniereReception + ") > 82800",
-		note: "expression corrigée par mirador (SPEC § 45) : l'alerte ne se ferme plus seule après 24 h sans données",
+		nouvelle: ExprAgentMuet,
+		note:     "expression corrigée par mirador (SPEC § 45, § 245) : l'alerte ne se ferme plus seule après 24 h sans données, seuil adapté au rythme d'envoi",
+	},
+	normaliserExpr(exprAgentMuet45): {
+		nouvelle: ExprAgentMuet,
+		note:     noteAgentMuet245,
 	},
 	// Revue de sécurité du 28/11 (H1) : règles Proxmox par défaut, côté
 	// « un » du group_left rendu unique (infoInviteUnique). Avant : deux
@@ -62,6 +65,10 @@ var correctionsExpr = map[string]correction{
 		nouvelle: exprTraficWebSilence,
 		note:     noteTraficWebSilence,
 	},
+	// Sondes (retour du 19/12, SPEC § 244) : voir ExprSondeEnEchec.
+	ExprSondeEnEchec1912:    {nouvelle: ExprSondeEnEchec, note: noteSondes1912},
+	exprSondeLente1912:      {nouvelle: ExprSondeLente, note: noteSondes1912},
+	exprSondeCertificat1912: {nouvelle: ExprSondeCertificat, note: noteSondes1912},
 	exprDisqueLent0636: {
 		nouvelle: exprDisqueLent,
 		note:     "expression corrigée par mirador (retour du 29/11) : disques entiers seulement, plus une alerte par partition",
@@ -112,9 +119,55 @@ var correctionsPour = map[string]struct {
 	normaliserExpr(exprTraficWebSilence): {Duree(15 * time.Minute), ""},
 }
 
+// correctionsPourRemplacee : durée « pendant » d'une règle de mirador
+// changée (expression corrigée → durée d'avant, nouvelle durée). Appliqué
+// seulement si la règle a l'expression corrigée et garde la durée d'avant
+// (pas modifiée par l'utilisateur).
+var correctionsPourRemplacee = map[string]struct{ avant, apres Duree }{
+	// SondeEnEchec (SPEC § 244) : « deux essais ratés de suite » est dans
+	// l'expression ; 1 min de plus retardait l'alerte d'un essai.
+	normaliserExpr(ExprSondeEnEchec): {Duree(time.Minute), 0},
+}
+
 // noteTraficWebSilence : note de la correction du 15/12 (SPEC § 223).
 const noteTraficWebSilence = "règle corrigée par mirador (retour du 15/12) : plus d'alerte pour un site peu visité ; " +
 	"silence de 30 min, seulement si le trafic d'hier était continu"
+
+// AgentMuet (revue du 19/12, SPEC § 245) : le seuil fixe de 60 s faisait
+// clignoter l'alerte pour un agent réglé à 1 min (lag jusqu'à 60 s + délai
+// d'envoi). Le seuil est maintenant de deux relevés, 60 s au moins, d'après
+// le rythme que l'agent annonce (mirador_agent_intervalle_secondes).
+//   - 1re partie : machine qui annonce son rythme (agents à jour) ;
+//   - 2e partie : ancien agent, sans ce rythme : 60 s comme avant ;
+//   - 3e partie : muette depuis plus de 14 min (recouvre la fin des deux
+//     premières, rythme sorti de la fenêtre de 15 min), jusqu'à 24 h ;
+//   - 4e partie : au-delà de 23 h, heure des dernières métriques tenue par
+//     le serveur (SPEC § 45).
+//
+// Mêmes étiquettes ({instance}) partout : une seule alerte continue. Coût :
+// les deux premières parties ne lisent que 15 min ; la 3e lit 24 h comme
+// avant (mesures : SPEC § 245).
+const (
+	exprAgentMuet45 = "min by (instance) (lag(node_uname_info[1d])) > 60\nor on (instance)\nmax by (instance) (time() - " +
+		MetriqueDerniereReception + ") > 82800"
+	// MetriqueIntervalleAgent : rythme d'envoi annoncé par l'agent (secondes).
+	MetriqueIntervalleAgent = "mirador_agent_intervalle_secondes"
+	ExprAgentMuet           = "min by (instance) (lag(node_uname_info[15m]))\n" +
+		"  > on (instance) clamp_min(2 * max by (instance) (last_over_time(" + MetriqueIntervalleAgent + "[15m])), 60)\n" +
+		"or on (instance)\n" +
+		"min by (instance) (lag(node_uname_info[15m])) > 60\n" +
+		"  unless on (instance) max by (instance) (last_over_time(" + MetriqueIntervalleAgent + "[15m]))\n" +
+		"or on (instance)\n" +
+		"min by (instance) (lag(node_uname_info[1d])) > 840\n" +
+		"or on (instance)\n" +
+		"max by (instance) (time() - " + MetriqueDerniereReception + ") > 82800"
+	noteAgentMuet245 = "expression corrigée par mirador (SPEC § 245) : seuil de deux relevés manqués, d'après le rythme d'envoi de la machine"
+	descrAgentMuet45 = "Aucune donnée depuis plus d'une minute : agent arrêté, machine éteinte ou lien coupé. " +
+		"Les alertes moins graves de la machine sont mises en sourdine pendant ce temps."
+	descrAgentMuet = "Aucune donnée depuis deux relevés (1 minute au moins) : agent arrêté, machine éteinte ou lien coupé. " +
+		"Les alertes moins graves de la machine sont mises en sourdine pendant ce temps."
+	resumeAgentMuet = "{{ $labels.instance }} ne remonte plus de métriques"
+)
 
 // correctionsTextes : résumé et description d'une règle de mirador
 // réécrits (SPEC § 223), seulement si la règle a l'expression corrigée
@@ -124,6 +177,7 @@ var correctionsTextes = map[string]struct{ expr, resumeAvant, resume, descrAvant
 	"TraficWebSilence": {exprTraficWebSilence, resumeTraficWebSilence090, resumeTraficWebSilence, descrTraficWebSilence090, descrTraficWebSilence},
 	"SondeEnEchec":     {ExprSondeEnEchec, resumeSondeEnEchec0712, resumeSondeEnEchec, descrSondeEnEchec0712, descrSondeEnEchec},
 	"OomKiller":        {exprOomKiller, resumeOomKiller0160, resumeOomKiller, descrOomKiller, descrOomKiller},
+	"AgentMuet":        {ExprAgentMuet, resumeAgentMuet, resumeAgentMuet, descrAgentMuet45, descrAgentMuet},
 }
 
 // OomKiller (SPEC § 239, retour du 18/12) : « 1.315 processus » ; le
@@ -140,8 +194,37 @@ const (
 // SondeEnEchec (SPEC § 224.9) : « Sonde X en échec (-) » quand la sonde n'a
 // pas de cible à part (le « - » du collecteur) ; la raison est maintenant
 // jointe au message et à la page de l'alerte (mirador_sonde_erreur).
+//
+// Retour du 19/12 (SPEC § 244) : une sonde peut être réglée jusqu'à 1 h
+// entre deux essais, mais les règles lisaient la dernière valeur des 5
+// dernières minutes. Une sonde à 10 min sonnait au premier échec, se
+// résolvait 5 min plus tard (série disparue), puis sonnait de nouveau ; la
+// règle du certificat (« pendant 1 h ») ne sonnait jamais. Maintenant :
+//   - les règles lisent la dernière valeur des 65 dernières minutes ;
+//   - SondeEnEchec suit le nombre d'essais ratés de suite envoyé par la
+//     sonde (mirador_sonde_echecs_suite) : deux de suite, quel que soit le
+//     rythme, sans durée « pendant » ;
+//   - collecteur d'avant ce compteur : aucun succès depuis 100 s (environ
+//     deux essais ratés au rythme d'une minute, comme avant).
+//
+// Les séries d'une sonde changée (ancienne cible) sont écartées par le
+// moteur (SondeConnue).
 const (
-	ExprSondeEnEchec       = `max by (instance, sonde, type, cible) (mirador_sonde_succes) == 0`
+	ExprSondeEnEchec = `max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_echecs_suite[65m])) >= 2` +
+		` or (max by (instance, sonde, type, cible) (max_over_time(mirador_sonde_succes[100s])) == 0` +
+		` unless on (instance, sonde) last_over_time(mirador_sonde_echecs_suite[65m]))`
+	// ExprSondeEnEchec1912 : expression d'avant le 19/12 (corrigée au démarrage).
+	ExprSondeEnEchec1912 = `max by (instance, sonde, type, cible) (mirador_sonde_succes) == 0`
+	ExprSondeLente       = `max by (instance, sonde, type, cible) (last_over_time(mirador_sonde_lente[65m])) == 1`
+	exprSondeLente1912   = `max by (instance, sonde, type, cible) (mirador_sonde_lente) == 1`
+	ExprSondeCertificat  = `(max by (instance, sonde, cible) (last_over_time(mirador_sonde_certificat_fin_timestamp_seconds[65m])) - time()) / 86400` +
+		` < max by (instance, sonde, cible) (last_over_time(mirador_sonde_certificat_alerte_jours[65m]))`
+	exprSondeCertificat1912 = `(max by (instance, sonde, cible) (mirador_sonde_certificat_fin_timestamp_seconds) - time()) / 86400` +
+		` < max by (instance, sonde, cible) (mirador_sonde_certificat_alerte_jours)`
+	noteSondes1912 = "expression corrigée par mirador (retour du 19/12, SPEC § 244) : sondes réglées à plus de 5 min entre deux essais"
+)
+
+const (
 	resumeSondeEnEchec0712 = "Sonde {{ $labels.sonde }} en échec ({{ $labels.cible }})"
 	resumeSondeEnEchec     = `Sonde {{ $labels.sonde }} en échec{{ if and $labels.cible (ne $labels.cible "-") }} ({{ $labels.cible }}){{ end }}`
 	descrSondeEnEchec0712  = "L'essai ne passe plus (pas de réponse, mauvais code, contenu attendu absent…). " +
@@ -183,6 +266,10 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 		if nouvelle, note, ok := corrigerExpr(r.Expr); ok {
 			r.Expr = nouvelle
 			ajouterNote(&r, note)
+			corrigee = true
+		}
+		if c, ok := correctionsPourRemplacee[normaliserExpr(r.Expr)]; ok && r.Pour == c.avant {
+			r.Pour = c.apres
 			corrigee = true
 		}
 		if c, ok := correctionsPour[normaliserExpr(r.Expr)]; ok && r.Pour == 0 {

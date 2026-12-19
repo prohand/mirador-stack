@@ -102,7 +102,9 @@ func sondesDe(ctx context.Context, db *sql.DB, collecteur string) ([]essais.Sond
 	}
 	var out []essais.Sonde
 	for _, s := range toutes {
-		if s.Depuis == collecteur {
+		// En pause (SPEC § 244) : pas envoyée (le collecteur ne la fait
+		// pas, et un ancien refuserait le champ « pause »).
+		if s.Depuis == collecteur && !s.Pause {
 			s.Machine = "" // rangement côté serveur : le collecteur n'en a pas besoin (et un ancien refuserait la clé)
 			out = append(out, s)
 		}

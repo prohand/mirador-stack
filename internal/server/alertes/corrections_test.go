@@ -145,6 +145,10 @@ func BenchmarkAgentMuet(b *testing.B) {
 				_, _ = app.Append(0, labels.FromStrings("__name__", MetriqueDerniereReception, "instance", nom, "job", "mirador"),
 					ts.UnixMilli(), float64(ts.Unix()))
 			}
+			// Rythme annoncé (SPEC § 245) : la moitié des machines à jour.
+			if i%2 == 0 {
+				_, _ = app.Append(0, labels.FromStrings("__name__", MetriqueIntervalleAgent, "instance", nom), ts.UnixMilli(), 30)
+			}
 		}
 	}
 	if err := app.Commit(); err != nil {
@@ -154,8 +158,7 @@ func BenchmarkAgentMuet(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	corrigee, _, _ := corrigerExpr(exprAgentMuetAvant)
-	for _, c := range []struct{ nom, expr string }{{"avant", exprAgentMuetAvant}, {"corrigee", corrigee}} {
+	for _, c := range []struct{ nom, expr string }{{"avant", exprAgentMuetAvant}, {"45", exprAgentMuet45}, {"245", ExprAgentMuet}} {
 		b.Run(c.nom, func(b *testing.B) {
 			for b.Loop() {
 				if _, err := m.requete(ctx, c.expr, t0.Add(24*time.Hour)); err != nil {

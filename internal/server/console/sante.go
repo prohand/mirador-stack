@@ -507,7 +507,7 @@ func (c *Console) ligneSauvegarde(ctx context.Context, t time.Time) ligneSante {
 	}
 	if r.Actif {
 		l.Sous = strings.TrimPrefix(l.Sous+" · chaque jour", " · ")
-		if p := prochaineSauvegarde(r.Heure, t); !p.IsZero() {
+		if p := r.Prochaine(t); !p.IsZero() {
 			l.Chiffres = append(l.Chiffres, chiffreSante{"dans " + dureeLisible(p.Sub(t)), "prochaine"})
 		}
 	} else {

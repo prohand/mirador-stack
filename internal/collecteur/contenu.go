@@ -49,14 +49,18 @@ const DelaiContenu = time.Hour
 // Question à chaque configuration, sans délai. omitempty : un fichier
 // d'état écrit avant reste lisible (voir memeMotif).
 type motifSonde struct {
-	Contenu    string `json:"contenu,omitempty"`
-	ChampJSON  string `json:"champ_json,omitempty"`
-	ValeurJSON string `json:"valeur_json,omitempty"`
-	Question   string `json:"question,omitempty"`
+	Contenu string `json:"contenu,omitempty"`
+	// ContenuInterdit (SPEC § 244) : même oracle que Contenu (« la page
+	// contient-elle ce texte ? »), donc même délai. omitempty : un fichier
+	// d'état écrit avant reste le même motif.
+	ContenuInterdit string `json:"contenu_interdit,omitempty"`
+	ChampJSON       string `json:"champ_json,omitempty"`
+	ValeurJSON      string `json:"valeur_json,omitempty"`
+	Question        string `json:"question,omitempty"`
 }
 
 func motifDe(s essais.Sonde) motifSonde {
-	m := motifSonde{Contenu: s.Contenu, ChampJSON: s.ChampJSON, ValeurJSON: s.ValeurJSON}
+	m := motifSonde{Contenu: s.Contenu, ContenuInterdit: s.ContenuInterdit, ChampJSON: s.ChampJSON, ValeurJSON: s.ValeurJSON}
 	if m != (motifSonde{}) {
 		// Le nom demandé ne compte que pour une sonde qui regarde la
 		// réponse : une sonde DNS sans adresse attendue n'est pas gardée.
@@ -82,7 +86,7 @@ func memeMotif(ancien, nouveau motifSonde) bool {
 // remettreMotif : la sonde garde le motif m (ancien, ou celui de la
 // première de deux sondes en double).
 func remettreMotif(s *essais.Sonde, m motifSonde) {
-	s.Contenu, s.ChampJSON, s.ValeurJSON = m.Contenu, m.ChampJSON, m.ValeurJSON
+	s.Contenu, s.ContenuInterdit, s.ChampJSON, s.ValeurJSON = m.Contenu, m.ContenuInterdit, m.ChampJSON, m.ValeurJSON
 	if m.Question != "" {
 		s.Question = m.Question
 	}

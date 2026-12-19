@@ -18189,6 +18189,246 @@ privée et codes invalides écartés, noms anglais), `TestTraficWebClassements`
 vos serveurs au pays réglé). Rendu vérifié dans Chromium (clair, sombre,
 direct avec flux simulé).
 
+## 243. Page Sondes : tableau qui dépasse de la carte (retour du 19/12) **[Fait le 19/12, à valider]**
+
+### 243.1 Constat
+- Trois boutons sur une seule ligne (« ↻ Vérifier maintenant », « Modifier »,
+  « Supprimer ») : la colonne faisait ~330 px, le tableau ~1 440 px pour
+  ~1 110 à 1 325 px de carte. « Supprimer » coupé, défilement de côté.
+- Pour compenser, le navigateur écrasait le nom (« HTTPS 8443 - dhcp-dns02 »
+  sur 3 à 5 lignes) et coupait « collecteur-lan » au tiret.
+
+### 243.2 Correction (HTML et CSS seulement)
+- Boutons sur deux lignes : « Vérifier maintenant », puis « Modifier » et
+  « Supprimer » (bloc de 200 px au plus, aligné à droite).
+- Nom de la sonde : 140 px au moins (deux lignes au plus) ; « Depuis » sans
+  coupure.
+- Carte plus étroite que 1 300 px (fenêtre moyenne, menu ouvert) : la petite
+  courbe d'une heure s'efface (le temps de réponse reste dans « État ») et
+  la cible descend à 170 px. Mesuré sur la largeur du tableau (requête de
+  conteneur CSS), pas de l'écran.
+- Téléphone (cartes, sous 640 px) : inchangé.
+
+### 243.3 Mesures (Chromium, 3 sondes comme sur la capture)
+| Fenêtre | Carte | Tableau avant | Tableau après |
+|---|---|---|---|
+| 1 424 px | 1 110 px | 1 440 px (déborde) | 1 110 px (tient, sans courbe) |
+| 1 700 px | 1 326 px | 1 440 px (déborde) | 1 326 px (tient, avec courbe) |
+| 1 280 px | 966 px | 1 440 px | 1 090 px (défile encore de 124 px) |
+
+- Sous ~1 100 px de carte le tableau défile encore de côté (tous les
+  boutons restent atteignables).
+
+### 243.4 Coût et menaces
+- Coût : quelques règles CSS ; rien côté serveur ni agent.
+- Menaces : aucune nouvelle (pas de donnée, pas de route, CSP inchangée).
+
+## 244. Sondes : relecture du 19/12 (bugs et améliorations) **[Fait le 19/12, à valider]**
+
+Demande : « Fais tout » (liste du 19/12 : 4 bugs, 6 améliorations).
+
+### 244.1 Bugs corrigés
+- **Sonde réglée à plus de 5 min** : le serveur ne lisait la dernière
+  valeur que sur 5 min (LookbackDelta). Une sonde à 10 min était « Pas
+  encore d'essai » la moitié du temps ; SondeEnEchec sonnait au 1er échec,
+  se fermait 5 min après, puis se rouvrait ; SondeCertificatBientotExpire
+  (« pendant 1 h ») ne sonnait jamais. Maintenant : dernière valeur des
+  **65 dernières minutes** (intervalle maximal 1 h + marge) dans la page,
+  le menu, la vue d'ensemble, les applications et les 3 règles.
+- **« Deux essais ratés de suite »** n'était vrai qu'au rythme d'1 min. La
+  sonde compte maintenant ses échecs de suite (`mirador_sonde_echecs_suite`)
+  et SondeEnEchec sonne au 2e, quel que soit le rythme, sans durée
+  « pendant » (avant : 1 min). Collecteur d'avant ce compteur : aucun
+  succès depuis 100 s (≈ comportement d'avant au rythme d'1 min).
+- **Ancienne cible** : lue 65 min, elle aurait masqué l'état actuel. La
+  page ne garde que les séries du type et de la cible réglés ; le moteur
+  écarte les alertes d'une ancienne cible, d'un autre « faite depuis » ou
+  d'une sonde en pause (`SondeConnue`, au lieu des seuls noms).
+- **Collecteur arrêté** : la page disait « Pas encore d'essai » ; elle dit
+  maintenant **« Sans nouvelles »** (aucun essai depuis 2 intervalles +
+  2 min), compté à part (ni OK, ni échec). Les alertes restaient déjà
+  ouvertes (machine muette, SPEC § 46) : vérifié, rien à changer.
+- **Raison de l'échec** : la série d'erreur la plus récente (`lag`), et non
+  une au hasard quand deux raisons différentes sont dans la fenêtre (page
+  et message de l'alerte).
+- **DNS, adresse attendue** : lue puis comparée (« 2001:DB8::1 »,
+  « ::ffff:192.168.1.10 » correspondent).
+
+### 244.2 Améliorations
+- **Ping : 3 échos** (200 ms d'écart) ; OK si un revient ; perte relevée
+  (`mirador_sonde_perte_ratio`, pastille « perte 33 % ») ; temps = aller-
+  retour moyen (et non la durée de l'essai). Attente des échos manquants :
+  1 s après le dernier envoi. Le scan ping de l'IPAM garde un écho.
+- **Ping IPv4 / IPv6** : une adresse de chaque famille, dans l'ordre du
+  résolveur ; la seconde est essayée si la première ne répond pas
+  (chacune a sa part du délai).
+- **Texte interdit** (HTTP, « Ne doit pas contenir ») : échec « texte
+  interdit présent dans la page ». Même garde-fou que le contenu attendu
+  sur le collecteur (§ 181 : un changement par heure,
+  `MIRADOR_CHECKS_CONTIENT=non`). Capacité `sondes-interdit` : un collecteur
+  plus ancien refuserait le champ ; le serveur le lui retire, la page le dit.
+- **Pause** : bouton sur la fiche de la sonde, « Reprendre » aussi dans la
+  page. Sonde gardée, pas envoyée au collecteur, pas faite par le serveur,
+  alertes fermées tout de suite, comptée à part (« 1 en pause »).
+- **« Prochain imminent »** : remplacé par « En retard (prévu vers …) »,
+  seulement 30 s après l'heure prévue (temps d'arrivée normal du résultat).
+- **Tuile « La plus lente »** (nom et temps, lien vers la sonde) à la place
+  de la médiane, qui mélangeait ping et HTTPS.
+
+### 244.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| Fenêtre de 65 min côté serveur, pas de renvoi périodique côté sonde | marche aussi avec les collecteurs pas encore à jour ; rien de plus envoyé |
+| Compteur d'échecs envoyé par la sonde | « deux de suite » ne se lit pas en PromQL quand le rythme varie ; une série de plus par sonde |
+| Tri des anciennes cibles en Go (page) et dans le moteur | le serveur connaît la cible réglée ; PromQL ne la connaît pas |
+| Pause non envoyée au collecteur | un ancien collecteur refuserait le champ ; rien à faire de son côté |
+| Écarté : rendre la fenêtre réglable | une seule valeur sûre (intervalle maximal 1 h) |
+
+### 244.4 Coût (mesuré, 1 000 sondes TCP, 25 h de données)
+| Mesure | Avant | Après |
+|---|---|---|
+| Lectures de la page Sondes (sans dispo 24 h) | 14,2 ms, 5,2 Mio | 17,4 ms, 4,7 Mio |
+| Lectures de la page, dispo 24 h comprise | 23,4 ms | 25,9 ms |
+| Page /probes complète (vue par machine) | ~50 ms (§ 212) | 37 ms |
+| Compteur du menu (sans échec) | 3,1 ms | 4,5 ms (mis en cache 1 min) |
+| Règle SondeEnEchec (toutes les 30 s) | 3,3 ms | 11,2 ms (0,04 % d'un cœur) |
+- Séries : +1 par sonde (`echecs_suite`), +1 par ping (`perte_ratio`) :
+  ~1 000 à 2 000 de plus au pire (~6 Mio), sous le plafond des sondes.
+- Ping : un essai dure ≥ 400 ms (au lieu de ~1 ms) : 1 000 pings toutes
+  les 30 s occupent ~13 des 64 places d'essai ; CPU négligeable.
+- Rien de changé sur les agents.
+
+### 244.5 Menaces
+- Texte interdit : même oracle que le contenu attendu (« la page
+  contient-elle X ? ») ; même délai d'une heure par changement sur le
+  collecteur, même veto local. Message d'erreur fixe (le texte n'est pas
+  recopié).
+- Pause : action d'administrateur, code 2FA, adresse de retour limitée à
+  `/probes…` (pas de redirection ailleurs).
+- Aucune nouvelle route, aucun nouveau port.
+
+### 244.6 Tests
+- `internal/sondes` : 3 échos, deux familles, texte interdit, DNS écrit
+  autrement, échecs de suite.
+- `internal/collecteur` : délai du texte interdit.
+- `internal/server/flotte` : pause non envoyée, champ retiré pour un ancien
+  collecteur.
+- `internal/server/alertes` : sonde à 10 min (une alerte, une fin), ancien
+  collecteur, ancienne cible, correction des règles en base.
+- `internal/server/console` : page (OK à 7 min, sans nouvelles, ancienne
+  cible, raison la plus récente, pause, perte, tuiles), menu, bouton pause.
+
+### 244.7 À faire chez l'utilisateur
+- Mettre à jour le serveur, puis le collecteur (ping à 3 échos, compteur
+  d'échecs, texte interdit). Avant la mise à jour du collecteur, SondeEnEchec
+  marche comme avant (pas de compteur) et le texte interdit est ignoré.
+- Les règles SondeEnEchec, SondeLente et SondeCertificatBientotExpire sont
+  corrigées au démarrage si elles n'ont pas été modifiées.
+
+## 245. Revue du 19/12 hors sondes : Agent muet, intervalle de collecte, « Ouvrir », redémarrage, sauvegarde, traduction **[Fait le 19/12, à valider]**
+
+Relecture du moteur d'alertes, de l'agent et du collecteur (demande du
+19/12 : « Quel améliorations/bug vois-tu ailleurs ? », puis « Fais tout et
+le mieux possible »). Sept défauts corrigés.
+
+### 245.1 Défauts et corrections
+
+| # | Défaut | Correction |
+|---|---|---|
+| 1 | Le collecteur n'envoyait pas `node_uname_info` : arrêté, il n'était signalé par « Agent muet » qu'après 23 h | `collect.NewUname()` ajouté à ses mesures (une série, uname relu une fois par heure) ; sa fiche gagne aussi le noyau |
+| 2 | Agent « logs seulement » (§ 18.21) : aucun collecteur, donc pas de `node_uname_info` : fausse alerte « Agent muet » pendant 24 h, puis plus aucune alerte rapide | uname tourne toujours, même sans métriques de la machine (2 séries de plus) |
+| 3 | Intervalle de collecte jusqu'à 5 min : « Agent muet » (seuil fixe 60 s) clignotait dès 1 min ; règle CPU des modèles en `rate[1m]` vide ; au-delà de 5 min de silence entre deux envois, les séries disparaissaient des requêtes (5 min en arrière) | voir § 245.2 |
+| 4 | Option « Ouvrir » (§ 46) : la requête annexe lisait toutes les séries des métriques de la règle (nom seul) sur 40 min, assez pour dépasser la limite de points ; son échec faisait tomber toute l'évaluation de la règle ; un nom en expression régulière était échappé (rien trouvé) | chaque sélecteur est repris avec ses filtres (`selecteursLus`), sans échapper ; si la requête annexe échoue, la règle est évaluée quand même (erreur dans sa santé et au journal), seules les alertes « données absentes » attendent le passage suivant |
+| 5 | Au redémarrage, les alertes relues de la base perdaient « Que faire », la valeur oui/non et le sens du seuil jusqu'à la prochaine évaluation vraie (jamais pour une machine muette) | `restaurer` les reprend de la règle (`indicateurs`) |
+| 6 | Heure de la sauvegarde convertie en UTC à l'enregistrement : décalage d'une heure au changement d'heure | heure gardée telle quelle avec le fuseau de l'interface (champ `fuseau` des réglages) ; ancien réglage sans fuseau : UTC comme avant |
+| 7 | Résumé « données absentes » écrit en français en dur ; les notifications en anglais ne traduisaient aucun résumé | clé au catalogue (`%s : données absentes (règle %s)`) ; résumés et descriptions des notifications passent par `i18n.Message`, comme dans l'interface (un texte de l'utilisateur, absent du catalogue, reste tel quel) |
+
+### 245.2 Intervalle de collecte : choix
+
+- **Borne : 1 min** (interface : « 10s à 1m »). Au-delà, rien ne peut
+  marcher sans tout changer : les requêtes regardent 5 min en arrière
+  (lookback) et les fenêtres `rate` des tableaux n'ont plus deux points.
+  - Saisie au-delà de 1 min refusée par le serveur (`verifierDocument`).
+  - Ancien réglage (jusqu'à 5 min) ramené à 1 min au démarrage du serveur
+    (`CorrigerIntervalles`, ligne d'audit par « mirador »).
+  - L'agent garde la borne de 5 min dans sa validation (un ancien fichier
+    local ne l'empêche pas de démarrer) mais envoie au plus toutes les
+    minutes (message au journal).
+- **« Agent muet » adapté au rythme** : l'agent (et le collecteur)
+  annonce `mirador_agent_intervalle_secondes` ; le seuil est de deux
+  relevés, 60 s au moins (`clamp_min(2 * rythme, 60)`). Ancien agent sans
+  ce rythme : 60 s comme avant. Expression en 4 parties (rythme connu,
+  ancien agent, 14 min à 24 h, au-delà de 23 h), mêmes étiquettes : une
+  seule alerte continue. Règle posée avant le 19/12 corrigée au
+  démarrage (expression et description, si elles n'ont pas été changées).
+- **CPU des modèles fournis** : `rate[2m]` (2 à 4 points à 30 s ou 1 min)
+  au lieu de `rate[1m]` (1 seul point à 1 min). Les modèles fournis sont
+  remis à jour seuls au démarrage (§ 27).
+- **SilenceMin** (machine muette pour le moteur) : 90 s → 150 s (deux
+  relevés de 1 min et une marge).
+- Écarté : garder 5 min et adapter toutes les fenêtres (lookback, `rate`
+  des tableaux, `SilenceMin` par machine) : beaucoup de changements, et
+  un gain faible (le relevé coûte déjà peu, § 120).
+
+### 245.3 Écarté après examen
+
+- Réveil du moteur limité aux règles rapides : il ne sert qu'à « Vérifier
+  maintenant » (rare), où l'on attend toutes les règles.
+- Retenir les fins d'alerte pendant les 3 min de démarrage : déjà fait par
+  la machine muette (§ 46) ; le reste suit des données qui sont là.
+- Règle « collecteur muet » à part : inutile, le n° 1 fait passer le
+  collecteur par « Agent muet ».
+
+### 245.4 Coût
+
+- « Agent muet » (`BenchmarkAgentMuet`, 20 machines, 24 h à 30 s) :
+  3,6 ms (§ 45) → **4,7 ms** par évaluation, toutes les 30 s : moins de
+  0,02 % d'un cœur. Mémoire 0,78 → 0,99 Mo passagers.
+- Agent : une série de plus par relevé (rythme) ; en « logs seulement »,
+  3 séries de plus (uname, heure, rythme). Collecteur : 3 séries de plus.
+  Rien de mesurable en CPU ou en RAM.
+- « Ouvrir » : la requête annexe lit autant ou moins de points qu'avant
+  (filtres gardés).
+- Notifications : une recherche au catalogue par résumé (déjà faite pour
+  le libellé).
+- Disque : rien.
+
+### 245.5 Menaces
+
+- Aucune entrée nouvelle. Le rythme annoncé par l'agent ne peut que
+  retarder « Agent muet » de sa propre machine : borné par `clamp_min` à
+  60 s en bas, et en haut par la borne de 1 min appliquée par l'agent ; un
+  agent modifié qui annoncerait plus ne retarde que sa propre alerte, au
+  plus jusqu'à 14 min (3e partie).
+- `CorrigerIntervalles` ne touche que la clé `intervalle` des documents de
+  configuration, avec une ligne d'audit.
+- Fuseau des sauvegardes vérifié (`time.LoadLocation`) ; retour à une
+  version plus ancienne du serveur : les réglages avec `fuseau` seraient
+  refusés (« abîmés ») ; les réenregistrer dans l'interface.
+
+### 245.6 Tests
+
+`TestCollecteursMachine` (uname), `TestLogsSeulement` (uname présent),
+`TestIntervalleAnnonceEtBorne` (agent), `TestIntervalleUneMinuteAuPlus`
+(refus, correction, audit), `TestAgentMuetSelonRythme` (1 min, 30 s, ancien
+agent, relais à 15 min, machine vivante jamais muette),
+`TestCorrectionAgentMuet1912`, `TestOuvrirFiltresEtErreur` (filtres,
+expression régulière, échec de la requête annexe), `TestRestaurerIndicateurs`
+(échoue sans la correction), `TestHeureSauvegarde` et
+`TestPlanificateurFuseau` (03:45 de Paris l'été = 01:45 UTC),
+`TestMessageAnglaisResumeConnu`. `go vet` et `go test ./...` passent.
+
+### 245.7 À faire chez l'utilisateur
+
+- Rien à lancer : au démarrage du nouveau serveur, la règle « Agent muet »
+  et les intervalles trop longs sont corrigés seuls (journal du serveur).
+- Agents et collecteurs : nouvelle version nécessaire pour annoncer leur
+  rythme et envoyer uname en « logs seulement » (mise à jour automatique
+  ou script d'installation).
+- Sauvegardes : réenregistrer l'heure une fois dans Réglages ›
+  Sauvegardes pour qu'elle soit gardée dans le fuseau (sinon UTC comme
+  avant).
+
 ## 246. Trafic web en direct : mémoire allouée chaque seconde (retour du 19/12) **[Fait le 19/12, à valider]**
 
 ### 246.1 Mesure chez l'utilisateur

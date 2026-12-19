@@ -1208,5 +1208,22 @@
   "Les collecteurs peuvent chercher les services du LAN (SSH, web, Proxmox…) et les proposer ici :": "The collectors can look for LAN services (SSH, web, Proxmox…) and suggest them here:",
   "rien à ajouter (cocher un service trouvé)": "nothing to add (tick a service found)",
   "services cochés introuvables (déjà ajoutés, ou plus vus depuis 2 jours)": "ticked services not found (already added, or not seen for 2 days)",
-  "%d sonde(s) ajoutée(s) : premier essai dans la minute": "%d probe(s) added: first check within a minute"
+  "%d sonde(s) ajoutée(s) : premier essai dans la minute": "%d probe(s) added: first check within a minute",
+  "%d en pause": "%d paused",
+  "%d sans nouvelles": "%d with no news",
+  "En retard (prévu vers %s)": "Late (due around %s)",
+  "La plus lente": "Slowest",
+  "Ne doit pas contenir (HTTP, facultatif)": "Must not contain (HTTP, optional)",
+  "Plus d'essai ni d'alerte (travaux) ; la sonde est gardée": "No more checks or alerts (maintenance work); the probe is kept",
+  "Refaire les essais de cette sonde": "Check this probe again",
+  "maintenance": "maintenance",
+  "perte %d %%": "loss %d %%",
+  "sans « %s »": "without “%s”",
+  "texte interdit pas vérifié : collecteur à mettre à jour": "forbidden text not checked: collector needs an update",
+  "sonde « %s » en pause : plus d'essai ni d'alerte jusqu'à la reprise": "probe “%s” paused: no checks or alerts until resumed",
+  "sonde « %s » reprise : premier essai dans la minute": "probe “%s” resumed: first check within a minute",
+  "texte interdit présent dans la page": "forbidden text found in the page",
+  "champ JSON, texte interdit et certificat : sondes HTTP seulement": "JSON field, forbidden text and certificate: HTTP probes only",
+  "texte interdit trop long (200 caractères au plus)": "forbidden text too long (200 characters max)",
+  "Sans nouvelles": "No news"
 }

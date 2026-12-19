@@ -14,6 +14,31 @@ import (
 // Langue des messages (SPEC § 159) : en anglais, les textes écrits par
 // mirador sont traduits ; les noms de machines, résumés et noms techniques
 // restent tels quels. En français (ou sans langue), rien ne change.
+// Depuis le 19/12 (SPEC § 245) : un résumé ou une description au catalogue
+// (règles de mirador, « données absentes ») est traduit, comme dans
+// l'interface ; un texte écrit par l'utilisateur reste tel quel.
+
+// TestMessageAnglaisResumeConnu : résumé « données absentes » et résumé
+// d'une règle de mirador traduits ; résumé de l'utilisateur gardé.
+func TestMessageAnglaisResumeConnu(t *testing.T) {
+	t0 := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	a := alerte(9, "ChargeHaute", alertes.Critique, "pc1", t0)
+	a.Resume = "pc1 : données absentes (règle ChargeHaute)"
+	b := alerte(10, "AgentMuet", alertes.Critique, "pc2", t0)
+	b.Resume = "pc2 ne remonte plus de métriques"
+	c := alerte(11, "Perso", alertes.Critique, "pc3", t0)
+	c.Resume = "Mon texte à moi"
+	m := &Message{Le: t0, Type: TypeAlerte, Actives: []alertes.Alerte{a, b, c}}
+	h := Texte(m, Mise{Fuseau: time.UTC, Langue: i18n.EN})
+	for _, attendu := range []string{"pc1: no data (rule ChargeHaute)", "pc2 no longer sends metrics", "Mon texte à moi"} {
+		if !strings.Contains(h, attendu) {
+			t.Errorf("%q absent de :\n%s", attendu, h)
+		}
+	}
+	if f := Texte(m, Mise{Fuseau: time.UTC}); !strings.Contains(f, "pc1 : données absentes (règle ChargeHaute)") {
+		t.Errorf("français changé :\n%s", f)
+	}
+}
 
 // TestMessageAnglaisAlerte : une alerte qui se déclenche, en anglais.
 func TestMessageAnglaisAlerte(t *testing.T) {

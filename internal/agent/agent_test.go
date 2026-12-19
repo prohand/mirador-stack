@@ -243,13 +243,23 @@ func TestLogsSeulement(t *testing.T) {
 	cfg.Metriques = false
 	a := Nouveau(cfg, "x", journalMuet())
 	a.Remplir(time.Now(), true)
-	if a.lot.Len() == 0 || a.lot.Len() > 50 { // métriques de l.agent : 2 par collecteur, plus quelques-unes
-		t.Fatalf("%d points", a.lot.Len())
+	// Métriques de l'agent : 2 par collecteur (durée, erreurs), plus une
+	// trentaine au plus (le nombre de collecteurs dépend de la machine).
+	if n := a.lot.Len(); n == 0 || n > 2*len(a.collecteurs)+30 {
+		t.Fatalf("%d points pour %d collecteurs", n, len(a.collecteurs))
 	}
+	uname := false
 	for _, s := range a.lot.Samples {
-		if !strings.HasPrefix(s.Name, "mirador_") {
+		switch {
+		case s.Name == "node_uname_info":
+			uname = true // AgentMuet (revue du 19/12, SPEC § 245)
+		case s.Name == "node_time_seconds":
+		case !strings.HasPrefix(s.Name, "mirador_"):
 			t.Errorf("métrique de la machine envoyée : %s", s.Name)
 		}
+	}
+	if !uname {
+		t.Error("node_uname_info absent : fausse alerte AgentMuet")
 	}
 	cfg.Metriques = true
 	b := Nouveau(cfg, "x", journalMuet())

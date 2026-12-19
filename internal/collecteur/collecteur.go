@@ -45,6 +45,11 @@ func ConfigDefaut() config.Agent {
 // machine (retour du 22/11 : sa tuile et sa page n'avaient pas les jauges et
 // courbes des machines Linux) : les collecteurs de l'agent, mêmes séries
 // node_*. Coût mesuré : voir SPEC § 120.1.
+//
+// node_uname_info (revue du 19/12, SPEC § 245) : la règle AgentMuet le lit
+// pour dire qu'une machine ne remonte plus rien. Sans lui, un collecteur
+// arrêté n'était signalé qu'après 23 h (2e partie de la règle). Une série
+// de plus par cycle, uname relu une fois par heure.
 func Collecteurs(cfg config.Agent) []collect.Collecteur {
 	lecteur := compagnon.NouveauLecteur()
 	liste := []collect.Collecteur{&etat{cfg: cfg, compagnon: lecteur}, &adresses{proc: cfg.RacineProc},
@@ -55,6 +60,7 @@ func Collecteurs(cfg config.Agent) []collect.Collecteur {
 		collect.NewReseau(cfg.RacineProc, cfg.ExclureInterfaces, cfg.IgnorerInterfaces...),
 		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
 		&processus{l: lecteur},
+		collect.NewUname(),
 	}
 	// Voisins ARP / NDP (IPAM, SPEC § 163), comme l'agent : seulement si le
 	// serveur l'a demandé (clé « ipam_voisins »).

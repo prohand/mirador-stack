@@ -98,6 +98,10 @@ this page.
   next request (5 min at most); no command is sent.
 - "Remove" stops sending, and so the related alerts; the history stays.
   Each change is written to the audit log.
+- **Collection interval**: 10 s to 1 min (30 s by default). Beyond that,
+  graphs and alerts are wrong: an older, longer setting is brought back
+  to 1 min. "Silent agent" waits for two missed collections (at least
+  1 min) before alerting.
 
 <a id="certificats-agent"></a>
 ## Machine: monitored certificates

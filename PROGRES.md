@@ -3881,6 +3881,44 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Il faut la GeoIP active (Réglages › Interface) ; point « vos serveurs » :
   pays de la carte des flux bloqués (même réglage).
 
+## Page Sondes : tableau qui dépassait de la carte (SPEC § 243) **[À valider]**
+
+- Boutons sur deux lignes, nom de la sonde lisible, « collecteur-lan » plus
+  coupé ; courbe d'une heure masquée si la carte fait moins de 1 300 px.
+- Mesure : à 1 424 px de fenêtre, tableau 1 440 → 1 110 px (tient dans la
+  carte). Coût : CSS seulement, rien côté serveur ni agent.
+
+## Sondes : relecture du 19/12, bugs et améliorations (SPEC § 244) **[À valider]**
+
+- Bugs : sondes réglées à plus de 5 min (état, alertes qui sonnaient et se
+  fermaient, alerte certificat muette) ; « deux échecs de suite » vrai à tout
+  rythme ; « Sans nouvelles » si le collecteur se tait ; raison la plus
+  récente ; adresse IPv6 attendue (DNS).
+- Améliorations : ping à 3 échos (perte affichée), repli IPv4/IPv6, texte
+  interdit (HTTP), pause, « En retard » au lieu de « Prochain imminent »,
+  tuile « La plus lente ».
+- Mesures (1 000 sondes) : lectures de la page +3 ms ; règle SondeEnEchec
+  11 ms toutes les 30 s (0,04 % d'un cœur) ; +1 à 2 séries par sonde.
+- À faire : mettre à jour le serveur puis le collecteur.
+
+## Revue du 19/12 hors sondes : Agent muet, intervalle, « Ouvrir », sauvegarde (SPEC § 245) **[À valider]**
+
+- Collecteur et agent « logs seulement » : envoient `node_uname_info`
+  (« Agent muet » alertait après 23 h, ou à tort pendant 24 h).
+- Intervalle de collecte borné à 1 min (anciens réglages ramenés à 1 min
+  au démarrage) ; « Agent muet » attend deux relevés (60 s au moins) ;
+  CPU des modèles en `rate[2m]`.
+- Option « Ouvrir » : filtres de la règle gardés, échec de la requête
+  annexe sans bloquer la règle.
+- Redémarrage : « Que faire » et sens du seuil gardés ; heure de sauvegarde
+  gardée dans son fuseau ; « données absentes » et résumés traduits dans
+  les notifications en anglais.
+- Mesures : « Agent muet » 3,6 → 4,7 ms (20 machines, toutes les 30 s,
+  < 0,02 % d'un cœur) ; agent +1 série, collecteur +3. Objectifs
+  inchangés.
+- Chez l'utilisateur : mettre à jour agents et collecteurs ; réenregistrer
+  l'heure des sauvegardes une fois.
+
 ## Trafic web en direct : mémoire allouée chaque seconde (SPEC § 246) **[À valider]**
 
 - Retour du 19/12 : 5,2 % d'un cœur hors interface avec la page Trafic
