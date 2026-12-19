@@ -18188,3 +18188,38 @@ privée et codes invalides écartés, noms anglais), `TestTraficWebClassements`
 `TestTraficWebDirect` (pas de carte sans GeoIP ; avec : carte, pays à 0,
 vos serveurs au pays réglé). Rendu vérifié dans Chromium (clair, sombre,
 direct avec flux simulé).
+
+## 243. Page Sondes : tableau qui dépasse de la carte (retour du 19/12) **[Fait le 19/12, à valider]**
+
+### 243.1 Constat
+- Trois boutons sur une seule ligne (« ↻ Vérifier maintenant », « Modifier »,
+  « Supprimer ») : la colonne faisait ~330 px, le tableau ~1 440 px pour
+  ~1 110 à 1 325 px de carte. « Supprimer » coupé, défilement de côté.
+- Pour compenser, le navigateur écrasait le nom (« HTTPS 8443 - dhcp-dns02 »
+  sur 3 à 5 lignes) et coupait « collecteur-lan » au tiret.
+
+### 243.2 Correction (HTML et CSS seulement)
+- Boutons sur deux lignes : « Vérifier maintenant », puis « Modifier » et
+  « Supprimer » (bloc de 200 px au plus, aligné à droite).
+- Nom de la sonde : 140 px au moins (deux lignes au plus) ; « Depuis » sans
+  coupure.
+- Carte plus étroite que 1 300 px (fenêtre moyenne, menu ouvert) : la petite
+  courbe d'une heure s'efface (le temps de réponse reste dans « État ») et
+  la cible descend à 170 px. Mesuré sur la largeur du tableau (requête de
+  conteneur CSS), pas de l'écran.
+- Téléphone (cartes, sous 640 px) : inchangé.
+
+### 243.3 Mesures (Chromium, 3 sondes comme sur la capture)
+| Fenêtre | Carte | Tableau avant | Tableau après |
+|---|---|---|---|
+| 1 424 px | 1 110 px | 1 440 px (déborde) | 1 110 px (tient, sans courbe) |
+| 1 700 px | 1 326 px | 1 440 px (déborde) | 1 326 px (tient, avec courbe) |
+| 1 280 px | 966 px | 1 440 px | 1 090 px (défile encore de 124 px) |
+
+- Sous ~1 100 px de carte le tableau défile encore de côté (tous les
+  boutons restent atteignables).
+
+### 243.4 Coût et menaces
+- Coût : quelques règles CSS ; rien côté serveur ni agent.
+- Menaces : aucune nouvelle (pas de donnée, pas de route, CSP inchangée).
+

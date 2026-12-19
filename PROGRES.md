@@ -3881,6 +3881,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Il faut la GeoIP active (Réglages › Interface) ; point « vos serveurs » :
   pays de la carte des flux bloqués (même réglage).
 
+## Page Sondes : tableau qui dépassait de la carte (SPEC § 243) **[À valider]**
+
+- Boutons sur deux lignes, nom de la sonde lisible, « collecteur-lan » plus
+  coupé ; courbe d'une heure masquée si la carte fait moins de 1 300 px.
+- Mesure : à 1 424 px de fenêtre, tableau 1 440 → 1 110 px (tient dans la
+  carte). Coût : CSS seulement, rien côté serveur ni agent.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

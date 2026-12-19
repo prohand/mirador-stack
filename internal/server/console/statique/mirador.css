@@ -1406,6 +1406,28 @@ fieldset.bloc-absence .aide { margin: 0 0 8px; }
 .cible-sonde { max-width: 360px; min-width: 200px; }
 .url-sonde { overflow-wrap: anywhere; } /* coupe aux séparateurs si possible */
 .cible-sonde + td + td .pastille { white-space: normal; max-width: 260px; min-width: 120px; }
+/* Retour du 19/12 : le tableau débordait de la carte (« Supprimer » coupé,
+   nom de la sonde sur 3 lignes). Les trois boutons passent sur deux lignes
+   (« Vérifier maintenant », puis « Modifier » et « Supprimer ») ; le nom
+   garde une largeur lisible ; « collecteur-lan » n'est plus coupé au tiret. */
+td.nom-sonde { min-width: 140px; }
+.boutons-sonde { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; max-width: 200px; margin-left: auto; }
+.boutons-sonde form { margin: 0; }
+.boutons-sonde .verifier-impossible { white-space: normal; }
+/* Téléphone (tableau en cartes) : pas de largeur imposée. La classe en-cartes
+   est posée aussi sur ordinateur : seulement sous 640 px. */
+@media (max-width: 640px) {
+  table.en-cartes td.nom-sonde { min-width: 0; }
+  table.en-cartes .boutons-sonde { max-width: none; }
+}
+/* Carte étroite (fenêtre moyenne, menu ouvert) : la petite courbe d'une heure
+   s'efface (le temps de réponse reste écrit dans « État ») plutôt que de faire
+   défiler le tableau de côté. Mesuré sur la largeur du tableau, pas de l'écran. */
+.defile-sondes { container-type: inline-size; }
+@container (max-width: 1300px) {
+  .defile-sondes .col-courbe-sonde { display: none; }
+  .defile-sondes .cible-sonde { min-width: 170px; }
+}
 
 /* --- Disponibilité (SPEC § 49) ----------------------------------------------------- */
 .barres-jours { display: inline-flex; gap: 2px; }
