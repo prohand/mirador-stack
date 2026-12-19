@@ -3,6 +3,8 @@
 package console
 
 import (
+	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -289,6 +291,11 @@ type lecteurRQ struct {
 	texte string // f.Texte()
 	pays  string // code du pays (« FR ») ; "" : tous
 	k     cumulTW
+	// tampon : lignes de la seconde, réutilisées d'une seconde à l'autre
+	// (retour du 19/12, SPEC § 246 : ~3 Mo alloués chaque seconde au pire
+	// cas, toute la page ouverte). Le message est encodé avant la seconde
+	// suivante : rien ne garde ces lignes.
+	tampon []ligneFluxTW
 }
 
 // ajouter : un relevé web d'une machine dans le message de la seconde.
@@ -363,19 +370,22 @@ func lirePaysRQ(v url.Values) string {
 
 // finir : lignes dans l'ordre, bornées.
 func (x *lecteurRQ) finir(s *secondeRQ) {
-	sort.SliceStable(s.Lignes, func(i, j int) bool { return s.Lignes[i].T < s.Lignes[j].T })
+	slices.SortStableFunc(s.Lignes, func(a, b ligneFluxTW) int { return cmp.Compare(a.T, b.T) })
 	if len(s.Lignes) > lignesMsgRQ {
 		s.Lignes, s.Ech = espacerRQ(s.Lignes, lignesMsgRQ), true
 	}
 }
 
-// espacerRQ : n lignes prises à intervalles réguliers (l'ordre est gardé).
+// espacerRQ : n lignes prises à intervalles réguliers (l'ordre est gardé),
+// rangées en place au début de l (sans allocation) : la ligne prise pour
+// la place i vient de l'indice i*len/n, jamais avant i, donc pas encore
+// écrasée.
 func espacerRQ(l []ligneFluxTW, n int) []ligneFluxTW {
-	out := make([]ligneFluxTW, 0, n)
+	t := len(l)
 	for i := 0; i < n; i++ {
-		out = append(out, l[i*len(l)/n])
+		l[i] = l[i*t/n]
 	}
-	return out
+	return l[:n]
 }
 
 // fluxRequetesTW : GET /web-traffic/requests/live. Les machines sont
@@ -485,6 +495,8 @@ func (c *Console) fluxRequetesTW(q *req) {
 // moins un).
 func secondeRQTW(x *lecteurRQ, h *direct.Hub, l []suivieTW, dernier []int64, t time.Time) (s secondeRQ, recu bool) {
 	s.T = t.UnixMilli()
+	s.Lignes = x.tampon[:0]
+	defer func() { x.tampon = s.Lignes[:0] }()
 	for i, m := range l {
 		for _, p := range h.WebDepuis(m.id, dernier[i]) {
 			dernier[i] = max(dernier[i], p.T)
@@ -514,9 +526,23 @@ func ouvrirFluxTW(q *req) (ecrire func(string) bool, envoyer func(string, any) b
 		}
 		return rc.Flush() == nil
 	}
+	// Message encodé dans un tampon gardé d'un envoi à l'autre et écrit
+	// tel quel (SPEC § 246 : avant, deux copies de plus par message, plus
+	// de 100 Ko chaque seconde pour la page Requêtes).
+	var tampon bytes.Buffer
+	enc := json.NewEncoder(&tampon)
 	envoyer = func(evenement string, v any) bool {
-		b, _ := json.Marshal(v)
-		return ecrire("event: " + evenement + "\ndata: " + string(b) + "\n\n")
+		tampon.Reset()
+		tampon.WriteString("event: " + evenement + "\ndata: ")
+		if err := enc.Encode(v); err != nil { // Encode finit par « \n »
+			return false
+		}
+		tampon.WriteString("\n")
+		_ = rc.SetWriteDeadline(time.Now().Add(delaiEcritFlux))
+		if _, err := q.w.Write(tampon.Bytes()); err != nil {
+			return false
+		}
+		return rc.Flush() == nil
 	}
 	q.w.WriteHeader(http.StatusOK)
 	return ecrire, envoyer

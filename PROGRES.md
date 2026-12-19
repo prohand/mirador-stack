@@ -3919,6 +3919,16 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Chez l'utilisateur : mettre à jour agents et collecteurs ; réenregistrer
   l'heure des sauvegardes une fois.
 
+## Trafic web en direct : mémoire allouée chaque seconde (SPEC § 246) **[À valider]**
+
+- Retour du 19/12 : 5,2 % d'un cœur hors interface avec la page Trafic
+  web en direct ouverte ; ramasse-miettes 3,8 %, 184 Mo alloués par minute.
+- Cause : les pages en direct reconstruisaient tout chaque seconde.
+- Mesures (banc, 20 machines pleines) : Requêtes HTTP 3,3 Mo/s → 2 Ko/s ;
+  carte 443 Ko/s → 7,6 Ko/s ; calcul de la seconde aussi plus rapide.
+- À vérifier chez l'utilisateur : page en direct ouverte 1 h, puis page
+  Santé (attendu : ~125 Mo alloués par minute, ramasse-miettes ~1,5 %).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

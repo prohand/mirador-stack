@@ -3,12 +3,12 @@
 package console
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net/http"
 	"net/url"
 	"slices"
-	"sort"
 	"time"
 
 	"mirador-stack/internal/protocole"
@@ -206,6 +206,7 @@ type pointTW struct {
 	seaux [protocole.DirectWebNbSeaux]int `json:"-"`
 	sites map[[3]string]*siteFluxTW       `json:"-"`
 	rangs [5][]protocole.DirectCompte     `json:"-"`
+	pris  bool                            `json:"-"` // rangs reprises de cumulTW.libre
 }
 
 // filtreFluxTW : filtres Serveur et Site de la page (vides : tous).
@@ -217,6 +218,19 @@ type cumulTW struct {
 	pays   func(string) string // client → drapeau ("" : inconnu, ou GeoIP coupée)
 	fen    [][5][]protocole.DirectCompte
 	paysDe map[string]string
+	// somme : tables des classements, vidées et réutilisées chaque
+	// seconde (SPEC § 246).
+	somme [5]map[string][2]int
+	// libre : listes de la seconde sortie de la fenêtre, reprises par la
+	// seconde suivante (SPEC § 246 : avant, recopiées chaque seconde).
+	libre [5][]protocole.DirectCompte
+	// Sites de la seconde en cours : table, fiches et tri réutilisés
+	// (SPEC § 246). Une seule seconde est remplie à la fois (finir avant
+	// la suivante) ; seul p.Sites, neuf, sort de la seconde.
+	tableSites map[[3]string]*siteFluxTW
+	fiches     []*siteFluxTW
+	nFiches    int
+	tri        []*siteFluxTW
 }
 
 // ajouter : un relevé web d'une machine dans le message de la seconde.
@@ -225,7 +239,12 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 		return
 	}
 	if p.sites == nil {
-		p.sites = map[[3]string]*siteFluxTW{}
+		if k.tableSites == nil {
+			k.tableSites = map[[3]string]*siteFluxTW{}
+		}
+		clear(k.tableSites)
+		k.nFiches = 0
+		p.sites = k.tableSites
 	}
 	p.SansD = p.SansD || w.SansDetail
 	p.SansA = p.SansA || w.SansAdresses
@@ -236,7 +255,12 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 		cle := [3]string{s.Site, s.Serveur, machine}
 		x := p.sites[cle]
 		if x == nil {
-			x = &siteFluxTW{Site: s.Site, Serveur: s.Serveur, Machine: machine}
+			if k.nFiches == len(k.fiches) {
+				k.fiches = append(k.fiches, &siteFluxTW{})
+			}
+			x = k.fiches[k.nFiches]
+			k.nFiches++
+			*x = siteFluxTW{Site: s.Site, Serveur: s.Serveur, Machine: machine}
 			p.sites[cle] = x
 		}
 		for i, n := range s.Classes {
@@ -252,6 +276,12 @@ func (k *cumulTW) ajouter(p *pointTW, machine string, w *protocole.DirectWeb) {
 		p.Env += s.Envoye
 	}
 	// Classements : toute la machine (l'agent ne les range pas par site).
+	if !p.pris {
+		p.pris = true
+		for i := range p.rangs {
+			p.rangs[i], k.libre[i] = k.libre[i][:0], nil
+		}
+	}
 	for i, l := range [][]protocole.DirectCompte{w.Chemins, w.Clients, w.Logiciels, w.Methodes, w.Codes} {
 		p.rangs[i] = append(p.rangs[i], l...)
 	}
@@ -288,22 +318,30 @@ func (k *cumulTW) drapeau(client string) string {
 // finir : quantiles, sites triés, classements des 10 dernières secondes.
 func (k *cumulTW) finir(p *pointTW, avecRangs bool) {
 	p.P50, p.P95 = quantilesTW(p.seaux)
-	for _, s := range p.sites {
-		p.Sites = append(p.Sites, *s)
+	// Tri des fiches (pointeurs), puis copie des 20 premières seulement.
+	k.tri = k.tri[:0]
+	for _, x := range p.sites {
+		k.tri = append(k.tri, x)
 	}
-	sort.Slice(p.Sites, func(i, j int) bool {
-		a, b := p.Sites[i], p.Sites[j]
-		if a.N != b.N {
-			return a.N > b.N
-		}
-		return a.Site+a.Serveur+a.Machine < b.Site+b.Serveur+b.Machine
+	slices.SortFunc(k.tri, func(a, b *siteFluxTW) int {
+		return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Site, b.Site), cmp.Compare(a.Serveur, b.Serveur),
+			cmp.Compare(a.Machine, b.Machine))
 	})
-	if len(p.Sites) > sitesFluxTW {
-		p.Sites = p.Sites[:sitesFluxTW]
+	if n := min(len(k.tri), sitesFluxTW); n > 0 {
+		p.Sites = make([]siteFluxTW, n)
+		for i := range p.Sites {
+			p.Sites[i] = *k.tri[i]
+		}
 	}
+	p.sites = nil // table rendue à cumulTW (reprise à la seconde suivante)
 	k.fen = append(k.fen, p.rangs)
 	if len(k.fen) > fenetreRangsTW {
-		k.fen = k.fen[len(k.fen)-fenetreRangsTW:]
+		// La plus ancienne seconde sort : ses listes serviront à la
+		// suivante ; la fenêtre est décalée sur place (pas de nouveau
+		// tableau à chaque seconde).
+		k.libre = k.fen[0]
+		copy(k.fen, k.fen[1:])
+		k.fen = k.fen[:fenetreRangsTW]
 	}
 	if avecRangs {
 		p.Rangs = k.rangs()
@@ -315,7 +353,11 @@ func (k *cumulTW) rangs() *rangsTW {
 	var r rangsTW
 	listes := []*[]rangTW{&r.Chemins, &r.Clients, &r.Logiciels, &r.Methodes, &r.Codes}
 	for i, l := range listes {
-		somme := map[string][2]int{}
+		if k.somme[i] == nil {
+			k.somme[i] = map[string][2]int{}
+		}
+		somme := k.somme[i]
+		clear(somme)
 		for _, sec := range k.fen {
 			for _, c := range sec[i] {
 				x := somme[c.Nom]
@@ -330,12 +372,7 @@ func (k *cumulTW) rangs() *rangsTW {
 			}
 			out = append(out, e)
 		}
-		sort.Slice(out, func(a, b int) bool {
-			if out[a].N != out[b].N {
-				return out[a].N > out[b].N
-			}
-			return out[a].Nom < out[b].Nom
-		})
+		slices.SortFunc(out, func(a, b rangTW) int { return cmp.Or(cmp.Compare(b.N, a.N), cmp.Compare(a.Nom, b.Nom)) })
 		if len(out) > protocole.DirectWebListe {
 			out = out[:protocole.DirectWebListe]
 		}

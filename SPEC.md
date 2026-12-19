@@ -18428,3 +18428,71 @@ expression régulière, échec de la requête annexe), `TestRestaurerIndicateurs
 - Sauvegardes : réenregistrer l'heure une fois dans Réglages ›
   Sauvegardes pour qu'elle soit gardée dans le fuseau (sinon UTC comme
   avant).
+
+## 246. Trafic web en direct : mémoire allouée chaque seconde (retour du 19/12) **[Fait le 19/12, à valider]**
+
+### 246.1 Mesure chez l'utilisateur
+Page Santé, page « Trafic web » en direct ouverte pendant l'heure :
+**5,2 % d'un cœur hors interface** (objectif 5 %). Ramasse-miettes 3,8 %
+(1,4 % au § 240), interface 1,7 %, règles 1,2 %, logs 0,8 %, mesures
+0,6 %, tâches de fond 0,4 %. Ligne « Ramasse-miettes » : 9,3 passages
+par minute (3,2), **184 Mo alloués par minute** (124), 159,9 Mo vivants,
+25,5 Mo de marge, plafond 230 Mo, limite 300 Mo.
+
+### 246.2 Cause
+- Le temps du ramasse-miettes compte dans l'objectif « hors interface »,
+  même quand c'est une page qui a alloué la mémoire.
+- Les deux pages en direct du trafic web reconstruisaient tout chaque
+  seconde. Banc de la page seule (`BenchmarkPageSeconde*`, 20 machines,
+  relevés pleins, encodage compris) :
+  - « Requêtes HTTP » : 3,3 Mo par seconde (lignes ajoutées une à une,
+    puis copiées pour l'échantillon, tri par réflexion, message copié deux
+    fois avant l'envoi) ;
+  - carte et courbes : 0,44 Mo par seconde (une fiche et une table par
+    site, classements des 10 dernières secondes recopiés, noms concaténés
+    à chaque comparaison du tri).
+
+### 246.3 Corrections
+- Lignes des requêtes gardées d'une seconde à l'autre (`lecteurRQ.tampon`),
+  échantillon pris en place, tri `slices.SortStableFunc`.
+- Envoi des événements (`ouvrirFluxTW`) : un tampon par flux, JSON encodé
+  dedans, écrit tel quel (toutes les pages en direct du trafic web).
+- Carte : table et fiches des sites réutilisées, tri des pointeurs, copie
+  des 20 premiers seulement ; listes des classements reprises de la
+  seconde qui sort de la fenêtre ; tables des sommes vidées et
+  réutilisées ; tri sans concaténation.
+- Rien ne change dans les messages envoyés (mêmes champs, même ordre,
+  même échantillon).
+
+### 246.4 Coût (mesuré, banc de la page seule)
+| Page | Avant | Après |
+|---|---|---|
+| Requêtes HTTP en direct | 3 270 Ko/s, 1,6 ms | **2 Ko/s**, 0,5 ms |
+| Trafic web en direct (carte) | 443 Ko/s, 0,64 ms | **7,6 Ko/s**, 0,37 ms |
+
+Mémoire gardée : quelques centaines de lignes et de fiches par page
+ouverte (au plus ~400 Ko pour « Requêtes », 20 machines pleines), rendue
+à la fermeture. Attendu sur le VPS : avec une page en direct ouverte,
+mémoire allouée revenue près des 124 Mo/min du § 240, ramasse-miettes
+vers 1,5 %.
+
+### 246.5 Choix
+| Choix | Pourquoi |
+|---|---|
+| Réduire les allocations plutôt que changer le calcul de l'objectif | la cause est réelle (déchets de l'interface) ; une fois réduite, la part du ramasse-miettes due aux pages devient négligeable |
+| Écarté : compter dans « interface » le nettoyage qu'elle provoque | Go ne dit pas qui a alloué ; une estimation par requête serait fausse dès que deux choses tournent en même temps |
+| Écarté : envoyer moins souvent | le direct à la seconde est la demande d'origine (§ 219) |
+
+Reste, non touché : quand une page en direct est ouverte, les agents
+envoient leur relevé web chaque seconde ; le serveur le décode (part
+« réception »). Coût déjà mesuré au § 219.
+
+### 246.6 Menaces
+Aucune entrée nouvelle. Les tampons sont propres à un flux (une page) :
+rien n'est partagé entre deux comptes.
+
+### 246.7 Tests
+`TestRequetesTamponReutilise` (seconde chargée puis légère, vide, puis
+échantillon : bon nombre, bon ordre, aucune ligne d'une autre seconde),
+`TestEnvoyerFluxFormat` (format des événements inchangé, HTML échappé),
+tests existants des pages Trafic web et Requêtes, `-race` sur ces tests.
