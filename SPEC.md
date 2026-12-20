@@ -18939,8 +18939,8 @@ Couleur des liens, sans soulignement, soulignés au survol (§ 249.11).
 - Repères (5 VM/CT, 1 en échec, 8,7 Go, destination, planning…) en une
   ligne de texte séparée par « · » au lieu de 7 pastilles ; l'échec
   reste en rouge.
-- Ligne « Sauvegardes des VM » : ~250 px → ~200 px de haut ; les autres
-  lignes 2 fois moins hautes en largeur ordinateur.
+- Mesuré en démonstration (1440 px) : ligne « Sauvegardes des VM »
+  plus de 250 px → 220 px de haut ; « sauvegarde-restic » ~110 → 100 px.
 
 ### 251.7 Logs au téléphone
 « Direct » reste ; « Enregistrer la recherche » et « Exporter » passent
