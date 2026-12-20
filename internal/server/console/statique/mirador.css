@@ -4020,3 +4020,10 @@ html[data-formes] .resume-alertes .tuile.avert small::before { content: "▲ "; 
 html[data-formes] .frise-barres rect.g-critical { stroke: var(--texte); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 html[data-formes] .frise-barres rect.g-warning { stroke: var(--texte); stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
 html[data-formes] .cal-el.silence { border-left-style: dashed; }
+
+/* Failles corrigées par une mise à jour (SPEC § 248.7) : pastille
+   résumé, liste des CVE dépliable. */
+.failles-paquet summary { cursor: pointer; list-style: none; }
+.failles-paquet summary::-webkit-details-marker { display: none; }
+.failles-paquet ul { margin: .4rem 0 0; padding-left: 1rem; font-size: .85rem; max-height: 16rem; overflow-y: auto; }
+.failles-paquet li { margin: .15rem 0; }

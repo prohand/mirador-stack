@@ -3,6 +3,7 @@
 package console
 
 import (
+	"context"
 	"net/url"
 	"strings"
 	"testing"
@@ -213,5 +214,66 @@ func TestCalendrier(t *testing.T) {
 	}
 	if c := calendrierL("fr", "2027-02", nil, nil, maintenant); c.Titre != "février 2027" || c.Semaines[0][0].Num != 1 {
 		t.Errorf("février 2027 : %s, premier %d", c.Titre, c.Semaines[0][0].Num)
+	}
+}
+
+// Failles corrigées (SPEC § 248.7) : réglage désactivé par défaut ; activé,
+// la page de la machine montre les CVE lues en base, la plus grave d'abord,
+// sans rien demander dehors à l'ouverture.
+func TestFaillesPaquets(t *testing.T) {
+	b := nouveauBanc(t)
+	pq := func(nom, src, avant, apres, sec string) []string {
+		l := []string{"__name__", "apt_upgrade_package", "instance", "web1", "package", nom, "from", avant, "to", apres, "security", sec}
+		if src != "" {
+			l = append(l, "source", src)
+		}
+		return l
+	}
+	b.metriquesSimulees(t, []serieTest{
+		{[]string{"__name__", "node_cpu_seconds_total", "instance", "web1", "cpu", "0", "mode", "idle"}, func(k int) float64 { return float64(k) * 25 }},
+		{[]string{"__name__", "node_os_info", "instance", "web1", "id", "debian", "version_id", "12", "pretty_name", "Debian GNU/Linux 12 (bookworm)"}, constante(1)},
+		{[]string{"__name__", "apt_upgrades_pending", "instance", "web1"}, constante(3)},
+		{[]string{"__name__", "apt_upgrades_security_pending", "instance", "web1"}, constante(2)},
+		{pq("libssl3", "openssl", "3.0.11-1~deb12u2", "3.0.15-1~deb12u1", "1"), constante(1)},
+		{pq("libexpat1", "", "2.5.0-1", "2.5.0-1+deb12u1", "1"), constante(1)},
+		{pq("tzdata", "", "2025a", "2025b", "0"), constante(1)},
+	})
+	b.machinesApprouvees(t, "web1")
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	ctx := context.Background()
+	if _, err := b.c.db.ExecContext(ctx, `INSERT INTO cve_paquets(ecosysteme, paquet, avant, apres, corrigees, verifie_le, vu_le)
+		VALUES ('Debian:12', 'openssl', '3.0.11-1~deb12u2', '3.0.15-1~deb12u1', 'DEBIAN-CVE-2024-0727 DEBIAN-CVE-2024-9143', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.c.db.ExecContext(ctx, `INSERT INTO cve_gravites(id, gravite, score, lu_le) VALUES
+		('DEBIAN-CVE-2024-0727', 'moyenne', 5.5, 1), ('DEBIAN-CVE-2024-9143', 'haute', 0, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	// Désactivé : pas de colonne.
+	_, page, _ := b.get(cl, "/machines/web1")
+	if strings.Contains(page, "Failles corrigées") {
+		t.Error("colonne des failles alors que le réglage est désactivé")
+	}
+	_, page, _ = b.get(cl, "/settings/interface")
+	if !strings.Contains(page, `id="cve"`) || !strings.Contains(page, "api.osv.dev") {
+		t.Error("section OSV absente de Réglages › Interface")
+	}
+	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"cve"}, "cve": {"1"}})
+	_, page, _ = b.get(cl, "/machines/web1")
+	pqs := blocDetails(page, `id="paquets"`)
+	for _, attendu := range []string{"Failles corrigées", "(openssl)", "2 CVE · gravité haute",
+		`href="https://security-tracker.debian.org/tracker/CVE-2024-9143"`, "gravité moyenne · 5.5", "pas encore vérifié"} {
+		if !strings.Contains(pqs, attendu) {
+			t.Errorf("bloc Paquets : %q absent", attendu)
+		}
+	}
+	if strings.Index(pqs, "CVE-2024-9143") > strings.Index(pqs, "CVE-2024-0727") {
+		t.Error("la faille la plus grave d'abord")
+	}
+	// Décoché : tout est effacé.
+	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"cve"}})
+	var n int
+	if err := b.c.db.QueryRowContext(ctx, `SELECT count(*) FROM cve_paquets`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("décoché : %d lignes gardées (%v)", n, err)
 	}
 }

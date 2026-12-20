@@ -80,6 +80,9 @@ type Options struct {
 	Motifs *motifs.Registre  // motifs des logs : « vu la 1re fois », « nouveau » (SPEC § 52)
 	Flux   *fluxbloques.Flux // flux bloqués par les pare-feu (SPEC § 135) ; nil : page vide
 	GeoIP  *geoip.Base       // pays des adresses (peut être nil)
+	// CVEDemander : tour des failles des mises à jour (OSV.dev) dans la
+	// minute (SPEC § 248.7) ; nil : rien.
+	CVEDemander func()
 	// Trafic : bande passante par adresse (résumés NetFlow, demande du
 	// 30/11) ; nil : onglet « Par adresse » vide.
 	Trafic *trafic.Magasin
@@ -293,6 +296,10 @@ func (c *Console) preparerPremierAdmin(ctx context.Context) error {
 // GeoIPActive : téléchargement automatique de la base GéoIP (réglage
 // « Interface », activé par défaut).
 func (c *Console) GeoIPActive() bool { return lireInterface(context.Background(), c.db).GeoIP }
+
+// CVEActive : failles des mises à jour demandées à OSV.dev (réglage
+// « Interface », désactivé par défaut, SPEC § 248.7).
+func (c *Console) CVEActive() bool { return lireInterface(context.Background(), c.db).CVE }
 
 // Boucle : nettoyage des sessions, annulation des changements non confirmés,
 // relecture des réglages de sécurité (changés par une commande).

@@ -46,7 +46,9 @@ func TestCompterMisesAJour(t *testing.T) {
 func TestMisesAJourEnFond(t *testing.T) {
 	dir := t.TempDir()
 	m := NewMisesAJour()
+	m.statutDpkg = ""
 	m.dpkg.chemin = filepath.Join(dir, "dpkg.log") // pas celui de la machine de test
+	m.statutDpkg = filepath.Join(dir, "status")
 	// apt-get factice : un fichier qui existe, et une fonction de lancement simulée.
 	m.commande = filepath.Join(dir, "apt-get")
 	if err := os.WriteFile(m.commande, nil, 0o600); err != nil {
@@ -95,6 +97,7 @@ func TestMisesAJourEnFond(t *testing.T) {
 func TestMisesAJourEchecEtListes(t *testing.T) {
 	dir := t.TempDir()
 	m := NewMisesAJour()
+	m.statutDpkg = ""
 	m.dpkg.chemin = filepath.Join(dir, "dpkg.log")
 	m.commande = filepath.Join(dir, "apt-get")
 	if err := os.WriteFile(m.commande, nil, 0o600); err != nil {
@@ -185,6 +188,7 @@ func TestAptGetReel(t *testing.T) {
 		t.Skip("test lent")
 	}
 	m := NewMisesAJour()
+	m.statutDpkg = ""
 	ctx, annuler := context.WithTimeout(context.Background(), time.Minute)
 	defer annuler()
 	sortie, err := m.lancerAptGet(ctx)
@@ -231,5 +235,46 @@ func TestLireMisesAJour(t *testing.T) {
 	}
 	if ps, total, _, _ := lireMisesAJour(beaucoup.Bytes()); total != 250 || len(ps) != maxPaquetsListes {
 		t.Errorf("plafond : total %d, liste %d", total, len(ps))
+	}
+}
+
+// Paquet source des paquets de sécurité (SPEC § 248.7) : lu dans la base de
+// dpkg, envoyé seulement s'il diffère du nom (libssl3 → openssl).
+func TestSourcesDpkg(t *testing.T) {
+	dir := t.TempDir()
+	statut := filepath.Join(dir, "status")
+	if err := os.WriteFile(statut, []byte(`Package: libssl3
+Status: install ok installed
+Source: openssl (3.0.15-1~deb12u1)
+Version: 3.0.15-1~deb12u1
+
+Package: openssl
+Status: install ok installed
+Version: 3.0.15-1~deb12u1
+
+Package: tzdata
+Source: tzdata-autre
+
+Package: libc6
+Architecture: amd64
+Source: glibc
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	paquets, _, _, _ := lireMisesAJour([]byte(sortieApt))
+	ajouterSources(statut, paquets)
+	attendu := map[string]string{"libssl3": "openssl", "openssl": "", "tzdata": "", "libc6": "glibc"}
+	for _, p := range paquets {
+		if p.source != attendu[p.nom] {
+			t.Errorf("%s : source %q, attendu %q", p.nom, p.source, attendu[p.nom])
+		}
+	}
+	// Fichier absent : rien, sans erreur.
+	paquets, _, _, _ = lireMisesAJour([]byte(sortieApt))
+	ajouterSources(filepath.Join(dir, "absent"), paquets)
+	for _, p := range paquets {
+		if p.source != "" {
+			t.Errorf("%s : source %q sans base dpkg", p.nom, p.source)
+		}
 	}
 }

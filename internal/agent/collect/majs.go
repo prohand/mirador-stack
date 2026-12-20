@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,7 +29,8 @@ import (
 //   - node_reboot_required : 1 si /run/reboot-required existe ;
 //   - apt_upgrade_package{package, from, to, security} : un paquet à mettre
 //     à jour (valeur 1), 200 au plus (SPEC § 42.3 : liste montrée sur la
-//     page de la machine) ;
+//     page de la machine) ; étiquette « source » en plus pour un paquet de
+//     sécurité dont le paquet source a un autre nom (SPEC § 248.7) ;
 //   - apt_package_installed{package, from, to} : paquets installés depuis
 //     48 h, d'après /var/log/dpkg.log (valeur : heure, dpkg.go, SPEC § 47) ;
 //   - apt_upgrades_calcule_le : heure (Unix) du dernier calcul réussi ;
@@ -76,12 +78,19 @@ type MisesAJour struct {
 	listes   time.Time // date des listes d'apt vue au passage précédent
 
 	dpkg journalDpkg // paquets installés (SPEC § 47)
+	// statutDpkg : base des paquets installés de dpkg, lue après chaque
+	// calcul pour le paquet source des paquets de sécurité (vide : rpm).
+	statutDpkg string
 }
 
 // paquetAJour : une ligne « Inst » de la simulation.
 type paquetAJour struct {
 	nom, avant, apres string
 	securite          bool
+	// source : paquet source Debian (« openssl » pour libssl3), rempli pour
+	// les paquets de sécurité quand il diffère du nom (SPEC § 248.7) : les
+	// bases de vulnérabilités (OSV) sont rangées par paquet source.
+	source string
 }
 
 // maxPaquetsListes : au-delà, seuls les premiers sont envoyés (le nombre
@@ -102,6 +111,7 @@ func NewMisesAJour() *MisesAJour {
 		delai:              2 * time.Minute,
 		maintenant:         time.Now,
 		dpkg:               journalDpkg{chemin: cheminDpkgLog},
+		statutDpkg:         "/var/lib/dpkg/status",
 	}
 	m.lancer = m.lancerAptGet
 	m.analyser = lireMisesAJour
@@ -158,6 +168,11 @@ func (m *MisesAJour) Collecter(b *metrics.Batch) error {
 		b.Add("apt_upgrades_security_pending", float64(m.securite))
 		b.Add("apt_upgrades_new_pending", float64(m.nouveaux))
 		for _, p := range m.paquets {
+			if p.source != "" {
+				b.Add("apt_upgrade_package", 1, metrics.L("package", p.nom), metrics.L("from", p.avant),
+					metrics.L("to", p.apres), metrics.L("security", "1"), metrics.L("source", p.source))
+				continue
+			}
 			b.Add("apt_upgrade_package", 1, metrics.L("package", p.nom), metrics.L("from", p.avant),
 				metrics.L("to", p.apres), metrics.L("security", bool01s(p.securite)))
 		}
@@ -174,6 +189,9 @@ func (m *MisesAJour) mesurer() {
 	total, securite, nouveaux := 0, 0, 0
 	if err == nil {
 		paquets, total, securite, nouveaux = m.analyser(sortie)
+		if m.statutDpkg != "" && securite > 0 {
+			ajouterSources(m.statutDpkg, paquets)
+		}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -302,6 +320,69 @@ func lireMisesAJour(sortie []byte) (paquets []paquetAJour, total, securite, nouv
 		}
 	}
 	return paquets, total, securite, nouveaux
+}
+
+// ajouterSources : paquet source des paquets de sécurité, lu dans la base
+// de dpkg (champs « Package: » et « Source: », SPEC § 248.7). Lecture en
+// flux d'un fichier de quelques Mo, seulement après un calcul qui trouve
+// des mises à jour de sécurité (toutes les 6 h au plus souvent, en
+// général) ; rien n'est gardé en mémoire hors des paquets cherchés.
+// Fichier absent ou illisible : pas de source (le serveur prend le nom).
+func ajouterSources(chemin string, paquets []paquetAJour) {
+	cherches := map[string]bool{}
+	for _, p := range paquets {
+		if p.securite && p.avant != "" {
+			nom, _, _ := strings.Cut(p.nom, ":") // « libc6:i386 » → « libc6 »
+			cherches[nom] = true
+		}
+	}
+	if len(cherches) == 0 {
+		return
+	}
+	f, err := os.Open(chemin)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	sources := lireSourcesDpkg(f, cherches)
+	for nom, src := range sources {
+		for i := range paquets {
+			if n, _, _ := strings.Cut(paquets[i].nom, ":"); n == nom && paquets[i].securite && src != nom {
+				paquets[i].source = borne(src, 128)
+			}
+		}
+	}
+}
+
+// lireSourcesDpkg : « Source: » de chaque paquet cherché (le nom seul,
+// sans la version entre parenthèses) ; un paquet sans ce champ a pour
+// source son propre nom.
+func lireSourcesDpkg(r io.Reader, cherches map[string]bool) map[string]string {
+	out := map[string]string{}
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
+	courant := ""
+	for sc.Scan() {
+		ligne := sc.Bytes()
+		if v, ok := bytes.CutPrefix(ligne, []byte("Package: ")); ok {
+			courant = ""
+			if cherches[string(v)] {
+				courant = string(v)
+			}
+			continue
+		}
+		if courant == "" {
+			continue
+		}
+		if v, ok := bytes.CutPrefix(ligne, []byte("Source: ")); ok {
+			src, _, _ := bytes.Cut(bytes.TrimSpace(v), []byte(" "))
+			if len(src) > 0 {
+				out[courant] = string(src)
+			}
+			courant = ""
+		}
+	}
+	return out
 }
 
 // borne : au plus n octets, sans couper un caractère.

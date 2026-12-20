@@ -36,6 +36,18 @@
 {{if $d.GeoIP}}<button name="action" value="geoip" class="secondaire petit">{{t "Télécharger maintenant"}}</button>{{end}}</form>{{end}}
 <p class="aide"><small class="aide">{{t "Source : download.db-ip.com (adresse figée dans le code) · IP Geolocation by"}} <a href="https://db-ip.com" rel="noopener noreferrer">{{t "DB-IP"}}</a> {{t "(CC BY 4.0). Décocher efface la base du disque tout de suite."}}</small></p></section>
 
+<section class="carte" id="cve"><div class="entete-carte"><h2>{{t "Failles corrigées par les mises à jour"}}</h2>{{if not $d.CVE}}<span class="pastille">{{t "désactivé"}}</span>{{else if $d.CVEEtat.Erreur}}<span class="pastille attention">{{t "erreur"}}</span>{{else if $d.CVEEtat.Derniere.IsZero}}<span class="pastille attention">{{t "pas encore vérifié"}}</span>{{else}}<span class="pastille ok">{{t "activé"}}</span>{{end}}</div>
+<p class="sous">{{t "Pour chaque mise à jour de sécurité en attente (Debian et Ubuntu), affiche les failles (CVE) qu'elle corrige et leur gravité, sur la page de la machine. Source : la base publique OSV.dev."}} <strong>{{t "Activé, le serveur envoie à api.osv.dev le nom et la version des paquets à mettre à jour"}}</strong> {{t "(jamais le nom ni l'adresse d'une machine) ; chaque mise à jour est vérifiée une fois par jour."}}</p>
+{{if $d.CVE}}<div class="notif-tuiles">
+<div class="notif-tuile"><small>{{t "Mises à jour suivies"}}</small><b>{{$d.CVEEtat.MisesAJour}}</b></div>
+<div class="notif-tuile"><small>{{t "Failles connues"}}</small><b>{{$d.CVEEtat.Failles}}</b><small>{{t "gravité lue"}}</small></div>
+<div class="notif-tuile"><small>{{t "Dernière vérification"}}</small>{{if $d.CVEEtat.Derniere.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.CVEEtat.Derniere}}</b>{{end}}<small>{{t "toutes les heures"}}</small></div>
+</div>
+{{with $d.CVEEtat.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{.}}</p>{{end}}{{end}}
+{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cve">
+<label class="case"><input type="checkbox" name="cve" value="1" {{if $d.CVE}}checked{{end}}> {{t "Demander les failles à OSV.dev"}}</label><button class="secondaire petit">{{t "Enregistrer"}}</button></form>{{end}}
+<p class="aide"><small class="aide">{{t "Adresse figée dans le code : https://api.osv.dev · décocher efface tout ce qui a été lu."}}</small></p></section>
+
 <section class="carte" id="modules"><h2>{{t "Modules affichés"}}</h2><p class="sous">{{t "Décoché : retiré des menus et des formulaires d'ajout. Rien n'est supprimé ; un module déjà en service reste affiché."}}</p>
 <form method="post" action="/settings/interface/modules" class="pile">{{template "csrf" .CSRF}}
 {{range $d.Modules}}<label class="case"><input type="checkbox" name="module_{{.Cle}}" value="1"{{if .Coche}} checked{{end}}{{if not $.Admin}} disabled{{end}}> <span><strong>{{t .Titre}}</strong> <small class="doux">· {{t .Aide}}</small></span></label>{{end}}

@@ -55,12 +55,14 @@ func (m *MisesAJour) choisirGestionnaire(present func(string) bool) {
 		return // réglages par défaut (apt)
 	case present(cheminDnf):
 		m.commande = cheminDnf
+		m.statutDpkg = ""
 		m.listesApt = fichiersRpm
 		m.lancer = m.lancerDnf
 		m.analyser = lireDnf
 		m.redemarrage = redemarrageNoyau("/lib/modules", noyauCourant)
 	case present(cheminZypper):
 		m.commande = cheminZypper
+		m.statutDpkg = ""
 		m.listesApt = fichiersRpm
 		m.fichierRedemarrage = "/run/reboot-needed" // posé par zypper
 		m.lancer = m.lancerZypper
