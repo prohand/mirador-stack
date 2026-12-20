@@ -47,3 +47,30 @@
   document.addEventListener("mirador:fragment", suivreTitre);
 })();
 
+
+// Téléphone : boutons d'en-tête de page rangés (SPEC § 249.3). Dans
+// « .titre-page > .actions », le premier bouton reste visible ; les autres
+// (sauf la navigation ‹ ›) passent derrière un bouton « ⋯ ». Rien ne
+// bouge dans la page : le CSS cache ou montre (ordinateur : « ⋯ » caché).
+(function () {
+  function ranger() {
+    document.querySelectorAll(".titre-page > .actions:not([data-plus-actions])").forEach(function (a) {
+      var autres = Array.prototype.filter.call(a.children, function (x) { return !x.matches("nav, .voisines"); });
+      if (autres.length < 2) { return; }
+      a.setAttribute("data-plus-actions", "");
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "secondaire plus-actions";
+      b.textContent = "⋯";
+      b.setAttribute("aria-label", T("Plus d'actions"));
+      b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", function () {
+        var ouvert = a.classList.toggle("deplie");
+        b.setAttribute("aria-expanded", ouvert ? "true" : "false");
+      });
+      autres[0].insertAdjacentElement("afterend", b);
+    });
+  }
+  ranger();
+  document.addEventListener("mirador:fragment", ranger);
+})();

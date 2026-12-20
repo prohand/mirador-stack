@@ -18713,3 +18713,110 @@ la semaine, paquets de sécurité ouverts pendant l'alerte) : écartées. Les
     automatiques, 10 s entre deux demandes manuelles ;
   - adresses des routeurs affichées telles quelles (lecture seule, pas de
     nom demandé au DNS : rien de plus envoyé dehors).
+
+## 249. Design : douze retouches (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Regarde si on peut améliorer le design de l'interface », puis
+« Fais tout » sur la liste proposée (11 retouches + un défaut des sondes).
+Captures avant / après sur le serveur de démonstration (ordinateur 1440 px,
+téléphone iPhone 13). Questions sans réponse, choix par défaut : fait
+directement (pas de maquette) ; tuiles en problème avec fond blanc et
+trait coloré.
+
+### 249.1 Barre du haut au téléphone
+« Mode administration jusqu'à 16:55 » → « Admin jusqu'à 16:55 » : une
+ligne au lieu de deux (classe `.seul-tel`, pendant de `.masque-tel`).
+
+### 249.2 Grand titre au téléphone
+32 → 24 px (style iOS gardé, § 86) : le premier écran montre plus de
+contenu.
+
+### 249.3 Boutons d'en-tête au téléphone
+Dans `.titre-page > .actions` : le premier bouton reste, les autres
+(sauf ‹ › des voisines) passent derrière « ⋯ » (`20-phone-top-bar.js`,
+refait après un rafraîchissement de fragment). Le script ne déplace rien :
+il ajoute le bouton « ⋯ », le CSS cache ou montre. Ordinateur : inchangé.
+
+### 249.4 Bandeau de la vue d'ensemble au téléphone
+Icône de 32 px à côté du titre, bouton sous le texte, marges réduites
+(avant : ~200 px de haut pour « 2 machines ne répondent plus »).
+
+### 249.5 En-tête de la fiche machine
+- Le titre ne porte que le nom et l'état (En ligne, Muette, statut).
+- Nouvelle ligne « à faire » dessous : alertes, IPv6 joignable, à valider,
+  modèles détectés, paquets à mettre à jour, redémarrage nécessaire.
+- La ligne d'informations garde « Paquets à jour » ; au téléphone, elle
+  devient un texte suivi (« maison · vm · lan · 2 cœurs · … ») et les
+  pastilles « à faire » sont plus petites.
+
+### 249.6 « En attente » et « Masquées par une panne »
+Repliés : une ligne grise sans cadre (le texte d'aide sur la même ligne) ;
+dépliés : la carte habituelle. Ils ne sont ni comptés ni envoyés : ils
+n'ont plus la place d'une carte sur 3 pages.
+
+### 249.7 Cases à zéro
+Pages Alertes et Sondes : une case à 0 garde un bord neutre (classe
+`zero`), comme sur la vue d'ensemble. Avec « Couleurs et formes », pas de
+signe ✕ ou ▲ sur une case à 0.
+
+### 249.8 Page Machines : filtres
+- 1re ligne : recherche, Site, Groupe à gauche ; regroupement et
+  présentation à droite. 2e ligne : état (Toutes, Problèmes, Agents,
+  Collecteurs).
+- Recherche dès la frappe (`data-envoi-frappe`, 0,6 s après la dernière
+  lettre) ; le champ reprend le focus après le rechargement, curseur en
+  fin de texte. Entrée envoie tout de suite. « Filtrer » seulement sans
+  JavaScript (`<noscript>`). Même chose sur la page Sondes.
+
+### 249.9 Tuiles des machines en problème
+Fond de carte et trait de 4 px à gauche (rouge : problème, orange : à
+regarder), au lieu de tout le fond rose.
+
+### 249.10 Boutons d'une sonde
+« Modifier » : bouton secondaire ; « Supprimer » : texte rouge discret
+(souligné au survol), confirmation et code 2FA inchangés.
+
+### 249.11 Liens de données
+Liens dans les tableaux, les frises et la carte du processeur : couleur
+des liens, pas soulignés, soulignés au survol et au focus clavier. Les
+liens dans une phrase restent soulignés (lisibles sans la couleur).
+
+### 249.12 Sondes pas encore essayées
+- Case « Pas encore essayées » (seulement s'il y en a). Avant, elles
+  n'étaient comptées nulle part (« Sondes 42, OK 0 »).
+- Groupe dont aucune sonde n'a d'essai : « En attente du 1er essai » au
+  lieu de « Tout va bien » ; groupe mixte : « Tout va bien » + « N sans
+  essai ».
+- Constaté en démonstration : la vue d'ensemble comptait 40/42 et la page
+  Sondes « OK 0 ». Cause propre à la démo (séries écrites avec
+  `instance=collecteur-lan` pour des sondes du serveur) ; le défaut
+  réel (sondes neuves dites « Tout va bien ») est corrigé.
+
+### 249.13 Choix
+| Choix | Pourquoi |
+|---|---|
+| « ⋯ » par script, sans déplacer les boutons | les écouteurs (Modifier la vue…) restent sur place ; l'ordinateur ne change pas |
+| Recherche dès la frappe par rechargement | même recherche serveur qu'avant (nom, site, type, groupe), pas de 2e moteur dans la page |
+| Liens soulignés gardés dans les phrases | règle d'accessibilité : un lien ne doit pas se voir seulement à sa couleur |
+| Trait coloré par `box-shadow: inset` | suit l'arrondi de la tuile, ne change pas sa taille |
+
+### 249.14 Coût
+- CSS : 347 054 → 351 866 octets (70 728 → 71 907 compressé, +1,2 Ko,
+  mis en cache).
+- JS : +2,5 Ko non compressé (deux petites fonctions).
+- Serveur : un compteur de plus par sonde lue (page Sondes) ; aucune
+  requête, aucune mémoire gardée, rien sur disque.
+- Page Machines : une recherche = un rechargement, comme avant le clic sur
+  « Filtrer » (au plus un toutes les 0,6 s pendant la frappe).
+
+### 249.15 Menaces
+- Recherche dès la frappe : seul le nom du champ est gardé dans
+  `sessionStorage`, nettoyé avant d'être lu (lettres, chiffres, `_`, `-`) ;
+  la valeur vient de la page, jamais du stockage.
+- Aucune nouvelle route, aucun accès en plus ; textes échappés par les
+  gabarits.
+
+### 249.16 Tests
+`TestSondesSansEssai249` (cases, groupes, recherche, bouton supprimer),
+`TestRetouches249` (titre de la fiche, filtres des Machines, cases à zéro,
+règles CSS) ; suites existantes vertes (`go test ./internal/server/...`).

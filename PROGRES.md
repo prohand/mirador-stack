@@ -3970,6 +3970,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
     `sysctl net.ipv4.ping_group_range` (doit couvrir le groupe du service,
     comme pour les sondes ping).
 
+## Design : douze retouches (SPEC § 249) **[À valider]**
+
+- Téléphone : barre « Admin jusqu'à » sur une ligne, titre 24 px, boutons
+  d'en-tête derrière « ⋯ », bandeau de la vue d'ensemble compact, en-tête
+  de la fiche machine rangé (nom + état, puis ligne « à faire »).
+- Ordinateur : « En attente » replié en une ligne, cases à zéro neutres,
+  filtres des Machines sur une barre + recherche dès la frappe, tuiles en
+  problème avec trait coloré, boutons des sondes, liens de données sans
+  soulignement.
+- Sondes pas encore essayées : case à part, plus de « Tout va bien » sur
+  un groupe jamais essayé.
+- Mesures : CSS +1,2 Ko compressé (71,9 Ko), JS +2,5 Ko ; serveur : rien
+  en mémoire, aucune requête en plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : téléphone (vue d'ensemble, « ⋯ », fiche
+  machine) ; page Machines : taper un nom, la liste se filtre seule.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -37,20 +37,20 @@
 </details>{{end}}
 
 <form method="get" action="/machines" class="filtres-machines">
-<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}"><button class="secondaire">{{t "Filtrer"}}</button>{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span>
+<span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}" data-envoi-frappe><noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript>{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span>
 {{if .D.ChoixSites}}<label class="liste-filtre">{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixSites}}<option{{if eq . $f.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 {{if .D.ChoixGroupes}}<label class="liste-filtre">{{t "Groupe"}} <select name="groupe" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixGroupes}}<option{{if eq . $f.Groupe}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 {{if ne $f.Vue "site"}}<input type="hidden" name="vue" value="{{$f.Vue}}">{{end}}{{if $f.Filtre}}<input type="hidden" name="filtre" value="{{$f.Filtre}}">{{end}}
-<span class="segment" aria-label="{{t "Filtre"}}">
+{{/* Une barre (SPEC § 249.8) : recherche et listes à gauche, affichage à droite ; état des machines dessous. */}}<span class="affichage-machines"><span class="segment" aria-label="{{t "Regroupement"}}">
+<a href="{{$f.Lien "vue" "site"}}"{{if eq $f.Vue "site"}} class="actif" aria-current="page"{{end}}>{{t "Par site"}}</a>
+<a href="{{$f.Lien "vue" "groupe"}}"{{if eq $f.Vue "groupe"}} class="actif" aria-current="page"{{end}}>{{t "Par groupe"}}</a>
+<a href="{{$f.Lien "vue" "liste"}}"{{if eq $f.Vue "liste"}} class="actif" aria-current="page"{{end}}>{{t "Liste"}}</a></span>
+<span class="segment" aria-label="{{t "Présentation"}}" data-bascule-machines hidden><button type="button" data-affichage="tuiles" class="actif" aria-pressed="true">{{t "Tuiles"}}</button><button type="button" data-affichage="tableau" aria-pressed="false">{{t "Tableau"}}</button></span></span>
+<span class="saut-ligne" aria-hidden="true"></span><span class="segment" aria-label="{{t "Filtre"}}">
 <a href="{{$f.Lien "filtre" ""}}"{{if eq $f.Filtre ""}} class="actif" aria-current="page"{{end}}>{{tf "Toutes (%d)" .D.Compteurs.Toutes}}</a>
 <a href="{{$f.Lien "filtre" "problemes"}}"{{if eq $f.Filtre "problemes"}} class="actif" aria-current="page"{{end}} title="{{t "Machines muettes ou dont la mise à jour a échoué"}}">{{tf "Problèmes (%d)" .D.Compteurs.Problemes}}</a>
 <a href="{{$f.Lien "filtre" "agents"}}"{{if eq $f.Filtre "agents"}} class="actif" aria-current="page"{{end}}>{{tf "Agents (%d)" .D.Compteurs.Agents}}</a>
 <a href="{{$f.Lien "filtre" "collecteurs"}}"{{if eq $f.Filtre "collecteurs"}} class="actif" aria-current="page"{{end}}>{{tf "Collecteurs et équipements (%d)" .D.Compteurs.Collecteurs}}</a>{{if eq $f.Filtre "paquets"}}<a href="{{$f.Lien "filtre" "paquets"}}" class="actif" aria-current="page">{{t "À mettre à jour"}}</a>{{else if eq $f.Filtre "securite"}}<a href="{{$f.Lien "filtre" "securite"}}" class="actif" aria-current="page">{{t "Mises à jour de sécurité"}}</a> <a href="{{$f.Lien "filtre" "paquets"}}">{{t "Toutes les mises à jour"}}</a>{{end}}</span>
-<span class="segment" aria-label="{{t "Regroupement"}}">
-<a href="{{$f.Lien "vue" "site"}}"{{if eq $f.Vue "site"}} class="actif" aria-current="page"{{end}}>{{t "Par site"}}</a>
-<a href="{{$f.Lien "vue" "groupe"}}"{{if eq $f.Vue "groupe"}} class="actif" aria-current="page"{{end}}>{{t "Par groupe"}}</a>
-<a href="{{$f.Lien "vue" "liste"}}"{{if eq $f.Vue "liste"}} class="actif" aria-current="page"{{end}}>{{t "Liste"}}</a></span>
-<span class="segment" aria-label="{{t "Présentation"}}" data-bascule-machines hidden><button type="button" data-affichage="tuiles" class="actif" aria-pressed="true">{{t "Tuiles"}}</button><button type="button" data-affichage="tableau" aria-pressed="false">{{t "Tableau"}}</button></span>
 </form>
 <div class="machines-groupes" data-affichage-machines="tuiles">
 

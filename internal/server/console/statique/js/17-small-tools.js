@@ -10,6 +10,36 @@ document.addEventListener("change", function (ev) {
   if (c && c.hasAttribute && c.hasAttribute("data-envoi-auto") && c.form && (c.value || !c.required)) { c.form.submit(); }
 });
 
+// Recherche qui agit dès la frappe (data-envoi-frappe, SPEC § 249.8) : le
+// formulaire part après 0,6 s sans frappe. Après le rechargement, le champ
+// reprend le focus, curseur en fin de texte (on continue d'écrire). Entrée
+// envoie tout de suite ; sans JavaScript, le bouton « Filtrer » reste.
+(function () {
+  var cle = "mirador-frappe";
+  function reprendre() {
+    var nom = null;
+    try { nom = sessionStorage.getItem(cle); sessionStorage.removeItem(cle); } catch (e) { return; }
+    if (!nom) { return; }
+    var c = document.querySelector("input[data-envoi-frappe][name='" + nom.replace(/[^a-z0-9_-]/gi, "") + "']");
+    if (!c) { return; }
+    c.focus();
+    var n = c.value.length;
+    try { c.setSelectionRange(n, n); } catch (e) { /* type search : sans effet sur certains navigateurs */ }
+  }
+  var minuterie = 0;
+  document.addEventListener("input", function (ev) {
+    var c = ev.target;
+    if (!c || !c.hasAttribute || !c.hasAttribute("data-envoi-frappe") || !c.form) { return; }
+    clearTimeout(minuterie);
+    minuterie = setTimeout(function () {
+      if (c.value === c.defaultValue) { return; }
+      try { sessionStorage.setItem(cle, c.name); } catch (e) { /* stockage refusé : pas de reprise du focus */ }
+      c.form.submit();
+    }, 600);
+  });
+  reprendre();
+})();
+
 // Téléphone : l'onglet actif d'une ligne d'onglets qui défile de côté est
 // amené dans l'écran (audit du 19/11 : onglets sur une seule ligne).
 // Fondu sur le bord qui cache encore des onglets (retour du 20/11).
