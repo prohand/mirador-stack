@@ -289,12 +289,12 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	for rows.Next() {
 		var k Cle
 		if err := rows.Scan(&k.Ecosysteme, &k.Paquet, &k.Avant, &k.Apres); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		aLire = append(aLire, k)
 	}
-	rows.Close()
+	_ = rows.Close()
 	if err := rows.Err(); err != nil {
 		return err
 	}
@@ -452,12 +452,12 @@ func (s *Suivi) lireGravites(ctx context.Context, t time.Time) error {
 	for rows.Next() {
 		var c string
 		if err := rows.Scan(&c); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		listes = append(listes, strings.Fields(c))
 	}
-	rows.Close()
+	_ = rows.Close()
 	connus := map[string]bool{}
 	rows, err = s.DB.QueryContext(ctx, `SELECT id FROM cve_gravites WHERE lu_le >= CASE WHEN gravite = '' THEN ? ELSE ? END`,
 		t.Add(-relireGraviteInconnue).Unix(), t.Add(-relireGravite).Unix())
@@ -467,12 +467,12 @@ func (s *Suivi) lireGravites(ctx context.Context, t time.Time) error {
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		connus[id] = true
 	}
-	rows.Close()
+	_ = rows.Close()
 	var aLire []string
 	for _, l := range listes {
 		for _, id := range l {
@@ -771,14 +771,14 @@ func Lire(ctx context.Context, db *sql.DB, cles []Cle) (map[Cle]Correction, erro
 	for rows.Next() {
 		var f Faille
 		if err := rows.Scan(&f.ID, &f.Gravite, &f.Score); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return nil, err
 		}
 		if ids[f.ID] {
 			gravites[f.ID] = f
 		}
 	}
-	rows.Close()
+	_ = rows.Close()
 	for k, c := range out {
 		for i := range c.Failles {
 			if g, ok := gravites[c.Failles[i].ID]; ok {

@@ -339,7 +339,7 @@ func ajouterSources(chemin string, paquets []paquetAJour) {
 	if len(cherches) == 0 {
 		return
 	}
-	f, err := os.Open(chemin)
+	f, err := os.Open(chemin) // #nosec G304 -- chemin figé dans le code (/var/lib/dpkg/status)
 	if err != nil {
 		return
 	}
