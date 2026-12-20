@@ -19228,3 +19228,98 @@ Une alerte sans machine (par exemple une alerte de santé de mirador)
 colorait en rouge tous les appareils sans machine du schéma (switch ou
 borne vus par LLDP). Ces alertes sont maintenant ignorées pour la couleur
 des boîtes ; elles restent comptées dans la page Alertes.
+
+## 255. Schéma réseau : dix retouches de lisibilité (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? » puis « Fais tout » : les dix
+points relevés en vérifiant le § 254 sur la démo.
+
+### 255.1 Même IP partout
+La boîte d'une machine du parc montre l'adresse de l'IPAM (IPv4 d'abord,
+la plus récente) dans toutes les vues ; l'adresse relevée sur l'appareil
+(LLDP, UniFi) ne sert qu'à défaut. Avant : pve1 montrait deux adresses
+différentes selon la vue.
+
+### 255.2 VLAN natif des trunks écarté
+La palette ne prend plus le VLAN non tagué des ports trunk (souvent le
+VLAN 1) : il n'est jamais dessiné et décalait les couleurs (le VLAN 10
+prenait la 2e couleur). Requête : `… unless on (instance, ifIndex)
+mirador_topo_port_tagues`.
+
+### 255.3 Site d'un sous-réseau déduit
+Un sous-réseau sans site prend celui de ses machines du parc, s'il n'y en
+a qu'un ; avec des machines de plusieurs sites, il reste « sans site ».
+L'IPAM n'est pas modifié (seulement le dessin et le filtre de site).
+
+### 255.4 Textes coupés proprement
+Le sous-titre d'une boîte garde des morceaux entiers (« VM 105 · 4 vCPU
+· 8,0 Go ») au lieu d'être coupé au milieu d'un mot ; le texte entier
+reste dans la bulle d'aide.
+
+### 255.5 Collecteur muet
+Si un collecteur ne donne plus de nouvelles, ses équipements ne passent
+plus tous en rouge : ils sont en gris pointillé (« collecteur muet »,
+état inconnu) et un seul avis s'affiche au-dessus du dessin :
+« Collecteur « x » sans nouvelles : n équipements relevés en gris ».
+Le collecteur reste en rouge. Rattachements lus (une requête SQL) seulement
+s'il y a des machines muettes.
+
+### 255.6 Nombre d'alertes sur les boîtes
+Pastille à gauche du point d'état : nombre d'alertes en cours de la
+machine (rouge, orange ou gris selon la gravité ; « 99+ » au-delà). Les
+alertes sans machine (santé de mirador…) ne comptent pour aucune boîte.
+
+### 255.7 VLAN sans nom
+Dans le panneau « Réseaux », un VLAN vu sur les ports mais absent de
+l'IPAM porte un lien « nommer dans l'IPAM › » (administrateurs) : il
+ouvre le formulaire d'ajout de sous-réseau avec le VLAN déjà rempli
+(`/ipam?vlan=30`, valeur vérifiée 1 à 4094).
+
+### 255.8 Façade cliquable
+Un port de la façade où un appareil connu est branché mène à cet
+appareil ; son câble est alors plus épais (élément choisi).
+
+### 255.9 Exports
+draw.io et GraphML : câbles à la couleur du VLAN (trunk en gris), épaisseur
+selon la vitesse, bord des sous-réseaux à la couleur de leur VLAN ; GraphML,
+JSON : champs `vlan` et `trunk` des liens ; CSV : « VLAN 10 » ou « trunk »
+dans les remarques. Couleurs en dur dans le code (`couleursVLAN`), les
+mêmes que les variables CSS du thème clair : les exports ne lisent pas le CSS.
+
+### 255.10 Tests et démo
+Le calcul des états d'alertes est séparé (`etatsDe`) pour être testé sans
+moteur d'alertes. La démo écrit un point de plus chaque minute pour chaque
+série (pente gardée pour les compteurs) et rafraîchit `vu_le` : les
+mesures ne disparaissent plus au bout de 5 minutes.
+
+### 255.11 Choix
+| Choix | Pourquoi |
+|---|---|
+| Site déduit seulement si les machines sont d'accord | pas de devinette : plusieurs sites, rien ne change |
+| Gris plutôt que rouge sous un collecteur muet | la panne est le collecteur, pas ses 20 switchs ; une alerte, pas vingt |
+| Lien vers le formulaire existant | pas de nouvelle page ni de nouvelle écriture en base |
+| Couleurs des exports en dur | draw.io et yEd ne lisent pas le CSS ; un commentaire lie les deux listes |
+
+### 255.12 Coût
+- Serveur : `unless on` en plus dans la requête des VLAN (même nombre de
+  requêtes) ; une requête SQL des rattachements seulement s'il y a des
+  machines muettes ; site déduit : un parcours des adresses de l'IPAM
+  seulement s'il existe des sous-réseaux sans site.
+- Démo (moyenne de 20 appels) : Physique 2,4 ms, Logique 1,9 ms,
+  Hébergement 2,5 ms, volet du switch 3,0 ms (§ 254 : 2,6 / 2,0 / 2,8 /
+  2,8 ms : écart dans le bruit de mesure).
+- CSS : 396 121 → 397 201 octets (79 882 → 80 104 compressé, +0,2 Ko).
+  JS inchangé.
+
+### 255.13 Menaces
+- Lecture seule ; aucune commande ; aucune donnée nouvelle montrée.
+- `?vlan=` : nombre vérifié (1 à 4094), sinon ignoré ; le formulaire
+  reste protégé par CSRF et réservé aux administrateurs ; le lien n'est
+  dessiné que pour eux.
+- Les exports gardent les mêmes droits et l'Audit (§ 214).
+
+### 255.14 Tests
+`TestEtatsAlertesSansMachine`, `TestPastilleAlertes`, `TestCouperMorceaux`,
+`TestNoterMuettes` (collecteur muet), `TestSchemaLisible` (VLAN natif écarté,
+lien « nommer », façade cliquable, câble choisi, exports draw.io et GraphML,
+avis du collecteur muet), `TestSchemaSiteDeduit` ; suites existantes vertes.

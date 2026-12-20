@@ -374,6 +374,9 @@ func styleDrawio(e elementGraphe) string {
 	case "arrete":
 		s += "dashed=1;fontColor=#6B6B74;"
 	}
+	if e.Couleur != "" && e.Etat != "alerte" && e.Etat != "conflit" { // VLAN du sous-réseau
+		s += "strokeColor=" + e.Couleur + ";strokeWidth=2;"
+	}
 	return s
 }
 
@@ -394,6 +397,13 @@ func styleLienDrawio(l lienGraphe, src, cib boiteGraphe) string {
 		s += "dashed=1;dashPattern=1 4;"
 	case l.Deduit:
 		s += "dashed=1;"
+	}
+	// Couleur du VLAN ou du trunk, épaisseur selon la vitesse (SPEC § 255.9).
+	if l.Couleur != "" {
+		s += "strokeColor=" + l.Couleur + ";"
+	}
+	if l.VitesseMbps > 0 {
+		s += "strokeWidth=" + strconv.FormatFloat(epaisseurExport(l.VitesseMbps), 'f', -1, 64) + ";"
 	}
 	if l.Lent {
 		s += "strokeColor=#E5A000;strokeWidth=3;"
@@ -517,6 +527,7 @@ func ecrireGraphML(w *bytes.Buffer, q *req, d *donneesSchema, g *grapheSchema) e
 		{"elabel", "edge", "label", "string"}, {"egenre", "edge", "genre", "string"}, {"psource", "edge", "port_source", "string"},
 		{"pcible", "edge", "port_cible", "string"}, {"vitesse", "edge", "vitesse_mbps", "double"}, {"origine", "edge", "origine", "string"},
 		{"deduit", "edge", "deduit", "boolean"}, {"lent", "edge", "lent", "boolean"},
+		{"vlan", "edge", "vlan", "int"}, {"trunk", "edge", "trunk", "boolean"},
 	}
 	for _, k := range cles {
 		fmt.Fprintf(w, `<key id="%s" for="%s" attr.name="%s" attr.type="%s"/>`+"\n", k.id, k.pour, k.nom, k.genre)
@@ -547,6 +558,10 @@ func ecrireGraphML(w *bytes.Buffer, q *req, d *donneesSchema, g *grapheSchema) e
 			bord, epais = "#B42318", "2.0"
 		case "avertissement", "inconnu":
 			bord, epais = "#E5A000", "2.0"
+		default:
+			if e.Couleur != "" { // VLAN du sous-réseau (SPEC § 255.9)
+				bord, epais = e.Couleur, "2.0"
+			}
 		}
 		fmt.Fprintf(w, `<data key="ng"><y:ShapeNode><y:Geometry x="%.0f" y="%.0f" width="%.0f" height="%.0f"/><y:Fill color="#FFFFFF" transparent="false"/>`+
 			`<y:BorderStyle color="%s" type="line" width="%s"/><y:NodeLabel alignment="left" fontSize="12" modelName="internal" modelPosition="l">%s</y:NodeLabel>`+
@@ -568,6 +583,12 @@ func ecrireGraphML(w *bytes.Buffer, q *req, d *donneesSchema, g *grapheSchema) e
 		if l.Lent {
 			donnee("lent", "true")
 		}
+		if l.VLAN > 0 {
+			donnee("vlan", strconv.Itoa(l.VLAN))
+		}
+		if l.Trunk {
+			donnee("trunk", "true")
+		}
 		style := "line"
 		if l.Deduit || l.Genre == "wifi" {
 			style = "dashed"
@@ -583,7 +604,17 @@ func ecrireGraphML(w *bytes.Buffer, q *req, d *donneesSchema, g *grapheSchema) e
 		for _, pt := range cib.Coudes {
 			fmt.Fprintf(w, `<y:Point x="%.0f" y="%.0f"/>`, pt[0], pt[1])
 		}
-		fmt.Fprintf(w, `</y:Path><y:LineStyle color="#6B6B74" type="%s" width="1.5"/><y:Arrows source="none" target="none"/></y:PolyLineEdge></data></edge>`+"\n", style)
+		couleur, largeur := "#6B6B74", 1.5
+		if l.Couleur != "" {
+			couleur = l.Couleur
+		}
+		if l.VitesseMbps > 0 {
+			largeur = epaisseurExport(l.VitesseMbps)
+		}
+		if l.Lent {
+			couleur, largeur = "#E5A000", 3
+		}
+		fmt.Fprintf(w, `</y:Path><y:LineStyle color="%s" type="%s" width="%.1f"/><y:Arrows source="none" target="none"/></y:PolyLineEdge></data></edge>`+"\n", couleur, style, largeur)
 	}
 	w.WriteString("</graph>\n</graphml>\n")
 	return nil
@@ -621,6 +652,11 @@ func ecrireCSV(w *bytes.Buffer, q *req, g *grapheSchema) error {
 		}
 		if l.Lent {
 			rem = append(rem, q.T("plus lent que d'habitude"))
+		}
+		if l.Trunk {
+			rem = append(rem, q.T("trunk"))
+		} else if l.VLAN > 0 {
+			rem = append(rem, "VLAN "+strconv.Itoa(l.VLAN))
 		}
 		if l.DebitBas != nil && l.DebitHaut != nil {
 			rem = append(rem, q.fleches(*l.DebitBas, *l.DebitHaut))

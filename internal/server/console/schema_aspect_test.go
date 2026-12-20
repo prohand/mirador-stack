@@ -3,14 +3,19 @@
 package console
 
 import (
+	"context"
 	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -52,13 +57,34 @@ func TestClasseVitesse(t *testing.T) {
 func TestNoterMuettes(t *testing.T) {
 	t0 := time.Unix(1_800_000_000, 0)
 	e := etatsAlertes{machines: map[string]int{}}
+	vieux := t0.Add(-time.Hour).Unix()
 	e.noterMuettes([]flotte.InfoMachine{
 		{Nom: "a", Statut: "approuvee", VuLe: t0.Add(-time.Minute).Unix()},
-		{Nom: "b", Statut: "approuvee", VuLe: t0.Add(-time.Hour).Unix()},
-		{Nom: "c", Statut: "en_attente", VuLe: t0.Add(-time.Hour).Unix()},
-	}, t0)
+		{Nom: "b", Statut: "approuvee", VuLe: vieux},
+		{Nom: "c", Statut: "en_attente", VuLe: vieux},
+		// sw relevé par col, muet lui aussi ; sw2 relevé par col2, vivant.
+		{Nom: "sw", Statut: "approuvee", VuLe: vieux},
+		{Nom: "col", Statut: "approuvee", VuLe: vieux},
+		{Nom: "sw2", Statut: "approuvee", VuLe: vieux},
+		{Nom: "col2", Statut: "approuvee", VuLe: t0.Unix()},
+	}, t0, func() map[string]string { return map[string]string{"sw": "col", "sw2": "col2"} })
 	if e.muettes["a"] || !e.muettes["b"] || e.muettes["c"] || e.machines["b"] != 2 {
 		t.Errorf("muettes : %v, états : %v", e.muettes, e.machines)
+	}
+	// Collecteur muet (SPEC § 255.5) : son équipement passe en gris, pas
+	// en panne ; le collecteur reste muet ; sw2 (collecteur vivant) est muet.
+	if !e.grises["sw"] || e.muettes["sw"] || e.machines["sw"] != 0 || e.pointMachine("sw") != "gris" {
+		t.Errorf("équipement d'un collecteur muet : grises %v, muettes %v", e.grises, e.muettes)
+	}
+	if !e.muettes["col"] || !e.muettes["sw2"] || e.collecteursMuets["col"] != 1 || len(e.collecteursMuets) != 1 {
+		t.Errorf("collecteurs muets : %v, muettes %v", e.collecteursMuets, e.muettes)
+	}
+	// Aucune machine muette : les rattachements ne sont pas lus.
+	lu := false
+	e2 := etatsAlertes{machines: map[string]int{}}
+	e2.noterMuettes([]flotte.InfoMachine{{Nom: "a", Statut: "approuvee", VuLe: t0.Unix()}}, t0, func() map[string]string { lu = true; return nil })
+	if lu {
+		t.Error("rattachements lus sans machine muette")
 	}
 }
 
@@ -189,20 +215,7 @@ func TestSchemaPhysiqueVLAN(t *testing.T) {
 	if _, err := b.c.db.Exec(`UPDATE machines SET vu_le = ? WHERE nom = 'pve1'`, b.h.maintenant().Add(-time.Hour).Unix()); err != nil {
 		t.Fatal(err)
 	}
-	s := func(nom, inst string, v ...string) []string {
-		return append([]string{"__name__", nom, "instance", inst}, v...)
-	}
-	series := append(seriesPhysiqueTest(),
-		// sw-coeur : port 2 trunk vers sw-bureau, port 3 (pve1) VLAN 10,
-		// port 4 (switch non géré) VLAN 20 ; sw-bureau : port 7 (nas) VLAN 10.
-		serieTest{s("mirador_topo_port_vlan", "sw-coeur", "ifIndex", "2", "vlan", "1"), constante(1)},
-		serieTest{s("mirador_topo_port_tagues", "sw-coeur", "ifIndex", "2"), constante(3)},
-		serieTest{s("mirador_topo_port_vlan", "sw-coeur", "ifIndex", "3", "vlan", "10"), constante(1)},
-		serieTest{s("mirador_topo_port_vlan", "sw-coeur", "ifIndex", "4", "vlan", "20"), constante(1)},
-		serieTest{s("mirador_topo_port_vlan", "sw-bureau", "ifIndex", "7", "vlan", "10"), constante(1)},
-		serieTest{s("ifOperStatus", "sw-coeur", "ifIndex", "5"), constante(2)},
-	)
-	b.metriquesSimulees(t, series)
+	b.metriquesSimulees(t, seriesVLANTest())
 
 	code, corps, _ := b.get(cl, "/network-map?vue=physique")
 	if code != http.StatusOK {
@@ -264,5 +277,168 @@ func TestSchemaLogiqueVLAN(t *testing.T) {
 	}
 	if !strings.Contains(svg, ".sr-panneau") || !strings.Contains(svg, "--vl0") {
 		t.Error("export SVG : règles du panneau ou couleurs absentes")
+	}
+}
+
+// Une alerte sans machine (santé de mirador…) ne colore pas les appareils
+// sans machine (switch vu par LLDP…) ; une alerte de machine compte
+// (SPEC § 254.13, § 255.6).
+func TestEtatsAlertesSansMachine(t *testing.T) {
+	e := etatsDe([]alertes.Alerte{
+		{Regle: "MiradorStockagePlein", Gravite: alertes.Critique, Etat: "active", Etiquettes: labels.FromStrings("alertname", "MiradorStockagePlein")},
+		{Regle: "DisquePlein", Gravite: alertes.Critique, Etat: "active", Etiquettes: labels.FromStrings("instance", "pve1")},
+		{Regle: "MemoireHaute", Gravite: alertes.Avertissement, Etat: "active", Etiquettes: labels.FromStrings("instance", "pve1")},
+		{Regle: "DisquePlein", Gravite: alertes.Critique, Etat: "en_attente", Etiquettes: labels.FromStrings("instance", "nas")},
+	})
+	if _, ok := e.machines[""]; ok {
+		t.Error("alerte sans machine notée sous un nom vide")
+	}
+	if e.machines["pve1"] != 2 || e.nb["pve1"] != 2 || e.machines["nas"] != 0 {
+		t.Errorf("états : %v, nombres : %v", e.machines, e.nb)
+	}
+}
+
+// Pastille du nombre d'alertes sur une boîte (SPEC § 255.6).
+func TestPastilleAlertes(t *testing.T) {
+	n := noeud(0, 0, 220, false, "machines", "un-nom-de-machine-tres-long", "sous", "err", "panne", "")
+	n.noterAlertes(0)
+	if n.Alertes != "" {
+		t.Error("pastille sans alerte")
+	}
+	n.noterAlertes(3)
+	if n.Alertes != "3" || n.AX() <= n.TX() || n.AX()+n.AW() >= n.PX() {
+		t.Errorf("pastille : %q à %v (nom à %v, point à %v)", n.Alertes, n.AX(), n.TX(), n.PX())
+	}
+	if !strings.HasSuffix(n.Nom, "…") {
+		t.Errorf("nom long non raccourci : %q", n.Nom)
+	}
+	n.noterAlertes(150)
+	if n.Alertes != "99+" {
+		t.Errorf("plus de 99 alertes : %q", n.Alertes)
+	}
+}
+
+// Sous-titre coupé par morceaux entiers (SPEC § 255.4).
+func TestCouperMorceaux(t *testing.T) {
+	for _, c := range []struct {
+		s    string
+		n    int
+		want string
+	}{
+		{"VM 105 · 4 vCPU · 8,0 Go · arrêtée", 40, "VM 105 · 4 vCPU · 8,0 Go · arrêtée"},
+		{"VM 105 · 4 vCPU · 8,0 Go · arrêtée", 26, "VM 105 · 4 vCPU · 8,0 Go"},
+		{"hôte de VM · 3 appareils", 14, "hôte de VM"},
+		{"un-seul-morceau-trop-long", 10, "un-seul-m…"},
+	} {
+		if got := couperMorceaux(c.s, c.n); got != c.want {
+			t.Errorf("couperMorceaux(%q, %d) = %q, attendu %q", c.s, c.n, got, c.want)
+		}
+	}
+}
+
+// seriesVLANTest : réseau simulé de la vue physique avec les VLAN des ports
+// (SPEC § 254.7) : sw-coeur port 2 trunk (VLAN natif 1) vers sw-bureau,
+// port 3 (pve1) VLAN 10, port 4 (switch non géré) VLAN 20 ; sw-bureau
+// port 7 (nas) VLAN 10 ; port 5 éteint.
+func seriesVLANTest() []serieTest {
+	s := func(nom, inst string, v ...string) []string {
+		return append([]string{"__name__", nom, "instance", inst}, v...)
+	}
+	return append(seriesPhysiqueTest(),
+		// sw-coeur : port 2 trunk vers sw-bureau, port 3 (pve1) VLAN 10,
+		// port 4 (switch non géré) VLAN 20 ; sw-bureau : port 7 (nas) VLAN 10.
+		serieTest{s("mirador_topo_port_vlan", "sw-coeur", "ifIndex", "2", "vlan", "1"), constante(1)},
+		serieTest{s("mirador_topo_port_tagues", "sw-coeur", "ifIndex", "2"), constante(3)},
+		serieTest{s("mirador_topo_port_vlan", "sw-coeur", "ifIndex", "3", "vlan", "10"), constante(1)},
+		serieTest{s("mirador_topo_port_vlan", "sw-coeur", "ifIndex", "4", "vlan", "20"), constante(1)},
+		serieTest{s("mirador_topo_port_vlan", "sw-bureau", "ifIndex", "7", "vlan", "10"), constante(1)},
+		serieTest{s("ifOperStatus", "sw-coeur", "ifIndex", "5"), constante(2)},
+	)
+}
+
+// Retouches de lisibilité (SPEC § 255) sur un réseau simulé : VLAN natif
+// des trunks écarté de la palette, lien « nommer » d'un VLAN sans nom,
+// ports de la façade cliquables, câble choisi mis en valeur, collecteur
+// muet en gris avec un seul avis, couleurs et VLAN dans les exports.
+func TestSchemaLisible(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "sw-coeur", "sw-bureau", "pve1", "nas", "vps1")
+	b.metriquesSimulees(t, seriesVLANTest())
+	ctx := context.Background()
+
+	// 2. Palette : VLAN 10 et 20 seulement (le VLAN natif 1 du trunk est écarté).
+	if v := b.c.vlansPorts(ctx, b.h.maintenant()); !slices.Equal(v, []int{10, 20}) && !slices.Equal(v, []int{20, 10}) {
+		t.Errorf("VLAN des ports : %v, attendu 10 et 20", v)
+	}
+
+	// 7. VLAN sans nom dans l'IPAM : lien « nommer », vers le formulaire pré-rempli.
+	_, corps, _ := b.get(cl, "/network-map?vue=physique")
+	if !strings.Contains(corps, `href="/ipam?vlan=20#ajout-reseau"`) || !strings.Contains(corps, "nommer dans l&#39;IPAM") {
+		t.Error("lien « nommer » du VLAN 20 absent")
+	}
+
+	// 8. Façade : le port 7 mène à sw-bureau ; son câble est alors mis en valeur.
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel=m:sw-coeur")
+	if !strings.Contains(corps, `<a href="/network-map?sel=p%3Am%3Asw-bureau`) {
+		t.Error("port de la façade sans lien vers sw-bureau")
+	}
+	_, corps, _ = b.get(cl, "/network-map?vue=physique&sel=p:m:sw-bureau")
+	if !strings.Contains(corps, `trunk choisi"`) {
+		t.Error("câble de sw-bureau non mis en valeur")
+	}
+
+	// 9. Exports : couleur du VLAN 10 (1re couleur), trunk, épaisseur, VLAN.
+	_, drawio, _ := b.get(cl, "/network-map/export?vue=physique&format=drawio")
+	for _, attendu := range []string{"strokeColor=#0891B2;", "strokeColor=" + couleurTrunk + ";", "strokeWidth=1.5;"} {
+		if !strings.Contains(drawio, attendu) {
+			t.Errorf("export draw.io : %q absent", attendu)
+		}
+	}
+	_, graphml, _ := b.get(cl, "/network-map/export?vue=physique&format=graphml")
+	if !strings.Contains(graphml, `<data key="vlan">10</data>`) || !strings.Contains(graphml, `<data key="trunk">true</data>`) || !strings.Contains(graphml, `color="#0891B2"`) {
+		t.Error("export GraphML : VLAN, trunk ou couleur absent")
+	}
+
+	// 5. Collecteur muet : sw-bureau (relevé par lui) en gris, un seul avis.
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('col', 'approuvee', 'collecteur', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	vieux := b.h.maintenant().Add(-time.Hour).Unix()
+	if _, err := b.c.db.Exec(`UPDATE machines SET vu_le = ? WHERE nom IN ('sw-bureau', 'col')`, vieux); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.c.db.Exec(`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le, rattache_par)
+		SELECT e.id, c.id, 1, 'test' FROM machines e, machines c WHERE e.nom = 'sw-bureau' AND c.nom = 'col'`); err != nil {
+		t.Fatal(err)
+	}
+	_, corps, _ = b.get(cl, "/network-map?vue=physique")
+	u := html.UnescapeString(corps)
+	if !strings.Contains(u, "Collecteur « col » sans nouvelles : 1 équipement relevé en gris") || !strings.Contains(corps, "releve-muet") {
+		t.Error("collecteur muet : avis ou gris absent")
+	}
+	if strings.Contains(u, "sans nouvelles · switch") {
+		t.Error("sw-bureau marqué « sans nouvelles » alors que son collecteur est muet")
+	}
+}
+
+// 3. Un sous-réseau sans site prend celui de ses machines (SPEC § 255.3).
+func TestSchemaSiteDeduit(t *testing.T) {
+	b := nouveauBanc(t)
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "pve1", "vps1")
+	b.ipamDonnees(t)
+	b.activerIpamTest(t, cl)
+	// lyon : un site connu (une machine), sans sous-réseau.
+	b.machinesApprouvees(t, "srv-lyon")
+	if _, err := b.c.db.Exec(`UPDATE machines SET site = CASE nom WHEN 'pve1' THEN 'paris' ELSE 'lyon' END WHERE nom IN ('pve1', 'srv-lyon')`); err != nil {
+		t.Fatal(err)
+	}
+	_, corps, _ := b.get(cl, "/network-map?vue=logique&site=paris")
+	if !strings.Contains(corps, "192.168.10.0/24") {
+		t.Error("sous-réseau de pve1 absent du site paris")
+	}
+	if _, c, _ := b.get(cl, "/network-map?vue=logique&site=lyon"); strings.Contains(c, "192.168.10.0/24") {
+		t.Error("sous-réseau rangé dans un autre site")
 	}
 }

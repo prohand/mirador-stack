@@ -3466,6 +3466,11 @@ details.groupe-regles:not([open]) > summary strong { font-weight: 600; }
 .sr-lien.vlan { stroke-width: 2.4; }
 .sr-lien.vl0 { stroke: var(--vl0); } .sr-lien.vl1 { stroke: var(--vl1); } .sr-lien.vl2 { stroke: var(--vl2); } .sr-lien.vl3 { stroke: var(--vl3); } .sr-lien.vl4 { stroke: var(--vl4); } .sr-lien.vl5 { stroke: var(--vl5); }
 .sr-lien.muette { stroke: var(--erreur); stroke-dasharray: 6 4; }
+/* Collecteur muet (SPEC § 255.5) : état inconnu, en gris pointillé. */
+.sr-lien.releve-muet { stroke: var(--bord-champ); stroke-dasharray: 6 4; }
+/* Câble de l'élément choisi (SPEC § 255.8) : plus épais, couleur gardée. */
+.sr-lien.vlan.choisi, .sr-lien.trunk.choisi, .sr-lien.choisi { stroke-width: 4.5; }
+.sr-facade a.pt:hover rect, .sr-facade a.pt:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
 .sr-lien.vlan.v100 { stroke-width: 1.2; } .sr-lien.vlan.v1g { stroke-width: 2.2; } .sr-lien.vlan.v25g { stroke-width: 3.4; } .sr-lien.vlan.v10g { stroke-width: 4.8; }
 .sr-texte.occ-o, .sr-puce.occ-o text.fin { fill: var(--attention); font-weight: 600; }
 .sr-texte.occ-r, .sr-puce.occ-r text.fin { fill: var(--erreur); font-weight: 600; }
@@ -3497,6 +3502,9 @@ details.groupe-regles:not([open]) > summary strong { font-weight: 600; }
 .sr-noeud.panne .tete { fill: var(--erreur-fond); }
 .sr-noeud.panne .nom { fill: var(--erreur); }
 .sr-noeud.muette rect.fond { stroke-dasharray: 6 4; }
+/* Nombre d'alertes en cours (SPEC § 255.6). */
+rect.sr-nb { fill: var(--doux); stroke: none; } rect.sr-nb.err { fill: var(--erreur); } rect.sr-nb.att { fill: var(--attention); } text.sr-nb { fill: var(--champ); font-size: 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sr-noeud.releve-muet rect.fond { stroke-dasharray: 6 4; } .sr-noeud.releve-muet .nom, .sr-noeud.releve-muet .sous { fill: var(--pale); } .sr-noeud.releve-muet .tete { fill: none; }
 .sr-noeud .ip { fill: var(--accent-texte); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 10px; }
 .sr-noeud.petit .ip { font-size: 9.5px; }
 .sr-noeud .lab { fill: var(--pale); font-size: 8.5px; font-weight: 600; letter-spacing: .03em; }
@@ -3520,6 +3528,7 @@ details.groupe-regles:not([open]) > summary strong { font-weight: 600; }
 .sr-panneau text { fill: var(--texte); font-size: 11px; }
 .sr-panneau text.t { fill: var(--pale); font-size: 10px; font-weight: 700; letter-spacing: .05em; }
 .sr-panneau text.ip { fill: var(--pale); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 10px; }
+.sr-panneau .sr-nommer text { fill: var(--accent-texte); text-decoration: underline; }
 .sr-panneau .cle.trunk { fill: var(--doux); }
 .sr-panneau .cle.vl0 { fill: var(--vl0); } .sr-panneau .cle.vl1 { fill: var(--vl1); } .sr-panneau .cle.vl2 { fill: var(--vl2); } .sr-panneau .cle.vl3 { fill: var(--vl3); } .sr-panneau .cle.vl4 { fill: var(--vl4); } .sr-panneau .cle.vl5 { fill: var(--vl5); }
 .sr-puce rect { fill: var(--fond); stroke: var(--bord); }
@@ -3544,6 +3553,7 @@ details.groupe-regles:not([open]) > summary strong { font-weight: 600; }
 .sr-puce.panne text.ip, .sr-puce.conflit text.ip { fill: var(--erreur); }
 .sr-puce.inconnu text.ip, .sr-puce.attention text.ip { fill: var(--attention); }
 .sr-puce.muette rect { stroke-dasharray: 5 3; }
+.sr-puce.releve-muet rect { stroke-dasharray: 5 3; } .sr-puce.releve-muet text { fill: var(--pale); }
 .sr-volet h2 { margin: 0 0 2px; font-size: 16px; overflow-wrap: anywhere; }
 .sr-volet .sous { color: var(--pale); font-size: 12.5px; margin: 0 0 12px; }
 .sr-volet dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 14px; font-size: 13px; }

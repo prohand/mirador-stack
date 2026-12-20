@@ -360,6 +360,8 @@ func TestDemoInterface(t *testing.T) {
 	if err := s.met.Ecrire(ctx, series); err != nil {
 		t.Fatal(err)
 	}
+	// aProlonger : séries prolongées pendant toute la démo (voir prolongerDemo).
+	aProlonger := append([]stockage.Serie(nil), series...)
 	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, cree_le, ip_enrolement) VALUES ('nouvelle-vm', 'en_attente', ?, '198.51.100.20')`, now.Unix())
 	_, _ = s.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max)
 		VALUES ('ServiceEnEchec', '{"alertname":"ServiceEnEchec","instance":"vps-web","name":"nginx.service","severity":"warning"}', 'warning', 'active', ?, ?, 'Service nginx.service en échec sur vps-web', 1)`,
@@ -580,6 +582,7 @@ func TestDemoInterface(t *testing.T) {
 			"port", v.portV, "port_desc", "", "nom", v.nom, "adresse", v.adresse)
 	}
 	_ = s.met.Ecrire(ctx, collecte)
+	aProlonger = append(aProlonger, collecte...)
 	_, _ = s.db.Exec(`INSERT INTO certificats_syslog(machine_id, csr, csr_recue_le, etape, etape_le, etape_jusqua)
 		SELECT id, 'demande', ?, 'propagation', ?, ? FROM machines WHERE nom = 'collecteur-lan'`, now.Add(-2*time.Minute).Unix(), now.Add(-30*time.Second).Unix(), now.Add(30*time.Second).Unix())
 	// Coupure passée du site « maison » (SPEC § 39) : page Alertes › Coupures.
@@ -662,6 +665,7 @@ func TestDemoInterface(t *testing.T) {
 		}
 	}
 	_ = s.met.Ecrire(ctx, sondesDemo)
+	aProlonger = append(aProlonger, sondesDemo...)
 	// Adresses et ports ouverts trouvés par l'agent (SPEC § 60).
 	var ecoutes []stockage.Serie
 	ajout := func(inst, nom string, etq ...string) {
@@ -711,6 +715,7 @@ func TestDemoInterface(t *testing.T) {
 	ajout("collecteur-lan", "mirador_dhcp_bail_info", "adresse", "192.168.1.120", "mac", "aa:bb:cc:00:01:20", "nom", "tv-salon", "etendue", "192.168.1.0/24", "vlan", "10", "reserve", "true")
 	ajout("collecteur-lan", "mirador_ipam_ping_vu", "adresse", "192.168.1.88")
 	_ = s.met.Ecrire(ctx, ecoutes)
+	aProlonger = append(aProlonger, ecoutes...)
 	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,sonder,direct,netflow,leazone,ipam_ping,ipam_voisins' WHERE nom = 'collecteur-lan'`)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"actif":true,"agents":true,"unifi":true,"leazone":true,"voisins":true,"ping":true,"ping_reseaux":["192.168.1.0/24"],"ping_heures":1,"alerte_inconnu":true,"libre_jours":30,"plein_pct":90,"historique_jours":365}', ?, 'demo')`,
 		ipam.Cle, now.Unix())
@@ -823,6 +828,7 @@ func TestDemoInterface(t *testing.T) {
 	if d == 0 {
 		d = 10 * time.Minute
 	}
+	go prolongerDemo(ctx, s, aProlonger)
 	t.Logf("interface sur http://%s (admin / une longue phrase de passe)", adr)
 	time.Sleep(d)
 }
@@ -1000,4 +1006,47 @@ func fluxDemo(t *testing.T, s *Serveur) {
 				Champs: map[string]string{"host": pf}}})
 		}
 	}()
+}
+
+// prolongerDemo : chaque minute, un point de plus « maintenant » pour
+// chaque série de la démo, comme le feraient les agents et le collecteur :
+// sans lui, les mesures sortent de la fenêtre des requêtes (5 à 15 min)
+// et la vitesse des câbles ou la CPU disparaissent du schéma. Une série qui
+// ne fait que monter (compteur) continue sur sa pente ; les autres gardent
+// leur dernière valeur. Les séries écrites « en avance » attendent leur
+// dernier point.
+func prolongerDemo(ctx context.Context, s *Serveur, lots []stockage.Serie) {
+	// Pente de chaque série, calculée une fois : 0 si elle ne fait pas que monter.
+	pentes := make([]float64, len(lots))
+	for i, sr := range lots {
+		n := len(sr.Points)
+		if n < 2 {
+			continue
+		}
+		premier, dernier := sr.Points[0], sr.Points[n-1]
+		monte := dernier.V > premier.V && dernier.T > premier.T
+		for k := 1; k < n && monte; k++ {
+			monte = sr.Points[k].V >= sr.Points[k-1].V
+		}
+		if monte {
+			pentes[i] = (dernier.V - premier.V) / float64(dernier.T-premier.T)
+		}
+	}
+	for {
+		time.Sleep(time.Minute)
+		maintenant := time.Now().UnixMilli()
+		var neufs []stockage.Serie
+		for i := range lots {
+			sr := &lots[i]
+			n := len(sr.Points)
+			if n == 0 || sr.Points[n-1].T >= maintenant {
+				continue
+			}
+			dernier := sr.Points[n-1]
+			p := stockage.Point{T: maintenant, V: dernier.V + pentes[i]*float64(maintenant-dernier.T)}
+			sr.Points = []stockage.Point{p} // seul le dernier point sert ensuite
+			neufs = append(neufs, stockage.Serie{Labels: sr.Labels, Points: []stockage.Point{p}})
+		}
+		_ = s.met.Ecrire(ctx, neufs)
+	}
 }

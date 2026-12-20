@@ -1265,14 +1265,22 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	if a.genre == genreNonGere {
 		pt = "gris"
 	}
-	if etats.muettes[a.machine] { // sans nouvelles : boîte en rouge pointillé (SPEC § 254.3)
-		classe = strings.TrimSpace(classe + " muette")
-		sous = q.T("sans nouvelles") + " · " + sous
+	// Sans nouvelles : boîte en rouge pointillé (SPEC § 254.3) ; collecteur
+	// muet : en gris (SPEC § 255.5).
+	if cm, sm := etats.aspectMuet(q, a.machine); cm != "" && a.machine != "" {
+		classe = strings.TrimSpace(classe + " " + cm)
+		sous = sm + " · " + sous
+		if cm == "releve-muet" {
+			pt = "gris"
+		}
 	}
 	nd := noeud(nx, y, largeurInfra, false, iconeGenre(a.genre), a.nom, sous, pt, classe, e.lien("p:"+a.cle, ""))
 	if a.genre != genreNonGere {
 		ch, ok := etats.charge[a.machine]
-		nd.completer(premierNonVide(a.ip, etats.ipMachine[a.machine]), ch, ok && a.machine != "")
+		nd.completer(premierNonVide(etats.ipMachine[a.machine], a.ip), ch, ok && a.machine != "")
+		if a.machine != "" {
+			nd.noterAlertes(etats.nb[a.machine]) // SPEC § 255.6
+		}
 	}
 	d.Noeuds = append(d.Noeuds, nd)
 	// Feuilles : tronc à gauche, puces ; le trait vers les enfants
@@ -1322,8 +1330,8 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		if debits && f.lien.occ >= seuilCharge {
 			cl = strings.TrimSpace(cl + " " + niveauOcc(f.lien.occ))
 		}
-		if etats.muettes[f.machine] {
-			cl = strings.TrimSpace(cl + " muette")
+		if cm, _ := etats.aspectMuet(q, f.machine); cm != "" && f.machine != "" {
+			cl = strings.TrimSpace(cl + " " + cm)
 		}
 		if e.sel == "p:"+f.cle {
 			cl = strings.TrimSpace(cl + " choisi")
@@ -1331,7 +1339,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		ys = append(ys, yy)
 		pu := puce(xf, yy, lf, f.nom, fin, cl, e.lien("p:"+f.cle, ""))
 		if f.machine != "" { // point d'état des machines du parc (SPEC § 254.4)
-			pu = puceEtat(xf, yy, lf, f.nom, fin, point(etats.machines[f.machine]), "", cl, e.lien("p:"+f.cle, ""))
+			pu = puceEtat(xf, yy, lf, f.nom, fin, etats.pointMachine(f.machine), "", cl, e.lien("p:"+f.cle, ""))
 		}
 		if aide != "" {
 			pu.Aide += " · " + aide
@@ -1486,8 +1494,14 @@ func classeCable(l *lienPhys, enfant *appareilPhys, etats etatsAlertes, debits b
 			cl = append(cl, "vlan", v)
 		}
 	}
-	if etats.muettes[enfant.machine] {
+	switch {
+	case etats.muettes[enfant.machine]:
 		cl = append(cl, "muette")
+	case etats.grises[enfant.machine]:
+		cl = append(cl, "releve-muet")
+	}
+	if c := strings.TrimPrefix(etats.choisi, "p:"); c != "" && c == enfant.cle {
+		cl = append(cl, "choisi") // câble de l'élément choisi (SPEC § 255.8)
 	}
 	return strings.TrimSpace(strings.Join(strings.Fields(strings.Join(cl, " ")), " "))
 }
@@ -1612,15 +1626,15 @@ func (c *Console) zoneMachines(q *req, e etatSchema, d *dessinSchema, titre stri
 			texte, c2 = fin(m)
 			cl = strings.TrimSpace(cl + " " + c2)
 		}
-		if etats.muettes[m.Nom] {
-			cl = strings.TrimSpace(cl + " muette")
+		if cm, _ := etats.aspectMuet(q, m.Nom); cm != "" {
+			cl = strings.TrimSpace(cl + " " + cm)
 		}
 		if e.sel == "m:"+m.Nom {
 			cl = strings.TrimSpace(cl + " choisi")
 		}
 		// Point d'état et adresse (SPEC § 254.4) ; onglet Débits : le débit.
 		d.Puces = append(d.Puces, puceEtat(x0+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, texte,
-			point(etats.machines[m.Nom]), etats.ipMachine[m.Nom], cl, e.lien("m:"+m.Nom, "")))
+			etats.pointMachine(m.Nom), etats.ipMachine[m.Nom], cl, e.lien("m:"+m.Nom, "")))
 	}
 	return y + h
 }
@@ -1639,7 +1653,7 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 	}
 	v := &voletSchema{Titre: a.nom, Sous: c.sousPhys(q, a)}
 	if e.vue != "debits" {
-		v.Facade = c.facadeSwitch(q, p, a, etats)
+		v.Facade = c.facadeSwitch(q, p, a, etats, func(cle string) string { return e.lien("p:"+cle, "") })
 	}
 	if a.machine != "" {
 		g := etats.machines[a.machine]

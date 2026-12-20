@@ -4057,6 +4057,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   collecteur mis à jour et d'un switch qui répond à Q-BRIDGE ; regarder
   les vues Physique, Logique et Hébergement, et le volet d'un switch.
 
+## Schéma réseau : dix retouches de lisibilité (SPEC § 255) **[À valider]**
+
+- Même IP partout (IPAM d'abord) ; VLAN natif des trunks écarté des
+  couleurs ; site d'un sous-réseau déduit de ses machines ; textes coupés
+  par morceaux entiers.
+- Collecteur muet : ses équipements en gris et un seul avis ; nombre
+  d'alertes en pastille sur les boîtes ; lien « nommer dans l'IPAM » pour
+  un VLAN sans nom ; façade cliquable.
+- Exports draw.io, GraphML, CSV, JSON : VLAN, trunk, couleur, épaisseur.
+- Démo : mesures écrites en continu.
+- Mesures : CSS +0,2 Ko compressé, JS inchangé ; requêtes en plus
+  seulement s'il y a des machines muettes. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

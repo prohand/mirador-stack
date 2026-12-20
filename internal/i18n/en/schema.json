@@ -210,5 +210,8 @@
   "sans nouvelles": "not reporting",
   "trunk": "trunk",
   "trunk : plusieurs VLAN": "trunk: several VLANs",
-  "épaisseur = vitesse :": "thickness = speed:"
+  "épaisseur = vitesse :": "thickness = speed:",
+  "collecteur muet": "collector silent",
+  "nommer dans l'IPAM ›": "name it in the IPAM ›",
+  "Collecteur « %s » sans nouvelles : %d équipement(s) relevé(s) en gris, état inconnu.": "Collector “%s” not reporting: %d monitored device(s) in gray, state unknown."
 }

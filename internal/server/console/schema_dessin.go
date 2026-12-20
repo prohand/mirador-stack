@@ -4,6 +4,7 @@ package console
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -131,8 +132,32 @@ type noeudDessin struct {
 	Lien          string
 	Petit         bool
 	Barres        []barreDessin
-	sousComplet   string // sous-titre avant coupe
+	// Alertes : nombre d'alertes en cours, en pastille à gauche du point
+	// (SPEC § 255.6) ; "" : aucune.
+	Alertes     string
+	sousComplet string // sous-titre avant coupe
 }
+
+// noterAlertes : pastille du nombre d'alertes (au plus « 99+ ») ; le nom
+// est raccourci d'autant s'il touche la pastille.
+func (n *noeudDessin) noterAlertes(nb int) {
+	if nb <= 0 {
+		return
+	}
+	n.Alertes = strconv.Itoa(nb)
+	if nb > 99 {
+		n.Alertes = "99+"
+	}
+	place := n.AX() - 6 - n.TX()
+	n.Nom = abreger(n.Nom, int(place/(12.5*0.6)))
+}
+
+// AW, AX, AY, AT : largeur et place de la pastille, et de son chiffre.
+func (n noeudDessin) AW() float64  { return 8 + float64(len(n.Alertes))*6 }
+func (n noeudDessin) AX() float64  { return n.PX() - n.PR() - 5 - n.AW() }
+func (n noeudDessin) AY() float64  { return n.PY() - 6.5 }
+func (n noeudDessin) AT() float64  { return n.AX() + n.AW()/2 }
+func (n noeudDessin) ATY() float64 { return n.AY() + 9.6 }
 
 // hTete : hauteur de l'onglet de titre.
 func (n noeudDessin) hTete() float64 {
@@ -277,7 +302,26 @@ func (n *noeudDessin) couperSous() {
 	if n.Petit {
 		tSous = 10
 	}
-	n.Sous = abreger(n.Sous, int((n.X+n.L-10-n.SX())/(tSous*0.56)))
+	n.Sous = couperMorceaux(n.Sous, int((n.X+n.L-10-n.SX())/(tSous*0.56)))
+}
+
+// couperMorceaux : garde les morceaux entiers (« VM 105 · 4 vCPU · … »)
+// qui tiennent en n caractères, plutôt que couper au milieu d'un mot
+// (SPEC § 255.4) ; le texte entier reste dans la bulle d'aide. Si même le
+// premier morceau ne tient pas, il est abrégé.
+func couperMorceaux(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	morceaux := strings.Split(s, " · ")
+	garde := morceaux[0]
+	for _, m := range morceaux[1:] {
+		if utf8.RuneCountInString(garde+" · "+m) > n {
+			break
+		}
+		garde += " · " + m
+	}
+	return abreger(garde, n)
 }
 
 // completer : adresse IP et barres CPU et mémoire (SPEC § 254.5). Une

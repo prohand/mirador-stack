@@ -138,6 +138,8 @@ type donneesSchema struct {
 	Message, MessageLien, MessageTexteLien string
 	// Reste : éléments non dessinés faute de place (« choisir un site »).
 	Reste string
+	// Avis : collecteurs sans nouvelles (SPEC § 255.5), au-dessus du dessin.
+	Avis []string
 	// Desactive : module décoché dans Réglages › Interface › Modules.
 	Desactive bool
 	// Onglet Débits : page rechargée en fond (Direct), liens pour
@@ -168,6 +170,11 @@ type etatsAlertes struct {
 	// muettes : machines approuvées sans nouvelles depuis delaiMuette
 	// (SPEC § 254.3) : boîte et câble en rouge pointillé.
 	muettes map[string]bool
+	// grises : équipements relevés par un collecteur lui-même muet (SPEC
+	// § 255.5) : leur état est inconnu, pas en panne ; en gris.
+	// collecteursMuets : collecteur → nombre de ses équipements en gris.
+	grises           map[string]bool
+	collecteursMuets map[string]int
 	// charge : dernière mesure CPU et mémoire de chaque machine, en %
 	// (SPEC § 254.5 ; -1 : inconnue). Lue seulement pour les vues qui la
 	// montrent.
@@ -178,6 +185,9 @@ type etatsAlertes struct {
 	// palette : couleur de chaque VLAN (SPEC § 254.1), la même dans toutes
 	// les vues.
 	palette *paletteVLAN
+	// choisi : élément choisi (« p:m:nas ») : son câble est mis en valeur
+	// (SPEC § 255.8).
+	choisi string
 }
 
 func (c *Console) etatsAlertes() etatsAlertes {
@@ -185,7 +195,14 @@ func (c *Console) etatsAlertes() etatsAlertes {
 	if c.opt.Alertes == nil {
 		return e
 	}
-	for _, a := range c.opt.Alertes.EnCours() {
+	return etatsDe(c.opt.Alertes.EnCours())
+}
+
+// etatsDe : états du schéma d'après les alertes en cours (à part pour être
+// testé sans moteur d'alertes).
+func etatsDe(liste []alertes.Alerte) etatsAlertes {
+	e := etatsAlertes{machines: map[string]int{}, invites: map[string]int{}, conteneurs: map[string]int{}, nb: map[string]int{}, liensLents: map[string]bool{}}
+	for _, a := range liste {
 		if a.Etat != "active" {
 			continue
 		}
@@ -331,8 +348,13 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 		d.Onglets = append(d.Onglets, choixSchema{Nom: q.T(o.nom), Lien: etatSchema{vue: o.vue, site: e.site}.lien("", ""), Actif: o.vue == e.vue})
 	}
 	etats := c.etatsAlertes()
-	etats.noterMuettes(ms, q.t)
+	etats.noterMuettes(ms, q.t, func() map[string]string {
+		r, _ := flotte.RelevesParCollecteur(ctx, c.db)
+		return r
+	})
+	d.Avis = q.avisCollecteurs(etats.collecteursMuets)
 	etats.ipMachine = ipsMachines(donnees)
+	etats.choisi = e.sel
 	if e.vue == "physique" || e.vue == "hebergement" {
 		etats.charge = c.lireCharges(ctx, q.t)
 	}
@@ -366,7 +388,7 @@ var ordreVues = []string{"logique", "physique", "hebergement"}
 func (c *Console) vuesDisponibles(q *req, site string, ms []flotte.InfoMachine, donnees *ipam.Donnees) map[string]bool {
 	ctx := q.r.Context()
 	dispo := map[string]bool{}
-	if donnees != nil && len(donnees.Reseaux(site)) > 0 {
+	if len(reseauxDuSite(donnees, site, ms)) > 0 {
 		dispo["logique"] = true
 	}
 	if c.lecteur != nil {
@@ -434,7 +456,7 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 	var cadres []cadreLogique
 	index := map[netip.Prefix]int{}
 	nbIPv6 := 0
-	for _, r := range donnees.Reseaux(e.site) {
+	for _, r := range reseauxDuSite(donnees, e.site, ms) {
 		if !r.Prefixe.Addr().Is4() {
 			nbIPv6++
 			continue
@@ -1736,13 +1758,14 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 	if e.sel == "m:"+m.Nom {
 		classe = strings.TrimSpace(classe + " choisi")
 	}
-	if etats.muettes[m.Nom] { // SPEC § 254.3
-		classe = strings.TrimSpace(classe + " muette")
-		sous = q.T("sans nouvelles") + " · " + sous
+	if cm, sm := etats.aspectMuet(q, m.Nom); cm != "" { // SPEC § 254.3, § 255.5
+		classe = strings.TrimSpace(classe + " " + cm)
+		sous = sm + " · " + sous
 	}
-	nh := noeud(x, y, l, false, "machines", m.Nom, sous, point(etats.machines[m.Nom]), classe, e.lien("m:"+m.Nom, ""))
+	nh := noeud(x, y, l, false, "machines", m.Nom, sous, etats.pointMachine(m.Nom), classe, e.lien("m:"+m.Nom, ""))
 	ch, ok := etats.charge[m.Nom]
 	nh.completer(etats.ipMachine[m.Nom], ch, ok)
+	nh.noterAlertes(etats.nb[m.Nom]) // SPEC § 255.6
 	d.Noeuds = append(d.Noeuds, nh)
 	xf, lf := x+32, l-32 // feuilles
 	yy := y + hNoeud + 20
@@ -1896,13 +1919,13 @@ func (c *Console) zoneSeules(q *req, e etatSchema, d *dessinSchema, seules []flo
 		if e.sel == "m:"+m.Nom {
 			cl = strings.TrimSpace(cl + " choisi")
 		}
-		if etats.muettes[m.Nom] {
-			cl = strings.TrimSpace(cl + " muette")
+		if cm, _ := etats.aspectMuet(q, m.Nom); cm != "" {
+			cl = strings.TrimSpace(cl + " " + cm)
 		}
 		px := x0 + 12 + float64(i%parLigne)*(lp+10)
 		py := y + 32 + float64(i/parLigne)*30
 		// Point d'état et adresse (SPEC § 254.4).
-		d.Puces = append(d.Puces, puceEtat(px, py, lp, m.Nom, "", point(etats.machines[m.Nom]), etats.ipMachine[m.Nom], cl, e.lien("m:"+m.Nom, "")))
+		d.Puces = append(d.Puces, puceEtat(px, py, lp, m.Nom, "", etats.pointMachine(m.Nom), etats.ipMachine[m.Nom], cl, e.lien("m:"+m.Nom, "")))
 	}
 	if plus > 0 {
 		i := len(ms)

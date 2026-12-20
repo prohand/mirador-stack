@@ -27,14 +27,53 @@ type chargeMachine struct{ cpu, mem float64 }
 // noterMuettes : machines approuvées sans nouvelles depuis delaiMuette
 // (la même règle que la liste des machines). Elles comptent comme en
 // alerte : point rouge, boîte rouge.
-func (e *etatsAlertes) noterMuettes(ms []flotte.InfoMachine, t time.Time) {
-	e.muettes = map[string]bool{}
+//
+// releves (lu seulement s'il y a des machines muettes) : collecteur de
+// chaque équipement relevé. Un équipement dont le collecteur est muet lui
+// aussi n'est pas en panne mais d'état inconnu : il passe en gris, et le
+// collecteur est compté une fois dans l'avis du haut (SPEC § 255.5).
+func (e *etatsAlertes) noterMuettes(ms []flotte.InfoMachine, t time.Time, releves func() map[string]string) {
+	e.muettes, e.grises, e.collecteursMuets = map[string]bool{}, map[string]bool{}, map[string]int{}
+	muets := map[string]bool{}
 	for _, m := range ms {
 		if m.Statut == "approuvee" && t.Sub(time.Unix(m.VuLe, 0)) > delaiMuette {
-			e.muettes[m.Nom] = true
-			e.machines[m.Nom] = 2
+			muets[m.Nom] = true
 		}
 	}
+	var col map[string]string
+	if len(muets) > 0 && releves != nil {
+		col = releves()
+	}
+	for nom := range muets {
+		if c := col[nom]; c != "" && muets[c] {
+			e.grises[nom] = true
+			e.collecteursMuets[c]++
+			continue
+		}
+		e.muettes[nom] = true
+		e.machines[nom] = 2
+	}
+}
+
+// pointMachine : point d'état d'une machine (gris si son collecteur est
+// muet).
+func (e etatsAlertes) pointMachine(nom string) string {
+	if e.grises[nom] {
+		return "gris"
+	}
+	return point(e.machines[nom])
+}
+
+// aspectMuet : classe et début de sous-titre d'une machine sans nouvelles
+// (rouge pointillé) ou d'un équipement dont le collecteur est muet (gris).
+func (e etatsAlertes) aspectMuet(q *req, nom string) (classe, sous string) {
+	switch {
+	case e.muettes[nom]:
+		return "muette", q.T("sans nouvelles")
+	case e.grises[nom]:
+		return "releve-muet", q.T("collecteur muet")
+	}
+	return "", ""
 }
 
 // ipsMachines : adresse de chaque machine du parc dans l'IPAM, la plus
@@ -164,6 +203,39 @@ func (p *paletteVLAN) classe(vlan int) string {
 	return "vl" + strconv.Itoa(r%nbCouleursVLAN)
 }
 
+// couleursVLAN : les 6 couleurs du thème clair (variables --vl0 à --vl5
+// de mirador.css, à garder identiques) pour les exports draw.io et
+// GraphML, qui ne lisent pas le CSS (SPEC § 255.9).
+var couleursVLAN = [nbCouleursVLAN]string{"#0891B2", "#7C3AED", "#DB2777", "#8A6A00", "#0F766E", "#A21CAF"}
+
+// couleurTrunk : trait d'un trunk dans les exports (--doux du thème clair).
+const couleurTrunk = "#4A4A52"
+
+// couleur : couleur hexadécimale d'un VLAN ("" : sans couleur).
+func (p *paletteVLAN) couleur(vlan int) string {
+	if p == nil {
+		return ""
+	}
+	if r, ok := p.rang[vlan]; ok {
+		return couleursVLAN[r%nbCouleursVLAN]
+	}
+	return ""
+}
+
+// epaisseurExport : épaisseur d'un câble dans les exports selon sa
+// vitesse (mêmes paliers que classeVitesse).
+func epaisseurExport(mbps float64) float64 {
+	switch classeVitesse(mbps) {
+	case "v100":
+		return 1
+	case "v25g":
+		return 2.5
+	case "v10g":
+		return 3.5
+	}
+	return 1.5
+}
+
 // libelle : « VLAN 10 · Maison ».
 func (p *paletteVLAN) libelle(vlan int) string {
 	if n := p.noms[vlan]; n != "" {
@@ -172,12 +244,13 @@ func (p *paletteVLAN) libelle(vlan int) string {
 	return fmt.Sprintf("VLAN %d", vlan)
 }
 
-// vlansPorts : VLAN vus sur les ports des switchs (requête légère : un
-// échantillon par VLAN), pour que la palette soit la même dans toutes les
-// vues.
+// vlansPorts : VLAN vus sur les ports d'accès des switchs (requête
+// légère : un échantillon par VLAN), pour que la palette soit la même
+// dans toutes les vues. Le VLAN natif des trunks (souvent le VLAN 1) est
+// écarté : il décalait les couleurs sans être dessiné (SPEC § 255.2).
 func (c *Console) vlansPorts(ctx context.Context, t time.Time) []int {
 	var out []int
-	c.lireEchantillons(ctx, t, `max by (vlan) (last_over_time(mirador_topo_port_vlan[15m]))`, func(e map[string]string, _ float64) {
+	c.lireEchantillons(ctx, t, `max by (vlan) (last_over_time(mirador_topo_port_vlan[15m]) unless on (instance, ifIndex) last_over_time(mirador_topo_port_tagues[15m]))`, func(e map[string]string, _ float64) {
 		if v, err := strconv.Atoi(e["vlan"]); err == nil && v > 0 && len(out) < 4094 {
 			out = append(out, v)
 		}
@@ -201,6 +274,9 @@ type lignePanneau struct {
 	Classe         string
 	Nom, Prefixe   string
 	NX, PX, CX, CY float64
+	// Lien : VLAN sans nom dans l'IPAM, lien « nommer » à la place du
+	// sous-réseau (administrateurs, SPEC § 255.7).
+	Lien, Nommer string
 }
 
 // ajouterPanneau : panneau « RÉSEAUX » en bas du dessin, sur plusieurs
@@ -222,14 +298,18 @@ func ajouterPanneau(q *req, d *dessinSchema, pal *paletteVLAN, vlans []int, trun
 	lignes := (n + parLigne - 1) / parLigne
 	pa := &panneauDessin{X: marge, Y: d.H + 6, L: d.L - 2*marge, Titre: q.T("RÉSEAUX")}
 	pa.H = 36 + float64(lignes)*hLigne + 4
-	ajouter := func(i int, classe, nom, prefixe string) {
+	ajouter := func(i int, classe, nom, prefixe string) *lignePanneau {
 		x := pa.X + 12 + float64(i%parLigne)*lCol
 		y := pa.Y + 40 + float64(i/parLigne)*hLigne
 		pa.Lignes = append(pa.Lignes, lignePanneau{X: x, Y: y, L: lCol - 20, Classe: classe,
 			Nom: abreger(nom, 30), Prefixe: prefixe, CX: x, CY: y - 9, NX: x + 22, PX: x + lCol - 24})
+		return &pa.Lignes[len(pa.Lignes)-1]
 	}
 	for i, v := range vlans {
-		ajouter(i, pal.classe(v), pal.libelle(v), pal.prefixes[v])
+		l := ajouter(i, pal.classe(v), pal.libelle(v), pal.prefixes[v])
+		if pal.noms[v] == "" && l.Prefixe == "" && q.admin() {
+			l.Lien, l.Nommer = "/ipam?vlan="+strconv.Itoa(v)+"#ajout-reseau", q.T("nommer dans l'IPAM ›")
+		}
 	}
 	if trunk {
 		ajouter(len(vlans), "trunk", q.T("trunk : plusieurs VLAN"), "")
@@ -333,6 +413,7 @@ type portFacade struct {
 	X, Y        float64
 	Num, Classe string
 	Aide        string
+	Lien        string // choisit l'appareil branché ("" : aucun)
 }
 
 // TX, TY : place du numéro.
@@ -349,7 +430,10 @@ var genresPortPhysique = map[string]bool{"": true, "6": true, "62": true, "69": 
 // facadeSwitch : façade d'un appareil relevé en SNMP ; nil s'il n'a pas de
 // ports relevés. État d'un port : ifOperStatus s'il est relevé (préréglage
 // « interfaces »), sinon allumé si un câble connu y est branché.
-func (c *Console) facadeSwitch(q *req, p *physique, a *appareilPhys, etats etatsAlertes) *facadeDessin {
+//
+// lien : adresse qui choisit un appareil ; un port où un appareil connu est
+// branché y mène (son câble est alors mis en valeur, SPEC § 255.8).
+func (c *Console) facadeSwitch(q *req, p *physique, a *appareilPhys, etats etatsAlertes, lien func(cle string) string) *facadeDessin {
 	ports := p.ports[a.machine]
 	if a.machine == "" || !a.gere || len(ports) == 0 {
 		return nil
@@ -424,6 +508,9 @@ func (c *Console) facadeSwitch(q *req, p *physique, a *appareilPhys, etats etats
 		}
 		if en != nil {
 			aide = append(aide, en.nom)
+			if lien != nil {
+				pf.Lien = lien(en.cle)
+			}
 		}
 		pf.Aide = strings.Join(aide, " · ")
 		f.Ports = append(f.Ports, pf)
