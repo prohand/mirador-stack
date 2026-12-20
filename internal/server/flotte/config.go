@@ -341,7 +341,7 @@ func (f *Flotte) config(w http.ResponseWriter, r *http.Request) {
 		// des services (SPEC § 197), les cartes de gestion (SPEC § 199) et
 		// les hôtes VMware (SPEC § 214.8).
 		if m.Type == "collecteur" {
-			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte, config.CapaciteBmc, config.CapaciteVSphere} {
+			for _, cle := range []string{config.CapaciteLeazone, config.CapaciteIpamPing, config.CapaciteExporteurs, config.CapaciteDecouverte, config.CapaciteBmc, config.CapaciteVSphere, config.CapaciteSauvegardesAPI} {
 				// Ici, la capacité porte le nom de la clé.
 				if ACapacite(capacitesDe(r), cle) {
 					continue

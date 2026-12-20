@@ -644,6 +644,38 @@ Series (job `vsphere`): `up`, `mirador_vsphere_info`,
 `mirador_invite_*` (common guest format),
 `mirador_releve_erreur{motif}` on failure.
 
+<a id="sauvegardes-api"></a>
+## Collector: backup servers (Veeam, Commvault)
+
+Collector page › Collection tab › **Backup servers** › “+ Read a backup
+server” (SPEC § 257). The server must first be a device attached to the
+collector.
+
+- **What is read**, through the REST API, **read-only**: each job (last
+  result, start and end time, next run, failure message, repository) and
+  the repositories (Veeam) or storage pools (Commvault): size, free
+  space, online or not. Jobs show up on **Backups** (like Proxmox Backup
+  Server): follow them to be warned of a failure or a delay. Never any
+  action.
+- **Veeam Backup & Replication** (version 12 or later): backup server
+  address, port **9419** (added if missing). Account: **“Veeam Backup
+  Viewer”** role.
+- **Commvault**: web server (Command Center) address, `https`. mirador
+  tries `/commandcenter/api`, then `/webconsole/api`. Account: **“View”**
+  role on the clients to follow.
+- **Results**: Veeam “Warning” counts as success (message kept); Commvault
+  “Completed w/ one or more errors” counts as failed (code 2).
+- **Certificate**: without a fingerprint, the first one seen is kept;
+  “Pin this certificate” fixes it. **Password**: encrypted, never shown.
+- **Interval**: 5 min by default (2 to 60 min). 10 servers at most.
+- **Alerts**: *SauvegardeAPIIllisible*, *DepotSauvegardePlein* (less than
+  10 % free), *DepotSauvegardeHorsLigne*, plus the followed-task rules.
+
+Series (job `sauvegardes_api`, label `logiciel`): `up`,
+`mirador_sauvapi_info`, `mirador_sauvapi_travaux`,
+`mirador_sauvapi_certificat_info`, `mirador_depot_octets`,
+`mirador_depot_en_ligne`, `mirador_tache_*`, `mirador_releve_erreur{motif}`.
+
 <a id="hyperv"></a>
 ## Windows agent: Hyper-V virtual machines
 

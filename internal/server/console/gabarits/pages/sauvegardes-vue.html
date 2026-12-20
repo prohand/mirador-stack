@@ -82,7 +82,7 @@
 
 {{if $d.Stockages}}<section class="carte"><h2>{{t "Stockage des sauvegardes"}}</h2>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th title="{{t "Dernière vérification des sauvegardes du datastore"}}">{{t "Vérification"}}</th><th title="{{t "Dernier nettoyage du datastore (garbage collection)"}}">{{t "Nettoyage"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
-{{range $d.Stockages}}<tr><td><strong>{{.Machine}} / {{.Nom}}</strong>{{if .S3}} <span class="pastille" title="{{t "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même"}}">{{t "cache S3"}}</span>{{end}}<br><small class="doux">{{"Proxmox Backup Server"}}</small></td>
+{{range $d.Stockages}}<tr><td><strong>{{.Machine}} / {{.Nom}}</strong>{{if .S3}} <span class="pastille" title="{{t "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même"}}">{{t "cache S3"}}</span>{{end}}<br><small class="doux">{{.Outil}}</small></td>
 <td><span class="pastille{{with .Classe}} {{.}}{{end}}">{{.Pct}} %</span> <small class="doux">{{if .S3}}{{t "cache local :"}} {{end}}{{.Utilise}} / {{.Total}}</small></td>
 <td>{{if .S3}}<span class="doux">{{t "sans objet (cache vidé par PBS)"}}</span>{{else if .PleinDans}}<span{{if .PleinBientot}} class="texte-erreur"{{end}}>{{.PleinDans}}</span>{{else}}<span class="doux">{{t "ne se remplit pas"}}</span>{{end}}</td>
 <td>{{template "entretien-sauvegarde" .Verif}}</td>

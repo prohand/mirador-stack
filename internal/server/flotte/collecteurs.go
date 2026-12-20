@@ -222,7 +222,7 @@ func configCollecteur(ctx context.Context, db *sql.DB, collecteur int64, saisie 
 	for _, n := range noms {
 		rattache[n] = true
 	}
-	for _, cle := range []string{"snmp", "sondes", config.CapaciteExporteurs, config.CapaciteBmc, config.CapaciteVSphere} {
+	for _, cle := range []string{"snmp", "sondes", config.CapaciteExporteurs, config.CapaciteBmc, config.CapaciteVSphere, config.CapaciteSauvegardesAPI} {
 		if brut, ok := m[cle]; ok {
 			var liste []map[string]any
 			if json.Unmarshal(brut, &liste) == nil {
@@ -419,7 +419,7 @@ func dechiffrerSecretsCollecteur(doc []byte, cle []byte) ([]byte, error) {
 	}
 	// Mots de passe des cartes de gestion (SPEC § 199) et des hôtes VMware
 	// (SPEC § 214.8), chiffrés de même.
-	for _, cle := range []string{config.CapaciteBmc, config.CapaciteVSphere} {
+	for _, cle := range []string{config.CapaciteBmc, config.CapaciteVSphere, config.CapaciteSauvegardesAPI} {
 		brutB, ok := c[cle]
 		if !ok {
 			continue

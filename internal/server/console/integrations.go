@@ -206,7 +206,7 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 	}
 	if avecSauvegardes && c.sauvegardesActif() {
 		d.Familles = append(d.Familles, familleIntegration{Titre: "Sauvegardes", Sous: "travaux et dernières réussites",
-			Cartes: c.cartesSauvegardes(q)})
+			Cartes: c.cartesSauvegardes(q, collecteurs, vues)})
 	}
 	d.Familles = append(d.Familles,
 		familleIntegration{Titre: "Adresses (IPAM)", Cartes: c.cartesAdresses(ctx, q, collecteurs, vues, agents)},
@@ -596,10 +596,10 @@ var outilsSauvegarde = []struct{ cle, outil, icone, aide string }{
 	{"pbs", "Proxmox Backup Server", "sauvegarde", "datastores et dernière sauvegarde de chaque VM, lus par l'agent sur le PBS"},
 	{"vzdump", "Proxmox VE", "base", "sauvegardes planifiées des VM et conteneurs (vzdump), lues par l'agent sur l'hôte"},
 	{"wsb", "Windows Server Backup", "ecran", "lu par l'agent Windows dans le journal d'événements"},
-	{"veeam", "Veeam", "sauvegarde", "Veeam Agent for Windows : lu par l'agent Windows dans le journal d'événements"},
+	{"veeam", "Veeam Agent", "sauvegarde", "Veeam Agent for Windows : lu par l'agent Windows dans le journal d'événements"},
 }
 
-func (c *Console) cartesSauvegardes(q *req) []carteIntegration {
+func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vueCollecte) []carteIntegration {
 	t := q.t
 	v := c.donneesVueSauvegardes(q)
 	type compte struct {
@@ -611,6 +611,13 @@ func (c *Console) cartesSauvegardes(q *req) []carteIntegration {
 	par := map[string]*compte{}
 	cleDe := func(outil string) string {
 		o := strings.ToLower(outil)
+		// Serveurs lus par leur API (SPEC § 257) : leurs propres cartes.
+		switch o {
+		case "veeam backup & replication":
+			return "veeam-br"
+		case "commvault":
+			return "commvault"
+		}
 		for _, x := range outilsSauvegarde {
 			if strings.Contains(o, strings.ToLower(x.outil)) || (x.cle == "veeam" && strings.Contains(o, "veeam")) {
 				return x.cle
@@ -673,7 +680,7 @@ func (c *Console) cartesSauvegardes(q *req) []carteIntegration {
 	for _, x := range outilsSauvegarde {
 		out = append(out, carte(x.cle, x.outil, x.icone, x.aide))
 	}
-	out = append(out, c.cartesSauvegardesAPI(q)...)
+	out = append(out, c.cartesSauvegardesAPI(q, cols, vues, carte)...)
 	if par["autres"] != nil {
 		out = append(out, carte("autres", q.T("Autres outils (restic, borg, signal curl…)"), "dossier", ""))
 	}
@@ -811,9 +818,9 @@ func (c *Console) cartesSources(ctx context.Context, q *req, cols []flotte.InfoM
 		if len(srcs) == 0 {
 			k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T("nginx, Apache, Caddy, Traefik : journaux d'accès lus par l'agent"), q.T("aucun journal lu")
 		} else {
-			k.Etat, k.Chiffre, k.Detail = "ok", q.Tf("%d journal(aux)", len(srcs)), q.Tf("%d machine(s)", len(hotes))
+			k.Etat, k.Chiffre, k.Detail = "ok", q.Tf("%d source(s)", len(srcs)), q.Tf("%d machine(s)", len(hotes))
 			if illisibles > 0 {
-				k.Etat, k.Cause = "attention", q.Tf("%d journal(aux) illisible(s)", illisibles)
+				k.Etat, k.Cause = "attention", q.Tf("%d source(s) illisible(s)", illisibles)
 				k.Couverte = true // JournalAccesIllisible prévient
 			}
 		}

@@ -19429,3 +19429,94 @@ fermeture par Bearer, nouveau jeton, 403 désactivé, suppression),
 `TestWebhookEntrantLimite` (429), `TestPageIntegrations` (familles,
 recherche, masquer), `TestSeriesIntegrations`, `TestMesureIntegrations` ;
 `TestClesTraduites` (anglais) ; suites existantes vertes.
+
+## 257. Veeam Backup & Replication et Commvault lus par leur API **[À valider]**
+
+Demande : « Veeam et Commvault c'est pas pour les webhooks mais pour les
+intégrer comme PBS ». Lus nativement, par le collecteur (modèle des hôtes
+VMware, § 214.8), en lecture seule.
+
+### 257.1 Réglage
+Page du collecteur › onglet Collecte › carte **Serveurs de sauvegarde** :
+équipement rattaché, logiciel (Veeam ou Commvault), adresse du LAN,
+utilisateur, mot de passe (chiffré, jamais réaffiché), empreinte du
+certificat (facultative, « Épingler » en un clic), intervalle (5 min par
+défaut, 2 à 60 min). 10 serveurs au plus par collecteur. Clé
+`sauvegardes_api` de la configuration, envoyée seulement à un collecteur
+qui annonce la capacité du même nom.
+
+### 257.2 Lecture
+- **Veeam B&R** (v12 et plus, API REST port 9419, révision `1.1-rev0`) :
+  `POST /api/oauth2/token` (jeton gardé jusqu'à son expiration),
+  `GET /api/v1/serverInfo`, `/api/v1/jobs/states`, `/api/v1/sessions`,
+  `/api/v1/backupInfrastructure/repositories/states`, `POST
+  /api/oauth2/logout` à l'arrêt. Travaux désactivés écartés.
+  « Warning » = réussi (message gardé), « Failed » = échec.
+- **Commvault** (Web Server, `/commandcenter/api` puis `/webconsole/api`) :
+  `POST Login` (mot de passe en base64, comme l'exige l'API), `GET
+  Job?jobFilter=Backup` (7 derniers jours), `GET StoragePool`, `POST
+  Logout` à l'arrêt. Une tâche = client · agent · sous-client.
+  « Completed w/ one or more errors » = code 2 (des fichiers manquent),
+  « Failed », « Killed » = 1, avertissements = réussi.
+- Sessions et dépôts : facultatifs (un compte aux droits plus étroits
+  donne au moins les travaux).
+
+### 257.3 Où ça arrive
+- Chaque travail devient une **tâche** (`mirador_tache_*`, source `veeam`
+  ou `commvault`) : page **Sauvegardes** (toujours reconnue comme
+  sauvegarde), « suivre » donne les règles des tâches (en échec, en
+  retard) ; page Tâches planifiées.
+- Dépôts et pools : bloc **Stockage des sauvegardes** (place, plein dans
+  N jours), à côté des datastores PBS.
+- Page **Intégrations** : cartes « Veeam Backup & Replication » et
+  « Commvault » (famille Sauvegardes) ; la carte « Veeam » d'avant devient
+  « Veeam Agent » (journal Windows).
+- Règles : `SauvegardeAPIIllisible` (30 min sans lecture), 
+  `DepotSauvegardePlein` (moins de 10 % libres, 30 min),
+  `DepotSauvegardeHorsLigne` (15 min, critique).
+
+### 257.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Collecteur plutôt que serveur | le serveur de sauvegarde est sur le LAN ; même modèle que vSphere (adresse du LAN contrôlée, épinglage) |
+| Format commun des tâches | page Sauvegardes, suivi, règles, rapport hebdomadaire : rien de nouveau à écrire ni à apprendre |
+| Client HTTP maison (bibliothèque standard) | pas de SDK : +76 Ko au binaire du collecteur |
+| Jeton gardé entre deux lectures | une connexion par heure environ, pas une toutes les 5 min dans les journaux du serveur |
+| Veeam « Warning » = réussi | avertissements fréquents et sans perte (CBT, quiesce) ; le message reste visible |
+| Commvault « errors » = échec (code 2) | des fichiers manquent dans la sauvegarde |
+
+### 257.5 Coût
+- Collecteur, une lecture sur les faux serveurs des tests (4 travaux) :
+  Veeam 0,32 ms, 119 Ko alloués ; Commvault 0,20 ms, 102 Ko. Toutes les
+  5 min : négligeable. Mémoire : une réponse lue à la fois, 16 Mio au plus.
+- Binaire du collecteur : 11 096 224 → 11 174 048 octets (+76 Ko).
+- Serveur : 3 requêtes instantanées par affichage de la page du
+  collecteur, seulement si des serveurs sont réglés ; 2 requêtes de plus
+  pour le bloc Stockage (un `or` dans les requêtes existantes).
+- Séries : par travail 4 à 6, par dépôt 3.
+
+### 257.6 Menaces
+- **Lecture seule** : seuls GET, plus la connexion et la déconnexion
+  (vérifié par test : aucun autre POST). Compte au rôle de lecture.
+- Mot de passe chiffré en base, déchiffré pour le collecteur seul, jamais
+  réaffiché ; changer l'adresse ou l'utilisateur oblige à le ressaisir
+  (sinon on pourrait l'envoyer vers une autre machine).
+- Adresse du LAN seulement (contrôlée à chaque connexion), pas de proxy,
+  pas de redirection ; certificat épinglé, ou premier vu gardé (un
+  autre certificat ensuite est refusé avant l'envoi du mot de passe).
+- Réponses bornées (16 Mio), textes nettoyés et coupés (nom 120, message
+  300 caractères) ; une panique devient une erreur.
+- Séries des § 256 (`mirador_webhook_*`, `mirador_integration_*`)
+  ajoutées aux noms réservés au serveur : un agent ne peut pas les imiter.
+- **À confirmer sur de vrais serveurs** : la forme des réponses vient de
+  la documentation des deux API (pas de serveur Veeam ni Commvault ici).
+  Commandes de test dans l'aide (`docs/aide.md#sauvegardes-api`).
+
+### 257.7 Tests
+`TestVeeam`, `TestCommvault` (deux chemins d'API), `TestEchecs`
+(identifiants, empreinte avant envoi, secret non déchiffré),
+`TestSeries`, `TestCodeCommvault` (collecteur) ;
+`TestSauvegardesAPICollecteur` (capacité, déchiffrement, équipement
+détaché) ; `TestSauvegardesAPIInterface` (ajout, port 9419, mot de passe
+jamais affiché, épinglage, page Sauvegardes, Stockage, Intégrations,
+retrait), `TestTextesMotifsSauvAPI` ; règles comptées ; suites vertes.

@@ -524,6 +524,21 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Adresse du LAN seulement. Créer sur l'hôte un compte local avec le rôle « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le certificat n'est pas vérifié : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#vsphere"}}</small>
 </form>{{end}}
+{{/* Formulaire d'un serveur de sauvegarde (SPEC § 257) : ajout (S nil) ou modification (S : la ligne ; équipement et logiciel fixés). */}}
+{{define "form-sauvapi"}}{{$s := .S}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sauvapi">
+<div class="ligne">
+{{if $s}}<input type="hidden" name="machine" value="{{$s.Machine}}"><input type="hidden" name="logiciel" value="{{$s.Logiciel}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+<label>{{t "Logiciel"}} <select name="logiciel"><option value="veeam">{{"Veeam Backup & Replication"}}</option><option value="commvault">{{"Commvault"}}</option></select></label>{{end}}
+<label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"192.168.1.40:9419"}}" spellcheck="false" value="{{if $s}}{{$s.Adresse}}{{end}}"></label>
+<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="5m" value="{{if $s}}{{$s.IntervalleSaisie}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Utilisateur (lecture seule)"}} <input name="utilisateur" required size="20" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{"DOMAINE\\mirador"}}" value="{{if $s}}{{$s.Utilisateur}}{{end}}"></label>
+<label>{{t "Mot de passe"}} <input name="mot_de_passe" type="password" size="20" maxlength="128" autocomplete="new-password" spellcheck="false" {{if $s}}placeholder="{{t "vide = garder"}}"{{else}}required{{end}}></label>
+<label>{{t "Empreinte SHA-256 du certificat (facultatif)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $s}}{{$s.Empreinte}}{{end}}"></label>
+</div>
+<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
+<small class="aide">{{t "Adresse du LAN seulement. Veeam : serveur de sauvegarde, port 9419 (ajouté si absent), compte au rôle « Backup Viewer ». Commvault : serveur web (Command Center), compte au rôle « View ». Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le premier certificat vu est gardé : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#sauvegardes-api"}}</small>
+</form>{{end}}
 {{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">
 {{if $e}}<input type="hidden" name="machine" value="{{$e.Machine}}"><input type="hidden" name="nom" value="{{$e.Nom}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>

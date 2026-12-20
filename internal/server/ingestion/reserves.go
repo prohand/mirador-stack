@@ -36,6 +36,8 @@ var prefixesReserves = []string{
 	"mirador_go_",                    // ramasse-miettes du serveur (SPEC § 237)
 	"mirador_service_",               // état des applications (SPEC § 50)
 	"mirador_ssh_",                   // adresses SSH nouvelles (l'agent envoie mirador_logs_ssh_*)
+	"mirador_webhook_",               // alertes des webhooks entrants (SPEC § 256)
+	"mirador_integration_",           // état des intégrations (SPEC § 256)
 }
 
 // nomsReservesServeur : noms isolés écrits par le serveur, dans des familles

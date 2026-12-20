@@ -60,6 +60,8 @@ type vueCollecte struct {
 	Bmc vueBmc
 	// VSphere : carte « Hôtes VMware » (ESXi, vCenter ; SPEC § 214.8).
 	VSphere vueVSphere
+	// SauvAPI : carte « Serveurs de sauvegarde » (Veeam, Commvault ; SPEC § 257).
+	SauvAPI vueSauvAPI
 	// Pour refaire le détail du syslog dans une autre langue (enLangue).
 	syslogEcoute  string
 	syslogRegle   bool
@@ -192,6 +194,7 @@ func (c *Console) collecteDe(ctx context.Context, col flotte.InfoMachine, eqs []
 	v.Exporteurs = c.exporteursDe(ctx, col, cfgCol, t)
 	v.Bmc = c.bmcDe(ctx, col, cfgCol, t)
 	v.VSphere = c.vsphereDe(ctx, col, cfgCol, t)
+	v.SauvAPI = c.sauvAPIDe(ctx, col, cfgCol, t)
 
 	// UniFi : état du contrôleur.
 	if n.UniFi != nil {

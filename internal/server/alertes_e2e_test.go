@@ -67,8 +67,9 @@ func TestAlertesDeBoutEnBout(t *testing.T) {
 	// 209 : + Inhabituel et InhabituelBas (habitudes, SPEC § 190) ;
 	// 216 : + LienPlusLent (schéma réseau, SPEC § 214.6) ;
 	// 222 : + 5 règles du trafic web (SPEC § 219, lot 3) ;
-	// 226 : + 3 règles des webhooks entrants et IntegrationEnErreur (SPEC § 256).
-	if code != 0 || !strings.Contains(sortie, "226 règle(s), 223 active(s)") {
+	// 226 : + 3 règles des webhooks entrants et IntegrationEnErreur (SPEC § 256) ;
+	// 229 : + 3 règles des serveurs de sauvegarde (SPEC § 257).
+	if code != 0 || !strings.Contains(sortie, "229 règle(s), 226 active(s)") {
 		t.Fatalf("après import :\n%s", sortie)
 	}
 	if code, sortie = commande("regle-desactiver", "TemperatureElevee"); code != 0 {

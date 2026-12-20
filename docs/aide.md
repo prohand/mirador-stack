@@ -667,6 +667,54 @@ Séries (job `vsphere`) : `up`, `mirador_vsphere_info`,
 `mirador_invite_*` (format commun des invités),
 `mirador_releve_erreur{motif}` en cas d'échec.
 
+<a id="sauvegardes-api"></a>
+## Collecteur : serveurs de sauvegarde (Veeam, Commvault)
+
+Page du collecteur › onglet Collecte › **Serveurs de sauvegarde** ›
+« + Lire un serveur de sauvegarde » (SPEC § 257). Le serveur doit
+d'abord être un équipement rattaché au collecteur.
+
+- **Ce qui est lu**, par l'API REST, en **lecture seule** :
+  - chaque travail : dernier résultat, heure de début et de fin,
+    prochaine heure prévue, message d'échec, dépôt ;
+  - les dépôts (Veeam) ou pools de stockage (Commvault) : taille, place
+    libre, en ligne ou non.
+
+  Les travaux arrivent dans **Sauvegardes** (comme Proxmox Backup
+  Server) : les suivre pour être prévenu d'un échec ou d'un retard. Les
+  dépôts sont dans le bloc « Stockage des sauvegardes ». Jamais d'action :
+  ni lancement, ni arrêt, ni réglage.
+- **Veeam Backup & Replication** (version 12 ou plus) : adresse du
+  serveur de sauvegarde, port **9419** (ajouté si absent). Compte : rôle
+  **« Veeam Backup Viewer »** (Menu › Utilisateurs et rôles).
+- **Commvault** : adresse du serveur web (Command Center), en `https`.
+  mirador essaie `/commandcenter/api`, puis `/webconsole/api`. Compte :
+  rôle **« View »** sur les clients à suivre.
+- **Résultats** : Veeam « Warning » compte comme réussi (message gardé) ;
+  Commvault « Completed w/ one or more errors » compte comme en échec
+  (code 2 : des fichiers manquent).
+- **Certificat** : sans empreinte, le premier vu est gardé ; « Épingler
+  ce certificat » le fixe.
+- **Mot de passe** : chiffré sur le serveur, jamais réaffiché.
+- **Intervalle** : 5 min par défaut (2 à 60 min). 10 serveurs au plus.
+- **Alertes** : *SauvegardeAPIIllisible* (30 min sans lecture),
+  *DepotSauvegardePlein* (moins de 10 % libres), *DepotSauvegardeHorsLigne* ;
+  et les règles des tâches suivies (en échec, en retard).
+- Un collecteur avec `MIRADOR_SONDES=non` ne lit aucun serveur.
+
+Pour tester l'accès depuis la machine du collecteur (remplacer adresse et
+compte ; le mot de passe est demandé, il ne reste pas dans l'historique) :
+
+```bash
+curl -sk -H 'x-api-version: 1.1-rev0' --data-urlencode grant_type=password --data-urlencode username=LECTURE --data-urlencode "password=$(read -rsp 'Mot de passe : ' p; echo "$p")" https://192.168.1.40:9419/api/oauth2/token | head -c 200
+```
+
+Séries (job `sauvegardes_api`, étiquette `logiciel`) : `up`,
+`mirador_sauvapi_info`, `mirador_sauvapi_travaux`,
+`mirador_sauvapi_certificat_info`, `mirador_depot_octets`,
+`mirador_depot_en_ligne`, `mirador_tache_*` (format commun des tâches),
+`mirador_releve_erreur{motif}` en cas d'échec.
+
 <a id="hyperv"></a>
 ## Agent Windows : machines virtuelles Hyper-V
 

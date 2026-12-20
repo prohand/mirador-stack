@@ -103,8 +103,6 @@
   "nginx, Apache, Caddy, Traefik : journaux d'accès lus par l'agent": "nginx, Apache, Caddy, Traefik: access logs read by the agent",
   "module désactivé": "module disabled",
   "aucun journal lu": "no log read",
-  "%d journal(aux)": "%d log(s)",
-  "%d journal(aux) illisible(s)": "%d unreadable log(s)",
   "Application (push)": "App (push)",
   "Webhook sortant": "Outgoing webhook",
   "bot dans un groupe, bouton « Acquitter »": "bot in a group, “Acknowledge” button",
@@ -220,5 +218,6 @@
   "format inconnu": "unknown format",
   "nom trop long (60 caractères au plus)": "name too long (60 characters at most)",
   "fin automatique : de 5 min à 7 jours, ou jamais": "automatic end: from 5 min to 7 days, or never",
-  "webhook inconnu": "unknown webhook"
+  "webhook inconnu": "unknown webhook",
+  "%d source(s) illisible(s)": "%d unreadable source(s)"
 }

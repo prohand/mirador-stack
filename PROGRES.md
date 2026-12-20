@@ -4082,6 +4082,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   (toutes les 2 min) ; CSS +1,1 Ko compressé, JS inchangé. Objectifs
   inchangés ✅.
 
+## Veeam et Commvault lus par leur API (SPEC § 257) **[À valider]**
+
+- Collecteur : API REST de Veeam B&R (v12+, port 9419) et de Commvault,
+  lecture seule, compte chiffré, certificat épinglé.
+- Chaque travail devient une tâche : page Sauvegardes, suivi, règles
+  d'échec et de retard ; dépôts et pools dans « Stockage ».
+- 3 règles : serveur illisible, dépôt presque plein, dépôt hors ligne.
+- Mesures : une lecture 0,2 à 0,3 ms et ~110 Ko alloués toutes les 5 min ;
+  collecteur +76 Ko. Objectifs inchangés ✅.
+- À confirmer sur de vrais serveurs (forme des réponses tirée de la doc).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
