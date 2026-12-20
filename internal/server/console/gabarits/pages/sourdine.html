@@ -1,6 +1,13 @@
 {{define "contenu"}}
 <h1>{{t "Silences et maintenances"}}</h1>
 {{template "onglets-alertes" "sourdine"}}
+{{/* Calendrier du mois (SPEC § 248.5) : maintenances et silences. */}}{{with .D.Cal}}<details class="carte section-surveillance calendrier" id="calendrier" data-memoire-ouvert="calendrier" data-ouvrir><summary><h2>{{t "Calendrier"}}</h2> <span class="pastille">{{.Titre}}</span>{{if .NbMaint}} <span class="pastille cal-maint">{{.NbMaint}} {{accord .NbMaint "maintenance(s)"}}</span>{{end}}{{if .NbSilences}} <span class="pastille cal-silence">{{.NbSilences}} {{accord .NbSilences "silence(s)"}}</span>{{end}}</summary>
+<nav class="cal-nav"><a class="bouton secondaire petit" href="/mute?mois={{.Precedent}}#calendrier" aria-label="{{t "Mois précédent"}}">‹</a>{{if not .EstCeMois}}<a class="bouton secondaire petit" href="/mute#calendrier">{{t "Ce mois-ci"}}</a>{{end}}<a class="bouton secondaire petit" href="/mute?mois={{.Suivant}}#calendrier" aria-label="{{t "Mois suivant"}}">›</a></nav>
+<div class="cal-grille" role="table" aria-label="{{.Titre}}"><div class="cal-ligne cal-tete" role="row">{{range .JoursSemaine}}<span role="columnheader">{{.}}</span>{{end}}</div>
+{{range .Semaines}}<div class="cal-ligne" role="row">{{range .}}<div class="cal-jour{{if .HorsMois}} hors{{end}}{{if .Aujourdhui}} aujourdhui{{end}}" role="cell"><b>{{.Num}}</b>{{range .Elements}}<a class="cal-el {{.Classe}}{{if .EnCours}} en-cours{{end}}" href="{{.Lien}}" title="{{.Titre}}"><span>{{.Heure}}</span> {{.Texte}}</a>{{end}}{{if .Plus}}<small class="doux">+{{.Plus}}</small>{{end}}</div>{{end}}</div>{{end}}
+</div>
+<p class="sous"><span class="cal-el maint">{{t "maintenance"}}</span> <span class="cal-el silence">{{t "silence"}}</span> · {{t "« … » : commencée la veille ou avant. Silences en cours ou à venir seulement. Clic : modifier."}}</p>
+</details>{{end}}
 <section class="carte"><h2>{{t "Silences en cours ou à venir"}}</h2>
 {{if .D.Silences}}<div class="defile"><table><thead><tr><th>{{t "Sélecteur"}}</th><th>{{t "Début"}}</th><th>{{t "Fin"}}</th><th>{{t "Auteur"}}</th><th>{{t "Commentaire"}}</th><th></th></tr></thead><tbody>
 {{range .D.Silences}}<tr{{if eq $.D.Modif (printf "silence:%d" .ID)}} class="en-modification"{{end}}><td><code>{{.Selecteur}}</code></td><td>{{date .Debut}}</td><td>{{date .Fin}}{{if .Long}} <span class="pastille attention" title="{{t "Un silence oublié cache des pannes : vérifier qu'il sert encore."}}">{{tf "long : %d j" .Jours}}</span>{{end}}</td><td>{{.Auteur}}</td><td>{{.Commentaire}}</td>

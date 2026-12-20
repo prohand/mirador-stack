@@ -3973,3 +3973,27 @@ table.table-majsys > tbody > tr.majsys-suite > td { padding: 2px 12px 16px; }
 .frise-machine .frise-barres rect.c-coupure { fill: var(--pale); }
 .frise-machine .frise-barres rect.c-changement { fill: var(--info); }
 .frise-machine .frise-barres rect.c-redemarrage { fill: var(--attention-trait); }
+
+/* Calendrier des silences et maintenances (SPEC § 248.5). Sur téléphone,
+   les jours sans rien sont cachés : la grille devient une liste. */
+.calendrier .cal-nav { display: flex; gap: 6px; margin: 10px 0; }
+.cal-grille { display: grid; gap: 4px; }
+.cal-ligne { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-tete span { font-size: 12px; color: var(--pale); text-align: center; }
+.cal-jour { min-height: 74px; padding: 4px 6px; border: 1px solid var(--bord-doux); border-radius: 8px; background: var(--carte); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal-jour > b { font-size: 12px; font-weight: 600; color: var(--pale); }
+.cal-jour.hors { opacity: .5; }
+.cal-jour.aujourdhui { border-color: var(--info); box-shadow: inset 0 0 0 1px var(--info); }
+.cal-jour.aujourdhui > b { color: var(--info); }
+.cal-el { display: block; font-size: 11.5px; line-height: 1.35; padding: 1px 5px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; color: var(--texte); border-left: 3px solid; }
+.cal-el span { font-variant-numeric: tabular-nums; color: var(--pale); }
+.cal-el.maint { border-left-color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }
+.cal-el.silence { border-left-color: var(--attention-trait); background: color-mix(in srgb, var(--attention-trait) 14%, transparent); }
+.cal-el.en-cours { font-weight: 600; }
+p.sous .cal-el { display: inline-block; }
+@media (max-width: 760px) {
+  .cal-tete { display: none; }
+  .cal-ligne { grid-template-columns: 1fr; }
+  .cal-jour { min-height: 0; }
+  .cal-jour:not(:has(.cal-el)) { display: none; }
+}

@@ -462,6 +462,8 @@ type donneesSourdine struct {
 	// ComposeLus : conteneurs dont les dépendances Compose sont connues.
 	DepConteneurs string
 	ComposeLus    int
+	// Cal : calendrier du mois (SPEC § 248.5).
+	Cal calendrier
 }
 
 func (c *Console) pageSourdine(q *req) {
@@ -475,6 +477,7 @@ func (c *Console) pageSourdine(q *req) {
 	for _, m := range mts {
 		d.Maintenances = append(d.Maintenances, decrireMaintenanceL(q.l, m, q.t))
 	}
+	d.Cal = calendrierL(q.l, q.r.URL.Query().Get("mois"), d.Silences, mts, q.t)
 	d.Inhibitions, e[2] = notif.ListerInhibitions(ctx, c.db)
 	d.Dependances, e[3] = notif.ListerDependances(ctx, c.db)
 	var rs []alertes.Regle

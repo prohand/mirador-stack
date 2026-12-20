@@ -230,6 +230,29 @@ func (r *Recurrence) Prochaine(t time.Time) (debut, fin time.Time) {
 	return
 }
 
+// Fenetres : fenêtres (début, fin) qui touchent [debut, fin), dans l'ordre,
+// max au plus (calendrier de la page Silences, SPEC § 248.5).
+func (r *Recurrence) Fenetres(debut, fin time.Time, max int) [][2]time.Time {
+	loc, err := time.LoadLocation(r.Fuseau)
+	if err != nil || !fin.After(debut) {
+		return nil
+	}
+	var out [][2]time.Time
+	dl := debut.In(loc)
+	jours := int(fin.Sub(debut)/(24*time.Hour)) + 1
+	for k := -7; k <= jours && len(out) < max; k++ {
+		d := r.fenetre(dl.AddDate(0, 0, k), loc)
+		if !r.commence(d) {
+			continue
+		}
+		f := d.Add(time.Duration(r.Duree))
+		if f.After(debut) && d.Before(fin) {
+			out = append(out, [2]time.Time{d, f})
+		}
+	}
+	return out
+}
+
 // Texte : « chaque dim à 03:00 pendant 2h », « chaque jour à … »,
 // « le 1 de chaque mois à … ».
 func (r *Recurrence) Texte() string {

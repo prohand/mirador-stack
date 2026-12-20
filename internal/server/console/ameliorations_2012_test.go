@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/notif"
 )
 
 // Notes libres d'une machine (demande du 20/12, SPEC § 248.1) : écrites par
@@ -164,5 +167,51 @@ func TestFriseMachine(t *testing.T) {
 	}
 	if _, page, _ := b.get(adm, "/machines/calme"); strings.Contains(page, `id="frise-machine"`) {
 		t.Error("frise vide affichée")
+	}
+}
+
+// Calendrier (SPEC § 248.5) : maintenance récurrente placée chaque jour
+// voulu, fenêtre qui passe minuit sur deux jours, silence en cours, grille du
+// lundi au dimanche, mois borné à ±2 ans.
+func TestCalendrier(t *testing.T) {
+	loc := fuseau.Load()
+	maintenant := time.Date(2026, 12, 20, 10, 0, 0, 0, loc) // dimanche
+	rec := &notif.Recurrence{Rythme: "semaine", Jours: []string{"dim"}, Heure: "23:00", Duree: alertes.Duree(2 * time.Hour), Fuseau: loc.String()}
+	if err := rec.Valider(); err != nil {
+		t.Fatal(err)
+	}
+	maints := []notif.Maintenance{{ID: 1, Cible: "machine:nas", Recurrence: rec}}
+	sil := []notif.Silence{{ID: 2, Selecteur: `{instance="web1",alertname="CpuEleve"}`, Debut: maintenant.Add(-time.Hour), Fin: maintenant.Add(time.Hour)}}
+	c := calendrierL("fr", "", sil, maints, maintenant)
+	if c.Titre != "décembre 2026" || len(c.Semaines) != 5 || c.Semaines[0][0].Num != 30 || !c.Semaines[0][0].HorsMois {
+		t.Fatalf("grille : %s, %d semaines, premier jour %d", c.Titre, len(c.Semaines), c.Semaines[0][0].Num)
+	}
+	// Dimanche 20/12 : maintenance de 23:00 et silence en cours ; lundi 21 : suite « … ».
+	dim, lun := c.Semaines[2][6], c.Semaines[3][0]
+	if dim.Num != 20 || !dim.Aujourdhui || len(dim.Elements) != 2 {
+		t.Fatalf("dimanche 20 : %+v", dim)
+	}
+	var vuMaint, vuSilence bool
+	for _, e := range dim.Elements {
+		vuMaint = vuMaint || (e.Classe == "maint" && e.Heure == "23:00" && e.Texte == "nas")
+		vuSilence = vuSilence || (e.Classe == "silence" && e.EnCours && e.Texte == "web1 · CpuEleve")
+	}
+	if !vuMaint || !vuSilence {
+		t.Errorf("dimanche 20 : %+v", dim.Elements)
+	}
+	if lun.Num != 21 || len(lun.Elements) != 1 || lun.Elements[0].Heure != "…" {
+		t.Errorf("lundi 21 (fin de la fenêtre de la veille) : %+v", lun.Elements)
+	}
+	// Grille du lundi 30/11 au dimanche 03/01 : dimanches 29/11 (fin le
+	// 30 à 01:00), 6, 13, 20, 27/12 et 03/01.
+	if c.NbMaint != 6 {
+		t.Errorf("fenêtres de maintenance comptées : %d, 6 attendues", c.NbMaint)
+	}
+	// Mois hors bornes : mois courant.
+	if c := calendrierL("en", "2031-01", nil, nil, maintenant); c.Titre != "December 2026" {
+		t.Errorf("mois borné : %s", c.Titre)
+	}
+	if c := calendrierL("fr", "2027-02", nil, nil, maintenant); c.Titre != "février 2027" || c.Semaines[0][0].Num != 1 {
+		t.Errorf("février 2027 : %s, premier %d", c.Titre, c.Semaines[0][0].Num)
 	}
 }
