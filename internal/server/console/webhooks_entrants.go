@@ -116,7 +116,11 @@ func (c *Console) servirHook(w http.ResponseWriter, r *http.Request) {
 	if change {
 		c.ecrireAlertesEntrantes(ctx, t)
 	}
-	_, _ = io.WriteString(w, "OK\n"+strings.Join(effets, "\n")+"\n")
+	// Réponse : un compte seulement (rien du message n'est renvoyé ; le
+	// détail est sur la page du webhook, « Derniers messages »).
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = io.WriteString(w, "OK "+strconv.Itoa(len(effets))+"\n")
 }
 
 // ecrireAlertesEntrantes : séries des alertes reçues, écrites tout de suite
