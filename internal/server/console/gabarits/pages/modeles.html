@@ -25,7 +25,7 @@
 <div class="defile"><table class="matrice"><thead><tr><th>{{t "Modèle"}}</th>{{range $d.Groupes}}<th>{{.}}</th>{{end}}<th>{{t "Machines"}}</th></tr></thead><tbody>
 {{range $d.Catalogue}}{{$mod := .M}}<tr><td><a href="#{{$mod.Nom}}"><strong>{{$mod.Titre}}</strong></a>{{if $mod.Perso}} <small>({{t "personnel"}})</small>{{end}}</td>
 {{range .Cases}}<td><input type="checkbox" name="a" value="{{.Groupe}}|{{$mod.Nom}}" aria-label="{{tf `%s pour le groupe %s` $mod.Titre .Groupe}}" {{if .Coche}}checked{{end}} {{if not $.Admin}}disabled{{end}}></td>{{end}}
-<td><small>{{.NbMach}}{{if .NbDetec}} · <span class="pastille attention" title="{{t "Détecté sans être appliqué"}}">★ {{.NbDetec}}</span>{{end}}</small></td></tr>{{end}}
+<td><small>{{.NbMach}}{{if .NbDetec}} · <span class="pastille attention" title="{{t "Détecté sans être appliqué"}}">{{.NbDetec}} {{accord .NbDetec "détectée(s)"}}</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>
 {{if $.Admin}}<div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
 </form>{{else}}<p class="vide">{{t "Aucun groupe : en créer dans"}} <a href="/settings/sites">{{t "Réglages › Sites, types et groupes"}}</a>{{t ", ou cocher les modèles sur la page de chaque machine."}}</p>{{end}}

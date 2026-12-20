@@ -66,6 +66,16 @@ func switchSimule() fauxNAS {
 		f.pdu(oidDot1qFdbPort+idx, gosnmp.Integer, 4)
 		f.pdu(oidDot1qFdbStatus+idx, gosnmp.Integer, 3)
 	}
+	// VLAN des ports (Q-BRIDGE) : ports 1 et 3 en accès VLAN 10, port 4
+	// trunk (VLAN 1 non tagué, 10 et 20 tagués), port 2 sans PVID lu.
+	for _, p := range [][2]int{{1, 10}, {3, 10}, {4, 1}} {
+		f.pdu(oidDot1qPvid+"."+strconv.Itoa(p[0]), gosnmp.Gauge32, uint(p[1]))
+	}
+	f.pdu(oidDot1qStaticEgress+".1", gosnmp.OctetString, []byte{0x10})                // port 4
+	f.pdu(oidDot1qStaticNonTags+".1", gosnmp.OctetString, []byte{0x10})               // non tagué
+	f.pdu(oidDot1qStaticEgress+".10", gosnmp.OctetString, []byte{0x80 | 0x20 | 0x10}) // ports 1, 3, 4
+	f.pdu(oidDot1qStaticNonTags+".10", gosnmp.OctetString, []byte{0x80 | 0x20})       // 1 et 3 non tagués
+	f.pdu(oidDot1qStaticEgress+".20", gosnmp.OctetString, []byte{0x10})               // port 4 tagué
 	return f
 }
 
@@ -95,9 +105,11 @@ func TestTopologieStandard(t *testing.T) {
 			"source=lldp,ifIndex=2,ifName=Port 2,chassis=24:5a:4c:09:09:09,port=8,port_desc=Port 8,nom=usw-lite-8,adresse= = 1",
 			"source=cdp,ifIndex=3,ifName=Port 3,chassis=cisco-2960,port=GigabitEthernet0/1,port_desc=,nom=cisco-2960,adresse=192.168.1.4 = 1",
 		},
-		"mirador_topo_mac_info":  {"ifIndex=1,ifName=Port 1,mac=bc:24:11:aa:bb:cc,vlan=10 = 1"},
-		"mirador_topo_port_macs": {"ifIndex=1,ifName=Port 1 = 1", "ifIndex=4,ifName=Port 4 = 40"},
-		"mirador_topo_incomplet": {" = 0"},
+		"mirador_topo_mac_info":    {"ifIndex=1,ifName=Port 1,mac=bc:24:11:aa:bb:cc,vlan=10 = 1"},
+		"mirador_topo_port_macs":   {"ifIndex=1,ifName=Port 1 = 1", "ifIndex=4,ifName=Port 4 = 40"},
+		"mirador_topo_incomplet":   {" = 0"},
+		"mirador_topo_port_vlan":   {"ifIndex=1,ifName=Port 1,vlan=10 = 1", "ifIndex=3,ifName=Port 3,vlan=10 = 1", "ifIndex=4,ifName=Port 4,vlan=1 = 1"},
+		"mirador_topo_port_tagues": {"ifIndex=4,ifName=Port 4 = 2"},
 	}
 	for nom, att := range attendus {
 		g := series(b, nom)
@@ -198,6 +210,11 @@ func TestCoutTopologie(t *testing.T) {
 		f.pdu(oidLldpRem+".5.0."+n+".1", gosnmp.OctetString, []byte{0x02, 0, 0, 0, 0, byte(i)})
 		f.pdu(oidLldpRem+".7.0."+n+".1", gosnmp.OctetString, []byte("eth0"))
 		f.pdu(oidLldpRem+".9.0."+n+".1", gosnmp.OctetString, []byte("voisin-"+n))
+		f.pdu(oidDot1qPvid+"."+n, gosnmp.Gauge32, uint(10+i%4*10))
+	}
+	for v := 10; v <= 40; v += 10 { // 4 VLAN, ports 1 à 48 membres
+		f.pdu(oidDot1qStaticEgress+"."+strconv.Itoa(v), gosnmp.OctetString, []byte{255, 255, 255, 255, 255, 255})
+		f.pdu(oidDot1qStaticNonTags+"."+strconv.Itoa(v), gosnmp.OctetString, []byte{0x11, 0x11, 0x11, 0x11, 0x11, 0x11})
 	}
 	for i := 0; i < 1000; i++ {
 		idx := ".1.0.0.0.0." + strconv.Itoa(i/250) + "." + strconv.Itoa(i%250)

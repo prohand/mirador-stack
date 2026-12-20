@@ -57,6 +57,9 @@ type Collecteur struct {
 	// VSphere : hôtes VMware ESXi (ou vCenter) lus par l'API vSphere en
 	// lecture seule (SPEC § 214.8).
 	VSphere []VSphere `json:"vsphere,omitempty"`
+	// SauvegardesAPI : serveurs Veeam Backup & Replication et Commvault lus
+	// par leur API REST en lecture seule (SPEC § 257).
+	SauvegardesAPI []SauvegardeAPI `json:"sauvegardes_api,omitempty"`
 	// Decouverte : ports courants essayés sur les appareils du LAN (SPEC
 	// § 197), posé par le serveur. nil : coupée (défaut).
 	Decouverte *Decouverte `json:"decouverte,omitempty"`
@@ -557,6 +560,9 @@ func (c *Collecteur) Valider() error {
 		return err
 	}
 	if err := validerBmc(c.Bmc, connus); err != nil {
+		return err
+	}
+	if err := validerSauvegardesAPI(c.SauvegardesAPI, connus); err != nil {
 		return err
 	}
 	if err := validerVSphere(c.VSphere, connus); err != nil {

@@ -3970,6 +3970,129 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
     `sysctl net.ipv4.ping_group_range` (doit couvrir le groupe du service,
     comme pour les sondes ping).
 
+## Design : douze retouches (SPEC § 249) **[À valider]**
+
+- Téléphone : barre « Admin jusqu'à » sur une ligne, titre 24 px, boutons
+  d'en-tête derrière « ⋯ », bandeau de la vue d'ensemble compact, en-tête
+  de la fiche machine rangé (nom + état, puis ligne « à faire »).
+- Ordinateur : « En attente » replié en une ligne, cases à zéro neutres,
+  filtres des Machines sur une barre + recherche dès la frappe, tuiles en
+  problème avec trait coloré, boutons des sondes, liens de données sans
+  soulignement.
+- Sondes pas encore essayées : case à part, plus de « Tout va bien » sur
+  un groupe jamais essayé.
+- Mesures : CSS +1,2 Ko compressé (71,9 Ko), JS +2,5 Ko ; serveur : rien
+  en mémoire, aucune requête en plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : téléphone (vue d'ensemble, « ⋯ », fiche
+  machine) ; page Machines : taper un nom, la liste se filtre seule.
+
+## Design : huit retouches de plus + « à valider » (SPEC § 250) **[À valider]**
+
+- Tableaux : compteur juste ; Sauvegardes : trait coloré au lieu du fond
+  rose ; Audit : catégories en gris ; Logs : filtres en segments.
+- Éléments : une recherche (nom, état, machine liée…), noms sur une
+  ligne, colonne Étiquettes seulement si utile.
+- Règles : trois parties (À regarder, Mes règles, Modèles fournis),
+  groupes repliés en liste.
+- Recherche dès la frappe aussi sur Règles, Éléments, Audit.
+- « À valider » : plus compté sur un collecteur (rien à valider sur sa
+  fiche) ; la pastille ouvre « Surveillance et modèles ».
+- Mesures : CSS +0,4 Ko compressé (72,3 Ko), JS +0,5 Ko ; serveur : rien
+  en mémoire, aucune requête en plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : la tuile du collecteur n'affiche plus
+  « 1 à valider » après mise à jour du serveur.
+
+## Design : neuf retouches, 3e série (SPEC § 251) **[À valider]**
+
+- Fiche d'un collecteur : « Collecteur 0.3.0 » au lieu de « Agent ».
+- Tâches planifiées : trait coloré au lieu du fond rose, cases à 0
+  neutres, lignes moins hautes (repères en une ligne de texte).
+- Applications : liens comme ailleurs ; Sécurité : réglages aérés.
+- Téléphone : points gris à 0, « ⋯ » sur les Logs, recherches et choix
+  « Toutes / En problème » pleine largeur.
+- Mesures : CSS +0,9 Ko compressé (73,2 Ko), JS +48 octets ; serveur :
+  rien de plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : Tâches planifiées (ordinateur), Logs
+  et Sondes au téléphone.
+
+## Design : huit retouches, 4e série (SPEC § 252) **[À valider]**
+
+- Téléphone : cases en pastilles sur toutes les pages (Machines,
+  Conteneurs, Applications, IPAM, Schéma, vue d'ensemble).
+- Conteneurs : bandeau plus court au téléphone ; fiche machine :
+  « 3 paquets », « À redémarrer », « partition / ».
+- IPAM : une seule recherche (à la frappe) ; IPAM et Schéma : trait
+  coloré au lieu du chiffre coloré.
+- Modèles : « 3 détectées » ; Compte : bouton « Changer » court.
+- Mesures : CSS +0,5 Ko compressé (73,7 Ko), JS inchangé ; serveur :
+  rien de plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : Machines et Conteneurs au téléphone,
+  recherche de l'IPAM.
+
+## Apparences au choix : Ardoise, Sobre, Éditorial (SPEC § 253) **[À valider]**
+
+- « Mon compte › Apparence » : Classique (par défaut), Ardoise, Sobre ou
+  Éditorial ; chacune a sa version de nuit (Jour / Nuit / Auto inchangés).
+- Migration 0067 : colonne `apparence` des comptes.
+- Contrastes vérifiés par test (4,5:1) pour chaque apparence, jour et nuit.
+- Mesures : CSS +5,0 Ko compressé (78,7 Ko, mis en cache), JS inchangé ;
+  serveur : une colonne par compte, aucune requête en plus. Objectifs
+  inchangés ✅.
+- À vérifier chez l'utilisateur : choisir chaque apparence dans Mon compte,
+  en jour et en nuit, sur ordinateur et téléphone.
+
+## Schéma réseau plus lisible (SPEC § 254) **[À valider]**
+
+- Couleur de chaque VLAN choisie toute seule (6 couleurs), cadres teintés,
+  panneau « Réseaux » sous le schéma (part avec les exports).
+- Câbles : épaisseur selon la vitesse, couleur du VLAN du port, trunk en
+  gris ; machine sans nouvelles en rouge pointillé.
+- Boîtes : onglet de titre, IP en chasse fixe, barres CPU et mémoire ;
+  façade du switch dans son volet ; fond quadrillé.
+- `mirador-collector` : VLAN des ports par Q-BRIDGE (+84 séries pour un
+  switch de 48 ports, +0,55 ms par relevé).
+- Mesures : pages du schéma 2 à 3 ms sur la démo, CSS +1,2 Ko compressé,
+  JS inchangé. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : la couleur des câbles a besoin du
+  collecteur mis à jour et d'un switch qui répond à Q-BRIDGE ; regarder
+  les vues Physique, Logique et Hébergement, et le volet d'un switch.
+
+## Schéma réseau : dix retouches de lisibilité (SPEC § 255) **[À valider]**
+
+- Même IP partout (IPAM d'abord) ; VLAN natif des trunks écarté des
+  couleurs ; site d'un sous-réseau déduit de ses machines ; textes coupés
+  par morceaux entiers.
+- Collecteur muet : ses équipements en gris et un seul avis ; nombre
+  d'alertes en pastille sur les boîtes ; lien « nommer dans l'IPAM » pour
+  un VLAN sans nom ; façade cliquable.
+- Exports draw.io, GraphML, CSV, JSON : VLAN, trunk, couleur, épaisseur.
+- Démo : mesures écrites en continu.
+- Mesures : CSS +0,2 Ko compressé, JS inchangé ; requêtes en plus
+  seulement s'il y a des machines muettes. Objectifs inchangés ✅.
+
+## Intégrations et webhooks entrants (SPEC § 256) **[À valider]**
+
+- Page « Intégrations » (admin) : tout ce que mirador relève ou prévient,
+  par famille (hyperviseurs et sauvegardes séparés), état, chiffre, lien
+  vers le réglage ; recherche, filtres, cartes à cacher.
+- Webhooks entrants `/hook/<jeton>` : Uptime Kuma, Alertmanager,
+  HetrixTools, JSON simple ; ouvrent ou ferment des alertes, rien d'autre.
+- Règle IntegrationEnErreur (15 min) pour les intégrations sans règle.
+- Mesures : 124 µs par message reçu, 0,35 ms par calcul de la page
+  (toutes les 2 min) ; CSS +1,1 Ko compressé, JS inchangé. Objectifs
+  inchangés ✅.
+
+## Veeam et Commvault lus par leur API (SPEC § 257) **[À valider]**
+
+- Collecteur : API REST de Veeam B&R (v12+, port 9419) et de Commvault,
+  lecture seule, compte chiffré, certificat épinglé.
+- Chaque travail devient une tâche : page Sauvegardes, suivi, règles
+  d'échec et de retard ; dépôts et pools dans « Stockage ».
+- 3 règles : serveur illisible, dépôt presque plein, dépôt hors ligne.
+- Mesures : une lecture 0,2 à 0,3 ms et ~110 Ko alloués toutes les 5 min ;
+  collecteur +76 Ko. Objectifs inchangés ✅.
+- À confirmer sur de vrais serveurs (forme des réponses tirée de la doc).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

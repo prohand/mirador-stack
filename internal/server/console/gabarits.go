@@ -396,6 +396,7 @@ func fonctionsFR() template.FuncMap {
 		"pct":   func(v float64) string { return fmt.Sprintf("%.1f %%", v) },
 		"egal":  func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
 		"sub":   func(a, b int) int { return a - b },
+		"add":   func(a, b int) int { return a + b },
 		"seuil": formatSeuil,
 		// barres : texte sur plusieurs lignes → une ligne (« | » entre elles).
 		"barres": func(s string) string { return strings.ReplaceAll(s, "\n", " | ") },
@@ -1021,6 +1022,7 @@ type Page struct {
 	ThemeChoix        string // choix affiché dans le sélecteur : clair, sombre, auto
 	SansAides         bool   // aides masquées (bouton du menu, SPEC § 26)
 	Formes            bool   // signes en plus des couleurs (Mon compte, SPEC § 248.6)
+	Apparence         string // data-apparence : ardoise, sobre, editorial ; vide = classique (SPEC § 253)
 	Chemin            string // page affichée (retour après le choix du thème sans JavaScript)
 	Disposition       string // gauche ou haut (réglage « Interface »)
 	Replie            bool   // menu replié par défaut
@@ -1116,6 +1118,9 @@ func (c *Console) rendreCode(q *req, code int, nom, titre, menu string, d any) {
 	}
 	p.SansAides = q.u.SansAides
 	p.Formes = q.u.Formes
+	if auth.ApparencesUtilisateur[q.u.Apparence] {
+		p.Apparence = q.u.Apparence
+	}
 	if p.ThemeChoix != "auto" {
 		p.Theme = p.ThemeChoix
 	}

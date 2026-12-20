@@ -71,8 +71,10 @@ type donneesSondes struct {
 	Lignes                    []ligneSonde
 	EnEssai                   bool // juste après « Vérifier maintenant » (SPEC § 108)
 	Total, OK, Echecs, Lentes int
-	// Muettes : sans nouvelles (SPEC § 244) ; Pauses : en pause.
-	Muettes, Pauses int
+	// Muettes : sans nouvelles (SPEC § 244) ; Pauses : en pause ;
+	// SansEssai : pas encore essayées (SPEC § 249.12 : avant, comptées
+	// nulle part et leur groupe disait « Tout va bien »).
+	Muettes, Pauses, SansEssai int
 	// PlusLente : la sonde au temps de réponse le plus long (retour du
 	// 19/12, SPEC § 244 ; remplace la médiane, qui mélangeait ping et HTTPS).
 	PlusLente *plusLente
@@ -120,7 +122,9 @@ type groupeSondes struct {
 	Total   int
 	Echecs  int
 	Lentes  int
-	Replie  bool // sans problème : seulement l'en-tête
+	// SansEssai : sondes du groupe pas encore essayées (SPEC § 249.12).
+	SansEssai int
+	Replie    bool // sans problème : seulement l'en-tête
 }
 
 // plusLente : tuile « La plus lente ».
@@ -403,6 +407,8 @@ func (c *Console) pageSondes(q *req) {
 			d.Muettes++
 		case bilanPause:
 			d.Pauses++
+		case bilanSansEssai:
+			d.SansEssai++
 		}
 		if bilan == bilanOK || bilan == bilanLente {
 			if ms := lues["duree"][k].Valeur * 1000; plusLongue < 0 || ms > plusLongue {
@@ -531,6 +537,9 @@ func grouperSondes(lignes []ligneSonde, replier bool) []groupeSondes {
 			g.Echecs++
 		case "lente":
 			g.Lentes++
+		}
+		if l.SansDonnee {
+			g.SansEssai++
 		}
 	}
 	// Un seul groupe : rien à replier (son lien ramènerait ici).

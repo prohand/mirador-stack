@@ -82,7 +82,7 @@
 
 {{if $d.Stockages}}<section class="carte"><h2>{{t "Stockage des sauvegardes"}}</h2>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Où"}}</th><th>{{t "Rempli"}}</th><th>{{t "Plein dans"}}</th><th title="{{t "Dernière vérification des sauvegardes du datastore"}}">{{t "Vérification"}}</th><th title="{{t "Dernier nettoyage du datastore (garbage collection)"}}">{{t "Nettoyage"}}</th><th>{{t "Groupes en retard"}}</th></tr></thead><tbody>
-{{range $d.Stockages}}<tr><td><strong>{{.Machine}} / {{.Nom}}</strong>{{if .S3}} <span class="pastille" title="{{t "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même"}}">{{t "cache S3"}}</span>{{end}}<br><small class="doux">{{"Proxmox Backup Server"}}</small></td>
+{{range $d.Stockages}}<tr><td><strong>{{.Machine}} / {{.Nom}}</strong>{{if .S3}} <span class="pastille" title="{{t "Stockage S3 : la place affichée est celle du cache local, que Proxmox Backup Server vide lui-même"}}">{{t "cache S3"}}</span>{{end}}<br><small class="doux">{{.Outil}}</small></td>
 <td><span class="pastille{{with .Classe}} {{.}}{{end}}">{{.Pct}} %</span> <small class="doux">{{if .S3}}{{t "cache local :"}} {{end}}{{.Utilise}} / {{.Total}}</small></td>
 <td>{{if .S3}}<span class="doux">{{t "sans objet (cache vidé par PBS)"}}</span>{{else if .PleinDans}}<span{{if .PleinBientot}} class="texte-erreur"{{end}}>{{.PleinDans}}</span>{{else}}<span class="doux">{{t "ne se remplit pas"}}</span>{{end}}</td>
 <td>{{template "entretien-sauvegarde" .Verif}}</td>
@@ -103,7 +103,7 @@
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="mots"><textarea name="mots" rows="8" cols="40" spellcheck="false">{{$d.Mots}}</textarea><button>{{t "Enregistrer"}}</button></form></details>{{end}}
 {{end}}{{end}}
 
-{{define "ligne-sauvegarde"}}{{$a := .Admin}}{{$c := .CSRF}}{{with .L}}<tr class="ligne-sonde {{.Classe}}"><td><strong>{{.Nom}}</strong><br><small class="doux">{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "sans machine"}}{{end}}{{with .Sous}} · {{.}}{{end}}</small>{{with .Tache}}{{template "vms-tache" .T.Releve.VMs}}{{end}}</td>
+{{define "ligne-sauvegarde"}}{{$a := .Admin}}{{$c := .CSRF}}{{with .L}}{{/* Trait de la couleur de l'état (SPEC § 250.2) : orange pour « Durée anormale », rouge pour un échec. */}}<tr class="ligne-sonde {{.Classe}}{{if and (eq .Classe "echec") (ne .EtatClasse "erreur")}} attention{{end}}"><td><strong>{{.Nom}}</strong><br><small class="doux">{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "sans machine"}}{{end}}{{with .Sous}} · {{.}}{{end}}</small>{{with .Tache}}{{template "vms-tache" .T.Releve.VMs}}{{end}}</td>
 <td><span class="pastille info">{{.Outil}}</span></td>
 <td class="sans-coupure">{{if .Fin.IsZero}}<span class="doux">—</span>{{else}}{{quandS .Fin.Unix}}{{end}}{{with .Detail}}<br><small class="doux">{{.}}</small>{{end}}</td>
 <td class="nombre">{{if .Taille}}{{.Taille}}{{else}}<span class="doux">—</span>{{end}}</td>

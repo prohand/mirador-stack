@@ -87,38 +87,86 @@ func TestContrastesTheme(t *testing.T) {
 	for k, v := range sombre {
 		complet[k] = v
 	}
-	// Texte / fond où il est posé.
-	paires := [][2]string{
-		{"texte", "fond"}, {"texte", "carte"}, {"texte", "champ"}, {"doux", "carte"}, {"doux", "fond"},
-		{"pale", "carte"}, {"pale", "fond"}, {"pale", "survol"}, {"pale", "entete-table"},
-		{"accent-texte", "carte"}, {"accent-texte", "fond"}, {"accent-texte", "accent-fond"},
-		{"ok", "ok-fond"}, {"ok", "carte"}, {"attention", "attention-fond"}, {"attention", "carte"},
-		{"erreur", "erreur-fond"}, {"erreur", "carte"}, {"info", "info-fond"}, {"info", "carte"},
-		{"ombre-texte", "ombre-fond"}, {"sur-accent", "accent"}, {"sur-erreur", "erreur"},
-		{"menu-texte", "menu"}, {"menu-doux", "menu"}, {"menu-pale", "menu"}, {"menu-doux", "menu-actif"},
-	}
 	for _, th := range []struct {
 		nom string
 		v   map[string]string
 	}{{"clair", clair}, {"sombre", complet}} {
-		for _, p := range paires {
-			a, b := th.v[p[0]], th.v[p[1]]
-			if a == "" || b == "" {
-				t.Errorf("%s : --%s ou --%s absente", th.nom, p[0], p[1])
-				continue
-			}
-			if r := rapportContraste(a, b); r < 4.5 {
-				t.Errorf("%s : --%s (%s) sur --%s (%s) : %.2f:1, 4,5:1 au moins", th.nom, p[0], a, p[1], b, r)
+		verifierContrastes(t, th.nom, th.v)
+	}
+}
+
+// pairesContraste : texte / fond où il est posé.
+var pairesContraste = [][2]string{
+	{"texte", "fond"}, {"texte", "carte"}, {"texte", "champ"}, {"doux", "carte"}, {"doux", "fond"},
+	{"pale", "carte"}, {"pale", "fond"}, {"pale", "survol"}, {"pale", "entete-table"},
+	{"accent-texte", "carte"}, {"accent-texte", "fond"}, {"accent-texte", "accent-fond"},
+	{"ok", "ok-fond"}, {"ok", "carte"}, {"attention", "attention-fond"}, {"attention", "carte"},
+	{"erreur", "erreur-fond"}, {"erreur", "carte"}, {"info", "info-fond"}, {"info", "carte"},
+	{"ombre-texte", "ombre-fond"}, {"sur-accent", "accent"}, {"sur-erreur", "erreur"},
+	{"menu-texte", "menu"}, {"menu-doux", "menu"}, {"menu-pale", "menu"}, {"menu-doux", "menu-actif"},
+}
+
+// verifierContrastes : chaque paire de pairesContraste atteint 4,5:1 avec
+// les couleurs v (thème complet : variables de base puis surcharges).
+func verifierContrastes(t *testing.T, nom string, v map[string]string) {
+	t.Helper()
+	for _, p := range pairesContraste {
+		a, b := v[p[0]], v[p[1]]
+		if a == "" || b == "" {
+			t.Errorf("%s : --%s ou --%s absente", nom, p[0], p[1])
+			continue
+		}
+		if r := rapportContraste(a, b); r < 4.5 {
+			t.Errorf("%s : --%s (%s) sur --%s (%s) : %.2f:1, 4,5:1 au moins", nom, p[0], a, p[1], b, r)
+		}
+	}
+	// Couleurs d'appoint sur leur fond teinté à 15 % (catégories d'audit,
+	// types de sonde).
+	for _, c := range []string{"c-rose", "c-violet", "c-sarcelle"} {
+		fond := melange(v[c], v["carte"], 0.15)
+		if r := rapportContraste(v[c], fond); r < 4.5 {
+			t.Errorf("%s : --%s (%s) sur son fond teinté (%s) : %.2f:1", nom, c, v[c], fond, r)
+		}
+	}
+}
+
+// fusion : copie de a, puis les variables des blocs suivants par-dessus.
+func fusion(blocs ...map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, b := range blocs {
+		for k, v := range b {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// Apparences au choix (SPEC § 253) : chacune atteint les mêmes contrastes
+// que l'apparence classique, en jour comme en nuit ; ses deux blocs de nuit
+// (choix du système, choix forcé) sont identiques.
+func TestContrastesApparences(t *testing.T) {
+	b, err := fs.ReadFile(fichiers, "statique/mirador.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	clair := blocCSS(t, css, ":root {")
+	sombre := fusion(clair, blocCSS(t, css, `:root[data-theme="sombre"] {`))
+	for _, a := range []string{"ardoise", "sobre", "editorial"} {
+		sel := `:root[data-apparence="` + a + `"]`
+		jour := blocCSS(t, css, sel+" {")
+		nuitSysteme := blocCSS(t, css, sel+`:not([data-theme="clair"]) {`)
+		nuit := blocCSS(t, css, sel+`[data-theme="sombre"] {`)
+		if len(nuit) == 0 {
+			t.Errorf("%s : bloc de nuit vide", a)
+		}
+		for k, v := range nuit {
+			if nuitSysteme[k] != v {
+				t.Errorf("%s : --%s vaut %s (nuit forcée) et %s (nuit du système)", a, k, v, nuitSysteme[k])
 			}
 		}
-		// Couleurs d'appoint sur leur fond teinté à 15 % (catégories d'audit,
-		// types de sonde).
-		for _, c := range []string{"c-rose", "c-violet", "c-sarcelle"} {
-			fond := melange(th.v[c], th.v["carte"], 0.15)
-			if r := rapportContraste(th.v[c], fond); r < 4.5 {
-				t.Errorf("%s : --%s (%s) sur son fond teinté (%s) : %.2f:1", th.nom, c, th.v[c], fond, r)
-			}
-		}
+		verifierContrastes(t, a+" jour", fusion(clair, jour))
+		verifierContrastes(t, a+" nuit", fusion(sombre, jour, nuit))
 	}
 }
 

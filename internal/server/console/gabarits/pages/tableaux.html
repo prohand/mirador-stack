@@ -14,7 +14,7 @@
 <div><button name="action" value="creer">{{t "Créer"}}</button></div></form></div></details>
 </div>{{end}}</div>
 
-<h2 class="section-tableaux">{{t "Vos tableaux"}} <small>{{len $d.Lignes}}</small></h2>
+{{/* Nombre = cartes montrées, « Flux bloqués » comprise (SPEC § 250.1 : avant « 0 » au-dessus de cette carte). */}}<h2 class="section-tableaux">{{t "Vos tableaux"}} <small>{{if $d.Flux}}{{add (len $d.Lignes) 1}}{{else}}{{len $d.Lignes}}{{end}}</small></h2>
 {{if or $d.Lignes $d.Flux}}<div class="cartes-tableaux" data-favoris-tableaux>
 {{with $d.Flux}}<article class="carte-tableau" data-tableau="flux-bloques">
 <a class="carte-tableau-lien" href="/blocked-flows">

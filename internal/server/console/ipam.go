@@ -177,12 +177,15 @@ type signalIpam struct {
 
 type donneesIpam struct {
 	Desactive bool
-	Resume    ipam.Resume
-	Reseaux   []ligneReseauIpam
-	Groupes   []groupeReseauxIpam
-	Sources   []sourceIpam
-	Hors      int // adresses privées dans aucun sous-réseau connu
-	Publiques int // adresses publiques hors sous-réseau (VPS, hébergeurs)
+	// VLANNouveau : « ?vlan=30 » (lien « nommer » du schéma réseau, SPEC
+	// § 255.7) : formulaire d'ajout ouvert, VLAN déjà rempli.
+	VLANNouveau string
+	Resume      ipam.Resume
+	Reseaux     []ligneReseauIpam
+	Groupes     []groupeReseauxIpam
+	Sources     []sourceIpam
+	Hors        int // adresses privées dans aucun sous-réseau connu
+	Publiques   int // adresses publiques hors sous-réseau (VPS, hébergeurs)
 	// ToutesPubliques : toutes les adresses publiques, même dans un
 	// sous-réseau suivi (carte « Adresses publiques », retour du 08/12 :
 	// « on ne trouve pas facilement les IP publiques »).
@@ -211,6 +214,9 @@ func (c *Console) pageIpam(q *req) {
 	d.Etat.Erreur = q.T(d.Etat.Erreur) // « agents : … ; UniFi : … »
 	u := q.r.URL.Query()
 	d.Site, d.Q = strings.TrimSpace(u.Get("site")), strings.TrimSpace(u.Get("q"))
+	if v, err := strconv.Atoi(u.Get("vlan")); err == nil && v >= 1 && v <= 4094 {
+		d.VLANNouveau = strconv.Itoa(v)
+	}
 	if len(d.Q) > 100 {
 		d.Q = couperUTF8(d.Q, 100)
 	}

@@ -2,13 +2,13 @@
 <h1>{{t "Règles d'alerte"}}</h1>
 {{template "onglets-regles" "regles"}}
 <form method="get" action="/rules" class="ligne filtres-regles">
-<input type="search" name="q" value="{{.D.Q}}" placeholder="{{t "Chercher une règle (nom, expression)"}}" aria-label="{{t "Chercher une règle"}}" maxlength="100">
+<input type="search" name="q" value="{{.D.Q}}" placeholder="{{t "Chercher une règle (nom, expression)"}}" aria-label="{{t "Chercher une règle"}}" maxlength="100" data-envoi-frappe>
 <select name="f" aria-label="{{t "Filtre"}}" data-envoi-auto><option value="">{{tf "Toutes (%d)" .D.Total}}</option>
 <option value="alerte"{{if egal .D.F "alerte"}} selected{{end}}>{{tf "En alerte (%d)" (index .D.Nb "alerte")}}</option>
 <option value="desactivees"{{if egal .D.F "desactivees"}} selected{{end}}>{{tf "Désactivées (%d)" (index .D.Nb "desactivees")}}</option>
 <option value="erreur"{{if egal .D.F "erreur"}} selected{{end}}>{{tf "En erreur (%d)" (index .D.Nb "erreur")}}</option>
 <option value="sauf"{{if egal .D.F "sauf"}} selected{{end}}>{{tf "Avec machines exclues (%d)" (index .D.Nb "sauf")}}</option></select>
-<button class="secondaire">{{t "Filtrer"}}</button>{{if or .D.Q .D.F}} <a href="/rules">{{t "Tout voir"}}</a>{{end}}</form>
+<noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript>{{if or .D.Q .D.F}} <a href="/rules">{{t "Tout voir"}}</a>{{end}}</form>
 <p class="sous">{{tf "%d règles, %d actives" .D.Total .D.Actives}}{{if .D.Erreurs}}, <span class="erreur">{{tf "%d en erreur" .D.Erreurs}}</span>{{end}}{{if or .D.Q .D.F}} — {{.D.Montrees}} {{accord .D.Montrees "affichée(s)"}}{{else}}. {{t "Les groupes sans alerte ni erreur sont repliés."}}{{end}}</p>
 {{if .D.Couvertes}}<details class="carte" id="couvertes"{{if .D.NbCouvertes}} open{{end}}><summary><strong>{{t "Règles importées remplacées par un modèle"}}</strong> ({{tf "%d sur %d ne servent plus" .D.NbCouvertes (len .D.Couvertes)}})</summary>
 <div class="defile"><table data-cartes><thead><tr><th>{{t "Règle importée"}}</th><th>{{t "Remplacée par"}}</th><th>{{t "État"}}</th></tr></thead><tbody>
@@ -25,7 +25,7 @@
 {{range .}}<tr><td><a href="/rules?q={{.Nom}}">{{t (nomAlerte .Nom)}}</a>{{if not (egal (nomAlerte .Nom) .Nom)}} <small class="doux">{{.Nom}}</small>{{end}}</td><td class="nombre">{{.Moyenne}}</td>
 <td>{{.Rythme}}{{if .Allonge}} <span class="pastille" title="{{t "Fenêtre longue et longue attente : évaluée moins souvent d'office, sans retard notable"}}">{{t "allongé"}}</span>{{end}}</td><td class="nombre">{{.Cout}}</td><td class="nombre">{{.Part}} %</td></tr>{{end}}
 </tbody></table></div></details>{{end}}
-{{if .D.Montrees}}{{range $g := .D.Groupes}}<details class="carte groupe-regles"{{if .Ouvert}} open{{end}}><summary><strong>{{t (groupeRegle .Nom)}}</strong>{{if groupeDeModele .Nom}} <span class="pastille info" title="{{t "Règles posées par un modèle de surveillance"}}">{{t "modèle"}}</span>{{end}} <small class="doux">({{len .Lignes}})</small>{{if .EnAlerte}} <span class="pastille erreur">{{tf "%d en alerte" .EnAlerte}}</span>{{end}}{{if .Erreurs}} <span class="pastille erreur">{{tf "%d en erreur" .Erreurs}}</span>{{end}}{{if .Desactivees}} <span class="pastille">{{.Desactivees}} {{accord .Desactivees "désactivée(s)"}}</span>{{end}}</summary>
+{{/* Groupes rangés en trois parties (SPEC § 250.5) : à regarder, mes règles, modèles fournis ; un titre par partie au lieu d'une pastille « modèle » sur chaque groupe. */}}{{if .D.Montrees}}<div class="liste-groupes-regles">{{$partie := ""}}{{range $g := .D.Groupes}}{{$p := "mes"}}{{if or .EnAlerte .Erreurs}}{{$p = "regarder"}}{{else if groupeDeModele .Nom}}{{$p = "modeles"}}{{end}}{{if ne $p $partie}}{{$partie = $p}}<h2 class="titre-partie-regles">{{if eq $p "regarder"}}{{t "À regarder"}}{{else if eq $p "modeles"}}{{t "Modèles fournis"}} <small class="doux">{{t "règles posées par les modèles de surveillance"}}</small>{{else}}{{t "Mes règles"}}{{end}}</h2>{{end}}<details class="carte groupe-regles"{{if .Ouvert}} open{{end}}><summary><strong>{{t (groupeRegle .Nom)}}</strong>{{if and (eq $p "regarder") (groupeDeModele .Nom)}} <span class="pastille info" title="{{t "Règles posées par un modèle de surveillance"}}">{{t "modèle"}}</span>{{end}} <small class="doux">({{len .Lignes}})</small>{{if .EnAlerte}} <span class="pastille erreur">{{tf "%d en alerte" .EnAlerte}}</span>{{end}}{{if .Erreurs}} <span class="pastille erreur">{{tf "%d en erreur" .Erreurs}}</span>{{end}}{{if .Desactivees}} <span class="pastille">{{.Desactivees}} {{accord .Desactivees "désactivée(s)"}}</span>{{end}}</summary>
 <div class="defile"><table data-cartes="serrees" data-sans-filtre class="liste-regles"><thead><tr><th>{{t "Règle"}}</th><th>{{t "Gravité, délai"}}</th><th class="nombre">{{t "En alerte"}}</th><th></th></tr></thead><tbody>
 {{range .Lignes}}<tr{{if not .R.Active}} class="desactivee"{{end}}><td>{{if .Modele}}<a href="{{.Lien}}">{{t (nomAlerte .R.Nom)}}</a>{{else}}<a href="/rules/edit/{{.R.Nom}}">{{t (nomAlerte .R.Nom)}}</a>{{end}}{{if not (egal (nomAlerte .R.Nom) .R.Nom)}} <small class="doux">{{.R.Nom}}</small>{{end}}
 {{if .Modele}} <a class="pastille" href="{{.Lien}}" title="{{t "Règle gérée par le modèle : seuils et expression se règlent dans le modèle"}}">{{tf "Modèle %s" (t .Modele.Titre)}}</a>{{end}}{{if not .R.Active}} <span class="pastille">{{t "Désactivée"}}</span>{{end}}
@@ -35,6 +35,6 @@
 <td class="sans-coupure">{{if $.Admin}}<form method="post" action="/rules/action" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="nom" value="{{.R.Nom}}">
 {{if .R.Active}}<button name="action" value="desactiver" class="secondaire petit" data-code>{{t "Désactiver"}}</button>{{else}}<button name="action" value="activer" class="secondaire petit">{{t "Activer"}}</button>{{end}}</form>
 <a class="bouton secondaire petit" href="/rules/except/{{.R.Nom}}" title="{{t "Ne pas alerter pour certaines machines"}}">{{t "Exclure…"}}</a>{{end}}</td></tr>{{end}}
-</tbody></table></div></details>{{end}}
+</tbody></table></div></details>{{end}}</div>
 {{else}}<p class="carte doux">{{t "Aucune règle ne correspond."}} <a href="/rules">{{t "Tout voir"}}</a></p>{{end}}
 {{end}}

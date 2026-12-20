@@ -272,6 +272,31 @@ func ReglesMirador() []Regle {
 			Resume:  "Pas de sauvegarde de {{ $labels.groupe }} depuis plus de 36 h sur {{ $labels.instance }} (datastore {{ $labels.datastore }})",
 			Description: "Dernier instantané complet du groupe dans le datastore Proxmox Backup Server, lu par l'agent du PBS. " +
 				"Sauvegarde hebdomadaire : allonger le seuil dans la règle (ou la désactiver)."}),
+		// Veeam Backup & Replication et Commvault (SPEC § 257), lus par un
+		// collecteur : serveur illisible, dépôt presque plein ou hors ligne.
+		// Les travaux eux-mêmes sont des tâches (règles des tâches suivies).
+		m(Regle{Nom: "SauvegardeAPIIllisible", Groupe: "taches", Intervalle: Duree(time.Minute),
+			Expr:        `up{job="sauvegardes_api"} == 0`,
+			Pour:        Duree(30 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Serveur de sauvegarde {{ $labels.instance }} ({{ $labels.logiciel }}) illisible",
+			Description: "Le collecteur n'arrive plus à lire l'API du serveur de sauvegarde : les travaux ne sont plus suivis (cause : page du collecteur, carte « Serveurs de sauvegarde »).",
+			Note:        "SPEC § 257"}),
+		m(Regle{Nom: "DepotSauvegardePlein", Groupe: "taches", Intervalle: Duree(5 * time.Minute),
+			Expr: `mirador_depot_octets{type="libre"} / ignoring (type) mirador_depot_octets{type="total"} < 0.1 ` +
+				`and ignoring (type) mirador_depot_octets{type="total"} > 0`,
+			Pour:        Duree(30 * time.Minute),
+			Gravite:     Avertissement,
+			Resume:      "Dépôt {{ $labels.depot }} de {{ $labels.instance }} presque plein (moins de 10 % libres)",
+			Description: "Place libre du dépôt (Veeam) ou du pool de stockage (Commvault), lue par l'API du serveur de sauvegarde. Plein, les prochaines sauvegardes échouent.",
+			Note:        "SPEC § 257"}),
+		m(Regle{Nom: "DepotSauvegardeHorsLigne", Groupe: "taches", Intervalle: Duree(5 * time.Minute),
+			Expr:        `mirador_depot_en_ligne == 0`,
+			Pour:        Duree(15 * time.Minute),
+			Gravite:     Critique,
+			Resume:      "Dépôt {{ $labels.depot }} de {{ $labels.instance }} hors ligne",
+			Description: "Le serveur de sauvegarde voit le dépôt (ou le pool) hors ligne : les sauvegardes qui y vont échouent.",
+			Note:        "SPEC § 257"}),
 		// Anomalies des tâches suivies (SPEC § 95) : durée bien plus longue
 		// que d'habitude, tâche qui tourne trop longtemps, sauvegarde d'une
 		// VM bien plus petite que la fois d'avant.
@@ -521,7 +546,36 @@ func ReglesMirador() []Regle {
 			Description: "Raison « futur » : l'horloge de la machine est en avance. Raison « ancien » : mesures de " +
 				"plus de 24 h (longue coupure, ou horloge en retard). Que faire : vérifier NTP (timedatectl) sur la " +
 				"machine ; après une longue coupure, l'alerte se termine seule."}),
+		// Webhooks entrants (SPEC § 256) : alertes envoyées par d'autres
+		// outils (Uptime Kuma, HetrixTools, Alertmanager, JSON).
+		// La gravité vient du message (ou du réglage du webhook) : une règle
+		// par gravité. La série passe à 0 à la fin annoncée par l'outil.
+		m(regleEntrante("WebhookEntrantCritique", Critique)),
+		m(regleEntrante("WebhookEntrant", Avertissement)),
+		m(regleEntrante("WebhookEntrantInfo", Info)),
+		// Intégrations (SPEC § 256) : une source réglée qui est en erreur ou
+		// ne donne plus de nouvelles depuis 15 min (Leazone, UniFi, NetFlow,
+		// SNMP, exporteurs…). Pas les sources déjà couvertes par une règle
+		// (agents : AgentMuet ; cartes de gestion : BmcInjoignable…).
+		m(Regle{Nom: "IntegrationEnErreur", Groupe: "mirador", Intervalle: Duree(2 * time.Minute),
+			Expr:    `max by (integration, nom) (mirador_integration_etat) >= 1`,
+			Pour:    Duree(15 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Intégration {{ $labels.nom }} en erreur ou sans nouvelles depuis 15 min",
+			Description: "Une source de données réglée ne répond plus (jeton refusé, adresse injoignable, " +
+				"rien reçu). Que faire : ouvrir Configuration › Intégrations, la carte dit la cause et où la régler."}),
 	}
+}
+
+// regleEntrante : règle des alertes reçues par webhook, pour une gravité.
+func regleEntrante(nom, gravite string) Regle {
+	return Regle{Nom: nom, Groupe: "entrants", Intervalle: Duree(30 * time.Second),
+		Expr:    `mirador_webhook_alerte{gravite="` + gravite + `"} == 1`,
+		Gravite: gravite,
+		Resume:  "{{ $labels.titre }}",
+		Description: "Alerte reçue par le webhook entrant « {{ $labels.webhook }} »{{ if $labels.source }} " +
+			"(source : {{ $labels.source }}){{ end }}. Elle se termine quand l'outil annonce la fin. " +
+			"Détail et derniers messages : Configuration › Intégrations."}
 }
 
 // exprLienPlusLent : vitesse du port sous son maximum des 7 derniers

@@ -22,9 +22,10 @@ func (c *Console) routesTheme() {
 	c.mux.HandleFunc("GET "+cheminCompteursMenu, c.limite(c.compteursMenu)) // compteurs du menu à jour (SPEC § 221)
 	c.mux.HandleFunc("POST /account/home", c.lecture(c.postAccueil))        // vue d'ensemble réorganisée (SPEC § 83)
 	c.mux.HandleFunc("POST /account/help", c.limite(c.postAides))
-	c.mux.HandleFunc("POST /account/shapes", c.limite(c.postFormes))   // formes en plus des couleurs (SPEC § 248.6)
-	c.mux.HandleFunc("POST /account/language", c.limite(c.postLangue)) // langue (SPEC § 159)
-	c.mux.HandleFunc("POST /account/views", c.limite(c.postVues))      // anciens choix du navigateur repris (SPEC § 182)
+	c.mux.HandleFunc("POST /account/shapes", c.limite(c.postFormes))        // formes en plus des couleurs (SPEC § 248.6)
+	c.mux.HandleFunc("POST /account/appearance", c.limite(c.postApparence)) // apparence de l'interface (SPEC § 253)
+	c.mux.HandleFunc("POST /account/language", c.limite(c.postLangue))      // langue (SPEC § 159)
+	c.mux.HandleFunc("POST /account/views", c.limite(c.postVues))           // anciens choix du navigateur repris (SPEC § 182)
 }
 
 // postAides : bouton « Avec aides / Sans aides » du menu (SPEC § 26).
@@ -56,6 +57,18 @@ func (c *Console) postFormes(q *req) {
 	c.oublierComptes()
 	c.flash(q, "choix enregistré", "")
 	http.Redirect(q.w, q.r, "/account#formes", http.StatusSeeOther)
+}
+
+// postApparence : « Apparence » de Mon compte (SPEC § 253) : Classique,
+// Ardoise, Sobre ou Éditorial, pour ce compte seulement.
+func (c *Console) postApparence(q *req) {
+	if err := auth.DefinirApparence(q.r.Context(), c.db, q.u.ID, q.r.PostFormValue("apparence")); err != nil {
+		http.Error(q.w, q.T(err.Error()), http.StatusBadRequest)
+		return
+	}
+	c.oublierComptes()
+	c.flash(q, "choix enregistré", "")
+	http.Redirect(q.w, q.r, "/account#apparence", http.StatusSeeOther)
 }
 
 func (c *Console) postTheme(q *req) {

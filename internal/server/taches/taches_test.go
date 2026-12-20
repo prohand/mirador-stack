@@ -26,7 +26,9 @@ func TestReglesTaches(t *testing.T) {
 			t.Errorf("%s : %v", r.Nom, err)
 		}
 	}
-	if n != 8 { // dont SauvegardePBSAncienne (§ 198) et SauvegardeProxmoxEnEchec (§ 201)
+	// Dont SauvegardePBSAncienne (§ 198), SauvegardeProxmoxEnEchec (§ 201) et
+	// les 3 des serveurs de sauvegarde lus par leur API (§ 257).
+	if n != 11 {
 		t.Fatalf("%d règles de tâches", n)
 	}
 }

@@ -82,6 +82,10 @@ type lienPhys struct {
 	deduit       bool    // table des MAC ou switch non géré deviné
 	wifi         bool
 	lent         bool // alerte « lien plus lent que prévu » active
+	// VLAN du câble (SPEC § 254.7) : celui du port d'accès (0 : inconnu),
+	// ou trunk (plusieurs VLAN tagués).
+	vlan  int
+	trunk bool
 	// Compteurs d'octets de chaque côté (onglet Débits, SPEC § 214.7) :
 	// « s:instance\x00ifIndex » (SNMP) ou « u:nom\x00port » (UniFi).
 	cptA, cptB string
@@ -150,6 +154,10 @@ type portReleve struct {
 	vitesse float64
 	macs    int
 	voisin  bool // LLDP ou CDP y voit un équipement
+	// VLAN du port (Q-BRIDGE, SPEC § 254.7) : non tagué (0 : inconnu) et
+	// nombre de VLAN tagués (plus de 0 : trunk).
+	vlan, tagues int
+	genre        string // ifType (6 : Ethernet…), pour la façade
 }
 
 // macNorm : adresse MAC comparable (minuscules, « : »), ou "".
@@ -422,13 +430,24 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 	})
 	lire(`last_over_time(mirador_topo_port_info[15m])`, func(e map[string]string, _ float64) {
 		if a := gere(e["instance"]); a != nil {
-			port(e["instance"], e["ifIndex"]).nom = e["ifName"]
+			pr := port(e["instance"], e["ifIndex"])
+			pr.nom, pr.genre = e["ifName"], e["type"]
 			p.noterMac(a, e["mac"])
 		}
 	})
 	lire(`max by (instance, ifIndex) (ifHighSpeed)`, func(e map[string]string, v float64) {
 		if pr := p.ports[e["instance"]]; pr != nil && pr[e["ifIndex"]] != nil {
 			pr[e["ifIndex"]].vitesse = v
+		}
+	})
+	lire(`last_over_time(mirador_topo_port_vlan[15m])`, func(e map[string]string, _ float64) {
+		if pr := p.ports[e["instance"]]; pr != nil && pr[e["ifIndex"]] != nil {
+			pr[e["ifIndex"]].vlan, _ = strconv.Atoi(e["vlan"])
+		}
+	})
+	lire(`last_over_time(mirador_topo_port_tagues[15m])`, func(e map[string]string, v float64) {
+		if pr := p.ports[e["instance"]]; pr != nil && pr[e["ifIndex"]] != nil {
+			pr[e["ifIndex"]].tagues = int(v)
 		}
 	})
 	lire(`last_over_time(mirador_topo_port_macs[15m])`, func(e map[string]string, v float64) {
@@ -645,6 +664,7 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 			p.lents++
 		}
 	}
+	p.noterVLANs()
 	p.orienter()
 	p.filtrerSite(site)
 	// Machines du parc sans branchement connu (du site).
@@ -660,6 +680,66 @@ func (c *Console) construirePhysique(ctx context.Context, q *req, site string, m
 	// Internet direct (VPS), pas un branchement inconnu.
 	p.sansLien, p.directes = c.directes(ctx, q, p.sansLien)
 	return p
+}
+
+// noterVLANs : VLAN de chaque câble, lu sur le port d'un switch relevé en
+// SNMP (Q-BRIDGE, SPEC § 254.7) : trunk si un des deux ports porte des
+// VLAN tagués, sinon le VLAN non tagué du port. Un réseau d'un seul VLAN
+// (tous les ports dans le même, aucun trunk) n'est pas coloré : la couleur
+// n'apprendrait rien.
+func (p *physique) noterVLANs() {
+	parNom := map[string]map[string]*portReleve{} // instance → nom du port
+	for inst, ports := range p.ports {
+		for idx, pr := range ports {
+			if parNom[inst] == nil {
+				parNom[inst] = map[string]*portReleve{}
+			}
+			parNom[inst][premierNonVide(pr.nom, idx)] = pr
+		}
+	}
+	vus := map[int]bool{}
+	trunks := false
+	for _, l := range p.liens {
+		for _, cote := range []struct {
+			a    *appareilPhys
+			port string
+		}{{l.a, l.portA}, {l.b, l.portB}} {
+			pr := parNom[cote.a.machine][cote.port]
+			if cote.a.machine == "" || pr == nil {
+				continue
+			}
+			if pr.tagues > 0 {
+				l.trunk, l.vlan = true, 0
+			} else if pr.vlan > 0 && !l.trunk && l.vlan == 0 {
+				l.vlan = pr.vlan
+			}
+		}
+		if l.trunk {
+			trunks = true
+		} else if l.vlan > 0 {
+			vus[l.vlan] = true
+		}
+	}
+	if len(vus) < 2 && !trunks {
+		for _, l := range p.liens {
+			l.vlan = 0
+		}
+	}
+}
+
+// vlansCables : VLAN des câbles d'accès, et s'il y a des trunks.
+func (p *physique) vlansCables() (vlans []int, trunk bool) {
+	vus := map[int]bool{}
+	for _, l := range p.liens {
+		if l.trunk {
+			trunk = true
+		} else if l.vlan > 0 && !vus[l.vlan] {
+			vus[l.vlan] = true
+			vlans = append(vlans, l.vlan)
+		}
+	}
+	slices.Sort(vlans)
+	return vlans, trunk
 }
 
 // lireEchantillons : valeurs d'une requête instantanée, étiquettes en
@@ -1003,6 +1083,12 @@ func (c *Console) dessinPhysique(q *req, e etatSchema, p *physique, etats etatsA
 		}
 	}
 	d.H = y + 10
+	// Panneau « Réseaux » : couleurs des VLAN des câbles (SPEC § 254.1) ;
+	// pas dans l'onglet Débits (la couleur y dit l'occupation).
+	if !debits {
+		vlans, trunk := p.vlansCables()
+		ajouterPanneau(q, d, etats.palette, vlans, trunk)
+	}
 	return d
 }
 
@@ -1179,7 +1265,24 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	if a.genre == genreNonGere {
 		pt = "gris"
 	}
-	d.Noeuds = append(d.Noeuds, noeud(nx, y, largeurInfra, false, iconeGenre(a.genre), a.nom, sous, pt, classe, e.lien("p:"+a.cle, "")))
+	// Sans nouvelles : boîte en rouge pointillé (SPEC § 254.3) ; collecteur
+	// muet : en gris (SPEC § 255.5).
+	if cm, sm := etats.aspectMuet(q, a.machine); cm != "" && a.machine != "" {
+		classe = strings.TrimSpace(classe + " " + cm)
+		sous = sm + " · " + sous
+		if cm == "releve-muet" {
+			pt = "gris"
+		}
+	}
+	nd := noeud(nx, y, largeurInfra, false, iconeGenre(a.genre), a.nom, sous, pt, classe, e.lien("p:"+a.cle, ""))
+	if a.genre != genreNonGere {
+		ch, ok := etats.charge[a.machine]
+		nd.completer(premierNonVide(etats.ipMachine[a.machine], a.ip), ch, ok && a.machine != "")
+		if a.machine != "" {
+			nd.noterAlertes(etats.nb[a.machine]) // SPEC § 255.6
+		}
+	}
+	d.Noeuds = append(d.Noeuds, nd)
 	// Feuilles : tronc à gauche, puces ; le trait vers les enfants
 	// d'infrastructure descend à droite (il ne coupe pas les puces).
 	var feuilles, enfants []*appareilPhys
@@ -1211,11 +1314,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 			aide = fin
 			fin = q.fleches(f.lien.bas, f.lien.haut)
 		}
-		if debits && f.lien.aDebit {
-			classesTronc = append(classesTronc, niveauOcc(f.lien.occ))
-		} else {
-			classesTronc = append(classesTronc, "")
-		}
+		classesTronc = append(classesTronc, classeCable(f.lien, f, etats, debits))
 		cl := ""
 		switch {
 		case etats.machines[f.machine] == 2:
@@ -1231,11 +1330,17 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		if debits && f.lien.occ >= seuilCharge {
 			cl = strings.TrimSpace(cl + " " + niveauOcc(f.lien.occ))
 		}
+		if cm, _ := etats.aspectMuet(q, f.machine); cm != "" && f.machine != "" {
+			cl = strings.TrimSpace(cl + " " + cm)
+		}
 		if e.sel == "p:"+f.cle {
 			cl = strings.TrimSpace(cl + " choisi")
 		}
 		ys = append(ys, yy)
 		pu := puce(xf, yy, lf, f.nom, fin, cl, e.lien("p:"+f.cle, ""))
+		if f.machine != "" { // point d'état des machines du parc (SPEC § 254.4)
+			pu = puceEtat(xf, yy, lf, f.nom, fin, etats.pointMachine(f.machine), "", cl, e.lien("p:"+f.cle, ""))
+		}
 		if aide != "" {
 			pu.Aide += " · " + aide
 		}
@@ -1258,9 +1363,7 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 	if len(enfants) == 0 {
 		return yy
 	}
-	// Enfants d'infrastructure : bus depuis le côté droit du nœud.
-	yEnf := yy + 34
-	xd := nx + largeurInfra - 10
+	// Enfants d'infrastructure : places d'abord (centrées sous la colonne).
 	var xs []float64
 	cx := x
 	n := 0
@@ -1273,12 +1376,11 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		cx += le
 		n++
 	}
-	// Recentrer les enfants sous la colonne.
 	decal := (l - (cx - x)) / 2
 	for i := range xs {
 		xs[i] += decal
 	}
-	d.Liens = append(d.Liens, bus(xd, y+hNoeud, yEnf-14, yEnf, xs, func(i int) string { return classeLien(enfants[i].lien) })...)
+	yEnf := c.cables(d, enfants, xs, etats, debits, nx, y+hNoeud, yy, len(ys) > 0)
 	bas := yEnf
 	cx = x + decal
 	for i, en := range enfants {
@@ -1317,6 +1419,91 @@ func (c *Console) placerPhys(q *req, e etatSchema, d *dessinSchema, p *physique,
 		cx += le
 	}
 	return bas
+}
+
+// pasVoie : écart entre deux câbles qui partent côte à côte.
+const pasVoie = 7.0
+
+// cables : un trait par câble vers les enfants d'infrastructure (SPEC
+// § 254.2), à angles droits, chacun à sa hauteur : il garde sa couleur
+// (VLAN) et son épaisseur (vitesse) d'un bout à l'autre. Les câbles
+// partent du bas de la boîte, côte à côte ; si des feuilles sont dessous,
+// du côté droit (un tronçon commun, neutre, descend sous les feuilles).
+// À gauche comme à droite, le plus éloigné passe le plus haut : aucun
+// croisement. Renvoie le haut des enfants.
+func (c *Console) cables(d *dessinSchema, enfants []*appareilPhys, xs []float64, etats etatsAlertes, debits bool, nx, haut, sousFeuilles float64, partage bool) float64 {
+	departs := make([]float64, len(enfants))
+	for i := range departs {
+		departs[i] = nx + largeurInfra - 10
+	}
+	if !partage {
+		pas := 12.0
+		if len(enfants) > 1 {
+			pas = min(pas, (largeurInfra-40)/float64(len(enfants)-1))
+		}
+		x0 := nx + largeurInfra/2 - pas*float64(len(enfants)-1)/2
+		for i := range departs {
+			departs[i] = x0 + pas*float64(i)
+		}
+	}
+	voies := make([]int, len(enfants))
+	nG, nD := 0, 0
+	for i := range enfants {
+		if xs[i] < departs[i]-0.5 {
+			voies[i] = nG
+			nG++
+		}
+	}
+	for i := len(enfants) - 1; i >= 0; i-- {
+		if xs[i] > departs[i]+0.5 {
+			voies[i] = nD
+			nD++
+		}
+	}
+	y0 := sousFeuilles + 4
+	yEnf := y0 + float64(max(nG, nD, 1)-1)*pasVoie + 30
+	if partage {
+		bas := y0 + float64(max(nG, nD, 1)-1)*pasVoie
+		d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", departs[0], haut, bas)})
+	}
+	for i, en := range enfants {
+		cl := classeCable(en.lien, en, etats, debits)
+		voie := y0 + float64(voies[i])*pasVoie
+		switch {
+		case math.Abs(xs[i]-departs[i]) < 0.5:
+			d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", departs[i], haut, yEnf), Classe: cl})
+		case partage:
+			d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f H%.1f V%.1f", departs[i], voie, xs[i], yEnf), Classe: cl})
+		default:
+			d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f H%.1f V%.1f", departs[i], haut, voie, xs[i], yEnf), Classe: cl})
+		}
+	}
+	return yEnf
+}
+
+// classeCable : style complet d'un câble vers enfant : lien (déduit,
+// Wi-Fi, lent, débit), épaisseur selon la vitesse, couleur du VLAN (pas
+// dans l'onglet Débits : la couleur y dit l'occupation), rouge pointillé
+// si l'appareil est muet.
+func classeCable(l *lienPhys, enfant *appareilPhys, etats etatsAlertes, debits bool) string {
+	cl := []string{classeLien(l), classeVitesse(l.vitesse)}
+	if !debits {
+		if l.trunk {
+			cl = append(cl, "trunk")
+		} else if v := etats.palette.classe(l.vlan); v != "" {
+			cl = append(cl, "vlan", v)
+		}
+	}
+	switch {
+	case etats.muettes[enfant.machine]:
+		cl = append(cl, "muette")
+	case etats.grises[enfant.machine]:
+		cl = append(cl, "releve-muet")
+	}
+	if c := strings.TrimPrefix(etats.choisi, "p:"); c != "" && c == enfant.cle {
+		cl = append(cl, "choisi") // câble de l'élément choisi (SPEC § 255.8)
+	}
+	return strings.TrimSpace(strings.Join(strings.Fields(strings.Join(cl, " ")), " "))
 }
 
 // classeLien : style du trait d'un lien.
@@ -1439,10 +1626,15 @@ func (c *Console) zoneMachines(q *req, e etatSchema, d *dessinSchema, titre stri
 			texte, c2 = fin(m)
 			cl = strings.TrimSpace(cl + " " + c2)
 		}
+		if cm, _ := etats.aspectMuet(q, m.Nom); cm != "" {
+			cl = strings.TrimSpace(cl + " " + cm)
+		}
 		if e.sel == "m:"+m.Nom {
 			cl = strings.TrimSpace(cl + " choisi")
 		}
-		d.Puces = append(d.Puces, puce(x0+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, texte, cl, e.lien("m:"+m.Nom, "")))
+		// Point d'état et adresse (SPEC § 254.4) ; onglet Débits : le débit.
+		d.Puces = append(d.Puces, puceEtat(x0+12+float64(i%parLigne)*(l+ecart), y+34+float64(i/parLigne)*pasPuce, l, m.Nom, texte,
+			etats.pointMachine(m.Nom), etats.ipMachine[m.Nom], cl, e.lien("m:"+m.Nom, "")))
 	}
 	return y + h
 }
@@ -1460,6 +1652,9 @@ func (c *Console) voletPhysique(q *req, e etatSchema, p *physique, etats etatsAl
 		return c.voletDirecte(q, p, strings.TrimPrefix(cle, "m:"), etats)
 	}
 	v := &voletSchema{Titre: a.nom, Sous: c.sousPhys(q, a)}
+	if e.vue != "debits" {
+		v.Facade = c.facadeSwitch(q, p, a, etats, func(cle string) string { return e.lien("p:"+cle, "") })
+	}
 	if a.machine != "" {
 		g := etats.machines[a.machine]
 		pa, cl := q.pastilleGravite(g)

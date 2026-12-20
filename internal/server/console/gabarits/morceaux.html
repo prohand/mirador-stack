@@ -23,7 +23,7 @@
 {{if .PleinDans}}<span class="pastille {{if .PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t .PleinDans}}</span>{{end}}
 {{if .PaquetsSecurite}}<span class="pastille attention">{{.PaquetsSecurite}} {{accord .PaquetsSecurite "paquet(s) de sécurité"}}</span>{{end}}
 {{if .Redemarrage}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}{{end}}
-{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
+{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
 </div>{{end}}
 {{define "vide"}}<p class="vide">{{t .}}</p>{{end}}
 {{define "panneau"}}<section class="carte panneau-{{.P.Type}}{{if .P.Largeur}} l{{.P.Largeur}}{{end}}{{if .P.Icone}} avec-icone{{end}}{{if and (egal .P.Type "barres") (not .Barres) (not .Erreur)}} panneau-vide{{end}}{{if and (egal .P.Type "tableau") (not .Lignes) (not .Erreur) (not .P.VideOk)}} panneau-vide{{end}}"{{if and (egal .P.Type "chiffre") .P.Description}} title="{{.P.Description}}"{{end}}>
@@ -129,7 +129,7 @@
     <td class="col-memoire masque-tel"><div class="mesure"><span>{{.Memoire}}</span>{{if ge .PctMemoire 0}}<div class="jauge {{.ClasseMemoire}}"><i class="largeur-{{.PctMemoire}}"></i></div>{{end}}</div></td>
     <td class="col-disque"><div class="mesure"><span>{{.Disque}}</span>{{if ge .PctDisque 0}}<div class="jauge {{.ClasseDisque}}"><i class="largeur-{{.PctDisque}}"></i></div>{{end}}</div>{{if .PleinDans}}<span class="plein-dans{{if .PleinUrgent}} plein-urgent{{end}}" title="{{t "D'après la pente des 7 derniers jours"}}">{{t .PleinDans}}</span>{{end}}</td>
     <td class="col-alertes"><a class="cloche {{.ClasseAlertes}}" href="{{lienMachine .Nom}}" title="{{tf `Alertes actives de %s` .Nom}}"><svg class="icone"><use href="#i-alertes"></use></svg>{{.Alertes}}</a></td>
-    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
+    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
     <td class="col-majs masque-tel">{{if gt .Paquets 0}}<a class="pastille {{if .PaquetsSecurite}}attention{{end}}" href="{{lienMachine .Nom}}" title="{{if .PaquetsSecurite}}{{tf `Paquets à mettre à jour, dont %d de sécurité` .PaquetsSecurite}}{{else}}{{t "Paquets à mettre à jour"}}{{end}}">{{.Paquets}}{{if .PaquetsSecurite}} · {{tf "%d sécu" .PaquetsSecurite}}{{end}}</a>{{else if eq .Paquets 0}}<span class="sous">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}</td>
     <td class="col-vu masque-tel">{{sansIlYA (depuisS .VuLe)}}</td></tr>{{end}}</tbody>
   </table></div>
@@ -277,9 +277,9 @@
 {{define "alertes-en-cours"}}{{$v := .D}}<div data-nb-alertes="{{$v.Total}}">
 {{template "sites-injoignables" $v.Sites}}
 <div class="resume-alertes">
- {{/* Tuiles : filtrent par gravité (SPEC § 182) ; un 2e clic sur la tuile choisie enlève le filtre. */}}<a class="tuile critique" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "critical"}}&amp;gravite=critical{{end}}"{{if eq $v.Gravite "critical"}} aria-current="true"{{end}}><small>{{t "Critiques"}}</small><b>{{$v.Critiques}}</b></a>
- <a class="tuile avert" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "warning"}}&amp;gravite=warning{{end}}"{{if eq $v.Gravite "warning"}} aria-current="true"{{end}}><small>{{t "Avertissements"}}</small><b>{{$v.Avertissements}}</b></a>
- <a class="tuile info" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "info"}}&amp;gravite=info{{end}}"{{if eq $v.Gravite "info"}} aria-current="true"{{end}}><small>{{t "Infos"}}</small><b>{{$v.Infos}}</b></a>
+ {{/* Tuiles : filtrent par gravité (SPEC § 182) ; un 2e clic sur la tuile choisie enlève le filtre. */}}<a class="tuile critique{{if not $v.Critiques}} zero{{end}}" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "critical"}}&amp;gravite=critical{{end}}"{{if eq $v.Gravite "critical"}} aria-current="true"{{end}}><small>{{t "Critiques"}}</small><b>{{$v.Critiques}}</b></a>
+ <a class="tuile avert{{if not $v.Avertissements}} zero{{end}}" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "warning"}}&amp;gravite=warning{{end}}"{{if eq $v.Gravite "warning"}} aria-current="true"{{end}}><small>{{t "Avertissements"}}</small><b>{{$v.Avertissements}}</b></a>
+ <a class="tuile info{{if not $v.Infos}} zero{{end}}" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "info"}}&amp;gravite=info{{end}}"{{if eq $v.Gravite "info"}} aria-current="true"{{end}}><small>{{t "Infos"}}</small><b>{{$v.Infos}}</b></a>
  <span class="tuile"><small>{{t "Nouvelles"}}<span class="masque-tel">{{t " depuis votre dernière visite"}}</span></small><b data-nb-nouvelles>0</b></span>
 </div>
 {{template "filtre-sur" $v.FiltreGravite}}
@@ -523,6 +523,21 @@ modification (E : la ligne ; équipement et nom fixés, ils repèrent l'exporteu
 </div>
 <div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Adresse du LAN seulement. Créer sur l'hôte un compte local avec le rôle « Lecture seule » (Read-only), donné à la racine. Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le certificat n'est pas vérifié : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#vsphere"}}</small>
+</form>{{end}}
+{{/* Formulaire d'un serveur de sauvegarde (SPEC § 257) : ajout (S nil) ou modification (S : la ligne ; équipement et logiciel fixés). */}}
+{{define "form-sauvapi"}}{{$s := .S}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="sauvapi">
+<div class="ligne">
+{{if $s}}<input type="hidden" name="machine" value="{{$s.Machine}}"><input type="hidden" name="logiciel" value="{{$s.Logiciel}}">{{else}}<label>{{t "Équipement"}} <select name="machine">{{range .Eqs}}<option{{if egal $.Pour .Nom}} selected{{end}}>{{.Nom}}</option>{{end}}</select></label>
+<label>{{t "Logiciel"}} <select name="logiciel"><option value="veeam">{{"Veeam Backup & Replication"}}</option><option value="commvault">{{"Commvault"}}</option></select></label>{{end}}
+<label>{{t "Adresse"}} <input name="adresse" required size="26" placeholder="{{"192.168.1.40:9419"}}" spellcheck="false" value="{{if $s}}{{$s.Adresse}}{{end}}"></label>
+<label>{{t "Intervalle"}} <input name="intervalle" size="5" placeholder="5m" value="{{if $s}}{{$s.IntervalleSaisie}}{{end}}"></label>
+</div><div class="ligne">
+<label>{{t "Utilisateur (lecture seule)"}} <input name="utilisateur" required size="20" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{"DOMAINE\\mirador"}}" value="{{if $s}}{{$s.Utilisateur}}{{end}}"></label>
+<label>{{t "Mot de passe"}} <input name="mot_de_passe" type="password" size="20" maxlength="128" autocomplete="new-password" spellcheck="false" {{if $s}}placeholder="{{t "vide = garder"}}"{{else}}required{{end}}></label>
+<label>{{t "Empreinte SHA-256 du certificat (facultatif)"}} <input name="empreinte" size="50" spellcheck="false" value="{{if $s}}{{$s.Empreinte}}{{end}}"></label>
+</div>
+<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
+<small class="aide">{{t "Adresse du LAN seulement. Veeam : serveur de sauvegarde, port 9419 (ajouté si absent), compte au rôle « Backup Viewer ». Commvault : serveur web (Command Center), compte au rôle « View ». Mot de passe chiffré sur le serveur, jamais réaffiché. Sans empreinte, le premier certificat vu est gardé : l'épingler ensuite en un clic."}} {{template "plus" "aide.md#sauvegardes-api"}}</small>
 </form>{{end}}
 {{define "form-exporteur"}}{{$e := .E}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="prom">
 <div class="ligne">

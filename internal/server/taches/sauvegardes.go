@@ -16,6 +16,7 @@ import (
 // les tâches qui en sont. Sans réglage :
 //   - Proxmox VE (vzdump) et Proxmox Backup Server : toujours ;
 //   - journal Windows : Windows Server Backup, Veeam Agent ;
+//   - Veeam Backup & Replication et Commvault (API, SPEC § 257) : toujours ;
 //   - timers systemd, conteneurs Docker, signaux curl : d'après leur nom,
 //     qui contient un mot de la liste (restic, borg, pg_dump, backup…).
 // L'utilisateur peut forcer « oui » ou « non » sur chaque tâche, et
@@ -26,6 +27,13 @@ import (
 
 // SourceWindows : tâche lue dans le journal d'événements Windows (agent).
 const SourceWindows = "windows"
+
+// Serveurs de sauvegarde lus par le collecteur avec leur API (SPEC § 257) :
+// la source est le logiciel ; toutes leurs tâches sont des sauvegardes.
+const (
+	SourceVeeam     = "veeam"
+	SourceCommvault = "commvault"
+)
 
 // motOutil : un mot cherché dans le nom et l'outil affiché.
 type motOutil struct{ Mot, Outil string }
@@ -157,6 +165,10 @@ func Reconnue(source, nom string, mots []string) (outil string, ok bool) {
 			return "", false
 		}
 		return "Proxmox Backup Server", true
+	case SourceVeeam:
+		return "Veeam Backup & Replication", true
+	case SourceCommvault:
+		return "Commvault", true
 	case SourceWindows:
 		if o, ok := OutilDe(nom, mots); ok && o != "" {
 			return o, true

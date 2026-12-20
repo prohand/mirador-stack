@@ -341,7 +341,8 @@ type vmSansSauvegarde struct{ Machine, ID, Type, Nom string }
 type nouveauPing struct{ Nom, URL string }
 
 var textesSources = map[string]string{"systemd": "Timer systemd", "docker": "Conteneur Docker", "pve": "Sauvegarde Proxmox VE",
-	"pbs": "Proxmox Backup Server", taches.SourcePing: "Signal (curl)", taches.SourceWindows: "Journal Windows"}
+	"pbs": "Proxmox Backup Server", taches.SourcePing: "Signal (curl)", taches.SourceWindows: "Journal Windows",
+	taches.SourceVeeam: "Veeam Backup & Replication", taches.SourceCommvault: "Commvault"}
 
 // descriptionTache : ce que fait une tâche, en clair, d'après sa source et son
 // nom (tâches Proxmox : « type [identifiant] », lues dans le journal des
@@ -379,6 +380,8 @@ func descriptionTacheL(l i18n.Langue, source, nom string) string {
 		return i18n.Tf(l, "Timer systemd : lance le service %s à heure fixe", strings.TrimSuffix(nom, ".timer"))
 	case taches.SourceWindows: // SPEC § 236
 		return i18n.T(l, "Sauvegarde lue dans le journal d'événements Windows (début, fin, résultat)")
+	case taches.SourceVeeam, taches.SourceCommvault: // SPEC § 257
+		return i18n.T(l, "Travail de sauvegarde lu par le collecteur dans l'API du serveur de sauvegarde (dernier résultat, heures, message)")
 	}
 	return ""
 }

@@ -35,6 +35,8 @@ import (
 //	                         port_desc,nom,adresse}                  capacités (bits ci-dessous)
 //	mirador_topo_port_macs{ifIndex,ifName}                           nombre de MAC apprises
 //	mirador_topo_mac_info{ifIndex,ifName,mac,vlan}                   1 (ports d'au plus maxMACsPort MAC)
+//	mirador_topo_port_vlan{ifIndex,ifName,vlan}                      1 : VLAN non tagué du port (PVID)
+//	mirador_topo_port_tagues{ifIndex,ifName}                         VLAN tagués du port (trunk ; absent si 0)
 //	mirador_topo_incomplet                                           1 si une table a été coupée
 //
 // Capacités d'un voisin (valeur de mirador_topo_voisin_info), communes à
@@ -77,6 +79,13 @@ const (
 	oidDot1qFdbStatus = "1.3.6.1.2.1.17.7.1.2.2.1.3"
 	oidDot1dFdbPort   = "1.3.6.1.2.1.17.4.3.1.2" // index mac
 	oidDot1dFdbStatus = "1.3.6.1.2.1.17.4.3.1.3"
+	// Q-BRIDGE-MIB, VLAN des ports (SPEC § 254.7) : PVID de chaque port du
+	// pont, et pour chaque VLAN la liste des ports membres (PortList : un
+	// bit par port du pont, bit de poids fort de l'octet 0 = port 1) et
+	// celle des ports où il n'est pas tagué.
+	oidDot1qPvid          = "1.3.6.1.2.1.17.7.1.4.5.1.1"
+	oidDot1qStaticEgress  = "1.3.6.1.2.1.17.7.1.4.3.1.2"
+	oidDot1qStaticNonTags = "1.3.6.1.2.1.17.7.1.4.3.1.4"
 )
 
 // voisin : un voisin vu sur un port, quelle que soit la source.
@@ -131,6 +140,7 @@ func Topologie(src Source, b *metrics.Batch) {
 			metrics.L("port_desc", v.portDesc), metrics.L("nom", v.nom), metrics.L("adresse", v.adresse))
 	}
 	r.macs(b)
+	r.vlans(b)
 	incomplet := 0.0
 	if r.incomplet {
 		incomplet = 1
@@ -396,6 +406,58 @@ func (r *releveTopo) macs(b *metrics.Batch) {
 				metrics.L("mac", e.mac), metrics.L("vlan", e.vlan))
 		}
 	}
+}
+
+// vlans : VLAN des ports (Q-BRIDGE-MIB, SPEC § 254.7) : le VLAN non tagué
+// (PVID) de chaque port, et le nombre de VLAN tagués (un port qui en a
+// est un trunk). Rien n'est envoyé si l'équipement n'a pas ces tables.
+// Coût : une ligne par port et deux par VLAN déclaré.
+func (r *releveTopo) vlans(b *metrics.Batch) {
+	pvid := r.colonne(oidDot1qPvid)
+	if len(pvid) == 0 {
+		return
+	}
+	membres := r.colonne(oidDot1qStaticEgress)
+	nonTagues := r.colonne(oidDot1qStaticNonTags)
+	tagues := map[string]int{} // port du pont → VLAN tagués
+	for vlan, p := range membres {
+		m, nt := octets(p.Value), octets(nonTagues[vlan].Value)
+		for i, o := range m {
+			for bit := 0; bit < 8; bit++ {
+				masque := byte(0x80) >> bit
+				if o&masque == 0 || (i < len(nt) && nt[i]&masque != 0) {
+					continue // pas membre, ou membre sans étiquette
+				}
+				tagues[strconv.Itoa(i*8+bit+1)]++
+			}
+		}
+	}
+	ifIndex := func(portPont string) string {
+		if i, ok := r.pont()[portPont]; ok {
+			return i
+		}
+		return portPont // pas de table des ports du pont : souvent égal
+	}
+	ports := make([]string, 0, len(pvid))
+	for p := range pvid {
+		ports = append(ports, p)
+	}
+	sort.Slice(ports, func(a, c int) bool { return numero(ports[a]) < numero(ports[c]) })
+	for _, p := range ports {
+		i := ifIndex(p)
+		if v := entier(pvid[p].Value); v > 0 && v < 4095 {
+			b.Add("mirador_topo_port_vlan", 1, metrics.L("ifIndex", i), metrics.L("ifName", r.noms[i]), metrics.L("vlan", strconv.Itoa(v)))
+		}
+		if n := tagues[p]; n > 0 {
+			b.Add("mirador_topo_port_tagues", float64(n), metrics.L("ifIndex", i), metrics.L("ifName", r.noms[i]))
+		}
+	}
+}
+
+// numero : index numérique (tri des ports), 0 sinon.
+func numero(s string) int {
+	n, _ := strconv.Atoi(s)
+	return n
 }
 
 // --- Petites conversions ----------------------------------------------------------

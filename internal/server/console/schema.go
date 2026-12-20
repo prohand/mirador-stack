@@ -122,6 +122,8 @@ type voletSchema struct {
 	// Courbe : débits de la dernière heure (onglet Débits).
 	Courbe        template.HTML
 	CourbeLegende string
+	// Facade : ports d'un switch relevé en SNMP (SPEC § 254.6), nil sinon.
+	Facade *facadeDessin
 }
 
 type donneesSchema struct {
@@ -136,6 +138,8 @@ type donneesSchema struct {
 	Message, MessageLien, MessageTexteLien string
 	// Reste : éléments non dessinés faute de place (« choisir un site »).
 	Reste string
+	// Avis : collecteurs sans nouvelles (SPEC § 255.5), au-dessus du dessin.
+	Avis []string
 	// Desactive : module décoché dans Réglages › Interface › Modules.
 	Desactive bool
 	// Onglet Débits : page rechargée en fond (Direct), liens pour
@@ -163,6 +167,27 @@ type etatsAlertes struct {
 	// liensLents : « équipement\x00port » des ports en alerte « lien plus
 	// lent que prévu » (vue physique, SPEC § 214.6).
 	liensLents map[string]bool
+	// muettes : machines approuvées sans nouvelles depuis delaiMuette
+	// (SPEC § 254.3) : boîte et câble en rouge pointillé.
+	muettes map[string]bool
+	// grises : équipements relevés par un collecteur lui-même muet (SPEC
+	// § 255.5) : leur état est inconnu, pas en panne ; en gris.
+	// collecteursMuets : collecteur → nombre de ses équipements en gris.
+	grises           map[string]bool
+	collecteursMuets map[string]int
+	// charge : dernière mesure CPU et mémoire de chaque machine, en %
+	// (SPEC § 254.5 ; -1 : inconnue). Lue seulement pour les vues qui la
+	// montrent.
+	charge map[string]chargeMachine
+	// ipMachine : adresse de chaque machine du parc (IPAM, la plus
+	// récente ; SPEC § 254.5).
+	ipMachine map[string]string
+	// palette : couleur de chaque VLAN (SPEC § 254.1), la même dans toutes
+	// les vues.
+	palette *paletteVLAN
+	// choisi : élément choisi (« p:m:nas ») : son câble est mis en valeur
+	// (SPEC § 255.8).
+	choisi string
 }
 
 func (c *Console) etatsAlertes() etatsAlertes {
@@ -170,7 +195,14 @@ func (c *Console) etatsAlertes() etatsAlertes {
 	if c.opt.Alertes == nil {
 		return e
 	}
-	for _, a := range c.opt.Alertes.EnCours() {
+	return etatsDe(c.opt.Alertes.EnCours())
+}
+
+// etatsDe : états du schéma d'après les alertes en cours (à part pour être
+// testé sans moteur d'alertes).
+func etatsDe(liste []alertes.Alerte) etatsAlertes {
+	e := etatsAlertes{machines: map[string]int{}, invites: map[string]int{}, conteneurs: map[string]int{}, nb: map[string]int{}, liensLents: map[string]bool{}}
+	for _, a := range liste {
 		if a.Etat != "active" {
 			continue
 		}
@@ -196,7 +228,9 @@ func (c *Console) etatsAlertes() etatsAlertes {
 		case strings.HasPrefix(a.Regle, "Conteneur") && a.Etiquettes.Get("name") != "":
 			k := m + "\x00" + a.Etiquettes.Get("name")
 			e.conteneurs[k] = max(e.conteneurs[k], g)
-		default:
+		case m != "":
+			// Une alerte sans machine (santé de mirador…) ne doit pas
+			// colorer les appareils sans machine (switch vu par LLDP…).
 			e.machines[m] = max(e.machines[m], g)
 		}
 	}
@@ -314,6 +348,19 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 		d.Onglets = append(d.Onglets, choixSchema{Nom: q.T(o.nom), Lien: etatSchema{vue: o.vue, site: e.site}.lien("", ""), Actif: o.vue == e.vue})
 	}
 	etats := c.etatsAlertes()
+	etats.noterMuettes(ms, q.t, func() map[string]string {
+		r, _ := flotte.RelevesParCollecteur(ctx, c.db)
+		return r
+	})
+	d.Avis = q.avisCollecteurs(etats.collecteursMuets)
+	etats.ipMachine = ipsMachines(donnees)
+	etats.choisi = e.sel
+	if e.vue == "physique" || e.vue == "hebergement" {
+		etats.charge = c.lireCharges(ctx, q.t)
+	}
+	if e.vue != "hebergement" {
+		etats.palette = nouvellePalette(donnees, c.vlansPorts(ctx, q.t))
+	}
 	if e.vue == "logique" {
 		if donnees == nil {
 			d.Message = q.T("La vue logique a besoin de l'IPAM, désactivé pour l'instant.")
@@ -341,7 +388,7 @@ var ordreVues = []string{"logique", "physique", "hebergement"}
 func (c *Console) vuesDisponibles(q *req, site string, ms []flotte.InfoMachine, donnees *ipam.Donnees) map[string]bool {
 	ctx := q.r.Context()
 	dispo := map[string]bool{}
-	if donnees != nil && len(donnees.Reseaux(site)) > 0 {
+	if len(reseauxDuSite(donnees, site, ms)) > 0 {
 		dispo["logique"] = true
 	}
 	if c.lecteur != nil {
@@ -409,7 +456,7 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 	var cadres []cadreLogique
 	index := map[netip.Prefix]int{}
 	nbIPv6 := 0
-	for _, r := range donnees.Reseaux(e.site) {
+	for _, r := range reseauxDuSite(donnees, e.site, ms) {
 		if !r.Prefixe.Addr().Is4() {
 			nbIPv6++
 			continue
@@ -499,6 +546,15 @@ func (c *Console) vueLogique(q *req, e etatSchema, d *donneesSchema, donnees *ip
 		cadres = cadres[:maxCadres]
 	}
 	d.Dessin = c.dessinLogique(q, e, cadres, etats)
+	// Panneau « Réseaux » : les VLAN des cadres dessinés (SPEC § 254.1).
+	var vlans []int
+	for _, cl := range cadres {
+		if v := cl.reseau.VLAN; !cl.publique && v > 0 && !slices.Contains(vlans, v) {
+			vlans = append(vlans, v)
+		}
+	}
+	slices.Sort(vlans)
+	ajouterPanneau(q, d.Dessin, etats.palette, vlans, false)
 	if e.export == "" {
 		d.Volet = c.voletLogique(q, e, cadres, ms, etats)
 	}
@@ -692,6 +748,12 @@ func (c *Console) arbreLogique(q *req, e etatSchema, d *dessinSchema, cadres []c
 			if ligne[i].cle == e.sel {
 				return "choisi"
 			}
+			// Descente vers le cadre à la couleur de son VLAN (SPEC § 254.1).
+			if !ligne[i].publique {
+				if cl := etats.palette.classe(ligne[i].reseau.VLAN); cl != "" {
+					return "vlan " + cl
+				}
+			}
 			return ""
 		}
 		d.Liens = append(d.Liens, bus(milieu, yHaut, yBus, y, xs, sel)...)
@@ -713,6 +775,11 @@ func (c *Console) cadreLogique(q *req, e etatSchema, d *dessinSchema, cl cadreLo
 	}
 	if cl.cle == e.sel {
 		cd.Classe = "choisi"
+	}
+	if !cl.publique {
+		if cd.Couleur = etats.palette.classe(cl.reseau.VLAN); cd.Couleur != "" {
+			cd.Classe = strings.TrimSpace(cd.Classe + " " + cd.Couleur)
+		}
 	}
 	// Adresses montrées : les plus importantes (alerte, conflit, inconnue),
 	// puis dans l'ordre ; affichées dans l'ordre des adresses.
@@ -747,7 +814,9 @@ func (c *Console) cadreLogique(q *req, e etatSchema, d *dessinSchema, cl cadreLo
 			classe += " choisi"
 		}
 		fin := finAdresse(a.IP, cl.reseau.Prefixe)
-		d.Puces = append(d.Puces, puce(x+10, yy, l-20, q.nomAdresse(a), fin, strings.TrimSpace(classe), lien))
+		pu := puce(x+10, yy, l-20, q.nomAdresse(a), fin, strings.TrimSpace(classe), lien)
+		pu.Mono = true // adresse en police à chasse fixe (SPEC § 254.5)
+		d.Puces = append(d.Puces, pu)
 		yy += pasPuce
 	}
 	if reste := len(tous) - len(montres); reste > 0 {
@@ -1221,7 +1290,7 @@ func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 			if par[k] != nil {
 				continue
 			}
-			inv := &invite{plateforme: "Proxmox", hote: x.Etiquettes.Get("instance"), id: x.Etiquettes.Get("id"), genre: x.Etiquettes.Get("type"), nom: x.Etiquettes.Get("nom")}
+			inv := &invite{plateforme: "Proxmox", hote: x.Etiquettes.Get("instance"), id: x.Etiquettes.Get("id"), genre: x.Etiquettes.Get("type"), nom: x.Etiquettes.Get("nom"), cpu: -1}
 			par[k] = inv
 			out = append(out, inv)
 		}
@@ -1242,6 +1311,13 @@ func (c *Console) invitesProxmox(ctx context.Context, q *req) []*invite {
 	valeurs(`max by (instance, id) (mirador_pve_invite_coeurs)`, func(i *invite, v float64) { i.coeurs = v })
 	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_max_octets)`, func(i *invite, v float64) { i.memMax = v })
 	valeurs(`max by (instance, id) (mirador_pve_invite_memoire_octets)`, func(i *invite, v float64) { i.mem = v })
+	// Processeur utilisé (barres du schéma, SPEC § 254.5) : secondes de
+	// processeur par seconde, rapportées aux cœurs de l'invité.
+	valeurs(`max by (instance, id) (rate(mirador_pve_invite_cpu_secondes_total[5m]))`, func(i *invite, v float64) {
+		if i.coeurs > 0 {
+			i.cpu = v / i.coeurs
+		}
+	})
 	// Adresses MAC des cartes (assistant root au format 10, SPEC § 241).
 	if ech, err := c.instant(ctx, `max by (instance, id, mac) (mirador_pve_invite_mac)`, q.t); err == nil {
 		for _, x := range ech {
@@ -1682,7 +1758,15 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 	if e.sel == "m:"+m.Nom {
 		classe = strings.TrimSpace(classe + " choisi")
 	}
-	d.Noeuds = append(d.Noeuds, noeud(x, y, l, false, "machines", m.Nom, sous, point(etats.machines[m.Nom]), classe, e.lien("m:"+m.Nom, "")))
+	if cm, sm := etats.aspectMuet(q, m.Nom); cm != "" { // SPEC § 254.3, § 255.5
+		classe = strings.TrimSpace(classe + " " + cm)
+		sous = sm + " · " + sous
+	}
+	nh := noeud(x, y, l, false, "machines", m.Nom, sous, etats.pointMachine(m.Nom), classe, e.lien("m:"+m.Nom, ""))
+	ch, ok := etats.charge[m.Nom]
+	nh.completer(etats.ipMachine[m.Nom], ch, ok)
+	nh.noterAlertes(etats.nb[m.Nom]) // SPEC § 255.6
+	d.Noeuds = append(d.Noeuds, nh)
 	xf, lf := x+32, l-32 // feuilles
 	yy := y + hNoeud + 20
 	var ys []float64
@@ -1705,11 +1789,15 @@ func (c *Console) colonneHebergement(q *req, e etatSchema, d *dessinSchema, h *h
 			nom = inv.typeAffiche() + " " + inv.id
 		}
 		ys = append(ys, yy)
-		d.Noeuds = append(d.Noeuds, noeud(xf, yy, lf, true, icone, nom, q.sousInvite(inv), pt, cl, e.lien(cle, "")))
-		yy += pasFeuille
+		ni := noeud(xf, yy, lf, true, icone, nom, q.sousInvite(inv), pt, cl, e.lien(cle, ""))
+		// Adresse et barres CPU et mémoire (SPEC § 254.5), si connues.
+		chi := chargeInvite(inv, etats)
+		ni.completer(etats.ipMachine[inv.machine], chi, chi.cpu >= 0 || chi.mem >= 0)
+		d.Noeuds = append(d.Noeuds, ni)
+		yy += ni.H + pasFeuille - hFeuille
 		// Conteneurs de la machine qui tourne dans cette VM.
 		if ls := h.cont[inv.machine]; inv.machine != "" && len(ls) > 0 {
-			d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", xf+16, yy-pasFeuille+hFeuille, yy), Classe: "court"})
+			d.Liens = append(d.Liens, lienDessin{D: fmt.Sprintf("M%.1f %.1f V%.1f", xf+16, ni.Y+ni.H, yy), Classe: "court"})
 			yy = c.groupeConteneurs(q, d, ls, inv.machine, xf+10, yy, lf-10, etats) + 8
 		}
 	}
@@ -1805,7 +1893,7 @@ func (c *Console) groupeConteneurs(q *req, d *dessinSchema, ls []ligneConteneur,
 
 // zoneSeules : machines sans VM ni conteneur ; renvoie le bas de la zone.
 func (c *Console) zoneSeules(q *req, e etatSchema, d *dessinSchema, seules []flotte.InfoMachine, x0, l, y float64, etats etatsAlertes) float64 {
-	const parLigne = 5
+	const parLigne = 4 // assez large pour le nom et l'adresse
 	lp := (l - 24 - float64(parLigne-1)*10) / parLigne
 	ms := seules
 	plus := 0
@@ -1831,9 +1919,13 @@ func (c *Console) zoneSeules(q *req, e etatSchema, d *dessinSchema, seules []flo
 		if e.sel == "m:"+m.Nom {
 			cl = strings.TrimSpace(cl + " choisi")
 		}
+		if cm, _ := etats.aspectMuet(q, m.Nom); cm != "" {
+			cl = strings.TrimSpace(cl + " " + cm)
+		}
 		px := x0 + 12 + float64(i%parLigne)*(lp+10)
 		py := y + 32 + float64(i/parLigne)*30
-		d.Puces = append(d.Puces, puce(px, py, lp, m.Nom, "", cl, e.lien("m:"+m.Nom, "")))
+		// Point d'état et adresse (SPEC § 254.4).
+		d.Puces = append(d.Puces, puceEtat(px, py, lp, m.Nom, "", etats.pointMachine(m.Nom), etats.ipMachine[m.Nom], cl, e.lien("m:"+m.Nom, "")))
 	}
 	if plus > 0 {
 		i := len(ms)

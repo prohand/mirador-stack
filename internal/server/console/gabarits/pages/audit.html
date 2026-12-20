@@ -1,13 +1,13 @@
 {{define "contenu"}}{{$d := .D}}
 <h1>{{t "Journal d'audit"}}</h1>
 <section class="carte"><form method="get" class="filtres-audit">
-<label>{{t "Catégorie"}} <select name="categorie"><option value="">{{t "Toutes"}}</option>{{range $d.Categories}}<option value="{{.Cle}}"{{if eq .Cle $d.F.Categorie}} selected{{end}}>{{t .Titre}}</option>{{end}}</select></label>
-<label>{{t "Qui"}} <select name="qui"><option value="">{{t "Tout le monde"}}</option>{{range $d.Quis}}<option{{if eq . $d.F.Qui}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-<label>{{t "Période"}} <select name="periode">{{range $p := (liste "24h" "7j" "30j" "tout")}}<option value="{{$p}}"{{if eq $p $d.F.Periode}} selected{{end}}>{{if eq $p "24h"}}{{t "24 h"}}{{else if eq $p "7j"}}{{t "7 jours"}}{{else if eq $p "30j"}}{{t "30 jours"}}{{else}}{{t "Tout"}}{{end}}</option>{{end}}</select></label>
-<label>{{t "Recherche"}} <input name="q" value="{{$d.F.Recherche}}" maxlength="100" size="22" placeholder="{{t "machine, règle, modèle…"}}"></label>
-<label class="case"><input type="checkbox" name="auto" value="1"{{if $d.F.Auto}} checked{{end}}> {{t "Montrer les actions automatiques"}}</label>
-<label class="case"><input type="checkbox" name="sensibles" value="1"{{if $d.F.Sensibles}} checked{{end}}> {{t "Sensibles seulement"}}</label>
-<button class="secondaire">{{t "Filtrer"}}</button>
+<label>{{t "Catégorie"}} <select name="categorie" data-envoi-auto><option value="">{{t "Toutes"}}</option>{{range $d.Categories}}<option value="{{.Cle}}"{{if eq .Cle $d.F.Categorie}} selected{{end}}>{{t .Titre}}</option>{{end}}</select></label>
+<label>{{t "Qui"}} <select name="qui" data-envoi-auto><option value="">{{t "Tout le monde"}}</option>{{range $d.Quis}}<option{{if eq . $d.F.Qui}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label>{{t "Période"}} <select name="periode" data-envoi-auto>{{range $p := (liste "24h" "7j" "30j" "tout")}}<option value="{{$p}}"{{if eq $p $d.F.Periode}} selected{{end}}>{{if eq $p "24h"}}{{t "24 h"}}{{else if eq $p "7j"}}{{t "7 jours"}}{{else if eq $p "30j"}}{{t "30 jours"}}{{else}}{{t "Tout"}}{{end}}</option>{{end}}</select></label>
+<label>{{t "Recherche"}} <input name="q" value="{{$d.F.Recherche}}" maxlength="100" size="22" placeholder="{{t "machine, règle, modèle…"}}" data-envoi-frappe></label>
+<label class="case"><input type="checkbox" name="auto" value="1" data-envoi-auto{{if $d.F.Auto}} checked{{end}}> {{t "Montrer les actions automatiques"}}</label>
+<label class="case"><input type="checkbox" name="sensibles" value="1" data-envoi-auto{{if $d.F.Sensibles}} checked{{end}}> {{t "Sensibles seulement"}}</label>
+{{/* Filtres appliqués dès le choix ou la frappe (SPEC § 250.6) ; bouton sans JavaScript. */}}<noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript>
 </form></section>
 {{if $d.Lignes}}<div class="defile"><table class="table-audit" data-cartes><thead><tr><th>{{t "Heure"}}</th><th>{{t "Catégorie"}}</th><th>{{t "Ce qui a été fait"}}</th><th>{{t "Qui"}}</th><th></th></tr></thead><tbody>
 {{range $d.Lignes}}{{if .Jour}}<tr class="jour-audit"><th colspan="5">{{.Jour}}</th></tr>{{end}}

@@ -224,5 +224,6 @@
   "Machine suivante / précédente (sur sa fiche)": "Next / previous machine (on its page)",
   "%s requêtes en 60 s": "%s requests in 60 s",
   "pays : %d": "countries: %d",
-  "aucune": "none"
+  "aucune": "none",
+  "Plus d'actions": "More actions"
 }

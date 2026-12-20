@@ -18713,3 +18713,810 @@ la semaine, paquets de sécurité ouverts pendant l'alerte) : écartées. Les
     automatiques, 10 s entre deux demandes manuelles ;
   - adresses des routeurs affichées telles quelles (lecture seule, pas de
     nom demandé au DNS : rien de plus envoyé dehors).
+
+## 249. Design : douze retouches (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Regarde si on peut améliorer le design de l'interface », puis
+« Fais tout » sur la liste proposée (11 retouches + un défaut des sondes).
+Captures avant / après sur le serveur de démonstration (ordinateur 1440 px,
+téléphone iPhone 13). Questions sans réponse, choix par défaut : fait
+directement (pas de maquette) ; tuiles en problème avec fond blanc et
+trait coloré.
+
+### 249.1 Barre du haut au téléphone
+« Mode administration jusqu'à 16:55 » → « Admin jusqu'à 16:55 » : une
+ligne au lieu de deux (classe `.seul-tel`, pendant de `.masque-tel`).
+
+### 249.2 Grand titre au téléphone
+32 → 24 px (style iOS gardé, § 86) : le premier écran montre plus de
+contenu.
+
+### 249.3 Boutons d'en-tête au téléphone
+Dans `.titre-page > .actions` : le premier bouton reste, les autres
+(sauf ‹ › des voisines) passent derrière « ⋯ » (`20-phone-top-bar.js`,
+refait après un rafraîchissement de fragment). Le script ne déplace rien :
+il ajoute le bouton « ⋯ », le CSS cache ou montre. Ordinateur : inchangé.
+
+### 249.4 Bandeau de la vue d'ensemble au téléphone
+Icône de 32 px à côté du titre, bouton sous le texte, marges réduites
+(avant : ~200 px de haut pour « 2 machines ne répondent plus »).
+
+### 249.5 En-tête de la fiche machine
+- Le titre ne porte que le nom et l'état (En ligne, Muette, statut).
+- Nouvelle ligne « à faire » dessous : alertes, IPv6 joignable, à valider,
+  modèles détectés, paquets à mettre à jour, redémarrage nécessaire.
+- La ligne d'informations garde « Paquets à jour » ; au téléphone, elle
+  devient un texte suivi (« maison · vm · lan · 2 cœurs · … ») et les
+  pastilles « à faire » sont plus petites.
+
+### 249.6 « En attente » et « Masquées par une panne »
+Repliés : une ligne grise sans cadre (le texte d'aide sur la même ligne) ;
+dépliés : la carte habituelle. Ils ne sont ni comptés ni envoyés : ils
+n'ont plus la place d'une carte sur 3 pages.
+
+### 249.7 Cases à zéro
+Pages Alertes et Sondes : une case à 0 garde un bord neutre (classe
+`zero`), comme sur la vue d'ensemble. Avec « Couleurs et formes », pas de
+signe ✕ ou ▲ sur une case à 0.
+
+### 249.8 Page Machines : filtres
+- 1re ligne : recherche, Site, Groupe à gauche ; regroupement et
+  présentation à droite. 2e ligne : état (Toutes, Problèmes, Agents,
+  Collecteurs).
+- Recherche dès la frappe (`data-envoi-frappe`, 0,6 s après la dernière
+  lettre) ; le champ reprend le focus après le rechargement, curseur en
+  fin de texte. Entrée envoie tout de suite. « Filtrer » seulement sans
+  JavaScript (`<noscript>`). Même chose sur la page Sondes.
+
+### 249.9 Tuiles des machines en problème
+Fond de carte et trait de 4 px à gauche (rouge : problème, orange : à
+regarder), au lieu de tout le fond rose.
+
+### 249.10 Boutons d'une sonde
+« Modifier » : bouton secondaire ; « Supprimer » : texte rouge discret
+(souligné au survol), confirmation et code 2FA inchangés.
+
+### 249.11 Liens de données
+Liens dans les tableaux, les frises et la carte du processeur : couleur
+des liens, pas soulignés, soulignés au survol et au focus clavier. Les
+liens dans une phrase restent soulignés (lisibles sans la couleur).
+
+### 249.12 Sondes pas encore essayées
+- Case « Pas encore essayées » (seulement s'il y en a). Avant, elles
+  n'étaient comptées nulle part (« Sondes 42, OK 0 »).
+- Groupe dont aucune sonde n'a d'essai : « En attente du 1er essai » au
+  lieu de « Tout va bien » ; groupe mixte : « Tout va bien » + « N sans
+  essai ».
+- Constaté en démonstration : la vue d'ensemble comptait 40/42 et la page
+  Sondes « OK 0 ». Cause propre à la démo (séries écrites avec
+  `instance=collecteur-lan` pour des sondes du serveur) ; le défaut
+  réel (sondes neuves dites « Tout va bien ») est corrigé.
+
+### 249.13 Choix
+| Choix | Pourquoi |
+|---|---|
+| « ⋯ » par script, sans déplacer les boutons | les écouteurs (Modifier la vue…) restent sur place ; l'ordinateur ne change pas |
+| Recherche dès la frappe par rechargement | même recherche serveur qu'avant (nom, site, type, groupe), pas de 2e moteur dans la page |
+| Liens soulignés gardés dans les phrases | règle d'accessibilité : un lien ne doit pas se voir seulement à sa couleur |
+| Trait coloré par `box-shadow: inset` | suit l'arrondi de la tuile, ne change pas sa taille |
+
+### 249.14 Coût
+- CSS : 347 054 → 351 866 octets (70 728 → 71 907 compressé, +1,2 Ko,
+  mis en cache).
+- JS : +2,5 Ko non compressé (deux petites fonctions).
+- Serveur : un compteur de plus par sonde lue (page Sondes) ; aucune
+  requête, aucune mémoire gardée, rien sur disque.
+- Page Machines : une recherche = un rechargement, comme avant le clic sur
+  « Filtrer » (au plus un toutes les 0,6 s pendant la frappe).
+
+### 249.15 Menaces
+- Recherche dès la frappe : seul le nom du champ est gardé dans
+  `sessionStorage`, nettoyé avant d'être lu (lettres, chiffres, `_`, `-`) ;
+  la valeur vient de la page, jamais du stockage.
+- Aucune nouvelle route, aucun accès en plus ; textes échappés par les
+  gabarits.
+
+### 249.16 Tests
+`TestSondesSansEssai249` (cases, groupes, recherche, bouton supprimer),
+`TestRetouches249` (titre de la fiche, filtres des Machines, cases à zéro,
+règles CSS) ; suites existantes vertes (`go test ./internal/server/...`).
+
+## 250. Design : huit retouches de plus + « à valider » (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 8
+propositions. Pendant le travail : « je ne trouve pas facilement ce qu'il
+y a à valider » (tuile du collecteur `collecteur-lan` avec « 1 à
+valider ») → point 250.9.
+
+### 250.1 Tableaux : compteur
+« Vos tableaux » comptait les tableaux enregistrés sans « Flux réseau »
+(affiché en tête de la liste) : il compte maintenant ce qu'on voit.
+Nouvelle fonction de gabarit `add`.
+
+### 250.2 Sauvegardes : trait selon l'état
+Une ligne en échec n'a plus tout le fond rose : trait de 4 px à gauche,
+rouge pour une erreur, orange pour un retard ou une durée anormale (comme
+les tuiles des machines, § 249.9).
+
+### 250.3 Journal d'audit : catégories en gris
+Les 6 couleurs des catégories (sécurité, comptes, machines…) n'avaient
+pas de sens d'état et chargeaient la page : toutes en gris. Le rouge reste
+pour les refus et les échecs.
+
+### 250.4 Éléments
+- Une seule recherche : nom, sorte, état, sous-titre et noms des éléments
+  liés (chaque mot doit être trouvé). Le filtre « Filtrer ce tableau » du
+  navigateur n'est plus ajouté (`data-sans-filtre`) : il faisait doublon.
+- Noms sur une ligne (« PING - vps-web » ne se coupe plus).
+- Colonne « Étiquettes » seulement si un élément de la page en a une.
+
+### 250.5 Règles : trois parties
+- « À regarder » (groupes en alerte ou en erreur), « Mes règles »,
+  « Modèles fournis » (règles posées par les modèles de surveillance).
+- Groupes repliés : lignes d'une même liste au lieu d'une carte chacun ;
+  un groupe ouvert reprend la carte.
+- La pastille « modèle » ne reste que dans « À regarder » (ailleurs, le
+  titre de la partie le dit).
+
+### 250.6 Recherche dès la frappe
+Règles, Éléments et Journal d'audit (et ses listes et cases) comme
+Machines et Sondes (§ 249.8). Entrée envoie tout de suite. « Filtrer »
+seulement sans JavaScript.
+
+### 250.7 Logs : segments
+Sources (Tout, Système, Docker) et niveaux (Tout, Avertissements et
+erreurs, Erreurs) en boutons groupés gris, comme les autres pages.
+
+### 250.8 Liens des bandeaux
+Liens dans le bandeau de la vue d'ensemble : gras, sans soulignement,
+soulignés au survol.
+
+### 250.9 « À valider » : agents seulement
+- Constat : la tuile d'un collecteur affichait « 1 à valider » mais sa
+  fiche n'a ni bloc « À surveiller » ni « Modèles » (réservés aux agents,
+  § pages.go `d.Agent`) : rien à trouver. Cause : un modèle détecté sur la
+  machine du collecteur était compté.
+- Correction : le compteur ne compte que les machines approuvées de type
+  agent ; une série d'une instance inconnue est ignorée.
+- La pastille mène au bloc « Surveillance et modèles » de la fiche
+  (`#surveillance-modeles`), qui contient les deux listes (nouveautés et
+  modèles détectés), au lieu de `#surveillance` seulement.
+
+### 250.10 Choix
+| Choix | Pourquoi |
+|---|---|
+| Recherche des Éléments côté serveur | même liste paginée qu'avant ; pas de 2e filtre dans la page qui ne voit qu'une page |
+| Gris pour les catégories d'audit | la couleur reste réservée à l'état (rouge, orange, vert) |
+| Compteur limité aux agents | même règle que la fiche et la page Modèles, qui ignorent déjà les collecteurs |
+
+### 250.11 Coût
+- CSS : 351 866 → 353 312 octets (71 895 → 72 313 compressé, +0,4 Ko,
+  mis en cache).
+- JS : +0,5 Ko (touche Entrée).
+- Serveur : la recherche des Éléments compare quelques textes de plus par
+  élément (liste déjà en mémoire) ; compteur « à valider » : un test de
+  plus par machine, toujours en cache. Rien sur disque.
+
+### 250.12 Menaces
+- Aucune nouvelle route ni droit ; textes échappés par les gabarits.
+- La recherche des Éléments ne cherche que dans ce que la page affiche
+  déjà à l'utilisateur.
+
+### 250.13 Tests
+`TestAValiderAgentsSeulement250` (collecteur à 0, agent compté, lien
+`#surveillance-modeles`) ; `TestRetouches249` et suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+## 251. Design : neuf retouches, 3e série (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 9
+propositions (pages pas encore revues : Tâches, Applications, fiche d'un
+collecteur, Sécurité, Logs et recherches au téléphone).
+
+### 251.1 Fiche d'un collecteur
+L'en-tête disait « Agent 0.3.0 » : il dit « Collecteur 0.3.0 ».
+
+### 251.2 Tâches planifiées : cases à zéro
+« À l'heure » et « Tâches suivies » à 0 : bord neutre (classe `zero`,
+§ 249.7), plus de trait vert sur un 0.
+
+### 251.3 Téléphone : points des pastilles à zéro
+Une case à 0 devenue pastille (Sondes, Tâches…) a un point gris au lieu
+de vert ou orange.
+
+### 251.4 Tâches planifiées : trait selon l'état
+Plus de fond rose : trait rouge (échec, retard) ou orange (durée
+anormale), comme Sauvegardes (§ 250.2). Au téléphone, le trait est le
+bord de la carte ; correction au passage d'un 2e trait dans la 1re
+cellule (Sauvegardes et Tâches).
+
+### 251.5 Applications : liens des éléments
+Couleur des liens, sans soulignement, soulignés au survol (§ 249.11).
+
+### 251.6 Tâches planifiées : lignes moins hautes
+- Colonne « Tâche » plus large (22 em), « Attendue » sur 2 lignes au plus.
+- Description coupée à 2 lignes ; texte entier en info-bulle.
+- Repères (5 VM/CT, 1 en échec, 8,7 Go, destination, planning…) en une
+  ligne de texte séparée par « · » au lieu de 7 pastilles ; l'échec
+  reste en rouge.
+- Mesuré en démonstration (1440 px) : ligne « Sauvegardes des VM »
+  plus de 250 px → 220 px de haut ; « sauvegarde-restic » ~110 → 100 px.
+
+### 251.7 Logs au téléphone
+« Direct » reste ; « Enregistrer la recherche » et « Exporter » passent
+derrière « ⋯ » (même script que § 249.3, boutons regroupés dans
+`.logs-tete > .actions`).
+
+### 251.8 Téléphone : recherches pleine largeur
+Champ de recherche (Sondes, Sauvegardes, Tâches, Règles) et liste
+« Toutes (154) » sur toute la largeur ; « Toutes / En problème » à parts
+égales (avant : vide d'un côté).
+
+### 251.9 Sécurité de l'interface
+16 px entre deux réglages (avant : l'aide d'un champ touchait le titre du
+suivant) ; l'aide d'une case reste collée à sa case.
+
+### 251.10 Choix
+| Choix | Pourquoi |
+|---|---|
+| Repères des tâches en texte | même information, 3 fois moins de place ; la couleur ne sert qu'à l'échec |
+| Description coupée par le CSS | le texte reste dans la page (info-bulle, lecteurs d'écran) ; rien à calculer côté serveur |
+| « ⋯ » des Logs par le même script | un seul comportement à maintenir ; ordinateur inchangé |
+
+### 251.11 Coût
+- CSS : 353 312 → 357 618 octets (72 313 → 73 205 compressé, +0,9 Ko,
+  mis en cache).
+- JS : +48 octets (un sélecteur).
+- Serveur : rien de plus (un test de type dans un gabarit). Aucune
+  requête, rien en mémoire ni sur disque.
+
+### 251.12 Menaces
+- Aucune nouvelle route, aucun droit en plus ; textes échappés par les
+  gabarits (description dans `title`, échappée comme attribut).
+
+### 251.13 Tests
+`TestRetouches251` (en-tête collecteur / agent, cases à zéro des tâches,
+en-tête des Logs, règles CSS et script) ; suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+## 252. Design : huit retouches, 4e série (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 8
+propositions.
+
+### 252.1 Téléphone : cases en pastilles partout
+Les rangées de cases (Machines, Conteneurs, Applications, IPAM, Schéma,
+haut de la vue d'ensemble) deviennent des pastilles au téléphone, comme
+le résumé des alertes (§ 224.6) : point de couleur, valeur, titre. Le
+texte du bas, les jauges et les puces sont masqués. Les cases de
+l'édition de l'accueil et des Sauvegardes gardent leur forme.
+
+### 252.2 Conteneurs : bandeau plus court au téléphone
+Le bandeau des problèmes garde le nom et la raison courte ; la machine
+et le détail ne s'affichent que sur ordinateur.
+
+### 252.3 Fiche d'une machine : « à faire » compact au téléphone
+« 3 paquets, dont 1 de sécurité » au lieu de « paquets à mettre à jour » ;
+« À redémarrer » au lieu de « Redémarrage nécessaire » ; pastilles de
+28 px de haut.
+
+### 252.4 IPAM : une seule recherche
+La recherche de la page filtre en direct (envoi 600 ms après la dernière
+lettre, Entrée tout de suite) ; plus de 2e champ « Filtrer ce tableau »
+sur le tableau des réseaux. Sans JavaScript, un bouton « Chercher »
+reste.
+
+### 252.5 IPAM et Schéma : trait au lieu du chiffre coloré
+Les cases « Inconnues », « Conflits » et celles du Schéma ont un trait
+coloré à gauche, comme les autres pages ; le chiffre reste noir.
+
+### 252.6 Modèles : « 3 détectées »
+Au lieu de « ★ 3 » : texte clair, traduit.
+
+### 252.7 Fiche d'une machine : « partition / »
+Le détail du disque le plus plein dit « partition / · 33,0 Go libres »
+au lieu de « / · 33,0 Go libres ».
+
+### 252.8 Compte : bouton court
+« Changer » (mot de passe, langue) n'est plus étiré sur toute la largeur.
+
+### 252.9 Choix
+| Choix | Pourquoi |
+|---|---|
+| Pastilles par le CSS seul | même gabarit pour ordinateur et téléphone ; rien à calculer côté serveur |
+| Textes courts en double (`masque-tel` / `seul-tel`) | quelques octets par page ; pas de JavaScript |
+| Recherche IPAM à la frappe | même script que les Sondes (§ 17) ; une requête par arrêt de frappe, pas par lettre |
+
+### 252.10 Coût
+- CSS : 357 618 → 360 553 octets (73 205 → 73 745 compressé, +0,5 Ko,
+  mis en cache). JS inchangé.
+- Serveur : rien de plus. Recherche IPAM : au plus une requête par
+  pause de 600 ms pendant la frappe (avant : une par clic).
+
+### 252.11 Menaces
+- Aucune nouvelle route, aucun droit en plus ; textes échappés par les
+  gabarits.
+- La recherche IPAM utilise la même route et les mêmes contrôles
+  qu'avant ; le délai de 600 ms évite une rafale de requêtes.
+
+### 252.12 Tests
+`TestRetouches252` (bouton court du compte, trait au lieu du chiffre
+coloré, « détectées », recherche IPAM, règles CSS des pastilles) ; suites
+existantes vertes (`go test ./internal/server/... ./internal/i18n/`,
+`go vet`).
+
+## 253. Apparences au choix : Ardoise, Sobre, Éditorial (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : après les maquettes (styles « sobre et précis », « éditorial »,
+et un style inspiré de crowdsec-web-ui), « comme thème à choisir et trouve
+un nom autre que crowdsec webui », puis « rajoute aussi sobre et précis »
+et « fais aussi éditorial ». Inspiration seulement : le CSS est écrit à
+la main d'après des captures publiques, aucun code repris.
+
+### 253.1 Le choix
+« Mon compte › Apparence » : **Classique** (l'actuelle, par défaut),
+**Ardoise**, **Sobre** ou **Éditorial**. Choix par compte (colonne
+`apparence`, migration 0067), posé sur la page par `data-apparence` sur
+`<html>`. Jour, Nuit et Auto restent en bas du menu : chaque apparence a
+sa version de nuit, en choix forcé comme en suivi du système.
+
+### 253.2 Ardoise
+Menu ardoise foncé, bleu franc pour les boutons et l'onglet actif, titre
+de page sur une bande claire pleine largeur, cadres à en-tête séparé par
+un trait, icônes des cadres gardées (teintes de la palette), couleur
+d'alerte par un trait à gauche et un bord teinté, badges rectangulaires à
+bord teinté, onglets soulignés, choix groupés collés. Téléphone : barre
+du bas ardoise, onglet actif bleu.
+
+### 253.3 Sobre
+Blanc et noir, la couleur seulement pour les problèmes : menu clair,
+boutons noirs, cases chiffrées en une bande à traits fins (point rouge ou
+orange devant le titre en cas de problème), bandeaux et messages en carte
+blanche avec trait de couleur, pastilles « point + texte » sans aplat,
+onglets soulignés, jauges grises tant que tout va bien. Nuit : noir pur,
+bouton principal blanc.
+
+### 253.4 Éditorial
+Fond crème, menu beige, encre bleu nuit ; titres et chiffres en police à
+empattements, libellés des cases et en-têtes de tableau en petites
+capitales ; icônes des cadres gardées sans fond ; couleur d'alerte par un
+double trait en haut du cadre. Nuit : brun très foncé, texte crème.
+
+### 253.5 Choix
+| Choix | Pourquoi |
+|---|---|
+| Un attribut sur `<html>` + règles CSS | même gabarit pour les 4 apparences ; rien à calculer côté serveur ; changer d'apparence ne change pas les pages |
+| Couleurs qui varient en nuit en variables (`--app-…`) | une seule règle par élément, valable en jour, en nuit forcée et en nuit du système |
+| Police à empattements de l'appareil (Charter, Cambria, Noto Serif, Georgia…) | 0 octet à télécharger ; une police embarquée coûterait 30 à 50 Ko par graisse |
+| Pas de JavaScript | le choix s'applique au chargement de la page ; pas de saut d'affichage |
+| Écran mural et page de connexion inchangés | ils ont leur propre feuille de style et ne dépendent pas du compte |
+
+### 253.6 Coût
+- CSS : 360 553 → 390 626 octets (73 733 → 78 727 compressé, +5,0 Ko,
+  mis en cache une fois). JS inchangé. Le navigateur n'applique que les
+  règles de l'apparence choisie.
+- Serveur : une colonne texte par compte, lue avec le compte (déjà en
+  cache) ; aucune requête en plus par page.
+
+### 253.7 Menaces
+- La valeur est vérifiée contre une liste fermée (`ApparencesUtilisateur`) :
+  une valeur inconnue est refusée (400), l'ancienne reste ; le gabarit
+  échappe l'attribut de toute façon.
+- Formulaire protégé par le jeton CSRF et limité en débit comme les autres
+  préférences ; simple préférence d'affichage : pas d'audit.
+
+### 253.8 Accessibilité
+Chaque apparence passe le même test de contraste que la classique
+(4,5:1 pour chaque texte sur son fond, en jour et en nuit ; blocs de nuit
+« système » et « forcé » identiques) : `TestContrastesApparences`.
+
+### 253.9 Tests
+`TestApparences` (choix dans Mon compte, attribut sur la page, valeur
+inconnue refusée, retour à Classique, règles CSS présentes),
+`TestContrastesApparences` ; suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+## 254. Schéma réseau plus lisible (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « pour les schémas réseau regarde ce que tu peux améliorer en te
+basant sur https://github.com/levi-xy/vantage », puis « fais 1 à 8 / tout
+auto / donne une maquette » et « valide code tout avec couleur auto ».
+vantage (licence MIT) : inspiration seulement (idées vues sur ses
+captures), aucun code repris. Tout est placé et coloré tout seul : rien à
+régler.
+
+### 254.1 Couleur par VLAN et panneau « Réseaux »
+- Les VLAN connus (IPAM et ports des switchs) sont triés ; leur rang
+  donne une couleur parmi 6 (`vl0` à `vl5`), la même dans toutes les vues.
+  Les couleurs évitent le bleu (sélection), le vert, l'orange et le rouge
+  (états). Au-delà de 6 VLAN, les couleurs reviennent.
+- Vue logique : cadre du sous-réseau bordé et coiffé d'une bande à la
+  couleur de son VLAN ; descente du câble à la même couleur.
+- Panneau « RÉSEAUX » sous le schéma (dans le SVG : il part avec les
+  exports) : couleur, « VLAN 10 · Maison », sous-réseau ; ligne « trunk »
+  s'il y en a. Pas de panneau dans l'onglet Débits ni dans Hébergement.
+- Un seul VLAN sur les câbles et pas de trunk : pas de couleur (rien à
+  distinguer).
+
+### 254.2 Épaisseur du câble selon la vitesse
+100 M, 1 G, 2,5 G (jusqu'à 10 G exclu), 10 G et plus : 4 épaisseurs
+(classes `v100`, `v1g`, `v25g`, `v10g`). Vitesse inconnue : trait normal.
+
+### 254.3 Machine sans nouvelles
+Machine approuvée muette depuis plus de 5 min (même règle que la liste des
+machines) : boîte, puce et câble en rouge pointillé, sous-titre
+« sans nouvelles » ; elle compte comme alerte dans les totaux du schéma.
+
+### 254.4 Vue Hébergement
+Machines sans VM ni conteneur : point d'état et adresse IP sur chaque
+puce, 4 par ligne.
+
+### 254.5 IP et charge sur les boîtes
+- Adresse IP en police à chasse fixe (IPv4 d'abord, la plus récente de
+  l'IPAM ; sinon celle relevée sur l'appareil).
+- Barres CPU et MEM (dernière mesure) sur les machines du parc et les VM
+  et conteneurs en marche : orange à 75 %, rouge à 90 %.
+  Invité Proxmox : `rate(cpu)` / cœurs vu par l'hyperviseur ; à défaut,
+  la mesure de l'agent qui tourne dedans.
+
+### 254.6 Façade du switch
+Dans le volet d'un switch relevé en SNMP (sauf onglet Débits) : ses ports
+physiques (au plus 96) comme sur la face avant, impairs en haut, pairs en
+bas. Couleur : trunk (gris), accès (couleur du VLAN), allumé, éteint
+(`ifOperStatus`, sinon allumé si un câble connu y arrive), appareil sans
+nouvelles (rouge). Bulle d'aide : port, VLAN, vitesse, appareil branché.
+
+### 254.7 VLAN des ports (Q-BRIDGE)
+`mirador-collector` lit en plus, sur les switchs déjà relevés :
+`dot1qPvid` (VLAN non tagué de chaque port) et `dot1qVlanStaticEgressPorts`
+/ `UntaggedPorts` (nombre de VLAN tagués par port). Séries envoyées :
+`mirador_topo_port_vlan{ifIndex,ifName,vlan}` et
+`mirador_topo_port_tagues{ifIndex,ifName}` (seulement si au moins un VLAN
+tagué : trunk). Un switch sans Q-BRIDGE ne donne rien : câbles sans
+couleur, comme avant. Le câble prend la couleur du VLAN de son port
+d'accès ; un port tagué en fait un trunk (gris).
+
+### 254.8 Fond et boîtes
+Fond quadrillé à points (CSS, rien dans le SVG) ; boîte avec onglet de
+titre (icône, nom, point d'état) ; le cercle derrière l'icône est retiré.
+
+### 254.9 Choix
+| Choix | Pourquoi |
+|---|---|
+| Couleur choisie par le rang du VLAN | rien à régler ; même VLAN = même couleur dans toutes les vues |
+| Classes CSS seulement (`vlX`, `v1g`, `muette`…) | CSP inchangée (pas de `style=`) ; couleurs de nuit et des apparences par variables |
+| Panneau dans le SVG | il part avec les exports SVG, PNG |
+| Q-BRIDGE (MIB standard) | lu par la plupart des switchs gérés ; 3 parcours en plus sur des tables déjà petites |
+| Charge lue seulement pour Physique et Hébergement | pas de requête en plus pour la vue logique |
+
+### 254.10 Coût
+- Collecteur : relevé d'un switch de 48 ports et 4 VLAN 3,38 → 3,93 ms,
+  1 994 → 2 010 Kio alloués, 1 137 → 1 221 séries (+84 séries par switch
+  de 48 ports).
+- Serveur, par page : 2 requêtes instantanées pour les charges (Physique,
+  Hébergement), 1 pour les VLAN des ports, 2 pour les VLAN dans la vue
+  physique, 1 `ifOperStatus` à l'ouverture du volet d'un switch. Démo :
+  Physique 2,6 ms, Logique 2,0 ms, Hébergement 2,8 ms, volet du switch
+  2,8 ms (moyenne de 20 appels, base locale) ; RSS du serveur de démo
+  136 Mio (inchangé à la mesure près).
+- CSS : 390 626 → 396 121 octets (78 729 → 79 894 compressé, +1,2 Ko,
+  mis en cache). JS inchangé. Page Physique de la démo : 35 Ko.
+
+### 254.11 Menaces
+- Lecture seule : aucune commande envoyée aux switchs ni aux agents ;
+  Q-BRIDGE est lu avec la communauté ou le compte SNMP déjà configuré.
+- Rien de nouveau n'est montré hors des personnes qui voient déjà le
+  schéma : VLAN, IP et charge étaient déjà lisibles dans l'IPAM, la page
+  des machines et les métriques. Comptes limités à un site : même filtre
+  que le reste du schéma.
+- Données venant du réseau (nom de port, n° de VLAN) : VLAN converti en
+  nombre et borné à 1–4094 ; textes échappés par le gabarit ; façade
+  bornée à 96 ports.
+
+### 254.12 Tests
+`TestPaletteVLAN`, `TestClasseVitesse`, `TestNoterMuettes`,
+`TestNoterVLANs` (un seul VLAN, trunk, classes du câble),
+`TestBarresCharge`, `TestPuceEtat`, `TestPanneauReseaux`,
+`TestSchemaPhysiqueVLAN` (panneau, trunk, VLAN, muette, façade, pas de
+`style=`, rien dans Débits), `TestSchemaLogiqueVLAN` (cadre teinté,
+export SVG), relevé Q-BRIDGE dans `topologie_test.go` ; suites existantes
+vertes (`go test ./internal/server/... ./internal/collecteur/...
+./internal/i18n/`, `go vet`, `gofmt`).
+
+### 254.13 Correctif trouvé en vérifiant
+Une alerte sans machine (par exemple une alerte de santé de mirador)
+colorait en rouge tous les appareils sans machine du schéma (switch ou
+borne vus par LLDP). Ces alertes sont maintenant ignorées pour la couleur
+des boîtes ; elles restent comptées dans la page Alertes.
+
+## 255. Schéma réseau : dix retouches de lisibilité (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? » puis « Fais tout » : les dix
+points relevés en vérifiant le § 254 sur la démo.
+
+### 255.1 Même IP partout
+La boîte d'une machine du parc montre l'adresse de l'IPAM (IPv4 d'abord,
+la plus récente) dans toutes les vues ; l'adresse relevée sur l'appareil
+(LLDP, UniFi) ne sert qu'à défaut. Avant : pve1 montrait deux adresses
+différentes selon la vue.
+
+### 255.2 VLAN natif des trunks écarté
+La palette ne prend plus le VLAN non tagué des ports trunk (souvent le
+VLAN 1) : il n'est jamais dessiné et décalait les couleurs (le VLAN 10
+prenait la 2e couleur). Requête : `… unless on (instance, ifIndex)
+mirador_topo_port_tagues`.
+
+### 255.3 Site d'un sous-réseau déduit
+Un sous-réseau sans site prend celui de ses machines du parc, s'il n'y en
+a qu'un ; avec des machines de plusieurs sites, il reste « sans site ».
+L'IPAM n'est pas modifié (seulement le dessin et le filtre de site).
+
+### 255.4 Textes coupés proprement
+Le sous-titre d'une boîte garde des morceaux entiers (« VM 105 · 4 vCPU
+· 8,0 Go ») au lieu d'être coupé au milieu d'un mot ; le texte entier
+reste dans la bulle d'aide.
+
+### 255.5 Collecteur muet
+Si un collecteur ne donne plus de nouvelles, ses équipements ne passent
+plus tous en rouge : ils sont en gris pointillé (« collecteur muet »,
+état inconnu) et un seul avis s'affiche au-dessus du dessin :
+« Collecteur « x » sans nouvelles : n équipements relevés en gris ».
+Le collecteur reste en rouge. Rattachements lus (une requête SQL) seulement
+s'il y a des machines muettes.
+
+### 255.6 Nombre d'alertes sur les boîtes
+Pastille à gauche du point d'état : nombre d'alertes en cours de la
+machine (rouge, orange ou gris selon la gravité ; « 99+ » au-delà). Les
+alertes sans machine (santé de mirador…) ne comptent pour aucune boîte.
+
+### 255.7 VLAN sans nom
+Dans le panneau « Réseaux », un VLAN vu sur les ports mais absent de
+l'IPAM porte un lien « nommer dans l'IPAM › » (administrateurs) : il
+ouvre le formulaire d'ajout de sous-réseau avec le VLAN déjà rempli
+(`/ipam?vlan=30`, valeur vérifiée 1 à 4094).
+
+### 255.8 Façade cliquable
+Un port de la façade où un appareil connu est branché mène à cet
+appareil ; son câble est alors plus épais (élément choisi).
+
+### 255.9 Exports
+draw.io et GraphML : câbles à la couleur du VLAN (trunk en gris), épaisseur
+selon la vitesse, bord des sous-réseaux à la couleur de leur VLAN ; GraphML,
+JSON : champs `vlan` et `trunk` des liens ; CSV : « VLAN 10 » ou « trunk »
+dans les remarques. Couleurs en dur dans le code (`couleursVLAN`), les
+mêmes que les variables CSS du thème clair : les exports ne lisent pas le CSS.
+
+### 255.10 Tests et démo
+Le calcul des états d'alertes est séparé (`etatsDe`) pour être testé sans
+moteur d'alertes. La démo écrit un point de plus chaque minute pour chaque
+série (pente gardée pour les compteurs) et rafraîchit `vu_le` : les
+mesures ne disparaissent plus au bout de 5 minutes.
+
+### 255.11 Choix
+| Choix | Pourquoi |
+|---|---|
+| Site déduit seulement si les machines sont d'accord | pas de devinette : plusieurs sites, rien ne change |
+| Gris plutôt que rouge sous un collecteur muet | la panne est le collecteur, pas ses 20 switchs ; une alerte, pas vingt |
+| Lien vers le formulaire existant | pas de nouvelle page ni de nouvelle écriture en base |
+| Couleurs des exports en dur | draw.io et yEd ne lisent pas le CSS ; un commentaire lie les deux listes |
+
+### 255.12 Coût
+- Serveur : `unless on` en plus dans la requête des VLAN (même nombre de
+  requêtes) ; une requête SQL des rattachements seulement s'il y a des
+  machines muettes ; site déduit : un parcours des adresses de l'IPAM
+  seulement s'il existe des sous-réseaux sans site.
+- Démo (moyenne de 20 appels) : Physique 2,4 ms, Logique 1,9 ms,
+  Hébergement 2,5 ms, volet du switch 3,0 ms (§ 254 : 2,6 / 2,0 / 2,8 /
+  2,8 ms : écart dans le bruit de mesure).
+- CSS : 396 121 → 397 201 octets (79 882 → 80 104 compressé, +0,2 Ko).
+  JS inchangé.
+
+### 255.13 Menaces
+- Lecture seule ; aucune commande ; aucune donnée nouvelle montrée.
+- `?vlan=` : nombre vérifié (1 à 4094), sinon ignoré ; le formulaire
+  reste protégé par CSRF et réservé aux administrateurs ; le lien n'est
+  dessiné que pour eux.
+- Les exports gardent les mêmes droits et l'Audit (§ 214).
+
+### 255.14 Tests
+`TestEtatsAlertesSansMachine`, `TestPastilleAlertes`, `TestCouperMorceaux`,
+`TestNoterMuettes` (collecteur muet), `TestSchemaLisible` (VLAN natif écarté,
+lien « nommer », façade cliquable, câble choisi, exports draw.io et GraphML,
+avis du collecteur muet), `TestSchemaSiteDeduit` ; suites existantes vertes.
+
+## 256. Intégrations : catalogue et webhooks entrants **[À valider]**
+
+Demande : « un système d'intégration pour les modules et/ou d'autres
+choses ». Choix de l'utilisateur : réservé à l'administrateur, catalogue
+plus webhooks entrants, formats Uptime Kuma, Alertmanager, HetrixTools et
+JSON simple, règle IntegrationEnErreur, hyperviseurs et sauvegardes
+séparés. Veeam et Commvault : lus comme PBS (pas par webhook), voir § 257.
+
+### 256.1 Page Intégrations (`/integrations`, menu « Intégrations »)
+- Tout ce que mirador relève ou prévient, en cartes rangées par famille :
+  Agents, Réseau, Hyperviseurs, Sauvegardes, Adresses (IPAM), Sources de
+  données, Notifications, Vers mirador (webhooks entrants), Connexion.
+- Chaque carte : état (active, en erreur, à regarder, à configurer,
+  désactivée), un chiffre, une ligne de détail, la cause d'une erreur, un
+  lien vers la page de réglage existante. Rien n'est réglé ici : la page
+  regroupe et mène aux réglages.
+- Cases chiffrées en haut (filtre `?voir=`), onglets par famille,
+  recherche (`?q=`).
+- « Cacher » une carte : réglage `integrations_masquees` ; rien n'est
+  arrêté, seule la carte disparaît ; liste des cachées et « Les remontrer ».
+- Les états viennent des données déjà lues (machines, collecteurs,
+  séries) : aucune requête nouvelle vers l'extérieur.
+
+### 256.2 Webhooks entrants (`/hook/<jeton>`)
+- Un webhook = un nom, un format, une gravité par défaut, une fin
+  automatique (5 min à 7 j, ou jamais), actif ou non.
+- Adresse `https://<serveur>/hook/<jeton>` ; jeton de 18 octets aléatoires
+  (144 bits) en base64url, montré une seule fois, gardé haché (SHA-256).
+  Le jeton peut aussi venir de l'en-tête `Authorization: Bearer` (champ
+  « Webhook Authentication Token » de HetrixTools).
+- Formats :
+  - Uptime Kuma : statut 0 ouvre, 1 ferme, essai reconnu ;
+  - Alertmanager (Prometheus, Grafana, vmalert) : empreinte = clé,
+    `resolved` ferme ;
+  - HetrixTools : disponibilité (offline ouvre, online ferme) et usage
+    des ressources (sans fin annoncée : fin automatique) ;
+  - JSON simple : objet ou liste, champs français ou anglais (titre,
+    état, gravité, machine, clé, message).
+- Un message ne fait qu'ouvrir, garder ou fermer une alerte de CE
+  webhook. Aucune commande, aucun réglage, aucune machine créée.
+- Série `mirador_webhook_alerte` (écrite chaque minute et à la réception)
+  et trois règles `WebhookEntrantCritique`, `WebhookEntrant`,
+  `WebhookEntrantInfo` (groupe « entrants », 30 s) : les alertes suivent le
+  chemin habituel (notifications, acquittement, silences, heures calmes).
+- Machine : la source (« nas · HTTPS ») est rattachée à la machine du parc
+  dont le nom est le plus long préfixe ; sinon choix manuel par source.
+- Une alerte fermée reste écrite à 0 pendant 10 min (fermeture immédiate
+  par le moteur), puis est effacée. Les 50 derniers messages sont gardés
+  par webhook (date, code, source, résumé, effet).
+
+### 256.3 Règle IntegrationEnErreur
+`max by (integration, nom) (mirador_integration_etat) >= 1` pendant
+15 min, avertissement. La série est écrite toutes les 2 min par la
+console, seulement pour les cartes réglées que rien d'autre ne surveille
+(une carte « couverte », ex. Proxmox, sondes, sauvegardes, a déjà ses
+règles : pas de double alerte).
+
+### 256.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Base SQLite (4 tables) plutôt qu'en mémoire | survit au redémarrage ; volume minuscule (50 messages par webhook) |
+| Jeton haché, montré une fois | une fuite de la base ne donne pas l'adresse ; même modèle que `/ping` |
+| Série + règles plutôt qu'alerte directe | un seul chemin pour toutes les alertes (silences, acquittement, notifications) |
+| Fin automatique | HetrixTools n'annonce pas la fin d'un usage élevé ; JSON sans état |
+| Pas de format Commvault/Veeam ici | demandé : lus nativement comme PBS (§ 257) |
+| Page qui regroupe sans régler | pas de deuxième endroit pour les mêmes réglages |
+
+### 256.5 Coût
+- Réception d'un message (Uptime Kuma) : décodage 3,1 µs et 1,3 Ko alloués ;
+  décodage + écriture en base 124 µs (4,4 Ko). À 60 messages par minute
+  et par webhook (limite), moins de 0,02 % d'un cœur.
+- Calcul de la page (fond, toutes les 2 min, 20 webhooks) : 0,35 ms.
+- Disque : 50 messages × quelques centaines d'octets par webhook.
+- Séries : une par alerte ouverte (et 10 min après sa fin), une par carte
+  réglée non couverte (une vingtaine au plus).
+- CSS : 397 201 → 402 214 octets (80 885 → 82 008 compressé, +1,1 Ko).
+  JS inchangé.
+
+### 256.6 Menaces
+- `/hook/` est public (servi avant la liste d'adresses autorisées, comme
+  `/ping`) : sinon les outils en ligne (HetrixTools) ne pourraient pas
+  envoyer. Protections :
+  - jeton de 144 bits, haché ; longueur vérifiée (16 à 64) ;
+  - POST ou PUT seulement ; corps de 64 Ko au plus, 100 messages au plus ;
+    textes nettoyés (caractères de contrôle retirés) et coupés ;
+  - 60 appels par minute par adresse (/64 en IPv6) et par webhook (429) ;
+  - jeton inconnu : 401, et une ligne d'audit au plus toutes les 10 min
+    par adresse (pas d'inondation du journal) ;
+  - webhook désactivé : 403 et noté ;
+  - effet limité aux alertes de ce webhook ; aucune commande, aucune
+    machine créée, aucun lien cliquable venant du message.
+- Pages de réglage : administrateur, CSRF ; création, nouveau jeton et
+  suppression demandent le code 2FA (ou le mode admin ouvert) ; tout est
+  audité (`webhook_entrant_cree`, `_modifie`, `_jeton`, `_supprime`).
+- Le message peut mentir (fausse panne) : il ne peut qu'ouvrir une alerte
+  marquée du nom du webhook ; désactiver ou changer le jeton l'arrête.
+
+### 256.7 Tests
+`TestDecoderFormats` (4 formats), `TestDecoderRefus`, `TestTrouverMachine`,
+`TestCycleWebhook`, `TestFinAutomatique`, `TestRecusLimites` (entrants) ;
+`TestWebhookEntrantParcours` (création, 401, 400, 413, 405, ouverture,
+fermeture par Bearer, nouveau jeton, 403 désactivé, suppression),
+`TestWebhookEntrantLimite` (429), `TestPageIntegrations` (familles,
+recherche, masquer), `TestSeriesIntegrations`, `TestMesureIntegrations` ;
+`TestClesTraduites` (anglais) ; suites existantes vertes.
+
+## 257. Veeam Backup & Replication et Commvault lus par leur API **[À valider]**
+
+Demande : « Veeam et Commvault c'est pas pour les webhooks mais pour les
+intégrer comme PBS ». Lus nativement, par le collecteur (modèle des hôtes
+VMware, § 214.8), en lecture seule.
+
+### 257.1 Réglage
+Page du collecteur › onglet Collecte › carte **Serveurs de sauvegarde** :
+équipement rattaché, logiciel (Veeam ou Commvault), adresse du LAN,
+utilisateur, mot de passe (chiffré, jamais réaffiché), empreinte du
+certificat (facultative, « Épingler » en un clic), intervalle (5 min par
+défaut, 2 à 60 min). 10 serveurs au plus par collecteur. Clé
+`sauvegardes_api` de la configuration, envoyée seulement à un collecteur
+qui annonce la capacité du même nom.
+
+### 257.2 Lecture
+- **Veeam B&R** (v12 et plus, API REST port 9419, révision `1.1-rev0`) :
+  `POST /api/oauth2/token` (jeton gardé jusqu'à son expiration),
+  `GET /api/v1/serverInfo`, `/api/v1/jobs/states`, `/api/v1/sessions`,
+  `/api/v1/backupInfrastructure/repositories/states`, `POST
+  /api/oauth2/logout` à l'arrêt. Travaux désactivés écartés.
+  « Warning » = réussi (message gardé), « Failed » = échec.
+- **Commvault** (Web Server, `/commandcenter/api` puis `/webconsole/api`) :
+  `POST Login` (mot de passe en base64, comme l'exige l'API), `GET
+  Job?jobFilter=Backup` (7 derniers jours), `GET StoragePool`, `POST
+  Logout` à l'arrêt. Une tâche = client · agent · sous-client.
+  « Completed w/ one or more errors » = code 2 (des fichiers manquent),
+  « Failed », « Killed » = 1, avertissements = réussi.
+- Sessions et dépôts : facultatifs (un compte aux droits plus étroits
+  donne au moins les travaux).
+
+### 257.3 Où ça arrive
+- Chaque travail devient une **tâche** (`mirador_tache_*`, source `veeam`
+  ou `commvault`) : page **Sauvegardes** (toujours reconnue comme
+  sauvegarde), « suivre » donne les règles des tâches (en échec, en
+  retard) ; page Tâches planifiées.
+- Dépôts et pools : bloc **Stockage des sauvegardes** (place, plein dans
+  N jours), à côté des datastores PBS.
+- Page **Intégrations** : cartes « Veeam Backup & Replication » et
+  « Commvault » (famille Sauvegardes) ; la carte « Veeam » d'avant devient
+  « Veeam Agent » (journal Windows).
+- Règles : `SauvegardeAPIIllisible` (30 min sans lecture), 
+  `DepotSauvegardePlein` (moins de 10 % libres, 30 min),
+  `DepotSauvegardeHorsLigne` (15 min, critique).
+
+### 257.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Collecteur plutôt que serveur | le serveur de sauvegarde est sur le LAN ; même modèle que vSphere (adresse du LAN contrôlée, épinglage) |
+| Format commun des tâches | page Sauvegardes, suivi, règles, rapport hebdomadaire : rien de nouveau à écrire ni à apprendre |
+| Client HTTP maison (bibliothèque standard) | pas de SDK : +76 Ko au binaire du collecteur |
+| Jeton gardé entre deux lectures | une connexion par heure environ, pas une toutes les 5 min dans les journaux du serveur |
+| Veeam « Warning » = réussi | avertissements fréquents et sans perte (CBT, quiesce) ; le message reste visible |
+| Commvault « errors » = échec (code 2) | des fichiers manquent dans la sauvegarde |
+
+### 257.5 Coût
+- Collecteur, une lecture sur les faux serveurs des tests (4 travaux) :
+  Veeam 0,32 ms, 119 Ko alloués ; Commvault 0,20 ms, 102 Ko. Toutes les
+  5 min : négligeable. Mémoire : une réponse lue à la fois, 16 Mio au plus.
+- Binaire du collecteur : 11 096 224 → 11 174 048 octets (+76 Ko).
+- Serveur : 3 requêtes instantanées par affichage de la page du
+  collecteur, seulement si des serveurs sont réglés ; 2 requêtes de plus
+  pour le bloc Stockage (un `or` dans les requêtes existantes).
+- Séries : par travail 4 à 6, par dépôt 3.
+
+### 257.6 Menaces
+- **Lecture seule** : seuls GET, plus la connexion et la déconnexion
+  (vérifié par test : aucun autre POST). Compte au rôle de lecture.
+- Mot de passe chiffré en base, déchiffré pour le collecteur seul, jamais
+  réaffiché ; changer l'adresse ou l'utilisateur oblige à le ressaisir
+  (sinon on pourrait l'envoyer vers une autre machine).
+- Adresse du LAN seulement (contrôlée à chaque connexion), pas de proxy,
+  pas de redirection ; certificat épinglé, ou premier vu gardé (un
+  autre certificat ensuite est refusé avant l'envoi du mot de passe).
+- Réponses bornées (16 Mio), textes nettoyés et coupés (nom 120, message
+  300 caractères) ; une panique devient une erreur.
+- Séries des § 256 (`mirador_webhook_*`, `mirador_integration_*`)
+  ajoutées aux noms réservés au serveur : un agent ne peut pas les imiter.
+- **À confirmer sur de vrais serveurs** : la forme des réponses vient de
+  la documentation des deux API (pas de serveur Veeam ni Commvault ici).
+  Commandes de test dans l'aide (`docs/aide.md#sauvegardes-api`).
+
+### 257.7 Tests
+`TestVeeam`, `TestCommvault` (deux chemins d'API), `TestEchecs`
+(identifiants, empreinte avant envoi, secret non déchiffré),
+`TestSeries`, `TestCodeCommvault` (collecteur) ;
+`TestSauvegardesAPICollecteur` (capacité, déchiffrement, équipement
+détaché) ; `TestSauvegardesAPIInterface` (ajout, port 9419, mot de passe
+jamais affiché, épinglage, page Sauvegardes, Stockage, Intégrations,
+retrait), `TestTextesMotifsSauvAPI` ; règles comptées ; suites vertes.

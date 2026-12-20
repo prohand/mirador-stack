@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"mirador-stack/internal/agent/config"
 	"net/http"
 	"net/url"
 	"sort"
@@ -90,6 +91,7 @@ type resumeSiteSauv struct {
 // stockageSauv : un datastore Proxmox Backup Server.
 type stockageSauv struct {
 	Machine, Nom    string
+	Outil           string // « Proxmox Backup Server », « Veeam Backup & Replication »…
 	Utilise, Total  string
 	Pct             int
 	Classe          string
@@ -419,17 +421,26 @@ func (c *Console) fichiersSauv(ctx context.Context, q *req, sites map[string]str
 	return out
 }
 
-// stockagesSauv : datastores des Proxmox Backup Server (place, et date à
-// laquelle ils seront pleins au rythme du dernier jour).
+// stockagesSauv : datastores des Proxmox Backup Server, dépôts Veeam et
+// pools Commvault (SPEC § 257) : place, et date à laquelle ils seront
+// pleins au rythme du dernier jour.
 func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*taches.Detectee) []stockageSauv {
-	ech, err := c.instant(ctx, `mirador_pbs_datastore_octets`, q.t)
+	// Dépôts des serveurs lus par leur API : même forme, étiquette
+	// « datastore » prise dans « depot ».
+	const depots = `label_replace(mirador_depot_octets, "datastore", "$1", "depot", "(.+)")`
+	ech, err := c.instant(ctx, `mirador_pbs_datastore_octets or `+depots, q.t)
 	if err != nil || len(ech) == 0 {
 		return nil
 	}
 	type cle struct{ m, ds string }
 	total, libre := map[cle]float64{}, map[cle]float64{}
+	outil := map[cle]string{}
 	for _, e := range ech {
 		k := cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}
+		switch e.Etiquettes.Get("logiciel") {
+		case config.LogicielVeeam, config.LogicielCommvault:
+			outil[k] = config.NomLogiciel(e.Etiquettes.Get("logiciel"))
+		}
 		if k.m == "" || k.ds == "" || math.IsNaN(e.Valeur) {
 			continue
 		}
@@ -440,7 +451,7 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 		}
 	}
 	pente := map[cle]float64{} // octets libres par seconde (négatif : se remplit)
-	if ech, err := c.instant(ctx, `deriv(mirador_pbs_datastore_octets{type="libre"}[1d])`, q.t); err == nil {
+	if ech, err := c.instant(ctx, `deriv(mirador_pbs_datastore_octets{type="libre"}[1d]) or label_replace(deriv(mirador_depot_octets{type="libre"}[1d]), "datastore", "$1", "depot", "(.+)")`, q.t); err == nil {
 		for _, e := range ech {
 			pente[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("datastore")}] = e.Valeur
 		}
@@ -501,7 +512,7 @@ func (c *Console) stockagesSauv(ctx context.Context, q *req, det map[string]*tac
 			continue
 		}
 		u := t - libre[k]
-		s := stockageSauv{Machine: k.m, Nom: k.ds, Total: q.V(tailleGrande(t)), Utilise: q.V(tailleGrande(u)),
+		s := stockageSauv{Machine: k.m, Nom: k.ds, Outil: premierTexte(outil[k], "Proxmox Backup Server"), Total: q.V(tailleGrande(t)), Utilise: q.V(tailleGrande(u)),
 			Pct: int(math.Round(100 * u / t)), GroupesEnRetard: retards[k], S3: s3[k],
 			Verif: completer(k, taches.EntretienVerif, verifAncienne), GC: completer(k, taches.EntretienGC, gcAncien)}
 		switch {

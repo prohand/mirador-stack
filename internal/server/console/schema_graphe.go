@@ -40,6 +40,9 @@ type elementGraphe struct {
 	MAC     string            `json:"mac,omitempty"`
 	Machine string            `json:"machine,omitempty"` // machine du parc
 	Infos   map[string]string `json:"infos,omitempty"`   // le reste (plateforme, système…)
+	// Couleur : bord d'un sous-réseau, couleur de son VLAN (draw.io,
+	// GraphML ; SPEC § 255.9) ; "" : bord normal.
+	Couleur string `json:"-"`
 }
 
 // lienGraphe : un lien entre un élément (Cible) et son parent (Source).
@@ -57,6 +60,11 @@ type lienGraphe struct {
 	DebitBas    *float64 `json:"debit_bas_bps,omitempty"`  // vers l'élément (onglet Débits)
 	DebitHaut   *float64 `json:"debit_haut_bps,omitempty"` // vers son parent
 	Occupation  *float64 `json:"occupation,omitempty"`     // 0 à 1
+	// VLAN du port d'accès (0 : inconnu) ou trunk (SPEC § 255.9) ;
+	// Couleur : trait du câble (draw.io, GraphML).
+	VLAN    int    `json:"vlan,omitempty"`
+	Trunk   bool   `json:"trunk,omitempty"`
+	Couleur string `json:"-"`
 }
 
 // genresGraphe : libellé affiché de chaque genre (CSV, draw.io).
@@ -175,6 +183,10 @@ func (q *req) grapheLogique(cadres []cadreLogique, etats etatsAlertes) *grapheSc
 			e.Genre = "adresses-publiques"
 		} else {
 			e.Infos = infos("prefixe", cl.reseau.Prefixe.String(), "occupation_pct", strconv.Itoa(cl.reseau.Pct))
+			if cl.reseau.VLAN > 0 {
+				e.Infos["vlan"] = strconv.Itoa(cl.reseau.VLAN)
+				e.Couleur = etats.palette.couleur(cl.reseau.VLAN)
+			}
 		}
 		g.ajouter(e, vus)
 		g.Liens = append(g.Liens, lienGraphe{Source: idSite, Cible: cl.cle, Genre: "contient"})
@@ -258,6 +270,13 @@ func (c *Console) graphePhysique(q *req, p *physique, ws []wanDebits, etats etat
 				if a.lien != nil && a.parent != nil {
 					l.PortSource, l.PortCible = a.lien.portDe(a.parent)
 					l.VitesseMbps, l.Origine, l.Deduit, l.Lent = a.lien.vitesse, a.lien.source, a.lien.deduit, a.lien.lent
+					if !debits {
+						l.VLAN, l.Trunk = a.lien.vlan, a.lien.trunk
+						l.Couleur = etats.palette.couleur(a.lien.vlan)
+						if l.Trunk {
+							l.Couleur = couleurTrunk
+						}
+					}
 					if a.lien.wifi {
 						l.Genre = "wifi"
 					}

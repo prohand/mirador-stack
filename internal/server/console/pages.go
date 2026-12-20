@@ -52,6 +52,13 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /tasks", c.admin(c.postTaches))
 	m.HandleFunc("GET /backups", c.lecture(c.pageVueSauvegardes)) // sauvegardes (SPEC § 236)
 	m.HandleFunc("POST /backups", c.admin(c.postVueSauvegardes))
+	// Intégrations et webhooks entrants (SPEC § 256).
+	m.HandleFunc("GET /integrations", c.admin(c.pageIntegrations))
+	m.HandleFunc("POST /integrations", c.admin(c.postIntegrations))
+	m.HandleFunc("GET /integrations/webhooks/new", c.admin(c.pageNouveauWebhook))
+	m.HandleFunc("POST /integrations/webhooks/new", c.admin(c.postNouveauWebhook))
+	m.HandleFunc("GET /integrations/webhooks/{id}", c.admin(c.pageWebhook))
+	m.HandleFunc("POST /integrations/webhooks/{id}", c.admin(c.postWebhook))
 	// « Services » renommés « Applications » le 19/11 (SPEC § 65) : les
 	// anciennes adresses mènent aux nouvelles.
 	m.HandleFunc("GET /applications", c.lecture(c.pageServices))
@@ -1313,7 +1320,9 @@ var actionsMachine2FA = map[string]bool{"token": true, "revoquer": true, "suppri
 	// Cartes de gestion d'un collecteur (SPEC § 199).
 	"bmc": true, "bmc_retirer": true, "bmc_epingler": true,
 	// Hôtes VMware d'un collecteur (SPEC § 214.8).
-	"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true}
+	"vsphere": true, "vsphere_retirer": true, "vsphere_epingler": true,
+	// Serveurs Veeam et Commvault d'un collecteur (SPEC § 257).
+	"sauvapi": true, "sauvapi_retirer": true, "sauvapi_epingler": true}
 
 // postMachine : toutes les actions sur une machine.
 func (c *Console) postMachine(q *req) {
@@ -1524,6 +1533,15 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#vsphere"
 		ok, err = c.postVSphere(q, m, action)
+	case "sauvapi", "sauvapi_retirer", "sauvapi_epingler":
+		// Serveurs de sauvegarde du collecteur (SPEC § 257), carte de l'onglet « Collecte ».
+		m, trouve := c.machine(q)
+		if !trouve || m.Type != "collecteur" {
+			err = errors.New("ce n'est pas un collecteur")
+			break
+		}
+		vers += "#sauvapi"
+		ok, err = c.postSauvAPI(q, m, action)
 	case "prom", "prom_retirer":
 		// Exporteurs Prometheus du collecteur (SPEC § 178), carte de l'onglet « Collecte ».
 		m, trouve := c.machine(q)
