@@ -13,6 +13,19 @@
 <p class="aide"><small class="aide">{{t "Les messages envoyés (Telegram, e-mails…) ont leur propre langue, réglée par un administrateur dans Réglages › Interface."}}</small></p>
 </section>
 
+{{/* Apparence de l'interface (SPEC § 253) : pour ce compte seulement ; Jour, Nuit et Auto restent dans le menu. */}}<section class="carte" id="apparence">
+<h2>{{t "Apparence"}}</h2>
+<form method="post" action="/account/appearance" class="pile">{{template "csrf" .CSRF}}
+<fieldset class="choix-apparence"><legend class="masque-visuel">{{t "Apparence de l'interface"}}</legend>
+<label class="case"><input type="radio" name="apparence" value=""{{if eq .D.U.Apparence ""}} checked{{end}}> <span><strong>{{t "Classique"}}</strong> — {{t "menu noir, cadres arrondis, couleurs vives"}}</span></label>
+<label class="case"><input type="radio" name="apparence" value="ardoise"{{if eq .D.U.Apparence "ardoise"}} checked{{end}}> <span><strong>{{t "Ardoise"}}</strong> — {{t "menu ardoise foncé, bleu franc, cadres à en-tête séparé"}}</span></label>
+<label class="case"><input type="radio" name="apparence" value="sobre"{{if eq .D.U.Apparence "sobre"}} checked{{end}}> <span><strong>{{t "Sobre"}}</strong> — {{t "blanc et noir, la couleur seulement pour les problèmes"}}</span></label>
+<label class="case"><input type="radio" name="apparence" value="editorial"{{if eq .D.U.Apparence "editorial"}} checked{{end}}> <span><strong>{{t "Éditorial"}}</strong> — {{t "fond crème, titres à empattements, encre bleu nuit"}}</span></label>
+</fieldset>
+<button class="secondaire bouton-court">{{t "Enregistrer"}}</button></form>
+<p class="aide"><small class="aide">{{t "Jour, Nuit ou Auto se choisissent toujours en bas du menu : chaque apparence a sa version de nuit."}}</small></p>
+</section>
+
 {{/* Accessibilité (SPEC § 248.6) : signes en plus des couleurs. */}}<section class="carte" id="formes">
 <h2>{{t "Couleurs et formes"}}</h2>
 <form method="post" action="/account/shapes" class="pile">{{template "csrf" .CSRF}}

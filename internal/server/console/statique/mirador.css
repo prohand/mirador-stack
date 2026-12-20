@@ -4206,3 +4206,299 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
 
 /* 252.8 Bouton à la taille de son texte dans une pile de champs (Mon compte). */
 form.pile > button.bouton-court { align-self: flex-start; }
+
+/* ===== Apparences au choix (Mon compte, SPEC § 253) =====================
+   « Classique » : tout ce qui précède. Deux autres apparences, posées par
+   l'attribut data-apparence de <html> : « ardoise » (menu ardoise foncé,
+   bleu franc, cadres à en-tête séparé) et « sobre » (blanc, noir, couleur
+   seulement pour les problèmes). Chacune marche en jour, en nuit et en
+   auto : les couleurs qui changent avec le thème sont des variables
+   (blocs jour, puis nuit du système, puis nuit forcée : mêmes valeurs,
+   vérifiées par TestContrastesApparences). */
+
+/* --- Ardoise : couleurs --- */
+:root[data-apparence="ardoise"] {
+  --fond: #F8FAFC; --carte: #FFFFFF; --survol: #F1F5F9; --entete-table: #F8FAFC;
+  --texte: #0F172A; --doux: #475569; --pale: #5B6B80; --bord: #E2E8F0; --bord-doux: #EDF2F7; --bord-carte: #E2E8F0; --champ: #FFFFFF; --bord-champ: #CBD5E1;
+  --accent: #2563EB; --accent-texte: #1D4ED8; --accent-fond: #EFF6FF; --sur-accent: #FFFFFF;
+  --ok: #15803D; --ok-fond: #F0FDF4; --attention: #B45309; --attention-fond: #FFFBEB; --attention-trait: #F59E0B;
+  --erreur: #B91C1C; --erreur-fond: #FEF2F2; --info: #1D4ED8; --info-fond: #EFF6FF;
+  --menu: #0F172A; --menu-bord: #1E293B; --menu-champ: #1E293B; --menu-texte: #F1F5F9; --menu-doux: #CBD5E1; --menu-pale: #94A3B8; --menu-actif: #1E2B4D; --menu-seg: #334155;
+  --rayon: 6px; --relief-1: none; --relief-2: 0 1px 3px rgba(15, 23, 42, .08); --relief-menu: none; --relief-barre: none;
+  --app-bord-ok: #BBF7D0; --app-bord-attention: #FDE68A; --app-bord-erreur: #FECACA; --app-bord-info: #BFDBFE; --app-th: #334155;
+  --app-p-bleu: #2563EB; --app-pf-bleu: #EFF6FF; --app-p-rouge: #DC2626; --app-pf-rouge: #FEF2F2; --app-p-vert: #16A34A; --app-pf-vert: #F0FDF4;
+  --app-p-orange: #D97706; --app-pf-orange: #FFFBEB; --app-p-violet: #7C3AED; --app-pf-violet: #F5F3FF; --app-p-gris: #475569; --app-pf-gris: #F1F5F9;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="ardoise"]:not([data-theme="clair"]) {
+    --fond: #0B1120; --carte: #0F172A; --survol: #1E293B; --entete-table: #111A2E;
+    --texte: #F1F5F9; --doux: #CBD5E1; --pale: #94A3B8; --bord: #1E293B; --bord-doux: #172033; --bord-carte: #1E293B; --champ: #0B1120; --bord-champ: #334155;
+    --accent-texte: #60A5FA; --accent-fond: #172554;
+    --ok: #4ADE80; --ok-fond: #052E16; --attention: #FBBF24; --attention-fond: #2A1F06; --attention-trait: #F59E0B;
+    --erreur: #F87171; --erreur-fond: #2A0F12; --info: #60A5FA; --info-fond: #172554;
+    --menu: #0B1120;
+    --app-bord-ok: #14532D; --app-bord-attention: #78350F; --app-bord-erreur: #7F1D1D; --app-bord-info: #1E3A8A; --app-th: #CBD5E1;
+    --app-p-bleu: #60A5FA; --app-pf-bleu: #172554; --app-p-rouge: #F87171; --app-pf-rouge: #450A0A; --app-p-vert: #4ADE80; --app-pf-vert: #052E16;
+    --app-p-orange: #FBBF24; --app-pf-orange: #451A03; --app-p-violet: #A78BFA; --app-pf-violet: #2E1065; --app-p-gris: #CBD5E1; --app-pf-gris: #1E293B;
+  }
+}
+:root[data-apparence="ardoise"][data-theme="sombre"] {
+    --fond: #0B1120; --carte: #0F172A; --survol: #1E293B; --entete-table: #111A2E;
+    --texte: #F1F5F9; --doux: #CBD5E1; --pale: #94A3B8; --bord: #1E293B; --bord-doux: #172033; --bord-carte: #1E293B; --champ: #0B1120; --bord-champ: #334155;
+    --accent-texte: #60A5FA; --accent-fond: #172554;
+    --ok: #4ADE80; --ok-fond: #052E16; --attention: #FBBF24; --attention-fond: #2A1F06; --attention-trait: #F59E0B;
+    --erreur: #F87171; --erreur-fond: #2A0F12; --info: #60A5FA; --info-fond: #172554;
+    --menu: #0B1120;
+    --app-bord-ok: #14532D; --app-bord-attention: #78350F; --app-bord-erreur: #7F1D1D; --app-bord-info: #1E3A8A; --app-th: #CBD5E1;
+    --app-p-bleu: #60A5FA; --app-pf-bleu: #172554; --app-p-rouge: #F87171; --app-pf-rouge: #450A0A; --app-p-vert: #4ADE80; --app-pf-vert: #052E16;
+    --app-p-orange: #FBBF24; --app-pf-orange: #451A03; --app-p-violet: #A78BFA; --app-pf-violet: #2E1065; --app-p-gris: #CBD5E1; --app-pf-gris: #1E293B;
+}
+
+/* --- Ardoise : formes --- */
+:root[data-apparence="ardoise"] .contenu { overflow-x: clip; }   /* bande du titre pleine largeur, sans barre de défilement */
+/* En-tête de page : bande claire pleine largeur, trait dessous, titre en gras. */
+:root[data-apparence="ardoise"] main > .titre-page:first-child, :root[data-apparence="ardoise"] main > .fil-ariane:first-child { margin-top: -28px; padding-top: 14px; border-image: linear-gradient(var(--carte), var(--carte)) fill 0 / 0 / 0 100vmax; }
+:root[data-apparence="ardoise"] main > .titre-page:first-child, :root[data-apparence="ardoise"] main > .fil-ariane:first-child + .titre-page { padding-bottom: 14px; margin-bottom: 24px; border-image: linear-gradient(to top, var(--bord) 1px, var(--carte) 1px) fill 0 / 0 / 0 100vmax; }
+:root[data-apparence="ardoise"] main > .fil-ariane:first-child { margin-bottom: 0; padding-bottom: 6px; }
+:root[data-apparence="ardoise"] h1 { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+:root[data-apparence="ardoise"] .barre-haut { background: var(--carte); }
+/* Menu : ardoise foncé, élément actif teinté de bleu. */
+:root[data-apparence="ardoise"] .barre nav a { border-radius: 6px; }
+:root[data-apparence="ardoise"] .barre nav a.actif { background: var(--menu-actif); }
+:root[data-apparence="ardoise"] .barre .logo rect { fill: #2563EB; }
+:root[data-apparence="ardoise"] .barre .compteur { background: #1E3A8A; color: #DBEAFE; border-radius: 4px; box-shadow: none; }
+:root[data-apparence="ardoise"] .barre .compteur.erreur, :root[data-apparence="ardoise"] .barre .compteur.rouge { background: #7F1D1D; color: #FECACA; }
+/* Cadres : bord fin, en-tête séparé par un trait. */
+:root[data-apparence="ardoise"] .carte { box-shadow: none; }
+:root[data-apparence="ardoise"] .carte > h2:first-child, :root[data-apparence="ardoise"] .carte > .entete-carte:first-child { margin: -18px -18px 16px; padding: 14px 18px; border-bottom: 1px solid var(--bord); font-size: 16px; }
+:root[data-apparence="ardoise"] .carte > .entete-carte:first-child h2 { font-size: 16px; }
+:root[data-apparence="ardoise"][data-densite="compacte"] .carte > h2:first-child, :root[data-apparence="ardoise"][data-densite="compacte"] .carte > .entete-carte:first-child { margin: -12px -14px 12px; padding: 10px 14px; }
+/* Cases chiffrées : icône teintée, gros chiffre ; couleur d'alerte par un
+   trait à gauche et un bord teinté. */
+:root[data-apparence="ardoise"] .kpis { gap: 16px; }
+:root[data-apparence="ardoise"] .kpi { border-radius: 6px; padding: 16px 18px; box-shadow: none; }
+:root[data-apparence="ardoise"] .kpi:hover { transform: none; border-color: var(--bord-champ); }
+:root[data-apparence="ardoise"] .kpi-tete { color: var(--doux); font-weight: 500; font-size: 14px; }
+:root[data-apparence="ardoise"] .kpi-valeur { font-size: 28px; font-weight: 700; margin-top: 6px; }
+:root[data-apparence="ardoise"] .cases-etat { gap: 16px; }
+:root[data-apparence="ardoise"] a.case-etat { border-radius: 6px; }
+:root[data-apparence="ardoise"] .kpi.kpi-erreur, :root[data-apparence="ardoise"] a.case-etat.erreur { box-shadow: inset 3px 0 0 var(--erreur); border-color: var(--app-bord-erreur); }
+:root[data-apparence="ardoise"] .kpi.kpi-attention, :root[data-apparence="ardoise"] a.case-etat.attention { box-shadow: inset 3px 0 0 var(--attention-trait); border-color: var(--app-bord-attention); }
+:root[data-apparence="ardoise"] .puce { border-radius: 6px; }
+:root[data-apparence="ardoise"] .puce.bleu { background: var(--app-pf-bleu); color: var(--app-p-bleu); } :root[data-apparence="ardoise"] .puce.rouge { background: var(--app-pf-rouge); color: var(--app-p-rouge); }
+:root[data-apparence="ardoise"] .puce.vert { background: var(--app-pf-vert); color: var(--app-p-vert); } :root[data-apparence="ardoise"] .puce.orange { background: var(--app-pf-orange); color: var(--app-p-orange); }
+:root[data-apparence="ardoise"] .puce.violet { background: var(--app-pf-violet); color: var(--app-p-violet); } :root[data-apparence="ardoise"] .puce.gris { background: var(--app-pf-gris); color: var(--app-p-gris); }
+/* Bandeaux : fond léger et bord de la même teinte. */
+:root[data-apparence="ardoise"] .bandeau-accueil { border-radius: 6px; border: 1px solid var(--app-bord-ok); box-shadow: none; padding: 14px 18px; }
+:root[data-apparence="ardoise"] .bandeau-accueil.erreur { border-color: var(--app-bord-erreur); }
+:root[data-apparence="ardoise"] .bandeau-accueil.attention { border-color: var(--app-bord-attention); }
+:root[data-apparence="ardoise"] .bandeau-accueil.info { border-color: var(--app-bord-info); }
+:root[data-apparence="ardoise"] .bandeau-accueil .puce { background: transparent; }
+:root[data-apparence="ardoise"] details.bandeau-attente { border: 1px solid var(--app-bord-info); border-radius: 6px; }
+/* Pastilles : petits badges rectangulaires, bord de la même teinte. */
+:root[data-apparence="ardoise"] .pastille { border-radius: 4px; font-weight: 600; border: 1px solid var(--bord); }
+:root[data-apparence="ardoise"] .pastille.ok { border-color: var(--app-bord-ok); }
+:root[data-apparence="ardoise"] .pastille.attention, :root[data-apparence="ardoise"] .pastille.warning { border-color: var(--app-bord-attention); }
+:root[data-apparence="ardoise"] .pastille.erreur, :root[data-apparence="ardoise"] .pastille.critical { border-color: var(--app-bord-erreur); }
+/* Onglets soulignés en bleu ; choix groupés à bord fin, choix actif bleu clair. */
+:root[data-apparence="ardoise"] .onglets { background: none; padding: 0; border-radius: 0; gap: 4px 26px; border-bottom: 1px solid var(--bord); width: 100%; }
+:root[data-apparence="ardoise"] .onglets a, :root[data-apparence="ardoise"] .onglets button { padding: 10px 2px; border-radius: 0; background: none; box-shadow: none; color: var(--doux); font-weight: 500; }
+:root[data-apparence="ardoise"] .onglets a.actif, :root[data-apparence="ardoise"] .onglets button.actif { color: var(--accent-texte); background: none; box-shadow: inset 0 -2px 0 var(--accent); }
+:root[data-apparence="ardoise"] .segment { background: var(--carte); border: 1px solid var(--bord); border-radius: 6px; padding: 0; gap: 0; overflow: hidden; }
+:root[data-apparence="ardoise"] .segment a, :root[data-apparence="ardoise"] .segment button { border-radius: 0; border-right: 1px solid var(--bord); }
+:root[data-apparence="ardoise"] .segment > :last-child { border-right: 0; }
+:root[data-apparence="ardoise"] .segment a.actif, :root[data-apparence="ardoise"] .segment button.actif { background: var(--accent-fond); color: var(--accent-texte); box-shadow: none; }
+/* Tableaux : en-tête gris clair, lignes plus hautes. */
+:root[data-apparence="ardoise"] th { background: var(--entete-table); color: var(--app-th); font-weight: 600; }
+:root[data-apparence="ardoise"] td { padding-top: 12px; padding-bottom: 12px; }
+:root[data-apparence="ardoise"] th, :root[data-apparence="ardoise"] td { border-color: var(--bord); }
+:root[data-apparence="ardoise"] .tuile-machine { border-radius: 6px; }
+:root[data-apparence="ardoise"] button, :root[data-apparence="ardoise"] a.bouton { border-radius: 6px; font-weight: 500; }
+:root[data-apparence="ardoise"] input, :root[data-apparence="ardoise"] select, :root[data-apparence="ardoise"] textarea { border-radius: 6px; }
+@media (max-width: 899px) {
+  :root[data-apparence="ardoise"] main > .titre-page:first-child, :root[data-apparence="ardoise"] main > .fil-ariane:first-child { margin-top: -16px; padding-top: 12px; }
+}
+@media (max-width: 640px) {
+  /* Pastilles du téléphone (§ 252.1) : point de couleur, bord teinté, sans trait. */
+  :root[data-apparence="ardoise"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="ardoise"] .cases-etat > a.case-etat { box-shadow: none; }
+  :root[data-apparence="ardoise"] .nav-bas { background: rgba(15, 23, 42, .94); border-color: #1E293B; border-radius: 14px; }
+  :root[data-apparence="ardoise"] .nav-bas a.actif, :root[data-apparence="ardoise"] .nav-bas button.actif { background: #2563EB; border-radius: 10px; }
+  :root[data-apparence="ardoise"] .nav-bas .compteur { background: #DC2626; color: #FFFFFF; }
+}
+
+/* --- Sobre : couleurs --- */
+:root[data-apparence="sobre"] {
+  --fond: #FFFFFF; --carte: #FFFFFF; --survol: #F5F5F5; --entete-table: #FFFFFF;
+  --texte: #0A0A0A; --doux: #4D4D4D; --pale: #6B6B6B; --bord: #EBEBEB; --bord-doux: #F2F2F2; --bord-carte: #EBEBEB; --champ: #FFFFFF; --bord-champ: #E0E0E0;
+  --accent: #0A0A0A; --accent-texte: #4F46E5; --accent-fond: #F4F4F5; --sur-accent: #FFFFFF;
+  --ok: #1A7F4B; --ok-fond: #F1F8F4; --attention: #A15C00; --attention-fond: #FBF6EC; --attention-trait: #E09B1A;
+  --erreur: #C9372C; --erreur-fond: #FCF3F2;
+  --menu: #FAFAFA; --menu-bord: #EBEBEB; --menu-champ: #FFFFFF; --menu-texte: #0A0A0A; --menu-doux: #4D4D4D; --menu-pale: #6B6B6B; --menu-actif: #EDEDED; --menu-seg: #E5E5E5;
+  --rayon: 8px; --relief-1: none; --relief-2: 0 1px 2px rgba(0, 0, 0, .05); --relief-menu: none; --relief-barre: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="sobre"]:not([data-theme="clair"]) {
+    --fond: #000000; --carte: #0A0A0A; --survol: #161616; --entete-table: #0A0A0A;
+    --texte: #EDEDED; --doux: #A1A1A1; --pale: #8A8A8A; --bord: #1F1F1F; --bord-doux: #171717; --bord-carte: #1F1F1F; --champ: #0A0A0A; --bord-champ: #2E2E2E;
+    --accent: #EDEDED; --accent-texte: #9B9BFF; --accent-fond: #1A1A1A; --sur-accent: #0A0A0A;
+    --ok: #45C882; --ok-fond: #0E1F16; --attention: #F0B44C; --attention-fond: #221A0B; --attention-trait: #F0B44C;
+    --erreur: #FF6B60; --erreur-fond: #24100F;
+    --menu: #000000; --menu-bord: #1F1F1F; --menu-champ: #0A0A0A; --menu-texte: #EDEDED; --menu-doux: #A1A1A1; --menu-pale: #8A8A8A; --menu-actif: #1A1A1A; --menu-seg: #2E2E2E;
+  }
+}
+:root[data-apparence="sobre"][data-theme="sombre"] {
+    --fond: #000000; --carte: #0A0A0A; --survol: #161616; --entete-table: #0A0A0A;
+    --texte: #EDEDED; --doux: #A1A1A1; --pale: #8A8A8A; --bord: #1F1F1F; --bord-doux: #171717; --bord-carte: #1F1F1F; --champ: #0A0A0A; --bord-champ: #2E2E2E;
+    --accent: #EDEDED; --accent-texte: #9B9BFF; --accent-fond: #1A1A1A; --sur-accent: #0A0A0A;
+    --ok: #45C882; --ok-fond: #0E1F16; --attention: #F0B44C; --attention-fond: #221A0B; --attention-trait: #F0B44C;
+    --erreur: #FF6B60; --erreur-fond: #24100F;
+    --menu: #000000; --menu-bord: #1F1F1F; --menu-champ: #0A0A0A; --menu-texte: #EDEDED; --menu-doux: #A1A1A1; --menu-pale: #8A8A8A; --menu-actif: #1A1A1A; --menu-seg: #2E2E2E;
+}
+
+/* --- Sobre : formes --- */
+:root[data-apparence="sobre"] body { font-feature-settings: "tnum", "cv11", "ss01"; letter-spacing: -.004em; }
+:root[data-apparence="sobre"] h1 { font-size: 20px; font-weight: 600; letter-spacing: -.022em; }
+:root[data-apparence="sobre"] h2 { font-weight: 600; letter-spacing: -.01em; }
+/* Menu clair et fin ; compteurs discrets, rouges seulement pour une panne. */
+:root[data-apparence="sobre"] .barre nav a { border-radius: 6px; }
+:root[data-apparence="sobre"] .barre nav a.actif { color: var(--menu-texte); font-weight: 500; }
+:root[data-apparence="sobre"] .barre .logo rect { fill: var(--texte); }
+:root[data-apparence="sobre"] .barre .logo path { stroke: var(--fond); }
+:root[data-apparence="sobre"] .barre .compteur { background: transparent; color: var(--pale); box-shadow: none; font-weight: 500; }
+:root[data-apparence="sobre"] .barre .compteur.erreur, :root[data-apparence="sobre"] .barre .compteur.rouge { color: var(--erreur); }
+/* Barre du haut : une ligne de texte, sans aplat de couleur. */
+:root[data-apparence="sobre"] .barre-haut { background: var(--fond); color: var(--pale); }
+:root[data-apparence="sobre"] .bandeau.admin { background: transparent; color: var(--doux); }
+:root[data-apparence="sobre"] .bandeau.admin .icone { color: var(--ok); }
+:root[data-apparence="sobre"] .etat-ombre a { background: transparent; padding: 0; }
+/* Cases chiffrées : une seule bande divisée par des traits fins ; un point
+   rouge ou orange devant le titre signale un problème. */
+:root[data-apparence="sobre"] .kpis, :root[data-apparence="sobre"] .cases-etat { gap: 1px; background: var(--bord); border: 1px solid var(--bord); border-radius: 8px; overflow: hidden; }
+:root[data-apparence="sobre"] .kpi, :root[data-apparence="sobre"] a.case-etat { border: 0; border-radius: 0; box-shadow: none; }
+:root[data-apparence="sobre"] .kpi:hover, :root[data-apparence="sobre"] a.case-etat:hover { transform: none; background: var(--survol); }
+:root[data-apparence="sobre"] .kpi { padding: 16px 18px; }
+:root[data-apparence="sobre"] .kpi .puce { display: none; }
+:root[data-apparence="sobre"] .kpi-tete { font-size: 12.5px; color: var(--pale); }
+:root[data-apparence="sobre"] .kpi-valeur { font-size: 24px; font-weight: 600; letter-spacing: -.03em; margin-top: 6px; }
+:root[data-apparence="sobre"] .kpi-valeur span { font-size: 15px; }
+:root[data-apparence="sobre"] .case-etat b { font-weight: 600; letter-spacing: -.03em; }
+:root[data-apparence="sobre"] .kpi.kpi-erreur .kpi-tete::before, :root[data-apparence="sobre"] .kpi.kpi-attention .kpi-tete::before,
+:root[data-apparence="sobre"] a.case-etat.erreur small::before, :root[data-apparence="sobre"] a.case-etat.attention small::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--erreur); margin-right: 6px; vertical-align: 1px; flex: none; }
+:root[data-apparence="sobre"] .kpi.kpi-attention .kpi-tete::before, :root[data-apparence="sobre"] a.case-etat.attention small::before { background: var(--attention-trait); }
+/* Bandeaux et messages : carte blanche, trait de couleur à gauche. */
+:root[data-apparence="sobre"] .bandeau-accueil { background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; box-shadow: inset 3px 0 0 var(--ok); padding: 12px 16px; }
+:root[data-apparence="sobre"] .bandeau-accueil.erreur { box-shadow: inset 3px 0 0 var(--erreur); }
+:root[data-apparence="sobre"] .bandeau-accueil.attention { box-shadow: inset 3px 0 0 var(--attention-trait); }
+:root[data-apparence="sobre"] .bandeau-accueil.info { box-shadow: inset 3px 0 0 var(--accent-texte); }
+:root[data-apparence="sobre"] .bandeau-accueil .puce { background: transparent; width: 20px; height: 20px; }
+:root[data-apparence="sobre"] .bandeau-accueil h2 { font-size: 14px; }
+:root[data-apparence="sobre"] details.bandeau-attente { background: var(--carte); border: 1px solid var(--bord); border-radius: 8px; box-shadow: inset 3px 0 0 var(--accent-texte); }
+:root[data-apparence="sobre"] p.message.erreur, :root[data-apparence="sobre"] p.message.ok { background: var(--carte); border: 1px solid var(--bord); color: var(--texte); border-radius: 6px; box-shadow: inset 3px 0 0 var(--ok); }
+:root[data-apparence="sobre"] p.message.erreur { box-shadow: inset 3px 0 0 var(--erreur); }
+/* Pastilles d'état : un point de couleur et du texte, sans aplat. */
+:root[data-apparence="sobre"] .pastille { border-radius: 6px; font-weight: 500; background: transparent; border: 1px solid var(--bord); color: var(--doux); }
+:root[data-apparence="sobre"] .pastille.ok, :root[data-apparence="sobre"] .pastille.attention, :root[data-apparence="sobre"] .pastille.warning, :root[data-apparence="sobre"] .pastille.erreur, :root[data-apparence="sobre"] .pastille.critical { background: transparent; color: var(--texte); }
+:root[data-apparence="sobre"] .pastille:is(.ok, .attention, .warning, .erreur, .critical):not(:has(.point))::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
+:root[data-apparence="sobre"] .pastille:is(.attention, .warning):not(:has(.point))::before { background: var(--attention-trait); }
+:root[data-apparence="sobre"] .pastille:is(.erreur, .critical):not(:has(.point))::before { background: var(--erreur); }
+:root[data-apparence="sobre"] .apercu-puces a.pastille, :root[data-apparence="sobre"] .apercu-puces a.pastille.apercu-erreur { background: transparent; border-color: var(--bord); }
+/* Onglets soulignés ; choix groupés à bord fin. */
+:root[data-apparence="sobre"] .onglets { background: none; padding: 0; border-radius: 0; gap: 4px 22px; border-bottom: 1px solid var(--bord); width: 100%; }
+:root[data-apparence="sobre"] .onglets a, :root[data-apparence="sobre"] .onglets button { padding: 8px 0; border-radius: 0; background: none; box-shadow: none; color: var(--pale); font-weight: 500; }
+:root[data-apparence="sobre"] .onglets a.actif, :root[data-apparence="sobre"] .onglets button.actif { color: var(--texte); background: none; box-shadow: inset 0 -2px 0 var(--texte); }
+:root[data-apparence="sobre"] .segment { background: transparent; border: 1px solid var(--bord); border-radius: 6px; padding: 2px; }
+:root[data-apparence="sobre"] .segment a.actif { background: var(--survol); box-shadow: none; border-radius: 4px; }
+/* Cadres, listes, tableaux. */
+:root[data-apparence="sobre"] .carte { box-shadow: none; border-radius: 8px; }
+:root[data-apparence="sobre"] .liste-regarder { border: 0; border-radius: 0; }
+:root[data-apparence="sobre"] .liste-regarder .l { padding: 10px 2px; border-color: var(--bord-doux); }
+:root[data-apparence="sobre"] .liste-regarder .puce { background: transparent; color: var(--pale); }
+:root[data-apparence="sobre"] .liste-regarder .l b { font-weight: 500; }
+:root[data-apparence="sobre"] th { font-size: 12px; font-weight: 500; color: var(--pale); }
+:root[data-apparence="sobre"] th, :root[data-apparence="sobre"] td { border-color: var(--bord-doux); }
+:root[data-apparence="sobre"] .tuile-machine { border-radius: 8px; }
+:root[data-apparence="sobre"] .tuile-machine.point-erreur { box-shadow: inset 2px 0 0 var(--erreur); }
+:root[data-apparence="sobre"] .tuile-machine.point-attention { box-shadow: inset 2px 0 0 var(--attention-trait); }
+/* Jauges grises tant que tout va bien ; couleur seulement au-dessus du seuil. */
+:root[data-apparence="sobre"] .jauge.ok i, :root[data-apparence="sobre"] .barre-etat i.ok { background: var(--doux); opacity: .55; }
+:root[data-apparence="sobre"] button, :root[data-apparence="sobre"] a.bouton { border-radius: 6px; font-weight: 500; }
+:root[data-apparence="sobre"] input, :root[data-apparence="sobre"] select, :root[data-apparence="sobre"] textarea { border-radius: 6px; }
+@media (max-width: 640px) {
+  /* Pastilles du téléphone (§ 252.1) : pas de bande, pas de point en double. */
+  :root[data-apparence="sobre"] .kpis, :root[data-apparence="sobre"] .cases-etat { gap: 8px; background: none; border: 0; overflow: visible; }
+  :root[data-apparence="sobre"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="sobre"] .cases-etat > a.case-etat { border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); box-shadow: none; }
+  :root[data-apparence="sobre"] .kpi.kpi-erreur .kpi-tete::before, :root[data-apparence="sobre"] .kpi.kpi-attention .kpi-tete::before, :root[data-apparence="sobre"] a.case-etat small::before { display: none; }
+  :root[data-apparence="sobre"] .nav-bas { background: color-mix(in srgb, var(--fond) 88%, transparent); border: 1px solid var(--bord); box-shadow: 0 4px 20px rgba(0, 0, 0, .06); }
+  :root[data-apparence="sobre"] .nav-bas a, :root[data-apparence="sobre"] .nav-bas button { color: var(--pale); background: transparent; }
+  :root[data-apparence="sobre"] .nav-bas a.actif, :root[data-apparence="sobre"] .nav-bas button.actif { color: var(--texte); background: var(--survol); }
+  :root[data-apparence="sobre"] .nav-bas .compteur { background: var(--texte); color: var(--fond); }
+}
+
+/* --- Éditorial : couleurs (fond crème, encre bleu nuit) --- */
+:root[data-apparence="editorial"] {
+  --fond: #F7F4EE; --carte: #FFFEFB; --survol: #F1ECE2; --entete-table: #FAF7F1;
+  --texte: #1F1D1A; --doux: #57514A; --pale: #6E665C; --bord: #E4DDD0; --bord-doux: #EDE7DC; --bord-carte: #E4DDD0; --champ: #FFFEFB; --bord-champ: #D8CFBF;
+  --accent: #1F3A5F; --accent-texte: #1F3A5F; --accent-fond: #E8EDF3; --sur-accent: #FFFFFF;
+  --ok: #2F6B4F; --ok-fond: #EAF2EC; --attention: #8A5A12; --attention-fond: #F8EFDD; --attention-trait: #C08A2E;
+  --erreur: #9B2C2C; --erreur-fond: #F8E9E6; --info: #1F3A5F; --info-fond: #E8EDF3;
+  --menu: #EFEAE0; --menu-bord: #E0D8C9; --menu-champ: #F8F4EC; --menu-texte: #1F1D1A; --menu-doux: #4A453F; --menu-pale: #6E665C; --menu-actif: #E2DACB; --menu-seg: #D8CFBF;
+  --rayon: 4px; --relief-1: none; --relief-2: 0 1px 3px rgba(31, 29, 26, .08); --relief-menu: none; --relief-barre: none;
+  /* Police à empattements de l'appareil (rien à télécharger) : Charter
+     (macOS, iOS), Cambria ou Sitka (Windows), Noto Serif (Android, Linux). */
+  --app-serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="editorial"]:not([data-theme="clair"]) {
+    --fond: #1A1814; --carte: #211E19; --survol: #2A2620; --entete-table: #1E1B17;
+    --texte: #EDE6DA; --doux: #C9BFB0; --pale: #A39887; --bord: #36312A; --bord-doux: #2C2822; --bord-carte: #36312A; --champ: #1A1814; --bord-champ: #4A443A;
+    --accent: #A9C4EA; --accent-texte: #A9C4EA; --accent-fond: #1E2A3A; --sur-accent: #1A1814;
+    --ok: #7FC8A0; --ok-fond: #15241B; --attention: #E3B062; --attention-fond: #2B2114; --attention-trait: #E3B062;
+    --erreur: #F08C80; --erreur-fond: #2E1714; --info: #A9C4EA; --info-fond: #1E2A3A;
+    --menu: #15130F; --menu-bord: #2A2620; --menu-champ: #211E19; --menu-texte: #EDE6DA; --menu-doux: #C9BFB0; --menu-pale: #A39887; --menu-actif: #2A2620; --menu-seg: #36312A;
+  }
+}
+:root[data-apparence="editorial"][data-theme="sombre"] {
+    --fond: #1A1814; --carte: #211E19; --survol: #2A2620; --entete-table: #1E1B17;
+    --texte: #EDE6DA; --doux: #C9BFB0; --pale: #A39887; --bord: #36312A; --bord-doux: #2C2822; --bord-carte: #36312A; --champ: #1A1814; --bord-champ: #4A443A;
+    --accent: #A9C4EA; --accent-texte: #A9C4EA; --accent-fond: #1E2A3A; --sur-accent: #1A1814;
+    --ok: #7FC8A0; --ok-fond: #15241B; --attention: #E3B062; --attention-fond: #2B2114; --attention-trait: #E3B062;
+    --erreur: #F08C80; --erreur-fond: #2E1714; --info: #A9C4EA; --info-fond: #1E2A3A;
+    --menu: #15130F; --menu-bord: #2A2620; --menu-champ: #211E19; --menu-texte: #EDE6DA; --menu-doux: #C9BFB0; --menu-pale: #A39887; --menu-actif: #2A2620; --menu-seg: #36312A;
+}
+
+/* --- Éditorial : formes --- */
+:root[data-apparence="editorial"] h1 { font-family: var(--app-serif); font-weight: 400; font-size: 30px; letter-spacing: -.01em; }
+:root[data-apparence="editorial"] .carte h2, :root[data-apparence="editorial"] .entete-carte h2 { font-family: var(--app-serif); font-weight: 500; font-size: 19px; letter-spacing: 0; }
+:root[data-apparence="editorial"] .kpi-valeur, :root[data-apparence="editorial"] .case-etat b { font-family: var(--app-serif); font-weight: 400; }
+:root[data-apparence="editorial"] .kpi-valeur { font-size: 34px; }
+:root[data-apparence="editorial"] .kpi-tete, :root[data-apparence="editorial"] th { font-variant: all-small-caps; letter-spacing: .06em; font-size: 14px; }
+:root[data-apparence="editorial"] .barre .logo rect { fill: #1F3A5F; }
+:root[data-apparence="editorial"] .barre .logo .txt { font-family: var(--app-serif); font-weight: 400; font-size: 20px; }
+:root[data-apparence="editorial"] .barre nav a.actif { color: var(--menu-texte); font-weight: 600; }
+:root[data-apparence="editorial"] .barre .compteur { background: transparent; color: var(--erreur); font-weight: 600; box-shadow: none; }
+:root[data-apparence="editorial"] .carte, :root[data-apparence="editorial"] .kpi, :root[data-apparence="editorial"] a.case-etat { box-shadow: none; border-radius: 4px; }
+:root[data-apparence="editorial"] .kpi:hover { transform: none; border-color: var(--bord-champ); }
+/* Icônes des cadres gardées, sans fond ; couleur d'alerte par un double trait en haut. */
+:root[data-apparence="editorial"] .kpi .puce, :root[data-apparence="editorial"] .liste-regarder .puce { background: transparent; }
+:root[data-apparence="editorial"] .kpi.kpi-erreur, :root[data-apparence="editorial"] a.case-etat.erreur { box-shadow: none; border-top: 3px double var(--erreur); }
+:root[data-apparence="editorial"] .kpi.kpi-attention, :root[data-apparence="editorial"] a.case-etat.attention { box-shadow: none; border-top: 3px double var(--attention-trait); }
+:root[data-apparence="editorial"] .bandeau-accueil { border-radius: 4px; box-shadow: none; }
+:root[data-apparence="editorial"] .pastille { border-radius: 3px; }
+:root[data-apparence="editorial"] button, :root[data-apparence="editorial"] a.bouton { border-radius: 3px; font-weight: 500; letter-spacing: .01em; }
+:root[data-apparence="editorial"] input, :root[data-apparence="editorial"] select, :root[data-apparence="editorial"] textarea { border-radius: 3px; }
+:root[data-apparence="editorial"] .onglets, :root[data-apparence="editorial"] .segment { border-radius: 4px; }
+:root[data-apparence="editorial"] .onglets a, :root[data-apparence="editorial"] .onglets button, :root[data-apparence="editorial"] .segment a { border-radius: 3px; }
+:root[data-apparence="editorial"] .tuile-machine { border-radius: 4px; }
+@media (max-width: 640px) {
+  :root[data-apparence="editorial"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="editorial"] .cases-etat > a.case-etat { border-top: 1px solid var(--bord); border-radius: 999px; }
+  :root[data-apparence="editorial"] .kpi-valeur { font-size: inherit; }
+  :root[data-apparence="editorial"] .nav-bas { background: rgba(31, 29, 26, .92); }
+  :root[data-apparence="editorial"] .nav-bas a.actif, :root[data-apparence="editorial"] .nav-bas button.actif { background: #1F3A5F; }
+}
+
+/* Choix de l'apparence dans Mon compte (SPEC § 253) : une option par ligne. */
+fieldset.choix-apparence { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+fieldset.choix-apparence label.case { align-items: flex-start; }
+fieldset.choix-apparence label.case input { margin-top: 3px; }
+fieldset.choix-apparence span { color: var(--doux); }
+fieldset.choix-apparence strong { color: var(--texte); }

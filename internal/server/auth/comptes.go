@@ -33,6 +33,7 @@ type Utilisateur struct {
 	Theme       string // clair, sombre, auto ; '' = réglage du serveur
 	SansAides   bool   // aides de l'interface masquées (choix de l'utilisateur)
 	Formes      bool   // un signe (✓ ▲ ✕) en plus des couleurs (daltonisme, SPEC § 248.6)
+	Apparence   string // apparence de l'interface : '' classique, ardoise, sobre, editorial (SPEC § 253)
 	Menu        string // menu réorganisé (JSON, SPEC § 79) ; '' = par défaut
 	Langue      string // « fr », « en » ; '' = langue du navigateur (SPEC § 159)
 	Perimetre   string // compte lecture limité : « site:a,b », « groupe:x » ; '' = tout (SPEC § 176)
@@ -78,12 +79,12 @@ func auditer(ctx context.Context, x execer, qui, action, objet, avant, apres, ad
 	return err
 }
 
-const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue, perimetre, oidc_sujet, periode, vue_accueil, vue_conteneurs, vue_alertes, formes`
+const colonnesUtilisateur = `id, nom, role, mot_de_passe, totp, totp_dernier, generation, desactive, cree_le, connecte_le, theme, sans_aides, menu, langue, perimetre, oidc_sujet, periode, vue_accueil, vue_conteneurs, vue_alertes, formes, apparence`
 
 func scannerUtilisateur(sc interface{ Scan(...any) error }) (Utilisateur, error) {
 	var u Utilisateur
 	var d, sa, fo int
-	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue, &u.Perimetre, &u.SujetOIDC, &u.Periode, &u.VueAccueil, &u.VueConteneurs, &u.VueAlertes, &fo)
+	err := sc.Scan(&u.ID, &u.Nom, &u.Role, &u.MotDePasse, &u.TOTP, &u.TOTPDernier, &u.Generation, &d, &u.CreeLe, &u.ConnecteLe, &u.Theme, &sa, &u.Menu, &u.Langue, &u.Perimetre, &u.SujetOIDC, &u.Periode, &u.VueAccueil, &u.VueConteneurs, &u.VueAlertes, &fo, &u.Apparence)
 	u.Desactive, u.SansAides, u.Formes = d != 0, sa != 0, fo != 0
 	return u, err
 }
@@ -306,6 +307,20 @@ func DefinirTheme(ctx context.Context, db *sql.DB, id int64, theme string) error
 		return errors.New("thème inconnu")
 	}
 	_, err := db.ExecContext(ctx, `UPDATE utilisateurs SET theme = ? WHERE id = ?`, theme, id)
+	return err
+}
+
+// ApparencesUtilisateur : apparences de l'interface qu'un compte peut
+// choisir (SPEC § 253) ; « » = classique.
+var ApparencesUtilisateur = map[string]bool{"": true, "ardoise": true, "sobre": true, "editorial": true}
+
+// DefinirApparence : apparence de l'interface choisie par un compte (simple
+// préférence d'affichage : pas d'audit).
+func DefinirApparence(ctx context.Context, db *sql.DB, id int64, apparence string) error {
+	if !ApparencesUtilisateur[apparence] {
+		return errors.New("apparence inconnue")
+	}
+	_, err := db.ExecContext(ctx, `UPDATE utilisateurs SET apparence = ? WHERE id = ?`, apparence, id)
 	return err
 }
 

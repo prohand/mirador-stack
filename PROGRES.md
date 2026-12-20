@@ -4029,6 +4029,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : Machines et Conteneurs au téléphone,
   recherche de l'IPAM.
 
+## Apparences au choix : Ardoise, Sobre, Éditorial (SPEC § 253) **[À valider]**
+
+- « Mon compte › Apparence » : Classique (par défaut), Ardoise, Sobre ou
+  Éditorial ; chacune a sa version de nuit (Jour / Nuit / Auto inchangés).
+- Migration 0067 : colonne `apparence` des comptes.
+- Contrastes vérifiés par test (4,5:1) pour chaque apparence, jour et nuit.
+- Mesures : CSS +5,0 Ko compressé (78,7 Ko, mis en cache), JS inchangé ;
+  serveur : une colonne par compte, aucune requête en plus. Objectifs
+  inchangés ✅.
+- À vérifier chez l'utilisateur : choisir chaque apparence dans Mon compte,
+  en jour et en nuit, sur ordinateur et téléphone.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

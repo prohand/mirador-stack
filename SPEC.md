@@ -19044,3 +19044,74 @@ au lieu de « / · 33,0 Go libres ».
 coloré, « détectées », recherche IPAM, règles CSS des pastilles) ; suites
 existantes vertes (`go test ./internal/server/... ./internal/i18n/`,
 `go vet`).
+
+## 253. Apparences au choix : Ardoise, Sobre, Éditorial (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : après les maquettes (styles « sobre et précis », « éditorial »,
+et un style inspiré de crowdsec-web-ui), « comme thème à choisir et trouve
+un nom autre que crowdsec webui », puis « rajoute aussi sobre et précis »
+et « fais aussi éditorial ». Inspiration seulement : le CSS est écrit à
+la main d'après des captures publiques, aucun code repris.
+
+### 253.1 Le choix
+« Mon compte › Apparence » : **Classique** (l'actuelle, par défaut),
+**Ardoise**, **Sobre** ou **Éditorial**. Choix par compte (colonne
+`apparence`, migration 0067), posé sur la page par `data-apparence` sur
+`<html>`. Jour, Nuit et Auto restent en bas du menu : chaque apparence a
+sa version de nuit, en choix forcé comme en suivi du système.
+
+### 253.2 Ardoise
+Menu ardoise foncé, bleu franc pour les boutons et l'onglet actif, titre
+de page sur une bande claire pleine largeur, cadres à en-tête séparé par
+un trait, icônes des cadres gardées (teintes de la palette), couleur
+d'alerte par un trait à gauche et un bord teinté, badges rectangulaires à
+bord teinté, onglets soulignés, choix groupés collés. Téléphone : barre
+du bas ardoise, onglet actif bleu.
+
+### 253.3 Sobre
+Blanc et noir, la couleur seulement pour les problèmes : menu clair,
+boutons noirs, cases chiffrées en une bande à traits fins (point rouge ou
+orange devant le titre en cas de problème), bandeaux et messages en carte
+blanche avec trait de couleur, pastilles « point + texte » sans aplat,
+onglets soulignés, jauges grises tant que tout va bien. Nuit : noir pur,
+bouton principal blanc.
+
+### 253.4 Éditorial
+Fond crème, menu beige, encre bleu nuit ; titres et chiffres en police à
+empattements, libellés des cases et en-têtes de tableau en petites
+capitales ; icônes des cadres gardées sans fond ; couleur d'alerte par un
+double trait en haut du cadre. Nuit : brun très foncé, texte crème.
+
+### 253.5 Choix
+| Choix | Pourquoi |
+|---|---|
+| Un attribut sur `<html>` + règles CSS | même gabarit pour les 4 apparences ; rien à calculer côté serveur ; changer d'apparence ne change pas les pages |
+| Couleurs qui varient en nuit en variables (`--app-…`) | une seule règle par élément, valable en jour, en nuit forcée et en nuit du système |
+| Police à empattements de l'appareil (Charter, Cambria, Noto Serif, Georgia…) | 0 octet à télécharger ; une police embarquée coûterait 30 à 50 Ko par graisse |
+| Pas de JavaScript | le choix s'applique au chargement de la page ; pas de saut d'affichage |
+| Écran mural et page de connexion inchangés | ils ont leur propre feuille de style et ne dépendent pas du compte |
+
+### 253.6 Coût
+- CSS : 360 553 → 390 626 octets (73 733 → 78 727 compressé, +5,0 Ko,
+  mis en cache une fois). JS inchangé. Le navigateur n'applique que les
+  règles de l'apparence choisie.
+- Serveur : une colonne texte par compte, lue avec le compte (déjà en
+  cache) ; aucune requête en plus par page.
+
+### 253.7 Menaces
+- La valeur est vérifiée contre une liste fermée (`ApparencesUtilisateur`) :
+  une valeur inconnue est refusée (400), l'ancienne reste ; le gabarit
+  échappe l'attribut de toute façon.
+- Formulaire protégé par le jeton CSRF et limité en débit comme les autres
+  préférences ; simple préférence d'affichage : pas d'audit.
+
+### 253.8 Accessibilité
+Chaque apparence passe le même test de contraste que la classique
+(4,5:1 pour chaque texte sur son fond, en jour et en nuit ; blocs de nuit
+« système » et « forcé » identiques) : `TestContrastesApparences`.
+
+### 253.9 Tests
+`TestApparences` (choix dans Mon compte, attribut sur la page, valeur
+inconnue refusée, retour à Classique, règles CSS présentes),
+`TestContrastesApparences` ; suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).
