@@ -3940,6 +3940,36 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures : 0,5 µs et 100 octets par ligne Docker ; rien sur disque ni
   côté agent.
 
+## Huit améliorations visuelles et fonctionnelles (SPEC § 248) **[À valider]**
+
+- Notes libres par machine ; onglet Système avec tuiles de résumé ;
+  inventaire matériel (page Machines › Inventaire, export CSV) ; frise de
+  7 jours sur la page d'une machine ; calendrier des maintenances et
+  silences (page Sourdine) ; choix « Couleurs et formes » et contrastes
+  vérifiés ; failles (CVE) corrigées par les mises à jour de sécurité
+  (OSV.dev, désactivé par défaut) ; chemin réseau (traceroute) d'une sonde
+  qui tombe en échec.
+- Agent et collecteur 0.19 : inventaire, paquet source des mises à jour de
+  sécurité, traces faites par le collecteur.
+- Mesures :
+  - agent : inventaire 0,13 à 0,17 µs par passage (lecture horaire
+    ~52 µs, 14 Ko) ; base dpkg lue en 0,6 ms et 66 Ko (1 Mo, 3 000
+    paquets), seulement après un calcul avec mises à jour de sécurité ;
+  - pages : frise 1,1 ms / 0,5 Mo, calendrier 1,2 ms / 186 Ko, failles
+    1,5 ms / 1 Mo par ouverture (bancs chargés) ;
+  - CVE : tour réel 50 s avec un noyau Linux (une fois par jour), 108 Kio
+    de base pour 1 500 failles ;
+  - trace : 30 échos au plus, 45 s au plus, deux à la fois ; essayée sur
+    un chemin à 3 routeurs (bac à sable).
+- À vérifier chez l'utilisateur :
+  - Réglages › Interface : cocher « Demander les failles à OSV.dev »,
+    attendre une heure, ouvrir une machine Debian avec mises à jour de
+    sécurité (colonne « Failles corrigées ») ;
+  - fiche d'une sonde du serveur : « Tracer le chemin » ;
+  - sur le serveur, si la trace dit « ping impossible sans droits » :
+    `sysctl net.ipv4.ping_group_range` (doit couvrir le groupe du service,
+    comme pour les sondes ping).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

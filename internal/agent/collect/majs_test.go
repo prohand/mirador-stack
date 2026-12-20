@@ -12,6 +12,7 @@ import (
 	"mirador-stack/internal/agent/metrics"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -275,6 +276,31 @@ Source: glibc
 	for _, p := range paquets {
 		if p.source != "" {
 			t.Errorf("%s : source %q sans base dpkg", p.nom, p.source)
+		}
+	}
+}
+
+// Coût de la lecture du paquet source (SPEC § 248.7) : base dpkg de 3 000
+// paquets (~3 Mo, une machine chargée), 5 paquets de sécurité cherchés.
+func BenchmarkSourcesDpkg(b *testing.B) {
+	var sb strings.Builder
+	for i := range 3000 {
+		fmt.Fprintf(&sb, "Package: paquet%d\nStatus: install ok installed\nPriority: optional\nSection: libs\nInstalled-Size: 1234\n"+
+			"Maintainer: Debian <debian@exemple.org>\nArchitecture: amd64\nSource: source%d (1.0-1)\nVersion: 1.0-1+b1\n"+
+			"Depends: libc6 (>= 2.34), libssl3 (>= 3.0.0)\nDescription: paquet de test\n une description\n assez longue pour ressembler\n\n", i, i%700)
+	}
+	chemin := filepath.Join(b.TempDir(), "status")
+	if err := os.WriteFile(chemin, []byte(sb.String()), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	b.SetBytes(int64(sb.Len()))
+	b.ReportAllocs()
+	for b.Loop() {
+		p := []paquetAJour{{nom: "paquet10", avant: "1", securite: true}, {nom: "paquet200", avant: "1", securite: true},
+			{nom: "paquet1500", avant: "1", securite: true}, {nom: "paquet2999", avant: "1", securite: true}, {nom: "absent", avant: "1", securite: true}}
+		ajouterSources(chemin, p)
+		if p[0].source != "source10" {
+			b.Fatal(p[0])
 		}
 	}
 }

@@ -18562,3 +18562,154 @@ tests existants des pages Trafic web et Requêtes, `-race` sur ces tests.
   dans une liste (le navigateur la revérifie : `src-` + lettres), textes
   posés avec `textContent` en direct ; gabarit échappé.
 
+
+## 248. Huit améliorations visuelles et fonctionnelles (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Quelles améliorations visuelles et fonctionnelles on pourrait
+apporter ? », puis « Fais tout ». Sur 12 idées, 5 existaient déjà
+(expiration des domaines, Web Push, « Que faire ? » par règle, résumé de
+la semaine, paquets de sécurité ouverts pendant l'alerte) : écartées. Les
+8 autres sont ci-dessous. Agent et collecteur : nouveautés en 0.19.
+
+### 248.1 Notes libres par machine
+- Texte brut (rôle, emplacement, contact…), 4 000 caractères au plus,
+  colonnes `notes`, `notes_le`, `notes_par` de `machines` (migration 0064).
+  Montrées au-dessus des onglets de la machine et sur la page d'une alerte
+  de la machine ; vides : champ dans l'onglet Réglages (administrateurs).
+- Écrites par `flotte.DefinirNotes` (passe par `changer`, donc journal
+  d'audit) ; l'audit ne garde que la longueur, **jamais le texte**.
+  Exportées et réimportées avec la configuration.
+- Coût : une colonne lue avec la machine ; rien côté agent.
+- Menaces : texte saisi par un administrateur, affiché échappé (gabarit),
+  caractères de contrôle refusés, UTF-8 vérifié. Ne pas y mettre de mot de
+  passe : c'est dit sous le champ (lisible par tous les comptes qui voient
+  la machine, copié dans les sauvegardes).
+
+### 248.2 Onglet Système : résumé et bloc ouvert
+- En haut de l'onglet Système : tuiles Paquets, Services, Tâches, PBS
+  (lien vers le bloc). Seulement s'il y a au moins deux blocs.
+- Le bloc Paquets s'ouvre dès qu'un paquet de sécurité attend (avant :
+  seulement pendant l'alerte). Un lien `#bloc` ouvre le bloc visé.
+- Coût : calcul sur des données déjà lues. Menaces : aucune nouvelle.
+
+### 248.3 Inventaire matériel
+- Agent : collecteur `inventaire`, lu une fois par heure (valeurs gardées
+  et renvoyées entre deux lectures) : `node_dmi_info` (fabricant, modèle,
+  type de châssis, carte mère, BIOS), `node_os_info` (/etc/os-release),
+  `node_cpu_info` (modèle du processeur). Valeurs vides ou de remplissage
+  (« To Be Filled By O.E.M. ») retirées. Pas de numéro de série (inutile,
+  et lisible par root seulement).
+- Console : bloc Inventaire dans l'onglet Système, modèle dans l'en-tête
+  de la machine, page **Machines › Inventaire** (`/inventory`) avec
+  recherche et export CSV (cellules protégées contre les formules).
+- Coût mesuré (agent) : 0,13 à 0,17 µs par passage, 0 allocation ; lecture
+  horaire ~52 µs et 14 Ko. Trois séries de plus par machine.
+- Menaces : lecture de fichiers de /sys et /etc lisibles par tous ; rien
+  n'est lancé. Les valeurs viennent de la machine : affichées échappées.
+
+### 248.4 Frise d'une machine (7 jours)
+- En haut de l'onglet Activité : 4 pistes sur 7 jours, en SVG (CSP
+  stricte : pas de style en ligne) : alertes, pannes vues par l'agent,
+  coupures d'envoi, changements (redémarrage à part). Rien : pas de frise.
+- Coût mesuré : 1,1 ms et 0,5 Mo alloués par ouverture de page (200
+  alertes et 100 changements sur 7 jours) ; requêtes bornées (200 alertes).
+- Menaces : aucune nouvelle (données déjà visibles sur la page).
+
+### 248.5 Calendrier des maintenances et silences
+- Page Sourdine, bloc Calendrier : un mois, du lundi au dimanche ;
+  maintenances récurrentes dépliées (`Recurrence.Fenetres`), fenêtre qui
+  passe minuit sur deux jours, silences ; 4 éléments par jour puis « +N ».
+  Mois choisi par `?mois=AAAA-MM`, borné à ±24 mois.
+- Coût mesuré : 1,2 ms et 186 Ko par ouverture (20 maintenances
+  récurrentes, 50 silences). Menaces : mois borné (pas de boucle longue).
+
+### 248.6 Accessibilité : formes et contrastes
+- Choix par compte « Couleurs et formes » (Mon compte, colonne
+  `utilisateurs.formes`, migration 0065) : un signe s'ajoute à chaque
+  pastille (✓ OK, ▲ attention, ✕ erreur, ● info), aux points et aux tuiles ; contour (pointillé pour
+  « attention ») sur les barres des frises ; bord pointillé des silences.
+- Contrastes : toutes les couleurs de texte du thème atteignent 4,5:1
+  (WCAG AA) sur leur fond, en clair et en sombre. Couleurs écrites en dur
+  qui échouaient (rose, violet, sarcelle des catégories et types de sonde,
+  pied de la page de connexion) passées en variables contrastées. Un test
+  relit `mirador.css` et vérifie chaque paire (et que les deux blocs du
+  thème sombre sont identiques).
+- Coût : quelques règles CSS. Menaces : aucune.
+
+### 248.7 Failles (CVE) corrigées par les mises à jour de sécurité
+- **Désactivé par défaut** (Réglages › Interface). Activé, le serveur
+  envoie à `api.osv.dev` le nom du paquet source, les deux versions et la
+  distribution (« Debian:12 », « Ubuntu:24.04:LTS ») ; jamais le nom ni
+  l'adresse d'une machine. Une mise à jour vue sur 50 machines n'est
+  demandée qu'une fois. Décocher efface tout.
+- Méthode : failles de la version installée moins celles de la nouvelle
+  (fiches par CVE de Debian et d'Ubuntu ; avis DSA, DLA, USN ignorés car
+  en double). Gravité : priorité d'Ubuntu, sinon note CVSS 3 calculée
+  (spécification du FIRST), sinon urgence de Debian.
+- Agent : étiquette `source` sur les paquets de sécurité dont le paquet
+  source a un autre nom (libssl3 → openssl), lue dans
+  `/var/lib/dpkg/status` après un calcul qui trouve des mises à jour de
+  sécurité (toutes les 6 h au plus en général). Sans elle (agent ancien),
+  le nom du paquet sert.
+- Serveur : paquet `cve`, tour toutes les heures ; une mise à jour est
+  relue une fois par jour (6 h après une erreur), la gravité d'une faille
+  une fois par mois (7 jours si inconnue). Bornes par tour : 300 mises à
+  jour, 300 détails (les paquets qui corrigent le moins de failles
+  d'abord), réponses de 1 000 failles par page, 15 pages au plus. Cache en
+  base (migration 0066), ménage après 7 jours sans machine concernée.
+- Page de la machine : colonne « Failles corrigées » (nombre, pire
+  gravité, 20 premières CVE avec lien vers la fiche Debian ou Ubuntu).
+- Coût mesuré :
+  - agent : 0,6 ms et 66 Ko par lecture de la base dpkg (1 Mo, 3 000
+    paquets) ;
+  - serveur, tour réel (openssl Debian et Ubuntu, noyau Linux Debian 12) :
+    50 s, surtout le noyau (11 pages de ~4 s par version, une fois par
+    jour) ; un tour sans rien de nouveau : quelques requêtes en base ;
+  - page : 1,5 ms et 1 Mo alloués (20 mises à jour, 1 500 failles) ;
+  - disque : 108 Kio pour 1 500 failles.
+- Menaces :
+  - fuite : liste des paquets et versions (donc des failles non
+    corrigées) envoyée à un tiers. D'où : désactivé par défaut, texte clair
+    près de la case, rien d'autre envoyé ;
+  - adresse figée `https://api.osv.dev` (pas réglable), sans redirection,
+    adresses internes refusées à la connexion, réponses bornées (8 Mio par
+    lot, 1 Mio par fiche) ;
+  - données reçues : identifiants filtrés par expression régulière
+    (`DEBIAN|UBUNTU-CVE-AAAA-N`), gravité réduite à 4 mots, affichage
+    échappé ; liens construits par le serveur (pas de lien reçu) ;
+  - mauvaise réponse : au pire une faille en trop ou en moins ;
+    l'information est indicative, la mise à jour reste à faire.
+
+### 248.8 Chemin réseau (traceroute) d'une sonde en échec
+- Quand une sonde tombe en échec (deuxième échec de suite, comme
+  l'alerte), le serveur ou le collecteur qui la fait trace le chemin vers
+  sa cible, une fois par 15 min au plus. Sondes du serveur : bouton
+  « Tracer le chemin » sur la fiche. **Jamais fait par l'agent** (il ne
+  lance rien de lui-même vers le réseau ; le code n'est actif que si un
+  `Tracer` est donné, ce que l'agent ne fait pas).
+- Méthode de « traceroute -I » sans droits root : échos ICMP de durée de
+  vie croissante par le socket « ping » de Linux (même réglage
+  `net.ipv4.ping_group_range` que les sondes ping), erreurs « délai
+  dépassé » remises par le noyau (`IP_RECVERR`, comme tracepath). Un écho
+  par saut, 30 sauts, 1 s d'attente par saut, arrêt après 5 sauts muets,
+  45 s au plus, deux traces à la fois par processus. IPv4 et IPv6. Hors
+  Linux : « trace possible sous Linux seulement ».
+- Résultat en métriques (`mirador_sonde_trace_saut{saut, adresse}`,
+  `mirador_sonde_trace_atteinte`, `mirador_sonde_trace_erreur`, étiquette
+  `trace` = heure), comme les autres résultats des sondes ; fiche de la
+  sonde : dernière trace sur 7 jours.
+- Coût : une goroutine et un socket pendant la trace, 30 paquets de 44
+  octets au plus ; 32 séries d'un point par trace. Quota des séries de
+  sondes (8 000) : partagé ; si toutes les sondes tombent d'un coup, des
+  traces peuvent être refusées (les essais passent avant).
+- Essayé ici : boucle locale (1 saut), chemin à 3 routeurs entre espaces
+  réseau du bac à sable (3 sauts, cible atteinte), cible muette (arrêt
+  après 5 sauts muets, 5 s).
+- Menaces :
+  - mêmes adresses refusées que la sonde (serveur : réseaux privés ;
+    collecteur : boucle et lien local) ; une seule cible, celle de la
+    sonde, choisie par un administrateur ;
+  - pas d'amplification : un écho par saut, 15 min entre deux traces
+    automatiques, 10 s entre deux demandes manuelles ;
+  - adresses des routeurs affichées telles quelles (lecture seule, pas de
+    nom demandé au DNS : rien de plus envoyé dehors).
