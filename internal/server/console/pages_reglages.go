@@ -27,6 +27,7 @@ import (
 	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
@@ -1046,9 +1047,13 @@ type ReglagesInterface struct {
 	Theme       string `json:"theme"`        // auto, clair, sombre
 	DebugJusqua int64  `json:"debug_jusqua"` // journal du serveur en « debug » jusqu'à (secondes Unix)
 	GeoIP       bool   `json:"geoip"`        // base GéoIP téléchargée chaque mois (pays des flux bloqués)
-	PaysCarte   string `json:"pays_carte"`   // pays des pare-feu : arrivée des traits de la carte des flux bloqués
-	Menu        string `json:"menu"`         // gauche (défaut) ou haut
-	MenuReplie  bool   `json:"menu_replie"`  // menu latéral replié par défaut
+	// CVE : failles corrigées par les mises à jour de sécurité, demandées
+	// à OSV.dev (SPEC § 248.7). Désactivé par défaut : envoie dehors le nom
+	// et la version des paquets.
+	CVE        bool   `json:"cve,omitempty"`
+	PaysCarte  string `json:"pays_carte"`  // pays des pare-feu : arrivée des traits de la carte des flux bloqués
+	Menu       string `json:"menu"`        // gauche (défaut) ou haut
+	MenuReplie bool   `json:"menu_replie"` // menu latéral replié par défaut
 	// Densite : « » (confortable, défaut) ou « compacte » : marges et
 	// lignes de tableau resserrées, plus de lignes à l'écran (SPEC § 226.12).
 	Densite string `json:"densite,omitempty"`
@@ -1181,6 +1186,7 @@ type donneesInterface struct {
 	GeoTestErreur          string
 	Fuseaux                []string
 	Modules                []caseModule // modules affichés (SPEC § 167)
+	CVEEtat                cve.Etat     // failles des mises à jour (SPEC § 248.7)
 }
 
 // pageStatutReglage : Réglages › Page de statut (onglet à part, demande du 21/11).
@@ -1190,6 +1196,7 @@ func (c *Console) pageStatutReglage(q *req) {
 
 func (c *Console) pageInterface(q *req) {
 	d := donneesInterface{ReglagesInterface: lireInterface(q.r.Context(), c.db)}
+	d.CVEEtat, _ = cve.LireEtat(q.r.Context(), c.db)
 	if rn, err := notif.LireReglages(q.r.Context(), c.db); err == nil {
 		d.Lien = rn.Lien
 		if rn.Fuseau != d.Fuseau {
@@ -1238,9 +1245,9 @@ func (c *Console) postInterface(q *req) {
 		}
 		r.DebugJusqua = q.t.Add(time.Duration(m) * time.Minute).Unix()
 	case "defaut":
-		ing, exp := r.Ingestion, r.Explorer // ni l'adresse du serveur ni l'explorateur ne sont des réglages d'affichage
+		ing, exp, cv := r.Ingestion, r.Explorer, r.CVE // ni l'adresse du serveur, ni l'explorateur, ni OSV ne sont des réglages d'affichage
 		r = interfaceDefaut()
-		r.Ingestion, r.Explorer = ing, exp
+		r.Ingestion, r.Explorer, r.CVE = ing, exp, cv
 	case "geoip":
 		// « Télécharger maintenant » : fait par le serveur dans la minute.
 		if c.opt.GeoIP != nil && r.GeoIP {
@@ -1293,6 +1300,18 @@ func (c *Console) postInterface(q *req) {
 		r.Densite = densiteDe(f.texte("densite"))
 	case "explorer":
 		r.Explorer = f.coche("explorer")
+	case "cve":
+		avant := r.CVE
+		r.CVE = f.coche("cve")
+		if r.CVE && c.opt.CVEDemander != nil {
+			c.opt.CVEDemander() // coché (ou « Vérifier maintenant ») : tour dans la minute
+		}
+		if avant && !r.CVE {
+			if e := cve.Effacer(q.r.Context(), c.db); e != nil {
+				c.retour(q, "/settings/interface", e, "")
+				return
+			}
+		}
 	case "geoip_auto":
 		avantGeo := r.GeoIP
 		r.GeoIP = f.coche("geoip")

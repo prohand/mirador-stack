@@ -1,0 +1,23 @@
+{{define "contenu"}}{{$d := .D}}
+{{/* Onglet « Inventaire » de Machines (demande du 20/12, SPEC § 248.3) :
+     matériel et système de chaque machine à agent, lus par l'agent. */}}
+<div class="titre-page"><div><h1>{{t "Inventaire"}}</h1>
+<p>{{$d.NbAvecInfos}} {{accord $d.NbAvecInfos "machine(s) à agent"}} · {{$d.Modeles}} {{accord $d.Modeles "modèle(s) différent(s)"}}</p></div>
+<div class="actions"><a class="bouton secondaire" href="/inventory?format=csv{{with $d.Recherche}}&amp;q={{.}}{{end}}">{{t "Exporter (CSV)"}}</a></div></div>
+{{template "onglets-machines" (dict "Actif" "inventaire" "N" $.NbMajSecurite)}}
+<p class="sous">{{t "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu."}}</p>
+{{with $d.Systemes}}<p class="puces-systemes">{{range .}}<span class="pastille">{{.Texte}} · {{.N}}</span> {{end}}</p>{{end}}
+<form method="get" action="/inventory" class="filtres-machines">
+<span class="recherche-machines"><input type="search" name="q" value="{{$d.Recherche}}" placeholder="{{t "Chercher une machine, un modèle, un système…"}}" maxlength="63" aria-label="{{t "Chercher dans l'inventaire"}}"><button class="secondaire">{{t "Filtrer"}}</button>{{if $d.Recherche}} <a href="/inventory">{{t "Effacer"}}</a>{{end}}</span>
+</form>
+<section class="carte">
+{{if $d.Lignes}}<div class="defile"><table class="table-inventaire" data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Fabricant et modèle"}}</th><th>{{t "BIOS"}}</th><th>{{t "Processeur"}}</th><th class="nombre">{{t "Cœurs"}}</th><th class="nombre">{{t "Mémoire"}}</th><th>{{t "Système"}}</th><th>{{t "Noyau"}}</th></tr></thead><tbody>
+{{range $d.Lignes}}<tr><td><a href="{{lienMachine .Machine}}#inventaire"><strong>{{.Machine}}</strong></a>{{with .Site}}<br><small class="doux">{{.}}</small>{{end}}</td>
+<td>{{.Fabricant}} {{.Modele}}{{with .Type}}<br><small class="doux">{{.}}</small>{{end}}</td>
+<td>{{.BIOS}}{{with .BIOSDate}}<br><small class="doux">{{.}}</small>{{end}}</td>
+<td>{{.Processeur}}</td><td class="nombre">{{if .Coeurs}}{{.Coeurs}}{{end}}</td><td class="nombre">{{.Memoire}}</td>
+<td>{{.Systeme}}</td><td><small>{{.Noyau}}</small>{{with .Architecture}}<br><small class="doux">{{.}}</small>{{end}}</td></tr>
+{{end}}</tbody></table></div>{{else}}<p class="vide">{{if $d.Recherche}}{{t "Aucune machine ne correspond."}}{{else}}{{t "Aucun inventaire reçu pour l'instant (agents 0.19 ou plus, sous Linux)."}}{{end}}</p>{{end}}
+{{with $d.SansInfo}}<p class="sous">{{len .}} {{accord (len .) "machine(s) sans inventaire"}} {{t "(agent plus ancien, Windows ou FreeBSD) :"}} {{range $i, $n := .}}{{if $i}}, {{end}}<a href="{{lienMachine $n}}">{{$n}}</a>{{end}}.</p>{{end}}
+</section>
+{{end}}

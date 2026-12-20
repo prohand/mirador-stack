@@ -22,6 +22,7 @@ func (c *Console) routesTheme() {
 	c.mux.HandleFunc("GET "+cheminCompteursMenu, c.limite(c.compteursMenu)) // compteurs du menu à jour (SPEC § 221)
 	c.mux.HandleFunc("POST /account/home", c.lecture(c.postAccueil))        // vue d'ensemble réorganisée (SPEC § 83)
 	c.mux.HandleFunc("POST /account/help", c.limite(c.postAides))
+	c.mux.HandleFunc("POST /account/shapes", c.limite(c.postFormes))   // formes en plus des couleurs (SPEC § 248.6)
 	c.mux.HandleFunc("POST /account/language", c.limite(c.postLangue)) // langue (SPEC § 159)
 	c.mux.HandleFunc("POST /account/views", c.limite(c.postVues))      // anciens choix du navigateur repris (SPEC § 182)
 }
@@ -43,6 +44,18 @@ func (c *Console) postAides(q *req) {
 		return
 	}
 	http.Redirect(q.w, q.r, retourLocal(q.r.PostFormValue("retour")), http.StatusSeeOther)
+}
+
+// postFormes : « Couleurs et formes » de Mon compte (SPEC § 248.6) : un
+// signe accompagne chaque couleur d'état, pour ce compte seulement.
+func (c *Console) postFormes(q *req) {
+	if err := auth.DefinirFormes(q.r.Context(), c.db, q.u.ID, q.r.PostFormValue("formes") == "1"); err != nil {
+		http.Error(q.w, q.T(err.Error()), http.StatusInternalServerError)
+		return
+	}
+	c.oublierComptes()
+	c.flash(q, "choix enregistré", "")
+	http.Redirect(q.w, q.r, "/account#formes", http.StatusSeeOther)
 }
 
 func (c *Console) postTheme(q *req) {

@@ -29,6 +29,10 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 		collect.NewReseau(cfg.RacineProc, cfg.ExclureInterfaces, cfg.IgnorerInterfaces...),
 		collect.NewSystemesFichiers(cfg.RacineProc, cfg.ExclureMontages, cfg.ExclureTypesFS, cfg.ExclureTypesFSDistant, cfg.IgnorerMontages...),
 		collect.NewUname(),
+		// Inventaire (SPEC § 248.3) : modèle, carte mère, BIOS, système,
+		// processeur ; relu une fois par heure. Dans un conteneur, /etc est
+		// celui du conteneur : os-release n'est pas lu.
+		collect.NewInventaire(cfg.RacineSys, cfg.RacineProc, "/etc", collect.Conteneur() != ""),
 		// Adresses et ports ouverts : sondes proposées dans l'interface (SPEC § 60).
 		ecoutes(cfg),
 		// Processus les plus gourmands, chaque minute : « cause probable » des alertes (SPEC § 98).

@@ -69,6 +69,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /applications", c.admin(c.postServices))
 	m.HandleFunc("POST /probes", c.admin(c.postSondes))
 	m.HandleFunc("POST /probes/{nom}/test", c.admin(c.postEssaiSonde))
+	m.HandleFunc("POST /probes/{nom}/trace", c.admin(c.postTraceSonde))
 	m.HandleFunc("GET /machines/{nom}/detail/{quoi}", c.limite(c.detailMachine))
 	m.HandleFunc("GET /machines/{nom}/live", c.limite(c.fluxDirect)) // relevés en direct (SPEC § 97)
 	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))
@@ -83,6 +84,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
 	m.HandleFunc("GET /system-updates", c.lecture(c.pageMajSysteme)) // paquets du parc (SPEC § 233)
+	m.HandleFunc("GET /inventory", c.lecture(c.pageInventaire))      // matériel et système du parc (SPEC § 248.3)
 	m.HandleFunc("POST /updates", c.admin(c.postMisesAJour))
 	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
 	m.HandleFunc("GET /dashboards", c.lecture(c.pageTableaux))
@@ -913,6 +915,14 @@ type donneesMachine struct {
 	Collecte    vueCollecte  // onglet « Collecte » : tableau et cartes (SPEC § 119)
 	Token       vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
 	Coupures    *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
+	Notes       flotte.Notes // notes libres (SPEC § 248.1)
+	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
+	ResumeSysteme []tuileSysteme
+	// Frise : 7 jours d'activité sur une ligne (SPEC § 248.4).
+	Frise *friseMachine
+	// Inventaire : matériel et système lus par l'agent (SPEC § 248.3).
+	Inventaire *inventaireMachine
+	NotesMax   int
 }
 
 // vueToken : état du token d'une machine (retour du 22/11 : « on ne voit
@@ -1073,6 +1083,7 @@ func (c *Console) pageMachine(q *req) {
 			d.TraficWeb = c.traficWebMachine(ctx, q, m)
 		}
 		d.Identite = c.identiteL(ctx, m, ech, q.t, q.l)
+		d.Inventaire = inventaireDe(ech, d.Identite.nbCoeurs, q.l)
 		d.Services = c.servicesMachineL(ctx, m, d.Surv, q.t, q.l)
 		d.Paquets = c.paquetsMachineL(ctx, m, q.t, q.l)
 		d.Taches = c.tachesMachine(q, m.Nom)
@@ -1088,13 +1099,17 @@ func (c *Console) pageMachine(q *req) {
 		}
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Paquets != nil {
-			// Ouvert d'office quand l'alerte des mises à jour de sécurité est en cours.
+			// Ouvert d'office quand l'alerte des mises à jour de sécurité est
+			// en cours, ou dès qu'un paquet de sécurité attend (SPEC § 248.2 :
+			// l'onglet montrait le bloc fermé avec « 1 de sécurité »).
+			d.Paquets.Ouvrir = d.Paquets.NbSecurite > 0
 			for _, a := range d.Alertes {
 				if a.Regle == "MisesAJourSecuriteEnAttente" {
 					d.Paquets.Ouvrir = true
 				}
 			}
 		}
+		d.ResumeSysteme = resumeSystemeL(&d, q.l)
 		d.Modeles = c.vueModelesMachineL(ctx, q.l, m, q.t)
 		d.Ingestion = lireInterface(ctx, c.db).Ingestion
 	}
@@ -1118,9 +1133,12 @@ func (c *Console) pageMachine(q *req) {
 		}
 	}
 	d.Token = c.vueTokenDe(ctx, m)
+	d.Notes, _ = flotte.LireNotes(ctx, c.db, m.ID)
+	d.NotesMax = flotte.NotesMax
 	if m.Type == "agent" || m.Type == "collecteur" {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
+	d.Frise = c.friseMachineL(ctx, m.Nom, d.Coupures, q.t, q.l)
 	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
 	d.IPv6 = c.ipv6De(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un
@@ -1403,6 +1421,12 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#surveillance"
 		ok = "choix enregistrés : la machine les applique à sa prochaine demande (5 min au plus)"
+	case "notes":
+		// Notes libres (SPEC § 248.1) : pas de code 2FA (rien ne change sur
+		// la machine ni dans les alertes), mais réservé aux administrateurs.
+		err = flotte.DefinirNotes(ctx, c.db, nom, f("notes"), q.qui(), q.t)
+		ok = "notes enregistrées"
+		vers += "#notes"
 	case "renommer":
 		nouveau := strings.TrimSpace(f("nouveau"))
 		if err = flotte.Renommer(ctx, c.db, nom, nouveau, q.qui(), q.t); err == nil {
@@ -2232,7 +2256,7 @@ func (c *Console) donneesAller(q *req) {
 	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
 	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
 	// (« IPAM » existe en page et en réglage).
-	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Mises à jour des agents", "Page", "/updates"},
+	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
 		destination{"Journal d'audit", "Page", "/audit"}, destination{"Écran mural", "Page", "/wall"},

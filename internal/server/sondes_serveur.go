@@ -31,6 +31,7 @@ type sondeur struct {
 	mu        sync.Mutex
 	taches    map[string]context.CancelFunc // réglage (JSON) → arrêt
 	signaux   map[string]chan struct{}      // nom → « essayer maintenant »
+	traces    map[string]chan struct{}      // nom → « tracer le chemin » (SPEC § 248.8)
 	resultats map[string]essais.Resultat    // nom → dernier essai (page Sondes)
 }
 
@@ -42,6 +43,7 @@ func refuserDepuisServeur(ip net.IP) bool { return adresses.InterditeServeur(ip)
 func (x *sondeur) boucle(ctx context.Context) {
 	x.taches = map[string]context.CancelFunc{}
 	x.signaux = map[string]chan struct{}{}
+	x.traces = map[string]chan struct{}{}
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for {
@@ -67,6 +69,15 @@ func (x *sondeur) attendre(ctx context.Context, tour <-chan time.Time) bool {
 				select {
 				case ch <- struct{}{}:
 				default: // un essai est déjà demandé
+				}
+			}
+			x.mu.Unlock()
+		case nom := <-flotte.TracesServeur():
+			x.mu.Lock()
+			if ch := x.traces[nom]; ch != nil {
+				select {
+				case ch <- struct{}{}:
+				default:
 				}
 			}
 			x.mu.Unlock()
@@ -106,6 +117,7 @@ func (x *sondeur) ajuster(ctx context.Context) {
 	for nom := range x.signaux {
 		if !noms[nom] {
 			delete(x.signaux, nom)
+			delete(x.traces, nom)
 		}
 	}
 	// Dernier résultat des sondes retirées : oublié (relecture du 21/11).
@@ -120,9 +132,11 @@ func (x *sondeur) ajuster(ctx context.Context) {
 		}
 		c, arreter := context.WithCancel(ctx)
 		x.taches[cle] = arreter
-		ch := make(chan struct{}, 1)
-		x.signaux[s.Nom] = ch
-		go essais.Tourner(c, s, essais.Options{Refuser: refuserDepuisServeur, Maintenant: ch}, func(s essais.Sonde, r essais.Resultat) {
+		ch, tr := make(chan struct{}, 1), make(chan struct{}, 1)
+		x.signaux[s.Nom], x.traces[s.Nom] = ch, tr
+		o := essais.Options{Refuser: refuserDepuisServeur, Maintenant: ch, TracerMaintenant: tr,
+			Tracer: func(s essais.Sonde, t essais.Trace) { x.rendreTrace(c, s, t) }}
+		go essais.Tourner(c, s, o, func(s essais.Sonde, r essais.Resultat) {
 			x.rendre(c, s, r)
 		})
 	}
@@ -160,6 +174,29 @@ func (x *sondeur) rendre(ctx context.Context, s essais.Sonde, r essais.Resultat)
 	}
 	if err := x.s.met.Ecrire(ctx, series); err != nil && ctx.Err() == nil {
 		x.s.journal.Warn("sonde du serveur : écriture", "sonde", s.Nom, "erreur", err)
+	}
+}
+
+// rendreTrace : séries d'une trace (SPEC § 248.8), comme celles du
+// collecteur : job="sondes", sonde, trace (heure), saut, adresse.
+func (x *sondeur) rendreTrace(ctx context.Context, s essais.Sonde, t essais.Trace) {
+	ms := time.Now().UnixMilli()
+	var series []stockage.Serie
+	for _, v := range essais.ValeursTrace(t) {
+		var se stockage.Serie
+		se.Remplacer("__name__", v.Nom)
+		se.Remplacer("instance", InstanceServeur)
+		se.Remplacer("job", "sondes")
+		se.Remplacer("sonde", s.Nom)
+		se.Remplacer("trace", essais.EtiquetteTrace(t))
+		for _, e := range v.Etiquettes {
+			se.Remplacer(e[0], e[1])
+		}
+		se.Points = []stockage.Point{{T: ms, V: v.Valeur}}
+		series = append(series, se)
+	}
+	if err := x.s.met.Ecrire(ctx, series); err != nil && ctx.Err() == nil {
+		x.s.journal.Warn("sonde du serveur : écriture de la trace", "sonde", s.Nom, "erreur", err)
 	}
 }
 

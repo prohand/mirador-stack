@@ -30,6 +30,7 @@ import (
 	"mirador-stack/internal/server/changements"
 	"mirador-stack/internal/server/config"
 	"mirador-stack/internal/server/console"
+	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/domaines"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
@@ -279,13 +280,18 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		Machines: s.machinesApprouvees, Fuseau: console.Fuseau, Journal: journal.With("composant", "habitudes")}
 	detChangements := &changements.Detecteur{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "changements")),
 		Journal: journal.With("composant", "changements")}
-	if s.console, err = console.Nouvelle(ctx, console.Options{Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
+	// Failles corrigées par les mises à jour de sécurité (OSV.dev, SPEC
+	// § 248.7) : rien n'est demandé dehors tant que le réglage est décoché.
+	suiviCVE := &cve.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "cve")),
+		Journal: journal.With("composant", "cve")}
+	if s.console, err = console.Nouvelle(ctx, console.Options{CVEDemander: suiviCVE.Demander, Redimensionner: s.redimensionner, GeoIP: s.geo, DB: s.db, Cle: cle, Journal: journal.With("composant", "console"),
 		Version: version.Complete(), Debut: s.debut, Donnees: cfg.Donnees, Alertes: s.alertes, Aiguilleur: s.aiguille,
 		Postier: s.postier, Metriques: s.met, Logs: s.jx, Ingestion: s.ing, Niveau: &NiveauJournal, Motifs: s.motifs, Direct: hubDirect,
 		MajDemande: cfg.MajDemande, MajEtat: cfg.MajEtat, Flux: s.flux, Trafic: magTrafic, Habitudes: s.habitudes,
 		TLSInterne: cfg.TLSActif(), TLS12Fichier: cfg.TLS12, OublierChangements: detChangements.Relire}); err != nil {
 		return echec(fmt.Errorf("interface web : %w", err))
 	}
+	suiviCVE.Active = s.console.CVEActive
 	// Certificats du syslog des collecteurs (SPEC § 23.14) : démarche ACME
 	// faite par le serveur, nom lu dans la configuration de chaque collecteur.
 	gestCerts := &certsyslog.Gestionnaire{DB: s.db, Journal: journal.With("composant", "certificats"),
@@ -317,7 +323,8 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 				Sondes: func(ctx context.Context) ([]essais.Sonde, error) { return flotte.LireSondes(ctx, s.db) }}).Boucle,
 			// Paquets en attente : « En attente depuis » (SPEC § 233).
 			(&paquets.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets")),
-				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle}
+				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,
+			suiviCVE.Boucle}
 		fini := make(chan struct{}, len(taches))
 		for _, f := range taches {
 			go func() { f(fond); fini <- struct{}{} }()

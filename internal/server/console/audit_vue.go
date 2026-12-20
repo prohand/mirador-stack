@@ -125,6 +125,7 @@ var phrasesAudit = map[string]string{ // #nosec G101 -- libellés d'actions (« 
 	"modele_retire":                    "Modèle retiré (%s)",
 	"modeles_auto":                     "Application automatique des modèles changée",
 	"approuvee":                        "Machine %s approuvée",
+	"machine_notes":                    "Notes de la machine %s modifiées",
 	"en_attente":                       "Machine %s remise en attente",
 }
 

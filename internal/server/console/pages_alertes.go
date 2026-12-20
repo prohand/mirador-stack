@@ -229,6 +229,9 @@ type donneesAlerte struct {
 	// Prochain : prochain contrôle de la règle, ici en clair (sur la page
 	// Alertes il n'apparaît qu'au survol, et pas sur téléphone).
 	Prochain *prochainControle
+	// NotesMachine : notes libres de la machine de l'alerte (SPEC § 248.1),
+	// montrées repliées sous « Que faire ? ».
+	NotesMachine string
 }
 
 type processusCause struct{ Nom, Groupe, Valeur string }
@@ -314,6 +317,9 @@ func (c *Console) pageAlerte(q *req) {
 			for _, m := range ms {
 				if m.Nom == d.Machine {
 					d.Verif = c.verifMachineL(m, q.t, q.l)
+					if n, err := flotte.LireNotes(q.r.Context(), c.db, m.ID); err == nil {
+						d.NotesMachine = n.Texte
+					}
 				}
 			}
 		}
@@ -456,6 +462,8 @@ type donneesSourdine struct {
 	// ComposeLus : conteneurs dont les dépendances Compose sont connues.
 	DepConteneurs string
 	ComposeLus    int
+	// Cal : calendrier du mois (SPEC § 248.5).
+	Cal calendrier
 }
 
 func (c *Console) pageSourdine(q *req) {
@@ -469,6 +477,7 @@ func (c *Console) pageSourdine(q *req) {
 	for _, m := range mts {
 		d.Maintenances = append(d.Maintenances, decrireMaintenanceL(q.l, m, q.t))
 	}
+	d.Cal = calendrierL(q.l, q.r.URL.Query().Get("mois"), d.Silences, mts, q.t)
 	d.Inhibitions, e[2] = notif.ListerInhibitions(ctx, c.db)
 	d.Dependances, e[3] = notif.ListerDependances(ctx, c.db)
 	var rs []alertes.Regle

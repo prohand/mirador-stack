@@ -124,6 +124,8 @@ const metriquesSurv = `mirador_agent_detecte|node_hwmon_temp_celsius|node_therma
 	`node_systemd_enabled_units_total|node_systemd_enabled_units_down|node_systemd_unit_enabled_active|` +
 	`apt_upgrades_pending|mirador_logs_journal_lines_read_total|mirador_logs_docker_streams|mirador_agent_info|` +
 	`node_uname_info|node_memory_MemTotal_bytes|node_boot_time_seconds|` +
+	// Inventaire (SPEC § 248.3) : modèle, BIOS, système, processeur.
+	`node_dmi_info|node_os_info|node_cpu_info|` +
 	// Détail par élément (SPEC § 21) : une série par disque, interface,
 	// montage et certificat.
 	`node_disk_io_time_seconds_total|node_network_receive_bytes_total|node_filesystem_size_bytes|` +
@@ -1078,6 +1080,9 @@ type identiteMachine struct {
 	// Mises à jour de paquets (apt) : -1 = pas de valeur.
 	Paquets, PaquetsSecurite int
 	Redemarrage              bool
+	nbCoeurs                 int // pour l'inventaire (SPEC § 248.3)
+	// Modele : fabricant et modèle (inventaire, SPEC § 248.3), vide sinon.
+	Modele string
 }
 
 // identiteL : le bandeau, valeurs écrites dans la langue l (SPEC § 159).
@@ -1087,6 +1092,8 @@ func (c *Console) identiteL(ctx context.Context, m flotte.InfoMachine, ech []ale
 		switch e.Etiquettes.Get("__name__") {
 		case "node_uname_info":
 			id.Noyau = strings.TrimSpace(e.Etiquettes.Get("sysname") + " " + e.Etiquettes.Get("release"))
+		case "node_dmi_info":
+			id.Modele = strings.TrimSpace(e.Etiquettes.Get("sys_vendor") + " " + e.Etiquettes.Get("product_name"))
 		case "node_memory_MemTotal_bytes":
 			id.Memoire = i18n.Valeur(l, tailleLisible(int64(e.Valeur)))
 		case "node_boot_time_seconds":
@@ -1097,6 +1104,7 @@ func (c *Console) identiteL(ctx context.Context, m flotte.InfoMachine, ech []ale
 	}
 	if n, err := c.instant(ctx, fmt.Sprintf(`count(node_cpu_seconds_total{instance=%q,mode="idle"})`, m.Nom), t); err == nil && len(n) == 1 {
 		id.Coeurs = compte(l, "%d cœur(s)", int(n[0].Valeur))
+		id.nbCoeurs = int(n[0].Valeur)
 	}
 	// Rythme d'envoi : réglage de l'agent ; sans agent (équipement), rien.
 	if m.Version != "" {

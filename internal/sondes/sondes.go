@@ -225,6 +225,12 @@ type Options struct {
 	// Maintenant : un signal reçu fait l'essai tout de suite, sans attendre
 	// le rythme (bouton « Vérifier maintenant », SPEC § 108). nil : aucun.
 	Maintenant <-chan struct{}
+	// Tracer : reçoit le chemin réseau vers la cible (SPEC § 248.8), tracé
+	// quand la sonde tombe en échec (deuxième échec de suite, une fois par
+	// IntervalleTraces au plus) ou sur demande (TracerMaintenant). nil :
+	// jamais de trace (agent).
+	Tracer           func(Sonde, Trace)
+	TracerMaintenant <-chan struct{}
 }
 
 // Essayer : un essai, Delai au plus.
@@ -688,8 +694,18 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 	intervalle, _ := s.Durees()
 	attente := decalage(s.Nom, intervalle)
 	echecs := 0 // essais ratés de suite (alerte SondeEnEchec, SPEC § 244)
+	var derniereTrace time.Time
+	tracer := func() {
+		derniereTrace = time.Now()
+		go func() {
+			if tr := Tracer(ctx, s, o); ctx.Err() == nil {
+				o.Tracer(s, tr)
+			}
+		}()
+	}
 	for {
 		minuterie := time.NewTimer(attente)
+	attendre:
 		select {
 		case <-ctx.Done():
 			minuterie.Stop()
@@ -697,6 +713,11 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		case <-minuterie.C:
 		case <-o.Maintenant: // demandé dans l'interface : rythme repris ensuite
 			minuterie.Stop()
+		case <-o.TracerMaintenant: // trace demandée : l'essai garde son rythme
+			if o.Tracer != nil {
+				tracer()
+			}
+			goto attendre
 		}
 		select {
 		case places <- struct{}{}:
@@ -715,6 +736,11 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		}
 		r.EchecsSuite = echecs
 		rendre(s, r)
+		// Sonde qui tombe en échec (deux de suite, comme l'alerte) : chemin
+		// réseau tracé en fond, une fois par IntervalleTraces au plus.
+		if echecs == 2 && o.Tracer != nil && time.Since(derniereTrace) >= IntervalleTraces {
+			tracer()
+		}
 		attente = intervalle
 	}
 }

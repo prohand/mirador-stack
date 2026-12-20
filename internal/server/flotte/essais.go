@@ -33,6 +33,22 @@ var essaisServeur = make(chan string, 16)
 // EssaisServeur : lu par la boucle des sondes du serveur.
 func EssaisServeur() <-chan string { return essaisServeur }
 
+// tracesServeur : sondes du serveur dont le chemin réseau est demandé
+// (bouton « Tracer le chemin », SPEC § 248.8 ; même canal borné).
+var tracesServeur = make(chan string, 16)
+
+// TracesServeur : lu par la boucle des sondes du serveur.
+func TracesServeur() <-chan string { return tracesServeur }
+
+// DemanderTrace : chemin réseau vers la cible d'une sonde du serveur. Les
+// sondes des collecteurs ne sont tracées qu'en tombant en échec.
+func DemanderTrace(nom string) {
+	select {
+	case tracesServeur <- nom:
+	default:
+	}
+}
+
 // DemanderEssai : essai immédiat de la sonde nom, faite par machine.
 func DemanderEssai(machine int64, nom string, t time.Time) {
 	if machine == MachineServeur {

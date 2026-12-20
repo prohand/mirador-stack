@@ -117,8 +117,10 @@ func TestBlocsServicesEtPaquets(t *testing.T) {
 			t.Errorf("bloc Paquets : %q absent", attendu)
 		}
 	}
-	if strings.Contains(pqs, "data-ouvrir") {
-		t.Error("bloc Paquets ouvert sans alerte de sécurité en cours")
+	// Ouvert dès qu'un paquet de sécurité attend, même sans alerte en
+	// cours (demande du 20/12, SPEC § 248.2).
+	if !strings.Contains(pqs, "data-ouvrir") {
+		t.Error("bloc Paquets fermé alors qu'un paquet de sécurité attend")
 	}
 	if strings.Index(pqs, "openssl") > strings.Index(pqs, "curl") {
 		t.Error("paquets de sécurité pas en premier")

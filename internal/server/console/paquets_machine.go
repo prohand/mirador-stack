@@ -6,9 +6,11 @@ import (
 	"context"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/flotte"
 )
 
@@ -22,6 +24,81 @@ import (
 type lignePaquet struct {
 	Nom, Avant, Apres string
 	Securite          bool
+	Source            string // paquet source (agents 0.19 ou plus, paquets de sécurité)
+	// Failles corrigées (OSV.dev, SPEC § 248.7) : Verifie faux tant que la
+	// mise à jour n'a pas été demandée ; Failles : 20 premières, la plus
+	// grave d'abord ; NbFailles : toutes.
+	Verifie    bool
+	ErreurCVE  string
+	Failles    []failleVue
+	NbFailles  int
+	Pire       string // gravité la plus forte (faible… critique)
+	ClassePire string
+}
+
+// failleVue : une CVE corrigée, avec le lien vers la fiche de la distribution.
+type failleVue struct {
+	CVE, Lien, Gravite, Classe string
+	Score                      float64
+}
+
+// maxFaillesLigne : CVE listées par paquet (le noyau en corrige des centaines).
+const maxFaillesLigne = 20
+
+// classeGravite : couleur de la pastille d'une gravité.
+func classeGravite(g string) string {
+	switch g {
+	case cve.Critique, cve.Haute:
+		return "erreur"
+	case cve.Moyenne:
+		return "attention"
+	case cve.Faible:
+		return "info"
+	}
+	return ""
+}
+
+// ajouterFailles : failles corrigées par chaque mise à jour de sécurité de
+// la machine (lues en base : rien n'est demandé dehors à l'ouverture).
+func (c *Console) ajouterFailles(ctx context.Context, v *vuePaquets, nom string, t time.Time) {
+	ech, err := c.instant(ctx, `last_over_time(node_os_info{instance="`+nom+`"}[2h])`, t)
+	if err != nil || len(ech) == 0 {
+		return
+	}
+	eco := cve.Ecosysteme(ech[0].Etiquettes.Get("id"), ech[0].Etiquettes.Get("version_id"))
+	if eco == "" {
+		return
+	}
+	v.CVE = true
+	var cles []cve.Cle
+	for _, l := range v.Lignes {
+		if l.Securite {
+			cles = append(cles, cve.CleDe(eco, l.Nom, l.Source, l.Avant, l.Apres))
+		}
+	}
+	res, err := cve.Lire(ctx, c.db, cles)
+	if err != nil {
+		return
+	}
+	lien := "https://security-tracker.debian.org/tracker/"
+	if strings.HasPrefix(eco, "Ubuntu:") {
+		lien = "https://ubuntu.com/security/"
+	}
+	for i, l := range v.Lignes {
+		if !l.Securite {
+			continue
+		}
+		r, ok := res[cve.CleDe(eco, l.Nom, l.Source, l.Avant, l.Apres)]
+		if !ok {
+			continue
+		}
+		l.Verifie, l.ErreurCVE, l.NbFailles, l.Pire = true, r.Erreur, len(r.Failles), r.Pire
+		l.ClassePire = classeGravite(r.Pire)
+		for _, f := range r.Failles[:min(len(r.Failles), maxFaillesLigne)] {
+			l.Failles = append(l.Failles, failleVue{CVE: f.CVE, Lien: lien + f.CVE, Gravite: f.Gravite, Classe: classeGravite(f.Gravite), Score: f.Score})
+		}
+		v.Lignes[i] = l
+	}
 }
 
 type vuePaquets struct {
@@ -42,6 +119,7 @@ type vuePaquets struct {
 	Calcule     string
 	Tronquee    bool // plus de paquets que de lignes reçues
 	Ouvrir      bool // ouvert d'office (alerte de mises à jour de sécurité en cours)
+	CVE         bool // colonne « Failles corrigées » (réglage activé, Debian/Ubuntu)
 }
 
 // maxPaquetsAgent : plafond de l'agent (internal/agent/collect).
@@ -73,9 +151,22 @@ func (c *Console) paquetsMachineL(ctx context.Context, m flotte.InfoMachine, t t
 		v.Redemarrage = true
 	}
 	if ech, err := c.instant(ctx, `last_over_time(apt_upgrade_package`+i+`[10m])`, t); err == nil {
+		// Agent mis à jour en 0.19 : la même ligne peut arriver deux fois
+		// pendant 10 min (sans, puis avec l'étiquette « source ») ; on garde
+		// celle qui a la source.
+		vus := map[[3]string]int{}
 		for _, e := range ech {
-			v.Lignes = append(v.Lignes, lignePaquet{Nom: e.Etiquettes.Get("package"), Avant: e.Etiquettes.Get("from"),
-				Apres: e.Etiquettes.Get("to"), Securite: e.Etiquettes.Get("security") == "1"})
+			l := lignePaquet{Nom: e.Etiquettes.Get("package"), Avant: e.Etiquettes.Get("from"),
+				Apres: e.Etiquettes.Get("to"), Securite: e.Etiquettes.Get("security") == "1", Source: e.Etiquettes.Get("source")}
+			k := [3]string{l.Nom, l.Avant, l.Apres}
+			if j, ok := vus[k]; ok {
+				if l.Source != "" {
+					v.Lignes[j] = l
+				}
+				continue
+			}
+			vus[k] = len(v.Lignes)
+			v.Lignes = append(v.Lignes, l)
 		}
 	}
 	// Sécurité d'abord, puis par nom.
@@ -96,6 +187,9 @@ func (c *Console) paquetsMachineL(ctx context.Context, m flotte.InfoMachine, t t
 	}
 	v.Lignes = garder
 	v.SansListe = recus == 0
+	if v.NbSecurite > 0 && lireInterface(ctx, c.db).CVE {
+		c.ajouterFailles(ctx, v, m.Nom, t)
+	}
 	if ech, err := c.instant(ctx, `last_over_time(mirador_agent_mises_a_jour_echec`+i+`[10m])`, t); err == nil && len(ech) > 0 {
 		v.Echec = ech[0].Etiquettes.Get("raison")
 	}

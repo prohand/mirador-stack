@@ -44,8 +44,12 @@ type donneesFiche struct {
 	Verifiable    bool
 	PasVerifiable string
 	EnEssai       bool
-	Depuis        []string // serveur + collecteurs
-	Toutes        []string // machines approuvées (« Machine liée »)
+	// Chemin réseau (SPEC § 248.8) : dernière trace ; Tracable : bouton
+	// « Tracer le chemin » (sondes du serveur).
+	Trace    *traceVue
+	Tracable bool
+	Depuis   []string // serveur + collecteurs
+	Toutes   []string // machines approuvées (« Machine liée »)
 	// Application : état détaillé (SPEC § 122).
 	App *ficheApp
 	// Dernières alertes de l'élément, avec le retour à la normale (§ 72).
@@ -78,6 +82,8 @@ func (c *Console) ficheElement(q *req, cle string) {
 					d.Verifiable, d.PasVerifiable = essaiPossible(ss[i], c.collecteursParNom(ctx))
 					d.PasVerifiable = q.T(d.PasVerifiable)
 					d.EnEssai = enEssai(q)
+					d.Trace = c.traceSonde(ctx, ss[i], q.t)
+					d.Tracable = ss[i].Depuis == essais.ServeurLocal && !ss[i].Pause && essais.HoteSonde(ss[i]) != ""
 					if !q.admin() {
 						// Sans identifiants ni requête (SPEC § 181, revue du 10/12).
 						ss[i].Cible = cibleSansSecret(ss[i].Cible)

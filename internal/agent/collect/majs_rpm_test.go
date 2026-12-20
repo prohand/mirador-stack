@@ -175,6 +175,7 @@ func TestDossierPaquets(t *testing.T) {
 // conteneurs Rocky, Fedora, openSUSE, sans droits root).
 func TestPaquetsReel(t *testing.T) {
 	m := NewMisesAJour()
+	m.statutDpkg = ""
 	if m.commande == cheminAptGet {
 		t.Skip("ni dnf ni zypper")
 	}
