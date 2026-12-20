@@ -211,7 +211,9 @@ func (c *Console) etatsAlertes() etatsAlertes {
 		case strings.HasPrefix(a.Regle, "Conteneur") && a.Etiquettes.Get("name") != "":
 			k := m + "\x00" + a.Etiquettes.Get("name")
 			e.conteneurs[k] = max(e.conteneurs[k], g)
-		default:
+		case m != "":
+			// Une alerte sans machine (santé de mirador…) ne doit pas
+			// colorer les appareils sans machine (switch vu par LLDP…).
 			e.machines[m] = max(e.machines[m], g)
 		}
 	}

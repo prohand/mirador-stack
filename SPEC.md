@@ -19222,3 +19222,9 @@ titre (icône, nom, point d'état) ; le cercle derrière l'icône est retiré.
 export SVG), relevé Q-BRIDGE dans `topologie_test.go` ; suites existantes
 vertes (`go test ./internal/server/... ./internal/collecteur/...
 ./internal/i18n/`, `go vet`, `gofmt`).
+
+### 254.13 Correctif trouvé en vérifiant
+Une alerte sans machine (par exemple une alerte de santé de mirador)
+colorait en rouge tous les appareils sans machine du schéma (switch ou
+borne vus par LLDP). Ces alertes sont maintenant ignorées pour la couleur
+des boîtes ; elles restent comptées dans la page Alertes.
