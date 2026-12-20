@@ -4627,3 +4627,4 @@ fieldset.choix-apparence strong { color: var(--texte); }
   .int-cherche input { min-width: 0; width: 100%; }
   .int-cherche { flex: 1; }
 }
+.int-heure{white-space:nowrap;font-variant-numeric:tabular-nums}

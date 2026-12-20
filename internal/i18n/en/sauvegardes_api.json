@@ -26,5 +26,7 @@
   "travaux et pools de stockage lus par le collecteur dans l'API REST de Commvault (lecture seule)": "jobs and storage pools read by the collector from the Commvault REST API (read-only)",
   "aucun serveur lu": "no server read",
   "%d serveur(s)": "%d server(s)",
-  "Logiciel": "Software"
+  "Logiciel": "Software",
+  "%d à suivre": "%d to follow",
+  "détectées, pas encore suivies : les suivre pour être prévenu d'un échec": "detected, not followed yet: follow them to be warned of a failure"
 }

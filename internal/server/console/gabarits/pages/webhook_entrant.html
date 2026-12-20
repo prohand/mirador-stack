@@ -30,7 +30,7 @@
 </dl>
 <h3>{{t "Derniers messages"}}</h3>
 {{if $d.Recus}}<div class="defile"><table class="int-tab"><thead><tr><th>{{t "Reçu"}}</th><th>{{t "Contenu"}}</th><th>{{t "Effet"}}</th></tr></thead><tbody>
-{{range $d.Recus}}<tr><td>{{.Quand}}</td><td>{{.Resume}}</td><td><span class="pastille {{.Classe}}">{{t .Effet}}</span>{{if ge .Statut 300}} <small class="doux">HTTP {{.Statut}}</small>{{end}}</td></tr>{{end}}
+{{range $d.Recus}}<tr><td class="int-heure">{{.Quand}}</td><td>{{.Resume}}</td><td><span class="pastille {{.Classe}}">{{t .Effet}}</span>{{if ge .Statut 300}} <small class="doux">HTTP {{.Statut}}</small>{{end}}</td></tr>{{end}}
 </tbody></table></div>{{else}}<p class="vide">{{t "Rien reçu pour l'instant : réglez l'outil, puis faites un essai."}}</p>{{end}}
 </section>
 <section class="carte"><h2>{{tf "Dans %s" $d.Format.Nom}}</h2>

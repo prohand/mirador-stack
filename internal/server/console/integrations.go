@@ -604,6 +604,7 @@ func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vu
 	v := c.donneesVueSauvegardes(q)
 	type compte struct {
 		n, echec, retard int
+		aSuivre          int // détectées, pas encore suivies
 		dernier          time.Time
 		cause            string
 		machines         map[string]bool
@@ -648,12 +649,26 @@ func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vu
 			}
 		}
 	}
+	// Détectées, pas encore suivies : comptées à part (pas d'état d'échec :
+	// rien n'est encore suivi).
+	for _, p := range v.Proposees {
+		k := cleDe(p.Outil)
+		if par[k] == nil {
+			par[k] = &compte{machines: map[string]bool{}}
+		}
+		par[k].aSuivre++
+	}
 	carte := func(cle, nom, icone, aide string) carteIntegration {
 		k := carteIntegration{Cle: "sauv-" + cle, Nom: nom, Icone: icone, Teinte: "orange", Lien: "/backups", Couverte: true}
 		x := par[cle]
 		if x == nil {
 			k.Etat, k.Teinte, k.Detail, k.Pied = "vide", "gris", q.T(aide), q.T("aucune sauvegarde vue")
 			return k
+		}
+		if x.n == 0 { // seulement des sauvegardes détectées
+			k.Etat, k.Chiffre, k.Detail = "attention", q.Tf("%d à suivre", x.aSuivre), q.T(aide)
+			k.Cause = q.T("détectées, pas encore suivies : les suivre pour être prévenu d'un échec")
+			return accorderCarte(q, k)
 		}
 		k.Etat, k.Chiffre = "ok", q.Tf("%d sauvegarde(s)", x.n)
 		ms := make([]string, 0, len(x.machines))
@@ -674,6 +689,9 @@ func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vu
 			k.Etat, k.Cause = "attention", x.cause
 		}
 		k.Pied = q.Tf("dernière fin %s", premierTexte(depuisLisible(q, x.dernier, t), q.T("inconnue")))
+		if x.aSuivre > 0 {
+			k.Pied += " · " + q.Tf("%d à suivre", x.aSuivre)
+		}
 		return accorderCarte(q, k)
 	}
 	var out []carteIntegration

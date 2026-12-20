@@ -15,6 +15,7 @@ import (
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/certsyslog"
+	"mirador-stack/internal/server/entrants"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -483,14 +484,17 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, site, env, cree_le, vu_le) VALUES ('nas', 'approuvee', 'maison', 'stockage', ?, ?),
 		('fw', 'approuvee', 'maison', 'reseau', ?, ?), ('unifi', 'approuvee', 'maison', 'reseau', ?, ?), ('dhcp1', 'approuvee', 'maison', 'reseau', ?, ?)`,
 		now.Unix()-3600, now.Unix()-12, now.Unix()-3600, now.Unix()-1, now.Unix()-3600, now.Unix()-28, now.Unix()-3600, now.Unix()-40)
+	// Serveur Veeam lu par son API (SPEC § 257).
+	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, site, env, cree_le, vu_le) VALUES ('vbr', 'approuvee', 'maison', 'stockage', ?, ?)`, now.Unix()-3600, now.Unix()-30)
 	_, _ = s.db.Exec(`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le, rattache_par)
-		SELECT e.id, c.id, ?, 'demo' FROM machines e, machines c WHERE e.nom IN ('nas', 'fw', 'unifi', 'dhcp1') AND c.nom = 'collecteur-lan'`, now.Unix())
+		SELECT e.id, c.id, ?, 'demo' FROM machines e, machines c WHERE e.nom IN ('nas', 'fw', 'unifi', 'dhcp1', 'vbr') AND c.nom = 'collecteur-lan'`, now.Unix())
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) SELECT 'config_agent:machine:' || id,
 		'{"collecteur":{"syslog":{"ecoute":"192.168.1.10:6515","nom_certificat":"syslog.lan.exemple.org","emetteurs":[{"adresse":"192.168.1.254","machine":"fw"},{"adresse":"192.168.1.7","machine":"nas"}]},
 		"snmp":[{"machine":"nas","adresse":"192.168.1.7","prereglage":"synology","utilisateur":"srvhome","auth":"SHA","mot_de_passe":"chiffre:v1:demo","chiffrement":"AES","cle_chiffrement":"chiffre:v1:demo","intervalle":"30s"}],
 		"sondes":[{"machine":"nas","adresse":"nas.lan:5001"},{"machine":"fw","adresse":"fw.lan:10443"}],
 		"unifi":{"machine":"unifi","adresse":"https://unifi.lan:11443","utilisateur":"lecture","mot_de_passe":"chiffre:v1:demo","empreinte":"79f8a78b0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b1deb"},
-		"leazone":{"machine":"dhcp1","adresse":"https://192.168.1.53","jeton":"chiffre:v1:demo","intervalle":"5m"}}}', ?, 'demo' FROM machines WHERE nom = 'collecteur-lan'`, now.Unix())
+		"leazone":{"machine":"dhcp1","adresse":"https://192.168.1.53","jeton":"chiffre:v1:demo","intervalle":"5m"},
+		"sauvegardes_api":[{"machine":"vbr","logiciel":"veeam","adresse":"https://192.168.1.40:9419","utilisateur":"LAB\\mirador","mot_de_passe":"chiffre:v1:demo"}]}}', ?, 'demo' FROM machines WHERE nom = 'collecteur-lan'`, now.Unix())
 	var collecte []stockage.Serie
 	serie := func(val func(k int) float64, etq ...string) {
 		sr := stockage.Serie{}
@@ -506,6 +510,47 @@ func TestDemoInterface(t *testing.T) {
 	serie(un, "__name__", "up", "instance", "nas", "job", "snmp")
 	serie(un, "__name__", "up", "instance", "unifi", "job", "unifi")
 	serie(un, "__name__", "up", "instance", "dhcp1", "job", "leazone")
+	// Veeam (SPEC § 257) : deux travaux (un en échec) et un dépôt.
+	veeam := func(val func(int) float64, etq ...string) {
+		serie(val, append([]string{"instance", "vbr", "job", "sauvegardes_api", "logiciel", "veeam"}, etq...)...)
+	}
+	veeam(un, "__name__", "up")
+	veeam(un, "__name__", "mirador_sauvapi_info", "version", "12.3.1.1139")
+	veeam(func(int) float64 { return 2 }, "__name__", "mirador_sauvapi_travaux")
+	veeam(func(int) float64 { return 8 << 40 }, "__name__", "mirador_depot_octets", "depot", "Depot NAS", "type", "total")
+	veeam(func(k int) float64 { return 2.1*(1<<40) - float64(k)*(30<<20) }, "__name__", "mirador_depot_octets", "depot", "Depot NAS", "type", "libre")
+	veeam(un, "__name__", "mirador_depot_en_ligne", "depot", "Depot NAS")
+	for _, x := range []struct {
+		nom, msg string
+		il       time.Duration
+		code     int
+	}{{"Sauvegarde VM prod", "", 9 * time.Hour, 0}, {"Copie hors site", "Error: Failed to connect to the S3 bucket (timeout)", 7 * time.Hour, 1}} {
+		fin := float64(now.Add(-x.il).Unix())
+		veeam(func(int) float64 { return fin }, "__name__", "mirador_tache_fin_timestamp_seconds", "source", "veeam", "tache", x.nom)
+		veeam(func(int) float64 { return fin - 2400 }, "__name__", "mirador_tache_debut_timestamp_seconds", "source", "veeam", "tache", x.nom)
+		c := float64(x.code)
+		veeam(func(int) float64 { return c }, "__name__", "mirador_tache_code", "source", "veeam", "tache", x.nom)
+		veeam(un, "__name__", "mirador_tache_info", "source", "veeam", "tache", x.nom, "stockage", "Depot NAS", "planning", "", "commentaire", "VSphereBackup")
+		if x.msg != "" {
+			veeam(un, "__name__", "mirador_tache_message", "source", "veeam", "tache", x.nom, "message", x.msg)
+		}
+	}
+	// Webhooks entrants (SPEC § 256) : Uptime Kuma avec une sonde en panne,
+	// HetrixTools sans rien reçu.
+	if id, _, err := entrants.Creer(ctx, s.db, entrants.Webhook{Nom: "Uptime Kuma", Format: entrants.FormatUptimeKuma, Gravite: "critical",
+		FinAuto: time.Hour, Actif: true}, "demo", now.Add(-48*time.Hour)); err == nil {
+		w, _ := entrants.Lire(ctx, s.db, id)
+		for i, corps := range []string{
+			`{"heartbeat":{"status":1,"msg":"200 - OK"},"monitor":{"id":3,"name":"fw · interface web"},"msg":"[fw · interface web] [✅ Up] 200 - OK"}`,
+			`{"heartbeat":{"status":0,"msg":"timeout of 48000ms exceeded"},"monitor":{"id":4,"name":"nas · HTTPS"},"msg":"[nas · HTTPS] [🔴 Down] timeout"}`,
+		} {
+			if ms, err := entrants.Decoder(entrants.FormatUptimeKuma, []byte(corps)); err == nil {
+				_, _, _ = entrants.Appliquer(ctx, s.db, w, ms, now.Add(time.Duration(i-2)*20*time.Minute))
+			}
+		}
+	}
+	_, _, _ = entrants.Creer(ctx, s.db, entrants.Webhook{Nom: "HetrixTools", Format: entrants.FormatHetrixTools, Gravite: "warning",
+		FinAuto: time.Hour, Actif: true}, "demo", now.Add(-time.Hour))
 	for _, x := range []struct {
 		inst, path string
 		jours      int
@@ -716,7 +761,7 @@ func TestDemoInterface(t *testing.T) {
 	ajout("collecteur-lan", "mirador_ipam_ping_vu", "adresse", "192.168.1.88")
 	_ = s.met.Ecrire(ctx, ecoutes)
 	aProlonger = append(aProlonger, ecoutes...)
-	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,sonder,direct,netflow,leazone,ipam_ping,ipam_voisins' WHERE nom = 'collecteur-lan'`)
+	_, _ = s.db.Exec(`UPDATE machines SET capacites = 'collecteur,sondes,sonder,direct,netflow,leazone,ipam_ping,ipam_voisins,sauvegardes_api' WHERE nom = 'collecteur-lan'`)
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par) VALUES (?, '{"actif":true,"agents":true,"unifi":true,"leazone":true,"voisins":true,"ping":true,"ping_reseaux":["192.168.1.0/24"],"ping_heures":1,"alerte_inconnu":true,"libre_jours":30,"plein_pct":90,"historique_jours":365}', ?, 'demo')`,
 		ipam.Cle, now.Unix())
 	if err := (&ipam.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), slog.New(slog.DiscardHandler))}).Tour(ctx, now); err != nil {
