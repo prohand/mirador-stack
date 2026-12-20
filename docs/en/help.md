@@ -117,6 +117,46 @@ this page.
 - A machine can refuse these paths with
   `MIRADOR_CERTIFICATS_DISTANTS=non` in its local file.
 
+<a id="notes-machine"></a>
+## Machine: notes
+
+- Free text (role, location, contact, where the room key is…), at most
+  4,000 characters. Shown above the machine tabs and on the page of an
+  alert about this machine. Empty: field in the Settings tab (admins).
+- **No password here**: notes can be read by every account that sees the
+  machine, and are copied into backups and the configuration export.
+- The audit log records who changed them, not their text.
+
+<a id="inventaire"></a>
+## Machine: inventory
+
+- Read by the agent (0.19 or later) once an hour, without running
+  anything: vendor, model, chassis type, motherboard and BIOS
+  (`/sys/class/dmi`), OS (`/etc/os-release`), CPU model (`/proc/cpuinfo`).
+  No serial number.
+- Empty or placeholder values ("To Be Filled By O.E.M.") are dropped. A VM
+  shows what its hypervisor reports ("QEMU", "VMware"…).
+- **Machines › Inventory** page: the whole fleet, search (model, OS,
+  BIOS…), CSV export.
+
+<a id="failles-cve"></a>
+## Updates: fixed vulnerabilities (CVE)
+
+- For each pending security update (Debian and Ubuntu), the list of
+  vulnerabilities it fixes and their severity, in the machine's Packages
+  block. Link to the Debian or Ubuntu page of each CVE.
+- **Off by default**: Settings › Interface › "Vulnerabilities fixed by
+  updates". When enabled, the server sends `api.osv.dev` the name and
+  version of the packages to update, and the distribution; never a
+  machine's name or address. Unticking erases everything read.
+- An update is checked once a day; the first list arrives within the
+  hour. The Linux kernel often fixes hundreds of vulnerabilities: its
+  severities fill in over several hours.
+- Severity: Ubuntu priority, else CVSS 3 score, else Debian urgency;
+  "severity unknown" if nothing is rated yet.
+- The server must be able to reach `https://api.osv.dev`. For information
+  only: the update still has to be installed.
+
 <a id="unifi"></a>
 ## Collector: UniFi controller
 
@@ -466,6 +506,23 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
     the site's name and untick "Do not verify";
   - an old agent (before 0.3.9) does not give its addresses: ping is
     still possible by typing the address.
+
+<a id="chemin-reseau"></a>
+## Probes: network path
+
+- When a probe starts failing (two failed checks in a row), the server or
+  the collector that runs it traces the path to its target, like
+  "traceroute": the list of routers crossed. At most once every quarter
+  of an hour. Never done by the agent.
+- Probe page, "Network path" block: last trace (7 days). The last router
+  that answers shows where it gets stuck (home router, ISP, host). "*":
+  router that does not answer, often normal.
+- Server probes: "Trace the path" button at any time.
+- One ICMP echo per hop, 30 hops at most, without root rights. Same
+  setting as ping probes: `net.ipv4.ping_group_range` must cover the
+  service's group (otherwise the trace shows an error naming that
+  setting).
+  Collector 0.19 or later.
 
 <a id="decouverte"></a>
 ## Probes: services found on the LAN
