@@ -200,7 +200,29 @@ type donneesElements struct {
 	// Grand parc (SPEC § 141) : recherche par nom, pages de elementsParPage.
 	Q                  string
 	Page, Pages, Total int
+	// AvecEtiquettes : au moins une ligne a des étiquettes (sinon la
+	// colonne est cachée, SPEC § 250.4).
+	AvecEtiquettes     bool
 	LienPrec, LienSuiv string
+}
+
+// elementCorrespond : la recherche de la page Éléments (SPEC § 250.4)
+// cherche chaque mot dans le nom, la sorte, l'état et les éléments liés
+// (avant : le nom seulement, et un 2e champ « Filtrer ce tableau » pour
+// le reste, qui ne voyait que la page affichée).
+func elementCorrespond(e element, q string) bool {
+	var b strings.Builder
+	b.WriteString(e.Nom + " " + e.Sorte + " " + e.Etat + " " + e.Sous)
+	for _, l := range e.Liens {
+		b.WriteString(" " + l.Nom)
+	}
+	texte := strings.ToLower(b.String())
+	for _, m := range strings.Fields(strings.ToLower(q)) {
+		if !strings.Contains(texte, m) {
+			return false
+		}
+	}
+	return true
 }
 
 // elementsParPage : lignes par page de la liste des éléments.
@@ -217,7 +239,7 @@ func (c *Console) pageElements(q *req) {
 		if avecFiltre && e.Etiquettes[strings.TrimSpace(cleF)] != strings.TrimSpace(valF) {
 			continue
 		}
-		if d.Q != "" && !strings.Contains(strings.ToLower(e.Nom), strings.ToLower(d.Q)) {
+		if d.Q != "" && !elementCorrespond(e, d.Q) {
 			continue
 		}
 		d.Compte[sorte]++
@@ -242,6 +264,12 @@ func (c *Console) pageElements(q *req) {
 	d.Page = min(max(d.Page, 1), d.Pages)
 	debut := (d.Page - 1) * elementsParPage
 	d.Lignes = d.Lignes[debut:min(debut+elementsParPage, d.Total)]
+	for _, e := range d.Lignes {
+		if len(e.Etiquettes) > 0 {
+			d.AvecEtiquettes = true
+			break
+		}
+	}
 	// Textes produits ici (états, « le serveur », sortes des éléments
 	// d'une application) dans la langue de l'interface ; copies, la liste
 	// commune (ruche, fiches) reste en français.

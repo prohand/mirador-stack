@@ -660,6 +660,9 @@ func (c *Console) nouveautes(ctx context.Context, ms []flotte.InfoMachine, t tim
 	out := map[string]int{}
 	for _, e := range ech {
 		nom, genre := e.Etiquettes.Get("instance"), e.Etiquettes.Get("genre")
+		if _, connue := ids[nom]; !connue {
+			continue // pas une machine de la liste (collecteur, machine retirée) : rien à valider sur sa fiche (SPEC § 250.9)
+		}
 		cfg, lu := configs[nom]
 		if !lu {
 			if id, ok := ids[nom]; ok {
@@ -744,7 +747,11 @@ func (c *Console) calculerAValider(ctx context.Context, t time.Time) (map[string
 	}
 	var approuvees []flotte.InfoMachine
 	for _, m := range ms {
-		if m.Statut == "approuvee" {
+		// Agents seulement (SPEC § 250.9) : la fiche d'un collecteur ou d'un
+		// équipement n'a ni « À surveiller » ni « Modèles », et la page des
+		// modèles ne propose rien pour eux. Avant, un modèle détecté sur un
+		// collecteur donnait « 1 à valider » sans rien à valider nulle part.
+		if m.Statut == "approuvee" && m.Type == "agent" {
 			approuvees = append(approuvees, m)
 		}
 	}

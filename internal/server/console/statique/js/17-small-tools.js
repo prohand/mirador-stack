@@ -37,6 +37,16 @@ document.addEventListener("change", function (ev) {
       c.form.submit();
     }, 600);
   });
+  // Entrée : envoi tout de suite (utile quand le formulaire a deux champs
+  // de texte : sans bouton, le navigateur n'envoie pas seul).
+  document.addEventListener("keydown", function (ev) {
+    var c = ev.target;
+    if (ev.key !== "Enter" || !c || !c.hasAttribute || !c.hasAttribute("data-envoi-frappe") || !c.form) { return; }
+    ev.preventDefault();
+    clearTimeout(minuterie);
+    try { sessionStorage.setItem(cle, c.name); } catch (e) { /* stockage refusé */ }
+    c.form.submit();
+  });
   reprendre();
 })();
 

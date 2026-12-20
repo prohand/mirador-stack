@@ -23,7 +23,7 @@
 {{if .PleinDans}}<span class="pastille {{if .PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t .PleinDans}}</span>{{end}}
 {{if .PaquetsSecurite}}<span class="pastille attention">{{.PaquetsSecurite}} {{accord .PaquetsSecurite "paquet(s) de sécurité"}}</span>{{end}}
 {{if .Redemarrage}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}{{end}}
-{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
+{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
 </div>{{end}}
 {{define "vide"}}<p class="vide">{{t .}}</p>{{end}}
 {{define "panneau"}}<section class="carte panneau-{{.P.Type}}{{if .P.Largeur}} l{{.P.Largeur}}{{end}}{{if .P.Icone}} avec-icone{{end}}{{if and (egal .P.Type "barres") (not .Barres) (not .Erreur)}} panneau-vide{{end}}{{if and (egal .P.Type "tableau") (not .Lignes) (not .Erreur) (not .P.VideOk)}} panneau-vide{{end}}"{{if and (egal .P.Type "chiffre") .P.Description}} title="{{.P.Description}}"{{end}}>
@@ -129,7 +129,7 @@
     <td class="col-memoire masque-tel"><div class="mesure"><span>{{.Memoire}}</span>{{if ge .PctMemoire 0}}<div class="jauge {{.ClasseMemoire}}"><i class="largeur-{{.PctMemoire}}"></i></div>{{end}}</div></td>
     <td class="col-disque"><div class="mesure"><span>{{.Disque}}</span>{{if ge .PctDisque 0}}<div class="jauge {{.ClasseDisque}}"><i class="largeur-{{.PctDisque}}"></i></div>{{end}}</div>{{if .PleinDans}}<span class="plein-dans{{if .PleinUrgent}} plein-urgent{{end}}" title="{{t "D'après la pente des 7 derniers jours"}}">{{t .PleinDans}}</span>{{end}}</td>
     <td class="col-alertes"><a class="cloche {{.ClasseAlertes}}" href="{{lienMachine .Nom}}" title="{{tf `Alertes actives de %s` .Nom}}"><svg class="icone"><use href="#i-alertes"></use></svg>{{.Alertes}}</a></td>
-    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
+    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
     <td class="col-majs masque-tel">{{if gt .Paquets 0}}<a class="pastille {{if .PaquetsSecurite}}attention{{end}}" href="{{lienMachine .Nom}}" title="{{if .PaquetsSecurite}}{{tf `Paquets à mettre à jour, dont %d de sécurité` .PaquetsSecurite}}{{else}}{{t "Paquets à mettre à jour"}}{{end}}">{{.Paquets}}{{if .PaquetsSecurite}} · {{tf "%d sécu" .PaquetsSecurite}}{{end}}</a>{{else if eq .Paquets 0}}<span class="sous">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}</td>
     <td class="col-vu masque-tel">{{sansIlYA (depuisS .VuLe)}}</td></tr>{{end}}</tbody>
   </table></div>

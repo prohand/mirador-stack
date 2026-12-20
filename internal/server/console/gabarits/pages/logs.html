@@ -56,7 +56,7 @@
 <td class="g-meta g-evol">{{.Evolution}}</td><td class="g-meta g-mach">{{.TexteMachines}}</td><td class="sans-coupure g-meta g-vu">{{if .PremierVu}}<span class="g-lib">{{t "vu la 1re fois"}} </span>{{.PremierVu}}{{else}}<span class="pale">—</span>{{end}}{{if .Nouveau}} <span class="pastille attention">{{t "Nouveau"}}</span>{{end}}</td><td class="mono g-meta g-der"><span class="g-lib">{{t "dernière"}} </span>{{heureLog .Derniere}}</td><td class="g-meta g-lien"><a href="/logs?{{$d.Requete}}&amp;motif={{.Cle}}">{{t "Ces lignes"}}</a></td></tr>{{end}}
 </tbody></table></div>{{else}}{{template "vide" (t "Aucune ligne.")}}{{end}}
 {{else}}
-<div class="logs-filtres-niveau"><span>{{t "Afficher"}}</span>{{range $d.FiltresNiveau}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Titre}}{{if ge .N 0}} <b>{{.N}}{{if $d.Tronque}}+{{end}}</b>{{end}}</a>{{end}}
+<div class="logs-filtres-niveau"><span>{{t "Afficher"}}</span><span class="segment">{{range $d.FiltresNiveau}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="true"{{end}}>{{.Titre}}{{if ge .N 0}} <b>{{.N}}{{if $d.Tronque}}+{{end}}</b>{{end}}</a>{{end}}</span>
 <div class="logs-cases"><label class="case"><input type="checkbox" data-replier-semblables checked> {{t "Replier les lignes semblables"}}</label><label class="case"><input type="checkbox" data-coloration-logs checked> {{t "Coloration"}}</label></div></div>
 <div class="logs-nouvelles" data-logs-nouvelles hidden></div>
 {{if $d.Lignes}}{{template "lignes-logs" $d.Lignes}}

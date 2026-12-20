@@ -3,5 +3,10 @@
   "En attente du 1er essai": "Waiting for the first check",
   "%d sans essai": "%d not checked yet",
   "Pas encore essayées": "Not checked yet",
-  "Sondes neuves : premier essai au prochain passage du serveur ou du collecteur": "New probes: first check on the next server or collector run"
+  "Sondes neuves : premier essai au prochain passage du serveur ou du collecteur": "New probes: first check on the next server or collector run",
+  "Mes règles": "My rules",
+  "Modèles fournis": "Built-in templates",
+  "règles posées par les modèles de surveillance": "rules set by monitoring templates",
+  "nom, état, machine liée…": "name, state, linked machine…",
+  "Éléments trouvés par l'agent ou modèles détectés, à valider": "Items found by the agent or detected templates, to be confirmed"
 }

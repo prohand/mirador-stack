@@ -639,12 +639,8 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 .ligne-audit .phrase { font-weight: 500; }
 .cat-audit { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
   background: var(--survol); color: var(--doux); }
-.cat-audit.securite { background: var(--erreur-fond); color: var(--erreur); }
-.cat-audit.comptes { background: color-mix(in srgb, var(--c-rose) 15%, transparent); color: var(--c-rose); }
-.cat-audit.machines, .cat-audit.maj { background: var(--info-fond); color: var(--info); }
-.cat-audit.modeles { background: color-mix(in srgb, var(--c-violet) 15%, transparent); color: var(--c-violet); }
-.cat-audit.regles, .cat-audit.alertes { background: var(--attention-fond); color: var(--attention); }
-.cat-audit.notif { background: var(--ok-fond); color: var(--ok); }
+/* Catégories du journal d'audit : toutes en gris (SPEC § 250.3). Rouge, orange et vert
+   sont réservés aux états ; seule la pastille « Sensible » reste rouge. */
 .diff-audit { margin-top: 3px; font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--doux); }
 .diff-audit del { background: var(--erreur-fond); color: var(--erreur); padding: 0 3px; border-radius: 3px; }
 .diff-audit ins { background: var(--ok-fond); color: var(--ok); text-decoration: none; padding: 0 3px; border-radius: 3px; }
@@ -1054,21 +1050,19 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
 :root { --src-systeme: #2563EB; --src-docker: #0E7490; --src-syslog: #7C3AED; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) { --src-systeme: #93C5FD; --src-docker: #67E8F9; --src-syslog: #C4B5FD; } }
 :root[data-theme="sombre"] { --src-systeme: #93C5FD; --src-docker: #67E8F9; --src-syslog: #C4B5FD; }
-.logs-sources { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.logs-sources a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--bord); background: var(--carte); color: var(--texte); font-size: 14px; text-decoration: none; }
-.logs-sources a.actif { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); font-weight: 600; }
+/* Sources et niveaux des logs en « segment », comme les autres choix d'une page (SPEC § 250.7, règle du § 227.10). */
+.logs-sources { display: inline-flex; flex-wrap: wrap; padding: 3px; border-radius: 10px; background: var(--survol); gap: 2px; margin: 0 0 12px; }
+.logs-sources a { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 8px; color: var(--doux); font-size: 13px; text-decoration: none; }
+.logs-sources a.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); font-weight: 600; }
 .logs-src-point { width: 8px; height: 8px; border-radius: 50%; }
 .logs-src-point.src-systeme, .logs-src.src-systeme { --src: var(--src-systeme); }
 .logs-src-point.src-docker, .logs-src.src-docker { --src: var(--src-docker); }
 .logs-src-point.src-syslog, .logs-src.src-syslog { --src: var(--src-syslog); }
 .logs-src-point { background: var(--src, var(--pale)); }
-.logs-sources a.actif .logs-src-point { background: var(--sur-accent); }
 .logs-src { display: inline-block; font-size: 11px; line-height: 1.4; padding: 0 6px; border-radius: 999px; border: 1px solid var(--src, var(--bord)); color: var(--src, var(--pale)); }
 .logs-flux { font-size: 11px; padding: 0 5px; border-radius: 4px; background: var(--attention-fond); color: var(--attention); }
 .logs-filtres-niveau { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
 .logs-filtres-niveau > span { color: var(--pale); font-size: 13px; margin-right: 2px; }
-.logs-filtres-niveau a { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--bord); background: var(--carte); color: var(--texte); font-size: 13px; text-decoration: none; }
-.logs-filtres-niveau a.actif { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
 .logs-filtres-niveau a b { margin-left: 3px; }
 .logs-filtres-niveau label.case { margin-left: auto; font-size: 13px; }
 .logs-rep { font-size: 12px; padding: 1px 6px; border-radius: 999px; background: var(--survol); color: var(--doux); font-family: var(--titres); }
@@ -4096,3 +4090,28 @@ button.lien-danger:hover, button.lien-danger:focus-visible { text-decoration: un
 main table a:not(.bouton):not(.pastille), .frise-nom a, .table-chaleur a { text-decoration: none; }
 main table a:not(.bouton):not(.pastille):hover, .frise-nom a:hover, .table-chaleur a:hover,
 main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visible, .table-chaleur a:focus-visible { text-decoration: underline; }
+
+/* --- Retouches du 20/12, suite (SPEC § 250) -------------------------------------- */
+/* 250.2 Sauvegardes : trait de la couleur de l'état, plus de fond rose. */
+.table-sauvegardes tr.ligne-sonde.echec { background: none; }
+.table-sauvegardes tr.ligne-sonde.echec.attention > td:first-child { box-shadow: inset 4px 0 0 var(--attention-trait); }
+@media (max-width: 640px) { table.en-cartes.table-sauvegardes > tbody > tr.ligne-sonde.echec.attention { border-left-color: var(--attention-trait); } }
+
+/* 250.4 Éléments : nom sur une ligne. */
+.table-elements td:first-child { white-space: nowrap; }
+
+/* 250.5 Règles : titres de partie ; groupes repliés en lignes d'une même
+   liste (avant : une carte et 6 px de vide par groupe). */
+.titre-partie-regles { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); margin: 18px 0 8px; }
+.titre-partie-regles small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+.liste-groupes-regles > .titre-partie-regles:first-child { margin-top: 4px; }
+.liste-groupes-regles details.groupe-regles:not([open]) { margin: 0 0 -1px; border-radius: 0; box-shadow: none; border: 1px solid var(--bord-doux); }
+.liste-groupes-regles .titre-partie-regles + details.groupe-regles:not([open]) { border-top-left-radius: 12px; border-top-right-radius: 12px; }
+.liste-groupes-regles details.groupe-regles:not([open]):has(+ .titre-partie-regles, + details[open]),
+.liste-groupes-regles details.groupe-regles:not([open]):last-child { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; margin-bottom: 0; }
+.liste-groupes-regles details.groupe-regles:not([open]) + details[open] { margin-top: 12px; }
+.liste-groupes-regles details.groupe-regles:not([open]):hover { background: var(--survol); }
+
+/* 250.8 Bandeaux : noms en lien (conteneurs, machines) en gras, soulignés au survol. */
+.bandeau-accueil p a { text-decoration: none; font-weight: 600; }
+.bandeau-accueil p a:hover, .bandeau-accueil p a:focus-visible { text-decoration: underline; }

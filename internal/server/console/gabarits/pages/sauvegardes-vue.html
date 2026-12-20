@@ -103,7 +103,7 @@
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="mots"><textarea name="mots" rows="8" cols="40" spellcheck="false">{{$d.Mots}}</textarea><button>{{t "Enregistrer"}}</button></form></details>{{end}}
 {{end}}{{end}}
 
-{{define "ligne-sauvegarde"}}{{$a := .Admin}}{{$c := .CSRF}}{{with .L}}<tr class="ligne-sonde {{.Classe}}"><td><strong>{{.Nom}}</strong><br><small class="doux">{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "sans machine"}}{{end}}{{with .Sous}} · {{.}}{{end}}</small>{{with .Tache}}{{template "vms-tache" .T.Releve.VMs}}{{end}}</td>
+{{define "ligne-sauvegarde"}}{{$a := .Admin}}{{$c := .CSRF}}{{with .L}}{{/* Trait de la couleur de l'état (SPEC § 250.2) : orange pour « Durée anormale », rouge pour un échec. */}}<tr class="ligne-sonde {{.Classe}}{{if and (eq .Classe "echec") (ne .EtatClasse "erreur")}} attention{{end}}"><td><strong>{{.Nom}}</strong><br><small class="doux">{{if .Machine}}<a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{else}}{{t "sans machine"}}{{end}}{{with .Sous}} · {{.}}{{end}}</small>{{with .Tache}}{{template "vms-tache" .T.Releve.VMs}}{{end}}</td>
 <td><span class="pastille info">{{.Outil}}</span></td>
 <td class="sans-coupure">{{if .Fin.IsZero}}<span class="doux">—</span>{{else}}{{quandS .Fin.Unix}}{{end}}{{with .Detail}}<br><small class="doux">{{.}}</small>{{end}}</td>
 <td class="nombre">{{if .Taille}}{{.Taille}}{{else}}<span class="doux">—</span>{{end}}</td>

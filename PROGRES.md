@@ -3986,6 +3986,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : téléphone (vue d'ensemble, « ⋯ », fiche
   machine) ; page Machines : taper un nom, la liste se filtre seule.
 
+## Design : huit retouches de plus + « à valider » (SPEC § 250) **[À valider]**
+
+- Tableaux : compteur juste ; Sauvegardes : trait coloré au lieu du fond
+  rose ; Audit : catégories en gris ; Logs : filtres en segments.
+- Éléments : une recherche (nom, état, machine liée…), noms sur une
+  ligne, colonne Étiquettes seulement si utile.
+- Règles : trois parties (À regarder, Mes règles, Modèles fournis),
+  groupes repliés en liste.
+- Recherche dès la frappe aussi sur Règles, Éléments, Audit.
+- « À valider » : plus compté sur un collecteur (rien à valider sur sa
+  fiche) ; la pastille ouvre « Surveillance et modèles ».
+- Mesures : CSS +0,4 Ko compressé (72,3 Ko), JS +0,5 Ko ; serveur : rien
+  en mémoire, aucune requête en plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : la tuile du collecteur n'affiche plus
+  « 1 à valider » après mise à jour du serveur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

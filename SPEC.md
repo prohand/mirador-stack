@@ -18820,3 +18820,89 @@ liens dans une phrase restent soulignés (lisibles sans la couleur).
 `TestSondesSansEssai249` (cases, groupes, recherche, bouton supprimer),
 `TestRetouches249` (titre de la fiche, filtres des Machines, cases à zéro,
 règles CSS) ; suites existantes vertes (`go test ./internal/server/...`).
+
+## 250. Design : huit retouches de plus + « à valider » (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 8
+propositions. Pendant le travail : « je ne trouve pas facilement ce qu'il
+y a à valider » (tuile du collecteur `collecteur-lan` avec « 1 à
+valider ») → point 250.9.
+
+### 250.1 Tableaux : compteur
+« Vos tableaux » comptait les tableaux enregistrés sans « Flux réseau »
+(affiché en tête de la liste) : il compte maintenant ce qu'on voit.
+Nouvelle fonction de gabarit `add`.
+
+### 250.2 Sauvegardes : trait selon l'état
+Une ligne en échec n'a plus tout le fond rose : trait de 4 px à gauche,
+rouge pour une erreur, orange pour un retard ou une durée anormale (comme
+les tuiles des machines, § 249.9).
+
+### 250.3 Journal d'audit : catégories en gris
+Les 6 couleurs des catégories (sécurité, comptes, machines…) n'avaient
+pas de sens d'état et chargeaient la page : toutes en gris. Le rouge reste
+pour les refus et les échecs.
+
+### 250.4 Éléments
+- Une seule recherche : nom, sorte, état, sous-titre et noms des éléments
+  liés (chaque mot doit être trouvé). Le filtre « Filtrer ce tableau » du
+  navigateur n'est plus ajouté (`data-sans-filtre`) : il faisait doublon.
+- Noms sur une ligne (« PING - vps-web » ne se coupe plus).
+- Colonne « Étiquettes » seulement si un élément de la page en a une.
+
+### 250.5 Règles : trois parties
+- « À regarder » (groupes en alerte ou en erreur), « Mes règles »,
+  « Modèles fournis » (règles posées par les modèles de surveillance).
+- Groupes repliés : lignes d'une même liste au lieu d'une carte chacun ;
+  un groupe ouvert reprend la carte.
+- La pastille « modèle » ne reste que dans « À regarder » (ailleurs, le
+  titre de la partie le dit).
+
+### 250.6 Recherche dès la frappe
+Règles, Éléments et Journal d'audit (et ses listes et cases) comme
+Machines et Sondes (§ 249.8). Entrée envoie tout de suite. « Filtrer »
+seulement sans JavaScript.
+
+### 250.7 Logs : segments
+Sources (Tout, Système, Docker) et niveaux (Tout, Avertissements et
+erreurs, Erreurs) en boutons groupés gris, comme les autres pages.
+
+### 250.8 Liens des bandeaux
+Liens dans le bandeau de la vue d'ensemble : gras, sans soulignement,
+soulignés au survol.
+
+### 250.9 « À valider » : agents seulement
+- Constat : la tuile d'un collecteur affichait « 1 à valider » mais sa
+  fiche n'a ni bloc « À surveiller » ni « Modèles » (réservés aux agents,
+  § pages.go `d.Agent`) : rien à trouver. Cause : un modèle détecté sur la
+  machine du collecteur était compté.
+- Correction : le compteur ne compte que les machines approuvées de type
+  agent ; une série d'une instance inconnue est ignorée.
+- La pastille mène au bloc « Surveillance et modèles » de la fiche
+  (`#surveillance-modeles`), qui contient les deux listes (nouveautés et
+  modèles détectés), au lieu de `#surveillance` seulement.
+
+### 250.10 Choix
+| Choix | Pourquoi |
+|---|---|
+| Recherche des Éléments côté serveur | même liste paginée qu'avant ; pas de 2e filtre dans la page qui ne voit qu'une page |
+| Gris pour les catégories d'audit | la couleur reste réservée à l'état (rouge, orange, vert) |
+| Compteur limité aux agents | même règle que la fiche et la page Modèles, qui ignorent déjà les collecteurs |
+
+### 250.11 Coût
+- CSS : 351 866 → 353 312 octets (71 895 → 72 313 compressé, +0,4 Ko,
+  mis en cache).
+- JS : +0,5 Ko (touche Entrée).
+- Serveur : la recherche des Éléments compare quelques textes de plus par
+  élément (liste déjà en mémoire) ; compteur « à valider » : un test de
+  plus par machine, toujours en cache. Rien sur disque.
+
+### 250.12 Menaces
+- Aucune nouvelle route ni droit ; textes échappés par les gabarits.
+- La recherche des Éléments ne cherche que dans ce que la page affiche
+  déjà à l'utilisateur.
+
+### 250.13 Tests
+`TestAValiderAgentsSeulement250` (collecteur à 0, agent compté, lien
+`#surveillance-modeles`) ; `TestRetouches249` et suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).

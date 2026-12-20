@@ -3,6 +3,7 @@
 package console
 
 import (
+	"context"
 	"net/url"
 	"os"
 	"strings"
@@ -79,5 +80,27 @@ func TestRetouches249(t *testing.T) {
 		if n := strings.Count(string(css), regle); n != 1 {
 			t.Errorf("mirador.css : %q trouvé %d fois", regle, n)
 		}
+	}
+}
+
+// « À valider » (SPEC § 250.9) : seulement pour les agents. Un collecteur
+// n'a ni « À surveiller » ni « Modèles » sur sa fiche : sa tuile ne doit
+// pas afficher « 1 à valider » qui ne mène nulle part.
+func TestAValiderAgentsSeulement250(t *testing.T) {
+	b := nouveauBanc(t)
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('collecteur-lan', 'approuvee', 'collecteur', 1, 1), ('web1', 'approuvee', 'agent', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	s := func(instance string) serieTest {
+		return serieTest{[]string{"__name__", "mirador_agent_detecte", "instance", instance, "genre", "zfs", "nom", "rpool"}, constante(1)}
+	}
+	b.metriquesSimulees(t, []serieTest{s("web1"), s("collecteur-lan")})
+	out, _ := b.c.calculerAValider(context.Background(), b.h.maintenant())
+	if out["web1"] == 0 || out["collecteur-lan"] != 0 {
+		t.Errorf("à valider = %v : web1 seul attendu", out)
+	}
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	if _, corps, _ := b.get(c, "/machines"); !strings.Contains(corps, `href="/machines/web1#surveillance-modeles"`) {
+		t.Error("tuile : « à valider » doit mener au bloc « Surveillance et modèles »")
 	}
 }

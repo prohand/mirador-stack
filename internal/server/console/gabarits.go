@@ -396,6 +396,7 @@ func fonctionsFR() template.FuncMap {
 		"pct":   func(v float64) string { return fmt.Sprintf("%.1f %%", v) },
 		"egal":  func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
 		"sub":   func(a, b int) int { return a - b },
+		"add":   func(a, b int) int { return a + b },
 		"seuil": formatSeuil,
 		// barres : texte sur plusieurs lignes → une ligne (« | » entre elles).
 		"barres": func(s string) string { return strings.ReplaceAll(s, "\n", " | ") },
