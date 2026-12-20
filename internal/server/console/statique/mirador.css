@@ -3966,3 +3966,10 @@ table.table-majsys > tbody > tr.majsys-suite > td { padding: 2px 12px 16px; }
 .inventaire-machine { width: auto; margin-top: 8px; }
 .inventaire-machine th { text-align: left; font-weight: 500; color: var(--pale); padding-right: 24px; white-space: nowrap; }
 .puces-systemes { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Frise d'une machine (SPEC § 248.4) : mêmes pistes que l'historique des
+   alertes ; pannes, coupures, changements et redémarrages en couleurs propres. */
+.frise-machine .frise-barres rect.c-panne { fill: var(--erreur); opacity: .7; }
+.frise-machine .frise-barres rect.c-coupure { fill: var(--pale); }
+.frise-machine .frise-barres rect.c-changement { fill: var(--info); }
+.frise-machine .frise-barres rect.c-redemarrage { fill: var(--attention-trait); }

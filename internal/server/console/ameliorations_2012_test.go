@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Notes libres d'une machine (demande du 20/12, SPEC § 248.1) : écrites par
@@ -128,5 +129,40 @@ func TestInventaire(t *testing.T) {
 	b.post(adm, "/account/language", url.Values{"csrf": {b.csrf(adm, "/account")}, "langue": {"en"}, "retour": {"/"}})
 	if _, page, _ = b.get(adm, "/inventory"); !strings.Contains(page, "Rack server") || !strings.Contains(page, "Vendor and model") {
 		t.Error("inventaire en anglais : traductions absentes")
+	}
+}
+
+// Frise d'une machine (SPEC § 248.4) : alertes, changements et redémarrages
+// des 7 jours, en tête de l'onglet Activité ; rien d'ancien ; pas de bloc
+// sans événement.
+func TestFriseMachine(t *testing.T) {
+	b := nouveauBanc(t)
+	adm, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "web1", "calme")
+	m := b.h.maintenant()
+	_, _ = b.db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, fin) VALUES
+		('CpuEleve', '{"alertname":"CpuEleve","instance":"web1"}', 'warning', 'resolue', ?, ?, ?),
+		('Vieille', '{"alertname":"Vieille","instance":"web1"}', 'critical', 'resolue', ?, ?, ?)`,
+		m.Add(-30*time.Hour).UnixMilli(), m.Add(-30*time.Hour).UnixMilli(), m.Add(-29*time.Hour).UnixMilli(),
+		m.Add(-20*24*time.Hour).UnixMilli(), m.Add(-20*24*time.Hour).UnixMilli(), m.Add(-19*24*time.Hour).UnixMilli())
+	_, _ = b.db.Exec(`INSERT INTO changements(machine, le, type, detail) VALUES ('web1', ?, 'redemarrage', 'Machine redémarrée'), ('web1', ?, 'paquets', 'openssl 3.0.15-1 → 3.0.15-2')`,
+		m.Add(-50*time.Hour).Unix(), m.Add(-3*time.Hour).Unix())
+	_, page, _ := b.get(adm, "/machines/web1")
+	i := strings.Index(page, `id="frise-machine"`)
+	if i < 0 {
+		t.Fatal("frise absente")
+	}
+	frise := page[i:]
+	frise = frise[:strings.Index(frise, "</section>")]
+	for _, attendu := range []string{`class="g-warning"`, `class="c-redemarrage"`, `class="c-changement"`, "openssl", `href="#changements"`} {
+		if !strings.Contains(frise, attendu) {
+			t.Errorf("frise : %q absent", attendu)
+		}
+	}
+	if strings.Contains(frise, "Vieille") || strings.Contains(frise, "g-critical") {
+		t.Error("alerte de plus de 7 jours dessinée")
+	}
+	if _, page, _ := b.get(adm, "/machines/calme"); strings.Contains(page, `id="frise-machine"`) {
+		t.Error("frise vide affichée")
 	}
 }

@@ -917,6 +917,8 @@ type donneesMachine struct {
 	Notes       flotte.Notes // notes libres (SPEC § 248.1)
 	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
 	ResumeSysteme []tuileSysteme
+	// Frise : 7 jours d'activité sur une ligne (SPEC § 248.4).
+	Frise *friseMachine
 	// Inventaire : matériel et système lus par l'agent (SPEC § 248.3).
 	Inventaire *inventaireMachine
 	NotesMax   int
@@ -1135,6 +1137,7 @@ func (c *Console) pageMachine(q *req) {
 	if m.Type == "agent" || m.Type == "collecteur" {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
+	d.Frise = c.friseMachineL(ctx, m.Nom, d.Coupures, q.t, q.l)
 	d.PareFeu = c.pareFeuDe(ctx, m, d.RelevePar, q.t)
 	d.IPv6 = c.ipv6De(ctx, m, d.RelevePar, q.t)
 	// Tableau de la page : celui de l'équipement s'il est relevé par un

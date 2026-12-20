@@ -27,6 +27,7 @@
   "Inventaire": "Inventory",
   "Inventaire du parc": "Fleet inventory",
   "Lame": "Blade",
+  "Les 7 derniers jours": "The last 7 days",
   "Lu par chaque agent Linux dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, une fois par heure, sans droit particulier. Le numéro de série (réservé à root) n'est pas lu.": "Read by each Linux agent from /sys/class/dmi/id, /etc/os-release and /proc/cpuinfo, once an hour, without special rights. The serial number (root only) is not read.",
   "Lu par l'agent dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, sans droit particulier (le numéro de série, réservé à root, n'est pas lu). Relu une fois par heure.": "Read by the agent from /sys/class/dmi/id, /etc/os-release and /proc/cpuinfo, without special rights (the serial number, readable by root only, is not read). Read again once an hour.",
   "Machine": "Machine",
@@ -41,6 +42,7 @@
   "Notes sur %s": "Notes about %s",
   "Notes trop longues : %d caractères, %d au plus": "Notes too long: %d characters, %d at most",
   "Noyau": "Kernel",
+  "Pannes vues par l'agent": "Failures seen by the agent",
   "Paquets": "Packages",
   "Portable": "Laptop",
   "Rôle, emplacement, contact, où trouver un mot de passe… Pas de mot de passe ici : les notes sont lisibles par tous les comptes qui voient cette machine, et copiées dans les sauvegardes.": "Role, location, contact, where to find a password… No password here: notes can be read by every account that sees this machine, and are copied into backups.",
@@ -59,5 +61,6 @@
   "notes enregistrées": "notes saved",
   "notes trop longues : %d caractères, %d au plus": "notes too long: %d characters, %d at most",
   "redémarrage nécessaire": "restart needed",
+  "survol : détail ; clic sur une alerte : sa page": "hover: details; click an alert: its page",
   "à jour": "up to date"
 }
