@@ -69,3 +69,20 @@ func TestNotesMachine(t *testing.T) {
 		}
 	}
 }
+
+// Onglet « Système » (SPEC § 248.2) : tuiles du résumé, bloc des paquets
+// ouvert d'office dès qu'un paquet de sécurité attend (sans alerte).
+func TestResumeSysteme(t *testing.T) {
+	d := donneesMachine{Paquets: &vuePaquets{Nombre: 9, NbSecurite: 1}, Services: &vueServices{NbActifs: 4, NbEchec: 1}}
+	tu := resumeSystemeL(&d, "fr")
+	if len(tu) != 2 || tu[0].Valeur != "9 à mettre à jour" || tu[0].Classe != "avert" || tu[1].Classe != "critique" || tu[1].Note != "1 en échec" {
+		t.Fatalf("tuiles : %+v", tu)
+	}
+	if tu := resumeSystemeL(&donneesMachine{Paquets: &vuePaquets{}}, "fr"); tu != nil {
+		t.Error("un seul bloc : pas de résumé attendu")
+	}
+	en := resumeSystemeL(&d, "en")
+	if en[0].Valeur != "9 to update" || en[1].Valeur != "4 active" {
+		t.Errorf("anglais : %+v", en)
+	}
+}

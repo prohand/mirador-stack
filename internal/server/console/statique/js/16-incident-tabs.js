@@ -102,7 +102,8 @@
     if (nom) {
       montrer(nom, false);
       // Bloc précis : on y va une fois son panneau visible.
-      if (ancre !== nom) { var c = document.getElementById(ancre); if (c) { c.scrollIntoView(); } }
+      // Bloc repliable visé (tuiles du résumé « Système », SPEC § 248.2) : ouvert.
+      if (ancre !== nom) { var c = document.getElementById(ancre); if (c) { if (c.tagName === "DETAILS") { c.open = true; } c.scrollIntoView(); } }
       return true;
     }
     return false;

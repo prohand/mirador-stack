@@ -914,7 +914,9 @@ type donneesMachine struct {
 	Token       vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
 	Coupures    *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
 	Notes       flotte.Notes // notes libres (SPEC § 248.1)
-	NotesMax    int
+	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
+	ResumeSysteme []tuileSysteme
+	NotesMax      int
 }
 
 // vueToken : état du token d'une machine (retour du 22/11 : « on ne voit
@@ -1090,13 +1092,17 @@ func (c *Console) pageMachine(q *req) {
 		}
 		d.Element = c.elementMachine(ctx, m.Nom)
 		if d.Paquets != nil {
-			// Ouvert d'office quand l'alerte des mises à jour de sécurité est en cours.
+			// Ouvert d'office quand l'alerte des mises à jour de sécurité est
+			// en cours, ou dès qu'un paquet de sécurité attend (SPEC § 248.2 :
+			// l'onglet montrait le bloc fermé avec « 1 de sécurité »).
+			d.Paquets.Ouvrir = d.Paquets.NbSecurite > 0
 			for _, a := range d.Alertes {
 				if a.Regle == "MisesAJourSecuriteEnAttente" {
 					d.Paquets.Ouvrir = true
 				}
 			}
 		}
+		d.ResumeSysteme = resumeSystemeL(&d, q.l)
 		d.Modeles = c.vueModelesMachineL(ctx, q.l, m, q.t)
 		d.Ingestion = lireInterface(ctx, c.db).Ingestion
 	}

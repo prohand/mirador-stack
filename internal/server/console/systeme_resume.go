@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import "mirador-stack/internal/i18n"
+
+// Résumé de l'onglet « Système » d'une machine (demande du 20/12, SPEC
+// § 248.2) : une tuile par bloc (paquets, services, tâches, PBS), le
+// problème en couleur, un clic mène au bloc. Calculé à partir des blocs
+// déjà lus pour la page : aucune requête de plus.
+
+// tuileSysteme : une tuile du résumé.
+type tuileSysteme struct {
+	Titre, Valeur, Note string
+	Classe              string // "critique", "avert" ou ""
+	Ancre               string // bloc visé (#paquets…)
+}
+
+// resumeSystemeL : tuiles dans la langue l ; vide si l'onglet n'a qu'un bloc
+// (le résumé n'apprendrait rien).
+func resumeSystemeL(d *donneesMachine, l i18n.Langue) []tuileSysteme {
+	var out []tuileSysteme
+	if p := d.Paquets; p != nil {
+		t := tuileSysteme{Titre: i18n.T(l, "Paquets"), Ancre: "paquets"}
+		switch {
+		case p.Nombre > 0:
+			t.Valeur = i18n.Tf(l, "%d à mettre à jour", p.Nombre)
+			if p.NbSecurite > 0 {
+				t.Note, t.Classe = i18n.Tf(l, "dont %d de sécurité", p.NbSecurite), "avert"
+			}
+		case p.SansListe:
+			t.Valeur = i18n.T(l, "liste non reçue")
+		default:
+			t.Valeur = i18n.T(l, "à jour")
+		}
+		if p.Redemarrage {
+			if t.Note != "" {
+				t.Note += " · "
+			}
+			t.Note += i18n.T(l, "redémarrage nécessaire")
+			if t.Classe == "" {
+				t.Classe = "avert"
+			}
+		}
+		out = append(out, t)
+	}
+	if s := d.Services; s != nil {
+		t := tuileSysteme{Titre: i18n.T(l, "Services"), Ancre: "services",
+			Valeur: i18n.Pluriel(l, float64(s.NbActifs), i18n.Tf(l, "%d actif(s)", s.NbActifs))}
+		switch {
+		case s.NbEchec > 0:
+			t.Note, t.Classe = i18n.Tf(l, "%d en échec", s.NbEchec), "critique"
+		case s.NbArretes > 0:
+			t.Note, t.Classe = i18n.Pluriel(l, float64(s.NbArretes), i18n.Tf(l, "%d arrêté(s)", s.NbArretes)), "avert"
+		}
+		out = append(out, t)
+	}
+	if ta := d.Taches; ta != nil && len(ta.Suivies)+len(ta.Detectees) > 0 {
+		n := len(ta.Suivies) + len(ta.Detectees)
+		t := tuileSysteme{Titre: i18n.T(l, "Tâches planifiées"), Ancre: "taches",
+			Valeur: i18n.Pluriel(l, float64(n), i18n.Tf(l, "%d tâche(s)", n))}
+		if ta.NbProbleme > 0 {
+			t.Note, t.Classe = i18n.Tf(l, "%d à regarder", ta.NbProbleme), "critique"
+		}
+		out = append(out, t)
+	}
+	if p := d.PBS; p != nil {
+		n := len(p.Datastores)
+		t := tuileSysteme{Titre: "Proxmox Backup Server", Ancre: "pbs",
+			Valeur: i18n.Pluriel(l, float64(n), i18n.Tf(l, "%d datastore(s)", n))}
+		if p.NbRetard > 0 {
+			t.Note, t.Classe = i18n.Tf(l, "%d en retard", p.NbRetard), "avert"
+		}
+		out = append(out, t)
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	return out
+}
