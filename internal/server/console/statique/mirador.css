@@ -3961,3 +3961,8 @@ table.table-majsys > tbody > tr.majsys-suite > td { padding: 2px 12px 16px; }
 /* Résumé de l'onglet « Système » (SPEC § 248.2) : tuiles cliquables. */
 .resume-systeme .tuile b { font-size: 20px; }
 .resume-systeme a.tuile:hover { border-color: var(--bord); background: var(--survol); }
+
+/* Inventaire (SPEC § 248.3) : bloc de la page machine et onglet du parc. */
+.inventaire-machine { width: auto; margin-top: 8px; }
+.inventaire-machine th { text-align: left; font-weight: 500; color: var(--pale); padding-right: 24px; white-space: nowrap; }
+.puces-systemes { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -83,6 +83,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))
 	m.HandleFunc("GET /system-updates", c.lecture(c.pageMajSysteme)) // paquets du parc (SPEC § 233)
+	m.HandleFunc("GET /inventory", c.lecture(c.pageInventaire))      // matériel et système du parc (SPEC § 248.3)
 	m.HandleFunc("POST /updates", c.admin(c.postMisesAJour))
 	m.HandleFunc("POST /updates/publish", c.admin(c.postPublier))
 	m.HandleFunc("GET /dashboards", c.lecture(c.pageTableaux))
@@ -916,7 +917,9 @@ type donneesMachine struct {
 	Notes       flotte.Notes // notes libres (SPEC § 248.1)
 	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
 	ResumeSysteme []tuileSysteme
-	NotesMax      int
+	// Inventaire : matériel et système lus par l'agent (SPEC § 248.3).
+	Inventaire *inventaireMachine
+	NotesMax   int
 }
 
 // vueToken : état du token d'une machine (retour du 22/11 : « on ne voit
@@ -1077,6 +1080,7 @@ func (c *Console) pageMachine(q *req) {
 			d.TraficWeb = c.traficWebMachine(ctx, q, m)
 		}
 		d.Identite = c.identiteL(ctx, m, ech, q.t, q.l)
+		d.Inventaire = inventaireDe(ech, d.Identite.nbCoeurs, q.l)
 		d.Services = c.servicesMachineL(ctx, m, d.Surv, q.t, q.l)
 		d.Paquets = c.paquetsMachineL(ctx, m, q.t, q.l)
 		d.Taches = c.tachesMachine(q, m.Nom)
@@ -2248,7 +2252,7 @@ func (c *Console) donneesAller(q *req) {
 	// Toutes les pages ouvertes à ce compte (SPEC § 193 : Réglages et ses
 	// pages, Modèles, Audit, IPAM… manquaient). Réglages : genre « Réglage »
 	// (« IPAM » existe en page et en réglage).
-	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Mises à jour des agents", "Page", "/updates"},
+	out = append(out, destination{"Mises à jour système", "Page", "/system-updates"}, destination{"Inventaire", "Page", "/inventory"}, destination{"Mises à jour des agents", "Page", "/updates"},
 		destination{"Configuration des agents", "Page", "/settings/agents"},
 		destination{"Modèles de surveillance", "Page", "/templates"},
 		destination{"Journal d'audit", "Page", "/audit"}, destination{"Écran mural", "Page", "/wall"},

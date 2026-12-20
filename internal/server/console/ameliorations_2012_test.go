@@ -86,3 +86,47 @@ func TestResumeSysteme(t *testing.T) {
 		t.Errorf("anglais : %+v", en)
 	}
 }
+
+// Inventaire (SPEC § 248.3) : bloc de la page machine, onglet du parc,
+// recherche, export CSV protégé contre les formules, anglais.
+func TestInventaire(t *testing.T) {
+	b := nouveauBanc(t)
+	adm, _ := b.premierAdmin("admin", mdpAdmin)
+	b.machinesApprouvees(t, "srv1", "vieux")
+	_, _ = b.db.Exec(`UPDATE machines SET version_agent = '0.17.0', site = 'maison'`)
+	b.metriquesSimulees(t, []serieTest{
+		{[]string{"__name__", "node_dmi_info", "instance", "srv1", "sys_vendor", "Dell Inc.", "product_name", "PowerEdge R720",
+			"chassis_type", "23", "board_vendor", "Dell Inc.", "board_name", "0X3D66", "bios_vendor", "Dell Inc.", "bios_version", "2.9.0", "bios_date", "12/06/2019"}, constante(1)},
+		{[]string{"__name__", "node_os_info", "instance", "srv1", "id", "debian", "pretty_name", "Debian GNU/Linux 12 (bookworm)", "version_id", "12"}, constante(1)},
+		{[]string{"__name__", "node_cpu_info", "instance", "srv1", "cpu", "0", "vendor", "GenuineIntel", "model_name", "=Xeon E5-2650"}, constante(1)},
+		{[]string{"__name__", "node_uname_info", "instance", "srv1", "sysname", "Linux", "release", "6.1.0-28-amd64", "machine", "x86_64"}, constante(1)},
+		{[]string{"__name__", "node_memory_MemTotal_bytes", "instance", "srv1"}, constante(64 << 30)},
+		{[]string{"__name__", "node_cpu_seconds_total", "instance", "srv1", "cpu", "0", "mode", "idle"}, constante(1)},
+		{[]string{"__name__", "node_cpu_seconds_total", "instance", "srv1", "cpu", "1", "mode", "idle"}, constante(1)},
+	})
+	_, page, _ := b.get(adm, "/machines/srv1")
+	for _, attendu := range []string{`id="inventaire"`, "PowerEdge R720", "Serveur en baie", "0X3D66", "2019-12-06", "Debian GNU/Linux 12 (bookworm)", "=Xeon E5-2650"} {
+		if !strings.Contains(page, attendu) {
+			t.Errorf("page machine : %q absent", attendu)
+		}
+	}
+	_, page, _ = b.get(adm, "/inventory")
+	if !strings.Contains(page, "PowerEdge R720") || !strings.Contains(page, "1 machine(s) sans inventaire") && !strings.Contains(page, "machine sans inventaire") || !strings.Contains(page, ">vieux<") {
+		t.Errorf("onglet Inventaire incomplet")
+	}
+	if _, page, _ = b.get(adm, "/inventory?q=dell"); !strings.Contains(page, "srv1") {
+		t.Error("recherche « dell » : srv1 attendu")
+	}
+	if _, page, _ = b.get(adm, "/inventory?q=zzz"); strings.Contains(page, "PowerEdge") {
+		t.Error("recherche sans résultat : ligne affichée")
+	}
+	_, csv, h := b.get(adm, "/inventory?format=csv")
+	if !strings.HasPrefix(h.Get("Content-Type"), "text/csv") || !strings.Contains(csv, "'=Xeon E5-2650") || !strings.Contains(csv, "68719476736") {
+		t.Errorf("CSV : %s", csv)
+	}
+	// Anglais.
+	b.post(adm, "/account/language", url.Values{"csrf": {b.csrf(adm, "/account")}, "langue": {"en"}, "retour": {"/"}})
+	if _, page, _ = b.get(adm, "/inventory"); !strings.Contains(page, "Rack server") || !strings.Contains(page, "Vendor and model") {
+		t.Error("inventaire en anglais : traductions absentes")
+	}
+}
