@@ -144,6 +144,12 @@ type Console struct {
 	dernierNettoyageConfiance time.Time
 	// pings : limite des appels /ping/<jeton> par adresse (SPEC § 80).
 	pings limitePing
+	// hooks : limite des messages des webhooks entrants, par adresse et par
+	// webhook (SPEC § 256) ; hooksAudit : refus notés dans l'audit.
+	hooks      limitePing
+	hooksAudit auditRefus
+	// integ : dernier calcul de fond des intégrations (SPEC § 256).
+	integ cacheIntegrations
 	// Liste de blocage (27/11) : lectures limitées, liste gardée 10 min.
 	lecturesBlocage limitePing
 	blocage         cacheBlocage
@@ -346,7 +352,8 @@ func (c *Console) Tour(ctx context.Context) {
 		}
 	}
 	c.lireNomsAnciens(ctx)
-	c.tourSante(ctx, t) // pastille « Santé de mirador » (toutes les 2 min)
+	c.tourSante(ctx, t)        // pastille « Santé de mirador » (toutes les 2 min)
+	c.tourIntegrations(ctx, t) // série mirador_integration_etat (toutes les 2 min, SPEC § 256)
 	c.majNuit(ctx, t)
 	c.tourResume(ctx, t)      // résumé de la semaine (27/11)
 	c.tourRapportSauv(ctx, t) // rapport des sauvegardes (SPEC § 236.10)
@@ -391,6 +398,12 @@ func (c *Console) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// forcément) ; protégé par le jeton, ne permet qu'une chose.
 	if strings.HasPrefix(r.URL.Path, "/ping/") {
 		c.servirPing(w, r)
+		return
+	}
+	// Webhooks entrants (SPEC § 256) : même principe que /ping/, appelés
+	// par des outils hors du réseau (Uptime Kuma, HetrixTools…).
+	if strings.HasPrefix(r.URL.Path, "/hook/") {
+		c.servirHook(w, r)
 		return
 	}
 	// Liste de blocage (demande du 27/11) : lue par OPNsense et les VPS,

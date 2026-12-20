@@ -4564,3 +4564,66 @@ fieldset.choix-apparence label.case { align-items: flex-start; }
 fieldset.choix-apparence label.case input { margin-top: 3px; }
 fieldset.choix-apparence span { color: var(--doux); }
 fieldset.choix-apparence strong { color: var(--texte); }
+
+/* Intégrations (SPEC § 256) : catalogue et page d'un webhook entrant. */
+.kpis-integ { margin-bottom: 14px; }
+.int-filtres { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+.int-filtres .onglets { margin: 0; }
+.int-cherche input { min-width: 240px; }
+.int-famille { margin: 22px 0 10px; display: flex; align-items: baseline; gap: 10px; }
+.int-famille h2 { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--pale); font-weight: 700; }
+.int-famille small { color: var(--pale); }
+.int-grille { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.int-carte { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.int-carte:hover { border-color: var(--accent); }
+.int-carte.erreur { border-left: 4px solid var(--erreur); }
+.int-carte.attention { border-left: 4px solid var(--attention-trait); }
+.int-carte.vide, .int-carte.eteint { background: transparent; border-style: dashed; }
+.int-carte.vide .int-nom, .int-carte.eteint .int-nom { color: var(--doux); }
+.int-tete { display: flex; align-items: center; gap: 10px; }
+.int-nom { font-weight: 650; font-size: 15px; flex: 1; color: var(--texte); text-decoration: none; }
+.int-nom:hover { text-decoration: underline; }
+.int-ligne { color: var(--doux); font-size: 13px; overflow-wrap: anywhere; }
+.int-ligne b { color: var(--texte); font-weight: 600; }
+.int-cause { font-size: 13px; color: var(--erreur); background: var(--erreur-fond); border-radius: 8px; padding: 6px 9px; overflow-wrap: anywhere; }
+.int-carte.attention .int-cause { color: var(--attention); background: var(--attention-fond); }
+.int-pied { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--pale); border-top: 1px solid var(--bord-doux); padding-top: 8px; margin-top: auto; }
+.int-actions { display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+.int-actions form { display: inline; margin: 0; }
+.int-actions a { color: var(--accent-texte); text-decoration: none; font-weight: 600; }
+.int-nouveau { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--accent-texte); background: var(--info-fond); border-radius: 6px; padding: 2px 6px; vertical-align: 1px; }
+.int-masquees { margin-top: 22px; color: var(--pale); font-size: 13px; }
+.int-detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.int-detail .carte h2 { margin-top: 0; }
+.int-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 12px 0 0; font-size: 13.5px; }
+.int-dl dt { color: var(--pale); }
+.int-dl dd { margin: 0; }
+.int-url { display: flex; gap: 8px; align-items: center; }
+.int-url code { flex: 1; font-size: 12.5px; background: var(--survol); border: 1px solid var(--bord); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+.int-tab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.int-tab th { text-align: left; color: var(--pale); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--bord); }
+.int-tab td { padding: 7px 8px; border-bottom: 1px solid var(--bord-doux); vertical-align: top; overflow-wrap: anywhere; }
+.int-etapes { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.6; }
+.int-code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--survol); border: 1px solid var(--bord); border-radius: 8px; padding: 8px 10px; margin: 4px 0; }
+.int-champs { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; align-items: center; font-size: 13.5px; max-width: 720px; }
+.int-champs > label, .int-champs > span:nth-child(odd) { color: var(--doux); }
+.int-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.int-choix label { border: 1px solid var(--bord); border-radius: 10px; padding: 10px 12px; font-size: 13px; cursor: pointer; }
+.int-choix label:has(input:checked), .int-choix label.actif { border: 2px solid var(--accent); padding: 9px 11px; }
+.int-choix input { position: absolute; opacity: 0; }
+.int-choix b { display: block; margin-bottom: 2px; }
+.int-choix small { color: var(--pale); }
+.int-note { font-size: 12.5px; color: var(--pale); margin: 10px 0 0; }
+.int-form h2 { font-size: 15px; }
+.int-ligne-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0; }
+.int-reglages { margin-top: 16px; }
+.int-reglages summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 700px) {
+  .int-detail { grid-template-columns: 1fr; }
+  .int-grille { grid-template-columns: 1fr; }
+  .kpis-integ { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpis-integ .kpi { padding: 14px; }
+  .kpis-integ .kpi-valeur { font-size: 22px; margin-top: 8px; }
+  .int-cherche input { min-width: 0; width: 100%; }
+  .int-cherche { flex: 1; }
+}

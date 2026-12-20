@@ -78,6 +78,8 @@ var entreesMenu = []entreeMenu{
 	// Santé de mirador (SPEC § 121) : en bas de Supervision.
 	{Cle: "sante", Href: "/mirador-health", Icone: "jauge", Libelle: "Santé de mirador", Court: "Santé"},
 	{Cle: "regles", Href: "/rules", Icone: "regles", Libelle: "Règles", Groupe: 2},
+	// Intégrations (SPEC § 256) : tout ce que mirador relève ou prévient.
+	{Cle: "integrations", Href: "/integrations", Icone: "eclair", Libelle: "Intégrations", Groupe: 2, Admin: true},
 	{Cle: "reglages", Href: "/settings", Icone: "reglages", Libelle: "Réglages", Groupe: 2, Fixe: true},
 	{Cle: "utilisateurs", Href: "/users", Icone: "utilisateurs", Libelle: "Utilisateurs", Groupe: 2, Admin: true},
 	{Cle: "securite", Href: "/security", Icone: "securite", Libelle: "Sécurité", Groupe: 2, Admin: true, Fixe: true},

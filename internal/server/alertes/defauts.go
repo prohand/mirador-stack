@@ -521,7 +521,36 @@ func ReglesMirador() []Regle {
 			Description: "Raison « futur » : l'horloge de la machine est en avance. Raison « ancien » : mesures de " +
 				"plus de 24 h (longue coupure, ou horloge en retard). Que faire : vérifier NTP (timedatectl) sur la " +
 				"machine ; après une longue coupure, l'alerte se termine seule."}),
+		// Webhooks entrants (SPEC § 256) : alertes envoyées par d'autres
+		// outils (Uptime Kuma, HetrixTools, Alertmanager, JSON).
+		// La gravité vient du message (ou du réglage du webhook) : une règle
+		// par gravité. La série passe à 0 à la fin annoncée par l'outil.
+		m(regleEntrante("WebhookEntrantCritique", Critique)),
+		m(regleEntrante("WebhookEntrant", Avertissement)),
+		m(regleEntrante("WebhookEntrantInfo", Info)),
+		// Intégrations (SPEC § 256) : une source réglée qui est en erreur ou
+		// ne donne plus de nouvelles depuis 15 min (Leazone, UniFi, NetFlow,
+		// SNMP, exporteurs…). Pas les sources déjà couvertes par une règle
+		// (agents : AgentMuet ; cartes de gestion : BmcInjoignable…).
+		m(Regle{Nom: "IntegrationEnErreur", Groupe: "mirador", Intervalle: Duree(2 * time.Minute),
+			Expr:    `max by (integration, nom) (mirador_integration_etat) >= 1`,
+			Pour:    Duree(15 * time.Minute),
+			Gravite: Avertissement,
+			Resume:  "Intégration {{ $labels.nom }} en erreur ou sans nouvelles depuis 15 min",
+			Description: "Une source de données réglée ne répond plus (jeton refusé, adresse injoignable, " +
+				"rien reçu). Que faire : ouvrir Configuration › Intégrations, la carte dit la cause et où la régler."}),
 	}
+}
+
+// regleEntrante : règle des alertes reçues par webhook, pour une gravité.
+func regleEntrante(nom, gravite string) Regle {
+	return Regle{Nom: nom, Groupe: "entrants", Intervalle: Duree(30 * time.Second),
+		Expr:    `mirador_webhook_alerte{gravite="` + gravite + `"} == 1`,
+		Gravite: gravite,
+		Resume:  "{{ $labels.titre }}",
+		Description: "Alerte reçue par le webhook entrant « {{ $labels.webhook }} »{{ if $labels.source }} " +
+			"(source : {{ $labels.source }}){{ end }}. Elle se termine quand l'outil annonce la fin. " +
+			"Détail et derniers messages : Configuration › Intégrations."}
 }
 
 // exprLienPlusLent : vitesse du port sous son maximum des 7 derniers

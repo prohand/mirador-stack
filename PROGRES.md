@@ -4070,6 +4070,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures : CSS +0,2 Ko compressé, JS inchangé ; requêtes en plus
   seulement s'il y a des machines muettes. Objectifs inchangés ✅.
 
+## Intégrations et webhooks entrants (SPEC § 256) **[À valider]**
+
+- Page « Intégrations » (admin) : tout ce que mirador relève ou prévient,
+  par famille (hyperviseurs et sauvegardes séparés), état, chiffre, lien
+  vers le réglage ; recherche, filtres, cartes à cacher.
+- Webhooks entrants `/hook/<jeton>` : Uptime Kuma, Alertmanager,
+  HetrixTools, JSON simple ; ouvrent ou ferment des alertes, rien d'autre.
+- Règle IntegrationEnErreur (15 min) pour les intégrations sans règle.
+- Mesures : 124 µs par message reçu, 0,35 ms par calcul de la page
+  (toutes les 2 min) ; CSS +1,1 Ko compressé, JS inchangé. Objectifs
+  inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

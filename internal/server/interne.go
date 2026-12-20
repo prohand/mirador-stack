@@ -17,6 +17,7 @@ import (
 	"mirador-stack/internal/server/certsyslog"
 	"mirador-stack/internal/server/console"
 	"mirador-stack/internal/server/domaines"
+	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/notif"
@@ -137,6 +138,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 	}
 
 	// Machines : décalage d'horloge, mise à jour en échec.
+	var noms []string // noms du parc (machine des alertes reçues par webhook)
 	if ms, err := flotte.ListerMachines(ctx, s.db); err == nil {
 		s.vus.remplacer(ms)                                  // vu_le relu chaque minute (SPEC § 46)
 		releves, _ := flotte.RelevesParCollecteur(ctx, s.db) // équipements (nom → collecteur)
@@ -144,6 +146,7 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 			if m.Statut != "approuvee" {
 				continue
 			}
+			noms = append(noms, m.Nom)
 			// Dernières métriques reçues (règle AgentMuet au-delà de 24 h,
 			// SPEC § 45). Avant toute réception depuis le démarrage : vu_le
 			// (dernière requête, enregistrée en base). Pas pour les
@@ -276,6 +279,16 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 				ajout("mirador_habitude_bas", e.Bas, "instance", e.Instance, "mesure", e.Mesure)
 			}
 		}
+	}
+
+	// Webhooks entrants (SPEC § 256) : fin automatique des alertes que
+	// l'outil ne termine pas, puis une série par alerte (aussi écrite à la
+	// réception, par la console : ici, elle reste à jour).
+	if _, err := entrants.Nettoyer(ctx, s.db, t); err != nil {
+		s.journal.Warn("webhooks entrants", "err", err)
+	}
+	if l, err := entrants.Alertes(ctx, s.db, noms); err == nil {
+		series = append(series, entrants.Series(l, t)...)
 	}
 
 	// Étiquettes libres (SPEC § 59) : une série par étiquette, pour les

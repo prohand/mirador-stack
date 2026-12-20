@@ -52,6 +52,13 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /tasks", c.admin(c.postTaches))
 	m.HandleFunc("GET /backups", c.lecture(c.pageVueSauvegardes)) // sauvegardes (SPEC § 236)
 	m.HandleFunc("POST /backups", c.admin(c.postVueSauvegardes))
+	// Intégrations et webhooks entrants (SPEC § 256).
+	m.HandleFunc("GET /integrations", c.admin(c.pageIntegrations))
+	m.HandleFunc("POST /integrations", c.admin(c.postIntegrations))
+	m.HandleFunc("GET /integrations/webhooks/new", c.admin(c.pageNouveauWebhook))
+	m.HandleFunc("POST /integrations/webhooks/new", c.admin(c.postNouveauWebhook))
+	m.HandleFunc("GET /integrations/webhooks/{id}", c.admin(c.pageWebhook))
+	m.HandleFunc("POST /integrations/webhooks/{id}", c.admin(c.postWebhook))
 	// « Services » renommés « Applications » le 19/11 (SPEC § 65) : les
 	// anciennes adresses mènent aux nouvelles.
 	m.HandleFunc("GET /applications", c.lecture(c.pageServices))

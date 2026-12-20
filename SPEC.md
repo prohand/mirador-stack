@@ -19323,3 +19323,109 @@ mesures ne disparaissent plus au bout de 5 minutes.
 `TestNoterMuettes` (collecteur muet), `TestSchemaLisible` (VLAN natif écarté,
 lien « nommer », façade cliquable, câble choisi, exports draw.io et GraphML,
 avis du collecteur muet), `TestSchemaSiteDeduit` ; suites existantes vertes.
+
+## 256. Intégrations : catalogue et webhooks entrants **[À valider]**
+
+Demande : « un système d'intégration pour les modules et/ou d'autres
+choses ». Choix de l'utilisateur : réservé à l'administrateur, catalogue
+plus webhooks entrants, formats Uptime Kuma, Alertmanager, HetrixTools et
+JSON simple, règle IntegrationEnErreur, hyperviseurs et sauvegardes
+séparés. Veeam et Commvault : lus comme PBS (pas par webhook), voir § 257.
+
+### 256.1 Page Intégrations (`/integrations`, menu « Intégrations »)
+- Tout ce que mirador relève ou prévient, en cartes rangées par famille :
+  Agents, Réseau, Hyperviseurs, Sauvegardes, Adresses (IPAM), Sources de
+  données, Notifications, Vers mirador (webhooks entrants), Connexion.
+- Chaque carte : état (active, en erreur, à regarder, à configurer,
+  désactivée), un chiffre, une ligne de détail, la cause d'une erreur, un
+  lien vers la page de réglage existante. Rien n'est réglé ici : la page
+  regroupe et mène aux réglages.
+- Cases chiffrées en haut (filtre `?voir=`), onglets par famille,
+  recherche (`?q=`).
+- « Cacher » une carte : réglage `integrations_masquees` ; rien n'est
+  arrêté, seule la carte disparaît ; liste des cachées et « Les remontrer ».
+- Les états viennent des données déjà lues (machines, collecteurs,
+  séries) : aucune requête nouvelle vers l'extérieur.
+
+### 256.2 Webhooks entrants (`/hook/<jeton>`)
+- Un webhook = un nom, un format, une gravité par défaut, une fin
+  automatique (5 min à 7 j, ou jamais), actif ou non.
+- Adresse `https://<serveur>/hook/<jeton>` ; jeton de 18 octets aléatoires
+  (144 bits) en base64url, montré une seule fois, gardé haché (SHA-256).
+  Le jeton peut aussi venir de l'en-tête `Authorization: Bearer` (champ
+  « Webhook Authentication Token » de HetrixTools).
+- Formats :
+  - Uptime Kuma : statut 0 ouvre, 1 ferme, essai reconnu ;
+  - Alertmanager (Prometheus, Grafana, vmalert) : empreinte = clé,
+    `resolved` ferme ;
+  - HetrixTools : disponibilité (offline ouvre, online ferme) et usage
+    des ressources (sans fin annoncée : fin automatique) ;
+  - JSON simple : objet ou liste, champs français ou anglais (titre,
+    état, gravité, machine, clé, message).
+- Un message ne fait qu'ouvrir, garder ou fermer une alerte de CE
+  webhook. Aucune commande, aucun réglage, aucune machine créée.
+- Série `mirador_webhook_alerte` (écrite chaque minute et à la réception)
+  et trois règles `WebhookEntrantCritique`, `WebhookEntrant`,
+  `WebhookEntrantInfo` (groupe « entrants », 30 s) : les alertes suivent le
+  chemin habituel (notifications, acquittement, silences, heures calmes).
+- Machine : la source (« nas · HTTPS ») est rattachée à la machine du parc
+  dont le nom est le plus long préfixe ; sinon choix manuel par source.
+- Une alerte fermée reste écrite à 0 pendant 10 min (fermeture immédiate
+  par le moteur), puis est effacée. Les 50 derniers messages sont gardés
+  par webhook (date, code, source, résumé, effet).
+
+### 256.3 Règle IntegrationEnErreur
+`max by (integration, nom) (mirador_integration_etat) >= 1` pendant
+15 min, avertissement. La série est écrite toutes les 2 min par la
+console, seulement pour les cartes réglées que rien d'autre ne surveille
+(une carte « couverte », ex. Proxmox, sondes, sauvegardes, a déjà ses
+règles : pas de double alerte).
+
+### 256.4 Choix
+| Choix | Pourquoi |
+|---|---|
+| Base SQLite (4 tables) plutôt qu'en mémoire | survit au redémarrage ; volume minuscule (50 messages par webhook) |
+| Jeton haché, montré une fois | une fuite de la base ne donne pas l'adresse ; même modèle que `/ping` |
+| Série + règles plutôt qu'alerte directe | un seul chemin pour toutes les alertes (silences, acquittement, notifications) |
+| Fin automatique | HetrixTools n'annonce pas la fin d'un usage élevé ; JSON sans état |
+| Pas de format Commvault/Veeam ici | demandé : lus nativement comme PBS (§ 257) |
+| Page qui regroupe sans régler | pas de deuxième endroit pour les mêmes réglages |
+
+### 256.5 Coût
+- Réception d'un message (Uptime Kuma) : décodage 3,1 µs et 1,3 Ko alloués ;
+  décodage + écriture en base 124 µs (4,4 Ko). À 60 messages par minute
+  et par webhook (limite), moins de 0,02 % d'un cœur.
+- Calcul de la page (fond, toutes les 2 min, 20 webhooks) : 0,35 ms.
+- Disque : 50 messages × quelques centaines d'octets par webhook.
+- Séries : une par alerte ouverte (et 10 min après sa fin), une par carte
+  réglée non couverte (une vingtaine au plus).
+- CSS : 397 201 → 402 214 octets (80 885 → 82 008 compressé, +1,1 Ko).
+  JS inchangé.
+
+### 256.6 Menaces
+- `/hook/` est public (servi avant la liste d'adresses autorisées, comme
+  `/ping`) : sinon les outils en ligne (HetrixTools) ne pourraient pas
+  envoyer. Protections :
+  - jeton de 144 bits, haché ; longueur vérifiée (16 à 64) ;
+  - POST ou PUT seulement ; corps de 64 Ko au plus, 100 messages au plus ;
+    textes nettoyés (caractères de contrôle retirés) et coupés ;
+  - 60 appels par minute par adresse (/64 en IPv6) et par webhook (429) ;
+  - jeton inconnu : 401, et une ligne d'audit au plus toutes les 10 min
+    par adresse (pas d'inondation du journal) ;
+  - webhook désactivé : 403 et noté ;
+  - effet limité aux alertes de ce webhook ; aucune commande, aucune
+    machine créée, aucun lien cliquable venant du message.
+- Pages de réglage : administrateur, CSRF ; création, nouveau jeton et
+  suppression demandent le code 2FA (ou le mode admin ouvert) ; tout est
+  audité (`webhook_entrant_cree`, `_modifie`, `_jeton`, `_supprime`).
+- Le message peut mentir (fausse panne) : il ne peut qu'ouvrir une alerte
+  marquée du nom du webhook ; désactiver ou changer le jeton l'arrête.
+
+### 256.7 Tests
+`TestDecoderFormats` (4 formats), `TestDecoderRefus`, `TestTrouverMachine`,
+`TestCycleWebhook`, `TestFinAutomatique`, `TestRecusLimites` (entrants) ;
+`TestWebhookEntrantParcours` (création, 401, 400, 413, 405, ouverture,
+fermeture par Bearer, nouveau jeton, 403 désactivé, suppression),
+`TestWebhookEntrantLimite` (429), `TestPageIntegrations` (familles,
+recherche, masquer), `TestSeriesIntegrations`, `TestMesureIntegrations` ;
+`TestClesTraduites` (anglais) ; suites existantes vertes.
