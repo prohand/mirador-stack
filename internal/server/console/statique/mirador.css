@@ -3950,3 +3950,10 @@ table.table-majsys > tbody > tr.majsys-suite > td { padding: 2px 12px 16px; }
 .page-tw .tw-legende-monde .pt { width: 8px; height: 8px; border-radius: 50%; background: var(--tw-source); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tw-halo) 35%, transparent); }
 @media (max-width: 900px) { .page-tw .tw-monde-cadre { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .page-tw .tw-monde .pays, .page-tw .tw-monde .eteint { transition: none; } }
+
+/* Notes libres d'une machine (SPEC § 248.1) : texte brut, retours à la
+   ligne gardés ; début du texte dans le titre quand le bloc est replié. */
+.bloc-notes .notes-texte { white-space: pre-wrap; word-break: break-word; margin: 12px 0 4px; line-height: 1.5; }
+.bloc-notes .notes-debut { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bloc-notes[open] .notes-debut { display: none; }
+.bloc-notes textarea { width: 100%; font: inherit; }

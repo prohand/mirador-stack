@@ -354,6 +354,9 @@ func fonctionsFR() template.FuncMap {
 			return t.In(fuseau.Load()).Format(formatDate)
 		},
 		"depuisS": func(s int64) string { return depuis(s * 1000) },
+		// premiereLigne : début d'un texte libre (résumé des notes d'une
+		// machine, SPEC § 248.1), 80 caractères au plus.
+		"premiereLigne": premiereLigne,
 		// quandS / quandMs : « il y a … » avec la date complète au survol
 		// (SPEC § 227.12) ; réécrites par langue dans langue_gabarits.go.
 		"quandS":  func(s int64) template.HTML { return quand(s*1000, depuis(s*1000), dateMsFR(s*1000)) },
@@ -1394,4 +1397,18 @@ func nomFichier(s string) string {
 		return s[i+1:]
 	}
 	return s
+}
+
+// premiereLigne : première ligne non vide d'un texte, coupée à 80
+// caractères (« … » ajouté).
+func premiereLigne(s string) string {
+	for _, l := range strings.Split(s, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			if r := []rune(l); len(r) > 80 {
+				return string(r[:79]) + "…"
+			}
+			return l
+		}
+	}
+	return ""
 }

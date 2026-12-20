@@ -1,3 +1,12 @@
+{{/* Notes libres (SPEC § 248.1) : au-dessus des onglets quand il y en a
+     (utiles le jour d'une panne), sinon dans l'onglet Réglages. Texte brut,
+     échappé ; retours à la ligne gardés par le CSS (pre-wrap). */}}
+{{define "bloc-notes"}}{{$n := .D.Notes}}<details class="carte section-surveillance bloc-notes" id="notes" data-memoire-ouvert="notes"{{if $n.Texte}} data-ouvrir{{end}}{{with index .Saisie "notes"}} open{{end}}><summary><h2>{{t "Notes"}}</h2>{{if $n.Texte}} <span class="doux notes-debut">{{premiereLigne $n.Texte}}</span>{{else}} <span class="pastille">{{t "aucune"}}</span>{{end}}</summary>
+{{if $n.Texte}}<div class="notes-texte">{{$n.Texte}}</div><p class="sous">{{tf "Modifiées %s par %s." (depuisS $n.Le.Unix) $n.Par}}</p>{{else}}<p class="sous">{{t "Rôle, emplacement, contact, où trouver un mot de passe… Pas de mot de passe ici : les notes sont lisibles par tous les comptes qui voient cette machine, et copiées dans les sauvegardes."}}</p>{{end}}
+{{if .Admin}}<form method="post" class="pile large">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="notes">
+<label>{{tf "Texte (%d caractères au plus)" .D.NotesMax}} <textarea name="notes" rows="5" maxlength="{{.D.NotesMax}}" spellcheck="true">{{with index .Saisie "notes"}}{{.}}{{else}}{{$n.Texte}}{{end}}</textarea></label>
+<div class="ligne"><button class="secondaire">{{t "Enregistrer les notes"}}</button></div></form>{{end}}
+</details>{{end}}
 {{define "contenu"}}{{/* Traduction (SPEC § 159) : un attribut qui contient une valeur
      (title, aria-label, data-confirmer) reçoit son texte préparé dans une
      variable $tfN juste avant la balise. */}}
@@ -21,6 +30,7 @@
 </section>{{end}}{{end}}
 {{/* Onglets (retour du 19/11 : « tout est mélangé », SPEC § 66). Sans
      JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
+{{if .D.Notes.Texte}}{{template "bloc-notes" .}}{{end}}
 <nav class="onglets onglets-machine" data-onglets-panneaux="machine" aria-label="{{t "Parties de la page"}}">
 {{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if .D.Collecteur}}<a href="#collecte" data-onglet="collecte">{{t "Collecte"}}</a>{{end}}
 {{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches .D.Materiel}}<a href="#vue" data-onglet="vue">{{if .D.Collecteur}}{{t "Machine"}}{{else}}{{t "Vue d'ensemble"}}{{end}}{{with .D.Materiel}}{{if .NbProblemes}} <span class="pastille erreur" title="{{t "problèmes matériels signalés par la carte de gestion"}}">{{.NbProblemes}}</span>{{end}}{{end}}</a>{{end}}
@@ -357,6 +367,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="detacher">{{template "code2fa"}}<button class="secondaire" data-confirmer="{{tf `Détacher cette machine du collecteur %s ? Il ne relèvera plus ses données.` .D.RelevePar}}">{{t "Détacher de ce collecteur"}}</button></form>{{end}}</section>{{end}}
 </div>{{end}}
 <div class="panneau-onglet" data-panneau-onglet="reglages">
+{{if and (not .D.Notes.Texte) .Admin}}{{template "bloc-notes" .}}{{end}}
 {{with .D.Mirador}}{{template "bloc-mirador" (dict "B" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
 {{with .D.IPv6}}{{template "bloc-ipv6" .}}{{end}}
 {{with .D.PareFeu}}{{template "bloc-parefeu" (dict "P" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}

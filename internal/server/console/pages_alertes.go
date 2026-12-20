@@ -229,6 +229,9 @@ type donneesAlerte struct {
 	// Prochain : prochain contrôle de la règle, ici en clair (sur la page
 	// Alertes il n'apparaît qu'au survol, et pas sur téléphone).
 	Prochain *prochainControle
+	// NotesMachine : notes libres de la machine de l'alerte (SPEC § 248.1),
+	// montrées repliées sous « Que faire ? ».
+	NotesMachine string
 }
 
 type processusCause struct{ Nom, Groupe, Valeur string }
@@ -314,6 +317,9 @@ func (c *Console) pageAlerte(q *req) {
 			for _, m := range ms {
 				if m.Nom == d.Machine {
 					d.Verif = c.verifMachineL(m, q.t, q.l)
+					if n, err := flotte.LireNotes(q.r.Context(), c.db, m.ID); err == nil {
+						d.NotesMachine = n.Texte
+					}
 				}
 			}
 		}

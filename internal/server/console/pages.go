@@ -913,6 +913,8 @@ type donneesMachine struct {
 	Collecte    vueCollecte  // onglet « Collecte » : tableau et cartes (SPEC § 119)
 	Token       vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
 	Coupures    *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
+	Notes       flotte.Notes // notes libres (SPEC § 248.1)
+	NotesMax    int
 }
 
 // vueToken : état du token d'une machine (retour du 22/11 : « on ne voit
@@ -1118,6 +1120,8 @@ func (c *Console) pageMachine(q *req) {
 		}
 	}
 	d.Token = c.vueTokenDe(ctx, m)
+	d.Notes, _ = flotte.LireNotes(ctx, c.db, m.ID)
+	d.NotesMax = flotte.NotesMax
 	if m.Type == "agent" || m.Type == "collecteur" {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
@@ -1403,6 +1407,12 @@ func (c *Console) postMachine(q *req) {
 		}
 		vers += "#surveillance"
 		ok = "choix enregistrés : la machine les applique à sa prochaine demande (5 min au plus)"
+	case "notes":
+		// Notes libres (SPEC § 248.1) : pas de code 2FA (rien ne change sur
+		// la machine ni dans les alertes), mais réservé aux administrateurs.
+		err = flotte.DefinirNotes(ctx, c.db, nom, f("notes"), q.qui(), q.t)
+		ok = "notes enregistrées"
+		vers += "#notes"
 	case "renommer":
 		nouveau := strings.TrimSpace(f("nouveau"))
 		if err = flotte.Renommer(ctx, c.db, nom, nouveau, q.qui(), q.t); err == nil {

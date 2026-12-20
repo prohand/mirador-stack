@@ -1,0 +1,14 @@
+{
+  "Enregistrer les notes": "Save notes",
+  "Modifier sur la page de la machine": "Edit on the machine page",
+  "Modifiées %s par %s.": "Edited %s by %s.",
+  "Notes de la machine %s modifiées": "Notes of machine %s edited",
+  "Notes sur %s": "Notes about %s",
+  "Notes trop longues : %d caractères, %d au plus": "Notes too long: %d characters, %d at most",
+  "Rôle, emplacement, contact, où trouver un mot de passe… Pas de mot de passe ici : les notes sont lisibles par tous les comptes qui voient cette machine, et copiées dans les sauvegardes.": "Role, location, contact, where to find a password… No password here: notes can be read by every account that sees this machine, and are copied into backups.",
+  "Texte (%d caractères au plus)": "Text (%d characters at most)",
+  "notes : caractère de contrôle refusé": "notes: control character refused",
+  "notes : texte illisible (UTF-8 invalide)": "notes: unreadable text (invalid UTF-8)",
+  "notes enregistrées": "notes saved",
+  "notes trop longues : %d caractères, %d au plus": "notes too long: %d characters, %d at most"
+}

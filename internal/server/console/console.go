@@ -761,7 +761,9 @@ func (c *Console) retour(q *req, vers string, err error, ok string) {
 // l'IPAM (noms propres « reseau_* », pour ne pas se mêler aux autres
 // formulaires).
 var champsGardes = []string{"sondes", "emetteurs", "sonde_adresse", "sonde_nom", "emetteur_adresse", "exportateur_adresse", "dep_conteneurs",
-	"reseau_prefixe", "reseau_nom", "reseau_vlan", "reseau_site"}
+	"reseau_prefixe", "reseau_nom", "reseau_vlan", "reseau_site",
+	// Notes libres d'une machine (SPEC § 248.1) : jamais perdues sur un refus.
+	"notes"}
 
 // garderSaisie : texte des champs gardés, pour un seul affichage.
 func (c *Console) garderSaisie(q *req) {

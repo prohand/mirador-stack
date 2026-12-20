@@ -41,6 +41,7 @@ type machineExport struct {
 	Groupe        string `json:"groupe,omitempty"`
 	IPsAutorisees string `json:"ips_autorisees,omitempty"`
 	VersionCible  string `json:"version_cible,omitempty"`
+	Notes         string `json:"notes,omitempty"` // notes libres (SPEC § 248.1)
 }
 
 type sourdineExport struct {
@@ -115,10 +116,11 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 	ms, err := c.machines(ctx)
 	e[8] = err
 	noms := map[string]string{}
+	notes, _ := flotte.ToutesNotes(ctx, c.db)
 	for _, m := range ms {
 		noms[strconv.FormatInt(m.ID, 10)] = m.Nom
 		cf.Machines = append(cf.Machines, machineExport{Nom: m.Nom, Site: m.Site, Env: m.Env, Groupe: m.Groupe,
-			IPsAutorisees: m.IPsAutorisees, VersionCible: m.VersionCible})
+			IPsAutorisees: m.IPsAutorisees, VersionCible: m.VersionCible, Notes: notes[m.Nom]})
 	}
 	rows, err := c.db.QueryContext(ctx, `SELECT substr(cle, 14), valeur FROM reglages WHERE cle LIKE 'config\_agent:%' ESCAPE '\'`)
 	if err == nil {
@@ -369,6 +371,9 @@ func (c *Console) postImporterConfiguration(q *req) {
 				err := flotte.DefinirEtiquettes(ctx, c.db, m.Nom, m.Site, m.Env, m.Groupe, qui, q.t)
 				if err == nil {
 					err = flotte.DefinirIPs(ctx, c.db, m.Nom, m.IPsAutorisees, qui, q.t)
+				}
+				if err == nil && m.Notes != "" {
+					err = flotte.DefinirNotes(ctx, c.db, m.Nom, m.Notes, qui, q.t)
 				}
 				note(q.Tf("machine %s", m.Nom), err)
 			}
