@@ -206,7 +206,7 @@ func (c *Console) enCeMomentL(ctx context.Context, m flotte.InfoMachine, t time.
 			}
 		}
 		if max >= 0 {
-			detail := mp
+			detail := i18n.Tf(l, "partition %s", mp) // « partition / » : un « / » seul se lisait mal (SPEC § 252.7)
 			if libre, ok := une(`node_filesystem_avail_bytes{` + i + `, mountpoint="` + echapperPromQL(mp) + `", ` + fsIgnoresMaintenant + `}`); ok {
 				detail += " · " + i18n.Tf(l, "%s libres", taille(libre))
 			}

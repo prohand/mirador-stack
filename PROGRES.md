@@ -4015,6 +4015,20 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : Tâches planifiées (ordinateur), Logs
   et Sondes au téléphone.
 
+## Design : huit retouches, 4e série (SPEC § 252) **[À valider]**
+
+- Téléphone : cases en pastilles sur toutes les pages (Machines,
+  Conteneurs, Applications, IPAM, Schéma, vue d'ensemble).
+- Conteneurs : bandeau plus court au téléphone ; fiche machine :
+  « 3 paquets », « À redémarrer », « partition / ».
+- IPAM : une seule recherche (à la frappe) ; IPAM et Schéma : trait
+  coloré au lieu du chiffre coloré.
+- Modèles : « 3 détectées » ; Compte : bouton « Changer » court.
+- Mesures : CSS +0,5 Ko compressé (73,7 Ko), JS inchangé ; serveur :
+  rien de plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : Machines et Conteneurs au téléphone,
+  recherche de l'IPAM.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

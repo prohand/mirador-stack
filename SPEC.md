@@ -18978,3 +18978,69 @@ suivant) ; l'aide d'une case reste collée à sa case.
 `TestRetouches251` (en-tête collecteur / agent, cases à zéro des tâches,
 en-tête des Logs, règles CSS et script) ; suites existantes vertes
 (`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+## 252. Design : huit retouches, 4e série (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 8
+propositions.
+
+### 252.1 Téléphone : cases en pastilles partout
+Les rangées de cases (Machines, Conteneurs, Applications, IPAM, Schéma,
+haut de la vue d'ensemble) deviennent des pastilles au téléphone, comme
+le résumé des alertes (§ 224.6) : point de couleur, valeur, titre. Le
+texte du bas, les jauges et les puces sont masqués. Les cases de
+l'édition de l'accueil et des Sauvegardes gardent leur forme.
+
+### 252.2 Conteneurs : bandeau plus court au téléphone
+Le bandeau des problèmes garde le nom et la raison courte ; la machine
+et le détail ne s'affichent que sur ordinateur.
+
+### 252.3 Fiche d'une machine : « à faire » compact au téléphone
+« 3 paquets, dont 1 de sécurité » au lieu de « paquets à mettre à jour » ;
+« À redémarrer » au lieu de « Redémarrage nécessaire » ; pastilles de
+28 px de haut.
+
+### 252.4 IPAM : une seule recherche
+La recherche de la page filtre en direct (envoi 600 ms après la dernière
+lettre, Entrée tout de suite) ; plus de 2e champ « Filtrer ce tableau »
+sur le tableau des réseaux. Sans JavaScript, un bouton « Chercher »
+reste.
+
+### 252.5 IPAM et Schéma : trait au lieu du chiffre coloré
+Les cases « Inconnues », « Conflits » et celles du Schéma ont un trait
+coloré à gauche, comme les autres pages ; le chiffre reste noir.
+
+### 252.6 Modèles : « 3 détectées »
+Au lieu de « ★ 3 » : texte clair, traduit.
+
+### 252.7 Fiche d'une machine : « partition / »
+Le détail du disque le plus plein dit « partition / · 33,0 Go libres »
+au lieu de « / · 33,0 Go libres ».
+
+### 252.8 Compte : bouton court
+« Changer » (mot de passe, langue) n'est plus étiré sur toute la largeur.
+
+### 252.9 Choix
+| Choix | Pourquoi |
+|---|---|
+| Pastilles par le CSS seul | même gabarit pour ordinateur et téléphone ; rien à calculer côté serveur |
+| Textes courts en double (`masque-tel` / `seul-tel`) | quelques octets par page ; pas de JavaScript |
+| Recherche IPAM à la frappe | même script que les Sondes (§ 17) ; une requête par arrêt de frappe, pas par lettre |
+
+### 252.10 Coût
+- CSS : 357 618 → 360 553 octets (73 205 → 73 745 compressé, +0,5 Ko,
+  mis en cache). JS inchangé.
+- Serveur : rien de plus. Recherche IPAM : au plus une requête par
+  pause de 600 ms pendant la frappe (avant : une par clic).
+
+### 252.11 Menaces
+- Aucune nouvelle route, aucun droit en plus ; textes échappés par les
+  gabarits.
+- La recherche IPAM utilise la même route et les mêmes contrôles
+  qu'avant ; le délai de 600 ms évite une rafale de requêtes.
+
+### 252.12 Tests
+`TestRetouches252` (bouton court du compte, trait au lieu du chiffre
+coloré, « détectées », recherche IPAM, règles CSS des pastilles) ; suites
+existantes vertes (`go test ./internal/server/... ./internal/i18n/`,
+`go vet`).

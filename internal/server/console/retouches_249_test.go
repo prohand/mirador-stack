@@ -144,3 +144,42 @@ func TestRetouches251(t *testing.T) {
 		t.Error("20-phone-top-bar.js : l'en-tête des Logs doit avoir « ⋯ »")
 	}
 }
+
+// Quatrième série (SPEC § 252) : IPAM (une recherche, cases à trait),
+// Modèles (« détectées »), Mon compte, règles de la feuille de style.
+func TestRetouches252(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	if _, corps, _ := b.get(c, "/account"); !strings.Contains(corps, `<button class="bouton-court">Changer</button>`) {
+		t.Error("Mon compte : bouton « Changer » à la taille du texte attendu")
+	}
+	for _, f := range []string{"gabarits/pages/ipam.html", "gabarits/pages/schema.html", "gabarits/pages/modeles.html"} {
+		g, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(g)
+		if strings.Contains(s, `kpi-valeur{{if`) {
+			t.Errorf("%s : chiffre coloré dans une case (trait attendu)", f)
+		}
+		if strings.Contains(s, "★ {{.NbDetec}}") {
+			t.Errorf("%s : « ★ 3 » à remplacer par « 3 détectées »", f)
+		}
+	}
+	if g, _ := os.ReadFile("gabarits/pages/ipam.html"); !strings.Contains(string(g), `data-envoi-frappe></label><noscript>`) || !strings.Contains(string(g), `<table class="ipam-reseaux" data-sans-filtre>`) {
+		t.Error("IPAM : une seule recherche, dès la frappe, attendue")
+	}
+	css, err := os.ReadFile("statique/mirador.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, regle := range []string{".cases-etat > a.case-etat .s, .cases-etat > a.case-etat .barre-etat { display: none; }",
+		"form.pile > button.bouton-court { align-self: flex-start; }"} {
+		if n := strings.Count(string(css), regle); n != 1 {
+			t.Errorf("mirador.css : %q trouvé %d fois", regle, n)
+		}
+	}
+	if strings.Contains(string(css), ".kpi-valeur.attention {") {
+		t.Error("mirador.css : .kpi-valeur.attention ne sert plus")
+	}
+}

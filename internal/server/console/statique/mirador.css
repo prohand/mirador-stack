@@ -3289,8 +3289,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .ipam-site:first-of-type { margin-top: 4px; }
 /* Page IPAM : 5 cartes sur une ligne dès 1 000 px de contenu. */
 .kpis.kpis-serres { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-.kpi-valeur.attention { color: #B45309; }
-.kpi-valeur.erreur { color: var(--erreur, #E5484D); }
 .ipam-occ { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .ipam-occ .jauge { flex: 1; margin: 0; height: 6px; }
 .ipam-occ .jauge i { height: 6px; }
@@ -4173,3 +4171,38 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
 .reglages-securite .pile { display: flex; flex-direction: column; gap: 16px; }
 .reglages-securite .pile > label.case + small.aide { margin-top: -12px; }
 .reglages-securite .pile > label.case { margin: 0; }
+
+/* --- Retouches du 20/12, 4e série (SPEC § 252) ----------------------------------- */
+/* 252.1 Téléphone : cases de la vue d'ensemble, Machines, Conteneurs,
+   Applications, Santé, IPAM et Schéma en une ligne de pastilles « ● 7 En marche »,
+   comme Alertes, Sondes et Sauvegardes (§ 224.6). Le détail (kpi-bas) reste
+   dans la page ; pas en mode édition de la vue d'ensemble. */
+@media (max-width: 640px) {
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis), .cases-etat { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, .cases-etat > a.case-etat {
+    display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; min-height: 0;
+    border-radius: 999px; border: 1px solid var(--bord-doux); box-shadow: none; background: var(--carte); }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi::before, .cases-etat > a.case-etat::before {
+    content: ""; order: -3; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--bord); flex: none; }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi.kpi-erreur::before, .cases-etat > a.case-etat.erreur::before { background: var(--erreur); }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi.kpi-attention::before, .cases-etat > a.case-etat.attention::before { background: var(--attention-trait); }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-valeur,
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-valeur.moyen { order: -2; margin: 0; font-size: 15px; font-weight: 700; }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-valeur span { font-size: 12px; }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-tete { order: -1; gap: 0; font-size: 12.5px; color: var(--doux); margin: 0; }
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-tete .puce,
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .kpi-bas,
+  .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi .jauge { display: none; }
+  .cases-etat > a.case-etat b { order: -2; font-size: 15px; }
+  .cases-etat > a.case-etat b i { font-size: 12px; }
+  .cases-etat > a.case-etat small { order: -1; font-size: 12.5px; color: var(--doux); }
+  .cases-etat > a.case-etat .s, .cases-etat > a.case-etat .barre-etat { display: none; }
+  /* 252.3 Fiche machine : pastilles « à faire » plus petites (2 par ligne). */
+  .a-faire-machine .pastille, .a-faire-machine a.pastille { min-height: 28px; padding: 2px 9px; font-size: 12px; }
+}
+
+/* 252.5 Les cases de l'IPAM et du Schéma réseau portent le trait (kpi-erreur,
+   kpi-attention) ; le chiffre reste noir, comme partout. */
+
+/* 252.8 Bouton à la taille de son texte dans une pile de champs (Mon compte). */
+form.pile > button.bouton-court { align-self: flex-start; }

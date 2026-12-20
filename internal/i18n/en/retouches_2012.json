@@ -11,5 +11,8 @@
   "Éléments trouvés par l'agent ou modèles détectés, à valider": "Items found by the agent or detected templates, to be confirmed",
   "Collecteur %s": "Collector %s",
   "paquets": "packages",
-  "paquet": "package"
+  "paquet": "package",
+  "À redémarrer": "To restart",
+  "détectée(s)": "detected",
+  "partition %s": "partition %s"
 }
