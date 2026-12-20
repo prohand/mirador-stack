@@ -69,6 +69,7 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /applications", c.admin(c.postServices))
 	m.HandleFunc("POST /probes", c.admin(c.postSondes))
 	m.HandleFunc("POST /probes/{nom}/test", c.admin(c.postEssaiSonde))
+	m.HandleFunc("POST /probes/{nom}/trace", c.admin(c.postTraceSonde))
 	m.HandleFunc("GET /machines/{nom}/detail/{quoi}", c.limite(c.detailMachine))
 	m.HandleFunc("GET /machines/{nom}/live", c.limite(c.fluxDirect)) // relevés en direct (SPEC § 97)
 	m.HandleFunc("GET /machines/add", c.admin(c.pageAjouter))

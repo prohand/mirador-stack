@@ -4027,3 +4027,8 @@ html[data-formes] .cal-el.silence { border-left-style: dashed; }
 .failles-paquet summary::-webkit-details-marker { display: none; }
 .failles-paquet ul { margin: .4rem 0 0; padding-left: 1rem; font-size: .85rem; max-height: 16rem; overflow-y: auto; }
 .failles-paquet li { margin: .15rem 0; }
+
+/* Chemin réseau d'une sonde (SPEC § 248.8). */
+.chemin-reseau { margin: .3rem 0 .6rem; padding-left: 2.2rem; font-size: .9rem; }
+.chemin-reseau li { margin: .1rem 0; }
+.chemin-reseau li:last-child code { font-weight: 600; }

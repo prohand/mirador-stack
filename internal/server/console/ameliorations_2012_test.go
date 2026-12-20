@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Notes libres d'une machine (demande du 20/12, SPEC § 248.1) : écrites par
@@ -275,5 +277,67 @@ func TestFaillesPaquets(t *testing.T) {
 	var n int
 	if err := b.c.db.QueryRowContext(ctx, `SELECT count(*) FROM cve_paquets`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("décoché : %d lignes gardées (%v)", n, err)
+	}
+}
+
+// Chemin réseau d'une sonde (SPEC § 248.8) : dernière trace sur la fiche
+// (la plus récente des deux), bouton pour une sonde du serveur, refusé
+// pour une sonde de collecteur.
+func TestCheminSonde(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	m := b.h.maintenant()
+	ancienne, recente := itoa(m.Add(-3*time.Hour).Unix()), itoa(m.Add(-time.Hour).Unix())
+	saut := func(trace, n, adr string) []string {
+		return []string{"__name__", "mirador_sonde_trace_saut", "instance", "mirador-server", "job", "sondes", "sonde", "Site", "trace", trace, "saut", n, "adresse", adr}
+	}
+	b.metriquesSimulees(t, []serieTest{
+		{[]string{"__name__", "mirador_sonde_succes", "instance", "mirador-server", "sonde", "Site"}, constante(0)},
+		{[]string{"__name__", "mirador_sonde_trace_atteinte", "instance", "mirador-server", "job", "sondes", "sonde", "Site", "trace", ancienne}, constante(1)},
+		{saut(ancienne, "01", "192.0.2.99"), constante(0.001)},
+		{[]string{"__name__", "mirador_sonde_trace_atteinte", "instance", "mirador-server", "job", "sondes", "sonde", "Site", "trace", recente}, constante(0)},
+		{saut(recente, "01", "192.0.2.1"), constante(0.0004)},
+		{saut(recente, "02", "*"), constante(0)},
+		{saut(recente, "03", "198.51.100.7"), constante(0.023)},
+	})
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le) VALUES ('collecteur-lan', 'approuvee', 'collecteur', 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := flotte.EnregistrerSondes(ctx, b.c.db, []essais.Sonde{
+		{Nom: "Site", Type: essais.HTTP, Cible: "https://exemple.fr/", Depuis: "serveur"},
+		{Nom: "Lan", Type: essais.TCP, Cible: "192.168.1.5:22", Depuis: "collecteur-lan"},
+	}, "test", m); err != nil {
+		t.Fatal(err)
+	}
+	cl, _ := b.premierAdmin("admin", mdpAdmin)
+	_, page, _ := b.get(cl, "/probes/Site")
+	for _, attendu := range []string{`id="chemin"`, "cible pas atteinte", `<li value="1"><code>192.0.2.1</code> <small class="doux">0.4 ms</small>`,
+		`<li value="2"><span class="doux">*</span>`, "198.51.100.7", `action="/probes/Site/trace"`} {
+		if !strings.Contains(page, attendu) {
+			t.Errorf("fiche de la sonde : %q absent", attendu)
+		}
+	}
+	if strings.Contains(page, "192.0.2.99") {
+		t.Error("ancienne trace affichée")
+	}
+	b.post(cl, "/probes/Site/trace", url.Values{"csrf": {b.csrf(cl, "/probes/Site")}})
+	select {
+	case nom := <-flotte.TracesServeur():
+		if nom != "Site" {
+			t.Errorf("trace demandée pour %q", nom)
+		}
+	default:
+		t.Error("trace non demandée")
+	}
+	// Sonde d'un collecteur : pas de bouton, demande refusée.
+	_, page, _ = b.get(cl, "/probes/Lan")
+	if strings.Contains(page, `/probes/Lan/trace`) {
+		t.Error("bouton de trace pour une sonde de collecteur")
+	}
+	b.post(cl, "/probes/Lan/trace", url.Values{"csrf": {b.csrf(cl, "/probes/Lan")}})
+	select {
+	case <-flotte.TracesServeur():
+		t.Error("trace demandée pour une sonde de collecteur")
+	default:
 	}
 }

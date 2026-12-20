@@ -159,6 +159,22 @@ func OptionsSonde(maintenant <-chan struct{}) essais.Options {
 	return essais.Options{Refuser: interdites.LocaleOuLienLocal, Maintenant: maintenant}
 }
 
+// LotTrace : séries d'une trace (SPEC § 248.8) : job="sondes", sonde,
+// trace (heure), puis saut et adresse ; l'instance est posée par le serveur.
+func LotTrace(s essais.Sonde, tr essais.Trace, t time.Time) *metrics.Batch {
+	b := metrics.NewBatch(len(tr.Sauts)+2, []metrics.Label{metrics.L("job", "sondes"), metrics.L("sonde", s.Nom),
+		metrics.L("trace", essais.EtiquetteTrace(tr))})
+	b.Reset(t.UnixMilli())
+	for _, v := range essais.ValeursTrace(tr) {
+		ls := make([]metrics.Label, 0, len(v.Etiquettes))
+		for _, e := range v.Etiquettes {
+			ls = append(ls, metrics.L(e[0], e[1]))
+		}
+		b.Add(v.Nom, v.Valeur, ls...)
+	}
+	return b
+}
+
 // LotSonde : séries d'un essai (job="sondes", sonde, type, cible).
 func LotSonde(s essais.Sonde, r essais.Resultat, t time.Time) *metrics.Batch {
 	base := []metrics.Label{metrics.L("job", "sondes")}
