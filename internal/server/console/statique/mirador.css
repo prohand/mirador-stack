@@ -30,11 +30,15 @@
   --relief-3: 0 16px 48px rgba(17,24,39,.18), 0 2px 6px rgba(17,24,39,.06);
   --relief-barre: 0 1px 3px rgba(17,24,39,.05); --relief-menu: 4px 0 24px rgba(17,24,39,.10);
   --bord-carte: #F0F0F3;
+  /* Couleurs d'appoint (catégories, types de sonde) : contraste ≥ 4,5:1 sur
+     leur fond teinté, jour comme nuit (SPEC § 248.6, test de contraste). */
+  --c-rose: #9D174D; --c-violet: #6D28D9; --c-sarcelle: #115E59;
   --titres: "Inter", system-ui, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="clair"]) {
+    --c-rose: #F472B6; --c-violet: #A78BFA; --c-sarcelle: #2DD4BF;
     --fond: #0C0D10; --carte: #15161A; --survol: #1C1D22; --entete-table: #131418;
     --texte: #EDEDF0; --doux: #B4B4BC; --pale: #8E8E98; --bord: #26272D; --bord-doux: #1D1E23; --champ: #0F1013; --bord-champ: #34353C;
     --accent: #7C9BFF; --accent-texte: #97B0FF; --accent-fond: #1C2442; --sur-accent: #0C0D10; --sur-erreur: #0C0D10;
@@ -48,6 +52,7 @@
   }
 }
 :root[data-theme="sombre"] {
+    --c-rose: #F472B6; --c-violet: #A78BFA; --c-sarcelle: #2DD4BF;
     --fond: #0C0D10; --carte: #15161A; --survol: #1C1D22; --entete-table: #131418;
     --texte: #EDEDF0; --doux: #B4B4BC; --pale: #8E8E98; --bord: #26272D; --bord-doux: #1D1E23; --champ: #0F1013; --bord-champ: #34353C;
     --accent: #7C9BFF; --accent-texte: #97B0FF; --accent-fond: #1C2442; --sur-accent: #0C0D10; --sur-erreur: #0C0D10;
@@ -267,7 +272,7 @@ body.seule::before { content: ""; position: fixed; inset: 0; pointer-events: non
 .carte-seule a { color: var(--accent-texte); }
 .carte-seule pre, .carte-seule code { background: #0D1222; color: #D5DAE8; border-color: var(--bord-champ); }
 .carte-seule img { background: #FFFFFF; padding: 10px; border-radius: 12px; }
-.connexion-pied { position: relative; margin: 0; padding: 0 16px max(24px, env(safe-area-inset-bottom)); text-align: center; color: #6F7891; font-size: 13px; }
+.connexion-pied { position: relative; margin: 0; padding: 0 16px max(24px, env(safe-area-inset-bottom)); text-align: center; color: #8890A6; font-size: 13px; }
 .champ-icone { position: relative; display: block; margin-top: 6px; }
 .champ-icone svg { position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); fill: none; stroke: var(--pale); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .champ-icone input { width: 100%; padding-left: 40px; box-sizing: border-box; }
@@ -635,9 +640,9 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 .cat-audit { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
   background: var(--survol); color: var(--doux); }
 .cat-audit.securite { background: var(--erreur-fond); color: var(--erreur); }
-.cat-audit.comptes { background: color-mix(in srgb, #db2777 15%, transparent); color: #db2777; }
+.cat-audit.comptes { background: color-mix(in srgb, var(--c-rose) 15%, transparent); color: var(--c-rose); }
 .cat-audit.machines, .cat-audit.maj { background: var(--info-fond); color: var(--info); }
-.cat-audit.modeles { background: color-mix(in srgb, #7c3aed 15%, transparent); color: #8b5cf6; }
+.cat-audit.modeles { background: color-mix(in srgb, var(--c-violet) 15%, transparent); color: var(--c-violet); }
 .cat-audit.regles, .cat-audit.alertes { background: var(--attention-fond); color: var(--attention); }
 .cat-audit.notif { background: var(--ok-fond); color: var(--ok); }
 .diff-audit { margin-top: 3px; font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--doux); }
@@ -1589,8 +1594,8 @@ table.changements td:last-child { overflow-wrap: anywhere; }
 }
 .type-sonde { display: inline-flex; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .type-http { background: var(--info-fond); color: var(--info); }
-.type-tcp { background: rgba(105, 65, 198, .12); color: #7F56D9; }
-.type-ping { background: rgba(14, 122, 107, .12); color: #0E9384; }
+.type-tcp { background: color-mix(in srgb, var(--c-violet) 12%, transparent); color: var(--c-violet); }
+.type-ping { background: color-mix(in srgb, var(--c-sarcelle) 12%, transparent); color: var(--c-sarcelle); }
 .type-dns { background: var(--attention-fond); color: var(--attention); }
 tr.ligne-sonde.ok > td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
 tr.ligne-sonde.lente > td:first-child { box-shadow: inset 4px 0 0 var(--attention-trait); }
@@ -3997,3 +4002,21 @@ p.sous .cal-el { display: inline-block; }
   .cal-jour { min-height: 0; }
   .cal-jour:not(:has(.cal-el)) { display: none; }
 }
+
+/* Formes en plus des couleurs (Mon compte, SPEC § 248.6) : un signe devant
+   chaque état coloré (✓ bon, ▲ attention, ✕ erreur, ● info), et des barres
+   de frise distinguées par leur contour. Signe décoratif : le texte de la
+   pastille dit déjà l'état aux lecteurs d'écran. */
+html[data-formes] .pastille.ok::before { content: "✓"; }
+html[data-formes] .pastille.attention::before, html[data-formes] .pastille.warning::before { content: "▲"; font-size: .85em; }
+html[data-formes] .pastille.erreur::before, html[data-formes] .pastille.critical::before { content: "✕"; }
+html[data-formes] .pastille.info::before { content: "●"; font-size: .8em; }
+html[data-formes] .point.ok, html[data-formes] .point.erreur, html[data-formes] .point-gravite.critical, html[data-formes] .point-gravite.warning { width: auto; height: auto; background: none; border-radius: 0; line-height: 1; font-size: 11px; font-weight: 700; }
+html[data-formes] .point.ok::before { content: "✓"; color: var(--ok); }
+html[data-formes] .point.erreur::before, html[data-formes] .point-gravite.critical::before { content: "✕"; color: var(--erreur); }
+html[data-formes] .point-gravite.warning::before { content: "▲"; color: var(--attention); }
+html[data-formes] .resume-alertes .tuile.critique small::before { content: "✕ "; color: var(--erreur); }
+html[data-formes] .resume-alertes .tuile.avert small::before { content: "▲ "; color: var(--attention); }
+html[data-formes] .frise-barres rect.g-critical { stroke: var(--texte); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+html[data-formes] .frise-barres rect.g-warning { stroke: var(--texte); stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+html[data-formes] .cal-el.silence { border-left-style: dashed; }

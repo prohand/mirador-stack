@@ -13,6 +13,13 @@
 <p class="aide"><small class="aide">{{t "Les messages envoyés (Telegram, e-mails…) ont leur propre langue, réglée par un administrateur dans Réglages › Interface."}}</small></p>
 </section>
 
+{{/* Accessibilité (SPEC § 248.6) : signes en plus des couleurs. */}}<section class="carte" id="formes">
+<h2>{{t "Couleurs et formes"}}</h2>
+<form method="post" action="/account/shapes" class="pile">{{template "csrf" .CSRF}}
+<label class="case"><input type="checkbox" name="formes" value="1"{{if .D.U.Formes}} checked{{end}}> {{t "Ajouter un signe aux couleurs d'état : ✓ bon, ▲ attention, ✕ erreur (utile si l'on distingue mal le rouge du vert)"}}</label>
+<div class="ligne"><button class="secondaire">{{t "Enregistrer"}}</button> <span class="exemple-formes"><span class="pastille ok">OK</span> <span class="pastille attention">{{t "Avertissement"}}</span> <span class="pastille erreur">{{t "Critique"}}</span></span></div></form>
+</section>
+
 {{if and .Admin (not .ModeAdmin)}}<section class="carte" id="mode-admin">
 <h2>{{t "Mode administration"}}</h2>
 <p>{{t "Fermé : le code 2FA est demandé pour chaque action protégée. Ouvert, il n'est plus demandé pendant quelques minutes (sauf pour la sécurité des comptes)."}}</p>

@@ -110,7 +110,8 @@ func TestOngletCollecte(t *testing.T) {
 			t.Errorf("page du collecteur : %q absent", attendu)
 		}
 	}
-	if strings.Contains(page, "<textarea") {
+	// Seule zone de texte permise : les notes libres de la machine (SPEC § 248.1).
+	if strings.Count(page, "<textarea") != strings.Count(page, `<textarea name="notes"`) {
 		t.Error("zone de texte encore présente")
 	}
 }
