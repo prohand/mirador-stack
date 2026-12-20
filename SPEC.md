@@ -19115,3 +19115,110 @@ Chaque apparence passe le même test de contraste que la classique
 inconnue refusée, retour à Classique, règles CSS présentes),
 `TestContrastesApparences` ; suites existantes vertes
 (`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+## 254. Schéma réseau plus lisible (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « pour les schémas réseau regarde ce que tu peux améliorer en te
+basant sur https://github.com/levi-xy/vantage », puis « fais 1 à 8 / tout
+auto / donne une maquette » et « valide code tout avec couleur auto ».
+vantage (licence MIT) : inspiration seulement (idées vues sur ses
+captures), aucun code repris. Tout est placé et coloré tout seul : rien à
+régler.
+
+### 254.1 Couleur par VLAN et panneau « Réseaux »
+- Les VLAN connus (IPAM et ports des switchs) sont triés ; leur rang
+  donne une couleur parmi 6 (`vl0` à `vl5`), la même dans toutes les vues.
+  Les couleurs évitent le bleu (sélection), le vert, l'orange et le rouge
+  (états). Au-delà de 6 VLAN, les couleurs reviennent.
+- Vue logique : cadre du sous-réseau bordé et coiffé d'une bande à la
+  couleur de son VLAN ; descente du câble à la même couleur.
+- Panneau « RÉSEAUX » sous le schéma (dans le SVG : il part avec les
+  exports) : couleur, « VLAN 10 · Maison », sous-réseau ; ligne « trunk »
+  s'il y en a. Pas de panneau dans l'onglet Débits ni dans Hébergement.
+- Un seul VLAN sur les câbles et pas de trunk : pas de couleur (rien à
+  distinguer).
+
+### 254.2 Épaisseur du câble selon la vitesse
+100 M, 1 G, 2,5 G (jusqu'à 10 G exclu), 10 G et plus : 4 épaisseurs
+(classes `v100`, `v1g`, `v25g`, `v10g`). Vitesse inconnue : trait normal.
+
+### 254.3 Machine sans nouvelles
+Machine approuvée muette depuis plus de 5 min (même règle que la liste des
+machines) : boîte, puce et câble en rouge pointillé, sous-titre
+« sans nouvelles » ; elle compte comme alerte dans les totaux du schéma.
+
+### 254.4 Vue Hébergement
+Machines sans VM ni conteneur : point d'état et adresse IP sur chaque
+puce, 4 par ligne.
+
+### 254.5 IP et charge sur les boîtes
+- Adresse IP en police à chasse fixe (IPv4 d'abord, la plus récente de
+  l'IPAM ; sinon celle relevée sur l'appareil).
+- Barres CPU et MEM (dernière mesure) sur les machines du parc et les VM
+  et conteneurs en marche : orange à 75 %, rouge à 90 %.
+  Invité Proxmox : `rate(cpu)` / cœurs vu par l'hyperviseur ; à défaut,
+  la mesure de l'agent qui tourne dedans.
+
+### 254.6 Façade du switch
+Dans le volet d'un switch relevé en SNMP (sauf onglet Débits) : ses ports
+physiques (au plus 96) comme sur la face avant, impairs en haut, pairs en
+bas. Couleur : trunk (gris), accès (couleur du VLAN), allumé, éteint
+(`ifOperStatus`, sinon allumé si un câble connu y arrive), appareil sans
+nouvelles (rouge). Bulle d'aide : port, VLAN, vitesse, appareil branché.
+
+### 254.7 VLAN des ports (Q-BRIDGE)
+`mirador-collector` lit en plus, sur les switchs déjà relevés :
+`dot1qPvid` (VLAN non tagué de chaque port) et `dot1qVlanStaticEgressPorts`
+/ `UntaggedPorts` (nombre de VLAN tagués par port). Séries envoyées :
+`mirador_topo_port_vlan{ifIndex,ifName,vlan}` et
+`mirador_topo_port_tagues{ifIndex,ifName}` (seulement si au moins un VLAN
+tagué : trunk). Un switch sans Q-BRIDGE ne donne rien : câbles sans
+couleur, comme avant. Le câble prend la couleur du VLAN de son port
+d'accès ; un port tagué en fait un trunk (gris).
+
+### 254.8 Fond et boîtes
+Fond quadrillé à points (CSS, rien dans le SVG) ; boîte avec onglet de
+titre (icône, nom, point d'état) ; le cercle derrière l'icône est retiré.
+
+### 254.9 Choix
+| Choix | Pourquoi |
+|---|---|
+| Couleur choisie par le rang du VLAN | rien à régler ; même VLAN = même couleur dans toutes les vues |
+| Classes CSS seulement (`vlX`, `v1g`, `muette`…) | CSP inchangée (pas de `style=`) ; couleurs de nuit et des apparences par variables |
+| Panneau dans le SVG | il part avec les exports SVG, PNG |
+| Q-BRIDGE (MIB standard) | lu par la plupart des switchs gérés ; 3 parcours en plus sur des tables déjà petites |
+| Charge lue seulement pour Physique et Hébergement | pas de requête en plus pour la vue logique |
+
+### 254.10 Coût
+- Collecteur : relevé d'un switch de 48 ports et 4 VLAN 3,38 → 3,93 ms,
+  1 994 → 2 010 Kio alloués, 1 137 → 1 221 séries (+84 séries par switch
+  de 48 ports).
+- Serveur, par page : 2 requêtes instantanées pour les charges (Physique,
+  Hébergement), 1 pour les VLAN des ports, 2 pour les VLAN dans la vue
+  physique, 1 `ifOperStatus` à l'ouverture du volet d'un switch. Démo :
+  Physique 2,6 ms, Logique 2,0 ms, Hébergement 2,8 ms, volet du switch
+  2,8 ms (moyenne de 20 appels, base locale) ; RSS du serveur de démo
+  136 Mio (inchangé à la mesure près).
+- CSS : 390 626 → 396 121 octets (78 729 → 79 894 compressé, +1,2 Ko,
+  mis en cache). JS inchangé. Page Physique de la démo : 35 Ko.
+
+### 254.11 Menaces
+- Lecture seule : aucune commande envoyée aux switchs ni aux agents ;
+  Q-BRIDGE est lu avec la communauté ou le compte SNMP déjà configuré.
+- Rien de nouveau n'est montré hors des personnes qui voient déjà le
+  schéma : VLAN, IP et charge étaient déjà lisibles dans l'IPAM, la page
+  des machines et les métriques. Comptes limités à un site : même filtre
+  que le reste du schéma.
+- Données venant du réseau (nom de port, n° de VLAN) : VLAN converti en
+  nombre et borné à 1–4094 ; textes échappés par le gabarit ; façade
+  bornée à 96 ports.
+
+### 254.12 Tests
+`TestPaletteVLAN`, `TestClasseVitesse`, `TestNoterMuettes`,
+`TestNoterVLANs` (un seul VLAN, trunk, classes du câble),
+`TestBarresCharge`, `TestPuceEtat`, `TestPanneauReseaux`,
+`TestSchemaPhysiqueVLAN` (panneau, trunk, VLAN, muette, façade, pas de
+`style=`, rien dans Débits), `TestSchemaLogiqueVLAN` (cadre teinté,
+export SVG), relevé Q-BRIDGE dans `topologie_test.go` ; suites existantes
+vertes (`go test ./internal/server/... ./internal/collecteur/...
+./internal/i18n/`, `go vet`, `gofmt`).

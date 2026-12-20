@@ -17,11 +17,13 @@ import (
 
 const (
 	schemaLargeur = 940.0
-	hNoeud        = 48.0 // hauteur d'un nœud (hôte, site)
+	hNoeud        = 56.0 // hauteur d'un nœud (hôte, site) : onglet, ligne, barres
 	hFeuille      = 34.0 // hauteur d'une feuille (VM, conteneur)
 	pasFeuille    = 42.0 // d'une feuille à la suivante
-	hPuce         = 22.0
-	pasPuce       = 27.0
+	// hFeuilleBarres : feuille avec ses barres CPU et mémoire.
+	hFeuilleBarres = 48.0
+	hPuce          = 22.0
+	pasPuce        = 27.0
 )
 
 // dessinSchema : tout ce que le gabarit dessine, dans l'ordre (les liens
@@ -36,7 +38,8 @@ type dessinSchema struct {
 	Groupes []groupeDessin
 	Noeuds  []noeudDessin
 	Puces   []puceDessin
-	Textes  []texteDessin // petites étiquettes (ports et vitesse d'un lien)
+	Textes  []texteDessin  // petites étiquettes (ports et vitesse d'un lien)
+	Panneau *panneauDessin // couleurs des VLAN (SPEC § 254.1), nil : aucun
 }
 
 // texteDessin : petit texte posé sur le dessin.
@@ -82,6 +85,15 @@ type cadreDessin struct {
 	Titre, Sous, Pct   string
 	JaugePct           int // -1 : pas de jauge (IPv6, adresses publiques)
 	Classe, Lien, Aide string
+	// Couleur : classe de la couleur du VLAN (vl0…, SPEC § 254.1) : bande en
+	// haut du cadre et bord teinté ; "" : sans VLAN.
+	Couleur string
+}
+
+// Bande : bande de couleur en haut du cadre (coins du haut arrondis).
+func (c cadreDessin) Bande() string {
+	x, y, l := c.X+0.5, c.Y+0.5, c.L-1
+	return fmt.Sprintf("M%.1f %.1fa9.5 9.5 0 0 1 9.5 -9.5H%.1fa9.5 9.5 0 0 1 9.5 9.5V%.1fH%.1fZ", x, y+9.5, x+l-9.5, y+5, x)
 }
 
 func (c cadreDessin) TX() float64     { return c.X + 12 }
@@ -105,52 +117,82 @@ type groupeDessin struct {
 func (g groupeDessin) TX() float64 { return g.X + 12 }
 func (g groupeDessin) TY() float64 { return g.Y + 17 }
 
-// noeudDessin : un nœud (site, hôte) ou une feuille (VM, conteneur) si Petit.
+// noeudDessin : un nœud (site, hôte, switch) ou une feuille (VM,
+// conteneur) si Petit. Forme reprise de l'idée de vantage (SPEC § 254.8) :
+// un onglet de titre (icône, nom, point d'état), puis l'adresse IP et le
+// sous-titre, puis les barres CPU et mémoire quand elles sont connues.
 type noeudDessin struct {
 	X, Y, L, H    float64
 	Icone         string // symbole du menu (#i-…)
 	Nom, Sous     string
+	IP            string // adresse (police à chasse fixe) ; "" : aucune
 	Aide          string // texte complet au survol
 	Point, Classe string // point : ok, att, err, gris, "" ; classe : choisi, panne, arret
 	Lien          string
 	Petit         bool
+	Barres        []barreDessin
+	sousComplet   string // sous-titre avant coupe
 }
 
-func (n noeudDessin) rayon() float64 {
+// hTete : hauteur de l'onglet de titre.
+func (n noeudDessin) hTete() float64 {
 	if n.Petit {
-		return 11
+		return 18
+	}
+	return 22
+}
+
+// Tete : contour de l'onglet (coins du haut arrondis comme la boîte).
+func (n noeudDessin) Tete() string {
+	r := 10.0
+	if n.Petit {
+		r = 8
+	}
+	x, y, l, h := n.X+0.6, n.Y+0.6, n.L-1.2, n.hTete()
+	return fmt.Sprintf("M%.1f %.1fV%.1fa%.1f %.1f 0 0 1 %.1f %.1fH%.1fa%.1f %.1f 0 0 1 %.1f %.1fV%.1fZ",
+		x, y+h, y+r, r, r, r, -r, x+l-r, r, r, r, r, y+h)
+}
+
+// UX, UY, UL : place de l'icône dans l'onglet.
+func (n noeudDessin) UL() float64 {
+	if n.Petit {
+		return 12
 	}
 	return 14
 }
+func (n noeudDessin) UX() float64 { return n.X + 8 }
+func (n noeudDessin) UY() float64 { return n.Y + (n.hTete()-n.UL())/2 }
 
-// CX, CY : centre de la pastille de l'icône.
-func (n noeudDessin) CX() float64 { return n.X + 8 + n.rayon() }
-func (n noeudDessin) CY() float64 { return n.Y + n.H/2 }
-func (n noeudDessin) R() float64  { return n.rayon() }
-
-// UX, UY, UL : place du symbole dans la pastille.
-func (n noeudDessin) UL() float64 { return n.rayon() * 1.15 }
-func (n noeudDessin) UX() float64 { return n.CX() - n.UL()/2 }
-func (n noeudDessin) UY() float64 { return n.CY() - n.UL()/2 }
-
-// TX : début des textes ; NomY, SousY : leurs lignes de base.
-func (n noeudDessin) TX() float64 { return n.CX() + n.rayon() + 8 }
+// TX : début du nom ; NomY : sa ligne de base.
+func (n noeudDessin) TX() float64 { return n.UX() + n.UL() + 6 }
 func (n noeudDessin) NomY() float64 {
 	if n.Petit {
-		return n.Y + 15
+		return n.Y + 13
 	}
-	return n.Y + n.H/2 - 3
-}
-func (n noeudDessin) SousY() float64 {
-	if n.Petit {
-		return n.Y + 27
-	}
-	return n.Y + n.H/2 + 12
+	return n.Y + 15.5
 }
 
-// PX, PY, PR : point d'état (coin haut droit).
+// LX, LY : ligne sous l'onglet (adresse IP puis sous-titre).
+func (n noeudDessin) LX() float64 { return n.X + 10 }
+func (n noeudDessin) LY() float64 {
+	corps := n.H - n.hTete()
+	if len(n.Barres) > 0 {
+		corps -= 14
+	}
+	return n.Y + n.hTete() + corps/2 + 3.5
+}
+
+// SX : début du sous-titre (après l'adresse IP).
+func (n noeudDessin) SX() float64 {
+	if n.IP == "" {
+		return n.LX()
+	}
+	return n.LX() + largeurMono(n.IP, tailleIP(n.Petit)) + 8
+}
+
+// PX, PY, PR : point d'état (dans l'onglet, à droite).
 func (n noeudDessin) PX() float64 { return n.X + n.L - 11 }
-func (n noeudDessin) PY() float64 { return n.Y + 11 }
+func (n noeudDessin) PY() float64 { return n.Y + n.hTete()/2 }
 func (n noeudDessin) PR() float64 {
 	if n.Petit {
 		return 3.8
@@ -158,13 +200,37 @@ func (n noeudDessin) PR() float64 {
 	return 4.5
 }
 
+// tailleIP : taille de la police des adresses.
+func tailleIP(petit bool) float64 {
+	if petit {
+		return 9.5
+	}
+	return 10
+}
+
+// largeurMono : largeur d'un texte en police à chasse fixe.
+func largeurMono(s string, taille float64) float64 {
+	return float64(utf8.RuneCountInString(s)) * taille * 0.6
+}
+
 // puceDessin : une ligne courte (adresse, conteneur) : nom à gauche, fin à droite.
 type puceDessin struct {
 	X, Y, L                      float64
 	Nom, Fin, Aide, Classe, Lien string
+	// Point : point d'état à gauche (ok, att, err, gris ; "" : aucun) ;
+	// Mono : la fin est une adresse (police à chasse fixe, SPEC § 254.5).
+	Point string
+	Mono  bool
 }
 
-func (p puceDessin) TX() float64 { return p.X + 9 }
+func (p puceDessin) TX() float64 {
+	if p.Point != "" {
+		return p.X + 19
+	}
+	return p.X + 9
+}
+func (p puceDessin) PX() float64 { return p.X + 10 }
+func (p puceDessin) PY() float64 { return p.Y + hPuce/2 }
 func (p puceDessin) TY() float64 { return p.Y + 15 }
 func (p puceDessin) FX() float64 { return p.X + p.L - 9 }
 func (p puceDessin) H() float64  { return hPuce }
@@ -190,24 +256,73 @@ func largeurTexte(s string, taille float64) float64 {
 // noeud : un nœud ou une feuille, textes coupés à sa largeur.
 func noeud(x, y, l float64, petit bool, icone, nom, sous, point, classe, lien string) noeudDessin {
 	n := noeudDessin{X: x, Y: y, L: l, H: hNoeud, Icone: icone, Point: point, Classe: classe, Lien: lien, Petit: petit}
-	tNom, tSous := 12.5, 10.5
+	tNom := 12.5
 	if petit {
-		n.H, tNom, tSous = hFeuille, 11.5, 10
+		n.H, tNom = hFeuille, 11.5
 	}
 	place := x + l - n.TX() - 16 // le point d'état à droite
 	n.Nom = abreger(nom, int(place/(tNom*0.6)))
-	n.Sous = abreger(sous, int(place/(tSous*0.56)))
 	n.Aide = nom
 	if sous != "" {
 		n.Aide += " — " + sous
 	}
+	n.Sous, n.sousComplet = sous, sous
+	n.couperSous()
 	return n
+}
+
+// couperSous : sous-titre coupé à la place laissée par l'adresse IP.
+func (n *noeudDessin) couperSous() {
+	tSous := 10.5
+	if n.Petit {
+		tSous = 10
+	}
+	n.Sous = abreger(n.Sous, int((n.X+n.L-10-n.SX())/(tSous*0.56)))
+}
+
+// completer : adresse IP et barres CPU et mémoire (SPEC § 254.5). Une
+// feuille avec des barres est plus haute (hFeuilleBarres).
+func (n *noeudDessin) completer(ip string, ch chargeMachine, aCharge bool) {
+	if ip != "" && largeurMono(ip, tailleIP(n.Petit)) < n.L-40 {
+		n.IP = ip
+		n.Aide += " — " + ip
+	}
+	n.Sous = n.sousComplet
+	if aCharge {
+		if n.Petit {
+			n.H = hFeuilleBarres
+		}
+		n.Barres = barres(n.X, n.Y+n.H-6, n.L, ch)
+		if len(n.Barres) == 0 && n.Petit {
+			n.H = hFeuille
+		}
+	}
+	n.couperSous()
 }
 
 // puce : une puce, nom coupé pour laisser la place à la fin.
 func puce(x, y, l float64, nom, fin, classe, lien string) puceDessin {
 	place := l - 18 - largeurTexte(fin, 11) - 8
 	p := puceDessin{X: x, Y: y, L: l, Nom: abreger(nom, int(place/(11*0.6))), Fin: fin, Classe: classe, Lien: lien, Aide: nom}
+	if fin != "" {
+		p.Aide += " " + fin
+	}
+	return p
+}
+
+// puceEtat : puce d'une machine avec son point d'état et son adresse
+// à droite (SPEC § 254.4) ; fin : texte à la place de l'adresse ("" :
+// l'adresse).
+func puceEtat(x, y, l float64, nom, fin, point, ip, classe, lien string) puceDessin {
+	mono := false
+	if fin == "" && ip != "" {
+		fin, mono = ip, true
+	}
+	place := l - 28 - largeurTexte(fin, 11) - 8
+	if mono {
+		place = l - 28 - largeurMono(fin, 10) - 8
+	}
+	p := puceDessin{X: x, Y: y, L: l, Nom: abreger(nom, int(place/(11*0.6))), Fin: fin, Classe: classe, Lien: lien, Aide: nom, Point: point, Mono: mono}
 	if fin != "" {
 		p.Aide += " " + fin
 	}

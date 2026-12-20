@@ -527,7 +527,8 @@ func TestSchemaReseauDebits(t *testing.T) {
 		"ge-0/0/2 → p1 · ↓ 48 M ↑ 6 M",     // lien entre switchs
 		"ge-0/0/4 · ↓ 870 M ↑ 25 M · 87 %", // switch non géré saturé
 		"p8 · ↓ 610 M ↑ 20 M · 61 %",       // borne UniFi chargée
-		`class="sr-lien deduit occ-r"`, `class="sr-lien occ-o"`, `class="sr-lien occ-v"`,
+		// Couleur selon l'occupation, épaisseur selon la vitesse (SPEC § 254.2).
+		`class="sr-lien deduit occ-r v1g"`, `class="sr-lien occ-o v1g"`, `class="sr-lien occ-v`,
 		">↓ 45 M ↑ 4 M<", // nas par sa carte (docker0 ignorée)
 		"Liens saturés", "Liens chargés", "Plus gros débit",
 		"Liens les plus chargés", // volet sans choix

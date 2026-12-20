@@ -4041,6 +4041,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : choisir chaque apparence dans Mon compte,
   en jour et en nuit, sur ordinateur et téléphone.
 
+## Schéma réseau plus lisible (SPEC § 254) **[À valider]**
+
+- Couleur de chaque VLAN choisie toute seule (6 couleurs), cadres teintés,
+  panneau « Réseaux » sous le schéma (part avec les exports).
+- Câbles : épaisseur selon la vitesse, couleur du VLAN du port, trunk en
+  gris ; machine sans nouvelles en rouge pointillé.
+- Boîtes : onglet de titre, IP en chasse fixe, barres CPU et mémoire ;
+  façade du switch dans son volet ; fond quadrillé.
+- `mirador-collector` : VLAN des ports par Q-BRIDGE (+84 séries pour un
+  switch de 48 ports, +0,55 ms par relevé).
+- Mesures : pages du schéma 2 à 3 ms sur la démo, CSS +1,2 Ko compressé,
+  JS inchangé. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : la couleur des câbles a besoin du
+  collecteur mis à jour et d'un switch qui répond à Q-BRIDGE ; regarder
+  les vues Physique, Logique et Hébergement, et le volet d'un switch.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

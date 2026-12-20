@@ -196,5 +196,19 @@
   "accès Internet direct": "direct Internet access",
   "hôte de VM": "VM host",
   "hôte des VM (vue Hébergement)": "host of the VMs (Hosting view)",
-  "donner le nom « %s » à son adresse côté LAN dans l'IPAM (ou en alias dans UniFi) pour le relier à son switch": "give the name “%s” to its LAN-side address in the IPAM (or as an alias in UniFi) to link it to its switch"
+  "donner le nom « %s » à son adresse côté LAN dans l'IPAM (ou en alias dans UniFi) pour le relier à son switch": "give the name “%s” to its LAN-side address in the IPAM (or as an alias in UniFi) to link it to its switch",
+  "Façade": "Front panel",
+  "Ports du switch": "Switch ports",
+  "RÉSEAUX": "NETWORKS",
+  "accès (couleur du VLAN)": "access (VLAN color)",
+  "allumé": "up",
+  "appareil sans nouvelles": "device not reporting",
+  "barres : processeur et mémoire (dernière mesure)": "bars: CPU and memory (last reading)",
+  "couleur : VLAN du port": "color: port VLAN",
+  "couleur = VLAN": "color = VLAN",
+  "gris : trunk": "gray: trunk",
+  "sans nouvelles": "not reporting",
+  "trunk": "trunk",
+  "trunk : plusieurs VLAN": "trunk: several VLANs",
+  "épaisseur = vitesse :": "thickness = speed:"
 }

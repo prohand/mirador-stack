@@ -218,7 +218,7 @@ var ressourcesSVG = sync.OnceValues(func() (string, map[string]string) {
 		}
 	}
 	// Règles du dessin (une par ligne dans la feuille), sans survol.
-	prefixes := []string{".sr-lien", ".sr-texte", ".sr-nuage", ".sr-zone", ".sr-groupe", ".sr-noeud", ".sr-point", ".sr-cadre", ".sr-puce"}
+	prefixes := []string{".sr-lien", ".sr-texte", ".sr-nuage", ".sr-zone", ".sr-groupe", ".sr-noeud", ".sr-point", ".sr-cadre", ".sr-puce", ".sr-panneau"}
 	for _, l := range lignes {
 		for _, p := range prefixes {
 			if strings.HasPrefix(l, p) && !strings.Contains(l, ":hover") && !strings.Contains(l, ":focus") {

@@ -255,6 +255,22 @@ func TestDemoInterface(t *testing.T) {
 			}
 			// VM oubliée (SPEC § 95).
 			mk("mirador_pve_invite_sans_sauvegarde", un, "id", "105", "type", "qemu", "nom", "test-k8s")
+			// Invités de pve1 (vue Hébergement, barres CPU et mémoire, SPEC § 254.5).
+			for _, g := range []struct {
+				id, typ, nom string
+				marche       bool
+				coeurs, cpu  float64
+				mem, memMax  float64
+			}{{"101", "qemu", "vm-docker", true, 4, 0.9, 5.1, 8}, {"102", "lxc", "dhcp1", true, 1, 0.02, 0.2, 1},
+				{"103", "lxc", "unifi", true, 2, 0.14, 1.6, 2}, {"104", "qemu", "nextcloud", false, 2, 0, 0, 4}, {"105", "qemu", "test-k8s", false, 4, 0, 0, 8}} {
+				g := g
+				mk("mirador_pve_invite_info", un, "id", g.id, "type", g.typ, "nom", g.nom)
+				mk("mirador_pve_invite_en_marche", func(int) float64 { return map[bool]float64{true: 1}[g.marche] }, "id", g.id)
+				mk("mirador_pve_invite_coeurs", func(int) float64 { return g.coeurs }, "id", g.id)
+				mk("mirador_pve_invite_memoire_max_octets", func(int) float64 { return g.memMax * (1 << 30) }, "id", g.id)
+				mk("mirador_pve_invite_memoire_octets", func(int) float64 { return g.mem * (1 << 30) }, "id", g.id)
+				mk("mirador_pve_invite_cpu_secondes_total", func(k int) float64 { return float64(k) * 30 * g.cpu }, "id", g.id)
+			}
 			for i, d := range []string{"sda", "sdb", "nvme0"} {
 				mk("smartctl_device_smart_status", un, "device", d)
 				base := 36 + 6*float64(i) // nvme0 plus chaud, qui monte à la fin (alerte « Disque chaud »)
@@ -525,6 +541,44 @@ func TestDemoInterface(t *testing.T) {
 	serie(cst(1e10), "__name__", "raidTotalSize", "instance", "nas", "job", "snmp", "raidName", "Volume 1")
 	serie(un, "__name__", "mirador_adresse_info", "adresse", "192.168.1.10", "instance", "collecteur-lan", "interface", "eth0", "principale", "1")
 	serie(un, "__name__", "mirador_adresse_info", "adresse", "10.0.50.2", "instance", "collecteur-lan", "interface", "eth1", "principale", "0")
+	// Schéma réseau, vue physique (SPEC § 214.6 et § 254) : switch relevé en
+	// SNMP par le collecteur, voisins LLDP, VLAN des ports (Q-BRIDGE).
+	_, _ = s.db.Exec(`INSERT INTO machines(nom, statut, site, env, cree_le, vu_le) VALUES ('sw-coeur', 'approuvee', 'maison', 'reseau', ?, ?)`, now.Unix()-3600, now.Unix()-20)
+	_, _ = s.db.Exec(`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le, rattache_par)
+		SELECT e.id, c.id, ?, 'demo' FROM machines e, machines c WHERE e.nom = 'sw-coeur' AND c.nom = 'collecteur-lan'`, now.Unix())
+	_, _ = s.db.Exec(`UPDATE machines SET vu_le = ? WHERE nom = 'nas-backup'`, now.Add(-2*time.Hour).Unix()) // muette : rouge pointillé
+	sw := func(nom string, val func(k int) float64, etq ...string) {
+		serie(val, append([]string{"__name__", nom, "instance", "sw-coeur", "job", "snmp"}, etq...)...)
+	}
+	sw("up", un)
+	sw("mirador_topo_equipement_info", un, "chassis", "24:5a:4c:00:00:01", "nom", "sw-coeur", "description", "USW-Pro-16")
+	vitesses := map[int]float64{1: 2500, 2: 2500, 3: 1000, 4: 100, 7: 1000, 8: 1000, 17: 10000}
+	pvid := map[int]int{1: 1, 2: 10, 3: 10, 4: 30, 5: 10, 6: 10, 7: 1, 8: 1, 17: 1}
+	for i := 1; i <= 18; i++ {
+		n := strconv.Itoa(i)
+		sw("mirador_topo_port_info", un, "ifIndex", n, "ifName", "Port "+n, "alias", "", "type", "6", "mac", fmt.Sprintf("24:5a:4c:00:01:%02x", i))
+		sw("ifHighSpeed", cst(vitesses[i]), "ifIndex", n)
+		etat := 2.0
+		if vitesses[i] > 0 && i != 3 { // port 3 : nas-backup éteint
+			etat = 1
+		}
+		sw("ifOperStatus", cst(etat), "ifIndex", n)
+		if v := pvid[i]; v > 0 {
+			sw("mirador_topo_port_vlan", un, "ifIndex", n, "ifName", "Port "+n, "vlan", strconv.Itoa(v))
+		}
+		if i == 1 || i == 7 || i == 8 || i == 17 {
+			sw("mirador_topo_port_tagues", cst(3), "ifIndex", n, "ifName", "Port "+n)
+		}
+	}
+	for _, v := range []struct {
+		port, nom, chassis, portV, adresse string
+		caps                               float64
+	}{{"17", "fw", "fw", "igb1", "192.168.1.254", 2}, {"1", "pve1", "bc:24:11:00:00:01", "enp3s0", "", 16}, {"2", "nas", "00:11:32:00:00:07", "eth0", "", 16},
+		{"3", "nas-backup", "bc:24:11:00:00:05", "eth0", "", 16}, {"4", "imprimante", "00:1b:a9:00:00:30", "lan", "", 16},
+		{"7", "sw-salon", "24:5a:4c:00:00:02", "Port 1", "", 1}, {"8", "ap-bureau", "24:5a:4c:00:00:03", "eth0", "", 4}} {
+		sw("mirador_topo_voisin_info", cst(v.caps), "source", "lldp", "ifIndex", v.port, "ifName", "Port "+v.port, "chassis", v.chassis,
+			"port", v.portV, "port_desc", "", "nom", v.nom, "adresse", v.adresse)
+	}
 	_ = s.met.Ecrire(ctx, collecte)
 	_, _ = s.db.Exec(`INSERT INTO certificats_syslog(machine_id, csr, csr_recue_le, etape, etape_le, etape_jusqua)
 		SELECT id, 'demande', ?, 'propagation', ?, ? FROM machines WHERE nom = 'collecteur-lan'`, now.Add(-2*time.Minute).Unix(), now.Add(-30*time.Second).Unix(), now.Add(30*time.Second).Unix())
@@ -737,6 +791,15 @@ func TestDemoInterface(t *testing.T) {
 			x := msgs[k%len(msgs)]
 			_ = s.jx.Ecrire(ctx, []stockage.Ligne{{T: time.Now().UnixMilli(), Msg: x.msg,
 				Champs: map[string]string{"host": "vps-web", "unit": "nginx.service", "level": x.niveau, "job": "journal"}}})
+		}
+	}()
+	// Les machines « vivantes » donnent des nouvelles chaque minute, comme
+	// de vrais agents ; nas-backup et vm-docker restent muettes (SPEC § 254.3).
+	go func() {
+		for {
+			time.Sleep(time.Minute)
+			_, _ = s.db.Exec(`UPDATE machines SET vu_le = ? WHERE vu_le > ? AND nom NOT IN ('nas-backup', 'vm-docker')`,
+				time.Now().Unix(), time.Now().Add(-time.Hour).Unix())
 		}
 	}()
 	// Modèles de surveillance (SPEC § 24) : Linux pour le groupe « lan »
