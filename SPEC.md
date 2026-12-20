@@ -18906,3 +18906,75 @@ soulignés au survol.
 `TestAValiderAgentsSeulement250` (collecteur à 0, agent compté, lien
 `#surveillance-modeles`) ; `TestRetouches249` et suites existantes vertes
 (`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+## 251. Design : neuf retouches, 3e série (demande du 20/12) **[Fait le 20/12, à valider]**
+
+Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 9
+propositions (pages pas encore revues : Tâches, Applications, fiche d'un
+collecteur, Sécurité, Logs et recherches au téléphone).
+
+### 251.1 Fiche d'un collecteur
+L'en-tête disait « Agent 0.3.0 » : il dit « Collecteur 0.3.0 ».
+
+### 251.2 Tâches planifiées : cases à zéro
+« À l'heure » et « Tâches suivies » à 0 : bord neutre (classe `zero`,
+§ 249.7), plus de trait vert sur un 0.
+
+### 251.3 Téléphone : points des pastilles à zéro
+Une case à 0 devenue pastille (Sondes, Tâches…) a un point gris au lieu
+de vert ou orange.
+
+### 251.4 Tâches planifiées : trait selon l'état
+Plus de fond rose : trait rouge (échec, retard) ou orange (durée
+anormale), comme Sauvegardes (§ 250.2). Au téléphone, le trait est le
+bord de la carte ; correction au passage d'un 2e trait dans la 1re
+cellule (Sauvegardes et Tâches).
+
+### 251.5 Applications : liens des éléments
+Couleur des liens, sans soulignement, soulignés au survol (§ 249.11).
+
+### 251.6 Tâches planifiées : lignes moins hautes
+- Colonne « Tâche » plus large (22 em), « Attendue » sur 2 lignes au plus.
+- Description coupée à 2 lignes ; texte entier en info-bulle.
+- Repères (5 VM/CT, 1 en échec, 8,7 Go, destination, planning…) en une
+  ligne de texte séparée par « · » au lieu de 7 pastilles ; l'échec
+  reste en rouge.
+- Ligne « Sauvegardes des VM » : ~250 px → ~200 px de haut ; les autres
+  lignes 2 fois moins hautes en largeur ordinateur.
+
+### 251.7 Logs au téléphone
+« Direct » reste ; « Enregistrer la recherche » et « Exporter » passent
+derrière « ⋯ » (même script que § 249.3, boutons regroupés dans
+`.logs-tete > .actions`).
+
+### 251.8 Téléphone : recherches pleine largeur
+Champ de recherche (Sondes, Sauvegardes, Tâches, Règles) et liste
+« Toutes (154) » sur toute la largeur ; « Toutes / En problème » à parts
+égales (avant : vide d'un côté).
+
+### 251.9 Sécurité de l'interface
+16 px entre deux réglages (avant : l'aide d'un champ touchait le titre du
+suivant) ; l'aide d'une case reste collée à sa case.
+
+### 251.10 Choix
+| Choix | Pourquoi |
+|---|---|
+| Repères des tâches en texte | même information, 3 fois moins de place ; la couleur ne sert qu'à l'échec |
+| Description coupée par le CSS | le texte reste dans la page (info-bulle, lecteurs d'écran) ; rien à calculer côté serveur |
+| « ⋯ » des Logs par le même script | un seul comportement à maintenir ; ordinateur inchangé |
+
+### 251.11 Coût
+- CSS : 353 312 → 357 618 octets (72 313 → 73 205 compressé, +0,9 Ko,
+  mis en cache).
+- JS : +48 octets (un sélecteur).
+- Serveur : rien de plus (un test de type dans un gabarit). Aucune
+  requête, rien en mémoire ni sur disque.
+
+### 251.12 Menaces
+- Aucune nouvelle route, aucun droit en plus ; textes échappés par les
+  gabarits (description dans `title`, échappée comme attribut).
+
+### 251.13 Tests
+`TestRetouches251` (en-tête collecteur / agent, cases à zéro des tâches,
+en-tête des Logs, règles CSS et script) ; suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).

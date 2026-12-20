@@ -4002,6 +4002,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : la tuile du collecteur n'affiche plus
   « 1 à valider » après mise à jour du serveur.
 
+## Design : neuf retouches, 3e série (SPEC § 251) **[À valider]**
+
+- Fiche d'un collecteur : « Collecteur 0.3.0 » au lieu de « Agent ».
+- Tâches planifiées : trait coloré au lieu du fond rose, cases à 0
+  neutres, lignes moins hautes (repères en une ligne de texte).
+- Applications : liens comme ailleurs ; Sécurité : réglages aérés.
+- Téléphone : points gris à 0, « ⋯ » sur les Logs, recherches et choix
+  « Toutes / En problème » pleine largeur.
+- Mesures : CSS +0,9 Ko compressé (73,2 Ko), JS +48 octets ; serveur :
+  rien de plus. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : Tâches planifiées (ordinateur), Logs
+  et Sondes au téléphone.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

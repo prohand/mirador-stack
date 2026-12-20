@@ -8,5 +8,6 @@
   "Modèles fournis": "Built-in templates",
   "règles posées par les modèles de surveillance": "rules set by monitoring templates",
   "nom, état, machine liée…": "name, state, linked machine…",
-  "Éléments trouvés par l'agent ou modèles détectés, à valider": "Items found by the agent or detected templates, to be confirmed"
+  "Éléments trouvés par l'agent ou modèles détectés, à valider": "Items found by the agent or detected templates, to be confirmed",
+  "Collecteur %s": "Collector %s"
 }

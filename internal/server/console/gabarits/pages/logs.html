@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}
-<div class="logs-tete"><h1>{{t "Logs"}}</h1>
+<div class="logs-tete"><h1>{{t "Logs"}}</h1><div class="actions">{{/* boutons rangés derrière « ⋯ » au téléphone (SPEC § 251.7) */}}
 {{if not $d.Autour}}<button type="button" class="logs-direct" data-logs-direct="/logs/live?{{$d.Requete}}" data-logs-flux="/logs/stream?{{$d.Requete}}" aria-pressed="false" title="{{t "Nouvelles lignes dès qu'elles arrivent"}}"><i aria-hidden="true"></i><span>{{t "Direct"}}</span></button>
 {{with $d.Modif}}<details class="logs-menu" open><summary>★ {{tf "Modifier « %s »" .Nom}}</summary>
 <form method="post" action="/logs/searches" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="modifier"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="requete" value="{{$d.Requete}}">
@@ -9,7 +9,7 @@
 <label>{{t "Nom"}} <input name="nom" required maxlength="60" placeholder="{{t "SSH refusé"}}"></label><button>{{t "Enregistrer"}}</button></form></details>{{end}}
 <details class="logs-menu"><summary>{{t "Exporter"}} ▾</summary>
 <p class="pile"><a href="/logs/export?format=csv&amp;{{$d.Requete}}">{{t "CSV (tableur)"}}</a><a href="/logs/export?format=txt&amp;{{$d.Requete}}">{{t "Texte brut"}}</a><small class="aide">{{t "10 000 lignes au plus."}}</small></p></details>{{end}}
-</div>
+</div></div>
 
 {{with $d.Autour}}
 <section class="carte"><div class="logs-ctx-tete"><h2>{{tf "Autour de %s sur %s" .Heure .Host}}</h2>

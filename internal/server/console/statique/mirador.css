@@ -4115,3 +4115,61 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
 /* 250.8 Bandeaux : noms en lien (conteneurs, machines) en gras, soulignés au survol. */
 .bandeau-accueil p a { text-decoration: none; font-weight: 600; }
 .bandeau-accueil p a:hover, .bandeau-accueil p a:focus-visible { text-decoration: underline; }
+
+/* --- Retouches du 20/12, 3e série (SPEC § 251) ----------------------------------- */
+/* 251.3 Téléphone : une case à 0 garde un point neutre (comme son bord, § 249.7). */
+@media (max-width: 640px) { .resume-alertes .tuile.zero::before { background: var(--bord); } }
+
+/* 251.4 Tâches planifiées : trait de la couleur de l'état, plus de fond rose (comme § 250.2). */
+.table-taches tr.ligne-sonde.echec { background: none; }
+.table-taches tr.ligne-sonde.echec.attention > td:first-child { box-shadow: inset 4px 0 0 var(--attention-trait); }
+@media (max-width: 640px) {
+  table.en-cartes.table-taches > tbody > tr.ligne-sonde.echec.attention { border-left-color: var(--attention-trait); }
+  /* au téléphone, le trait est le bord de la carte : pas de 2e trait dans la 1re cellule (vaut aussi pour § 250.2) */
+  table.en-cartes.table-taches tr.ligne-sonde.echec.attention > td:first-child,
+  table.en-cartes.table-sauvegardes tr.ligne-sonde.echec.attention > td:first-child { box-shadow: none; }
+}
+
+/* 251.5 Applications : noms des éléments en lien comme les autres liens de
+   données (§ 249.11) : couleur, pas soulignés, soulignés au survol. */
+.elements-app .n a { color: var(--accent-texte); text-decoration: none; font-weight: 500; }
+.elements-app .n a:hover, .elements-app .n a:focus-visible { text-decoration: underline; }
+
+/* 251.6 Tâches planifiées : lignes moins hautes. « Attendue » sur 2 lignes
+   au plus ; description coupée à 2 lignes (texte entier en info-bulle) ;
+   repères (VM, taille, destination…) en une ligne de texte au lieu de pastilles. */
+@media (min-width: 641px) { .table-taches td:first-child { min-width: 22em; } .table-taches td:nth-child(2) { min-width: 9.5em; } }
+.table-taches .desc-tache { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-width: 42em; }
+.table-taches .desc-tache + br { display: none; } /* la description est déjà un bloc */
+.table-taches .puces-tache { margin-top: 3px; font-size: 12.5px; line-height: 1.5; }
+.table-taches .puces-tache .puce-info { display: inline; padding: 0; margin: 0; background: none; border-radius: 0; font-weight: 500; white-space: normal; }
+.table-taches .puces-tache .puce-info + .puce-info::before { content: " · "; color: var(--pale); font-weight: 400; }
+.table-taches .puces-tache .puce-info.ok { color: var(--ok); }
+.table-taches .puces-tache .puce-info.at { color: var(--attention); }
+.table-taches .puces-tache .puce-info.er { color: var(--erreur); }
+
+/* 251.7 Logs au téléphone : « Direct » reste, les autres derrière « ⋯ » (comme § 249.3). */
+.logs-tete > .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.logs-tete > .actions > .plus-actions { display: none; }
+@media (max-width: 640px) {
+  .logs-tete > .actions[data-plus-actions] > .plus-actions { display: inline-flex; flex: none; width: 44px; align-items: center; justify-content: center; padding: 0 0 4px; font-size: 18px; line-height: 1; }
+  .logs-tete > .actions[data-plus-actions]:not(.deplie) > :not(:first-child):not(.plus-actions) { display: none; }
+  .logs-tete > .actions[data-plus-actions].deplie { flex: 1 1 100%; }
+  .logs-tete > .actions[data-plus-actions].deplie > :not(:first-child):not(.plus-actions) { flex: 1 1 100%; }
+}
+
+/* 251.8 Téléphone : recherche et choix « Toutes / En problème » sur toute la
+   largeur, les choix à parts égales (avant : champ à 80 %, vide dans le segment). */
+@media (max-width: 640px) {
+  .entete-carte > form.ligne, .filtres-evenements, .filtres-regles { width: 100%; }
+  .entete-carte > form.ligne input[type="search"], .filtres-evenements label, .filtres-evenements input[type="search"],
+  .filtres-regles input[type="search"], .filtres-regles select { flex: 1 1 100%; width: 100%; max-width: none; }
+  .onglets.filtre-taches { display: flex; width: 100%; }
+  .onglets.filtre-taches > a { flex: 1 1 0; justify-content: center; text-align: center; }
+}
+
+/* 251.9 Sécurité de l'interface : de l'air entre deux réglages ; l'aide
+   d'une case reste collée à sa case. */
+.reglages-securite .pile { display: flex; flex-direction: column; gap: 16px; }
+.reglages-securite .pile > label.case + small.aide { margin-top: -12px; }
+.reglages-securite .pile > label.case { margin: 0; }

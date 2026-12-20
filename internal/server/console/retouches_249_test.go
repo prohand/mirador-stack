@@ -104,3 +104,43 @@ func TestAValiderAgentsSeulement250(t *testing.T) {
 		t.Error("tuile : « à valider » doit mener au bloc « Surveillance et modèles »")
 	}
 }
+
+// Troisième série (SPEC § 251) : en-tête d'un collecteur, cases à zéro des
+// tâches, « ⋯ » des Logs, règles de la feuille de style et du script.
+func TestRetouches251(t *testing.T) {
+	b := nouveauBanc(t)
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, vu_le, version_agent) VALUES ('collecteur-lan', 'approuvee', 'collecteur', 1, 1, '0.3.0'), ('web1', 'approuvee', 'agent', 1, 1, '0.3.0')`); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	if _, corps, _ := b.get(c, "/machines/collecteur-lan"); !strings.Contains(corps, "Collecteur 0.3.0") || strings.Contains(corps, "Agent 0.3.0") {
+		t.Error("fiche d'un collecteur : « Collecteur 0.3.0 » attendu dans l'en-tête")
+	}
+	if _, corps, _ := b.get(c, "/machines/web1"); !strings.Contains(corps, "Agent 0.3.0") {
+		t.Error("fiche d'un agent : « Agent 0.3.0 » attendu dans l'en-tête")
+	}
+	if _, corps, _ := b.get(c, "/tasks"); !strings.Contains(corps, `class="tuile bon zero"`) || !strings.Contains(corps, `class="tuile info zero"`) {
+		t.Error("Tâches planifiées : cases à 0 sans couleur attendues")
+	}
+	if _, corps, _ := b.get(c, "/logs"); !strings.Contains(corps, `<div class="logs-tete"><h1>Logs</h1><div class="actions">`) {
+		t.Error("Logs : boutons d'en-tête dans <div class=\"actions\"> attendus")
+	}
+	css, err := os.ReadFile("statique/mirador.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, regle := range []string{".resume-alertes .tuile.zero::before {", ".table-taches tr.ligne-sonde.echec { background: none; }",
+		".elements-app .n a { color: var(--accent-texte);", ".table-taches .desc-tache {", ".logs-tete > .actions > .plus-actions { display: none; }",
+		".onglets.filtre-taches > a { flex: 1 1 0;", ".reglages-securite .pile { display: flex;"} {
+		if n := strings.Count(string(css), regle); n != 1 {
+			t.Errorf("mirador.css : %q trouvé %d fois", regle, n)
+		}
+	}
+	js, err := os.ReadFile("statique/js/20-phone-top-bar.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(js), ".logs-tete > .actions:not([data-plus-actions])") {
+		t.Error("20-phone-top-bar.js : l'en-tête des Logs doit avoir « ⋯ »")
+	}
+}
