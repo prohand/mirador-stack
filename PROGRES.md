@@ -4215,6 +4215,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 1 708 → 959 px ; page 5 à 7 ms ; CSS +0,5 Ko et
   JS +0,2 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
+## Page Logs simplifiée (SPEC § 267) **[À valider]**
+
+- Une seule barre : recherche d'abord ; source et niveau (avec les
+  nombres) dessous ; liste « Niveau » rangée dans « Plus de filtres ».
+- Menus « ★ Recherches ▾ » (raccourcis, recherches enregistrées,
+  enregistrer) et « Affichage ▾ » (cases et lignes affichées).
+- Histogramme deux fois moins haut ; une ligne de log par ligne d'écran.
+- Mesures (démo) : ligne 53 → 35 px ; tableau 225 px plus haut ; pour 100
+  lignes, page ≈ 5 980 → 3 920 px ; page 14 à 15 ms comme avant ; CSS
+  +0,5 Ko compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

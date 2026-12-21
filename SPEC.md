@@ -20273,3 +20273,78 @@ garde la saisie, étape 3 après création), `TestClesTraduites`,
 (« Minutes » caché puis montré), « Suivre » et « Modifier » en boîte
 flottante, « Détails ▾ », bandeau ; ordinateur et téléphone, aucune
 erreur JavaScript.
+
+## 267. Page Logs simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe à la page suivante » après la validation de § 266.
+Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le mieux ».
+
+### 267.1 Ce qui gênait
+- Le niveau se choisissait à deux endroits : liste « Niveau » en haut,
+  boutons « Afficher : Tout / Avertissements et erreurs / Erreurs » plus bas.
+- Six rangées de réglages avant la première ligne : source, filtres,
+  raccourcis, histogramme, onglets, « Afficher » et ses cases.
+- Chaque ligne de log sur deux lignes d'écran (machine, puis pastille
+  « Système » et unité) : 53 px par ligne.
+- « Enregistrer la recherche » en haut à droite, les recherches
+  enregistrées dans la rangée « Raccourcis », loin l'une de l'autre.
+- Réglages d'affichage éclatés : « Lignes affichées » et « Ne pas replier
+  les répétitions » dans « Plus de filtres », les deux cases au-dessus du
+  tableau.
+
+### 267.2 Ce qui change
+- **Une seule barre** : « Rechercher » en premier et en large, puis
+  Machine (et Unité / Conteneur selon la source), Période, Chercher.
+  Dessous : la source (Tout / Système / Docker) et le niveau avec ses
+  nombres (Tout / Avertissements et erreurs / Erreurs), « Plus de
+  filtres » au bout de la ligne. La liste « Niveau » est rangée dans
+  « Plus de filtres » (niveaux précis : notice, info…), qui s'ouvre si
+  l'un d'eux est choisi.
+- **Menu « ★ Recherches ▾ »** : raccourcis, recherches enregistrées
+  (✎ modifier, ✕ supprimer) et « Enregistrer la recherche ». Rangée
+  « Raccourcis » retirée.
+- **Histogramme** deux fois moins haut ; l'aide devient « glisser pour
+  zoomer », la phrase entière en info-bulle ; le message « résultat
+  partiel » reste affiché.
+- **Une ligne de log = une ligne d'écran** : « vps-web ● nginx.service »,
+  la source en point de couleur (même couleur que l'onglet, nom en
+  info-bulle et lu par les lecteurs d'écran). Mode direct : idem.
+- **Menu « Affichage ▾ »** à droite des onglets Lignes / Messages
+  regroupés : replier les lignes semblables, coloration, ne pas replier
+  les répétitions, lignes affichées (ces deux-là relancent la recherche).
+  En vue « Messages regroupés », ces réglages sont gardés.
+- **Téléphone** : « Chercher » sur toute la largeur, « Avert. et
+  erreurs » en libellé court, pas d'astuce de zoom.
+
+### 267.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Menus en `<details>` (comme « Exporter ») | rien à charger ; sans JavaScript, ils s'ouvrent quand même |
+| Champs du menu Affichage rattachés au formulaire (`form="logs-form"`) | sans JavaScript, « Chercher » les envoie ; avec, ils relancent tout de suite (`data-envoi-auto` existant) |
+| Point de source en CSS sur la pastille existante | même HTML, aucune donnée de plus ; le mode direct ajoute seulement l'info-bulle |
+| Libellé court du niveau calculé une fois par page | une traduction de plus |
+
+- Mesures (démo, ordinateur 1400 px, même démo avant / après) : hauteur
+  d'une ligne de log 53 → 35 px (−35 %) ; début du tableau 693 → 468 px ;
+  pour 100 lignes, page d'environ 5 980 → 3 920 px. Page servie en 14 à
+  15 ms, comme avant ; CSS +0,5 Ko compressé ; JS +0,03 Ko ; aucune
+  mémoire en plus côté serveur.
+
+### 267.4 Menaces
+- Aucune action ni droit nouveau : recherche en GET comme avant ;
+  enregistrer / modifier / supprimer une recherche inchangés (POST, CSRF).
+- Les valeurs passent par les mêmes contrôles qu'avant (`lireFiltresLogs`,
+  limite bornée à 2 000) ; libellés et info-bulles échappés par les
+  gabarits ; la classe de source du mode direct reste limitée à
+  `src-<lettres>`.
+- Aucune commande vers les agents.
+
+### 267.5 Tests
+`TestPageLogsSimple` (barre, ordre recherche / plus de filtres / niveau,
+« Plus de filtres » ouvert pour un niveau précis, menus Recherches et
+Affichage, plus de rangées « Raccourcis » ni « Afficher », réglages
+gardés en vue groupes), `TestPageLogsSources` mis à jour,
+`TestClesTraduites`, `TestPagesOutilsEnAnglais`. `go test ./...` et
+`make verif` : OK. Démo : menus, « Lignes affichées » qui relance, bouton
+« Erreurs », niveau précis, mode direct (lignes ajoutées) ; ordinateur et
+téléphone, aucune erreur JavaScript.

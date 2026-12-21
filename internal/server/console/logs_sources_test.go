@@ -87,8 +87,8 @@ func TestPageLogsSources(t *testing.T) {
 	}
 	for _, attendu := range []string{
 		`<nav class="logs-sources"`, `>Système</a>`, `>Docker</a>`,
-		`<span class="logs-src src-docker">Docker</span> app <span class="logs-flux"`, `>stderr</span>`,
-		`<span class="logs-src src-systeme">Système</span> kernel`,
+		`<span class="logs-src src-docker" title="Docker">Docker</span> app <span class="logs-flux"`, `>stderr</span>`,
+		`<span class="logs-src src-systeme" title="Système">Système</span> kernel`,
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)

@@ -254,7 +254,8 @@ func replierSemblables(ls []ligneVue) {
 
 type filtreNiveau struct {
 	Titre, Lien string
-	N           int // -1 : nombre inconnu (autre filtre de niveau en cours)
+	Court       string // libellé du téléphone (SPEC § 267), vide : Titre
+	N           int    // -1 : nombre inconnu (autre filtre de niveau en cours)
 	Actif       bool
 }
 
@@ -576,6 +577,11 @@ func (c *Console) pageLogs(q *req) {
 			d.Machine = cl
 		case "level":
 			d.Niveau = cl
+			// Niveau précis (notice, info…) : son choix est dans « Plus de
+			// filtres » ; les trois boutons de la barre (SPEC § 267) font le reste.
+			if x != "" && x != "err+" && x != "warning+" {
+				d.PlusOuvert = true
+			}
 		case champPropre(v.Get("job")):
 			d.Propre = &cl
 		default:
@@ -618,11 +624,14 @@ func (c *Console) pageLogs(q *req) {
 	d.LienLignes = lienLogsAvec(v, func(w url.Values) { w.Del("vue"); w.Del("tri") })
 	niv := v.Get("level")
 	for _, x := range []struct {
-		titre, valeur string
-	}{{"Tout", ""}, {"Avertissements et erreurs", "warning+"}, {"Erreurs", "err+"}} {
+		titre, valeur, court string
+	}{{"Tout", "", ""}, {"Avertissements et erreurs", "warning+", "Avert. et erreurs"}, {"Erreurs", "err+", ""}} {
 		val := x.valeur
 		fn := filtreNiveau{Titre: q.T(x.titre), Actif: niv == val, N: -1,
 			Lien: lienLogsAvec(v, func(w url.Values) { w.Set("level", val); w.Del("motif") })}
+		if x.court != "" {
+			fn.Court = q.T(x.court)
+		}
 		d.FiltresNiveau = append(d.FiltresNiveau, fn)
 	}
 	d.LienGroupes = lienLogsAvec(v, func(w url.Values) { w.Set("vue", "groupes"); w.Del("motif") })

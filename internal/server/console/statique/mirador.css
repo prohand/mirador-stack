@@ -4928,3 +4928,47 @@ details.detectees > section.carte { margin: 0; }
   .choix-tache p, .choix-tache .pastille { display: none; }
   .choix-tache h3 { margin: 0; font-size: 15px; }
 }
+
+/* Page Logs simplifiée (SPEC § 267) : une barre de recherche (source et
+   niveau dessous), menus « Recherches » et « Affichage », histogramme bas,
+   une ligne de log par ligne d'écran (la source en point de couleur). */
+.logs-filtres .logs-ligne > .logs-recherche { flex: 1 1 320px; }
+.logs-filtres .logs-ligne > .logs-recherche input { width: 100%; }
+.logs-ligne2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+.logs-ligne2 .logs-sources { margin: 0; }
+.logs-ligne2 .logs-niveaux a b { margin-left: 3px; }
+.logs-ligne2 details.logs-plus { margin: 0 0 0 auto; }
+.logs-ligne2 details.logs-plus[open] { flex-basis: 100%; margin-left: 0; }
+.logs-menu[open] > .logs-menu-boite { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--carte);
+  border: 1px solid var(--bord); border-radius: 10px; padding: 12px; min-width: 260px; box-shadow: var(--relief-3); margin: 0; }
+.logs-menu > summary { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.logs-recherches-liste { list-style: none; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid var(--bord-doux); }
+.logs-recherches-liste li { display: flex; align-items: center; gap: 4px; }
+.logs-recherches-liste a:not(.logs-suppr) { flex: 1; display: block; padding: 4px 0; white-space: nowrap; }
+.logs-recherches-liste a.perso::before { content: "★ "; color: var(--attention); }
+.logs-affichage .logs-menu-boite label.case { margin: 0; white-space: nowrap; }
+.logs-barre-vue { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 10px; }
+.logs-barre-vue .logs-onglets { margin: 0; }
+.logs-barre-vue .logs-affichage { margin-left: auto; }
+.logs-histo { height: 48px; margin: 8px 0 2px; }
+.logs-astuce { color: var(--pale); font-size: 12px; cursor: help; }
+.logs-table td.logs-qui small { display: inline; margin-left: 6px; }
+.logs-table td.logs-qui .logs-src { font-size: 0; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--src, var(--pale)); vertical-align: middle; }
+@media (max-width: 700px) {
+  .logs-ligne2 details.logs-plus { margin-left: 0; }
+  .logs-barre-vue .logs-affichage { margin-left: 0; }
+  .logs-menu[open] > .logs-menu-boite { right: auto; left: 0; }
+}
+.logs-recherches-liste a:not(.logs-suppr) { text-decoration: none; }
+.logs-recherches-liste a:not(.logs-suppr):hover { text-decoration: underline; }
+.logs-ligne2 .logs-niveaux { max-width: 100%; overflow-x: auto; }
+.logs-ligne2 .logs-niveaux a { white-space: nowrap; }
+@media (max-width: 700px) {
+  .logs-filtres .logs-ligne > button { flex: 1 1 100%; }
+}
+.logs-niveaux .texte-court { display: none; }
+@media (max-width: 700px) {
+  .logs-niveaux .texte-long { display: none; }
+  .logs-niveaux .texte-court { display: inline; }
+  .logs-astuce { display: none; }
+}
