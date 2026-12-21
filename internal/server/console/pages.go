@@ -87,6 +87,8 @@ func (c *Console) routesPages() {
 	m.HandleFunc("POST /machines/device", c.admin(c.postEquipement))
 	m.HandleFunc("GET /machines/{nom}", c.limite(c.pageMachine))
 	m.HandleFunc("POST /machines/{nom}", c.admin(c.postMachine))
+	m.HandleFunc("GET /machines/{nom}/rename", c.admin(c.pageApercuRenommer)) // aperçus, SPEC § 278
+	m.HandleFunc("GET /machines/{nom}/delete", c.admin(c.pageApercuSupprimer))
 	m.HandleFunc("GET /machines/{nom}/verify", c.admin(c.etatVerification)) // SPEC § 184
 	m.HandleFunc("POST /machines/{nom}/probes", c.admin(c.postSondesMachine))
 	m.HandleFunc("GET /updates", c.lecture(c.pageMisesAJour))

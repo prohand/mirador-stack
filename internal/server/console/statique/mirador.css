@@ -5262,3 +5262,7 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
   table.en-cartes.tab-so td.cible-sonde .url-texte { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* adresse longue : coupée, entière dans la fiche */
   table.en-cartes.tab-so td.so-machine .machine-liee { padding: 0; border: 0; background: none; font-size: 12.5px; }
 }
+
+/* Aperçu avant de renommer ou de supprimer une machine (SPEC § 278). */
+.apercu-machine ul { margin: 8px 0 0; padding-left: 18px; }
+.apercu-machine li { margin: 4px 0; overflow-wrap: anywhere; }

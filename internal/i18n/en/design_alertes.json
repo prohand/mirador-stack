@@ -76,8 +76,6 @@
   "logs cachés": "logs hidden",
   "logs cachés, effacement du disque en cours": "logs hidden, erasing from disk in progress",
   "logs gardés jusqu'à la fin de leur conservation": "logs kept until the end of their retention",
-  "Effacé tout de suite : la machine, ses tokens, sa configuration, ses seuils, ses tâches planifiées, ses adresses SSH et ses changements. Ses alertes en cours se ferment.": "Erased right away: the machine, its tokens, its configuration, its thresholds, its scheduled tasks, its SSH addresses and its changes. Its current alerts are closed.",
-  "Gardé : les alertes passées et le journal d'audit (qui a fait quoi).": "Kept: past alerts and the audit log (who did what).",
   "Effacer aussi l'historique des métriques (courbes)": "Also erase the metrics history (charts)",
   "Ses logs": "Its logs",
   "Cacher tout de suite (effacés à la fin de leur conservation)": "Hide right away (erased at the end of their retention)",

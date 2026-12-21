@@ -4330,9 +4330,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   (50 machines, 127 règles).
 - **Sondes sur téléphone** : deux lignes par sonde, 4 345 → 1 618 px.
 - CSS +0,7 Ko compressé, JS inchangé. Objectifs inchangés ✅.
-- **Ensuite, une par une après validation** : aperçu avant renommage ou
-  suppression ; essais de restauration ; garantie et fin de support ;
-  alertes ouvertes depuis longtemps ; puis les points visuels.
+
+## Aperçu avant de renommer ou supprimer une machine (SPEC § 278) **[À valider]**
+
+- 2e amélioration conseillée : une page montre ce qui suit, ce qui part et ce
+  qui est à corriger à la main, avant de confirmer.
+- Bug corrigé : l'historique des changements suit une machine renommée.
+- Mesuré : 5 ms par page sur la démo, rien en mémoire ni sur disque.
+  Objectifs inchangés ✅.
+- **Ensuite, une par une après validation** : essais de restauration ;
+  garantie et fin de support ; alertes ouvertes depuis longtemps ; puis les
+  points visuels.
 
 ## Prochaine étape
 
