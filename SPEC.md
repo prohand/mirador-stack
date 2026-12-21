@@ -20751,7 +20751,7 @@ téléphone, règles CSS, page Sondes rendue) ; `TestPageConteneurs`,
 `make verif` : OK. Démo : ordinateur et téléphone des 6 pages, aucune
 erreur JavaScript.
 
-## 274. Revue générale du 21/12 : bugs, affichage, sécurité **[À valider]**
+## 274. Revue générale du 21/12 : bugs, affichage, sécurité **[Validé le 21/12]**
 
 Demande : « corrige tous les bugs fonctionnels et visuels que tu vois,
 corrige les failles de sécurité ». Lecture du code (serveur, console,

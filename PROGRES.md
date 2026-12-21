@@ -4302,7 +4302,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - CSS +1,0 Ko compressé, JS inchangé, aucune mémoire en plus. Objectifs
   inchangés ✅.
 
-## Revue générale du 21/12 (SPEC § 274) **[À valider]**
+## Revue générale du 21/12 (SPEC § 274) **[Validé le 21/12]**
 
 - Sécurité : noms de machines cachés aux comptes limités, mémoire du
   collecteur bornée (réponse de 14 Mio : 6,3 Mio alloués, avant plus de
