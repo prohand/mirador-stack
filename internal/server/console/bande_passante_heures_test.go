@@ -232,10 +232,18 @@ func TestPrecalculBPPage(t *testing.T) {
 	if strings.Contains(corps, "calcul en cours") {
 		t.Error("« calcul en cours » affiché alors que tout est calculé")
 	}
-	for _, attendu := range []string{`<a href="/machines/nas">nas</a>`, "10,0 Mbit/s", `<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202",
-		"iphone-lea", "Wi-Fi · ap-salon", `<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", `periode=24h#reseau">Courbe ›</a>`} {
-		if !strings.Contains(corps, attendu) {
-			t.Errorf("page précalculée : %q absent", attendu)
+	// Un onglet par source (SPEC § 260) ; 24 h : volume (10 Mbit/s pendant 24 h = 108 Go).
+	for vue, att := range map[string][]string{
+		"":       {`<a href="/machines/nas">nas</a>`, "108,0 Go", `periode=24h#reseau">Courbe ›</a>`},
+		"vm":     {`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202"},
+		"lan":    {"iphone-lea", "Wi-Fi · ap-salon"},
+		"docker": {`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site"},
+	} {
+		_, corps, _ = b.get(cl, "/bandwidth?periode=24h&vue="+vue)
+		for _, attendu := range att {
+			if !strings.Contains(corps, attendu) {
+				t.Errorf("page précalculée (%s) : %q absent", vue, attendu)
+			}
 		}
 	}
 }

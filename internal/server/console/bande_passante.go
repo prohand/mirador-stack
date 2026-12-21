@@ -21,9 +21,14 @@ import (
 )
 
 // Page « Bande passante » (demande du 30/11, maquettes validées) : qui
-// consomme le plus, machines, VM, appareils du LAN et conteneurs (onglet
-// « Consommateurs »), et par adresse d'après le résumé NetFlow d'OPNsense
-// (onglet « Par adresse »).
+// consomme le plus, machines, VM, appareils du LAN et conteneurs, et par
+// adresse d'après le résumé NetFlow d'OPNsense.
+//
+// Navigation (maquette du 21/12, SPEC § 260) : deux lignes qui ne bougent
+// jamais, « Quoi » (un onglet par source, avec son nombre d'éléments) et
+// « Quand » (En direct, 15 min, 1 h, 24 h, 7 j), le site en haut à droite.
+// Un seul classement affiché à la fois. Débit moyen en 15 min et 1 h,
+// volume en 24 h et 7 j (plus de bouton). Toute l'aide dans un bloc replié.
 //
 // Consommateurs : tout vient des métriques déjà reçues, lues par le
 // lecteur restreint de l'interface (mêmes limites que les tableaux) :
@@ -88,8 +93,9 @@ const (
 	dureeCacheAutoBP = 25 * time.Second
 	// cacheBPMax : entrées au plus (3 périodes × sites, vue adresses).
 	cacheBPMax = 64
-	// lignesBP : lignes montrées avant « Voir tout ».
-	lignesBP = 5
+	// lignesBP : lignes montrées avant « Voir tout » (un seul classement
+	// affiché à la fois depuis le 21/12 : 10 lignes au lieu de 5).
+	lignesBP = 10
 	// adressesBP : lignes par genre lues pour l'onglet « Par adresse ».
 	adressesBP = 200
 	// lignesAdressesBP : lignes montrées avant « Voir tout » (par adresse).
@@ -188,7 +194,7 @@ func (c *Console) routesBandePassante() {
 // les épingles suivent partout (on les retrouve en revenant au direct).
 func lienBP(v url.Values, cle, val string) string {
 	w := url.Values{}
-	for _, k := range []string{"vue", "periode", "mode", "site", "voir", "type", "nom", "seules", "epingles"} {
+	for _, k := range []string{"vue", "periode", "site", "voir", "type", "nom", "seules", "epingles"} {
 		if x := v.Get(k); x != "" {
 			w.Set(k, x)
 		}
@@ -237,6 +243,50 @@ type classementBP struct {
 	Genre                      string // adresses : lan, internet, service
 }
 
+// Sources de la page (onglets « Quoi », paramètre vue). Machines : pas de
+// paramètre (page par défaut). « conso » (avant le 21/12) = machines.
+const (
+	vueMachinesBP = "machines"
+	vueInvitesBP  = "vm"
+	vueUnifiBP    = "lan"
+	vueDockerBP   = "docker"
+	vueAdressesBP = "adresses"
+)
+
+// sourcesBP : ordre des onglets, nom, et explication d'une source vide.
+var sourcesBP = []struct{ Cle, Nom, Vide string }{
+	{vueMachinesBP, "Machines", "Aucune machine n'envoie le trafic de ses cartes réseau sur la période."},
+	{vueInvitesBP, "VM Proxmox", "Aucun invité Proxmox relevé sur la période (agent sur le nœud Proxmox)."},
+	{vueUnifiBP, "Appareils UniFi", "Aucun appareil UniFi relevé sur la période (collecteur UniFi)."},
+	{vueDockerBP, "Conteneurs", "Aucun conteneur Docker relevé sur la période."},
+	{vueAdressesBP, "Adresses IP", "Aucun trafic par adresse reçu (NetFlow d'OPNsense, à régler)."},
+}
+
+// vueBP : source demandée (inconnue : machines).
+func vueBP(s string) string {
+	for _, x := range sourcesBP {
+		if x.Cle == s {
+			return s
+		}
+	}
+	return vueMachinesBP
+}
+
+// ongletBP : un onglet « Quoi ».
+type ongletBP struct {
+	Nom, Lien, Titre string
+	Actif, Vide      bool
+	N                int
+	AvecN            bool // nombre connu (pas en direct)
+}
+
+// choixPeriodeBP : un choix « Quand ».
+type choixPeriodeBP struct {
+	Nom, Lien, Titre string
+	Actif, Direct    bool
+	Grise            bool // « En direct » hors de l'onglet Machines
+}
+
 // caseBP : une des trois cartes du haut.
 type caseBP struct {
 	Titre, Valeur, Texte, Classe string
@@ -244,12 +294,15 @@ type caseBP struct {
 
 type donneesBP struct {
 	Vue, Periode, NomPeriode, Mode, Site string
-	Vues, Periodes, Modes                []lienFlux
-	Sites                                []string
-	Champs                               [][2]string // champs cachés du choix du site
-	Cases                                []caseBP
-	Classements                          []classementBP
-	Erreur                               string
+	Sources                              []ongletBP
+	Periodes                             []choixPeriodeBP
+	// Info : « débit moyen sur 15 min » (à côté des périodes).
+	Info        string
+	Sites       []string
+	Champs      [][2]string // champs cachés du choix du site
+	Cases       []caseBP
+	Classements []classementBP
+	Erreur      string
 	// Par adresse.
 	SansNetflow  bool
 	Exportateurs int
@@ -279,18 +332,21 @@ func (c *Console) fragmentBandePassante(q *req) {
 
 func (c *Console) donneesBandePassante(q *req) donneesBP {
 	v := q.r.URL.Query()
-	d := donneesBP{Vue: v.Get("vue"), Mode: v.Get("mode"), Site: strings.TrimSpace(v.Get("site"))}
-	if d.Vue != "adresses" {
-		d.Vue = "conso"
-	}
-	if d.Mode != "volume" {
-		d.Mode = "debit"
-	}
+	d := donneesBP{Vue: vueBP(v.Get("vue")), Site: strings.TrimSpace(v.Get("site"))}
 	choix := v.Get("periode")
 	if choix == "" {
 		choix = periodeBPDefaut
 	}
+	// « En direct » : machines seulement (l'onglet Machines est forcé).
 	direct := choix == periodeDirectBP && c.opt.Direct != nil
+	if direct {
+		d.Vue = vueMachinesBP
+	}
+	if d.Vue == vueMachinesBP {
+		v.Del("vue")
+	} else {
+		v.Set("vue", d.Vue)
+	}
 	var p periodeBP
 	for _, x := range periodesBP {
 		if x.Cle == choix || (p.Cle == "" && x.Cle == periodeBPDefaut) {
@@ -298,6 +354,12 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 		}
 	}
 	d.Periode, d.NomPeriode = p.Cle, q.V(p.Nom)
+	// Débit moyen sur les périodes courtes, volume sur les longues (le
+	// bouton « Débit moyen / Volume » est retiré le 21/12).
+	d.Mode = "debit"
+	if p.Duree > time.Hour {
+		d.Mode = "volume"
+	}
 	if direct {
 		d.Periode, d.NomPeriode = periodeDirectBP, q.T("En direct")
 	}
@@ -318,21 +380,49 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 	} else {
 		v.Del("epingles")
 	}
+	// « Quand » : En direct (onglet Machines seulement), puis les périodes.
 	if c.opt.Direct != nil {
-		d.LienDirect = lienBP(v, "periode", periodeDirectBP)
-		d.Periodes = append(d.Periodes, lienFlux{q.T("En direct"), d.LienDirect, direct})
+		x := choixPeriodeBP{Nom: q.T("En direct"), Actif: direct, Direct: true}
+		if d.Vue == vueMachinesBP {
+			x.Lien = lienBP(v, "periode", periodeDirectBP)
+			d.LienDirect = x.Lien
+		} else {
+			x.Grise, x.Titre = true, q.T("En direct : machines seulement")
+		}
+		d.Periodes = append(d.Periodes, x)
 	}
 	for _, x := range periodesBP {
-		d.Periodes = append(d.Periodes, lienFlux{q.V(x.Nom), lienBP(v, "periode", x.Cle), !direct && x.Cle == p.Cle})
+		d.Periodes = append(d.Periodes, choixPeriodeBP{Nom: q.V(x.Nom), Lien: lienBP(v, "periode", x.Cle), Actif: !direct && x.Cle == p.Cle})
+	}
+	// « Quoi » : un onglet par source. Depuis le direct, les autres sources
+	// s'ouvrent sur 15 min (elles ne sont pas mesurées en direct).
+	for _, x := range sourcesBP {
+		w := url.Values{}
+		for k, l := range v {
+			w[k] = l
+		}
+		if direct && x.Cle != vueMachinesBP {
+			w.Set("periode", "15min")
+		}
+		cle := x.Cle
+		if cle == vueMachinesBP {
+			cle = ""
+		}
+		d.Sources = append(d.Sources, ongletBP{Nom: q.T(x.Nom), Lien: lienBP(w, "vue", cle), Actif: x.Cle == d.Vue})
+	}
+	if !direct {
+		if d.Mode == "debit" {
+			d.Info = q.Tf("débit moyen sur %s", d.NomPeriode)
+		} else {
+			d.Info = q.Tf("volume sur %s", d.NomPeriode)
+		}
 	}
 	if !direct && p.Auto > 0 {
 		d.Auto = p.Auto
-		// Même adresse que la page (période, site, vue, mode, Voir tout).
+		// Même adresse que la page (période, site, vue, Voir tout).
 		d.Fragment = "/fragments" + lienBP(v, "", "")
 	}
-	d.Vues = []lienFlux{{q.T("Consommateurs"), lienBP(v, "vue", ""), d.Vue == "conso"}, {q.T("Par adresse"), lienBP(v, "vue", "adresses"), d.Vue == "adresses"}}
-	d.Modes = []lienFlux{{q.T("Débit moyen"), lienBP(v, "mode", ""), d.Mode == "debit"}, {q.T("Volume"), lienBP(v, "mode", "volume"), d.Mode == "volume"}}
-	for _, k := range []string{"vue", "periode", "mode", "epingles"} {
+	for _, k := range []string{"vue", "periode", "epingles"} {
 		if x := v.Get(k); x != "" {
 			d.Champs = append(d.Champs, [2]string{k, x})
 		}
@@ -349,12 +439,71 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 		return d
 	}
 	f := formatBP{debit: d.Mode == "debit", duree: p.Duree.Seconds(), l: q.l}
-	if d.Vue == "adresses" {
-		c.vueAdressesBP(q, &d, p, f, v)
+	// Nombres des onglets : les quatre classements sont lus ensemble (une
+	// lecture gardée 60 s par période, 25 s en 15 min) ; les adresses, une
+	// lecture SQLite gardée de même par période et site (40 à 113 ms).
+	var m *mesuresBP
+	if c.lecteur != nil {
+		m = c.mesuresBP(ctx, p, q.t, fiches)
+	}
+	b, errB := c.bilanBP(q, d.Periode, d.Site, p)
+	c.compterSourcesBP(&d, m, fiches, b, errB)
+	if d.Vue == vueAdressesBP {
+		c.vueAdressesBP(q, &d, f, v, b, errB)
 	} else {
-		c.vueConsoBP(q, &d, p, f, fiches, v)
+		c.vueConsoBP(q, &d, m, f, fiches, v)
 	}
 	return d
+}
+
+// garderSiteBP : éléments relevés par une machine du site choisi.
+func garderSiteBP(l []conso, site string, fiches map[string]flotte.InfoMachine) []conso {
+	if site == "" {
+		return l
+	}
+	var out []conso
+	for _, x := range l {
+		if fiches[x.Instance].Site == site {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// listeBP : classement d'une source (avant filtre du site).
+func (m *mesuresBP) liste(vue string) []conso {
+	switch vue {
+	case vueInvitesBP:
+		return m.Invites
+	case vueUnifiBP:
+		return m.Unifi
+	case vueDockerBP:
+		return m.Docker
+	}
+	return m.Machines
+}
+
+// compterSourcesBP : nombre d'éléments de chaque onglet (site compris) ;
+// un onglet vide est grisé, son explication en info-bulle.
+func (c *Console) compterSourcesBP(d *donneesBP, m *mesuresBP, fiches map[string]flotte.InfoMachine, b trafic.Bilan, errB error) {
+	for i, x := range sourcesBP {
+		o := &d.Sources[i]
+		switch {
+		case x.Cle == vueAdressesBP:
+			if c.opt.Trafic == nil || errB != nil {
+				continue // nombre inconnu
+			}
+			o.N, o.AvecN = len(b.LAN), true
+		case m != nil && m.Erreur == "":
+			o.N, o.AvecN = len(garderSiteBP(m.liste(x.Cle), d.Site, fiches)), true
+		default:
+			continue
+		}
+		o.Vide = o.N == 0
+		if o.Vide {
+			o.Titre = x.Vide
+		}
+	}
 }
 
 // formatBP : octets → texte selon le mode (débit moyen en bit/s ou volume).
@@ -389,93 +538,96 @@ func detailBPL(l i18n.Langue, s string) string {
 	return s
 }
 
-// vueConsoBP : onglet « Consommateurs ».
-func (c *Console) vueConsoBP(q *req, d *donneesBP, p periodeBP, f formatBP, fiches map[string]flotte.InfoMachine, v url.Values) {
-	if c.lecteur == nil {
+// vueConsoBP : onglets Machines, VM Proxmox, Appareils UniFi, Conteneurs
+// (un seul classement affiché : celui de l'onglet choisi).
+func (c *Console) vueConsoBP(q *req, d *donneesBP, m *mesuresBP, f formatBP, fiches map[string]flotte.InfoMachine, v url.Values) {
+	if m == nil {
 		d.Erreur = q.T("métriques indisponibles")
 		return
 	}
-	m := c.mesuresBP(q.r.Context(), p, q.t, fiches)
 	if m.Erreur != "" {
 		d.Erreur = q.T(m.Erreur)
 	}
 	if m.Calcul > 0 {
 		d.Calcul = accorderTexteL(q.l, q.Tf("calcul en cours : %d heure(s)", m.Calcul))
 	}
-	garder := func(l []conso) []conso {
-		if d.Site == "" {
-			return l
-		}
-		var out []conso
-		for _, x := range l {
-			if fiches[x.Instance].Site == d.Site {
-				out = append(out, x)
-			}
-		}
-		return out
-	}
-	machines := garder(m.Machines)
-	// Trois cartes : tout le parc (cartes physiques des machines), plus gros.
+	l := garderSiteBP(m.liste(d.Vue), d.Site, fiches)
+	// Trois cartes : reçu, envoyé (toute la source), le plus gros.
 	var recu, envoye float64
-	for _, x := range machines {
+	for _, x := range l {
 		recu += x.Recu
 		envoye += x.Envoye
 	}
-	quoi := q.T("tout le parc")
-	if d.Site != "" {
-		quoi = q.Tf("le site %s", d.Site)
+	var quoi, texte string
+	switch d.Vue {
+	case vueMachinesBP:
+		quoi, texte = q.T("tout le parc"), q.T("cartes réseau physiques des machines")
+		if d.Site != "" {
+			quoi = q.Tf("le site %s", d.Site)
+		}
+	case vueInvitesBP:
+		quoi = q.T("les VM et LXC")
+	case vueUnifiBP:
+		quoi = q.T("les appareils UniFi")
+	case vueDockerBP:
+		quoi = q.T("les conteneurs")
 	}
-	cartes := q.T("cartes réseau physiques des machines")
+	if d.Vue != vueMachinesBP && d.Site != "" {
+		texte = q.Tf("site %s", d.Site)
+	}
+	texte = joindreBP(texte, d.NomPeriode)
 	d.Cases = []caseBP{
-		{Titre: q.Tf("Reçu par %s", quoi), Valeur: f.texte(recu), Texte: cartes + " · " + d.NomPeriode, Classe: "recu"},
-		{Titre: q.Tf("Envoyé par %s", quoi), Valeur: f.texte(envoye), Texte: cartes + " · " + d.NomPeriode, Classe: "envoye"},
-		{Titre: q.T("Plus gros consommateur"), Valeur: "—", Texte: q.T("aucune machine sur la période")},
+		{Titre: q.Tf("Reçu par %s", quoi), Valeur: f.texte(recu), Texte: texte, Classe: "recu"},
+		{Titre: q.Tf("Envoyé par %s", quoi), Valeur: f.texte(envoye), Texte: texte, Classe: "envoye"},
+		{Titre: q.T("Plus gros consommateur"), Valeur: "—", Texte: q.T("aucun sur la période")},
 	}
-	if len(machines) > 0 && recu+envoye > 0 {
-		x := machines[0] // déjà trié, le plus gros d'abord
+	if len(l) == 0 {
+		d.Cases = nil // source vide : pas de cartes à « 0 bit/s », l'explication suffit
+	}
+	if len(l) > 0 && recu+envoye > 0 {
+		x := l[0] // déjà trié, le plus gros d'abord
 		d.Cases[2].Valeur = x.Nom
 		d.Cases[2].Texte = q.Tf("%d %% du total · %s", int(math.Round(100*x.total()/(recu+envoye))), f.texte(x.total()))
 	}
 	voir := v.Get("voir")
-	classe := func(cl, titre, icone, colonne string, l []conso, vide string) classementBP {
-		k := classementBP{Cle: cl, Titre: q.T(titre), Icone: icone, Colonne: q.T(colonne), N: len(l), Tout: voir == cl, Vide: q.T(vide)}
-		k.LienTout, k.LienMoins = lienBP(v, "voir", cl), lienBP(v, "voir", "")+"#bp-"+cl
-		montrees := l
-		if !k.Tout && len(montrees) > lignesBP {
-			montrees = montrees[:lignesBP]
-		}
-		plusGros := 0.0
-		if len(l) > 0 {
-			plusGros = l[0].total()
-		}
-		for i, x := range montrees {
-			k.Lignes = append(k.Lignes, ligneBP{Rang: i + 1, Nom: x.Nom, Detail: detailBPL(q.l, x.Detail), Lien: x.Lien, Courbe: x.Courbe,
-				Recu: f.texte(x.Recu), Envoye: f.texte(x.Envoye), Total: f.texte(x.total()),
-				Largeur: pctBP(x.total(), plusGros), PartRecu: pctBP(x.Recu, x.total())})
-		}
-		return k
-	}
-	docker := garder(m.Docker)
-	videDocker := "Aucun conteneur Docker relevé sur la période."
-	if len(m.DockerSansReseau) > 0 && len(docker) == 0 {
-		videDocker = q.Tf("Le trafic des conteneurs nécessite l'agent %s (ou plus récent) sur les machines Docker.", versionAgentBP)
-	}
-	kd := classe("docker", "Conteneurs Docker", "conteneur", "Machine · projet", docker, videDocker)
-	if n := len(m.DockerSansReseau); n > 0 && len(docker) > 0 {
-		kd.Note = strconv.Itoa(n) + " " + accordSimple(n, "machine Docker n'envoie pas encore le trafic de ses conteneurs", "machines Docker n'envoient pas encore le trafic de leurs conteneurs") +
-			" (nécessite l'agent " + versionAgentBP + ") : " + strings.Join(premiers(m.DockerSansReseau, 5), ", ") + "."
-		if q.l != i18n.FR {
-			// Une seule phrase anglaise pour 1 ou plusieurs machines (accordée).
-			kd.Note = accorderTexteL(q.l, q.Tf("%d machines Docker n'envoient pas encore le trafic de leurs conteneurs (nécessite l'agent %s) : %s.",
-				n, versionAgentBP, strings.Join(premiers(m.DockerSansReseau, 5), ", ")))
+	var src struct{ Cle, Nom, Vide string }
+	for _, x := range sourcesBP {
+		if x.Cle == d.Vue {
+			src = x
 		}
 	}
-	d.Classements = []classementBP{
-		classe("machines", "Machines", "machines", "Site · type", machines, "Aucune machine n'envoie le trafic de ses cartes réseau sur la période."),
-		classe("vm", "VM et conteneurs Proxmox", "base", "Type · nœud", garder(m.Invites), "Aucun invité Proxmox relevé sur la période (agent sur le nœud Proxmox)."),
-		classe("lan", "Appareils du LAN", "wifi", "Liaison · point d'accès", garder(m.Unifi), "Aucun appareil UniFi relevé sur la période (collecteur UniFi)."),
-		kd,
+	icones := map[string]string{vueMachinesBP: "machines", vueInvitesBP: "base", vueUnifiBP: "wifi", vueDockerBP: "conteneur"}
+	colonnes := map[string]string{vueMachinesBP: "Site · type", vueInvitesBP: "Type · nœud", vueUnifiBP: "Liaison · point d'accès", vueDockerBP: "Machine · projet"}
+	k := classementBP{Cle: d.Vue, Titre: q.T(src.Nom), Icone: icones[d.Vue], Colonne: q.T(colonnes[d.Vue]), N: len(l), Tout: voir == d.Vue, Vide: q.T(src.Vide)}
+	k.LienTout, k.LienMoins = lienBP(v, "voir", d.Vue), lienBP(v, "voir", "")+"#bp-"+d.Vue
+	montrees := l
+	if !k.Tout && len(montrees) > lignesBP {
+		montrees = montrees[:lignesBP]
 	}
+	plusGros := 0.0
+	if len(l) > 0 {
+		plusGros = l[0].total()
+	}
+	for i, x := range montrees {
+		k.Lignes = append(k.Lignes, ligneBP{Rang: i + 1, Nom: x.Nom, Detail: detailBPL(q.l, x.Detail), Lien: x.Lien, Courbe: x.Courbe,
+			Recu: f.texte(x.Recu), Envoye: f.texte(x.Envoye), Total: f.texte(x.total()),
+			Largeur: pctBP(x.total(), plusGros), PartRecu: pctBP(x.Recu, x.total())})
+	}
+	if d.Vue == vueDockerBP {
+		if len(m.DockerSansReseau) > 0 && len(l) == 0 {
+			k.Vide = q.Tf("Le trafic des conteneurs nécessite l'agent %s (ou plus récent) sur les machines Docker.", versionAgentBP)
+		}
+		if n := len(m.DockerSansReseau); n > 0 && len(l) > 0 {
+			k.Note = strconv.Itoa(n) + " " + accordSimple(n, "machine Docker n'envoie pas encore le trafic de ses conteneurs", "machines Docker n'envoient pas encore le trafic de leurs conteneurs") +
+				" (nécessite l'agent " + versionAgentBP + ") : " + strings.Join(premiers(m.DockerSansReseau, 5), ", ") + "."
+			if q.l != i18n.FR {
+				// Une seule phrase anglaise pour 1 ou plusieurs machines (accordée).
+				k.Note = accorderTexteL(q.l, q.Tf("%d machines Docker n'envoient pas encore le trafic de leurs conteneurs (nécessite l'agent %s) : %s.",
+					n, versionAgentBP, strings.Join(premiers(m.DockerSansReseau, 5), ", ")))
+			}
+		}
+	}
+	d.Classements = []classementBP{k}
 }
 
 // pctBP : part de a dans b, en % entier (1 % au moins pour un a non nul).
@@ -655,20 +807,19 @@ func trierBP(m map[string]*conso) []conso {
 
 // --- Par adresse -------------------------------------------------------------------
 
-// vueAdressesBP : onglet « Par adresse » (résumés NetFlow).
-func (c *Console) vueAdressesBP(q *req, d *donneesBP, p periodeBP, f formatBP, v url.Values) {
-	duree := p.Duree
-	ctx := q.r.Context()
+// bilanBP : trafic par adresse d'une période et d'un site (résumés
+// NetFlow), gardé dureeCacheBP (25 s en 15 min). Lu aussi hors de l'onglet
+// « Adresses IP », pour son nombre (une lecture SQLite par minute au plus).
+func (c *Console) bilanBP(q *req, periode, site string, p periodeBP) (trafic.Bilan, error) {
 	if c.opt.Trafic == nil {
-		d.SansNetflow = true
-		return
+		return trafic.Bilan{}, nil
 	}
-	cle := d.Periode + "|" + d.Site
+	cle := periode + "|" + site
 	c.cacheBP.mu.Lock()
 	e, ok := c.cacheBP.adresses[cle]
 	c.cacheBP.mu.Unlock()
 	if !ok || !q.t.Before(e.expire) {
-		e.b, e.err = c.opt.Trafic.Lire(ctx, q.t, duree, d.Site, adressesBP)
+		e.b, e.err = c.opt.Trafic.Lire(q.r.Context(), q.t, p.Duree, site, adressesBP)
 		e.expire = q.t.Add(p.cache())
 		if e.err == nil {
 			c.cacheBP.mu.Lock()
@@ -679,11 +830,20 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, p periodeBP, f formatBP, v
 			c.cacheBP.mu.Unlock()
 		}
 	}
-	if e.err != nil {
-		d.Erreur = q.Tf("lecture du trafic par adresse : %s", q.T(e.err.Error()))
+	return e.b, e.err
+}
+
+// vueAdressesBP : onglet « Adresses IP » (résumés NetFlow).
+func (c *Console) vueAdressesBP(q *req, d *donneesBP, f formatBP, v url.Values, b trafic.Bilan, err error) {
+	ctx := q.r.Context()
+	if c.opt.Trafic == nil {
+		d.SansNetflow = true
 		return
 	}
-	b := e.b
+	if err != nil {
+		d.Erreur = q.Tf("lecture du trafic par adresse : %s", q.T(err.Error()))
+		return
+	}
 	if b.Vide() {
 		d.SansNetflow = true
 		return

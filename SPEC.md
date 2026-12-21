@@ -19735,3 +19735,72 @@ audit), `TestCartesCacheesParCompte`, `TestMigrationIntegrationsCachees`,
 Intégrations), `TestClesTraduites` (anglais). Essai dans Chromium sur la
 démo : « Tester » sur un webhook → question, puis « Fausse alerte ouverte
 sur « HetrixTools » … ».
+
+## 260. Bande passante : navigation simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « améliorer / simplifier la page bande passante », « la
+navigation de cette page est compliquée ». Maquette (captures de la démo)
+envoyée le 21/12 ; réponse « fais suivant tes recommandations ».
+
+### 260.1 Ce qui gênait
+- Quatre réglages éparpillés (période, débit / volume, site, puis des
+  onglets « Consommateurs / Par adresse » plus bas).
+- « En direct » changeait toute la page (autres onglets, site dans un
+  formulaire, bouton débit / volume disparu) ; un clic sur une catégorie
+  changeait la période sans prévenir.
+- Quatre classements empilés, même vides ; aide éparpillée en quatre endroits.
+
+### 260.2 Ce qui change
+- **« Quoi »** : un onglet par source (Machines, VM Proxmox, Appareils
+  UniFi, Conteneurs, Adresses IP) avec son nombre d'éléments ; un onglet
+  vide est grisé (pointillés), son explication en info-bulle et au clic.
+  Un seul classement affiché. Paramètre `vue` : `vm`, `lan`, `docker`,
+  `adresses` (rien = machines ; l'ancien `vue=conso` ouvre Machines).
+- **« Quand »** : En direct, 15 min, 1 h, 24 h, 7 j ; le texte à droite dit
+  ce qui est montré (« débit moyen sur 15 min · mis à jour il y a 2 s »).
+  Ces deux lignes ne bougent jamais, même en direct.
+- **Débit / volume automatique** : débit moyen en 15 min et 1 h, volume en
+  24 h et 7 j. Le bouton et le paramètre `mode` sont retirés.
+- **En direct** : machines seulement ; grisé (« En direct : machines
+  seulement ») sur les autres onglets ; depuis le direct, un autre onglet
+  s'ouvre sur 15 min. Filtres réduits à une recherche et « Seulement les
+  épinglées » (filtre Type retiré de l'écran, le paramètre `type` reste
+  lu) ; le choix du site en haut, relié au formulaire du direct
+  (attribut `form`). Bandeau (état, Pause) dans la ligne « Quand ».
+- **10 lignes** avant « Voir tout » (5 avant) : il n'y a plus qu'un tableau.
+- Source vide : plus de cartes à « 0 bit/s », seulement l'explication.
+- **Aide** : un seul bloc replié « Comment c'est mesuré » (interfaces
+  écartées, sens UniFi, NetFlow, débit / volume, retards, direct, coût).
+- Aide NetFlow corrigée : « Listening interfaces » = LAN et réseaux
+  locaux (pas le WAN), « NAT interfaces » vide (avec WAN, les flux après
+  NAT sont ignorés, ou comptés deux fois si le WAN a une adresse privée).
+- Légende reçu / envoyé dans l'en-tête du tableau (cachée au téléphone :
+  chaque carte dit déjà « Reçu » / « Envoyé »).
+
+### 260.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Nombres des onglets lus avec les classements | les quatre classements étaient déjà lus ensemble (une lecture gardée 60 s, 25 s en 15 min) : rien de plus |
+| Nombre d'adresses lu aussi hors de l'onglet Adresses IP | une lecture SQLite de plus, gardée 60 s par période et site (40 à 113 ms mesurés au § 146) |
+| Onglet Adresses IP : les classements sont lus aussi | pour les nombres des autres onglets ; même lecture que l'onglet Machines, en cache |
+| Pas de nombres en direct | éviter 7 requêtes de plus à l'ouverture du direct |
+| Débit / volume selon la période | un réglage de moins ; le volume a du sens sur 24 h / 7 j, le débit sur 15 min / 1 h |
+
+- Mesures (démo, 6 machines) : page servie en 1,2 à 5 ms par onglet
+  et par période. CSS 416 289 → 417 208 octets (83 893 → 84 087
+  compressé, +0,2 Ko). Gabarit 9 744 → 7 193 octets. Aucune mémoire en
+  plus côté serveur (mêmes caches).
+
+### 260.4 Menaces
+- Rien de nouveau : mêmes droits (ceux de « Flux bloqués »), mêmes
+  lectures bornées ; `vue` inconnue = Machines ; noms échappés par le
+  gabarit. Aucune donnée écrite, aucune commande vers les agents.
+
+### 260.5 Tests
+`TestPageBandePassante` (onglets et nombres, un seul classement, onglets
+VM / UniFi / Conteneurs, `vue=conso`, volume en 24 h),
+`TestBandePassanteAdresses` (nombre d'adresses dans l'onglet, aide NAT),
+`TestBandePassanteQuinzeMinutes` (En direct grisé hors Machines),
+`TestBandePassanteDirectPage` (onglets, site relié au formulaire, plus de
+filtre Type), `TestPrecalculBPPage`, `TestPagesOutilsEnAnglais`,
+`TestClesTraduites`. Captures sur la démo : ordinateur et téléphone.

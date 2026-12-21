@@ -4126,6 +4126,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : « Tester » sur un canal et sur un
   webhook entrant (le message arrive bien sur le téléphone).
 
+## Bande passante : navigation simplifiée (SPEC § 260) **[À valider]**
+
+- Deux lignes fixes : « Quoi » (une source par onglet, avec son nombre)
+  et « Quand » (En direct, 15 min, 1 h, 24 h, 7 j) ; site en haut à droite.
+- Un seul tableau, 10 lignes ; débit en 15 min / 1 h, volume en 24 h / 7 j
+  (bouton retiré) ; aide dans un bloc replié « Comment c'est mesuré ».
+- En direct : grisé hors de l'onglet Machines ; une recherche et
+  « épinglées » à la place des 4 filtres.
+- Aide NetFlow corrigée (« NAT interfaces » vide).
+- Mesures : page 1,2 à 5 ms ; CSS +0,2 Ko compressé ; une lecture SQLite
+  de plus par minute au plus (nombre d'adresses). Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

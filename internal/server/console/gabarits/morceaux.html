@@ -462,20 +462,32 @@
 {{define "pf-commandes"}}{{range $i, $c := .}}{{if eq $i 0}}<p class="pf-outil"><b>{{$c.Outil}}</b>{{if $c.Detecte}} <span class="pastille">{{t "détecté"}}</span>{{end}}</p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}
 <details class="pf-autres"><summary>{{t "Autres pare-feu"}}</summary>{{range $i, $c := .}}{{if $i}}<p class="pf-outil"><b>{{$c.Outil}}</b></p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}</details>{{end}}
 {{/* Page Bande passante (15 min, 1 h, 24 h, 7 j) : cartes et classements ; partagé avec son fragment (15 min : rechargé toutes les 30 s). */}}
+{{/* « Comment c'est mesuré » (21/12) : toute l'aide de la page, repliée. */}}
+{{define "bp-aide"}}<details class="carte bp-aide"><summary>{{t "Comment c'est mesuré"}}</summary><ul>
+<li>{{t "Machines : cartes réseau physiques seulement (ponts Proxmox vmbr, bond, VLAN, veth, tap et tunnels écartés : sinon le même trafic serait compté deux fois). Un nœud Proxmox compte aussi le trafic de ses invités qui passe par sa carte."}}</li>
+<li>{{t "Appareils UniFi : vus par le contrôleur UniFi, « reçu » = téléchargé par l'appareil."}}</li>
+<li>{{t "Adresses IP : résumé NetFlow d'OPNsense, vu depuis le LAN (reçu = arrivé dans le LAN, envoyé = sorti du LAN). Seules les 50 plus grosses lignes de chaque genre par minute sont transmises : les petites adresses manquent."}}{{if not .GeoIP}}{{if eq .Vue "adresses"}} {{t "Pays : base GéoIP désactivée (Réglages › Interface)."}}{{end}}{{end}}</li>
+<li>{{t "15 min et 1 h : débit moyen. 24 h et 7 j : volume échangé."}}</li>
+<li>{{t "Retard : machines et VM ~30 s, conteneurs et appareils UniFi ~1 min, adresses IP 1 à 2 min."}}</li>
+<li>{{t "15 min : la page se met à jour toute seule toutes les 30 s, seulement quand l'onglet est visible (aucune donnée en plus)."}}</li>
+<li>{{t "En direct : machines seulement, une valeur par seconde. Les 10 premières machines et les épinglées (☆) sont suivies. Arrêt 30 s après que la page est fermée ou cachée, coupure au bout de 15 min. Rien n'est écrit dans la base."}}</li>
+<li>{{t "Coût du direct : l'agent relève seulement le réseau chaque seconde, un petit envoi par machine et par seconde, seulement pendant que la page est ouverte. Agent trop ancien : moyenne de la minute à la place."}}</li>
+</ul></details>{{end}}
+
 {{define "bp-corps"}}{{$d := .D}}
 {{with $d.Erreur}}<p class="message erreur">{{majuscule (t .)}}.</p>{{end}}
 {{if $d.SansNetflow}}<section class="carte bp-netflow"><h2>{{tf "Aucun trafic par adresse reçu sur %s" (t $d.NomPeriode)}}</h2>
 <p>{{t "Cet onglet montre les adresses qui échangent le plus, d'après le résumé NetFlow d'OPNsense que le collecteur du LAN transmet chaque minute (les plus grosses adresses et services seulement, jamais le contenu des échanges)."}}</p>
 <ol>
 <li><b>{{t "Dans mirador"}}</b>{{t " : fiche du collecteur du LAN, partie NetFlow : activer la réception. OPNsense doit être rattaché à ce collecteur (Équipements de sa fiche), sous le même nom."}}</li>
-<li><b>{{t "Sur OPNsense"}}</b>{{t " : Reporting › NetFlow : interfaces d'écoute = LAN (et les autres réseaux locaux), interface WAN = WAN, version v9, destination = adresse du collecteur avec le port indiqué dans sa fiche. Enregistrer."}}</li>
+<li><b>{{t "Sur OPNsense"}}</b>{{t " : Reporting › NetFlow : « Listening interfaces » = LAN et les autres réseaux locaux (pas le WAN), « NAT interfaces » vide, version v9, destination = adresse du collecteur avec le port indiqué dans sa fiche. Appliquer."}}</li>
 <li>{{t "Les premières lignes arrivent ici 2 minutes plus tard environ."}}</li>
 </ol></section>
 {{else}}
 {{if $d.Cases}}<div class="kpis bp-kpis">{{range $d.Cases}}<div class="kpi{{if .Classe}} bp-{{.Classe}}{{end}}"><div class="kpi-tete">{{t .Titre}}</div><div class="kpi-valeur bp-valeur">{{.Valeur}}</div><div class="kpi-bas">{{t .Texte}}</div></div>{{end}}</div>
-<p class="bp-legende"><span class="bp-l"><span class="bp-cle recu" aria-hidden="true"></span>{{t "reçu"}}</span> <span class="bp-l"><span class="bp-cle envoye" aria-hidden="true"></span>{{t "envoyé"}}</span> <span>· {{t "barre proportionnelle au plus gros de la liste ·"}} {{if eq $d.Mode "debit"}}{{t "débit moyen"}}{{else}}{{t "volume"}}{{end}} {{tf "sur %s" (t $d.NomPeriode)}}{{if eq $d.Vue "adresses"}} · {{t "résumé NetFlow"}}{{end}}{{with $d.Calcul}} · <span class="doux" title="{{t "Heures pas encore précalculées (le serveur vient de démarrer) : lues directement, l'ouverture est plus lente. Les chiffres sont complets."}}">{{t .}}</span>{{end}}</span></p>{{end}}
+{{end}}
 {{range $d.Classements}}{{$k := .}}<section class="carte bp-classement" id="bp-{{.Cle}}">
-<header class="bp-ct"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><h2>{{t .Titre}}</h2>{{if .N}}<span class="sous">{{tf "%d sur %s" .N (t $d.NomPeriode)}}</span>{{end}}</header>
+<header class="bp-ct"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><h2>{{t .Titre}}</h2>{{if .N}}<span class="sous">{{tf "%d sur %s" .N (t $d.NomPeriode)}}</span>{{end}}{{if .Lignes}}<span class="bp-legende"><span class="bp-l"><span class="bp-cle recu" aria-hidden="true"></span>{{t "reçu"}}</span><span class="bp-l"><span class="bp-cle envoye" aria-hidden="true"></span>{{t "envoyé"}}</span></span>{{end}}</header>
 {{if .Lignes}}<div class="defile"><table class="tab-bp{{if .Genre}} bp-{{.Genre}}{{end}}" data-sans-cartes data-sans-filtre data-sans-menu-tri>
 <thead><tr><th class="nombre">#</th>{{if eq .Genre "lan"}}<th>{{t "Adresse"}}</th><th>{{t "Nom trouvé"}}</th>{{else if eq .Genre "internet"}}<th>{{t "Adresse"}}</th><th>{{t "Pays · depuis"}}</th>{{else if eq .Genre "service"}}<th>{{t "Service"}}</th><th>{{t "Nom courant"}}</th>{{else}}<th>{{t "Nom"}}</th><th>{{t .Colonne}}</th>{{end}}<th>{{t "Reçu / envoyé"}}</th><th class="nombre">{{t "Reçu"}}</th><th class="nombre">{{t "Envoyé"}}</th><th class="nombre">{{t "Total"}}</th>{{if not .Genre}}<th></th>{{end}}</tr></thead><tbody>
 {{range .Lignes}}<tr><td class="bp-rang">{{.Rang}}</td>
@@ -489,8 +501,7 @@
 {{else}}<p class="vide">{{t .Vide}}</p>{{end}}
 {{with .Note}}<p class="sous bp-note">{{t .}}</p>{{end}}
 </section>{{end}}
-{{if eq $d.Vue "adresses"}}<p class="sous">{{t "Vu depuis le LAN : reçu = arrivé dans le LAN, envoyé = sorti du LAN. Le collecteur ne transmet que les 50 plus grosses lignes de chaque genre par minute : les petites adresses manquent."}}{{if not $d.GeoIP}} {{t "Pays : base GéoIP désactivée (Réglages › Interface)."}}{{end}}</p>
-{{else}}<p class="sous">{{t "Machines : cartes réseau physiques (ponts Proxmox vmbr, bond, VLAN, veth, tap et tunnels écartés : sinon le même trafic serait compté deux fois) ; un nœud Proxmox compte aussi le trafic de ses invités qui passe par sa carte. Appareils du LAN : vus par UniFi, « reçu » = téléchargé par l'appareil."}}</p>{{end}}
+
 {{end}}
 {{end}}
 

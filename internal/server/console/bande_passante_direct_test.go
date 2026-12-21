@@ -86,10 +86,11 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 	}
 	for _, attendu := range []string{`aria-current="page">15 min</a>`,
 		`data-rafraichir="/fragments/bandwidth?periode=15min&amp;site=maison" data-intervalle="30"`,
-		"Mise à jour toute seule toutes les 30 s · dernière il y a <b data-bp-il-y-a>0 s</b>", `<i data-bp-progres></i>`,
-		"Retard de chaque source", "<b>Machines</b> : ~30 s", "<b>Conteneurs Docker</b> : ~1 min", "<b>Par adresse</b> : 1 à 2 min",
-		// Toutes les catégories, sur 15 min.
-		"VM et conteneurs Proxmox", "Appareils du LAN", "Conteneurs Docker", `<a href="/machines/web1">web1</a>`,
+		`data-bp-auto="30" role="status">débit moyen sur 15 min · mis à jour il y a <b data-bp-il-y-a>0 s</b>`, `<i data-bp-progres></i>`,
+		// Retards de chaque source : dans l'aide repliée.
+		"Retard : machines et VM ~30 s, conteneurs et appareils UniFi ~1 min, adresses IP 1 à 2 min.",
+		// Onglets des sources, sur 15 min.
+		">VM Proxmox <b>", ">Appareils UniFi <b>", ">Conteneurs <b>", `<a href="/machines/web1">web1</a>`,
 		`href="/machines/web1?periode=15m#reseau">Courbe ›</a>`,
 	} {
 		if !strings.Contains(corps, attendu) {
@@ -100,6 +101,15 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 	i0, i1, i2 := strings.Index(corps, `class="bp-p-direct"`), strings.Index(corps, ">15 min</a>"), strings.Index(corps, ">1 h</a>")
 	if i0 < 0 || i0 > i1 || i1 > i2 {
 		t.Errorf("ordre des périodes : %d %d %d", i0, i1, i2)
+	}
+	// Hors de l'onglet Machines : « En direct » grisé (machines seulement),
+	// et un direct demandé sur une autre source ouvre l'onglet Machines.
+	if _, cv, _ := b.get(cl, "/bandwidth?periode=15min&vue=vm"); !strings.Contains(cv, `<span class="bp-p-direct grise" title="En direct : machines seulement" aria-disabled="true">`) ||
+		strings.Contains(cv, `href="/bandwidth?periode=direct`) {
+		t.Error("onglet VM : « En direct » grisé attendu")
+	}
+	if _, cv, _ := b.get(cl, "/bandwidth?periode=direct&vue=vm"); !strings.Contains(cv, `class="actif" aria-current="page">Machines</a>`) {
+		t.Error("direct sur l'onglet VM : onglet Machines attendu")
 	}
 	// Cache de 25 s pour cette période (60 s pour les autres).
 	b.c.cacheBP.mu.Lock()
@@ -116,7 +126,7 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 		t.Errorf("cache 1 h : %v", e1)
 	}
 	// 1 h : ni bandeau ni rechargement.
-	if _, c1, _ := b.get(cl, "/bandwidth?periode=1h"); strings.Contains(c1, "data-rafraichir") || strings.Contains(c1, "Mise à jour toute seule") {
+	if _, c1, _ := b.get(cl, "/bandwidth?periode=1h"); strings.Contains(c1, "data-rafraichir") || strings.Contains(c1, "data-bp-auto") {
 		t.Error("1 h : rechargement proposé")
 	}
 	// Fragment : le corps seul (cartes et classements), même filtre.
@@ -161,16 +171,15 @@ func TestBandePassanteDirectPage(t *testing.T) {
 	}
 	for _, attendu := range []string{
 		`class="bp-p-direct actif" aria-current="page"><span class="point-direct" aria-hidden="true"></span>En direct</a>`,
-		// Autres catégories grisées, vers la période 15 min.
-		`<a class="grise" href="/bandwidth?periode=15min#bp-vm" title="Pas mesuré en direct : voir la période 15 min">VM et conteneurs Proxmox <span class="doux">· 15 min</span></a>`,
-		`href="/bandwidth?periode=15min&amp;vue=adresses" title="Pas mesuré en direct : voir la période 15 min">Par adresse`,
-		// Bandeau, Pause, cartes, tableau.
-		"<strong data-bpd-titre>En direct</strong><span data-bpd-etat> · 9 machines suivies · chaque seconde · s'arrête dans 15 min 00 s</span>", "data-bpd-pause>Pause</button>",
+		// Autres sources : onglets vers la période 15 min (pas mesurées en direct).
+		`href="/bandwidth?periode=15min&amp;vue=vm" class="">VM Proxmox</a>`, `href="/bandwidth?periode=15min&amp;vue=adresses" class="">Adresses IP</a>`,
+		`class="actif" aria-current="page">Machines</a>`,
+		// Bandeau (dans la ligne « Quand »), Pause, cartes, tableau.
+		"<strong data-bpd-titre>En direct</strong><span data-bpd-etat>9 machines suivies · chaque seconde · s'arrête dans 15 min 00 s</span>", "data-bpd-pause>Pause</button>",
 		"↓ Reçu", "↑ Envoyé", "En tête en ce moment", "60 dernières secondes", ">Part</th>",
-		"Même échelle pour toutes les lignes : une courbe haute = une machine qui consomme beaucoup. Part = part du total des machines suivies.",
 		"reçu (au-dessus)", "envoyé (en dessous)",
-		// Filtres : site, type, nom, épinglées.
-		`<select name="type" data-envoyer><option value="">Tous</option><option value="vm">VM</option><option value="lxc">LXC</option><option value="physique">physique</option><option value="autre">autre</option></select>`,
+		// Filtres : une recherche, les épinglées ; le site en haut, relié au formulaire.
+		`<select name="site" form="bpd-filtres" data-envoyer>`, `id="bpd-filtres"`,
 		`<input type="search" name="nom"`, "Seulement les épinglées (<span data-bpd-nb-epingles>0</span>)",
 		// Agent trop ancien : moyenne de la minute.
 		`<tr data-bpd-machine="vieille" data-bpd-top class="bpd-ancien">`, "en direct : agent à mettre à jour", "50,0 Mbit/s",
@@ -191,8 +200,8 @@ func TestBandePassanteDirectPage(t *testing.T) {
 		!strings.Contains(corps, `data-bpd="/bandwidth/live?m=a12%2Ca11%2Ca10%2Ca09%2Ca08%2Ca07%2Ca06%2Ca05%2Ca04"`) {
 		t.Errorf("adresse du flux : %s", trouverBPD(corps, `data-bpd="`))
 	}
-	// Pas de mode débit / volume ni de classements des autres catégories.
-	if strings.Contains(corps, ">Débit moyen</a>") || strings.Contains(corps, `id="bp-vm"`) {
+	// Ni classements des autres sources ni filtre Type (retiré le 21/12).
+	if strings.Contains(corps, `id="bp-vm"`) || strings.Contains(corps, `name="type"`) {
 		t.Error("direct : éléments des autres périodes")
 	}
 	// Filtres.

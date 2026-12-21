@@ -23,7 +23,7 @@ func TestPagesOutilsEnAnglais(t *testing.T) {
 		{"/tasks", []string{"Scheduled tasks"}, []string{"Tâches planifiées", "Ajouter une tâche"}},
 		{"/logs", []string{"Save the search", "Search"}, []string{"Enregistrer la recherche", ">Chercher<"}},
 		{"/mirador-health", []string{"mirador health", "Running", "Root helper"}, []string{"Santé de mirador", "Tout va bien", "En marche"}},
-		{"/bandwidth", []string{"Bandwidth", "Consumers", "By address"}, []string{"Bande passante", "Consommateurs", "Par adresse"}},
+		{"/bandwidth", []string{"Bandwidth", "What", "When", "IP addresses", "Proxmox VMs", "How it is measured"}, []string{"Bande passante", "Quoi", "Quand", "Adresses IP", "Comment c'est mesuré"}},
 		{"/network-map", []string{"Network map", "Hosting", "Logical (IP, VLAN)", "Hosts"}, []string{"Schéma réseau", "Hébergement", "Sans sauvegarde", "Cliquer sur"}},
 	}
 	for _, p := range pages {

@@ -1,26 +1,25 @@
 {{define "contenu"}}{{$d := .D}}
+{{/* Navigation (maquette du 21/12, SPEC § 260) : « Quoi » (une source) et
+« Quand » (une période), toujours à la même place ; le site en haut à droite. */}}
 <div class="page-bp">
+{{with $d.Direct}}<div class="bpd" data-bpd="{{.Flux}}" data-max="{{.DureeMax}}">{{end}}
 <div class="bp-tete"><h1>{{t "Bande passante"}}</h1>
-<div class="bp-choix">
-<nav aria-label="{{t "Période"}}"><span class="segment">{{range $d.Periodes}}{{if eq .Nom (t "En direct")}}<a href="{{.Lien}}" class="bp-p-direct{{if .Actif}} actif{{end}}"{{if .Actif}} aria-current="page"{{end}}><span class="point-direct" aria-hidden="true"></span>{{.Nom}}</a>{{else}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}{{end}}</span></nav>
-{{if not $d.Direct}}<nav aria-label="{{t "Affichage"}}"><span class="segment">{{range $d.Modes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav>
-{{if $d.Sites}}<form method="get" action="/bandwidth" class="bp-site">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}<select name="site" data-envoyer aria-label="{{t "Site"}}"><option value="">{{t "Tous les sites"}}</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></form>{{end}}{{end}}
+{{if $d.Sites}}{{if $d.Direct}}<label class="bp-site"><span class="masque-visuel">{{t "Site"}}</span><select name="site" form="bpd-filtres" data-envoyer><option value="">{{t "Tous les sites"}}</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+{{else}}<form method="get" action="/bandwidth" class="bp-site">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}<select name="site" data-envoyer aria-label="{{t "Site"}}"><option value="">{{t "Tous les sites"}}</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></form>{{end}}{{end}}
+</div>
+<div class="bp-nav">
+<div class="bp-ligne"><span class="bp-lbl" id="bp-quoi">{{t "Quoi"}}</span><nav class="bp-sources" aria-labelledby="bp-quoi">{{range $d.Sources}}<a href="{{.Lien}}" class="{{if .Actif}}actif{{end}}{{if .Vide}} bp-vide{{end}}"{{if .Actif}} aria-current="page"{{end}}{{with .Titre}} title="{{t .}}"{{end}}>{{.Nom}}{{if .AvecN}} <b>{{.N}}</b>{{end}}</a>{{end}}</nav></div>
+<div class="bp-ligne"><span class="bp-lbl" id="bp-quand">{{t "Quand"}}</span><nav aria-labelledby="bp-quand"><span class="segment">{{range $d.Periodes}}{{if .Grise}}<span class="bp-p-direct grise" title="{{.Titre}}" aria-disabled="true"><span class="point-direct" aria-hidden="true"></span>{{.Nom}}</span>{{else if .Direct}}<a href="{{.Lien}}" class="bp-p-direct{{if .Actif}} actif{{end}}"{{if .Actif}} aria-current="page"{{end}}><span class="point-direct" aria-hidden="true"></span>{{.Nom}}</a>{{else}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}{{end}}</span></nav>
+{{with $d.Direct}}{{if .Flux}}<span class="bpd-bandeau direct" role="status"><span class="bpd-etat-l"><span class="point-direct" aria-hidden="true"></span><strong data-bpd-titre>{{t "En direct"}}</strong><span data-bpd-etat>{{.NbSuivies}} {{accord .NbSuivies "machine(s) suivie(s)"}} · {{t "chaque seconde"}} · {{t "s'arrête dans"}} {{.Reste}}</span></span>
+<span class="actions"><button type="button" class="secondaire" data-bpd-pause>{{t "Pause"}}</button><button type="button" class="secondaire" data-bpd-reprendre hidden>{{t "Reprendre"}}</button></span></span>{{end}}
+{{else}}<span class="bp-info"{{if $d.Auto}} data-bp-auto="{{$d.Auto}}" role="status"{{end}}>{{$d.Info}}{{if $d.Auto}} · {{t "mis à jour il y a"}} <b data-bp-il-y-a>0 s</b><span class="bp-progres" aria-hidden="true"><i data-bp-progres></i></span>{{end}}{{with $d.Calcul}} · <span class="doux" title="{{t "Heures pas encore précalculées (le serveur vient de démarrer) : lues directement, l'ouverture est plus lente. Les chiffres sont complets."}}">{{t .}}</span>{{end}}</span>{{end}}
 </div></div>
 {{with $d.Direct}}{{$x := .}}
-{{/* « ● En direct » (maquette du 30/11) : machines seulement, chaque seconde. */}}
-<p class="sous bp-phrase">{{t "Qui consomme le plus, en ce moment : les machines, une valeur par seconde (cartes réseau physiques)."}}</p>
-<p class="onglets bp-onglets bpd-categories"><a class="actif" aria-current="page" href="#bpd-tableau">{{t "Machines"}}</a>{{range .Categories}}<a class="grise" href="{{.Lien}}" title="{{t "Pas mesuré en direct : voir la période 15 min"}}">{{.Nom}} <span class="doux">· 15 min</span></a>{{end}}</p>
-{{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
-<div class="bpd" data-bpd="{{.Flux}}" data-max="{{.DureeMax}}">
-{{if .Flux}}<div class="bpd-bandeau direct" role="status"><span class="bpd-etat-l"><span class="point-direct" aria-hidden="true"></span><strong data-bpd-titre>{{t "En direct"}}</strong><span data-bpd-etat> · {{.NbSuivies}} {{accord .NbSuivies "machine(s) suivie(s)"}} · {{t "chaque seconde"}} · {{t "s'arrête dans"}} {{.Reste}}</span></span>
-<span class="actions"><button type="button" class="secondaire" data-bpd-pause>{{t "Pause"}}</button><button type="button" class="secondaire" data-bpd-reprendre hidden>{{t "Reprendre"}}</button></span></div>{{end}}
-<form method="get" action="/bandwidth" class="carte bpd-filtres" data-bpd-filtres aria-label="{{t "Filtrer les machines suivies"}}">{{range .Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}"{{if eq (index . 0) "epingles"}} data-bpd-champ-epingles{{end}}>{{end}}{{if not .Epingles}}<input type="hidden" name="epingles" value="" data-bpd-champ-epingles disabled>{{end}}
-{{if $d.Sites}}<label class="bpd-champ"><span>{{t "Site"}}</span><select name="site" data-envoyer><option value="">{{t "Tous"}}</option>{{range $d.Sites}}<option value="{{.}}"{{if eq . $x.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
-<label class="bpd-champ"><span>{{t "Type"}}</span><select name="type" data-envoyer><option value="">{{t "Tous"}}</option>{{range .Types}}<option value="{{index . 0}}"{{if eq (index . 0) $x.Type}} selected{{end}}>{{index . 1}}</option>{{end}}</select></label>
-<label class="bpd-champ bpd-champ-nom"><span>{{t "Nom"}}</span><input type="search" name="nom" value="{{.Nom}}" placeholder="{{t "web, pve…"}}" maxlength="64"></label>
-<label class="case bpd-seules"><input type="checkbox" name="seules" value="1" data-envoyer{{if .Seules}} checked{{end}}><span>{{t "Seulement les épinglées"}} (<span data-bpd-nb-epingles>{{.NbEpingles}}</span>)</span></label>
+<form method="get" action="/bandwidth" class="bpd-filtres" id="bpd-filtres" data-bpd-filtres aria-label="{{t "Filtrer les machines suivies"}}">{{range .Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}"{{if eq (index . 0) "epingles"}} data-bpd-champ-epingles{{end}}>{{end}}{{if not .Epingles}}<input type="hidden" name="epingles" value="" data-bpd-champ-epingles disabled>{{end}}
+<input type="search" name="nom" value="{{.Nom}}" placeholder="{{t "Chercher une machine (web, pve…)"}}" aria-label="{{t "Chercher une machine"}}" maxlength="64">
 <button class="secondaire">{{t "Filtrer"}}</button>
-<p class="sous bpd-aide">{{t "Les 10 premières machines qui passent le filtre sont suivies en direct. Une machine épinglée (☆) reste suivie même si elle sort du classement."}}</p></form>
+<label class="case bpd-seules"><input type="checkbox" name="seules" value="1" data-envoyer{{if .Seules}} checked{{end}}><span>{{t "Seulement les épinglées"}} (<span data-bpd-nb-epingles>{{.NbEpingles}}</span>)</span></label></form>
+{{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
 <div class="kpis bp-kpis bpd-kpis">
 <div class="kpi bp-recu"><div class="kpi-tete">↓ {{t "Reçu, machines suivies"}}</div><div class="kpi-valeur bp-valeur" data-bpd-kpi="recu">—</div></div>
 <div class="kpi bp-envoye"><div class="kpi-tete">↑ {{t "Envoyé, machines suivies"}}</div><div class="kpi-valeur bp-valeur" data-bpd-kpi="envoye">—</div></div>
@@ -41,32 +40,14 @@
 <td class="nombre bpd-envoye" data-bpd-envoye>{{if .Direct}}—{{else}}{{.MoyEnvoye}}{{end}}</td>
 <td class="nombre bpd-part" data-bpd-part>—</td></tr>{{end}}
 </tbody></table></div>
-<p class="sous bpd-phrase">{{t "Même échelle pour toutes les lignes : une courbe haute = une machine qui consomme beaucoup. Part = part du total des machines suivies."}}</p>
 {{else}}<p class="vide">{{t "Aucune machine ne passe ce filtre."}}</p>{{end}}
 </section>
-<p class="sous bpd-tel">{{t "Machines seulement. VM, appareils, conteneurs et adresses : période 15 min."}}</p>
-<div class="bpd-infos">
-<section class="carte"><h2>{{t "Comment ça marche"}}</h2><ul>
-<li>{{t "Filtres et épingles : choisissent les machines suivies (ils sont gardés dans l'adresse de la page)."}}</li>
-<li>{{t "Arrêt 30 s après que la page est fermée ou cachée ; coupé au bout de 15 min (« Continuer en direct »)."}}</li>
-<li>{{t "Rien n'est écrit dans la base : c'est seulement pour regarder."}}</li></ul></section>
-<section class="carte"><h2>{{t "Coût"}}</h2><ul>
-<li>{{t "Agent : relevé « réseau seulement » chaque seconde (pas la liste des processus)."}}</li>
-<li>{{t "Serveur : un petit envoi par machine et par seconde, seulement pendant que la page est ouverte."}}</li>
-<li>{{t "Agent trop ancien : « en direct : agent à mettre à jour », moyenne de la minute à la place."}}</li></ul></section>
-</div>
-</div>
 <noscript><p class="message erreur">{{t "Le direct demande JavaScript ; la période 15 min fonctionne sans."}}</p></noscript>
+{{template "bp-aide" $d}}
+</div>
 {{else}}
-{{if $d.Auto}}<p class="sous bp-phrase">{{t "Moyenne des 15 dernières minutes, pour toutes les sources. Reçu + envoyé, interfaces virtuelles écartées."}}</p>
-{{else}}<p class="sous bp-phrase">{{t "Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu + envoyé, interfaces virtuelles écartées."}}</p>{{end}}
-{{if $d.Auto}}<div class="bp-auto" data-bp-auto="{{$d.Auto}}" role="status"><svg class="icone" aria-hidden="true"><use href="#i-horloge"></use></svg><span>{{tf "Mise à jour toute seule toutes les %d s · dernière il y a" $d.Auto}} <b data-bp-il-y-a>0 s</b></span><span class="bp-progres" aria-hidden="true"><i data-bp-progres></i></span></div>{{end}}
-<p class="onglets bp-onglets">{{range $d.Vues}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</p>
-{{if $d.Auto}}<div data-rafraichir="{{$d.Fragment}}" data-intervalle="{{$d.Auto}}">{{template "bp-corps" .}}</div>
-<section class="carte bp-retards"><h2>{{t "Retard de chaque source"}}</h2>
-<div class="bp-retards-l"><span><b>{{t "Machines"}}</b>{{t " : ~30 s (envoi de l'agent)"}}</span><span><b>{{t "VM et conteneurs Proxmox"}}</b>{{t " : ~30 s (agent sur l'hôte Proxmox)"}}</span><span><b>{{t "Conteneurs Docker"}}</b>{{t " : ~1 min (relevé Docker)"}}</span><span><b>{{t "Appareils du LAN"}}</b>{{t " : ~1 min (contrôleur UniFi)"}}</span><span><b>{{t "Par adresse"}}</b>{{t " : 1 à 2 min (résumé NetFlow chaque minute)"}}</span></div>
-<p>{{t "Coût : aucune donnée en plus, une relecture des métriques toutes les 30 s tant que la page est ouverte et visible (rien quand l'onglet est caché)."}}{{with $d.LienDirect}} {{t "Les machines seconde par seconde :"}} <a href="{{.}}">{{t "En direct"}}</a>.{{end}}</p></section>
-{{else}}{{template "bp-corps" .}}{{end}}
+{{if $d.Auto}}<div data-rafraichir="{{$d.Fragment}}" data-intervalle="{{$d.Auto}}">{{template "bp-corps" .}}</div>{{else}}{{template "bp-corps" .}}{{end}}
+{{template "bp-aide" $d}}
 {{end}}
 </div>
 {{end}}
