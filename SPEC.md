@@ -20616,7 +20616,7 @@ famille Notifications reste, ouverte), recherche vidée (tout replié),
 onglet « À configurer » (tout ouvert) ; ordinateur et téléphone, aucune
 erreur JavaScript.
 
-## 272. Page Éléments simplifiée (demande du 21/12) **[À valider]**
+## 272. Page Éléments simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe à la page suivante » après la validation de § 271.
 Éléments : 3 316 px (12 546 px sur téléphone), la dernière page lourde.

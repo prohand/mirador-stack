@@ -4276,7 +4276,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   → 71,9 Ko ; page 16 à 26 ms ; CSS +0,2 Ko, JS +0,1 Ko compressés ;
   aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Page Éléments simplifiée (SPEC § 272) **[À valider]**
+## Page Éléments simplifiée (SPEC § 272) **[Validé le 21/12]**
 
 - Phrase en info-bulle du titre ; champs « Chercher » et « Étiquette » sur
   une ligne.
