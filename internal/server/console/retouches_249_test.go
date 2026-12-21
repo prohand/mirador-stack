@@ -56,7 +56,7 @@ func TestRetouches249(t *testing.T) {
 		t.Errorf("titre de la fiche : seulement le nom et l'état attendus, vu %q", corps[i:max(i, j)])
 	}
 	_, corps, _ = b.get(c, "/machines")
-	for _, attendu := range []string{`data-envoi-frappe`, `<span class="affichage-machines">`, `<span class="saut-ligne" aria-hidden="true"></span>`} {
+	for _, attendu := range []string{`data-envoi-frappe`, `class="menu-action menu-machines menu-affichage"`, `<span class="segment filtre-etat"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Machines : %q absent", attendu)
 		}

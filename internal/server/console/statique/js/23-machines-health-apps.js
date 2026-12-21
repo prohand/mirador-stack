@@ -18,6 +18,9 @@
       b.classList.toggle("actif", oui);
       b.setAttribute("aria-pressed", oui ? "true" : "false");
     });
+    // Menu « Affichage » (SPEC § 265) : « par site · tableau ».
+    var texte = document.querySelector("[data-affichage-texte]");
+    if (texte) { texte.textContent = v === "tableau" ? "\u00a0· " + T("tableau") : ""; }
     if (garder) { try { window.localStorage.setItem(cle, v); } catch (e) { /* rien */ } }
   }
   var lu = null;

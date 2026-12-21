@@ -4190,6 +4190,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : 905 px de haut, page 3 à 4 ms ; CSS +0,5 Ko et JS
   +0,7 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
+## Page Machines simplifiée (SPEC § 265) **[À valider]**
+
+- Trois cases (muettes dans « En ligne ») ; ligne sous le titre retirée.
+- Une seule barre : recherche, état, menus « Site, groupe ▾ » et
+  « Affichage ▾ ».
+- Petites tuiles pour les machines sans mesures ; deux pastilles au plus
+  par tuile, le reste derrière « +N ».
+- Tableau : barre d'actions seulement quand une machine est cochée ;
+  colonne d'adresse cachée si vide.
+- Mesures (démo) : hauteur 1 619 → 1 313 px ; page 7 ms ; CSS +0,4 Ko et
+  JS +0,15 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

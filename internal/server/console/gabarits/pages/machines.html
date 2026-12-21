@@ -1,11 +1,9 @@
 {{define "contenu"}}{{$f := .D.Filtres}}
-<div class="titre-page"><div><h1>{{t "Machines"}}</h1>
-<p>{{.D.Approuvees}} {{accord .D.Approuvees "machine(s)"}}{{if .D.Sites}} · {{.D.Sites}} {{accord .D.Sites "site(s)"}}{{end}}{{if .D.TotalAttente}} · <strong>{{tf "%d en attente" .D.TotalAttente}}</strong>{{end}}</p></div>
+{{/* SPEC § 265 : plus de ligne « 14 machines · 2 sites · 1 en attente » sous le titre (déjà dans les cases et le bandeau). */}}<div class="titre-page"><div><h1>{{t "Machines"}}</h1></div>
 {{if .Admin}}<div class="actions"><a class="bouton" href="/machines/add">+ {{t "Ajouter une machine"}}</a></div>{{end}}</div>
 {{template "onglets-machines" (dict "Actif" "machines" "N" $.NbMajSecurite)}}
-{{with .D.Cases}}{{if .Approuvees}}<div class="cases-etat">
-<a class="case-etat" href="/machines"><small>{{t "En ligne"}}</small><b>{{.EnLigne}} <i>/ {{.Approuvees}}</i></b><span class="barre-etat"><i class="ok largeur-{{.PctEnLigne}}"></i><i class="erreur largeur-{{.PctMuettes}}"></i></span><span class="s">{{if .Muettes}}{{.Muettes}} {{accord .Muettes "muette(s)"}}{{else}}{{t "toutes répondent"}}{{end}}{{if .EnAttente}} · {{tf "%d en attente" .EnAttente}}{{end}}</span></a>
-<a class="case-etat{{if .Muettes}} erreur{{end}}" href="/machines?filtre=problemes"><small>{{t "Muettes"}}</small><b>{{.Muettes}}</b><span class="s">{{if .Muettes}}{{.NomsMuettesL langue}}{{else}}{{t "aucune"}}{{end}}</span></a>
+{{with .D.Cases}}{{if .Approuvees}}<div class="cases-etat cases-trois">
+{{/* SPEC § 265 : trois cases ; les muettes, avec leurs noms, dans « En ligne » (avant : une case « Muettes » à part qui redisait la même chose). */}}<a class="case-etat{{if .Muettes}} erreur{{end}}" href="/machines{{if .Muettes}}?filtre=problemes{{end}}"><small>{{t "En ligne"}}</small><b>{{.EnLigne}} <i>/ {{.Approuvees}}</i></b><span class="barre-etat"><i class="ok largeur-{{.PctEnLigne}}"></i><i class="erreur largeur-{{.PctMuettes}}"></i></span><span class="s">{{if .Muettes}}{{if eq .Muettes 1}}{{t "muette :"}}{{else}}{{t "muettes :"}}{{end}} {{.NomsMuettesL langue}}{{else}}{{t "toutes répondent"}}{{end}}{{if .EnAttente}} · {{tf "%d en attente" .EnAttente}}{{end}}</span></a>
 <a class="case-etat{{if .ARegarder}} attention{{end}}" href="/machines?filtre=problemes"><small>{{t "À regarder"}}</small><b>{{.ARegarder}}</b><span class="s">{{if .ARegarder}}{{.DetailRegarderL langue}}{{else}}{{t "rien à signaler"}}{{end}}</span></a>
 {{/* Mises à jour de sécurité (retour du 10/12, SPEC § 183.7) : le chiffre ne compte que les machines à paquets de sécurité ; les autres mises à jour restent en petit dessous. Mène à l'onglet Mises à jour système (SPEC § 233). */}}<a class="case-etat{{if .MachinesSecurite}} attention{{end}}" href="/system-updates{{if .MachinesSecurite}}?filtre=securite{{end}}"><small>{{t "Mises à jour de sécurité"}}</small><b>{{.MachinesSecurite}}</b><span class="s">{{if .MachinesSecurite}}{{.DetailSecuriteL langue}}{{else if .Paquets}}{{t "aucune"}}{{else}}{{t "tout est à jour"}}{{end}}</span>{{with .AutresMajL langue}}<span class="s pale">{{.}}</span>{{end}}</a>
 </div>{{end}}{{end}}
@@ -36,27 +34,31 @@
 <p class="aide"><small class="aide">{{t "Une par une : approuver donne un token à la machine. Les pastilles orange sont des indices, rien n'est bloqué."}} {{template "plus" "aide.md#machines-en-attente"}}</small></p>
 </details>{{end}}
 
-<form method="get" action="/machines" class="filtres-machines">
+{{/* Une seule barre (SPEC § 265) : recherche, état, « Site, groupe ▾ » et « Affichage ▾ » repliés (avant : quatre groupes de réglages sur deux lignes). */}}<form method="get" action="/machines" class="filtres-machines">
 <span class="recherche-machines"><input type="search" name="q" value="{{$f.Q}}" placeholder="{{t "Chercher une machine…"}}" maxlength="100" aria-label="{{t "Chercher une machine (nom, site, type, groupe)"}}" data-envoi-frappe><noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript>{{if $f.Q}} <a href="/machines">{{t "Effacer"}}</a>{{end}}</span>
-{{if .D.ChoixSites}}<label class="liste-filtre">{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixSites}}<option{{if eq . $f.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
-{{if .D.ChoixGroupes}}<label class="liste-filtre">{{t "Groupe"}} <select name="groupe" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixGroupes}}<option{{if eq . $f.Groupe}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
 {{if ne $f.Vue "site"}}<input type="hidden" name="vue" value="{{$f.Vue}}">{{end}}{{if $f.Filtre}}<input type="hidden" name="filtre" value="{{$f.Filtre}}">{{end}}
-{{/* Une barre (SPEC § 249.8) : recherche et listes à gauche, affichage à droite ; état des machines dessous. */}}<span class="affichage-machines"><span class="segment" aria-label="{{t "Regroupement"}}">
-<a href="{{$f.Lien "vue" "site"}}"{{if eq $f.Vue "site"}} class="actif" aria-current="page"{{end}}>{{t "Par site"}}</a>
-<a href="{{$f.Lien "vue" "groupe"}}"{{if eq $f.Vue "groupe"}} class="actif" aria-current="page"{{end}}>{{t "Par groupe"}}</a>
-<a href="{{$f.Lien "vue" "liste"}}"{{if eq $f.Vue "liste"}} class="actif" aria-current="page"{{end}}>{{t "Liste"}}</a></span>
-<span class="segment" aria-label="{{t "Présentation"}}" data-bascule-machines hidden><button type="button" data-affichage="tuiles" class="actif" aria-pressed="true">{{t "Tuiles"}}</button><button type="button" data-affichage="tableau" aria-pressed="false">{{t "Tableau"}}</button></span></span>
-<span class="saut-ligne" aria-hidden="true"></span><span class="segment" aria-label="{{t "Filtre"}}">
+<span class="segment filtre-etat" aria-label="{{t "Filtre"}}">
 <a href="{{$f.Lien "filtre" ""}}"{{if eq $f.Filtre ""}} class="actif" aria-current="page"{{end}}>{{tf "Toutes (%d)" .D.Compteurs.Toutes}}</a>
 <a href="{{$f.Lien "filtre" "problemes"}}"{{if eq $f.Filtre "problemes"}} class="actif" aria-current="page"{{end}} title="{{t "Machines muettes ou dont la mise à jour a échoué"}}">{{tf "Problèmes (%d)" .D.Compteurs.Problemes}}</a>
 <a href="{{$f.Lien "filtre" "agents"}}"{{if eq $f.Filtre "agents"}} class="actif" aria-current="page"{{end}}>{{tf "Agents (%d)" .D.Compteurs.Agents}}</a>
-<a href="{{$f.Lien "filtre" "collecteurs"}}"{{if eq $f.Filtre "collecteurs"}} class="actif" aria-current="page"{{end}}>{{tf "Collecteurs et équipements (%d)" .D.Compteurs.Collecteurs}}</a>{{if eq $f.Filtre "paquets"}}<a href="{{$f.Lien "filtre" "paquets"}}" class="actif" aria-current="page">{{t "À mettre à jour"}}</a>{{else if eq $f.Filtre "securite"}}<a href="{{$f.Lien "filtre" "securite"}}" class="actif" aria-current="page">{{t "Mises à jour de sécurité"}}</a> <a href="{{$f.Lien "filtre" "paquets"}}">{{t "Toutes les mises à jour"}}</a>{{end}}</span>
+<a href="{{$f.Lien "filtre" "collecteurs"}}"{{if eq $f.Filtre "collecteurs"}} class="actif" aria-current="page"{{end}} title="{{t "Collecteurs du LAN et équipements sans agent"}}">{{tf "Équipements (%d)" .D.Compteurs.Collecteurs}}</a>{{if eq $f.Filtre "paquets"}}<a href="{{$f.Lien "filtre" "paquets"}}" class="actif" aria-current="page">{{t "À mettre à jour"}}</a>{{else if eq $f.Filtre "securite"}}<a href="{{$f.Lien "filtre" "securite"}}" class="actif" aria-current="page">{{t "Mises à jour de sécurité"}}</a> <a href="{{$f.Lien "filtre" "paquets"}}">{{t "Toutes les mises à jour"}}</a>{{end}}</span>
+{{if or .D.ChoixSites .D.ChoixGroupes}}<details class="menu-action menu-machines"{{if or $f.Site $f.Groupe}} data-choisi{{end}}><summary class="bouton secondaire"><span>{{if or $f.Site $f.Groupe}}{{if $f.Site}}{{t "Site"}} : {{$f.Site}}{{end}}{{if and $f.Site $f.Groupe}} · {{end}}{{if $f.Groupe}}{{t "Groupe"}} : {{$f.Groupe}}{{end}}{{else}}{{t "Site, groupe"}}{{end}}</span><span aria-hidden="true">▾</span></summary><div class="menu-action-boite">
+{{if .D.ChoixSites}}<label>{{t "Site"}} <select name="site" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixSites}}<option{{if eq . $f.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+{{if .D.ChoixGroupes}}<label>{{t "Groupe"}} <select name="groupe" data-envoi-auto><option value="">{{t "Tous"}}</option>{{range .D.ChoixGroupes}}<option{{if eq . $f.Groupe}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}
+<noscript><button class="secondaire petit">{{t "Filtrer"}}</button></noscript>{{if or $f.Site $f.Groupe}}<a href="{{$f.Lien "site" ""}}" data-sans-groupe>{{t "Tous les sites et groupes"}}</a>{{end}}</div></details>{{end}}
+<details class="menu-action menu-machines menu-affichage"><summary class="bouton secondaire"><span>{{t "Affichage"}} : {{if eq $f.Vue "groupe"}}{{t "par groupe"}}{{else if eq $f.Vue "liste"}}{{t "liste"}}{{else}}{{t "par site"}}{{end}}<span data-affichage-texte></span></span><span aria-hidden="true">▾</span></summary><div class="menu-action-boite">
+<small class="doux">{{t "Ranger"}}</small><span class="segment" aria-label="{{t "Regroupement"}}">
+<a href="{{$f.Lien "vue" "site"}}"{{if eq $f.Vue "site"}} class="actif" aria-current="page"{{end}}>{{t "Par site"}}</a>
+<a href="{{$f.Lien "vue" "groupe"}}"{{if eq $f.Vue "groupe"}} class="actif" aria-current="page"{{end}}>{{t "Par groupe"}}</a>
+<a href="{{$f.Lien "vue" "liste"}}"{{if eq $f.Vue "liste"}} class="actif" aria-current="page"{{end}}>{{t "Liste"}}</a></span>
+<span data-bascule-machines hidden><small class="doux">{{t "Présentation"}}</small><span class="segment" aria-label="{{t "Présentation"}}"><button type="button" data-affichage="tuiles" class="actif" aria-pressed="true">{{t "Tuiles"}}</button><button type="button" data-affichage="tableau" aria-pressed="false">{{t "Tableau"}}</button></span></span></div></details>
 </form>
 <div class="machines-groupes" data-affichage-machines="tuiles">
 
 {{range .D.Groupes}}<section class="vue-tuiles bloc-tuiles{{if .Replie}} bloc-replie{{end}}">
 <div class="titre-tuiles">{{if ne $f.Vue "liste"}}<h2>{{if .Titre}}{{.Titre}}{{else if eq $f.Vue "groupe"}}{{t "sans groupe"}}{{else}}{{t "sans site"}}{{end}}</h2>{{end}}<small class="doux">{{.Total}} {{accord .Total "machine(s)"}}</small>{{if .Problemes}}<span class="pastille erreur">{{.Problemes}} {{accord .Problemes "problème(s)"}}</span>{{else}}<span class="pastille ok">{{t "Tout va bien"}}</span>{{end}}{{if .Replie}} <a href="{{.LienTout}}">{{tf "Voir les %d" .Total}}</a>{{end}}</div>
-{{if not .Replie}}<div class="grille-tuiles">{{range .Tuiles}}{{template "tuile-machine" .}}{{end}}</div>
+{{if not .Replie}}{{if .Tuiles}}<div class="grille-tuiles">{{range .Tuiles}}{{template "tuile-machine" .}}{{end}}</div>{{end}}
+{{if .Petites}}<div class="grille-tuiles petites-tuiles" aria-label="{{t "Machines sans mesures"}}">{{range .Petites}}{{template "tuile-machine" .}}{{end}}</div>{{end}}
 {{if .Caches}}<p class="aide"><small>{{tf "Seules les %d machines à regarder sont montrées" (len .Machines)}} · <a href="{{.LienTout}}">{{tf "voir les %d" .Total}}</a></small></p>{{end}}{{end}}
 </section>
 <div class="vue-tableau">{{if eq $f.Vue "liste"}}<section class="carte bloc-machines">{{else}}<details class="carte bloc-machines"{{if not .Replie}} open{{end}}>
@@ -64,7 +66,7 @@
 <span class="doux">· {{.Total}} {{accord .Total "machine(s)"}}</span>
 {{if .Problemes}}<span class="pastille erreur">{{.Problemes}} {{accord .Problemes "problème(s)"}}</span>{{else}}<span class="pastille ok">{{t "Tout va bien"}}</span>{{end}}</summary>{{end}}
 {{if .Replie}}<p class="aide bloc-replie-texte"><a href="{{.LienTout}}">{{tf "Voir les %d machines" .Total}}</a></p>{{else}}
-<div class="defile"><table data-cartes><thead><tr>{{if $.Admin}}<th class="col-choix"><input type="checkbox" data-masse-tout aria-label="{{t "Tout cocher dans ce bloc"}}"></th>{{end}}<th>{{t "Nom"}}</th>{{if ne $f.Vue "site"}}<th>{{t "Site"}}</th>{{end}}<th>{{t "Type"}}</th>{{if ne $f.Vue "groupe"}}<th>{{t "Groupe"}}</th>{{end}}<th>{{t "Version"}}</th><th title="{{t "Adresse du serveur appelée par la machine (MIRADOR_SERVEUR de son agent.conf)"}}">{{t "Adresse utilisée"}}</th><th>{{t "Dernière donnée"}}</th><th></th></tr></thead><tbody>
+<div class="defile"><table data-cartes><thead><tr>{{if $.Admin}}<th class="col-choix"><input type="checkbox" data-masse-tout aria-label="{{t "Tout cocher dans ce bloc"}}"></th>{{end}}<th>{{t "Nom"}}</th>{{if ne $f.Vue "site"}}<th>{{t "Site"}}</th>{{end}}<th>{{t "Type"}}</th>{{if ne $f.Vue "groupe"}}<th>{{t "Groupe"}}</th>{{end}}<th>{{t "Version"}}</th>{{if $.D.AvecAdresse}}<th title="{{t "Adresse du serveur appelée par la machine (MIRADOR_SERVEUR de son agent.conf)"}}">{{t "Adresse utilisée"}}</th>{{end}}<th>{{t "Dernière donnée"}}</th><th></th></tr></thead><tbody>
 {{range .Machines}}<tr{{if .Sous}} class="sous-ligne"{{end}}>
 {{if $.Admin}}<td class="col-choix"><input type="checkbox" name="m" value="{{.Nom}}" form="masse" data-masse aria-label="{{t "Choisir"}} {{.Nom}}"></td>{{end}}
 <td>{{if .Sous}}<span class="doux" aria-hidden="true">↳ </span>{{end}}<a href="{{lienMachine .Nom}}">{{.Nom}}</a>{{if .Collecteur}} <span class="pastille info">{{t "Collecteur"}}</span>{{end}}{{if .ReleveePar}} <small class="doux">{{t "relevé par"}} {{.ReleveePar}}</small>{{end}}</td>
@@ -72,7 +74,7 @@
 <td>{{if .Env}}{{.Env}}{{else}}<span class="doux">—</span>{{end}}</td>
 {{if ne $f.Vue "groupe"}}<td>{{if .Groupe}}{{.Groupe}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td>{{if .Version}}{{.Version}}{{else}}<span class="doux">—</span>{{end}}{{if .MajEchec}} <a class="pastille erreur" href="/machines/{{.Nom}}#maj" title="{{t .MajEchec}} — {{t "cliquer pour réessayer"}}">{{t "Mise à jour en échec"}}</a>{{end}}</td>
-<td>{{if .AdresseVue}}<code>{{.AdresseVue}}</code>{{if .AutreAdresse}} <a class="pastille attention" href="#autre-adresse" title="{{t "Différente de l'adresse d'ingestion réglée"}}">{{t "autre adresse"}}</a>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>
+{{if $.D.AvecAdresse}}<td>{{if .AdresseVue}}<code>{{.AdresseVue}}</code>{{if .AutreAdresse}} <a class="pastille attention" href="#autre-adresse" title="{{t "Différente de l'adresse d'ingestion réglée"}}">{{t "autre adresse"}}</a>{{end}}{{else}}<span class="doux">—</span>{{end}}</td>{{end}}
 <td>{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{else}}{{quandS .VuLe}}{{end}}</td>
 <td>{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance" title="{{t "Éléments trouvés par l'agent ou modèles détectés, à valider"}}">{{tf "%d à valider" .AValider}}</a>{{end}}</td>
 </tr>{{end}}</tbody></table></div>

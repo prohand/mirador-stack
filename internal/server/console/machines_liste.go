@@ -104,6 +104,7 @@ type groupeMachines struct {
 	Machines  []vueMachine
 	Problemes int
 	Tuiles    []tuileMachine // présentation en tuiles (SPEC § 120)
+	Petites   []tuileMachine // machines sans mesures : petites tuiles (SPEC § 265)
 	// Grand parc (SPEC § 141) : bloc replié (tout va bien) ou réduit aux
 	// machines à regarder ; Total : machines du bloc, Lien : le bloc entier.
 	Total    int

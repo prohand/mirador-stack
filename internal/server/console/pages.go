@@ -457,6 +457,9 @@ type donneesMachines struct {
 	// (sans « https:// ») et machines qui en appellent une autre.
 	HoteIngestion  string
 	AutresAdresses []vueMachine
+	// AvecAdresse : une machine au moins a une « Adresse utilisée » ; sinon
+	// la colonne du tableau, vide partout, n'est pas montrée (SPEC § 265).
+	AvecAdresse bool
 }
 
 // donneesAjout : page « Ajouter une machine » (SPEC § 36), en étapes.
@@ -594,7 +597,10 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		}
 	}
 	for i := range d.Groupes {
-		d.Groupes[i].Tuiles = tuilesDe(d.Groupes[i].Machines, mesures)
+		d.Groupes[i].Tuiles, d.Groupes[i].Petites = separerPetites(tuilesDe(d.Groupes[i].Machines, mesures))
+		for _, m := range d.Groupes[i].Machines {
+			d.AvecAdresse = d.AvecAdresse || m.AdresseVue != ""
+		}
 	}
 	d.Cases = calculerCases(approuvees, mesures, d.TotalAttente)
 	return d

@@ -20122,3 +20122,73 @@ saisie gardée, fiche après l'ajout), `TestModifierSondeChangerType`
 et `TestTableauxEnAnglais` mis à jour, `TestClesTraduites`. Démo : nom
 rempli, champs coupés selon le type, ajout puis fiche, ordinateur et
 téléphone, aucune erreur JavaScript.
+
+## 265. Page Machines simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe à machines » après la validation de § 262 à § 264.
+Captures et maquette envoyées le 21/12 ; réponse « fais le mieux ».
+
+### 265.1 Ce qui gênait
+- Les muettes dites trois fois : case « En ligne », case « Muettes »,
+  pastille sur leur tuile.
+- Ligne « 14 machines · 2 sites · 1 en attente » sous le titre : redite
+  des cases et du bandeau d'approbation.
+- Quatre groupes de réglages sur deux lignes : recherche, Site, Groupe,
+  Par site / Par groupe / Liste, Tuiles / Tableau, Toutes / Problèmes /
+  Agents / Collecteurs et équipements.
+- Équipements sans mesures (DHCP, switch, UniFi…) : grandes tuiles
+  presque vides, étirées à la hauteur de leurs voisines.
+- Jusqu'à cinq pastilles sur une tuile (pve1).
+- Tableau : barre « Cocher des machines » toujours affichée, au milieu
+  de la page ; colonne « Adresse utilisée » vide partout.
+
+### 265.2 Ce qui change
+- **Trois cases** : En ligne (avec les noms des muettes et les machines
+  en attente ; mène au filtre Problèmes s'il y a des muettes), À regarder,
+  Mises à jour de sécurité. Ligne sous le titre retirée.
+- **Une seule barre** : recherche · Toutes / Problèmes / Agents /
+  Équipements · menu « Site, groupe ▾ » (son bouton dit le choix fait :
+  « Site : maison ») · menu « Affichage : par site ▾ » (ranger par site,
+  par groupe ou en liste ; tuiles ou tableau, « · tableau » ajouté au
+  bouton).
+- **Petites tuiles** pour les machines sans mesures (ni CPU, ni mémoire,
+  ni disque), sous les autres dans leur bloc. Chaque machine garde sa
+  tuile (retour du 22/11 : un équipement réduit à une puce semblait
+  manquer). Un collecteur garde sa grande tuile.
+- **Deux pastilles au plus** par tuile, les rouges d'abord (jamais reçue
+  ou muette, mise à jour en échec, alertes critiques, disque plein sous
+  7 jours), puis les orange. Le reste derrière « +N », qui s'ouvre sur
+  place.
+- **Tableau** : barre d'actions de masse seulement quand une machine est
+  cochée ; colonne « Adresse utilisée » seulement si une machine en a une.
+- **Téléphone** : recherche sur toute la largeur, filtres en une ligne
+  qui défile, les deux menus côte à côte.
+
+### 265.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Menus en `<details>` (même style que « Importer » des Tableaux) | rien à charger ; sans JavaScript, ils s'ouvrent quand même |
+| Ordre des pastilles calculé en Go, textes écrits par un morceau de gabarit | même langue et mêmes durées qu'avant ; quelques comparaisons par tuile |
+| « +N » en `<details>` | s'ouvre sans script ; rien n'est retiré de la page |
+| Colonne d'adresse : un booléen calculé sur les machines déjà lues | aucune requête de plus |
+
+- Mesures (démo, 14 machines, ordinateur 1400 px) : hauteur 1 619 →
+  1 313 px (vue par site) ; page servie en 7 ms ; HTML 45,7 Ko ; CSS
+  +0,4 Ko compressé ; JS +0,15 Ko compressé ; aucune mémoire en plus côté
+  serveur.
+
+### 265.4 Menaces
+- Aucune action, aucun formulaire ni droit nouveau : mêmes filtres (GET),
+  même action de masse (POST, CSRF, code 2FA pour la version).
+- Les valeurs des menus (site, groupe, vue) passent par les mêmes
+  contrôles qu'avant ; texte du bouton échappé par les gabarits.
+- Aucune commande vers les agents.
+
+### 265.5 Tests
+`TestPastillesTuile` (ordre rouge puis orange, deux montrées, reste
+derrière « +N »), `TestSeparerPetites`, `TestPageMachines` (trois cases,
+pas de case « Muettes », pas de colonne d'adresse vide),
+`TestRetouches249` mis à jour, `TestClesTraduites`,
+`TestGabaritsSansTexteNonTraduit`. Démo : menus, « +2 » qui s'ouvre,
+barre de masse cachée puis montrée, filtre par site ; ordinateur et
+téléphone, aucune erreur JavaScript.

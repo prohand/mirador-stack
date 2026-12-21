@@ -55,6 +55,8 @@
     var n = document.querySelectorAll('input[data-masse]:checked').length;
     nombre.textContent = n ? mettre(n > 1 ? T("%d machines cochées") : T("%d machine cochée"), n) : T("Cocher des machines (présentation « Tableau »)");
     barre.classList.toggle('active', n > 0);
+    // Rien de coché : barre cachée (SPEC § 265 ; avant, toujours là, au milieu du tableau).
+    barre.classList.toggle('cachee', n === 0);
   }
   document.addEventListener('change', function (e) {
     var t = e.target;

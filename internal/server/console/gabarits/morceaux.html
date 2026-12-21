@@ -17,14 +17,17 @@
 </div>{{end}}{{end}}
 {{if .NbEquipements}}<small class="sous">{{tf "relève %d équipement(s)" .NbEquipements}}{{if not .Equipements}} · {{t "tous vont bien"}}{{end}}</small>{{end}}
 {{if .Equipements}}<div class="puces-tuile">{{range .Equipements}}<a class="pastille" href="{{lienMachine .Nom}}"><span class="point {{.Point}}" aria-hidden="true"></span>{{.Nom}}</a>{{end}}{{if .Autres}}<a class="pastille" href="/machines/{{.Nom}}#equipements">+{{.Autres}}</a>{{end}}</div>{{end}}
-<div class="puces-tuile">{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{end}}
-{{if .MajEchec}}<a class="pastille erreur" href="/machines/{{.Nom}}#maj" title="{{.MajEchec}}">{{t "Mise à jour en échec"}}</a>{{end}}
-{{with .M}}{{if and .Alertes (not .Muette)}}<a class="pastille {{.ClasseAlertes}}" href="{{lienMachine .Nom}}">{{.Alertes}} {{accord .Alertes "alerte(s)"}}</a>{{end}}
-{{if .PleinDans}}<span class="pastille {{if .PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t .PleinDans}}</span>{{end}}
-{{if .PaquetsSecurite}}<span class="pastille attention">{{.PaquetsSecurite}} {{accord .PaquetsSecurite "paquet(s) de sécurité"}}</span>{{end}}
-{{if .Redemarrage}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}{{end}}
-{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
+{{/* Deux pastilles au plus, les rouges d'abord ; le reste derrière « +N » (SPEC § 265). */}}{{$t := .}}{{with .Pastilles}}<div class="puces-tuile">{{range $t.PastillesVues}}{{template "pastille-tuile" (dict "T" $t "K" .)}}{{end}}
+{{with $t.PastillesCachees}}<details class="plus-pastilles"><summary class="pastille" title="{{t "Voir les autres"}}">+{{len .}}</summary>{{range .}}{{template "pastille-tuile" (dict "T" $t "K" .)}}{{end}}</details>{{end}}</div>{{end}}
 </div>{{end}}
+{{/* Une pastille de tuile machine : T la tuile, K le problème (voir tuileMachine.Pastilles). */}}{{define "pastille-tuile"}}{{$t := .T}}{{$m := .T.M}}{{if eq .K "jamais"}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>
+{{else if eq .K "muette"}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS $t.VuLe))}}</span>
+{{else if eq .K "maj"}}<a class="pastille erreur" href="/machines/{{$t.Nom}}#maj" title="{{$t.MajEchec}}">{{t "Mise à jour en échec"}}</a>
+{{else if eq .K "alertes"}}<a class="pastille {{$m.ClasseAlertes}}" href="{{lienMachine $t.Nom}}">{{$m.Alertes}} {{accord $m.Alertes "alerte(s)"}}</a>
+{{else if eq .K "disque"}}<span class="pastille {{if $m.PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t $m.PleinDans}}</span>
+{{else if eq .K "securite"}}<span class="pastille attention">{{$m.PaquetsSecurite}} {{accord $m.PaquetsSecurite "paquet(s) de sécurité"}}</span>
+{{else if eq .K "redemarrer"}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>
+{{else if eq .K "valider"}}<a class="pastille attention" href="/machines/{{$t.Nom}}#surveillance">{{tf "%d à valider" $t.AValider}}</a>{{end}}{{end}}
 {{define "vide"}}<p class="vide">{{t .}}</p>{{end}}
 {{define "panneau"}}<section class="carte panneau-{{.P.Type}}{{if .P.Largeur}} l{{.P.Largeur}}{{end}}{{if .P.Icone}} avec-icone{{end}}{{if and (egal .P.Type "barres") (not .Barres) (not .Erreur)}} panneau-vide{{end}}{{if and (egal .P.Type "tableau") (not .Lignes) (not .Erreur) (not .P.VideOk)}} panneau-vide{{end}}"{{if and (egal .P.Type "chiffre") .P.Description}} title="{{.P.Description}}"{{end}}>
 {{if .P.Icone}}<div class="kpi-tete"><span class="puce {{if .P.Teinte}}{{.P.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{.P.Icone}}"></use></svg></span><h2>{{.P.Titre}}</h2></div>{{else}}<h2>{{.P.Titre}}</h2>{{end}}

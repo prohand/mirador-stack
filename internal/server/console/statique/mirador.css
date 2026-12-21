@@ -4872,3 +4872,29 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
   .choix-sonde p, .choix-sonde .pastille { display: none; }
   .choix-sonde h3 { margin: 0; font-size: 15px; }
 }
+
+/* Page Machines simplifiée (SPEC § 265) : une barre de filtres, menus
+   « Site, groupe » et « Affichage » repliés, petites tuiles pour les
+   machines sans mesures, « +N » au-delà de deux pastilles. */
+.filtres-machines .filtre-etat { flex-wrap: nowrap; }
+.filtres-machines .menu-affichage { margin-left: auto; }
+.menu-machines > summary { white-space: nowrap; gap: 6px; }
+.menu-machines[data-choisi] > summary { border-color: var(--accent); color: var(--accent-texte); }
+.menu-machines .menu-action-boite { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
+.menu-machines .menu-action-boite label { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.menu-machines .menu-action-boite .segment { align-self: flex-start; }
+.menu-machines [data-bascule-machines]:not([hidden]) { display: flex; flex-direction: column; gap: 8px; }
+.petites-tuiles { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 8px; }
+.petites-tuiles .tuile-machine { padding: 8px 12px; gap: 4px; }
+.petites-tuiles .tuile-machine .puce { transform: scale(.85); }
+.plus-pastilles { display: contents; }
+.plus-pastilles > summary { position: relative; z-index: 1; list-style: none; cursor: pointer; background: var(--survol); color: var(--doux); }
+.plus-pastilles > summary::-webkit-details-marker { display: none; }
+.plus-pastilles[open] > summary { display: none; }
+.barre-masse.cachee { display: none; }
+@media (max-width: 899px) {
+  .filtres-machines .recherche-machines { flex: 1 1 100%; }
+  .filtres-machines .recherche-machines input[type="search"] { max-width: none; width: 100%; }
+  .filtres-machines .filtre-etat { overflow-x: auto; max-width: 100%; }
+  .filtres-machines .menu-affichage { margin-left: 0; }
+}
