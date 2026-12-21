@@ -20193,7 +20193,7 @@ pas de case « Muettes », pas de colonne d'adresse vide),
 barre de masse cachée puis montrée, filtre par site ; ordinateur et
 téléphone, aucune erreur JavaScript.
 
-## 266. Page Tâches planifiées simplifiée (demande du 21/12) **[À valider]**
+## 266. Page Tâches planifiées simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe aux tâches planifiées » après la validation de § 265.
 Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le mieux ».

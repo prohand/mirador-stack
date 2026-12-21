@@ -4202,7 +4202,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 1 619 → 1 313 px ; page 7 ms ; CSS +0,4 Ko et
   JS +0,15 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Page Tâches planifiées simplifiée (SPEC § 266) **[À valider]**
+## Page Tâches planifiées simplifiée (SPEC § 266) **[Validé le 21/12]**
 
 - Introduction en une ligne ; trois cases (À regarder, À l'heure N / total,
   Détectées pas suivies avec les échecs).
