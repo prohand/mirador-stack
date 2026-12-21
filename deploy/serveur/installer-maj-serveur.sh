@@ -176,7 +176,10 @@ Requires=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/mirador-maj-serveur appliquer -config /etc/mirador-maj-serveur.conf
-TimeoutStartSec=30min
+# Large (SPEC § 274) : téléchargement, sauvegarde, attente du serveur (30 min
+# au plus) puis retour arrière (45 min au plus). Coupée avant la fin, la mise
+# à jour pouvait laisser le serveur arrêté.
+TimeoutStartSec=3h
 # Pas de configuration Docker dans /root (caché ci-dessous).
 Environment=DOCKER_CONFIG=/var/lib/mirador-maj-serveur/docker
 NoNewPrivileges=yes

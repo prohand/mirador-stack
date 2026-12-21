@@ -196,6 +196,7 @@ func ecrireEtatContenu(chemin string, e etatContenu) error {
 type GardeContenu struct {
 	SansContenu bool   // MIRADOR_CHECKS_CONTIENT=non
 	Fichier     string // état du délai ("" : pas de délai)
+	Dossier     string // état des sondes, essais ratés de suite ("" : en mémoire)
 	Journal     *slog.Logger
 }
 
@@ -242,6 +243,12 @@ func (g GardeContenu) appliquer(recues []essais.Sonde, maintenant time.Time) (ef
 // garde du contenu ; liste revue à l'heure où un changement en attente
 // devient permis (tâches arrêtées puis relancées).
 func tournerServices(ctx context.Context, recues []essais.Sonde, g GardeContenu, envoyer func(*metrics.Batch), decl *Declencheurs) {
+	// Essais ratés de suite : gardés à côté de la garde du contenu (SPEC § 274).
+	fichier := ""
+	if g.Dossier != "" {
+		fichier = filepath.Join(g.Dossier, "sondes-suites.json")
+	}
+	suites := essais.OuvrirSuites(fichier, time.Now())
 	for {
 		eff, revoir := g.appliquer(recues, time.Now())
 		ctxS, arreter := context.WithCancel(ctx)
@@ -251,6 +258,7 @@ func tournerServices(ctx context.Context, recues []essais.Sonde, g GardeContenu,
 			go func() {
 				defer wg.Done()
 				o := OptionsSonde(decl.Canal(s.Nom))
+				o.Suites = suites
 				// Chemin réseau tracé quand la sonde tombe en échec (SPEC § 248.8).
 				o.Tracer = func(s essais.Sonde, tr essais.Trace) { envoyer(LotTrace(s, tr, time.Now())) }
 				essais.Tourner(ctxS, s, o, func(s essais.Sonde, r essais.Resultat) {

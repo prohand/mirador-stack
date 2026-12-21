@@ -43,6 +43,7 @@ Options utiles (liste complète : en-tête du script) :
 | `--site S`, `--env T` | site et type proposés (l'interface décide à l'approbation) |
 | `--sans-logs`, `--sans-metriques` | n'envoyer que les métriques, ou que les journaux |
 | `--auto-update` | mises à jour signées installées seules |
+| `--avec-logs`, `--avec-metriques`, `--sans-auto-update` | l'inverse ; sans ces options, relancer le script garde les choix déjà en place |
 | `--ca FICHIER` | autorité de certification interne (PEM), si le certificat du serveur vient d'une PKI d'entreprise ; copiée dans `/etc/mirador-agent/ca.pem` |
 | `--proxy URL` | proxy HTTP(S) sortant (`http://hôte:port`, `https://`, `socks5://`, ou `direct`) : voir [Proxy sortant](#proxy) |
 | `--langue fr\|en` | langue des messages (défaut : celle du système) |

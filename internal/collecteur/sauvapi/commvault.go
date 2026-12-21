@@ -51,10 +51,10 @@ func (v *commvault) connecter(ctx context.Context) error {
 		"password": base64.StdEncoding.EncodeToString([]byte(v.c.cfg.MotDePasse))})
 	var r struct {
 		Jeton   string `json:"token"`
-		Erreurs []struct {
+		Erreurs listeBornee[struct {
 			Code    int    `json:"errorCode"`
 			Message string `json:"errLogMessage"`
-		} `json:"errList"`
+		}] `json:"errList"`
 	}
 	chemins := cheminsCommvault
 	if v.api != "" {
@@ -178,9 +178,9 @@ func (v *commvault) releve(ctx context.Context) (*Releve, error) {
 		return nil, err
 	}
 	var jobs struct {
-		Jobs []struct {
+		Jobs listeBornee[struct {
 			Resume cvResume `json:"jobSummary"`
-		} `json:"jobs"`
+		}] `json:"jobs"`
 	}
 	if err := v.lire(ctx, "/Job?jobFilter=Backup&completedJobLookupTime="+itoa(int64(fenetreCommvault/time.Second)), &jobs); err != nil {
 		return nil, err
@@ -238,11 +238,14 @@ func (v *commvault) releve(ctx context.Context) (*Releve, error) {
 		r.Travaux = append(r.Travaux, e.t)
 	}
 	var pools struct {
-		Liste []cvPool `json:"storagePoolList"`
+		Liste listeBornee[cvPool] `json:"storagePoolList"`
 	}
 	// Pools de stockage : facultatif (droits plus étroits).
 	if v.lire(ctx, "/StoragePool", &pools) == nil {
 		for _, p := range pools.Liste {
+			if len(r.Depots) >= maxDepots {
+				break
+			}
 			if propre(p.Entite.Nom) == "" || p.Capacite <= 0 {
 				continue
 			}

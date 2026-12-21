@@ -15,6 +15,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/collecteur/epingle"
+	"mirador-stack/internal/collecteur/jsonborne"
 )
 
 // Client HTTP commun à Veeam et Commvault : JSON seulement, écrit avec la
@@ -57,6 +58,23 @@ func nouveauClient(cfg config.SauvegardeAPI) *client {
 			MaxIdleConns: 1, MaxConnsPerHost: 1, IdleConnTimeout: 70 * time.Minute},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return c
+}
+
+// maxLus : éléments gardés d'une liste de la réponse ; les suivants sont lus
+// puis jetés sans allocation. Large : une semaine d'un gros Commvault.
+const maxLus = 10000
+
+// maxDepots : dépôts gardés par serveur de sauvegarde.
+const maxDepots = 200
+
+// listeBornee : liste d'une réponse, au plus maxLus éléments (SPEC § 274 :
+// 16 Mio de « {} » faisaient plus de 2 Gio de mémoire, donc l'arrêt du
+// collecteur).
+type listeBornee[T any] []T
+
+func (l *listeBornee[T]) UnmarshalJSON(b []byte) (err error) {
+	*l, err = jsonborne.Liste[T](b, maxLus)
+	return err
 }
 
 // appel : une requête ; v reçoit le JSON de la réponse (nil : ignorée).

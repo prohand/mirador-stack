@@ -81,6 +81,10 @@
 #                        mirador-server seulement. Réglable ensuite dans l'interface (Configuration
 #                        des agents : « Métriques de la machine », « Logs du journal »)
 #   --auto-update        mises à jour signées automatiques (mode mirador-server seulement)
+#   --avec-logs, --avec-metriques, --sans-auto-update
+#                        l'inverse des trois options ci-dessus : sans aucune
+#                        d'elles, le choix fait à l'installation est gardé quand
+#                        le script est relancé
 #   --sans-maj-racine    l'assistant root ne se met PAS à jour lui-même (il ne
 #                        change alors qu'en relançant ce script) ; par défaut, avec
 #                        --auto-update, il se met à jour depuis la version signée
@@ -149,7 +153,7 @@ BINAIRE=""; SERVEUR=""; SITE=""; ENV_=""; NOM=""; TOKEN=""; CLE_PUBLIQUE=""; MAJ
 PROXY_SORTANT="" # --proxy (SPEC § 174) ; PROXY_* : relais de socket Docker
 DOCKER_MODE=auto; DOCKER_PROXY=""; PAREFEU_MODE=auto; SMART_MODE=auto
 TRAFIC_WEB=non; TRAFIC_WEB_DOSSIERS=()
-LOGS=oui; METRIQUES=oui; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO=non
+LOGS=""; METRIQUES=""; MODE=installer; MIRADOR=auto; JETON=""; MAJ_AUTO="" # vides : réglage déjà en place, sinon défaut
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non; FILTRE_RELAIS=oui
 
 # Langue des messages (français ou anglais) : français si la langue du
@@ -215,6 +219,9 @@ while [ $# -gt 0 ]; do
     --sans-logs)       LOGS=non; shift ;;
     --sans-metriques)  METRIQUES=non; shift ;;
     --auto-update)     MAJ_AUTO=oui; shift ;;
+    --avec-logs)       LOGS=oui; shift ;;
+    --avec-metriques)  METRIQUES=oui; shift ;;
+    --sans-auto-update) MAJ_AUTO=non; shift ;;
     --detection)       MODE=detection; shift ;;
     --afficher-config) MODE=afficher; shift ;;
     --desinstaller)    MODE=desinstaller; shift ;;
@@ -245,6 +252,23 @@ if [ "$MIRADOR" = auto ]; then
     info "Installation existante en mode direct : mode gardé (--mirador pour passer à mirador-server)" "Existing installation in direct mode: mode kept (--mirador to switch to mirador-server)"
   fi
 fi
+
+# Script relancé sans ces options : choix déjà en place gardés (SPEC § 274 ;
+# avant, relancer le script coupait les mises à jour automatiques et
+# renvoyait les logs malgré --sans-logs).
+# deja CLE : valeur « oui » ou « non » de agent.conf, sinon vide.
+deja() {
+  [ -r "$ETC/agent.conf" ] || return 0
+  sed -n "s/^$1=\"\{0,1\}\(oui\|non\)\"\{0,1\}[[:space:]]*\$/\1/p" "$ETC/agent.conf" | head -1
+}
+if [ "$MIRADOR" = oui ]; then
+  [ -n "$MAJ_AUTO" ]  || MAJ_AUTO=$(deja MIRADOR_MAJ_AUTO)
+  [ -n "$METRIQUES" ] || METRIQUES=$(deja MIRADOR_METRIQUES)
+  [ -n "$LOGS" ]      || LOGS=$(deja MIRADOR_JOURNAL)
+elif [ -z "$LOGS" ] && [ -r "$ETC/agent.conf" ] && grep -q '^MIRADOR_URL_LOGS=$' "$ETC/agent.conf"; then
+  LOGS=non # mode direct : adresse des logs vide
+fi
+: "${MAJ_AUTO:=non}" "${METRIQUES:=oui}" "${LOGS:=oui}"
 
 # Plage du relais Docker : privée (RFC 1918), de /24 à /29, alignée ;
 # passerelle = 1re adresse (l'hôte), relais = 2e.

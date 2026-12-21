@@ -176,10 +176,16 @@ func pingSerie(ctx context.Context, ip net.IP, n int) (MesurePing, error) {
 		if err != nil {
 			var ne net.Error
 			if !errors.As(err, &ne) || !ne.Timeout() {
+				if m.Recus > 0 {
+					break // la machine a déjà répondu : pas un échec
+				}
 				return m, err
 			}
 			if limite.Before(fin) && m.Envoyes < n {
-				if err := envoyer(m.Envoyes + 1); err != nil {
+				// Écho parti ou non, il compte comme envoyé ; un refus du
+				// noyau alors que la machine a déjà répondu est une perte,
+				// pas une panne (SPEC § 274).
+				if err := envoyer(m.Envoyes + 1); err != nil && m.Recus == 0 {
 					return m, err
 				}
 				m.Envoyes++

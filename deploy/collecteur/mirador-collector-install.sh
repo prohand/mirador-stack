@@ -28,7 +28,8 @@
 #                        variable MIRADOR_JETON (invisible dans « ps »)
 #   --binaire FICHIER    binaire à installer (sinon téléchargé depuis le serveur,
 #                        empreinte vérifiée)
-#   --auto-update        mises à jour signées automatiques
+#   --auto-update        mises à jour signées automatiques ; gardé d'un passage à
+#                        l'autre (--sans-auto-update pour les couper)
 #   --ca FICHIER         autorité de certification interne (PEM) du serveur, en plus
 #                        de celles du système ; copiée dans /etc/mirador-collector/ca.pem
 #   --proxy URL          proxy HTTP(S) sortant (http://hôte:port, https://, socks5://,
@@ -67,7 +68,7 @@ UNITES=/etc/systemd/system
 UTILISATEUR_PROC=mirador-processus
 BIN_PROC=/usr/local/libexec/mirador-collector-processus
 
-BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=non; MODE=installer; CA=""; PROXY_SORTANT=""
+BINAIRE=""; SERVEUR=""; NOM=""; JETON=""; CLE_PUBLIQUE=""; MAJ_AUTO=""; MODE=installer; CA=""; PROXY_SORTANT=""
 VERIF_SIGNATURE=oui; VERSION_ANCIENNE=non
 
 # Langue des messages (français ou anglais) : français si la langue du
@@ -105,6 +106,7 @@ while [ $# -gt 0 ]; do
     --jeton)           JETON="${2:-}"; shift 2 ;;
     --binaire)         BINAIRE="${2:-}"; shift 2 ;;
     --auto-update)     MAJ_AUTO=oui; shift ;;
+    --sans-auto-update) MAJ_AUTO=non; shift ;;
     --ca)              CA="${2:-}"; shift 2 ;;
     --proxy)           PROXY_SORTANT="${2:-}"; shift 2 ;;
     --cle-publique)    CLE_PUBLIQUE="${2:-}"; shift 2 ;;
@@ -143,6 +145,12 @@ fi
 # ---------------------------------------------------------------- contrôles
 [ -n "$SERVEUR" ] || die "--serveur est obligatoire" "--serveur is required"
 echo "$SERVEUR" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$' || die "--serveur : https://nom[:port] attendu, sans chemin" "--serveur: https://name[:port] expected, without a path"
+# Mises à jour automatiques : choix déjà en place gardé (SPEC § 274 ; avant,
+# relancer le script les coupait).
+if [ -z "$MAJ_AUTO" ] && [ -r "$ETC/collector.conf" ]; then
+  MAJ_AUTO=$(sed -n 's/^MIRADOR_MAJ_AUTO=\(oui\|non\)[[:space:]]*$/\1/p' "$ETC/collector.conf" | head -1)
+fi
+: "${MAJ_AUTO:=non}"
 if [ -z "$NOM" ] && [ -r "$ETC/collector.conf" ]; then
   NOM=$(sed -n 's/^MIRADOR_NOM=//p' "$ETC/collector.conf" | head -1)
 fi

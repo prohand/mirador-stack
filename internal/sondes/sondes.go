@@ -231,6 +231,9 @@ type Options struct {
 	// jamais de trace (agent).
 	Tracer           func(Sonde, Trace)
 	TracerMaintenant <-chan struct{}
+	// Suites : essais ratés de suite gardés d'un lancement à l'autre (SPEC
+	// § 274). nil : le compte repart de zéro.
+	Suites *Suites
 }
 
 // Essayer : un essai, Delai au plus.
@@ -693,7 +696,7 @@ var places = make(chan struct{}, EssaisSimultanes)
 func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resultat)) {
 	intervalle, _ := s.Durees()
 	attente := decalage(s.Nom, intervalle)
-	echecs := 0 // essais ratés de suite (alerte SondeEnEchec, SPEC § 244)
+	echecs := o.Suites.lire(s) // essais ratés de suite (alerte SondeEnEchec, SPEC § 244)
 	var derniereTrace time.Time
 	tracer := func() {
 		derniereTrace = time.Now()
@@ -734,6 +737,7 @@ func Tourner(ctx context.Context, s Sonde, o Options, rendre func(Sonde, Resulta
 		} else {
 			echecs++
 		}
+		o.Suites.noter(s, echecs, time.Now())
 		r.EchecsSuite = echecs
 		rendre(s, r)
 		// Sonde qui tombe en échec (deux de suite, comme l'alerte) : chemin
