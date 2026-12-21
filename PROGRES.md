@@ -4251,7 +4251,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   page 10 à 11 ms ; CSS +1,2 Ko compressé ; JS +0,3 Ko ; aucune mémoire
   en plus. Objectifs inchangés ✅.
 
-## Page Santé de mirador simplifiée (SPEC § 270) **[À valider]**
+## Page Santé de mirador simplifiée (SPEC § 270) **[Validé le 21/12]**
 
 - Haut de page court ; bandeau « à regarder » en liste, chaque ligne mène
   au service (filtre remis sur « Tous » si besoin).

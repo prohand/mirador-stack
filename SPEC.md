@@ -20487,7 +20487,7 @@ mis à jour ; `TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`.
 téléphone), historique ouvert, ancre `#liste-historique` avec un
 filtre ; aucune erreur JavaScript.
 
-## 270. Page Santé de mirador simplifiée (demande du 21/12) **[À valider]**
+## 270. Page Santé de mirador simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe à la page suivante » après la validation de § 269.
 Santé de mirador : 3 065 px, la page ouverte quand quelque chose ne va
