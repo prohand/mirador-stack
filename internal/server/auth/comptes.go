@@ -335,6 +335,24 @@ func DefinirLangue(ctx context.Context, db *sql.DB, id int64, langue string) err
 	return err
 }
 
+// IntegrationsCachees : cartes de la page Intégrations cachées par ce compte
+// (liste JSON des clés, ” = aucune ; SPEC § 259.4).
+func IntegrationsCachees(ctx context.Context, db *sql.DB, id int64) (string, error) {
+	var s string
+	err := db.QueryRowContext(ctx, `SELECT integrations_cachees FROM utilisateurs WHERE id = ?`, id).Scan(&s)
+	return s, err
+}
+
+// DefinirIntegrationsCachees : simple préférence d'affichage (rien n'est
+// arrêté) : pas d'audit. 8 Kio au plus (une centaine de clés).
+func DefinirIntegrationsCachees(ctx context.Context, db *sql.DB, id int64, liste string) error {
+	if len(liste) > 8192 {
+		return errors.New("liste des cartes cachées trop longue")
+	}
+	_, err := db.ExecContext(ctx, `UPDATE utilisateurs SET integrations_cachees = ? WHERE id = ?`, liste, id)
+	return err
+}
+
 // DefinirMenu : menu réorganisé (JSON déjà vérifié par la console ; simple
 // préférence d'affichage : pas d'audit). 4 Kio au plus.
 func DefinirMenu(ctx context.Context, db *sql.DB, id int64, menu string) error {

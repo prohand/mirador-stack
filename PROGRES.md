@@ -4093,6 +4093,39 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   collecteur +76 Ko. Objectifs inchangés ✅.
 - À confirmer sur de vrais serveurs (forme des réponses tirée de la doc).
 
+## Thèmes et page Intégrations améliorés (SPEC § 258) **[À valider]**
+
+- Thèmes : tirets plus élargis dans les noms (« nas-backup ») ; Éditorial
+  à onglets soulignés, double trait d'alerte visible, icônes alignées ;
+  cartes d'intégration adaptées à Ardoise, Sobre et Éditorial.
+- Intégrations : plus d'italique gris sur les cartes à configurer ;
+  erreurs en premier ; cartes à configurer en tuiles courtes à part ;
+  comptes par famille et par onglet ; recherche à droite.
+- Mesures : CSS +1,7 Ko compressé (83,0 Ko, mis en cache), JS inchangé ;
+  serveur : un tri à l'affichage, aucune requête en plus. Objectifs
+  inchangés ✅.
+- À vérifier chez l'utilisateur : page Intégrations dans chaque
+  apparence (Mon compte › Apparence), en jour et en nuit, sur ordinateur
+  et téléphone.
+- 2e série (§ 258.7) : recherche instantanée, sommaire des familles,
+  cartes entières cliquables, avis « aucun canal de notification »,
+  « Remontrer » carte par carte. CSS +0,6 Ko et JS +0,9 Ko compressés ;
+  rien de plus côté serveur. Objectifs inchangés ✅.
+
+## Intégrations : fonctions en plus (SPEC § 259) **[À valider]**
+
+- « Qui prévient ? » sur chaque carte, ou « Rien ne prévient ».
+- Bouton « Tester » : canaux, battement de vie, webhooks entrants (fausse
+  alerte fermée seule en 3 min).
+- « Repéré sur vos machines » : logiciels vus par les agents (ports),
+  carte pas encore réglée.
+- Cartes cachées propres à chaque compte (migration 0069).
+- Résumé de la semaine : ligne « Intégrations en erreur ».
+- Mesures : CSS +0,3 Ko et JS +0,1 Ko compressés ; page 3,8–5 ms (pas
+  d'écart mesurable) ; résumé 19 µs. Objectifs inchangés ✅.
+- À vérifier chez l'utilisateur : « Tester » sur un canal et sur un
+  webhook entrant (le message arrive bien sur le téléphone).
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

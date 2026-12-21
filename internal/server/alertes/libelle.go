@@ -88,6 +88,8 @@ var motsRegles = map[string]string{
 	"temperature": "température", "tres": "très", "tue": "tué",
 	"utilise": "utilisé", "detecte": "détecté", "degradation": "dégradation",
 	"donnees": "données", "delai": "délai",
+	// SPEC § 259.1 : libellés montrés sur la page Intégrations.
+	"integration": "intégration", "invite": "invité", "invites": "invités",
 	// sigles et marques
 	"cpu": "CPU", "dns": "DNS", "dsm": "DSM", "hs": "HS", "http": "HTTP",
 	"https": "HTTPS", "oom": "OOM", "raid": "RAID", "smart": "SMART",
@@ -95,6 +97,7 @@ var motsRegles = map[string]string{
 	"zfs": "ZFS", "io": "E/S",
 	"docker": "Docker", "opnsense": "OPNsense", "proxmox": "Proxmox",
 	"synology": "Synology", "unifi": "UniFi", "systemd": "systemd",
+	"pve": "Proxmox",
 }
 
 // expressionsRegles : suites de mots à réécrire après la découpe.

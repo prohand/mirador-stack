@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
@@ -51,6 +52,12 @@ type carteIntegration struct {
 	// Couverte : une autre règle prévient déjà (AgentMuet, SondeEnEchec,
 	// règles des sauvegardes…) : pas d'IntegrationEnErreur en double.
 	Couverte bool
+	// Alerte : qui prévient (page seulement, SPEC § 259.1).
+	Alerte alerteCarte
+	// Testable : bouton « Tester » ; Confirmer : question posée avant
+	// (webhook entrant : la fausse alerte part vers les notifications).
+	Testable  bool
+	Confirmer string
 }
 
 // TexteEtat : libellé de la pastille.
@@ -82,6 +89,14 @@ func (k carteIntegration) Filtres() string {
 type familleIntegration struct {
 	Titre, Sous string
 	Cartes      []carteIntegration
+	// Page seulement (retour du 21/12, SPEC § 258) : cartes « à configurer »
+	// ou désactivées, montrées à part en tuiles courtes sous les autres ;
+	// comptes de la famille pour la ligne de titre.
+	Proposees                   []carteIntegration
+	NbOk, NbErreur, NbAttention int
+	// Ancre (#famille-…) pour le sommaire, et avis propre à la famille
+	// (ex. aucun canal de notification réglé) ; retour du 21/12, § 258.7.
+	Ancre, Avis string
 }
 
 type donneesIntegrations struct {
@@ -93,14 +108,19 @@ type donneesIntegrations struct {
 	Filtre                            string // ?voir=probleme|active|vide
 	Q                                 string
 	ProblemesCaches, VidesCachees, Nb int
+	NbEteintes                        int // désactivées (onglet « À configurer » avec les vides)
+	// Suggestions : logiciels repérés par les agents, carte pas encore
+	// réglée (SPEC § 259.3).
+	Suggestions []suggestionIntegration
 }
 
-// cleIntegrationsMasquees : cartes cachées (liste JSON des clés).
-const cleIntegrationsMasquees = "integrations_masquees"
-
-func (c *Console) integrationsMasquees(ctx context.Context) map[string]bool {
+// integrationsMasquees : cartes cachées par ce compte (SPEC § 259.4 ;
+// avant : une liste commune à tous les comptes).
+func (c *Console) integrationsMasquees(ctx context.Context, compte int64) map[string]bool {
 	var l []string
-	_, _ = lireJSONReglage(ctx, c.db, cleIntegrationsMasquees, &l)
+	if brut, err := auth.IntegrationsCachees(ctx, c.db, compte); err == nil && brut != "" {
+		_ = json.Unmarshal([]byte(brut), &l)
+	}
 	m := map[string]bool{}
 	for _, k := range l {
 		m[k] = true
@@ -110,14 +130,21 @@ func (c *Console) integrationsMasquees(ctx context.Context) map[string]bool {
 
 func (c *Console) pageIntegrations(q *req) {
 	d := c.calculerIntegrations(q.r.Context(), q, true)
-	masq := c.integrationsMasquees(q.r.Context())
+	masq := c.integrationsMasquees(q.r.Context(), q.s.UtilisateurID)
 	d.Filtre = q.r.URL.Query().Get("voir")
 	d.Q = strings.ToLower(strings.TrimSpace(q.r.URL.Query().Get("q")))
 	if len(d.Q) > 60 {
 		d.Q = couperUTF8(d.Q, 60)
 	}
+	regles, _ := alertes.ListerRegles(q.r.Context(), c.db)
+	// Pas de suggestion pendant une recherche ni sur l'onglet des problèmes.
+	if d.Q == "" && (d.Filtre == "" || d.Filtre == "vide") {
+		d.Suggestions = c.suggestionsIntegrations(q.r.Context(), q, d, masq)
+	}
 	var familles []familleIntegration
-	for _, f := range d.Familles {
+	for i, f := range d.Familles {
+		f.Ancre = "famille-" + strconv.Itoa(i+1)
+		f.Avis = avisFamille(q, f)
 		var gardees []carteIntegration
 		for _, k := range f.Cartes {
 			if masq[k.Cle] {
@@ -130,10 +157,28 @@ func (c *Console) pageIntegrations(q *req) {
 			if d.Q != "" && !strings.Contains(strings.ToLower(k.Nom+" "+k.Chiffre+" "+k.Detail+" "+f.Titre), d.Q) {
 				continue
 			}
+			if k.Etat != "vide" && k.Etat != "eteint" {
+				k.Alerte = resumerAlertes(q, k, regles)
+			}
+			if k.Testable = testable(k); k.Testable {
+				if _, wh := idWebhookCarte(k.Cle); wh {
+					k.Confirmer = q.T("Ouvrir une fausse alerte sur ce webhook ? Elle passe par les notifications comme une vraie, puis se ferme seule dans 3 min.")
+				}
+			}
 			gardees = append(gardees, k)
 		}
 		if len(gardees) > 0 {
-			f.Cartes = gardees
+			f.Cartes, f.Proposees = rangerCartes(gardees)
+			for _, k := range f.Cartes {
+				switch k.Etat {
+				case "erreur":
+					f.NbErreur++
+				case "attention":
+					f.NbAttention++
+				default:
+					f.NbOk++
+				}
+			}
 			familles = append(familles, f)
 		}
 	}
@@ -141,12 +186,18 @@ func (c *Console) pageIntegrations(q *req) {
 	c.rendre(q, "integrations", "Intégrations", "integrations", d)
 }
 
-// postIntegrations : cacher ou remontrer une carte.
+// postIntegrations : cacher ou remontrer une carte (pour ce compte), ou
+// tester une intégration.
 func (c *Console) postIntegrations(q *req) {
 	ctx := q.r.Context()
 	f := q.r.PostForm
 	cle := strings.TrimSpace(f.Get("cle"))
-	masq := c.integrationsMasquees(ctx)
+	if f.Get("action") == "tester" {
+		msg, err := c.testerIntegration(q, cle)
+		c.retour(q, "/integrations", err, msg)
+		return
+	}
+	masq := c.integrationsMasquees(ctx, q.s.UtilisateurID)
 	switch f.Get("action") {
 	case "masquer":
 		if cle == "" || len(cle) > 60 {
@@ -165,8 +216,78 @@ func (c *Console) postIntegrations(q *req) {
 	}
 	sort.Strings(l)
 	brut, _ := json.Marshal(l)
-	err := ecrireReglage(ctx, c.db, cleIntegrationsMasquees, string(brut), q.qui(), q.t)
-	c.retour(q, "/integrations", err, "carte cachée ou remontrée (rien n'est arrêté)")
+	if len(l) == 0 {
+		brut = nil
+	}
+	err := auth.DefinirIntegrationsCachees(ctx, c.db, q.s.UtilisateurID, string(brut))
+	c.retour(q, "/integrations", err, "carte cachée ou remontrée pour votre compte (rien n'est arrêté)")
+}
+
+// testable : la carte a-t-elle un bouton « Tester » (SPEC § 259.2) ?
+// Canaux de notification, battement de vie, webhooks entrants réglés.
+func testable(k carteIntegration) bool {
+	if k.Etat == "vide" || k.Etat == "eteint" {
+		return false
+	}
+	_, wh := idWebhookCarte(k.Cle)
+	return strings.HasPrefix(k.Cle, "canal-") || k.Cle == "battement" || wh
+}
+
+// idWebhookCarte : « webhook-12 » → 12.
+func idWebhookCarte(cle string) (int64, bool) {
+	s, ok := strings.CutPrefix(cle, "webhook-")
+	if !ok {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(s, 10, 64)
+	return id, err == nil && id > 0
+}
+
+// testerIntegration : « Tester » d'une carte (SPEC § 259.2).
+//   - canal : un message d'essai, comme « Tester » dans Réglages ›
+//     Notifications (résultat noté là-bas) ;
+//   - battement de vie : un battement envoyé tout de suite ;
+//   - webhook entrant : une fausse alerte ouverte comme si l'outil
+//     l'avait envoyée, fermée seule après 3 min (entrants.Essai).
+//
+// Rien d'autre n'est possible : la clé est comparée à ces trois formes.
+// Audité (qui a déclenché un message vers l'extérieur).
+func (c *Console) testerIntegration(q *req, cle string) (string, error) {
+	ctx := q.r.Context()
+	var msg string
+	switch id, wh := idWebhookCarte(cle); {
+	case strings.HasPrefix(cle, "canal-"):
+		canal := strings.TrimPrefix(cle, "canal-")
+		if _, err := notif.DemanderTest(ctx, c.db, canal, q.t); err != nil {
+			return "", err
+		}
+		msg = q.Tf("message d'essai demandé sur %s : il arrive dans quelques secondes (résultat dans Réglages › Notifications)", canal)
+	case cle == "battement":
+		if c.opt.Postier == nil {
+			return "", errors.New("service de notification absent")
+		}
+		if err := c.opt.Postier.TesterHeartbeat(ctx); err != nil {
+			return "", err
+		}
+		msg = q.T("battement envoyé : le service a répondu")
+	case wh:
+		if !c.hooks.permis("w:"+strconv.FormatInt(id, 10), q.t) {
+			return "", errors.New("trop d'essais pour ce webhook : attendre une minute")
+		}
+		w, err := entrants.Lire(ctx, c.db, id)
+		if err != nil {
+			return "", errIntegrationInconnue
+		}
+		if err := entrants.Essai(ctx, c.db, w, q.T("Essai depuis mirador : tout va bien, rien à faire"), q.t); err != nil {
+			return "", err
+		}
+		c.ecrireAlertesEntrantes(ctx, q.t)
+		msg = q.Tf("fausse alerte ouverte sur « %s » : elle passe par les notifications et se ferme seule dans 3 min", w.Nom)
+	default:
+		return "", errIntegrationInconnue
+	}
+	_ = Auditer(ctx, c.db, q.qui(), "integration_testee", cle, "", "", q.ip.String(), q.t)
+	return msg, nil
 }
 
 var errIntegrationInconnue = errors.New("intégration inconnue")
@@ -232,10 +353,45 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 				}
 			case "vide":
 				d.NbVides++
+			case "eteint":
+				d.NbEteintes++
 			}
 		}
 	}
 	return d
+}
+
+// avisFamille : ce qui manque à toute une famille, montré sous son titre.
+// Notifications sans aucun canal actif : mirador calcule les alertes mais ne
+// peut prévenir personne (le reste de la page ne le disait pas).
+func avisFamille(q *req, f familleIntegration) string {
+	if f.Titre != "Notifications" {
+		return ""
+	}
+	for _, k := range f.Cartes {
+		// Seuls les canaux comptent (« Battement de vie » n'en est pas un).
+		if strings.HasPrefix(k.Cle, "canal-") && k.Etat != "vide" && k.Etat != "eteint" {
+			return ""
+		}
+	}
+	return q.T("Aucun canal réglé : les alertes sont calculées mais personne n'est prévenu. Telegram est le plus simple pour commencer.")
+}
+
+// rangerCartes : d'abord ce qui demande d'agir (erreur, puis à regarder),
+// puis les actives ; l'ordre du catalogue est gardé à rang égal. Les cartes
+// à configurer ou désactivées vont à part (tuiles courtes en bas de la
+// famille) : elles ne repoussent plus les cartes utiles vers le bas.
+func rangerCartes(l []carteIntegration) (utiles, proposees []carteIntegration) {
+	rang := map[string]int{"erreur": 0, "attention": 1, "ok": 2}
+	for _, k := range l {
+		if k.Etat == "vide" || k.Etat == "eteint" {
+			proposees = append(proposees, k)
+		} else {
+			utiles = append(utiles, k)
+		}
+	}
+	sort.SliceStable(utiles, func(i, j int) bool { return rang[utiles[i].Etat] < rang[utiles[j].Etat] })
+	return utiles, proposees
 }
 
 // depuisLisible : « il y a 12 s » (vide sans date).

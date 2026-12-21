@@ -3799,8 +3799,13 @@ button.collecte-x, .segment button, .barre-ct .segment button, .replier { box-sh
 /* ---- SPEC § 226 : lisibilité ---- */
 /* Chiffres à largeur fixe : compte à rebours, heures et compteurs ne font plus
    sauter le texte à chaque rafraîchissement (226.5). */
-.kpi-valeur, .prochain-controle, td, .pastille, time, .sans-coupure, .entete-carte .pastille,
+.kpi-valeur, .prochain-controle, td, time, .sans-coupure, .entete-carte .pastille,
 .barre-haut .etat-ombre, .resume-alertes .tuile b { font-variant-numeric: tabular-nums; }
+/* Retour du 21/12 (SPEC § 258.1) : avec Inter, les chiffres à largeur fixe
+   élargissent aussi le tiret, le point et les deux-points (5,6 → 7,8 px) :
+   « nas-backup » se lisait « nas - backup ». Les noms (pastilles, liens d'un
+   tableau) gardent donc les chiffres normaux ; les compteurs restent fixes. */
+td a, .apercu-puces .pastille, .tuile-machine { font-variant-numeric: normal; }
 /* États vides « bonne nouvelle » : coche verte, pas d'italique gris (226.7). */
 .vide.ok { display: flex; align-items: center; gap: 8px; color: var(--texte); font-style: normal; }
 .vide.ok .icone { width: 18px; height: 18px; flex: none; color: var(--ok); }
@@ -4418,7 +4423,7 @@ form.pile > button.bouton-court { align-self: flex-start; }
 }
 
 /* --- Sobre : formes --- */
-:root[data-apparence="sobre"] body { font-feature-settings: "tnum", "cv11", "ss01"; letter-spacing: -.004em; }
+:root[data-apparence="sobre"] body { font-feature-settings: "cv11", "ss01"; letter-spacing: -.004em; }   /* sans « tnum » partout : tirets élargis (§ 258.1) */
 :root[data-apparence="sobre"] h1 { font-size: 20px; font-weight: 600; letter-spacing: -.022em; }
 :root[data-apparence="sobre"] h2 { font-weight: 600; letter-spacing: -.01em; }
 /* Menu clair et fin ; compteurs discrets, rouges seulement pour une panne. */
@@ -4567,32 +4572,112 @@ fieldset.choix-apparence strong { color: var(--texte); }
 
 /* Intégrations (SPEC § 256) : catalogue et page d'un webhook entrant. */
 .kpis-integ { margin-bottom: 14px; }
-.int-filtres { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+.int-filtres { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
 .int-filtres .onglets { margin: 0; }
-.int-cherche input { min-width: 240px; }
-.int-famille { margin: 22px 0 10px; display: flex; align-items: baseline; gap: 10px; }
+/* Recherche : loupe dans le champ, texte d'exemple entier (retour du 21/12, SPEC § 258). */
+.int-cherche { position: relative; display: flex; align-items: center; margin: 0 0 0 auto; }
+.int-cherche .icone { position: absolute; left: 10px; width: 16px; height: 16px; color: var(--pale); pointer-events: none; }
+.int-cherche input { min-width: 330px; padding-left: 32px; }
+.int-section { margin-bottom: 6px; }
+.int-famille { margin: 22px 0 10px; display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; }
 .int-famille h2 { margin: 0; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--pale); font-weight: 700; }
 .int-famille small { color: var(--pale); }
+/* Comptes de la famille, à droite : seul ce qui va mal est en couleur. */
+.int-compte { margin-left: auto; display: flex; gap: 12px; font-size: 12.5px; color: var(--pale); }
+.int-c.erreur { color: var(--erreur); font-weight: 600; }
+.int-c.attention { color: var(--attention); font-weight: 600; }
+.int-c.erreur::before, .int-c.attention::before, .int-c.ok::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--ok); }
+.int-c.erreur::before { background: var(--erreur); }
+.int-c.attention::before { background: var(--attention-trait); }
 .int-grille { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.int-carte { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
-.int-carte:hover { border-color: var(--accent); }
-.int-carte.erreur { border-left: 4px solid var(--erreur); }
-.int-carte.attention { border-left: 4px solid var(--attention-trait); }
-.int-carte.vide, .int-carte.eteint { background: transparent; border-style: dashed; }
-.int-carte.vide .int-nom, .int-carte.eteint .int-nom { color: var(--doux); }
+.int-carte { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--relief-1); transition: border-color .15s; }
+.int-carte:hover { border-color: var(--bord-champ); }
+.int-carte.etat-erreur { border-left: 4px solid var(--erreur); }
+.int-carte.etat-attention { border-left: 4px solid var(--attention-trait); }
 .int-tete { display: flex; align-items: center; gap: 10px; }
-.int-nom { font-weight: 650; font-size: 15px; flex: 1; color: var(--texte); text-decoration: none; }
+.int-tete .puce { width: 32px; height: 32px; border-radius: 9px; }
+.int-tete .puce .icone { width: 17px; height: 17px; }
+.int-nom { font-weight: 650; font-size: 15px; flex: 1; min-width: 0; color: var(--texte); text-decoration: none; }
 .int-nom:hover { text-decoration: underline; }
 .int-ligne { color: var(--doux); font-size: 13px; overflow-wrap: anywhere; }
 .int-ligne b { color: var(--texte); font-weight: 600; }
-.int-cause { font-size: 13px; color: var(--erreur); background: var(--erreur-fond); border-radius: 8px; padding: 6px 9px; overflow-wrap: anywhere; }
-.int-carte.attention .int-cause { color: var(--attention); background: var(--attention-fond); }
+/* Cause : trois lignes au plus (le texte entier est sur la page de réglage). */
+.int-cause { font-size: 13px; color: var(--erreur); background: var(--erreur-fond); border-radius: 8px; padding: 6px 9px; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.int-carte.etat-attention .int-cause { color: var(--attention); background: var(--attention-fond); }
 .int-pied { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--pale); border-top: 1px solid var(--bord-doux); padding-top: 8px; margin-top: auto; }
-.int-actions { display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+.int-actions { display: flex; gap: 14px; align-items: center; white-space: nowrap; }
 .int-actions form { display: inline; margin: 0; }
 .int-actions a { color: var(--accent-texte); text-decoration: none; font-weight: 600; }
+.int-actions a:hover { text-decoration: underline; }
+/* « Cacher » discret : gris, souligné au survol seulement. */
+button.int-cacher { background: none; border: 0; padding: 0; min-height: 0; font: inherit; font-size: 12.5px; color: var(--pale); cursor: pointer; box-shadow: none; }
+button.int-cacher:hover, button.int-cacher:focus-visible { color: var(--texte); text-decoration: underline; background: none; }
+/* Repéré sur vos machines (SPEC § 259.3) : encadré discret, une ligne par logiciel. */
+.int-suggestions { border: 1px dashed var(--bord-champ); border-radius: 10px; padding: 10px 14px; margin: 0 0 18px; }
+.int-suggestions h2 { font-size: 14px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.int-suggestions ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.int-suggestions li { font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.int-suggestions li span { color: var(--doux); }
+.int-suggestions li a { margin-left: auto; font-weight: 600; white-space: nowrap; }
+/* « Tester » (SPEC § 259.2) : petit bouton à bord fin, à côté de « Voir ». */
+button.int-tester { background: none; border: 1px solid var(--bord-champ); border-radius: 6px; padding: 1px 8px; min-height: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--doux); cursor: pointer; box-shadow: none; }
+button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); border-color: var(--texte); background: none; }
+/* À configurer : tuiles courtes, en pointillés, sous les cartes de la famille. */
+.int-tuiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-top: 10px; }
+.int-tuile { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 12px; border: 1px dashed var(--bord-champ); border-radius: var(--rayon); min-width: 0; }
+.int-tuile:hover { border-style: solid; background: var(--carte); }
+.int-tuile .puce { opacity: .85; }
+.int-tuile-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.int-tuile-nom { color: var(--texte); font-weight: 600; font-size: 13.5px; text-decoration: none; }
+.int-tuile-nom:hover { text-decoration: underline; }
+.int-tuile-detail { color: var(--pale); font-size: 12.5px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.int-tuile-action { font-size: 12.5px; font-weight: 600; color: var(--accent-texte); text-decoration: none; white-space: nowrap; }
+.int-tuile-action:hover { text-decoration: underline; }
+.int-tuile-cacher { margin: 0; }
+.int-tuile-cacher button { background: none; border: 0; box-shadow: none; padding: 0; min-height: 0; width: 24px; height: 24px; border-radius: 6px; color: var(--pale); font-size: 16px; line-height: 1; cursor: pointer; }
+.int-tuile-cacher button:hover, .int-tuile-cacher button:focus-visible { background: var(--survol); color: var(--texte); }
+.int-eteint { font-size: 11px; font-weight: 600; color: var(--doux); background: var(--survol); border-radius: 5px; padding: 1px 6px; vertical-align: 1px; }
 .int-nouveau { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--accent-texte); background: var(--info-fond); border-radius: 6px; padding: 2px 6px; vertical-align: 1px; }
+/* Cases chiffrées : texte du problème sur deux lignes au plus (entier au survol). */
+.kpis-integ .kpi-bas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* Qui prévient (SPEC § 259.1) : une ligne sous le détail ; orange si rien. */
+.int-alerte { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; color: var(--doux); line-height: 1.45; }
+.int-alerte .icone { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--pale); }
+.int-alerte a { position: relative; z-index: 1; color: var(--doux); text-decoration: underline; text-decoration-color: var(--bord-champ); text-underline-offset: 2px; }
+.int-alerte a:hover { color: var(--texte); text-decoration-color: currentColor; }
+.int-alerte.personne { color: var(--attention); }
+.int-alerte.personne .icone { color: var(--attention-trait); }
+.int-alerte a.int-coupees { color: var(--attention); }
+/* Cartes cachées : repliées, chacune avec « Remontrer » (SPEC § 258.7). */
 .int-masquees { margin-top: 22px; color: var(--pale); font-size: 13px; }
+.int-masquees summary { cursor: pointer; }
+.int-masquees summary span { color: var(--doux); }
+.int-masquees ul { list-style: none; padding: 0; margin: 8px 0 10px; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.int-masquees li { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--bord); border-radius: var(--rayon); padding: 4px 10px; color: var(--texte); }
+.int-masquees li form { margin: 0; }
+/* Sommaire des familles : liens d'ancre, point rouge ou orange si problème. */
+.int-sommaire { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 4px; }
+.int-sommaire a { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--bord); border-radius: 999px; font-size: 12.5px; color: var(--doux); text-decoration: none; background: var(--carte); }
+.int-sommaire a:hover { color: var(--texte); border-color: var(--bord-champ); }
+.int-sommaire-nb { color: var(--pale); font-variant-numeric: tabular-nums; }
+.int-point { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.int-point.erreur { background: var(--erreur); }
+.int-point.attention { background: var(--attention-trait); }
+.int-section { scroll-margin-top: 70px; }
+/* Avis de famille (ex. aucun canal de notification). */
+.int-avis { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 9px 12px; border-radius: var(--rayon); background: var(--attention-fond); color: var(--attention); font-size: 13px; }
+.int-avis .icone { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.int-avis a { color: inherit; font-weight: 600; white-space: nowrap; }
+/* Carte et tuile entières cliquables : le lien du nom couvre le cadre ;
+   « Cacher », « × » et les autres liens restent au-dessus. */
+.int-carte, .int-tuile { position: relative; }
+.int-nom::after, .int-tuile-nom::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.int-actions, .int-tuile-action, .int-tuile-cacher { position: relative; z-index: 1; }
+.int-carte:hover, .int-tuile:hover { cursor: pointer; }
+.int-carte:hover .int-nom, .int-tuile:hover .int-tuile-nom { text-decoration: underline; }
+.int-carte:has(.int-nom:focus-visible), .int-tuile:has(.int-tuile-nom:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.int-nom:focus-visible, .int-tuile-nom:focus-visible { outline: none; }
 .int-detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .int-detail .carte h2 { margin-top: 0; }
 .int-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 12px 0 0; font-size: 13.5px; }
@@ -4625,6 +4710,64 @@ fieldset.choix-apparence strong { color: var(--texte); }
   .kpis-integ .kpi { padding: 14px; }
   .kpis-integ .kpi-valeur { font-size: 22px; margin-top: 8px; }
   .int-cherche input { min-width: 0; width: 100%; }
-  .int-cherche { flex: 1; }
+  .int-cherche { flex: 1 1 100%; margin-left: 0; }
+  .int-compte { margin-left: 0; width: 100%; }
+  .int-tuiles { grid-template-columns: 1fr; }
+  .int-sommaire { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -2px; padding: 0 2px 2px; }
+  .int-sommaire a { flex: none; }
 }
 .int-heure{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ===== Apparences : retouches du 21/12 (SPEC § 258) =====================
+   Onglets et recherche sur une ligne, Éditorial plus fini, Sobre sans
+   couleur hors problèmes, cartes d'intégration dans chaque apparence. */
+/* Onglets soulignés (Ardoise, Sobre, Éditorial) : la recherche des
+   Intégrations reste sur la même ligne, le trait court sous les deux. */
+:root:is([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) .int-filtres { border-bottom: 1px solid var(--bord); margin-bottom: 4px; padding-bottom: 6px; }
+:root:is([data-apparence="ardoise"], [data-apparence="sobre"], [data-apparence="editorial"]) .int-filtres .onglets { width: auto; border-bottom: 0; margin-bottom: -7px; }
+
+/* --- Éditorial --- */
+/* Onglets : soulignés à l'encre, comme un sommaire (plus de pilules grises). */
+:root[data-apparence="editorial"] .onglets { background: none; padding: 0; border-radius: 0; gap: 4px 24px; border-bottom: 1px solid var(--bord); width: 100%; }
+:root[data-apparence="editorial"] .onglets a, :root[data-apparence="editorial"] .onglets button { padding: 9px 1px; border-radius: 0; background: none; box-shadow: none; color: var(--doux); font-weight: 500; }
+:root[data-apparence="editorial"] .onglets a:hover, :root[data-apparence="editorial"] .onglets button:hover { color: var(--texte); }
+:root[data-apparence="editorial"] .onglets a.actif, :root[data-apparence="editorial"] .onglets button.actif { color: var(--texte); background: none; font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+/* Choix groupés : bord fin crème, choix actif sur fond de carte. */
+:root[data-apparence="editorial"] .segment { background: transparent; border: 1px solid var(--bord-champ); padding: 2px; }
+:root[data-apparence="editorial"] .segment a.actif { background: var(--accent); color: var(--sur-accent); box-shadow: none; }
+/* Double trait d'alerte bien visible (3 px donnait deux traits d'un pixel). */
+:root[data-apparence="editorial"] .kpi.kpi-erreur, :root[data-apparence="editorial"] a.case-etat.erreur { border-top: 5px double var(--erreur); }
+:root[data-apparence="editorial"] .kpi.kpi-attention, :root[data-apparence="editorial"] a.case-etat.attention { border-top: 5px double var(--attention-trait); }
+/* Icône des cases collée au libellé, alignée sur le chiffre (le carré de 36 px restait). */
+:root[data-apparence="editorial"] .kpi .puce { width: auto; height: auto; }
+/* Cartes d'intégration : nom à empattements, icône sans fond, alerte en double trait. */
+:root[data-apparence="editorial"] .int-tete .puce, :root[data-apparence="editorial"] .int-tuile .puce { background: transparent; width: auto; height: auto; }
+:root[data-apparence="editorial"] .int-nom { font-family: var(--app-serif); font-weight: 500; font-size: 17px; }
+:root[data-apparence="editorial"] .int-famille h2 { font-variant: all-small-caps; text-transform: none; font-size: 15px; letter-spacing: .08em; color: var(--doux); }
+:root[data-apparence="editorial"] .int-carte.etat-erreur { border-left: 1px solid var(--bord); border-top: 5px double var(--erreur); }
+:root[data-apparence="editorial"] .int-carte.etat-attention { border-left: 1px solid var(--bord); border-top: 5px double var(--attention-trait); }
+:root[data-apparence="editorial"] .int-cause { border-radius: 2px; }
+:root[data-apparence="editorial"] .int-tuile { border-color: var(--bord-champ); }
+
+/* --- Sobre --- */
+/* Cartes d'intégration : icônes grises, trait fin pour l'alerte, cause en
+   texte coloré sur fond blanc (la couleur reste pour les problèmes). */
+:root[data-apparence="sobre"] .int-tete .puce, :root[data-apparence="sobre"] .int-tuile .puce { background: transparent; color: var(--pale); width: 22px; height: 22px; }
+:root[data-apparence="sobre"] .int-carte { border-radius: 8px; }
+:root[data-apparence="sobre"] .int-carte.etat-erreur { border-left: 1px solid var(--bord); box-shadow: inset 2px 0 0 var(--erreur); }
+:root[data-apparence="sobre"] .int-carte.etat-attention { border-left: 1px solid var(--bord); box-shadow: inset 2px 0 0 var(--attention-trait); }
+:root[data-apparence="sobre"] .int-cause, :root[data-apparence="sobre"] .int-carte.etat-attention .int-cause { background: transparent; padding: 0; border-radius: 0; }
+:root[data-apparence="sobre"] .int-famille h2 { text-transform: none; letter-spacing: -.01em; font-size: 14px; font-weight: 600; color: var(--texte); }
+:root[data-apparence="sobre"] .int-c.ok::before { background: var(--pale); }
+:root[data-apparence="sobre"] .int-nouveau { background: transparent; border: 1px solid var(--bord); color: var(--doux); }
+
+/* --- Ardoise --- */
+/* Cartes d'intégration : en-tête séparé par un trait, comme les cadres. */
+:root[data-apparence="ardoise"] .int-carte { padding: 0; gap: 0; }
+:root[data-apparence="ardoise"] .int-carte > * { padding-left: 16px; padding-right: 16px; }
+:root[data-apparence="ardoise"] .int-tete { padding-top: 11px; padding-bottom: 11px; border-bottom: 1px solid var(--bord); }
+:root[data-apparence="ardoise"] .int-ligne { padding-top: 10px; }
+:root[data-apparence="ardoise"] .int-cause { margin: 8px 16px 0; padding: 6px 9px; border-radius: 4px; border: 1px solid var(--app-bord-erreur); }
+:root[data-apparence="ardoise"] .int-carte.etat-attention .int-cause { border-color: var(--app-bord-attention); }
+:root[data-apparence="ardoise"] .int-pied { margin-top: auto; padding-top: 12px; padding-bottom: 10px; border-top: 0; }
+:root[data-apparence="ardoise"] .int-tuile { border-radius: 6px; }

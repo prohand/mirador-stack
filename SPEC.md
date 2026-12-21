@@ -19520,3 +19520,218 @@ qui annonce la capacité du même nom.
 détaché) ; `TestSauvegardesAPIInterface` (ajout, port 9419, mot de passe
 jamais affiché, épinglage, page Sauvegardes, Stockage, Intégrations,
 retrait), `TestTextesMotifsSauvAPI` ; règles comptées ; suites vertes.
+
+## 258. Thèmes et page Intégrations améliorés (demande du 21/12) **[À valider]**
+
+Demande : « Améliore les différents thèmes. Améliore la page
+intégration. » Défauts relevés sur des captures des 4 apparences, en jour,
+en nuit et au téléphone (serveur de démo).
+
+### 258.1 Thèmes
+- **Tirets élargis (toutes les apparences, surtout Sobre)** : avec Inter,
+  les chiffres à largeur fixe (`tabular-nums`) élargissent aussi le tiret,
+  le point et les deux-points (tiret mesuré : 5,6 → 7,8 px) :
+  « nas-backup » se lisait « nas - backup ». Les pastilles, les liens des
+  tableaux et les tuiles de machine reprennent les chiffres normaux ; les
+  compteurs, heures et cellules chiffrées restent fixes (§ 226.5). Sobre
+  n'impose plus `tnum` sur toute la page.
+- **Éditorial** : onglets soulignés à l'encre (plus de pilules grises qui
+  juraient) ; choix groupés à bord fin, choix actif bleu nuit ; double
+  trait d'alerte de 5 px (3 px donnait deux traits d'un pixel, presque
+  invisibles) ; icône des cases alignée sur le chiffre ; cartes
+  d'intégration : nom à empattements, icône sans fond, alerte en double
+  trait, familles en petites capitales.
+- **Sobre** : cartes d'intégration sans couleur hors problème (icônes
+  grises, trait fin de 2 px, cause en texte coloré sans aplat), titres des
+  familles en casse normale.
+- **Ardoise** : cartes d'intégration à en-tête séparé par un trait, comme
+  les autres cadres ; cause à bord teinté.
+- **Ardoise, Sobre, Éditorial** : la recherche des Intégrations reste sur
+  la ligne des onglets soulignés (elle passait dessous).
+
+### 258.2 Page Intégrations
+- Bug : une carte « à configurer » portait la classe `vide`, celle des
+  états vides de toute l'interface → tout son texte en italique gris.
+  Classes renommées `etat-…`.
+- Dans chaque famille : d'abord les erreurs, puis « à regarder », puis les
+  actives (ordre du catalogue gardé à rang égal).
+- Les cartes « à configurer » et désactivées passent **à part, en tuiles
+  courtes** (icône, nom, deux lignes de description, « Configurer › »,
+  « × » pour cacher) : elles ne repoussent plus les cartes utiles.
+- Ligne de titre de chaque famille : « 1 en erreur · 1 à regarder ·
+  2 en service · 3 à ajouter » (seuls les problèmes en couleur).
+- Onglets avec leur nombre (« Actives (8) », « À configurer (22) ») ; la
+  case « À configurer » compte aussi les désactivées (même chiffre que
+  l'onglet, « · 1 désactivée » sous le chiffre).
+- Recherche à droite, avec une loupe, texte d'exemple entier.
+- Texte des cases chiffrées sur 2 lignes au plus (entier au survol) ;
+  cause d'une carte sur 3 lignes au plus.
+- « Cacher » gris et souligné au survol seulement.
+
+### 258.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| CSS seulement pour les thèmes | aucun calcul côté serveur ; rien ne change pour un compte en Classique hormis les tirets |
+| Chiffres normaux sur les noms plutôt qu'une autre police | 0 octet à télécharger ; les compteurs gardent leurs chiffres fixes |
+| Tuiles courtes plutôt que cacher les « à configurer » | le catalogue reste visible (c'est son rôle), sans noyer l'état des intégrations utilisées |
+| Tri dans `pageIntegrations` seulement | le calcul de fond (série `mirador_integration_etat`) est inchangé |
+
+### 258.4 Coût
+- CSS : 402 279 → 411 872 octets (81 243 → 82 989 compressé, +1,7 Ko,
+  mis en cache une fois). JS inchangé.
+- Serveur : un tri de ~30 cartes à l'affichage (négligeable) ; calcul de
+  la page inchangé (0,34 ms mesuré). Aucune requête en plus.
+- Page sur la démo (1 400 px de large) : 3 469 → 3 062 px de haut.
+
+### 258.5 Menaces
+Aucune surface nouvelle : mêmes formulaires (CSRF, administrateur), même
+action « masquer » ; textes des cartes toujours échappés par le gabarit.
+Le « × » porte un `aria-label` (« Cacher <nom> »).
+
+### 258.6 Tests
+`TestRangerCartes`, `TestPageIntegrationsRangee` (tuiles, comptes,
+onglets, plus de classe `vide`, anglais), `TestRetouchesApparences`
+(règles présentes, plus de `tnum` sur les pastilles ni sur toute la page
+en Sobre) ; `TestContrastesApparences`, `TestApparences`,
+`TestPageIntegrations`, `TestCatalogue` et suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+### 258.7 Page Intégrations, 2e série (demande du 21/12, « Améliore la page intégration »)
+- **Recherche instantanée** : le filtre agit à chaque lettre, sans
+  recharger (sans accents ni majuscules) ; familles vides cachées avec leur
+  lien du sommaire ; « Aucune intégration ne correspond » ; texte gardé
+  dans l'adresse (`?q=`) ; Échap vide le champ. Page arrivée déjà filtrée
+  par le serveur : un texte qui n'affine plus le premier redemande la page
+  entière. Sans JavaScript : envoi au serveur, comme avant.
+- **Sommaire des familles** sous les onglets : un lien par famille, avec
+  son nombre de cartes et un point rouge ou orange si un problème ; au
+  téléphone, une ligne qui défile.
+- **Carte et tuile entières cliquables** (le lien du nom couvre le cadre) ;
+  « Cacher », « × » et « Configurer » restent des boutons à part ; cadre
+  entouré quand le nom a le focus clavier.
+- **Avis « aucun canal »** dans la famille Notifications quand aucun canal
+  n'est réglé : « les alertes sont calculées mais personne n'est
+  prévenu », lien « Régler un canal ». « Battement de vie » ne compte pas
+  comme canal.
+- **Cartes cachées** : liste repliée, un bouton « Remontrer » par carte
+  (l'action existait sans bouton) ; « Les remontrer » seulement s'il y en
+  a plusieurs.
+
+| Choix | Pourquoi |
+|---|---|
+| Filtre dans le navigateur (texte posé par le gabarit) | aucune requête par lettre ; le serveur garde son filtre pour l'envoi sans JavaScript |
+| Lien étiré (`::after`) plutôt qu'un `<a>` autour de la carte | pas de formulaire ni de lien dans un lien (HTML invalide) ; lecteurs d'écran : un seul lien par carte |
+| Avis calculé à l'affichage | aucune série ni règle en plus ; « mode ombre » et Telegram en panne ont déjà leurs alertes |
+
+Coût : CSS 411 872 → 414 464 octets (82 989 → 83 570 compressé,
++0,6 Ko) ; JS 277 824 → 281 275 octets (75 066 → 75 974 compressé,
++0,9 Ko), une nouvelle partie `34-integrations-search.js` (la dernière
+devient `35-double-submit.js`). Serveur : rien de plus par affichage.
+
+Menaces : rien de nouveau côté serveur (même action « montrer », CSRF,
+administrateur). Le texte de recherche n'est jamais injecté dans la page
+(comparé seulement) ; les attributs `data-cherche` sont échappés par le
+gabarit.
+
+Tests : `TestPageIntegrationsSommaire` (sommaire, ancres, texte de
+recherche, avis et lien, « Remontrer » d'une carte, partie JS servie),
+`TestAvisFamille` ; `TestScriptMiradorParties` (ordre, syntaxe) ; essai
+dans Chromium sur la démo : « telegr » → Telegram seul, « proxmox » → 3,
+« zzzz » → message, champ vidé → 36 ; `?q=olvid` puis effacement → page
+entière ; clic au milieu d'une carte → sa page ; cacher puis remontrer ;
+aucune erreur JavaScript.
+
+## 259. Intégrations : fonctions en plus (demande du 21/12) **[À valider]**
+
+Demande : « Et au niveau fonctionnel sur la page intégration ? ». Choix
+de l'utilisateur parmi les propositions : « Qui prévient ? », bouton
+« Tester », suggestions détectées, cartes cachées par compte, résumé dans
+le rapport de la semaine.
+
+### 259.1 Qui prévient ?
+- Sur chaque carte en service, une ligne « Prévenu par » avec les règles
+  d'alerte qui la surveillent (3 au plus, « et N autres »), chacune liée à
+  sa page ; « N règles coupées » si certaines sont désactivées.
+- Une carte que rien ne surveille l'écrit : « Rien ne prévient si elle
+  tombe » (ligne orange).
+- Cas sans règle : canal de notification (le canal de secours prend le
+  relais), battement de vie (le service extérieur prévient), IPAM
+  (notification « appareil inconnu »).
+- Méthode : une règle surveille une carte si son expression lit une des
+  métriques de la carte (`integrations_alertes.go`). Les règles écrites à
+  la main et les modèles sont donc trouvés aussi.
+- Libellés : « Intégration », « invité », « Proxmox : … » (accents et
+  marque ajoutés au dictionnaire des noms de règles).
+
+### 259.2 Bouton « Tester »
+- Canaux de notification : un message d'essai, comme « Tester » dans
+  Réglages › Notifications (résultat noté là-bas).
+- Battement de vie : un battement envoyé tout de suite.
+- Webhook entrant : une **fausse alerte** ouverte comme si l'outil l'avait
+  envoyée (même gravité, mêmes règles, mêmes notifications), fermée seule
+  après 3 min. Question de confirmation avant. Plus besoin de `curl` pour
+  vérifier la chaîne jusqu'au téléphone.
+- Chaque essai réussi est noté dans le journal d'audit
+  (`integration_testee`).
+
+### 259.3 Repéré sur vos machines
+- En haut de la page, quand un agent voit un port ouvert qui trahit un
+  logiciel dont la carte est encore à configurer : 8006 → Proxmox VE,
+  8007 → Proxmox Backup Server, 2179 → Hyper-V, 2375/2376/9443 → Docker,
+  443/80 → sondes (lien vers la machine, qui propose la sonde toute prête).
+- 5 lignes au plus ; rien pour une carte cachée ; rien pendant une
+  recherche ni sur l'onglet « À regarder ».
+- Rien n'est activé tout seul : la ligne mène à la page de réglage.
+
+### 259.4 Cartes cachées par compte
+- Avant : une liste commune à tous les comptes. Maintenant : chaque
+  administrateur a la sienne (colonne `utilisateurs.integrations_cachees`,
+  migration 0069). Reprise : chaque administrateur garde ce qui était
+  caché ; l'ancien réglage commun est effacé.
+
+### 259.5 Résumé de la semaine
+- Nouvelle ligne « 🔌 Intégrations en erreur : 2 (SNMP, Telegram
+  (encore)) » quand une intégration a été en erreur pendant la semaine ;
+  « encore » si elle l'est toujours. Pas de ligne si tout va bien (comme
+  les autres lignes).
+- Les cartes déjà surveillées par leurs propres règles (sauvegardes,
+  sondes…) n'y sont pas : leurs alertes sont dans la ligne des alertes.
+
+### 259.6 Choix
+| Choix | Pourquoi |
+|---|---|
+| « Qui prévient » par recherche de texte dans les expressions | aucune table de liens à tenir à jour ; trouve aussi les règles écrites à la main |
+| Fausse alerte stockée comme une vraie, fin automatique 3 min | teste toute la chaîne (règle, délai, canaux) ; se nettoie seule par la tâche existante |
+| Suggestions par ports (série déjà envoyée par l'agent) | rien de nouveau côté agent ; ports choisis spécifiques (pas 8080 ni 8443, trop courants) |
+| Cartes cachées dans la table des comptes | même place que les autres préférences (thème, vues) ; effacées avec le compte |
+| Résumé lu dans la série existante | aucun stockage en plus |
+
+### 259.7 Coût
+- CSS 414 464 → 416 289 octets (83 570 → 83 905 compressé, +0,3 Ko) ;
+  JS 281 275 → 281 496 octets (75 974 → 76 051 compressé, +0,1 Ko).
+- Serveur, par affichage : une lecture des règles (≈ 100 lignes) et une
+  requête instantanée sur `mirador_port_ecoute` (seulement s'il reste une
+  carte à suggérer). Page mesurée 3,8 à 5 ms avant comme après (écart
+  dans le bruit).
+- Résumé : une sous-requête par semaine (pas de 5 min sur 7 jours) :
+  19 µs mesurés sur le banc.
+- Base : une colonne texte par compte (8 Kio au plus).
+
+### 259.8 Menaces
+- « Tester » : réservé aux administrateurs, CSRF, audité ; webhook :
+  limité comme les vrais messages (`permis`, par webhook) et refusé s'il
+  est désactivé ; clé inconnue refusée. Un essai ne peut pas viser une
+  adresse choisie par l'utilisateur : seulement les canaux déjà réglés.
+- Pas d'exécution de commande, rien n'est envoyé aux agents.
+- Suggestions : lecture seule ; noms de machines échappés par le gabarit
+  et dans le lien (`url.PathEscape`).
+- Cartes cachées : liste limitée à 8 Kio, écrite seulement pour le compte
+  connecté.
+
+### 259.9 Tests
+`TestTesterIntegration` (canal, webhook, webhook coupé, clé inconnue,
+audit), `TestCartesCacheesParCompte`, `TestMigrationIntegrationsCachees`,
+`TestSuggerer`, `TestPageSuggestions`, `TestResumeSemaine` (ligne
+Intégrations), `TestClesTraduites` (anglais). Essai dans Chromium sur la
+démo : « Tester » sur un webhook → question, puis « Fausse alerte ouverte
+sur « HetrixTools » … ».

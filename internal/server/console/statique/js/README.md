@@ -7,7 +7,7 @@ sous un seul nom : `/static/mirador.js` (une requête, gardée en cache).
 ## Règles
 
 - **L'ordre compte** : les parties s'exécutent l'une après l'autre, comme
-  avant le découpage. `34-double-submit.js` doit rester la dernière (son
+  avant le découpage. `35-double-submit.js` doit rester la dernière (son
   écouteur « submit » passe après tous les autres).
 - **Fonctions partagées** (définies une fois, utilisables partout après) :
   - `T`, `mettre`, `echapLibre` : `01-base.js` ;
