@@ -5004,3 +5004,78 @@ details.autres-regles table thead { display: none; }
 .groupe-regles > details.autres-regles > summary { padding-left: 18px; }
 .groupe-regles > details.autres-regles > .defile { margin: 0; width: 100%; }
 .groupe-regles > details.autres-regles table td:first-child { padding-left: 18px; }
+
+/* --- Page Alertes simplifiée (SPEC § 269) -------------------------------------
+   Filtres par gravité en boutons (avant : 4 grandes tuiles) ; un seul bloc pour
+   les alertes en cours, titres des colonnes une fois, un bandeau par groupe ;
+   gravité en trait de couleur à gauche de la ligne (le mot reste pour les
+   lecteurs d'écran, et en pastille sur téléphone) ; « Acquitter ▾ » + menu « ⋯ ». */
+.filtres-gravite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.filtres-gravite .segment { flex-wrap: wrap; }
+.filtres-gravite .segment a { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.filtres-gravite .segment a b { color: var(--titres); font-variant-numeric: tabular-nums; }
+.filtres-gravite .segment a.vide { opacity: .55; }
+.filtres-gravite .point-gravite { width: 8px; height: 8px; }
+.bloc-alertes { background: var(--carte); border: 1px solid var(--bord-carte); border-radius: var(--rayon); margin: 0 0 16px; box-shadow: var(--relief-1); }
+.bloc-alertes > details.groupe-alertes { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--bord); border-radius: 0; box-shadow: none; background: none; }
+.bloc-alertes > details.groupe-alertes > summary { padding: 9px 18px; background: var(--survol); }
+.bloc-alertes > details.groupe-alertes:last-child:not([open]) > summary { border-radius: 0 0 var(--rayon) var(--rayon); }
+.bloc-alertes > details.groupe-alertes > .defile { margin: 0; padding: 0; width: auto; } /* pas le débord des cartes (.carte > .defile) */
+.bloc-alertes .defile:has(details.menu-action[open]) { overflow: visible; }
+.bloc-alertes .table-alertes tbody tr:last-child td { border-bottom: 0; }
+.tete-alertes th { border-bottom: 0; padding-top: 10px; padding-bottom: 8px; }
+.actions-alerte { flex-wrap: nowrap; }
+.actions-alerte .menu-carte > summary { border: 1px solid var(--bord-champ); line-height: 1.25; background: var(--carte); }
+.actions-alerte .menu-action-boite { right: 0; left: auto; text-align: left; }
+@media (max-width: 640px) { .actions-alerte .menu-action-boite { left: 0; right: auto; } } /* boutons à gauche sur téléphone : le menu s'ouvre vers la droite */
+.liste-actions .silence-menu { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
+.liste-actions .silence-menu .titre-menu { font-size: 13.5px; margin-right: auto; white-space: nowrap; }
+.actions-alerte .menu-action-boite { min-width: 240px; }
+.liste-actions .silence-menu .durees { display: inline-flex; gap: 4px; }
+.liste-actions .silence-menu button { padding: 3px 8px; font-size: 12.5px; min-height: 0; border: 1px solid var(--bord-champ); border-radius: 6px; background: var(--survol); color: var(--texte); }
+.liste-actions a.sep { border-top: 1px solid var(--bord-doux); border-radius: 0 0 8px 8px; margin-top: 4px; padding-top: 9px; }
+.liste-actions form[data-verifier-vite] button.lien { white-space: nowrap; }
+@media (min-width: 641px) {
+  .bloc-alertes .table-alertes { table-layout: fixed; width: 100%; }
+  .bloc-alertes .table-alertes th:nth-child(1) { width: 4px; padding: 0; }
+  .bloc-alertes .table-alertes th:nth-child(3) { width: 150px; }
+  .bloc-alertes .table-alertes th:nth-child(4) { width: 165px; }
+  .bloc-alertes .table-alertes th:nth-child(5) { width: 190px; }
+  .bloc-alertes .table-alertes td:nth-child(2) { overflow-wrap: anywhere; padding-left: 14px; }
+  .bloc-alertes .table-alertes th:nth-child(2) { padding-left: 14px; }
+  .bloc-alertes .table-alertes td:nth-child(4) { text-align: left; }
+  .bloc-alertes .table-alertes td:last-child, .bloc-alertes .table-alertes th:last-child { padding-right: 18px; }
+  /* Titres des colonnes de chaque groupe : gardés pour les lecteurs d'écran
+     et pour les largeurs, sans hauteur (ceux du haut du bloc suffisent). */
+  .bloc-alertes .groupe-alertes thead th { height: 0; padding-top: 0; padding-bottom: 0; border: 0; font-size: 0; line-height: 0; }
+  .bloc-alertes > details.groupe-alertes > .defile table th:first-child, .bloc-alertes > details.groupe-alertes > .defile table td:first-child { padding: 0; }
+  .bloc-alertes td.col-gravite { padding: 0; box-shadow: inset 3px 0 0 var(--info); }
+  .bloc-alertes tr.g-critical > td.col-gravite { box-shadow: inset 3px 0 0 var(--erreur); }
+  .bloc-alertes tr.g-warning > td.col-gravite { box-shadow: inset 3px 0 0 var(--attention-trait); }
+  .bloc-alertes td.col-gravite .pastille { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
+}
+@media (max-width: 640px) {
+  .tete-alertes { display: none; }
+  .filtres-gravite .segment a.vide { display: none; } /* gravités à 0 : rien à montrer, une ligne de gagnée */
+  .bloc-alertes > details.groupe-alertes > summary { padding: 9px 14px; }
+  .bloc-alertes .groupe-alertes table.en-cartes > tbody > tr { padding: 10px 14px 8px; box-shadow: inset 3px 0 0 var(--info); }
+  .bloc-alertes .groupe-alertes table.en-cartes > tbody > tr.g-critical { box-shadow: inset 3px 0 0 var(--erreur); }
+  .bloc-alertes .groupe-alertes table.en-cartes > tbody > tr.g-warning { box-shadow: inset 3px 0 0 var(--attention-trait); }
+  /* Courbe et « il y a 9 min » sur une seule ligne, sans titre de colonne. */
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3),
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) { display: inline-flex; vertical-align: middle; min-height: 0; padding: 2px 0; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3)::before,
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4)::before { content: none; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3) { width: 58%; justify-content: flex-start; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) { width: 40%; justify-content: flex-end; font-size: 13px; color: var(--doux); }
+  .bloc-alertes table.table-alertes.en-cartes .courbe-alerte { max-width: 100%; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) .valeur-carte { flex-direction: column; align-items: flex-end; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(5) { padding-top: 6px; }
+}
+/* Historique et alertes passées : un seul bloc replié (SPEC § 269). */
+details.historique-alertes > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+details.historique-alertes > summary h2 { margin: 0; }
+details.historique-alertes > summary .sous { font-size: 13px; color: var(--pale); }
+details.historique-alertes[open] > summary { margin-bottom: 14px; }
+details.historique-alertes #frise .barre-alertes h3, details.liste-passees > summary h3 { margin: 0; }
+details.liste-passees { margin-top: 8px; border-top: 1px solid var(--bord); padding-top: 4px; }

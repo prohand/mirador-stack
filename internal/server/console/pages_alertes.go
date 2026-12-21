@@ -77,6 +77,10 @@ type donneesAlertes struct {
 	// ou page suivante demandés) ; sinon repliée, SPEC § 192 (sur
 	// téléphone, elle faisait de la page une trentaine d'écrans).
 	HistoriqueOuvert bool
+	// HistoireOuverte : bloc « Historique et alertes passées » ouvert
+	// d'office (liste filtrée, ou période 24 h / 7 jours choisie) ; sinon
+	// replié, l'état choisi étant retenu par le navigateur (SPEC § 269).
+	HistoireOuverte bool
 }
 
 // filtreSur : page filtrée depuis une fiche (bandeau « Filtré sur … »).
@@ -143,6 +147,7 @@ func (c *Console) pageAlertes(q *req) {
 	// La gravité seule filtre aussi les tuiles du haut : elle n'ouvre pas la liste.
 	d.HistoriqueOuvert = f.Regle != "" || f.Machine != "" || f.Sonde != "" || f.Application != "" || f.Conteneur != "" ||
 		f.Avant > 0 || f.Apres > 0
+	d.HistoireOuverte = d.HistoriqueOuvert || v.Get("hp") != ""
 	qs.Set("vue", d.Vue.Vue)
 	qs.Set("hp", d.Frise.Periode)
 	d.Requete = template.URL(qs.Encode()) // #nosec G203 -- url.Values.Encode : tout est encodé

@@ -109,7 +109,7 @@ func TestPageAlertesVue(t *testing.T) {
 	if _, gravite, _ := b.get(c, "/alerts?gravite=critical"); strings.Contains(gravite, `"alertes-historique" data-ouvrir`) {
 		t.Error("liste ouverte par le seul filtre de gravité")
 	}
-	for _, attendu := range []string{`class="resume-alertes"`, `href="/alerts?vue=regle" class="actif"`, `data-rafraichir="/fragments/alerts?vue=regle"`, `data-nb-alertes="0"`} {
+	for _, attendu := range []string{`class="filtres-gravite"`, `href="/alerts?vue=regle" class="actif"`, `data-rafraichir="/fragments/alerts?vue=regle"`, `data-nb-alertes="0"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Alertes : %s absent", attendu)
 		}

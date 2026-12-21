@@ -4238,6 +4238,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   9 à 10 ms ; CSS +0,9 Ko compressé ; aucune mémoire en plus. Objectifs
   inchangés ✅.
 
+## Page Alertes simplifiée (SPEC § 269) **[À valider]**
+
+- Filtres de gravité en boutons avec leur nombre (avant : 4 tuiles) ;
+  « nouvelles » seulement s'il y en a.
+- Un seul bloc : titres des colonnes une fois, un bandeau par groupe.
+- « Acquitter ▾ » + menu « ⋯ » (silence, graphique, vérifier).
+- Gravité en trait de couleur à gauche de la ligne.
+- Historique et alertes passées : un seul bloc replié.
+- Mesures (démo, ancienne version en parallèle) : 1 812 px (6 alertes) →
+  1 134 px (7) ; téléphone 2 772 → 1 990 px ; boutons visibles 33 → 21 ;
+  page 10 à 11 ms ; CSS +1,2 Ko compressé ; JS +0,3 Ko ; aucune mémoire
+  en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

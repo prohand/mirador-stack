@@ -26,11 +26,30 @@
     });
     var c = z.querySelector("[data-nb-nouvelles]");
     if (c) { c.textContent = String(n); }
+    // Pastille « 2 nouvelles » montrée seulement s'il y en a (SPEC § 269).
+    var p = z.querySelector("[data-nouvelles]");
+    if (p) {
+      p.hidden = n === 0;
+      var mot = p.querySelector("[data-un]");
+      if (mot) {
+        if (!mot.hasAttribute("data-plus")) { mot.setAttribute("data-plus", mot.textContent); }
+        mot.textContent = n === 1 ? mot.getAttribute("data-un") : mot.getAttribute("data-plus");
+      }
+    }
     var t = parseInt(z.getAttribute("data-nb-alertes") || "0", 10);
     document.title = (t > 0 ? "(" + t + ") " : "") + titre;
   }
   marquer();
   document.addEventListener("mirador:fragment", marquer);
+  // Ancre vers un bloc replié de la page (#frise, #liste-historique) : les
+  // blocs qui le contiennent sont ouverts (SPEC § 269).
+  function ouvrirAncre() {
+    var c = window.location.hash.length > 1 ? document.getElementById(window.location.hash.slice(1)) : null;
+    for (var d = c; d; d = d.parentElement) { if (d.tagName === "DETAILS") { d.open = true; } }
+    if (c) { c.scrollIntoView(); }
+  }
+  ouvrirAncre();
+  window.addEventListener("hashchange", ouvrirAncre);
   function noter() { try { window.localStorage.setItem(CLE, String(Date.now())); } catch (e) { /* navigateur sans stockage */ } }
   window.addEventListener("pagehide", noter);
   document.addEventListener("visibilitychange", function () { if (document.hidden) { noter(); } });

@@ -20414,3 +20414,75 @@ modèle, filtre gardé avec la recherche), `TestPagesAlertesEnAnglais` mis
 `go test ./...` et `make verif` : OK. Démo : « + N autres règles »,
 menu « ⋯ » (non coupé), filtre puis recherche, désactivation depuis le
 menu ; ordinateur et téléphone, aucune erreur JavaScript.
+
+## 269. Page Alertes simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe à la page suivante » après la validation de § 268.
+Alertes est la page la plus ouverte, et elle était chargée (2 246 px,
+~90 boutons pour 9 alertes). Captures, maquette et 5 points envoyés le
+21/12 ; réponse « fais le mieux ».
+
+### 269.1 Ce qui gênait
+- Une carte par machine, avec les titres des colonnes répétés dans
+  chacune (7 cartes pour 9 alertes).
+- 3 ou 4 boutons par alerte (Acquitter, Silence, Graphique, Vérifier),
+  souvent sur deux lignes.
+- 4 grandes tuiles en haut, même à 0 (« Infos 0 », « Nouvelles 0 »).
+- Colonne « Gravité » large pour une pastille déjà dite par la couleur.
+- Frise et « Les plus bruyantes » toujours ouvertes en bas ; sur
+  téléphone, une alerte faisait ~280 px de haut.
+
+### 269.2 Ce qui change
+- **Filtres en boutons** : Toutes · Critiques · Avertissements · Infos,
+  avec leur nombre (grisés à 0, cachés à 0 sur téléphone). Le bandeau
+  « Filtré sur … » est retiré : le bouton actif le dit. « 2 nouvelles »
+  n'apparaît que s'il y en a.
+- **Un seul bloc** pour les alertes en cours : titres des colonnes une
+  fois en haut, un bandeau repliable par groupe (machine, règle, site).
+- **« Acquitter ▾ » + menu « ⋯ »** : Silence 1 h / 4 h / 24 h, Autre
+  durée…, Maintenance récurrente…, Graphique, Vérifier. Une alerte tient
+  sur une ligne. Lecture seule : le lien « Graphique » seul. La page
+  d'une alerte garde sa barre complète (la place ne manque pas).
+- **Gravité en trait de couleur** à gauche de la ligne (rouge, orange,
+  bleu) ; le mot reste pour les lecteurs d'écran, et en pastille sur
+  téléphone.
+- **« Historique et alertes passées »** : un seul bloc replié, avec son
+  résumé (« 24 h · 16 alertes · 8 machines »). Ouvert d'office avec une
+  période ou un filtre (liens depuis les fiches, pagination), et par une
+  ancre (#frise, #liste-historique) ; sinon l'état choisi est retenu.
+- **Téléphone** : courbe et « il y a 9 min » sur une ligne, sans titre de
+  colonne.
+
+### 269.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Titres des colonnes de chaque groupe gardés sans hauteur | les lecteurs d'écran les lisent ; les largeurs fixes alignent tous les groupes sur ceux du haut |
+| Menu « ⋯ » en `<details>` (même forme que Règles, Tableaux) | aucun script ; le rechargement toutes les 30 s attend sa fermeture (déjà le cas) |
+| Tri par colonne retiré dans les groupes | les alertes sont déjà triées par gravité ; un titre de colonne par bloc ne peut pas trier chaque groupe |
+| Ouverture par ancre : quelques lignes dans le script des alertes | pas de requête, pas de minuterie |
+
+- Mesures (démo, ordinateur 1400 px, ancienne version lancée en même
+  temps sur un 2e port) : hauteur 1 812 px pour 6 alertes → 1 134 px pour
+  7 ; une alerte 74 → 60 px ; boutons visibles 33 → 21. Téléphone :
+  2 772 → 1 990 px, une alerte 225 → 158 px. Page servie en 10 à 11 ms
+  (inchangé) ; HTML 64 → 72 Ko (une alerte de plus, et le contenu des
+  menus fermés est envoyé avec la page) ; CSS +1,2 Ko compressé ; JS +0,3 Ko ;
+  aucune mémoire en plus côté serveur.
+
+### 269.4 Menaces
+- Aucune action ni droit nouveau : acquitter, silence, vérifier gardent
+  leurs routes, POST et CSRF ; le menu n'est montré qu'à un
+  administrateur, comme les boutons avant.
+- La gravité reste prise dans la liste fermée `graviteTuile`.
+- L'ancre n'ouvre que des blocs de la page (aucune adresse suivie).
+- Aucune commande vers les agents.
+
+### 269.5 Tests
+`TestPageAlertesSimple` (filtres, bloc unique, titres une fois, menu
+« ⋯ », trait de gravité, lecture seule, historique replié puis ouvert
+avec ?hp= ou un filtre, page d'une alerte inchangée) ;
+`TestGabaritVerifierAlertes`, `TestRetouches249`, `TestPageAlertesVue`
+mis à jour ; `TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`.
+`go test ./...` et `make verif` : OK. Démo : menu « ⋯ » (ordinateur et
+téléphone), historique ouvert, ancre `#liste-historique` avec un
+filtre ; aucune erreur JavaScript.

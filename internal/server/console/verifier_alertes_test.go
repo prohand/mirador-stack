@@ -33,7 +33,7 @@ func TestGabaritVerifierAlertes(t *testing.T) {
 		return w.Body.String()
 	}
 	corps := rendre(true)
-	for _, attendu := range []string{`action="/machines/gladys" class="enligne" data-verifier-vite="gladys"`, `name="action" value="verifier"`,
+	for _, attendu := range []string{`action="/machines/gladys" data-verifier-vite="gladys"`, `name="action" value="verifier"`,
 		`data-prochain="42" data-tous="60"`, "prochain contrôle dans 42 s", `data-verif-attente="mqtt"`, "Vérification…"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("%q absent", attendu)

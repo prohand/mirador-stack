@@ -65,7 +65,8 @@ func TestRetouches249(t *testing.T) {
 		t.Error("page Machines : « Filtrer » doit être dans <noscript>")
 	}
 	_, corps, _ = b.get(c, "/alerts")
-	for _, attendu := range []string{`class="tuile critique zero"`, `class="tuile avert zero"`, `class="tuile info zero"`} {
+	// Gravités à 0 grisées : filtres en boutons depuis SPEC § 269 (avant : tuiles « zero »).
+	for _, attendu := range []string{`gravite=critical" class=" vide"`, `gravite=warning" class=" vide"`, `gravite=info" class=" vide"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Alertes : %q absent", attendu)
 		}
