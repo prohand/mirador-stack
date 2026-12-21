@@ -82,8 +82,8 @@ func TestSupprimerMachine228(t *testing.T) {
 		{T: m, Msg: "a", Champs: map[string]string{"host": "web1"}},
 		{T: m, Msg: "b", Champs: map[string]string{"host": "web2"}},
 	})
-	_, corps, _ := b.get(c, "/machines/web1")
-	for _, attendu := range []string{`name="historique" value="1" checked`, `name="logs" value="cacher" checked`, `value="effacer"`, `value="garder"`, "Gardé : les alertes passées"} {
+	_, corps, _ := b.get(c, "/machines/web1/delete")
+	for _, attendu := range []string{`name="historique" value="1" checked`, `name="logs" value="cacher" checked`, `value="effacer"`, `value="garder"`, "Les alertes passées et le journal"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("formulaire de suppression : %q absent", attendu)
 		}

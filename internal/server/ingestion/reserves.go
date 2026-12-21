@@ -69,7 +69,11 @@ var nomsReservesServeur = map[string]bool{
 
 // nomReserve : la métrique est-elle écrite par le serveur seul ? Coût : une
 // comparaison de préfixe (les noms hors mirador_* sortent tout de suite).
-func nomReserve(nom string) bool {
+func nomReserve(nom string) bool { return NomReserve(nom) }
+
+// NomReserve : pareil, pour les règles « sans mesure » (SPEC § 276) : ces
+// séries viennent du serveur et peuvent manquer quand tout va bien.
+func NomReserve(nom string) bool {
 	if !strings.HasPrefix(nom, "mirador_") {
 		return false
 	}

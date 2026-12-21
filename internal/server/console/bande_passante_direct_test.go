@@ -86,7 +86,7 @@ func TestBandePassanteQuinzeMinutes(t *testing.T) {
 	}
 	for _, attendu := range []string{`aria-current="page">15 min</a>`,
 		`data-rafraichir="/fragments/bandwidth?periode=15min&amp;site=maison" data-intervalle="30"`,
-		`data-bp-auto="30" role="status">débit moyen sur 15 min · mis à jour il y a <b data-bp-il-y-a>0 s</b>`, `<i data-bp-progres></i>`,
+		`data-bp-auto="30" role="status">volume sur 15 min · mis à jour il y a <b data-bp-il-y-a>0 s</b>`, `<i data-bp-progres></i>`,
 		// Retards de chaque source : dans l'aide repliée.
 		"Retard : machines et VM ~30 s, conteneurs et appareils UniFi ~1 min, adresses IP 1 à 2 min.",
 		// Onglets des sources, sur 15 min.

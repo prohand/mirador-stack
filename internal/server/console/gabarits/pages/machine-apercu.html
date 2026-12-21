@@ -1,0 +1,48 @@
+{{/* Aperçu avant de renommer ou de supprimer une machine (SPEC § 278). Lecture seule : le bouton du bas envoie l'action d'avant. */}}
+{{define "contenu"}}{{$d := .D}}{{$a := $d.A}}{{$n := $d.M.Nom}}
+<h1>{{if $d.Supprimer}}{{tf "Supprimer %s" $n}}{{else}}{{tf "Renommer %s" $n}}{{end}}</h1>
+{{if not $d.Supprimer}}<section class="carte"><form method="get" action="/machines/{{$n}}/rename" class="ligne">
+<label>{{t "Nouveau nom"}} <input name="nouveau" value="{{$d.Nouveau}}" required maxlength="63" size="24"></label>
+<button class="secondaire">{{t "Revoir"}}</button></form></section>{{end}}
+{{if $d.Refus}}<p class="message erreur">{{majuscule $d.Refus}}</p>{{end}}
+{{/* Nom refusé : rien d'autre à montrer. */}}{{if or $d.Supprimer (not $d.Refus)}}{{if $d.Incomplet}}<p class="message erreur">{{t "Une lecture a échoué : cette liste peut être incomplète (voir le journal du serveur)."}}</p>{{end}}
+{{if or $d.Citations $d.Recherches}}<section class="carte apercu-machine a-corriger"><h2>{{t "À corriger à la main"}}</h2>
+<p class="sous">{{if $d.Supprimer}}{{t "Ces réglages écrivent le nom de la machine. Ils restent, mais ne trouveront plus rien."}}{{else}}{{t "Ces réglages écrivent l'ancien nom. mirador ne les change pas : ils ne viseront plus cette machine."}}{{end}}</p>
+<ul>{{range $d.Citations}}<li><span class="pastille attention">{{t .Genre}}</span> <a href="{{.Lien}}">{{.Nom}}</a></li>{{end}}
+{{if $d.Recherches}}<li>{{$d.Recherches}} {{accord $d.Recherches "recherche(s) de logs enregistrée(s)"}}</li>{{end}}</ul></section>
+{{else if not $d.Incomplet}}<p class="message ok">{{t "Rien à corriger à la main : ni règle, ni tableau, ni silence."}}</p>{{end}}
+<section class="carte apercu-machine"><h2>{{if $d.Supprimer}}{{t "Ce qui part"}}{{else}}{{t "Ce qui suit tout seul"}}{{end}}</h2><ul>
+{{if $d.Supprimer}}<li>{{t "La machine, ses tokens, sa configuration, ses seuils, ses adresses SSH"}}</li>
+{{else}}<li>{{t "Son token, sa configuration, ses seuils, ses courbes et ses logs (rattachés au nouveau nom)"}}</li>{{end}}
+{{if $d.Alertes}}<li><a href="/alerts?machine={{$n}}">{{$d.Alertes}} {{accord $d.Alertes "alerte(s) en cours"}}</a> : {{if $d.Supprimer}}{{accord $d.Alertes "fermée(s), avec une notification de fin"}}{{else}}{{accord $d.Alertes "fermée(s), puis rouverte(s) sous le nouveau nom : une notification de fin et une de début"}}{{end}}</li>{{end}}
+{{if $a.Taches}}<li>{{$a.Taches}} {{accord $a.Taches "tâche(s) planifiée(s)"}}</li>{{end}}
+{{if $a.Changements}}<li>{{$a.Changements}} {{accord $a.Changements "changement(s) dans son historique"}}</li>{{end}}
+{{if $a.Maintenances}}<li>{{$a.Maintenances}} {{accord $a.Maintenances "maintenance(s)"}}</li>{{end}}
+{{if $a.Dependances}}<li>{{$a.Dependances}} {{accord $a.Dependances "dépendance(s)"}}</li>{{end}}
+{{if $a.Exclusions}}<li>{{$a.Exclusions}} {{accord $a.Exclusions "exclusion(s) de règle (« sauf pour »)"}}</li>{{end}}
+{{if $a.Invites}}<li>{{$a.Invites}} {{accord $a.Invites "VM ou conteneur(s) exclu(s) des alertes de sauvegarde"}}</li>{{end}}
+{{if $a.SSHConnues}}<li>{{$a.SSHConnues}} {{accord $a.SSHConnues "adresse(s) SSH connue(s)"}}</li>{{end}}
+{{if $a.Webhooks}}<li>{{$a.Webhooks}} {{accord $a.Webhooks "source(s) de webhook rattachée(s)"}}</li>{{end}}
+{{if $a.Reglages}}<li>{{$a.Reglages}} {{accord $a.Reglages "réglage(s) : étiquettes, objectifs de disponibilité, sauvegardes à surveiller"}}</li>{{end}}
+{{if not $d.Supprimer}}{{template "apercu-gardes" $d}}{{end}}</ul></section>
+{{if $d.Supprimer}}<section class="carte apercu-machine"><h2>{{t "Ce qui reste"}}</h2><ul>
+<li>{{t "Les alertes passées et le journal d'audit (qui a fait quoi)"}}</li>{{template "apercu-gardes" $d}}</ul></section>{{end}}
+{{end}}{{if $d.Refus}}<p><a class="bouton secondaire" href="/machines/{{$n}}">{{t "Annuler"}}</a></p>
+{{else if $d.Supprimer}}<section class="carte"><form method="post" action="/machines/{{$n}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer">
+  <label class="case"><input type="checkbox" name="historique" value="1" checked> {{t "Effacer aussi l'historique des métriques (courbes)"}}</label>
+  <fieldset class="choix-logs"><legend>{{t "Ses logs"}}</legend>
+  <label class="case"><input type="radio" name="logs" value="cacher" checked> {{t "Cacher tout de suite (effacés à la fin de leur conservation)"}}</label>
+  <label class="case"><input type="radio" name="logs" value="effacer"> {{t "Effacer du disque (en fond, quelques minutes)"}}</label>
+  <label class="case"><input type="radio" name="logs" value="garder"> {{t "Garder (effacés à la fin de leur conservation)"}}</label></fieldset>
+  {{template "code2fa"}}<div class="ligne"><button class="danger">{{tf "Supprimer %s, c'est définitif" $n}}</button> <a class="bouton secondaire" href="/machines/{{$n}}">{{t "Annuler"}}</a></div></form></section>
+{{else}}<form method="post" action="/machines/{{$n}}" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="renommer"><input type="hidden" name="nouveau" value="{{$d.Nouveau}}">
+<button>{{tf "Renommer en %s" $d.Nouveau}}</button> <a class="bouton secondaire" href="/machines/{{$n}}">{{t "Annuler"}}</a></form>{{end}}
+{{end}}
+
+{{/* Suit au renommage ; gardé mais détaché de la machine à la suppression. */}}
+{{define "apercu-gardes"}}{{$a := .A}}{{$s := .Supprimer}}
+{{if $a.Sondes}}<li>{{$a.Sondes}} {{accord $a.Sondes "sonde(s) rattachée(s)"}}{{if $s}} : {{accord $a.Sondes "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
+{{if and $a.SondesDepuis (not $s)}}<li>{{$a.SondesDepuis}} {{accord $a.SondesDepuis "sonde(s) faite(s) depuis ce collecteur"}}</li>{{end}}
+{{if $a.Pings}}<li>{{$a.Pings}} {{accord $a.Pings "tâche(s) « ping »"}}{{if $s}} : {{accord $a.Pings "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
+{{if $a.Equipements}}<li>{{$a.Equipements}} {{accord $a.Equipements "équipement(s) relevé(s) par ce collecteur"}}{{if $s}} : {{accord $a.Equipements "gardé(s), mais plus relevé(s)"}}{{end}}</li>{{end}}
+{{if $a.Applications}}<li>{{len $a.Applications}} {{accord (len $a.Applications) "application(s)"}} : {{range $i, $x := $a.Applications}}{{if $i}}, {{end}}{{$x}}{{end}}{{if $s}} ({{t "la machine y reste écrite : à retirer"}}){{end}}</li>{{end}}{{end}}

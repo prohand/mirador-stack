@@ -405,12 +405,14 @@ func DefinirEtiquettes(ctx context.Context, db *sql.DB, nom, site, env, groupe, 
 		})
 }
 
+var errNomInvalide = errors.New("nouveau nom invalide (lettres, chiffres, . _ -)")
+
 // Renommer change le nom d'une machine (étiquette instance / host des
 // prochaines données ; l'historique garde l'ancien nom). Appeler ensuite
 // Oublier sur le cache des tokens pour un effet immédiat.
 func Renommer(ctx context.Context, db *sql.DB, nom, nouveau, qui string, maintenant time.Time) error {
 	if !FormatNom.MatchString(nouveau) {
-		return errors.New("nouveau nom invalide (lettres, chiffres, . _ -)")
+		return errNomInvalide
 	}
 	return changer(ctx, db, nom, qui, "renommer", nouveau, maintenant, func(tx *sql.Tx, id int64) error {
 		if err := nomLibre(ctx, tx, nouveau, id); err != nil {
@@ -532,9 +534,14 @@ var nomsReserves = map[string]bool{"ajouter": true, "jeton": true, "equipement":
 // NomReserve : nom pris par l'interface, refusé pour une machine.
 func NomReserve(nom string) bool { return nomsReserves[strings.ToLower(nom)] }
 
+// lecteurLigne : la base ou une transaction.
+type lecteurLigne interface {
+	QueryRowContext(ctx context.Context, sql string, args ...any) *sql.Row
+}
+
 // nomLibre : ni une autre machine, ni l'ancien nom d'une autre machine
 // (son historique y est rattaché). sauf = la machine elle-même (0 = aucune).
-func nomLibre(ctx context.Context, tx *sql.Tx, nom string, sauf int64) error {
+func nomLibre(ctx context.Context, tx lecteurLigne, nom string, sauf int64) error {
 	if NomReserve(nom) {
 		return errors.New("ce nom est réservé par l'interface : en choisir un autre")
 	}

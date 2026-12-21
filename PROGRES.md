@@ -4315,10 +4315,32 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   plus ; Veeam 0,9 ms et Commvault 0,4 ms par lecture ; aucune dépendance,
   aucun port. Consommation sur le vrai parc : pas mesurée, à regarder après
   la mise à jour (Santé de mirador).
-- **À faire après la mise à jour** : mettre à jour serveur, agents et
-  collecteurs ; relancer `installer-maj-serveur.sh` sur le VPS (délai de
-  3 h) ; vérifier une iDRAC et une tâche Veeam ou Commvault ; regarder une
+- Publié en **0.22.1** le 21/12, tout le parc est à jour.
+  `installer-maj-serveur.sh` ne sera pas relancé (choix de l'utilisateur).
+- **Reste à vérifier** : une iDRAC et une tâche Veeam ou Commvault ; regarder une
   fiche avec un compte limité.
+
+## Bande passante, règles sans mesure, Sondes (SPEC § 275 à 277) **[Validé le 21/12]**
+
+- **Bande passante** : volume (Mo, Go) sur toutes les périodes, débit
+  (Mbit/s) en direct seulement.
+- **Règles sans mesure** (1re amélioration conseillée) : une règle qui ne
+  reçoit plus ses mesures est signalée (page Règles, « À regarder »).
+  Mesuré : 17 ms et 7,4 Mo passagers, au plus toutes les 10 min
+  (50 machines, 127 règles).
+- **Sondes sur téléphone** : deux lignes par sonde, 4 345 → 1 618 px.
+- CSS +0,7 Ko compressé, JS inchangé. Objectifs inchangés ✅.
+
+## Aperçu avant de renommer ou supprimer une machine (SPEC § 278) **[Validé le 22/12]**
+
+- 2e amélioration conseillée : une page montre ce qui suit, ce qui part et ce
+  qui est à corriger à la main, avant de confirmer.
+- Bug corrigé : l'historique des changements suit une machine renommée.
+- Mesuré : 5 ms par page sur la démo, rien en mémoire ni sur disque.
+  Objectifs inchangés ✅.
+- **Ensuite, une par une après validation** : essais de restauration ;
+  garantie et fin de support ; alertes ouvertes depuis longtemps ; puis les
+  points visuels.
 
 ## Prochaine étape
 

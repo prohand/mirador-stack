@@ -310,3 +310,21 @@ func BenchmarkEvaluerTout(b *testing.B) {
 		m.EvaluerTout(ctx, fin)
 	}
 }
+
+// Règles sans mesure (SPEC § 276), sans le résultat gardé 10 min.
+func BenchmarkAveugles(b *testing.B) {
+	m, _, _, _ := moteurBanc(b, 50)
+	ctx := context.Background()
+	b.ReportAllocs()
+	n := 0
+	for b.Loop() {
+		m.aveugles.res = nil
+		res, err := m.Aveugles(ctx)
+		if err != nil {
+			b.Fatal(err)
+		}
+		n = len(res)
+	}
+	b.ReportMetric(float64(len(m.regles)), "règles")
+	b.ReportMetric(float64(n), "sans-mesure")
+}

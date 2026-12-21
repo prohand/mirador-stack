@@ -177,6 +177,19 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		add(aRegarder{Classe: "attention", Icone: "eclair", Puce: "orange", Court: tr("redémarrage"), Titre: trf("%d machine(s) à redémarrer", len(redemarrer)),
 			Texte: trf("%s · après une mise à jour", noms(redemarrer)), Lien: "/machines", Action: tr("Voir")})
 	}
+	// Règles qui ont perdu leurs mesures (SPEC § 276) : elles ne peuvent
+	// plus sonner. Celles jamais servies : page Règles seulement.
+	var aveugles []string
+	for nom, a := range c.reglesAveugles(ctx) {
+		if a.Jours > 0 {
+			aveugles = append(aveugles, tr(libelleRegle(nom)))
+		}
+	}
+	if n := len(aveugles); n > 0 {
+		sort.Strings(aveugles)
+		add(aRegarder{Classe: "attention", Icone: "alertes", Puce: "orange", Court: tr("règles sans mesure"), Titre: trf("%d règle(s) d'alerte sans mesure", n),
+			Texte: trf("%s · ne peuvent plus sonner", noms(aveugles)), Lien: "/rules?f=mesure", Action: tr("Voir")})
+	}
 	if d.Nouveautes > 0 {
 		add(aRegarder{Classe: "info", Icone: "loupe", Puce: "bleu", Court: tr("éléments à valider"), Titre: trf("%d élément(s) détecté(s) à valider", d.Nouveautes),
 			Texte: tr("services, conteneurs, tâches trouvés par les agents"), Lien: "/machines", Action: tr("Voir")})

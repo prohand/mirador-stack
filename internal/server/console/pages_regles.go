@@ -4,6 +4,7 @@ package console
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -48,6 +49,20 @@ type ligneRegle struct {
 	// Sauf : machines, groupes et sites exclus de la règle, en clair
 	// (SPEC § 202).
 	Sauf []string
+	// Sans : mesures qui n'arrivent pas (SPEC § 276), nil : la règle voit.
+	Sans *alertes.RegleAveugle
+}
+
+// aRegarder : alerte en cours, erreur, ou plus de mesure à lire.
+func (l ligneRegle) aRegarder() bool {
+	return l.Sante.EnAlerte > 0 || l.Sante.Erreur != "" || l.SansMesure()
+}
+
+// SansMesure : la règle ne peut plus sonner et c'est à regarder : mesures
+// perdues, ou rien en 7 jours pour une règle à soi (nom mal écrit…). Une
+// règle fournie jamais servie est normale : pas d'iDRAC, pas de RAID…
+func (l ligneRegle) SansMesure() bool {
+	return l.Sans != nil && (l.Sans.Jours > 0 || l.Modele == nil && l.R.Origine != "mirador")
 }
 
 // groupeRegles : un groupe de la liste (SPEC § 203) : replié sauf s'il a
@@ -56,6 +71,7 @@ type groupeRegles struct {
 	Nom                            string
 	Lignes                         []ligneRegle
 	EnAlerte, Desactivees, Erreurs int
+	SansMesure                     int
 	Ouvert                         bool
 	// Calmes : dans un groupe « à regarder » (sans recherche ni filtre),
 	// ses règles sans alerte ni erreur, repliées sous « + N autres
@@ -67,7 +83,7 @@ type groupeRegles struct {
 // l'autre (ordre gardé).
 func separerCalmes(ls []ligneRegle) (aRegarder, calmes []ligneRegle) {
 	for _, l := range ls {
-		if l.Sante.EnAlerte > 0 || l.Sante.Erreur != "" {
+		if l.aRegarder() {
 			aRegarder = append(aRegarder, l)
 		} else {
 			calmes = append(calmes, l)
@@ -129,6 +145,7 @@ func (c *Console) pageRegles(q *req) {
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
+	aveugles := c.reglesAveugles(q.r.Context())
 	v := q.r.URL.Query()
 	d := donneesRegles{Modeles: modelesRegles, Q: strings.TrimSpace(v.Get("q")), F: v.Get("f"), Nb: map[string]int{}}
 	if _, ok := filtresRegles[d.F]; !ok {
@@ -140,6 +157,9 @@ func (c *Console) pageRegles(q *req) {
 	for _, r := range rs {
 		l := ligneRegle{R: r, Sante: sante[r.Nom], Sauf: textesSauf(q, sauf[r.Nom])}
 		l.Modele, l.Lien = modeleDeRegle(r)
+		if a, ok := aveugles[r.Nom]; ok && r.Active {
+			l.Sans = &a
+		}
 		d.Total++
 		if r.Active {
 			d.Actives++
@@ -174,6 +194,9 @@ func (c *Console) pageRegles(q *req) {
 		if l.Sante.Erreur != "" {
 			g.Erreurs++
 		}
+		if l.SansMesure() {
+			g.SansMesure++
+		}
 		d.Montrees++
 	}
 	// Coût des règles (SPEC § 222) : rythme défini de chaque règle, pour
@@ -185,7 +208,7 @@ func (c *Console) pageRegles(q *req) {
 	d.Cout = coutRegles(q.l, etats, definis)
 	// Ordre (SPEC § 224.7) : groupes en alerte ou en erreur d'abord, puis
 	// les groupes de règles par leur titre affiché, puis ceux des modèles.
-	probleme := func(g *groupeRegles) bool { return g.EnAlerte > 0 || g.Erreurs > 0 }
+	probleme := func(g *groupeRegles) bool { return g.EnAlerte > 0 || g.Erreurs > 0 || g.SansMesure > 0 }
 	sort.SliceStable(noms, func(i, j int) bool {
 		a, b := groupes[noms[i]], groupes[noms[j]]
 		if probleme(a) != probleme(b) {
@@ -215,12 +238,27 @@ func (c *Console) pageRegles(q *req) {
 	c.rendre(q, "regles", "Règles d'alerte", "regles", d)
 }
 
+// reglesAveugles : règles sans mesure, par nom (SPEC § 276). Rien pour un
+// compte limité à certaines machines (le calcul porte sur tout le parc), ni
+// si la lecture échoue (noté dans le journal).
+func (c *Console) reglesAveugles(ctx context.Context) map[string]alertes.RegleAveugle {
+	if c.opt.Alertes == nil || perimetreDe(ctx) != nil {
+		return nil
+	}
+	res, err := c.opt.Alertes.Aveugles(ctx)
+	if err != nil && ctx.Err() == nil {
+		c.opt.Journal.Warn("règles sans mesure", "erreur", err)
+	}
+	return res
+}
+
 // filtresRegles : filtres de la liste (SPEC § 203), « » = toutes.
 var filtresRegles = map[string]func(*ligneRegle) bool{
 	"":            func(*ligneRegle) bool { return true },
 	"alerte":      func(l *ligneRegle) bool { return l.Sante.EnAlerte > 0 },
 	"desactivees": func(l *ligneRegle) bool { return !l.R.Active },
 	"erreur":      func(l *ligneRegle) bool { return l.Sante.Erreur != "" },
+	"mesure":      func(l *ligneRegle) bool { return l.SansMesure() },
 	"sauf":        func(l *ligneRegle) bool { return len(l.Sauf) > 0 },
 }
 

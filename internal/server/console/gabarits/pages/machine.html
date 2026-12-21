@@ -533,10 +533,10 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
   <label>{{t "Groupe de configuration"}} {{template "choix-liste" (choix "groupe" $m.Groupe .D.Listes.Groupes)}}</label>
   <small class="aide">{{t "Réglages d'agent partagés par le groupe ; aussi l'étiquette"}} <code>groupe</code> {{t "des données."}}</small>
   <button>{{t "Enregistrer"}}</button></form>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="renommer">
+{{/* Renommer et supprimer passent par un aperçu (SPEC § 278). */}}<form method="get" action="/machines/{{$m.Nom}}/rename" class="pile">
   <h3>{{t "Renommer"}}</h3><label>{{t "Nouveau nom"}} <input name="nouveau" required maxlength="63"></label>
   <small>{{t "L'historique de l'ancien nom reste rattaché à la machine."}}{{if .D.NomsAnciens}} {{t "Anciens noms :"}} {{range $i, $n := .D.NomsAnciens}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}.{{end}}</small>
-  {{$tf19 := (tf "Renommer %s ?" $m.Nom)}}<button data-confirmer="{{$tf19}}">{{t "Renommer"}}</button></form>
+  <button>{{t "Voir ce qui change…"}}</button></form>
 <form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ips">
   <h3>{{t "Adresses autorisées pour le token"}}</h3>
   <label>{{t "Adresses ou préfixes, séparés par des virgules (vide = toutes)"}} <input name="ips" value="{{$m.IPsAutorisees}}" maxlength="2000"></label>
@@ -560,16 +560,9 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
   {{template "code2fa"}}
   <div class="ligne"><button name="action" value="token" data-code data-confirmer="{{t "Créer un nouveau token ? L'ancien sera révoqué."}}">{{t "Nouveau token"}}</button>
   {{$tf20 := (tf "Révoquer les tokens de %s ? Elle ne pourra plus envoyer." $m.Nom)}}<button name="action" value="revoquer" class="danger" data-confirmer="{{$tf20}}">{{t "Révoquer"}}</button></div></form>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer">
-  <h3>{{t "Supprimer"}}</h3>
-  {{/* Ce qui part et ce qui reste, dit avant de cliquer (SPEC § 228). */}}<p class="aide">{{t "Effacé tout de suite : la machine, ses tokens, sa configuration, ses seuils, ses tâches planifiées, ses adresses SSH et ses changements. Ses alertes en cours se ferment."}}</p>
-  <p class="aide">{{t "Gardé : les alertes passées et le journal d'audit (qui a fait quoi)."}}</p>
-  <label class="case"><input type="checkbox" name="historique" value="1" checked> {{t "Effacer aussi l'historique des métriques (courbes)"}}</label>
-  <fieldset class="choix-logs"><legend>{{t "Ses logs"}}</legend>
-  <label class="case"><input type="radio" name="logs" value="cacher" checked> {{t "Cacher tout de suite (effacés à la fin de leur conservation)"}}</label>
-  <label class="case"><input type="radio" name="logs" value="effacer"> {{t "Effacer du disque (en fond, quelques minutes)"}}</label>
-  <label class="case"><input type="radio" name="logs" value="garder"> {{t "Garder (effacés à la fin de leur conservation)"}}</label></fieldset>
-  {{template "code2fa"}}{{$tf21 := (tf "Supprimer %s ? C'est définitif." $m.Nom)}}<button class="danger" data-confirmer="{{$tf21}}">{{t "Supprimer la machine"}}</button></form>
+<div class="pile"><h3>{{t "Supprimer"}}</h3>
+  <small>{{t "La page suivante montre ce qui sera effacé, avant de confirmer."}}</small>
+  <a class="bouton danger" href="/machines/{{$m.Nom}}/delete">{{t "Supprimer la machine…"}}</a></div>
 </details>{{end}}
 </div>
 {{end}}

@@ -20853,3 +20853,147 @@ Nouveaux tests : `TestComptePerimetre` (collecteurs), `TestReponseEnormeBornee`,
 webhooks (`revue_2112_test.go`). Menus, recherche, tri et sections essayés
 dans un vrai navigateur sur la démo. Script de l'agent relancé :
 `TestChoixDejaEnPlace` ; celui du collecteur : syntaxe vérifiée seulement.
+
+## 275. Bande passante : une seule unité par écran (retour du 21/12) **[Validé le 21/12]**
+
+Demande : « dans la vue bande passante, il y a un mélange entre volume et
+débit » (vu sur téléphone, présent aussi sur ordinateur).
+
+### 275.1 Cause
+Depuis § 260, 15 min et 1 h montraient un débit moyen (Mbit/s), 24 h et 7 j
+un volume (Go), sous les mêmes titres « Reçu », « Envoyé », « Total ».
+Seule une petite ligne grise le disait.
+
+### 275.2 Ce qui change (remplace « Débit / volume automatique » du § 260.2)
+- **Périodes (15 min, 1 h, 24 h, 7 j) : toujours un volume** (Mo, Go), sur
+  les cinq onglets.
+- **En direct : toujours un débit** (kbit/s, Mbit/s) ; le titre du tableau
+  dit « débit, retriées chaque seconde ».
+- Débit moyen de la période : en info-bulle des totaux (ordinateur).
+- Aide « Comment c'est mesuré » mise à jour.
+
+### 275.3 Coût et menaces
+- Mêmes lectures, mêmes caches : seul le texte des nombres change. Ni
+  JavaScript, ni CSS, ni route.
+
+### 275.4 Tests
+`TestPageBandePassante` (volumes en 1 h, aucun « bit/s » dans le tableau ni
+les cartes, débit moyen en info-bulle), `TestBandePassanteQuinzeMinutes`.
+Captures de la démo : 15 min, 24 h et direct, ordinateur et téléphone.
+
+## 276. Règles sans mesure (« règles aveugles », 21/12) **[Validé le 21/12]**
+
+Première des améliorations conseillées. Une règle dont les mesures
+n'arrivent plus ne peut plus sonner, et la page montrait « 0 alerte »,
+comme si tout allait bien.
+
+### 276.1 Ce qui est vérifié
+- Pour chaque règle active : les mesures qu'elle lit existent-elles depuis
+  moins de 24 h ? Sinon, recherche jour par jour, 7 jours en arrière
+  (conservation brute).
+- « a or b » : une des deux suffit ; « a and b », calculs et comparaisons :
+  les deux ; « a unless b » : a seulement ; `absent()` : jamais signalée.
+- Seuls comptent le nom de la mesure et les filtres `instance` et `job`. Un
+  filtre comme `state="failed"` est souvent vide quand tout va bien.
+- Machines et sondes supprimées : leurs vieilles séries ne comptent pas.
+- Pas signalées : mesures écrites par le serveur lui-même
+  (`ingestion.NomReserve`), trois mesures absentes quand tout va bien
+  (instantanés, VM sans sauvegarde, erreurs 4xx), mesures perdues parce que
+  la machine est muette (elle a déjà son alerte).
+
+### 276.2 Ce qui s'affiche
+- **Page Règles** : filtre « Sans mesure » ; sur la règle, « sans mesure
+  depuis N j » ou « aucune mesure en 7 jours », et le nom de la mesure ; son
+  groupe passe dans « À regarder ».
+- **Règle fournie sans aucune mesure en 7 jours** : simple pastille grise,
+  pas comptée (pas d'iDRAC, pas de RAID : normal).
+- **Vue d'ensemble, « À regarder »** : seulement les règles qui ont perdu
+  leurs mesures depuis 1 à 7 jours.
+- Comptes limités à certaines machines : rien (calcul sur tout le parc).
+
+### 276.3 Limites
+- Après 7 jours, une règle fournie quitte « À regarder » (pastille grise) :
+  la perte ne se distingue plus d'une mesure jamais reçue.
+- Une mesure perdue par une seule machine, encore envoyée par les autres,
+  n'est pas signalée, sauf si la règle vise cette machine.
+- Affichage seulement, aucune notification.
+
+### 276.4 Coût
+- Aucune valeur lue : seulement l'index (« existe-t-il une série ? »).
+- Mesuré (`BenchmarkAveugles`, 50 machines, 127 règles) : 17 ms et 7,4 Mo
+  alloués puis rendus, au plus une fois toutes les 10 min et seulement si
+  une page est ouverte : moins de 0,01 % d'un cœur. Rien sur disque.
+
+### 276.5 Menaces
+- Aucune nouvelle route, aucune donnée écrite. Calcul borné : 10 s,
+  20 000 séries écartées par mesure, un seul calcul à la fois.
+- Noms de mesures et de machines échappés par les gabarits, cachés aux
+  comptes limités.
+
+### 276.6 Tests
+`TestPeutVoir`, `TestReglesAveugles`, `TestReglesSansMesure`. Captures de la
+démo, ordinateur et téléphone (cas « aucune mesure en 7 jours »).
+
+## 277. Sondes plus compactes sur téléphone (retour du 21/12) **[Validé le 21/12]**
+
+Demande : « sur mobile, la vue Sondes n'est pas assez compacte ».
+
+- **Deux lignes par sonde** (avant : 7 à 9) : nom et état, puis type,
+  cible, machine (vue Liste) et disponibilité.
+- Dans la fiche de la sonde (appui sur le nom) : collecteur, heures des
+  essais, boutons Modifier et Supprimer. « Vérifier maintenant » reste sur
+  une sonde en échec.
+- Bouton « + Ajouter » à côté du titre ; recherche et onglets resserrés ;
+  menu « Trier » seulement en vue Liste.
+- Le champ « Filtrer ce tableau » disparaît (doublon de « Chercher »), sur
+  ordinateur aussi. Le reste ne change pas sur ordinateur.
+- Mesuré sur la démo (42 sondes, 390 px) : 4 345 → 1 618 px par machine ;
+  3 998 px en vue Liste.
+- Coût : CSS seul (+0,7 Ko compressé) ; ni JavaScript, ni lecture, ni
+  route. Menaces : aucune nouvelle.
+
+## 278. Aperçu avant de renommer ou de supprimer une machine (21/12) **[Validé le 22/12]**
+
+Deuxième des améliorations conseillées. Avant, une simple question
+« Renommer ? » : on découvrait après coup une règle qui ne sonne plus ou un
+silence qui ne tait plus.
+
+### 278.1 Ce qui change
+- Fiche de la machine : « Voir ce qui change… » (renommer) et « Supprimer
+  la machine… » ouvrent une page d'aperçu (`/machines/NOM/rename?nouveau=…`,
+  `/machines/NOM/delete`). Rien n'est changé avant le bouton du bas.
+- **À corriger à la main**, en premier, avec un lien : règles, modèles perso,
+  tableaux, silences en cours, maintenances, dépendances et inhibitions qui
+  écrivent le nom dans un filtre `instance` ou `host` ; nombre de recherches
+  de logs enregistrées (elles sont personnelles : noms non montrés).
+- **Ce qui suit tout seul**, ou ce qui part et ce qui reste : tâches,
+  sondes, maintenances, exclusions, adresses SSH, webhooks, équipements d'un
+  collecteur, applications, alertes en cours (fermées, puis rouvertes sous le
+  nouveau nom).
+- Refus dit tout de suite : nom déjà pris ou réservé, collecteur qui fait
+  encore des sondes.
+
+### 278.2 Choix
+- Filtre jugé avec le comparateur de Prometheus. Renommage : signalé si la
+  réponse change entre l'ancien et le nouveau nom (`web.*` ne gêne pas de
+  web1 à web2). Suppression : signalé si le nom est écrit en toutes lettres.
+- Expressions jamais réécrites toutes seules (même choix qu'au § 107).
+- Un nom écrit ailleurs que dans un filtre (texte libre, étiquette `job`)
+  n'est pas cherché.
+
+### 278.3 Bug corrigé
+Au renommage, l'historique des changements (paquets, noyau, redémarrages)
+restait sous l'ancien nom : la fiche renommée le perdait. Il suit
+maintenant. Les renommages déjà faits ne sont pas repris.
+
+### 278.4 Coût et menaces
+- Une vingtaine de lectures de la base, à l'ouverture de la page seulement :
+  5 ms sur la démo. Rien en mémoire, rien sur disque, pas de JavaScript.
+- Pages réservées aux administrateurs, en lecture seule. Suppression :
+  toujours POST, jeton CSRF et code 2FA (ou mode administration).
+
+### 278.5 Tests
+`TestApercuMachine` (d'accord avec ce que font vraiment `Renommer` et
+`Supprimer`), `TestCiteNom`, `TestApercuMachinePages` (contenu, refus,
+compte en lecture seule), `TestSupprimerMachine228`. Captures de la démo,
+ordinateur et téléphone.

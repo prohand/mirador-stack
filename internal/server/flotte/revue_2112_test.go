@@ -7,10 +7,9 @@ import (
 	"testing"
 )
 
-// Revue du 21/12 (SPEC § 274) : ce qui est rangé sous le nom d'une machine
-// la suit au renommage, et part avec elle à la suppression.
-func TestReferencesParNom(t *testing.T) {
-	b := nouveauBanc(t)
+// poserReferences : pve1 citée partout où une machine l'est par son nom.
+func poserReferences(t *testing.T, b *banc) {
+	t.Helper()
 	for _, n := range []string{"pve1", "ping", "pve10"} {
 		if _, err := TokenManuel(ctx, b.db, n, "admin", t0); err != nil {
 			t.Fatal(err)
@@ -37,6 +36,13 @@ func TestReferencesParNom(t *testing.T) {
 			t.Fatal(q, err)
 		}
 	}
+}
+
+// Revue du 21/12 (SPEC § 274) : ce qui est rangé sous le nom d'une machine
+// la suit au renommage, et part avec elle à la suppression.
+func TestReferencesParNom(t *testing.T) {
+	b := nouveauBanc(t)
+	poserReferences(t, b)
 	reglage := func(cle string) string {
 		var v string
 		if err := b.db.QueryRow(`SELECT valeur FROM reglages WHERE cle = ?`, cle).Scan(&v); err != nil {
