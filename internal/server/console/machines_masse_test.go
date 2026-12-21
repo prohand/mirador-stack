@@ -160,7 +160,7 @@ func TestPageVagues(t *testing.T) {
 	}
 	jeton := b.csrf(c, "/updates")
 	_, corps, _ := b.get(c, "/updates")
-	if !strings.Contains(corps, "Déployer par vagues") || !strings.Contains(corps, "Réessayer les 1 échec") {
+	if !strings.Contains(corps, "Déployer par vagues") || !strings.Contains(corps, "Réessayer l'échec") {
 		t.Fatal("bloc vagues ou bouton « Réessayer » absent")
 	}
 	b.post(c, "/updates", url.Values{"csrf": {jeton}, "action": {"vagues"}, "version": {"0.7.0"}, "essai": {"essai"}, "site": {"Paris"}, "code": {b.code(secret)}})

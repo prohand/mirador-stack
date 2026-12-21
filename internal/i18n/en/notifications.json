@@ -246,7 +246,7 @@
   "Refuser": "Reject",
   "Supprimer": "Delete",
   "Aucune invitation en cours.": "No pending invitation.",
-  "Acceptation automatique des invitations : désactivée (SPEC § 10).": "Automatic acceptance of invitations: disabled (SPEC § 10).",
+  "Acceptation automatique des invitations : désactivée.": "Automatic acceptance of invitations: disabled.",
   "Contacts": "Contacts",
   "tête-à-tête": "one-to-one",
   "appareil(s)": "device(s)",

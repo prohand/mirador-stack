@@ -48,6 +48,9 @@ func TestPageMajSysteme(t *testing.T) {
 		{pq("rocky", "kernel", "5.14.0-503.el9", "5.14.0-570.el9_6", "0"), constante(1)},
 	})
 	b.machinesApprouvees(t, "web1", "db1", "nas", "vieux", "rocky", "windows")
+	if _, err := b.db.Exec(`UPDATE machines SET version_agent = '1.0.0' WHERE nom = 'windows'`); err != nil {
+		t.Fatal(err)
+	}
 	maint := b.h.maintenant()
 	if _, err := b.c.db.Exec(`INSERT INTO paquets_attente VALUES ('web1', 'openssl', '3.0.15-1~deb12u1', 1, ?, 0),
 		('web1', 'curl', '7.88.1-10+deb12u8', 0, ?, 1), ('db1', 'curl', '7.88.1-10+deb12u9', 0, ?, 0)`,

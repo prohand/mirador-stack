@@ -146,13 +146,13 @@ func (v *veeam) releve(ctx context.Context) (*Releve, error) {
 		r.Version = info.Version
 	}
 	var etats struct {
-		Data []veeamEtat `json:"data"`
+		Data listeBornee[veeamEtat] `json:"data"`
 	}
 	if err := v.lire(ctx, "/api/v1/jobs/states?limit=500", &etats); err != nil {
 		return nil, err
 	}
 	var sessions struct {
-		Data []veeamSession `json:"data"`
+		Data listeBornee[veeamSession] `json:"data"`
 	}
 	// Dernières exécutions, des plus récentes aux plus anciennes : heures
 	// exactes et message d'échec. Facultatif (droits plus étroits) : sans
@@ -206,11 +206,14 @@ func (v *veeam) releve(ctx context.Context) (*Releve, error) {
 		r.Travaux = append(r.Travaux, t)
 	}
 	var depots struct {
-		Data []veeamDepot `json:"data"`
+		Data listeBornee[veeamDepot] `json:"data"`
 	}
 	// Dépôts : facultatif aussi.
 	if v.lire(ctx, "/api/v1/backupInfrastructure/repositories/states?limit=200", &depots) == nil {
 		for _, d := range depots.Data {
+			if len(r.Depots) >= maxDepots {
+				break
+			}
 			if propre(d.Nom) == "" || d.Capacite <= 0 {
 				continue
 			}

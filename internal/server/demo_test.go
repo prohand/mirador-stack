@@ -677,6 +677,14 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = notif.AjouterMaintenance(ctx, s.db, "machine:pve1", now, now, &notif.Recurrence{Rythme: "mois", JourMois: 1, Heure: "03:00",
 		Duree: alertes.Duree(2 * time.Hour), Fuseau: "Europe/Paris"}, "admin", "mises à jour Proxmox", now)
 	_, _ = notif.AjouterMaintenance(ctx, s.db, "site:maison", now.Add(48*time.Hour), now.Add(52*time.Hour), nil, "admin", "coupure de courant prévue (EDF)", now)
+	// Séries sous la cible et le type réglés (les séries d'une autre cible
+	// sont ignorées, SPEC § 274).
+	reglees := map[string]essais.Sonde{}
+	if l, err := flotte.LireSondes(ctx, s.db); err == nil {
+		for _, x := range l {
+			reglees[x.Nom] = x
+		}
+	}
 	var sondesDemo []stockage.Serie
 	for k := 0; k < 120; k++ {
 		ts := now.Add(time.Duration(-k) * 30 * time.Second).UnixMilli()
@@ -689,8 +697,8 @@ func TestDemoInterface(t *testing.T) {
 				vals["mirador_sonde_certificat_fin_timestamp_seconds"] = float64(now.Add(62*24*time.Hour + time.Hour).Unix())
 			}
 			for nom, v := range vals {
-				sondesDemo = append(sondesDemo, stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "cible", Valeur: "-"},
-					{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.nom}},
+				sondesDemo = append(sondesDemo, stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "cible", Valeur: reglees[x.nom].Cible},
+					{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.nom}, {Nom: "type", Valeur: reglees[x.nom].Type}},
 					Points: []stockage.Point{{T: ts, V: v}}})
 			}
 		}
@@ -703,8 +711,8 @@ func TestDemoInterface(t *testing.T) {
 				ok = 0 // une en échec : son groupe reste ouvert, en tête
 			}
 			for nom, v := range map[string]float64{"mirador_sonde_succes": ok, "mirador_sonde_duree_secondes": 0.003 + float64(k%5)/1000, "mirador_sonde_lente": 0} {
-				sondesDemo = append(sondesDemo, stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "cible", Valeur: "-"},
-					{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.Nom}},
+				sondesDemo = append(sondesDemo, stockage.Serie{Labels: []stockage.Label{{Nom: "__name__", Valeur: nom}, {Nom: "cible", Valeur: x.Cible},
+					{Nom: "instance", Valeur: "collecteur-lan"}, {Nom: "job", Valeur: "sondes"}, {Nom: "sonde", Valeur: x.Nom}, {Nom: "type", Valeur: x.Type}},
 					Points: []stockage.Point{{T: ts, V: v}}})
 			}
 		}

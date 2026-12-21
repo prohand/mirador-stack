@@ -38,7 +38,7 @@
   }
   function essayer() {
     var a = document.activeElement;
-    if (document.hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { suivant(); return; }
+    if (document.hidden || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || el.querySelector(MENUS_OUVERTS)) { suivant(); return; }
     var ctl = window.AbortController ? new AbortController() : null;
     var minuterie = ctl ? setTimeout(function () { ctl.abort(); }, 8000) : 0;
     fetch(window.location.href, { cache: "no-store", credentials: "same-origin", signal: ctl ? ctl.signal : undefined })
@@ -56,6 +56,7 @@
         coupeDepuis = 0;
         noter("");
         var copie = document.importNode(neuf, true);
+        remettreDetails(copie, etatDetails(el)); // blocs repliés ou ouverts : gardés
         el.replaceWith(copie);
         el = copie;
         // Bloc neuf : tableaux en cartes sur téléphone, tri… (retour du

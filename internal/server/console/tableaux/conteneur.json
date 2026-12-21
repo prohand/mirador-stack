@@ -2,7 +2,7 @@
   "version": 1,
   "nom": "conteneur",
   "titre": "Conteneur Docker",
-  "description": "Processeur, mémoire, redémarrages et santé d'un conteneur (fiche d'un conteneur, SPEC § 123).",
+  "description": "Processeur, mémoire, redémarrages et santé d'un conteneur (fiche d'un conteneur).",
   "periode": "24h",
   "icone": "conteneur",
   "teinte": "bleu",

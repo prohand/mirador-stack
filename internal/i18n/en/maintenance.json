@@ -442,6 +442,8 @@
   "%d échec dans la vague « %s »": "%d failure in wave \"%s\"",
   "%d échecs dans la vague « %s »": "%d failures in wave \"%s\"",
   "mis en pause par %s": "paused by %s",
+  "aucune machine de la vague à jour et en ligne : version pas éprouvée (« Reprendre » continue quand même)": "no machine of the wave is both up to date and online: version not proven (\"Resume\" goes on anyway)",
+  "Réessayer l'échec": "Retry the failure",
   "%s : entre %s et %s": "%s: between %s and %s",
   "métriques brutes": "raw metrics",
   "métriques agrégées": "aggregated metrics",

@@ -32,6 +32,7 @@ type sondeur struct {
 	taches    map[string]context.CancelFunc // réglage (JSON) → arrêt
 	signaux   map[string]chan struct{}      // nom → « essayer maintenant »
 	traces    map[string]chan struct{}      // nom → « tracer le chemin » (SPEC § 248.8)
+	suites    *essais.Suites                // essais ratés de suite (SPEC § 274)
 	resultats map[string]essais.Resultat    // nom → dernier essai (page Sondes)
 }
 
@@ -44,6 +45,7 @@ func (x *sondeur) boucle(ctx context.Context) {
 	x.taches = map[string]context.CancelFunc{}
 	x.signaux = map[string]chan struct{}{}
 	x.traces = map[string]chan struct{}{}
+	x.suites = essais.OuvrirSuites(x.s.chemin("sondes-suites.json"), time.Now())
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for {
@@ -134,7 +136,7 @@ func (x *sondeur) ajuster(ctx context.Context) {
 		x.taches[cle] = arreter
 		ch, tr := make(chan struct{}, 1), make(chan struct{}, 1)
 		x.signaux[s.Nom], x.traces[s.Nom] = ch, tr
-		o := essais.Options{Refuser: refuserDepuisServeur, Maintenant: ch, TracerMaintenant: tr,
+		o := essais.Options{Refuser: refuserDepuisServeur, Maintenant: ch, TracerMaintenant: tr, Suites: x.suites,
 			Tracer: func(s essais.Sonde, t essais.Trace) { x.rendreTrace(c, s, t) }}
 		go essais.Tourner(c, s, o, func(s essais.Sonde, r essais.Resultat) {
 			x.rendre(c, s, r)

@@ -5,6 +5,7 @@ package collecteur
 import (
 	"context"
 	"log/slog"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -59,7 +60,10 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	// l'équipement rattaché, job="leazone".
 	if l := cfg.Collecteur.Leazone; l != nil {
 		wg.Add(1)
-		go func() { defer wg.Done(); leazone.Tourner(ctx, *l, envoyer, journal) }()
+		go func() {
+			defer wg.Done()
+			leazone.Tourner(ctx, *l, repeter(ctx, rythme(l.Intervalle, config.IntervalleLeazoneDefaut), repetitionTous, envoyer), journal)
+		}()
 	}
 	// Veto local (revue du 28/11, M4) : « MIRADOR_SONDES=non » dans le
 	// fichier local du collecteur (fichier de root, le serveur ne peut pas
@@ -104,7 +108,7 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 				return
 			case <-time.After(time.Duration(i) * 3 * time.Second):
 			}
-			bmc.Tourner(ctx, c, envoyer, journal)
+			bmc.Tourner(ctx, c, repeter(ctx, rythme(c.Intervalle, config.IntervalleBmcDefaut), repetitionTous, envoyer), journal)
 		}()
 	}
 	// Hôtes VMware ESXi / vCenter (API vSphere, SPEC § 214.8) : même veto
@@ -121,7 +125,7 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 				return
 			case <-time.After(time.Duration(i)*3*time.Second + time.Second):
 			}
-			vsphere.Tourner(ctx, v, envoyer, journal)
+			vsphere.Tourner(ctx, v, repeter(ctx, rythme(v.Intervalle, config.IntervalleVSphereDefaut), repetitionTous, envoyer), journal)
 		}()
 	}
 	// Serveurs Veeam et Commvault (API REST, SPEC § 257) : même veto ;
@@ -138,7 +142,7 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 				return
 			case <-time.After(time.Duration(i)*3*time.Second + 2*time.Second):
 			}
-			sauvapi.Tourner(ctx, sv, envoyer, journal)
+			sauvapi.Tourner(ctx, sv, repeter(ctx, rythme(sv.Intervalle, config.IntervalleSauvegardesAPIDefaut), repetitionTous, envoyer), journal)
 		}()
 	}
 	// Scan ping de l'IPAM (SPEC § 163) : refusé par le même veto ; séries
@@ -163,6 +167,9 @@ func TournerReleves(ctx context.Context, cfg config.Agent, envoyer func(*metrics
 	// (SPEC § 181, revue du 10/12, contenu.go).
 	if cfg.SondesActives && len(cfg.Collecteur.Services) > 0 {
 		g := GardeContenu{SansContenu: !cfg.ChecksContient, Fichier: FichierContenu(cfg.FichierConfigDistante), Journal: journal}
+		if g.Fichier != "" {
+			g.Dossier = filepath.Dir(g.Fichier)
+		}
 		wg.Add(1)
 		go func() { defer wg.Done(); tournerServices(ctx, cfg.Collecteur.Services, g, envoyer, decl) }()
 	}

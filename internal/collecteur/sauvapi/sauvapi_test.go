@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -356,4 +357,30 @@ func contientSerie(b *metrics.Batch, nom string, v float64) bool {
 		}
 	}
 	return false
+}
+
+// SPEC § 274 : 16 Mio d'éléments vides dans une réponse ne remplissent pas
+// la mémoire du collecteur (avant : plus de 2 Gio).
+func TestReponseEnormeBornee(t *testing.T) {
+	corps := `{"data":[` + strings.Repeat("{},", 5_000_000) + `{}]}`
+	var r struct {
+		Data listeBornee[veeamSession] `json:"data"`
+	}
+	if courseActive {
+		corps = `{"data":[` + strings.Repeat("{},", 100_000) + `{}]}`
+	}
+	brut := []byte(corps)
+	var m0, m1 runtime.MemStats
+	runtime.ReadMemStats(&m0)
+	if err := json.Unmarshal(brut, &r); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&m1)
+	if len(r.Data) != maxLus {
+		t.Errorf("%d éléments gardés, %d attendus", len(r.Data), maxLus)
+	}
+	t.Logf("%d Kio alloués pour %d Mio reçus", (m1.TotalAlloc-m0.TotalAlloc)>>10, len(brut)>>20)
+	if a := m1.TotalAlloc - m0.TotalAlloc; a > 48<<20 && !courseActive {
+		t.Errorf("%d Mio alloués", a>>20)
+	}
 }

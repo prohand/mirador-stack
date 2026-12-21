@@ -28,12 +28,17 @@ const SanteVague = 30 * time.Minute
 // muetteVague : une machine muette depuis plus longtemps ne bloque pas.
 const muetteVague = 10 * time.Minute
 
+// raisonMuette : pause quand aucune machine de la vague ne répond.
+const raisonMuette = "aucune machine de la vague à jour et en ligne : version pas éprouvée (« Reprendre » continue quand même)"
+
 // Vague : une étape du déploiement.
 type Vague struct {
 	Genre  string `json:"genre"`  // machine, groupe, site, tout
 	Valeur string `json:"valeur"` // nom de la machine, du groupe ou du site
 	Lancee int64  `json:"lancee"` // version assignée (0 : pas encore)
 	Saine  int64  `json:"saine"`  // à jour sans échec depuis (0 : pas encore)
+	// Passee : continuer même si aucune machine ne répond (« Reprendre »).
+	Passee bool `json:"passee,omitempty"`
 }
 
 // Titre : « Machine d'essai : par-042 », « Groupe « test » », « Tout le parc ».
@@ -64,6 +69,7 @@ type Deploiement struct {
 type EtatVague struct {
 	Vague
 	Total, AJour, Echecs, Muettes int
+	Repondent                     int  // à jour ET en ligne (la version marche)
 	EnCours                       bool // vague lancée et pas encore saine
 	Pct                           int
 }
@@ -208,6 +214,9 @@ func EtatsVagues(d *Deploiement, ms []InfoMachine, t time.Time) []EtatVague {
 			switch {
 			case m.Version == d.Version:
 				e.AJour++
+				if t.Sub(time.Unix(m.BattementLe, 0)) <= muetteVague {
+					e.Repondent++
+				}
 			case m.MajEchec != "":
 				e.Echecs++
 			case t.Sub(time.Unix(m.BattementLe, 0)) > muetteVague:
@@ -257,6 +266,13 @@ func AvancerDeploiement(ctx context.Context, db *sql.DB, t time.Time) (string, e
 		return "", ecrireDeploiement(ctx, db, d, "mirador", "", t)
 	case t.Sub(time.Unix(d.Vagues[cour].Saine, 0)) < SanteVague:
 		return "", nil
+	case e.Repondent == 0 && e.Total > 0 && cour < len(d.Vagues)-1 && !d.Vagues[cour].Passee:
+		// Personne n'a prouvé que la version marche : machine d'essai morte
+		// avec la mise à jour, ou éteinte. Avant, la vague suivante partait
+		// quand même (SPEC § 274). « Reprendre » passe outre.
+		d.Pause, d.Raison = true, raisonMuette
+		d.Vagues[cour].Saine = 0
+		return "déploiement " + d.Version + " en pause : " + d.Raison, ecrireDeploiement(ctx, db, d, "mirador", "vagues_pause", t)
 	case cour == len(d.Vagues)-1:
 		d.Fini = true
 		return "déploiement " + d.Version + " terminé", ecrireDeploiement(ctx, db, d, "mirador", "vagues_fini", t)
@@ -275,6 +291,14 @@ func PauseDeploiement(ctx context.Context, db *sql.DB, pause bool, qui string, t
 	}
 	if d == nil || d.Fini {
 		return errors.New("aucun déploiement en cours")
+	}
+	if !pause && d.Raison == raisonMuette { // l'administrateur passe outre
+		for i := len(d.Vagues) - 1; i >= 0; i-- {
+			if d.Vagues[i].Lancee > 0 {
+				d.Vagues[i].Passee = true
+				break
+			}
+		}
 	}
 	d.Pause, d.Raison = pause, ""
 	action := "vagues_reprise"

@@ -474,6 +474,11 @@ func fonctionsFR() template.FuncMap {
 		"ongletsReglages":    ongletsReglagesDe,
 		// accord : « alerte(s) » → « alerte » ou « alertes » selon le nombre.
 		"accord": accorder,
+		// joindreAvec : textes non vides séparés par sep (« maison · vm ») ; vide
+		// si aucun (SPEC § 274 : fiche d'une machine sans site).
+		"joindreAvec": func(sep string, textes ...string) string {
+			return strings.Join(slices.DeleteFunc(slices.Clone(textes), func(s string) bool { return s == "" }), sep)
+		},
 		// masque : bloc de la vue d'ensemble caché sur ordinateur et sur
 		// téléphone : pas la peine de le construire (grand parc, SPEC § 141).
 		"masque": func(classes string) bool {

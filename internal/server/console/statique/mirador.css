@@ -220,7 +220,7 @@ small { color: var(--pale); font-weight: 400; font-size: 12px; }
 input, select, textarea, button { font: inherit; color: inherit; }
 input, select, textarea { padding: .45rem .65rem; min-height: 36px; border: 1px solid var(--bord-champ); border-radius: 8px; background: var(--champ); color: var(--texte); max-width: 100%; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; accent-color: var(--accent); }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 16px; height: 16px; flex: none; accent-color: var(--accent); } /* flex: none : jamais rétrécie par un texte long */
 /* Petit nombre (ex. « Machines » de l'ajout) : classe et pas style="…",
    refusé par la CSP (SPEC § 182, revue de l'interface du 10/12). */
 input.champ-court { width: 6em; }
@@ -334,7 +334,7 @@ table.barres td:first-child { width: 45%; word-break: break-word; } table.barres
 /* Menu « Trier » des tableaux en cartes (téléphone seulement). */
 .tri-cartes { display: none; }
 @media (max-width: 640px) {
-  .tri-cartes { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 .6rem; font-size: 13px; color: var(--doux); text-align: left; }
+  .tri-cartes { white-space: nowrap; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 .6rem; font-size: 13px; color: var(--doux); text-align: left; }
   .tri-cartes select { flex: 0 1 auto; width: auto; min-width: 0; font-size: 14px; padding: 6px 30px 6px 10px; min-height: 36px; }
   .tri-cartes:has(+ .defile > table:not(.en-cartes)), .tri-cartes:has(+ table:not(.en-cartes)) { display: none; }
 }
@@ -588,7 +588,7 @@ details.carte.modele > summary { cursor: pointer; }
 form.pile.modele-perso { max-width: 1100px; }
 form.modele-perso table.formulaire input { max-width: 16em; }
 fieldset.regle-perso { border: 1px solid var(--bord); border-radius: 10px; padding: 12px; margin: 0; min-width: 0; }
-fieldset.regle-perso.vide { border-style: dashed; }
+fieldset.regle-perso.vide { border-style: dashed; color: inherit; font-style: normal; } /* « vide » : textes gris en italique ailleurs */
 fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width: 100%; }
 
 /* --- Thème par utilisateur (SPEC § 25) : Jour / Nuit / Auto en bas du menu ---- */
@@ -677,7 +677,13 @@ fieldset.regle-perso textarea, fieldset.regle-perso input[name=r_resume] { width
 .resume-alertes a.tuile[aria-current] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .barre-alertes { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; }
 .segment { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--survol); gap: 2px; }
-.segment a { padding: 5px 12px; border-radius: 8px; font-size: 13px; color: var(--doux); text-decoration: none; }
+.segment a { padding: 5px 12px; border-radius: 8px; font-size: 13px; color: var(--doux); text-decoration: none; white-space: nowrap; }
+@media (max-width: 640px) {
+  /* Une ligne qui défile de côté, comme les onglets (SPEC § 274 : « Tout / es »). */
+  .segment { max-width: 100%; overflow-x: auto; scrollbar-width: none; box-sizing: border-box; }
+  .entete-carte > nav { min-width: 0; max-width: 100%; }
+  .segment > a, .segment > button { flex: none; }
+}
 .segment a.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
 .barre-alertes .maj { font-size: 12px; color: var(--pale); }
 .groupe-alertes > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -941,7 +947,7 @@ html.mur-regarder-serre .mur-a-regarder .mur-machine > .mur-alertes-tuile { disp
 .av-erreur .av-puce::before { content: "✕"; }
 .av-erreur strong, .av-erreur small { color: var(--erreur); }
 .av-afaire strong { color: var(--pale); font-weight: 500; }
-.masque-visuel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.masque-visuel { position: absolute; width: 1px !important; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 tr.ligne-detail td { border-top: 0; padding-top: 0; }
 tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer; }
 /* Page Logs (SPEC § 33). */
@@ -1821,6 +1827,7 @@ tr.en-modification > td { background: var(--info-fond); }
 .vms-tache { margin-top: 6px; font-size: 13px; }
 .vms-tache summary { cursor: pointer; color: var(--accent-texte); }
 .table-vms td { padding: 4px 10px 4px 0; border: 0; }
+.table-vms td:first-child { white-space: nowrap; }
 .cible-sonde .url-sonde { font-weight: 600; overflow-wrap: anywhere; }
 /* Cadenas à gauche, adresse à côté : si elle passe à la ligne, la suite
    reste alignée sous l'adresse, pas sous le cadenas (retour du 20/11). */
@@ -3375,7 +3382,7 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
 .ipam-occ .jauge i { height: 6px; }
 .ipam-signaux { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ipam-kpi-texte { font-size: 16px; }
-.ipam-note { display: flex; gap: 6px; min-width: 200px; }
+.ipam-note { display: flex; gap: 6px; min-width: 150px; }
 .ipam-note input { flex: 1; min-width: 0; }
 .ipam-nom { display: inline-block; margin-left: 4px; }
 .ipam-nom > summary { cursor: pointer; list-style: none; color: var(--doux, #888); }
@@ -5137,10 +5144,12 @@ details.int-regles[open] > summary { display: block; margin-bottom: 2px; }
 .table-elements col.c-etat { width: 190px; }
 .table-elements col.c-etiq { width: 24%; }
 .table-elements .sorte-elt { margin-left: 4px; font-size: 12.5px; color: var(--pale); font-weight: 400; } /* à côté du nom : une ligne par élément */
-.etat-ok, .etat-repos { font-size: 13px; }
-.etat-ok { color: var(--doux); }
-.etat-ok::before { content: "●"; color: var(--ok); margin-right: 6px; font-size: 10px; vertical-align: 1px; }
-.etat-repos { color: var(--pale); }
+/* « .table-elements » : la classe etat-ok sert aussi aux cartes d'Intégrations
+   et aux tuiles de l'écran mural, qui recevaient ce point vert (SPEC § 274). */
+.table-elements .etat-ok, .table-elements .etat-repos { font-size: 13px; }
+.table-elements .etat-ok { color: var(--doux); }
+.table-elements .etat-ok::before { content: "●"; color: var(--ok); margin-right: 6px; font-size: 10px; vertical-align: 1px; }
+.table-elements .etat-repos { color: var(--pale); }
 @media (max-width: 640px) {
   .filtres-elements { flex-wrap: nowrap; gap: 8px; }
   .filtres-elements input[type="search"] { flex: 3 1 0; }

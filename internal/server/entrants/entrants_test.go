@@ -61,7 +61,7 @@ func TestDecoderFormats(t *testing.T) {
 			Source: "site-web", Texte: "Dallas : timeout ; New York : http code 403"}}},
 		{"hetrix online", FormatHetrixTools, hetrixOnline, []Message{{Cle: "dispo:ThisWillBeTheMonitorID32CharLong", Titre: "site-web en ligne", Source: "site-web", Fin: true}}},
 		{"hetrix cpu", FormatHetrixTools, hetrixCPU, []Message{{Cle: "usage:Srv32:cpu", Titre: "vps-web : CPU 94.60 %", Source: "vps-web",
-			Texte: "moyenne 95.29 % sur 3 min", Gravite: "warning", SansFin: true}}},
+			Texte: "actuel 94.60 %, moyenne 95.29 % sur 3 min", Gravite: "warning", SansFin: true}}},
 		{"hetrix services", FormatHetrixTools, hetrixAgent, []Message{{Cle: "usage:Srv32:service", Titre: "vps-web : services arrêtés", Source: "vps-web",
 			Texte: "mysql, nginx", Gravite: "warning", SansFin: true}}},
 		{"json fr", FormatJSON, `{"titre":"Onduleur sur batterie","etat":"probleme","gravite":"critique","machine":"nas","message":"secteur coupé"}`,
@@ -235,7 +235,7 @@ func TestCycleWebhook(t *testing.T) {
 
 	// Désactivé : refusé.
 	w.Actif = false
-	if err := Modifier(ctx, db, w); err != nil {
+	if err := Modifier(ctx, db, w, t0); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ParJeton(ctx, db, jeton); !errors.Is(err, ErrInactif) {

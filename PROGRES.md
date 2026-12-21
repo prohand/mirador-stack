@@ -4302,6 +4302,24 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - CSS +1,0 Ko compressé, JS inchangé, aucune mémoire en plus. Objectifs
   inchangés ✅.
 
+## Revue générale du 21/12 (SPEC § 274) **[Validé le 21/12]**
+
+- Sécurité : noms de machines cachés aux comptes limités, mémoire du
+  collecteur bornée (réponse de 14 Mio : 6,3 Mio alloués, avant plus de
+  2 Gio), liens non suivis par root sur un PBS, webhooks bornés.
+- Bugs : fausses « résolutions » de sondes, relevés espacés, renommage
+  d'une machine, vagues de mise à jour, applications en pause, scripts
+  d'installation relancés.
+- Interface : menus, recherche, tri, téléphone, anglais.
+- Mesures : un lot de plus toutes les 2 min par équipement lu à 4 min ou
+  plus ; Veeam 0,9 ms et Commvault 0,4 ms par lecture ; aucune dépendance,
+  aucun port. Consommation sur le vrai parc : pas mesurée, à regarder après
+  la mise à jour (Santé de mirador).
+- **À faire après la mise à jour** : mettre à jour serveur, agents et
+  collecteurs ; relancer `installer-maj-serveur.sh` sur le VPS (délai de
+  3 h) ; vérifier une iDRAC et une tâche Veeam ou Commvault ; regarder une
+  fiche avec un compte limité.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

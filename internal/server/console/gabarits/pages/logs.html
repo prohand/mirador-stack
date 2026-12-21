@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 <div class="logs-tete"><h1>{{t "Logs"}}</h1><div class="actions">{{/* boutons rangés derrière « ⋯ » au téléphone (SPEC § 251.7) */}}
 {{if not $d.Autour}}<button type="button" class="logs-direct" data-logs-direct="/logs/live?{{$d.Requete}}" data-logs-flux="/logs/stream?{{$d.Requete}}" aria-pressed="false" title="{{t "Nouvelles lignes dès qu'elles arrivent"}}"><i aria-hidden="true"></i><span>{{t "Direct"}}</span></button>
-{{with $d.Modif}}<details class="logs-menu" open><summary>★ {{tf "Modifier « %s »" .Nom}}</summary>
+{{with $d.Modif}}<details class="logs-menu" data-reste open><summary>★ {{tf "Modifier « %s »" .Nom}}</summary>
 <form method="post" action="/logs/searches" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="modifier"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="requete" value="{{$d.Requete}}">
 <label>{{t "Nom"}} <input name="nom" required maxlength="60" value="{{.Nom}}"></label><small class="aide">{{t "Changer les filtres ci-dessous puis Chercher : la recherche affichée remplace celle enregistrée."}}</small>
 <button>{{t "Enregistrer les modifications"}}</button><a href="/logs?{{$d.Requete}}">{{t "Abandonner"}}</a></form></details>{{else}}{{/* Recherches (SPEC § 267) : raccourcis, recherches enregistrées et « Enregistrer » dans un seul menu. */}}<details class="logs-menu logs-recherches"><summary>★ {{t "Recherches"}} <span aria-hidden="true">▾</span></summary>

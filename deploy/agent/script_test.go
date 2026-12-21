@@ -465,3 +465,39 @@ func TestListeBlancheRelais(t *testing.T) {
 		t.Error("lecture seule (GET) absente")
 	}
 }
+
+// SPEC § 274 : script relancé sans options, choix déjà en place gardés
+// (mises à jour automatiques, logs, métriques).
+func TestChoixDejaEnPlace(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash absent")
+	}
+	s := string(Script)
+	i := strings.Index(s, "\ndeja() {")
+	fin := `: "${MAJ_AUTO:=non}" "${METRIQUES:=oui}" "${LOGS:=oui}"`
+	j := strings.Index(s, fin)
+	if i < 0 || j < i {
+		t.Fatal("bloc des choix déjà en place introuvable")
+	}
+	bloc := s[i:j+len(fin)] + "\n" + `echo "$MAJ_AUTO $METRIQUES $LOGS"`
+	for _, c := range []struct{ conf, avant, attendu string }{
+		{"MIRADOR_MAJ_AUTO=oui\nMIRADOR_METRIQUES=oui\nMIRADOR_JOURNAL=non\n", "MIRADOR=oui", "oui oui non"},
+		{"MIRADOR_MAJ_AUTO=\"oui\"\n", "MIRADOR=oui", "oui oui oui"},
+		{"MIRADOR_MAJ_AUTO=oui\nMIRADOR_JOURNAL=non\n", "MIRADOR=oui MAJ_AUTO=non LOGS=oui", "non oui oui"},
+		{"MIRADOR_MAJ_AUTO=oui; rm x\n", "MIRADOR=oui", "non oui oui"},
+		{"MIRADOR_URL_LOGS=\n", "MIRADOR=non", "non oui non"},
+		{"", "MIRADOR=oui", "non oui oui"},
+	} {
+		d := t.TempDir()
+		if c.conf != "" {
+			if err := os.WriteFile(filepath.Join(d, "agent.conf"), []byte(c.conf), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		code := "set -euo pipefail\nLOGS=''; METRIQUES=''; MAJ_AUTO=''; ETC=$1\n" + strings.ReplaceAll(c.avant, " ", "\n") + "\n" + bloc
+		sortie, err := exec.Command("bash", "-c", code, "test", d).CombinedOutput() // #nosec G204 -- code du dépôt, fichier de test
+		if g := strings.TrimSpace(string(sortie)); err != nil || g != c.attendu {
+			t.Errorf("%q (%s) : %q %v, attendu %q", c.conf, c.avant, g, err, c.attendu)
+		}
+	}
+}

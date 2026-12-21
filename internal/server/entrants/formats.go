@@ -270,9 +270,12 @@ func lireHetrixTools(corps []byte) ([]Message, error) {
 				m.Gravite = "critical"
 			}
 		} else {
+			// Valeur au premier message dans le titre (il ne change plus tant
+			// que l'alerte est ouverte) ; valeur actuelle dans le détail.
 			m.Titre = nom + " : " + libelleRessource(typ) + " " + texteBrut(b.Usage.Actuel) + " %"
+			m.Texte = "actuel " + texteBrut(b.Usage.Actuel) + " %"
 			if moy := texteBrut(b.Usage.Moyenne); moy != "" {
-				m.Texte = "moyenne " + moy + " % sur " + premier(texteBrut(b.Usage.Minutes), "?") + " min"
+				m.Texte += ", moyenne " + moy + " % sur " + premier(texteBrut(b.Usage.Minutes), "?") + " min"
 			}
 		}
 		return []Message{m}, nil

@@ -29,10 +29,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"math"
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -40,6 +42,7 @@ import (
 
 	"mirador-stack/internal/adresses"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/paquets"
 )
 
 const (
@@ -174,6 +177,9 @@ type Suivi struct {
 
 	mu      sync.Mutex
 	demande bool // « Vérifier maintenant »
+
+	clientUn     sync.Once
+	clientDefaut *http.Client
 }
 
 // Demander : tour dans la minute (case cochée, bouton).
@@ -232,9 +238,16 @@ func Attendues(ctx context.Context, l Lecteur, t time.Time) (map[Cle]bool, error
 	if len(eco) == 0 {
 		return out, nil
 	}
-	ech, err := l.Instant(ctx, `last_over_time(apt_upgrade_package{security="1"}[15m])`, t)
-	if err != nil {
-		return nil, err
+	// Par lots de 10 machines : le lecteur refuse plus de 2 000 séries par
+	// requête. En une seule, plus aucune faille n'était cherchée sur un grand
+	// parc en retard de mises à jour (SPEC § 274).
+	var ech []alertes.Echantillon
+	for _, sel := range paquets.Lots(slices.Collect(maps.Keys(eco)), paquets.MachinesParLot) {
+		x, err := l.Instant(ctx, `last_over_time(apt_upgrade_package`+strings.TrimSuffix(sel, "}")+`, security="1"}[15m])`, t)
+		if err != nil {
+			return nil, err
+		}
+		ech = append(ech, x...)
 	}
 	for _, e := range ech {
 		ec := eco[e.Etiquettes.Get("instance")]
@@ -682,7 +695,10 @@ func (s *Suivi) client() *http.Client {
 	if s.Client != nil {
 		return s.Client
 	}
-	return clientOSV()
+	// Un seul client : ses connexions restent ouvertes d'une question à
+	// l'autre (avant : une nouvelle connexion TLS par faille demandée).
+	s.clientUn.Do(func() { s.clientDefaut = clientOSV() })
+	return s.clientDefaut
 }
 
 func (s *Suivi) poster(ctx context.Context, chemin string, envoi, v any, max int64) error {

@@ -113,6 +113,25 @@
   var EN = document.documentElement.lang === "en";
   var reNombre = EN ? /^(-?\d[\d,]*(?:\.\d+)?)\s*(%|[kKmMgGtT]?i?B|ms|s|min|h|d)?(?:\s|$|\/)/
     : /^(-?\d[\d ]*(?:[.,]\d+)?)\s*(%|[kKmMgGtT]?i?o|ms|s|min|h|j)?(?:\s|$|\/)/;
+  // duree : durée écrite en toutes lettres, en secondes (null : ce n'en est
+  // pas une) : « il y a 3 min », « dans 2 j », « 2 h 05 », « 1 j 3 h »,
+  // « 14 min 05 s », et celles des règles : « 3d », « 1h30m ».
+  function duree(t) {
+    t = t.replace(/^(il y a|dans|depuis|in|for)\s+/i, "").replace(/\s+ago$/i, "");
+    var total = 0, prec = "", re = /^(\d+)\s*(ms|min|m|s|h|j|d)?\s*/i;
+    if (!/^\d+\s*(ms|min|m|s|h|j|d)/i.test(t)) { return null; }
+    while (t) {
+      var m = t.match(re);
+      if (!m) { return null; }
+      var u = m[2] ? m[2].toLowerCase() : (prec === "h" ? "min" : prec === "min" ? "s" : "");
+      if (!u) { return null; }
+      if (u === "m") { u = "min"; }
+      total += parseInt(m[1], 10) * unites[u];
+      prec = u;
+      t = t.slice(m[0].length);
+    }
+    return total;
+  }
   function valeur(td) {
     var brut = td.getAttribute("data-valeur");
     if (brut !== null) { var n = parseFloat(brut); return isNaN(n) ? brut.toLowerCase() : n; }
@@ -120,16 +139,15 @@
     if (t === "" || t === "—" || t === "-") { return null; }
     var d = t.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
     if (d) { return Date.UTC(+d[3], +d[2] - 1, +d[1], +(d[4] || 0), +(d[5] || 0), +(d[6] || 0)); }
-    var r = t.match(/^il y a\s+(\d+)\s*(s|min|h|j)\b/i);
-    if (r) { return parseInt(r[1], 10) * unites[r[2].toLowerCase()]; }
-    // Durées des règles : « 3d », « 15m », « 1h30m », « 0s ».
-    if (/^(\d+(d|h|m|s))+$/.test(t)) {
-      var total = 0, mult = { d: 86400, h: 3600, m: 60, s: 1 };
-      t.replace(/(\d+)(d|h|m|s)/g, function (_, n, u) { total += parseInt(n, 10) * mult[u]; return ""; });
-      return total;
+    // Date sans année (« 21/12 08:14 ») : la dernière passée, ou la
+    // prochaine si elle est proche (six mois au plus).
+    d = t.match(/^(\d{2})\/(\d{2})(?:\s+(\d{2}):(\d{2}))?(?:\s|$)/);
+    if (d) {
+      var an = new Date().getFullYear(), le = Date.UTC(an, +d[2] - 1, +d[1], +(d[3] || 0), +(d[4] || 0));
+      return le - Date.now() > 182 * 86400000 ? Date.UTC(an - 1, +d[2] - 1, +d[1], +(d[3] || 0), +(d[4] || 0)) : le;
     }
-    var hm = t.match(/^(\d+)\s*h\s*(\d{2})$/);
-    if (hm) { return parseInt(hm[1], 10) * 3600 + parseInt(hm[2], 10) * 60; }
+    var s = duree(t);
+    if (s !== null) { return s; }
     var m = t.match(reNombre);
     if (m) {
       var x = parseFloat(EN ? m[1].replace(/,/g, "") : m[1].replace(/ /g, "").replace(",", "."));

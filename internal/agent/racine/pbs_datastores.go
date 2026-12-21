@@ -5,6 +5,8 @@ package racine
 import (
 	"bufio"
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -21,8 +23,8 @@ import (
 //
 // Lecture seule, sans API ni programme lancé : des listes de dossiers. Les
 // dossiers appartiennent au compte « backup » (exposé au web) : aucun lien
-// n'est suivi (os.ReadDir ne suit pas les liens des entrées ; seuls les
-// vrais dossiers sont parcourus), fichiers lus sans lien et bornés.
+// n'est suivi hors du datastore (os.Root, SPEC § 274 ; seuls les vrais
+// dossiers sont parcourus), fichiers lus sans lien et bornés.
 //
 // Arborescence (PBS 2 et 3) :
 //
@@ -148,7 +150,12 @@ func lireDatastoresPBS() ([]DatastorePBS, error) {
 		}
 		ds := DatastorePBS{Nom: d[0], S3: s3[d[0]]}
 		ds.Total, ds.Libre = placeDossier(d[1])
-		ds.Groupes, ds.Tronque = groupesPBS(d[1], "", 0, &reste)
+		// Racine fermée sur le datastore (SPEC § 274) : un dossier changé en
+		// lien pendant la lecture ne fait plus lire ailleurs par root.
+		if r, err := os.OpenRoot(d[1]); err == nil {
+			ds.Groupes, ds.Tronque = groupesPBS(r, ".", "", 0, &reste)
+			_ = r.Close()
+		}
 		out = append(out, ds)
 	}
 	return out, nil
@@ -159,10 +166,10 @@ var typesGroupePBS = []string{"vm", "ct", "host"}
 
 // groupesPBS : groupes sous base (espace de noms ns), puis ceux des espaces
 // de noms imbriqués. reste : groupes encore permis (tous datastores).
-func groupesPBS(base, ns string, profondeur int, reste *int) ([]GroupePBS, bool) {
+func groupesPBS(r *os.Root, base, ns string, profondeur int, reste *int) ([]GroupePBS, bool) {
 	var out []GroupePBS
 	for _, typ := range typesGroupePBS {
-		ids, err := dossiers(filepath.Join(base, typ))
+		ids, err := dossiers(r, filepath.Join(base, typ))
 		if err != nil {
 			continue
 		}
@@ -175,8 +182,8 @@ func groupesPBS(base, ns string, profondeur int, reste *int) ([]GroupePBS, bool)
 			}
 			g := GroupePBS{NS: ns, Type: typ, ID: id}
 			dir := filepath.Join(base, typ, id)
-			g.Derniere, g.Nombre = instantanesPBS(dir)
-			if n, err := lireBorne(filepath.Join(dir, "notes"), tailleNotesPBS); err == nil {
+			g.Derniere, g.Nombre = instantanesPBS(r, dir)
+			if n, err := lireDansRacine(r, filepath.Join(dir, "notes"), tailleNotesPBS); err == nil {
 				g.Notes = premiereLigne(n, longueurNotesPBS)
 			}
 			*reste--
@@ -186,7 +193,7 @@ func groupesPBS(base, ns string, profondeur int, reste *int) ([]GroupePBS, bool)
 	if profondeur >= profondeurNSPBS {
 		return out, false
 	}
-	sous, err := dossiers(filepath.Join(base, "ns"))
+	sous, err := dossiers(r, filepath.Join(base, "ns"))
 	if err != nil {
 		return out, false
 	}
@@ -198,7 +205,7 @@ func groupesPBS(base, ns string, profondeur int, reste *int) ([]GroupePBS, bool)
 		if ns != "" {
 			nom = ns + "/" + n
 		}
-		gs, t := groupesPBS(filepath.Join(base, "ns", n), nom, profondeur+1, reste)
+		gs, t := groupesPBS(r, filepath.Join(base, "ns", n), nom, profondeur+1, reste)
 		out = append(out, gs...)
 		if t {
 			return out, true
@@ -207,9 +214,27 @@ func groupesPBS(base, ns string, profondeur int, reste *int) ([]GroupePBS, bool)
 	return out, false
 }
 
+// lireDansRacine : fichier ordinaire de max octets au plus, dans la racine r.
+func lireDansRacine(r *os.Root, chemin string, max int64) ([]byte, error) {
+	f, err := r.OpenFile(chemin, drapeauxSansLien, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() || info.Size() > max {
+		return nil, errors.New("pas un fichier ordinaire de taille raisonnable")
+	}
+	return io.ReadAll(io.LimitReader(f, max))
+}
+
 // dossiers : noms des vrais dossiers (pas de lien), triés, sans « . ».
-func dossiers(chemin string) ([]string, error) {
-	es, err := os.ReadDir(chemin)
+func dossiers(r *os.Root, chemin string) ([]string, error) {
+	f, err := r.OpenFile(chemin, drapeauxSansLien, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	es, err := f.ReadDir(-1)
 	if err != nil {
 		return nil, err
 	}
@@ -226,8 +251,8 @@ func dossiers(chemin string) ([]string, error) {
 // instantanesPBS : date du dernier instantané complet (manifeste
 // « index.json.blob » présent : une sauvegarde en cours n'en a pas encore)
 // et nombre d'instantanés.
-func instantanesPBS(dir string) (time.Time, int) {
-	noms, err := dossiers(dir)
+func instantanesPBS(r *os.Root, dir string) (time.Time, int) {
+	noms, err := dossiers(r, dir)
 	if err != nil {
 		return time.Time{}, 0
 	}
@@ -239,7 +264,7 @@ func instantanesPBS(dir string) (time.Time, int) {
 	}
 	sort.Slice(dates, func(i, j int) bool { return dates[i].After(dates[j]) })
 	for _, t := range dates {
-		m, err := os.Lstat(filepath.Join(dir, t.Format("2006-01-02T15:04:05Z"), "index.json.blob"))
+		m, err := r.Lstat(filepath.Join(dir, t.Format("2006-01-02T15:04:05Z"), "index.json.blob"))
 		if err == nil && m.Mode().IsRegular() {
 			return t, len(dates)
 		}

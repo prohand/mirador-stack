@@ -451,6 +451,12 @@ func renommerReferences(ctx context.Context, tx *sql.Tx, ancien, nouveau string)
 			return err
 		}
 	}
+	if err := renommerParNom(ctx, tx, ancien, nouveau); err != nil {
+		return err
+	}
+	if err := reglagesDuNom(ctx, tx, ancien, nouveau); err != nil {
+		return err
+	}
 	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
 		change := false
 		if s.Depuis == ancien {
@@ -475,6 +481,8 @@ var referencesMachine = []struct{ prefixe, renommer, oublier string }{
 	// garder « En attente depuis » après un renommage.
 	{"", `UPDATE paquets_attente SET machine = ? WHERE machine = ?`, `DELETE FROM paquets_attente WHERE machine = ?`},
 	{"", `UPDATE paquets_suivis SET machine = ? WHERE machine = ?`, `DELETE FROM paquets_suivis WHERE machine = ?`},
+	// Sources des webhooks entrants rattachées à la main (SPEC § 256, 274).
+	{"", `UPDATE webhooks_entrants_machines SET machine = ? WHERE machine = ?`, `DELETE FROM webhooks_entrants_machines WHERE machine = ?`},
 }
 
 // sourdineEtSondes : la sourdine est relue tout de suite (même compteur que
@@ -659,6 +667,9 @@ func oublierReferences(ctx context.Context, tx *sql.Tx, nom string) error {
 			return err
 		}
 	}
+	if err := reglagesDuNom(ctx, tx, nom, ""); err != nil {
+		return err
+	}
 	return sourdineEtSondes(ctx, tx, func(s *essais.Sonde) bool {
 		if s.Machine != nom {
 			return false
@@ -684,7 +695,8 @@ func oublierParNom(ctx context.Context, tx *sql.Tx, nom string) error {
 		sql  string
 		args []any
 	}{
-		{`DELETE FROM taches_executions WHERE cle IN (SELECT cle FROM taches WHERE machine = ? AND source != 'ping')`, []any{nom}},
+		// Exécutions des tâches suivies ou non (clé « machine|source|nom »).
+		{`DELETE FROM taches_executions WHERE ` + conditionCleTache, []any{nom}},
 		{`DELETE FROM taches WHERE machine = ? AND source != 'ping'`, []any{nom}},
 		{`UPDATE taches SET machine = '' WHERE machine = ? AND source = 'ping'`, []any{nom}},
 		{`DELETE FROM ssh_adresses WHERE machine = ?`, []any{nom}},

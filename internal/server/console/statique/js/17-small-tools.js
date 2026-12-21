@@ -17,14 +17,24 @@ document.addEventListener("change", function (ev) {
 (function () {
   var cle = "mirador-frappe";
   function reprendre() {
-    var nom = null;
-    try { nom = sessionStorage.getItem(cle); sessionStorage.removeItem(cle); } catch (e) { return; }
+    var nom = null, brut = "";
+    try {
+      var memo = JSON.parse(sessionStorage.getItem(cle) || "null");
+      sessionStorage.removeItem(cle);
+      if (memo) { nom = memo.nom; brut = memo.texte; }
+    } catch (e) { return; }
     if (!nom) { return; }
     var c = document.querySelector("input[data-envoi-frappe][name='" + nom.replace(/[^a-z0-9_-]/gi, "") + "']");
     if (!c) { return; }
     c.focus();
+    // Texte tel qu'il était tapé : le serveur enlève l'espace de fin, et la
+    // suite se collait au mot (« pare feu » → « parefeu », SPEC § 274).
+    if (brut && brut.trim() === c.value.trim()) { c.value = brut; }
     var n = c.value.length;
     try { c.setSelectionRange(n, n); } catch (e) { /* type search : sans effet sur certains navigateurs */ }
+  }
+  function noter(c) {
+    try { sessionStorage.setItem(cle, JSON.stringify({ nom: c.name, texte: c.value })); } catch (e) { /* stockage refusé : pas de reprise du focus */ }
   }
   var minuterie = 0;
   document.addEventListener("input", function (ev) {
@@ -32,8 +42,8 @@ document.addEventListener("change", function (ev) {
     if (!c || !c.hasAttribute || !c.hasAttribute("data-envoi-frappe") || !c.form) { return; }
     clearTimeout(minuterie);
     minuterie = setTimeout(function () {
-      if (c.value === c.defaultValue) { return; }
-      try { sessionStorage.setItem(cle, c.name); } catch (e) { /* stockage refusé : pas de reprise du focus */ }
+      if (c.value.trim() === c.defaultValue.trim()) { return; }
+      noter(c);
       c.form.submit();
     }, 600);
   });
@@ -44,7 +54,7 @@ document.addEventListener("change", function (ev) {
     if (ev.key !== "Enter" || !c || !c.hasAttribute || !c.hasAttribute("data-envoi-frappe") || !c.form) { return; }
     ev.preventDefault();
     clearTimeout(minuterie);
-    try { sessionStorage.setItem(cle, c.name); } catch (e) { /* stockage refusé */ }
+    noter(c);
     c.form.submit();
   });
   reprendre();
@@ -59,7 +69,7 @@ document.addEventListener("change", function (ev) {
     nav.classList.toggle("plus-g", reste > 2 && nav.scrollLeft > 2);
     nav.classList.toggle("plus-d", reste > 2 && nav.scrollLeft < reste - 2);
   }
-  document.querySelectorAll(".onglets").forEach(function (nav) {
+  document.querySelectorAll(".onglets, .segment").forEach(function (nav) {
     var a = nav.querySelector(".actif, [aria-current]");
     if (a && nav.scrollWidth > nav.clientWidth) {
       nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - (nav.clientWidth - a.offsetWidth) / 2);
@@ -67,7 +77,7 @@ document.addEventListener("change", function (ev) {
     bords(nav);
     nav.addEventListener("scroll", function () { bords(nav); }, { passive: true });
   });
-  window.addEventListener("resize", function () { document.querySelectorAll(".onglets").forEach(bords); });
+  window.addEventListener("resize", function () { document.querySelectorAll(".onglets, .segment").forEach(bords); });
 })();
 
 // Téléphone : longues aides (plus de 140 caractères) repliées sur deux

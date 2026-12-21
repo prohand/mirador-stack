@@ -144,3 +144,30 @@ s3-endpoint: ovh
 		t.Fatalf("chemins : %v", l)
 	}
 }
+
+// SPEC § 274 : « vm », « ns » ou un groupe changés en lien vers un autre
+// dossier : root ne lit pas hors du datastore.
+func TestDatastoresPBSLiensHorsDatastore(t *testing.T) {
+	d := t.TempDir()
+	store, ailleurs := filepath.Join(d, "store"), filepath.Join(d, "ailleurs")
+	for _, x := range []string{store, filepath.Join(ailleurs, "secret", "2026-12-10T02:00:00Z"), filepath.Join(ailleurs, "client", "vm", "100")} {
+		if err := os.MkdirAll(x, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, n := range []string{"vm", "ns"} {
+		if err := os.Symlink(ailleurs, filepath.Join(store, n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ancien := configDatastoresPBS
+	t.Cleanup(func() { configDatastoresPBS = ancien })
+	configDatastoresPBS = filepath.Join(d, "datastore.cfg")
+	if err := os.WriteFile(configDatastoresPBS, []byte("datastore: s\n\tpath "+store+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ds, err := lireDatastoresPBS()
+	if err != nil || len(ds) != 1 || len(ds[0].Groupes) != 0 {
+		t.Fatalf("lu hors du datastore : %+v %v", ds, err)
+	}
+}

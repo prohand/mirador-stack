@@ -572,6 +572,7 @@ func regleEntrante(nom, gravite string) Regle {
 	return Regle{Nom: nom, Groupe: "entrants", Intervalle: Duree(30 * time.Second),
 		Expr:    `mirador_webhook_alerte{gravite="` + gravite + `"} == 1`,
 		Gravite: gravite,
+		Absence: AbsenceFermer, // la série vient du serveur : elle disparaît quand l'outil annonce la fin, machine muette ou non
 		Resume:  "{{ $labels.titre }}",
 		Description: "Alerte reçue par le webhook entrant « {{ $labels.webhook }} »{{ if $labels.source }} " +
 			"(source : {{ $labels.source }}){{ end }}. Elle se termine quand l'outil annonce la fin. " +

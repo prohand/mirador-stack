@@ -121,8 +121,8 @@ var correctionsPour = map[string]struct {
 
 // correctionsPourRemplacee : durée « pendant » d'une règle de mirador
 // changée (expression corrigée → durée d'avant, nouvelle durée). Appliqué
-// seulement si la règle a l'expression corrigée et garde la durée d'avant
-// (pas modifiée par l'utilisateur).
+// seulement quand l'expression vient d'être corrigée et que la règle garde la
+// durée d'avant (pas modifiée par l'utilisateur).
 var correctionsPourRemplacee = map[string]struct{ avant, apres Duree }{
 	// SondeEnEchec (SPEC § 244) : « deux essais ratés de suite » est dans
 	// l'expression ; 1 min de plus retardait l'alerte d'un essai.
@@ -233,6 +233,10 @@ const (
 		"la raison exacte est donnée dans le message et sur la page de l'alerte. Faite depuis {{ $labels.instance }}."
 )
 
+// noteWebhook274 : la fin annoncée par l'outil était ignorée tant que la
+// machine rattachée ne répondait pas (réglage « garder » par défaut).
+const noteWebhook274 = "corrigée par mirador (SPEC § 274) : la fin annoncée par l'outil ferme l'alerte même si la machine est muette"
+
 // normaliserExpr : espaces et retours à la ligne réduits à un espace.
 func normaliserExpr(expr string) string {
 	return strings.Join(strings.Fields(expr), " ")
@@ -268,7 +272,10 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 			ajouterNote(&r, note)
 			corrigee = true
 		}
-		if c, ok := correctionsPourRemplacee[normaliserExpr(r.Expr)]; ok && r.Pour == c.avant {
+		// Seulement au passage où l'expression vient d'être corrigée : après,
+		// « pendant 1 min » est un choix de l'utilisateur (SPEC § 274 : il
+		// était remis à 0 à chaque démarrage du serveur).
+		if c, ok := correctionsPourRemplacee[normaliserExpr(r.Expr)]; ok && corrigee && r.Pour == c.avant {
 			r.Pour = c.apres
 			corrigee = true
 		}
@@ -277,6 +284,13 @@ func CorrigerRegles(ctx context.Context, db *sql.DB, maintenant time.Time) (int,
 			if c.note != "" {
 				ajouterNote(&r, c.note)
 			}
+			corrigee = true
+		}
+		// Webhooks entrants (SPEC § 274) : une seule fois (la note le dit).
+		if strings.HasPrefix(r.Nom, "WebhookEntrant") && strings.HasPrefix(r.Expr, `mirador_webhook_alerte{`) &&
+			r.Absence == AbsenceGarder && !strings.Contains(r.Note, noteWebhook274) {
+			r.Absence = AbsenceFermer
+			ajouterNote(&r, noteWebhook274)
 			corrigee = true
 		}
 		if c, ok := correctionsTextes[r.Nom]; ok && normaliserExpr(r.Expr) == normaliserExpr(c.expr) {

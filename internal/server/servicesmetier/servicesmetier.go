@@ -23,6 +23,7 @@ import (
 
 	"mirador-stack/internal/motif"
 	"mirador-stack/internal/server/alertes"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Sortes d'éléments.
@@ -200,8 +201,10 @@ type EtatService struct {
 	Composants []EtatComposant
 }
 
-// Calculer : état de chaque service à l'instant t.
-func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPanne []string, services []Service, t time.Time) []EtatService {
+// Calculer : état de chaque service à l'instant t. sondes : sondes réglées.
+// Une sonde en pause ne dit rien : elle ne met pas l'application en panne ;
+// les essais d'avant un changement de cible ne comptent plus (SPEC § 274).
+func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPanne []string, sondes []essais.Sonde, services []Service, t time.Time) []EtatService {
 	panne := map[string]bool{}
 	for _, r := range reglesPanne {
 		panne[r] = true
@@ -243,7 +246,9 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 		}
 		for _, e := range ech {
 			if !math.IsNaN(e.Valeur) {
-				out[cle(e)] = e.Valeur
+				if k := cle(e); k != "" {
+					out[k] = max(e.Valeur, out[k]) // plusieurs séries : la plus haute (toutes ≥ 0)
+				}
 			}
 		}
 		return out
@@ -251,7 +256,18 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 	parCt := func(e alertes.Echantillon) string {
 		return e.Etiquettes.Get("instance") + "/" + e.Etiquettes.Get("name")
 	}
-	parSonde := func(e alertes.Echantillon) string { return e.Etiquettes.Get("sonde") }
+	connues, pause := map[string]alertes.SondeConnue{}, map[string]bool{}
+	for _, s := range sondes {
+		connues[s.Nom] = alertes.SondeConnue{Type: s.Type, Cible: s.Cible}
+		pause[s.Nom] = s.Pause
+	}
+	parSonde := func(e alertes.Echantillon) string {
+		nom := e.Etiquettes.Get("sonde")
+		if s, ok := connues[nom]; ok && !s.Memes(e.Etiquettes) {
+			return "" // série d'avant un changement de la sonde
+		}
+		return nom
+	}
 	var marche, sain, succes, duree, lente map[string]float64
 	besoin := map[string]bool{}
 	for _, s := range services {
@@ -267,7 +283,8 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 		// Valeur des 5 dernières minutes d'abord ; sinon la dernière des
 		// 65 min (sonde réglée à plus de 5 min entre deux essais, SPEC § 244).
 		derniere := func(nom string) string {
-			return `max by (sonde) (` + nom + `) or max by (sonde) (last_over_time(` + nom + `[65m]))`
+			const par = `max by (sonde, instance, type, cible) (`
+			return par + nom + `) or ` + par + `last_over_time(` + nom + `[65m]))`
 		}
 		succes = lire(derniere("mirador_sonde_succes"), parSonde)
 		duree = lire(derniere("mirador_sonde_duree_secondes"), parSonde)
@@ -307,6 +324,8 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 				v, ok := succes[c.Nom]
 				ms := strconv.FormatFloat(duree[c.Nom]*1000, 'f', 0, 64) + " ms"
 				switch {
+				case pause[c.Nom]:
+					ec.Texte, ec.Classe = "En pause", "info"
 				case !ok:
 					ec.Texte = "Pas d'essai"
 				case v == 0:
