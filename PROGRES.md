@@ -4226,7 +4226,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   lignes, page ≈ 5 980 → 3 920 px ; page 14 à 15 ms comme avant ; CSS
   +0,5 Ko compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Page Règles d'alerte simplifiée (SPEC § 268) **[À valider]**
+## Page Règles d'alerte simplifiée (SPEC § 268) **[Validé le 21/12]**
 
 - Filtres en boutons avec leur nombre ; phrase de résumé retirée.
 - « À regarder » : seules les règles en alerte, les autres sous « + N

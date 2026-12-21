@@ -20349,7 +20349,7 @@ gardés en vue groupes), `TestPageLogsSources` mis à jour,
 « Erreurs », niveau précis, mode direct (lignes ajoutées) ; ordinateur et
 téléphone, aucune erreur JavaScript.
 
-## 268. Page Règles d'alerte simplifiée (demande du 21/12) **[À valider]**
+## 268. Page Règles d'alerte simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe à la page suivante » après la validation de § 267.
 Tour des pages du menu (hauteur, boutons, blocs) : Règles est la plus
