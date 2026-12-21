@@ -19520,3 +19520,78 @@ qui annonce la capacité du même nom.
 détaché) ; `TestSauvegardesAPIInterface` (ajout, port 9419, mot de passe
 jamais affiché, épinglage, page Sauvegardes, Stockage, Intégrations,
 retrait), `TestTextesMotifsSauvAPI` ; règles comptées ; suites vertes.
+
+## 258. Thèmes et page Intégrations améliorés (demande du 21/12) **[À valider]**
+
+Demande : « Améliore les différents thèmes. Améliore la page
+intégration. » Défauts relevés sur des captures des 4 apparences, en jour,
+en nuit et au téléphone (serveur de démo).
+
+### 258.1 Thèmes
+- **Tirets élargis (toutes les apparences, surtout Sobre)** : avec Inter,
+  les chiffres à largeur fixe (`tabular-nums`) élargissent aussi le tiret,
+  le point et les deux-points (tiret mesuré : 5,6 → 7,8 px) :
+  « nas-backup » se lisait « nas - backup ». Les pastilles, les liens des
+  tableaux et les tuiles de machine reprennent les chiffres normaux ; les
+  compteurs, heures et cellules chiffrées restent fixes (§ 226.5). Sobre
+  n'impose plus `tnum` sur toute la page.
+- **Éditorial** : onglets soulignés à l'encre (plus de pilules grises qui
+  juraient) ; choix groupés à bord fin, choix actif bleu nuit ; double
+  trait d'alerte de 5 px (3 px donnait deux traits d'un pixel, presque
+  invisibles) ; icône des cases alignée sur le chiffre ; cartes
+  d'intégration : nom à empattements, icône sans fond, alerte en double
+  trait, familles en petites capitales.
+- **Sobre** : cartes d'intégration sans couleur hors problème (icônes
+  grises, trait fin de 2 px, cause en texte coloré sans aplat), titres des
+  familles en casse normale.
+- **Ardoise** : cartes d'intégration à en-tête séparé par un trait, comme
+  les autres cadres ; cause à bord teinté.
+- **Ardoise, Sobre, Éditorial** : la recherche des Intégrations reste sur
+  la ligne des onglets soulignés (elle passait dessous).
+
+### 258.2 Page Intégrations
+- Bug : une carte « à configurer » portait la classe `vide`, celle des
+  états vides de toute l'interface → tout son texte en italique gris.
+  Classes renommées `etat-…`.
+- Dans chaque famille : d'abord les erreurs, puis « à regarder », puis les
+  actives (ordre du catalogue gardé à rang égal).
+- Les cartes « à configurer » et désactivées passent **à part, en tuiles
+  courtes** (icône, nom, deux lignes de description, « Configurer › »,
+  « × » pour cacher) : elles ne repoussent plus les cartes utiles.
+- Ligne de titre de chaque famille : « 1 en erreur · 1 à regarder ·
+  2 en service · 3 à ajouter » (seuls les problèmes en couleur).
+- Onglets avec leur nombre (« Actives (8) », « À configurer (22) ») ; la
+  case « À configurer » compte aussi les désactivées (même chiffre que
+  l'onglet, « · 1 désactivée » sous le chiffre).
+- Recherche à droite, avec une loupe, texte d'exemple entier.
+- Texte des cases chiffrées sur 2 lignes au plus (entier au survol) ;
+  cause d'une carte sur 3 lignes au plus.
+- « Cacher » gris et souligné au survol seulement.
+
+### 258.3 Choix
+| Choix | Pourquoi |
+|---|---|
+| CSS seulement pour les thèmes | aucun calcul côté serveur ; rien ne change pour un compte en Classique hormis les tirets |
+| Chiffres normaux sur les noms plutôt qu'une autre police | 0 octet à télécharger ; les compteurs gardent leurs chiffres fixes |
+| Tuiles courtes plutôt que cacher les « à configurer » | le catalogue reste visible (c'est son rôle), sans noyer l'état des intégrations utilisées |
+| Tri dans `pageIntegrations` seulement | le calcul de fond (série `mirador_integration_etat`) est inchangé |
+
+### 258.4 Coût
+- CSS : 402 279 → 411 872 octets (81 243 → 82 989 compressé, +1,7 Ko,
+  mis en cache une fois). JS inchangé.
+- Serveur : un tri de ~30 cartes à l'affichage (négligeable) ; calcul de
+  la page inchangé (0,34 ms mesuré). Aucune requête en plus.
+- Page sur la démo (1 400 px de large) : 3 469 → 3 062 px de haut.
+
+### 258.5 Menaces
+Aucune surface nouvelle : mêmes formulaires (CSRF, administrateur), même
+action « masquer » ; textes des cartes toujours échappés par le gabarit.
+Le « × » porte un `aria-label` (« Cacher <nom> »).
+
+### 258.6 Tests
+`TestRangerCartes`, `TestPageIntegrationsRangee` (tuiles, comptes,
+onglets, plus de classe `vide`, anglais), `TestRetouchesApparences`
+(règles présentes, plus de `tnum` sur les pastilles ni sur toute la page
+en Sobre) ; `TestContrastesApparences`, `TestApparences`,
+`TestPageIntegrations`, `TestCatalogue` et suites existantes vertes
+(`go test ./internal/server/... ./internal/i18n/`, `go vet`).

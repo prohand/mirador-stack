@@ -82,6 +82,11 @@ func (k carteIntegration) Filtres() string {
 type familleIntegration struct {
 	Titre, Sous string
 	Cartes      []carteIntegration
+	// Page seulement (retour du 21/12, SPEC § 258) : cartes « à configurer »
+	// ou désactivées, montrées à part en tuiles courtes sous les autres ;
+	// comptes de la famille pour la ligne de titre.
+	Proposees                   []carteIntegration
+	NbOk, NbErreur, NbAttention int
 }
 
 type donneesIntegrations struct {
@@ -93,6 +98,7 @@ type donneesIntegrations struct {
 	Filtre                            string // ?voir=probleme|active|vide
 	Q                                 string
 	ProblemesCaches, VidesCachees, Nb int
+	NbEteintes                        int // désactivées (onglet « À configurer » avec les vides)
 }
 
 // cleIntegrationsMasquees : cartes cachées (liste JSON des clés).
@@ -133,7 +139,17 @@ func (c *Console) pageIntegrations(q *req) {
 			gardees = append(gardees, k)
 		}
 		if len(gardees) > 0 {
-			f.Cartes = gardees
+			f.Cartes, f.Proposees = rangerCartes(gardees)
+			for _, k := range f.Cartes {
+				switch k.Etat {
+				case "erreur":
+					f.NbErreur++
+				case "attention":
+					f.NbAttention++
+				default:
+					f.NbOk++
+				}
+			}
 			familles = append(familles, f)
 		}
 	}
@@ -232,10 +248,29 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 				}
 			case "vide":
 				d.NbVides++
+			case "eteint":
+				d.NbEteintes++
 			}
 		}
 	}
 	return d
+}
+
+// rangerCartes : d'abord ce qui demande d'agir (erreur, puis à regarder),
+// puis les actives ; l'ordre du catalogue est gardé à rang égal. Les cartes
+// à configurer ou désactivées vont à part (tuiles courtes en bas de la
+// famille) : elles ne repoussent plus les cartes utiles vers le bas.
+func rangerCartes(l []carteIntegration) (utiles, proposees []carteIntegration) {
+	rang := map[string]int{"erreur": 0, "attention": 1, "ok": 2}
+	for _, k := range l {
+		if k.Etat == "vide" || k.Etat == "eteint" {
+			proposees = append(proposees, k)
+		} else {
+			utiles = append(utiles, k)
+		}
+	}
+	sort.SliceStable(utiles, func(i, j int) bool { return rang[utiles[i].Etat] < rang[utiles[j].Etat] })
+	return utiles, proposees
 }
 
 // depuisLisible : « il y a 12 s » (vide sans date).

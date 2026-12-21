@@ -219,5 +219,10 @@
   "nom trop long (60 caractères au plus)": "name too long (60 characters at most)",
   "fin automatique : de 5 min à 7 jours, ou jamais": "automatic end: from 5 min to 7 days, or never",
   "webhook inconnu": "unknown webhook",
-  "%d source(s) illisible(s)": "%d unreadable source(s)"
+  "%d source(s) illisible(s)": "%d unreadable source(s)",
+  "Actives (%d)": "Active (%d)",
+  "À configurer (%d)": "To set up (%d)",
+  "%d en service": "%d running",
+  "%d à ajouter": "%d to add",
+  "%d désactivée(s)": "%d disabled"
 }
