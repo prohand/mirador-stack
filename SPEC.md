@@ -20415,7 +20415,7 @@ modèle, filtre gardé avec la recherche), `TestPagesAlertesEnAnglais` mis
 menu « ⋯ » (non coupé), filtre puis recherche, désactivation depuis le
 menu ; ordinateur et téléphone, aucune erreur JavaScript.
 
-## 269. Page Alertes simplifiée (demande du 21/12) **[À valider]**
+## 269. Page Alertes simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe à la page suivante » après la validation de § 268.
 Alertes est la page la plus ouverte, et elle était chargée (2 246 px,

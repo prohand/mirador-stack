@@ -4238,7 +4238,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   9 à 10 ms ; CSS +0,9 Ko compressé ; aucune mémoire en plus. Objectifs
   inchangés ✅.
 
-## Page Alertes simplifiée (SPEC § 269) **[À valider]**
+## Page Alertes simplifiée (SPEC § 269) **[Validé le 21/12]**
 
 - Filtres de gravité en boutons avec leur nombre (avant : 4 tuiles) ;
   « nouvelles » seulement s'il y en a.
