@@ -11,7 +11,6 @@
 <div class="ligne"><button class="secondaire">{{t "Enregistrer les notes"}}</button></div></form>{{end}}
 </details>{{end}}
 {{/* Chiffre d'un onglet (SPEC § 261) : la bulle dit ce qu'il compte. */}}
-{{define "pastille-onglet"}}{{if .N}} <span class="pastille {{.Classe}}" title="{{.Titre}}">{{.N}}</span>{{end}}{{end}}
 {{/* Une ligne du tableau des modèles (SPEC § 261) : C (la case), Admin, Groupe, Nom (la machine). */}}
 {{define "case-modele"}}<tr><td><label class="case"><input type="checkbox" name="m" value="{{.C.M.Nom}}" {{if or .C.Coche .C.Detecte}}checked{{end}} {{if not .Admin}}disabled{{end}}> <strong>{{t .C.M.Titre}}</strong></label></td>
 <td>{{if .C.DuGroupe}}<span class="pastille">{{tf "Du groupe %s" .Groupe}}</span>{{end}}{{if .C.Detecte}}<span class="pastille attention" title="{{t "Détecté sur la machine : coché d'office, appliqué à l'enregistrement ; décoché, il ne sera plus proposé"}}">{{t "★ Détecté · à enregistrer"}}</span>{{end}}{{if .C.Auto}}<span class="pastille" title="{{t "Appliqué automatiquement (détection)"}}">{{t "Auto"}}</span>{{end}}{{if .C.Ignore}}<span class="pastille sous" title="{{t "Laissé de côté pour cette machine"}}">{{t "Ignoré"}}</span>{{end}}</td>

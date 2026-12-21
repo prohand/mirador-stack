@@ -4167,6 +4167,17 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 2 629 → 1 968 px ; page 4 à 6 ms ; CSS + JS
   +1,1 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
+## Sauvegardes simplifiée (SPEC § 263) **[À valider]**
+
+- 4 tuiles au lieu de 7 ; onglets Sauvegardes · Couverture · Copies par
+  VM · Stockage · Réglages, un chiffre chacun.
+- Détectées en bandeau repliable ; couverture en tableau avec « Que
+  faire ▾ » ; rapport, mots et recherche des machines dans Réglages.
+- Réglages › Sauvegardes : planification sur une ligne, barre
+  « Enregistrer » en bas, « Sauvegarder maintenant » = contenu planifié.
+- Mesures (démo) : hauteur 2 524 → 948 px ; page 5 à 8 ms ; CSS +0,3 Ko
+  compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

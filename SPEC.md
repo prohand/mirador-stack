@@ -19984,3 +19984,70 @@ mis à jour (`TestReglagesGeneralRanges`, `TestAnglaisNotifications`,
 `TestPageModelesMessages`), `TestClesTraduites`. Démo : saisie dans une
 carte, « Actif » coché seul, enregistrement, guide, ancre ; ordinateur
 et téléphone, aucune erreur JavaScript.
+
+## 263. Sauvegardes simplifiée (demande du 21/12) **[À valider]**
+
+Demande : simplifier la page Sauvegardes après Notifications. Captures et
+maquette envoyées le 21/12 ; réponse « fais le mieux ».
+
+### 263.1 Ce qui gênait
+- 7 tuiles sur deux lignes (« Serveur mirador » seule sur la deuxième).
+- 7 sections l'une sous l'autre (Sauvegardes, Détectées, Couverture,
+  Copies, Stockage, Rapport, Mots) : page longue (2 524 px).
+- Couverture : deux boutons collés au nom de chaque machine (14 boutons
+  pour 7 machines) ; l'interrupteur de la recherche en tête de section.
+- Réglages (rapport, mots) mêlés au suivi.
+- Réglages › Sauvegardes : planification sur deux lignes mal alignées,
+  cases « + métriques / + logs » en double, carte à part pour « Enregistrer ».
+
+### 263.2 Ce qui change
+- **4 tuiles** : « À regarder » (échec, retard, inhabituelle, avec le
+  détail), « À jour » (OK / total, réussies en 24 h), « Sans sauvegarde »
+  (VM · machines), « Serveur mirador ».
+- **Onglets** Sauvegardes · Couverture · Copies par VM · Stockage ·
+  Réglages, un seul chiffre chacun (celui des problèmes) avec une bulle
+  qui dit ce qu'il compte, comme la fiche machine (§ 261). Copies et
+  Stockage n'apparaissent que s'il y a des données. Onglet retenu par le
+  navigateur ; une ancre (`#couverture`, `#reglages`…) ouvre son onglet.
+- **Détectées, pas encore suivies** : bandeau repliable sous le tableau
+  (nombre et trois premiers noms), la liste et « Suivre / Ignorer » dedans.
+- **Couverture** : un tableau (VM ou machine, où, pourquoi) avec un seul
+  bouton « Que faire ▾ » par ligne (sauvegarde faite à la main, ou ne pas
+  surveiller) ; sauvegardes manuelles en tableau aussi.
+- **Réglages** : rapport de la semaine, recherche des machines sans
+  sauvegarde (interrupteur), mots qui désignent une sauvegarde.
+- Après une action, retour sur l'onglet concerné (`/backups#couverture`,
+  `#reglages`, `#proposees`).
+- **Réglages › Sauvegardes** : planification sur une ligne (« Chaque
+  jour à 02:43 · Inclure aussi : métriques, logs ») ; barre « Enregistrer »
+  collée en bas, comme Notifications ; « Sauvegarder maintenant » prend
+  le même contenu que la sauvegarde planifiée (cases en double retirées,
+  encore acceptées si elles sont envoyées).
+
+### 263.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Chiffres et détails calculés sur les données déjà lues | aucune requête de plus |
+| Onglets côté navigateur (même script que la fiche machine) | changement instantané ; sans JavaScript, tout reste affiché |
+| « Que faire ▾ » en `<details>` | rien à charger ; mêmes formulaires, mêmes actions |
+
+- Mesures (démo, ordinateur 1400 px) : hauteur 2 524 → 948 px (onglet
+  Sauvegardes) ; page servie en 5 à 8 ms ; HTML 60,1 Ko ; CSS +0,3 Ko
+  compressé ; aucun JS ajouté ; aucune mémoire en plus côté serveur.
+
+### 263.4 Menaces
+- Mêmes formulaires, mêmes droits, même code 2FA ; aucune action ajoutée.
+  Les adresses de retour sont fixes (choisies par le serveur selon
+  l'action), jamais lues dans la requête.
+- « Sauvegarder maintenant » : contenu lu dans les réglages enregistrés,
+  pas de nouveau paramètre.
+- Aucune commande vers les agents ; mirador ne lance ni ne restaure rien.
+
+### 263.5 Tests
+`TestTuilesSauv` (chiffres, couleurs, détails), `TestSauvegarderMaintenantContenu`
+(contenu planifié, cases encore acceptées, ligne de planification, barre),
+`TestPageSauvegardes` complété (onglets, 4 tuiles, bandeau, tableau de
+couverture, retours d'action), tests mis à jour
+(`TestSauvegardesManuellesEtIgnorees`, `TestAnglaisMaintenance`),
+`TestClesTraduites`. Démo : onglets, « Que faire ▾ », retour sur
+l'onglet après une action ; ordinateur et téléphone, aucune erreur JavaScript.

@@ -100,9 +100,9 @@ func TestPageSauvegardes(t *testing.T) {
 		"vzdump", "Proxmox VE", "Échec · code 1", // tâche Proxmox suivie
 		"Sauvegarde NAS (borgmatic)", "borgmatic", // signal curl reconnu
 		"/srv/base.sql.gz", "840,0 Mo", // fichier contrôlé
-		"restic-backup.timer", ">restic<", "Détectées sur les machines, pas encore suivies", // proposée
+		"restic-backup.timer", ">restic<", "pas encore suivi", // proposée
 		"Veeam Agent", ">Veeam<", // journal Windows
-		"Machines sans aucune sauvegarde connue", "srv-07", // couverture
+		"aucune sauvegarde connue", "srv-07", // couverture
 		"pbs1 / principal", "61 %", // stockage
 		"pbs1 / s3-offsite</strong> <span class=\"pastille\"", "cache S3", "cache local :", "sans objet (cache vidé par PBS)",
 		"Par site", "Paris", "Lyon", "1 en échec",
@@ -138,8 +138,8 @@ func TestPageSauvegardes(t *testing.T) {
 	}
 	// web2 est couverte par la sauvegarde Proxmox (VM du même nom), web1 et
 	// pve1 par leur propre sauvegarde, nas par son fichier.
-	i := strings.Index(page, "Machines sans aucune sauvegarde connue")
-	if j := strings.Index(page[i:], "</ul>"); j > 0 {
+	i := strings.Index(page, `class="table-couverture"`)
+	if j := strings.Index(page[i:], "</table>"); i >= 0 && j > 0 {
 		bloc := page[i : i+j]
 		for _, n := range []string{"web2", "web1", "pve1", ">nas<"} {
 			if strings.Contains(bloc, n) {
@@ -149,7 +149,7 @@ func TestPageSauvegardes(t *testing.T) {
 	}
 	// Dernière copie par VM ou machine : problèmes d'abord (web2 en échec
 	// via vzdump, ct/105 en retard), puis vm/101 avec deux copies.
-	if i := strings.Index(page, `id="copies"`); i < 0 {
+	if i := strings.Index(page, `data-panneau-onglet="copies"`); i < 0 {
 		t.Error("section « Dernière copie par VM ou machine » absente")
 	} else {
 		bloc := page[i:]
@@ -197,8 +197,34 @@ func TestPageSauvegardes(t *testing.T) {
 	if _, page, _ = b.get(c, "/backups?site=%3Cx%3E"); !strings.Contains(page, "vzdump") {
 		t.Error("site inconnu : la page entière attendue")
 	}
+	// Page simplifiée (SPEC § 263) : 4 tuiles, onglets avec un chiffre,
+	// détectées en bandeau, couverture en tableau, réglages dans un onglet.
+	if _, page, _ = b.get(c, "/backups"); true {
+		for _, attendu := range []string{`data-onglets-panneaux="sauvegardes"`, `data-onglet="couverture"`, `data-onglet="copies"`,
+			`data-onglet="stockage"`, `data-panneau-onglet="reglages"`, `<details class="detectees" id="proposees"`, "Que faire ▾",
+			`class="table-couverture"`, `id="rapport"`, `id="mots"`, `id="reglage-couverture"`, "<small>À regarder</small>"} {
+			if !strings.Contains(page, attendu) {
+				t.Errorf("page simplifiée : %q absent", attendu)
+			}
+		}
+		for _, absent := range []string{"<small>Suivies</small>", "<small>En échec</small>", `<details class="carte mots-sauvegarde">`} {
+			if strings.Contains(page, absent) {
+				t.Errorf("page simplifiée : %q encore là", absent)
+			}
+		}
+		if n := strings.Count(page, `<a class="tuile `); n != 4 {
+			t.Errorf("tuiles : %d, attendu 4", n)
+		}
+	}
 	// Suivre la sauvegarde proposée : retour sur la page Sauvegardes.
 	csrf := b.csrf(c, "/backups")
+	// Retour sur l'onglet de l'action (SPEC § 263).
+	for action, vers := range map[string]string{"couverture": "/backups#reglages", "reintegrer_machine": "/backups#couverture", "reprendre_proposee": "/backups#proposees"} {
+		v := url.Values{"csrf": {csrf}, "action": {action}, "actif": {"1"}, "machine": {"srv-07"}, "cle": {"x"}}
+		if _, _, h := b.post(c, "/backups", v); h.Get("Location") != vers {
+			t.Errorf("%s : retour %q, attendu %q", action, h.Get("Location"), vers)
+		}
+	}
 	_, _, h := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"suivre"}, "retour": {"/backups"}, "nom": {"restic-backup.timer"},
 		"source": {"systemd"}, "machine": {"web1"}, "periode": {"0"}, "marge": {"1"}, "gravite": {"warning"}})
 	if h.Get("Location") != "/backups" {

@@ -817,7 +817,16 @@ func (c *Console) postSauvegardes(q *req) {
 	f := champs{q}
 	err := func() (string, error) {
 		if f.texte("action") == "maintenant" {
-			_, err := sauvegarde.Demander(ctx, c.db, "interface", f.coche("metriques"), f.coche("logs"), q.t)
+			// SPEC § 263 : sans cases sur la page, même contenu que la
+			// sauvegarde planifiée (tuile « Contenu ») ; les cases restent
+			// acceptées si elles sont envoyées.
+			met, logs := f.coche("metriques"), f.coche("logs")
+			if !f.present("metriques") && !f.present("logs") {
+				if r, err := sauvegarde.LireReglages(ctx, c.db); err == nil {
+					met, logs = r.Metriques, r.Logs
+				}
+			}
+			_, err := sauvegarde.Demander(ctx, c.db, "interface", met, logs, q.t)
 			return "sauvegarde demandée : faite par le serveur dans la minute (historique ci-dessous)", err
 		}
 		if err := c.verifierCode(q); err != nil {

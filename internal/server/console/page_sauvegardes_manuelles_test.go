@@ -47,7 +47,7 @@ func TestSauvegardesManuellesEtIgnorees(t *testing.T) {
 	if !strings.Contains(page, "Masquées, VM ou CT supprimés : 1 ") {
 		t.Errorf("compte des masquées absent :\n%s", extrait(page, "masquée"))
 	}
-	if !strings.Contains(page, ">fw</a> · Ous") {
+	if !strings.Contains(page, "<strong>fw</strong></a></td><td>Ous") {
 		t.Fatalf("fw attendue sans sauvegarde :\n%s", extrait(page, "Machines sans"))
 	}
 	ctx := context.Background()
@@ -71,7 +71,7 @@ func TestSauvegardesManuellesEtIgnorees(t *testing.T) {
 	// fw : sauvegarde manuelle tous les 90 jours, pas encore notée.
 	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"manuelle_machine"}, "machine": {"fw"}, "quoi": {"configuration OPNsense"}, "jours": {"90"}})
 	_, page, _ = b.get(c, "/backups")
-	if strings.Contains(page, ">fw</a> · Ous <details") || !strings.Contains(page, "Sauvegardes manuelles (1)") ||
+	if strings.Contains(page, "<strong>fw</strong></a></td><td>Ous") || !strings.Contains(page, "Sauvegardes manuelles (1)") ||
 		!strings.Contains(page, "jamais notée") || !strings.Contains(page, "1 à refaire") {
 		t.Errorf("sauvegarde manuelle :\n%s", extrait(page, "manuelles"))
 	}
@@ -97,7 +97,7 @@ func TestSauvegardesManuellesEtIgnorees(t *testing.T) {
 	}
 	// Retirer : fw revient dans « sans sauvegarde ».
 	b.post(c, "/backups", url.Values{"csrf": {csrf}, "action": {"manuelle_retirer"}, "machine": {"fw"}})
-	if _, page, _ = b.get(c, "/backups"); !strings.Contains(page, ">fw</a> · Ous") || strings.Contains(page, "Sauvegardes manuelles") {
+	if _, page, _ = b.get(c, "/backups"); !strings.Contains(page, "<strong>fw</strong></a></td><td>Ous") || strings.Contains(page, "Sauvegardes manuelles") {
 		t.Error("retirer : fw pas revenue sans sauvegarde")
 	}
 }

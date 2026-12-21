@@ -2135,6 +2135,25 @@ form.pile.large#form-notif { max-width: none; }
 /* Sauvegardes (retour du 21/11, maquette validée). */
 form.pile.large.form-large, form.form-large { max-width: none; }
 .sauv-plan { align-items: flex-end; }
+/* Sauvegardes simplifiée (SPEC § 263) : planification sur une ligne ;
+   page /backups en 4 tuiles et onglets ; « détectées » en bandeau repliable ;
+   couverture en tableau avec un bouton « Que faire ▾ ». */
+.ligne-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.ligne-plan .plage { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ligne-plan select { width: auto; }
+.resume-sauvegardes { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.onglets-sauv { margin-bottom: 14px; }
+details.detectees { margin-top: 12px; }
+details.detectees > summary { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; border-radius: 10px; background: var(--info-fond); cursor: pointer; font-size: 14px; }
+details.detectees > summary::-webkit-details-marker { display: none; }
+details.detectees > summary > b { color: var(--info); }
+details.detectees > summary > .bouton { margin-left: auto; }
+details.detectees[open] > summary { margin-bottom: 8px; }
+details.que-faire > form + form, details.que-faire > b + form { margin-top: 6px; }
+details.que-faire > b { display: block; margin-top: 10px; font-size: 13px; text-align: left; }
+details.que-faire > form + b { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--bord-doux); }
+.table-couverture td:last-child { text-align: right; }
+details.que-faire[open] { max-width: 360px; margin-left: auto; }
 .sauv-maintenant { margin-top: 12px; }
 .reglage-dest > summary { display: inline-flex; margin-top: 2px; }
 .reglage-dest[open] > div { margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--survol); }
