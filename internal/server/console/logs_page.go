@@ -592,7 +592,7 @@ func (c *Console) pageLogs(q *req) {
 		}
 	}
 	var vus []string
-	if c.opt.Logs != nil {
+	if c.opt.Logs != nil && perimetreDe(ctx) == nil { // valeurs de tout le parc
 		vus = c.opt.Logs.ValeursVues("job")
 	}
 	d.Sources = ongletsSources(v, vus, q.T)

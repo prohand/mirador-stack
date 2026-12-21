@@ -6,6 +6,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -213,5 +215,37 @@ func TestAdresseHTTPS(t *testing.T) {
 	s := &Suivi{URL: "http://exemple.invalid"}
 	if _, err := s.adresse("/v1/querybatch"); err == nil {
 		t.Error("http accepté")
+	}
+}
+
+// lecteurParLots refuse, comme le vrai, plus de 2 000 séries par requête.
+type lecteurParLots struct{ machines int }
+
+func (l lecteurParLots) Instant(_ context.Context, expr string, _ time.Time) ([]alertes.Echantillon, error) {
+	var out []alertes.Echantillon
+	for i := range l.machines {
+		inst := fmt.Sprintf("m%03d", i)
+		if strings.Contains(expr, "node_os_info") {
+			out = append(out, ech("instance", inst, "id", "debian", "version_id", "12"))
+			continue
+		}
+		if strings.Contains(expr, "instance=~") && !strings.Contains(expr, inst) {
+			continue
+		}
+		for p := range 100 {
+			out = append(out, ech("instance", inst, "package", fmt.Sprint("p", p), "from", "1", "to", "2", "security", "1"))
+		}
+	}
+	if len(out) > alertes.LecteurSeriesMax {
+		return nil, errors.New("trop de séries")
+	}
+	return out, nil
+}
+
+// Grand parc en retard : lu par lots (revue du 21/12, SPEC § 274).
+func TestAttenduesGrandParc(t *testing.T) {
+	a, err := Attendues(context.Background(), lecteurParLots{machines: 60}, time.Now())
+	if err != nil || len(a) != 100 {
+		t.Fatalf("%d mises à jour (%v), 100 attendues", len(a), err)
 	}
 }

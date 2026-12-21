@@ -43,14 +43,17 @@ type limitePing struct {
 	nb     map[string]int
 }
 
-func (l *limitePing) permis(ip string, t time.Time) bool {
+func (l *limitePing) permis(ip string, t time.Time) bool { return l.permisN(ip, t, 60) }
+
+// permisN : au plus n appels par minute pour cette clé.
+func (l *limitePing) permisN(ip string, t time.Time, n int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if m := t.Unix() / 60; m != l.minute || l.nb == nil {
 		l.minute, l.nb = m, map[string]int{}
 	}
 	l.nb[ip]++
-	return l.nb[ip] <= 60
+	return l.nb[ip] <= n
 }
 
 // cleLimite : clé de comptage d'une adresse pour limitePing. En IPv6, tout
@@ -466,7 +469,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
-	ts = taches.AvecReleves(ts, det)
+	ts, _ = taches.AvecDernieres(ctx, c.db, taches.AvecReleves(ts, det))
 	// Historique (SPEC § 95) : 30 dernières exécutions de chaque tâche.
 	cles := make([]string, 0, len(ts)+len(det))
 	for _, t := range ts {

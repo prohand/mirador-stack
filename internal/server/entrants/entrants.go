@@ -9,7 +9,7 @@
 //   - un message ne fait qu'ouvrir ou fermer une alerte : jamais de
 //     commande, jamais de réglage changé ;
 //   - chaque webhook a son jeton (144 bits, gardé haché, montré une fois) ;
-//   - corps limité (64 Ko, 100 alertes), débit limité (60 messages par
+//   - corps limité (64 Ko, 100 alertes), débit limité (300 messages par
 //     minute et par webhook, par la console), textes coupés et nettoyés.
 //
 // Coût : une ligne par alerte ouverte, 50 messages gardés par webhook ;
@@ -25,6 +25,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -129,8 +130,10 @@ func Creer(ctx context.Context, db *sql.DB, w Webhook, qui string, t time.Time) 
 }
 
 // Modifier : nom, gravité par défaut, fin automatique, actif (le format ne
-// change pas : l'outil envoie toujours le même corps).
-func Modifier(ctx context.Context, db *sql.DB, w Webhook) error {
+// change pas : l'outil envoie toujours le même corps). Désactivé : ses
+// alertes ouvertes se terminent (SPEC § 274 : leur message de fin serait
+// refusé, elles restaient ouvertes pour toujours).
+func Modifier(ctx context.Context, db *sql.DB, w Webhook, t time.Time) error {
 	w.Nom = strings.TrimSpace(w.Nom)
 	if err := Verifier(w); err != nil {
 		return err
@@ -141,6 +144,22 @@ func Modifier(ctx context.Context, db *sql.DB, w Webhook) error {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return ErrNomPris
 		}
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrInconnu
+	}
+	if !w.Actif {
+		_, err = db.ExecContext(ctx, `UPDATE webhooks_entrants_alertes SET ferme_le = ? WHERE webhook_id = ? AND ferme_le = 0`, t.Unix(), w.ID)
+	}
+	return err
+}
+
+// Terminer : fin d'une alerte ouverte, demandée à la main (message de fin
+// perdu, sonde supprimée dans l'outil). ErrInconnu si elle n'est plus ouverte.
+func Terminer(ctx context.Context, db *sql.DB, id int64, cle string, t time.Time) error {
+	r, err := db.ExecContext(ctx, `UPDATE webhooks_entrants_alertes SET ferme_le = ? WHERE webhook_id = ? AND cle = ? AND ferme_le = 0`, t.Unix(), id, cle)
+	if err != nil {
 		return err
 	}
 	if n, _ := r.RowsAffected(); n == 0 {
@@ -324,7 +343,13 @@ const (
 	EffetEssai     = "essai reçu"
 	EffetRefuse    = "refusé"
 	EffetIllisible = "refusé : illisible"
+	EffetTrop      = "refusé : trop d'alertes ouvertes"
 )
+
+// OuvertesMax : alertes ouvertes en même temps par webhook. Au-delà, une
+// nouvelle est refusée et notée : un jeton volé ne peut pas remplir la base
+// ni noyer les notifications (SPEC § 274).
+const OuvertesMax = 500
 
 // Appliquer : messages lus → alertes ouvertes, gardées ou terminées, et
 // messages notés. Renvoie l'effet de chacun (même ordre) et vrai si une
@@ -337,6 +362,10 @@ func Appliquer(ctx context.Context, db *sql.DB, w Webhook, ms []Message, t time.
 	defer func() { _ = tx.Rollback() }()
 	effets := make([]string, len(ms))
 	change := false
+	var ouvertes int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM webhooks_entrants_alertes WHERE webhook_id = ? AND ferme_le = 0`, w.ID).Scan(&ouvertes); err != nil {
+		return nil, false, err
+	}
 	for i, m := range ms {
 		var e string
 		switch {
@@ -354,6 +383,7 @@ func Appliquer(ctx context.Context, db *sql.DB, w Webhook, ms []Message, t time.
 			e = EffetRien
 			if n, _ := r.RowsAffected(); n > 0 {
 				e, change = EffetFermee, true
+				ouvertes--
 			}
 		default:
 			g := premier(m.Gravite, w.Gravite)
@@ -365,16 +395,22 @@ func Appliquer(ctx context.Context, db *sql.DB, w Webhook, ms []Message, t time.
 			err := tx.QueryRowContext(ctx, `SELECT ferme_le FROM webhooks_entrants_alertes WHERE webhook_id = ? AND cle = ?`, w.ID, m.Cle).Scan(&ferme)
 			switch {
 			case err == nil && ferme == 0: // déjà ouverte : mise à jour
-				_, err = tx.ExecContext(ctx, `UPDATE webhooks_entrants_alertes SET titre = ?, source = ?, gravite = ?, texte = ?, vu_le = ?, expire_le = ?
-					WHERE webhook_id = ? AND cle = ?`, m.Titre, m.Source, g, m.Texte, t.Unix(), expire, w.ID, m.Cle)
+				// Titre et source gardés : ils identifient l'alerte pour le
+				// moteur. « CPU 91 % » puis « CPU 93 % » faisait une fausse fin
+				// et une nouvelle notification à chaque message (SPEC § 274).
+				_, err = tx.ExecContext(ctx, `UPDATE webhooks_entrants_alertes SET gravite = ?, texte = ?, vu_le = ?, expire_le = ?
+					WHERE webhook_id = ? AND cle = ?`, g, m.Texte, t.Unix(), expire, w.ID, m.Cle)
 				e = EffetGardee
-				change = true // titre ou gravité peuvent avoir changé
+				change = true // la gravité peut avoir changé
+			case (err == nil || errors.Is(err, sql.ErrNoRows)) && ouvertes >= OuvertesMax:
+				e, err = EffetTrop, nil
 			case err == nil || errors.Is(err, sql.ErrNoRows): // nouvelle (ou rouverte)
 				_, err = tx.ExecContext(ctx, `INSERT INTO webhooks_entrants_alertes(webhook_id, cle, titre, source, gravite, texte, depuis, vu_le, expire_le, ferme_le)
 					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(webhook_id, cle) DO UPDATE SET titre = excluded.titre, source = excluded.source,
 					gravite = excluded.gravite, texte = excluded.texte, depuis = excluded.depuis, vu_le = excluded.vu_le,
 					expire_le = excluded.expire_le, ferme_le = 0`, w.ID, m.Cle, m.Titre, m.Source, g, m.Texte, t.Unix(), t.Unix(), expire)
 				e, change = EffetOuverte, true
+				ouvertes++
 			}
 			if err != nil {
 				return nil, false, err
@@ -454,7 +490,9 @@ func Alertes(ctx context.Context, db *sql.DB, machines []string) ([]Alerte, erro
 			a.Fermee = time.Unix(fer, 0)
 		}
 		a.Machine = choix.String
-		if !choix.Valid { // aucun choix : on cherche d'après le nom
+		// Aucun choix, ou machine choisie sortie du parc depuis : on cherche
+		// d'après le nom.
+		if !choix.Valid || machines != nil && choix.String != "" && !slices.Contains(machines, choix.String) {
 			a.Machine = TrouverMachine(a.Source, machines)
 		}
 		l = append(l, a)

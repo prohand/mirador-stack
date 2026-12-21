@@ -9,7 +9,7 @@
 <label for="wh-nom">{{t "Nom"}}</label><input id="wh-nom" name="nom" value="{{$w.Nom}}" maxlength="60" required>
 <label for="wh-grav">{{t "Gravité par défaut"}}</label><select id="wh-grav" name="gravite">{{range $d.Gravites}}<option value="{{.Valeur}}"{{if eq .Valeur $w.Gravite}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>
 <label for="wh-fin">{{t "Fin automatique"}}</label><select id="wh-fin" name="fin_auto">{{range $d.FinsAuto}}<option value="{{.Valeur}}"{{if eq .Valeur $d.FinAuto}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>
-<span>{{t "Limites"}}</span><span>{{t "60 messages par minute, 64 Ko par message (au-delà : refusé et noté)"}}</span>
+<span>{{t "Limites"}}</span><span>{{t "300 messages par minute, 64 Ko par message, 500 alertes ouvertes (au-delà : refusé)"}}</span>
 </div>
 <p class="int-note">{{t "Gravité par défaut : quand le message n'en dit rien. Fin automatique : pour une alerte dont l'outil n'annoncera pas la fin (usage d'un serveur HetrixTools, JSON sans état)."}}</p>
 <p class="int-note">{{t "À l'enregistrement, mirador donne l'adresse à copier : elle contient un jeton secret, montré une seule fois. Un message ne peut qu'ouvrir ou fermer une alerte de ce webhook, rien d'autre."}}</p>
@@ -26,7 +26,7 @@
 <dl class="int-dl">
 <dt>{{t "Format"}}</dt><dd>{{$d.Format.Nom}} · {{t $d.Format.Aide}}</dd>
 <dt>{{t "Reçus"}}</dt><dd>{{tf "%d accepté(s), %d refusé(s)" $w.Recus $w.Refuses}}{{with $d.Dernier}} · {{tf "dernier il y a %s" .}}{{end}}</dd>
-<dt>{{t "Ouvertes"}}</dt><dd>{{if $d.Ouvertes}}{{range $i, $a := $d.Ouvertes}}{{if $i}} · {{end}}<span class="pastille {{if eq $a.Gravite "critical"}}erreur{{else if eq $a.Gravite "warning"}}attention{{end}}">{{$a.Titre}}</span>{{end}} <a href="/alerts">{{t "voir les alertes"}} ›</a>{{else}}{{t "aucune alerte ouverte"}}{{end}}</dd>
+<dt>{{t "Ouvertes"}}</dt><dd>{{if $d.Ouvertes}}{{range $a := $d.Ouvertes}}<form method="post" action="/integrations/webhooks/{{$w.ID}}" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="terminer"><input type="hidden" name="cle" value="{{$a.Cle}}"><span class="pastille {{if eq $a.Gravite "critical"}}erreur{{else if eq $a.Gravite "warning"}}attention{{end}}"{{with $a.Texte}} title="{{.}}"{{end}}>{{$a.Titre}}</span> <button type="submit" class="secondaire petit" title="{{t "Terminer cette alerte à la main (message de fin perdu)"}}">{{t "Terminer"}}</button></form> {{end}}<a href="/alerts">{{t "voir les alertes"}} ›</a>{{else}}{{t "aucune alerte ouverte"}}{{end}}</dd>
 </dl>
 <h3>{{t "Derniers messages"}}</h3>
 {{if $d.Recus}}<div class="defile"><table class="int-tab"><thead><tr><th>{{t "Reçu"}}</th><th>{{t "Contenu"}}</th><th>{{t "Effet"}}</th></tr></thead><tbody>
@@ -45,20 +45,20 @@
 <h3>{{t "Machines"}}</h3>
 <p class="int-note">{{t "Une source (sonde, hôte) est rattachée à la machine du même nom (« nas · HTTPS » → nas). Sinon, choisissez-la ici."}}</p>
 {{if $d.Sources}}<table class="int-tab"><thead><tr><th>{{t "Source"}}</th><th>{{t "Machine"}}</th></tr></thead><tbody>
-{{range $d.Sources}}<tr><td>{{.Nom}}</td><td><form method="post" class="int-ligne-form">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="machine"><input type="hidden" name="source" value="{{.Nom}}">
+{{range $d.Sources}}<tr><td>{{.Nom}}</td><td><form method="post" action="/integrations/webhooks/{{$w.ID}}" class="int-ligne-form">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="machine"><input type="hidden" name="source" value="{{.Nom}}">
 <select name="machine" aria-label="{{t "Machine"}}"><option value="*auto"{{if not .Choisie}} selected{{end}}>{{if and (not .Choisie) .Machine}}{{tf "d'après le nom (%s)" .Machine}}{{else}}{{t "d'après le nom (aucune)"}}{{end}}</option><option value="*aucune"{{if and .Choisie (not .Machine)}} selected{{end}}>{{t "aucune machine"}}</option>{{$m := .Machine}}{{$ch := .Choisie}}{{range $d.Machines}}<option value="{{.}}"{{if and $ch (eq . $m)}} selected{{end}}>{{.}}</option>{{end}}</select> <button type="submit" class="secondaire petit">{{t "Enregistrer"}}</button></form></td></tr>{{end}}
 </tbody></table>{{else}}<p class="vide">{{t "Aucune source vue pour l'instant."}}</p>{{end}}
 </section></div>
 <details class="carte int-reglages"><summary>{{t "Réglages, jeton, suppression"}}</summary>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="modifier">
+<form method="post" action="/integrations/webhooks/{{$w.ID}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="modifier">
 <div class="int-champs">
 <label for="wh-nom">{{t "Nom"}}</label><input id="wh-nom" name="nom" value="{{$w.Nom}}" maxlength="60" required>
 <label for="wh-grav">{{t "Gravité par défaut"}}</label><select id="wh-grav" name="gravite">{{range $d.Gravites}}<option value="{{.Valeur}}"{{if eq .Valeur $w.Gravite}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>
 <label for="wh-fin">{{t "Fin automatique"}}</label><select id="wh-fin" name="fin_auto">{{range $d.FinsAuto}}<option value="{{.Valeur}}"{{if eq .Valeur $d.FinAuto}} selected{{end}}>{{t .Texte}}</option>{{end}}</select>
 <label for="wh-actif">{{t "État"}}</label><select id="wh-actif" name="actif"><option value="oui"{{if $w.Actif}} selected{{end}}>{{t "actif"}}</option><option value="non"{{if not $w.Actif}} selected{{end}}>{{t "désactivé (messages refusés)"}}</option></select>
 </div><p><button type="submit">{{t "Enregistrer"}}</button></p></form>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="jeton"><p><button type="submit" class="secondaire" data-code data-confirmer="{{t "Nouvelle adresse ? L'ancienne ne marchera plus."}}">{{t "Nouveau jeton"}}</button> <small class="doux">{{t "l'ancienne adresse est refusée aussitôt"}}</small></p></form>
-<form method="post" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer"><p><button type="submit" class="danger" data-code data-confirmer="{{t "Supprimer ce webhook ? Ses alertes se terminent."}}">{{t "Supprimer le webhook"}}</button></p></form>
+<form method="post" action="/integrations/webhooks/{{$w.ID}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="jeton"><p><button type="submit" class="secondaire" data-code data-confirmer="{{t "Nouvelle adresse ? L'ancienne ne marchera plus."}}">{{t "Nouveau jeton"}}</button> <small class="doux">{{t "l'ancienne adresse est refusée aussitôt"}}</small></p></form>
+<form method="post" action="/integrations/webhooks/{{$w.ID}}" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="supprimer"><p><button type="submit" class="danger" data-code data-confirmer="{{t "Supprimer ce webhook ? Ses alertes se terminent."}}">{{t "Supprimer le webhook"}}</button></p></form>
 </details>
 {{end}}
 {{end}}

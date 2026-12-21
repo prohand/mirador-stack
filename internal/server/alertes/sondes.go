@@ -66,14 +66,19 @@ func (m *Moteur) sondeRetiree(etq labels.Labels) bool {
 	if !ok {
 		return true
 	}
-	// Série d'avant un changement de la sonde : écartée. Étiquette absente
-	// de l'alerte (règle perso qui ne la garde pas) : pas comparée.
+	return !c.Memes(etq)
+}
+
+// Memes : ces étiquettes sont celles de la sonde actuelle. Sinon, c'est une
+// série d'avant un changement de la sonde. Étiquette absente de l'alerte
+// (règle perso qui ne la garde pas) : pas comparée.
+func (c SondeConnue) Memes(etq labels.Labels) bool {
 	for _, x := range [][2]string{{"instance", c.Instance}, {"type", c.Type}, {"cible", c.Cible}} {
 		if v := etq.Get(x[0]); x[1] != "" && v != "" && v != x[1] {
-			return true
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // fermerRetirees : fin immédiate des alertes des sondes et des machines qui

@@ -598,7 +598,7 @@
   "Processeur": "CPU",
   "Processeur, carte mère, NVMe… (hwmon).": "CPU, motherboard, NVMe… (hwmon).",
   "Processeur, carte mère, NVMe… (hwmon). Pointillé : seuil du modèle « Machine physique ».": "CPU, motherboard, NVMe… (hwmon). Dotted line: threshold of the \"Physical machine\" template.",
-  "Processeur, mémoire, redémarrages et santé d'un conteneur (fiche d'un conteneur, SPEC § 123).": "CPU, memory, restarts and health of a container (container page, SPEC § 123).",
+  "Processeur, mémoire, redémarrages et santé d'un conteneur (fiche d'un conteneur).": "CPU, memory, restarts and health of a container (container page).",
   "Processus": "Processes",
   "Processus attendus": "Expected processes",
   "Processus qui attendent le processeur ou le disque": "Processes waiting for the CPU or the disk",

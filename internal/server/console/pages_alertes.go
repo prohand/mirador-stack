@@ -174,6 +174,8 @@ var libellesEtiquettes = map[string]string{
 	"unit": "Service systemd", "name": "Conteneur", "container": "Conteneur", "mountpoint": "Point de montage",
 	"device": "Périphérique", "service": "Application", "mesure": "Mesure", "via": "Collecté par",
 	"adresse": "Adresse", "id": "Identifiant", "nom": "Nom", "type": "Type", "tache": "Tâche",
+	// Webhooks entrants (SPEC § 256).
+	"cle": "Identifiant", "titre": "Titre", "webhook": "Webhook",
 }
 
 func libelleEtiquette(nom string) string { return libellesEtiquettes[nom] }
@@ -334,6 +336,9 @@ func (c *Console) pageAlerte(q *req) {
 		d.Resultat = resultatAlerteL(q.l, d.Verif, d.EnCours, a.Resume)
 	}
 	a.Etiquettes.Range(func(l labels.Label) {
+		if l.Name == "gravite" && a.Etiquettes.Get("severity") != "" {
+			return // webhook entrant, tâche : déjà montrée en clair (« Gravité »)
+		}
 		d.Etiquettes = append(d.Etiquettes, etiquette{Nom: l.Name, Valeur: l.Value, Libelle: libelleEtiquette(l.Name)})
 	})
 	if d.EnCours {

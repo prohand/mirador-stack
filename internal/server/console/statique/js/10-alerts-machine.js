@@ -53,11 +53,6 @@
   function noter() { try { window.localStorage.setItem(CLE, String(Date.now())); } catch (e) { /* navigateur sans stockage */ } }
   window.addEventListener("pagehide", noter);
   document.addEventListener("visibilitychange", function () { if (document.hidden) { noter(); } });
-  document.addEventListener("click", function (e) {
-    document.querySelectorAll("details.menu-silence[open]").forEach(function (d) {
-      if (!d.contains(e.target)) { d.removeAttribute("open"); }
-    });
-  });
 })();
 
 // --- Page d'une machine : une section de graphiques à la fois (SPEC § 261) ---
@@ -97,7 +92,19 @@
     if (ancre && existe(ancre)) { montrer(ancre, false); return true; }
     return false;
   }
+  // Section montrée d'office mais sans aucune donnée (SPEC § 274 : page
+  // blanche) : la suivante, sans changer le choix retenu. Un clic ou une
+  // ancre arrête cette recherche.
+  var office = false, essayees = {};
+  document.addEventListener("mirador:section-vide", function (ev) {
+    essayees[ev.detail] = true;
+    var ouverte = rangees.filter(function (d) { return d.classList.contains("choisie"); })[0];
+    if (!office || !ouverte || ouverte.id !== ev.detail) { return; }
+    var suite = rangees.filter(function (d) { return !essayees[d.id]; })[0];
+    if (suite) { montrer(suite.id, false); } else { office = false; montrer(rangees[0].id, false); }
+  });
   if (!depuisAdresse()) {
+    office = true;
     var memo = null;
     try { memo = window.localStorage.getItem(cle); } catch (e) { /* stockage refusé */ }
     montrer(memo === "*" ? "" : (memo || rangees[0].id), false);
@@ -106,8 +113,9 @@
     var a = ev.target.closest ? ev.target.closest("[data-section]") : null;
     if (!a) { return; }
     ev.preventDefault();
+    office = false;
     montrer(a.getAttribute("data-section"), true);
   });
-  window.addEventListener("hashchange", depuisAdresse);
+  window.addEventListener("hashchange", function () { if (depuisAdresse()) { office = false; } });
 })();
 

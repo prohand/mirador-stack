@@ -122,7 +122,7 @@ func TestModeleDepartAnglais(t *testing.T) {
 	if ti := TitreModele(m, o); ti != "✅ mirador: 1 resolved" {
 		t.Errorf("titre : %q", ti)
 	}
-	if txt := Texte(m, o); !strings.Contains(txt, "ended Nov 10 12:00 (duration 14m 0s)") {
+	if txt := Texte(m, o); !strings.Contains(txt, "ended Nov 10 12:00 (duration 14m)") {
 		t.Errorf("texte :\n%s", txt)
 	}
 }

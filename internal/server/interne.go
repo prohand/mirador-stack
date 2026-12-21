@@ -225,7 +225,8 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 			i.lecteur = alertes.NouveauLecteur(s.met.Requetes(), s.journal.With("composant", "services"))
 		}
 		r, _ := notif.LireReglages(ctx, s.db)
-		for _, e := range servicesmetier.Calculer(ctx, i.lecteur, s.alertes.EnCours(), r.ReglesPanne, svcs, t) {
+		sondes, _ := flotte.LireSondes(ctx, s.db) // erreur : toutes les séries comptent
+		for _, e := range servicesmetier.Calculer(ctx, i.lecteur, s.alertes.EnCours(), r.ReglesPanne, sondes, svcs, t) {
 			ajout("mirador_service_etat", float64(e.Etat), "service", e.Nom)
 		}
 	}
@@ -247,6 +248,10 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 				s.journal.Warn("historique des tâches", "err", err)
 				break
 			}
+		}
+		// Sans relevé en ce moment : dernière exécution connue (SPEC § 274).
+		if ts, err = taches.AvecDernieres(ctx, s.db, ts); err != nil {
+			s.journal.Warn("historique des tâches", "err", err)
 		}
 		cles := make([]string, 0, len(ts))
 		for _, x := range ts {

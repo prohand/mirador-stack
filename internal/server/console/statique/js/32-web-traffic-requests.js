@@ -371,7 +371,7 @@
   function ouvrir() {
     if (src) { return; }
     arret = "";
-    if (bandeau) { bandeau.classList.remove("arrete"); }
+    if (bandeau) { bandeau.classList.toggle("arrete", enPause); }
     ouvertLe = Date.now();
     src = new EventSource(url);
     texteEtat();
@@ -425,6 +425,8 @@
   function fermer(raison) {
     if (src) { src.close(); src = null; }
     arret = raison || "";
+    // Onglet caché pendant une pause : la pause est gardée au retour (SPEC § 274).
+    if (!arret && enPause) { return; }
     enPause = false;
     if (attente.length) { garder(attente); montrer(attente); attente = []; }
     if (bandeau) { bandeau.classList.remove("recu"); bandeau.classList.add("arrete"); }

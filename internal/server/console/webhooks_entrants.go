@@ -26,7 +26,13 @@ import (
 // session (Uptime Kuma, HetrixTools… appellent depuis Internet) : le jeton
 // (144 bits, gardé haché) suffit, et il ne permet qu'une chose : ouvrir ou
 // fermer des alertes de ce webhook. Débit limité par adresse et par
-// webhook (60 par minute), corps limité à 64 Ko.
+// webhook (300 par minute), corps limité à 64 Ko.
+
+// hooksParMinute : 60 au début ; une grande coupure (100 sondes Uptime Kuma,
+// un message chacune) puis le retour dépassait, et les messages de fin
+// perdus laissaient des alertes ouvertes (SPEC § 274). 300 messages coûtent
+// 0,04 s de calcul (§ 256.5).
+const hooksParMinute = 300
 
 // auditRefus : un refus noté dans l'audit au plus toutes les 10 min par
 // adresse (un robot qui essaie des jetons ne remplit pas le journal).
@@ -71,7 +77,7 @@ func (c *Console) servirHook(w http.ResponseWriter, r *http.Request) {
 	}
 	t := c.maintenant()
 	adr := web.AdresseClient(r)
-	if !c.hooks.permis("ip:"+cleLimite(adr), t) {
+	if !c.hooks.permisN("ip:"+cleLimite(adr), t, hooksParMinute) {
 		http.Error(w, "trop d'appels", http.StatusTooManyRequests)
 		return
 	}
@@ -90,7 +96,7 @@ func (c *Console) servirHook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "jeton inconnu", http.StatusUnauthorized)
 		return
 	}
-	if !c.hooks.permis("w:"+strconv.FormatInt(wh.ID, 10), t) {
+	if !c.hooks.permisN("w:"+strconv.FormatInt(wh.ID, 10), t, hooksParMinute) {
 		http.Error(w, "trop d'appels pour ce webhook", http.StatusTooManyRequests)
 		return
 	}
@@ -107,6 +113,7 @@ func (c *Console) servirHook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	avant, _ := entrants.Alertes(ctx, c.db, c.nomsDuParc(ctx))
 	effets, change, err := entrants.Appliquer(ctx, c.db, wh, ms, t)
 	if err != nil {
 		c.journal.Error("webhook entrant", "webhook", wh.Nom, "erreur", err)
@@ -114,7 +121,7 @@ func (c *Console) servirHook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if change {
-		c.ecrireAlertesEntrantes(ctx, t)
+		c.ecrireAlertesEntrantes(ctx, avant, t)
 	}
 	// Réponse : un compte seulement (rien du message n'est renvoyé ; le
 	// détail est sur la page du webhook, « Derniers messages »).
@@ -125,8 +132,9 @@ func (c *Console) servirHook(w http.ResponseWriter, r *http.Request) {
 
 // ecrireAlertesEntrantes : séries des alertes reçues, écrites tout de suite
 // et moteur réveillé (alerte en quelques secondes, sans attendre le tour
-// de la minute).
-func (c *Console) ecrireAlertesEntrantes(ctx context.Context, t time.Time) {
+// de la minute). avant : alertes d'avant le changement ; celles dont une
+// étiquette a changé ont leur ancienne série mise à 0.
+func (c *Console) ecrireAlertesEntrantes(ctx context.Context, avant []entrants.Alerte, t time.Time) {
 	if c.opt.Metriques == nil {
 		return
 	}
@@ -134,7 +142,7 @@ func (c *Console) ecrireAlertesEntrantes(ctx context.Context, t time.Time) {
 	if err != nil {
 		return
 	}
-	if err := c.opt.Metriques.Ecrire(ctx, entrants.Series(l, t)); err != nil {
+	if err := c.opt.Metriques.Ecrire(ctx, append(entrants.Series(l, t), entrants.Series(entrants.Remplacees(avant, l, t), t)...)); err != nil {
 		c.journal.Warn("webhook entrant : séries non écrites", "erreur", err)
 		return
 	}
@@ -294,8 +302,8 @@ func (c *Console) rendreWebhook(q *req, id int64, jeton string) {
 
 // heureRecu : « 22:41:05 » aujourd'hui, « 19/12 22:41 » avant.
 func heureRecu(q *req, t time.Time) string {
-	t = t.In(q.t.Location())
-	if t.YearDay() == q.t.YearDay() && t.Year() == q.t.Year() {
+	t = t.In(fuseau.Load())
+	if m := q.t.In(fuseau.Load()); t.YearDay() == m.YearDay() && t.Year() == m.Year() {
 		return t.Format("15:04:05")
 	}
 	return t.Format("02/01 15:04")
@@ -315,13 +323,18 @@ func (c *Console) postWebhook(q *req) {
 	}
 	vers := "/integrations/webhooks/" + strconv.FormatInt(id, 10)
 	f := q.r.PostForm
+	alertesAvant, _ := entrants.Alertes(ctx, c.db, c.nomsDuParc(ctx))
 	msg := ""
 	switch f.Get("action") {
 	case "modifier":
 		w := lireFormWebhook(q)
 		w.ID, w.Format = id, avant.Format
-		if err = entrants.Modifier(ctx, c.db, w); err == nil {
+		if err = entrants.Modifier(ctx, c.db, w, q.t); err == nil {
 			msg = "webhook modifié"
+			if !w.Actif && avant.Ouvertes > 0 {
+				msg = "webhook désactivé : ses alertes se terminent"
+			}
+			c.ecrireAlertesEntrantes(ctx, alertesAvant, q.t)
 			_ = Auditer(ctx, c.db, q.qui(), "webhook_entrant_modifie", avant.Nom, resumeWebhook(avant), resumeWebhook(w), q.ip.String(), q.t)
 		}
 	case "jeton":
@@ -341,7 +354,7 @@ func (c *Console) postWebhook(q *req) {
 		}
 		if err = entrants.Supprimer(ctx, c.db, id); err == nil {
 			_ = Auditer(ctx, c.db, q.qui(), "webhook_entrant_supprime", avant.Nom, "", "", q.ip.String(), q.t)
-			c.ecrireAlertesEntrantes(ctx, q.t)
+			c.ecrireAlertesEntrantes(ctx, nil, q.t)
 			c.retour(q, "/integrations", nil, q.Tf("webhook « %s » supprimé : ses alertes se terminent", avant.Nom))
 			return
 		}
@@ -357,7 +370,17 @@ func (c *Console) postWebhook(q *req) {
 		}
 		if err = entrants.ChoisirMachine(ctx, c.db, id, src, m, auto); err == nil {
 			msg = q.Tf("machine de « %s » enregistrée", src)
-			c.ecrireAlertesEntrantes(ctx, q.t)
+			_ = Auditer(ctx, c.db, q.qui(), "webhook_entrant_machine", avant.Nom+" : "+src, "", premierTexte(m, map[bool]string{true: "auto", false: "aucune"}[auto]), q.ip.String(), q.t)
+			c.ecrireAlertesEntrantes(ctx, alertesAvant, q.t)
+		}
+	case "terminer":
+		if err = entrants.Terminer(ctx, c.db, id, f.Get("cle"), q.t); errors.Is(err, entrants.ErrInconnu) {
+			err = errors.New("cette alerte n'est plus ouverte")
+		}
+		if err == nil {
+			msg = "alerte terminée"
+			_ = Auditer(ctx, c.db, q.qui(), "webhook_entrant_termine", avant.Nom+" : "+f.Get("cle"), "", "", q.ip.String(), q.t)
+			c.ecrireAlertesEntrantes(ctx, alertesAvant, q.t)
 		}
 	default:
 		err = errors.New("action inconnue")

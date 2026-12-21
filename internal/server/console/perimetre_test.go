@@ -107,6 +107,36 @@ func TestComptePerimetre(t *testing.T) {
 	if code, _, _ := b.get(cl, "/machines/web1"); code != http.StatusOK {
 		t.Errorf("fiche du périmètre : %d", code)
 	}
+	// Collecteurs (SPEC § 274) : celui de Paris relève aussi un équipement de
+	// Lyon, celui de Lyon relève web1. Aucun nom hors du périmètre.
+	for nom, site := range map[string]string{"coll-paris": "paris", "coll-lyon": "lyon", "imprimante-lyon": "lyon", "imprimante-paris": "paris"} {
+		sorte := "agent"
+		if strings.HasPrefix(nom, "coll") {
+			sorte = "collecteur"
+		}
+		if _, err := b.db.Exec(`INSERT INTO machines(nom, statut, type, site, cree_le, vu_le) VALUES (?, 'approuvee', ?, ?, 1, ?)`, nom, sorte, site, m.Unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for eq, coll := range map[string]string{"imprimante-lyon": "coll-paris", "imprimante-paris": "coll-paris", "web1": "coll-lyon"} {
+		if _, err := b.db.Exec(`INSERT INTO equipements_collecteur(machine_id, collecteur_id, rattache_le, rattache_par)
+			SELECT e.id, c.id, 1, 'test' FROM machines e, machines c WHERE e.nom = ? AND c.nom = ?`, eq, coll); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{"/machines", "/machines?vue=liste", "/machines/web1", "/machines/coll-paris"} {
+		code, corps, _ := b.get(cl, p)
+		if code != http.StatusOK || strings.Contains(corps, "coll-lyon") || strings.Contains(corps, "imprimante-lyon") {
+			i := max(strings.Index(corps, "coll-lyon"), strings.Index(corps, "imprimante-lyon"))
+			t.Errorf("%s : %d, noms hors du périmètre montrés : %s", p, code, corps[max(0, i-200):min(len(corps), max(0, i)+40)])
+		}
+		if p == "/machines/coll-paris" && strings.Contains(corps, `href="#collecte"`) {
+			t.Error("onglet Collecte montré à un compte limité")
+		}
+	}
+	if _, corps, _ := b.get(c, "/machines/coll-paris"); !strings.Contains(corps, `href="#collecte"`) || !strings.Contains(corps, "imprimante-lyon") {
+		t.Error("onglet Collecte de l'admin incomplet")
+	}
 	// Alertes.
 	_, corps, _ = b.get(cl, "/alerts")
 	if !strings.Contains(corps, "/alerts/"+strconv.FormatInt(ids["web1"], 10)) || strings.Contains(corps, "/alerts/"+strconv.FormatInt(ids["web2"], 10)) {

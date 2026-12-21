@@ -169,6 +169,7 @@ var mettre = function (t) {
         var cartes = d.querySelectorAll(".panneaux > .carte");
         var vide = cartes.length > 0 && Array.prototype.every.call(cartes, function (c) { return c.classList.contains("panneau-vide"); });
         d.classList.toggle("rangee-vide", vide);
+        if (vide) { document.dispatchEvent(new CustomEvent("mirador:section-vide", { detail: d.id })); }
         // Lien « Quoi » de la section (fiche machine, SPEC § 261) : en pointillé.
         document.querySelectorAll("[data-section]").forEach(function (l) {
           if (l.getAttribute("data-section") === d.id) { l.classList.toggle("bp-vide", vide); }

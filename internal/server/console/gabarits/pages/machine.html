@@ -22,20 +22,20 @@
 {{$m := .D.M}}
 <div class="titre-page titre-machine"><div>
 <h1>{{$m.Nom}} {{if $m.Muette}}<span class="pastille erreur">{{t "Muette"}}</span>{{else if egal $m.Statut "approuvee"}}<span class="pastille ok">{{t "En ligne"}}</span>{{end}} {{if not (egal $m.Statut "approuvee")}}<span class="pastille attention">{{$m.Statut}}</span>{{end}}</h1>
-<p class="bandeau-machine"><span>{{$m.Site}}{{if $m.Env}} · {{$m.Env}}{{end}}{{if $m.Groupe}} · {{$m.Groupe}}{{end}}</span>{{with .D.Identite}}{{with .Modele}}<span><a href="#inventaire">{{.}}</a></span>{{end}}{{if .Noyau}}<span>{{.Noyau}}</span>{{end}}{{if .Coeurs}}<span>{{.Coeurs}}{{if .Memoire}} · {{.Memoire}}{{end}}</span>{{end}}{{if .Allumee}}<span>{{tf "Allumée depuis %s" .Allumee}}</span>{{end}}{{if eq .Paquets 0}}<span>{{t "Paquets à jour"}}</span>{{end}}{{end}}{{if $m.Version}}<span>{{if eq $m.Type "collecteur"}}{{tf "Collecteur %s" $m.Version}}{{else}}{{tf "Agent %s" $m.Version}}{{end}}</span>{{end}}{{with .D.Identite}}{{if .Intervalle}}<span>{{tf "Métriques toutes les %s" .Intervalle}}{{if $.Admin}} · <a href="{{.LienIntervalle}}" title="{{t "Intervalle réglable pour cette machine (10 s à 5 min)"}}">{{t "changer"}}</a>{{end}}</span>{{end}}{{end}}<span>{{tf "Vue %s" (depuisS $m.VuLe)}}</span></p>
+<p class="bandeau-machine">{{with joindreAvec " · " $m.Site $m.Env $m.Groupe}}<span>{{.}}</span>{{end}}{{with .D.Identite}}{{with .Modele}}<span><a href="#inventaire">{{.}}</a></span>{{end}}{{if .Noyau}}<span>{{.Noyau}}</span>{{end}}{{if .Coeurs}}<span>{{.Coeurs}}{{if .Memoire}} · {{.Memoire}}{{end}}</span>{{end}}{{if .Allumee}}<span>{{tf "Allumée depuis %s" .Allumee}}</span>{{end}}{{if eq .Paquets 0}}<span>{{t "Paquets à jour"}}</span>{{end}}{{end}}{{if $m.Version}}<span>{{if eq $m.Type "collecteur"}}{{tf "Collecteur %s" $m.Version}}{{else}}{{tf "Agent %s" $m.Version}}{{end}}</span>{{end}}{{with .D.Identite}}{{if .Intervalle}}<span>{{tf "Métriques toutes les %s" .Intervalle}}{{if $.Admin}} · <a href="{{.LienIntervalle}}" title="{{t "Intervalle réglable pour cette machine (10 s à 5 min)"}}">{{t "changer"}}</a>{{end}}</span>{{end}}{{end}}<span>{{tf "Vue %s" (depuisS $m.VuLe)}}</span></p>
 </div>{{if or (and .D.Agent .D.Modeles.Principal) .D.Precedente .D.Suivante}}<div class="actions">{{if and .D.Agent .D.Modeles.Principal}}<a class="bouton secondaire" href="/machines/{{$m.Nom}}/templates/{{.D.Modeles.Principal}}" title="{{t "CPU, mémoire, disque, réseau… pour cette machine seulement"}}">{{t "Seuils d'alerte"}}</a>{{end}}
 {{/* Machine précédente / suivante (SPEC § 227.7) : touches K et J. */}}{{if or .D.Precedente .D.Suivante}}<nav class="voisines" aria-label="{{t "Autres machines"}}">{{with .D.Precedente}}{{$ti := (tf "Machine précédente : %s (touche K)" .)}}{{$al := (tf "Machine précédente : %s" .)}}<a class="bouton secondaire" rel="prev" href="{{lienMachine .}}" title="{{$ti}}" aria-label="{{$al}}">‹</a>{{else}}<span class="bouton secondaire inactif" aria-hidden="true">‹</span>{{end}}{{with .D.Suivante}}{{$ti := (tf "Machine suivante : %s (touche J)" .)}}{{$al := (tf "Machine suivante : %s" .)}}<a class="bouton secondaire" rel="next" href="{{lienMachine .}}" title="{{$ti}}" aria-label="{{$al}}">›</a>{{else}}<span class="bouton secondaire inactif" aria-hidden="true">›</span>{{end}}</nav>{{end}}</div>{{end}}</div>
 {{/* Onglets juste sous le titre, collants (demande du 21/12, SPEC § 261) :
      un seul chiffre par onglet, sa bulle dit ce qu'il compte. Sans
      JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}{{$o := .D.Onglets}}
 <div class="onglets-collants"><nav class="onglets onglets-machine" data-onglets-panneaux="machine" aria-label="{{t "Parties de la page"}}">
-{{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if .D.Collecteur}}<a href="#collecte" data-onglet="collecte">{{t "Collecte"}}</a>{{end}}
+{{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if and .D.Collecteur (not .D.CollecteCachee)}}<a href="#collecte" data-onglet="collecte">{{t "Collecte"}}</a>{{end}}
 <a href="#vue" data-onglet="vue">{{if .D.Collecteur}}{{t "Machine"}}{{else}}{{t "Vue d'ensemble"}}{{end}}{{template "pastille-onglet" $o.Vue}}</a>
 {{if .D.Rangees}}<a href="#graphiques" data-onglet="graphiques">{{t "Graphiques"}}</a>{{end}}
 {{with .D.TraficWeb}}{{if .Onglet}}<a href="#web" data-onglet="web">{{t "Trafic web"}}{{template "pastille-onglet" $o.Web}}</a>{{end}}{{end}}
 <a href="#activite" data-onglet="activite">{{t "Activité"}}{{template "pastille-onglet" $o.Activite}}</a>
 {{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
-{{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{template "pastille-onglet" $o.Liens}}</a>{{end}}
+{{if or .D.Sondes .D.Element .D.CollecteurNomme}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{template "pastille-onglet" $o.Liens}}</a>{{end}}
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{template "pastille-onglet" $o.Reglages}}</a>
 </nav></div>
 {{/* Vue d'ensemble : mise à jour en échec sur une ligne, tuiles qui mènent
@@ -74,7 +74,7 @@
 </div>
 <div id="courbes" data-regrouper-vides>{{template "rangees" .D.Rangees}}</div>
 </div>{{end}}
-{{if .D.Collecteur}}<div class="panneau-onglet" data-panneau-onglet="collecte">{{$v := .D.Collecte}}{{$s := .D.Syslog}}{{$n := .D.SNMP}}{{$moi := .D.M.Nom}}
+{{if and .D.Collecteur (not .D.CollecteCachee)}}<div class="panneau-onglet" data-panneau-onglet="collecte">{{$v := .D.Collecte}}{{$s := .D.Syslog}}{{$n := .D.SNMP}}{{$moi := .D.M.Nom}}
 <div class="collecte-kpi">
 <div class="t"><small>{{t "Équipements relevés"}}</small><b>{{len .D.Equipements}}</b><span class="s">{{range $i, $e := .D.Equipements}}{{if $i}} · {{end}}{{$e.Nom}}{{else}}{{t "aucun pour l'instant"}}{{end}}</span></div>
 <div class="t"><small>{{t "Syslog TLS"}}</small><b><span class="pastille{{if $v.SyslogClasse}} {{$v.SyslogClasse}}{{end}}">{{t $v.SyslogEtat}}</span></b><span class="s">{{t $v.SyslogDetail}}</span></div>
@@ -401,7 +401,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 </tbody></table></div>
 </details>{{end}}
 </div>{{end}}
-{{if or .D.Sondes .D.Element .D.RelevePar}}<div class="panneau-onglet" data-panneau-onglet="liens">
+{{if or .D.Sondes .D.Element .D.CollecteurNomme}}<div class="panneau-onglet" data-panneau-onglet="liens">
 {{with .D.Sondes}}<details class="carte section-surveillance" id="sondes" data-memoire-ouvert="sondes"><summary><h2>{{t "Sondes"}}</h2>{{if .NbPings}} <span class="pastille ok">{{.NbPings}} {{if gt .NbPings 1}}{{t "pings"}}{{else}}{{t "ping"}}{{end}}</span>{{end}}{{if .Sondes}} <span class="pastille">{{len .Sondes}} {{accord (len .Sondes) "sonde(s)"}}</span>{{end}}{{if .Propositions}} <span class="pastille info">{{len .Propositions}} {{accord (len .Propositions) "port(s) ouvert(s)"}}</span>{{end}}</summary>
 <p class="sous">{{t "La machine vue du réseau : ping et services essayés depuis un collecteur de son site (ou depuis le serveur pour une adresse publique). Les ports ouverts sont trouvés par l'agent, qui essaie chacun une fois pour savoir s'il parle HTTPS, HTTP ou SSH."}} {{template "plus" "aide.md#sondes"}}</p>
 {{if .Sondes}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Sonde"}}</th><th>{{t "Cible"}}</th><th>{{t "Depuis"}}</th><th>{{t "Dernier essai"}}</th>{{if $.Admin}}<th></th>{{end}}</tr></thead><tbody>
@@ -412,8 +412,8 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{with .D.Element}}<section class="carte" id="etiquettes"><div class="grille-deux"><div><h2>{{t "Liens"}}</h2>{{if .Liens}}<div class="relations">{{range .Liens}}<a href="{{.Lien}}"><small>{{t .Quoi}}</small>{{.Nom}}</a>{{end}}</div>{{else}}<p class="vide">{{t "Aucune application ni collecteur."}}</p>{{end}}</div>
 <div><h2>{{t "Étiquettes"}}</h2><p>{{range $k, $v := .Etiquettes}}<a class="etiq" href="/items?etiquette={{$k}}={{$v}}"><b>{{$k}}</b><span>{{$v}}</span></a>{{else}}<span class="vide">{{t "Aucune."}}</span>{{end}}</p>
 {{if $.Admin}}<form method="post" action="/labels" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="element" value="{{.Cle}}"><input type="hidden" name="retour" value="{{.Retour}}"><label class="masque-visuel" for="etq-machine">{{t "Étiquettes"}}</label><input id="etq-machine" name="etiquettes" value="{{.Texte}}" maxlength="1200" placeholder="{{t "critique=oui, role=dns"}}"><button class="secondaire">{{t "Enregistrer"}}</button></form>{{end}}</div></div></section>{{end}}
-{{if .D.RelevePar}}<section class="carte" id="equipements"><p>{{t "Relevé par le collecteur"}} <a href="{{lienMachine .D.RelevePar}}">{{.D.RelevePar}}</a>.</p>
-{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="detacher">{{template "code2fa"}}<button class="secondaire" data-confirmer="{{tf `Détacher cette machine du collecteur %s ? Il ne relèvera plus ses données.` .D.RelevePar}}">{{t "Détacher de ce collecteur"}}</button></form>{{end}}</section>{{end}}
+{{if .D.CollecteurNomme}}<section class="carte" id="equipements"><p>{{t "Relevé par le collecteur"}} <a href="{{lienMachine .D.CollecteurNomme}}">{{.D.CollecteurNomme}}</a>.</p>
+{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="detacher">{{template "code2fa"}}<button class="secondaire" data-confirmer="{{tf `Détacher cette machine du collecteur %s ? Il ne relèvera plus ses données.` .D.CollecteurNomme}}">{{t "Détacher de ce collecteur"}}</button></form>{{end}}</section>{{end}}
 </div>{{end}}
 <div class="panneau-onglet" data-panneau-onglet="reglages">
 {{/* Réglages (SPEC § 261) : ce qui demande une action d'abord ; chaque bloc

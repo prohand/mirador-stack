@@ -21,7 +21,7 @@
 <label>{{t "Code affiché sur son téléphone"}} <input name="sas" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" size="5" required></label><button>{{t "Valider"}}</button></form>{{end}}
 {{$question := tf "Abandonner l'invitation de %s ?" .Nom}}<form method="post">{{template "csrf" $.CSRF}}<input type="hidden" name="id" value="{{.ID}}"><button name="action" value="{{if .Accepter}}refuser{{else}}supprimer{{end}}" class="secondaire" data-confirmer="{{$question}}">{{if .Accepter}}{{t "Refuser"}}{{else}}{{t "Supprimer"}}{{end}}</button></form>
 </div>{{end}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="vide">{{t "Aucune invitation en cours."}}</p>{{end}}
-<p><small>{{t "Acceptation automatique des invitations : désactivée (SPEC § 10)."}}</small></p></section>
+<p><small>{{t "Acceptation automatique des invitations : désactivée."}}</small></p></section>
 <div class="grille">
 <section class="carte"><h2>{{t "Contacts"}}</h2>{{if .D.Contacts}}<table>{{range .D.Contacts}}<tr><td>{{.Nom}}</td><td>{{if .TeteATete}}{{t "tête-à-tête"}}{{end}}</td><td><small>{{.Appareils}} {{accord .Appareils "appareil(s)"}}</small></td></tr>{{end}}</table>{{else}}<p class="vide">{{t "Aucun contact."}}</p>{{end}}</section>
 <section class="carte"><h2>{{t "3. Discussion qui reçoit les alertes"}}</h2>{{if .D.Discussions}}

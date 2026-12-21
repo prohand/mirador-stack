@@ -23,15 +23,27 @@
   // premier (effacé, autre mot) redemande la page entière au serveur.
   var initial = simple(champ.value.trim());
   var attente = 0;
+  var CLE = "mirador-int-cherche";
+  // Page redemandée par la frappe : on continue d'écrire au même endroit.
+  try {
+    if (sessionStorage.getItem(CLE)) {
+      sessionStorage.removeItem(CLE);
+      champ.focus();
+      champ.setSelectionRange(champ.value.length, champ.value.length);
+    }
+  } catch (e) { /* stockage refusé : pas de reprise du focus */ }
   function recharger() {
-    clearTimeout(attente);
     attente = setTimeout(function () {
+      try { sessionStorage.setItem(CLE, "1"); } catch (e) { /* rien */ }
       var u = new URL(location.href);
       if (champ.value.trim()) { u.searchParams.set("q", champ.value.trim()); } else { u.searchParams.delete("q"); }
       location.replace(u.pathname + u.search);
     }, 400);
   }
   function filtrer() {
+    // Texte revenu à ce que la page montre : le rechargement prévu n'a plus
+    // lieu d'être (SPEC § 274).
+    clearTimeout(attente);
     var q = simple(champ.value.trim());
     if (initial && q.indexOf(initial) < 0) { recharger(); return; }
     var visibles = 0;

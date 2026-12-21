@@ -91,6 +91,9 @@ func dureeCourte(d time.Duration) string {
 	case d >= time.Hour:
 		return fmt.Sprintf("%dh %dm", d/time.Hour, d%time.Hour/time.Minute)
 	case d >= time.Minute:
+		if d%time.Minute == 0 {
+			return fmt.Sprintf("%dm", d/time.Minute) // « 14m », pas « 14m 0s »
+		}
 		return fmt.Sprintf("%dm %ds", d/time.Minute, d%time.Minute/time.Second)
 	}
 	return fmt.Sprintf("%ds", d/time.Second)

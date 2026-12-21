@@ -258,6 +258,71 @@ func RenommerCibleSauf(ctx context.Context, tx *sql.Tx, ancienne, nouvelle strin
 	return n, Incrementer(ctx, tx, "regles")
 }
 
+// SuivreMachine : une machine renommée garde ses exclusions (« sauf pour »
+// et VM exclues de VMSansSauvegarde) ; nouveau vide : machine supprimée,
+// ses exclusions partent (sinon une nouvelle machine du même nom serait
+// muette sans raison). Dans la transaction du changement (SPEC § 274).
+func SuivreMachine(ctx context.Context, tx *sql.Tx, ancien, nouveau string) error {
+	if nouveau != "" {
+		if _, err := RenommerCibleSauf(ctx, tx, ancien, nouveau); err != nil {
+			return err
+		}
+	} else if err := changerReglage(ctx, tx, cleSauf, func(m *map[string][]string) bool {
+		change := false
+		for regle, l := range *m {
+			reste := slices.DeleteFunc(slices.Clone(l), func(n string) bool { return n == ancien })
+			switch {
+			case len(reste) == len(l):
+				continue
+			case len(reste) == 0:
+				delete(*m, regle)
+			default:
+				(*m)[regle] = reste
+			}
+			change = true
+		}
+		return change
+	}); err != nil {
+		return err
+	}
+	return changerReglage(ctx, tx, cleInvitesExclus, func(l *[]InviteExclu) bool {
+		change := false
+		if nouveau == "" {
+			n := len(*l)
+			*l = slices.DeleteFunc(*l, func(e InviteExclu) bool { return e.Machine == ancien })
+			return len(*l) != n
+		}
+		for i := range *l {
+			if (*l)[i].Machine == ancien {
+				(*l)[i].Machine, change = nouveau, true
+			}
+		}
+		return change
+	})
+}
+
+// changerReglage : réglage JSON lu, changé par f (vrai : modifié), réécrit,
+// et relu par le moteur. Absent ou abîmé : laissé tel quel.
+func changerReglage[T any](ctx context.Context, tx *sql.Tx, cle string, f func(*T) bool) error {
+	var v string
+	err := tx.QueryRowContext(ctx, `SELECT valeur FROM reglages WHERE cle = ?`, cle).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var x T
+	if json.Unmarshal([]byte(v), &x) != nil || !f(&x) {
+		return nil
+	}
+	b, _ := json.Marshal(x)
+	if _, err := tx.ExecContext(ctx, `UPDATE reglages SET valeur = ? WHERE cle = ?`, string(b), cle); err != nil {
+		return err
+	}
+	return Incrementer(ctx, tx, "regles")
+}
+
 // CompterCibleSauf : règles qui excluent cette cible (« site:X »).
 func CompterCibleSauf(ctx context.Context, db *sql.DB, cible string) int {
 	m, err := LireSauf(ctx, db)

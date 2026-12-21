@@ -19393,8 +19393,8 @@ règles : pas de double alerte).
 
 ### 256.5 Coût
 - Réception d'un message (Uptime Kuma) : décodage 3,1 µs et 1,3 Ko alloués ;
-  décodage + écriture en base 124 µs (4,4 Ko). À 60 messages par minute
-  et par webhook (limite), moins de 0,02 % d'un cœur.
+  décodage + écriture en base 124 µs (4,4 Ko). À 300 messages par minute
+  et par webhook (limite depuis § 274), moins de 0,1 % d'un cœur.
 - Calcul de la page (fond, toutes les 2 min, 20 webhooks) : 0,35 ms.
 - Disque : 50 messages × quelques centaines d'octets par webhook.
 - Séries : une par alerte ouverte (et 10 min après sa fin), une par carte
@@ -19409,7 +19409,8 @@ règles : pas de double alerte).
   - jeton de 144 bits, haché ; longueur vérifiée (16 à 64) ;
   - POST ou PUT seulement ; corps de 64 Ko au plus, 100 messages au plus ;
     textes nettoyés (caractères de contrôle retirés) et coupés ;
-  - 60 appels par minute par adresse (/64 en IPv6) et par webhook (429) ;
+  - appels par minute limités par adresse (/64 en IPv6) et par webhook
+    (429) : 60, puis 300 depuis § 274 ; 500 alertes ouvertes par webhook ;
   - jeton inconnu : 401, et une ligne d'audit au plus toutes les 10 min
     par adresse (pas d'inondation du journal) ;
   - webhook désactivé : 403 et noté ;
@@ -20749,3 +20750,106 @@ téléphone, règles CSS, page Sondes rendue) ; `TestPageConteneurs`,
 `TestIpamIPv6Globale`, `TestRetouches252` mis à jour. `go test ./...` et
 `make verif` : OK. Démo : ordinateur et téléphone des 6 pages, aucune
 erreur JavaScript.
+
+## 274. Revue générale du 21/12 : bugs, affichage, sécurité **[À valider]**
+
+Demande : « corrige tous les bugs fonctionnels et visuels que tu vois,
+corrige les failles de sécurité ». Lecture du code (serveur, console,
+agent, collecteur, JavaScript) et parcours d'environ 250 pages de la démo
+(ordinateur, téléphone, clair, sombre, français, anglais).
+
+### 274.1 Sécurité
+| Faille | Correction |
+|---|---|
+| Compte limité à un site ou un groupe : il voyait des noms de machines hors de son périmètre (onglet « Collecte », « relevé par… », liens et texte du token d'une fiche, liste des sources de logs) | onglet caché, noms retirés partout |
+| Collecteur : une réponse de 16 Mio d'un faux serveur Veeam ou Commvault prenait plus de 2 Gio de mémoire (arrêt du collecteur) | listes lues en flux, 10 000 éléments gardés au plus, 200 dépôts |
+| Assistant root sur un PBS : un dossier du datastore changé en lien faisait lire ailleurs par root | lecture fermée sur le datastore (`os.Root`) |
+| Webhook entrant : nombre d'alertes ouvertes sans limite ; gestes « machine » absents du journal d'audit | 500 ouvertes au plus par webhook, gestes notés |
+
+`govulncheck` et `gosec` : rien, avant comme après.
+
+### 274.2 Alertes et données
+- **Sonde en échec** : le compte d'échecs repartait de zéro à chaque
+  réglage reçu ou redémarrage, d'où un faux « résolu » puis une nouvelle
+  alerte. Il est gardé (`sondes-suites.json`, serveur et collecteur).
+- **Ping** : une machine qui a répondu puis perd un écho n'est plus « en
+  échec ».
+- **Relevés espacés** (iDRAC, vSphere, Veeam, Commvault, Leazone) : entre
+  deux lectures, les valeurs disparaissaient ; des règles ne sonnaient
+  jamais. Le dernier relevé est renvoyé toutes les 2 min. L'équipement
+  n'est pas lu plus souvent.
+- **Tâches** : « Jamais reçue » au lieu de la dernière exécution connue.
+- **Règles** : une valeur « NaN » bloquait les alertes d'une règle ; une
+  règle déjà corrigée à la main était parfois corrigée une deuxième fois.
+- **Machine renommée ou supprimée** : ses tâches, exécutions, adresses SSH,
+  étiquettes, objectifs, exceptions de règles et applications suivent le
+  nouveau nom, ou sont oubliés.
+- **Applications** : une sonde en pause s'affiche « En pause », pas « en
+  panne » ; les mesures d'une ancienne cible sont ignorées.
+- **Webhooks entrants** : alertes fermées si le webhook est désactivé,
+  bouton « Terminer », titre gardé tant que l'alerte est ouverte, heures
+  dans le fuseau réglé, 300 messages par minute (60 bloquait un Uptime Kuma
+  bien rempli).
+- **Mise à jour par vagues** : si la machine d'essai ne répond plus, le
+  déploiement s'arrête au lieu de passer à la vague suivante.
+- **Failles (CVE)** : grand parc lu par lots, plus de résultat tronqué.
+- **Scripts d'installation** : les relancer coupait les mises à jour
+  automatiques et renvoyait les logs malgré `--sans-logs`. Les choix sont
+  gardés ; `--sans-auto-update`, `--avec-logs` et `--avec-metriques` les
+  changent.
+- **Mise à jour du serveur** : délai systemd de 30 min → 3 h (un retour
+  arrière pouvait être coupé au milieu).
+
+### 274.3 Interface
+- Menus « ⋯ » et ★ : fermés par un clic ailleurs ou Échap (ils bloquaient
+  le rechargement de la page) ; « Vérifier » ne reste plus bloqué.
+- Recherche à la frappe : l'espace de fin n'est plus perdu ; page
+  Intégrations : le curseur reste dans le champ.
+- Tri des tableaux : durées (« dans 2 j », « 1 j 3 h », « 14 min 05 s ») et
+  dates sans année.
+- Requêtes web en direct : la pause est gardée au retour sur l'onglet.
+- Blocs repliés gardés pendant une étape qui avance ; section Graphiques
+  vide : la suivante est montrée ; courbe sans mesure : c'est écrit.
+- Réglages : canal principal choisi mais pas réglé, en rouge et plus en
+  vert.
+- Téléphone : listes de boutons sur une ligne qui défile, pages IPAM sans
+  débordement ; textes anglais manquants ajoutés.
+
+### 274.4 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Relevé renvoyé plutôt que règles changées | corrige aussi les fiches et les tableaux ; un petit lot de plus toutes les 2 min par équipement lu à 4 min ou plus, un seul lot gardé en mémoire |
+| Compte d'échecs dans un fichier | écrit seulement quand une sonde tombe ou revient, une fois toutes les 5 s au plus ; ~100 octets par sonde en panne |
+| Listes bornées | réponse de 14 Mio d'éléments vides : 6,3 Mio alloués pour la décoder (avant : plus de 2 Gio) |
+| Lecture normale de Veeam / Commvault | 0,9 ms et 0,4 ms par lecture, ~120 Ko alloués |
+
+Aucune dépendance, aucun port, aucune table ajoutés.
+
+### 274.5 Menaces
+- Fichier `sondes-suites.json` : lisible par le compte du programme
+  seulement (0600), 4 Mio lus au plus ; faussé, il ne change que le moment
+  d'une alerte de sonde.
+- Compte limité : la liste des machines vues reste décidée par le serveur ;
+  les noms retirés ne sont pas envoyés au navigateur.
+- 300 messages par minute par webhook : le jeton reste obligatoire, la
+  taille (64 Ko) et le nombre d'alertes ouvertes restent bornés.
+
+### 274.6 Laissé de côté
+- Uptime Kuma : alerte reconnue par le nom du moniteur (pas son numéro) ;
+  message sans état ignoré.
+- Sauvegarde prévue pendant un arrêt du serveur qui dure jusqu'à minuit :
+  sautée.
+- Lecture des CVE : arrêt au premier lot en erreur, repris au tour suivant.
+- Tâches déjà orphelines d'un ancien renommage : pas réparées seules.
+- À confirmer sur de vrais serveurs : pages de résultats de Commvault,
+  Veeam avec plus de 500 exécutions.
+
+### 274.7 Tests
+Nouveaux tests : `TestComptePerimetre` (collecteurs), `TestReponseEnormeBornee`,
+`TestDatastoresPBSLiensHorsDatastore`, `TestSuitesGardees`,
+`TestReferencesParNom`, `TestNaNNeBloquePasLesAlertes`,
+`TestCorrectionsUneSeuleFois`, `TestAvecDernieresSansReleve`,
+`TestVagueEssaiMorte`, `TestAttenduesGrandParc`, répétition des relevés,
+webhooks (`revue_2112_test.go`). Menus, recherche, tri et sections essayés
+dans un vrai navigateur sur la démo. Script de l'agent relancé :
+`TestChoixDejaEnPlace` ; celui du collecteur : syntaxe vérifiée seulement.

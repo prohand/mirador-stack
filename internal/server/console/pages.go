@@ -521,6 +521,9 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 	for _, m := range ms {
 		v := vueMachine{InfoMachine: m, Muette: q.t.Sub(time.Unix(m.VuLe, 0)) > delaiMuette, AValider: aValider[m.Nom],
 			ReleveePar: releves[m.Nom]}
+		if !perimetreDe(ctx).voit(v.ReleveePar) {
+			v.ReleveePar = "" // collecteur hors du périmètre : pas nommé (SPEC § 274)
+		}
 		switch m.Statut {
 		case "en_attente":
 			d.EnAttente = append(d.EnAttente, v)
@@ -921,14 +924,19 @@ type donneesMachine struct {
 	// lui rattacher ; pour un équipement : le collecteur qui le relève.
 	Collecteur  bool
 	Equipements []flotte.Equipement
-	Candidats   []string
-	RelevePar   string
-	Syslog      vueSyslog    // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
-	SNMP        vueSNMP      // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
-	Collecte    vueCollecte  // onglet « Collecte » : tableau et cartes (SPEC § 119)
-	Token       vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
-	Coupures    *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
-	Notes       flotte.Notes // notes libres (SPEC § 248.1)
+	// CollecteCachee : compte limité, onglet « Collecte » non montré.
+	CollecteCachee bool
+	Candidats      []string
+	RelevePar      string
+	// CollecteurNomme : nom du collecteur montré (vide s'il est hors du
+	// périmètre d'un compte limité, SPEC § 274).
+	CollecteurNomme string
+	Syslog          vueSyslog    // bloc « Syslog TLS » d'un collecteur (SPEC § 23.14)
+	SNMP            vueSNMP      // bloc « SNMP et sondes » d'un collecteur (SPEC § 23.15)
+	Collecte        vueCollecte  // onglet « Collecte » : tableau et cartes (SPEC § 119)
+	Token           vueToken     // bloc « Token » : actif ou non, dernier envoi, dernier refus
+	Coupures        *vueCoupures // coupures d'envoi signalées par l'agent (SPEC § 195)
+	Notes           flotte.Notes // notes libres (SPEC § 248.1)
 	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
 	ResumeSysteme []tuileSysteme
 	// Onglets : un chiffre par onglet, avec sa bulle ; ResumeVue : tuiles en
@@ -1115,6 +1123,16 @@ func (c *Console) pageMachine(q *req) {
 			}
 		}
 		d.Element = c.elementMachine(ctx, m.Nom)
+		if d.Element != nil && perimetreDe(ctx) != nil {
+			// Compte limité : pas de lien vers une machine hors de son
+			// périmètre (« relevé par… », SPEC § 274). Copie : la liste
+			// des éléments est partagée entre comptes.
+			e := *d.Element
+			e.Liens = slices.DeleteFunc(slices.Clone(e.Liens), func(l lienElement) bool {
+				return strings.HasPrefix(l.Lien, "/machines/") && !perimetreDe(ctx).voit(l.Nom)
+			})
+			d.Element = &e
+		}
 		if d.Paquets != nil {
 			// Ouvert d'office quand l'alerte des mises à jour de sécurité est
 			// en cours, ou dès qu'un paquet de sécurité attend (SPEC § 248.2 :
@@ -1137,7 +1155,12 @@ func (c *Console) pageMachine(q *req) {
 	}
 	if m.Type == "collecteur" {
 		d.Collecteur = true
+		// Compte limité à un site ou à un groupe : seulement ses équipements ;
+		// l'onglet « Collecte » (noms et adresses de tout ce que relève le
+		// collecteur) lui est caché (SPEC § 176, § 274).
+		d.CollecteCachee = perimetreDe(ctx) != nil
 		d.Equipements, _ = flotte.EquipementsDe(ctx, c.db, m.ID)
+		d.Equipements = slices.DeleteFunc(d.Equipements, func(e flotte.Equipement) bool { return !perimetreDe(ctx).voit(e.Nom) })
 		d.Candidats = c.candidatsEquipement(ctx, m.ID)
 		d.Ingestion = lireInterface(ctx, c.db).Ingestion
 		d.Syslog = c.syslogAvecAvancementL(ctx, m, q.t, q.l)
@@ -1145,6 +1168,9 @@ func (c *Console) pageMachine(q *req) {
 		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t).enLangue(q.l)
 	} else {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
+		if perimetreDe(ctx).voit(d.RelevePar) {
+			d.CollecteurNomme = d.RelevePar
+		}
 		if d.RelevePar != "" {
 			d.Materiel = c.materielDe(ctx, q, m.Nom) // carte de gestion (SPEC § 199)
 		}

@@ -158,3 +158,49 @@ func TestOublierTachesDisparues(t *testing.T) {
 		t.Errorf("après le ménage : base %v, mémoire %d", cles, len(n.vues))
 	}
 }
+
+// Revue du 21/12 (SPEC § 274) : agent arrêté 10 min (mise à jour, coupure),
+// tâche suivie depuis un mois et faite ce matin : pas « Jamais reçue ».
+func TestAvecDernieresSansReleve(t *testing.T) {
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	if _, err := base.Migrer(ctx, db, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	m := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	for _, nom := range []string{"nuit", "neuve"} {
+		if err := Suivre(ctx, db, Tache{Nom: nom, Source: "pve", Machine: "pve1", Periode: 24 * time.Hour, Marge: time.Hour, Gravite: "critical"}, m.Add(-30*24*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fin := m.Add(-10 * time.Hour)
+	var n Noteur
+	if err := n.Noter(ctx, db, CleAgent("pve1", "pve", "nuit"), Releve{Debut: fin.Add(-time.Hour), Fin: fin}); err != nil {
+		t.Fatal(err)
+	}
+	ts, err := Lister(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts, err = AvecDernieres(ctx, db, AvecReleves(ts, map[string]*Detectee{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range ts {
+		e := Calculer(x, x.Releve, m)
+		switch x.Nom {
+		case "nuit":
+			if e.Texte != "OK" || !e.Echeance.Equal(fin.Add(25*time.Hour)) {
+				t.Errorf("tâche faite ce matin : %+v", e)
+			}
+		case "neuve": // vraiment jamais vue : toujours signalée
+			if e.Texte != "Jamais reçue" {
+				t.Errorf("tâche jamais vue : %+v", e)
+			}
+		}
+	}
+}

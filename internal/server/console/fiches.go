@@ -32,11 +32,13 @@ type donneesFiche struct {
 	Tuiles      []tuileFiche
 	Raccourcis  []raccourciFiche
 	TitreCourbe string
-	Courbe      template.HTML
-	Alertes     []resumeAlerte
-	Evenements  []evenement
-	Etiquettes  string // formulaire
-	Retour      string
+	// SansCourbe : moins de deux mesures sur 24 h.
+	SansCourbe bool
+	Courbe     template.HTML
+	Alertes    []resumeAlerte
+	Evenements []evenement
+	Etiquettes string // formulaire
+	Retour     string
 	// Sonde : formulaire « Modifier la sonde » (retour du 19/11).
 	Sonde *essais.Sonde
 	// « Vérifier maintenant » (SPEC § 108) : possible, sinon pourquoi ;
@@ -119,6 +121,16 @@ func (c *Console) ficheElement(q *req, cle string) {
 			return
 		}
 		if cs, _, err := c.lecteur.Plage(ctx, expr, debut, q.t, 5*time.Minute); err == nil && len(cs) > 0 {
+			bons := 0
+			for _, v := range cs[0].V {
+				if !math.IsNaN(v) && !math.IsInf(v, 0) {
+					bons++
+				}
+			}
+			if bons < 2 { // un seul point : pas de trait, carte blanche
+				d.SansCourbe = true
+				return
+			}
 			d.Courbe = svgCourbeEchelleL(q.l, cs[0].T, cs[0].V, debut, q.t, seuil, !math.IsNaN(seuil), "", 900, 140, true)
 		}
 	}
@@ -217,7 +229,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 				if c.opt.Alertes != nil {
 					enCours = c.opt.Alertes.EnCours()
 				}
-				etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, []servicesmetier.Service{s}, q.t)
+				etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, c.sondesReglees(ctx), []servicesmetier.Service{s}, q.t)
 				if len(etats) == 1 {
 					d.App = &ficheApp{EtatService: etats[0], infoApp: c.infosAppsL(ctx, q.l, etats, q.t)[s.Nom]}
 					if q.admin() {

@@ -3,6 +3,8 @@
 package taches
 
 import (
+	"context"
+	"database/sql"
 	"sort"
 	"strconv"
 	"time"
@@ -167,6 +169,31 @@ func AvecReleves(ts []Tache, det map[string]*Detectee) []Tache {
 		}
 	}
 	return ts
+}
+
+// AvecDernieres : une tâche sans relevé en ce moment (agent arrêté ou en
+// mise à jour, collecteur redémarré, machine tout juste renommée) reprend sa
+// dernière exécution notée dans la base. Avant, le retard était alors compté
+// depuis le début du suivi : fausse alerte « Jamais reçue » pour une
+// sauvegarde faite le matin même (revue du 21/12, SPEC § 274).
+func AvecDernieres(ctx context.Context, db *sql.DB, ts []Tache) ([]Tache, error) {
+	var cles []string
+	for _, t := range ts {
+		if t.Source != SourcePing && t.Releve.Fin.IsZero() {
+			cles = append(cles, t.Cle)
+		}
+	}
+	hist, err := Historiques(ctx, db, cles, 1)
+	if err != nil {
+		return ts, err
+	}
+	for i := range ts {
+		t := &ts[i]
+		if h := hist[t.Cle]; len(h) > 0 && t.Source != SourcePing && t.Releve.Fin.IsZero() {
+			t.Releve.Debut, t.Releve.Fin, t.Releve.Code = h[0].Debut, h[0].Fin, h[0].Code
+		}
+	}
+	return ts, nil
 }
 
 // SerieInterne : une série écrite par le serveur chaque minute.

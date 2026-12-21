@@ -38,3 +38,28 @@ func Series(l []Alerte, t time.Time) []stockage.Serie {
 	}
 	return out
 }
+
+// Remplacees : alertes dont une étiquette a changé (gravité du message, nom
+// du webhook, machine choisie) : l'ancienne série doit passer à 0, sinon
+// elle reste à 1 pendant 5 min et l'alerte est ouverte deux fois. Renvoie
+// l'ancienne forme de ces alertes, fermée à t.
+func Remplacees(avant, apres []Alerte, t time.Time) []Alerte {
+	type cle struct {
+		id  int64
+		cle string
+	}
+	type forme struct{ webhook, titre, gravite, source, machine string }
+	formeDe := func(a Alerte) forme { return forme{a.Webhook, a.Titre, a.Gravite, a.Source, a.Machine} }
+	formes := make(map[cle]forme, len(apres))
+	for _, a := range apres {
+		formes[cle{a.WebhookID, a.Cle}] = formeDe(a)
+	}
+	var out []Alerte
+	for _, a := range avant {
+		if f, ok := formes[cle{a.WebhookID, a.Cle}]; ok && a.Fermee.IsZero() && f != formeDe(a) {
+			a.Fermee = t
+			out = append(out, a)
+		}
+	}
+	return out
+}

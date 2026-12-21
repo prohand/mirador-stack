@@ -313,10 +313,13 @@ func (c *Console) donneesMajSysteme(q *req) donneesMajSys {
 	recherche := strings.ToLower(d.Recherche)
 	for _, m := range ms {
 		if m.Statut != "approuvee" || m.Type != "agent" {
-			continue // collecteurs et équipements : pas de paquets relevés
+			continue // collecteurs : pas de paquets relevés
+		}
+		_, aNb := nb[m.Nom]
+		if m.Version == "" && !aNb {
+			continue // équipement sans agent : rien à relever
 		}
 		d.Agents++
-		_, aNb := nb[m.Nom]
 		l := ligneMajSys{Nom: m.Nom, Site: m.Site, Groupe: m.Groupe, Securite: int(secu[m.Nom]), Nouveau: int(nouv[m.Nom]),
 			Redemarrage: redem[m.Nom] == 1, CalculeLe: int64(calcule[m.Nom]), Echec: echecs[m.Nom], Releve: aNb}
 		l.Normaux = max(int(nb[m.Nom])-l.Securite, 0)

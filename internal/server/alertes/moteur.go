@@ -734,14 +734,21 @@ func (m *Moteur) requete(ctx context.Context, expr string, ts time.Time) ([]resu
 	case promql.Vector:
 		out := make([]resultat, 0, len(v))
 		for _, s := range v {
-			if s.H != nil {
-				continue // histogrammes natifs : non utilisés
+			if s.H != nil || math.IsNaN(s.F) {
+				// Histogrammes natifs : non utilisés. NaN (« pas un nombre »)
+				// = pas de mesure : « != 0 » est vrai pour un NaN, et la base
+				// refuse cette valeur. Une seule machine qui en envoyait
+				// empêchait d'enregistrer TOUTES les alertes (SPEC § 274).
+				continue
 			}
 			out = append(out, resultat{etq: s.Metric, valeur: s.F})
 		}
 		return out, nil
 	case promql.Scalar:
 		// Une expression scalaire ne filtre rien : une seule alerte, sans étiquette.
+		if math.IsNaN(v.V) {
+			return nil, nil
+		}
 		return []resultat{{etq: labels.EmptyLabels(), valeur: v.V}}, nil
 	}
 	return nil, fmt.Errorf("résultat de type %s inattendu", res.Value.Type())

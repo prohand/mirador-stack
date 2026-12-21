@@ -67,7 +67,7 @@ func (c *Console) pageServices(q *req) {
 	if q.r.URL.Query().Get("nom") != "" {
 		toutes, _ = servicesmetier.Lire(ctx, c.db)
 	}
-	etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, svcs, q.t)
+	etats := servicesmetier.Calculer(ctx, c.lecteurServices(), enCours, r.ReglesPanne, c.sondesReglees(ctx), svcs, q.t)
 	infos := c.infosAppsL(ctx, q.l, etats, q.t)
 	debut := q.t.Add(-30 * 24 * time.Hour)
 	pannes := c.pannes(ctx, r.ReglesPanne, debut, q.t)

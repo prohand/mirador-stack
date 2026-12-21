@@ -281,7 +281,7 @@ func (c *Console) testerIntegration(q *req, cle string) (string, error) {
 		if err := entrants.Essai(ctx, c.db, w, q.T("Essai depuis mirador : tout va bien, rien à faire"), q.t); err != nil {
 			return "", err
 		}
-		c.ecrireAlertesEntrantes(ctx, q.t)
+		c.ecrireAlertesEntrantes(ctx, nil, q.t)
 		msg = q.Tf("fausse alerte ouverte sur « %s » : elle passe par les notifications et se ferme seule dans 3 min", w.Nom)
 	default:
 		return "", errIntegrationInconnue
@@ -316,7 +316,7 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 	vues := make([]vueCollecte, len(collecteurs))
 	for i, m := range collecteurs {
 		eqs, _ := flotte.EquipementsDe(ctx, c.db, m.ID)
-		vues[i] = c.collecteDe(ctx, m, eqs, c.syslogAvecAvancement(ctx, m, t), c.snmpDe(ctx, m), "", "", "", t)
+		vues[i] = c.collecteDe(ctx, m, eqs, c.syslogAvecAvancementL(ctx, m, t, q.l), c.snmpDe(ctx, m), "", "", "", t).enLangue(q.l)
 	}
 	r, _ := notif.LireReglages(ctx, c.db)
 	var d donneesIntegrations

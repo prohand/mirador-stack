@@ -3,43 +3,6 @@
 // Partie de mirador.js : collée à la suite des autres au démarrage du
 // serveur (voir js/README.md). Mode strict donné par 01-base.js.
 
-  // Menus d'action ouverts (Acquitter ▾, Silence ▾, Colonnes, ⋯) : pas de
-  // rechargement, il les refermerait sous le doigt (SPEC § 182, revue de
-  // l'interface du 10/12).
-  var MENUS = "details.menu-silence[open], details.menu-action[open], details.colonnes[open], details.logs-menu[open]";
-  // cleDetails : clé stable d'un <details> d'une zone, pour rouvrir après
-  // rechargement ceux que l'on avait ouverts (ou refermer ceux que l'on
-  // avait fermés) : id, data-cle, sinon le titre de son résumé (premier
-  // <strong>, <h2>, <h3> ou <a>, sans les compteurs qui changent). Le rang
-  // parmi les mêmes clés départage les doublons.
-  function cleDetails(d) {
-    if (d.id) { return "#" + d.id; }
-    if (d.getAttribute("data-cle")) { return "c:" + d.getAttribute("data-cle"); }
-    var s = d.querySelector("summary"), t = "";
-    if (s) {
-      var titre = s.querySelector("strong, h2, h3, a");
-      t = (titre || s).textContent.replace(/\s+/g, " ").trim().slice(0, 80);
-    }
-    return d.className + "|" + t;
-  }
-  function etatDetails(zone) {
-    var etat = {}, vus = {};
-    zone.querySelectorAll("details").forEach(function (d) {
-      var c = cleDetails(d);
-      vus[c] = (vus[c] || 0) + 1;
-      etat[c + "|" + vus[c]] = d.open;
-    });
-    return etat;
-  }
-  function remettreDetails(zone, etat) {
-    var vus = {};
-    zone.querySelectorAll("details").forEach(function (d) {
-      var c = cleDetails(d);
-      vus[c] = (vus[c] || 0) + 1;
-      var v = etat[c + "|" + vus[c]];
-      if (v !== undefined && d.open !== v) { d.open = v; }
-    });
-  }
   // cleFocus : de quoi retrouver l'élément qui a le focus dans le nouveau
   // contenu (id, sinon balise + lien / nom / valeur, et son rang).
   function cleFocus(zone) {
@@ -64,7 +27,7 @@
     // Pas de rechargement pendant une saisie ou un menu ouvert dans la zone
     // (filtre et colonnes de la vue d'ensemble) : il reviendra au tour suivant.
     var actif = document.activeElement;
-    if ((actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || z.el.querySelector(MENUS) || z.el.matches(".edition-accueil") || z.el.querySelector(".edition-accueil")) { return; }
+    if ((actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || z.el.querySelector(MENUS_OUVERTS) || z.el.matches(".edition-accueil") || z.el.querySelector(".edition-accueil")) { return; }
     z.enCours = true;
     z.dernier = Date.now();
     fetch(z.url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
@@ -77,7 +40,7 @@
         // défilement d'un tableau) — SPEC § 182 (revue de l'interface du 10/12).
         if (html === null || html === z.html) { return; }
         // Un menu a pu s'ouvrir pendant la requête : on garde l'ancien contenu.
-        if (z.el.querySelector(MENUS)) { return; }
+        if (z.el.querySelector(MENUS_OUVERTS)) { return; }
         var ouverts = etatDetails(z.el), focus = cleFocus(z.el);
         // Le fragment vient du serveur (échappé par html/template) ; la CSP
         // interdit de toute façon les scripts qu'il pourrait contenir.
@@ -218,6 +181,10 @@
     var f = e.target;
     if (!f.matches || !f.matches("form[data-verifier-vite]") || !window.fetch) { return; }
     e.preventDefault();
+    // Menu « ⋯ » : fermé, sinon la liste ne se recharge pas et le bouton
+    // reste sur « Vérification… » (SPEC § 274).
+    var menu = f.closest("details.menu-action");
+    if (menu) { menu.open = false; }
     var machine = f.getAttribute("data-verifier-vite");
     var b = f.querySelector("button");
     if (b) { b.disabled = true; b.textContent = "↻ " + T("Vérification…"); }

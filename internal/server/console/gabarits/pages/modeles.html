@@ -37,7 +37,7 @@
 {{if $.Admin}}<p><a class="bouton" href="/templates/new">+ {{t "Nouveau modèle"}}</a></p>
 <details><summary>{{t "Importer un modèle (JSON)"}}</summary>
 <form method="post" action="/templates/custom" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="importer">
-<textarea name="json" rows="8" cols="80" maxlength="65536" spellcheck="false" required placeholder='{"version": 1, "nom": "mon-appli", "titre": "Mon application", …}'></textarea>
+<textarea name="json" aria-label="{{t "Importer un modèle (JSON)"}}" rows="8" cols="80" maxlength="65536" spellcheck="false" required placeholder='{"version": 1, "nom": "mon-appli", "titre": "Mon application", …}'></textarea>
 <small class="aide">{{t "Format « Exporter en JSON ». Un modèle personnel du même nom est remplacé."}}</small>
 <div class="ligne">{{template "code2fa"}}<button>{{t "Importer"}}</button></div></form></details>{{end}}
 </section>

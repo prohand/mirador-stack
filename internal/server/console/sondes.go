@@ -998,6 +998,12 @@ func (c *Console) enregistrerSondes(ctx context.Context, q *req, liste []essais.
 	return nil
 }
 
+// sondesReglees : sondes de la page Sondes (nil si illisibles).
+func (c *Console) sondesReglees(ctx context.Context) []essais.Sonde {
+	l, _ := flotte.LireSondes(ctx, c.db)
+	return l
+}
+
 // sondesExistantes : noms des sondes actives de la page Sondes (en pause :
 // écartées, SPEC § 244). nil si la lecture échoue (rien n'est alors filtré).
 func (c *Console) sondesExistantes(ctx context.Context) map[string]bool {

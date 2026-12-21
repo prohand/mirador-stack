@@ -66,7 +66,8 @@ func (c *Console) tacheParCle(q *req, cle string) (taches.Tache, bool) {
 	ctx := q.r.Context()
 	det := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return c.instant(ctx, expr, q.t) })
 	ts, _ := taches.Lister(ctx, c.db)
-	for _, t := range taches.AvecReleves(ts, det) {
+	ts, _ = taches.AvecDernieres(ctx, c.db, taches.AvecReleves(ts, det))
+	for _, t := range ts {
 		if t.Cle == cle || (t.Source == taches.SourcePing && cle == "ping:"+strconv.FormatInt(t.ID, 10)) {
 			return t, true
 		}

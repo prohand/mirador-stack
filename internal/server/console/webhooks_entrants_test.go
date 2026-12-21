@@ -149,7 +149,7 @@ func TestWebhookEntrantParcours(t *testing.T) {
 	}
 }
 
-// Trop d'appels : au-delà de 60 par minute, 429 ; une minute plus tard, accepté.
+// Trop d'appels : au-delà de 300 par minute, 429 ; une minute plus tard, accepté.
 func TestWebhookEntrantLimite(t *testing.T) {
 	b := nouveauBanc(t)
 	_, jeton, err := entrants.Creer(context.Background(), b.db, entrants.Webhook{Nom: "j", Format: entrants.FormatJSON,
@@ -159,7 +159,7 @@ func TestWebhookEntrantLimite(t *testing.T) {
 	}
 	corps := `{"titre":"essai","etat":"ok"}`
 	n429 := 0
-	for i := 0; i < 70; i++ {
+	for i := 0; i < 310; i++ {
 		if b.envoyerHook("/hook/"+jeton, corps) == http.StatusTooManyRequests {
 			n429++
 		}

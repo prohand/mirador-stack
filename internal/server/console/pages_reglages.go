@@ -188,6 +188,22 @@ type dernierEnvoi struct {
 	Canal, Gravite, Type, Statut string
 }
 
+// canauxActifs : canaux réglés et activés, dans l'ordre de la page.
+func canauxActifs(cn notif.Canaux) []string {
+	var out []string
+	for _, x := range []struct {
+		nom   string
+		actif bool
+	}{{notif.NomTelegram, cn.Telegram != nil && cn.Telegram.Actif}, {notif.NomOlvid, cn.Olvid != nil && cn.Olvid.Actif},
+		{notif.NomNtfy, cn.Ntfy != nil && cn.Ntfy.Actif}, {notif.NomEmail, cn.Email != nil && cn.Email.Actif},
+		{notif.NomApplication, cn.Application != nil && cn.Application.Actif}, {notif.NomWebhook, cn.Webhook != nil && cn.Webhook.Actif}} {
+		if x.actif {
+			out = append(out, x.nom)
+		}
+	}
+	return out
+}
+
 func (c *Console) pageNotifications(q *req) {
 	ctx := q.r.Context()
 	r, err := notif.LireReglages(ctx, c.db)
@@ -225,20 +241,12 @@ func (c *Console) pageNotifications(q *req) {
 		c.lectureIncomplete(rows.Err(), "pageNotifications")
 		_ = rows.Close() // lecture seule : une erreur de fermeture est sans effet
 	}
-	cn := d.R.Canaux
-	for _, x := range []struct {
-		nom   string
-		actif bool
-	}{{notif.NomTelegram, cn.Telegram != nil && cn.Telegram.Actif}, {notif.NomOlvid, cn.Olvid != nil && cn.Olvid.Actif},
-		{notif.NomNtfy, cn.Ntfy != nil && cn.Ntfy.Actif}, {notif.NomEmail, cn.Email != nil && cn.Email.Actif},
-		{notif.NomApplication, cn.Application != nil && cn.Application.Actif}, {notif.NomWebhook, cn.Webhook != nil && cn.Webhook.Actif}} {
-		if x.actif {
-			if d.Actifs == nil {
-				d.Actifs = map[string]bool{}
-			}
-			d.Actifs[x.nom] = true
-			d.Testables = append(d.Testables, x.nom)
+	for _, nom := range canauxActifs(d.R.Canaux) {
+		if d.Actifs == nil {
+			d.Actifs = map[string]bool{}
 		}
+		d.Actifs[nom] = true
+		d.Testables = append(d.Testables, nom)
 	}
 	// Des canaux non décrits s'affichent quand même (formulaire vide).
 	if d.R.Canaux.Telegram == nil {

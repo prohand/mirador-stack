@@ -97,8 +97,11 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 			}
 		}
 		switch {
-		case r.Canaux.Principal == "":
+		case r.Canaux.Principal == "", len(canauxActifs(r.Canaux)) == 0:
 			ps = append(ps, pastilleEtat{q.T("aucun canal"), "erreur"})
+		case !slices.Contains(canauxActifs(r.Canaux), r.Canaux.Principal):
+			// Choisi comme principal mais pas réglé : vert à tort avant (SPEC § 274).
+			ps = append(ps, pastilleEtat{majusculeDebut(r.Canaux.Principal) + " " + q.T("pas réglé"), "erreur"})
 		case pannes[r.Canaux.Principal]:
 			ps = append(ps, pastilleEtat{majusculeDebut(r.Canaux.Principal) + " " + q.T("en panne"), "erreur"})
 		default:
