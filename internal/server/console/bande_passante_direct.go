@@ -333,7 +333,7 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 	if e.erreur != "" {
 		d.Erreur = q.T(e.erreur)
 	}
-	moy := formatBP{debit: true, duree: 1, l: q.l}
+	moy := formatBP{duree: 1, l: q.l}
 	var suivies []string
 	for i, m := range selectionDirectBP(ms, e, f) {
 		l := ligneDirectBP{Rang: i + 1, Nom: m.Nom, Lien: "/machines/" + url.PathEscape(m.Nom),
@@ -343,7 +343,7 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 		} else {
 			l.MoyRecu, l.MoyEnvoye = "—", "—" // pas de relevé du réseau sur la dernière minute
 			if m.Mesure {
-				l.MoyRecu, l.MoyEnvoye = moy.texte(m.Recu), moy.texte(m.Envoye)
+				l.MoyRecu, l.MoyEnvoye = moy.debit(m.Recu), moy.debit(m.Envoye)
 			}
 			x.NbAnciens++
 		}

@@ -27,8 +27,9 @@ import (
 // Navigation (maquette du 21/12, SPEC § 260) : deux lignes qui ne bougent
 // jamais, « Quoi » (un onglet par source, avec son nombre d'éléments) et
 // « Quand » (En direct, 15 min, 1 h, 24 h, 7 j), le site en haut à droite.
-// Un seul classement affiché à la fois. Débit moyen en 15 min et 1 h,
-// volume en 24 h et 7 j (plus de bouton). Toute l'aide dans un bloc replié.
+// Un seul classement affiché à la fois. Une seule unité par écran (SPEC
+// § 275) : volume (Mo, Go) sur les périodes, débit (Mbit/s) en direct.
+// Toute l'aide dans un bloc replié.
 //
 // Consommateurs : tout vient des métriques déjà reçues, lues par le
 // lecteur restreint de l'interface (mêmes limites que les tableaux) :
@@ -225,8 +226,9 @@ type ligneBP struct {
 	Rang                         int
 	Nom, Detail, Lien, Courbe    string
 	Recu, Envoye, Total          string
-	Largeur, PartRecu            int  // barre : part du plus gros (%), part reçue dans la barre (%)
-	Adresse                      bool // police fixe
+	Moyen                        string // débit moyen du total (info-bulle)
+	Largeur, PartRecu            int    // barre : part du plus gros (%), part reçue dans la barre (%)
+	Adresse                      bool   // police fixe
 	Pays, Drapeau, Local, NomLoc string
 	Service                      string
 }
@@ -290,13 +292,14 @@ type choixPeriodeBP struct {
 // caseBP : une des trois cartes du haut.
 type caseBP struct {
 	Titre, Valeur, Texte, Classe string
+	Moyen                        string // débit moyen (info-bulle de la valeur)
 }
 
 type donneesBP struct {
-	Vue, Periode, NomPeriode, Mode, Site string
-	Sources                              []ongletBP
-	Periodes                             []choixPeriodeBP
-	// Info : « débit moyen sur 15 min » (à côté des périodes).
+	Vue, Periode, NomPeriode, Site string
+	Sources                        []ongletBP
+	Periodes                       []choixPeriodeBP
+	// Info : « volume sur 15 min » (à côté des périodes).
 	Info        string
 	Sites       []string
 	Champs      [][2]string // champs cachés du choix du site
@@ -354,12 +357,6 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 		}
 	}
 	d.Periode, d.NomPeriode = p.Cle, q.V(p.Nom)
-	// Débit moyen sur les périodes courtes, volume sur les longues (le
-	// bouton « Débit moyen / Volume » est retiré le 21/12).
-	d.Mode = "debit"
-	if p.Duree > time.Hour {
-		d.Mode = "volume"
-	}
 	if direct {
 		d.Periode, d.NomPeriode = periodeDirectBP, q.T("En direct")
 	}
@@ -411,11 +408,9 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 		d.Sources = append(d.Sources, ongletBP{Nom: q.T(x.Nom), Lien: lienBP(w, "vue", cle), Actif: x.Cle == d.Vue})
 	}
 	if !direct {
-		if d.Mode == "debit" {
-			d.Info = q.Tf("débit moyen sur %s", d.NomPeriode)
-		} else {
-			d.Info = q.Tf("volume sur %s", d.NomPeriode)
-		}
+		// Toujours un volume (SPEC § 275) : avant, 15 min et 1 h montraient
+		// un débit moyen et 24 h et 7 j un volume, sous les mêmes titres.
+		d.Info = q.Tf("volume sur %s", d.NomPeriode)
 	}
 	if !direct && p.Auto > 0 {
 		d.Auto = p.Auto
@@ -438,7 +433,7 @@ func (c *Console) donneesBandePassante(q *req) donneesBP {
 		c.vueDirectBP(q, &d, ms, sites, v)
 		return d
 	}
-	f := formatBP{debit: d.Mode == "debit", duree: p.Duree.Seconds(), l: q.l}
+	f := formatBP{duree: p.Duree.Seconds(), l: q.l}
 	// Nombres des onglets : les quatre classements sont lus ensemble (une
 	// lecture gardée 60 s par période, 25 s en 15 min) ; les adresses, une
 	// lecture SQLite gardée de même par période et site (40 à 113 ms).
@@ -506,21 +501,27 @@ func (c *Console) compterSourcesBP(d *donneesBP, m *mesuresBP, fiches map[string
 	}
 }
 
-// formatBP : octets → texte selon le mode (débit moyen en bit/s ou volume).
+// formatBP : octets → texte : le volume (affiché) et son débit moyen sur la
+// période (info-bulle ; affiché seulement en direct).
 type formatBP struct {
-	debit bool
 	duree float64     // secondes
 	l     i18n.Langue // langue de la page (« 1,2 Mo » → « 1.2 MB »)
 }
 
 func (f formatBP) texte(octets float64) string {
-	if f.debit {
-		if f.duree <= 0 {
-			return "—"
-		}
-		return i18n.Valeur(f.l, formater(octets*8/f.duree, "bps", nil))
-	}
 	return i18n.Valeur(f.l, formater(octets, "decbytes", nil))
+}
+
+func (f formatBP) debit(octets float64) string {
+	if f.duree <= 0 {
+		return "—"
+	}
+	return i18n.Valeur(f.l, formater(octets*8/f.duree, "bps", nil))
+}
+
+// moyen : info-bulle « débit moyen : 1,9 Mbit/s ».
+func (f formatBP) moyen(octets float64) string {
+	return i18n.Tf(f.l, "débit moyen : %s", f.debit(octets))
 }
 
 // detailBPL : détail d'un appareil (« filaire · borne », « déconnecté »)
@@ -577,12 +578,12 @@ func (c *Console) vueConsoBP(q *req, d *donneesBP, m *mesuresBP, f formatBP, fic
 	}
 	texte = joindreBP(texte, d.NomPeriode)
 	d.Cases = []caseBP{
-		{Titre: q.Tf("Reçu par %s", quoi), Valeur: f.texte(recu), Texte: texte, Classe: "recu"},
-		{Titre: q.Tf("Envoyé par %s", quoi), Valeur: f.texte(envoye), Texte: texte, Classe: "envoye"},
+		{Titre: q.Tf("Reçu par %s", quoi), Valeur: f.texte(recu), Moyen: f.moyen(recu), Texte: texte, Classe: "recu"},
+		{Titre: q.Tf("Envoyé par %s", quoi), Valeur: f.texte(envoye), Moyen: f.moyen(envoye), Texte: texte, Classe: "envoye"},
 		{Titre: q.T("Plus gros consommateur"), Valeur: "—", Texte: q.T("aucun sur la période")},
 	}
 	if len(l) == 0 {
-		d.Cases = nil // source vide : pas de cartes à « 0 bit/s », l'explication suffit
+		d.Cases = nil // source vide : pas de cartes à « 0 o », l'explication suffit
 	}
 	if len(l) > 0 && recu+envoye > 0 {
 		x := l[0] // déjà trié, le plus gros d'abord
@@ -610,7 +611,7 @@ func (c *Console) vueConsoBP(q *req, d *donneesBP, m *mesuresBP, f formatBP, fic
 	}
 	for i, x := range montrees {
 		k.Lignes = append(k.Lignes, ligneBP{Rang: i + 1, Nom: x.Nom, Detail: detailBPL(q.l, x.Detail), Lien: x.Lien, Courbe: x.Courbe,
-			Recu: f.texte(x.Recu), Envoye: f.texte(x.Envoye), Total: f.texte(x.total()),
+			Recu: f.texte(x.Recu), Envoye: f.texte(x.Envoye), Total: f.texte(x.total()), Moyen: f.moyen(x.total()),
 			Largeur: pctBP(x.total(), plusGros), PartRecu: pctBP(x.Recu, x.total())})
 	}
 	if d.Vue == vueDockerBP {
@@ -867,8 +868,8 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, f formatBP, v url.Values, 
 		dest = q.Tf("%d plus grosses destinations", len(b.Internet))
 	}
 	d.Cases = []caseBP{
-		{Titre: q.T("Reçu d'Internet"), Valeur: f.texte(recu), Texte: dest + " · " + d.NomPeriode, Classe: "recu"},
-		{Titre: q.T("Envoyé vers Internet"), Valeur: f.texte(envoye), Texte: accorderTexteL(q.l, q.Tf("résumé NetFlow de %d pare-feu", b.Exportateurs)) + " · " + d.NomPeriode, Classe: "envoye"},
+		{Titre: q.T("Reçu d'Internet"), Valeur: f.texte(recu), Moyen: f.moyen(recu), Texte: dest + " · " + d.NomPeriode, Classe: "recu"},
+		{Titre: q.T("Envoyé vers Internet"), Valeur: f.texte(envoye), Moyen: f.moyen(envoye), Texte: accorderTexteL(q.l, q.Tf("résumé NetFlow de %d pare-feu", b.Exportateurs)) + " · " + d.NomPeriode, Classe: "envoye"},
 		{Titre: q.T("Plus grosse adresse du LAN"), Valeur: "—", Texte: q.T("aucune sur la période")},
 	}
 	if len(b.LAN) > 0 {
@@ -896,7 +897,7 @@ func (c *Console) vueAdressesBP(q *req, d *donneesBP, f formatBP, v url.Values, 
 		}
 		for i, l := range montrees {
 			x := ligneBP{Rang: i + 1, Nom: l.Cle, Adresse: true,
-				Recu: f.texte(float64(l.Recu)), Envoye: f.texte(float64(l.Envoye)), Total: f.texte(float64(l.Total())),
+				Recu: f.texte(float64(l.Recu)), Envoye: f.texte(float64(l.Envoye)), Total: f.texte(float64(l.Total())), Moyen: f.moyen(float64(l.Total())),
 				Largeur: pctBP(float64(l.Total()), plusGros), PartRecu: pctBP(float64(l.Recu), float64(l.Total()))}
 			switch genre {
 			case "lan":

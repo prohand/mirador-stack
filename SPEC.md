@@ -20853,3 +20853,30 @@ Nouveaux tests : `TestComptePerimetre` (collecteurs), `TestReponseEnormeBornee`,
 webhooks (`revue_2112_test.go`). Menus, recherche, tri et sections essayés
 dans un vrai navigateur sur la démo. Script de l'agent relancé :
 `TestChoixDejaEnPlace` ; celui du collecteur : syntaxe vérifiée seulement.
+
+## 275. Bande passante : une seule unité par écran (retour du 21/12) **[À valider]**
+
+Demande : « dans la vue bande passante, il y a un mélange entre volume et
+débit » (vu sur téléphone, présent aussi sur ordinateur).
+
+### 275.1 Cause
+Depuis § 260, 15 min et 1 h montraient un débit moyen (Mbit/s), 24 h et 7 j
+un volume (Go), sous les mêmes titres « Reçu », « Envoyé », « Total ».
+Seule une petite ligne grise le disait.
+
+### 275.2 Ce qui change (remplace « Débit / volume automatique » du § 260.2)
+- **Périodes (15 min, 1 h, 24 h, 7 j) : toujours un volume** (Mo, Go), sur
+  les cinq onglets.
+- **En direct : toujours un débit** (kbit/s, Mbit/s) ; le titre du tableau
+  dit « débit, retriées chaque seconde ».
+- Débit moyen de la période : en info-bulle des totaux (ordinateur).
+- Aide « Comment c'est mesuré » mise à jour.
+
+### 275.3 Coût et menaces
+- Mêmes lectures, mêmes caches : seul le texte des nombres change. Ni
+  JavaScript, ni CSS, ni route.
+
+### 275.4 Tests
+`TestPageBandePassante` (volumes en 1 h, aucun « bit/s » dans le tableau ni
+les cartes, débit moyen en info-bulle), `TestBandePassanteQuinzeMinutes`.
+Captures de la démo : 15 min, 24 h et direct, ordinateur et téléphone.
