@@ -4154,7 +4154,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   sont demandées ; CSS + JS +0,8 Ko compressés ; aucune mémoire en plus.
   Objectifs inchangés ✅.
 
-## Notifications simplifiée (SPEC § 262) **[À valider]**
+## Notifications simplifiée (SPEC § 262) **[Validé le 21/12]**
 
 - État : principal et secours choisis dans les tuiles ; guide « Pour
   commencer » (régler, tester, activer) tant que l'envoi n'est pas actif ;
@@ -4167,7 +4167,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 2 629 → 1 968 px ; page 4 à 6 ms ; CSS + JS
   +1,1 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Sauvegardes simplifiée (SPEC § 263) **[À valider]**
+## Sauvegardes simplifiée (SPEC § 263) **[Validé le 21/12]**
 
 - 4 tuiles au lieu de 7 ; onglets Sauvegardes · Couverture · Copies par
   VM · Stockage · Réglages, un chiffre chacun.
@@ -4178,7 +4178,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 2 524 → 948 px ; page 5 à 8 ms ; CSS +0,3 Ko
   compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Ajouter une sonde, comme Ajouter une machine (SPEC § 264) **[À valider]**
+## Ajouter une sonde, comme Ajouter une machine (SPEC § 264) **[Validé le 21/12]**
 
 - Page à part, même plan que « Ajouter une machine » : étapes, cartes
   « Quoi ? » (Depuis une machine · Page web · Port TCP · Ping · DNS),

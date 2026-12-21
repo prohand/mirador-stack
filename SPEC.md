@@ -19910,7 +19910,7 @@ liens de période, modèles repliés), tests existants mis à jour
 `TestMachineEnAnglais`), `TestClesTraduites`. Captures sur la démo :
 ordinateur et téléphone.
 
-## 262. Notifications simplifiée (demande du 21/12) **[À valider]**
+## 262. Notifications simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : simplifier les pages lourdes ; Notifications après la fiche
 machine. Captures et maquette envoyées le 21/12 ; réponse « fais le mieux ».
@@ -19985,7 +19985,7 @@ mis à jour (`TestReglagesGeneralRanges`, `TestAnglaisNotifications`,
 carte, « Actif » coché seul, enregistrement, guide, ancre ; ordinateur
 et téléphone, aucune erreur JavaScript.
 
-## 263. Sauvegardes simplifiée (demande du 21/12) **[À valider]**
+## 263. Sauvegardes simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : simplifier la page Sauvegardes après Notifications. Captures et
 maquette envoyées le 21/12 ; réponse « fais le mieux ».
@@ -20052,7 +20052,7 @@ couverture, retours d'action), tests mis à jour
 `TestClesTraduites`. Démo : onglets, « Que faire ▾ », retour sur
 l'onglet après une action ; ordinateur et téléphone, aucune erreur JavaScript.
 
-## 264. Ajouter une sonde, comme Ajouter une machine (demandes du 21/12) **[À valider]**
+## 264. Ajouter une sonde, comme Ajouter une machine (demandes du 21/12) **[Validé le 21/12]**
 
 Demandes : « le processus d'ajout d'une sonde manuel n'est pas optimal »
 (capture du formulaire « À la main »), puis « Ajouter une sonde et ajouter
