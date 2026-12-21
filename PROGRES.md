@@ -4178,6 +4178,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 2 524 → 948 px ; page 5 à 8 ms ; CSS +0,3 Ko
   compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
 
+## Ajouter une sonde, comme Ajouter une machine (SPEC § 264) **[À valider]**
+
+- Page à part, même plan que « Ajouter une machine » : étapes, cartes
+  « Quoi ? » (Depuis une machine · Page web · Port TCP · Ping · DNS),
+  réglages en carte, options repliées.
+- Seuls les champs du type choisi ; nom rempli d'après la cible ; après
+  une erreur, le formulaire revient rempli ; fiche de la sonde après l'ajout.
+- « Modifier la sonde » : mêmes champs, type en boutons. Correction du
+  passage HTTP → TCP refusé.
+- Mesures (démo) : 905 px de haut, page 3 à 4 ms ; CSS +0,5 Ko et JS
+  +0,7 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

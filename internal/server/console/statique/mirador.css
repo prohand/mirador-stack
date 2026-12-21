@@ -4847,3 +4847,28 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 :root[data-apparence="ardoise"] .int-carte.etat-attention .int-cause { border-color: var(--app-bord-attention); }
 :root[data-apparence="ardoise"] .int-pied { margin-top: auto; padding-top: 12px; padding-bottom: 10px; border-top: 0; }
 :root[data-apparence="ardoise"] .int-tuile { border-radius: 6px; }
+
+/* Formulaire d'une sonde (SPEC § 264) : le type en boutons, puis les seuls
+   champs de ce type ; vérifications HTTP et options repliées. */
+.champs-sonde { display: flex; flex-direction: column; gap: 10px; }
+.champs-sonde .type-sonde { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.champs-sonde .type-sonde legend { float: left; margin-right: 6px; color: var(--doux); font-size: 14px; }
+.champs-sonde .type-sonde label { display: inline-flex; flex-direction: row; align-items: center; color: var(--texte); font-size: 14px; gap: 4px; padding: 4px 10px; border: 1px solid var(--bord); border-radius: 999px; cursor: pointer; }
+.champs-sonde .type-sonde label:has(input:checked) { border-color: var(--accent); background: var(--accent-fond); font-weight: 600; }
+.champs-sonde .cible-sonde { flex: 1 1 320px; }
+.champs-sonde .cible-sonde input { width: 100%; }
+.champs-sonde .avance { margin-top: 0; }
+.champs-sonde + .ligne { margin-top: 14px; }
+.champs-sonde .corps-avance { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0 12px; }
+.champs-sonde [hidden] { display: none !important; }
+.champs-sonde .ligne-cert { align-items: center; }
+.champs-sonde .ligne-cert input[name="certificat_jours"] { width: 3.5rem; }
+/* Cinq cartes « Quoi ? » de l'ajout d'une sonde : plus étroites que pour une machine. */
+.choix-sonde { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+/* Téléphone : deux cartes par ligne, sans la description (le titre suffit). */
+@media (max-width: 600px) {
+  .choix-sonde { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choix-sonde .carte { padding: 10px 12px; }
+  .choix-sonde p, .choix-sonde .pastille { display: none; }
+  .choix-sonde h3 { margin: 0; font-size: 15px; }
+}

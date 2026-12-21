@@ -186,21 +186,27 @@ func TestAjoutSondeDepuisPageSondes(t *testing.T) {
 	})
 	cl, secret := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/probes")
-	if !strings.Contains(corps, `<a class="bouton" href="/probes?ajout=1#ajouter">+ Ajouter une sonde</a>`) || strings.Contains(corps, `id="ajouter"`) {
+	if !strings.Contains(corps, `<a class="bouton" href="/probes?ajout=1">+ Ajouter une sonde</a>`) || strings.Contains(corps, `id="ajouter"`) {
 		t.Error("bouton « + Ajouter une sonde » (comme « Ajouter une machine »), panneau fermé")
 	}
 	_, corps, _ = b.get(cl, "/probes?ajout=1")
-	for _, attendu := range []string{`id="ajouter"`, "Fermer", `data-onglet="machine"`, `data-onglet="manuel"`, "<option>nas</option>", `name="cible"`} {
+	// Page à part, comme « Ajouter une machine » (SPEC § 264) : étapes,
+	// cartes « Quoi ? » ; « Depuis une machine » choisi s'il y a des agents.
+	for _, attendu := range []string{`<h1>Ajouter une sonde</h1>`, `class="etapes-ajout"`, `id="ajouter"`, `<a class="carte lien-carte choisi" aria-current="page" href="/probes?quoi=machine#ajouter">`,
+		`href="/probes?quoi=http#ajouter"`, "<option>nas</option>", "2. Choisir la machine"} {
 		if !strings.Contains(corps, attendu) {
-			t.Errorf("page Sondes : %q absent", attendu)
+			t.Errorf("ajout d'une sonde : %q absent", attendu)
 		}
+	}
+	if strings.Contains(corps, "resume-alertes") {
+		t.Error("la page d'ajout ne montre pas la liste des sondes")
 	}
 	// Liste « Depuis une machine » (pas « Machine liée », qui propose toutes les machines).
 	if i := strings.Index(corps, `name="ajouter"`); i < 0 || strings.Contains(corps[i:i+strings.Index(corps[i:], "</select>")], "<option>coll</option>") {
 		t.Error("un collecteur n'est pas une machine à sonder ici")
 	}
 	_, corps, _ = b.get(cl, "/probes?ajouter=nas")
-	for _, attendu := range []string{`id="ajouter"`, `data-onglet-force="machine"`, `<option selected>nas</option>`,
+	for _, attendu := range []string{`id="ajouter"`, `<option selected>nas</option>`,
 		`action="/machines/nas/probes"`, `name="retour" value="sondes"`, "https://192.168.1.5/", `value="192.168.1.5" checked`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Sondes, nas choisie : %q absent", attendu)

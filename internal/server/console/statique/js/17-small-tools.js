@@ -170,3 +170,45 @@ document.addEventListener("change", function (ev) {
     });
   });
 })();
+
+// Formulaire d'une sonde (ajout « À la main » et « Modifier la sonde »,
+// SPEC § 264). Le type choisi (boutons, ou champ caché sur la page
+// d'ajout) n'affiche que ses champs (data-types) : les
+// autres sont cachés et désactivés (non envoyés). Le texte d'aide de la
+// cible et du contenu suit le type. Nom vide : rempli d'après l'hôte de la cible (on
+// s'arrête dès qu'on le touche). Sans JavaScript, tout reste affiché.
+(function () {
+  document.querySelectorAll("[data-champs-sonde]").forEach(function (bloc) {
+    var cible = bloc.querySelector('input[name="cible"]');
+    var nom = bloc.querySelector('input[name="nom"]');
+    var nomTouche = nom && nom.value !== "";
+    function typeChoisi() {
+      var r = bloc.querySelector('input[name="type"]:checked, input[name="type"][type="hidden"]');
+      return r ? r.value : "http";
+    }
+    function appliquer() {
+      var t = typeChoisi();
+      bloc.querySelectorAll("[data-types]").forEach(function (el) {
+        var vu = el.getAttribute("data-types").split(" ").indexOf(t) >= 0;
+        el.hidden = !vu;
+        if (el.tagName === "SPAN") { return; }
+        el.querySelectorAll("input, select").forEach(function (c) { c.disabled = !vu; });
+        if (el.tagName === "INPUT") { el.disabled = !vu; }
+      });
+      bloc.querySelectorAll("input[data-ph-" + t + "]").forEach(function (c) { c.placeholder = c.getAttribute("data-ph-" + t); });
+    }
+    function hote(v) {
+      v = v.trim().replace(/^[a-z]+:\/\//i, "");
+      v = v.split("/")[0].split("?")[0];
+      if (v.charAt(0) === "[") { return v.slice(1, v.indexOf("]")); }
+      if ((v.match(/:/g) || []).length === 1) { v = v.split(":")[0]; }
+      return v.slice(0, 48);
+    }
+    bloc.addEventListener("change", function (e) { if (e.target.name === "type") { appliquer(); } });
+    if (nom && cible) {
+      nom.addEventListener("input", function () { nomTouche = nom.value !== ""; });
+      cible.addEventListener("input", function () { if (!nomTouche) { nom.value = hote(cible.value); } });
+    }
+    appliquer();
+  });
+})();

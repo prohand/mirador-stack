@@ -20051,3 +20051,74 @@ couverture, retours d'action), tests mis à jour
 (`TestSauvegardesManuellesEtIgnorees`, `TestAnglaisMaintenance`),
 `TestClesTraduites`. Démo : onglets, « Que faire ▾ », retour sur
 l'onglet après une action ; ordinateur et téléphone, aucune erreur JavaScript.
+
+## 264. Ajouter une sonde, comme Ajouter une machine (demandes du 21/12) **[À valider]**
+
+Demandes : « le processus d'ajout d'une sonde manuel n'est pas optimal »
+(capture du formulaire « À la main »), puis « Ajouter une sonde et ajouter
+une machine doivent se ressembler ».
+
+### 264.1 Ce qui gênait
+- Formulaire « À la main » : les 17 champs de tous les types affichés
+  ensemble (code HTTP, nom DNS, champ JSON, certificat… même pour un ping).
+- Type choisi dans une liste au milieu des champs ; « Cible » générique
+  (« https://… · hôte:port · hôte · serveur DNS »).
+- Ajout dans un panneau à onglets au-dessus de la liste des sondes, alors
+  que « Ajouter une machine » est une page à étapes.
+- Une erreur (code 2FA faux, nom déjà pris, cible invalide) vidait le
+  formulaire.
+- « Modifier la sonde » (fiche) : la même liste à plat, recopiée.
+
+### 264.2 Ce qui change
+- **Page à part**, même plan que « Ajouter une machine » : fil
+  « Sondes › », étapes (Quoi ? · Réglages · Premier essai), « 1. Quoi ? »
+  en cartes (Depuis une machine · Page web · Port TCP · Ping · DNS),
+  « 2. Réglages … » dans une carte, options repliées, bouton
+  « Ajouter la sonde », aide en bas. Adresse : `/probes?ajout=1`
+  (`?quoi=http|tcp|ping|dns|machine`, `?ajouter=MACHINE`), pas
+  `/probes/add`, pour ne pas cacher une sonde nommée « add ».
+- **Depuis une machine** est choisi d'office s'il y a des machines avec
+  agent (ses adresses et ports à cocher, comme avant) ; sinon Page web.
+- **Seuls les champs du type** : adresse (libellé et exemple selon le
+  type), nom, puis code attendu et texte attendu (HTTP) ou nom à demander
+  et adresse attendue (DNS). Texte interdit, champ JSON et certificat dans
+  « Plus de vérifications » (HTTP, ouvert s'il est rempli) ; faite depuis,
+  fréquence, lenteur et machine liée dans « Options » (« Faite depuis »
+  caché s'il n'y a que le serveur).
+- **Nom rempli d'après la cible** tant qu'on ne l'a pas tapé.
+- **Erreur** : le formulaire revient rempli avec le message ; après
+  l'ajout, la fiche de la sonde s'ouvre (premier essai dans la minute).
+- **Modifier la sonde** : mêmes champs (un seul morceau `champs-sonde`),
+  type en boutons ; changer de type cache les champs de l'ancien.
+- Correction : une sonde HTTP avec « Ne doit pas contenir » passée en TCP
+  était refusée (ancienne valeur gardée) ; la valeur n'est plus gardée que
+  pour une sonde HTTP.
+
+### 264.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Type choisi par une carte (lien) | page servie par le serveur, sans JavaScript ; même geste que pour une machine |
+| Champs d'un autre type cachés **et désactivés** par le script | ils ne sont pas envoyés : pas de valeur oubliée d'un autre type ; sans JavaScript, tout reste affiché |
+| Un seul morceau de champs pour ajouter et modifier | un seul endroit à maintenir |
+| Formulaire réaffiché après un refus (pas de redirection) | rien à retaper ; aucune donnée gardée côté serveur |
+
+- Mesures (démo, ordinateur 1400 px) : page « Page web » 905 px de haut,
+  servie en 3 à 4 ms, HTML 27 Ko ; CSS +0,5 Ko compressé ; JS +0,7 Ko
+  compressé ; aucune mémoire en plus côté serveur.
+
+### 264.4 Menaces
+- Même action (`POST /probes`, action « ajouter »), mêmes droits
+  (administrateur), même code 2FA, même contrôle de la sonde
+  (`flotte.EnregistrerSondes`) : rien de neuf côté serveur.
+- `quoi` lu dans une liste fermée (machine, http, tcp, ping, dns) ; toute
+  autre valeur donne « Page web ».
+- La saisie réaffichée après un refus passe par l'échappement des gabarits.
+- Aucune commande vers les agents.
+
+### 264.5 Tests
+`TestAjoutSondeALaMain` (page, cartes, type inconnu, code faux et refus :
+saisie gardée, fiche après l'ajout), `TestModifierSondeChangerType`
+(boutons de type, HTTP → TCP accepté), `TestAjoutSondeDepuisPageSondes`
+et `TestTableauxEnAnglais` mis à jour, `TestClesTraduites`. Démo : nom
+rempli, champs coupés selon le type, ajout puis fiche, ordinateur et
+téléphone, aucune erreur JavaScript.

@@ -315,6 +315,32 @@
 <td>{{if $.Admin}}<form method="post" action="/alerts/{{.ID}}" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="reprendre"><input type="hidden" name="retour" value="{{$.Retour}}"><button class="secondaire petit" title="{{t "De nouveau à traiter (rappels repris)"}}">{{t "Reprendre"}}</button></form>{{end}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}{{end}}
 {{define "choix-liste-form"}}<select name="{{.Nom}}" form="{{.Form}}" aria-label="{{.Nom}}">{{$a := .Actuel}}<option value="">{{t "(aucun)"}}</option>{{range .Valeurs}}<option {{if egal . $a}}selected{{end}}>{{.}}</option>{{end}}{{if and $a (not (dansListe $a .Valeurs))}}<option selected>{{$a}}</option>{{end}}</select>{{end}}
+{{/* Champs d'une sonde (ajout « À la main » et « Modifier la sonde », SPEC § 264) : le type d'abord, puis seuls
+les champs de ce type (data-types, script 17) ; vérifications HTTP et options repliées. Sans JavaScript, tout reste
+affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, Toutes : machines, Fixe : type déjà choisi
+(page d'ajout : carte « Quoi ? »), sinon choisi ici en boutons. */}}
+{{define "champs-sonde"}}{{$s := .S}}<div class="champs-sonde" data-champs-sonde>
+{{if .Fixe}}<input type="hidden" name="type" value="{{$s.Type}}">{{else}}<fieldset class="type-sonde"><legend>{{t "Type"}}</legend>{{range $v := (liste "http" "tcp" "ping" "dns")}}<label><input type="radio" name="type" value="{{$v}}"{{if or (eq $v $s.Type) (and (eq $v "http") (not $s.Type))}} checked{{end}}> {{if eq $v "http"}}HTTP(S){{else if eq $v "tcp"}}{{t "TCP (port ouvert)"}}{{else if eq $v "ping"}}{{t "Ping"}}{{else}}DNS{{end}}</label>{{end}}</fieldset>{{end}}
+<div class="ligne"><label class="cible-sonde"><span data-types="http">{{t "Adresse de la page"}}</span><span data-types="tcp">{{t "Hôte:port"}}</span><span data-types="ping">{{t "Hôte ou adresse IP"}}</span><span data-types="dns">{{t "Serveur DNS"}}</span>
+<input name="cible" required maxlength="500" value="{{$s.Cible}}" placeholder="{{t "https://ha.lan:8123/ · hôte:port · hôte · serveur DNS"}}" data-ph-http="https://ha.lan:8123/" data-ph-tcp="nas.lan:22" data-ph-ping="{{t "nas.lan ou 192.168.1.10"}}" data-ph-dns="192.168.1.1"></label>
+<label>{{t "Nom"}} <input name="nom" required maxlength="48" value="{{$s.Nom}}" placeholder="{{t "rempli d'après la cible"}}"></label></div>
+<div class="ligne"><label data-types="http">{{t "Code attendu"}} <input name="code_http" size="5" maxlength="3" value="{{if $s.Code}}{{$s.Code}}{{end}}" placeholder="200"></label>
+<label data-types="dns">{{t "Nom à demander"}} <input name="question" maxlength="253" value="{{$s.Question}}" placeholder="{{t "nas.lan"}}"></label>
+<label data-types="http dns"><span data-types="http">{{t "Texte attendu dans la page (facultatif)"}}</span><span data-types="dns">{{t "Adresse IP attendue (facultatif)"}}</span> <input name="contenu" maxlength="200" value="{{$s.Contenu}}" placeholder="{{t "Bienvenue"}}" data-ph-http="{{t "Bienvenue"}}" data-ph-dns="192.168.1.10"></label></div>
+<details class="avance" data-types="http"{{if or $s.ContenuInterdit $s.ChampJSON $s.NonVerifie $s.Certificat}} open{{end}}><summary>{{t "Plus de vérifications : texte interdit, champ JSON, certificat"}}</summary><div class="corps-avance">
+<label>{{t "Ne doit pas contenir (facultatif)"}} <input name="contenu_interdit" maxlength="200" value="{{$s.ContenuInterdit}}" placeholder="{{t "maintenance"}}"></label>
+<div class="ligne"><label>{{t "Champ JSON (facultatif)"}} <input name="champ_json" maxlength="100" value="{{$s.ChampJSON}}" placeholder="{{t "status, checks.db.status"}}"></label>
+<label>{{t "Doit valoir"}} <input name="valeur_json" maxlength="200" value="{{$s.ValeurJSON}}" placeholder="{{t "ok"}}" size="10"></label></div>
+<small class="aide">{{t "Champ JSON : chemin simple ("}}<code>status</code>, <code>checks.db.status</code>, <code>items.0.etat</code>{{t ") ; vide dans « Doit valoir » : le champ doit seulement exister."}}</small>
+<label class="case"><input type="checkbox" name="non_verifie" value="1"{{if $s.NonVerifie}} checked{{end}}> {{t "Ne pas vérifier le certificat (service du LAN au certificat fait maison, ou adresse IP)"}}</label>
+<div class="ligne ligne-cert"><label class="case"><input type="checkbox" name="certificat" value="1"{{if $s.Certificat}} checked{{end}}> {{t "Alerter avant l'expiration du certificat du site"}}</label>
+<label class="case"><input name="certificat_jours" value="{{if $s.Certificat}}{{$s.Certificat}}{{else}}14{{end}}" size="3" maxlength="2" inputmode="numeric" aria-label="{{t "jours avant"}}"> {{t "jours avant"}}</label></div></div></details>
+<details class="avance"{{if or $s.Machine $s.Intervalle $s.Lente (and $s.Depuis (ne $s.Depuis "serveur"))}} open{{end}}><summary>{{t "Options : faite depuis, fréquence, lenteur, machine liée"}}</summary><div class="corps-avance">
+<div class="ligne">{{if gt (len .Depuis) 1}}<label>{{t "Faite depuis"}} <select name="depuis">{{range .Depuis}}<option value="{{.}}"{{if eq . $s.Depuis}} selected{{end}}>{{if eq . "serveur"}}{{t "Serveur mirador (extérieur)"}}{{else}}{{tf "Collecteur « %s »" .}}{{end}}</option>{{end}}</select></label>{{else}}{{range .Depuis}}<input type="hidden" name="depuis" value="{{.}}">{{end}}{{end}}
+<label>{{t "Toutes les"}} <input name="intervalle" value="{{$s.Intervalle}}" placeholder="60s" size="6" maxlength="10"></label>
+<label>{{t "Lente au-delà de"}} <input name="lente" value="{{$s.Lente}}" placeholder="1s" size="5" maxlength="10"></label></div>
+<label>{{t "Machine liée (facultatif)"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{range .Toutes}}<option{{if eq . $s.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label></div></details>
+</div>{{end}}
 {{/* Chiffre d'un onglet (fiche machine SPEC § 261, Sauvegardes SPEC § 263) : sa bulle dit ce qu'il compte. */}}
 {{define "pastille-onglet"}}{{if .N}} <span class="pastille {{.Classe}}" title="{{.Titre}}">{{.N}}</span>{{end}}{{end}}
 {{define "etat-canal"}}{{if not .Actif}}<span class="pastille">{{t "Inactif"}}</span>{{else if .E.EnPanne}}<span class="pastille erreur" title="{{.E.Erreur}}">{{t "En panne"}}</span>{{else if eq .Nom .C.Principal}}<span class="pastille ok">{{t "Actif · principal"}}</span>{{else if eq .Nom .C.Secours}}<span class="pastille ok">{{t "Actif · secours"}}</span>{{else}}<span class="pastille ok">{{t "Actif"}}</span>{{end}}{{end}}

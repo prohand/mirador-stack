@@ -3,6 +3,7 @@
 package console
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -41,6 +42,12 @@ func (c *Console) filAriane(q *req, limite bool) []lienFil {
 			return nil
 		}
 		return []lienFil{{q.T("Tableaux"), "/dashboards"}}
+	}
+	// « Ajouter une sonde » (/probes?ajout=1, ou réaffichée après un refus
+	// de POST /probes) : fil « Sondes › », comme « Machines › » au-dessus
+	// de « Ajouter une machine » (SPEC § 264).
+	if v := q.r.URL.Query(); q.r.URL.Path == "/probes" && (q.r.Method == http.MethodPost || v.Get("ajout") != "" || v.Get("quoi") != "" || v.Get("ajouter") != "") {
+		return []lienFil{{q.T("Sondes"), "/probes"}}
 	}
 	s := strings.Split(strings.Trim(q.r.URL.Path, "/"), "/")
 	if len(s) < 2 {
