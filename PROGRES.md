@@ -4226,6 +4226,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   lignes, page ≈ 5 980 → 3 920 px ; page 14 à 15 ms comme avant ; CSS
   +0,5 Ko compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
 
+## Page Règles d'alerte simplifiée (SPEC § 268) **[À valider]**
+
+- Filtres en boutons avec leur nombre ; phrase de résumé retirée.
+- « À regarder » : seules les règles en alerte, les autres sous « + N
+  autres règles du groupe ».
+- Un menu « ⋯ » par règle au lieu de deux boutons ; nom technique en
+  info-bulle ; pastille « Modèle » seulement hors de son groupe.
+- Coût des règles sur une ligne, en bas.
+- Mesures (démo) : hauteur 3 687 → 2 405 px ; boutons 399 → 229 ; page
+  9 à 10 ms ; CSS +0,9 Ko compressé ; aucune mémoire en plus. Objectifs
+  inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

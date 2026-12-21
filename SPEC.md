@@ -20348,3 +20348,69 @@ gardés en vue groupes), `TestPageLogsSources` mis à jour,
 `make verif` : OK. Démo : menus, « Lignes affichées » qui relance, bouton
 « Erreurs », niveau précis, mode direct (lignes ajoutées) ; ordinateur et
 téléphone, aucune erreur JavaScript.
+
+## 268. Page Règles d'alerte simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe à la page suivante » après la validation de § 267.
+Tour des pages du menu (hauteur, boutons, blocs) : Règles est la plus
+chargée (3 687 px, ~400 boutons). Captures, maquette et 5 points envoyés
+le 21/12 ; réponse « fais le mieux ».
+
+### 268.1 Ce qui gênait
+- « À regarder » montrait les groupes entiers (Tâches planifiées : 11
+  règles pour 3 en alerte ; Linux : 16 pour 2).
+- Deux boutons « Désactiver » et « Exclure… » sur chacune des 161 règles.
+- Nom technique collé au nom lisible (« Application dégradée
+  ApplicationDegradee ») ; pastille « Modèle Linux » répétée sur les 16
+  règles du groupe Linux, déjà marqué « modèle ».
+- Filtre caché dans une liste : on ne voyait pas « 8 en alerte, 2
+  désactivées » sans l'ouvrir.
+- « Règles les plus coûteuses » tout en haut, rarement utile.
+
+### 268.2 Ce qui change
+- **Filtres en boutons** avec leur nombre : Toutes · En alerte ·
+  Désactivées · En erreur · Avec machines exclues (grisés à 0). La phrase
+  « 161 règles, 159 actives… » est retirée ; la recherche garde le
+  filtre choisi.
+- **« À regarder »** : seules les règles en alerte ou en erreur ; les
+  autres du groupe sous « + N autres règles du groupe, sans alerte ▾ »
+  (mêmes colonnes). Le nombre du groupe compte toujours toutes ses
+  règles. Avec une recherche ou un filtre, tout est montré.
+- **Menu « ⋯ » par règle** : Modifier (ou « Régler dans le modèle »),
+  Exclure des machines…, Désactiver / Activer (code 2FA comme avant).
+- **Lignes plus légères** : nom technique en info-bulle (toujours trouvé
+  par la recherche) ; pastille « Modèle … » seulement hors du groupe de
+  son modèle.
+- **En bas** : « Coût des règles : 0,03 % d'un cœur · les plus
+  coûteuses » (le tableau s'ouvre dessous). « Règles importées remplacées
+  par un modèle » reste en haut s'il y en a à retirer, sinon en bas.
+
+### 268.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Séparation des règles calmes en Go (`separerCalmes`) | une boucle sur les règles déjà lues ; seulement pour les groupes à regarder |
+| Menu « ⋯ » en `<details>` (même forme que les Tableaux) | aucun script ; s'ouvre sans JavaScript |
+| Colonnes de largeur fixe (`colgroup`) | les deux tableaux d'un groupe restent alignés ; rien à calculer |
+| Filtres en liens | plus de liste à envoi automatique ; un clic, une page |
+
+- Mesures (démo, 161 règles, 6 en alerte, ordinateur 1400 px) : hauteur
+  3 687 → 2 405 px ; boutons et liens d'action 399 → 229 (les menus sont
+  fermés) ; page servie en 9 à 10 ms ; CSS +0,9 Ko compressé ; JS
+  inchangé ; aucune mémoire en plus côté serveur.
+
+### 268.4 Menaces
+- Aucune action ni droit nouveau : activer, désactiver (code 2FA ou mode
+  administration), exclure : mêmes routes, POST et CSRF. Le menu n'est
+  montré qu'à un administrateur, comme les boutons avant.
+- Le filtre reste pris dans la liste fermée `filtresRegles` ; recherche
+  échappée par les gabarits.
+- Aucune commande vers les agents.
+
+### 268.5 Tests
+`TestSeparerCalmes`, `TestPageReglesSimple` (boutons de filtre, menu
+« ⋯ », nom technique en info-bulle, pas de pastille dans le groupe du
+modèle, filtre gardé avec la recherche), `TestPagesAlertesEnAnglais` mis
+à jour, `TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`.
+`go test ./...` et `make verif` : OK. Démo : « + N autres règles »,
+menu « ⋯ » (non coupé), filtre puis recherche, désactivation depuis le
+menu ; ordinateur et téléphone, aucune erreur JavaScript.

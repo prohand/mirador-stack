@@ -4972,3 +4972,35 @@ details.detectees > section.carte { margin: 0; }
   .logs-niveaux .texte-court { display: inline; }
   .logs-astuce { display: none; }
 }
+
+/* Page Règles simplifiée (SPEC § 268) : filtres en boutons, « À regarder »
+   limité aux règles en alerte, menu « ⋯ » par règle, coût en bas. */
+.filtres-regles { flex-wrap: wrap; align-items: center; gap: 10px; }
+.filtres-regles input[type="search"] { flex: 1 1 280px; max-width: 420px; }
+.filtre-regles { max-width: 100%; overflow-x: auto; }
+.filtre-regles a { white-space: nowrap; }
+.filtre-regles a b { margin-left: 3px; }
+.filtre-regles a.vide { opacity: .55; }
+@media (min-width: 701px) {
+  table.liste-regles { table-layout: fixed; width: 100%; }
+  table.liste-regles col.col-gravite { width: 30%; }
+  table.liste-regles col.col-nombre { width: 90px; }
+  table.liste-regles col.col-menu { width: 56px; }
+}
+.liste-regles td:last-child { text-align: right; }
+.liste-regles .menu-action-boite { text-align: left; }
+.groupe-regles .defile:has(details.menu-action[open]) { overflow: visible; }
+details.autres-regles > summary { list-style: none; cursor: pointer; padding: 8px 14px; font-size: 13px; color: var(--accent-texte); }
+details.autres-regles > summary::-webkit-details-marker { display: none; }
+details.autres-regles > summary::after { content: " ▾"; }
+details.autres-regles[open] > summary::after { content: " ▴"; }
+details.autres-regles table thead { display: none; }
+.cout-regles-bas { margin-top: 16px; }
+.cout-regles-bas > summary { cursor: pointer; font-size: 14px; }
+.cout-regles-bas .lien-texte { color: var(--accent-texte); text-decoration: underline; }
+/* Règles sans alerte repliées : mêmes bords que le tableau du dessus (colonnes alignées). */
+.groupe-regles > .defile:has(+ details.autres-regles) { margin-bottom: 0; }
+.groupe-regles > details.autres-regles { margin: 0 -18px -18px; width: calc(100% + 36px); }
+.groupe-regles > details.autres-regles > summary { padding-left: 18px; }
+.groupe-regles > details.autres-regles > .defile { margin: 0; width: 100%; }
+.groupe-regles > details.autres-regles table td:first-child { padding-left: 18px; }

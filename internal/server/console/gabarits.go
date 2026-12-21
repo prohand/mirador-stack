@@ -368,6 +368,10 @@ func fonctionsFR() template.FuncMap {
 		// complet reste dans l'infobulle.
 		"nomFichier":     nomFichier,
 		"groupeDeModele": groupeDeModele,
+		// groupeModele : groupe des règles d'un modèle (même forme que
+		// modeles.regle) ; la pastille « Modèle … » n'est montrée que hors
+		// de ce groupe (SPEC § 268).
+		"groupeModele": func(nom string) string { return "modele_" + strings.ReplaceAll(nom, "-", "_") },
 		// valeur : valeur déjà mise en forme par le code (« 3 j », « 1,2 Go »),
 		// écrite à l'anglaise si la page est en anglais (SPEC § 159).
 		"valeur": func(s string) string { return s },
