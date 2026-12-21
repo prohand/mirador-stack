@@ -4290,7 +4290,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   8 714 → 3 862 px) ; HTML 47,6 → 50,3 Ko ; page 10 à 30 ms ; CSS +0,6 Ko
   compressé, JS inchangé ; aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Harmonisation des autres pages (SPEC § 273) **[À valider]**
+## Harmonisation des autres pages (SPEC § 273) **[Validé le 21/12]**
 
 - 24 pages mesurées ; 6 alignées sur les règles des pages simplifiées.
 - Phrase en info-bulle du titre : Sondes, Applications, Conteneurs,

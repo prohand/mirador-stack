@@ -20683,7 +20683,7 @@ Démo : groupe replié ouvert au clic, recherche « ping » (groupe ouvert),
 étiquette inconnue (« Aucun élément ») ; ordinateur et téléphone, aucune
 erreur JavaScript.
 
-## 273. Harmonisation des autres pages (demande du 21/12) **[À valider]**
+## 273. Harmonisation des autres pages (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « faire un passage rapide sur les autres pages pour vérifier
 qu'elles suivent les mêmes règles (titre avec info-bulle, groupes repliés,
