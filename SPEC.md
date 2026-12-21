@@ -20274,7 +20274,7 @@ garde la saisie, étape 3 après création), `TestClesTraduites`,
 flottante, « Détails ▾ », bandeau ; ordinateur et téléphone, aucune
 erreur JavaScript.
 
-## 267. Page Logs simplifiée (demande du 21/12) **[À valider]**
+## 267. Page Logs simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe à la page suivante » après la validation de § 266.
 Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le mieux ».

@@ -4215,7 +4215,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 1 708 → 959 px ; page 5 à 7 ms ; CSS +0,5 Ko et
   JS +0,2 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Page Logs simplifiée (SPEC § 267) **[À valider]**
+## Page Logs simplifiée (SPEC § 267) **[Validé le 21/12]**
 
 - Une seule barre : recherche d'abord ; source et niveau (avec les
   nombres) dessous ; liste « Niveau » rangée dans « Plus de filtres ».
