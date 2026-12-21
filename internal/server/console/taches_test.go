@@ -35,6 +35,9 @@ func TestTachesPing(t *testing.T) {
 		t.Fatalf("création : %d", code)
 	}
 	adresse := trouver(t, reURLPing, corps)
+	if !strings.Contains(corps, `class="actif" aria-current="step">Adresse à coller`) {
+		t.Error("après création : étape 3 « Adresse à coller » attendue")
+	}
 	chemin := adresse[strings.Index(adresse, "/ping/"):]
 	// Liste d'adresses restreinte : /ping passe quand même (jeton).
 	sec := SecuriteDefaut()
@@ -80,15 +83,22 @@ func TestTachesPing(t *testing.T) {
 	if n == 0 {
 		t.Fatal("pas de limite d'appels")
 	}
-	// Bouton « Ajouter » : formulaire en haut de page, champ Nom prêt
-	// (retour du 20/11 : formulaire en bas, le bouton semblait sans effet).
+	// Bouton « Ajouter » : page à part (SPEC § 266), comme machine et sonde.
 	_, page0, _ := b.get(c, "/tasks")
-	if !strings.Contains(page0, `href="/tasks?ajout=1#nouvelle"`) || strings.Contains(page0, `id="nouvelle"`) {
-		t.Error("bouton Ajouter : lien ou formulaire fermé attendu")
+	if !strings.Contains(page0, `href="/tasks?ajout=1"`) || strings.Contains(page0, `value="creer"`) {
+		t.Error("bouton Ajouter : lien vers la page d'ajout attendu, sans formulaire dans la liste")
 	}
+	// Pas de tâche détectée ici : « Signal par curl » choisi d'office.
 	_, page0, _ = b.get(c, "/tasks?ajout=1")
-	if i, j := strings.Index(page0, `id="nouvelle"`), strings.Index(page0, "<h2>Suivies</h2>"); i < 0 || j < 0 || i > j || !strings.Contains(page0, "autofocus") {
-		t.Error("formulaire d'ajout : absent, ou pas en haut de page")
+	for _, attendu := range []string{"<h1>Ajouter une tâche</h1>", `class="etapes-ajout"`, `href="/tasks?quoi=detectee#ajouter"`, `value="creer"`, "autofocus", `class="options-ajout"`, `<a href="/tasks">Tâches planifiées</a>`} {
+		if !strings.Contains(page0, attendu) {
+			t.Errorf("page d'ajout : %q absent", attendu)
+		}
+	}
+	// Refus (période inconnue) : la saisie revient remplie, avec le message.
+	_, refus, _ := b.post(c, "/tasks", url.Values{"csrf": {csrf}, "action": {"creer"}, "nom": {"Script ventes"}, "periode": {"autre"}, "minutes": {"x"}, "marge": {"1"}})
+	if !strings.Contains(refus, `value="Script ventes"`) || !strings.Contains(refus, "<h1>Ajouter une tâche</h1>") || strings.Contains(refus, `id="url-ping"`) {
+		t.Error("refus : la page d'ajout doit revenir remplie, sans adresse")
 	}
 	// Entrée de menu à part (retour du 20/11), plus d'onglet dans Sondes.
 	_, page, _ := b.get(c, "/tasks")

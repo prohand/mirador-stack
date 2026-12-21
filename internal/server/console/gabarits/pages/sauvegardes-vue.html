@@ -43,7 +43,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <td>{{if .Fin.IsZero}}<span class="doux">—</span>{{else if .Code}}<span class="pastille erreur">{{tf "Échec · code %d" .Code}}</span>{{else}}<span class="pastille ok">OK</span>{{end}}{{template "frise-tache" .Frise}}</td>
 {{if $.Admin}}<td class="sans-coupure"><details class="modifier-tache"><summary class="pastille">{{t "Suivre"}}</summary>
 <form method="post" action="/tasks" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="retour" value="/backups"><input type="hidden" name="action" value="suivre"><input type="hidden" name="nom" value="{{.Nom}}"><input type="hidden" name="source" value="{{.Source}}"><input type="hidden" name="machine" value="{{.Machine}}">
-{{template "reglages-tache" (dict "T" (tacheDetecteeDefaut .Source))}}<button>{{t "Suivre"}}</button></form></details>
+{{template "reglages-tache" (dict "T" (tacheDetecteeDefaut .Source .Nom))}}<button>{{t "Suivre"}}</button></form></details>
 <details class="modifier-tache"><summary class="pastille">{{t "Ignorer"}}</summary><form method="post" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="ignorer_proposee"><input type="hidden" name="nom" value="{{.Nom}}"><input type="hidden" name="source" value="{{.Source}}"><input type="hidden" name="machine" value="{{.Machine}}">
 <small class="doux">{{t "Elle ne sera plus proposée (VM supprimée, ancien essai…). Réversible plus bas."}}</small><button class="secondaire petit" data-code>{{t "Ne plus la proposer"}}</button></form></details></td>{{end}}</tr>{{end}}
 </tbody></table></div>{{template "proposees-masquees" $}}</details>

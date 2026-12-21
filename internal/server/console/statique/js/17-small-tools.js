@@ -212,3 +212,19 @@ document.addEventListener("change", function (ev) {
     appliquer();
   });
 })();
+
+// Réglages d'une tâche (SPEC § 266) : le champ « Minutes » ne sert que pour
+// « toutes les… (min) » ; caché sinon. Sans JavaScript, il reste visible.
+(function () {
+  function appliquer(choix) {
+    var bloc = choix.closest(".reglages-tache");
+    var minutes = bloc && bloc.querySelector("[data-minutes]");
+    if (minutes) { minutes.hidden = choix.value !== "autre"; }
+  }
+  function tout() { document.querySelectorAll("select[data-periode]").forEach(appliquer); }
+  document.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches("select[data-periode]")) { appliquer(e.target); }
+  });
+  document.addEventListener("mirador:fragment", tout);
+  tout();
+})();

@@ -4202,6 +4202,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : hauteur 1 619 → 1 313 px ; page 7 ms ; CSS +0,4 Ko et
   JS +0,15 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
+## Page Tâches planifiées simplifiée (SPEC § 266) **[À valider]**
+
+- Introduction en une ligne ; trois cases (À regarder, À l'heure N / total,
+  Détectées pas suivies avec les échecs).
+- Tableau en 5 colonnes ; détails repliés ; « Modifier » et « Suivre » en
+  boîte flottante, plus coupés.
+- Détectées en bandeau replié, échecs d'abord.
+- Page « Ajouter une tâche » à part, comme machine et sonde (étapes,
+  cartes « Détectée » / « Signal par curl », options repliées, adresse à
+  coller en étape 3).
+- Mesures (démo) : hauteur 1 708 → 959 px ; page 5 à 7 ms ; CSS +0,5 Ko et
+  JS +0,2 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

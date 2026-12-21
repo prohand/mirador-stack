@@ -4898,3 +4898,33 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
   .filtres-machines .filtre-etat { overflow-x: auto; max-width: 100%; }
   .filtres-machines .menu-affichage { margin-left: 0; }
 }
+
+/* Page Tâches simplifiée (SPEC § 266) : trois tuiles, 5 colonnes,
+   détails repliés, réglages « Minutes » montrés seulement pour « toutes les… ». */
+.cases-taches .tuile b small { font-size: 16px; font-weight: 500; }
+.cases-taches .tuile > small.texte-erreur { display: block; margin-top: 2px; font-size: 12px; color: var(--erreur); }
+details.details-tache { margin-top: 2px; }
+details.details-tache > summary { list-style: none; display: inline-flex; gap: 4px; cursor: pointer; font-size: 12.5px; color: var(--doux); }
+details.details-tache > summary::-webkit-details-marker { display: none; }
+details.details-tache[open] > summary span[aria-hidden] { transform: rotate(180deg); }
+.table-taches .details-tache .desc-tache, .details-tache .desc-tache { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; margin: 4px 0; font-size: 13px; max-width: 42em; }
+.reglages-tache [data-minutes][hidden] { display: none; }
+details.detectees > summary .bouton { display: inline-flex; gap: 4px; }
+details.detectees > section.carte { margin: 0; }
+.table-detectees tr.ligne-sonde.echec { background: none; }
+/* « Modifier » / « Suivre » d'une tâche : boîte flottante ancrée au bouton,
+   au lieu d'élargir la dernière colonne (le formulaire sortait du tableau). */
+@media (min-width: 641px) {
+  details.modifier-tache:has(> .modifier-boite) { position: relative; }
+  details.modifier-tache:has(> .modifier-boite)[open] { min-width: 0; }
+  .modifier-boite { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 380px; max-width: 80vw; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px; box-shadow: var(--relief-3); text-align: left; white-space: normal; }
+  .modifier-boite form { margin-top: 0; }
+  .defile:has(details.modifier-tache[open] > .modifier-boite) { overflow: visible; }
+}
+/* Ajouter une tâche, téléphone : les deux cartes côte à côte, titre seul (comme les sondes). */
+@media (max-width: 600px) {
+  .choix-tache { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choix-tache .carte { padding: 10px 12px; }
+  .choix-tache p, .choix-tache .pastille { display: none; }
+  .choix-tache h3 { margin: 0; font-size: 15px; }
+}

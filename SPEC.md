@@ -20192,3 +20192,84 @@ pas de case « Muettes », pas de colonne d'adresse vide),
 `TestGabaritsSansTexteNonTraduit`. Démo : menus, « +2 » qui s'ouvre,
 barre de masse cachée puis montrée, filtre par site ; ordinateur et
 téléphone, aucune erreur JavaScript.
+
+## 266. Page Tâches planifiées simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe aux tâches planifiées » après la validation de § 265.
+Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le mieux ».
+
+### 266.1 Ce qui gênait
+- Long texte d'introduction (trois lignes) sous le titre.
+- Cases « Tâches suivies / À l'heure / À regarder » : les tâches
+  détectées en échec n'étaient comptées nulle part.
+- Tableau des suivies en 7 colonnes : « Modifier » coupé à droite (il
+  fallait faire défiler), description et puces sur plusieurs lignes à
+  chaque tâche.
+- Bloc « Détectées sur les machines » toujours ouvert, en bas, sans ordre :
+  un échec pouvait être au milieu de la liste.
+- Formulaire « Nouvelle tâche à signaler (curl) » ouvert au-dessus de la
+  liste, différent de « Ajouter une machine » et « Ajouter une sonde ».
+
+### 266.2 Ce qui change
+- **Introduction** en une ligne.
+- **Trois cases** : « À regarder » (suivies en problème + détectées en
+  échec, mène au filtre « En problème » ou aux détectées), « À l'heure »
+  `N / total`, « Détectées, pas suivies » (avec « dont N en échec »).
+- **Tableau en 5 colonnes** : Tâche (source · machine · « attendue … »
+  dessous) / Dernière fin (« a duré X · d'habitude Y » dessous) /
+  Prochaine / État / Modifier. Description, puces et VM repliées sous
+  « Détails ▾ ».
+- **« Modifier » et « Suivre »** s'ouvrent dans une petite boîte flottante
+  ancrée au bouton (ordinateur) : le formulaire ne sort plus du tableau.
+  Sur téléphone, il reste sous la carte.
+- **Détectées** : bandeau replié, comme Sauvegardes (§ 263) :
+  « N tâches détectées, pas encore suivies · 2 en échec », trois noms,
+  « Voir et suivre ▾ » (ouvert ou fermé, retenu par le navigateur). La
+  liste met les échecs d'abord.
+- **Page « Ajouter une tâche »** (`/tasks?ajout=1`), même plan que machine
+  et sonde : étapes en haut ; « 1. Quoi ? » en deux cartes (« Détectée sur
+  une machine », le plus simple, choisie s'il y en a ; « Signal par
+  curl ») ; « 2. » la liste à suivre, ou les réglages (gravité et
+  sauvegarde repliées dans « Options ») ; « 3. Adresse à coller » après
+  « Créer ». Un refus garde la saisie avec le message. Fil « Machines ›
+  Tâches planifiées ».
+- Champ « Minutes » caché sauf pour « toutes les… (min) » (sans
+  JavaScript, il reste visible).
+- Corrigé au passage : « Suivre » affichait « vide = nom d'origine () »
+  (nom absent du formulaire), ici et dans Sauvegardes.
+
+### 266.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Page d'ajout rendue par le même code que la liste (`donneesTaches`) | aucune requête de plus ; un gabarit à part, la liste ne porte plus le formulaire |
+| Compte des détectées en échec fait dans la boucle existante | une comparaison par tâche |
+| Échecs d'abord : critère ajouté au tri déjà fait | rien de plus |
+| Boîte flottante en CSS (`position: absolute`, `:has`) | aucun script ; s'ouvre sans JavaScript |
+| « Minutes » caché par un petit script délégué | 0,2 Ko compressé, un seul écouteur pour la page |
+
+- Mesures (démo, 3 suivies, 5 détectées, ordinateur 1400 px) : hauteur
+  1 708 → 959 px (bandeau replié) ; page servie en 5 à 7 ms ; HTML
+  53 Ko ; page d'ajout 40 Ko, 6 ms, 1 080 px ; CSS +0,5 Ko compressé ; JS
+  +0,2 Ko compressé ; aucune mémoire en plus côté serveur.
+
+### 266.4 Menaces
+- Aucune action ni droit nouveau : « creer », « suivre », « modifier »,
+  « jeton », « retirer » inchangés (POST, CSRF ; code 2FA ou mode
+  administration pour créer une adresse, en refaire une, ne plus suivre).
+- La page d'ajout n'est montrée qu'à un administrateur ; `quoi` est pris
+  dans une liste fermée (`detectee`, `curl`), toute autre valeur est
+  ignorée.
+- Saisie refusée réaffichée telle quelle : échappée par les gabarits.
+- L'adresse du signal (jeton) reste affichée une seule fois, jamais
+  journalisée ; elle n'apparaît que dans la réponse au POST.
+- Aucune commande vers les agents.
+
+### 266.5 Tests
+`TestTachesPing` mis à jour (lien vers la page d'ajout, pas de
+formulaire dans la liste, étapes, cartes, « Options », fil, refus qui
+garde la saisie, étape 3 après création), `TestClesTraduites`,
+`TestPagesOutilsEnAnglais`, `TestGabaritsSansTexteNonTraduit`.
+`go test ./...` et `make verif` : OK. Démo : création d'un signal
+(« Minutes » caché puis montré), « Suivre » et « Modifier » en boîte
+flottante, « Détails ▾ », bandeau ; ordinateur et téléphone, aucune
+erreur JavaScript.
