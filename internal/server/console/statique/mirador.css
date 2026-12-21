@@ -5154,3 +5154,63 @@ details.int-regles[open] > summary { display: block; margin-bottom: 2px; }
   .table-elements td:nth-child(n+3) { grid-column: 1 / -1; margin-top: 3px; font-size: 12.5px; }
   .table-elements td:empty { display: none; }
 }
+
+/* --- Harmonisation des pages (SPEC § 273) ------------------------------------------
+   Mêmes règles que les pages simplifiées (§ 260 à § 272) :
+   - compteurs en une ligne de pastilles « ● 7 En marche » sur tous les écrans
+     (avant : sur téléphone seulement, des cases de 130 px sur ordinateur) ; le
+     détail passe en info-bulle (title) ;
+   - lignes compactes sur téléphone pour les Conteneurs et le Journal d'audit. */
+.kpis.en-puces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.kpis.en-puces > .kpi { display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; min-height: 0;
+  border-radius: 999px; border: 1px solid var(--bord-doux); box-shadow: none; background: var(--carte); text-decoration: none; }
+.kpis.en-puces > .kpi::before { content: ""; order: -3; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--bord); flex: none; position: static; }
+.kpis.en-puces > .kpi.kpi-erreur::before { background: var(--erreur); }
+.kpis.en-puces > .kpi.kpi-attention::before { background: var(--attention-trait); }
+.kpis.en-puces > .kpi .kpi-valeur { order: -2; margin: 0; font-size: 15px; font-weight: 700; color: var(--titres); }
+.kpis.en-puces > .kpi .kpi-valeur span { font-size: 12px; }
+.kpis.en-puces > .kpi .kpi-tete { order: -1; gap: 0; font-size: 12.5px; color: var(--doux); margin: 0; }
+.kpis.en-puces > .kpi .kpi-tete .puce, .kpis.en-puces > .kpi .kpi-bas, .kpis.en-puces > .kpi .jauge { display: none; }
+a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); background: var(--survol); }
+.resume-alertes.en-puces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.resume-alertes.en-puces .tuile { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--bord-doux); min-height: 0; box-shadow: none; }
+.resume-alertes.en-puces .tuile b { order: -1; display: inline; font-size: 15px; margin: 0; }
+.resume-alertes.en-puces .tuile small { color: var(--doux); font-size: 12.5px; }
+.resume-alertes.en-puces .tuile small.doux, .resume-alertes.en-puces .tuile .tuile-note { display: none; }
+.resume-alertes.en-puces .tuile::before { content: ""; order: -2; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--pale); }
+.resume-alertes.en-puces .tuile.critique::before { background: var(--erreur); }
+.resume-alertes.en-puces .tuile.avert::before { background: var(--attention-trait); }
+.resume-alertes.en-puces .tuile.info::before { background: var(--info); }
+.resume-alertes.en-puces .tuile.bon::before { background: var(--ok); }
+.resume-alertes.en-puces .tuile[aria-current="true"] { border-color: var(--accent); }
+@media (max-width: 640px) {
+  /* Conteneurs : nom et état sur la 1re ligne, puis santé, processeur,
+     mémoire, redémarrages et Logs sur une ligne ; ni courbe, ni jauge, ni
+     « démarré » (dans la fiche). */
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 4px; padding: 9px 12px; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr[hidden] { display: none; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0; min-height: 0; font-size: 13px; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td:first-child { display: block; flex: 1 1 60%; min-width: 0; font-size: 15px; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-etat { order: 1; margin-left: auto; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-machine { order: 2; flex-basis: 100%; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-sante { order: 3; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-cpu { order: 4; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-mem { order: 5; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-redem { order: 6; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-logs { order: 7; margin-left: auto; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td:is(.ct-etat, .ct-machine, .ct-sante, .ct-mem, .ct-logs)::before { content: none; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-cpu::before { content: "CPU"; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td:is(.ct-dem, .ct-redem.zero, .ct-cpu.arrete), table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-sante:has(.sans-test),
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-mem:not(:has(.mem-ct)), table.en-cartes.tab-ct .etincelle, table.en-cartes.tab-ct .mem-ct .jauge { display: none; }
+  /* Journal d'audit : heure, catégorie et qui sur la 1re ligne ; ce qui a
+     été fait dessous ; détail repliable en bas. */
+  table.en-cartes.table-audit > tbody > tr.ligne-audit { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; row-gap: 3px; align-items: center; padding: 9px 12px; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td { display: block; min-height: 0; padding: 0; text-align: left; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td::before { content: none; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.h-audit { grid-column: 1; grid-row: 1; font-size: 13px; font-weight: 600; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.c-audit { grid-column: 2; grid-row: 1; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.qui-audit { grid-column: 3; grid-row: 1; text-align: right; font-size: 12.5px; color: var(--doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.f-audit { grid-column: 1 / -1; grid-row: 2; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.d-audit { grid-column: 1 / -1; grid-row: 3; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.d-audit:empty { display: none; }
+}

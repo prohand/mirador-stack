@@ -167,7 +167,7 @@ func TestRetouches252(t *testing.T) {
 			t.Errorf("%s : « ★ 3 » à remplacer par « 3 détectées »", f)
 		}
 	}
-	if g, _ := os.ReadFile("gabarits/pages/ipam.html"); !strings.Contains(string(g), `data-envoi-frappe></label><noscript>`) || !strings.Contains(string(g), `<table class="ipam-reseaux" data-sans-filtre>`) {
+	if g, _ := os.ReadFile("gabarits/pages/ipam.html"); !strings.Contains(string(g), `data-envoi-frappe></label><noscript>`) || !strings.Contains(string(g), `<table class="ipam-reseaux" data-cartes="serrees" data-sans-filtre>`) {
 		t.Error("IPAM : une seule recherche, dès la frappe, attendue")
 	}
 	css, err := os.ReadFile("statique/mirador.css")

@@ -48,6 +48,6 @@ func TestAnglaisMachines(t *testing.T) {
 		[]string{"<h1>Add a machine</h1>", "Linux, Windows or FreeBSD machine", "LAN collector", "Agentless device", "Create the install command"},
 		[]string{"<h1>Ajouter une machine</h1>", "Machine Linux", "Collecteur du LAN", "Créer la commande"})
 	verifier("/containers",
-		[]string{"<h1>Containers</h1>", "1 container to check", "unhealthy, health check failing", "Running", "Unhealthy", "<th>Health</th>"},
+		[]string{`">Containers</h1>`, "1 container to check", "unhealthy, health check failing", "Running", "Unhealthy", "<th>Health</th>"},
 		[]string{"<h1>Conteneurs</h1>", "à regarder", "non sain, test", ">Non sain<", "En marche", "<th>Santé</th>"})
 }

@@ -20682,3 +20682,70 @@ cartes) ; `TestElementsFichesEtiquettes`, `TestTableauxEnAnglais`,
 Démo : groupe replié ouvert au clic, recherche « ping » (groupe ouvert),
 étiquette inconnue (« Aucun élément ») ; ordinateur et téléphone, aucune
 erreur JavaScript.
+
+## 273. Harmonisation des autres pages (demande du 21/12) **[À valider]**
+
+Demande : « faire un passage rapide sur les autres pages pour vérifier
+qu'elles suivent les mêmes règles (titre avec info-bulle, groupes repliés,
+lignes compactes sur téléphone) », puis « fais le mieux ». Les 24 pages du
+menu ont été mesurées ; 6 ne suivaient pas encore ces règles.
+
+### 273.1 Ce qui gênait
+- Sondes, Applications, Conteneurs, Schéma réseau : une phrase
+  d'explication de 94 à 312 caractères en haut de page.
+- Conteneurs, Sondes, Applications, IPAM, Schéma : 4 à 6 cases de ~130 px
+  sur ordinateur, qui répétaient les filtres ou les cartes de la page (sur
+  téléphone, elles étaient déjà des pastilles depuis § 252.1).
+- Téléphone : cartes avec un titre devant chaque valeur — Journal d'audit
+  ~210 px par action, IPAM ~260 px par sous-réseau, Conteneurs ~200 px.
+
+### 273.2 Ce qui change
+- **Phrase en info-bulle du titre** : Sondes, Applications, Conteneurs,
+  Schéma réseau. IPAM garde sa phrase courte (une ligne, avec le lien vers
+  ses réglages).
+- **Compteurs en pastilles** « ● 7 En marche » sur tous les écrans, avec
+  leur lien et leur couleur ; leur détail (« immich-server ×2 ») passe en
+  info-bulle.
+- **Lignes compactes sur téléphone** :
+  - Conteneurs : nom et état sur la 1re ligne, puis santé, CPU, mémoire,
+    redémarrages et Logs sur une ligne ; ni courbe, ni jauge, ni
+    « démarré » (dans la fiche).
+  - Journal d'audit : heure, catégorie et qui sur la 1re ligne, l'action
+    dessous, le détail repliable en bas.
+  - IPAM : sous-réseaux en lignes serrées (mode déjà utilisé par Règles et
+    Santé).
+- Groupes repliés : déjà en place (Sondes par machine, Conteneurs
+  « + N autres sains ») ; rien à changer.
+
+### 273.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Classe `en-puces` sur les compteurs existants | même HTML, même lien ; seulement du CSS (les règles du téléphone, pour tous les écrans) |
+| Détail en `title` | aucune ligne de plus ; lu au survol et par les lecteurs d'écran |
+| Classes de cellules (`ct-…`, `…-audit`) pour le téléphone | aucun script ; préfixe `ct-` pour ne pas croiser `.c-logs` déjà utilisé ailleurs |
+
+- Mesures (démo, ancienne version lancée en même temps) :
+
+| Page | Ordinateur | Téléphone |
+|---|---|---|
+| Conteneurs | 1 262 → 1 107 px | 2 305 → 1 783 px |
+| Sondes | 1 103 → 996 px | 1 835 → 1 760 px |
+| Applications | 1 046 → moins d'un écran | 1 948 → 1 873 px |
+| IPAM | 1 351 → 1 219 px | 2 932 → 2 379 px |
+| Schéma réseau | 1 334 → 1 200 px | 1 575 → 1 515 px |
+| Journal d'audit | 1 178 → 1 178 px | 3 388 → 2 226 px |
+
+- HTML : +0,1 à +1,0 Ko par page (info-bulles) ; CSS +1,0 Ko compressé ;
+  JS inchangé ; aucune mémoire en plus côté serveur.
+
+### 273.4 Menaces
+- Aucune route, action ni donnée nouvelle ; les info-bulles reprennent des
+  textes déjà affichés, échappés par le gabarit.
+
+### 273.5 Tests
+`TestHarmonisation273` (titres en info-bulle, pastilles, classes du
+téléphone, règles CSS, page Sondes rendue) ; `TestPageConteneurs`,
+`TestPageSondes`, `TestPageServices`, `TestAnglaisMachines`,
+`TestIpamIPv6Globale`, `TestRetouches252` mis à jour. `go test ./...` et
+`make verif` : OK. Démo : ordinateur et téléphone des 6 pages, aucune
+erreur JavaScript.

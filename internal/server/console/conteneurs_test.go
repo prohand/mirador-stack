@@ -63,7 +63,7 @@ func TestPageConteneurs(t *testing.T) {
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/containers")
-	for _, attendu := range []string{"<h1>Conteneurs</h1>",
+	for _, attendu := range []string{`">Conteneurs</h1>`,
 		// Bandeau : raison de chaque problème.
 		"2 conteneurs à regarder", "non sain, test de santé en échec : « connexion refusée (postgres:5432) »",
 		"arrêté alors qu&#39;il doit redémarrer (politique « unless-stopped »), code de sortie 137 (tué : mémoire ou arrêt forcé)",

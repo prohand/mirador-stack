@@ -46,7 +46,7 @@ func TestPageSondes(t *testing.T) {
 	b.h.avancer(31 * time.Second) // code TOTP suivant (anti-rejeu)
 	corps := ajouter(url.Values{"nom": {"Vaultwarden"}, "type": {"http"}, "cible": {"https://pass.exemple.fr/alive"}, "depuis": {"serveur"},
 		"champ_json": {"status"}, "valeur_json": {"ok"}, "certificat": {"1"}, "certificat_jours": {"21"}})
-	for _, attendu := range []string{"<h1>Sondes</h1>", "Échec : code 502", "OK · 41 ms", `<span class="pastille code-sonde ok">Code 200</span>`, "code 200 · contient « installed »",
+	for _, attendu := range []string{`">Sondes</h1>`, "Échec : code 502", "OK · 41 ms", `<span class="pastille code-sonde ok">Code 200</span>`, "code 200 · contient « installed »",
 		"JSON status = « ok » · alerte 21 j avant l&#39;expiration du certificat",
 		`class="tuile critique"`, "La plus lente", `name="nom" value="Nextcloud"`} {
 		if !strings.Contains(corps, attendu) {

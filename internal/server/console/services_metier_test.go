@@ -34,7 +34,7 @@ func TestPageServices(t *testing.T) {
 	}
 	poster(url.Values{"action": {"enregistrer"}, "nom": {"Domotique"}, "elements": {"clé sonde HA\nconteneur docker01/ha\nmachine docker01"}})
 	_, corps, _ := b.get(cl, "/applications")
-	for _, attendu := range []string{"<h1>Applications</h1>", "Domotique", `<span class="pastille attention">Dégradée</span>`,
+	for _, attendu := range []string{`">Applications</h1>`, "Domotique", `<span class="pastille attention">Dégradée</span>`,
 		"OK · 41 ms", "Non sain", `<span class="cle">clé</span>`, "<b>100 %</b> sur 30 j", `href="/applications"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)
