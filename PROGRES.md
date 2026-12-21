@@ -4276,6 +4276,20 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   → 71,9 Ko ; page 16 à 26 ms ; CSS +0,2 Ko, JS +0,1 Ko compressés ;
   aucune mémoire en plus. Objectifs inchangés ✅.
 
+## Page Éléments simplifiée (SPEC § 272) **[À valider]**
+
+- Phrase en info-bulle du titre ; champs « Chercher » et « Étiquette » sur
+  une ligne.
+- Lignes groupées par état : « À regarder » ouvert, « Au repos » et
+  « Tout va bien » repliés (ouverts avec un onglet, une recherche ou une
+  étiquette).
+- Sorte à côté du nom ; lignes compactes sur téléphone ; pastille pour les
+  problèmes seulement.
+- Mesures (démo, ancienne version en parallèle) : « Tout » 3 316 → ~900 px,
+  téléphone 12 546 → 1 041 px ; onglet Sondes 2 208 → 2 113 px (téléphone
+  8 714 → 3 862 px) ; HTML 47,6 → 50,3 Ko ; page 10 à 30 ms ; CSS +0,6 Ko
+  compressé, JS inchangé ; aucune mémoire en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

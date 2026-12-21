@@ -32,8 +32,8 @@ func TestTableauxEnAnglais(t *testing.T) {
 			non: []string{"Ajouter une sonde", "Depuis une machine", "Page web", "Port TCP"},
 		},
 		"/items": {
-			oui: []string{"<h1>Items</h1>", "Collectors", "Filter"},
-			non: []string{"<h1>Éléments</h1>", "Collecteurs", "Filtrer"},
+			oui: []string{`">Items</h1>`, "Collectors", "Filter", "Search: name, state"},
+			non: []string{`">Éléments</h1>`, "Collecteurs", "Filtrer"},
 		},
 	}
 	for chemin, p := range pages {

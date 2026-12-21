@@ -204,6 +204,64 @@ type donneesElements struct {
 	// colonne est cachée, SPEC § 250.4).
 	AvecEtiquettes     bool
 	LienPrec, LienSuiv string
+	// Groupes (SPEC § 272) : les lignes de la page par état.
+	Groupes []groupeElements
+}
+
+// groupeElements : lignes d'un même état (SPEC § 272). « À regarder » est
+// toujours ouvert ; « Au repos » et « Tout va bien » sont repliés sur
+// « Tout » sans recherche ni étiquette (avant : 67 lignes à plat, dont 33
+// sondes « pas encore d'essai » au milieu).
+type groupeElements struct {
+	Cle, Titre string       // « pb » / « À regarder », « repos », « ok »
+	Detail     []compteEtat // « Au repos » : les états les plus courants
+	Lignes     []element
+	Ouvert     bool
+}
+
+// compteEtat : un état et son nombre de lignes (« Pas encore d'essai 33 »).
+type compteEtat struct {
+	Etat string
+	N    int
+}
+
+// groupesElements : coupe les lignes (déjà triées, problèmes d'abord) en
+// groupes par état. Classes de la ruche : cr et av à regarder, mu et ma au
+// repos (muette, en pause, maintenance, arrêté), ok tout va bien.
+func groupesElements(lignes []element, toutOuvert bool) []groupeElements {
+	cles := map[string]string{"cr": "pb", "av": "pb", "mu": "repos", "ma": "repos", "ok": "ok"}
+	titres := map[string]string{"pb": "À regarder", "repos": "Au repos", "ok": "Tout va bien"}
+	var out []groupeElements
+	for _, e := range lignes {
+		k := cles[e.Classe]
+		if k == "" {
+			k = "repos"
+		}
+		if len(out) == 0 || out[len(out)-1].Cle != k {
+			out = append(out, groupeElements{Cle: k, Titre: titres[k], Ouvert: k == "pb" || toutOuvert})
+		}
+		g := &out[len(out)-1]
+		g.Lignes = append(g.Lignes, e)
+	}
+	// Détail de « Au repos » : les 3 états les plus courants.
+	for i := range out {
+		if out[i].Cle != "repos" {
+			continue
+		}
+		n := map[string]int{}
+		var ordre []string
+		for _, e := range out[i].Lignes {
+			if n[e.Etat] == 0 {
+				ordre = append(ordre, e.Etat)
+			}
+			n[e.Etat]++
+		}
+		sort.SliceStable(ordre, func(a, b int) bool { return n[ordre[a]] > n[ordre[b]] })
+		for _, et := range ordre[:min(3, len(ordre))] {
+			out[i].Detail = append(out[i].Detail, compteEtat{et, n[et]})
+		}
+	}
+	return out
 }
 
 // elementCorrespond : la recherche de la page Éléments (SPEC § 250.4)
@@ -280,6 +338,8 @@ func (c *Console) pageElements(q *req) {
 			e.Liens = liensEnLangue(q.l, e.Liens)
 		}
 	}
+	// Tout est ouvert dès qu'on choisit une sorte, cherche ou filtre.
+	d.Groupes = groupesElements(d.Lignes, d.Sorte != "" || d.Q != "" || d.Filtre != "")
 	lien := func(p int) string {
 		v := url.Values{}
 		for k, x := range map[string]string{"sorte": d.Sorte, "etiquette": d.Filtre, "q": d.Q} {

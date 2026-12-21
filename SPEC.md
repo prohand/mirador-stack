@@ -20615,3 +20615,70 @@ Démo : liste des règles ouverte au clic, recherche « telegram » (seule la
 famille Notifications reste, ouverte), recherche vidée (tout replié),
 onglet « À configurer » (tout ouvert) ; ordinateur et téléphone, aucune
 erreur JavaScript.
+
+## 272. Page Éléments simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe à la page suivante » après la validation de § 271.
+Éléments : 3 316 px (12 546 px sur téléphone), la dernière page lourde.
+Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le
+mieux ».
+
+### 272.1 Ce qui gênait
+- 67 éléments à plat ; dans la démo, 41 sondes « pas encore d'essai » au
+  milieu, entre les problèmes et ce qui va bien.
+- Sur téléphone, une carte de ~150 px par élément, avec les titres
+  « Sorte / État / Liens » répétés sur chaque carte.
+- Une longue phrase d'explication et deux champs avec un titre au-dessus.
+- Une colonne « Sorte » à part.
+- La même pastille grise « Pas encore d'essai » sur 41 lignes.
+
+### 272.2 Ce qui change
+- **Haut de page court** : la phrase passe en info-bulle du titre ; les
+  champs « Chercher » et « Étiquette » sur une ligne, leur nom dans le
+  champ (et en `aria-label`).
+- **Groupes par état** dans un seul bloc : « À regarder » (toujours
+  ouvert), « Au repos » (pas encore d'essai, muette, en pause,
+  maintenance, arrêté ; les 3 états les plus courants dans l'en-tête) et
+  « Tout va bien », repliés sur « Tout ». Tout est ouvert dès qu'on choisit
+  un onglet, cherche ou filtre par étiquette.
+- **Colonne « Sorte » retirée** : la sorte s'écrit en petit gris à côté
+  du nom.
+- **Téléphone** : une ligne compacte par élément (nom, sorte et état,
+  puis les liens) au lieu d'une carte.
+- **Pastille pour les problèmes seulement** (et la maintenance) ; « OK »,
+  « En ligne » en point vert ; états au repos en texte gris.
+
+### 272.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Groupes calculés après le tri et la page (`groupesElements`) | une passe sur les lignes de la page (200 au plus) ; rien de plus en mémoire |
+| Groupes en `<details>`, ouverture décidée par le serveur | aucun script ; marche sans JavaScript |
+| Un tableau par groupe, largeurs fixées par `<colgroup>` | colonnes alignées d'un groupe à l'autre ; titres de colonnes gardés pour les lecteurs d'écran |
+| Lignes de téléphone en grille CSS (`data-sans-cartes`) | plus de conversion en cartes par le script |
+
+- Mesures (démo, ancienne version lancée en même temps) :
+  - « Tout » : ordinateur 3 316 → ~900 px (tient sur un écran) ;
+    téléphone 12 546 → 1 041 px ; éléments cliquables visibles 176 → 22.
+  - Onglet « Sondes » (tout ouvert) : ordinateur 2 208 → 2 113 px ;
+    téléphone 8 714 → 3 862 px.
+  - HTML 47,6 → 50,3 Ko (toutes les lignes restent envoyées, pour la
+    recherche et l'ouverture sans aller-retour) ; page servie en 10 à
+    30 ms (inchangé) ; CSS +0,6 Ko compressé ; JS inchangé ; aucune
+    mémoire en plus côté serveur.
+
+### 272.4 Menaces
+- Page en lecture seule, comme avant : aucune route, aucune action
+  nouvelle, aucune commande vers les agents.
+- Recherche et étiquette : mêmes paramètres, mêmes limites (100
+  caractères), texte échappé par le gabarit.
+
+### 272.5 Tests
+`TestGroupesElements` (trois groupes dans l'ordre, ouverture, détail du
+repos, liste vide) ; `TestGabaritElementsSimple` (info-bulle du titre,
+champs sans titre au-dessus, groupes ouverts/repliés, sorte à côté du
+nom, pastille / point vert / texte gris, plus de colonne « Sorte » ni de
+cartes) ; `TestElementsFichesEtiquettes`, `TestTableauxEnAnglais`,
+`TestClesTraduites` mis à jour. `go test ./...` et `make verif` : OK.
+Démo : groupe replié ouvert au clic, recherche « ping » (groupe ouvert),
+étiquette inconnue (« Aucun élément ») ; ordinateur et téléphone, aucune
+erreur JavaScript.

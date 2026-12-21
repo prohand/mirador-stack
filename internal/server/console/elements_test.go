@@ -43,7 +43,7 @@ func TestElementsFichesEtiquettes(t *testing.T) {
 		t.Fatalf("étiquettes : %+v", b.c.lireEtiquettes(ctx))
 	}
 	_, corps, _ := b.get(cl, "/items")
-	for _, attendu := range []string{"<h1>Éléments</h1>", `href="/machines/web1"`, `href="/containers/web1/ha"`, `href="/probes/Nextcloud"`,
+	for _, attendu := range []string{`">Éléments</h1>`, `href="/machines/web1"`, `href="/containers/web1/ha"`, `href="/probes/Nextcloud"`,
 		`href="/applications/Cloud"`, "fait partie de", "<b>critique</b>"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("éléments : %q absent", attendu)
