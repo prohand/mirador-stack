@@ -5223,3 +5223,42 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
   table.en-cartes.table-audit > tbody > tr.ligne-audit > td.d-audit { grid-column: 1 / -1; grid-row: 3; }
   table.en-cartes.table-audit > tbody > tr.ligne-audit > td.d-audit:empty { display: none; }
 }
+
+/* Page Sondes, téléphone (SPEC § 277) : deux lignes par sonde : nom et état,
+   puis type, cible et disponibilité. Le reste (depuis, heures des essais,
+   courbe, boutons) est dans la fiche, à un appui sur le nom ; « Vérifier »
+   reste sur une sonde en échec. */
+@media (max-width: 640px) {
+  .titre-page.titre-sondes { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between; }
+  .titre-page.titre-sondes .actions, .titre-page.titre-sondes .bouton { width: auto; flex: none; }
+  .filtres-sondes .libelle, .vue-sondes > small, .groupe-sondes .sans-machine, .groupe-sondes .tri-cartes { display: none; }
+  .filtres-sondes, .vue-sondes { margin: 0 0 8px; gap: 8px; }
+  .groupe-sondes { padding: 4px 0; }
+  .groupe-sondes > summary { flex-wrap: nowrap; }
+  .groupe-sondes > summary > .machine-liee, .groupe-sondes > summary > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .groupe-sondes > summary > small, .groupe-sondes > summary > .pastille { flex: none; }
+  .groupe-sondes > summary > .pastille { margin-left: auto; }
+  .groupe-sondes > summary > .pastille ~ .pastille { margin-left: 0; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 2px; margin: 0 0 6px; padding: 8px 10px; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr[hidden] { display: none; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr::before { content: ""; order: 3; flex: 0 0 100%; height: 0; } /* passage à la 2e ligne */
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td { display: inline-flex; align-items: center; min-height: 0; margin: 0; padding: 0; font-size: 13px; text-align: left; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td::before { content: none; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.nom-sonde { order: 1; flex: 1 1 40%; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-etat { order: 2; margin-left: auto; max-width: 100%; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-type { order: 4; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.cible-sonde { order: 5; flex: 1 1 0; min-width: 0; max-width: none; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-dispo { order: 7; margin-left: auto; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-machine { order: 6; max-width: 40%; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.actions-sonde { order: 8; flex-basis: 100%; }
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td:is(.so-depuis, .col-courbe-sonde), table.en-cartes.tab-so[data-cartes] > tbody > tr:not(.echec) > td.actions-sonde,
+  table.en-cartes.tab-so[data-cartes] > tbody > tr > td.so-machine:has(> .pale),
+  table.en-cartes.tab-so td :is(.heures-essai, .jauge-dispo, .puces-tache), table.en-cartes.tab-so tr.ok .code-sonde, .tab-so.en-cartes .boutons-sonde > :not(.verifier-sonde) { display: none; }
+  .tab-so.en-cartes td.so-etat .pastille { min-width: 0; }
+  .tab-so.en-cartes .type-sonde { padding: 1px 8px; font-size: 11.5px; }
+  table.en-cartes.tab-so td.cible-sonde :is(.url-sonde, .valeur-carte) { flex: 1 1 auto; min-width: 0; justify-content: flex-start; text-align: left; font-weight: 500; color: var(--doux); }
+  table.en-cartes.tab-so td.cible-sonde .url-sonde { display: flex; overflow: hidden; }
+  .tab-so.en-cartes .url-texte wbr { display: none; }
+  table.en-cartes.tab-so td.cible-sonde .url-texte { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* adresse longue : coupée, entière dans la fiche */
+  table.en-cartes.tab-so td.so-machine .machine-liee { padding: 0; border: 0; background: none; font-size: 12.5px; }
+}

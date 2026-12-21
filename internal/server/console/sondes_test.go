@@ -316,7 +316,7 @@ func TestSondesParMachine(t *testing.T) {
 			t.Errorf("vue par machine : %q absent", attendu)
 		}
 	}
-	if i := strings.Index(corps, `class="groupe-sondes"`); i < 0 || !strings.Contains(corps[i:], `<table data-cartes data-sans-filtre>`) || strings.Contains(corps[i:], `machine-liee petite`) {
+	if i := strings.Index(corps, `class="groupe-sondes"`); i < 0 || !strings.Contains(corps[i:], `<table class="tab-so" data-cartes data-sans-filtre>`) || strings.Contains(corps[i:], `machine-liee petite`) {
 		t.Error("tableau d'un groupe : sans colonne Machine ni filtre répété")
 	}
 	if strings.Contains(corps, "TCP 1000 - nas</strong>") {
