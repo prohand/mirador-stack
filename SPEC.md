@@ -20854,7 +20854,7 @@ webhooks (`revue_2112_test.go`). Menus, recherche, tri et sections essayés
 dans un vrai navigateur sur la démo. Script de l'agent relancé :
 `TestChoixDejaEnPlace` ; celui du collecteur : syntaxe vérifiée seulement.
 
-## 275. Bande passante : une seule unité par écran (retour du 21/12) **[À valider]**
+## 275. Bande passante : une seule unité par écran (retour du 21/12) **[Validé le 21/12]**
 
 Demande : « dans la vue bande passante, il y a un mélange entre volume et
 débit » (vu sur téléphone, présent aussi sur ordinateur).
@@ -20881,7 +20881,7 @@ Seule une petite ligne grise le disait.
 les cartes, débit moyen en info-bulle), `TestBandePassanteQuinzeMinutes`.
 Captures de la démo : 15 min, 24 h et direct, ordinateur et téléphone.
 
-## 276. Règles sans mesure (« règles aveugles », 21/12) **[À valider]**
+## 276. Règles sans mesure (« règles aveugles », 21/12) **[Validé le 21/12]**
 
 Première des améliorations conseillées. Une règle dont les mesures
 n'arrivent plus ne peut plus sonner, et la page montrait « 0 alerte »,
@@ -20934,7 +20934,7 @@ comme si tout allait bien.
 `TestPeutVoir`, `TestReglesAveugles`, `TestReglesSansMesure`. Captures de la
 démo, ordinateur et téléphone (cas « aucune mesure en 7 jours »).
 
-## 277. Sondes plus compactes sur téléphone (retour du 21/12) **[À valider]**
+## 277. Sondes plus compactes sur téléphone (retour du 21/12) **[Validé le 21/12]**
 
 Demande : « sur mobile, la vue Sondes n'est pas assez compacte ».
 

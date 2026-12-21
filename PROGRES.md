@@ -4320,7 +4320,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Reste à vérifier** : une iDRAC et une tâche Veeam ou Commvault ; regarder une
   fiche avec un compte limité.
 
-## Bande passante, règles sans mesure, Sondes (SPEC § 275 à 277) **[À valider]**
+## Bande passante, règles sans mesure, Sondes (SPEC § 275 à 277) **[Validé le 21/12]**
 
 - **Bande passante** : volume (Mo, Go) sur toutes les périodes, débit
   (Mbit/s) en direct seulement.
