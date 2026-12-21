@@ -34,8 +34,10 @@ func TestNotesMachine(t *testing.T) {
 	if !strings.Contains(page, "Baie 2, étagère du haut.") || strings.Contains(page, "<script>x</script>") {
 		t.Fatal("notes absentes ou non échappées")
 	}
-	if i, j := strings.Index(page, `id="notes"`), strings.Index(page, `class="onglets onglets-machine"`); i < 0 || j < 0 || i > j {
-		t.Error("notes écrites : bloc attendu au-dessus des onglets")
+	// Notes écrites : en Vue d'ensemble, avant le panneau Réglages (SPEC § 261).
+	if i, j := strings.Index(page, `id="notes"`), strings.Index(page, `data-panneau-onglet="reglages"`); i < 0 || j < 0 || i > j ||
+		i < strings.Index(page, `data-panneau-onglet="vue"`) {
+		t.Error("notes écrites : bloc attendu dans « Vue d'ensemble »")
 	}
 	if b.nbAudit("machine_notes") != 1 {
 		t.Error("modification des notes non auditée")

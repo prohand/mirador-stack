@@ -100,8 +100,8 @@ func TestAValiderAgentsSeulement250(t *testing.T) {
 		t.Errorf("à valider = %v : web1 seul attendu", out)
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	if _, corps, _ := b.get(c, "/machines"); !strings.Contains(corps, `href="/machines/web1#surveillance-modeles"`) {
-		t.Error("tuile : « à valider » doit mener au bloc « Surveillance et modèles »")
+	if _, corps, _ := b.get(c, "/machines"); !strings.Contains(corps, `href="/machines/web1#surveillance"`) {
+		t.Error("tuile : « à valider » doit mener au bloc « À surveiller »")
 	}
 }
 

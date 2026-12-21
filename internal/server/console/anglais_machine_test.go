@@ -31,7 +31,7 @@ func TestMachineEnAnglais(t *testing.T) {
 	b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/machines/pve1"}})
 	_, en, _ := b.get(cl, "/machines/pve1")
 	for _, attendu := range []string{`<html lang="en"`, "Delete the machine", "Machine details", "Edit the machine",
-		"only sends the number of packages (39)", "Monitoring and templates"} {
+		"only sends the number of packages (39)", "Monitoring templates", ">Charts<"} {
 		if !strings.Contains(en, attendu) {
 			t.Errorf("anglais : %q absent", attendu)
 		}

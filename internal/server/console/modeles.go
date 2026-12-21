@@ -148,6 +148,32 @@ type vueModeles struct {
 	Principal string
 }
 
+// Utilise : la case fait partie de ce que la machine est (cochée, du groupe
+// ou détectée). Les autres sont repliées sous « Autres modèles » (SPEC § 261).
+func (c vueCase) Utilise() bool { return c.Coche || c.DuGroupe || c.Detecte }
+
+// NbAppliques : modèles cochés ou venus du groupe (titre du bloc).
+func (v vueModeles) NbAppliques() int {
+	n := 0
+	for _, c := range v.Cases {
+		if c.Coche || c.DuGroupe {
+			n++
+		}
+	}
+	return n
+}
+
+// NbAutres : modèles du catalogue que la machine n'utilise pas.
+func (v vueModeles) NbAutres() int {
+	n := 0
+	for _, c := range v.Cases {
+		if !c.Utilise() {
+			n++
+		}
+	}
+	return n
+}
+
 // detectes : modèle → instances où sa détection répond (cache du lecteur).
 func (c *Console) detectes(ctx context.Context, t time.Time) map[string]map[string]bool {
 	out := map[string]map[string]bool{}

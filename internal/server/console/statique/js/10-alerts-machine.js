@@ -41,31 +41,54 @@
   });
 })();
 
-// --- Page d'une machine (SPEC § 29) -------------------------------------------
-// Sections de graphiques repliées : retenues dans ce navigateur
-// (data-memoire-replie = nom de la page).
+// --- Page d'une machine : une section de graphiques à la fois (SPEC § 261) ---
+// <nav data-sections-graph> : un lien par section (data-section = id du
+// <details class="rangee">), et « Tout » (data-section vide). Le choix est
+// retenu par ce navigateur ; une ancre vers une section la choisit.
+// Sans JavaScript : toutes les sections, les liens mènent à chacune.
 (function () {
   "use strict";
-  var zone = document.querySelector("[data-memoire-replie]");
-  if (!zone) { return; }
-  var cle = "mirador.replie." + zone.getAttribute("data-memoire-replie");
-  var replies = {};
-  var jamaisRegle = false;
-  try {
-    var brut = window.localStorage.getItem(cle);
-    jamaisRegle = brut === null;
-    replies = JSON.parse(brut || "{}") || {};
-  } catch (e) { replies = {}; }
-  // Téléphone, première visite : seule la première section est ouverte
-  // (page courte, courbes des autres sections pas chargées). Ensuite, ce
-  // que l'on ouvre ou replie est retenu comme sur grand écran.
-  var court = jamaisRegle && window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
-  zone.querySelectorAll("details.rangee").forEach(function (d, i) {
-    if (replies[d.id] || (court && i > 0)) { d.removeAttribute("open"); }
-    d.addEventListener("toggle", function () {
-      if (d.open) { delete replies[d.id]; } else { replies[d.id] = 1; }
-      try { window.localStorage.setItem(cle, JSON.stringify(replies)); } catch (e) { /* navigateur sans stockage */ }
+  var nav = document.querySelector("[data-sections-graph]");
+  var zone = document.getElementById("courbes");
+  if (!nav || !zone) { return; }
+  var cle = "mirador.section.machine";
+  var liens = Array.prototype.slice.call(nav.querySelectorAll("[data-section]"));
+  var rangees = Array.prototype.slice.call(zone.querySelectorAll("details.rangee"));
+  if (!rangees.length) { return; }
+  function existe(id) { return rangees.some(function (d) { return d.id === id; }); }
+  function montrer(id, garder) {
+    if (id && !existe(id)) { id = rangees[0].id; }
+    zone.classList.toggle("une-section", id !== "");
+    rangees.forEach(function (d) {
+      var choisie = d.id === id;
+      d.classList.toggle("choisie", choisie);
+      if (choisie) { d.open = true; }
     });
+    liens.forEach(function (a) {
+      var actif = a.getAttribute("data-section") === id;
+      a.classList.toggle("actif", actif);
+      if (actif) { a.setAttribute("aria-current", "true"); } else { a.removeAttribute("aria-current"); }
+    });
+    // Les courbes d'une section cachée se dessinent quand elle devient visible.
+    window.dispatchEvent(new Event("resize"));
+    if (garder) { try { window.localStorage.setItem(cle, id === "" ? "*" : id); } catch (e) { /* stockage refusé */ } }
+  }
+  function depuisAdresse() {
+    var ancre = window.location.hash.slice(1);
+    if (ancre && existe(ancre)) { montrer(ancre, false); return true; }
+    return false;
+  }
+  if (!depuisAdresse()) {
+    var memo = null;
+    try { memo = window.localStorage.getItem(cle); } catch (e) { /* stockage refusé */ }
+    montrer(memo === "*" ? "" : (memo || rangees[0].id), false);
+  }
+  nav.addEventListener("click", function (ev) {
+    var a = ev.target.closest ? ev.target.closest("[data-section]") : null;
+    if (!a) { return; }
+    ev.preventDefault();
+    montrer(a.getAttribute("data-section"), true);
   });
+  window.addEventListener("hashchange", depuisAdresse);
 })();
 

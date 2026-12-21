@@ -23,7 +23,7 @@
 {{if .PleinDans}}<span class="pastille {{if .PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t .PleinDans}}</span>{{end}}
 {{if .PaquetsSecurite}}<span class="pastille attention">{{.PaquetsSecurite}} {{accord .PaquetsSecurite "paquet(s) de sécurité"}}</span>{{end}}
 {{if .Redemarrage}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}{{end}}
-{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
+{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
 </div>{{end}}
 {{define "vide"}}<p class="vide">{{t .}}</p>{{end}}
 {{define "panneau"}}<section class="carte panneau-{{.P.Type}}{{if .P.Largeur}} l{{.P.Largeur}}{{end}}{{if .P.Icone}} avec-icone{{end}}{{if and (egal .P.Type "barres") (not .Barres) (not .Erreur)}} panneau-vide{{end}}{{if and (egal .P.Type "tableau") (not .Lignes) (not .Erreur) (not .P.VideOk)}} panneau-vide{{end}}"{{if and (egal .P.Type "chiffre") .P.Description}} title="{{.P.Description}}"{{end}}>
@@ -129,7 +129,7 @@
     <td class="col-memoire masque-tel"><div class="mesure"><span>{{.Memoire}}</span>{{if ge .PctMemoire 0}}<div class="jauge {{.ClasseMemoire}}"><i class="largeur-{{.PctMemoire}}"></i></div>{{end}}</div></td>
     <td class="col-disque"><div class="mesure"><span>{{.Disque}}</span>{{if ge .PctDisque 0}}<div class="jauge {{.ClasseDisque}}"><i class="largeur-{{.PctDisque}}"></i></div>{{end}}</div>{{if .PleinDans}}<span class="plein-dans{{if .PleinUrgent}} plein-urgent{{end}}" title="{{t "D'après la pente des 7 derniers jours"}}">{{t .PleinDans}}</span>{{end}}</td>
     <td class="col-alertes"><a class="cloche {{.ClasseAlertes}}" href="{{lienMachine .Nom}}" title="{{tf `Alertes actives de %s` .Nom}}"><svg class="icone"><use href="#i-alertes"></use></svg>{{.Alertes}}</a></td>
-    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
+    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
     <td class="col-majs masque-tel">{{if gt .Paquets 0}}<a class="pastille {{if .PaquetsSecurite}}attention{{end}}" href="{{lienMachine .Nom}}" title="{{if .PaquetsSecurite}}{{tf `Paquets à mettre à jour, dont %d de sécurité` .PaquetsSecurite}}{{else}}{{t "Paquets à mettre à jour"}}{{end}}">{{.Paquets}}{{if .PaquetsSecurite}} · {{tf "%d sécu" .PaquetsSecurite}}{{end}}</a>{{else if eq .Paquets 0}}<span class="sous">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}</td>
     <td class="col-vu masque-tel">{{sansIlYA (depuisS .VuLe)}}</td></tr>{{end}}</tbody>
   </table></div>
@@ -388,9 +388,9 @@
 {{$deux := or (eq .Cle "net") (eq .Cle "disque")}}<span class="ecm-val{{if $deux}} deux{{end}}">{{if and $deux (eq $.Direct "ok")}}<i class="repere s-{{.Cle}}" aria-hidden="true"></i>{{end}}<b class="v-{{.Classe}}" data-direct-val="{{.Cle}}">{{.Valeur}}</b> {{if and $deux (eq $.Direct "ok")}}<i class="repere s-{{.Cle}}2" aria-hidden="true"></i>{{end}}<span data-direct-det="{{.Cle}}">{{t .Detail}}</span></span>
 {{if eq $.Direct "ok"}}<span class="ecm-graphe vide" data-direct-courbe="{{.Cle}}"></span>{{end}}</a>{{end}}</div>{{end}}
 {{with .Bas}}<div class="ecm-bas">{{range .}}{{if .Lien}}<a href="/machines/{{$.Nom}}/detail/{{.Lien}}" data-panneau>{{else}}<span>{{end}}<small>{{t .Titre}}</small> <b data-direct-val="{{.Cle}}">{{.Valeur}}</b>{{if ge .Pct 0}} <span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span>{{end}}{{with .Detail}} <small>{{t .}}</small>{{end}}{{if .Lien}}</a>{{else}}</span>{{end}}{{end}}</div>{{end}}
-{{if eq .Direct "ok"}}<details class="ecm-proc" open><summary>{{t "Processus"}} <small class="doux">{{t "(les 10 plus gourmands, comme top)"}}</small></summary>
+{{if eq .Direct "ok"}}<details class="ecm-proc" data-memoire-ouvert="processus"><summary>{{t "Processus"}} <small class="doux">{{t "(les 10 plus gourmands, comme top)"}}</small></summary>
 <div class="defile"><table class="top-proc" data-sans-tri data-sans-cartes data-sans-filtre><thead><tr><th>{{t "Processus"}}</th><th class="col-util">{{t "Utilisateur"}}</th><th class="n">CPU</th><th class="n">{{t "Mémoire"}}</th><th class="col-groupe">{{t "VM / conteneur"}}</th></tr></thead><tbody data-direct-proc><tr><td colspan="5" class="doux">{{t "en attente du premier relevé…"}}</td></tr></tbody></table></div></details>
-<p class="doux note-direct">{{t "Un clic sur une case ouvre son détail. En direct : une valeur par seconde tant que la page est ouverte et visible, gardée en mémoire 5 min, jamais stockée ; les courbes enregistrées restent plus bas."}}</p>{{end}}
+<p class="doux note-direct">{{t "Un clic sur une case ouvre son détail. En direct : une valeur par seconde tant que la page est ouverte et visible, gardée en mémoire 5 min, jamais stockée ; les courbes enregistrées sont dans l'onglet Graphiques."}}</p>{{end}}
 </section>{{end}}
 {{/* Bouton « Vérifier maintenant » d'une sonde (SPEC § 108). Collecteur qui ne sait pas le faire : la raison écrite en clair (retour du 21/11 : un bouton grisé n'expliquait rien sur téléphone), lien vers ses mises à jour. */}}
 {{/* « Vérifier maintenant » d'une machine (SPEC § 127) : bouton, ou raison s'il n'est pas possible. */}}
@@ -406,17 +406,19 @@
 {{define "etat-token"}}{{with .D.Token}}{{if .Actifs}}<span class="pastille ok">{{t "Token actif"}}</span> {{tf "créé le %s" (dateS .CreeLe)}}{{if gt .Actifs 1}} {{tf "(%d actifs)" .Actifs}}{{end}}. {{if .DernierEnvoi}}{{tf "Dernier envoi reçu avec ce token : %s." (depuisS .DernierEnvoi)}}{{else}}{{t "Aucun envoi reçu avec ce token depuis le démarrage du serveur."}}{{end}}{{else}}<span class="pastille">{{t "Aucun token"}}</span> {{if $.D.RelevePar}}{{tf "Les données passent par le collecteur %s ; un token ne sert que si l'équipement envoie lui-même (Telegraf d'OPNsense)." $.D.RelevePar}}{{else}}{{t "La machine ne peut pas envoyer."}}{{end}}{{end}}{{end}}{{end}}
 
 {{/* mirador sur cette machine (SPEC § 124) : agent et assistant root, ou collecteur et compagnon. */}}
-{{define "bloc-mirador"}}{{$b := .B}}<section class="carte bloc-mirador" id="mirador">
-<div class="entete-mirador"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-ecran"></use></svg></span><h2>{{t "mirador sur cette machine"}}</h2><small class="doux">{{t "deux morceaux, installés ensemble"}}</small>
+{{define "bloc-mirador"}}{{$b := .B}}{{/* Replié (SPEC § 261) : versions des deux morceaux dans le titre. */}}<details class="carte bloc-mirador section-surveillance" id="mirador" data-memoire-ouvert="mirador">
+<summary class="entete-mirador"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-ecran"></use></svg></span><h2>{{t "mirador sur cette machine"}}</h2><small class="doux">{{$b.Premier.Nom}}{{with $b.Premier.Version}} {{.}}{{end}}{{if not $b.Second.Absent}} · {{$b.Second.Nom}}{{with $b.Second.Version}} {{.}}{{end}}{{end}}</small></summary>
+<div class="entete-mirador"><small class="doux">{{t "deux morceaux, installés ensemble"}}</small>
 {{if and .Admin $b.Actualiser}}<form method="post" class="actualiser" title="{{t "La machine relit sa configuration et relance l'assistant root (certificats, SMART, pare-feu) : environ 1 min"}}">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="actualiser"><button class="secondaire petit">{{t "Actualiser"}}</button></form>{{end}}</div>
 <div class="duo-mirador">{{template "morceau-mirador" $b.Premier}}<div class="lien-duo" aria-hidden="true"><span>{{$b.Fleche}}</span><i>←</i></div>{{template "morceau-mirador" $b.Second}}</div>
-<p class="aide-duo">{{t $b.Pourquoi}}</p></section>{{end}}
+<p class="aide-duo">{{t $b.Pourquoi}}</p></details>{{end}}
 {{define "morceau-mirador"}}<div class="morceau{{if .Root}} root{{end}}"><div class="h"><span class="puce {{.Teinte}}" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><div><b>{{.Nom}}</b>{{with .Version}} <code>{{.}}</code>{{end}} <span class="pastille {{.Classe}}">{{t .Pastille}}</span></div></div>
 {{if .Absent}}<p class="absent">{{t .Absent}}</p>{{else}}<dl>{{range .Lignes}}<dt>{{t .Titre}}</dt><dd>{{if .Classe}}<span class="pastille {{.Classe}}">{{t .Texte}}</span>{{else}}{{t .Texte}}{{end}}{{range .Puces}} <span class="pastille {{.Classe}}">{{t .Texte}}</span>{{end}}{{if .Lien}} <a href="{{.Lien}}">{{t .LienTexte}}</a>{{end}}</dd>{{end}}</dl>{{end}}</div>{{end}}
 
 {{/* Bloc « Pare-feu » de la page machine (SPEC § 136, maquette validée le 27/11). */}}
-{{define "bloc-parefeu"}}{{$p := .P}}<section class="carte bloc-parefeu" id="parefeu">
-<div class="pf-tete"><h2>{{t "Pare-feu"}}</h2><span class="pastille {{$p.Classe}}">{{t $p.Etat}}</span>{{if $p.Recus24h}}<a class="pf-droite" href="/blocked-flows?pf={{$p.Nom}}&amp;periode=24h">{{t "Voir sur Flux bloqués →"}}</a>{{end}}</div>
+{{define "bloc-parefeu"}}{{$p := .P}}{{/* Replié (SPEC § 261), ouvert d'office quand un conseil est affiché. */}}<details class="carte bloc-parefeu section-surveillance" id="parefeu" data-memoire-ouvert="parefeu"{{if $p.Conseil}} data-ouvrir{{end}}>
+<summary class="pf-tete"><h2>{{t "Pare-feu"}}</h2><span class="pastille {{$p.Classe}}">{{t $p.Etat}}</span></summary>
+{{if $p.Recus24h}}<p class="pf-lien"><a href="/blocked-flows?pf={{$p.Nom}}&amp;periode=24h">{{t "Voir sur Flux bloqués →"}}</a></p>{{end}}
 <div class="pf-etat">
 {{if $p.Equipement}}<div><small>{{t "Pare-feu"}}</small><b>OPNsense</b><em>{{tf "syslog vers %s" $p.Collecteur}}</em></div>
 <div><small>{{t "Lignes filterlog"}}</small><b>{{if $p.Filterlog1h}}{{t "reçues"}}{{else}}{{t "aucune depuis 1 h"}}{{end}}</b><em>{{if $p.Filterlog1h}}{{tf "%s sur 1 h" (nombre $p.Filterlog1h)}}{{else}}{{t "application filterlog et niveau « info » dans la destination syslog d'OPNsense"}}{{end}}</em></div>
@@ -443,10 +445,10 @@
 {{else}}<label class="pf-case"><input type="checkbox" name="garder_lignes" value="1" {{if $p.R.GarderLignes}}checked{{end}}> <span>{{t "Garder aussi les lignes du pare-feu dans Logs"}}<small>{{t "décoché : comptées seulement (adresse, port, règle) ; moins de logs rangés"}}</small></span></label>{{end}}
 <div class="pf-boutons">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button><small class="aide">{{t "mirador ne modifie jamais le pare-feu de la machine."}}</small></div>
 </form>{{end}}
-</section>{{end}}
+</details>{{end}}
 {{/* Bloc « IPv6 globale » de la page d'une machine (SPEC § 229). */}}
-{{define "bloc-ipv6"}}<section class="carte bloc-parefeu bloc-ipv6" id="ipv6">
-<div class="pf-tete"><h2>{{t "IPv6 globale"}}</h2><span class="pastille {{.Classe}}">{{t .Etat}}</span></div>
+{{define "bloc-ipv6"}}<details class="carte bloc-parefeu bloc-ipv6 section-surveillance" id="ipv6" data-memoire-ouvert="ipv6"{{if or .Ouverte .Inconnue}} data-ouvrir{{end}}>
+<summary class="pf-tete"><h2>{{t "IPv6 globale"}}</h2><span class="pastille {{.Classe}}">{{t .Etat}}</span></summary>
 <p class="sous">{{t "Adresse publique d'une machine du réseau local. Pas de NAT en IPv6 : elle est joignable depuis Internet si la box et le pare-feu de la machine laissent passer."}}</p>
 <div class="pf-etat">
 <div><small>{{accord (len .Adresses) "Adresse(s)"}}</small><b>{{range $i, $a := .Adresses}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</b><em>{{t "interface qui a aussi une IPv4 privée, ou réseau de type LAN dans l'IPAM"}}</em></div>
@@ -458,7 +460,7 @@
 <li>{{t "depuis une connexion extérieure (téléphone en 4G, autre réseau), avec IPv6 :"}}<pre>{{.Essai}}</pre><small class="aide">{{t "« succeeded » ou « open » : le port est joignable depuis Internet."}}</small></li>
 <li>{{t "bloquer par défaut en IPv6 sur la machine : avec ufw, IPV6=yes dans /etc/default/ufw puis « ufw reload » ; avec iptables seul, reprendre les règles d'iptables dans ip6tables (en gardant l'accès SSH), puis netfilter-persistent save. mirador ne modifie jamais le pare-feu."}}</li></ol></div>
 {{else if .Inconnue}}<div class="pf-conseil attention"><b>{{t "Pare-feu IPv6 pas encore relevé."}}</b> {{t "À lancer sur la machine (« -P INPUT ACCEPT » : tout passe en IPv6) :"}}<pre>sudo ip6tables -S INPUT</pre></div>{{end}}
-</section>{{end}}
+</details>{{end}}
 {{define "pf-commandes"}}{{range $i, $c := .}}{{if eq $i 0}}<p class="pf-outil"><b>{{$c.Outil}}</b>{{if $c.Detecte}} <span class="pastille">{{t "détecté"}}</span>{{end}}</p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}
 <details class="pf-autres"><summary>{{t "Autres pare-feu"}}</summary>{{range $i, $c := .}}{{if $i}}<p class="pf-outil"><b>{{$c.Outil}}</b></p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}</details>{{end}}
 {{/* Page Bande passante (15 min, 1 h, 24 h, 7 j) : cartes et classements ; partagé avec son fragment (15 min : rechargé toutes les 30 s). */}}

@@ -31,7 +31,7 @@ func TestCoupuresFicheMachine(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, corps, _ := b.get(c, "/machines/web1")
-	for _, attendu := range []string{`id="coupures" open`, "Coupures d", "envoi</h2>", `title="coupures d`, "1 en 30 jours", "33 min",
+	for _, attendu := range []string{`id="coupures" open`, "Coupures d", "envoi</h2>", `title="1 coupure d`, "1 en 30 jours", "33 min",
 		"délai dépassé vers le serveur, puis reverse proxy sans réponse de mirador (HTTP 502)", ">12<"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("fiche web1 sans %q", attendu)

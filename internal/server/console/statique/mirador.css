@@ -732,12 +732,12 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
 .sommaire-machine { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 6px; }
 .sommaire-machine > a { padding: 4px 12px; border-radius: 999px; background: var(--survol); color: var(--texte); text-decoration: none; font-size: 13px; }
 .sommaire-machine .periode { margin-left: auto; }
-#graphiques .panneaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-#graphiques .panneaux > * { grid-column: auto; width: auto; margin: 0; }
-#graphiques .panneaux > .panneau-tableau, #graphiques .panneaux > .panneau-barres { grid-column: auto; }
-#graphiques .panneau-vide { display: none; }
-#graphiques .sans-donnees { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--pale); }
-@media (max-width: 899px) { #graphiques .panneaux { grid-template-columns: 1fr; } }
+#graphiques .panneaux, #courbes .panneaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+#graphiques .panneaux > *, #courbes .panneaux > * { grid-column: auto; width: auto; margin: 0; }
+#graphiques .panneaux > .panneau-tableau, #graphiques .panneaux > .panneau-barres, #courbes .panneaux > .panneau-tableau, #courbes .panneaux > .panneau-barres { grid-column: auto; }
+#graphiques .panneau-vide, #courbes .panneau-vide { display: none; }
+#graphiques .sans-donnees, #courbes .sans-donnees { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--pale); }
+@media (max-width: 899px) { #graphiques .panneaux, #courbes .panneaux { grid-template-columns: 1fr; } }
 .section-surveillance > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; flex-wrap: wrap; }
 /* Retour du 25/11 : sur téléphone, le titre était écrasé par les pastilles (« Se / rvi / ce / s »). */
 .section-surveillance > summary h2 { margin: 0; flex: none; }
@@ -1806,11 +1806,8 @@ tr.en-modification > td { background: var(--info-fond); }
 .machine-liee.petite { padding: 3px 9px; border-radius: 999px; font-size: 13px; gap: 6px; white-space: nowrap; }
 .cible-fiche { font-size: 13px; color: var(--doux); overflow-wrap: anywhere; }
 
-/* Tâches planifiées : description en clair ; résumé sur la page machine (retour du 20/11). */
+/* Tâches planifiées : description en clair (retour du 20/11). */
 .desc-tache { color: var(--doux); }
-.liste-taches { list-style: none; margin: 0; padding: 0; }
-.liste-taches li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bord-doux); }
-.liste-taches li:last-child { border-bottom: 0; }
 .machine-liee.depuis { background: var(--survol); color: var(--texte); }
 .machine-liee.depuis a { color: var(--accent-texte); text-decoration: none; }
 
@@ -2652,7 +2649,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .corps-tableau .uplot .u-legend .u-value { min-width: 0; font-weight: 600; color: var(--texte); }
 /* Graphiques sans données : une ligne, « Afficher » les montre. */
 .corps-tableau .panneau-vide { display: none; }
-.corps-tableau.montrer-vides .panneau-vide, #graphiques.montrer-vides .panneau-vide { display: block; }
+.corps-tableau.montrer-vides .panneau-vide, #graphiques.montrer-vides .panneau-vide, #courbes.montrer-vides .panneau-vide { display: block; }
 .sans-donnees button.lien { margin-left: 8px; }
 /* Sections entièrement vides : masquées, nommées en bas (SPEC § 192). */
 [data-regrouper-vides]:not(.montrer-vides) > details.rangee-vide { display: none; }
@@ -3142,6 +3139,36 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 /* Direct : la période dit déjà « En direct » ; le titre du bandeau ne
    s'affiche qu'à l'arrêt ou en pause (« Arrêté », « En pause »). */
 .bp-nav .bpd-bandeau:not(.arrete) > .bpd-etat-l > .point-direct, .bp-nav .bpd-bandeau:not(.arrete) [data-bpd-titre] { display: none; }
+/* Fiche machine simplifiée (demande du 21/12, SPEC § 261) : onglets
+   collants sous le titre (ordinateur ; sur téléphone, le haut de l'écran
+   est déjà pris), mise à jour sur une ligne, tuiles, une section de
+   graphiques à la fois, blocs de Réglages repliés. */
+.onglets-collants { margin: 4px 0 14px; }
+.onglets-collants .onglets-machine { margin: 0; }
+@media (min-width: 641px) {
+  .onglets-collants { position: sticky; top: 0; z-index: 6; padding: 8px 0; background: var(--fond); }
+}
+.maj-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 14px; padding: 10px 16px; border: 1px solid var(--attention-trait); border-radius: var(--rayon, 12px); background: var(--attention-fond); }
+.maj-ligne.echec { border-color: var(--erreur); background: var(--erreur-fond); }
+.maj-ligne > b { color: var(--attention); } .maj-ligne.echec > b { color: var(--erreur); }
+.maj-ligne .maj-detail { flex: 1 1 260px; min-width: 0; }
+.maj-ligne form { display: flex; align-items: center; gap: 8px; margin: 0; }
+.maj-ligne > p { flex-basis: 100%; margin: 0; }
+.resume-vue .tuile b { font-size: 22px; }
+.graph-nav { margin: 0 0 14px; }
+.graph-quand { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.graph-quand .comparer-tout { margin-left: 0; }
+#courbes.une-section > details.rangee:not(.choisie) { display: none; }
+#courbes.une-section > details.rangee.choisie { display: block; }
+#courbes.une-section > details.rangee.choisie > summary { display: none; }
+#courbes.une-section > .sans-donnees-rangees { display: none; }
+details.bloc-parefeu > summary.pf-tete, details.bloc-mirador > summary.entete-mirador { margin-bottom: 0; }
+details.bloc-parefeu[open] > summary.pf-tete { margin-bottom: 12px; }
+details.bloc-mirador[open] > summary.entete-mirador { margin-bottom: 8px; }
+details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
+.bloc-parefeu .pf-lien { margin: 0 0 10px; font-size: 13px; }
+.autres-modeles { margin: 4px 0 12px; }
+.autres-modeles > summary { padding: 6px 0; color: var(--doux); font-size: 13.5px; cursor: pointer; }
 .bp-info { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; color: var(--doux); font-size: 13.5px; }
 .bp-info b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .bp-info .bp-progres { flex: 0 0 60px; margin-left: 4px; }
@@ -3264,6 +3291,8 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .bp-nav .segment a, .bp-nav .segment .grise { border: 1px solid var(--bord); border-radius: 999px; padding: 8px 14px; min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; background: var(--carte); white-space: nowrap; }
   .bp-nav .segment a.actif { border-color: var(--accent); }
   .bp-nav .segment a.bp-p-direct.actif { border-color: var(--erreur); }
+  /* Fiche machine : « Comparer » passe à la ligne au lieu d'être coupé (SPEC § 261). */
+  .bp-ligne > nav.graph-quand { flex-wrap: wrap; overflow: visible; }
   .page-bp .bp-site, .page-bp .bp-site select { width: 100%; }
   .bp-ct .bp-legende { display: none; } /* chaque carte dit déjà « Reçu » / « Envoyé » */
   .bpd-filtres input[type="search"] { flex: 1 1 100%; }
@@ -4119,12 +4148,7 @@ html[data-formes] .cal-el.silence { border-left-style: dashed; }
   /* 249.5 Informations de la machine en texte suivi (« maison · vm · lan · … »). */
   .bandeau-machine { display: block; line-height: 1.6; }
   .bandeau-machine > span + span::before { content: " · "; color: var(--pale); }
-  .a-faire-machine .pastille, .a-faire-machine a.pastille { min-height: 32px; padding: 3px 10px; font-size: 12.5px; white-space: normal; }
 }
-
-/* 249.5 Fiche machine : ligne « À faire » sous le nom. */
-.a-faire-machine { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
-.a-faire-machine:empty { display: none; }
 
 /* 249.6 « En attente » et « Masquées par une panne » repliés : une ligne
    grise, sans cadre ; dépliés : la carte habituelle. */
@@ -4267,8 +4291,6 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
   .cases-etat > a.case-etat b i { font-size: 12px; }
   .cases-etat > a.case-etat small { order: -1; font-size: 12.5px; color: var(--doux); }
   .cases-etat > a.case-etat .s, .cases-etat > a.case-etat .barre-etat { display: none; }
-  /* 252.3 Fiche machine : pastilles « à faire » plus petites (2 par ligne). */
-  .a-faire-machine .pastille, .a-faire-machine a.pastille { min-height: 28px; padding: 2px 9px; font-size: 12px; }
 }
 
 /* 252.5 Les cases de l'IPAM et du Schéma réseau portent le trait (kpi-erreur,

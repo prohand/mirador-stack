@@ -19804,3 +19804,108 @@ VM / UniFi / Conteneurs, `vue=conso`, volume en 24 h),
 `TestBandePassanteDirectPage` (onglets, site relié au formulaire, plus de
 filtre Type), `TestPrecalculBPPage`, `TestPagesOutilsEnAnglais`,
 `TestClesTraduites`. Captures sur la démo : ordinateur et téléphone.
+
+## 261. Fiche machine simplifiée (demande du 21/12) **[À valider]**
+
+Demande : après la page Bande passante, « d'autres pages à simplifier ? »
+→ la fiche machine d'abord. Maquette (captures de la démo) envoyée le
+21/12 ; réponse : oui aux onglets collants, à l'onglet « Graphiques » et
+aux tuiles ; retirer les pastilles sous le titre ; simplifier aussi
+« Réglages ».
+
+### 261.1 Ce qui gênait
+- Les onglets étaient poussés vers le bas par la mise à jour en échec,
+  les alertes et les notes.
+- « Vue d'ensemble » faisait environ 5 600 px : direct, processus, un
+  résumé des tâches (le même que dans « Système »), une 2e barre de
+  navigation (8 liens qui mélangeaient sections, un lien vers Réglages et
+  un lien vers Logs, 5 périodes, une case « Comparer »), puis toutes les
+  courbes à la suite.
+- Deux ou trois chiffres de couleur par onglet, sans explication
+  (« Système 2 1 », « Réglages 3 3 »).
+- Une ligne de pastilles « À faire » sous le titre, en double avec les onglets.
+- « Réglages » faisait environ 3 800 px (bloc « Surveillance et modèles »
+  ouvert, 18 modèles listés, pare-feu déplié).
+
+### 261.2 Ce qui change
+- **Onglets juste sous le titre**, collants sur ordinateur (bande pleine
+  largeur, `.onglets-collants`) ; pas collants au téléphone (le haut de
+  l'écran est déjà pris). **Un seul chiffre par onglet**, rouge s'il y a
+  un problème grave, orange sinon ; la bulle dit ce qu'il compte
+  (« 1 service en échec · 1 paquet de sécurité »).
+  - Vue d'ensemble : mise à jour en échec, problèmes matériels.
+  - Activité : alertes en cours (rouge si une est critique), coupures d'envoi.
+  - Système : services en échec, tâches en échec ou en retard, paquets de
+    sécurité, sauvegardes PBS en retard.
+  - Sondes et liens : sondes en échec. Trafic web : sources à corriger.
+  - Réglages : IPv6 joignable, éléments à valider, modèles détectés.
+- **Ligne « À faire » retirée** (pastilles sous le titre).
+- **Vue d'ensemble** : la mise à jour en attente ou en échec sur une
+  ligne (bouton à droite, explication en bulle) ; **tuiles** « Alertes en
+  cours », « Paquets », « Tâches planifiées », « À valider » (et « IPv6
+  globale » si elle semble joignable), chacune mène au bloc ; puis notes
+  (s'il y en a), matériel, « En ce moment », conteneurs gourmands. Le
+  résumé des tâches en double est retiré. **Processus repliés** par
+  défaut (choix retenu par le navigateur).
+- **Alertes** (en cours, prises en charge, masquées, en attente) : en
+  tête de l'onglet « Activité » (`id="alertes"`).
+- **Nouvel onglet « Graphiques »**, sur le modèle de la page Bande
+  passante : « Quoi » (une section à la fois : Ressources, Disques,
+  Réseau… ou « Tout »), « Quand » (1 h à 30 j, « Comparer avec la semaine
+  dernière »). Le choix de section est retenu par le navigateur ; une
+  section vide passe en pointillés une fois lue. Les liens « Surveillance
+  et modèles » et « Logs » quittent cette barre (Logs reste dans
+  « Activité »). Les liens de période ramènent sur l'onglet
+  (`?periode=24h#graphiques`). Zone des courbes : `id="courbes"` (le nom
+  `graphiques` est celui de l'onglet ; sinon le navigateur défilait
+  jusqu'aux courbes et cachait « Quoi / Quand »).
+- **Réglages** : ce qui demande une action d'abord, chaque bloc replié
+  avec son état dans le titre, ouvert d'office s'il y a quelque chose à
+  faire :
+  - refus d'envoi du token (message, en tête) ;
+  - « À surveiller sur cette machine » (ouvert s'il y a à valider) ;
+  - « Modèles de surveillance » (ouvert si un modèle est détecté) : seuls
+    les modèles cochés, du groupe ou détectés sont en clair ; les autres
+    dans « Autres modèles du catalogue (N) », replié, dans le même
+    formulaire ;
+  - « Pare-feu » (ouvert si un conseil est affiché), « IPv6 globale »
+    (ouvert si joignable ou inconnue), « mirador sur cette machine »
+    (versions dans le titre), trafic web, notes, détails, modifier.
+  - Le bloc qui enveloppait « Surveillance et modèles » disparaît ; les
+    liens « à valider » des pages Machines et Accueil mènent à
+    `#surveillance`.
+
+### 261.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Chiffres et tuiles calculés à partir des blocs déjà lus | aucune requête de plus (boucles sur quelques éléments) |
+| Une section de graphiques à la fois, côté navigateur | changement instantané, sans recharger la page ; les courbes d'une section cachée ne sont pas demandées (moins de requêtes qu'avec tout ouvert) |
+| Choix de section retenu par le navigateur (localStorage) | rien côté serveur ; même principe que l'onglet retenu |
+| Blocs de Réglages en `<details>` | page plus courte, rien à charger ; ouverts d'office quand il y a à faire |
+| Modèles inutilisés dans le même formulaire | les cases repliées restent envoyées : « Enregistrer » ne change pas |
+
+- Mesures (démo, pve1, ordinateur 1400 px) : hauteur de « Vue
+  d'ensemble » 5 641 → 1 120 px ; « Réglages » 3 812 → 2 292 px (avec 3
+  éléments à valider et 3 modèles détectés, donc deux blocs ouverts) ;
+  « Graphiques » (Ressources) 1 749 px. Page servie en 10 à 14 ms. HTML
+  93 108 → 93 711 octets. À l'ouverture de « Graphiques » : 6 requêtes
+  de courbes (≈ 20 Ko), celles de la section affichée seulement. CSS
+  +1,7 Ko (+0,4 Ko compressé), JS +1,3 Ko (+0,4 Ko compressé). Aucune
+  mémoire en plus côté serveur.
+
+### 261.4 Menaces
+- Rien de nouveau : mêmes données, mêmes droits ; les bulles des
+  chiffres et les tuiles sont du texte échappé par le gabarit. Aucun
+  formulaire ajouté ni changé (mêmes actions, mêmes champs, même code
+  2FA). Aucune commande vers les agents.
+
+### 261.5 Tests
+`TestOngletsMachineUnChiffre` (somme, couleur, bulle par onglet),
+`TestResumeVueMachine` (tuiles et blocs visés), `TestFicheMachineSimplifiee`
+(onglets avant tout bloc, plus de ligne « À faire », « Quoi / Quand »,
+liens de période, modèles repliés), tests existants mis à jour
+(`TestNotesMachine`, `TestBlocIPv6`, `TestBlocsServicesEtPaquets`,
+`TestFichePBS`, `TestCoupuresFicheMachine`, `TestTraficWebPagesRangees`,
+`TestPageMachineRessources`, `TestAValiderAgentsSeulement250`,
+`TestMachineEnAnglais`), `TestClesTraduites`. Captures sur la démo :
+ordinateur et téléphone.

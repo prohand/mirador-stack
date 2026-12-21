@@ -276,7 +276,7 @@ func TestTraficWebPagesRangees(t *testing.T) {
 	// web1 : une source à corriger, lien vers sa carte.
 	ancre := ancreSourceTW(idWeb1, "fichier:/var/log/nginx/access.log")
 	_, corps, _ = b.get(cl, "/machines/web1")
-	for _, a := range []string{`data-onglet="web"`, `title="sources à corriger">1</span>`, `href="/web-traffic/sources?machine=web1#` + ancre + `"`} {
+	for _, a := range []string{`data-onglet="web"`, `title="1 source à corriger">1</span>`, `href="/web-traffic/sources?machine=web1#` + ancre + `"`} {
 		if !strings.Contains(corps, a) {
 			t.Errorf("machine web1 : %q absent", a)
 		}

@@ -148,7 +148,7 @@ func TestBlocsServicesEtPaquets(t *testing.T) {
 	}
 	if i := strings.Index(corps, `data-onglet="systeme">Système`); i < 0 {
 		t.Error("onglet « Système » absent")
-	} else if lien := corps[i : i+strings.Index(corps[i:], "</a>")]; !strings.Contains(lien, `title="paquets de sécurité">1<`) {
+	} else if lien := corps[i : i+strings.Index(corps[i:], "</a>")]; !strings.Contains(lien, `1 paquet de sécurité">2<`) {
 		t.Errorf("onglet « Système » sans la pastille des paquets de sécurité : %s", lien)
 	}
 	if !strings.Contains(corps, `data-onglets-panneaux="machine"`) {

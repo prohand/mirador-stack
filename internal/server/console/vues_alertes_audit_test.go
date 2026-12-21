@@ -284,7 +284,7 @@ func TestPageMachineRessources(t *testing.T) {
 	// (« Démarrée depuis » n'y est plus : déjà dans le bandeau).
 	for _, attendu := range []string{`id="maintenant"`, `<b class="v-erreur" data-direct-val="cpu">95 %</b>`, "seuil 80 %", "1 cœurs",
 		`data-direct-val="mem">50 %</b>`, "3,7 Go / 7,5 Go", `<small>Disque le plus plein</small> <b data-direct-val="plein">80 %</b> <span class="jauge attention">`, "pas de swap",
-		"moyenne des 5 dernières minutes", `data-regrouper-vides`, `href="#surveillance-modeles"`} {
+		"moyenne des 5 dernières minutes", `data-regrouper-vides`, `data-sections-graph`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page machine : %q absent", attendu)
 		}
@@ -292,8 +292,10 @@ func TestPageMachineRessources(t *testing.T) {
 	if strings.Contains(corps, "<small>Démarrée depuis</small>") || strings.Contains(corps, `data-direct-courbe`) {
 		t.Error("« Démarrée depuis » ou courbe en direct sans direct")
 	}
-	if g, s := strings.Index(corps, `id="graphiques"`), strings.Index(corps, `id="surveillance-modeles"`); g < 0 || s < 0 || g > s {
-		t.Error("graphiques pas avant la surveillance")
+	// Onglet « Graphiques » (SPEC § 261) : les courbes, avant les Réglages.
+	if g, s := strings.Index(corps, `id="courbes"`), strings.Index(corps, `id="surveillance"`); g < 0 || s < 0 || g > s ||
+		g < strings.Index(corps, `data-panneau-onglet="graphiques"`) {
+		t.Error("graphiques hors de leur onglet, ou après la surveillance")
 	}
 	_, js, _ := b.get(c, "/data/chart?instance=web1&panneau=1.0&periode=6h&tableau=serveurs-linux")
 	if !strings.Contains(js, `"seuil":80`) {

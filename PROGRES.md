@@ -4138,6 +4138,22 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures : page 1,2 à 5 ms ; CSS +0,2 Ko compressé ; une lecture SQLite
   de plus par minute au plus (nombre d'adresses). Objectifs inchangés ✅.
 
+## Fiche machine simplifiée (SPEC § 261) **[À valider]**
+
+- Onglets juste sous le titre, collants (ordinateur) ; un seul chiffre par
+  onglet, avec une bulle qui dit ce qu'il compte. Ligne « À faire » retirée.
+- Vue d'ensemble : mise à jour sur une ligne, tuiles (alertes, paquets,
+  tâches, à valider) qui mènent au bon bloc, processus repliés ; résumé
+  des tâches en double retiré. Alertes en tête de « Activité ».
+- Nouvel onglet « Graphiques » : « Quoi » (une section à la fois, ou
+  tout) et « Quand » (période, comparer).
+- Réglages : blocs repliés avec leur état, ouverts d'office quand il y a
+  à faire ; modèles inutilisés repliés.
+- Mesures (démo) : Vue d'ensemble 5 641 → 1 120 px, Réglages 3 812 →
+  2 292 px ; page 10 à 14 ms ; seules les courbes de la section affichée
+  sont demandées ; CSS + JS +0,8 Ko compressés ; aucune mémoire en plus.
+  Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

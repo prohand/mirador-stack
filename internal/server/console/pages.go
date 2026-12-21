@@ -925,6 +925,10 @@ type donneesMachine struct {
 	Notes       flotte.Notes // notes libres (SPEC § 248.1)
 	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
 	ResumeSysteme []tuileSysteme
+	// Onglets : un chiffre par onglet, avec sa bulle ; ResumeVue : tuiles en
+	// tête de « Vue d'ensemble » (SPEC § 261).
+	Onglets   ongletsMachine
+	ResumeVue []tuileSysteme
 	// Frise : 7 jours d'activité sur une ligne (SPEC § 248.4).
 	Frise *friseMachine
 	// Inventaire : matériel et système lus par l'agent (SPEC § 248.3).
@@ -1205,6 +1209,10 @@ func (c *Console) pageMachine(q *req) {
 			}
 		}
 	}
+	// Chiffres des onglets et tuiles de « Vue d'ensemble » (SPEC § 261) :
+	// calculés une fois tous les blocs lus.
+	d.Onglets = ongletsMachineL(&d, q.l)
+	d.ResumeVue = resumeVueL(&d, q.l)
 	c.rendre(q, "machine", m.Nom, "machines", d)
 }
 

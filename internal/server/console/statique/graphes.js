@@ -169,6 +169,10 @@ var mettre = function (t) {
         var cartes = d.querySelectorAll(".panneaux > .carte");
         var vide = cartes.length > 0 && Array.prototype.every.call(cartes, function (c) { return c.classList.contains("panneau-vide"); });
         d.classList.toggle("rangee-vide", vide);
+        // Lien « Quoi » de la section (fiche machine, SPEC § 261) : en pointillé.
+        document.querySelectorAll("[data-section]").forEach(function (l) {
+          if (l.getAttribute("data-section") === d.id) { l.classList.toggle("bp-vide", vide); }
+        });
         if (vide) { var h = d.querySelector("summary"); if (h && h.textContent.trim()) { noms.push(h.textContent.trim()); } }
       });
       var ligne = zone.querySelector(":scope > .sans-donnees-rangees");

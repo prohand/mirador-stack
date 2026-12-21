@@ -39,7 +39,7 @@ func TestFichePBS(t *testing.T) {
 	_, corps, _ := b.get(cl, "/machines/pbs")
 	for _, attendu := range []string{`id="pbs"`, "Proxmox Backup Server", "1 en retard", "3,0 To utilisés sur 4,0 To", "largeur-75",
 		"<strong>vm/100</strong> <span class=\"doux\">web</span>", "dns interne", "espace de noms prod", "ancienne (groupe abandonné ?)",
-		`title="sauvegardes PBS en retard">1</span>`} {
+		`title="1 sauvegarde PBS en retard">1</span>`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("fiche PBS : %q absent", attendu)
 		}
