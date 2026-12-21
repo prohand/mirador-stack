@@ -4263,7 +4263,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   CSS +0,3 Ko, JS +0,4 Ko compressés ; aucune mémoire en plus. Objectifs
   inchangés ✅.
 
-## Page Intégrations simplifiée (SPEC § 271) **[À valider]**
+## Page Intégrations simplifiée (SPEC § 271) **[Validé le 21/12]**
 
 - Phrase et quatre cases retirées : info-bulle du titre, nombres dans les
   onglets (point de couleur sur « À regarder »).

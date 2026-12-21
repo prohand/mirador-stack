@@ -20549,7 +20549,7 @@ cartes, schéma replié, pastilles et cases absentes) ;
 remis sur « Tous », ligne visible et surlignée), « pas utilisés » cachés
 par le filtre ; ordinateur et téléphone, aucune erreur JavaScript.
 
-## 271. Page Intégrations simplifiée (demande du 21/12) **[À valider]**
+## 271. Page Intégrations simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe à la page suivante » après la validation de § 270.
 Intégrations : 3 513 px (6 058 px sur téléphone). Captures, maquette et
