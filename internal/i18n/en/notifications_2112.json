@@ -1,0 +1,21 @@
+{
+  "Ajouter un canal": "Add a channel",
+  "Aucun canal réglé : rien ne peut partir.": "No channel set up: nothing can be sent.",
+  "Avancé : regroupement, escalade au secours, extraits de logs": "Advanced: grouping, escalation to backup, log excerpts",
+  "Bascule : panne après": "Failover: down after",
+  "Défauts : critique 10 s, rappel 2 h, avec son ; avertissement et info 30 s, rappel 12 h.": "Defaults: critical 10 s, reminder 2 h, with sound; warning and info 30 s, reminder 12 h.",
+  "Pour commencer": "To get started",
+  "Un service externe (Healthchecks, Uptime Kuma…) vous prévient si mirador s'arrête : mirador ne peut pas le dire lui-même.": "An external service (Healthchecks, Uptime Kuma…) warns you if mirador stops: mirador cannot say so itself.",
+  "chaque": "every",
+  "mirador surveillé de l'extérieur (heartbeat)": "mirador watched from outside (heartbeat)",
+  "retour après": "back after",
+  "régler un canal ci-dessous": "set up a channel below",
+  "réussite(s)": "success(es)",
+  "si le principal tombe, rien ne part": "if the primary fails, nothing is sent",
+  "sur le canal principal (%s)": "on the primary channel (%s)",
+  "un seul suffit ; le secours prend le relais si le principal tombe": "one is enough; the backup takes over if the primary fails",
+  "vérifications, adresses privées": "checks, private addresses",
+  "« Activer l'envoi » (en haut de cette carte)": "“Enable sending” (top of this card)",
+  "« Regrouper pendant » : écart minimum entre deux messages d'un même groupe (défaut 5 min). Escalade : alerte pas prise en charge après ce délai, aussi envoyée au canal de secours (une fois).": "“Group for”: minimum gap between two messages of the same group (default 5 min). Escalation: alert not taken in charge after this delay, also sent to the backup channel (once).",
+  "« Tester » ce canal": "“Test” this channel"
+}

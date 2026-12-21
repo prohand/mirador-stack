@@ -1,0 +1,37 @@
+{{define "contenu"}}{{$d := .D}}{{$q := .D.Quoi}}
+{{/* Ajouter une sonde (SPEC § 264) : même plan que « Ajouter une machine » (machines-ajouter.html). */}}
+<div class="titre-page"><div><h1>{{t "Ajouter une sonde"}}</h1></div></div>
+<ol class="etapes-ajout" aria-label="{{t "Étapes"}}">
+<li class="fait">{{t "Quoi ?"}}</li><li class="actif" aria-current="step">{{t "Réglages"}}</li><li>{{t "Premier essai"}}</li></ol>
+
+<h2 class="titre-section">{{t "1. Quoi ?"}}</h2>
+<nav class="grille choix-ajout choix-sonde" aria-label="{{t "Ce que l'on surveille"}}">
+<a class="carte lien-carte{{if eq $q "machine"}} choisi{{end}}"{{if eq $q "machine"}} aria-current="page"{{end}} href="/probes?quoi=machine#ajouter"><span class="pastille info">{{t "Le plus simple"}}</span><h3>{{t "Depuis une machine"}}</h3><p>{{t "Ses adresses (ping) et ses ports ouverts, trouvés par l'agent : à cocher."}}</p></a>
+<a class="carte lien-carte{{if eq $q "http"}} choisi{{end}}"{{if eq $q "http"}} aria-current="page"{{end}} href="/probes?quoi=http#ajouter"><h3>{{t "Page web"}}</h3><p>{{t "HTTP(S) : la page répond, avec le bon code et le bon texte ; certificat."}}</p></a>
+<a class="carte lien-carte{{if eq $q "tcp"}} choisi{{end}}"{{if eq $q "tcp"}} aria-current="page"{{end}} href="/probes?quoi=tcp#ajouter"><h3>{{t "Port TCP"}}</h3><p>{{t "Le port est ouvert : SSH, base de données, imprimante…"}}</p></a>
+<a class="carte lien-carte{{if eq $q "ping"}} choisi{{end}}"{{if eq $q "ping"}} aria-current="page"{{end}} href="/probes?quoi=ping#ajouter"><h3>{{t "Ping"}}</h3><p>{{t "La machine ou l'appareil répond."}}</p></a>
+<a class="carte lien-carte{{if eq $q "dns"}} choisi{{end}}"{{if eq $q "dns"}} aria-current="page"{{end}} href="/probes?quoi=dns#ajouter"><h3>DNS</h3><p>{{t "Le serveur DNS répond, avec la bonne adresse."}}</p></a>
+</nav>
+
+{{if eq $q "machine"}}
+{{/* --- Depuis une machine : ses adresses et ports proposés, à cocher --- */}}
+<section class="carte" id="ajouter">
+<h2>{{t "2. Choisir la machine"}}</h2>
+{{if .D.Ajout.Machines}}<form method="get" action="/probes#ajouter" class="ligne"><input type="hidden" name="quoi" value="machine"><label>{{t "Machine"}} <select name="ajouter" data-envoi-auto required><option value="">— {{t "choisir"}} —</option>{{range .D.Ajout.Machines}}<option{{if eq . $d.Ajout.Choisie}} selected{{end}}>{{.}}</option>{{end}}</select></label><button class="secondaire">{{t "Voir ses adresses et ports"}}</button></form>
+{{with .D.Ajout.Bloc}}<p class="sous">{{t "Machine"}} <a href="/machines/{{.Machine}}#sondes">{{.Machine}}</a>{{if .Sondes}}{{tf " : %d sonde(s) déjà" (len .Sondes)}}{{end}}. {{t "Ping et sondes proposées d'après ce que l'agent a trouvé."}} {{template "plus" "aide.md#sondes"}}</p>
+{{template "form-sondes-machine" (dict "S" . "CSRF" $.CSRF "Retour" "sondes")}}{{else}}<p class="vide">{{t "Choisir une machine : ses adresses (ping) et ses ports ouverts (HTTPS, HTTP, SSH…) sont proposés, à cocher."}}</p>{{end}}
+{{else}}<p class="vide">{{t "Aucune machine avec agent pour l'instant : choisir un autre type ci-dessus, ou"}} <a href="/machines/add">{{t "ajouter d'abord une machine"}}</a>.</p>{{end}}
+</section>
+
+{{else}}
+{{/* --- Page web, port TCP, ping, DNS : les seuls champs de ce type --- */}}
+<section class="carte" id="ajouter">
+<h2>{{if eq $q "http"}}{{t "2. Réglages de la page web"}}{{else if eq $q "tcp"}}{{t "2. Réglages du port TCP"}}{{else if eq $q "ping"}}{{t "2. Réglages du ping"}}{{else}}{{t "2. Réglages du DNS"}}{{end}}</h2>
+<form method="post" action="/probes">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ajouter">
+{{template "champs-sonde" (dict "S" .D.Nouvelle "Depuis" .D.Depuis "Toutes" .D.Toutes "Fixe" true)}}
+<div class="ligne">{{template "code2fa"}}<button data-code>{{t "Ajouter la sonde"}}</button></div>
+</form>
+<p class="aide"><small class="aide">{{t "Depuis le serveur : adresses locales et privées refusées (le serveur ne se sonde pas lui-même). Depuis un collecteur : il faut une version du collecteur qui connaît les sondes (sinon elles sont ignorées)."}}{{if eq $q "ping"}} {{t "Ping : autorisé sans droits par le réglage"}} <code>net.ipv4.ping_group_range</code> {{t "(ouvert par défaut sur Debian et Ubuntu récents)."}}{{end}} {{template "plus" "aide.md#sondes"}}</small></p>
+</section>
+{{end}}
+{{end}}

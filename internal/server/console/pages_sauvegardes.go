@@ -196,6 +196,10 @@ type vueSauvegardes struct {
 	// Liens des onglets (filtres gardés).
 	LienToutes, LienProbleme, LienTousSites string
 	NbProbleme                              int // lignes hors OK (onglet)
+	// Page simplifiée (SPEC § 263) : 4 tuiles et des onglets.
+	NbTotal                    int // lignes avant filtres (tuile « À jour »)
+	DetailRegarder, DetailSans string
+	Onglets                    ongletsSauv
 }
 
 // --- Réglage de la couverture -------------------------------------------------
@@ -836,6 +840,8 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 		d.Copies = append(d.Copies, l)
 	}
 	d.NbProbleme = d.NbEchec + d.NbRetard + d.NbAttention
+	d.NbTotal = len(toutes)
+	tuilesSauvL(&d, q.l)
 	d.LienToutes, d.LienProbleme = lienSauvegardes(false, d.Site, d.Q), lienSauvegardes(true, d.Site, d.Q)
 	d.LienTousSites = lienSauvegardes(d.Probleme, "", d.Q)
 	for i := range d.Sites {
@@ -1153,7 +1159,17 @@ func (c *Console) postVueSauvegardes(q *req) {
 	default:
 		err = errors.New("action inconnue")
 	}
-	c.retour(q, "/backups", err, msg)
+	// Retour sur l'onglet de l'action (SPEC § 263) : l'ancre ouvre l'onglet.
+	vers := "/backups"
+	switch f.Get("action") {
+	case "mots", "couverture":
+		vers = "/backups#reglages"
+	case "exclure_machine", "reintegrer_machine", "manuelle_machine", "manuelle_faite", "manuelle_retirer":
+		vers = "/backups#couverture"
+	case "ignorer_proposee", "reprendre_proposee":
+		vers = "/backups#proposees"
+	}
+	c.retour(q, vers, err, msg)
 }
 
 // lienSauvegardes : adresse de la page avec un filtre changé (gabarit).

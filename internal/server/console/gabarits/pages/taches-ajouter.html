@@ -1,0 +1,38 @@
+{{define "contenu"}}{{$d := .D}}{{$q := .D.Quoi}}
+{{/* Ajouter une tâche (SPEC § 266) : même plan que « Ajouter une machine » et « Ajouter une sonde ». */}}
+<div class="titre-page"><div><h1>{{t "Ajouter une tâche"}}</h1></div></div>
+<ol class="etapes-ajout" aria-label="{{t "Étapes"}}">
+<li class="fait">{{t "Quoi ?"}}</li>{{if eq $q "detectee"}}<li class="actif" aria-current="step">{{t "Suivre"}}</li>{{else}}<li class="{{if $d.Nouveau}}fait{{else}}actif{{end}}"{{if not $d.Nouveau}} aria-current="step"{{end}}>{{t "Réglages"}}</li><li{{if $d.Nouveau}} class="actif" aria-current="step"{{end}}>{{t "Adresse à coller"}}</li>{{end}}</ol>
+
+<h2 class="titre-section">{{t "1. Quoi ?"}}</h2>
+<nav class="grille choix-ajout choix-tache" aria-label="{{t "Quelle tâche"}}">
+<a class="carte lien-carte{{if eq $q "detectee"}} choisi{{end}}"{{if eq $q "detectee"}} aria-current="page"{{end}} href="/tasks?quoi=detectee#ajouter"><span class="pastille info">{{t "Le plus simple"}}</span><h3>{{t "Détectée sur une machine"}}</h3><p>{{t "Timer systemd, conteneur ponctuel, sauvegarde Proxmox : l'agent la voit déjà, il suffit de la suivre."}}{{with $d.Detectees}} <b>{{tf "%d à suivre." (len .)}}</b>{{end}}</p></a>
+<a class="carte lien-carte{{if eq $q "curl"}} choisi{{end}}"{{if eq $q "curl"}} aria-current="page"{{end}} href="/tasks?quoi=curl#ajouter"><h3>{{t "Signal par curl"}}</h3><p>{{t "Cron classique, NAS Synology, machine sans agent, service externe : la tâche appelle une adresse en fin de course."}}</p></a>
+</nav>
+
+{{if eq $q "detectee"}}
+<section class="carte" id="ajouter">
+<h2>{{t "2. Choisir la tâche à suivre"}}</h2>
+{{if $d.Detectees}}<p class="sous">{{t "Les échecs d'abord. « Suivre » : une alerte si elle ne tourne pas à temps ou échoue."}}</p>
+{{template "table-detectees" (dict "L" $d.Detectees "Admin" $.Admin "CSRF" $.CSRF)}}
+{{else}}<p class="vide">{{t "Rien de nouveau détecté : toutes les tâches vues par les agents sont déjà suivies (agent 0.4 ou plus ; les sauvegardes Proxmox demandent l'assistant root à jour)."}} <a href="/tasks?quoi=curl#ajouter">{{t "Signal par curl"}}</a></p>{{end}}
+{{if $d.DuSysteme}}<details><summary>{{tf "Tâches du système (%d) : mises à jour apt, logrotate, fstrim…" (len $d.DuSysteme)}}</summary>
+{{template "table-detectees" (dict "L" $d.DuSysteme "Admin" $.Admin "CSRF" $.CSRF)}}</details>{{end}}
+</section>
+
+{{else if $d.Nouveau}}
+{{template "adresse-ping" $d.Nouveau}}
+<p><a class="bouton" href="/tasks">{{t "Voir les tâches"}}</a> <a class="bouton secondaire" href="/tasks?quoi=curl#ajouter">{{t "Ajouter une autre tâche"}}</a></p>
+
+{{else}}
+<section class="carte" id="ajouter">
+<h2>{{t "2. Réglages"}}</h2>
+<form method="post" action="/tasks" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="creer">
+<div class="ligne"><label>{{t "Nom"}} <input name="nom" required maxlength="100" value="{{$d.Saisie.Nom}}" placeholder="{{t "Sauvegarde NAS (Hyper Backup)"}}" size="30" autofocus></label>
+<label>{{t "Machine liée"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{range $d.Machines}}<option{{if eq . $d.Saisie.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label></div>
+{{template "reglages-tache" (dict "T" $d.Saisie "Options" true)}}
+<div class="ligne">{{template "code2fa"}}<button data-code>{{t "Créer et afficher l'adresse"}}</button></div></form>
+<p class="aide"><small class="aide">{{t "L'étape suivante donne l'adresse à appeler (curl) à la fin de la tâche. Elle ne fait qu'une chose : noter « la tâche a tourné »."}}</small></p>
+</section>
+{{end}}
+{{end}}

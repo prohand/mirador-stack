@@ -10,41 +10,47 @@
 <label>{{tf "Texte (%d caractères au plus)" .D.NotesMax}} <textarea name="notes" rows="5" maxlength="{{.D.NotesMax}}" spellcheck="true">{{with index .Saisie "notes"}}{{.}}{{else}}{{$n.Texte}}{{end}}</textarea></label>
 <div class="ligne"><button class="secondaire">{{t "Enregistrer les notes"}}</button></div></form>{{end}}
 </details>{{end}}
+{{/* Chiffre d'un onglet (SPEC § 261) : la bulle dit ce qu'il compte. */}}
+{{/* Une ligne du tableau des modèles (SPEC § 261) : C (la case), Admin, Groupe, Nom (la machine). */}}
+{{define "case-modele"}}<tr><td><label class="case"><input type="checkbox" name="m" value="{{.C.M.Nom}}" {{if or .C.Coche .C.Detecte}}checked{{end}} {{if not .Admin}}disabled{{end}}> <strong>{{t .C.M.Titre}}</strong></label></td>
+<td>{{if .C.DuGroupe}}<span class="pastille">{{tf "Du groupe %s" .Groupe}}</span>{{end}}{{if .C.Detecte}}<span class="pastille attention" title="{{t "Détecté sur la machine : coché d'office, appliqué à l'enregistrement ; décoché, il ne sera plus proposé"}}">{{t "★ Détecté · à enregistrer"}}</span>{{end}}{{if .C.Auto}}<span class="pastille" title="{{t "Appliqué automatiquement (détection)"}}">{{t "Auto"}}</span>{{end}}{{if .C.Ignore}}<span class="pastille sous" title="{{t "Laissé de côté pour cette machine"}}">{{t "Ignoré"}}</span>{{end}}</td>
+<td><small class="sous">{{t .C.M.Description}}</small></td>
+<td>{{if .C.Seuils}}<a href="/machines/{{.Nom}}/templates/{{.C.M.Nom}}">{{t "Réglages…"}}</a>{{end}}{{if .C.AVide}} <span class="pastille attention" title="{{t "Aucune adresse, aucun fichier… : rien n'est testé"}}">{{t "À remplir"}}</span>{{end}}</td></tr>{{end}}
 {{define "contenu"}}{{/* Traduction (SPEC § 159) : un attribut qui contient une valeur
      (title, aria-label, data-confirmer) reçoit son texte préparé dans une
      variable $tfN juste avant la balise. */}}
 {{$m := .D.M}}
 <div class="titre-page titre-machine"><div>
 <h1>{{$m.Nom}} {{if $m.Muette}}<span class="pastille erreur">{{t "Muette"}}</span>{{else if egal $m.Statut "approuvee"}}<span class="pastille ok">{{t "En ligne"}}</span>{{end}} {{if not (egal $m.Statut "approuvee")}}<span class="pastille attention">{{$m.Statut}}</span>{{end}}</h1>
-{{/* Ligne « À faire » (SPEC § 249.5) : ce qui demande une action, séparé du nom et des informations. */}}{{$pq := false}}{{with .D.Identite}}{{if or (gt .Paquets 0) .Redemarrage}}{{$pq = true}}{{end}}{{end}}{{if or .D.Alertes $pq (and .D.IPv6 .D.IPv6.Ouverte) (and .D.Agent (or .D.Surv.NbAValider .D.Modeles.Proposes))}}<p class="a-faire-machine">{{if .D.Alertes}} <span class="pastille erreur">{{len .D.Alertes}} {{accord (len .D.Alertes) "alerte(s)"}}</span>{{end}}{{with .D.IPv6}}{{if .Ouverte}} <a class="pastille erreur" href="#ipv6">{{t "IPv6 joignable ?"}}</a>{{end}}{{end}}{{if .D.Agent}}{{if .D.Surv.NbAValider}} <a class="pastille attention" href="#surveillance" title="{{t "L'agent a trouvé quelque chose de nouveau à surveiller"}}">{{.D.Surv.NbAValider}} {{t "à valider"}}</a>{{end}}{{if .D.Modeles.Proposes}} <a class="pastille attention" href="#modeles" title="{{t "Modèles détectés sur la machine"}}">{{.D.Modeles.Proposes}} {{accord .D.Modeles.Proposes "modèle(s) détecté(s)"}}</a>{{end}}{{end}} {{with .D.Identite}}{{if gt .Paquets 0}}<span class="pastille {{if .PaquetsSecurite}}attention{{end}}"><span>{{.Paquets}} {{if gt .Paquets 1}}<span class="masque-tel">{{t "paquets à mettre à jour"}}</span><span class="seul-tel">{{t "paquets"}}</span>{{else}}<span class="masque-tel">{{t "paquet à mettre à jour"}}</span><span class="seul-tel">{{t "paquet"}}</span>{{end}}{{if .PaquetsSecurite}}{{tf ", dont %d de sécurité" .PaquetsSecurite}}{{end}}</span></span>{{end}}{{if .Redemarrage}}<span class="pastille attention"><span class="masque-tel">{{t "Redémarrage nécessaire"}}</span><span class="seul-tel">{{t "À redémarrer"}}</span></span>{{end}}{{end}}</p>{{end}}
 <p class="bandeau-machine"><span>{{$m.Site}}{{if $m.Env}} · {{$m.Env}}{{end}}{{if $m.Groupe}} · {{$m.Groupe}}{{end}}</span>{{with .D.Identite}}{{with .Modele}}<span><a href="#inventaire">{{.}}</a></span>{{end}}{{if .Noyau}}<span>{{.Noyau}}</span>{{end}}{{if .Coeurs}}<span>{{.Coeurs}}{{if .Memoire}} · {{.Memoire}}{{end}}</span>{{end}}{{if .Allumee}}<span>{{tf "Allumée depuis %s" .Allumee}}</span>{{end}}{{if eq .Paquets 0}}<span>{{t "Paquets à jour"}}</span>{{end}}{{end}}{{if $m.Version}}<span>{{if eq $m.Type "collecteur"}}{{tf "Collecteur %s" $m.Version}}{{else}}{{tf "Agent %s" $m.Version}}{{end}}</span>{{end}}{{with .D.Identite}}{{if .Intervalle}}<span>{{tf "Métriques toutes les %s" .Intervalle}}{{if $.Admin}} · <a href="{{.LienIntervalle}}" title="{{t "Intervalle réglable pour cette machine (10 s à 5 min)"}}">{{t "changer"}}</a>{{end}}</span>{{end}}{{end}}<span>{{tf "Vue %s" (depuisS $m.VuLe)}}</span></p>
 </div>{{if or (and .D.Agent .D.Modeles.Principal) .D.Precedente .D.Suivante}}<div class="actions">{{if and .D.Agent .D.Modeles.Principal}}<a class="bouton secondaire" href="/machines/{{$m.Nom}}/templates/{{.D.Modeles.Principal}}" title="{{t "CPU, mémoire, disque, réseau… pour cette machine seulement"}}">{{t "Seuils d'alerte"}}</a>{{end}}
 {{/* Machine précédente / suivante (SPEC § 227.7) : touches K et J. */}}{{if or .D.Precedente .D.Suivante}}<nav class="voisines" aria-label="{{t "Autres machines"}}">{{with .D.Precedente}}{{$ti := (tf "Machine précédente : %s (touche K)" .)}}{{$al := (tf "Machine précédente : %s" .)}}<a class="bouton secondaire" rel="prev" href="{{lienMachine .}}" title="{{$ti}}" aria-label="{{$al}}">‹</a>{{else}}<span class="bouton secondaire inactif" aria-hidden="true">‹</span>{{end}}{{with .D.Suivante}}{{$ti := (tf "Machine suivante : %s (touche J)" .)}}{{$al := (tf "Machine suivante : %s" .)}}<a class="bouton secondaire" rel="next" href="{{lienMachine .}}" title="{{$ti}}" aria-label="{{$al}}">›</a>{{else}}<span class="bouton secondaire inactif" aria-hidden="true">›</span>{{end}}</nav>{{end}}</div>{{end}}</div>
-{{if .D.Alertes}}<section class="carte"><h2>{{t "Alertes en cours"}}</h2>{{template "liste-alertes" .D.Alertes}}</section>{{end}}
-{{template "liste-prises" (dict "L" .D.Prises "Admin" .Admin "CSRF" .CSRF "Retour" (print "/machines/" .D.M.Nom))}}
-{{template "liste-masquees" .D.Masquees}}
-{{template "liste-attente" .D.Attente}}
-{{with .D.Maj}}{{if .Afficher}}<section class="carte{{if .Echec}} bloc-maj-echec{{end}}" id="maj">
-<div class="entete-carte"><div><h2>{{if .Echec}}{{t "Mise à jour en échec"}}{{else}}{{t "Mise à jour en attente"}}{{end}}</h2>
-<p class="sous">{{t "Version actuelle"}} <strong>{{.Actuelle}}</strong>{{if .Cible}} · {{t "version assignée"}} <strong>{{.Cible}}</strong>{{end}}.{{if .DemandeRecente}} {{tf "Demandée %s : fenêtre horaire ignorée pendant 24 h." (depuisS .DemandeeLe)}}{{end}}</p></div></div>
-{{if .Echec}}<p class="message erreur">{{.Echec}}</p>{{end}}
-{{if and .Echec (not .Capable)}}<p class="sous">{{tf "Cet agent (%s) ne sait pas encore retenter une version déjà en échec. Une fois, sur la machine :" .Actuelle}} <code>sudo rm {{.FichierEchec}}</code>{{t ", puis le bouton ci-dessous. Les agents à jour le font tout seuls."}}</p>{{end}}
-{{if $.Admin}}<form method="post" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="maj_forcer">{{template "code2fa"}}<button>{{if .Echec}}{{t "Réessayer la mise à jour"}}{{else}}{{t "Mettre à jour maintenant"}}{{end}}</button></form>
-<p class="sous">{{t "L'agent installe la version assignée tout de suite, sans attendre la fenêtre horaire : même vérification de la signature, retour automatique à la version actuelle si la nouvelle ne répond pas."}}</p>{{end}}
-</section>{{end}}{{end}}
-{{/* Onglets (retour du 19/11 : « tout est mélangé », SPEC § 66). Sans
-     JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
-{{if .D.Notes.Texte}}{{template "bloc-notes" .}}{{end}}
-<nav class="onglets onglets-machine" data-onglets-panneaux="machine" aria-label="{{t "Parties de la page"}}">
+{{/* Onglets juste sous le titre, collants (demande du 21/12, SPEC § 261) :
+     un seul chiffre par onglet, sa bulle dit ce qu'il compte. Sans
+     JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}{{$o := .D.Onglets}}
+<div class="onglets-collants"><nav class="onglets onglets-machine" data-onglets-panneaux="machine" aria-label="{{t "Parties de la page"}}">
 {{/* Collecteur : « Collecte » d'abord (son rôle), puis sa machine. */}}{{if .D.Collecteur}}<a href="#collecte" data-onglet="collecte">{{t "Collecte"}}</a>{{end}}
-{{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches .D.Materiel}}<a href="#vue" data-onglet="vue">{{if .D.Collecteur}}{{t "Machine"}}{{else}}{{t "Vue d'ensemble"}}{{end}}{{with .D.Materiel}}{{if .NbProblemes}} <span class="pastille erreur" title="{{t "problèmes matériels signalés par la carte de gestion"}}">{{.NbProblemes}}</span>{{end}}{{end}}</a>{{end}}
-{{with .D.TraficWeb}}{{if .Onglet}}<a href="#web" data-onglet="web">{{t "Trafic web"}}{{if .ACorriger}} <span class="pastille attention" title="{{t "sources à corriger"}}">{{.ACorriger}}</span>{{end}}</a>{{end}}{{end}}
-<a href="#activite" data-onglet="activite">{{t "Activité"}}{{with .D.Coupures}}{{if .NbRecentes}} <span class="pastille attention" title="{{t "coupures d'envoi dans les dernières 24 h"}}">{{.NbRecentes}}</span>{{end}}{{end}}</a>
-{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{with .D.Taches}}{{if .NbProbleme}} <span class="pastille erreur" title="{{t "tâches planifiées en échec ou en retard"}}">{{.NbProbleme}}</span>{{end}}{{end}}{{with .D.PBS}}{{if .NbRetard}} <span class="pastille attention" title="{{t "sauvegardes PBS en retard"}}">{{.NbRetard}}</span>{{end}}{{end}}{{with .D.Services}}{{if .NbEchec}} <span class="pastille erreur" title="{{t "services en échec"}}">{{.NbEchec}}</span>{{end}}{{end}}{{with .D.Paquets}}{{if .NbSecurite}} <span class="pastille attention" title="{{t "paquets de sécurité"}}">{{.NbSecurite}}</span>{{end}}{{end}}</a>{{end}}
-{{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{with .D.Sondes}}{{if .NbEchec}} <span class="pastille erreur">{{.NbEchec}}</span>{{end}}{{end}}</a>{{end}}
-<a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{if .D.Agent}}{{if .D.Surv.NbAValider}} <span class="pastille attention">{{.D.Surv.NbAValider}}</span>{{end}}{{if .D.Modeles.Proposes}} <span class="pastille attention">{{.D.Modeles.Proposes}}</span>{{end}}{{end}}</a>
-</nav>
-{{if or .D.Maintenant .D.Gourmands .D.Rangees .D.Taches .D.Materiel}}<div class="panneau-onglet" data-panneau-onglet="vue">
+<a href="#vue" data-onglet="vue">{{if .D.Collecteur}}{{t "Machine"}}{{else}}{{t "Vue d'ensemble"}}{{end}}{{template "pastille-onglet" $o.Vue}}</a>
+{{if .D.Rangees}}<a href="#graphiques" data-onglet="graphiques">{{t "Graphiques"}}</a>{{end}}
+{{with .D.TraficWeb}}{{if .Onglet}}<a href="#web" data-onglet="web">{{t "Trafic web"}}{{template "pastille-onglet" $o.Web}}</a>{{end}}{{end}}
+<a href="#activite" data-onglet="activite">{{t "Activité"}}{{template "pastille-onglet" $o.Activite}}</a>
+{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
+{{if or .D.Sondes .D.Element .D.RelevePar}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{template "pastille-onglet" $o.Liens}}</a>{{end}}
+<a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{template "pastille-onglet" $o.Reglages}}</a>
+</nav></div>
+{{/* Vue d'ensemble : mise à jour en échec sur une ligne, tuiles qui mènent
+     au bon onglet (à la place de la ligne « À faire » sous le titre et du
+     résumé des tâches en double), puis l'état de la machine en direct. */}}
+<div class="panneau-onglet" data-panneau-onglet="vue">
+{{with .D.Maj}}{{if .Afficher}}<section class="maj-ligne{{if .Echec}} echec{{end}}" id="maj">
+<b>{{if .Echec}}{{t "Mise à jour en échec"}}{{else}}{{t "Mise à jour en attente"}}{{end}}</b>
+<span class="maj-detail">{{if .Echec}}{{.Echec}}{{else}}{{t "Version actuelle"}} <strong>{{.Actuelle}}</strong>{{if .Cible}} · {{t "version assignée"}} <strong>{{.Cible}}</strong>{{end}}{{end}}{{if .DemandeRecente}} <small class="doux">{{tf "Demandée %s : fenêtre horaire ignorée pendant 24 h." (depuisS .DemandeeLe)}}</small>{{end}}</span>
+{{if $.Admin}}<form method="post" class="enligne" title="{{t "L'agent installe la version assignée tout de suite, sans attendre la fenêtre horaire : même vérification de la signature, retour automatique à la version actuelle si la nouvelle ne répond pas."}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="maj_forcer">{{template "code2fa"}}<button>{{if .Echec}}{{t "Réessayer la mise à jour"}}{{else}}{{t "Mettre à jour maintenant"}}{{end}}</button></form>{{end}}
+{{if and .Echec (not .Capable)}}<p class="sous">{{tf "Cet agent (%s) ne sait pas encore retenter une version déjà en échec. Une fois, sur la machine :" .Actuelle}} <code>sudo rm {{.FichierEchec}}</code>{{t ", puis le bouton ci-dessous. Les agents à jour le font tout seuls."}}</p>{{end}}
+</section>{{end}}{{end}}
+{{with .D.ResumeVue}}<div class="resume-alertes resume-vue">{{range .}}<a class="tuile{{with .Classe}} {{.}}{{end}}" href="#{{.Ancre}}"><small>{{.Titre}}</small><b>{{.Valeur}}</b>{{with .Note}}<span class="tuile-note">{{.}}</span>{{end}}</a>{{end}}</div>{{end}}
+{{/* Notes libres (SPEC § 248.1) : en Vue d'ensemble quand il y en a
+     (utiles le jour d'une panne), sinon dans l'onglet Réglages. */}}{{if .D.Notes.Texte}}{{template "bloc-notes" .}}{{end}}
 {{with .D.Materiel}}<section class="carte" id="materiel"><div class="entete-carte"><h2>{{t "Matériel (carte de gestion)"}}</h2>{{if not .Lue}}<span class="pastille erreur">{{t "lecture en échec"}}</span>{{end}}{{with .Allume}}{{if .}}<span class="pastille ok">{{t "sous tension"}}</span>{{else}}<span class="pastille attention">{{t "éteint"}}</span>{{end}}{{end}}{{with .Puissance}}<span class="pastille">{{.}}</span>{{end}}</div>
 <p class="sous">{{with .Modele}}<strong>{{.}}</strong> · {{end}}{{if eq .Protocole "ipmi"}}{{"IPMI"}}{{else}}{{"Redfish"}}{{end}}{{with .Firmware}} · {{.}}{{end}} · {{t "lu par le collecteur, compte en lecture seule. Alertes : BmcSanteDegradee, BmcCapteurEnPanne, BmcInjoignable."}}</p>
 {{if .Parties}}<div class="ligne">{{range .Parties}}<span class="pastille {{.Classe}}">{{t .Nom}} : {{t .Etat}}</span> {{end}}</div>{{end}}
@@ -55,15 +61,18 @@
 </div></section>{{end}}
 
 {{with .D.Maintenant}}{{template "en-ce-moment" .}}{{end}}
-{{with .D.Taches}}<section class="carte resume-taches"><div class="entete-carte"><h2>{{t "Tâches planifiées"}}</h2><a class="pastille" href="#taches">{{t "Détail"}}</a></div>
-<ul class="liste-taches">{{range .Suivies}}<li><span><b>{{.T.Affiche}}</b> <small class="doux">{{if .Fin.IsZero}}{{t "jamais vue"}}{{else}}{{quandS .Fin.Unix}}{{end}}{{with .ProchaineTexte}} · {{tf "prochaine %s" .}}{{end}}</small></span><span class="pastille {{.Etat.Classe}}">{{t .Etat.Texte}}</span></li>{{end}}{{range .Detectees}}<li><span><b>{{.Nom}}</b> <small class="doux">{{if .Fin.IsZero}}—{{else}}{{quandS .Fin.Unix}}{{end}}{{with .ProchaineTexte}} · {{tf "prochaine %s" .}}{{end}} · {{t "pas suivie"}}</small></span>{{if .Code}}<span class="pastille erreur">{{t "Échec · code"}} {{.Code}}</span>{{else}}<span class="pastille ok">OK</span>{{end}}</li>{{end}}</ul></section>{{end}}
 {{with .D.Gourmands}}<section class="carte" id="gourmands"><h2>{{t "Les plus gourmands"}}</h2><p><small>{{t "Conteneurs Docker, en ce moment (processeur : part de toute la machine). Les processus ne sont pas relevés par l'agent."}} <a href="/containers?machine={{$m.Nom}}">{{tf "Tous les conteneurs de %s" $m.Nom}}</a></small></p>
 <div class="gourmands">{{if .CPU}}<div><h3>{{t "Processeur"}}</h3><table class="barres">{{range .CPU}}<tr><td>{{.Nom}}</td><td class="nombre">{{.Texte}}</td><td><div class="jauge"><i class="largeur-{{.Pct}}"></i></div></td></tr>{{end}}</table></div>{{end}}
 {{if .Memoire}}<div><h3>{{t "Mémoire"}}</h3><table class="barres">{{range .Memoire}}<tr><td>{{.Nom}}</td><td class="nombre">{{.Texte}}</td><td><div class="jauge"><i class="largeur-{{.Pct}}"></i></div></td></tr>{{end}}</table></div>{{end}}</div></section>{{end}}
-{{if .D.Rangees}}
-<nav class="sommaire-machine">{{range .D.Rangees}}<a href="#{{ancre .Titre}}">{{t .Titre}}</a>{{end}}{{if .D.Agent}}<a href="#surveillance-modeles">{{t "Surveillance et modèles"}}</a>{{end}}<a href="/logs?host={{$m.Nom}}">{{t "Logs"}}</a>
-<span class="segment periode">{{$p := .D.Periode}}{{range .D.Periodes}}<a href="/machines/{{$m.Nom}}?periode={{.}}#graphiques"{{if egal . $p}} class="actif"{{end}}>{{periodeFr .}}</a>{{end}}</span></nav>
-<div id="graphiques" data-regrouper-vides data-memoire-replie="machine">{{template "rangees" .D.Rangees}}</div>{{end}}
+</div>
+{{/* Graphiques (SPEC § 261) : « Quoi » (une section à la fois, ou tout)
+     et « Quand » (période, comparaison), comme la page Bande passante. */}}
+{{if .D.Rangees}}<div class="panneau-onglet" data-panneau-onglet="graphiques">
+<div class="bp-nav graph-nav">
+<div class="bp-ligne"><span class="bp-lbl">{{t "Quoi"}}</span><nav class="bp-sources" data-sections-graph aria-label="{{t "Sections de graphiques"}}">{{range .D.Rangees}}<a href="#{{ancre .Titre}}" data-section="{{ancre .Titre}}">{{if .Titre}}{{t .Titre}}{{else}}{{t "Général"}}{{end}}</a>{{end}}<a href="#courbes" data-section="">{{t "Tout"}}</a></nav></div>
+<div class="bp-ligne"><span class="bp-lbl">{{t "Quand"}}</span><nav class="graph-quand" aria-label="{{t "Période"}}"><span class="segment periode">{{$p := .D.Periode}}{{range .D.Periodes}}<a href="/machines/{{$m.Nom}}?periode={{.}}#graphiques"{{if egal . $p}} class="actif"{{end}}>{{periodeFr .}}</a>{{end}}</span></nav></div>
+</div>
+<div id="courbes" data-regrouper-vides>{{template "rangees" .D.Rangees}}</div>
 </div>{{end}}
 {{if .D.Collecteur}}<div class="panneau-onglet" data-panneau-onglet="collecte">{{$v := .D.Collecte}}{{$s := .D.Syslog}}{{$n := .D.SNMP}}{{$moi := .D.M.Nom}}
 <div class="collecte-kpi">
@@ -314,6 +323,11 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 <p class="sous">{{t "Ne rien lire sur cette machine : onglet Réglages."}} <a href="{{.LienSrc}}">{{t "Voir les sources"}} ›</a></p></section>
 </div>{{end}}{{end}}
 <div class="panneau-onglet" data-panneau-onglet="activite">
+{{/* Alertes de la machine (SPEC § 261) : ici, la tuile « Alertes en cours » de la Vue d'ensemble y mène. */}}
+{{if .D.Alertes}}<section class="carte" id="alertes"><h2>{{t "Alertes en cours"}}</h2>{{template "liste-alertes" .D.Alertes}}</section>{{end}}
+{{template "liste-prises" (dict "L" .D.Prises "Admin" .Admin "CSRF" .CSRF "Retour" (print "/machines/" .D.M.Nom))}}
+{{template "liste-masquees" .D.Masquees}}
+{{template "liste-attente" .D.Attente}}
 {{with .D.Frise}}<section class="carte" id="frise-machine"><div class="entete-carte"><h2>{{t "Les 7 derniers jours"}}</h2><small class="doux">{{t "survol : détail ; clic sur une alerte : sa page"}}</small></div>
 <div class="frise-alertes frise-machine"><div class="frise-ligne frise-tete"><span></span><div class="frise-graduations g{{len .Graduations}}">{{range .Graduations}}<span>{{.}}</span>{{end}}</div></div>
 {{$g := .Grille}}{{range .Pistes}}<div class="frise-ligne"><span class="frise-nom">{{if .Ancre}}<a href="#{{.Ancre}}">{{.Titre}}</a>{{else}}{{.Titre}}{{end}} <small>{{len .Barres}}</small></span>
@@ -402,15 +416,12 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="detacher">{{template "code2fa"}}<button class="secondaire" data-confirmer="{{tf `Détacher cette machine du collecteur %s ? Il ne relèvera plus ses données.` .D.RelevePar}}">{{t "Détacher de ce collecteur"}}</button></form>{{end}}</section>{{end}}
 </div>{{end}}
 <div class="panneau-onglet" data-panneau-onglet="reglages">
-{{if and (not .D.Notes.Texte) .Admin}}{{template "bloc-notes" .}}{{end}}
-{{with .D.Mirador}}{{template "bloc-mirador" (dict "B" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
-{{with .D.IPv6}}{{template "bloc-ipv6" .}}{{end}}
-{{with .D.PareFeu}}{{template "bloc-parefeu" (dict "P" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
-{{if .D.Agent}}<details class="carte section-surveillance" id="surveillance-modeles"{{if or .D.Surv.NbAValider .D.Modeles.Proposes}} open{{end}}><summary><h2>{{t "Surveillance et modèles"}}</h2>{{if .D.Surv.NbAValider}} <span class="pastille attention">{{.D.Surv.NbAValider}} {{t "à valider"}}</span>{{end}}{{if .D.Modeles.Proposes}} <span class="pastille attention">{{.D.Modeles.Proposes}} {{accord .D.Modeles.Proposes "modèle(s) détecté(s)"}}</span>{{end}}</summary>{{end}}
-{{if .D.Agent}}{{$s := .D.Surv}}<section class="carte" id="surveillance">
-<div class="entete-carte"><div><h2>{{t "À surveiller sur cette machine"}}</h2><p class="sous">{{t "L'agent regarde ce qui existe sur la machine. Rien de nouveau n'est surveillé sans validation, et tout ce qui est surveillé peut être retiré."}}</p></div>
-<div class="compteurs">{{if $s.NbAValider}}<span class="pastille attention">{{$s.NbAValider}} {{t "à valider"}}</span>{{end}}<span class="pastille ok">{{$s.NbSurveilles}} {{accord $s.NbSurveilles "surveillé(s)"}}</span>{{if $s.NbIgnores}}<span class="pastille">{{$s.NbIgnores}} {{accord $s.NbIgnores "ignoré(s)"}}</span>{{end}}
-</div></div>
+{{/* Réglages (SPEC § 261) : ce qui demande une action d'abord ; chaque bloc
+     est replié avec son état dans le titre, ouvert d'office s'il y a un problème. */}}
+{{with .D.Token.Refus}}<div class="message erreur" id="token-refus"><p>{{tf "Envoi refusé %s :" (depuisS .T)}} <strong>{{t .Motif}}</strong>{{if .Adresse}} {{t "(depuis"}} <code>{{.Adresse}}</code>){{end}}.{{if $.D.Token.RefusPasse}} {{t "Les envois suivants sont passés : la machine change sans doute d'adresse (IPv4 et IPv6, par exemple)."}}{{end}}{{if egal .Motif "adresse non autorisée"}}{{if $.D.Token.AdressePrivee}} {{t "Cette adresse est"}} <strong>{{t "privée"}}</strong> {{t "(réseau Docker ou local) : ce n'est sans doute pas celle de la machine, mais celle d'un conteneur du serveur. L'envoi n'est pas passé par un nginx déclaré dans"}} <code>MIRADOR_PROXY</code> {{t "(nginx redémarré avec une autre adresse, par exemple). Vérifier"}} <code>MIRADOR_PROXY</code> {{t "plutôt qu'autoriser cette adresse. Si la machine envoie vraiment depuis le réseau local, l'ajouter à la main dans « Adresses autorisées pour le token »."}}{{else}} {{t "Ajouter cette adresse aux adresses autorisées pour le token (ou vider la liste)."}}{{end}}{{end}}</p>
+{{if and $.Admin $.D.Token.AjoutPossible}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="ips_ajouter"><input type="hidden" name="adresse" value="{{.Adresse}}">{{template "code2fa"}}<button>{{t "Autoriser cette adresse"}}</button></form>{{end}}</div>{{end}}
+{{if .D.Agent}}{{$s := .D.Surv}}<details class="carte section-surveillance" id="surveillance" data-memoire-ouvert="surveillance"{{if $s.NbAValider}} data-ouvrir{{end}}><summary><h2>{{t "À surveiller sur cette machine"}}</h2> {{if $s.NbAValider}}<span class="pastille attention">{{$s.NbAValider}} {{t "à valider"}}</span>{{end}}<span class="pastille ok">{{$s.NbSurveilles}} {{accord $s.NbSurveilles "surveillé(s)"}}</span>{{if $s.NbIgnores}}<span class="pastille">{{$s.NbIgnores}} {{accord $s.NbIgnores "ignoré(s)"}}</span>{{end}}</summary>
+<p class="sous">{{t "L'agent regarde ce qui existe sur la machine. Rien de nouveau n'est surveillé sans validation, et tout ce qui est surveillé peut être retiré."}}</p>
 {{if $s.RacineAncienne}}<div class="message">{{tf "L'assistant root (%s) est trop ancien pour cet agent (%s) : il lit les certificats, SMART et le pare-feu en root, et sans mise à jour les chemins de certificats ajoutés ne sont pas lus. Avec les mises à jour automatiques, il se met à jour" $s.VersionRacine $s.VersionAgent}} <b>{{t "tout seul"}}</b> {{t "à la prochaine version signée de l'agent (signature revérifiée par root). Pour le faire tout de suite, ou s'il a été installé avant le 12/11, sur la machine, en root :"}}
 <pre class="commande">curl -fsSL {{if .D.Ingestion}}{{.D.Ingestion}}{{else}}https://ADRESSE-INGESTION{{end}}/api/agent/v1/install -o mirador-agent-install.sh
 bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{else}}https://ADRESSE-INGESTION{{end}} --mirador --auto-update</pre></div>{{end}}
@@ -477,27 +488,27 @@ bash mirador-agent-install.sh --serveur {{if .D.Ingestion}}{{.D.Ingestion}}{{els
 </div>
 <p class="aide"><small class="aide">{{t "Appliqué à la prochaine demande de l'agent (5 min au plus). « Retirer » arrête l'envoi et les alertes ; l'historique reste."}}</small></p>{{end}}
 </form>
-</section>{{end}}
-
-{{with .D.TraficWeb}}<section class="carte" id="trafic-web"><div class="entete-carte"><h2>{{t "Trafic web"}}</h2>{{if .Exclue}}<span class="pastille">{{t "exclue : rien n'est lu"}}</span>{{else if .AgentAncien}}<span class="pastille attention">{{t "agent à mettre à jour"}}</span>{{else}}<span class="pastille ok">{{tf "%d source(s) lue(s)" .Sources}}</span>{{end}}</div>
-<p class="sous">{{t "Journaux d'accès des serveurs web de cette machine (nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager)."}} <a href="/web-traffic?machine={{$m.Nom}}">{{t "Voir le trafic web"}}</a></p>
-{{if $.Admin}}<form method="post" action="/web-traffic/machine"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="retour" value="/machines/{{$m.Nom}}"><input type="hidden" name="machine" value="{{.ID}}">{{if .Exclue}}<button class="secondaire" name="exclure" value="0">{{t "Reprendre la lecture"}}</button>{{else}}<button class="secondaire" name="exclure" value="1">{{t "Ne rien lire sur cette machine"}}</button>{{end}}</form>{{end}}</section>{{end}}
-{{if .D.Agent}}{{$md := .D.Modeles}}{{$nom := $m.Nom}}<section class="carte" id="modeles">
-<div class="entete-carte"><div><h2>{{t "Modèles de surveillance"}}</h2><p class="sous">{{t "Cocher ce que cette machine est : chaque modèle applique ce qu'il faut surveiller, avec ses alertes et ses seuils."}} <a href="/templates">{{t "Catalogue et groupes"}}</a></p></div></div>
+</details>{{end}}
+{{if .D.Agent}}{{$md := .D.Modeles}}{{$nom := $m.Nom}}<details class="carte section-surveillance" id="modeles" data-memoire-ouvert="modeles"{{if $md.Proposes}} data-ouvrir{{end}}><summary><h2>{{t "Modèles de surveillance"}}</h2> <span class="pastille ok">{{$md.NbAppliques}} {{accord $md.NbAppliques "appliqué(s)"}}</span>{{if $md.Proposes}} <span class="pastille attention">{{$md.Proposes}} {{accord $md.Proposes "modèle(s) détecté(s)"}}</span>{{end}}</summary>
+<p class="sous">{{t "Cocher ce que cette machine est : chaque modèle applique ce qu'il faut surveiller, avec ses alertes et ses seuils."}} <a href="/templates">{{t "Catalogue et groupes"}}</a></p>
 <form method="post" action="/machines/{{$nom}}">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="modeles">
 <table class="cases-modeles"><tbody>
-{{range $md.Cases}}<tr><td><label class="case"><input type="checkbox" name="m" value="{{.M.Nom}}" {{if or .Coche .Detecte}}checked{{end}} {{if not $.Admin}}disabled{{end}}> <strong>{{t .M.Titre}}</strong></label></td>
-<td>{{if .DuGroupe}}<span class="pastille">{{tf "Du groupe %s" $md.Groupe}}</span>{{end}}{{if .Detecte}}<span class="pastille attention" title="{{t "Détecté sur la machine : coché d'office, appliqué à l'enregistrement ; décoché, il ne sera plus proposé"}}">{{t "★ Détecté · à enregistrer"}}</span>{{end}}{{if .Auto}}<span class="pastille" title="{{t "Appliqué automatiquement (détection)"}}">{{t "Auto"}}</span>{{end}}{{if .Ignore}}<span class="pastille sous" title="{{t "Laissé de côté pour cette machine"}}">{{t "Ignoré"}}</span>{{end}}</td>
-<td><small class="sous">{{t .M.Description}}</small></td>
-<td>{{if .Seuils}}<a href="/machines/{{$nom}}/templates/{{.M.Nom}}">{{t "Réglages…"}}</a>{{end}}{{if .AVide}} <span class="pastille attention" title="{{t "Aucune adresse, aucun fichier… : rien n'est testé"}}">{{t "À remplir"}}</span>{{end}}</td></tr>{{end}}
+{{range $md.Cases}}{{if .Utilise}}{{template "case-modele" (dict "C" . "Admin" $.Admin "Groupe" $md.Groupe "Nom" $nom)}}{{end}}{{end}}
 </tbody></table>
+{{if $md.NbAutres}}<details class="autres-modeles"><summary>{{tf "Autres modèles du catalogue (%d)" $md.NbAutres}}</summary><table class="cases-modeles"><tbody>
+{{range $md.Cases}}{{if not .Utilise}}{{template "case-modele" (dict "C" . "Admin" $.Admin "Groupe" $md.Groupe "Nom" $nom)}}{{end}}{{end}}
+</tbody></table></details>{{end}}
 {{if $.Admin}}<div class="ligne">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>
 <p class="aide"><small class="aide">{{t "Décocher un modèle arrête ses alertes et ses métriques (pour cette machine seulement s'il vient du groupe). Détecté : coché d'office, appliqué à l'enregistrement."}}</small></p>{{end}}
 </form>
-</section>{{end}}
-{{if .D.Agent}}</details>{{end}}
-{{with .D.Token.Refus}}<div class="message erreur" id="token-refus"><p>{{tf "Envoi refusé %s :" (depuisS .T)}} <strong>{{t .Motif}}</strong>{{if .Adresse}} {{t "(depuis"}} <code>{{.Adresse}}</code>){{end}}.{{if $.D.Token.RefusPasse}} {{t "Les envois suivants sont passés : la machine change sans doute d'adresse (IPv4 et IPv6, par exemple)."}}{{end}}{{if egal .Motif "adresse non autorisée"}}{{if $.D.Token.AdressePrivee}} {{t "Cette adresse est"}} <strong>{{t "privée"}}</strong> {{t "(réseau Docker ou local) : ce n'est sans doute pas celle de la machine, mais celle d'un conteneur du serveur. L'envoi n'est pas passé par un nginx déclaré dans"}} <code>MIRADOR_PROXY</code> {{t "(nginx redémarré avec une autre adresse, par exemple). Vérifier"}} <code>MIRADOR_PROXY</code> {{t "plutôt qu'autoriser cette adresse. Si la machine envoie vraiment depuis le réseau local, l'ajouter à la main dans « Adresses autorisées pour le token »."}}{{else}} {{t "Ajouter cette adresse aux adresses autorisées pour le token (ou vider la liste)."}}{{end}}{{end}}</p>
-{{if and $.Admin $.D.Token.AjoutPossible}}<form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="ips_ajouter"><input type="hidden" name="adresse" value="{{.Adresse}}">{{template "code2fa"}}<button>{{t "Autoriser cette adresse"}}</button></form>{{end}}</div>{{end}}
+</details>{{end}}
+{{with .D.PareFeu}}{{template "bloc-parefeu" (dict "P" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
+{{with .D.IPv6}}{{template "bloc-ipv6" .}}{{end}}
+{{with .D.Mirador}}{{template "bloc-mirador" (dict "B" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
+{{with .D.TraficWeb}}<section class="carte" id="trafic-web"><div class="entete-carte"><h2>{{t "Trafic web"}}</h2>{{if .Exclue}}<span class="pastille">{{t "exclue : rien n'est lu"}}</span>{{else if .AgentAncien}}<span class="pastille attention">{{t "agent à mettre à jour"}}</span>{{else}}<span class="pastille ok">{{tf "%d source(s) lue(s)" .Sources}}</span>{{end}}</div>
+<p class="sous">{{t "Journaux d'accès des serveurs web de cette machine (nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager)."}} <a href="/web-traffic?machine={{$m.Nom}}">{{t "Voir le trafic web"}}</a></p>
+{{if $.Admin}}<form method="post" action="/web-traffic/machine"><input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="retour" value="/machines/{{$m.Nom}}"><input type="hidden" name="machine" value="{{.ID}}">{{if .Exclue}}<button class="secondaire" name="exclure" value="0">{{t "Reprendre la lecture"}}</button>{{else}}<button class="secondaire" name="exclure" value="1">{{t "Ne rien lire sur cette machine"}}</button>{{end}}</form>{{end}}</section>{{end}}
+{{if and (not .D.Notes.Texte) .Admin}}{{template "bloc-notes" .}}{{end}}
 <details class="carte"><summary><strong>{{t "Détails de la machine"}}</strong></summary>
 <table>
 <tr><th>{{t "Source"}}</th><td>{{if egal $m.Type "collecteur"}}{{t "Collecteur"}}{{else}}{{t "Agent"}}{{end}}</td></tr>

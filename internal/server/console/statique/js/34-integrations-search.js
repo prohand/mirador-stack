@@ -47,6 +47,12 @@
       sec.querySelectorAll(".int-grille, .int-tuiles").forEach(function (g) {
         g.hidden = !g.querySelector("[data-cherche]:not([hidden])");
       });
+      // Propositions repliées (SPEC § 271) : ouvertes pendant une recherche,
+      // cachées si elle n'en garde aucune ; refermées quand elle est effacée.
+      sec.querySelectorAll("details.int-a-ajouter").forEach(function (d) {
+        d.hidden = !d.querySelector("[data-cherche]:not([hidden])");
+        d.open = q !== "" || d.hasAttribute("data-ouvert");
+      });
       sec.hidden = reste === 0;
       var lien = document.querySelector('[data-int-lien="' + sec.id + '"]');
       if (lien) { lien.hidden = reste === 0; }

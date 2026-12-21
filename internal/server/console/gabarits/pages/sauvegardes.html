@@ -10,10 +10,10 @@
 <div class="notif-tuile"><small>{{t "Hors du VPS"}}</small>{{if $d.HorsVPS}}<b>{{if $d.SFTP}}SFTP{{end}}{{if and $d.SFTP $d.S3}} + {{end}}{{if $d.S3}}S3{{end}}</b><small>{{t "copie à chaque sauvegarde"}}</small>{{else}}<b class="attention-texte">{{t "aucune copie"}}</b><small>{{t "configurer SFTP ou S3 ci-dessous"}}</small>{{end}}</div>
 </div>
 {{if .Admin}}<form method="post" class="ligne sauv-maintenant">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="maintenant"><button class="petit">{{t "Sauvegarder maintenant"}}</button>{{with $d.Archives}}{{with index . 0}} <a class="bouton secondaire petit" href="/settings/backups/download/{{.Nom}}" download title="{{t "Archive chiffrée : il faut la clé des secrets pour la restaurer"}}">{{tf "Télécharger la dernière (%s)" (taille .Taille)}}</a>{{end}}{{end}}
-<label class="case"><input type="checkbox" name="metriques" value="1"> {{t "+ métriques"}}</label><label class="case"><input type="checkbox" name="logs" value="1"> {{t "+ logs"}}</label><small class="doux">{{t "faite par le serveur dans la minute"}}</small></form>{{end}}
+<small class="doux">{{t "même contenu que la sauvegarde planifiée ; faite par le serveur dans la minute"}}</small></form>{{end}}
 </section>
 
-<form method="post" class="pile large form-large">{{template "csrf" .CSRF}}
+<form method="post" class="pile large form-large" data-barre-enregistrer>{{template "csrf" .CSRF}}
 <section class="carte"><h2>{{t "Destinations"}}</h2><div class="cons-grille">
 <div class="cons-carte"><div class="cons-tete"><h3>{{t "Dossier local"}}</h3><span class="pastille ok">{{t "toujours"}}</span></div>
 <small class="doux">{{len $d.Archives}} {{accord (len $d.Archives) "archive(s)"}}{{if $d.TailleArchives}} · {{taille $d.TailleArchives}}{{end}} · {{t "dans le dossier des données du serveur"}}</small>
@@ -35,13 +35,16 @@
 <label class="case"><input type="checkbox" name="s3_style_hote" value="1" {{if $r.S3.StyleHote}}checked{{end}}> {{t "Adresse de type https://compartiment.adresse/"}}</label>
 <small class="aide">{{t "Conseil : clé S3 en écriture seule + règle de cycle de vie (un serveur compromis ne peut pas effacer les sauvegardes). Vider « Adresse » retire la destination."}}</small></div></details></div>
 </div></section>
-<section class="carte"><h2>{{t "Planification"}}</h2><div class="ligne sauv-plan">
+<section class="carte"><h2>{{t "Planification"}}</h2><div class="ligne-plan">
 <label class="case"><input type="checkbox" name="actif" value="1" {{if $r.Actif}}checked{{end}}> {{t "Chaque jour"}}</label>
-<label>{{t "À"}} <select name="heure_locale">{{range $d.Heures}}<option{{if egal . $d.HeureLocale}} selected{{end}}>{{.}}</option>{{end}}</select> <small class="aide">{{tf "heure de %s (défaut %s)" $d.Fuseau (heureLocaleDe $d.Defaut.Heure)}}</small></label>
-<label class="case"><input type="checkbox" name="metriques" value="1" {{if $r.Metriques}}checked{{end}}> {{t "Inclure les métriques"}}</label>
-<label class="case"><input type="checkbox" name="logs" value="1" {{if $r.Logs}}checked{{end}}> {{t "Inclure les logs"}}</label></div>
+<span class="plage">{{t "à"}} <select name="heure_locale" aria-label="{{t "Heure de la sauvegarde"}}">{{range $d.Heures}}<option{{if egal . $d.HeureLocale}} selected{{end}}>{{.}}</option>{{end}}</select></span>
+<small class="doux">{{tf "heure de %s (défaut %s)" $d.Fuseau (heureLocaleDe $d.Defaut.Heure)}}</small>
+<span class="plage">{{t "Inclure aussi :"}} <label class="case"><input type="checkbox" name="metriques" value="1" {{if $r.Metriques}}checked{{end}}> {{t "les métriques"}}</label>
+<label class="case"><input type="checkbox" name="logs" value="1" {{if $r.Logs}}checked{{end}}> {{t "les logs"}}</label></span></div>
 <small class="aide">{{t "Configuration et base : toujours. Métriques et logs : volumineux."}}</small></section>
-{{if .Admin}}<section class="carte">{{template "code2fa"}}<div class="ligne"><button>{{t "Enregistrer"}}</button><button name="action" value="defaut" class="secondaire" data-confirmer="{{t "Rétablir les valeurs par défaut (destinations retirées) ?"}}">{{t "Valeurs par défaut"}}</button></div></section>{{end}}
+{{if .Admin}}<div class="barre-enregistrer"><span class="doux" data-barre-etat>{{t "Aucun changement"}}</span>
+<button name="action" value="defaut" class="lien-discret" formnovalidate data-confirmer="{{t "Rétablir les valeurs par défaut (destinations retirées) ?"}}">{{t "Rétablir les valeurs par défaut"}}</button>
+{{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
 </form>
 
 <section class="carte"><h2>{{t "Historique"}}</h2>{{if $d.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Origine"}}</th><th>{{t "État"}}</th><th class="nombre">{{t "Taille"}}</th><th>{{t "Destinations"}}</th><th>{{t "Erreur"}}</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>

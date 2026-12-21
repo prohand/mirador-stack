@@ -56,7 +56,7 @@ func TestIpamIPv6Globale(t *testing.T) {
 	}
 	// Carte « Adresses publiques » : le VPS seul ; pastille LAN dans la liste.
 	_, c, _ := b.get(cl, "/ipam")
-	if !strings.Contains(c, `type=publiques"><div class="kpi-tete">Adresses publiques</div><div class="kpi-valeur">1</div>`) {
+	if !strings.Contains(c, `type=publiques" title="VPS, hébergeurs, accès internet"><div class="kpi-tete">Adresses publiques</div><div class="kpi-valeur">1</div>`) {
 		t.Error("carte Adresses publiques : l'IPv6 du LAN comptée")
 	}
 	if !strings.Contains(c, `<span class="pastille globale">LAN</span>`) {

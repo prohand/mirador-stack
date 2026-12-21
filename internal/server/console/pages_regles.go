@@ -57,6 +57,23 @@ type groupeRegles struct {
 	Lignes                         []ligneRegle
 	EnAlerte, Desactivees, Erreurs int
 	Ouvert                         bool
+	// Calmes : dans un groupe « à regarder » (sans recherche ni filtre),
+	// ses règles sans alerte ni erreur, repliées sous « + N autres
+	// règles » (SPEC § 268) ; Lignes ne garde alors que les autres.
+	Calmes []ligneRegle
+}
+
+// separerCalmes : règles en alerte ou en erreur d'un côté, les autres de
+// l'autre (ordre gardé).
+func separerCalmes(ls []ligneRegle) (aRegarder, calmes []ligneRegle) {
+	for _, l := range ls {
+		if l.Sante.EnAlerte > 0 || l.Sante.Erreur != "" {
+			aRegarder = append(aRegarder, l)
+		} else {
+			calmes = append(calmes, l)
+		}
+	}
+	return aRegarder, calmes
 }
 
 // modeleDeRegle : modèle qui gère une règle (nil : règle libre).
@@ -182,6 +199,9 @@ func (c *Console) pageRegles(q *req) {
 	for _, n := range noms {
 		g := groupes[n]
 		g.Ouvert = probleme(g) || d.Q != "" || d.F != ""
+		if probleme(g) && d.Q == "" && d.F == "" {
+			g.Lignes, g.Calmes = separerCalmes(g.Lignes)
+		}
 		d.Groupes = append(d.Groupes, *g)
 	}
 	if c.lecteur != nil {

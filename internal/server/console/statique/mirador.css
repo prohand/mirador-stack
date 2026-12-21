@@ -732,12 +732,12 @@ tr.nouvelle .titre::after, tr.nouvelle:not(.ligne-alerte) td:nth-child(2)::after
 .sommaire-machine { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0 6px; }
 .sommaire-machine > a { padding: 4px 12px; border-radius: 999px; background: var(--survol); color: var(--texte); text-decoration: none; font-size: 13px; }
 .sommaire-machine .periode { margin-left: auto; }
-#graphiques .panneaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-#graphiques .panneaux > * { grid-column: auto; width: auto; margin: 0; }
-#graphiques .panneaux > .panneau-tableau, #graphiques .panneaux > .panneau-barres { grid-column: auto; }
-#graphiques .panneau-vide { display: none; }
-#graphiques .sans-donnees { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--pale); }
-@media (max-width: 899px) { #graphiques .panneaux { grid-template-columns: 1fr; } }
+#graphiques .panneaux, #courbes .panneaux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+#graphiques .panneaux > *, #courbes .panneaux > * { grid-column: auto; width: auto; margin: 0; }
+#graphiques .panneaux > .panneau-tableau, #graphiques .panneaux > .panneau-barres, #courbes .panneaux > .panneau-tableau, #courbes .panneaux > .panneau-barres { grid-column: auto; }
+#graphiques .panneau-vide, #courbes .panneau-vide { display: none; }
+#graphiques .sans-donnees, #courbes .sans-donnees { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--pale); }
+@media (max-width: 899px) { #graphiques .panneaux, #courbes .panneaux { grid-template-columns: 1fr; } }
 .section-surveillance > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; flex-wrap: wrap; }
 /* Retour du 25/11 : sur téléphone, le titre était écrasé par les pastilles (« Se / rvi / ce / s »). */
 .section-surveillance > summary h2 { margin: 0; flex: none; }
@@ -1806,11 +1806,8 @@ tr.en-modification > td { background: var(--info-fond); }
 .machine-liee.petite { padding: 3px 9px; border-radius: 999px; font-size: 13px; gap: 6px; white-space: nowrap; }
 .cible-fiche { font-size: 13px; color: var(--doux); overflow-wrap: anywhere; }
 
-/* Tâches planifiées : description en clair ; résumé sur la page machine (retour du 20/11). */
+/* Tâches planifiées : description en clair (retour du 20/11). */
 .desc-tache { color: var(--doux); }
-.liste-taches { list-style: none; margin: 0; padding: 0; }
-.liste-taches li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--bord-doux); }
-.liste-taches li:last-child { border-bottom: 0; }
 .machine-liee.depuis { background: var(--survol); color: var(--texte); }
 .machine-liee.depuis a { color: var(--accent-texte); text-decoration: none; }
 
@@ -2102,10 +2099,61 @@ details.ecm-proc summary { cursor: pointer; font-weight: 600; font-size: 15px; }
   .canaux-liste .canal-desc { grid-column: 1 / -1; }
 }
 form.pile.large#form-notif { max-width: none; }
+/* Notifications simplifiée (SPEC § 262) : principal et secours choisis dans
+   « État », guide pour commencer, canaux pas encore réglés en petites cartes
+   « Ajouter un canal » (une carte ouverte prend toute la largeur). */
+.notif-tuile select { max-width: 220px; margin: 2px 0 4px; }
+.notif-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--info-fond); font-size: 14px; }
+.notif-guide > b { color: var(--info); }
+.notif-guide ol { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; counter-reset: etape; }
+.notif-guide li { counter-increment: etape; display: inline-flex; align-items: center; gap: 6px; }
+.notif-guide li::before { content: counter(etape); display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 99px; border: 1.5px solid currentColor; font-size: 12px; font-weight: 600; }
+.notif-guide li.fait { color: var(--doux); text-decoration: line-through; }
+.notif-guide li.fait::before { content: "✓"; background: var(--ok); border-color: var(--ok); color: #fff; }
+.notif-bascule { margin-top: 12px; font-size: 14px; }
+.notif-bascule > summary { cursor: pointer; color: var(--doux); }
+.notif-bascule[open] > summary { margin-bottom: 8px; }
+.canaux-notif .entete-carte { flex-wrap: wrap; }
+.canaux-notif .lien-modeles { margin-left: auto; text-decoration: none; }
+.canaux-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; }
+.canaux-grille > .canal:not(.carte-ajout), .canaux-grille > .ajout-titre, .canaux-grille > .carte-ajout:has(> details[open]) { grid-column: 1 / -1; }
+.canaux-grille > .ajout-titre { margin: 12px 0 8px; font-size: 14px; }
+.canaux-liste .canal.carte-ajout { display: block; padding: 0 0 10px; border-top: 0; }
+.canaux-liste .canal.carte-ajout > details.reglage-canal > summary.canal-tete { position: static; width: auto; display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px dashed var(--bord); border-radius: 10px; cursor: pointer; justify-content: flex-start; height: 100%; }
+.carte-ajout summary:hover { background: var(--survol); }
+.carte-ajout summary b { display: block; font-size: 15px; }
+.carte-ajout summary small { display: block; color: var(--doux); font-size: 12.5px; margin-top: 2px; }
+.canal.inactif.carte-ajout .canal-tete .puce { filter: none; opacity: 1; }
+.canaux-liste .canal.carte-ajout > details[open] > summary.canal-tete { border-style: solid; border-radius: 10px 10px 0 0; margin-bottom: 0; }
+.canaux-liste .canal.carte-ajout > details.reglage-canal[open] > div { margin-top: 0; border: 1px solid var(--bord); border-top: 0; border-radius: 0 0 10px 10px; }
+.canal-hb > .entete-carte { margin-bottom: 0; }
+.canal-hb > .sous { margin: 0; }
+.canal-hb details.reglage-canal[open] > div { padding: 12px; border-radius: 10px; background: var(--survol); }
+@media (max-width: 900px) { .canaux-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .canaux-grille { grid-template-columns: minmax(0, 1fr); } }
 
 /* Sauvegardes (retour du 21/11, maquette validée). */
 form.pile.large.form-large, form.form-large { max-width: none; }
 .sauv-plan { align-items: flex-end; }
+/* Sauvegardes simplifiée (SPEC § 263) : planification sur une ligne ;
+   page /backups en 4 tuiles et onglets ; « détectées » en bandeau repliable ;
+   couverture en tableau avec un bouton « Que faire ▾ ». */
+.ligne-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.ligne-plan .plage { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ligne-plan select { width: auto; }
+.resume-sauvegardes { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.onglets-sauv { margin-bottom: 14px; }
+details.detectees { margin-top: 12px; }
+details.detectees > summary { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; border-radius: 10px; background: var(--info-fond); cursor: pointer; font-size: 14px; }
+details.detectees > summary::-webkit-details-marker { display: none; }
+details.detectees > summary > b { color: var(--info); }
+details.detectees > summary > .bouton { margin-left: auto; }
+details.detectees[open] > summary { margin-bottom: 8px; }
+details.que-faire > form + form, details.que-faire > b + form { margin-top: 6px; }
+details.que-faire > b { display: block; margin-top: 10px; font-size: 13px; text-align: left; }
+details.que-faire > form + b { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--bord-doux); }
+.table-couverture td:last-child { text-align: right; }
+details.que-faire[open] { max-width: 360px; margin-left: auto; }
 .sauv-maintenant { margin-top: 12px; }
 .reglage-dest > summary { display: inline-flex; margin-top: 2px; }
 .reglage-dest[open] > div { margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--survol); }
@@ -2412,7 +2460,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 }
 
 /* Santé de mirador (SPEC § 121) : une carte par lieu, une ligne par service. */
-.puces-sante { display: flex; gap: 6px; flex-wrap: wrap; margin: -8px 0 16px; }
 .carte-sante { padding: 16px 18px; }
 .entete-sante { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .entete-sante h2 { margin: 0; font-size: 16px; flex: 1; min-width: 0; }
@@ -2453,12 +2500,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .carte-sante.toute-ok:not(.ouverte) .deplier-sante { margin-top: 0; }
   .carte-sante.filtree:not(.ouverte) .liste-sante, .carte-sante.filtree:not(.ouverte) .liste-sante .l:not([data-onglet-cache]) { display: flex; }
   .carte-sante.filtree .deplier-sante { display: none; }
-}
-@media (max-width: 700px) {
-  .kpis-sante { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .kpis-sante .kpi { padding: 14px; }
-  .kpis-sante .kpi-valeur { font-size: 22px; margin-top: 8px; }
-  .kpis-sante .kpi-bas { font-size: 12px; }
 }
 
 /* Applications (SPEC § 122) : cartes, frise des 30 jours, éditeur. */
@@ -2652,7 +2693,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .corps-tableau .uplot .u-legend .u-value { min-width: 0; font-weight: 600; color: var(--texte); }
 /* Graphiques sans données : une ligne, « Afficher » les montre. */
 .corps-tableau .panneau-vide { display: none; }
-.corps-tableau.montrer-vides .panneau-vide, #graphiques.montrer-vides .panneau-vide { display: block; }
+.corps-tableau.montrer-vides .panneau-vide, #graphiques.montrer-vides .panneau-vide, #courbes.montrer-vides .panneau-vide { display: block; }
 .sans-donnees button.lien { margin-left: 8px; }
 /* Sections entièrement vides : masquées, nommées en bas (SPEC § 192). */
 [data-regrouper-vides]:not(.montrer-vides) > details.rangee-vide { display: none; }
@@ -3100,12 +3141,10 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .bp-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .bp-site select { min-height: 32px; padding: 3px 8px; font-size: 13px; }
 .bp-phrase { margin: 4px 0 14px; font-size: 13px; }
-.bp-onglets { margin-bottom: 16px; }
 .bp-kpis { margin-bottom: 10px; }
 .bp-kpis .bp-valeur { font-size: 24px; overflow-wrap: anywhere; }
 .bp-kpis .bp-recu .kpi-tete::before, .bp-kpis .bp-envoye .kpi-tete::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--accent); }
 .bp-kpis .bp-envoye .kpi-tete::before { background: var(--attention-trait); }
-.bp-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--pale); font-size: 12.5px; margin: 0 0 14px; }
 .bp-l { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .bp-cle { display: inline-block; width: 18px; height: 8px; border-radius: 3px; background: var(--accent); }
 .bp-cle.envoye { background: var(--attention-trait); }
@@ -3126,7 +3165,63 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .tab-bp .bp-courbe { text-align: right; font-size: 13px; }
 .tab-bp .bp-courbe a { text-decoration: none; }
 .bp-tout { margin: 10px 0 0; font-size: 13.5px; }
-.bp-note { margin: 10px 0 0; }
+/* Navigation « Quoi » / « Quand » (maquette du 21/12, SPEC § 260). */
+.page-bp .bp-tete { justify-content: space-between; margin: 0 0 14px; }
+.bp-nav { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }
+.bp-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.bp-lbl { min-width: 4.2em; color: var(--pale); font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.bp-sources { display: flex; flex-wrap: wrap; gap: 8px; }
+.bp-sources a { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 4px 14px; box-sizing: border-box; border: 1px solid var(--bord); border-radius: 10px; background: var(--carte); color: var(--texte); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.bp-sources a:hover { background: var(--survol); }
+.bp-sources a b { min-width: 1.6em; padding: 1px 7px; box-sizing: border-box; border-radius: 999px; background: var(--survol); color: var(--doux); font-size: 12.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.bp-sources a.actif { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-texte); }
+.bp-sources a.actif b { background: var(--accent); color: #fff; }
+.bp-sources a.bp-vide { border-style: dashed; color: var(--pale); font-weight: 400; }
+.bp-sources a.bp-vide.actif { border-style: solid; color: var(--accent-texte); }
+.segment .bp-p-direct.grise { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font-size: 13px; color: var(--pale); cursor: not-allowed; white-space: nowrap; }
+.segment .bp-p-direct.grise .point-direct { background: var(--pale); animation: none; }
+/* Direct : la période dit déjà « En direct » ; le titre du bandeau ne
+   s'affiche qu'à l'arrêt ou en pause (« Arrêté », « En pause »). */
+.bp-nav .bpd-bandeau:not(.arrete) > .bpd-etat-l > .point-direct, .bp-nav .bpd-bandeau:not(.arrete) [data-bpd-titre] { display: none; }
+/* Fiche machine simplifiée (demande du 21/12, SPEC § 261) : onglets
+   collants sous le titre (ordinateur ; sur téléphone, le haut de l'écran
+   est déjà pris), mise à jour sur une ligne, tuiles, une section de
+   graphiques à la fois, blocs de Réglages repliés. */
+.onglets-collants { margin: 4px 0 14px; }
+.onglets-collants .onglets-machine { margin: 0; }
+@media (min-width: 641px) {
+  .onglets-collants { position: sticky; top: 0; z-index: 6; padding: 8px 0; background: var(--fond); }
+}
+.maj-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 14px; padding: 10px 16px; border: 1px solid var(--attention-trait); border-radius: var(--rayon, 12px); background: var(--attention-fond); }
+.maj-ligne.echec { border-color: var(--erreur); background: var(--erreur-fond); }
+.maj-ligne > b { color: var(--attention); } .maj-ligne.echec > b { color: var(--erreur); }
+.maj-ligne .maj-detail { flex: 1 1 260px; min-width: 0; }
+.maj-ligne form { display: flex; align-items: center; gap: 8px; margin: 0; }
+.maj-ligne > p { flex-basis: 100%; margin: 0; }
+.resume-vue .tuile b { font-size: 22px; }
+.graph-nav { margin: 0 0 14px; }
+.graph-quand { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.graph-quand .comparer-tout { margin-left: 0; }
+#courbes.une-section > details.rangee:not(.choisie) { display: none; }
+#courbes.une-section > details.rangee.choisie { display: block; }
+#courbes.une-section > details.rangee.choisie > summary { display: none; }
+#courbes.une-section > .sans-donnees-rangees { display: none; }
+details.bloc-parefeu > summary.pf-tete, details.bloc-mirador > summary.entete-mirador { margin-bottom: 0; }
+details.bloc-parefeu[open] > summary.pf-tete { margin-bottom: 12px; }
+details.bloc-mirador[open] > summary.entete-mirador { margin-bottom: 8px; }
+details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
+.bloc-parefeu .pf-lien { margin: 0 0 10px; font-size: 13px; }
+.autres-modeles { margin: 4px 0 12px; }
+.autres-modeles > summary { padding: 6px 0; color: var(--doux); font-size: 13.5px; cursor: pointer; }
+.bp-info { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; color: var(--doux); font-size: 13.5px; }
+.bp-info b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bp-info .bp-progres { flex: 0 0 60px; margin-left: 4px; }
+.bp-ct .bp-legende { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; color: var(--pale); font-size: 12.5px; }
+.bp-ct .sous + .bp-legende { margin-left: 16px; }
+.bp-ct h2 + .bp-legende { margin-left: auto; }
+.bp-aide { margin: 14px 0 0; color: var(--doux); }
+.bp-aide summary { cursor: pointer; font-weight: 600; color: var(--texte); }
+.bp-aide ul { margin: 10px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
 .bp-netflow ol { margin: 8px 0 0; padding-left: 1.3em; }
 .bp-netflow li { margin: 0 0 6px; }
 @media (max-width: 640px) {
@@ -3172,36 +3267,22 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 @keyframes pouls-direct { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .bp-p-direct .point-direct, .bpd-bandeau .point-direct { animation: none; } }
 /* 15 min : bandeau bleu, petite barre jusqu'au prochain rechargement. */
-.bp-auto { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; margin: 0 0 14px; border-radius: 12px; background: var(--info-fond); border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); color: var(--info); font-size: 13.5px; }
-.bp-auto .icone { width: 16px; height: 16px; }
-.bp-auto b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .bp-progres { flex: 1 1 120px; max-width: 160px; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--info) 18%, transparent); }
 .bp-progres i { display: block; width: 0; height: 100%; background: var(--info); transition: width 1s linear; }
 @media (prefers-reduced-motion: reduce) { .bp-progres i { transition: none; } }
-.bp-retards { margin: 14px 0 0; color: var(--doux); }
-.bp-retards h2 { margin: 0 0 8px; font-size: 15px; color: var(--texte); }
-.bp-retards-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 20px; }
-.bp-retards-l b { color: var(--texte); font-weight: 600; }
-.bp-retards p { margin: 10px 0 0; font-size: 13px; }
 /* En direct : catégories grisées (mesurées sur 15 min seulement). */
-.bpd-categories a.grise { color: var(--pale); font-weight: 400; }
-.bpd-categories a.grise .doux { color: var(--pale); }
-.bpd-bandeau { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 10px; padding: 10px 16px; margin: 0 0 14px; border-radius: 12px; background: var(--carte); border: 1px solid var(--bord); color: var(--doux); }
+.bpd-bandeau { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--doux); font-size: 13.5px; }
 .bpd-etat-l { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-variant-numeric: tabular-nums; }
 .bpd-etat-l strong { color: var(--erreur); }
 .bpd-bandeau.arrete .point-direct { background: var(--pale); animation: none; }
 .bpd-bandeau.arrete .bpd-etat-l strong { color: var(--texte); }
 .bpd-bandeau .actions { display: flex; gap: 8px; }
-.bpd-bandeau button { min-height: 36px; padding: 4px 14px; font-size: 13px; font-weight: 600; }
-.bpd-filtres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 0 0 14px; padding: 12px 16px; }
-.bpd-champ { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--doux); }
-.bpd-champ select { min-height: 36px; min-width: 130px; }
-.bpd-champ-nom { flex: 1 1 200px; }
-.bpd-champ-nom input { min-height: 36px; width: 100%; box-sizing: border-box; }
+.bpd-bandeau button { min-height: 32px; padding: 2px 12px; font-size: 13px; font-weight: 600; }
+.bpd-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 14px; }
+.bpd-filtres input[type="search"] { flex: 0 1 22rem; min-height: 36px; box-sizing: border-box; }
 .bpd-seules { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; color: var(--texte); white-space: nowrap; }
 .bpd-seules input { width: 18px; height: 18px; }
 .bpd-filtres button { min-height: 36px; }
-.bpd-aide { flex-basis: 100%; margin: 0; font-size: 12px; }
 .bpd-kpis .bp-recu .kpi-valeur { color: var(--bpd-recu-texte); }
 .bpd-kpis .bp-envoye .kpi-valeur { color: var(--bpd-envoye-texte); }
 .bpd-kpis .bp-recu .kpi-tete::before { background: var(--bpd-recu); }
@@ -3239,33 +3320,28 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .tab-bpd .bpd-envoye { color: var(--bpd-envoye-texte); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tab-bpd .bpd-part { color: var(--doux); font-variant-numeric: tabular-nums; }
 .tab-bpd tr.bpd-ancien .bpd-recu, .tab-bpd tr.bpd-ancien .bpd-envoye { font-weight: 400; }
-.bpd-phrase { margin: 8px 0 0; font-size: 12px; }
 .bpd.arrete .bpd-svg { opacity: .55; }
-.bpd-tel { display: none; }
-.bpd-infos { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 14px; }
-.bpd-infos .carte { color: var(--doux); }
-.bpd-infos h2 { margin: 0 0 6px; font-size: 14px; color: var(--texte); }
-.bpd-infos ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 @media (max-width: 640px) {
   /* Téléphone : périodes, catégories et filtres en pastilles qui défilent. */
   .bp-choix .segment { gap: 6px; padding: 0; background: none; }
   .bp-choix .segment a { border: 1px solid var(--bord); border-radius: 999px; padding: 8px 14px; min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; background: var(--carte); }
   .bp-choix .segment a.actif { border-color: var(--accent); }
   .bp-choix .segment a.bp-p-direct.actif { border-color: var(--erreur); }
-  .bpd-categories, .bpd-filtres { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-  .bpd-categories::-webkit-scrollbar, .bpd-filtres::-webkit-scrollbar { display: none; }
-  .bpd-categories a { white-space: nowrap; }
-  .bpd-filtres { padding: 0; border: 0; background: none; gap: 6px; align-items: center; }
-  .bpd-filtres > * { flex: none; }
-  .bpd-champ > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .bpd-champ select, .bpd-champ-nom input, .bpd-filtres button { border-radius: 999px; min-height: 40px; }
-  .bpd-champ select { min-width: 0; }
-  .bpd-champ-nom { flex: none; width: 9em; }
-  .bpd-seules { border: 1px solid var(--bord-champ); border-radius: 999px; padding: 0 14px; min-height: 40px; background: var(--carte); }
-  .bpd-aide, .bpd-infos, .bpd-kpis .bpd-tete { display: none; }
-  .bpd-tel { display: block; margin: 8px 0 0; }
+  /* Quoi / Quand : une ligne qui défile chacune, libellé au-dessus. */
+  .bp-ligne { flex-direction: column; align-items: stretch; gap: 6px; }
+  .bp-ligne > nav, .bp-sources { max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  .bp-ligne > nav::-webkit-scrollbar, .bp-sources::-webkit-scrollbar { display: none; }
+  .bp-nav .segment { gap: 6px; padding: 0; background: none; }
+  .bp-nav .segment a, .bp-nav .segment .grise { border: 1px solid var(--bord); border-radius: 999px; padding: 8px 14px; min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; background: var(--carte); white-space: nowrap; }
+  .bp-nav .segment a.actif { border-color: var(--accent); }
+  .bp-nav .segment a.bp-p-direct.actif { border-color: var(--erreur); }
+  /* Fiche machine : « Comparer » passe à la ligne au lieu d'être coupé (SPEC § 261). */
+  .bp-ligne > nav.graph-quand { flex-wrap: wrap; overflow: visible; }
+  .page-bp .bp-site, .page-bp .bp-site select { width: 100%; }
+  .bp-ct .bp-legende { display: none; } /* chaque carte dit déjà « Reçu » / « Envoyé » */
+  .bpd-filtres input[type="search"] { flex: 1 1 100%; }
+  .bpd-kpis .bpd-tete { display: none; }
   .bpd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bpd-bandeau { padding: 10px 12px; font-size: 13px; }
   .bpd-bandeau button { min-height: 40px; }
   /* Une carte par machine : nom et part, courbe miroir pleine largeur, ↓ / ↑. */
   .carte.bpd-carte > .defile { margin: 0; width: 100%; overflow-x: visible; }
@@ -4116,12 +4192,7 @@ html[data-formes] .cal-el.silence { border-left-style: dashed; }
   /* 249.5 Informations de la machine en texte suivi (« maison · vm · lan · … »). */
   .bandeau-machine { display: block; line-height: 1.6; }
   .bandeau-machine > span + span::before { content: " · "; color: var(--pale); }
-  .a-faire-machine .pastille, .a-faire-machine a.pastille { min-height: 32px; padding: 3px 10px; font-size: 12.5px; white-space: normal; }
 }
-
-/* 249.5 Fiche machine : ligne « À faire » sous le nom. */
-.a-faire-machine { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
-.a-faire-machine:empty { display: none; }
 
 /* 249.6 « En attente » et « Masquées par une panne » repliés : une ligne
    grise, sans cadre ; dépliés : la carte habituelle. */
@@ -4264,8 +4335,6 @@ main table a:not(.bouton):not(.pastille):focus-visible, .frise-nom a:focus-visib
   .cases-etat > a.case-etat b i { font-size: 12px; }
   .cases-etat > a.case-etat small { order: -1; font-size: 12.5px; color: var(--doux); }
   .cases-etat > a.case-etat .s, .cases-etat > a.case-etat .barre-etat { display: none; }
-  /* 252.3 Fiche machine : pastilles « à faire » plus petites (2 par ligne). */
-  .a-faire-machine .pastille, .a-faire-machine a.pastille { min-height: 28px; padding: 2px 9px; font-size: 12px; }
 }
 
 /* 252.5 Les cases de l'IPAM et du Schéma réseau portent le trait (kpi-erreur,
@@ -4571,7 +4640,6 @@ fieldset.choix-apparence span { color: var(--doux); }
 fieldset.choix-apparence strong { color: var(--texte); }
 
 /* Intégrations (SPEC § 256) : catalogue et page d'un webhook entrant. */
-.kpis-integ { margin-bottom: 14px; }
 .int-filtres { display: flex; gap: 10px 16px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
 .int-filtres .onglets { margin: 0; }
 /* Recherche : loupe dans le champ, texte d'exemple entier (retour du 21/12, SPEC § 258). */
@@ -4640,7 +4708,6 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 .int-eteint { font-size: 11px; font-weight: 600; color: var(--doux); background: var(--survol); border-radius: 5px; padding: 1px 6px; vertical-align: 1px; }
 .int-nouveau { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--accent-texte); background: var(--info-fond); border-radius: 6px; padding: 2px 6px; vertical-align: 1px; }
 /* Cases chiffrées : texte du problème sur deux lignes au plus (entier au survol). */
-.kpis-integ .kpi-bas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 /* Qui prévient (SPEC § 259.1) : une ligne sous le détail ; orange si rien. */
 .int-alerte { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; color: var(--doux); line-height: 1.45; }
 .int-alerte .icone { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--pale); }
@@ -4706,9 +4773,6 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 @media (max-width: 700px) {
   .int-detail { grid-template-columns: 1fr; }
   .int-grille { grid-template-columns: 1fr; }
-  .kpis-integ { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .kpis-integ .kpi { padding: 14px; }
-  .kpis-integ .kpi-valeur { font-size: 22px; margin-top: 8px; }
   .int-cherche input { min-width: 0; width: 100%; }
   .int-cherche { flex: 1 1 100%; margin-left: 0; }
   .int-compte { margin-left: 0; width: 100%; }
@@ -4771,3 +4835,382 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 :root[data-apparence="ardoise"] .int-carte.etat-attention .int-cause { border-color: var(--app-bord-attention); }
 :root[data-apparence="ardoise"] .int-pied { margin-top: auto; padding-top: 12px; padding-bottom: 10px; border-top: 0; }
 :root[data-apparence="ardoise"] .int-tuile { border-radius: 6px; }
+
+/* Formulaire d'une sonde (SPEC § 264) : le type en boutons, puis les seuls
+   champs de ce type ; vérifications HTTP et options repliées. */
+.champs-sonde { display: flex; flex-direction: column; gap: 10px; }
+.champs-sonde .type-sonde { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.champs-sonde .type-sonde legend { float: left; margin-right: 6px; color: var(--doux); font-size: 14px; }
+.champs-sonde .type-sonde label { display: inline-flex; flex-direction: row; align-items: center; color: var(--texte); font-size: 14px; gap: 4px; padding: 4px 10px; border: 1px solid var(--bord); border-radius: 999px; cursor: pointer; }
+.champs-sonde .type-sonde label:has(input:checked) { border-color: var(--accent); background: var(--accent-fond); font-weight: 600; }
+.champs-sonde .cible-sonde { flex: 1 1 320px; }
+.champs-sonde .cible-sonde input { width: 100%; }
+.champs-sonde .avance { margin-top: 0; }
+.champs-sonde + .ligne { margin-top: 14px; }
+.champs-sonde .corps-avance { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0 12px; }
+.champs-sonde [hidden] { display: none !important; }
+.champs-sonde .ligne-cert { align-items: center; }
+.champs-sonde .ligne-cert input[name="certificat_jours"] { width: 3.5rem; }
+/* Cinq cartes « Quoi ? » de l'ajout d'une sonde : plus étroites que pour une machine. */
+.choix-sonde { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+/* Téléphone : deux cartes par ligne, sans la description (le titre suffit). */
+@media (max-width: 600px) {
+  .choix-sonde { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choix-sonde .carte { padding: 10px 12px; }
+  .choix-sonde p, .choix-sonde .pastille { display: none; }
+  .choix-sonde h3 { margin: 0; font-size: 15px; }
+}
+
+/* Page Machines simplifiée (SPEC § 265) : une barre de filtres, menus
+   « Site, groupe » et « Affichage » repliés, petites tuiles pour les
+   machines sans mesures, « +N » au-delà de deux pastilles. */
+.filtres-machines .filtre-etat { flex-wrap: nowrap; }
+.filtres-machines .menu-affichage { margin-left: auto; }
+.menu-machines > summary { white-space: nowrap; gap: 6px; }
+.menu-machines[data-choisi] > summary { border-color: var(--accent); color: var(--accent-texte); }
+.menu-machines .menu-action-boite { display: flex; flex-direction: column; gap: 8px; min-width: 220px; }
+.menu-machines .menu-action-boite label { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.menu-machines .menu-action-boite .segment { align-self: flex-start; }
+.menu-machines [data-bascule-machines]:not([hidden]) { display: flex; flex-direction: column; gap: 8px; }
+.petites-tuiles { margin-top: 12px; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 8px; }
+.petites-tuiles .tuile-machine { padding: 8px 12px; gap: 4px; }
+.petites-tuiles .tuile-machine .puce { transform: scale(.85); }
+.plus-pastilles { display: contents; }
+.plus-pastilles > summary { position: relative; z-index: 1; list-style: none; cursor: pointer; background: var(--survol); color: var(--doux); }
+.plus-pastilles > summary::-webkit-details-marker { display: none; }
+.plus-pastilles[open] > summary { display: none; }
+.barre-masse.cachee { display: none; }
+@media (max-width: 899px) {
+  .filtres-machines .recherche-machines { flex: 1 1 100%; }
+  .filtres-machines .recherche-machines input[type="search"] { max-width: none; width: 100%; }
+  .filtres-machines .filtre-etat { overflow-x: auto; max-width: 100%; }
+  .filtres-machines .menu-affichage { margin-left: 0; }
+}
+
+/* Page Tâches simplifiée (SPEC § 266) : trois tuiles, 5 colonnes,
+   détails repliés, réglages « Minutes » montrés seulement pour « toutes les… ». */
+.cases-taches .tuile b small { font-size: 16px; font-weight: 500; }
+.cases-taches .tuile > small.texte-erreur { display: block; margin-top: 2px; font-size: 12px; color: var(--erreur); }
+details.details-tache { margin-top: 2px; }
+details.details-tache > summary { list-style: none; display: inline-flex; gap: 4px; cursor: pointer; font-size: 12.5px; color: var(--doux); }
+details.details-tache > summary::-webkit-details-marker { display: none; }
+details.details-tache[open] > summary span[aria-hidden] { transform: rotate(180deg); }
+.table-taches .details-tache .desc-tache, .details-tache .desc-tache { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; margin: 4px 0; font-size: 13px; max-width: 42em; }
+.reglages-tache [data-minutes][hidden] { display: none; }
+details.detectees > summary .bouton { display: inline-flex; gap: 4px; }
+details.detectees > section.carte { margin: 0; }
+.table-detectees tr.ligne-sonde.echec { background: none; }
+/* « Modifier » / « Suivre » d'une tâche : boîte flottante ancrée au bouton,
+   au lieu d'élargir la dernière colonne (le formulaire sortait du tableau). */
+@media (min-width: 641px) {
+  details.modifier-tache:has(> .modifier-boite) { position: relative; }
+  details.modifier-tache:has(> .modifier-boite)[open] { min-width: 0; }
+  .modifier-boite { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 380px; max-width: 80vw; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px; box-shadow: var(--relief-3); text-align: left; white-space: normal; }
+  .modifier-boite form { margin-top: 0; }
+  .defile:has(details.modifier-tache[open] > .modifier-boite) { overflow: visible; }
+}
+/* Ajouter une tâche, téléphone : les deux cartes côte à côte, titre seul (comme les sondes). */
+@media (max-width: 600px) {
+  .choix-tache { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choix-tache .carte { padding: 10px 12px; }
+  .choix-tache p, .choix-tache .pastille { display: none; }
+  .choix-tache h3 { margin: 0; font-size: 15px; }
+}
+
+/* Page Logs simplifiée (SPEC § 267) : une barre de recherche (source et
+   niveau dessous), menus « Recherches » et « Affichage », histogramme bas,
+   une ligne de log par ligne d'écran (la source en point de couleur). */
+.logs-filtres .logs-ligne > .logs-recherche { flex: 1 1 320px; }
+.logs-filtres .logs-ligne > .logs-recherche input { width: 100%; }
+.logs-ligne2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+.logs-ligne2 .logs-sources { margin: 0; }
+.logs-ligne2 .logs-niveaux a b { margin-left: 3px; }
+.logs-ligne2 details.logs-plus { margin: 0 0 0 auto; }
+.logs-ligne2 details.logs-plus[open] { flex-basis: 100%; margin-left: 0; }
+.logs-menu[open] > .logs-menu-boite { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: var(--carte);
+  border: 1px solid var(--bord); border-radius: 10px; padding: 12px; min-width: 260px; box-shadow: var(--relief-3); margin: 0; }
+.logs-menu > summary { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.logs-recherches-liste { list-style: none; margin: 0 0 10px; padding: 0 0 10px; border-bottom: 1px solid var(--bord-doux); }
+.logs-recherches-liste li { display: flex; align-items: center; gap: 4px; }
+.logs-recherches-liste a:not(.logs-suppr) { flex: 1; display: block; padding: 4px 0; white-space: nowrap; }
+.logs-recherches-liste a.perso::before { content: "★ "; color: var(--attention); }
+.logs-affichage .logs-menu-boite label.case { margin: 0; white-space: nowrap; }
+.logs-barre-vue { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 10px; }
+.logs-barre-vue .logs-onglets { margin: 0; }
+.logs-barre-vue .logs-affichage { margin-left: auto; }
+.logs-histo { height: 48px; margin: 8px 0 2px; }
+.logs-astuce { color: var(--pale); font-size: 12px; cursor: help; }
+.logs-table td.logs-qui small { display: inline; margin-left: 6px; }
+.logs-table td.logs-qui .logs-src { font-size: 0; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--src, var(--pale)); vertical-align: middle; }
+@media (max-width: 700px) {
+  .logs-ligne2 details.logs-plus { margin-left: 0; }
+  .logs-barre-vue .logs-affichage { margin-left: 0; }
+  .logs-menu[open] > .logs-menu-boite { right: auto; left: 0; }
+}
+.logs-recherches-liste a:not(.logs-suppr) { text-decoration: none; }
+.logs-recherches-liste a:not(.logs-suppr):hover { text-decoration: underline; }
+.logs-ligne2 .logs-niveaux { max-width: 100%; overflow-x: auto; }
+.logs-ligne2 .logs-niveaux a { white-space: nowrap; }
+@media (max-width: 700px) {
+  .logs-filtres .logs-ligne > button { flex: 1 1 100%; }
+}
+.logs-niveaux .texte-court { display: none; }
+@media (max-width: 700px) {
+  .logs-niveaux .texte-long { display: none; }
+  .logs-niveaux .texte-court { display: inline; }
+  .logs-astuce { display: none; }
+}
+
+/* Page Règles simplifiée (SPEC § 268) : filtres en boutons, « À regarder »
+   limité aux règles en alerte, menu « ⋯ » par règle, coût en bas. */
+.filtres-regles { flex-wrap: wrap; align-items: center; gap: 10px; }
+.filtres-regles input[type="search"] { flex: 1 1 280px; max-width: 420px; }
+.filtre-regles { max-width: 100%; overflow-x: auto; }
+.filtre-regles a { white-space: nowrap; }
+.filtre-regles a b { margin-left: 3px; }
+.filtre-regles a.vide { opacity: .55; }
+@media (min-width: 701px) {
+  table.liste-regles { table-layout: fixed; width: 100%; }
+  table.liste-regles col.col-gravite { width: 30%; }
+  table.liste-regles col.col-nombre { width: 90px; }
+  table.liste-regles col.col-menu { width: 56px; }
+}
+.liste-regles td:last-child { text-align: right; }
+.liste-regles .menu-action-boite { text-align: left; }
+.groupe-regles .defile:has(details.menu-action[open]) { overflow: visible; }
+details.autres-regles > summary { list-style: none; cursor: pointer; padding: 8px 14px; font-size: 13px; color: var(--accent-texte); }
+details.autres-regles > summary::-webkit-details-marker { display: none; }
+details.autres-regles > summary::after { content: " ▾"; }
+details.autres-regles[open] > summary::after { content: " ▴"; }
+details.autres-regles table thead { display: none; }
+.cout-regles-bas { margin-top: 16px; }
+.cout-regles-bas > summary { cursor: pointer; font-size: 14px; }
+.cout-regles-bas .lien-texte { color: var(--accent-texte); text-decoration: underline; }
+/* Règles sans alerte repliées : mêmes bords que le tableau du dessus (colonnes alignées). */
+.groupe-regles > .defile:has(+ details.autres-regles) { margin-bottom: 0; }
+.groupe-regles > details.autres-regles { margin: 0 -18px -18px; width: calc(100% + 36px); }
+.groupe-regles > details.autres-regles > summary { padding-left: 18px; }
+.groupe-regles > details.autres-regles > .defile { margin: 0; width: 100%; }
+.groupe-regles > details.autres-regles table td:first-child { padding-left: 18px; }
+
+/* --- Page Alertes simplifiée (SPEC § 269) -------------------------------------
+   Filtres par gravité en boutons (avant : 4 grandes tuiles) ; un seul bloc pour
+   les alertes en cours, titres des colonnes une fois, un bandeau par groupe ;
+   gravité en trait de couleur à gauche de la ligne (le mot reste pour les
+   lecteurs d'écran, et en pastille sur téléphone) ; « Acquitter ▾ » + menu « ⋯ ». */
+.filtres-gravite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.filtres-gravite .segment { flex-wrap: wrap; }
+.filtres-gravite .segment a { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.filtres-gravite .segment a b { color: var(--titres); font-variant-numeric: tabular-nums; }
+.filtres-gravite .segment a.vide { opacity: .55; }
+.filtres-gravite .point-gravite { width: 8px; height: 8px; }
+.bloc-alertes { background: var(--carte); border: 1px solid var(--bord-carte); border-radius: var(--rayon); margin: 0 0 16px; box-shadow: var(--relief-1); }
+.bloc-alertes > details.groupe-alertes { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--bord); border-radius: 0; box-shadow: none; background: none; }
+.bloc-alertes > details.groupe-alertes > summary { padding: 9px 18px; background: var(--survol); }
+.bloc-alertes > details.groupe-alertes:last-child:not([open]) > summary { border-radius: 0 0 var(--rayon) var(--rayon); }
+.bloc-alertes > details.groupe-alertes > .defile { margin: 0; padding: 0; width: auto; } /* pas le débord des cartes (.carte > .defile) */
+.bloc-alertes .defile:has(details.menu-action[open]) { overflow: visible; }
+.bloc-alertes .table-alertes tbody tr:last-child td { border-bottom: 0; }
+.tete-alertes th { border-bottom: 0; padding-top: 10px; padding-bottom: 8px; }
+.actions-alerte { flex-wrap: nowrap; }
+.actions-alerte .menu-carte > summary { border: 1px solid var(--bord-champ); line-height: 1.25; background: var(--carte); }
+.actions-alerte .menu-action-boite { right: 0; left: auto; text-align: left; }
+@media (max-width: 640px) { .actions-alerte .menu-action-boite { left: 0; right: auto; } } /* boutons à gauche sur téléphone : le menu s'ouvre vers la droite */
+.liste-actions .silence-menu { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
+.liste-actions .silence-menu .titre-menu { font-size: 13.5px; margin-right: auto; white-space: nowrap; }
+.actions-alerte .menu-action-boite { min-width: 240px; }
+.liste-actions .silence-menu .durees { display: inline-flex; gap: 4px; }
+.liste-actions .silence-menu button { padding: 3px 8px; font-size: 12.5px; min-height: 0; border: 1px solid var(--bord-champ); border-radius: 6px; background: var(--survol); color: var(--texte); }
+.liste-actions a.sep { border-top: 1px solid var(--bord-doux); border-radius: 0 0 8px 8px; margin-top: 4px; padding-top: 9px; }
+.liste-actions form[data-verifier-vite] button.lien { white-space: nowrap; }
+@media (min-width: 641px) {
+  .bloc-alertes .table-alertes { table-layout: fixed; width: 100%; }
+  .bloc-alertes .table-alertes th:nth-child(1) { width: 4px; padding: 0; }
+  .bloc-alertes .table-alertes th:nth-child(3) { width: 150px; }
+  .bloc-alertes .table-alertes th:nth-child(4) { width: 165px; }
+  .bloc-alertes .table-alertes th:nth-child(5) { width: 190px; }
+  .bloc-alertes .table-alertes td:nth-child(2) { overflow-wrap: anywhere; padding-left: 14px; }
+  .bloc-alertes .table-alertes th:nth-child(2) { padding-left: 14px; }
+  .bloc-alertes .table-alertes td:nth-child(4) { text-align: left; }
+  .bloc-alertes .table-alertes td:last-child, .bloc-alertes .table-alertes th:last-child { padding-right: 18px; }
+  /* Titres des colonnes de chaque groupe : gardés pour les lecteurs d'écran
+     et pour les largeurs, sans hauteur (ceux du haut du bloc suffisent). */
+  .bloc-alertes .groupe-alertes thead th { height: 0; padding-top: 0; padding-bottom: 0; border: 0; font-size: 0; line-height: 0; }
+  .bloc-alertes > details.groupe-alertes > .defile table th:first-child, .bloc-alertes > details.groupe-alertes > .defile table td:first-child { padding: 0; }
+  .bloc-alertes td.col-gravite { padding: 0; box-shadow: inset 3px 0 0 var(--info); }
+  .bloc-alertes tr.g-critical > td.col-gravite { box-shadow: inset 3px 0 0 var(--erreur); }
+  .bloc-alertes tr.g-warning > td.col-gravite { box-shadow: inset 3px 0 0 var(--attention-trait); }
+  .bloc-alertes td.col-gravite .pastille { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
+}
+@media (max-width: 640px) {
+  .tete-alertes { display: none; }
+  .filtres-gravite .segment a.vide { display: none; } /* gravités à 0 : rien à montrer, une ligne de gagnée */
+  .bloc-alertes > details.groupe-alertes > summary { padding: 9px 14px; }
+  .bloc-alertes .groupe-alertes table.en-cartes > tbody > tr { padding: 10px 14px 8px; box-shadow: inset 3px 0 0 var(--info); }
+  .bloc-alertes .groupe-alertes table.en-cartes > tbody > tr.g-critical { box-shadow: inset 3px 0 0 var(--erreur); }
+  .bloc-alertes .groupe-alertes table.en-cartes > tbody > tr.g-warning { box-shadow: inset 3px 0 0 var(--attention-trait); }
+  /* Courbe et « il y a 9 min » sur une seule ligne, sans titre de colonne. */
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3),
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) { display: inline-flex; vertical-align: middle; min-height: 0; padding: 2px 0; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3)::before,
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4)::before { content: none; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(3) { width: 58%; justify-content: flex-start; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) { width: 40%; justify-content: flex-end; font-size: 13px; color: var(--doux); }
+  .bloc-alertes table.table-alertes.en-cartes .courbe-alerte { max-width: 100%; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(4) .valeur-carte { flex-direction: column; align-items: flex-end; }
+  .bloc-alertes table.table-alertes.en-cartes > tbody > tr > td:nth-child(5) { padding-top: 6px; }
+}
+/* Historique et alertes passées : un seul bloc replié (SPEC § 269). */
+details.historique-alertes > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+details.historique-alertes > summary h2 { margin: 0; }
+details.historique-alertes > summary .sous { font-size: 13px; color: var(--pale); }
+details.historique-alertes[open] > summary { margin-bottom: 14px; }
+details.historique-alertes #frise .barre-alertes h3, details.liste-passees > summary h3 { margin: 0; }
+details.liste-passees { margin-top: 8px; border-top: 1px solid var(--bord); padding-top: 4px; }
+
+/* --- Santé de mirador simplifiée (SPEC § 270) ---------------------------------
+   « calculé » à côté du titre ; bandeau « à regarder » en liste cliquable ;
+   résumé de chaque carte dans son en-tête (avant : quatre cases) ; services pas
+   utilisés regroupés sur une ligne repliée ; schéma des agents replié. */
+.titre-page .calcule-sante { font-size: 13px; color: var(--pale); align-self: center; }
+.problemes-sante { list-style: none; margin: 6px 0 0; padding: 0; }
+.problemes-sante li { padding: 2px 0; font-size: 14px; line-height: 1.45; }
+.problemes-sante a { white-space: nowrap; margin-left: 4px; }
+.entete-sante .resume-sante { font-size: 13px; color: var(--doux); text-align: right; }
+.entete-sante .resume-sante b { color: var(--titres); font-weight: 600; }
+.entete-sante .resume-sante b.a-regarder { color: var(--attention); }
+.liste-sante .l { scroll-margin-top: 90px; }
+.liste-sante .l:target { background: var(--attention-fond); }
+details.eteints-sante > summary { padding: 9px 14px; font-size: 13px; color: var(--doux); cursor: pointer; background: var(--survol); }
+details.eteints-sante > .liste-sante { border: 0; border-top: 1px solid var(--bord); border-radius: 0; }
+details.duo-repli { margin: 0 0 12px; }
+details.duo-repli > summary { cursor: pointer; font-size: 13.5px; color: var(--accent-texte); }
+details.duo-repli[open] > summary { margin-bottom: 10px; }
+@media (max-width: 700px) {
+  .entete-sante .resume-sante { flex-basis: 100%; padding-left: 40px; text-align: left; }
+  .carte-sante:not(.ouverte) details.eteints-sante { display: none; }
+}
+
+/* --- Intégrations simplifiées (SPEC § 271) -------------------------------------
+   Propositions repliées sur une ligne par famille ; « Prévenu par N règles ▾ » ;
+   « Cacher » en × dans la tête de la carte ; cartes à leur propre hauteur. */
+.int-grille { align-items: start; }
+details.int-a-ajouter { margin-top: 10px; border: 1px dashed var(--bord); border-radius: 12px; }
+details.int-a-ajouter > summary { padding: 9px 14px; font-size: 13.5px; color: var(--doux); cursor: pointer; }
+details.int-a-ajouter > summary b { color: var(--texte); font-weight: 600; }
+details.int-a-ajouter[open] > summary { border-bottom: 1px dashed var(--bord); }
+details.int-a-ajouter > .int-tuiles { margin: 0; padding: 10px; }
+details.int-regles { display: inline; position: relative; z-index: 1; }
+details.int-regles > summary { display: inline; cursor: pointer; list-style: none; }
+details.int-regles > summary::-webkit-details-marker { display: none; }
+details.int-regles > summary::after { content: " ▾"; color: var(--accent-texte); }
+details.int-regles[open] > summary::after { content: " ▴"; }
+details.int-regles[open] > summary { display: block; margin-bottom: 2px; }
+.int-cacher-x { position: relative; z-index: 1; margin: 0 -4px 0 2px; }
+.int-cacher-x button { background: none; border: 0; padding: 0 4px; min-height: 0; font-size: 17px; line-height: 1; color: var(--pale); cursor: pointer; box-shadow: none; }
+.int-cacher-x button:hover, .int-cacher-x button:focus-visible { color: var(--texte); background: none; }
+.int-filtres .onglets .int-point { display: inline-block; margin-right: 6px; vertical-align: 1px; }
+
+/* --- Éléments simplifiés (SPEC § 272) ---------------------------------------------
+   Champs sur une ligne ; lignes groupées par état (« À regarder » ouvert, « Au
+   repos » et « Tout va bien » repliés) dans un seul bloc ; sorte sous le nom ;
+   pastille pour les problèmes seulement ; lignes compactes sur téléphone (avant :
+   une carte de ~150 px par élément). */
+.filtres-elements { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+.filtres-elements input[type="search"] { flex: 0 1 360px; min-width: 0; }
+.filtres-elements input[name="etiquette"] { flex: 0 1 230px; min-width: 0; }
+.bloc-elements { background: var(--carte); border: 1px solid var(--bord-carte); border-radius: var(--rayon); margin: 0 0 16px; box-shadow: var(--relief-1); overflow: hidden; }
+.bloc-elements > details.groupe-elements { margin: 0; padding: 0; border: 0; border-top: 1px solid var(--bord); border-radius: 0; box-shadow: none; background: none; }
+.bloc-elements > details.groupe-elements:first-child { border-top: 0; }
+.bloc-elements > details.groupe-elements > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 18px; background: var(--survol); font-size: 14px; }
+.groupe-elements > summary .nb { font-size: 13px; color: var(--pale); font-variant-numeric: tabular-nums; }
+.groupe-elements > summary .detail-groupe { margin-left: auto; font-size: 12.5px; color: var(--doux); }
+.groupe-elements.g-pb > summary b { color: var(--erreur); }
+.table-elements { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.bloc-elements > details.groupe-elements > .table-elements { margin: 0; width: 100%; } /* pas le débord des cartes (.carte > table) */
+.table-elements .lien-elt { white-space: nowrap; } /* « collecteur-lan » d'un seul tenant */
+.table-elements .lien-elt i.sep { white-space: normal; } /* retour à la ligne entre deux liens */
+.table-elements td { padding: 9px 12px; vertical-align: middle; border-bottom: 1px solid var(--bord); }
+.table-elements tbody tr:last-child td { border-bottom: 0; }
+.table-elements td:first-child { padding-left: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.table-elements col.c-nom { width: 28%; }
+.table-elements col.c-etat { width: 190px; }
+.table-elements col.c-etiq { width: 24%; }
+.table-elements .sorte-elt { margin-left: 4px; font-size: 12.5px; color: var(--pale); font-weight: 400; } /* à côté du nom : une ligne par élément */
+.etat-ok, .etat-repos { font-size: 13px; }
+.etat-ok { color: var(--doux); }
+.etat-ok::before { content: "●"; color: var(--ok); margin-right: 6px; font-size: 10px; vertical-align: 1px; }
+.etat-repos { color: var(--pale); }
+@media (max-width: 640px) {
+  .filtres-elements { flex-wrap: nowrap; gap: 8px; }
+  .filtres-elements input[type="search"] { flex: 3 1 0; }
+  .filtres-elements input[name="etiquette"] { flex: 2 1 0; }
+  .bloc-elements > details.groupe-elements > summary { padding: 10px 14px; }
+  .table-elements, .table-elements tbody { display: block; }
+  .table-elements tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 9px 14px; border-top: 1px solid var(--bord); }
+  .table-elements tbody tr:first-child { border-top: 0; }
+  .table-elements td, .table-elements td:first-child, .table-elements td:nth-child(2), .table-elements td:nth-child(4) { display: block; width: auto; padding: 0; border: 0; white-space: normal; }
+  .table-elements td:nth-child(2) { text-align: right; }
+  .table-elements td:nth-child(n+3) { grid-column: 1 / -1; margin-top: 3px; font-size: 12.5px; }
+  .table-elements td:empty { display: none; }
+}
+
+/* --- Harmonisation des pages (SPEC § 273) ------------------------------------------
+   Mêmes règles que les pages simplifiées (§ 260 à § 272) :
+   - compteurs en une ligne de pastilles « ● 7 En marche » sur tous les écrans
+     (avant : sur téléphone seulement, des cases de 130 px sur ordinateur) ; le
+     détail passe en info-bulle (title) ;
+   - lignes compactes sur téléphone pour les Conteneurs et le Journal d'audit. */
+.kpis.en-puces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.kpis.en-puces > .kpi { display: inline-flex; flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 11px; min-height: 0;
+  border-radius: 999px; border: 1px solid var(--bord-doux); box-shadow: none; background: var(--carte); text-decoration: none; }
+.kpis.en-puces > .kpi::before { content: ""; order: -3; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--bord); flex: none; position: static; }
+.kpis.en-puces > .kpi.kpi-erreur::before { background: var(--erreur); }
+.kpis.en-puces > .kpi.kpi-attention::before { background: var(--attention-trait); }
+.kpis.en-puces > .kpi .kpi-valeur { order: -2; margin: 0; font-size: 15px; font-weight: 700; color: var(--titres); }
+.kpis.en-puces > .kpi .kpi-valeur span { font-size: 12px; }
+.kpis.en-puces > .kpi .kpi-tete { order: -1; gap: 0; font-size: 12.5px; color: var(--doux); margin: 0; }
+.kpis.en-puces > .kpi .kpi-tete .puce, .kpis.en-puces > .kpi .kpi-bas, .kpis.en-puces > .kpi .jauge { display: none; }
+a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); background: var(--survol); }
+.resume-alertes.en-puces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.resume-alertes.en-puces .tuile { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--bord-doux); min-height: 0; box-shadow: none; }
+.resume-alertes.en-puces .tuile b { order: -1; display: inline; font-size: 15px; margin: 0; }
+.resume-alertes.en-puces .tuile small { color: var(--doux); font-size: 12.5px; }
+.resume-alertes.en-puces .tuile small.doux, .resume-alertes.en-puces .tuile .tuile-note { display: none; }
+.resume-alertes.en-puces .tuile::before { content: ""; order: -2; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--pale); }
+.resume-alertes.en-puces .tuile.critique::before { background: var(--erreur); }
+.resume-alertes.en-puces .tuile.avert::before { background: var(--attention-trait); }
+.resume-alertes.en-puces .tuile.info::before { background: var(--info); }
+.resume-alertes.en-puces .tuile.bon::before { background: var(--ok); }
+.resume-alertes.en-puces .tuile[aria-current="true"] { border-color: var(--accent); }
+@media (max-width: 640px) {
+  /* Conteneurs : nom et état sur la 1re ligne, puis santé, processeur,
+     mémoire, redémarrages et Logs sur une ligne ; ni courbe, ni jauge, ni
+     « démarré » (dans la fiche). */
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 4px; padding: 9px 12px; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr[hidden] { display: none; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 0; min-height: 0; font-size: 13px; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td:first-child { display: block; flex: 1 1 60%; min-width: 0; font-size: 15px; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-etat { order: 1; margin-left: auto; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-machine { order: 2; flex-basis: 100%; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-sante { order: 3; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-cpu { order: 4; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-mem { order: 5; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-redem { order: 6; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-logs { order: 7; margin-left: auto; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td:is(.ct-etat, .ct-machine, .ct-sante, .ct-mem, .ct-logs)::before { content: none; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-cpu::before { content: "CPU"; }
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td:is(.ct-dem, .ct-redem.zero, .ct-cpu.arrete), table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-sante:has(.sans-test),
+  table.en-cartes.tab-ct[data-cartes] > tbody > tr > td.ct-mem:not(:has(.mem-ct)), table.en-cartes.tab-ct .etincelle, table.en-cartes.tab-ct .mem-ct .jauge { display: none; }
+  /* Journal d'audit : heure, catégorie et qui sur la 1re ligne ; ce qui a
+     été fait dessous ; détail repliable en bas. */
+  table.en-cartes.table-audit > tbody > tr.ligne-audit { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 8px; row-gap: 3px; align-items: center; padding: 9px 12px; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td { display: block; min-height: 0; padding: 0; text-align: left; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td::before { content: none; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.h-audit { grid-column: 1; grid-row: 1; font-size: 13px; font-weight: 600; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.c-audit { grid-column: 2; grid-row: 1; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.qui-audit { grid-column: 3; grid-row: 1; text-align: right; font-size: 12.5px; color: var(--doux); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.f-audit { grid-column: 1 / -1; grid-row: 2; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.d-audit { grid-column: 1 / -1; grid-row: 3; }
+  table.en-cartes.table-audit > tbody > tr.ligne-audit > td.d-audit:empty { display: none; }
+}

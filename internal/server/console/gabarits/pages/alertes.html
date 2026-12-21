@@ -5,7 +5,9 @@
 <span class="maj">{{t "Mis à jour toutes les 30 s"}}</span></div>
 <div class="message" data-verif-message role="status" hidden></div>
 <div data-rafraichir="/fragments/alerts?vue={{.D.Vue.Vue}}{{with .D.Vue.Gravite}}&amp;gravite={{.}}{{end}}" data-intervalle="30">{{template "alertes-en-cours" (dict "D" .D.Vue "Admin" .Admin "CSRF" .CSRF)}}</div>
-{{$f := .D.Frise}}<section class="carte" id="frise"><div class="barre-alertes"><h2>{{t "Historique"}}</h2>
+{{/* Historique et alertes passées : un seul bloc replié (SPEC § 269), ouvert d'office quand on y filtre ou change de période ; sinon l'état choisi est retenu. */}}{{$f := .D.Frise}}<details class="carte historique-alertes" id="historique" data-memoire-ouvert="alertes-bloc-historique"{{if .D.HistoireOuverte}} data-ouvrir{{end}}>
+<summary><h2>{{t "Historique et alertes passées"}}</h2><span class="sous">{{if eq $f.Periode "7j"}}{{t "7 jours"}}{{else}}24 h{{end}} · {{$f.Total}} {{accord $f.Total "alerte(s)"}}{{with $f.Lignes}} · {{len .}} {{accord (len .) "machine(s)"}}{{end}}</span></summary>
+<section id="frise"><div class="barre-alertes"><h3>{{t "Alertes par machine"}}</h3>
 <span class="segment"><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=24h{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "24h"}} class="actif"{{end}}>24 h</a><a href="/alerts?vue={{.D.Vue.Vue}}&amp;hp=7j{{with .D.RequeteFiltres}}&amp;{{.}}{{end}}#frise"{{if eq $f.Periode "7j"}} class="actif"{{end}}>{{t "7 jours"}}</a></span></div>
 {{if $f.Lignes}}<div class="frise-alertes">
 <div class="frise-ligne frise-tete"><span></span><div class="frise-graduations g{{len $f.Graduations}}">{{range $f.Graduations}}<span>{{.}}</span>{{end}}</div></div>
@@ -21,7 +23,7 @@
 </tbody></table></div></details>
 {{else}}<p class="vide">{{t "Aucune alerte sur la période."}}</p>{{end}}
 </section>
-<details class="carte section-surveillance" id="liste-historique" data-memoire-ouvert="alertes-historique"{{if .D.HistoriqueOuvert}} data-ouvrir{{end}}><summary><h2>{{t "Toutes les alertes passées"}}</h2>{{if .D.Historique}} <span class="pastille">{{if .D.Suivant}}{{tf "%d et plus" (len .D.Historique)}}{{else}}{{len .D.Historique}}{{end}}</span>{{end}}</summary>
+<details class="bruyantes section-surveillance liste-passees" id="liste-historique" data-memoire-ouvert="alertes-historique"{{if .D.HistoriqueOuvert}} data-ouvrir{{end}}><summary><h3>{{t "Toutes les alertes passées"}}</h3>{{if .D.Historique}} <span class="pastille">{{if .D.Suivant}}{{tf "%d et plus" (len .D.Historique)}}{{else}}{{len .D.Historique}}{{end}}</span>{{end}}</summary>
 {{template "filtre-sur" .D.FiltreSur}}
 <form method="get" action="/alerts#liste-historique" class="ligne filtres"><input type="hidden" name="vue" value="{{.D.Vue.Vue}}"><input type="hidden" name="hp" value="{{$f.Periode}}">{{with .D.Filtre}}{{if .Sonde}}<input type="hidden" name="sonde" value="{{.Sonde}}">{{end}}{{if .Application}}<input type="hidden" name="application" value="{{.Application}}">{{end}}{{if .Conteneur}}<input type="hidden" name="conteneur" value="{{.Conteneur}}">{{end}}{{end}}
   <label>{{t "Règle"}} <input name="regle" value="{{.D.Filtre.Regle}}" maxlength="64"></label>
@@ -36,5 +38,6 @@
 </tbody></table></div>
 {{if or .D.Precedent .D.Suivant}}<p class="pagination">{{if .D.Precedent}}<a href="/alerts?apres={{.D.Precedent}}&amp;{{.D.Requete}}#liste-historique">{{t "← Plus récentes"}}</a>{{end}}{{if and .D.Precedent .D.Suivant}} · {{end}}{{if .D.Suivant}}<a href="/alerts?avant={{.D.Suivant}}&amp;{{.D.Requete}}#liste-historique">{{t "Plus anciennes →"}}</a>{{end}}</p>{{end}}
 {{else}}{{template "vide" (t "Aucune alerte.")}}{{end}}
+</details>
 </details>
 {{end}}

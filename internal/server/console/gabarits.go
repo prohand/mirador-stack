@@ -368,6 +368,10 @@ func fonctionsFR() template.FuncMap {
 		// complet reste dans l'infobulle.
 		"nomFichier":     nomFichier,
 		"groupeDeModele": groupeDeModele,
+		// groupeModele : groupe des règles d'un modèle (même forme que
+		// modeles.regle) ; la pastille « Modèle … » n'est montrée que hors
+		// de ce groupe (SPEC § 268).
+		"groupeModele": func(nom string) string { return "modele_" + strings.ReplaceAll(nom, "-", "_") },
 		// valeur : valeur déjà mise en forme par le code (« 3 j », « 1,2 Go »),
 		// écrite à l'anglaise si la page est en anglais (SPEC § 159).
 		"valeur": func(s string) string { return s },
@@ -503,8 +507,13 @@ func fonctionsFR() template.FuncMap {
 		"tacheParDefaut": func() taches.Tache {
 			return taches.Tache{Source: taches.SourcePing, Periode: 24 * time.Hour, Marge: time.Hour, Gravite: "warning"}
 		},
-		"tacheDetecteeDefaut": func(source string) taches.Tache {
+		// nom (facultatif) : montré dans « Nom affiché » (« vide = nom
+		// d'origine (…) ») du formulaire « Suivre ».
+		"tacheDetecteeDefaut": func(source string, nom ...string) taches.Tache {
 			t := taches.Tache{Source: source, Periode: 24 * time.Hour, Marge: 2 * time.Hour, Gravite: "warning"}
+			if len(nom) > 0 {
+				t.Nom = nom[0]
+			}
 			if source == "systemd" {
 				t.Periode, t.Marge = 0, time.Hour
 			}

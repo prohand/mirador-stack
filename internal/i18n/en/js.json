@@ -225,5 +225,6 @@
   "%s requêtes en 60 s": "%s requests in 60 s",
   "pays : %d": "countries: %d",
   "aucune": "none",
-  "Plus d'actions": "More actions"
+  "Plus d'actions": "More actions",
+  "tableau": "table"
 }

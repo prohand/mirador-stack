@@ -30,7 +30,7 @@
     var q = p.toString();
     window.history.replaceState(null, "", window.location.pathname + (q ? "?" + q : ""));
     // Liens des périodes et formulaire des filtres : les épingles suivent.
-    document.querySelectorAll(".bp-choix nav a").forEach(function (a) {
+    document.querySelectorAll(".bp-nav nav a").forEach(function (a) {
       var u = new URL(a.href, window.location.href);
       if (l.length) { u.searchParams.set("epingles", l.join(",")); } else { u.searchParams.delete("epingles"); }
       a.href = u.pathname + u.search;
@@ -186,7 +186,7 @@
     if (arret || !etat || !src) { return; }
     var n = suivies.length || Object.keys(lignes).length;
     if (titre) { titre.textContent = T("En direct"); }
-    etat.textContent = " · " + mettre(n > 1 ? T("%d machines suivies") : T("%d machine suivie"), n) + " · " +
+    etat.textContent = mettre(n > 1 ? T("%d machines suivies") : T("%d machine suivie"), n) + " · " +
       mettre(T("chaque seconde · s'arrête dans %s"), duree(maxS - (Date.now() - ouvertLe) / 1000));
   }
   // debut : machines du flux et relevés déjà en mémoire (60 s au plus),

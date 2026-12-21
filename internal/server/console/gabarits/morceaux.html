@@ -17,14 +17,17 @@
 </div>{{end}}{{end}}
 {{if .NbEquipements}}<small class="sous">{{tf "relève %d équipement(s)" .NbEquipements}}{{if not .Equipements}} · {{t "tous vont bien"}}{{end}}</small>{{end}}
 {{if .Equipements}}<div class="puces-tuile">{{range .Equipements}}<a class="pastille" href="{{lienMachine .Nom}}"><span class="point {{.Point}}" aria-hidden="true"></span>{{.Nom}}</a>{{end}}{{if .Autres}}<a class="pastille" href="/machines/{{.Nom}}#equipements">+{{.Autres}}</a>{{end}}</div>{{end}}
-<div class="puces-tuile">{{if not .VuLe}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>{{else if .Muette}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS .VuLe))}}</span>{{end}}
-{{if .MajEchec}}<a class="pastille erreur" href="/machines/{{.Nom}}#maj" title="{{.MajEchec}}">{{t "Mise à jour en échec"}}</a>{{end}}
-{{with .M}}{{if and .Alertes (not .Muette)}}<a class="pastille {{.ClasseAlertes}}" href="{{lienMachine .Nom}}">{{.Alertes}} {{accord .Alertes "alerte(s)"}}</a>{{end}}
-{{if .PleinDans}}<span class="pastille {{if .PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t .PleinDans}}</span>{{end}}
-{{if .PaquetsSecurite}}<span class="pastille attention">{{.PaquetsSecurite}} {{accord .PaquetsSecurite "paquet(s) de sécurité"}}</span>{{end}}
-{{if .Redemarrage}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}{{end}}
-{{if .AValider}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .AValider}}</a>{{end}}</div>
+{{/* Deux pastilles au plus, les rouges d'abord ; le reste derrière « +N » (SPEC § 265). */}}{{$t := .}}{{with .Pastilles}}<div class="puces-tuile">{{range $t.PastillesVues}}{{template "pastille-tuile" (dict "T" $t "K" .)}}{{end}}
+{{with $t.PastillesCachees}}<details class="plus-pastilles"><summary class="pastille" title="{{t "Voir les autres"}}">+{{len .}}</summary>{{range .}}{{template "pastille-tuile" (dict "T" $t "K" .)}}{{end}}</details>{{end}}</div>{{end}}
 </div>{{end}}
+{{/* Une pastille de tuile machine : T la tuile, K le problème (voir tuileMachine.Pastilles). */}}{{define "pastille-tuile"}}{{$t := .T}}{{$m := .T.M}}{{if eq .K "jamais"}}<span class="pastille erreur">{{t "Jamais reçue"}}</span>
+{{else if eq .K "muette"}}<span class="pastille erreur">{{tf "Muette depuis %s" (sansIlYA (depuisS $t.VuLe))}}</span>
+{{else if eq .K "maj"}}<a class="pastille erreur" href="/machines/{{$t.Nom}}#maj" title="{{$t.MajEchec}}">{{t "Mise à jour en échec"}}</a>
+{{else if eq .K "alertes"}}<a class="pastille {{$m.ClasseAlertes}}" href="{{lienMachine $t.Nom}}">{{$m.Alertes}} {{accord $m.Alertes "alerte(s)"}}</a>
+{{else if eq .K "disque"}}<span class="pastille {{if $m.PleinUrgent}}erreur{{else}}attention{{end}}">{{t "Disque"}} {{t $m.PleinDans}}</span>
+{{else if eq .K "securite"}}<span class="pastille attention">{{$m.PaquetsSecurite}} {{accord $m.PaquetsSecurite "paquet(s) de sécurité"}}</span>
+{{else if eq .K "redemarrer"}}<span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>
+{{else if eq .K "valider"}}<a class="pastille attention" href="/machines/{{$t.Nom}}#surveillance">{{tf "%d à valider" $t.AValider}}</a>{{end}}{{end}}
 {{define "vide"}}<p class="vide">{{t .}}</p>{{end}}
 {{define "panneau"}}<section class="carte panneau-{{.P.Type}}{{if .P.Largeur}} l{{.P.Largeur}}{{end}}{{if .P.Icone}} avec-icone{{end}}{{if and (egal .P.Type "barres") (not .Barres) (not .Erreur)}} panneau-vide{{end}}{{if and (egal .P.Type "tableau") (not .Lignes) (not .Erreur) (not .P.VideOk)}} panneau-vide{{end}}"{{if and (egal .P.Type "chiffre") .P.Description}} title="{{.P.Description}}"{{end}}>
 {{if .P.Icone}}<div class="kpi-tete"><span class="puce {{if .P.Teinte}}{{.P.Teinte}}{{else}}bleu{{end}}"><svg class="icone"><use href="#i-{{.P.Icone}}"></use></svg></span><h2>{{.P.Titre}}</h2></div>{{else}}<h2>{{.P.Titre}}</h2>{{end}}
@@ -129,7 +132,7 @@
     <td class="col-memoire masque-tel"><div class="mesure"><span>{{.Memoire}}</span>{{if ge .PctMemoire 0}}<div class="jauge {{.ClasseMemoire}}"><i class="largeur-{{.PctMemoire}}"></i></div>{{end}}</div></td>
     <td class="col-disque"><div class="mesure"><span>{{.Disque}}</span>{{if ge .PctDisque 0}}<div class="jauge {{.ClasseDisque}}"><i class="largeur-{{.PctDisque}}"></i></div>{{end}}</div>{{if .PleinDans}}<span class="plein-dans{{if .PleinUrgent}} plein-urgent{{end}}" title="{{t "D'après la pente des 7 derniers jours"}}">{{t .PleinDans}}</span>{{end}}</td>
     <td class="col-alertes"><a class="cloche {{.ClasseAlertes}}" href="{{lienMachine .Nom}}" title="{{tf `Alertes actives de %s` .Nom}}"><svg class="icone"><use href="#i-alertes"></use></svg>{{.Alertes}}</a></td>
-    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance-modeles">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
+    <td class="col-valider masque-tel">{{if .Nouveautes}}<a class="pastille attention" href="/machines/{{.Nom}}#surveillance">{{tf "%d à valider" .Nouveautes}}</a>{{end}}</td>
     <td class="col-majs masque-tel">{{if gt .Paquets 0}}<a class="pastille {{if .PaquetsSecurite}}attention{{end}}" href="{{lienMachine .Nom}}" title="{{if .PaquetsSecurite}}{{tf `Paquets à mettre à jour, dont %d de sécurité` .PaquetsSecurite}}{{else}}{{t "Paquets à mettre à jour"}}{{end}}">{{.Paquets}}{{if .PaquetsSecurite}} · {{tf "%d sécu" .PaquetsSecurite}}{{end}}</a>{{else if eq .Paquets 0}}<span class="sous">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention" title="{{t "Redémarrage nécessaire (/run/reboot-required)"}}">{{t "Redémarrer"}}</span>{{end}}</td>
     <td class="col-vu masque-tel">{{sansIlYA (depuisS .VuLe)}}</td></tr>{{end}}</tbody>
   </table></div>
@@ -266,7 +269,7 @@
 <textarea name="l.{{$l.Nom}}" rows="{{if gt $l.Nb 3}}{{$l.Nb}}{{else}}3{{end}}" cols="60" maxlength="20000" spellcheck="false" placeholder="{{$l.Exemple}}" {{if not .Admin}}disabled{{end}}>{{$l.Texte}}</textarea>
 <small>{{t "Une valeur par ligne"}}{{if $l.Aide}} — {{t $l.Aide}}{{end}}{{t ". Rien de secret : visible dans les mesures."}}</small></label>{{end}}
 {{define "plus"}}<a class="aide-plus" href="{{docs .}}" target="_blank" rel="noopener noreferrer">{{t "En savoir plus ›"}}</a>{{end}}
-{{define "action-alerte"}}{{/* . = {Page, Alerte, Retour} via dict */}}<div class="actions-alerte">
+{{/* Barre d'actions de la page d'une alerte (SPEC § 224.10) : tout reste visible, la place ne manque pas. Dans la liste des alertes en cours : « action-alerte » ci-dessous (SPEC § 269). . = {Admin, CSRF, A, V, Retour} via dict */}}{{define "actions-tete-alerte"}}<div class="actions-alerte">
 {{if and .Admin (not .A.Acquittee)}}<details class="menu-silence"><summary title="{{t "Je m'en occupe : plus de rappel pendant la durée choisie"}}">{{t "Acquitter ▾"}}</summary><form method="post" action="/alerts/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="acquitter"><input type="hidden" name="retour" value="{{.Retour}}">
 <button name="duree_ack" value="4h">4 h</button><button name="duree_ack" value="24h">24 h</button><button name="duree_ack" value="fin">{{t "jusqu'à la fin"}}</button></form></details>{{end}}
 {{if .Admin}}<details class="menu-silence"><summary>{{t "Silence ▾"}}</summary><form method="post" action="/alerts/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence"><input type="hidden" name="retour" value="{{.Retour}}">
@@ -274,27 +277,38 @@
 <a href="/mute?alerte={{.A.ID}}#silence">{{t "Autre durée…"}}</a><a href="/mute?alerte={{.A.ID}}&amp;pour=maintenance#maintenance">{{t "Maintenance récurrente…"}}</a></form></details>{{end}}
 <a class="bouton secondaire petit" href="/alerts/{{.A.ID}}#graphique">{{t "Graphique"}}</a>
 {{/* « Vérifier maintenant » sur la ligne (SPEC § 184) : envoyé par le script sans recharger la page (formulaire classique sans script). Agent trop ancien : rien (la raison est sur la page de l'alerte). */}}{{if and .Admin .V}}{{if .V.Possible}}{{if .V.EnAttente}}<span class="pastille info verif-attente" data-verif-attente="{{.V.Machine}}" role="status">↻ {{t "Vérification…"}}</span>{{else}}<form method="post" action="/machines/{{.V.Machine}}" class="enligne" data-verifier-vite="{{.V.Machine}}">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="verifier"><input type="hidden" name="retour" value="{{.Retour}}"><button class="secondaire petit" title="{{t "L'agent relit tout de suite ses services, puis l'assistant root son pare-feu, SMART et certificats. Rien n'est lancé sur la machine."}}">↻ {{t "Vérifier"}}</button></form>{{end}}{{end}}{{end}}</div>{{end}}
+{{/* Actions d'une alerte en cours (SPEC § 269) : « Acquitter ▾ » visible, le reste (silence, graphique,
+vérifier) dans le menu « ⋯ » : la ligne tient sur une hauteur. Lecture seule : le lien « Graphique » seul. */}}{{define "action-alerte"}}<div class="actions-alerte">
+{{if and .Admin (not .A.Acquittee)}}<details class="menu-silence"><summary title="{{t "Je m'en occupe : plus de rappel pendant la durée choisie"}}">{{t "Acquitter ▾"}}</summary><form method="post" action="/alerts/{{.A.ID}}" class="menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="acquitter"><input type="hidden" name="retour" value="{{.Retour}}">
+<button name="duree_ack" value="4h">4 h</button><button name="duree_ack" value="24h">24 h</button><button name="duree_ack" value="fin">{{t "jusqu'à la fin"}}</button></form></details>{{end}}
+{{if and .Admin .V}}{{if and .V.Possible .V.EnAttente}}<span class="pastille info verif-attente" data-verif-attente="{{.V.Machine}}" role="status">↻ {{t "Vérification…"}}</span>{{end}}{{end}}
+{{if .Admin}}<details class="menu-action menu-carte"><summary aria-label="{{tf `Actions sur %s` (t (nomAlerte .A.Regle))}}" title="{{t "Actions"}}">⋯</summary><div class="menu-action-boite liste-actions">
+<form method="post" action="/alerts/{{.A.ID}}" class="silence-menu">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="silence"><input type="hidden" name="retour" value="{{.Retour}}">
+<span class="titre-menu">{{t "Silence"}}</span><span class="durees"><button name="duree" value="1h">1 h</button><button name="duree" value="4h">4 h</button><button name="duree" value="24h">24 h</button></span></form>
+<a href="/mute?alerte={{.A.ID}}#silence">{{t "Autre durée…"}}</a><a href="/mute?alerte={{.A.ID}}&amp;pour=maintenance#maintenance">{{t "Maintenance récurrente…"}}</a>
+<a class="sep" href="/alerts/{{.A.ID}}#graphique">{{t "Graphique"}}</a>
+{{/* « Vérifier maintenant » (SPEC § 184) : envoyé par le script sans recharger la page (formulaire classique sans script). Agent trop ancien : rien (la raison est sur la page de l'alerte). */}}{{if .V}}{{if and .V.Possible (not .V.EnAttente)}}<form method="post" action="/machines/{{.V.Machine}}" data-verifier-vite="{{.V.Machine}}">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="verifier"><input type="hidden" name="retour" value="{{.Retour}}"><button class="lien" title="{{t "L'agent relit tout de suite ses services, puis l'assistant root son pare-feu, SMART et certificats. Rien n'est lancé sur la machine."}}">↻ {{t "Vérifier"}}</button></form>{{end}}{{end}}
+</div></details>{{else}}<a class="bouton secondaire petit" href="/alerts/{{.A.ID}}#graphique">{{t "Graphique"}}</a>{{end}}</div>{{end}}
 {{define "alertes-en-cours"}}{{$v := .D}}<div data-nb-alertes="{{$v.Total}}">
 {{template "sites-injoignables" $v.Sites}}
-<div class="resume-alertes">
- {{/* Tuiles : filtrent par gravité (SPEC § 182) ; un 2e clic sur la tuile choisie enlève le filtre. */}}<a class="tuile critique{{if not $v.Critiques}} zero{{end}}" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "critical"}}&amp;gravite=critical{{end}}"{{if eq $v.Gravite "critical"}} aria-current="true"{{end}}><small>{{t "Critiques"}}</small><b>{{$v.Critiques}}</b></a>
- <a class="tuile avert{{if not $v.Avertissements}} zero{{end}}" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "warning"}}&amp;gravite=warning{{end}}"{{if eq $v.Gravite "warning"}} aria-current="true"{{end}}><small>{{t "Avertissements"}}</small><b>{{$v.Avertissements}}</b></a>
- <a class="tuile info{{if not $v.Infos}} zero{{end}}" href="/alerts?vue={{$v.Vue}}{{if ne $v.Gravite "info"}}&amp;gravite=info{{end}}"{{if eq $v.Gravite "info"}} aria-current="true"{{end}}><small>{{t "Infos"}}</small><b>{{$v.Infos}}</b></a>
- <span class="tuile"><small>{{t "Nouvelles"}}<span class="masque-tel">{{t " depuis votre dernière visite"}}</span></small><b data-nb-nouvelles>0</b></span>
-</div>
-{{template "filtre-sur" $v.FiltreGravite}}
+{{/* Filtres par gravité en boutons (SPEC § 269, avant : 4 grandes tuiles) ; « Nouvelles » seulement s'il y en a (script 10). */}}<div class="filtres-gravite"><span class="segment">
+<a href="/alerts?vue={{$v.Vue}}"{{if not $v.Gravite}} class="actif" aria-current="true"{{end}}>{{t "Toutes"}} <b>{{$v.Total}}</b></a>
+{{range $x := (liste "critical" "warning" "info")}}{{$n := 0}}{{if eq $x "critical"}}{{$n = $v.Critiques}}{{else if eq $x "warning"}}{{$n = $v.Avertissements}}{{else}}{{$n = $v.Infos}}{{end}}<a href="/alerts?vue={{$v.Vue}}&amp;gravite={{$x}}" class="{{if eq $x $v.Gravite}}actif{{end}}{{if not $n}} vide{{end}}"{{if eq $x $v.Gravite}} aria-current="true"{{end}}><span class="point-gravite {{$x}}" aria-hidden="true"></span>{{if eq $x "critical"}}{{t "Critiques"}}{{else if eq $x "warning"}}{{t "Avertissements"}}{{else}}{{t "Infos"}}{{end}} <b>{{$n}}</b></a>{{end}}</span>
+<span class="pastille info nouvelles-alertes" data-nouvelles hidden title="{{t "Depuis votre dernière visite"}}"><b data-nb-nouvelles>0</b> <span data-un="{{t "nouvelle"}}">{{t "nouvelles"}}</span></span></div>
 {{if eq $v.Vue "liste"}}<section class="carte">{{template "liste-alertes" $v.Liste}}</section>
-{{else if $v.Groupes}}{{range $g := $v.Groupes}}<details class="carte groupe-alertes"{{if $g.Ouvert}} open{{end}}><summary>{{with $g.Gravites}}<span class="point-gravite {{index . 0}}" title="{{t "Alerte la plus grave du groupe"}}"></span>{{end}}<strong><a href="{{$g.Lien}}">{{$g.Titre}}</a></strong><span class="nb">{{len $g.Alertes}} {{accord (len $g.Alertes) "alerte(s)"}}{{with $g.Resume}} · {{t .}}{{end}}</span>
+{{else if $v.Groupes}}{{/* Un seul bloc (SPEC § 269) : titres des colonnes une fois en haut, un bandeau par groupe. */}}<div class="bloc-alertes">
+<table class="table-alertes tete-alertes" aria-hidden="true"><thead><tr><th></th><th>{{t "Alerte"}}</th><th>{{t "6 dernières heures"}}</th><th>{{t "Depuis"}}</th><th></th></tr></thead></table>
+{{range $g := $v.Groupes}}<details class="carte groupe-alertes"{{if $g.Ouvert}} open{{end}}><summary>{{with $g.Gravites}}<span class="point-gravite {{index . 0}}" title="{{t "Alerte la plus grave du groupe"}}"></span>{{end}}<strong><a href="{{$g.Lien}}">{{$g.Titre}}</a></strong><span class="nb">{{len $g.Alertes}} {{accord (len $g.Alertes) "alerte(s)"}}{{with $g.Resume}} · {{t .}}{{end}}</span>
 {{if and $.Admin $v.Grand (gt (len $g.Alertes) 1)}}<span class="actions-groupe"><form method="post" action="/alerts/group" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="vue" value="{{$v.Vue}}"><input type="hidden" name="cle" value="{{$g.Cle}}"><input type="hidden" name="retour" value="{{$v.Retour}}">
 <button name="action" value="acquitter" class="petit secondaire" title="{{t "Je m'en occupe : plus de rappel pendant 4 h"}}">{{tf "Acquitter les %d" (len $g.Alertes)}}</button>
 <button name="action" value="silence" class="petit secondaire" title="{{t "Silence d'une heure sur chacune"}}">{{t "Silence 1 h"}}</button></form></span>{{end}}</summary>
-<div class="defile"><table class="table-alertes" data-cartes><thead><tr><th>{{t "Gravité"}}</th><th>{{t "Alerte"}}</th><th>{{t "6 dernières heures"}}</th><th>{{t "Depuis"}}</th><th></th></tr></thead><tbody>
-{{range $g.Alertes}}<tr class="ligne-alerte" data-depuis="{{.Depuis}}"><td>{{template "gravite" .Gravite}}</td>
+<div class="defile"><table class="table-alertes" data-cartes data-sans-tri data-sans-menu-tri><thead><tr><th>{{t "Gravité"}}</th><th>{{t "Alerte"}}</th><th>{{t "6 dernières heures"}}</th><th>{{t "Depuis"}}</th><th></th></tr></thead><tbody>
+{{range $g.Alertes}}<tr class="ligne-alerte g-{{.Gravite}}" data-depuis="{{.Depuis}}"><td class="col-gravite">{{template "gravite" .Gravite}}</td>
 <td><a class="titre" href="/alerts/{{.ID}}" title="{{tf `Règle %s` .Regle}}">{{nomAlerte .Regle}}</a>{{if and (eq $v.Vue "regle") .Machine}} · <a href="{{lienMachine .Machine}}">{{.Machine}}</a>{{end}}<span class="resume">{{message .Resume}}</span>
 {{if .Absente}}<span class="pastille attention" title="{{t "La machine n'envoie plus rien : l'alerte reste ouverte jusqu'au retour des données"}}">{{tf "Données absentes depuis %s" (valeur .Absente)}}</span>{{end}}{{if eq .Etat "en_attente"}}<span class="pastille">{{t "En attente"}}</span>{{end}}{{if .Acquittee}}<span class="pastille ok">{{t "Acquittée"}}</span>{{end}}{{if .Sourdine}}<span class="pastille info">{{tf "Sourdine : %s" (t .Sourdine)}}</span>{{end}}</td>
 <td>{{if .Courbe}}{{.Courbe}}{{else}}<span class="pale">—</span>{{end}}</td><td class="nombre">{{quandMs .Depuis}}{{with .Prochain}}<small class="prochain-controle" data-prochain="{{.Dans}}" data-tous="{{.Tous}}" title="{{t "Prochaine évaluation de la règle sur les dernières données reçues"}}">{{tf "prochain contrôle dans %s" .Texte}}</small>{{end}}</td>
 <td>{{template "action-alerte" (dict "Admin" $.Admin "CSRF" $.CSRF "A" . "V" .Verif "Retour" $v.Retour)}}</td></tr>{{end}}
-</tbody></table></div></details>{{end}}
+</tbody></table></div></details>{{end}}</div>
 {{else}}<section class="carte"><p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune alerte en cours."}}</p></section>{{end}}
 {{template "liste-prises" (dict "L" $v.Prises "Admin" $.Admin "CSRF" $.CSRF "Retour" $v.Retour)}}
 {{template "liste-masquees" $v.Masquees}}
@@ -315,6 +329,34 @@
 <td>{{if $.Admin}}<form method="post" action="/alerts/{{.ID}}" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="reprendre"><input type="hidden" name="retour" value="{{$.Retour}}"><button class="secondaire petit" title="{{t "De nouveau à traiter (rappels repris)"}}">{{t "Reprendre"}}</button></form>{{end}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}{{end}}
 {{define "choix-liste-form"}}<select name="{{.Nom}}" form="{{.Form}}" aria-label="{{.Nom}}">{{$a := .Actuel}}<option value="">{{t "(aucun)"}}</option>{{range .Valeurs}}<option {{if egal . $a}}selected{{end}}>{{.}}</option>{{end}}{{if and $a (not (dansListe $a .Valeurs))}}<option selected>{{$a}}</option>{{end}}</select>{{end}}
+{{/* Champs d'une sonde (ajout « À la main » et « Modifier la sonde », SPEC § 264) : le type d'abord, puis seuls
+les champs de ce type (data-types, script 17) ; vérifications HTTP et options repliées. Sans JavaScript, tout reste
+affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, Toutes : machines, Fixe : type déjà choisi
+(page d'ajout : carte « Quoi ? »), sinon choisi ici en boutons. */}}
+{{define "champs-sonde"}}{{$s := .S}}<div class="champs-sonde" data-champs-sonde>
+{{if .Fixe}}<input type="hidden" name="type" value="{{$s.Type}}">{{else}}<fieldset class="type-sonde"><legend>{{t "Type"}}</legend>{{range $v := (liste "http" "tcp" "ping" "dns")}}<label><input type="radio" name="type" value="{{$v}}"{{if or (eq $v $s.Type) (and (eq $v "http") (not $s.Type))}} checked{{end}}> {{if eq $v "http"}}HTTP(S){{else if eq $v "tcp"}}{{t "TCP (port ouvert)"}}{{else if eq $v "ping"}}{{t "Ping"}}{{else}}DNS{{end}}</label>{{end}}</fieldset>{{end}}
+<div class="ligne"><label class="cible-sonde"><span data-types="http">{{t "Adresse de la page"}}</span><span data-types="tcp">{{t "Hôte:port"}}</span><span data-types="ping">{{t "Hôte ou adresse IP"}}</span><span data-types="dns">{{t "Serveur DNS"}}</span>
+<input name="cible" required maxlength="500" value="{{$s.Cible}}" placeholder="{{t "https://ha.lan:8123/ · hôte:port · hôte · serveur DNS"}}" data-ph-http="https://ha.lan:8123/" data-ph-tcp="nas.lan:22" data-ph-ping="{{t "nas.lan ou 192.168.1.10"}}" data-ph-dns="192.168.1.1"></label>
+<label>{{t "Nom"}} <input name="nom" required maxlength="48" value="{{$s.Nom}}" placeholder="{{t "rempli d'après la cible"}}"></label></div>
+<div class="ligne"><label data-types="http">{{t "Code attendu"}} <input name="code_http" size="5" maxlength="3" value="{{if $s.Code}}{{$s.Code}}{{end}}" placeholder="200"></label>
+<label data-types="dns">{{t "Nom à demander"}} <input name="question" maxlength="253" value="{{$s.Question}}" placeholder="{{t "nas.lan"}}"></label>
+<label data-types="http dns"><span data-types="http">{{t "Texte attendu dans la page (facultatif)"}}</span><span data-types="dns">{{t "Adresse IP attendue (facultatif)"}}</span> <input name="contenu" maxlength="200" value="{{$s.Contenu}}" placeholder="{{t "Bienvenue"}}" data-ph-http="{{t "Bienvenue"}}" data-ph-dns="192.168.1.10"></label></div>
+<details class="avance" data-types="http"{{if or $s.ContenuInterdit $s.ChampJSON $s.NonVerifie $s.Certificat}} open{{end}}><summary>{{t "Plus de vérifications : texte interdit, champ JSON, certificat"}}</summary><div class="corps-avance">
+<label>{{t "Ne doit pas contenir (facultatif)"}} <input name="contenu_interdit" maxlength="200" value="{{$s.ContenuInterdit}}" placeholder="{{t "maintenance"}}"></label>
+<div class="ligne"><label>{{t "Champ JSON (facultatif)"}} <input name="champ_json" maxlength="100" value="{{$s.ChampJSON}}" placeholder="{{t "status, checks.db.status"}}"></label>
+<label>{{t "Doit valoir"}} <input name="valeur_json" maxlength="200" value="{{$s.ValeurJSON}}" placeholder="{{t "ok"}}" size="10"></label></div>
+<small class="aide">{{t "Champ JSON : chemin simple ("}}<code>status</code>, <code>checks.db.status</code>, <code>items.0.etat</code>{{t ") ; vide dans « Doit valoir » : le champ doit seulement exister."}}</small>
+<label class="case"><input type="checkbox" name="non_verifie" value="1"{{if $s.NonVerifie}} checked{{end}}> {{t "Ne pas vérifier le certificat (service du LAN au certificat fait maison, ou adresse IP)"}}</label>
+<div class="ligne ligne-cert"><label class="case"><input type="checkbox" name="certificat" value="1"{{if $s.Certificat}} checked{{end}}> {{t "Alerter avant l'expiration du certificat du site"}}</label>
+<label class="case"><input name="certificat_jours" value="{{if $s.Certificat}}{{$s.Certificat}}{{else}}14{{end}}" size="3" maxlength="2" inputmode="numeric" aria-label="{{t "jours avant"}}"> {{t "jours avant"}}</label></div></div></details>
+<details class="avance"{{if or $s.Machine $s.Intervalle $s.Lente (and $s.Depuis (ne $s.Depuis "serveur"))}} open{{end}}><summary>{{t "Options : faite depuis, fréquence, lenteur, machine liée"}}</summary><div class="corps-avance">
+<div class="ligne">{{if gt (len .Depuis) 1}}<label>{{t "Faite depuis"}} <select name="depuis">{{range .Depuis}}<option value="{{.}}"{{if eq . $s.Depuis}} selected{{end}}>{{if eq . "serveur"}}{{t "Serveur mirador (extérieur)"}}{{else}}{{tf "Collecteur « %s »" .}}{{end}}</option>{{end}}</select></label>{{else}}{{range .Depuis}}<input type="hidden" name="depuis" value="{{.}}">{{end}}{{end}}
+<label>{{t "Toutes les"}} <input name="intervalle" value="{{$s.Intervalle}}" placeholder="60s" size="6" maxlength="10"></label>
+<label>{{t "Lente au-delà de"}} <input name="lente" value="{{$s.Lente}}" placeholder="1s" size="5" maxlength="10"></label></div>
+<label>{{t "Machine liée (facultatif)"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{range .Toutes}}<option{{if eq . $s.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label></div></details>
+</div>{{end}}
+{{/* Chiffre d'un onglet (fiche machine SPEC § 261, Sauvegardes SPEC § 263) : sa bulle dit ce qu'il compte. */}}
+{{define "pastille-onglet"}}{{if .N}} <span class="pastille {{.Classe}}" title="{{.Titre}}">{{.N}}</span>{{end}}{{end}}
 {{define "etat-canal"}}{{if not .Actif}}<span class="pastille">{{t "Inactif"}}</span>{{else if .E.EnPanne}}<span class="pastille erreur" title="{{.E.Erreur}}">{{t "En panne"}}</span>{{else if eq .Nom .C.Principal}}<span class="pastille ok">{{t "Actif · principal"}}</span>{{else if eq .Nom .C.Secours}}<span class="pastille ok">{{t "Actif · secours"}}</span>{{else}}<span class="pastille ok">{{t "Actif"}}</span>{{end}}{{end}}
 {{define "sites-injoignables"}}{{range .}}<p class="message erreur site-injoignable">📡 <strong>{{tf "Site %s injoignable" .Site}}</strong> {{tf "depuis %s : ses %d machines (%s) se sont tues en même temps (coupure d'internet ou de courant ?). Un seul message envoyé pour le site, un autre au retour." (date .Depuis) (len .Machines) (joindre .Machines)}} <a href="/outages?site={{.Site}}">{{t "Suivre la coupure"}}</a></p>
 {{end}}{{end}}
@@ -388,9 +430,9 @@
 {{$deux := or (eq .Cle "net") (eq .Cle "disque")}}<span class="ecm-val{{if $deux}} deux{{end}}">{{if and $deux (eq $.Direct "ok")}}<i class="repere s-{{.Cle}}" aria-hidden="true"></i>{{end}}<b class="v-{{.Classe}}" data-direct-val="{{.Cle}}">{{.Valeur}}</b> {{if and $deux (eq $.Direct "ok")}}<i class="repere s-{{.Cle}}2" aria-hidden="true"></i>{{end}}<span data-direct-det="{{.Cle}}">{{t .Detail}}</span></span>
 {{if eq $.Direct "ok"}}<span class="ecm-graphe vide" data-direct-courbe="{{.Cle}}"></span>{{end}}</a>{{end}}</div>{{end}}
 {{with .Bas}}<div class="ecm-bas">{{range .}}{{if .Lien}}<a href="/machines/{{$.Nom}}/detail/{{.Lien}}" data-panneau>{{else}}<span>{{end}}<small>{{t .Titre}}</small> <b data-direct-val="{{.Cle}}">{{.Valeur}}</b>{{if ge .Pct 0}} <span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span>{{end}}{{with .Detail}} <small>{{t .}}</small>{{end}}{{if .Lien}}</a>{{else}}</span>{{end}}{{end}}</div>{{end}}
-{{if eq .Direct "ok"}}<details class="ecm-proc" open><summary>{{t "Processus"}} <small class="doux">{{t "(les 10 plus gourmands, comme top)"}}</small></summary>
+{{if eq .Direct "ok"}}<details class="ecm-proc" data-memoire-ouvert="processus"><summary>{{t "Processus"}} <small class="doux">{{t "(les 10 plus gourmands, comme top)"}}</small></summary>
 <div class="defile"><table class="top-proc" data-sans-tri data-sans-cartes data-sans-filtre><thead><tr><th>{{t "Processus"}}</th><th class="col-util">{{t "Utilisateur"}}</th><th class="n">CPU</th><th class="n">{{t "Mémoire"}}</th><th class="col-groupe">{{t "VM / conteneur"}}</th></tr></thead><tbody data-direct-proc><tr><td colspan="5" class="doux">{{t "en attente du premier relevé…"}}</td></tr></tbody></table></div></details>
-<p class="doux note-direct">{{t "Un clic sur une case ouvre son détail. En direct : une valeur par seconde tant que la page est ouverte et visible, gardée en mémoire 5 min, jamais stockée ; les courbes enregistrées restent plus bas."}}</p>{{end}}
+<p class="doux note-direct">{{t "Un clic sur une case ouvre son détail. En direct : une valeur par seconde tant que la page est ouverte et visible, gardée en mémoire 5 min, jamais stockée ; les courbes enregistrées sont dans l'onglet Graphiques."}}</p>{{end}}
 </section>{{end}}
 {{/* Bouton « Vérifier maintenant » d'une sonde (SPEC § 108). Collecteur qui ne sait pas le faire : la raison écrite en clair (retour du 21/11 : un bouton grisé n'expliquait rien sur téléphone), lien vers ses mises à jour. */}}
 {{/* « Vérifier maintenant » d'une machine (SPEC § 127) : bouton, ou raison s'il n'est pas possible. */}}
@@ -406,17 +448,19 @@
 {{define "etat-token"}}{{with .D.Token}}{{if .Actifs}}<span class="pastille ok">{{t "Token actif"}}</span> {{tf "créé le %s" (dateS .CreeLe)}}{{if gt .Actifs 1}} {{tf "(%d actifs)" .Actifs}}{{end}}. {{if .DernierEnvoi}}{{tf "Dernier envoi reçu avec ce token : %s." (depuisS .DernierEnvoi)}}{{else}}{{t "Aucun envoi reçu avec ce token depuis le démarrage du serveur."}}{{end}}{{else}}<span class="pastille">{{t "Aucun token"}}</span> {{if $.D.RelevePar}}{{tf "Les données passent par le collecteur %s ; un token ne sert que si l'équipement envoie lui-même (Telegraf d'OPNsense)." $.D.RelevePar}}{{else}}{{t "La machine ne peut pas envoyer."}}{{end}}{{end}}{{end}}{{end}}
 
 {{/* mirador sur cette machine (SPEC § 124) : agent et assistant root, ou collecteur et compagnon. */}}
-{{define "bloc-mirador"}}{{$b := .B}}<section class="carte bloc-mirador" id="mirador">
-<div class="entete-mirador"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-ecran"></use></svg></span><h2>{{t "mirador sur cette machine"}}</h2><small class="doux">{{t "deux morceaux, installés ensemble"}}</small>
+{{define "bloc-mirador"}}{{$b := .B}}{{/* Replié (SPEC § 261) : versions des deux morceaux dans le titre. */}}<details class="carte bloc-mirador section-surveillance" id="mirador" data-memoire-ouvert="mirador">
+<summary class="entete-mirador"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-ecran"></use></svg></span><h2>{{t "mirador sur cette machine"}}</h2><small class="doux">{{$b.Premier.Nom}}{{with $b.Premier.Version}} {{.}}{{end}}{{if not $b.Second.Absent}} · {{$b.Second.Nom}}{{with $b.Second.Version}} {{.}}{{end}}{{end}}</small></summary>
+<div class="entete-mirador"><small class="doux">{{t "deux morceaux, installés ensemble"}}</small>
 {{if and .Admin $b.Actualiser}}<form method="post" class="actualiser" title="{{t "La machine relit sa configuration et relance l'assistant root (certificats, SMART, pare-feu) : environ 1 min"}}">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="actualiser"><button class="secondaire petit">{{t "Actualiser"}}</button></form>{{end}}</div>
 <div class="duo-mirador">{{template "morceau-mirador" $b.Premier}}<div class="lien-duo" aria-hidden="true"><span>{{$b.Fleche}}</span><i>←</i></div>{{template "morceau-mirador" $b.Second}}</div>
-<p class="aide-duo">{{t $b.Pourquoi}}</p></section>{{end}}
+<p class="aide-duo">{{t $b.Pourquoi}}</p></details>{{end}}
 {{define "morceau-mirador"}}<div class="morceau{{if .Root}} root{{end}}"><div class="h"><span class="puce {{.Teinte}}" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><div><b>{{.Nom}}</b>{{with .Version}} <code>{{.}}</code>{{end}} <span class="pastille {{.Classe}}">{{t .Pastille}}</span></div></div>
 {{if .Absent}}<p class="absent">{{t .Absent}}</p>{{else}}<dl>{{range .Lignes}}<dt>{{t .Titre}}</dt><dd>{{if .Classe}}<span class="pastille {{.Classe}}">{{t .Texte}}</span>{{else}}{{t .Texte}}{{end}}{{range .Puces}} <span class="pastille {{.Classe}}">{{t .Texte}}</span>{{end}}{{if .Lien}} <a href="{{.Lien}}">{{t .LienTexte}}</a>{{end}}</dd>{{end}}</dl>{{end}}</div>{{end}}
 
 {{/* Bloc « Pare-feu » de la page machine (SPEC § 136, maquette validée le 27/11). */}}
-{{define "bloc-parefeu"}}{{$p := .P}}<section class="carte bloc-parefeu" id="parefeu">
-<div class="pf-tete"><h2>{{t "Pare-feu"}}</h2><span class="pastille {{$p.Classe}}">{{t $p.Etat}}</span>{{if $p.Recus24h}}<a class="pf-droite" href="/blocked-flows?pf={{$p.Nom}}&amp;periode=24h">{{t "Voir sur Flux bloqués →"}}</a>{{end}}</div>
+{{define "bloc-parefeu"}}{{$p := .P}}{{/* Replié (SPEC § 261), ouvert d'office quand un conseil est affiché. */}}<details class="carte bloc-parefeu section-surveillance" id="parefeu" data-memoire-ouvert="parefeu"{{if $p.Conseil}} data-ouvrir{{end}}>
+<summary class="pf-tete"><h2>{{t "Pare-feu"}}</h2><span class="pastille {{$p.Classe}}">{{t $p.Etat}}</span></summary>
+{{if $p.Recus24h}}<p class="pf-lien"><a href="/blocked-flows?pf={{$p.Nom}}&amp;periode=24h">{{t "Voir sur Flux bloqués →"}}</a></p>{{end}}
 <div class="pf-etat">
 {{if $p.Equipement}}<div><small>{{t "Pare-feu"}}</small><b>OPNsense</b><em>{{tf "syslog vers %s" $p.Collecteur}}</em></div>
 <div><small>{{t "Lignes filterlog"}}</small><b>{{if $p.Filterlog1h}}{{t "reçues"}}{{else}}{{t "aucune depuis 1 h"}}{{end}}</b><em>{{if $p.Filterlog1h}}{{tf "%s sur 1 h" (nombre $p.Filterlog1h)}}{{else}}{{t "application filterlog et niveau « info » dans la destination syslog d'OPNsense"}}{{end}}</em></div>
@@ -443,10 +487,10 @@
 {{else}}<label class="pf-case"><input type="checkbox" name="garder_lignes" value="1" {{if $p.R.GarderLignes}}checked{{end}}> <span>{{t "Garder aussi les lignes du pare-feu dans Logs"}}<small>{{t "décoché : comptées seulement (adresse, port, règle) ; moins de logs rangés"}}</small></span></label>{{end}}
 <div class="pf-boutons">{{template "code2fa"}}<button>{{t "Enregistrer"}}</button><small class="aide">{{t "mirador ne modifie jamais le pare-feu de la machine."}}</small></div>
 </form>{{end}}
-</section>{{end}}
+</details>{{end}}
 {{/* Bloc « IPv6 globale » de la page d'une machine (SPEC § 229). */}}
-{{define "bloc-ipv6"}}<section class="carte bloc-parefeu bloc-ipv6" id="ipv6">
-<div class="pf-tete"><h2>{{t "IPv6 globale"}}</h2><span class="pastille {{.Classe}}">{{t .Etat}}</span></div>
+{{define "bloc-ipv6"}}<details class="carte bloc-parefeu bloc-ipv6 section-surveillance" id="ipv6" data-memoire-ouvert="ipv6"{{if or .Ouverte .Inconnue}} data-ouvrir{{end}}>
+<summary class="pf-tete"><h2>{{t "IPv6 globale"}}</h2><span class="pastille {{.Classe}}">{{t .Etat}}</span></summary>
 <p class="sous">{{t "Adresse publique d'une machine du réseau local. Pas de NAT en IPv6 : elle est joignable depuis Internet si la box et le pare-feu de la machine laissent passer."}}</p>
 <div class="pf-etat">
 <div><small>{{accord (len .Adresses) "Adresse(s)"}}</small><b>{{range $i, $a := .Adresses}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</b><em>{{t "interface qui a aussi une IPv4 privée, ou réseau de type LAN dans l'IPAM"}}</em></div>
@@ -458,24 +502,36 @@
 <li>{{t "depuis une connexion extérieure (téléphone en 4G, autre réseau), avec IPv6 :"}}<pre>{{.Essai}}</pre><small class="aide">{{t "« succeeded » ou « open » : le port est joignable depuis Internet."}}</small></li>
 <li>{{t "bloquer par défaut en IPv6 sur la machine : avec ufw, IPV6=yes dans /etc/default/ufw puis « ufw reload » ; avec iptables seul, reprendre les règles d'iptables dans ip6tables (en gardant l'accès SSH), puis netfilter-persistent save. mirador ne modifie jamais le pare-feu."}}</li></ol></div>
 {{else if .Inconnue}}<div class="pf-conseil attention"><b>{{t "Pare-feu IPv6 pas encore relevé."}}</b> {{t "À lancer sur la machine (« -P INPUT ACCEPT » : tout passe en IPv6) :"}}<pre>sudo ip6tables -S INPUT</pre></div>{{end}}
-</section>{{end}}
+</details>{{end}}
 {{define "pf-commandes"}}{{range $i, $c := .}}{{if eq $i 0}}<p class="pf-outil"><b>{{$c.Outil}}</b>{{if $c.Detecte}} <span class="pastille">{{t "détecté"}}</span>{{end}}</p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}
 <details class="pf-autres"><summary>{{t "Autres pare-feu"}}</summary>{{range $i, $c := .}}{{if $i}}<p class="pf-outil"><b>{{$c.Outil}}</b></p><pre>{{$c.Texte}}</pre><small class="aide">{{t $c.Note}}</small>{{end}}{{end}}</details>{{end}}
 {{/* Page Bande passante (15 min, 1 h, 24 h, 7 j) : cartes et classements ; partagé avec son fragment (15 min : rechargé toutes les 30 s). */}}
+{{/* « Comment c'est mesuré » (21/12) : toute l'aide de la page, repliée. */}}
+{{define "bp-aide"}}<details class="carte bp-aide"><summary>{{t "Comment c'est mesuré"}}</summary><ul>
+<li>{{t "Machines : cartes réseau physiques seulement (ponts Proxmox vmbr, bond, VLAN, veth, tap et tunnels écartés : sinon le même trafic serait compté deux fois). Un nœud Proxmox compte aussi le trafic de ses invités qui passe par sa carte."}}</li>
+<li>{{t "Appareils UniFi : vus par le contrôleur UniFi, « reçu » = téléchargé par l'appareil."}}</li>
+<li>{{t "Adresses IP : résumé NetFlow d'OPNsense, vu depuis le LAN (reçu = arrivé dans le LAN, envoyé = sorti du LAN). Seules les 50 plus grosses lignes de chaque genre par minute sont transmises : les petites adresses manquent."}}{{if not .GeoIP}}{{if eq .Vue "adresses"}} {{t "Pays : base GéoIP désactivée (Réglages › Interface)."}}{{end}}{{end}}</li>
+<li>{{t "15 min et 1 h : débit moyen. 24 h et 7 j : volume échangé."}}</li>
+<li>{{t "Retard : machines et VM ~30 s, conteneurs et appareils UniFi ~1 min, adresses IP 1 à 2 min."}}</li>
+<li>{{t "15 min : la page se met à jour toute seule toutes les 30 s, seulement quand l'onglet est visible (aucune donnée en plus)."}}</li>
+<li>{{t "En direct : machines seulement, une valeur par seconde. Les 10 premières machines et les épinglées (☆) sont suivies. Arrêt 30 s après que la page est fermée ou cachée, coupure au bout de 15 min. Rien n'est écrit dans la base."}}</li>
+<li>{{t "Coût du direct : l'agent relève seulement le réseau chaque seconde, un petit envoi par machine et par seconde, seulement pendant que la page est ouverte. Agent trop ancien : moyenne de la minute à la place."}}</li>
+</ul></details>{{end}}
+
 {{define "bp-corps"}}{{$d := .D}}
 {{with $d.Erreur}}<p class="message erreur">{{majuscule (t .)}}.</p>{{end}}
 {{if $d.SansNetflow}}<section class="carte bp-netflow"><h2>{{tf "Aucun trafic par adresse reçu sur %s" (t $d.NomPeriode)}}</h2>
 <p>{{t "Cet onglet montre les adresses qui échangent le plus, d'après le résumé NetFlow d'OPNsense que le collecteur du LAN transmet chaque minute (les plus grosses adresses et services seulement, jamais le contenu des échanges)."}}</p>
 <ol>
 <li><b>{{t "Dans mirador"}}</b>{{t " : fiche du collecteur du LAN, partie NetFlow : activer la réception. OPNsense doit être rattaché à ce collecteur (Équipements de sa fiche), sous le même nom."}}</li>
-<li><b>{{t "Sur OPNsense"}}</b>{{t " : Reporting › NetFlow : interfaces d'écoute = LAN (et les autres réseaux locaux), interface WAN = WAN, version v9, destination = adresse du collecteur avec le port indiqué dans sa fiche. Enregistrer."}}</li>
+<li><b>{{t "Sur OPNsense"}}</b>{{t " : Reporting › NetFlow : « Listening interfaces » = LAN et les autres réseaux locaux (pas le WAN), « NAT interfaces » vide, version v9, destination = adresse du collecteur avec le port indiqué dans sa fiche. Appliquer."}}</li>
 <li>{{t "Les premières lignes arrivent ici 2 minutes plus tard environ."}}</li>
 </ol></section>
 {{else}}
 {{if $d.Cases}}<div class="kpis bp-kpis">{{range $d.Cases}}<div class="kpi{{if .Classe}} bp-{{.Classe}}{{end}}"><div class="kpi-tete">{{t .Titre}}</div><div class="kpi-valeur bp-valeur">{{.Valeur}}</div><div class="kpi-bas">{{t .Texte}}</div></div>{{end}}</div>
-<p class="bp-legende"><span class="bp-l"><span class="bp-cle recu" aria-hidden="true"></span>{{t "reçu"}}</span> <span class="bp-l"><span class="bp-cle envoye" aria-hidden="true"></span>{{t "envoyé"}}</span> <span>· {{t "barre proportionnelle au plus gros de la liste ·"}} {{if eq $d.Mode "debit"}}{{t "débit moyen"}}{{else}}{{t "volume"}}{{end}} {{tf "sur %s" (t $d.NomPeriode)}}{{if eq $d.Vue "adresses"}} · {{t "résumé NetFlow"}}{{end}}{{with $d.Calcul}} · <span class="doux" title="{{t "Heures pas encore précalculées (le serveur vient de démarrer) : lues directement, l'ouverture est plus lente. Les chiffres sont complets."}}">{{t .}}</span>{{end}}</span></p>{{end}}
+{{end}}
 {{range $d.Classements}}{{$k := .}}<section class="carte bp-classement" id="bp-{{.Cle}}">
-<header class="bp-ct"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><h2>{{t .Titre}}</h2>{{if .N}}<span class="sous">{{tf "%d sur %s" .N (t $d.NomPeriode)}}</span>{{end}}</header>
+<header class="bp-ct"><span class="puce bleu" aria-hidden="true"><svg class="icone"><use href="#i-{{.Icone}}"></use></svg></span><h2>{{t .Titre}}</h2>{{if .N}}<span class="sous">{{tf "%d sur %s" .N (t $d.NomPeriode)}}</span>{{end}}{{if .Lignes}}<span class="bp-legende"><span class="bp-l"><span class="bp-cle recu" aria-hidden="true"></span>{{t "reçu"}}</span><span class="bp-l"><span class="bp-cle envoye" aria-hidden="true"></span>{{t "envoyé"}}</span></span>{{end}}</header>
 {{if .Lignes}}<div class="defile"><table class="tab-bp{{if .Genre}} bp-{{.Genre}}{{end}}" data-sans-cartes data-sans-filtre data-sans-menu-tri>
 <thead><tr><th class="nombre">#</th>{{if eq .Genre "lan"}}<th>{{t "Adresse"}}</th><th>{{t "Nom trouvé"}}</th>{{else if eq .Genre "internet"}}<th>{{t "Adresse"}}</th><th>{{t "Pays · depuis"}}</th>{{else if eq .Genre "service"}}<th>{{t "Service"}}</th><th>{{t "Nom courant"}}</th>{{else}}<th>{{t "Nom"}}</th><th>{{t .Colonne}}</th>{{end}}<th>{{t "Reçu / envoyé"}}</th><th class="nombre">{{t "Reçu"}}</th><th class="nombre">{{t "Envoyé"}}</th><th class="nombre">{{t "Total"}}</th>{{if not .Genre}}<th></th>{{end}}</tr></thead><tbody>
 {{range .Lignes}}<tr><td class="bp-rang">{{.Rang}}</td>
@@ -489,8 +545,7 @@
 {{else}}<p class="vide">{{t .Vide}}</p>{{end}}
 {{with .Note}}<p class="sous bp-note">{{t .}}</p>{{end}}
 </section>{{end}}
-{{if eq $d.Vue "adresses"}}<p class="sous">{{t "Vu depuis le LAN : reçu = arrivé dans le LAN, envoyé = sorti du LAN. Le collecteur ne transmet que les 50 plus grosses lignes de chaque genre par minute : les petites adresses manquent."}}{{if not $d.GeoIP}} {{t "Pays : base GéoIP désactivée (Réglages › Interface)."}}{{end}}</p>
-{{else}}<p class="sous">{{t "Machines : cartes réseau physiques (ponts Proxmox vmbr, bond, VLAN, veth, tap et tunnels écartés : sinon le même trafic serait compté deux fois) ; un nœud Proxmox compte aussi le trafic de ses invités qui passe par sa carte. Appareils du LAN : vus par UniFi, « reçu » = téléchargé par l'appareil."}}</p>{{end}}
+
 {{end}}
 {{end}}
 

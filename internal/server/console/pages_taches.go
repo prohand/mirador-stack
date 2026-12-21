@@ -316,8 +316,10 @@ type donneesTaches struct {
 	Detectees, DuSysteme []tacheDetectee
 	Machines             []string
 	Nouveau              *nouveauPing // jeton tout juste créé (montré une fois)
-	Ajout                bool         // formulaire « Nouvelle tâche à signaler » ouvert (en haut)
-	Base                 string       // https://hôte
+	// NbDetecteesEchec : tâches détectées, pas suivies, dont la dernière
+	// exécution a échoué (comptées dans « À regarder », SPEC § 266).
+	NbDetecteesEchec int
+	Base             string // https://hôte
 	// Groupes : tâches suivies par machine (SPEC § 95) ; Probleme : filtre
 	// « en problème seulement ».
 	Groupes  []groupeTaches
@@ -517,11 +519,18 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 		if td.Systeme {
 			d.DuSysteme = append(d.DuSysteme, td)
 		} else {
+			if td.Code != 0 {
+				d.NbDetecteesEchec++
+			}
 			d.Detectees = append(d.Detectees, td)
 		}
 	}
 	for _, l := range [][]tacheDetectee{d.Detectees, d.DuSysteme} {
 		sort.Slice(l, func(i, j int) bool {
+			// Échecs d'abord (SPEC § 266) : ce qui demande d'agir en tête.
+			if (l[i].Code != 0) != (l[j].Code != 0) {
+				return l[i].Code != 0
+			}
 			if l[i].Machine != l[j].Machine {
 				return l[i].Machine < l[j].Machine
 			}
@@ -596,8 +605,13 @@ func (c *Console) nbTachesEnProbleme(ctx context.Context, t time.Time) int {
 }
 
 func (c *Console) pageTaches(q *req) {
+	// « + Ajouter une tâche » : page à part, comme « Ajouter une machine »
+	// et « Ajouter une sonde » (SPEC § 266).
+	if v := q.r.URL.Query(); q.admin() && (v.Get("ajout") != "" || v.Get("quoi") != "") {
+		c.pageAjoutTache(q, v.Get("quoi"), nil, nil)
+		return
+	}
 	d := c.donneesTaches(q, "")
-	d.Ajout = q.r.URL.Query().Get("ajout") == "1"
 	d.Probleme = q.r.URL.Query().Get("filtre") == "probleme"
 	c.rendreTaches(q, d)
 }
@@ -714,21 +728,26 @@ func (c *Console) postTaches(q *req) {
 			}
 		}
 	case "creer":
-		if err = c.verifierCode(q); err != nil {
-			break
+		// Page « Ajouter une tâche » (SPEC § 266) : refusée, la saisie
+		// revient remplie avec le message ; créée, l'étape 3 montre
+		// l'adresse à coller.
+		t, e := lireReglagesTache(f)
+		t.Machine = f.Get("machine")
+		if e == nil {
+			e = c.verifierCode(q)
 		}
-		var t taches.Tache
-		if t, err = lireReglagesTache(f); err == nil {
-			t.Machine = f.Get("machine")
-			var jeton string
-			if jeton, err = taches.CreerPing(ctx, c.db, t, q.t); err == nil {
-				_ = Auditer(ctx, c.db, q.qui(), "tache_creee", t.Nom, "", "", q.ip.String(), q.t)
-				d := c.donneesTaches(q, "")
-				d.Nouveau = &nouveauPing{Nom: t.Nom, URL: d.Base + "/ping/" + jeton}
-				c.rendreTaches(q, d)
-				return
-			}
+		var jeton string
+		if e == nil {
+			jeton, e = taches.CreerPing(ctx, c.db, t, q.t)
 		}
+		if e != nil {
+			c.flash(q, "", e.Error())
+			c.pageAjoutTache(q, "curl", &t, nil)
+			return
+		}
+		_ = Auditer(ctx, c.db, q.qui(), "tache_creee", t.Nom, "", "", q.ip.String(), q.t)
+		c.pageAjoutTache(q, "curl", nil, &nouveauPing{Nom: t.Nom, URL: "https://" + q.r.Host + "/ping/" + jeton})
+		return
 	case "jeton":
 		if err = c.verifierCode(q); err != nil {
 			break
@@ -781,10 +800,6 @@ func (c *Console) postTaches(q *req) {
 	// Formulaires de la page Sauvegardes (SPEC § 236) : retour sur elle.
 	if r := f.Get("retour"); retourSauvegardes(r) && f.Get("action") != "creer" && f.Get("action") != "jeton" {
 		c.retour(q, r, err, msg)
-		return
-	}
-	if err != nil && f.Get("action") == "creer" {
-		c.retour(q, "/tasks?ajout=1#nouvelle", err, msg) // formulaire rouvert pour corriger
 		return
 	}
 	c.retour(q, "/tasks", err, msg)

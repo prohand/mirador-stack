@@ -55,8 +55,8 @@ func parcBP(t *testing.T, b *banc, extra ...serieTest) {
 		// Adresse connue d'une machine (nom dans « Par adresse »).
 		{[]string{"__name__", "mirador_adresse_info", "instance", "web1", "adresse", "192.168.1.20", "interface", "eth0", "principale", "1"}, constante(1)},
 	}
-	// 6 petites machines : « Voir tout (8) ».
-	for i := 1; i <= 6; i++ {
+	// 10 petites machines : « Voir tout (12) » (10 lignes montrées).
+	for i := 1; i <= 10; i++ {
 		series = append(series, serieTest{net("node_network_receive_bytes_total", fmt.Sprintf("m%d", i), "eth0"), debitSimule(float64(i) * 1000)})
 	}
 	b.metriquesSimulees(t, append(series, extra...))
@@ -81,26 +81,23 @@ func TestPageBandePassante(t *testing.T) {
 		t.Fatalf("page : %d", code)
 	}
 	for _, attendu := range []string{"<h1>Bande passante</h1>",
-		"Qui consomme le plus : machines, VM, appareils du LAN et conteneurs. Reçu + envoyé, interfaces virtuelles écartées.",
-		// Choix : période, affichage, site, onglets.
-		`aria-current="page">1 h</a>`, `>Débit moyen</a>`, `>Volume</a>`, `<option value="bureau">bureau</option>`, ">Par adresse</a>",
-		// Cartes : tout le parc (11 + 0,6 Mbit/s) ; plus gros : nas.
+		// « Quoi » : un onglet par source, avec son nombre (SPEC § 260).
+		`class="actif" aria-current="page">Machines <b>12</b></a>`, `href="/bandwidth?periode=1h&amp;vue=vm" class="">VM Proxmox <b>2</b></a>`,
+		`>Appareils UniFi <b>1</b></a>`, `>Conteneurs <b>1</b></a>`, `>Adresses IP`,
+		// « Quand » : périodes ; débit moyen sur 1 h (plus de bouton) ; site.
+		`aria-current="page">1 h</a>`, "débit moyen sur 1 h", `<option value="bureau">bureau</option>`,
+		// Cartes : tout le parc ; plus gros : nas.
 		"Reçu par tout le parc", "Envoyé par tout le parc", "Plus gros consommateur", "<div class=\"kpi-valeur bp-valeur\">nas</div>",
-		// Légende.
-		`class="bp-cle recu"`, "barre proportionnelle au plus gros de la liste",
+		// Légende dans l'en-tête du tableau.
+		`class="bp-cle recu"`,
 		// Machines : vmbr0 et lo écartés (web1 reçoit 1 Mbit/s, pas 2 ni 82).
 		`<a href="/machines/web1">web1</a>`, "maison · prod", "1,0 Mbit/s", "10,0 Mbit/s",
 		`href="/machines/nas?periode=1h#reseau">Courbe ›</a>`,
-		"Voir tout (8)",
-		// VM : nom de l'invité, sinon « LXC 202 ».
-		`<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202", `href="/dashboards/proxmox?node=pve1&amp;periode=1h#machines-virtuelles-et-conteneurs"`,
-		// UniFi : reçu = transmit (2 Mbit/s).
-		"iphone-lea", "Wi-Fi · ap-salon", "2,0 Mbit/s",
-		// Docker : lien vers la fiche, note pour la machine à l'agent ancien.
-		`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", "800,0 kbit/s",
-		"1 machine Docker n'envoie pas encore le trafic de ses conteneurs (nécessite l'agent 0.6.37) : vieux.",
+		"Voir tout (12)",
 		// Barre empilée.
 		`<span class="bp-barre largeur-100"`, `<i class="recu largeur-`,
+		// Aide repliée.
+		`<details class="carte bp-aide"><summary>Comment c'est mesuré</summary>`,
 		// Menu.
 		`href="/bandwidth"`,
 	} {
@@ -108,7 +105,9 @@ func TestPageBandePassante(t *testing.T) {
 			t.Errorf("page : %q absent", attendu)
 		}
 	}
-	for _, absent := range []string{"2,0 Mbit/s</td><td class=\"nombre bp-envoye\">0,5", "82,0 Mbit/s", "m1</a>"} {
+	// Un seul classement : ni VM, ni appareils, ni conteneurs ici ; plus de
+	// bouton Débit / Volume ; m1 hors des 10 premières lignes.
+	for _, absent := range []string{"jellyfin", "iphone-lea", "nginx</a>", ">Débit moyen</a>", ">Volume</a>", "82,0 Mbit/s", "m1</a>"} {
 		if strings.Contains(corps, absent) {
 			t.Errorf("page : %q présent", absent)
 		}
@@ -118,7 +117,40 @@ func TestPageBandePassante(t *testing.T) {
 	if i < 0 || !strings.Contains(corps[i:i+800], `<td class="nombre bp-recu">1,0 Mbit/s</td>`) {
 		t.Error("web1 : reçu attendu 1,0 Mbit/s (pont vmbr0 écarté)")
 	}
-	// Voir tout : les 8 machines.
+	// Onglet VM : nom de l'invité, sinon « LXC 202 » ; cartes de la source.
+	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=vm")
+	for _, attendu := range []string{`aria-current="page">VM Proxmox <b>2</b></a>`, "Reçu par les VM et LXC", `<a href="/machines/jellyfin">jellyfin</a>`, "VM 101 · pve1", "LXC 202",
+		`href="/dashboards/proxmox?node=pve1&amp;periode=1h#machines-virtuelles-et-conteneurs"`} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("onglet VM : %q absent", attendu)
+		}
+	}
+	if strings.Contains(corps, `<a href="/machines/web1">web1</a>`) {
+		t.Error("onglet VM : les machines ne doivent pas être là")
+	}
+	// Onglet UniFi : reçu = transmit (2 Mbit/s).
+	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=lan")
+	for _, attendu := range []string{"iphone-lea", "Wi-Fi · ap-salon", "2,0 Mbit/s", "Reçu par les appareils UniFi"} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("onglet UniFi : %q absent", attendu)
+		}
+	}
+	if strings.Contains(corps, "2,0 Mbit/s</td><td class=\"nombre bp-envoye\">0,5") {
+		t.Error("onglet UniFi : sens inversé")
+	}
+	// Onglet Conteneurs : lien vers la fiche, note pour la machine à l'agent ancien.
+	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=docker")
+	for _, attendu := range []string{`<a href="/containers/web1/nginx">nginx</a>`, "web1 · site", "800,0 kbit/s",
+		"1 machine Docker n'envoie pas encore le trafic de ses conteneurs (nécessite l'agent 0.6.37) : vieux."} {
+		if !strings.Contains(corps, attendu) {
+			t.Errorf("onglet Conteneurs : %q absent", attendu)
+		}
+	}
+	// Ancienne adresse « vue=conso » : l'onglet Machines.
+	if _, corps, _ = b.get(cl, "/bandwidth?periode=1h&vue=conso"); !strings.Contains(corps, `aria-current="page">Machines <b>12</b></a>`) {
+		t.Error("vue=conso : onglet Machines attendu")
+	}
+	// Voir tout : les 12 machines.
 	_, corps, _ = b.get(cl, "/bandwidth?periode=1h&voir=machines")
 	if !strings.Contains(corps, `<a href="/machines/m1">m1</a>`) || !strings.Contains(corps, "Voir moins") {
 		t.Error("?voir=machines : liste complète absente")
@@ -129,10 +161,10 @@ func TestPageBandePassante(t *testing.T) {
 		!strings.Contains(corps, `<option value="bureau" selected>`) {
 		t.Error("filtre du site bureau")
 	}
-	// Volume sur 24 h : en octets.
-	_, corps, _ = b.get(cl, "/bandwidth?periode=24h&mode=volume")
+	// 24 h : volume, en octets, sans rien choisir.
+	_, corps, _ = b.get(cl, "/bandwidth?periode=24h")
 	if !strings.Contains(corps, "volume sur 24 h") || !strings.Contains(corps, " Go</td>") {
-		t.Error("mode volume : octets attendus")
+		t.Error("24 h : volume en octets attendu")
 	}
 	// Lien « Courbe » : période des tableaux (pas la sous-requête « 24h:15m »).
 	if !strings.Contains(corps, `periode=24h#reseau">Courbe ›</a>`) || strings.Contains(corps, "24h:15m") { // « 15min » est une période désormais : seule la sous-requête est cherchée
@@ -182,7 +214,7 @@ func TestBandePassanteAgentAncien(t *testing.T) {
 	})
 	b.machinesApprouvees(t, "vieux")
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	_, corps, _ := b.get(cl, "/bandwidth")
+	_, corps, _ := b.get(cl, "/bandwidth?vue=docker")
 	if !strings.Contains(corps, "Le trafic des conteneurs nécessite l'agent 0.6.37 (ou plus récent) sur les machines Docker.") {
 		t.Error("message « agent 0.6.37 » absent")
 	}
@@ -196,7 +228,7 @@ func TestBandePassanteAdresses(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	// Sans magasin ni données : l'encadré NetFlow.
 	_, corps, _ := b.get(cl, "/bandwidth?vue=adresses")
-	for _, attendu := range []string{"Aucun trafic par adresse reçu", "Reporting › NetFlow", "fiche du collecteur du LAN, partie NetFlow", `aria-current="page">Par adresse</a>`} {
+	for _, attendu := range []string{"Aucun trafic par adresse reçu", "Reporting › NetFlow", "fiche du collecteur du LAN, partie NetFlow", `aria-current="page">Adresses IP</a>`, "« NAT interfaces » vide"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("sans NetFlow : %q absent", attendu)
 		}
@@ -221,8 +253,8 @@ func TestBandePassanteAdresses(t *testing.T) {
 		}
 	}
 	b.c.cacheBP = cacheBP{} // oublie l'onglet vide gardé en cache
-	_, corps, _ = b.get(cl, "/bandwidth?vue=adresses&periode=1h&mode=volume")
-	for _, attendu := range []string{"Adresses du LAN", "Destinations Internet", "Services",
+	_, corps, _ = b.get(cl, "/bandwidth?vue=adresses&periode=24h")
+	for _, attendu := range []string{`aria-current="page">Adresses IP <b>2</b></a>`, "Adresses du LAN", "Destinations Internet", "Services",
 		"<code>192.168.1.20</code>", `<a href="/machines/web1">web1</a>`, "<code>93.184.216.34</code>", "depuis <code>192.168.1.20</code> (web1)",
 		"<code>tcp/443</code>", "https", "Reçu d'Internet", "Plus grosse adresse du LAN",
 		// 3 fenêtres de 30 Mo reçus : 90 Mo.
@@ -234,6 +266,10 @@ func TestBandePassanteAdresses(t *testing.T) {
 	}
 	if strings.Contains(corps, "Aucun trafic par adresse reçu") {
 		t.Error("encadré NetFlow affiché alors qu'il y a des données")
+	}
+	// Onglet Machines : le nombre d'adresses du LAN est dans son onglet.
+	if _, corps, _ = b.get(cl, "/bandwidth?periode=24h"); !strings.Contains(corps, `>Adresses IP <b>2</b></a>`) {
+		t.Error("onglet Adresses IP : nombre attendu depuis l'onglet Machines")
 	}
 	// Site sans exportateur : encadré.
 	_, corps, _ = b.get(cl, "/bandwidth?vue=adresses&periode=1h&site=bureau")

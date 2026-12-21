@@ -19735,3 +19735,1017 @@ audit), `TestCartesCacheesParCompte`, `TestMigrationIntegrationsCachees`,
 Intégrations), `TestClesTraduites` (anglais). Essai dans Chromium sur la
 démo : « Tester » sur un webhook → question, puis « Fausse alerte ouverte
 sur « HetrixTools » … ».
+
+## 260. Bande passante : navigation simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « améliorer / simplifier la page bande passante », « la
+navigation de cette page est compliquée ». Maquette (captures de la démo)
+envoyée le 21/12 ; réponse « fais suivant tes recommandations ».
+
+### 260.1 Ce qui gênait
+- Quatre réglages éparpillés (période, débit / volume, site, puis des
+  onglets « Consommateurs / Par adresse » plus bas).
+- « En direct » changeait toute la page (autres onglets, site dans un
+  formulaire, bouton débit / volume disparu) ; un clic sur une catégorie
+  changeait la période sans prévenir.
+- Quatre classements empilés, même vides ; aide éparpillée en quatre endroits.
+
+### 260.2 Ce qui change
+- **« Quoi »** : un onglet par source (Machines, VM Proxmox, Appareils
+  UniFi, Conteneurs, Adresses IP) avec son nombre d'éléments ; un onglet
+  vide est grisé (pointillés), son explication en info-bulle et au clic.
+  Un seul classement affiché. Paramètre `vue` : `vm`, `lan`, `docker`,
+  `adresses` (rien = machines ; l'ancien `vue=conso` ouvre Machines).
+- **« Quand »** : En direct, 15 min, 1 h, 24 h, 7 j ; le texte à droite dit
+  ce qui est montré (« débit moyen sur 15 min · mis à jour il y a 2 s »).
+  Ces deux lignes ne bougent jamais, même en direct.
+- **Débit / volume automatique** : débit moyen en 15 min et 1 h, volume en
+  24 h et 7 j. Le bouton et le paramètre `mode` sont retirés.
+- **En direct** : machines seulement ; grisé (« En direct : machines
+  seulement ») sur les autres onglets ; depuis le direct, un autre onglet
+  s'ouvre sur 15 min. Filtres réduits à une recherche et « Seulement les
+  épinglées » (filtre Type retiré de l'écran, le paramètre `type` reste
+  lu) ; le choix du site en haut, relié au formulaire du direct
+  (attribut `form`). Bandeau (état, Pause) dans la ligne « Quand ».
+- **10 lignes** avant « Voir tout » (5 avant) : il n'y a plus qu'un tableau.
+- Source vide : plus de cartes à « 0 bit/s », seulement l'explication.
+- **Aide** : un seul bloc replié « Comment c'est mesuré » (interfaces
+  écartées, sens UniFi, NetFlow, débit / volume, retards, direct, coût).
+- Aide NetFlow corrigée : « Listening interfaces » = LAN et réseaux
+  locaux (pas le WAN), « NAT interfaces » vide (avec WAN, les flux après
+  NAT sont ignorés, ou comptés deux fois si le WAN a une adresse privée).
+- Légende reçu / envoyé dans l'en-tête du tableau (cachée au téléphone :
+  chaque carte dit déjà « Reçu » / « Envoyé »).
+
+### 260.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Nombres des onglets lus avec les classements | les quatre classements étaient déjà lus ensemble (une lecture gardée 60 s, 25 s en 15 min) : rien de plus |
+| Nombre d'adresses lu aussi hors de l'onglet Adresses IP | une lecture SQLite de plus, gardée 60 s par période et site (40 à 113 ms mesurés au § 146) |
+| Onglet Adresses IP : les classements sont lus aussi | pour les nombres des autres onglets ; même lecture que l'onglet Machines, en cache |
+| Pas de nombres en direct | éviter 7 requêtes de plus à l'ouverture du direct |
+| Débit / volume selon la période | un réglage de moins ; le volume a du sens sur 24 h / 7 j, le débit sur 15 min / 1 h |
+
+- Mesures (démo, 6 machines) : page servie en 1,2 à 5 ms par onglet
+  et par période. CSS 416 289 → 417 208 octets (83 893 → 84 087
+  compressé, +0,2 Ko). Gabarit 9 744 → 7 193 octets. Aucune mémoire en
+  plus côté serveur (mêmes caches).
+
+### 260.4 Menaces
+- Rien de nouveau : mêmes droits (ceux de « Flux bloqués »), mêmes
+  lectures bornées ; `vue` inconnue = Machines ; noms échappés par le
+  gabarit. Aucune donnée écrite, aucune commande vers les agents.
+
+### 260.5 Tests
+`TestPageBandePassante` (onglets et nombres, un seul classement, onglets
+VM / UniFi / Conteneurs, `vue=conso`, volume en 24 h),
+`TestBandePassanteAdresses` (nombre d'adresses dans l'onglet, aide NAT),
+`TestBandePassanteQuinzeMinutes` (En direct grisé hors Machines),
+`TestBandePassanteDirectPage` (onglets, site relié au formulaire, plus de
+filtre Type), `TestPrecalculBPPage`, `TestPagesOutilsEnAnglais`,
+`TestClesTraduites`. Captures sur la démo : ordinateur et téléphone.
+
+## 261. Fiche machine simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : après la page Bande passante, « d'autres pages à simplifier ? »
+→ la fiche machine d'abord. Maquette (captures de la démo) envoyée le
+21/12 ; réponse : oui aux onglets collants, à l'onglet « Graphiques » et
+aux tuiles ; retirer les pastilles sous le titre ; simplifier aussi
+« Réglages ».
+
+### 261.1 Ce qui gênait
+- Les onglets étaient poussés vers le bas par la mise à jour en échec,
+  les alertes et les notes.
+- « Vue d'ensemble » faisait environ 5 600 px : direct, processus, un
+  résumé des tâches (le même que dans « Système »), une 2e barre de
+  navigation (8 liens qui mélangeaient sections, un lien vers Réglages et
+  un lien vers Logs, 5 périodes, une case « Comparer »), puis toutes les
+  courbes à la suite.
+- Deux ou trois chiffres de couleur par onglet, sans explication
+  (« Système 2 1 », « Réglages 3 3 »).
+- Une ligne de pastilles « À faire » sous le titre, en double avec les onglets.
+- « Réglages » faisait environ 3 800 px (bloc « Surveillance et modèles »
+  ouvert, 18 modèles listés, pare-feu déplié).
+
+### 261.2 Ce qui change
+- **Onglets juste sous le titre**, collants sur ordinateur (bande pleine
+  largeur, `.onglets-collants`) ; pas collants au téléphone (le haut de
+  l'écran est déjà pris). **Un seul chiffre par onglet**, rouge s'il y a
+  un problème grave, orange sinon ; la bulle dit ce qu'il compte
+  (« 1 service en échec · 1 paquet de sécurité »).
+  - Vue d'ensemble : mise à jour en échec, problèmes matériels.
+  - Activité : alertes en cours (rouge si une est critique), coupures d'envoi.
+  - Système : services en échec, tâches en échec ou en retard, paquets de
+    sécurité, sauvegardes PBS en retard.
+  - Sondes et liens : sondes en échec. Trafic web : sources à corriger.
+  - Réglages : IPv6 joignable, éléments à valider, modèles détectés.
+- **Ligne « À faire » retirée** (pastilles sous le titre).
+- **Vue d'ensemble** : la mise à jour en attente ou en échec sur une
+  ligne (bouton à droite, explication en bulle) ; **tuiles** « Alertes en
+  cours », « Paquets », « Tâches planifiées », « À valider » (et « IPv6
+  globale » si elle semble joignable), chacune mène au bloc ; puis notes
+  (s'il y en a), matériel, « En ce moment », conteneurs gourmands. Le
+  résumé des tâches en double est retiré. **Processus repliés** par
+  défaut (choix retenu par le navigateur).
+- **Alertes** (en cours, prises en charge, masquées, en attente) : en
+  tête de l'onglet « Activité » (`id="alertes"`).
+- **Nouvel onglet « Graphiques »**, sur le modèle de la page Bande
+  passante : « Quoi » (une section à la fois : Ressources, Disques,
+  Réseau… ou « Tout »), « Quand » (1 h à 30 j, « Comparer avec la semaine
+  dernière »). Le choix de section est retenu par le navigateur ; une
+  section vide passe en pointillés une fois lue. Les liens « Surveillance
+  et modèles » et « Logs » quittent cette barre (Logs reste dans
+  « Activité »). Les liens de période ramènent sur l'onglet
+  (`?periode=24h#graphiques`). Zone des courbes : `id="courbes"` (le nom
+  `graphiques` est celui de l'onglet ; sinon le navigateur défilait
+  jusqu'aux courbes et cachait « Quoi / Quand »).
+- **Réglages** : ce qui demande une action d'abord, chaque bloc replié
+  avec son état dans le titre, ouvert d'office s'il y a quelque chose à
+  faire :
+  - refus d'envoi du token (message, en tête) ;
+  - « À surveiller sur cette machine » (ouvert s'il y a à valider) ;
+  - « Modèles de surveillance » (ouvert si un modèle est détecté) : seuls
+    les modèles cochés, du groupe ou détectés sont en clair ; les autres
+    dans « Autres modèles du catalogue (N) », replié, dans le même
+    formulaire ;
+  - « Pare-feu » (ouvert si un conseil est affiché), « IPv6 globale »
+    (ouvert si joignable ou inconnue), « mirador sur cette machine »
+    (versions dans le titre), trafic web, notes, détails, modifier.
+  - Le bloc qui enveloppait « Surveillance et modèles » disparaît ; les
+    liens « à valider » des pages Machines et Accueil mènent à
+    `#surveillance`.
+
+### 261.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Chiffres et tuiles calculés à partir des blocs déjà lus | aucune requête de plus (boucles sur quelques éléments) |
+| Une section de graphiques à la fois, côté navigateur | changement instantané, sans recharger la page ; les courbes d'une section cachée ne sont pas demandées (moins de requêtes qu'avec tout ouvert) |
+| Choix de section retenu par le navigateur (localStorage) | rien côté serveur ; même principe que l'onglet retenu |
+| Blocs de Réglages en `<details>` | page plus courte, rien à charger ; ouverts d'office quand il y a à faire |
+| Modèles inutilisés dans le même formulaire | les cases repliées restent envoyées : « Enregistrer » ne change pas |
+
+- Mesures (démo, pve1, ordinateur 1400 px) : hauteur de « Vue
+  d'ensemble » 5 641 → 1 120 px ; « Réglages » 3 812 → 2 292 px (avec 3
+  éléments à valider et 3 modèles détectés, donc deux blocs ouverts) ;
+  « Graphiques » (Ressources) 1 749 px. Page servie en 10 à 14 ms. HTML
+  93 108 → 93 711 octets. À l'ouverture de « Graphiques » : 6 requêtes
+  de courbes (≈ 20 Ko), celles de la section affichée seulement. CSS
+  +1,7 Ko (+0,4 Ko compressé), JS +1,3 Ko (+0,4 Ko compressé). Aucune
+  mémoire en plus côté serveur.
+
+### 261.4 Menaces
+- Rien de nouveau : mêmes données, mêmes droits ; les bulles des
+  chiffres et les tuiles sont du texte échappé par le gabarit. Aucun
+  formulaire ajouté ni changé (mêmes actions, mêmes champs, même code
+  2FA). Aucune commande vers les agents.
+
+### 261.5 Tests
+`TestOngletsMachineUnChiffre` (somme, couleur, bulle par onglet),
+`TestResumeVueMachine` (tuiles et blocs visés), `TestFicheMachineSimplifiee`
+(onglets avant tout bloc, plus de ligne « À faire », « Quoi / Quand »,
+liens de période, modèles repliés), tests existants mis à jour
+(`TestNotesMachine`, `TestBlocIPv6`, `TestBlocsServicesEtPaquets`,
+`TestFichePBS`, `TestCoupuresFicheMachine`, `TestTraficWebPagesRangees`,
+`TestPageMachineRessources`, `TestAValiderAgentsSeulement250`,
+`TestMachineEnAnglais`), `TestClesTraduites`. Captures sur la démo :
+ordinateur et téléphone.
+
+## 262. Notifications simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : simplifier les pages lourdes ; Notifications après la fiche
+machine. Captures et maquette envoyées le 21/12 ; réponse « fais le mieux ».
+
+### 262.1 Ce qui gênait
+- Le choix principal / secours à trois endroits (tuiles « État », carte
+  « Principal, secours, bascule », bouton « Inverser »).
+- 7 canaux en longue liste, tous « Inactif / Configurer ▾ » au départ ; le
+  heartbeat mêlé aux canaux d'alerte alors qu'il n'en est pas un.
+- « Quand prévenir » : 5 listes × 3 gravités, plus étiquettes et logs.
+- « Modèles des messages » seul sur une carte d'une ligne.
+- Trois boutons « Enregistrer » (formulaire, Destinataires, Résumé).
+
+### 262.2 Ce qui change
+- **État** : principal et secours se choisissent dans les tuiles (« pas
+  réglé » dans la liste pour un canal pas actif). Bouton « Activer
+  l'envoi / Passer en ombre » dans le même formulaire (action
+  `mode:actif` / `mode:ombre` : seul le mode change, comme avant).
+  Guide « Pour commencer » ① régler un canal ② le tester ③ activer
+  l'envoi, avec les étapes faites barrées ; affiché tant que l'envoi
+  n'est pas actif. Bascule (panne / retour, vérifications, adresses
+  privées) repliée, ses valeurs dans le titre du bloc.
+- **Canaux** : les canaux actifs d'abord (ligne avec état, « Régler ▾ »,
+  « Tester ») ; les autres en petites cartes « Ajouter un canal » qui
+  s'ouvrent sur toute la largeur. Dans une carte, la première saisie
+  coche « Actif » (sauf si la case a été touchée). Lien « Modèles des
+  messages › » dans l'en-tête ; la carte à part est retirée.
+- **Quand prévenir** : 3 réglages par gravité (attendre, rappeler, son).
+  Regroupement, escalade, étiquettes et extraits de logs dans « Avancé »,
+  replié, ouvert d'office avec « modifié » s'ils ne sont plus aux valeurs
+  par défaut. Heures calmes, condensé des infos et **résumé de la
+  semaine** au même endroit ; le résumé s'enregistre avec le bouton commun.
+- **Heartbeat** : carte à part « mirador surveillé de l'extérieur ».
+- **Destinataires par site ou groupe** : bloc replié (« aucun ») ; ouvert
+  d'office s'il y en a. Il garde ses boutons : c'est une liste qu'on
+  complète ligne à ligne, pas un réglage de la page.
+- Bouton « Inverser principal et secours » retiré (deux listes à
+  changer) ; l'action reste acceptée par le serveur.
+- Une ancre vers un canal ou un bloc replié l'ouvre (`#canal-application`
+  depuis « Mon compte », `#destinataires`).
+
+### 262.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Ordre des canaux et état « modifié » calculés sur les réglages déjà lus | aucune requête de plus |
+| Cartes « Ajouter » : `<details>` et grille CSS (`:has`) | rien à charger ; tous les champs restent dans le formulaire, rien n'est effacé à l'enregistrement |
+| Résumé de la semaine dans le formulaire commun | un seul bouton ; écrit (et audité) seulement s'il change, après les réglages des notifications |
+| Guide : « testé » lu dans les 10 derniers tests déjà chargés | aucune requête de plus |
+
+- Mesures (démo, ordinateur 1400 px, aucun canal réglé) : hauteur
+  2 629 → 1 968 px ; page servie en 4 à 6 ms ; HTML 45,8 Ko. CSS +3,2 Ko
+  (+0,6 Ko compressé), JS +1,4 Ko (+0,5 Ko compressé). Aucune mémoire en
+  plus côté serveur.
+
+### 262.4 Menaces
+- Mêmes champs, mêmes droits, même code 2FA : le bouton « Activer
+  l'envoi » passe par le formulaire commun mais ne change que le mode ;
+  le refus sans canal configuré reste (message d'erreur).
+- Résumé de la semaine : désormais derrière le code 2FA du formulaire
+  commun (avant : sans code) ; même validation de l'heure, même audit.
+- La case « Actif » cochée à la saisie est visible avant l'envoi et
+  compte dans la barre « changements non enregistrés ».
+- Aucune commande vers les agents.
+
+### 262.5 Tests
+`TestCanauxVueOrdre`, `TestRoutageAvanceModifie`,
+`TestPageNotificationsSimplifiee` (tout dans le formulaire commun, guide,
+cartes, résumé enregistré par le bouton commun, heure invalide refusée,
+« Avancé » ouvert d'office, `mode:actif` ne change que le mode), tests
+mis à jour (`TestReglagesGeneralRanges`, `TestAnglaisNotifications`,
+`TestPageModelesMessages`), `TestClesTraduites`. Démo : saisie dans une
+carte, « Actif » coché seul, enregistrement, guide, ancre ; ordinateur
+et téléphone, aucune erreur JavaScript.
+
+## 263. Sauvegardes simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : simplifier la page Sauvegardes après Notifications. Captures et
+maquette envoyées le 21/12 ; réponse « fais le mieux ».
+
+### 263.1 Ce qui gênait
+- 7 tuiles sur deux lignes (« Serveur mirador » seule sur la deuxième).
+- 7 sections l'une sous l'autre (Sauvegardes, Détectées, Couverture,
+  Copies, Stockage, Rapport, Mots) : page longue (2 524 px).
+- Couverture : deux boutons collés au nom de chaque machine (14 boutons
+  pour 7 machines) ; l'interrupteur de la recherche en tête de section.
+- Réglages (rapport, mots) mêlés au suivi.
+- Réglages › Sauvegardes : planification sur deux lignes mal alignées,
+  cases « + métriques / + logs » en double, carte à part pour « Enregistrer ».
+
+### 263.2 Ce qui change
+- **4 tuiles** : « À regarder » (échec, retard, inhabituelle, avec le
+  détail), « À jour » (OK / total, réussies en 24 h), « Sans sauvegarde »
+  (VM · machines), « Serveur mirador ».
+- **Onglets** Sauvegardes · Couverture · Copies par VM · Stockage ·
+  Réglages, un seul chiffre chacun (celui des problèmes) avec une bulle
+  qui dit ce qu'il compte, comme la fiche machine (§ 261). Copies et
+  Stockage n'apparaissent que s'il y a des données. Onglet retenu par le
+  navigateur ; une ancre (`#couverture`, `#reglages`…) ouvre son onglet.
+- **Détectées, pas encore suivies** : bandeau repliable sous le tableau
+  (nombre et trois premiers noms), la liste et « Suivre / Ignorer » dedans.
+- **Couverture** : un tableau (VM ou machine, où, pourquoi) avec un seul
+  bouton « Que faire ▾ » par ligne (sauvegarde faite à la main, ou ne pas
+  surveiller) ; sauvegardes manuelles en tableau aussi.
+- **Réglages** : rapport de la semaine, recherche des machines sans
+  sauvegarde (interrupteur), mots qui désignent une sauvegarde.
+- Après une action, retour sur l'onglet concerné (`/backups#couverture`,
+  `#reglages`, `#proposees`).
+- **Réglages › Sauvegardes** : planification sur une ligne (« Chaque
+  jour à 02:43 · Inclure aussi : métriques, logs ») ; barre « Enregistrer »
+  collée en bas, comme Notifications ; « Sauvegarder maintenant » prend
+  le même contenu que la sauvegarde planifiée (cases en double retirées,
+  encore acceptées si elles sont envoyées).
+
+### 263.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Chiffres et détails calculés sur les données déjà lues | aucune requête de plus |
+| Onglets côté navigateur (même script que la fiche machine) | changement instantané ; sans JavaScript, tout reste affiché |
+| « Que faire ▾ » en `<details>` | rien à charger ; mêmes formulaires, mêmes actions |
+
+- Mesures (démo, ordinateur 1400 px) : hauteur 2 524 → 948 px (onglet
+  Sauvegardes) ; page servie en 5 à 8 ms ; HTML 60,1 Ko ; CSS +0,3 Ko
+  compressé ; aucun JS ajouté ; aucune mémoire en plus côté serveur.
+
+### 263.4 Menaces
+- Mêmes formulaires, mêmes droits, même code 2FA ; aucune action ajoutée.
+  Les adresses de retour sont fixes (choisies par le serveur selon
+  l'action), jamais lues dans la requête.
+- « Sauvegarder maintenant » : contenu lu dans les réglages enregistrés,
+  pas de nouveau paramètre.
+- Aucune commande vers les agents ; mirador ne lance ni ne restaure rien.
+
+### 263.5 Tests
+`TestTuilesSauv` (chiffres, couleurs, détails), `TestSauvegarderMaintenantContenu`
+(contenu planifié, cases encore acceptées, ligne de planification, barre),
+`TestPageSauvegardes` complété (onglets, 4 tuiles, bandeau, tableau de
+couverture, retours d'action), tests mis à jour
+(`TestSauvegardesManuellesEtIgnorees`, `TestAnglaisMaintenance`),
+`TestClesTraduites`. Démo : onglets, « Que faire ▾ », retour sur
+l'onglet après une action ; ordinateur et téléphone, aucune erreur JavaScript.
+
+## 264. Ajouter une sonde, comme Ajouter une machine (demandes du 21/12) **[Validé le 21/12]**
+
+Demandes : « le processus d'ajout d'une sonde manuel n'est pas optimal »
+(capture du formulaire « À la main »), puis « Ajouter une sonde et ajouter
+une machine doivent se ressembler ».
+
+### 264.1 Ce qui gênait
+- Formulaire « À la main » : les 17 champs de tous les types affichés
+  ensemble (code HTTP, nom DNS, champ JSON, certificat… même pour un ping).
+- Type choisi dans une liste au milieu des champs ; « Cible » générique
+  (« https://… · hôte:port · hôte · serveur DNS »).
+- Ajout dans un panneau à onglets au-dessus de la liste des sondes, alors
+  que « Ajouter une machine » est une page à étapes.
+- Une erreur (code 2FA faux, nom déjà pris, cible invalide) vidait le
+  formulaire.
+- « Modifier la sonde » (fiche) : la même liste à plat, recopiée.
+
+### 264.2 Ce qui change
+- **Page à part**, même plan que « Ajouter une machine » : fil
+  « Sondes › », étapes (Quoi ? · Réglages · Premier essai), « 1. Quoi ? »
+  en cartes (Depuis une machine · Page web · Port TCP · Ping · DNS),
+  « 2. Réglages … » dans une carte, options repliées, bouton
+  « Ajouter la sonde », aide en bas. Adresse : `/probes?ajout=1`
+  (`?quoi=http|tcp|ping|dns|machine`, `?ajouter=MACHINE`), pas
+  `/probes/add`, pour ne pas cacher une sonde nommée « add ».
+- **Depuis une machine** est choisi d'office s'il y a des machines avec
+  agent (ses adresses et ports à cocher, comme avant) ; sinon Page web.
+- **Seuls les champs du type** : adresse (libellé et exemple selon le
+  type), nom, puis code attendu et texte attendu (HTTP) ou nom à demander
+  et adresse attendue (DNS). Texte interdit, champ JSON et certificat dans
+  « Plus de vérifications » (HTTP, ouvert s'il est rempli) ; faite depuis,
+  fréquence, lenteur et machine liée dans « Options » (« Faite depuis »
+  caché s'il n'y a que le serveur).
+- **Nom rempli d'après la cible** tant qu'on ne l'a pas tapé.
+- **Erreur** : le formulaire revient rempli avec le message ; après
+  l'ajout, la fiche de la sonde s'ouvre (premier essai dans la minute).
+- **Modifier la sonde** : mêmes champs (un seul morceau `champs-sonde`),
+  type en boutons ; changer de type cache les champs de l'ancien.
+- Correction : une sonde HTTP avec « Ne doit pas contenir » passée en TCP
+  était refusée (ancienne valeur gardée) ; la valeur n'est plus gardée que
+  pour une sonde HTTP.
+
+### 264.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Type choisi par une carte (lien) | page servie par le serveur, sans JavaScript ; même geste que pour une machine |
+| Champs d'un autre type cachés **et désactivés** par le script | ils ne sont pas envoyés : pas de valeur oubliée d'un autre type ; sans JavaScript, tout reste affiché |
+| Un seul morceau de champs pour ajouter et modifier | un seul endroit à maintenir |
+| Formulaire réaffiché après un refus (pas de redirection) | rien à retaper ; aucune donnée gardée côté serveur |
+
+- Mesures (démo, ordinateur 1400 px) : page « Page web » 905 px de haut,
+  servie en 3 à 4 ms, HTML 27 Ko ; CSS +0,5 Ko compressé ; JS +0,7 Ko
+  compressé ; aucune mémoire en plus côté serveur.
+
+### 264.4 Menaces
+- Même action (`POST /probes`, action « ajouter »), mêmes droits
+  (administrateur), même code 2FA, même contrôle de la sonde
+  (`flotte.EnregistrerSondes`) : rien de neuf côté serveur.
+- `quoi` lu dans une liste fermée (machine, http, tcp, ping, dns) ; toute
+  autre valeur donne « Page web ».
+- La saisie réaffichée après un refus passe par l'échappement des gabarits.
+- Aucune commande vers les agents.
+
+### 264.5 Tests
+`TestAjoutSondeALaMain` (page, cartes, type inconnu, code faux et refus :
+saisie gardée, fiche après l'ajout), `TestModifierSondeChangerType`
+(boutons de type, HTTP → TCP accepté), `TestAjoutSondeDepuisPageSondes`
+et `TestTableauxEnAnglais` mis à jour, `TestClesTraduites`. Démo : nom
+rempli, champs coupés selon le type, ajout puis fiche, ordinateur et
+téléphone, aucune erreur JavaScript.
+
+## 265. Page Machines simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe à machines » après la validation de § 262 à § 264.
+Captures et maquette envoyées le 21/12 ; réponse « fais le mieux ».
+
+### 265.1 Ce qui gênait
+- Les muettes dites trois fois : case « En ligne », case « Muettes »,
+  pastille sur leur tuile.
+- Ligne « 14 machines · 2 sites · 1 en attente » sous le titre : redite
+  des cases et du bandeau d'approbation.
+- Quatre groupes de réglages sur deux lignes : recherche, Site, Groupe,
+  Par site / Par groupe / Liste, Tuiles / Tableau, Toutes / Problèmes /
+  Agents / Collecteurs et équipements.
+- Équipements sans mesures (DHCP, switch, UniFi…) : grandes tuiles
+  presque vides, étirées à la hauteur de leurs voisines.
+- Jusqu'à cinq pastilles sur une tuile (pve1).
+- Tableau : barre « Cocher des machines » toujours affichée, au milieu
+  de la page ; colonne « Adresse utilisée » vide partout.
+
+### 265.2 Ce qui change
+- **Trois cases** : En ligne (avec les noms des muettes et les machines
+  en attente ; mène au filtre Problèmes s'il y a des muettes), À regarder,
+  Mises à jour de sécurité. Ligne sous le titre retirée.
+- **Une seule barre** : recherche · Toutes / Problèmes / Agents /
+  Équipements · menu « Site, groupe ▾ » (son bouton dit le choix fait :
+  « Site : maison ») · menu « Affichage : par site ▾ » (ranger par site,
+  par groupe ou en liste ; tuiles ou tableau, « · tableau » ajouté au
+  bouton).
+- **Petites tuiles** pour les machines sans mesures (ni CPU, ni mémoire,
+  ni disque), sous les autres dans leur bloc. Chaque machine garde sa
+  tuile (retour du 22/11 : un équipement réduit à une puce semblait
+  manquer). Un collecteur garde sa grande tuile.
+- **Deux pastilles au plus** par tuile, les rouges d'abord (jamais reçue
+  ou muette, mise à jour en échec, alertes critiques, disque plein sous
+  7 jours), puis les orange. Le reste derrière « +N », qui s'ouvre sur
+  place.
+- **Tableau** : barre d'actions de masse seulement quand une machine est
+  cochée ; colonne « Adresse utilisée » seulement si une machine en a une.
+- **Téléphone** : recherche sur toute la largeur, filtres en une ligne
+  qui défile, les deux menus côte à côte.
+
+### 265.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Menus en `<details>` (même style que « Importer » des Tableaux) | rien à charger ; sans JavaScript, ils s'ouvrent quand même |
+| Ordre des pastilles calculé en Go, textes écrits par un morceau de gabarit | même langue et mêmes durées qu'avant ; quelques comparaisons par tuile |
+| « +N » en `<details>` | s'ouvre sans script ; rien n'est retiré de la page |
+| Colonne d'adresse : un booléen calculé sur les machines déjà lues | aucune requête de plus |
+
+- Mesures (démo, 14 machines, ordinateur 1400 px) : hauteur 1 619 →
+  1 313 px (vue par site) ; page servie en 7 ms ; HTML 45,7 Ko ; CSS
+  +0,4 Ko compressé ; JS +0,15 Ko compressé ; aucune mémoire en plus côté
+  serveur.
+
+### 265.4 Menaces
+- Aucune action, aucun formulaire ni droit nouveau : mêmes filtres (GET),
+  même action de masse (POST, CSRF, code 2FA pour la version).
+- Les valeurs des menus (site, groupe, vue) passent par les mêmes
+  contrôles qu'avant ; texte du bouton échappé par les gabarits.
+- Aucune commande vers les agents.
+
+### 265.5 Tests
+`TestPastillesTuile` (ordre rouge puis orange, deux montrées, reste
+derrière « +N »), `TestSeparerPetites`, `TestPageMachines` (trois cases,
+pas de case « Muettes », pas de colonne d'adresse vide),
+`TestRetouches249` mis à jour, `TestClesTraduites`,
+`TestGabaritsSansTexteNonTraduit`. Démo : menus, « +2 » qui s'ouvre,
+barre de masse cachée puis montrée, filtre par site ; ordinateur et
+téléphone, aucune erreur JavaScript.
+
+## 266. Page Tâches planifiées simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe aux tâches planifiées » après la validation de § 265.
+Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le mieux ».
+
+### 266.1 Ce qui gênait
+- Long texte d'introduction (trois lignes) sous le titre.
+- Cases « Tâches suivies / À l'heure / À regarder » : les tâches
+  détectées en échec n'étaient comptées nulle part.
+- Tableau des suivies en 7 colonnes : « Modifier » coupé à droite (il
+  fallait faire défiler), description et puces sur plusieurs lignes à
+  chaque tâche.
+- Bloc « Détectées sur les machines » toujours ouvert, en bas, sans ordre :
+  un échec pouvait être au milieu de la liste.
+- Formulaire « Nouvelle tâche à signaler (curl) » ouvert au-dessus de la
+  liste, différent de « Ajouter une machine » et « Ajouter une sonde ».
+
+### 266.2 Ce qui change
+- **Introduction** en une ligne.
+- **Trois cases** : « À regarder » (suivies en problème + détectées en
+  échec, mène au filtre « En problème » ou aux détectées), « À l'heure »
+  `N / total`, « Détectées, pas suivies » (avec « dont N en échec »).
+- **Tableau en 5 colonnes** : Tâche (source · machine · « attendue … »
+  dessous) / Dernière fin (« a duré X · d'habitude Y » dessous) /
+  Prochaine / État / Modifier. Description, puces et VM repliées sous
+  « Détails ▾ ».
+- **« Modifier » et « Suivre »** s'ouvrent dans une petite boîte flottante
+  ancrée au bouton (ordinateur) : le formulaire ne sort plus du tableau.
+  Sur téléphone, il reste sous la carte.
+- **Détectées** : bandeau replié, comme Sauvegardes (§ 263) :
+  « N tâches détectées, pas encore suivies · 2 en échec », trois noms,
+  « Voir et suivre ▾ » (ouvert ou fermé, retenu par le navigateur). La
+  liste met les échecs d'abord.
+- **Page « Ajouter une tâche »** (`/tasks?ajout=1`), même plan que machine
+  et sonde : étapes en haut ; « 1. Quoi ? » en deux cartes (« Détectée sur
+  une machine », le plus simple, choisie s'il y en a ; « Signal par
+  curl ») ; « 2. » la liste à suivre, ou les réglages (gravité et
+  sauvegarde repliées dans « Options ») ; « 3. Adresse à coller » après
+  « Créer ». Un refus garde la saisie avec le message. Fil « Machines ›
+  Tâches planifiées ».
+- Champ « Minutes » caché sauf pour « toutes les… (min) » (sans
+  JavaScript, il reste visible).
+- Corrigé au passage : « Suivre » affichait « vide = nom d'origine () »
+  (nom absent du formulaire), ici et dans Sauvegardes.
+
+### 266.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Page d'ajout rendue par le même code que la liste (`donneesTaches`) | aucune requête de plus ; un gabarit à part, la liste ne porte plus le formulaire |
+| Compte des détectées en échec fait dans la boucle existante | une comparaison par tâche |
+| Échecs d'abord : critère ajouté au tri déjà fait | rien de plus |
+| Boîte flottante en CSS (`position: absolute`, `:has`) | aucun script ; s'ouvre sans JavaScript |
+| « Minutes » caché par un petit script délégué | 0,2 Ko compressé, un seul écouteur pour la page |
+
+- Mesures (démo, 3 suivies, 5 détectées, ordinateur 1400 px) : hauteur
+  1 708 → 959 px (bandeau replié) ; page servie en 5 à 7 ms ; HTML
+  53 Ko ; page d'ajout 40 Ko, 6 ms, 1 080 px ; CSS +0,5 Ko compressé ; JS
+  +0,2 Ko compressé ; aucune mémoire en plus côté serveur.
+
+### 266.4 Menaces
+- Aucune action ni droit nouveau : « creer », « suivre », « modifier »,
+  « jeton », « retirer » inchangés (POST, CSRF ; code 2FA ou mode
+  administration pour créer une adresse, en refaire une, ne plus suivre).
+- La page d'ajout n'est montrée qu'à un administrateur ; `quoi` est pris
+  dans une liste fermée (`detectee`, `curl`), toute autre valeur est
+  ignorée.
+- Saisie refusée réaffichée telle quelle : échappée par les gabarits.
+- L'adresse du signal (jeton) reste affichée une seule fois, jamais
+  journalisée ; elle n'apparaît que dans la réponse au POST.
+- Aucune commande vers les agents.
+
+### 266.5 Tests
+`TestTachesPing` mis à jour (lien vers la page d'ajout, pas de
+formulaire dans la liste, étapes, cartes, « Options », fil, refus qui
+garde la saisie, étape 3 après création), `TestClesTraduites`,
+`TestPagesOutilsEnAnglais`, `TestGabaritsSansTexteNonTraduit`.
+`go test ./...` et `make verif` : OK. Démo : création d'un signal
+(« Minutes » caché puis montré), « Suivre » et « Modifier » en boîte
+flottante, « Détails ▾ », bandeau ; ordinateur et téléphone, aucune
+erreur JavaScript.
+
+## 267. Page Logs simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe à la page suivante » après la validation de § 266.
+Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le mieux ».
+
+### 267.1 Ce qui gênait
+- Le niveau se choisissait à deux endroits : liste « Niveau » en haut,
+  boutons « Afficher : Tout / Avertissements et erreurs / Erreurs » plus bas.
+- Six rangées de réglages avant la première ligne : source, filtres,
+  raccourcis, histogramme, onglets, « Afficher » et ses cases.
+- Chaque ligne de log sur deux lignes d'écran (machine, puis pastille
+  « Système » et unité) : 53 px par ligne.
+- « Enregistrer la recherche » en haut à droite, les recherches
+  enregistrées dans la rangée « Raccourcis », loin l'une de l'autre.
+- Réglages d'affichage éclatés : « Lignes affichées » et « Ne pas replier
+  les répétitions » dans « Plus de filtres », les deux cases au-dessus du
+  tableau.
+
+### 267.2 Ce qui change
+- **Une seule barre** : « Rechercher » en premier et en large, puis
+  Machine (et Unité / Conteneur selon la source), Période, Chercher.
+  Dessous : la source (Tout / Système / Docker) et le niveau avec ses
+  nombres (Tout / Avertissements et erreurs / Erreurs), « Plus de
+  filtres » au bout de la ligne. La liste « Niveau » est rangée dans
+  « Plus de filtres » (niveaux précis : notice, info…), qui s'ouvre si
+  l'un d'eux est choisi.
+- **Menu « ★ Recherches ▾ »** : raccourcis, recherches enregistrées
+  (✎ modifier, ✕ supprimer) et « Enregistrer la recherche ». Rangée
+  « Raccourcis » retirée.
+- **Histogramme** deux fois moins haut ; l'aide devient « glisser pour
+  zoomer », la phrase entière en info-bulle ; le message « résultat
+  partiel » reste affiché.
+- **Une ligne de log = une ligne d'écran** : « vps-web ● nginx.service »,
+  la source en point de couleur (même couleur que l'onglet, nom en
+  info-bulle et lu par les lecteurs d'écran). Mode direct : idem.
+- **Menu « Affichage ▾ »** à droite des onglets Lignes / Messages
+  regroupés : replier les lignes semblables, coloration, ne pas replier
+  les répétitions, lignes affichées (ces deux-là relancent la recherche).
+  En vue « Messages regroupés », ces réglages sont gardés.
+- **Téléphone** : « Chercher » sur toute la largeur, « Avert. et
+  erreurs » en libellé court, pas d'astuce de zoom.
+
+### 267.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Menus en `<details>` (comme « Exporter ») | rien à charger ; sans JavaScript, ils s'ouvrent quand même |
+| Champs du menu Affichage rattachés au formulaire (`form="logs-form"`) | sans JavaScript, « Chercher » les envoie ; avec, ils relancent tout de suite (`data-envoi-auto` existant) |
+| Point de source en CSS sur la pastille existante | même HTML, aucune donnée de plus ; le mode direct ajoute seulement l'info-bulle |
+| Libellé court du niveau calculé une fois par page | une traduction de plus |
+
+- Mesures (démo, ordinateur 1400 px, même démo avant / après) : hauteur
+  d'une ligne de log 53 → 35 px (−35 %) ; début du tableau 693 → 468 px ;
+  pour 100 lignes, page d'environ 5 980 → 3 920 px. Page servie en 14 à
+  15 ms, comme avant ; CSS +0,5 Ko compressé ; JS +0,03 Ko ; aucune
+  mémoire en plus côté serveur.
+
+### 267.4 Menaces
+- Aucune action ni droit nouveau : recherche en GET comme avant ;
+  enregistrer / modifier / supprimer une recherche inchangés (POST, CSRF).
+- Les valeurs passent par les mêmes contrôles qu'avant (`lireFiltresLogs`,
+  limite bornée à 2 000) ; libellés et info-bulles échappés par les
+  gabarits ; la classe de source du mode direct reste limitée à
+  `src-<lettres>`.
+- Aucune commande vers les agents.
+
+### 267.5 Tests
+`TestPageLogsSimple` (barre, ordre recherche / plus de filtres / niveau,
+« Plus de filtres » ouvert pour un niveau précis, menus Recherches et
+Affichage, plus de rangées « Raccourcis » ni « Afficher », réglages
+gardés en vue groupes), `TestPageLogsSources` mis à jour,
+`TestClesTraduites`, `TestPagesOutilsEnAnglais`. `go test ./...` et
+`make verif` : OK. Démo : menus, « Lignes affichées » qui relance, bouton
+« Erreurs », niveau précis, mode direct (lignes ajoutées) ; ordinateur et
+téléphone, aucune erreur JavaScript.
+
+## 268. Page Règles d'alerte simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe à la page suivante » après la validation de § 267.
+Tour des pages du menu (hauteur, boutons, blocs) : Règles est la plus
+chargée (3 687 px, ~400 boutons). Captures, maquette et 5 points envoyés
+le 21/12 ; réponse « fais le mieux ».
+
+### 268.1 Ce qui gênait
+- « À regarder » montrait les groupes entiers (Tâches planifiées : 11
+  règles pour 3 en alerte ; Linux : 16 pour 2).
+- Deux boutons « Désactiver » et « Exclure… » sur chacune des 161 règles.
+- Nom technique collé au nom lisible (« Application dégradée
+  ApplicationDegradee ») ; pastille « Modèle Linux » répétée sur les 16
+  règles du groupe Linux, déjà marqué « modèle ».
+- Filtre caché dans une liste : on ne voyait pas « 8 en alerte, 2
+  désactivées » sans l'ouvrir.
+- « Règles les plus coûteuses » tout en haut, rarement utile.
+
+### 268.2 Ce qui change
+- **Filtres en boutons** avec leur nombre : Toutes · En alerte ·
+  Désactivées · En erreur · Avec machines exclues (grisés à 0). La phrase
+  « 161 règles, 159 actives… » est retirée ; la recherche garde le
+  filtre choisi.
+- **« À regarder »** : seules les règles en alerte ou en erreur ; les
+  autres du groupe sous « + N autres règles du groupe, sans alerte ▾ »
+  (mêmes colonnes). Le nombre du groupe compte toujours toutes ses
+  règles. Avec une recherche ou un filtre, tout est montré.
+- **Menu « ⋯ » par règle** : Modifier (ou « Régler dans le modèle »),
+  Exclure des machines…, Désactiver / Activer (code 2FA comme avant).
+- **Lignes plus légères** : nom technique en info-bulle (toujours trouvé
+  par la recherche) ; pastille « Modèle … » seulement hors du groupe de
+  son modèle.
+- **En bas** : « Coût des règles : 0,03 % d'un cœur · les plus
+  coûteuses » (le tableau s'ouvre dessous). « Règles importées remplacées
+  par un modèle » reste en haut s'il y en a à retirer, sinon en bas.
+
+### 268.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Séparation des règles calmes en Go (`separerCalmes`) | une boucle sur les règles déjà lues ; seulement pour les groupes à regarder |
+| Menu « ⋯ » en `<details>` (même forme que les Tableaux) | aucun script ; s'ouvre sans JavaScript |
+| Colonnes de largeur fixe (`colgroup`) | les deux tableaux d'un groupe restent alignés ; rien à calculer |
+| Filtres en liens | plus de liste à envoi automatique ; un clic, une page |
+
+- Mesures (démo, 161 règles, 6 en alerte, ordinateur 1400 px) : hauteur
+  3 687 → 2 405 px ; boutons et liens d'action 399 → 229 (les menus sont
+  fermés) ; page servie en 9 à 10 ms ; CSS +0,9 Ko compressé ; JS
+  inchangé ; aucune mémoire en plus côté serveur.
+
+### 268.4 Menaces
+- Aucune action ni droit nouveau : activer, désactiver (code 2FA ou mode
+  administration), exclure : mêmes routes, POST et CSRF. Le menu n'est
+  montré qu'à un administrateur, comme les boutons avant.
+- Le filtre reste pris dans la liste fermée `filtresRegles` ; recherche
+  échappée par les gabarits.
+- Aucune commande vers les agents.
+
+### 268.5 Tests
+`TestSeparerCalmes`, `TestPageReglesSimple` (boutons de filtre, menu
+« ⋯ », nom technique en info-bulle, pas de pastille dans le groupe du
+modèle, filtre gardé avec la recherche), `TestPagesAlertesEnAnglais` mis
+à jour, `TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`.
+`go test ./...` et `make verif` : OK. Démo : « + N autres règles »,
+menu « ⋯ » (non coupé), filtre puis recherche, désactivation depuis le
+menu ; ordinateur et téléphone, aucune erreur JavaScript.
+
+## 269. Page Alertes simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe à la page suivante » après la validation de § 268.
+Alertes est la page la plus ouverte, et elle était chargée (2 246 px,
+~90 boutons pour 9 alertes). Captures, maquette et 5 points envoyés le
+21/12 ; réponse « fais le mieux ».
+
+### 269.1 Ce qui gênait
+- Une carte par machine, avec les titres des colonnes répétés dans
+  chacune (7 cartes pour 9 alertes).
+- 3 ou 4 boutons par alerte (Acquitter, Silence, Graphique, Vérifier),
+  souvent sur deux lignes.
+- 4 grandes tuiles en haut, même à 0 (« Infos 0 », « Nouvelles 0 »).
+- Colonne « Gravité » large pour une pastille déjà dite par la couleur.
+- Frise et « Les plus bruyantes » toujours ouvertes en bas ; sur
+  téléphone, une alerte faisait ~280 px de haut.
+
+### 269.2 Ce qui change
+- **Filtres en boutons** : Toutes · Critiques · Avertissements · Infos,
+  avec leur nombre (grisés à 0, cachés à 0 sur téléphone). Le bandeau
+  « Filtré sur … » est retiré : le bouton actif le dit. « 2 nouvelles »
+  n'apparaît que s'il y en a.
+- **Un seul bloc** pour les alertes en cours : titres des colonnes une
+  fois en haut, un bandeau repliable par groupe (machine, règle, site).
+- **« Acquitter ▾ » + menu « ⋯ »** : Silence 1 h / 4 h / 24 h, Autre
+  durée…, Maintenance récurrente…, Graphique, Vérifier. Une alerte tient
+  sur une ligne. Lecture seule : le lien « Graphique » seul. La page
+  d'une alerte garde sa barre complète (la place ne manque pas).
+- **Gravité en trait de couleur** à gauche de la ligne (rouge, orange,
+  bleu) ; le mot reste pour les lecteurs d'écran, et en pastille sur
+  téléphone.
+- **« Historique et alertes passées »** : un seul bloc replié, avec son
+  résumé (« 24 h · 16 alertes · 8 machines »). Ouvert d'office avec une
+  période ou un filtre (liens depuis les fiches, pagination), et par une
+  ancre (#frise, #liste-historique) ; sinon l'état choisi est retenu.
+- **Téléphone** : courbe et « il y a 9 min » sur une ligne, sans titre de
+  colonne.
+
+### 269.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Titres des colonnes de chaque groupe gardés sans hauteur | les lecteurs d'écran les lisent ; les largeurs fixes alignent tous les groupes sur ceux du haut |
+| Menu « ⋯ » en `<details>` (même forme que Règles, Tableaux) | aucun script ; le rechargement toutes les 30 s attend sa fermeture (déjà le cas) |
+| Tri par colonne retiré dans les groupes | les alertes sont déjà triées par gravité ; un titre de colonne par bloc ne peut pas trier chaque groupe |
+| Ouverture par ancre : quelques lignes dans le script des alertes | pas de requête, pas de minuterie |
+
+- Mesures (démo, ordinateur 1400 px, ancienne version lancée en même
+  temps sur un 2e port) : hauteur 1 812 px pour 6 alertes → 1 134 px pour
+  7 ; une alerte 74 → 60 px ; boutons visibles 33 → 21. Téléphone :
+  2 772 → 1 990 px, une alerte 225 → 158 px. Page servie en 10 à 11 ms
+  (inchangé) ; HTML 64 → 72 Ko (une alerte de plus, et le contenu des
+  menus fermés est envoyé avec la page) ; CSS +1,2 Ko compressé ; JS +0,3 Ko ;
+  aucune mémoire en plus côté serveur.
+
+### 269.4 Menaces
+- Aucune action ni droit nouveau : acquitter, silence, vérifier gardent
+  leurs routes, POST et CSRF ; le menu n'est montré qu'à un
+  administrateur, comme les boutons avant.
+- La gravité reste prise dans la liste fermée `graviteTuile`.
+- L'ancre n'ouvre que des blocs de la page (aucune adresse suivie).
+- Aucune commande vers les agents.
+
+### 269.5 Tests
+`TestPageAlertesSimple` (filtres, bloc unique, titres une fois, menu
+« ⋯ », trait de gravité, lecture seule, historique replié puis ouvert
+avec ?hp= ou un filtre, page d'une alerte inchangée) ;
+`TestGabaritVerifierAlertes`, `TestRetouches249`, `TestPageAlertesVue`
+mis à jour ; `TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`.
+`go test ./...` et `make verif` : OK. Démo : menu « ⋯ » (ordinateur et
+téléphone), historique ouvert, ancre `#liste-historique` avec un
+filtre ; aucune erreur JavaScript.
+
+## 270. Page Santé de mirador simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe à la page suivante » après la validation de § 269.
+Santé de mirador : 3 065 px, la page ouverte quand quelque chose ne va
+pas. Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le
+mieux ».
+
+### 270.1 Ce qui gênait
+- Le haut disait quatre fois la même chose : phrase d'explication,
+  pastilles (28 services, 5 à regarder, dont 2 en root), bandeau orange,
+  quatre cases ; puis les onglets.
+- Le bandeau : les 5 problèmes collés en une seule phrase, sans lien.
+- 7 lignes « Pas utilisé » (~440 px), dont 5 sur un même collecteur.
+- Pastille « En marche » sur chaque ligne (l'icône verte le dit déjà).
+- Schéma « agent / assistant root » (~180 px) affiché à chaque visite.
+
+### 270.2 Ce qui change
+- **Haut de page court** : « calculé il y a … » à côté du titre ; la
+  phrase d'explication passe en info-bulle du titre ; pastilles retirées
+  (les nombres sont dans les onglets).
+- **Bandeau en liste** : une ligne par service (« Notifications — aucun
+  canal : … · voir › »). « voir » mène à la ligne du service, surlignée ;
+  si un filtre ou le repli du téléphone la cache, le filtre repasse sur
+  « Tous » et la carte s'ouvre.
+- **Cases retirées** : leur résumé est dans l'en-tête de chaque carte
+  (« 9 / 11 en marche · 2 à regarder »).
+- **Lignes plus légères** : pastille d'état seulement pour « À regarder »
+  et « En panne » (et « root ») ; services pas utilisés regroupés sur une
+  ligne repliée en bas de la carte (« 5 pas utilisés : Compagnon des
+  processus, Syslog TLS, … »), cachée si un filtre n'en garde aucun.
+- **Schéma des agents replié** sous « Comment marchent l'agent et son
+  assistant root ? ».
+
+### 270.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Ancre par ligne (`sante-<carte>-<ligne>`) calculée avec les totaux | aucune boucle en plus ; le bandeau garde son lien en anglais |
+| Calcul des quatre cases retiré du serveur | ~60 lignes de Go en moins, une passe de moins sur les cartes toutes les 2 min |
+| Lignes « pas utilisées » en `<details>` | aucun script ; les filtres les cachent comme avant |
+| Ligne d'un service dans un `define` (`ligne-sante`) | même rendu pour les lignes actives et les pas utilisées |
+
+- Mesures (démo, ancienne version lancée en même temps, 5 services à
+  regarder des deux côtés) : ordinateur 3 065 → 2 413 px, lignes visibles
+  28 → 21 ; téléphone 2 883 → 2 389 px. HTML 43,0 → 42,2 Ko ; page servie
+  en 8 à 16 ms (inchangé) ; CSS +0,3 Ko compressé ; JS +0,4 Ko ; aucune
+  mémoire en plus côté serveur.
+
+### 270.4 Menaces
+- Page en lecture seule, comme avant : aucune action, aucune route
+  nouvelle, aucune commande vers les agents.
+- L'ancre n'ouvre qu'une ligne de la page (id préfixé `sante-`) ; aucune
+  adresse suivie.
+
+### 270.5 Tests
+`TestPageSante` mis à jour (envoi direct dans les cartes, chaque problème
+du bandeau mène à une ligne à regarder, liste cliquable, résumé des
+cartes, schéma replié, pastilles et cases absentes) ;
+`TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`. `go test ./...` et
+`make verif` : OK. Démo : « voir › » avec le filtre « Root » actif (filtre
+remis sur « Tous », ligne visible et surlignée), « pas utilisés » cachés
+par le filtre ; ordinateur et téléphone, aucune erreur JavaScript.
+
+## 271. Page Intégrations simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe à la page suivante » après la validation de § 270.
+Intégrations : 3 513 px (6 058 px sur téléphone). Captures, maquette et
+5 points envoyés le 21/12 ; réponse « fais le mieux ».
+
+### 271.1 Ce qui gênait
+- Une phrase d'explication et quatre cases (actives, à regarder, en
+  erreur, à configurer) qui répétaient les nombres des onglets.
+- Sous chaque famille, toutes les intégrations pas encore utilisées en
+  tuiles (22 tuiles, ~900 px), affichées à chaque visite.
+- « Prévenu par » listait toutes les règles sur 2 ou 3 lignes dans
+  chaque carte.
+- Bouton « Cacher » à côté de « Voir », au même niveau que l'action
+  principale.
+- Les cartes d'une même rangée prenaient la hauteur de la plus haute
+  (grands vides sous les cartes courtes).
+
+### 271.2 Ce qui change
+- **Haut de page court** : la phrase passe en info-bulle du titre ;
+  cases retirées. L'onglet « À regarder » garde un point de couleur
+  (rouge si une intégration est en erreur) et son détail en info-bulle.
+- **Propositions repliées** par famille : « + 2 à ajouter : Agent
+  Windows, Agent FreeBSD ▸ ». Ouvertes d'office avec l'onglet « À
+  configurer » ; la recherche ouvre celles qui contiennent un résultat
+  et cache les autres.
+- **« Prévenu par 3 règles ▾ »** sur une ligne ; la liste des règles
+  s'ouvre au clic. « 1 règle coupée » reste visible à côté.
+- **« Cacher » devient une croix ×** dans l'en-tête de la carte (avec
+  « Cacher <nom> » pour les lecteurs d'écran) ; même formulaire, même
+  route.
+- **Chaque carte prend sa hauteur.**
+
+### 271.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Propositions et règles en `<details>` | aucun script pour ouvrir/fermer ; rien de plus à calculer côté serveur |
+| Ouverture d'office décidée par le gabarit (`?voir=vide`, `?q=`) | marche sans JavaScript ; la recherche en direct ajoute ~10 lignes au script existant |
+| Croix dans l'en-tête, même formulaire POST | aucune route nouvelle ; jeton CSRF et droits inchangés |
+| `align-items: start` sur la grille | une ligne de CSS |
+
+- Mesures (démo, ancienne version lancée en même temps, mêmes données) :
+  ordinateur 3 513 → 2 612 px ; téléphone 6 058 → 4 367 px ; éléments
+  cliquables visibles 163 → 81 ; mots affichés 995 → 592. HTML 70,4 →
+  71,9 Ko (les noms des propositions sont aussi dans le résumé) ; page
+  servie en 16 à 26 ms (inchangé) ; CSS +0,2 Ko compressé ; JS +0,1 Ko ;
+  aucune mémoire en plus côté serveur.
+
+### 271.4 Menaces
+- Aucune route ni action nouvelle : « Cacher » garde son formulaire POST
+  et son jeton CSRF ; cela ne change que l'affichage du compte qui clique,
+  comme avant (rien n'est arrêté).
+- La recherche reste locale au navigateur ; `?q=` n'est utilisé que pour
+  ouvrir les propositions (texte échappé par le gabarit).
+- Aucune commande vers les agents.
+
+### 271.5 Tests
+`TestPageIntegrationsSimple` (cases absentes, info-bulle du titre,
+propositions repliées, ouvertes avec `?voir=vide` et `?q=telegram`, croix
+dans les cartes, plus de bouton « Cacher » en bas) ; `TestGabaritPrevenuPar`
+(« Prévenu par 3 règles » et « et 2 autres ») ; `TestClesTraduites`,
+`TestGabaritsSansTexteNonTraduit`. `go test ./...` et `make verif` : OK.
+Démo : liste des règles ouverte au clic, recherche « telegram » (seule la
+famille Notifications reste, ouverte), recherche vidée (tout replié),
+onglet « À configurer » (tout ouvert) ; ordinateur et téléphone, aucune
+erreur JavaScript.
+
+## 272. Page Éléments simplifiée (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « passe à la page suivante » après la validation de § 271.
+Éléments : 3 316 px (12 546 px sur téléphone), la dernière page lourde.
+Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le
+mieux ».
+
+### 272.1 Ce qui gênait
+- 67 éléments à plat ; dans la démo, 41 sondes « pas encore d'essai » au
+  milieu, entre les problèmes et ce qui va bien.
+- Sur téléphone, une carte de ~150 px par élément, avec les titres
+  « Sorte / État / Liens » répétés sur chaque carte.
+- Une longue phrase d'explication et deux champs avec un titre au-dessus.
+- Une colonne « Sorte » à part.
+- La même pastille grise « Pas encore d'essai » sur 41 lignes.
+
+### 272.2 Ce qui change
+- **Haut de page court** : la phrase passe en info-bulle du titre ; les
+  champs « Chercher » et « Étiquette » sur une ligne, leur nom dans le
+  champ (et en `aria-label`).
+- **Groupes par état** dans un seul bloc : « À regarder » (toujours
+  ouvert), « Au repos » (pas encore d'essai, muette, en pause,
+  maintenance, arrêté ; les 3 états les plus courants dans l'en-tête) et
+  « Tout va bien », repliés sur « Tout ». Tout est ouvert dès qu'on choisit
+  un onglet, cherche ou filtre par étiquette.
+- **Colonne « Sorte » retirée** : la sorte s'écrit en petit gris à côté
+  du nom.
+- **Téléphone** : une ligne compacte par élément (nom, sorte et état,
+  puis les liens) au lieu d'une carte.
+- **Pastille pour les problèmes seulement** (et la maintenance) ; « OK »,
+  « En ligne » en point vert ; états au repos en texte gris.
+
+### 272.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Groupes calculés après le tri et la page (`groupesElements`) | une passe sur les lignes de la page (200 au plus) ; rien de plus en mémoire |
+| Groupes en `<details>`, ouverture décidée par le serveur | aucun script ; marche sans JavaScript |
+| Un tableau par groupe, largeurs fixées par `<colgroup>` | colonnes alignées d'un groupe à l'autre ; titres de colonnes gardés pour les lecteurs d'écran |
+| Lignes de téléphone en grille CSS (`data-sans-cartes`) | plus de conversion en cartes par le script |
+
+- Mesures (démo, ancienne version lancée en même temps) :
+  - « Tout » : ordinateur 3 316 → ~900 px (tient sur un écran) ;
+    téléphone 12 546 → 1 041 px ; éléments cliquables visibles 176 → 22.
+  - Onglet « Sondes » (tout ouvert) : ordinateur 2 208 → 2 113 px ;
+    téléphone 8 714 → 3 862 px.
+  - HTML 47,6 → 50,3 Ko (toutes les lignes restent envoyées, pour la
+    recherche et l'ouverture sans aller-retour) ; page servie en 10 à
+    30 ms (inchangé) ; CSS +0,6 Ko compressé ; JS inchangé ; aucune
+    mémoire en plus côté serveur.
+
+### 272.4 Menaces
+- Page en lecture seule, comme avant : aucune route, aucune action
+  nouvelle, aucune commande vers les agents.
+- Recherche et étiquette : mêmes paramètres, mêmes limites (100
+  caractères), texte échappé par le gabarit.
+
+### 272.5 Tests
+`TestGroupesElements` (trois groupes dans l'ordre, ouverture, détail du
+repos, liste vide) ; `TestGabaritElementsSimple` (info-bulle du titre,
+champs sans titre au-dessus, groupes ouverts/repliés, sorte à côté du
+nom, pastille / point vert / texte gris, plus de colonne « Sorte » ni de
+cartes) ; `TestElementsFichesEtiquettes`, `TestTableauxEnAnglais`,
+`TestClesTraduites` mis à jour. `go test ./...` et `make verif` : OK.
+Démo : groupe replié ouvert au clic, recherche « ping » (groupe ouvert),
+étiquette inconnue (« Aucun élément ») ; ordinateur et téléphone, aucune
+erreur JavaScript.
+
+## 273. Harmonisation des autres pages (demande du 21/12) **[Validé le 21/12]**
+
+Demande : « faire un passage rapide sur les autres pages pour vérifier
+qu'elles suivent les mêmes règles (titre avec info-bulle, groupes repliés,
+lignes compactes sur téléphone) », puis « fais le mieux ». Les 24 pages du
+menu ont été mesurées ; 6 ne suivaient pas encore ces règles.
+
+### 273.1 Ce qui gênait
+- Sondes, Applications, Conteneurs, Schéma réseau : une phrase
+  d'explication de 94 à 312 caractères en haut de page.
+- Conteneurs, Sondes, Applications, IPAM, Schéma : 4 à 6 cases de ~130 px
+  sur ordinateur, qui répétaient les filtres ou les cartes de la page (sur
+  téléphone, elles étaient déjà des pastilles depuis § 252.1).
+- Téléphone : cartes avec un titre devant chaque valeur — Journal d'audit
+  ~210 px par action, IPAM ~260 px par sous-réseau, Conteneurs ~200 px.
+
+### 273.2 Ce qui change
+- **Phrase en info-bulle du titre** : Sondes, Applications, Conteneurs,
+  Schéma réseau. IPAM garde sa phrase courte (une ligne, avec le lien vers
+  ses réglages).
+- **Compteurs en pastilles** « ● 7 En marche » sur tous les écrans, avec
+  leur lien et leur couleur ; leur détail (« immich-server ×2 ») passe en
+  info-bulle.
+- **Lignes compactes sur téléphone** :
+  - Conteneurs : nom et état sur la 1re ligne, puis santé, CPU, mémoire,
+    redémarrages et Logs sur une ligne ; ni courbe, ni jauge, ni
+    « démarré » (dans la fiche).
+  - Journal d'audit : heure, catégorie et qui sur la 1re ligne, l'action
+    dessous, le détail repliable en bas.
+  - IPAM : sous-réseaux en lignes serrées (mode déjà utilisé par Règles et
+    Santé).
+- Groupes repliés : déjà en place (Sondes par machine, Conteneurs
+  « + N autres sains ») ; rien à changer.
+
+### 273.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Classe `en-puces` sur les compteurs existants | même HTML, même lien ; seulement du CSS (les règles du téléphone, pour tous les écrans) |
+| Détail en `title` | aucune ligne de plus ; lu au survol et par les lecteurs d'écran |
+| Classes de cellules (`ct-…`, `…-audit`) pour le téléphone | aucun script ; préfixe `ct-` pour ne pas croiser `.c-logs` déjà utilisé ailleurs |
+
+- Mesures (démo, ancienne version lancée en même temps) :
+
+| Page | Ordinateur | Téléphone |
+|---|---|---|
+| Conteneurs | 1 262 → 1 107 px | 2 305 → 1 783 px |
+| Sondes | 1 103 → 996 px | 1 835 → 1 760 px |
+| Applications | 1 046 → moins d'un écran | 1 948 → 1 873 px |
+| IPAM | 1 351 → 1 219 px | 2 932 → 2 379 px |
+| Schéma réseau | 1 334 → 1 200 px | 1 575 → 1 515 px |
+| Journal d'audit | 1 178 → 1 178 px | 3 388 → 2 226 px |
+
+- HTML : +0,1 à +1,0 Ko par page (info-bulles) ; CSS +1,0 Ko compressé ;
+  JS inchangé ; aucune mémoire en plus côté serveur.
+
+### 273.4 Menaces
+- Aucune route, action ni donnée nouvelle ; les info-bulles reprennent des
+  textes déjà affichés, échappés par le gabarit.
+
+### 273.5 Tests
+`TestHarmonisation273` (titres en info-bulle, pastilles, classes du
+téléphone, règles CSS, page Sondes rendue) ; `TestPageConteneurs`,
+`TestPageSondes`, `TestPageServices`, `TestAnglaisMachines`,
+`TestIpamIPv6Globale`, `TestRetouches252` mis à jour. `go test ./...` et
+`make verif` : OK. Démo : ordinateur et téléphone des 6 pages, aucune
+erreur JavaScript.

@@ -140,3 +140,91 @@ document.addEventListener("change", function (ev) {
     });
   }
 })();
+
+// Notifications (SPEC § 262). Une ancre qui vise un bloc repliable ou un
+// canal (#destinataires, #canal-application depuis « Mon compte ») l'ouvre.
+// Dans une carte « Ajouter un canal », la première saisie coche « Actif »
+// (sauf si la case a déjà été touchée) : régler un canal, c'est vouloir s'en servir.
+(function () {
+  var forme = document.getElementById("form-notif");
+  if (!forme) { return; }
+  function ouvrirAncre() {
+    var ancre = window.location.hash.slice(1);
+    try { ancre = decodeURIComponent(ancre); } catch (e) { /* ancre gardée brute */ }
+    var c = ancre ? document.getElementById(ancre) : null;
+    if (!c) { return; }
+    var d = c.tagName === "DETAILS" ? c : c.querySelector("details.reglage-canal");
+    if (d) { d.open = true; c.scrollIntoView(); }
+  }
+  ouvrirAncre();
+  window.addEventListener("hashchange", ouvrirAncre);
+  forme.querySelectorAll(".carte-ajout").forEach(function (carte) {
+    var actif = carte.querySelector("[data-actif-canal]"), touchee = false;
+    if (!actif) { return; }
+    actif.addEventListener("change", function () { touchee = true; });
+    carte.addEventListener("input", function (e) {
+      if (touchee || actif.checked || e.target === actif || e.target.type === "checkbox") { return; }
+      actif.checked = true;
+      touchee = true;
+      actif.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
+})();
+
+// Formulaire d'une sonde (ajout « À la main » et « Modifier la sonde »,
+// SPEC § 264). Le type choisi (boutons, ou champ caché sur la page
+// d'ajout) n'affiche que ses champs (data-types) : les
+// autres sont cachés et désactivés (non envoyés). Le texte d'aide de la
+// cible et du contenu suit le type. Nom vide : rempli d'après l'hôte de la cible (on
+// s'arrête dès qu'on le touche). Sans JavaScript, tout reste affiché.
+(function () {
+  document.querySelectorAll("[data-champs-sonde]").forEach(function (bloc) {
+    var cible = bloc.querySelector('input[name="cible"]');
+    var nom = bloc.querySelector('input[name="nom"]');
+    var nomTouche = nom && nom.value !== "";
+    function typeChoisi() {
+      var r = bloc.querySelector('input[name="type"]:checked, input[name="type"][type="hidden"]');
+      return r ? r.value : "http";
+    }
+    function appliquer() {
+      var t = typeChoisi();
+      bloc.querySelectorAll("[data-types]").forEach(function (el) {
+        var vu = el.getAttribute("data-types").split(" ").indexOf(t) >= 0;
+        el.hidden = !vu;
+        if (el.tagName === "SPAN") { return; }
+        el.querySelectorAll("input, select").forEach(function (c) { c.disabled = !vu; });
+        if (el.tagName === "INPUT") { el.disabled = !vu; }
+      });
+      bloc.querySelectorAll("input[data-ph-" + t + "]").forEach(function (c) { c.placeholder = c.getAttribute("data-ph-" + t); });
+    }
+    function hote(v) {
+      v = v.trim().replace(/^[a-z]+:\/\//i, "");
+      v = v.split("/")[0].split("?")[0];
+      if (v.charAt(0) === "[") { return v.slice(1, v.indexOf("]")); }
+      if ((v.match(/:/g) || []).length === 1) { v = v.split(":")[0]; }
+      return v.slice(0, 48);
+    }
+    bloc.addEventListener("change", function (e) { if (e.target.name === "type") { appliquer(); } });
+    if (nom && cible) {
+      nom.addEventListener("input", function () { nomTouche = nom.value !== ""; });
+      cible.addEventListener("input", function () { if (!nomTouche) { nom.value = hote(cible.value); } });
+    }
+    appliquer();
+  });
+})();
+
+// Réglages d'une tâche (SPEC § 266) : le champ « Minutes » ne sert que pour
+// « toutes les… (min) » ; caché sinon. Sans JavaScript, il reste visible.
+(function () {
+  function appliquer(choix) {
+    var bloc = choix.closest(".reglages-tache");
+    var minutes = bloc && bloc.querySelector("[data-minutes]");
+    if (minutes) { minutes.hidden = choix.value !== "autre"; }
+  }
+  function tout() { document.querySelectorAll("select[data-periode]").forEach(appliquer); }
+  document.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches("select[data-periode]")) { appliquer(e.target); }
+  });
+  document.addEventListener("mirador:fragment", tout);
+  tout();
+})();

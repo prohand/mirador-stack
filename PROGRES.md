@@ -4126,6 +4126,182 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : « Tester » sur un canal et sur un
   webhook entrant (le message arrive bien sur le téléphone).
 
+## Bande passante : navigation simplifiée (SPEC § 260) **[Validé le 21/12]**
+
+- Deux lignes fixes : « Quoi » (une source par onglet, avec son nombre)
+  et « Quand » (En direct, 15 min, 1 h, 24 h, 7 j) ; site en haut à droite.
+- Un seul tableau, 10 lignes ; débit en 15 min / 1 h, volume en 24 h / 7 j
+  (bouton retiré) ; aide dans un bloc replié « Comment c'est mesuré ».
+- En direct : grisé hors de l'onglet Machines ; une recherche et
+  « épinglées » à la place des 4 filtres.
+- Aide NetFlow corrigée (« NAT interfaces » vide).
+- Mesures : page 1,2 à 5 ms ; CSS +0,2 Ko compressé ; une lecture SQLite
+  de plus par minute au plus (nombre d'adresses). Objectifs inchangés ✅.
+
+## Fiche machine simplifiée (SPEC § 261) **[Validé le 21/12]**
+
+- Onglets juste sous le titre, collants (ordinateur) ; un seul chiffre par
+  onglet, avec une bulle qui dit ce qu'il compte. Ligne « À faire » retirée.
+- Vue d'ensemble : mise à jour sur une ligne, tuiles (alertes, paquets,
+  tâches, à valider) qui mènent au bon bloc, processus repliés ; résumé
+  des tâches en double retiré. Alertes en tête de « Activité ».
+- Nouvel onglet « Graphiques » : « Quoi » (une section à la fois, ou
+  tout) et « Quand » (période, comparer).
+- Réglages : blocs repliés avec leur état, ouverts d'office quand il y a
+  à faire ; modèles inutilisés repliés.
+- Mesures (démo) : Vue d'ensemble 5 641 → 1 120 px, Réglages 3 812 →
+  2 292 px ; page 10 à 14 ms ; seules les courbes de la section affichée
+  sont demandées ; CSS + JS +0,8 Ko compressés ; aucune mémoire en plus.
+  Objectifs inchangés ✅.
+
+## Notifications simplifiée (SPEC § 262) **[Validé le 21/12]**
+
+- État : principal et secours choisis dans les tuiles ; guide « Pour
+  commencer » (régler, tester, activer) tant que l'envoi n'est pas actif ;
+  bascule repliée.
+- Canaux réglés d'abord, les autres en cartes « Ajouter un canal » ;
+  lien « Modèles des messages » dans l'en-tête ; heartbeat à part.
+- « Quand prévenir » : 3 réglages par gravité, le reste dans « Avancé »
+  (ouvert seul s'il est changé) ; résumé de la semaine au même endroit.
+- Un seul bouton « Enregistrer » ; Destinataires replié (garde ses boutons).
+- Mesures (démo) : hauteur 2 629 → 1 968 px ; page 4 à 6 ms ; CSS + JS
+  +1,1 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Sauvegardes simplifiée (SPEC § 263) **[Validé le 21/12]**
+
+- 4 tuiles au lieu de 7 ; onglets Sauvegardes · Couverture · Copies par
+  VM · Stockage · Réglages, un chiffre chacun.
+- Détectées en bandeau repliable ; couverture en tableau avec « Que
+  faire ▾ » ; rapport, mots et recherche des machines dans Réglages.
+- Réglages › Sauvegardes : planification sur une ligne, barre
+  « Enregistrer » en bas, « Sauvegarder maintenant » = contenu planifié.
+- Mesures (démo) : hauteur 2 524 → 948 px ; page 5 à 8 ms ; CSS +0,3 Ko
+  compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Ajouter une sonde, comme Ajouter une machine (SPEC § 264) **[Validé le 21/12]**
+
+- Page à part, même plan que « Ajouter une machine » : étapes, cartes
+  « Quoi ? » (Depuis une machine · Page web · Port TCP · Ping · DNS),
+  réglages en carte, options repliées.
+- Seuls les champs du type choisi ; nom rempli d'après la cible ; après
+  une erreur, le formulaire revient rempli ; fiche de la sonde après l'ajout.
+- « Modifier la sonde » : mêmes champs, type en boutons. Correction du
+  passage HTTP → TCP refusé.
+- Mesures (démo) : 905 px de haut, page 3 à 4 ms ; CSS +0,5 Ko et JS
+  +0,7 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Page Machines simplifiée (SPEC § 265) **[Validé le 21/12]**
+
+- Trois cases (muettes dans « En ligne ») ; ligne sous le titre retirée.
+- Une seule barre : recherche, état, menus « Site, groupe ▾ » et
+  « Affichage ▾ ».
+- Petites tuiles pour les machines sans mesures ; deux pastilles au plus
+  par tuile, le reste derrière « +N ».
+- Tableau : barre d'actions seulement quand une machine est cochée ;
+  colonne d'adresse cachée si vide.
+- Mesures (démo) : hauteur 1 619 → 1 313 px ; page 7 ms ; CSS +0,4 Ko et
+  JS +0,15 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Page Tâches planifiées simplifiée (SPEC § 266) **[Validé le 21/12]**
+
+- Introduction en une ligne ; trois cases (À regarder, À l'heure N / total,
+  Détectées pas suivies avec les échecs).
+- Tableau en 5 colonnes ; détails repliés ; « Modifier » et « Suivre » en
+  boîte flottante, plus coupés.
+- Détectées en bandeau replié, échecs d'abord.
+- Page « Ajouter une tâche » à part, comme machine et sonde (étapes,
+  cartes « Détectée » / « Signal par curl », options repliées, adresse à
+  coller en étape 3).
+- Mesures (démo) : hauteur 1 708 → 959 px ; page 5 à 7 ms ; CSS +0,5 Ko et
+  JS +0,2 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Page Logs simplifiée (SPEC § 267) **[Validé le 21/12]**
+
+- Une seule barre : recherche d'abord ; source et niveau (avec les
+  nombres) dessous ; liste « Niveau » rangée dans « Plus de filtres ».
+- Menus « ★ Recherches ▾ » (raccourcis, recherches enregistrées,
+  enregistrer) et « Affichage ▾ » (cases et lignes affichées).
+- Histogramme deux fois moins haut ; une ligne de log par ligne d'écran.
+- Mesures (démo) : ligne 53 → 35 px ; tableau 225 px plus haut ; pour 100
+  lignes, page ≈ 5 980 → 3 920 px ; page 14 à 15 ms comme avant ; CSS
+  +0,5 Ko compressé ; aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Page Règles d'alerte simplifiée (SPEC § 268) **[Validé le 21/12]**
+
+- Filtres en boutons avec leur nombre ; phrase de résumé retirée.
+- « À regarder » : seules les règles en alerte, les autres sous « + N
+  autres règles du groupe ».
+- Un menu « ⋯ » par règle au lieu de deux boutons ; nom technique en
+  info-bulle ; pastille « Modèle » seulement hors de son groupe.
+- Coût des règles sur une ligne, en bas.
+- Mesures (démo) : hauteur 3 687 → 2 405 px ; boutons 399 → 229 ; page
+  9 à 10 ms ; CSS +0,9 Ko compressé ; aucune mémoire en plus. Objectifs
+  inchangés ✅.
+
+## Page Alertes simplifiée (SPEC § 269) **[Validé le 21/12]**
+
+- Filtres de gravité en boutons avec leur nombre (avant : 4 tuiles) ;
+  « nouvelles » seulement s'il y en a.
+- Un seul bloc : titres des colonnes une fois, un bandeau par groupe.
+- « Acquitter ▾ » + menu « ⋯ » (silence, graphique, vérifier).
+- Gravité en trait de couleur à gauche de la ligne.
+- Historique et alertes passées : un seul bloc replié.
+- Mesures (démo, ancienne version en parallèle) : 1 812 px (6 alertes) →
+  1 134 px (7) ; téléphone 2 772 → 1 990 px ; boutons visibles 33 → 21 ;
+  page 10 à 11 ms ; CSS +1,2 Ko compressé ; JS +0,3 Ko ; aucune mémoire
+  en plus. Objectifs inchangés ✅.
+
+## Page Santé de mirador simplifiée (SPEC § 270) **[Validé le 21/12]**
+
+- Haut de page court ; bandeau « à regarder » en liste, chaque ligne mène
+  au service (filtre remis sur « Tous » si besoin).
+- Quatre cases retirées : résumé dans l'en-tête de chaque carte.
+- Pastille « En marche » retirée ; services pas utilisés regroupés sur
+  une ligne repliée ; schéma des agents replié.
+- Mesures (démo, ancienne version en parallèle) : 3 065 → 2 413 px ;
+  téléphone 2 883 → 2 389 px ; HTML 43,0 → 42,2 Ko ; page 8 à 16 ms ;
+  CSS +0,3 Ko, JS +0,4 Ko compressés ; aucune mémoire en plus. Objectifs
+  inchangés ✅.
+
+## Page Intégrations simplifiée (SPEC § 271) **[Validé le 21/12]**
+
+- Phrase et quatre cases retirées : info-bulle du titre, nombres dans les
+  onglets (point de couleur sur « À regarder »).
+- Propositions repliées par famille (« + 2 à ajouter : … »), ouvertes
+  avec « À configurer » ou une recherche.
+- « Prévenu par N règles ▾ » sur une ligne ; « Cacher » devient une × ;
+  chaque carte prend sa hauteur.
+- Mesures (démo, ancienne version en parallèle) : 3 513 → 2 612 px ;
+  téléphone 6 058 → 4 367 px ; cliquables visibles 163 → 81 ; HTML 70,4
+  → 71,9 Ko ; page 16 à 26 ms ; CSS +0,2 Ko, JS +0,1 Ko compressés ;
+  aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Page Éléments simplifiée (SPEC § 272) **[Validé le 21/12]**
+
+- Phrase en info-bulle du titre ; champs « Chercher » et « Étiquette » sur
+  une ligne.
+- Lignes groupées par état : « À regarder » ouvert, « Au repos » et
+  « Tout va bien » repliés (ouverts avec un onglet, une recherche ou une
+  étiquette).
+- Sorte à côté du nom ; lignes compactes sur téléphone ; pastille pour les
+  problèmes seulement.
+- Mesures (démo, ancienne version en parallèle) : « Tout » 3 316 → ~900 px,
+  téléphone 12 546 → 1 041 px ; onglet Sondes 2 208 → 2 113 px (téléphone
+  8 714 → 3 862 px) ; HTML 47,6 → 50,3 Ko ; page 10 à 30 ms ; CSS +0,6 Ko
+  compressé, JS inchangé ; aucune mémoire en plus. Objectifs inchangés ✅.
+
+## Harmonisation des autres pages (SPEC § 273) **[Validé le 21/12]**
+
+- 24 pages mesurées ; 6 alignées sur les règles des pages simplifiées.
+- Phrase en info-bulle du titre : Sondes, Applications, Conteneurs,
+  Schéma réseau.
+- Compteurs en pastilles sur tous les écrans : Conteneurs, Sondes,
+  Applications, IPAM, Schéma.
+- Lignes compactes sur téléphone : Conteneurs (2 305 → 1 783 px), Journal
+  d'audit (3 388 → 2 226 px), IPAM (2 932 → 2 379 px).
+- CSS +1,0 Ko compressé, JS inchangé, aucune mémoire en plus. Objectifs
+  inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

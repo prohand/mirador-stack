@@ -457,6 +457,9 @@ type donneesMachines struct {
 	// (sans « https:// ») et machines qui en appellent une autre.
 	HoteIngestion  string
 	AutresAdresses []vueMachine
+	// AvecAdresse : une machine au moins a une « Adresse utilisée » ; sinon
+	// la colonne du tableau, vide partout, n'est pas montrée (SPEC § 265).
+	AvecAdresse bool
 }
 
 // donneesAjout : page « Ajouter une machine » (SPEC § 36), en étapes.
@@ -594,7 +597,10 @@ func (c *Console) donneesMachines(q *req) donneesMachines {
 		}
 	}
 	for i := range d.Groupes {
-		d.Groupes[i].Tuiles = tuilesDe(d.Groupes[i].Machines, mesures)
+		d.Groupes[i].Tuiles, d.Groupes[i].Petites = separerPetites(tuilesDe(d.Groupes[i].Machines, mesures))
+		for _, m := range d.Groupes[i].Machines {
+			d.AvecAdresse = d.AvecAdresse || m.AdresseVue != ""
+		}
 	}
 	d.Cases = calculerCases(approuvees, mesures, d.TotalAttente)
 	return d
@@ -925,6 +931,10 @@ type donneesMachine struct {
 	Notes       flotte.Notes // notes libres (SPEC § 248.1)
 	// ResumeSysteme : tuiles en tête de l'onglet « Système » (SPEC § 248.2).
 	ResumeSysteme []tuileSysteme
+	// Onglets : un chiffre par onglet, avec sa bulle ; ResumeVue : tuiles en
+	// tête de « Vue d'ensemble » (SPEC § 261).
+	Onglets   ongletsMachine
+	ResumeVue []tuileSysteme
 	// Frise : 7 jours d'activité sur une ligne (SPEC § 248.4).
 	Frise *friseMachine
 	// Inventaire : matériel et système lus par l'agent (SPEC § 248.3).
@@ -1205,6 +1215,10 @@ func (c *Console) pageMachine(q *req) {
 			}
 		}
 	}
+	// Chiffres des onglets et tuiles de « Vue d'ensemble » (SPEC § 261) :
+	// calculés une fois tous les blocs lus.
+	d.Onglets = ongletsMachineL(&d, q.l)
+	d.ResumeVue = resumeVueL(&d, q.l)
 	c.rendre(q, "machine", m.Nom, "machines", d)
 }
 

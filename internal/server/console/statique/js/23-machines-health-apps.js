@@ -18,6 +18,9 @@
       b.classList.toggle("actif", oui);
       b.setAttribute("aria-pressed", oui ? "true" : "false");
     });
+    // Menu « Affichage » (SPEC § 265) : « par site · tableau ».
+    var texte = document.querySelector("[data-affichage-texte]");
+    if (texte) { texte.textContent = v === "tableau" ? "\u00a0· " + T("tableau") : ""; }
     if (garder) { try { window.localStorage.setItem(cle, v); } catch (e) { /* rien */ } }
   }
   var lu = null;
@@ -56,8 +59,27 @@
       });
       if (vus) { k.removeAttribute("data-vide"); } else { k.setAttribute("data-vide", ""); }
       k.classList.toggle("filtree", f !== "");
+      // « N pas utilisés » (SPEC § 270) : caché si le filtre n'en garde aucun.
+      k.querySelectorAll("details.eteints-sante").forEach(function (d) { d.hidden = !d.querySelector(".l:not([data-onglet-cache])"); });
     });
   });
+  // Bandeau « à regarder » (SPEC § 270) : « voir › » mène à la ligne du
+  // service ; si un filtre ou une carte repliée la cache, on la montre.
+  function montrerAncre() {
+    var id = window.location.hash.slice(1);
+    var l = id.indexOf("sante-") === 0 ? document.getElementById(id) : null;
+    if (!l) { return; }
+    if (l.hasAttribute("data-onglet-cache")) {
+      var tous = barre.querySelector('button[data-filtre=""]');
+      if (tous) { tous.click(); }
+    }
+    var k = l.closest("[data-carte-sante]");
+    if (k) { k.classList.add("ouverte"); }
+    for (var d = l.parentElement; d; d = d.parentElement) { if (d.tagName === "DETAILS") { d.open = true; } }
+    l.scrollIntoView({ block: "center" });
+  }
+  montrerAncre();
+  window.addEventListener("hashchange", montrerAncre);
 })();
 
 // Applications (SPEC § 122) : éditeur sans syntaxe. Recherche dans les

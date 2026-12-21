@@ -89,8 +89,13 @@ func TestBlocIPv6(t *testing.T) {
 			t.Errorf("bloc IPv6 : %q absent", attendu)
 		}
 	}
-	if !strings.Contains(corps, `<a class="pastille erreur" href="#ipv6">IPv6 joignable ?</a>`) {
-		t.Error("pastille d'en-tête absente")
+	// Plus de pastille sous le titre (SPEC § 261) : tuile en Vue d'ensemble
+	// et chiffre de l'onglet Réglages.
+	if !strings.Contains(corps, `href="#ipv6"><small>IPv6 globale</small><b>joignable ?</b>`) {
+		t.Error("tuile IPv6 absente")
+	}
+	if !strings.Contains(corps, `title="IPv6 joignable depuis Internet ?`) {
+		t.Error("chiffre de l'onglet Réglages sans l'IPv6")
 	}
 	if _, c, _ := b.get(cl, "/machines/nas"); strings.Contains(c, `id="ipv6"`) {
 		t.Error("bloc IPv6 sans IPv6 globale")

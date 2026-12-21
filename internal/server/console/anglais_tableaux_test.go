@@ -28,12 +28,12 @@ func TestTableauxEnAnglais(t *testing.T) {
 			non: []string{"Modèles de surveillance", "Machine physique", "Modèles personnels", "Nouveau modèle"},
 		},
 		"/probes?ajout=1": {
-			oui: []string{"<h1>Probes</h1>", "Add a probe", "From a machine", "By hand"},
-			non: []string{"<h1>Sondes</h1>", "Ajouter une sonde", "Depuis une machine", "À la main"},
+			oui: []string{"<h1>Add a probe</h1>", "From a machine", "Web page", "TCP port"},
+			non: []string{"Ajouter une sonde", "Depuis une machine", "Page web", "Port TCP"},
 		},
 		"/items": {
-			oui: []string{"<h1>Items</h1>", "Collectors", "Filter"},
-			non: []string{"<h1>Éléments</h1>", "Collecteurs", "Filtrer"},
+			oui: []string{`">Items</h1>`, "Collectors", "Filter", "Search: name, state"},
+			non: []string{`">Éléments</h1>`, "Collecteurs", "Filtrer"},
 		},
 	}
 	for chemin, p := range pages {

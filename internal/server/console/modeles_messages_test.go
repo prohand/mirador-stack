@@ -50,7 +50,7 @@ func TestPageModelesMessages(t *testing.T) {
 	if _, corps, _ = b.get(c, "/settings/notifications/templates?type=rappel&canal=telegram"); !strings.Contains(corps, "Modèle personnalisé") {
 		t.Error("modèle personnalisé non montré")
 	}
-	if _, corps, _ = b.get(c, "/settings/notifications"); !strings.Contains(corps, "1 modèle(s) personnalisé(s)") {
+	if _, corps, _ = b.get(c, "/settings/notifications"); !strings.Contains(corps, "Modèles des messages · 1 modèle personnalisé ›") {
 		t.Error("lien des modèles absent de Notifications")
 	}
 	// Retour au défaut.

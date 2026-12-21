@@ -28,22 +28,7 @@
 </div>
 {{with .D.Sonde}}{{if $.Admin}}<section class="carte" id="modifier"><h2>{{t "Modifier la sonde"}}</h2>
 <form method="post" action="/probes" class="pile large">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="modifier"><input type="hidden" name="ancien" value="{{.Nom}}">
-<div class="ligne"><label>{{t "Nom"}} <input name="nom" required maxlength="48" value="{{.Nom}}"></label>
-<label>{{t "Type"}} <select name="type"><option value="http"{{if eq .Type "http"}} selected{{end}}>HTTP(S)</option><option value="tcp"{{if eq .Type "tcp"}} selected{{end}}>{{t "TCP (port ouvert)"}}</option><option value="ping"{{if eq .Type "ping"}} selected{{end}}>{{t "Ping"}}</option><option value="dns"{{if eq .Type "dns"}} selected{{end}}>DNS</option></select></label>
-<label>{{t "Faite depuis"}} <select name="depuis">{{$dep := .Depuis}}{{range $.D.Depuis}}<option value="{{.}}"{{if eq . $dep}} selected{{end}}>{{if eq . "serveur"}}{{t "Serveur mirador (extérieur)"}}{{else}}{{tf "Collecteur « %s »" .}}{{end}}</option>{{end}}</select></label>
-<label>{{t "Toutes les"}} <input name="intervalle" value="{{.Intervalle}}" placeholder="60s" size="6" maxlength="10"></label></div>
-<label>{{t "Machine liée"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{$m := .Machine}}{{range $.D.Toutes}}<option{{if eq . $m}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-<label>{{t "Cible"}} <input name="cible" required maxlength="500" value="{{.Cible}}" placeholder="{{t "https://dns02.lan/ · hôte:port · hôte · serveur DNS"}}"></label>
-<div class="ligne"><label>{{t "Code attendu (HTTP)"}} <input name="code_http" size="5" maxlength="3" value="{{if .Code}}{{.Code}}{{end}}" placeholder="200"></label>
-<label>{{t "Contenu attendu (facultatif)"}} <input name="contenu" maxlength="200" value="{{.Contenu}}" placeholder="{{t "texte de la page, ou adresse IP (DNS)"}}"></label>
-<label>{{t "Ne doit pas contenir (HTTP, facultatif)"}} <input name="contenu_interdit" maxlength="200" value="{{.ContenuInterdit}}" placeholder="{{t "maintenance"}}"></label>
-<label>{{t "Nom à demander (DNS)"}} <input name="question" maxlength="253" value="{{.Question}}" placeholder="{{t "nas.lan"}}"></label>
-<label>{{t "Lente au-delà de"}} <input name="lente" value="{{.Lente}}" placeholder="1s" size="5" maxlength="10"></label></div>
-<label class="case"><input type="checkbox" name="non_verifie" value="1"{{if .NonVerifie}} checked{{end}}> {{t "Ne pas vérifier le certificat (service du LAN au certificat fait maison, ou adresse IP)"}}</label>
-<div class="ligne"><label>{{t "Champ JSON (HTTP, facultatif)"}} <input name="champ_json" maxlength="100" value="{{.ChampJSON}}" placeholder="{{t "status, checks.db.status"}}"></label>
-<label>{{t "Doit valoir"}} <input name="valeur_json" maxlength="200" value="{{.ValeurJSON}}" placeholder="{{t "ok"}}" size="10"></label></div>
-<div class="ligne"><label class="case"><input type="checkbox" name="certificat" value="1"{{if .Certificat}} checked{{end}}> {{t "Alerter avant l'expiration du certificat du site (HTTPS)"}}</label>
-<label>{{t "jours avant"}} <input name="certificat_jours" value="{{if .Certificat}}{{.Certificat}}{{else}}14{{end}}" size="3" maxlength="2" inputmode="numeric"></label></div>
+{{template "champs-sonde" (dict "S" . "Depuis" $.D.Depuis "Toutes" $.D.Toutes)}}
 {{template "code2fa"}}<div class="ligne"><button data-code>{{t "Enregistrer"}}</button></div>
 <small class="aide">{{t "Pour vérifier le certificat HTTPS, viser le nom du site (ex."}} <code>https://dns02.lan/</code>{{t ") et décocher « Ne pas vérifier ». Renommer : la sonde suit dans les applications et les étiquettes ; l'historique des mesures repart sous le nouveau nom."}}</small>
 </form></section>{{end}}{{end}}

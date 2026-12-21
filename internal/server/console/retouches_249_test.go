@@ -56,7 +56,7 @@ func TestRetouches249(t *testing.T) {
 		t.Errorf("titre de la fiche : seulement le nom et l'état attendus, vu %q", corps[i:max(i, j)])
 	}
 	_, corps, _ = b.get(c, "/machines")
-	for _, attendu := range []string{`data-envoi-frappe`, `<span class="affichage-machines">`, `<span class="saut-ligne" aria-hidden="true"></span>`} {
+	for _, attendu := range []string{`data-envoi-frappe`, `class="menu-action menu-machines menu-affichage"`, `<span class="segment filtre-etat"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Machines : %q absent", attendu)
 		}
@@ -65,7 +65,8 @@ func TestRetouches249(t *testing.T) {
 		t.Error("page Machines : « Filtrer » doit être dans <noscript>")
 	}
 	_, corps, _ = b.get(c, "/alerts")
-	for _, attendu := range []string{`class="tuile critique zero"`, `class="tuile avert zero"`, `class="tuile info zero"`} {
+	// Gravités à 0 grisées : filtres en boutons depuis SPEC § 269 (avant : tuiles « zero »).
+	for _, attendu := range []string{`gravite=critical" class=" vide"`, `gravite=warning" class=" vide"`, `gravite=info" class=" vide"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Alertes : %q absent", attendu)
 		}
@@ -100,8 +101,8 @@ func TestAValiderAgentsSeulement250(t *testing.T) {
 		t.Errorf("à valider = %v : web1 seul attendu", out)
 	}
 	c, _ := b.premierAdmin("admin", mdpAdmin)
-	if _, corps, _ := b.get(c, "/machines"); !strings.Contains(corps, `href="/machines/web1#surveillance-modeles"`) {
-		t.Error("tuile : « à valider » doit mener au bloc « Surveillance et modèles »")
+	if _, corps, _ := b.get(c, "/machines"); !strings.Contains(corps, `href="/machines/web1#surveillance"`) {
+		t.Error("tuile : « à valider » doit mener au bloc « À surveiller »")
 	}
 }
 
@@ -166,7 +167,7 @@ func TestRetouches252(t *testing.T) {
 			t.Errorf("%s : « ★ 3 » à remplacer par « 3 détectées »", f)
 		}
 	}
-	if g, _ := os.ReadFile("gabarits/pages/ipam.html"); !strings.Contains(string(g), `data-envoi-frappe></label><noscript>`) || !strings.Contains(string(g), `<table class="ipam-reseaux" data-sans-filtre>`) {
+	if g, _ := os.ReadFile("gabarits/pages/ipam.html"); !strings.Contains(string(g), `data-envoi-frappe></label><noscript>`) || !strings.Contains(string(g), `<table class="ipam-reseaux" data-cartes="serrees" data-sans-filtre>`) {
 		t.Error("IPAM : une seule recherche, dès la frappe, attendue")
 	}
 	css, err := os.ReadFile("statique/mirador.css")

@@ -52,6 +52,9 @@ type ligneSante struct {
 	Lien      string
 	LienTexte string
 	Zone      string // serveur, lan
+	// Ancre : id de la ligne sur la page (« sante-0-3 ») : le bandeau
+	// « à regarder » y mène (SPEC § 270).
+	Ancre string
 }
 
 type chiffreSante struct{ Valeur, Legende string }
@@ -61,6 +64,9 @@ type carteSante struct {
 	Titre, Sous, Icone string
 	Lignes             []ligneSante
 	NbProblemes, NbOK  int
+	// NbEteints : services « pas utilisés », regroupés sur une ligne
+	// repliée en bas de la carte (SPEC § 270) ; comptés aussi dans NbOK.
+	NbEteints int
 	// Agents (SPEC § 124) : les deux morceaux expliqués, puis machine par machine.
 	Duo        bool
 	ParMachine []ligneParMachine
@@ -69,19 +75,22 @@ type carteSante struct {
 	parMachineL func(l i18n.Langue) []ligneParMachine
 }
 
-// caseSante : une des quatre cases du haut.
-type caseSante struct {
-	Titre, Icone, Valeur, Sur, Texte, Classe, Ancre string
-}
-
 type donneesSante struct {
 	Cartes                   []carteSante
-	Cases                    []caseSante
 	NbServices, NbProblemes  int
 	NbRoot, NbServeur, NbLAN int
-	Problemes                []string // « Notifications : … » (bandeau)
+	Problemes                []problemeSante // bandeau « à regarder », une ligne par service
 	CalculeLe                time.Time
 }
+
+// problemeSante : une ligne du bandeau « à regarder » (SPEC § 270) : le
+// service, ce qui ne va pas, et l'ancre de sa ligne plus bas.
+type problemeSante struct{ Nom, Texte, Ancre string }
+
+// EnMarche, Actifs : « 9 / 12 en marche » dans l'en-tête de la carte (les
+// services pas utilisés ne comptent pas).
+func (k carteSante) EnMarche() int { return k.NbOK - k.NbEteints }
+func (k carteSante) Actifs() int   { return len(k.Lignes) - k.NbEteints }
 
 func (l ligneSante) Probleme() bool { return l.Etat == "attention" || l.Etat == "erreur" }
 
@@ -171,21 +180,26 @@ func (c *Console) calculerSante(ctx context.Context, t time.Time) donneesSante {
 	for _, m := range collecteurs {
 		d.Cartes = append(d.Cartes, c.carteCollecteurSante(ctx, m, sondes, lues, t))
 	}
-	premiereAgents := len(d.Cartes) // carte des agents, puis celle des envois directs s'il y en a
+	// Carte des agents, puis celle des envois directs s'il y en a.
 	d.Cartes = append(d.Cartes, c.cartesAgentsSante(ctx, machines, t)...)
 
-	// Totaux, bandeau et cases.
-	var caseServeur, caseCol, caseAgents, caseEnvois caseSante
+	// Totaux et bandeau. Les quatre cases du haut sont retirées (SPEC § 270) :
+	// leur résumé est dans l'en-tête de chaque carte.
 	for i := range d.Cartes {
 		k := &d.Cartes[i]
-		for _, l := range k.Lignes {
+		for j := range k.Lignes {
+			l := &k.Lignes[j]
+			l.Ancre = "sante-" + strconv.Itoa(i) + "-" + strconv.Itoa(j)
 			d.NbServices++
 			if l.Probleme() {
 				k.NbProblemes++
 				d.NbProblemes++
-				d.Problemes = append(d.Problemes, nomSimple(l.Nom)+" : "+premierTexte(l.Alerte, l.Sous))
+				d.Problemes = append(d.Problemes, problemeSante{nomSimple(l.Nom), premierTexte(l.Alerte, l.Sous), l.Ancre})
 			} else {
 				k.NbOK++
+			}
+			if l.Etat == "eteint" {
+				k.NbEteints++
 			}
 			if l.Root {
 				d.NbRoot++
@@ -197,63 +211,6 @@ func (c *Console) calculerSante(ctx context.Context, t time.Time) donneesSante {
 			}
 		}
 	}
-	// Serveur.
-	srv := d.Cartes[0]
-	caseServeur = caseSante{Titre: "Serveur mirador", Icone: "base", Ancre: "#carte-0",
-		Valeur: strconv.Itoa(len(srv.Lignes) - srv.NbProblemes - eteints(srv.Lignes)), Sur: strconv.Itoa(len(srv.Lignes) - eteints(srv.Lignes)),
-		Texte: resumeCarte(srv), Classe: classeCarte(srv)}
-	// Collecteurs.
-	caseCol = caseSante{Titre: "Collecteurs", Icone: "reseau", Ancre: "#carte-1", Valeur: strconv.Itoa(len(collecteurs))}
-	var noms []string
-	pb := 0
-	for i := range collecteurs {
-		k := d.Cartes[1+i]
-		pb += k.NbProblemes
-		noms = append(noms, collecteurs[i].Nom)
-		if classeCarte(k) == "erreur" || caseCol.Classe == "" && classeCarte(k) == "attention" {
-			caseCol.Classe = classeCarte(k)
-		}
-	}
-	switch {
-	case len(collecteurs) == 0:
-		caseCol.Texte = "aucun collecteur sur le LAN"
-	case pb == 0:
-		caseCol.Texte = resumeNoms(noms) + " · tout va bien"
-	default:
-		caseCol.Texte = resumeNoms(noms) + " · " + accorderTexte(strconv.Itoa(pb)+" partie(s) à regarder")
-	}
-	// Agents et envois. Retour du 04/12 : seule la dernière carte était lue ;
-	// avec un envoi direct (fw), c'est celle des envois, et la case
-	// « Agents » restait vide. Toutes les cartes des agents sont lues.
-	caseAgents = caseSante{Titre: "Agents", Icone: "ecran", Ancre: "#carte-" + strconv.Itoa(premiereAgents)}
-	caseEnvois = caseSante{Titre: "Envois sans agent", Icone: "envoi", Ancre: "#carte-" + strconv.Itoa(len(d.Cartes)-1), Valeur: "0", Texte: "aucun équipement n'envoie lui-même"}
-	var envois []string
-	var lignes []ligneSante
-	for _, k := range d.Cartes[premiereAgents:] {
-		lignes = append(lignes, k.Lignes...)
-	}
-	for _, l := range lignes {
-		switch {
-		case l.Nom == "Agents": // nom de la ligne (ligneAgents) : « mirador-agent » ne trouvait rien
-			// « 5 / 11 en ligne » → 5 sur 11 ; le texte dit l'état des mises à jour.
-			caseAgents.Texte = l.Sous
-			if len(l.Chiffres) > 0 {
-				caseAgents.Valeur, caseAgents.Sur, _ = strings.Cut(l.Chiffres[0].Valeur, " / ")
-			}
-			if l.Probleme() {
-				caseAgents.Classe = l.Etat
-			}
-		case strings.HasPrefix(l.Nom, "Envoi direct"):
-			envois = append(envois, strings.TrimPrefix(l.Nom, "Envoi direct · "))
-			if l.Probleme() {
-				caseEnvois.Classe = l.Etat
-			}
-		}
-	}
-	if len(envois) > 0 {
-		caseEnvois.Valeur, caseEnvois.Texte = strconv.Itoa(len(envois)), resumeNoms(envois)
-	}
-	d.Cases = []caseSante{caseServeur, caseCol, caseAgents, caseEnvois}
 	return d
 }
 
@@ -884,47 +841,6 @@ func texteSi(c bool, s string) string {
 
 func nomSimple(n string) string { return strings.TrimPrefix(n, "Envoi direct · ") }
 
-func eteints(ls []ligneSante) int {
-	n := 0
-	for _, l := range ls {
-		if l.Etat == "eteint" {
-			n++
-		}
-	}
-	return n
-}
-
-func classeCarte(k carteSante) string {
-	cl := ""
-	for _, l := range k.Lignes {
-		if l.Etat == "erreur" {
-			return "erreur"
-		}
-		if l.Etat == "attention" {
-			cl = "attention"
-		}
-	}
-	return cl
-}
-
-func resumeCarte(k carteSante) string {
-	e := eteints(k.Lignes)
-	var p []string
-	if k.NbProblemes > 0 {
-		p = append(p, accorderTexte(strconv.Itoa(k.NbProblemes)+" à regarder"))
-	}
-	switch {
-	case e == 1:
-		p = append(p, "1 pas utilisé")
-	case e > 1:
-		p = append(p, strconv.Itoa(e)+" pas utilisés")
-	}
-	if len(p) == 0 {
-		return "tout va bien"
-	}
-	return strings.Join(p, " · ")
-}
-
 // objectifCPU : objectif du serveur (PROGRES, étape 3) : moins de 5 % d'un cœur.
 const objectifCPU = 5.0
 
@@ -1150,7 +1066,7 @@ func traduireSante(l i18n.Langue, d *donneesSante) {
 		for j := range k.Lignes {
 			x := &k.Lignes[j]
 			if x.Probleme() {
-				d.Problemes = append(d.Problemes, texteSante(l, nomSimple(x.Nom))+": "+texteSante(l, premierTexte(x.Alerte, x.Sous)))
+				d.Problemes = append(d.Problemes, problemeSante{texteSante(l, nomSimple(x.Nom)), texteSante(l, premierTexte(x.Alerte, x.Sous)), x.Ancre})
 			}
 			x.Nom, x.Sous, x.Alerte = texteSante(l, x.Nom), texteSante(l, x.Sous), texteSante(l, x.Alerte)
 			x.RootTexte, x.LienTexte = texteSante(l, x.RootTexte), i18n.T(l, x.LienTexte)
@@ -1168,10 +1084,6 @@ func traduireSante(l i18n.Langue, d *donneesSante) {
 			m.Agent, m.Racine = texteSante(l, m.Agent), texteSante(l, m.Racine)
 			m.Releve = releveSante(l, m.Releve)
 		}
-	}
-	for i := range d.Cases {
-		x := &d.Cases[i]
-		x.Titre, x.Texte = i18n.T(l, x.Titre), texteSante(l, x.Texte)
 	}
 }
 

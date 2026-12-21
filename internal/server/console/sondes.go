@@ -81,7 +81,6 @@ type donneesSondes struct {
 	Depuis    []string // serveur + collecteurs (formulaire)
 	Toutes    []string // machines approuvées (« Machine liée »)
 	FiltreSur filtreSur
-	Ajout     ajoutSonde
 	// Grand parc (SPEC § 141) : recherche (nom, cible, machine) et « en
 	// problème ». Les compteurs restent ceux de toutes les sondes.
 	Q          string
@@ -134,7 +133,6 @@ type plusLente struct{ Nom, Duree string }
 // 19/11, SPEC § 69) : « Depuis une machine » (même bloc que la page machine)
 // ou « À la main ».
 type ajoutSonde struct {
-	Ouvert   bool
 	Machines []string          // machines avec agent (approuvées)
 	Choisie  string            // machine choisie (?ajouter=NOM)
 	Bloc     *vueSondesMachine // ses adresses et ports proposés
@@ -307,6 +305,12 @@ func (c *Console) nbSondesEnEchec(ctx context.Context, t time.Time) int {
 
 func (c *Console) pageSondes(q *req) {
 	ctx := q.r.Context()
+	// « + Ajouter une sonde » (?ajout=1, ?quoi=…, ?ajouter=MACHINE) : page
+	// à part, bâtie comme « Ajouter une machine » (SPEC § 264).
+	if v := q.r.URL.Query(); q.admin() && (v.Get("ajout") != "" || v.Get("quoi") != "" || v.Get("ajouter") != "") {
+		c.pageAjoutSonde(q, v.Get("quoi"), essais.Sonde{})
+		return
+	}
 	d := donneesSondes{SeuilGroupes: SeuilGroupesSondes, Depuis: []string{essais.ServeurLocal}, Toutes: c.nomsMachines(ctx), EnEssai: enEssai(q),
 		Q: strings.TrimSpace(q.r.URL.Query().Get("q")), Probleme: q.r.URL.Query().Get("filtre") == "probleme"}
 	// Tuiles OK / En échec / Lentes cliquables (demande du 10/12) : filtre
@@ -342,22 +346,6 @@ func (c *Console) pageSondes(q *req) {
 			d.FiltreSur.Texte = q.Tf("la machine « %s »", machine)
 		case hote != "" && nom == "":
 			d.FiltreSur.Texte = q.Tf("l'adresse « %s »", hote)
-		}
-	}
-	// Panneau d'ajout : machine choisie → son bloc (adresses, ports proposés).
-	if ms, err := c.machines(ctx); err == nil {
-		choisie := q.r.URL.Query().Get("ajouter")
-		d.Ajout.Ouvert = q.r.URL.Query().Get("ajout") != "" || choisie != "" // bouton « + Ajouter une sonde »
-		for _, m := range ms {
-			if m.Type != "agent" || m.Statut != "approuvee" {
-				continue
-			}
-			d.Ajout.Machines = append(d.Ajout.Machines, m.Nom)
-			if m.Nom == choisie {
-				d.Ajout.Choisie, d.Ajout.Ouvert = m.Nom, true
-				_, releveur, _ := flotte.CollecteurDe(ctx, c.db, m.ID)
-				d.Ajout.Bloc = c.sondesMachine(ctx, m, releveur, q.t)
-			}
 		}
 	}
 	lues := c.sondesLues(ctx, q.t)
@@ -587,29 +575,34 @@ func heuresEssai(lues map[string]map[string]alertes.Echantillon, s essais.Sonde,
 }
 
 // sondeDuFormulaire : sonde lue dans le formulaire d'ajout ou de
-// modification (vérifiée ensuite par flotte.EnregistrerSondes).
+// modification (vérifiée ensuite par flotte.EnregistrerSondes). En cas
+// d'erreur, la sonde saisie est rendue quand même, pour réafficher le
+// formulaire rempli (SPEC § 264).
 func sondeDuFormulaire(f champs) (essais.Sonde, error) {
+	var err error
 	code := 0
 	if v := f.texte("code_http"); v != "" {
-		var err error
-		if code, err = strconv.Atoi(v); err != nil {
-			return essais.Sonde{}, errors.New("code attendu : un nombre (ex. 200)")
+		if c, e := strconv.Atoi(v); e != nil {
+			err = errors.New("code attendu : un nombre (ex. 200)")
+		} else {
+			code = c
 		}
 	}
 	certificat := 0
 	if f.coche("certificat") {
 		certificat = 14
 		if v := f.texte("certificat_jours"); v != "" {
-			var err error
-			if certificat, err = strconv.Atoi(v); err != nil {
-				return essais.Sonde{}, errors.New("alerte certificat : un nombre de jours (ex. 14)")
+			if j, e := strconv.Atoi(v); e != nil {
+				err = errors.New("alerte certificat : un nombre de jours (ex. 14)")
+			} else {
+				certificat = j
 			}
 		}
 	}
 	return essais.Sonde{Nom: f.texte("nom"), Type: f.texte("type"), Cible: f.texte("cible"), Depuis: f.texte("depuis"),
 		Intervalle: f.texte("intervalle"), Lente: f.texte("lente"), Code: code, Contenu: f.texte("contenu"), ContenuInterdit: f.texte("contenu_interdit"),
 		NonVerifie: f.coche("non_verifie"), Question: f.texte("question"), Machine: f.texte("machine"),
-		ChampJSON: f.texte("champ_json"), ValeurJSON: f.texte("valeur_json"), Certificat: certificat}, nil
+		ChampJSON: f.texte("champ_json"), ValeurJSON: f.texte("valeur_json"), Certificat: certificat}, err
 }
 
 // renommerSonde : le nouveau nom suit dans les services (§ 50) et les
@@ -764,6 +757,12 @@ func (c *Console) postSondes(q *req) {
 	ctx := q.r.Context()
 	f := champs{q}
 	if err := c.verifierCode(q); err != nil {
+		if f.texte("action") == "ajouter" { // code 2FA faux : saisie gardée
+			s, _ := sondeDuFormulaire(f)
+			c.flash(q, "", err.Error())
+			c.pageAjoutSonde(q, s.Type, s)
+			return
+		}
 		c.retour(q, "/probes", err, "")
 		return
 	}
@@ -774,14 +773,18 @@ func (c *Console) postSondes(q *req) {
 	}
 	switch f.texte("action") {
 	case "ajouter":
-		var s essais.Sonde
-		if s, err = sondeDuFormulaire(f); err != nil {
-			c.retour(q, "/probes", err, "")
+		// Refusée (nom déjà pris, cible invalide…) : le formulaire revient
+		// rempli avec le message, au lieu d'une page vide (SPEC § 264).
+		s, err := sondeDuFormulaire(f)
+		if err == nil {
+			err = c.enregistrerSondes(ctx, q, append(liste, s))
+		}
+		if err != nil {
+			c.flash(q, "", err.Error())
+			c.pageAjoutSonde(q, s.Type, s)
 			return
 		}
-		liste = append(liste, s)
-		err = c.enregistrerSondes(ctx, q, liste)
-		c.retour(q, "/probes", err, fmt.Sprintf("sonde « %s » ajoutée : premier essai dans la minute", s.Nom))
+		c.retour(q, "/probes/"+url.PathEscape(s.Nom), nil, fmt.Sprintf("sonde « %s » ajoutée : premier essai dans la minute", s.Nom))
 	case "modifier":
 		// Modifier une sonde (retour du 19/11 : cible HTTPS à changer,
 		// sonde à renommer) : mêmes vérifications qu'à l'ajout ; la machine
@@ -802,8 +805,11 @@ func (c *Console) postSondes(q *req) {
 			s.Machine = liste[i].Machine // ancien formulaire : machine gardée
 		}
 		s.Pause = liste[i].Pause // la pause se change par son bouton
-		if _, envoye := q.r.PostForm["contenu_interdit"]; !envoye {
-			s.ContenuInterdit = liste[i].ContenuInterdit // formulaire sans le champ
+		// Formulaire sans le champ : ancienne valeur gardée, mais seulement
+		// pour une sonde HTTP (champ caché et non envoyé pour les autres
+		// types, SPEC § 264 ; le garder ferait refuser la sonde).
+		if _, envoye := q.r.PostForm["contenu_interdit"]; !envoye && s.Type == essais.HTTP {
+			s.ContenuInterdit = liste[i].ContenuInterdit
 		}
 		liste[i] = s
 		if err = c.enregistrerSondes(ctx, q, liste); err != nil {

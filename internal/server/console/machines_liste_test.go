@@ -163,10 +163,15 @@ func TestPageMachines(t *testing.T) {
 	// Tuiles (SPEC § 120) : une par machine, cases d'état en haut ; le
 	// tableau reste dans la page (bascule par le navigateur).
 	for _, attendu := range []string{`<div class="tuile-machine point-erreur">`, `<a class="nom" href="/machines/pve-maison">pve-maison</a>`,
-		`title="signature refusée">Mise à jour en échec</a>`, `<small>Muettes</small>`, `data-bascule-machines hidden`, `<div class="vue-tableau">`} {
+		`title="signature refusée">Mise à jour en échec</a>`, `class="cases-etat cases-trois"`, `toutes répondent`, `data-bascule-machines hidden`, `<div class="vue-tableau">`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("tuiles : %q absent", attendu)
 		}
+	}
+	// SPEC § 265 : plus de case « Muettes » (dans « En ligne ») ; colonne
+	// « Adresse utilisée » absente quand aucune machine n'en a.
+	if strings.Contains(corps, "<small>Muettes</small>") || strings.Contains(corps, ">Adresse utilisée<") {
+		t.Error("case « Muettes » ou colonne vide « Adresse utilisée » en trop")
 	}
 	// Retour du 22/11 : un équipement relevé par un collecteur a sa tuile
 	// (pas seulement une puce dans celle du collecteur).

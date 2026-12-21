@@ -298,12 +298,10 @@ type donneesDirectBP struct {
 	Seules               bool
 	Epingles             string // « a,b » (champ caché du formulaire, liens)
 	NbEpingles           int
-	Types                [][2]string
 	Lignes               []ligneDirectBP
 	NbSuivies, NbAnciens int
 	DureeMax             int         // secondes de direct avant « Continuer en direct »
 	Reste                string      // « 15 min 00 s » (avant le premier relevé)
-	Categories           []lienFlux  // grisées : mesurées sur 15 min seulement
 	Champs               [][2]string // champs cachés du formulaire des filtres
 }
 
@@ -323,34 +321,13 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 	}
 	f := lireFiltreDirectBP(v, sites, fiches)
 	d.Site = f.Site
-	types := make([][2]string, 0, len(typesDirectBP))
-	for _, t := range typesDirectBP {
-		types = append(types, [2]string{t[0], q.T(t[1])})
-	}
 	x := &donneesDirectBP{Site: f.Site, Type: f.Type, Nom: f.Nom, Seules: f.Seules, Epingles: strings.Join(f.Epingles, ","),
-		NbEpingles: len(f.Epingles), Types: types, DureeMax: int(dureeMaxDirect / time.Second),
+		NbEpingles: len(f.Epingles), DureeMax: int(dureeMaxDirect / time.Second),
 		Reste: texteSecondesBP(int(dureeMaxDirect / time.Second))}
 	d.Direct = x
 	x.Champs = [][2]string{{"periode", periodeDirectBP}}
 	if x.Epingles != "" {
 		x.Champs = append(x.Champs, [2]string{"epingles", x.Epingles})
-	}
-	// Autres catégories : pas mesurées en direct, lien vers la période 15 min.
-	quinze := func(vue, ancre string) string {
-		w := url.Values{"periode": {"15min"}}
-		if vue != "" {
-			w.Set("vue", vue)
-		}
-		if f.Site != "" {
-			w.Set("site", f.Site)
-		}
-		return "/bandwidth?" + w.Encode() + ancre
-	}
-	x.Categories = []lienFlux{
-		{q.T("VM et conteneurs Proxmox"), quinze("", "#bp-vm"), false},
-		{q.T("Appareils du LAN"), quinze("", "#bp-lan"), false},
-		{q.T("Conteneurs Docker"), quinze("", "#bp-docker"), false},
-		{q.T("Par adresse"), quinze("adresses", ""), false},
 	}
 	e := c.infosDirectBP(q.r.Context(), q.t)
 	if e.erreur != "" {

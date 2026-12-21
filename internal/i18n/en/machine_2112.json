@@ -1,0 +1,20 @@
+{
+  "%d coupure(s) d'envoi en 24 h": "%d sending outage(s) in 24 h",
+  "%d modèle(s) détecté(s)": "%d detected template(s)",
+  "%d paquet(s) de sécurité": "%d security package(s)",
+  "%d prise(s) en charge": "%d taken in charge",
+  "%d problème(s) matériel(s)": "%d hardware problem(s)",
+  "%d sauvegarde(s) PBS en retard": "%d late PBS backup(s)",
+  "%d service(s) en échec": "%d failed service(s)",
+  "%d élément(s) à valider": "%d item(s) to review",
+  "Autres modèles du catalogue (%d)": "Other templates in the catalogue (%d)",
+  "Graphiques": "Charts",
+  "IPv6 joignable depuis Internet ?": "IPv6 reachable from the Internet?",
+  "Sections de graphiques": "Chart sections",
+  "appliqué(s)": "applied",
+  "dont %d critique(s)": "including %d critical",
+  "joignable ?": "reachable?",
+  "mise à jour en échec": "update failed",
+  "pare-feu IPv6 ouvert": "IPv6 firewall open",
+  "rien": "nothing"
+}

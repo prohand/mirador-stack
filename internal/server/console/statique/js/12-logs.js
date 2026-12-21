@@ -115,7 +115,7 @@
       var tr = document.createElement("tr");
       tr.className = "logs-ligne-log nouvelle toute-neuve " + (l.classe || "");
       cellule(tr, l.heure, "mono logs-heure");
-      // Machine en gras, origine dessous ; pastille seulement pour
+      // Machine en gras, origine à côté ; pastille seulement pour
       // avertissement et erreur (même forme que les lignes de la page).
       var qui = cellule(tr, "", "logs-qui"), b = document.createElement("b"), o = document.createElement("small");
       b.textContent = l.host || "";
@@ -124,6 +124,7 @@
         var src = document.createElement("span");
         src.className = "logs-src " + (/^src-[a-z]+$/.test(l.classe_source || "") ? l.classe_source : "src-autre");
         src.textContent = l.source;
+        src.title = l.source; // point de couleur sur la ligne (SPEC § 267)
         o.appendChild(src); o.appendChild(document.createTextNode(" "));
       }
       o.appendChild(document.createTextNode(l.origine || (l.source ? "" : l.job) || ""));
