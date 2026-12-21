@@ -358,6 +358,14 @@ func TestDemoInterface(t *testing.T) {
 	_, _ = s.db.Exec(`INSERT INTO reglages(cle, valeur, modifie_le, modifie_par)
 		SELECT 'config_agent:machine:' || id, '{"systemd_ignorer":["fwupd-refresh.service"],"systemd_surveiller":["cron.service","nginx.service","ssh.service"],"systemd_validation":true,"ignorer_interfaces":["ens19"],"certificats_ajout":["/etc/nginx/ssl/*.crt"]}', ?, 'demo'
 		FROM machines WHERE nom = 'pve1'`, now.Unix())
+	// Règle sans mesure (SPEC § 276) : nom de mesure mal écrit.
+	if _, err := alertes.Enregistrer(ctx, s.db, []alertes.Regle{{Nom: "MemoireServeurWeb", Groupe: "perso", Expr: `node_memory_MemAvailable{instance="vps-web"} < 1e8`,
+		Gravite: alertes.Avertissement, Active: true, Origine: "interface", Intervalle: alertes.Duree(time.Minute)}}, "demo", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.alertes.Recharger(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.met.Ecrire(ctx, series); err != nil {
 		t.Fatal(err)
 	}

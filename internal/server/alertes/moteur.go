@@ -127,6 +127,9 @@ type Options struct {
 	// n'y est plus est ignorée : les alertes d'une machine supprimée ou
 	// renommée se ferment tout de suite (voir machines.go). nil : pas de tri.
 	Machines func(ctx context.Context) (map[string]bool, error)
+	// MesureServeur : mesure écrite par le serveur lui-même (jamais
+	// signalée « sans mesure », voir aveugles.go). nil : aucune.
+	MesureServeur func(nom string) bool
 }
 
 // SilenceMin : sans aucune donnée depuis ce temps, une machine est muette
@@ -229,6 +232,8 @@ type Moteur struct {
 	// ses lectures de métriques, parfois base occupée : prendre le verrou
 	// ici bloquait tout (interface figée en 0.6.48).
 	parc atomic.Pointer[copieParc]
+	// aveugles : règles sans mesure, gardées 10 min (SPEC § 276).
+	aveugles cacheAveugles
 }
 
 // copieParc : noms du parc et noms sortis du parc, jamais modifiés après

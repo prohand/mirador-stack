@@ -1,0 +1,10 @@
+{
+  "%d règle(s) d'alerte sans mesure": "%d alert rule(s) without data",
+  "%s · ne peuvent plus sonner": "%s · can no longer fire",
+  "Sans mesure": "Without data",
+  "aucune mesure en 7 jours": "no data in 7 days",
+  "ne peut pas sonner :": "cannot fire:",
+  "règle(s) sans mesure": "rule(s) without data",
+  "règles sans mesure": "rules without data",
+  "sans mesure depuis %d j": "no data for %d d"
+}

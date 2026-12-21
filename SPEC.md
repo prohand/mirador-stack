@@ -20880,3 +20880,74 @@ Seule une petite ligne grise le disait.
 `TestPageBandePassante` (volumes en 1 h, aucun « bit/s » dans le tableau ni
 les cartes, débit moyen en info-bulle), `TestBandePassanteQuinzeMinutes`.
 Captures de la démo : 15 min, 24 h et direct, ordinateur et téléphone.
+
+## 276. Règles sans mesure (« règles aveugles », 21/12) **[À valider]**
+
+Première des améliorations conseillées. Une règle dont les mesures
+n'arrivent plus ne peut plus sonner, et la page montrait « 0 alerte »,
+comme si tout allait bien.
+
+### 276.1 Ce qui est vérifié
+- Pour chaque règle active : les mesures qu'elle lit existent-elles depuis
+  moins de 24 h ? Sinon, recherche jour par jour, 7 jours en arrière
+  (conservation brute).
+- « a or b » : une des deux suffit ; « a and b », calculs et comparaisons :
+  les deux ; « a unless b » : a seulement ; `absent()` : jamais signalée.
+- Seuls comptent le nom de la mesure et les filtres `instance` et `job`. Un
+  filtre comme `state="failed"` est souvent vide quand tout va bien.
+- Machines et sondes supprimées : leurs vieilles séries ne comptent pas.
+- Pas signalées : mesures écrites par le serveur lui-même
+  (`ingestion.NomReserve`), trois mesures absentes quand tout va bien
+  (instantanés, VM sans sauvegarde, erreurs 4xx), mesures perdues parce que
+  la machine est muette (elle a déjà son alerte).
+
+### 276.2 Ce qui s'affiche
+- **Page Règles** : filtre « Sans mesure » ; sur la règle, « sans mesure
+  depuis N j » ou « aucune mesure en 7 jours », et le nom de la mesure ; son
+  groupe passe dans « À regarder ».
+- **Règle fournie sans aucune mesure en 7 jours** : simple pastille grise,
+  pas comptée (pas d'iDRAC, pas de RAID : normal).
+- **Vue d'ensemble, « À regarder »** : seulement les règles qui ont perdu
+  leurs mesures depuis 1 à 7 jours.
+- Comptes limités à certaines machines : rien (calcul sur tout le parc).
+
+### 276.3 Limites
+- Après 7 jours, une règle fournie quitte « À regarder » (pastille grise) :
+  la perte ne se distingue plus d'une mesure jamais reçue.
+- Une mesure perdue par une seule machine, encore envoyée par les autres,
+  n'est pas signalée, sauf si la règle vise cette machine.
+- Affichage seulement, aucune notification.
+
+### 276.4 Coût
+- Aucune valeur lue : seulement l'index (« existe-t-il une série ? »).
+- Mesuré (`BenchmarkAveugles`, 50 machines, 127 règles) : 17 ms et 7,4 Mo
+  alloués puis rendus, au plus une fois toutes les 10 min et seulement si
+  une page est ouverte : moins de 0,01 % d'un cœur. Rien sur disque.
+
+### 276.5 Menaces
+- Aucune nouvelle route, aucune donnée écrite. Calcul borné : 10 s,
+  20 000 séries écartées par mesure, un seul calcul à la fois.
+- Noms de mesures et de machines échappés par les gabarits, cachés aux
+  comptes limités.
+
+### 276.6 Tests
+`TestPeutVoir`, `TestReglesAveugles`, `TestReglesSansMesure`. Captures de la
+démo, ordinateur et téléphone (cas « aucune mesure en 7 jours »).
+
+## 277. Sondes plus compactes sur téléphone (retour du 21/12) **[À valider]**
+
+Demande : « sur mobile, la vue Sondes n'est pas assez compacte ».
+
+- **Deux lignes par sonde** (avant : 7 à 9) : nom et état, puis type,
+  cible, machine (vue Liste) et disponibilité.
+- Dans la fiche de la sonde (appui sur le nom) : collecteur, heures des
+  essais, boutons Modifier et Supprimer. « Vérifier maintenant » reste sur
+  une sonde en échec.
+- Bouton « + Ajouter » à côté du titre ; recherche et onglets resserrés ;
+  menu « Trier » seulement en vue Liste.
+- Le champ « Filtrer ce tableau » disparaît (doublon de « Chercher »), sur
+  ordinateur aussi. Le reste ne change pas sur ordinateur.
+- Mesuré sur la démo (42 sondes, 390 px) : 4 345 → 1 618 px par machine ;
+  3 998 px en vue Liste.
+- Coût : CSS seul (+0,7 Ko compressé) ; ni JavaScript, ni lecture, ni
+  route. Menaces : aucune nouvelle.
