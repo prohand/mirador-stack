@@ -4331,7 +4331,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - **Sondes sur téléphone** : deux lignes par sonde, 4 345 → 1 618 px.
 - CSS +0,7 Ko compressé, JS inchangé. Objectifs inchangés ✅.
 
-## Aperçu avant de renommer ou supprimer une machine (SPEC § 278) **[À valider]**
+## Aperçu avant de renommer ou supprimer une machine (SPEC § 278) **[Validé le 22/12]**
 
 - 2e amélioration conseillée : une page montre ce qui suit, ce qui part et ce
   qui est à corriger à la main, avant de confirmer.

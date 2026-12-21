@@ -20952,7 +20952,7 @@ Demande : « sur mobile, la vue Sondes n'est pas assez compacte ».
 - Coût : CSS seul (+0,7 Ko compressé) ; ni JavaScript, ni lecture, ni
   route. Menaces : aucune nouvelle.
 
-## 278. Aperçu avant de renommer ou de supprimer une machine (21/12) **[À valider]**
+## 278. Aperçu avant de renommer ou de supprimer une machine (21/12) **[Validé le 22/12]**
 
 Deuxième des améliorations conseillées. Avant, une simple question
 « Renommer ? » : on découvrait après coup une règle qui ne sonne plus ou un
