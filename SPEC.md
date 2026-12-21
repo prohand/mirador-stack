@@ -20548,3 +20548,70 @@ cartes, schéma replié, pastilles et cases absentes) ;
 `make verif` : OK. Démo : « voir › » avec le filtre « Root » actif (filtre
 remis sur « Tous », ligne visible et surlignée), « pas utilisés » cachés
 par le filtre ; ordinateur et téléphone, aucune erreur JavaScript.
+
+## 271. Page Intégrations simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe à la page suivante » après la validation de § 270.
+Intégrations : 3 513 px (6 058 px sur téléphone). Captures, maquette et
+5 points envoyés le 21/12 ; réponse « fais le mieux ».
+
+### 271.1 Ce qui gênait
+- Une phrase d'explication et quatre cases (actives, à regarder, en
+  erreur, à configurer) qui répétaient les nombres des onglets.
+- Sous chaque famille, toutes les intégrations pas encore utilisées en
+  tuiles (22 tuiles, ~900 px), affichées à chaque visite.
+- « Prévenu par » listait toutes les règles sur 2 ou 3 lignes dans
+  chaque carte.
+- Bouton « Cacher » à côté de « Voir », au même niveau que l'action
+  principale.
+- Les cartes d'une même rangée prenaient la hauteur de la plus haute
+  (grands vides sous les cartes courtes).
+
+### 271.2 Ce qui change
+- **Haut de page court** : la phrase passe en info-bulle du titre ;
+  cases retirées. L'onglet « À regarder » garde un point de couleur
+  (rouge si une intégration est en erreur) et son détail en info-bulle.
+- **Propositions repliées** par famille : « + 2 à ajouter : Agent
+  Windows, Agent FreeBSD ▸ ». Ouvertes d'office avec l'onglet « À
+  configurer » ; la recherche ouvre celles qui contiennent un résultat
+  et cache les autres.
+- **« Prévenu par 3 règles ▾ »** sur une ligne ; la liste des règles
+  s'ouvre au clic. « 1 règle coupée » reste visible à côté.
+- **« Cacher » devient une croix ×** dans l'en-tête de la carte (avec
+  « Cacher <nom> » pour les lecteurs d'écran) ; même formulaire, même
+  route.
+- **Chaque carte prend sa hauteur.**
+
+### 271.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Propositions et règles en `<details>` | aucun script pour ouvrir/fermer ; rien de plus à calculer côté serveur |
+| Ouverture d'office décidée par le gabarit (`?voir=vide`, `?q=`) | marche sans JavaScript ; la recherche en direct ajoute ~10 lignes au script existant |
+| Croix dans l'en-tête, même formulaire POST | aucune route nouvelle ; jeton CSRF et droits inchangés |
+| `align-items: start` sur la grille | une ligne de CSS |
+
+- Mesures (démo, ancienne version lancée en même temps, mêmes données) :
+  ordinateur 3 513 → 2 612 px ; téléphone 6 058 → 4 367 px ; éléments
+  cliquables visibles 163 → 81 ; mots affichés 995 → 592. HTML 70,4 →
+  71,9 Ko (les noms des propositions sont aussi dans le résumé) ; page
+  servie en 16 à 26 ms (inchangé) ; CSS +0,2 Ko compressé ; JS +0,1 Ko ;
+  aucune mémoire en plus côté serveur.
+
+### 271.4 Menaces
+- Aucune route ni action nouvelle : « Cacher » garde son formulaire POST
+  et son jeton CSRF ; cela ne change que l'affichage du compte qui clique,
+  comme avant (rien n'est arrêté).
+- La recherche reste locale au navigateur ; `?q=` n'est utilisé que pour
+  ouvrir les propositions (texte échappé par le gabarit).
+- Aucune commande vers les agents.
+
+### 271.5 Tests
+`TestPageIntegrationsSimple` (cases absentes, info-bulle du titre,
+propositions repliées, ouvertes avec `?voir=vide` et `?q=telegram`, croix
+dans les cartes, plus de bouton « Cacher » en bas) ; `TestGabaritPrevenuPar`
+(« Prévenu par 3 règles » et « et 2 autres ») ; `TestClesTraduites`,
+`TestGabaritsSansTexteNonTraduit`. `go test ./...` et `make verif` : OK.
+Démo : liste des règles ouverte au clic, recherche « telegram » (seule la
+famille Notifications reste, ouverte), recherche vidée (tout replié),
+onglet « À configurer » (tout ouvert) ; ordinateur et téléphone, aucune
+erreur JavaScript.

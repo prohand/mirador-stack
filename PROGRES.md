@@ -4263,6 +4263,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   CSS +0,3 Ko, JS +0,4 Ko compressés ; aucune mémoire en plus. Objectifs
   inchangés ✅.
 
+## Page Intégrations simplifiée (SPEC § 271) **[À valider]**
+
+- Phrase et quatre cases retirées : info-bulle du titre, nombres dans les
+  onglets (point de couleur sur « À regarder »).
+- Propositions repliées par famille (« + 2 à ajouter : … »), ouvertes
+  avec « À configurer » ou une recherche.
+- « Prévenu par N règles ▾ » sur une ligne ; « Cacher » devient une × ;
+  chaque carte prend sa hauteur.
+- Mesures (démo, ancienne version en parallèle) : 3 513 → 2 612 px ;
+  téléphone 6 058 → 4 367 px ; cliquables visibles 163 → 81 ; HTML 70,4
+  → 71,9 Ko ; page 16 à 26 ms ; CSS +0,2 Ko, JS +0,1 Ko compressés ;
+  aucune mémoire en plus. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
