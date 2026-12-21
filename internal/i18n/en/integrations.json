@@ -224,5 +224,9 @@
   "À configurer (%d)": "To set up (%d)",
   "%d en service": "%d running",
   "%d à ajouter": "%d to add",
-  "%d désactivée(s)": "%d disabled"
+  "%d désactivée(s)": "%d disabled",
+  "Familles d'intégrations": "Integration families",
+  "Remontrer": "Show again",
+  "Aucun canal réglé : les alertes sont calculées mais personne n'est prévenu. Telegram est le plus simple pour commencer.": "No channel set up: alerts are computed but nobody is notified. Telegram is the easiest to start with.",
+  "Régler un canal": "Set up a channel"
 }

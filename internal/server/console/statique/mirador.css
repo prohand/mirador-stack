@@ -4631,7 +4631,35 @@ button.int-cacher:hover, button.int-cacher:focus-visible { color: var(--texte); 
 .int-nouveau { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--accent-texte); background: var(--info-fond); border-radius: 6px; padding: 2px 6px; vertical-align: 1px; }
 /* Cases chiffrées : texte du problème sur deux lignes au plus (entier au survol). */
 .kpis-integ .kpi-bas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* Cartes cachées : repliées, chacune avec « Remontrer » (SPEC § 258.7). */
 .int-masquees { margin-top: 22px; color: var(--pale); font-size: 13px; }
+.int-masquees summary { cursor: pointer; }
+.int-masquees summary span { color: var(--doux); }
+.int-masquees ul { list-style: none; padding: 0; margin: 8px 0 10px; display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.int-masquees li { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--bord); border-radius: var(--rayon); padding: 4px 10px; color: var(--texte); }
+.int-masquees li form { margin: 0; }
+/* Sommaire des familles : liens d'ancre, point rouge ou orange si problème. */
+.int-sommaire { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 4px; }
+.int-sommaire a { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--bord); border-radius: 999px; font-size: 12.5px; color: var(--doux); text-decoration: none; background: var(--carte); }
+.int-sommaire a:hover { color: var(--texte); border-color: var(--bord-champ); }
+.int-sommaire-nb { color: var(--pale); font-variant-numeric: tabular-nums; }
+.int-point { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.int-point.erreur { background: var(--erreur); }
+.int-point.attention { background: var(--attention-trait); }
+.int-section { scroll-margin-top: 70px; }
+/* Avis de famille (ex. aucun canal de notification). */
+.int-avis { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 9px 12px; border-radius: var(--rayon); background: var(--attention-fond); color: var(--attention); font-size: 13px; }
+.int-avis .icone { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.int-avis a { color: inherit; font-weight: 600; white-space: nowrap; }
+/* Carte et tuile entières cliquables : le lien du nom couvre le cadre ;
+   « Cacher », « × » et les autres liens restent au-dessus. */
+.int-carte, .int-tuile { position: relative; }
+.int-nom::after, .int-tuile-nom::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.int-actions, .int-tuile-action, .int-tuile-cacher { position: relative; z-index: 1; }
+.int-carte:hover, .int-tuile:hover { cursor: pointer; }
+.int-carte:hover .int-nom, .int-tuile:hover .int-tuile-nom { text-decoration: underline; }
+.int-carte:has(.int-nom:focus-visible), .int-tuile:has(.int-tuile-nom:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.int-nom:focus-visible, .int-tuile-nom:focus-visible { outline: none; }
 .int-detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .int-detail .carte h2 { margin-top: 0; }
 .int-dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 12px 0 0; font-size: 13.5px; }
@@ -4667,6 +4695,8 @@ button.int-cacher:hover, button.int-cacher:focus-visible { color: var(--texte); 
   .int-cherche { flex: 1 1 100%; margin-left: 0; }
   .int-compte { margin-left: 0; width: 100%; }
   .int-tuiles { grid-template-columns: 1fr; }
+  .int-sommaire { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -2px; padding: 0 2px 2px; }
+  .int-sommaire a { flex: none; }
 }
 .int-heure{white-space:nowrap;font-variant-numeric:tabular-nums}
 

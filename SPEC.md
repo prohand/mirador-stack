@@ -19595,3 +19595,48 @@ onglets, plus de classe `vide`, anglais), `TestRetouchesApparences`
 en Sobre) ; `TestContrastesApparences`, `TestApparences`,
 `TestPageIntegrations`, `TestCatalogue` et suites existantes vertes
 (`go test ./internal/server/... ./internal/i18n/`, `go vet`).
+
+### 258.7 Page Intégrations, 2e série (demande du 21/12, « Améliore la page intégration »)
+- **Recherche instantanée** : le filtre agit à chaque lettre, sans
+  recharger (sans accents ni majuscules) ; familles vides cachées avec leur
+  lien du sommaire ; « Aucune intégration ne correspond » ; texte gardé
+  dans l'adresse (`?q=`) ; Échap vide le champ. Page arrivée déjà filtrée
+  par le serveur : un texte qui n'affine plus le premier redemande la page
+  entière. Sans JavaScript : envoi au serveur, comme avant.
+- **Sommaire des familles** sous les onglets : un lien par famille, avec
+  son nombre de cartes et un point rouge ou orange si un problème ; au
+  téléphone, une ligne qui défile.
+- **Carte et tuile entières cliquables** (le lien du nom couvre le cadre) ;
+  « Cacher », « × » et « Configurer » restent des boutons à part ; cadre
+  entouré quand le nom a le focus clavier.
+- **Avis « aucun canal »** dans la famille Notifications quand aucun canal
+  n'est réglé : « les alertes sont calculées mais personne n'est
+  prévenu », lien « Régler un canal ». « Battement de vie » ne compte pas
+  comme canal.
+- **Cartes cachées** : liste repliée, un bouton « Remontrer » par carte
+  (l'action existait sans bouton) ; « Les remontrer » seulement s'il y en
+  a plusieurs.
+
+| Choix | Pourquoi |
+|---|---|
+| Filtre dans le navigateur (texte posé par le gabarit) | aucune requête par lettre ; le serveur garde son filtre pour l'envoi sans JavaScript |
+| Lien étiré (`::after`) plutôt qu'un `<a>` autour de la carte | pas de formulaire ni de lien dans un lien (HTML invalide) ; lecteurs d'écran : un seul lien par carte |
+| Avis calculé à l'affichage | aucune série ni règle en plus ; « mode ombre » et Telegram en panne ont déjà leurs alertes |
+
+Coût : CSS 411 872 → 414 464 octets (82 989 → 83 570 compressé,
++0,6 Ko) ; JS 277 824 → 281 275 octets (75 066 → 75 974 compressé,
++0,9 Ko), une nouvelle partie `34-integrations-search.js` (la dernière
+devient `35-double-submit.js`). Serveur : rien de plus par affichage.
+
+Menaces : rien de nouveau côté serveur (même action « montrer », CSRF,
+administrateur). Le texte de recherche n'est jamais injecté dans la page
+(comparé seulement) ; les attributs `data-cherche` sont échappés par le
+gabarit.
+
+Tests : `TestPageIntegrationsSommaire` (sommaire, ancres, texte de
+recherche, avis et lien, « Remontrer » d'une carte, partie JS servie),
+`TestAvisFamille` ; `TestScriptMiradorParties` (ordre, syntaxe) ; essai
+dans Chromium sur la démo : « telegr » → Telegram seul, « proxmox » → 3,
+« zzzz » → message, champ vidé → 36 ; `?q=olvid` puis effacement → page
+entière ; clic au milieu d'une carte → sa page ; cacher puis remontrer ;
+aucune erreur JavaScript.

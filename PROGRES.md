@@ -4107,6 +4107,10 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : page Intégrations dans chaque
   apparence (Mon compte › Apparence), en jour et en nuit, sur ordinateur
   et téléphone.
+- 2e série (§ 258.7) : recherche instantanée, sommaire des familles,
+  cartes entières cliquables, avis « aucun canal de notification »,
+  « Remontrer » carte par carte. CSS +0,6 Ko et JS +0,9 Ko compressés ;
+  rien de plus côté serveur. Objectifs inchangés ✅.
 
 ## Prochaine étape
 

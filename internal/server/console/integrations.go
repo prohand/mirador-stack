@@ -87,6 +87,9 @@ type familleIntegration struct {
 	// comptes de la famille pour la ligne de titre.
 	Proposees                   []carteIntegration
 	NbOk, NbErreur, NbAttention int
+	// Ancre (#famille-…) pour le sommaire, et avis propre à la famille
+	// (ex. aucun canal de notification réglé) ; retour du 21/12, § 258.7.
+	Ancre, Avis string
 }
 
 type donneesIntegrations struct {
@@ -123,7 +126,9 @@ func (c *Console) pageIntegrations(q *req) {
 		d.Q = couperUTF8(d.Q, 60)
 	}
 	var familles []familleIntegration
-	for _, f := range d.Familles {
+	for i, f := range d.Familles {
+		f.Ancre = "famille-" + strconv.Itoa(i+1)
+		f.Avis = avisFamille(q, f)
 		var gardees []carteIntegration
 		for _, k := range f.Cartes {
 			if masq[k.Cle] {
@@ -254,6 +259,22 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 		}
 	}
 	return d
+}
+
+// avisFamille : ce qui manque à toute une famille, montré sous son titre.
+// Notifications sans aucun canal actif : mirador calcule les alertes mais ne
+// peut prévenir personne (le reste de la page ne le disait pas).
+func avisFamille(q *req, f familleIntegration) string {
+	if f.Titre != "Notifications" {
+		return ""
+	}
+	for _, k := range f.Cartes {
+		// Seuls les canaux comptent (« Battement de vie » n'en est pas un).
+		if strings.HasPrefix(k.Cle, "canal-") && k.Etat != "vide" && k.Etat != "eteint" {
+			return ""
+		}
+	}
+	return q.T("Aucun canal réglé : les alertes sont calculées mais personne n'est prévenu. Telegram est le plus simple pour commencer.")
 }
 
 // rangerCartes : d'abord ce qui demande d'agir (erreur, puis à regarder),

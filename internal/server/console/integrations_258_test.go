@@ -3,6 +3,7 @@
 package console
 
 import (
+	"context"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -83,5 +84,53 @@ func TestRetouchesApparences(t *testing.T) {
 		if !strings.Contains(css, r) {
 			t.Errorf("règle absente : %s", r)
 		}
+	}
+}
+
+// Deuxième série (SPEC § 258.7) : sommaire des familles, texte de recherche
+// sur chaque carte (filtre instantané), avis « aucun canal », « Remontrer »
+// carte par carte, recherche instantanée dans mirador.js.
+func TestPageIntegrationsSommaire(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	_, p, _ := b.get(c, "/integrations")
+	for _, m := range []string{`class="int-sommaire"`, `href="#famille-1"`, `id="famille-1"`, `data-cherche="`, `data-int-cherche`, `data-int-aucune hidden`,
+		"Aucun canal réglé", `href="/settings/notifications">Régler un canal`} {
+		if !strings.Contains(p, m) {
+			t.Errorf("« %s » absent", m)
+		}
+	}
+	// Une carte cachée : bouton « Remontrer » à elle, pas de « Les remontrer ».
+	csrf := b.csrf(c, "/integrations")
+	b.post(c, "/integrations", url.Values{"csrf": {csrf}, "action": {"masquer"}, "cle": {"canal-ntfy"}})
+	_, p, _ = b.get(c, "/integrations")
+	if !strings.Contains(p, `name="action" value="montrer"`) || !strings.Contains(p, `value="canal-ntfy"`) || strings.Contains(p, "Les remontrer") {
+		t.Error("cartes cachées : bouton « Remontrer » absent ou « Les remontrer » de trop")
+	}
+	b.post(c, "/integrations", url.Values{"csrf": {csrf}, "action": {"montrer"}, "cle": {"canal-ntfy"}})
+	if m := b.c.integrationsMasquees(context.Background()); m["canal-ntfy"] {
+		t.Error("« Remontrer » n'a pas remontré la carte")
+	}
+	// Script : la partie de recherche est servie.
+	_, js, _ := b.get(c, "/static/mirador.js")
+	if !strings.Contains(js, "34-integrations-search.js") || !strings.Contains(js, "data-int-cherche") {
+		t.Error("recherche instantanée absente de mirador.js")
+	}
+}
+
+// Avis de la famille Notifications : seulement sans aucun canal actif ;
+// « Battement de vie » n'est pas un canal.
+func TestAvisFamille(t *testing.T) {
+	q := &req{}
+	f := familleIntegration{Titre: "Notifications", Cartes: []carteIntegration{{Cle: "canal-telegram", Etat: "vide"}, {Cle: "battement", Etat: "ok"}}}
+	if avisFamille(q, f) == "" {
+		t.Error("aucun canal : pas d'avis")
+	}
+	f.Cartes[0].Etat = "erreur"
+	if avisFamille(q, f) != "" {
+		t.Error("un canal réglé (même en panne) : avis de trop")
+	}
+	if avisFamille(q, familleIntegration{Titre: "Agents"}) != "" {
+		t.Error("avis sur une autre famille")
 	}
 }
