@@ -20123,7 +20123,7 @@ et `TestTableauxEnAnglais` mis à jour, `TestClesTraduites`. Démo : nom
 rempli, champs coupés selon le type, ajout puis fiche, ordinateur et
 téléphone, aucune erreur JavaScript.
 
-## 265. Page Machines simplifiée (demande du 21/12) **[À valider]**
+## 265. Page Machines simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « passe à machines » après la validation de § 262 à § 264.
 Captures et maquette envoyées le 21/12 ; réponse « fais le mieux ».

@@ -4190,7 +4190,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures (démo) : 905 px de haut, page 3 à 4 ms ; CSS +0,5 Ko et JS
   +0,7 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
-## Page Machines simplifiée (SPEC § 265) **[À valider]**
+## Page Machines simplifiée (SPEC § 265) **[Validé le 21/12]**
 
 - Trois cases (muettes dans « En ligne ») ; ligne sous le titre retirée.
 - Une seule barre : recherche, état, menus « Site, groupe ▾ » et
