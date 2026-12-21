@@ -4251,6 +4251,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   page 10 à 11 ms ; CSS +1,2 Ko compressé ; JS +0,3 Ko ; aucune mémoire
   en plus. Objectifs inchangés ✅.
 
+## Page Santé de mirador simplifiée (SPEC § 270) **[À valider]**
+
+- Haut de page court ; bandeau « à regarder » en liste, chaque ligne mène
+  au service (filtre remis sur « Tous » si besoin).
+- Quatre cases retirées : résumé dans l'en-tête de chaque carte.
+- Pastille « En marche » retirée ; services pas utilisés regroupés sur
+  une ligne repliée ; schéma des agents replié.
+- Mesures (démo, ancienne version en parallèle) : 3 065 → 2 413 px ;
+  téléphone 2 883 → 2 389 px ; HTML 43,0 → 42,2 Ko ; page 8 à 16 ms ;
+  CSS +0,3 Ko, JS +0,4 Ko compressés ; aucune mémoire en plus. Objectifs
+  inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

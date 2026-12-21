@@ -20486,3 +20486,65 @@ mis à jour ; `TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`.
 `go test ./...` et `make verif` : OK. Démo : menu « ⋯ » (ordinateur et
 téléphone), historique ouvert, ancre `#liste-historique` avec un
 filtre ; aucune erreur JavaScript.
+
+## 270. Page Santé de mirador simplifiée (demande du 21/12) **[À valider]**
+
+Demande : « passe à la page suivante » après la validation de § 269.
+Santé de mirador : 3 065 px, la page ouverte quand quelque chose ne va
+pas. Captures, maquette et 5 points envoyés le 21/12 ; réponse « fais le
+mieux ».
+
+### 270.1 Ce qui gênait
+- Le haut disait quatre fois la même chose : phrase d'explication,
+  pastilles (28 services, 5 à regarder, dont 2 en root), bandeau orange,
+  quatre cases ; puis les onglets.
+- Le bandeau : les 5 problèmes collés en une seule phrase, sans lien.
+- 7 lignes « Pas utilisé » (~440 px), dont 5 sur un même collecteur.
+- Pastille « En marche » sur chaque ligne (l'icône verte le dit déjà).
+- Schéma « agent / assistant root » (~180 px) affiché à chaque visite.
+
+### 270.2 Ce qui change
+- **Haut de page court** : « calculé il y a … » à côté du titre ; la
+  phrase d'explication passe en info-bulle du titre ; pastilles retirées
+  (les nombres sont dans les onglets).
+- **Bandeau en liste** : une ligne par service (« Notifications — aucun
+  canal : … · voir › »). « voir » mène à la ligne du service, surlignée ;
+  si un filtre ou le repli du téléphone la cache, le filtre repasse sur
+  « Tous » et la carte s'ouvre.
+- **Cases retirées** : leur résumé est dans l'en-tête de chaque carte
+  (« 9 / 11 en marche · 2 à regarder »).
+- **Lignes plus légères** : pastille d'état seulement pour « À regarder »
+  et « En panne » (et « root ») ; services pas utilisés regroupés sur une
+  ligne repliée en bas de la carte (« 5 pas utilisés : Compagnon des
+  processus, Syslog TLS, … »), cachée si un filtre n'en garde aucun.
+- **Schéma des agents replié** sous « Comment marchent l'agent et son
+  assistant root ? ».
+
+### 270.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Ancre par ligne (`sante-<carte>-<ligne>`) calculée avec les totaux | aucune boucle en plus ; le bandeau garde son lien en anglais |
+| Calcul des quatre cases retiré du serveur | ~60 lignes de Go en moins, une passe de moins sur les cartes toutes les 2 min |
+| Lignes « pas utilisées » en `<details>` | aucun script ; les filtres les cachent comme avant |
+| Ligne d'un service dans un `define` (`ligne-sante`) | même rendu pour les lignes actives et les pas utilisées |
+
+- Mesures (démo, ancienne version lancée en même temps, 5 services à
+  regarder des deux côtés) : ordinateur 3 065 → 2 413 px, lignes visibles
+  28 → 21 ; téléphone 2 883 → 2 389 px. HTML 43,0 → 42,2 Ko ; page servie
+  en 8 à 16 ms (inchangé) ; CSS +0,3 Ko compressé ; JS +0,4 Ko ; aucune
+  mémoire en plus côté serveur.
+
+### 270.4 Menaces
+- Page en lecture seule, comme avant : aucune action, aucune route
+  nouvelle, aucune commande vers les agents.
+- L'ancre n'ouvre qu'une ligne de la page (id préfixé `sante-`) ; aucune
+  adresse suivie.
+
+### 270.5 Tests
+`TestPageSante` mis à jour (envoi direct dans les cartes, chaque problème
+du bandeau mène à une ligne à regarder, liste cliquable, résumé des
+cartes, schéma replié, pastilles et cases absentes) ;
+`TestClesTraduites`, `TestGabaritsSansTexteNonTraduit`. `go test ./...` et
+`make verif` : OK. Démo : « voir › » avec le filtre « Root » actif (filtre
+remis sur « Tous », ligne visible et surlignée), « pas utilisés » cachés
+par le filtre ; ordinateur et téléphone, aucune erreur JavaScript.

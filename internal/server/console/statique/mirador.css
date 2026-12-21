@@ -2460,7 +2460,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 }
 
 /* Santé de mirador (SPEC § 121) : une carte par lieu, une ligne par service. */
-.puces-sante { display: flex; gap: 6px; flex-wrap: wrap; margin: -8px 0 16px; }
 .carte-sante { padding: 16px 18px; }
 .entete-sante { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .entete-sante h2 { margin: 0; font-size: 16px; flex: 1; min-width: 0; }
@@ -2501,12 +2500,6 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
   .carte-sante.toute-ok:not(.ouverte) .deplier-sante { margin-top: 0; }
   .carte-sante.filtree:not(.ouverte) .liste-sante, .carte-sante.filtree:not(.ouverte) .liste-sante .l:not([data-onglet-cache]) { display: flex; }
   .carte-sante.filtree .deplier-sante { display: none; }
-}
-@media (max-width: 700px) {
-  .kpis-sante { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .kpis-sante .kpi { padding: 14px; }
-  .kpis-sante .kpi-valeur { font-size: 22px; margin-top: 8px; }
-  .kpis-sante .kpi-bas { font-size: 12px; }
 }
 
 /* Applications (SPEC § 122) : cartes, frise des 30 jours, éditeur. */
@@ -5079,3 +5072,26 @@ details.historique-alertes > summary .sous { font-size: 13px; color: var(--pale)
 details.historique-alertes[open] > summary { margin-bottom: 14px; }
 details.historique-alertes #frise .barre-alertes h3, details.liste-passees > summary h3 { margin: 0; }
 details.liste-passees { margin-top: 8px; border-top: 1px solid var(--bord); padding-top: 4px; }
+
+/* --- Santé de mirador simplifiée (SPEC § 270) ---------------------------------
+   « calculé » à côté du titre ; bandeau « à regarder » en liste cliquable ;
+   résumé de chaque carte dans son en-tête (avant : quatre cases) ; services pas
+   utilisés regroupés sur une ligne repliée ; schéma des agents replié. */
+.titre-page .calcule-sante { font-size: 13px; color: var(--pale); align-self: center; }
+.problemes-sante { list-style: none; margin: 6px 0 0; padding: 0; }
+.problemes-sante li { padding: 2px 0; font-size: 14px; line-height: 1.45; }
+.problemes-sante a { white-space: nowrap; margin-left: 4px; }
+.entete-sante .resume-sante { font-size: 13px; color: var(--doux); text-align: right; }
+.entete-sante .resume-sante b { color: var(--titres); font-weight: 600; }
+.entete-sante .resume-sante b.a-regarder { color: var(--attention); }
+.liste-sante .l { scroll-margin-top: 90px; }
+.liste-sante .l:target { background: var(--attention-fond); }
+details.eteints-sante > summary { padding: 9px 14px; font-size: 13px; color: var(--doux); cursor: pointer; background: var(--survol); }
+details.eteints-sante > .liste-sante { border: 0; border-top: 1px solid var(--bord); border-radius: 0; }
+details.duo-repli { margin: 0 0 12px; }
+details.duo-repli > summary { cursor: pointer; font-size: 13.5px; color: var(--accent-texte); }
+details.duo-repli[open] > summary { margin-bottom: 10px; }
+@media (max-width: 700px) {
+  .entete-sante .resume-sante { flex-basis: 100%; padding-left: 40px; text-align: left; }
+  .carte-sante:not(.ouverte) details.eteints-sante { display: none; }
+}

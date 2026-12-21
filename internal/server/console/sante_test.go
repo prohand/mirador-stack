@@ -52,14 +52,33 @@ func TestPageSante(t *testing.T) {
 	_ = app.Commit()
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
 
-	// Retour du 04/12 : avec un envoi direct (fw), la case « Agents » du
-	// haut de page restait vide (seule la dernière carte était lue).
+	// Retour du 04/12 : avec un envoi direct (fw), toutes les cartes des
+	// agents sont lues. Les cases du haut sont retirées (SPEC § 270) : la
+	// carte « Envois directs » porte l'envoi de fw.
 	d := b.c.calculerSante(ctx, m)
-	if len(d.Cases) != 4 || d.Cases[2].Titre != "Agents" || d.Cases[2].Valeur != "1" || d.Cases[2].Sur != "1" || d.Cases[2].Texte == "" {
-		t.Errorf("case Agents : %+v", d.Cases)
+	envois := false
+	for _, k := range d.Cartes {
+		for _, l := range k.Lignes {
+			envois = envois || l.Nom == "Envoi direct · fw"
+		}
 	}
-	if d.Cases[3].Valeur != "1" || d.Cases[3].Texte != "fw" || d.Cases[2].Ancre == d.Cases[3].Ancre {
-		t.Errorf("case Envois sans agent : %+v", d.Cases[3])
+	if !envois {
+		t.Error("envoi direct de fw absent des cartes")
+	}
+	// Bandeau « à regarder » (SPEC § 270) : chaque problème mène à sa ligne.
+	ancres := map[string]bool{}
+	for _, k := range d.Cartes {
+		for _, l := range k.Lignes {
+			ancres[l.Ancre] = l.Probleme()
+		}
+	}
+	if len(d.Problemes) == 0 {
+		t.Fatal("aucun problème dans le banc")
+	}
+	for _, p := range d.Problemes {
+		if !ancres[p.Ancre] || p.Nom == "" || p.Texte == "" {
+			t.Errorf("problème %+v : ancre vers une ligne à regarder attendue", p)
+		}
 	}
 
 	code, corps, _ := b.get(c, "/mirador-health")
@@ -67,7 +86,9 @@ func TestPageSante(t *testing.T) {
 		t.Fatalf("code %d", code)
 	}
 	for _, attendu := range []string{
-		"<h1>Santé de mirador</h1>",
+		">Santé de mirador</h1>", `class="calcule-sante"`,
+		// Bandeau en liste cliquable, résumé dans l'en-tête des cartes, schéma replié (SPEC § 270).
+		`<ul class="problemes-sante"><li><b>`, `<a href="#sante-`, `class="resume-sante"`, `<details class="duo-repli">`,
 		"Serveur · mirador", "Collecteur · collecteur-lan", "Agents des machines", "Envois directs des équipements",
 		"mirador-server", "mirador-maj-serveur", "Réception des données", "Notifications", "Sauvegarde du serveur",
 		// Compagnon absent : à regarder, avec la marche à suivre.
@@ -86,6 +107,12 @@ func TestPageSante(t *testing.T) {
 	} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page Santé : %q absent", attendu)
+		}
+	}
+	for _, absent := range []string{`class="kpis kpis-sante"`, `class="puces-sante"`, `>En marche</span>
+<small>`} {
+		if strings.Contains(corps, absent) {
+			t.Errorf("page Santé : %q encore présent", absent)
 		}
 	}
 	if !strings.Contains(corps, `data-groupes="lan probleme"`) {
