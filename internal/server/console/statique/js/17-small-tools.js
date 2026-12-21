@@ -140,3 +140,33 @@ document.addEventListener("change", function (ev) {
     });
   }
 })();
+
+// Notifications (SPEC § 262). Une ancre qui vise un bloc repliable ou un
+// canal (#destinataires, #canal-application depuis « Mon compte ») l'ouvre.
+// Dans une carte « Ajouter un canal », la première saisie coche « Actif »
+// (sauf si la case a déjà été touchée) : régler un canal, c'est vouloir s'en servir.
+(function () {
+  var forme = document.getElementById("form-notif");
+  if (!forme) { return; }
+  function ouvrirAncre() {
+    var ancre = window.location.hash.slice(1);
+    try { ancre = decodeURIComponent(ancre); } catch (e) { /* ancre gardée brute */ }
+    var c = ancre ? document.getElementById(ancre) : null;
+    if (!c) { return; }
+    var d = c.tagName === "DETAILS" ? c : c.querySelector("details.reglage-canal");
+    if (d) { d.open = true; c.scrollIntoView(); }
+  }
+  ouvrirAncre();
+  window.addEventListener("hashchange", ouvrirAncre);
+  forme.querySelectorAll(".carte-ajout").forEach(function (carte) {
+    var actif = carte.querySelector("[data-actif-canal]"), touchee = false;
+    if (!actif) { return; }
+    actif.addEventListener("change", function () { touchee = true; });
+    carte.addEventListener("input", function (e) {
+      if (touchee || actif.checked || e.target === actif || e.target.type === "checkbox") { return; }
+      actif.checked = true;
+      touchee = true;
+      actif.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  });
+})();

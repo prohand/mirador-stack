@@ -4126,7 +4126,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : « Tester » sur un canal et sur un
   webhook entrant (le message arrive bien sur le téléphone).
 
-## Bande passante : navigation simplifiée (SPEC § 260) **[À valider]**
+## Bande passante : navigation simplifiée (SPEC § 260) **[Validé le 21/12]**
 
 - Deux lignes fixes : « Quoi » (une source par onglet, avec son nombre)
   et « Quand » (En direct, 15 min, 1 h, 24 h, 7 j) ; site en haut à droite.
@@ -4138,7 +4138,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures : page 1,2 à 5 ms ; CSS +0,2 Ko compressé ; une lecture SQLite
   de plus par minute au plus (nombre d'adresses). Objectifs inchangés ✅.
 
-## Fiche machine simplifiée (SPEC § 261) **[À valider]**
+## Fiche machine simplifiée (SPEC § 261) **[Validé le 21/12]**
 
 - Onglets juste sous le titre, collants (ordinateur) ; un seul chiffre par
   onglet, avec une bulle qui dit ce qu'il compte. Ligne « À faire » retirée.
@@ -4153,6 +4153,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   2 292 px ; page 10 à 14 ms ; seules les courbes de la section affichée
   sont demandées ; CSS + JS +0,8 Ko compressés ; aucune mémoire en plus.
   Objectifs inchangés ✅.
+
+## Notifications simplifiée (SPEC § 262) **[À valider]**
+
+- État : principal et secours choisis dans les tuiles ; guide « Pour
+  commencer » (régler, tester, activer) tant que l'envoi n'est pas actif ;
+  bascule repliée.
+- Canaux réglés d'abord, les autres en cartes « Ajouter un canal » ;
+  lien « Modèles des messages » dans l'en-tête ; heartbeat à part.
+- « Quand prévenir » : 3 réglages par gravité, le reste dans « Avancé »
+  (ouvert seul s'il est changé) ; résumé de la semaine au même endroit.
+- Un seul bouton « Enregistrer » ; Destinataires replié (garde ses boutons).
+- Mesures (démo) : hauteur 2 629 → 1 968 px ; page 4 à 6 ms ; CSS + JS
+  +1,1 Ko compressés ; aucune mémoire en plus. Objectifs inchangés ✅.
 
 ## Prochaine étape
 

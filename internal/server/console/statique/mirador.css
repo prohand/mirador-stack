@@ -2099,6 +2099,38 @@ details.ecm-proc summary { cursor: pointer; font-weight: 600; font-size: 15px; }
   .canaux-liste .canal-desc { grid-column: 1 / -1; }
 }
 form.pile.large#form-notif { max-width: none; }
+/* Notifications simplifiée (SPEC § 262) : principal et secours choisis dans
+   « État », guide pour commencer, canaux pas encore réglés en petites cartes
+   « Ajouter un canal » (une carte ouverte prend toute la largeur). */
+.notif-tuile select { max-width: 220px; margin: 2px 0 4px; }
+.notif-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--info-fond); font-size: 14px; }
+.notif-guide > b { color: var(--info); }
+.notif-guide ol { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; counter-reset: etape; }
+.notif-guide li { counter-increment: etape; display: inline-flex; align-items: center; gap: 6px; }
+.notif-guide li::before { content: counter(etape); display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 99px; border: 1.5px solid currentColor; font-size: 12px; font-weight: 600; }
+.notif-guide li.fait { color: var(--doux); text-decoration: line-through; }
+.notif-guide li.fait::before { content: "✓"; background: var(--ok); border-color: var(--ok); color: #fff; }
+.notif-bascule { margin-top: 12px; font-size: 14px; }
+.notif-bascule > summary { cursor: pointer; color: var(--doux); }
+.notif-bascule[open] > summary { margin-bottom: 8px; }
+.canaux-notif .entete-carte { flex-wrap: wrap; }
+.canaux-notif .lien-modeles { margin-left: auto; text-decoration: none; }
+.canaux-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; }
+.canaux-grille > .canal:not(.carte-ajout), .canaux-grille > .ajout-titre, .canaux-grille > .carte-ajout:has(> details[open]) { grid-column: 1 / -1; }
+.canaux-grille > .ajout-titre { margin: 12px 0 8px; font-size: 14px; }
+.canaux-liste .canal.carte-ajout { display: block; padding: 0 0 10px; border-top: 0; }
+.canaux-liste .canal.carte-ajout > details.reglage-canal > summary.canal-tete { position: static; width: auto; display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px dashed var(--bord); border-radius: 10px; cursor: pointer; justify-content: flex-start; height: 100%; }
+.carte-ajout summary:hover { background: var(--survol); }
+.carte-ajout summary b { display: block; font-size: 15px; }
+.carte-ajout summary small { display: block; color: var(--doux); font-size: 12.5px; margin-top: 2px; }
+.canal.inactif.carte-ajout .canal-tete .puce { filter: none; opacity: 1; }
+.canaux-liste .canal.carte-ajout > details[open] > summary.canal-tete { border-style: solid; border-radius: 10px 10px 0 0; margin-bottom: 0; }
+.canaux-liste .canal.carte-ajout > details.reglage-canal[open] > div { margin-top: 0; border: 1px solid var(--bord); border-top: 0; border-radius: 0 0 10px 10px; }
+.canal-hb > .entete-carte { margin-bottom: 0; }
+.canal-hb > .sous { margin: 0; }
+.canal-hb details.reglage-canal[open] > div { padding: 12px; border-radius: 10px; background: var(--survol); }
+@media (max-width: 900px) { .canaux-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .canaux-grille { grid-template-columns: minmax(0, 1fr); } }
 
 /* Sauvegardes (retour du 21/11, maquette validée). */
 form.pile.large.form-large, form.form-large { max-width: none; }

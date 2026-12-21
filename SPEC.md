@@ -19736,7 +19736,7 @@ Intégrations), `TestClesTraduites` (anglais). Essai dans Chromium sur la
 démo : « Tester » sur un webhook → question, puis « Fausse alerte ouverte
 sur « HetrixTools » … ».
 
-## 260. Bande passante : navigation simplifiée (demande du 21/12) **[À valider]**
+## 260. Bande passante : navigation simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : « améliorer / simplifier la page bande passante », « la
 navigation de cette page est compliquée ». Maquette (captures de la démo)
@@ -19805,7 +19805,7 @@ VM / UniFi / Conteneurs, `vue=conso`, volume en 24 h),
 filtre Type), `TestPrecalculBPPage`, `TestPagesOutilsEnAnglais`,
 `TestClesTraduites`. Captures sur la démo : ordinateur et téléphone.
 
-## 261. Fiche machine simplifiée (demande du 21/12) **[À valider]**
+## 261. Fiche machine simplifiée (demande du 21/12) **[Validé le 21/12]**
 
 Demande : après la page Bande passante, « d'autres pages à simplifier ? »
 → la fiche machine d'abord. Maquette (captures de la démo) envoyée le
@@ -19909,3 +19909,78 @@ liens de période, modèles repliés), tests existants mis à jour
 `TestPageMachineRessources`, `TestAValiderAgentsSeulement250`,
 `TestMachineEnAnglais`), `TestClesTraduites`. Captures sur la démo :
 ordinateur et téléphone.
+
+## 262. Notifications simplifiée (demande du 21/12) **[À valider]**
+
+Demande : simplifier les pages lourdes ; Notifications après la fiche
+machine. Captures et maquette envoyées le 21/12 ; réponse « fais le mieux ».
+
+### 262.1 Ce qui gênait
+- Le choix principal / secours à trois endroits (tuiles « État », carte
+  « Principal, secours, bascule », bouton « Inverser »).
+- 7 canaux en longue liste, tous « Inactif / Configurer ▾ » au départ ; le
+  heartbeat mêlé aux canaux d'alerte alors qu'il n'en est pas un.
+- « Quand prévenir » : 5 listes × 3 gravités, plus étiquettes et logs.
+- « Modèles des messages » seul sur une carte d'une ligne.
+- Trois boutons « Enregistrer » (formulaire, Destinataires, Résumé).
+
+### 262.2 Ce qui change
+- **État** : principal et secours se choisissent dans les tuiles (« pas
+  réglé » dans la liste pour un canal pas actif). Bouton « Activer
+  l'envoi / Passer en ombre » dans le même formulaire (action
+  `mode:actif` / `mode:ombre` : seul le mode change, comme avant).
+  Guide « Pour commencer » ① régler un canal ② le tester ③ activer
+  l'envoi, avec les étapes faites barrées ; affiché tant que l'envoi
+  n'est pas actif. Bascule (panne / retour, vérifications, adresses
+  privées) repliée, ses valeurs dans le titre du bloc.
+- **Canaux** : les canaux actifs d'abord (ligne avec état, « Régler ▾ »,
+  « Tester ») ; les autres en petites cartes « Ajouter un canal » qui
+  s'ouvrent sur toute la largeur. Dans une carte, la première saisie
+  coche « Actif » (sauf si la case a été touchée). Lien « Modèles des
+  messages › » dans l'en-tête ; la carte à part est retirée.
+- **Quand prévenir** : 3 réglages par gravité (attendre, rappeler, son).
+  Regroupement, escalade, étiquettes et extraits de logs dans « Avancé »,
+  replié, ouvert d'office avec « modifié » s'ils ne sont plus aux valeurs
+  par défaut. Heures calmes, condensé des infos et **résumé de la
+  semaine** au même endroit ; le résumé s'enregistre avec le bouton commun.
+- **Heartbeat** : carte à part « mirador surveillé de l'extérieur ».
+- **Destinataires par site ou groupe** : bloc replié (« aucun ») ; ouvert
+  d'office s'il y en a. Il garde ses boutons : c'est une liste qu'on
+  complète ligne à ligne, pas un réglage de la page.
+- Bouton « Inverser principal et secours » retiré (deux listes à
+  changer) ; l'action reste acceptée par le serveur.
+- Une ancre vers un canal ou un bloc replié l'ouvre (`#canal-application`
+  depuis « Mon compte », `#destinataires`).
+
+### 262.3 Choix et coût
+| Choix | Pourquoi / coût |
+|---|---|
+| Ordre des canaux et état « modifié » calculés sur les réglages déjà lus | aucune requête de plus |
+| Cartes « Ajouter » : `<details>` et grille CSS (`:has`) | rien à charger ; tous les champs restent dans le formulaire, rien n'est effacé à l'enregistrement |
+| Résumé de la semaine dans le formulaire commun | un seul bouton ; écrit (et audité) seulement s'il change, après les réglages des notifications |
+| Guide : « testé » lu dans les 10 derniers tests déjà chargés | aucune requête de plus |
+
+- Mesures (démo, ordinateur 1400 px, aucun canal réglé) : hauteur
+  2 629 → 1 968 px ; page servie en 4 à 6 ms ; HTML 45,8 Ko. CSS +3,2 Ko
+  (+0,6 Ko compressé), JS +1,4 Ko (+0,5 Ko compressé). Aucune mémoire en
+  plus côté serveur.
+
+### 262.4 Menaces
+- Mêmes champs, mêmes droits, même code 2FA : le bouton « Activer
+  l'envoi » passe par le formulaire commun mais ne change que le mode ;
+  le refus sans canal configuré reste (message d'erreur).
+- Résumé de la semaine : désormais derrière le code 2FA du formulaire
+  commun (avant : sans code) ; même validation de l'heure, même audit.
+- La case « Actif » cochée à la saisie est visible avant l'envoi et
+  compte dans la barre « changements non enregistrés ».
+- Aucune commande vers les agents.
+
+### 262.5 Tests
+`TestCanauxVueOrdre`, `TestRoutageAvanceModifie`,
+`TestPageNotificationsSimplifiee` (tout dans le formulaire commun, guide,
+cartes, résumé enregistré par le bouton commun, heure invalide refusée,
+« Avancé » ouvert d'office, `mode:actif` ne change que le mode), tests
+mis à jour (`TestReglagesGeneralRanges`, `TestAnglaisNotifications`,
+`TestPageModelesMessages`), `TestClesTraduites`. Démo : saisie dans une
+carte, « Actif » coché seul, enregistrement, guide, ancre ; ordinateur
+et téléphone, aucune erreur JavaScript.

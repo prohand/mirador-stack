@@ -24,7 +24,7 @@ func TestAnglaisNotifications(t *testing.T) {
 
 	_, page, _ := b.get(cl, "/settings/notifications")
 	for _, attendu := range []string{"<h1>Notifications</h1>", "Primary channel", "Backup channel", "When to notify",
-		"Weekly summary", "Swap primary and backup", "Restore default values", "every Monday at 08:00"} {
+		"Weekly summary", "To get started", "Add a channel", "Restore default values", `every <select name="resume_jour"`, `<option value="1" selected>Monday</option>`} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("Notifications : %q absent", attendu)
 		}

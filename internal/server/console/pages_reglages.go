@@ -153,6 +153,13 @@ type donneesNotif struct {
 	CiblesDest []cibleDest
 	// FDest : formulaire (modification : ?modifier_dest=N, SPEC § 216).
 	FDest formDest
+	// Page simplifiée (SPEC § 262) : canaux réglés d'abord puis cartes
+	// « Ajouter un canal », guide tant que l'envoi n'est pas actif, bloc
+	// « Avancé » de « Quand prévenir » ouvert seul s'il est changé.
+	Liste             []canalVue
+	NbRegles, NbAjout int
+	Guide             *guideNotif
+	AvanceModifie     bool
 }
 
 // vueDestinataire : une ligne ; Machines : machines du parc visées
@@ -263,6 +270,11 @@ func (c *Console) pageNotifications(q *req) {
 		d.Dernier = &de
 	}
 	d.Resume, d.Jours = c.lireResume(ctx), joursResume
+	d.Liste, d.NbRegles, d.NbAjout = canauxVue(d.R.Canaux, c.modulesCaches()["olvid"])
+	if d.R.Mode != notif.Actif {
+		d.Guide = &guideNotif{Canal: d.NbRegles > 0, Teste: testReussi(d.Tests)}
+	}
+	d.AvanceModifie = routageAvanceModifie(d.R, d.Defaut)
 	c.rendre(q, "notifications", "Notifications", "reglages", d)
 }
 
@@ -335,10 +347,18 @@ func (c *Console) postNotifications(q *req) {
 			return "", err
 		}
 		ok := "réglages des notifications enregistrés (appliqués en 5 s au plus)"
+		// Résumé de la semaine : depuis SPEC § 262, ses champs sont dans le
+		// grand formulaire (un seul bouton « Enregistrer » pour la page).
+		var resume *ReglageResume
 		switch action {
-		case "mode":
+		case "mode", "mode:" + notif.Actif, "mode:" + notif.Ombre:
 			// Bouton « Activer l'envoi » / « Passer en ombre » (SPEC § 38).
+			// Depuis SPEC § 262, le bouton est dans le grand formulaire et
+			// porte le mode dans l'action ; seul le mode change.
 			r.Mode = f.texte("mode")
+			if m, b := strings.CutPrefix(action, "mode:"); b {
+				r.Mode = m
+			}
 			ok = "mode des notifications : " + r.Mode
 		case "lien":
 			// Adresse de l'interface, réglée dans Réglages › Interface (SPEC § 38).
@@ -411,6 +431,13 @@ func (c *Console) postNotifications(q *req) {
 				r.HeuresCalmes = &notif.HeuresCalmes{Actif: f.coche("calme_actif"),
 					Debut: f.texte("calme_debut"), Fin: f.texte("calme_fin")}
 			}
+			if f.present("resume_heure") {
+				j, _ := strconv.Atoi(f.texte("resume_jour"))
+				resume = &ReglageResume{Actif: f.coche("resume_actif"), Jour: j, Heure: f.texte("resume_heure")}
+				if err := resume.valider(); err != nil {
+					errs = append(errs, err)
+				}
+			}
 			if f.present("condense_heure") { // condensé quotidien des infos (SPEC § 224.13)
 				r.Condense = &notif.Condense{Actif: f.coche("condense_actif"), Heure: f.texte("condense_heure")}
 			}
@@ -474,7 +501,14 @@ func (c *Console) postNotifications(q *req) {
 				return "", err
 			}
 		}
-		return ok, notif.EcrireReglages(ctx, c.db, r, c.opt.Cle, q.qui(), q.t)
+		if err := notif.EcrireReglages(ctx, c.db, r, c.opt.Cle, q.qui(), q.t); err != nil {
+			return "", err
+		}
+		if resume != nil && *resume != c.lireResume(ctx) {
+			// Écrit (et audité) seulement s'il change.
+			return ok, c.ecrireResume(ctx, *resume, q.qui(), q.ip.String(), q.t)
+		}
+		return ok, nil
 	}
 	ok, e := err()
 	c.retour(q, vers, e, ok)
