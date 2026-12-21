@@ -4613,6 +4613,16 @@ fieldset.choix-apparence strong { color: var(--texte); }
 /* « Cacher » discret : gris, souligné au survol seulement. */
 button.int-cacher { background: none; border: 0; padding: 0; min-height: 0; font: inherit; font-size: 12.5px; color: var(--pale); cursor: pointer; box-shadow: none; }
 button.int-cacher:hover, button.int-cacher:focus-visible { color: var(--texte); text-decoration: underline; background: none; }
+/* Repéré sur vos machines (SPEC § 259.3) : encadré discret, une ligne par logiciel. */
+.int-suggestions { border: 1px dashed var(--bord-champ); border-radius: 10px; padding: 10px 14px; margin: 0 0 18px; }
+.int-suggestions h2 { font-size: 14px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.int-suggestions ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.int-suggestions li { font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.int-suggestions li span { color: var(--doux); }
+.int-suggestions li a { margin-left: auto; font-weight: 600; white-space: nowrap; }
+/* « Tester » (SPEC § 259.2) : petit bouton à bord fin, à côté de « Voir ». */
+button.int-tester { background: none; border: 1px solid var(--bord-champ); border-radius: 6px; padding: 1px 8px; min-height: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--doux); cursor: pointer; box-shadow: none; }
+button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); border-color: var(--texte); background: none; }
 /* À configurer : tuiles courtes, en pointillés, sous les cartes de la famille. */
 .int-tuiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-top: 10px; }
 .int-tuile { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 12px; border: 1px dashed var(--bord-champ); border-radius: var(--rayon); min-width: 0; }
@@ -4631,6 +4641,14 @@ button.int-cacher:hover, button.int-cacher:focus-visible { color: var(--texte); 
 .int-nouveau { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; color: var(--accent-texte); background: var(--info-fond); border-radius: 6px; padding: 2px 6px; vertical-align: 1px; }
 /* Cases chiffrées : texte du problème sur deux lignes au plus (entier au survol). */
 .kpis-integ .kpi-bas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* Qui prévient (SPEC § 259.1) : une ligne sous le détail ; orange si rien. */
+.int-alerte { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; color: var(--doux); line-height: 1.45; }
+.int-alerte .icone { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--pale); }
+.int-alerte a { position: relative; z-index: 1; color: var(--doux); text-decoration: underline; text-decoration-color: var(--bord-champ); text-underline-offset: 2px; }
+.int-alerte a:hover { color: var(--texte); text-decoration-color: currentColor; }
+.int-alerte.personne { color: var(--attention); }
+.int-alerte.personne .icone { color: var(--attention-trait); }
+.int-alerte a.int-coupees { color: var(--attention); }
 /* Cartes cachées : repliées, chacune avec « Remontrer » (SPEC § 258.7). */
 .int-masquees { margin-top: 22px; color: var(--pale); font-size: 13px; }
 .int-masquees summary { cursor: pointer; }

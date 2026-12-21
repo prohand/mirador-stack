@@ -17,6 +17,13 @@ func TestResumeSemaine(t *testing.T) {
 	b.metriquesSimulees(t, []serieTest{
 		{[]string{"__name__", "apt_upgrades_security_pending", "instance", "web1"}, constante(3)},
 		{[]string{"__name__", "node_reboot_required", "instance", "web1"}, constante(1)},
+		// Intégrations (SPEC § 259.5) : SNMP en erreur il y a 3 jours puis
+		// réparé, Telegram en erreur encore maintenant, Olvid toujours bien.
+		{[]string{"__name__", "mirador_integration_etat", "instance", "mirador-server", "integration", "snmp", "nom", "SNMP"},
+			func(k int) float64 { return map[bool]float64{true: 1, false: 0}[k > 1000 && k < 1100] }},
+		{[]string{"__name__", "mirador_integration_etat", "instance", "mirador-server", "integration", "canal-telegram", "nom", "Telegram"},
+			func(k int) float64 { return map[bool]float64{true: 1, false: 0}[k > 2900] }},
+		{[]string{"__name__", "mirador_integration_etat", "instance", "mirador-server", "integration", "canal-olvid", "nom", "Olvid"}, constante(0)},
 	})
 	b.machinesApprouvees(t, "web1")
 	m := b.h.maintenant()
@@ -38,7 +45,8 @@ func TestResumeSemaine(t *testing.T) {
 	t.Log("\n" + txt)
 	for _, attendu := range []string{"📋 mirador · semaine du", "🔔 2 alertes (1 critique) · la plus longue : nas · ",
 		"🗄️ Tâches et sauvegardes en échec ou en retard : 1 (pve1 · vzdump)",
-		"🔒 Mises à jour de sécurité : 1 machine · redémarrage requis : 1"} {
+		"🔒 Mises à jour de sécurité : 1 machine · redémarrage requis : 1",
+		"🔌 Intégrations en erreur : 2 (SNMP, Telegram (encore))"} {
 		if !strings.Contains(txt, attendu) {
 			t.Errorf("résumé : %q absent\n%s", attendu, txt)
 		}

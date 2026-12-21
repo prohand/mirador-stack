@@ -108,7 +108,7 @@ func TestPageIntegrationsSommaire(t *testing.T) {
 		t.Error("cartes cachées : bouton « Remontrer » absent ou « Les remontrer » de trop")
 	}
 	b.post(c, "/integrations", url.Values{"csrf": {csrf}, "action": {"montrer"}, "cle": {"canal-ntfy"}})
-	if m := b.c.integrationsMasquees(context.Background()); m["canal-ntfy"] {
+	if m := b.c.integrationsMasquees(context.Background(), idCompte(t, b, "admin")); m["canal-ntfy"] {
 		t.Error("« Remontrer » n'a pas remontré la carte")
 	}
 	// Script : la partie de recherche est servie.
@@ -133,4 +133,14 @@ func TestAvisFamille(t *testing.T) {
 	if avisFamille(q, familleIntegration{Titre: "Agents"}) != "" {
 		t.Error("avis sur une autre famille")
 	}
+}
+
+// idCompte : identifiant d'un compte (tests).
+func idCompte(t *testing.T, b *banc, nom string) int64 {
+	t.Helper()
+	var id int64
+	if err := b.db.QueryRow(`SELECT id FROM utilisateurs WHERE nom = ?`, nom).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }

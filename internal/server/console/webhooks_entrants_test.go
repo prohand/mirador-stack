@@ -203,14 +203,14 @@ func TestPageIntegrations(t *testing.T) {
 	// Masquer une carte, puis la remontrer.
 	csrf := b.csrf(c, "/integrations")
 	b.post(c, "/integrations", url.Values{"csrf": {csrf}, "action": {"masquer"}, "cle": {"canal-olvid"}})
-	if m := b.c.integrationsMasquees(ctx); !m["canal-olvid"] {
+	if m := b.c.integrationsMasquees(ctx, idCompte(t, b, "admin")); !m["canal-olvid"] {
 		t.Fatalf("non masquée : %v", m)
 	}
 	if _, p, _ := b.get(c, "/integrations"); !strings.Contains(p, "Cachées (1)") {
 		t.Error("liste des cartes cachées absente")
 	}
 	b.post(c, "/integrations", url.Values{"csrf": {csrf}, "action": {"tout_montrer"}})
-	if m := b.c.integrationsMasquees(ctx); len(m) != 0 {
+	if m := b.c.integrationsMasquees(ctx, idCompte(t, b, "admin")); len(m) != 0 {
 		t.Errorf("encore masquées : %v", m)
 	}
 	// Anglais.

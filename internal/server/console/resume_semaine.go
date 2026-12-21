@@ -159,6 +159,7 @@ func (c *Console) texteResume(ctx context.Context, fin time.Time) string {
 		c.ligneResumeTaches(ctx, debut, fin, l),
 		c.ligneResumeMisesAJour(ctx, fin, l),
 		c.ligneResumeFlux(ctx, debut, fin, l),
+		c.ligneResumeIntegrations(ctx, fin, l),
 	} {
 		if ligne != "" {
 			b.WriteString(ligne + "\n")
@@ -411,4 +412,47 @@ func (c *Console) ligneResumeFlux(ctx context.Context, debut, fin time.Time, l i
 		}
 	}
 	return s
+}
+
+// ligneResumeIntegrations (demande du 21/12, SPEC § 259.5) : intégrations
+// passées en erreur pendant la semaine (série mirador_integration_etat,
+// écrite toutes les 2 min), « encore » pour celles qui le sont toujours.
+// Les cartes déjà surveillées par leurs propres règles (sauvegardes,
+// sondes…) n'y sont pas : leurs alertes sont dans la première ligne.
+// Coût : une sous-requête par semaine, pas de 5 min sur 7 jours (2 016
+// points par intégration réglée).
+func (c *Console) ligneResumeIntegrations(ctx context.Context, fin time.Time, l i18n.Langue) string {
+	semaine, err := c.instant(ctx, `max by (integration, nom) (max_over_time((`+MetriqueIntegration+` == bool 1)[7d:5m]))`, fin)
+	if err != nil {
+		return ""
+	}
+	encore := map[string]bool{}
+	if es, err := c.instant(ctx, `max by (integration) (last_over_time(`+MetriqueIntegration+`[10m])) == 1`, fin); err == nil {
+		for _, e := range es {
+			encore[e.Etiquettes.Get("integration")] = true
+		}
+	}
+	var noms []string
+	for _, e := range semaine {
+		if e.Valeur < 1 {
+			continue
+		}
+		n := e.Etiquettes.Get("nom")
+		if n == "" {
+			n = e.Etiquettes.Get("integration")
+		}
+		if encore[e.Etiquettes.Get("integration")] {
+			n += " (" + i18n.T(l, "encore") + ")"
+		}
+		noms = append(noms, n)
+	}
+	if len(noms) == 0 {
+		return ""
+	}
+	sort.Strings(noms)
+	s := i18n.T(l, "🔌 Intégrations en erreur :") + fmt.Sprintf(" %d (%s", len(noms), strings.Join(noms[:min(3, len(noms))], ", "))
+	if len(noms) > 3 {
+		s += ", …"
+	}
+	return s + ")"
 }

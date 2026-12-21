@@ -53,6 +53,10 @@
       visibles += reste;
     });
     if (aucune) { aucune.hidden = visibles > 0 || sections.length === 0; }
+    // « Repéré sur vos machines » (SPEC § 259.3) : caché pendant une
+    // recherche, comme le fait le serveur.
+    var sugg = document.querySelector(".int-suggestions");
+    if (sugg) { sugg.hidden = q !== ""; }
     if (window.history && history.replaceState && window.URLSearchParams) {
       var u = new URL(location.href);
       if (champ.value.trim()) { u.searchParams.set("q", champ.value.trim()); } else { u.searchParams.delete("q"); }

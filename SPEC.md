@@ -19640,3 +19640,98 @@ dans Chromium sur la démo : « telegr » → Telegram seul, « proxmox » → 3
 « zzzz » → message, champ vidé → 36 ; `?q=olvid` puis effacement → page
 entière ; clic au milieu d'une carte → sa page ; cacher puis remontrer ;
 aucune erreur JavaScript.
+
+## 259. Intégrations : fonctions en plus (demande du 21/12) **[À valider]**
+
+Demande : « Et au niveau fonctionnel sur la page intégration ? ». Choix
+de l'utilisateur parmi les propositions : « Qui prévient ? », bouton
+« Tester », suggestions détectées, cartes cachées par compte, résumé dans
+le rapport de la semaine.
+
+### 259.1 Qui prévient ?
+- Sur chaque carte en service, une ligne « Prévenu par » avec les règles
+  d'alerte qui la surveillent (3 au plus, « et N autres »), chacune liée à
+  sa page ; « N règles coupées » si certaines sont désactivées.
+- Une carte que rien ne surveille l'écrit : « Rien ne prévient si elle
+  tombe » (ligne orange).
+- Cas sans règle : canal de notification (le canal de secours prend le
+  relais), battement de vie (le service extérieur prévient), IPAM
+  (notification « appareil inconnu »).
+- Méthode : une règle surveille une carte si son expression lit une des
+  métriques de la carte (`integrations_alertes.go`). Les règles écrites à
+  la main et les modèles sont donc trouvés aussi.
+- Libellés : « Intégration », « invité », « Proxmox : … » (accents et
+  marque ajoutés au dictionnaire des noms de règles).
+
+### 259.2 Bouton « Tester »
+- Canaux de notification : un message d'essai, comme « Tester » dans
+  Réglages › Notifications (résultat noté là-bas).
+- Battement de vie : un battement envoyé tout de suite.
+- Webhook entrant : une **fausse alerte** ouverte comme si l'outil l'avait
+  envoyée (même gravité, mêmes règles, mêmes notifications), fermée seule
+  après 3 min. Question de confirmation avant. Plus besoin de `curl` pour
+  vérifier la chaîne jusqu'au téléphone.
+- Chaque essai réussi est noté dans le journal d'audit
+  (`integration_testee`).
+
+### 259.3 Repéré sur vos machines
+- En haut de la page, quand un agent voit un port ouvert qui trahit un
+  logiciel dont la carte est encore à configurer : 8006 → Proxmox VE,
+  8007 → Proxmox Backup Server, 2179 → Hyper-V, 2375/2376/9443 → Docker,
+  443/80 → sondes (lien vers la machine, qui propose la sonde toute prête).
+- 5 lignes au plus ; rien pour une carte cachée ; rien pendant une
+  recherche ni sur l'onglet « À regarder ».
+- Rien n'est activé tout seul : la ligne mène à la page de réglage.
+
+### 259.4 Cartes cachées par compte
+- Avant : une liste commune à tous les comptes. Maintenant : chaque
+  administrateur a la sienne (colonne `utilisateurs.integrations_cachees`,
+  migration 0069). Reprise : chaque administrateur garde ce qui était
+  caché ; l'ancien réglage commun est effacé.
+
+### 259.5 Résumé de la semaine
+- Nouvelle ligne « 🔌 Intégrations en erreur : 2 (SNMP, Telegram
+  (encore)) » quand une intégration a été en erreur pendant la semaine ;
+  « encore » si elle l'est toujours. Pas de ligne si tout va bien (comme
+  les autres lignes).
+- Les cartes déjà surveillées par leurs propres règles (sauvegardes,
+  sondes…) n'y sont pas : leurs alertes sont dans la ligne des alertes.
+
+### 259.6 Choix
+| Choix | Pourquoi |
+|---|---|
+| « Qui prévient » par recherche de texte dans les expressions | aucune table de liens à tenir à jour ; trouve aussi les règles écrites à la main |
+| Fausse alerte stockée comme une vraie, fin automatique 3 min | teste toute la chaîne (règle, délai, canaux) ; se nettoie seule par la tâche existante |
+| Suggestions par ports (série déjà envoyée par l'agent) | rien de nouveau côté agent ; ports choisis spécifiques (pas 8080 ni 8443, trop courants) |
+| Cartes cachées dans la table des comptes | même place que les autres préférences (thème, vues) ; effacées avec le compte |
+| Résumé lu dans la série existante | aucun stockage en plus |
+
+### 259.7 Coût
+- CSS 414 464 → 416 289 octets (83 570 → 83 905 compressé, +0,3 Ko) ;
+  JS 281 275 → 281 496 octets (75 974 → 76 051 compressé, +0,1 Ko).
+- Serveur, par affichage : une lecture des règles (≈ 100 lignes) et une
+  requête instantanée sur `mirador_port_ecoute` (seulement s'il reste une
+  carte à suggérer). Page mesurée 3,8 à 5 ms avant comme après (écart
+  dans le bruit).
+- Résumé : une sous-requête par semaine (pas de 5 min sur 7 jours) :
+  19 µs mesurés sur le banc.
+- Base : une colonne texte par compte (8 Kio au plus).
+
+### 259.8 Menaces
+- « Tester » : réservé aux administrateurs, CSRF, audité ; webhook :
+  limité comme les vrais messages (`permis`, par webhook) et refusé s'il
+  est désactivé ; clé inconnue refusée. Un essai ne peut pas viser une
+  adresse choisie par l'utilisateur : seulement les canaux déjà réglés.
+- Pas d'exécution de commande, rien n'est envoyé aux agents.
+- Suggestions : lecture seule ; noms de machines échappés par le gabarit
+  et dans le lien (`url.PathEscape`).
+- Cartes cachées : liste limitée à 8 Kio, écrite seulement pour le compte
+  connecté.
+
+### 259.9 Tests
+`TestTesterIntegration` (canal, webhook, webhook coupé, clé inconnue,
+audit), `TestCartesCacheesParCompte`, `TestMigrationIntegrationsCachees`,
+`TestSuggerer`, `TestPageSuggestions`, `TestResumeSemaine` (ligne
+Intégrations), `TestClesTraduites` (anglais). Essai dans Chromium sur la
+démo : « Tester » sur un webhook → question, puis « Fausse alerte ouverte
+sur « HetrixTools » … ».
