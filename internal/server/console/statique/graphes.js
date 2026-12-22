@@ -468,11 +468,12 @@ var mettre = function (t) {
   // (avant : répétée sous chacune). Texte adapté au doigt : sur un écran
   // tactile on ne glisse pas pour zoomer (le geste fait défiler la page) et
   // on ne survole pas.
-  var indicePage = null, indiceSeuil = false, indiceAn = false, indiceHab = false;
+  var indicePage = null, indiceSeuil = "", indiceAn = false, indiceHab = false;
   var tactile = !!(window.matchMedia && window.matchMedia("(hover: none)").matches);
   function majIndice(el, seuil, avecAn, avecHab) {
     if (!el.parentNode) { return; }
-    indiceSeuil = indiceSeuil || seuil;
+    // Données dans la page (alerte, sonde) : seuil de la règle ou de la sonde.
+    if (seuil) { indiceSeuil = el.getAttribute("data-courbe") === "apercu" ? T(" · rouge : seuil") : T(" · rouge : seuil du modèle"); }
     indiceAn = indiceAn || avecAn;
     indiceHab = indiceHab || avecHab;
     if (!indicePage || !document.contains(indicePage)) {
@@ -483,7 +484,7 @@ var mettre = function (t) {
       premiere.parentNode.insertBefore(indicePage, premiere.nextSibling);
     }
     indicePage.textContent = (tactile ? T("Toucher une courbe : valeurs à cet instant") : T("Glisser : zoom · double-clic : retour")) +
-      (indiceSeuil ? T(" · rouge : seuil du modèle") : "") +
+      indiceSeuil +
       (indiceAn ? T(" · bandes : alertes · traits gris : événements") + (tactile ? "" : T(" (survoler)")) : "") +
       (indiceHab ? T(" · zone grise : habituel à cette heure-ci") : "");
   }

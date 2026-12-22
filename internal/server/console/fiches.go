@@ -3,7 +3,8 @@
 package console
 
 import (
-	"html/template"
+	"encoding/json"
+	"fmt"
 	"math"
 	"net/url"
 	"strconv"
@@ -35,7 +36,10 @@ type donneesFiche struct {
 	TitreCourbe string
 	// SansCourbe : moins de deux mesures sur 24 h.
 	SansCourbe bool
-	Courbe     template.HTML
+	// CourbeJSON : données de la courbe, pour graphes.js.
+	CourbeJSON string
+	// SeuilLente : seuil « lente » de la sonde, écrit sous le titre.
+	SeuilLente string
 	Alertes    []resumeAlerte
 	Evenements []evenement
 	Etiquettes string // formulaire
@@ -100,7 +104,6 @@ func (c *Console) ficheElement(q *req, cle string) {
 			d.Depuis = append(d.Depuis, cs...)
 		}
 	}
-	debut := q.t.Add(-24 * time.Hour)
 	r, _ := notif.LireReglages(ctx, c.db)
 	pannes := c.pannes(ctx, r.ReglesPanne, q.t.Add(-30*24*time.Hour), q.t)
 	dispo := func(iv []intervalle) string {
@@ -117,22 +120,35 @@ func (c *Console) ficheElement(q *req, cle string) {
 		}
 		return ech[0].Valeur, true
 	}
-	courbe := func(expr string, seuil float64) {
+	// Courbe sur 24 h, dessinée par graphes.js (axes, valeur au survol, zoom ;
+	// SPEC § 301) : données dans la page, aucune demande de plus. seuil : 0,
+	// pas de seuil.
+	courbe := func(expr, nom, unite string, seuil float64) {
 		if c.lecteur == nil {
 			return
 		}
-		if cs, _, err := c.lecteur.Plage(ctx, expr, debut, q.t, 5*time.Minute); err == nil && len(cs) > 0 {
-			bons := 0
-			for _, v := range cs[0].V {
-				if !math.IsNaN(v) && !math.IsInf(v, 0) {
-					bons++
-				}
+		cb := c.courbe(ctx, []Requete{{ID: "A", Expr: expr}}, unite, nil, 24*time.Hour, q.t)
+		if len(cb.Series) == 0 {
+			return
+		}
+		cb.Series = cb.Series[:1]
+		cb.Series[0].Nom = nom
+		bons := 0
+		for _, v := range cb.Series[0].V {
+			if v != nil {
+				bons++
 			}
-			if bons < 2 { // un seul point : pas de trait, carte blanche
-				d.SansCourbe = true
-				return
-			}
-			d.Courbe = svgCourbeEchelleL(q.l, cs[0].T, cs[0].V, debut, q.t, seuil, !math.IsNaN(seuil), "", 900, 140, true)
+		}
+		if bons < 2 { // un seul point : pas de trait, carte blanche
+			d.SansCourbe = true
+			return
+		}
+		cb.Erreur = ""
+		if seuil > 0 {
+			cb.Seuil = &seuil
+		}
+		if b, err := json.Marshal(cb); err == nil {
+			d.CourbeJSON = string(b)
 		}
 	}
 	// Alertes en cours qui le concernent.
@@ -166,8 +182,19 @@ func (c *Console) ficheElement(q *req, cle string) {
 		}
 		d.Tuiles = []tuileFiche{{q.T("Disponibilité 30 j"), dispo(pannes[cle]), ""}, {q.T("Temps médian 24 h"), mediane, ""},
 			{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Alertes en cours"), nbAlertes, ""}}
-		d.TitreCourbe = q.T("Temps de réponse — 24 h (secondes, pointillé : seuil « lente »)")
-		courbe(`max(mirador_sonde_duree_secondes`+sel+`)`, 1)
+		d.TitreCourbe = q.T("Temps de réponse — 24 h")
+		lente, mesures := essais.LenteDefaut, "mirador_sonde_duree_secondes"+sel
+		if d.Sonde != nil {
+			var intervalle time.Duration
+			intervalle, lente = d.Sonde.Durees()
+			// Essais espacés (jusqu'à 1 h) : la dernière mesure vaut jusqu'à la
+			// suivante, sinon des points isolés, sans trait entre eux.
+			if intervalle >= 4*time.Minute {
+				mesures = fmt.Sprintf("last_over_time(%s[%ds])", mesures, int((intervalle + 2*time.Minute).Seconds()))
+			}
+		}
+		d.SeuilLente = q.V(durees.Mesure(lente.Seconds()))
+		courbe("max("+mesures+")", q.T("Temps de réponse"), "s", lente.Seconds())
 		n := url.QueryEscape(e.Nom)
 		d.Raccourcis = []raccourciFiche{{q.T("Page Sondes"), "/probes?sonde=" + n}, {q.T("Disponibilité"), "/uptime?element=" + url.QueryEscape(cle)},
 			{q.T("Alertes"), "/alerts?sonde=" + n}, {q.T("Incidents"), "/incidents?sonde=" + n}, {q.T("Événements"), "/events?element=" + n}}
@@ -191,7 +218,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 		d.Tuiles = []tuileFiche{{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Disponibilité 30 j"), dispo(iv), ""},
 			{q.T("Éléments"), strconv.Itoa(len(e.Liens)), ""}, {q.T("Alertes en cours"), nbAlertes, ""}}
 		d.TitreCourbe = q.T("État de l'application — 24 h (0 : OK, 1 : dégradée, 2 : en panne)")
-		courbe(`max(mirador_service_etat{service="`+echapperPromQL(e.Nom)+`"})`, math.NaN())
+		courbe(`max(mirador_service_etat{service="`+echapperPromQL(e.Nom)+`"})`, q.T("État"), "", 0)
 		n := url.QueryEscape(e.Nom)
 		d.Raccourcis = []raccourciFiche{{q.T("Page Applications"), "/applications?nom=" + n}, {q.T("Incidents"), "/incidents?application=" + n},
 			{q.T("Alertes"), "/alerts?application=" + n}, {q.T("Événements"), "/events?element=" + n}}
@@ -211,7 +238,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 		if d.Conteneur == nil {
 			d.Tuiles = []tuileFiche{{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Processeur"), cpu, ""}, {q.T("Mémoire"), mem, ""}, {q.T("Redémarrages 24 h"), redem, ""}}
 			d.TitreCourbe = q.T("Processeur — 24 h (% d'un cœur)")
-			courbe(`max(100 * rate(node_docker_container_cpu_seconds_total`+sel+`[5m]))`, math.NaN())
+			courbe(`max(100 * rate(node_docker_container_cpu_seconds_total`+sel+`[5m]))`, q.T("Processeur"), "percent", 0)
 		}
 		qs := url.Values{"host": {e.Groupe}, "container": {e.Nom}}
 		d.Raccourcis = []raccourciFiche{{q.T("Logs du conteneur"), "/logs?" + qs.Encode()}, {q.T("Machine") + " " + e.Groupe, "/machines/" + url.PathEscape(e.Groupe)},

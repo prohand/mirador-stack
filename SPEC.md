@@ -21445,7 +21445,7 @@ prenait une ligne entière, même vide (« — ») : la page Disponibilité fais
 - Déjà là avant, laissé : sur un écran de 1280 px, ouvrir « Modifier » dans
   Sauvegardes fait dépasser la page de 9 px.
 
-## 288. Affichage sur téléphone : carte de chaleur et fiche machine (captures du 22/12) **[À valider]**
+## 288. Affichage sur téléphone : carte de chaleur et fiche machine (captures du 22/12) **[Validé le 23/12]**
 
 - **Carte de chaleur** (« Processeur sur 24 h » de l'accueil, « Le parc sur
   24 h ») : prise pour un tableau ordinaire, elle passait en cartes et ses
@@ -21467,7 +21467,7 @@ Menaces : aucune donnée ni entrée nouvelle, mise en page seulement.
 Tests : `TestTelephone288`, `TestNomMateriel`, `TestComplete`. Démo : accueil
 et fiche machine en 320, 360, 390 et 1280 px, thème sombre et Ardoise.
 
-## 289. Lisibilité des quatre apparences (demande du 22/12) **[À valider]**
+## 289. Lisibilité des quatre apparences (demande du 22/12) **[Validé le 23/12]**
 
 Demande : « Tu regardes aussi les autres thèmes pour corriger ? ». Contrôle
 sur les pages affichées de la démo (37 pages, 4 apparences, jour et nuit,
@@ -21503,7 +21503,7 @@ débordements, textes coupés. Style des apparences inchangé.
 à 4,5:1 dans les 4 apparences de jour), `TestContrastesApparences`,
 `TestContrastesTheme` et suites existantes.
 
-## 290. Trois apparences de plus : Boréal, Terminal, Prune (demande du 22/12) **[À valider]**
+## 290. Trois apparences de plus : Boréal, Terminal, Prune (demande du 22/12) **[Validé le 23/12]**
 
 Demande : « Propose d'autres thèmes », puis « Garde Boréal, Terminal et
 Prune » (cinq proposées ; Granit et Contraste écartées). Choix dans Mon
@@ -21538,7 +21538,7 @@ en page : seul l'habillage change.
   390 px : aucun contraste sous 4,5:1 (3:1 pour les grands textes), aucun
   débordement.
 
-## 291. Finitions de toutes les apparences (demande du 22/12) **[À valider]**
+## 291. Finitions de toutes les apparences (demande du 22/12) **[Validé le 23/12]**
 
 Demande : « Tu vois d'autres améliorations / bugs au niveau design sur tous
 les thèmes ? », puis accord pour les 11 points relevés. En plus du contrôle
@@ -21576,7 +21576,7 @@ champs, taille des boutons au doigt, cadre du clavier.
 `TestFinitions291`, `TestTexteComposant`, bord des champs ajouté à
 `TestContrastesTheme` et `TestContrastesApparences`.
 
-## 292. Derniers défauts de l'interface (demande du 22/12) **[À valider]**
+## 292. Derniers défauts de l'interface (demande du 22/12) **[Validé le 23/12]**
 
 Demande : « Tu vois d'autres choses ? », puis accord pour les 7 points
 relevés. Contrôle étendu aux pages jamais vues (réglages détaillés, éditeurs,
@@ -21614,7 +21614,7 @@ fiches), à l'anglais, au mode compact, aux menus ouverts et aux téléphones de
 bord des champs vérifié sur six fonds au lieu de trois (`TestContrastesTheme`,
 `TestContrastesApparences`).
 
-## 293. Impression et export en PDF, noms longs, clavier (demande du 22/12) **[À valider]**
+## 293. Impression et export en PDF, noms longs, clavier (demande du 22/12) **[Validé le 23/12]**
 
 Demande : « Tu vois d'autres choses ? », puis accord pour les 6 points
 relevés. Contrôle par de vrais PDF A4, fonds de couleur non imprimés (réglage
@@ -21644,7 +21644,7 @@ par défaut des navigateurs), depuis des thèmes de jour et de nuit.
 ### 293.4 Tests
 `TestImpression293`.
 
-## 294. Tablette, téléphone couché, contraste élevé (demande du 22/12) **[À valider]**
+## 294. Tablette, téléphone couché, contraste élevé (demande du 22/12) **[Validé le 23/12]**
 
 Demande : « tu vois d'autres choses ? », puis accord pour les 6 points
 relevés. Contrôle sous des angles nouveaux : tablette (768, 900 et 1024 px),
@@ -21685,7 +21685,7 @@ contraste élevé de Windows.
 ### 294.5 Tests
 `TestRucheToutesLargeurs`, `TestTabletteEtContraste`.
 
-## 295. Documentation, page de statut, sondes en anglais (demandes du 22/12) **[À valider]**
+## 295. Documentation, page de statut, sondes en anglais (demandes du 22/12) **[Validé le 23/12]**
 
 Demande : relecture des textes du site de présentation, puis « oui corrige
 tout ». Le site est généré depuis `docs/` : ces points se corrigent ici.
@@ -21799,3 +21799,44 @@ Retour : un ping du réseau local affiche « OK · 0 ms ».
 - Historique, seuils et alertes inchangés : ils avaient déjà la vraie valeur.
 - **Coût, menaces** : aucun.
 - **Tests** : `TestSondesRetour1912` (ping à 0,31 ms), `TestTexteSondeAnglais`.
+
+## 300. Sondes et tâches : étiquettes décalées sur ordinateur (capture du 23/12) **[À valider]**
+
+Retour : page Sondes, les étiquettes de la colonne « État » (« OK · 2,9 ms »,
+« Code 200 ») ne sont pas alignées avec le texte du dessous.
+
+- **Cause** : deux règles prévues pour les cartes du téléphone (aligner à
+  droite) s'appliquaient à toutes les largeurs : la classe `en-cartes` est
+  posée aussi sur ordinateur. Plus le texte du dessous était long (« En retard
+  (prévu vers …) »), plus le décalage se voyait : jusqu'à 47 px.
+- **Correction** : ces deux règles ne valent plus que jusqu'à 640 px. La
+  deuxième décalait la frise des dernières exécutions (Tâches planifiées),
+  jusqu'à 200 px.
+- **Coût, menaces** : aucun (deux règles de style).
+- **Tests** : `TestCartesTelephoneSeulement` refuse toute règle `en-cartes`
+  hors d'un `@media`. Pages Sondes et Tâches mesurées dans les sept
+  apparences, jour et nuit.
+
+## 301. Fiche d'une sonde : courbe interactive (capture du 23/12) **[À valider]**
+
+Retour : « Temps de réponse d'une sonde, on ne peut pas interagir sur le
+graphe ».
+
+- **Cause** : la fiche affichait une image fixe, sans axe ni valeur. Le seuil
+  « lente » (1 s) fixait l'échelle : un ping de 0,4 ms était un trait plat.
+- **Correction** : même graphique que les autres pages (`graphes.js`) :
+  axes, valeur au survol, zoom en glissant, double-clic pour revenir.
+  L'échelle suit les mesures ; le seuil n'est tracé que s'il est proche
+  (deux fois la plus haute mesure au plus) et reste écrit sous le titre.
+- **Seuil réel** : celui réglé pour la sonde. Avant, toujours 1 s sur cette page.
+- **Essais espacés** (jusqu'à 1 h) : la dernière mesure est prolongée
+  jusqu'à la suivante, pour garder un trait continu.
+- Même graphique pour la fiche d'une application et d'un conteneur qui
+  avaient la même image fixe.
+- **Coût** : une seule lecture, comme avant ; données dans la page (environ
+  300 points), aucune demande de plus. Cette page charge maintenant uPlot
+  et `graphes.js`, gardés en cache par le navigateur.
+- **Menaces** : rien de nouveau. Données échappées par le gabarit, même
+  contrôle d'accès, CSP inchangée.
+- **Tests** : `TestFicheSondeCourbeInteractive` (données, seuil réglé, essais
+  espacés) ; survol, zoom et retour essayés dans un navigateur.

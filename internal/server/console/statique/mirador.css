@@ -1599,7 +1599,6 @@ h2.enligne { display: inline; }
 .etiq b { background: var(--survol); padding: 2px 8px; font-weight: 600; } .etiq span { padding: 2px 8px; }
 .kpis4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 @media (max-width: 760px) { .kpis4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.courbe-fiche svg { width: 100%; height: 140px; }
 .relations { display: flex; flex-wrap: wrap; gap: 8px; }
 .relations a, .relations > span { text-decoration: none; border: 1px solid var(--bord); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--texte); background: var(--carte); }
 .relations small { color: var(--pale); margin-right: 4px; }
@@ -1670,7 +1669,8 @@ table.dernieres-alertes tr.en-cours.g-info > td:first-child { box-shadow: inset 
    état et code (ou dispo et jauge) restent ensemble, aussi en carte. */
 .pile-sonde { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .pile-sonde.pile-droite { align-items: flex-end; }
-table.en-cartes .pile-sonde { align-items: flex-end; }
+/* Téléphone seulement : la classe en-cartes est posée aussi sur ordinateur (SPEC § 300). */
+@media (max-width: 640px) { table.en-cartes .pile-sonde { align-items: flex-end; } }
 .jauge-dispo { display: block; }
 /* Téléphone (tableau en cartes, retour du 19/11) : le trait de couleur passe
    sur le bord de la carte (il mordait sur le nom) ; carte allégée. Seulement sous 640 px :
@@ -1928,7 +1928,7 @@ pre.journal-tache .e { color: #F87171; } pre.journal-tache .h { color: #8E93A0; 
 :root[data-theme="sombre"] .texte-anomalie { color: #F5B54A; }
 tr.groupe-taches > td { padding-top: 14px; font-weight: 600; background: none; border-bottom: 1px solid var(--bord); }
 .filtre-taches { margin: 0; }
-table.en-cartes .frise-tache { justify-content: flex-end; }
+@media (max-width: 640px) { table.en-cartes .frise-tache { justify-content: flex-end; } }
 .texte-ok { color: #18794E; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="clair"]) .texte-ok { color: #4CC38A; } }
 :root[data-theme="sombre"] .texte-ok { color: #4CC38A; }

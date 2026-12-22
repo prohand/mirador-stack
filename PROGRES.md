@@ -4410,20 +4410,20 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   agent. Objectifs inchangés ✅.
 - **Ensuite** : plus de point visuel prévu, laisser le design se poser.
 
-## Téléphone : carte de chaleur et fiche machine (SPEC § 288) **[À valider]**
+## Téléphone : carte de chaleur et fiche machine (SPEC § 288) **[Validé le 23/12]**
 
 - Corrigé : cases de la carte de chaleur disparues, pastilles trop grosses,
   boutons ‹ › décalés, « HP HP », commit de 40 caractères en bas de page.
 - Mesuré : carte de chaleur 322 → 120 px de haut, pastille 38 → 31 px. Rien
   côté serveur ni agent. Objectifs inchangés ✅.
 
-## Lisibilité des quatre apparences (SPEC § 289) **[À valider]**
+## Lisibilité des quatre apparences (SPEC § 289) **[Validé le 23/12]**
 
 - Contrôle de 37 pages dans les 4 apparences (jour, nuit, téléphone) :
   contrastes réels et débordements corrigés, sans changer les styles.
 - Coût : CSS seulement (+0,1 Ko compressé) ; RAM, CPU et disque inchangés.
 
-## Apparences Boréal, Terminal et Prune (SPEC § 290) **[À valider]**
+## Apparences Boréal, Terminal et Prune (SPEC § 290) **[Validé le 23/12]**
 
 - Trois apparences de plus dans Mon compte, chacune avec sa nuit et sa
   version téléphone ; 7 apparences contrôlées sur 37 pages.
@@ -4431,7 +4431,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   navigateur) ; aucun calcul de plus par page, rien côté agent.
 - À essayer : Mon compte › Apparence.
 
-## Finitions de toutes les apparences (SPEC § 291) **[À valider]**
+## Finitions de toutes les apparences (SPEC § 291) **[Validé le 23/12]**
 
 - 5 bugs et 6 améliorations : compteurs, filtres des Sondes, champs de
   saisie mieux visibles, tableaux entiers dès 1 280 px, boutons plus grands
@@ -4439,21 +4439,21 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : feuille de style 97,5 → 98,5 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
-## Derniers défauts de l'interface (SPEC § 292) **[À valider]**
+## Derniers défauts de l'interface (SPEC § 292) **[Validé le 23/12]**
 
 - 4 bugs et 3 améliorations : historique des règles, saisie d'un nom IPAM,
   Flux bloqués, téléphones de 320 px, menu, page introuvable, anglais.
 - Mesuré : feuille de style 98,5 → 98,8 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
-## Impression, noms longs, clavier (SPEC § 293) **[À valider]**
+## Impression, noms longs, clavier (SPEC § 293) **[Validé le 23/12]**
 
 - Impression et PDF : couleurs de jour depuis tous les thèmes, barres et
   objectifs visibles, tableaux entiers. Noms de machine longs sur téléphone.
 - Mesuré : feuille de style 98,8 → 99,7 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
-## Tablette, téléphone couché, contraste élevé (SPEC § 294) **[À valider]**
+## Tablette, téléphone couché, contraste élevé (SPEC § 294) **[Validé le 23/12]**
 
 - Tableaux entiers sur tablette, ruche régulière à toutes les largeurs, menu
   utilisable téléphone couché, couleurs utiles gardées en contraste élevé.
@@ -4461,7 +4461,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : feuille de style 99,7 → 101,3 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
-## Documentation, page de statut, sondes en anglais (SPEC § 295) **[À valider]**
+## Documentation, page de statut, sondes en anglais (SPEC § 295) **[Validé le 23/12]**
 
 - Exemples des agents avec le port 9440, `nano .env` dans le démarrage rapide,
   titre de l'administration du serveur à jour (français et anglais).
@@ -4493,6 +4493,18 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 
 - Une décimale sous 10 ms, comme sur les courbes. La mesure était déjà juste.
 - RAM, CPU et disque inchangés, rien côté agent. Demande un nouveau serveur.
+
+## Sondes et tâches : étiquettes alignées (SPEC § 300) **[À valider]**
+
+- Colonne « État » des sondes et frise des tâches alignées à gauche sur
+  ordinateur et tablette ; téléphone inchangé.
+- RAM, CPU et disque inchangés, rien côté agent. Demande un nouveau serveur.
+
+## Fiche d'une sonde : courbe interactive (SPEC § 301) **[À valider]**
+
+- Valeur au survol, axes et zoom sur « Temps de réponse — 24 h » ; échelle
+  adaptée aux mesures, seuil « lente » réel de la sonde.
+- Une seule lecture, comme avant ; rien côté agent. Demande un nouveau serveur.
 
 ## Prochaine étape
 
