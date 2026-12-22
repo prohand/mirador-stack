@@ -21643,3 +21643,44 @@ par défaut des navigateurs), depuis des thèmes de jour et de nuit.
 
 ### 293.4 Tests
 `TestImpression293`.
+
+## 294. Tablette, téléphone couché, contraste élevé (demande du 22/12) **[À valider]**
+
+Demande : « tu vois d'autres choses ? », puis accord pour les 6 points
+relevés. Contrôle sous des angles nouveaux : tablette (768, 900 et 1024 px),
+téléphone couché, écran de 2560 px, texte espacé, interface en anglais,
+contraste élevé de Windows.
+
+### 294.1 Tablette (641 à 1199 px)
+- **Tableaux larges** : la colonne « État » (Sauvegardes, Tâches, Sondes) ou
+  « Marge restante » (Disponibilité) était hors de l'écran. Le texte passe à la
+  ligne, les marges et les petites barres sont réduites : plus de défilement de
+  côté sur les 17 pages mesurées dans les 7 apparences (reste 8 px sur IPAM en
+  Terminal à 900 px).
+- Sous 1024 px, retirés des tableaux : petite courbe du processeur
+  (Conteneurs), flèches des colonnes non triées. Toucher un titre trie toujours.
+- **Bouton du titre** (« + Ajouter… ») : pleine largeur sur téléphone seulement.
+- **Compteur d'onglet** : espace rendu (« En problème 3 »).
+
+### 294.2 Ruche
+- Avant : rangées de 8 cases faites par le serveur, qui se cassaient sur un
+  écran plus étroit. Maintenant : une seule liste, et la feuille de style fait
+  des rangées de N puis N - 1 cases selon la largeur de la carte.
+- Écarté : bande flottante (`shape-outside`), qui oubliait parfois le décalage
+  de la dernière rangée.
+
+### 294.3 Téléphone couché, contraste élevé, anglais
+- **Téléphone couché** (moins de 500 px de haut) : tout le menu défile, 5
+  icônes visibles au lieu de 2.
+- **Contraste élevé de Windows** : couleurs gardées là où elles portent une
+  information (jauges, jours, ruche, plan d'adresses, points d'état) ; onglet
+  et menu ouverts à la couleur de sélection du système.
+- **Anglais** : exemple « e.g. network ».
+
+### 294.4 Coût, menaces
+- Coût : +1,6 Ko compressé (feuille de style) ; un peu moins de HTML
+  pour la ruche. Aucun script.
+- Menaces : aucune donnée ni entrée nouvelle.
+
+### 294.5 Tests
+`TestRucheToutesLargeurs`, `TestTabletteEtContraste`.

@@ -4453,6 +4453,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : feuille de style 98,8 → 99,7 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
+## Tablette, téléphone couché, contraste élevé (SPEC § 294) **[À valider]**
+
+- Tableaux entiers sur tablette, ruche régulière à toutes les largeurs, menu
+  utilisable téléphone couché, couleurs utiles gardées en contraste élevé.
+- `CLAUDE.md` mis à jour : règles de l'interface, essais, fusion.
+- Mesuré : feuille de style 99,7 → 101,3 Ko compressés ; RAM, CPU et
+  disque inchangés, rien côté agent.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
