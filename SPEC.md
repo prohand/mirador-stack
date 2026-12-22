@@ -21393,7 +21393,7 @@ exactement comme le serveur), `TestUneSeuleEcritureDesDurees` (refuse une
 durée écrite à la main ailleurs). Démo : 26 pages sur ordinateur et téléphone,
 plus aucune forme ancienne, pas de débordement ni d'erreur JavaScript.
 
-## 287. Tableaux sur téléphone : cartes serrées (22/12) **[À valider]**
+## 287. Tableaux sur téléphone : cartes serrées (22/12) **[Validé le 22/12]**
 
 Sur téléphone, un tableau devient une carte par ligne. Chaque information y
 prenait une ligne entière, même vide (« — ») : la page Disponibilité faisait

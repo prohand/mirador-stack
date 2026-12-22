@@ -4402,7 +4402,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : moins de 0,5 µs par durée, rien côté agent. Objectifs inchangés ✅.
 - PR 205 fusionnée le 22/12.
 
-## Tableaux sur téléphone : cartes serrées (SPEC § 287) **[À valider]**
+## Tableaux sur téléphone : cartes serrées (SPEC § 287) **[Validé le 22/12]**
 
 - Nom et état sur la première ligne, valeurs à la suite, cases vides cachées.
 - Mesuré : page Disponibilité 16 069 → 9 284 px ; une carte d'envoi
