@@ -270,6 +270,25 @@ func (g *Ingestion) DerniereDonneeNom(nom string) (int64, bool) {
 	return t, ok
 }
 
+// ageRattrapage : un lot dont le point le plus récent est plus vieux est de
+// l'arriéré. Plus que SilenceMin du moteur d'alertes (150 s) et que le décalage
+// d'horloge toléré sans correction : une horloge un peu en retard ne fait pas
+// passer une machine pour muette.
+const ageRattrapage = 5 * time.Minute
+
+// noterRecue (sous g.mu) : heure des dernières données d'une machine. Un lot
+// d'arriéré compte pour l'heure de ses points, pas pour celle de son
+// arrivée : pendant un long rattrapage, la machine passait pour à jour, et
+// ses alertes en cours étaient annoncées finies faute de valeur récente
+// (revue du 22/12, SPEC § 285).
+func (g *Ingestion) noterRecue(nom string, dernier int64, maintenant time.Time) {
+	t := maintenant.Unix()
+	if d := time.UnixMilli(dernier); maintenant.Sub(d) >= ageRattrapage {
+		t = max(d.Unix(), g.recuesNom[nom])
+	}
+	g.recuesNom[nom] = t
+}
+
 // Boucle : tâches de fond (écriture de vu_le, oubli des séries muettes,
 // nettoyage des limiteurs), une fois par minute. Rend la main quand ctx est
 // annulé, après une dernière écriture de vu_le.
@@ -762,7 +781,8 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 	// règle AgentMuet) sans qu'aucun point ne soit rangé.
 	limitePasse := maintenant.Add(-g.opt.Horloge.Retard).UnixMilli()
 	points, futurs, anciens, horsParc, reserves := 0, 0, 0, 0, 0
-	vusEq := map[string]bool{} // équipements pour lesquels des points sont arrivés
+	vusEq := map[string]int64{} // équipements pour lesquels des points sont arrivés → point le plus récent (ms)
+	dernier := int64(0)         // point le plus récent du lot (ms)
 	for i := range series {
 		s := &series[i]
 		// Nom écrit par le serveur seul (revue du 28/11, H1) : refusé.
@@ -798,8 +818,11 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 			s.Points = s.Points[:0]
 			continue
 		}
-		if eq != "" && len(s.Points) > 0 {
-			vusEq[eq] = true
+		for _, p := range s.Points {
+			dernier = max(dernier, p.T)
+			if eq != "" {
+				vusEq[eq] = max(vusEq[eq], p.T)
+			}
 		}
 		points += len(s.Points)
 	}
@@ -835,9 +858,9 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 	if len(series) > 0 {
 		g.mu.Lock()
 		g.recues[m.ID] = maintenant.Unix()
-		g.recuesNom[m.Nom] = maintenant.Unix() // la machine (ou le collecteur) elle-même
-		for eq := range vusEq {
-			g.recuesNom[eq] = maintenant.Unix()
+		g.noterRecue(m.Nom, dernier, maintenant) // la machine (ou le collecteur) elle-même
+		for eq, t := range vusEq {
+			g.noterRecue(eq, t, maintenant)
 		}
 		g.mu.Unlock()
 		if g.opt.ApresMetriques != nil {

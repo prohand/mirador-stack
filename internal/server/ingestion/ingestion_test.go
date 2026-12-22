@@ -737,3 +737,27 @@ func TestPlacesSepareesParType(t *testing.T) {
 	}
 	b.g.places.Rendre()
 }
+
+// Rattrapage après une coupure : un lot d'arriéré ne fait pas passer la
+// machine pour à jour (revue du 22/12, SPEC § 285).
+func TestArriereNeRajeunitPas(t *testing.T) {
+	g := &Ingestion{recuesNom: map[string]int64{}}
+	m := time.Unix(1_800_000_000, 0)
+	noter := func(age time.Duration) int64 {
+		g.noterRecue("pc", m.Add(-age).UnixMilli(), m)
+		return m.Unix() - g.recuesNom["pc"]
+	}
+	if d := noter(8 * time.Hour); d != 8*3600 {
+		t.Errorf("premier lot vieux de 8 h : vue il y a %d s", d)
+	}
+	if d := noter(30 * time.Second); d != 0 {
+		t.Errorf("lot récent : vue il y a %d s", d)
+	}
+	if d := noter(7 * time.Hour); d != 0 {
+		t.Errorf("arriéré après un lot récent : vue il y a %d s, recul", d)
+	}
+	m = m.Add(6 * time.Minute)
+	if d := noter(6 * time.Hour); d != 360 {
+		t.Errorf("arriéré 6 min plus tard : vue il y a %d s, 360 attendu", d)
+	}
+}

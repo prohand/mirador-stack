@@ -76,6 +76,23 @@ func TestAbsenceDeDonnees(t *testing.T) {
 		}
 	})
 
+	// Machine muette, puis exclue de la règle (« sauf ») : son alerte se
+	// ferme au tour suivant (revue du 22/12, SPEC § 285).
+	t.Run("exclue", func(t *testing.T) {
+		m, eval := essai(t, AbsenceGarder)
+		eval(t0.Add(10 * time.Minute))
+		eval(silence.Add(time.Hour))
+		if err := ReglerSauf(ctx, m.opt.DB, "ChargeHaute", []string{"a"}, "test", t0); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.Recharger(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if evs := eval(silence.Add(time.Hour + time.Minute)); len(evs) != 1 || evs[0].Type != "fin" {
+			t.Fatalf("exclue : %+v", evs)
+		}
+	})
+
 	t.Run("fermer", func(t *testing.T) {
 		_, eval := essai(t, AbsenceFermer)
 		eval(t0.Add(10 * time.Minute))

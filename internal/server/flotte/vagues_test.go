@@ -127,3 +127,29 @@ func TestVagueEssaiMorte(t *testing.T) {
 		t.Errorf("« Reprendre » doit passer outre : %q", m)
 	}
 }
+
+// Échec d'une version d'avant, que l'agent renvoie encore : il ne compte pas
+// pour la version en cours de déploiement (revue du 22/12, SPEC § 285).
+func TestEchecDe(t *testing.T) {
+	for _, c := range []struct {
+		echec, version string
+		compte         bool
+	}{
+		{"", "0.7.1", false},
+		{"0.7.0 : le service n'a pas redémarré", "0.7.1", false},
+		{"0.7.1 : le service n'a pas redémarré", "0.7.1", true},
+		{"0.7.1 : x", "v0.7.1", true},
+		{"0.7.10 : x", "0.7.1", false},
+		{"signature refusée", "0.7.1", true},
+	} {
+		if echecDe(c.echec, c.version) != c.compte {
+			t.Errorf("%q pour %s : %v attendu", c.echec, c.version, c.compte)
+		}
+	}
+	d := &Deploiement{Version: "0.7.1", Vagues: []Vague{{Genre: "machine", Valeur: "essai"}}}
+	t0 := time.Unix(1_800_000_000, 0)
+	m := InfoMachine{Nom: "essai", Type: "agent", Statut: "approuvee", Version: "0.6.0", BattementLe: t0.Unix(), MajEchec: "0.7.0 : x"}
+	if e := EtatsVagues(d, []InfoMachine{m}, t0); e[0].Total != 1 || e[0].Echecs != 0 {
+		t.Errorf("vague : %+v", e[0])
+	}
+}

@@ -891,7 +891,9 @@ func (m *Moteur) evaluer(ctx context.Context, r *etatRegle, ts time.Time) ([]Eve
 		}
 		// Sonde ou machine supprimée (ou renommée) : fin tout de suite, sans
 		// « garder » ni attente du retour des données (elles ne reviendront pas).
-		retiree := m.retiree(a.Etiquettes)
+		// Pareil pour une machine que la règle ne surveille plus (« sauf ») :
+		// muette, son alerte restait ouverte (revue du 22/12, SPEC § 285).
+		retiree := m.retiree(a.Etiquettes) || exclue(a.Etiquettes.Get("instance"), sauf, cibles)
 		if a.Etat == Active && !retiree && ts.Sub(a.vueLe) < time.Duration(r.def.Garder) {
 			continue // « garder » : encore active un moment
 		}

@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -201,6 +202,22 @@ func lancerVague(ctx context.Context, db *sql.DB, d *Deploiement, i int, qui str
 	return nil
 }
 
+// reVersionEchec : version au début d'un échec (« 0.7.0 : raison »).
+var reVersionEchec = regexp.MustCompile(`^v?(\d+\.\d+\.\d+\S*) : `)
+
+// echecDe : l'échec annoncé par l'agent compte-t-il pour cette version ?
+// L'agent garde et renvoie son dernier échec : celui d'une version
+// d'avant mettait le déploiement de la version corrigée en pause dès la
+// première minute (revue du 22/12, SPEC § 285). Un échec sans version
+// (« signature refusée ») compte toujours.
+func echecDe(echec, version string) bool {
+	if echec == "" {
+		return false
+	}
+	v := reVersionEchec.FindStringSubmatch(echec)
+	return v == nil || v[1] == strings.TrimPrefix(version, "v")
+}
+
 // EtatsVagues : avancement de chaque vague.
 func EtatsVagues(d *Deploiement, ms []InfoMachine, t time.Time) []EtatVague {
 	out := make([]EtatVague, len(d.Vagues))
@@ -217,7 +234,7 @@ func EtatsVagues(d *Deploiement, ms []InfoMachine, t time.Time) []EtatVague {
 				if t.Sub(time.Unix(m.BattementLe, 0)) <= muetteVague {
 					e.Repondent++
 				}
-			case m.MajEchec != "":
+			case echecDe(m.MajEchec, d.Version):
 				e.Echecs++
 			case t.Sub(time.Unix(m.BattementLe, 0)) > muetteVague:
 				e.Muettes++

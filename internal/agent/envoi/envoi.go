@@ -126,12 +126,19 @@ func (e *Expediteur) Attendre(delai time.Duration) bool {
 // erreurDefinitive : le serveur refuse ce lot pour toujours (inutile de réessayer).
 var erreurDefinitive = errors.New("lot refusé par le serveur")
 
+// recentToutesLes : pendant un rattrapage, écart entre deux envois du lot
+// le plus récent. Moins que le plus petit délai d'« agent muet » (1 min).
+const recentToutesLes = 20 * time.Second
+
 // Tourner envoie les lots jusqu'à l'arrêt du contexte.
 //
 // Ordre : du plus ancien au plus récent, sauf au début d'une reprise
 // (après un échec) : le lot le plus récent part d'abord, puis l'arriéré
 // (revue du 29/11, A1 : la machine est vue tout de suite, l'alerte
-// « agent muet » se ferme sans attendre la fin du rattrapage).
+// « agent muet » se ferme sans attendre la fin du rattrapage). Un long
+// rattrapage dure plusieurs minutes : le plus récent repasse devant toutes
+// les 20 s, sinon la machine redevenait « muette » en cours de route
+// (revue du 22/12, SPEC § 285).
 func (e *Expediteur) Tourner(ctx context.Context) {
 	e.lance.Store(true)
 	defer e.finUnie.Do(func() { close(e.fini) })
@@ -142,14 +149,15 @@ func (e *Expediteur) Tourner(ctx context.Context) {
 	// recentDabord : un envoi a échoué ; le prochain essai prend le lot
 	// le plus récent.
 	recentDabord := false
+	var dernierRecent time.Time // dernier passage du lot le plus récent
 	var renouv Renouveleur
 	for {
 		if ctx.Err() != nil {
 			return
 		}
 		var lot []byte
-		if recentDabord {
-			lot = e.file.Dernier()
+		if recentDabord || reprise && time.Since(dernierRecent) >= recentToutesLes {
+			lot, dernierRecent = e.file.Dernier(), time.Now()
 		} else {
 			lot = e.file.Premier()
 		}
