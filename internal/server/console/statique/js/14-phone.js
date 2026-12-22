@@ -32,7 +32,38 @@
 // à défilement (.defile), sauf les tableaux-formulaires, les matrices et
 // ceux marqués data-sans-cartes (audit d'affichage du 19/11 : sur téléphone,
 // ces tableaux écrasaient leurs colonnes).
+//
+// Cartes serrées (SPEC § 287), pour tous sauf ceux qui ont leur propre mise
+// en page (PROPRE) : le nom et l'état sur la première ligne, les valeurs à la
+// suite dessous, les cases vides cachées. Une colonne d'état se marque
+// data-etat sur son titre ; une case sans intérêt (« 0 ») se marque data-rien.
 (function () {
+  var PROPRE = ".table-alertes, .tab-so, .tab-ct, .table-audit, .parc, .table-attente, .table-comptes";
+  // Case sans rien à lire : « », « — », « — · — ».
+  function vide(c) { return !/[^\s—·]/.test(c.textContent) && !c.querySelector("input, select, button, a, svg, i, img"); }
+  // Case qui ne contient qu'une pastille (gravité, état).
+  function pastilleSeule(c) { var e = c.children; return e.length === 1 && e[0].classList.contains("pastille") && e[0].textContent.trim() === c.textContent.trim(); }
+  // Première ligne de la carte : case à cocher, titre, état. Le titre est la
+  // première case, ou la suivante si elle ne porte qu'une pastille ou une case à cocher.
+  // Une pastille suivie d'un champ à remplir reste le titre (« Critique » : réglages).
+  function placer(ligne, tete) {
+    if (ligne.hasAttribute("data-placee")) { return; }
+    ligne.setAttribute("data-placee", "");
+    var titre = false;
+    Array.prototype.forEach.call(ligne.cells, function (c, i) {
+      var place = "";
+      if (!titre && !c.textContent.trim() && c.querySelector("input[type=checkbox]")) { place = "choix"; }
+      else if (!titre && pastilleSeule(c) && ligne.cells[i + 1] && !ligne.cells[i + 1].querySelector("select, input:not([type=checkbox])")) { place = "etat"; }
+      else if (!titre) { place = "titre"; titre = true; }
+      else if (c.querySelector(":scope > .menu-action, :scope > .valeur-carte > .menu-action")) { place = "menu"; }
+      else if (tete.cells[i] && tete.cells[i].hasAttribute("data-etat") && !c.hasAttribute("data-long") && !c.querySelector(".frise-tache, .btn-erreur")) { place = "etat"; }
+      else if (c.hasAttribute("data-rien") || vide(c)) { place = "vide"; }
+      if (place) { c.setAttribute("data-place", place); }
+      if (place === "titre" && c.textContent.trim().length <= 36) { c.setAttribute("data-court", ""); }
+      // Un retour à la ligne caché sur téléphone laisse au moins une espace.
+      c.querySelectorAll(":scope > br, :scope > .valeur-carte > br").forEach(function (b) { b.after(" "); });
+    });
+  }
   var AUTO = ".defile > table:not([data-cartes]):not([data-sans-cartes]):not(.formulaire):not(.matrice):not(.logs-groupes)";
   function etiqueter() {
     document.querySelectorAll(AUTO).forEach(function (t) {
@@ -45,6 +76,8 @@
     document.querySelectorAll("table[data-cartes]").forEach(function (t) {
       var tete = t.tHead && t.tHead.rows[0];
       if (!tete) { return; }
+      if (!t.getAttribute("data-cartes") && !t.matches(PROPRE)) { t.setAttribute("data-cartes", "serrees"); }
+      var serrees = t.getAttribute("data-cartes") === "serrees" && !t.matches(PROPRE);
       var noms = Array.prototype.map.call(tete.cells, function (th) { return th.textContent.trim(); });
       Array.prototype.forEach.call(t.tBodies, function (corps) {
         Array.prototype.forEach.call(corps.rows, function (ligne) {
@@ -52,7 +85,7 @@
             if (!c.hasAttribute("data-label")) { c.setAttribute("data-label", noms[i] || ""); }
             // Texte long (phrase de l'audit, résumé…) : titre au-dessus,
             // texte sur toute la largeur, au lieu d'une colonne étroite.
-            if (i > 0 && c.textContent.trim().length > 36) { c.setAttribute("data-long", ""); }
+            if (i > 0 && c.textContent.trim().length > 36 && !c.querySelector(".menu-action")) { c.setAttribute("data-long", ""); }
             // Plusieurs morceaux (texte + pastille, texte + lien) : regroupés
             // dans un seul bloc aligné à droite, sinon la carte les écarte
             // aux deux bords (« 0.5.0 ……… Mise à jour en échec »).
@@ -64,6 +97,7 @@
               c.setAttribute("data-groupe", "");
             }
           });
+          if (serrees && !ligne.querySelector(":scope > td[colspan]")) { placer(ligne, tete); }
         });
       });
       t.classList.add("en-cartes");

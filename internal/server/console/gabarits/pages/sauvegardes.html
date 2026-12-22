@@ -47,7 +47,7 @@
 {{template "code2fa"}}<button>{{t "Enregistrer"}}</button></div>{{end}}
 </form>
 
-<section class="carte"><h2>{{t "Historique"}}</h2>{{if $d.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Origine"}}</th><th>{{t "État"}}</th><th class="nombre">{{t "Taille"}}</th><th>{{t "Destinations"}}</th><th>{{t "Erreur"}}</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>
+<section class="carte"><h2>{{t "Historique"}}</h2>{{if $d.Historique}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Origine"}}</th><th data-etat>{{t "État"}}</th><th class="nombre">{{t "Taille"}}</th><th>{{t "Destinations"}}</th><th>{{t "Erreur"}}</th>{{if .Admin}}<th></th>{{end}}</tr></thead><tbody>
 {{range $d.Historique}}<tr><td class="sans-coupure">{{dateS .DemandeeLe}}</td><td>{{t (motTechnique .Origine)}}</td><td><span class="pastille {{if egal .Statut "ok"}}ok{{else if egal .Statut "echec"}}erreur{{end}}">{{t (motTechnique .Statut)}}</span></td><td class="nombre">{{if .Taille}}{{taille .Taille}}{{end}}</td><td>{{t .Destinations}}</td><td>{{if .Erreur}}<span class="erreur-texte">{{t .Erreur}}</span>{{end}}</td>{{if $.Admin}}<td>{{with index $d.ATelecharger .Fichier}}<a class="pastille" href="/settings/backups/download/{{.}}" download title="{{t "Archive chiffrée : il faut la clé des secrets pour la restaurer"}}">{{t "Télécharger"}}</a>{{end}}</td>{{end}}</tr>{{end}}
 </tbody></table></div>{{else}}{{template "vide" (t "Aucune sauvegarde.")}}{{end}}
 <p class="aide"><small class="aide">{{t "Restaurer une sauvegarde :"}} <em>{{t "docs/sauvegarde-restauration.md"}}</em>.</small></p></section>

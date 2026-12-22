@@ -8,7 +8,7 @@
   <button class="secondaire">{{t "Filtrer"}}</button>{{if or $d.Filtre.Canal $d.Filtre.Statut}} <a href="/deliveries">{{t "Effacer"}}</a>{{end}}
 </form>
 {{if $d.Envois}}<p class="sous">{{if and $d.PremierePage $d.Plein}}{{tf "Les %d derniers envois, du plus récent au plus ancien." $d.ParPage}}{{else if $d.PremierePage}}{{len $d.Envois}} {{accord (len $d.Envois) "envoi(s)"}}{{t ", du plus récent au plus ancien."}}{{else}}{{tf "%d envois par page, du plus récent au plus ancien." $d.ParPage}}{{end}}</p>
-<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Canal"}}</th><th>{{t "Type"}}</th><th>{{t "Gravité"}}</th><th>{{t "Alertes"}}</th><th>{{t "Statut"}}</th><th>{{t "Durée"}}</th><th>{{t "Message"}}</th></tr></thead><tbody>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Quand"}}</th><th>{{t "Canal"}}</th><th>{{t "Type"}}</th><th data-etat>{{t "Gravité"}}</th><th>{{t "Alertes"}}</th><th data-etat>{{t "Statut"}}</th><th>{{t "Durée"}}</th><th>{{t "Message"}}</th></tr></thead><tbody>
 {{range $d.Envois}}<tr><td>{{date .Le}}</td><td>{{motTechnique .Canal}}{{if .Secours}} <span class="pastille attention">{{t "Secours"}}</span>{{end}}</td><td>{{motTechnique .Type}}</td><td>{{template "gravite" .Gravite}}</td><td class="nombre">{{.Nb}}</td>
 <td><span class="pastille {{if egal .Statut "ok"}}ok{{else if egal .Statut "echec"}}erreur{{else}}info{{end}}">{{t (majuscule .Statut)}}</span>{{if .Erreur}}<br><small>{{t .Erreur}}</small>{{end}}</td>
 <td>{{duree .Duree}}</td><td>{{if .AvecTexte}}<a href="/deliveries/{{.ID}}" data-panneau>{{t "Voir"}}</a>{{else}}<span class="doux">—</span>{{end}}</td></tr>{{end}}

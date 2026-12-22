@@ -1271,10 +1271,40 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   table.en-cartes td.sans-coupure, table.en-cartes .pastille { white-space: normal; }
   table.en-cartes .valeur-carte { max-width: 100%; }
   .defile:has(> table.en-cartes) { overflow-x: visible; }
-  /* Cartes serrées (longues listes : règles) : les valeurs à la suite, sur une ou deux lignes. */
-  table.en-cartes[data-cartes="serrees"] > tbody > tr > td { display: inline-flex; min-height: 0; margin-right: 12px; gap: 5px; font-size: 13px; }
-  table.en-cartes[data-cartes="serrees"] > tbody > tr > td:first-child { display: block; margin-right: 0; }
+  /* Cartes serrées (SPEC § 287) : nom et état sur la première ligne, valeurs à la suite
+     dessous ; 14-phone.js pose data-place (choix, titre, etat, menu, vide). */
+  table.en-cartes[data-cartes="serrees"] > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; margin: 0 0 6px; padding: 8px 12px; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr:has(> td[colspan]) { display: block; margin: 6px 0; padding: 0; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr[hidden] { display: none; }
+  table.en-cartes[data-cartes="serrees"]:not(.tab-ct) > tbody > tr:not(:has(> td[colspan]))::before { content: ""; order: 1; flex: 0 0 100%; height: 0; margin-top: -3px; } /* fin de la première ligne */
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td { order: 2; display: inline-flex; align-items: baseline; min-width: 0; min-height: 0; margin: 0; padding: 0; gap: 5px; font-size: 13px; text-align: left; }
   table.en-cartes[data-cartes="serrees"] > tbody > tr > td::before { max-width: none; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-long] { display: block; flex: 1 1 100%; margin: 0; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-long]::before { display: inline; margin-right: 5px; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-long] > .valeur-carte { display: inline; }
+  table.en-cartes[data-cartes="serrees"] .valeur-carte { justify-content: flex-start; }
+  table.en-cartes[data-cartes="serrees"] .valeur-carte > br, table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="titre"][data-court] > br { display: none; }
+  .carte > .defile table.en-cartes[data-cartes="serrees"] > tbody > tr > td:first-child, .groupe-regles > details.autres-regles table.en-cartes > tbody > tr > td:first-child { padding: 0; }
+  /* Détail par VM : une ligne chacune, un long message d'erreur passe dessous. */
+  table.en-cartes .table-vms, table.en-cartes .table-vms tbody { display: block; } table.en-cartes .table-vms tr { display: flex; flex-wrap: wrap; align-items: center; }
+  table.en-cartes .table-vms td { padding: 3px 10px 3px 0; overflow-wrap: anywhere; } table.en-cartes .table-vms td:nth-child(2) { flex: 1 1 6em; } table.en-cartes .table-vms .pastille { white-space: nowrap; }
+  table.en-cartes[data-cartes="serrees"] details.modifier-tache:not([open]) { display: inline-block; margin-right: 6px; }
+  /* Formulaire ouvert dans une carte : jamais plus large que la carte. */
+  table.en-cartes details:is(.modifier-tache, .actions-compte, .ipam-nom)[open] { width: 100%; min-width: 0; margin-left: 0; }
+  table.en-cartes > tbody > tr > td:has(details:is(.modifier-tache, .actions-compte, .ipam-nom)[open]) { flex: 1 1 100%; }
+  table.en-cartes details[open] > form, table.en-cartes .modifier-boite { max-width: 100%; box-sizing: border-box; }
+  table.en-cartes details[open] :is(input, select) { max-width: 100%; box-sizing: border-box; }
+  table.en-cartes[data-cartes="serrees"] .frise-tache { display: inline-flex; vertical-align: middle; margin: 0 0 0 4px; }
+  table.en-cartes[data-cartes="serrees"] .btn-erreur { margin: 2px 0; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td:has(> .barres-jours) { flex: 1 1 100%; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td:has(> .barres-jours)::before, table.en-cartes[data-cartes="serrees"] .budget { display: none; } /* bande des jours seule ; marge : le chiffre suffit */
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td.dispo-objectif { order: 3; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place]::before { content: none; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="choix"] { order: 0; flex: none; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="titre"] { order: 0; display: block; flex: 1 1 50%; font-size: 15px; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="etat"] { order: 0; flex: none; align-self: flex-start; max-width: 60%; margin-left: auto; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="menu"] { order: 0; flex: none; align-self: flex-start; margin: -4px -6px -4px 0; }
+  table.en-cartes[data-cartes="serrees"] > tbody > tr > td[data-place="vide"] { display: none; }
   /* Courbes : seulement « −7 j » et « agrandir » (les exports restent sur grand écran). */
   .outils-courbe .outil-courbe:nth-child(n+3) { display: none; }
   /* Alertes : le texte de l'alerte prend toute la largeur. */
@@ -2349,13 +2379,16 @@ h3.collecte-sous { margin: 4px 0 -4px; font-size: 13px; color: var(--doux); font
 /* Téléphone : le tableau devient une carte par équipement. */
 @media (max-width: 760px) {
   table.collecte-tab thead { display: none; }
-  table.collecte-tab, table.collecte-tab tbody, table.collecte-tab tr { display: block; }
-  table.collecte-tab tr { border-bottom: 1px solid var(--bord); padding: 6px 0; }
+  table.collecte-tab, table.collecte-tab tbody { display: block; }
+  /* Méthodes à la suite (SPEC § 287) ; une méthode impossible (« — ») est cachée. */
+  table.collecte-tab tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; border-bottom: 1px solid var(--bord); padding: 10px 12px; }
+  table.collecte-tab tr[hidden] { display: none; }
   table.collecte-tab tbody tr:last-child { border-bottom: 0; }
-  table.collecte-tab td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; padding: 5px 12px; }
+  table.collecte-tab td { display: flex; align-items: center; gap: 6px; border: 0; padding: 0; text-align: left; }
   table.collecte-tab td[data-titre]::before { content: attr(data-titre); color: var(--pale); font-size: 12.5px; }
-  table.collecte-tab td.collecte-action { width: auto; justify-content: flex-end; }
-  .collecte-c { text-align: right; }
+  table.collecte-tab td.collecte-nom { flex: 1 1 100%; }
+  table.collecte-tab td[data-titre]:has(> .doux:only-child) { display: none; }
+  table.collecte-tab td.collecte-action { width: auto; margin-left: auto; }
 }
 
 /* Écoute syslog du collecteur : une interface à choisir (retour du 22/11). */
@@ -5318,6 +5351,7 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .menu-action-boite { max-width: calc(100vw - 32px); box-sizing: border-box; }
   .menu-action-boite input[type=file] { max-width: 100%; }
   .sr-menu-export .menu-action-boite { left: auto; right: 0; }
+  table.en-cartes[data-cartes="serrees"] td[data-place="menu"] .menu-action-boite { left: auto; right: 0; } /* « ⋯ » à droite : s'ouvre vers la gauche */
 }
 @media (max-width: 700px) {
   .logs-barre-vue { position: relative; }
