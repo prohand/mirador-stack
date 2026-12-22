@@ -21174,7 +21174,7 @@ valeur actuelle, et une machine muette ne doit pas disparaître sans un mot.
 Docker, réglages exclus). Démo sur ordinateur et téléphone : page ouverte
 12 min, serveur coupé puis revenu, session finie ; aucune erreur JavaScript.
 
-## 283. Réglages › Fonctions : tout activer au même endroit (22/12) **[À valider]**
+## 283. Réglages › Fonctions : tout activer au même endroit (22/12) **[Validé le 22/12]**
 
 Demande du 22/12 : « Il y a des trucs à activer dans interfaces et d'autres
 ailleurs, il faudrait harmoniser ». Les failles (CVE), coupées par défaut,

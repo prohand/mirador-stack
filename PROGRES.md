@@ -4369,7 +4369,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   de plus seulement s'il y a une machine muette, rien côté agent. Objectifs
   inchangés ✅.
 
-## Réglages › Fonctions (SPEC § 283) **[À valider]**
+## Réglages › Fonctions (SPEC § 283) **[Validé le 22/12]**
 
 - Demandé le 22/12 : tout ce qui s'active ou se coupe est sur une seule
   page, avec ce qui sort du serveur écrit sur chaque ligne. Choix en place
