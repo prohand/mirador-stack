@@ -5277,3 +5277,8 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 
 /* Alerte ouverte depuis longtemps (SPEC § 281) */
 .alerte-longue { margin: 0 0 14px; padding: 9px 13px; border-left: 3px solid var(--attention); background: var(--carte); border-radius: 8px; font-size: 13.5px; }
+
+/* Âge de ce qui est affiché (SPEC § 282) */
+.age-page { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; margin: 0 0 12px; font-size: 13px; color: var(--doux); }
+.age-page.fige { padding: 9px 13px; border: 1px solid var(--attention-trait); border-radius: 8px; color: var(--attention); background: var(--attention-fond); }
+.age-page a[hidden] { display: none; }

@@ -21134,3 +21134,42 @@ téléphone, aucune erreur JavaScript.
 - Vrai défaut derrière : une lecture ratée de l'historique donnait « à
   l'instant » pour toujours. La machine est maintenant relue au tour suivant
   (10 min), 3 essais au plus. `TestHistoriqueRate`.
+
+## 282. Âge des données (22/12) **[Validé le 22/12]**
+
+Premier des points visuels. Une valeur ancienne ne doit pas passer pour une
+valeur actuelle, et une machine muette ne doit pas disparaître sans un mot.
+
+### 282.1 Ce qui change
+- **Page d'une machine muette** : une ligne sous le titre dit depuis quand
+  il n'y a plus de données et de quand date ce qui reste affiché.
+- **Conteneurs** : les machines Docker muettes sont nommées (« Conteneurs
+  inconnus sur 1 machine muette »). Avant, leurs conteneurs disparaissaient
+  et la page pouvait dire « Tous les conteneurs vont bien ».
+- **Inventaire** : une machine muette depuis plus de 2 h en disparaissait.
+  Elle reste, avec ses dernières valeurs connues (7 jours) et leur âge.
+- **Page restée ouverte** : après 10 min, « Page affichée il y a 12 min.
+  Recharger », sur les pages de mesures qui ne se rechargent pas seules.
+- **Serveur qui ne répond plus** (près d'une minute) : « Affichage figé
+  depuis … ». **Session terminée** : c'est dit, avec le lien pour revenir.
+
+### 282.2 Choix
+- Rien n'est rechargé d'office : une recherche ou une saisie serait perdue.
+  Formulaire commencé : la ligne « Recharger » ne vient plus.
+- Pages de Réglages, Règles et comptes : pas concernées par les 10 min.
+- « Muette » garde son sens : plus de 5 min sans données.
+
+### 282.3 Coût et menaces
+- Aucune requête de plus tant que toutes les machines répondent. Sinon une
+  requête par page (Conteneurs, Inventaire), pour les machines muettes
+  seulement, 100 au plus. Pas de migration, rien côté agent.
+- Navigateur : aucune demande de plus au serveur, la ligne se sert de la
+  mise à jour du menu, déjà faite toutes les 30 s.
+- Compte limité : ses machines seulement (même liste filtrée). Noms de
+  machines protégés dans la requête et à l'affichage ; textes posés par
+  `textContent`.
+
+### 282.4 Tests
+`TestAgeDesDonnees` (machine nommée, dernières valeurs, filtre, machine sans
+Docker, réglages exclus). Démo sur ordinateur et téléphone : page ouverte
+12 min, serveur coupé puis revenu, session finie ; aucune erreur JavaScript.

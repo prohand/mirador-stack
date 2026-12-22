@@ -354,6 +354,9 @@ func fonctionsFR() template.FuncMap {
 			return t.In(fuseau.Load()).Format(formatDate)
 		},
 		"depuisS": func(s int64) string { return depuis(s * 1000) },
+		// pageDatee : page de mesures ou d'états, qui vieillit si elle reste
+		// ouverte (SPEC § 282, js/03-auto-refresh.js) ; pas les réglages.
+		"pageDatee": func(menu string) bool { return pagesDatees[menu] },
 		// premiereLigne : début d'un texte libre (résumé des notes d'une
 		// machine, SPEC § 248.1), 80 caractères au plus.
 		"premiereLigne": premiereLigne,

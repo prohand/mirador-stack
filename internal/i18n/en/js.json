@@ -226,5 +226,11 @@
   "pays : %d": "countries: %d",
   "aucune": "none",
   "Plus d'actions": "More actions",
-  "tableau": "table"
+  "tableau": "table",
+  "Affichage figé depuis %s : le serveur ne répond pas. Nouvel essai toutes les 30 s.": "Display frozen for %s: the server is not responding. Retrying every 30 s.",
+  "Page affichée il y a %s.": "Page loaded %s ago.",
+  "Recharger": "Reload",
+  "Se reconnecter": "Sign in again",
+  "Session terminée : l'affichage ne se met plus à jour.": "Session ended: the display no longer updates.",
+  "j": "d"
 }

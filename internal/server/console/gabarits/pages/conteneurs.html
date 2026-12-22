@@ -5,7 +5,8 @@ détail en info-bulle ; lignes compactes sur téléphone. */}}<div class="titre-
 {{else}}
 {{if $d.Problemes}}<div class="bandeau-accueil erreur"><span class="puce rouge" aria-hidden="true"><svg class="icone"><use href="#i-attention"></use></svg></span><div class="d"><h2>{{len $d.Problemes}} {{accord (len $d.Problemes) "conteneur(s) à regarder"}}</h2>
 <p>{{range $i, $l := $d.Problemes}}{{if $i}} · {{end}}<a href="{{$l.Lien}}"><b>{{$l.Nom}}</b></a>{{/* détail masqué au téléphone (SPEC § 252.2) : il est dans la liste */}}<span class="masque-tel"> ({{$l.Machine}}){{t " :"}} {{$l.RaisonL langue}}{{with $l.ProblemeDepuis}}, {{.}}{{end}}</span>{{end}}</p></div></div>
-{{else}}<div class="bandeau-accueil ok"><span class="puce vert" aria-hidden="true"><svg class="icone"><use href="#i-ok"></use></svg></span><div class="d"><h2>{{t "Tous les conteneurs vont bien"}}</h2><p>{{t "aucun non sain, aucun arrêté à tort"}}</p></div></div>{{end}}
+{{else if not $d.Muettes}}<div class="bandeau-accueil ok"><span class="puce vert" aria-hidden="true"><svg class="icone"><use href="#i-ok"></use></svg></span><div class="d"><h2>{{t "Tous les conteneurs vont bien"}}</h2><p>{{t "aucun non sain, aucun arrêté à tort"}}</p></div></div>{{end}}
+{{with $d.Muettes}}<p class="message attention donnees-muettes">{{tf "Conteneurs inconnus sur %d machine(s) muette(s) :" (len .)}} {{template "noms-muettes" .}}</p>{{end}}
 <div class="kpis kpis-ct en-puces">{{range $d.Cases}}<a class="kpi{{if .Classe}} kpi-{{.Classe}}{{end}}" href="{{.Lien}}" title="{{.Texte}}"><div class="kpi-tete">{{.Titre}}</div><div class="kpi-valeur">{{.Valeur}}{{if .Sur}}<span> / {{.Sur}}</span>{{end}}</div><div class="kpi-bas">{{.Texte}}</div></a>{{end}}</div>
 <div class="barre-ct" data-filtres-ct data-filtre-depart="{{$d.Filtre}}">
 <input type="search" data-chercher-ct placeholder="{{t "Chercher : nom, image, projet, machine…"}}" aria-label="{{t "Chercher un conteneur"}}" autocomplete="off">

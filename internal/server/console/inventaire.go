@@ -114,8 +114,9 @@ func inventaireDe(ech []alertes.Echantillon, coeurs int, l i18n.Langue) *inventa
 type donneesInventaire struct {
 	Lignes      []inventaireMachine
 	Recherche   string
-	SansInfo    []string // machines à agent sans inventaire (agent ancien, Windows…)
-	Modeles     int      // modèles différents
+	Muettes     map[string]int64 // muettes : dernière donnée (SPEC § 282)
+	SansInfo    []string         // machines à agent sans inventaire (agent ancien, Windows…)
+	Modeles     int              // modèles différents
 	Systemes    []compteTexte
 	NbAvecInfos int
 	// Garantie et fin de support (SPEC § 280) ; vides si le module est décoché.
@@ -152,6 +153,19 @@ func (c *Console) inventaireParc(ctx context.Context, t time.Time, l i18n.Langue
 			}
 		}
 	}
+	// Muette depuis plus longtemps : ses dernières valeurs connues (7 jours,
+	// SPEC § 282) ; avant, elle disparaissait de l'inventaire.
+	var anciennes []machineMuette
+	for _, m := range c.muettes(ctx, t) {
+		if inv := par[m.Nom]; inv != nil && !inv.vu {
+			anciennes = append(anciennes, m)
+		}
+	}
+	for _, e := range c.dernieresDe(ctx, anciennes, metriquesInventaire, t) {
+		if inv := par[e.Etiquettes.Get("instance")]; inv != nil {
+			remplirInventaire(inv, e, l)
+		}
+	}
 	if ech, err := c.instant(ctx, `count by (instance) (last_over_time(node_cpu_seconds_total{mode="idle"}[2h]))`, t); err == nil {
 		for _, e := range ech {
 			if inv := par[e.Etiquettes.Get("instance")]; inv != nil {
@@ -177,6 +191,10 @@ func (c *Console) pageInventaire(q *req) {
 	lignes, sans := c.inventaireParc(q.r.Context(), q.t, q.l)
 	d := donneesInventaire{Recherche: strings.TrimSpace(q.r.URL.Query().Get("q")), SansInfo: sans, NbAvecInfos: len(lignes),
 		Echeances: c.echeances(q.r.Context(), q.l, "", q.t)}
+	d.Muettes = map[string]int64{}
+	for _, m := range c.muettes(q.r.Context(), q.t) {
+		d.Muettes[m.Nom] = m.VuLe
+	}
 	d.APrevoir = echeancesAPrevoir(d.Echeances, (*echeanceMachine).aPrevoir)
 	if len(d.Recherche) > 63 {
 		d.Recherche = d.Recherche[:63]
