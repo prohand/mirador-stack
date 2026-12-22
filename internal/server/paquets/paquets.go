@@ -49,6 +49,10 @@ const pasHistorique = 30 * time.Minute
 // démarrage sur un grand parc : 20 machines × 200 paquets × 336 pas.
 const maxRattrapages = 20
 
+// maxRates : lectures ratées de suite avant de dater « à l'instant » : une
+// erreur passagère ne fausse plus la date pour toujours (SPEC § 281.5).
+const maxRates = 3
+
 // Lecteur : requêtes instantanées sur les métriques.
 type Lecteur interface {
 	Instant(ctx context.Context, expr string, t time.Time) ([]alertes.Echantillon, error)
@@ -62,6 +66,8 @@ type Suivi struct {
 	// supprimées ou renommées hors de l'interface). Nil : pas de ménage.
 	Machines func(ctx context.Context) ([]string, error)
 	Journal  *slog.Logger
+	// rates : lectures de l'historique ratées de suite, par machine neuve.
+	rates map[string]int
 }
 
 // Boucle : premier tour une minute après le démarrage (les agents ont eu
@@ -176,11 +182,23 @@ func (s *Suivi) Tour(ctx context.Context, t time.Time) error {
 	// Machines neuves : dates tirées de l'historique (hors transaction :
 	// lecture des métriques, peut prendre un peu de temps).
 	dates := map[string]map[cle]datee{}
+	essais := 0
 	for inst := range vus {
-		if suivis[inst] || len(dates) >= maxRattrapages || (approuvees != nil && !approuvees[inst]) {
+		if suivis[inst] || essais >= maxRattrapages || (approuvees != nil && !approuvees[inst]) {
 			continue
 		}
-		dates[inst] = s.historique(ctx, inst, t)
+		essais++
+		d, ok := s.historique(ctx, inst, t)
+		if !ok {
+			if s.rates == nil {
+				s.rates = map[string]int{}
+			}
+			if s.rates[inst]++; s.rates[inst] < maxRates {
+				continue // relue au prochain tour
+			}
+		}
+		delete(s.rates, inst)
+		dates[inst] = d
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -291,9 +309,8 @@ type datee struct {
 }
 
 // historique : première apparition de chaque paquet d'une machine dans les
-// 7 derniers jours (au pas de 30 min). Lecture ratée : aucune date (les
-// paquets prennent « à l'instant »).
-func (s *Suivi) historique(ctx context.Context, inst string, t time.Time) map[cle]datee {
+// 7 derniers jours (au pas de 30 min). Faux : lecture ratée.
+func (s *Suivi) historique(ctx context.Context, inst string, t time.Time) (map[cle]datee, bool) {
 	out := map[cle]datee{}
 	expr := fmt.Sprintf(`min by (package, from) (min_over_time(timestamp(apt_upgrade_package{instance=%q})[%s:%s]))`,
 		inst, dureeProm(Historique), dureeProm(pasHistorique))
@@ -302,7 +319,7 @@ func (s *Suivi) historique(ctx context.Context, inst string, t time.Time) map[cl
 		if s.Journal != nil {
 			s.Journal.Warn("paquets en attente : historique", "machine", inst, "erreur", err)
 		}
-		return out
+		return out, false
 	}
 	limite := t.Add(-Historique + pasHistorique).Unix() // au début de l'historique lu
 	for _, e := range ech {
@@ -315,7 +332,7 @@ func (s *Suivi) historique(ctx context.Context, inst string, t time.Time) map[cl
 		}
 		out[cle{e.Etiquettes.Get("package"), e.Etiquettes.Get("from")}] = datee{le: le, auMoins: le <= limite}
 	}
-	return out
+	return out, true
 }
 
 // dureeProm : durée au format PromQL (« 168h », « 30m »).

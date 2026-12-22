@@ -136,6 +136,7 @@ type resumeAlerte struct {
 	// Absente : la machine n'envoie plus rien depuis ce temps (« 26 h »),
 	// l'alerte reste ouverte (SPEC § 46). Vide : données à jour.
 	Absente string
+	Jours   int // jours entiers depuis le début (SPEC § 281)
 }
 
 // separerMasquees : alertes à montrer d'un côté ; de l'autre, celles qui ne
@@ -361,7 +362,7 @@ func (c *Console) alertesEnCours(machine string) []resumeAlerte {
 			continue
 		}
 		r := resumeAlerte{ID: a.ID, Regle: a.Regle, Gravite: a.Gravite, Machine: a.Machine(), Resume: a.Resume,
-			Etat: a.Etat, Depuis: a.Debut.UnixMilli()}
+			Etat: a.Etat, Depuis: a.Debut.UnixMilli(), Jours: joursOuverte(a.Debut, c.maintenant())}
 		if !a.AbsenteDepuis.IsZero() {
 			r.Absente = dureeLisible(c.maintenant().Sub(a.AbsenteDepuis))
 		}

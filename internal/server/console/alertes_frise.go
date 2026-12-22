@@ -161,11 +161,7 @@ func (c *Console) frise(ctx context.Context, lg i18n.Langue, periode string, t t
 	for nom, r := range parRegle {
 		r.Machines = len(machinesRegle[nom])
 		if rg, ok := regles[nom]; ok {
-			if m, lien := modeleDeRegle(rg); m != nil {
-				r.LienRegler, r.Regler = lien, i18n.Tf(lg, "seuils du modèle « %s »", i18n.Message(lg, m.Titre))
-			} else {
-				r.LienRegler, r.Regler = "/rules/edit/"+url.PathEscape(nom), i18n.T(lg, "la règle")
-			}
+			r.LienRegler, r.Regler = lienRegler(lg, rg)
 		}
 		d.Bruyantes = append(d.Bruyantes, *r)
 	}

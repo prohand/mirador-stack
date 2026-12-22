@@ -761,7 +761,7 @@ details.bruyantes > summary h3 { margin: 0; }
 /* --- Prises en charge (SPEC § 30) ---------------------------------------- */
 .prises-alertes { opacity: .85; }
 .prises-alertes td { color: var(--doux); }
-.prises-alertes .resume { display: block; font-size: 12.5px; color: var(--pale); }
+.prises-alertes .resume, .attente-alertes .resume { display: block; font-size: 12.5px; color: var(--pale); }
 /* Âge des données et annotations des courbes (SPEC § 31). */
 .age-donnees { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 500;
   color: var(--ok); background: var(--ok-fond); white-space: nowrap; vertical-align: middle; }
@@ -4045,7 +4045,7 @@ table.table-majsys > tbody > tr.majsys-suite > td { padding: 2px 12px 16px; }
 .majsys-detail table { font-size: 13px; }
 .majsys-cmd { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--bord-doux); font-size: 13px; }
 .majsys-cmd code { background: var(--survol); padding: 4px 8px; border-radius: 6px; overflow-wrap: anywhere; }
-.majsys-long { color: var(--attention); font-weight: 600; }
+.majsys-long, .depuis-longtemps { color: var(--attention); font-weight: 600; }
 
 /* --- Carte du monde du trafic web (SPEC § 242) : même fond que celle des
    flux bloqués, en bleu (des visiteurs, pas des menaces) ; historique
@@ -5274,3 +5274,6 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 .liste-sans-essai li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--bord-doux); }
 .liste-sans-essai li > span { min-width: 0; overflow-wrap: anywhere; }
 .actions-essai details.que-faire:not([open]) { display: inline-block; margin: 2px 0 2px 4px; }
+
+/* Alerte ouverte depuis longtemps (SPEC § 281) */
+.alerte-longue { margin: 0 0 14px; padding: 9px 13px; border-left: 3px solid var(--attention); background: var(--carte); border-radius: 8px; font-size: 13.5px; }

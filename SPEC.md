@@ -21090,3 +21090,47 @@ Demande du 22/12 : « doit être désactivable ».
 `TestEcheancesMachine` (dates trouvées et saisies, refus, renommage, résumé,
 CSV, module décoché), `TestAssistantEtModules` complété. Démo : ordinateur
 et téléphone, aucune erreur JavaScript.
+
+## 281. Alertes ouvertes depuis longtemps (22/12) **[Validé le 22/12]**
+
+Cinquième des améliorations conseillées. Une alerte ouverte depuis des jours
+n'est plus lue, et elle cache la prochaine panne de la même règle.
+
+### 281.1 Ce qui change
+- **Page Alertes**, bloc replié « Ouvertes depuis longtemps » : alertes
+  ouvertes depuis 7 jours ou plus, la plus ancienne d'abord, avec deux liens
+  pour en finir : régler la règle (ou les seuils de son modèle), ne plus
+  alerter pour cette machine. Ancienneté en orange dans la liste du haut.
+- **Page d'une alerte** : même conseil sous le titre.
+- **Vue d'ensemble**, « À regarder » : leur nombre et la plus ancienne.
+- **Résumé de la semaine** : une ligne avec les machines et les règles.
+
+### 281.2 Choix
+- 7 jours, comme les silences longs (§ 224.16). Pas de réglage de plus.
+- Comptées aussi : les alertes prises en charge « jusqu'à la fin de
+  l'alerte », les plus faciles à oublier. Pas comptées : silence,
+  maintenance, prise en charge avec une fin (elles reviennent seules),
+  suites d'une autre panne, conditions en attente.
+- Rien n'est fermé tout seul, aucun envoi en plus en dehors du résumé.
+
+### 281.3 Coût et menaces
+- Calculé sur les alertes déjà en mémoire ; les règles ne sont lues en base
+  que s'il y a une alerte ancienne. Pas de migration, pas de JavaScript.
+  Démo : 5 à 6 ms par page. Rien côté agent.
+- Compte limité : ses machines seulement (mêmes listes filtrées). Lien
+  « ne plus alerter » réservé aux administrateurs ; aucune nouvelle action.
+
+### 281.4 Tests
+`TestAlertesOubliees`, `TestAlertesLongues` (ordre, prise en charge, alerte
+récente, vue d'ensemble, résumé, règle supprimée). Démo : ordinateur et
+téléphone, aucune erreur JavaScript.
+
+### 281.5 Au passage : date des paquets en attente (§ 233)
+- Trouvé en cherchant un échec au hasard de `TestTour` dans les contrôles
+  GitHub : le test écrit 10 jours de mesures d'un coup, et le rangement en
+  blocs de la base de mesures démarrait pendant la lecture. Rangement coupé
+  dans ce test ; un serveur qui reçoit des mesures en continu n'est pas dans
+  ce cas.
+- Vrai défaut derrière : une lecture ratée de l'historique donnait « à
+  l'instant » pour toujours. La machine est maintenant relue au tour suivant
+  (10 min), 3 essais au plus. `TestHistoriqueRate`.

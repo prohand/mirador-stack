@@ -4353,8 +4353,16 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : 5 à 6 ms par page sur la démo, 2 requêtes gardées en cache, rien
   côté agent. Objectifs inchangés ✅.
 - À chaque version : relire les dates de `internal/server/finsupport`.
-- **Ensuite, une par une après validation** : alertes ouvertes depuis
-  longtemps ; puis les points visuels.
+
+## Alertes ouvertes depuis longtemps (SPEC § 281) **[Validé le 22/12]**
+
+- 5e amélioration conseillée : alertes de 7 jours ou plus montrées à part,
+  avec les liens pour en finir ; vue d'ensemble et résumé de la semaine.
+- Mesuré : 5 à 6 ms par page sur la démo, aucune requête de métriques en
+  plus, rien côté agent. Objectifs inchangés ✅.
+- **Ensuite, une par une après validation, les points visuels** : âge des
+  données, graphiques vides expliqués, une seule écriture des durées,
+  tableaux sur téléphone.
 
 ## Prochaine étape
 

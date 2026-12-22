@@ -154,6 +154,7 @@ func (c *Console) texteResume(ctx context.Context, fin time.Time) string {
 	b.WriteString(i18n.Tf(l, "📋 mirador · semaine du %s au %s", debut.In(loc).Format(jour), fin.Add(-time.Minute).In(loc).Format(jour)) + "\n")
 	for _, ligne := range []string{
 		c.ligneResumeAlertes(ctx, debut, fin, l),
+		c.ligneResumeLongues(l),
 		c.ligneResumeDispo(ctx, debut, fin, l),
 		c.ligneResumeDisques(ctx, fin, l),
 		c.ligneResumeTaches(ctx, debut, fin, l),
