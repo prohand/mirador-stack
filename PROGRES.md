@@ -4376,12 +4376,23 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   gardés, rien à migrer.
 - Mesuré sur la démo : 1 ms par page, rien côté agent. Objectifs inchangés ✅.
 
-## Graphiques vides expliqués (SPEC § 284) **[À valider]**
+## Graphiques vides expliqués (SPEC § 284) **[Validé le 22/12]**
 
 - Sous « Aucune donnée », une phrase dit pourquoi : machine muette, période
   trop courte, matériel absent, ou rien à signaler.
 - Mesuré : 20 à 40 µs par graphique vide, rien pour les autres, rien côté
   agent. Objectifs inchangés ✅.
+
+## Revue complète du code (SPEC § 285) **[Validé le 22/12]**
+
+- 42 corrections : alertes et notifications, agent et collecteurs, interface,
+  navigateur et téléphone.
+- Mesuré : mémoire vivante de la base 42 → 22 Mo (essai à 24 000 séries),
+  réception d'un lot 1,13 → 0,80 ms. Serveur entier avec 50 agents : CPU
+  1,28 → 1,20 %, mémoire 217 → 214 Mo. Agent inchangé. Objectifs tenus ✅.
+- À regarder sur le VPS après la prochaine version : ligne « Ramasse-miettes »
+  de la page Santé, avant et après, serveur en marche depuis plus de 24 h.
+- Pas publié : la version en service reste la 0.22.1.
 - **Ensuite, une par une après validation, les points visuels** : une seule
   écriture des durées, tableaux sur téléphone.
 

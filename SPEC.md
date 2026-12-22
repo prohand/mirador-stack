@@ -21219,7 +21219,7 @@ compte en lecture, traductions), tests des modules, de l'IPAM, d'Explorer et
 des failles passés sur la nouvelle page. Démo sur ordinateur et téléphone :
 anciens liens, activer puis couper les failles ; aucune erreur JavaScript.
 
-## 284. Graphiques vides expliqués (22/12) **[À valider]**
+## 284. Graphiques vides expliqués (22/12) **[Validé le 22/12]**
 
 « Aucune donnée » ne disait pas si la machine est éteinte, si la période est
 trop courte, si le matériel manque, ou si tout va bien.
@@ -21260,7 +21260,7 @@ trop courte, si le matériel manque, ou si tout va bien.
 `TestGraphesVidesPerimetre`. Démo sur ordinateur et téléphone, sans erreur
 JavaScript ni débordement.
 
-## 285. Revue complète du code du 22/12 (bugs et optimisation) **[À valider]**
+## 285. Revue complète du code du 22/12 (bugs et optimisation) **[Validé le 22/12]**
 
 Demande : « corrige tous les bugs et optimise le code ». Tout le code a été
 relu (serveur, agent et collecteurs, interface, scripts du navigateur,
@@ -21308,3 +21308,46 @@ performances). Chaque point a été vérifié dans le code avant d'être corrig�
 - Téléphone : trois menus sortaient de l'écran (Exporter, Affichage, Importer).
 - Tri de « Muette depuis 2 h » et « à l'instant » par durée ; double clic sur
   « Copier » ; thème changé pendant un zoom.
+
+### 285.5 Optimisation (serveur)
+- Base des métriques : deux tampons de Prometheus prévus pour des millions
+  de séries, ramenés à notre taille (`StripeSize` 1024, tampon d'écriture
+  64 Kio). Rien ne change sur le disque.
+- Une série déjà connue est retrouvée sans recopier ses étiquettes.
+- Tampons de réception (mesures et logs) réutilisés d'un envoi à l'autre ;
+  étiquettes triées sans réflexion.
+- Liens fermés d'un compte limité : sans expression régulière.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Mémoire vivante, 2 × 12 000 séries, 26 h simulées | 42,5 Mo | 22,4 Mo |
+| Bases vides | 8,7 Mo | 1,1 Mo |
+| Réception d'un lot de 800 séries | 1,13 ms, 657 Ko | 0,80 ms, 347 Ko |
+| Réception de 10 lignes de logs | 72 µs, 148 Ko | 36 µs, 17 Ko |
+| Écriture de 600 séries connues | 44 Ko, 643 allocations | 6 Ko, 47 allocations |
+| Grosse page d'un compte limité (195 Ko) | 19 ms | 3,2 ms |
+
+- Serveur entier, 50 agents, 5 min : CPU 1,28 → 1,20 % d'un cœur, mémoire
+  propre 217 → 214 Mo en moyenne : **presque pareil sur un test court**. Le
+  ramasse-miettes utilise la place qu'on lui laisse (GOMEMLIMIT 230 Mio) ; le
+  gain est de la marge sur un serveur qui tourne longtemps. Écritures : même
+  rythme, 2 Mo écrits plus tôt au départ.
+- Agent : 60 Ko et 694 allocations par cycle, comme avant. Lecture des logs
+  Docker : 937 → 354 ns par ligne.
+
+### 285.6 Menaces
+- Un équipement ou un fichier hostile ne fait plus grossir la mémoire :
+  listes Redfish et vSphere bornées, adresses des erreurs 4xx recopiées sans
+  garder la ligne entière.
+- Compte limité : aucun nom ni lien hors de son périmètre ; les pages
+  refusées l'étaient déjà, on ne les annonce plus.
+- Tampons réutilisés : rien de ce qui est rendu ne pointe dedans (vérifié par
+  un test avec des envois en parallèle). La longueur maximale d'une ligne de
+  logs est gardée.
+
+### 285.7 Tests
+Fichiers `revue_2212_test.go` des paquets touchés (notifications, alertes,
+réception, stockage, interface, agent, collecteurs), tous les tests avec
+`-race`, `make verif`, gosec. Navigateur : graphique vide redemandé, réseau
+coupé, serveur gelé, « Modifier la vue » pendant un rechargement, 4 000 lignes
+en direct, trois menus à 360, 390 et 820 pixels.
