@@ -21591,6 +21591,9 @@ fiches), à l'anglais, au mode compact, aux menus ouverts et aux téléphones de
   adresses » (Ardoise, nuit) lisibles.
 - **Téléphone de 320 px** : plus aucun débordement (Compte, Notifications,
   Olvid, IPAM, Requêtes HTTP, Alertes).
+- **Champs de saisie, la nuit** : bord éclairci dans les 7 thèmes ; 3:1 aussi
+  sur les fonds gris ou colorés (étape en cours des Mises à jour, cartes des
+  Notifications et des Sauvegardes, lignes survolées).
 
 ### 292.2 Améliorations
 - **Menu de gauche** : s'il est plus haut que l'écran, il défile juste assez
@@ -21607,4 +21610,6 @@ fiches), à l'anglais, au mode compact, aux menus ouverts et aux téléphones de
   l'adresse demandée et reste derrière la connexion.
 
 ### 292.4 Tests
-`TestFinitions292`, `TestPageIntrouvableAide`, `TestDeuxPointsTraduits`.
+`TestFinitions292`, `TestPageIntrouvableAide`, `TestDeuxPointsTraduits` ;
+bord des champs vérifié sur six fonds au lieu de trois (`TestContrastesTheme`,
+`TestContrastesApparences`).
