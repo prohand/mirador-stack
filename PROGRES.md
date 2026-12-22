@@ -4346,7 +4346,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : page Sauvegardes en 4 à 5 ms sur la démo, aucune requête de
   plus, rien côté agent. Objectifs inchangés ✅.
 
-## Garantie et fin de support (SPEC § 280) **[À valider]**
+## Garantie et fin de support (SPEC § 280) **[Validé le 22/12]**
 
 - 4e amélioration conseillée : fin de support du système trouvée toute seule,
   garantie saisie, rappels avant la date. Module désactivable.

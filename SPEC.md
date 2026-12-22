@@ -21040,7 +21040,7 @@ aucune commande à distance (CLAUDE.md). Il aide donc à ne pas l'oublier.
 essais gardés, renommage, retrait, audit), `TestLireDateEssai`. Démo :
 prévoir et noter, ordinateur et téléphone, aucune erreur JavaScript.
 
-## 280. Garantie et fin de support (22/12) **[À valider]**
+## 280. Garantie et fin de support (22/12) **[Validé le 22/12]**
 
 Quatrième des améliorations conseillées. Rien ne disait qu'un système ne
 reçoit plus de correctifs, ni qu'une garantie se termine.
