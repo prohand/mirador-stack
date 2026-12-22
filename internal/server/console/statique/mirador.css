@@ -5301,3 +5301,8 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
   .fonction-liens { position: absolute; top: 3px; right: 0; }
   .fonction-liens a { padding: 8px 0; }
 }
+
+/* Graphiques vides expliqués (SPEC § 284) : la raison, sous « Aucune donnée ». */
+[data-courbe].vide { flex-direction: column; gap: 4px; font-style: normal; }
+.raison-vide { display: block; max-width: 60ch; font-style: normal; font-size: 13px; color: var(--doux); }
+p.vide > .raison-vide { margin-top: 4px; }

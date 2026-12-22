@@ -155,9 +155,18 @@ var mettre = function (t) {
       ligne.firstChild.textContent = mettre(T("Pas de données sur la période : %s."), vides.map(function (c) {
         var h = c.querySelector("h2, h3");
         return h ? h.textContent.trim() : "";
-      }).filter(Boolean).join(", "));
+      }).filter(Boolean).join(", ")) + raisonCommune(vides);
     });
     regrouperRangeesVides();
+  }
+  // Même raison pour tous ces panneaux (machine éteinte…) : dite dans la
+  // ligne qui les regroupe (SPEC § 284).
+  function raisonCommune(cartes) {
+    var textes = Array.prototype.map.call(cartes, function (c) {
+      var r = c.querySelector(".raison-vide");
+      return r ? r.textContent : "";
+    });
+    return textes[0] && textes.every(function (t) { return t === textes[0]; }) ? " " + textes[0] : "";
   }
   // Sections dont tous les panneaux sont vides (Températures, Docker sur un
   // VPS) : masquées, et nommées dans une seule ligne en bas de la zone, avec
@@ -192,7 +201,7 @@ var mettre = function (t) {
         ligne.appendChild(bouton);
         zone.appendChild(ligne);
       }
-      ligne.firstChild.textContent = mettre(T("Sections sans données : %s."), noms.join(", "));
+      ligne.firstChild.textContent = mettre(T("Sections sans données : %s."), noms.join(", ")) + raisonCommune(zone.querySelectorAll("details.rangee-vide .panneaux > .carte"));
     });
   }
   function marquerVide(el, vide) {
@@ -516,6 +525,12 @@ var mettre = function (t) {
         if (!d.series || d.series.length === 0) {
           if (el.u) { el.u.destroy(); el.u = null; }
           el.textContent = d.erreur || T("Aucune donnée sur la période");
+          // Pourquoi (SPEC § 284) : écrit par le serveur, dans la langue de la page.
+          if (d.vide) {
+            var raison = document.createElement("small");
+            raison.className = "raison-vide"; raison.textContent = d.vide;
+            el.appendChild(raison);
+          }
           el.classList.add("vide");
           marquerVide(el, true);
           return;

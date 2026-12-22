@@ -24,7 +24,7 @@ type serieTest struct {
 	f   func(k int) float64
 }
 
-func (b *banc) metriquesSimulees(t *testing.T, series []serieTest) {
+func (b *banc) metriquesSimulees(t *testing.T, series []serieTest) *tsdb.DB {
 	t.Helper()
 	db, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
 	if err != nil {
@@ -46,6 +46,7 @@ func (b *banc) metriquesSimulees(t *testing.T, series []serieTest) {
 		t.Fatal(err)
 	}
 	b.c.lecteur = alertes.NouveauLecteur(db, nil)
+	return db
 }
 
 func constante(v float64) func(int) float64 { return func(int) float64 { return v } }

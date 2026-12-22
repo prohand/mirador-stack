@@ -21218,3 +21218,44 @@ ailleurs, il faudrait harmoniser ». Les failles (CVE), coupées par défaut,
 compte en lecture, traductions), tests des modules, de l'IPAM, d'Explorer et
 des failles passés sur la nouvelle page. Démo sur ordinateur et téléphone :
 anciens liens, activer puis couper les failles ; aucune erreur JavaScript.
+
+## 284. Graphiques vides expliqués (22/12) **[À valider]**
+
+« Aucune donnée » ne disait pas si la machine est éteinte, si la période est
+trop courte, si le matériel manque, ou si tout va bien.
+
+### 284.1 Ce qui change
+- Sous « Aucune donnée », une phrase dit pourquoi. Dans l'ordre :
+  - la machine ne répond plus depuis telle date ;
+  - la mesure existe, mais avant la période : date de la dernière, et la
+    période à choisir pour la voir ;
+  - cette machine ne l'envoie pas, d'autres oui ;
+  - aucune machine ne l'envoie, avec ce qu'il faut pour l'avoir (Docker, vrai
+    disque, collecteur SNMP ou UniFi, nœud Proxmox…) ;
+  - les mesures arrivent, mais aucune ne remplit la condition.
+- Listes où « vide » veut dire « tout va bien » (unités en échec) : « Rien à
+  signaler », seulement si les mesures arrivent bien.
+- Ligne « Pas de données sur la période : … » : la raison y est écrite si
+  elle est la même pour tous les panneaux.
+- Pages : tableaux, fiche machine, éditeur, Explorer, volume de logs.
+- Une courbe dont toutes les valeurs sont impossibles à calculer (0/0)
+  montrait un cadre vide sans un mot : elle s'explique aussi.
+
+### 284.2 Choix et coût
+- Cherché seulement quand le résultat est vide : rien de plus pour un
+  graphique qui a des données.
+- Lectures de l'index et d'une seule valeur, jamais de toute la période :
+  20 à 40 µs par graphique vide (2 000 séries sur 25 h). Rien côté agent.
+- Recherche en arrière bornée à 30 jours et à 200 séries, avec les mêmes
+  places et le même délai que les autres lectures de l'interface.
+- Phrase écrite par le serveur, dans la langue du compte.
+
+### 284.3 Menaces
+- Compte limité à un site ou à un groupe : la lecture passe par le même
+  filtre. Une machine hors de son périmètre n'est ni nommée ni devinée.
+- Texte posé sans HTML dans la page.
+
+### 284.4 Tests
+`TestGraphesVides` (chaque raison, 0/0, courbe pleine, pages, anglais),
+`TestGraphesVidesPerimetre`. Démo sur ordinateur et téléphone, sans erreur
+JavaScript ni débordement.

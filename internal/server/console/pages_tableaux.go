@@ -131,6 +131,10 @@ type vuePanneau struct {
 	// CourbeJSON : données déjà calculées (aperçu de l'éditeur : le panneau
 	// n'est pas encore enregistré, Courbe vaut alors « apercu »).
 	CourbeJSON string
+	// Vide : pourquoi ce panneau n'a rien à montrer (SPEC § 284).
+	Vide string
+	// RienASignaler : liste vide, et les mesures arrivent bien.
+	RienASignaler bool
 }
 
 type vueRangee struct {
@@ -552,6 +556,7 @@ func (c *Console) pageTableau(q *req) {
 	dt := donneesTableau{T: t, Installe: installe, Periode: periode, Periodes: periodesProposees, Tableaux: c.listeTableaux(),
 		Variables: vis, Rangees: traduireVues(q.l, c.evaluerTableau(ctx, t, vals, periode, d, q.t, nil)),
 		Liens: liensPeriodes(t.Nom, t, vals, periode)}
+	c.expliquerPanneaux(ctx, q.l, dt.Rangees, vals, d, q.t)
 	for i := range dt.Liens {
 		dt.Liens[i].Texte = q.V(dt.Liens[i].Texte)
 	}
@@ -628,7 +633,9 @@ func (c *Console) evaluerTableauL(ctx context.Context, l i18n.Langue, t *Tableau
 		}
 		seulement = s
 	}
-	return traduireVues(l, c.evaluerTableau(ctx, tt, vals, periode, d, maintenant, seulement))
+	rs := traduireVues(l, c.evaluerTableau(ctx, tt, vals, periode, d, maintenant, seulement))
+	c.expliquerPanneaux(ctx, l, rs, vals, d, maintenant)
+	return rs
 }
 
 // traduireVues : valeurs mises en forme (« 12,5 Gio » → « 12.5 GiB ») et
@@ -676,6 +683,9 @@ type jsonCourbe struct {
 	X      []int64     `json:"x"` // secondes Unix
 	Series []jsonSerie `json:"series"`
 	Erreur string      `json:"erreur,omitempty"`
+	// Vide : pourquoi il n'y a rien à tracer (SPEC § 284), déjà dans la
+	// langue de l'interface.
+	Vide string `json:"vide,omitempty"`
 	// Seuil : seuil du modèle pour la machine affichée (pointillé), SPEC § 29.
 	Seuil *float64 `json:"seuil,omitempty"`
 	// Annotations : alertes et événements de la machine affichée, SPEC § 31.
@@ -738,6 +748,7 @@ func (c *Console) calculerCourbe(ctx context.Context, q *req, p *Panneau, vals m
 	if !horsPerimetre {
 		donnees.Seuil = c.seuilModele(ctx, p.SeuilModele, vals["instance"])
 	}
+	c.expliquerCourbe(ctx, q.l, &donnees, p.Requetes, vals, d, q.t)
 	donnees.Empile = p.Empile
 	// Semaine dernière : même période décalée de 7 jours (une seule courbe).
 	if qv.Get("comparer") == "1" && len(donnees.Series) == 1 && !p.Empile && d <= 7*24*time.Hour {
@@ -843,7 +854,16 @@ func (c *Console) donneesVolumeLogs(q *req) {
 		sel = `mirador_logs_recues_total{job="mirador", instance="` + inst + `"}`
 	}
 	expr := `60 * sum by (instance) (rate(` + sel + `[$__rate_interval]))`
-	ecrireCourbe(q, c.courbe(q.r.Context(), []Requete{{ID: "A", Expr: expr, Legende: "{{instance}}"}}, "lignes/min", map[string]string{}, d, q.t))
+	c.ecrireCourbeSimple(q, Requete{ID: "A", Expr: expr, Legende: "{{instance}}"}, "lignes/min", d)
+}
+
+// ecrireCourbeSimple : JSON d'une seule requête, sans filtre de tableau, avec
+// la raison d'un résultat vide.
+func (c *Console) ecrireCourbeSimple(q *req, rq Requete, unite string, d time.Duration) {
+	ctx, rs := q.r.Context(), []Requete{rq}
+	donnees := c.courbe(ctx, rs, unite, nil, d, q.t)
+	c.expliquerCourbe(ctx, q.l, &donnees, rs, nil, d, q.t)
+	ecrireCourbe(q, donnees)
 }
 
 // courbe : séries alignées sur une même suite d'instants (format uPlot).

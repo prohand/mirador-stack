@@ -947,6 +947,7 @@ func (c *Console) apercuPanneau(q *req, t *Tableau, p *Panneau) *vuePanneau {
 	vp := &vuePanneau{P: p}
 	if p.Type == PanneauCourbe {
 		donnees := c.courbe(q.r.Context(), p.Requetes, p.Unite, vals, d, q.t)
+		c.expliquerCourbe(q.r.Context(), q.l, &donnees, p.Requetes, vals, d, q.t)
 		donnees.Erreur = q.T(donnees.Erreur)
 		b, _ := json.Marshal(donnees)
 		vp.Courbe, vp.CourbeJSON = "apercu", string(b)
@@ -957,5 +958,6 @@ func (c *Console) apercuPanneau(q *req, t *Tableau, p *Panneau) *vuePanneau {
 	}
 	// Valeurs et messages dans la langue de l'interface (SPEC § 159).
 	rs := traduireVues(q.l, []vueRangee{{Panneaux: []vuePanneau{*vp}}})
+	c.expliquerPanneaux(q.r.Context(), q.l, rs, vals, d, q.t)
 	return &rs[0].Panneaux[0]
 }

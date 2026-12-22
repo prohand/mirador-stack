@@ -4375,9 +4375,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   page, avec ce qui sort du serveur écrit sur chaque ligne. Choix en place
   gardés, rien à migrer.
 - Mesuré sur la démo : 1 ms par page, rien côté agent. Objectifs inchangés ✅.
-- **Ensuite, une par une après validation, les points visuels** :
-  graphiques vides expliqués, une seule écriture des durées, tableaux sur
-  téléphone.
+
+## Graphiques vides expliqués (SPEC § 284) **[À valider]**
+
+- Sous « Aucune donnée », une phrase dit pourquoi : machine muette, période
+  trop courte, matériel absent, ou rien à signaler.
+- Mesuré : 20 à 40 µs par graphique vide, rien pour les autres, rien côté
+  agent. Objectifs inchangés ✅.
+- **Ensuite, une par une après validation, les points visuels** : une seule
+  écriture des durées, tableaux sur téléphone.
 
 ## Prochaine étape
 
