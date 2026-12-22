@@ -335,12 +335,12 @@ func (c *Console) pageFlux(q *req) {
 	}
 	switch {
 	case !d.GeoIP:
-		d.CarteVide = q.T("GéoIP désactivée (Réglages › Interface) : pays inconnus")
+		d.CarteVide = q.T("GéoIP désactivée (Réglages › Fonctions) : pays inconnus")
 	case b.Total == 0:
 		d.CarteVide = q.T("aucun flux bloqué sur la période")
 	case b.NbPays == 0:
 		if fichier, _, _ := c.opt.GeoIP.Etat(); fichier.IsZero() {
-			d.CarteVide = q.T("base GéoIP pas encore téléchargée (Réglages › Interface)")
+			d.CarteVide = q.T("base GéoIP pas encore téléchargée (Réglages › Fonctions)")
 		}
 	}
 	d.Barres, d.Axe, d.PicTexte = barresFluxL(q.l, b)

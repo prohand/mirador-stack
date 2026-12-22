@@ -70,7 +70,7 @@ func (c *Console) friseMachineL(ctx context.Context, nom string, coupures *vueCo
 
 	// Alertes passées en alerte qui touchent la période.
 	al := pisteFrise{Titre: i18n.T(l, "Alertes"), Ancre: "dernieres-alertes"}
-	if as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Machine: nom, Activees: true, Limite: 200}); err == nil {
+	if as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Machines: c.nomsDe(nom), Activees: true, Limite: 200}); err == nil {
 		for _, a := range as {
 			if a.ActiveLe.IsZero() || a.ActiveLe.After(t) || (!a.Fin.IsZero() && a.Fin.Before(debut)) {
 				continue

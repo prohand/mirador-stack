@@ -456,9 +456,9 @@ func fonctionsFR() template.FuncMap {
 			o := ongletsReglages{Actif: actif}
 			switch v := p.(type) {
 			case Page:
-				o.Olvid = v.Olvid
+				o.Olvid, o.Admin = v.Olvid, v.Admin
 			case *Page:
-				o.Olvid = v.Olvid
+				o.Olvid, o.Admin = v.Olvid, v.Admin
 			}
 			return o
 		},
@@ -475,6 +475,7 @@ func fonctionsFR() template.FuncMap {
 		},
 		"pagesLieesReglages": func() []sectionReglages { return pagesLieesReglages },
 		"ongletsReglages":    ongletsReglagesDe,
+		"reserveAdmin":       func(href string) bool { return reglagesAdmin[href] },
 		// accord : « alerte(s) » → « alerte » ou « alertes » selon le nombre.
 		"accord": accorder,
 		// joindreAvec : textes non vides séparés par sep (« maison · vm ») ; vide
@@ -832,9 +833,13 @@ func (g *gabarits) executer(w http.ResponseWriter, code int, nom string, donnees
 		http.Error(w, "erreur d'affichage : "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	page := b.Bytes()
+	if p, ok := donnees.(Page); ok && p.Limite {
+		page = fermerLiens(page)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(code)
-	ecrireAvecScripts(w, b.Bytes())
+	ecrireAvecScripts(w, page)
 }
 
 // marqueScripts : repère posé par base.html dans <head>, remplacé à
@@ -934,8 +939,8 @@ type lienMenu struct {
 
 // ongletsReglages : données du morceau « onglets-reglages ».
 type ongletsReglages struct {
-	Actif string
-	Olvid bool
+	Actif        string
+	Olvid, Admin bool
 }
 
 // sectionReglages : une page de Réglages. La MÊME liste sert aux onglets et
@@ -1006,6 +1011,10 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, langue, thème, menu, adresses, debug", Groupe: "Serveur et accès"},
 	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés", Groupe: "Données"},
 }
+
+// reglagesAdmin : pages de Réglages fermées au rôle lecture ; ni carte ni
+// onglet pour lui (revue du 22/12, SPEC § 285 : ils menaient à un refus).
+var reglagesAdmin = map[string]bool{"/settings/sso": true, "/settings/olvid": true, "/users": true, "/security": true}
 
 // pagesLieesReglages : réglages rangés ailleurs dans le menu (à leur place
 // logique), rappelés sur la page d'accueil des réglages.

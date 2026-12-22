@@ -43,7 +43,7 @@
 <section class="carte"><h2>{{t "Logiciels"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="logiciels"></ol></section>
 {{if not $d.SansDetail}}<section class="carte"><h2>{{t "Chemins"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="chemins"></ol></section>
 {{if ne $d.Adresses "aucune"}}<section class="carte"><h2>{{t "Clients"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="clients"></ol>
-<p class="sous">{{t "⚠ : rien que des réponses 4xx (balayage possible)."}}{{if not .GeoIP}} {{t "Pays : activer la GeoIP (Réglages › Interface)."}}{{end}}</p></section>{{end}}{{end}}
+<p class="sous">{{t "⚠ : rien que des réponses 4xx (balayage possible)."}}{{if not .GeoIP}} {{t "Pays : activer la GeoIP (Réglages › Fonctions)."}}{{end}}</p></section>{{end}}{{end}}
 <section class="carte"><h2>{{t "Méthodes et codes"}} <span class="sous">· 10 s</span></h2><ol class="twd-rang" data-twd-rang="methodes"></ol><ol class="twd-rang" data-twd-rang="codes"></ol></section>
 </div>
 {{if .FiltreSite}}<p class="sous">{{t "Classements : toute la machine (les agents ne les rangent pas par site). Sites et courbe suivent le filtre."}}</p>{{end}}

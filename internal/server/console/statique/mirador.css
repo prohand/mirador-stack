@@ -5306,3 +5306,8 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 [data-courbe].vide { flex-direction: column; gap: 4px; font-style: normal; }
 .raison-vide { display: block; max-width: 60ch; font-style: normal; font-size: 13px; color: var(--doux); }
 p.vide > .raison-vide { margin-top: 4px; }
+
+/* Compte limité (SPEC § 285) : lien vers une page refusée = simple texte ;
+   onglet ou bouton = caché. */
+a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
+.onglets a[data-ferme], .segment a[data-ferme], a.bouton[data-ferme], .menu-actions a[data-ferme] { display: none; }

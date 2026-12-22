@@ -424,7 +424,7 @@
   "Parties à appliquer": "Parts to apply",
   "Pas de détail pour cette tâche : seul le résultat (code de sortie) est connu.": "No details for this task: only the result (exit code) is known.",
   "Passkeys": "Passkeys",
-  "Pays : base GéoIP désactivée (Réglages › Interface).": "Countries: GeoIP database turned off (Settings › Interface).",
+  "Pays : base GéoIP désactivée (Réglages › Fonctions).": "Countries: GeoIP database turned off (Settings › Features).",
   "Pays · depuis": "Country · from",
   "Pendant au moins": "For at least",
   "Ping": "Ping",

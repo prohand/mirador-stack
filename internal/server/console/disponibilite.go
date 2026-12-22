@@ -160,6 +160,9 @@ func (c *Console) lireObjectifs(ctx context.Context) map[string]float64 {
 // pannes : intervalles de panne par élément (« m:machine », « s:sonde »).
 func (c *Console) pannes(ctx context.Context, regles []string, debut, fin time.Time) map[string][]intervalle {
 	out := map[string][]intervalle{}
+	// Les alertes gardent le nom du moment : rendues au nom d'aujourd'hui,
+	// sinon une machine renommée passait à 100 % (revue du 22/12, § 285).
+	anciens := c.anciensNoms()
 	panne := map[string]bool{}
 	for _, r := range regles {
 		panne[r] = true
@@ -189,7 +192,7 @@ func (c *Console) pannes(ctx context.Context, regles []string, debut, fin time.T
 		iv := intervalle{d / 1000, f / 1000}
 		if regle == "SondeEnEchec" {
 			out["s:"+e["sonde"]] = append(out["s:"+e["sonde"]], iv)
-		} else if inst := e["instance"]; inst != "" {
+		} else if inst := nomActuel(anciens, e["instance"]); inst != "" {
 			out["m:"+inst] = append(out["m:"+inst], iv)
 		}
 	}
@@ -200,6 +203,7 @@ func (c *Console) pannes(ctx context.Context, regles []string, debut, fin time.T
 // maintenancesMachines : maintenances ponctuelles « machine:NOM ».
 func (c *Console) maintenancesMachines(ctx context.Context, debut, fin time.Time) map[string][]intervalle {
 	out := map[string][]intervalle{}
+	anciens := c.anciensNoms()
 	rows, err := c.db.QueryContext(ctx, `SELECT cible, debut, fin FROM maintenances WHERE recurrence = '' AND cible LIKE 'machine:%'
 		AND debut < ? AND fin > ?`, fin.Unix(), debut.Unix())
 	if err != nil {
@@ -210,7 +214,7 @@ func (c *Console) maintenancesMachines(ctx context.Context, debut, fin time.Time
 		var cible string
 		var d, f int64
 		if rows.Scan(&cible, &d, &f) == nil {
-			nom := strings.TrimPrefix(cible, "machine:")
+			nom := nomActuel(anciens, strings.TrimPrefix(cible, "machine:"))
 			out["m:"+nom] = append(out["m:"+nom], intervalle{d, f})
 		}
 	}

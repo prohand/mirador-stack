@@ -369,6 +369,7 @@ type donneesIncident struct {
 
 type ligneLogIncident struct {
 	Heure, Hote, Msg string
+	t                int64 // ms : ordre des lignes
 }
 
 // incidentPar : incident qui contient l'alerte id (30 derniers jours).
@@ -433,7 +434,13 @@ func (c *Console) pageIncident(q *req) {
 			Heure: e.Le.In(loc).Format("15:04"), Titre: q.T(e.Titre()),
 			Txt: raccourcirTexte(e.Texte, 60), Classe: e.Classe(), Lien: e.Lien})
 	}
-	// Logs d'erreur des machines de l'incident pendant la fenêtre (20 au plus).
+	// Logs d'erreur des machines de l'incident pendant la fenêtre (20 au
+	// plus), rangés par date et pas par heure écrite : un incident passe
+	// minuit (revue du 22/12, SPEC § 285).
+	format := "15:04:05"
+	if f0.In(loc).YearDay() != f1.In(loc).YearDay() {
+		format = "02/01 15:04:05"
+	}
 	for _, m := range inc.Machines {
 		if c.opt.Logs == nil || len(d.Logs) >= 20 || len(machines) > 5 { // pas de logs (tests) ou trop de machines
 			break
@@ -444,10 +451,10 @@ func (c *Console) pageIncident(q *req) {
 			continue
 		}
 		for _, l := range res.Lignes {
-			d.Logs = append(d.Logs, ligneLogIncident{Heure: time.UnixMilli(l.T).In(loc).Format("15:04:05"), Hote: m, Msg: raccourcirTexte(l.Msg, 300)})
+			d.Logs = append(d.Logs, ligneLogIncident{Heure: time.UnixMilli(l.T).In(loc).Format(format), Hote: m, Msg: raccourcirTexte(l.Msg, 300), t: l.T})
 		}
 	}
-	sort.SliceStable(d.Logs, func(i, j int) bool { return d.Logs[i].Heure < d.Logs[j].Heure })
+	sort.SliceStable(d.Logs, func(i, j int) bool { return d.Logs[i].t < d.Logs[j].t })
 	if len(d.Logs) > 20 {
 		d.Logs = d.Logs[len(d.Logs)-20:]
 	}
