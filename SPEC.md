@@ -21716,7 +21716,7 @@ tout ». Le site est généré depuis `docs/` : ces points se corrigent ici.
 ### 295.4 Tests
 `TestPageStatut`, `TestSondesFaiteDepuis` ; pages du site régénérées.
 
-## 296. « Disque chaud » : température d'un NVMe lue en direct (captures du 22/12) **[À valider]**
+## 296. « Disque chaud » : température d'un NVMe lue en direct (captures du 22/12) **[Validé le 23/12]**
 
 Retour : alerte « Disque nvme0 à 61 °C » toujours en cours sur une machine
 Proxmox, alors que Proxmox affiche 43 °C pour le même disque.
@@ -21751,7 +21751,7 @@ Proxmox, alors que Proxmox affiche 43 °C pour le même disque.
 `TestRacineTemperatureNVMe` (les deux rangements du noyau, capteur renuméroté,
 NVMe sans capteur, disque SATA), `BenchmarkTemperatureNVMe`.
 
-## 297. Équipement avec un agent : les deux séries de graphiques (captures du 22/12) **[À valider]**
+## 297. Équipement avec un agent : les deux séries de graphiques (captures du 22/12) **[Validé le 23/12]**
 
 Retour : la page de la machine `unifi` n'a pas les ressources (CPU, mémoire,
 disques), contrairement à une autre VM.
@@ -21768,7 +21768,7 @@ disques), contrairement à une autre VM.
   enregistrées pour cette machine.
 - **Tests** : `TestPageEquipementAvecAgent`, `TestAjouterRangees`.
 
-## 298. Tâches planifiées : « Prochaine » vide pour un timer à délai (capture du 22/12) **[À valider]**
+## 298. Tâches planifiées : « Prochaine » vide pour un timer à délai (capture du 22/12) **[Validé le 23/12]**
 
 Retour : `mirador-agent-root` a une dernière fin, mais rien dans « Prochaine ».
 
@@ -21787,7 +21787,7 @@ Retour : `mirador-agent-root` a une dernière fin, mais rien dans « Prochaine �
 - **Menaces** : lecture seule, valeur bornée avant calcul.
 - **Tests** : `TestProchaineTimer`.
 
-## 299. Sondes : « 0 ms » sur le réseau local (capture du 22/12) **[À valider]**
+## 299. Sondes : « 0 ms » sur le réseau local (capture du 22/12) **[Validé le 23/12]**
 
 Retour : un ping du réseau local affiche « OK · 0 ms ».
 
