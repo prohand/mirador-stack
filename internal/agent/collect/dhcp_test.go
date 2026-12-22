@@ -145,3 +145,17 @@ func BenchmarkBauxDHCP(b *testing.B) {
 		}
 	})
 }
+
+// Bail Kea avec user_context (JSON, guillemets) : gardé ; noms avec virgule
+// écrite « &#x2c » ; ligne coupée ignorée (revue du 22/12, SPEC § 285).
+func TestBauxKeaUserContext(t *testing.T) {
+	m := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	f := itoa(m.Add(time.Hour).Unix())
+	brut := "192.168.9\naddress,hwaddr,client_id,valid_lifetime,expire,subnet_id,fqdn_fwd,fqdn_rev,hostname,state,user_context,pool_id\n" +
+		"10.1.0.7,aa:bb:cc:dd:ee:01,,3600," + f + ",1,0,0,poste7,0,{ \"ISC\": { \"relay-agent-info\": { \"sub-options\": \"0x0104\" } } },0\n" +
+		"10.1.0.8,aa:bb:cc:dd:ee:02,,3600," + f + ",1,0,0,poste8.,0,,0\r\n"
+	b := bauxKea([]byte(brut), m)
+	if len(b) != 2 {
+		t.Fatalf("%d bail(s) : %+v", len(b), b)
+	}
+}

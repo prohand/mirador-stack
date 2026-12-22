@@ -429,10 +429,17 @@ func (h *Hote) copierBase(ctx context.Context, avant string, t time.Time) (strin
 	// -a : la copie garde le propriétaire du conteneur (utilisateur du
 	// serveur), pour le lui rendre tel quel (revue du 16/12, SPEC § 230).
 	if _, err := h.Docker.Lancer(ctx, "cp", "-a", h.R.Conteneur+":"+h.R.FichierBase, filepath.Join(dest, nom)); err != nil {
+		// Copie partielle (disque plein) : effacée, sinon le serveur relancé
+		// n'a plus de place (revue du 22/12, SPEC § 285).
+		_ = os.RemoveAll(dest)
 		return "", err
 	}
 	for _, suf := range []string{"-wal", "-shm"} {
-		_, _ = h.Docker.Lancer(ctx, "cp", "-a", h.R.Conteneur+":"+h.R.FichierBase+suf, filepath.Join(dest, nom+suf))
+		if _, err := h.Docker.Lancer(ctx, "cp", "-a", h.R.Conteneur+":"+h.R.FichierBase+suf, filepath.Join(dest, nom+suf)); err != nil && !fichierAbsent(err) {
+			// -wal présent mais pas copié : il manquerait les dernières écritures.
+			_ = os.RemoveAll(dest)
+			return "", err
+		}
 	}
 	// docker cp recopie un lien symbolique tel quel (revue du 28/11) : un
 	// conteneur piraté pourrait remplacer sa base par un lien vers un
@@ -447,6 +454,13 @@ func (h *Hote) copierBase(ctx context.Context, avant string, t time.Time) (strin
 		return "", err
 	}
 	return dest, nil
+}
+
+// fichierAbsent : « docker cp » dit que le fichier n'existe pas dans le
+// conteneur (« Could not find the file … », ou « no such file » avec podman).
+func fichierAbsent(err error) bool {
+	t := strings.ToLower(err.Error())
+	return strings.Contains(t, "could not find the file") || strings.Contains(t, "no such file") || strings.Contains(t, "no such container:path")
 }
 
 // fichierOrdinaire : erreur si chemin n'est pas un fichier ordinaire (lien

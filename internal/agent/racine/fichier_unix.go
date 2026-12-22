@@ -13,12 +13,15 @@ import (
 // (tube nommé) ni prendre de terminal.
 const drapeauxSansLien = os.O_RDONLY | syscall.O_NOFOLLOW | syscall.O_NONBLOCK | syscall.O_NOCTTY
 
-// inode du fichier (0 si inconnu).
-func inode(info os.FileInfo) uint64 {
+// idFichier : système de fichiers et inode ; ensemble, un seul fichier.
+type idFichier struct{ fs, inode uint64 }
+
+// identite du fichier (vide si inconnue).
+func identite(info os.FileInfo) idFichier {
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
-		return st.Ino
+		return idFichier{uint64(st.Dev), st.Ino} // #nosec G115 -- simple identifiant
 	}
-	return 0
+	return idFichier{}
 }
 
 // aRoot : le fichier appartient à root.

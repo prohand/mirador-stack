@@ -7,7 +7,6 @@ package collect
 import (
 	"bufio"
 	"bytes"
-	"encoding/csv"
 	"errors"
 	"io"
 	"io/fs"
@@ -263,20 +262,16 @@ func bauxISC(brut []byte, t time.Time) []bail {
 // fqdn_fwd,fqdn_rev,hostname,state,… » ; colonnes trouvées par l'en-tête.
 // Fichier coupé (8 Mio de fin) : l'en-tête manque, l'ordre connu est pris.
 func bauxKea(brut []byte, t time.Time) []bail {
-	r := csv.NewReader(bytes.NewReader(brut))
-	r.FieldsPerRecord, r.ReuseRecord = -1, true
 	col := map[string]int{"address": 0, "hwaddr": 1, "expire": 4, "hostname": 8, "state": 9}
 	type ligne struct{ mac, nom string }
 	derniers := map[string]*ligne{}
 	var ordre []string
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			continue // ligne coupée (début d'un fichier lu par la fin)
-		}
+	// Coupé à la main : Kea n'écrit jamais de guillemets CSV (les virgules
+	// d'un champ sont écrites « &#x2c »), mais il met du JSON dans la colonne
+	// user_context ; encoding/csv refusait ces lignes, et tous les baux
+	// derrière un relais DHCP manquaient (revue du 22/12, SPEC § 285).
+	for l := range bytes.Lines(brut) {
+		rec := strings.Split(strings.TrimRight(string(l), "\r\n"), ",")
 		if len(rec) > 0 && rec[0] == "address" {
 			for i, nom := range rec {
 				col[nom] = i
