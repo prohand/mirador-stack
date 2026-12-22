@@ -82,7 +82,8 @@
 // les 30 s si l'onglet est visible, tout de suite au retour sur l'onglet
 // (s'il date de plus de 30 s) et après un bloc rechargé (10 s d'écart au
 // moins). Ces requêtes ne prolongent pas la session (côté serveur) : après
-// l'inactivité réglée, le serveur répond 401 et le script s'arrête.
+// l'inactivité réglée, le serveur répond 401 et le script s'arrête, en le
+// disant en haut de la page (SPEC § 282).
 (function () {
   var nav = document.querySelector("nav[data-menu-principal]");
   if (!nav || !window.fetch) { return; }
@@ -118,6 +119,59 @@
       document.dispatchEvent(new Event("mirador:compteurs"));
     }
   }
+  // Âge de ce qui est affiché (SPEC § 282). Deux cas, une seule ligne en
+  // haut de la page :
+  //  - le serveur ne répond plus depuis plus d'une minute : tout est figé,
+  //    même les blocs qui se rechargent seuls ;
+  //  - page de mesures sans rechargement automatique, ouverte depuis plus
+  //    de 10 min : ses valeurs datent de son ouverture.
+  // Rien n'est rechargé d'office : une saisie en cours serait perdue.
+  var OUVERTE = Date.now(), dernierOK = OUVERTE, premierEchec = 0, injoignable = false, ligne = null;
+  var datee = document.body.hasAttribute("data-page-datee") && !document.querySelector("[data-rafraichir], [data-maj-age]");
+  // Formulaire commencé : ne plus proposer « Recharger », il serait perdu.
+  document.addEventListener("input", function (e) {
+    var f = e.target.form;
+    if (f && f.method === "post") { datee = false; if (ligne && !injoignable) { ligne.remove(); ligne = null; } }
+  });
+  function dureeTexte(ms) {
+    var m = Math.floor(ms / 60000);
+    if (m < 60) { return Math.max(1, m) + " min"; }
+    if (m < 2880) { return Math.floor(m / 60) + " h " + ("0" + (m % 60)).slice(-2); }
+    return Math.floor(m / 1440) + " " + T("j");
+  }
+  function montrer(texte, lien, href) {
+    var zone = document.querySelector("main");
+    if (!zone) { return; }
+    if (!ligne) {
+      ligne = document.createElement("p");
+      ligne.setAttribute("role", "status");
+      ligne.appendChild(document.createElement("span"));
+      ligne.appendChild(document.createElement("a"));
+      zone.insertBefore(ligne, zone.firstChild);
+    }
+    ligne.className = "age-page" + (injoignable ? " fige" : "");
+    if (ligne.firstChild.textContent !== texte) { ligne.firstChild.textContent = texte; }
+    ligne.lastChild.textContent = lien;
+    ligne.lastChild.href = href;
+    ligne.lastChild.hidden = !lien;
+  }
+  function age() {
+    if (fini) { return; }
+    var t = Date.now();
+    // Compté depuis le premier essai raté : un téléphone qui se réveille
+    // rate souvent le premier, sans que le serveur soit en cause.
+    if (injoignable && t - premierEchec > 50000) {
+      montrer(T("Affichage figé depuis %s : le serveur ne répond pas. Nouvel essai toutes les 30 s.").replace("%s", dureeTexte(t - dernierOK)), "", "");
+    } else if (!injoignable && datee && t - OUVERTE > 600000) {
+      montrer(T("Page affichée il y a %s.").replace("%s", dureeTexte(t - OUVERTE)), T("Recharger"), location.href);
+    } else if (ligne && !injoignable) { ligne.remove(); ligne = null; }
+  }
+  // session : fermée par le serveur ; rien ne se mettra plus à jour.
+  function session() {
+    injoignable = true;
+    montrer(T("Session terminée : l'affichage ne se met plus à jour."), T("Se reconnecter"),
+      "/login?suite=" + encodeURIComponent(location.pathname + location.search));
+  }
   function lire() {
     if (enCours || fini || document.hidden) { return; }
     enCours = true;
@@ -126,13 +180,15 @@
       .then(function (r) {
         // Session finie (inactivité) : plus rien ; la page reste telle
         // quelle, la prochaine action mène à la connexion.
-        if (r.status === 401 || r.status === 403) { fini = true; return null; }
-        return r.ok ? r.json() : null;
+        if (r.status === 401 || r.status === 403) { fini = true; if (r.status === 401) { session(); } return null; }
+        if (!r.ok) { throw new Error(String(r.status)); }
+        return r.json();
       })
-      .then(function (cs) { if (cs) { appliquer(cs); } })
-      .catch(function () {})
-      .finally(function () { enCours = false; });
+      .then(function (cs) { if (cs) { dernierOK = Date.now(); premierEchec = 0; injoignable = false; appliquer(cs); } })
+      .catch(function () { injoignable = true; premierEchec = premierEchec || Date.now(); })
+      .finally(function () { enCours = false; age(); });
   }
+  setInterval(age, 15000);
   setInterval(function () { if (Date.now() - dernier >= INTERVALLE - 1000) { lire(); } }, INTERVALLE);
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && Date.now() - dernier >= INTERVALLE) { lire(); }

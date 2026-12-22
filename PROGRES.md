@@ -4360,9 +4360,19 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   avec les liens pour en finir ; vue d'ensemble et résumé de la semaine.
 - Mesuré : 5 à 6 ms par page sur la démo, aucune requête de métriques en
   plus, rien côté agent. Objectifs inchangés ✅.
-- **Ensuite, une par une après validation, les points visuels** : âge des
-  données, graphiques vides expliqués, une seule écriture des durées,
-  tableaux sur téléphone.
+
+## Âge des données (SPEC § 282) **[À valider]**
+
+- 1er point visuel : machine muette, page restée ouverte, serveur coupé ou
+  session terminée : la page dit de quand date ce qu'elle montre.
+- Mesuré sur la démo : Conteneurs 1 à 5 ms, Inventaire 2 à 3 ms. Une requête
+  de plus seulement s'il y a une machine muette, rien côté agent. Objectifs
+  inchangés ✅.
+- **Demandé le 22/12** : réunir au même endroit tout ce qui s'active
+  (aujourd'hui réparti entre Interface et d'autres pages de Réglages).
+- **Ensuite, une par une après validation, les points visuels** :
+  graphiques vides expliqués, une seule écriture des durées, tableaux sur
+  téléphone.
 
 ## Prochaine étape
 

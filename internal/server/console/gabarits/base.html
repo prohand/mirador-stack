@@ -15,7 +15,7 @@
 <script src="{{statique "push.js"}}" defer></script>
 {{/* Courbes (uPlot, graphes.js) et passkeys : ajoutées seulement si la page en a (SPEC § 182, voir scriptsFacultatifs). */}}{{marqueScripts}}
 </head>
-<body{{if .SansAides}} class="sans-aides"{{end}} data-csrf="{{.CSRF}}" data-fuseau="{{fuseauNom}}" data-utilisateur="{{.Utilisateur}}" data-nb-alertes="{{.NbAlertes}}"{{if .ModeAdmin}} data-mode-admin="{{.ModeAdmin}}" data-mode-admin-reste="{{.ModeAdminReste}}"{{end}}>
+<body{{if .SansAides}} class="sans-aides"{{end}}{{if pageDatee .Menu}} data-page-datee{{end}} data-csrf="{{.CSRF}}" data-fuseau="{{fuseauNom}}" data-utilisateur="{{.Utilisateur}}" data-nb-alertes="{{.NbAlertes}}"{{if .ModeAdmin}} data-mode-admin="{{.ModeAdmin}}" data-mode-admin-reste="{{.ModeAdminReste}}"{{end}}>
 {{template "icones"}}
 <div class="appli menu-{{.Disposition}}{{if .Replie}} replie{{end}}" id="appli" data-replie-defaut="{{if .Replie}}1{{else}}0{{end}}">
   <aside class="barre">

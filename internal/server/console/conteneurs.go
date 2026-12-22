@@ -194,6 +194,7 @@ type donneesConteneurs struct {
 	NbTous, NbProblemes, NbArretes, NbSansTest int
 	NbMachines, NbProjets                      int
 	SansDonnees                                bool
+	Muettes                                    []machineMuette // machines Docker muettes : conteneurs inconnus (SPEC § 282)
 	Admin                                      bool
 	// Vue : projet (défaut) ou liste ; une seule est construite (grand
 	// parc, SPEC § 141 : avant, chaque conteneur était rendu deux fois).
@@ -710,6 +711,11 @@ func (c *Console) pageConteneurs(q *req) {
 	d.NbTous, d.NbMachines, d.NbProjets = len(d.Lignes), len(machinesVues), len(projets)
 	d.Groupes = regrouperConteneurs(d.Lignes, d.Admin)
 	d.Cases = casesConteneurs(q.l, d.Lignes, d.NbMachines, d.NbProjets)
-	d.SansDonnees = len(toutes) == 0
+	for _, m := range c.muettesAvec(ctx, "node_docker_up|node_docker_container_running", q.t) {
+		if !vues[m.Nom] && (d.Machine == "" || d.Machine == m.Nom) {
+			d.Muettes = append(d.Muettes, m)
+		}
+	}
+	d.SansDonnees = len(toutes) == 0 && len(d.Muettes) == 0
 	c.rendre(q, "conteneurs", "Conteneurs", "conteneurs", d)
 }
