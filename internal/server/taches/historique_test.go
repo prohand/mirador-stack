@@ -115,11 +115,7 @@ func TestAnomalies(t *testing.T) {
 }
 
 func TestTextes(t *testing.T) {
-	for d, att := range map[time.Duration]string{40 * time.Second: "40 s", 25 * time.Minute: "25 min", 130 * time.Minute: "2 h 10", 3 * 24 * time.Hour: "3 j"} {
-		if g := DureeTexte(d); g != att {
-			t.Errorf("%v : %q", d, g)
-		}
-	}
+
 	for o, att := range map[float64]string{500: "500 o", 300 << 20: "300 Mo", 2.1 * (1 << 30): "2,1 Go"} {
 		if g := TailleTexte(o); g != att {
 			t.Errorf("%v : %q", o, g)

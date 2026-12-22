@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/direct"
 	"mirador-stack/internal/server/flotte"
@@ -117,7 +118,7 @@ func (c *Console) vueDirectTW(q *req, d *donneesTW, v url.Values) {
 	ms, _ := c.machines(q.r.Context())
 	suivies, anciens, trop := selectionDirectTW(ms, d.Sources, d.Machine)
 	x := &donneesDirectTW{Anciens: anciens, Trop: trop, DureeMax: int(dureeMaxDirect / time.Second),
-		Reste:      texteSecondesBP(int(dureeMaxDirect / time.Second)),
+		Reste:      durees.Precise(dureeMaxDirect),
 		GeoIP:      c.opt.GeoIP != nil && lireInterface(q.r.Context(), c.db).GeoIP,
 		Classes:    d.Classes,
 		FiltreSite: d.Site != "" || d.Serveur != "", LienHistorique: lienTW(v, "periode", "15min")}

@@ -47,7 +47,4 @@ func TestCoutRegles(t *testing.T) {
 	if pctCoeur(time.Millisecond) != "< 0,01 %" || pctCoeur(0) != "0,00 %" {
 		t.Errorf("petites parts : %q %q", pctCoeur(time.Millisecond), pctCoeur(0))
 	}
-	if rythme(150*time.Second) != "2 min 30 s" || millisecondes(1500*time.Millisecond) != "1,5 s" {
-		t.Error("formats")
-	}
 }

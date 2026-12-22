@@ -40,10 +40,6 @@
   }
   function debit(v) { return octets(v) + "/s"; }
   function pct(v) { return nombre(v, 0) + " %"; }
-  function duree(ms) {
-    var s = Math.max(0, Math.round(ms / 1000));
-    return s < 60 ? s + " s" : Math.floor(s / 60) + " min " + (s % 60 < 10 ? "0" : "") + (s % 60);
-  }
   function memPct(d) { return d.mem_totale ? 100 * d.mem_utilisee / d.mem_totale : 0; }
   // Échelle « ronde » au-dessus du maximum, dans l'unité affichée (Ko, Mo,
   // Go : puissances de 1024) : 1, 2, 5, 10, 20, 50, 100, 200, 500 × l'unité.
@@ -207,10 +203,10 @@
     // Le point rouge dit déjà « direct » : pas de redite à côté du titre
     // « En ce moment » (retour du 20/11).
     if (!points.length && repriseFin > Date.now()) {
-      etat.textContent = mettre(T("serveur redémarré il y a peu : l'agent reprend le direct d'ici %s au plus"), duree(repriseFin - Date.now()));
+      etat.textContent = mettre(T("serveur redémarré il y a peu : l'agent reprend le direct d'ici %s au plus"), dureePrecise((repriseFin - Date.now()) / 1000));
       return;
     }
-    etat.textContent = points.length ? mettre(T("une valeur par seconde · depuis %s"), duree(Date.now() - ouvertLe)) : T("connexion à l'agent…");
+    etat.textContent = points.length ? mettre(T("une valeur par seconde · depuis %s"), dureePrecise((Date.now() - ouvertLe) / 1000)) : T("connexion à l'agent…");
   }
   // garder : relevés des 2 dernières minutes (heure de l'agent).
   function garder() {

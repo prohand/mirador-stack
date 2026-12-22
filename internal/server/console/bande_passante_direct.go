@@ -10,10 +10,10 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
@@ -301,7 +301,7 @@ type donneesDirectBP struct {
 	Lignes               []ligneDirectBP
 	NbSuivies, NbAnciens int
 	DureeMax             int         // secondes de direct avant « Continuer en direct »
-	Reste                string      // « 15 min 00 s » (avant le premier relevé)
+	Reste                string      // « 15 min » (avant le premier relevé)
 	Champs               [][2]string // champs cachés du formulaire des filtres
 }
 
@@ -323,7 +323,7 @@ func (c *Console) vueDirectBP(q *req, d *donneesBP, ms []flotte.InfoMachine, sit
 	d.Site = f.Site
 	x := &donneesDirectBP{Site: f.Site, Type: f.Type, Nom: f.Nom, Seules: f.Seules, Epingles: strings.Join(f.Epingles, ","),
 		NbEpingles: len(f.Epingles), DureeMax: int(dureeMaxDirect / time.Second),
-		Reste: texteSecondesBP(int(dureeMaxDirect / time.Second))}
+		Reste: durees.Precise(dureeMaxDirect)}
 	d.Direct = x
 	x.Champs = [][2]string{{"periode", periodeDirectBP}}
 	if x.Epingles != "" {
@@ -506,9 +506,4 @@ func (c *Console) fluxDirectBP(q *req) {
 			}
 		}
 	}
-}
-
-// texteSecondesBP : « 15 min 00 s » (bandeau du direct, avant le JS).
-func texteSecondesBP(s int) string {
-	return strconv.Itoa(s/60) + " min " + strconv.Itoa(s%60/10) + strconv.Itoa(s%10) + " s"
 }

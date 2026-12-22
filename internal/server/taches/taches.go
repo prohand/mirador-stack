@@ -21,10 +21,11 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
+
+	"mirador-stack/internal/durees"
 )
 
 // Sources.
@@ -134,7 +135,7 @@ func Calculer(t Tache, r Releve, maintenant time.Time) Etat {
 	switch {
 	case !e.Echeance.IsZero() && maintenant.After(e.Echeance):
 		e.Classe, e.Probleme = "erreur", true
-		e.Texte = "En retard de " + dureeLisible(maintenant.Sub(e.Echeance))
+		e.Texte = "En retard de " + durees.Texte(maintenant.Sub(e.Echeance))
 		if r.Fin.IsZero() {
 			e.Texte = "Jamais reçue"
 		}
@@ -157,16 +158,6 @@ func Calculer(t Tache, r Releve, maintenant time.Time) Etat {
 		e.Classe, e.Texte = "ok", "OK"
 	}
 	return e
-}
-
-func dureeLisible(d time.Duration) string {
-	switch {
-	case d >= 48*time.Hour:
-		return fmt.Sprintf("%d j", d/(24*time.Hour))
-	case d >= time.Hour:
-		return fmt.Sprintf("%d h", d/time.Hour)
-	}
-	return fmt.Sprintf("%d min", max(1, d/time.Minute))
 }
 
 const colonnes = `id, cle, nom, source, machine, periode, marge, gravite, cree_le, debut, fin, code, message, libelle, sauvegarde, octets, fichiers`

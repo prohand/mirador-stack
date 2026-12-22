@@ -63,7 +63,6 @@
     return [c[2], c[1], c[0], c[3], c[4], c[5]];
   }
   function trois(n) { return (n < 10 ? "00" : n < 100 ? "0" : "") + n; }
-  function duree(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + " min " + (s % 60 < 10 ? "0" : "") + (s % 60) + " s"; }
   function nomSite(s) {
     if (s === "-") { return T("sans nom"); }
     if (s === "autres") { return T("autres"); }
@@ -376,7 +375,7 @@
     if (titre) { titre.textContent = enPause ? T("En pause") : T("En direct"); }
     var t = " · " + mettre(nbMachines > 1 ? T("%d machines suivies") : T("%d machine suivie"), nbMachines);
     if (enPause) { t += " · " + mettre(T("%d requêtes en attente"), attente.length); }
-    etat.textContent = t + " · " + mettre(T("s'arrête dans %s"), duree(maxS - (Date.now() - ouvertLe) / 1000));
+    etat.textContent = t + " · " + mettre(T("s'arrête dans %s"), dureePrecise(maxS - (Date.now() - ouvertLe) / 1000));
   }
   function ouvrir() {
     if (src) { return; }

@@ -82,7 +82,6 @@
     if (m >= 0.1 || m === 0) { return nombre(m, m >= 10 || m === 0 ? 0 : 1) + " Mbit/s"; }
     return nombre(m * 1000, m * 1000 >= 10 ? 0 : 1) + " kbit/s";
   }
-  function duree(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + " min " + (s % 60 < 10 ? "0" : "") + (s % 60) + " s"; }
   function el(nom, attrs, parent) {
     var e = document.createElementNS(SVG, nom);
     for (var k in attrs) { e.setAttribute(k, attrs[k]); }
@@ -187,7 +186,7 @@
     var n = suivies.length || Object.keys(lignes).length;
     if (titre) { titre.textContent = T("En direct"); }
     etat.textContent = mettre(n > 1 ? T("%d machines suivies") : T("%d machine suivie"), n) + " · " +
-      mettre(T("chaque seconde · s'arrête dans %s"), duree(maxS - (Date.now() - ouvertLe) / 1000));
+      mettre(T("chaque seconde · s'arrête dans %s"), dureePrecise(maxS - (Date.now() - ouvertLe) / 1000));
   }
   // debut : machines du flux et relevés déjà en mémoire (60 s au plus),
   // rangés à leur seconde.

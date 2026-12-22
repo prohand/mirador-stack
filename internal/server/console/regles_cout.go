@@ -3,12 +3,12 @@
 package console
 
 import (
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
@@ -55,8 +55,8 @@ func coutRegles(l i18n.Langue, sante []alertes.SanteRegle, intervalles map[strin
 		moy := time.Duration(float64(s.TempsTotal) / float64(s.Evaluations))
 		parMin := time.Duration(float64(moy) * float64(time.Minute) / float64(s.Intervalle))
 		total += parMin
-		lignes = append(lignes, regleCouteuse{Nom: s.Nom, Moyenne: i18n.Valeur(l, millisecondes(moy)),
-			Rythme: i18n.Valeur(l, rythme(s.Intervalle)), Allonge: s.Intervalle > intervalles[s.Nom] && intervalles[s.Nom] > 0,
+		lignes = append(lignes, regleCouteuse{Nom: s.Nom, Moyenne: i18n.Valeur(l, durees.Mesure(moy.Seconds())),
+			Rythme: i18n.Valeur(l, durees.Precise(s.Intervalle)), Allonge: s.Intervalle > intervalles[s.Nom] && intervalles[s.Nom] > 0,
 			Cout: i18n.Valeur(l, pctCoeur(parMin)), parMinTs: parMin})
 	}
 	if total <= 0 {
@@ -89,29 +89,4 @@ func pctCoeur(parMinute time.Duration) string {
 		dec = 1
 	}
 	return strings.Replace(strconv.FormatFloat(p, 'f', dec, 64), ".", ",", 1) + " %"
-}
-
-// millisecondes : « 52 ms », « 0,4 ms », « 1,2 s ».
-func millisecondes(d time.Duration) string {
-	ms := float64(d) / float64(time.Millisecond)
-	switch {
-	case ms >= 1000:
-		return strings.Replace(strconv.FormatFloat(ms/1000, 'f', 1, 64), ".", ",", 1) + " s"
-	case ms >= 10:
-		return strconv.Itoa(int(ms+0.5)) + " ms"
-	default:
-		return strings.Replace(strconv.FormatFloat(ms, 'f', 1, 64), ".", ",", 1) + " ms"
-	}
-}
-
-// rythme : « 30 s », « 1 min », « 2 min 30 s ».
-func rythme(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return strconv.Itoa(int(d.Seconds())) + " s"
-	case d%time.Minute == 0:
-		return strconv.Itoa(int(d.Minutes())) + " min"
-	default:
-		return fmt.Sprintf("%d min %02d s", int(d.Minutes()), int(d.Seconds())%60)
-	}
 }

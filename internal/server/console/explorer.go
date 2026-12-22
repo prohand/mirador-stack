@@ -122,7 +122,7 @@ func (c *Console) pageExplorer(q *req) {
 		d.Unites = append(d.Unites, uniteProposee{Code: u.Code, Nom: q.T(u.Nom)})
 	}
 	for _, p := range periodesProposees {
-		d.Periodes = append(d.Periodes, lienPeriode{Texte: q.V(periodeFr(p)), URL: "/explorer?" + r.valeurs(p).Encode(), Actif: p == r.Periode})
+		d.Periodes = append(d.Periodes, lienPeriode{Texte: q.V(dureeFr(p)), URL: "/explorer?" + r.valeurs(p).Encode(), Actif: p == r.Periode})
 	}
 	for _, e := range exemplesExplorer {
 		x := requeteExplorer{Expr: e.Expr, Legende: e.Legende, Unite: e.Unite}

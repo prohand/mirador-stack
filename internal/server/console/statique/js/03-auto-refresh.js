@@ -139,12 +139,8 @@
     var f = e.target.form;
     if (f && f.method === "post") { datee = false; if (ligne && !injoignable) { ligne.remove(); ligne = null; } }
   });
-  function dureeTexte(ms) {
-    var m = Math.floor(ms / 60000);
-    if (m < 60) { return Math.max(1, m) + " min"; }
-    if (m < 2880) { return Math.floor(m / 60) + " h " + ("0" + (m % 60)).slice(-2); }
-    return Math.floor(m / 1440) + " " + T("j");
-  }
+  // minutes : à la minute près (une au moins).
+  function minutes(ms) { return dureeTexte(Math.max(60, ms / 1000)); }
   function montrer(texte, lien, href) {
     var zone = document.querySelector("main");
     if (!zone) { return; }
@@ -167,9 +163,9 @@
     // Compté depuis le premier essai raté : un téléphone qui se réveille
     // rate souvent le premier, sans que le serveur soit en cause.
     if (injoignable && t - premierEchec > 50000) {
-      montrer(T("Affichage figé depuis %s : le serveur ne répond pas. Nouvel essai toutes les 30 s.").replace("%s", dureeTexte(t - dernierOK)), "", "");
+      montrer(T("Affichage figé depuis %s : le serveur ne répond pas. Nouvel essai toutes les 30 s.").replace("%s", minutes(t - dernierOK)), "", "");
     } else if (!injoignable && datee && t - OUVERTE > 600000) {
-      montrer(T("Page affichée il y a %s.").replace("%s", dureeTexte(t - OUVERTE)), T("Recharger"), location.href);
+      montrer(T("Page affichée il y a %s.").replace("%s", minutes(t - OUVERTE)), T("Recharger"), location.href);
     } else if (ligne && !injoignable) { ligne.remove(); ligne = null; }
   }
   // session : fermée par le serveur ; rien ne se mettra plus à jour.
@@ -294,11 +290,6 @@
 // d'écart d'horloge avec le navigateur), puis l'intervalle de la règle à
 // chaque échéance. Aucune requête.
 (function () {
-  function texte(s) {
-    if (s < 60) { return s + " s"; }
-    if (s < 3600) { return Math.floor(s / 60) + " min " + ("0" + (s % 60)).slice(-2) + " s"; }
-    return Math.floor(s / 3600) + " h " + ("0" + Math.floor((s % 3600) / 60)).slice(-2);
-  }
   var gabarit = T("prochain contrôle dans %s");
   var court = T("dans %s"); // page d'une alerte : la ligne s'appelle déjà « Prochain contrôle » (SPEC § 224.5)
   function tic() {
@@ -311,7 +302,7 @@
       if (reste < -2000 && tous > 0) { // échéance passée (contrôle fait) : la suivante
         while (reste < 0) { el.miradorEcheance += tous; reste += tous; }
       }
-      el.textContent = reste <= 0 ? T("contrôle en cours…") : (el.hasAttribute("data-court") ? court : gabarit).replace("%s", texte(Math.ceil(reste / 1000)));
+      el.textContent = reste <= 0 ? T("contrôle en cours…") : (el.hasAttribute("data-court") ? court : gabarit).replace("%s", dureePrecise(Math.ceil(reste / 1000)));
     });
   }
   tic(); // dès l'affichage, puis chaque seconde et à chaque liste rechargée

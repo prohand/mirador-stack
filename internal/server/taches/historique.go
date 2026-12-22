@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mirador-stack/internal/durees"
 )
 
 // Historique des exécutions (SPEC § 95, demande du 20/11) : le serveur note
@@ -223,7 +225,7 @@ func Anomalies(r Releve, hist []Execution, maintenant time.Time) []Anomalie {
 			en := maintenant.Sub(r.Debut)
 			if en > facteurDuree*h && en-h >= ecartEnCoursMn {
 				out = append(out, Anomalie{Type: "encours", Court: "Tourne trop longtemps",
-					Texte: "en cours depuis " + DureeTexte(en) + ", d'habitude " + DureeTexte(h)})
+					Texte: "en cours depuis " + durees.Texte(en) + ", d'habitude " + durees.Texte(h)})
 			}
 		}
 	} else if !r.Fin.IsZero() && !r.Debut.IsZero() {
@@ -232,7 +234,7 @@ func Anomalies(r Releve, hist []Execution, maintenant time.Time) []Anomalie {
 			d := r.Fin.Sub(r.Debut)
 			if d > facteurDuree*h && d-h >= ecartDureeMin {
 				out = append(out, Anomalie{Type: "duree", Court: "Durée anormale",
-					Texte: "a duré " + DureeTexte(d) + ", d'habitude " + DureeTexte(h)})
+					Texte: "a duré " + durees.Texte(d) + ", d'habitude " + durees.Texte(h)})
 			}
 		}
 	}
@@ -290,22 +292,6 @@ func AvecAnomalies(e Etat, a []Anomalie) Etat {
 		e.Classe, e.Texte, e.Probleme = "attention", a[0].Court, true
 	}
 	return e
-}
-
-// DureeTexte : « 2 h 10 », « 25 min », « 40 s ».
-func DureeTexte(d time.Duration) string {
-	switch {
-	case d >= 48*time.Hour:
-		return fmt.Sprintf("%d j", d/(24*time.Hour))
-	case d >= time.Hour:
-		if m := (d % time.Hour) / time.Minute; m > 0 {
-			return fmt.Sprintf("%d h %02d", d/time.Hour, m)
-		}
-		return fmt.Sprintf("%d h", d/time.Hour)
-	case d >= time.Minute:
-		return fmt.Sprintf("%d min", d/time.Minute)
-	}
-	return fmt.Sprintf("%d s", d/time.Second)
 }
 
 // TailleTexte : « 2,1 Go », « 300 Mo » (comme le reste de la console).

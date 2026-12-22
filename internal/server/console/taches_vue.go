@@ -37,7 +37,7 @@ func friseTacheL(l i18n.Langue, hist []taches.Execution) []caseFriseTache {
 			c.Classe = "at"
 		}
 		if d := e.Duree(); d > 0 {
-			c.Titre += " · " + i18n.Valeur(l, taches.DureeTexte(d))
+			c.Titre += " · " + i18n.Valeur(l, dureeLisible(d))
 		}
 		if e.Octets > 0 {
 			c.Titre += " · " + i18n.Valeur(l, taches.TailleTexte(e.Octets))

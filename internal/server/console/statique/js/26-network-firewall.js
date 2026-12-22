@@ -92,7 +92,7 @@
   function tic() {
     if (document.hidden) { return; }
     var s = Math.max(0, Math.floor((Date.now() - derniere) / 1000));
-    ilya.textContent = s < 60 ? s + " s" : Math.floor(s / 60) + " min";
+    ilya.textContent = dureeTexte(s);
     barre.style.width = Math.min(100, 100 * s / periode) + "%"; // CSSOM : permis par la CSP
   }
   document.addEventListener("mirador:fragment", function () { derniere = Date.now(); tic(); });

@@ -40,7 +40,8 @@
     var el = document.querySelector("[data-maj-age]");
     if (!el) { return; }
     var age = Math.max(0, Math.round((Date.now() - dernier) / 1000));
-    var duree = age < 60 ? age + " s" : Math.floor(age / 60) + " min";
+    var h = Math.floor(age / 3600), m = Math.floor(age / 60) % 60;
+    var duree = age < 60 ? age + " s" : h ? h + " h" + (m ? " " + ("0" + m).slice(-2) : "") : m + " min"; // forme commune (SPEC § 286)
     var t = texte(el, "age", "mis à jour il y a %s").replace("%s", duree);
     if (echec) { t += " · " + texte(el, "erreur", "serveur injoignable : nouvel essai bientôt"); }
     if (expire) { t = texte(el, "fin", "rechargement arrêté"); }

@@ -166,7 +166,7 @@ func (g *Aiguilleur) ajouterChangements(ctx context.Context, m *Message, l i18n.
 		ecart := debut.Sub(quand).Round(time.Minute)
 		avant := i18n.T(l, "juste avant")
 		if ecart >= time.Minute {
-			avant = i18n.Valeur(l, strings.TrimSuffix(dureeCourte(ecart), " 0s")) + " " + i18n.T(l, "avant")
+			avant = dureeL(l, ecart) + " " + i18n.T(l, "avant")
 		}
 		m.Changements[a.Etiquettes.Hash()] = avant + deuxPoints(l) + i18n.Message(l, texte)
 	}

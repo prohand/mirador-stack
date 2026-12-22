@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/server/charge"
 	"mirador-stack/internal/server/direct"
 	"net/http"
@@ -492,7 +493,7 @@ func (s *Serveur) panneStockage(t time.Time) string {
 		sante *stockage.Sante
 	}{{"métriques", &s.met.Sante}, {"logs", &s.jx.Sante}} {
 		if panne, depuis := b.sante.EnPanne(t, delaiPanneStockage); panne {
-			raisons = append(raisons, fmt.Sprintf("écriture des %s en échec depuis %d min", b.nom, int(t.Sub(depuis).Minutes())))
+			raisons = append(raisons, fmt.Sprintf("écriture des %s en échec depuis %s", b.nom, durees.Texte(t.Sub(depuis))))
 		}
 	}
 	return strings.Join(raisons, " ; ")

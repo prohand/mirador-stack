@@ -157,7 +157,7 @@ func TestChangementEtAbsenceDansLeMessage(t *testing.T) {
 		t.Fatalf("messages %d, demandes %v", len(m), demandes)
 	}
 	texte := Texte(m[0], Mise{})
-	for _, attendu := range []string{"🔧 12m avant : 14 paquets mis à jour", "📡 Données absentes depuis", "(1j 2h) : la machine n'envoie plus rien"} {
+	for _, attendu := range []string{"🔧 12 min avant : 14 paquets mis à jour", "📡 Données absentes depuis", "(26 h) : la machine n'envoie plus rien"} {
 		if !strings.Contains(texte, attendu) {
 			t.Errorf("%q absent :\n%s", attendu, texte)
 		}

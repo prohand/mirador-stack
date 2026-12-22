@@ -97,7 +97,7 @@ type AlerteModele struct {
 	Description string
 	Valeur      string
 	Depuis      string // « 20/11 08:12 »
-	Duree       string // « 14m 3s »
+	Duree       string // « 14 min 03 s »
 	Fin         string // résolue : « 20/11 08:40 »
 	Lien        string // page de l'alerte (adresse de l'interface réglée)
 	Logs        string // dernières lignes de logs (SPEC § 41)

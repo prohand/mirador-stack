@@ -20,6 +20,7 @@ import (
 
 	"github.com/prometheus/prometheus/model/labels"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
@@ -255,7 +256,7 @@ func (c *Console) pageRequetesTW(q *req) {
 	ms, _ := c.machines(ctx)
 	suivies, anciens, trop := selectionDirectTW(ms, d.Sources, r.Machine)
 	x := &donneesDirectTW{Anciens: anciens, Trop: trop, DureeMax: int(dureeMaxDirect / time.Second),
-		Reste: texteSecondesBP(int(dureeMaxDirect / time.Second))}
+		Reste: durees.Precise(dureeMaxDirect)}
 	for _, s := range suivies {
 		x.Machines = append(x.Machines, s.nom)
 	}

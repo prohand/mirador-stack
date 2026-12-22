@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/stockage"
 	"mirador-stack/internal/server/stockage/journaux"
@@ -665,11 +666,7 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 	t0 := time.Now()
 	res, err := c.chercherLogs(q.r.Context(), r)
 	d.Duree = time.Since(t0).Round(time.Millisecond)
-	d.DureeTexte = strconv.FormatInt(d.Duree.Milliseconds(), 10) + " ms"
-	if d.Duree >= time.Second {
-		d.DureeTexte = strings.Replace(strconv.FormatFloat(d.Duree.Seconds(), 'f', 1, 64), ".", ",", 1) + " s"
-	}
-	d.DureeTexte = q.V(d.DureeTexte)
+	d.DureeTexte = q.V(durees.Mesure(max(d.Duree, time.Millisecond).Seconds())) // jamais « 0 s »
 	if err != nil {
 		return err
 	}

@@ -313,7 +313,7 @@ func TestCheminSonde(t *testing.T) {
 	}
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, page, _ := b.get(cl, "/probes/Site")
-	for _, attendu := range []string{`id="chemin"`, "cible pas atteinte", `<li value="1"><code>192.0.2.1</code> <small class="doux">0.4 ms</small>`,
+	for _, attendu := range []string{`id="chemin"`, "cible pas atteinte", `<li value="1"><code>192.0.2.1</code> <small class="doux">0,4 ms</small>`,
 		`<li value="2"><span class="doux">*</span>`, "198.51.100.7", `action="/probes/Site/trace"`} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("fiche de la sonde : %q absent", attendu)

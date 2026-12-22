@@ -49,7 +49,6 @@
     if (s >= 1) { return nombre(s, 2) + " s"; }
     return Math.round(s * 1000) + " ms";
   }
-  function duree(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + " min " + (s % 60 < 10 ? "0" : "") + (s % 60) + " s"; }
   function nomSite(s) {
     if (s === "-") { return T("sans nom"); }
     if (s === "autres") { return T("autres"); }
@@ -292,7 +291,7 @@
     if (arret || !etat || !src) { return; }
     if (titre) { titre.textContent = T("En direct"); }
     etat.textContent = " · " + mettre(nbMachines > 1 ? T("%d machines suivies") : T("%d machine suivie"), nbMachines) + " · " +
-      mettre(T("chaque seconde · s'arrête dans %s"), duree(maxS - (Date.now() - ouvertLe) / 1000));
+      mettre(T("chaque seconde · s'arrête dans %s"), dureePrecise(maxS - (Date.now() - ouvertLe) / 1000));
   }
   function ouvrir() {
     if (src) { return; }

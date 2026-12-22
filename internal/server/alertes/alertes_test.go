@@ -141,7 +141,7 @@ func TestModeles(t *testing.T) {
 	}{
 		{"{{ $labels.instance }} à {{ $value | humanize }}%", 12.3456, "pc1 à 12.35%"},
 		{"{{ $value | humanizePercentage }}", 0.934, "93.4%"},
-		{"{{ $value | humanizeDuration }}", 3725, "1h 2m 5s"},
+		{"{{ $value | humanizeDuration }}", 3725, "1 h 02"},
 		{"{{ $value | humanize }}", 1.5e9, "1.5G"},
 		{"{{ $labels.absente }}x", 0, "x"},
 		// SPEC § 239 : nombre entier (increase extrapole : 1.315 pour un processus).

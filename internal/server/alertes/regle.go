@@ -23,6 +23,8 @@ import (
 
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/promql/parser"
+
+	"mirador-stack/internal/durees"
 )
 
 // Gravités (valeurs de l'étiquette severity, comme aujourd'hui).
@@ -250,7 +252,7 @@ var fonctionsModele = template.FuncMap{
 	"humanize":           humaniser,
 	"humanize1024":       humaniser1024,
 	"humanizePercentage": func(v float64) string { return humaniser(v*100) + "%" },
-	"humanizeDuration":   humaniserDuree,
+	"humanizeDuration":   durees.Mesure, // « 4 j 2 h », « 45 ms » (Prometheus : « 4d 2h 0m 0s »)
 	"entier":             entier,
 	"toUpper":            strings.ToUpper,
 	"toLower":            strings.ToLower,
@@ -356,26 +358,4 @@ func humaniser1024(v float64) string {
 		i++
 	}
 	return fmt.Sprintf("%.4g%s", v, suffixes[i])
-}
-
-// humaniserDuree : secondes → « 1d 2h 3m 4s » (comme Prometheus).
-func humaniserDuree(v float64) string {
-	if v != v || v < 0 {
-		return fmt.Sprintf("%.4g", v)
-	}
-	if v < 1 {
-		return humaniser(v) + "s"
-	}
-	s := int64(v)
-	j, h, m := s/86400, s/3600%24, s/60%60
-	s %= 60
-	switch {
-	case j > 0:
-		return fmt.Sprintf("%dd %dh %dm %ds", j, h, m, s)
-	case h > 0:
-		return fmt.Sprintf("%dh %dm %ds", h, m, s)
-	case m > 0:
-		return fmt.Sprintf("%dm %ds", m, s)
-	}
-	return fmt.Sprintf("%ds", s)
 }

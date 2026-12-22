@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
@@ -394,12 +395,7 @@ func formater(v float64, unite string, decimales *int) string {
 	case "ops", "reqps":
 		return echelle(v, 1000, []string{"/s", "k/s", "M/s"}, dec(1))
 	case "s", "dtdurations":
-		// Au-delà de ~292 ans, time.Duration déborde (relecture du 21/11 :
-		// « -9223372036 s ») : affiché en jours sans conversion.
-		if math.Abs(v) > 9e9 {
-			return nombre(v/86400, 0) + " j"
-		}
-		return dureeLisible(time.Duration(v * float64(time.Second)))
+		return durees.Mesure(v) // un temps de 45 ms s'affichait « 0 s »
 	case "ms":
 		return nombre(v, dec(0)) + " ms"
 	case "d":

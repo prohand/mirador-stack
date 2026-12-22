@@ -20,6 +20,23 @@ var mettre = function (t) {
   var v = arguments, i = 1;
   return t.replace(/%[sd]/g, function () { return String(v[i++]); });
 };
+// Durées, écrites comme le serveur (internal/durees, SPEC § 286) ; s en
+// secondes. dureeTexte : « 40 s », « 12 min », « 2 h 05 », « 3 j ».
+// dureePrecise : « 3 min 05 s », « 4 j 2 h » (comptes à rebours).
+// Servent aussi à graphes.js, chargé après.
+var dureeTexte = function (s) {
+  s = Math.max(0, Math.floor(s));
+  if (s < 60) { return s + " s"; }
+  if (s < 3600) { return Math.floor(s / 60) + " min"; }
+  var m = Math.floor(s % 3600 / 60);
+  if (s < 172800) { return Math.floor(s / 3600) + " h" + (m ? " " + ("0" + m).slice(-2) : ""); }
+  return Math.floor(s / 86400) + " " + T("j");
+};
+var dureePrecise = function (s) {
+  s = Math.max(0, Math.round(s));
+  var reste = s >= 172800 ? Math.floor(s % 86400 / 3600) : s < 3600 && s >= 60 ? s % 60 : 0;
+  return dureeTexte(s) + (reste ? s < 3600 ? " " + ("0" + reste).slice(-2) + " s" : " " + reste + " h" : "");
+};
 // delaiFetch : à donner à fetch (signal) : la demande est abandonnée après s
 // secondes. Sans lui, un serveur gelé laissait la demande en attente pour
 // toujours, donc sans « Affichage figé » ni nouvel essai (SPEC § 285).

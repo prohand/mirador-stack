@@ -81,7 +81,7 @@
 {{if .D.Rangees}}<div class="panneau-onglet" data-panneau-onglet="graphiques">
 <div class="bp-nav graph-nav">
 <div class="bp-ligne"><span class="bp-lbl">{{t "Quoi"}}</span><nav class="bp-sources" data-sections-graph aria-label="{{t "Sections de graphiques"}}">{{range .D.Rangees}}<a href="#{{ancre .Titre}}" data-section="{{ancre .Titre}}">{{if .Titre}}{{t .Titre}}{{else}}{{t "Général"}}{{end}}</a>{{end}}<a href="#courbes" data-section="">{{t "Tout"}}</a></nav></div>
-<div class="bp-ligne"><span class="bp-lbl">{{t "Quand"}}</span><nav class="graph-quand" aria-label="{{t "Période"}}"><span class="segment periode">{{$p := .D.Periode}}{{range .D.Periodes}}<a href="/machines/{{$m.Nom}}?periode={{.}}#graphiques"{{if egal . $p}} class="actif"{{end}}>{{periodeFr .}}</a>{{end}}</span></nav></div>
+<div class="bp-ligne"><span class="bp-lbl">{{t "Quand"}}</span><nav class="graph-quand" aria-label="{{t "Période"}}"><span class="segment periode">{{$p := .D.Periode}}{{range .D.Periodes}}<a href="/machines/{{$m.Nom}}?periode={{.}}#graphiques"{{if egal . $p}} class="actif"{{end}}>{{dureeFr .}}</a>{{end}}</span></nav></div>
 </div>
 <div id="courbes" data-regrouper-vides>{{template "rangees" .D.Rangees}}</div>
 </div>{{end}}
@@ -360,7 +360,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 <div class="defile"><table data-cartes data-sans-filtre><thead><tr><th>{{t "Coupé"}}</th><th>{{t "Durée"}}</th><th>{{t "Cause"}}</th><th class="nombre">{{t "Essais ratés"}}</th></tr></thead><tbody>
 {{range .Lignes}}<tr><td>{{dateCourte .Debut}} {{heureCourte .Debut}} → {{if not .MemeJour}}{{dateCourte .Fin}} {{end}}{{heureCourte .Fin}}</td><td>{{duree .Duree}}</td><td>{{.Cause}}</td><td class="nombre">{{.Echecs}}</td></tr>{{end}}
 </tbody></table></div></details>{{end}}
-<section class="carte"><h2>{{tf "Volume des logs (lignes reçues par minute, %s)" .D.Periode}}</h2>
+<section class="carte"><h2>{{tf "Volume des logs (lignes reçues par minute, %s)" (dureeFr .D.Periode)}}</h2>
 <div class="graphe" data-courbe="/data/log-volume?periode={{.D.Periode}}&amp;instance={{.D.M.Nom}}"></div>
 <p><small><a href="/logs?host={{.D.M.Nom}}&amp;periode={{.D.Periode}}">{{tf "Voir les logs de %s" .D.M.Nom}}</a></small></p></section>
 </div>

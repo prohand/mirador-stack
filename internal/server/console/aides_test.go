@@ -53,7 +53,7 @@ func TestDureeCourte(t *testing.T) {
 	type duree time.Duration // comme alertes.Duree
 	for v, attendu := range map[any]string{
 		30 * time.Minute: "30 min", 12 * time.Hour: "12 h", duree(7 * 24 * time.Hour): "7 j",
-		duree(365 * 24 * time.Hour): "1 an", 730 * 24 * time.Hour: "2 ans", 90 * time.Second: "1m30s", "x": "x",
+		duree(365 * 24 * time.Hour): "1 an", 730 * 24 * time.Hour: "2 ans", 90 * time.Second: "1 min 30 s", "x": "x",
 	} {
 		if r := dureeCourte(v); r != attendu {
 			t.Errorf("%v → %q (attendu %q)", v, r, attendu)

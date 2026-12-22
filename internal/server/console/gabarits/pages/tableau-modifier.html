@@ -44,7 +44,7 @@
 <label>{{t "Titre"}} <input name="titre" value="{{$t.Titre}}" required maxlength="80"></label>
 <label>{{t "Description"}} <input name="description" value="{{$t.Description}}" maxlength="300"></label>
 {{template "choix-icone" (choixIcone $t.Icone $t.Teinte .D.Icones .D.Teintes)}}
-<label>{{t "Période par défaut"}} <select name="periode">{{$p := $t.Periode}}{{range .D.Periodes}}<option {{if egal . $p}}selected{{end}}>{{.}}</option>{{end}}{{if not (dansListe $p .D.Periodes)}}<option selected>{{$p}}</option>{{end}}</select></label>
+<label>{{t "Période par défaut"}} <select name="periode">{{$p := $t.Periode}}{{range .D.Periodes}}<option value="{{.}}"{{if egal . $p}} selected{{end}}>{{dureeFr .}}</option>{{end}}{{if not (dansListe $p .D.Periodes)}}<option value="{{$p}}" selected>{{dureeFr $p}}</option>{{end}}</select></label>
 <label>{{t "Filtres (un par ligne : nom | titre | label_values(SÉLECTEUR, ÉTIQUETTE))"}} <textarea name="variables" rows="4" maxlength="4000">{{.D.Variables}}</textarea></label>
 <small class="aide">{{t "Ex."}} <code>instance | Machine | label_values(node_uname_info, instance)</code>. {{t "Dans les requêtes :"}} <code>instance=~"$instance"</code> {{t "(vide = toutes)."}}</small>
 <div><button name="action" value="proprietes">{{t "Enregistrer"}}</button></div></form></section>

@@ -89,7 +89,7 @@ func (c *Console) pageErreurTache(q *req) {
 	d := donneesErreurTache{Titre: t.Affiche(), Nom: t.Nom, SourceTexte: q.T(textesSources[t.Source]), Machine: t.Machine,
 		Etat: etatTache(q.l, taches.Calculer(t, r, q.t)), Fin: r.Fin, Message: r.Message, Erreurs: r.Erreurs}
 	if !r.Debut.IsZero() && !r.Fin.IsZero() && !r.Fin.Before(r.Debut) {
-		d.Duree = q.V(dureeCourteTache(r.Fin.Sub(r.Debut)))
+		d.Duree = q.V(dureeLisible(r.Fin.Sub(r.Debut)))
 		if r.Fin.Sub(r.Debut) < time.Minute {
 			d.Duree = strconv.Itoa(int(r.Fin.Sub(r.Debut)/time.Second)) + " s"
 		}

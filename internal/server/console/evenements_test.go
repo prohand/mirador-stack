@@ -31,7 +31,7 @@ func TestEvenements(t *testing.T) {
 		m.Add(-30*time.Minute).Unix(), m.Add(time.Hour).Unix(), m.Unix())
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	_, corps, _ := b.get(cl, "/events")
-	for _, attendu := range []string{"<h1>Événements</h1>", "Agent muet — web1 ne remonte plus", "Agent muet : terminée (1 h 00)",
+	for _, attendu := range []string{"<h1>Événements</h1>", "Agent muet — web1 ne remonte plus", "Agent muet : terminée (1 h)",
 		"Paquets : 1 paquet mis à jour", "Maintenance de machine:nas", "Aujourd&#39;hui"} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("page : %q absent", attendu)

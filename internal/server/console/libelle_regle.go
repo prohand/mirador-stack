@@ -80,7 +80,7 @@ func groupeRegle(g string) string {
 func groupeDeModele(g string) bool { return strings.HasPrefix(g, "modele_") }
 
 // dureeFr : durée au format Prometheus (« 1h30m », « 3d », « 1w ») en
-// français (« 1 h 30 min », « 3 j », « 1 sem. »). Texte inconnu : inchangé.
+// français (« 1 h 30 », « 3 j », « 1 sem. »). Texte inconnu : inchangé.
 func dureeFr(v any) string {
 	s := fmt.Sprint(v)
 	unites := map[string]string{"ms": "ms", "s": "s", "m": "min", "h": "h", "d": "j", "w": "sem.", "y": "an"}
@@ -100,6 +100,10 @@ func dureeFr(v any) string {
 		}
 		if u == "an" && s[i:j] != "1" {
 			u = "ans"
+		}
+		if u == "min" && k == len(s) && len(mots) > 0 && strings.HasSuffix(mots[len(mots)-1], " h") {
+			mots = append(mots, fmt.Sprintf("%02s", s[i:j])) // « 1 h 30 », comme partout (SPEC § 286)
+			break
 		}
 		mots = append(mots, s[i:j]+" "+u)
 		i = k

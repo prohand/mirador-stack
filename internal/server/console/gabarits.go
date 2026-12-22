@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"math"
 	"mime"
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
@@ -384,27 +385,20 @@ func fonctionsFR() template.FuncMap {
 		"message":  func(s string) string { return s },
 		"depuisMs": depuis,
 		// joindre : « a, b, c » (liste de noms).
-		"joindre":   func(l []string) string { return strings.Join(l, ", ") },
-		"duree":     func(d time.Duration) string { return dureeLisible(d) },
-		"dureeC":    dureeCourte,
-		"enUnite":   enUnite,
-		"ancre":     ancre,
-		"periodeFr": periodeFr,
-		"docs":      func(chemin string) string { return AdresseDocs + chemin },
-		"taille":    tailleLisible,
+		"joindre": func(l []string) string { return strings.Join(l, ", ") },
+		"duree":   func(d time.Duration) string { return dureeLisible(d) },
+		"dureeC":  dureeCourte,
+		"enUnite": enUnite,
+		"ancre":   ancre,
+		"docs":    func(chemin string) string { return AdresseDocs + chemin },
+		"taille":  tailleLisible,
 		// Sauvegardes Proxmox (SPEC § 89) : taille en octets (float), durée.
 		"tailleOctets": func(v float64) string { return tailleLisible(int64(v)) },
-		"dureeVM": func(d time.Duration) string {
-			if d < time.Minute {
-				return strconv.Itoa(int(d/time.Second)) + " s"
-			}
-			return dureeLisible(d)
-		},
-		"pct":   func(v float64) string { return fmt.Sprintf("%.1f %%", v) },
-		"egal":  func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
-		"sub":   func(a, b int) int { return a - b },
-		"add":   func(a, b int) int { return a + b },
-		"seuil": formatSeuil,
+		"pct":          func(v float64) string { return fmt.Sprintf("%.1f %%", v) },
+		"egal":         func(a, b any) bool { return fmt.Sprint(a) == fmt.Sprint(b) },
+		"sub":          func(a, b int) int { return a - b },
+		"add":          func(a, b int) int { return a + b },
+		"seuil":        formatSeuil,
 		// barres : texte sur plusieurs lignes → une ligne (« | » entre elles).
 		"barres": func(s string) string { return strings.ReplaceAll(s, "\n", " | ") },
 		// dict : paramètres nommés pour un morceau de gabarit (« clé », valeur…).
@@ -612,21 +606,8 @@ func depuis(ms int64) string {
 	return "il y a " + dureeLisible(d)
 }
 
-func dureeLisible(d time.Duration) string {
-	if d < 0 {
-		return "-" + dureeLisible(-d) // relecture du 21/11 : « -3600 s » → « -1 h 00 »
-	}
-	switch {
-	case d < time.Minute:
-		return fmt.Sprintf("%d s", int(d.Seconds()))
-	case d < time.Hour:
-		return fmt.Sprintf("%d min", int(d.Minutes()))
-	case d < 48*time.Hour:
-		return fmt.Sprintf("%d h %02d", int(d.Hours()), int(d.Minutes())%60)
-	default:
-		return fmt.Sprintf("%d j", int(d.Hours()/24))
-	}
-}
+// dureeLisible : durée écrite comme partout (SPEC § 286).
+func dureeLisible(d time.Duration) string { return durees.Texte(d) }
 
 // dureeCourte : durée réglable affichée simplement (« 30 min », « 12 h »,
 // « 7 j », « 1 an ») ; accepte time.Duration et les types Duree.
@@ -654,15 +635,10 @@ func dureeCourte(v any) string {
 	case d < time.Minute && d%time.Second == 0:
 		return fmt.Sprintf("%d s", d/time.Second)
 	}
-	return d.String()
+	return durees.Precise(d) // « 1 min 30 s », « 1 h 30 »
 }
 
 // ancre : identifiant HTML tiré d'un titre (« Réseau » → « reseau »).
-// periodeFr : « 7d » → « 7 j », « 6h » → « 6 h ».
-func periodeFr(p string) string {
-	return strings.NewReplacer("d", " j", "h", " h", "w", " sem.").Replace(p)
-}
-
 func ancre(titre string) string {
 	r := strings.NewReplacer("à", "a", "â", "a", "ä", "a", "é", "e", "è", "e", "ê", "e", "ë", "e", "î", "i", "ï", "i",
 		"ô", "o", "ö", "o", "ù", "u", "û", "u", "ü", "u", "ç", "c", "œ", "oe")
