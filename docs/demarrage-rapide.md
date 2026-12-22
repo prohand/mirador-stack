@@ -85,7 +85,7 @@ L'**assistant de premier démarrage** s'ouvre :
    (`https://mirador.example.org:9440`) ;
 3. ce que vous utilisez (Docker, SNMP, UniFi, bande passante, adresses
    IP…) : le reste est masqué des menus, et peut être réaffiché
-   (*Réglages › Interface › Modules affichés*) ;
+   (*Réglages › Fonctions*) ;
 4. alertes prêtes à l'emploi (conseillé) ;
 5. la suite : ajouter une machine, ou régler les notifications.
 

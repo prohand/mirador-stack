@@ -10,7 +10,7 @@ import (
 )
 
 // CleModuleSauvegardes : clé du module « Sauvegardes » (Réglages ›
-// Interface › Modules, SPEC § 236.9). Coché d'office : rangé dans
+// Fonctions, SPEC § 236.9). Coché d'office : rangé dans
 // « caches » quand on le décoche.
 const CleModuleSauvegardes = "sauvegardes"
 

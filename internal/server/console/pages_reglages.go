@@ -13,7 +13,6 @@ import (
 	"maps"
 	"mirador-stack/internal/server/ingestion"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -27,7 +26,6 @@ import (
 	"mirador-stack/internal/heure"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
-	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
@@ -58,7 +56,8 @@ func (c *Console) routesReglages() {
 	m.HandleFunc("POST /settings/agents/masking", c.lecture(c.postTestMasquage))
 	m.HandleFunc("GET /settings/interface", c.lecture(c.pageInterface))
 	m.HandleFunc("POST /settings/interface", c.admin(c.postInterface))
-	m.HandleFunc("POST /settings/interface/modules", c.admin(c.postModules))
+	m.HandleFunc("GET "+cheminFonctions, c.lecture(c.pageFonctions))
+	m.HandleFunc("POST "+cheminFonctions, c.admin(c.postFonctions))
 	m.HandleFunc("GET /settings/status-page", c.lecture(c.pageStatutReglage))
 	m.HandleFunc("POST /settings/status-page", c.admin(c.postStatut))
 	m.HandleFunc("GET /settings/sso", c.admin(c.pageOIDC)) // connexion unique (SPEC § 177)
@@ -1221,23 +1220,11 @@ func (c *Console) appliquerInterface(ctx context.Context, t time.Time) {
 
 type donneesInterface struct {
 	ReglagesInterface
-	GeoFichier   time.Time
-	GeoEnMemoire bool
-	GeoErreur    string
-	GeoEssai     time.Time // dernier essai de téléchargement
-	GeoDemande   bool      // téléchargement demandé, pas encore fait
 	// Réglés ici depuis le 16/11 (SPEC § 38), gardés dans les réglages des
 	// notifications : adresse de l'interface (lien dans les messages) et
 	// fuseau des messages, s'il diffère encore de celui de l'interface.
 	Lien, FuseauMessages string
-	// GéoIP (retour du 21/11 : plus d'informations) : taille sur disque,
-	// essai d'une adresse (?ip=).
-	GeoTaille              int64
-	GeoTestIP, GeoTestPays string
-	GeoTestErreur          string
-	Fuseaux                []string
-	Modules                []caseModule // modules affichés (SPEC § 167)
-	CVEEtat                cve.Etat     // failles des mises à jour (SPEC § 248.7)
+	Fuseaux              []string
 }
 
 // pageStatutReglage : Réglages › Page de statut (onglet à part, demande du 21/11).
@@ -1247,39 +1234,16 @@ func (c *Console) pageStatutReglage(q *req) {
 
 func (c *Console) pageInterface(q *req) {
 	d := donneesInterface{ReglagesInterface: lireInterface(q.r.Context(), c.db)}
-	d.CVEEtat, _ = cve.LireEtat(q.r.Context(), c.db)
 	if rn, err := notif.LireReglages(q.r.Context(), c.db); err == nil {
 		d.Lien = rn.Lien
 		if rn.Fuseau != d.Fuseau {
 			d.FuseauMessages = rn.Fuseau
 		}
 	}
-	if c.opt.GeoIP != nil {
-		d.GeoFichier, d.GeoEnMemoire, d.GeoErreur = c.opt.GeoIP.Etat()
-		d.GeoEssai, d.GeoDemande = c.opt.GeoIP.Essais()
-		d.GeoTaille = c.opt.GeoIP.Taille()
-		// Essai d'une adresse : lecture seule, rien ne sort du serveur.
-		if s := strings.TrimSpace(q.r.URL.Query().Get("ip")); s != "" && len(s) <= 45 {
-			d.GeoTestIP = s
-			switch a, err := netip.ParseAddr(s); {
-			case err != nil:
-				d.GeoTestErreur = "adresse IP illisible"
-			case d.GeoTaille == 0:
-				d.GeoTestErreur = "base pas encore téléchargée"
-			case a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast():
-				d.GeoTestErreur = "adresse privée : pas de pays"
-			default:
-				if d.GeoTestPays = c.opt.GeoIP.Pays(a); d.GeoTestPays == "" {
-					d.GeoTestErreur = "pays inconnu pour cette adresse"
-				}
-			}
-		}
-	}
 	d.Fuseaux = slices.Clone(heure.Fuseaux)
 	if !slices.Contains(d.Fuseaux, d.Fuseau) {
 		d.Fuseaux = append([]string{d.Fuseau}, d.Fuseaux...)
 	}
-	d.Modules = casesModules(lireModules(q.r.Context(), c.db), false)
 	c.rendre(q, "interface", "Interface", "reglages", d)
 }
 
@@ -1296,16 +1260,11 @@ func (c *Console) postInterface(q *req) {
 		}
 		r.DebugJusqua = q.t.Add(time.Duration(m) * time.Minute).Unix()
 	case "defaut":
-		ing, exp, cv := r.Ingestion, r.Explorer, r.CVE // ni l'adresse du serveur, ni l'explorateur, ni OSV ne sont des réglages d'affichage
+		// Ni l'adresse du serveur ni les fonctions (Réglages › Fonctions) ne
+		// sont des réglages d'affichage : gardées.
+		garde := r
 		r = interfaceDefaut()
-		r.Ingestion, r.Explorer, r.CVE = ing, exp, cv
-	case "geoip":
-		// « Télécharger maintenant » : fait par le serveur dans la minute.
-		if c.opt.GeoIP != nil && r.GeoIP {
-			c.opt.GeoIP.Demander()
-		}
-		c.retour(q, "/settings/interface", nil, "téléchargement de la base GéoIP demandé (dans la minute)")
-		return
+		r.Ingestion, r.Explorer, r.CVE, r.GeoIP, r.PaysCarte = garde.Ingestion, garde.Explorer, garde.CVE, garde.GeoIP, garde.PaysCarte
 	case "general":
 		// Fuseau, adresse de l'interface (lien des messages) et adresse
 		// d'ingestion, un seul « Enregistrer » (retour du 21/11). L'adresse
@@ -1349,30 +1308,6 @@ func (c *Console) postInterface(q *req) {
 	case "apparence":
 		r.Theme, r.Menu, r.MenuReplie = f.texte("theme"), f.texte("menu"), f.coche("menu_replie")
 		r.Densite = densiteDe(f.texte("densite"))
-	case "explorer":
-		r.Explorer = f.coche("explorer")
-	case "cve":
-		avant := r.CVE
-		r.CVE = f.coche("cve")
-		if r.CVE && c.opt.CVEDemander != nil {
-			c.opt.CVEDemander() // coché (ou « Vérifier maintenant ») : tour dans la minute
-		}
-		if avant && !r.CVE {
-			if e := cve.Effacer(q.r.Context(), c.db); e != nil {
-				c.retour(q, "/settings/interface", e, "")
-				return
-			}
-		}
-	case "geoip_auto":
-		avantGeo := r.GeoIP
-		r.GeoIP = f.coche("geoip")
-		r.PaysCarte = strings.ToUpper(strings.TrimSpace(f.texte("pays_carte")))
-		if r.GeoIP && !avantGeo && c.opt.GeoIP != nil {
-			c.opt.GeoIP.Demander()
-		}
-		if !r.GeoIP && avantGeo && c.opt.GeoIP != nil {
-			c.opt.GeoIP.Supprimer()
-		}
 	case "adresse":
 		// Cette adresse est reprise dans la commande d'installation, lancée
 		// en root sur les machines : code 2FA ou mode administration
@@ -1387,14 +1322,7 @@ func (c *Console) postInterface(q *req) {
 			return
 		}
 	default:
-		avantGeo := r.GeoIP
-		r.Fuseau, r.Theme, r.GeoIP = f.texte("fuseau"), f.texte("theme"), f.coche("geoip")
-		if r.GeoIP && !avantGeo && c.opt.GeoIP != nil {
-			c.opt.GeoIP.Demander() // case cochée : essai tout de suite
-		}
-		if !r.GeoIP && avantGeo && c.opt.GeoIP != nil {
-			c.opt.GeoIP.Supprimer() // case décochée : base effacée tout de suite
-		}
+		r.Fuseau, r.Theme = f.texte("fuseau"), f.texte("theme")
 		r.Menu, r.MenuReplie = f.texte("menu"), f.coche("menu_replie")
 		if f.present("langue_messages") {
 			r.LangueMessages = f.texte("langue_messages")

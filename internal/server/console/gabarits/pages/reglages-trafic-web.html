@@ -30,7 +30,7 @@ comme prévu au § 219.8. */}}
 <label class="case"><input type="checkbox" name="confirmer" value="1" required><span>{{t "Je confirme : effacer les données du trafic web"}}</span></label>
 <button class="danger">{{t "Effacer les données du trafic web"}}</button></form></section>{{end}}
 <section class="carte"><div class="entete-carte"><h2>{{t "Module"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
-<p>{{if $d.Actif}}{{t "Les agents lisent les journaux d'accès. Pour tout couper (page, alertes, lecture chez les agents) :"}}{{else}}{{t "Les agents ne lisent aucun journal d'accès. Pour l'activer :"}}{{end}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p>
+<p>{{if $d.Actif}}{{t "Les agents lisent les journaux d'accès. Pour tout couper (page, alertes, lecture chez les agents) :"}}{{else}}{{t "Les agents ne lisent aucun journal d'accès. Pour l'activer :"}}{{end}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p>
 {{if $d.Actif}}<p class="sous"><a href="/web-traffic">{{t "Trafic web"}}</a> · <a href="/web-traffic/sources">{{t "Sources"}}</a> · {{template "plus" "aide.md#trafic-web"}}</p>{{end}}</section>
 </div>
 {{end}}

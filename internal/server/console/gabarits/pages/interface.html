@@ -19,48 +19,9 @@
 <label class="case"><input type="checkbox" name="menu_replie" value="1" {{if $d.MenuReplie}}checked{{end}}> {{t "Menu replié par défaut (icônes seules)"}}</label></div>
 {{if .Admin}}<div class="ligne"><button>{{t "Enregistrer"}}</button><button name="action" value="defaut" class="secondaire" data-confirmer="{{t "Rétablir l'affichage par défaut ?"}}">{{t "Valeurs par défaut"}}</button></div>{{end}}</form></section>
 
-<section class="carte" id="geoip"><div class="entete-carte"><h2>{{t "Pays des adresses (GéoIP)"}}</h2>{{if not $d.GeoIP}}<span class="pastille">{{t "désactivée"}}</span>{{else if $d.GeoErreur}}<span class="pastille erreur">{{t "erreur"}}</span>{{else if $d.GeoFichier.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</div>
-<p class="sous">{{t "Donne le pays d'une adresse IP : flux bloqués du pare-feu (Tableaux › Flux bloqués), connexions à l'interface. Tout se fait sur le serveur :"}} <strong>{{t "aucune adresse n'est envoyée dehors"}}</strong>. {{t "Base gratuite « DB-IP country lite », une nouvelle version chaque mois."}}</p>
-<div class="notif-tuiles">
-<div class="notif-tuile"><small>{{t "Version"}}</small>{{if $d.GeoFichier.IsZero}}<b>—</b>{{else}}<b>{{moisAnnee $d.GeoFichier}}</b><small>{{t "DB-IP country lite"}}</small>{{end}}</div>
-<div class="notif-tuile"><small>{{t "Téléchargée"}}</small>{{if $d.GeoFichier.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.GeoFichier}}</b>{{end}}<small>{{if $d.GeoDemande}}{{t "téléchargement demandé : dans la minute"}}{{else if not $d.GeoEssai.IsZero}}{{t "dernier essai"}} {{date $d.GeoEssai}}{{else}}{{t "vérifiée toutes les 6 h"}}{{end}}</small></div>
-<div class="notif-tuile"><small>{{t "Sur le disque"}}</small><b>{{if $d.GeoTaille}}{{taille $d.GeoTaille}}{{else}}—{{end}}</b><small>{{t "compressée, dossier des données"}}</small></div>
-<div class="notif-tuile"><small>{{t "En mémoire"}}</small><b>{{if $d.GeoEnMemoire}}{{t "oui"}}{{else}}{{t "non"}}{{end}}</b><small>{{t "~6 Mo pendant l'usage (gardée tant que des flux bloqués arrivent), libérée après 10 min"}}</small></div>
-</div>
-{{if $d.GeoErreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{$d.GeoErreur}} {{t "(nouvel essai dans 30 min)"}}</p>{{end}}
-<form method="get" action="/settings/interface#geoip" class="ligne geoip-test"><label>{{t "Tester une adresse"}} <input name="ip" value="{{$d.GeoTestIP}}" placeholder="{{t "ex. 185.199.108.153"}}" size="22" maxlength="45" inputmode="decimal"></label><button class="secondaire petit">{{t "Tester"}}</button>
-{{if $d.GeoTestIP}}<span>→ {{if $d.GeoTestPays}}<strong>{{drapeau $d.GeoTestPays}} {{nomPays $d.GeoTestPays}} ({{$d.GeoTestPays}})</strong>{{else}}<span class="doux">{{t $d.GeoTestErreur}}</span>{{end}}</span>{{end}}</form>
-{{if .Admin}}<form method="post" class="ligne geoip-auto">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="geoip_auto">
-<label class="case"><input type="checkbox" name="geoip" value="1" {{if $d.GeoIP}}checked{{end}}> {{t "Télécharger et mettre à jour chaque mois"}}</label>
-<label>{{t "Pays de vos pare-feu"}} <input name="pays_carte" value="{{$d.PaysCarte}}" size="3" maxlength="2" placeholder="{{"FR"}}" autocapitalize="characters" title="{{t "Code à 2 lettres : arrivée des traits sur la carte des flux bloqués"}}"></label><button class="secondaire petit">{{t "Enregistrer"}}</button>
-{{if $d.GeoIP}}<button name="action" value="geoip" class="secondaire petit">{{t "Télécharger maintenant"}}</button>{{end}}</form>{{end}}
-<p class="aide"><small class="aide">{{t "Source : download.db-ip.com (adresse figée dans le code) · IP Geolocation by"}} <a href="https://db-ip.com" rel="noopener noreferrer">{{t "DB-IP"}}</a> {{t "(CC BY 4.0). Décocher efface la base du disque tout de suite."}}</small></p></section>
-
-<section class="carte" id="cve"><div class="entete-carte"><h2>{{t "Failles corrigées par les mises à jour"}}</h2>{{if not $d.CVE}}<span class="pastille">{{t "désactivé"}}</span>{{else if $d.CVEEtat.Erreur}}<span class="pastille attention">{{t "erreur"}}</span>{{else if $d.CVEEtat.Derniere.IsZero}}<span class="pastille attention">{{t "pas encore vérifié"}}</span>{{else}}<span class="pastille ok">{{t "activé"}}</span>{{end}}</div>
-<p class="sous">{{t "Pour chaque mise à jour de sécurité en attente (Debian et Ubuntu), affiche les failles (CVE) qu'elle corrige et leur gravité, sur la page de la machine. Source : la base publique OSV.dev."}} <strong>{{t "Activé, le serveur envoie à api.osv.dev le nom et la version des paquets à mettre à jour"}}</strong> {{t "(jamais le nom ni l'adresse d'une machine) ; chaque mise à jour est vérifiée une fois par jour."}}</p>
-{{if $d.CVE}}<div class="notif-tuiles">
-<div class="notif-tuile"><small>{{t "Mises à jour suivies"}}</small><b>{{$d.CVEEtat.MisesAJour}}</b></div>
-<div class="notif-tuile"><small>{{t "Failles connues"}}</small><b>{{$d.CVEEtat.Failles}}</b><small>{{t "gravité lue"}}</small></div>
-<div class="notif-tuile"><small>{{t "Dernière vérification"}}</small>{{if $d.CVEEtat.Derniere.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.CVEEtat.Derniere}}</b>{{end}}<small>{{t "toutes les heures"}}</small></div>
-</div>
-{{with $d.CVEEtat.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{.}}</p>{{end}}{{end}}
-{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cve">
-<label class="case"><input type="checkbox" name="cve" value="1" {{if $d.CVE}}checked{{end}}> {{t "Demander les failles à OSV.dev"}}</label><button class="secondaire petit">{{t "Enregistrer"}}</button></form>{{end}}
-<p class="aide"><small class="aide">{{t "Adresse figée dans le code : https://api.osv.dev · décocher efface tout ce qui a été lu."}}</small></p></section>
-
-<section class="carte" id="modules"><h2>{{t "Modules affichés"}}</h2><p class="sous">{{t "Décoché : retiré des menus et des formulaires d'ajout. Rien n'est supprimé ; un module déjà en service reste affiché."}}</p>
-<form method="post" action="/settings/interface/modules" class="pile">{{template "csrf" .CSRF}}
-{{range $d.Modules}}<label class="case"><input type="checkbox" name="module_{{.Cle}}" value="1"{{if .Coche}} checked{{end}}{{if not $.Admin}} disabled{{end}}> <span><strong>{{t .Titre}}</strong> <small class="doux">· {{t .Aide}}</small></span></label>{{end}}
-{{if .Admin}}<div class="ligne"><button class="secondaire petit">{{t "Enregistrer"}}</button> <a href="/setup">{{t "Revoir l'assistant de premier démarrage"}}</a></div>{{end}}</form></section>
-
-<section class="carte" id="explorer"><div class="entete-carte"><h2>{{t "Explorer"}}</h2>{{if $d.Explorer}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
-<p class="sous">{{t "Page pour tracer une requête PromQL libre, sans créer de tableau. Administrateurs seulement ; mêmes limites que les tableaux. Activée, elle apparaît dans le menu (Supervision)."}}</p>
-{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="explorer">
-<label class="case"><input type="checkbox" name="explorer" value="1" {{if $d.Explorer}}checked{{end}}> {{t "Activer la page Explorer"}}</label><button class="secondaire petit">{{t "Enregistrer"}}</button>{{if $d.Explorer}} <a class="bouton petit" href="/explorer">{{t "Ouvrir"}}</a>{{end}}</form>{{end}}</section>
-
 <details class="carte" id="depannage"{{if gt $d.DebugJusqua 0}} open{{end}}><summary><strong>{{t "Dépannage"}}</strong> <span class="doux">· {{t "journal du serveur :"}} {{if gt $d.DebugJusqua 0}}{{t "debug jusqu'au"}} {{dateS $d.DebugJusqua}}{{else}}{{t "normal (info)"}}{{end}}</span></summary>
 <p>{{t "Le mode debug écrit beaucoup plus dans le journal du serveur, puis revient tout seul à « info »."}}</p>
 {{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="debug">
 <label>{{t "Pendant (minutes, 0 = arrêter)"}} <input type="number" name="minutes" value="30" min="0" max="240"></label><button>{{t "Appliquer"}}</button></form>{{end}}</details>
-<p class="aide"><small class="aide">{{t "La page de statut publique se règle dans son onglet :"}} <a href="/settings/status-page">{{t "Page de statut"}}</a>.</small></p>
+<p class="aide"><small class="aide">{{t "Activer ou couper une fonction (modules, IPAM, failles, pays des adresses, Explorer, page de statut…) :"}} <a href="/settings/features">{{t "Réglages › Fonctions"}}</a>.</small></p>
 {{end}}

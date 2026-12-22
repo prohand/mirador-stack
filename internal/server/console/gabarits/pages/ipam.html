@@ -1,7 +1,7 @@
 {{define "contenu"}}{{$d := .D}}
 {{/* Adresses IP (IPAM, maquette validée le 08/12, SPEC § 158) : rempli tout seul ; seule saisie : les notes. */}}
 <div class="titre-page"><div><h1>IPAM</h1><p>{{t "Rempli tout seul à partir des agents et des sources cochées dans"}} <a href="/settings/ipam">{{t "Réglages › IPAM"}}</a>.</p></div></div>
-{{if $d.Desactive}}<section class="carte"><p class="message">{{t "L'IPAM est désactivé. Un administrateur peut les activer dans"}} <a href="/settings/ipam">{{t "Réglages › IPAM"}}</a>.</p></section>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "L'IPAM est désactivé. Un administrateur peut les activer dans"}} <a href="/settings/features#ipam">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 <form method="get" action="/ipam" class="ligne ipam-filtres">
 {{if $d.Sites}}<label>{{t "Site"}} <select name="site" data-envoyer><option value="">{{t "Tous les sites"}}</option>{{range $d.Sites}}<option{{if egal . $d.Site}} selected{{end}}>{{.}}</option>{{end}}</select></label>{{end}}

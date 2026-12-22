@@ -141,7 +141,7 @@ this page.
 - **Warranty and end of support** (machine page, System tab): the end of
   support is found from the OS (Debian, Ubuntu, Red Hat and derivatives,
   Proxmox, Windows…); a date you enter takes precedence. The warranty is
-  entered by hand. To turn it all off: Settings › Interface › Modules.
+  entered by hand. To turn it all off: Settings › Features.
 
 <a id="failles-cve"></a>
 ## Updates: fixed vulnerabilities (CVE)
@@ -149,8 +149,8 @@ this page.
 - For each pending security update (Debian and Ubuntu), the list of
   vulnerabilities it fixes and their severity, in the machine's Packages
   block. Link to the Debian or Ubuntu page of each CVE.
-- **Off by default**: Settings › Interface › "Vulnerabilities fixed by
-  updates". When enabled, the server sends `api.osv.dev` the name and
+- **Off by default**: Settings › Features › "Vulnerabilities fixed by
+  updates (CVE)". When enabled, the server sends `api.osv.dev` the name and
   version of the packages to update, and the distribution; never a
   machine's name or address. Unticking erases everything read.
 - An update is checked once a day; the first list arrives within the
@@ -314,7 +314,7 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 <a id="statut"></a>
 ## Public status page
 
-- **Where**: Settings › Interface › Public status page.
+- **Where**: Settings › Status page.
 - **What it shows**: the chosen title, the current state of each ticked
   application (Operational, Degraded, Down), its uptime over 90 days
   (one bar per day) and the incidents of the last 14 days.
@@ -370,7 +370,7 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 
 - **What it is**: the *Network map* page, drawn automatically from what
   mirador already knows (SPEC § 214). Can be turned off in
-  Settings › Interface › Modules: unchecked, nothing is computed or read.
+  Settings › Features: unchecked, nothing is computed or read.
 - **Logical**: IPAM subnets and their addresses. A subnet without a
   name shows its prefix (give it a name in the IPAM). Machines' internal
   bridges (Docker, LXD, Incus, libvirt…) are ignored.
@@ -765,7 +765,7 @@ Series: `mirador_invite_*` (platforms `libvirt`, `incus`, `lxd`, `lxc`,
 <a id="trafic-web"></a>
 ## Web traffic: access logs
 
-Opt-in module (**Settings › Interface › Modules**, SPEC § 219). When
+Opt-in module (**Settings › Features**, SPEC § 219). When
 enabled, the agent reads the access logs of the machine's web servers
 (nginx, Apache, Traefik, Caddy, HAProxy, Nginx Proxy Manager), on the host
 or in container output. Every minute and per site it counts requests by

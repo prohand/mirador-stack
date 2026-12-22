@@ -16,7 +16,7 @@ func TestGroupesLisibles(t *testing.T) {
 		t.Error("groupeDeModele")
 	}
 	o := ongletsReglagesDe("ipam", false)
-	if len(o.Groupes) != 4 || o.Groupes[3].Cle != "actif" || o.Groupes[0].Href != "/settings/notifications" {
+	if len(o.Groupes) != 5 || o.Groupes[4].Cle != "actif" || o.Groupes[0].Href != cheminFonctions || o.Groupes[1].Href != "/settings/notifications" {
 		t.Errorf("groupes : %+v", o.Groupes)
 	}
 	if len(o.Pages) != 3 || o.Pages[1].Cle != "ipam" {

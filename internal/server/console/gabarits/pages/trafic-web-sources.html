@@ -4,7 +4,7 @@ seul tableau des journaux trouvés, les cartes « À corriger », les machines,
 les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 <div class="page-bp page-tw">
 <div class="bp-tete"><h1>{{t "Trafic web"}}</h1></div>
-{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 {{template "onglets-trafic-web" $d.Onglet}}
 {{with $d.Machine}}<p class="tw-site">{{t "Machine"}} : <strong>{{.}}</strong> <a href="/web-traffic/sources">{{t "toutes les machines"}}</a></p>{{end}}
@@ -52,7 +52,7 @@ les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 <button class="secondaire petit">{{t "Ajouter"}}</button></form>{{end}}
 <p class="sous">{{t "Lue toutes les 30 s par l'agent, seulement quand aucun journal du même serveur n'est lu. Adresse IP de la machine (127.0.0.1) ou du LAN, en http, sans redirection. Seuls des nombres sont gardés : requêtes par code, durées, volumes (Traefik, Caddy) ; total des requêtes (stub_status)."}}</p></section>{{end}}
 
-<p class="sous">{{t "Chemins, adresses et requêtes, effacement des données :"}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a>. {{t "Couper tout le module :"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>. {{template "plus" "aide.md#trafic-web"}}</p>
+<p class="sous">{{t "Chemins, adresses et requêtes, effacement des données :"}} <a href="/settings/web-traffic">{{t "Réglages › Trafic web"}}</a>. {{t "Couper tout le module :"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>. {{template "plus" "aide.md#trafic-web"}}</p>
 {{end}}{{/* Desactive */}}
 </div>
 {{end}}

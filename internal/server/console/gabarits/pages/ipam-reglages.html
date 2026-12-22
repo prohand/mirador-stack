@@ -5,7 +5,7 @@
 <section class="carte"><div class="entete-carte"><h2>{{t "IPAM (adresses IP)"}}</h2>{{if $d.Actif}}<span class="pastille ok">{{t "activé"}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p class="sous">{{t "Liste des sous-réseaux et des adresses, remplie toute seule à partir des agents et des sources cochées. Rien à saisir, sauf une note par adresse ou par sous-réseau."}}</p>
 <form method="post" class="pile large form-large">{{template "csrf" .CSRF}}
-<label class="case"><input type="checkbox" name="actif" value="1" {{if $d.Actif}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span><strong>{{t "Activer les adresses IP"}}</strong> — {{t "désactivé : page et menu retirés, les agents n'envoient plus le préfixe ni la MAC de leurs adresses, rien n'est relevé."}}</span></label>
+<p class="aide">{{if $d.Actif}}{{t "Pour couper l'IPAM :"}}{{else}}{{t "Aucune adresse n'est relevée tant que l'IPAM n'est pas activé :"}}{{end}} <a href="/settings/features#ipam">{{t "Réglages › Fonctions"}}</a>.</p>
 <h3>{{t "Sources"}}</h3>
 <label class="case"><input type="checkbox" name="agents" value="1" {{if $d.Agents}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "Agents : adresses, préfixes et MAC des interfaces (sous-réseaux trouvés à partir d'elles)"}}</span></label>
 <label class="case"><input type="checkbox" name="unifi" value="1" {{if $d.UniFi}}checked{{end}} {{if not .Admin}}disabled{{end}}> <span>{{t "UniFi : bornes, switchs et passerelles (IP, MAC, nom), si un contrôleur est déclaré sur un collecteur"}}</span></label>

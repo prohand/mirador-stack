@@ -85,7 +85,7 @@ The **first-start assistant** opens:
    agents (`https://mirador.example.org:9440`);
 3. what you use (Docker, SNMP, UniFi, bandwidth, IP addresses…): the rest
    is hidden from the menus, and can be shown again later
-   (*Settings › Interface › Displayed modules*);
+   (*Settings › Features*);
 4. ready-made alerts (recommended);
 5. what next: add a machine, or set up notifications.
 

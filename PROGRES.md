@@ -4368,8 +4368,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré sur la démo : Conteneurs 1 à 5 ms, Inventaire 2 à 3 ms. Une requête
   de plus seulement s'il y a une machine muette, rien côté agent. Objectifs
   inchangés ✅.
-- **Demandé le 22/12** : réunir au même endroit tout ce qui s'active
-  (aujourd'hui réparti entre Interface et d'autres pages de Réglages).
+
+## Réglages › Fonctions (SPEC § 283) **[Validé le 22/12]**
+
+- Demandé le 22/12 : tout ce qui s'active ou se coupe est sur une seule
+  page, avec ce qui sort du serveur écrit sur chaque ligne. Choix en place
+  gardés, rien à migrer.
+- Mesuré sur la démo : 1 ms par page, rien côté agent. Objectifs inchangés ✅.
 - **Ensuite, une par une après validation, les points visuels** :
   graphiques vides expliqués, une seule écriture des durées, tableaux sur
   téléphone.

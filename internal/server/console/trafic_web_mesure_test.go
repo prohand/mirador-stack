@@ -34,7 +34,7 @@ func TestCoutTraficWeb(t *testing.T) {
 		noms = append(noms, fmt.Sprintf("web%02d", i))
 	}
 	b.machinesApprouvees(t, noms...)
-	b.post(cl, "/settings/interface/modules", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}})
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}})
 
 	type serie struct {
 		l labels.Labels

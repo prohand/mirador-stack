@@ -1077,7 +1077,8 @@ func (c *Console) postIpamReglages(q *req) {
 		// Part des réglages en place : un champ absent du formulaire garde
 		// sa valeur.
 		r = avant
-		r.Actif, r.Agents, r.UniFi = f.coche("actif"), f.coche("agents"), f.coche("unifi")
+		// Actif : gardé tel quel, il se règle dans Réglages › Fonctions.
+		r.Agents, r.UniFi = f.coche("agents"), f.coche("unifi")
 		r.LibreJours, r.PleinPct, r.HistoriqueJours = f.entier("libre_jours", &errs), f.entier("plein_pct", &errs), f.entier("historique_jours", &errs)
 		// Étape 2 (SPEC § 163). Champs présents seulement dans le formulaire
 		// complet (« etape2 ») : un ancien formulaire ne les efface pas.

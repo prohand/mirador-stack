@@ -258,11 +258,11 @@ func TestFaillesPaquets(t *testing.T) {
 	if strings.Contains(page, "Failles corrigées") {
 		t.Error("colonne des failles alors que le réglage est désactivé")
 	}
-	_, page, _ = b.get(cl, "/settings/interface")
+	_, page, _ = b.get(cl, cheminFonctions)
 	if !strings.Contains(page, `id="cve"`) || !strings.Contains(page, "api.osv.dev") {
-		t.Error("section OSV absente de Réglages › Interface")
+		t.Error("OSV absent de Réglages › Fonctions")
 	}
-	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"cve"}, "cve": {"1"}})
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "cve": {"1"}})
 	_, page, _ = b.get(cl, "/machines/web1")
 	pqs := blocDetails(page, `id="paquets"`)
 	for _, attendu := range []string{"Failles corrigées", "(openssl)", "2 CVE · gravité haute",
@@ -275,7 +275,7 @@ func TestFaillesPaquets(t *testing.T) {
 		t.Error("la faille la plus grave d'abord")
 	}
 	// Décoché : tout est effacé.
-	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"cve"}})
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}})
 	var n int
 	if err := b.c.db.QueryRowContext(ctx, `SELECT count(*) FROM cve_paquets`).Scan(&n); err != nil || n != 0 {
 		t.Errorf("décoché : %d lignes gardées (%v)", n, err)

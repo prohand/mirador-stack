@@ -1,0 +1,39 @@
+{{define "contenu"}}{{$d := .D}}
+{{/* Tout ce qui s'active ou se coupe, sur une seule page (SPEC § 283). */}}
+<div class="titre-page"><div><h1>{{t "Fonctions"}}</h1><p>{{t "Tout ce qui s'active ou se coupe dans mirador. Décocher ne supprime pas l'historique, sauf si c'est écrit ; un équipement ou un canal déjà en service reste affiché."}}</p></div></div>
+{{template "onglets-reglages" (onglet $ "fonctions")}}
+<form method="post" action="/settings/features" data-barre-enregistrer id="modules" class="form-fonctions">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="fonctions">
+{{range $d.Groupes}}<section class="carte"><h2>{{t .Titre}}</h2><div class="fonctions">
+{{range .Lignes}}<div class="fonction" id="{{.Cle}}"><label class="case">{{if .Champ}}<input type="checkbox" name="{{.Champ}}" value="1"{{if .Coche}} checked{{end}}{{if not $.Admin}} disabled{{end}}>{{else}}<span class="sans-case" aria-hidden="true"></span>{{end}} <span><strong>{{t .Titre}}</strong>{{with .Etat}}{{if .Texte}} <span class="pastille {{.Classe}}">{{t .Texte}}</span>{{end}}{{end}}<small class="doux">{{t .Aide}}</small>{{with .Dehors}}<small class="dehors"><b>{{t "Dehors :"}}</b> {{t .}}</small>{{end}}</span></label>
+<span class="fonction-liens">{{with .Ouvrir}}<a href="{{.}}">{{t "Ouvrir"}}</a>{{end}}{{with .Regler}}<a href="{{.}}">{{t "Régler"}}</a>{{end}}</span></div>
+{{end}}</div></section>
+{{end}}<p class="aide"><small class="aide">{{t "Vont aussi vers l'extérieur, réglés sur leur page :"}} <a href="/settings/notifications">{{t "Notifications"}}</a>, <a href="/settings/backups">{{t "Sauvegardes"}}</a>, <a href="/settings/certificates">{{t "Certificats"}}</a>, <a href="/settings/server">{{t "Mise à jour du serveur"}}</a>, <a href="/updates">{{t "Mises à jour des agents"}}</a>.</small></p>
+{{if .Admin}}<div class="barre-enregistrer"><span class="doux" data-barre-etat>{{t "Aucun changement"}}</span> <button>{{t "Enregistrer"}}</button></div>{{end}}</form>
+
+{{if $d.CVE}}<section class="carte" id="cve-detail"><div class="entete-carte"><h2>{{t "Failles corrigées par les mises à jour"}}</h2>{{if $d.CVEEtat.Erreur}}<span class="pastille attention">{{t "erreur"}}</span>{{else if $d.CVEEtat.Derniere.IsZero}}<span class="pastille attention">{{t "pas encore vérifié"}}</span>{{else}}<span class="pastille ok">{{t "activé"}}</span>{{end}}</div>
+<div class="notif-tuiles">
+<div class="notif-tuile"><small>{{t "Mises à jour suivies"}}</small><b>{{$d.CVEEtat.MisesAJour}}</b></div>
+<div class="notif-tuile"><small>{{t "Failles connues"}}</small><b>{{$d.CVEEtat.Failles}}</b><small>{{t "gravité lue"}}</small></div>
+<div class="notif-tuile"><small>{{t "Dernière vérification"}}</small>{{if $d.CVEEtat.Derniere.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.CVEEtat.Derniere}}</b>{{end}}<small>{{t "toutes les heures"}}</small></div>
+</div>
+{{with $d.CVEEtat.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{.}}</p>{{end}}
+{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="cve">
+<button class="secondaire petit">{{t "Vérifier maintenant"}}</button></form>{{end}}
+</section>{{end}}
+
+{{if $d.GeoIP}}<section class="carte" id="geoip-detail"><div class="entete-carte"><h2>{{t "Pays des adresses (GéoIP)"}}</h2>{{if $d.Geo.Erreur}}<span class="pastille erreur">{{t "erreur"}}</span>{{else if $d.Geo.Fichier.IsZero}}<span class="pastille attention">{{t "pas encore téléchargée"}}</span>{{else}}<span class="pastille ok">{{t "à jour"}}</span>{{end}}</div>
+<div class="notif-tuiles">
+<div class="notif-tuile"><small>{{t "Version"}}</small>{{if $d.Geo.Fichier.IsZero}}<b>—</b>{{else}}<b>{{moisAnnee $d.Geo.Fichier}}</b><small>{{t "DB-IP country lite"}}</small>{{end}}</div>
+<div class="notif-tuile"><small>{{t "Téléchargée"}}</small>{{if $d.Geo.Fichier.IsZero}}<b>{{t "jamais"}}</b>{{else}}<b>{{date $d.Geo.Fichier}}</b>{{end}}<small>{{if $d.Geo.Demande}}{{t "téléchargement demandé : dans la minute"}}{{else if not $d.Geo.Essai.IsZero}}{{t "dernier essai"}} {{date $d.Geo.Essai}}{{else}}{{t "vérifiée toutes les 6 h"}}{{end}}</small></div>
+<div class="notif-tuile"><small>{{t "Sur le disque"}}</small><b>{{if $d.Geo.Taille}}{{taille $d.Geo.Taille}}{{else}}—{{end}}</b><small>{{t "compressée, dossier des données"}}</small></div>
+<div class="notif-tuile"><small>{{t "En mémoire"}}</small><b>{{if $d.Geo.EnMemoire}}{{t "oui"}}{{else}}{{t "non"}}{{end}}</b><small>{{t "~6 Mo pendant l'usage (gardée tant que des flux bloqués arrivent), libérée après 10 min"}}</small></div>
+</div>
+{{if $d.Geo.Erreur}}<p class="message erreur">{{t "Dernière erreur :"}} {{$d.Geo.Erreur}} {{t "(nouvel essai dans 30 min)"}}</p>{{end}}
+<form method="get" action="/settings/features#geoip-detail" class="ligne geoip-test"><label>{{t "Tester une adresse"}} <input name="ip" value="{{$d.Geo.TestIP}}" placeholder="{{t "ex. 185.199.108.153"}}" size="22" maxlength="45" inputmode="decimal"></label><button class="secondaire petit">{{t "Tester"}}</button>
+{{if $d.Geo.TestIP}}<span>→ {{if $d.Geo.TestPays}}<strong>{{drapeau $d.Geo.TestPays}} {{nomPays $d.Geo.TestPays}} ({{$d.Geo.TestPays}})</strong>{{else}}<span class="doux">{{t $d.Geo.TestErreur}}</span>{{end}}</span>{{end}}</form>
+{{if .Admin}}<form method="post" class="ligne geoip-auto">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="geoip_pays">
+<label>{{t "Pays de vos pare-feu"}} <input name="pays_carte" value="{{$d.Pays}}" size="3" maxlength="2" placeholder="{{"FR"}}" autocapitalize="characters" title="{{t "Code à 2 lettres : arrivée des traits sur la carte des flux bloqués"}}"></label><button class="secondaire petit">{{t "Enregistrer"}}</button>
+<button name="action" value="geoip" class="secondaire petit">{{t "Télécharger maintenant"}}</button></form>{{end}}
+<p class="aide"><small class="aide">{{t "Source : download.db-ip.com (adresse figée dans le code) · IP Geolocation by"}} <a href="https://db-ip.com" rel="noopener noreferrer">{{t "DB-IP"}}</a> {{"(CC BY 4.0)."}}</small></p></section>{{end}}
+{{if .Admin}}<p class="aide"><small class="aide"><a href="/setup">{{t "Revoir l'assistant de premier démarrage"}}</a></small></p>{{end}}
+{{end}}

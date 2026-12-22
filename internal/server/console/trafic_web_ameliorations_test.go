@@ -109,8 +109,8 @@ func TestRequetesHTTPAmeliorations(t *testing.T) {
 	if _, err := b.db.Exec(`UPDATE machines SET version_agent = '0.8.0', capacites = 'surveillance,direct,web' WHERE nom = 'vps'`); err != nil {
 		t.Fatal(err)
 	}
-	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
-	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 	// Bloquer : seulement pour une adresse entière ; commandes à copier.

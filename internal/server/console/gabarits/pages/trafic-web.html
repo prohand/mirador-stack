@@ -3,7 +3,7 @@
 <div class="bp-tete"><h1>{{t "Trafic web"}}</h1>
 {{if not $d.Desactive}}<div class="bp-choix"><nav aria-label="{{t "Période"}}"><span class="segment">{{range $d.Periodes}}<a href="{{.Lien}}"{{if .Actif}} class="actif" aria-current="page"{{end}}>{{.Nom}}</a>{{end}}</span></nav></div>{{end}}</div>
 {{if not $d.Desactive}}{{template "onglets-trafic-web" $d.Onglet}}{{end}}
-{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 <p class="sous bp-phrase">{{t "Ce que reçoivent vos serveurs web et proxys, d'après leurs journaux d'accès : requêtes par minute, codes de réponse, temps de réponse et volumes."}}</p>
 {{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}

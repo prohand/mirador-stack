@@ -52,7 +52,7 @@ func TestTraficWebEnAnglais(t *testing.T) {
 	b.machinesApprouvees(t, "vps", "web1")
 	b.metriquesSimulees(t, seriesTraficWebTest())
 	b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/"}})
-	b.post(cl, "/settings/interface/modules", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}})
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}})
 	// Trois pages (SPEC § 219.15) : Trafic, Sources, Réglages › Trafic web.
 	for chemin, mots := range map[string][]string{
 		"/web-traffic":          {"Web traffic", "Requests per minute", "Server errors (5xx)", "1 source to fix", "See the sources"},

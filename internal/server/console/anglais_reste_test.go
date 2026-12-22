@@ -94,7 +94,8 @@ func TestResteDuFrancais(t *testing.T) {
 
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	// IPAM activé (page /ipam visible), puis l'anglais.
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {b.csrf(cl, "/settings/ipam")}, "actif": {"1"}, "agents": {"1"},
+	b.cocherIpam(t)
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {b.csrf(cl, "/settings/ipam")}, "agents": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	// Explorer activé (désactivé par défaut).
 	ri := ReglagesInterface{}

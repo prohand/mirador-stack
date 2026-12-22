@@ -951,7 +951,7 @@ type sectionReglages struct {
 }
 
 // groupesReglages : ordre et titre des groupes d'onglets des réglages.
-var groupesReglages = []string{"Alertes et envois", "Données", "Serveur et accès", "Inventaire"}
+var groupesReglages = []string{"Fonctions", "Alertes et envois", "Données", "Serveur et accès", "Inventaire"}
 
 // ongletsReglages : groupes (avec le lien de leur première page) et pages
 // du groupe de la page ouverte.
@@ -991,6 +991,7 @@ func ongletsReglagesDe(actif string, olvid bool) ongletsReglagesVue {
 
 // sectionsReglages : pages rangées sous /settings (onglets).
 var sectionsReglages = []sectionReglages{
+	{Cle: "fonctions", Icone: "eclair", Teinte: "bleu", Titre: "Fonctions", Href: cheminFonctions, Aide: "Tout ce qui s'active ou se coupe : modules, IPAM, failles, pays des adresses, Explorer…", Groupe: "Fonctions"},
 	{Cle: "notifications", Icone: "envoi", Teinte: "bleu", Titre: "Notifications", Href: "/settings/notifications", Aide: "Canaux, principal et secours, routage, heartbeat", Groupe: "Alertes et envois"},
 	{Cle: "olvid", Icone: "cle", Teinte: "vert", Titre: "Olvid", Href: "/settings/olvid", Aide: "Daemon Olvid, lien d'invitation, contacts", Groupe: "Alertes et envois"},
 	{Cle: "conservation", Icone: "stockage", Teinte: "violet", Titre: "Conservation des données", Href: "/settings/retention", Aide: "Durées, plafonds, état réel, estimation", Groupe: "Données"},
@@ -999,10 +1000,10 @@ var sectionsReglages = []sectionReglages{
 	{Cle: "certificats", Icone: "cadenas", Teinte: "vert", Titre: "Certificats", Href: "/settings/certificates", Aide: "Compte DNS pour Let's Encrypt (syslog TLS des collecteurs), avancement et renouvellement", Groupe: "Serveur et accès"},
 	{Cle: "statut", Icone: "globe", Teinte: "vert", Titre: "Page de statut", Href: "/settings/status-page", Aide: "Page publique à partager : état des applications choisies, sans détail technique", Groupe: "Alertes et envois"},
 	{Cle: "sites", Icone: "maison", Teinte: "bleu", Titre: "Sites, types et groupes", Href: "/settings/sites", Aide: "Listes proposées à l'ajout d'une machine et dans sa fiche", Groupe: "Inventaire"},
-	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : activer, sources, délais (désactivé par défaut)", Groupe: "Inventaire"},
+	{Cle: "ipam", Icone: "reseau", Teinte: "violet", Titre: "IPAM", Href: "/settings/ipam", Aide: "Adresses IP remplies toutes seules : sources, délais, noms (désactivé par défaut)", Groupe: "Inventaire"},
 	{Cle: "trafic-web", Icone: "web", Teinte: "bleu", Titre: "Trafic web", Href: "/settings/web-traffic", Aide: "Chemins et adresses des clients, ce qui est gardé, effacement des données", Groupe: "Inventaire"},
 	{Cle: "sso", Icone: "cle", Teinte: "violet", Titre: "Connexion unique", Href: "/settings/sso", Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : fournisseur, comptes, groupes", Groupe: "Serveur et accès"},
-	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, thème, menu, modules affichés, adresses, debug", Groupe: "Serveur et accès"},
+	{Cle: "interface", Icone: "ecran", Teinte: "bleu", Titre: "Interface", Href: "/settings/interface", Aide: "Fuseau, langue, thème, menu, adresses, debug", Groupe: "Serveur et accès"},
 	{Cle: "export", Icone: "fichier", Teinte: "bleu", Titre: "Export / import", Href: "/settings/export", Aide: "Toute la configuration en YAML, avec ou sans les secrets chiffrés", Groupe: "Données"},
 }
 
@@ -1063,7 +1064,7 @@ type Page struct {
 	Olvid        bool // canal Olvid activé : l'onglet « Olvid » apparaît
 	Explorer     bool // page Explorer activée (Réglages › Interface) : entrée du menu
 	Ipam         bool // adresses IP activées (Réglages › IPAM) : entrée du menu
-	// Caches : modules masqués (Réglages › Interface › Modules, SPEC § 167).
+	// Caches : modules masqués (Réglages › Fonctions, SPEC § 167).
 	Caches map[string]bool
 	// Limite : compte limité à un site ou à un groupe (SPEC § 176) : menu
 	// réduit (Machines, Alertes, Logs), compteurs de son périmètre seulement.

@@ -377,11 +377,11 @@ func TestModuleSauvegardes(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	modules := func(sauvegardes bool) {
 		t.Helper()
-		v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_docker": {"1"}, "module_schema": {"1"}}
+		v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}, "module_schema": {"1"}}
 		if sauvegardes {
 			v.Set("module_sauvegardes", "1")
 		}
-		if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+		if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 			t.Fatalf("modules : %d", code)
 		}
 	}
@@ -395,7 +395,7 @@ func TestModuleSauvegardes(t *testing.T) {
 
 	modules(false)
 	code, corps, _ := b.get(cl, "/backups")
-	if code != http.StatusNotFound || !strings.Contains(corps, "Le module Sauvegardes est désactivé") || !strings.Contains(corps, `href="/settings/interface#modules"`) {
+	if code != http.StatusNotFound || !strings.Contains(corps, "Le module Sauvegardes est désactivé") || !strings.Contains(corps, `href="/settings/features#sauvegardes"`) {
 		t.Fatalf("module décoché : %d", code)
 	}
 	if strings.Contains(corps, `href="/backups"`) {
