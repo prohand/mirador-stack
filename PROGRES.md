@@ -4417,6 +4417,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : carte de chaleur 322 → 120 px de haut, pastille 38 → 31 px. Rien
   côté serveur ni agent. Objectifs inchangés ✅.
 
+## Lisibilité des quatre apparences (SPEC § 289) **[À valider]**
+
+- Contrôle de 37 pages dans les 4 apparences (jour, nuit, téléphone) :
+  contrastes réels et débordements corrigés, sans changer les styles.
+- Coût : CSS seulement (+0,1 Ko compressé) ; RAM, CPU et disque inchangés.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

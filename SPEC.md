@@ -21466,3 +21466,39 @@ Coût : trois règles de style, rien de mesurable côté serveur ni agent.
 Menaces : aucune donnée ni entrée nouvelle, mise en page seulement.
 Tests : `TestTelephone288`, `TestNomMateriel`, `TestComplete`. Démo : accueil
 et fiche machine en 320, 360, 390 et 1280 px, thème sombre et Ardoise.
+
+## 289. Lisibilité des quatre apparences (demande du 22/12) **[À valider]**
+
+Demande : « Tu regardes aussi les autres thèmes pour corriger ? ». Contrôle
+sur les pages affichées de la démo (37 pages, 4 apparences, jour et nuit,
+1 400 et 390 px) : contraste réel de chaque texte (transparences comprises),
+débordements, textes coupés. Style des apparences inchangé.
+
+### 289.1 Défauts corrigés
+- **Sauvegardes, Tâches (toutes)** : ouvrir « Détail de la dernière
+  sauvegarde » élargissait la première colonne et poussait la prochaine date,
+  l'état et les boutons hors de l'écran. La largeur minimale du tableau
+  s'appliquait aussi au petit tableau des VM.
+- **Bande passante (nuit : Classique, Sobre, Éditorial)** : nombre de la
+  source choisie en blanc sur bleu clair ou sur blanc (1,17:1) → `--sur-accent`.
+- **Textes pâlis par transparence (toutes)** : filtres à zéro (Alertes,
+  Règles), jours du mois voisin (calendrier des maintenances), fonctions
+  désactivées (Santé de mirador), « Prises en charge », ruche. La transparence
+  est remplacée par une couleur du thème ou un bord en tirets.
+- **Logs (jour)** : « Accepted », nombres, clés et texte pâle plus foncés
+  (3,0 à 4,4:1 avant).
+- **Conteneurs (Ardoise, nuit)** : « image changée » et « + créer
+  l'application » (3,45:1) → `--accent-texte`.
+- **Tableaux (toutes)** : étoile des favoris presque invisible (1,3:1).
+- **Sobre, nuit** : gris pâle éclairci (`#8A8A8A` → `#969696`).
+
+### 289.2 Choix, coût, menaces
+- Des couleurs du thème plutôt que de la transparence : le contraste reste
+  juste dans chaque apparence, et les tests peuvent le vérifier.
+- Coût : CSS seulement, +0,1 Ko compressé ; rien côté serveur ni agent.
+- Menaces : aucune donnée ni entrée nouvelle.
+
+### 289.3 Tests
+`TestThemes289` (règles présentes, transparences absentes, couleurs des logs
+à 4,5:1 dans les 4 apparences de jour), `TestContrastesApparences`,
+`TestContrastesTheme` et suites existantes.
