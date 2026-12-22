@@ -23,7 +23,7 @@ serrées sur téléphone. */}}{{with $d.Resume}}<div class="kpis kpis-serres en-
 <td data-valeur="{{.VLAN}}">{{if .VLAN}}{{.VLAN}}{{else}}<span class="doux">—</span>{{end}}</td>
 <td data-valeur="{{.Pct}}">{{if .IPv6}}<small class="doux">{{t "IPv6 : adresses vues seulement"}}</small>{{else}}<span class="ipam-occ"><span class="jauge {{.Classe}}"><i class="largeur-{{.Pct}}"></i></span><small>{{.Pct}} %</small></span>{{end}}</td>
 <td class="doux sans-coupure">{{.Utilisees}}</td>
-<td data-valeur="{{.Inconnues}}">{{if .Inconnues}}<a href="{{.Lien}}&amp;f=inconnues"><span class="pastille attention">{{.Inconnues}}</span></a>{{else}}<span class="doux">0</span>{{end}}</td>
+<td data-valeur="{{.Inconnues}}"{{if not .Inconnues}} data-rien{{end}}>{{if .Inconnues}}<a href="{{.Lien}}&amp;f=inconnues"><span class="pastille attention">{{.Inconnues}}</span></a>{{else}}<span class="doux">0</span>{{end}}</td>
 <td><small class="sans-coupure">{{if .DHCP}}{{.DHCP}}{{else}}<span class="doux">—</span>{{end}}</small></td>
 <td><small>{{if .Libres}}{{.Libres}}{{else if .IPv6}}—{{else}}<span class="pastille erreur">{{t "aucune"}}</span>{{end}}</small></td></tr>{{end}}
 </tbody></table></div>{{end}}

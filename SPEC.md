@@ -21392,3 +21392,55 @@ La même durée s'écrivait de cinq façons selon la page : « 2h 5m », « 2 h 
 exactement comme le serveur), `TestUneSeuleEcritureDesDurees` (refuse une
 durée écrite à la main ailleurs). Démo : 26 pages sur ordinateur et téléphone,
 plus aucune forme ancienne, pas de débordement ni d'erreur JavaScript.
+
+## 287. Tableaux sur téléphone : cartes serrées (22/12) **[Validé le 22/12]**
+
+Sur téléphone, un tableau devient une carte par ligne. Chaque information y
+prenait une ligne entière, même vide (« — ») : la page Disponibilité faisait
+16 000 px de haut, 19 écrans.
+
+### 287.1 Ce qui change (téléphone seulement)
+- Première ligne de la carte : le nom et, à droite, l'état ou la gravité.
+- Dessous : les autres valeurs à la suite, avec leur titre en petit.
+- Les cases vides sont cachées. Aussi « 0 » pour « En alerte » (règles) et
+  « Inconnus » (IPAM).
+- Menu « ⋯ » d'une règle : à droite du nom.
+- Disponibilité : la bande des jours prend la largeur ; la barre de marge est
+  retirée, le chiffre reste.
+- Sauvegardes : un long message d'erreur d'une VM passe sous sa ligne, au
+  lieu d'écraser son nom.
+- Collecteur : les méthodes à la suite, celles qui n'existent pas sont cachées.
+- Règles : plus de menu « Trier » dans chaque groupe.
+- Formulaires ouverts dans une carte (tâches, IPAM, comptes) : ils ne
+  dépassent plus.
+
+| Hauteur d'une ligne (390 px de large) | Avant | Après |
+|---|---|---|
+| Disponibilité | 263 px | 146 px |
+| Envois | 262 px | 89 px |
+| Coupures | 274 px | 108 px |
+| Inventaire | 262 px | 104 px |
+| Sauvegardes | 295 px | 187 px |
+| Tâches suivies | 238 px | 164 px |
+| Collecteur, équipements | 291 px | 186 px |
+| Règles, cas simple | 138 px | 69 px |
+
+### 287.2 Choix
+- Un seul format, posé par `js/14-phone.js` : un nouveau tableau `data-cartes`
+  en profite sans rien ajouter. Colonne d'état : `data-etat` sur son titre.
+  Case sans intérêt : `data-rien`.
+- Gardent leur mise en page : alertes, sondes, conteneurs, audit, parc,
+  machines en attente, comptes.
+- Sur ordinateur, rien ne change : tout est dans les styles « téléphone ».
+
+### 287.3 Coût et menaces
+- 2 ms dans le navigateur pour 173 règles ; styles : 0,8 Ko de plus,
+  compressés. Rien côté serveur ni agent.
+- Aucune donnée ni entrée nouvelle : mise en page seulement.
+
+### 287.4 Tests et limite
+- `TestCartesSerrees`, `TestCartesColonneEtat` (une colonne « État » non
+  marquée est refusée). Démo : 43 pages en 360 px et sur ordinateur, tous les
+  blocs ouverts ; quelques-unes en 320 px et en thème sombre.
+- Déjà là avant, laissé : sur un écran de 1280 px, ouvrir « Modifier » dans
+  Sauvegardes fait dépasser la page de 9 px.

@@ -4400,8 +4400,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - « 40 s », « 12 min », « 2 h 05 », « 3 j » partout : pages, messages,
   courbes, comptes à rebours, boutons de période.
 - Mesuré : moins de 0,5 µs par durée, rien côté agent. Objectifs inchangés ✅.
-- **Ensuite, après validation** : tableaux sur téléphone, puis laisser le
-  design se poser.
+- PR 205 fusionnée le 22/12.
+
+## Tableaux sur téléphone : cartes serrées (SPEC § 287) **[Validé le 22/12]**
+
+- Nom et état sur la première ligne, valeurs à la suite, cases vides cachées.
+- Mesuré : page Disponibilité 16 069 → 9 284 px ; une carte d'envoi
+  262 → 89 px. 2 ms dans le navigateur pour 173 lignes, rien côté serveur ni
+  agent. Objectifs inchangés ✅.
+- **Ensuite** : plus de point visuel prévu, laisser le design se poser.
 
 ## Prochaine étape
 

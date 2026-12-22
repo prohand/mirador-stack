@@ -16,7 +16,7 @@
 <section class="carte"><div class="entete-carte"><h2>{{t "Suivies"}}</h2>
 <form method="get" action="/tasks" class="ligne">{{if $d.Probleme}}<input type="hidden" name="filtre" value="probleme">{{end}}<label class="masque-visuel" for="q-taches">{{t "Chercher"}}</label><input id="q-taches" type="search" name="q" value="{{$d.Q}}" placeholder="{{t "tâche ou machine…"}}" maxlength="100"></form>
 <p class="onglets filtre-taches"><a {{if not $d.Probleme}}class="actif"{{end}} href="/tasks{{with $d.Q}}?q={{.}}{{end}}">{{t "Toutes"}} <small>{{len $d.Suivies}}</small></a><a {{if $d.Probleme}}class="actif"{{end}} href="/tasks?filtre=probleme{{with $d.Q}}&amp;q={{.}}{{end}}">{{t "En problème"}} <small>{{$d.NbProbleme}}</small></a></p></div>
-{{if $d.Groupes}}<div class="defile"><table data-cartes class="table-taches"><thead><tr><th>{{t "Tâche"}}</th><th>{{t "Dernière fin"}}</th><th>{{t "Prochaine"}}</th><th>{{t "État"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
+{{if $d.Groupes}}<div class="defile"><table data-cartes class="table-taches"><thead><tr><th>{{t "Tâche"}}</th><th>{{t "Dernière fin"}}</th><th>{{t "Prochaine"}}</th><th data-etat>{{t "État"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
 {{range $d.Groupes}}<tr class="groupe-taches"><td colspan="5" data-label="">{{if .Machine}}<a href="/machines/{{.Machine}}#taches">{{.Machine}}</a>{{else}}{{t "Sans machine (signal curl)"}}{{end}} <small class="doux">{{len .Lignes}} {{accord (len .Lignes) "tâche(s)"}}{{if .NbProbleme}} · <span class="texte-erreur">{{tf "%d en problème" .NbProbleme}}</span>{{end}}</small></td></tr>
 {{range .Lignes}}{{template "ligne-tache-suivie" (dict "L" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}{{end}}
 </tbody></table></div>{{else if $d.Probleme}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune tâche en problème."}} <a href="/tasks">{{t "Voir toutes les tâches"}}</a></p>{{else}}<p class="vide">{{t "Aucune tâche suivie. Choisir parmi les tâches détectées ci-dessous, ou en ajouter une."}}</p>{{end}}
@@ -38,7 +38,7 @@ curl -fsS -m 10 "{{.URL}}/code/$code?duree=$(( $(date +%s) - debut ))"</pre>
 <p><small class="doux">{{t "Échec explicite, avec un message :"}}</small></p><pre>curl -fsS -m 10 "{{.URL}}/echec?message=disque%20plein"</pre>
 <p class="aide"><small class="aide">{{t "L'adresse ne fait qu'une chose : noter « la tâche a tourné ». Pas de connexion ni d'autre droit. Synology : Panneau de configuration › Planificateur de tâches › « Script défini par l'utilisateur », ajouter la ligne curl à la fin du script."}}</small></p></section>{{end}}
 
-{{define "table-detectees"}}<div class="defile"><table data-cartes class="table-detectees"><thead><tr><th>{{t "Tâche"}}</th><th>{{t "Machine"}}</th><th>{{t "Dernière fin"}}</th><th>{{t "Résultat"}}</th>{{if .Admin}}<th aria-label="{{t "Suivre"}}"></th>{{end}}</tr></thead><tbody>
+{{define "table-detectees"}}<div class="defile"><table data-cartes class="table-detectees"><thead><tr><th>{{t "Tâche"}}</th><th>{{t "Machine"}}</th><th>{{t "Dernière fin"}}</th><th data-etat>{{t "Résultat"}}</th>{{if .Admin}}<th aria-label="{{t "Suivre"}}"></th>{{end}}</tr></thead><tbody>
 {{range .L}}{{template "ligne-detectee" (dict "X" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
 </tbody></table></div>{{end}}
 

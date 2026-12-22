@@ -4,7 +4,7 @@
 {{template "sites-injoignables" .D.Sites}}
 <p class="sous">{{t "Une coupure : au moins 2 machines d'un même site en panne (AgentMuet…) à moins de 10 min d'écart, sur les 30 derniers jours. Pendant la coupure, chaque agent garde ses données en mémoire, puis sur disque, et les renvoie au retour ; le serveur accepte jusqu'à 24 h de retard."}}</p>
 {{if .D.Choisie}}{{$c := .D.Choisie}}<section class="carte"><h2>{{tf "Bilan : site %s," (t $c.Site)}} {{date $c.Debut}} → {{if $c.Fin.IsZero}}<strong>{{t "en cours"}}</strong>{{else}}{{date $c.Fin}}{{end}} ({{duree ($c.Duree .D.Le)}})</h2>
-<div class="defile"><table data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Muette"}}</th><th>{{t "Relevés reçus pour la coupure"}}</th><th>{{t "File d'attente max"}}</th><th>{{t "Lots jetés (métriques · logs)"}}</th><th>{{t "Autonomie du tampon"}}</th><th>{{t "État"}}</th></tr></thead><tbody>
+<div class="defile"><table data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Muette"}}</th><th>{{t "Relevés reçus pour la coupure"}}</th><th>{{t "File d'attente max"}}</th><th>{{t "Lots jetés (métriques · logs)"}}</th><th>{{t "Autonomie du tampon"}}</th><th data-etat>{{t "État"}}</th></tr></thead><tbody>
 {{range .D.Bilan}}<tr><td><a href="{{lienMachine .Machine}}">{{.Machine}}</a></td>
 <td>{{date .Muette}} → {{if .Revenue.IsZero}}<strong>{{t "encore muette"}}</strong>{{else}}{{date .Revenue}}{{end}}</td>
 <td>{{if ge .Couverture 0}}{{.Couverture}} %{{else}}—{{end}}</td>
