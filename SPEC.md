@@ -21091,7 +21091,7 @@ Demande du 22/12 : « doit être désactivable ».
 CSV, module décoché), `TestAssistantEtModules` complété. Démo : ordinateur
 et téléphone, aucune erreur JavaScript.
 
-## 281. Alertes ouvertes depuis longtemps (22/12) **[À valider]**
+## 281. Alertes ouvertes depuis longtemps (22/12) **[Validé le 22/12]**
 
 Cinquième des améliorations conseillées. Une alerte ouverte depuis des jours
 n'est plus lue, et elle cache la prochaine panne de la même règle.

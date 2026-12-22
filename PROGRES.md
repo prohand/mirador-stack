@@ -4354,7 +4354,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   côté agent. Objectifs inchangés ✅.
 - À chaque version : relire les dates de `internal/server/finsupport`.
 
-## Alertes ouvertes depuis longtemps (SPEC § 281) **[À valider]**
+## Alertes ouvertes depuis longtemps (SPEC § 281) **[Validé le 22/12]**
 
 - 5e amélioration conseillée : alertes de 7 jours ou plus montrées à part,
   avec les liens pour en finir ; vue d'ensemble et résumé de la semaine.
