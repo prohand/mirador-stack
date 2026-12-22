@@ -5266,3 +5266,11 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 /* Aperçu avant de renommer ou de supprimer une machine (SPEC § 278). */
 .apercu-machine ul { margin: 8px 0 0; padding-left: 18px; }
 .apercu-machine li { margin: 4px 0; overflow-wrap: anywhere; }
+
+/* Essais de restauration (SPEC § 279). */
+.note-essai { overflow-wrap: anywhere; color: var(--pale); }
+.essais-passes ul, .liste-sans-essai { list-style: none; margin: 6px 0 0; padding: 0; }
+.essais-passes li { margin: 6px 0; }
+.liste-sans-essai li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--bord-doux); }
+.liste-sans-essai li > span { min-width: 0; overflow-wrap: anywhere; }
+.actions-essai details.que-faire:not([open]) { display: inline-block; margin: 2px 0 2px 4px; }

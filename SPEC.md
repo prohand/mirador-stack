@@ -20997,3 +20997,45 @@ maintenant. Les renommages déjà faits ne sont pas repris.
 `Supprimer`), `TestCiteNom`, `TestApercuMachinePages` (contenu, refus,
 compte en lecture seule), `TestSupprimerMachine228`. Captures de la démo,
 ordinateur et téléphone.
+
+## 279. Essais de restauration (22/12) **[À valider]**
+
+Troisième des améliorations conseillées. mirador dit si une sauvegarde a
+tourné, pas si elle se restaure. Il ne peut pas le vérifier lui-même :
+aucune commande à distance (CLAUDE.md). Il aide donc à ne pas l'oublier.
+
+### 279.1 Ce qui change
+- Page Sauvegardes, nouvel onglet **Essais** : pour chaque essai prévu, la
+  sauvegarde, le dernier essai (date, note), le prochain et l'état
+  (réussi, raté, à faire, à refaire).
+- « Noter un essai » : date, réussi ou raté, note facultative. Les
+  10 derniers sont gardés, avec qui les a notés.
+- « Prévoir » en un clic pour chaque sauvegarde suivie (rappel tous les
+  180 jours, modifiable de 1 à 3650), ou essai libre (VM, base, serveur
+  mirador…).
+- À faire : jamais essayée, dernier essai raté ou délai dépassé. Compté
+  sur l'onglet et cité dans le rapport de la semaine des sauvegardes.
+
+### 279.2 Choix
+- Rappel dans le rapport, pas d'alerte : un essai en retard n'est pas une
+  panne. Rien n'est prévu d'office, sinon tout le monde aurait une liste
+  de rappels non demandés.
+- Rangé dans le réglage `sauvegardes_couverture` avec les sauvegardes
+  manuelles : pas de nouvelle table. Clé « machine|quoi » : suit une
+  machine renommée, part avec une machine supprimée (l'aperçu du § 278 le
+  compte dans les réglages).
+- Une version plus ancienne du serveur ignore ces essais ; si on y revient
+  et qu'on y change la couverture, ils sont perdus.
+
+### 279.3 Coût et menaces
+- Aucune requête de plus à l'ouverture de la page (réglage déjà lu) :
+  4 à 5 ms sur la démo. 300 essais prévus au plus, 10 résultats chacun,
+  notes de 300 caractères. Rien côté agent, pas de JavaScript ajouté.
+- Réservé aux administrateurs ; jeton CSRF ; code 2FA pour prévoir et
+  retirer. Tout est noté au journal d'audit. Notes échappées à l'affichage.
+- Un résultat noté est une déclaration : mirador ne le vérifie pas.
+
+### 279.4 Tests
+`TestEssaisRestauration` (prévoir, noter, refus, rappel, rapport, dix
+essais gardés, renommage, retrait, audit), `TestLireDateEssai`. Démo :
+prévoir et noter, ordinateur et téléphone, aucune erreur JavaScript.

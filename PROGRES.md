@@ -4338,9 +4338,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Bug corrigé : l'historique des changements suit une machine renommée.
 - Mesuré : 5 ms par page sur la démo, rien en mémoire ni sur disque.
   Objectifs inchangés ✅.
-- **Ensuite, une par une après validation** : essais de restauration ;
-  garantie et fin de support ; alertes ouvertes depuis longtemps ; puis les
-  points visuels.
+
+## Essais de restauration (SPEC § 279) **[À valider]**
+
+- 3e amélioration conseillée : onglet « Essais » de la page Sauvegardes, où
+  l'on note ses essais de restauration ; mirador rappelle le prochain.
+- Mesuré : page Sauvegardes en 4 à 5 ms sur la démo, aucune requête de
+  plus, rien côté agent. Objectifs inchangés ✅.
+- **Ensuite, une par une après validation** : garantie et fin de support ;
+  alertes ouvertes depuis longtemps ; puis les points visuels.
 
 ## Prochaine étape
 

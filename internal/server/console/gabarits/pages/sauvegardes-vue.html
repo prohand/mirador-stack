@@ -19,6 +19,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <a href="#couverture" data-onglet="couverture">{{t "Couverture"}}{{template "pastille-onglet" $o.Couverture}}</a>
 {{if $d.NbCopiesVM}}<a href="#copies" data-onglet="copies">{{t "Copies par VM"}}{{template "pastille-onglet" $o.Copies}}</a>{{end}}
 {{if $d.Stockages}}<a href="#stockage" data-onglet="stockage">{{t "Stockage"}}{{template "pastille-onglet" $o.Stockage}}</a>{{end}}
+<a href="#essais" data-onglet="essais">{{t "Essais"}}{{template "pastille-onglet" $o.Essais}}</a>
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}</a></nav>
 
 <div class="panneau-onglet pile" data-panneau-onglet="sauvegardes">
@@ -75,6 +76,7 @@ Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <td>{{if .GroupesEnRetard}}<a href="{{lienMachine .Machine}}">{{.GroupesEnRetard}}</a>{{else}}<span class="doux">0</span>{{end}}</td></tr>{{end}}
 </tbody></table></div></section>{{end}}
 </div>{{end}}
+<div class="panneau-onglet" data-panneau-onglet="essais">{{template "essais-restauration" .}}</div>
 <div class="panneau-onglet pile" data-panneau-onglet="reglages">
 <section class="carte" id="rapport"><div class="entete-carte"><h2>{{t "Rapport de la semaine"}}</h2>{{if $d.Rapport.Actif}}<span class="pastille ok">{{tf "chaque %s à %s" (t $d.Rapport.NomJour) $d.Rapport.Heure}}</span>{{else}}<span class="pastille">{{t "désactivé"}}</span>{{end}}</div>
 <p class="sous">{{t "Un message par semaine sur les canaux de l'info, sans son : sauvegardes en échec ou en retard, VM sans copie récente, VM et machines sans sauvegarde, stockage à regarder, base du serveur. « Rien à signaler » quand tout va bien."}}</p>
@@ -170,3 +172,27 @@ curl -fsS -m 10 "{{$u}}/$code?duree=$(( $(date +%s) - debut ))&amp;octets=$(du -
 
 {{define "proposees-masquees"}}{{$d := .D}}{{if $d.NbSupprimees}}<p class="sous">{{tf "Masquées, VM ou CT supprimés : %d (numéro absent de Proxmox, dernière sauvegarde de plus de 36 h)." $d.NbSupprimees}}</p>{{end}}
 {{with $d.Ignorees}}<details class="vm-exclues"><summary><small class="doux">{{len .}} {{accord (len .) "sauvegarde(s) ignorée(s)"}} · {{t "voir"}}</small></summary><ul class="puces-tache">{{range .}}<li class="puce-info">{{.Nom}} · {{.Machine}}{{if $.Admin}} <form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="reprendre_proposee"><input type="hidden" name="cle" value="{{.Cle}}"><button class="secondaire petit">{{t "Proposer à nouveau"}}</button></form>{{end}}</li>{{end}}</ul></details>{{end}}{{end}}
+
+{{/* Onglet « Essais » (SPEC § 279) : l'utilisateur restaure lui-même, note le résultat ; mirador rappelle le prochain. */}}
+{{define "essais-restauration"}}{{$d := .D}}<section class="carte"><div class="entete-carte"><h2>{{t "Essais de restauration"}}</h2>{{if $d.NbEssaisAFaire}}<span class="pastille attention">{{$d.NbEssaisAFaire}} {{t "à faire"}}</span>{{end}}</div>
+<p class="sous">{{t "Une sauvegarde n'est sûre que si elle a déjà été restaurée. Faire l'essai soi-même, puis le noter ici : mirador rappelle le prochain (ici et dans le rapport de la semaine). Il ne restaure rien."}}</p>
+{{if $d.Essais}}<div class="defile"><table data-cartes class="table-couverture"><thead><tr><th>{{t "Sauvegarde"}}</th><th>{{t "Dernier essai"}}</th><th>{{t "Prochain"}}</th><th>{{t "État"}}</th>{{if .Admin}}<th aria-label="{{t "Actions"}}"></th>{{end}}</tr></thead><tbody>
+{{range $d.Essais}}<tr><td><strong>{{.Quoi}}</strong>{{with .Machine}}<br><small><a href="{{lienMachine .}}">{{.}}</a></small>{{end}}</td>
+<td>{{with .Dernier}}{{quandS .Le}}{{with .Note}}<br><small class="note-essai">{{.}}</small>{{end}}{{else}}<span class="doux">{{t "jamais essayée"}}</span>{{end}}{{if gt (len .Essais) 1}}<details class="essais-passes"><summary><small class="doux">{{t "essais notés"}} ({{len .Essais}})</small></summary><ul>{{range .Essais}}<li><span class="pastille {{if .OK}}ok{{else}}erreur{{end}}">{{if .OK}}{{t "réussi"}}{{else}}{{t "raté"}}{{end}}</span> {{quandS .Le}}{{with .Qui}} · {{.}}{{end}}{{with .Note}}<br><small class="note-essai">{{.}}</small>{{end}}</li>{{end}}</ul></details>{{end}}</td>
+<td class="sans-coupure">{{if .AFaire}}{{t "maintenant"}}{{else}}{{quandS .Echeance.Unix}}{{end}}<br><small class="doux">{{tf "tous les %d jours" .Jours}}</small></td>
+<td>{{if not .Dernier}}<span class="pastille attention">{{t "à faire"}}</span>{{else if not .Dernier.OK}}<span class="pastille erreur">{{t "raté"}}</span>{{else if .AFaire}}<span class="pastille attention">{{t "à refaire"}}</span>{{else}}<span class="pastille ok">{{t "réussi"}}</span>{{end}}</td>
+{{if $.Admin}}<td class="sans-coupure actions-essai"><details class="modifier-tache que-faire"><summary class="pastille">{{t "Noter un essai"}}</summary><form method="post" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_noter"><input type="hidden" name="cle" value="{{.Cle}}">
+<label>{{t "Date"}} <input type="date" name="le" value="{{$d.Aujourdhui}}" max="{{$d.Aujourdhui}}" required></label>
+<div class="ligne"><label class="case"><input type="radio" name="resultat" value="ok" required> {{t "Réussi"}}</label><label class="case"><input type="radio" name="resultat" value="rate"> {{t "Raté"}}</label></div>
+<label>{{t "Note (facultatif)"}} <input name="note" maxlength="300" placeholder="{{t "VM restaurée en 12 min, elle démarre"}}"></label><button class="petit">{{t "Enregistrer"}}</button></form></details>
+<details class="modifier-tache que-faire"><summary class="pastille">{{t "Modifier"}}</summary>
+<form method="post" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_prevoir"><input type="hidden" name="machine" value="{{.Machine}}"><input type="hidden" name="quoi" value="{{.Quoi}}"><label>{{t "Rappel tous les (jours)"}} <input type="number" name="jours" min="1" max="3650" value="{{.Jours}}" required></label><button class="secondaire petit" data-code>{{t "Enregistrer"}}</button></form>
+<form method="post" class="pile">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_retirer"><input type="hidden" name="cle" value="{{.Cle}}"><small class="doux">{{t "Retirer efface aussi les essais notés."}}</small><button class="secondaire petit" data-code>{{t "Retirer"}}</button></form></details></td>{{end}}</tr>{{end}}
+</tbody></table></div>{{else}}<p class="vide">{{t "Aucun essai prévu pour l'instant."}}</p>{{end}}
+{{if .Admin}}{{with $d.SansEssai}}<details class="detectees" data-memoire-ouvert="sauv-sans-essai"><summary><b>{{len .}} {{accord (len .) "sauvegarde(s) suivie(s) sans essai prévu"}}</b><span class="bouton secondaire petit">{{t "Voir et prévoir ▾"}}</span></summary>
+<ul class="liste-sans-essai">{{range .}}<li><span><strong>{{.Quoi}}</strong>{{with .Machine}} <small class="doux">{{.}}</small>{{end}}</span><form method="post" class="enligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="essai_prevoir"><input type="hidden" name="machine" value="{{.Machine}}"><input type="hidden" name="quoi" value="{{.Quoi}}"><input type="hidden" name="jours" value="180"><button class="secondaire petit" data-code title="{{t "Rappel tous les 180 jours, modifiable ensuite"}}">{{t "Prévoir"}}</button></form></li>{{end}}</ul></details>{{end}}
+<details class="detectees"><summary><b>{{t "Prévoir un autre essai"}}</b> <span class="doux">{{t "une VM, une base, le serveur mirador…"}}</span></summary>
+<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="essai_prevoir"><label>{{t "Quoi"}} <input name="quoi" required maxlength="200" placeholder="{{t "VM 100, base du serveur mirador…"}}"></label>
+<label>{{t "Machine liée"}} <select name="machine"><option value="">{{t "(aucune)"}}</option>{{range $d.Machines}}<option>{{.}}</option>{{end}}</select></label>
+<label>{{t "Rappel tous les (jours)"}} <input type="number" name="jours" min="1" max="3650" value="180" required></label><button class="secondaire" data-code>{{t "Prévoir"}}</button></form></details>{{end}}
+</section>{{end}}

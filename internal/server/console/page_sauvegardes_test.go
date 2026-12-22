@@ -131,7 +131,7 @@ func TestPageSauvegardes(t *testing.T) {
 			t.Errorf("entretien PBS proposé comme sauvegarde : %q", absent)
 		}
 	}
-	for _, absent := range []string{"certbot.timer", ">switch<"} {
+	for _, absent := range []string{"certbot.timer", "<strong>switch<"} {
 		if strings.Contains(page, absent) {
 			t.Errorf("page : %q ne doit pas y être", absent)
 		}

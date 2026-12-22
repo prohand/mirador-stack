@@ -132,7 +132,7 @@ func (a *ApercuMachine) lireReglages(ctx context.Context, db *sql.DB, nom string
 	if err := lireReglageJSON(ctx, db, "sauvegardes_couverture", &couverture); err != nil {
 		return err
 	}
-	for champ, prefixe := range map[string]string{"exclus": "", "manuelles": "", "ignorees": nom + "|"} {
+	for champ, prefixe := range map[string]string{"exclus": "", "manuelles": "", "ignorees": nom + "|", "essais": nom + "|"} {
 		var m map[string]json.RawMessage
 		if json.Unmarshal(couverture[champ], &m) == nil {
 			cle := nom
