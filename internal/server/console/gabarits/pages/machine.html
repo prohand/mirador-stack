@@ -369,10 +369,10 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
      s'y est passé (« Activité » : alertes, changements, logs). */}}
 {{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire .D.Echeances}}<div class="panneau-onglet" data-panneau-onglet="systeme">
 {{with .D.ResumeSysteme}}<div class="resume-alertes resume-systeme">{{range .}}<a class="tuile{{with .Classe}} {{.}}{{end}}" href="#{{.Ancre}}"><small>{{.Titre}}</small><b>{{.Valeur}}</b>{{with .Note}}<span class="tuile-note">{{.}}</span>{{end}}</a>{{end}}</div>{{end}}
-{{with .D.Inventaire}}<details class="carte section-surveillance" id="inventaire" data-memoire-ouvert="inventaire"><summary><h2>{{t "Matériel et système"}}</h2>{{if .Modele}} <span class="pastille">{{.Fabricant}} {{.Modele}}</span>{{end}}{{with .Systeme}} <span class="pastille">{{.}}</span>{{end}}</summary>
+{{with .D.Inventaire}}<details class="carte section-surveillance" id="inventaire" data-memoire-ouvert="inventaire"><summary><h2>{{t "Matériel et système"}}</h2>{{if .Modele}} <span class="pastille">{{.Materiel}}</span>{{end}}{{with .Systeme}} <span class="pastille">{{.}}</span>{{end}}</summary>
 <p class="sous">{{t "Lu par l'agent dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, sans droit particulier (le numéro de série, réservé à root, n'est pas lu). Relu une fois par heure."}} <a href="/inventory">{{t "Inventaire du parc"}} ›</a></p>
 <table class="inventaire-machine"><tbody>
-{{if or .Fabricant .Modele}}<tr><th>{{t "Fabricant et modèle"}}</th><td>{{.Fabricant}} {{.Modele}}{{with .Type}} <span class="doux">· {{.}}</span>{{end}}</td></tr>{{end}}
+{{if or .Fabricant .Modele}}<tr><th>{{t "Fabricant et modèle"}}</th><td>{{.Materiel}}{{with .Type}} <span class="doux">· {{.}}</span>{{end}}</td></tr>{{end}}
 {{with .CarteMere}}<tr><th>{{t "Carte mère"}}</th><td>{{.}}</td></tr>{{end}}
 {{with .BIOS}}<tr><th>{{t "BIOS"}}</th><td>{{.}}{{with $.D.Inventaire.BIOSDate}} <span class="doux">· {{.}}</span>{{end}}</td></tr>{{end}}
 {{with .Processeur}}<tr><th>{{t "Processeur"}}</th><td>{{.}}{{if $.D.Inventaire.Coeurs}} <span class="doux">· {{tf "%d cœur(s)" $.D.Inventaire.Coeurs}}</span>{{end}}</td></tr>{{end}}

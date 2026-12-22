@@ -18,7 +18,7 @@
 <section class="carte">
 {{if $d.Lignes}}<div class="defile"><table class="table-inventaire" data-cartes><thead><tr><th>{{t "Machine"}}</th><th>{{t "Fabricant et modèle"}}</th><th>{{t "BIOS"}}</th><th>{{t "Processeur"}}</th><th class="nombre">{{t "Cœurs"}}</th><th class="nombre">{{t "Mémoire"}}</th><th>{{t "Système"}}</th><th>{{t "Noyau"}}</th></tr></thead><tbody>
 {{range $d.Lignes}}<tr><td><a href="{{lienMachine .Machine}}#inventaire"><strong>{{.Machine}}</strong></a>{{with .Site}}<br><small class="doux">{{.}}</small>{{end}}</td>
-<td>{{.Fabricant}} {{.Modele}}{{with .Type}}<br><small class="doux">{{.}}</small>{{end}}</td>
+<td>{{.Materiel}}{{with .Type}}<br><small class="doux">{{.}}</small>{{end}}</td>
 <td>{{.BIOS}}{{with .BIOSDate}}<br><small class="doux">{{.}}</small>{{end}}</td>
 <td>{{.Processeur}}</td><td class="nombre">{{if .Coeurs}}{{.Coeurs}}{{end}}</td><td class="nombre">{{.Memoire}}</td>
 <td>{{.Systeme}}{{with index $d.Muettes .Machine}}<br><small class="texte-attention">{{tf "muette, relevé %s" (depuisS .)}}</small>{{end}}{{with index $d.Echeances .Machine}}{{if .Support.Connue}}<br><small class="doux">{{if .Support.Passee}}{{tf "support fini le %s" (.Support.Jour .Langue)}}{{else}}{{tf "support jusqu'au %s" (.Support.Jour .Langue)}}{{end}}</small>{{end}}{{end}}</td><td><small>{{.Noyau}}</small>{{with .Architecture}}<br><small class="doux">{{.}}</small>{{end}}</td></tr>

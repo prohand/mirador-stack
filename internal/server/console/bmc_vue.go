@@ -7,7 +7,6 @@ import (
 	"math"
 	"sort"
 	"strconv"
-	"strings"
 )
 
 // Bloc « Matériel (carte de gestion) » de la fiche d'un équipement relevé
@@ -74,7 +73,7 @@ func (c *Console) materielDe(ctx context.Context, q *req, machine string) *vueMa
 		et := e.Etiquettes
 		switch et.Get("__name__") {
 		case "mirador_bmc_info":
-			v.Modele = strings.TrimSpace(et.Get("fabricant") + " " + et.Get("modele"))
+			v.Modele = nomMateriel(et.Get("fabricant"), et.Get("modele"))
 			v.Firmware, v.Protocole = et.Get("firmware"), et.Get("protocole")
 		case "mirador_bmc_allume":
 			a := e.Valeur >= 1

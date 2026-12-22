@@ -4410,6 +4410,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   agent. Objectifs inchangés ✅.
 - **Ensuite** : plus de point visuel prévu, laisser le design se poser.
 
+## Téléphone : carte de chaleur et fiche machine (SPEC § 288) **[À valider]**
+
+- Corrigé : cases de la carte de chaleur disparues, pastilles trop grosses,
+  boutons ‹ › décalés, « HP HP », commit de 40 caractères en bas de page.
+- Mesuré : carte de chaleur 322 → 120 px de haut, pastille 38 → 31 px. Rien
+  côté serveur ni agent. Objectifs inchangés ✅.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

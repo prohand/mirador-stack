@@ -22,5 +22,9 @@ func Complete() string {
 	if Commit == "" {
 		return Version
 	}
-	return Version + " (" + Commit + ")"
+	c := Commit
+	if len(c) > 7 { // l'image Docker donne les 40 caractères
+		c = c[:7]
+	}
+	return Version + " (" + c + ")"
 }
