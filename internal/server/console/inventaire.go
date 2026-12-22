@@ -118,6 +118,9 @@ type donneesInventaire struct {
 	Modeles     int      // modèles différents
 	Systemes    []compteTexte
 	NbAvecInfos int
+	// Garantie et fin de support (SPEC § 280) ; vides si le module est décoché.
+	APrevoir  []*echeanceMachine
+	Echeances map[string]*echeanceMachine
 }
 
 // compteTexte : une valeur et son nombre de machines.
@@ -172,7 +175,9 @@ func (c *Console) inventaireParc(ctx context.Context, t time.Time, l i18n.Langue
 // pageInventaire : GET /inventory (?format=csv : tableur).
 func (c *Console) pageInventaire(q *req) {
 	lignes, sans := c.inventaireParc(q.r.Context(), q.t, q.l)
-	d := donneesInventaire{Recherche: strings.TrimSpace(q.r.URL.Query().Get("q")), SansInfo: sans, NbAvecInfos: len(lignes)}
+	d := donneesInventaire{Recherche: strings.TrimSpace(q.r.URL.Query().Get("q")), SansInfo: sans, NbAvecInfos: len(lignes),
+		Echeances: c.echeances(q.r.Context(), q.l, "", q.t)}
+	d.APrevoir = echeancesAPrevoir(d.Echeances, (*echeanceMachine).aPrevoir)
 	if len(d.Recherche) > 63 {
 		d.Recherche = d.Recherche[:63]
 	}
@@ -208,7 +213,7 @@ func (c *Console) pageInventaire(q *req) {
 		return d.Systemes[i].Texte < d.Systemes[j].Texte
 	})
 	if q.r.URL.Query().Get("format") == "csv" {
-		c.inventaireCSV(q, lignes)
+		c.inventaireCSV(q, lignes, d.Echeances)
 		return
 	}
 	c.rendre(q, "inventaire", "Inventaire", "machines", d)
@@ -216,16 +221,34 @@ func (c *Console) pageInventaire(q *req) {
 
 // inventaireCSV : une ligne par machine (valeurs venues des machines :
 // protégées contre les formules des tableurs, comme l'audit).
-func (c *Console) inventaireCSV(q *req, lignes []inventaireMachine) {
+func (c *Console) inventaireCSV(q *req, lignes []inventaireMachine, es map[string]*echeanceMachine) {
 	q.w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	q.w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="mirador-inventaire-%s.csv"`, q.t.Format("2006-01-02")))
 	w := csv.NewWriter(q.w)
-	_ = w.Write([]string{q.T("Machine"), q.T("Site"), q.T("Fabricant"), q.T("Modèle matériel"), q.T("Type"), q.T("Carte mère"), q.T("BIOS"),
-		q.T("Date du BIOS"), q.T("Processeur"), q.T("Cœurs"), q.T("Mémoire (octets)"), q.T("Système"), q.T("Noyau"), q.T("Architecture")})
+	titres := []string{q.T("Machine"), q.T("Site"), q.T("Fabricant"), q.T("Modèle matériel"), q.T("Type"), q.T("Carte mère"), q.T("BIOS"),
+		q.T("Date du BIOS"), q.T("Processeur"), q.T("Cœurs"), q.T("Mémoire (octets)"), q.T("Système"), q.T("Noyau"), q.T("Architecture")}
+	if es != nil { // module « Garantie et fin de support » coché
+		titres = append(titres, q.T("Fin de support"), q.T("Fin de garantie"), q.T("Note de garantie"))
+	}
+	_ = w.Write(titres)
 	for _, x := range lignes {
-		_ = w.Write([]string{csvSur(x.Machine), csvSur(x.Site), csvSur(x.Fabricant), csvSur(x.Modele), csvSur(x.Type), csvSur(x.CarteMere),
+		ligne := []string{csvSur(x.Machine), csvSur(x.Site), csvSur(x.Fabricant), csvSur(x.Modele), csvSur(x.Type), csvSur(x.CarteMere),
 			csvSur(x.BIOS), csvSur(x.BIOSDate), csvSur(x.Processeur), strconv.Itoa(x.Coeurs), strconv.FormatFloat(x.memoireOctets, 'f', 0, 64),
-			csvSur(x.Systeme), csvSur(x.Noyau), csvSur(x.Architecture)})
+			csvSur(x.Systeme), csvSur(x.Noyau), csvSur(x.Architecture)}
+		if es != nil {
+			var support, garantie, note string
+			if e := es[x.Machine]; e != nil {
+				note = csvSur(e.GarantieNote)
+				if e.Support.Connue() {
+					support = e.Support.ISO()
+				}
+				if e.Garantie.Connue() {
+					garantie = e.Garantie.ISO()
+				}
+			}
+			ligne = append(ligne, support, garantie, note)
+		}
+		_ = w.Write(ligne)
 	}
 	w.Flush()
 }

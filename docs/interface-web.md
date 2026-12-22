@@ -202,7 +202,7 @@ toutes les sessions (elles sont en mémoire).
 | Réglages | notifications, (Olvid), conservation, sauvegardes, sites / types / groupes de configuration, interface (GéoIP : téléchargement à la demande, effacée si décochée ; failles des mises à jour demandées à OSV.dev, désactivé par défaut), export / import ; mêmes noms et même ordre dans les onglets et les cartes. En bas, « Ailleurs dans mirador » : les réglages rangés avec ce qu'ils concernent (configuration et mises à jour des agents dans Machines, silences dans Alertes, utilisateurs, sécurité, audit) |
 | Configuration des agents | onglet de Machines : par défaut → groupe → machine |
 | Mises à jour système | onglet de Machines : paquets en attente (apt, dnf, zypper), relevés par les agents ; vue par machine ou par paquet, « En attente depuis », commande à copier (mirador n'installe rien) ; pastille orange = machines avec des mises à jour de sécurité (SPEC § 233) |
-| Inventaire | onglet de Machines : fabricant, modèle, type, BIOS, système et processeur de chaque machine (agents 0.19 ou plus), recherche, export CSV ([aide](aide.md#inventaire)) |
+| Inventaire | onglet de Machines : fabricant, modèle, type, BIOS, système et processeur de chaque machine (agents 0.19 ou plus), recherche, export CSV ; garantie et fin de support, module désactivable (SPEC § 280) ([aide](aide.md#inventaire)) |
 | Utilisateurs, Sécurité, Audit | comptes, sessions, verrouillage, liste d'adresses, journal d'audit |
 
 **Choisir des machines** (SPEC § 216) : partout le même sélecteur

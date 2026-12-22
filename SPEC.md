@@ -20998,7 +20998,7 @@ maintenant. Les renommages déjà faits ne sont pas repris.
 compte en lecture seule), `TestSupprimerMachine228`. Captures de la démo,
 ordinateur et téléphone.
 
-## 279. Essais de restauration (22/12) **[À valider]**
+## 279. Essais de restauration (22/12) **[Validé le 22/12]**
 
 Troisième des améliorations conseillées. mirador dit si une sauvegarde a
 tourné, pas si elle se restaure. Il ne peut pas le vérifier lui-même :
@@ -21039,3 +21039,54 @@ aucune commande à distance (CLAUDE.md). Il aide donc à ne pas l'oublier.
 `TestEssaisRestauration` (prévoir, noter, refus, rappel, rapport, dix
 essais gardés, renommage, retrait, audit), `TestLireDateEssai`. Démo :
 prévoir et noter, ordinateur et téléphone, aucune erreur JavaScript.
+
+## 280. Garantie et fin de support (22/12) **[À valider]**
+
+Quatrième des améliorations conseillées. Rien ne disait qu'un système ne
+reçoit plus de correctifs, ni qu'une garantie se termine.
+Demande du 22/12 : « doit être désactivable ».
+
+### 280.1 Ce qui change
+- **Fiche machine**, onglet Système : fin de support et fin de garantie, avec
+  une note (vendeur, numéro de contrat). Aussi pour les équipements sans agent.
+- **Inventaire** : carte des machines sans support, ou dont le support ou la
+  garantie finit dans les 6 mois ; date sous le système ; 3 colonnes de plus
+  dans l'export CSV.
+- **Vue d'ensemble**, « À regarder » : support fini ou dans les 30 jours.
+- **Résumé de la semaine** : ce qui finit dans les 90 jours ou vient de finir
+  (7 jours). Un support fini depuis longtemps n'est pas répété chaque semaine.
+- **Module désactivable** : Réglages › Interface › Modules, coché d'office.
+  Décoché : rien n'est cherché ni montré, le formulaire est refusé, les dates
+  saisies restent en base.
+
+### 280.2 Choix
+- Fin de support trouvée d'après le système déjà envoyé par l'agent
+  (`node_os_info`, `node_uname_info` sous Windows), avec une table livrée
+  dans le serveur (`internal/server/finsupport`). Pas de requête dehors.
+  Dates relevées sur endoflife.date le 22/12 : fin des correctifs gratuits
+  (LTS compris pour Debian, sans Ubuntu Pro). **À relire à chaque version.**
+- Serveur Proxmox (il envoie des mesures `mirador_pve_…` ou `mirador_pbs_…`) :
+  date de Proxmox, pas de Debian. PVE 8 et PBS 3 : 31/08/2026, alors que
+  Debian 12 va jusqu'en 2028.
+- Pas de date plutôt qu'une fausse : Windows LTSC et IoT, FreeBSD (OPNsense,
+  pfSense et TrueNAS ont leur propre calendrier), distributions en continu,
+  Proxmox VE 9 (rien d'annoncé). Une date saisie passe toujours devant.
+- Garantie finie : affichée en gris, sans la signaler.
+- Pas de règle d'alerte : rien à réparer dans l'heure.
+
+### 280.3 Coût et menaces
+- Migration 0070 : 3 colonnes de texte dans `machines`. Suivent un
+  renommage, partent avec la machine, sont dans l'export de la configuration.
+- 2 requêtes instantanées (gardées par le cache) et 1 lecture SQL par page
+  concernée. Démo : vue d'ensemble 6 ms, inventaire 5 ms, fiche 5 ms. Rien
+  côté agent, pas de JavaScript.
+- Saisie réservée aux administrateurs, jeton CSRF, pas de code 2FA (comme les
+  notes). L'audit garde les dates, pas la note. Note échappée à l'affichage
+  et protégée des formules dans le CSV. Compte limité : ses machines
+  seulement.
+
+### 280.4 Tests
+`TestFinSupport`, `TestDatesLisibles`, `TestNouvelleDateFin`,
+`TestEcheancesMachine` (dates trouvées et saisies, refus, renommage, résumé,
+CSV, module décoché), `TestAssistantEtModules` complété. Démo : ordinateur
+et téléphone, aucune erreur JavaScript.

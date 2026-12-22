@@ -203,7 +203,7 @@ sessions (they are in memory).
 | Settings | notifications, (Olvid), retention, backups, sites / types / configuration groups, interface (GeoIP: download on demand, erased if unticked; vulnerabilities of updates asked from OSV.dev, off by default), export / import; same names and same order in the tabs and the cards. At the bottom, "Elsewhere in mirador": the settings stored with what they relate to (agent configuration and updates in Machines, silences in Alerts, users, security, audit) |
 | Agent configuration | tab in Machines: default → group → machine |
 | System updates | tab in Machines: pending packages (apt, dnf, zypper) read by the agents; by machine or by package, "Pending since", command to copy (mirador installs nothing); orange badge = machines with security updates (SPEC § 233) |
-| Inventory | tab in Machines: vendor, model, type, BIOS, OS and CPU of each machine (agents 0.19 or later), search, CSV export ([help](help.md#inventaire)) |
+| Inventory | tab in Machines: vendor, model, type, BIOS, OS and CPU of each machine (agents 0.19 or later), search, CSV export; warranty and end of support, module can be turned off (SPEC § 280) ([help](help.md#inventaire)) |
 | Users, Security, Audit | accounts, sessions, lockout, address list, audit log |
 
 **Picking machines** (SPEC § 216): the same picker everywhere (silences,

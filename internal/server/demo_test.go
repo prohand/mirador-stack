@@ -105,6 +105,10 @@ func TestDemoInterface(t *testing.T) {
 		}
 		ph := float64(i)
 		mk("node_uname_info", func(int) float64 { return 1 })
+		// Systèmes (inventaire, fin de support SPEC § 280).
+		sys := [][3]string{{"debian", "11", "Debian GNU/Linux 11 (bullseye)"}, {"debian", "12", "Debian GNU/Linux 12 (bookworm)"},
+			{"ubuntu", "22.04", "Ubuntu 22.04.5 LTS"}, {"debian", "13", "Debian GNU/Linux 13 (trixie)"}, {"arch", "", "Arch Linux"}}[i%5]
+		mk("node_os_info", func(int) float64 { return 1 }, "id", sys[0], "version_id", sys[1], "pretty_name", sys[2])
 		// Compteur « idle » toujours croissant : CPU entre ~5 et ~35 %.
 		mk("node_cpu_seconds_total", func(k int) float64 { return float64(k)*(26-2*ph) - 90*math.Sin(float64(k)/30+ph) }, "cpu", "0", "mode", "idle")
 		mk("node_memory_MemAvailable_bytes", func(k int) float64 { return float64(8<<30) * (0.62 - 0.09*ph + 0.06*math.Sin(float64(k)/90)) })

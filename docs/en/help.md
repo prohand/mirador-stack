@@ -138,6 +138,10 @@ this page.
   shows what its hypervisor reports ("QEMU", "VMware"…).
 - **Machines › Inventory** page: the whole fleet, search (model, OS,
   BIOS…), CSV export.
+- **Warranty and end of support** (machine page, System tab): the end of
+  support is found from the OS (Debian, Ubuntu, Red Hat and derivatives,
+  Proxmox, Windows…); a date you enter takes precedence. The warranty is
+  entered by hand. To turn it all off: Settings › Interface › Modules.
 
 <a id="failles-cve"></a>
 ## Updates: fixed vulnerabilities (CVE)

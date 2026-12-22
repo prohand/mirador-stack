@@ -16,6 +16,16 @@
 <td>{{if .C.DuGroupe}}<span class="pastille">{{tf "Du groupe %s" .Groupe}}</span>{{end}}{{if .C.Detecte}}<span class="pastille attention" title="{{t "Détecté sur la machine : coché d'office, appliqué à l'enregistrement ; décoché, il ne sera plus proposé"}}">{{t "★ Détecté · à enregistrer"}}</span>{{end}}{{if .C.Auto}}<span class="pastille" title="{{t "Appliqué automatiquement (détection)"}}">{{t "Auto"}}</span>{{end}}{{if .C.Ignore}}<span class="pastille sous" title="{{t "Laissé de côté pour cette machine"}}">{{t "Ignoré"}}</span>{{end}}</td>
 <td><small class="sous">{{t .C.M.Description}}</small></td>
 <td>{{if .C.Seuils}}<a href="/machines/{{.Nom}}/templates/{{.C.M.Nom}}">{{t "Réglages…"}}</a>{{end}}{{if .C.AVide}} <span class="pastille attention" title="{{t "Aucune adresse, aucun fichier… : rien n'est testé"}}">{{t "À remplir"}}</span>{{end}}</td></tr>{{end}}
+{{define "echeances-machine"}}{{$e := .E}}<details class="carte section-surveillance" id="echeances" data-memoire-ouvert="echeances"{{if $e.AttentionSupport}} data-ouvrir{{end}}><summary><h2>{{t "Garantie et fin de support"}}</h2>{{if $e.Support.Passee}} <span class="pastille attention">{{t "système sans support"}}</span>{{else if $e.Support.Proche}} <span class="pastille attention">{{t "fin de support proche"}}</span>{{end}}{{if $e.Garantie.Proche}} <span class="pastille attention">{{t "fin de garantie proche"}}</span>{{end}}</summary>
+<table class="inventaire-machine"><tbody>
+<tr><th>{{t "Fin de support"}}</th><td>{{template "date-support" $e}}{{if $e.Support.Connue}}<br><small class="doux">{{if $e.SupportSaisi}}{{t "date saisie"}}{{else}}{{t "d'après le système :"}} {{$e.Systeme}}{{end}}</small>{{end}}</td></tr>
+<tr><th>{{t "Fin de garantie"}}</th><td>{{template "date-garantie" $e}}{{with $e.GarantieNote}}<br><small class="doux">{{.}}</small>{{end}}</td></tr></tbody></table>
+{{if .Admin}}<form method="post" class="ligne">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="echeances">
+<label>{{t "Fin de garantie"}} <input type="date" name="garantie" min="1990-01-01" max="2100-12-31" value="{{if $e.Garantie.Connue}}{{$e.Garantie.ISO}}{{end}}"></label>
+<label>{{t "Vendeur, numéro de contrat…"}} <input name="garantie_note" maxlength="200" value="{{$e.GarantieNote}}"></label>
+<label title="{{t "Vide : d'après le système, s'il est connu. À remplir pour un équipement, ou un support payant plus long."}}">{{t "Fin de support (vide : automatique)"}} <input type="date" name="support" min="1990-01-01" max="2100-12-31" value="{{if $e.SupportSaisi}}{{$e.Support.ISO}}{{end}}"></label>
+<button class="secondaire">{{t "Enregistrer"}}</button></form>{{end}}
+</details>{{end}}
 {{define "contenu"}}{{/* Traduction (SPEC § 159) : un attribut qui contient une valeur
      (title, aria-label, data-confirmer) reçoit son texte préparé dans une
      variable $tfN juste avant la balise. */}}
@@ -34,7 +44,7 @@
 {{if .D.Rangees}}<a href="#graphiques" data-onglet="graphiques">{{t "Graphiques"}}</a>{{end}}
 {{with .D.TraficWeb}}{{if .Onglet}}<a href="#web" data-onglet="web">{{t "Trafic web"}}{{template "pastille-onglet" $o.Web}}</a>{{end}}{{end}}
 <a href="#activite" data-onglet="activite">{{t "Activité"}}{{template "pastille-onglet" $o.Activite}}</a>
-{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
+{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire .D.Echeances}}<a href="#systeme" data-onglet="systeme">{{t "Système"}}{{template "pastille-onglet" $o.Systeme}}</a>{{end}}
 {{if or .D.Sondes .D.Element .D.CollecteurNomme}}<a href="#liens" data-onglet="liens">{{t "Sondes et liens"}}{{template "pastille-onglet" $o.Liens}}</a>{{end}}
 <a href="#reglages" data-onglet="reglages">{{t "Réglages"}}{{template "pastille-onglet" $o.Reglages}}</a>
 </nav></div>
@@ -356,7 +366,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{/* Onglet « Système » (retour du 10/12) : ce qui est installé et tourne
      sur la machine (paquets, tâches planifiées, services), à part de ce qui
      s'y est passé (« Activité » : alertes, changements, logs). */}}
-{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire}}<div class="panneau-onglet" data-panneau-onglet="systeme">
+{{if or .D.Paquets .D.Taches .D.Services .D.PBS .D.Inventaire .D.Echeances}}<div class="panneau-onglet" data-panneau-onglet="systeme">
 {{with .D.ResumeSysteme}}<div class="resume-alertes resume-systeme">{{range .}}<a class="tuile{{with .Classe}} {{.}}{{end}}" href="#{{.Ancre}}"><small>{{.Titre}}</small><b>{{.Valeur}}</b>{{with .Note}}<span class="tuile-note">{{.}}</span>{{end}}</a>{{end}}</div>{{end}}
 {{with .D.Inventaire}}<details class="carte section-surveillance" id="inventaire" data-memoire-ouvert="inventaire"><summary><h2>{{t "Matériel et système"}}</h2>{{if .Modele}} <span class="pastille">{{.Fabricant}} {{.Modele}}</span>{{end}}{{with .Systeme}} <span class="pastille">{{.}}</span>{{end}}</summary>
 <p class="sous">{{t "Lu par l'agent dans /sys/class/dmi/id, /etc/os-release et /proc/cpuinfo, sans droit particulier (le numéro de série, réservé à root, n'est pas lu). Relu une fois par heure."}} <a href="/inventory">{{t "Inventaire du parc"}} ›</a></p>
@@ -369,6 +379,7 @@ dernière heure, ses sites, ses sources. Exclure la machine : onglet Réglages. 
 {{with .Systeme}}<tr><th>{{t "Système"}}</th><td>{{.}}</td></tr>{{end}}
 {{with .Noyau}}<tr><th>{{t "Noyau"}}</th><td>{{.}}{{with $.D.Inventaire.Architecture}} <span class="doux">· {{.}}</span>{{end}}</td></tr>{{end}}
 </tbody></table></details>{{end}}
+{{with .D.Echeances}}{{template "echeances-machine" (dict "E" . "Admin" $.Admin "CSRF" $.CSRF)}}{{end}}
 {{with .D.Paquets}}<details class="carte section-surveillance" id="paquets" data-memoire-ouvert="paquets"{{if .Ouvrir}} data-ouvrir{{end}}><summary><h2>{{t "Paquets à mettre à jour"}}</h2>{{if .Nombre}} <span class="pastille{{if .NbSecurite}} attention{{end}}">{{.Nombre}}{{if .NbSecurite}}{{tf ", dont %d de sécurité" .NbSecurite}}{{else}}{{t ", aucun de sécurité"}}{{end}}</span>{{else}} <span class="pastille ok">{{t "À jour"}}</span>{{end}}{{if .Redemarrage}} <span class="pastille attention">{{t "Redémarrage nécessaire"}}</span>{{end}}{{with .Calcule}} <span class="pastille">{{tf "relevé il y a %s" .}}</span>{{end}}</summary>
 <p class="sous">{{t "Liste lue par l'agent avec « apt-get --simulate dist-upgrade » (simulation : rien n'est installé), dès qu'apt a de nouvelles listes (après un apt update) et après chaque installation, toutes les 6 h au plus tard. Commande à lancer sur la machine :"}} <code>sudo apt update &amp;&amp; sudo apt upgrade</code> {{t "(mirador n'installe jamais rien)."}}{{if .Tronquee}} {{tf "Seuls les %d premiers paquets sont listés." (len .Lignes)}}{{end}}</p>
 {{if .Lignes}}<div class="defile"><table data-cartes><thead><tr><th>{{t "Paquet"}}</th><th>{{t "Version installée"}}</th><th>{{t "Nouvelle version"}}</th><th>{{t "Type"}}</th>{{if .CVE}}<th>{{t "Failles corrigées"}}</th>{{end}}</tr></thead><tbody>

@@ -80,6 +80,11 @@ func ongletsMachineL(d *donneesMachine, l i18n.Langue) ongletsMachine {
 	if p := d.PBS; p != nil {
 		o.Systeme.ajouter(p.NbRetard, false, tf(p.NbRetard, "%d sauvegarde(s) PBS en retard"))
 	}
+	if e := d.Echeances; e != nil && e.Support.Passee() {
+		o.Systeme.ajouter(1, false, i18n.T(l, "système sans support"))
+	} else if e != nil && e.Support.Proche() {
+		o.Systeme.ajouter(1, false, i18n.T(l, "fin de support proche"))
+	}
 	if s := d.Sondes; s != nil {
 		o.Liens.ajouter(s.NbEchec, true, tf(s.NbEchec, "%d sonde(s) en échec"))
 	}
