@@ -4469,27 +4469,27 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   « Run from » (avant : « Since »).
 - Mesuré : +0,2 Ko sur la page de statut ; RAM, CPU et disque inchangés.
 
-## « Disque chaud » sur un NVMe (SPEC § 296) **[À valider]**
+## « Disque chaud » sur un NVMe (SPEC § 296) **[Validé le 23/12]**
 
 - Température d'un NVMe lue en direct chaque minute, au lieu de la valeur SMART
   répétée 30 min : un pic ne déclenche plus l'alerte à lui seul.
 - Mesuré : 6 µs et 296 octets par disque et par minute (fichier d'essai) ; RAM
-  et disque inchangés. À vérifier sur une vraie machine. Demande un nouvel agent.
+  et disque inchangés. Vu sur une vraie machine Proxmox (0.24.1).
 
-## Équipement avec un agent (SPEC § 297) **[À valider]**
+## Équipement avec un agent (SPEC § 297) **[Validé le 23/12]**
 
 - Page de `unifi` : graphiques Linux puis UniFi, au lieu d'UniFi seulement.
 - Mesuré : rien côté agent ; un tableau de plus à calculer à l'ouverture de ces
   pages seulement. Demande un nouveau serveur.
 
-## Prochain passage des timers à délai (SPEC § 298) **[À valider]**
+## Prochain passage des timers à délai (SPEC § 298) **[Validé le 23/12]**
 
 - « Prochaine » remplie pour les timers du genre « toutes les 15 min », dont
   `mirador-agent-root`.
 - Coût (calculé, pas mesuré) : une série de plus par timer à délai, aucun appel
   de plus. Demande un nouvel agent.
 
-## Sondes : « 0,3 ms » au lieu de « 0 ms » (SPEC § 299) **[À valider]**
+## Sondes : « 0,3 ms » au lieu de « 0 ms » (SPEC § 299) **[Validé le 23/12]**
 
 - Une décimale sous 10 ms, comme sur les courbes. La mesure était déjà juste.
 - RAM, CPU et disque inchangés, rien côté agent. Demande un nouveau serveur.
