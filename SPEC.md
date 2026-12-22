@@ -21800,7 +21800,7 @@ Retour : un ping du réseau local affiche « OK · 0 ms ».
 - **Coût, menaces** : aucun.
 - **Tests** : `TestSondesRetour1912` (ping à 0,31 ms), `TestTexteSondeAnglais`.
 
-## 300. Sondes et tâches : étiquettes décalées sur ordinateur (capture du 23/12) **[À valider]**
+## 300. Sondes et tâches : étiquettes décalées sur ordinateur (capture du 23/12) **[Validé le 23/12]**
 
 Retour : page Sondes, les étiquettes de la colonne « État » (« OK · 2,9 ms »,
 « Code 200 ») ne sont pas alignées avec le texte du dessous.
@@ -21817,7 +21817,7 @@ Retour : page Sondes, les étiquettes de la colonne « État » (« OK · 2,9 ms
   hors d'un `@media`. Pages Sondes et Tâches mesurées dans les sept
   apparences, jour et nuit.
 
-## 301. Fiche d'une sonde : courbe interactive (capture du 23/12) **[À valider]**
+## 301. Fiche d'une sonde : courbe interactive (capture du 23/12) **[Validé le 23/12]**
 
 Retour : « Temps de réponse d'une sonde, on ne peut pas interagir sur le
 graphe ».

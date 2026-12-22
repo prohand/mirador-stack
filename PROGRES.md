@@ -4494,13 +4494,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Une décimale sous 10 ms, comme sur les courbes. La mesure était déjà juste.
 - RAM, CPU et disque inchangés, rien côté agent. Demande un nouveau serveur.
 
-## Sondes et tâches : étiquettes alignées (SPEC § 300) **[À valider]**
+## Sondes et tâches : étiquettes alignées (SPEC § 300) **[Validé le 23/12]**
 
 - Colonne « État » des sondes et frise des tâches alignées à gauche sur
   ordinateur et tablette ; téléphone inchangé.
 - RAM, CPU et disque inchangés, rien côté agent. Demande un nouveau serveur.
 
-## Fiche d'une sonde : courbe interactive (SPEC § 301) **[À valider]**
+## Fiche d'une sonde : courbe interactive (SPEC § 301) **[Validé le 23/12]**
 
 - Valeur au survol, axes et zoom sur « Temps de réponse — 24 h » ; échelle
   adaptée aux mesures, seuil « lente » réel de la sonde.
