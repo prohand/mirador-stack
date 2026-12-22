@@ -4431,6 +4431,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   navigateur) ; aucun calcul de plus par page, rien côté agent.
 - À essayer : Mon compte › Apparence.
 
+## Finitions de toutes les apparences (SPEC § 291) **[À valider]**
+
+- 5 bugs et 6 améliorations : compteurs, filtres des Sondes, champs de
+  saisie mieux visibles, tableaux entiers dès 1 280 px, boutons plus grands
+  sur téléphone.
+- Mesuré : feuille de style 97,5 → 98,5 Ko compressés ; RAM, CPU et
+  disque inchangés, rien côté agent.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

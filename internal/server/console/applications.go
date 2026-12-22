@@ -187,7 +187,7 @@ func causeApp(l i18n.Langue, e servicesmetier.EtatService) string {
 	for _, cle := range []bool{true, false} {
 		for _, x := range e.Composants {
 			if x.Cle == cle && (x.Classe == "erreur" || x.Classe == "attention") {
-				return i18n.T(l, libelleSorte(x.Sorte)) + x.Nom + i18n.T(l, " : ") + i18n.Message(l, x.Texte)
+				return i18n.T(l, libelleSorte(x.Sorte)) + x.Nom + i18n.T(l, " : ") + texteComposant(l, x.Texte)
 			}
 		}
 	}
@@ -204,12 +204,18 @@ func libelleSorte(s string) string {
 	return ""
 }
 
+// texteComposant : état d'un composant, traduit et accordé avec son nombre
+// (« 1 avertissement », « 2 avertissements » ; SPEC § 291).
+func texteComposant(l i18n.Langue, s string) string {
+	return accorderTexteL(l, i18n.Message(l, s))
+}
+
 // elementsApp : lien, icône et détail de chaque élément.
 func elementsApp(l i18n.Langue, e servicesmetier.EtatService, machines map[string]flotte.InfoMachine, sondes map[string]essais.Sonde) []elementApp {
 	out := make([]elementApp, 0, len(e.Composants))
 	for _, x := range e.Composants {
 		el := elementApp{EtatComposant: x}
-		el.Texte = i18n.Message(l, x.Texte) // « Lente · 41 ms », « 2 alerte(s)… »
+		el.Texte = texteComposant(l, x.Texte) // « Lente · 41 ms », « 2 alertes critiques »
 		switch x.Sorte {
 		case servicesmetier.Machine:
 			el.Icone, el.Lien = "ecran", "/machines/"+url.PathEscape(x.Nom)

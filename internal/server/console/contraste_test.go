@@ -120,6 +120,12 @@ func verifierContrastes(t *testing.T, nom string, v map[string]string) {
 			t.Errorf("%s : --%s (%s) sur --%s (%s) : %.2f:1, 4,5:1 au moins", nom, p[0], a, p[1], b, r)
 		}
 	}
+	// Bord des champs de saisie : 3:1 (WCAG 2, éléments d'interface ; § 291).
+	for _, fond := range []string{"carte", "fond", "champ"} {
+		if r := rapportContraste(v["bord-saisie"], v[fond]); r < 3 {
+			t.Errorf("%s : --bord-saisie (%s) sur --%s (%s) : %.2f:1, 3:1 au moins", nom, v["bord-saisie"], fond, v[fond], r)
+		}
+	}
 	// Couleurs d'appoint sur leur fond teinté à 15 % (catégories d'audit,
 	// types de sonde).
 	for _, c := range []string{"c-rose", "c-violet", "c-sarcelle"} {

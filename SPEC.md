@@ -21537,3 +21537,41 @@ en page : seul l'habillage change.
 - Contrôle affiché des 7 apparences sur 37 pages, jour et nuit, 1 400 et
   390 px : aucun contraste sous 4,5:1 (3:1 pour les grands textes), aucun
   débordement.
+
+## 291. Finitions de toutes les apparences (demande du 22/12) **[À valider]**
+
+Demande : « Tu vois d'autres améliorations / bugs au niveau design sur tous
+les thèmes ? », puis accord pour les 11 points relevés. En plus du contrôle
+des § 289 et § 290 : largeurs de 1 024 à 1 920 px, tableaux coupés, bords des
+champs, taille des boutons au doigt, cadre du clavier.
+
+### 291.1 Bugs corrigés
+- **Sobre** : compteurs en pastilles sans bande grise ni second point.
+- **Éditorial** : plus de double trait en arc sur les pastilles à problème.
+- **Ardoise, Sobre, Éditorial** : filtres des Sondes sur la ligne de la
+  recherche (environ 100 px de haut gagnés).
+- **Terminal** : IPAM et Disponibilité tiennent à 1 400 px.
+- **Disponibilité** : vert, orange et rouge du thème, et non des couleurs fixes.
+
+### 291.2 Améliorations
+- **Champs de saisie** : bord à 3:1 au moins (WCAG 2, éléments d'interface).
+  Nouvelle variable `--bord-saisie`, réservée aux champs : les boutons et les
+  cadres gardent leur trait clair (`--bord-champ`).
+- **De 641 à 1 399 px** : marges et tableaux resserrés ; à 1 280 et 1 366 px,
+  plus aucune colonne coupée. À 1 024 px, les tableaux larges défilent
+  toujours dans leur cadre.
+- **Téléphone** : 32 px de haut au moins pour les petits boutons et liens
+  isolés (croix des Intégrations, étoile, « Modifier », titres à déplier).
+- **Fiche machine** : quatre courbes en direct en deux lignes de deux.
+- **Textes** : « 1 avertissement », « 2 alertes critiques » (accordés, français
+  et anglais) ; « 24 h » d'un seul tenant ; précision des titres (« · dernière
+  heure… ») sur la ligne du titre.
+- **Terminal** : tous les points d'état carrés.
+
+### 291.3 Coût, menaces
+- Coût : CSS et un accord de texte ; +1,0 Ko compressé par rapport au § 290.
+- Menaces : aucune donnée ni entrée nouvelle.
+
+### 291.4 Tests
+`TestFinitions291`, `TestTexteComposant`, bord des champs ajouté à
+`TestContrastesTheme` et `TestContrastesApparences`.
