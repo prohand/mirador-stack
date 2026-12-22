@@ -524,7 +524,7 @@
   "Nœuds Proxmox et leurs invités, lus par mirador-agent installé sur chaque nœud (cgroups, sans API ni metric server).": "Proxmox nodes and their guests, read by mirador-agent installed on each node (cgroups, no API or metric server).",
   "OK": "OK",
   "OK depuis %s": "OK for %s",
-  "OK · %s ms": "OK · %s ms",
+  "OK · %s": "OK · %s",
   "OL = sur secteur, OB = sur batterie, LB = batterie faible, CHRG = en charge.": "OL = on mains, OB = on battery, LB = low battery, CHRG = charging.",
   "ONLINE": "ONLINE",
   "OPNsense": "OPNsense",

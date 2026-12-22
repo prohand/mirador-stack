@@ -1197,9 +1197,19 @@ func (c *Console) pageMachine(q *req) {
 	// les courbes Linux, vides, alors que ses données arrivaient.
 	// Équipement sans agent (aucune version) : OPNsense par Telegraf aussi
 	// (retour du 22/11 : « comment remonter les métriques de fw ? »).
-	nomTableau, variable, valeur := "serveurs-linux", "instance", m.Nom
+	// Les deux si l'équipement a aussi un agent (contrôleur UniFi installé sur
+	// une VM, retour du 22/12, SPEC § 297) : courbes Linux d'abord.
+	type choixTableau struct{ nom, variable, valeur string }
+	choix := []choixTableau{{"serveurs-linux", "instance", m.Nom}}
 	if d.RelevePar != "" || m.Version == "" {
-		nomTableau, variable, valeur = c.tableauEquipement(ctx, m.Nom, q.t)
+		var e choixTableau
+		e.nom, e.variable, e.valeur = c.tableauEquipement(ctx, m.Nom, q.t)
+		switch {
+		case m.Version == "":
+			choix[0] = e
+		case e.nom != choix[0].nom:
+			choix = append(choix, e)
+		}
 	}
 	// Collecteur : courbes Linux de sa machine, comme une machine à agent
 	// (retour du 22/11 : « comme pour les linux »), limitées à ce qu'il
@@ -1213,29 +1223,34 @@ func (c *Console) pageMachine(q *req) {
 		}
 		d.Maintenant = blocEnCeMomentL(m.Nom, d.Direct, c.enCeMomentL(ctx, m, q.t, q.l), q.l)
 	}
-	if t, _ := c.tableauOuCatalogue(nomTableau); t != nil && (m.Type == "agent" || collecteurLinux) {
+	for _, x := range choix {
+		t, _ := c.tableauOuCatalogue(x.nom)
+		if t == nil || (m.Type != "agent" && !collecteurLinux) {
+			continue
+		}
 		// Période de l'adresse, sinon celle retenue par le compte (SPEC § 182).
 		v := url.Values{"periode": {c.periodeRetenue(q).Get("periode")}}
-		if variable != "" {
-			v.Set(variable, valeur)
+		if x.variable != "" {
+			v.Set(x.variable, x.valeur)
 		}
 		vals, periode, duree, err := lireFiltres(t, v)
-		if err == nil {
-			d.Periode = periode
-			garder := map[string]bool{}
-			for _, r := range t.Rangees {
-				if r.Titre != "Vue d'ensemble" {
-					garder[r.Titre] = !collecteurLinux || r.Titre == "Ressources" || r.Titre == "Disques" || r.Titre == "Réseau"
-				}
+		if err != nil {
+			continue
+		}
+		d.Periode = periode
+		garder := map[string]bool{}
+		for _, r := range t.Rangees {
+			if r.Titre != "Vue d'ensemble" {
+				garder[r.Titre] = !collecteurLinux || r.Titre == "Ressources" || r.Titre == "Disques" || r.Titre == "Réseau"
 			}
-			d.Rangees = c.evaluerTableauL(ctx, q.l, t, vals, periode, duree, q.t, garder)
-			// Courbes de la machine : avec ses alertes et événements (SPEC § 31).
-			for ri := range d.Rangees {
-				for pi := range d.Rangees[ri].Panneaux {
-					if vp := &d.Rangees[ri].Panneaux[pi]; vp.Courbe != "" {
-						vp.Courbe += "&annoter=1"
-					}
-				}
+		}
+		d.Rangees = ajouterRangees(d.Rangees, c.evaluerTableauL(ctx, q.l, t, vals, periode, duree, q.t, garder), t.Titre)
+	}
+	// Courbes de la machine : avec ses alertes et événements (SPEC § 31).
+	for ri := range d.Rangees {
+		for pi := range d.Rangees[ri].Panneaux {
+			if vp := &d.Rangees[ri].Panneaux[pi]; vp.Courbe != "" {
+				vp.Courbe += "&annoter=1"
 			}
 		}
 	}
@@ -1253,6 +1268,23 @@ func (c *Console) pageMachine(q *req) {
 	d.Onglets = ongletsMachineL(&d, q.l)
 	d.ResumeVue = resumeVueL(&d, q.l)
 	c.rendre(q, "machine", m.Nom, "machines", d)
+}
+
+// ajouterRangees met les rangées d'un second tableau à la suite. Un titre
+// déjà pris (« Réseau ») reçoit le nom de son tableau : les titres servent
+// d'ancres dans la page, deux fois le même casserait le choix « Quoi ».
+func ajouterRangees(avant, apres []vueRangee, tableau string) []vueRangee {
+	pris := map[string]bool{}
+	for _, r := range avant {
+		pris[r.Titre] = true
+	}
+	for _, r := range apres {
+		if pris[r.Titre] {
+			r.Titre += " (" + tableau + ")"
+		}
+		avant = append(avant, r)
+	}
+	return avant
 }
 
 // tableauEquipement : tableau d'un équipement relevé par un collecteur,

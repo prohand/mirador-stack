@@ -5,6 +5,7 @@ package collect
 import (
 	"context"
 	"errors"
+	"math"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -169,7 +170,8 @@ func (s *sourceDBus) Timer(ctx context.Context, u uniteEtat) (tacheTimer, error)
 		return t, err
 	}
 	t.Derniere = depuisMicro(tm["LastTriggerUSec"])
-	t.Prochaine = depuisMicro(tm["NextElapseUSecRealtime"])
+	mono, _ := tm["NextElapseUSecMonotonic"].Value().(uint64)
+	t.Prochaine = prochaineTimer(depuisMicro(tm["NextElapseUSecRealtime"]), mono, time.Now(), horlogeMono())
 	service, _ := tm["Unit"].Value().(string)
 	if service == "" {
 		return t, nil
@@ -187,6 +189,21 @@ func (s *sourceDBus) Timer(ctx context.Context, u uniteEtat) (tacheTimer, error)
 	t.Debut = depuisMicro(svc["ExecMainStartTimestamp"])
 	t.Fin = depuisMicro(svc["ExecMainExitTimestamp"])
 	return t, nil
+}
+
+// prochaineTimer : prochain passage d'un timer, comme « systemctl list-timers ».
+// Une heure fixe (OnCalendar=) donne une date ; un délai (OnUnitActiveSec=,
+// OnBootSec=) donne des µs depuis le démarrage, à convertir (SPEC § 298). Un
+// timer peut avoir les deux : le plus proche compte.
+func prochaineTimer(date time.Time, monoUs uint64, maintenant time.Time, mono time.Duration) time.Time {
+	if monoUs == 0 || monoUs > uint64(math.MaxInt64/int64(time.Microsecond)) || mono <= 0 {
+		return date // pas de délai (0 ou « infini »), ou horloge illisible
+	}
+	delai := maintenant.Add(time.Duration(monoUs)*time.Microsecond - mono) // #nosec G115 -- borné juste au-dessus
+	if date.IsZero() || delai.Before(date) {
+		return delai
+	}
+	return date
 }
 
 // depuisMicro : horodatage systemd (µs depuis 1970, 0 = jamais) en heure.

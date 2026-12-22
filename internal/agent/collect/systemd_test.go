@@ -199,3 +199,32 @@ func TestSystemdEchecGardeValeurs(t *testing.T) {
 		t.Errorf("services suivis : %v puis %v après un échec D-Bus", avant, apres)
 	}
 }
+
+// Timer à délai (« 15 min après le dernier passage ») : pas d'heure fixe,
+// la colonne « Prochaine » restait vide (SPEC § 298).
+func TestProchaineTimer(t *testing.T) {
+	maintenant := time.Date(2026, 12, 22, 23, 40, 0, 0, time.UTC)
+	const mono = 10 * time.Hour
+	us := func(d time.Duration) uint64 { return uint64(d / time.Microsecond) }
+	dans := func(d time.Duration) time.Time { return maintenant.Add(d) }
+	for _, cas := range []struct {
+		nom     string
+		date    time.Time
+		delai   uint64
+		mono    time.Duration
+		attendu time.Time
+	}{
+		{"délai seul", time.Time{}, us(mono + 5*time.Minute), mono, dans(5 * time.Minute)},
+		{"délai juste passé", time.Time{}, us(mono - time.Minute), mono, dans(-time.Minute)},
+		{"heure fixe seule", dans(time.Hour), 0, mono, dans(time.Hour)},
+		{"heure fixe, délai infini", dans(time.Hour), ^uint64(0), mono, dans(time.Hour)},
+		{"les deux, délai plus proche", dans(time.Hour), us(mono + time.Minute), mono, dans(time.Minute)},
+		{"les deux, heure plus proche", dans(time.Minute), us(mono + time.Hour), mono, dans(time.Minute)},
+		{"aucun", time.Time{}, 0, mono, time.Time{}},
+		{"horloge illisible", time.Time{}, us(mono), 0, time.Time{}},
+	} {
+		if p := prochaineTimer(cas.date, cas.delai, maintenant, cas.mono); !p.Equal(cas.attendu) {
+			t.Errorf("%s : %v, attendu %v", cas.nom, p, cas.attendu)
+		}
+	}
+}

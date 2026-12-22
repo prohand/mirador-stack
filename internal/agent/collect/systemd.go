@@ -100,7 +100,7 @@ type sourceSystemd interface {
 type tacheTimer struct {
 	Nom                 string    // nom du timer sans « .timer »
 	Debut, Fin          time.Time // ExecMainStartTimestamp / ExecMainExitTimestamp du service
-	Derniere, Prochaine time.Time // LastTriggerUSec / NextElapseUSecRealtime du timer
+	Derniere, Prochaine time.Time // LastTriggerUSec / prochaineTimer
 	Resultat            string    // Result du service : success, exit-code, timeout…
 	Code                int32     // ExecMainStatus (code de retour)
 }

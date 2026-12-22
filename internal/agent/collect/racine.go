@@ -5,6 +5,8 @@ package collect
 import (
 	"errors"
 	"os"
+	"path/filepath"
+	"regexp"
 	"time"
 
 	"mirador-stack/internal/agent/metrics"
@@ -48,6 +50,11 @@ type Racine struct {
 	// Hyperviseurs : vrai si libvirt, Incus, LXD ou nspawn a des invités
 	// (l'assistant doit alors savoir les lister, format 9).
 	Hyperviseurs func() bool
+	// Sys : racine de /sys, pour la température des NVMe en direct (SPEC
+	// § 296) ; vide : seulement la valeur SMART de l'assistant.
+	Sys        string
+	lect       lecteur
+	sondesNVMe map[string]string // nvme0 → son fichier temp1_input
 	// Certificats retirés un par un dans l'interface (chemins exacts) : lus
 	// par l'assistant root, mais pas envoyés (SPEC.md § 21).
 	certsIgnores map[string]bool
@@ -217,7 +224,11 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 			b.Add("smartctl_device_smart_status", bool01(*d.SanteOK), dev)
 		}
 		if d.Temperature != nil {
-			b.Add("smartctl_device_temperature", *d.Temperature, dev, metrics.L("temperature_type", "current"))
+			temp := *d.Temperature
+			if v, ok := r.temperatureNVMe(d.Nom); ok {
+				temp = v
+			}
+			b.Add("smartctl_device_temperature", temp, dev, metrics.L("temperature_type", "current"))
 		}
 		if d.HeuresMarche != nil {
 			b.Add("smartctl_device_power_on_seconds", *d.HeuresMarche*3600, dev)
@@ -260,4 +271,49 @@ func (r *Racine) Collecter(b *metrics.Batch) error {
 		b.Add("ssl_certs_read_errors_total", float64(c.Erreurs))
 	}
 	return nil
+}
+
+// reNVMe : contrôleur NVMe, avec ou sans numéro d'espace (nvme0, nvme0n1).
+var reNVMe = regexp.MustCompile(`^(nvme[0-9]+)(n[0-9]+)?$`)
+
+// temperatureNVMe lit la température d'un disque NVMe donnée par le noyau
+// (la même que celle de smartctl, lisible sans root). La valeur SMART de
+// l'assistant a jusqu'à 30 min, parfois plus : répétée chaque minute, un seul
+// pic suffisait à déclencher « Disque chaud » (SPEC § 296).
+// Faux si ce n'est pas un NVMe ou si le noyau ne la donne pas : la valeur
+// SMART est alors gardée.
+func (r *Racine) temperatureNVMe(disque string) (float64, bool) {
+	m := reNVMe.FindStringSubmatch(disque)
+	if r.Sys == "" || m == nil {
+		return 0, false
+	}
+	chemin := r.sondesNVMe[m[1]]
+	if chemin == "" {
+		if chemin = sondeNVMe(r.Sys, m[1]); chemin == "" {
+			return 0, false
+		}
+		if r.sondesNVMe == nil {
+			r.sondesNVMe = map[string]string{}
+		}
+		r.sondesNVMe[m[1]] = chemin
+	}
+	data, err := r.lect.lire(chemin)
+	if err != nil {
+		delete(r.sondesNVMe, m[1]) // disque retiré ou renuméroté : cherché de nouveau
+		return 0, false
+	}
+	v, ok := entierSigne(trim(data))
+	return float64(v) / 1000, ok
+}
+
+// sondeNVMe : temp1_input (température générale) du contrôleur. Selon le
+// noyau, le capteur est rangé sous le contrôleur ou sous sa carte PCI.
+func sondeNVMe(sys, controleur string) string {
+	base := filepath.Join(sys, "class", "nvme", controleur)
+	for _, motif := range []string{"hwmon[0-9]*", "hwmon/hwmon[0-9]*", "device/hwmon/hwmon[0-9]*"} {
+		if l, _ := filepath.Glob(filepath.Join(base, motif, "temp1_input")); len(l) > 0 {
+			return l[0]
+		}
+	}
+	return ""
 }

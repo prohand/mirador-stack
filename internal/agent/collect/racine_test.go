@@ -5,6 +5,7 @@
 package collect
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -112,5 +113,63 @@ func TestRacineAbsente(t *testing.T) {
 	r := NewRacine(filepath.Join(t.TempDir(), "absent.json"))
 	if p := collecter(t, r); len(p) != 0 {
 		t.Errorf("sans assistant, aucun point attendu : %v", p)
+	}
+}
+
+// Température d'un NVMe lue en direct (SPEC § 296) : un pic vu par SMART
+// n'est plus répété jusqu'à la lecture suivante, 30 min plus tard.
+func TestRacineTemperatureNVMe(t *testing.T) {
+	for nom, dossier := range map[string]string{
+		"sous le contrôleur": "class/nvme/nvme0/hwmon3",
+		"sous la carte PCI":  "class/nvme/nvme0/device/hwmon/hwmon3",
+	} {
+		t.Run(nom, func(t *testing.T) {
+			sys := arbre(t, map[string]string{dossier + "/temp1_input": "42850\n", dossier + "/temp2_input": "46850\n"})
+			chemin := filepath.Join(t.TempDir(), "root.json")
+			pic, sata := 61.0, 38.0
+			t0 := time.Date(2026, 12, 22, 23, 8, 0, 0, time.UTC)
+			if err := racine.Ecrire(chemin, &racine.Resultat{Horodatage: t0, Smart: []racine.Disque{
+				{Nom: "nvme0", Temperature: &pic}, {Nom: "nvme1", Temperature: &pic}, {Nom: "sda", Temperature: &sata},
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			r := NewRacine(chemin)
+			r.Sys = sys
+			r.maintenant = func() time.Time { return t0.Add(20 * time.Minute) }
+			attendre := func(nvme0 float64) {
+				t.Helper()
+				verifier(t, collecter(t, r), map[string]float64{
+					"smartctl_device_temperature|device=nvme0|temperature_type=current": nvme0,
+					"smartctl_device_temperature|device=nvme1|temperature_type=current": 61, // pas de capteur : valeur SMART
+					"smartctl_device_temperature|device=sda|temperature_type=current":   38,
+				})
+			}
+			attendre(42.85)
+			// Capteur renuméroté par le noyau : valeur SMART une fois, puis retrouvé.
+			ancien := filepath.Join(sys, dossier)
+			if err := os.Rename(ancien, filepath.Join(filepath.Dir(ancien), "hwmon7")); err != nil {
+				t.Fatal(err)
+			}
+			attendre(61)
+			attendre(42.85)
+		})
+	}
+}
+
+func BenchmarkTemperatureNVMe(b *testing.B) {
+	sys := b.TempDir()
+	d := filepath.Join(sys, "class/nvme/nvme0/hwmon3")
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		b.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d, "temp1_input"), []byte("42850\n"), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	r := &Racine{Sys: sys}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, ok := r.temperatureNVMe("nvme0"); !ok {
+			b.Fatal("température attendue")
+		}
 	}
 }

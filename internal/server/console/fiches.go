@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -161,7 +162,7 @@ func (c *Console) ficheElement(q *req, cle string) {
 		med, ok := instant(`max(quantile_over_time(0.5, mirador_sonde_duree_secondes` + sel + `[24h]))`)
 		mediane := "—"
 		if ok {
-			mediane = strconv.FormatFloat(med*1000, 'f', 0, 64) + " ms"
+			mediane = q.V(durees.Mesure(med))
 		}
 		d.Tuiles = []tuileFiche{{q.T("Disponibilité 30 j"), dispo(pannes[cle]), ""}, {q.T("Temps médian 24 h"), mediane, ""},
 			{q.T("État"), q.T(e.Etat), e.Pastille()}, {q.T("Alertes en cours"), nbAlertes, ""}}

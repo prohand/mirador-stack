@@ -372,7 +372,7 @@ func descriptionTacheL(l i18n.Langue, source, nom string) string {
 	case "docker":
 		return i18n.T(l, "Conteneur lancé pour une tâche, puis arrêté (code de sortie suivi)")
 	case "systemd":
-		return i18n.Tf(l, "Timer systemd : lance le service %s à heure fixe", strings.TrimSuffix(nom, ".timer"))
+		return i18n.Tf(l, "Timer systemd : lance le service %s automatiquement", strings.TrimSuffix(nom, ".timer"))
 	case taches.SourceWindows: // SPEC § 236
 		return i18n.T(l, "Sauvegarde lue dans le journal d'événements Windows (début, fin, résultat)")
 	case taches.SourceVeeam, taches.SourceCommvault: // SPEC § 257

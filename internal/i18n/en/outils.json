@@ -424,7 +424,7 @@
   "Temps de calcul du serveur, par partie": "Server compute time, by part",
   "Texte brut": "Plain text",
   "Timer systemd": "systemd timer",
-  "Timer systemd : lance le service %s à heure fixe": "systemd timer: starts the %s service at a fixed time",
+  "Timer systemd : lance le service %s automatiquement": "systemd timer: starts the %s service automatically",
   "Top pays": "Top countries",
   "Tourne en root, sans réseau": "Runs as root, without network",
   "Tourne trop longtemps": "Running too long",

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/alertes"
@@ -399,9 +400,9 @@ func (c *Console) pageSondes(q *req) {
 			d.SansEssai++
 		}
 		if bilan == bilanOK || bilan == bilanLente {
-			if ms := lues["duree"][k].Valeur * 1000; plusLongue < 0 || ms > plusLongue {
-				plusLongue = ms
-				d.PlusLente = &plusLente{Nom: s.Nom, Duree: strconv.FormatFloat(ms, 'f', 0, 64) + " ms"}
+			if duree := lues["duree"][k].Valeur; plusLongue < 0 || duree > plusLongue {
+				plusLongue = duree
+				d.PlusLente = &plusLente{Nom: s.Nom, Duree: q.V(durees.Mesure(duree))}
 			}
 		}
 		if l.Probleme {
@@ -691,11 +692,12 @@ func etatSondeLue(lues map[string]map[string]alertes.Echantillon, s essais.Sonde
 	case aOk && !math.IsNaN(age.Valeur) && time.Duration(age.Valeur*float64(time.Second)) > muetteApres(s):
 		return "Sans nouvelles", "attention", bilanMuette
 	case succes.Valeur == 1:
-		ms := strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 0, 64)
+		// Une décimale sous 10 ms : un ping local affichait « 0 ms » (SPEC § 299).
+		ms := durees.Mesure(lues["duree"][k].Valeur)
 		if lues["lente"][k].Valeur == 1 {
-			return "Lente · " + ms + " ms", "attention", bilanLente
+			return "Lente · " + ms, "attention", bilanLente
 		}
-		return "OK · " + ms + " ms", "ok", bilanOK
+		return "OK · " + ms, "ok", bilanOK
 	}
 	raison := "échec"
 	if e, ok := lues["erreur"][k]; ok {

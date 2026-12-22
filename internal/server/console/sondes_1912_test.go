@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	essais "mirador-stack/internal/sondes"
 )
@@ -38,6 +39,7 @@ func TestSondesRetour1912(t *testing.T) {
 		{Nom: "Site", Type: essais.HTTP, Cible: "http://nouveau/", Depuis: "lan"},
 		{Nom: "Panne", Type: essais.HTTP, Cible: "http://panne/", Depuis: "lan"},
 		{Nom: "Repos", Type: essais.TCP, Cible: "192.168.1.7:22", Depuis: "lan", Pause: true},
+		{Nom: "Local", Type: essais.Ping, Cible: "192.168.1.8", Depuis: "lan"},
 	}
 	if err := flotte.EnregistrerSondes(t.Context(), b.c.db, liste, "test", b.h.maintenant()); err != nil {
 		t.Fatal(err)
@@ -53,6 +55,8 @@ func TestSondesRetour1912(t *testing.T) {
 		{e("mirador_sonde_succes", "Site", "http", "http://ancien/"), seul(1, 0)},
 		{e("mirador_sonde_succes", "Site", "http", "http://nouveau/"), seul(1, 1)},
 		{e("mirador_sonde_duree_secondes", "Site", "http", "http://nouveau/"), seul(1, 0.012)},
+		{e("mirador_sonde_succes", "Local", "ping", "192.168.1.8"), constante(1)},
+		{e("mirador_sonde_duree_secondes", "Local", "ping", "192.168.1.8"), constante(0.00031)},
 		{e("mirador_sonde_succes", "Panne", "http", "http://panne/"), constante(0)},
 		{e("mirador_sonde_erreur", "Panne", "http", "http://panne/", "erreur", "code 502"), func(k int) float64 {
 			if k < 2990 {
@@ -89,6 +93,9 @@ func TestSondesRetour1912(t *testing.T) {
 			t.Errorf("%s : %q attendu dans %s", nom, attendu, l)
 		}
 	}
+	if l := ligne("Local"); !strings.Contains(l, "OK · 0,3 ms") { // « 0 ms » avant (SPEC § 299)
+		t.Errorf("ping local : « OK · 0,3 ms » attendu dans %s", l)
+	}
 	if !strings.Contains(ligne("Lent"), "perte 33 %") {
 		t.Error("perte du ping absente")
 	}
@@ -103,11 +110,20 @@ func TestSondesRetour1912(t *testing.T) {
 	}
 	// Pause puis reprise par le bouton (code 2FA).
 	b.post(cl, "/probes", url.Values{"csrf": {b.csrf(cl, "/probes")}, "action": {"pause"}, "nom": {"Panne"}, "retour": {"/probes"}, "code": {b.code(secret)}})
-	l, _ := flotte.LireSondes(t.Context(), b.c.db) // triées par nom : Lent, Muet, Panne…
-	if l[2].Nom != "Panne" || !l[2].Pause {
-		t.Fatalf("pause non enregistrée : %+v", l[2])
+	l, _ := flotte.LireSondes(t.Context(), b.c.db) // triées par nom : Lent, Local, Muet, Panne…
+	if l[3].Nom != "Panne" || !l[3].Pause {
+		t.Fatalf("pause non enregistrée : %+v", l[3])
 	}
 	if n := b.c.nbSondesEnEchec(t.Context(), b.h.maintenant()); n != 0 {
 		t.Errorf("sonde en pause comptée en échec : %d", n)
+	}
+}
+
+// État d'une sonde en anglais : point décimal aussi (SPEC § 299).
+func TestTexteSondeAnglais(t *testing.T) {
+	for fr, en := range map[string]string{"OK · 0,3 ms": "OK · 0.3 ms", "OK · 1,2 s": "OK · 1.2 s", "OK · 45 ms": "OK · 45 ms", "Lente · 1,2 s": "Slow · 1.2 s"} {
+		if got := i18n.Message(i18n.EN, fr); got != en {
+			t.Errorf("Message(%q) = %q, attendu %q", fr, got, en)
+		}
 	}
 }
