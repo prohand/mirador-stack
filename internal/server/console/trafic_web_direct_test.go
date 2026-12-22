@@ -196,8 +196,8 @@ func TestTraficWebDirect(t *testing.T) {
 	if code, _, _ := b.get(cl, "/web-traffic/live"); code != http.StatusNotFound {
 		t.Fatalf("module décoché : flux %d", code)
 	}
-	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
-	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 

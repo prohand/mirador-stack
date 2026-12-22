@@ -3,8 +3,6 @@
   "activé": "enabled",
   "désactivé": "disabled",
   "Liste des sous-réseaux et des adresses, remplie toute seule à partir des agents et des sources cochées. Rien à saisir, sauf une note par adresse ou par sous-réseau.": "List of subnets and addresses, filled in automatically from the agents and the selected sources. Nothing to enter, except a note per address or per subnet.",
-  "Activer les adresses IP": "Enable IP addresses",
-  "désactivé : page et menu retirés, les agents n'envoient plus le préfixe ni la MAC de leurs adresses, rien n'est relevé.": "disabled: page and menu removed, agents no longer send the prefix or MAC of their addresses, nothing is collected.",
   "Sources": "Sources",
   "Agents : adresses, préfixes et MAC des interfaces (sous-réseaux trouvés à partir d'elles)": "Agents: addresses, prefixes and MACs of the interfaces (subnets found from them)",
   "UniFi : bornes, switchs et passerelles (IP, MAC, nom), si un contrôleur est déclaré sur un collecteur": "UniFi: access points, switches and gateways (IP, MAC, name), if a controller is declared on a collector",

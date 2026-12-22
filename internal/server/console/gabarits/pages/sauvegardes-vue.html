@@ -1,5 +1,5 @@
 {{define "contenu"}}{{$d := .D}}{{if $d.Desactive}}<div class="titre-page"><h1>{{t "Sauvegardes"}}</h1></div>
-<section class="carte"><p class="message">{{t "Le module Sauvegardes est désactivé : la page n'est pas calculée et les agents Windows ne lisent pas les journaux de sauvegarde. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>{{else}}{{$o := $d.Onglets}}
+<section class="carte"><p class="message">{{t "Le module Sauvegardes est désactivé : la page n'est pas calculée et les agents Windows ne lisent pas les journaux de sauvegarde. Un administrateur peut l'activer dans"}} <a href="/settings/features#sauvegardes">{{t "Réglages › Fonctions"}}</a>.</p></section>{{else}}{{$o := $d.Onglets}}
 {{/* Page simplifiée (SPEC § 263) : 4 tuiles, puis des onglets avec un seul chiffre chacun (celui des problèmes).
 Sans JavaScript, tous les panneaux restent visibles, l'un sous l'autre. */}}
 <div class="titre-page"><h1>{{t "Sauvegardes"}}</h1>{{if .Admin}}<div class="actions"><a class="bouton" href="/backups?ajout=1#ajouter">+ {{t "Ajouter une sauvegarde"}}</a></div>{{end}}</div>

@@ -238,7 +238,7 @@ func TestReglagesGeneralRanges(t *testing.T) {
 	}
 	// Page : blocs Général, Apparence, GéoIP ; lien vers la page de statut.
 	_, corps, _ = b.get(c, "/settings/interface")
-	for _, attendu := range []string{`value="general"`, `value="apparence"`, `value="geoip_auto"`, `href="/settings/status-page"`} {
+	for _, attendu := range []string{`value="general"`, `value="apparence"`, `href="/settings/features"`} {
 		if !strings.Contains(corps, attendu) {
 			t.Errorf("Réglages › Interface : %q absent", attendu)
 		}

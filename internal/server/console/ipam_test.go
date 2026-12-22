@@ -90,30 +90,31 @@ func TestIpamInterface(t *testing.T) {
 		t.Errorf("sous-réseau, désactivé : %d", code)
 	}
 	code, corps, _ = b.get(cl, "/settings/ipam")
-	if code != http.StatusOK || !strings.Contains(corps, "Activer les adresses IP") {
+	if code != http.StatusOK || !strings.Contains(corps, `href="/settings/features#ipam"`) {
 		t.Fatalf("réglages : %d", code)
 	}
 
 	// 2. Activation : enregistrée, auditée.
 	csrf := b.csrf(cl, "/settings/ipam")
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	b.cocherIpam(t)
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
-	if b.nbAudit("reglages_ipam") != 1 {
+	if b.nbAudit("reglages_ipam") != 2 {
 		t.Error("activation non auditée")
 	}
 	// Valeur fausse : refusée, rien de changé.
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"},
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "agents": {"1"},
 		"libre_jours": {"0"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
-	if b.nbAudit("reglages_ipam") != 1 {
+	if b.nbAudit("reglages_ipam") != 2 {
 		t.Error("réglage faux accepté")
 	}
 	// Priorité des noms (SPEC § 164) : « dhcp » rangé, valeur inconnue
 	// refusée ; formulaire sans le champ : valeur gardée.
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}, "noms_priorite": {"dhcp"}})
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}, "noms_priorite": {"autre"}})
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	if r, _ := ipam.Lire(context.Background(), b.db); r.NomsPriorite != ipam.PrioriteDHCP {
 		t.Errorf("priorité des noms : %q", r.NomsPriorite)
@@ -261,8 +262,7 @@ func TestIpamInterface(t *testing.T) {
 	}
 
 	// 7. Désactivation : de nouveau 404, notes gardées.
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {b.csrf(cl, "/settings/ipam")},
-		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
+	b.post(cl, cheminFonctions, url.Values{"csrf": {b.csrf(cl, cheminFonctions)}, "action": {"fonctions"}})
 	if code, _, _ := b.get(cl, "/ipam"); code != http.StatusNotFound {
 		t.Errorf("désactivé à nouveau : %d", code)
 	}
@@ -297,7 +297,8 @@ func TestIpamReseauManuel(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	b.ipamDonnees(t)
 	csrf := b.csrf(cl, "/settings/ipam")
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	b.cocherIpam(t)
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	_, corps, _ := b.get(cl, "/ipam")
 	if !strings.Contains(corps, `action="/ipam/reseau"`) {

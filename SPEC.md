@@ -21173,3 +21173,48 @@ valeur actuelle, et une machine muette ne doit pas disparaître sans un mot.
 `TestAgeDesDonnees` (machine nommée, dernières valeurs, filtre, machine sans
 Docker, réglages exclus). Démo sur ordinateur et téléphone : page ouverte
 12 min, serveur coupé puis revenu, session finie ; aucune erreur JavaScript.
+
+## 283. Réglages › Fonctions : tout activer au même endroit (22/12) **[À valider]**
+
+Demande du 22/12 : « Il y a des trucs à activer dans interfaces et d'autres
+ailleurs, il faudrait harmoniser ». Les failles (CVE), coupées par défaut,
+étaient introuvables.
+
+### 283.1 Ce qui change
+- **Nouvelle page Réglages › Fonctions**, premier onglet et première carte
+  des Réglages : une ligne par fonction (case, à quoi elle sert, liens
+  « Ouvrir » et « Régler »), un seul bouton « Enregistrer ». Trois blocs :
+  pages et données ; équipements relevés par un collecteur ; vers
+  l'extérieur, avec ce qui sort du serveur écrit sur chaque ligne.
+- **Venus d'Interface** : modules, failles (CVE), pays des adresses (GéoIP),
+  Explorer. Interface garde fuseau, langue, adresses, apparence, dépannage.
+- **Venue de Réglages › IPAM** : la case d'activation. Le reste des réglages
+  de l'IPAM ne bouge pas.
+- **Page de statut et connexion unique** : état et lien seulement. Elles
+  demandent des réglages avant d'être activées, elles s'activent sur leur
+  page.
+- **Canaux de notification** : restent dans Notifications.
+
+### 283.2 Choix
+- Aucun réglage déplacé en base : mêmes clés (« modules », « interface »,
+  « ipam »), mêmes lignes d'audit, même export. Rien à migrer, les choix
+  en place sont gardés. Seul ce qui change est écrit.
+- Les anciens liens (`/settings/interface#modules`, `#cve`, `#geoip`,
+  `#explorer`) mènent à la nouvelle page.
+- « Valeurs par défaut » de l'apparence ne touche plus à la GéoIP ni au pays
+  des pare-feu.
+
+### 283.3 Coût et menaces
+- Quelques lectures de réglages par page, aucune requête de métriques.
+  Démo : 1 ms. Rien côté agent.
+- Case absente = décochée : un envoi sans `action=fonctions` est refusé,
+  pour qu'une requête incomplète ne coupe rien.
+- Réservé aux administrateurs, jeton CSRF ; pas de code 2FA, comme avant.
+  Compte en lecture : cases grisées, pas de lien vers la connexion unique
+  ni vers Explorer.
+
+### 283.4 Tests
+`TestPageFonctions` (cases, envoi incomplet, audit, valeurs par défaut,
+compte en lecture, traductions), tests des modules, de l'IPAM, d'Explorer et
+des failles passés sur la nouvelle page. Démo sur ordinateur et téléphone :
+anciens liens, activer puis couper les failles ; aucune erreur JavaScript.

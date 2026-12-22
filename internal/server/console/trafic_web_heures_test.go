@@ -27,8 +27,8 @@ func TestTraficWebClassements(t *testing.T) {
 	b.metriquesSimulees(t, seriesTraficWebTest())
 	ctx := context.Background()
 	idVps, _ := flotte.IDMachine(ctx, b.c.db, "vps")
-	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
-	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 	// Les deux dernières heures complètes (le test peut tomber sur un
@@ -133,8 +133,8 @@ func TestTraficWebCarteMonde(t *testing.T) {
 	b.metriquesSimulees(t, seriesTraficWebTest())
 	ctx := context.Background()
 	idVps, _ := flotte.IDMachine(ctx, b.c.db, "vps")
-	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
-	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 	pays := func(a netip.Addr) string {

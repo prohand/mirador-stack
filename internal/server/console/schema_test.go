@@ -14,12 +14,23 @@ import (
 	"time"
 
 	"mirador-stack/internal/i18n"
+	"mirador-stack/internal/server/auth"
 )
 
-// activerIpamTest : IPAM activé par le formulaire des réglages.
+// cocherIpam : IPAM activé, comme la case de Réglages › Fonctions.
+func (b *banc) cocherIpam(t *testing.T) {
+	t.Helper()
+	q := &req{r: httptest.NewRequest(http.MethodPost, cheminFonctions, nil), u: auth.Utilisateur{Nom: "admin"}, t: b.h.maintenant()}
+	if err := b.c.activerIpam(q, true); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// activerIpamTest : IPAM activé, puis réglé par son formulaire.
 func (b *banc) activerIpamTest(t *testing.T, cl *http.Client) {
 	t.Helper()
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {b.csrf(cl, "/settings/ipam")}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	b.cocherIpam(t)
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {b.csrf(cl, "/settings/ipam")}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 }
 
@@ -40,7 +51,7 @@ func TestSchemaReseauLogique(t *testing.T) {
 	if !strings.Contains(corps, `href="/network-map"`) {
 		t.Error("entrée « Schéma réseau » absente du menu")
 	}
-	if _, c, _ := b.get(cl, "/network-map?vue=logique"); !strings.Contains(c, "La vue logique a besoin de l&#39;IPAM") || !strings.Contains(c, `href="/settings/ipam"`) {
+	if _, c, _ := b.get(cl, "/network-map?vue=logique"); !strings.Contains(c, "La vue logique a besoin de l&#39;IPAM") || !strings.Contains(c, `href="/settings/features#ipam"`) {
 		t.Error("vue logique sans IPAM : message ou lien absent")
 	}
 
@@ -247,17 +258,17 @@ func TestSchemaReseauDesactive(t *testing.T) {
 	b.machinesApprouvees(t, "pve1")
 	modules := func(schema bool) {
 		t.Helper()
-		v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_docker": {"1"}}
+		v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}}
 		if schema {
 			v.Set("module_schema", "1")
 		}
-		if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+		if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 			t.Fatalf("modules : %d", code)
 		}
 	}
 	modules(false)
 	code, corps, _ := b.get(cl, "/network-map?vue=hebergement&sel=m:pve1")
-	if code != http.StatusNotFound || !strings.Contains(corps, "Le schéma réseau est désactivé") || !strings.Contains(corps, `href="/settings/interface#modules"`) {
+	if code != http.StatusNotFound || !strings.Contains(corps, "Le schéma réseau est désactivé") || !strings.Contains(corps, `href="/settings/features#schema"`) {
 		t.Fatalf("module désactivé : %d, message attendu", code)
 	}
 	if strings.Contains(corps, "<svg class=\"sr-svg\"") || strings.Contains(corps, `href="/network-map"`) {

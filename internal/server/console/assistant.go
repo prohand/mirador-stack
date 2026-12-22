@@ -28,7 +28,7 @@ import (
 // page unique propose : langues, fuseau, adresses, équipements utilisés,
 // alertes de base, puis la suite (canal de notification, première machine).
 // « Passer » garde les valeurs par défaut. L'assistant reste disponible
-// ensuite (Réglages › Interface › Modules).
+// ensuite (Réglages › Fonctions).
 //
 // Modules : un module décoché disparaît des menus et des formulaires
 // d'ajout ; rien n'est supprimé, les pages restent joignables par leur
@@ -378,12 +378,6 @@ func (c *Console) activerIpam(q *req, actif bool) error {
 	c.retenirIpam(actif)
 	flotte.SignalerConfig() // les agents envoient (ou non) préfixes et MAC
 	return nil
-}
-
-// postModules : Réglages › Interface › Modules affichés.
-func (c *Console) postModules(q *req) {
-	err := c.ecrireModules(q.r.Context(), modulesDuFormulaire(champs{q}), q.qui(), q.ip.String(), q.t)
-	c.retour(q, "/settings/interface#modules", err, "modules affichés enregistrés")
 }
 
 // apresConnexion : page après la connexion d'un administrateur, tant que

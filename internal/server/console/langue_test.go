@@ -15,7 +15,7 @@ import (
 func TestLangueDuCompte(t *testing.T) {
 	b := nouveauBanc(t)
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
-	if _, c, _ := b.get(cl, "/settings/ipam"); !strings.Contains(c, `<html lang="fr"`) || !strings.Contains(c, "Activer les adresses IP") {
+	if _, c, _ := b.get(cl, "/settings/ipam"); !strings.Contains(c, `<html lang="fr"`) || !strings.Contains(c, "Aucune adresse n'est relevée tant que l'IPAM") {
 		t.Fatal("français par défaut attendu")
 	}
 	_, _, h := b.post(cl, "/account/language", url.Values{"csrf": {b.csrf(cl, "/account")}, "langue": {"en"}, "retour": {"/settings/ipam"}})
@@ -23,7 +23,7 @@ func TestLangueDuCompte(t *testing.T) {
 		t.Fatalf("choix de la langue : %q %q", h.Get("Location"), h.Get("Set-Cookie"))
 	}
 	_, c, _ := b.get(cl, "/settings/ipam")
-	for _, attendu := range []string{`<html lang="en"`, "Enable IP addresses", "days (1 to 365)", `<option value="en" selected`} {
+	for _, attendu := range []string{`<html lang="en"`, "No address is collected until IPAM", "days (1 to 365)", `<option value="en" selected`} {
 		if attendu == `<option value="en" selected` {
 			_, c2, _ := b.get(cl, "/account")
 			if !strings.Contains(c2, attendu) {

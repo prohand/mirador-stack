@@ -126,7 +126,8 @@ func TestIpamAncresEtMachines(t *testing.T) {
 	cl, _ := b.premierAdmin("admin", mdpAdmin)
 	b.ipamDonnees(t)
 	b.machinesApprouvees(t, "pve1") // vps1 n'existe plus
-	b.post(cl, "/settings/ipam", map[string][]string{"csrf": {b.csrf(cl, "/settings/ipam")}, "actif": {"1"}, "agents": {"1"},
+	b.cocherIpam(t)
+	b.post(cl, "/settings/ipam", map[string][]string{"csrf": {b.csrf(cl, "/settings/ipam")}, "agents": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 	for _, chemin := range []string{"/ipam/subnet?p=toutes", "/ipam/subnet?p=192.168.10.0/24", "/ipam?q=192.168"} {
 		code, corps, _ := b.get(cl, chemin)

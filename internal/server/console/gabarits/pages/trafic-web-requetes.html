@@ -4,7 +4,7 @@ requêtes une à une, en direct, avec des filtres. Le filtre part aux agents ;
 la page garde les 1 000 dernières lignes (js/32-web-traffic-requests.js). */}}
 <div class="page-bp page-tw">
 <div class="bp-tete"><h1>{{t "Trafic web"}}</h1></div>
-{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/interface#modules">{{t "Réglages › Interface › Modules"}}</a>.</p></section>
+{{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 {{template "onglets-trafic-web" $d.Onglet}}
 {{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}

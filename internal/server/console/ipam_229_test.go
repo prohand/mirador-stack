@@ -30,7 +30,8 @@ func TestIpamIPv6Globale(t *testing.T) {
 		t.Fatal(err)
 	}
 	csrf := b.csrf(cl, "/settings/ipam")
-	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "actif": {"1"}, "agents": {"1"}, "unifi": {"1"},
+	b.cocherIpam(t)
+	b.post(cl, "/settings/ipam", url.Values{"csrf": {csrf}, "agents": {"1"}, "unifi": {"1"},
 		"libre_jours": {"30"}, "plein_pct": {"90"}, "historique_jours": {"365"}})
 
 	ligne := func(corps, ip string) string {

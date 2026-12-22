@@ -143,7 +143,7 @@ section de cette page.
 - **Garantie et fin de support** (fiche machine, onglet Système) : la fin de
   support est trouvée d'après le système (Debian, Ubuntu, Red Hat et
   dérivés, Proxmox, Windows…) ; une date saisie passe devant. La garantie se
-  saisit à la main. Pour tout couper : Réglages › Interface › Modules.
+  saisit à la main. Pour tout couper : Réglages › Fonctions.
 
 <a id="failles-cve"></a>
 ## Mises à jour : failles corrigées (CVE)
@@ -151,8 +151,8 @@ section de cette page.
 - Pour chaque mise à jour de sécurité en attente (Debian et Ubuntu), la
   liste des failles qu'elle corrige et leur gravité, dans le bloc Paquets
   de la machine. Lien vers la fiche Debian ou Ubuntu de chaque CVE.
-- **Désactivé par défaut** : Réglages › Interface › « Failles corrigées
-  par les mises à jour ». Activé, le serveur envoie à `api.osv.dev` le nom
+- **Désactivé par défaut** : Réglages › Fonctions › « Failles corrigées
+  par les mises à jour (CVE) ». Activé, le serveur envoie à `api.osv.dev` le nom
   et la version des paquets à mettre à jour, et la distribution ; jamais
   le nom ni l'adresse d'une machine. Décocher efface tout ce qui a été lu.
 - Une mise à jour est vérifiée une fois par jour ; la première liste
@@ -320,7 +320,7 @@ aucun exporteur (même règle que les sondes).
 <a id="statut"></a>
 ## Page de statut publique
 
-- **Où** : Réglages › Interface › Page de statut publique.
+- **Où** : Réglages › Page de statut.
 - **Ce qu'elle montre** : le titre choisi, l'état actuel de chaque
   application cochée (Fonctionne, Perturbé, En panne), sa disponibilité
   sur 90 jours (une barre par jour) et les incidents des 14 derniers jours.
@@ -377,7 +377,7 @@ aucun exporteur (même règle que les sondes).
 
 - **Ce que c'est** : page *Schéma réseau*, dessinée toute seule à partir
   de ce que mirador connaît déjà (SPEC § 214). Désactivable dans
-  Réglages › Interface › Modules : décochée, rien n'est calculé ni relevé.
+  Réglages › Fonctions : décochée, rien n'est calculé ni relevé.
 - **Logique** : sous-réseaux de l'IPAM et leurs adresses. Un sous-réseau
   sans nom montre son préfixe (nom à donner dans l'IPAM). Les ponts
   internes des machines (Docker, LXD, Incus, libvirt…) sont ignorés.
@@ -808,7 +808,7 @@ Séries : `mirador_invite_*` (plateformes `libvirt`, `incus`, `lxd`,
 <a id="trafic-web"></a>
 ## Trafic web : journaux d'accès
 
-Module « à activer » (**Réglages › Interface › Modules**, SPEC § 219).
+Module « à activer » (**Réglages › Fonctions**, SPEC § 219).
 Coché, l'agent lit les journaux d'accès des serveurs web de la machine
 (nginx, Apache, Traefik, Caddy, HAProxy, Nginx Proxy Manager), sur l'hôte
 ou dans la sortie des conteneurs. Il compte chaque minute, par site :

@@ -16,6 +16,7 @@ import (
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/certsyslog"
+	"mirador-stack/internal/server/cve"
 	"mirador-stack/internal/server/ipam"
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
@@ -245,6 +246,29 @@ func (c *Console) donneesReglages(q *req) donneesReglages {
 		d.Etats["sso"] = sans(pastilleEtat{q.T("incomplète : bouton caché"), "attention"})
 	default:
 		d.Etats["sso"] = sans(pastilleEtat{q.T("désactivée"), ""})
+	}
+
+	// Fonctions : nombre de cases cochées (SPEC § 283).
+	{
+		n, total := 0, 0
+		dl := donneesFonctions{Geo: c.etatGeoIP("")}
+		dl.CVEEtat, _ = cve.LireEtat(ctx, c.db)
+		var ps []pastilleEtat
+		for _, g := range c.groupesFonctions(q, lireInterface(ctx, c.db), &dl) {
+			for _, l := range g.Lignes {
+				if l.Champ == "" {
+					continue
+				}
+				total++
+				if l.Coche {
+					n++
+				}
+				if l.Etat.Classe == "erreur" {
+					ps = append(ps, pastilleEtat{q.T(l.Titre) + " " + q.T("en erreur"), "erreur"})
+				}
+			}
+		}
+		d.Etats["fonctions"] = sans(append([]pastilleEtat{{q.Tf("%d activées sur %d", n, total), ""}}, ps...)...)
 	}
 
 	// Pages liées : utilisateurs et points de sécurité à regarder.

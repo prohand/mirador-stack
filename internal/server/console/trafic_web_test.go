@@ -61,11 +61,11 @@ func TestTraficWeb(t *testing.T) {
 	}
 	modules := func(web bool) {
 		t.Helper()
-		v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_docker": {"1"}, "module_schema": {"1"}}
+		v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}, "module_schema": {"1"}}
 		if web {
 			v.Set("module_trafic_web", "1")
 		}
-		if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+		if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 			t.Fatalf("modules : %d", code)
 		}
 	}
@@ -260,8 +260,8 @@ func TestTraficWebPagesRangees(t *testing.T) {
 	if _, corps, _ := b.get(cl, "/machines/vps"); strings.Contains(corps, `data-onglet="web"`) {
 		t.Error("onglet Trafic web montré, module décoché")
 	}
-	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_trafic_web": {"1"}}
-	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 

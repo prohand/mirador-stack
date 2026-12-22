@@ -71,9 +71,9 @@ func TestAssistantEtModules(t *testing.T) {
 	}
 	// Réglages › Interface : Docker, Sauvegardes et Garantie reviennent, le reste ne
 	// change pas.
-	v = url.Values{"csrf": {b.csrf(c, "/settings/interface")}, "module_docker": {"1"}, "module_snmp": {"1"}, "module_unifi": {"1"},
+	v = url.Values{"csrf": {b.csrf(c, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}, "module_snmp": {"1"}, "module_unifi": {"1"},
 		"module_leazone": {"1"}, "module_olvid": {"1"}, "module_schema": {"1"}, "module_sauvegardes": {"1"}, "module_echeances": {"1"}}
-	if code, _, _ := b.post(c, "/settings/interface/modules", v); code != http.StatusSeeOther {
+	if code, _, _ := b.post(c, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 	if m := lireModules(ctx, b.db); strings.Join(m.Caches, ",") != "bande_passante" {

@@ -36,7 +36,7 @@ func TestExplorer(t *testing.T) {
 	}
 
 	// 2. Activation (Réglages › Interface).
-	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"explorer"}, "explorer": {"1"}})
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "explorer": {"1"}})
 	code, corps, _ = b.get(cl, "/explorer?expr=node_load5&legende=%7B%7Binstance%7D%7D&periode=24h")
 	if code != http.StatusOK {
 		t.Fatalf("activé : %d", code)
@@ -86,7 +86,7 @@ func TestExplorer(t *testing.T) {
 	}
 
 	// 5. Désactivation : de nouveau 404.
-	b.post(cl, "/settings/interface", url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "action": {"explorer"}})
+	b.post(cl, "/settings/features", url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}})
 	if code, _, _ := b.get(cl, "/explorer?expr=node_load5"); code != http.StatusNotFound {
 		t.Errorf("désactivé à nouveau : %d", code)
 	}

@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package console
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"mirador-stack/internal/server/cve"
+	"mirador-stack/internal/server/traficweb"
+)
+
+// Réglages › Fonctions (SPEC § 283, demande du 22/12) : tout ce qui
+// s'active ou se coupe, sur une seule page. Avant : modules, failles (CVE),
+// pays des adresses et Explorer dans Interface, l'IPAM sur sa page.
+//
+// La page ne garde rien elle-même : chaque case écrit le réglage déjà
+// existant (clés « modules », « interface », « ipam »), avec son audit.
+// Page de statut et connexion unique : à remplir avant d'être activées,
+// elles s'activent sur leur page ; leur état est montré ici.
+
+// cheminFonctions : adresse de la page.
+const cheminFonctions = "/settings/features"
+
+// ligneFonction : une fonction de la page.
+type ligneFonction struct {
+	Cle, Titre, Aide string
+	Champ            string // nom de la case ; vide : s'active sur sa page
+	Coche            bool
+	Dehors           string // ce qui sort du serveur ou devient visible de dehors ; vide : rien
+	Etat             pastilleEtat
+	Regler, Ouvrir   string // liens, vides : aucun
+}
+
+// groupeFonctions : un bloc de la page.
+type groupeFonctions struct {
+	Titre  string
+	Lignes []ligneFonction
+}
+
+type donneesFonctions struct {
+	Groupes []groupeFonctions
+	GeoIP   bool
+	CVE     bool
+	Pays    string // pays des pare-feu (carte des flux bloqués)
+	Geo     etatGeoIP
+	CVEEtat cve.Etat
+}
+
+// pagesFonctions : page à ouvrir et réglages de chaque module.
+var pagesFonctions = map[string]struct{ Ouvrir, Regler string }{
+	"docker":             {"/containers", ""},
+	"bande_passante":     {"/bandwidth", ""},
+	"schema":             {"/network-map", ""},
+	cleModuleSauvegardes: {"/backups", ""},
+	cleModuleEcheances:   {"/inventory", ""},
+	traficweb.CleModule:  {"/web-traffic", "/settings/web-traffic"},
+	"olvid":              {"", "/settings/notifications"},
+}
+
+// modulesEquipements : modules rangés dans « Équipements relevés par un collecteur ».
+var modulesEquipements = []string{"snmp", "unifi", "leazone"}
+
+// groupesFonctions : toutes les fonctions, avec leur état.
+func (c *Console) groupesFonctions(q *req, ri ReglagesInterface, d *donneesFonctions) []groupeFonctions {
+	ctx := q.r.Context()
+	pages := groupeFonctions{Titre: "Pages et données"}
+	equipements := groupeFonctions{Titre: "Équipements relevés par un collecteur"}
+	dehors := groupeFonctions{Titre: "Vers l'extérieur"}
+	for _, m := range casesModules(lireModules(ctx, c.db), false) {
+		p := pagesFonctions[m.Cle]
+		l := ligneFonction{Cle: m.Cle, Titre: m.Titre, Aide: m.Aide, Champ: "module_" + m.Cle, Coche: m.Coche, Regler: p.Regler}
+		if m.Coche {
+			l.Ouvrir = p.Ouvrir
+		}
+		switch {
+		case m.Cle == "olvid":
+			l.Dehors = "envoie les alertes choisies, chiffrées de bout en bout, une fois le canal réglé"
+			if c.olvidActive(ctx) {
+				l.Etat = pastilleEtat{"canal actif", "ok"}
+			}
+			dehors.Lignes = append(dehors.Lignes, l)
+		case slices.Contains(modulesEquipements, m.Cle):
+			equipements.Lignes = append(equipements.Lignes, l)
+		default:
+			pages.Lignes = append(pages.Lignes, l)
+		}
+	}
+	ipamActif := c.ipamActif(ctx)
+	li := ligneFonction{Cle: "ipam", Titre: "IPAM (adresses IP)", Champ: "ipam", Coche: ipamActif, Regler: "/settings/ipam",
+		Aide: "page IPAM : sous-réseaux et adresses remplis tout seuls ; décoché, page et menu retirés, les agents n'envoient plus le préfixe ni la MAC de leurs adresses"}
+	le := ligneFonction{Cle: "explorer", Titre: "Explorer", Champ: "explorer", Coche: ri.Explorer,
+		Aide: "page pour tracer une requête PromQL libre, sans créer de tableau ; administrateurs seulement"}
+	if ipamActif {
+		li.Ouvrir = "/ipam"
+	}
+	if ri.Explorer && q.admin() {
+		le.Ouvrir = "/explorer"
+	}
+	pages.Lignes = append(pages.Lignes, li, le)
+
+	lc := ligneFonction{Cle: "cve", Titre: "Failles corrigées par les mises à jour (CVE)", Champ: "cve", Coche: ri.CVE,
+		Aide:   "page d'une machine Debian ou Ubuntu, liste des paquets : failles corrigées par chaque mise à jour de sécurité en attente, et leur gravité ; décoché, tout ce qui a été lu est effacé",
+		Dehors: "envoie à api.osv.dev le nom et la version des paquets à mettre à jour, et la distribution ; jamais le nom ni l'adresse d'une machine"}
+	if ri.CVE {
+		lc.Regler = "#cve-detail"
+		switch {
+		case d.CVEEtat.Erreur != "":
+			lc.Etat = pastilleEtat{"erreur", "erreur"}
+		case d.CVEEtat.Derniere.IsZero():
+			lc.Etat = pastilleEtat{"pas encore vérifié", "attention"}
+		}
+	}
+	lg := ligneFonction{Cle: "geoip", Titre: "Pays des adresses (GéoIP)", Champ: "geoip", Coche: ri.GeoIP,
+		Aide:   "pays des flux bloqués du pare-feu et des connexions à l'interface, cherché sur le serveur ; décoché, la base est effacée du disque",
+		Dehors: "télécharge une base chaque mois chez download.db-ip.com ; aucune adresse n'est envoyée"}
+	if ri.GeoIP {
+		lg.Regler = "#geoip-detail"
+		switch {
+		case d.Geo.Erreur != "":
+			lg.Etat = pastilleEtat{"erreur", "erreur"}
+		case d.Geo.Fichier.IsZero():
+			lg.Etat = pastilleEtat{"pas encore téléchargée", "attention"}
+		}
+	}
+	ls := ligneFonction{Cle: "statut", Titre: "Page de statut", Regler: "/settings/status-page",
+		Aide:   "page publique à partager : état des applications choisies, sans détail technique",
+		Dehors: "visible sans connexion par toute personne qui a le lien", Etat: pastilleEtat{"désactivée", ""}}
+	if lireStatut(ctx, c.db).Actif {
+		ls.Etat = pastilleEtat{"active", "ok"}
+	}
+	dehors.Lignes = append([]ligneFonction{lc, lg}, append(dehors.Lignes, ls)...)
+	if q.admin() { // page réservée aux administrateurs
+		lo := ligneFonction{Cle: "sso", Titre: "Connexion unique", Regler: "/settings/sso", Etat: pastilleEtat{"désactivée", ""},
+			Aide: "OpenID Connect (Keycloak, Authentik, Entra ID, Google…) : bouton sur la page de connexion", Dehors: "échange avec le fournisseur choisi à chaque connexion"}
+		switch o := c.lireOIDC(ctx); {
+		case o.pret():
+			lo.Etat = pastilleEtat{"active", "ok"}
+		case o.Actif:
+			lo.Etat = pastilleEtat{"incomplète : bouton caché", "attention"}
+		}
+		dehors.Lignes = append(dehors.Lignes, lo)
+	}
+	return []groupeFonctions{pages, equipements, dehors}
+}
+
+// pageFonctions : GET /settings/features (?ip= : essai d'une adresse GéoIP).
+func (c *Console) pageFonctions(q *req) {
+	ctx := q.r.Context()
+	ri := lireInterface(ctx, c.db)
+	d := donneesFonctions{GeoIP: ri.GeoIP, CVE: ri.CVE, Pays: ri.PaysCarte, Geo: c.etatGeoIP(q.r.URL.Query().Get("ip"))}
+	d.CVEEtat, _ = cve.LireEtat(ctx, c.db)
+	d.Groupes = c.groupesFonctions(q, ri, &d)
+	c.rendre(q, "fonctions", "Fonctions", "reglages", d)
+}
+
+// etatGeoIP renseigne l'état de la base ; ip : adresse à essayer (lecture
+// seule, rien ne sort du serveur).
+func (c *Console) etatGeoIP(ip string) etatGeoIP {
+	var e etatGeoIP
+	if c.opt.GeoIP == nil {
+		return e
+	}
+	e.Fichier, e.EnMemoire, e.Erreur = c.opt.GeoIP.Etat()
+	e.Essai, e.Demande = c.opt.GeoIP.Essais()
+	e.Taille = c.opt.GeoIP.Taille()
+	s := strings.TrimSpace(ip)
+	if s == "" || len(s) > 45 {
+		return e
+	}
+	e.TestIP = s
+	switch a, err := netip.ParseAddr(s); {
+	case err != nil:
+		e.TestErreur = "adresse IP illisible"
+	case e.Taille == 0:
+		e.TestErreur = "base pas encore téléchargée"
+	case a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast():
+		e.TestErreur = "adresse privée : pas de pays"
+	default:
+		if e.TestPays = c.opt.GeoIP.Pays(a); e.TestPays == "" {
+			e.TestErreur = "pays inconnu pour cette adresse"
+		}
+	}
+	return e
+}
+
+// postFonctions : cases (« fonctions »), pays des pare-feu, et demandes
+// « télécharger » et « vérifier maintenant ».
+func (c *Console) postFonctions(q *req) {
+	f := champs{q}
+	r := lireInterface(q.r.Context(), c.db)
+	switch f.texte("action") {
+	case "fonctions":
+		err := c.enregistrerFonctions(q, f)
+		c.retour(q, cheminFonctions, err, "fonctions enregistrées")
+	case "geoip_pays":
+		avant := r
+		r.PaysCarte = strings.ToUpper(strings.TrimSpace(f.texte("pays_carte")))
+		err := r.valider()
+		if err == nil {
+			err = c.enregistrerInterface(q.r.Context(), avant, r, q.qui(), q.ip.String(), q.t)
+		}
+		c.retour(q, cheminFonctions+"#geoip-detail", err, "pays de vos pare-feu enregistré")
+	case "geoip":
+		// « Télécharger maintenant » : fait par le serveur dans la minute.
+		if c.opt.GeoIP != nil && r.GeoIP {
+			c.opt.GeoIP.Demander()
+		}
+		c.retour(q, cheminFonctions+"#geoip-detail", nil, "téléchargement de la base GéoIP demandé (dans la minute)")
+	case "cve":
+		if c.opt.CVEDemander != nil && r.CVE {
+			c.opt.CVEDemander()
+		}
+		c.retour(q, cheminFonctions+"#cve-detail", nil, "vérification des failles demandée (dans la minute)")
+	default:
+		// Une case absente veut dire « décochée » : un envoi incomplet ne
+		// doit rien couper.
+		http.Error(q.w, q.T("requête invalide"), http.StatusBadRequest)
+	}
+}
+
+// enregistrerFonctions n'écrit que ce qui change : une ligne d'audit par
+// réglage changé.
+func (c *Console) enregistrerFonctions(q *req, f champs) error {
+	ctx := q.r.Context()
+	avant := lireInterface(ctx, c.db)
+	r := avant
+	r.GeoIP, r.CVE, r.Explorer = f.coche("geoip"), f.coche("cve"), f.coche("explorer")
+	if r != avant {
+		if err := c.enregistrerInterface(ctx, avant, r, q.qui(), q.ip.String(), q.t); err != nil {
+			return err
+		}
+		if err := c.suivreFonctions(ctx, avant, r); err != nil {
+			return err
+		}
+	}
+	// Comparés une fois rangés : l'ordre des listes ne compte pas.
+	if m := modulesDuFormulaire(f); !memesModules(m, lireModules(ctx, c.db)) {
+		if err := c.ecrireModules(ctx, m, q.qui(), q.ip.String(), q.t); err != nil {
+			return err
+		}
+	}
+	return c.activerIpam(q, f.coche("ipam"))
+}
+
+func memesModules(a, b ReglagesModules) bool {
+	x, y := a.carte(), b.carte()
+	for _, m := range modulesAffiches {
+		if x[m.Cle] != y[m.Cle] {
+			return false
+		}
+	}
+	return true
+}
+
+// suivreFonctions : effet immédiat d'une case (réglage déjà enregistré).
+// Cochée : premier téléchargement ou première lecture dans la minute ;
+// décochée : ce qui a été lu est effacé.
+func (c *Console) suivreFonctions(ctx context.Context, avant, r ReglagesInterface) error {
+	var errs []error
+	if c.opt.GeoIP != nil && r.GeoIP != avant.GeoIP {
+		if r.GeoIP {
+			c.opt.GeoIP.Demander()
+		} else {
+			c.opt.GeoIP.Supprimer()
+		}
+	}
+	if r.CVE != avant.CVE {
+		if !r.CVE {
+			errs = append(errs, cve.Effacer(ctx, c.db))
+		} else if c.opt.CVEDemander != nil {
+			c.opt.CVEDemander()
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// etatGeoIP : base GéoIP (pays des adresses) et essai d'une adresse.
+type etatGeoIP struct {
+	Fichier                      time.Time
+	EnMemoire                    bool
+	Erreur                       string
+	Essai                        time.Time // dernier essai de téléchargement
+	Demande                      bool      // téléchargement demandé, pas encore fait
+	Taille                       int64     // sur le disque
+	TestIP, TestPays, TestErreur string
+}

@@ -36,8 +36,8 @@ func TestTraficWebFormatsEtRepli(t *testing.T) {
 		}
 		return string(doc)
 	}
-	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_docker": {"1"}, "module_trafic_web": {"1"}}
-	if code, _, _ := b.post(cl, "/settings/interface/modules", v); code != http.StatusSeeOther {
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}, "module_trafic_web": {"1"}}
+	if code, _, _ := b.post(cl, "/settings/features", v); code != http.StatusSeeOther {
 		t.Fatalf("modules : %d", code)
 	}
 

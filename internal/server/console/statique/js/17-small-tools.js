@@ -238,3 +238,11 @@ document.addEventListener("change", function (ev) {
   document.addEventListener("mirador:fragment", tout);
   tout();
 })();
+
+// Réglages › Fonctions (SPEC § 283) : les anciens liens et favoris vers les
+// blocs partis de Réglages › Interface (l'ancre n'arrive pas au serveur).
+(function () {
+  if (window.location.pathname === "/settings/interface" && /^#(modules|geoip|cve|explorer)$/.test(window.location.hash)) {
+    window.location.replace("/settings/features" + window.location.hash);
+  }
+})();

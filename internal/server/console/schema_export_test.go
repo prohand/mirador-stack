@@ -306,8 +306,8 @@ func TestSchemaExportLogiquePhysique(t *testing.T) {
 	}
 
 	// Module désactivé : plus d'export.
-	v := url.Values{"csrf": {b.csrf(cl, "/settings/interface")}, "module_docker": {"1"}}
-	b.post(cl, "/settings/interface/modules", v)
+	v := url.Values{"csrf": {b.csrf(cl, "/settings/features")}, "action": {"fonctions"}, "module_docker": {"1"}}
+	b.post(cl, "/settings/features", v)
 	if code, _, _ := b.get(cl, "/network-map/export?format=json&vue=logique"); code != http.StatusNotFound {
 		t.Errorf("module désactivé : %d", code)
 	}

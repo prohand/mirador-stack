@@ -40,7 +40,7 @@ func (c *Console) routesSchema() {
 	c.mux.HandleFunc("GET /network-map/export", c.lecture(c.exportSchemaPage))
 }
 
-// schemaActif : module « schema » coché (Réglages › Interface › Modules).
+// schemaActif : module « schema » coché (Réglages › Fonctions).
 // Liste gardée en mémoire : aucune requête de plus.
 func (c *Console) schemaActif() bool { return !c.modulesCaches()["schema"] }
 
@@ -140,7 +140,7 @@ type donneesSchema struct {
 	Reste string
 	// Avis : collecteurs sans nouvelles (SPEC § 255.5), au-dessus du dessin.
 	Avis []string
-	// Desactive : module décoché dans Réglages › Interface › Modules.
+	// Desactive : module décoché dans Réglages › Fonctions.
 	Desactive bool
 	// Onglet Débits : page rechargée en fond (Direct), liens pour
 	// arrêter et reprendre, rythme et durée maximale (secondes).
@@ -365,7 +365,7 @@ func (c *Console) calculerSchema(q *req, export string) (donneesSchema, etatSche
 		if donnees == nil {
 			d.Message = q.T("La vue logique a besoin de l'IPAM, désactivé pour l'instant.")
 			if q.admin() {
-				d.MessageLien, d.MessageTexteLien = "/settings/ipam", q.T("Activer l'IPAM")
+				d.MessageLien, d.MessageTexteLien = cheminFonctions+"#ipam", q.T("Activer l'IPAM")
 			}
 		} else {
 			c.vueLogique(q, e, &d, donnees, ms, etats)

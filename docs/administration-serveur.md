@@ -242,7 +242,7 @@ ufw, firewalld ; règles de journalisation et leur limite de débit) et, s'il
 manque une règle, la commande à copier. mirador ne modifie jamais le
 pare-feu. Vue d'ensemble : tableau « Sources » en bas de la page Flux bloqués.
 
-Pays : base GéoIP (Réglages › Interface). « Pays de vos pare-feu » (même
+Pays : base GéoIP (Réglages › Fonctions). « Pays de vos pare-feu » (même
 endroit, FR par défaut) place le point d'arrivée des traits sur la carte.
 Conservation : 30 jours (adresses : 7 jours), dans `flux.db` à côté de la
 base principale (pas dans les sauvegardes : ce ne sont que des compteurs).

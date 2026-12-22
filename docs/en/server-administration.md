@@ -240,7 +240,7 @@ firewalld; logging rules and their rate limit) and, if a rule is missing,
 the command to copy. mirador never changes the firewall. Overview:
 "Sources" table at the bottom of the Blocked flows page.
 
-Countries: GeoIP database (Settings › Interface). "Country of your
+Countries: GeoIP database (Settings › Features). "Country of your
 firewalls" (same place, FR by default) sets the arrival point of the lines
 on the map. Retention: 30 days (addresses: 7 days), in `flux.db` next to
 the main database (not in backups: these are only counters).

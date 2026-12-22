@@ -5282,3 +5282,22 @@ a.kpi.en-puces:hover, .kpis.en-puces > a.kpi:hover { border-color: var(--bord); 
 .age-page { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; margin: 0 0 12px; font-size: 13px; color: var(--doux); }
 .age-page.fige { padding: 9px 13px; border: 1px solid var(--attention-trait); border-radius: 8px; color: var(--attention); background: var(--attention-fond); }
 .age-page a[hidden] { display: none; }
+
+/* Réglages › Fonctions (SPEC § 283) : une ligne par fonction */
+.fonction { display: flex; align-items: flex-start; gap: 16px; padding: 11px 0; border-top: 1px solid var(--bord); scroll-margin-top: 80px; }
+.fonction:first-child { border-top: 0; }
+.fonction:target { background: var(--accent-fond, transparent); }
+.fonction > label.case { flex: 1; align-items: flex-start; margin: 0; }
+.fonction > label.case input, .fonction .sans-case { flex: none; width: 16px; margin: 3px 0 0; }
+.fonction small { display: block; margin-top: 2px; line-height: 1.45; }
+.fonction small.dehors { color: var(--doux); }
+.fonction small.dehors b { color: var(--texte); }
+.fonction-liens { display: flex; gap: 14px; flex: none; font-size: 13px; padding-top: 1px; }
+@media (max-width: 760px) {
+  .fonction { position: relative; }
+  .fonction > label.case { min-height: 0; }
+  .fonction > label.case input, .fonction .sans-case { width: 22px; margin-top: 0; }
+  .fonction strong { display: inline-block; max-width: calc(100% - 100px); }
+  .fonction-liens { position: absolute; top: 3px; right: 0; }
+  .fonction-liens a { padding: 8px 0; }
+}
