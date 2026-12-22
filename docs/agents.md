@@ -18,6 +18,14 @@ Le jeton est à usage unique et expire (1 h, 24 h ou 7 jours). Il n'est
 affiché qu'une fois. Pour beaucoup de machines, voir
 [Installation en masse](#installation-en-masse).
 
+Adresse à donner aux agents (la commande affichée par mirador contient déjà la
+bonne) :
+
+- installation du [démarrage rapide](demarrage-rapide.md) : votre nom, **avec le port 9440**,
+  ex. `https://mirador.example.org:9440` ;
+- derrière un [proxy inverse](proxy-inverse.md) : le nom réservé aux agents, sans port,
+  ex. `https://agents.mirador.example.org`.
+
 Le token de la machine est **changé tout seul tous les 90 jours** : l'agent
 reçoit le nouveau, l'enregistre et redémarre ; l'ancien reste valable 24 h
 après le premier envoi avec le nouveau. Rien à faire (ligne « Token de …
@@ -31,8 +39,8 @@ Fedora, openSUSE, Arch… Processeurs : amd64, arm64 et **armv7** (Raspberry
 Pi en système 32 bits).
 
 ```sh
-curl -fsSL https://mirador.example.org/api/agent/v1/install -o mirador-agent-install.sh
-MIRADOR_JETON=mirador_enrol_… bash mirador-agent-install.sh --serveur https://mirador.example.org
+curl -fsSL https://mirador.example.org:9440/api/agent/v1/install -o mirador-agent-install.sh
+MIRADOR_JETON=mirador_enrol_… bash mirador-agent-install.sh --serveur https://mirador.example.org:9440
 ```
 
 Options utiles (liste complète : en-tête du script) :
@@ -113,7 +121,7 @@ MSI**) ou depuis la page des versions (`mirador-agent-VERSION-windows-amd64.msi`
 **Intune ou msiexec** (silencieux) :
 
 ```bat
-msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.org JETON=mirador_enrol_…
+msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.org:9440 JETON=mirador_enrol_…
 ```
 
 Propriétés : `SERVEUR`, `JETON`, `NOM`, `SITE`, `ENV`, `CA` (fichier PEM),
@@ -125,7 +133,7 @@ côté du MSI, sur le même partage, un fichier `mirador-deploiement.conf`
 (l'interface affiche son contenu) :
 
 ```ini
-MIRADOR_SERVEUR=https://mirador.example.org
+MIRADOR_SERVEUR=https://mirador.example.org:9440
 MIRADOR_JETON=mirador_enrol_…
 ```
 
@@ -160,8 +168,8 @@ Le même jeton de déploiement sert pour toutes les machines :
 ```yaml
 - name: Installer mirador-agent
   ansible.builtin.shell: |
-    curl -fsSL https://mirador.example.org/api/agent/v1/install -o /tmp/mirador-agent-install.sh
-    bash /tmp/mirador-agent-install.sh --serveur https://mirador.example.org
+    curl -fsSL https://mirador.example.org:9440/api/agent/v1/install -o /tmp/mirador-agent-install.sh
+    bash /tmp/mirador-agent-install.sh --serveur https://mirador.example.org:9440
   environment:
     MIRADOR_JETON: "{{ mirador_jeton }}"
   args:

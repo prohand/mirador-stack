@@ -17,8 +17,8 @@ commande d'installation, puis sur la machine Windows, dans **PowerShell en
 administrateur**, coller la commande Windows affichée. Elle ressemble à :
 
 ```powershell
-$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing https://mirador.example.org/api/agent/v1/install/windows -OutFile mirador-agent-install.ps1
-$env:MIRADOR_JETON='mirador_enrol_…'; powershell -ExecutionPolicy Bypass -File .\mirador-agent-install.ps1 -Serveur https://mirador.example.org
+$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing https://mirador.example.org:9440/api/agent/v1/install/windows -OutFile mirador-agent-install.ps1
+$env:MIRADOR_JETON='mirador_enrol_…'; powershell -ExecutionPolicy Bypass -File .\mirador-agent-install.ps1 -Serveur https://mirador.example.org:9440
 ```
 
 Puis approuver la machine dans *Machines › À approuver*.

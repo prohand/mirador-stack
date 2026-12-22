@@ -1,4 +1,4 @@
-# Administering mirador-server (until the web interface is ready)
+# Administering mirador-server from the command line
 
 All commands run inside the container (nothing to install):
 

@@ -71,7 +71,8 @@ ports 443 et 9440 ouverts. Guide complet :
 ```bash
 git clone https://github.com/prohand/mirador-stack.git
 cd mirador-stack/deploy/demarrage-rapide
-cp .env.exemple .env                    # MIRADOR_IMAGE (version), TZ
+cp .env.exemple .env
+nano .env                               # MIRADOR_IMAGE (version), TZ
 nano server.conf                        # MIRADOR_TLS_AUTO=votre.nom.dns
 mkdir -p secrets && openssl rand -base64 32 > secrets/mirador_cle
 sudo chown 65532:65532 secrets/mirador_cle server.conf

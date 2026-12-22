@@ -21684,3 +21684,34 @@ contraste élevé de Windows.
 
 ### 294.5 Tests
 `TestRucheToutesLargeurs`, `TestTabletteEtContraste`.
+
+## 295. Documentation, page de statut, sondes en anglais (demandes du 22/12) **[À valider]**
+
+Demande : relecture des textes du site de présentation, puis « oui corrige
+tout ». Le site est généré depuis `docs/` : ces points se corrigent ici.
+
+### 295.1 Ce qui change
+- **Adresse des agents** : les exemples (Linux, Windows, FreeBSD, MSI, Ansible)
+  donnaient `https://mirador.example.org`, alors que l'installation du démarrage
+  rapide reçoit les agents sur le **port 9440**. Exemples corrigés, et une note
+  dit quelle adresse donner : avec le port, ou le nom réservé aux agents
+  derrière un proxy inverse. La commande affichée par mirador était déjà bonne.
+- **Démarrage rapide** (documentation et README) : `nano .env` ajouté. Sans lui,
+  la version de l'image restait `X.Y.Z` et le conteneur ne démarrait pas.
+- **Administration du serveur** : le titre disait « en attendant l'interface
+  web », qui existe depuis l'étape 5. Devient « en ligne de commande ».
+
+### 295.2 Interface (« oui corrige »)
+- **Page de statut** : le logo était un carré bleu vide. Le dessin est dans la
+  page (SVG) : aucun fichier de plus à servir.
+- **Sondes** : la colonne « Depuis » (le lieu de l'essai) devient « Faite
+  depuis », comme dans le formulaire. En anglais, elle affichait « Since » (depuis
+  quand) au lieu de « Run from ». Même chose sur la page d'une machine.
+
+### 295.3 Coût, menaces
+- Coût : environ 0,2 Ko sur la page de statut. Menaces : aucune donnée ni
+  entrée nouvelle.
+- Non touché : les commentaires en tête des scripts d'installation.
+
+### 295.4 Tests
+`TestPageStatut`, `TestSondesFaiteDepuis` ; pages du site régénérées.

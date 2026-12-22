@@ -6,10 +6,12 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/servicesmetier"
 )
 
@@ -64,7 +66,7 @@ func TestPageStatut(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("page : %d", code)
 	}
-	for _, attendu := range []string{"<title>Services de la maison</title>", "Nextcloud", "Résolu", "Nextcloud en panne", `href="/status.css"`} {
+	for _, attendu := range []string{"<title>Services de la maison</title>", "Nextcloud", "Résolu", "Nextcloud en panne", `href="/status.css"`, `<svg class="logo"`} {
 		if !strings.Contains(page, attendu) {
 			t.Errorf("page : %q absent", attendu)
 		}
@@ -115,3 +117,20 @@ func TestPageStatut(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// Le lieu d'essai d'une sonde se lit « Run from » en anglais, et non
+// « Since », qui veut dire « depuis quand » (SPEC § 295).
+func TestSondesFaiteDepuis(t *testing.T) {
+	if v := i18n.T(i18n.EN, "Faite depuis"); v != "Run from" {
+		t.Errorf("anglais : %q", v)
+	}
+	for _, f := range []string{"gabarits/pages/sondes.html", "gabarits/pages/machine.html"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `<th>{{t "Faite depuis"}}</th>`) {
+			t.Errorf("%s : colonne « Faite depuis » absente", f)
+		}
+	}
+}

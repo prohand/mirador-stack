@@ -4461,6 +4461,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : feuille de style 99,7 → 101,3 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
+## Documentation, page de statut, sondes en anglais (SPEC § 295) **[À valider]**
+
+- Exemples des agents avec le port 9440, `nano .env` dans le démarrage rapide,
+  titre de l'administration du serveur à jour (français et anglais).
+- Logo de la page de statut dessiné ; sondes : « Faite depuis », en anglais
+  « Run from » (avant : « Since »).
+- Mesuré : +0,2 Ko sur la page de statut ; RAM, CPU et disque inchangés.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
