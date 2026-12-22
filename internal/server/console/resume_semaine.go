@@ -158,6 +158,7 @@ func (c *Console) texteResume(ctx context.Context, fin time.Time) string {
 		c.ligneResumeDisques(ctx, fin, l),
 		c.ligneResumeTaches(ctx, debut, fin, l),
 		c.ligneResumeMisesAJour(ctx, fin, l),
+		c.ligneResumeEcheances(ctx, fin, l),
 		c.ligneResumeFlux(ctx, debut, fin, l),
 		c.ligneResumeIntegrations(ctx, fin, l),
 	} {

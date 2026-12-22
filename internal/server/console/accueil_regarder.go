@@ -190,6 +190,17 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		add(aRegarder{Classe: "attention", Icone: "alertes", Puce: "orange", Court: tr("règles sans mesure"), Titre: trf("%d règle(s) d'alerte sans mesure", n),
 			Texte: trf("%s · ne peuvent plus sonner", noms(aveugles)), Lien: "/rules?f=mesure", Action: tr("Voir")})
 	}
+	// Systèmes qui ne reçoivent plus de correctifs, ou bientôt (SPEC § 280).
+	var finis []string
+	for _, e := range echeancesAPrevoir(c.echeances(ctx, lg, "", t), func(e *echeanceMachine) bool {
+		return e.Support.Passee() || e.Support.dans(joursEcheanceUrgent)
+	}) {
+		finis = append(finis, e.Machine)
+	}
+	if n := len(finis); n > 0 {
+		add(aRegarder{Classe: "attention", Icone: "horloge", Puce: "orange", Court: tr("fin de support"), Titre: trf("%d machine(s) sans support, ou bientôt", n),
+			Texte: trf("%s · plus de correctifs de sécurité", noms(finis)), Lien: "/inventory#echeances", Action: tr("Voir")})
+	}
 	if d.Nouveautes > 0 {
 		add(aRegarder{Classe: "info", Icone: "loupe", Puce: "bleu", Court: tr("éléments à valider"), Titre: trf("%d élément(s) détecté(s) à valider", d.Nouveautes),
 			Texte: tr("services, conteneurs, tâches trouvés par les agents"), Lien: "/machines", Action: tr("Voir")})

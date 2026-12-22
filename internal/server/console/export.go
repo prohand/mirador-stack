@@ -42,6 +42,10 @@ type machineExport struct {
 	IPsAutorisees string `json:"ips_autorisees,omitempty"`
 	VersionCible  string `json:"version_cible,omitempty"`
 	Notes         string `json:"notes,omitempty"` // notes libres (SPEC § 248.1)
+	// Garantie et fin de support saisies (SPEC § 280).
+	Garantie     string `json:"garantie,omitempty"`
+	GarantieNote string `json:"garantie_note,omitempty"`
+	Support      string `json:"support,omitempty"`
 }
 
 type sourdineExport struct {
@@ -117,10 +121,12 @@ func (c *Console) configuration(ctx context.Context, avecSecrets bool, t time.Ti
 	e[8] = err
 	noms := map[string]string{}
 	notes, _ := flotte.ToutesNotes(ctx, c.db)
+	dates, _ := flotte.ToutesEcheances(ctx, c.db)
 	for _, m := range ms {
 		noms[strconv.FormatInt(m.ID, 10)] = m.Nom
 		cf.Machines = append(cf.Machines, machineExport{Nom: m.Nom, Site: m.Site, Env: m.Env, Groupe: m.Groupe,
-			IPsAutorisees: m.IPsAutorisees, VersionCible: m.VersionCible, Notes: notes[m.Nom]})
+			IPsAutorisees: m.IPsAutorisees, VersionCible: m.VersionCible, Notes: notes[m.Nom],
+			Garantie: dates[m.Nom].Garantie, GarantieNote: dates[m.Nom].GarantieNote, Support: dates[m.Nom].Support})
 	}
 	rows, err := c.db.QueryContext(ctx, `SELECT substr(cle, 14), valeur FROM reglages WHERE cle LIKE 'config\_agent:%' ESCAPE '\'`)
 	if err == nil {
@@ -374,6 +380,9 @@ func (c *Console) postImporterConfiguration(q *req) {
 				}
 				if err == nil && m.Notes != "" {
 					err = flotte.DefinirNotes(ctx, c.db, m.Nom, m.Notes, qui, q.t)
+				}
+				if e := (flotte.Echeances{Garantie: m.Garantie, GarantieNote: m.GarantieNote, Support: m.Support}); err == nil && e != (flotte.Echeances{}) {
+					err = flotte.DefinirEcheances(ctx, c.db, m.Nom, e, qui, q.t)
 				}
 				note(q.Tf("machine %s", m.Nom), err)
 			}

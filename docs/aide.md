@@ -140,6 +140,10 @@ section de cette page.
   Une VM affiche ce que son hyperviseur annonce (« QEMU », « VMware »…).
 - Page **Machines › Inventaire** : tout le parc, recherche (modèle,
   système, BIOS…), export CSV.
+- **Garantie et fin de support** (fiche machine, onglet Système) : la fin de
+  support est trouvée d'après le système (Debian, Ubuntu, Red Hat et
+  dérivés, Proxmox, Windows…) ; une date saisie passe devant. La garantie se
+  saisit à la main. Pour tout couper : Réglages › Interface › Modules.
 
 <a id="failles-cve"></a>
 ## Mises à jour : failles corrigées (CVE)

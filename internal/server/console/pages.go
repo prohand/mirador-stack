@@ -950,6 +950,9 @@ type donneesMachine struct {
 	// Inventaire : matériel et système lus par l'agent (SPEC § 248.3).
 	Inventaire *inventaireMachine
 	NotesMax   int
+	// Echeances : garantie et fin de support (SPEC § 280) ; nil : module
+	// décoché ou machine pas encore approuvée.
+	Echeances *echeanceMachine
 }
 
 // vueToken : état du token d'une machine (retour du 22/11 : « on ne voit
@@ -1180,6 +1183,7 @@ func (c *Console) pageMachine(q *req) {
 	d.Token = c.vueTokenDe(ctx, m)
 	d.Notes, _ = flotte.LireNotes(ctx, c.db, m.ID)
 	d.NotesMax = flotte.NotesMax
+	d.Echeances = c.echeances(ctx, q.l, m.Nom, q.t)[m.Nom]
 	if m.Type == "agent" || m.Type == "collecteur" {
 		d.Coupures = c.coupuresDe(ctx, q, m.ID)
 	}
@@ -1478,6 +1482,12 @@ func (c *Console) postMachine(q *req) {
 		err = flotte.DefinirNotes(ctx, c.db, nom, f("notes"), q.qui(), q.t)
 		ok = "notes enregistrées"
 		vers += "#notes"
+	case "echeances":
+		// Garantie et fin de support (SPEC § 280) : comme les notes, pas de
+		// code 2FA (rien ne change sur la machine ni dans les alertes).
+		err = c.postEcheances(ctx, q, nom)
+		ok = "garantie et fin de support enregistrées"
+		vers += "#echeances"
 	case "renommer":
 		nouveau := strings.TrimSpace(f("nouveau"))
 		if err = flotte.Renommer(ctx, c.db, nom, nouveau, q.qui(), q.t); err == nil {

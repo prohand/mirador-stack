@@ -4338,9 +4338,23 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Bug corrigé : l'historique des changements suit une machine renommée.
 - Mesuré : 5 ms par page sur la démo, rien en mémoire ni sur disque.
   Objectifs inchangés ✅.
-- **Ensuite, une par une après validation** : essais de restauration ;
-  garantie et fin de support ; alertes ouvertes depuis longtemps ; puis les
-  points visuels.
+
+## Essais de restauration (SPEC § 279) **[Validé le 22/12]**
+
+- 3e amélioration conseillée : onglet « Essais » de la page Sauvegardes, où
+  l'on note ses essais de restauration ; mirador rappelle le prochain.
+- Mesuré : page Sauvegardes en 4 à 5 ms sur la démo, aucune requête de
+  plus, rien côté agent. Objectifs inchangés ✅.
+
+## Garantie et fin de support (SPEC § 280) **[Validé le 22/12]**
+
+- 4e amélioration conseillée : fin de support du système trouvée toute seule,
+  garantie saisie, rappels avant la date. Module désactivable.
+- Mesuré : 5 à 6 ms par page sur la démo, 2 requêtes gardées en cache, rien
+  côté agent. Objectifs inchangés ✅.
+- À chaque version : relire les dates de `internal/server/finsupport`.
+- **Ensuite, une par une après validation** : alertes ouvertes depuis
+  longtemps ; puis les points visuels.
 
 ## Prochaine étape
 

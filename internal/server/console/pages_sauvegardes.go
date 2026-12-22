@@ -170,8 +170,13 @@ type vueSauvegardes struct {
 	// Sauvegardes faites à la main (SPEC § 238).
 	Manuelles           []machineManuelle
 	NbManuellesARefaire int
-	SansSauvegarde      []vmSansSauvegarde
-	Exclus              []alertes.InviteExclu
+	// Essais de restauration (SPEC § 279).
+	Essais         []ligneEssai
+	NbEssaisAFaire int
+	SansEssai      []sansEssai
+	Aujourdhui     string // AAAA-MM-JJ, date proposée
+	SansSauvegarde []vmSansSauvegarde
+	Exclus         []alertes.InviteExclu
 	// Couverture des machines (SPEC § 236, partie 4).
 	Couverture      bool
 	MachinesSans    []machineSansSauv
@@ -214,6 +219,8 @@ type reglageCouverture struct {
 	// → nom affiché) et machines sauvegardées à la main.
 	Ignorees  map[string]proposeeIgnoree `json:"ignorees,omitempty"`
 	Manuelles map[string]sauvManuelle    `json:"manuelles,omitempty"`
+	// Essais de restauration (SPEC § 279), clé « machine|quoi ».
+	Essais map[string]essaiPrevu `json:"essais,omitempty"`
 }
 
 // sauvManuelle : ce qui est sauvegardé à la main, le rappel, la dernière
@@ -245,6 +252,9 @@ func (c *Console) lireCouverture(ctx context.Context) reglageCouverture {
 	}
 	if r.Manuelles == nil {
 		r.Manuelles = map[string]sauvManuelle{}
+	}
+	if r.Essais == nil {
+		r.Essais = map[string]essaiPrevu{}
 	}
 	return r
 }
@@ -697,6 +707,13 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 			d.NbManuellesARefaire++
 		}
 	}
+	d.Essais, d.SansEssai = essaisVue(cv, q.t), sansEssaiPrevu(toutes, cv)
+	d.Aujourdhui = q.t.In(fuseau.Load()).Format(time.DateOnly)
+	for _, e := range d.Essais {
+		if e.AFaire {
+			d.NbEssaisAFaire++
+		}
+	}
 	// Couverture des machines : machines avec agent, sans aucune sauvegarde.
 	d.Couverture = cv.Actif
 	if cv.Actif {
@@ -999,7 +1016,8 @@ func retourSauvegardes(r string) bool {
 //   - creer : nouvelle sauvegarde signalée par curl (code 2FA, comme /tasks) ;
 //   - mots : liste des mots qui désignent une sauvegarde ;
 //   - couverture : activer ou non la liste des machines sans sauvegarde ;
-//   - exclure_machine / reintegrer_machine : « Ne pas surveiller ».
+//   - exclure_machine / reintegrer_machine : « Ne pas surveiller » ;
+//   - essai_… : essais de restauration (essais_restauration.go).
 func (c *Console) postVueSauvegardes(q *req) {
 	if !c.sauvegardesActif() {
 		http.NotFound(q.w, q.r)
@@ -1133,6 +1151,8 @@ func (c *Console) postVueSauvegardes(q *req) {
 		if err = c.ecrireCouverture(ctx, cv, q.qui(), q.t); err == nil {
 			msg = f.Get("machine") + " : de nouveau surveillée"
 		}
+	case "essai_prevoir", "essai_noter", "essai_retirer":
+		msg, err = c.postEssai(ctx, q, f)
 	case "rapport":
 		// Rapport de la semaine (SPEC § 236.10) : réglage sans secret.
 		j, _ := strconv.Atoi(f.Get("jour"))
@@ -1166,6 +1186,8 @@ func (c *Console) postVueSauvegardes(q *req) {
 		vers = "/backups#reglages"
 	case "exclure_machine", "reintegrer_machine", "manuelle_machine", "manuelle_faite", "manuelle_retirer":
 		vers = "/backups#couverture"
+	case "essai_prevoir", "essai_noter", "essai_retirer":
+		vers = "/backups#essais"
 	case "ignorer_proposee", "reprendre_proposee":
 		vers = "/backups#proposees"
 	}
