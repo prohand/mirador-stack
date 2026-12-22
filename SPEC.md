@@ -8652,7 +8652,7 @@ Ménage : playbook `effacer-echecs-ancienne-stack.yml`
 (docs/deploiement-agents.md § 5.4) pour les services supprimés restés
 « en échec » (`systemctl reset-failed`).
 
-## 130. « À regarder » : raison et bons liens (26/11) **[Fait, à valider]**
+## 130. « À regarder » : raison et bons liens (26/11) **[Fait, validé le 23/12]**
 
 Retours du 26/11 : le bandeau « 1 machine à regarder » ne disait pas
 pourquoi ; « Voir » du disque bientôt plein menait à toutes les machines,
@@ -8677,7 +8677,7 @@ jellyfin) ; la case « À regarder 1 » de la page Machines donnait
   alors que la rangée s'appelle `r-disques` (comme dans le sommaire) ; la
   page rouvrait le dernier onglet (Activité). Lien construit avec `ancre`.
 
-## 131. « Autoriser cette adresse » après un refus d'adresse (26/11) **[Fait, à valider]**
+## 131. « Autoriser cette adresse » après un refus d'adresse (26/11) **[Fait, validé le 23/12]**
 
 Retour du 26/11 : dns2 (VPS en double pile) refusé une minute en IPv4
 (« adresse non autorisée ») : son jeton n'acceptait que son IPv6. Le refus
@@ -8696,7 +8696,7 @@ dès l'envoi réussi suivant (repassé en IPv6).
   redémarrage du serveur).
 - Coût : aucun (refus déjà gardé en mémoire, une lecture de plus).
 
-## 132. Courbes sur 7 et 30 jours jusqu'à maintenant ; prévision « disque plein » plus prudente (26/11) **[Fait, à valider]**
+## 132. Courbes sur 7 et 30 jours jusqu'à maintenant ; prévision « disque plein » plus prudente (26/11) **[Fait, validé le 23/12]**
 
 Retours du 26/11 :
 - tableau OPNsense en « 7 j » : « dernière donnée il y a 24 h », alors que
@@ -8718,7 +8718,7 @@ jours après un ménage. Le disque doit maintenant perdre de la place sur 7
 jours **et** sur le dernier jour ; on retient la plus lente des deux pentes.
 Coût : une requête instantanée de plus, mise en cache 10 min comme l'autre.
 
-## 133. Tableaux : nouvelle présentation (26/11, maquettes validées) **[Fait, à valider]**
+## 133. Tableaux : nouvelle présentation (26/11, maquettes validées) **[Fait, validé le 23/12]**
 
 Demande du 26/11 : « des Tableaux plus classe ». Maquettes envoyées le 26/11
 (liste, tableau sur ordinateur et téléphone), validées le jour même.
@@ -8763,7 +8763,7 @@ Demande du 26/11 : « des Tableaux plus classe ». Maquettes envoyées le 26/11
 - Menaces : aucune nouvelle (mêmes requêtes, mêmes droits ; favoris dans le
   navigateur seulement).
 
-## 134. Temps de calcul du serveur par partie, mémoire propre (26/11) **[Fait, à valider]**
+## 134. Temps de calcul du serveur par partie, mémoire propre (26/11) **[Fait, validé le 23/12]**
 
 Mesure du 26/11 sur le parc complet : 4,9 % d'un cœur (objectif < 5 %) et
 252 Mio au plus (objectif < 256 Mio), sans savoir qui consomme.
@@ -8786,7 +8786,7 @@ triées ; en attention au-delà de 5 % d'un cœur.
 - Pas d'outil de profilage exposé (aucune nouvelle surface d'attaque).
 - Coût : deux lectures d'horloge par requête, 8 séries de plus par minute.
 
-## 135. Flux bloqués : carte en direct, monde et « Mon réseau » (26/11, maquette validée) **[Fait, à valider]**
+## 135. Flux bloqués : carte en direct, monde et « Mon réseau » (26/11, maquette validée) **[Fait, validé le 23/12]**
 
 Demande du 26/11 : « une carte en temps réel des flux bloqués par les pare-feu ».
 Choix : les deux vues (monde et réseau), tous les pare-feu (OPNsense et
@@ -8886,7 +8886,7 @@ la liste des Tableaux (raccourci perdu avec la liste en cartes, § 133), et
   blocage entrant (journalisation des règles WAN), ou nombre de blocages
   comptés sur 1 h.
 
-## 136. Pare-feu de chaque machine réglé depuis l'interface ; flux sortants (27/11, maquette validée) **[Fait, à valider]**
+## 136. Pare-feu de chaque machine réglé depuis l'interface ; flux sortants (27/11, maquette validée) **[Fait, validé le 23/12]**
 
 Demande du 27/11 : « pouvoir configurer depuis l'interface comment sont
 récupérés les logs du pare-feu sur chaque machine », puis « rajoute le
@@ -8957,7 +8957,7 @@ Lignes du pare-feu plus gardées par défaut : moins de logs rangés.
 - Rien n'est exécuté sur les machines ; l'assistant root lance les deux
   mêmes programmes qu'avant (arguments figés).
 
-## 137. Vue carte des flux bloqués : nouveau dessin (27/11, maquettes validées) **[Fait, à valider]**
+## 137. Vue carte des flux bloqués : nouveau dessin (27/11, maquettes validées) **[Fait, validé le 23/12]**
 
 Demande du 27/11 : « améliore le design de la vue carte ». Deux maquettes
 (A « nuit », B « clair ») ; choix : **A en thème sombre, B en thème clair**.
@@ -8975,7 +8975,7 @@ Demande du 27/11 : « améliore le design de la vue carte ». Deux maquettes
 - Menaces : aucune nouvelle (même contenu, toujours échappé).
 
 
-## 138. Vue « Mon réseau » des flux bloqués : nouveau dessin (27/11, maquette validée) **[Fait, à valider]**
+## 138. Vue « Mon réseau » des flux bloqués : nouveau dessin (27/11, maquette validée) **[Fait, validé le 23/12]**
 
 Demande du 27/11 : « améliore aussi le mode réseau ». Maquette validée
 (« Je valides ») : même cadre que la carte, couleurs du thème (nuit en
@@ -8999,7 +8999,7 @@ sombre, clair en clair).
   en ligne : CSP inchangée).
 
 
-## 139. Flux bloqués : bloc « Classements » et tous les pare-feu dans « Mon réseau » (27/11, maquette C validée) **[Fait, à valider]**
+## 139. Flux bloqués : bloc « Classements » et tous les pare-feu dans « Mon réseau » (27/11, maquette C validée) **[Fait, validé le 23/12]**
 
 Retours du 27/11 après 0.6.29 : « on ne voit pas les 2 autres machines »
 (schéma « Mon réseau ») et « améliore ceci » (les quatre classements).
@@ -9031,7 +9031,7 @@ des deux** (« je valide c »).
   régler, avec un lien vers Mon réseau › Sources. Coût : rien (mêmes
   calculs, deux colonnes rendues au lieu de quatre).
 
-## 140. Flux bloqués : choisir une machine, grand parc par site ou groupe (27/11, maquette validée) **[Fait, à valider]**
+## 140. Flux bloqués : choisir une machine, grand parc par site ou groupe (27/11, maquette validée) **[Fait, validé le 23/12]**
 
 Questions du 27/11 : « il n'est pas possible de voir plus et de filtrer sur
 une machine ? », puis « s'il y a 500 machines c'est compliqué non ? ».
@@ -9067,7 +9067,7 @@ Choix B (maquette « grand parc » validée : « oui »).
 - Menaces : paramètres par, site, groupe lus comme texte, comparés aux
   noms de l'inventaire, toujours échappés ; rien de nouveau exposé.
 
-## 141. Grand parc : jusqu'à 1 500 machines (27/11) **[Fait, à valider]**
+## 141. Grand parc : jusqu'à 1 500 machines (27/11) **[Fait, validé le 23/12]**
 
 Demande du 27/11 : « trouve d'autres améliorations pour un grand parc »,
 puis « fais tout » ; cible : homelab de 40 machines, mirador déployable sur
@@ -9125,7 +9125,7 @@ ou par un essai avant correction.
   plus de places = plus de mémoire au pire (16 Mo par requête décodée,
   dans le budget calculé) ; limites par adresse relevées avec le parc (les
   échecs d'authentification gardent leur propre limite).
-## 142. Sept améliorations du 27/11 (maquettes validées le 27/11) **[Fait, à valider]**
+## 142. Sept améliorations du 27/11 (maquettes validées le 27/11) **[Fait, validé le 23/12]**
 
 Choix de l'utilisateur : SSH en alerte (avertissement), nouveau port en
 événement + règle désactivée, liste de blocage appliquée sur les VPS par une
@@ -9209,7 +9209,7 @@ minuterie installée par lui (mirador ne modifie toujours aucun pare-feu,
   sautée compte comme réussie. Coût : ~1 min facturée par push de
   documentation (avant : 0, mais PR impossible à fusionner).
 
-## 143. Revue du 27/11 : performance, bugs, interface **[Fait, à valider]**
+## 143. Revue du 27/11 : performance, bugs, interface **[Fait, validé le 23/12]**
 
 Demande de l'utilisateur : améliorer les performances du serveur, des agents
 et du collecteur ; chercher les bugs et les problèmes d'interface. Détail
@@ -9850,7 +9850,7 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   (`ignore: *mirador-server`) ; valeur de secours mise à 0.6.41 à la main.
   Aucune alerte de sécurité Dependabot ouverte.
 
-## 153. Olvid : « daemon injoignable » sur le VPS (05/12, retour de l'utilisateur) **[Fait, à valider]**
+## 153. Olvid : « daemon injoignable » sur le VPS (05/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
 
 - Constat : l'assistant affichait « daemon injoignable » (au bouton
   « Vérifier » et à la création du bot), la clé admin étant bonne.
@@ -9882,7 +9882,7 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
 - Tests : `TestPingOlvid` (refus « pas de clé » = réponse ; port fermé dit
   une seule fois), `TestCauseInjoignable`.
 
-## 154. Fiche machine : « IPv4 » / « IPv6 » à côté de la dernière adresse vue (07/12, retour de l'utilisateur) **[Fait, à valider]**
+## 154. Fiche machine : « IPv4 » / « IPv6 » à côté de la dernière adresse vue (07/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
 
 - Constat : « Dernière adresse vue : 2001:db8:0:2:198:51:100:7 » se lit
   comme une IPv4 (198.51.100.7) écrite avec des « : ». C'est en fait une
@@ -9897,7 +9897,7 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   autorisées (`LireIPs`, `ipAutorisee`) ne change pas.
 - Tests : `TestFamilleIP`.
 
-## 155. Refus depuis une adresse privée : pas de bouton « Autoriser », vérifier MIRADOR_PROXY (07/12, retour de l'utilisateur) **[Fait, à valider]**
+## 155. Refus depuis une adresse privée : pas de bouton « Autoriser », vérifier MIRADOR_PROXY (07/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
 
 - Constat : fiche machine, « Envoi refusé … adresse non autorisée (depuis
   172.18.2.2) », avec le conseil d'ajouter cette adresse. 172.18.2.2 est une
@@ -9917,7 +9917,7 @@ mémoire, réseau, disques… montraient toutes les machines du parc.
   token à une adresse interne du serveur.
 - Tests : `TestRefusAdressePrivee`, `TestIPPrivee`.
 
-## 156. Machine supprimée ou renommée : ses alertes se ferment tout de suite (08/12, retour de l'utilisateur) **[Fait, à valider]**
+## 156. Machine supprimée ou renommée : ses alertes se ferment tout de suite (08/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
 
 Bug : des alertes restaient en cours depuis la veille au soir pour une
 machine supprimée et pour l'ancien nom d'une machine renommée.
@@ -10368,7 +10368,7 @@ depuis le VPS » alors que HetrixTools reçoit le heartbeat de Mirador.
     jamais le chemin (test).
 - Tests : `TestBilanFiltreProxy`, `TestSanteBattement`.
 
-## 163. IPAM étape 2 : voisins, Leazone (DHCP), scan ping, alerte « appareil inconnu » (08/12, demande de l'utilisateur) **[À valider]**
+## 163. IPAM étape 2 : voisins, Leazone (DHCP), scan ping, alerte « appareil inconnu » (08/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 Suite du § 158 (étape 1 validée le 08/12). Réponses de l'utilisateur :
 1. voisins ARP / NDP : oui, sur toutes les machines par défaut, **avec
@@ -10557,7 +10557,7 @@ collecteur, ni sur le serveur), sauf les lignes de l'IPAM en base.
     fermée (source, type) ou comme nombre (VLAN).
 
 
-## 164. IPAM : cluster Leazone (serveurs de secours), priorité des noms, nom saisi à la main (08/12, demande de l'utilisateur) **[À valider]**
+## 164. IPAM : cluster Leazone (serveurs de secours), priorité des noms, nom saisi à la main (08/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 Questions du 08/12 : « un nom présent dans UniFi et dans le DHCP, comment
 cela se passe ? » et « comment est géré le cluster DHCP Leazone ? ».
@@ -10658,7 +10658,7 @@ Réponses de l'utilisateur :
 | Nom UniFi ou DHCP piégé pour passer devant | Même règle qu'avant (texte nettoyé, 64 caractères) ; la priorité ne change que le nom affiché, aucun droit |
 | Exécution à distance | Aucune : listes d'adresses vérifiées, aucune commande |
 
-## 165. IPAM : sous-réseau (VLAN) créé à la main, et sa suppression (08/12, demande de l'utilisateur) **[À valider]**
+## 165. IPAM : sous-réseau (VLAN) créé à la main, et sa suppression (08/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 Demande : « créer un VLAN pas détecté et pouvoir le supprimer ».
 
@@ -10702,7 +10702,7 @@ Demande : « créer un VLAN pas détecté et pouvoir le supprimer ».
 | Exécution à distance | Aucune |
 
 
-## 166. IPAM : VLAN lus dans Leazone, même sans étendue DHCP (08/12, retour de l'utilisateur) **[À valider]**
+## 166. IPAM : VLAN lus dans Leazone, même sans étendue DHCP (08/12, retour de l'utilisateur) **[Validé le 23/12]**
 
 Constat du 08/12 : les sous-réseaux 192.168.40/45/60/65/70 s'appelaient
 « vlan40 de dhcp-2 », sans numéro de VLAN. Diagnostic (sortie de
@@ -10755,7 +10755,7 @@ VLAN de Leazone (option 3, plutôt qu'une saisie à la main).
 | Faux VLAN pour remplir l'IPAM | Mêmes tailles qu'un sous-réseau trouvé (`ReseauGarde`), limite de sous-réseaux de l'IPAM ; il faut le jeton et le contrôle du serveur Leazone |
 | Fuite du jeton | Inchangé : en-tête Authorization seulement, jamais dans une erreur, un motif ou un journal |
 
-## 167. Application « impersonnelle » : défauts neutres, assistant, règles de base, installation simple, grands parcs (08/12, demande de l'utilisateur) **[À valider]**
+## 167. Application « impersonnelle » : défauts neutres, assistant, règles de base, installation simple, grands parcs (08/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 But : que mirador serve au plus grand nombre, du homelab au parc
 d'entreprise (~1 500 machines, une seule organisation, pas de
@@ -10873,7 +10873,7 @@ l'utilisateur pour les plateformes) : étape à part, faite le 09/12 (§ 168).
 | Contrôle de santé sans vérification du certificat | Boucle locale seulement, aucun secret envoyé, seul le code lu |
 | Fausse clé publique « officielle » | Empreinte à vérifier par un canal indépendant (README) ; une installation ne croit que les clés collées dans son interface |
 
-## 168. Agent Windows (09/12, demande de l'utilisateur : lot 4 de § 167) **[À valider]**
+## 168. Agent Windows (09/12, demande de l'utilisateur : lot 4 de § 167) **[Validé le 23/12]**
 
 But : superviser aussi les machines Windows (serveurs et postes), avec le
 même serveur, les mêmes tableaux et les mêmes règles. Même agent (un seul
@@ -10950,7 +10950,7 @@ direct, assistant root, veille (OOM, systemd), mises à jour automatiques.
   risque restant : TLS 1.2 bien configuré, accepté par les référentiels
   actuels (ANSSI, NIST SP 800-52r2).
 
-## 169. Application « impersonnelle », suite : toutes distributions, armv7, deux langues, autorité interne (09/12, demande de l'utilisateur) **[À valider]**
+## 169. Application « impersonnelle », suite : toutes distributions, armv7, deux langues, autorité interne (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 Demande : « Fait tout sauf 10 » (liste d'améliorations proposée le 09/12 ;
 le point 10, connexion unique OIDC, est écarté). Le MSI Windows (point 9)
@@ -11003,7 +11003,7 @@ est au § 170.
 
 Le reste du temps, l'agent est inchangé (pas de processus en plus).
 
-## 170. Paquet MSI Windows et jeton de déploiement (09/12, demande de l'utilisateur : point 9 de § 169) **[À valider]**
+## 170. Paquet MSI Windows et jeton de déploiement (09/12, demande de l'utilisateur : point 9 de § 169) **[Validé le 23/12]**
 
 But : installer l'agent Windows sur beaucoup de postes à la fois, par GPO,
 Intune ou tout outil qui lance `msiexec`, sans script PowerShell ni jeton
@@ -11057,7 +11057,7 @@ différent par machine.
   mémoire en plus.
 - Agent : inchangé (l'action `-msi` ne tourne qu'à l'installation).
 
-## 171. « Accepter TLS 1.2 » réglable dans l'interface (09/12, demande de l'utilisateur) **[À valider]**
+## 171. « Accepter TLS 1.2 » réglable dans l'interface (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 - **Où** : Sécurité › Accès › « Accepter TLS 1.2 (anciens Windows) ».
   Rangée avec les autres réglages de sécurité (`console.securite`, champ
@@ -11086,7 +11086,7 @@ différent par machine.
   - case changée en base par quelqu'un qui a déjà la base : il a déjà tout ;
     relue chaque minute comme les autres réglages de sécurité.
 
-## 172. « Adresse utilisée » par chaque machine et bandeau « autre adresse » (09/12, demande de l'utilisateur) **[À valider]**
+## 172. « Adresse utilisée » par chaque machine et bandeau « autre adresse » (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 Besoin : après un changement d'adresse du serveur, savoir quelles machines
 appellent encore l'ancienne (cas du 09/12 : un collecteur oublié restait
@@ -11125,7 +11125,7 @@ muet, sans que l'interface dise pourquoi).
   - fuite d'information : la colonne montre un nom que l'administrateur a
     lui-même configuré ; visible des comptes qui voient déjà les machines.
 
-## 173. Revue de sécurité du 09/12 (demande de l'utilisateur) **[À valider]**
+## 173. Revue de sécurité du 09/12 (demande de l'utilisateur) **[Validé le 23/12]**
 
 Relecture de tout ce qui a changé depuis 0.6.37 (0.7.0, 0.7.1, § 172) :
 serveur d'un côté, agents et installeurs de l'autre. Constats vérifiés un à
@@ -11165,7 +11165,7 @@ System32), script Linux (signature vérifiée avant lancement).
 **Coût** : nul à l'exécution (contrôles faits à l'installation ou à
 l'enregistrement d'un réglage ; une requête de plus sur la page Ajouter).
 
-## 174. Proxy HTTP(S) sortant, réglable dans l'interface (09/12, demande de l'utilisateur) **[À valider]**
+## 174. Proxy HTTP(S) sortant, réglable dans l'interface (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 Besoin : des machines qui ne sortent vers Internet que par un proxy
 d'entreprise ; et (demande du même jour) « le maximum de choses
@@ -11226,7 +11226,7 @@ configurable dans l'interface web ».
   - ancien agent : la clé ne lui est pas envoyée (sinon il refuserait toute
     sa configuration).
 
-## 175. Agent FreeBSD (09/12, demande de l'utilisateur, « c sans macOS ») **[À valider]**
+## 175. Agent FreeBSD (09/12, demande de l'utilisateur, « c sans macOS ») **[Validé le 23/12]**
 
 Besoin : surveiller des machines FreeBSD (serveurs, pare-feu, NAS) avec le
 même agent. macOS écarté par l'utilisateur.
@@ -11300,7 +11300,7 @@ même agent. macOS écarté par l'utilisateur.
     `--sans-logs` ou dans l'interface ;
   - aucun port ouvert, aucune commande reçue du serveur (inchangé).
 
-## 176. Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur, « e ») **[À valider]**
+## 176. Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur, « e ») **[Validé le 23/12]**
 
 - **Besoin** : donner à une personne (prestataire, équipe d'un site) la vue
   de ses machines seulement, sans le reste du parc.
@@ -11360,7 +11360,7 @@ même agent. macOS écarté par l'utilisateur.
 - Tests : `perimetre_test.go` (routes, machines, alertes, logs, métriques,
   cache, formulaire), contrôle : les tests échouent si le filtre est retiré.
 
-## 177. Connexion unique OpenID Connect (09/12, demande de l'utilisateur, « d ») **[À valider]**
+## 177. Connexion unique OpenID Connect (09/12, demande de l'utilisateur, « d ») **[Validé le 23/12]**
 
 - **Réglage dans l'interface** : Réglages › Connexion unique (admin, code
   2FA toujours demandé, audit « reglage_oidc », secret du client chiffré
@@ -11410,7 +11410,7 @@ même agent. macOS écarté par l'utilisateur.
   complet avec un faux fournisseur local : création, reconnexion, refus,
   admin, groupes, liaison, compte désactivé).
 
-## 178. Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur, « f ») **[À valider]**
+## 178. Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur, « f ») **[Validé le 23/12]**
 
 - **But** : lire la page `/metrics` d'un exporteur du LAN (node_exporter,
   NUT, imprimante, application…) sans installer d'agent, et ranger les
@@ -11481,7 +11481,7 @@ même agent. macOS écarté par l'utilisateur.
   (ajout, chiffrement, audit, modification sans jeton, « sans jeton »,
   adresse publique, nom réservé, retrait).
 
-## 179. Prévision « disque plein » : 3 jours d'historique au minimum (09/12, retour de l'utilisateur) **[Fait, à valider]**
+## 179. Prévision « disque plein » : 3 jours d'historique au minimum (09/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
 
 Retour du 09/12 : bandeau « music : disque plein dans 2 j » alors que
 `/opt/music` a 59 Go libres. Cause : grosse copie récente sur un disque
@@ -11508,7 +11508,7 @@ tendance.
   20 h → pas de prévision ; depuis 80 h → prévision), tests existants
   adaptés (`TestPrevisionDeuxBases` : 4 jours en base brute).
 
-## 180. CI plus rapide (09/12, demande de l'utilisateur) **[Fait, à valider]**
+## 180. CI plus rapide (09/12, demande de l'utilisateur) **[Fait, validé le 23/12]**
 
 Mesure du 09/12 (CI de `main`, run 48416131531) : ~11 min par push, la
 durée de la tâche la plus longue. Tests 10 min (dont 7 min 15 pour le seul
@@ -11575,7 +11575,7 @@ paquet `console`), FreeBSD 14.5 11 min, Windows 8 min, contrôles 7 min.
   d'un côté, tous les autres paquets de l'autre (liste vérifiée : chaque
   paquet dans un seul lot).
 
-## 181. Revue de sécurité et de bugs du 10/12 (demande de l'utilisateur) **[Fait, à valider]**
+## 181. Revue de sécurité et de bugs du 10/12 (demande de l'utilisateur) **[Fait, validé le 23/12]**
 
 Audit de tout le code (6 zones lues en parallèle : connexion, réception des
 données, agent, collecteur, console, secrets et notifications), puis
@@ -11786,7 +11786,7 @@ ligne syslog, quelques comparaisons par session ou connexion, une ligne et
 un déclencheur en base. À remesurer en vrai après installation
 (PROGRES.md).
 
-## 182. Revue de l'interface du 10/12 (demande de l'utilisateur) **[Fait, à valider]**
+## 182. Revue de l'interface du 10/12 (demande de l'utilisateur) **[Fait, validé le 23/12]**
 
 Parcours complet de la démo (360 pages) puis correction de tous les bugs
 trouvés et des améliorations A1 à A12 acceptées. Branche
@@ -11903,7 +11903,7 @@ trouvés et des améliorations A1 à A12 acceptées. Branche
 | Script sur la page de statut publique | un seul fichier, `/status.js`, sans script en ligne ni cookie ; CSP inchangée (§ 84 mis à jour) |
 | Contenu rechargé injecté dans la page | lu par `DOMParser`, scripts en ligne toujours bloqués par la CSP |
 
-## 183. Retours du 10/12 : direct après un redémarrage du serveur, tuiles des sondes, seuils par machine, onglet Système, mises à jour de sécurité **[Publié en 0.7.7 à 0.7.9, à valider]**
+## 183. Retours du 10/12 : direct après un redémarrage du serveur, tuiles des sondes, seuils par machine, onglet Système, mises à jour de sécurité **[Publié en 0.7.7 à 0.7.9, validé le 23/12]**
 
 ### 183.1 Direct après un redémarrage du serveur
 
@@ -12037,7 +12037,7 @@ noyait ce qui demande d'agir. « Il faudrait mettre que les maj de sécu ».
 - Coût : un entier de plus par machine dans la liste (déjà lu avec le
   nombre de paquets). Modèle de menaces : inchangé (lecture seule).
 
-## 184. Page Alertes : « Vérifier » sur chaque ligne, résultat instantané, prochain contrôle (10/12, demande de l'utilisateur) **[Publié en 0.7.10, à valider]**
+## 184. Page Alertes : « Vérifier » sur chaque ligne, résultat instantané, prochain contrôle (10/12, demande de l'utilisateur) **[Publié en 0.7.10, validé le 23/12]**
 
 Demandes du 10/12 : « Vérifier maintenant directement sur la page
 Alertes, et le rendre instantané si possible » ; « afficher également le
@@ -12132,7 +12132,7 @@ Maintenant :
 - Page de retour : chemins du même site seulement (`/alerts?`, `/alerts/`,
   `/machines/`), sans `//`, `\`, retour à la ligne, 300 caractères au plus.
 
-## 185. Conteneurs Docker vus en direct par l'agent (10/12, demande de l'utilisateur) **[Publié en 0.7.10, à valider]**
+## 185. Conteneurs Docker vus en direct par l'agent (10/12, demande de l'utilisateur) **[Publié en 0.7.10, validé le 23/12]**
 
 Demande du 10/12 : « rendre les choses plus instantanées » ; proposition
 validée : l'agent écoute les événements Docker, comme il écoute systemd
@@ -12246,7 +12246,7 @@ Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
   minute et par machine (existant) et le moteur limité à une évaluation
   toutes les 5 s.
 
-## 186. Alerte UniFi en double : ancienne règle sans machine non remplacée (11/12, retour de l'utilisateur) **[Fait, à valider]**
+## 186. Alerte UniFi en double : ancienne règle sans machine non remplacée (11/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
 
 - Constat : deux alertes pour la même mise à jour de firmware
   (« Borne 1 ») : « UniFi : mise à jour disponible » (ancienne règle
@@ -12277,7 +12277,7 @@ Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
   disponible » se termine au contrôle suivant ; « Réseau mise à jour
   disponible » reste tant que le firmware n'est pas installé.
 
-## 187. IPAM : nom UniFi des appareils hors ligne (11/12, retour de l'utilisateur) **[Fait, à valider]**
+## 187. IPAM : nom UniFi des appareils hors ligne (11/12, retour de l'utilisateur) **[Fait, validé le 23/12]**
 
 - Constat : `192.168.20.10` (MAC `8c:51:09:…`) vue par ARP, sans nom, « inconnu »,
   alors qu'UniFi la connaît sous le nom « Aspirateur Robot ».
@@ -12317,7 +12317,7 @@ Docker suivant (collecteur lent, 60 s), puis à l'évaluation de la règle
 - À faire chez l'utilisateur : mettre à jour le serveur **et** le
   collecteur (`collecteur-lan`) ; le nom apparaît au tour IPAM suivant.
 
-## 188. Repères de changements sur les tableaux à plusieurs machines (11/12, idée de Datadog) **[Fait, à valider]**
+## 188. Repères de changements sur les tableaux à plusieurs machines (11/12, idée de Datadog) **[Fait, validé le 23/12]**
 
 Idée reprise des « change overlays » de Datadog : idée seulement, aucun code.
 
@@ -12344,7 +12344,7 @@ Idée reprise des « change overlays » de Datadog : idée seulement, aucun code
 - Tests : `TestAnnotationsEtDisques` (machine de la courbe, autre machine
   exclue, hors période exclue, sans alerte, traduction anglaise).
 
-## 189. Page d'une alerte : changements juste avant (11/12, idée de Datadog / New Relic) **[Fait, à valider]**
+## 189. Page d'une alerte : changements juste avant (11/12, idée de Datadog / New Relic) **[Fait, validé le 23/12]**
 
 Idée reprise du lien « alerte ↔ déploiement » de Datadog et New Relic :
 idée seulement, aucun code.
@@ -12372,7 +12372,7 @@ idée seulement, aucun code.
   changement trop ancien exclus, pas de bloc vide),
   `TestCourbeAlerteModele` (repères sans pastille d'âge).
 
-## 190. « Inhabituel pour cette heure-ci » (11/12, idée de Datadog / New Relic) **[Fait, à valider]**
+## 190. « Inhabituel pour cette heure-ci » (11/12, idée de Datadog / New Relic) **[Fait, validé le 23/12]**
 
 Idée reprise des « anomaly monitors » de Datadog et de la « baseline » de
 New Relic : idée seulement, aucun code.
@@ -12438,7 +12438,7 @@ New Relic : idée seulement, aucun code.
   rythme, état périmé), `TestPaquets`, `TestLimites`,
   `TestHabitudeCourbe` (zone grise d'une seule machine).
 
-## 191. Revue de l'interface du 11/12 (demande de l'utilisateur) **[Bugs corrigés ; améliorations faites au § 192, à valider]**
+## 191. Revue de l'interface du 11/12 (demande de l'utilisateur) **[Bugs corrigés ; améliorations faites au § 192, validé le 23/12]**
 
 Parcours automatique de la démo (450 pages, bureau et téléphone :
 statut, erreurs JavaScript, requêtes en échec, débordement horizontal,
@@ -12463,7 +12463,7 @@ téléphone, aucun identifiant en double (travail du § 182 tenu).
   d'alertes, une seule jauge sur l'accueil des réglages (échoue sans la
   correction : 5 jauges).
 
-## 192. Améliorations de l'interface après la revue du 11/12 (accord de l'utilisateur : « oui tout ») **[Fait, à valider]**
+## 192. Améliorations de l'interface après la revue du 11/12 (accord de l'utilisateur : « oui tout ») **[Fait, validé le 23/12]**
 
 Les 4 améliorations proposées au § 191.
 
@@ -12553,7 +12553,7 @@ Les 4 améliorations proposées au § 191.
   un VPS et nommées en bas, « Afficher » les remontre ; aucune erreur
   JavaScript.
 
-## 193. Navigation : fil d'Ariane, Ctrl+K complet, titres lisibles (11/12, demande de l'utilisateur : « fais tout pour navigation ») **[Fait, à valider]**
+## 193. Navigation : fil d'Ariane, Ctrl+K complet, titres lisibles (11/12, demande de l'utilisateur : « fais tout pour navigation ») **[Fait, validé le 23/12]**
 
 Revue de la navigation (103 pages parcourues dans la démo, menu actif,
 onglets, titre, lien de retour relevés sur chacune).
@@ -12625,7 +12625,7 @@ onglets, titre, lien de retour relevés sur chacune).
 - Vérifié dans la démo (bureau et téléphone) : fil sur 8 pages de détail,
   Ctrl+K « muet » et « serveur », aucune erreur JavaScript.
 
-## 194. `-diagnostic` : pourquoi une machine n'envoie plus (11/12, demande de l'utilisateur, revue des agents point 1) **[Fait, à valider]**
+## 194. `-diagnostic` : pourquoi une machine n'envoie plus (11/12, demande de l'utilisateur, revue des agents point 1) **[Fait, validé le 23/12]**
 
 Avant : `-verifier` ne lisait que la configuration et le token, sans
 contacter le serveur. Pour une machine muette, il fallait lire le journal
@@ -12699,7 +12699,7 @@ n'est pas `ECONNREFUSED`).
 - Doc : « Problèmes courants » (agents, FR/EN), commandes utiles Windows
   et FreeBSD.
 
-## 195. Coupures d'envoi : quand et pourquoi (11/12, demande de l'utilisateur, revue des agents point 2) **[Fait, à valider]**
+## 195. Coupures d'envoi : quand et pourquoi (11/12, demande de l'utilisateur, revue des agents point 2) **[Fait, validé le 23/12]**
 
 Avant : après une coupure, la fiche machine montrait un trou dans les
 courbes (et l'alerte « agent muet ») sans dire pourquoi ; la cause n'était
@@ -12770,7 +12770,7 @@ que dans le journal de la machine.
 - `console` : bloc et pastille sur la fiche, absent sans coupure.
 - Vérifié dans la démo (vps-web, onglet Activité).
 
-## 196. Renouvellement automatique du token (11/12, demande de l'utilisateur, revue des agents point 3) **[Fait, à valider]**
+## 196. Renouvellement automatique du token (11/12, demande de l'utilisateur, revue des agents point 3) **[Fait, validé le 23/12]**
 
 Avant : le token d'une machine ne changeait jamais (sauf « Nouveau
 token » à la main, qui exige de le recopier sur la machine). Un token
@@ -12840,7 +12840,7 @@ est révoqué et un autre est remis.
   0600, aucun reste, relance sur place), 404, dossier non modifiable.
 - Doc : « Le principe » (agents, FR/EN).
 
-## 197. Services trouvés sur le LAN, proposés en sondes (11/12, demande de l'utilisateur, revue des agents point 4) **[Fait, à valider]**
+## 197. Services trouvés sur le LAN, proposés en sondes (11/12, demande de l'utilisateur, revue des agents point 4) **[Fait, validé le 23/12]**
 
 Avant : une sonde se créait à la main, ou depuis les ports d'une machine
 **avec agent**. Le NAS, l'imprimante, Proxmox Backup Server sans agent
@@ -12926,7 +12926,7 @@ restaient à saisir un par un.
 - Doc : aide (FR/EN) « Sondes : services trouvés sur le LAN »,
   administration (veto).
 
-## 198. Proxmox Backup Server : datastores et dernière sauvegarde par groupe (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, à valider]**
+## 198. Proxmox Backup Server : datastores et dernière sauvegarde par groupe (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, validé le 23/12]**
 
 Avant : sur le PBS, seules les tâches (nettoyage, vérification, élagage,
 synchronisation : § 80, § 95) étaient suivies. Rien ne disait « la VM 105
@@ -12991,7 +12991,7 @@ n'a plus de sauvegarde depuis 3 jours », ni la place des datastores.
   autre machine), tri vm/9 < vm/100.
 - À confirmer sur le PBS de l'utilisateur (commande dans PROGRES).
 
-## 199. Cartes de gestion des serveurs : iDRAC, iLO, IPMI (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, à valider]**
+## 199. Cartes de gestion des serveurs : iDRAC, iLO, IPMI (11/12, demande de l'utilisateur, revue des agents point 5) **[Fait, validé le 23/12]**
 
 Avant : rien sur le matériel des serveurs (ventilateur en panne, bloc
 d'alimentation tombé, barrette signalée) tant que le système tourne.
@@ -13085,7 +13085,7 @@ même ») : la partie est testée sur simulations seulement.
 - Pas de carte réelle chez l'utilisateur : Redfish et IPMI restent à
   confirmer sur un vrai serveur.
 
-## 200. Pages plus rapides : préchargement au survol (R1) et courbes dans la page (R2) (11/12, revue « rapidité des pages ») **[Fait, à valider]**
+## 200. Pages plus rapides : préchargement au survol (R1) et courbes dans la page (R2) (11/12, revue « rapidité des pages ») **[Fait, validé le 23/12]**
 
 ### 200.1 R1 : préchargement au survol
 - En-tête `Speculation-Rules` sur chaque page de l'interface → fichier
@@ -13136,7 +13136,7 @@ même ») : la partie est testée sur simulations seulement.
   gardé après un préchargement ; courbes dans la page identiques à la
   demande à part, 4 au plus, rien pour un préchargement.
 
-## 201. Alerte d'office pour une sauvegarde Proxmox en échec (12/12, demande de l'utilisateur : « il y a pas moyen de faire plus simple ? ») **[Fait, à valider]**
+## 201. Alerte d'office pour une sauvegarde Proxmox en échec (12/12, demande de l'utilisateur : « il y a pas moyen de faire plus simple ? ») **[Fait, validé le 23/12]**
 
 Avant : un vzdump en échec ne donnait une alerte que si la tâche était
 « suivie » (Tâches planifiées, rien suivi d'office, § 80). Sinon, seule
@@ -13173,7 +13173,7 @@ serveur mirador lui-même.
   (rien) ; texte du résumé dans les deux cas ; règle critique et active.
 - Compteurs de règles mis à jour (`taches`, e2e).
 
-## 202. Machines exclues d'une règle (« sauf pour ») (12/12, demande de l'utilisateur : « est-ce qu'une règle peut être désactivée pour un seul hôte ? ») **[Fait, à valider]**
+## 202. Machines exclues d'une règle (« sauf pour ») (12/12, demande de l'utilisateur : « est-ce qu'une règle peut être désactivée pour un seul hôte ? ») **[Fait, validé le 23/12]**
 
 Avant : rien de prévu. Il fallait un silence (90 j au plus), changer le
 PromQL (`instance!="…"`, impossible pour une règle de modèle) ou un
@@ -13245,7 +13245,7 @@ seuil par machine (règles de modèle seulement).
   invalides refusés, règle de modèle acceptée, liste affichée sur la
   règle et dans la liste, historique, liste vidée.
 
-## 203. Page Règles plus simple (12/12, demande de l'utilisateur : « regarde pour simplifier la page règle ») **[Fait, à valider]**
+## 203. Page Règles plus simple (12/12, demande de l'utilisateur : « regarde pour simplifier la page règle ») **[Fait, validé le 23/12]**
 
 Avant : 215 règles en groupes tous ouverts, 7 colonnes (dont « Active »
 et « Dernière évaluation »), le bloc « Importer » en bas de la liste.
@@ -13278,7 +13278,7 @@ et « Dernière évaluation »), le bloc « Importer » en bas de la liste.
   liste et présent dans l'onglet, filtres désactivées / avec machines
   exclues, recherche dans l'expression, recherche sans résultat.
 
-## 204. Grand parc : trois listes de machines plus pratiques (12/12, « fais tout ») **[Fait, à valider]**
+## 204. Grand parc : trois listes de machines plus pratiques (12/12, « fais tout ») **[Fait, validé le 23/12]**
 
 - Sécurité › adresses SSH connues : au-delà de 30 machines, champ avec
   suggestions (un menu de tout le parc avant).
@@ -13291,7 +13291,7 @@ et « Dernière évaluation »), le bloc « Importer » en bas de la liste.
 - Tests : `console` (35 machines : site et groupe proposés une fois,
   champ au lieu du menu, suggestions du parent).
 
-## 205. Destinataires par site ou groupe (12/12, « fais tout ») **[Fait, à valider]**
+## 205. Destinataires par site ou groupe (12/12, « fais tout ») **[Fait, validé le 23/12]**
 
 Avant : tous les canaux recevaient toutes les alertes ; le réglage ne
 dépendait que de la gravité. Sur un grand parc, une équipe veut
@@ -13344,7 +13344,7 @@ seulement les alertes de ses machines.
   accepté avec, jeton Telegram gardé chiffré, adresse invalide refusée,
   « Valeurs par défaut » garde la liste, retrait.
 
-## 206. « Vérifier » de la page Alertes : 404 (retour du 12/12) **[Fait, à valider]**
+## 206. « Vérifier » de la page Alertes : 404 (retour du 12/12) **[Fait, validé le 23/12]**
 
 Retour : en 0.7.13, « Vérifier » sur une ligne de la page Alertes
 répondait « Réponse inattendue du serveur (HTTP 404 : Page introuvable) ».
@@ -13373,7 +13373,7 @@ En 0.7.12 : « Vérification impossible (connexion ?) », même cause.
 - Navigateur (Playwright, serveur de démo) : la demande part vers
   `/machines/nas` et « vérification demandée » s'affiche.
 
-## 207. Point de couleur des groupes d'alertes (retour du 12/12) **[Fait, à valider]**
+## 207. Point de couleur des groupes d'alertes (retour du 12/12) **[Fait, validé le 23/12]**
 
 Retour : sur téléphone, en mode sombre, le point de couleur d'un groupe
 (page Alertes, « Par machine ») n'avait pas la même couleur que la
@@ -13399,7 +13399,7 @@ pastille « Info » ni que la tuile « Infos ».
 - Navigateur (Playwright, sombre et clair) : couleur calculée du point =
   pastille = bord de la tuile, pour les trois gravités.
 
-## 208. Couleur du compteur « Alertes » du menu (retour du 12/12) **[Fait, à valider]**
+## 208. Couleur du compteur « Alertes » du menu (retour du 12/12) **[Fait, validé le 23/12]**
 
 Retour : avec une seule alerte de gravité info, le compteur du menu
 (barre du bas sur téléphone, menu de gauche sur ordinateur) restait rouge.
@@ -13425,7 +13425,7 @@ Le § 207 avait corrigé le point des groupes, pas ce compteur.
   avertissement, critique avant ou après, critique en attente, critique
   hors périmètre ; le lien du menu reprend la couleur).
 
-## 209. Nom par défaut des sondes proposées (retour du 12/12) **[Fait, à valider]**
+## 209. Nom par défaut des sondes proposées (retour du 12/12) **[Fait, validé le 23/12]**
 
 Retour : modèle voulu « PING - dhcp-dns02 », « SSH - dhcp-dns02 » ; le
 numéro de port seulement s'il n'est pas standard (« SSH 2222 - … »).
@@ -13457,7 +13457,7 @@ numéro de port seulement s'il n'est pas standard (« SSH 2222 - … »).
   services connus, noms partagés), `TestNomSondeLong`, `TestSondesMachine`,
   `TestDecouverteSondes`.
 
-## 210. Heures du dernier essai et du prochain, page Sondes (retour du 12/12) **[Fait, à valider]**
+## 210. Heures du dernier essai et du prochain, page Sondes (retour du 12/12) **[Fait, validé le 23/12]**
 
 ### 210.1 Ce qui est fait
 - Sous l'état de chaque sonde : « Dernier essai 14:32:05 » et « Prochain
@@ -13480,7 +13480,7 @@ numéro de port seulement s'il n'est pas standard (« SSH 2222 - … »).
 - `console` : `TestHeuresEssai` (intervalle de 5 min, heure dépassée,
   sans essai), `TestPageSondes`.
 
-## 211. Page Sondes avec beaucoup de sondes (retour du 12/12) **[Fait, à valider]**
+## 211. Page Sondes avec beaucoup de sondes (retour du 12/12) **[Fait, validé le 23/12]**
 
 Demande : « adapte la page des sondes quand il y a beaucoup de sondes ».
 Existant : recherche, « En problème », tuiles qui filtrent (§ 141).
@@ -13520,7 +13520,7 @@ Existant : recherche, « En problème », tuiles qui filtrent (§ 141).
   sondes en liste).
 - Navigateur (Playwright, ordinateur et téléphone) sur la démo.
 
-## 212. Jusqu'à 1 000 sondes (demande du 12/12) **[Fait, à valider]**
+## 212. Jusqu'à 1 000 sondes (demande du 12/12) **[Fait, validé le 23/12]**
 
 Demande : « monte à 1000 sondes » (avant : 50, `essais.MaxSondes`).
 
@@ -13605,7 +13605,7 @@ Demande : « monte à 1000 sondes » (avant : 50, `essais.MaxSondes`).
   au survol. Alertes et notifications gardent le nom complet.
   Test : `TestNomCourtSonde`, `TestSondesParMachine`.
 
-## 213. `mirador.js` découpé en parties (demande du 12/12) **[Fait, à valider]**
+## 213. `mirador.js` découpé en parties (demande du 12/12) **[Fait, validé le 23/12]**
 
 Demande : l'interface va encore beaucoup évoluer ; `mirador.js` (3 673
 lignes, un seul fichier) devenait dur à relire et à maintenir seul.
@@ -14369,7 +14369,7 @@ m'a laissé choisir) :
   vérifier leur forme : risque d'un résultat faux sans le voir ;
 - à reprendre si quelqu'un le demande, avec un hôte pour essayer.
 
-## 215. Silences et maintenances plus simples, modifiables après ajout (demande du 13/12) **[Fait, à valider]**
+## 215. Silences et maintenances plus simples, modifiables après ajout (demande du 13/12) **[Fait, validé le 23/12]**
 
 Demande : « rendre plus user-friendly l'ajout de silence et maintenance ;
 pouvoir les modifier après ajout » (cas d'origine : alerte
@@ -14465,7 +14465,7 @@ inhibitions et les dépendances.
 - Navigateur (démo) : formulaires ouverts, aperçu affiché, aucune erreur
   JavaScript.
 
-## 216. Choisir des machines sur un grand parc, Modifier partout, inhibitions sans PromQL (demande du 13/12) **[Fait, à valider]**
+## 216. Choisir des machines sur un grand parc, Modifier partout, inhibitions sans PromQL (demande du 13/12) **[Fait, validé le 23/12]**
 
 Demande : « d'autres pages pourraient être améliorées comme celle-ci ? Il
 faut que ce soit possible sur un grand parc pour choisir les machines ».
@@ -14574,7 +14574,7 @@ Réponse : « 1 tout / 2 fais comme tu veux / 3 le mieux ».
   inconnue). `notif` : `TestViserInhibition`.
 - `go test ./...`, `make verif`, gosec ; démo dans Chromium.
 
-## 217. Schéma réseau : VPS, VM sous leur hôte, débits, ponts internes (retour du 13/12) **[Fait, à valider]**
+## 217. Schéma réseau : VPS, VM sous leur hôte, débits, ponts internes (retour du 13/12) **[Fait, validé le 23/12]**
 
 Retour de l'utilisateur, captures à l'appui :
 - VPS marqués « HORS SITE » dans la vue logique, alors que la vue
@@ -14717,7 +14717,7 @@ requêtes gardé, avant → après) :
   serveur : 2 requêtes de plus, en cache.
 - `go test ./...`, `make verif`, gosec ; rendu vérifié dans Chromium.
 
-## 218. Switch UniFi sous un « Switch non géré », alertes prises en charge comptées (retour du 13/12) **[Fait, à valider]**
+## 218. Switch UniFi sous un « Switch non géré », alertes prises en charge comptées (retour du 13/12) **[Fait, validé le 23/12]**
 
 Retour de l'utilisateur :
 - dans le schéma réseau, le switch UniFi apparaît comme un switch non géré ;
@@ -14781,7 +14781,7 @@ Retour de l'utilisateur :
   toutes prises en charge : zéro).
 - `go test ./...`, `make verif`.
 
-## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, à essayer (§ 219.11) ; lot 2 fait le 14/12, à valider (§ 219.12) ; lot 3 fait le 14/12, à valider (§ 219.13) ; lot 4 fait le 14/12, à valider (§ 219.14) ; pages rangées le 14/12, à valider (§ 219.15) ; page Requêtes HTTP le 14/12, à valider (§ 219.16) ; huit améliorations le 14/12, à valider (§ 219.17)]**
+## 219. Trafic web en direct et historique : nginx, Traefik, Caddy, Apache, HAProxy, Nginx Proxy Manager (demande du 13/12) **[Lot 1 fait le 13/12, validé le 23/12 (§ 219.11) ; lot 2 fait le 14/12, validé le 23/12 (§ 219.12) ; lot 3 fait le 14/12, validé le 23/12 (§ 219.13) ; lot 4 fait le 14/12, validé le 23/12 (§ 219.14) ; pages rangées le 14/12, validé le 23/12 (§ 219.15) ; page Requêtes HTTP le 14/12, validé le 23/12 (§ 219.16) ; huit améliorations le 14/12, validé le 23/12 (§ 219.17)]**
 
 Demande : « une vue en temps réel du trafic nginx, Traefik et autres ».
 Réponses du 13/12 : le maximum de cas (hôte et Docker), **tous les
@@ -15667,7 +15667,7 @@ Captures navigateur (bureau, téléphone) : filtre sans rechargement
 (lignes gardées, adresse mise à jour), barre repliée, carte Bloquer,
 vue 24 h, règle pré-remplie, p95 par site ; pas de débordement.
 
-## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, à valider]**
+## 220. Conteneurs en boucle d'une même panne : une seule alerte, sur la cause (demande du 14/12) **[Fait le 14/12, validé le 23/12]**
 
 Incident du 14/12 (hôte « mail », mailcow) : la LAPI CrowdSec distante ne
 répondait plus ; `crowdsec` plantait au démarrage (« while initializing
@@ -15777,7 +15777,7 @@ coupé, boucle de dépendances), format, base et audit, page
 gardé), agent (`TestDependancesCompose`), `BenchmarkRegrouper`. Contrôle :
 les tests a et b échouent si le regroupement est coupé.
 
-## 221. Interface plus fluide, compteurs du menu à jour (demande du 15/12) **[Fait le 15/12, à valider]**
+## 221. Interface plus fluide, compteurs du menu à jour (demande du 15/12) **[Fait le 15/12, validé le 23/12]**
 
 Demande : « optimiser des choses pour rendre plus rapide / fluide
 mirador » ; « le menu de gauche ne se rafraîchit pas automatiquement
@@ -15861,7 +15861,7 @@ Essai dans Chromium : pastille créée, changée, retirée après 30 s ;
 aucune lecture onglet caché ; lecture au retour ; arrêt après 401 ;
 fondu actif ; aucune erreur de script.
 
-## 222. Règles d'alerte plus légères, coût de chaque règle (demande du 15/12) **[Fait le 15/12, à valider]**
+## 222. Règles d'alerte plus légères, coût de chaque règle (demande du 15/12) **[Fait le 15/12, validé le 23/12]**
 
 Mesure du VPS (carte « Temps de calcul », 15/12) : **5,6 % d'un cœur**
 (objectif 5 %), dont ramasse-miettes 2,5 %, règles d'alerte 2,2 %,
@@ -15934,7 +15934,7 @@ importées et de mirador : AgentMuet et `lag(` jamais ralenties),
 `TestClesTraduites`, `TestBancAlertes`. Page vue dans Chromium : bloc
 affiché, aucune erreur de script.
 
-## 223. « Site web silencieux » sur un site peu visité (retour du 15/12) **[Fait le 15/12, à valider]**
+## 223. « Site web silencieux » sur un site peu visité (retour du 15/12) **[Fait le 15/12, validé le 23/12]**
 
 Retour (capture Telegram du 15/12) : « Site web silencieux » pour
 Pulseheberg-paris (proxy) à 17:39 puis 18:34, résolu 15 min et 5 min
@@ -15986,7 +15986,7 @@ toujours vu), `TestCorrectionTraficWebSilence` (règle de la 0.9.0
 corrigée une fois ; description de l'utilisateur gardée ; expression de
 l'utilisateur gardée avec ses textes ; « 22 requêtes »).
 
-## 224. Design général et alertes : seize améliorations (demande du 16/12) **[Fait le 16/12, à valider]**
+## 224. Design général et alertes : seize améliorations (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
 
 Demande : « Quelles améliorations au design en général ? aux alertes ? »,
 puis « Fais tout ». Plus : « “prochain contrôle dans 24 s” ajoute du
@@ -16149,7 +16149,7 @@ Serveur et accès, Inventaire), puis les pages du groupe ouvert.
 `TestGroupesLisibles`, `TestPageAlerte224` ; captures de la démo
 (ordinateur et téléphone).
 
-## 225. Ombres légères (demande du 16/12) **[Fait le 16/12, à valider]**
+## 225. Ombres légères (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
 
 Maquette (3 intensités : aucune, légère, marquée) ; choix de
 l'utilisateur : **légère**.
@@ -16178,7 +16178,7 @@ d'arrière-plan, pas d'animation continue).
 ### 225.3 Menaces
 Aucune (feuille de style seulement).
 
-## 226. Design : douze retouches (demande du 16/12) **[Fait le 16/12, à valider]**
+## 226. Design : douze retouches (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
 
 Liste proposée après les ombres (§ 225), « Fais tout ».
 
@@ -16264,7 +16264,7 @@ va bien »), `TestDensite226` (enregistrement, page, valeur refusée),
 `TestConstruireMenu` (groupe Réseau, Configuration à 61, sous-entrées,
 groupe vide sans titre), `TestFilAriane` mis à jour.
 
-## 227. Navigation et cohérence (demande du 16/12) **[Fait le 16/12, à valider]**
+## 227. Navigation et cohérence (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
 
 Audit de 110 pages de la démo, puis « Fais tout », dans l'ordre demandé :
 incohérences 1, 2 et 7, navigation 1 et 2, puis le reste.
@@ -16372,7 +16372,7 @@ les machines exclues), `TestPageAlerte224` mis à jour,
 `TestScriptMiradorParties`. Démo : retour arrière, J/K, « g a »,
 `/items?filtre=pve` (65 → 9 lignes, gardé au rechargement).
 
-## 228. Suppression d'une machine : tout nettoyer (demande du 16/12) **[Fait le 16/12, à valider]**
+## 228. Suppression d'une machine : tout nettoyer (demande du 16/12) **[Fait le 16/12, validé le 23/12]**
 
 Question : « Quand on supprime une machine, tout est bien supprimé ?
 Logs ? Métriques ? » Réponse : non ; « fais les quatre, laisse le choix
@@ -16900,7 +16900,7 @@ Tests : `TestEpingle`, `TestSeau`, `TestLireListeBornee`, `TestRolesWeb`,
 (renommer, supprimer, transactions, clients du collecteur) inchangées et
 vertes.
 
-## 231. Deux retours du 17/12 : « prochain contrôle dans 13 s », temps de calcul après mise à jour **[À valider]**
+## 231. Deux retours du 17/12 : « prochain contrôle dans 13 s », temps de calcul après mise à jour **[Validé le 23/12]**
 
 ### 231.1 « Prochain contrôle dans 13 s » juste après « Vérifier »
 
@@ -16942,7 +16942,7 @@ plus entre deux évaluations, une demande par minute et par machine).
 Tests : `TestReveilRepousseProchainControle`,
 `TestSanteTempsDeCalculApresDemarrage` ; suites existantes vertes.
 
-## 232. Revue des bugs du 17/12 (toutes les parties) **[À valider]**
+## 232. Revue des bugs du 17/12 (toutes les parties) **[Validé le 23/12]**
 
 Relecture complète en six parties (agent, collecteur, alertes et
 notifications, interface Go, interface JS, reste du serveur), sans
@@ -17105,7 +17105,7 @@ Non corrigé, noté : `TestSauvegardeRestauration` (paquet server) a
 sans la correction de la sauvegarde ; il passe 5 fois sur 5 seul. À
 surveiller.
 
-## 233. Onglet « Mises à jour système » sous Machines (demande du 17/12) **[À valider]**
+## 233. Onglet « Mises à jour système » sous Machines (demande du 17/12) **[Validé le 23/12]**
 
 Demande : un onglet sous Machines pour les mises à jour. L'onglet
 « Mises à jour des agents » existait déjà ; ajout d'un onglet pour les
@@ -17214,7 +17214,7 @@ Tests : `TestTour`, `TestTourListeIllisible`, `TestRattrapageBorne`,
 `TestPageMajSysteme`, `TestPageMajSystemeGrandParc`,
 `TestCommandesMajSysteme`, `TestTexteAttente`.
 
-## 234. Coloration des logs (demande du 17/12) **[À valider]**
+## 234. Coloration des logs (demande du 17/12) **[Validé le 23/12]**
 
 Demande : de la coloration dans les logs. Maquettes du 17/12 : palette
 « discrète » (A) ou « vive » (B). Choix de l'utilisateur : **B**, et plus
@@ -17302,7 +17302,7 @@ Tests : `TestColorerFormats`, `TestColorerTexteQuelconque`,
 `TestJSONJoli`, `TestPageLogsColoration`, `TestColorer`,
 `TestInterfaceDeBoutEnBout` (échappement).
 
-## 235. Écran mural amélioré (demande du 17/12) **[À valider]**
+## 235. Écran mural amélioré (demande du 17/12) **[Validé le 23/12]**
 
 Demande : « améliorer la vue écran mural ». Défauts relevés sur la
 version du 16/11 (§ 31, § 37.3), captures de la démo à l'appui :
@@ -17453,7 +17453,7 @@ Tests : `TestEcranMuralMuette`, `TestEcranMuralParSite`,
 `TestEcranMuralAlertesTuiles`, `TestBarreInfinie`, `TestComparerNaturel`,
 `TestGourmandsChaleurMur`, `TestMurPrisesEnCharge`, `TestMenuEcranMural`.
 
-## 236. Page « Sauvegardes » : toutes les sauvegardes, quelle que soit la source (demande du 17/12) **[Fait le 17/12, à valider — détail en 236.8]**
+## 236. Page « Sauvegardes » : toutes les sauvegardes, quelle que soit la source (demande du 17/12) **[Fait le 17/12, validé le 23/12 — détail en 236.8]**
 
 Demande : « un menu sauvegarde pour gérer toutes les sauvegardes peu
 importe les sources », « compatible avec le maximum d'outils ». Réponses
@@ -17646,7 +17646,7 @@ Menaces ajoutées : nouveaux paramètres bornés ; `/log` ne dit que
 réservée (un agent ne peut pas l'envoyer) ; 2FA pour créer une
 sauvegarde et exclure une machine ; retour limité à `/backups`.
 
-### 236.9 Retours du 17/12 (après la 0.14.0) **[Fait, à valider]**
+### 236.9 Retours du 17/12 (après la 0.14.0) **[Fait, validé le 23/12]**
 
 - **Module désactivable**, comme Trafic web : Réglages › Interface ›
   Modules › « Sauvegardes », coché d'office (la page ne fait que relire
@@ -17689,7 +17689,7 @@ lecture de plus du même fichier `datastore.cfg` (≤ 256 Kio) toutes les
 15 min. Menaces : rien de nouveau (clé de configuration posée par le
 serveur seul, jamais saisie ; lecture seule d'un fichier déjà lu).
 
-### 236.10 Améliorations choisies le 17/12 **[Fait, à valider]**
+### 236.10 Améliorations choisies le 17/12 **[Fait, validé le 23/12]**
 
 Trois idées retenues par l'utilisateur (« Vérif. et GC PBS rangés,
 Dernière copie par VM, Rapport hebdo »), publiées ensemble.
@@ -17748,7 +17748,7 @@ les alertes. Réglage modifiable par un administrateur seulement (jeton
 CSRF, sans secret, pas de code 2FA, comme le résumé). Pas de nouvelle
 entrée réseau ni de nouvelle donnée stockée hormis le réglage.
 
-## 237. Temps de calcul : ramasse-miettes mesuré, règles lentes relues moins souvent (retour du 18/12) **[Fait le 18/12, à valider]**
+## 237. Temps de calcul : ramasse-miettes mesuré, règles lentes relues moins souvent (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
 
 Mesure du VPS (carte « Temps de calcul », 18/12, 0.15.0, en marche depuis
 10 h 50) : **5,5 % d'un cœur sur 1 h hors interface** (objectif 5 %).
@@ -17843,7 +17843,7 @@ qui décide ou non, GOGC éteint), `TestSanteRamasseMiettes` (chiffres,
 deux phrases, ligne absente sans séries), `TestClesTraduites`, métriques
 internes écrites (`services_attendus_test.go`).
 
-## 238. Sauvegardes : vérification des datastores S3, CT supprimé, sauvegardes manuelles (retours du 18/12) **[Fait le 18/12, à valider]**
+## 238. Sauvegardes : vérification des datastores S3, CT supprimé, sauvegardes manuelles (retours du 18/12) **[Fait le 18/12, validé le 23/12]**
 
 ### 238.1 Vérification et nettoyage vides sur les datastores S3
 - Retour : « Stockage des sauvegardes », colonnes Vérification et
@@ -17928,7 +17928,7 @@ délai dépassé, délai invalide refusé, Retirer), `TestInviteSupprime`,
 `TestClesTraduites`. Page vue dans Chromium : trois sections, aucune
 erreur de script.
 
-## 239. Serveur tué par manque de mémoire avec GOMEMLIMIT à 260 Mio ; « 1.315 processus » (retour du 18/12) **[Fait le 18/12, à valider]**
+## 239. Serveur tué par manque de mémoire avec GOMEMLIMIT à 260 Mio ; « 1.315 processus » (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
 
 ### 239.1 Ce qui s'est passé
 - Essai conseillé au § 237 : `GOMEMLIMIT` de 230 à 260 Mio, `mem_limit`
@@ -17993,7 +17993,7 @@ sous 300 : à regarder, « au plus 230,0 Mo », anglais ; 230 Mio : OK),
 corrigé, celui de l'utilisateur gardé, « 1 processus »). `TestMemoireGo`
 rendu indépendant de l'ordre des tests (nettoyage forcé avant lecture).
 
-## 240. Temps de calcul mesuré sur la 0.16.1 ; phrase du ramasse-miettes (retour du 18/12) **[Fait le 18/12, à valider]**
+## 240. Temps de calcul mesuré sur la 0.16.1 ; phrase du ramasse-miettes (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
 
 ### 240.1 Mesure chez l'utilisateur
 0.16.1, `GOMEMLIMIT` 230 Mio, `GOGC` 50, `mem_limit` 300m, 1 h 10 après
@@ -18037,7 +18037,7 @@ Aucune entrée nouvelle ; texte seul.
 300 Mio → nouvelle phrase ; 512 Mio → ancienne phrase ; limite inconnue →
 ancienne phrase ; traduction anglaise présente.
 
-## 241. Schéma physique : « switch non géré » inventé devant une VM nommée autrement (retour du 18/12) **[Fait le 18/12, à valider]**
+## 241. Schéma physique : « switch non géré » inventé devant une VM nommée autrement (retour du 18/12) **[Fait le 18/12, validé le 23/12]**
 
 ### 241.1 Ce qui s'est passé
 - Capture du schéma (site OUS) : deux « Switch non géré » déduits, sur
@@ -18110,7 +18110,7 @@ géré, avec les MAC aucun, VM avec agent et VM sans agent sous l'hôte,
 onglet Hébergement), `TestMachinesParMac` (MAC en double, deux machines,
 MAC de l'hôte).
 
-## 242. Trafic web : carte du monde des requêtes par pays, historique et direct (demandes du 18/12) **[Fait le 18/12, à valider]**
+## 242. Trafic web : carte du monde des requêtes par pays, historique et direct (demandes du 18/12) **[Fait le 18/12, validé le 23/12]**
 
 ### 242.1 Historique (périodes 15 min à 7 j)
 - Carte « D'où viennent les requêtes » au-dessus des classements. Même
@@ -18189,7 +18189,7 @@ privée et codes invalides écartés, noms anglais), `TestTraficWebClassements`
 vos serveurs au pays réglé). Rendu vérifié dans Chromium (clair, sombre,
 direct avec flux simulé).
 
-## 243. Page Sondes : tableau qui dépasse de la carte (retour du 19/12) **[Fait le 19/12, à valider]**
+## 243. Page Sondes : tableau qui dépasse de la carte (retour du 19/12) **[Fait le 19/12, validé le 23/12]**
 
 ### 243.1 Constat
 - Trois boutons sur une seule ligne (« ↻ Vérifier maintenant », « Modifier »,
@@ -18223,7 +18223,7 @@ direct avec flux simulé).
 - Coût : quelques règles CSS ; rien côté serveur ni agent.
 - Menaces : aucune nouvelle (pas de donnée, pas de route, CSP inchangée).
 
-## 244. Sondes : relecture du 19/12 (bugs et améliorations) **[Fait le 19/12, à valider]**
+## 244. Sondes : relecture du 19/12 (bugs et améliorations) **[Fait le 19/12, validé le 23/12]**
 
 Demande : « Fais tout » (liste du 19/12 : 4 bugs, 6 améliorations).
 
@@ -18325,7 +18325,7 @@ Demande : « Fais tout » (liste du 19/12 : 4 bugs, 6 améliorations).
 - Les règles SondeEnEchec, SondeLente et SondeCertificatBientotExpire sont
   corrigées au démarrage si elles n'ont pas été modifiées.
 
-## 245. Revue du 19/12 hors sondes : Agent muet, intervalle de collecte, « Ouvrir », redémarrage, sauvegarde, traduction **[Fait le 19/12, à valider]**
+## 245. Revue du 19/12 hors sondes : Agent muet, intervalle de collecte, « Ouvrir », redémarrage, sauvegarde, traduction **[Fait le 19/12, validé le 23/12]**
 
 Relecture du moteur d'alertes, de l'agent et du collecteur (demande du
 19/12 : « Quel améliorations/bug vois-tu ailleurs ? », puis « Fais tout et
@@ -18429,7 +18429,7 @@ expression régulière, échec de la requête annexe), `TestRestaurerIndicateurs
   Sauvegardes pour qu'elle soit gardée dans le fuseau (sinon UTC comme
   avant).
 
-## 246. Trafic web en direct : mémoire allouée chaque seconde (retour du 19/12) **[Fait le 19/12, à valider]**
+## 246. Trafic web en direct : mémoire allouée chaque seconde (retour du 19/12) **[Fait le 19/12, validé le 23/12]**
 
 ### 246.1 Mesure chez l'utilisateur
 Page Santé, page « Trafic web » en direct ouverte pendant l'heure :
@@ -18497,7 +18497,7 @@ rien n'est partagé entre deux comptes.
 `TestEnvoyerFluxFormat` (format des événements inchangé, HTML échappé),
 tests existants des pages Trafic web et Requêtes, `-race` sur ces tests.
 
-## 247. Logs : mieux voir ceux de Docker et du système (demande du 19/12) **[Fait le 19/12, à valider]**
+## 247. Logs : mieux voir ceux de Docker et du système (demande du 19/12) **[Fait le 19/12, validé le 23/12]**
 
 ### 247.1 Constat
 - Le filtre Source (`job`) était caché dans « Plus de filtres » : rien
@@ -18563,7 +18563,7 @@ tests existants des pages Trafic web et Requêtes, `-race` sur ces tests.
   posés avec `textContent` en direct ; gabarit échappé.
 
 
-## 248. Huit améliorations visuelles et fonctionnelles (demande du 20/12) **[Fait le 20/12, à valider]**
+## 248. Huit améliorations visuelles et fonctionnelles (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : « Quelles améliorations visuelles et fonctionnelles on pourrait
 apporter ? », puis « Fais tout ». Sur 12 idées, 5 existaient déjà
@@ -18714,7 +18714,7 @@ la semaine, paquets de sécurité ouverts pendant l'alerte) : écartées. Les
   - adresses des routeurs affichées telles quelles (lecture seule, pas de
     nom demandé au DNS : rien de plus envoyé dehors).
 
-## 249. Design : douze retouches (demande du 20/12) **[Fait le 20/12, à valider]**
+## 249. Design : douze retouches (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : « Regarde si on peut améliorer le design de l'interface », puis
 « Fais tout » sur la liste proposée (11 retouches + un défaut des sondes).
@@ -18821,7 +18821,7 @@ liens dans une phrase restent soulignés (lisibles sans la couleur).
 `TestRetouches249` (titre de la fiche, filtres des Machines, cases à zéro,
 règles CSS) ; suites existantes vertes (`go test ./internal/server/...`).
 
-## 250. Design : huit retouches de plus + « à valider » (demande du 20/12) **[Fait le 20/12, à valider]**
+## 250. Design : huit retouches de plus + « à valider » (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 8
 propositions. Pendant le travail : « je ne trouve pas facilement ce qu'il
@@ -18907,7 +18907,7 @@ soulignés au survol.
 `#surveillance-modeles`) ; `TestRetouches249` et suites existantes vertes
 (`go test ./internal/server/... ./internal/i18n/`, `go vet`).
 
-## 251. Design : neuf retouches, 3e série (demande du 20/12) **[Fait le 20/12, à valider]**
+## 251. Design : neuf retouches, 3e série (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 9
 propositions (pages pas encore revues : Tâches, Applications, fiche d'un
@@ -18979,7 +18979,7 @@ suivant) ; l'aide d'une case reste collée à sa case.
 en-tête des Logs, règles CSS et script) ; suites existantes vertes
 (`go test ./internal/server/... ./internal/i18n/`, `go vet`).
 
-## 252. Design : huit retouches, 4e série (demande du 20/12) **[Fait le 20/12, à valider]**
+## 252. Design : huit retouches, 4e série (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : « Tu vois d'autres choses ? », puis « Fais tout » sur les 8
 propositions.
@@ -19045,7 +19045,7 @@ coloré, « détectées », recherche IPAM, règles CSS des pastilles) ; suites
 existantes vertes (`go test ./internal/server/... ./internal/i18n/`,
 `go vet`).
 
-## 253. Apparences au choix : Ardoise, Sobre, Éditorial (demande du 20/12) **[Fait le 20/12, à valider]**
+## 253. Apparences au choix : Ardoise, Sobre, Éditorial (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : après les maquettes (styles « sobre et précis », « éditorial »,
 et un style inspiré de crowdsec-web-ui), « comme thème à choisir et trouve
@@ -19116,7 +19116,7 @@ inconnue refusée, retour à Classique, règles CSS présentes),
 `TestContrastesApparences` ; suites existantes vertes
 (`go test ./internal/server/... ./internal/i18n/`, `go vet`).
 
-## 254. Schéma réseau plus lisible (demande du 20/12) **[Fait le 20/12, à valider]**
+## 254. Schéma réseau plus lisible (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : « pour les schémas réseau regarde ce que tu peux améliorer en te
 basant sur https://github.com/levi-xy/vantage », puis « fais 1 à 8 / tout
@@ -19229,7 +19229,7 @@ colorait en rouge tous les appareils sans machine du schéma (switch ou
 borne vus par LLDP). Ces alertes sont maintenant ignorées pour la couleur
 des boîtes ; elles restent comptées dans la page Alertes.
 
-## 255. Schéma réseau : dix retouches de lisibilité (demande du 20/12) **[Fait le 20/12, à valider]**
+## 255. Schéma réseau : dix retouches de lisibilité (demande du 20/12) **[Fait le 20/12, validé le 23/12]**
 
 Demande : « Tu vois d'autres choses ? » puis « Fais tout » : les dix
 points relevés en vérifiant le § 254 sur la démo.
@@ -19324,7 +19324,7 @@ mesures ne disparaissent plus au bout de 5 minutes.
 lien « nommer », façade cliquable, câble choisi, exports draw.io et GraphML,
 avis du collecteur muet), `TestSchemaSiteDeduit` ; suites existantes vertes.
 
-## 256. Intégrations : catalogue et webhooks entrants **[À valider]**
+## 256. Intégrations : catalogue et webhooks entrants **[Validé le 23/12]**
 
 Demande : « un système d'intégration pour les modules et/ou d'autres
 choses ». Choix de l'utilisateur : réservé à l'administrateur, catalogue
@@ -19431,7 +19431,7 @@ fermeture par Bearer, nouveau jeton, 403 désactivé, suppression),
 recherche, masquer), `TestSeriesIntegrations`, `TestMesureIntegrations` ;
 `TestClesTraduites` (anglais) ; suites existantes vertes.
 
-## 257. Veeam Backup & Replication et Commvault lus par leur API **[À valider]**
+## 257. Veeam Backup & Replication et Commvault lus par leur API **[Validé le 23/12]**
 
 Demande : « Veeam et Commvault c'est pas pour les webhooks mais pour les
 intégrer comme PBS ». Lus nativement, par le collecteur (modèle des hôtes
@@ -19522,7 +19522,7 @@ détaché) ; `TestSauvegardesAPIInterface` (ajout, port 9419, mot de passe
 jamais affiché, épinglage, page Sauvegardes, Stockage, Intégrations,
 retrait), `TestTextesMotifsSauvAPI` ; règles comptées ; suites vertes.
 
-## 258. Thèmes et page Intégrations améliorés (demande du 21/12) **[À valider]**
+## 258. Thèmes et page Intégrations améliorés (demande du 21/12) **[Validé le 23/12]**
 
 Demande : « Améliore les différents thèmes. Améliore la page
 intégration. » Défauts relevés sur des captures des 4 apparences, en jour,
@@ -19642,7 +19642,7 @@ dans Chromium sur la démo : « telegr » → Telegram seul, « proxmox » → 3
 entière ; clic au milieu d'une carte → sa page ; cacher puis remontrer ;
 aucune erreur JavaScript.
 
-## 259. Intégrations : fonctions en plus (demande du 21/12) **[À valider]**
+## 259. Intégrations : fonctions en plus (demande du 21/12) **[Validé le 23/12]**
 
 Demande : « Et au niveau fonctionnel sur la page intégration ? ». Choix
 de l'utilisateur parmi les propositions : « Qui prévient ? », bouton
@@ -21800,7 +21800,7 @@ Retour : un ping du réseau local affiche « OK · 0 ms ».
 - **Coût, menaces** : aucun.
 - **Tests** : `TestSondesRetour1912` (ping à 0,31 ms), `TestTexteSondeAnglais`.
 
-## 300. Sondes et tâches : étiquettes décalées sur ordinateur (capture du 23/12) **[À valider]**
+## 300. Sondes et tâches : étiquettes décalées sur ordinateur (capture du 23/12) **[Validé le 23/12]**
 
 Retour : page Sondes, les étiquettes de la colonne « État » (« OK · 2,9 ms »,
 « Code 200 ») ne sont pas alignées avec le texte du dessous.
@@ -21817,7 +21817,7 @@ Retour : page Sondes, les étiquettes de la colonne « État » (« OK · 2,9 ms
   hors d'un `@media`. Pages Sondes et Tâches mesurées dans les sept
   apparences, jour et nuit.
 
-## 301. Fiche d'une sonde : courbe interactive (capture du 23/12) **[À valider]**
+## 301. Fiche d'une sonde : courbe interactive (capture du 23/12) **[Validé le 23/12]**
 
 Retour : « Temps de réponse d'une sonde, on ne peut pas interagir sur le
 graphe ».
