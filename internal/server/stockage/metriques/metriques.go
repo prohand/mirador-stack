@@ -140,6 +140,11 @@ func ouvrirBase(dossier string, retention time.Duration, maxOctets int64, retard
 	// Encodage XOR2 des points : −9 % de disque mesuré (§ 16.8), même CPU et
 	// mêmes temps de lecture. Les blocs déjà écrits en XOR restent lisibles.
 	o.FloatChunkEncoding = chunkenc.EncXOR2
+	// Tampons de Prometheus prévus pour des millions de séries, gardés en
+	// mémoire par chacune des deux bases : ramenés à notre taille
+	// (−26 Mo mesurés, SPEC § 285). Rien ne change sur le disque.
+	o.StripeSize = 1024                    // défaut 16384 ; puissance de 2
+	o.HeadChunksWriteBufferSize = 64 << 10 // défaut 4 Mio ; 64 Kio : le minimum accepté
 	if rechargement > 0 {
 		o.BlockReloadInterval = rechargement
 	}
@@ -203,6 +208,11 @@ func (m *Moteur) Reglages() Reglages {
 // fait pas échouer le lot. Seule une erreur de la base elle-même est renvoyée.
 func (m *Moteur) Ecrire(ctx context.Context, series []stockage.Serie) error {
 	app := m.brut.Appender(ctx)
+	// Série déjà connue de la base (presque toujours) : retrouvée par ses
+	// étiquettes sans les recopier. tmp est réécrit à chaque série : ne jamais
+	// le donner à Append, la base garderait un texte qui change ensuite.
+	connues, _ := app.(storage.GetRef)
+	var tmp labels.Labels
 	var b labels.ScratchBuilder
 	var ok, rejetes uint64
 	for i := range series {
@@ -212,8 +222,15 @@ func (m *Moteur) Ecrire(ctx context.Context, series []stockage.Serie) error {
 			b.Add(l.Nom, l.Valeur)
 		}
 		b.Sort()
-		lset := b.Labels()
+		var lset labels.Labels
 		var ref storage.SeriesRef
+		if connues != nil {
+			b.Overwrite(&tmp)
+			ref, lset = connues.GetRef(tmp, tmp.Hash())
+		}
+		if ref == 0 {
+			lset = b.Labels() // série nouvelle : vraie copie, gardée par la base
+		}
 		for _, p := range s.Points {
 			r, err := app.Append(ref, lset, p.T, p.V)
 			switch {

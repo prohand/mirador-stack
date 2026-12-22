@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
+	"slices"
+	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/klauspost/compress/snappy"
@@ -72,6 +74,11 @@ func (lim LimitesDecodage) etiquettesTropGrosses(octets int) bool {
 	return lim.MaxEtiquettesSerie > 0 && octets > lim.MaxEtiquettesSerie
 }
 
+// tamponsBruts : tampons de décompression réutilisés d'une requête à l'autre
+// (SPEC § 285). Aucun texte rendu ne doit pointer dedans : l'interneur les
+// recopie tous. Chacun fait au plus MaxDecompresse octets.
+var tamponsBruts = sync.Pool{New: func() any { return new([]byte) }}
+
 // DecoderRemoteWrite décode un WriteRequest Prometheus (remote write 1.0,
 // protobuf compressé en snappy). Seuls les champs utiles sont lus ; les autres
 // (exemplaires, histogrammes, métadonnées) sont sautés.
@@ -87,7 +94,12 @@ func DecoderRemoteWrite(corps []byte, lim LimitesDecodage) (series []stockage.Se
 	if n > lim.MaxDecompresse {
 		return nil, 0, fmt.Errorf("%w : %d octets décompressés (max %d)", ErrTropGros, n, lim.MaxDecompresse)
 	}
-	brut, err := snappy.Decode(make([]byte, n), corps)
+	tampon := tamponsBruts.Get().(*[]byte)
+	defer tamponsBruts.Put(tampon)
+	if cap(*tampon) < n {
+		*tampon = make([]byte, n)
+	}
+	brut, err := snappy.Decode((*tampon)[:n], corps)
 	if err != nil {
 		return nil, 0, fmt.Errorf("%w : snappy : %v", ErrFormat, err)
 	}
@@ -97,7 +109,8 @@ func DecoderRemoteWrite(corps []byte, lim LimitesDecodage) (series []stockage.Se
 // decoderWriteRequest : message WriteRequest { repeated TimeSeries timeseries = 1; }
 func decoderWriteRequest(b []byte, lim LimitesDecodage) ([]stockage.Serie, int, error) {
 	l := lecteur{b: b}
-	var series []stockage.Serie
+	// Une série prend 80 octets ou plus : place prévue d'un coup, bornée.
+	series := make([]stockage.Serie, 0, min(len(b)/80+1, lim.MaxSeries))
 	ignorees, points := 0, 0
 	textes := make(interneur, 256)
 	for !l.fini() {
@@ -208,7 +221,7 @@ func (in interneur) texte(b []byte) string {
 // labelsValides trie les étiquettes et vérifie : noms conformes, pas de
 // doublon, __name__ présent et conforme, pas d'autre nom réservé (« __… »).
 func labelsValides(s *stockage.Serie) bool {
-	sort.Slice(s.Labels, func(i, j int) bool { return s.Labels[i].Nom < s.Labels[j].Nom })
+	slices.SortFunc(s.Labels, func(a, b stockage.Label) int { return strings.Compare(a.Nom, b.Nom) })
 	nomTrouve := false
 	for i, lb := range s.Labels {
 		if i > 0 && s.Labels[i-1].Nom == lb.Nom {

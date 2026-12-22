@@ -8,7 +8,8 @@ package stockage
 
 import (
 	"context"
-	"sort"
+	"slices"
+	"strings"
 	"sync"
 )
 
@@ -48,7 +49,7 @@ func (s *Serie) Remplacer(nom, valeur string) {
 		}
 	}
 	s.Labels = append(s.Labels, Label{nom, valeur})
-	sort.Slice(s.Labels, func(i, j int) bool { return s.Labels[i].Nom < s.Labels[j].Nom })
+	slices.SortFunc(s.Labels, func(a, b Label) int { return strings.Compare(a.Nom, b.Nom) })
 }
 
 // Ligne : une ligne de log. Champs : étiquettes (host, job, unit, level…).

@@ -21259,3 +21259,52 @@ trop courte, si le matériel manque, ou si tout va bien.
 `TestGraphesVides` (chaque raison, 0/0, courbe pleine, pages, anglais),
 `TestGraphesVidesPerimetre`. Démo sur ordinateur et téléphone, sans erreur
 JavaScript ni débordement.
+
+## 285. Revue complète du code du 22/12 (bugs et optimisation) **[À valider]**
+
+Demande : « corrige tous les bugs et optimise le code ». Tout le code a été
+relu (serveur, agent et collecteurs, interface, scripts du navigateur,
+performances). Chaque point a été vérifié dans le code avant d'être corrigé.
+
+### 285.1 Alertes, notifications, déploiements
+- Un canal en panne : les copies vers le téléphone partent une seule fois,
+  pas à chaque nouvel essai.
+- Machine ajoutée à « sauf » pendant une alerte « muette » : l'alerte se ferme.
+- Après un redémarrage du serveur, plus de message en double : site
+  injoignable, escalade, condensé, conteneurs regroupés.
+- L'échec d'une ancienne version ne bloque plus le déploiement en cours.
+- Après une coupure, l'agent envoie d'abord les mesures récentes, puis
+  rattrape ; le rattrapage ne fait plus passer la machine pour « à jour ».
+
+### 285.2 Agent et collecteurs
+- Copie de la base ratée pendant une mise à jour du serveur : le morceau est
+  effacé, il ne passe plus pour une bonne copie.
+- Plusieurs disques derrière une carte RAID : un nom par disque.
+- Certificats : fichier suivi par son numéro sur le disque, un lien
+  symbolique ne le compte plus deux fois.
+- Événements Docker : repris depuis la coupure, 15 minutes au plus.
+- Baux Kea avec commentaire lus ; tâche datée dans le futur ignorée.
+
+### 285.3 Interface
+- Compte limité à un site ou à un groupe : ni nom d'une autre machine
+  (bandeau, raison d'un silence, cause), ni lien vers une page refusée.
+- Machine renommée : disponibilité et historique gardent l'ancien nom.
+- Machine muette : inventaire et échéances gardent le dernier relevé.
+- Logs « − exclure » : les lignes sans ce champ ne disparaissent plus ;
+  « Charger plus ancien » ne saute plus de lignes.
+- Modification d'une tâche écrite dans l'Audit.
+
+### 285.4 Navigateur
+- Graphique vide une fois : il ne revenait jamais sans recharger la page. Il
+  est redemandé toutes les 5 minutes si sa section est ouverte.
+- Une demande ratée n'efface plus la courbe déjà affichée.
+- « Modifier la vue » ou saisie pendant un rechargement : la page ne se fige
+  plus et la saisie reste.
+- Logs en direct : 1 000 lignes gardées à l'écran, sinon la page ralentissait.
+- Serveur gelé : les demandes de fond s'arrêtent après 15 à 60 secondes ; le
+  bandeau « Affichage figé » s'affiche enfin.
+- Session finie : retour à la même page après la connexion.
+- Requêtes web : heure de mirador, pas celle du navigateur.
+- Téléphone : trois menus sortaient de l'écran (Exporter, Affichage, Importer).
+- Tri de « Muette depuis 2 h » et « à l'instant » par durée ; double clic sur
+  « Copier » ; thème changé pendant un zoom.
