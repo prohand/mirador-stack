@@ -3449,7 +3449,8 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
    ni bandeaux, ni boutons et formulaires d'action. Fond blanc et couleurs du
    thème clair même la nuit ; tableaux en entier (pas de défilement). */
 @media print {
-  :root, :root:not([data-theme="clair"]), :root[data-theme="sombre"] {
+  /* « :root » répété : plus fort que les couleurs des apparences, même la nuit (SPEC § 293). */
+  :root:root:root:root {
     --fond: #FFFFFF; --carte: #FFFFFF; --survol: #F3F3F5; --entete-table: #F5F5F7;
     --texte: #000000; --doux: #333338; --pale: #55555C; --bord: #CCCCD2; --bord-doux: #E0E0E5; --champ: #FFFFFF; --bord-champ: #BBBBC2; --bord-saisie: #8A8A91;
     --accent: #1F3FAE; --accent-texte: #1F3FAE; --accent-fond: #EEF2FF;
@@ -3465,13 +3466,39 @@ details.bloc-mirador > summary.entete-mirador h2 { flex: none; min-width: 0; }
   .lire-suite, .outils-courbe, .comparer-tout, button:not(th > button), .bouton, label.code, input[type="search"],
   form.enligne, form.en-ligne, [data-copier], form[method="get" i]:not(:has(table)) { display: none !important; }
   /* Choix de vue ou de période : seul le choix en cours reste écrit. */
-  .segment a:not(.actif), .segment button:not(.actif) { display: none !important; }
+  .segment a:not(.actif), .segment button:not(.actif), .segment:not(:has(a.actif)) { display: none !important; }
+  /* Actions inutiles sur le papier, cadre des filtres resté vide (SPEC § 293). */
+  .modifier-tache, .ct-logs, .bp-courbe, .btn-erreur, .pastille.propose, .pied-app, .ipam-nom, .ecm-bas > a,
+  .ipam-note-reseau, .ipam-note-reseau + form, .detail-audit:not([open]), .collecte-form:not([open]),
+  .carte:has(> form[method="get" i]:only-child) { display: none !important; }
+  /* Barres, jauges, points d'état : dessinés avec leur fond, que le navigateur n'imprime pas sans le demander. */
+  main :is(i, .jauge, .budget, .point, .bp-cle, .ruche .h, .ipam-grille > *, .ipam-legende b, .table-chaleur td),
+  main ::before, main ::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Valeur réglable (objectif de disponibilité, note) : écrite comme un simple texte. */
+  form.objectif-dispo { display: inline !important; }
+  .objectif-dispo input, .ipam-note input { border: 0; background: none; padding: 0; min-height: 0; font: inherit; color: inherit; }
+  .objectif-dispo input { width: 3.2em; text-align: right; }
+  input::placeholder { color: transparent; }
   .carte { box-shadow: none; }
   .carte.plein-ecran { position: static; inset: auto; }
   body.avec-plein-ecran::before { display: none; }
   /* Tableaux : en entier, titres répétés en haut de chaque page. */
   .defile { overflow: visible !important; }
   table { width: 100%; }
+  /* Tableaux larges : resserrés pour tenir dans la page (SPEC § 293). */
+  main .defile > table { font-size: 11px; }
+  html main .defile > table > * > tr > :is(th, td) { padding: 5px; }
+  html main .defile > table :is(td, th, .sans-coupure:not(code), .pastille, .mem-ct) { white-space: normal; min-width: 0; }
+  html main .defile > table :is(td.nombre, .ipam-occ) { white-space: nowrap; }
+  html main .table-audit .diff-audit div { overflow-wrap: anywhere; max-width: 400px; }
+  th button::after { display: none !important; }   /* flèches de tri */
+  main .defile > table td > .barres-jours { display: flex; flex-wrap: nowrap; }
+  html main .barres-jours i { width: 3px; }
+  html main .budget { width: 50px; }
+  html main .cpu-ct .etincelle, html main .mem-ct .jauge { width: 56px; }
+  html main .tab-ct td:first-child, html main .tab-ct th:first-child { min-width: 136px !important; }
+  html main .ipam-occ { min-width: 0 !important; width: 76px; }
+  html main .ipam-occ .jauge { min-width: 0 !important; }
   thead { display: table-header-group; }
   tr, img { break-inside: avoid; }
   .aide-repliee { display: block !important; -webkit-line-clamp: none; overflow: visible; }
@@ -5412,6 +5439,15 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .entete-carte > .pastille { white-space: normal; border-radius: 10px; }
   .ipam-reseaux small.sans-coupure { white-space: normal; }
 }
+/* Nom de machine long, sur téléphone : il passe à la ligne au lieu d'être coupé (SPEC § 293). */
+@media (max-width: 640px) {
+  .table-elements .lien-elt { white-space: normal; overflow-wrap: anywhere; }
+  .apps-proposees .puces { min-width: 0; max-width: 100%; }
+  .apps-proposees .pastille, .apercu-puces a.pastille { white-space: normal; overflow-wrap: anywhere; max-width: 100%; border-radius: 14px; }
+  .apps-proposees .pastille > :first-child { flex: none; }
+}
+/* Clavier : cadre à la couleur du texte du menu, visible sur tous les fonds de menu (SPEC § 293). */
+.barre :is(.groupe-bascule, .deplier-sous, .replier):focus-visible { outline-color: var(--menu-texte); }
 /* Très petit téléphone (320 px) : plus rien ne dépasse à droite. */
 @media (max-width: 380px) {
   form.ligne > button { white-space: normal; }

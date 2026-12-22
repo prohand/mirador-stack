@@ -35,6 +35,31 @@
   });
 })();
 
+// --- Impression : toujours en couleurs de jour (SPEC § 293) -----------------------
+// Un thème de nuit donnait des textes gris clair sur papier blanc. Le thème
+// passe au jour le temps d'imprimer (courbes redessinées), puis revient. Le
+// choix du compte ne change pas.
+(function () {
+  var racine = document.documentElement;
+  var avant = null;     // thème à remettre
+  var enCours = false;
+  function poser(theme) {
+    if (theme === null) { racine.removeAttribute("data-theme"); } else { racine.setAttribute("data-theme", theme); }
+    document.dispatchEvent(new CustomEvent("mirador:theme", { detail: theme || "auto" }));
+  }
+  window.addEventListener("beforeprint", function () {
+    if (enCours) { return; }
+    enCours = true;
+    avant = racine.getAttribute("data-theme");
+    poser("clair");
+  });
+  window.addEventListener("afterprint", function () {
+    if (!enCours) { return; }
+    enCours = false;
+    poser(avant);
+  });
+})();
+
 // Réglages du certificat : seuls les champs du fournisseur DNS choisi sont
 // montrés et envoyés (les autres sont désactivés).
 document.addEventListener("change", function (e) {

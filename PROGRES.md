@@ -4446,6 +4446,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : feuille de style 98,5 → 98,8 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
+## Impression, noms longs, clavier (SPEC § 293) **[À valider]**
+
+- Impression et PDF : couleurs de jour depuis tous les thèmes, barres et
+  objectifs visibles, tableaux entiers. Noms de machine longs sur téléphone.
+- Mesuré : feuille de style 98,8 → 99,7 Ko compressés ; RAM, CPU et
+  disque inchangés, rien côté agent.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
