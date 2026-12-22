@@ -22,25 +22,31 @@
     var el = zone.querySelectorAll(f.sel)[f.rang];
     if (el && el.focus) { el.focus({ preventScroll: true }); }
   }
-  function recharger(z) {
-    if (document.hidden || z.enCours) { return; }
-    // Pas de rechargement pendant une saisie ou un menu ouvert dans la zone
-    // (filtre et colonnes de la vue d'ensemble) : il reviendra au tour suivant.
+  // occupe : saisie, menu ouvert (filtre et colonnes de la vue d'ensemble)
+  // ou « Modifier la vue » dans la zone : pas de rechargement, il reviendra
+  // au tour suivant.
+  function occupe(z) {
     var actif = document.activeElement;
-    if ((actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || z.el.querySelector(MENUS_OUVERTS) || z.el.matches(".edition-accueil") || z.el.querySelector(".edition-accueil")) { return; }
+    return !!(actif && z.el.contains(actif) && actif.matches("input, select, textarea")) || !!z.el.querySelector(MENUS_OUVERTS) ||
+      z.el.matches(".edition-accueil") || !!z.el.querySelector(".edition-accueil");
+  }
+  function recharger(z) {
+    if (document.hidden || z.enCours || occupe(z)) { return; }
     z.enCours = true;
     z.dernier = Date.now();
-    fetch(z.url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
+    fetch(z.url, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", signal: delaiFetch(20) })
       .then(function (r) {
-        if (r.status === 401) { window.location = "/login"; return null; }
+        // Session finie (401) : le contenu reste, le haut de la page le dit
+        // avec le lien pour revenir ici (SPEC § 282).
         return r.ok ? r.text() : null;
       })
       .then(function (html) {
         // Rien de changé : on ne touche à rien (ni focus, ni menus, ni
         // défilement d'un tableau) — SPEC § 182 (revue de l'interface du 10/12).
         if (html === null || html === z.html) { return; }
-        // Un menu a pu s'ouvrir pendant la requête : on garde l'ancien contenu.
-        if (z.el.querySelector(MENUS_OUVERTS)) { return; }
+        // Menu, saisie ou « Modifier la vue » commencés pendant la requête :
+        // l'ancien contenu reste (revue du 22/12 : la page se figeait).
+        if (occupe(z)) { return; }
         var ouverts = etatDetails(z.el), focus = cleFocus(z.el);
         // Le fragment vient du serveur (échappé par html/template) ; la CSP
         // interdit de toute façon les scripts qu'il pourrait contenir.
@@ -176,7 +182,7 @@
     if (enCours || fini || document.hidden) { return; }
     enCours = true;
     dernier = Date.now();
-    fetch("/fragments/menu", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store" })
+    fetch("/fragments/menu", { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store", signal: delaiFetch(15) })
       .then(function (r) {
         // Session finie (inactivité) : plus rien ; la page reste telle
         // quelle, la prochaine action mène à la connexion.
@@ -247,7 +253,7 @@
     fetch(f.getAttribute("action"), { method: "POST", body: new URLSearchParams(new FormData(f)), credentials: "same-origin",
       headers: { "X-CSRF": csrf, "X-Requested-With": "mirador" } })
       .then(function (r) {
-        if (r.status === 401) { window.location = "/login"; return null; }
+        if (r.status === 401) { versConnexion(); return null; }
         // Réponse qui n'est pas celle de mirador (proxy devant, jeton refusé,
         // page d'erreur) : la cause est dite, au lieu de « connexion ? ».
         var type = r.headers.get("Content-Type") || "";

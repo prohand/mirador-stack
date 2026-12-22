@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"net/url"
-	"regexp"
 	"strings"
 
 	"mirador-stack/internal/server/notif"
@@ -52,21 +51,33 @@ func ouverteLimite(adresse string) bool {
 	return false
 }
 
-// reLien : balise <a … href="/…">.
-var reLien = regexp.MustCompile(`(<a\b[^>]*?\s)href="(/[^"]*)"`)
-
 // fermerLiens : dans une page rendue pour un compte limité, un lien vers une
 // page refusée devient du texte (onglets et boutons : cachés par la feuille
 // de style). Un seul endroit, plutôt qu'une condition par lien dans les
 // gabarits. Coût : une lecture de la page, pour ces comptes seulement.
 func fermerLiens(page []byte) []byte {
-	return reLien.ReplaceAllFunc(page, func(b []byte) []byte {
-		m := reLien.FindSubmatch(b)
-		if ouverteLimite(strings.ReplaceAll(string(m[2]), "&amp;", "&")) {
-			return b
+	const debut = `href="`
+	out := make([]byte, 0, len(page))
+	for {
+		i := bytes.Index(page, []byte(debut+"/"))
+		if i < 0 {
+			return append(out, page...)
 		}
-		return append(bytes.Clone(m[1]), "data-ferme"...)
-	})
+		fin := bytes.IndexByte(page[i+len(debut):], '"')
+		if fin < 0 {
+			return append(out, page...)
+		}
+		fin += i + len(debut)
+		// Seulement les liens <a> : ni feuille de style ni icône.
+		balise := page[max(0, bytes.LastIndexByte(page[:i], '<')):i]
+		lien := bytes.HasPrefix(balise, []byte("<a ")) || bytes.HasPrefix(balise, []byte("<a\n"))
+		if lien && !ouverteLimite(strings.ReplaceAll(string(page[i+len(debut):fin]), "&amp;", "&")) {
+			out = append(append(out, page[:i]...), "data-ferme"...)
+		} else {
+			out = append(out, page[:fin+1]...)
+		}
+		page = page[fin+1:]
+	}
 }
 
 // sitesInjoignables : sites muets en entier ; pour un compte limité, ses

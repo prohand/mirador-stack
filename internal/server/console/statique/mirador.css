@@ -5311,3 +5311,16 @@ p.vide > .raison-vide { margin-top: 4px; }
    onglet ou bouton = caché. */
 a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
 .onglets a[data-ferme], .segment a[data-ferme], a.bouton[data-ferme], .menu-actions a[data-ferme] { display: none; }
+
+/* Menus qui sortaient de l'écran du téléphone (SPEC § 285) : « Exporter » du
+   schéma, « Affichage » des logs, « Importer » des tableaux. */
+@media (max-width: 899px) {
+  .menu-action-boite { max-width: calc(100vw - 32px); box-sizing: border-box; }
+  .menu-action-boite input[type=file] { max-width: 100%; }
+  .sr-menu-export .menu-action-boite { left: auto; right: 0; }
+}
+@media (max-width: 700px) {
+  .logs-barre-vue { position: relative; }
+  .logs-barre-vue .logs-affichage { position: static; }
+  .logs-barre-vue .logs-affichage[open] > .logs-menu-boite { left: 0; right: 0; top: 100%; max-width: 100%; box-sizing: border-box; }
+}

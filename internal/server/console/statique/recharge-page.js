@@ -71,7 +71,9 @@
       return;
     }
     enCours = true;
-    fetch(location.href, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store" })
+    fetch(location.href, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", cache: "no-store",
+      // Serveur gelé : abandon après 20 s, puis nouvel essai (SPEC § 285).
+      signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined })
       .then(function (r) {
         // 401 : session expirée (l'en-tête X-Requested-With évite la
         // redirection vers la page de connexion).

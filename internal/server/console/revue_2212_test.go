@@ -340,3 +340,28 @@ func TestSourdinePermise(t *testing.T) {
 		}
 	}
 }
+
+// Navigateur (revue du 22/12, SPEC § 285) : une session finie ne perd plus
+// la page (retour après connexion), et les demandes de fond ont un délai.
+func TestScriptsDelaiEtRetour(t *testing.T) {
+	fichiers, err := filepath.Glob("statique/js/*.js")
+	if err != nil || len(fichiers) == 0 {
+		t.Fatalf("scripts introuvables : %v", err)
+	}
+	fichiers = append(fichiers, "statique/graphes.js", "statique/recharge-page.js", "statique/push.js")
+	for _, f := range fichiers {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), `window.location = "/login";`) {
+			t.Errorf("%s : connexion sans retour à la page (versConnexion)", f)
+		}
+	}
+	for f, n := range map[string]int{"statique/js/03-auto-refresh.js": 2, "statique/graphes.js": 1, "statique/recharge-page.js": 1} {
+		b, _ := os.ReadFile(f)
+		if strings.Count(string(b), "signal: ") < n {
+			t.Errorf("%s : demande de fond sans délai", f)
+		}
+	}
+}

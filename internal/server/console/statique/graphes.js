@@ -208,6 +208,14 @@ var mettre = function (t) {
     var carte = el.closest(".carte");
     if (carte && carte.closest("[data-regrouper-vides]")) { carte.classList.toggle("panneau-vide", vide); regrouperVides(); }
   }
+  // videARevoir : courbe vide, donc cachée (« Pas de données sur la
+  // période ») : redemandée toutes les 5 min si sa section est ouverte.
+  // Cachée, elle n'est plus jamais « proche de l'écran » : elle ne revenait
+  // qu'en rechargeant la page (revue du 22/12, SPEC § 285).
+  function videARevoir(el) {
+    var carte = el.closest(".panneau-vide"), zone = carte && carte.closest("[data-regrouper-vides]"), d = carte && carte.closest("details");
+    return !!zone && zone.offsetParent !== null && (!d || d.open) && Date.now() - (el.videLe || 0) >= 295000;
+  }
 
   // Âge des données (SPEC § 31) : pastille dans le titre de la carte,
   // verte « il y a 25 s », orange au-delà de 5 minutes.
@@ -497,7 +505,7 @@ var mettre = function (t) {
     // perdrait ; double-clic pour revenir.
     if (document.hidden || el.enCours || el.zoom) { return; }
     // Loin de l'écran : rien à demander (voir « proches » ci-dessus).
-    if (proches && !el.proche) { return; }
+    if (proches && !el.proche && !videARevoir(el)) { return; }
     el.enCours = true;
     // data-courbe="apercu" : données déjà dans la page (aperçu de l'éditeur
     // de tableaux, panneau pas encore enregistré), dans data-json.
@@ -514,15 +522,21 @@ var mettre = function (t) {
     var direct = source === "apercu" || (dansPage !== null && !el.comparer);
     var donneesPretes = direct
       ? Promise.resolve(JSON.parse(dansPage || "{}"))
-      : fetch(source, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
+      : fetch(source, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin", signal: delaiFetch(60) })
         .then(function (r) {
-          if (r.status === 401) { window.location = "/login"; return null; }
+          // Session finie : la courbe reste, le haut de la page le dit avec
+          // le lien pour revenir ici (SPEC § 282).
+          if (r.status === 401) { return null; }
           return r.json();
         });
     donneesPretes
       .then(function (d) {
         if (!d) { return; }
         if (!d.series || d.series.length === 0) {
+          // Lecture ratée (délai, trop de demandes) : la courbe déjà là
+          // reste ; pas « vide » pour autant, elle est redemandée.
+          if (d.erreur && el.u) { return; }
+          el.videLe = Date.now();
           if (el.u) { el.u.destroy(); el.u = null; }
           el.textContent = d.erreur || T("Aucune donnée sur la période");
           // Pourquoi (SPEC § 284) : écrit par le serveur, dans la langue de la page.
@@ -532,7 +546,7 @@ var mettre = function (t) {
             el.appendChild(raison);
           }
           el.classList.add("vide");
-          marquerVide(el, true);
+          marquerVide(el, !d.erreur);
           return;
         }
         el.classList.remove("vide");
@@ -675,7 +689,8 @@ var mettre = function (t) {
           el.appendChild(p);
         }
       })
-      .catch(function () { el.textContent = T("données indisponibles"); })
+      // Une seule demande ratée n'efface pas la courbe : son âge le dit.
+      .catch(function () { if (!el.u) { el.textContent = T("données indisponibles"); } })
       .finally(function () { el.enCours = false; });
   }
 
@@ -795,7 +810,11 @@ var mettre = function (t) {
     });
   });
   // Thème changé (sélecteur du menu) : courbes redessinées aux nouvelles couleurs.
-  document.addEventListener("mirador:theme", tout);
+  // Celle qu'on a zoomée aussi (le zoom est remis au dessin), sinon ses axes
+  // restaient aux couleurs de l'ancien thème, illisibles.
+  document.addEventListener("mirador:theme", function () {
+    document.querySelectorAll("[data-courbe]").forEach(function (el) { var z = el.zoom; el.zoom = false; dessiner(el); el.zoom = z; });
+  });
   if (typeof ResizeObserver !== "undefined") {
     var ro = new ResizeObserver(function (entrees) {
       entrees.forEach(function (e) {
