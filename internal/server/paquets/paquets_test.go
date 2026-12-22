@@ -50,6 +50,10 @@ func nouvellesMetriques(t *testing.T) *metriques {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 10 jours écrits d'un coup : sans ça, le rangement en blocs démarre
+	// pendant la lecture, et le tout premier peut la faire rater (hasard vu
+	// dans les contrôles GitHub le 22/12).
+	db.DisableCompactions()
 	t.Cleanup(func() { db.Close() })
 	return &metriques{t, db}
 }
@@ -181,11 +185,15 @@ func TestTour(t *testing.T) {
 type fauxLecteur struct {
 	paquets []alertes.Echantillon
 	appels  int
+	panne   bool // historique illisible
 }
 
 func (f *fauxLecteur) Instant(_ context.Context, expr string, _ time.Time) ([]alertes.Echantillon, error) {
 	f.appels++
 	debut := `max by (instance, package, from, security) (last_over_time(apt_upgrade_package`
+	if f.panne && strings.Contains(expr, "min_over_time") {
+		return nil, errors.New("lecture ratée")
+	}
 	if !strings.HasPrefix(expr, debut) {
 		return nil, nil
 	}
@@ -317,5 +325,27 @@ func TestTourGrandParc(t *testing.T) {
 	l, err := Lire(ctx, db, "")
 	if err != nil || len(l) != 11*200 {
 		t.Errorf("%d paquets suivis, attendu %d (%v)", len(l), 11*200, err)
+	}
+}
+
+// Historique illisible : la machine attend le tour suivant plutôt que de
+// garder une fausse date ; après 3 ratés de suite, datée « à l'instant ».
+func TestHistoriqueRate(t *testing.T) {
+	ctx := context.Background()
+	db := baseTest(t)
+	f := &fauxLecteur{panne: true, paquets: []alertes.Echantillon{
+		{Etiquettes: labels.FromStrings("instance", "web1", "package", "tzdata", "from", "1", "security", "0"), Valeur: 1}}}
+	s := &Suivi{DB: db, Lecteur: f, Machines: func(context.Context) ([]string, error) { return []string{"web1"}, nil }}
+	t0 := time.Unix(1_797_000_000, 0)
+	for tour, attendu := range []int{0, 0, 1} {
+		if err := s.Tour(ctx, t0.Add(time.Duration(tour)*Periode)); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(lire(t, db, "web1")); n != attendu {
+			t.Fatalf("tour %d : %d paquet(s) noté(s), attendu %d", tour+1, n, attendu)
+		}
+	}
+	if len(s.rates) != 0 {
+		t.Errorf("compteur gardé : %v", s.rates)
 	}
 }

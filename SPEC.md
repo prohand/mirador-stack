@@ -21124,3 +21124,13 @@ n'est plus lue, et elle cache la prochaine panne de la même règle.
 `TestAlertesOubliees`, `TestAlertesLongues` (ordre, prise en charge, alerte
 récente, vue d'ensemble, résumé, règle supprimée). Démo : ordinateur et
 téléphone, aucune erreur JavaScript.
+
+### 281.5 Au passage : date des paquets en attente (§ 233)
+- Trouvé en cherchant un échec au hasard de `TestTour` dans les contrôles
+  GitHub : le test écrit 10 jours de mesures d'un coup, et le rangement en
+  blocs de la base de mesures démarrait pendant la lecture. Rangement coupé
+  dans ce test ; un serveur qui reçoit des mesures en continu n'est pas dans
+  ce cas.
+- Vrai défaut derrière : une lecture ratée de l'historique donnait « à
+  l'instant » pour toujours. La machine est maintenant relue au tour suivant
+  (10 min), 3 essais au plus. `TestHistoriqueRate`.
