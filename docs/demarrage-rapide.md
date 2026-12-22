@@ -25,6 +25,8 @@ Autres installations :
 git clone https://github.com/prohand/mirador-stack.git
 cd mirador-stack/deploy/demarrage-rapide
 cp .env.exemple .env
+nano .env
+nano server.conf
 ```
 
 Dans `.env` :

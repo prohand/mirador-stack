@@ -21684,3 +21684,26 @@ contraste élevé de Windows.
 
 ### 294.5 Tests
 `TestRucheToutesLargeurs`, `TestTabletteEtContraste`.
+
+## 295. Documentation : port des agents, démarrage rapide (demande du 22/12) **[À valider]**
+
+Demande : relecture des textes du site de présentation, puis « oui corrige
+tout ». Le site est généré depuis `docs/` : ces points se corrigent ici.
+
+### 295.1 Ce qui change
+- **Adresse des agents** : les exemples (Linux, Windows, FreeBSD, MSI, Ansible)
+  donnaient `https://mirador.example.org`, alors que l'installation du démarrage
+  rapide reçoit les agents sur le **port 9440**. Exemples corrigés, et une note
+  dit quelle adresse donner : avec le port, ou le nom réservé aux agents
+  derrière un proxy inverse. La commande affichée par mirador était déjà bonne.
+- **Démarrage rapide** (documentation et README) : `nano .env` ajouté. Sans lui,
+  la version de l'image restait `X.Y.Z` et le conteneur ne démarrait pas.
+- **Administration du serveur** : le titre disait « en attendant l'interface
+  web », qui existe depuis l'étape 5. Devient « en ligne de commande ».
+
+### 295.2 Coût, menaces
+- Coût : aucun, seulement des textes. Menaces : aucune.
+- Non touché : les commentaires en tête des scripts d'installation.
+
+### 295.3 Tests
+Tests existants de la documentation et de l'aide ; pages du site régénérées.

@@ -18,8 +18,8 @@ installation command, then on the FreeBSD machine, **as root** (sh or csh),
 paste the FreeBSD command shown. It looks like:
 
 ```sh
-curl -fsSL https://mirador.example.org/api/agent/v1/install/freebsd -o mirador-agent-install-freebsd.sh
-env MIRADOR_JETON=mirador_enrol_… sh mirador-agent-install-freebsd.sh --serveur https://mirador.example.org
+curl -fsSL https://mirador.example.org:9440/api/agent/v1/install/freebsd -o mirador-agent-install-freebsd.sh
+env MIRADOR_JETON=mirador_enrol_… sh mirador-agent-install-freebsd.sh --serveur https://mirador.example.org:9440
 ```
 
 Then approve the machine in *Machines › Pending approval*.

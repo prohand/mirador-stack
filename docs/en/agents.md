@@ -17,6 +17,14 @@ server. Français : [../agents.md](../agents.md).
 The token is single-use and expires (1 h, 24 h or 7 days). It is shown only
 once. For many machines, see [Mass installation](#mass-installation).
 
+Address to give to the agents (the command shown by mirador already has the
+right one):
+
+- [quick start](quickstart.md) setup: your name **with port 9440**,
+  e.g. `https://mirador.example.org:9440`;
+- behind a [reverse proxy](reverse-proxy.md): the name kept for the agents, without a
+  port, e.g. `https://agents.mirador.example.org`.
+
 The machine's token is **changed automatically every 90 days**: the agent
 receives the new one, saves it and restarts; the old one stays valid for
 24 h after the first send with the new one. Nothing to do (a "token
@@ -30,8 +38,8 @@ Fedora, openSUSE, Arch… CPUs: amd64, arm64 and **armv7** (Raspberry Pi on a
 32-bit system).
 
 ```sh
-curl -fsSL https://mirador.example.org/api/agent/v1/install -o mirador-agent-install.sh
-MIRADOR_JETON=mirador_enrol_… bash mirador-agent-install.sh --serveur https://mirador.example.org
+curl -fsSL https://mirador.example.org:9440/api/agent/v1/install -o mirador-agent-install.sh
+MIRADOR_JETON=mirador_enrol_… bash mirador-agent-install.sh --serveur https://mirador.example.org:9440
 ```
 
 Useful options (full list: header of the script):
@@ -111,7 +119,7 @@ the releases page (`mirador-agent-VERSION-windows-amd64.msi`).
 **Intune or msiexec** (silent):
 
 ```bat
-msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.org JETON=mirador_enrol_…
+msiexec /i mirador-agent-windows-amd64.msi /qn SERVEUR=https://mirador.example.org:9440 JETON=mirador_enrol_…
 ```
 
 Properties: `SERVEUR` (server), `JETON` (token), `NOM` (name), `SITE`,
@@ -124,7 +132,7 @@ the msiexec log.
 interface shows its content):
 
 ```ini
-MIRADOR_SERVEUR=https://mirador.example.org
+MIRADOR_SERVEUR=https://mirador.example.org:9440
 MIRADOR_JETON=mirador_enrol_…
 ```
 
@@ -159,8 +167,8 @@ The same deployment token works for all machines:
 ```yaml
 - name: Install mirador-agent
   ansible.builtin.shell: |
-    curl -fsSL https://mirador.example.org/api/agent/v1/install -o /tmp/mirador-agent-install.sh
-    bash /tmp/mirador-agent-install.sh --serveur https://mirador.example.org
+    curl -fsSL https://mirador.example.org:9440/api/agent/v1/install -o /tmp/mirador-agent-install.sh
+    bash /tmp/mirador-agent-install.sh --serveur https://mirador.example.org:9440
   environment:
     MIRADOR_JETON: "{{ mirador_token }}"
   args:

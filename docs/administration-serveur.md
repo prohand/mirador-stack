@@ -1,4 +1,4 @@
-# Administration de mirador-server (en attendant l'interface web)
+# Administration de mirador-server en ligne de commande
 
 Toutes les commandes se lancent dans le conteneur (rien à installer) :
 
