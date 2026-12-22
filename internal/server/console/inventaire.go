@@ -46,6 +46,19 @@ var typesChassis = map[int]string{
 	1: "Autre", // machines virtuelles (QEMU, Proxmox) disent souvent « Other »
 }
 
+// nomMateriel : « fabricant modèle », sans répéter le fabricant quand le modèle
+// commence déjà par lui (« HP » + « HP EliteDesk 800 » : « HP EliteDesk 800 »).
+func nomMateriel(fabricant, modele string) string {
+	f, m := strings.TrimSpace(fabricant), strings.TrimSpace(modele)
+	if n := len(f); n > 0 && len(m) >= n && strings.EqualFold(m[:n], f) && (len(m) == n || m[n] == ' ') {
+		return m
+	}
+	return strings.TrimSpace(f + " " + m)
+}
+
+// Materiel : fabricant et modèle, pour l'affichage (l'export CSV garde les deux colonnes).
+func (i inventaireMachine) Materiel() string { return nomMateriel(i.Fabricant, i.Modele) }
+
 // metriquesInventaire : séries lues pour l'inventaire.
 const metriquesInventaire = `node_dmi_info|node_os_info|node_cpu_info|node_uname_info|node_memory_MemTotal_bytes`
 
@@ -60,7 +73,7 @@ func remplirInventaire(inv *inventaireMachine, e alertes.Echantillon, l i18n.Lan
 		if n, err := strconv.Atoi(et.Get("chassis_type")); err == nil && typesChassis[n] != "" {
 			inv.Type = i18n.T(l, typesChassis[n])
 		}
-		inv.CarteMere = strings.TrimSpace(et.Get("board_vendor") + " " + et.Get("board_name"))
+		inv.CarteMere = nomMateriel(et.Get("board_vendor"), et.Get("board_name"))
 		if inv.CarteMere == inv.Fabricant { // fabricant seul : rien de plus que la ligne au-dessus
 			inv.CarteMere = ""
 		}

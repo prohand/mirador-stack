@@ -1100,7 +1100,7 @@ func (c *Console) identiteL(ctx context.Context, m flotte.InfoMachine, ech []ale
 		case "node_uname_info":
 			id.Noyau = strings.TrimSpace(e.Etiquettes.Get("sysname") + " " + e.Etiquettes.Get("release"))
 		case "node_dmi_info":
-			id.Modele = strings.TrimSpace(e.Etiquettes.Get("sys_vendor") + " " + e.Etiquettes.Get("product_name"))
+			id.Modele = nomMateriel(e.Etiquettes.Get("sys_vendor"), e.Etiquettes.Get("product_name"))
 		case "node_memory_MemTotal_bytes":
 			id.Memoire = i18n.Valeur(l, tailleLisible(int64(e.Valeur)))
 		case "node_boot_time_seconds":

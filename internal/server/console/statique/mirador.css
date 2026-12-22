@@ -1231,6 +1231,7 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   .titre-page .actions { margin-left: 0; width: 100%; }
   .titre-machine { flex-wrap: wrap; } /* téléphone : bouton sous le bandeau, pleine largeur */
   .titre-page .actions > * { flex: 1 1 auto; justify-content: center; }
+  .titre-page .actions > .voisines { flex: none; margin-left: 0; } /* ‹ › au bord droit, le bouton prend le reste */
 }
 
 /* --- Téléphone : tableaux marqués data-cartes en cartes (mirador.js pose data-label) ---- */
@@ -3238,7 +3239,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .maj-ligne .maj-detail { flex: 1 1 260px; min-width: 0; }
 .maj-ligne form { display: flex; align-items: center; gap: 8px; margin: 0; }
 .maj-ligne > p { flex-basis: 100%; margin: 0; }
-.resume-vue .tuile b { font-size: 22px; }
+@media (min-width: 641px) { .resume-vue .tuile b { font-size: 22px; } } /* téléphone : pastilles de 15 px (SPEC § 224.6) */
 .graph-nav { margin: 0 0 14px; }
 .graph-quand { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .graph-quand .comparer-tout { margin-left: 0; }
@@ -4488,6 +4489,9 @@ form.pile > button.bouton-court { align-self: flex-start; }
 :root[data-apparence="ardoise"] th { background: var(--entete-table); color: var(--app-th); font-weight: 600; }
 :root[data-apparence="ardoise"] td { padding-top: 12px; padding-bottom: 12px; }
 :root[data-apparence="ardoise"] th, :root[data-apparence="ardoise"] td { border-color: var(--bord); }
+/* Carte de chaleur : lignes de 18 px, sans fond d'en-tête (SPEC § 288). */
+:root[data-apparence="ardoise"] .table-chaleur td { padding-top: 0; padding-bottom: 0; }
+:root[data-apparence="ardoise"] .table-chaleur th { background: none; font-weight: 400; }
 :root[data-apparence="ardoise"] .tuile-machine { border-radius: 6px; }
 :root[data-apparence="ardoise"] button, :root[data-apparence="ardoise"] a.bouton { border-radius: 6px; font-weight: 500; }
 :root[data-apparence="ardoise"] input, :root[data-apparence="ardoise"] select, :root[data-apparence="ardoise"] textarea { border-radius: 6px; }

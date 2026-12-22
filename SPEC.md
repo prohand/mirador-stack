@@ -21444,3 +21444,25 @@ prenait une ligne entière, même vide (« — ») : la page Disponibilité fais
   blocs ouverts ; quelques-unes en 320 px et en thème sombre.
 - Déjà là avant, laissé : sur un écran de 1280 px, ouvrir « Modifier » dans
   Sauvegardes fait dépasser la page de 9 px.
+
+## 288. Affichage sur téléphone : carte de chaleur et fiche machine (captures du 22/12) **[À valider]**
+
+- **Carte de chaleur** (« Processeur sur 24 h » de l'accueil, « Le parc sur
+  24 h ») : prise pour un tableau ordinaire, elle passait en cartes et ses
+  cases, vides, disparaissaient. Exclue par `js/14-phone.js`
+  (`.table-chaleur`), elle reste un tableau.
+- **Même carte, apparence Ardoise** : lignes de 18 px (42 avant) et noms sans
+  fond gris, sur ordinateur aussi.
+- **Pastilles de la fiche machine** : 15 px sur téléphone, comme ailleurs
+  (§ 224.6). La règle à 22 px du § 261 ne vaut plus que sur ordinateur.
+- **Boutons ‹ ›** : au bord droit, « Seuils d'alerte » prend le reste.
+- **Fabricant en double** (« HP HP EliteDesk ») : pas répété quand le modèle
+  commence déjà par lui (`nomMateriel` : fiche, inventaire, carte mère, carte
+  de gestion). L'export CSV garde ses deux colonnes.
+- **Version** : commit à 7 caractères (l'image Docker donne les 40), en bas
+  des pages, dans `-version` et au démarrage.
+
+Coût : trois règles de style, rien de mesurable côté serveur ni agent.
+Menaces : aucune donnée ni entrée nouvelle, mise en page seulement.
+Tests : `TestTelephone288`, `TestNomMateriel`, `TestComplete`. Démo : accueil
+et fiche machine en 320, 360, 390 et 1280 px, thème sombre et Ardoise.

@@ -29,7 +29,8 @@
 // l'on fait défiler de côté.
 //
 // Aussi, sans marque : tout tableau d'au moins 3 colonnes posé dans un cadre
-// à défilement (.defile), sauf les tableaux-formulaires, les matrices et
+// à défilement (.defile), sauf les tableaux-formulaires, les matrices, les
+// cartes de chaleur (leurs cases sont vides : elles disparaissaient) et
 // ceux marqués data-sans-cartes (audit d'affichage du 19/11 : sur téléphone,
 // ces tableaux écrasaient leurs colonnes).
 //
@@ -64,7 +65,7 @@
       c.querySelectorAll(":scope > br, :scope > .valeur-carte > br").forEach(function (b) { b.after(" "); });
     });
   }
-  var AUTO = ".defile > table:not([data-cartes]):not([data-sans-cartes]):not(.formulaire):not(.matrice):not(.logs-groupes)";
+  var AUTO = ".defile > table:not([data-cartes]):not([data-sans-cartes]):not(.formulaire):not(.matrice):not(.table-chaleur):not(.logs-groupes)";
   function etiqueter() {
     document.querySelectorAll(AUTO).forEach(function (t) {
       var tete = t.tHead && t.tHead.rows[0];
