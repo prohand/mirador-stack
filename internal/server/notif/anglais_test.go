@@ -48,7 +48,7 @@ func TestMessageAnglaisAlerte(t *testing.T) {
 	m := &Message{Le: t0.Add(26 * time.Hour), Type: TypeRappel, Actives: []alertes.Alerte{a}, Dependantes: 2}
 	o := Mise{HTML: true, Fuseau: time.UTC, Lien: "https://mirador.example.org", Langue: i18n.EN}
 	h := Texte(m, o)
-	for _, attendu := range []string{"🔁 <b>Reminder</b>: still ongoing", "<code>pc1</code> · since Nov 10 12:00 (1d 2h) · value 42",
+	for _, attendu := range []string{"🔁 <b>Reminder</b>: still ongoing", "<code>pc1</code> · since Nov 10 12:00 (26 h) · value 42",
 		"✔ acknowledged by alice", "(+ 2 muted alerts from dependent devices)", "https://mirador.example.org/alerts/7"} {
 		if !strings.Contains(h, attendu) {
 			t.Errorf("anglais : %q absent de :\n%s", attendu, h)
@@ -62,7 +62,7 @@ func TestMessageAnglaisAlerte(t *testing.T) {
 	// Le même message en français : inchangé.
 	o.Langue = ""
 	f := Texte(m, o)
-	for _, attendu := range []string{"🔁 <b>Rappel</b> : toujours en cours", "<code>pc1</code> · depuis 10/11 12:00 (1j 2h) · valeur 42",
+	for _, attendu := range []string{"🔁 <b>Rappel</b> : toujours en cours", "<code>pc1</code> · depuis 10/11 12:00 (26 h) · valeur 42",
 		"✔ acquittée par alice", "(+ 2 alerte(s) d&#39;équipements dépendants en sourdine)"} {
 		if !strings.Contains(f, attendu) {
 			t.Errorf("français : %q absent de :\n%s", attendu, f)
@@ -85,7 +85,7 @@ func TestMessageAnglaisResolu(t *testing.T) {
 	m := &Message{Le: a.Fin, Type: TypeResolution, Resolues: []alertes.Alerte{a}}
 	o := Mise{Fuseau: time.UTC, Langue: i18n.EN}
 	txt := Texte(m, o)
-	if !strings.Contains(txt, "✅ Resolved: ") || !strings.Contains(txt, "nas · ended Nov 10 14:00 (duration 2h 0m)") {
+	if !strings.Contains(txt, "✅ Resolved: ") || !strings.Contains(txt, "nas · ended Nov 10 14:00 (duration 2 h)") {
 		t.Errorf("anglais :\n%s", txt)
 	}
 	if strings.Contains(txt, "Résolu") || strings.Contains(txt, "fin ") || strings.Contains(txt, "durée") {
@@ -99,7 +99,7 @@ func TestMessageAnglaisResolu(t *testing.T) {
 	}
 	// Français inchangé.
 	o.Langue = i18n.FR
-	if fr := Texte(m, o); !strings.Contains(fr, "✅ Résolu : ") || !strings.Contains(fr, "nas · fin 10/11 14:00 (durée 2h 0m)") {
+	if fr := Texte(m, o); !strings.Contains(fr, "✅ Résolu : ") || !strings.Contains(fr, "nas · fin 10/11 14:00 (durée 2 h)") {
 		t.Errorf("français :\n%s", fr)
 	}
 }
@@ -122,7 +122,7 @@ func TestModeleDepartAnglais(t *testing.T) {
 	if ti := TitreModele(m, o); ti != "✅ mirador: 1 resolved" {
 		t.Errorf("titre : %q", ti)
 	}
-	if txt := Texte(m, o); !strings.Contains(txt, "ended Nov 10 12:00 (duration 14m)") {
+	if txt := Texte(m, o); !strings.Contains(txt, "ended Nov 10 12:00 (duration 14 min)") {
 		t.Errorf("texte :\n%s", txt)
 	}
 }

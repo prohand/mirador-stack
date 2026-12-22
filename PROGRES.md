@@ -4393,8 +4393,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À regarder sur le VPS après la prochaine version : ligne « Ramasse-miettes »
   de la page Santé, avant et après, serveur en marche depuis plus de 24 h.
 - Pas publié : la version en service reste la 0.22.1.
-- **Ensuite, une par une après validation, les points visuels** : une seule
-  écriture des durées, tableaux sur téléphone.
+- PR 204 fusionnée le 22/12.
+
+## Une seule écriture des durées (SPEC § 286) **[À valider]**
+
+- « 40 s », « 12 min », « 2 h 05 », « 3 j » partout : pages, messages,
+  courbes, comptes à rebours, boutons de période.
+- Mesuré : moins de 0,5 µs par durée, rien côté agent. Objectifs inchangés ✅.
+- **Ensuite, après validation** : tableaux sur téléphone, puis laisser le
+  design se poser.
 
 ## Prochaine étape
 

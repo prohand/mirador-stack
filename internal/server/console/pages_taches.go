@@ -250,20 +250,9 @@ func prochaineTexteL(l i18n.Langue, p, maintenant time.Time) string {
 	case p.IsZero():
 		return ""
 	case !p.Before(maintenant):
-		return i18n.Valeur(l, "dans "+dureeCourteTache(p.Sub(maintenant)))
+		return i18n.Valeur(l, "dans "+dureeLisible(p.Sub(maintenant)))
 	}
-	return i18n.Tf(l, "prévue il y a %s", i18n.Valeur(l, dureeCourteTache(maintenant.Sub(p))))
-}
-
-// dureeCourteTache : « 2 j », « 9 h », « 25 min ».
-func dureeCourteTache(d time.Duration) string {
-	switch {
-	case d >= 48*time.Hour:
-		return strconv.Itoa(int(d/(24*time.Hour))) + " j"
-	case d >= time.Hour:
-		return strconv.Itoa(int(d/time.Hour)) + " h"
-	}
-	return strconv.Itoa(max(1, int(d/time.Minute))) + " min"
+	return i18n.Tf(l, "prévue il y a %s", i18n.Valeur(l, dureeLisible(maintenant.Sub(p))))
 }
 
 // puceTache : info courte affichée sous une tâche.
@@ -492,7 +481,7 @@ func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 			Source: q.T(textesSources[t.Source]), Fin: t.Releve.Fin, Message: t.Releve.Message,
 			Description: descriptionTacheL(q.l, t.Source, t.Nom), Puces: pucesTacheL(q.l, t.Releve), Frise: friseTacheL(q.l, h)}
 		if d := taches.DureeHabituelle(h, time.Time{}); d > 0 {
-			l.Habituelle = q.V(taches.DureeTexte(d))
+			l.Habituelle = q.V(dureeLisible(d))
 		}
 		l.Prochaine, l.ProchaineEstimee = prochaineTache(t.Releve, t.Periode)
 		l.ProchaineTexte = prochaineTexteL(q.l, l.Prochaine, q.t)

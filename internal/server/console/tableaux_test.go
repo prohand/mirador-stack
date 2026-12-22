@@ -199,7 +199,7 @@ func TestRelectureTableaux(t *testing.T) {
 	if s := formater(1e10, "s", nil); strings.Contains(s, "-") || !strings.HasSuffix(s, " j") {
 		t.Errorf("1e10 s : %q", s)
 	}
-	if s := dureeLisible(-time.Hour); s != "-1 h 00" {
+	if s := dureeLisible(-time.Hour); s != "-1 h" {
 		t.Errorf("-1 h : %q", s)
 	}
 	d := 100000000

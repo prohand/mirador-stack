@@ -175,7 +175,7 @@ func TestBandePassanteDirectPage(t *testing.T) {
 		`href="/bandwidth?periode=15min&amp;vue=vm" class="">VM Proxmox</a>`, `href="/bandwidth?periode=15min&amp;vue=adresses" class="">Adresses IP</a>`,
 		`class="actif" aria-current="page">Machines</a>`,
 		// Bandeau (dans la ligne « Quand »), Pause, cartes, tableau.
-		"<strong data-bpd-titre>En direct</strong><span data-bpd-etat>9 machines suivies · chaque seconde · s'arrête dans 15 min 00 s</span>", "data-bpd-pause>Pause</button>",
+		"<strong data-bpd-titre>En direct</strong><span data-bpd-etat>9 machines suivies · chaque seconde · s'arrête dans 15 min</span>", "data-bpd-pause>Pause</button>",
 		"↓ Reçu", "↑ Envoyé", "En tête en ce moment", "60 dernières secondes", ">Part</th>",
 		"reçu (au-dessus)", "envoyé (en dessous)",
 		// Filtres : une recherche, les épinglées ; le site en haut, relié au formulaire.

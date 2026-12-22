@@ -9,7 +9,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 )
@@ -23,7 +25,7 @@ func TestGabaritVerifierAlertes(t *testing.T) {
 		Groupes: []groupeAlertes{{Titre: "gladys", Lien: "/machines/gladys", Gravites: []string{"critical"}, Alertes: []vueAlerte{
 			{resumeAlerte: resumeAlerte{ID: 7, Regle: "DockerConteneurArrete", Gravite: "critical", Machine: "gladys", Etat: "active", Depuis: 1},
 				Verif:    &vueVerif{Machine: "gladys", Possible: true},
-				Prochain: &prochainControle{Dans: 42, Tous: 60, Texte: texteDans(42)}},
+				Prochain: &prochainControle{Dans: 42, Tous: 60, Texte: durees.Precise(time.Duration(42) * time.Second)}},
 			{resumeAlerte: resumeAlerte{ID: 8, Regle: "DockerConteneurArrete", Gravite: "critical", Machine: "mqtt", Etat: "active", Depuis: 2},
 				Verif: &vueVerif{Machine: "mqtt", Possible: true, Etat: "attente"}},
 		}}}}
@@ -45,11 +47,7 @@ func TestGabaritVerifierAlertes(t *testing.T) {
 	if c := rendre(false); strings.Contains(c, "data-verifier-vite") || !strings.Contains(c, "prochain contrôle dans 42 s") {
 		t.Error("lecteur : bouton présent ou compte à rebours absent")
 	}
-	for s, attendu := range map[int]string{0: "0 s", 59: "59 s", 65: "1 min 05 s", 3600: "1 h 00"} {
-		if got := texteDans(s); got != attendu {
-			t.Errorf("texteDans(%d) = %q", s, got)
-		}
-	}
+
 	if !retourVerifierSur("/alerts?vue=machine&gravite=critical") || retourVerifierSur("/alertsX") {
 		t.Error("retour vers la page Alertes")
 	}

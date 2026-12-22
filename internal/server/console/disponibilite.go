@@ -6,12 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/notif"
@@ -114,19 +114,13 @@ func dureeDans(iv []intervalle, debut, fin int64) int64 {
 
 // dureeArret : « 0 », « 12 min », « 5 h 41 », « 2 j 3 h ».
 func dureeArret(s int64) string {
-	d := time.Duration(s) * time.Second
 	switch {
-	case d < time.Minute:
-		if s == 0 {
-			return "0"
-		}
-		return "moins d'1 min"
-	case d < time.Hour:
-		return fmt.Sprintf("%d min", int(d.Minutes()))
-	case d < 48*time.Hour:
-		return fmt.Sprintf("%d h %02d", int(d.Hours()), int(d.Minutes())%60)
+	case s == 0:
+		return "0"
+	case s < 60:
+		return "moins d'1 min" // les coupures sont mesurées à la minute
 	}
-	return fmt.Sprintf("%d j %d h", int(d.Hours())/24, int(d.Hours())%24)
+	return durees.Precise((time.Duration(s) * time.Second).Truncate(time.Minute))
 }
 
 // dureeArretL : dureeArret dans une langue (« 2 j 3 h » → « 2 d 3 h »).

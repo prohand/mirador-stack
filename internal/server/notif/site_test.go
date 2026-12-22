@@ -82,7 +82,7 @@ func TestSiteInjoignableUnSeulMessage(t *testing.T) {
 		t.Fatalf("un seul message de retour attendu : %+v", m)
 	}
 	texte = Texte(m[0], Mise{})
-	if !strings.Contains(texte, "Site maison de nouveau joignable") || !strings.Contains(texte, "Coupure de 31m") {
+	if !strings.Contains(texte, "Site maison de nouveau joignable") || !strings.Contains(texte, "Coupure de 31 min") {
 		t.Errorf("message de retour :\n%s", texte)
 	}
 	if len(b.g.deplacees) != 0 || len(b.g.groupes) != 0 {

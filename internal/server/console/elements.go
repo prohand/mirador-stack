@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/flotte"
@@ -148,7 +149,7 @@ func (c *Console) elementsDuParc(ctx context.Context, parc []ligneParc, t time.T
 			k := cleSonde(instanceDe(s), s.Nom)
 			e := element{Cle: "s:" + s.Nom, Nom: s.Nom, Sorte: sorteSonde + " " + s.Type, Classe: "mu", Etat: "Pas encore d'essai", Sous: "pas d'essai",
 				Lien: "/probes/" + url.PathEscape(s.Nom)}
-			ms := strconv.FormatFloat(lues["duree"][k].Valeur*1000, 'f', 0, 64) + " ms"
+			ms := durees.Mesure(lues["duree"][k].Valeur)
 			switch _, _, bilan := etatSondeLue(lues, s); bilan {
 			case bilanPause: // SPEC § 244
 				e.Etat, e.Sous = "En pause", "en pause"

@@ -34,7 +34,16 @@ var mettre = function (t) {
   var EN = document.documentElement.lang === "en";
   // dec : nombre écrit avec la virgule décimale (le point en anglais).
   function dec(t) { return EN ? t : t.replace(".", ","); }
-  var JOUR = EN ? " d" : " j";
+  // mesure : secondes écrites comme le serveur (durees.Mesure, SPEC § 286) :
+  // « 0,4 ms », « 45 ms », « 1,2 s », « 3 min 05 s », « 2 h 05 ».
+  function mesure(s) {
+    if (s < 0) { return "-" + mesure(-s); }
+    function dixieme(v) { return dec(v.toFixed(1).replace(/\.0$/, "")); }
+    if (s === 0) { return "0 s"; }
+    if (s < 0.00995) { return dixieme(s * 1000) + " ms"; }
+    if (s < 0.9995) { return (s * 1000).toFixed(0) + " ms"; }
+    return s < 9.95 ? dixieme(s) + " s" : dureePrecise(s);
+  }
   function echelle(v, base, suffixes, n) {
     var i = 0, s = v < 0 ? -1 : 1;
     v = Math.abs(v);
@@ -52,10 +61,7 @@ var mettre = function (t) {
       case "bps": return echelle(v, 1000, ["bit/s", "kbit/s", "Mbit/s", "Gbit/s"], 1);
       case "pps": return echelle(v, 1000, ["p/s", "kp/s", "Mp/s"], 1);
       case "s": case "dtdurations":
-        if (Math.abs(v) < 120) { return v.toFixed(0) + " s"; }
-        if (Math.abs(v) < 7200) { return (v / 60).toFixed(0) + " min"; }
-        if (Math.abs(v) < 172800) { return dec((v / 3600).toFixed(1)) + " h"; }
-        return (v / 86400).toFixed(0) + JOUR;
+        return mesure(v);
       case "ms": return v.toFixed(0) + " ms";
       case "celsius": return v.toFixed(0) + " °C";
       case "lignes/min": return echelle(v, 1000, ["", "k", "M"], v < 10 ? 1 : 0) + " " + T("lignes/min");
@@ -219,12 +225,6 @@ var mettre = function (t) {
 
   // Âge des données (SPEC § 31) : pastille dans le titre de la carte,
   // verte « il y a 25 s », orange au-delà de 5 minutes.
-  function texteAge(sec) {
-    if (sec < 60) { return Math.max(0, Math.round(sec)) + " s"; }
-    if (sec < 3600) { return Math.round(sec / 60) + " min"; }
-    if (sec < 172800) { return Math.round(sec / 3600) + " h"; }
-    return Math.round(sec / 86400) + JOUR;
-  }
   function majAge(el) {
     var carte = el.closest(".carte"), titre = carte && carte.querySelector("h2, h3");
     if (!titre) { return; }
@@ -235,7 +235,7 @@ var mettre = function (t) {
     if (!vieux && !el.ageSur) { if (p) { p.remove(); } return; }
     if (!p) { p = document.createElement("span"); titre.appendChild(p); }
     p.className = "age-donnees" + (vieux ? " age-vieux" : "");
-    p.textContent = mettre(vieux ? T("dernière donnée il y a %s") : T("il y a %s"), texteAge(age));
+    p.textContent = mettre(vieux ? T("dernière donnée il y a %s") : T("il y a %s"), dureeTexte(age));
     p.title = mettre(T("Heure de la dernière donnée reçue : %s"), dateFr(el.derniere));
   }
   function derniereX(d) {

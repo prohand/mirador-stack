@@ -21351,3 +21351,44 @@ réception, stockage, interface, agent, collecteurs), tous les tests avec
 `-race`, `make verif`, gosec. Navigateur : graphique vide redemandé, réseau
 coupé, serveur gelé, « Modifier la vue » pendant un rechargement, 4 000 lignes
 en direct, trois menus à 360, 390 et 820 pixels.
+
+## 286. Une seule écriture des durées (22/12) **[À valider]**
+
+La même durée s'écrivait de cinq façons selon la page : « 2h 5m », « 2 h 05 »,
+« 2,1 h », « 1d 2h 3m 4s », ou « 9 h » pour 9 h 40.
+
+### 286.1 Ce qui change
+- Une seule forme partout : nombre, espace, unité (ms, s, min, h, j).
+
+| Cas | Exemple |
+|---|---|
+| Âge, liste | 40 s · 12 min · 2 h 05 · 3 j |
+| Durée où le détail compte (alerte, arrêt, compte à rebours) | 3 min 05 s · 2 h 05 · 4 j 2 h |
+| Temps mesuré (réponse, sonde, courbe) | 0,4 ms · 45 ms · 1,2 s |
+
+- Heure ronde : « 2 h », plus « 2 h 00 ». Les jours commencent à 48 h.
+- Endroits : pages, messages Telegram, Olvid et mail, textes des alertes,
+  courbes, comptes à rebours, boutons et listes de période (« 6 h », « 7 j »).
+- Un temps de moins d'une seconde s'affichait « 0 s » dans les tableaux et les
+  courbes : il est maintenant en ms.
+- Tâche en retard : « 9 h 40 » au lieu de « 9 h ».
+- En anglais, même forme avec « d » pour les jours.
+
+### 286.2 Choix
+- Serveur : un petit paquet `internal/durees` (3 fonctions, aucune
+  dépendance) remplace une dizaine de fonctions. Navigateur : `dureeTexte` et
+  `dureePrecise` (`01-base.js`), `mesure` (`graphes.js`).
+- `humanizeDuration` dans une règle donne cette forme aussi : elle ne suit
+  plus celle de Prometheus (« 4d 2h 0m 0s »).
+- Pas touché : ce qui se saisit ou se relit par une machine (« 90m » dans un
+  champ, requêtes PromQL, valeurs des adresses).
+
+### 286.3 Coût et menaces
+- Moins de 0,5 µs par durée ; rien côté agent, aucune requête en plus.
+- Pas de nouvelle entrée ni de nouvelle donnée : mise en forme seulement.
+
+### 286.4 Tests
+`TestTexteEtPrecise`, `TestMesure`, `TestDureesNavigateur` (le navigateur écrit
+exactement comme le serveur), `TestUneSeuleEcritureDesDurees` (refuse une
+durée écrite à la main ailleurs). Démo : 26 pages sur ordinateur et téléphone,
+plus aucune forme ancienne, pas de débordement ni d'erreur JavaScript.

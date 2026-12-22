@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
@@ -82,23 +83,6 @@ func pastille(g string) string {
 	return "🔵"
 }
 
-// dureeCourte : « 2h 5m », « 3m 10s », « 4j 2h ».
-func dureeCourte(d time.Duration) string {
-	d = d.Round(time.Second)
-	switch {
-	case d >= 24*time.Hour:
-		return fmt.Sprintf("%dj %dh", d/(24*time.Hour), d%(24*time.Hour)/time.Hour)
-	case d >= time.Hour:
-		return fmt.Sprintf("%dh %dm", d/time.Hour, d%time.Hour/time.Minute)
-	case d >= time.Minute:
-		if d%time.Minute == 0 {
-			return fmt.Sprintf("%dm", d/time.Minute) // « 14m », pas « 14m 0s »
-		}
-		return fmt.Sprintf("%dm %ds", d/time.Minute, d%time.Minute/time.Second)
-	}
-	return fmt.Sprintf("%ds", d/time.Second)
-}
-
 // Langue des messages (SPEC § 159) : le français reste la clé, l'anglais
 // vient du catalogue (internal/i18n/en/notifications.json).
 
@@ -118,8 +102,10 @@ func dateCourte(l i18n.Langue, t time.Time) string {
 	return t.Format("02/01 15:04")
 }
 
-// dureeL : dureeCourte dans la langue (« 4j 2h » → « 4d 2h »).
-func dureeL(l i18n.Langue, d time.Duration) string { return i18n.Valeur(l, dureeCourte(d)) }
+// dureeL : durée dans la langue (« 4 j 2 h », « 4 d 2 h »).
+func dureeL(l i18n.Langue, d time.Duration) string {
+	return i18n.Valeur(l, durees.Precise(d.Round(time.Second)))
+}
 
 // libelleL : libellé lisible d'une règle, traduit s'il est au catalogue
 // (le nom technique, lui, ne change jamais).

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/server/flotte"
 	essais "mirador-stack/internal/sondes"
 )
@@ -67,7 +68,7 @@ func (c *Console) traceSonde(ctx context.Context, s essais.Sonde, t time.Time) *
 			sv := sautVue{Num: n}
 			if a := e.Etiquettes.Get("adresse"); a != "*" {
 				sv.Adresse = a
-				sv.Duree = dureeMs(time.Duration(e.Valeur * float64(time.Second)))
+				sv.Duree = durees.Mesure(e.Valeur)
 			}
 			v.Sauts = append(v.Sauts, sv)
 		}
@@ -77,15 +78,6 @@ func (c *Console) traceSonde(ctx context.Context, s essais.Sonde, t time.Time) *
 		v.Erreur = ech[0].Etiquettes.Get("erreur")
 	}
 	return v
-}
-
-// dureeMs : « 0,4 ms », « 12 ms ».
-func dureeMs(d time.Duration) string {
-	ms := float64(d) / float64(time.Millisecond)
-	if ms < 10 {
-		return strconv.FormatFloat(ms, 'f', 1, 64) + " ms"
-	}
-	return strconv.FormatFloat(ms, 'f', 0, 64) + " ms"
 }
 
 // postTraceSonde : « Tracer le chemin » (sondes du serveur seulement ; une

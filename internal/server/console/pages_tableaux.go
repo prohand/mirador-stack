@@ -175,7 +175,7 @@ func liensPeriodes(nom string, t *Tableau, vals map[string]string, active string
 			}
 		}
 		q.Set("periode", p)
-		out = append(out, lienPeriode{Texte: periodeFr(p), URL: "/dashboards/" + url.PathEscape(nom) + "?" + q.Encode(), Actif: p == active})
+		out = append(out, lienPeriode{Texte: dureeFr(p), URL: "/dashboards/" + url.PathEscape(nom) + "?" + q.Encode(), Actif: p == active})
 	}
 	return out
 }

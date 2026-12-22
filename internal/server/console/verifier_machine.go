@@ -3,12 +3,11 @@
 package console
 
 import (
-	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/protocole"
 	"mirador-stack/internal/server/flotte"
@@ -205,16 +204,5 @@ func (c *Console) prochainDe(regle string, t time.Time) *prochainControle {
 		return nil
 	}
 	dans := max(0, int(p.Sub(t).Round(time.Second)/time.Second))
-	return &prochainControle{Dans: dans, Tous: int(iv / time.Second), Texte: texteDans(dans), Intervalle: iv}
-}
-
-// texteDans : « 42 s », « 2 min 05 s », « 1 h 00 » (même forme que le script).
-func texteDans(s int) string {
-	switch {
-	case s < 60:
-		return strconv.Itoa(s) + " s"
-	case s < 3600:
-		return fmt.Sprintf("%d min %02d s", s/60, s%60)
-	}
-	return fmt.Sprintf("%d h %02d", s/3600, s%3600/60)
+	return &prochainControle{Dans: dans, Tous: int(iv / time.Second), Texte: durees.Precise(time.Duration(dans) * time.Second), Intervalle: iv}
 }

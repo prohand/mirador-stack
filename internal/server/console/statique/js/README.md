@@ -10,7 +10,7 @@ sous un seul nom : `/static/mirador.js` (une requête, gardée en cache).
   avant le découpage. `35-double-submit.js` doit rester la dernière (son
   écouteur « submit » passe après tous les autres).
 - **Fonctions partagées** (définies une fois, utilisables partout après) :
-  - `T`, `mettre`, `delaiFetch`, `versConnexion`, `copieFaite`, `echapLibre`, `fermerMenus`, `MENUS_OUVERTS`,
+  - `T`, `mettre`, `dureeTexte`, `dureePrecise`, `delaiFetch`, `versConnexion`, `copieFaite`, `echapLibre`, `fermerMenus`, `MENUS_OUVERTS`,
     `etatDetails`, `remettreDetails` : `01-base.js` ;
   - `miradorMenuTri` : `05-overview.js`.
 - Chaque partie commence par l'en-tête de licence et une ligne

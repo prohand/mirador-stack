@@ -51,7 +51,7 @@ func TestNomRegleDe(t *testing.T) {
 }
 
 func TestDureeFr(t *testing.T) {
-	for d, attendu := range map[string]string{"1h": "1 h", "1h30m": "1 h 30 min", "3d": "3 j", "1w": "1 sem.", "1y": "1 an", "2y": "2 ans", "0s": "0 s", "15m": "15 min", "bof": "bof", "": ""} {
+	for d, attendu := range map[string]string{"1h": "1 h", "1h30m": "1 h 30", "1h5m": "1 h 05", "5m30s": "5 min 30 s", "3d": "3 j", "1w": "1 sem.", "1y": "1 an", "2y": "2 ans", "0s": "0 s", "15m": "15 min", "bof": "bof", "": ""} {
 		if got := dureeFr(d); got != attendu {
 			t.Errorf("dureeFr(%q) = %q, attendu %q", d, got, attendu)
 		}

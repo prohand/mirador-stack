@@ -56,7 +56,7 @@ func (c *Console) expliquerVide(ctx context.Context, l i18n.Langue, rs []Requete
 	if v.Cause == alertes.VideAncien {
 		s := i18n.Tf(l, "Dernière mesure reçue le %s.", dateMsFR(v.Derniere.UnixMilli()))
 		if p := periodeQuiCouvre(t.Sub(v.Derniere)); p != "" && t.Sub(debut) > delaiMuette {
-			s += " " + i18n.Tf(l, "Elle se voit sur %s.", i18n.Valeur(l, periodeFr(p)))
+			s += " " + i18n.Tf(l, "Elle se voit sur %s.", i18n.Valeur(l, dureeFr(p)))
 		}
 		return s, false
 	}
