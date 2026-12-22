@@ -25,6 +25,12 @@
   "blanc et noir, la couleur seulement pour les problèmes": "black and white, color only for problems",
   "Éditorial": "Editorial",
   "fond crème, titres à empattements, encre bleu nuit": "cream background, serif headings, navy ink",
+  "Boréal": "Boreal",
+  "gris-bleu doux, bleu glacier, peu de traits": "soft blue-gray, glacier blue, few lines",
+  "Terminal": "Terminal",
+  "chasse fixe, angles droits, sélection en vidéo inverse": "monospace, square corners, inverse-video selection",
+  "Prune": "Plum",
+  "menu aubergine, fond gris lilas, formes très rondes": "aubergine menu, lilac-gray background, very round shapes",
   "Jour, Nuit ou Auto se choisissent toujours en bas du menu : chaque apparence a sa version de nuit.": "Day, Night or Auto are still chosen at the bottom of the menu: each appearance has a night version.",
   "apparence inconnue": "unknown appearance"
 }

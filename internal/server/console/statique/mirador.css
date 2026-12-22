@@ -4714,7 +4714,8 @@ fieldset.choix-apparence strong { color: var(--texte); }
 .int-ligne { color: var(--doux); font-size: 13px; overflow-wrap: anywhere; }
 .int-ligne b { color: var(--texte); font-weight: 600; }
 /* Cause : trois lignes au plus (le texte entier est sur la page de réglage). */
-.int-cause { font-size: 13px; color: var(--erreur); background: var(--erreur-fond); border-radius: 8px; padding: 6px 9px; overflow-wrap: anywhere;
+/* Marges haute et basse en bord transparent : la ligne coupée par line-clamp ne dépasse plus dessous (§ 290). */
+.int-cause { font-size: 13px; color: var(--erreur); background: var(--erreur-fond); border-radius: 8px; padding: 0 9px; border: solid transparent; border-width: 6px 0; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .int-carte.etat-attention .int-cause { color: var(--attention); background: var(--attention-fond); }
 .int-pied { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--pale); border-top: 1px solid var(--bord-doux); padding-top: 8px; margin-top: auto; }
@@ -4864,7 +4865,7 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 :root[data-apparence="sobre"] .int-carte { border-radius: 8px; }
 :root[data-apparence="sobre"] .int-carte.etat-erreur { border-left: 1px solid var(--bord); box-shadow: inset 2px 0 0 var(--erreur); }
 :root[data-apparence="sobre"] .int-carte.etat-attention { border-left: 1px solid var(--bord); box-shadow: inset 2px 0 0 var(--attention-trait); }
-:root[data-apparence="sobre"] .int-cause, :root[data-apparence="sobre"] .int-carte.etat-attention .int-cause { background: transparent; padding: 0; border-radius: 0; }
+:root[data-apparence="sobre"] .int-cause, :root[data-apparence="sobre"] .int-carte.etat-attention .int-cause { background: transparent; padding: 0; border-width: 0; border-radius: 0; }
 :root[data-apparence="sobre"] .int-famille h2 { text-transform: none; letter-spacing: -.01em; font-size: 14px; font-weight: 600; color: var(--texte); }
 :root[data-apparence="sobre"] .int-c.ok::before { background: var(--pale); }
 :root[data-apparence="sobre"] .int-nouveau { background: transparent; border: 1px solid var(--bord); color: var(--doux); }
@@ -4875,8 +4876,8 @@ button.int-tester:hover, button.int-tester:focus-visible { color: var(--texte); 
 :root[data-apparence="ardoise"] .int-carte > * { padding-left: 16px; padding-right: 16px; }
 :root[data-apparence="ardoise"] .int-tete { padding-top: 11px; padding-bottom: 11px; border-bottom: 1px solid var(--bord); }
 :root[data-apparence="ardoise"] .int-ligne { padding-top: 10px; }
-:root[data-apparence="ardoise"] .int-cause { margin: 8px 16px 0; padding: 6px 9px; border-radius: 4px; border: 1px solid var(--app-bord-erreur); }
-:root[data-apparence="ardoise"] .int-carte.etat-attention .int-cause { border-color: var(--app-bord-attention); }
+:root[data-apparence="ardoise"] .int-cause { margin: 8px 16px 0; padding: 0 9px; border-radius: 4px; box-shadow: 0 0 0 1px var(--app-bord-erreur); }
+:root[data-apparence="ardoise"] .int-carte.etat-attention .int-cause { box-shadow: 0 0 0 1px var(--app-bord-attention); }
 :root[data-apparence="ardoise"] .int-pied { margin-top: auto; padding-top: 12px; padding-bottom: 10px; border-top: 0; }
 :root[data-apparence="ardoise"] .int-tuile { border-radius: 6px; }
 
@@ -5361,4 +5362,188 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .logs-barre-vue { position: relative; }
   .logs-barre-vue .logs-affichage { position: static; }
   .logs-barre-vue .logs-affichage[open] > .logs-menu-boite { left: 0; right: 0; top: 100%; max-width: 100%; box-sizing: border-box; }
+}
+
+/* =========================================================================
+   Boréal, Terminal, Prune (SPEC § 290) : mêmes gabarits que les autres
+   apparences, couleurs en variables, aucune police à télécharger.
+   Les deux blocs de nuit (système, forcé) restent identiques (testé).
+   ========================================================================= */
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur { background: var(--app-cpt-fe); color: var(--app-cpt-e); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur.attention { background: var(--app-cpt-fa); color: var(--app-cpt-a); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .compteur.info { background: var(--app-cpt-fi); color: var(--app-cpt-i); }
+:root:is([data-apparence="boreal"], [data-apparence="terminal"], [data-apparence="prune"]) .barre nav a.actif { color: var(--menu-texte); }
+
+/* --- Boréal : gris-bleu doux, bleu glacier, peu de traits --- */
+:root[data-apparence="boreal"] {
+  --fond: #E6EBF1; --carte: #F7F9FB; --survol: #DCE3EB; --entete-table: #EEF2F6; --texte: #232C3A; --doux: #434E5F; --pale: #545F70;
+  --bord: #CBD4DF; --bord-doux: #DAE1E9; --bord-carte: #F7F9FB; --champ: #FFFFFF; --bord-champ: #9DABBC;
+  --accent: #2F6A8F; --accent-texte: #28597A; --accent-fond: #D6E5EF; --sur-accent: #FFFFFF; --sur-erreur: #FFFFFF;
+  --ok: #17683A; --ok-fond: #E2F2E7; --attention: #8F4300; --attention-fond: #FDF0DC; --attention-trait: #DB8A00; --erreur: #AE1F16; --erreur-fond: #FCE7E5; --info: #28597A; --info-fond: #D6E5EF;
+  --ombre-texte: #8F4300; --ombre-fond: #FDF0DC; --ombre-bord: #FDF0DC;
+  --menu: #D8E0E9; --menu-bord: #C3CEDA; --menu-champ: #F0F4F8; --menu-texte: #232C3A; --menu-doux: #3C4758; --menu-pale: #505B6C; --menu-actif: #F7F9FB; --menu-seg: #F7F9FB;
+  --app-cpt-fe: #F6D5D1; --app-cpt-e: #8F130C; --app-cpt-fa: #F3DDB8; --app-cpt-a: #6E3300; --app-cpt-fi: #D6E5EF; --app-cpt-i: #1F4F6E;
+  --lg-pale: #525A66; --lg-chemin: #0B6478;
+  --rayon: 14px; --relief-1: none; --relief-2: none; --relief-menu: none; --relief-barre: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="boreal"]:not([data-theme="clair"]) {
+    --fond: #262D3A; --carte: #303948; --survol: #384253; --entete-table: #343D4D; --texte: #EAEFF5; --doux: #C6D0DC; --pale: #A9B5C4;
+    --bord: #3F4A5C; --bord-doux: #394354; --bord-carte: #303948; --champ: #262D3A; --bord-champ: #5C6A7F;
+    --accent: #8CC4DE; --accent-texte: #A2D1E6; --accent-fond: #2B3F54; --sur-accent: #1D2430; --sur-erreur: #262D3A;
+    --ok: #79D69A; --ok-fond: #17392A; --attention: #F4BE5B; --attention-fond: #3D3017; --attention-trait: #F0B03C; --erreur: #FF9489; --erreur-fond: #472325; --info: #A2D1E6; --info-fond: #2B3F54;
+    --ombre-texte: #F4BE5B; --ombre-fond: #3D3017; --ombre-bord: #3D3017;
+    --menu: #202632; --menu-bord: #343D4D; --menu-champ: #2B3341; --menu-texte: #EAEFF5; --menu-doux: #C6D0DC; --menu-pale: #9EABBB; --menu-actif: #36404F; --menu-seg: #36404F;
+    --app-cpt-fe: #4A2226; --app-cpt-e: #FFA79E; --app-cpt-fa: #43341A; --app-cpt-a: #F7C873; --app-cpt-fi: #2A3558; --app-cpt-i: #B3C5FF;
+    --c-rose: #F9A8D4; --c-violet: #C4B5FD; --c-sarcelle: #5EEAD4; --lg-pale: #A9B5C4; --lg-chemin: #67E8F9;
+  }
+}
+:root[data-apparence="boreal"][data-theme="sombre"] {
+    --fond: #262D3A; --carte: #303948; --survol: #384253; --entete-table: #343D4D; --texte: #EAEFF5; --doux: #C6D0DC; --pale: #A9B5C4;
+    --bord: #3F4A5C; --bord-doux: #394354; --bord-carte: #303948; --champ: #262D3A; --bord-champ: #5C6A7F;
+    --accent: #8CC4DE; --accent-texte: #A2D1E6; --accent-fond: #2B3F54; --sur-accent: #1D2430; --sur-erreur: #262D3A;
+    --ok: #79D69A; --ok-fond: #17392A; --attention: #F4BE5B; --attention-fond: #3D3017; --attention-trait: #F0B03C; --erreur: #FF9489; --erreur-fond: #472325; --info: #A2D1E6; --info-fond: #2B3F54;
+    --ombre-texte: #F4BE5B; --ombre-fond: #3D3017; --ombre-bord: #3D3017;
+    --menu: #202632; --menu-bord: #343D4D; --menu-champ: #2B3341; --menu-texte: #EAEFF5; --menu-doux: #C6D0DC; --menu-pale: #9EABBB; --menu-actif: #36404F; --menu-seg: #36404F;
+    --app-cpt-fe: #4A2226; --app-cpt-e: #FFA79E; --app-cpt-fa: #43341A; --app-cpt-a: #F7C873; --app-cpt-fi: #2A3558; --app-cpt-i: #B3C5FF;
+    --c-rose: #F9A8D4; --c-violet: #C4B5FD; --c-sarcelle: #5EEAD4; --lg-pale: #A9B5C4; --lg-chemin: #67E8F9;
+}
+:root[data-apparence="boreal"] h1 { font-weight: 600; }
+:root[data-apparence="boreal"] .barre-haut { background: var(--carte); }
+:root[data-apparence="boreal"] .barre .logo rect { fill: var(--accent); }
+:root[data-apparence="boreal"] .barre .logo path { stroke: var(--sur-accent); }
+:root[data-apparence="boreal"] .kpi-valeur { font-weight: 600; }
+:root[data-apparence="boreal"] .jauge.ok i { background: var(--accent); }   /* le vert reste pour « tout va bien » */
+@media (min-width: 641px) { :root[data-apparence="boreal"] .kpi, :root[data-apparence="boreal"] a.case-etat { border-radius: 14px; } }
+@media (max-width: 640px) {
+  :root[data-apparence="boreal"] .nav-bas { background: var(--menu); border-color: var(--bord); }
+  :root[data-apparence="boreal"] .nav-bas a, :root[data-apparence="boreal"] .nav-bas button { color: var(--menu-doux); }
+  :root[data-apparence="boreal"] .nav-bas a.actif, :root[data-apparence="boreal"] .nav-bas button.actif { background: var(--accent); color: var(--sur-accent); }
+}
+
+/* --- Terminal : chasse fixe, angles droits, vidéo inverse ; le jour, bandes du papier listing --- */
+:root[data-apparence="terminal"] {
+  --fond: #FFFFFF; --carte: #FFFFFF; --survol: #E8F0EC; --entete-table: #E8F0EC; --texte: #111614; --doux: #38413D; --pale: #56605B;
+  --bord: #B9C4BF; --bord-doux: #D5DEDA; --bord-carte: #B9C4BF; --champ: #FFFFFF; --bord-champ: #7C8883;
+  --accent: #111614; --accent-texte: #111614; --accent-fond: #E8F0EC; --sur-accent: #FFFFFF; --sur-erreur: #FFFFFF;
+  --ok: #17683A; --ok-fond: #E2F2E7; --attention: #8F4300; --attention-fond: #FDF0DC; --attention-trait: #DB8A00; --erreur: #AE1F16; --erreur-fond: #FCE7E5; --info: #111614; --info-fond: #E8F0EC;
+  --ombre-texte: #8F4300; --ombre-fond: #FDF0DC; --ombre-bord: #FDF0DC;
+  --menu: #FFFFFF; --menu-bord: #B9C4BF; --menu-champ: #FFFFFF; --menu-texte: #111614; --menu-doux: #29312E; --menu-pale: #56605B; --menu-actif: #E8F0EC; --menu-seg: #E8F0EC;
+  --app-cpt-fe: #F6D5D1; --app-cpt-e: #8F130C; --app-cpt-fa: #F3DDB8; --app-cpt-a: #6E3300; --app-cpt-fi: #D6E5EF; --app-cpt-i: #1F4F6E;
+  --rayon: 0; --relief-1: none; --relief-2: none; --relief-menu: none; --relief-barre: none;
+  --app-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace; --titres: var(--app-mono);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="terminal"]:not([data-theme="clair"]) {
+    --fond: #0E1312; --carte: #0E1312; --survol: #1C2523; --entete-table: #161E1C; --texte: #DCE5E1; --doux: #B4C0BB; --pale: #9BA8A3;
+    --bord: #35423E; --bord-doux: #222C29; --bord-carte: #35423E; --champ: #0E1312; --bord-champ: #5B6A65;
+    --accent: #DCE5E1; --accent-texte: #DCE5E1; --accent-fond: #1C2523; --sur-accent: #0E1312; --sur-erreur: #0E1312;
+    --ok: #79D69A; --ok-fond: #17392A; --attention: #F4BE5B; --attention-fond: #3D3017; --attention-trait: #F0B03C; --erreur: #FF9489; --erreur-fond: #472325; --info: #DCE5E1; --info-fond: #1C2523;
+    --ombre-texte: #F4BE5B; --ombre-fond: #3D3017; --ombre-bord: #3D3017;
+    --menu: #0E1312; --menu-bord: #35423E; --menu-champ: #0E1312; --menu-texte: #DCE5E1; --menu-doux: #B4C0BB; --menu-pale: #9BA8A3; --menu-actif: #1C2523; --menu-seg: #1C2523;
+    --app-cpt-fe: #4A2226; --app-cpt-e: #FFA79E; --app-cpt-fa: #43341A; --app-cpt-a: #F7C873; --app-cpt-fi: #2A3558; --app-cpt-i: #B3C5FF;
+    --c-violet: #C4B5FD;
+  }
+}
+:root[data-apparence="terminal"][data-theme="sombre"] {
+    --fond: #0E1312; --carte: #0E1312; --survol: #1C2523; --entete-table: #161E1C; --texte: #DCE5E1; --doux: #B4C0BB; --pale: #9BA8A3;
+    --bord: #35423E; --bord-doux: #222C29; --bord-carte: #35423E; --champ: #0E1312; --bord-champ: #5B6A65;
+    --accent: #DCE5E1; --accent-texte: #DCE5E1; --accent-fond: #1C2523; --sur-accent: #0E1312; --sur-erreur: #0E1312;
+    --ok: #79D69A; --ok-fond: #17392A; --attention: #F4BE5B; --attention-fond: #3D3017; --attention-trait: #F0B03C; --erreur: #FF9489; --erreur-fond: #472325; --info: #DCE5E1; --info-fond: #1C2523;
+    --ombre-texte: #F4BE5B; --ombre-fond: #3D3017; --ombre-bord: #3D3017;
+    --menu: #0E1312; --menu-bord: #35423E; --menu-champ: #0E1312; --menu-texte: #DCE5E1; --menu-doux: #B4C0BB; --menu-pale: #9BA8A3; --menu-actif: #1C2523; --menu-seg: #1C2523;
+    --app-cpt-fe: #4A2226; --app-cpt-e: #FFA79E; --app-cpt-fa: #43341A; --app-cpt-a: #F7C873; --app-cpt-fi: #2A3558; --app-cpt-i: #B3C5FF;
+    --c-violet: #C4B5FD;
+}
+:root[data-apparence="terminal"] body, :root[data-apparence="terminal"] button, :root[data-apparence="terminal"] input, :root[data-apparence="terminal"] select, :root[data-apparence="terminal"] textarea, :root[data-apparence="terminal"] a.bouton { font-family: var(--app-mono); }
+:root[data-apparence="terminal"] body { font-size: 13px; }
+:root[data-apparence="terminal"] h1 { font-size: 19px; font-weight: 700; letter-spacing: 0; }
+:root[data-apparence="terminal"] h1::before { content: "$ "; content: "$ " / ""; color: var(--pale); font-weight: 400; }   /* signe non lu par les lecteurs d'écran */
+:root[data-apparence="terminal"] h2, :root[data-apparence="terminal"] h3, :root[data-apparence="terminal"] .logo, :root[data-apparence="terminal"] .kpi-valeur, :root[data-apparence="terminal"] .case-etat b { letter-spacing: 0; }
+/* Angles droits partout, points d'état compris ; les boutons radio restent ronds. */
+:root[data-apparence="terminal"] body *:not([type="radio"]), :root[data-apparence="terminal"] body *::before, :root[data-apparence="terminal"] body *::after { border-radius: 0; }
+:root[data-apparence="terminal"] .barre nav a { font-size: 12.5px; }
+/* Élément choisi : vidéo inverse. */
+:root[data-apparence="terminal"] :is(.barre nav, .onglets, .segment, .logs-sources, .logs-onglets) :is(a, button).actif { background: var(--texte); color: var(--fond); box-shadow: none; }
+:root[data-apparence="terminal"] .barre nav a.actif .compteur { background: var(--fond); }
+:root[data-apparence="terminal"] :is(.onglets, .segment, .logs-sources, .logs-onglets) .actif :is(small, .doux) { color: inherit; }
+:root[data-apparence="terminal"] :is(.onglets, .segment, .logs-sources, .logs-onglets) { background: none; border: 1px solid var(--bord); }
+:root[data-apparence="terminal"] .texte-anomalie { color: var(--attention); }
+:root[data-apparence="terminal"] .barre .logo rect { fill: var(--texte); }
+:root[data-apparence="terminal"] .barre .logo path { stroke: var(--fond); }
+:root[data-apparence="terminal"] .groupe, :root[data-apparence="terminal"] .groupe-bascule { text-transform: none; letter-spacing: 0; font-size: 12px; }
+:root[data-apparence="terminal"] .barre-haut, :root[data-apparence="terminal"] .barre-haut :is(a, span, strong) { font-size: 11.5px; letter-spacing: -.03em; }   /* tient sur une ligne à 1 400 px */
+:root[data-apparence="terminal"] .puce { background: none; }
+:root[data-apparence="terminal"] .kpi-valeur { font-size: 26px; } :root[data-apparence="terminal"] .kpi-valeur.moyen { font-size: 17px; } :root[data-apparence="terminal"] .kpi-valeur.moyen span { font-size: 14px; }
+:root[data-apparence="terminal"] .bandeau-accueil { border: 1px solid var(--ok); }
+:root[data-apparence="terminal"] .bandeau-accueil.erreur { border-color: var(--erreur); } :root[data-apparence="terminal"] .bandeau-accueil.attention { border-color: var(--attention-trait); } :root[data-apparence="terminal"] .bandeau-accueil.info { border-color: var(--bord-champ); }
+/* Pas de couleur d'accent : les liens du texte sont soulignés. */
+:root[data-apparence="terminal"] main :is(p, td, li, dd) a:not(.bouton, .pastille, .actif, .onglets a, .segment a) { text-decoration: underline; text-underline-offset: 3px; }
+/* Bandes du papier listing. */
+:root[data-apparence="terminal"] .liste-regarder .l:nth-child(even) { background: var(--survol); }
+@media (min-width: 641px) {
+  :root[data-apparence="terminal"] .table-taches { font-size: 12px; }
+  :root[data-apparence="terminal"] .table-taches > * > tr > :is(th, td):not(:first-child) { padding-left: 8px; padding-right: 8px; }
+  :root[data-apparence="terminal"] .table-vms > tbody > tr > td { padding-left: 0; padding-right: 7px; }
+  :root[data-apparence="terminal"] .table-taches > tbody > tr > td:first-child { min-width: 17em; }   /* lettres plus larges : le tableau reste dans l'écran */
+  :root[data-apparence="terminal"] table:not(.table-chaleur, .table-alertes, .table-vms) > tbody > tr:nth-child(even) { background: var(--survol); }
+}
+@media (max-width: 640px) {
+  :root[data-apparence="terminal"] main :is(button, a.bouton, .pastille) { white-space: normal; }   /* textes longs : à la ligne plutôt que hors de l'écran */
+  :root[data-apparence="terminal"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi, :root[data-apparence="terminal"] .kpis:not(.edition-accueil .kpis):not(.bp-kpis):not(.bpd-kpis) > .kpi::before, :root[data-apparence="terminal"] .cases-etat > a.case-etat { border-radius: 0; }
+  :root[data-apparence="terminal"] .kpi-valeur, :root[data-apparence="terminal"] .kpi-valeur.moyen, :root[data-apparence="terminal"] .kpi-valeur.moyen span { font-size: inherit; }
+  :root[data-apparence="terminal"] .nav-bas { background: var(--fond); border: 1px solid var(--texte); }
+  :root[data-apparence="terminal"] .nav-bas a, :root[data-apparence="terminal"] .nav-bas button { color: var(--doux); font-size: 11px; }
+  :root[data-apparence="terminal"] .nav-bas a.actif, :root[data-apparence="terminal"] .nav-bas button.actif { background: var(--texte); color: var(--fond); }
+}
+
+/* --- Prune : menu aubergine, fond gris lilas, formes rondes --- */
+:root[data-apparence="prune"] {
+  --fond: #F3F0F6; --carte: #FFFFFF; --survol: #EBE6F0; --entete-table: #F9F7FB; --texte: #2A1B33; --doux: #54455F; --pale: #6B5C76;
+  --bord: #E2DAE8; --bord-doux: #ECE6F1; --bord-carte: #E2DAE8; --champ: #FFFFFF; --bord-champ: #BBAEC6;
+  --accent: #7A3E9D; --accent-texte: #6B338B; --accent-fond: #F0E4F7; --sur-accent: #FFFFFF; --sur-erreur: #FFFFFF;
+  --ok: #17683A; --ok-fond: #E2F2E7; --attention: #8F4300; --attention-fond: #FDF0DC; --attention-trait: #DB8A00; --erreur: #AE1F16; --erreur-fond: #FCE7E5; --info: #6B338B; --info-fond: #F0E4F7;
+  --ombre-texte: #8F4300; --ombre-fond: #FDF0DC; --ombre-bord: #FDF0DC;
+  --menu: #3A1D4A; --menu-bord: #51305F; --menu-champ: #4A2A5B; --menu-texte: #FBF6FE; --menu-doux: #DCCBE6; --menu-pale: #BFA9CC; --menu-actif: #5A3570; --menu-seg: #5A3570;
+  --app-cpt-fe: #4A2226; --app-cpt-e: #FFA79E; --app-cpt-fa: #43341A; --app-cpt-a: #F7C873; --app-cpt-fi: #2A3558; --app-cpt-i: #B3C5FF;
+  --rayon: 22px; --relief-menu: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-apparence="prune"]:not([data-theme="clair"]) {
+    --fond: #1B1321; --carte: #261B2E; --survol: #33263D; --entete-table: #2C2035; --texte: #F5EFF9; --doux: #D3C5DC; --pale: #AD9CB9;
+    --bord: #3D2E48; --bord-doux: #322539; --bord-carte: #3D2E48; --champ: #1B1321; --bord-champ: #5F4C6D;
+    --accent: #CFA0EA; --accent-texte: #DAB4F0; --accent-fond: #42285A; --sur-accent: #1B1321; --sur-erreur: #1B1321;
+    --ok: #79D69A; --ok-fond: #17392A; --attention: #F4BE5B; --attention-fond: #3D3017; --attention-trait: #F0B03C; --erreur: #FF9489; --erreur-fond: #472325; --info: #DAB4F0; --info-fond: #42285A;
+    --ombre-texte: #F4BE5B; --ombre-fond: #3D3017; --ombre-bord: #3D3017;
+    --menu: #150E1A; --menu-bord: #33263D; --menu-champ: #261B2E; --menu-texte: #F5EFF9; --menu-doux: #D3C5DC; --menu-pale: #AD9CB9; --menu-actif: #42285A; --menu-seg: #42285A;
+    --app-cpt-fe: #4A2226; --app-cpt-e: #FFA79E; --app-cpt-fa: #43341A; --app-cpt-a: #F7C873; --app-cpt-fi: #2A3558; --app-cpt-i: #B3C5FF;
+    --c-rose: #F9A8D4; --c-violet: #C4B5FD; --lg-pale: #AD9CB9;
+  }
+}
+:root[data-apparence="prune"][data-theme="sombre"] {
+    --fond: #1B1321; --carte: #261B2E; --survol: #33263D; --entete-table: #2C2035; --texte: #F5EFF9; --doux: #D3C5DC; --pale: #AD9CB9;
+    --bord: #3D2E48; --bord-doux: #322539; --bord-carte: #3D2E48; --champ: #1B1321; --bord-champ: #5F4C6D;
+    --accent: #CFA0EA; --accent-texte: #DAB4F0; --accent-fond: #42285A; --sur-accent: #1B1321; --sur-erreur: #1B1321;
+    --ok: #79D69A; --ok-fond: #17392A; --attention: #F4BE5B; --attention-fond: #3D3017; --attention-trait: #F0B03C; --erreur: #FF9489; --erreur-fond: #472325; --info: #DAB4F0; --info-fond: #42285A;
+    --ombre-texte: #F4BE5B; --ombre-fond: #3D3017; --ombre-bord: #3D3017;
+    --menu: #150E1A; --menu-bord: #33263D; --menu-champ: #261B2E; --menu-texte: #F5EFF9; --menu-doux: #D3C5DC; --menu-pale: #AD9CB9; --menu-actif: #42285A; --menu-seg: #42285A;
+    --app-cpt-fe: #4A2226; --app-cpt-e: #FFA79E; --app-cpt-fa: #43341A; --app-cpt-a: #F7C873; --app-cpt-fi: #2A3558; --app-cpt-i: #B3C5FF;
+    --c-rose: #F9A8D4; --c-violet: #C4B5FD; --lg-pale: #AD9CB9;
+}
+:root[data-apparence="prune"] .barre .logo rect { fill: #B06AD6; }
+:root[data-apparence="prune"] .barre .logo path { stroke: #1B1321; }
+:root[data-apparence="prune"] .barre nav a { border-radius: 999px; }
+:root[data-apparence="prune"] .groupe, :root[data-apparence="prune"] .groupe-bascule { text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+:root[data-apparence="prune"] .avatar { background: #7A3E9D; color: #FFFFFF; }
+:root[data-apparence="prune"] :is(.onglets, .onglets a, .segment, .segment a, .segment button, a.bouton, summary.bouton, summary .bouton, .bp-sources a, .logs-menu > summary, .menu-silence > summary, .menu-carte > summary, button:not(.puce, .l, th button)) { border-radius: 999px; }
+:root[data-apparence="prune"] input[type="search"] { border-radius: 999px; }
+:root[data-apparence="prune"] .puce { border-radius: 50%; }
+:root[data-apparence="prune"] .bandeau-accueil, :root[data-apparence="prune"] .bandeau-attente { border-radius: 22px; }
+:root[data-apparence="prune"] .tuile-machine { border-radius: 16px; }
+@media (min-width: 641px) { :root[data-apparence="prune"] .kpi, :root[data-apparence="prune"] a.case-etat { border-radius: 22px; } }
+@media (max-width: 640px) {
+  :root[data-apparence="prune"] .onglets { border-radius: 22px; }   /* onglets sur plusieurs lignes */
+  :root[data-apparence="prune"] .nav-bas { background: #3A1D4A; border-color: #5A3570; }
+  :root[data-apparence="prune"] .nav-bas a, :root[data-apparence="prune"] .nav-bas button { color: #DCCBE6; }
+  :root[data-apparence="prune"] .nav-bas a.actif, :root[data-apparence="prune"] .nav-bas button.actif { background: #7A3E9D; color: #FFFFFF; }
 }

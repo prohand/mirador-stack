@@ -4423,6 +4423,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   contrastes réels et débordements corrigés, sans changer les styles.
 - Coût : CSS seulement (+0,1 Ko compressé) ; RAM, CPU et disque inchangés.
 
+## Apparences Boréal, Terminal et Prune (SPEC § 290) **[À valider]**
+
+- Trois apparences de plus dans Mon compte, chacune avec sa nuit et sa
+  version téléphone ; 7 apparences contrôlées sur 37 pages.
+- Mesuré : feuille de style 94,0 → 97,3 Ko compressés (en cache dans le
+  navigateur) ; aucun calcul de plus par page, rien côté agent.
+- À essayer : Mon compte › Apparence.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

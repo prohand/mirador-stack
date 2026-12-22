@@ -21502,3 +21502,38 @@ débordements, textes coupés. Style des apparences inchangé.
 `TestThemes289` (règles présentes, transparences absentes, couleurs des logs
 à 4,5:1 dans les 4 apparences de jour), `TestContrastesApparences`,
 `TestContrastesTheme` et suites existantes.
+
+## 290. Trois apparences de plus : Boréal, Terminal, Prune (demande du 22/12) **[À valider]**
+
+Demande : « Propose d'autres thèmes », puis « Garde Boréal, Terminal et
+Prune » (cinq proposées ; Granit et Contraste écartées). Choix dans Mon
+compte › Apparence, à côté des quatre autres (§ 253). Mêmes pages, même mise
+en page : seul l'habillage change.
+
+### 290.1 Les trois apparences
+- **Boréal** : gris-bleu doux, accent bleu glacier, presque pas de traits.
+  Jauges normales en bleu : le vert reste pour « tout va bien ».
+- **Terminal** : police à chasse fixe du système, angles droits partout (points
+  d'état compris), élément choisi en vidéo inverse, une ligne sur deux teintée
+  dans les tableaux. Pas de couleur d'accent : les liens sont soulignés.
+- **Prune** : menu aubergine, fond gris lilas, boutons et cadres très ronds.
+- Chacune a sa version de nuit et sa barre du téléphone.
+
+### 290.2 Choix, coût, menaces
+- Couleurs en variables, comme les autres apparences ; aucune police à
+  télécharger ; pas de migration (la colonne `apparence` existe, 0067).
+- Coût : feuille de style +3,4 Ko compressés (94,0 → 97,3 Ko), gardée en cache
+  par le navigateur ; rien par requête, rien côté agent.
+- Menaces : la valeur reçue est comparée à une liste fixe ; toute autre valeur
+  est refusée (400) et n'arrive jamais dans la page.
+
+### 290.3 Aussi corrigé
+- Intégrations : quand la cause d'un problème dépassait trois lignes, le haut
+  de la quatrième restait visible sous le cadre (toutes les apparences).
+
+### 290.4 Tests
+- `TestApparences` (les six choix, valeur inconnue refusée),
+  `TestContrastesApparences` et `TestThemes289` étendus aux trois nouvelles.
+- Contrôle affiché des 7 apparences sur 37 pages, jour et nuit, 1 400 et
+  390 px : aucun contraste sous 4,5:1 (3:1 pour les grands textes), aucun
+  débordement.

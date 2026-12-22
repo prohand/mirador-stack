@@ -33,7 +33,7 @@ type Utilisateur struct {
 	Theme       string // clair, sombre, auto ; '' = réglage du serveur
 	SansAides   bool   // aides de l'interface masquées (choix de l'utilisateur)
 	Formes      bool   // un signe (✓ ▲ ✕) en plus des couleurs (daltonisme, SPEC § 248.6)
-	Apparence   string // apparence de l'interface : '' classique, ardoise, sobre, editorial (SPEC § 253)
+	Apparence   string // apparence de l'interface : '' classique, ardoise, sobre, editorial, boreal, terminal, prune (SPEC § 253, 290)
 	Menu        string // menu réorganisé (JSON, SPEC § 79) ; '' = par défaut
 	Langue      string // « fr », « en » ; '' = langue du navigateur (SPEC § 159)
 	Perimetre   string // compte lecture limité : « site:a,b », « groupe:x » ; '' = tout (SPEC § 176)
@@ -311,8 +311,11 @@ func DefinirTheme(ctx context.Context, db *sql.DB, id int64, theme string) error
 }
 
 // ApparencesUtilisateur : apparences de l'interface qu'un compte peut
-// choisir (SPEC § 253) ; « » = classique.
-var ApparencesUtilisateur = map[string]bool{"": true, "ardoise": true, "sobre": true, "editorial": true}
+// choisir (SPEC § 253, 290) ; « » = classique.
+var ApparencesUtilisateur = map[string]bool{
+	"": true, "ardoise": true, "sobre": true, "editorial": true,
+	"boreal": true, "terminal": true, "prune": true,
+}
 
 // DefinirApparence : apparence de l'interface choisie par un compte (simple
 // préférence d'affichage : pas d'audit).

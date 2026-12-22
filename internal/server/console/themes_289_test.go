@@ -39,17 +39,18 @@ func TestThemes289(t *testing.T) {
 			t.Errorf("règle peu lisible de retour : %s", r)
 		}
 	}
-	// Couleurs des logs sur le fond de carte de chaque apparence de jour.
+	// Couleurs des logs (celles de l'apparence si elle les change) sur ses
+	// fonds de jour.
 	logs := blocCSS(t, css, ":root { --lg-ip")
-	clair := blocCSS(t, css, ":root {")
-	for _, a := range []string{"", "ardoise", "sobre", "editorial"} {
+	clair := fusion(blocCSS(t, css, ":root {"), logs)
+	for _, a := range []string{"", "ardoise", "sobre", "editorial", "boreal", "terminal", "prune"} {
 		v := clair
 		if a != "" {
 			v = fusion(clair, blocCSS(t, css, `:root[data-apparence="`+a+`"] {`))
 		}
 		for _, k := range []string{"lg-num", "lg-cle", "lg-pale", "lg-ok"} {
 			for _, fond := range []string{"carte", "survol"} {
-				if r := rapportContraste(logs[k], v[fond]); r < 4.5 {
+				if r := rapportContraste(v[k], v[fond]); r < 4.5 {
 					t.Errorf("%q : --%s sur --%s : %.2f:1, 4,5:1 au moins", a, k, fond, r)
 				}
 			}
