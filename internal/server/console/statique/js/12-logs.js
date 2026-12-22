@@ -23,12 +23,7 @@
     if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); basculer(tr); }
   });
   function copier(texte, bouton) {
-    var fini = function () {
-      var avant = bouton.textContent;
-      bouton.textContent = T("Copié ✓");
-      setTimeout(function () { bouton.textContent = avant; }, 1500);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texte).then(fini, function () {}); }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texte).then(function () { copieFaite(bouton); }, function () {}); }
   }
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-copier-ligne], [data-copier-json], [data-copier-lien]");
@@ -104,6 +99,20 @@
       mettre(T("%d nouvelle(s) ligne(s) depuis l'activation du mode direct"), nouvelles);
     bandeau.classList.toggle("attente", enAttente.length > 0);
   }
+  // Lignes gardées à l'écran pendant le direct : 1 000, ou ce que la page
+  // montrait déjà. Sans limite, une heure de logs bavards rendait la page
+  // de plus en plus lente (revue du 22/12, SPEC § 285).
+  var MAX_LIGNES = Math.max(1000, document.querySelectorAll("tr.logs-ligne-log").length);
+  function elaguer(corps) {
+    var ls = corps.querySelectorAll("tr.logs-ligne-log");
+    if (ls.length <= MAX_LIGNES) { return; }
+    var x = ls[MAX_LIGNES - 1].nextElementSibling;
+    if (x && x.classList.contains("logs-detail")) { x = x.nextElementSibling; }
+    while (x) { var suite = x.nextElementSibling; x.remove(); x = suite; }
+    // « Charger plus ancien » repart de la dernière ligne restée à l'écran.
+    var t = parseInt(ls[MAX_LIGNES - 1].getAttribute("data-t"), 10), lien = document.querySelector(".logs-plus-ancien a");
+    if (t && lien) { var u = new URL(lien.href); u.searchParams.set("avant", String(t + 1)); lien.href = u.href; }
+  }
   function inserer(lignes) {
     var t = document.querySelector("[data-logs-table]");
     if (!t || !lignes.length) { return; }
@@ -114,6 +123,7 @@
     lignes.slice().reverse().forEach(function (l) {
       var tr = document.createElement("tr");
       tr.className = "logs-ligne-log nouvelle toute-neuve " + (l.classe || "");
+      tr.setAttribute("data-t", String(l.t));
       cellule(tr, l.heure, "mono logs-heure");
       // Machine en gras, origine à côté ; pastille seulement pour
       // avertissement et erreur (même forme que les lignes de la page).
@@ -146,6 +156,7 @@
       corps.insertBefore(tr, avant);
       avant = tr;
     });
+    elaguer(corps);
     nouvelles += lignes.length;
   }
   function recevoir(lignes) {
@@ -172,7 +183,7 @@
     if (Date.now() > finDirect) { arreter(); return; }
     if (document.hidden) { return; }
     fetch(bouton.getAttribute("data-logs-direct") + "&depuis=" + dernier, { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
-      .then(function (r) { if (r.status === 401) { window.location = "/login"; return null; } return r.json(); })
+      .then(function (r) { if (r.status === 401) { arreter(); return null; } return r.json(); })
       .then(function (d) { if (d && d.lignes) { recevoir(d.lignes); } })
       .catch(function () {});
   }

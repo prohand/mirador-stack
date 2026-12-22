@@ -67,6 +67,9 @@ var (
 	repriseRefus = 30 * time.Minute
 )
 
+// repriseMaxDocker : événements passés redemandés au plus après une panne.
+const repriseMaxDocker = 15 * time.Minute
+
 // reConteneur : nom de conteneur Docker (comme Docker les accepte).
 var reConteneur = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
 
@@ -101,11 +104,17 @@ func (v *Veilleur) ecouterDocker(ctx context.Context) {
 	refusDit := false
 	for {
 		ouvert := time.Now()
-		err := v.fluxDocker(ctx, client, base, depuis)
+		suivi, err := v.fluxDocker(ctx, client, base, depuis)
 		if ctx.Err() != nil {
 			return
 		}
-		depuis = time.Now().Unix()
+		// Un essai raté ne fait pas avancer « depuis » : ce qui s'est passé
+		// entre la coupure et le retour du relais était perdu (revue du 22/12,
+		// SPEC § 285). repriseMaxDocker au plus : au-delà, c'est de l'histoire.
+		if suivi || depuis == 0 || errors.Is(err, errRefus) {
+			depuis = time.Now().Unix()
+		}
+		depuis = max(depuis, time.Now().Add(-repriseMaxDocker).Unix())
 		switch {
 		case errors.Is(err, errRefus):
 			if !refusDit {
@@ -129,27 +138,28 @@ func (v *Veilleur) ecouterDocker(ctx context.Context) {
 }
 
 // fluxDocker ouvre GET /events et traite les événements jusqu'à la coupure.
-func (v *Veilleur) fluxDocker(ctx context.Context, client *http.Client, base string, depuis int64) error {
+// suivi : le flux a bien été ouvert.
+func (v *Veilleur) fluxDocker(ctx context.Context, client *http.Client, base string, depuis int64) (suivi bool, err error) {
 	q := url.Values{"filters": {filtreEvenements}}
 	if depuis > 0 {
 		q.Set("since", strconv.FormatInt(depuis, 10))
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/events?"+q.Encode(), nil)
 	if err != nil {
-		return err
+		return false, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == http.StatusForbidden:
-		return errRefus
+		return false, errRefus
 	case resp.StatusCode != http.StatusOK:
-		return fmt.Errorf("événements Docker : code %d", resp.StatusCode)
+		return false, fmt.Errorf("événements Docker : code %d", resp.StatusCode)
 	}
-	return v.lireEvenements(resp.Body)
+	return true, v.lireEvenements(resp.Body)
 }
 
 // tailleMaxEvenement : un événement fait quelques centaines d'octets (plus

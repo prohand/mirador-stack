@@ -147,7 +147,7 @@ func (c *Console) inventaireParc(ctx context.Context, t time.Time, l i18n.Langue
 		return nil, nil
 	}
 	if ech, err := c.instant(ctx, `last_over_time({__name__=~"`+metriquesInventaire+`"}[2h])`, t); err == nil {
-		for _, e := range ech {
+		for _, e := range c.uneParMachine(ctx, ech, "2h:1m", t) {
 			if inv := par[e.Etiquettes.Get("instance")]; inv != nil {
 				remplirInventaire(inv, e, l)
 			}
@@ -161,7 +161,7 @@ func (c *Console) inventaireParc(ctx context.Context, t time.Time, l i18n.Langue
 			anciennes = append(anciennes, m)
 		}
 	}
-	for _, e := range c.dernieresDe(ctx, anciennes, metriquesInventaire, t) {
+	for _, e := range c.uneParMachine(ctx, c.dernieresDe(ctx, anciennes, metriquesInventaire, t), "7d:5m", t) {
 		if inv := par[e.Etiquettes.Get("instance")]; inv != nil {
 			remplirInventaire(inv, e, l)
 		}
@@ -171,6 +171,18 @@ func (c *Console) inventaireParc(ctx context.Context, t time.Time, l i18n.Langue
 			if inv := par[e.Etiquettes.Get("instance")]; inv != nil {
 				inv.Coeurs = int(e.Valeur)
 			}
+		}
+	}
+	// Cœurs des mêmes machines muettes : une série par cœur.
+	coeurs := map[string]int{}
+	for _, e := range c.dernieresDe(ctx, anciennes, "node_cpu_seconds_total", t) {
+		if e.Etiquettes.Get("mode") == "idle" {
+			coeurs[e.Etiquettes.Get("instance")]++
+		}
+	}
+	for nom, n := range coeurs {
+		if inv := par[nom]; inv != nil && inv.Coeurs == 0 {
+			inv.Coeurs = n
 		}
 	}
 	var out []inventaireMachine

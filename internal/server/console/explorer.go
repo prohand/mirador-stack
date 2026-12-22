@@ -175,7 +175,7 @@ func (c *Console) remplirExplorer(ctx context.Context, d *donneesExplorer, t tim
 func (c *Console) donneesExplorer(q *req) {
 	if !c.explorerActif() {
 		q.w.WriteHeader(http.StatusNotFound)
-		ecrireCourbe(q, jsonCourbe{Erreur: q.T("Explorer désactivé (Réglages › Interface)")})
+		ecrireCourbe(q, jsonCourbe{Erreur: q.T("Explorer désactivé (Réglages › Fonctions)")})
 		return
 	}
 	r := lireRequeteExplorer(q.r.URL.Query())
@@ -184,5 +184,5 @@ func (c *Console) donneesExplorer(q *req) {
 		ecrireCourbe(q, jsonCourbe{Erreur: q.T("requête vide")})
 		return
 	}
-	ecrireCourbe(q, c.courbe(q.r.Context(), []Requete{{ID: "A", Expr: r.Expr, Legende: r.Legende}}, r.Unite, map[string]string{}, r.Duree, q.t))
+	c.ecrireCourbeSimple(q, Requete{ID: "A", Expr: r.Expr, Legende: r.Legende}, r.Unite, r.Duree)
 }

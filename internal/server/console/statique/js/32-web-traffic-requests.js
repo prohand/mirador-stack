@@ -51,7 +51,17 @@
     if (s >= 1) { return nombre(s, 2) + " s"; }
     return Math.round(s * 1000) + " ms";
   }
-  function deux(n) { return (n < 10 ? "0" : "") + n; }
+  // Heure dans le fuseau de mirador (<body data-fuseau>), comme partout
+  // ailleurs, pas dans celui du navigateur (revue du 22/12, SPEC § 285).
+  var formatHeure = (function (f) {
+    var o = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" };
+    try { return new Intl.DateTimeFormat("fr-FR", Object.assign({ timeZone: f || undefined }, o)); } catch (e) { return new Intl.DateTimeFormat("fr-FR", o); }
+  })(document.body.getAttribute("data-fuseau"));
+  // chiffres : ["2026", "12", "22", "09", "30", "15"].
+  function chiffres(d) {
+    var c = formatHeure.format(d).match(/\d+/g); // « 22/12/2026 09:30:15 »
+    return [c[2], c[1], c[0], c[3], c[4], c[5]];
+  }
   function trois(n) { return (n < 10 ? "00" : n < 100 ? "0" : "") + n; }
   function duree(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + " min " + (s % 60 < 10 ? "0" : "") + (s % 60) + " s"; }
   function nomSite(s) {
@@ -146,7 +156,7 @@
   function ligne(x) {
     var tr = document.createElement("tr"), d = new Date(x.t);
     if (x.c >= 500) { tr.className = "rq-err"; }
-    var h = cellule(tr, deux(d.getHours()) + ":" + deux(d.getMinutes()) + ":" + deux(d.getSeconds()), "rq-h");
+    var h = cellule(tr, chiffres(d).slice(3).join(":"), "rq-h");
     var sm = document.createElement("span");
     sm.className = "doux";
     sm.textContent = "." + trois(d.getMilliseconds());
@@ -350,7 +360,7 @@
       lignes.push([new Date(x.t).toISOString(), x.m, x.s, x.me, x.ch, x.c || "tcp", x.d >= 0 ? Math.round(x.d * 1000) : "",
         x.o >= 0 ? x.o : "", x.cl, x.p, x.l].map(champCSV).join(","));
     });
-    var d = new Date(), nom = "requetes-" + d.getFullYear() + deux(d.getMonth() + 1) + deux(d.getDate()) + "-" + deux(d.getHours()) + deux(d.getMinutes()) + deux(d.getSeconds()) + ".csv";
+    var c = chiffres(new Date()), nom = "requetes-" + c.slice(0, 3).join("") + "-" + c.slice(3).join("") + ".csv";
     var blob = new Blob(["﻿" + lignes.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

@@ -127,7 +127,7 @@ func (c *Console) classementsHeuresTW(q *req, d *donneesTW, p periodeTW) *classe
 	}
 	remPays := ""
 	if pays == nil {
-		remPays = q.T("Pays : activer la GeoIP (Réglages › Interface).")
+		remPays = q.T("Pays : activer la GeoIP (Réglages › Fonctions).")
 	}
 	ajout(q.T("Pays"), traficweb.ListePays, remPays, func(x traficweb.Classement) entreeClassTW {
 		return entreeClassTW{Nom: x.Nom, Drapeau: drapeau(x.Nom)}

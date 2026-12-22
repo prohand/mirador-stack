@@ -420,3 +420,28 @@ func TestPartitionsGrandParc(t *testing.T) {
 		t.Errorf("sans partitions tout est lu (%d/%d) ; avec, 2 blocs au plus (%d)", lu1, total1, luP)
 	}
 }
+
+// « − exclure » un conteneur ne cache pas les lignes sans conteneur du même
+// bloc (revue du 22/12, SPEC § 285).
+func TestExclureChampAbsent(t *testing.T) {
+	m := ouvrir(t, t.TempDir(), nouvelleHorloge(t0), 32<<10)
+	defer m.Fermer()
+	avec := ligne(time.Second, "pc", "info", "du conteneur")
+	avec.Champs["container"] = "web"
+	if err := m.Ecrire(ctx, []stockage.Ligne{avec, ligne(2*time.Second, "pc", "info", "du journal")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Vider(); err != nil {
+		t.Fatal(err)
+	}
+	debut, fin := periode(time.Hour)
+	res, err := m.Chercher(ctx, Requete{Debut: debut, Fin: fin, Exclus: map[string][]string{"container": {"web"}}}, lim)
+	if err != nil || len(res.Lignes) != 1 || res.Lignes[0].Msg != "du journal" {
+		t.Fatalf("exclure web : %+v, %v", res.Lignes, err)
+	}
+	// Toutes les machines du bloc exclues : bloc pas lu.
+	res, err = m.Chercher(ctx, Requete{Debut: debut, Fin: fin, Exclus: map[string][]string{"host": {"pc"}}}, lim)
+	if err != nil || len(res.Lignes) != 0 || res.BlocsLus != 0 {
+		t.Fatalf("exclure pc : %d ligne(s), %d bloc(s) lus, %v", len(res.Lignes), res.BlocsLus, err)
+	}
+}

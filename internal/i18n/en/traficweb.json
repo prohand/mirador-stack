@@ -35,7 +35,7 @@
   "Ne rien lire sur cette machine": "Read nothing on this machine",
   "Pas assez de points pour une courbe.": "Not enough points for a chart.",
   "Pas de direct (agent à mettre à jour) :": "No live view (agent to update):",
-  "Pays : activer la GeoIP (Réglages › Interface).": "Countries: turn on GeoIP (Settings › Interface).",
+  "Pays : activer la GeoIP (Réglages › Fonctions).": "Countries: turn on GeoIP (Settings › Features).",
   "Reprendre la lecture": "Resume reading",
   "Requête": "Request",
   "Requêtes par minute": "Requests per minute",

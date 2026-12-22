@@ -1,0 +1,22 @@
+{
+  "%s n'envoie pas cette mesure, d'autres machines oui.": "%s does not send this metric, other machines do.",
+  "%s ne répond plus depuis le %s.": "%s has not responded since %s.",
+  "Aucune machine n'envoie cette mesure.": "No machine sends this metric.",
+  "Dernière mesure reçue le %s.": "Last value received on %s.",
+  "Elle se voit sur %s.": "It shows over %s.",
+  "Explorer désactivé (Réglages › Fonctions)": "Explorer is off (Settings › Features)",
+  "Il faut Docker sur la machine, et son relevé dans l'agent.": "Docker is needed on the machine, and its collection in the agent.",
+  "Il faut au moins un certificat suivi.": "At least one certificate must be tracked.",
+  "Il faut l'envoi des logs dans l'agent.": "Log sending must be on in the agent.",
+  "Il faut un noyau Linux qui mesure la pression (PSI).": "A Linux kernel that measures pressure (PSI) is needed.",
+  "Il faut un pool ZFS sur la machine.": "A ZFS pool is needed on the machine.",
+  "Il faut un vrai disque (pas celui d'une machine virtuelle) et l'assistant root de l'agent.": "A real disk (not a virtual machine's) and the agent's root helper are needed.",
+  "Les mesures arrivent, mais aucune ne remplit la condition.": "Metrics are coming in, but none meets the condition.",
+  "Mesure reçue, mais pas avec ce filtre.": "Metric received, but not with this filter.",
+  "Relevé par un collecteur, en SNMP.": "Read by a collector, over SNMP.",
+  "Relevé par un collecteur, sur un contrôleur UniFi.": "Read by a collector, from a UniFi controller.",
+  "Mesure attendue : %s.": "Expected metric: %s.",
+  "Rien à signaler": "Nothing to report",
+  "Une machine virtuelle ou un conteneur n'a pas de capteurs.": "A virtual machine or a container has no sensors.",
+  "Vient seulement d'un nœud Proxmox VE.": "Comes only from a Proxmox VE node."
+}

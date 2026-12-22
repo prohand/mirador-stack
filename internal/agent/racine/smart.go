@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 // Disque : état SMART d'un disque, réduit à ce que les règles et dashboards
@@ -37,7 +38,8 @@ const maxDisques = 64
 
 // Seuls ces types de pilote smartctl sont acceptés pour « -d » : ils viennent
 // de la sortie de --scan-open, on les vérifie quand même.
-var reTypeSmart = regexp.MustCompile(`^[a-z0-9]+(,[0-9]+)?$`)
+// « sat+megaraid,2 » : disque SATA derrière une carte RAID.
+var reTypeSmart = regexp.MustCompile(`^[a-z0-9]+(\+[a-z0-9]+)?(,[0-9]+)?$`)
 
 // Message de smartctl quand le disque dort (--nocheck=standby).
 var reVeille = regexp.MustCompile(`(?i)standby|sleep`)
@@ -58,6 +60,13 @@ func lireSmart(prog programmes) ([]Disque, error) {
 	}
 	if err := json.Unmarshal(sortie, &scan); err != nil {
 		return nil, fmt.Errorf("--scan-open illisible : %w", err)
+	}
+	// Derrière une carte RAID, tous les disques ont le même chemin
+	// (/dev/bus/0) et seul le type change : leurs mesures se mélangeaient sous
+	// un seul nom (revue du 22/12, SPEC § 285).
+	memeChemin := map[string]int{}
+	for _, d := range scan.Devices {
+		memeChemin[d.Name]++
 	}
 	var disques []Disque
 	var premiereErreur error
@@ -81,6 +90,9 @@ func lireSmart(prog programmes) ([]Disque, error) {
 				premiereErreur = err
 			}
 			continue
+		}
+		if d.Type != "" && (memeChemin[d.Name] > 1 || strings.HasPrefix(d.Name, "/dev/bus/")) {
+			disque.Nom += "_" + strings.NewReplacer("+", "_", ",", "_").Replace(d.Type) // 0_megaraid_2
 		}
 		disques = append(disques, disque)
 	}

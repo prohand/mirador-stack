@@ -14,6 +14,7 @@ import (
 
 	"mirador-stack/internal/agent/config"
 	"mirador-stack/internal/collecteur/epingle"
+	"mirador-stack/internal/collecteur/jsonborne"
 )
 
 // Redfish : API HTTPS des cartes récentes. Une lecture : 6 à 12 GET
@@ -56,6 +57,21 @@ func NouveauRedfish(cfg config.Bmc) Lecteur {
 }
 
 func (r *redfish) Fermer() { r.http.CloseIdleConnections() }
+
+// maxListeRedfish : éléments lus au plus dans une liste d'une réponse. Plus
+// que ce qui est gardé (capteurs absents sautés ensuite).
+const maxListeRedfish = 512
+
+// listeRedfish : liste JSON bornée pendant le décodage. Une carte piratée
+// pouvait répondre 2 Mio de « {},{},… », soit plus de 100 Mio une fois
+// décodés (revue du 22/12, SPEC § 285 ; même garde que UniFi, § 181).
+type listeRedfish[T any] []T
+
+func (l *listeRedfish[T]) UnmarshalJSON(b []byte) error {
+	v, err := jsonborne.Liste[T](b, maxListeRedfish)
+	*l = v
+	return err
+}
 
 // lien : {"@odata.id": "/redfish/v1/…"}.
 type lien struct {
@@ -113,7 +129,7 @@ func (r *redfish) get(ctx context.Context, chemin string, v any) error {
 // n'est pas un chemin relatif de la carte est ignoré (jamais suivi).
 func (r *redfish) membres(ctx context.Context, chemin string) ([]string, error) {
 	var c struct {
-		Members []lien `json:"Members"`
+		Members listeRedfish[lien] `json:"Members"`
 	}
 	if err := r.get(ctx, chemin, &c); err != nil {
 		return nil, err
@@ -205,18 +221,18 @@ func (r *redfish) Lire(ctx context.Context) (*Releve, error) {
 // thermique : températures et ventilateurs (ressource « Thermal »).
 func (r *redfish) thermique(ctx context.Context, chemin string, rel *Releve) error {
 	var t struct {
-		Temperatures []struct {
+		Temperatures listeRedfish[struct {
 			Name           string      `json:"Name"`
 			ReadingCelsius *float64    `json:"ReadingCelsius"`
 			Status         etatRedfish `json:"Status"`
-		} `json:"Temperatures"`
-		Fans []struct {
+		}] `json:"Temperatures"`
+		Fans listeRedfish[struct {
 			Name         string      `json:"Name"`
 			FanName      string      `json:"FanName"` // anciens iLO / iDRAC
 			Reading      *float64    `json:"Reading"`
 			ReadingUnits string      `json:"ReadingUnits"`
 			Status       etatRedfish `json:"Status"`
-		} `json:"Fans"`
+		}] `json:"Fans"`
 	}
 	if err := r.get(ctx, chemin, &t); err != nil {
 		return err
@@ -247,13 +263,13 @@ func (r *redfish) thermique(ctx context.Context, chemin string, rel *Releve) err
 // puissance : consommation et blocs d'alimentation (ressource « Power »).
 func (r *redfish) puissance(ctx context.Context, chemin string, rel *Releve) error {
 	var p struct {
-		PowerControl []struct {
+		PowerControl listeRedfish[struct {
 			PowerConsumedWatts *float64 `json:"PowerConsumedWatts"`
-		} `json:"PowerControl"`
-		PowerSupplies []struct {
+		}] `json:"PowerControl"`
+		PowerSupplies listeRedfish[struct {
 			Name   string      `json:"Name"`
 			Status etatRedfish `json:"Status"`
-		} `json:"PowerSupplies"`
+		}] `json:"PowerSupplies"`
 	}
 	if err := r.get(ctx, chemin, &p); err != nil {
 		return err

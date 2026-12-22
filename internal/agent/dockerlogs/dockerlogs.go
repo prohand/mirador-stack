@@ -408,7 +408,7 @@ func finFlux(err error) error {
 
 // couperHorodatage sépare « 2026-11-08T10:00:00.123456789Z message ».
 func couperHorodatage(b []byte) (time.Time, string, bool) {
-	i := strings.IndexByte(string(b), ' ')
+	i := bytes.IndexByte(b, ' ')
 	if i <= 0 {
 		return time.Time{}, "", false
 	}

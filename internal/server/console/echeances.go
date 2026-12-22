@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -117,38 +118,48 @@ func (c *Console) echeances(ctx context.Context, l i18n.Langue, nom string, t ti
 	if nom != "" {
 		filtre = `instance=` + strconv.Quote(nom) + `,`
 	}
-	proxmox := map[string]bool{}
-	if es, err := c.instant(ctx, `group by (instance) (last_over_time({`+filtre+`__name__=~"mirador_pve_vms_disque_lus_octets_total|mirador_pve_invite_info|mirador_pbs_datastore_octets"}[2h]))`, t); err == nil {
-		for _, e := range es {
-			proxmox[e.Etiquettes.Get("instance")] = true
+	// Machine muette depuis plus de 2 h : ses dernières valeurs (7 jours),
+	// comme l'inventaire. Avant, sa date de fin disparaissait (§ 285).
+	var anciennes []machineMuette
+	for _, m := range c.muettes(ctx, t) {
+		if out[m.Nom] != nil && t.Sub(time.Unix(m.VuLe, 0)) > 2*time.Hour {
+			anciennes = append(anciennes, m)
 		}
 	}
-	if es, err := c.instant(ctx, `last_over_time({`+filtre+`__name__=~"node_os_info|node_uname_info"}[2h])`, t); err == nil {
-		for _, e := range es {
-			et := e.Etiquettes
-			x := out[et.Get("instance")]
-			if x == nil {
-				continue
-			}
-			var fin time.Time
-			switch {
-			case et.Get("__name__") == "node_os_info":
-				if x.Systeme = et.Get("pretty_name"); x.Systeme == "" {
-					x.Systeme = strings.TrimSpace(et.Get("name") + " " + et.Get("version_id"))
-				}
-				px := proxmox[x.Machine]
-				if px && et.Get("id") == "debian" {
-					x.Systeme = "Proxmox · " + x.Systeme
-				}
-				fin = finsupport.Linux(et.Get("id"), et.Get("version_id"), et.Get("pretty_name"), px)
-			case et.Get("sysname") == "Windows":
-				x.Systeme = et.Get("version")
-				fin = finsupport.Windows(et.Get("release"), x.Systeme)
-			default:
-				continue
-			}
-			x.Support = nouvelleDateFin(fin, t)
+	const metriquesProxmox = `mirador_pve_vms_disque_lus_octets_total|mirador_pve_invite_info|mirador_pbs_datastore_octets`
+	proxmox := map[string]bool{}
+	px, _ := c.instant(ctx, `group by (instance) (last_over_time({`+filtre+`__name__=~"`+metriquesProxmox+`"}[2h]))`, t)
+	for _, e := range append(slices.Clone(px), c.dernieresDe(ctx, anciennes, metriquesProxmox, t)...) {
+		proxmox[e.Etiquettes.Get("instance")] = true
+	}
+	const metriquesSysteme = `node_os_info|node_uname_info`
+	recents, _ := c.instant(ctx, `last_over_time({`+filtre+`__name__=~"`+metriquesSysteme+`"}[2h])`, t)
+	systemes := append(slices.Clone(c.uneParMachine(ctx, recents, "2h:1m", t)),
+		c.uneParMachine(ctx, c.dernieresDe(ctx, anciennes, metriquesSysteme, t), "7d:5m", t)...)
+	for _, e := range systemes {
+		et := e.Etiquettes
+		x := out[et.Get("instance")]
+		if x == nil {
+			continue
 		}
+		var fin time.Time
+		switch {
+		case et.Get("__name__") == "node_os_info":
+			if x.Systeme = et.Get("pretty_name"); x.Systeme == "" {
+				x.Systeme = strings.TrimSpace(et.Get("name") + " " + et.Get("version_id"))
+			}
+			px := proxmox[x.Machine]
+			if px && et.Get("id") == "debian" {
+				x.Systeme = "Proxmox · " + x.Systeme
+			}
+			fin = finsupport.Linux(et.Get("id"), et.Get("version_id"), et.Get("pretty_name"), px)
+		case et.Get("sysname") == "Windows":
+			x.Systeme = et.Get("version")
+			fin = finsupport.Windows(et.Get("release"), x.Systeme)
+		default:
+			continue
+		}
+		x.Support = nouvelleDateFin(fin, t)
 	}
 	saisies, err := flotte.ToutesEcheances(ctx, c.db)
 	c.lectureIncomplete(err, "echeances")
@@ -188,7 +199,7 @@ func echeancesAPrevoir(es map[string]*echeanceMachine, garder func(*echeanceMach
 // postEcheances : formulaire de la fiche machine.
 func (c *Console) postEcheances(ctx context.Context, q *req, nom string) error {
 	if !c.echeancesActif() {
-		return errors.New("module « Garantie et fin de support » désactivé (Réglages › Interface)")
+		return errors.New("module « Garantie et fin de support » désactivé (Réglages › Fonctions)")
 	}
 	f := q.r.PostFormValue
 	return flotte.DefinirEcheances(ctx, c.db, nom, flotte.Echeances{Garantie: f("garantie"), GarantieNote: f("garantie_note"), Support: f("support")}, q.qui(), q.t)

@@ -117,7 +117,8 @@
   // pas une) : « il y a 3 min », « dans 2 j », « 2 h 05 », « 1 j 3 h »,
   // « 14 min 05 s », et celles des règles : « 3d », « 1h30m ».
   function duree(t) {
-    t = t.replace(/^(il y a|dans|depuis|in|for)\s+/i, "").replace(/\s+ago$/i, "");
+    if (/^(à l'instant|just now)$/i.test(t)) { return 0; }
+    t = t.replace(/^(il y a|dans|depuis|muette depuis|silent for|in|for)\s+/i, "").replace(/\s+ago$/i, "");
     var total = 0, prec = "", re = /^(\d+)\s*(ms|min|m|s|h|j|d)?\s*/i;
     if (!/^\d+\s*(ms|min|m|s|h|j|d)/i.test(t)) { return null; }
     while (t) {

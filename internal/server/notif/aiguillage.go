@@ -114,7 +114,7 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 		opt.Maintenant = time.Now
 	}
 	g := &Aiguilleur{opt: opt, groupes: map[string]*groupe{}, gens: map[string]int64{}, enSourd: map[uint64]string{},
-		deplacees: map[uint64]string{}}
+		deplacees: map[uint64]string{}, escaladees: map[int64]bool{}}
 	if err := g.recharger(ctx, true); err != nil {
 		return nil, err
 	}
@@ -138,9 +138,14 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 	if errEnvois != nil {
 		opt.Journal.Warn("historique des envois illisible : alertes en cours supposées annoncées", "erreur", errEnvois)
 	}
+	// Infos gardées pour le condensé et conteneurs regroupés sous une autre
+	// panne : jamais envoyés seuls, ils ne doivent pas passer pour annoncés
+	// (rappel et fin partaient alors un par un ; revue du 22/12, SPEC § 285).
+	reg := g.graphe.regrouper(opt.EnCours())
 	for _, a := range actives {
-		gr := g.groupeDe(a, t)
-		envoyee := g.sourdine.RaisonAvec(&a, prep, t) == ""
+		gr := g.groupeRepris(a, envois, t)
+		envoyee := g.sourdine.RaisonAvec(&a, prep, t) == "" && reg.raison(a.Etiquettes.Hash()) == "" &&
+			(a.Gravite != alertes.Info || !g.reglages.condenseActif())
 		if envoyee && envois != nil && t.Sub(a.ActiveLe) < fenetreReprise && envois[gr.cle].Before(a.ActiveLe) {
 			envoyee = false // pas encore annoncée à l'arrêt : partira
 		}
@@ -151,8 +156,58 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 	}
 	if envois != nil {
 		g.reprendreFins(ctx, envois, t)
+		g.reprendreEscalades(envois)
 	}
 	return g, nil
+}
+
+// groupeRepris (au démarrage) : groupe où l'alerte était suivie avant
+// l'arrêt. Les pannes d'un site injoignable sont annoncées ensemble, sous la
+// clé du site : cherchées sous la leur, elles semblaient jamais annoncées
+// (second « Site injoignable »), et leur retour n'était jamais dit (revue du
+// 22/12, SPEC § 285).
+func (g *Aiguilleur) groupeRepris(a alertes.Alerte, envois map[string]time.Time, t time.Time) *groupe {
+	gr := g.groupeDe(a, t)
+	site := g.sourdine.siteDe(a.Machine())
+	if site == "" || !g.sourdine.estPanne(&a) {
+		return gr
+	}
+	cle := prefixeSite + site
+	d, ok := envois[cle]
+	if !ok || d.Before(a.ActiveLe) || !d.After(envois[gr.cle]) {
+		return gr
+	}
+	gs := g.groupes[cle]
+	if gs == nil {
+		gs = &groupe{cle: cle, cree: debutActif(&a), alertes: map[uint64]*suivi{}}
+		g.groupes[cle] = gs
+	}
+	g.deplacees[a.Etiquettes.Hash()] = cle
+	return gs
+}
+
+// reprendreEscalades (au démarrage) : une alerte dont le groupe a eu un
+// message après son délai d'escalade a déjà été escaladée. La marque n'est
+// qu'en mémoire : chaque redémarrage renvoyait l'escalade (revue du 22/12,
+// SPEC § 285).
+func (g *Aiguilleur) reprendreEscalades(envois map[string]time.Time) {
+	for _, gr := range g.groupes {
+		gravite := alertes.Info // la plus grave du groupe, comme decider
+		for _, s := range gr.alertes {
+			if s.notifiee && !s.resolue && rang(s.a.Gravite) < rang(gravite) {
+				gravite = s.a.Gravite
+			}
+		}
+		delai := time.Duration(g.reglages.Routes[gravite].Escalade)
+		if delai <= 0 {
+			continue
+		}
+		for _, s := range gr.alertes {
+			if s.notifiee && !s.resolue && !s.a.ActiveLe.IsZero() && !envois[gr.cle].Before(s.a.ActiveLe.Add(delai)) {
+				g.escaladees[s.a.ID] = true
+			}
+		}
+	}
 }
 
 // fenetreReprise : au démarrage, seules les alertes de ce dernier moment
@@ -196,7 +251,7 @@ func (g *Aiguilleur) reprendreFins(ctx context.Context, envois map[string]time.T
 		if a.Etat != alertes.Resolue || a.Fin.IsZero() || t.Sub(a.Fin) >= fenetreReprise {
 			continue
 		}
-		gr := g.groupeDe(a, t)
+		gr := g.groupeRepris(a, envois, t)
 		d := envois[gr.cle]
 		if d.Before(a.ActiveLe) || !d.Before(a.Fin) {
 			continue // début jamais annoncé, ou fin déjà dite
@@ -716,9 +771,6 @@ func (g *Aiguilleur) rappelForce(toujours []alertes.Alerte) bool {
 func (g *Aiguilleur) aEscalader(toujours []alertes.Alerte, route Route, t time.Time) bool {
 	if route.Escalade <= 0 {
 		return false
-	}
-	if g.escaladees == nil {
-		g.escaladees = map[int64]bool{}
 	}
 	for _, a := range toujours {
 		if !g.acquis[a.ID] && !g.escaladees[a.ID] && !a.ActiveLe.IsZero() && !t.Before(a.ActiveLe.Add(time.Duration(route.Escalade))) {

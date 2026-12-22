@@ -105,6 +105,7 @@ var T = function (s) { var d = window.MIRADOR_EN; return (d && d[s]) || s; };
         // (mode administration fermé), la boîte habituelle le demande.
         var envoyer = form.querySelector("[data-push-envoyer]");
         if (form.requestSubmit) { form.requestSubmit(envoyer); } else { form.submit(); }
+        bouton.disabled = false; // code 2FA demandé puis annulé : on peut recommencer
       }).catch(function (e) {
         bouton.disabled = false;
         dire(e && e.message === "refus" ? T("Notifications refusées sur cet appareil : les autoriser pour ce site dans les réglages du navigateur ou du téléphone, puis recommencer.")

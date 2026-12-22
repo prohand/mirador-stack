@@ -169,7 +169,7 @@ document.addEventListener("change", function (e) {
     if (err) { err.hidden = true; }
     fetch(base + "/labels?metrique=" + encodeURIComponent(this.value), { headers: { "X-Requested-With": "mirador" }, credentials: "same-origin" })
       .then(function (r) {
-        if (r.status === 401) { window.location = "/login"; return null; }
+        if (r.status === 401) { versConnexion(); return null; }
         if (!r.ok) { throw new Error(String(r.status)); }
         return r.json();
       })

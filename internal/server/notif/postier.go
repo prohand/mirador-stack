@@ -403,10 +403,12 @@ func (p *Postier) envoyer(ctx context.Context, m *Message, enFile bool) bool {
 	if !envoye && enFile {
 		p.mettreEnFile(ctx, m)
 	}
-	p.copierVersApplication(ctx, m, r, loc, recus[NomApplication])
-	// Destinataires par site ou groupe (SPEC § 205) : au premier envoi
-	// seulement (enFile), pas quand la file d'attente se vide (déjà reçu).
+	// Copie aux téléphones et destinataires par site ou groupe (SPEC § 205) :
+	// au premier envoi seulement (enFile), pas à chaque essai de vidage de la
+	// file d'attente. Un canal en panne donnait une copie de plus toutes les
+	// 5 s (revue du 22/12, SPEC § 285).
 	if enFile {
+		p.copierVersApplication(ctx, m, r, loc, recus[NomApplication])
 		p.envoyerDestinataires(ctx, m, r, loc)
 	}
 	// Escalade (SPEC § 30) : aussi sur le canal de secours, s'il est réglé

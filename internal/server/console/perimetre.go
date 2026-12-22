@@ -160,6 +160,7 @@ func filtrerAlertes(ctx context.Context, rs []resumeAlerte) []resumeAlerte {
 	var out []resumeAlerte
 	for _, r := range rs {
 		if p.voit(r.Machine) {
+			r.Sourdine = p.sourdinePermise(r.Sourdine) // pas le nom d'une autre machine (§ 285)
 			out = append(out, r)
 		}
 	}

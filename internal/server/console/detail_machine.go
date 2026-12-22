@@ -73,7 +73,7 @@ func (c *Console) detailMachine(q *req) {
 	d := c.vueDetailMachine(q.r.Context(), m, quoi, q.t, q.l)
 	if q.r.Header.Get("X-Requested-With") == "mirador" {
 		q.w.Header().Set("Cache-Control", "no-store")
-		c.gab(q.l).executer(q.w, http.StatusOK, "detail-machine-fragment", Page{D: d})
+		c.gab(q.l).executer(q.w, http.StatusOK, "detail-machine-fragment", Page{Limite: perimetreDe(q.r.Context()) != nil, D: d})
 		return
 	}
 	// Titre « Processeur de nas » : traduit par rendre (le catalogue a

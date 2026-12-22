@@ -53,7 +53,7 @@ heartbeat à part, un seul bouton « Enregistrer » (résumé de la semaine comp
 <label>{{t "Clé client du bot"}} {{if $c.Olvid.Cle}}<small>{{t "(enregistrée)"}}</small>{{end}} {{template "secret" "olvid_cle"}}</label>
 <label>{{t "Numéro de discussion"}} <input name="olvid_discussion" value="{{$c.Olvid.Discussion}}" inputmode="numeric" maxlength="20"></label>
 <label>{{t "Attente de la confirmation d'envoi"}} <input name="olvid_confirmation" value="{{$c.Olvid.Confirmation}}" size="6" maxlength="10"></label>
-<small class="aide">{{t "Première installation :"}} <a href="/settings/olvid/install">{{t "assistant Olvid"}}</a>.</small>
+{{if $.Admin}}<small class="aide">{{t "Première installation :"}} <a href="/settings/olvid/install">{{t "assistant Olvid"}}</a>.</small>{{end}}
 {{- end}}{{end}}
 {{/* Un canal d'alerte : réglé (ligne avec état, « Régler ▾ » et « Tester ») ou pas encore (petite carte
 qui s'ouvre sur ses champs). Les champs sont toujours dans le formulaire : rien n'est effacé à l'enregistrement. */}}

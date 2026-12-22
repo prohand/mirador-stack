@@ -49,6 +49,7 @@ func repeter(ctx context.Context, intervalle, tous time.Duration, envoyer func(*
 			}
 			mu.Lock()
 			maintenant := time.Now()
+			horodatage = sansFutur(horodatage, maintenant, tous)
 			if dernier != nil && maintenant.Sub(luLe) < intervalle+5*time.Minute && maintenant.UnixMilli()-horodatage >= tous.Milliseconds()/2 {
 				b := *dernier // mêmes points, nouvelle heure
 				b.TimestampMs = maintenant.UnixMilli()
@@ -62,6 +63,7 @@ func repeter(ctx context.Context, intervalle, tous time.Duration, envoyer func(*
 		mu.Lock()
 		defer mu.Unlock()
 		luLe = time.Now()
+		horodatage = sansFutur(horodatage, luLe, tous)
 		// Le lot porte l'heure du DÉBUT de la lecture : si une répétition est
 		// partie pendant la lecture, il serait refusé (heure passée).
 		if b.TimestampMs <= horodatage {
@@ -70,6 +72,17 @@ func repeter(ctx context.Context, intervalle, tous time.Duration, envoyer func(*
 		dernier, horodatage = b, b.TimestampMs
 		envoyer(b)
 	}
+}
+
+// sansFutur : dernier horodatage envoyé, oublié s'il est loin dans le futur
+// (horloge du collecteur en avance, puis remise à l'heure) : les lots
+// suivants gardaient cette heure fausse et les répétitions s'arrêtaient
+// jusqu'à ce que l'heure la rattrape (revue du 22/12, SPEC § 285).
+func sansFutur(horodatage int64, maintenant time.Time, tous time.Duration) int64 {
+	if horodatage > maintenant.Add(2*tous).UnixMilli() {
+		return 0
+	}
+	return horodatage
 }
 
 // rythme : intervalle réglé, ou celui par défaut.

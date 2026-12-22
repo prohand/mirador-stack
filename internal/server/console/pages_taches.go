@@ -5,6 +5,7 @@ package console
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -767,8 +768,12 @@ func (c *Console) postTaches(q *req) {
 		var t taches.Tache
 		if t, err = lireReglagesTache(f); err == nil {
 			t.ID, t.Source = id, f.Get("source")
+			avant := c.tacheParID(ctx, id)
 			if err = taches.Modifier(ctx, c.db, t); err == nil {
 				msg = "tâche modifiée"
+				if apres := c.tacheParID(ctx, id); apres != nil && avant != nil && resumeTache(avant) != resumeTache(apres) {
+					_ = Auditer(ctx, c.db, q.qui(), "tache_modifiee", strings.TrimSpace(apres.Machine+" "+apres.Nom), resumeTache(avant), resumeTache(apres), q.ip.String(), q.t)
+				}
 			}
 		}
 	case "retirer":
@@ -806,4 +811,24 @@ func (c *Console) postTaches(q *req) {
 		return
 	}
 	c.retour(q, "/tasks", err, msg)
+}
+
+// tacheParID : tâche suivie, nil si absente.
+func (c *Console) tacheParID(ctx context.Context, id int64) *taches.Tache {
+	ts, err := taches.Lister(ctx, c.db)
+	if err != nil {
+		return nil
+	}
+	for i := range ts {
+		if ts[i].ID == id {
+			return &ts[i]
+		}
+	}
+	return nil
+}
+
+// resumeTache : réglages d'une tâche pour le journal d'audit (avant, après).
+func resumeTache(t *taches.Tache) string {
+	return fmt.Sprintf("nom=%s affiché=%s période=%s marge=%s gravité=%s sauvegarde=%d", // i18n:non
+		t.Nom, t.Libelle, t.Periode, t.Marge, t.Gravite, t.Sauvegarde)
 }

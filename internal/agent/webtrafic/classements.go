@@ -5,6 +5,7 @@ package webtrafic
 import (
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -250,7 +251,7 @@ func (c *Classements) Ajouter(r *Requete, site, serveur string, o *Options) {
 			c.familles = make(map[string]string, 64)
 		}
 		if len(r.Logiciel) <= 512 { // les très longs ne sont pas gardés
-			c.familles[r.Logiciel] = logiciel
+			c.familles[strings.Clone(r.Logiciel)] = logiciel // copie : pas la ligne entière
 		}
 	}
 	c.tourner(t)
@@ -338,8 +339,14 @@ func (c *Classements) Noter4xx(ip string) {
 	if b.minute != m || b.n == nil {
 		b.minute, b.n = m, map[string]int{}
 	}
-	if _, ok := b.n[ip]; !ok && len(b.n) >= maxAdressesMinute {
-		return // trop d'adresses différentes : pas un balayage d'une seule adresse
+	if _, ok := b.n[ip]; !ok {
+		if len(b.n) >= maxAdressesMinute {
+			return // trop d'adresses différentes : pas un balayage d'une seule adresse
+		}
+		// Copie : ip est un morceau de la ligne de journal, que la clé
+		// gardait en entier en mémoire (jusqu'à 16 Kio par adresse, donc des
+		// dizaines de Mio sous un balayage ; revue du 22/12, SPEC § 285).
+		ip = strings.Clone(ip)
 	}
 	b.n[ip]++
 }

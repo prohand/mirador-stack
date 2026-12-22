@@ -20,6 +20,20 @@ var mettre = function (t) {
   var v = arguments, i = 1;
   return t.replace(/%[sd]/g, function () { return String(v[i++]); });
 };
+// delaiFetch : à donner à fetch (signal) : la demande est abandonnée après s
+// secondes. Sans lui, un serveur gelé laissait la demande en attente pour
+// toujours, donc sans « Affichage figé » ni nouvel essai (SPEC § 285).
+var delaiFetch = function (s) { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(s * 1000) : undefined; };
+// versConnexion : session finie pendant une action : connexion, puis retour ici.
+var versConnexion = function () { window.location = "/login?suite=" + encodeURIComponent(window.location.pathname + window.location.search); };
+// copieFaite : « Copié ✓ » 1,5 s sur un bouton, puis son texte. Le texte est
+// retenu une fois : deux clics rapprochés le perdaient.
+var copieFaite = function (b) {
+  if (b.texteCopier === undefined) { b.texteCopier = b.textContent; }
+  clearTimeout(b.finCopier);
+  b.textContent = T("Copié ✓");
+  b.finCopier = setTimeout(function () { b.textContent = b.texteCopier; b.texteCopier = undefined; }, 1500);
+};
 // echapLibre : Échap n'a pas déjà servi à fermer une boîte (code 2FA,
 // « Aller à » Ctrl+K, panneau de détail). Au moment de la touche, la boîte
 // est encore ouverte : elle se ferme juste après. SPEC § 182 (revue de

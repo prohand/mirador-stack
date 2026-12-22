@@ -67,10 +67,12 @@ const (
 // /etc/letsencrypt/live/*/cert.pem), puis ceux ajoutés dans l'interface
 // (distants), avec des contrôles en plus pour ces derniers (SPEC.md § 21.3).
 // Un même fichier atteint par deux chemins (lien symbolique, cas de
-// /etc/pve/local) n'est compté qu'une fois (dédoublonnage par inode).
+// /etc/pve/local) n'est compté qu'une fois (dédoublonnage par inode
+// et système de fichiers : deux fichiers de disques différents peuvent avoir
+// le même inode, et le second n'était pas surveillé ; revue du 22/12, § 285).
 func lireCertificats(locaux, distants []string) *Certificats {
 	c := &Certificats{}
-	vus := map[uint64]bool{}
+	vus := map[idFichier]bool{}
 	// Un seul budget pour tous les motifs de ce passage (revue du 28/11).
 	p := &parcours{reste: maxEntreesParcours, fin: time.Now().Add(dureeMaxParcours), horloge: time.Now}
 	parcourir := func(motif string, distant bool) {
@@ -108,7 +110,7 @@ func lireCertificats(locaux, distants []string) *Certificats {
 				}
 			}
 			cert, ino, ok := lireCertificat(f, distant)
-			if ino != 0 {
+			if ino != (idFichier{}) {
 				if vus[ino] {
 					res.Ecartes++
 					res.Doubles++
@@ -250,27 +252,27 @@ func raisonDistant(f string) string {
 // serveur dans un fullchain.pem, comme « openssl x509 »). Le fichier est
 // ouvert sans bloquer puis vérifié (fichier ordinaire, taille bornée) : un
 // tube ou un périphérique ne peut pas bloquer l'assistant. Renvoie aussi
-// l'inode (0 si inconnu) pour le dédoublonnage.
+// l'identité du fichier (vide si inconnue) pour le dédoublonnage.
 //
 // Relecture du 21/11 : ouverture par ouvrirSur. Pour un motif distant, le
 // chemin réel est contrôlé sur le fichier effectivement ouvert (avant : un
 // lien changé entre le contrôle et l'ouverture faisait lire n'importe quoi
 // par root).
-func lireCertificat(chemin string, distant bool) (Certificat, uint64, bool) {
+func lireCertificat(chemin string, distant bool) (Certificat, idFichier, bool) {
 	var verifier func(string) bool
 	if distant {
 		verifier = func(reel string) bool { return config.FichierAccepteDistant(reel) && dossierAutorise(reel) }
 	}
 	f, err := ouvrirSur(chemin, true, verifier)
 	if err != nil {
-		return Certificat{}, 0, false
+		return Certificat{}, idFichier{}, false
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return Certificat{}, 0, false
+		return Certificat{}, idFichier{}, false
 	}
-	ino := inode(info)
+	ino := identite(info)
 	if !info.Mode().IsRegular() || info.Size() > tailleMaxCertFich {
 		return Certificat{}, ino, false
 	}

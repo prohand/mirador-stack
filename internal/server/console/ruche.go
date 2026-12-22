@@ -176,7 +176,7 @@ func (c *Console) ruche(ctx context.Context, filtre string, parc []ligneParc, t 
 			parFiltre[f] = map[string][]caseRuche{}
 		}
 		titre := i18n.Tf(lg, "%s %s : %s", i18n.Message(lg, e.Sorte), e.Nom, i18n.Message(lg, e.Etat))
-		parFiltre[f][groupe] = append(parFiltre[f][groupe], nouvelleCase(e.Nom, i18n.T(lg, e.Sous), e.Classe, e.Lien, titre))
+		parFiltre[f][groupe] = append(parFiltre[f][groupe], nouvelleCase(e.Nom, i18n.Valeur(lg, i18n.Message(lg, e.Sous)), e.Classe, e.Lien, titre))
 	}
 	for _, f := range []string{"machines", "conteneurs", "sondes"} {
 		if g := parFiltre[f]; g != nil {

@@ -106,7 +106,11 @@ func (c *Console) pageAlertes(q *req) {
 	// Gravité : filtre aussi les alertes en cours (tuiles Critiques,
 	// Avertissements, Infos, SPEC § 182).
 	d := donneesAlertes{Vue: c.enCoursVueG(q.r.Context(), q.l, c.vueRetenue(q, auth.VueAlertes, v.Get("vue")), f.Gravite, q.t), Frise: c.frise(q.r.Context(), q.l, v.Get("hp"), q.t), Filtre: f}
-	hs, err := alertes.HistoriqueFiltre(q.r.Context(), c.db, f)
+	lu := f
+	if f.Machine != "" && (f.Machines == nil || len(f.Machines) > 0) {
+		lu.Machine, lu.Machines = "", c.nomsDe(f.Machine) // avec ses anciens noms (§ 285)
+	}
+	hs, err := alertes.HistoriqueFiltre(q.r.Context(), c.db, lu)
 	if err != nil {
 		c.flash(q, "", err.Error())
 	}
@@ -355,8 +359,9 @@ func (c *Console) pageAlerte(q *req) {
 	if c.opt.Aiguilleur != nil && d.EnCours {
 		for _, e := range c.opt.Alertes.EnCours() {
 			if e.ID == a.ID {
-				d.Sourdine = c.opt.Aiguilleur.RaisonSourdine(&e)
-				d.CauseRegroupee = c.opt.Aiguilleur.CauseRegroupee(&e, q.l)
+				p := perimetreDe(q.r.Context())
+				d.Sourdine = p.sourdinePermise(c.opt.Aiguilleur.RaisonSourdine(&e))
+				d.CauseRegroupee = p.causePermise(c.opt.Aiguilleur.CauseRegroupee(&e, q.l))
 			}
 		}
 	}

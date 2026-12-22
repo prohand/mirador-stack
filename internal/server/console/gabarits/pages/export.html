@@ -2,7 +2,7 @@
 <h1>{{t "Export / import"}}</h1>
 {{template "onglets-reglages" (onglet $ "export")}}
 <section class="carte"><h2>{{t "Exporter toute la configuration (YAML)"}}</h2>
-<p><a class="bouton secondaire" href="/settings/export.yaml">{{t "Exporter sans les secrets"}}</a></p>
+{{if .Admin}}<p><a class="bouton secondaire" href="/settings/export.yaml">{{t "Exporter sans les secrets"}}</a></p>{{else}}<p class="doux">{{t "Réservé aux administrateurs."}}</p>{{end}}
 {{if .Admin}}<form method="post" action="/settings/export.yaml" class="ligne">{{template "csrf" .CSRF}}{{template "code2fa"}}<button class="secondaire">{{t "Exporter avec les secrets chiffrés"}}</button></form>
 <small class="aide">{{t "Secrets lisibles seulement avec la même clé des secrets. Code 2FA demandé (ou mode administration)."}}</small>{{end}}</section>
 {{if .Admin}}<section class="carte"><h2>{{t "Importer"}}</h2>

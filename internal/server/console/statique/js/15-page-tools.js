@@ -13,9 +13,7 @@
     if (!cible || !navigator.clipboard || !navigator.clipboard.writeText) { return; }
     e.preventDefault();
     navigator.clipboard.writeText(cible.textContent.trim()).then(function () {
-      var avant = b.textContent;
-      b.textContent = T("Copié ✓");
-      setTimeout(function () { b.textContent = avant; }, 1500);
+      copieFaite(b);
     }, function () {});
   });
 })();

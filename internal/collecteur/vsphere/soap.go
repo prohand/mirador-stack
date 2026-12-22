@@ -358,17 +358,34 @@ func (v *valeur) UnmarshalXML(d *xml.Decoder, debut xml.StartElement) error {
 	}
 }
 
+// listeXML : éléments répétés, bornés pendant le décodage (appelé une fois
+// par élément) ; au-delà de maxObjets + 1, sautés. Une réponse de 16 Mio de
+// « <objects/> » prenait près de 100 Mio (revue du 22/12, SPEC § 285).
+type listeXML[T any] []T
+
+func (l *listeXML[T]) UnmarshalXML(d *xml.Decoder, debut xml.StartElement) error {
+	if len(*l) > maxObjets {
+		return d.Skip()
+	}
+	var v T
+	if err := d.DecodeElement(&v, &debut); err != nil {
+		return err
+	}
+	*l = append(*l, v)
+	return nil
+}
+
 // objet : un objet lu et ses propriétés.
 type objet struct {
-	Ref   moref       `xml:"obj"`
-	Props []propriete `xml:"propSet"`
+	Ref   moref               `xml:"obj"`
+	Props listeXML[propriete] `xml:"propSet"`
 }
 
 // resultat : RetrievePropertiesEx / ContinueRetrievePropertiesEx.
 type resultat struct {
 	R *struct {
-		Jeton  string  `xml:"token"`
-		Objets []objet `xml:"objects"`
+		Jeton  string          `xml:"token"`
+		Objets listeXML[objet] `xml:"objects"`
 	} `xml:"returnval"`
 }
 

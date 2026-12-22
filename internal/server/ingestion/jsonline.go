@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -60,7 +61,8 @@ func DecoderJsonline(corps io.Reader, compresse bool, lim LimitesLogs, reception
 		src = gz
 	}
 	borne := &lecteurBorne{r: src, reste: int64(lim.MaxDecompresse)}
-	br := bufio.NewReaderSize(borne, lim.MaxLigne)
+	br := prendreLecteur(borne, lim.MaxLigne)
+	defer func() { br.Reset(nil); lecteursLignes.Put(br) }()
 	for {
 		ligne, err := br.ReadSlice('\n')
 		if errors.Is(err, bufio.ErrBufferFull) {
@@ -94,6 +96,20 @@ func DecoderJsonline(corps io.Reader, compresse bool, lim LimitesLogs, reception
 			return nil, 0, fmt.Errorf("%w : %w", ErrFormat, err)
 		}
 	}
+}
+
+// lecteursLignes : lecteurs réutilisés d'une requête à l'autre (SPEC § 285).
+// Avant : 128 Kio neufs à chaque envoi, pour quelques Kio de logs.
+var lecteursLignes sync.Pool
+
+// prendreLecteur : un lecteur de cette taille exactement, car c'est elle qui
+// borne la longueur d'une ligne.
+func prendreLecteur(r io.Reader, taille int) *bufio.Reader {
+	if br, ok := lecteursLignes.Get().(*bufio.Reader); ok && br.Size() == taille {
+		br.Reset(r)
+		return br
+	}
+	return bufio.NewReaderSize(r, taille)
 }
 
 // decoderLigne lit un objet JSON plat. Valeurs acceptées : texte, nombre,

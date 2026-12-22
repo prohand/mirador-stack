@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -61,6 +63,56 @@ func (c *Console) dernieresDe(ctx context.Context, ms []machineMuette, metriques
 		return nil
 	}
 	return ech
+}
+
+// uneParMachine : pour des séries qui n'existent qu'une fois par machine
+// (système, noyau…), garde la plus récente. Après une mise à jour du système,
+// l'ancienne et la nouvelle série sont toutes les deux dans la fenêtre, et
+// l'une ou l'autre s'affichait (revue du 22/12, SPEC § 285). fenetre : celle
+// de la première lecture (« 2h:1m », « 7d:5m »). La seconde lecture (dates
+// des points) n'est faite que s'il y a un doublon, donc presque jamais.
+func (c *Console) uneParMachine(ctx context.Context, ech []alertes.Echantillon, fenetre string, t time.Time) []alertes.Echantillon {
+	type cle struct{ machine, metrique string }
+	nb := map[cle]int{}
+	for _, e := range ech {
+		nb[cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("__name__")}]++
+	}
+	doubles := map[string][]string{} // métrique → machines
+	for k, n := range nb {
+		if n > 1 {
+			doubles[k.metrique] = append(doubles[k.metrique], regexp.QuoteMeta(k.machine))
+		}
+	}
+	if len(doubles) == 0 {
+		return ech
+	}
+	vu := map[string]float64{} // série sans son nom + métrique → date du dernier point
+	sansNom := func(e alertes.Echantillon) string {
+		return labels.NewBuilder(e.Etiquettes).Del("__name__").Labels().String()
+	}
+	for metrique, noms := range doubles {
+		sort.Strings(noms) // même texte de requête : le cache sert
+		dates, err := c.instant(ctx, `max_over_time(timestamp(`+metrique+`{instance=~`+strconv.Quote(strings.Join(noms, "|"))+`})[`+fenetre+`])`, t)
+		if err != nil {
+			return ech
+		}
+		for _, e := range dates {
+			vu[metrique+sansNom(e)] = e.Valeur
+		}
+	}
+	date := func(e alertes.Echantillon) float64 { return vu[e.Etiquettes.Get("__name__")+sansNom(e)] }
+	place := map[cle]int{}
+	out := make([]alertes.Echantillon, 0, len(ech))
+	for _, e := range ech {
+		k := cle{e.Etiquettes.Get("instance"), e.Etiquettes.Get("__name__")}
+		if i, ok := place[k]; !ok {
+			place[k] = len(out)
+			out = append(out, e)
+		} else if date(e) > date(out[i]) {
+			out[i] = e
+		}
+	}
+	return out
 }
 
 // muettesAvec : celles qui envoyaient cette métrique (ex. Docker).

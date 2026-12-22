@@ -296,7 +296,7 @@ func (c *Console) donneesAccueil(q *req) donneesAccueil {
 	}
 	if c.opt.Aiguilleur != nil {
 		d.Mode = c.opt.Aiguilleur.Mode()
-		d.Sites = c.opt.Aiguilleur.SitesInjoignables()
+		d.Sites = c.sitesInjoignables(ctx)
 	}
 	d.DerniereSauvegarde, d.SauvegardeOK, _ = sauvegarde.DerniereReussie(ctx, c.db)
 	if c.opt.Metriques != nil {
@@ -1089,11 +1089,11 @@ func (c *Console) pageMachine(q *req) {
 		d.Precedente, d.Suivante = machinesVoisines(ms, m.Nom)
 	}
 	d.M.AutreAdresse = autreAdresse(m.AdresseVue, d.HoteIngestion)
-	d.Alertes, d.Attente = separerAttente(c.alertesEnCours(m.Nom))
+	d.Alertes, d.Attente = separerAttente(filtrerAlertes(ctx, c.alertesEnCours(m.Nom)))
 	d.Alertes, d.Prises = separerPrises(d.Alertes)
 	d.Alertes, d.Masquees = separerMasquees(d.Alertes)
 	d.NomsAnciens, _ = flotte.AnciensNoms(ctx, c.db, m.ID)
-	d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machine: m.Nom}, "/alerts?machine="+url.QueryEscape(m.Nom), q.t).enLangue(q.l)
+	d.Dernieres = c.dernieresAlertes(ctx, alertes.Filtre{Machines: c.nomsDe(m.Nom)}, "/alerts?machine="+url.QueryEscape(m.Nom), q.t).enLangue(q.l)
 	// Sans version : équipement sans agent (Telegraf, SNMP…) : ni direct ni
 	// « En ce moment » d'agent (retour du 23/11 : fw affichait « agent trop
 	// ancien pour le direct »).

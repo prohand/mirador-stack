@@ -212,7 +212,7 @@ func (c *Console) friseAlerte(ctx context.Context, lg i18n.Langue, a *alertes.Al
 		d.Graduations = append(d.Graduations, g.In(loc).Format("15:04"))
 		d.Grille = append(d.Grille, float64(g.Sub(debut))*1000/float64(duree))
 	}
-	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machine: a.Machine(), Activees: true, Limite: 50})
+	as, err := alertes.HistoriqueFiltre(ctx, c.db, alertes.Filtre{Regle: a.Regle, Machines: c.nomsDe(nomActuel(c.anciensNoms(), a.Machine())), Activees: true, Limite: 50})
 	if err != nil {
 		return d
 	}

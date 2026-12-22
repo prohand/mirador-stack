@@ -130,7 +130,7 @@ func (d *dockerSimule) Lancer(_ context.Context, args ...string) (string, error)
 			}
 			b, ok := d.fichiers[c]
 			if !ok {
-				return "", errors.New("absent")
+				return "", errors.New("docker cp : exit status 1 : Error response from daemon: Could not find the file " + c + " in container")
 			}
 			return "", os.WriteFile(dst, b, 0o600)
 		}

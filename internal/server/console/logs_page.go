@@ -702,10 +702,7 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 		d.Groupes = regrouperL(q.l, ls, d.Tri, r.Debut, r.Fin, c.opt.Motifs, q.t)
 		d.Apprentissage = c.opt.Motifs != nil && c.opt.Motifs.Apprentissage(q.t)
 	}
-	affichees := ls
-	if len(affichees) > d.Limite {
-		affichees = affichees[:d.Limite]
-	}
+	affichees := pageDeLogs(ls, d.Limite, res.Tronque)
 	d.Lignes = presenter(affichees, v, f, d.Replier, q.t, q.l)
 	traduireLignesLogs(q.l, d.Lignes)
 	replierSemblables(d.Lignes)
@@ -714,6 +711,26 @@ func (c *Console) chercherPourPage(q *req, v url.Values, f filtresLogs, d *donne
 		d.LienPlusAncien = lienLogsAvec(v, func(w url.Values) { w.Set("avant", strconv.FormatInt(plusAncienne, 10)) })
 	}
 	return nil
+}
+
+// pageDeLogs : limite lignes au plus, sans couper au milieu d'un horodatage.
+// « Charger plus ancien » repart juste avant la dernière ligne montrée : les
+// lignes de la même milliseconde (rafale, syslog daté à la seconde) étaient
+// sautées sans un mot (revue du 22/12, SPEC § 285). Une page entière du même
+// horodatage est gardée telle quelle : il faut bien avancer.
+func pageDeLogs(ls []stockage.Ligne, limite int, tronque bool) []stockage.Ligne {
+	n := min(len(ls), limite)
+	if n == 0 || n == len(ls) && !tronque || n < len(ls) && ls[n].T != ls[n-1].T {
+		return ls[:n]
+	}
+	k := n
+	for k > 0 && ls[k-1].T == ls[n-1].T {
+		k--
+	}
+	if k == 0 {
+		return ls[:n]
+	}
+	return ls[:k]
 }
 
 // autour : lignes de la même machine avant et après une ligne (toutes

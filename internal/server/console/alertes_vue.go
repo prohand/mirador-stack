@@ -139,21 +139,7 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 	rs, d.Masquees = separerMasquees(rs)
 	d.Attente = attente
 	d.Longues = c.alertesLongues(ctx, l, rs, d.Prises)
-	if c.opt.Aiguilleur != nil {
-		d.Sites = c.opt.Aiguilleur.SitesInjoignables()
-		if p := perimetreDe(ctx); p != nil { // compte limité : ses sites seulement
-			var garde []notif.SiteInjoignable
-			for _, s := range d.Sites {
-				for _, m := range s.Machines {
-					if p.voit(m) {
-						garde = append(garde, s)
-						break
-					}
-				}
-			}
-			d.Sites = garde
-		}
-	}
+	d.Sites = c.sitesInjoignables(ctx) // compte limité : ses machines seulement
 	d.Total = len(rs)
 	for _, r := range rs {
 		switch r.Gravite {
@@ -604,5 +590,5 @@ func svgCourbeEchelleL(lg i18n.Langue, ts []int64, vs []float64, debut, fin time
 // fragmentAlertes : bloc « en cours », rechargé toutes les 30 s.
 func (c *Console) fragmentAlertes(q *req) {
 	d := c.enCoursVueG(q.r.Context(), q.l, q.r.URL.Query().Get("vue"), q.r.URL.Query().Get("gravite"), q.t)
-	c.gab(q.l).executer(q.w, 200, "alertes-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), D: d})
+	c.gab(q.l).executer(q.w, 200, "alertes-fragment", Page{CSRF: q.s.CSRF, Admin: q.admin(), Limite: perimetreDe(q.r.Context()) != nil, D: d})
 }

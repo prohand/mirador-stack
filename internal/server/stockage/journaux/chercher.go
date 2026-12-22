@@ -265,9 +265,12 @@ func (f *filtre) blocPossible(e *entete) bool {
 			return false // champ indexé, aucune valeur acceptée dans le bloc
 		}
 	}
-	for nom, exclus := range f.r.Exclus {
-		// Toutes les valeurs du bloc sont exclues : rien à y trouver.
-		if vals, connu := e.index[nom]; connu && len(vals) > 0 && !slices.ContainsFunc(vals, func(x string) bool { return !slices.Contains(exclus, x) }) {
+	// Toutes les machines du bloc sont exclues : rien à y trouver. Seulement
+	// pour « host », que chaque ligne porte : l'index ne dit pas qu'une ligne
+	// n'a pas un champ (exclure un conteneur cachait aussi les lignes du
+	// journal système du même bloc, revue du 22/12, SPEC § 285).
+	if exclus := f.r.Exclus["host"]; len(exclus) > 0 {
+		if vals := e.index["host"]; len(vals) > 0 && !slices.ContainsFunc(vals, func(x string) bool { return !slices.Contains(exclus, x) }) {
 			return false
 		}
 	}

@@ -393,7 +393,8 @@ func essaiHTTP(ctx context.Context, s Sonde, o Options) (Resultat, error) {
 		r.FinCertificat = etatTLS.PeerCertificates[0].NotAfter
 	}
 	if s.Code != 0 && rep.StatusCode != s.Code || s.Code == 0 && (rep.StatusCode < 200 || rep.StatusCode >= 400) {
-		_, _ = io.Copy(io.Discard, io.LimitReader(rep.Body, tailleMaxCorps))
+		// Corps pas lu : la connexion ne sert qu'une fois. Une page d'erreur qui
+		// goutte faisait durer l'essai jusqu'au délai (revue du 22/12, SPEC § 285).
 		return r, fmt.Errorf("code %d", rep.StatusCode)
 	}
 	if s.Contenu != "" || s.ContenuInterdit != "" || s.ChampJSON != "" {
