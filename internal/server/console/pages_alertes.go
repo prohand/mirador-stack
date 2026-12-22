@@ -191,6 +191,7 @@ type donneesAlerte struct {
 	// LienSauf : « Ne plus alerter pour cette machine » (SPEC § 202), vide
 	// sans étiquette instance.
 	LienSauf  string
+	Jours     int  // ouverte depuis 7 jours ou plus (SPEC § 281), 0 sinon
 	SSHConnue bool // bouton « C'est moi » (connexion SSH, 27/11)
 	// LiensWeb : alerte du trafic web : pages déjà filtrées (SPEC § 219.17).
 	LiensWeb   [][2]string // libellé, adresse
@@ -251,6 +252,9 @@ func (c *Console) pageAlerte(q *req) {
 		return
 	}
 	d := donneesAlerte{A: a, Machine: a.Machine(), EnCours: a.Etat != "resolue", Selecteur: selecteurSilence(&a)}
+	if j := joursOuverte(a.Debut, q.t); a.Etat == "active" && j >= joursAlerteLongue {
+		d.Jours = j
+	}
 	d.SSHConnue = a.Regle == "SshAdresseNouvelle" && a.Etiquettes.Get("adresse") != ""
 	if c.traficWebActif() {
 		d.LiensWeb = liensAlerteWeb(q, a.Regle, a.Etiquettes)

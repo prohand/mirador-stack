@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/config"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
@@ -70,6 +71,7 @@ func TestDemoInterface(t *testing.T) {
 			Delai: "3 min", Installee: "0.6.0", Problemes: []string{}, Le: time.Now().Add(-26 * time.Hour).Unix()}, 0o644)
 	}
 	geoDemo(t, filepath.Join(cfg.Donnees, "geoip"))
+	alertesAnciennesDemo(t, cfg.Donnees)
 	s, err := Demarrer(context.Background(), cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -1113,5 +1115,38 @@ func prolongerDemo(ctx context.Context, s *Serveur, lots []stockage.Serie) {
 			neufs = append(neufs, stockage.Serie{Labels: sr.Labels, Points: []stockage.Point{p}})
 		}
 		_ = s.met.Ecrire(ctx, neufs)
+	}
+}
+
+// alertesAnciennesDemo : alertes ouvertes depuis longtemps (SPEC § 281),
+// écrites avant le démarrage : le moteur les relit comme après un
+// redémarrage.
+func alertesAnciennesDemo(t *testing.T, dossier string) {
+	t.Helper()
+	_ = os.MkdirAll(dossier, 0o700)
+	db, err := base.Ouvrir(filepath.Join(dossier, "mirador.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx, now := context.Background(), time.Now()
+	if _, err := base.Migrer(ctx, db, dossier); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := alertes.Enregistrer(ctx, db, []alertes.Regle{{Nom: "PartitionSauvegardes", Groupe: "perso", Expr: `node_load5{instance=~"pve1|vps-web"} > -1`,
+		Gravite: alertes.Avertissement, Active: true, Origine: "interface", Intervalle: alertes.Duree(time.Minute)}}, "demo", now); err != nil {
+		t.Fatal(err)
+	}
+	for i, m := range []string{"pve1", "vps-web"} {
+		debut, par, le := now.AddDate(0, 0, -12-9*i).UnixMilli(), "", int64(0)
+		if i == 1 {
+			par, le = "admin", now.AddDate(0, 0, -20).UnixMilli()
+		}
+		if _, err := db.Exec(`INSERT INTO alertes(regle, etiquettes, gravite, etat, debut, active_le, resume, valeur_max, acquittee_par, acquittee_le)
+			VALUES ('PartitionSauvegardes', ?, 'warning', 'active', ?, ?, ?, 91, ?, ?)`,
+			`{"alertname":"PartitionSauvegardes","env":"vm","instance":"`+m+`","job":"integrations/unix","severity":"warning","site":"maison"}`,
+			debut, debut, "Partition /srv presque pleine sur "+m, par, le); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

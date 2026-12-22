@@ -1,0 +1,15 @@
+{
+  "%d alerte(s) ouverte(s) depuis 7 jours ou plus": "%d alert(s) open for 7 days or more",
+  "7 jours ou plus : à réparer, ou règle à ajuster": "7 days or more: fix it, or adjust the rule",
+  "Ne plus alerter pour %s": "Stop alerting for %s",
+  "Ouverte depuis": "Open for",
+  "Ouverte depuis %d jours.": "Open for %d days.",
+  "Ouvertes depuis longtemps": "Open for a long time",
+  "Pour en finir": "How to close it",
+  "Régler la règle": "Adjust the rule",
+  "Si c'est normal, mieux vaut ajuster la règle : une alerte qui reste ouverte cache la prochaine panne.": "If this is normal, it is better to adjust the rule: an alert that stays open hides the next failure.",
+  "alerte ancienne": "old alert",
+  "la plus ancienne : %d jour(s) · à réparer, ou règle à ajuster": "oldest: %d day(s) · fix it, or adjust the rule",
+  "à traiter": "to handle",
+  "⏳ Alertes ouvertes depuis 7 jours ou plus :": "⏳ Alerts open for 7 days or more:"
+}

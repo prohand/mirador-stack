@@ -209,6 +209,11 @@ func (c *Console) regarderAccueilL(ctx context.Context, lg i18n.Langue, d *donne
 		add(aRegarder{Classe: "info", Icone: "machines", Puce: "bleu", Court: tr("machine en attente"), Titre: trf("%d machine(s) en attente d'approbation", d.EnAttente),
 			Texte: tr("elles n'envoient rien tant qu'elles ne sont pas approuvées"), Lien: "/machines#attente", Action: tr("Examiner")})
 	}
+	// Alertes ouvertes depuis 7 jours ou plus (SPEC § 281).
+	if ls := alertesOubliees(d.Alertes, d.Prises); len(ls) > 0 {
+		add(aRegarder{Classe: "info", Icone: "horloge", Puce: "bleu", Court: tr("alerte ancienne"), Titre: trf("%d alerte(s) ouverte(s) depuis 7 jours ou plus", len(ls)),
+			Texte: trf("la plus ancienne : %d jour(s) · à réparer, ou règle à ajuster", ls[0].Jours), Lien: "/alerts#longues", Action: tr("Voir")})
+	}
 	// Silences de plus de 7 jours en cours (SPEC § 224.16) : un silence
 	// oublié cache des pannes.
 	if ss, err := notif.ListerSilences(ctx, c.db, false, t); err == nil {

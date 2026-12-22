@@ -62,6 +62,7 @@ type donneesEnCours struct {
 	Liste                            []resumeAlerte
 	Attente                          []resumeAlerte          // pas encore des alertes
 	Prises                           []resumeAlerte          // prises en charge (SPEC § 30)
+	Longues                          []alerteLongue          // ouvertes depuis 7 jours ou plus (SPEC § 281)
 	Masquees                         []resumeAlerte          // conséquences d'une alerte plus grave (bloc replié)
 	Sites                            []notif.SiteInjoignable // sites injoignables (SPEC § 39)
 	Retour                           string                  // page après une action sur une ligne
@@ -137,6 +138,7 @@ func (c *Console) enCoursVueG(ctx context.Context, l i18n.Langue, vue, gravite s
 	rs, d.Prises = separerPrises(rs)
 	rs, d.Masquees = separerMasquees(rs)
 	d.Attente = attente
+	d.Longues = c.alertesLongues(ctx, l, rs, d.Prises)
 	if c.opt.Aiguilleur != nil {
 		d.Sites = c.opt.Aiguilleur.SitesInjoignables()
 		if p := perimetreDe(ctx); p != nil { // compte limité : ses sites seulement
