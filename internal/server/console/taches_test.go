@@ -148,7 +148,7 @@ func TestDescriptionTache(t *testing.T) {
 		{"pve", "vzdump 101", "Sauvegarde de la VM ou du conteneur 101"},
 		{"pbs", "garbage_collection datastore1", "Nettoyage du datastore (garbage collection) (datastore1)"},
 		{"pbs", "verificationjob", "Vérification planifiée des sauvegardes"},
-		{"systemd", "sauvegarde-restic.timer", "Timer systemd : lance le service sauvegarde-restic à heure fixe"},
+		{"systemd", "sauvegarde-restic.timer", "Timer systemd : lance le service sauvegarde-restic automatiquement"},
 		{"ping", "Sauvegarde NAS", ""},
 	} {
 		if got := descriptionTache(c.source, c.nom); got != c.attendu {

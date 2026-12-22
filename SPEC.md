@@ -6971,7 +6971,7 @@ ci-dessous.
   numéro = travail de sauvegarde planifié de Proxmox VE (Datacenter ›
   Sauvegarde) lancé sur ce nœud ; vzdump N = sauvegarde de la VM ou du
   conteneur N ; tâches PBS (backup, garbage collection, verify, prune,
-  sync) ; timer systemd = service lancé à heure fixe ; conteneur ponctuel.
+  sync) ; timer systemd = service lancé automatiquement (§ 298) ; conteneur ponctuel.
 - Page machine : résumé « Tâches planifiées » dans l'onglet Vue d'ensemble
   (le détail reste dans Activité), pastille rouge sur l'onglet Activité
   si une tâche suivie est en échec ou en retard. Le lien machine de la
@@ -21715,3 +21715,74 @@ tout ». Le site est généré depuis `docs/` : ces points se corrigent ici.
 
 ### 295.4 Tests
 `TestPageStatut`, `TestSondesFaiteDepuis` ; pages du site régénérées.
+
+## 296. « Disque chaud » : température d'un NVMe lue en direct (captures du 22/12) **[À valider]**
+
+Retour : alerte « Disque nvme0 à 61 °C » toujours en cours sur une machine
+Proxmox, alors que Proxmox affiche 43 °C pour le même disque.
+
+### 296.1 Cause
+- La température venait de SMART, relu par l'assistant root toutes les
+  **30 min** au mieux. Entre deux lectures, l'agent renvoie la même valeur
+  chaque minute.
+- La règle attend 20 min au-dessus du seuil : **une seule lecture** pendant un
+  pic suffisait, et l'alerte restait jusqu'à la lecture suivante.
+- « Vérifier maintenant » relançait la règle sur cette ancienne valeur.
+
+### 296.2 Correction (agent)
+- Disque NVMe : la température est lue dans `/sys/class/nvme/…/hwmon`, au
+  rythme lent (60 s), sans root. C'est la même mesure que « Temperature » de
+  smartctl. Nom de la métrique inchangé : règles, tableaux et historique gardés.
+- L'alerte demande donc 20 vraies minutes de chaleur.
+- Noyau sans ce capteur, ou capteur illisible : valeur SMART, comme avant.
+- **Pas changé** : disques SATA et SAS (toujours SMART, 30 min) ; ils chauffent
+  et refroidissent lentement. Le noyau n'a leur température qu'avec le module
+  `drivetemp`, et la lire peut gêner leur mise en veille.
+- Écarté : lire SMART plus souvent (plus de lancements en root).
+
+### 296.3 Coût, menaces
+- Coût : une lecture de fichier par NVMe et par minute, 6 µs et 296 octets
+  mesurés sur un fichier ordinaire (le vrai capteur interroge le disque : à
+  confirmer sur une machine réelle). Aucune écriture, aucune série de plus.
+- Menaces : aucun droit ni port de plus ; chemin fixe sous `/sys`, nom de disque
+  vérifié (`nvme` et des chiffres).
+
+### 296.4 Tests
+`TestRacineTemperatureNVMe` (les deux rangements du noyau, capteur renuméroté,
+NVMe sans capteur, disque SATA), `BenchmarkTemperatureNVMe`.
+
+## 297. Équipement avec un agent : les deux séries de graphiques (captures du 22/12) **[À valider]**
+
+Retour : la page de la machine `unifi` n'a pas les ressources (CPU, mémoire,
+disques), contrairement à une autre VM.
+
+- **Cause** : cette VM a un agent, et son contrôleur UniFi est relevé par le
+  collecteur. La page prenait un seul tableau : celui de l'équipement.
+- **Correction** : avec un agent, courbes Linux d'abord, puis celles de
+  l'équipement (UniFi, Synology, OPNsense). Sans agent : rien ne change.
+- Titre présent dans les deux (« Réseau ») : le second reçoit le nom de son
+  tableau, « Réseau (OPNsense) ».
+- **Coût** : sur ces pages seulement, les requêtes d'un tableau de plus à
+  l'ouverture. Rien de stocké, aucune donnée de plus envoyée par l'agent.
+- **Menaces** : aucune entrée ni donnée nouvelle ; ces mesures étaient déjà
+  enregistrées pour cette machine.
+- **Tests** : `TestPageEquipementAvecAgent`, `TestAjouterRangees`.
+
+## 298. Tâches planifiées : « Prochaine » vide pour un timer à délai (capture du 22/12) **[À valider]**
+
+Retour : `mirador-agent-root` a une dernière fin, mais rien dans « Prochaine ».
+
+- **Cause** : ce timer n'a pas d'heure fixe, il repart 15 min après le dernier
+  passage (`OnUnitActiveSec=`). systemd donne alors la suite dans
+  `NextElapseUSecMonotonic` (temps depuis le démarrage) ; l'agent ne lisait que
+  `NextElapseUSecRealtime`.
+- **Correction (agent)** : les deux sont lus, le plus proche est gardé, comme
+  `systemctl list-timers`. Timers relus toutes les 5 min : juste après un
+  passage, « prévue il y a 2 min » peut s'afficher quelques minutes.
+- **Texte (serveur)** : « lance le service … automatiquement » au lieu de
+  « à heure fixe », faux pour ces timers.
+- **Alertes de retard** : inchangées, elles suivent la fréquence réglée.
+- **Coût** : aucun appel D-Bus de plus (champ déjà reçu), une lecture d'horloge
+  par timer toutes les 5 min ; une série de plus par timer à délai.
+- **Menaces** : lecture seule, valeur bornée avant calcul.
+- **Tests** : `TestProchaineTimer`.

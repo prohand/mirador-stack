@@ -63,6 +63,7 @@ func Collecteurs(cfg config.Agent, journal *slog.Logger) []collect.Collecteur {
 	// Résultats de l'assistant root (pare-feu, SMART, certificats) : rien
 	// n'est envoyé tant que l'assistant n'a pas écrit son fichier.
 	r := collect.NewRacine(cfg.FichierRoot)
+	r.Sys = cfg.RacineSys // température des NVMe en direct (SPEC § 296)
 	r.SansPareFeu, r.SansSmart, r.SansCertificats = !cfg.EnvoyerPareFeu, !cfg.EnvoyerSmart, !cfg.EnvoyerCertificats
 	// Nœud Proxmox : consommation des invités lue dans les cgroups (SPEC.md § 23.7).
 	if collect.ProxmoxPresent(cfg.RacineSys) {

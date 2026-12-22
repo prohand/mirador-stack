@@ -182,3 +182,58 @@ func TestPageSansAgentSansDirect(t *testing.T) {
 		}
 	}
 }
+
+// Retour du 22/12 (SPEC § 297) : contrôleur UniFi installé sur une VM qui a
+// son agent, et relevé par un collecteur. La page montrait seulement le
+// tableau UniFi : ni CPU, ni mémoire, ni disques.
+func TestPageEquipementAvecAgent(t *testing.T) {
+	b := nouveauBanc(t)
+	c, _ := b.premierAdmin("admin", mdpAdmin)
+	ctx := context.Background()
+	if _, err := b.c.db.Exec(`INSERT INTO machines(nom, statut, type, cree_le, version_agent) VALUES ('collecteur-lan', 'approuvee', 'collecteur', 1, ''), ('unifi', 'approuvee', 'agent', 1, '0.24.0'), ('unifi-sans', 'approuvee', 'agent', 1, '')`); err != nil {
+		t.Fatal(err)
+	}
+	idC, _ := flotte.IDMachine(ctx, b.c.db, "collecteur-lan")
+	db, err := tsdb.Open(t.TempDir(), nil, nil, tsdb.DefaultOptions(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	m := b.h.maintenant()
+	app := db.Appender(ctx)
+	for _, nom := range []string{"unifi", "unifi-sans"} {
+		id, _ := flotte.IDMachine(ctx, b.c.db, nom)
+		if err := flotte.RattacherEquipement(ctx, b.c.db, idC, id, "admin", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		for ts := m.Add(-10 * time.Minute); !ts.After(m); ts = ts.Add(30 * time.Second) {
+			_, _ = app.Append(0, labels.FromStrings("__name__", "up", "instance", nom, "job", "unifi"), ts.UnixMilli(), 1)
+		}
+	}
+	_ = app.Commit()
+	b.c.lecteur = alertes.NouveauLecteur(db, nil)
+	const ressources, ports = `data-section="r-ressources"`, `data-section="r-ports-des-switchs"`
+	_, corps, _ := b.get(c, "/machines/unifi")
+	i, j := strings.Index(corps, ressources), strings.Index(corps, ports)
+	if i < 0 || j < i {
+		t.Errorf("équipement avec agent : courbes Linux puis UniFi attendues (positions %d et %d)", i, j)
+	}
+	if !strings.Contains(corps, "tableau=serveurs-linux") || !strings.Contains(corps, "tableau=unifi") {
+		t.Error("équipement avec agent : courbes des deux tableaux attendues")
+	}
+	_, corps, _ = b.get(c, "/machines/unifi-sans")
+	if strings.Contains(corps, ressources) || !strings.Contains(corps, ports) {
+		t.Error("équipement sans agent : tableau UniFi seul attendu")
+	}
+}
+
+func TestAjouterRangees(t *testing.T) {
+	r := ajouterRangees([]vueRangee{{Titre: "Disques"}, {Titre: "Réseau"}}, []vueRangee{{Titre: "État"}, {Titre: "Réseau"}}, "OPNsense")
+	var titres []string
+	for _, x := range r {
+		titres = append(titres, x.Titre)
+	}
+	if got := strings.Join(titres, ", "); got != "Disques, Réseau, État, Réseau (OPNsense)" {
+		t.Errorf("rangées : %s", got)
+	}
+}
