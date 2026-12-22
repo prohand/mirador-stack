@@ -500,6 +500,10 @@ aucun exporteur (même règle que les sondes).
   essai 14:32:05 » et « Prochain vers 14:33:05 » (dernier essai +
   intervalle) ; « En retard (prévu vers …) » si l'essai n'est pas arrivé
   30 s après l'heure prévue (le résultat met quelques secondes à arriver).
+- **Courbe « Temps de réponse »** (fiche de la sonde) : survoler pour lire
+  une valeur, glisser pour zoomer, double-clic pour revenir. Le seuil
+  « lente » est écrit sous le titre, et tracé en rouge s'il est proche des
+  mesures.
 - **Beaucoup de sondes** (1 000 au plus) : au-delà de 30, la page Sondes
   les range par machine (une sonde sans machine : sous l'adresse visée) ;
   les groupes en problème sont ouverts et en tête, les autres repliés

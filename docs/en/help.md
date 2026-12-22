@@ -480,6 +480,9 @@ A collector with `MIRADOR_SONDES=non` in its local file reads no exporter
 - **Last and next test**: under each probe's state, "Last test 14:32:05"
   and "Next around 14:33:05" (last test + interval); "Next test imminent"
   when that time has passed.
+- **"Response time" chart** (probe page): hover to read a value, drag to
+  zoom, double-click to go back. The "slow" threshold is written under the
+  title, and drawn in red when it is close to the measurements.
 - **Many probes** (1,000 at most): above 30, the Probes page groups them
   by machine (a probe without a machine: under the address it targets);
   groups with a problem are open and first, the others folded ("Show the
