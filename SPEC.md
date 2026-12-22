@@ -21613,3 +21613,33 @@ fiches), à l'anglais, au mode compact, aux menus ouverts et aux téléphones de
 `TestFinitions292`, `TestPageIntrouvableAide`, `TestDeuxPointsTraduits` ;
 bord des champs vérifié sur six fonds au lieu de trois (`TestContrastesTheme`,
 `TestContrastesApparences`).
+
+## 293. Impression et export en PDF, noms longs, clavier (demande du 22/12) **[À valider]**
+
+Demande : « Tu vois d'autres choses ? », puis accord pour les 6 points
+relevés. Contrôle par de vrais PDF A4, fonds de couleur non imprimés (réglage
+par défaut des navigateurs), depuis des thèmes de jour et de nuit.
+
+### 293.1 Impression
+- **Thèmes de nuit** (trouvé en corrigeant) : textes gris clair, traits noirs,
+  titre caché en Ardoise. La page passe en couleurs de jour le temps
+  d'imprimer (`beforeprint`), puis revient ; le choix du compte ne change pas.
+- **Barres, jauges, points d'état** : imprimés (`print-color-adjust: exact`),
+  eux seuls, pour ne pas gaspiller l'encre des grands fonds.
+- **Disponibilité** : objectif écrit.
+- **Tableaux larges** : resserrés, ils tiennent dans une page A4 debout.
+- **Retirés du papier** : « Modifier », « Logs », flèches de tri, détails
+  fermés, formulaires, cadre vide du Journal d'audit.
+
+### 293.2 Écran
+- **Téléphone** : un nom de machine long passe à la ligne (Éléments,
+  Applications, Vue d'ensemble) ; essayé jusqu'à 50 caractères.
+- **Clavier** : cadre des titres de groupe du menu à la couleur du texte du
+  menu (violet sur violet en Prune).
+
+### 293.3 Coût, menaces
+- Coût : +0,9 Ko compressé (feuille de style), deux écouteurs de script.
+- Menaces : aucune donnée ni entrée nouvelle.
+
+### 293.4 Tests
+`TestImpression293`.
