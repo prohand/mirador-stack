@@ -21786,3 +21786,16 @@ Retour : `mirador-agent-root` a une dernière fin, mais rien dans « Prochaine �
   par timer toutes les 5 min ; une série de plus par timer à délai.
 - **Menaces** : lecture seule, valeur bornée avant calcul.
 - **Tests** : `TestProchaineTimer`.
+
+## 299. Sondes : « 0 ms » sur le réseau local (capture du 22/12) **[À valider]**
+
+Retour : un ping du réseau local affiche « OK · 0 ms ».
+
+- **Cause** : la mesure est juste et précise (environ 0,3 ms sur un réseau
+  filaire), mais l'état était arrondi à la milliseconde.
+- **Correction (serveur)** : même écriture que les courbes (`durees.Mesure`,
+  § 286) : « 0,3 ms », « 4,2 ms », « 45 ms », « 1,2 s ». Pages Sondes et
+  machine, tuile « La plus lente », fiche d'une sonde, Applications.
+- Historique, seuils et alertes inchangés : ils avaient déjà la vraie valeur.
+- **Coût, menaces** : aucun.
+- **Tests** : `TestSondesRetour1912` (ping à 0,31 ms), `TestTexteSondeAnglais`.

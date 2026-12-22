@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/motif"
 	"mirador-stack/internal/server/alertes"
 	essais "mirador-stack/internal/sondes"
@@ -322,7 +323,7 @@ func Calculer(ctx context.Context, l Lecteur, enCours []alertes.Alerte, reglesPa
 				}
 			case Sonde:
 				v, ok := succes[c.Nom]
-				ms := strconv.FormatFloat(duree[c.Nom]*1000, 'f', 0, 64) + " ms"
+				ms := durees.Mesure(duree[c.Nom])
 				switch {
 				case pause[c.Nom]:
 					ec.Texte, ec.Classe = "En pause", "info"

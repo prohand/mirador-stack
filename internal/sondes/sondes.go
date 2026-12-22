@@ -31,6 +31,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 
 	"mirador-stack/internal/adresses"
+	"mirador-stack/internal/durees"
 	"mirador-stack/internal/motif"
 )
 
@@ -672,7 +673,7 @@ func (r Resultat) Texte() string {
 	if !r.OK {
 		return "Échec : " + r.Erreur
 	}
-	return "OK · " + strconv.FormatInt(r.Duree.Milliseconds(), 10) + " ms"
+	return "OK · " + durees.Mesure(r.Duree.Seconds())
 }
 
 // decalage : attente avant le premier essai, tirée du nom (toujours la

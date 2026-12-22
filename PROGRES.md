@@ -4489,6 +4489,11 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Coût (calculé, pas mesuré) : une série de plus par timer à délai, aucun appel
   de plus. Demande un nouvel agent.
 
+## Sondes : « 0,3 ms » au lieu de « 0 ms » (SPEC § 299) **[À valider]**
+
+- Une décimale sous 10 ms, comme sur les courbes. La mesure était déjà juste.
+- RAM, CPU et disque inchangés, rien côté agent. Demande un nouveau serveur.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
