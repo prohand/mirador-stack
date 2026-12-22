@@ -21352,7 +21352,7 @@ réception, stockage, interface, agent, collecteurs), tous les tests avec
 coupé, serveur gelé, « Modifier la vue » pendant un rechargement, 4 000 lignes
 en direct, trois menus à 360, 390 et 820 pixels.
 
-## 286. Une seule écriture des durées (22/12) **[À valider]**
+## 286. Une seule écriture des durées (22/12) **[Validé le 22/12]**
 
 La même durée s'écrivait de cinq façons selon la page : « 2h 5m », « 2 h 05 »,
 « 2,1 h », « 1d 2h 3m 4s », ou « 9 h » pour 9 h 40.

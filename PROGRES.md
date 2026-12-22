@@ -4395,7 +4395,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Pas publié : la version en service reste la 0.22.1.
 - PR 204 fusionnée le 22/12.
 
-## Une seule écriture des durées (SPEC § 286) **[À valider]**
+## Une seule écriture des durées (SPEC § 286) **[Validé le 22/12]**
 
 - « 40 s », « 12 min », « 2 h 05 », « 3 j » partout : pages, messages,
   courbes, comptes à rebours, boutons de période.
