@@ -950,7 +950,7 @@ pages) ; rien de collecté ni gardé en mémoire.
 Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 (motifs de logs) à mesurer avant de décider.
 
-### Idée 1 — Si les données disparaissent (SPEC § 46) : fait, à valider
+### Idée 1 — Si les données disparaissent (SPEC § 46) : fait, validé le 23/12
 
 - Réglage par règle : garder (défaut), fermer, ouvrir ; pastille
   « Données absentes depuis… » ; ligne dans le message.
@@ -959,7 +959,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   répond sans alerte).
 - Coût : aucune requête de plus sauf pour les règles « ouvrir ».
 
-### Idée 2 — Suivi des changements (SPEC § 47) : fait, à valider
+### Idée 2 — Suivi des changements (SPEC § 47) : fait, validé le 23/12
 
 - Agent : paquets installés lus dans dpkg.log (`apt_package_installed`),
   image des conteneurs (`node_docker_container_info`) ; liste « à mettre
@@ -977,7 +977,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - Coût : agent, un stat() par minute ; serveur, 7 requêtes instantanées
   par minute.
 
-### Idée 3 — Sondes de services (SPEC § 48) : fait, à valider
+### Idée 3 — Sondes de services (SPEC § 48) : fait, validé le 23/12
 
 - HTTP(S), TCP, ping, DNS ; depuis un collecteur (LAN) ou le serveur
   (extérieur, adresses privées refusées) ; page Supervision › Sondes ;
@@ -989,7 +989,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   audit), `TestLotSonde`, `TestPageSondes`.
 - Coût : un essai par sonde et par minute ; 4 à 5 séries par sonde.
 
-### Idée 4 — Disponibilité (SPEC § 49) : fait, à valider
+### Idée 4 — Disponibilité (SPEC § 49) : fait, validé le 23/12
 
 - Alertes › Disponibilité : machines et sondes, 30 j / 90 j / ce mois-ci,
   objectifs réglables (99,5 % par défaut), maintenances retirées.
@@ -997,7 +997,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   dont 1 h en maintenance, objectif 99,9 % dépassé de 16 min).
 - Coût : aucune nouvelle donnée ; deux requêtes SQL à l'ouverture.
 
-### Idée 6 — Services (SPEC § 50) : fait, à valider
+### Idée 6 — Services (SPEC § 50) : fait, validé le 23/12
 
 - Supervision › Services : regroupements machines / conteneurs / sondes,
   éléments clés, état, disponibilité 30 j ; série
@@ -1009,7 +1009,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   Disponibilité.
 - Coût : 5 requêtes par minute au plus, une série par service.
 
-### Idée 5 — Ruche (SPEC § 51) : fait, à valider
+### Idée 5 — Ruche (SPEC § 51) : fait, validé le 23/12
 
 - Onglet Résumé / Ruche de la vue d'ensemble (choix B du 18/11), choix
   retenu par le navigateur ; filtres Machines, Conteneurs, Sondes, Tout.
@@ -1017,7 +1017,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   conteneurs, fragment « tout »), vérifié dans Chromium (ordinateur et
   téléphone, onglet retenu).
 
-### Idée 7 — Motifs de logs (SPEC § 52) : fait, à valider
+### Idée 7 — Motifs de logs (SPEC § 52) : fait, validé le 23/12
 
 - Onglet « Messages regroupés » amélioré : mots qui changent fusionnés
   (MOT), colonnes Évolution et Vu la 1re fois, « nouveau », tri
@@ -1047,7 +1047,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - Conclusion : coût faible, **faisable**. Décision à prendre par
   l'utilisateur.
 
-## Tâches : prochaine exécution et « Voir l'erreur » (SPEC § 92, § 93, 20/11) : fait, à valider
+## Tâches : prochaine exécution et « Voir l'erreur » (SPEC § 92, § 93, 20/11) : fait, validé le 23/12
 
 - Colonne « Prochaine » (annoncée ou estimée).
 - Bouton « Voir l'erreur » : journal du service ou du conteneur autour de
@@ -1055,7 +1055,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - À faire chez l'utilisateur : agent à jour sur les nœuds Proxmox
   (assistant root format 6) pour les lignes « ERROR » des sauvegardes.
 
-## Sondes allégées, tâches : nom affiché et détail Proxmox (SPEC § 89, 20/11) : fait, à valider
+## Sondes allégées, tâches : nom affiché et détail Proxmox (SPEC § 89, 20/11) : fait, validé le 23/12
 
 - Sondes : colonne « Cible » en pastilles, jours restants du certificat.
 - Tâches : nom affiché ; sauvegardes vzdump : VM (OK / échec, durée,
@@ -1066,29 +1066,29 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   (assistant root format 5).
 - Corrigé aussi (§ 90) : « Context canceled » sur les tableaux.
 
-## Tâches planifiées : description et page machine (SPEC § 88, 20/11) : fait, à valider
+## Tâches planifiées : description et page machine (SPEC § 88, 20/11) : fait, validé le 23/12
 
 - Description en clair de chaque tâche (vzdump, PBS, timers…) ; résumé
   dans l'onglet Vue d'ensemble de la machine, pastille sur Activité.
 
-## Sondes : machine liée visible (20/11, retour) : fait, à valider
+## Sondes : machine liée visible (20/11, retour) : fait, validé le 23/12
 
 - Colonne « Machine » dans la liste des sondes ; machine en haut de la
   fiche de la sonde et dans ses liens ; champ « Machine liée » à l'ajout
   manuel et dans « Modifier la sonde » (on peut la changer ou la retirer) ;
   « Essai fait depuis » (serveur ou collecteur) en haut de la fiche.
 
-## Téléphone : barre du haut à la iOS (SPEC § 86, 20/11) : fait, à valider
+## Téléphone : barre du haut à la iOS (SPEC § 86, 20/11) : fait, validé le 23/12
 
 - Grand titre en haut de page, verre dépoli et titre centré au défilement,
   barre d'état et menu « Plus » aux couleurs de la page ; ordinateur inchangé.
 
-## Téléphone « Verre noir » (SPEC § 85, 20/11) : fait, à valider
+## Téléphone « Verre noir » (SPEC § 85, 20/11) : fait, validé le 23/12
 
 - En-tête noir qui reste en haut, barre du bas flottante et arrondie,
   « Accueil » au lieu de « Vue d'ensemble » ; ordinateur inchangé.
 
-## Page de statut publique (SPEC § 84, 20/11) : fait, à valider
+## Page de statut publique (SPEC § 84, 20/11) : fait, validé le 23/12
 
 - Réglages › Interface : adresse secrète `/statut/<jeton>`, applications
   choisies, 90 jours de disponibilité, incidents ; sans compte, sans
@@ -1097,13 +1097,13 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   une requête de métriques par affichage.
 - Non fait : note d'incident publiée à la main.
 
-## Vue d'ensemble réorganisable (SPEC § 83, 20/11) : fait, à valider
+## Vue d'ensemble réorganisable (SPEC § 83, 20/11) : fait, validé le 23/12
 
 - « Modifier la vue » : déplacer ou masquer les tuiles et les blocs ; une
   disposition pour l'ordinateur, une pour le téléphone, avec le compte.
 - Mesures : rien de mesurable en plus (une lecture du compte déjà chargé).
 
-## Modèles des messages (SPEC § 82, 20/11) : fait, à valider
+## Modèles des messages (SPEC § 82, 20/11) : fait, validé le 23/12
 
 - Réglages › Notifications › Modèles : titre et texte par type de message
   et par canal, aperçu par canal, essai, retour au défaut.
@@ -1112,7 +1112,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   alloués par message envoyé (banc d'essai).
 - Non fait : e-mail en HTML.
 
-## Petits ajouts repris de Checkmate (SPEC § 81, 20/11) : fait, à valider
+## Petits ajouts repris de Checkmate (SPEC § 81, 20/11) : fait, validé le 23/12
 
 - Maintenances : chaque jour / semaine / mois, prochaine fenêtre affichée,
   cible `site:NOM` (tout un site, équipements du collecteur compris).
@@ -1124,7 +1124,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   la sourdine ; JSON décodé seulement si demandé ; un appel HTTP par
   message webhook).
 
-## Tâches planifiées (SPEC § 80, 20/11) : fait, à valider
+## Tâches planifiées (SPEC § 80, 20/11) : fait, validé le 23/12
 
 - Page Sondes › Tâches planifiées : l'agent voit seul les timers systemd,
   les conteneurs Docker ponctuels et les sauvegardes Proxmox VE / PBS ;
@@ -1135,57 +1135,57 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - Sur Proxmox, l'assistant root passe au format 4 : il se met à jour avec
   l'agent (mises à jour automatiques) ou par la commande habituelle.
 
-## Menu réorganisable (SPEC § 79, 20/11) : fait, à valider
+## Menu réorganisable (SPEC § 79, 20/11) : fait, validé le 23/12
 
 - « Modifier le menu » : ordre, entrées masquées, 4 raccourcis du bas ;
   un menu pour l'ordinateur, un pour le téléphone, gardés avec le compte.
 
-## Appareils de confiance (SPEC § 78, 20/11) : fait, à valider
+## Appareils de confiance (SPEC § 78, 20/11) : fait, validé le 23/12
 
 - « Rester connecté sur cet appareil » (coché d'office en PWA) : 30 j au
   plus, 7 j sans usage, survit aux redémarrages ; liste et « Oublier » dans
   Sécurité ; actions sensibles toujours avec la 2FA.
 
-## Logs plus lisibles (SPEC § 77, 20/11) : fait, à valider
+## Logs plus lisibles (SPEC § 77, 20/11) : fait, validé le 23/12
 
 - Trait et pastille pour erreurs et avertissements, machine + origine,
   IP et mots d'échec colorés, lignes semblables repliées, filtres d'un clic.
 
-## Courbe d'une alerte et températures de la machine (SPEC § 76, 19/11) : fait, à valider
+## Courbe d'une alerte et températures de la machine (SPEC § 76, 19/11) : fait, validé le 23/12
 
 - Page d'une alerte : vraie courbe (axes, °C, seuil du modèle en pointillé).
 - Page machine : rangée « Températures » (capteurs, disques SMART).
 
-## Six améliorations d'affichage (SPEC § 75, 19/11) : fait, à valider
+## Six améliorations d'affichage (SPEC § 75, 19/11) : fait, validé le 23/12
 
 - Courbes vides, onglets sur une ligne, aides repliées, audit lisible,
   zones tactiles, menu en icônes sur tablette.
 
-## Audit d'affichage de toute l'interface (SPEC § 74, 19/11) : fait, à valider
+## Audit d'affichage de toute l'interface (SPEC § 74, 19/11) : fait, validé le 23/12
 
 - 300 captures (ordinateur, tablette, téléphone PWA, clair et sombre) :
   13 pages plus larges que l'écran avant, aucune après.
 - Tableaux sur tablette et téléphone, frise des incidents, thème sombre,
   libellés bruts : corrigés.
 
-## Noms d'alertes lisibles ; CI plus rapide (SPEC § 73, 19/11) : fait, à valider
+## Noms d'alertes lisibles ; CI plus rapide (SPEC § 73, 19/11) : fait, validé le 23/12
 
 - « MiseAJourAgentEchouee » s'affiche « Mise à jour de l'agent échouée »
   (nom technique en infobulle). Coût : quelques µs par ligne affichée.
 - CI : fuzzing en 2 tâches parallèles, ~6 min 45 → ~4 min.
 
-## Dernières alertes de chaque élément (SPEC § 72, 19/11) : fait, à valider
+## Dernières alertes de chaque élément (SPEC § 72, 19/11) : fait, validé le 23/12
 
 - Machines (onglet Activité), sondes, applications, conteneurs : 10
   dernières alertes avec le retour à la normale.
 - Colonne « Mises à jour » : se cache maintenant quand on la décoche.
 
-## Colonnes Site et Type du parc (SPEC § 71, 19/11) : fait, à valider
+## Colonnes Site et Type du parc (SPEC § 71, 19/11) : fait, validé le 23/12
 
 - Triables, dans « Colonnes » ; montrées d'office s'il y a plusieurs sites
   ou plusieurs types.
 
-## Ajouter une sonde depuis la page Sondes ; majuscules (SPEC § 69, 19/11) : fait, à valider
+## Ajouter une sonde depuis la page Sondes ; majuscules (SPEC § 69, 19/11) : fait, validé le 23/12
 
 - « + Ajouter une sonde » en haut : « Depuis une machine » (même bloc que la
   page machine) ou « À la main ».
@@ -1193,13 +1193,13 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - Couleurs de la page Sondes (SPEC § 70) : tuiles comme la page Alertes,
   pastilles de type, trait par ligne, disponibilité colorée.
 
-## Liens des fiches filtrés sur l'élément (SPEC § 68, 19/11) : fait, à valider
+## Liens des fiches filtrés sur l'élément (SPEC § 68, 19/11) : fait, validé le 23/12
 
 - Fiches sonde, application, conteneur : Alertes, Incidents, Événements,
   Disponibilité, page de la liste… filtrés sur l'élément, bandeau
   « Filtré sur … · tout voir ».
 
-## Ping refusé sur le collecteur, code HTTP affiché (SPEC § 67, 19/11) : fait, à valider
+## Ping refusé sur le collecteur, code HTTP affiché (SPEC § 67, 19/11) : fait, validé le 23/12
 
 - « ping impossible sans droits » : plage `net.ipv4.ping_group_range` vide
   sur le collecteur (LXC). Le script d'installation l'élargit au groupe du
@@ -1207,14 +1207,14 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
   installé : commandes données à l'utilisateur.
 - Sondes HTTP(S) : « OK · 200 · 5 ms ».
 
-## Page d'une machine en onglets (SPEC § 66, 19/11) : fait, à valider
+## Page d'une machine en onglets (SPEC § 66, 19/11) : fait, validé le 23/12
 
 - Vue d'ensemble · Activité · Sondes et liens · Réglages (Collecte pour un
   collecteur) ; alertes toujours en haut ; pastilles sur les onglets ;
   onglet retenu et dans l'adresse. Vérifié dans Chromium (ordinateur et
   téléphone), sans erreur JS.
 
-## « Services » renommés « Applications » (SPEC § 65, 19/11) : fait, à valider
+## « Services » renommés « Applications » (SPEC § 65, 19/11) : fait, validé le 23/12
 
 - Menu, page, fiches, Ctrl+K, incidents ; anciennes adresses redirigées.
 - Règles ApplicationEnPanne / ApplicationDegradee (renommées au démarrage du
@@ -1222,7 +1222,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - À vérifier après mise à jour du serveur : Alertes › Règles, plus de
   ServiceEnPanne, ApplicationEnPanne avec la note « § 65 ».
 
-## Modifier et renommer une sonde (SPEC § 64, 19/11) : fait, à valider
+## Modifier et renommer une sonde (SPEC § 64, 19/11) : fait, validé le 23/12
 
 - Fiche de la sonde › « Modifier la sonde » (lien « Modifier » sur la page
   Sondes et dans le bloc Sondes de la machine) : cible HTTPS vers le nom du
@@ -1230,7 +1230,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - Bloc Sondes de la machine : décocher une sonde ou un ping déjà créé puis
   « Enregistrer » le retire.
 
-## Code 2FA de la boîte « Action protégée » et Bitwarden (19/11) : corrigé, à valider
+## Code 2FA de la boîte « Action protégée » et Bitwarden (19/11) : corrigé, validé le 23/12
 
 - Bitwarden ne proposait pas le code dans la boîte (champ sans nom ni id,
   contrairement à la page de connexion). Champ maintenant `id="totp-boite"`,
@@ -1238,19 +1238,19 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - À vérifier : clic sur une action protégée, l'icône Bitwarden propose le
   code dans le champ.
 
-## Bloc « Changements » compact (SPEC § 63, 19/11) : fait, à valider
+## Bloc « Changements » compact (SPEC § 63, 19/11) : fait, validé le 23/12
 
 - 5 lignes montrées, le reste replié ; identiques du même jour regroupés
   (×N) ; détail long coupé ; une ligne d'explication.
 
-## « cet appareil » affiché sur tous les appareils (19/11) : corrigé, à valider
+## « cet appareil » affiché sur tous les appareils (19/11) : corrigé, validé le 23/12
 
 - Mon compte › Notifications : la pastille « cet appareil » s'affichait sur
   l'iPhone en étant sur le PC. Cause : `.pastille { display: inline-flex }`
   l'emportait sur l'attribut `hidden`. Correction : `[hidden] { display:
   none !important; }` pour toute la console (vérifié dans Chromium).
 
-## Adresses à pinguer, plusieurs pings, battement immédiat (SPEC § 62, 19/11) : fait, à valider
+## Adresses à pinguer, plusieurs pings, battement immédiat (SPEC § 62, 19/11) : fait, validé le 23/12
 
 - Adresse à pinguer vide : l'agent ne pouvait pas lire ses interfaces
   (netlink interdit par le service durci). Lues maintenant dans `/proc`.
@@ -1262,7 +1262,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - À faire chez l'utilisateur : nouvelle version de l'agent (tag) pour les
   adresses ; serveur pour le reste.
 
-## Alerte « mise à jour échouée » sur un HTTP 502 (SPEC § 61, 19/11) : corrigé, à valider
+## Alerte « mise à jour échouée » sur un HTTP 502 (SPEC § 61, 19/11) : corrigé, validé le 23/12
 
 - Vu sur pbs1 (déjà en 0.3.7) : la vérification de version a reçu
   un 502 du proxy (serveur indisponible un instant), signalée à tort comme
@@ -1273,7 +1273,7 @@ Demande du 18/11 : idées 1 à 6 à faire, maquettes validées ; idée 7
 - Vérification : après mise à jour du serveur, page Alertes › Règles ›
   MiseAJourAgentEchouee : « pendant 30m » et la note « § 61 ».
 
-## Sondes depuis la page machine (SPEC § 60, 19/11) : fait, à valider
+## Sondes depuis la page machine (SPEC § 60, 19/11) : fait, validé le 23/12
 
 - Agent : adresses IP et ports ouverts (lus dans `/proc/net/tcp`), protocole
   détecté une fois par port (HTTPS, HTTP, SSH, TCP).
@@ -1330,9 +1330,9 @@ L'historique de cette coupure reste faux ; les suivantes seront justes.
 
 | Partie | État |
 |---|---|
-| Un seul message « Site X injoignable » quand toutes les machines d'un site se taisent, un seul au retour ; bandeau sur l'accueil et Alertes | **fait**, testé (simulation : 3 machines, retour échelonné) ; à valider |
+| Un seul message « Site X injoignable » quand toutes les machines d'un site se taisent, un seul au retour ; bandeau sur l'accueil et Alertes | **fait**, testé (simulation : 3 machines, retour échelonné) ; validé le 23/12 |
 | Page Alertes › Coupures : coupures retrouvées dans l'historique, bilan par machine (relevés rattrapés, file d'attente, lots jetés, autonomie du tampon) | **fait**, testé (métriques simulées) ; à valider sur la coupure du 16/11 |
-| Guide de l'étape 7 (`docs/migration/bascule-finale.md`) | **écrit** ; à valider |
+| Guide de l'étape 7 (`docs/migration/bascule-finale.md`) | **écrit** ; validé le 23/12 |
 | SPEC § 18.27 : titre remis à jour (propositions traitées) | **fait** |
 
 Mesures (banc d'essai) :
@@ -1357,9 +1357,9 @@ server) : à désactiver dans Règles.
 
 | Partie | État |
 |---|---|
-| Fiche machine : bloc « Mise à jour » (raison de l'échec, bouton Réessayer / Mettre à jour maintenant), lien depuis la liste | **fait**, testé, vu dans Chromium ; à valider |
+| Fiche machine : bloc « Mise à jour » (raison de l'échec, bouton Réessayer / Mettre à jour maintenant), lien depuis la liste | **fait**, testé, vu dans Chromium ; validé le 23/12 |
 | Serveur : fenêtre ignorée 24 h, agent réveillé, `reessai` envoyé seulement aux agents qui le comprennent | **fait**, testé |
-| Agent : capacité `reessai`, échec oublié si la demande est plus récente, vérification réveillée par l'actualisation | **fait**, testé ; à valider après mise à jour des agents |
+| Agent : capacité `reessai`, échec oublié si la demande est plus récente, vérification réveillée par l'actualisation | **fait**, testé ; validé le 23/12 |
 | Conteneurs : « — » et légende au lieu de « pas de test » | **fait**, vu |
 
 Pour pbs1 (agent 0.3.1, trop ancien pour `reessai`) : une fois
@@ -1373,8 +1373,8 @@ l'agent (toutes les 15 min par machine) ; rien d'autre.
 
 | Partie | État |
 |---|---|
-| Style « Nuit » (choix A parmi 4 maquettes) : carte centrée sur fond bleu nuit, toujours sombre | **fait**, vu dans Chromium (écran large, iPhone 13) ; à valider |
-| Code 2FA, code de secours, création de la 2FA, premier administrateur : même cadre | **fait**, connexion complète testée (mot de passe faux, puis bon mot de passe et code) ; à valider |
+| Style « Nuit » (choix A parmi 4 maquettes) : carte centrée sur fond bleu nuit, toujours sombre | **fait**, vu dans Chromium (écran large, iPhone 13) ; validé le 23/12 |
+| Code 2FA, code de secours, création de la 2FA, premier administrateur : même cadre | **fait**, connexion complète testée (mot de passe faux, puis bon mot de passe et code) ; validé le 23/12 |
 
 Coût : CSS et SVG en ligne seulement, aucun script ni image.
 
@@ -1384,10 +1384,10 @@ Idées de Beszel, maquettes validées le 17/11 ; « fais tout et le détail au c
 
 | Partie | État |
 |---|---|
-| Page Conteneurs (menu, compteur, Ctrl K, lien depuis la machine, filtres, tri, Logs) | **fait**, testé, vu dans Chromium (écran large et téléphone) ; à valider |
-| Bloc Services (replié, ouvert d'office si échec, onglets, Logs) | **fait**, testé, vu ; à valider |
-| Bloc Paquets (agent : liste de 200 au plus ; serveur : bloc replié) | **fait**, testé, vu ; à valider après mise à jour des agents |
-| Panneau de détail (CPU par cœur, mémoire, disques, réseau) | **fait**, testé, vu (Échap, onglets, téléphone) ; à valider |
+| Page Conteneurs (menu, compteur, Ctrl K, lien depuis la machine, filtres, tri, Logs) | **fait**, testé, vu dans Chromium (écran large et téléphone) ; validé le 23/12 |
+| Bloc Services (replié, ouvert d'office si échec, onglets, Logs) | **fait**, testé, vu ; validé le 23/12 |
+| Bloc Paquets (agent : liste de 200 au plus ; serveur : bloc replié) | **fait**, testé, vu ; validé le 23/12 |
+| Panneau de détail (CPU par cœur, mémoire, disques, réseau) | **fait**, testé, vu (Échap, onglets, téléphone) ; validé le 23/12 |
 | Même flèche › / ⌄ sur tous les blocs repliables | **fait** |
 
 Mesures (banc, 10 machines, 200 conteneurs) : page Conteneurs 86 ms et
@@ -1404,7 +1404,7 @@ Idée reprise de Beszel (idée seulement). Choix du 17/11 : « fais le 1 uniquem
 
 | Partie | État |
 |---|---|
-| Service en échec, conteneur, OOM du noyau : 5 dernières lignes de logs dans le message (alertes nouvelles) | **fait**, testé (faux stockage et vrai stockage des logs) ; à valider |
+| Service en échec, conteneur, OOM du noyau : 5 dernières lignes de logs dans le message (alertes nouvelles) | **fait**, testé (faux stockage et vrai stockage des logs) ; validé le 23/12 |
 | Case dans Réglages › Notifications (cochée par défaut) | **fait**, testé |
 
 Mesure (banc, 24 h de logs, 200 000 lignes, 10 machines) : **1,5 ms** et
@@ -2398,7 +2398,7 @@ maintenant « aucune sonde depuis le VPS · N sondes faites par les
 collecteurs (voir leur carte) ». Aucun coût (compte en mémoire, liste déjà
 lue). Test `TestSanteSondesDuServeurSurCollecteur`.
 
-## Application « impersonnelle » (08/12, SPEC § 167) **[À valider]**
+## Application « impersonnelle » (08/12, SPEC § 167) **[Validé le 23/12]**
 
 Demande : lots 1, 2, 3, 5 et 6 (lot 4, agent Windows : plus tard).
 
@@ -2448,7 +2448,7 @@ défauts figés par la migration 0049 (fuseau, pays, assistant marqué
 fait). Seul conseil : `TZ=Europe/Paris` dans le `.env` du VPS, pour l'heure
 des journaux du serveur (le compose passe à `TZ: ${TZ:-UTC}`).
 
-## Agent Windows (09/12, SPEC § 168) **[À valider]**
+## Agent Windows (09/12, SPEC § 168) **[Validé le 23/12]**
 
 Demande : « Fais l'agent Windows » (lot 4 de § 167).
 
@@ -2480,7 +2480,7 @@ Demande : « Fais l'agent Windows » (lot 4 de § 167).
 3. Vérifier dans l'interface : page de la machine (CPU, mémoire, disques),
    logs (`ident:System`), modèle « Windows » proposé.
 
-## Application « impersonnelle », suite (09/12, SPEC § 169 et § 170) **[À valider]**
+## Application « impersonnelle », suite (09/12, SPEC § 169 et § 170) **[Validé le 23/12]**
 
 Demande : « Fait tout sauf 10 » (pas de connexion unique OIDC).
 
@@ -2713,7 +2713,7 @@ attente 5 min au plus quand le proxy vient de l'interface). **À essayer
 chez l'utilisateur** s'il a un proxy : une machine installée avec
 `--proxy`.
 
-### Agent FreeBSD (09/12, demande de l'utilisateur) **[À valider]**
+### Agent FreeBSD (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 SPEC § 175 : collecte par `sysctl` / `getfsstat` (CPU, charge, mémoire,
 swap, systèmes de fichiers, réseau, version), logs de `/var/log/messages`,
@@ -2767,7 +2767,7 @@ dans *Machines › Ajouter*, modèle de surveillance « FreeBSD ». Pas de mise
 **À essayer chez l'utilisateur** s'il a une machine FreeBSD : la commande
 de *Machines › Ajouter*, puis `service mirador_agent status`.
 
-### Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur) **[À valider]**
+### Exporteurs Prometheus lus par le collecteur (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 SPEC § 178 : page du collecteur › Collecte › « Exporteurs Prometheus ».
 Par exporteur : équipement, nom (job), adresse du LAN, intervalle, filtre
@@ -2795,7 +2795,7 @@ Objectifs tenus. **À essayer chez l'utilisateur** : mettre à jour le
 serveur et le collecteur, puis lire un node_exporter ou l'exporteur NUT
 d'un équipement rattaché.
 
-### Connexion unique OpenID Connect (09/12, demande de l'utilisateur) **[À valider]**
+### Connexion unique OpenID Connect (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 SPEC § 177 : réglée dans *Réglages › Connexion unique* (Keycloak,
 Authentik, Entra ID, Google…). Client OIDC écrit avec la bibliothèque
@@ -2814,7 +2814,7 @@ désactivée, une connexion = 2 requêtes au fournisseur (+1 par heure pour
 la découverte et les clés). **À essayer chez l'utilisateur** s'il a un
 fournisseur d'identité.
 
-### Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur) **[À valider]**
+### Comptes limités à un site ou à un groupe (09/12, demande de l'utilisateur) **[Validé le 23/12]**
 
 SPEC § 176 : réglé dans *Utilisateurs › Modifier › Accès* (sites ou
 groupes, comptes « lecture »). Le compte ne voit que Machines, Alertes et
@@ -2847,7 +2847,7 @@ débordement à 390 px (24 pages vérifiées). Captures prises sur une démo loc
 de déploiement et une autorité interne `--ca`), jeton masqué. Rien n'est
 publié tant que la branche n'est pas fusionnée dans `main` et Pages activé.
 
-### Revue de sécurité et de bugs du 10/12 (SPEC § 181) **[Publiée en 0.7.5, à essayer chez l'utilisateur]**
+### Revue de sécurité et de bugs du 10/12 (SPEC § 181) **[Publiée en 0.7.5, validée le 23/12]**
 
 Audit complet (6 zones), puis correction de tous les points : 4 élevés
 (script d'installation menant un agent compromis à root, session OIDC
@@ -2912,7 +2912,7 @@ journalctl -o json --output-fields=_UID,_COMM,SYSLOG_IDENTIFIER -n 2 --no-pager
 journalctl -u ssh -u sshd -o json --output-fields=_UID,_COMM -n 3 --no-pager
 ```
 
-### Revue de l'interface du 10/12 (SPEC § 182) **[Publiée en 0.7.5, à essayer chez l'utilisateur]**
+### Revue de l'interface du 10/12 (SPEC § 182) **[Publiée en 0.7.5, validée le 23/12]**
 
 Parcours de la démo (360 pages) puis correction de tous les bugs trouvés
 et des améliorations A1 à A12. Branche `claude/interface-web-1012`, qui
@@ -2959,7 +2959,7 @@ après installation** (CPU du serveur sur le VPS).
   anglais pour un compte en anglais.
 - Les tris de tableaux déjà retenus sont perdus une fois (nouvelle clé).
 
-### Retours du 10/12 : direct, sondes, seuils, onglet Système, mises à jour de sécurité (SPEC § 183) **[Publiés en 0.7.7 à 0.7.9, à essayer chez l'utilisateur]**
+### Retours du 10/12 : direct, sondes, seuils, onglet Système, mises à jour de sécurité (SPEC § 183) **[Publiés en 0.7.7 à 0.7.9, validés le 23/12]**
 
 - **Direct** : « la vue en direct ne marche plus » après la mise à jour en
   0.7.5. Reproduit en local (serveur 0.7.5, agents 0.7.3 et 0.7.5,
@@ -2983,7 +2983,7 @@ après installation** (CPU du serveur sur le VPS).
   reprise, puis courbes en 6 min au plus sans recharger (quelques secondes
   avec un agent à jour).
 
-### Page Alertes : « Vérifier » sur chaque ligne, prochain contrôle (SPEC § 184) **[Publié en 0.7.10, à valider]**
+### Page Alertes : « Vérifier » sur chaque ligne, prochain contrôle (SPEC § 184) **[Publié en 0.7.10, validé le 23/12]**
 
 - **0.7.10** (10/12, PR #161, avec la mise à jour Dependabot #152 :
   golang.org/x/crypto 0.60.0, golang.org/x/sys 0.51.0) : binaires et image
@@ -3008,7 +3008,7 @@ après installation** (CPU du serveur sur le VPS).
   ligne doit disparaître en quelques secondes avec « … vérifiée : plus
   aucune alerte en cours ».
 
-### Conteneurs Docker vus en direct par l'agent (SPEC § 185) **[Publié en 0.7.10, à valider]**
+### Conteneurs Docker vus en direct par l'agent (SPEC § 185) **[Publié en 0.7.10, validé le 23/12]**
 
 - L'agent suit `GET /events` de Docker (par le relais en lecture seule) :
   conteneur arrêté, démarré, tué faute de mémoire, malade → relevé tout
@@ -3049,7 +3049,7 @@ après installation** (CPU du serveur sur le VPS).
   (GO-2026-7037 à 7052) : Go 1.27.5 et `golang.org/x/net` v0.64.0.
   `make verif`, `govulncheck` et `go test ./...` réussis.
 
-## Alerte UniFi en double (11/12, SPEC § 186) **[À valider]**
+## Alerte UniFi en double (11/12, SPEC § 186) **[Validé le 23/12]**
 
 - L'ancienne règle `UnifiMiseAJourDisponible` (regroupée par `name`, sans
   machine) n'était pas coupée par le modèle UniFi qui la remplace : deux
@@ -3057,7 +3057,7 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test ./...` et `make verif` réussis. Coût RAM / CPU :
   négligeable (un `group()` par règle remplacée).
 
-## IPAM : nom UniFi des appareils hors ligne (11/12, SPEC § 187) **[À valider]**
+## IPAM : nom UniFi des appareils hors ligne (11/12, SPEC § 187) **[Validé le 23/12]**
 
 - Le collecteur lit aussi les clients connus d'UniFi (`rest/user`, noms
   saisis), l'IPAM nomme par MAC les adresses sans nom, même hors ligne
@@ -3066,7 +3066,7 @@ après installation** (CPU du serveur sur le VPS).
   une fois toutes les 10 min (objectifs tenus).
 - Tests : `go test ./...`, `make verif` réussis.
 
-## Repères de changements : tableaux et page d'alerte (11/12, SPEC § 188, § 189) **[À valider]**
+## Repères de changements : tableaux et page d'alerte (11/12, SPEC § 188, § 189) **[Validé le 23/12]**
 
 - Tableaux : pointillés des changements (paquets, noyau, conteneurs…) des
   machines de chaque courbe, nom de la machine au survol.
@@ -3076,7 +3076,7 @@ après installation** (CPU du serveur sur le VPS).
   base, 50 machines dans la courbe), gardé 30 s (objectifs tenus).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## « Inhabituel pour cette heure-ci » (11/12, SPEC § 190) **[À valider]**
+## « Inhabituel pour cette heure-ci » (11/12, SPEC § 190) **[Validé le 23/12]**
 
 - Habitude du CPU, de la mémoire, du réseau et du disque de chaque
   machine pour chaque heure de la journée (14 derniers jours) ; alertes
@@ -3087,7 +3087,7 @@ après installation** (CPU du serveur sur le VPS).
   (objectifs tenus).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Revue de l'interface du 11/12 (SPEC § 191) **[À valider]**
+## Revue de l'interface du 11/12 (SPEC § 191) **[Validé le 23/12]**
 
 - 450 pages parcourues (bureau et téléphone) : aucune erreur JavaScript,
   aucun débordement. 4 bugs corrigés (lien mort vers le serveur, jauges
@@ -3095,7 +3095,7 @@ après installation** (CPU du serveur sur le VPS).
   à l'utilisateur.
 - Tests : `go test ./...`, `make verif` réussis.
 
-## Améliorations de l'interface (SPEC § 192) **[À valider]**
+## Améliorations de l'interface (SPEC § 192) **[Validé le 23/12]**
 
 - Alertes : alertes passées repliées (ouvertes avec un filtre) ; page
   téléphone de ~37 000 px à 3 700 px.
@@ -3108,7 +3108,7 @@ après installation** (CPU du serveur sur le VPS).
   d'autre côté serveur.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Navigation (SPEC § 193) **[À valider]**
+## Navigation (SPEC § 193) **[Validé le 23/12]**
 
 - Fil d'Ariane en haut de chaque page de détail (remplace 6 « ← … »).
 - Ctrl+K complet : réglages, modèles, audit, IPAM, règles par libellé,
@@ -3117,7 +3117,7 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : négligeable (liste Ctrl+K 4 Kio compressés, à l'ouverture).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Diagnostic de l'agent (SPEC § 194) **[À valider]**
+## Diagnostic de l'agent (SPEC § 194) **[Validé le 23/12]**
 
 - `mirador-agent -diagnostic` et `mirador-collector -diagnostic` :
   adresse, proxy, DNS, TCP, TLS, token, heure, tampon ; verdict et
@@ -3126,7 +3126,7 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : +60 Kio de binaire ; rien quand le service tourne.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Coupures d'envoi (SPEC § 195) **[À valider]**
+## Coupures d'envoi (SPEC § 195) **[Validé le 23/12]**
 
 - L'agent note ses coupures d'envoi (début, fin, cause) et les envoie au
   retour de la liaison ; fiche machine › Activité : « 11/12 15:01 →
@@ -3135,7 +3135,7 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : rien tant que l'envoi marche ; une petite requête par coupure.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Renouvellement du token (SPEC § 196) **[À valider]**
+## Renouvellement du token (SPEC § 196) **[Validé le 23/12]**
 
 - Token d'agent changé tout seul tous les 90 jours ; l'ancien reste
   valable jusqu'au premier usage du nouveau, puis 24 h. Jamais de blocage.
@@ -3143,7 +3143,7 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : une petite requête par jour et par agent.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Services trouvés sur le LAN (SPEC § 197) **[À valider]**
+## Services trouvés sur le LAN (SPEC § 197) **[Validé le 23/12]**
 
 - Les collecteurs essaient une fois par jour 17 ports courants sur les
   appareils de leur table ARP ; la page Sondes propose d'en faire des
@@ -3153,7 +3153,7 @@ après installation** (CPU du serveur sur le VPS).
   par port ouvert, un point par jour.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Proxmox Backup Server (SPEC § 198) **[À valider]**
+## Proxmox Backup Server (SPEC § 198) **[Validé le 23/12]**
 
 - Fiche du PBS › Système : place de chaque datastore, dernière sauvegarde
   complète et nombre d'instantanés par VM / CT ; alerte
@@ -3169,7 +3169,7 @@ après installation** (CPU du serveur sur le VPS).
   Attendu : `8`, puis tes datastores et groupes (vm/…, ct/…).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Cartes de gestion iDRAC / iLO / IPMI (SPEC § 199) **[À valider]**
+## Cartes de gestion iDRAC / iLO / IPMI (SPEC § 199) **[Validé le 23/12]**
 
 - Page du collecteur › Collecte › « Cartes de gestion » : santé,
   températures, ventilateurs, alimentations, consommation des serveurs,
@@ -3181,7 +3181,7 @@ après installation** (CPU du serveur sur le VPS).
 - Testé sur simulations seulement (pas de carte chez toi).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Pages plus rapides : R1 et R2 (SPEC § 200) **[À valider]**
+## Pages plus rapides : R1 et R2 (SPEC § 200) **[Validé le 23/12]**
 
 - R1 : Chrome / Edge préchargent une page quand la souris reste sur son
   lien ; le clic l'affiche aussitôt. Exports, téléchargements, flux en
@@ -3190,7 +3190,7 @@ après installation** (CPU du serveur sur le VPS).
   demande de moins par courbe). +24 Kio avant gzip pour 4 courbes.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Sauvegarde Proxmox en échec : alerte d'office (SPEC § 201) **[À valider]**
+## Sauvegarde Proxmox en échec : alerte d'office (SPEC § 201) **[Validé le 23/12]**
 
 - Règle **SauvegardeProxmoxEnEchec** (critique), active sans rien cocher :
   une alerte par VM en échec, ou par travail si l'échec arrive avant les
@@ -3198,7 +3198,7 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : une règle de plus, négligeable.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Machines exclues d'une règle (SPEC § 202) **[À valider]**
+## Machines exclues d'une règle (SPEC § 202) **[Validé le 23/12]**
 
 - Règles › « Exclure… » (ou sur une alerte : « Ne plus alerter pour X
   avec cette règle ») : cocher les machines. Pas de date de fin, aussi
@@ -3210,19 +3210,19 @@ après installation** (CPU du serveur sur le VPS).
 - Coût : négligeable (petite table lue quand les règles changent).
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Page Règles plus simple (SPEC § 203) **[À valider]**
+## Page Règles plus simple (SPEC § 203) **[Validé le 23/12]**
 
 - Groupes repliés sauf alerte ou erreur ; recherche et filtres ;
   4 colonnes ; import / export dans son onglet.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Grand parc : listes de machines (SPEC § 204) **[À valider]**
+## Grand parc : listes de machines (SPEC § 204) **[Validé le 23/12]**
 
 - Sécurité (adresses SSH connues), Nouvelle règle (cible), Dépendances
   (parent) : champs avec suggestions, sans doublon.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## Destinataires par site ou groupe (SPEC § 205) **[À valider]**
+## Destinataires par site ou groupe (SPEC § 205) **[Validé le 23/12]**
 
 - Réglages › Notifications : pour un site ou un groupe, une conversation
   Telegram, des adresses e-mail ou un sujet ntfy **en plus**. Seules les
@@ -3232,7 +3232,7 @@ après installation** (CPU du serveur sur le VPS).
   machines par message.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## « Vérifier » de la page Alertes : 404 corrigé (SPEC § 206) **[À valider]**
+## « Vérifier » de la page Alertes : 404 corrigé (SPEC § 206) **[Validé le 23/12]**
 
 - Cause : le champ caché « action » du formulaire cachait son adresse
   pour le script ; la demande partait vers une page introuvable.
@@ -3240,7 +3240,7 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test ./...`, `make verif`, gosec réussis ; essai réel
   dans un navigateur (serveur de démo).
 
-## Point de couleur des groupes d'alertes (SPEC § 207) **[À valider]**
+## Point de couleur des groupes d'alertes (SPEC § 207) **[Validé le 23/12]**
 
 - Le point suit maintenant les couleurs du thème (comme la pastille et
   les tuiles), en mode clair comme en sombre.
@@ -3248,14 +3248,14 @@ après installation** (CPU du serveur sur le VPS).
 - Tests : `go test` (console), `make verif` réussis ; couleurs comparées
   dans un navigateur.
 
-## Couleur du compteur « Alertes » du menu (SPEC § 208) **[À valider]**
+## Couleur du compteur « Alertes » du menu (SPEC § 208) **[Validé le 23/12]**
 
 - Le compteur suit l'alerte la plus grave : rouge, orange ou bleu (info
   seule). Avant : toujours rouge.
 - Coût : aucun.
 - Tests : `go test ./...`, `make verif`, gosec réussis.
 
-## `mirador.js` découpé en 28 parties (SPEC § 213) **[À valider]**
+## `mirador.js` découpé en 28 parties (SPEC § 213) **[Validé le 23/12]**
 
 - `statique/js/NN-name.js`, une partie par sujet ; recollées au démarrage
   en un seul `/static/mirador.js` (rien ne change pour le navigateur).
@@ -3444,7 +3444,7 @@ après installation** (CPU du serveur sur le VPS).
 - **bhyve et jails (FreeBSD)** : remis à plus tard, sur demande (aucun
   chez l'utilisateur, rien pour les essayer ; SPEC § 214.10).
 
-## Silences et maintenances modifiables, cible sans PromQL (SPEC § 215) **[À valider]**
+## Silences et maintenances modifiables, cible sans PromQL (SPEC § 215) **[Validé le 23/12]**
 
 - **Demande** (13/12) : ajout plus simple, modification après ajout ;
   « fais tout », Modifier aussi pour inhibitions et dépendances.
@@ -3463,7 +3463,7 @@ après installation** (CPU du serveur sur le VPS).
 - À essayer après la mise à jour : ouvrir la maintenance du PBS, cliquer
   « Modifier », vérifier qu'elle se relit dans les listes.
 
-## Choisir des machines sur un grand parc, Modifier partout (SPEC § 216) **[À valider]**
+## Choisir des machines sur un grand parc, Modifier partout (SPEC § 216) **[Validé le 23/12]**
 
 - **Demande** (13/12) : d'autres pages comme les silences, utilisables
   sur un grand parc pour choisir les machines ; « 1 tout / 2 fais comme
@@ -3488,7 +3488,7 @@ après installation** (CPU du serveur sur le VPS).
   « Nouveau silence », chercher une machine, filtrer par site, cliquer
   « + tout le site » ; ouvrir une inhibition existante avec « Modifier ».
 
-## Schéma réseau : VPS, VM sous leur hôte, débits (SPEC § 217) **[À valider]**
+## Schéma réseau : VPS, VM sous leur hôte, débits (SPEC § 217) **[Validé le 23/12]**
 
 - **Demande** (13/12, captures) : VPS « hors site », branchements
   inconnus, débit d'un hôte recopié sur ses VM, « lxdbr0 de z2m »,
@@ -3514,7 +3514,7 @@ après installation** (CPU du serveur sur le VPS).
 - Chez l'utilisateur : l'adresse LAN de fw est déjà nommée « Fw » dans
   l'IPAM : rien d'autre à faire que mettre à jour serveur et collecteur.
 
-## Design général et alertes : seize améliorations (SPEC § 224) **[À valider]**
+## Design général et alertes : seize améliorations (SPEC § 224) **[Validé le 23/12]**
 
 Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
 
@@ -3528,7 +3528,7 @@ Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
 Tests : `go test ./internal/...` et `-race` (notif, alertes, modeles,
 console) passent ; `make verif` OK ; captures ordinateur et téléphone.
 
-## Design : douze retouches (SPEC § 226) **[À valider]**
+## Design : douze retouches (SPEC § 226) **[Validé le 23/12]**
 
 Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
 
@@ -3542,7 +3542,7 @@ Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
 Tests : `go test ./internal/...` passent ; `make verif` OK ; captures
 ordinateur, téléphone, sombre et compact.
 
-## Navigation, cohérence et suppression d'une machine (SPEC § 227, § 228) **[À valider]**
+## Navigation, cohérence et suppression d'une machine (SPEC § 227, § 228) **[Validé le 23/12]**
 
 Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur seul à mettre à jour.
 
@@ -3563,7 +3563,7 @@ formulaire de suppression (métriques cochées, logs « cacher » d'office).
 Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
 retour arrière, filtres dans l'adresse, raccourcis, captures.
 
-## IPv6 globale d'une machine du LAN (SPEC § 229) **[À valider]**
+## IPv6 globale d'une machine du LAN (SPEC § 229) **[Validé le 23/12]**
 
 Fait le 16/12 sur `claude/gallant-dirac-o9vlbl`. Serveur **et agent**
 (assistant root : lecture d'ip6tables) à mettre à jour ; migration 0061.
@@ -3589,7 +3589,7 @@ nouvelle session.
 Tests : `go test ./internal/...` passent ; `make verif` OK ; démo :
 captures IPAM et page machine (ordinateur, téléphone).
 
-## Revue des bugs du 16/12, lot 1 : bugs graves (SPEC § 230.1) **[À valider]**
+## Revue des bugs du 16/12, lot 1 : bugs graves (SPEC § 230.1) **[Validé le 23/12]**
 
 Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
 `mirador-maj-serveur` à mettre à jour ; pas de migration.
@@ -3617,7 +3617,7 @@ ls -ln /var/lib/mirador/` → les fichiers `mirador.db*` doivent être à
 Tests : `go test ./internal/...` passent ; `-race` sur logs, journaux,
 notif ; `make verif` OK.
 
-## Revue des bugs du 16/12, lot 2 : bugs moyens (SPEC § 230.2) **[À valider]**
+## Revue des bugs du 16/12, lot 2 : bugs moyens (SPEC § 230.2) **[Validé le 23/12]**
 
 Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
 collecteur à mettre à jour ; pas de migration.
@@ -3644,7 +3644,7 @@ heure par motif (sauf à l'installation de l'agent).
 Tests : `go test ./internal/...` passent ; `-race` sur les paquets
 touchés ; `make verif` OK.
 
-## Revue des bugs du 16/12, lot 3 : petits bugs (SPEC § 230.3) **[À valider]**
+## Revue des bugs du 16/12, lot 3 : petits bugs (SPEC § 230.3) **[Validé le 23/12]**
 
 Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
 collecteur à mettre à jour ; pas de migration.
@@ -3673,7 +3673,7 @@ collecteur à mettre à jour ; pas de migration.
 Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 `make verif` OK. Tests Windows et FreeBSD compilés seulement.
 
-## Revue des bugs du 16/12, lot 4 : améliorations du code (SPEC § 230.4) **[À valider]**
+## Revue des bugs du 16/12, lot 4 : améliorations du code (SPEC § 230.4) **[Validé le 23/12]**
 
 Fait le 17/12 sur `claude/gallant-dirac-o9vlbl`. Serveur, agent et
 collecteur à mettre à jour ; pas de migration.
@@ -3699,7 +3699,7 @@ jusqu'à l'épinglage de la nouvelle empreinte).
 Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 `make verif` OK.
 
-## Retours du 17/12 : prochain contrôle, temps de calcul (SPEC § 231) **[À valider]**
+## Retours du 17/12 : prochain contrôle, temps de calcul (SPEC § 231) **[Validé le 23/12]**
 
 - « Prochain contrôle dans 13 s » après « Vérifier » : le prochain
   contrôle est repoussé d'au moins une demi-période après le réveil.
@@ -3708,7 +3708,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesure : moins de calcul (une évaluation de règle et 1 à 2 requêtes
   évitées) ; rien à mesurer de plus sur le VPS.
 
-## Revue des bugs du 17/12, toutes les parties (SPEC § 232) **[À valider]**
+## Revue des bugs du 17/12, toutes les parties (SPEC § 232) **[Validé le 23/12]**
 
 - Relecture complète en six parties ; 30 bugs corrigés (+ la retouche du § 231), aucun critique.
 - Les plus importants : fin d'alerte instable perdue, fausse fin au
@@ -3721,7 +3721,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   d'éléments, une lecture de l'historique au démarrage). À vérifier sur
   le VPS après déploiement : carte « Temps de calcul » inchangée.
 
-## Onglet « Mises à jour système » sous Machines (SPEC § 233) **[À valider]**
+## Onglet « Mises à jour système » sous Machines (SPEC § 233) **[Validé le 23/12]**
 
 - Nouvel onglet entre « Machines » et « Mises à jour des agents », pastille
   orange = machines avec des mises à jour de sécurité. Maquettes validées
@@ -3752,7 +3752,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
    être `dnf` / `zypper` (deviné d'après les versions : dis-moi si c'est
    faux).
 
-## Coloration des logs (SPEC § 234) **[À valider]**
+## Coloration des logs (SPEC § 234) **[Validé le 23/12]**
 
 - Palette « vive » (B) choisie sur maquette le 17/12 : adresses, nombres,
   textes, clés, dates, chemins, méthodes, codes HTTP en pastilles, mots
@@ -3776,7 +3776,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 5. Trafic web › Requêtes : méthode, chemin et client en couleur.
 6. Si un format est mal coloré, colle-moi la ligne (sans secret).
 
-## Temps de calcul : ramasse-miettes mesuré, règles relues moins souvent (SPEC § 237) **[À valider]**
+## Temps de calcul : ramasse-miettes mesuré, règles relues moins souvent (SPEC § 237) **[Validé le 23/12]**
 
 - Vu le 18/12 : 5,5 % sur 1 h hors interface ; ramasse-miettes 2,8 %,
   devenu la première part. Mémoire propre 212,9 Mio pour un plafond de
@@ -3796,7 +3796,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
    Me copier la ligne.
 2. Santé › « Ramasse-miettes » : me copier les 5 chiffres et la phrase.
 
-## Sauvegardes : S3, CT supprimé, sauvegardes manuelles (SPEC § 238) **[À valider]**
+## Sauvegardes : S3, CT supprimé, sauvegardes manuelles (SPEC § 238) **[Validé le 23/12]**
 
 - S3 : Vérification et Nettoyage à « — » car PBS écrit `s3\x2doffsite`
   (tiret codé) dans l'identifiant des tâches. Décodé côté serveur : pas de
@@ -3818,7 +3818,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
    VM ou CT supprimés : 1 ».
 3. fw et nas : « Sauvegarde manuelle », puis « Sauvegardé aujourd'hui ».
 
-## Serveur tué avec GOMEMLIMIT à 260 Mio ; garde-fou (SPEC § 239) **[À valider]**
+## Serveur tué avec GOMEMLIMIT à 260 Mio ; garde-fou (SPEC § 239) **[Validé le 23/12]**
 
 - 18/12, 13:01 : le noyau a tué mirador-server (Go 257 Mio + fichiers de
   la base 52 Mio > 300m). L'essai à 260 Mio que j'avais conseillé était
@@ -3836,7 +3836,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 2. Temps de calcul de la 0.16.0 avec 230 Mio : toujours à me copier
    (1 h 05 après le démarrage).
 
-## Temps de calcul mesuré sur la 0.16.1 ; phrase du ramasse-miettes (SPEC § 240) **[À valider]**
+## Temps de calcul mesuré sur la 0.16.1 ; phrase du ramasse-miettes (SPEC § 240) **[Validé le 23/12]**
 
 - Mesure du 18/12, 1 h 10 après le démarrage de la 0.16.1 (230 Mio,
   GOGC 50, 300m) : **3,8 %** (objectif < 5 % tenu ; 5,4 % en 0.15.0).
@@ -3853,7 +3853,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 À vérifier chez toi après la prochaine mise à jour du serveur :
 1. Santé › « Ramasse-miettes » : la phrase parle de `mem_limit`.
 
-## Schéma physique : VM reliée à son hôte par sa MAC (SPEC § 241) **[À valider]**
+## Schéma physique : VM reliée à son hôte par sa MAC (SPEC § 241) **[Validé le 23/12]**
 
 - Retour du 18/12 : « Switch non géré » inventé sur p2 et p9 du USW-24-G2.
   Cause : VM nommée autrement dans Proxmox (« dhcp-dns01 ») que sa
@@ -3868,7 +3868,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   l'agent (assistant root au format 10). Les switchs non gérés de p2 et p9
   doivent disparaître dans les 15 min.
 
-## Trafic web : carte du monde des requêtes par pays, historique et direct (SPEC § 242) **[À valider]**
+## Trafic web : carte du monde des requêtes par pays, historique et direct (SPEC § 242) **[Validé le 23/12]**
 
 - Historique (15 min à 7 j) : pays colorés en bleu, bulles et traits des
   5 premiers vers « vos serveurs », clic sur un pays → ses requêtes en
@@ -3881,14 +3881,14 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Il faut la GeoIP active (Réglages › Interface) ; point « vos serveurs » :
   pays de la carte des flux bloqués (même réglage).
 
-## Page Sondes : tableau qui dépassait de la carte (SPEC § 243) **[À valider]**
+## Page Sondes : tableau qui dépassait de la carte (SPEC § 243) **[Validé le 23/12]**
 
 - Boutons sur deux lignes, nom de la sonde lisible, « collecteur-lan » plus
   coupé ; courbe d'une heure masquée si la carte fait moins de 1 300 px.
 - Mesure : à 1 424 px de fenêtre, tableau 1 440 → 1 110 px (tient dans la
   carte). Coût : CSS seulement, rien côté serveur ni agent.
 
-## Sondes : relecture du 19/12, bugs et améliorations (SPEC § 244) **[À valider]**
+## Sondes : relecture du 19/12, bugs et améliorations (SPEC § 244) **[Validé le 23/12]**
 
 - Bugs : sondes réglées à plus de 5 min (état, alertes qui sonnaient et se
   fermaient, alerte certificat muette) ; « deux échecs de suite » vrai à tout
@@ -3901,7 +3901,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   11 ms toutes les 30 s (0,04 % d'un cœur) ; +1 à 2 séries par sonde.
 - À faire : mettre à jour le serveur puis le collecteur.
 
-## Revue du 19/12 hors sondes : Agent muet, intervalle, « Ouvrir », sauvegarde (SPEC § 245) **[À valider]**
+## Revue du 19/12 hors sondes : Agent muet, intervalle, « Ouvrir », sauvegarde (SPEC § 245) **[Validé le 23/12]**
 
 - Collecteur et agent « logs seulement » : envoient `node_uname_info`
   (« Agent muet » alertait après 23 h, ou à tort pendant 24 h).
@@ -3919,7 +3919,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Chez l'utilisateur : mettre à jour agents et collecteurs ; réenregistrer
   l'heure des sauvegardes une fois.
 
-## Trafic web en direct : mémoire allouée chaque seconde (SPEC § 246) **[À valider]**
+## Trafic web en direct : mémoire allouée chaque seconde (SPEC § 246) **[Validé le 23/12]**
 
 - Retour du 19/12 : 5,2 % d'un cœur hors interface avec la page Trafic
   web en direct ouverte ; ramasse-miettes 3,8 %, 184 Mo alloués par minute.
@@ -3929,7 +3929,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : page en direct ouverte 1 h, puis page
   Santé (attendu : ~125 Mo alloués par minute, ramasse-miettes ~1,5 %).
 
-## Logs : mieux voir Docker et le système (SPEC § 247) **[À valider]**
+## Logs : mieux voir Docker et le système (SPEC § 247) **[Validé le 23/12]**
 
 - Onglets Tout · Système · Docker · Équipements ; filtre Unité ou
   Conteneur en évidence selon l'onglet.
@@ -3940,7 +3940,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures : 0,5 µs et 100 octets par ligne Docker ; rien sur disque ni
   côté agent.
 
-## Huit améliorations visuelles et fonctionnelles (SPEC § 248) **[À valider]**
+## Huit améliorations visuelles et fonctionnelles (SPEC § 248) **[Validé le 23/12]**
 
 - Notes libres par machine ; onglet Système avec tuiles de résumé ;
   inventaire matériel (page Machines › Inventaire, export CSV) ; frise de
@@ -3970,7 +3970,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
     `sysctl net.ipv4.ping_group_range` (doit couvrir le groupe du service,
     comme pour les sondes ping).
 
-## Design : douze retouches (SPEC § 249) **[À valider]**
+## Design : douze retouches (SPEC § 249) **[Validé le 23/12]**
 
 - Téléphone : barre « Admin jusqu'à » sur une ligne, titre 24 px, boutons
   d'en-tête derrière « ⋯ », bandeau de la vue d'ensemble compact, en-tête
@@ -3986,7 +3986,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : téléphone (vue d'ensemble, « ⋯ », fiche
   machine) ; page Machines : taper un nom, la liste se filtre seule.
 
-## Design : huit retouches de plus + « à valider » (SPEC § 250) **[À valider]**
+## Design : huit retouches de plus + « à valider » (SPEC § 250) **[Validé le 23/12]**
 
 - Tableaux : compteur juste ; Sauvegardes : trait coloré au lieu du fond
   rose ; Audit : catégories en gris ; Logs : filtres en segments.
@@ -4002,7 +4002,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : la tuile du collecteur n'affiche plus
   « 1 à valider » après mise à jour du serveur.
 
-## Design : neuf retouches, 3e série (SPEC § 251) **[À valider]**
+## Design : neuf retouches, 3e série (SPEC § 251) **[Validé le 23/12]**
 
 - Fiche d'un collecteur : « Collecteur 0.3.0 » au lieu de « Agent ».
 - Tâches planifiées : trait coloré au lieu du fond rose, cases à 0
@@ -4015,7 +4015,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : Tâches planifiées (ordinateur), Logs
   et Sondes au téléphone.
 
-## Design : huit retouches, 4e série (SPEC § 252) **[À valider]**
+## Design : huit retouches, 4e série (SPEC § 252) **[Validé le 23/12]**
 
 - Téléphone : cases en pastilles sur toutes les pages (Machines,
   Conteneurs, Applications, IPAM, Schéma, vue d'ensemble).
@@ -4029,7 +4029,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : Machines et Conteneurs au téléphone,
   recherche de l'IPAM.
 
-## Apparences au choix : Ardoise, Sobre, Éditorial (SPEC § 253) **[À valider]**
+## Apparences au choix : Ardoise, Sobre, Éditorial (SPEC § 253) **[Validé le 23/12]**
 
 - « Mon compte › Apparence » : Classique (par défaut), Ardoise, Sobre ou
   Éditorial ; chacune a sa version de nuit (Jour / Nuit / Auto inchangés).
@@ -4041,7 +4041,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - À vérifier chez l'utilisateur : choisir chaque apparence dans Mon compte,
   en jour et en nuit, sur ordinateur et téléphone.
 
-## Schéma réseau plus lisible (SPEC § 254) **[À valider]**
+## Schéma réseau plus lisible (SPEC § 254) **[Validé le 23/12]**
 
 - Couleur de chaque VLAN choisie toute seule (6 couleurs), cadres teintés,
   panneau « Réseaux » sous le schéma (part avec les exports).
@@ -4057,7 +4057,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   collecteur mis à jour et d'un switch qui répond à Q-BRIDGE ; regarder
   les vues Physique, Logique et Hébergement, et le volet d'un switch.
 
-## Schéma réseau : dix retouches de lisibilité (SPEC § 255) **[À valider]**
+## Schéma réseau : dix retouches de lisibilité (SPEC § 255) **[Validé le 23/12]**
 
 - Même IP partout (IPAM d'abord) ; VLAN natif des trunks écarté des
   couleurs ; site d'un sous-réseau déduit de ses machines ; textes coupés
@@ -4070,7 +4070,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesures : CSS +0,2 Ko compressé, JS inchangé ; requêtes en plus
   seulement s'il y a des machines muettes. Objectifs inchangés ✅.
 
-## Intégrations et webhooks entrants (SPEC § 256) **[À valider]**
+## Intégrations et webhooks entrants (SPEC § 256) **[Validé le 23/12]**
 
 - Page « Intégrations » (admin) : tout ce que mirador relève ou prévient,
   par famille (hyperviseurs et sauvegardes séparés), état, chiffre, lien
@@ -4082,7 +4082,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   (toutes les 2 min) ; CSS +1,1 Ko compressé, JS inchangé. Objectifs
   inchangés ✅.
 
-## Veeam et Commvault lus par leur API (SPEC § 257) **[À valider]**
+## Veeam et Commvault lus par leur API (SPEC § 257) **[Validé le 23/12]**
 
 - Collecteur : API REST de Veeam B&R (v12+, port 9419) et de Commvault,
   lecture seule, compte chiffré, certificat épinglé.
@@ -4093,7 +4093,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   collecteur +76 Ko. Objectifs inchangés ✅.
 - À confirmer sur de vrais serveurs (forme des réponses tirée de la doc).
 
-## Thèmes et page Intégrations améliorés (SPEC § 258) **[À valider]**
+## Thèmes et page Intégrations améliorés (SPEC § 258) **[Validé le 23/12]**
 
 - Thèmes : tirets plus élargis dans les noms (« nas-backup ») ; Éditorial
   à onglets soulignés, double trait d'alerte visible, icônes alignées ;
@@ -4112,7 +4112,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   « Remontrer » carte par carte. CSS +0,6 Ko et JS +0,9 Ko compressés ;
   rien de plus côté serveur. Objectifs inchangés ✅.
 
-## Intégrations : fonctions en plus (SPEC § 259) **[À valider]**
+## Intégrations : fonctions en plus (SPEC § 259) **[Validé le 23/12]**
 
 - « Qui prévient ? » sur chaque carte, ou « Rien ne prévient ».
 - Bouton « Tester » : canaux, battement de vie, webhooks entrants (fausse
@@ -4615,7 +4615,7 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   Tableaux, « Mural » dans la barre du bas). Son seul lien était dans le
   bloc « Machines » de la vue d'ensemble, masqué par défaut depuis le
   22/11. Serveur seul à mettre à jour.
-- **Écran mural amélioré (17/12, SPEC § 235, à valider)** : même bandeau
+- **Écran mural amélioré (17/12, SPEC § 235, validé le 23/12)** : même bandeau
   que la vue d'ensemble (plus de « Tout va bien » avec des muettes),
   cases Sondes et Certificat, machines à regarder en tête, muettes sans
   mesures périmées, jauges, page qui tient à l'écran (étiquettes si
@@ -4630,7 +4630,7 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   site, boutons en haut), tous les sites rangés en blocs par site, texte
   des alertes dans les tuiles. Corrigé : barre pleine pour une mesure
   absente (mur et page Machines). Site : + 0,4 ms par page.
-- **Page « Sauvegardes » (17/12, SPEC § 236, fait, à valider)** : menu
+- **Page « Sauvegardes » (17/12, SPEC § 236, fait, validé le 23/12)** : menu
   « Sauvegardes » (`/backups`) : toutes les sauvegardes (Proxmox, PBS,
   timers, Docker, signal curl, fichiers, Windows), par site, couverture
   des machines, stockage PBS, mots modifiables. Case « c'est une
@@ -4640,14 +4640,14 @@ Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
   confirmer**). Mesure démo : page 55 Ko, 5,2 ms ; agent Windows : 2
   lectures de journal / 5 min. Migration 0063. Serveur + agents Windows
   à mettre à jour.
-- **Sauvegardes, retours du 17/12 (SPEC § 236.9, à valider)** : module
+- **Sauvegardes, retours du 17/12 (SPEC § 236.9, validé le 23/12)** : module
   désactivable (comme Trafic web, agents Windows compris) ; bloc des VM
   sans sauvegarde retiré de Tâches planifiées ; datastores PBS sur S3
   (cache) sans « plein dans » ; tuile « Serveur mirador » traduite ;
   « Réussies (24 h) » corrigé. Coût : + 1 requête PromQL par page, agent
   inchangé. Serveur, agents Linux des PBS et agents Windows à mettre à
   jour.
-- **Sauvegardes, améliorations du 17/12 (SPEC § 236.10, à valider)** :
+- **Sauvegardes, améliorations du 17/12 (SPEC § 236.10, validé le 23/12)** :
   vérification et nettoyage PBS rangés dans Stockage (plus proposés comme
   sauvegardes) ; section « Dernière copie par VM ou machine » (groupes
   PBS + vzdump : quand, où, combien de copies) ; rapport de la semaine
