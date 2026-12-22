@@ -18,10 +18,6 @@ import (
 // sonde), couleur = pire état en cours. Rien de plus à lire que la vue
 // d'ensemble, la page Conteneurs et la page Sondes.
 
-// parLigneRuche : cases par rangée (rangées paires décalées : nid
-// d'abeille).
-const parLigneRuche = 8
-
 type caseRuche struct {
 	Nom, Sous, Classe, Lien, Titre string
 	rang                           int
@@ -29,7 +25,7 @@ type caseRuche struct {
 
 type groupeRuche struct {
 	Titre, Resume string
-	Lignes        [][]caseRuche
+	Cases         []caseRuche
 }
 
 type vueRuche struct {
@@ -40,7 +36,8 @@ type vueRuche struct {
 // rangsRuche : ordre des cases (problèmes d'abord).
 var rangsRuche = map[string]int{"cr": 0, "av": 1, "mu": 2, "ma": 3, "ok": 4}
 
-// grouperRuche : groupes triés par titre, cases par état puis nom, en rangées.
+// grouperRuche : groupes triés par titre, cases par état puis nom
+// (les rangées sont faites par la feuille de style, SPEC § 294).
 func grouperRuche(lg i18n.Langue, parGroupe map[string][]caseRuche) []groupeRuche {
 	titres := make([]string, 0, len(parGroupe))
 	for t := range parGroupe {
@@ -60,11 +57,7 @@ func grouperRuche(lg i18n.Langue, parGroupe map[string][]caseRuche) []groupeRuch
 		for _, c := range cs {
 			n[c.Classe]++
 		}
-		g := groupeRuche{Titre: t, Resume: resumeRucheL(lg, len(cs), n)}
-		for k := 0; k < len(cs); k += parLigneRuche {
-			g.Lignes = append(g.Lignes, cs[k:min(k+parLigneRuche, len(cs))])
-		}
-		out = append(out, g)
+		out = append(out, groupeRuche{Titre: t, Resume: resumeRucheL(lg, len(cs), n), Cases: cs})
 	}
 	return out
 }

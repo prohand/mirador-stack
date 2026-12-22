@@ -379,7 +379,7 @@ affiché. S : la sonde (vide pour un ajout), Depuis : serveur et collecteurs, To
 <div class="ligne entete-ruche"><p class="onglets">{{$f := .Filtre}}{{range $x := (liste "machines" "conteneurs" "sondes" "tout")}}<a {{if eq $x $f}}class="actif" aria-current="page"{{end}} href="/?vue=ruche&amp;ruche={{$x}}">{{if eq $x "machines"}}{{t "Machines"}}{{else if eq $x "conteneurs"}}{{t "Conteneurs"}}{{else if eq $x "sondes"}}{{t "Sondes"}}{{else}}{{t "Tout"}}{{end}}</a>{{end}}</p>
 <span class="legende-ruche"><span class="l-ok">OK</span><span class="l-av">{{t "Avertissement"}}</span><span class="l-cr">{{t "Critique"}}</span><span class="l-mu">{{t "Muette ou inconnue"}}</span><span class="l-ma">{{t "Maintenance"}}</span></span></div>
 {{range .Groupes}}<section class="carte"><h2>{{.Titre}} <span class="doux resume-ruche">· {{.Resume}}</span></h2>
-{{range .Lignes}}<div class="ruche">{{range .}}<a class="h {{.Classe}}" href="{{.Lien}}" title="{{.Titre}}">{{.Nom}}{{if .Sous}}<small>{{.Sous}}</small>{{end}}</a>{{end}}</div>{{end}}
+<div class="ruche"><div class="ruche-cases">{{range .Cases}}<a class="h {{.Classe}}" href="{{.Lien}}" title="{{.Titre}}">{{.Nom}}{{if .Sous}}<small>{{.Sous}}</small>{{end}}</a>{{end}}</div></div>
 </section>{{else}}<section class="carte"><p class="vide">{{t "Rien à montrer ici."}}</p></section>{{end}}
 <p class="sous">{{t "Une case par élément, couleur = pire état en cours ; survol : le détail ; clic : la fiche. Le choix Résumé / Ruche est retenu par ce navigateur."}}</p>
 {{end}}

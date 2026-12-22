@@ -45,6 +45,29 @@
 - Chaque choix technique est justifié dans `SPEC.md` par rapport au coût RAM/CPU/disque.
 - Chaque étape décrit son modèle de menaces dans `SPEC.md`.
 - Questions à l'utilisateur : maximum 5, regroupées.
+- Les 7 étapes sont validées (26/11/2026). Depuis, chaque demande est une section
+  numérotée de `SPEC.md` (« [À valider] » jusqu'à l'accord de l'utilisateur), une
+  entrée dans `PROGRES.md` et une pull request.
+- Ne fusionner que si l'utilisateur le demande pour cette pull request, et
+  seulement quand tous les tests GitHub sont verts.
+
+## Interface web (`internal/server/console`)
+- Une seule feuille de style (`statique/mirador.css`) ; scripts dans `statique/js/`,
+  assemblés au démarrage du serveur. Pas de style ni de script dans le HTML (CSP stricte).
+- Sept apparences (Classique, Ardoise, Sobre, Éditorial, Boréal, Terminal, Prune),
+  chacune de jour et de nuit : tout changement est vérifié dans les sept.
+  Couleurs par variables CSS, jamais en dur dans une page.
+- Contraste : 4,5:1 pour les textes, 3:1 pour le bord des champs.
+- Largeurs : téléphone jusqu'à 640 px (tableaux en cartes), tablette de 641 à
+  1199 px (tableaux resserrés). Vérifier 390, 768, 1024 et 1400 px : aucune page
+  ne déborde, la colonne d'état reste visible.
+- Vérifier aussi l'impression (toujours en couleurs de jour), le clavier et le
+  contraste élevé de Windows.
+- Textes : `{{t "…"}}` en français, avec la traduction dans `internal/i18n/en/*.json`.
+  « : » après un texte s'écrit `{{t " : "}}`.
+- Serveur de démonstration pour regarder l'interface (données inventées) :
+  `DEMO_INTERFACE=127.0.0.1:18080 DEMO_DUREE=1h DEMO_SECRET=/tmp/secret go test ./internal/server/ -run 'TestDemoInterface$' -count=1 -timeout 2h`.
+  Le relancer après un changement de page ou de script.
 
 ## Fichiers à tenir à jour à la racine
 - `CLAUDE.md` : ces règles (ce fichier).

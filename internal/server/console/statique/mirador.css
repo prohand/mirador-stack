@@ -1161,6 +1161,7 @@ tr.ligne-detail summary { font-size: 12.5px; color: var(--doux); cursor: pointer
   input[type="checkbox"], input[type="radio"] { min-height: 0; width: 20px; height: 20px; }
   button, a.bouton, details.colonnes > summary { min-height: 44px; }
   button.lien { min-height: 0; padding: 10px 0; }
+  .onglets a, .logs-onglets a, .segment a { column-gap: 5px; }   /* espace avant le compteur, perdu en inline-flex */
   .onglets a, .logs-onglets a { min-height: 44px; display: inline-flex; align-items: center; }
   .actions-alerte .petit, .actions-alerte .bouton.petit, .menu-silence > summary, .menu-silence .menu button { min-height: 40px; padding: 0 12px; font-size: 13px; }
   .outil-courbe { min-height: 36px; min-width: 40px; font-size: 12px; }
@@ -1518,10 +1519,12 @@ td.nom-sonde { min-width: 140px; }
 .legende-ruche .l-cr::before { background: #DC2626; } .legende-ruche .l-mu::before { background: #6B7280; }
 .legende-ruche .l-ma::before { background: #2563EB; }
 .resume-ruche { font-weight: 400; font-size: 14px; }
-.ruche { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
-.ruche + .ruche { margin-top: -14px; }
-.ruche:nth-of-type(even) { margin-left: 45px; }
-.ruche .h { width: 86px; height: 76px; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+/* Nid d'abeille à toutes les largeurs (SPEC § 294) : une rangée pleine de N cases,
+   puis une rangée de N - 1 décalée d'une demi-case. N dépend de la largeur de la
+   carte : une ligne par valeur de N, plus bas. */
+.ruche { container-type: inline-size; padding: 4px 0 10px; }
+.ruche-cases { display: flex; flex-wrap: wrap; }
+.ruche .h { flex: none; box-sizing: border-box; width: 86px; height: 76px; margin: 0 4px -6px 0; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.2;
   color: #FFFFFF; font-size: 11px; font-weight: 600; text-decoration: none; padding: 0 10px; overflow: hidden; word-break: break-word; }
 .ruche .h small { color: #FFFFFF; font-weight: 400; font-size: 10px; }
@@ -1529,12 +1532,26 @@ td.nom-sonde { min-width: 140px; }
 /* Texte blanc lisible (contraste ≥ 4,5:1) : vert et orange foncés, SPEC § 182 (revue de l'interface du 10/12). */
 .ruche .h.ok { background: #15803D; } .ruche .h.av { background: #B45309; } .ruche .h.cr { background: #DC2626; }
 .ruche .h.mu { background: #6B7280; } .ruche .h.ma { background: #2563EB; }
-@media (max-width: 640px) {
-  .ruche .h { width: 70px; height: 62px; font-size: 10px; padding: 0 8px; }
+@container (max-width: 559.9px) {
+  .ruche .h { width: 70px; height: 62px; margin-bottom: -5px; font-size: 10px; padding: 0 8px; }
   .ruche .h small { font-size: 9px; }
-  .ruche:nth-of-type(even) { margin-left: 37px; }
-  .ruche + .ruche { margin-top: -10px; }
 }
+@container (max-width: 221.9px) { .ruche-cases { max-width: 148px; } .ruche .h:nth-child(3n + 3) { margin-left: 37px; } }
+@container (min-width: 222px) and (max-width: 295.9px) { .ruche-cases { max-width: 222px; } .ruche .h:nth-child(5n + 4) { margin-left: 37px; } }
+@container (min-width: 296px) and (max-width: 369.9px) { .ruche-cases { max-width: 296px; } .ruche .h:nth-child(7n + 5) { margin-left: 37px; } }
+@container (min-width: 370px) and (max-width: 443.9px) { .ruche-cases { max-width: 370px; } .ruche .h:nth-child(9n + 6) { margin-left: 37px; } }
+@container (min-width: 444px) and (max-width: 517.9px) { .ruche-cases { max-width: 444px; } .ruche .h:nth-child(11n + 7) { margin-left: 37px; } }
+@container (min-width: 518px) and (max-width: 559.9px) { .ruche-cases { max-width: 518px; } .ruche .h:nth-child(13n + 8) { margin-left: 37px; } }
+@container (min-width: 560px) and (max-width: 629.9px) { .ruche-cases { max-width: 540px; } .ruche .h:nth-child(11n + 7) { margin-left: 45px; } }
+@container (min-width: 630px) and (max-width: 719.9px) { .ruche-cases { max-width: 630px; } .ruche .h:nth-child(13n + 8) { margin-left: 45px; } }
+@container (min-width: 720px) and (max-width: 809.9px) { .ruche-cases { max-width: 720px; } .ruche .h:nth-child(15n + 9) { margin-left: 45px; } }
+@container (min-width: 810px) and (max-width: 899.9px) { .ruche-cases { max-width: 810px; } .ruche .h:nth-child(17n + 10) { margin-left: 45px; } }
+@container (min-width: 900px) and (max-width: 989.9px) { .ruche-cases { max-width: 900px; } .ruche .h:nth-child(19n + 11) { margin-left: 45px; } }
+@container (min-width: 990px) and (max-width: 1079.9px) { .ruche-cases { max-width: 990px; } .ruche .h:nth-child(21n + 12) { margin-left: 45px; } }
+@container (min-width: 1080px) and (max-width: 1169.9px) { .ruche-cases { max-width: 1080px; } .ruche .h:nth-child(23n + 13) { margin-left: 45px; } }
+@container (min-width: 1170px) and (max-width: 1259.9px) { .ruche-cases { max-width: 1170px; } .ruche .h:nth-child(25n + 14) { margin-left: 45px; } }
+@container (min-width: 1260px) and (max-width: 1349.9px) { .ruche-cases { max-width: 1260px; } .ruche .h:nth-child(27n + 15) { margin-left: 45px; } }
+@container (min-width: 1350px) { .ruche-cases { max-width: 1350px; } .ruche .h:nth-child(29n + 16) { margin-left: 45px; } }
 .entete-ruche .onglets { margin: 0; }
 
 /* --- Motifs de logs (SPEC § 52) ---------------------------------------------------- */
@@ -5640,4 +5657,72 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   :root[data-apparence="prune"] .nav-bas { background: #3A1D4A; border-color: #5A3570; }
   :root[data-apparence="prune"] .nav-bas a, :root[data-apparence="prune"] .nav-bas button { color: #DCCBE6; }
   :root[data-apparence="prune"] .nav-bas a.actif, :root[data-apparence="prune"] .nav-bas button.actif { background: #7A3E9D; color: #FFFFFF; }
+}
+
+/* --- Tablette, téléphone couché, contraste élevé (SPEC § 294) ------------------------ */
+/* Bouton de titre : pleine largeur sur téléphone seulement. */
+@media (min-width: 641px) and (max-width: 899px) {
+  .titre-page .actions { width: auto; margin-left: auto; }
+  .titre-page .actions > * { flex: none; }
+}
+/* Tableaux larges : le texte passe à la ligne, l'état reste visible sans défiler. */
+@media screen and (min-width: 641px) and (max-width: 1199px) {
+  main .defile > table.en-cartes > * > tr > :is(th, td) { padding-left: 6px; padding-right: 6px; }
+  main .defile > table.en-cartes > * > tr > :is(th, td):first-child { padding-left: 12px; }
+  main .defile > table.en-cartes :is(td, th, .sans-coupure:not(code), .pastille) { white-space: normal; min-width: 0; }
+  main .defile > table.en-cartes th[data-tri] button { white-space: normal; text-align: inherit; }
+  main .defile > table.en-cartes td.nombre { white-space: nowrap; }
+  main .table-taches > tbody > tr > td:first-child, :root[data-apparence="terminal"] main .table-taches > tbody > tr > td:first-child { min-width: 11em; }
+  main .table-audit .diff-audit div { overflow-wrap: anywhere; }
+  main .objectif-dispo input { width: 4.2em; padding-left: 6px; padding-right: 6px; }
+  main .objectif-dispo button { padding: 0 8px; }
+  main .barres-jours:not(.serrees) { gap: 1px; }
+  main .barres-jours:not(.serrees) i { width: 4px; }
+  main .budget { width: 60px; }
+  main .ipam-reseaux td:first-child :is(a, code), main .table-sauvegardes td:first-child { white-space: normal; overflow-wrap: anywhere; }
+  main .ipam-reseaux .ipam-occ { min-width: 90px; }
+  main .ipam-adresses .ipam-note input { width: 7em; }
+  main .defile-sondes .cible-sonde { min-width: 110px; }
+  main .tab-so :is(.puces-tache *, .heures-essai, .machine-liee) { white-space: normal; overflow-wrap: anywhere; }
+  main .boutons-sonde :is(button, .bouton) { white-space: normal; }
+  main .cpu-ct { white-space: nowrap; justify-content: flex-end; }
+}
+@media screen and (min-width: 641px) and (max-width: 1023px) {
+  main .cpu-ct .etincelle { display: none; }   /* place rendue au nom du conteneur */
+  main .mem-ct { min-width: 90px; }
+  main .barres-jours:not(.serrees) i { width: 3px; }
+  main .ipam-adresses .ipam-note { flex-wrap: wrap; gap: 4px; min-width: 0; }
+  main .ipam-adresses .ipam-note input { width: 5em; }
+  html main .defile > table.ipam-reseaux.en-cartes td:first-child { min-width: 122px; }   /* une adresse IPv4 reste sur une ligne */
+  main .ipam-reseaux td:first-child code { font-size: 11.5px; }
+  html main .defile > table.ipam-reseaux.en-cartes > * > tr > :is(th, td):not(:first-child) { padding-left: 3px; padding-right: 3px; }
+  main .defile > table.en-cartes { font-size: 13px; }
+  main .table-taches > tbody > tr > td:first-child { min-width: 9em; }
+  html main .defile > table.table-sauvegardes td:first-child, :root[data-apparence="terminal"] main .table-taches > tbody > tr > td:first-child { min-width: 90px; }
+  main .btn-erreur { white-space: normal; }
+  /* Police à largeur fixe, plus large : un cran plus petit. */
+  :root[data-apparence="terminal"] main .defile > table.en-cartes :is(td, th, small, a, .pastille, button) { font-size: 11.5px; }
+  :root[data-apparence="terminal"] main .defile > table.en-cartes :is(td, th) { letter-spacing: -.02em; }
+  :root[data-apparence="terminal"] main .defile > table.en-cartes > * > tr > :is(th, td):not(:first-child) { padding-left: 5px; padding-right: 5px; }
+  :root[data-apparence="terminal"] main .defile > table.ipam-reseaux.en-cartes > * > tr > :is(th, td):not(:first-child) { padding-left: 3px; padding-right: 3px; }
+  main .defile > table.en-cartes th[data-tri]:not([aria-sort]) button::after { display: none; }   /* flèche : colonne triée seulement */
+  main .tab-so .so-etat .pastille { min-width: 0; overflow-wrap: anywhere; }
+  html main .defile > table.tab-so.en-cartes td.so-etat { min-width: 104px; }
+  main .ipam-reseaux .ipam-occ { min-width: 66px; gap: 5px; }
+  main .ipam-reseaux .ipam-occ .jauge { min-width: 30px; }
+}
+/* Téléphone couché : tout le menu défile, au lieu de deux icônes entre l'en-tête et le pied. */
+@media (max-height: 500px) and (min-width: 641px) {
+  .barre-pied { position: static; margin-bottom: 0; }
+  .barre, .appli.replie .barre { padding-top: 8px; }
+  .barre-tete, .appli.replie .barre-tete { padding-bottom: 4px; }
+  .appli.replie .replier { margin-top: 0; }
+}
+/* Contraste élevé de Windows : le système efface les fonds de couleur ; ceux qui
+   portent une information sont gardés, et l'onglet ouvert prend la couleur de sélection. */
+@media (forced-colors: active) {
+  :is(.jauge, .budget, .barres-jours, .barre-etat, .point, .bp-barre, .bp-cle, .ruche .h, .legende-ruche span, .ipam-grille, .ipam-legende b, .table-chaleur td, .frise-tache) { forced-color-adjust: none; }
+  .legende-ruche span { color: CanvasText; }
+  :is(.onglets, .segment, .logs-onglets, .barre nav, .themes, .bascule-aides) :is(.actif, [aria-current="page"], [aria-pressed="true"], [aria-checked="true"]):is(a, button),
+  :is(.onglets, .segment, .logs-onglets, .barre nav) :is(.actif, [aria-current="page"], [aria-pressed="true"]) :is(small, .compteur, .sous) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
