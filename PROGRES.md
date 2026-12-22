@@ -4361,7 +4361,7 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : 5 à 6 ms par page sur la démo, aucune requête de métriques en
   plus, rien côté agent. Objectifs inchangés ✅.
 
-## Âge des données (SPEC § 282) **[À valider]**
+## Âge des données (SPEC § 282) **[Validé le 22/12]**
 
 - 1er point visuel : machine muette, page restée ouverte, serveur coupé ou
   session terminée : la page dit de quand date ce qu'elle montre.

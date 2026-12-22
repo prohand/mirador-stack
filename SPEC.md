@@ -21135,7 +21135,7 @@ téléphone, aucune erreur JavaScript.
   l'instant » pour toujours. La machine est maintenant relue au tour suivant
   (10 min), 3 essais au plus. `TestHistoriqueRate`.
 
-## 282. Âge des données (22/12) **[À valider]**
+## 282. Âge des données (22/12) **[Validé le 22/12]**
 
 Premier des points visuels. Une valeur ancienne ne doit pas passer pour une
 valeur actuelle, et une machine muette ne doit pas disparaître sans un mot.
