@@ -895,6 +895,7 @@ func TestDemoInterface(t *testing.T) {
 	if d == 0 {
 		d = 10 * time.Minute
 	}
+	aProlonger = append(aProlonger, webDemo(ctx, t, s, now)...)
 	go prolongerDemo(ctx, s, aProlonger)
 	t.Logf("interface sur http://%s (admin / une longue phrase de passe)", adr)
 	time.Sleep(d)
@@ -908,6 +909,8 @@ var plagesDemo = []struct{ debut, fin, pays string }{
 	{"61.0.0.0", "61.255.255.255", "KR"}, {"89.0.0.0", "89.255.255.255", "NL"}, {"103.0.0.0", "103.255.255.255", "IN"},
 	{"159.0.0.0", "159.255.255.255", "SG"}, {"167.0.0.0", "167.255.255.255", "US"}, {"177.0.0.0", "177.255.255.255", "BR"},
 	{"185.0.0.0", "185.255.255.255", "DE"},
+	// Adresses réservées aux exemples (clients du trafic web de la démo).
+	{"192.0.0.0", "192.0.255.255", "BE"}, {"198.51.0.0", "198.51.255.255", "FR"}, {"203.0.0.0", "203.0.255.255", "CA"},
 }
 
 func geoDemo(t *testing.T, dossier string) {
