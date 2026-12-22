@@ -118,7 +118,7 @@ func (c *Console) friseMachineL(ctx context.Context, nom string, coupures *vueCo
 				detail = strings.TrimSpace(string(r[:120])) + "…"
 			}
 			ch.Barres = append(ch.Barres, barreFrise{X: px, L: w, Classe: classe,
-				Titre: quand(x.Le) + " — " + i18n.T(l, changements.Titre(x.Type)) + " : " + detail})
+				Titre: quand(x.Le) + " — " + i18n.T(l, changements.Titre(x.Type)) + i18n.T(l, " : ") + detail})
 		}
 	}
 	for _, p := range []pisteFrise{al, pa, co, ch} {

@@ -41,5 +41,18 @@
   });
 })();
 
+// Menu latéral plus haut que l'écran : l'entrée de la page ouverte peut
+// être cachée sous le pied du menu (compte), qui reste collé en bas. On
+// fait défiler le menu juste assez pour la voir (SPEC § 292).
+(function () {
+  var barre = document.querySelector(".barre");
+  var actif = barre && barre.querySelector("nav a[aria-current=page]");
+  var pied = barre && barre.querySelector(".barre-pied");
+  if (!actif || !pied || !actif.offsetHeight) { return; }
+  if (window.getComputedStyle(barre).overflowY !== "auto") { return; } // menu en haut, téléphone
+  var cache = actif.getBoundingClientRect().bottom + 12 - pied.getBoundingClientRect().top;
+  if (cache > 0) { barre.scrollTop += cache; }
+})();
+
 (function () {
   var zones = [];

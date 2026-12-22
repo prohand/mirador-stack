@@ -14,7 +14,7 @@
 <section class="carte apercu-machine"><h2>{{if $d.Supprimer}}{{t "Ce qui part"}}{{else}}{{t "Ce qui suit tout seul"}}{{end}}</h2><ul>
 {{if $d.Supprimer}}<li>{{t "La machine, ses tokens, sa configuration, ses seuils, ses adresses SSH"}}</li>
 {{else}}<li>{{t "Son token, sa configuration, ses seuils, ses courbes et ses logs (rattachés au nouveau nom)"}}</li>{{end}}
-{{if $d.Alertes}}<li><a href="/alerts?machine={{$n}}">{{$d.Alertes}} {{accord $d.Alertes "alerte(s) en cours"}}</a> : {{if $d.Supprimer}}{{accord $d.Alertes "fermée(s), avec une notification de fin"}}{{else}}{{accord $d.Alertes "fermée(s), puis rouverte(s) sous le nouveau nom : une notification de fin et une de début"}}{{end}}</li>{{end}}
+{{if $d.Alertes}}<li><a href="/alerts?machine={{$n}}">{{$d.Alertes}} {{accord $d.Alertes "alerte(s) en cours"}}</a>{{t " : "}}{{if $d.Supprimer}}{{accord $d.Alertes "fermée(s), avec une notification de fin"}}{{else}}{{accord $d.Alertes "fermée(s), puis rouverte(s) sous le nouveau nom : une notification de fin et une de début"}}{{end}}</li>{{end}}
 {{if $a.Taches}}<li>{{$a.Taches}} {{accord $a.Taches "tâche(s) planifiée(s)"}}</li>{{end}}
 {{if $a.Changements}}<li>{{$a.Changements}} {{accord $a.Changements "changement(s) dans son historique"}}</li>{{end}}
 {{if $a.Maintenances}}<li>{{$a.Maintenances}} {{accord $a.Maintenances "maintenance(s)"}}</li>{{end}}
@@ -41,8 +41,8 @@
 
 {{/* Suit au renommage ; gardé mais détaché de la machine à la suppression. */}}
 {{define "apercu-gardes"}}{{$a := .A}}{{$s := .Supprimer}}
-{{if $a.Sondes}}<li>{{$a.Sondes}} {{accord $a.Sondes "sonde(s) rattachée(s)"}}{{if $s}} : {{accord $a.Sondes "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
+{{if $a.Sondes}}<li>{{$a.Sondes}} {{accord $a.Sondes "sonde(s) rattachée(s)"}}{{if $s}}{{t " : "}}{{accord $a.Sondes "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
 {{if and $a.SondesDepuis (not $s)}}<li>{{$a.SondesDepuis}} {{accord $a.SondesDepuis "sonde(s) faite(s) depuis ce collecteur"}}</li>{{end}}
-{{if $a.Pings}}<li>{{$a.Pings}} {{accord $a.Pings "tâche(s) « ping »"}}{{if $s}} : {{accord $a.Pings "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
-{{if $a.Equipements}}<li>{{$a.Equipements}} {{accord $a.Equipements "équipement(s) relevé(s) par ce collecteur"}}{{if $s}} : {{accord $a.Equipements "gardé(s), mais plus relevé(s)"}}{{end}}</li>{{end}}
-{{if $a.Applications}}<li>{{len $a.Applications}} {{accord (len $a.Applications) "application(s)"}} : {{range $i, $x := $a.Applications}}{{if $i}}, {{end}}{{$x}}{{end}}{{if $s}} ({{t "la machine y reste écrite : à retirer"}}){{end}}</li>{{end}}{{end}}
+{{if $a.Pings}}<li>{{$a.Pings}} {{accord $a.Pings "tâche(s) « ping »"}}{{if $s}}{{t " : "}}{{accord $a.Pings "gardée(s), détachée(s) de la machine"}}{{end}}</li>{{end}}
+{{if $a.Equipements}}<li>{{$a.Equipements}} {{accord $a.Equipements "équipement(s) relevé(s) par ce collecteur"}}{{if $s}}{{t " : "}}{{accord $a.Equipements "gardé(s), mais plus relevé(s)"}}{{end}}</li>{{end}}
+{{if $a.Applications}}<li>{{len $a.Applications}} {{accord (len $a.Applications) "application(s)"}}{{t " : "}}{{range $i, $x := $a.Applications}}{{if $i}}, {{end}}{{$x}}{{end}}{{if $s}} ({{t "la machine y reste écrite : à retirer"}}){{end}}</li>{{end}}{{end}}

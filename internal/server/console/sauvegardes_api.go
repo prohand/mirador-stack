@@ -34,7 +34,7 @@ func (c *Console) cartesSauvegardesAPI(q *req, cols []flotte.InfoMachine, vues [
 					lien = "/machines/" + url.PathEscape(cols[i].Nom) + "#sauvapi"
 				}
 				if e := celluleVersCarte(s.Etat.Classe); e != "ok" && pire(etat, e) != etat {
-					etat, cause = e, s.Machine+" : "+q.T(premierTexte(s.Etat.Detail, s.Etat.Texte))
+					etat, cause = e, s.Machine+q.T(" : ")+q.T(premierTexte(s.Etat.Detail, s.Etat.Texte))
 				}
 			}
 		}

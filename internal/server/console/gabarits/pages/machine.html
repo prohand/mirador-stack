@@ -64,7 +64,7 @@
      (utiles le jour d'une panne), sinon dans l'onglet Réglages. */}}{{if .D.Notes.Texte}}{{template "bloc-notes" .}}{{end}}
 {{with .D.Materiel}}<section class="carte" id="materiel"><div class="entete-carte"><h2>{{t "Matériel (carte de gestion)"}}</h2>{{if not .Lue}}<span class="pastille erreur">{{t "lecture en échec"}}</span>{{end}}{{with .Allume}}{{if .}}<span class="pastille ok">{{t "sous tension"}}</span>{{else}}<span class="pastille attention">{{t "éteint"}}</span>{{end}}{{end}}{{with .Puissance}}<span class="pastille">{{.}}</span>{{end}}</div>
 <p class="sous">{{with .Modele}}<strong>{{.}}</strong> · {{end}}{{if eq .Protocole "ipmi"}}{{"IPMI"}}{{else}}{{"Redfish"}}{{end}}{{with .Firmware}} · {{.}}{{end}} · {{t "lu par le collecteur, compte en lecture seule. Alertes : BmcSanteDegradee, BmcCapteurEnPanne, BmcInjoignable."}}</p>
-{{if .Parties}}<div class="ligne">{{range .Parties}}<span class="pastille {{.Classe}}">{{t .Nom}} : {{t .Etat}}</span> {{end}}</div>{{end}}
+{{if .Parties}}<div class="ligne">{{range .Parties}}<span class="pastille {{.Classe}}">{{t .Nom}}{{t " : "}}{{t .Etat}}</span> {{end}}</div>{{end}}
 <div class="grille-materiel">
 {{if .Temperatures}}<div><h3>{{t "Températures"}}</h3><table data-cartes><tbody>{{range .Temperatures}}<tr><td>{{.Nom}}</td><td class="nombre">{{.Valeur}}</td><td>{{if .Classe}}<span class="pastille {{.Classe}}">{{t .Etat}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}
 {{if .Ventilateurs}}<div><h3>{{t "Ventilateurs"}}</h3><table data-cartes><tbody>{{range .Ventilateurs}}<tr><td>{{.Nom}}</td><td class="nombre">{{.Valeur}}</td><td>{{if .Classe}}<span class="pastille {{.Classe}}">{{t .Etat}}</span>{{end}}</td></tr>{{end}}</tbody></table></div>{{end}}

@@ -7,7 +7,7 @@ les pages de métriques. Les réglages sont dans Réglages › Trafic web. */}}
 {{if $d.Desactive}}<section class="carte"><p class="message">{{t "Le trafic web est désactivé : les agents ne lisent aucun journal d'accès. Un administrateur peut l'activer dans"}} <a href="/settings/features#trafic_web">{{t "Réglages › Fonctions"}}</a>.</p></section>
 {{else}}
 {{template "onglets-trafic-web" $d.Onglet}}
-{{with $d.Machine}}<p class="tw-site">{{t "Machine"}} : <strong>{{.}}</strong> <a href="/web-traffic/sources">{{t "toutes les machines"}}</a></p>{{end}}
+{{with $d.Machine}}<p class="tw-site">{{t "Machine"}}{{t " : "}}<strong>{{.}}</strong> <a href="/web-traffic/sources">{{t "toutes les machines"}}</a></p>{{end}}
 
 <section class="carte" id="sources"><h2>{{t "Sources trouvées"}}{{with $d.Lignes}} <span class="sous">· {{tf "%d source(s)" (len .)}}</span>{{end}}</h2>
 {{if not $d.Lignes}}<p class="vide">{{t "Aucun journal d'accès trouvé pour l'instant."}}</p>

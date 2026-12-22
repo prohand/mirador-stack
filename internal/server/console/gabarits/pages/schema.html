@@ -16,7 +16,7 @@
 <div class="sr-barre"><span class="sr-zoom" data-sr-zoom hidden><button type="button" class="secondaire petit" data-sr-moins title="{{t "Dézoomer"}}" aria-label="{{t "Dézoomer"}}">−</button><span class="sr-pct" data-sr-pct>100 %</span><button type="button" class="secondaire petit" data-sr-plus title="{{t "Zoomer"}}" aria-label="{{t "Zoomer"}}">+</button><button type="button" class="secondaire petit" data-sr-ajuster>{{t "Ajuster"}}</button><small class="doux">{{t "Ctrl + molette pour zoomer, glisser pour déplacer"}}</small></span>
 <span class="sr-barre-d"><button type="button" class="secondaire petit" data-sr-plein hidden data-txt-entrer="{{t "Plein écran"}}" data-txt-quitter="{{t "Quitter le plein écran (Échap)"}}">{{t "Plein écran"}}</button>
 <details class="menu-action sr-menu-export"><summary class="bouton secondaire petit">{{t "Exporter"}} ▾</summary><div class="menu-action-boite sr-export">
-<p class="doux">{{t "Vue et site affichés"}} : <b>{{$d.NomVue}}</b> · {{$d.NomSite}}</p>
+<p class="doux">{{t "Vue et site affichés"}}{{t " : "}}<b>{{$d.NomVue}}</b> · {{$d.NomSite}}</p>
 {{range $d.Exports}}<a href="{{.Lien}}" download data-sans-prechargement{{if .PNG}} data-sr-png data-txt-erreur="{{t "Image PNG impossible : essayer l'image SVG."}}" hidden{{end}}><b>{{.Titre}}</b><small>{{.Aide}}</small></a>{{end}}
 <p class="doux">{{t "Chaque export est noté dans l'Audit."}} {{template "plus" "aide.md#schema-export"}}</p></div></details></span></div>
 {{range $d.Avis}}<p class="message attention sr-reste">{{.}}</p>{{end}}

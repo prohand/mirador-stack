@@ -21575,3 +21575,36 @@ champs, taille des boutons au doigt, cadre du clavier.
 ### 291.4 Tests
 `TestFinitions291`, `TestTexteComposant`, bord des champs ajouté à
 `TestContrastesTheme` et `TestContrastesApparences`.
+
+## 292. Derniers défauts de l'interface (demande du 22/12) **[À valider]**
+
+Demande : « Tu vois d'autres choses ? », puis accord pour les 7 points
+relevés. Contrôle étendu aux pages jamais vues (réglages détaillés, éditeurs,
+fiches), à l'anglais, au mode compact, aux menus ouverts et aux téléphones de
+320 px.
+
+### 292.1 Bugs corrigés
+- **Modifications des règles** : le texte ouvert (« Voir ») passe à la ligne ;
+  le tableau s'étirait jusqu'à 9 000 px. Un « Avant » vide n'a plus de cadre.
+- **IPAM, sous-réseau** : ouvrir la saisie d'un nom n'élargit plus le tableau.
+- **Flux bloqués** : numéro du premier du classement et « + N autres
+  adresses » (Ardoise, nuit) lisibles.
+- **Téléphone de 320 px** : plus aucun débordement (Compte, Notifications,
+  Olvid, IPAM, Requêtes HTTP, Alertes).
+
+### 292.2 Améliorations
+- **Menu de gauche** : s'il est plus haut que l'écran, il défile juste assez
+  pour montrer l'entrée de la page ouverte.
+- **Page introuvable** : une phrase d'explication, retour à la vue
+  d'ensemble, et « Chercher une machine ou une page » (ouvre « Aller à… »).
+- **Anglais** : plus d'espace avant les deux-points (15 gabarits, cartes des
+  Intégrations, calendrier, frise). Dans les gabarits, « : » après un texte
+  s'écrit `{{t " : "}}` (testé).
+
+### 292.3 Coût, menaces
+- Coût : +0,3 Ko compressé (feuille de style), quelques lignes de script.
+- Menaces : aucune donnée ni entrée nouvelle. La page introuvable ne redit pas
+  l'adresse demandée et reste derrière la connexion.
+
+### 292.4 Tests
+`TestFinitions292`, `TestPageIntrouvableAide`, `TestDeuxPointsTraduits`.

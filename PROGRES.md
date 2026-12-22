@@ -4439,6 +4439,13 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : feuille de style 97,5 → 98,5 Ko compressés ; RAM, CPU et
   disque inchangés, rien côté agent.
 
+## Derniers défauts de l'interface (SPEC § 292) **[À valider]**
+
+- 4 bugs et 3 améliorations : historique des règles, saisie d'un nom IPAM,
+  Flux bloqués, téléphones de 320 px, menu, page introuvable, anglais.
+- Mesuré : feuille de style 98,5 → 98,8 Ko compressés ; RAM, CPU et
+  disque inchangés, rien côté agent.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

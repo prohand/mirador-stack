@@ -146,7 +146,7 @@ func calendrierL(l i18n.Langue, mois string, silences []notif.Silence, maints []
 				continue
 			}
 			c.NbMaint++
-			titre := i18n.T(l, "Maintenance") + " : " + m.Cible + " — " + periode(f[0], f[1])
+			titre := i18n.T(l, "Maintenance") + i18n.T(l, " : ") + m.Cible + " — " + periode(f[0], f[1])
 			if m.Commentaire != "" {
 				titre += " — " + m.Commentaire
 			}
@@ -159,7 +159,7 @@ func calendrierL(l i18n.Langue, mois string, silences []notif.Silence, maints []
 			continue
 		}
 		c.NbSilences++
-		titre := i18n.T(l, "Silence") + " : " + s.Selecteur + " — " + periode(s.Debut, s.Fin)
+		titre := i18n.T(l, "Silence") + i18n.T(l, " : ") + s.Selecteur + " — " + periode(s.Debut, s.Fin)
 		if s.Commentaire != "" {
 			titre += " — " + s.Commentaire
 		}

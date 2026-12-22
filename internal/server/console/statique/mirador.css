@@ -3064,7 +3064,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .cc-l > i { position: absolute; left: 0; top: 0; bottom: 0; min-width: 34px; border-radius: 8px; background: color-mix(in srgb, var(--cl-pays) 16%, transparent); }
 .page-flux .cc-l > span { position: relative; }
 .page-flux .cc-l .rg { font-size: 11.5px; color: var(--pale); text-align: center; font-variant-numeric: tabular-nums; }
-.page-flux .cc-l.premier .rg { color: #FFFFFF; background: var(--cl-un); border-radius: 5px; font-weight: 700; line-height: 18px; }
+.page-flux .cc-l.premier .rg { color: #FFFFFF; background: color-mix(in srgb, var(--cl-un) 80%, #000000); border-radius: 5px; font-weight: 700; line-height: 18px; }
 .page-flux .cc-l .lib { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
 .page-flux .cc-l .lib small { color: var(--pale); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
 .page-flux .cc-l code { font-size: 12.5px; background: none; padding: 0; }
@@ -3087,7 +3087,7 @@ details.bandeau-attente > summary .puce { background: var(--carte); }
 .page-flux .c-pf .cc-l:has(.pfx) > i { background: color-mix(in srgb, var(--sk-pfx) 18%, transparent); }
 .page-flux .cc-plus > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 8px 8px 2px; border-top: 1px dashed var(--bord); margin-top: 4px; }
 .page-flux .cc-plus > summary::-webkit-details-marker { display: none; }
-.page-flux .cc-plus > summary span:first-child { color: var(--accent); font-weight: 600; } .page-flux .cc-plus > summary span:last-child { color: var(--pale); }
+.page-flux .cc-plus > summary span:first-child { color: var(--accent-texte); font-weight: 600; } .page-flux .cc-plus > summary span:last-child { color: var(--pale); }
 .page-flux .cc-plus[open] > summary span:first-child::after { content: " ▴"; }
 .page-flux .cc-pied { margin-top: auto; font-size: 12px; color: var(--pale); padding: 8px 8px 2px; }
 .page-flux .cc-plus + .cc-pied { margin-top: 0; padding-top: 2px; }
@@ -5398,6 +5398,27 @@ a[data-ferme] { color: inherit; text-decoration: none; cursor: default; }
   .int-actions a, .pied-app a, .fil-ariane a, .voir-sante, .ecm-bas > a, .int-nom, .entete-carte > a:not(.bouton), .tab-so td.nom-sonde > a, .ipam-reseaux td > a { display: inline-flex; align-items: center; min-height: 32px; }
   a.cal-el { padding-top: 8px; padding-bottom: 8px; }
   main details:is(.carte, .collecte-form, .detail-audit, .details-tache, .ecm-proc, .vms-tache, .modifier-tache) > summary:not(.pastille), main .carte details:not([class]) > summary { padding-top: 6px; padding-bottom: 6px; }
+}
+/* Dernières finitions (SPEC § 292). */
+/* Modifications des règles : le texte ouvert passe à la ligne, le tableau garde sa largeur. */
+.regles-hist details[open] { width: min(560px, 42vw); }
+.regles-hist pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; margin: 4px 0; font-size: 12px; }
+/* Adresses d'un sous-réseau : saisir un nom n'élargit plus le tableau ; la note prend la place libre. */
+.ipam-adresses .ipam-note input { width: 9em; }
+.ipam-adresses th:last-child { width: 26%; }
+.introuvable-suite { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+@media (max-width: 640px) {
+  .regles-hist details[open] { width: 100%; }
+  .entete-carte > .pastille { white-space: normal; border-radius: 10px; }
+  .ipam-reseaux small.sans-coupure { white-space: normal; }
+}
+/* Très petit téléphone (320 px) : plus rien ne dépasse à droite. */
+@media (max-width: 380px) {
+  form.ligne > button { white-space: normal; }
+  .bpd-bandeau .actions { flex-wrap: wrap; }
+  .actions-alerte { position: relative; }
+  .actions-alerte .menu-action { position: static; }
+  .table-alertes .prochain-controle { white-space: normal; }
 }
 
 /* =========================================================================
