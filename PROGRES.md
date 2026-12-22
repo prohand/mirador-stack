@@ -4417,6 +4417,35 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Mesuré : carte de chaleur 322 → 120 px de haut, pastille 38 → 31 px. Rien
   côté serveur ni agent. Objectifs inchangés ✅.
 
+## Lisibilité des quatre apparences (SPEC § 289) **[À valider]**
+
+- Contrôle de 37 pages dans les 4 apparences (jour, nuit, téléphone) :
+  contrastes réels et débordements corrigés, sans changer les styles.
+- Coût : CSS seulement (+0,1 Ko compressé) ; RAM, CPU et disque inchangés.
+
+## Apparences Boréal, Terminal et Prune (SPEC § 290) **[À valider]**
+
+- Trois apparences de plus dans Mon compte, chacune avec sa nuit et sa
+  version téléphone ; 7 apparences contrôlées sur 37 pages.
+- Mesuré : feuille de style 94,0 → 97,3 Ko compressés (en cache dans le
+  navigateur) ; aucun calcul de plus par page, rien côté agent.
+- À essayer : Mon compte › Apparence.
+
+## Finitions de toutes les apparences (SPEC § 291) **[À valider]**
+
+- 5 bugs et 6 améliorations : compteurs, filtres des Sondes, champs de
+  saisie mieux visibles, tableaux entiers dès 1 280 px, boutons plus grands
+  sur téléphone.
+- Mesuré : feuille de style 97,5 → 98,5 Ko compressés ; RAM, CPU et
+  disque inchangés, rien côté agent.
+
+## Derniers défauts de l'interface (SPEC § 292) **[À valider]**
+
+- 4 bugs et 3 améliorations : historique des règles, saisie d'un nom IPAM,
+  Flux bloqués, téléphones de 320 px, menu, page introuvable, anglais.
+- Mesuré : feuille de style 98,5 → 98,8 Ko compressés ; RAM, CPU et
+  disque inchangés, rien côté agent.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

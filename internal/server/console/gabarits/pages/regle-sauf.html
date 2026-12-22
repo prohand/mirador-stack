@@ -1,5 +1,5 @@
 {{define "contenu"}}
-<h1>{{t "Machines exclues"}} : {{t (nomAlerte .D.Nom)}}{{if not (egal (nomAlerte .D.Nom) .D.Nom)}} <small class="doux">{{.D.Nom}}</small>{{end}}</h1>
+<h1>{{t "Machines exclues"}}{{t " : "}}{{t (nomAlerte .D.Nom)}}{{if not (egal (nomAlerte .D.Nom) .D.Nom)}} <small class="doux">{{.D.Nom}}</small>{{end}}</h1>
 {{/* Fil d'Ariane « Règles › règle » au lieu des onglets sans onglet actif (SPEC § 227.2). */}}<section class="carte">
 <p>{{t "La règle ne déclenche plus d'alerte pour ces machines ; les autres restent surveillées. Pas de date de fin : décocher pour revenir. Pour une pause courte (travaux), préférer un silence."}}</p>
 {{with .D.Modele}}<p class="aide">{{tf "Règle gérée par le modèle « %s » : la liste reste valable quand le modèle change." (t .)}}</p>{{end}}

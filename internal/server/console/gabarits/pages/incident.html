@@ -4,13 +4,13 @@
 <p class="sous">{{tf "Du %s" (date $i.Debut)}}{{if not $i.EnCours}} {{tf "au %s" (date $i.Fin)}}{{end}} ({{$i.DureeTexte}}) · {{len $i.Alertes}} {{accord (len $i.Alertes) "alerte(s)"}}{{if $i.Machines}} · {{joindre $i.Machines}}{{end}}{{if $i.Services}} · {{tf "application %s" (joindre $i.Services)}}{{end}}{{if $i.Prise}} · {{$i.Prise}}{{end}}</p>
 <section class="carte"><h2>{{t "Frise"}}</h2>
 <div class="frise" role="img" aria-label="{{t "Frise de l'incident"}}"><div class="axe"></div><div class="bande largeur-pos" data-x="{{printf "%.1f" .D.BandeX}}" data-l="{{printf "%.1f" .D.BandeL}}"></div>
-{{range .D.Points}}<a class="ev{{if .Haut}} haut{{end}}" href="{{.Lien}}" data-x="{{printf "%.1f" .X}}" title="{{.Titre}} : {{.Txt}}"><i class="{{.Classe}}"></i><span>{{.Heure}}<br><b>{{.Titre}}</b><br>{{.Txt}}</span></a>{{end}}</div>
+{{range .D.Points}}<a class="ev{{if .Haut}} haut{{end}}" href="{{.Lien}}" data-x="{{printf "%.1f" .X}}" title="{{.Titre}}{{t " : "}}{{.Txt}}"><i class="{{.Classe}}"></i><span>{{.Heure}}<br><b>{{.Titre}}</b><br>{{.Txt}}</span></a>{{end}}</div>
 <p class="sous legende-tableau">{{.D.DebutFrise}} → {{.D.FinFrise}} {{t "(30 min avant le début, pour voir ce qui a changé). Bande rouge : durée de l'incident. Violet : changement · rouge : alerte · bleu : sonde · vert : fin · gris : note."}}</p></section>
 <div class="grille-services">
 <section class="carte"><h2>{{t "Alertes de l'incident"}}</h2><ul class="composants">{{range $i.Alertes}}{{$tr := tf "Règle %s" .Regle}}<li><span>{{template "gravite" .Gravite}} <a href="/alerts/{{.ID}}" title="{{$tr}}"><b>{{t (nomAlerte .Regle)}}</b></a> {{if .Machine}}{{.Machine}}{{else if .Sonde}}{{.Sonde}}{{else}}{{.Service}}{{end}}</span><span class="pastille">{{date .Debut}}</span></li>{{end}}</ul></section>
 <section class="carte"><h2>{{t "Logs d'erreur pendant l'incident"}}</h2>{{if .D.Logs}}<pre class="logs-incident">{{range .D.Logs}}{{.Heure}} {{.Hote}}  {{.Msg}}
 {{end}}</pre>{{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Aucune ligne d'erreur sur les machines de l'incident."}}</p>{{end}}</section>
-<section class="carte"><h2>{{t "Notes"}}</h2>{{range .D.Notes}}<p><b>{{heureCourte .Le}}</b> {{.Qui}} : {{.Txt}}</p>{{else}}<p class="vide">{{t "Aucune note."}}</p>{{end}}
+<section class="carte"><h2>{{t "Notes"}}</h2>{{range .D.Notes}}<p><b>{{heureCourte .Le}}</b> {{.Qui}}{{t " : "}}{{.Txt}}</p>{{else}}<p class="vide">{{t "Aucune note."}}</p>{{end}}
 {{if .Admin}}<form method="post" class="pile">{{template "csrf" .CSRF}}<label>{{t "Ajouter une note"}} <textarea name="note" rows="2" maxlength="1000" placeholder="{{t "cause trouvée, ce qui a été fait…"}}"></textarea></label><div class="ligne"><button class="secondaire">{{t "Ajouter"}}</button></div></form>{{end}}
 <p class="sous">{{t "Les notes restent dans l'historique (page Événements)."}}</p></section>
 </div>

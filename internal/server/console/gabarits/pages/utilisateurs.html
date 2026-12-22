@@ -13,7 +13,7 @@
 {{range $d.Lignes}}{{$effacer := (tf "Effacer la 2FA de %s ? Le nouveau mot de passe saisi au-dessus devient son mot de passe provisoire ; il recréera sa 2FA à sa prochaine connexion." .Nom)}}{{$desactiver := (tf "Désactiver %s ? Ses sessions sont fermées." .Nom)}}{{$supprimer := (tf "Supprimer définitivement le compte %s ?" .Nom)}}<tr{{if .Desactive}} class="desactive"{{end}}>
   <td><span class="avatar-compte" aria-hidden="true">{{initiale .Nom}}</span><strong>{{.Nom}}</strong>{{if .Moi}} <span class="pastille">{{t "Vous"}}</span>{{end}}</td>
   <td><span class="pastille{{if egal .Role "admin"}} info{{end}}">{{if egal .Role "lecture"}}{{t "lecture"}}{{else}}{{.Role}}{{end}}</span>
-    {{if .Acces.Limite}}<span class="pastille attention" title="{{t "Ne voit que les machines, alertes et logs de ce périmètre"}}">{{if egal .Acces.Sorte "site"}}{{t "site"}}{{else}}{{t "groupe"}}{{end}} : {{range $i, $v := .Acces.Valeurs}}{{if $i}}, {{end}}{{$v}}{{end}}</span>{{end}}</td>
+    {{if .Acces.Limite}}<span class="pastille attention" title="{{t "Ne voit que les machines, alertes et logs de ce périmètre"}}">{{if egal .Acces.Sorte "site"}}{{t "site"}}{{else}}{{t "groupe"}}{{end}}{{t " : "}}{{range $i, $v := .Acces.Valeurs}}{{if $i}}, {{end}}{{$v}}{{end}}</span>{{end}}</td>
   <td>{{if .TOTP}}<span class="pastille ok">{{t "2FA"}}</span>{{else}}<span class="pastille attention">{{t "2FA à créer"}}</span>{{end}}
     {{if .SujetOIDC}}<span class="pastille ok" title="{{t "Lié à la connexion unique"}}">{{t "SSO"}}</span>{{end}}
     {{if .Passkeys}}<span class="pastille ok">{{.Passkeys}} {{accord .Passkeys "passkey(s)"}}</span>{{end}}

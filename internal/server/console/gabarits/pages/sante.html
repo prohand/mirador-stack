@@ -14,7 +14,7 @@ services, à regarder, root) sont dans les onglets ; les quatre cases, dans l'en
 <ul class="peut"><li class="oui"><span>✓</span>{{t "lit ce qui demande root : pare-feu, SMART, certificats"}}</li><li class="oui"><span>✓</span>{{t "commandes figées dans le code, puis s'arrête"}}</li><li class="non"><span>✕</span>{{t "aucun réseau, ne lit pas la configuration du serveur"}}</li></ul></div>
 </div></details>{{end}}
 <div class="liste-sante">{{range $k.Lignes}}{{if ne .Etat "eteint"}}{{template "ligne-sante" .}}{{end}}{{end}}
-{{/* Services pas utilisés : une ligne repliée en bas de la carte (SPEC § 270). */}}{{if $k.NbEteints}}<details class="eteints-sante"><summary>{{$k.NbEteints}} {{accord $k.NbEteints "pas utilisé(s)"}} : {{$n := 0}}{{range $k.Lignes}}{{if eq .Etat "eteint"}}{{if $n}}, {{end}}{{$n = 1}}{{.Nom}}{{end}}{{end}}</summary>
+{{/* Services pas utilisés : une ligne repliée en bas de la carte (SPEC § 270). */}}{{if $k.NbEteints}}<details class="eteints-sante"><summary>{{$k.NbEteints}} {{accord $k.NbEteints "pas utilisé(s)"}}{{t " : "}}{{$n := 0}}{{range $k.Lignes}}{{if eq .Etat "eteint"}}{{if $n}}, {{end}}{{$n = 1}}{{.Nom}}{{end}}{{end}}</summary>
 <div class="liste-sante">{{range $k.Lignes}}{{if eq .Etat "eteint"}}{{template "ligne-sante" .}}{{end}}{{end}}</div></details>{{end}}</div>
 {{if $k.ParMachine}}<details class="par-machine" id="par-machine"><summary>{{tf "Par machine (%d)" (len $k.ParMachine)}}</summary>
 <div class="defile"><table class="tab-pm" data-cartes="serrees" data-sans-filtre data-sans-menu-tri><thead><tr><th>{{t "Machine"}}</th><th>{{t "Agent"}}</th><th>{{t "Assistant root"}}</th><th>{{t "Relevé root"}}</th></tr></thead><tbody>

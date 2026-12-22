@@ -21466,3 +21466,150 @@ Coût : trois règles de style, rien de mesurable côté serveur ni agent.
 Menaces : aucune donnée ni entrée nouvelle, mise en page seulement.
 Tests : `TestTelephone288`, `TestNomMateriel`, `TestComplete`. Démo : accueil
 et fiche machine en 320, 360, 390 et 1280 px, thème sombre et Ardoise.
+
+## 289. Lisibilité des quatre apparences (demande du 22/12) **[À valider]**
+
+Demande : « Tu regardes aussi les autres thèmes pour corriger ? ». Contrôle
+sur les pages affichées de la démo (37 pages, 4 apparences, jour et nuit,
+1 400 et 390 px) : contraste réel de chaque texte (transparences comprises),
+débordements, textes coupés. Style des apparences inchangé.
+
+### 289.1 Défauts corrigés
+- **Sauvegardes, Tâches (toutes)** : ouvrir « Détail de la dernière
+  sauvegarde » élargissait la première colonne et poussait la prochaine date,
+  l'état et les boutons hors de l'écran. La largeur minimale du tableau
+  s'appliquait aussi au petit tableau des VM.
+- **Bande passante (nuit : Classique, Sobre, Éditorial)** : nombre de la
+  source choisie en blanc sur bleu clair ou sur blanc (1,17:1) → `--sur-accent`.
+- **Textes pâlis par transparence (toutes)** : filtres à zéro (Alertes,
+  Règles), jours du mois voisin (calendrier des maintenances), fonctions
+  désactivées (Santé de mirador), « Prises en charge », ruche. La transparence
+  est remplacée par une couleur du thème ou un bord en tirets.
+- **Logs (jour)** : « Accepted », nombres, clés et texte pâle plus foncés
+  (3,0 à 4,4:1 avant).
+- **Conteneurs (Ardoise, nuit)** : « image changée » et « + créer
+  l'application » (3,45:1) → `--accent-texte`.
+- **Tableaux (toutes)** : étoile des favoris presque invisible (1,3:1).
+- **Sobre, nuit** : gris pâle éclairci (`#8A8A8A` → `#969696`).
+
+### 289.2 Choix, coût, menaces
+- Des couleurs du thème plutôt que de la transparence : le contraste reste
+  juste dans chaque apparence, et les tests peuvent le vérifier.
+- Coût : CSS seulement, +0,1 Ko compressé ; rien côté serveur ni agent.
+- Menaces : aucune donnée ni entrée nouvelle.
+
+### 289.3 Tests
+`TestThemes289` (règles présentes, transparences absentes, couleurs des logs
+à 4,5:1 dans les 4 apparences de jour), `TestContrastesApparences`,
+`TestContrastesTheme` et suites existantes.
+
+## 290. Trois apparences de plus : Boréal, Terminal, Prune (demande du 22/12) **[À valider]**
+
+Demande : « Propose d'autres thèmes », puis « Garde Boréal, Terminal et
+Prune » (cinq proposées ; Granit et Contraste écartées). Choix dans Mon
+compte › Apparence, à côté des quatre autres (§ 253). Mêmes pages, même mise
+en page : seul l'habillage change.
+
+### 290.1 Les trois apparences
+- **Boréal** : gris-bleu doux, accent bleu glacier, presque pas de traits.
+  Jauges normales en bleu : le vert reste pour « tout va bien ».
+- **Terminal** : police à chasse fixe du système, angles droits partout (points
+  d'état compris), élément choisi en vidéo inverse, une ligne sur deux teintée
+  dans les tableaux. Pas de couleur d'accent : les liens sont soulignés.
+- **Prune** : menu aubergine, fond gris lilas, boutons et cadres très ronds.
+- Chacune a sa version de nuit et sa barre du téléphone.
+
+### 290.2 Choix, coût, menaces
+- Couleurs en variables, comme les autres apparences ; aucune police à
+  télécharger ; pas de migration (la colonne `apparence` existe, 0067).
+- Coût : feuille de style +3,4 Ko compressés (94,0 → 97,3 Ko), gardée en cache
+  par le navigateur ; rien par requête, rien côté agent.
+- Menaces : la valeur reçue est comparée à une liste fixe ; toute autre valeur
+  est refusée (400) et n'arrive jamais dans la page.
+
+### 290.3 Aussi corrigé
+- Intégrations : quand la cause d'un problème dépassait trois lignes, le haut
+  de la quatrième restait visible sous le cadre (toutes les apparences).
+
+### 290.4 Tests
+- `TestApparences` (les six choix, valeur inconnue refusée),
+  `TestContrastesApparences` et `TestThemes289` étendus aux trois nouvelles.
+- Contrôle affiché des 7 apparences sur 37 pages, jour et nuit, 1 400 et
+  390 px : aucun contraste sous 4,5:1 (3:1 pour les grands textes), aucun
+  débordement.
+
+## 291. Finitions de toutes les apparences (demande du 22/12) **[À valider]**
+
+Demande : « Tu vois d'autres améliorations / bugs au niveau design sur tous
+les thèmes ? », puis accord pour les 11 points relevés. En plus du contrôle
+des § 289 et § 290 : largeurs de 1 024 à 1 920 px, tableaux coupés, bords des
+champs, taille des boutons au doigt, cadre du clavier.
+
+### 291.1 Bugs corrigés
+- **Sobre** : compteurs en pastilles sans bande grise ni second point.
+- **Éditorial** : plus de double trait en arc sur les pastilles à problème.
+- **Ardoise, Sobre, Éditorial** : filtres des Sondes sur la ligne de la
+  recherche (environ 100 px de haut gagnés).
+- **Terminal** : IPAM et Disponibilité tiennent à 1 400 px.
+- **Disponibilité** : vert, orange et rouge du thème, et non des couleurs fixes.
+
+### 291.2 Améliorations
+- **Champs de saisie** : bord à 3:1 au moins (WCAG 2, éléments d'interface).
+  Nouvelle variable `--bord-saisie`, réservée aux champs : les boutons et les
+  cadres gardent leur trait clair (`--bord-champ`).
+- **De 641 à 1 399 px** : marges et tableaux resserrés ; à 1 280 et 1 366 px,
+  plus aucune colonne coupée. À 1 024 px, les tableaux larges défilent
+  toujours dans leur cadre.
+- **Téléphone** : 32 px de haut au moins pour les petits boutons et liens
+  isolés (croix des Intégrations, étoile, « Modifier », titres à déplier).
+- **Fiche machine** : quatre courbes en direct en deux lignes de deux.
+- **Textes** : « 1 avertissement », « 2 alertes critiques » (accordés, français
+  et anglais) ; « 24 h » d'un seul tenant ; précision des titres (« · dernière
+  heure… ») sur la ligne du titre.
+- **Terminal** : tous les points d'état carrés.
+
+### 291.3 Coût, menaces
+- Coût : CSS et un accord de texte ; +1,0 Ko compressé par rapport au § 290.
+- Menaces : aucune donnée ni entrée nouvelle.
+
+### 291.4 Tests
+`TestFinitions291`, `TestTexteComposant`, bord des champs ajouté à
+`TestContrastesTheme` et `TestContrastesApparences`.
+
+## 292. Derniers défauts de l'interface (demande du 22/12) **[À valider]**
+
+Demande : « Tu vois d'autres choses ? », puis accord pour les 7 points
+relevés. Contrôle étendu aux pages jamais vues (réglages détaillés, éditeurs,
+fiches), à l'anglais, au mode compact, aux menus ouverts et aux téléphones de
+320 px.
+
+### 292.1 Bugs corrigés
+- **Modifications des règles** : le texte ouvert (« Voir ») passe à la ligne ;
+  le tableau s'étirait jusqu'à 9 000 px. Un « Avant » vide n'a plus de cadre.
+- **IPAM, sous-réseau** : ouvrir la saisie d'un nom n'élargit plus le tableau.
+- **Flux bloqués** : numéro du premier du classement et « + N autres
+  adresses » (Ardoise, nuit) lisibles.
+- **Téléphone de 320 px** : plus aucun débordement (Compte, Notifications,
+  Olvid, IPAM, Requêtes HTTP, Alertes).
+- **Champs de saisie, la nuit** : bord éclairci dans les 7 thèmes ; 3:1 aussi
+  sur les fonds gris ou colorés (étape en cours des Mises à jour, cartes des
+  Notifications et des Sauvegardes, lignes survolées).
+
+### 292.2 Améliorations
+- **Menu de gauche** : s'il est plus haut que l'écran, il défile juste assez
+  pour montrer l'entrée de la page ouverte.
+- **Page introuvable** : une phrase d'explication, retour à la vue
+  d'ensemble, et « Chercher une machine ou une page » (ouvre « Aller à… »).
+- **Anglais** : plus d'espace avant les deux-points (15 gabarits, cartes des
+  Intégrations, calendrier, frise). Dans les gabarits, « : » après un texte
+  s'écrit `{{t " : "}}` (testé).
+
+### 292.3 Coût, menaces
+- Coût : +0,3 Ko compressé (feuille de style), quelques lignes de script.
+- Menaces : aucune donnée ni entrée nouvelle. La page introuvable ne redit pas
+  l'adresse demandée et reste derrière la connexion.
+
+### 292.4 Tests
+`TestFinitions292`, `TestPageIntrouvableAide`, `TestDeuxPointsTraduits` ;
+bord des champs vérifié sur six fonds au lieu de trois (`TestContrastesTheme`,
+`TestContrastesApparences`).

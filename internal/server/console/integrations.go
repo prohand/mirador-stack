@@ -344,12 +344,12 @@ func (c *Console) calculerIntegrations(ctx context.Context, q *req, avecSauvegar
 			case "erreur":
 				d.NbErreur++
 				if d.TexteErreur == "" {
-					d.TexteErreur = k.Nom + premierTexte(texteSi(k.Cause != "", " : "+k.Cause), "")
+					d.TexteErreur = k.Nom + premierTexte(texteSi(k.Cause != "", q.T(" : ")+k.Cause), "")
 				}
 			case "attention":
 				d.NbAttention++
 				if d.TexteAttention == "" {
-					d.TexteAttention = k.Nom + premierTexte(texteSi(k.Cause != "", " : "+k.Cause), "")
+					d.TexteAttention = k.Nom + premierTexte(texteSi(k.Cause != "", q.T(" : ")+k.Cause), "")
 				}
 			case "vide":
 				d.NbVides++
@@ -644,7 +644,7 @@ func (c *Console) cartesReseau(q *req, cols []flotte.InfoMachine, vues []vueColl
 			if e := celluleVersCarte(x.Etat.Classe); e != "ok" {
 				pb++
 				k.Etat = pire(k.Etat, e)
-				k.Cause = x.Machine + " : " + x.Etat.Texte
+				k.Cause = x.Machine + q.T(" : ") + x.Etat.Texte
 			}
 		}
 	}
@@ -702,7 +702,7 @@ func (c *Console) cartesHyperviseurs(ctx context.Context, q *req, cols []flotte.
 				k.Lien = "/machines/" + url.PathEscape(cols[i].Nom) + "#vsphere"
 			}
 			if e := celluleVersCarte(x.Etat.Classe); e != "ok" {
-				k.Etat, k.Cause = pire(k.Etat, e), x.Machine+" : "+x.Etat.Texte
+				k.Etat, k.Cause = pire(k.Etat, e), x.Machine+q.T(" : ")+x.Etat.Texte
 			}
 		}
 	}
@@ -797,11 +797,11 @@ func (c *Console) cartesSauvegardes(q *req, cols []flotte.InfoMachine, vues []vu
 		switch l.Categorie {
 		case "echec":
 			x.echec++
-			x.cause = l.Nom + " : " + l.EtatTexte
+			x.cause = l.Nom + q.T(" : ") + l.EtatTexte
 		case "retard":
 			x.retard++
 			if x.cause == "" {
-				x.cause = l.Nom + " : " + l.EtatTexte
+				x.cause = l.Nom + q.T(" : ") + l.EtatTexte
 			}
 		}
 	}
@@ -945,7 +945,7 @@ func (c *Console) cartesSources(ctx context.Context, q *req, cols []flotte.InfoM
 				e, x.Etat.Texte = "attention", q.Tf("collecteur %s muet", cols[i].Nom)
 			}
 			if e != "ok" {
-				k.Etat, k.Cause = pire(k.Etat, e), x.Nom+" : "+x.Etat.Texte
+				k.Etat, k.Cause = pire(k.Etat, e), x.Nom+q.T(" : ")+x.Etat.Texte
 			}
 		}
 	}

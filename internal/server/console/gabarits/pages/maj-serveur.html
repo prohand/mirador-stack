@@ -21,7 +21,7 @@
 <p class="aide"><small class="aide">{{if $d.LienNotes}}<a href="{{$d.LienNotes}}" rel="noopener noreferrer" target="_blank">{{tf "Notes de la version %s" $d.Derniere}}</a> · {{end}}{{t "Code 2FA demandé même en mode administration. Pensez aux agents ensuite :"}} <a href="/updates">{{t "Mises à jour des agents"}}</a>.</small></p>
 {{else}}<p>{{tf "La version %s est disponible : un administrateur peut lancer la mise à jour." $d.Derniere}}</p>{{end}}
 {{else}}<p class="vide ok"><svg class="icone" aria-hidden="true"><use href="#i-ok"></use></svg><b>{{t "Tout va bien"}}</b> · {{t "Le serveur est à jour."}}{{if .Admin}} <a href="/settings/server?relire=1">{{t "Relire la dernière version"}}</a>{{end}}</p>{{end}}
-{{with $d.Etat}}<h3>{{if eq .Etat "en_cours"}}{{t "Déroulé"}}{{else}}{{t "Dernière mise à jour"}}{{end}} : {{if .Avant}}{{.Avant}} → {{end}}{{.Version}}</h3>
+{{with $d.Etat}}<h3>{{if eq .Etat "en_cours"}}{{t "Déroulé"}}{{else}}{{t "Dernière mise à jour"}}{{end}}{{t " : "}}{{if .Avant}}{{.Avant}} → {{end}}{{.Version}}</h3>
 {{if .Message}}<p class="message {{if eq .Etat "ok"}}ok{{else if eq .Etat "en_cours"}}attention{{else}}erreur{{end}}">{{t .Message}}</p>{{end}}
 <ol class="etapes-maj">{{range .Etapes}}<li><time>{{dateS .Le}}</time> {{t .Texte}}</li>{{end}}</ol>{{end}}
 </section>

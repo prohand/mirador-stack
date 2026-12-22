@@ -13,7 +13,7 @@
 
 {{if $d.Detectes}}<section class="carte" id="detectes">
 <h2>{{t "Modèles détectés pas encore cochés"}}</h2>
-<ul class="liste-simple">{{range $d.Detectes}}<li><strong>{{.Machine}}</strong> : {{range $i, $t := .Modeles}}{{if $i}}, {{end}}{{$t}}{{end}}</li>{{end}}</ul>
+<ul class="liste-simple">{{range $d.Detectes}}<li><strong>{{.Machine}}</strong>{{t " : "}}{{range $i, $t := .Modeles}}{{if $i}}, {{end}}{{$t}}{{end}}</li>{{end}}</ul>
 {{if $.Admin}}<form method="post" action="/templates" class="ligne">{{template "csrf" $.CSRF}}<input type="hidden" name="action" value="detectes">
 {{template "code2fa"}}<button>{{t "Les cocher sur ces machines"}}</button></form>{{end}}
 <p class="aide"><small class="aide">{{t "Pour les machines déjà en place. Un modèle décoché ensuite arrête ses alertes et ses métriques."}}</small></p>

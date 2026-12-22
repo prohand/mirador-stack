@@ -7,11 +7,11 @@
 {{else}}
 <p class="sous bp-phrase">{{t "Ce que reçoivent vos serveurs web et proxys, d'après leurs journaux d'accès : requêtes par minute, codes de réponse, temps de réponse et volumes."}}</p>
 {{with $d.Erreur}}<p class="message erreur">{{majuscule .}}.</p>{{end}}
-{{with $d.Resume}}{{if or .ACorriger .Anciens}}<p class="message attention tw-bandeau">⚠ {{if .ACorriger}}<strong>{{tf "%d source(s) à corriger" .ACorriger}}</strong> ({{range $i, $n := .MachinesACorriger}}{{if $i}}, {{end}}{{$n}}{{end}}){{end}}{{if and .ACorriger .Anciens}} · {{end}}{{if .Anciens}}{{t "agents à mettre à jour (ils ne lisent aucun journal d'accès)"}} : {{range $i, $n := .Anciens}}{{if $i}}, {{end}}{{$n}}{{end}}{{end}}. <a href="{{$d.Onglet.LienSources}}">{{t "Voir les sources"}} ›</a></p>{{end}}{{end}}
+{{with $d.Resume}}{{if or .ACorriger .Anciens}}<p class="message attention tw-bandeau">⚠ {{if .ACorriger}}<strong>{{tf "%d source(s) à corriger" .ACorriger}}</strong> ({{range $i, $n := .MachinesACorriger}}{{if $i}}, {{end}}{{$n}}{{end}}){{end}}{{if and .ACorriger .Anciens}} · {{end}}{{if .Anciens}}{{t "agents à mettre à jour (ils ne lisent aucun journal d'accès)"}}{{t " : "}}{{range $i, $n := .Anciens}}{{if $i}}, {{end}}{{$n}}{{end}}{{end}}. <a href="{{$d.Onglet.LienSources}}">{{t "Voir les sources"}} ›</a></p>{{end}}{{end}}
 <form method="get" action="/web-traffic" class="carte tw-filtres">{{range $d.Champs}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}
 <label><span>{{t "Machine"}}</span><select name="machine" data-envoyer><option value="">{{t "Toutes"}}</option>{{range $d.Machines}}<option value="{{.}}"{{if eq . $d.Machine}} selected{{end}}>{{.}}</option>{{end}}</select></label>
 <label><span>{{t "Serveur"}}</span><select name="serveur" data-envoyer><option value="">{{t "Tous"}}</option>{{range $d.Serveurs}}<option value="{{.}}"{{if eq . $d.Serveur}} selected{{end}}>{{.}}</option>{{end}}</select></label>
-{{if $d.Site}}<p class="tw-site">{{t "Site"}} : <strong>{{$d.Site}}</strong> <a href="{{$d.LienSansSite}}">{{t "tous les sites"}}</a></p>{{end}}
+{{if $d.Site}}<p class="tw-site">{{t "Site"}}{{t " : "}}<strong>{{$d.Site}}</strong> <a href="{{$d.LienSansSite}}">{{t "tous les sites"}}</a></p>{{end}}
 <noscript><button class="secondaire">{{t "Filtrer"}}</button></noscript></form>
 {{if $d.Direct}}{{with $d.Direct}}
 <div class="twd" data-twd="{{.Flux}}" data-max="{{.DureeMax}}">
