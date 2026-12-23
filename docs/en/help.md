@@ -816,6 +816,10 @@ Containers: nothing to do if the access log goes to standard output.
   commands to copy and run yourself (mirador touches no firewall), or
   **Add to the blocklist (7 days)** when the list is published (Blocked
   flows › My network, where it can be removed).
+- **Blocklist** (Blocked flows › My network): mirador suggests the persistent
+  addresses, an administrator ticks the ones to block (7 days). **Publish
+  without confirmation** blocks them on its own: not recommended, a source
+  address can be made up.
 - **Create an alert**: opens a prefilled rule (machine, site, codes,
   slowness); set the threshold, test, then save.
 - **5xx errors (24 h)**: when “Keep 5xx errors for 24 h” is checked
