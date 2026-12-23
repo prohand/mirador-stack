@@ -101,7 +101,7 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 		d.charge = false
 	}
 	if !d.charge {
-		if err := d.charger(ctx); err != nil {
+		if err := d.charger(ctx, t); err != nil {
 			return err
 		}
 	}
@@ -187,7 +187,7 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 		}
 	}
 	evs = append(evs, d.conteneurs(lire, noter)...)
-	evs = append(evs, d.paquets(lire, noter, premier)...)
+	evs = append(evs, d.paquets(lire, noter, premier, t)...)
 	evs = append(evs, d.ports(lire, noter, t)...)
 	disparus := d.disparus(vues, "ct|")
 	fermes := d.disparus(vues, "port|")
@@ -198,7 +198,8 @@ func (d *Detecteur) Tour(ctx context.Context, t time.Time) error {
 				Detail: "Port fermé : tcp/" + p[2] + texteAdresse(p[3])}})
 		}
 	}
-	return d.ecrire(ctx, maj, plafonner(evs, t), disparus, fermes, t)
+	oublier := append(d.surplus(maj, vues), fermes...)
+	return d.ecrire(ctx, maj, plafonner(evs, t), disparus, oublier, t)
 }
 
 // Plafonds de la table changements (SPEC § 181 (revue du 10/12)) : un
@@ -383,7 +384,7 @@ func courte(image string) string {
 
 // paquets : paquets installés vus pour la première fois (agent : lecture de
 // dpkg.log), regroupés par machine.
-func (d *Detecteur) paquets(lire func(string) []alertes.Echantillon, noter func(string, string) (string, bool), premier bool) []nouveau {
+func (d *Detecteur) paquets(lire func(string) []alertes.Echantillon, noter func(string, string) (string, bool), premier bool, t time.Time) []nouveau {
 	type pq struct {
 		nom, avant, apres string
 		le                int64
@@ -396,10 +397,14 @@ func (d *Detecteur) paquets(lire func(string) []alertes.Echantillon, noter func(
 		}
 		le := int64(e.Valeur)
 		k := "pkg|" + inst + "|" + nom + "|" + e.Etiquettes.Get("to")
-		if _, deja := d.etat[k]; deja {
+		v, deja := d.etat[k]
+		if !deja {
+			v = strconv.FormatInt(le, 10)
+		}
+		noter(k, valeurPaquet(v, t))
+		if deja {
 			continue
 		}
-		noter(k, strconv.FormatInt(le, 10))
 		if premier || !d.initialise(inst) {
 			continue // machine vue pour la première fois : pas d'historique signalé
 		}
