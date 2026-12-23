@@ -272,7 +272,7 @@ func TestInterfaceDeBoutEnBout(t *testing.T) {
 	// comptée et gardée dans les logs.
 	lignePF := func() []stockage.Ligne {
 		return []stockage.Ligne{ligne("[12345.6] INPUT-DROP: IN=eth0 OUT= MAC=00 SRC=45.143.203.10 DST=192.0.2.1 PROTO=TCP SPT=4444 DPT=22",
-			map[string]string{"job": "journal"})}
+			map[string]string{"job": "journal", "ident": "kernel"})}
 	}
 	// Défaut (SPEC § 136) : comptée, pas gardée dans les logs.
 	if garde := s.flux.Lignes(false, lignePF()); len(garde) != 0 {

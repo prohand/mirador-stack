@@ -21987,3 +21987,21 @@ message peut faire 64 Kio.
 - **Tests** : `TestChercherOctets`, `TestGarderOctetsSansTrou`, `TestLogsLourds`, `TestPlacesCompte`,
   `TestParametresLogs`, `TestEssaiMasquageBorne`, `TestMasquageBorne`,
   `TestMessageTresLong`.
+
+## 306. Lignes de pare-feu : origine et forme vérifiées (revue du 23/12) **[À valider]**
+
+Les lignes du pare-feu sont comptées (§ 135) puis, par défaut, retirées des
+logs. Elles étaient reconnues à leur seul texte.
+
+- **Origine** : la ligne doit venir du noyau (`ident` = `kernel`, sans unité ni
+  conteneur) ou de `ulogd`. Pour le syslog d'un équipement, une ligne sans nom de
+  programme est acceptée aussi, comme une ligne qui commence directement par `IN=`.
+- **Forme** : préfixe de 127 caractères au plus (limite du noyau), puis seulement
+  des champs du noyau jusqu'à la fin. Dans le doute, la ligne reste dans les logs.
+- **Agents pas encore à jour** : rien ne change, les champs lus existaient déjà.
+- **Réglages « Pare-feux »** : inchangés.
+- **Coût** : l'origine est vérifiée d'abord ; les lignes ordinaires ne passent plus
+  aucune recherche de texte.
+- **Menaces** : un inconnu qui choisit un texte recopié dans un log (nom
+  d'utilisateur, adresse demandée) pour le faire disparaître ou fausser le compte.
+- **Tests** : `TestLignePaquet`, `TestOriginePareFeu`, `TestFauxPareFeu`.

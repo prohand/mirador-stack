@@ -170,7 +170,7 @@ func TestListeBlocageSansZone(t *testing.T) {
 	// Lignes reçues de deux machines, puis écrites en base.
 	for _, hote := range []string{"web1", "web2"} {
 		for _, src := range []string{"2a00::1%x", "2a00::2", "::ffff:45.0.0.1", "2A00:0:0:1:2:3:4:ABCD", "64:ff9b::45.0.0.2"} {
-			b.c.opt.Flux.Lignes(false, []stockage.Ligne{{T: m.UnixMilli(), Msg: "IN=eth0 OUT= SRC=" + src + " ", Champs: map[string]string{"host": hote}}})
+			b.c.opt.Flux.Lignes(false, []stockage.Ligne{{T: m.UnixMilli(), Msg: "IN=eth0 OUT= SRC=" + src + " ", Champs: map[string]string{"host": hote, "ident": "kernel"}}})
 		}
 	}
 	e.Ecrire(ctx, true)

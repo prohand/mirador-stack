@@ -4544,6 +4544,12 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Demande un nouveau serveur. L'agent est un peu changé aussi (masquage), sa mise
   à jour n'est pas pressée.
 
+## Lignes de pare-feu mieux reconnues (SPEC § 306) **[À valider]**
+
+- Une ligne n'est comptée comme pare-feu, et retirée des logs, que si elle vient du
+  noyau (ou de `ulogd`) et en a toute la forme. Sinon elle reste dans les logs.
+- Demande un nouveau serveur ; les agents ne changent pas.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).
