@@ -4,7 +4,7 @@ package ingestion
 
 import (
 	"context"
-	"hash/fnv"
+	"hash/maphash"
 	"strings"
 	"sync"
 	"time"
@@ -142,7 +142,8 @@ func LimitesSeriesDefaut() LimitesSeries {
 // au-delà d'une limite est refusée ; les séries déjà connues passent
 // toujours (une étiquette qui explose ne coupe pas les métriques normales).
 type Quotas struct {
-	lim LimitesSeries
+	lim    LimitesSeries
+	graine maphash.Seed // secret des empreintes, tiré au démarrage (empreinteSerie)
 
 	mu       sync.Mutex
 	total    int
@@ -182,7 +183,7 @@ func (q *Quotas) ReglerTotal(n int) {
 
 // NouveauxQuotas prépare le suivi des séries.
 func NouveauxQuotas(lim LimitesSeries) *Quotas {
-	return &Quotas{lim: lim, machines: make(map[int64]*seriesMachine)}
+	return &Quotas{lim: lim, graine: maphash.MakeSeed(), machines: make(map[int64]*seriesMachine)}
 }
 
 // Filtrer garde les séries autorisées (dans le même tableau) et renvoie le
@@ -210,7 +211,7 @@ func (q *Quotas) FiltrerDe(machine int64, collecteur bool, series []stockage.Ser
 	}
 	gardees, refusees := series[:0], 0
 	for _, s := range series {
-		e := empreinteSerie(&s)
+		e := empreinteSerie(q.graine, &s)
 		if v, ok := m.vues[e]; ok {
 			v.t = t
 			m.vues[e] = v
@@ -282,15 +283,20 @@ func (q *Quotas) Actives(machine int64) int {
 	return 0
 }
 
-// empreinteSerie : FNV-1a 64 bits des étiquettes (triées). Une collision ne
-// ferait que compter deux séries pour une : sans effet sur les données.
-func empreinteSerie(s *stockage.Serie) uint64 {
-	h := fnv.New64a()
+// empreinteSerie : empreinte 64 bits des étiquettes (triées), avec une graine
+// secrète. Deux séries de même empreinte comptent pour une seule dans les
+// quotas, mais le stockage garde les deux : sans secret (FNV-1a avant), un
+// token volé pouvait préparer des séries de même empreinte et passer tous
+// les plafonds. L'empreinte ne sort jamais de la mémoire du processus.
+// Séparateurs 0xff et 0xfe : absents des noms (ASCII) et des valeurs (UTF-8).
+func empreinteSerie(graine maphash.Seed, s *stockage.Serie) uint64 {
+	var h maphash.Hash
+	h.SetSeed(graine)
 	for _, l := range s.Labels {
-		_, _ = h.Write([]byte(l.Nom))
-		_, _ = h.Write([]byte{0xff})
-		_, _ = h.Write([]byte(l.Valeur))
-		_, _ = h.Write([]byte{0xfe})
+		_, _ = h.WriteString(l.Nom)
+		_ = h.WriteByte(0xff)
+		_, _ = h.WriteString(l.Valeur)
+		_ = h.WriteByte(0xfe)
 	}
 	return h.Sum64()
 }
