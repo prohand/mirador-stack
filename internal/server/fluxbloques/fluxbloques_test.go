@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -407,5 +408,66 @@ func TestTrierCompteApresEcriture(t *testing.T) {
 	compter()
 	if n := x.Entrants.Recus(); n != 1 {
 		t.Fatalf("après écriture : %d compté(s), attendu 1", n)
+	}
+}
+
+// Une ligne de 64 Kio ne laisse que quelques octets dans les compteurs, quel
+// que soit le champ que l'expéditeur fait varier.
+func TestLongueLigneNonGardeeEnMemoire(t *testing.T) {
+	const nb = 64 // 4 Mio de lignes
+	long := strings.Repeat("a", 64<<10)
+	occupe := func() int64 {
+		runtime.GC()
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return int64(m.HeapAlloc)
+	}
+	for _, c := range []struct {
+		nom    string
+		ligne  func(i int) string
+		compte uint64 // blocages comptés, les deux sens ensemble
+	}{
+		{"zone de la source", func(i int) string { return fmt.Sprintf("IN=a OUT= SRC=2a00::1%%%d%s", i, long) }, 0},
+		{"zone de la destination", func(i int) string { return fmt.Sprintf("IN= OUT=a SRC=192.168.1.5 DST=2a00::1%%%d%s", i, long) }, 0},
+		{"protocole", func(i int) string { return fmt.Sprintf("IN=a OUT= SRC=2a00::1 PROTO=p%d %s", i, long) }, nb},
+		{"interface et règle", func(i int) string {
+			return fmt.Sprintf("r%d IN=if%d OUT= SRC=2a00::1 PROTO=TCP DPT=22 %s", i, i, long)
+		}, nb},
+		{"sortant", func(i int) string {
+			return fmt.Sprintf("r%d IN= OUT=if%d SRC=192.168.1.5 DST=2a00::1 PROTO=p%d %s", i, i, i, long)
+		}, nb},
+	} {
+		t.Run(c.nom, func(t *testing.T) {
+			h := &horloge{time.Date(2026, 11, 26, 19, 59, 30, 0, time.UTC)}
+			e, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
+			so, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
+			x := NouveauFlux(e, so)
+			x.DefinirReglages(map[string]Reglage{"vps": {Lecture: LectureAuto, Entrants: true, Sortants: true}})
+			avant := occupe()
+			for i := range nb {
+				// Heures réparties sur les 60 dernières minutes (un seau chacune).
+				x.Lignes(false, []stockage.Ligne{{T: h.t.Add(-time.Duration(i%60) * time.Minute).UnixMilli(),
+					Msg: c.ligne(i), Champs: map[string]string{"host": "vps"}}})
+			}
+			if garde := occupe() - avant; garde > 1<<20 {
+				t.Errorf("%d Kio gardés en mémoire pour %d lignes", garde>>10, nb)
+			}
+			if n := x.Entrants.Recus() + x.Sortants.Recus(); n != c.compte {
+				t.Errorf("%d blocages comptés, attendu %d", n, c.compte)
+			}
+		})
+	}
+}
+
+// Une zone arrivée jusqu'au magasin n'entre pas dans les clés.
+func TestRecevoirSansZone(t *testing.T) {
+	h := &horloge{time.Date(2026, 11, 26, 19, 20, 0, 0, time.UTC)}
+	m, _ := Nouveau(context.Background(), Options{Maintenant: h.maintenant})
+	f := flux("2a00::1%eth0", "tcp", 22, 1)
+	f.Source = netip.MustParseAddr("fe80::1%eth0")
+	m.Recevoir("fw", f, h.t)
+	if ev, _ := m.Depuis(0, 1); len(ev) != 1 || ev[0].IP != "2a00::1" || ev[0].Source != "fe80::1" {
+		t.Errorf("fil : %+v", ev)
 	}
 }

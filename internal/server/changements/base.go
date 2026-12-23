@@ -5,31 +5,204 @@ package changements
 import (
 	"context"
 	"database/sql"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// charger : état gardé en base (au premier tour).
-func (d *Detecteur) charger(ctx context.Context) error {
-	rows, err := d.DB.QueryContext(ctx, `SELECT cle, valeur FROM changements_etat`)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
+// Plafonds de l'état (revue du 23/12) : une machine compromise envoyait des
+// noms de paquets inventés, tous gardés en mémoire et en base. Une clé compte
+// pour sa taille plus fraisCle (table, index, mémoire).
+//   - partMax : une famille (« pkg| », « ct| », « port| ») d'une machine. Une
+//     vraie machine en est loin : 200 paquets font ~30 Kio ;
+//   - etatMax : tout le parc.
+//
+// « boot| », « noyau| » et « agent| » : une clé par machine, pas de plafond.
+const (
+	fraisCle = 100
+	partMax  = 512 << 10
+	etatMax  = 16 << 20
+)
+
+// pageEtat : clés lues à la fois au démarrage (table déjà énorme : elle
+// n'est jamais entière en mémoire).
+const pageEtat = 1000
+
+// charger : état gardé en base (au premier tour), page par page, ramené sous
+// les plafonds après chaque page.
+func (d *Detecteur) charger(ctx context.Context, t time.Time) error {
 	d.etat = map[string]string{}
-	for rows.Next() {
-		var k, v string
-		if err := rows.Scan(&k, &v); err != nil {
+	for derniere, n := "", pageEtat; n == pageEtat; {
+		var maj map[string]string
+		var err error
+		if derniere, n, maj, err = d.chargerPage(ctx, derniere, t); err != nil {
 			return err
 		}
-		d.etat[k] = v
-	}
-	if err := rows.Err(); err != nil {
-		return err
+		if err := d.corriger(ctx, maj, d.surplus(nil, nil)); err != nil {
+			return err
+		}
 	}
 	d.charge = true
 	return nil
+}
+
+// chargerPage : les clés qui suivent « apres ». Renvoie la dernière clé lue,
+// le nombre de clés, et les dates de paquets à corriger en base. La lecture
+// est fermée au retour : la base n'a qu'une connexion.
+func (d *Detecteur) chargerPage(ctx context.Context, apres string, t time.Time) (derniere string, n int, maj map[string]string, err error) {
+	rows, err := d.DB.QueryContext(ctx, `SELECT cle, valeur FROM changements_etat WHERE cle > ? ORDER BY cle LIMIT ?`, apres, pageEtat)
+	if err != nil {
+		return "", 0, nil, err
+	}
+	defer rows.Close()
+	maj = map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return "", 0, nil, err
+		}
+		if strings.HasPrefix(k, "pkg|") {
+			if bonne := valeurPaquet(v, t); bonne != v {
+				v, maj[k] = bonne, bonne
+			}
+		}
+		d.etat[k] = v
+		derniere = k
+		n++
+	}
+	return derniere, n, maj, rows.Err()
+}
+
+// corriger : pendant le chargement, dates corrigées et clés en trop effacées.
+func (d *Detecteur) corriger(ctx context.Context, maj map[string]string, oublier []string) error {
+	if len(maj) == 0 && len(oublier) == 0 {
+		return nil
+	}
+	tx, err := d.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // sans effet après Commit
+	for k, v := range maj {
+		if _, err := tx.ExecContext(ctx, `UPDATE changements_etat SET valeur = ? WHERE cle = ?`, v, k); err != nil {
+			return err
+		}
+	}
+	for _, k := range oublier {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM changements_etat WHERE cle = ?`, k); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for _, k := range oublier {
+		delete(d.etat, k)
+	}
+	return nil
+}
+
+// part : « pkg|web1 » pour « pkg|web1|curl|8 » ; vide si la clé n'a pas de
+// plafond.
+func part(cle string) string {
+	famille, reste, _ := strings.Cut(cle, "|")
+	if famille != "pkg" && famille != "ct" && famille != "port" {
+		return ""
+	}
+	machine, _, _ := strings.Cut(reste, "|")
+	return cle[:len(famille)+1+len(machine)]
+}
+
+// surplus : clés à oublier pour tenir partMax et etatMax, les plus anciennes
+// d'abord. Une clé lue à ce tour (vues) n'est jamais oubliée : elle serait
+// signalée de nouveau au tour suivant ; leur nombre est déjà borné (2 000
+// séries par lecture, 3 Mio d'étiquettes par machine).
+//
+// Parc au-delà d'etatMax : le plafond par part est divisé par deux jusqu'à ce
+// que le total passe. Les plus grosses parts sont donc coupées en premier ;
+// les petites (les vraies machines) restent entières.
+func (d *Detecteur) surplus(maj map[string]string, vues map[string]bool) []string {
+	tailles := map[string]int{}
+	compter := func(k, v string) {
+		if p := part(k); p != "" {
+			tailles[p] += len(k) + len(v) + fraisCle
+		}
+	}
+	for k, v := range d.etat {
+		if _, change := maj[k]; !change {
+			compter(k, v)
+		}
+	}
+	for k, v := range maj {
+		compter(k, v)
+	}
+	plafond := partMax
+	for ; plafond > 0; plafond /= 2 {
+		total := 0
+		for _, n := range tailles {
+			total += min(n, plafond) // une part trop grosse va être coupée : comptée au plafond
+		}
+		if total <= etatMax {
+			break
+		}
+	}
+	libres := map[string][]string{} // part trop grosse → clés pas lues à ce tour
+	for k := range d.etat {
+		if p := part(k); tailles[p] > plafond && !vues[k] {
+			libres[p] = append(libres[p], k)
+		}
+	}
+	var out []string
+	for p, cles := range libres {
+		sort.Slice(cles, func(i, j int) bool {
+			a, b := nombre(d.etat[cles[i]]), nombre(d.etat[cles[j]])
+			return a < b || a == b && cles[i] < cles[j]
+		})
+		for _, k := range cles {
+			if tailles[p] <= plafond {
+				break
+			}
+			tailles[p] -= len(k) + len(d.etat[k]) + fraisCle
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// nombre : nombre au début d'une valeur, avant « + » (paquet) ou « | »
+// (conteneur) ; 0 s'il n'y en a pas. Comme CAST dans SQLite.
+func nombre(v string) int64 {
+	if i := strings.IndexAny(v, "+|"); i >= 0 {
+		v = v[:i]
+	}
+	n, _ := strconv.ParseInt(v, 10, 64)
+	return n
+}
+
+// valeurPaquet : ce qui est gardé pour un paquet, d'après la valeur déjà
+// gardée (ou la date reçue, s'il est nouveau). Le ménage lit le nombre du
+// début : plus de 4 jours, la clé est oubliée.
+//   - date d'installation passée : elle seule, jamais repoussée. La même
+//     version réinstallée ensuite est donc signalée ;
+//   - date dans le futur (horloge fausse, ou machine compromise : la clé
+//     n'était jamais oubliée) : « heure du serveur+date ». L'heure est
+//     refaite une fois par jour tant que le paquet est envoyé (et au
+//     démarrage du serveur), pour ne pas le signaler encore et encore. Une
+//     fois la date passée, elle seule est gardée ;
+//   - valeur illisible : l'heure du serveur.
+func valeurPaquet(v string, t time.Time) string {
+	maintenant := strconv.FormatInt(t.Unix(), 10)
+	le, err := strconv.ParseInt(v[strings.Index(v, "+")+1:], 10, 64)
+	switch vu := nombre(v); {
+	case err != nil:
+		return maintenant
+	case le <= t.Unix():
+		return strconv.FormatInt(le, 10)
+	case vu > t.Unix() || vu < t.Add(-24*time.Hour).Unix():
+		return maintenant + "+" + strconv.FormatInt(le, 10)
+	}
+	return v
 }
 
 // fenetreFusion : des paquets installés à moins de 30 min d'un changement
@@ -41,7 +214,7 @@ const tailleMaxDetail = 4000
 
 // ecrire : état et changements en une transaction ; ménage de temps en temps.
 // oublier : clés retirées tout de suite (ports fermés : sinon « fermé »
-// serait redit à chaque tour).
+// serait redit à chaque tour ; clés au-delà des plafonds : voir surplus).
 func (d *Detecteur) ecrire(ctx context.Context, maj map[string]string, evs []nouveau, disparus, oublier []string, t time.Time) error {
 	purger := t.Sub(d.purgeeLe) >= 6*time.Hour
 	if len(maj) == 0 && len(evs) == 0 && len(oublier) == 0 && !purger {
@@ -103,7 +276,8 @@ func (d *Detecteur) ecrire(ctx context.Context, maj map[string]string, evs []nou
 				return err
 			}
 		}
-		// Paquets : l'agent ne les envoie que 48 h ; état gardé 4 jours.
+		// Paquets : l'agent ne les envoie que 48 h ; état gardé 4 jours
+		// (voir valeurPaquet ; CAST lit le nombre avant « + »).
 		if _, err := tx.ExecContext(ctx, `DELETE FROM changements_etat WHERE cle LIKE 'pkg|%' AND CAST(valeur AS INTEGER) < ?`,
 			t.Add(-96*time.Hour).Unix()); err != nil {
 			return err
@@ -124,10 +298,8 @@ func (d *Detecteur) ecrire(ctx context.Context, maj map[string]string, evs []nou
 			delete(d.etat, k)
 		}
 		for k, v := range d.etat {
-			if strings.HasPrefix(k, "pkg|") {
-				if le, err := strconv.ParseInt(v, 10, 64); err == nil && le < t.Add(-96*time.Hour).Unix() {
-					delete(d.etat, k)
-				}
+			if strings.HasPrefix(k, "pkg|") && nombre(v) < t.Add(-96*time.Hour).Unix() {
+				delete(d.etat, k)
 			}
 		}
 	}

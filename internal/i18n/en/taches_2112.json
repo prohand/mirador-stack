@@ -13,6 +13,7 @@
   "Les échecs d'abord. « Suivre » : une alerte si elle ne tourne pas à temps ou échoue.": "Failures first. “Track”: an alert if it does not run on time or fails.",
   "Options : gravité, sauvegarde": "Options: severity, backup",
   "Quelle tâche": "Which task",
+  "Relevés des tâches illisibles en ce moment : dernières exécutions enregistrées seulement ; tâches détectées et couverture des sauvegardes incomplètes.": "Task readings cannot be read right now: last recorded runs only; detected tasks and backup coverage are incomplete.",
   "Rien de nouveau détecté : toutes les tâches vues par les agents sont déjà suivies (agent 0.4 ou plus ; les sauvegardes Proxmox demandent l'assistant root à jour).": "Nothing new detected: every task the agents see is already tracked (agent 0.4 or later; Proxmox backups need an up-to-date root helper).",
   "Sauvegardes, crons, timers : chaque tâche doit tourner à temps et réussir.": "Backups, crons, timers: each task must run on time and succeed.",
   "Signal par curl": "Signal by curl",

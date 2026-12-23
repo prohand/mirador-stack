@@ -3,6 +3,7 @@
 package ingestion
 
 import (
+	"hash/fnv"
 	"strconv"
 	"testing"
 	"time"
@@ -95,6 +96,29 @@ func TestQuotas(t *testing.T) {
 	q.Nettoyer(reception.Add(2 * time.Hour))
 	if q.Actives(1) != 0 || q.total != 0 || len(q.machines) != 0 {
 		t.Fatalf("nettoyage : actives %d, total %d", q.Actives(1), q.total)
+	}
+}
+
+// Deux séries préparées pour avoir la même empreinte FNV-1a 64 bits (sans
+// secret) : la seconde passait tous les plafonds comme « déjà connue ».
+func TestQuotasEmpreinteCle(t *testing.T) {
+	const v1, v2 = "MjYOffrx04B", "VQ1EEWxp4YK"
+	fnv1a := func(v string) uint64 {
+		h := fnv.New64a()
+		_, _ = h.Write([]byte("A\xff" + v)) // « A » : première étiquette, triée avant __name__
+		return h.Sum64()
+	}
+	if fnv1a(v1) != fnv1a(v2) {
+		t.Fatal("exemple faux : les deux valeurs doivent avoir la même empreinte FNV-1a")
+	}
+	q := NouveauxQuotas(LimitesSeries{ParMachine: 1, ParNom: 1, Total: 1, Inactivite: time.Hour})
+	gardees, refusees := q.Filtrer(1, []stockage.Serie{serie("m", "A", v1), serie("m", "A", v2)}, reception)
+	if len(gardees) != 1 || refusees != 1 || q.Actives(1) != 1 {
+		t.Fatalf("gardées %d, refusées %d, actives %d", len(gardees), refusees, q.Actives(1))
+	}
+	// La série connue passe toujours.
+	if g, r := q.Filtrer(1, []stockage.Serie{serie("m", "A", v1)}, reception); len(g) != 1 || r != 0 {
+		t.Fatalf("série connue : gardées %d, refusées %d", len(g), r)
 	}
 }
 

@@ -141,6 +141,7 @@
   "cette alerte n'est plus ouverte": "this alert is no longer open",
   "webhook désactivé : ses alertes se terminent": "webhook disabled: its alerts are ending",
   "refusé : trop d'alertes ouvertes": "refused: too many open alerts",
+  "refusé : trop d'alertes en peu de temps": "refused: too many alerts in a short time",
   "Gravité par défaut : quand le message n'en dit rien. Fin automatique : pour une alerte dont l'outil n'annoncera pas la fin (usage d'un serveur HetrixTools, JSON sans état).": "Default severity: when the message does not say. Automatic end: for an alert whose end the tool will not announce (HetrixTools server usage, JSON without a state).",
   "À l'enregistrement, mirador donne l'adresse à copier : elle contient un jeton secret, montré une seule fois. Un message ne peut qu'ouvrir ou fermer une alerte de ce webhook, rien d'autre.": "When saved, mirador gives the address to copy: it holds a secret token, shown only once. A message can only open or close an alert of this webhook, nothing else.",
   "Créer le webhook": "Create the webhook",

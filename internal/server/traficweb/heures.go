@@ -28,6 +28,9 @@ const (
 	// AgeMaxHeure : une heure plus vieille est refusée (l'agent garde 24 h
 	// en attente ; marge pour l'envoi).
 	AgeMaxHeure = 26 * time.Hour
+	// MaxSitesHeure : sites gardés par machine et par heure (SPEC § 303). Un
+	// agent en envoie 62 au plus ; au-delà, les nouveaux sont ignorés.
+	MaxSitesHeure = 100
 )
 
 // Listes en base (entier : moins de place que le texte).
@@ -102,6 +105,14 @@ func EnregistrerHeure(ctx context.Context, db *sql.DB, machine int64, h *protoco
 		if _, err := tx.ExecContext(ctx, `DELETE FROM trafic_web_jour WHERE machine_id = ? AND jour = ? AND site = ? AND serveur = ? AND n <= 0`,
 			machine, jour, s.Site, s.Serveur); err != nil {
 			return err
+		}
+		var sites int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM trafic_web_heure_site WHERE machine_id = ? AND heure = ?`,
+			machine, h.Heure).Scan(&sites); err != nil {
+			return err
+		}
+		if sites >= MaxSitesHeure {
+			continue
 		}
 		res, err := tx.ExecContext(ctx, `INSERT INTO trafic_web_heure_site(machine_id, heure, site, serveur, requetes) VALUES (?, ?, ?, ?, ?)`,
 			machine, h.Heure, s.Site, s.Serveur, s.Requetes)

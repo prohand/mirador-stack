@@ -1519,6 +1519,7 @@ location /api/agent/ {
 | Recherche : champs exacts, **mots entiers** (Bloom), **morceau de texte** (sans Bloom) ; plus récentes d'abord, arrêt dès que la limite est atteinte ; 2 décompressions en parallèle | brief (recherche bornée) | mot rare sur 24 h : **8 ms** (979 blocs sautés sur 980) ; erreurs d'une machine sur 1 h : 21 ms ; morceau de texte sur 24 h : 0,66 s ; 500 dernières lignes : 8 ms |
 | Limites : période ≤ 31 j, ≤ 10 000 lignes, ≤ 20 000 blocs lus, ≤ 10 s ; au-delà résultat partiel marqué « tronqué » | protection CPU / mémoire | morceau de texte sur 30 j ≈ 20 s → tronqué à 10 s : préférer les mots entiers |
 | Rétention (30 j) et plafond de taille à chaud ; jamais le fichier en cours | brief | — |
+| **[Validé le 23/12]** Plafond tenu aussi dans l'heure : le segment en cours est fermé à **1/16 du plafond** (1 Mio au moins), la suite va dans `AAAAMMJJHH-2.seg`, `-3`… et la purge passe aussitôt. Sans plafond : un fichier par heure, comme avant | la purge ne touche jamais au fichier en cours : une seule machine pouvait remplir le disque avant le changement d'heure. Logs ≤ plafond + un segment (à un ou deux blocs près). Reste possible : disque plein si le plafond est à 0 ou plus grand que la place libre | nul en usage normal (segment de 256 Mio pour 4 Gio de plafond, contre 37 Mo/jour) ; au plus ~16 segments pleins de plus que les fichiers horaires |
 
 Serveur complet (ingestion + stockage), **50 agents × 600 séries / 30 s + logs**,
 3 min (machine de développement, générateur de charge dans le même processus) :
@@ -15760,6 +15761,11 @@ main (on perd la cause dans le message).
   conteneurs (ou une sonde) est en panne et porte l'alerte ; jamais une
   alerte d'une autre machine (les noms Compose sont cherchés sur la même
   machine), et l'alerte reste visible dans la liste.
+- De faux `depends_on` faits pour ralentir le calcul (étages de
+  dépendances, listes répétées) : chaque conteneur est calculé une fois
+  par tour, 20 000 pas au plus par machine et par tour, hors du verrou de
+  l'aiguillage. Au-delà, les conteneurs restants de cette machine gardent
+  leur propre alerte ; les autres machines ne changent pas.
 - La ligne d'erreur vient des logs déjà masqués par l'agent ; nettoyée
   (une ligne, sans caractère de contrôle), échappée selon le canal.
 - Aucune adresse réelle dans le code ni les tests (`lapi.example.org`).
@@ -21840,3 +21846,70 @@ graphe ».
   contrôle d'accès, CSP inchangée.
 - **Tests** : `TestFicheSondeCourbeInteractive` (données, seuil réglé, essais
   espacés) ; survol, zoom et retour essayés dans un navigateur.
+
+## 302. Entrées des agents mieux bornées (revue du 23/12) **[Validé le 23/12]**
+
+Relecture du serveur. But : un agent dont le jeton est volé ne doit pas pouvoir
+gêner le reste du parc. Douze points corrigés :
+
+| Partie | Avant | Maintenant |
+|---|---|---|
+| Causes entre conteneurs (alertes) | tous les chemins de dépendances suivis, sous le verrou | chaque conteneur calculé une fois, 20 000 pas au plus par machine, hors du verrou |
+| Notifications | alertes reconnues par une empreinte de 64 bits | reconnues par toutes leurs étiquettes ; les messages déjà en file gardent leurs textes |
+| Flux bloqués et trafic | adresse avec zone IPv6 (« %eth0 ») acceptée, sans limite de taille | refusée ; 45 caractères au plus ; lignes trop longues déjà en base retirées au démarrage |
+| Liste de blocage | une adresse avec zone faisait refuser toute la liste par le script | jamais publiée |
+| Commandes à copier (exposition IPv6, carte « Bloquer ») | nom d'interface de l'agent repris tel quel | zone retirée, ou carte masquée si le nom sort de `A-Z a-z 0-9 . _ + = @ -` |
+| Décodeur InfluxDB | nom de mesure nettoyé à chaque champ | une seule fois par ligne |
+| Quotas de séries | empreinte prévisible | empreinte avec une clé tirée au hasard à chaque démarrage |
+| Tâches et sauvegardes | lecture du parc en échec au-delà de 2 000 séries, sans le dire | plus de limite pour cette lecture ; si elle échoue, les pages et le rapport le disent |
+| Changements (paquets, conteneurs, ports) | état sans limite | 512 Kio par machine et par famille, 16 Mio pour le parc |
+| Logs | plafond appliqué seulement au changement d'heure | tenu aussi pendant l'heure (§ 16.6) |
+
+- **Usage normal** : pas de changement attendu. Le noyau n'écrit jamais de zone
+  IPv6 dans ses lignes de pare-feu. Seul cas visible : si une seule heure de logs
+  dépasse le plafond, ses lignes les plus anciennes sont effacées tout de suite.
+- **Coût** : pas de lecture disque de plus en usage normal. RAM : clés des
+  notifications un peu plus grandes. Le décodeur InfluxDB fait moins de travail.
+  Pas encore mesuré sur le vrai serveur.
+- **Menaces** : jeton d'un agent ou d'un collecteur volé. Visé : bloquer les
+  alertes, remplir la mémoire ou le disque, glisser du texte dans une commande
+  à copier. Chaque limite est côté serveur, sans confiance dans l'agent.
+- **À savoir** : le plafond des logs doit rester plus petit que la place libre
+  du disque, et différent de 0.
+- **Tests** : chaque limite a les siens, avec l'ancien cas qui posait problème.
+
+## 303. Budgets par machine et liste de blocage confirmée (revue du 23/12) **[Validé le 23/12]**
+
+Suite du § 302. Ces points demandaient un choix ; l'utilisateur l'a confié à la
+session (« fais au mieux »).
+
+| Partie | Choix | Pourquoi |
+|---|---|---|
+| Liste de blocage | mirador **propose**, un administrateur coche et confirme (7 jours, 500 adresses au plus) ; « Publier sans confirmation » est une case à part, avec code 2FA | un paquet bloqué ne prouve pas son expéditeur : une adresse source peut être inventée |
+| Résolveurs DNS publics (Cloudflare, Google, Quad9) | jamais bloqués | les bloquer couperait la résolution de noms d'un VPS |
+| Texte des logs, par machine | réserve de 1 Gio, puis 50 000 octets par seconde (collecteur : 150 000) | le stockage est partagé ; tout le parc écrit environ 262 Mo par jour |
+| Points de métriques, par machine | agent : réserve de 5 millions, puis 500 par seconde ; collecteur : 40 millions, puis 1 000 | un agent en envoie environ 35 par seconde ; la réserve couvre 19 h de rattrapage |
+| Points d'une même série | 10 000 d'un coup, puis un par seconde | un relevé normal en fait un toutes les 30 s |
+| Trafic web | 100 sites par machine et par heure | un agent en envoie 62 au plus |
+| Webhooks entrants | 1 000 ouvertures d'avance, puis 500 par heure et par webhook | chaque ouverture écrit une ligne d'historique et une série |
+
+- **Budget vide** (logs, points) : réponse 429. L'agent garde son lot et le
+  renvoie plus tard. Les autres machines ne sont pas gênées. Une ligne au
+  journal, une toutes les 5 min au plus.
+- **Webhooks** : une alerte ouverte peut toujours s'aggraver et se terminer.
+  Sans crédit, une baisse de gravité attend. Le crédit revient au complet avec
+  un nouveau jeton, ou quand le webhook est désactivé puis réactivé. Un refus se
+  voit dans « Derniers messages » du webhook et au journal.
+- **À faire après la mise à jour** si la liste de blocage est déjà publiée : elle
+  ne contient plus que les adresses ajoutées à la main. Ouvrir Flux bloqués › Mon
+  réseau et confirmer, ou cocher « Publier sans confirmation ».
+- **Coût** : rien de plus par série en mémoire (le compteur tient dans une place
+  vide de la structure), deux compteurs par machine. Aucune écriture disque de plus ; une
+  petite lecture par site et par heure (trafic web). Pas encore mesuré sur le
+  vrai serveur.
+- **Menaces** : jeton d'agent, de collecteur ou de webhook volé, qui remplirait le
+  disque ou pousserait dehors les données des autres ; expéditeur inventé pour
+  faire bloquer un tiers.
+- **Tests** : `TestListeBlocage` (proposée, confirmée, sans confirmation),
+  `TestPointsParSerie`, `TestBudgetPointsMachine`, `TestBudgetTexteLogs`,
+  `TestBudgetsLarges`, `TestSitesParHeure`, `TestCreditOuvertures`.

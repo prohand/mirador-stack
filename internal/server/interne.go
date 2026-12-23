@@ -47,6 +47,9 @@ type interne struct {
 	mesureeLe  time.Time
 	lecteur    *alertes.Lecteur // états des services (SPEC § 50)
 	executions taches.Noteur    // historique des tâches (SPEC § 95)
+	// Derniers relevés lus des tâches suivies, gardés pour un tour où la
+	// lecture échoue.
+	relevesSuivies map[string]*taches.Detectee
 }
 
 // delaiServicesAttendus : sans donnée reçue d'une machine depuis ce temps,
@@ -241,8 +244,23 @@ func (i *interne) tour(ctx context.Context, t time.Time) {
 		if i.lecteur == nil {
 			i.lecteur = alertes.NouveauLecteur(s.met.Requetes(), s.journal.With("composant", "services"))
 		}
-		det := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return i.lecteur.Instant(ctx, expr, t) })
-		ts = taches.AvecReleves(ts, det)
+		det, errLecture := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return i.lecteur.InstantParc(ctx, expr, t) })
+		suivies := i.relevesSuivies
+		if errLecture != nil {
+			// Lecture en échec : pas prise pour « aucune tâche ». Les tâches
+			// suivies gardent leur dernier relevé lu (échéance et retard
+			// restent), et aucune exécution n'est notée (det est vide).
+			s.journal.Warn("relevés des tâches illisibles : derniers relevés gardés", "err", errLecture)
+		} else {
+			suivies = map[string]*taches.Detectee{}
+			for _, x := range ts {
+				if d := det[x.Cle]; d != nil {
+					suivies[x.Cle] = d
+				}
+			}
+			i.relevesSuivies = suivies
+		}
+		ts = taches.AvecReleves(ts, suivies)
 		for k, d := range det {
 			if err := i.executions.Noter(ctx, s.db, k, d.Releve); err != nil {
 				s.journal.Warn("historique des tâches", "err", err)

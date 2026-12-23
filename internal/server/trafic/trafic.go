@@ -147,6 +147,50 @@ func refaireHeure(ctx context.Context, tx *sql.Tx, exportateur, heure int64) err
 	return err
 }
 
+// adresseMax : longueur d'une adresse, au plus (IPv6 contenant une IPv4).
+const adresseMax = 45
+
+// RetirerAdressesLongues efface les lignes dont une adresse est trop longue
+// (IPv6 suivie d'une zone de plusieurs Kio), rangées avant que Valider ne
+// refuse les zones. Renvoie le nombre de lignes retirées.
+//
+// Le parcours suit la clé primaire, un exportateur et une heure à la fois :
+// chaque ligne est lue une seule fois, et un DELETE ne garde en mémoire que
+// les clés d'une heure (60 résumés de 64 Kio au plus). Ce qui est retiré le
+// reste si le parcours est interrompu.
+func (m *Magasin) RetirerAdressesLongues(ctx context.Context) (int64, error) {
+	var total int64
+	// Le détail d'abord : une heure refaite pendant ou après le parcours ne
+	// peut plus y reprendre une adresse longue. octet_length et pas length,
+	// qui s'arrête au premier octet nul.
+	for _, r := range []struct{ suivante, retirer string }{
+		{`SELECT machine_id, debut FROM trafic_minute WHERE (machine_id, debut) >= (?, ?) ORDER BY machine_id, debut LIMIT 1`,
+			`DELETE FROM trafic_minute WHERE machine_id = ? AND debut >= ? AND debut < ? AND (octet_length(cle) > ? OR octet_length(local) > ?)`},
+		{`SELECT machine_id, heure FROM trafic_heure WHERE (machine_id, heure) >= (?, ?) ORDER BY machine_id, heure LIMIT 1`,
+			`DELETE FROM trafic_heure WHERE machine_id = ? AND heure >= ? AND heure < ? AND (octet_length(cle) > ? OR octet_length(local) > ?)`},
+	} {
+		var machine, debut int64 // où reprendre le parcours
+		for {
+			err := m.DB.QueryRowContext(ctx, r.suivante, machine, debut).Scan(&machine, &debut)
+			if errors.Is(err, sql.ErrNoRows) {
+				break // table finie
+			}
+			if err != nil {
+				return total, err
+			}
+			fin := debut - debut%3600 + 3600
+			res, err := m.DB.ExecContext(ctx, r.retirer, machine, debut, fin, adresseMax, adresseMax)
+			if err != nil {
+				return total, err
+			}
+			n, _ := res.RowsAffected()
+			total += n
+			debut = fin
+		}
+	}
+	return total, nil
+}
+
 // Ligne : une adresse ou un service sur la période demandée.
 type Ligne struct {
 	Cle, Local   string

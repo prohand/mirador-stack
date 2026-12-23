@@ -30,17 +30,36 @@ import (
 // mirador ne modifie jamais un pare-feu (SPEC § 136). Désactivée par défaut ;
 // l'adresse de lecture porte un jeton (144 bits, gardé haché, montré une
 // seule fois). Jamais dans la liste : LAN, adresses des machines, adresses
-// autorisées de l'interface, adresses SSH « connues », liste de l'utilisateur.
+// autorisées de l'interface, adresses SSH « connues », résolveurs DNS publics
+// courants, liste de l'utilisateur.
+//
+// Confirmation (SPEC § 303) : un paquet bloqué ne prouve pas son expéditeur
+// (adresse source facile à inventer). Par défaut, mirador propose donc les
+// adresses et un administrateur les confirme (7 jours chacune, comme un ajout
+// à la main). Publier sans confirmation est un choix explicite (Auto).
 
 const (
 	cleBlocage        = "flux.blocage"
 	maxBlocage        = 2000
 	gardeListeBlocage = 10 * time.Minute
+	maxProposees      = 100 // adresses à confirmer montrées sur la carte
 )
+
+// resolveursPublics : Cloudflare, Google et Quad9. Les bloquer couperait la
+// résolution de noms d'un VPS.
+var resolveursPublics = map[netip.Addr]bool{
+	netip.MustParseAddr("1.1.1.1"): true, netip.MustParseAddr("1.0.0.1"): true,
+	netip.MustParseAddr("2606:4700:4700::1111"): true, netip.MustParseAddr("2606:4700:4700::1001"): true,
+	netip.MustParseAddr("8.8.8.8"): true, netip.MustParseAddr("8.8.4.4"): true,
+	netip.MustParseAddr("2001:4860:4860::8888"): true, netip.MustParseAddr("2001:4860:4860::8844"): true,
+	netip.MustParseAddr("9.9.9.9"): true, netip.MustParseAddr("149.112.112.112"): true,
+	netip.MustParseAddr("2620:fe::fe"): true, netip.MustParseAddr("2620:fe::9"): true,
+}
 
 // ReglageBlocage : réglage de la liste.
 type ReglageBlocage struct {
 	Actif       bool   `json:"actif"`
+	Auto        bool   `json:"auto"`          // publier sans confirmation (SPEC § 303)
 	MinPareFeux int    `json:"min_pare_feux"` // vue par N pare-feu ou plus
 	MinBlocages int    `json:"min_blocages"`  // ou bloquée N fois ou plus sur la période
 	Jours       int    `json:"jours"`         // période (1 à 7 : adresses gardées 7 jours)
@@ -147,8 +166,22 @@ func nouveauJetonBlocage() (jeton, empreinte string, err error) {
 type cacheBlocage struct {
 	mu     sync.Mutex
 	expire time.Time
-	liste  []string
-	nb     int // adresses écartées (jamais bloquées)
+	liste  listeCalculee
+}
+
+// listeCalculee : adresses publiées (triées), écartées (jamais bloquées) et
+// proposées (à confirmer, les plus bloquées d'abord).
+type listeCalculee struct {
+	Publiees  []string
+	Ecartees  int
+	Proposees []adresseProposee
+}
+
+// adresseProposee : une adresse insistante qui attend une confirmation.
+type adresseProposee struct {
+	IP       string
+	PareFeux int
+	N        int
 }
 
 func (k *cacheBlocage) oublier() {
@@ -157,45 +190,46 @@ func (k *cacheBlocage) oublier() {
 	k.mu.Unlock()
 }
 
-// listeBlocage : adresses à bloquer maintenant, triées.
-func (c *Console) listeBlocage(ctx context.Context, r ReglageBlocage, t time.Time) (liste []string, ecartees int) {
+// listeBlocage : adresses à bloquer maintenant, et celles à confirmer.
+func (c *Console) listeBlocage(ctx context.Context, r ReglageBlocage, t time.Time) listeCalculee {
 	c.blocage.mu.Lock()
 	defer c.blocage.mu.Unlock()
 	if t.Before(c.blocage.expire) {
-		return c.blocage.liste, c.blocage.nb
+		return c.blocage.liste
 	}
-	liste, ecartees = c.calculerBlocage(ctx, r, t)
-	c.blocage.liste, c.blocage.nb, c.blocage.expire = liste, ecartees, t.Add(gardeListeBlocage)
-	return liste, ecartees
+	c.blocage.liste, c.blocage.expire = c.calculerBlocage(ctx, r, t), t.Add(gardeListeBlocage)
+	return c.blocage.liste
 }
 
-func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.Time) ([]string, int) {
-	var noms []string
-	// Ajouts à la main encore valables (SPEC § 219.17), en premier.
+func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.Time) listeCalculee {
+	var noms []adresseProposee
+	// Ajouts à la main et confirmées, encore valables (SPEC § 219.17), en premier.
 	for _, a := range r.Ajouts {
 		if a.Jusqu > t.Unix() {
-			noms = append(noms, a.IP)
+			noms = append(noms, adresseProposee{IP: a.IP})
 		}
 	}
+	sures := len(noms)
 	if c.opt.Flux != nil && c.opt.Flux.Entrants != nil {
 		cs, err := c.opt.Flux.Entrants.Insistantes(ctx, t.Add(-time.Duration(r.Jours)*24*time.Hour), t, r.MinPareFeux, r.MinBlocages, maxBlocage+500)
 		if err != nil {
 			c.journal.Warn("liste de blocage", "erreur", err)
 		}
 		for _, x := range cs {
-			noms = append(noms, x.Nom)
+			noms = append(noms, adresseProposee{IP: x.Nom, PareFeux: x.PareFeux, N: int(x.N)})
 		}
 	}
 	if len(noms) == 0 {
-		return nil, 0
+		return listeCalculee{}
 	}
 	garde := c.jamaisBloquees(ctx, r, t)
-	var out []string
+	var out listeCalculee
 	vues := map[netip.Addr]bool{}
-	ecartees := 0
-	for _, nom := range noms {
-		a, err := netip.ParseAddr(nom)
-		if err != nil {
+	for i, x := range noms {
+		a, err := netip.ParseAddr(x.IP)
+		// Adresse avec zone (« 2a00::1%x ») : jamais publiée, une seule ferait
+		// refuser toute la liste par mirador-blocage.
+		if err != nil || a.Zone() != "" {
 			continue
 		}
 		a = a.Unmap()
@@ -204,15 +238,21 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 		}
 		vues[a] = true
 		if garde(a) {
-			ecartees++
+			out.Ecartees++
 			continue
 		}
-		if len(out) < maxBlocage {
-			out = append(out, a.String())
+		x.IP = a.String()
+		switch {
+		case i >= sures && !r.Auto:
+			if len(out.Proposees) < maxProposees {
+				out.Proposees = append(out.Proposees, x)
+			}
+		case len(out.Publiees) < maxBlocage:
+			out.Publiees = append(out.Publiees, x.IP)
 		}
 	}
-	sort.Strings(out)
-	return out, ecartees
+	sort.Strings(out.Publiees)
+	return out
 }
 
 // jamaisBloquees : LAN, adresses des machines (relevées par les agents),
@@ -239,7 +279,7 @@ func (c *Console) jamaisBloquees(ctx context.Context, r ReglageBlocage, t time.T
 		}
 	}
 	return func(a netip.Addr) bool {
-		if flotte.AdresseLocale(a) || exactes[a] {
+		if flotte.AdresseLocale(a) || exactes[a] || resolveursPublics[a] {
 			return true
 		}
 		for _, p := range prefixes {
@@ -287,7 +327,7 @@ func (c *Console) servirBlocage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	liste, _ := c.listeBlocage(r.Context(), reg, t)
+	liste := c.listeBlocage(r.Context(), reg, t).Publiees
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	var b strings.Builder
 	for _, a := range liste {
@@ -302,6 +342,7 @@ type vueBlocage struct {
 	Nb, Ecartees int
 	Base         string // https://hôte de l'interface
 	Ajouts       []ajoutVu
+	Proposees    []adresseProposee // à confirmer (sans Auto)
 }
 
 // ajoutVu : une adresse ajoutée à la main, pour la carte.
@@ -317,8 +358,8 @@ func (c *Console) vueBlocageFlux(q *req, d *donneesFlux) {
 	r := c.lireBlocage(q.r.Context())
 	v := &vueBlocage{R: r, Base: "https://" + q.r.Host}
 	if r.Actif {
-		l, ec := c.listeBlocage(q.r.Context(), r, q.t)
-		v.Nb, v.Ecartees = len(l), ec
+		l := c.listeBlocage(q.r.Context(), r, q.t)
+		v.Nb, v.Ecartees, v.Proposees = len(l.Publiees), l.Ecartees, l.Proposees
 	}
 	for _, a := range r.Ajouts {
 		if a.Jusqu > q.t.Unix() {
@@ -344,14 +385,14 @@ func (c *Console) postBlocage(q *req) {
 	case "reglages":
 		n := r
 		var errs []error
-		n.Actif = f.coche("actif")
+		n.Actif, n.Auto = f.coche("actif"), f.coche("auto")
 		n.MinPareFeux, n.MinBlocages, n.Jours = f.entier("min_pare_feux", &errs), f.entier("min_blocages", &errs), f.entier("jours", &errs)
 		if len(errs) > 0 {
 			c.retour(q, vers, errors.Join(errs...), "")
 			return
 		}
 		n.Exclus = strings.TrimSpace(strings.ReplaceAll(q.r.PostFormValue("exclus"), "\r\n", "\n"))
-		if n.Actif && !r.Actif {
+		if n.Actif && (!r.Actif || n.Auto && !r.Auto) {
 			if err := c.verifierCode(q); err != nil {
 				c.retour(q, vers, err, "")
 				return
@@ -398,6 +439,28 @@ func (c *Console) postBlocage(q *req) {
 			err = c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
 		}
 		c.retour(q, vers, err, "adresse ajoutée à la liste de blocage pour 7 jours (lue par OPNsense et les VPS à leur prochain passage)")
+	case "confirmer":
+		// Adresses proposées, cochées sur la carte (SPEC § 303).
+		if !r.Actif {
+			c.retour(q, vers, errors.New("liste de blocage désactivée (Flux bloqués › Mon réseau)"), "")
+			return
+		}
+		ips := q.r.PostForm["ip"]
+		if len(ips) == 0 || len(ips) > maxProposees {
+			c.retour(q, vers, errors.New("cocher les adresses à confirmer (100 au plus)"), "")
+			return
+		}
+		garde := c.jamaisBloquees(ctx, r, q.t)
+		for _, ip := range ips {
+			a, err := verifierAjout(q, garde, ip)
+			if err != nil {
+				c.retour(q, vers, fmt.Errorf("%.45s : %w", ip, err), "")
+				return
+			}
+			r.Ajouts = ajouterBlocage(r.Ajouts, a.String(), q.qui(), q.t)
+		}
+		err := c.ecrireBlocage(ctx, r, q.qui(), "blocage_ajout", q.ip.String(), q.t)
+		c.retour(q, vers, err, "adresses confirmées : bloquées pour 7 jours")
 	case "retirer":
 		ip := strings.TrimSpace(q.r.PostFormValue("ip"))
 		garde := r.Ajouts[:0:0]
@@ -417,6 +480,10 @@ func (c *Console) postBlocage(q *req) {
 // adresseAjoutable : adresse entière, publique, ni protégée ni celle de
 // l'administrateur qui clique.
 func (c *Console) adresseAjoutable(q *req, r ReglageBlocage, texte string) (netip.Addr, error) {
+	return verifierAjout(q, c.jamaisBloquees(q.r.Context(), r, q.t), texte)
+}
+
+func verifierAjout(q *req, garde func(netip.Addr) bool, texte string) (netip.Addr, error) {
 	a, err := netip.ParseAddr(strings.TrimSpace(texte))
 	if err != nil || a.Zone() != "" {
 		return netip.Addr{}, errors.New("adresse IP entière attendue")
@@ -428,7 +495,7 @@ func (c *Console) adresseAjoutable(q *req, r ReglageBlocage, texte string) (neti
 	if q.ip.IsValid() && q.ip.Unmap() == a {
 		return netip.Addr{}, errors.New("c'est votre adresse : jamais bloquée")
 	}
-	if c.jamaisBloquees(q.r.Context(), r, q.t)(a) {
+	if garde(a) {
 		return netip.Addr{}, errors.New("adresse protégée (machine, adresse autorisée, SSH connue ou « jamais bloquées ») : jamais bloquée")
 	}
 	return a, nil

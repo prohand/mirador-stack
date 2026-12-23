@@ -82,6 +82,23 @@ var nonPubliques = []netip.Prefix{
 	netip.MustParsePrefix("255.255.255.255/32"),
 }
 
+// tailleMaxAdresse : la plus longue adresse écrite (IPv6 finissant par une IPv4).
+const tailleMaxAdresse = 45
+
+// lireAdresse lit SRC ou DST. Une adresse avec zone (« %eth0 ») est refusée :
+// le noyau n'en écrit jamais, et une zone n'a pas de taille limite (une clé
+// de compteur pouvait peser 64 Kio).
+func lireAdresse(s string) (netip.Addr, bool) {
+	if len(s) > tailleMaxAdresse {
+		return netip.Addr{}, false
+	}
+	a, err := netip.ParseAddr(s)
+	if err != nil || a.Zone() != "" {
+		return netip.Addr{}, false
+	}
+	return a.Unmap(), true
+}
+
 // LireFluxBloque lit une ligne au format du noyau. Gardée seulement si un
 // côté est public :
 //   - IN rempli, OUT vide (paquet pour la machine) : entrant si la source
@@ -93,6 +110,9 @@ var nonPubliques = []netip.Prefix{
 //
 // avecN : ligne de comptage du collecteur (« N= » et « SENS= » lus) ;
 // sinon N vaut 1.
+//
+// Les textes renvoyés sont des copies : un simple morceau de msg garderait
+// toute la ligne (jusqu'à 64 Kio) en mémoire dans les compteurs.
 func LireFluxBloque(msg string, avecN bool) (FluxBloque, bool) {
 	var f FluxBloque
 	if !strings.Contains(msg, "SRC=") {
@@ -102,16 +122,13 @@ func LireFluxBloque(msg string, avecN bool) (FluxBloque, bool) {
 	if in == nil || out == nil || src == nil || (in[1] == "" && out[1] == "") {
 		return f, false
 	}
-	ipSrc, err := netip.ParseAddr(src[1])
-	if err != nil {
+	ipSrc, ok := lireAdresse(src[1])
+	if !ok {
 		return f, false
 	}
-	ipSrc = ipSrc.Unmap()
 	var ipDst netip.Addr
 	if d := reDST.FindStringSubmatch(msg); d != nil {
-		if a, err := netip.ParseAddr(d[1]); err == nil {
-			ipDst = a.Unmap()
-		}
+		ipDst, _ = lireAdresse(d[1]) // illisible : adresse vide, jamais publique
 	}
 	sens := ""
 	if avecN {
@@ -150,7 +167,7 @@ func LireFluxBloque(msg string, avecN bool) (FluxBloque, bool) {
 		}
 	}
 	if p := rePROTO.FindStringSubmatch(msg); p != nil {
-		f.Proto = strings.ToLower(p[1])
+		f.Proto = strings.ToLower(strings.Clone(p[1])) // ToLower seul ne copie pas un texte déjà en minuscules
 	}
 	if avecN && f.Interface == interfaceInconnue {
 		f.Interface = ""
@@ -221,7 +238,7 @@ func LigneFlux(f FluxBloque) string {
 	return b.String()
 }
 
-// borner : au plus n octets, sans caractère de contrôle (nom
+// borner : copie d'au plus n octets, sans caractère de contrôle (nom
 // d'interface, règle).
 func borner(s string, n int) string {
 	s = strings.Map(func(r rune) rune {
@@ -233,5 +250,5 @@ func borner(s string, n int) string {
 	if len(s) > n {
 		s = strings.ToValidUTF8(s[:n], "")
 	}
-	return s
+	return strings.Clone(s)
 }

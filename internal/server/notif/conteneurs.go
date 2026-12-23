@@ -16,6 +16,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 )
@@ -44,8 +46,9 @@ import (
 // Jamais d'alerte perdue : un conteneur garde sa propre alerte si une de
 // ses dépendances (ou de celles des pannes suivies) est inconnue ou
 // illisible, si les dépendances tournent en rond, si la liste des
-// conteneurs n'a pas pu être lue, ou si l'alerte de la cause racine n'est
-// pas encore partie au bout de RetenueRacine.
+// conteneurs n'a pas pu être lue, si le calcul dépasse maxPasCauses, ou si
+// l'alerte de la cause racine n'est pas encore partie au bout de
+// RetenueRacine.
 
 // Bornes et noms.
 const (
@@ -63,6 +66,11 @@ const (
 	regleSonde = "SondeEnEchec"
 	// maxNomsCause : conteneurs nommés au plus dans le texte de la cause.
 	maxNomsCause = 8
+	// maxPasCauses : pas de calcul au plus par machine et par tour
+	// (dépendances et causes parcourues). Les dépendances viennent de
+	// l'agent : une machine compromise ne doit pas bloquer les alertes des
+	// autres. Au-delà, ses conteneurs restants gardent leur propre alerte.
+	maxPasCauses = 20_000
 	// lireConteneursDelai : lecture des conteneurs (une fois par minute).
 	lireConteneursDelai = 5 * time.Second
 )
@@ -366,8 +374,9 @@ func nouveauGraphe(d DepConteneurs, infos []InfoConteneur, sondes map[string]boo
 }
 
 // deps : dépendances du conteneur ; faux si l'une d'elles est inconnue ou
-// illisible (le conteneur garde alors sa propre alerte).
-func (g *grapheConteneurs) deps(c cleConteneur) ([]noeud, bool) {
+// illisible (le conteneur garde alors sa propre alerte). Chaque dépendance
+// lue compte un pas ; faux aussi quand il n'en reste plus.
+func (g *grapheConteneurs) deps(c cleConteneur, reste *int) ([]noeud, bool) {
 	info, ok := g.conteneurs[c]
 	if !ok {
 		return nil, false
@@ -381,6 +390,9 @@ func (g *grapheConteneurs) deps(c cleConteneur) ([]noeud, bool) {
 			cs := g.parService[[3]string{c.machine, info.Projet, svc}]
 			if len(cs) == 0 {
 				return nil, false // service déclaré mais introuvable
+			}
+			if *reste -= len(cs); *reste < 0 {
+				return nil, false
 			}
 			for _, x := range cs {
 				out = append(out, noeud{c: x})
@@ -404,6 +416,9 @@ func (g *grapheConteneurs) deps(c cleConteneur) ([]noeud, bool) {
 		}
 		cs := g.parNom[[2]string{m, l.VersConteneur}]
 		if len(cs) == 0 {
+			return nil, false
+		}
+		if *reste -= len(cs); *reste < 0 {
 			return nil, false
 		}
 		for _, x := range cs {
@@ -456,38 +471,78 @@ func (p *pannes) enPanne(n noeud) bool {
 	return p.boucle[n.c] != nil
 }
 
+// calculCauses : recherche des causes racines, le temps d'un tour. Chaque
+// conteneur n'est calculé qu'une fois, même si beaucoup de chemins y mènent
+// (suivre chaque chemin double le travail à chaque étage de dépendances).
+type calculCauses struct {
+	g     *grapheConteneurs
+	p     *pannes
+	faits map[cleConteneur]*causesConteneur
+	reste map[string]*int // pas restants par machine (maxPasCauses)
+}
+
+// causesConteneur : résultat pour un conteneur (ok faux tant qu'il est en
+// cours de calcul).
+type causesConteneur struct {
+	enPanne []noeud // ses dépendances directes en panne
+	racines []noeud
+	ok      bool
+}
+
 // causes : causes racines de la panne n ; faux si une dépendance est
-// inconnue ou si les pannes tournent en rond (aucun regroupement).
-func (g *grapheConteneurs) causes(n noeud, p *pannes, chemin map[noeud]bool) ([]noeud, bool) {
-	if chemin[n] {
-		return nil, false // boucle dans les dépendances
-	}
+// inconnue, si les pannes tournent en rond ou si le calcul est trop long
+// (aucun regroupement).
+func (k *calculCauses) causes(n noeud) ([]noeud, bool) {
 	if n.sonde != "" {
 		return []noeud{n}, true // une sonde ne dépend de rien
 	}
-	deps, ok := g.deps(n.c)
+	f := k.faits[n.c]
+	if f == nil {
+		f = &causesConteneur{}
+		k.faits[n.c] = f
+		f.racines, f.ok = k.calculer(n, f)
+	}
+	// Retrouvé pendant son propre calcul (ok encore faux) : boucle dans les
+	// dépendances.
+	return f.racines, f.ok
+}
+
+// calculer (une fois par conteneur et par tour) : voir causes.
+func (k *calculCauses) calculer(n noeud, f *causesConteneur) ([]noeud, bool) {
+	reste := k.reste[n.c.machine]
+	if reste == nil {
+		reste = new(int)
+		*reste = maxPasCauses
+		k.reste[n.c.machine] = reste
+	}
+	if *reste < 0 {
+		return nil, false
+	}
+	deps, ok := k.g.deps(n.c, reste)
 	if !ok {
 		return nil, false
 	}
-	var enPanne []noeud
 	for _, d := range deps {
-		if p.enPanne(d) {
-			enPanne = append(enPanne, d)
+		if k.p.enPanne(d) {
+			f.enPanne = append(f.enPanne, d)
 		}
 	}
-	if len(enPanne) == 0 {
+	if len(f.enPanne) == 0 {
 		return []noeud{n}, true
 	}
-	chemin[n] = true
-	defer delete(chemin, n)
 	var out []noeud
-	for _, d := range enPanne {
-		rs, ok := g.causes(d, p, chemin)
+	vus := map[noeud]bool{}
+	for _, d := range f.enPanne {
+		rs, ok := k.causes(d)
 		if !ok {
 			return nil, false
 		}
+		if *reste -= len(rs); *reste < 0 {
+			return nil, false
+		}
 		for _, r := range rs {
-			if !slices.Contains(out, r) {
+			if !vus[r] {
+				vus[r] = true
 				out = append(out, r)
 			}
 		}
@@ -508,9 +563,9 @@ type racineRegroupee struct {
 
 // regroupement : décisions d'un tour.
 type regroupement struct {
-	impactee map[uint64]string           // empreinte d'une alerte impactée → raison
-	attente  map[uint64]bool             // impactée, mais la cause n'a pas encore d'alerte
-	racine   map[uint64]*racineRegroupee // empreinte de l'alerte de la cause → racine
+	impactee map[labels.Labels]string           // étiquettes d'une alerte impactée → raison
+	attente  map[labels.Labels]bool             // impactée, mais la cause n'a pas encore d'alerte
+	racine   map[labels.Labels]*racineRegroupee // étiquettes de l'alerte de la cause → racine
 }
 
 // regrouper : décisions du tour (nil : rien à regrouper).
@@ -532,15 +587,16 @@ func (g *grapheConteneurs) regrouper(enCours []alertes.Alerte) *regroupement {
 		}
 		return cles[i].nom < cles[j].nom
 	})
-	r := &regroupement{impactee: map[uint64]string{}, attente: map[uint64]bool{}, racine: map[uint64]*racineRegroupee{}}
+	r := &regroupement{impactee: map[labels.Labels]string{}, attente: map[labels.Labels]bool{}, racine: map[labels.Labels]*racineRegroupee{}}
 	parNoeud := map[noeud]*racineRegroupee{}
+	k := &calculCauses{g: g, p: &p, faits: map[cleConteneur]*causesConteneur{}, reste: map[string]*int{}}
 	for _, c := range cles {
 		n := noeud{c: c}
-		rs, ok := g.causes(n, &p, map[noeud]bool{})
+		rs, ok := k.causes(n)
 		if !ok || (len(rs) == 1 && rs[0] == n) {
 			continue // dépendance inconnue, ou c'est lui la cause : sa propre alerte
 		}
-		h := p.boucle[c].Etiquettes.Hash()
+		h := p.boucle[c].Etiquettes
 		// La cause doit avoir une alerte en cours (une sonde en attente de
 		// confirmation n'en a pas encore) : sinon on attend un peu.
 		pret := true
@@ -562,16 +618,14 @@ func (g *grapheConteneurs) regrouper(enCours []alertes.Alerte) *regroupement {
 				rr = &racineRegroupee{n: x, nom: g.nomCourt(x), services: map[cleConteneur]string{}}
 				parNoeud[x] = rr
 				if x.sonde != "" {
-					r.racine[p.sonde[x.sonde].Etiquettes.Hash()] = rr
+					r.racine[p.sonde[x.sonde].Etiquettes] = rr
 				} else {
-					r.racine[p.boucle[x.c].Etiquettes.Hash()] = rr
+					r.racine[p.boucle[x.c].Etiquettes] = rr
 				}
 			}
 			rr.impactes = append(rr.impactes, c)
-			if x.sonde != "" {
-				if deps, _ := g.deps(c); slices.Contains(deps, x) {
-					rr.directs = append(rr.directs, c)
-				}
+			if x.sonde != "" && slices.Contains(k.faits[c].enPanne, x) {
+				rr.directs = append(rr.directs, c)
 			}
 		}
 	}
@@ -707,7 +761,7 @@ func heureLigne(s string, t time.Time) time.Time {
 }
 
 // raison : « impactée par … » si l'alerte est celle d'un conteneur impacté.
-func (r *regroupement) raison(h uint64) string {
+func (r *regroupement) raison(h labels.Labels) string {
 	if r == nil {
 		return ""
 	}
@@ -715,10 +769,10 @@ func (r *regroupement) raison(h uint64) string {
 }
 
 // enAttente : conteneur impacté dont la cause n'a pas encore d'alerte.
-func (r *regroupement) enAttente(h uint64) bool { return r != nil && r.attente[h] }
+func (r *regroupement) enAttente(h labels.Labels) bool { return r != nil && r.attente[h] }
 
 // causeDe : cause racine portée par l'alerte (nil sinon).
-func (r *regroupement) causeDe(h uint64) *racineRegroupee {
+func (r *regroupement) causeDe(h labels.Labels) *racineRegroupee {
 	if r == nil {
 		return nil
 	}
@@ -730,7 +784,7 @@ func (r *regroupement) causeDe(h uint64) *racineRegroupee {
 func (g *Aiguilleur) CauseRegroupee(a *alertes.Alerte, langue i18n.Langue) string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if rr := g.reg.causeDe(a.Etiquettes.Hash()); rr != nil {
+	if rr := g.reg.causeDe(a.Etiquettes); rr != nil {
 		return rr.cause(langue).Texte
 	}
 	return ""

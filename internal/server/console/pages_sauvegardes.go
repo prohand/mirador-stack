@@ -205,6 +205,8 @@ type vueSauvegardes struct {
 	NbTotal                    int // lignes avant filtres (tuile « À jour »)
 	DetailRegarder, DetailSans string
 	Onglets                    ongletsSauv
+	// Relevés des tâches illisibles : dit dans le rapport de la semaine.
+	relevesIllisibles bool
 }
 
 // --- Réglage de la couverture -------------------------------------------------
@@ -666,7 +668,7 @@ func (c *Console) donneesVueSauvegardes(q *req) vueSauvegardes {
 	ctx := q.r.Context()
 	dt := c.donneesTaches(q, "")
 	mots := taches.LireMots(ctx, c.db)
-	d := vueSauvegardes{Base: dt.Base, SansSauvegarde: dt.SansSauvegarde, Exclus: dt.Exclus, Machines: dt.Machines,
+	d := vueSauvegardes{relevesIllisibles: dt.relevesIllisibles, Base: dt.Base, SansSauvegarde: dt.SansSauvegarde, Exclus: dt.Exclus, Machines: dt.Machines,
 		Mots: strings.Join(mots, "\n"), MotsDefaut: strings.Join(taches.MotsDefaut(), "\n")}
 	parc, _ := c.parcChoix(ctx)
 	// Toutes les sauvegardes, avant filtres.

@@ -5,6 +5,8 @@ package notif
 import (
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -27,9 +29,9 @@ const (
 
 // noterDebut (sous verrou) : retient l'heure d'un début et renvoie le
 // nombre de débuts de cette alerte dans la fenêtre.
-func (g *Aiguilleur) noterDebut(h uint64, t time.Time) int {
+func (g *Aiguilleur) noterDebut(h labels.Labels, t time.Time) int {
 	if g.debuts == nil {
-		g.debuts = map[uint64][]time.Time{}
+		g.debuts = map[labels.Labels][]time.Time{}
 	}
 	l := append(garderRecents(g.debuts[h], t), t)
 	g.debuts[h] = l
@@ -46,7 +48,7 @@ func garderRecents(l []time.Time, t time.Time) []time.Time {
 }
 
 // enCalme (sous verrou) : aucune réouverture depuis InstableCalme.
-func (g *Aiguilleur) enCalme(h uint64, t time.Time) bool {
+func (g *Aiguilleur) enCalme(h labels.Labels, t time.Time) bool {
 	l := g.debuts[h]
 	return len(l) == 0 || t.Sub(l[len(l)-1]) >= InstableCalme
 }
@@ -63,11 +65,11 @@ func (g *Aiguilleur) purgerDebuts(t time.Time) {
 	}
 }
 
-// dansMessage : l'alerte d'empreinte h est dans le message (active ou finie).
-func dansMessage(m *Message, h uint64) bool {
+// dansMessage : l'alerte d'étiquettes h est dans le message (active ou finie).
+func dansMessage(m *Message, h labels.Labels) bool {
 	for _, l := range [][]alertes.Alerte{m.Actives, m.Resolues} {
 		for i := range l {
-			if l[i].Etiquettes.Hash() == h {
+			if labels.Equal(l[i].Etiquettes, h) {
 				return true
 			}
 		}

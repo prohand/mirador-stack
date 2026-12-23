@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
 	"mirador-stack/internal/server/secrets"
@@ -693,7 +695,7 @@ func (p *Postier) viderFile(ctx context.Context) {
 	}
 	type element struct {
 		id, le int64
-		m      Message
+		m      *Message
 	}
 	var es []element
 	for rows.Next() {
@@ -702,14 +704,14 @@ func (p *Postier) viderFile(ctx context.Context) {
 		if err := rows.Scan(&x.id, &x.le, &brut); err != nil {
 			break
 		}
-		if json.Unmarshal([]byte(brut), &x.m) == nil {
+		if x.m, err = lireEnFile([]byte(brut)); err == nil {
 			es = append(es, x)
 		}
 	}
 	_ = rows.Close()
 	for _, x := range es {
 		x.m.EnFileDepuis = depuisMs(x.le)
-		if !p.envoyer(ctx, &x.m, false) {
+		if !p.envoyer(ctx, x.m, false) {
 			return
 		}
 		if _, err := p.opt.DB.ExecContext(ctx, `DELETE FROM file_notifications WHERE id = ?`, x.id); err != nil {
@@ -717,6 +719,66 @@ func (p *Postier) viderFile(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// anciensTextes : textes joints d'un message mis en file par une version
+// d'avant, rangés par empreinte des étiquettes.
+type anciensTextes struct {
+	Extraits             map[uint64][]string
+	Changements, Raisons map[uint64]string
+	Causes               map[uint64]Cause
+	Instables, Fois      map[uint64]int
+}
+
+// lireEnFile relit un message de la file. Les textes d'une version d'avant
+// sont rendus à leur alerte, sauf si deux alertes du message ont la même
+// empreinte : on ne sait plus à laquelle ils sont.
+func lireEnFile(brut []byte) (*Message, error) {
+	var x struct {
+		Message
+		anciensTextes
+	}
+	if err := json.Unmarshal(brut, &x); err != nil {
+		return nil, err
+	}
+	m, avant := &x.Message, &x.anciensTextes
+	parEmpreinte, doubles := map[uint64]labels.Labels{}, map[uint64]bool{}
+	for _, l := range [][]alertes.Alerte{m.Actives, m.Resolues} {
+		for i := range l {
+			etq := l[i].Etiquettes
+			h := etq.Hash()
+			if autre, ok := parEmpreinte[h]; ok && !labels.Equal(autre, etq) {
+				doubles[h] = true
+			}
+			parEmpreinte[h] = etq
+		}
+	}
+	for h, etq := range parEmpreinte {
+		if doubles[h] {
+			continue
+		}
+		cle := cleAlerte(etq)
+		reprendre(&m.Extraits, avant.Extraits, cle, h)
+		reprendre(&m.Changements, avant.Changements, cle, h)
+		reprendre(&m.Raisons, avant.Raisons, cle, h)
+		reprendre(&m.Causes, avant.Causes, cle, h)
+		reprendre(&m.Instables, avant.Instables, cle, h)
+		reprendre(&m.Fois, avant.Fois, cle, h)
+	}
+	return m, nil
+}
+
+// reprendre : le texte rangé sous l'empreinte h passe sous la clé cle, si
+// elle n'en a pas déjà un.
+func reprendre[V any](textes *map[string]V, avant map[uint64]V, cle string, h uint64) {
+	v, ok := avant[h]
+	if _, deja := (*textes)[cle]; !ok || deja {
+		return
+	}
+	if *textes == nil {
+		*textes = map[string]V{}
+	}
+	(*textes)[cle] = v
 }
 
 // TailleFile : messages en attente.

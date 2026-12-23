@@ -357,3 +357,32 @@ func heureLourde(heure, m, h int64) *protocole.TraficWebHeure {
 	}
 	return e
 }
+
+// Au plus MaxSitesHeure sites par machine et par heure (SPEC § 303) ; un
+// site déjà gardé est toujours remplacé.
+func TestSitesParHeure(t *testing.T) {
+	db, ctx := baseTest(t), context.Background()
+	h := time.Now().Unix()/3600*3600 - 3600
+	envoyer := func(machine, h int64, site string, n int) {
+		t.Helper()
+		if err := EnregistrerHeure(ctx, db, machine, heureTest(h, site, n), paysTest, time.UTC); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range MaxSitesHeure + 5 {
+		envoyer(1, h, "s"+strconv.Itoa(i)+".example.org", 100)
+	}
+	envoyer(1, h, "s0.example.org", 250)
+	envoyer(1, h-3600, "autre.example.org", 100) // une autre heure
+	envoyer(2, h, "autre.example.org", 100)      // une autre machine
+	var n, req, total int
+	if err := db.QueryRow(`SELECT count(*) FROM trafic_web_heure_site WHERE machine_id = 1 AND heure = ?`, h).Scan(&n); err != nil || n != MaxSitesHeure {
+		t.Errorf("sites gardés : %d (%v)", n, err)
+	}
+	if err := db.QueryRow(`SELECT requetes FROM trafic_web_heure_site WHERE machine_id = 1 AND heure = ? AND site = 's0.example.org'`, h).Scan(&req); err != nil || req != 250 {
+		t.Errorf("site renvoyé : %d requêtes (%v)", req, err)
+	}
+	if err := db.QueryRow(`SELECT count(*) FROM trafic_web_heure_site`).Scan(&total); err != nil || total != MaxSitesHeure+2 {
+		t.Errorf("total : %d (%v)", total, err)
+	}
+}

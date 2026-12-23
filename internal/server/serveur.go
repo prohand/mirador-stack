@@ -326,7 +326,20 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 			// Paquets en attente : « En attente depuis » (SPEC § 233).
 			(&paquets.Suivi{DB: s.db, Lecteur: alertes.NouveauLecteur(s.met.Requetes(), journal.With("composant", "paquets")),
 				Machines: s.machinesApprouveesErr, Journal: journal.With("composant", "paquets")}).Boucle,
-			suiviCVE.Boucle}
+			suiviCVE.Boucle,
+			// Bande passante : adresses trop longues reçues avant leur refus,
+			// effacées une fois. En tâche de fond : le démarrage n'attend pas,
+			// quel que soit leur nombre (mirador-maj-serveur remet l'ancienne
+			// version si la nouvelle n'est pas prête en 3 min).
+			func(ctx context.Context) {
+				n, err := magTrafic.RetirerAdressesLongues(ctx)
+				if n > 0 {
+					journal.Info("bande passante : lignes à l'adresse trop longue retirées", "nombre", n)
+				}
+				if err != nil && ctx.Err() == nil {
+					journal.Warn("bande passante : retrait des adresses trop longues", "erreur", err)
+				}
+			}}
 		fini := make(chan struct{}, len(taches))
 		for _, f := range taches {
 			go func() { f(fond); fini <- struct{}{} }()

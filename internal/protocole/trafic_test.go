@@ -4,6 +4,7 @@ package protocole
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +52,43 @@ func TestTraficRefuse(t *testing.T) {
 	}
 	if r.Valider() == nil {
 		t.Error("51 lignes d'un genre acceptées")
+	}
+}
+
+// Une zone IPv6 est un texte libre, sans limite de longueur : refusée dans
+// les trois champs d'adresse, même courte.
+func TestTraficZoneRefusee(t *testing.T) {
+	for _, zone := range []string{"%e", "%eth0", "%" + strings.Repeat("z", 60_000)} {
+		cas := map[string]func(*TraficResume){
+			"LAN":              func(r *TraficResume) { r.Lignes[0].Cle = "fd00::1" + zone },
+			"LAN, IPv4 mappée": func(r *TraficResume) { r.Lignes[0].Cle = "::ffff:192.168.1.20" + zone },
+			"Internet":         func(r *TraficResume) { r.Lignes[1].Cle = "2606:4700::1111" + zone },
+			"Internet, mappée": func(r *TraficResume) { r.Lignes[1].Cle = "::ffff:8.8.8.8" + zone },
+			"locale":           func(r *TraficResume) { r.Lignes[1].Local = "fe80::1" + zone },
+			"locale, mappée":   func(r *TraficResume) { r.Lignes[1].Local = "::ffff:192.168.1.20" + zone },
+		}
+		for nom, f := range cas {
+			r := resumeTest()
+			f(&r)
+			if r.Valider() == nil {
+				t.Errorf("%s, zone de %d octets : acceptée", nom, len(zone))
+			}
+		}
+	}
+}
+
+// Sans zone, toutes les écritures d'une adresse passent, jusqu'à la plus
+// longue (45 caractères).
+func TestTraficAdressesSansZone(t *testing.T) {
+	const lan, internet = "0000:0000:0000:0000:0000:ffff:192.168.100.200", "0000:0000:0000:0000:0000:ffff:151.101.100.200"
+	if len(lan) != 45 || len(internet) != 45 {
+		t.Fatal("adresses de 45 caractères attendues")
+	}
+	for _, a := range [][2]string{{"fd00::1", "2606:4700::1111"}, {"fe80::1", "::ffff:8.8.8.8"}, {lan, internet}} {
+		r := resumeTest()
+		r.Lignes[0].Cle, r.Lignes[1].Cle, r.Lignes[1].Local = a[0], a[1], a[0]
+		if err := r.Valider(); err != nil {
+			t.Errorf("%v : %v", a, err)
+		}
 	}
 }

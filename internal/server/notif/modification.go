@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/prometheus/prometheus/model/labels"
+
 	"mirador-stack/internal/server/alertes"
 )
 
@@ -235,12 +237,12 @@ func ViserInhibition(source, cibleSel string, egales []string, actives []alertes
 	if err != nil {
 		return 0, nil, err
 	}
-	src := map[string][]uint64{}
+	src := map[string][]labels.Labels{}
 	for i := range actives {
 		if a := &actives[i]; correspond(fs, a.Etiquettes) {
 			sources++
 			k := cleEgales(egales, a)
-			src[k] = append(src[k], a.Etiquettes.Hash())
+			src[k] = append(src[k], a.Etiquettes)
 		}
 	}
 	for i := range actives {
@@ -248,9 +250,8 @@ func ViserInhibition(source, cibleSel string, egales []string, actives []alertes
 		if !correspond(fc, a.Etiquettes) {
 			continue
 		}
-		h := a.Etiquettes.Hash()
-		for _, hs := range src[cleEgales(egales, a)] {
-			if hs != h {
+		for _, s := range src[cleEgales(egales, a)] {
+			if !labels.Equal(s, a.Etiquettes) {
 				tues = append(tues, *a)
 				break
 			}

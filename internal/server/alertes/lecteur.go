@@ -81,6 +81,20 @@ func (l *Lecteur) prendre(ctx context.Context) error {
 
 // Instant : valeur de l'expression à l'instant t.
 func (l *Lecteur) Instant(ctx context.Context, expr string, t time.Time) ([]Echantillon, error) {
+	return l.instant(ctx, expr, t, LecteurSeriesMax)
+}
+
+// InstantParc : comme Instant, sans la limite de 2 000 séries. Pour lire une
+// mesure de tout le parc : une seule machine a droit à 2 000 séries par nom,
+// et faisait donc échouer la lecture pour toutes les autres. Seulement avec
+// une expression écrite dans le code, jamais saisie. Restent les quotas de
+// séries à la réception, et les 500 000 points et 10 s du moteur.
+func (l *Lecteur) InstantParc(ctx context.Context, expr string, t time.Time) ([]Echantillon, error) {
+	return l.instant(ctx, expr, t, 0)
+}
+
+// instant : seriesMax à 0 = pas de limite de séries.
+func (l *Lecteur) instant(ctx context.Context, expr string, t time.Time, seriesMax int) ([]Echantillon, error) {
 	if _, err := AnalyserExpr(expr); err != nil {
 		return nil, err
 	}
@@ -99,8 +113,8 @@ func (l *Lecteur) Instant(ctx context.Context, expr string, t time.Time) ([]Echa
 	}
 	switch v := res.Value.(type) {
 	case promql.Vector:
-		if len(v) > LecteurSeriesMax {
-			return nil, fmt.Errorf("trop de séries (%d, %d au plus) : affiner", len(v), LecteurSeriesMax)
+		if seriesMax > 0 && len(v) > seriesMax {
+			return nil, fmt.Errorf("trop de séries (%d, %d au plus) : affiner", len(v), seriesMax)
 		}
 		out := make([]Echantillon, 0, len(v))
 		for _, s := range v {

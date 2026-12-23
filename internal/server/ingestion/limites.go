@@ -4,7 +4,8 @@ package ingestion
 
 import (
 	"context"
-	"hash/fnv"
+	"hash/maphash"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +76,13 @@ func (l *Limiteur) Prendre(cle string, n float64, maintenant time.Time) bool {
 	return true
 }
 
+// Oublier rend à une clé son seau plein (nouveau jeton, élément supprimé).
+func (l *Limiteur) Oublier(cle string) {
+	l.mu.Lock()
+	delete(l.seaux, cle)
+	l.mu.Unlock()
+}
+
 // Attente : secondes conseillées avant de réessayer (en-tête Retry-After).
 func (l *Limiteur) Attente(cle string) int {
 	l.mu.Lock()
@@ -119,6 +127,10 @@ type LimitesSeries struct {
 	// pas la place des séries du collecteur (5 000) ni du parc. 0 : comptées
 	// comme les autres (tests).
 	Sondes int
+	// Points d'une même série (SPEC § 303) : PointsRafale d'un coup, puis un
+	// par seconde. Au-delà, les plus anciens du lot sont écartés. 0 : pas de
+	// limite (tests). 32 767 au plus.
+	PointsRafale int
 }
 
 // SeriesParSonde : séries d'une sonde au plus, en pratique (succès,
@@ -135,14 +147,58 @@ const SeriesParSonde = 8
 // d'étiquettes gardent ~6 Mo de tas dans le stockage des métriques.
 func LimitesSeriesDefaut() LimitesSeries {
 	return LimitesSeries{ParMachine: 5000, ParNom: 2000, Total: 40_000, Inactivite: time.Hour, OctetsParMachine: 3 << 20,
-		Sondes: SeriesParSonde * essais.MaxSondes}
+		Sondes: SeriesParSonde * essais.MaxSondes, PointsRafale: PointsRafaleDefaut}
+}
+
+// PointsRafaleDefaut : un relevé toutes les 30 s fait 2 880 points par jour ;
+// le rattrapage d'une longue coupure (19 h au plus) passe donc largement.
+const PointsRafaleDefaut = 10_000
+
+// --- Budgets par machine (SPEC § 303) ---------------------------------------------
+//
+// Un seau par machine, large : l'usage normal ne le voit jamais. Vide, la
+// requête reçoit 429 : l'agent garde son lot et le renvoie plus tard.
+const (
+	// Points de métriques. Un agent en envoie ~35 par seconde, un collecteur
+	// au maximum (5 000 séries et 1 000 sondes toutes les 30 s) ~435. La
+	// réserve couvre le rattrapage d'une file pleine (19 h).
+	pointsSecondeAgent, pointsReserveAgent           = 500, 5_000_000
+	pointsSecondeCollecteur, pointsReserveCollecteur = 1000, 40_000_000
+	// Texte des logs : 200 octets par ligne autorisée (187 mesurés sur le
+	// parc), réserve de 1 Gio.
+	octetsParLigne     = 200
+	octetsReserveLogs  = 1 << 30
+	logsCollecteurFois = 3 // un collecteur envoie les logs de plusieurs équipements
+)
+
+// budget : un limiteur pour les agents, un pour les collecteurs.
+type budget struct{ agent, collecteur *Limiteur }
+
+func (b budget) de(m Machine) *Limiteur {
+	if m.Type == "collecteur" {
+		return b.collecteur
+	}
+	return b.agent
+}
+
+// octetsLignes : texte de logs d'un lot (message et champs).
+func octetsLignes(lignes []stockage.Ligne) int {
+	n := 0
+	for i := range lignes {
+		n += len(lignes[i].Msg)
+		for k, v := range lignes[i].Champs {
+			n += len(k) + len(v)
+		}
+	}
+	return n
 }
 
 // Quotas suit les séries actives de chaque machine. Une nouvelle série
 // au-delà d'une limite est refusée ; les séries déjà connues passent
 // toujours (une étiquette qui explose ne coupe pas les métriques normales).
 type Quotas struct {
-	lim LimitesSeries
+	lim    LimitesSeries
+	graine maphash.Seed // secret des empreintes, tiré au démarrage (empreinteSerie)
 
 	mu       sync.Mutex
 	total    int
@@ -162,6 +218,21 @@ type vue struct {
 	t      int64  // secondes Unix
 	octets int32  // octets d'étiquettes de la série (≤ quelques Kio)
 	sonde  bool   // comptée dans les séries de sondes
+	jetons int16  // points encore permis (LimitesSeries.PointsRafale)
+}
+
+// permis garde les points permis de la série (les derniers du lot) et
+// renvoie le nombre de points écartés. ecoule : secondes depuis le dernier
+// passage (un point de plus par seconde).
+func (v *vue) permis(s *stockage.Serie, rafale int, ecoule int64) int {
+	if rafale <= 0 {
+		return 0
+	}
+	n := int(min(int64(rafale), int64(v.jetons)+max(0, ecoule)))
+	trop := max(0, len(s.Points)-n)
+	s.Points = s.Points[trop:]
+	v.jetons = int16(min(n-len(s.Points), math.MaxInt16)) // #nosec G115 -- borné
+	return trop
 }
 
 // octetsEtiquettes : noms + valeurs des étiquettes d'une série.
@@ -182,7 +253,7 @@ func (q *Quotas) ReglerTotal(n int) {
 
 // NouveauxQuotas prépare le suivi des séries.
 func NouveauxQuotas(lim LimitesSeries) *Quotas {
-	return &Quotas{lim: lim, machines: make(map[int64]*seriesMachine)}
+	return &Quotas{lim: lim, graine: maphash.MakeSeed(), machines: make(map[int64]*seriesMachine)}
 }
 
 // Filtrer garde les séries autorisées (dans le même tableau) et renvoie le
@@ -200,6 +271,13 @@ func serieSonde(s *stockage.Serie, nom string) bool {
 // le plafond à part (LimitesSeries.Sondes). Un agent n'y a pas droit :
 // une série « job=sondes » d'agent compte comme les autres.
 func (q *Quotas) FiltrerDe(machine int64, collecteur bool, series []stockage.Serie, maintenant time.Time) ([]stockage.Serie, int) {
+	gardees, refusees, _ := q.filtrer(machine, collecteur, series, maintenant)
+	return gardees, refusees
+}
+
+// filtrer : FiltrerDe, avec en plus le nombre de points écartés (séries
+// trop serrées, LimitesSeries.PointsRafale).
+func (q *Quotas) filtrer(machine int64, collecteur bool, series []stockage.Serie, maintenant time.Time) ([]stockage.Serie, int, int) {
 	t := maintenant.Unix()
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -208,13 +286,21 @@ func (q *Quotas) FiltrerDe(machine int64, collecteur bool, series []stockage.Ser
 		m = &seriesMachine{vues: make(map[uint64]vue), parNom: make(map[string]int)}
 		q.machines[machine] = m
 	}
-	gardees, refusees := series[:0], 0
-	for _, s := range series {
-		e := empreinteSerie(&s)
-		if v, ok := m.vues[e]; ok {
-			v.t = t
-			m.vues[e] = v
+	gardees, refusees, trop := series[:0], 0, 0
+	garder := func(s stockage.Serie, e uint64, v vue, ecoule int64) {
+		trop += v.permis(&s, q.lim.PointsRafale, ecoule)
+		m.vues[e] = v
+		if len(s.Points) > 0 || q.lim.PointsRafale <= 0 {
 			gardees = append(gardees, s)
+		}
+	}
+	rafale := int16(min(q.lim.PointsRafale, math.MaxInt16)) // #nosec G115 -- borné
+	for _, s := range series {
+		e := empreinteSerie(q.graine, &s)
+		if v, ok := m.vues[e]; ok {
+			ecoule := t - v.t
+			v.t = t
+			garder(s, e, v, ecoule)
 			continue
 		}
 		nom := s.Valeur("__name__")
@@ -224,10 +310,9 @@ func (q *Quotas) FiltrerDe(machine int64, collecteur bool, series []stockage.Ser
 				refusees++
 				continue
 			}
-			m.vues[e] = vue{nom: nom, t: t, sonde: true}
 			m.sondes++
 			q.sondes++
-			gardees = append(gardees, s)
+			garder(s, e, vue{nom: nom, t: t, sonde: true, jetons: rafale}, 0)
 			continue
 		}
 		if len(m.vues)-m.sondes >= q.lim.ParMachine || m.parNom[nom] >= q.lim.ParNom || q.total >= q.lim.Total ||
@@ -235,13 +320,12 @@ func (q *Quotas) FiltrerDe(machine int64, collecteur bool, series []stockage.Ser
 			refusees++
 			continue
 		}
-		m.vues[e] = vue{nom: nom, t: t, octets: int32(min(octets, 1<<30))} // #nosec G115 -- borné juste avant
 		m.parNom[nom]++
 		m.octets += octets
 		q.total++
-		gardees = append(gardees, s)
+		garder(s, e, vue{nom: nom, t: t, octets: int32(min(octets, 1<<30)), jetons: rafale}, 0) // #nosec G115 -- borné juste avant
 	}
-	return gardees, refusees
+	return gardees, refusees, trop
 }
 
 // Nettoyer oublie les séries muettes depuis plus que Inactivite.
@@ -282,15 +366,20 @@ func (q *Quotas) Actives(machine int64) int {
 	return 0
 }
 
-// empreinteSerie : FNV-1a 64 bits des étiquettes (triées). Une collision ne
-// ferait que compter deux séries pour une : sans effet sur les données.
-func empreinteSerie(s *stockage.Serie) uint64 {
-	h := fnv.New64a()
+// empreinteSerie : empreinte 64 bits des étiquettes (triées), avec une graine
+// secrète. Deux séries de même empreinte comptent pour une seule dans les
+// quotas, mais le stockage garde les deux : sans secret (FNV-1a avant), un
+// token volé pouvait préparer des séries de même empreinte et passer tous
+// les plafonds. L'empreinte ne sort jamais de la mémoire du processus.
+// Séparateurs 0xff et 0xfe : absents des noms (ASCII) et des valeurs (UTF-8).
+func empreinteSerie(graine maphash.Seed, s *stockage.Serie) uint64 {
+	var h maphash.Hash
+	h.SetSeed(graine)
 	for _, l := range s.Labels {
-		_, _ = h.Write([]byte(l.Nom))
-		_, _ = h.Write([]byte{0xff})
-		_, _ = h.Write([]byte(l.Valeur))
-		_, _ = h.Write([]byte{0xfe})
+		_, _ = h.WriteString(l.Nom)
+		_ = h.WriteByte(0xff)
+		_, _ = h.WriteString(l.Valeur)
+		_ = h.WriteByte(0xfe)
 	}
 	return h.Sum64()
 }

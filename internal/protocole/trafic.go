@@ -61,6 +61,15 @@ type TraficLigne struct {
 
 var reServiceTrafic = regexp.MustCompile(`^(tcp|udp|icmp|autre)/[0-9]{1,5}$`)
 
+// adresseTrafic lit une adresse sans zone. ParseAddr accepte n'importe quel
+// texte après « % » (« fd00::1%… », sans limite de longueur), et ce texte
+// serait rangé en base. Sans zone, une adresse fait 45 caractères au plus.
+// Le collecteur n'envoie jamais de zone (NetFlow n'en transporte pas).
+func adresseTrafic(s string) (netip.Addr, bool) {
+	a, err := netip.ParseAddr(s)
+	return a, err == nil && a.Zone() == ""
+}
+
 // Valider vérifie un résumé reçu (le serveur ne fait confiance à rien).
 func (r *TraficResume) Valider() error {
 	if r.Debut <= 0 || r.Debut%DureeFenetreTrafic != 0 {
@@ -89,17 +98,17 @@ func (r *TraficResume) Valider() error {
 		vus[cle] = true
 		switch l.Genre {
 		case TraficLAN:
-			a, err := netip.ParseAddr(l.Cle)
-			if err != nil || AdressePublique(a) || l.Local != "" {
+			a, ok := adresseTrafic(l.Cle)
+			if !ok || AdressePublique(a) || l.Local != "" {
 				return fmt.Errorf("trafic : ligne %d, adresse du LAN invalide", i+1)
 			}
 		case TraficInternet:
-			a, err := netip.ParseAddr(l.Cle)
-			if err != nil || !AdressePublique(a) {
+			a, ok := adresseTrafic(l.Cle)
+			if !ok || !AdressePublique(a) {
 				return fmt.Errorf("trafic : ligne %d, adresse publique invalide", i+1)
 			}
 			if l.Local != "" {
-				if b, err := netip.ParseAddr(l.Local); err != nil || AdressePublique(b) {
+				if b, ok := adresseTrafic(l.Local); !ok || AdressePublique(b) {
 					return fmt.Errorf("trafic : ligne %d, adresse locale invalide", i+1)
 				}
 			}

@@ -101,7 +101,9 @@ func (c *Console) ipv6De(ctx context.Context, m flotte.InfoMachine, relevePar st
 	var as []adresseIface
 	for _, x := range e {
 		if ip, err := netip.ParseAddr(x.Etiquettes.Get("adresse")); err == nil {
-			as = append(as, adresseIface{x.Etiquettes.Get("interface"), ip.Unmap()})
+			// Zone IPv6 (« %… ») retirée : ParseAddr y accepte tout
+			// caractère, et l'adresse finit dans une commande à copier.
+			as = append(as, adresseIface{x.Etiquettes.Get("interface"), ip.WithZone("").Unmap()})
 		}
 	}
 	v := &vueIPv6{Adresses: globalesLAN(as, c.genresChoisis(ctx))}

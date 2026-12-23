@@ -19,6 +19,7 @@ import (
 
 	"mirador-stack/internal/i18n"
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/auth"
 	"mirador-stack/internal/server/taches"
 	"mirador-stack/internal/server/web"
 )
@@ -329,6 +330,8 @@ type donneesTaches struct {
 	// détectées, déjà lus ici (pas de seconde lecture).
 	hist map[string][]taches.Execution
 	det  map[string]*taches.Detectee
+	// relevesIllisibles : lecture des relevés en échec (det est vide).
+	relevesIllisibles bool
 }
 
 type vmSansSauvegarde struct{ Machine, ID, Type, Nom string }
@@ -449,12 +452,36 @@ func etatTache(l i18n.Langue, e taches.Etat) taches.Etat {
 	return e
 }
 
+// texteRelevesIllisibles : message des pages et du rapport de la semaine.
+const texteRelevesIllisibles = "Relevés des tâches illisibles en ce moment : dernières exécutions enregistrées seulement ; tâches détectées et couverture des sauvegardes incomplètes."
+
+// relevesTaches : dernières exécutions envoyées par les agents (tout le
+// parc). Lecture en échec (faux) : dit sur la page, jamais pris pour « aucune
+// tâche » ; les tâches suivies montrent leur dernière exécution enregistrée.
+func (c *Console) relevesTaches(q *req) (map[string]*taches.Detectee, bool) {
+	ctx := q.r.Context()
+	det, err := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return c.instantParc(ctx, expr, q.t) })
+	if err == nil {
+		return det, true
+	}
+	if ctx.Err() == nil { // sinon page quittée : personne à prévenir
+		c.journal.Warn("relevés des tâches illisibles", "err", err)
+		c.sessions.Modifier(q.s.Empreinte, func(s *auth.Session) {
+			if s.Alerte == "" { // garder le refus d'un formulaire
+				s.Alerte = texteRetour(q, texteRelevesIllisibles)
+			}
+		})
+	}
+	return nil, false
+}
+
 // donneesTaches : tâches suivies et détectées ; machine non vide : seulement
 // celles de cette machine (page de la machine).
 func (c *Console) donneesTaches(q *req, machine string) donneesTaches {
 	ctx := q.r.Context()
 	d := donneesTaches{Base: "https://" + q.r.Host}
-	det := taches.Detectees(func(expr string) ([]alertes.Echantillon, error) { return c.instant(ctx, expr, q.t) })
+	det, lus := c.relevesTaches(q)
+	d.relevesIllisibles = !lus
 	ts, err := taches.Lister(ctx, c.db)
 	if err != nil {
 		c.flash(q, "", err.Error())

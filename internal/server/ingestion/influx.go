@@ -198,12 +198,17 @@ func (d *decodeurInflux) ligne(b []byte) (bool, error) {
 			return false, nil // même tag deux fois (après nettoyage du nom)
 		}
 	}
+	// Début du nom, nettoyé une seule fois par ligne. La longueur du nom est
+	// vérifiée avant de le former : sinon une mesure de 2 Mio était recopiée
+	// pour chaque champ, même ignoré (des minutes de calcul par requête).
+	prefixe := nomPrometheus(nomMesure+"_", true)
 	for _, c := range valeurs {
-		nom := nomPrometheus(nomMesure+"_"+c.nom, true)
 		// Plafond par série : tags + « __name__ » et le nom de la métrique.
-		if nom == "" || len(nom) > d.lim.MaxValeur || d.lim.etiquettesTropGrosses(octets+len("__name__")+len(nom)) {
+		n := len(prefixe) + len(c.nom)
+		if n > d.lim.MaxValeur || d.lim.etiquettesTropGrosses(octets+len("__name__")+n) {
 			continue
 		}
+		nom := nomPrometheus(prefixe+c.nom, true) // longueur n : prefixe ne commence pas par un chiffre
 		var cle strings.Builder
 		cle.WriteString(nom)
 		for _, e := range etiquettes {

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"mirador-stack/internal/server/entrants"
+	"mirador-stack/internal/server/ingestion"
 	"mirador-stack/internal/server/web"
 )
 
@@ -114,11 +116,16 @@ func (c *Console) servirHook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	avant, _ := entrants.Alertes(ctx, c.db, c.nomsDuParc(ctx))
-	effets, change, err := entrants.Appliquer(ctx, c.db, wh, ms, t)
+	effets, change, err := entrants.Appliquer(ctx, c.db, wh, ms, t, func() bool {
+		return c.hooksOuvertures.Prendre(ingestion.CleMachine(wh.ID), 1, t)
+	})
 	if err != nil {
 		c.journal.Error("webhook entrant", "webhook", wh.Nom, "erreur", err)
 		http.Error(w, "erreur du serveur", http.StatusInternalServerError)
 		return
+	}
+	if slices.Contains(effets, entrants.EffetSouvent) && c.hooksAudit.noter("w:"+strconv.FormatInt(wh.ID, 10), t) {
+		c.journal.Warn("webhook entrant : trop d'alertes en peu de temps, nouvelles refusées", "webhook", wh.Nom)
 	}
 	if change {
 		c.ecrireAlertesEntrantes(ctx, avant, t)
@@ -331,6 +338,9 @@ func (c *Console) postWebhook(q *req) {
 		w.ID, w.Format = id, avant.Format
 		if err = entrants.Modifier(ctx, c.db, w, q.t); err == nil {
 			msg = "webhook modifié"
+			if w.Actif != avant.Actif {
+				c.hooksOuvertures.Oublier(ingestion.CleMachine(id))
+			}
 			if !w.Actif && avant.Ouvertes > 0 {
 				msg = "webhook désactivé : ses alertes se terminent"
 			}
@@ -343,6 +353,7 @@ func (c *Console) postWebhook(q *req) {
 		}
 		var jeton string
 		if jeton, err = entrants.NouveauJeton(ctx, c.db, id); err == nil {
+			c.hooksOuvertures.Oublier(ingestion.CleMachine(id))
 			_ = Auditer(ctx, c.db, q.qui(), "webhook_entrant_jeton", avant.Nom, "", "", q.ip.String(), q.t)
 			c.flash(q, "nouveau jeton : l'ancien est refusé ; copiez l'adresse maintenant", "")
 			c.rendreWebhook(q, id, jeton)
@@ -353,6 +364,7 @@ func (c *Console) postWebhook(q *req) {
 			break
 		}
 		if err = entrants.Supprimer(ctx, c.db, id); err == nil {
+			c.hooksOuvertures.Oublier(ingestion.CleMachine(id))
 			_ = Auditer(ctx, c.db, q.qui(), "webhook_entrant_supprime", avant.Nom, "", "", q.ip.String(), q.t)
 			c.ecrireAlertesEntrantes(ctx, nil, q.t)
 			c.retour(q, "/integrations", nil, q.Tf("webhook « %s » supprimé : ses alertes se terminent", avant.Nom))

@@ -107,6 +107,10 @@ func (c *Console) texteRapportSauv(ctx context.Context, t time.Time) string {
 		}
 		b.WriteString(s + "\n")
 	}
+	if d.relevesIllisibles { // sans page ni session : dit ici
+		tout = false
+		b.WriteString("⚠️ " + i18n.T(l, texteRelevesIllisibles) + "\n")
+	}
 	// Base du serveur mirador : seulement si elle pose question.
 	if d.ServeurQuand == "" || len(d.ServeurNote) > 1 && d.ServeurNote[1] != "chaque jour" {
 		tout = false

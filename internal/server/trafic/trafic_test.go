@@ -162,6 +162,7 @@ func TestReception(t *testing.T) {
 		"champ inconnu":       []byte(`{"debut":60,"duree":60,"exportateur":"opnsense","lignes":[],"pirate":1}`),
 		"début non multiple":  []byte(fmt.Sprintf(`{"debut":%d,"duree":60,"exportateur":"opnsense","lignes":[]}`, debut.Unix()+7)),
 		"adresse publique":    resume(debut, "opnsense", lan("8.8.8.8", 1, 1)),
+		"zone IPv6 longue":    resume(debut, "opnsense", lan("fd00::1%"+strings.Repeat("z", 60_000), 1, 1)),
 		"service invalide":    resume(debut, "opnsense", service("http", 1, 1)),
 		"trop vieille (25 h)": resume(b.now.Add(-25*time.Hour), "opnsense", lan("192.168.1.20", 1, 1)),
 		"futur (+5 min)":      resume(b.now.Add(5*time.Minute), "opnsense", lan("192.168.1.20", 1, 1)),
@@ -261,6 +262,75 @@ func TestHeures(t *testing.T) {
 	}
 	if !bl.Debut.Equal(b.now.Add(-7*24*time.Hour).Truncate(time.Hour)) || !bl.Fin.Equal(b.now) {
 		t.Errorf("période lue : %v → %v", bl.Debut, bl.Fin)
+	}
+}
+
+// Adresses trop longues rangées avant leur refus : retirées des deux tables,
+// pour tous les exportateurs et toutes les heures ; les vraies lignes restent.
+func TestRetirerAdressesLongues(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	_, col := b.machine("collecteur-lan", "collecteur")
+	ids := []int64{b.equipement("opnsense", col, ""), b.equipement("fw-bureau", col, "")}
+	h := b.now.Truncate(time.Hour).Add(-10 * time.Hour).Unix()
+	const max45 = "0000:0000:0000:0000:0000:ffff:192.168.100.200"
+	z := strings.Repeat("z", 5000)
+	lignes := []struct {
+		genre      int
+		cle, local string
+	}{
+		{GenreLAN, "fd00::1%" + z, ""},
+		{GenreLAN, "fd00::1%\x00" + z, ""}, // length() s'arrêterait à l'octet nul
+		{GenreInternet, "93.184.216.34", "fd00::1%" + z},
+		// Ces trois-là restent.
+		{GenreLAN, max45, ""},
+		{GenreInternet, "93.184.216.35", max45},
+		{GenreService, "tcp/443", ""},
+	}
+	compter := func(cond string) (n int) {
+		t.Helper()
+		if err := b.db.QueryRow(`SELECT (SELECT count(*) FROM trafic_minute WHERE ` + cond + `) + (SELECT count(*) FROM trafic_heure WHERE ` + cond + `)`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	fenetres := 0
+	for _, id := range ids {
+		for _, k := range []int64{0, 1, 2, 7} { // heures qui se suivent, puis un trou
+			for table, debuts := range map[string][]int64{"trafic_minute": {h + k*3600, h + k*3600 + 3540}, "trafic_heure": {h + k*3600}} {
+				for _, d := range debuts {
+					fenetres++
+					for _, l := range lignes {
+						if _, err := b.db.Exec(`INSERT INTO `+table+` VALUES (?, ?, ?, ?, ?, 1, 1)`, id, d, l.genre, l.cle, l.local); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+			}
+		}
+	}
+	const longues = `octet_length(cle) > 45 OR octet_length(local) > 45`
+	if n := compter(longues); n != 3*fenetres {
+		t.Fatalf("%d lignes trop longues rangées (%d attendues)", n, 3*fenetres)
+	}
+	n, err := b.mag.RetirerAdressesLongues(ctx)
+	if err != nil || n != int64(3*fenetres) {
+		t.Errorf("%d lignes retirées (%d attendues), erreur %v", n, 3*fenetres, err)
+	}
+	if n, reste := compter(longues), compter("1"); n != 0 || reste != 3*fenetres {
+		t.Errorf("restent %d lignes trop longues (0 attendue), %d lignes en tout (%d attendues)", n, reste, 3*fenetres)
+	}
+	// Une heure refaite ensuite ne ramène rien de long.
+	r := &protocole.TraficResume{Debut: h + 60, Duree: 60, Exportateur: "opnsense", Lignes: []protocole.TraficLigne{lan("192.168.1.20", 5, 5)}}
+	if err := b.mag.Enregistrer(ctx, ids[0], r); err != nil {
+		t.Fatal(err)
+	}
+	if n := compter(longues); n != 0 {
+		t.Errorf("heure refaite : %d lignes trop longues", n)
+	}
+	// Second passage : rien à retirer.
+	if n, err := b.mag.RetirerAdressesLongues(ctx); n != 0 || err != nil {
+		t.Errorf("second passage : %d lignes retirées, erreur %v", n, err)
 	}
 }
 

@@ -151,6 +151,7 @@ type Ingestion struct {
 	places, legeres, telech *Places // décodage, petites requêtes, binaires (SPEC § 141)
 
 	parIP, echecsIP, parMachine, lignes *Limiteur
+	points, octetsLogs                  budget // SPEC § 303
 	// revoques : refus des tokens connus mais révoqués (ou machine non
 	// approuvée), par IP : budget à part de echecsIP (revue du 29/11, A6).
 	revoques *Limiteur
@@ -202,6 +203,10 @@ func Nouvelle(opt Options) *Ingestion {
 		revoques:   NouveauLimiteur(opt.EchecsIP, 10, maxCles),
 		parMachine: NouveauLimiteur(opt.RequetesMachine, opt.RequetesMachine*10, maxCles),
 		lignes:     NouveauLimiteur(lm/60, lm, maxCles),
+		points: budget{agent: NouveauLimiteur(pointsSecondeAgent, pointsReserveAgent, maxCles),
+			collecteur: NouveauLimiteur(pointsSecondeCollecteur, pointsReserveCollecteur, maxCles)},
+		octetsLogs: budget{agent: NouveauLimiteur(lm/60*octetsParLigne, octetsReserveLogs, maxCles),
+			collecteur: NouveauLimiteur(lm/60*octetsParLigne*logsCollecteurFois, octetsReserveLogs, maxCles)},
 		decalages:  make(map[int64]time.Duration),
 		recues:     make(map[int64]int64),
 		recuesNom:  make(map[string]int64),
@@ -314,7 +319,8 @@ func (g *Ingestion) Boucle(ctx context.Context) {
 			}
 			maintenant := g.opt.Maintenant()
 			g.quotas.Nettoyer(maintenant)
-			for _, l := range []*Limiteur{g.parIP, g.echecsIP, g.revoques, g.parMachine, g.lignes} {
+			for _, l := range []*Limiteur{g.parIP, g.echecsIP, g.revoques, g.parMachine, g.lignes,
+				g.points.agent, g.points.collecteur, g.octetsLogs.agent, g.octetsLogs.collecteur} {
 				l.Nettoyer(maintenant)
 			}
 			g.nettoyerRefusJournal(maintenant)
@@ -771,6 +777,17 @@ func (g *Ingestion) metriques(w http.ResponseWriter, r *http.Request) {
 // au serveur refusés, nom (et site, type, groupe)
 // imposés, quotas, écriture, puis 204.
 func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, series []stockage.Serie, dec Decision, d time.Duration, maintenant time.Time) {
+	recus := 0
+	for i := range series {
+		recus += len(series[i].Points)
+	}
+	cle := CleMachine(m.ID)
+	if b := g.points.de(m); recus > 0 && !b.Prendre(cle, float64(recus), maintenant) {
+		// Budget de points vide (SPEC § 303) : 429, l'agent garde le lot.
+		g.avertirQuota(m, "budget de points de métriques dépassé", recus)
+		g.refuser(w, http.StatusTooManyRequests, "quota de points dépassé", min(b.Attente(cle), attenteBudgetMax))
+		return
+	}
 	limiteFutur := maintenant.Add(g.opt.Horloge.Maximum).UnixMilli()
 	var eqs map[string]Equipement
 	if m.Type == "collecteur" {
@@ -838,7 +855,8 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 		g.avertirQuota(m, "séries au nom réservé au serveur refusées (mirador_*)", reserves)
 	}
 	series = sansSeriesVides(series)
-	series, refusees := g.quotas.FiltrerDe(m.ID, m.Type == "collecteur", series, maintenant)
+	series, refusees, serres := g.quotas.filtrer(m.ID, m.Type == "collecteur", series, maintenant)
+	points -= serres
 	g.Compteurs.PointsAnciens.Add(uint64(anciens)) // #nosec G115 -- compteur ≥ 0
 	g.Compteurs.PointsFuturs.Add(uint64(futurs))   // #nosec G115 -- compteur ≥ 0
 	if futurs+anciens > 0 {
@@ -847,6 +865,9 @@ func (g *Ingestion) ranger(w http.ResponseWriter, r *http.Request, m Machine, se
 	g.Compteurs.SeriesRefusees.Add(uint64(refusees)) // #nosec G115 -- compteur ≥ 0
 	if refusees > 0 {
 		g.avertirQuota(m, "séries refusées (quota ou cardinalité)", refusees)
+	}
+	if serres > 0 {
+		g.avertirQuota(m, "points écartés : plus d'un par seconde pour une même série", serres)
 	}
 	if len(series) > 0 {
 		if err := g.opt.Metriques.Ecrire(r.Context(), series); err != nil {
@@ -928,6 +949,14 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 		g.refuser(w, http.StatusTooManyRequests, "quota de logs dépassé", g.lignes.Attente(cle))
 		return
 	}
+	// Budget de texte (SPEC § 303) : le stockage est partagé, une seule
+	// machine ne doit pas pousser dehors les logs des autres.
+	if b, n := g.octetsLogs.de(m), octetsLignes(lignes); n > 0 && !b.Prendre(cle, float64(n), maintenant) {
+		g.Compteurs.LignesRefusees.Add(uint64(len(lignes)))
+		g.avertirQuota(m, "budget de texte de logs dépassé (octets)", n)
+		g.refuser(w, http.StatusTooManyRequests, "quota de logs dépassé", min(b.Attente(cle), attenteBudgetMax))
+		return
+	}
 	limiteFutur := maintenant.Add(g.opt.Horloge.Maximum).UnixMilli()
 	var eqs map[string]Equipement
 	if m.Type == "collecteur" {
@@ -968,6 +997,10 @@ func (g *Ingestion) logs(w http.ResponseWriter, r *http.Request) {
 	g.compterLignes(lignes)
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// attenteBudgetMax : attente conseillée au plus (secondes) quand un budget
+// est vide.
+const attenteBudgetMax = 60
 
 // maxHotesCompteurs : au-delà, les hôtes nouveaux comptent dans « autres »
 // (un collecteur mal réglé ne peut pas faire grossir la mémoire).

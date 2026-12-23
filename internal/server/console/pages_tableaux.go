@@ -40,6 +40,7 @@ type entreeRequete struct {
 	ech    []alertes.Echantillon
 	err    error
 	expire time.Time
+	parc   bool // lu par instantParc (sans la limite de 2 000 séries)
 }
 
 const (
@@ -49,6 +50,16 @@ const (
 
 // instant : requête instantanée (avec cache).
 func (c *Console) instant(ctx context.Context, expr string, t time.Time) ([]alertes.Echantillon, error) {
+	return c.lireInstant(ctx, expr, t, false)
+}
+
+// instantParc : comme instant, sans la limite de 2 000 séries
+// (alertes.Lecteur.InstantParc). Expression écrite dans le code seulement.
+func (c *Console) instantParc(ctx context.Context, expr string, t time.Time) ([]alertes.Echantillon, error) {
+	return c.lireInstant(ctx, expr, t, true)
+}
+
+func (c *Console) lireInstant(ctx context.Context, expr string, t time.Time, parc bool) ([]alertes.Echantillon, error) {
 	if c.lecteur == nil {
 		return nil, errors.New("métriques indisponibles")
 	}
@@ -69,10 +80,16 @@ func (c *Console) instant(ctx context.Context, expr string, t time.Time) ([]aler
 	c.cache.mu.Unlock()
 	// Expiration sur l'horloge réelle, pas sur t (une heure passée donnait
 	// une entrée déjà expirée, ou valable bien trop longtemps).
-	if ok && maintenant.Before(e.expire) {
+	// La même expression saisie (limitée) et lue pour le parc (sans limite)
+	// ne partagent ni leur résultat ni leur erreur.
+	if ok && e.parc == parc && maintenant.Before(e.expire) {
 		return e.ech, e.err
 	}
-	ech, err := c.lecteur.Instant(ctx, expr, t)
+	lire := c.lecteur.Instant
+	if parc {
+		lire = c.lecteur.InstantParc
+	}
+	ech, err := lire(ctx, expr, t)
 	// Requête annulée (page quittée ou rechargée pendant le calcul) : jamais
 	// gardée en cache, sinon les pages suivantes, d'autres personnes
 	// comprises, affichaient « Context canceled » (retour du 20/11).
@@ -83,7 +100,7 @@ func (c *Console) instant(ctx context.Context, expr string, t time.Time) ([]aler
 	if len(c.cache.tout) >= cacheRequetesMax {
 		c.cache.tout = map[string]entreeRequete{}
 	}
-	c.cache.tout[cle] = entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete)}
+	c.cache.tout[cle] = entreeRequete{ech: ech, err: err, expire: maintenant.Add(dureeCacheRequete), parc: parc}
 	c.cache.mu.Unlock()
 	return ech, err
 }

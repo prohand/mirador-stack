@@ -4,6 +4,7 @@ package taches
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -105,7 +106,7 @@ func TestPingEtSeries(t *testing.T) {
 	if err := Suivre(ctx, db, Tache{Nom: "certbot", Source: "systemd", Machine: "web1", Marge: time.Hour, Gravite: "warning"}, m); err == nil {
 		t.Fatal("suivie deux fois")
 	}
-	det := Detectees(func(expr string) ([]alertes.Echantillon, error) {
+	det, err := Detectees(func(expr string) ([]alertes.Echantillon, error) {
 		l := labels.FromStrings("instance", "web1", "source", "systemd", "tache", "certbot")
 		switch expr {
 		case "mirador_tache_fin_timestamp_seconds":
@@ -115,10 +116,38 @@ func TestPingEtSeries(t *testing.T) {
 		}
 		return nil, nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ts, _ = Lister(ctx, db)
 	for _, x := range AvecReleves(ts, det) {
 		if x.Source == "systemd" && Echeance(x, x.Releve).Unix() != m.Add(13*time.Hour).Unix() {
 			t.Fatalf("échéance d'un timer : %v", Echeance(x, x.Releve))
+		}
+	}
+}
+
+// Une lecture en échec, quel que soit le nom : erreur et aucun résultat
+// (avant, le champ restait à zéro : « réussie », ou jamais en retard).
+func TestDetecteesLectureEnEchec(t *testing.T) {
+	var noms []string
+	lire := func(refuse string) Lire {
+		return func(expr string) ([]alertes.Echantillon, error) {
+			if expr == refuse {
+				return nil, errors.New("trop de séries")
+			}
+			if refuse == "" {
+				noms = append(noms, expr)
+			}
+			return []alertes.Echantillon{{Etiquettes: labels.FromStrings("instance", "web1", "source", "systemd", "tache", "certbot"), Valeur: 1}}, nil
+		}
+	}
+	if det, err := Detectees(lire("")); err != nil || len(det) != 1 || len(noms) < 10 {
+		t.Fatalf("sans échec : %d tâche(s), %d lectures, %v", len(det), len(noms), err)
+	}
+	for _, nom := range noms {
+		if det, err := Detectees(lire(nom)); err == nil || det != nil {
+			t.Errorf("%s illisible : %d tâche(s), erreur %v", nom, len(det), err)
 		}
 	}
 }
@@ -140,7 +169,7 @@ func TestSauvegardeProxmox(t *testing.T) {
 	et := func(kv ...string) labels.Labels {
 		return labels.FromStrings(append(append([]string{}, base0...), kv...)...)
 	}
-	det := Detectees(func(expr string) ([]alertes.Echantillon, error) {
+	det, err := Detectees(func(expr string) ([]alertes.Echantillon, error) {
 		switch expr {
 		case "mirador_tache_fin_timestamp_seconds":
 			return []alertes.Echantillon{{Etiquettes: et(), Valeur: float64(m.Add(-10 * time.Hour).Unix())}}, nil
@@ -161,6 +190,9 @@ func TestSauvegardeProxmox(t *testing.T) {
 		}
 		return nil, nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	d := det[CleAgent("pbs1", "pve", "vzdump")]
 	if d == nil || d.Releve.Stockage != "pbs-maison" || d.Releve.Planning != "02:00" || len(d.Releve.VMs) != 3 ||
 		d.Releve.VMs[0].ID != "104" || d.Releve.VMs[0].Message == "" || d.Releve.VMs[1].Octets != 4<<30 {

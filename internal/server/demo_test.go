@@ -559,7 +559,7 @@ func TestDemoInterface(t *testing.T) {
 			`{"heartbeat":{"status":0,"msg":"timeout of 48000ms exceeded"},"monitor":{"id":4,"name":"nas · HTTPS"},"msg":"[nas · HTTPS] [🔴 Down] timeout"}`,
 		} {
 			if ms, err := entrants.Decoder(entrants.FormatUptimeKuma, []byte(corps)); err == nil {
-				_, _, _ = entrants.Appliquer(ctx, s.db, w, ms, now.Add(time.Duration(i-2)*20*time.Minute))
+				_, _, _ = entrants.Appliquer(ctx, s.db, w, ms, now.Add(time.Duration(i-2)*20*time.Minute), nil)
 			}
 		}
 	}

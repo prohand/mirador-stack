@@ -4506,6 +4506,26 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
   adaptée aux mesures, seuil « lente » réel de la sonde.
 - Une seule lecture, comme avant ; rien côté agent. Demande un nouveau serveur.
 
+## Entrées des agents mieux bornées (SPEC § 302) **[Validé le 23/12]**
+
+- 12 corrections du serveur, une par commit : alertes, notifications, flux
+  bloqués, trafic, liste de blocage, commandes à copier, InfluxDB, quotas,
+  tâches et sauvegardes, changements, logs.
+- Usage normal inchangé. Aucune migration de la base, aucun réglage nouveau.
+- RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour
+  (carte « Santé de mirador »), à comparer aux chiffres d'avant.
+- Demande un nouveau serveur ; mise à jour des agents pas obligatoire.
+
+## Budgets par machine et liste de blocage confirmée (SPEC § 303) **[Validé le 23/12]**
+
+- Logs, points de métriques, sites web et alertes de webhook : un budget large
+  par machine ou par webhook. Une machine qui déborde est freinée, pas les autres.
+- Liste de blocage : les adresses sont proposées, un administrateur confirme.
+  **Après la mise à jour, si elle est déjà publiée : confirmer les adresses** (Flux
+  bloqués › Mon réseau), ou cocher « Publier sans confirmation ».
+- Aucune migration de la base. RAM, CPU et disque : à mesurer sur le vrai serveur.
+- Demande un nouveau serveur ; mise à jour des agents pas obligatoire.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

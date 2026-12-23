@@ -36,6 +36,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 
 	"mirador-stack/internal/server/alertes"
+	"mirador-stack/internal/server/entrants"
 	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/fluxbloques"
 	"mirador-stack/internal/server/geoip"
@@ -148,6 +149,8 @@ type Console struct {
 	// webhook (SPEC § 256) ; hooksAudit : refus notés dans l'audit.
 	hooks      limitePing
 	hooksAudit auditRefus
+	// hooksOuvertures : alertes ouvertes par webhook (SPEC § 303).
+	hooksOuvertures *ingestion.Limiteur
 	// integ : dernier calcul de fond des intégrations (SPEC § 256).
 	integ cacheIntegrations
 	// Liste de blocage (27/11) : lectures limitées, liste gardée 10 min.
@@ -222,7 +225,8 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	}
 	c := &Console{opt: opt, db: opt.DB, journal: opt.Journal, sessions: auth.NouveauMagasin(), verrous: auth.NouveauxVerrous(),
 		comptes: map[int64]compteCache{}, cache: cacheRequetes{tout: map[string]entreeRequete{}},
-		recherches: make(chan struct{}, 2)}
+		recherches:      make(chan struct{}, 2),
+		hooksOuvertures: ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
 	if opt.Postier != nil {
 		c.prevenir = opt.Postier.Prevenir
 		c.informer = opt.Postier.Informer
