@@ -175,11 +175,19 @@ type Masqueur struct {
 // partie qui correspond.
 func NewMasqueur(noms []string, perso []string) (*Masqueur, error) {
 	m := &Masqueur{}
+	vus := map[string]bool{}
 	for _, n := range noms {
+		if vus[n] {
+			continue // répété : ne masque rien de plus
+		}
 		mod, ok := modeles[n]
 		if !ok {
+			if len(n) > 60 { // le nom peut venir d'un formulaire
+				n = strings.ToValidUTF8(n[:60], "") + "…"
+			}
 			return nil, fmt.Errorf("modèle de masquage inconnu %q (%s)", n, strings.Join(ModelesDisponibles(), ", "))
 		}
+		vus[n] = true
 		m.regles = append(m.regles, mod...)
 	}
 	if len(perso) > MaxPerso {
@@ -237,7 +245,10 @@ func (m *Masqueur) Masquer(ligne string) string {
 			}
 		}
 		if nouvelle, change := r.remplacer(ligne); change {
-			ligne = nouvelle
+			// Une expression qui correspond à un texte vide ajoute « *** »
+			// entre chaque lettre : bornée à chaque règle, sinon la ligne
+			// quadruple à chacune (SPEC § 305).
+			ligne = coupePropre(nouvelle, 2*tailleMaxLigneMasquee)
 			minuscule = nil // à recalculer pour les règles suivantes
 		}
 	}
@@ -245,6 +256,17 @@ func (m *Masqueur) Masquer(ligne string) string {
 		m.Masquees.Add(1)
 	}
 	return ligne
+}
+
+// coupePropre : max octets au plus, sans couper une lettre accentuée.
+func coupePropre(s string, max int) string {
+	if len(s) <= max {
+		return s
+	}
+	for max > 0 && !utf8.RuneStart(s[max]) {
+		max--
+	}
+	return s[:max]
 }
 
 // remplacer masque ce que la règle trouve dans la ligne. L'expression n'est

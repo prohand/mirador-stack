@@ -4535,6 +4535,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
 - Demande un nouveau serveur ; mise à jour des agents pas obligatoire.
 
+## Logs et essai du masquage : mémoire bornée (SPEC § 305) **[À valider]**
+
+- Recherche, export et mode direct bornés en octets, pas seulement en lignes.
+  Les lignes les plus récentes sont gardées ; un export coupé le dit.
+- Pages de logs : 4 à la fois par compte ; export : 1 par compte, 3 en tout.
+- RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
+- Demande un nouveau serveur. L'agent est un peu changé aussi (masquage), sa mise
+  à jour n'est pas pressée.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

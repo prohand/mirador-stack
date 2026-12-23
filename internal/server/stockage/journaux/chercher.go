@@ -36,9 +36,11 @@ type Requete struct {
 // Resultat : lignes les plus récentes d'abord.
 type Resultat struct {
 	Lignes      []stockage.Ligne
-	BlocsLus    int  // blocs décompressés
-	BlocsSautes int  // blocs écartés par l'index ou le filtre de Bloom
-	Tronque     bool // limite de lignes, de blocs ou de durée atteinte : il peut y en avoir d'autres
+	BlocsLus    int   // blocs décompressés
+	BlocsSautes int   // blocs écartés par l'index ou le filtre de Bloom
+	Tronque     bool  // limite de lignes, d'octets, de blocs ou de durée atteinte : il peut y en avoir d'autres
+	TropLourd   bool  // coupé par LimitesRecherche.MaxOctets (Tronque est vrai aussi)
+	plancher    int64 // heure de la plus ancienne ligne gardée à la dernière coupure en octets
 }
 
 // LimitesRecherche : protection du serveur (brief : « limites de durée et de
@@ -46,6 +48,7 @@ type Resultat struct {
 type LimitesRecherche struct {
 	MaxPeriode   time.Duration // écart Fin - Debut
 	MaxLignes    int           // plafond de Requete.Limite
+	MaxOctets    int           // mémoire des lignes gardées (0 : pas de limite ; une ligne au moins est rendue)
 	MaxBlocs     int           // blocs décompressés par recherche
 	Duree        time.Duration // temps de calcul
 	Travailleurs int           // décompressions en parallèle
@@ -53,7 +56,7 @@ type LimitesRecherche struct {
 
 // LimitesRechercheDefaut : VPS de 2 cœurs ; une journée du parc ≈ 1 000 blocs.
 func LimitesRechercheDefaut() LimitesRecherche {
-	return LimitesRecherche{MaxPeriode: 31 * 24 * time.Hour, MaxLignes: 10_000, MaxBlocs: 20_000,
+	return LimitesRecherche{MaxPeriode: 31 * 24 * time.Hour, MaxLignes: 10_000, MaxOctets: 32 << 20, MaxBlocs: 20_000,
 		Duree: 10 * time.Second, Travailleurs: 2}
 }
 
@@ -127,7 +130,7 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 		}
 		// Limite atteinte : les blocs restants (plus anciens) ne peuvent plus
 		// donner de ligne plus récente que la dernière gardée.
-		if len(res.Lignes) >= r.Limite {
+		if len(res.Lignes) >= r.Limite || garderOctets(&res, lim.MaxOctets) {
 			garderPlusRecentes(&res.Lignes, r.Limite)
 			if candidats[debut].b.tmax < res.Lignes[len(res.Lignes)-1].T {
 				res.Tronque = true
@@ -173,7 +176,55 @@ func (m *Moteur) Chercher(ctx context.Context, r Requete, lim LimitesRecherche) 
 		res.Tronque = true
 	}
 	garderPlusRecentes(&res.Lignes, r.Limite)
+	garderOctets(&res, lim.MaxOctets)
 	return res, nil
+}
+
+// placeLigne : mémoire d'une ligne en plus de son texte (table des champs,
+// en-têtes des chaînes), estimée largement.
+const placeLigne = 400
+
+func octetsLigne(l *stockage.Ligne) int {
+	n := placeLigne + len(l.Msg)
+	for k, v := range l.Champs {
+		n += len(k) + len(v)
+	}
+	return n
+}
+
+// garderOctets (SPEC § 305) : les lignes les plus récentes qui tiennent dans
+// max octets (une au moins). Un message peut faire 64 Kio : la limite en
+// lignes ne suffit pas à borner la mémoire. Rend vrai si des lignes ont été
+// retirées, à ce passage ou à un précédent.
+func garderOctets(res *Resultat, max int) bool {
+	if max <= 0 {
+		return false
+	}
+	if res.TropLourd {
+		// Lignes plus anciennes que celles déjà retirées : pas gardées,
+		// sinon le résultat aurait un trou.
+		res.Lignes = slices.DeleteFunc(res.Lignes, func(l stockage.Ligne) bool { return l.T < res.plancher })
+	}
+	total := 0
+	for i := range res.Lignes {
+		total += octetsLigne(&res.Lignes[i])
+	}
+	if total <= max {
+		return res.TropLourd
+	}
+	garderPlusRecentes(&res.Lignes, len(res.Lignes)) // rangées
+	n := 0
+	for total = 0; n < len(res.Lignes); n++ {
+		total += octetsLigne(&res.Lignes[n])
+		if total > max && n > 0 {
+			break
+		}
+	}
+	if n < len(res.Lignes) {
+		garderPlusRecentes(&res.Lignes, n)
+		res.Tronque, res.TropLourd, res.plancher = true, true, res.Lignes[n-1].T
+	}
+	return res.TropLourd
 }
 
 // candidats : blocs (et lignes en attente) qui recoupent la période, du plus

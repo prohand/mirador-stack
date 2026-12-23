@@ -24,6 +24,10 @@ func Message(l Langue, s string) string {
 	return message(l, s, 0)
 }
 
+// longueurMaxModele : au-delà, un texte n'est plus comparé aux modèles. Le
+// plus long message de mirador (résumé d'alerte) fait 2 Kio au plus.
+const longueurMaxModele = 4096
+
 // message : profondeur limitée (une valeur d'un modèle peut être elle-même
 // un message connu : « sauvegarde : %w » → l'erreur qui suit est traduite
 // aussi).
@@ -34,10 +38,12 @@ func message(l Langue, s string, profondeur int) string {
 	if v, ok := catalogue()[s]; ok {
 		return v
 	}
-	ms := modelesCompiles()
-	if profondeur > 2 {
+	// Texte très long : ce n'est pas une phrase du catalogue, et les essais
+	// coûtent le carré de sa longueur (SPEC § 305).
+	if profondeur > 2 || len(s) > longueurMaxModele {
 		return s
 	}
+	ms := modelesCompiles()
 	for _, m := range ms.par[debut(s)] {
 		if v, ok := m.appliquer(s, profondeur); ok {
 			return v

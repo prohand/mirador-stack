@@ -205,8 +205,8 @@ func (c *Console) dernieresErreursConteneur(ctx context.Context, machine, nom st
 	}
 	ctx, fin := context.WithTimeout(ctx, 3*time.Second)
 	defer fin()
-	res, err := c.chercherLogs(ctx, journaux.Requete{Debut: t.Add(-6 * time.Hour).UnixMilli(), Fin: t.UnixMilli(),
-		Champs: map[string]string{"host": machine, "container": nom}, Limite: 300})
+	res, err := c.chercherLogsOctets(ctx, journaux.Requete{Debut: t.Add(-6 * time.Hour).UnixMilli(), Fin: t.UnixMilli(),
+		Champs: map[string]string{"host": machine, "container": nom}, Limite: 300}, 2<<20)
 	if err != nil {
 		return nil
 	}

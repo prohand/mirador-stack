@@ -21953,3 +21953,37 @@ maintenant partout où l'adresse est montrée ou envoyée.
   `TestTextesSansSecretAlerteReconnue`, `TestAdressesSansSecret`,
   `TestAdressesGroupeRetrouve`, `TestNettoyerAdresses`,
   `TestAdressesSansSecretLecture`.
+
+## 305. Logs et essai du masquage : mémoire bornée (revue du 23/12) **[À valider]**
+
+Une recherche de logs était bornée en nombre de lignes, pas en octets. Or un
+message peut faire 64 Kio.
+
+| Partie | Limite | En pratique |
+|---|---|---|
+| Recherche d'une page | 8 Mio de lignes gardées | 2 000 lignes de 4 Kio |
+| Export CSV ou texte | 16 Mio | 10 000 lignes de 1,6 Kio |
+| Mode direct | 1 Mio par envoi | 200 lignes de 5 Kio |
+| Commande `mirador-server logs` | 32 Mio | 10 000 lignes de 3,2 Kio |
+| Pages de logs et d'erreur de tâche | 4 à la fois par compte | une cinquième attend 5 s, puis « réessayer » |
+| Exports | 1 à la fois par compte, 3 pour le serveur | pareil |
+| Essai du masquage | 1 à la fois par compte ; résultat de 32 Kio au plus | une ligne fait 4 Kio |
+
+- **Rien n'est refusé parce que trop lourd** : les lignes les plus récentes sont
+  gardées et la page dit qu'il y en a d'autres. Un export coupé le dit sur sa
+  dernière ligne.
+- **La place est gardée jusqu'à la fin de l'envoi**, pas seulement pendant la
+  recherche : un lecteur lent ne cumule plus les résultats en mémoire.
+- **Places par compte** pour les pages : un compte ne peut pas bloquer la page
+  d'un autre.
+- **Adresse de la page Logs** : seuls les paramètres connus sont recopiés dans
+  les liens des lignes.
+- **Masquage** : une expression qui correspond à un texte vide (`x*`) ajoutait
+  `***` entre chaque lettre, à chaque règle. La ligne est maintenant bornée après
+  chaque règle, sur le serveur et sur l'agent.
+- **Coût** : une addition par ligne trouvée. RAM au pire plus basse qu'avant.
+- **Menaces** : compte en lecture, ou machine qui envoie de très longs messages,
+  pour remplir la mémoire du serveur.
+- **Tests** : `TestChercherOctets`, `TestGarderOctetsSansTrou`, `TestLogsLourds`, `TestPlacesCompte`,
+  `TestParametresLogs`, `TestEssaiMasquageBorne`, `TestMasquageBorne`,
+  `TestMessageTresLong`.

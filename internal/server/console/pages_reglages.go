@@ -53,7 +53,7 @@ func (c *Console) routesReglages() {
 	m.HandleFunc("POST /settings/sites", c.admin(c.postSites))
 	m.HandleFunc("GET /settings/agents", c.lecture(c.pageAgents))
 	m.HandleFunc("POST /settings/agents", c.admin(c.postAgents))
-	m.HandleFunc("POST /settings/agents/masking", c.lecture(c.postTestMasquage))
+	m.HandleFunc("POST /settings/agents/masking", c.lecture(avecPlace(c.placesMasquage, c.postTestMasquage)))
 	m.HandleFunc("GET /settings/interface", c.lecture(c.pageInterface))
 	m.HandleFunc("POST /settings/interface", c.admin(c.postInterface))
 	m.HandleFunc("GET "+cheminFonctions, c.lecture(c.pageFonctions))
@@ -1073,6 +1073,7 @@ func (c *Console) postAgents(q *req) {
 
 // postTestMasquage : « je colle une ligne, je vois le résultat » (brief), avec
 // le code de masquage de l'agent lui-même.
+// Un essai à la fois par compte (SPEC § 305).
 func (c *Console) postTestMasquage(q *req) {
 	f := champs{q}
 	d := c.donneesAgents(q, f.texte("portee"))

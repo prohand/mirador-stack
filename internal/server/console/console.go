@@ -172,7 +172,12 @@ type Console struct {
 
 	lecteur    *alertes.Lecteur // requêtes PromQL des pages (nil sans métriques)
 	recherches chan struct{}    // recherches de logs en cours (2 au plus)
-	oidc       etatOIDC         // connexion unique (SPEC § 177)
+	// Places par compte (SPEC § 305), gardées jusqu'à la fin de l'envoi.
+	placesPages    *placesCompte // pages de logs : 4 par compte
+	placesExport   *placesCompte // export des logs : 1 par compte
+	placesMasquage *placesCompte // essai du masquage : 1 par compte
+	exports        chan struct{} // exports de logs en cours, tous comptes (3 au plus)
+	oidc           etatOIDC      // connexion unique (SPEC § 177)
 
 	conservationAppliquee Conservation // dernier réglage donné aux moteurs de stockage
 	interfaceCourante     atomic.Pointer[ReglagesInterface]
@@ -226,6 +231,10 @@ func Nouvelle(ctx context.Context, opt Options) (*Console, error) {
 	c := &Console{opt: opt, db: opt.DB, journal: opt.Journal, sessions: auth.NouveauMagasin(), verrous: auth.NouveauxVerrous(),
 		comptes: map[int64]compteCache{}, cache: cacheRequetes{tout: map[string]entreeRequete{}},
 		recherches:      make(chan struct{}, 2),
+		placesPages:     nouvellesPlaces(4),
+		placesExport:    nouvellesPlaces(1),
+		placesMasquage:  nouvellesPlaces(1),
+		exports:         make(chan struct{}, 3),
 		hooksOuvertures: ingestion.NouveauLimiteur(entrants.OuverturesHeure/3600.0, entrants.OuverturesReserve, 10_000)}
 	if opt.Postier != nil {
 		c.prevenir = opt.Postier.Prevenir

@@ -9,7 +9,7 @@
 <form method="post" action="/logs/searches" class="pile">{{template "csrf" .CSRF}}<input type="hidden" name="action" value="ajouter"><input type="hidden" name="requete" value="{{$d.Requete}}">
 <label>{{t "Nom"}} <input name="nom" required maxlength="60" placeholder="{{t "SSH refusé"}}"></label><button>{{t "Enregistrer la recherche"}}</button></form></div></details>{{end}}
 <details class="logs-menu"><summary>{{t "Exporter"}} ▾</summary>
-<p class="pile"><a href="/logs/export?format=csv&amp;{{$d.Requete}}">{{t "CSV (tableur)"}}</a><a href="/logs/export?format=txt&amp;{{$d.Requete}}">{{t "Texte brut"}}</a><small class="aide">{{t "10 000 lignes au plus."}}</small></p></details>{{end}}
+<p class="pile"><a href="/logs/export?format=csv&amp;{{$d.Requete}}">{{t "CSV (tableur)"}}</a><a href="/logs/export?format=txt&amp;{{$d.Requete}}">{{t "Texte brut"}}</a><small class="aide">{{t "10 000 lignes ou 16 Mio au plus."}}</small></p></details>{{end}}
 </div></div>
 
 {{with $d.Autour}}
