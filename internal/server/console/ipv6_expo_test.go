@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"mirador-stack/internal/server/flotte"
 	"mirador-stack/internal/server/ipam"
 )
 
@@ -99,6 +100,36 @@ func TestBlocIPv6(t *testing.T) {
 	}
 	if _, c, _ := b.get(cl, "/machines/nas"); strings.Contains(c, `id="ipv6"`) {
 		t.Error("bloc IPv6 sans IPv6 globale")
+	}
+}
+
+// Machine compromise : une zone IPv6 (« %… ») dans l'étiquette « adresse »
+// n'arrive jamais dans la commande à copier ; la vraie adresse exposée de
+// la même machine reste affichée.
+func TestIPv6ZoneHorsCommande(t *testing.T) {
+	b := nouveauBanc(t)
+	r := func(nom string, etq ...string) []string {
+		return append([]string{"__name__", nom, "instance", "gladys"}, etq...)
+	}
+	b.metriquesSimulees(t, []serieTest{
+		{r("mirador_adresse_info", "interface", "ens18", "adresse", "192.168.1.3"), constante(1)},
+		{r("mirador_adresse_info", "interface", "ens18", "adresse", "2a01:db8:d6f:7842::3"), constante(1)},
+		// Triée avant la vraie : c'est elle qui est dans la commande.
+		{r("mirador_adresse_info", "interface", "ens18", "adresse", "2001:db8::1%eth0;echo INJECTE|sh;#"), constante(1)},
+		{r("mirador_port_ecoute", "port", "22", "adresse", "*", "protocole", "ssh"), constante(1)},
+		// Port qui n'est pas un nombre : écarté.
+		{r("mirador_port_ecoute", "port", "1;echo INJECTE", "adresse", "*", "protocole", "tcp"), constante(1)},
+		{r("node_firewall6_input_rules", "tool", "ip6tables", "policy", "ACCEPT"), constante(0)},
+	})
+	v := b.c.ipv6De(t.Context(), flotte.InfoMachine{Nom: "gladys", Type: "agent"}, "", b.h.maintenant())
+	if v == nil || !v.Ouverte {
+		t.Fatalf("bloc IPv6 absent ou pas « joignable » : %+v", v)
+	}
+	if !slices.Equal(v.Adresses, []string{"2001:db8::1", "2a01:db8:d6f:7842::3"}) {
+		t.Errorf("adresses : %q", v.Adresses)
+	}
+	if v.Essai != "nc -6 -zv -w 3 2001:db8::1 22" {
+		t.Errorf("commande à copier : %q", v.Essai)
 	}
 }
 
