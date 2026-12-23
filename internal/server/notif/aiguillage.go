@@ -412,6 +412,13 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 		}
 	}
 
+	// Conteneurs en boucle d'une même panne (SPEC § 220) : calculé hors
+	// verrou (le graphe n'est jamais modifié après sa lecture).
+	g.mu.Lock()
+	graphe := g.graphe
+	g.mu.Unlock()
+	reg := graphe.regrouper(tous)
+
 	g.mu.Lock()
 	// Les alertes actives rafraîchissent leur copie (valeur, résumé, numéro).
 	parEmpreinte := make(map[uint64]alertes.Alerte, len(actives))
@@ -422,7 +429,7 @@ func (g *Aiguilleur) Tour(ctx context.Context) {
 	// un seul groupe, donc un seul message.
 	g.sitesBas = g.sourdine.sitesInjoignables(actives)
 	g.prep = g.sourdine.Preparer(actives) // une fois par tour (SPEC § 141)
-	g.reg = g.graphe.regrouper(tous)      // conteneurs en boucle d'une même panne (SPEC § 220)
+	g.reg = reg
 	g.regrouperSites(g.sitesBas, t)
 	g.purgerDebuts(t)
 	enSourd := map[uint64]string{}

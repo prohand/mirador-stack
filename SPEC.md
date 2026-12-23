@@ -15760,6 +15760,11 @@ main (on perd la cause dans le message).
   conteneurs (ou une sonde) est en panne et porte l'alerte ; jamais une
   alerte d'une autre machine (les noms Compose sont cherchés sur la même
   machine), et l'alerte reste visible dans la liste.
+- De faux `depends_on` faits pour ralentir le calcul (étages de
+  dépendances, listes répétées) : chaque conteneur est calculé une fois
+  par tour, 20 000 pas au plus par machine et par tour, hors du verrou de
+  l'aiguillage. Au-delà, les conteneurs restants de cette machine gardent
+  leur propre alerte ; les autres machines ne changent pas.
 - La ligne d'erreur vient des logs déjà masqués par l'agent ; nettoyée
   (une ligne, sans caractère de contrôle), échappée selon le canal.
 - Aucune adresse réelle dans le code ni les tests (`lapi.example.org`).

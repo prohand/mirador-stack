@@ -246,6 +246,114 @@ func TestDependanceIllisible(t *testing.T) {
 	}
 }
 
+// regrouperVite : un tour où tous les conteneurs donnés sont en boucle.
+// Échoue s'il ne finit pas (sans fin, plus aucune alerte ne partirait).
+func regrouperVite(t *testing.T, infos []InfoConteneur, liens []LienConteneur) (*regroupement, map[cleConteneur]uint64) {
+	t.Helper()
+	t0 := time.Date(2026, 12, 14, 0, 15, 0, 0, time.UTC)
+	var enCours []alertes.Alerte
+	hash := map[cleConteneur]uint64{}
+	for i, x := range infos {
+		a := alerte(int64(i+1), "DockerConteneurEnBoucle", alertes.Avertissement, x.Machine, t0, "name", x.Nom)
+		enCours = append(enCours, a)
+		hash[cleConteneur{x.Machine, x.Nom}] = a.Etiquettes.Hash()
+	}
+	g := nouveauGraphe(DepConteneurs{Regroupement: true, Liens: liens}, infos, nil)
+	fini := make(chan *regroupement, 1)
+	go func() { fini <- g.regrouper(enCours) }()
+	select {
+	case r := <-fini:
+		return r, hash
+	case <-time.After(20 * time.Second):
+		t.Fatal("regroupement sans fin")
+		return nil, nil
+	}
+}
+
+// Dépendances en étages (40 étages de 2 conteneurs, chacun dépend des deux
+// du dessous) : 2^40 chemins, mais 80 conteneurs. Le tour finit, et seuls
+// les deux du dernier étage gardent leur alerte.
+func TestDependancesEnEtages(t *testing.T) {
+	const etages = 40
+	var infos []InfoConteneur
+	for e := 0; e < etages; e++ {
+		for i := 1; i <= 2; i++ {
+			x := InfoConteneur{Machine: "m", Nom: "p-s" + strconv.Itoa(e) + "-" + strconv.Itoa(i), Projet: "p", Service: "s" + strconv.Itoa(e)}
+			if e < etages-1 {
+				x.DependsOn = "s" + strconv.Itoa(e+1)
+			}
+			infos = append(infos, x)
+		}
+	}
+	r, hash := regrouperVite(t, infos, nil)
+	for _, x := range infos {
+		attendu := "impactée par s39, s39"
+		if x.DependsOn == "" {
+			attendu = ""
+		}
+		if got := r.raison(hash[cleConteneur{x.Machine, x.Nom}]); got != attendu {
+			t.Errorf("%s : %q, attendu %q", x.Nom, got, attendu)
+		}
+	}
+	if len(r.racine) != 2 {
+		t.Errorf("%d causes racines", len(r.racine))
+	}
+}
+
+// Trop de dépendances sur une machine : le tour finit, les conteneurs
+// au-delà de maxPasCauses gardent leur alerte, et les autres machines sont
+// regroupées comme avant.
+func TestTropDeDependances(t *testing.T) {
+	var infos []InfoConteneur
+	for i := 0; i < 1000; i++ {
+		n := strconv.Itoa(i)
+		infos = append(infos,
+			InfoConteneur{Machine: "a", Nom: "haut-" + n, Projet: "p", Service: "h", DependsOn: "b" + strings.Repeat(",b", i%500)},
+			InfoConteneur{Machine: "a", Nom: "bas-" + n, Projet: "p", Service: "b"})
+	}
+	infos = append(infos, conteneursMail("crowdsec")...)
+	r, hash := regrouperVite(t, infos, nil)
+	pas, seuls := 0, 0
+	for _, x := range infos[:2000] {
+		raison := r.raison(hash[cleConteneur{x.Machine, x.Nom}])
+		switch {
+		case x.Service == "b" && raison != "":
+			t.Fatalf("%s : une cause doit garder son alerte", x.Nom)
+		case x.Service == "h" && raison == "":
+			seuls++
+		case x.Service == "h":
+			pas += strings.Count(raison, ",") + 1
+		}
+	}
+	if seuls == 0 || pas > maxPasCauses {
+		t.Errorf("calcul non borné : %d conteneurs non regroupés, %d causes lues", seuls, pas)
+	}
+	if got := r.raison(hash[cleConteneur{"mail", ctBouncer}]); got != "impactée par crowdsec" {
+		t.Errorf("autre machine : %q", got)
+	}
+}
+
+// Une boucle de dépendances atteinte par plusieurs chemins : tous ceux qui
+// y mènent gardent leur alerte, quel que soit l'ordre du calcul ; les
+// autres conteneurs de la machine restent regroupés.
+func TestBoucleDeDependancesPartagee(t *testing.T) {
+	deps := map[string]string{"a": "b", "b": "c", "c": "b", "d": "c,f", "e": "f", "f": ""}
+	var infos []InfoConteneur
+	for s, d := range deps {
+		infos = append(infos, InfoConteneur{Machine: "m", Nom: s, Projet: "p", Service: s, DependsOn: d})
+	}
+	r, hash := regrouperVite(t, infos, nil)
+	for s := range deps {
+		attendu := ""
+		if s == "e" {
+			attendu = "impactée par f"
+		}
+		if got := r.raison(hash[cleConteneur{"m", s}]); got != attendu {
+			t.Errorf("%s : %q, attendu %q", s, got, attendu)
+		}
+	}
+}
+
 // TestAnalyserDepConteneurs : format des lignes écrites à la main.
 func TestAnalyserDepConteneurs(t *testing.T) {
 	d, err := AnalyserDepConteneurs("# commentaire\nregroupement: oui\n\nmail/cs-firewall-bouncer -> mail/crowdsec\n" +
