@@ -21846,3 +21846,34 @@ graphe ».
   contrôle d'accès, CSP inchangée.
 - **Tests** : `TestFicheSondeCourbeInteractive` (données, seuil réglé, essais
   espacés) ; survol, zoom et retour essayés dans un navigateur.
+
+## 302. Entrées des agents mieux bornées (revue du 23/12) **[À valider]**
+
+Relecture du serveur. But : un agent dont le jeton est volé ne doit pas pouvoir
+gêner le reste du parc. Douze points corrigés :
+
+| Partie | Avant | Maintenant |
+|---|---|---|
+| Causes entre conteneurs (alertes) | tous les chemins de dépendances suivis, sous le verrou | chaque conteneur calculé une fois, 20 000 pas au plus par machine, hors du verrou |
+| Notifications | alertes reconnues par une empreinte de 64 bits | reconnues par toutes leurs étiquettes ; les messages déjà en file gardent leurs textes |
+| Flux bloqués et trafic | adresse avec zone IPv6 (« %eth0 ») acceptée, sans limite de taille | refusée ; 45 caractères au plus ; lignes trop longues déjà en base retirées au démarrage |
+| Liste de blocage | une adresse avec zone faisait refuser toute la liste par le script | jamais publiée |
+| Commandes à copier (exposition IPv6, carte « Bloquer ») | nom d'interface de l'agent repris tel quel | zone retirée, ou carte masquée si le nom sort de `A-Z a-z 0-9 . _ + = @ -` |
+| Décodeur InfluxDB | nom de mesure nettoyé à chaque champ | une seule fois par ligne |
+| Quotas de séries | empreinte prévisible | empreinte avec une clé tirée au hasard à chaque démarrage |
+| Tâches et sauvegardes | lecture du parc en échec au-delà de 2 000 séries, sans le dire | plus de limite pour cette lecture ; si elle échoue, les pages et le rapport le disent |
+| Changements (paquets, conteneurs, ports) | état sans limite | 512 Kio par machine et par famille, 16 Mio pour le parc |
+| Logs | plafond appliqué seulement au changement d'heure | tenu aussi pendant l'heure (§ 16.6) |
+
+- **Usage normal** : pas de changement attendu. Le noyau n'écrit jamais de zone
+  IPv6 dans ses lignes de pare-feu. Seul cas visible : si une seule heure de logs
+  dépasse le plafond, ses lignes les plus anciennes sont effacées tout de suite.
+- **Coût** : pas de lecture disque de plus en usage normal. RAM : clés des
+  notifications un peu plus grandes. Le décodeur InfluxDB fait moins de travail.
+  Pas encore mesuré sur le vrai serveur.
+- **Menaces** : jeton d'un agent ou d'un collecteur volé. Visé : bloquer les
+  alertes, remplir la mémoire ou le disque, glisser du texte dans une commande
+  à copier. Chaque limite est côté serveur, sans confiance dans l'agent.
+- **À savoir** : le plafond des logs doit rester plus petit que la place libre
+  du disque, et différent de 0.
+- **Tests** : chaque limite a les siens, avec l'ancien cas qui posait problème.
