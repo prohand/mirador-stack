@@ -272,7 +272,7 @@ func (p *Postier) envoyerDestinataire(ctx context.Context, d Destinataire, m *Me
 		statut, msgErr = "echec", err.Error()
 		p.opt.Journal.Warn("envoi à un destinataire par site ou groupe", "destinataire", nom, "erreur", err)
 	}
-	if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.Groupe, Gravite: m.Gravite,
+	if errNote := NoterEnvoi(ctx, p.opt.DB, Envoi{Le: p.opt.Maintenant(), Canal: nom, Groupe: m.groupeMontre(), Gravite: m.Gravite,
 		Type: m.Type, Nb: m.Nb(), Statut: statut, Duree: time.Since(t0), Erreur: msgErr, Texte: Texte(m, r.mise(loc, d.Canal))}); errNote != nil {
 		p.opt.Journal.Error("historique des envois", "erreur", errNote)
 	}

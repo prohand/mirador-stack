@@ -63,6 +63,7 @@ type suivi struct {
 
 type groupe struct {
 	cle          string
+	note         string // clé sans secret (historique des envois, téléphone) : groupeNote
 	cree         time.Time
 	dernierEnvoi time.Time
 	// alertes : rangées par leurs étiquettes, comparées en entier. Jamais par
@@ -150,7 +151,7 @@ func Nouveau(ctx context.Context, opt Options) (*Aiguilleur, error) {
 		gr := g.groupeRepris(a, envois, t)
 		envoyee := g.sourdine.RaisonAvec(&a, prep, t) == "" && reg.raison(a.Etiquettes) == "" &&
 			(a.Gravite != alertes.Info || !g.reglages.condenseActif())
-		if envoyee && envois != nil && t.Sub(a.ActiveLe) < fenetreReprise && envois[gr.cle].Before(a.ActiveLe) {
+		if envoyee && envois != nil && t.Sub(a.ActiveLe) < fenetreReprise && envois[gr.note].Before(a.ActiveLe) {
 			envoyee = false // pas encore annoncée à l'arrêt : partira
 		}
 		gr.alertes[a.Etiquettes] = &suivi{a: a, notifiee: envoyee}
@@ -178,12 +179,12 @@ func (g *Aiguilleur) groupeRepris(a alertes.Alerte, envois map[string]time.Time,
 	}
 	cle := prefixeSite + site
 	d, ok := envois[cle]
-	if !ok || d.Before(a.ActiveLe) || !d.After(envois[gr.cle]) {
+	if !ok || d.Before(a.ActiveLe) || !d.After(envois[gr.note]) {
 		return gr
 	}
 	gs := g.groupes[cle]
 	if gs == nil {
-		gs = &groupe{cle: cle, cree: debutActif(&a), alertes: map[labels.Labels]*suivi{}}
+		gs = &groupe{cle: cle, note: cle, cree: debutActif(&a), alertes: map[labels.Labels]*suivi{}}
 		g.groupes[cle] = gs
 	}
 	g.deplacees[a.Etiquettes] = cle
@@ -207,7 +208,7 @@ func (g *Aiguilleur) reprendreEscalades(envois map[string]time.Time) {
 			continue
 		}
 		for _, s := range gr.alertes {
-			if s.notifiee && !s.resolue && !s.a.ActiveLe.IsZero() && !envois[gr.cle].Before(s.a.ActiveLe.Add(delai)) {
+			if s.notifiee && !s.resolue && !s.a.ActiveLe.IsZero() && !envois[gr.note].Before(s.a.ActiveLe.Add(delai)) {
 				g.escaladees[s.a.ID] = true
 			}
 		}
@@ -256,7 +257,7 @@ func (g *Aiguilleur) reprendreFins(ctx context.Context, envois map[string]time.T
 			continue
 		}
 		gr := g.groupeRepris(a, envois, t)
-		d := envois[gr.cle]
+		d := envois[gr.note]
 		if d.Before(a.ActiveLe) || !d.Before(a.Fin) {
 			continue // début jamais annoncé, ou fin déjà dite
 		}
@@ -396,7 +397,7 @@ func (g *Aiguilleur) groupeDe(a alertes.Alerte, t time.Time) *groupe {
 	cle := cleGroupe(&a, g.reglages.GrouperPar)
 	gr := g.groupes[cle]
 	if gr == nil {
-		gr = &groupe{cle: cle, cree: t, alertes: map[labels.Labels]*suivi{}}
+		gr = &groupe{cle: cle, note: groupeNote(cle, a.Etiquettes), cree: t, alertes: map[labels.Labels]*suivi{}}
 		g.groupes[cle] = gr
 	}
 	return gr
@@ -533,7 +534,7 @@ func (g *Aiguilleur) decider(gr *groupe, t time.Time, actives []alertes.Alerte, 
 		gravite = resolues[0].Gravite
 	}
 	route := g.reglages.Routes[gravite]
-	m := &Message{Le: t, Groupe: gr.cle, Gravite: gravite, Son: route.Son, Site: groupeSite(gr.cle)}
+	m := &Message{Le: t, Groupe: gr.cle, GroupeNote: gr.note, Gravite: gravite, Son: route.Son, Site: groupeSite(gr.cle)}
 	if m.Site != "" && retourEnCours(resolues, append(nouvelles, toujours...), t) {
 		return nil // des machines du site reviennent : on attend les autres
 	}
@@ -760,7 +761,7 @@ func PurgerEnvois(ctx context.Context, db *sql.DB, avant time.Time) (int64, erro
 func noterOmbre(ctx context.Context, db *sql.DB, m *Message, r *Reglages, journal *slog.Logger) {
 	loc, _ := time.LoadLocation(r.Fuseau)
 	txt := Texte(m, r.mise(loc, r.Canaux.Principal))
-	if err := NoterEnvoi(ctx, db, Envoi{Le: m.Le, Canal: "ombre", Groupe: m.Groupe, Gravite: m.Gravite, Type: m.Type,
+	if err := NoterEnvoi(ctx, db, Envoi{Le: m.Le, Canal: "ombre", Groupe: m.groupeMontre(), Gravite: m.Gravite, Type: m.Type,
 		Nb: m.Nb(), Statut: Ombre, Texte: txt}); err != nil {
 		journal.Error("historique des envois", "erreur", err)
 	}

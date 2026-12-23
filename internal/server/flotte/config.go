@@ -25,6 +25,7 @@ import (
 	"mirador-stack/internal/server/modeles"
 	"mirador-stack/internal/server/secrets"
 	"mirador-stack/internal/server/traficweb"
+	essais "mirador-stack/internal/sondes"
 )
 
 // Portées de la configuration des agents (SPEC § 6.7) : défaut global, puis
@@ -155,8 +156,10 @@ func DefinirConfig(ctx context.Context, db *sql.DB, portee string, doc []byte, q
 		return err
 	}
 	// Audit sans secret : les mots de passe chiffrés (SNMP, UniFi) sont
-	// remplacés par « *** » (audit du 16/11, SPEC § 34).
-	if err := audit(ctx, tx, maintenant.Unix(), qui, "config_agent", portee, secrets.MasquerJSON(avant), secrets.MasquerJSON(string(normalise)), ""); err != nil {
+	// remplacés par « *** » (audit du 16/11, SPEC § 34), les adresses sont
+	// sans identifiants ni requête (exporteurs, SPEC § 304).
+	if err := audit(ctx, tx, maintenant.Unix(), qui, "config_agent", portee,
+		essais.JSONSansSecret(secrets.MasquerJSON(avant)), essais.JSONSansSecret(secrets.MasquerJSON(string(normalise))), ""); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

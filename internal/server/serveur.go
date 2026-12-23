@@ -125,6 +125,13 @@ func Demarrer(ctx context.Context, cfg config.Serveur, journal *slog.Logger) (*S
 		journal.Info("base migrée ; copie d'avant migration gardée", "copie", copie)
 	}
 	v, _ := base.Version(ctx, s.db)
+	// Adresses gardées entières par une version d'avant (SPEC § 304) : avant
+	// le moteur d'alertes, qui relit les textes des alertes en cours.
+	if n, err := nettoyerAdresses(ctx, s.db, time.Now()); err != nil {
+		journal.Warn("nettoyage des adresses gardées : refait au prochain démarrage", "erreur", err)
+	} else if n > 0 {
+		journal.Info("adresses gardées avec identifiants ou requête : nettoyées (SPEC § 304)", "lignes", n)
+	}
 
 	// Stockage (rétentions par défaut ; réglables dans l'interface, étape 5).
 	if s.met, err = metriques.Ouvrir(metriques.Options{Dossier: s.chemin("metriques"),

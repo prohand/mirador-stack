@@ -343,7 +343,7 @@ func (c *Console) pageAlerte(q *req) {
 		}
 		d.Resultat = resultatAlerteL(q.l, d.Verif, d.EnCours, a.Resume)
 	}
-	a.Etiquettes.Range(func(l labels.Label) {
+	alertes.EtiquettesMontrees(a.Etiquettes).Range(func(l labels.Label) { // sans secret (SPEC § 304)
 		if l.Name == "gravite" && a.Etiquettes.Get("severity") != "" {
 			return // webhook entrant, tâche : déjà montrée en clair (« Gravité »)
 		}

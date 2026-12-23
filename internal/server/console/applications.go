@@ -231,7 +231,7 @@ func elementsApp(l i18n.Langue, e servicesmetier.EtatService, machines map[strin
 		case servicesmetier.Sonde:
 			el.Icone, el.Lien = "globe", "/probes/"+url.PathEscape(x.Nom)
 			if s, ok := sondes[x.Nom]; ok {
-				el.Detail = cibleSansSecret(s.Cible) // vu par tous les rôles (SPEC § 181, revue du 10/12)
+				el.Detail = essais.CibleSansSecret(s.Cible) // vu par tous les rôles (SPEC § 181, revue du 10/12)
 			}
 		}
 		out = append(out, el)

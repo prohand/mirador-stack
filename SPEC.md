@@ -21913,3 +21913,43 @@ session (« fais au mieux »).
 - **Tests** : `TestListeBlocage` (proposée, confirmée, sans confirmation),
   `TestPointsParSerie`, `TestBudgetPointsMachine`, `TestBudgetTexteLogs`,
   `TestBudgetsLarges`, `TestSitesParHeure`, `TestCreditOuvertures`.
+
+## 304. Adresses des sondes montrées sans secret (revue du 23/12) **[À valider]**
+
+L'adresse d'une sonde HTTP peut contenir un identifiant
+(`https://compte:motdepasse@hôte/`) ou un jeton (`?token=…`). Depuis le § 181, un
+compte en lecture ne les voit plus sur la page Sondes. La même règle vaut
+maintenant partout où l'adresse est montrée ou envoyée.
+
+| Endroit | Ce qui est écrit |
+|---|---|
+| Alertes (résumé, description, étiquettes affichées) | `https://hôte/chemin…` |
+| Messages : téléphone, Telegram, e-mail, webhooks… | pareil |
+| Historique des envois | pareil |
+| Journal d'audit et son export CSV (sondes, exporteurs, modèles) | pareil, aussi pour les administrateurs |
+| Adresse des exporteurs Prometheus (page du collecteur) | pareil pour un compte en lecture ; entière pour un administrateur |
+
+- **Une seule fonction** : `sondes.CibleSansSecret`. Elle retire les identifiants,
+  la requête (`?…`) et l'ancre (`#…`) ; `…` signale la coupe. Si un mot de passe
+  a été tapé sans être encodé (`/`, `?`, `#` ou `@` dedans), elle montre moins
+  d'adresse plutôt qu'un morceau du mot de passe.
+- **Le moteur garde l'adresse entière** dans les séries et les étiquettes : c'est
+  elle qui dit de quelle sonde il s'agit. Une alerte en cours reste la même,
+  acquittement compris. Changer seulement le jeton d'une sonde ferme bien
+  l'ancienne alerte.
+- **Textes déjà gardés** : nettoyés une fois, au premier démarrage (audit,
+  alertes, envois). Une sauvegarde d'avant, restaurée, est nettoyée aussi.
+- **Où voir l'adresse entière** : page Sondes, avec un compte administrateur.
+- **À savoir** : les copies et sauvegardes faites avant la mise à jour gardent
+  l'ancien texte. Si des personnes ont un compte en lecture et ne devaient pas
+  connaître ces mots de passe ou jetons, les changer après la mise à jour.
+- **Limite** : le chemin de l'adresse reste montré. Un jeton placé dans le chemin
+  (`https://hôte/crochet/JETON`) n'est pas reconnu.
+- **Coût** : une comparaison de texte par alerte évaluée. Au premier démarrage,
+  lecture de trois tables par paquets de 500 lignes. Rien côté agent.
+- **Menaces** : compte en lecture, téléphone d'un tel compte, ou service de
+  messages, qui apprendrait un secret posé dans une adresse.
+- **Tests** : `TestCibleSansSecret`, `TestTexteSansSecret`, `TestJSONSansSecret`,
+  `TestTextesSansSecretAlerteReconnue`, `TestAdressesSansSecret`,
+  `TestAdressesGroupeRetrouve`, `TestNettoyerAdresses`,
+  `TestAdressesSansSecretLecture`.

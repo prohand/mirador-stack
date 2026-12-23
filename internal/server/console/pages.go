@@ -36,6 +36,7 @@ import (
 	"mirador-stack/internal/server/notif"
 	"mirador-stack/internal/server/sauvegarde"
 	"mirador-stack/internal/server/servicesmetier"
+	essais "mirador-stack/internal/sondes"
 )
 
 // routesPages : pages de supervision et de réglage.
@@ -1125,7 +1126,7 @@ func (c *Console) pageMachine(q *req) {
 		if d.Sondes != nil && !q.admin() {
 			// Cibles sans identifiants ni requête (SPEC § 181, revue du 10/12).
 			for i := range d.Sondes.Sondes {
-				d.Sondes.Sondes[i].Cible = cibleSansSecret(d.Sondes.Sondes[i].Cible)
+				d.Sondes.Sondes[i].Cible = essais.CibleSansSecret(d.Sondes.Sondes[i].Cible)
 			}
 		}
 		d.Element = c.elementMachine(ctx, m.Nom)
@@ -1172,6 +1173,12 @@ func (c *Console) pageMachine(q *req) {
 		d.Syslog = c.syslogAvecAvancementL(ctx, m, q.t, q.l)
 		d.SNMP = c.snmpDe(ctx, m)
 		d.Collecte = c.collecteDe(ctx, m, d.Equipements, d.Syslog, d.SNMP, q.r.URL.Query().Get("pour"), q.r.URL.Query().Get("ajout"), q.r.URL.Query().Get("snmp"), q.t).enLangue(q.l)
+		if !q.admin() {
+			// Adresses des exporteurs sans identifiants ni requête (SPEC § 304).
+			for i := range d.Collecte.Exporteurs.Liste {
+				d.Collecte.Exporteurs.Liste[i].Adresse = essais.CibleSansSecret(d.Collecte.Exporteurs.Liste[i].Adresse)
+			}
+		}
 	} else {
 		_, d.RelevePar, _ = flotte.CollecteurDe(ctx, c.db, m.ID)
 		if perimetreDe(ctx).voit(d.RelevePar) {

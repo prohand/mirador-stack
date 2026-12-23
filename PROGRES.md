@@ -4526,6 +4526,15 @@ Tests : `go test ./...` passent ; `-race` sur les paquets touchés ;
 - Aucune migration de la base. RAM, CPU et disque : à mesurer sur le vrai serveur.
 - Demande un nouveau serveur ; mise à jour des agents pas obligatoire.
 
+## Adresses des sondes montrées sans secret (SPEC § 304) **[À valider]**
+
+- Identifiants et jetons retirés de l'adresse dans les alertes, les messages,
+  l'historique des envois et le journal d'audit. L'adresse entière reste sur la
+  page Sondes, pour les administrateurs.
+- Textes déjà gardés nettoyés au premier démarrage. Aucune migration de la base.
+- RAM, CPU et disque : à mesurer sur le vrai serveur après la mise à jour.
+- Demande un nouveau serveur ; mise à jour des agents pas obligatoire.
+
 ## Prochaine étape
 
 Mise à jour le 10/12. Les 7 étapes du plan sont validées (26/11).

@@ -1050,7 +1050,9 @@ func etiquettesAlerte(serie labels.Labels, r *Regle) labels.Labels {
 }
 
 func (m *Moteur) textes(r *etatRegle, a *Alerte) {
-	mp := a.Etiquettes.Map()
+	// Textes montrés à tous les comptes et envoyés : adresses sans secret
+	// (SPEC § 304). Les étiquettes de l'alerte, elles, restent entières.
+	mp := EtiquettesMontrees(a.Etiquettes).Map()
 	a.Resume = remplir(r.resume, r.def.Resume, mp, a.Valeur)
 	a.Description = remplir(r.descr, r.def.Description, mp, a.Valeur)
 	r.indicateurs(a)

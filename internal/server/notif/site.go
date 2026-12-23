@@ -204,7 +204,7 @@ func (g *Aiguilleur) regrouperSites(bas map[string]SiteInjoignable, t time.Time)
 			if gs == nil {
 				// Toutes les machines du site sont déjà là : pas d'attente de
 				// regroupement en plus (le groupe date de la première panne).
-				gs = &groupe{cle: cleSite, cree: debutActif(&s.a), alertes: map[labels.Labels]*suivi{}}
+				gs = &groupe{cle: cleSite, note: cleSite, cree: debutActif(&s.a), alertes: map[labels.Labels]*suivi{}}
 				g.groupes[cleSite] = gs
 			}
 			if d := debutActif(&s.a); d.Before(gs.cree) {

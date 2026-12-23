@@ -293,7 +293,7 @@ func alertesEnCours(ctx context.Context, db *sql.DB) int {
 
 // chargeDe : message de mirador → notification de l'appareil.
 func chargeDe(m *Message, o Mise, pastille int) ChargePush {
-	c := ChargePush{Titre: "mirador", Lien: "/alerts", Pastille: pastille, Groupe: m.Groupe, Son: m.Son}
+	c := ChargePush{Titre: "mirador", Lien: "/alerts", Pastille: pastille, Groupe: m.groupeMontre(), Son: m.Son}
 	switch {
 	case m.Systeme != "":
 		c.Lien = "/"
