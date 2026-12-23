@@ -7,6 +7,7 @@ import (
 	"compress/gzip"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -103,6 +104,49 @@ func TestDecoderInflux(t *testing.T) {
 	lim.MaxSeries = 2
 	if _, _, err := DecoderInflux(strings.NewReader("a b=1,c=2,d=3"), false, "", lim, maintenant); err == nil {
 		t.Error("trop de séries accepté")
+	}
+}
+
+// Nom de métrique trop long : champ ignoré, sans recopier la mesure pour
+// chaque champ (une petite requête gzip occupait un cœur des minutes).
+func TestInfluxMesureTropLongue(t *testing.T) {
+	maintenant := time.Date(2026, 11, 14, 10, 0, 0, 0, time.UTC)
+	lim := LimitesDecodageDefaut()
+	champs := strings.Repeat("a=1,", 2000) + "a=1"
+	for nom, corps := range map[string]string{
+		"mesure de 64 Kio":           strings.Repeat("m", 64<<10) + " " + champs,
+		"mesure de 64 Kio, échappée": strings.Repeat(`\,`, 64<<10) + " " + champs,
+		"mesure et tags trop longs":  strings.Repeat("m", 1020) + ",t=" + strings.Repeat("v", 1020) + " " + champs,
+		"chiffre devant, au plafond": strings.Repeat("9", 1022) + " " + champs,
+	} {
+		var avant, apres runtime.MemStats
+		runtime.ReadMemStats(&avant)
+		series, ignorees, err := DecoderInflux(strings.NewReader(corps+"\nok v=1\n"), false, "", lim, maintenant)
+		runtime.ReadMemStats(&apres)
+		if err != nil || ignorees != 0 || len(series) != 1 || series[0].Valeur("__name__") != "ok_v" {
+			t.Errorf("%s : séries %d, ignorées %d, erreur %v", nom, len(series), ignorees, err)
+		}
+		// Mémoire demandée proportionnelle au corps, pas à mesure × champs.
+		if o := apres.TotalAlloc - avant.TotalAlloc; o > 2<<20 {
+			t.Errorf("%s : %d octets alloués", nom, o)
+		}
+	}
+
+	// Plafond exact : 1024 octets gardés, 1025 ignorés, « _ » ajouté devant
+	// un chiffre compris. Un champ trop long n'enlève pas les autres.
+	corps := strings.Join([]string{
+		strings.Repeat("m", 1022) + " a=1,bc=2",
+		strings.Repeat("9", 1021) + " a=1,bc=2",
+		"9x 1b=1",
+	}, "\n")
+	series, ignorees, err := DecoderInflux(strings.NewReader(corps), false, "", lim, maintenant)
+	if err != nil || ignorees != 0 || len(series) != 3 {
+		t.Fatalf("plafond : séries %d, ignorées %d, erreur %v", len(series), ignorees, err)
+	}
+	for i, att := range []string{strings.Repeat("m", 1022) + "_a", "_" + strings.Repeat("9", 1021) + "_a", "_9x_1b"} {
+		if nom := series[i].Valeur("__name__"); nom != att {
+			t.Errorf("nom %d : %q", i, nom)
+		}
 	}
 }
 
