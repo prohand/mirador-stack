@@ -21877,3 +21877,39 @@ gêner le reste du parc. Douze points corrigés :
 - **À savoir** : le plafond des logs doit rester plus petit que la place libre
   du disque, et différent de 0.
 - **Tests** : chaque limite a les siens, avec l'ancien cas qui posait problème.
+
+## 303. Budgets par machine et liste de blocage confirmée (revue du 23/12) **[À valider]**
+
+Suite du § 302. Ces points demandaient un choix ; l'utilisateur l'a confié à la
+session (« fais au mieux »).
+
+| Partie | Choix | Pourquoi |
+|---|---|---|
+| Liste de blocage | mirador **propose**, un administrateur coche et confirme (7 jours, 500 adresses au plus) ; « Publier sans confirmation » est une case à part, avec code 2FA | un paquet bloqué ne prouve pas son expéditeur : une adresse source peut être inventée |
+| Résolveurs DNS publics (Cloudflare, Google, Quad9) | jamais bloqués | les bloquer couperait la résolution de noms d'un VPS |
+| Texte des logs, par machine | réserve de 1 Gio, puis 50 000 octets par seconde (collecteur : 150 000) | le stockage est partagé ; tout le parc écrit environ 262 Mo par jour |
+| Points de métriques, par machine | agent : réserve de 5 millions, puis 500 par seconde ; collecteur : 40 millions, puis 1 000 | un agent en envoie environ 35 par seconde ; la réserve couvre 19 h de rattrapage |
+| Points d'une même série | 10 000 d'un coup, puis un par seconde | un relevé normal en fait un toutes les 30 s |
+| Trafic web | 100 sites par machine et par heure | un agent en envoie 62 au plus |
+| Webhooks entrants | 1 000 ouvertures d'avance, puis 500 par heure et par webhook | chaque ouverture écrit une ligne d'historique et une série |
+
+- **Budget vide** (logs, points) : réponse 429. L'agent garde son lot et le
+  renvoie plus tard. Les autres machines ne sont pas gênées. Une ligne au
+  journal, une toutes les 5 min au plus.
+- **Webhooks** : une alerte ouverte peut toujours s'aggraver et se terminer.
+  Sans crédit, une baisse de gravité attend. Le crédit revient au complet avec
+  un nouveau jeton, ou quand le webhook est désactivé puis réactivé. Un refus se
+  voit dans « Derniers messages » du webhook et au journal.
+- **À faire après la mise à jour** si la liste de blocage est déjà publiée : elle
+  ne contient plus que les adresses ajoutées à la main. Ouvrir Flux bloqués › Mon
+  réseau et confirmer, ou cocher « Publier sans confirmation ».
+- **Coût** : rien de plus par série en mémoire (le compteur tient dans une place
+  vide de la structure), deux compteurs par machine. Aucune écriture disque de plus ; une
+  petite lecture par site et par heure (trafic web). Pas encore mesuré sur le
+  vrai serveur.
+- **Menaces** : jeton d'agent, de collecteur ou de webhook volé, qui remplirait le
+  disque ou pousserait dehors les données des autres ; expéditeur inventé pour
+  faire bloquer un tiers.
+- **Tests** : `TestListeBlocage` (proposée, confirmée, sans confirmation),
+  `TestPointsParSerie`, `TestBudgetPointsMachine`, `TestBudgetTexteLogs`,
+  `TestBudgetsLarges`, `TestSitesParHeure`, `TestCreditOuvertures`.
