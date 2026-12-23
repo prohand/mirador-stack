@@ -9,11 +9,14 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"mirador-stack/internal/server/base"
 	"mirador-stack/internal/server/fluxbloques"
+	"mirador-stack/internal/server/stockage"
 )
 
 // Liste de blocage (demande du 27/11) : désactivée par défaut, code 2FA
@@ -105,5 +108,58 @@ func TestListeBlocage(t *testing.T) {
 		"min_pare_feux": {"2"}, "min_blocages": {"500"}, "jours": {"7"}})
 	if code, _, _ := b.get(anonyme, chemin); code != http.StatusNotFound {
 		t.Errorf("liste désactivée encore lisible : %d", code)
+	}
+}
+
+// Adresse avec zone (« 2a00::1%x ») dans une ligne de pare-feu : jamais
+// publiée, car mirador-blocage refuse toute la liste pour une seule ligne
+// inattendue. Vaut aussi pour les lignes déjà en base, même nombreuses.
+func TestListeBlocageSansZone(t *testing.T) {
+	b := nouveauBanc(t)
+	ctx := context.Background()
+	m := b.h.maintenant()
+	db, err := base.Ouvrir(filepath.Join(t.TempDir(), "flux.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	e, err := fluxbloques.Nouveau(ctx, fluxbloques.Options{DB: db, Maintenant: b.h.maintenant})
+	if err != nil {
+		t.Fatal(err)
+	}
+	so, _ := fluxbloques.Nouveau(ctx, fluxbloques.Options{Maintenant: b.h.maintenant})
+	b.c.opt.Flux = fluxbloques.NouveauFlux(e, so)
+
+	// Lignes reçues de deux machines, puis écrites en base.
+	for _, hote := range []string{"web1", "web2"} {
+		for _, src := range []string{"2a00::1%x", "2a00::2", "::ffff:45.0.0.1", "2A00:0:0:1:2:3:4:ABCD", "64:ff9b::45.0.0.2"} {
+			b.c.opt.Flux.Lignes(false, []stockage.Ligne{{T: m.UnixMilli(), Msg: "IN=eth0 OUT= SRC=" + src + " ", Champs: map[string]string{"host": hote}}})
+		}
+	}
+	e.Ecrire(ctx, true)
+	// Déjà en base avant la mise à jour : assez d'adresses avec zone, plus
+	// bloquées que les autres, pour prendre toutes les places.
+	if _, err := db.Exec(`WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < ?)
+		INSERT INTO heures(heure, genre, a, b, n) SELECT ?, 'i', '2a00::1%z' || i, 'web1', 900000 FROM s`,
+		maxBlocage+500, m.Unix()/3600*3600-3600); err != nil {
+		t.Fatal(err)
+	}
+
+	r := blocageDefaut()
+	r.Ajouts = []AjoutBlocage{{IP: "2a00::3%x", Jusqu: m.Add(time.Hour).Unix()}, {IP: "45.0.0.3", Jusqu: m.Add(time.Hour).Unix()}}
+	liste, _ := b.c.calculerBlocage(ctx, r, m.Add(time.Minute))
+	if attendu := []string{"2a00::1:2:3:4:abcd", "2a00::2", "45.0.0.1", "45.0.0.3", "64:ff9b::2d00:2"}; !slices.Equal(liste, attendu) {
+		t.Errorf("liste : %q, attendu %q", liste, attendu)
+	}
+	// Chaque ligne passe le contrôle du script fourni.
+	motif := regexp.MustCompile(`grep -Evq '([^']+)'`).FindSubmatch(statiques["/static/mirador-blocage.sh"].brut)
+	if motif == nil {
+		t.Fatal("contrôle des lignes introuvable dans mirador-blocage.sh")
+	}
+	accepte := regexp.MustCompile(string(motif[1]))
+	for _, a := range liste {
+		if !accepte.MatchString(a) {
+			t.Errorf("ligne refusée par mirador-blocage : %q", a)
+		}
 	}
 }

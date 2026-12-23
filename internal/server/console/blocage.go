@@ -195,7 +195,9 @@ func (c *Console) calculerBlocage(ctx context.Context, r ReglageBlocage, t time.
 	ecartees := 0
 	for _, nom := range noms {
 		a, err := netip.ParseAddr(nom)
-		if err != nil {
+		// Adresse avec zone (« 2a00::1%x ») : jamais publiée, une seule ferait
+		// refuser toute la liste par mirador-blocage.
+		if err != nil || a.Zone() != "" {
 			continue
 		}
 		a = a.Unmap()
